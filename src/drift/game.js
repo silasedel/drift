@@ -20,7 +20,7 @@ import { Reflections } from './reflect.js';
 
 const H = 1 / 240;                                  // physics step
 const KEY = 'driftworld.save.v1';
-const DEFAULT_SETTINGS = { quality: 'auto', transmission: 'auto', steerAssist: 0, camera: 'chase', units: 'kmh', master: 0.8, engine: 0.8, tires: 0.8, sfx: 0.9, gyroSens: 1, shake: 1, smoke: 'high' };
+const DEFAULT_SETTINGS = { quality: 'auto', transmission: 'auto', steerAssist: 0.65, camera: 'chase', units: 'mph', master: 0.8, engine: 0.8, tires: 0.8, sfx: 0.9, gyroSens: 1, shake: 1, smoke: 'high' };
 const TIPS = [
   'Flick the car in, then hold the slide on the throttle — steering sets the angle, throttle holds it.',
   'Tap the handbrake to start a drift or to tighten the line mid-corner.',
