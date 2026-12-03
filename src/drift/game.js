@@ -359,6 +359,21 @@ export class Game {
     const R = this.run, road = this.level.road, v = this.veh; if (!R || !road || R.finished || R.free) return;
     const def = MAPS[this.mapId] || {}, O = def.respawnOff || null, i = Math.max(0, Math.min(road.n - 1, Math.round(v.hintS / road.ds)));
     const below = (this.level.track.y(v.hintS) + (road.lift ? road.lift[i] : 0)) - (v.y ?? 0), beyond = Math.abs(v.t || 0) - (road.rw[i] + road.railOff);
+    // [lead] into the water (maps with `waterFall: { below }`, e.g. the harbor quay edge): past the edge and `below` metres
+    // under the road = the water surface. A splash, the car sinks nose-first for ~2 s, then it is put back where it went in.
+    const WF = def.waterFall;
+    if (WF && R.sink == null && beyond > 0 && below > (WF.below ?? 2.4)) {
+      R.sink = 0; R.sinkS = v.hintS; R.sinkY = v.y ?? 0; R.offT = 0;
+      this.fxw && this.fxw.splash && this.fxw.splash(v.x, R.sinkY, v.z, v.vx, v.vz, Math.hypot(v.vx, v.vz));
+      this.audio && this.audio.play && this.audio.play('crash', { intensity: 0.5 });
+      if (this.scoring && !R.free) this.scoring.lose('SPLASH');
+    }
+    if (R.sink != null) {
+      R.sink += dt;
+      if (R.sink > 1.3) this.fade = Math.max(this.fade, Math.min(1, (R.sink - 1.3) / 0.5));
+      if (R.sink > 2.0) { R.sink = null; this.respawnToTrack(R.sinkS); }
+      return;
+    }
     const falling = below > 8 || (!!O && beyond > 0 && below > 2.5), off = falling || (!!O && beyond > (O.far ?? 14));
     R.offT = off ? (R.offT || 0) + dt : 0;
     const wait = falling ? 0.45 : (O && O.time) ?? 1.5;                                  // over the edge: black within half a second
@@ -402,6 +417,13 @@ export class Game {
     const m = v.S.mass, wR = v.S.wheelR, wp = v.wp;
     while (this.acc >= H) {
       this.acc -= H;
+      if (this.run && this.run.sink != null) {   // [lead] sinking: no driving, the water slows the car and pulls it down nose-first
+        const R = this.run, k = R.sink, dr = Math.exp(-2.6 * H);
+        v.vx *= dr; v.vz *= dr; v.r *= dr; v.x += v.vx * H; v.z += v.vz * H;
+        v.y = R.sinkY - Math.min(2.2, 0.35 + 1.1 * k * k); v.slopeF = -Math.min(0.55, 0.45 * k); v.slopeR = 0.08 * Math.sin(k * 2.1);
+        v.throttle = 0; v.brake = 0; v.speed = Math.hypot(v.vx, v.vz); v.rpm = v.S.idle;
+        continue;
+      }
       const sh = Math.sin(v.h), ch = Math.cos(v.h);
       road.surface(v.x, v.z, v.hintS, _S); v.hintS = _S.s; v.s = _S.s; v.t = _S.t;
       if (road.loop) { const w = road.wrapS(v.hintS); if (w !== v.hintS) { if (this.run) this.run.cross += w < v.hintS ? 1 : -1; v.hintS = w; } }   // closed circuit: fold past the line

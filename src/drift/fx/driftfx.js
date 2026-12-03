@@ -129,6 +129,21 @@ export class DriftFX {
     if (this.mapId && this.M) this.air.setDensity((this.low ? 0.45 : 1) * T.air);
   }
 
+  // [lead] a car going into the water (harbor quay): a white crown of spray around the body, a wall thrown forward,
+  // and drops raining back down. Call once at the moment of entry; speed in m/s.
+  splash(x, y, z, vx, vz, speed) {
+    const k = Math.min(1, 0.35 + speed / 25), n = this.low ? 6 : 12;
+    for (let j = 0; j < n; j++) {
+      const a = (j / n) * 6.2831853, r = 1.6 + Math.random() * 0.8;
+      _v.set(x + Math.cos(a) * r, y + 0.2, z + Math.sin(a) * r); _v2.set(Math.cos(a) * 2.5 * k + vx * 0.25, 3.5 + 4.5 * k * Math.random(), Math.sin(a) * 2.5 * k + vz * 0.25);
+      this.plume.emit(_v, _v2, 1, { dt: 0.05, tint: _c.setRGB(0.88, 0.92, 0.96), opacity: 0.7, life: 1.4, size: 1.6 + k });
+    }
+    _v.set(x + vx * 0.08, y + 0.4, z + vz * 0.08); _v2.set(vx * 0.5, 5 * k, vz * 0.5);
+    this.plume.emit(_v, _v2, 1, { dt: 0.05, tint: _c.setRGB(0.92, 0.95, 0.98), opacity: 0.8, life: 1.8, size: 3 * k + 1.5 });
+    _v.set(x, y + 0.5, z); _v2.set(vx * 0.4, 4 + 3 * k, vz * 0.4);
+    this.bits.spawn(DROP, _v, _v2, { n: this.low ? 40 : 90, spread: 3.5 * k + 1.5, up: 3 * k, size: 0.02, life: 1.4, color: _c.setRGB(0.75, 0.82, 0.88), jitter: 1.4 });
+  }
+
   update(dt, t) {
     const g = this.game, v = g.veh, L = g.level, road = L && L.road, smoke = g.smoke, ex = g.exhaust, M = this.M || {};
     this._tierApply();
