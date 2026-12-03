@@ -55,6 +55,7 @@ const AOHAZE_FS = (atmosGlsl) => /* glsl */`
   uniform vec2 uTexel; uniform mat4 uCamWorld; uniform vec3 uCamPos;
   uniform vec4 uAo;                                           // radius m, intensity, max distance m, frame index (0 = fixed pattern)
   uniform mat4 uAoCarInv; uniform vec3 uAoCarBox;              // [aa] the car's box (photoreal setCar)
+  uniform sampler2D tCarMask; uniform float uMaskOn;            // [mb] its silhouette
   uniform vec3 uHazeCol; uniform vec4 uHaze;                  // sun shaft strength, isotropic phase, far m, halo strength
   uniform vec4 uHalo;                                         // halo falloff 1/m, beam shaping 0..1 (downward floodlight cone), shaft range m (fine steps), -
   uniform vec4 uLamp[${MAX_LAMPS}]; uniform vec3 uLampCol[${MAX_LAMPS}];
@@ -120,7 +121,7 @@ const AOHAZE_FS = (atmosGlsl) => /* glsl */`
       // [aa] on the car's own panels the depth-rebuilt normal of a smooth curve is stair-stepped: the sample pattern showed as a
       // cross-hatch on the doors. The car keeps a light touch of it (sills, arches); the ground round it keeps all of it.
       { vec3 lp = (uAoCarInv * (uCamWorld * vec4(P, 1.0))).xyz;
-        if (abs(lp.x) < uAoCarBox.x && abs(lp.z) < uAoCarBox.y && lp.y > 0.05 && lp.y < uAoCarBox.z) ao = mix(1.0, ao, 0.3); }
+        if (abs(lp.x) < uAoCarBox.x && abs(lp.z) < uAoCarBox.y && lp.y > 0.05 && lp.y < uAoCarBox.z) ao = mix(ao, mix(1.0, ao, 0.3), uMaskOn > 0.5 ? max(texture2D(tCarMask, uv0).r, step(0.45, lp.y)) : 1.0); }
     }
     #endif
     vec3 haze = vec3(0.0);
@@ -310,7 +311,18 @@ const ADAPT_FS = /* glsl */`
 // ---- half-res geometry buffer: screen velocity of the static world (rg, in uv), car mask (b), linear depth (a)
 const CAR_PARS = /* glsl */`
   uniform mat4 uCamWorld, uPrevVP, uCarInv, uCarToPrev; uniform vec3 uCarBox; uniform vec2 uJitter;
+  uniform sampler2D tCarMask; uniform float uMaskOn;
   bool inCar(vec3 wp){ vec3 lp = (uCarInv * vec4(wp, 1.0)).xyz; return abs(lp.x) < uCarBox.x && abs(lp.z) < uCarBox.y && lp.y > 0.05 && lp.y < uCarBox.z; }
+  // [mb] the car per pixel: its own silhouette (the merged shadow caster drawn into tCarMask against the scene depth), plus the
+  // upper part of its box (glass and cabin are not in the caster; no road reaches 0.45 m above the car's floor). The box alone
+  // took in the road round the car: a sharp rectangle in the blur and history dragged with the car.
+  float carAt(vec2 uv, vec3 wp){
+    vec3 lp = (uCarInv * vec4(wp, 1.0)).xyz;
+    bool box = abs(lp.x) < uCarBox.x && abs(lp.z) < uCarBox.y && lp.y > 0.05 && lp.y < uCarBox.z;
+    if (!box) return 0.0;
+    if (uMaskOn < 0.5) return 1.0;
+    return max(texture2D(tCarMask, uv).r, step(0.45, lp.y));
+  }
 `;
 // [mb] uMbGain scales the world's motion with the car's speed (crisp at a crawl, full streaks from ~150 km/h); the four wheels
 // (uWh centre + radius, uWa axle + this frame's turn in rad) are not masked with the car: their pixels move by the wheel's
@@ -321,7 +333,7 @@ const GEO_FS = /* glsl */`
     vec2 uv0 = (floor(vUv / uTexel) + 0.5) * uTexel;
     float z = linD(rawD(uv0)); vec2 uvu = uv0 + uJitter;
     vec3 wp = (uCamWorld * vec4(vPos(uvu, z), 1.0)).xyz;
-    float car = inCar(wp) ? 1.0 : 0.0;
+    float car = carAt(vUv, wp);                                   // half-res texel = 2x2 mask pixels: a soft 1-2 px edge
     vec4 pc = uPrevVP * vec4(wp, 1.0);
     vec2 vel = pc.w > 0.0 ? (uvu - (pc.xy / pc.w * 0.5 + 0.5)) * uMbGain : vec2(0.0);
     vel *= 1.0 - car;
@@ -385,7 +397,7 @@ const TAA_FS = /* glsl */`
     dd = rawD(vUv + vec2(-uTexel.x, uTexel.y));  if (dd < d) { d = dd; uvd = vUv + vec2(-uTexel.x, uTexel.y); }
     dd = rawD(vUv + vec2(uTexel.x, uTexel.y));   if (dd < d) { d = dd; uvd = vUv + uTexel; }
     vec3 wp = (uCamWorld * vec4(vPos(uvd + uJitter, linD(d)), 1.0)).xyz;
-    bool car = inCar(wp);
+    bool car = carAt(uvd, wp) > 0.5;
     vec4 pc = uPrevVP * (car ? uCarToPrev * vec4(wp, 1.0) : vec4(wp, 1.0));     // the car is reprojected by its own rigid motion
     vec2 mv = (uvd + uJitter) - (pc.xy / pc.w * 0.5 + 0.5), huv = vUv - mv;
     if (!(pc.w > 1.0e-6) || !(huv.x >= 0.0 && huv.y >= 0.0 && huv.x <= 1.0 && huv.y <= 1.0)) { gl_FragColor = vec4(san(itm(c)), 1.0); return; }   // [nan] NaN motion fails these too
@@ -637,7 +649,8 @@ export class PhotoPipeline {
     const proj = { value: new THREE.Vector4(1, 1, 0.1, 1000) };
     this.uDepth = tex; this.uProj = proj;
     const camWorld = { value: new THREE.Matrix4() }, prevVP = { value: this.prevVP }, jitter = { value: new THREE.Vector2() }, texel = { value: new THREE.Vector2() };
-    const carU = { uCamWorld: camWorld, uPrevVP: prevVP, uCarInv: { value: this.car.inv }, uCarToPrev: { value: this.car.toPrev }, uCarBox: { value: this.car.box }, uJitter: jitter };
+    const carU = { uCamWorld: camWorld, uPrevVP: prevVP, uCarInv: { value: this.car.inv }, uCarToPrev: { value: this.car.toPrev }, uCarBox: { value: this.car.box }, uJitter: jitter, tCarMask: { value: null }, uMaskOn: { value: 0 } };
+    this.carMaskU = carU;
     this.uJitter = jitter; this.uTexel = texel;
     this.ahU = {
       tDepth: tex, uProj: proj, uTexel: texel, uCamWorld: camWorld, uCamPos: { value: new THREE.Vector3() },
@@ -647,7 +660,7 @@ export class PhotoPipeline {
       tSunSh: { value: null }, uSunShMat: { value: new THREE.Matrix4() }, uSunShOn: { value: 0 },
       uRay: { value: new THREE.Vector4(0.5, 0.5, 0, 80) },
       uHzN: { value: new THREE.Vector4(0, 0.05, 0, 0) },
-      uAoCarInv: { value: this.car.inv }, uAoCarBox: { value: this.car.box },
+      uAoCarInv: { value: this.car.inv }, uAoCarBox: { value: this.car.box }, tCarMask: carU.tCarMask, uMaskOn: carU.uMaskOn,
     };
     this.hzWind = [0, 0];
     this.sun = null;                                            // the level's shadow-casting sun light (setSun)
@@ -694,6 +707,25 @@ export class PhotoPipeline {
   setLamps(list) { this.lamps = list || []; }
   setSun(light) { this.sun = light || null; }
   setBloom(strength, radius, threshold) { const b = this.look.bloom; b[0] = strength; if (radius !== undefined) b[1] = radius; if (threshold !== undefined) b[2] = threshold; }
+  // [mb] the car's silhouette for TAA / motion blur / AO: meshes (the merged shadow casters, reflect.js) drawn into T.mask each frame
+  setCarMask(meshes) {
+    const S = this.maskScene || (this.maskScene = new THREE.Scene());
+    if (!this.maskMat) this.maskMat = new THREE.ShaderMaterial({ uniforms: { tDepth: this.uDepth, uProj: this.uProj, uRes: { value: new THREE.Vector2(1, 1) } }, depthTest: false, depthWrite: false, side: THREE.DoubleSide,
+      vertexShader: 'varying float vZ; void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); vZ = -mv.z; gl_Position = projectionMatrix * mv; }',
+      fragmentShader: `varying float vZ; uniform vec2 uRes; ${DEPTH_GLSL} void main(){ if (vZ > linD(rawD(gl_FragCoord.xy / uRes)) + 0.12) discard; gl_FragColor = vec4(1.0); }` });
+    S.clear(); this.maskMeshes = [];
+    for (const m of meshes || []) { const p = new THREE.Mesh(m.geometry, this.maskMat); p.matrixAutoUpdate = false; p.matrixWorldAutoUpdate = false; p.frustumCulled = false; S.add(p); this.maskMeshes.push([m, p]); }
+  }
+  drawCarMask(cam) {
+    const T = this.targets, U = this.carMaskU, gl = this.gl; if (!T || !T.mask) { U.uMaskOn.value = 0; return; }
+    const M = this.maskMeshes || [], on = this.car.on && M.length > 0; U.uMaskOn.value = on ? 1 : 0; U.tCarMask.value = T.mask.texture; if (!on) return;
+    let any = false; for (const [m, p] of M) { p.visible = m.visible !== false && !!m.parent; if (p.visible) { p.matrixWorld.copy(m.matrixWorld); any = true; } }
+    if (!any) { U.uMaskOn.value = 0; return; }
+    const auto = gl.autoClear, cc = gl.getClearAlpha(), lm = cam.layers.mask; this.maskMat.uniforms.uRes.value.set(T.w, T.h);
+    gl.getClearColor(this._mcc || (this._mcc = new THREE.Color())); gl.setClearColor(0x000000, 0); gl.autoClear = true; cam.layers.enableAll();
+    gl.setRenderTarget(T.mask); gl.render(this.maskScene, cam);
+    cam.layers.mask = lm; gl.setClearColor(this._mcc, cc); gl.autoClear = auto; gl.setRenderTarget(T.scene);
+  }
   // the car's rigid transform (reflect.js, every frame before render): TAA and motion blur treat pixels inside its box as moving with it
   setCar(matrixWorld, dims) {
     const C = this.car;
@@ -764,7 +796,7 @@ export class PhotoPipeline {
     return true;
   }
   freeSet(T) {
-    for (const t of [T.scene, T.ah, T.ah2, T.ldr, T.geo, T.lens, ...(T.hist || []), ...T.down, ...T.up]) t && t.dispose();
+    for (const t of [T.scene, T.ah, T.ah2, T.ldr, T.geo, T.lens, T.mask, ...(T.hist || []), ...T.down, ...T.up]) t && t.dispose();
     T.scene && T.scene.depthTexture && T.scene.depthTexture.dispose();
   }
   disposeTargets() {
@@ -786,6 +818,7 @@ export class PhotoPipeline {
     if (this.useAH) { T.ah = hdr(hw, hh); T.ah2 = hdr(hw, hh); }
     if (this.taaOn) T.hist = [hdr(w, h), hdr(w, h)];
     if ((P.mb | 0) > 0) T.geo = hdr(hw, hh);
+    if (this.taaOn || (P.mb | 0) > 0 || this.useAH) T.mask = new THREE.WebGLRenderTarget(w, h, { type: THREE.UnsignedByteType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, stencilBuffer: false, generateMipmaps: false });   // [mb] car silhouette
     if ((P.mb | 0) > 0 || (P.dof | 0) > 0) T.lens = hdr(w, h);
     if (q.bloom) {
       const n = Math.max(2, Math.min(P.bloomMips || 6, Math.floor(Math.log2(Math.min(hw, hh))) - 1));
@@ -916,6 +949,7 @@ export class PhotoPipeline {
       if (k > 0) gl.shadowMap.autoUpdate = false;
       gl.setRenderTarget(T.scene); gl.autoClear = true;
       gl.render(scene, cam);
+      this.drawCarMask(cam);                                    // [mb] with this sub-frame's jitter, against its depth
       if (r.overlayEnabled) { gl.autoClear = false; gl.clearDepth(); gl.render(r.overlayScene, r.overlayCamera); }
       gl.autoClear = false; pe[8] = e8; pe[9] = e9;
       if (k === sub - 1) {

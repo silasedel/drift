@@ -281,6 +281,7 @@ export class Reflections {
     for (const m of seen) if (m.alphaTest > 0 && !m.transparent && m.alphaToCoverage !== a2c) { m.alphaToCoverage = a2c; m.needsUpdate = true; }
     this.addContact(model);
     try { this.buildCaster(model); } catch (e) { /* keep the per-part shadows */ }
+    if (this.renderer.pipe && this.renderer.pipe.setCarMask) this.renderer.pipe.setCarMask((model.userData && model.userData._casters) || []);   // [mb] the car's silhouette for TAA / blur / AO
     // a swap does not touch the probe: the car is hidden in it anyway, so nothing has to be re-rendered or re-filtered
   }
   // Ambient contact shadow: the sky cannot reach the tarmac under a car, and screen-space AO cannot see under it

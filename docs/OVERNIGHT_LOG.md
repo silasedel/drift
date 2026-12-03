@@ -841,3 +841,72 @@ User feedback: lighting must look really good (top lights too bright and not han
 **Electric drive** (`spec.electric`): Vehicle.torqueAt gives full motor torque from 0 rpm to the base speed, then constant power, fading at the motor's top speed; single-speed (7.56:1), no clutch, kick, launch slip or rev limiter; the handbrake cuts the motors so the rears lock; reverse torque-limited; a gear asked for past the box is its top gear (a rig forcing 3rd no longer NaNs). No traction control (none in the game). HUD shows D. No exhaust pops on lift. Audio (`audio.js _evVoice`): engine voice muted, a synthesized motor/inverter whine on the motor's electrical order plus a reduction-gear hum, a faint gear-mesh order, inverter hiss under load and a regen tone off the throttle.
 **Models**: logos/badges/plates dropped (`roleOn: mat` where object names carry misleading material names, e.g. the RTR); Laurel's drift livery replaced by solid paint (`uvRole` lamps out of the body atlas, then `glbstrip.py '^paint:'`, stickers and LAUREL lettering painted out of the detail atlas); C6 calipers turn with the wheels (wheel and caliper are one mesh in the source). Plates by `plates.py`. Credits in CREDITS.md / public/credits.txt.
 **Checked**: rig — no spins in hold / lift / brake / trail at 40-120 km/h (`gripturn.mjs`), handbrake initiates on every car (`driftrig init`), the drift bot finishes the Lot with 0 spins / 0 offs on all eleven (`driftrig maps --map=lot`); browser (`?mute&dev`) — garage renders (`dev/shots/garage_<id>.jpg`), a run on the Lot per car, no NaN / GL errors.
+
+## Night City: the city round the route, flat urban ground, tunnel luminaires, MUTCD curve signs [city2]
+
+User: "The city map is still terrible. Lots of generic places and lots of flat areas: there's the building images in the background, but then lots of flat concrete area before that. Fill that in with the best buildings you can. And get the textures right: right now it's weird curved concrete everywhere." Coordinator additions: real light fittings in the tunnel; US / California (MUTCD) curve warnings, chevrons and street name blades.
+
+**Survey (before)**: from the road and from 18 m up at 22 standard points (`dev/city2.js` `survey()`), everything past the route's one-building-deep street wall was the bare terrain layer (stained / cracked lot concrete) on a surface that followed the nearest road leg: rising to the viaduct (21.8 m) and the tunnel, a 16.9 m far plateau above the 12 m grid, creases where legs at different heights met. A few random towers stood in it. Shots `dev/shots/city2_before_*.jpg`.
+
+**The ground** (`maps.js` city, `terrain.js`, `ground.js`)
+- The terrain is pushed under the city: `dropL / dropR` 1.6 m beyond every sidewalk, 11 m along the on-ramp, the viaduct and the curve off it (`gap: 1`: they are bridges now, streets pass under), the tunnel; `rim` 0; new `biome.baseY` (terrain.js: a map can pin the far ground level, the old mid-road-height default put the far ground 5 m above the grid). The route, its grades, closures, barriers and tunnel are unchanged (`trackcheck` passes as before); the curve between viaduct and tunnel carries the `viaduct` tag now (parapets and lamps on it, it is a bridge).
+- `city_district.js` lays the ground itself, flat and in proper materials: one smooth height field U(x, z) that equals the route wherever it runs at street level (12 m grid, 14.7 m palm boulevard) and blends between; every slab is tilted to it (curbs stay 15 cm). Asphalt streets (world-UV scan), concrete block pads to the curb with their sidewalks (scored slab scan, the pad sides are the curbs), surface lots (worn asphalt, stall striping), lawns (grass scan + the photo grass cards as crossed tufts near the route), gravel strips, terraced concrete on the hill. What terrain still shows by the road is plain cast concrete in the pads' tone (`GROUND.city`).
+
+**The district** (`src/drift/city_district.js`, new; called from `dress_city.js`)
+- A downtown LA grid lined up on the route's own square corners: the route's straights are grid lines (26 x 20 lines, LA spacing 96-140 m between them), streets 11-19 m with sidewalks, some palm-median boulevards. 475 blocks out to ~760 m past the route. The route's side streets are now the grid streets where they cross it (same Type III / water-barrier / car closures); streets that end at the street wall get a barricade.
+- Blocks are built to their edges: library buildings fitting the parcels near the route (bld_off4/5/6/7/9, b28, oldbrick; landmark towers tower_slim / glass / dark, off11, concrete on whole blocks in the downtown cores), procedural buildings everywhere else (~3,700: podium + set-back tower for the tall ones, styles curtain wall / punched concrete / 1920s brick and terracotta / ribbon windows / stucco low-rise / art-deco piers; the facade is drawn in the shader in metres: windows, mullions, spandrels, sills, floor lines, parapet, shopfronts or roll shutters on the street floor, grime; at night a share of rooms lit warm or cool, blinds, whole floors in some towers, street light washing the lower floors), roof plant (AC units, penthouses, 1920s water tanks on legs, antennas with blinking red lights, helipads with edge lights). Inside the blocks: surface lots with cars and lamp masts, back buildings, gardens; ~6 % whole-block parks (lawn, cross paths, trees, palms, benches, lamps).
+- Along every grid curb: cobra-head lamps (models near the route, glowing heads everywhere, pools of light on the asphalt), street trees in wells, parked cars, meters / hydrants near the route; crosswalks and stop bars at the crossings.
+- Bunker Hill over the tunnel: terraced blocks of retained ground at the tunnel roof's level (1 m steps down the grade, board-formed walls round both portals), plazas and lawns with trees, towers and plaza lamps on top, a planted lid over the shell. The old "street above" slabs at the portals are gone.
+- The on-ramp stands on retained fill: concrete walls down both sides to the street, a planted verge on top, a concrete apron at the foot, the loop's inside landscaped (grass, oaks, palms). The viaduct and the curve off it: a deck with fascia beams under the road and column bents with cap beams every 30 m; streets run underneath.
+- Beyond the district: ~900 distant towers out to ~1.7 km so the skyline runs down to the ground in front of the backdrop, and a freeway on piers across the far side (sodium heads, streams of head- and tail-lights).
+
+**Tunnel** (`dress_city.js tunnelShell`): the user's linear LED overhead luminaire (`source-models/incoming/ceiling-light`, 28k tris of heat-sink fins -> `city_tunlum` 9k tris, `tools/env/scripts/build_city2_props.py`, registered in the `[city2]` block of `assets.js` / manifest) in a row along each haunch, one every 12 m, hung on drop rods from a galvanised conduit run, each with a lit opal diffuser (unlit, bloomed); three per side per instanced group with a clustered far copy past 40 m. Replaces the continuous emissive LED strips; the road light pools stay.
+
+**Signs** (`src/drift/city_signs.js`, new): drawn MUTCD faces in one canvas atlas (no brands): W1-1 turn / W1-2 curve diamonds with W13-1P advisory speed plates (15-35 MPH from the radius) on the right ahead of each sharp bend (8), W1-8 chevrons round the outside of the tight ones (58, turned to the approaching driver), D3-1 green street name blades with block numbers on the corners of every crossing on the route (21, LA street names: numbered streets one way, Broadway / Hill / Olive / Grand / Hope / Figueroa ... the other). Galvanised posts. One instanced draw for all faces (aluminium backs), one for the posts.
+
+**Cost** (headless Chromium, Apple M3 Max via ANGLE Metal, 1600x900 at pixel ratio 1, `perf_bench.run`, max over five chase points; before = HEAD served from a clean worktree, after = this change on the same HEAD, alternating): draw calls low 377 -> 366, medium 529 -> 469, high 581 -> 613, ultra 797 -> 848; triangles (M) low 3.58 -> 3.82, medium 4.89 -> 5.60, high 6.66 -> 6.81, ultra 9.56 -> 9.02. To pay for the city: the route's parked cars and palms now go through `instProp` near / far bands (were full detail everywhere), building / prop lists in 900 m cells instead of 520, district cells far off the route out of the car's reflection probe (`noProbe`), only the cheaper library models in the district, cars / trees / lamp models only near the route (glowing heads beyond). GPU ms could not be compared absolutely (the GPU was shared with other sessions: the same build read 3-20 ms at low between runs); an A/B in one session with the district's meshes hidden vs shown at high: +0.4-1.2 ms per frame (~8 ms frames). Load (headless, warm cache): 6-12 s. No console errors; low / medium / high / ultra compile and draw clean (`cine_shots.tiers`); `vite build` to a scratch dir passes.
+
+**Shots** (`dev/shots/`): `city2_before_*` / `city2_after_*` (chase_0-11, raised_0-9, same cameras), side by side in `city2_compare_chase_a/b.jpg`, `city2_compare_raised_a/b.jpg`; details `city2_after_{tunnel,tunnelfix,portal,hill,underviaduct,ramp,street,signs,signclose,sign,sign2,blade}.jpg`. Helper: `dev/city2.js` (survey, view, plan, details, rasterPng, weigh, calls, bench).
+
+**Not done / notes**: the procedural facades are a shader on boxes (convincing at night from the road and the ramp, plain up close in daylight); no traffic moves on the grid streets (parked cars only, moving lights only on the far freeway); the hill's terrace walls are plain concrete (no stairs, no planting on the faces); the library's heavier storefront / hotel models stay on the route's own street (each is a draw per material). Testing was headless only (the user asked to keep off the shared browser pane).
+
+## Lamps tested in motion (a lamp looks the same lit-on from 300 m as from 20 m) and the sharp box behind the car in the motion blur [lights] [mb]
+
+**Lamps: measured in motion, not in stills**
+- Harness: headless Chromium only (muted), no Browser pane. Each of 860-1 200 frames is rendered with the camera flown along the road at 25 m/s: Sakura Pass s 1000-1440 (the tunnel approach and inside), Night City s 300-800.
+- Each frame is rendered twice, once with the lamp extras on (real pool lights, ground splats, far glow, halos) and once with them off. The difference is what the lamps add.
+- That contribution is sampled every frame at a ground point 2 m from each fixture toward the road, only where the point is unoccluded. `dev/lampdepth.js` reads the scene depth at given pixels.
+
+**Remaining cause: the ground light was real light only, with nothing standing in for it**
+- The real lights (4 in Sakura, 6 in the city) are handed between fixtures by distance rank. The ground under a lamp only lit up once that lamp was among the nearest few, so the road ahead brightened as you drove in.
+- In the tunnel, the floor beyond the nearest four lamps was dark. Compare frame 600 of `fix_drive_before_sakura_*` with `fix_drive_after_sakura_*`.
+
+**Fix: an always-on ground splat per fixture (`lampSplats` in dress_kit.js, used by every `lampPool`)**
+- One additive instanced quad per fixture on the ground under it, at road height (in tunnels the terrain is the hill above).
+- It is shaded with three's physical point-light falloff: inverse power `decay`, smooth cut at `reach`, cosine on a level floor, on a 0.2 albedo ground.
+- Its weight is 1 minus that fixture's real-light share. As a real light fades in, the splat fades out by the same amount, so the sum stays constant.
+- Radius capped at 3.5 x the mount height (under 3 % of the center light beyond), with a soft round edge.
+
+**Results**
+- Calibration, one fixture, real light alone vs splat alone, mean floor luminance under it (8-bit): Night City 86 vs 81, Sakura 52 vs 55.
+- Drive, median lamp contribution on the ground, mid (50-120 m) vs near (12-50 m):
+  - Sakura: 44 / 26 vs 39 / 29 per lamp before, e.g. 54 / 68, 53 / 56, 43 / 44 after (balanced).
+  - Night City: still noisy because of lane paint and overlapping heads at the sample point. The floor calibration matches.
+- Frame sequences: `fix_drive_{before,after}_{sakura,city}_{0,120,240,360,480,600}.jpg`.
+
+**Still open**
+- The real lights still light the tunnel walls near the camera only: the splats cover floors, not walls.
+- Coastal Cliffs has no real lamp lights (glow and halos only). Harbor Yard's own six-light pool runs only at night, and Harbor is a day map, so it was left alone.
+
+**Motion blur: the sharp box round the car (Volcano Island, ~150 km/h)**
+- Cause: the car exclusion in the velocity buffer (`GEO_FS`), in TAA and in the AO car rule was the car's oriented box (+0.22 m at the sides, +0.3 m at the ends, from 5 cm above its floor). Road inside that box (slopes, banks, pitch) was treated as car: no blur, and TAA reprojected it with the car's motion.
+- Fix: a per-pixel car mask.
+  - The car's merged shadow casters (reflect.js `buildCaster`) are drawn each frame into a full-res 8-bit target, with this frame's jitter, depth-tested in the shader against the scene depth.
+  - `carAt()` = inside the box AND (mask, or more than 0.45 m above the car's floor, which keeps the glass and cabin that the casters lack).
+  - The velocity pass reads the mask at the half-res texel center (2x2 average: a 1-2 px soft edge). TAA and the AO car rule use the same test.
+  - Falls back to the box when no mask is available.
+- Shots: `fix_mbcar_{before,after}_{island_600,circuit_300}.jpg`, plus `fix_mbcar_after_redrock_1500.jpg`. On Island the yellow line right behind the car was sharp before and is blurred after.
+
+**Checks**
+- All four tiers compile with no console errors on island, city and sakura.
+- NaN scan: no NaN / Inf (only the sun disc above 30 000).

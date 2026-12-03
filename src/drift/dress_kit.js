@@ -151,8 +151,6 @@ export function glowMesh(level, glows) {
 }
 /** Registers a lamp with the halo / wet-mirror system. */
 export function lampHead(level, x, y, z, hex, k, radius = 0.5, kind = 'flood') { level.lampHeads.push({ position: new THREE.Vector3(x, y, z), color: new THREE.Color(hex).multiplyScalar(k), radius, kind, dir: new THREE.Vector3(0, -1, 0) }); }
-/** n real point lights that follow the camera from lamp to lamp. A light fades out, moves, fades in (never jumps while lit);
- *  every registered lamp's halo strength follows its distance so lamps join and leave the halo pass at zero. */
 // [lights] A few real PointLights shared out over many fixtures (the nearest `n`). Each light's intensity follows how far inside
 // the nearest n its fixture is: zero at the edge (the distance of the (n+1)-th), full a little inside. A fixture leaves the set
 // exactly when it reaches the edge, so a light is only ever moved while it is dark: no blink while it travels (it used to fade
@@ -162,6 +160,7 @@ export function lampPool(level, spots, hex, full, n = 6, reach = 120, near = 110
   if (!spots.length) return;
   const pool = []; for (let k = 0; k < Math.min(n, spots.length); k++) { const L = new THREE.PointLight(hex, 0, reach, 1.8); L.position.copy(spots[k]); L.userData = { at: null, k: 0 }; level.root.add(L); level.lamps.push(L); pool.push(L); }
   const N = pool.length, best = [], bd = [], weight = new Map();
+  const splat = lampSplats(level, spots, hex, full, reach, 1.8), lit = new Map();   // [lights] what each real light adds to the ground, while it does not
   level.updaters.push((dt, t, cam) => {
     if (!cam) return; const cp = cam.position; dt = Math.min(dt || 0.016, 0.1);
     best.length = 0; bd.length = 0;                                 // the N + 1 nearest fixtures (insertion into a short list)
@@ -179,7 +178,47 @@ export function lampPool(level, spots, hex, full, n = 6, reach = 120, near = 110
       const w = u.at ? weight.get(u.at) : 0; u.k += (w - u.k) * Math.min(1, dt * 10);   // a short low-pass: smooth, never late enough to blink
       L.intensity = full * u.k;
     }
+    if (splat) { lit.clear(); for (const L of pool) if (L.userData.at) lit.set(L.userData.at, L.userData.k); splat.set(lit); }
   });
+}
+// [lights] Always-on ground light of every fixture in a pool: one additive splat per fixture on the ground under it, shaded with the
+// same falloff as three's physical point light (inverse power `decay`, smooth cut at `reach`, cosine on a level floor) on a
+// mid-grey ground. Its weight is 1 - the real light's share at that fixture, so as a real light fades in the splat fades out by
+// the same amount: the pool of light on the road looks the same from 300 m as from under the lamp.
+const SPLAT_VS = /* glsl */`
+  attribute vec3 aSp;                                            // fixture height above the floor, pool radius (m), weight
+  varying vec2 vP; varying float vH, vW, vR;
+  void main(){ vP = position.xz * 2.0 * aSp.y; vH = aSp.x; vW = aSp.z; vR = aSp.y; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }`;
+const SPLAT_FS = /* glsl */`
+  uniform vec3 uCol; uniform vec2 uRD;                           // light colour x intensity x albedo / pi; reach, decay
+  varying vec2 vP; varying float vH, vW, vR;
+  void main(){
+    if (vW < 0.002) discard;
+    float d = length(vec3(vP, vH)), c = vH / max(d, 1e-3), x = d / uRD.x, win = clamp(1.0 - x * x * x * x, 0.0, 1.0);
+    vec3 L = uCol * c / max(pow(d, uRD.y), 0.01) * win * win * vW * (1.0 - smoothstep(0.7, 1.0, length(vP) / vR));   // round, soft edge inside the quad
+    gl_FragColor = vec4(L, 1.0);
+  }`;
+function lampSplats(level, spots, hex, full, reach, decay) {
+  const road = level.road, terrain = level.terrain, n = spots.length, S = {};
+  const geo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), sp = new Float32Array(n * 3);
+  const im = new THREE.InstancedMesh(geo, new THREE.ShaderMaterial({ vertexShader: SPLAT_VS, fragmentShader: SPLAT_FS,
+    uniforms: { uCol: { value: new THREE.Color(hex).multiplyScalar(full * 0.2 / Math.PI) }, uRD: { value: new THREE.Vector2(reach, decay) } },
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, fog: false, toneMapped: false }), n);
+  const tr = level.track;
+  spots.forEach((p, i) => {
+    let gy = terrain ? terrain.height(p.x, p.z) : p.y - 6;
+    try { road.surface(p.x, p.z, undefined, S); if (Number.isFinite(S.y) && S.y < p.y && p.y - S.y < 15) gy = S.y; } catch (e) { /* terrain height */ }
+    if (tr) {                                                    // over the road (tunnels: the terrain there is the hill above): the road's height
+      let bs = 0, bd = 1e18; for (let q = tr.s0; q <= tr.s1; q += 2) { const dx = tr.x(q) - p.x, dz = tr.z(q) - p.z, dd = dx * dx + dz * dz; if (dd < bd) { bd = dd; bs = q; } }
+      const ry = tr.y(bs); if (bd < 16 * 16 && ry < p.y && p.y - ry < 15) gy = ry;
+    }
+    const h = Math.max(0.5, p.y - gy), r = Math.min(3.5 * h, Math.sqrt(Math.max(1, reach * reach - h * h)));   // past 3.5 h it adds under 3 % of the centre: not worth the fill
+    M.compose(V.set(p.x, gy + 0.04, p.z), Q.identity(), SC.set(2 * r, 1, 2 * r)); im.setMatrixAt(i, M); sp.set([h, r, 1], i * 3);
+  });
+  const attr = new THREE.InstancedBufferAttribute(sp, 3); attr.setUsage(THREE.DynamicDrawUsage); geo.setAttribute('aSp', attr);
+  im.frustumCulled = false; im.renderOrder = 2; im.name = 'kit:lampsplats'; im.castShadow = im.receiveShadow = false; im.userData.noProbe = true; level.root.add(im);
+  let last = null;
+  return { set(lit) { let ch = false; spots.forEach((p, i) => { const w = 1 - (lit.get(p) || 0); if (Math.abs(sp[i * 3 + 2] - w) > 1e-3) { sp[i * 3 + 2] = w; ch = true; } }); if (ch || !last) { attr.needsUpdate = true; last = 1; } } };
 }
 /** Falling streaks or drifting flecks in a box that follows the camera: rain (fall 22 m/s, long streaks) or petals (slow, short). */
 export function particles(level, o = {}) {
