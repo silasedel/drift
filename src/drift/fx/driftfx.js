@@ -37,7 +37,7 @@ const SURF = {
 const MAPFX = {
   lot:     { air: 'rain', wet: 0.85, plume: { buoyancy: 0.25, lifeMin: 1.2, lifeMax: 3.0 } },
   valley:  { air: 'motes', plume: { buoyancy: 0.5, lifeMin: 2.5, lifeMax: 5.0 }, edge: 'grass' },
-  heights: { air: null, snow: 'blizzard', spindrift: 16, plume: { buoyancy: -0.25, lifeMin: 2.2, lifeMax: 4.5 }, edge: 'snow', cold: 1 },
+  heights: { air: null, snow: 'flurry', spindrift: 16, plume: { buoyancy: -0.25, lifeMin: 2.2, lifeMax: 4.5 }, edge: 'snow', cold: 1 },
   redrock: { air: 'sand', plume: { buoyancy: 0.3, lifeMin: 3.5, lifeMax: 7.0 }, edge: 'sand' },
   ring:    { air: null, plume: { buoyancy: 0.6, lifeMin: 3, lifeMax: 6 } },             // vacuum: nothing hangs in it
   harbor:  { air: null, wet: 0, plume: { buoyancy: 0.2, lifeMin: 1.6, lifeMax: 3.6 } },   // damp sea fog: smoke hangs, no rain, no spray

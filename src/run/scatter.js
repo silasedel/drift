@@ -76,8 +76,11 @@ function natInject(sh, fx, mat) {
         #include <alphatest_fragment>
       #endif` : '\n      #include <alphatest_fragment>'));
   if (fx.snow) fs = fs.replace('#include <lights_physical_fragment>', `{ vec3 natWN = inverseTransformDirection(normal, viewMatrix);
-      float natSn = smoothstep(0.08, 0.5, natWN.y) * ${f1(fx.snow)};
-      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.84, 0.88, 0.95), natSn); }
+      // [atmo] snow lies in clumps on the up-facing tops of the boughs (world normal + a 15 cm clump pattern); the needles
+      // under and between them stay deep green-black instead of a uniform white wash
+      float natCl = fract(sin(dot(floor(vAtW * 6.5), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+      float natSn = smoothstep(0.22 + 0.32 * natCl, 0.7 + 0.15 * natCl, natWN.y) * ${f1(fx.snow)};
+      diffuseColor.rgb = mix(diffuseColor.rgb * 0.82, vec3(0.9, 0.92, 0.96), natSn); }
     #include <lights_physical_fragment>`);
   if (fx.transl) fs = fs.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
     #if NUM_DIR_LIGHTS > 0

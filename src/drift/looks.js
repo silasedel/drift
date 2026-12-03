@@ -185,7 +185,17 @@ for (const k in ATMO) if (LOOKS[k]) Object.assign(LOOKS[k], ATMO[k]);
 // the sky fill), crisp dark cast shadows that still hold detail, darker richer tarmac (roadTone), less auto-exposure lift
 const PHOTO = {
   valley: { ambient: 0.92, envIntensity: 0.48, roadTone: 0.82, roadWear: 0.7, vibrance: 0.14, saturation: 1.02, shadowTint: [-0.004, 0.001, 0.005], envTint: [0.94, 0.99, 1.04] },
-  heights: { roadWear: 0.5, shadowTint: [-0.003, 0.0, 0.007], envTint: [0.95, 0.99, 1.03] },   // snow shade stays cool, the tarmac not indigo
+  // Glacier Pass to the user's description (91 %, "MEDIUM LEFT"): late afternoon, the squall has passed. A low warm sun from
+  // the right / behind-right rakes through the pines (long hard tree shadows striping the road, warm patches between,
+  // sunlit snow warm white against cool blue shade), clear air so the massif ahead shows its ridges, gullies and rock bands
+  // with sky above, a few flakes still falling (snowfall 'flurry'), low cloud only in the valley bottoms, dark damp tarmac
+  // with sheen, slush at the edges; contrasty with a warm / cool split
+  heights: { sunDir: sun(48, 37), sunIntensity: 7.2, sunColor: 0xffd6a6, ambient: 0.85, hemiSky: 0x9fb4d8, hemiGround: 0x8a8c96, envIntensity: 0.4, envTint: [0.92, 0.98, 1.06], envSat: 0.8,
+    fogColor: 0xb4c2d6, fogSun: 0xffd8a8, fogDensity: 0.00011, fogFalloff: 0.005, fogUniform: 0.000025, fogSunAmt: 1.0, fogSunPow: 6, fogMax: 0.7,
+    mist: 0.004, mistFall: 0.03, mistBase: -70, mistColor: 0xd6dde8, haze: 1.6, hazeIso: 0.14, hazeNoise: 0.4, sunRays: 1.3, rayAir: 120,
+    cloudOver: 0.3, cloudOverSpeed: 0.006, skyCloudLit: 0xfff0dc, skyCloudDark: 0x8e9cb2, panoSat: 0.95, panoGain: 1.0, skyAureole: 0.35,
+    exposure: 0.76, ae: 0.3, contrast: 1.14, saturation: 1.04, shadowTint: [-0.004, 0.0, 0.01], highTint: [0.03, 0.014, -0.012],
+    roadWear: 0.4, roadTone: 0.7, roadGloss: 0.5, roadSnow: [1.0, 0.25, 0.3], bloom: [0.14, 0.66, 1.05] },
   // Red Rock to the user's lighting mockup: a hard desert sun with a real key:fill ratio (~5:1: sun up, sky fill and ambient
   // down), the sun lower (36 deg) so cliffs model in light and shade and the car throws a crisp shadow beside itself, less
   // mid-distance haze, a deeper sky, darker richer tarmac (less bleaching), micro-contrast in the grade
