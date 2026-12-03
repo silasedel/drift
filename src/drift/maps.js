@@ -67,7 +67,7 @@ export const MAPS = {
   },
   // ---------------------------------------------------------------- medium: alpine pass
   heights: {
-    id: 'heights', name: 'THE HEIGHTS', sub: 'Alpine descent with real hairpins', difficulty: 'MEDIUM', song: 'heights',
+    id: 'heights', name: 'GLACIER PASS', sub: 'Alpine descent with real hairpins', difficulty: 'MEDIUM', song: 'heights',
     env: { ...LEVELS.heights.env, weather: 'none', sunDir: sun(40, 46), ambient: 2.2 },
     biome: { ...LEVELS.heights.biome, ...common, warp: 0.12, wallRough: 10, terraceH: 18, mtnAmp: 620, rimFar: 160, coverAlt: 250, coverSoft: 30, tree: { thresh: 0.34, slopeMax: 0.5, line: 160 }, flora: { ...LEVELS.heights.biome.flora, snowAbove: 250 } },
     terrain, shadowExtent: 70,

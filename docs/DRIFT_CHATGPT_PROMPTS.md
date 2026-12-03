@@ -17,7 +17,7 @@ with a solid background, say "same image, transparent background".
 
 ## Round 4 · the new maps (the game shows these cards as IN PROGRESS until the maps are built)
 
-Three images per map, saved with these exact file names. The loading image also becomes the map's card picture right away. Skies are 2:1 panoramas, backdrops are 3:1 transparent strips.
+Three images per map, saved with these exact file names. **Most important first: the Harbor Yard set (being built now), then every `load_` image (they become the map cards).** The loading image also becomes the map's card picture right away. Skies are 2:1 panoramas, backdrops are 3:1 transparent strips.
 
 ### AIRFIELD (Practice 2): abandoned runway at golden hour
 
@@ -40,36 +40,34 @@ A very wide 3:1 panoramic strip, photorealistic, of flat open grassland at golde
 
 `load_harbor.jpg` (16:9)
 ```
-Photorealistic low wide shot down a wide asphalt lane in a container port at dawn: stacks of weathered shipping containers in faded red, blue, green and orange on both sides, huge gantry cranes above, sea fog drifting through and lit gold by the low sun, sodium lights still glowing, wet puddles reflecting the sky, no logos or company names
+Photorealistic cinematic low shot down a wide wet asphalt lane in a huge container port before dawn, thick rolling sea fog: towering stacks of weathered corrugated shipping containers in faded red, blue, green and orange fading into the fog, giant gantry cranes overhead disappearing into the mist, sodium floodlights and tall light masts making glowing orange cones and god rays through the fog, deep puddles reflecting the lights, moody teal and orange color grade, no logos or company names
 ```
 
 `sky_harbor.jpg` (2:1 panorama)
 ```
-Create a wide 2:1 equirectangular 360-degree sky panorama, photorealistic, a cool hazy dawn over the sea: pale peach and gold near the sun, soft blue-grey above, thin layers of fog-softened cloud. The sun is a small bright disc exactly at the horizontal centre of the image, about 6 degrees above the horizon. The horizon is a perfectly level line across the exact vertical middle of the image; below it only soft pale haze. No ground, no buildings, no trees, no text. Seamless left-right wrap.
+Create a wide 2:1 equirectangular 360-degree sky panorama, photorealistic, a foggy pre-dawn sky over the sea: thick soft grey-blue fog and low overcast, a faint warm glow low on one side where the sun is about to rise, everything muted and misty. The brightest glow is exactly at the horizontal centre of the image, just above the horizon. The horizon is a perfectly level line across the exact vertical middle of the image; below it only soft pale haze. No ground, no buildings, no trees, no text. Seamless left-right wrap.
 ```
 
 `backdrop_harbor.png` (transparent, very wide 3:1)
 ```
-A very wide 3:1 panoramic strip, photorealistic, of a distant industrial harbor at dawn in light fog: rows of gantry cranes, stacked containers, a moored container ship and a faint city skyline behind, softened by haze. Straight-on view, perfectly level, evenly spread from the left edge to the right edge with nothing dominant, so the strip can repeat side by side. The sky above the scenery is fully TRANSPARENT. The scenery fills the lower half and touches the bottom edge all the way across. No text, no logos. PNG with transparent background.
+A very wide 3:1 panoramic strip, photorealistic, of a huge industrial harbor dissolving into thick sea fog before dawn: rows of gantry cranes with small warning lights, stacked containers, a moored container ship, light masts glowing orange through the mist, the farthest shapes almost lost in the fog. Straight-on view, perfectly level, evenly spread from the left edge to the right edge with nothing dominant, so the strip can repeat side by side. The sky above the scenery is fully TRANSPARENT. The scenery fills the lower half and touches the bottom edge all the way across. No text, no logos. PNG with transparent background.
 ```
-
-### COASTAL CLIFFS (Medium 2): California cliff road at high noon
+### COASTAL CLIFFS (Medium 2): California cliff road at sunset
 
 `load_coast.jpg` (16:9)
 ```
-Photorealistic wide shot of a two-lane mountain road cut into steep coastal cliffs high above a deep blue Pacific ocean at midday: white surf crashing on rocks far below, golden dry grass and wind-bent cypress trees, a white lighthouse on a distant headland, a natural sea arch, crisp bright sunlight and clear air
+Photorealistic cinematic wide shot of a two-lane road carved into steep coastal cliffs high above the Pacific at sunset, Big Sur California style: the sun sinking into the ocean, the sky blazing orange and pink, golden light raking across dry grass and wind-bent cypress trees, white surf crashing on dark rocks far below, a lighthouse on a distant headland, a concrete arch bridge spanning a canyon, long shadows
 ```
 
 `sky_coast.jpg` (2:1 panorama)
 ```
-Create a wide 2:1 equirectangular 360-degree sky panorama, photorealistic, a bright clear midday coastal sky: deep saturated blue overhead fading to pale haze at the horizon, a few small white clouds. The sun is a small bright disc exactly at the horizontal centre of the image, about 65 degrees above the horizon. The horizon is a perfectly level line across the exact vertical middle of the image; below it only soft pale haze. No ground, no buildings, no trees, no text. Seamless left-right wrap.
+Create a wide 2:1 equirectangular 360-degree sky panorama, photorealistic, a California coast sunset: a blazing orange and gold sky near the sun fading through pink to deep blue overhead, thin streaks of cloud lit pink and orange, warm haze over the sea. The sun is a small bright disc exactly at the horizontal centre of the image, about 3 degrees above the horizon. The horizon is a perfectly level line across the exact vertical middle of the image; below it only soft pale haze. No ground, no buildings, no trees, no text. Seamless left-right wrap.
 ```
 
 `backdrop_coast.png` (transparent, very wide 3:1)
 ```
-A very wide 3:1 panoramic strip, photorealistic, of a rugged sunlit coastline: layered headlands and cliffs dropping into a calm blue sea, golden grass hills above, a lighthouse on one far point, sea haze softening the farthest ridges. Straight-on view, perfectly level, evenly spread from the left edge to the right edge with nothing dominant, so the strip can repeat side by side. The sky above the scenery is fully TRANSPARENT. The scenery fills the lower half and touches the bottom edge all the way across. No text, no logos. PNG with transparent background.
+A very wide 3:1 panoramic strip, photorealistic, of a rugged California coastline at sunset: layered headlands and steep cliffs dropping into the ocean, golden-lit grassy hills, cypress trees, a lighthouse on a far point, the farthest ridges fading into pink and orange sea haze. Straight-on view, perfectly level, evenly spread from the left edge to the right edge with nothing dominant, so the strip can repeat side by side. The sky above the scenery is fully TRANSPARENT. The scenery fills the lower half and touches the bottom edge all the way across. No text, no logos. PNG with transparent background.
 ```
-
 ### NIGHT CITY (Hard 2): downtown at midnight in the rain
 
 `load_city.jpg` (16:9)
@@ -87,7 +85,7 @@ Create a wide 2:1 equirectangular 360-degree sky panorama, photorealistic, an ov
 A very wide 3:1 panoramic strip, photorealistic, of a downtown skyline at night in light rain: dense glass towers with thousands of lit windows, red aviation lights on the tops, freeway overpasses glowing with sodium lights below, everything softened by rain haze. Straight-on view, perfectly level, evenly spread from the left edge to the right edge with nothing dominant, so the strip can repeat side by side. The sky above the scenery is fully TRANSPARENT. The scenery fills the lower half and touches the bottom edge all the way across. No text, no logos. PNG with transparent background.
 ```
 
-### SAKURA PASS (Extreme 2): Japanese mountain road at sunset
+### SAKURA PASS (Extreme 1): Japanese mountain road at sunset
 
 `load_sakura.jpg` (16:9)
 ```
@@ -104,23 +102,22 @@ Create a wide 2:1 equirectangular 360-degree sky panorama, photorealistic, a dra
 A very wide 3:1 panoramic strip, photorealistic, of steep layered Japanese mountain ridges at sunset with cedar forests and patches of pink cherry blossom, a misty valley and a glimpse of the sea, distant ridges fading into pink haze. Straight-on view, perfectly level, evenly spread from the left edge to the right edge with nothing dominant, so the strip can repeat side by side. The sky above the scenery is fully TRANSPARENT. The scenery fills the lower half and touches the bottom edge all the way across. No text, no logos. PNG with transparent background.
 ```
 
-### VOLCANO ISLAND (Extreme): jungle switchbacks up a tropical volcano
+### VOLCANO ISLAND (Extreme 2): a lap of a Hawaiian island around its volcano
 
 `load_island.jpg` (16:9)
 ```
-Photorealistic wide shot of a twisting jungle road climbing the side of a tropical volcano in bright morning sun: dense green palms and ferns, black volcanic rock walls, a turquoise lagoon and black-sand beach far below, the steaming volcano summit above, a few wisps of cloud on its slopes
+Photorealistic cinematic aerial three-quarter view of a small Hawaiian volcanic island in bright tropical morning light: a large smoking volcano cone in the middle with dark lava slopes and green jungle on its flanks, a winding two-lane road looping all the way around the island between the volcano and the coast, black-sand beaches, black lava rock meeting turquoise water and white surf, palm groves, sea cliffs on one side
 ```
 
 `sky_island.jpg` (2:1 panorama)
 ```
-Create a wide 2:1 equirectangular 360-degree sky panorama, photorealistic, a bright tropical morning sky: vivid blue with big puffy white cumulus clouds, warm haze at the horizon. The sun is a small bright disc exactly at the horizontal centre of the image, about 35 degrees above the horizon. The horizon is a perfectly level line across the exact vertical middle of the image; below it only soft pale haze. No ground, no buildings, no trees, no text. Seamless left-right wrap.
+Create a wide 2:1 equirectangular 360-degree sky panorama, photorealistic, a bright tropical Hawaiian morning: vivid deep blue sky with big puffy white trade-wind cumulus clouds, warm haze at the horizon over the ocean. The sun is a small bright disc exactly at the horizontal centre of the image, about 35 degrees above the horizon. The horizon is a perfectly level line across the exact vertical middle of the image; below it only soft pale haze. No ground, no buildings, no trees, no text. Seamless left-right wrap.
 ```
 
 `backdrop_island.png` (transparent, very wide 3:1)
 ```
-A very wide 3:1 panoramic strip, photorealistic, of a tropical volcanic island seen from the sea side: a tall cone-shaped volcano with a thin plume of steam, jungle-covered green ridges, black lava fields running to the shore, turquoise water at the edge, haze on the farthest slopes. Straight-on view, perfectly level, evenly spread from the left edge to the right edge with nothing dominant, so the strip can repeat side by side. The sky above the scenery is fully TRANSPARENT. The scenery fills the lower half and touches the bottom edge all the way across. No text, no logos. PNG with transparent background.
+A very wide 3:1 panoramic strip, photorealistic, of open tropical Pacific ocean seen from a Hawaiian shore: a calm deep blue sea, a few distant small islands and sea stacks, white surf lines, the farthest shapes fading into warm haze. Straight-on view, perfectly level, evenly spread from the left edge to the right edge with nothing dominant, so the strip can repeat side by side. The sky above the scenery is fully TRANSPARENT. The scenery fills the lower half and touches the bottom edge all the way across. No text, no logos. PNG with transparent background.
 ```
-
 ### SKYREACH CIRCUIT (mountain circuit), daytime
 
 `load_circuit.jpg` (16:9)

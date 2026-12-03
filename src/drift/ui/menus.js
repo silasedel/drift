@@ -16,11 +16,10 @@ const DIFFS = ['PRACTICE', 'EASY', 'MEDIUM', 'HARD', 'EXTREME'];
 const MAP_GROUPS = [
   { k: 'PRACTICE', maps: ['lot', { id: 'airfield', name: 'AIRFIELD', sub: 'Abandoned runway and hangars at golden hour' }] },
   { k: 'EASY', maps: [{ id: 'harbor', name: 'HARBOR YARD', sub: 'Container port in the dawn sea fog' }, 'valley'] },
-  { k: 'MEDIUM', maps: ['heights', { id: 'coast', name: 'COASTAL CLIFFS', sub: 'California cliff road over the Pacific, high noon' }] },
+  { k: 'MEDIUM', maps: ['heights', { id: 'coast', name: 'COASTAL CLIFFS', sub: 'California cliff road over the Pacific at sunset' }] },
   { k: 'HARD', maps: ['redrock', { id: 'city', name: 'NIGHT CITY', sub: 'Downtown after midnight, rain on the streets' }] },
-  { k: 'EXTREME', maps: [{ id: 'sakura', name: 'SAKURA PASS', sub: 'Japanese mountain descent at sunset' }, { id: 'island', name: 'VOLCANO ISLAND', sub: 'Jungle switchbacks up a tropical volcano' }] },
+  { k: 'EXTREME', maps: [{ id: 'sakura', name: 'SAKURA PASS', sub: 'Japanese mountain descent at sunset' }, { id: 'island', name: 'VOLCANO ISLAND', sub: 'A lap of a Hawaiian island around its smoking volcano' }] },
   { k: 'CIRCUIT', maps: ['circuit', { id: 'cota', name: 'LONE STAR CIRCUIT', sub: 'Texas Grand Prix track in the late sun' }] },
-  { k: 'BONUS', maps: ['ring'] },
 ];
 // what each difficulty means, in one line (map select)
 const DIFF_TEXT = {
@@ -568,7 +567,7 @@ export class Menus {
     const row = h('div', 'mp-row stacked', body);
     const byId = new Map(maps.map((m) => [m.id, m])), cols = [];
     for (const G of MAP_GROUPS) { const list = G.maps.map((x) => (typeof x === 'string' ? byId.get(x) : byId.get(x.id) || { ...x, wip: true })).filter(Boolean); if (list.length) cols.push({ k: G.k, list }); }
-    for (const m of maps) if (!cols.some((c) => c.list.includes(m))) cols.push({ k: String(m.difficulty || 'MORE').toUpperCase(), list: [m] });   // anything new not placed yet
+    for (const m of maps) if (m.id !== 'ring' && !cols.some((c) => c.list.includes(m))) cols.push({ k: String(m.difficulty || 'MORE').toUpperCase(), list: [m] });   // anything new not placed yet
     const colEl = {}; for (const c of cols) { const el = h('div', 'mp-col', row, `<div class="mp-col-h">${esc(c.k)}</div>`); colEl[c.k] = el; for (const m of c.list) m._col = el; }
     let sel = maps.find((m) => m.id === g.save.map) || maps[0];
     const startBtn = this.b(foot, 'START' + ICON.right, () => sel && this.launch(sel.id), 'primary big');
