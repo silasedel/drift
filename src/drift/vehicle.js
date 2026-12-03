@@ -200,10 +200,18 @@ export class Vehicle {
     this.steer += clamp(target - this.steer, -rate * dt, rate * dt);
     const cd = Math.cos(this.steer), sd = Math.sin(this.steer);
 
+    // [brk] how sideways the car is, from the REAR axle's slip angle (a tight low-speed turn has body slip from geometry alone,
+    // the rear axle does not): sideK 0 below ~8 deg, 1 from ~18 deg; rearUse 0 -> 1 as the rears near their peak slip angle.
+    const aRear = Math.atan2(Math.abs(vl + this.r * this.lr), Math.max(Math.abs(u), 3)) * clamp((speed - 4) / 4, 0, 1);
+    const sideK = clamp((aRear - 0.14) / 0.17, 0, 1);
+    const rearUse = clamp((aRear / (S.slipPeakA * (S.rearPeakK ?? 0.72)) - (S.diveUse0 ?? 0.6)) / 0.8, 0, 1);   // rears nearing their peak
     // ---- loads
     const m = S.mass, hcg = S.cgH, L = S.wheelbase, W = S.track;
     const down = 0.5 * 1.2 * S.clA * speed * speed;
-    const longT = m * this.axF * hcg / L;
+    // [brk] under braking a little less of the pitch moment reaches the axles (anti-dive geometry), and less again once the
+    // rears are near their limit, so a stab of the brake does not suddenly unload the rears: with the 0.25 s pedal ramp this keeps a
+    // mid-drift brake an angle trim instead of a snap. Accelerating and lifting are unchanged.
+    const longT = m * this.axF * hcg / L * (this.axF < 0 ? 1 - (1 - lerp(S.diveK ?? 1, S.diveSlideK ?? 1, rearUse)) * this.brake : 1);
     const latTot = m * this.ayF * hcg / W;                 // + ay (to the right) loads the LEFT wheels
     const Wf = m * G * S.frontBias + down * S.aeroBal, Wr = m * G * (1 - S.frontBias) + down * (1 - S.aeroBal);
     const Fz = this.Fz;
@@ -304,7 +312,10 @@ export class Vehicle {
     const rearSplit = S.drivetrain === 'AWD' ? S.rearSplit : 1;
 
     // ---- tires
-    const brakeF = this.brake * S.brakeForce;                      // total brake force (N) at full pedal
+    // [brk] sideways, a full pedal is a soft 70%: a keyboard brake mid-drift trims the speed and adds a few degrees instead of
+    // throwing the weight forward hard enough to spin the car (an analog pedal below the cap is untouched)
+    const pedal = Math.min(this.brake, 1 - (1 - (S.brakeSideCap ?? 1)) * sideK);
+    const brakeF = pedal * S.brakeForce;                           // total brake force (N) at full pedal
     let Ff = 0, Fr = 0, tau = 0, rollF = 0;
     const slideK = S.tyreSlide, fall = S.tyreFall ?? 0.9, muX = S.muLong ?? 1.08, rk = this._rk;
     // front pair, and the rear pair's kinematics
@@ -343,7 +354,10 @@ export class Vehicle {
       // cornering (and after the load the braking moved forward), so a stamp on the brake mid-corner never locks the
       // rears and swaps the car's ends. The handbrake is not limited: locking the rears is what it is for.
       let TbS = brakeF * (1 - S.brakeBias) * wR;
-      if (TbS > 0) { let capT = 0; for (let j = 0; j < 2; j++) { const q = rk[j], sy = Math.abs(q[1] / q[3]) / (S.slipPeakA * (S.rearPeakK ?? 0.72)); capT += q[2] * muX * wR * Math.max(0.15, 1 - (S.absLatR ?? 0.6) * Math.min(1, sy)); } TbS = Math.min(TbS, capT * 0.9); }
+      // [brk] and once the rears are really sliding (past their peak slip angle) their brake fades to ~10% off the gas: a sideways
+      // tire has no grip to spare for braking, and dragging it only lets the tail go further. With the gas down most of it stays
+      // (rearSlideThr): there it only trims the wheelspin (without it, sturm's angle grew 18 deg on a held brake)
+      if (TbS > 0) { let capT = 0; const rs = lerp(S.rearSlideBrake ?? 1, 1, this.throttle * (S.rearSlideThr ?? 0)); for (let j = 0; j < 2; j++) { const q = rk[j], sy = Math.abs(q[1] / q[3]) / (S.slipPeakA * (S.rearPeakK ?? 0.72)); capT += q[2] * muX * wR * Math.max(0.15 * rs, (1 - (S.absLatR ?? 0.6) * Math.min(1, sy)) * (1 - (1 - rs) * clamp(sy - 1, 0, 1))); } TbS = Math.min(TbS, capT * 0.9); }
       const Tb = TbS + this.handbrake * S.handbrakeT;
       let Tdrive = driveT * rearSplit; const slR = S.slideR ?? slideK, fallR = S.tyreFallR ?? fall;   // [lead] rear tires are stiffer than the fronts (rearPeakK): they peak at a smaller slip angle, so turn-in does not swing the tail out and steal the turn
       // limited-slip differential (S.diffTBR = torque bias ratio; none = locked): the axle can only take as much drive as

@@ -66,6 +66,14 @@ export function buildSpec(car) {
   // [hs] brakes: about 1 g at full pedal, as a road car on good tires (40 m from 100 km/h). They used to be sized with the
   // tire grip (up to 1.8 g, 22-27 m) and stopped the car dead.
   S.brakeForce = S.brakeForce || S.mass * G * 0.98 * (S.brakeForceK || 1);
+  // [brk] the brake in a drift ("the brake does too much, the second I press it mid-drift it loses traction"): sideways, a
+  // full pedal is a soft 70% (brakeSideCap), the sliding rears' brake fades to ~10% off the gas (rearSlideBrake; with
+  // the gas down most of it stays, where it only trims the wheelspin: rearSlideThr), and under braking 80%
+  // of the pitch moment reaches the axles in a grip corner, 50% once the rears are near their limit (diveK / diveSlideK,
+  // anti-dive geometry): a brake tap trims speed and adds a few degrees, a held brake slows the slide without spinning it,
+  // and a brake at turn-in loads the nose without snapping the tail. Straight-line stops unchanged (36-42 m from 100 km/h).
+  // Measured with dev/brakedrift.mjs (held / entry / mid; --nobrk = without these).
+  S.brakeSideCap = S.brakeSideCap ?? 0.7; S.rearSlideBrake = S.rearSlideBrake ?? 0.1; S.rearSlideThr = S.rearSlideThr ?? 0.6; S.diveK = S.diveK ?? 0.8; S.diveSlideK = S.diveSlideK ?? 0.5;
   // the handbrake must lock the rear axle on any surface, at any speed (downforce included)
   S.handbrakeT = S.handbrakeT || 1.9 * S.muR * (S.muLong || 1.08) * S.mass * G * (1 - S.frontBias) * S.wheelR;
   // gearbox: six ratios spread geometrically from a first gear good for ~0.2 of top speed up to top speed at the redline
