@@ -42,7 +42,7 @@ export async function dressSakura(level, A) {
   mist(level, { color: 0xd9c0a4, alpha: 0.24 });                                                                 // mist below the cliffs and in the gorge
   boxesMesh(level, boxes, { name: 'sakura:concrete', roughness: 0.9 }); boxesMesh(level, earth, { name: 'sakura:earth', roughness: 1 }); glowMesh(level, glows);
   lampPool(level, spots, 0xffa040, 900, 4, 40, 200, 320);                                                      // real light inside the tunnels
-  const n1 = await instProp(level, A, 'sakura_tree', groves, { chunk: 150, far: 330, matte: true }), n2 = await instProp(level, A, 'pine_a', pines, { chunk: 200, far: 520 });
+  const n1 = groves.length, n2 = 0;   // [isl] cherries and pines come from the nature planting (dress.js NATURE.sakura: impostors far, wind, grass cards)
   const n3 = await instProp(level, A, 'torii', gates, { solid: true }), n4 = await instProp(level, A, 'stone_lantern', lanterns, { solid: true });
   for (const g of gates) { const half = g[4] * 3.6; for (const sd of [-1, 1]) level.solids.push({ x: g[0] - Math.cos(g[3] + Math.PI / 2) * sd * half, z: g[2] + Math.sin(g[3] + Math.PI / 2) * sd * half, r: 0.6 }); }
   particles(level, { points: true, count: 1400, box: [56, 18, 56], vel: [1.6, -0.9, 0.7], len: 0.01, color: 0xffb8cc, alpha: 0.9 });   // petals

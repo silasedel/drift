@@ -263,6 +263,7 @@ export const PROPS = [
   {"name": "basalt_shore", "size": [59.5, 3.24, 42.52], "tris": 5000, "tags": ["island", "rock"], "kb": 1745, "credit": "coast_rocks_01 - Poly Haven (CC0)"},
   {"name": "lavarock", "size": [1.52, 1.71, 2.79], "tris": 6000, "tags": ["island", "rock"], "kb": 1171, "credit": "vesicular lava rock photoscan (user download, DriftWorld_Incoming/model)"},
   {"name": "lavaflow", "size": [17.3, 1.64, 16.49], "tris": 8000, "tags": ["island", "rock"], "kb": 1196, "credit": "pahoehoe lava flow 3D scan (user download, DriftWorld_Incoming/lava-flow-pbr-3d-scan)"},
+  {"name": "boulder_moss", "size": [4.83, 1.6, 4.95], "tris": 2399, "tags": ["coast", "sakura", "rock"], "kb": 1934, "credit": "mossy beach boulder photoscan (user download, DriftWorld_Incoming/mossy-beach-boulder-photoscan)"},
   /*PROPS-END*/
 ];
 const propIndex = new Map(PROPS.map((p) => [p.name, p]));

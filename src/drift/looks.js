@@ -50,7 +50,8 @@ export const LOOKS = legacy ? {} : {
     bloom: [0.08, 0.6, 1.2], exposure: 0.74, ae: 0.5, aeRef: 0.2, aeMin: 0.6, aeMax: 1.7, flare: 0.8, saturation: 1.14, contrast: 1.1 },
 };
 // [td] Airfield: golden hour. The sun low down the runway, long shadows, warm dust in the air, shafts between the hangars.
-if (LOOKS.circuit) LOOKS.airfield = { ...LOOKS.circuit, sunDir: sun(-25, 11), sunIntensity: 5.6, sunColor: 0xffb86a, ambient: 0.95, hemiSky: 0xbfb2a4, hemiGround: 0x7c6842, skyTop: 0x3f6fb4, skyHorizon: 0xf8cf96, skyBottom: 0xb89c72, skyCloudLit: 0xffd8a4, skyCloudDark: 0x9c8684, skyClouds: 0.3,
+if (LOOKS.circuit) LOOKS.airfield = { ...LOOKS.circuit, sunDir: sun(-25, 6.5), cloudOver: 0.25, cloudOverSpeed: 0.0022, panoDrift: 0.0003,   // [isl] sun where the sky photo has it; clouds drift slowly
+  sunIntensity: 5.6, sunColor: 0xffb86a, ambient: 0.95, hemiSky: 0xbfb2a4, hemiGround: 0x7c6842, skyTop: 0x3f6fb4, skyHorizon: 0xf8cf96, skyBottom: 0xb89c72, skyCloudLit: 0xffd8a4, skyCloudDark: 0x9c8684, skyClouds: 0.3,
   fogColor: 0xe4c79a, fogSun: 0xffcf8c, fogDensity: 0.0002, fogUniform: 0.00006, fogSunAmt: 1.2, haze: 2.6, hazeIso: 0.2, exposure: 0.82, saturation: 1.12, contrast: 1.08 };
 // [isl] Volcano Island: a clear tropical morning under the sky photo (sun 32 deg up, where the photo has it). Sea haze at the
 // horizon matches the photo's horizon band, a thin layer of cumulus drifts slowly over the photo and the photo itself turns
@@ -60,10 +61,12 @@ if (LOOKS.circuit) LOOKS.island = { ...LOOKS.circuit, sunDir: sun(70, 32), sunIn
   fogColor: 0xc4d0de, fogSun: 0xfff2dc, fogDensity: 0.00011, fogFalloff: 0.009, fogUniform: 0.000035, fogSunAmt: 1.1, fogSunPow: 8, fogMax: 0.78, haze: 1.7, hazeIso: 0.15,
   exposure: 0.78, saturation: 1.12, contrast: 1.1, shadowTint: [-0.004, 0.0, 0.01], highTint: [0.012, 0.006, -0.008], flare: 0.8 };
 // [td] Coastal Cliffs: sunset. The sun 7 degrees up over the water, everything gold and long-shadowed, warm haze on the sea.
-if (LOOKS.circuit) LOOKS.coast = { ...LOOKS.circuit, sunDir: sun(-95, 7), sunIntensity: 5.2, sunColor: 0xffa860, ambient: 0.9, hemiSky: 0xc8a8a0, hemiGround: 0x7a6040, skyTop: 0x3a5a9c, skyHorizon: 0xffb878, skyBottom: 0xc09068, skyCloudLit: 0xffc890, skyCloudDark: 0x8a6a78,
-  fogColor: 0xe8b890, fogSun: 0xffc080, fogDensity: 0.00022, fogUniform: 0.00007, fogSunAmt: 1.3, haze: 2.8, hazeIso: 0.2, exposure: 0.84, saturation: 1.14 };
+if (LOOKS.circuit) LOOKS.coast = { ...LOOKS.circuit, sunDir: sun(-95, 5), cloudOver: 0.28, cloudOverSpeed: 0.0022, panoDrift: 0.0003,   // [isl] sun where the sky photo has it; clouds drift slowly
+  sunIntensity: 5.6, sunColor: 0xffa860, ambient: 1.25, hemiSky: 0xc8a8a0, hemiGround: 0x7a6040, skyTop: 0x3a5a9c, skyHorizon: 0xffb878, skyBottom: 0xc09068, skyCloudLit: 0xffc890, skyCloudDark: 0x8a6a78,
+  fogColor: 0xe8b890, fogSun: 0xffc080, fogDensity: 0.00017, fogUniform: 0.00005, fogSunAmt: 1.3, haze: 2.8, hazeIso: 0.2, exposure: 0.84, saturation: 1.14 };
 // [td] Sakura Pass: sunset in the mountains. Low pink-gold sun, rose haze, mist lying in the valley below.
-if (LOOKS.circuit) LOOKS.sakura = { ...LOOKS.circuit, sunDir: sun(-110, 13), sunIntensity: 6.0, sunColor: 0xffc080, ambient: 1.05, hemiSky: 0xb8c0d8, hemiGround: 0x6a5a40, skyTop: 0x3a62a8, skyHorizon: 0xffc890, skyBottom: 0xb8a080, skyCloudLit: 0xffd8a8, skyCloudDark: 0x8a7a88,
+if (LOOKS.circuit) LOOKS.sakura = { ...LOOKS.circuit, sunDir: sun(-110, 8.5), cloudOver: 0.28, cloudOverSpeed: 0.0022, panoDrift: 0.0003,   // [isl] sun where the sky photo has it; clouds drift slowly
+  sunIntensity: 6.0, sunColor: 0xffc080, ambient: 1.05, hemiSky: 0xb8c0d8, hemiGround: 0x6a5a40, skyTop: 0x3a62a8, skyHorizon: 0xffc890, skyBottom: 0xb8a080, skyCloudLit: 0xffd8a8, skyCloudDark: 0x8a7a88,
   fogColor: 0xe8cfa8, fogSun: 0xffd090, fogDensity: 0.00016, fogFalloff: 0.012, fogUniform: 0.00003, fogSunAmt: 1.1, haze: 1.5, hazeIso: 0.16, exposure: 0.8, saturation: 1.16, contrast: 1.12 };
 // [td] Night City: rain after midnight. Sodium and LED street light, a dull orange-magenta overcast lit from below, wet tarmac.
 if (LOOKS.lot) LOOKS.city = { ...LOOKS.lot, sunDir: sun(140, 30), sunIntensity: 0.1, sunColor: 0x8090c8, ambient: 0.3, hemiSky: 0x26304e, hemiGround: 0x1a1412, envIntensity: 0.7, exposure: 0.9,
@@ -79,5 +82,6 @@ if (LOOKS.lot) LOOKS.harbor = { ...LOOKS.lot, sunDir: sun(110, 2.5), sunIntensit
   halo: 0.45, haloFall: 0.09, haloBeam: 0.85, haloGain: 1.0, bloom: [0.3, 0.7, 0.85], bloomClamp: 24, saturation: 1.18, contrast: 1.08, roadWet: 0.5, wetReflect: 1,
   ae: 0.6, aeRef: 0.042, aeMin: 0.45, aeMax: 1.8, flare: 0, flareLamps: 0.8, lampShadow: 0 };
 // [td] Lone Star: the circuit's race-day look moved to a golden late afternoon (low warm sun, long shadows, amber haze)
-if (LOOKS.circuit) LOOKS.cota = { ...LOOKS.circuit, sunDir: sun(-70, 17), sunIntensity: 5.4, sunColor: 0xffc98a, ambient: 1.0, hemiSky: 0xcdbba6, hemiGround: 0x7a6a48, skyTop: 0x4676bc, skyHorizon: 0xf6d2a0, skyBottom: 0xb09a7c, skyCloudLit: 0xffe2b8, skyCloudDark: 0xa08a86, fogColor: 0xe6cfa8, fogSun: 0xffd6a0, haze: 2.2, exposure: 0.8 };
+if (LOOKS.circuit) LOOKS.cota = { ...LOOKS.circuit, sunDir: sun(-70, 17), cloudOver: 0.25, cloudOverSpeed: 0.0022, panoDrift: 0.0003,   // [isl] clouds drift slowly over the photo
+  sunIntensity: 5.4, sunColor: 0xffc98a, ambient: 1.0, hemiSky: 0xcdbba6, hemiGround: 0x7a6a48, skyTop: 0x4676bc, skyHorizon: 0xf6d2a0, skyBottom: 0xb09a7c, skyCloudLit: 0xffe2b8, skyCloudDark: 0xa08a86, fogColor: 0xe6cfa8, fogSun: 0xffd6a0, haze: 2.2, exposure: 0.8 };
 export { sun as sunDirection };

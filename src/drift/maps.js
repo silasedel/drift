@@ -313,11 +313,12 @@ MAPS.island = {
 // ---------------------------------------------------------------- [td] medium 2: a shore road at sunset
 const COAST_PRE = [S(50), A(140, 28), S(36)], COAST_POST = [S(130), A(140, -30), S(70)];
 MAPS.coast = {
-  id: 'coast', name: 'COASTAL CLIFFS', sub: 'A shore road at sunset: sweeping corners with the sea beside you', difficulty: 'MEDIUM', song: 'hub', like: 'cota', audioLike: 'valley', backdrop: 'coast',
+  id: 'coast', name: 'COASTAL CLIFFS', sub: 'A shore road at sunset: sweeping corners with the sea beside you', difficulty: 'MEDIUM', song: 'hub', like: 'cota', audioLike: 'valley', backdrop: 'none',   // [isl] no painted strip in front of the real sea
+ 
   env: { ...MAPS.valley.env }, biome: { ...MAPS.valley.biome, warp: 0.03, wallRough: 2, terraceH: 0, mtnAmp: 80, rimFar: 20, riverDepth: 5, sea: { level: -20.6 }, water: { shallow: 0x4a8fa0, deep: 0x123a58, foam: 0xfff0dc, flow: 0.4, bed: 0x3a3630, surf: 1 } },
   terrain: { ...terrain, fieldR: 800 }, shadowExtent: 75, riverSide: -1,   // a wide path field: the drop to the sea carries on to the edge of the map
   road: { barrier: 'guardrail', railOffset: 1.1, shoulder: 'grass', centre: 'double', lineColor: 0xe8c860, kerbs: true, cornerMaxR: 130, ...ends(COAST_PRE, COAST_POST), tex: { asphalt: 'asphalt_worn', rail: 'metal_rail', concrete: 'concrete' } },
-  track: { stats: { km: 2.27, corners: 13 }, ds: 2, smooth: 13, lead: 40, tail: 60, start: { x: 0, z: 0, y: 9, heading: 0 }, riverSide: -1, defaults: { w: 16, rw: 5.2, rim: 40, run: 6000, river: 0, mamp: 0.15, rough: 0.2, meander: 0, terrace: 0, dropL: 31, cliffW: 24 },
+  track: { stats: { km: 2.27, corners: 13 }, ds: 2, smooth: 13, lead: 40, tail: 60, start: { x: 0, z: 0, y: 9, heading: 0 }, riverSide: -1, defaults: { w: 16, rw: 5.2, rim: 46, run: 240, river: 0, mamp: 0.25, rough: 0.3, meander: 0, terrace: 0, dropL: 31, cliffW: 24 },   // [isl] grassy hills roll up on the land side
     // MEDIUM, 2.3 km, flat, on a cliff top 30 m above the sea (dropL), the bridge over a flooded canyon (gap), 14 m of road. Medium-radius corners that link in pairs, no hairpins.
     segs: course([...COAST_PRE,
       S(60, { rw: 6.5 }), S(120, { rw: 5.2 }),                                        // lay-by and grid
@@ -335,7 +336,8 @@ MAPS.coast = {
 // ---------------------------------------------------------------- [td] extreme 3: the long Japanese mountain descent
 const SAKURA_PRE = [S(50, { g: -3 }), A(120, 30), S(36)], SAKURA_POST = [S(130, { g: -2 }), A(120, -35), S(70)];
 MAPS.sakura = {
-  id: 'sakura', name: 'SAKURA PASS', sub: 'The long way down: hairpins, two tunnels and a torii in the cherry blossom', difficulty: 'EXTREME', song: 'heights', like: 'valley', audioLike: 'heights', backdrop: 'sakura',
+  id: 'sakura', name: 'SAKURA PASS', sub: 'The long way down: hairpins, two tunnels and a torii in the cherry blossom', difficulty: 'EXTREME', song: 'heights', like: 'valley', audioLike: 'heights', backdrop: 'none',   // [isl] no painted strip: its foreground trees stood in front of the real slopes
+ 
   env: { ...MAPS.valley.env }, biome: { ...MAPS.valley.biome, warp: 0.1, wallRough: 8, terraceH: 14, mtnAmp: 560, rimFar: 150 },
   terrain, shadowExtent: 70,
   road: { barrier: 'guardrail', railOffset: 1.1, shoulder: 'grass', centre: 'double', lineColor: 0xe8e8e2, kerbs: true, ...ends(SAKURA_PRE, SAKURA_POST), tex: { asphalt: 'asphalt_worn', rail: 'metal_rail', concrete: 'concrete' } },
@@ -373,7 +375,7 @@ MAPS.sakura = {
 // ---------------------------------------------------------------- [td] practice 2: abandoned airfield at golden hour
 // One straight 'track' whose paved half-width is the whole pad (see dress_airfield.js for what is painted and parked on it).
 MAPS.airfield = {
-  id: 'airfield', name: 'AIRFIELD', sub: 'Abandoned runway at golden hour: all the room you want', difficulty: 'PRACTICE', song: 'hub', free: true, like: 'cota', audioLike: 'valley', backdrop: 'airfield',
+  id: 'airfield', name: 'AIRFIELD', sub: 'Abandoned runway at golden hour: all the room you want', difficulty: 'PRACTICE', song: 'hub', free: true, like: 'cota', audioLike: 'valley', backdrop: 'none',   // [isl] the real tree line and hangars on the horizon instead of a painted strip
   env: { ...MAPS.valley.env }, biome: { ...MAPS.valley.biome, ...CIRCUIT_BIOME },
   terrain, shadowExtent: 80,
   road: { style: 'pad', barrier: 'guardrail', railOffset: 55, shoulder: 'grass', surface: 'road', centre: 'none', kerbs: false, startOffset: 200, finishOffset: -80, tex: { asphalt: 'concrete', rail: 'metal_rail', concrete: 'concrete' } },

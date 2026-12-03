@@ -58,9 +58,33 @@ const NATURE = {
 NATURE.circuit = { ...NATURE.valley, forest: { base: 0.45, mask: 0.4, near: 0, farT: 420, minNy: 0.6, steepNy: 0.5 }, keepOut: 46, bushClear: 42, saplings: null, noInfield: true, lodK: 0.6,   // clear of the grandstands, boards and camera towers behind the fence
   bush: { ...NATURE.valley.bush, rate: 0.6, fern: 0 }, grass: { ...NATURE.valley.grass, verge: 0, field: 0.45, band: 30, minClear: 8.4 }, rocks: 0, logs: 0 };
 // [td] Lone Star: dry grassland with scattered trees (sparse forest mask, no undergrowth), straw-coloured long grass
-NATURE.cota = { ...NATURE.circuit, forest: { ...NATURE.circuit.forest, base: 0, mask: 0 }, bush: { ...NATURE.circuit.bush, rate: 0.25 }, grass: { ...NATURE.circuit.grass, tint: [1.3, 1.08, 0.55], dry: [1.35, 1.12, 0.6] } };
+NATURE.cota = { ...NATURE.circuit, forest: { ...NATURE.circuit.forest, base: 0.035, mask: 0.3, near: 0 }, stands: [[9, [['oak_big', 2.2], ['oak', 1.5]]]], leafTint: { oak_big: [0.5, 0.6, 0.36], oak: [0.55, 0.62, 0.38] },   // [isl] live oaks as real meshes near and impostors far (was instanced props with no fade)
+  bush: { ...NATURE.circuit.bush, rate: 0.25 }, grass: { ...NATURE.circuit.grass, tint: [1.3, 1.08, 0.55], dry: [1.35, 1.12, 0.6] } };
 // [td] Airfield: dry grass all round the pad, nothing on it (the pad is 108 m either side of the centre line), almost no trees
-NATURE.airfield = { ...NATURE.cota, forest: { ...NATURE.circuit.forest, base: 0.04, mask: 0.85 }, keepOut: 178, bushClear: 172, noInfield: false, bush: { ...NATURE.circuit.bush, rate: 0.2 }, grass: { ...NATURE.circuit.grass, tint: [1.3, 1.08, 0.55], dry: [1.35, 1.12, 0.6], field: 0.6, band: 60, minClear: 112 } };
+NATURE.airfield = { ...NATURE.cota, stands: NATURE.circuit.stands, leafTint: null, forest: { ...NATURE.circuit.forest, base: 0.04, mask: 0.85 }, keepOut: 178, bushClear: 172, noInfield: false, bush: { ...NATURE.circuit.bush, rate: 0.2 }, grass: { ...NATURE.circuit.grass, tint: [1.3, 1.08, 0.55], dry: [1.35, 1.12, 0.6], field: 0.6, band: 60, minClear: 112 } };
+// [isl] Coastal Cliffs: open dry grassland on the cliff top, wind-shaped live oaks in groves, coyote brush, lichen-grey boulders.
+NATURE.coast = {
+  stands: [[9, [['oak_big', 2.2], ['oak', 1.4]]]],
+  forest: { base: 0.03, mask: 0.36, near: 0.1, farT: 480, minNy: 0.7, steepNy: 0.6 }, lodK: 0.8,
+  leafTint: { oak_big: [0.46, 0.56, 0.34], oak: [0.52, 0.6, 0.38] },
+  bush: { rate: 0.9, tints: [[0.55, 0.6, 0.36], [0.72, 0.66, 0.4], [0.48, 0.52, 0.32], [0.9, 0.74, 0.42]], dry: 0.55, fern: 0 },
+  grass: { tint: [1.22, 1.04, 0.6], dry: [1.36, 1.12, 0.66], vary: 0.2, verge: 2.2, field: 0.7, band: 44, kinds: [['seed', 4], ['tuft', 3], ['tall', 2.2], ['weed', 0.6]] },
+  rocks: 0.3, rockSet: ['boulder_moss', 'boulder_moss', 'basalt_a'], logs: 0,
+};
+// [isl] Sakura Pass: cedar-dark pine forest up the slopes, cherry trees in bloom in stands along the road, mossy boulders.
+NATURE.sakura = {
+  stands: [
+    [-0.15, [['pine_a', 3], ['pine_b', 3], ['pine_c', 2]]],
+    [0.25, [['sakura_tree', 3.2], ['pine_c', 1.4], ['pine_b', 1]]],
+    [9, [['sakura_tree', 2], ['oak_big', 1.0], ['pine_a', 1.6], ['pine_b', 1]]],
+  ],
+  forest: { base: 0.42, mask: 0.4, near: 0.5, farT: 560, minNy: 0.6, steepNy: 0.5 }, lodK: 0.7,
+  leafTint: { oak_big: [0.48, 0.66, 0.34] },
+  saplings: [['pine_c', 2], ['sakura_tree', 1]],
+  bush: { rate: 0.9, tints: [[0.6, 0.74, 0.4], [0.5, 0.66, 0.34], [0.72, 0.78, 0.44]], dry: 0.1, fern: 0.8 },
+  grass: { tint: [0.74, 0.9, 0.5], dry: [1.02, 0.96, 0.6], vary: 0.2, verge: 2.0, field: 0.5, band: 30, kinds: [['tuft', 5], ['tall', 2.4], ['weed', 1.4], ['seed', 1.6]] },
+  rocks: 0.34, rockSet: ['boulder_moss', 'boulder_a', 'boulder_b'], logs: 0.4,
+};
 // [isl] Volcano Island: palm groves and broadleaf rainforest on the lower flanks (real meshes near, baked impostors far, as on
 // the valley), tropical scrub and ferns, lush turf, half-buried basalt boulders. The forest stops at the ash line (biome.tree.line).
 NATURE.island = {
@@ -434,6 +458,10 @@ export async function dressRoadside(level, A, progress) {
   }
   if (id === 'heights') await along('lamp_arm', { step: 46, t: (s) => (Math.floor(s / 46) % 2 ? 1 : -1) * (railT(s) + 1.6), yaw: (s) => (Math.floor(s / 46) % 2 ? 1 : -1) * Math.PI / 2, keep: (s) => !straight(s), solid: 0.16 });
   if (id === 'redrock') await along('utility_pole', { step: 58, t: (s) => railT(s) + 3.4, yaw: Math.PI / 2, solid: 0.22, rec: poles, rangeM: 700 });
+  // [isl] the library's real street furniture on the newer maps: timber power poles with their lines on the land side,
+  // arm lamps on the mountain bends
+  if (id === 'coast' || id === 'island') await along('utility_pole', { step: 56, t: (s) => railT(s) + 3.6, yaw: Math.PI / 2, solid: 0.22, rec: poles, rangeM: 700, keep: (s) => !(tr.tags || []).some((g) => g.tag === 'bridge' && s > g.s0 - 12 && s < g.s1 + 12) });
+  if (id === 'sakura') await along('lamp_arm', { step: 52, t: (s) => (Math.floor(s / 52) % 2 ? 1 : -1) * (railT(s) + 1.6), yaw: (s) => (Math.floor(s / 52) % 2 ? 1 : -1) * Math.PI / 2, keep: (s) => !straight(s) && !(tr.tags || []).some((g) => (g.tag === 'tunnel' || g.tag === 'bridge') && s > g.s0 - 10 && s < g.s1 + 10), solid: 0.16 });
   // [nat] power lines strung between the poles (attachment points read from the pole mesh: the ends of its cross-arms)
   if (poles.length > 1) {
     const parts = await source(A, 'utility_pole', SRC), ys = [];
@@ -450,7 +478,7 @@ export async function dressRoadside(level, A, progress) {
   }
 
   // ---------------------------------------------------------------- road furniture: marker posts, chevrons and warning signs
-  if (id === 'valley' || id === 'heights' || id === 'redrock') {
+  if (id === 'valley' || id === 'heights' || id === 'redrock' || id === 'island' || id === 'coast' || id === 'sakura') {   // [isl] real posts, chevrons and warning signs on the newer road maps too
     const post = id === 'heights' ? 'snow_pole' : 'reflector_post', gap = id === 'heights' ? 18 : 24;
     for (let s = s0 - 10; s < s1 + 30; s += gap) for (const side of [-1, 1]) {
       const tt = side * (tr.val('rw', s) + 0.55); if (inRiver(s, tt)) continue;
@@ -492,7 +520,6 @@ export async function dressRoadside(level, A, progress) {
   if (id === 'island') await dressIsland(level, A);   // [td]
   if (id === 'coast') await dressCoast(level, A);   // [td]
   if (id === 'sakura') await dressSakura(level, A);   // [td]
-  if (id === 'cota') await scatterTrees(level, A, [['oak_big', 0.8, 1.3, 0x8fa07a], ['oak', 0.9, 1.5, 0x9aa878], ['oak_big', 0.5, 0.8, 0x7f9068]], { step: 26, chance: 0.5, tMin: 46, tMax: 170 });   // [td] live oaks (Oak Tree 3 and 4) in place of the valley's trees
   if (id === 'circuit' || id === 'cota') await dressCircuit(level, A, put, at, rng, { clearance, railOff });   // [nat]
 }
 const _n = new THREE.Vector3();

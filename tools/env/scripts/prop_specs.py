@@ -139,6 +139,9 @@ SPECS += [
  dict(name='lavaflow', src="/Users/silasedel/Downloads/DriftWorld_Incoming/lava-flow-pbr-3d-scan/source/unz/lavaA2.fbx", tris=8000, maxtex=2048,
       texmat={'.': {'color': 'lavaA.jpg', 'rough_v': 0.8, 'metal_v': 0.0}}, emit={'.': [0, 0, 0, 0]}, texdir="/Users/silasedel/Downloads/DriftWorld_Incoming/lava-flow-pbr-3d-scan/source/unz", hue={'.': [0.0, 0.12, 0.55]},
       tags=['island', 'rock'], credit='pahoehoe lava flow 3D scan (user download, DriftWorld_Incoming/lava-flow-pbr-3d-scan)'),
+ dict(name='boulder_moss', src="/Users/silasedel/Downloads/DriftWorld_Incoming/mossy-beach-boulder-photoscan/source/unz/MossyBoulder.obj", tris=2400, maxtex=2048, height=1.6,
+      texmat={'.': {'color': 'MossyBoulder_Bake1_PBR StoA_Diffuse.png', 'rough_v': 0.9}}, emit={'.': [0, 0, 0, 0]}, texdir="/Users/silasedel/Downloads/DriftWorld_Incoming/mossy-beach-boulder-photoscan/source/unz",
+      tags=['coast', 'sakura', 'rock'], credit='mossy beach boulder photoscan (user download, DriftWorld_Incoming/mossy-beach-boulder-photoscan)'),
 ]
 _last = {}
 for _s in SPECS:

@@ -1734,6 +1734,23 @@
    ],
    "kb": 1196,
    "credit": "pahoehoe lava flow 3D scan (user download, DriftWorld_Incoming/lava-flow-pbr-3d-scan)"
+  },
+  {
+   "name": "boulder_moss",
+   "size": [
+    4.83,
+    1.6,
+    4.95
+   ],
+   "tris": 2399,
+   "origin": "ground-centre",
+   "tags": [
+    "coast",
+    "sakura",
+    "rock"
+   ],
+   "kb": 1934,
+   "credit": "mossy beach boulder photoscan (user download, DriftWorld_Incoming/mossy-beach-boulder-photoscan)"
   }
  ],
  "credits": [
@@ -1937,7 +1954,8 @@
     "basalt_c",
     "basalt_shore",
     "lavarock",
-    "lavaflow"
+    "lavaflow",
+    "boulder_moss"
    ]
   }
  ]

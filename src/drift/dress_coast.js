@@ -44,6 +44,11 @@ export async function dressCoast(level, A) {
   }
   const dry = (r) => r[1] > tr.y(r[6]) - 4; { const o2 = oaks.filter(dry), t2 = tufts.filter(dry); oaks.length = 0; oaks.push(...o2); tufts.length = 0; tufts.push(...t2); }   // nothing planted down in the canyon or on the sea bed
   boxesMesh(level, boxes, { name: 'coast:concrete', roughness: 0.85 }); glowMesh(level, glows);
-  const n1 = await instProp(level, A, 'oak_big', oaks, { chunk: 220, far: 520, tintAll: 0x7f9a78 }), n2 = await instProp(level, A, 'bush_dry', tufts, { chunk: 160, far: 260, cast: false }), n3 = await instProp(level, A, 'boulder_b', rocks, { chunk: 260, far: 460 });
+  // [isl] trees, scrub and grass come from the nature planting (dress.js NATURE.coast: impostors, wind, grass cards); here only the
+  // shore: scanned boulders on the land side, basalt shelves and stacks in the surf
+  const inSea = (r) => r[1] < tr.y(r[6]) - 12, big = rocks.filter((r) => r[4] > 3.2 && !inSea(r)), small = rocks.filter((r) => r[4] <= 3.2 || inSea(r));
+  const n1 = 0, n2 = 0;
+  const n3 = await instProp(level, A, 'boulder_moss', small.map((r) => [r[0], r[1], r[2], r[3], r[4] * 0.55, null, r[6]]), { chunk: 260, far: 460 })
+    + await instProp(level, A, 'basalt_shore', big.map((r) => [r[0], r[1] - 1.2, r[2], r[3], Math.min(0.5, r[4] * 0.03), null, r[6]]), { chunk: 300, far: 900 });
   level.coastStats = { oaks: n1, tufts: n2, rocks: n3, boxes: boxes.length };
 }
