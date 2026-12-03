@@ -291,7 +291,7 @@ MAPS.island = {
   env: { ...MAPS.valley.env }, biome: { ...MAPS.valley.biome, warp: 0.03, wallRough: 2, terraceH: 0, mtnAmp: 80, rimFar: 20, riverDepth: 5, water: { shallow: 0x38c8c0, deep: 0x0c5f8c, foam: 0xffffff, flow: 0.4, bed: 0x2a2826 } },
   terrain, shadowExtent: 75, riverSide: -1,
   road: { barrier: 'guardrail', railOffset: 1.0, shoulder: 'sand', centre: 'double', lineColor: 0xe8c860, kerbs: true, startOffset: 60, cornerMaxR: 230, tex: { asphalt: 'asphalt_worn', rail: 'metal_rail', concrete: 'concrete' } },
-  track: { stats: { km: 3.9, corners: 11 }, loop: true, ds: 2, smooth: 11, overlap: 160, start: { x: 0, z: 0, y: 9, heading: 90 }, riverSide: -1, defaults: { w: 16, rw: 4.6, rim: 22, run: 1500, river: 170, mamp: 0.15, rough: 0.2, meander: 0, terrace: 0 },
+  track: { stats: { km: 3.91, corners: 14 }, loop: true, ds: 2, smooth: 11, overlap: 160, start: { x: 0, z: 0, y: 9, heading: 90 }, riverSide: -1, defaults: { w: 16, rw: 4.6, rim: 22, run: 6000, river: 170, mamp: 0.15, rough: 0.2, meander: 0, terrace: 0 },
     // EXTREME: a closed lap at sea level, clockwise, 12.4 m of road between guardrails. Long coast sweepers, lava-field esses,
     // the beach straight, then four hairpins cut into the volcano's flank. The two straights marked fit are sized by the engine.
     segs: course([
@@ -303,7 +303,7 @@ MAPS.island = {
       A(120, 50),                                                                     // 6 Reef: right, braking for the climb
       A(24, 150), S(90), A(24, -150), S(90), A(24, 150), S(90), A(24, -150),          // 7-10 JUNGLE SWITCHBACKS: four hairpins into the flank and back
       S(180), A(260, -12), A(260, 12), S(180), A(180, 90),                            // the lee shore straight, then 11 Leeward: long right
-      S(200, { fit: true }),
+      S(150, { fit: true }), A(110, -32), A(110, 64), A(110, -32), S(110),            // Mangrove: a fast left-right-left in place of one long straight
       A(150, 90),                                                                     // 12 Home Bay: right onto the harbor straight
       S(200, { fit: true }),
     ]) },
@@ -316,7 +316,7 @@ MAPS.coast = {
   env: { ...MAPS.valley.env }, biome: { ...MAPS.valley.biome, warp: 0.03, wallRough: 2, terraceH: 0, mtnAmp: 80, rimFar: 20, riverDepth: 5, water: { shallow: 0x4a8fa0, deep: 0x123a58, foam: 0xfff0dc, flow: 0.4, bed: 0x3a3630 } },
   terrain, shadowExtent: 75, riverSide: -1,
   road: { barrier: 'guardrail', railOffset: 1.1, shoulder: 'grass', centre: 'double', lineColor: 0xe8c860, kerbs: true, cornerMaxR: 130, ...ends(COAST_PRE, COAST_POST), tex: { asphalt: 'asphalt_worn', rail: 'metal_rail', concrete: 'concrete' } },
-  track: { stats: { km: 2.27, corners: 13 }, ds: 2, smooth: 13, lead: 40, tail: 60, start: { x: 0, z: 0, y: 9, heading: 0 }, riverSide: -1, defaults: { w: 16, rw: 5.2, rim: 40, run: 1500, river: 170, mamp: 0.15, rough: 0.2, meander: 0, terrace: 0 },
+  track: { stats: { km: 2.27, corners: 13 }, ds: 2, smooth: 13, lead: 40, tail: 60, start: { x: 0, z: 0, y: 9, heading: 0 }, riverSide: -1, defaults: { w: 16, rw: 5.2, rim: 40, run: 6000, river: 170, mamp: 0.15, rough: 0.2, meander: 0, terrace: 0 },
     // MEDIUM, 2.3 km, flat (the sea is level with the road's shoulder), 14 m of road. Medium-radius corners that link in pairs, no hairpins.
     segs: course([...COAST_PRE,
       S(60, { rw: 6.5 }), S(120, { rw: 5.2 }),                                        // lay-by and grid

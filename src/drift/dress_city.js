@@ -2,7 +2,7 @@
 // Street walls are instanced boxes with a lit-window texture; the library's towers stand behind them; fan-palm rows on the
 // boulevard; sodium street lamps feed the halo and wet-mirror system with a fading light pool; one tunnel with orange lamps.
 import * as THREE from 'three';
-import { frame, hash, boxesMesh, instProp, glowMesh, lampHead, lampPool, particles } from './dress_kit.js';
+import { frame, hash, boxesMesh, instProp, glowMesh, lampHead, lampPool, particles, litBoxes, steam } from './dress_kit.js';
 
 const SODIUM = 0xffa040, LED = 0xcfe0ff, MAGENTA = 0xff3fa0;
 function windowTex() {
@@ -19,7 +19,7 @@ function windowTex() {
 export async function dressCity(level, A) {
   const { tr, P, E, other, tag } = frame(level), road = level.road, a = road.sStart - 140, b = road.sFinish + 230;
   const inTag = (name, s, pad = 0) => tag(name).some((g) => s > g.s0 - pad && s < g.s1 + pad);
-  const boxes = [], blocks = [], glows = [], spots = [], palms = [];
+  const boxes = [], blocks = [], glows = [], spots = [], palms = [], lit = [], vents = [];
   const box = (x, y, z, sx, sy, sz, yaw, hex, k) => boxes.push([x, y, z, sx, sy, sz, yaw, hex, k]);
   // ---- street walls
   for (const side of [-1, 1]) for (let s = a, n = 0; s < b; n++) {
@@ -29,7 +29,19 @@ export async function dressCity(level, A) {
     const depth = 16 + hash(n * 7.9) * 10, t = side * (E(sm) + 4.5 + depth / 2), p = P(sm, t); if (other(p.x, p.z, t, depth / 2 + 6)) continue;
     const h = 10 + Math.pow(hash(n * 1.7 + side * 9), 2.2) * 52;
     blocks.push([p.x, p.y + h / 2 - 0.2, p.z, w, h, depth, p.h + Math.PI / 2, [0x8a8f98, 0x9a8f84, 0x7f8790, 0xa39a90][n % 4], 0.8 + hash(n) * 0.3]);
-    if (hash(n * 2.9) < 0.3) glows.push([p.x - Math.cos(p.h) * side * -(depth / 2 + 0.2), p.y + 3.4, p.z + Math.sin(p.h) * side * -(depth / 2 + 0.2), 1.6, hash(n) < 0.5 ? MAGENTA : 0x40d0ff, 2.2]);   // a shop sign
+    if (h > 26) blocks.push([p.x, p.y + h + (h * 0.3) / 2 - 0.2, p.z, w * 0.62, h * 0.3, depth * 0.62, p.h + Math.PI / 2, 0x7f8790, 0.85]);      // a setback top floor block
+    // street level: a dark shopfront band standing proud of the wall, lit windows between piers, an awning, a recessed door, a sign
+    const fx = Math.cos(p.h) * side, fz = -Math.sin(p.h) * side, face = depth / 2, F = (d, al, up) => [p.x + fx * d + Math.sin(p.h) * al, p.y + up, p.z + fz * d + Math.cos(p.h) * al];
+    { const q = F(face + 0.25, 0, 2.1); box(q[0], q[1], q[2], 0.5, 4.2, w - 0.6, p.h, 0x1c1d20); }
+    const bays = Math.max(2, Math.round(w / 5.5)), hue = [0xffc98a, 0xfff0d0, 0xa8d8ff, 0xffb0c8, 0xfff0d0][n % 5];
+    for (let k = 0; k < bays; k++) {
+      const al = (k + 0.5 - bays / 2) * (w - 1.2) / bays, door = k === (n % bays), on = hash(n * 9.7 + k) > 0.3;
+      if (!door && on) { const q = F(face + 0.52, al, 1.9); lit.push([q[0], q[1], q[2], 0.06, 2.6, (w - 1.2) / bays - 0.9, p.h, hue, 0.3 + hash(k + n) * 0.3]); }
+      if (door) { const q = F(face + 0.1, al, 1.3); box(q[0], q[1], q[2], 0.9, 2.6, 1.6, p.h, 0x0c0c0e); }
+      if (!door && hash(n * 3.3 + k) < 0.45) { const q = F(face + 1.0, al, 3.5); box(q[0], q[1], q[2], 1.6, 0.14, (w - 1.2) / bays - 0.5, p.h, [0x7a1f22, 0x1f4a3a, 0x2a3a66, 0x8a6a22][(n + k) % 4]); }
+    }
+    if (hash(n * 4.9) < 0.7) { const q = F(face + 0.6, (hash(n) - 0.5) * (w - 8), 4.9), sc = [0xff3fa0, 0x40d0ff, 0xffb030, 0x60ff90, 0xff5030][n % 5]; lit.push([q[0], q[1], q[2], 0.1, 0.7, 3 + hash(n * 2) * 4, p.h, sc, 2.4]); }
+    if (hash(n * 6.1) < 0.25 && h > 20) { const q = F(face + 0.5, 0, h * 0.55); lit.push([q[0], q[1], q[2], 0.12, h * 0.4, 1.1, p.h, hash(n) < 0.5 ? 0xff3fa0 : 0x40d0ff, 2.0]); }      // a tall blade sign
   }
   // ---- street lamps (sodium, every third one LED white), palms, tunnel
   for (let s = a + 20, m = 0; s < b; s += 42, m++) {
@@ -37,7 +49,8 @@ export async function dressCity(level, A) {
     const side = m % 2 ? 1 : -1, t = side * (E(s) + 1.2), p = P(s, t); if (other(p.x, p.z, t)) continue;
     const H = 9.5, hex = m % 3 === 2 ? LED : SODIUM, hx = p.x + Math.cos(p.h) * side * 2.6, hz = p.z - Math.sin(p.h) * side * 2.6;
     box(p.x, p.y + H / 2, p.z, 0.2, H, 0.2, p.h, 0x2e3033); box((p.x + hx) / 2, p.y + H, (p.z + hz) / 2, 2.8, 0.12, 0.12, p.h, 0x2e3033); box(hx, p.y + H - 0.1, hz, 0.9, 0.16, 0.4, p.h, 0x1c1d1f);
-    glows.push([hx, p.y + H - 0.25, hz, 0.42, hex, 4]); lampHead(level, hx, p.y + H - 0.3, hz, hex, 6, 0.45); spots.push(new THREE.Vector3(hx, p.y + H - 0.5, hz));
+    glows.push([hx, p.y + H - 0.25, hz, 0.42, hex, 4]); lampHead(level, hx, p.y + H - 0.3, hz, hex, 5, 0.4);
+    if (m % 4 === 1) vents.push([p.x - Math.cos(p.h) * side * (E(s) * 0.55), p.y + 0.2, p.z + Math.sin(p.h) * side * (E(s) * 0.55), 1.6, 5]);      // a steaming manhole in the lane spots.push(new THREE.Vector3(hx, p.y + H - 0.5, hz));
     level.solids.push({ x: p.x, z: p.z, r: 0.25 });
   }
   for (let s = a, m = 0; s < b; s += inTag('palms', s) ? 13 : 58, m++) for (const side of [-1, 1]) {
@@ -57,19 +70,26 @@ export async function dressCity(level, A) {
     const p = P(s, sd * (E(s) + 0.5)); box(p.x, p.y + 2.6, p.z, 0.3, 5.2, 0.3, p.h, 0x8a8478); glows.push([p.x, p.y + 5.4, p.z, 0.45, SODIUM, 7]); lampHead(level, p.x, p.y + 5.4, p.z, SODIUM, 5, 0.4, 'lamp'); if (sd > 0 && Math.round(s / 30) % 2) spots.push(new THREE.Vector3(P(s, 0).x, p.y + 5, P(s, 0).z));
     box(p.x, p.y - 6, p.z, 2.2, 11, 3.2, p.h, 0x8a8478);
   }
+  // traffic lights at the square corners: a pole and mast arm over the entry of each one
+  for (const c of road.corners) { if (c.radius > 34) continue; const s = c.i0 * tr.ds - 8, side = c.dir === 'L' ? 1 : -1, p = P(s, side * (E(s) + 0.9)), ax = Math.cos(p.h) * side, az = -Math.sin(p.h) * side;
+    box(p.x, p.y + 3.4, p.z, 0.22, 6.8, 0.22, p.h, 0x2a2c2e); box(p.x + ax * 3.2, p.y + 6.6, p.z + az * 3.2, 6.4, 0.16, 0.16, p.h, 0x2a2c2e);
+    for (const d of [2.6, 5.6]) { box(p.x + ax * d, p.y + 5.9, p.z + az * d, 0.38, 1.15, 0.34, p.h, 0x101012); const red = (Math.round(s) + Math.round(d)) % 2; glows.push([p.x + ax * d - Math.sin(p.h) * 0.2, p.y + (red ? 6.25 : 5.55), p.z + az * d - Math.cos(p.h) * 0.2, 0.13, red ? 0xff2010 : 0x20ff60, 5]); }
+    level.solids.push({ x: p.x, z: p.z, r: 0.25 }); }
   // ---- build
+  litBoxes(level, lit, 'city:signs'); steam(level, vents, { per: 4, alpha: 0.3, speed: 0.22, color: 0xffd0a8 });
   const { map, em } = windowTex();
-  boxesMesh(level, blocks, { name: 'city:blocks', material: new THREE.MeshStandardMaterial({ map, emissiveMap: em, emissive: 0xffffff, emissiveIntensity: 0.9, roughness: 0.55, metalness: 0.2 }) });
+  boxesMesh(level, blocks, { name: 'city:blocks', material: new THREE.MeshStandardMaterial({ map, emissiveMap: em, emissive: 0xffffff, emissiveIntensity: 0.75, roughness: 0.5, metalness: 0.2 }) });
   boxesMesh(level, boxes, { name: 'city:steel', roughness: 0.7, metalness: 0.3 }); glowMesh(level, glows);
   const nPalm = await instProp(level, A, 'palm_coconut', palms, { chunk: 200, far: 380 });
   // the library's towers behind the street wall
   const towers = ['tower_dark', 'tower_glass', 'tower_slim', 'tower_ribbed', 'tower_blue', 'tower_dark', 'tower_glass']; let nT = 0;
   for (let k = 0; k < towers.length; k++) {
     const s = a + (b - a) * (k + 0.5) / towers.length, side = k % 2 ? 1 : -1, t = side * (E(s) + 95 + hash(k) * 40), p = P(s, t); if (tr.project(p.x, p.z, -1, {}).d < 70) continue;
-    nT += await instProp(level, A, towers[k], [[p.x, p.y - 0.5, p.z, hash(k * 9) * 6.28, 1, null, s]], { cast: false });
+    nT += await instProp(level, A, towers[k], [[p.x, p.y - 0.5, p.z, hash(k * 9) * 6.28, 1, null, s]], { cast: false, glow: 0.55 });
+    lit.length; glows.push([p.x, p.y + 60 + hash(k) * 50, p.z, 5, [0xcfe2ff, 0xffd9a0, 0x40d0ff][k % 3], 1.6]);      // a lit crown on each tower
     lampHead(level, p.x, p.y + 100, p.z, 0xff3020, 6, 0.4, 'lamp'); glows.push([p.x, p.y + 100, p.z, 0.8, 0xff3020, 3]);
   }
-  lampPool(level, spots, SODIUM, 1500, 6, 60, 90, 150);
+  lampPool(level, spots, SODIUM, 2600, 6, 46, 80, 140);
   particles(level, { count: 1600, vel: [2.5, -24, 1], len: 0.035, color: 0xb8c4d8, alpha: 0.3 });   // rain
   level.cityStats = { blocks: blocks.length, boxes: boxes.length, palms: nPalm, towers: nT, lamps: level.lampHeads.length };
 }

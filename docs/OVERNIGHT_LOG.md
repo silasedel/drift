@@ -105,3 +105,31 @@
 - **Lone Star Circuit:** the valley's conifers and autumn trees are off (`NATURE.cota` forest set to zero). 88 live oaks stand outside the venue instead: `oak_big` (the library's Oak Tree 3) and `oak` (Oak Tree 4), tinted olive, 46 to 170 m from the road. Oak Tree 1 is not converted, so it is not used. One frame checked (`td_cota_oaks.jpg`): the oaks are sparse and far; the infield has none.
 - **Harbor Yard look** matched to `load_harbor.jpg`: the fog is now cool blue-grey instead of sepia, orange stays near the lamps, the centre line is yellow, the real lights are dimmer (2,200). Frame: `td_harbor3_quay.jpg`. `sky_harbor.jpg` and `backdrop_harbor.png` were still absent.
 - **All 13 maps** were loaded in one session at the end with no console errors and no unrunnable shaders (the seven older maps after the last change; city, island, coast, sakura, harbor and cota when each was finished).
+
+## Polish pass: Night City, Sakura Pass, Volcano Island, Coastal Cliffs (track design)
+
+Frame cost is one physics step plus one render, averaged over 120 frames in a hidden dev tab at its default size. Treat the numbers as relative, not as in-game frame times.
+
+**Night City** (5.9 ms)
+- Look is now a dark night: blue-black sky, thin fog, lower ambient, sodium pools under the lamps with fading halos.
+- Street walls have a storefront band: lit shop windows of varied brightness, awnings, recessed doors, unlettered lit signs and blade signs, and setback top blocks of varied height.
+- Library towers glow from their windows and have lit crowns. Traffic lights at the tight square corners. Steam from manholes.
+- Not done: no fan palms, no library `Storefronts/`, `Office Buildings/` or `Parking Decks/` models (the storefronts are procedural boxes), no red aviation lights. Rain was not changed. Towers are lit by a glow on their albedo, not per-window.
+
+**Sakura Pass** (6.5 ms)
+- The pink haze is gone: low golden sun, clear air, light warm fog, more contrast. Pink now comes only from the trees and the petals (1,400, up from 900).
+- Tunnels have a dark lining, an earth and rock shell over the roof and orange lamps inside. Tunnel and bridge frames were looked at.
+- Not done: the earth shell is stepped boxes and reads blocky from outside. The bridge still has no gorge under it.
+
+**Volcano Island** (5.3 ms)
+- Volcano is taller and broader (height 1.2 x radius) with a crater, gullies, dark lava slopes over a green skirt, glowing lava threads and a two-column steam plume.
+- The 490 m north straight is now the Mangrove esses (R110, 32/64/32 degrees). Lap 3.91 km, 14 corners; `trackcheck` passes, driven with 0 hits.
+- Denser planting: 1,326 palms, 799 ferns, 14 banyans.
+- Not done: from above the sea is still a channel about 100 m wide with a sand bar beyond it (the terrain's water is a river channel); from the car it reads as sea to the horizon. No Foliage Set, Hibiscus or new fern conversions. The volcano surface is still plain.
+
+**Coastal Cliffs** (3.7 ms)
+- Sea stacks stand in the water, a broken rock band lines the land side, and oak groves and dry scrub now run 250 m inland (286 oaks, 927 tufts, 348 rocks).
+- The bridge has piers and stepped arch ribs on both sides.
+- Not done: the terrain is flat and symmetric about the road, so there is no drop to the sea: the water is still 1.3 m below the road, and the bridge piers and arches are buried in flat ground with nothing to span. The lighthouse and dry-grass colors are unchanged.
+
+**Checked:** `node --check` on every file touched; `trackcheck` passes on all 11 non-free maps; each of the four maps loaded with no console errors after its last change; city, island (esses) and coast driven with 0 hits. Nothing measured was heavy. Shots: `td_coast2_road.jpg`, `td_coast2_bridge.jpg`, `td_island2_over.jpg` and the `td_city2_*` / `td_sakura2_*` frames in `dev/shots/`.

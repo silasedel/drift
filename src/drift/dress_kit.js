@@ -34,6 +34,7 @@ export async function instProp(level, A, name, list, opts = {}) {
     const grp = new THREE.Group(); let cx = 0, cz = 0; for (const c of L) { cx += c[0]; cz += c[2]; }
     for (const part of parts) {
       let mat = opts.tintAll ? Object.assign(part.material.clone(), { color: new THREE.Color(opts.tintAll) }) : part.material;
+      if (opts.glow) mat = Object.assign(mat.clone(), { emissive: new THREE.Color(opts.glowColor ?? 0xffd9a8), emissiveMap: mat.map || null, emissiveIntensity: opts.glow });   // night buildings: the facade's own pattern glows, brightest where it is palest
       if (opts.matte) mat = Object.assign(mat.clone(), { metalness: 0, roughness: 0.8 });
       if (opts.solid) mat = Object.assign(mat.clone(), { alphaTest: 0, opacity: 1, transparent: false });   // some FBX exports carry a junk alpha that would cut the whole mesh away
       const im = new THREE.InstancedMesh(part.geometry, mat, L.length);
@@ -55,6 +56,21 @@ export async function scatterTrees(level, A, kinds, o = {}) {
   }
   let n = 0; for (let k = 0; k < kinds.length; k++) n += await instProp(level, A, kinds[k][0], lists[k], { chunk: 300, far: o.far || 700, tintAll: kinds[k][3] });
   return n;
+}
+/** Self-lit boxes (signs, shop windows, lava). boxes: [x, y, z, sx, sy, sz, yaw, hex, gain] */
+export function litBoxes(level, boxes, name = 'kit:lit') {
+  if (!boxes.length) return null;
+  const im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ toneMapped: false }), boxes.length);
+  boxes.forEach((b, i) => { M.compose(V.set(b[0], b[1], b[2]), Q.setFromAxisAngle(UP, b[6] || 0), SC.set(b[3], b[4], b[5])); im.setMatrixAt(i, M); im.setColorAt(i, COL.set(b[7]).multiplyScalar(b[8] ?? 1.5)); });
+  im.frustumCulled = false; im.name = name; level.root.add(im); return im;
+}
+/** Rising puffs of steam or smoke at points [x, y, z, size, height]: a few camera-facing sprites each, drifting up and fading. */
+export function steam(level, points, o = {}) {
+  if (!points.length || typeof document === 'undefined') return;
+  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 2, 32, 32, 31); gr.addColorStop(0, 'rgba(255,255,255,0.8)'); gr.addColorStop(0.5, 'rgba(255,255,255,0.3)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  const tex = new THREE.CanvasTexture(c), puffs = [], per = o.per || 4;
+  for (const p of points) for (let k = 0; k < per; k++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: o.color ?? 0xffffff, transparent: true, opacity: 0, depthWrite: false, fog: o.fog ?? true })); sp.userData = { p, k: k / per + hash(p[0] + k) }; level.root.add(sp); puffs.push(sp); }
+  level.updaters.push((dt, t) => { for (const sp of puffs) { const p = sp.userData.p, u = ((t || 0) * (o.speed || 0.25) + sp.userData.k) % 1, r = p[3] * (0.5 + u * 1.6); sp.position.set(p[0] + u * p[4] * (o.drift ?? 0.25), p[1] + u * p[4], p[2] + Math.sin(sp.userData.k * 9) * p[3] * 0.3); sp.scale.set(r, r, 1); sp.material.opacity = (o.alpha ?? 0.35) * Math.sin(Math.min(1, u * 4) * Math.PI / 2) * (1 - u); } });
 }
 /** Unlit lamp faces. glows: [x, y, z, radius, hex, gain?] */
 export function glowMesh(level, glows) {

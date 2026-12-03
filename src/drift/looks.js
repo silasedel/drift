@@ -58,13 +58,13 @@ if (LOOKS.circuit) LOOKS.island = { ...LOOKS.circuit, sunDir: sun(70, 48), sunIn
 if (LOOKS.circuit) LOOKS.coast = { ...LOOKS.circuit, sunDir: sun(-95, 7), sunIntensity: 5.2, sunColor: 0xffa860, ambient: 0.9, hemiSky: 0xc8a8a0, hemiGround: 0x7a6040, skyTop: 0x3a5a9c, skyHorizon: 0xffb878, skyBottom: 0xc09068, skyCloudLit: 0xffc890, skyCloudDark: 0x8a6a78,
   fogColor: 0xe8b890, fogSun: 0xffc080, fogDensity: 0.00022, fogUniform: 0.00007, fogSunAmt: 1.3, haze: 2.8, hazeIso: 0.2, exposure: 0.84, saturation: 1.14 };
 // [td] Sakura Pass: sunset in the mountains. Low pink-gold sun, rose haze, mist lying in the valley below.
-if (LOOKS.circuit) LOOKS.sakura = { ...LOOKS.circuit, sunDir: sun(-110, 9), sunIntensity: 5.0, sunColor: 0xffa878, ambient: 1.0, hemiSky: 0xd0a8b8, hemiGround: 0x6a5a4a, skyTop: 0x4a5a9c, skyHorizon: 0xffb0a0, skyBottom: 0xc090a0, skyCloudLit: 0xffc0b0, skyCloudDark: 0x8a6a88,
-  fogColor: 0xe8b8c0, fogSun: 0xffc0a0, fogDensity: 0.0005, fogFalloff: 0.012, fogUniform: 0.00008, fogSunAmt: 1.2, haze: 2.6, hazeIso: 0.22, exposure: 0.84, saturation: 1.14 };
+if (LOOKS.circuit) LOOKS.sakura = { ...LOOKS.circuit, sunDir: sun(-110, 13), sunIntensity: 6.0, sunColor: 0xffc080, ambient: 1.05, hemiSky: 0xb8c0d8, hemiGround: 0x6a5a40, skyTop: 0x3a62a8, skyHorizon: 0xffc890, skyBottom: 0xb8a080, skyCloudLit: 0xffd8a8, skyCloudDark: 0x8a7a88,
+  fogColor: 0xe8cfa8, fogSun: 0xffd090, fogDensity: 0.00016, fogFalloff: 0.012, fogUniform: 0.00003, fogSunAmt: 1.1, haze: 1.5, hazeIso: 0.16, exposure: 0.8, saturation: 1.16, contrast: 1.12 };
 // [td] Night City: rain after midnight. Sodium and LED street light, a dull orange-magenta overcast lit from below, wet tarmac.
-if (LOOKS.lot) LOOKS.city = { ...LOOKS.lot, sunDir: sun(140, 30), sunIntensity: 0.22, sunColor: 0xc0a0c8, ambient: 0.55, hemiSky: 0x6a3f58, hemiGround: 0x2a1c18, envIntensity: 0.75, exposure: 0.95,
-  skyTop: 0x1a0f1c, skyHorizon: 0x6a3a34, skyBottom: 0x2a1a1c, skyClouds: 0.8, skyCloudLit: 0x7a4a4a, skyCloudDark: 0x1c1218, stars: 0, cloudOver: 0.9, sunGlow: 0,
-  fogColor: 0x241820, fogSun: 0x5a3028, fogDensity: 0.0006, fogFalloff: 0.006, fogUniform: 0.0005, fogSunAmt: 0.15, fogMax: 0.85, haze: 0.5, hazeIso: 0.2,
-  halo: 0.3, haloFall: 0.11, haloBeam: 0.75, bloom: [0.3, 0.7, 0.85], bloomClamp: 24, saturation: 1.15, contrast: 1.1, roadWet: 0.7, wetReflect: 1,
+if (LOOKS.lot) LOOKS.city = { ...LOOKS.lot, sunDir: sun(140, 30), sunIntensity: 0.1, sunColor: 0x8090c8, ambient: 0.3, hemiSky: 0x26304e, hemiGround: 0x1a1412, envIntensity: 0.7, exposure: 0.9,
+  skyTop: 0x04060c, skyHorizon: 0x1c1a2c, skyBottom: 0x0c0c14, skyClouds: 0.7, skyCloudLit: 0x3a2a34, skyCloudDark: 0x08090e, stars: 0, cloudOver: 0.9, sunGlow: 0,
+  fogColor: 0x0c0e18, fogSun: 0x1c1420, fogDensity: 0.0003, fogFalloff: 0.006, fogUniform: 0.00022, fogSunAmt: 0.05, fogMax: 0.8, haze: 0.25, hazeIso: 0.2,
+  halo: 0.26, haloFall: 0.13, haloBeam: 0.75, bloom: [0.3, 0.7, 0.85], bloomClamp: 24, saturation: 1.15, contrast: 1.1, roadWet: 0.7, wetReflect: 1,
   ae: 0.6, aeRef: 0.045, aeMin: 0.45, aeMax: 1.9, flare: 0, flareLamps: 0.8, lampShadow: 0 };
 // [td] Harbor Yard: sea fog before dawn. Teal air, sodium lamps: the fog swallows everything past about 150 m, every flood
 // carries a wide halo and a cone, the wet asphalt mirrors them. The sun sits on the horizon as a faint warm stain.
