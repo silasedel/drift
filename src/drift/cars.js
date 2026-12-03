@@ -115,14 +115,13 @@ export function buildSpec(car) {
   S.midGrip = S.midGrip ?? 0.25; S.midGripR = S.midGripR ?? 0.2; S.midGripSlide = S.midGripSlide ?? 1; S.diffMinShare = S.diffMinShare ?? 0.08;
   S.midGripHi = S.midGripHi ?? 0.8;   // [steer] 60% of that boost stays above 100 km/h ("can't steer the Jesko on the circuit"): skoll 120 km/h 48.7 -> 43.7 m
   // [cnt] countersteer in a slide sets the front wheels against the front axle's real path (vehicle.js [cnt]: more input =
-  // less angle; the full catch past ~46 deg of rear slip, or while the tail is still swinging out, or with the input at the
-  // end of its travel); opposite lock reaches 52 deg (cntLock, a drift car's angle kit; turning lock stays at the car's own).
+  // less angle; with the assist on, a catch blends in past ~55 deg of rear slip and still growing, or a runaway yaw); opposite lock reaches 52 deg (cntLock, a drift car's angle kit; turning lock stays at the car's own).
   // Measured with dev/countersteer.mjs, dev/drifthold.mjs, dev/feel.mjs.
   // [steer] full input may turn the wheels past the fronts' peak slip: a held key winds to 1.3x after ~0.3 s (keyOver /
   // keyPeakHeld), a stick, mouse or tilt at the end of its travel 1.35x (padOver / padPeak; was 1.15 / 1.2). The fronts scrub
   // a little: the steady radius is the same within ~0.5 m (grip sets it), the wheels show the lock you ask for.
   S.keyOver = S.keyOver ?? 1.3; S.keyPeakHeld = S.keyPeakHeld ?? 1.3; S.padOver = S.padOver ?? 1.35; S.padPeak = S.padPeak ?? 1.35;
-  S.cntLock = S.cntLock ?? 0.9; S.cntCatchA = S.cntCatchA ?? 0.8;
+  S.cntLock = S.cntLock ?? 0.9;
   S.slideR = (S.rearSlide ?? 0.78) * (S.slideR ? S.slideR / S.tireSlide : 1);   // (a car with its own rear slide keeps its character relative to the rest)
   // [hold] holding a drift: the slide angle's rate of change is damped past ~20 deg of rear slip (slideDamp, see vehicle.js;
   // not during the entry), and countersteer sets the front wheels against the front axle's real path (vehicle.js [cnt]).
