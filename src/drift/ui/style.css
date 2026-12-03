@@ -1115,3 +1115,15 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
 .mp-col .mp-in { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; padding: 0.55rem 0.65rem 0.6rem; }
 .mp-col .mp-meta, .mp-col .mp-best { font-size: 0.82em; }
 .mp-col .mp-thumb .fm-diff, .mp-col .mp-thumb .mp-loop, .mp-col .mp-thumb svg { position: absolute; z-index: 1; }
+
+/* [lead] map select v3: all six columns fit without side scrolling; tall cards; a PLAY button in each; outlined text */
+.mp-row.stacked { height: min(100%, 38rem); overflow-x: hidden; gap: 0.7rem; }
+.mp-col { flex: 1 1 0; min-width: 0; }
+.mp-col .mp-thumb::after { background: linear-gradient(180deg, rgba(0, 0, 0, 0) 28%, rgba(0, 0, 0, 0.5) 55%, rgba(6, 6, 8, 0.95) 100%); }
+.mp-col .mp-in { text-shadow: 0 0 2px #000, 0 1px 3px #000, 0 0 10px rgba(0, 0, 0, 0.85); }
+.mp-col .mp-name { -webkit-text-stroke: 0.4px rgba(0, 0, 0, 0.9); }
+.mp-play { display: flex; align-items: center; justify-content: center; gap: 0.3rem; margin-top: 0.45rem; padding: 0.4rem 0; font-family: var(--disp); font-style: italic; font-weight: 900; font-size: 0.95rem; letter-spacing: 0.12em; color: #fff; background: var(--acc, #ff2d55); transform: skewX(-10deg); text-shadow: none; box-shadow: 0 0.3rem 0.9rem rgba(255, 45, 85, 0.35); }
+.mp-play svg { width: 0.9rem; height: 0.9rem; }
+.mp-card:hover .mp-play, .mp-card.sel .mp-play { background: #fff; color: var(--ink, #0b0b0d); }
+.mp-explain { display: none !important; }
+.fm-diff.d-practice em { display: none; }

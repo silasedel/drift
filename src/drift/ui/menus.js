@@ -553,7 +553,8 @@ export class Menus {
   diffBadge(d) {
     const i = Math.max(0, DIFFS.indexOf(String(d || '').toUpperCase()));
     if (String(d || '').toUpperCase() === 'CIRCUIT') return `<span class="fm-diff d-circuit">CIRCUIT</span>`;   // [td] circuits carry no difficulty pips
-    return `<span class="fm-diff d-${String(d || '').toLowerCase()}">${esc(d || '')}<em>${[0, 1, 2, 3, 4].map((k) => `<i class="${k <= i ? 'on' : ''}"></i>`).join('')}</em></span>`;
+    if (i === 0) return `<span class="fm-diff d-practice">PRACTICE</span>`;   // [lead] practice: the word, no bars
+    return `<span class="fm-diff d-${String(d || '').toLowerCase()}">${esc(d || '')}<em>${[1, 2, 3, 4].map((k) => `<i class="${k <= i ? 'on' : ''}"></i>`).join('')}</em></span>`;   // [lead] easy 1 bar ... extreme 4
   }
   targetsHtml(t, score) {
     if (!t) return '';
@@ -568,11 +569,11 @@ export class Menus {
     const byId = new Map(maps.map((m) => [m.id, m])), cols = [];
     for (const G of MAP_GROUPS) { const list = G.maps.map((x) => (typeof x === 'string' ? byId.get(x) : byId.get(x.id) || { ...x, wip: true })).filter(Boolean); if (list.length) cols.push({ k: G.k, list }); }
     for (const m of maps) if (m.id !== 'ring' && !cols.some((c) => c.list.includes(m))) cols.push({ k: String(m.difficulty || 'MORE').toUpperCase(), list: [m] });   // anything new not placed yet
-    const colEl = {}; for (const c of cols) { const el = h('div', 'mp-col', row, `<div class="mp-col-h">${esc(c.k)}</div>`); colEl[c.k] = el; for (const m of c.list) m._col = el; }
+    const colEl = {}; for (const c of cols) { const el = h('div', 'mp-col', row); colEl[c.k] = el; for (const m of c.list) m._col = el; }
     let sel = maps.find((m) => m.id === g.save.map) || maps[0];
-    const startBtn = this.b(foot, 'START' + ICON.right, () => sel && this.launch(sel.id), 'primary big');
+    const startBtn = null;   // [lead] each card has its own PLAY button
     const garageBtn = this.b(foot, `<b>GARAGE</b><small>${car ? esc(car.name) : ''}</small>`, () => this.push(() => this.garagePage()), 'big two');
-    const explain = h('div', 'mp-explain', foot);
+    const explain = { set innerHTML(v) { /* [lead] no description strip */ } };
     const showExplain = (m) => {
       const d = String(m.difficulty || '').toUpperCase();
       explain.innerHTML = `${this.diffBadge(m.difficulty)}<span>${DIFF_TEXT[d] || ''}</span>`;
@@ -590,6 +591,7 @@ export class Menus {
           <div class="mp-best"><span class="k">BEST</span>${m.best ? `${stars(m.best.stars || 0)}<b>${num(m.best.score)}</b>` : `${stars(0)}<span>NO SCORE YET</span>`}</div>
           <div class="mp-best car"><span class="k">THIS CAR</span>${mine ? `${stars(mine.stars || 0)}<b>${num(mine.score)}</b>` : `<span>–</span>`}</div>
           ${this.targetsHtml(m.targets, m.best ? m.best.score : null)}
+          <div class="mp-play">PLAY${ICON.right}</div>
         </div>`);
       { const th = c.querySelector('.mp-thumb'); artBg(th, `load_${m.id}.jpg`).then((ok) => { if (!ok && m.like) artBg(th, `load_${m.like}.jpg`); }); }   // [lead] new maps borrow art until theirs exists
       c.dataset.nav = '';
@@ -597,15 +599,13 @@ export class Menus {
       c._onFocus = () => { sel = m; row.querySelectorAll('.mp-card').forEach((x) => x.classList.toggle('sel', x === c)); showExplain(m); };
       c.onclick = (e) => {
         e.stopPropagation();
-        if (this.focusEl !== c) { this.setFocus(c, true, true); return; }   // touch: first tap selects, second starts
-        this.sfx('uiSelect'); this.launch(m.id);
+        this.setFocus(c, true, true); this.sfx('uiSelect'); this.launch(m.id);   // [lead] one click (card or its PLAY button) drives
       };
     });
     if (sel) showExplain(sel);
-    startBtn.onclick = (e) => { e.stopPropagation(); this.sfx('uiSelect'); if (sel) this.launch(sel.id); };
     // ↑ from START returns to the selected card, not whichever card happens to sit above the button
     this.pageKey = (dx, dy) => {
-      if (dy < 0 && (this.focusEl === startBtn || this.focusEl === garageBtn)) { const c = row.querySelector('.mp-card.sel') || row.firstElementChild; if (c) this.setFocus(c, true, true); return true; }
+      if (dy < 0 && this.focusEl === garageBtn) { const c = row.querySelector('.mp-card.sel') || row.firstElementChild; if (c) this.setFocus(c, true, true); return true; }
       return false;
     };
   }
