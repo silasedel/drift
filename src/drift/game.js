@@ -161,6 +161,7 @@ export class Game {
     requestAnimationFrame((t) => this.loop(t));
     if (devMap) { this.start(this.mapId); return; }
     this.state = 'menu'; this.parkCar(); this.menus.showMain();
+    setTimeout(() => this.loadGarage(), 400);   // [garage] the showroom garage loads in the background, ready before the garage page is opened
   }
 
   carOf(id) { return this.carList.find((c) => c.id === id) || this.carList[0]; }
@@ -212,12 +213,31 @@ export class Game {
   }
   async selectCar(id) { if (id === this.save.car && this.model) return; this.save.car = id; this.save.paint = null; this.saveSoon(); const ld = (this._carLoad = this.loadCarModel(id)); await ld; if (this.state === 'menu' || this.state === 'title') this.parkCar(); this.warmCars(); /* [car] */ }   // [qa] a slow car load must not re-park the car mid-run
   setPaint(hex) { this.save.paint = hex; this.saveSoon(); this.model && this.model.setPaint && this.model.setPaint(hex); }
-  showroom(on) { this.showroomOn = !!on; this.cam.init = false; if (on) this.warmCars(); }
+  showroom(on) { this.showroomOn = !!on; this.cam.init = false; this.syncGarage(); if (on) this.warmCars(); }
+  // [garage] the cars are shown in their own garage scene (src/drift/garage.js), not on the last map. It loads in the
+  // background after boot (props, textures, room environment map, shaders compiled for the shown car); until it is ready
+  // the garage page falls back to the car parked on the map. The map stays loaded underneath, so driving needs no reload.
+  loadGarage() {
+    if (this._garageP) return this._garageP;
+    return (this._garageP = (async () => {
+      const m = await import('./garage.js'), G = new m.Garage(this.renderer);
+      await G.load(); await G.warm(this.camera, this.model);
+      this.garage = G; this.syncGarage(); if (this.garageOn) this.warmCars();
+      return G;
+    })().catch((e) => { console.warn('[garage] unavailable', e); return null; }));
+  }
+  syncGarage() {
+    const want = this.state === 'menu' && !!this.showroomOn, G = this.garage;
+    if (want && !G) this.loadGarage();
+    const on = want && !!G && G.ready;
+    if (on !== !!this.garageOn) { this.garageOn = on; if (on) G.enter(this); else G.leave(this); this.cam.init = false; if (this.renderer.pipe) this.renderer.pipe.resetHistory(); }
+    if (on && this.model) G.attach(this.model);
+  }
   syncShowroomRes() { const want = this.state === 'menu' && !!this.showroomOn; if (want !== this._srRes) { this._srRes = want; this.renderer.setShowroom && this.renderer.setShowroom(want); } }   // [lead] full-res garage
   // [car] parse, upload and compile the previous / next car in idle time so swapping in the garage does not hitch
   warmCars() { const m = this.mCar; if (!m || !m.preloadNeighbors || !this.showroomOn) return; m.preloadNeighbors(this.save.car, this.warmCtx()); }
   // [car] ctx.prepare runs the hidden copy through the same material wrapping as a shown car (reflect.setCar + level.polish), then hands the probe back
-  warmCtx() { return { renderer: this.renderer.gl, scene: this.scene, camera: this.camera, envMap: this.reflect && this.reflect.probe ? this.reflect.probe.env : null,
+  warmCtx() { return { renderer: this.renderer.gl, scene: this.garageOn && this.garage ? this.garage.scene : this.scene, camera: this.camera, envMap: this.reflect && this.reflect.probe ? this.reflect.probe.env : null,
     prepare: (inst) => { const cur = this.model; if (!this.reflect || !cur) return; inst.root.visible = false; this.scene.add(inst.root); try { this.reflect.setCar(inst); } finally { this.scene.remove(inst.root); inst.root.visible = true; this.reflect.setCar(cur); } } }; }
 
   async loadMap(id) {
@@ -344,6 +364,7 @@ export class Game {
     if (aud !== this._aud) { this._aud = aud; this.audio.suspend && this.audio.suspend(!aud); }
     if (this.audio.setGarage) this.audio.setGarage(this.state === 'menu' && !!this.showroomOn);   // garage music (and no map ambience) while browsing cars
     this.syncShowroomRes();   // full-resolution garage
+    this.syncGarage();        // [garage] the garage scene while the garage page is open
     // menu pages that sit on the title art need no 3D frame at all
     const covered = (this.state === 'menu' || this.state === 'title' || this.state === 'boot') && !this.showroomOn;
     if (covered !== this.covered) { this.covered = covered; this.boot_ && this.boot_.setArt(covered); if (!covered) this.cam.init = false; }
@@ -377,10 +398,11 @@ export class Game {
       } else { R.finishT += dt; if (R.finishT > 2.2) { this.state = 'results'; this.hud.show(false); this.touch.show(false); document.body.classList.remove('ingame'); this.menus.showResults(this.results); } }
     } else if (this.state !== 'paused' && this.state !== 'loading') {
       this.simulate(dt, { steer: 0, throttle: 0, brake: 0, handbrake: 1, clutch: false }, false);
+      if (this.garageOn) this.garage.placeCar(this.model);   // [garage] on the turntable (the physics stays parked on the map)
     }
     this.updateCamera(dt, t);
     this.level.focusS = v.hintS;
-    this.level.update(dt, t, this.camera, _v.set(v.x, v.y, v.z));
+    if (!this.garageOn) this.level.update(dt, t, this.camera, _v.set(v.x, v.y, v.z));   // [garage] the map sleeps while the garage is shown
     this.fxw && this.fxw.update(this.state === 'paused' ? 0 : dt, t);             // [fx] before smoke.update (it emits into the pools)
     if (this.smoke) this.smoke.update(this.state === 'paused' ? 0 : dt, this.camera);
     this.fade = Math.max(0, this.fade - dt * 1.4); this.shake = Math.max(0, this.shake - dt * 3);
@@ -389,6 +411,7 @@ export class Game {
     fx.uRadial.value = live ? clamp((v.speed - 30) / 60, 0, 0.35) : 0; fx.uAberration.value = 0.0008 + (live ? clamp(v.speed / 90, 0, 1) * 0.0012 : 0);
     const sp = this.level.sunScreen(this.camera, this._sun || (this._sun = {}));
     fx.uSunPos.value.set(sp.x, sp.y); fx.uSunVis.value = damp(fx.uSunVis.value, sp.vis, 5, dt);
+    if (this.garageOn) this.garage.update(dt, t, this.camera, this.renderer.q);   // [garage] floor mirror, no sun / fog
     this.reflect.update(dt, this.camera, { menu: this.state === 'title' || this.state === 'menu' || this.state === 'results' || this.state === 'boot', showroom: !!this.showroomOn, photo: this.photo || null });   // [rp] before the main render; menus get depth of field, driving gets motion blur (this.photo = { aperture, focus } is the photo-mode hook)
     if (this.renderer.pipe && this.renderer.pipe.setWheels) this.renderer.pipe.setWheels(this.model && this.model.wheels, this.veh && this.veh.spin, this.state === 'paused' ? 0 : dt);   // [mb] rim blur by the wheels' spin
     this.renderer.render(dt, t);
@@ -581,6 +604,7 @@ export class Game {
     };
     const ground = (x, z, y, clear) => { const g = terrain ? terrain.height(x, z) + clear : y; return y < g ? g : y; };
     const menu = this.state === 'title' || this.state === 'menu' || this.state === 'results' || this.state === 'boot';
+    if (menu && this.garageOn) { this.garage.orbit(cam, dt, t, C, D); return; }   // [garage] slow orbit around the turntable
     if (menu) {
       // slow orbit around the parked car (the garage turntable)
       const show = this.showroomOn, a = t * (show ? 0.28 : 0.12) + 0.6, r = show ? 7.4 : 8.8;

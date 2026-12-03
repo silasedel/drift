@@ -133,7 +133,7 @@ for c in CARS:
         'paints': [p[1] for p in c['paints']],
         'paintInfo': [{'name': p[0], 'hex': p[1], 'finish': p[2]} for p in c['paints']],
     }
-    for k in ('materials', 'lampGain', 'roleMap', 'notes', 'driver', 'lampAtlas', 'lampSpots', 'plates', 'plateTag'):
+    for k in ('materials', 'lampGain', 'roleMap', 'notes', 'driver', 'lampAtlas', 'lampSpots', 'plates', 'plateTag', 'split'):
         if k in x: e[k] = x[k]
     out.append(e)
 json.dump({'version': 1, 'frame': 'forward -Z, right +X, up +Y; origin on the ground under the mid-wheelbase; meters', 'wheelOrder': ['FL', 'FR', 'RL', 'RR'], 'cars': out},

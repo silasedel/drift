@@ -357,7 +357,35 @@ function applyOverrides(mat, role, entry) {
 }
 
 // ------------------------------------------------------------------------------------------------ instance
+// [garage] entry.split: [[material regex, new material name, box]]: faces of a matching material whose centre lies inside
+// the box (car metres: xAbsMin / xAbsMax on |x|, yMin / yMax, zMin / zMax; any may be left out) move to a renamed clone of
+// that material, so the new name's role prefix picks their runtime material. For parts the source model lumped into one
+// trim material: the kaiju's front lip and side skirts were modelled in its white plastic trim and become 'paint:' (they
+// follow the chosen paint). Once per loaded GLB; the geometry keeps one buffer, the mesh gets two groups.
+function splitParts(src, entry) {
+  if (src.splitDone) return; src.splitDone = true;
+  const rules = entry.split; if (!Array.isArray(rules) || !rules.length) return;
+  src.scene.updateMatrixWorld(true);
+  const v = new THREE.Vector3(), inBox = (p, b) => (b.yMin === undefined || p.y >= b.yMin) && (b.yMax === undefined || p.y <= b.yMax) && (b.zMin === undefined || p.z >= b.zMin) && (b.zMax === undefined || p.z <= b.zMax)
+    && (b.xAbsMin === undefined || Math.abs(p.x) >= b.xAbsMin) && (b.xAbsMax === undefined || Math.abs(p.x) <= b.xAbsMax);
+  src.scene.traverse((o) => {
+    if (!o.isMesh || Array.isArray(o.material) || !o.geometry.index) return;
+    const rule = rules.find(([re]) => new RegExp(re, 'i').test(o.material.name || '')); if (!rule) return;
+    const [, name, box = {}] = rule, g = o.geometry, pos = g.attributes.position, idx = g.index.array, keep = [], move = [];
+    for (let t = 0; t < idx.length; t += 3) {
+      v.set(0, 0, 0); for (let k = 0; k < 3; k++) { v.x += pos.getX(idx[t + k]); v.y += pos.getY(idx[t + k]); v.z += pos.getZ(idx[t + k]); }
+      v.multiplyScalar(1 / 3).applyMatrix4(o.matrixWorld);
+      (inBox(v, box) ? move : keep).push(idx[t], idx[t + 1], idx[t + 2]);
+    }
+    if (!move.length) return;
+    const out = new idx.constructor(idx.length); out.set(keep, 0); out.set(move, keep.length);
+    g.setIndex(new THREE.BufferAttribute(out, 1)); g.clearGroups(); g.addGroup(0, keep.length, 0); g.addGroup(keep.length, move.length, 1);
+    const m2 = o.material.clone(); m2.name = name; o.material = [o.material, m2];
+  });
+}
+
 function instantiate(src, entry, paint) {
+  splitParts(src, entry);
   const root = new THREE.Group(); root.name = 'car_' + (entry.id || 'x');
   src.live = (src.live || 0) + 1; src.used = performance.now();
   const model = src.scene.clone(true);

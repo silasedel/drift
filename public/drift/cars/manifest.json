@@ -202,7 +202,25 @@
      2.236,
      0
     ]
-   }
+   },
+   "split": [
+    [
+     "^plastic:plastic$",
+     "paint:plastic_lip",
+     {
+      "yMax": 0.33
+     }
+    ]
+   ],
+   "materials": [
+    [
+     "^plastic:plastic$",
+     {
+      "color": "#141516",
+      "roughness": 0.5
+     }
+    ]
+   ]
   },
   {
    "id": "brawler",
@@ -609,7 +627,22 @@
      2.458,
      -0.15
     ]
-   }
+   },
+   "split": [
+    [
+     "^misc:h$",
+     "paint:hood",
+     {}
+    ]
+   ],
+   "materials": [
+    [
+     "^carbon:cf$",
+     {
+      "color": "#2c2d30"
+     }
+    ]
+   ]
   },
   {
    "id": "spindle",
