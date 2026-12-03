@@ -29,7 +29,7 @@ export async function dressSakura(level, A) {
   const mirrors = buildMirrors(level);
   const town = buildTown(level);
   buildRanges(level);
-  buildSnow(level);
+  // [atmo] the falling snow is now src/drift/fx/snowfall.js (driftfx MAPFX.sakura 'light'); buildSnow is kept for reference
   level.sakuraStats = { torii: n3, lanterns: n4, tunnels, edges, mirrors, town };
 }
 

@@ -106,7 +106,7 @@ GROUND.island = { ...GROUND.valley,
   shape: { band: 20, benchGrade: 0.75, benchShare: 0.3, banded: 0.0, warp: 46, tilt: 0.06, flute: 1.4, fluteGap: 9, gully: 7, steepLo: 0.5, steepHi: 0.95, rough: 0.55 } };
 LAYERS.island = LAYERS.valley; REAL_PAL.island = REAL_PAL.valley;
 GROUND.coast = { ...GROUND.cota }; LAYERS.coast = LAYERS.valley; REAL_PAL.coast = REAL_PAL.valley;   // [td] coast: golden dry grass
-GROUND.sakura = { ...GROUND.valley, water: { shallow: 0x2e5a60, deep: 0x0c2634, bed: 0x3a3a34, foam: 0xdfe4e4, wall: 0x3a3c3a, flow: 0 } }; LAYERS.sakura = LAYERS.valley; REAL_PAL.sakura = REAL_PAL.valley;   // [td] sakura pass: the valley's green slopes
+GROUND.sakura = { ...GROUND.valley, dust: { amount: 0.75, alt: 300, soft: 60, sparkle: 1 }, water: { shallow: 0x2e5a60, deep: 0x0c2634, bed: 0x3a3a34, foam: 0xdfe4e4, wall: 0x3a3c3a, flow: 0 } }; LAYERS.sakura = LAYERS.valley; REAL_PAL.sakura = REAL_PAL.valley;   // [td] sakura pass: the valley's green slopes
 GROUND.city = GROUND.lot; LAYERS.city = LAYERS.lot; REAL_PAL.city = REAL_PAL.lot;   // [td] night city: wet concrete
 GROUND.harbor = GROUND.lot; LAYERS.harbor = LAYERS.lot; REAL_PAL.harbor = REAL_PAL.lot;
 

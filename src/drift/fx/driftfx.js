@@ -18,6 +18,8 @@ import { TireSmoke } from './smoke.js';
 import { SkidMarks } from './skid.js';
 import { Bits, CHIP, SPARK, DROP } from './bits.js';
 import { Weather } from './weather.js';
+import { Snowfall } from './snowfall.js';
+import { Spindrift } from './spindrift.js';
 
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _c = new THREE.Color(), _S = {}, _c8 = new Float32Array(8), _up = new THREE.Vector3(0, 1, 0), _n = new THREE.Vector3();
 const C = (r, g, b) => new THREE.Color(r, g, b);
@@ -35,11 +37,12 @@ const SURF = {
 const MAPFX = {
   lot:     { air: 'rain', wet: 0.85, plume: { buoyancy: 0.25, lifeMin: 1.2, lifeMax: 3.0 } },
   valley:  { air: 'motes', plume: { buoyancy: 0.5, lifeMin: 2.5, lifeMax: 5.0 }, edge: 'grass' },
-  heights: { air: 'snow', plume: { buoyancy: -0.25, lifeMin: 2.2, lifeMax: 4.5 }, edge: 'snow', cold: 1 },
+  heights: { air: null, snow: 'blizzard', spindrift: 16, plume: { buoyancy: -0.25, lifeMin: 2.2, lifeMax: 4.5 }, edge: 'snow', cold: 1 },
   redrock: { air: 'sand', plume: { buoyancy: 0.3, lifeMin: 3.5, lifeMax: 7.0 }, edge: 'sand' },
   ring:    { air: null, plume: { buoyancy: 0.6, lifeMin: 3, lifeMax: 6 } },             // vacuum: nothing hangs in it
   harbor:  { air: null, wet: 0, plume: { buoyancy: 0.2, lifeMin: 1.6, lifeMax: 3.6 } },   // damp sea fog: smoke hangs, no rain, no spray
   city:    { air: null, wet: 0, plume: { buoyancy: 0.35, lifeMin: 1.8, lifeMax: 4.0 } },  // dry night downtown
+  sakura:  { air: null, snow: 'light', plume: { buoyancy: 0.3, lifeMin: 2.2, lifeMax: 4.5 }, edge: 'grass', cold: 1 },   // [atmo] light snow at sunset (snowfall.js)
 };
 // per renderer tier: stage resolution (of the frame), smoke fill budget (full-res screens), share of the air particles
 const TIERS = { low: { scale: 0.25, budget: 3, air: 0 }, medium: { scale: 0.333, budget: 4.5, air: 0.5 }, high: { scale: 0.4, budget: 5, air: 1 }, ultra: { scale: 0.5, budget: 9, air: 1 } };
@@ -70,6 +73,8 @@ export class DriftFX {
     this.plume.mesh.renderOrder = 19; this.plume.stepDt = 1 / 60;
     this.bits = new Bits(scene, { max: low ? 350 : 800 });
     this.air = new Weather(scene, { max: low ? 2200 : 5200 });
+    this.snow = new Snowfall(scene);                          // [atmo] falling snow on the snow maps (snowfall.js)
+    this.spin = new Spindrift(scene);                         // [atmo] snow banners off the ridge crests (spindrift.js), high / ultra
     this.ruts = new SkidMarks(scene, { max: low ? 1200 : 3000, opacity: 0.6 });
     this.ruts.mesh.renderOrder = -7;
     if (st) {
@@ -102,6 +107,13 @@ export class DriftFX {
     const lamps = this.lamps = (L.lamps || []).filter((l) => l && l.isPointLight).map((l) => ({ position: l.getWorldPosition(new THREE.Vector3()), color: l.color, intensity: l.intensity, distance: l.distance }));
     for (const p of [g.smoke, this.plume]) p && p.setSceneLamps && p.setSceneLamps(lamps);
     this.air.setMap(M.air, { density: 1, lamps, sunColor, ambient, wind });
+    // [atmo] snow stops under cover: the map's tunnels as segments of the road with a half width and a roof
+    { const tr = L.track, cover = [], P = (s) => new THREE.Vector3(tr.x(s), tr.y(s), tr.z(s));
+      if (M.snow && tr && tr.tags) for (const tg of tr.tags) if (tg.tag === 'tunnel') for (let s = tg.s0 + 3; s < tg.s1 - 3; s += 8) { const s2 = Math.min(s + 8, tg.s1 - 3); cover.push({ a: P(s), b: P(s2), r: (tr.val ? tr.val('rw', s) : 6) + 2.5, roof: 8 }); }
+      this.snow.tier = (g.renderer && g.renderer.qualityName) || 'high';
+      this.snow.setMap(M.snow || null, { sunColor, ambient, cover });
+      this.spin.clear(); if (M.spindrift) this.spin.build(L, { count: M.spindrift, wind: this.snow.wind, sunColor, ambient });
+      const rs = env.roadSnow || [0, 0, 0]; if (road.uniforms.uSnow) road.uniforms.uSnow.value.set(rs[0], rs[1], rs[2], 0); if (road.uniforms.uWear) road.uniforms.uWear.value = env.roadWear || 0; }   // [atmo] snow banks, dusting, blowing powder on the tarmac (road.js)
     this._tier = null; this._tierApply();
     // ruts take the color of the shoulder
     const sk = SURF[road.shoulderKind];
@@ -127,6 +139,7 @@ export class DriftFX {
     this.plume.params.fillBudget = T.budget * 0.5 * load;
     if (!tierChanged) return;
     if (this.mapId && this.M) this.air.setDensity((this.low ? 0.45 : 1) * T.air);
+    this.snow.setTier(tier); this.spin.setOn(tier === 'high' || tier === 'ultra');
   }
 
   // [lead] a car going into the water (harbor quay): a white crown of spray around the body, a wall thrown forward,
@@ -253,6 +266,13 @@ export class DriftFX {
     }
     this.bits.update(dt);
     this.air.update(dt, this.time);
+    if (this.snow.kind) {   // [atmo] headlight cone from between the lamps, shutter from the motion blur
+      const fwd = _v2.set(Math.sin(v.h), -0.06, Math.cos(v.h)), hp = _v.set(v.x, (v.y || 0) + 0.68, v.z).addScaledVector(fwd, 2.1);
+      const pipe = g.renderer && g.renderer.pipe; this.snow.uShutter.value = Math.min(1 / 30, Math.max(1 / 240, (pipe && pipe.look.shutter) || 1 / 90));
+      this.snow.update(dt, this.time, g.camera, { pos: hp, dir: fwd.normalize(), on: this.night ? 60 : 14 });
+      this.spin.update(this.time, this.snow.wind);
+      const W = this.snow.wind, O = this.snow.off, U = road.uniforms.uSnowW, wl = Math.hypot(W.x, W.z) || 1; if (U) U.value.set(W.x, W.z, wl, (O.x * W.x + O.z * W.z) / wl);   // w: integrated travel along the wind (no jumps in gusts)
+    }
     g.skids && g.skids.flush && g.skids.flush(); this.ruts.flush();
     this.plume.update(dt, g.camera);
     this.stats.plume = this.plume.live; this.stats.bits = this.bits.live;
@@ -374,7 +394,7 @@ export class DriftFX {
 
   dispose() {
     this.stage && this.stage.detach();
-    for (const o of [this.plume, this.bits, this.air, this.ruts]) o.dispose();
+    for (const o of [this.plume, this.bits, this.air, this.ruts, this.snow, this.spin]) o.dispose();
     this.stage && this.stage.dispose();
   }
 }

@@ -108,6 +108,7 @@ export class Road {
     this.uniforms = { uWet: { value: opts.wet || 0 }, uFinish: { value: this.loop ? this.sLine : this.sFinish }, uStart: { value: this.loop ? -1e9 : this.sLine }, uLine: { value: new THREE.Color(opts.lineColor ?? 0xe8e8e2) }, uLot: { value: opts.style === 'lot' ? 1 : 0 }, uCentre: { value: opts.centre === 'none' ? 0 : opts.centre === 'double' ? 2 : 1 }, uLanes: { value: opts.lanes || 0 }, uEdge: { value: opts.edgeLine === false ? 0 : 1 },   // [city] lanes per direction (white dashed dividers), edge line on/off
       // [render] wet-road planar reflection, filled in by reflect.js (uPlanarOn 0 = plain environment reflections)
       tPlanar: { value: null }, uPlanarMat: { value: new THREE.Matrix4() }, uPlanarOn: { value: 0 },
+      uWear: { value: 0 }, uSnow: { value: new THREE.Vector4(0, 0, 0, 0) }, uSnowW: { value: new THREE.Vector4(1, 0, 0, 0) },   // [atmo] snow on the tarmac: edge banks, dusting, blowing powder | wind x, z (m/s), speed, metres travelled along it
       uGloss: { value: 0 }, uLap: { value: this.loop ? Math.max(1, Math.round(this.lapLength / 12)) * 12 : 0 } };   // [rp] uLap > 0: closed circuit (the lap in the surface's own `rs` units, see kq in buildSurface): the finish band wraps across the mesh seam   // [rp] 0..1 polish of the dry surface (looks.js roadGloss): worn tarmac sheen toward a low sun, the ring's metal deck
     // [td] a cambered section pivots about its LOW edge (the ground under the road is flat, so the deck is lifted and the
     // high side stands on an embankment): lift = centre-line height above the track line
@@ -159,7 +160,7 @@ export class Road {
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aRoad; varying vec3 vRoad;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRoad = aRoad;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', /* glsl */`#include <common>
         varying vec3 vRoad; uniform float uWet, uFinish, uStart, uLot, uCentre, uLanes, uEdge; uniform vec3 uLine;
-        uniform sampler2D tPlanar; uniform mat4 uPlanarMat; uniform float uPlanarOn; uniform float uGloss; uniform float uLap;
+        uniform sampler2D tPlanar; uniform mat4 uPlanarMat; uniform float uPlanarOn; uniform float uGloss; uniform float uLap; uniform vec4 uSnow, uSnowW; uniform float uWear;
         // [render] mirror of the scene in the wet surface: rippled by the asphalt normal map, blurred (mips) and stretched
         // toward the viewer by roughness, the way lights smear on damp tarmac
         vec3 roadPlanar(vec3 ibl, float rough, vec2 ripple, vec3 wp) {
@@ -180,6 +181,23 @@ export class Road {
         // tarmac variation: patches, a rubbered-in line, tar seams
         diffuseColor.rgb *= 0.86 + 0.24 * big;
         diffuseColor.rgb *= 1.0 - 0.16 * exp(-pow(rt / max(rw * 0.55, 0.5), 2.0)) * (1.0 - uLot);
+        // [atmo] weathered tarmac (env.roadWear): sun-bleached grey binder worn off the coarse aggregate, darker rectangular
+        // repair patches with crisp edges, oil and rubber stains down the middle of each lane, a coarse grain of light stones
+        if (uWear > 0.0 && uLot < 0.5) {
+          vec2 wq = vec2(rt, rs);
+          float bleach = smoothstep(0.3, 0.8, rnoise(wq * 0.05 + 11.0) * 0.6 + rnoise(wq * 0.31) * 0.4);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15))) * 1.18, bleach * 0.55 * uWear);
+          float grain = rhash(floor(wq * 55.0)), grain2 = rhash(floor(wq * 23.0) + 3.7);
+          diffuseColor.rgb *= 1.0 + ((grain - 0.5) * 0.22 + step(0.93, grain2) * 0.28) * uWear * (1.0 - smoothstep(0.0, 1.0, fwidth(rs) * 30.0));
+          vec2 pg = vec2((rt + rw) / 2.9, rs / 11.0), pcl = floor(pg), pf = fract(pg); float ph = rhash(pcl + 17.3);
+          vec2 pw = vec2(0.12 + 0.25 * rhash(pcl + 4.1), 0.08 + 0.3 * rhash(pcl + 8.9)), ed = min(pf - pw, 1.0 - pw - pf);
+          float aw = fwidth(pg.y) * 1.5 + 0.004;
+          float pat = step(0.78, ph) * smoothstep(-aw, aw, min(ed.x, ed.y));
+          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.62, 0.62, 0.64), pat * uWear);
+          float laneC = abs(abs(rt) - rw * 0.5);
+          float stain = smoothstep(0.55, 0.85, rnoise(vec2(rt * 1.6, rs * 0.35)) * 0.7 + rnoise(wq * 2.2) * 0.3) * (1.0 - smoothstep(0.3, 0.9, laneC));
+          diffuseColor.rgb *= 1.0 - stain * 0.32 * uWear;
+        }
         float seam = lineAA(fract(rs / 37.0 + big * 0.02) - 0.5, 0.0009) * step(0.4, rnoise(vec2(floor(rs / 37.0), 3.0)));
         diffuseColor.rgb *= 1.0 - seam * 0.45;
         // paint
@@ -212,15 +230,39 @@ export class Road {
         paint = max(paint, lineAA(rs - uStart, 0.12) * step(abs(rt), rw - 0.4));
         diffuseColor.rgb = mix(diffuseColor.rgb, pc * (0.62 + 0.3 * big), paint * (0.45 + 0.5 * wear));
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(chk) * 0.85 + 0.04, fin * 0.92);
+        // [atmo] snow on the tarmac (snow maps): ploughed banks of packed, grit-grey snow along both edges with wet slush and
+        // melt water just inside them, a dusting of fresh snow everywhere but the wheel tracks, and powder blowing across
+        // in wind-driven snakes. rSnow / rSlush feed the roughness and normal below.
+        float rSnow = 0.0, rSlush = 0.0;
+        if (uSnow.x + uSnow.y + uSnow.z > 0.0 && uLot < 0.5) {
+          vec2 swp = vAtW.xz; float ed = rw - abs(rt);
+          float n2 = rnoise(swp * 3.1), n3 = rnoise(vec2(rs * 0.09, rt * 0.4 + 7.0)), n4 = rnoise(swp * 0.45 + 3.7);
+          float bw = (0.22 + 0.95 * n3 * n3) * uSnow.x;                                   // bank width, ragged along the road
+          float bank = (1.0 - smoothstep(bw - 0.12, bw + 0.04, ed + (n2 - 0.5) * 0.22)) * step(0.01, uSnow.x);
+          float slush = (1.0 - smoothstep(bw, bw + 0.35 + 0.5 * n4, ed + (n2 - 0.5) * 0.3)) * (1.0 - bank) * step(0.01, uSnow.x);
+          float lane = rw * 0.5, tw = 0.82;                                                 // wheel tracks: two per lane, kept clear by traffic
+          float trk = max(max(exp(-pow(abs(rt) - (lane - tw), 2.0) * 9.0), exp(-pow(abs(rt) - (lane + tw), 2.0) * 9.0)), 0.0);
+          float dust = smoothstep(0.4, 0.85, n4 * 0.55 + rnoise(swp * 1.7) * 0.3 + rnoise(swp * 6.3) * 0.15 + uSnow.y * 0.4 - 0.2) * uSnow.y * (1.0 - trk * 0.92);
+          vec2 wd = normalize(uSnowW.xy + 1e-4), wq = vec2(dot(swp, wd) - uSnowW.w * 0.8, dot(swp, vec2(-wd.y, wd.x)));
+          wq.y += (rnoise(vec2(wq.x * 0.15, wq.y * 0.3)) - 0.5) * 1.6;                                 // ribbons meander
+          float rib = rnoise(vec2(wq.x * 0.45, wq.y * 6.0)), gate = rnoise(vec2(wq.x * 0.11 + 5.0, wq.y * 0.35));
+          float snake = smoothstep(0.62, 0.86, rib) * smoothstep(0.35, 0.7, gate) * (0.6 + 0.4 * rnoise(vec2(wq.x * 2.3, wq.y * 11.0))) * uSnow.z;
+          vec3 packed = vec3(0.6, 0.63, 0.67) * (0.82 + 0.3 * n2) * mix(vec3(1.0), vec3(0.82, 0.8, 0.76), smoothstep(0.5, 0.9, rnoise(swp * 7.0)) * 0.6);   // grit and road spray
+          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.62, 0.64, 0.68), slush * 0.85);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.74, 0.77, 0.81), clamp(dust, 0.0, 1.0) * 0.75);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.82, 0.85, 0.89), snake * 0.8);
+          diffuseColor.rgb = mix(diffuseColor.rgb, packed, bank);
+          rSnow = max(max(bank, dust * 0.8), snake * 0.7); rSlush = slush;
+        }
         // standing water collects in the low patches; the rest of the surface is damp (darker, glossier)
         float pud = big * 0.75 + rnoise(vec2(rt, rs) * 0.035) * 0.6 + (rnoise(vec2(rt, rs) * 0.9) - 0.5) * 0.08;
         float pudLo = 0.93 - 0.24 * uWet; float wetM = step(0.01, uWet) * smoothstep(pudLo, pudLo + 0.1, pud + (fine - 0.5) * 0.05);
         diffuseColor.rgb *= 1.0 - 0.8 * max(uWet * 0.88, wetM);`)   // [rp] wet tarmac is near black: under floodlights it must read as black with highlights, not chalk
-        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(mix(roughnessFactor * mix(1.0, 0.82, paint), 0.16 + 0.22 * roughnessFactor, uWet * 0.9), 0.045, wetM);\nroughnessFactor *= 1.0 - 0.62 * uGloss;')
-        .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(mix(normal, nonPerturbedNormal, wetM * 0.85));')
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(mix(roughnessFactor * mix(1.0, 0.82, paint), 0.16 + 0.22 * roughnessFactor, uWet * 0.9), 0.045, wetM);\nroughnessFactor *= 1.0 - 0.62 * uGloss;\nroughnessFactor = mix(mix(roughnessFactor, 0.2, rSlush * 0.8), 0.82, rSnow);')
+        .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(mix(normal, nonPerturbedNormal, max(wetM * 0.85, max(rSnow * 0.7, rSlush * 0.5))));')
         .replace('#include <lights_fragment_maps>', THREE.ShaderChunk.lights_fragment_maps.replace('radiance += iblRadiance;', 'iblRadiance = roadPlanar(iblRadiance, material.roughness, (normal - nonPerturbedNormal).xy, vAtW);\n\tradiance += iblRadiance;'));
     };
-    m.customProgramCacheKey = () => 'drift-road-v8';
+    m.customProgramCacheKey = () => 'drift-road-v9';
     const mesh = new THREE.Mesh(g, m); mesh.receiveShadow = true; mesh.frustumCulled = false;
     this.surfaceMesh = mesh; this.group.add(mesh);
   }

@@ -133,7 +133,7 @@ export const QUALITY = {
   medium: { pixelRatio: 1.25,  bloom: true,  antialias: false, bloomScale: 0.35, drawDistance: 0.8, particles: 0.7, shadows: true, shadowSize: 1024, shadowExtent: 380, rays: 12,
             photo: { taa: true, msaa: 0, fxaa: true, ao: 5, haze: 3, rays: 0, mb: 6, dof: 16, bloomMips: 5, probe: 1, probeSize: 128, planar: 0.35, farShadow: 1024, lampShadow: 512 } },
   high:   { pixelRatio: 1.5,  bloom: true,  antialias: true,  bloomScale: 0.5,  drawDistance: 1.0, particles: 1.0, shadows: true, shadowSize: 2048, shadowExtent: 520, rays: 24,
-            photo: { taa: true, msaa: 4, fxaa: true, ao: 8, haze: 10, rays: 14, mb: 8, dof: 24, bloomMips: 6, probe: 2, probeSize: 256, planar: 0.5, farShadow: 2048, lampShadow: 1024 } },
+            photo: { taa: true, msaa: 4, fxaa: true, ao: 8, haze: 10, rays: 14, mb: 10, dof: 24, bloomMips: 6, probe: 2, probeSize: 256, planar: 0.5, farShadow: 2048, lampShadow: 1024 } },
   ultra:  { pixelRatio: 2.0,  bloom: true,  antialias: true,  bloomScale: 0.5,  drawDistance: 1.0, particles: 1.0, shadows: true, shadowSize: 4096, shadowExtent: 700, rays: 32,
             photo: { taa: true, msaa: 4, fxaa: true, ao: 12, haze: 16, rays: 20, mb: 12, dof: 40, bloomMips: 7, probe: 3, probeSize: 512, planar: 0.6, farShadow: 2048, lampShadow: 1024 } },
 };
@@ -258,6 +258,7 @@ export class Renderer {
   //           ae (auto-exposure strength 0..1), aeRef (scene luminance the tuned `exposure` was set for), aeMin / aeMax (multiplier limits), aeUp / aeDown (1/s),
   //           flare (sun glare), flareStreak, flareGhosts, flareLamps, shutter (s, motion blur; 0 = off)
   //           [cine] lookPower / lookSat (tone 'cine' only), vibrance (0..1), toe (shadow toe, ~0.01..0.04)
+  //           [atmo] hazeNoise (0..1 patchiness of the volumetric fog, high / ultra), hazeNoiseScale (m), hazeWind [x, z] (m/s)
   setLook(env) {
     if (!this.photoreal) return;
     const L = this.pipe.look, fx = this.fx;
@@ -265,10 +266,11 @@ export class Renderer {
     L.ao = (env.ao ?? 1) * 0.85;   // [lead] slightly lighter contact shading
     L.aoPower = env.aoPower ?? 1.6; L.aoRadius = env.aoRadius ?? 1.1; L.aoDist = env.aoDist ?? 70;
     L.haze = env.haze ?? 1; L.hazeIso = env.hazeIso ?? 0.12; L.hazeFar = env.hazeFar ?? 2600; L.shaftFar = env.shaftFar ?? 320; L.rays = env.sunRays ?? 0; L.rayAir = env.rayAir ?? 120; L.halo = env.halo ?? 0; L.haloFall = env.haloFall ?? 0.06; L.haloBeam = env.haloBeam ?? 0;
+    L.hazeNoise = env.hazeNoise ?? 0; L.hazeNoiseScale = env.hazeNoiseScale ?? 22; L.hazeWind = env.hazeWind || null;   // [atmo] drifting fog banks in the shaft march (high / ultra)
     L.bloomClamp = env.bloomClamp ?? 12; L.bloomKnee = env.bloomKnee ?? 0.5;
     L.ae = env.ae ?? 0; L.aeRef = env.aeRef ?? 0.2; L.aeMin = env.aeMin ?? 0.6; L.aeMax = env.aeMax ?? 2.2; L.aeUp = env.aeUp ?? 2.2; L.aeDown = env.aeDown ?? 1.0;
     L.flare = env.flare ?? 0.6; L.flareStreak = env.flareStreak ?? 0.6; L.flareGhosts = env.flareGhosts ?? 1; L.flareLamps = env.flareLamps ?? 0.5;
-    L.shutter = env.shutter ?? 1 / 90; L.sharpen = Math.min(env.sharpen ?? 0.12, 0.14);   // [aa] strong sharpening brought the noise back
+    L.shutter = env.shutter ?? 1 / 120; L.mbRot = env.mbRot ?? 0.25; L.sharpen = Math.min(env.sharpen ?? 0.12, 0.14);   // [mb] 180 deg shutter at 60 fps; mbRot: share of the camera's own turning that blurs   // [aa] strong sharpening brought the noise back
     this.pipe.resetHistory();
     const wb = env.whiteBalance || [1, 1, 1]; fx.uWhite.value.setRGB(wb[0], wb[1], wb[2]);
     fx.uGrain.value = Math.min(env.grain ?? 0.007, 0.01);   // [aa] film grain is added after TAA, so it read as live noise: keep it a whisper

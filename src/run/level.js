@@ -122,6 +122,7 @@ export class Level {
     this.hemi.color.set(e.hemiSky ?? 0x8899cc); this.hemi.groundColor.set(e.hemiGround ?? 0x443322); this.hemi.intensity = e.ambient ?? 1;
     setAtmosphere(e);
     ATMOS.uniforms.uAtFog.value.z = this.track ? this.track.bounds.minY : 0;
+    ATMOS.uniforms.uAtMist.value.z = (this.track ? this.track.bounds.minY : 0) + (e.mistBase ?? 0);   // [atmo] mist base relative to the road's lowest point
     const r = this.renderer;
     r.fx.uRayStr.value = e.rays ?? 0.8; r.fx.uRayColor.value.set(e.rayColor ?? 0xffffff);
     r.grade.uContrast.value = e.contrast ?? 1.08; r.grade.uSaturation.value = e.saturation ?? 1.1;

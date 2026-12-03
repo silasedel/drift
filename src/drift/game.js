@@ -187,7 +187,7 @@ export class Game {
     this.audio.setMap && this.audio.setMap(id, MAPS[id].audioLike ? { like: MAPS[id].audioLike } : undefined);   // per-map acoustics and ambience
     this.camera.far = this.level.farPlane || 9000; this.camera.updateProjectionMatrix();
     const env = this.level.env, L = this.level;
-    L.sky.loadPanorama('../drift/art/sky_' + id, env.sunDir);
+    L.sky.loadPanorama('../drift/art/sky_' + (env.skyPhoto || id), env.sunDir);   // [atmo] env.skyPhoto: borrow another map's sky photo
     setTimeout(() => { if (L.sky.uniforms.uPanoMix.value > 0.5 && this.mapId === id) L.buildEnvironmentMap(); }, 2500);
     const road = L.road;
     if (this.smoke) { this.smoke.clear(); this.smoke.setEnvironment({ sunDir: env.sunDir, sunColor: new THREE.Color(env.sunColor).multiplyScalar(env.sunIntensity || 3), ambient: new THREE.Color(env.hemiSky).multiplyScalar(env.ambient || 1), wind: new THREE.Vector3(1.2, 0, 0.6), groundY: (x, z) => road.surface(x, z, this.veh.hintS, _S).y, night: def.night ? 1 : 0 }); }
@@ -341,6 +341,7 @@ export class Game {
     const sp = this.level.sunScreen(this.camera, this._sun || (this._sun = {}));
     fx.uSunPos.value.set(sp.x, sp.y); fx.uSunVis.value = damp(fx.uSunVis.value, sp.vis, 5, dt);
     this.reflect.update(dt, this.camera, { menu: this.state === 'title' || this.state === 'menu' || this.state === 'results' || this.state === 'boot', showroom: !!this.showroomOn, photo: this.photo || null });   // [rp] before the main render; menus get depth of field, driving gets motion blur (this.photo = { aperture, focus } is the photo-mode hook)
+    if (this.renderer.pipe && this.renderer.pipe.setWheels) this.renderer.pipe.setWheels(this.model && this.model.wheels, this.veh && this.veh.spin, this.state === 'paused' ? 0 : dt);   // [mb] rim blur by the wheels' spin
     this.renderer.render(dt, t);
     if (this.state === 'play' || this.state === 'countdown') this.pushHUD(dt);
   }

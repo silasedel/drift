@@ -127,6 +127,57 @@ if (LOOKS.circuit) LOOKS.cota = { ...LOOKS.circuit, sunDir: sun(-70, 17), cloudO
   sunIntensity: 5.4, sunColor: 0xffc98a, ambient: 1.0, hemiSky: 0xcdbba6, hemiGround: 0x7a6a48, skyTop: 0x4676bc, skyHorizon: 0xf6d2a0, skyBottom: 0xb09a7c, skyCloudLit: 0xffe2b8, skyCloudDark: 0xa08a86, fogColor: 0xb4b8bc, fogSun: 0xffcc90, haze: 2.4, exposure: 0.8,
   envTint: [0.86, 0.97, 1.12], envSat: 0.7, sunRays: 1.2, rayAir: 150, roadGloss: 0.28, contrast: 1.12, saturation: 1.06,
   shadowTint: [-0.006, 0.002, 0.012], highTint: [0.026, 0.01, -0.014] };
+// [atmo] Atmosphere pass, every map. The volumetric haze pass (photoreal.js) now also scatters sunlight in a low mist layer
+// (atmos.js mist / mistFall / mistBase / mistColor: valley mist, sea fog, low cloud lying below the road) and, on high / ultra,
+// through drifting density (hazeNoise, hazeNoiseScale m, hazeWind m/s): shafts break into banks and wisps instead of an even
+// veil. skyAureole / skyAureoleW: the glow of the air around the sun in the sky (sky.js). Heavy on Glacier Pass (snowfall),
+// Harbor Yard (sea fog), Valley (sunset mist); medium on Sakura Pass, The Lot, Airfield, Lone Star, Volcano Island; light
+// on Coastal Cliffs, Red Rock, Night City, Skyreach Circuit.
+const ATMO = {
+  // Glacier Pass: a snow squall crossing the pass in a cold wind. The sun comes and goes through it (weaker key, more sky),
+  // visibility down to a few hundred metres in a cold white-blue veil, low cloud lying in the valleys below the road,
+  // shafts through the falling snow and the firs, the clouds thicker over the sky photo
+  heights: { sunIntensity: 4.3, ambient: 1.4, envIntensity: 0.58, fogColor: 0xc6d2e2, fogSun: 0xfff4e6, fogDensity: 0.0003, fogFalloff: 0.004, fogUniform: 0.00034, fogSunAmt: 0.9, fogSunPow: 6, fogMax: 0.92,
+    mist: 0.006, mistFall: 0.024, mistBase: -40, mistColor: 0xdfe6ef, haze: 2.6, hazeIso: 0.22, hazeNoise: 0.75, hazeNoiseScale: 28, hazeWind: [3.4, 1.4], sunRays: 1.15, rayAir: 110,
+    cloudOver: 0.72, cloudOverScale: 0.9, cloudOverSpeed: 0.012, skyCloudLit: 0xf4f7fb, skyCloudDark: 0x8e9cb2, panoSat: 0.72, panoGain: 0.92, skyAureole: 0.5, skyAureoleW: 7,
+    bloom: [0.14, 0.66, 1.05], exposure: 0.7, contrast: 1.06, shadowTint: [-0.006, 0.0, 0.016], roadSnow: [1.0, 0.45, 0.6] },
+  // Sakura Pass: light snow at sunset. Rose-gold air toward the low sun, mist lying on the coastal plain below the road
+  // (lit pink from the side), shafts through the pines and the snowfall, a wide glow round the sun; thin banks of old
+  // snow at the road edges, a little powder in the wind
+  // Valley: autumn sunset in the river canyon. Mist lying on the river and the low road, glowing gold toward the sun and
+  // blue-grey away from it, drifting banks in the shafts through the trees, a wide warm glow round the sun
+  valley: { mist: 0.0018, mistFall: 0.035, mistBase: -12, mistColor: 0xb4b2b8, hazeNoise: 0.7, hazeNoiseScale: 24, hazeWind: [0.8, 0.3], sunRays: 1.6,
+    skyAureole: 0.5, skyAureoleW: 7, bloom: [0.22, 0.72, 0.92] },
+  // Harbor Yard: sea fog rolling through the stacks: banks drift in off the water (patchy density in the shaft march),
+  // densest on the quay and the water, the veiled sun lighting them from above
+  harbor: { mist: 0.002, mistFall: 0.05, mistBase: -3, mistColor: 0xc2cad0, hazeNoise: 0.9, hazeNoiseScale: 34, hazeWind: [2.2, 0.9], haze: 1.35, hazeIso: 0.5 },
+  // The Lot: a wet night. A thin layer of damp air over the tarmac picks up the floodlights and neon (halos and cones)
+  lot: { mist: 0.003, mistFall: 0.08, mistBase: -2, mistColor: 0x1e1a2e, halo: 0.6, haloBeam: 0.75, bloom: [0.26, 0.72, 0.88] },
+  // Airfield: golden hour. Warm dust low over the apron, shafts between the hangars, the sun's glow wide in the sky
+  airfield: { mist: 0.0014, mistFall: 0.04, mistBase: -4, mistColor: 0xd2bea2, hazeNoise: 0.5, hazeNoiseScale: 30, hazeWind: [1.2, 0.4], sunRays: 1.5, skyAureole: 0.5, skyAureoleW: 8 },
+  // Lone Star: late golden afternoon, a little warm haze in the low ground and long shafts through the trees
+  cota: { mist: 0.001, mistFall: 0.04, mistBase: -5, mistColor: 0xd0b8a0, hazeNoise: 0.5, hazeNoiseScale: 30, sunRays: 1.4, skyAureole: 0.45, skyAureoleW: 8 },
+  // Volcano Island: a clear tropical morning; sea haze lying low on the water, shafts through the palms and the jungle
+  // Volcano Island, to the user's mockup (12 % of the lap, "FAST LEFT"): golden hour, the sun low ahead behind the palms
+  // (backlit, long dappled shadows striped across the road), a borrowed golden-hour sky photo (cota) toned to cream and peach,
+  // muted olive greens and neutral grey asphalt (no blue cast: neutral skylight), warm glowing haze toward the sun, deep
+  // but open shade, sea haze low on the water, weathered tarmac with a sun sheen
+  island: { sunDir: sun(58, 8), panoYaw: 180, panoLift: 0, panoSat: 0.75, panoGain: 0.74, sunOverPano: 1, sunOverGlow: 1.2, sunOverSize: 0.6, panoDrift: 0.0002, cloudOver: 0.22, cloudOverScale: 1.1, cloudOverSpeed: 0.002, skyCloudLit: 0xffe0b4, skyCloudDark: 0x8a8088,
+    sunIntensity: 6.4, sunColor: 0xffc27e, ambient: 0.75, hemiSky: 0xaab2bc, hemiGround: 0x3e3c2c, envIntensity: 0.45, envTint: [0.97, 0.98, 1.0], envSat: 0.55,
+    fogColor: 0xa8b0b6, fogSun: 0xffc890, fogDensity: 0.00012, fogFalloff: 0.009, fogUniform: 0.00004, fogSunAmt: 0.8, fogSunPow: 8, fogMax: 0.75, haze: 1.1, hazeIso: 0.1, sunRays: 0.9, rayAir: 140,
+    mist: 0.0014, mistFall: 0.03, mistBase: -20, mistColor: 0xd0ccc4, hazeNoise: 0.45, hazeNoiseScale: 28, skyAureole: 0.6, skyAureoleW: 9,
+    saturation: 0.9, vibrance: 0.06, lookSat: 1.1, contrast: 1.14, shadowTint: [-0.002, 0.0, 0.004], highTint: [0.03, 0.014, -0.016], whiteBalance: [1.02, 1.0, 0.97],
+    bloom: [0.18, 0.7, 0.95], flare: 0.8, flareGhosts: 0, roadGloss: 0.45, roadWear: 1, exposure: 0.64 },
+  // light touch: a faint marine layer under the cliffs (Coastal Cliffs keeps its photo look), a little low dust in the
+  // desert, a clean summer glow at the circuit, damp ground haze that catches the street lamps downtown
+  coast: { mist: 0.0012, mistFall: 0.03, mistBase: -40, mistColor: 0xb89a98, hazeNoise: 0.3, hazeNoiseScale: 30 },
+  redrock: { mist: 0.0006, mistFall: 0.03, mistBase: -4, mistColor: 0xd8c2a6, hazeNoise: 0.3, hazeNoiseScale: 30, skyAureole: 0.25, skyAureoleW: 6 },
+  circuit: { hazeNoise: 0.3, hazeNoiseScale: 30, skyAureole: 0.3, skyAureoleW: 6, sunRays: 0.9 },
+  city: { mist: 0.0012, mistFall: 0.06, mistBase: 0, mistColor: 0x141c30, halo: 0.38 },
+  sakura: { mist: 0.004, mistFall: 0.022, mistBase: -55, mistColor: 0xd4c6cc, haze: 2.0, hazeIso: 0.18, hazeNoise: 0.5, hazeNoiseScale: 26, hazeWind: [1.1, 0.45],
+    skyAureole: 0.35, skyAureoleW: 8, roadSnow: [0.6, 0.1, 0.12] },
+};
+for (const k in ATMO) if (LOOKS[k]) Object.assign(LOOKS[k], ATMO[k]);
 export { sun as sunDirection };
 // [cine] the look curve darkens the midtones: lift each map's exposure so its tuned brightness holds
 for (const k in LOOKS) if (LOOKS[k].tone === 'cine') LOOKS[k].exposure = (LOOKS[k].exposure ?? 1) * (LOOKS[k].cineGain ?? 1.18);
