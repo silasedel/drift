@@ -739,3 +739,83 @@ User feedback: lighting must look really good (top lights too bright and not han
 **Checked**: heights, valley, redrock, coast, island, airfield, harbor, circuit, cota load with no console errors (`?mute&dev`, one tab, closed after); `vite build` to a scratch dir passes. Shots: `dev/shots/signs_<map>_*.jpg` (helper `dev/signs_shots.js`: `bends`, `at`, `close`).
 
 **Not done / issues**: the retro-reflective boost could not be judged at night (none of these maps is a night map). On some hairpins a few chevrons are skipped where the outside is another leg of the road or a cut wall (Glacier Pass ~17 of ~85). The tall verge grass still hides the foot of some posts. Canvas fonts fall back to DIN Alternate / Arial Narrow (no FHWA or Tern font on the machine). The unused `chevronVariants` helper is left in dress.js.
+
+## Rendering fixes from play feedback: black car with a green outline, crispy image, Red Rock dust and arches, car-door cross-hatch, lights popping on, motion blur [nan] [aa] [rr] [lights] [mb]
+
+**1. The car flashing black with a green outline (NaN in the HDR buffers)**
+- Found with a new dev helper `dev/nanscan.js` (`hook()` checks the output of every pipeline pass for NaN / Inf / > 30 000, `probe()` reads the six faces of the car probe, `selftest()` checks the detector). Main view clean on every map; the car probe was not: on Coastal Cliffs 3-18 NaN texels per refresh.
+- Cause: zero-length vertex normals in some library models (`house_coast` foundation 2, `lighthouse` 4, Sakura Pass 44, Night City 6). `normalize(0)` is NaN in every lit shader. In a probe face one NaN texel goes through the box-filtered mip chain, the paint reads the rough mips, so the whole car shaded NaN: black, with the TAA variance clip leaving a green fringe, and it stayed in the history. Reproduced: `dev/shots/fix_nan_before_coast.jpg` (black car), `fix_nan_after_coast.jpg`.
+- Fix at the source: `repairNormals()` in reflect.js. On level set, on the late reclassify passes, on every car and once per garage visit, each geometry is checked once. A bad normal gets the mean of its triangles' face normals.
+- Guards:
+  - The probe faces are drawn into a 2D scratch target, then copied into the cube through a sanitize pass (NaN / Inf to 0, clamped to 8000; the sun disc was written at the half-float limit, 65 504, and sparkled on the clear coat).
+  - Env samples on the car are read back finite (`rpSafe`). The probe parallax no longer normalizes a zero vector (t clamped to >= 0, guarded length).
+  - TAA: the current frame, its neighbours, the AO / haze buffer and the history are sanitized on read. A bad pixel takes its neighbours' mean. The cut path (`mix(NaN, c, 1)` is NaN) and every write are sanitized, so the history can never keep a bad value.
+  - Also sanitized: the composite's scene read (low tier, no TAA), the motion-blur output and its velocity (`GEO_FS`, broken velocity = no motion). `setCar` ignores a non-finite or collapsed car matrix.
+  - The existing bloom prefilter and exposure guards stay.
+  - `SAN_GLSL` / `HDR_MAX` 30 000 in photoreal.js.
+- Scan after the fix (`dev/nanscan.js` on valley, heights, harbor, airfield, sakura, island, circuit, cota, ring, lot, city, redrock, coast, garage with 5 cars; all 10 cars on redrock, city, lot): 0 NaN / Inf in any pass or probe face.
+
+**2. Crispy look -> smoother, steadier**
+- Sharpening: default 0.06, cap 0.08 (was 0.12 / cap 0.14, base 0.22 in the pipeline). With the Catmull-Rom history it was sharpened twice.
+- Dynamic resolution: the sharpening was multiplied by 1.5 below scale 1, so every step of the governor showed as a jump in crispness. It now grows smoothly with the upscale: x(1 + 1.2 (1 - scale)).
+- TAA clip box: 1.65 sigma where the image is still, 1.2 sigma where it moves. Sub-pixel crawl, thin highlights and foliage edges settle; no ghost trails in motion.
+- Probe clamp (above) removes the clear-coat glints that flickered from frame to frame.
+- Shots: `fix_crisp_{before,after}_{heights,redrock,city}_{0,1}.jpg`.
+
+**3. Car-door cross-hatch (coordinator follow-up)**
+- A/B on a parked car: AO off removed it; probe, flakes and orange peel made no difference.
+- Cause: the half-res AO rebuilds a smooth panel's normal from a stepped depth buffer, and its IGN sample pattern showed as a diagonal lattice.
+- Fix:
+  - Angular bias 0.09 -> 0.17.
+  - The noise offset moves each frame (TAA averages it).
+  - On the car's own panels (its box, the same test as TAA) AO is kept at 30 %; the ground round the car keeps all of it.
+- The car shadow caster now renders back faces (`shadowSide: BackSide`), against self-shadow acne on panels grazing the sun.
+- Shots: `fix_car_before_*`, `fix_ab_{base,noao,nopeel,noflake,noprobe,fixed1,fixed16,noao2}.jpg`.
+
+**4. Red Rock air: the flying flat pieces are gone, fine orange dust instead**
+- The pieces were the `sand` air preset (weather.js): 1 800 small streak quads blowing past at 8 m/s, read as flat flakes. Red Rock's `air` is now null.
+- New `src/drift/fx/dust.js` (wired in driftfx.js, `MAPFX.redrock.dust`), GPU-only like weather.js:
+  - 110 large soft wisps on the FX stage, soft against the scene depth: no card ever cuts into the ground or the car.
+  - They keep to the ground layer under the car, wrapped round the camera, and are re-seeded every 7-15 s life while invisible.
+  - Long axis along the on-screen wind, flattened toward the horizon.
+  - Mottled, streaky noise inside a radial falloff that reaches zero well inside the quad: no card edge can show.
+  - Lit by the sun through the baked terrain shadow, with mild forward scatter, plus sky fill.
+  - A gust every 10-25 s thickens them and pulls them into thin haze streaks along gust fronts.
+  - Off on low; 0.5x on medium; full on high / ultra.
+- Shots: `fix_before_rr_{chase1,chase2,low,arch1}` vs `fix_after_rr_*`, `fix_dusttest_{calm,gust,dbg}.jpg` (dbg = 2.4x alpha to show the shapes).
+
+**5. Red Rock arches removed**
+- Both scans were open-backed shells that read as slabs floating in front of the risers (`fix_before_rr_arch1/2.jpg`). `redrockArches` / `ARCHES` / `edgeFade` were removed from dress.js.
+- The props stay registered in assets.js / manifest.json, unused.
+- The [rr] fallen blocks, spires and buttes are unchanged (`fix_after_rr_arch1/2.jpg`).
+
+**6. Lights popping on as you drive (coordinator follow-up)**
+- Three causes:
+  - The post halo pass lit only the 8 nearest lamps, and a lamp entering the 8 popped on.
+  - `lampPool` (dress_kit.js, Sakura tunnel, city streets) faded a light out and back in over 0.7 s every time it moved to a nearer fixture, so a lamp just ahead blinked.
+  - Nothing showed a lamp beyond those.
+- Fixes:
+  - Halos: weighted by how far inside the nearest 8 each lamp is (zero at the 9th lamp's distance), so the set can change every frame without a pop. The lens flare does the same with its 2 lamps.
+  - lampPool: intensity follows the same rank weight with a short low-pass. A light is only moved while it is dark.
+  - Far glow: new `FarLampGlow` in reflect.js. One instanced additive quad per fixture, main view and mirror, at any distance, never under ~2.5 px. It fades in from 6 to 18 m, where the halo and the real lights take over.
+- Shots: `fix_lights_{before,after}_{sakura,city}_{160,100,60,30}.jpg`, `fix_lights_after_city_tele.jpg`. The far street lamps were dark before and glow after.
+
+**7. Motion blur (coordinator follow-up)**
+- The existing per-pixel depth-reprojection blur already does what was asked:
+  - previous camera matrices, the car masked out;
+  - the sky has no translation motion and the camera's own turning is mostly stabilised;
+  - streak length scales with speed (smoothstep 25-150 km/h) and closeness;
+  - 6-12 jittered taps, clamped.
+- Max streak raised from 4.5 % to 6 % of the frame height for longer road-edge streaks at speed.
+- Shots taken mid-step (a still re-render has no motion): `fix_mb_{before,after}_circuit_{50,150}.jpg`, `fix_mb_after_heights_{50,150}.jpg`. At 150 km/h the road and the rails streak and the trees and sky stay sharp; at 50 km/h it is barely visible (gain 0.1).
+
+**Checks**
+- Low / medium / high / ultra compile with no console errors on redrock, city, sakura, coast, lot (`cine_shots.tiers()`).
+- Live path (no `?dev`, dynamic resolution on, scale steps 0.8 / 0.9): no NaN.
+- Perf (headless Metal, shared GPU, very noisy): in-page A/B of the stage with the dust on / off, `fx` stage 1.2-2.1 ms either way. Whole-frame medium / high draw calls and triangles unchanged.
+
+**Not done / issues**
+- One non-dev Sakura run logged `AudioParam value non-finite` (audio.js, not this pass).
+- Foliage under TAA still relies on the jittered alpha test (no hashed alpha).
+- The Sakura tunnel's baked light pools were already constant. The pops there were the halos and the pool lights.
+- Test harness: headless Playwright (`--use-angle=metal`), because the built-in pane stops `requestAnimationFrame` when hidden.

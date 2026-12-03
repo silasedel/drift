@@ -29,6 +29,14 @@ export const MAX_LAMPS = 8;
 const FX_NONE = new THREE.DataTexture(new Uint8Array(4), 1, 1); FX_NONE.needsUpdate = true;   // [fx] empty particle layer
 export const TONE = { aces: 0, agx: 1, neutral: 2, filmic: 3, cine: 4 };   // [cine] AgX + look (uLook)
 
+// [nan] NaN / Inf guard for the HDR passes. One bad pixel (a zero normal, an overflowing highlight) used to stick in the TAA
+// history (mix(NaN, x, w) stays NaN, the variance clip cannot pull it back) and showed as a black patch with a green fringe.
+// HDR_MAX is far above anything the tone curve tells apart, so a clamp there changes nothing visible.
+const SAN_GLSL = /* glsl */`
+  #define HDR_MAX 30000.0
+  bool badC(vec3 c){ return any(isnan(c)) || any(isinf(c)) || !(abs(c.r) + abs(c.g) + abs(c.b) < 1.0e30); }
+  vec3 san(vec3 c){ return badC(c) ? vec3(0.0) : clamp(c, vec3(0.0), vec3(HDR_MAX)); }
+`;
 const DEPTH_GLSL = /* glsl */`
   uniform sampler2D tDepth; uniform vec4 uProj;              // tan(fovX/2), tan(fovY/2), near, far
   float rawD(vec2 uv){ return texture2D(tDepth, uv).x; }
@@ -46,6 +54,7 @@ const AOHAZE_FS = (atmosGlsl) => /* glsl */`
   ${DEPTH_GLSL}
   uniform vec2 uTexel; uniform mat4 uCamWorld; uniform vec3 uCamPos;
   uniform vec4 uAo;                                           // radius m, intensity, max distance m, frame index (0 = fixed pattern)
+  uniform mat4 uAoCarInv; uniform vec3 uAoCarBox;              // [aa] the car's box (photoreal setCar)
   uniform vec3 uHazeCol; uniform vec4 uHaze;                  // sun shaft strength, isotropic phase, far m, halo strength
   uniform vec4 uHalo;                                         // halo falloff 1/m, beam shaping 0..1 (downward floodlight cone), shaft range m (fine steps), -
   uniform vec4 uLamp[${MAX_LAMPS}]; uniform vec3 uLampCol[${MAX_LAMPS}];
@@ -96,17 +105,22 @@ const AOHAZE_FS = (atmosGlsl) => /* glsl */`
       vec3 dy = abs(zu - z) < abs(z - zd) ? vPos(uv0 + ey, zu) - P : P - vPos(uv0 - ey, zd);
       vec3 N = normalize(cross(dx, dy));
       vec2 rUV = min(uAo.x * 0.5 / (z * uProj.xy), vec2(0.1 * uProj.y / uProj.x, 0.1));
-      float phi = fract(ign(gl_FragCoord.xy) + uAo.w * 0.618034) * 6.2831853, R2 = uAo.x * uAo.x, sum = 0.0;
+      float phi = fract(ign(gl_FragCoord.xy + vec2(uAo.w * 5.588238, uAo.w * 3.141593)) + uAo.w * 0.618034) * 6.2831853, R2 = uAo.x * uAo.x, sum = 0.0;   // [aa] the noise moves each frame: TAA averages it out instead of a fixed diagonal lattice
       for (int i = 0; i < AO_N; i++) {
         float a = (float(i) + 0.5) / float(AO_N), ang = a * 43.9822971 + phi;       // 7 turns
         vec2 suv = (floor((uv0 + vec2(cos(ang), sin(ang)) * a * rUV) / uTexel) + 0.5) * uTexel;
         vec3 v = vPos(suv, linD(rawD(suv))) - P; float vv = dot(v, v), vn = dot(v, N);
         float f = max(R2 - vv, 0.0);
-        // angular bias: facet creases of the terrain grid and the road sweep must not self-occlude
-        sum += f * f * f * max((vn - 0.09 * sqrt(vv) - 0.003 - 0.001 * z) / (vv + 0.008), 0.0);
+        // angular bias: facet creases of the terrain grid, the road sweep and the gentle curve of a car panel (whose normal is
+        // rebuilt from a stepped depth buffer) must not self-occlude: at 0.09 the doors showed a cross-hatch of the sample pattern
+        sum += f * f * f * max((vn - 0.17 * sqrt(vv) - 0.004 - 0.001 * z) / (vv + 0.008), 0.0);
       }
       ao = max(0.0, 1.0 - sum * 5.0 / (R2 * R2 * R2 * float(AO_N)) * uAo.y);
       ao = mix(ao, 1.0, smoothstep(uAo.z * 0.55, uAo.z, z));
+      // [aa] on the car's own panels the depth-rebuilt normal of a smooth curve is stair-stepped: the sample pattern showed as a
+      // cross-hatch on the doors. The car keeps a light touch of it (sills, arches); the ground round it keeps all of it.
+      { vec3 lp = (uAoCarInv * (uCamWorld * vec4(P, 1.0))).xyz;
+        if (abs(lp.x) < uAoCarBox.x && abs(lp.z) < uAoCarBox.y && lp.y > 0.05 && lp.y < uAoCarBox.z) ao = mix(1.0, ao, 0.3); }
     }
     #endif
     vec3 haze = vec3(0.0);
@@ -320,13 +334,14 @@ const GEO_FS = /* glsl */`
         vel = pp.w > 0.0 ? uvu - (pp.xy / pp.w * 0.5 + 0.5) : vec2(0.0); car = 0.0; break;
       }
     }
+    if (!(abs(vel.x) + abs(vel.y) < 4.0)) vel = vec2(0.0);                    // [nan] (pc.w ~ 0 on the car box edge, NaN from a degenerate matrix)
     gl_FragColor = vec4(vel, car, z);
   }
 `;
 
 // ---- temporal anti-aliasing resolve (also applies AO / haze to the current frame so their noise is integrated)
 const TAA_FS = /* glsl */`
-  varying vec2 vUv; ${DEPTH_GLSL} ${CAR_PARS}
+  varying vec2 vUv; ${DEPTH_GLSL} ${CAR_PARS} ${SAN_GLSL}
   uniform sampler2D tCur, tHist, tAH; uniform vec2 uTexel;
   uniform vec4 uTaa;                                           // accumulate weight (burst after a cut, 0 = normal), blend, AO strength, exposure
   vec3 tm(vec3 c){ return c / (1.0 + max(c.r, max(c.g, c.b))); }
@@ -341,25 +356,27 @@ const TAA_FS = /* glsl */`
     float a = w12.x * w0.y, b = w0.x * w12.y, c = w12.x * w12.y, d = w3.x * w12.y, e = w12.x * w3.y;
     vec3 r = texture2D(tHist, vec2(t12.x, t0.y)).rgb * a + texture2D(tHist, vec2(t0.x, t12.y)).rgb * b + texture2D(tHist, t12).rgb * c
            + texture2D(tHist, vec2(t3.x, t12.y)).rgb * d + texture2D(tHist, vec2(t12.x, t3.y)).rgb * e;
-    return max(r / (a + b + c + d + e), vec3(0.0));
+    return san(r / (a + b + c + d + e));                     // [nan] the history is read back finite, whatever it holds
   }
   void main(){
-    vec3 c0 = max(texture2D(tCur, vUv).rgb, vec3(0.0));
+    vec3 cr = texture2D(tCur, vUv).rgb; bool bad0 = badC(cr);
+    vec3 c0 = san(cr);
     #ifdef USE_AH
-      vec4 ah = texture2D(tAH, vUv);
+      vec4 ah = texture2D(tAH, vUv); ah.rgb = san(ah.rgb); ah.a = ah.a >= 0.0 && ah.a <= 1.0 ? ah.a : 1.0;   // [nan] (NaN fails both tests)
       float aom = mix(1.0, ah.a, uTaa.z * (1.0 - 0.45 * smoothstep(0.35, 1.6, dot(c0, vec3(0.2126, 0.7152, 0.0722)) * uTaa.w)));
     #else
       vec4 ah = vec4(0.0, 0.0, 0.0, 1.0); float aom = 1.0;
     #endif
-    #define CUR(o) tm(max(texture2D(tCur, vUv + (o) * uTexel).rgb, vec3(0.0)) * aom + ah.rgb)
+    #define CUR(o) tm(san(texture2D(tCur, vUv + (o) * uTexel).rgb) * aom + ah.rgb)
     vec3 c = tm(c0 * aom + ah.rgb);
-    if (uTaa.x > 0.0) { gl_FragColor = vec4(itm(mix(tm(texture2D(tHist, vUv).rgb), c, uTaa.x)), 1.0); return; }
+    if (uTaa.x > 0.0) { gl_FragColor = vec4(san(itm(mix(tm(san(texture2D(tHist, vUv).rgb)), c, uTaa.x))), 1.0); return; }
     // neighbourhood statistics of the current frame
     vec3 y0 = toY(c), m1 = y0, m2 = y0 * y0, y;
     y = toY(CUR(vec2(-1.0, 0.0))); m1 += y; m2 += y * y;  y = toY(CUR(vec2(1.0, 0.0))); m1 += y; m2 += y * y;
     y = toY(CUR(vec2(0.0, -1.0))); m1 += y; m2 += y * y;  y = toY(CUR(vec2(0.0, 1.0))); m1 += y; m2 += y * y;
     y = toY(CUR(vec2(-1.0, -1.0))); m1 += y; m2 += y * y; y = toY(CUR(vec2(1.0, -1.0))); m1 += y; m2 += y * y;
     y = toY(CUR(vec2(-1.0, 1.0))); m1 += y; m2 += y * y;  y = toY(CUR(vec2(1.0, 1.0))); m1 += y; m2 += y * y;
+    if (bad0) { y0 = (m1 - y0) / 8.0; m1 = m1 - toY(c) + y0; m2 = m2 - toY(c) * toY(c) + y0 * y0; c = fromY(y0); }   // [nan] a bad pixel takes its neighbours' mean
     m1 /= 9.0; vec3 sig = sqrt(max(m2 / 9.0 - m1 * m1, vec3(0.0)));
     // the nearest depth around the pixel decides the motion: silhouettes follow the object in front
     vec2 uvd = vUv; float d = rawD(vUv), dd;
@@ -371,13 +388,16 @@ const TAA_FS = /* glsl */`
     bool car = inCar(wp);
     vec4 pc = uPrevVP * (car ? uCarToPrev * vec4(wp, 1.0) : vec4(wp, 1.0));     // the car is reprojected by its own rigid motion
     vec2 mv = (uvd + uJitter) - (pc.xy / pc.w * 0.5 + 0.5), huv = vUv - mv;
-    if (pc.w <= 0.0 || huv.x < 0.0 || huv.y < 0.0 || huv.x > 1.0 || huv.y > 1.0) { gl_FragColor = vec4(itm(c), 1.0); return; }
+    if (!(pc.w > 1.0e-6) || !(huv.x >= 0.0 && huv.y >= 0.0 && huv.x <= 1.0 && huv.y <= 1.0)) { gl_FragColor = vec4(san(itm(c)), 1.0); return; }   // [nan] NaN motion fails these too
     vec3 h = toY(tm(history(huv)));
     // variance clip: history that left the local colour distribution is pulled back (disocclusion, lighting change, smoke)
-    vec3 ext = sig * 1.25 + 1.0e-4, dv = (h - m1) / ext; float ma = max(abs(dv.x), max(abs(dv.y), abs(dv.z)));
+    // [aa] a wider box where the image is still (sub-pixel crawl, thin highlights and foliage edges settle instead of
+    // flickering between two clip results), the tight one where it moves (no ghost trails)
+    float still = 1.0 - clamp(length(mv / uTexel) / 6.0, 0.0, 1.0);
+    vec3 ext = sig * (1.2 + 0.45 * still) + 1.0e-4, dv = (h - m1) / ext; float ma = max(abs(dv.x), max(abs(dv.y), abs(dv.z)));
     if (ma > 1.0) h = m1 + (h - m1) / ma;
     float w = uTaa.y * (1.0 + 0.45 * clamp(length(mv / uTexel) / 24.0, 0.0, 1.0)) + 0.08 * clamp(ma - 1.0, 0.0, 1.0);   // [aa] keep more history in motion: less shimmer at speed
-    gl_FragColor = vec4(itm(max(fromY(mix(h, y0, min(w, 0.5))), vec3(0.0))), 1.0);
+    gl_FragColor = vec4(san(itm(max(fromY(mix(h, y0, min(w, 0.5))), vec3(0.0)))), 1.0);   // [nan] nothing bad is ever written back
   }
 `;
 
@@ -413,11 +433,12 @@ const DOF_FS = /* glsl */`
 // with gradient noise (no banding). The car moves with the camera: it is masked out and never smeared or dragged into streaks;
 // samples from much nearer surfaces are not pulled over this pixel (no halos of the road over the rails).
 const MOTION_FS = /* glsl */`
-  varying vec2 vUv; ${DEPTH_GLSL}
+  varying vec2 vUv; ${DEPTH_GLSL} ${SAN_GLSL}
   uniform sampler2D tSrc, tGeo; uniform vec4 uMb;               // shutter (fraction of the frame), max length (uv), min length (uv), px per uv (height)
   void main(){
     vec4 g0 = texture2D(tGeo, vUv); vec3 c0 = texture2D(tSrc, vUv).rgb;
     vec2 v = g0.rg * uMb.x; float len = length(v);
+    if (!(len < 10.0)) len = 0.0;                                              // [nan] a broken velocity is no motion
     if (g0.b > 0.3 || len < uMb.z) { gl_FragColor = vec4(c0, 1.0); return; }   // slow parts of the frame stay crisp
     v *= min(1.0, uMb.y / len); len = min(len, uMb.y);
     float fade = smoothstep(uMb.z, uMb.z * 3.0, len);
@@ -432,7 +453,7 @@ const MOTION_FS = /* glsl */`
       w *= g.a > z0 * 0.7 - 0.3 ? 1.0 : smoothstep(0.0, 0.5, length(g.rg * uMb.x) / max(len, 1e-5));   // a near, slower surface does not smear over a far one
       acc += texture2D(tSrc, uv).rgb * w; ws += w;
     }
-    gl_FragColor = vec4(mix(c0, acc / ws, fade), 1.0);
+    gl_FragColor = vec4(san(mix(c0, acc / ws, fade)), 1.0);
   }
 `;
 
@@ -451,8 +472,9 @@ const COMPOSITE_FS = /* glsl */`
   uniform int uDebug;                                         // dev: 1 AO, 2 haze, 3 bloom, 4 exposure meter
   uniform vec4 uLook;                                         // [cine] AgX look power, look saturation, vibrance, shadow toe
   float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+  ${SAN_GLSL}
   vec3 sceneAt(vec2 uv){
-    vec3 c = texture2D(tScene, uv).rgb;
+    vec3 c = san(texture2D(tScene, uv).rgb);                  // [nan] the first post pass without TAA (low tier)
     #ifdef USE_AH
       vec4 ah = texture2D(tAH, uv);
       // occlusion mostly removes ambient: keep it gentle on directly lit, bright pixels
@@ -594,7 +616,7 @@ export class PhotoPipeline {
       bloom: [0.1, 0.6, 1.0], bloomClamp: 12, bloomKnee: 0.5,
       hazeNoise: 0, hazeNoiseScale: 22, hazeWind: null,
       ae: 0, aeRef: 0.2, aeMin: 0.6, aeMax: 2.2, aeUp: 2.2, aeDown: 1.0,        // auto exposure: strength 0..1, reference luminance, multiplier limits, speeds (1/s)
-      flare: 0.6, flareStreak: 0.6, flareGhosts: 1.0, flareLamps: 0.5, shutter: 1 / 90, sharpen: 0.22 };
+      flare: 0.6, flareStreak: 0.6, flareGhosts: 1.0, flareLamps: 0.5, shutter: 1 / 90, sharpen: 0.06 };
     // what the camera is doing (set from reflect.js every frame): menus and photo mode get depth of field instead of motion blur
     this.view = { menu: false, showroom: false, photo: null };   // photo: { aperture (m), focus (m) | null } or null
     this.car = { cur: new THREE.Matrix4(), prev: new THREE.Matrix4(), inv: new THREE.Matrix4(), toPrev: new THREE.Matrix4(), box: new THREE.Vector3(), pos: new THREE.Vector3(), on: false, fresh: true };
@@ -625,6 +647,7 @@ export class PhotoPipeline {
       tSunSh: { value: null }, uSunShMat: { value: new THREE.Matrix4() }, uSunShOn: { value: 0 },
       uRay: { value: new THREE.Vector4(0.5, 0.5, 0, 80) },
       uHzN: { value: new THREE.Vector4(0, 0.05, 0, 0) },
+      uAoCarInv: { value: this.car.inv }, uAoCarBox: { value: this.car.box },
     };
     this.hzWind = [0, 0];
     this.sun = null;                                            // the level's shadow-casting sun light (setSun)
@@ -674,7 +697,7 @@ export class PhotoPipeline {
   // the car's rigid transform (reflect.js, every frame before render): TAA and motion blur treat pixels inside its box as moving with it
   setCar(matrixWorld, dims) {
     const C = this.car;
-    if (!matrixWorld) { C.on = false; C.box.set(0, 0, 0); return; }
+    if (!matrixWorld || !matrixWorld.elements.every(Number.isFinite) || Math.abs(matrixWorld.determinant()) < 1e-9) { C.on = false; C.fresh = true; C.box.set(0, 0, 0); return; }   // [nan] a broken or collapsed car transform has no motion to give
     C.cur.copy(matrixWorld); C.pos.setFromMatrixPosition(matrixWorld);
     if (!C.on || C.fresh) { C.prev.copy(matrixWorld); C.fresh = false; }
     C.on = true;
@@ -962,7 +985,7 @@ export class PhotoPipeline {
       this.pass(this.mGeo, T.geo);
       // [mb] Forza-like strength: the world's streaks grow with the car's speed (about a sixth at 60 km/h, full from ~150 km/h)
       { const kmh = this.carSpeed * 3.6, x = Math.min(1, Math.max(0, (kmh - 25) / 125)); this.geoU.uMbGain.value = L.mbSpeedGain === false ? 1 : x * x * (3 - 2 * x); }
-      const U = this.mbU; U.tSrc.value = resolved.texture; U.tGeo.value = T.geo.texture; U.uMb.value.set(shutter, 0.045, 2.0 / this.h, this.h);
+      const U = this.mbU; U.tSrc.value = resolved.texture; U.tGeo.value = T.geo.texture; U.uMb.value.set(shutter, 0.06, 2.0 / this.h, this.h);   // [mb] max streak 6 % of the frame height (was 4.5 %): longer road-edge streaks at speed, the far scene still has none
       this.pass(this.mMb, T.lens); src = T.lens;
     }
     this.mark('bloom');
@@ -982,7 +1005,7 @@ export class PhotoPipeline {
     fx.tScene.value = src.texture; fx.uTime.value = t; fx.uTone.value = L.tone;
     if (T.ldr) {
       this.pass(this.mComp, T.ldr); this.mark('final');
-      this.fxaaU.tDiffuse.value = T.ldr.texture; this.fxaaU.uSharp.value = L.sharpen * (this.scale < 1 ? 1.5 : 1);
+      this.fxaaU.tDiffuse.value = T.ldr.texture; this.fxaaU.uSharp.value = L.sharpen * (1 + (1 - this.scale) * 1.2);   // [aa] grows smoothly with the upscale (was a 1.5x jump below scale 1: every resolution step showed)
       this.pass(taa ? this.mSharp : this.mFxaa, null);
     } else this.pass(this.mComp, null);
     this.mark(null);
@@ -1007,8 +1030,10 @@ export class PhotoPipeline {
         best.push({ l, u, v, w: _v4.w });
       }
       best.sort((a, b) => a.w - b.w);
+      // [lights] the third nearest marks the edge: a lamp about to swap out of the two has already faded (no pop as they change)
+      const cut = best.length > 2 ? best[2].w : Infinity;
       for (; n < 2 && n < best.length; n++) {
-        const b = best[n], k = Math.min(1, 60 / b.w);            // nearer lamps glare more
+        const b = best[n], r = cut === Infinity ? 1 : Math.min(1, Math.max(0, (cut - b.w) / (0.3 * cut + 2))), k = Math.min(1, 60 / b.w) * r * r * (3 - 2 * r);   // nearer lamps glare more
         L[n].set(b.u, b.v, b.w, 1); F[n].set(b.u, b.v, 0, k); FC[n].copy(b.l.color);
       }
     }
@@ -1016,12 +1041,19 @@ export class PhotoPipeline {
   }
 
   // nearest lamps to the camera feed the halo integral
+  // [lights] with more lamps than slots, each halo is weighted by how far inside the nearest MAX_LAMPS it is: the one about to
+  // leave the set (and the one entering it) sits at the edge at zero, so the set can change every frame without a halo popping
+  // on or off. Lamps beyond the set are drawn by the far glow sprites (reflect.js).
   pickLamps(camPos) {
     const U = this.ahU, list = this.lamps, n = list.length;
     if (n > MAX_LAMPS) { for (const l of list) l._d = l.position.distanceToSquared(camPos); list.sort((a, b) => a._d - b._d); }
+    const cut = n > MAX_LAMPS ? Math.sqrt(list[MAX_LAMPS]._d) : Infinity;
     for (let i = 0; i < MAX_LAMPS; i++) {
       const l = list[i];
-      if (l) { U.uLamp.value[i].set(l.position.x, l.position.y, l.position.z, l.radius || 0.35); U.uLampCol.value[i].copy(l.color); }
+      if (l) {
+        let w = 1; if (cut !== Infinity) { const r = Math.min(1, Math.max(0, (cut - Math.sqrt(l._d)) / (0.3 * cut + 2))); w = r * r * (3 - 2 * r); }
+        U.uLamp.value[i].set(l.position.x, l.position.y, l.position.z, l.radius || 0.35); U.uLampCol.value[i].copy(l.color).multiplyScalar(w);
+      }
       else U.uLamp.value[i].set(0, 0, 0, 0);
     }
   }

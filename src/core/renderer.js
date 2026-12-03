@@ -271,7 +271,7 @@ export class Renderer {
     L.bloomClamp = env.bloomClamp ?? 12; L.bloomKnee = env.bloomKnee ?? 0.5;
     L.ae = env.ae ?? 0; L.aeRef = env.aeRef ?? 0.2; L.aeMin = env.aeMin ?? 0.6; L.aeMax = env.aeMax ?? 2.2; L.aeUp = env.aeUp ?? 2.2; L.aeDown = env.aeDown ?? 1.0;
     L.flare = env.flare ?? 0.6; L.flareStreak = env.flareStreak ?? 0.6; L.flareGhosts = env.flareGhosts ?? 1; L.flareLamps = env.flareLamps ?? 0.5;
-    L.shutter = env.shutter ?? 1 / 120; L.mbRot = env.mbRot ?? 0.25; L.sharpen = Math.min(env.sharpen ?? 0.12, 0.14);   // [mb] 180 deg shutter at 60 fps; mbRot: share of the camera's own turning that blurs   // [aa] strong sharpening brought the noise back
+    L.shutter = env.shutter ?? 1 / 120; L.mbRot = env.mbRot ?? 0.25; L.sharpen = Math.min(env.sharpen ?? 0.06, 0.08);   // [aa] 0.12-0.14 gave the image a crisp, crawling edge (with the Catmull-Rom history it was sharpened twice)   // [mb] 180 deg shutter at 60 fps; mbRot: share of the camera's own turning that blurs   // [aa] strong sharpening brought the noise back
     this.pipe.resetHistory();
     const wb = env.whiteBalance || [1, 1, 1]; fx.uWhite.value.setRGB(wb[0], wb[1], wb[2]);
     fx.uGrain.value = Math.min(env.grain ?? 0.007, 0.01);   // [aa] film grain is added after TAA, so it read as live noise: keep it a whisper

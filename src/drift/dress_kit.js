@@ -151,19 +151,32 @@ export function glowMesh(level, glows) {
 export function lampHead(level, x, y, z, hex, k, radius = 0.5, kind = 'flood') { level.lampHeads.push({ position: new THREE.Vector3(x, y, z), color: new THREE.Color(hex).multiplyScalar(k), radius, kind, dir: new THREE.Vector3(0, -1, 0) }); }
 /** n real point lights that follow the camera from lamp to lamp. A light fades out, moves, fades in (never jumps while lit);
  *  every registered lamp's halo strength follows its distance so lamps join and leave the halo pass at zero. */
-export function lampPool(level, spots, hex, full, n = 6, reach = 120, near = 110, far = 180) {
+// [lights] A few real PointLights shared out over many fixtures (the nearest `n`). Each light's intensity follows how far inside
+// the nearest n its fixture is: zero at the edge (the distance of the (n+1)-th), full a little inside. A fixture leaves the set
+// exactly when it reaches the edge, so a light is only ever moved while it is dark: no blink while it travels (it used to fade
+// out and back in over 0.7 s, every 0.3 s check), no pop as the set changes. The fixtures' glow is always on (emissive bulbs,
+// far glow sprites in reflect.js); `near` / `far` are kept for the callers and no longer dim the lamp heads.
+export function lampPool(level, spots, hex, full, n = 6, reach = 120, near = 110, far = 180) {   // eslint-disable-line no-unused-vars
   if (!spots.length) return;
-  const pool = []; for (let k = 0; k < Math.min(n, spots.length); k++) { const L = new THREE.PointLight(hex, 0, reach, 1.8); L.position.copy(spots[k]); L.userData = { at: spots[k], to: null, k: 0 }; level.root.add(L); level.lamps.push(L); pool.push(L); }
-  const heads = level.lampHeads.map((h) => ({ h, base: h.color.clone() })); let acc = 1;
+  const pool = []; for (let k = 0; k < Math.min(n, spots.length); k++) { const L = new THREE.PointLight(hex, 0, reach, 1.8); L.position.copy(spots[k]); L.userData = { at: null, k: 0 }; level.root.add(L); level.lamps.push(L); pool.push(L); }
+  const N = pool.length, best = [], bd = [], weight = new Map();
   level.updaters.push((dt, t, cam) => {
     if (!cam) return; const cp = cam.position; dt = Math.min(dt || 0.016, 0.1);
-    if ((acc += dt) > 0.3) {
-      acc = 0; for (const m of spots) m._d = m.distanceToSquared(cp);
-      const nearest = spots.slice().sort((a, b) => a._d - b._d).slice(0, pool.length), used = new Set(pool.map((L) => L.userData.to || L.userData.at));
-      for (const L of pool) { const u = L.userData; if (u.to || nearest.includes(u.at)) continue; const want = nearest.find((m) => !used.has(m)); if (want) { u.to = want; used.add(want); } }
+    best.length = 0; bd.length = 0;                                 // the N + 1 nearest fixtures (insertion into a short list)
+    for (const m of spots) {
+      const d = m.distanceToSquared(cp); if (best.length > N && d >= bd[N]) continue;
+      let i = best.length; best.push(m); bd.push(d); while (i > 0 && bd[i - 1] > d) { best[i] = best[i - 1]; bd[i] = bd[i - 1]; i--; } best[i] = m; bd[i] = d;
+      if (best.length > N + 1) { best.length = N + 1; bd.length = N + 1; }
     }
-    for (const L of pool) { const u = L.userData; if (u.to) { u.k -= dt / 0.7; if (u.k <= 0) { u.k = 0; u.at = u.to; u.to = null; L.position.copy(u.at); } } else if (u.k < 1) u.k = Math.min(1, u.k + dt / 0.7); L.intensity = full * u.k * u.k * (3 - 2 * u.k); }
-    for (const e of heads) { const d = e.h.position.distanceTo(cp), f = 1 - Math.min(1, Math.max(0, (d - near) / (far - near))); e.h.color.copy(e.base).multiplyScalar(f * f * (3 - 2 * f)); }
+    const cut = best.length > N ? Math.sqrt(bd[N]) : Infinity; weight.clear();
+    for (let i = 0; i < Math.min(N, best.length); i++) { let w = 1; if (cut !== Infinity) { const r = Math.min(1, Math.max(0, (cut - Math.sqrt(bd[i])) / (0.25 * cut + 2))); w = r * r * (3 - 2 * r); } weight.set(best[i], w); }
+    const taken = new Set(); for (const L of pool) if (L.userData.at && weight.has(L.userData.at)) taken.add(L.userData.at);
+    for (const L of pool) {
+      const u = L.userData;
+      if (!u.at || !weight.has(u.at)) { u.at = null; if (u.k < 0.02) { const want = best.find((m, i) => i < N && !taken.has(m)); if (want) { u.at = want; taken.add(want); L.position.copy(want); } } }
+      const w = u.at ? weight.get(u.at) : 0; u.k += (w - u.k) * Math.min(1, dt * 10);   // a short low-pass: smooth, never late enough to blink
+      L.intensity = full * u.k;
+    }
   });
 }
 /** Falling streaks or drifting flecks in a box that follows the camera: rain (fall 22 m/s, long streaks) or petals (slow, short). */

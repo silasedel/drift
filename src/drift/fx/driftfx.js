@@ -20,6 +20,7 @@ import { Bits, CHIP, SPARK, DROP } from './bits.js';
 import { Weather } from './weather.js';
 import { Snowfall } from './snowfall.js';
 import { Spindrift } from './spindrift.js';
+import { Dust } from './dust.js';
 
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _c = new THREE.Color(), _S = {}, _c8 = new Float32Array(8), _up = new THREE.Vector3(0, 1, 0), _n = new THREE.Vector3();
 const C = (r, g, b) => new THREE.Color(r, g, b);
@@ -38,7 +39,7 @@ const MAPFX = {
   lot:     { air: 'rain', wet: 0.85, plume: { buoyancy: 0.25, lifeMin: 1.2, lifeMax: 3.0 } },
   valley:  { air: 'motes', plume: { buoyancy: 0.5, lifeMin: 2.5, lifeMax: 5.0 }, edge: 'grass' },
   heights: { air: null, snow: 'flurry', spindrift: 16, plume: { buoyancy: -0.25, lifeMin: 2.2, lifeMax: 4.5 }, edge: 'snow', cold: 1 },
-  redrock: { air: 'sand', plume: { buoyancy: 0.3, lifeMin: 3.5, lifeMax: 7.0 }, edge: 'sand' },
+  redrock: { air: null, dust: { tint: [1.0, 0.52, 0.26], count: 110 }, plume: { buoyancy: 0.3, lifeMin: 3.5, lifeMax: 7.0 }, edge: 'sand' },
   ring:    { air: null, plume: { buoyancy: 0.6, lifeMin: 3, lifeMax: 6 } },             // vacuum: nothing hangs in it
   harbor:  { air: null, wet: 0, plume: { buoyancy: 0.2, lifeMin: 1.6, lifeMax: 3.6 } },   // damp sea fog: smoke hangs, no rain, no spray
   city:    { air: null, wet: 0, plume: { buoyancy: 0.35, lifeMin: 1.8, lifeMax: 4.0 } },  // dry night downtown
@@ -75,6 +76,8 @@ export class DriftFX {
     this.air = new Weather(scene, { max: low ? 2200 : 5200 });
     this.snow = new Snowfall(scene);                          // [atmo] falling snow on the snow maps (snowfall.js)
     this.spin = new Spindrift(scene);                         // [atmo] snow banners off the ridge crests (spindrift.js), high / ultra
+    this.dust = new Dust();                                   // [rr] wind-blown desert dust: soft wisps on the stage (dust.js)
+    if (st) { st.add(this.dust.mesh); st.adopt(this.dust.material); } else scene.add(this.dust.mesh);
     this.ruts = new SkidMarks(scene, { max: low ? 1200 : 3000, opacity: 0.6 });
     this.ruts.mesh.renderOrder = -7;
     if (st) {
@@ -107,6 +110,7 @@ export class DriftFX {
     const lamps = this.lamps = (L.lamps || []).filter((l) => l && l.isPointLight).map((l) => ({ position: l.getWorldPosition(new THREE.Vector3()), color: l.color, intensity: l.intensity, distance: l.distance }));
     for (const p of [g.smoke, this.plume]) p && p.setSceneLamps && p.setSceneLamps(lamps);
     this.air.setMap(M.air, { density: 1, lamps, sunColor, ambient, wind });
+    this.dust.setMap(!!M.dust && !!this.stage, { ...(M.dust || {}), sunColor, ambient, wind });   // [rr] soft only on the stage: off without it
     // [atmo] snow stops under cover: the map's tunnels as segments of the road with a half width and a roof
     { const tr = L.track, cover = [], P = (s) => new THREE.Vector3(tr.x(s), tr.y(s), tr.z(s));
       if (M.snow && tr && tr.tags) for (const tg of tr.tags) if (tg.tag === 'tunnel') for (let s = tg.s0 + 3; s < tg.s1 - 3; s += 8) { const s2 = Math.min(s + 8, tg.s1 - 3); cover.push({ a: P(s), b: P(s2), r: (tr.val ? tr.val('rw', s) : 6) + 2.5, roof: 8 }); }
@@ -140,6 +144,7 @@ export class DriftFX {
     this.plume.params.fillBudget = T.budget * 0.5 * load;
     if (!tierChanged) return;
     if (this.mapId && this.M) this.air.setDensity((this.low ? 0.45 : 1) * T.air);
+    this.dust.setDensity((this.low ? 0.5 : 1) * T.air);
     this.snow.setTier(tier); this.spin.setOn(tier === 'high' || tier === 'ultra');
   }
 
@@ -267,6 +272,7 @@ export class DriftFX {
     }
     this.bits.update(dt);
     this.air.update(dt, this.time);
+    this.dust.update(dt, this.time, v.y ?? v.groundY);
     if (this.snow.kind) {   // [atmo] headlight cone from between the lamps, shutter from the motion blur
       const fwd = _v2.set(Math.sin(v.h), -0.06, Math.cos(v.h)), hp = _v.set(v.x, (v.y || 0) + 0.68, v.z).addScaledVector(fwd, 2.1);
       const pipe = g.renderer && g.renderer.pipe; this.snow.uShutter.value = Math.min(1 / 30, Math.max(1 / 240, (pipe && pipe.look.shutter) || 1 / 90));
@@ -395,7 +401,7 @@ export class DriftFX {
 
   dispose() {
     this.stage && this.stage.detach();
-    for (const o of [this.plume, this.bits, this.air, this.ruts, this.snow, this.spin]) o.dispose();
+    for (const o of [this.plume, this.bits, this.air, this.ruts, this.snow, this.spin, this.dust]) o.dispose();
     this.stage && this.stage.dispose();
   }
 }
