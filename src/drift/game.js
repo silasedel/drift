@@ -114,6 +114,7 @@ export class Game {
   async boot() {
     const P = new URLSearchParams(location.search);
     if (P.has('dev')) { this.noAutoPause = true; this.muted = true; globalThis.__DL_FAST = true; }
+    if (P.has('mute')) this.muted = true;   // [lead] ?mute: silent from the first frame (testing)
     const ui = document.getElementById('ui');
     const opt = async (f) => { try { return await f(); } catch (e) { console.warn('[drift] optional module failed', e); return null; } };
     const [mCar, mSmoke, mEx, mSkid, mAudio, mHud, mMenus, mTouch] = await Promise.all([

@@ -123,6 +123,7 @@ if (LOOKS.lot) LOOKS.harbor = { ...NEUTRAL, sunDir: sun(150, 32), sunIntensity: 
   shadowTint: [-0.004, 0.003, 0.01], highTint: [0.008, 0.004, -0.004], whiteBalance: [0.99, 1.0, 1.02], vibrance: 0.32, envTint: [0.92, 0.98, 1.06], aoPower: 2.0,
   ae: 0.5, aeRef: 0.16, aeMin: 0.6, aeMax: 1.6, flare: 0, flareLamps: 0, lampShadow: 0, farShadowExtent: 300 };
 // [td] Lone Star: the circuit's race-day look moved to a golden late afternoon (low warm sun, long shadows, amber haze)
+if (LOOKS.circuit) LOOKS.circuit.sunDisc = 0;   // [lead] the user's circuit sky photo has its own sun (centred on the light's azimuth): no second, drawn sun
 if (LOOKS.circuit) LOOKS.cota = { ...LOOKS.circuit, sunDir: sun(-70, 17), cloudOver: 0.25, cloudOverSpeed: 0.0022, panoDrift: 0.0003,   // [isl] clouds drift slowly over the photo
   sunIntensity: 5.4, sunColor: 0xffc98a, ambient: 1.0, hemiSky: 0xcdbba6, hemiGround: 0x7a6a48, skyTop: 0x4676bc, skyHorizon: 0xf6d2a0, skyBottom: 0xb09a7c, skyCloudLit: 0xffe2b8, skyCloudDark: 0xa08a86, fogColor: 0xb4b8bc, fogSun: 0xffcc90, haze: 2.4, exposure: 0.8,
   envTint: [0.86, 0.97, 1.12], envSat: 0.7, sunRays: 1.2, rayAir: 150, roadGloss: 0.28, contrast: 1.12, saturation: 1.06,
