@@ -136,7 +136,7 @@ export class Game {
     this.model = model; this.scene.add(model.root);
     model.root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
     this.veh.setSpec(car._spec);
-    if (this.exhaust) this.exhaust.attach(model.root, model.exhausts || []);
+    if (this.exhaust) this.exhaust.attach(model.body || model.root, model.exhausts || []);   // [car] on the sprung body: tips roll / pitch / squat with it
     this.audio.setCar && this.audio.setCar({ id: car.id, engine: car._spec.engine, cylinders: car._spec.cylinders, idle: car._spec.idle, redline: car._spec.redline, turbo: car._spec.turbo });
     // headlights for night maps
     for (const l of this.headL) l.parent && l.parent.remove(l);
@@ -192,6 +192,7 @@ export class Game {
     this.audio.init && this.audio.init(); this.applySettings();
     this.state = 'loading'; this.hud.show(false); this.touch.show(false); this.menus.hideAll(); this.showroomOn = false;
     this.tip = TIPS[Math.floor(Math.random() * TIPS.length)];
+    this.save.map = mapId;   // the loading card reads the current map: set it before showing the card
     this.menus.loading(true, 'LOADING ' + MAPS[mapId].name, this.tip, 0); await tick();
     try { await this.loadMap(mapId); } catch (e) { console.error(e); this.menus.loading(false); this.state = 'menu'; this.menus.showMain(); this.menus.toastModal && this.menus.toastModal('Could not load that map.'); return; }
     if (this._carLoad) { try { await this._carLoad; } catch (e) { /* falls back to the current model */ } }   // [qa] wait for a car picked in the garage that is still loading
@@ -305,6 +306,25 @@ export class Game {
   }
 
   // fixed-step physics + everything that hangs off it
+  // [lead] what the audio needs for panning and echo: camera position/right, car right, and how far the nearest
+  // cliff or wall is on each side (terrain marched outward every 0.25 s, 4..72 m; 0 = open)
+  earProbe(dt, v) {
+    const E = this._ear || (this._ear = { t: 0, L: 0, R: 0, camPos: {}, camRight: {}, carRight: {} }), cam = this.camera;
+    const e = cam.matrixWorld.elements, sh = Math.sin(v.h), ch = Math.cos(v.h);
+    E.camPos.x = e[12]; E.camPos.y = e[13]; E.camPos.z = e[14]; E.camRight.x = e[0]; E.camRight.y = e[1]; E.camRight.z = e[2];
+    E.carRight.x = -ch; E.carRight.y = 0; E.carRight.z = sh;
+    if ((E.t -= dt) <= 0 && this.level.terrain) {
+      E.t = 0.25; const T = this.level.terrain, y0 = (v.y || T.height(v.x, v.z)) + 5;
+      for (const side of [-1, 1]) {
+        let hit = 0;
+        for (let d = 4; d <= 72; d += 4) { if (T.height(v.x - ch * side * d, v.z + sh * side * d) > y0 + d * 0.35) { hit = d; break; } }
+        if (side < 0) E.L = hit; else E.R = hit;
+      }
+    }
+    // lr in the car frame grows along (-cos h, sin h), which is what carRight reports; L/R follow the same sign
+    return { camPos: E.camPos, camRight: E.camRight, carRight: E.carRight, wallDistL: E.L, wallDistR: E.R };
+  }
+
   simulate(dt, inp, scoring) {
     const v = this.veh, road = this.level.road, sc = this.scoring; if (!road) return;
     const opt = this._opt || (this._opt = {}); opt.auto = this.settings.transmission !== 'manual'; opt.assist = this.settings.steerAssist;
@@ -338,7 +358,7 @@ export class Game {
           if (d > 1.6 || d < -1.8) continue;
           const al = ((px - ax) * ex + (pz - az) * ez) / l2; if (al < -0.06 || al > 1.06) continue;
           if (k >= 2 && d < wallDist) wallDist = d;
-          if (d < 0) v.contact(px, pz, nx2, nz2, -d);
+          if (d < 0) { v.contact(px, pz, nx2, nz2, -d); this._hitX = px; this._hitZ = pz; }
         }
       });
       if (this.level.solids && this.level.solids.length) { collideSolids(this.level, v, _c8); }
@@ -363,16 +383,17 @@ export class Game {
     v.updateBody(dt);
     v.y = damp(v.y ?? v.groundY, v.groundY ?? 0, 30, dt);
     // feedback
-    if (impactMax > 0.5) { this.shake = Math.max(this.shake, clamp(impactMax / 6, 0.15, 1)); this.audio.play(impactMax > 3 ? 'crash' : 'scrape', { intensity: clamp(impactMax / 8, 0.1, 1), wall: (MAPS[this.mapId].road || {}).barrier, pan: clamp(-(v.t || 0) / 6, -1, 1) }); this.remote.haptic(impactMax > 3 ? 200 : 40); this._woke && navigator.vibrate && navigator.vibrate(impactMax > 3 ? 80 : 20); }
+    if (impactMax > 0.5) { this.shake = Math.max(this.shake, clamp(impactMax / 6, 0.15, 1)); this.audio.play(impactMax > 3 ? 'crash' : 'scrape', { intensity: clamp(impactMax / 8, 0.1, 1), wall: (MAPS[this.mapId].road || {}).barrier, pos: { x: this._hitX ?? v.x, y: (v.y || 0) + 0.4, z: this._hitZ ?? v.z } }); this._hitX = this._hitZ = undefined; this.remote.haptic(impactMax > 3 ? 200 : 40); this._woke && navigator.vibrate && navigator.vibrate(impactMax > 3 ? 80 : 20); }
     for (const e of sc.events) { this.hud.popup(e.text, e.kind); this.audio.play(e.kind === 'bank' ? 'bank' : e.kind === 'fail' ? 'fail' : 'combo', { intensity: clamp(sc.mult / 8, 0.1, 1) }); }
     sc.events.length = 0;
+    this.level.onSoftHit = (k) => this.audio.play('cone', { intensity: 0.25 * k });
     updateCones(this.level, dt, v, () => { this.audio.play('cone', { intensity: 0.7 }); if (scoring && sc.drifting) { sc.chain += 150 * sc.mult; this.hud.popup('CONE +' + 150 * sc.mult, 'clip'); } });
     this.syncCar(dt);
     // exhaust + audio
     const rpm01 = v.rpm / v.S.redline, load = v.throttle * (v.limiter ? 0.3 : 1);
     if (this.exhaust) this.exhaust.update(dt, { rpm01, throttle: v.throttle, load, speed: v.speed, limiter: v.limiter, cold: this.mapId === 'heights' ? 0.7 : 0 }, this.camera);
     if (this.smoke && this.model.taillights && MAPS[this.mapId].night) { const tl = this.model.taillights; for (let i = 0; i < 2 && i < tl.length; i++) { _v.copy(tl[i]); this.model.root.localToWorld(_v); this.smoke.setLight(i, _v, (this._tlc || (this._tlc = new THREE.Color())).setRGB(1, 0.1, 0.05).multiplyScalar(0.1 + v.brake * 0.45), 3.6); } }
-    this.audio.update && this.audio.update(dt, { rpm: v.rpm, throttle: v.throttle, load, speed: v.speed, slip: this._slipN || (this._slipN = [0, 0, 0, 0]), surface: v.surf[2] === 'road' || v.surf[2] === 'kerb' ? 'road' : v.surf[2] === 'sand' ? 'sand' : 'grass', limiter: v.limiter, boost: v.S.turbo ? v.boost : 0, inside: this.cam.mode === 'hood', surfaces: v.surf, wet: (MAPS[this.mapId].road || {}).wet || 0, handbrake: v.handbrake, clutch: !!inp.clutch, water: road.track && road.track.val('river', v.hintS) > 0.5 ? clamp(1 - Math.abs((v.t || 0) - road.track.val('riverT', v.hintS)) / 60, 0, 1) : 0 });
+    this.audio.update && this.audio.update(dt, { rpm: v.rpm, throttle: v.throttle, load, speed: v.speed, slip: this._slipN || (this._slipN = [0, 0, 0, 0]), surface: v.surf[2] === 'road' || v.surf[2] === 'kerb' ? 'road' : v.surf[2] === 'sand' ? 'sand' : 'grass', limiter: v.limiter, boost: v.S.turbo ? v.boost : 0, inside: this.cam.mode === 'hood', surfaces: v.surf, wet: (MAPS[this.mapId].road || {}).wet || 0, handbrake: v.handbrake, clutch: !!inp.clutch, ...this.earProbe(dt, v), water: road.track && road.track.val('river', v.hintS) > 0.5 ? clamp(1 - Math.abs((v.t || 0) - road.track.val('riverT', v.hintS)) / 60, 0, 1) : 0 });
     for (let i = 0; i < 4; i++) this._slipN[i] = clamp((v.slipV[i] - 1.5) / 10, 0, 1);
     this.remote.hud(dt, { spd: Math.round(v.speed * 3.6), gear: v.gear, rpm01: +rpm01.toFixed(2), score: sc.score + Math.round(sc.chain), mult: sc.mult, slip: +Math.max(this._slipN[2], this._slipN[3]).toFixed(2), ang: Math.round(sc.angle || 0), drift: sc.drifting ? 1 : 0, grade: sc.grade || '', man: this.settings.transmission === 'manual' ? 1 : 0, lim: v.limiter ? 1 : 0, red: v.S.redline, unit: this.settings.units === 'mph' ? 'mph' : 'kmh' });
   }

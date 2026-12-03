@@ -1,0 +1,42 @@
+vite v8.4.0 building client environment for production...
+transforming...
+✓ 186 modules transformed.
+rendering chunks...
+computing gzip size...
+dist_next/flight.html                            0.79 kB │ gzip:   0.41 kB
+dist_next/index.html                             1.03 kB │ gzip:   0.51 kB
+dist_next/assets/pedals-Bf9No6Ec.css           191.41 kB │ gzip: 100.85 kB
+dist_next/assets/flight-NQCgcZSV.css           238.20 kB │ gzip: 142.63 kB
+dist_next/assets/dress_lot-Bg-U6u5e.js           0.04 kB │ gzip:   0.06 kB
+dist_next/assets/rolldown-runtime-BLXQ4ufn.js    0.77 kB │ gzip:   0.44 kB
+dist_next/assets/index-CrtIpBMA.js               1.13 kB │ gzip:   0.68 kB
+dist_next/assets/flight-BfQl1Ppo.js              1.28 kB │ gzip:   0.76 kB
+dist_next/assets/link-DXeXeY5H.js                1.73 kB │ gzip:   0.90 kB
+dist_next/assets/touch-CRGQSrrx.js               2.09 kB │ gzip:   0.89 kB
+dist_next/assets/preload-helper-DRvfxHwN.js      2.40 kB │ gzip:   1.15 kB
+dist_next/assets/looks-CCds76oW.js               3.09 kB │ gzip:   1.24 kB
+dist_next/assets/pedals-LUZODUSo.js              5.01 kB │ gzip:   2.21 kB
+dist_next/assets/dash-C3UhTGsD.js                5.40 kB │ gzip:   2.54 kB
+dist_next/assets/skid-tEJk8ZMa.js                6.57 kB │ gzip:   2.99 kB
+dist_next/assets/input-BmX0CCu-.js               7.95 kB │ gzip:   2.76 kB
+dist_next/assets/stage-CHkZsNlS.js               8.10 kB │ gzip:   3.15 kB
+dist_next/assets/pad-DP5OX7_f.js                10.04 kB │ gzip:   3.79 kB
+dist_next/assets/pad-B8kzCQvg.js                15.49 kB │ gzip:   6.58 kB
+dist_next/assets/exhaust-h4c36sbS.js            17.21 kB │ gzip:   6.84 kB
+dist_next/assets/hud-h6DnmPnQ.js                20.66 kB │ gzip:   8.15 kB
+dist_next/assets/assets-NjDcfnty.js             23.15 kB │ gzip:   5.86 kB
+dist_next/assets/browser-Bh8J7Qmf.js            23.47 kB │ gzip:   8.86 kB
+dist_next/assets/driftfx-BKTNT4y0.js            27.14 kB │ gzip:  11.07 kB
+dist_next/assets/carmodel-B465N8fE.js           32.53 kB │ gzip:  12.01 kB
+dist_next/assets/smoke-I5d2FypN.js              38.66 kB │ gzip:  15.64 kB
+dist_next/assets/GLTFLoader-Di5gBtd7.js         45.49 kB │ gzip:  13.33 kB
+dist_next/assets/menus-kdpa4Cqz.js              47.44 kB │ gzip:  17.61 kB
+dist_next/assets/audio-9shSYn0t.js              58.35 kB │ gzip:  20.66 kB
+dist_next/assets/game-r8ZL76r4.js              136.64 kB │ gzip:  48.19 kB
+dist_next/assets/game-DmZZXLmU.js              264.00 kB │ gzip: 103.08 kB
+dist_next/assets/noise-Q_IAvfor.js             271.92 kB │ gzip:  73.28 kB
+dist_next/assets/remote-_QguDCPv.js            823.31 kB │ gzip: 251.14 kB
+
+[INEFFECTIVE_DYNAMIC_IMPORT] src/drift/dress_lot.js is dynamically imported by src/drift/world.js but also statically imported by src/drift/dress.js, dynamic import will not move module into another chunk.
+
+✓ built in 459ms

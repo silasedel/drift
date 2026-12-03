@@ -60,7 +60,7 @@ export async function buildDriftContent(level, progress) {
   progress(0.7, 'Dressing the roadside'); await tick();
   const scatter = level.scatter = new Scatter(level, level.q);
   if (def.biome.flora) scatter.buildFlora(def.biome.flora);
-  level.cones = []; level.solids = []; level.farPlane = 0; level.lampHeads = []; level.lamps = [];
+  level.cones = []; level.solids = []; level.softPosts = []; level.farPlane = 0; level.lampHeads = []; level.lamps = [];   // [hd] softPosts
   // far scenery wrapped around the horizon
   const backdrop = await loadBackdrop(def.like || def.id, env);
   if (backdrop) { level.root.add(backdrop); level.updaters.push((dt, t, cam) => { if (cam) backdrop.position.copy(cam.position); }); }
@@ -93,6 +93,17 @@ export async function buildDriftContent(level, progress) {
 
 // knock-about cone physics (visual): call each frame
 export function updateCones(level, dt, veh, onHit) {
+  // [hd] flexible marker posts (level.softPosts): driven over, never snagged on. Each costs a little speed, more the faster
+  // and the squarer the hit, and nudges the yaw a touch when clipped with a corner. level.onSoftHit(strength 0..1) is the sound hook.
+  if (level.softPosts && level.softPosts.length && veh.speed > 0.5) {
+    const sh = Math.sin(veh.h), ch = Math.cos(veh.h), S = veh.S, hl = S.length / 2 + 0.1, hw = S.width / 2 + 0.05, c0 = (veh.lf - veh.lr) / 2;
+    for (const q of level.softPosts) {
+      const dx = q.x - veh.x, dz = q.z - veh.z; if (dx > 4 || dx < -4 || dz > 4 || dz < -4) { q.t = 0; continue; }
+      const lf = dx * sh + dz * ch - c0, lr = dx * -ch + dz * sh, inside = Math.abs(lf) < hl && Math.abs(lr) < hw;
+      if (inside && !q.t) { q.t = 1; const k = Math.min(1, veh.speed / 40), loss = 0.012 + 0.03 * k; veh.vx *= 1 - loss; veh.vz *= 1 - loss; veh.r += (lr / hw) * -0.04 * k * Math.sign(lf || 1); level.onSoftHit && level.onSoftHit(0.3 + 0.7 * k); }
+      else if (!inside) q.t = 0;
+    }
+  }
   const cones = level.cones; if (!cones) return;
   const road = level.road, c8 = updateCones._c || (updateCones._c = new Float32Array(8));
   veh.corners(c8);

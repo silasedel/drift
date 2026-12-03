@@ -281,8 +281,8 @@ function make(role, m, entry, fx) {
     case 'under': return std({ metalness: 0, roughness: 0.85, envMapIntensity: 0.4 });
     case 'plastic': return std({ metalness: 0, roughness: 0.55 });
     case 'glass': return patchGlass(phys({ map: null, normalMap: null, color: new THREE.Color(0x05070a), metalness: 0, roughness: 0.02, opacity: 0.58, envMapIntensity: 1.6, ior: 1.52, specularIntensity: 1 }));
-    case 'lens': return patchGlass(phys({ map: null, normalMap: null, color: new THREE.Color(0xffffff), metalness: 0, roughness: 0.03, opacity: 0.1, envMapIntensity: 1.5 }));
-    case 'glass_red': return patchGlass(phys({ map: null, normalMap: null, color: new THREE.Color(0x7a0606), metalness: 0, roughness: 0.08, opacity: 0.78, envMapIntensity: 1.3, emissive: new THREE.Color(0xff1408), emissiveIntensity: 0 }));
+    case 'lens': return patchGlass(phys({ map: null, normalMap: null, color: new THREE.Color(0xffffff), metalness: 0, roughness: 0.04, opacity: 0.04, envMapIntensity: 0.45 }));   // lamp covers: nearly invisible, a faint reflection only (a strong one reads as a milky glaze)
+    case 'glass_red': return patchGlass(phys({ map: null, normalMap: null, color: new THREE.Color(0xa30a0a), metalness: 0, roughness: 0.1, opacity: 0.55, envMapIntensity: 0.5, emissive: new THREE.Color(0xff1408), emissiveIntensity: 0 }));
     case 'glass_amber': return patchGlass(phys({ map: null, normalMap: null, color: new THREE.Color(0xb55a00), metalness: 0, roughness: 0.08, opacity: 0.7, envMapIntensity: 1.3, emissive: new THREE.Color(0xff7a00), emissiveIntensity: 0 }));
     case 'lamp': case 'lamp_head': case 'lamp_tail': {
       const l = cut(std({ metalness: 0.55, roughness: 0.22 }), 0.35);
@@ -427,18 +427,19 @@ function instantiate(src, entry, paint) {
     }
     state.paint = key; state.finish = name;
   }
-  const K = { head: 9, core: 22, drl: 3, tail: 1.2, brake: 4.2, reverse: 7, ...(entry.lampGain || {}) };   // HDR: the game's bloom takes it from here
+  const K = { head: 9, core: 22, drl: 3, tail: 1.5, brake: 7.5, reverse: 7, ...(entry.lampGain || {}) };   // HDR: the game's bloom takes it from here
   function setLights({ head = state.head, brake = state.brake, reverse = state.reverse } = {}) {
     const h = head === true ? 1 : +head || 0, b = THREE.MathUtils.clamp(+brake || 0, 0, 1), r = reverse === true ? 1 : +reverse || 0;
     state.head = h; state.brake = b; state.reverse = r;
     uHead.value.set(h * K.head, 0, h * K.drl);
-    uTail.value.set(r * K.reverse, Math.max(h * K.tail, b * K.brake), 0);
+    const run = K.tail * (0.8 + 0.2 * h);                 // running tail lamps are always on, day and night; the brake is several times brighter
+    uTail.value.set(r * K.reverse, Math.max(run, b * K.brake), 0);
     for (let i = 0; i < 4; i++) { uSpotHC.value[i].set(1, 0.96, 0.88).multiplyScalar(h * K.core); uSpotTC.value[i].set(1, 1, 1).multiplyScalar(r * K.reverse * 1.6); }
     for (const m of lampHead) if (!m.emissiveMap) m.emissiveIntensity = h * 0.5;          // untextured lamp housings: a modest even glow
-    for (const m of lampTail) if (!m.emissiveMap) m.emissiveIntensity = Math.max(h * K.tail, b * K.brake) * 0.8;
-    for (const m of redGlass) m.emissiveIntensity = Math.max(h * 0.35, b * 2.2);
+    for (const m of lampTail) if (!m.emissiveMap) m.emissiveIntensity = Math.max(run, b * K.brake) * 0.8;
+    for (const m of redGlass) m.emissiveIntensity = Math.max(0.6, b * 5);
     for (const m of amberGlass) m.emissiveIntensity = h * 0.25;
-    setGlow(glow.head, h * 0.5); setGlow(glow.tail, Math.max(h * 0.1, b * 0.4)); setGlow(glow.reverse, r * 0.35);
+    setGlow(glow.head, h * 0.5); setGlow(glow.tail, Math.max(0.08 + h * 0.06, b * 0.5)); setGlow(glow.reverse, r * 0.35);
   }
   setPaint(paint ?? entry.paints?.[0] ?? '#8a9099');
   setLights({ head: 0, brake: 0, reverse: 0 });

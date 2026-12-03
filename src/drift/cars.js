@@ -49,6 +49,7 @@ export function buildSpec(car) {
   // fix: the driver could not get round corners, and the rig showed the limit was tire grip, not steering angle
   // (kite at 80 km/h on a held key: 0.98 g and a 39 m radius before, 1.2 g and 25 m now).
   const gk = S.gripK ?? 1.3; S.muF *= gk; S.muR *= gk;
+  S.steerLock = Math.min(1.02, S.steerLock * 1.14);                   // more lock at parking-lot speed (tighter turning circle)
   S.tyreSlide = S.tireSlide; if (S.tireFall) S.tyreFall = S.tireFall;   // the vehicle model's own names
   S.muR *= 1.04;                                                    // planted rear: it lets go when provoked, not on a normal corner exit                 // the rears give up a little more once they are sliding: easier to get sideways and to stay there
   S.brakeForce = S.brakeForce || S.mass * G * 1.22 * (S.brakeForceK || 1) * (1 + (gk - 1) * 0.6);

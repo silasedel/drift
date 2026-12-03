@@ -112,9 +112,15 @@ export class Vehicle {
     // steering ratio (no aid: this is the rack). Full input gives the angle that corners the car as hard as the tires
     // allow at this speed: the geometric angle for that radius plus the fronts' peak slip angle. More than that only
     // scrubs the fronts and opens the line. Full lock below ~25 km/h; opposite lock (catching a slide) is never limited.
-    const lockGeo = Math.min(S.steerLock, Math.atan(S.wheelbase * S.muF * G * 1.05 / Math.max(speed * speed, 9)) + S.slipPeakA * 1.35 + 0.02);
-    const counter = Math.sign(inp.steer || 0) * this.beta > 0.05 ? clamp((Math.abs(this.beta) - 0.05) / 0.12, 0, 1) : 0;
-    const lockRaw = lerp(lockGeo, S.steerLock, counter);
+    const geo = Math.atan(S.wheelbase * S.muF * G * 1.05 / Math.max(speed * speed, 9));
+    const lockPk = Math.min(S.steerLock, geo + S.slipPeakA * 1.35 + 0.02);                 // the angle that corners hardest
+    const lockFull = Math.min(S.steerLock, geo + S.slipPeakA * (S.steerOver ?? 2.4) + 0.07); // all the rack gives at this speed: past the peak, so it CAN be overdone (scrub, then slide)
+    const sAbs = Math.abs(clamp(inp.steer || 0, -1, 1)), sSg = Math.sign(inp.steer || 0);
+    // the peak sits at 60% of an analog input's travel; a key reaches the peak at once and winds on the rest while it stays down
+    if (inp.digital) { this.holdT = sAbs > 0.9 && sSg === this.holdSg ? (this.holdT || 0) + dt : sAbs > 0.9 ? 0 : Math.max(0, (this.holdT || 0) - dt * 4); if (sAbs > 0.9) this.holdSg = sSg; }
+    const lockGeo = inp.digital ? lerp(lockPk, lockFull, clamp((this.holdT - 0.25) / 0.45, 0, 1)) : (sAbs < 0.6 ? lockPk / 0.6 * 1 : (lockPk + (sAbs - 0.6) * 2.5 * (lockFull - lockPk)) / Math.max(sAbs, 0.01));
+    const counter = sSg * this.beta > 0.05 ? clamp((Math.abs(this.beta) - 0.05) / 0.12, 0, 1) : 0;
+    const lockRaw = lerp(Math.min(S.steerLock, lockGeo), S.steerLock, counter);
     const vFrontR = vl - this.r * this.lf;
     const fadeV = u > 0 ? clamp((speed - 3) / 5, 0, 1) : 0;
     const caster = fadeV > 0 ? Math.atan2(vFrontR, Math.abs(u) + 1.5) * fadeV : 0;       // + = front axle sliding right
@@ -122,7 +128,6 @@ export class Vehicle {
     const pkA = S.slipPeakA * 1.3 + 0.025, bigA = Math.max(pkA, Math.min(lockRaw, S.slipPeakA * (S.steerBig ?? 1.5) + 0.03));
     let off;                                                                              // wanted front angle off the direction of travel (rad, magnitude)
     if (inp.digital) {
-      this.holdT = aIn > 0.9 && sgIn === this.holdSg ? (this.holdT || 0) + dt : aIn > 0.9 ? 0 : Math.max(0, (this.holdT || 0) - dt * 4); if (aIn > 0.9) this.holdSg = sgIn;
       off = aIn * lerp(pkA, bigA, clamp((this.holdT - 0.1) / 0.3, 0, 1));
     } else off = aIn < 0.6 ? pkA * Math.pow(aIn / 0.6, 1.4) : pkA + (aIn - 0.6) * 2.5 * (bigA - pkA);   // analog: fine near the center, the tires' peak at 60% of travel
     const wA = (inp.digital ? Math.min(1, a * 2.5) : Math.min(1, a * 1.6)) * clamp((speed - 3) / 6, 0, 1) * (u > 0 ? 1 : 0);
@@ -177,7 +182,7 @@ export class Vehicle {
         this.engineFree += (wheelRpm - this.engineFree) * Math.min(1, dt * 9);
       } else { this.kick *= Math.exp(-dt * 8); this.engineFree = Math.max(wheelRpm, S.idle); }
       // pulling away in first (or reverse): the clutch slips at the launch revs until the wheels catch up
-      const launch = Math.abs(this.gear) === 1 ? S.idle + (S.launchRpm - S.idle) * this.throttle : S.idle;
+      const launch = this.gear === 1 ? S.idle + (S.launchRpm - S.idle) * this.throttle : this.gear === -1 ? S.idle + (Math.min(S.launchRpm, S.redline * 0.45) - S.idle) * this.throttle : S.idle;   // (reverse: kept under its governor, or a held pedal made no torque at all)
       engRpm = Math.max(wheelRpm, launch);
     }
     // rev limiter: power tapers off over the last 2.5% so the engine holds the redline instead of banging on and off
