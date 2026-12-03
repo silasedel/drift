@@ -379,7 +379,7 @@ MAPS.airfield = {
   track: { stats: { km: 1.7, corners: 0 }, ds: 2, smooth: 10, lead: 30, tail: 30, start: { x: 0, z: 0, y: 40, heading: 0 }, defaults: { w: 150, rw: 80, rim: 5, run: 260, river: 0, mamp: 0, rough: 0, meander: 0, terrace: 0 }, segs: segs([[1700, 0]]) },
   targets: { bronze: 5000, silver: 11000, gold: 25000 }, timeLimit: 0,
 };
-export const MAP_ORDER = ['lot', 'airfield', 'valley', 'heights', 'redrock', 'ring', 'circuit', 'cota', 'harbor', 'city', 'island', 'coast', 'sakura'];
+export const MAP_ORDER = ['lot', 'airfield', 'harbor', 'valley', 'heights', 'coast', 'redrock', 'city', 'sakura', 'island', 'circuit', 'cota', 'ring'];   // menu order (easy → extreme, then circuits): NEXT MAP follows it
 
 // [lead] wider roads everywhere but the open lot: every paved half-width (rw) and the shelf cut for it (w) × ROAD_WIDEN.
 // Done once here so per-corner widening keeps its proportions; shared option objects are scaled only once.

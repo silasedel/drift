@@ -102,7 +102,11 @@ export class Game {
     await this.loadCarModel(this.save.car);
     // [rp] 'auto' quality: a ~0.2 s GPU benchmark of the loaded scene picks the tier (null when it cannot measure, e.g. a hidden tab); dynamic resolution covers the rest
     // [lead] auto quality keeps 60 FPS: when the lowest render scale still misses it, drop one tier (never below medium)
-    this.renderer.onSlow = (last) => { if (this.settings.quality !== 'auto') return false; const n = last ? ['ultra', 'high', 'medium', 'low'] : ['ultra', 'high', 'medium'], k = n.indexOf(this.renderer.qualityName); if (k < 0 || k >= n.length - 1) return false; this.renderer.applyQuality(n[k + 1]); this.level && this.level.setupShadows(this.renderer.q); return true; };
+    // [perf] a tier change rebuilds shaders, shadow maps and render buffers (a freeze of up to seconds, and on some GPUs a
+    // driver reset): never while driving. Mid-run it is only noted ('defer') and applied at the next loading screen or menu.
+    this.renderer.onSlow = (last) => { if (this.settings.quality !== 'auto') return false; const n = last ? ['ultra', 'high', 'medium', 'low'] : ['ultra', 'high', 'medium'], k = n.indexOf(this.renderer.qualityName); if (k < 0 || k >= n.length - 1) return false; if (this.state !== 'menu' && this.state !== 'title' && this.state !== 'loading') { this._tierDue = n[k + 1]; return 'defer'; } this.applyTier(n[k + 1]); return true; };
+    this.renderer.onLost = () => { this.pause(); };
+    this.renderer.onRestored = () => { this.level && this.level.setupShadows(this.renderer.q); };
     if (this.settings.quality === 'auto' && !P.has('dev')) { try { const b = this.autoTier = await this.renderer.benchmarkTier(); if (b && b.tier !== this.renderer.qualityName) { this.renderer.applyQuality(b.tier); this.level.setupShadows(this.renderer.q); } } catch (e) { /* keep the default tier */ } }
     this.booting = false; this.menus.loading(false);
     if (devMap) { this.boot_.el && this.boot_.el.remove(); this.boot_.el = null; } else await this.boot_.finish();
@@ -199,13 +203,34 @@ export class Game {
     this.tip = TIPS[Math.floor(Math.random() * TIPS.length)];
     this.save.map = mapId;   // the loading card reads the current map: set it before showing the card
     this.menus.loading(true, 'LOADING ' + MAPS[mapId].name, this.tip, 0); await tick();
+    this.applyDueTier();
     try { await this.loadMap(mapId); } catch (e) { console.error(e); this.menus.loading(false); this.state = 'menu'; this.menus.showMain(); this.menus.toastModal && this.menus.toastModal('Could not load that map.'); return; }
     if (this._carLoad) { try { await this._carLoad; } catch (e) { /* falls back to the current model */ } }   // [qa] wait for a car picked in the garage that is still loading
+    try { await this.warmShaders(); } catch (e) { /* first frames compile instead */ }
     this.menus.loading(false);
     this.save.map = mapId; this.saveSoon();
     this.begin();
   }
-  restart() { this.menus.hideAll(); this.begin(); }
+  // [perf] three.js compiles a shader the first time its object is drawn, which freezes the game for up to seconds the
+  // first time a new kind of object comes into view mid-drive. Behind the loading card: compile every material in the
+  // scene (hidden ones too, in parallel where the GPU allows), then draw frames from points along the whole road so the
+  // shadow, depth and post-processing variants are built as well.
+  async warmShaders() {
+    const r = this.renderer, gl = r.gl, sc = this.scene, cam = this.camera, tr = this.level && this.level.track;
+    const hidden = []; sc.traverse((o) => { if (!o.visible) { hidden.push(o); o.visible = true; } });
+    try { if (gl.compileAsync) await gl.compileAsync(sc, cam); else gl.compile(sc, cam); } finally { for (const o of hidden) o.visible = false; }
+    if (!tr) return;
+    const p0 = cam.position.clone(), q0 = cam.quaternion.clone(), N = 12, a = tr.s0 ?? 0, b = tr.s1 ?? tr.length;
+    for (let k = 0; k < N; k++) {
+      const s = a + (b - a) * (k + 0.5) / N, x = tr.x(s), z = tr.z(s), y = tr.y(s);
+      cam.position.set(x, y + 2.5, z); cam.lookAt(tr.x(s + 10), y + 1.2, tr.z(s + 10)); cam.updateMatrixWorld();
+      r.render(1 / 60, this.time); await tick();
+    }
+    cam.position.copy(p0); cam.quaternion.copy(q0); cam.updateMatrixWorld(); r.pipe && r.pipe.resetHistory(); this.cam.init = false;
+  }
+  restart() { this.menus.hideAll(); this.applyDueTier(); this.begin(); }
+  applyTier(name) { this.renderer.applyQuality(name); this.level && this.level.setupShadows(this.renderer.q); const D = this.renderer.drs; if (D) { D.tierFloor = false; D.stuck = 0; } this.renderer.pipe && this.renderer.pipe.setScale(1); }
+  applyDueTier() { const t = this._tierDue; this._tierDue = null; if (t && this.settings.quality === 'auto' && t !== this.renderer.qualityName) this.applyTier(t); }
   begin() {
     const def = MAPS[this.mapId];
     this.parkCar();
@@ -224,7 +249,7 @@ export class Game {
   updateTouch() { const on = (this.state === 'play' || this.state === 'countdown') && this.isTouch && !this.remote.active; this.touch.show(on, { gyro: this.input.mode === 'gyro' }); if (this.input.touch) this.input.touch.active = on; }
   pause() { if (this.state !== 'play' && this.state !== 'countdown') return; this.pausedFrom = this.state; this.state = 'paused'; this.touch.show(false); this.audio.suspend && this.audio.suspend(true); this.menus.showPause(); }
   resume() { this.menus.hideAll(); this.input.trig && Object.keys(this.input.trig).forEach((k) => { this.input.trig[k] = false; }); this.state = this.pausedFrom || 'play'; this.audio.suspend && this.audio.suspend(false); if (this.input.gyroActive) this.input.calibrate(); this.updateTouch(); this.last = performance.now(); }
-  toMenu() { this.state = 'menu'; this.run = null; this.hud.show(false); this.touch.show(false); document.body.classList.remove('ingame'); this.audio.suspend && this.audio.suspend(false); this.parkCar(); this.cam.init = false; this.saveSoon(); this.menus.showMain(); }
+  toMenu() { this.applyDueTier(); this.state = 'menu'; this.run = null; this.hud.show(false); this.touch.show(false); document.body.classList.remove('ingame'); this.audio.suspend && this.audio.suspend(false); this.parkCar(); this.cam.init = false; this.saveSoon(); this.menus.showMain(); }
   halt() { this.halted = true; this.state = 'halted'; this.audio.suspend && this.audio.suspend(true); this.hud.show(false); this.touch.show(false); this.canvas.style.display = 'none'; }
   finish() {
     const def = MAPS[this.mapId], sc = this.scoring, R = this.run; if (R.finished) return;

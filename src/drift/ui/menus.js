@@ -720,7 +720,7 @@ export class Menus {
     this.hideAll();
     this.view = 'results';
     const g = this.g, r = results || g.results || {};
-    const maps = this.maps(), cars = this.cars(), mi = maps.findIndex((m) => m.id === r.map), next = mi >= 0 ? maps[mi + 1] : null;
+    const maps = this.maps(), cars = this.cars(), mi = maps.findIndex((m) => m.id === r.map), next = mi >= 0 && maps[mi + 1] && maps[mi + 1].id !== 'ring' ? maps[mi + 1] : null;
     const st = clamp(Math.round(r.stars || 0), 0, 3), medal = st > 0 ? TIERS[st - 1] : null;
     const t = r.targets || (maps[mi] && maps[mi].targets) || null;
     const [top, tu] = this.speed(r.topSpeedKmh);

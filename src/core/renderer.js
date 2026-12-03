@@ -187,6 +187,12 @@ export class Renderer {
     // (hidden capture tabs time several times slower and would only blur every screenshot) unless ?drs=1.
     this.drs = { on: this.photoreal && (URLQ.get('drs') === '1' || !URLQ.has('dev')) && URLQ.get('drs') !== '0', target: 1000 / 60 * 0.82, min: 0.6, hold: 0, slow: 0 };
     if (this.photoreal) this.pipe.autoTimer = this.drs.on;
+    // [perf] GPU reset (driver timeout, memory pressure, sleep/wake): keep the context restorable instead of a black screen.
+    // Rendering pauses while it is lost; on restore three.js re-uploads everything and the pipeline rebuilds its buffers.
+    // If the browser does not give it back within 4 s, reload (the save lives in localStorage).
+    this.lost = false;
+    canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; try { this.onLost && this.onLost(); } catch (er) { /* keep going */ } clearTimeout(this.lostT); this.lostT = setTimeout(() => { if (this.lost) location.reload(); }, 4000); }, false);
+    canvas.addEventListener('webglcontextrestored', () => { this.lost = false; clearTimeout(this.lostT); if (this.photoreal) { this.pipe.cfg = null; this.pipe.disposeTargets(); this.pipe.resetHistory(); } this.resize(); try { this.onRestored && this.onRestored(); } catch (er) { /* keep going */ } }, false);
     this.applyQuality(qualityName);
     window.addEventListener('resize', () => this.resize());
     window.visualViewport && window.visualViewport.addEventListener('resize', () => this.resize());
@@ -317,6 +323,7 @@ export class Renderer {
     this.width = w; this.height = h;
   }
   render(dt, t) {
+    if (this.lost) return;
     if (this.photoreal) { this.pipe.render(dt, t); if (this.drs.on && !this.drs.user) this.autoScale(this.frameDt || dt); this.frameDt = 0; return; }
     this.fx.uTime.value = t;
     this.overlayPass.enabled = this.overlayEnabled;
@@ -347,9 +354,10 @@ export class Renderer {
     } else if (slow) {                                                                  // at the floor for now
       D.stuck = (D.stuck || 0) + 1; if (D.stuck < 3) return; D.stuck = 0;
       if (D.hz === 120) { D.hz = 60; D.no120 = true; i = 0; D.cool = 4; }              // settle for 60, full sharpness
-      else if (!D.tierFloor && this.onSlow && this.onSlow()) { i = 0; D.cool = 6; }     // cheaper effects, full sharpness
+      else if (!D.tierFloor && (D.slowR = this.onSlow ? this.onSlow() : false) === true) { i = 0; D.cool = 6; }     // cheaper effects, full sharpness
+      else if (D.slowR === 'defer') { if (i < L.length - 1 && L[i + 1] >= 0.7) { i += 1; D.cool = 4; } else return; }   // mid-run: a little softer until the next menu
       else if (!D.tierFloor) { D.tierFloor = true; return; }                          // at medium: now resolution may go lower
-      else if (this.onSlow && this.onSlow(true)) { i = 0; D.cool = 6; }               // last resort on a very weak machine: low
+      else if (this.onSlow && this.onSlow(true) === true) { i = 0; D.cool = 6; }               // last resort on a very weak machine: low
     } else if (i > 0 && D.cool <= 0 && avg < fm * 1.04 && (!gpu || gpu * (L[i - 1] / L[i]) ** 2 < budget * 0.85)) { i--; D.cool = gpu ? 2.5 : 8; D.stuck = 0; }
     else { D.stuck = 0; return; }
     pipe.setScale(L[i]); pipe.gpuMs = 0;
