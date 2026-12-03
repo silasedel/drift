@@ -195,7 +195,7 @@ export class Vehicle {
       const travA = Math.atan2(vl - this.r * this.lf, Math.max(Math.abs(u), 1));                // + = front axle moving right
       const sMax = inp.digital ? (S.cntKeyMax ?? 0.75) : 1, sEff = Math.min(sAbs, 1) * sMax;
       const catchK = Math.max(clamp((ab2 - (S.cntCatchA ?? 0.95)) / 0.3, 0, 1), clamp((sb2 * this.betaDot - (S.cntCatchRate ?? 0.6)) / 1.0, 0, 1)) * (inp.digital ? 1 : clamp((sAbs - 0.8) / 0.2, 0, 1));   // (a stick or tilt pushed to the end catches too)
-      const inside = pkF * lerp((S.cntIn ?? 1.5) - (S.cntSpan ?? 1) * sEff, -1, catchK);                                     // wheels inside (+) / outside (-) the path
+      const span = lerp(S.cntSpan ?? 1, S.cntSpanAssist ?? 1.3, Math.min(1, a * 1.5)), inside = pkF * lerp((S.cntIn ?? 1.5) - span * sEff, -1, catchK);   // (with the steering assist on, the input reaches a little further toward the catch)                                     // wheels inside (+) / outside (-) the path
       const cntT = -travA + sb2 * inside, slideW = clamp((ab2 - (S.cntFrom ?? 0.26)) / 0.12, 0, 1);   // (only in an established slide: a fishtail of a few degrees gets the plain wheel and the grip limit's catch)
       target = lerp(target, clamp(cntT, -Math.max(S.steerLock, S.cntLock ?? S.steerLock), Math.max(S.steerLock, S.cntLock ?? S.steerLock)), slideW);
       cntSet = slideW > 0.5;
