@@ -390,7 +390,19 @@ export class Vehicle {
         else if (dn && shaft < S.idle * 1.15 && this.shiftT <= 0 && this.sinceShift > 0.4) this.shift(-1);
       }
     } else if (!opt.auto) { if (inp.shiftUp) this.shift(1); if (inp.shiftDown) this.shift(-1); }
-    const rearSplit = S.drivetrain === 'AWD' ? S.rearSplit : 1;
+    // [awd] torque split. 'attesa' (Nissan ATTESA E-TS, R32-R34; the R35's is the same idea, quicker): all of it to the rear
+    // until the rears spin faster than the car is going, then a hydraulic clutch sends up to awdMaxFront to the fronts within
+    // ~0.1 s, which pull the nose straight and take the slide's power away. Otherwise a fixed split (S.rearSplit; the Model S
+    // Plaid's front motor). No traction control on any of them.
+    let rearSplit = 1;
+    if (S.drivetrain === 'AWD') {
+      if (S.awd === 'attesa') {
+        const srR = (this.wRear * wR - u) / Math.max(Math.abs(u), 3);
+        const want = clamp((srR - (S.awdSlip0 ?? 0.04)) / (S.awdSlipK ?? 0.1), 0, 1) * (S.awdMaxFront ?? 0.5);
+        this.awdF = (this.awdF || 0) + (want - (this.awdF || 0)) * Math.min(1, dt * (want > (this.awdF || 0) ? (S.awdRate ?? 10) : 3));
+        rearSplit = 1 - this.awdF;
+      } else rearSplit = S.rearSplit;
+    }
 
     // ---- tires
     // [brk] sideways, a full pedal is a soft 70%: a keyboard brake mid-drift trims the speed and adds a few degrees instead of
@@ -421,12 +433,21 @@ export class Vehicle {
       if (rearSplit < 1) cmd += driveT * (1 - rearSplit) * 0.5 / wR;
       // ABS: braking while the tire is also cornering keeps a share of the circle for the turn (slip held near its peak
       // instead of locking), so a keyboard brake mid-corner still steers
-      const capX = cap * muX, absK = cmd * vxw < 0 ? 1 - (S.absLat ?? 0.4) * Math.min(1, Math.abs(syn)) : 1, Fxw = clamp(cmd, -capX * absK, capX * absK);
-      const lat = cap * Math.sqrt(Math.max(0, 1 - (Fxw / (capX || 1)) ** 2));
+      const capX = cap * muX, absK = cmd * vxw < 0 ? 1 - (S.absLat ?? 0.4) * Math.min(1, Math.abs(syn)) : 1;
+      let Fxw = clamp(cmd, -capX * absK, capX * absK);
       const al = Math.abs(syn);
-      const Fyw = -Math.sign(syn) * lat * tyreCurve(al, S.slideF ?? slideK, fall);
-      this.spin[i] = vxw / wR; this.wFront[i] = this.spin[i];
-      this.slipV[i] = Math.abs(vyw) * (al > 0.9 ? 1 : al) + (Math.abs(Fxw) >= capX * 0.98 ? Math.abs(vxw) * 0.5 : 0);
+      let lat = cap * Math.sqrt(Math.max(0, 1 - (Fxw / (capX || 1)) ** 2)), Fyw = -Math.sign(syn) * lat * tyreCurve(al, S.slideF ?? slideK, fall);
+      // [abs] no ABS (S.noAbs, the F40): nothing keeps a share of the tire for the turn. Braking asks the tire for what its
+      // cornering leaves (at the cornering peak half of its straight-line grip: the slip ratio rises before the wheel stops); ask more and the wheel LOCKS: it skids along its own path on lockMu of the
+      // sliding grip, with no steering, until the pedal comes back under ~80% of that.
+      if (S.noAbs) {
+        const fl = this.fLock || (this.fLock = [0, 0]), room = capX * Math.sqrt(Math.max(0, 1 - 0.75 * Math.min(1, al) ** 2)), dem = cmd * vxw < 0 ? Math.abs(cmd) : 0;
+        fl[i] = dem > room * (fl[i] ? 0.8 : 1) && Math.abs(vxw) > 1 ? 1 : 0;
+        if (fl[i]) { const vs = Math.hypot(vxw, vyw) || 1, Fk = cap * (S.slideF ?? slideK) * (S.lockMu ?? 1); Fxw = -Fk * vxw / vs; Fyw = -Fk * vyw / vs; }
+        else Fxw = clamp(cmd, -Math.max(room, cmd * vxw < 0 ? 0 : capX), Math.max(room, cmd * vxw < 0 ? 0 : capX));
+      }
+      const lk = S.noAbs && this.fLock && this.fLock[i]; this.spin[i] = lk ? 0 : vxw / wR; this.wFront[i] = this.spin[i];
+      this.slipV[i] = lk ? Math.hypot(vxw, vyw) : Math.abs(vyw) * (al > 0.9 ? 1 : al) + (Math.abs(Fxw) >= capX * 0.98 ? Math.abs(vxw) * 0.5 : 0);
       this.slip[i] = al;
       const fF = Fxw * c + Fyw * s, fR = -Fxw * s + Fyw * c;
       Ff += fF; Fr += fR; tau += pr * fF - pf * fR;
@@ -442,7 +463,7 @@ export class Vehicle {
       // [brk] and once the rears are really sliding (past their peak slip angle) their brake fades to ~10% off the gas: a sideways
       // tire has no grip to spare for braking, and dragging it only lets the tail go further. With the gas down most of it stays
       // (rearSlideThr): there it only trims the wheelspin (without it, sturm's angle grew 18 deg on a held brake)
-      if (TbS > 0) { let capT = 0; const rs = lerp(S.rearSlideBrake ?? 1, 1, this.throttle * (S.rearSlideThr ?? 0)); for (let j = 0; j < 2; j++) { const q = rk[j], sy = Math.abs(q[1] / q[3]) / (S.slipPeakA * (S.rearPeakK ?? 0.72)); capT += q[2] * muX * wR * Math.max(0.15 * rs, (1 - (S.absLatR ?? 0.6) * Math.min(1, sy)) * (1 - (1 - rs) * clamp(sy - 1, 0, 1))); } TbS = Math.min(TbS, capT * 0.9); }
+      if (TbS > 0) { let capT = 0; const rs = lerp(S.rearSlideBrake ?? 1, 1, this.throttle * (S.rearSlideThr ?? 0)); for (let j = 0; j < 2; j++) { const q = rk[j], sy = Math.abs(q[1] / q[3]) / (S.slipPeakA * (S.rearPeakK ?? 0.72)); capT += q[2] * muX * wR * Math.max(0.15 * rs, (1 - (S.noAbs ? 0 : (S.absLatR ?? 0.6)) * Math.min(1, sy)) * (1 - (1 - rs) * clamp(sy - 1, 0, 1))); } TbS = Math.min(TbS, capT * 0.9); }
       const Tb = TbS + this.handbrake * S.handbrakeT;
       let Tdrive = driveT * rearSplit; const slR = S.slideR ?? slideK, fallR = S.tyreFallR ?? fall;   // [lead] rear tires are stiffer than the fronts (rearPeakK): they peak at a smaller slip angle, so turn-in does not swing the tail out and steal the turn
       // limited-slip differential (S.diffTBR = torque bias ratio; none = locked): the axle can only take as much drive as
