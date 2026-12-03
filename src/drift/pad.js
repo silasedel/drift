@@ -18,7 +18,7 @@ const D2R = Math.PI / 180, R2D = 180 / Math.PI;
 // the controller's own preferences live on the phone (store key "pad")
 // lock = degrees of phone turn the pad maps to ±1; the game multiplies pad steering by 3 (PHONE_GAIN in input.js),
 // so the real full-lock angles are a third of these: the setup sheet shows those (13 / 20 / 27°)
-const PREFS = { lefty: false, lock: 45, dead: 1.5, haptics: true };
+const PREFS = { lefty: false, lock: 30, dead: 1.5, haptics: true };
 const WHEEL_SVG = `<svg viewBox="0 0 200 200" aria-hidden="true">
   <circle class="w-rim" cx="100" cy="100" r="86"/>
   <path class="w-spoke" d="M18 96h58l10 10H22zM182 96h-58l-10 10h64zM90 120h20l6 62H84z"/>
@@ -61,7 +61,7 @@ export function startPad(code, opts = {}) {
   let lastHud = 0, slip = 0, rumbleT = 0, sendT = 0, lastSent = '', keepT = 0, hostGone = false;
   const active = () => !!(navigator.userActivation ? navigator.userActivation.hasBeenActive : true);
   const P = Object.assign({}, PREFS, store.get('pad', {}));
-  if (P.lockV !== 2) { P.lock = PREFS.lock; P.dead = PREFS.dead; P.lockV = 2; }   // tilt range meant something else before (the game multiplied it by 3): start everyone on the new default once
+  if (P.lockV !== 3) { P.lock = PREFS.lock; P.dead = PREFS.dead; P.lockV = 3; }   // tilt range meant something else before (the game multiplied it by 3): start everyone on the new default once
   // ---- haptics. Android: navigator.vibrate. iOS Safari has no vibrate(): toggling a hidden <input type="checkbox" switch>
   //      through its label plays one light system tick (Safari 17.4+), so patterns there are short runs of ticks.
   const canVibrate = typeof navigator.vibrate === 'function';
@@ -158,7 +158,7 @@ export function startPad(code, opts = {}) {
     <div class="ps-h"><b>CONTROLLER SETUP</b><button class="fm-b primary ps-close" type="button"><span>DONE</span></button></div>
     <div class="ps-row" data-k="lefty"><label>LAYOUT<small>Which thumb gets the throttle</small></label><div class="fm-seg"><button data-v="0" type="button">GAS RIGHT</button><button data-v="1" type="button">GAS LEFT</button></div></div>
     <div class="ps-row" data-k="mode"><label>STEERING<small>Turn the phone like a wheel, or drag</small></label><div class="fm-seg"><button data-v="tilt" type="button">TILT</button><button data-v="drag" type="button">DRAG</button></div></div>
-    <div class="ps-row" data-k="lock"><label>TILT FOR FULL LOCK<small>Smaller = quicker steering</small></label><div class="fm-seg"><button data-v="30" type="button">30°</button><button data-v="45" type="button">45°</button><button data-v="60" type="button">60°</button></div></div>
+    <div class="ps-row" data-k="lock"><label>TILT FOR FULL LOCK<small>Smaller = quicker steering</small></label><div class="fm-seg"><button data-v="20" type="button">20°</button><button data-v="30" type="button">30°</button><button data-v="45" type="button">45°</button></div></div>
     <div class="ps-row" data-k="dead"><label>DEAD ZONE<small>Ignore small wobbles around center</small></label><div class="fm-seg"><button data-v="0" type="button">OFF</button><button data-v="2" type="button">SMALL</button><button data-v="5" type="button">LARGE</button></div></div>
     <div class="ps-row" data-k="haptics"><label>VIBRATION<small>${hapticKind === 'vibrate' ? 'Rumble for tire slip, handbrake, shifts and hits' : hapticKind === 'tick' ? 'Light taps for handbrake, shifts, limiter and hits' : 'Not supported by this browser'}</small></label><div class="fm-seg"><button data-v="1" type="button">ON</button><button data-v="0" type="button">OFF</button></div></div>
     <div class="ps-row" data-k="fs"><label>FULL SCREEN<small>${canFullscreen ? 'Hide the browser bars' : standalone ? 'Running as an app' : 'On iPhone: Share > Add to Home Screen'}</small></label><div class="fm-seg">${canFullscreen ? '<button data-v="1" type="button">GO FULL SCREEN</button>' : ''}</div></div>

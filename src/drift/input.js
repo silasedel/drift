@@ -95,7 +95,8 @@ export class DriveInput {
     // phone controller
     const R = this.remote;
     if (R && R.active) {
-      const r = R.state; steer += clamp(+r.st || 0, -1, 1);   // [lead] phone steering used as sent: the phone already smooths it and sets the tilt for full lock, so no extra gain, curve or lag here throttle = Math.max(throttle, r.th); brake = Math.max(brake, r.br); hb = Math.max(hb, r.hb);
+      // [lead] phone steering used as sent: the phone already smooths it and sets the tilt for full lock (no extra gain, curve or lag)
+      const r = R.state; steer += clamp(+r.st || 0, -1, 1); throttle = Math.max(throttle, r.th); brake = Math.max(brake, r.br); hb = Math.max(hb, r.hb);
       for (const e of R.take()) { if (e === 'up') this.trig.shiftUp = true; else if (e === 'down') this.trig.shiftDown = true; else if (e === 'cam') this.trig.camera = true; else if (e === 'pause') this.trig.pause = true; else if (e === 'reset') this.trig.reset = true; }
       this.mode = 'remote';
     } else if (this.mode === 'remote') this.mode = isTouchDevice() ? 'touch' : 'keys';
