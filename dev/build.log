@@ -8,10 +8,10 @@ dist_next/index.html                             1.03 kB │ gzip:   0.51 kB
 dist_next/assets/menus-E1qEELBT.css              2.36 kB │ gzip:   0.81 kB
 dist_next/assets/pedals-kKFHUdEo.css           191.47 kB │ gzip: 100.88 kB
 dist_next/assets/flight-NQCgcZSV.css           238.20 kB │ gzip: 142.63 kB
-dist_next/assets/dress_lot-cf5t34f8.js           0.04 kB │ gzip:   0.06 kB
+dist_next/assets/dress_lot-XmvX--8l.js           0.04 kB │ gzip:   0.06 kB
 dist_next/assets/store-C_pQ7TWN.js               0.77 kB │ gzip:   0.45 kB
 dist_next/assets/rolldown-runtime-BLXQ4ufn.js    0.77 kB │ gzip:   0.44 kB
-dist_next/assets/index-CkUINK3l.js               1.13 kB │ gzip:   0.67 kB
+dist_next/assets/index-C-m3dHUC.js               1.13 kB │ gzip:   0.67 kB
 dist_next/assets/flight-DwSpZ_7q.js              1.28 kB │ gzip:   0.76 kB
 dist_next/assets/touch-DZ9s3FBA.js               2.09 kB │ gzip:   0.89 kB
 dist_next/assets/preload-helper-DRvfxHwN.js      2.40 kB │ gzip:   1.15 kB
@@ -34,10 +34,10 @@ dist_next/assets/GLTFLoader-B72LfHML.js         45.49 kB │ gzip:  13.33 kB
 dist_next/assets/menus-CKJXzLET.js              57.51 kB │ gzip:  21.70 kB
 dist_next/assets/audio-DmIIugEQ.js              58.86 kB │ gzip:  20.81 kB
 dist_next/assets/game-CU03oE9V.js              136.64 kB │ gzip:  48.19 kB
-dist_next/assets/game-CLz7JlB5.js              268.34 kB │ gzip: 104.85 kB
+dist_next/assets/game-DEI2f2RL.js              268.38 kB │ gzip: 104.87 kB
 dist_next/assets/noise-Q_IAvfor.js             271.92 kB │ gzip:  73.28 kB
 dist_next/assets/remote-D9pArLnc.js            823.83 kB │ gzip: 251.31 kB
 
 [INEFFECTIVE_DYNAMIC_IMPORT] src/drift/dress_lot.js is dynamically imported by src/drift/world.js but also statically imported by src/drift/dress.js, dynamic import will not move module into another chunk.
 
-✓ built in 288ms
+✓ built in 392ms

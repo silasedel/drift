@@ -1,104 +1,121 @@
-# DRIFT WORLD — level plan (9 maps)
+# DRIFT WORLD — level plan (12 maps)
 
-Practice, then two of each difficulty. Every map uses normal asphalt: the scenery, layout, time of day and weather change, not the road surface.
+Two practice areas, then two maps at each difficulty, plus two circuits in their own category with no difficulty label. Every map is driven on normal asphalt. What changes between maps is the scenery, the layout, the time of day and the weather.
 
-| Slot | Map | Status | Time / weather | Feel |
+## The two kinds of map
+
+- **Tracks** (Easy to Extreme) are point-to-point runs. You get through the road and your drift score is what counts. Medals and leaderboards are by points.
+- **Circuits** are closed loops raced over a fixed number of laps, and the clock matters as much as the drifting. Each lap shows a time, and the leaderboard ranks circuit runs on **race time**. The format to pick is below.
+
+## Slots
+
+| Group | Map | Status | Time / weather | Feel |
 |---|---|---|---|---|
-| Practice | The Lot | built | night, wet | open pad, no clock, no points |
-| Easy 1 | Skyreach Valley | built | autumn sunset | wide sweepers by a river |
-| **Easy 2** | **Harbor Yard** | **planned** | dawn, sea fog lifting | very wide lanes between container stacks |
-| Medium 1 | The Heights | built | alpine morning, snow | real hairpins |
-| Medium 2 | Skyreach Circuit | built | summer day | F1-style closed loop |
-| Hard 1 | Red Rock | built | desert day | switchbacks and slot canyons |
-| **Hard 2** | **Night City** | **planned** | midnight, rain-slick | downtown streets, freeway ramps, a river bridge |
-| Extreme 1 | The Ring | built | space station | steel walls, no run-off |
-| **Extreme 2** | **Sakura Pass** | **planned** | golden-hour sunset | Japanese mountain road, cherry blossoms, tunnels |
-
-The three new maps give every time of day a slot: night (Lot, City), dawn (Harbor), morning (Heights), day (Red Rock, Circuit), sunset (Valley, Sakura), plus space (Ring). The two "weather" looks not used yet are sea fog (Harbor) and rain (City).
-
----
-
-## Easy 2 — Harbor Yard
-
-- **Concept:** a working container port at first light. Sea fog burns off as the sun comes up behind the gantry cranes. Long, wide lanes run between container stacks two to five high, in faded shipping-line colors, with no real brand names.
-- **Layout:** a loop through the stacking yard. It has 90° corners at stack ends, a long quay-side straight along the water under the cranes, a wide roundabout around a crane base, and an S through a reefer row. The roads are much wider than on any other map (about 2× Valley), and there are big run-off aprons, so it's the place to learn linking.
-- **Atmosphere:**
-  - low sun shafts through the cranes, sodium lamps still on and fading out;
-  - gulls, distant ship horns, a beeping straddle carrier;
-  - puddles from the night's rain, steam from a ship's stack.
-- **Models to find:**
-  - shipping containers (20 ft and 40 ft, several colors, doors open or closed);
-  - a ship-to-shore gantry crane, a rubber-tyred gantry, a straddle carrier or reach stacker;
-  - a container ship hull at the quay, mooring bollards;
-  - light masts, jersey barriers, pallets and drums.
-- **Art:** a dawn sky panorama with fog over the water, a loading-screen image, a backdrop of the far harbor with a city skyline.
-
-## Hard 2 — Night City
-
-- **Concept:** the arcade-cabinet city at night. It's inspired by downtown Los Angeles' street-takeover scene, with the city fictionalized and no real brands:
-  - a long arched concrete river viaduct with its lights;
-  - a freeway interchange with ramps that spiral down;
-  - palm-lined boulevards and a tunnel under the towers;
-  - glass towers with lit windows, rain-slick asphalt mirroring all of it.
-- **Other cities considered:**
-  - **Hong Kong:** neon signs, steep and tight. It reads as Asia again next to Sakura.
-  - **Miami:** pastel art deco and palms. Lovely, but less "night drift scene".
-  - **Dubai:** huge boulevards. Less character.
-
-  Los Angeles gives the most variety: bridge, freeway, downtown grid and tunnel.
-- **Layout:**
-  - right-angle downtown intersections, which make good 90° drift corners;
-  - a sweeping freeway on-ramp spiral (the signature "hard" moment);
-  - the viaduct straight with its arches;
-  - a dark tunnel with orange lights;
-  - concrete barriers and curbs everywhere, so it's hard but fair.
-- **Atmosphere:**
-  - wet reflections and light rain;
-  - traffic lights cycling, steam from manholes;
-  - police-light flicker far off in the distance (no police chase);
-  - helicopter spotlight sweeping overhead;
-  - bass from a parked car, a crowd lining one section.
-- **Models to find:**
-  - modern downtown towers and mid-rise buildings, a freeway overpass or ramp kit;
-  - streetlights and traffic lights, palm trees, a concrete arch bridge;
-  - jersey barriers, parked cars, a bus shelter, fencing;
-  - a crowd or spectator cards, a parking garage.
-- **Art:** a night sky with city glow and clouds, a loading-screen image, a skyline backdrop.
-
-## Extreme 2 — Sakura Pass
-
-- **Concept:** a cinematic Japanese mountain road at golden hour, cut into the side of a steep forested mountain above a valley that opens to the sea. Cherry trees in full bloom, petals blowing across the road, cut-stone retaining walls, guardrails, tunnels drilled through the ridges, a vermilion shrine gate (torii) on one switchback, stone lanterns, and a sunset that turns everything pink and gold.
-- **Layout:**
-  - a long downhill run with back-to-back hairpins down the cliff face;
-  - two tunnels, one curving inside, with an exit into blinding sunset;
-  - a fast sweeping section along a ridge, a bridge across a gorge;
-  - narrow but fair, with tight corners widened like the Heights hairpins.
-- **Atmosphere:**
-  - low sun and long shadows, volumetric light through the trees;
-  - drifting petals, mist in the valley below;
-  - cicadas fading, a temple bell far off, tunnel lights strobing past;
-  - the sea glinting at the bottom.
-- **Models to find:**
-  - cherry blossom trees (several sizes, full bloom), Japanese cedar and pine;
-  - a torii gate, stone lanterns, a small shrine;
-  - a tunnel portal kit, a concrete or stone retaining wall, a steel guardrail;
-  - a Japanese road sign set (no brands), vending machines, a power-line pole kit, a small arched bridge.
-- **Art:** a sunset sky panorama over sea and mountains, a loading-screen image, a mountain-range backdrop.
+| Practice | The Lot | built | night, wet | neon parking lot, cones |
+| Practice | **Airfield** | idea | golden hour | an open runway and taxiways, as big as you like |
+| Easy | Skyreach Valley | built | autumn sunset | wide river sweepers |
+| Easy | **Harbor Yard** | planned | dawn, sea fog | very wide lanes between container stacks |
+| Medium | The Heights | built | alpine morning, snow | real hairpins |
+| Medium | **(new: see the options below)** | idea | | |
+| Hard | Red Rock | built | desert day | switchbacks, slot canyons |
+| Hard | **Night City** | planned | midnight, rain | an underground street-drift scene, hyper-real |
+| Extreme | The Ring, **redesigned** | rework | space | an open deck in orbit, Earth below |
+| Extreme | **Sakura Pass** | planned | cinematic sunset | a long descent down a Japanese mountain |
+| Circuit | Skyreach Circuit | built | summer day | the medium-feel circuit |
+| Circuit | **(new: see the options below)** | idea | | the harder circuit |
 
 ---
 
-## Build order and prep (nothing is built yet)
+## Circuit format: options for "time matters more"
 
-1. **Harbor Yard first.** It's the simplest geometry (straight lanes, big corners), it reuses the Lot's night tech in daylight, and it proves the new scenery pipeline for kits of large instanced props (containers).
-2. **Night City second.** It needs the most new tech: rain on glass and road, lit windows, the freeway ramp geometry.
-3. **Sakura Pass last.** It's the showpiece and needs the most art polish: petals, blossom shading, tunnels.
+1. **Time Attack with drift credit** (recommended):
+   - three laps;
+   - your result is total time minus a drift credit, for example 0.5 s off for every 1,000 drift points;
+   - fast clean laps and big drifts both pay, and the leaderboard sorts by the final time.
+2. **Drift zones:** each lap has three marked zones where drifting scores. Everywhere else is pure lap time. The result is lap time, with a bonus for zone scores.
+3. **Ghost race:** you race a ghost of your own best lap, or of the leaderboard leader's, over three laps. The result is pure time, and drifting only scores style points shown beside it.
+
+The extras that make circuits feel different:
+- a sector timing board (green or purple splits);
+- a live delta to your best lap;
+- a lights-out standing start.
+
+## Night City (Hard 2): direction
+
+- A fictionalized downtown Los Angeles after midnight, inspired by the underground street-takeover scene, with no real brands.
+- The set pieces:
+  - a long arched river viaduct;
+  - freeway spiral ramps;
+  - palm-lined boulevards;
+  - a tunnel under the towers;
+  - one intersection ringed by a crowd, with phone flashlights and car headlights pointed in.
+- Rain-slick asphalt mirroring the towers' lit windows, steam from manholes, a helicopter spotlight overhead.
+- The aim is hyper-real: wet reflections, light rain on the camera and headlight bloom are the core of the look.
+
+## Sakura Pass (Extreme 2): direction
+
+- A long descent down the side of a Japanese mountain at golden hour, the longest map in the game.
+- The road is cut into the cliff above a valley that opens to the sea.
+- Cherry blossoms in full bloom, with petals blowing across the road.
+- Back-to-back hairpins with stone retaining walls and guardrails.
+- Two tunnels, one curving, with an exit straight into the sunset; a bridge across a gorge.
+- A shrine gate on one switchback, stone lanterns, and mist in the valley below.
+
+## The Ring redesign (Extreme 1)
+
+- **Done now:** the road is wider (about 15 m instead of 12, more in the hairpins), and the tightest corners are opened up (the Airlock hairpin went from a 15 m radius to 24 m, the chicanes from 28 m to 36 m).
+- **Next, with new art:**
+  - turn it from a station corridor into an open deck in orbit: lower walls where it's safe, glass barriers, the Earth filling the sky below, the sun rising over its edge mid-lap;
+  - normal asphalt instead of the diamond-plate deck;
+  - long sweeping corners over open space.
+
+---
+
+## Medium 2: options (what the game is missing)
+
+What we have:
+- autumn forest (Valley), alpine snow (Heights), desert (Red Rock);
+- space (Ring), a summer circuit, a parking lot;
+- planned: harbor, city at night, Japanese mountain.
+
+What's missing:
+- the sea in daylight;
+- a green rainforest or wet forest;
+- open countryside;
+- a tropical setting;
+- overcast or rainy daytime weather.
+
+1. **Coastal Cliffs:** a California-style coast road in bright midday sun. The road hangs on cliffs above a deep blue sea, with a lighthouse, a sea arch, crashing surf, wind-bent cypress trees and sweeping fast corners. It's the one map that's all blue and gold, and the bright contrast to Night City. **(top pick)**
+2. **Rainforest Run:** a Pacific Northwest or New Zealand-style forest road in steady rain. Giant ferns and moss, waterfalls beside the road, mist, wet black asphalt and dim green light. It's moody and very different from Valley's autumn colors.
+3. **Countryside Vineyard:** a Tuscany-style road through rolling hills, cypress rows, vineyards, stone farmhouses and a hilltop village, in a warm late afternoon. Calm and pretty, with flowing medium-speed corners.
+4. **Tropical Island:** a road around a volcanic island, with palms, black-sand beaches, turquoise lagoons and jungle switchbacks. Strong color, though some of it may read as "resort" more than "drift".
+
+## Practice 2: options
+
+1. **Airfield:** an abandoned airfield at golden hour. A long runway, taxiways and an apron by the hangars, with cone layouts you can switch between. It's the biggest open space in the game, so it's good for learning long, fast drifts.
+2. **Skidpad:** a car-maker's test ground with a wet circle, a dry circle, a slalom and a handling loop. A real training layout.
+3. **Ice Lake:** a frozen lake under an aurora, with plowed lanes on the ice. That would break the "normal asphalt" rule, so it's listed only to be ruled out.
+
+## Circuit 2 (the harder one): options
+
+1. **Harbor Street Circuit at night:** a Monaco or Singapore-style street circuit under floodlights through a waterfront city: tight barriers, a tunnel, a hairpin, yachts in the marina. **(top pick: a night circuit contrasts with the daytime Skyreach Circuit.)**
+2. **Mountain Circuit:** a long, fast, hilly European-style circuit, like the Nürburgring Nordschleife or Spa, through forest, with blind crests and elevation changes. It's hard because of speed and length.
+3. **Desert Night Circuit:** a floodlit circuit in the dunes at dusk. Spectacular lighting, but a desert repeats Red Rock.
+
+---
+
+## Build order (nothing new is built yet)
+
+1. Harbor Yard
+2. Night City
+3. Sakura Pass
+4. The Ring redesign
+5. Medium 2
+6. Circuit 2 and the circuit format
+7. Practice 2
 
 For each map, before building:
-
-- **3D models:** you download them, as before (the list is under each map).
-- **Generated art:** three images per map (sky panorama, loading-screen image, backdrop). I'll write the prompt sheet for these when we start each map.
-- **Audio beds:**
-  - Harbor: sea, gulls, horns.
-  - City: rain, traffic hum, crowd.
-  - Sakura: wind in the trees, cicadas, a bell.
+- **3D models:** you download them.
+- **Generated art:** I write the prompt sheet for its three images (sky panorama, loading-screen image, backdrop).
+- **Audio:** the ambience recordings are listed with the map.
 - **Leaderboard:** each map gets its own board automatically.
