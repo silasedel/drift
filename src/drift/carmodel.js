@@ -14,6 +14,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { CarFX } from './carfx.js';
 
 const WHEEL_IDS = ['FL', 'FR', 'RL', 'RR'];
+const parked = [];   // [roster] per-instance materials of cars swapped out in the garage (programs kept linked)
 let CARS_BASE = './drift/cars/';
 /** Where manifest.json and the car folders live (default './drift/cars/', relative to the page). */
 export function setCarsBase(url) { CARS_BASE = url.endsWith('/') ? url : url + '/'; manifestP = null; }
@@ -606,7 +607,8 @@ function instantiate(src, entry, paint) {
     paintMaterials: paintMats, lightMaterials: { head: lampHead, tail: lampTail, redGlass, amberGlass }, glowSprites: glow,
     get paint() { return state.paint; }, get finish() { return state.finish; }, fx, lampSpots: spots, get lights() { return { head: state.head, brake: state.brake, reverse: state.reverse }; },
     setPaint, setLights, setLampDamage, lampDamage,
-    dispose() { if (!root.userData.gone) { root.userData.gone = true; src.live = Math.max(0, (src.live || 1) - 1); } root.removeFromParent(); for (const m of own) m.dispose(); },   // geometry / textures stay cached with the GLB
+    dispose(o) { if (!root.userData.gone) { root.userData.gone = true; src.live = Math.max(0, (src.live || 1) - 1); } root.removeFromParent();
+      if (o && o.keepPrograms) { parked.push(...own); while (parked.length > 600) parked.shift().dispose(); } else for (const m of own) m.dispose(); },   // geometry / textures stay cached with the GLB; [roster] keepPrograms: the garage parks the materials so their shader programs stay linked for the next visit
   };
 }
 
@@ -652,7 +654,7 @@ export function preloadCar(id, ctx = {}) {
       if (ctx.envMap && m.isMeshStandardMaterial && !m.envMap) { m.envMap = ctx.envMap; }
       for (const k of ['map', 'normalMap', 'emissiveMap', 'roughnessMap', 'metalnessMap', 'alphaMap']) if (m[k] && m[k].image) tex.add(m[k]);
     }
-    let n = 0; for (const t of tex) { try { r.initTexture(t); } catch { /* not ready: the first frame uploads it */ } if (++n % 3 === 0) await idle(); }
+    for (const t of tex) { try { r.initTexture(t); } catch { /* not ready: the first frame uploads it */ } await idle(); }   // [roster] one texture per idle slice (29 cars: keep every slice short)
     if (ctx.camera && r.compileAsync) {
       // the game draws the car into an HDR target (no tone mapping, linear output) with shadows on every mesh: compile exactly that variant
       const hidden = [];
@@ -668,8 +670,8 @@ export function preloadCar(id, ctx = {}) {
       const meshes = []; inst.root.traverse((o) => { if (o.isMesh) meshes.push([o, o.visible, o.frustumCulled]); });
       for (const [o] of meshes) o.visible = false;
       ws.add(inst.root);
-      for (let i = 0; i < meshes.length; i += 4) {
-        const batch = meshes.slice(i, i + 4); for (const [o] of batch) { o.visible = true; o.frustumCulled = false; }
+      for (let i = 0; i < meshes.length; i += 2) {   // [roster] two meshes per idle slice
+        const batch = meshes.slice(i, i + 2); for (const [o] of batch) { o.visible = true; o.frustumCulled = false; }
         const prev = r.getRenderTarget(), auto = r.shadowMap.autoUpdate; r.shadowMap.autoUpdate = false;
         try { r.setRenderTarget(rt); r.render(ws, ctx.camera); } catch (e) { /* the real first frame uploads what is left */ }
         r.setRenderTarget(prev); r.shadowMap.autoUpdate = auto;

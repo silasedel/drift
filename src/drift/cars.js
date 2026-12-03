@@ -214,16 +214,18 @@ export function measured(S) { const k = S.id || S; if (!memo.has(k)) memo.set(k,
 // car slots in without moving the others.
 // [lead] garage ratings as set by the designer (0-10), shown as-is; the measured numbers stay in .real / .measured
 export const STATS = {
-  // [roster] speed, acceleration, control, drift, braking: from the real top speed and 0-100 and each car's character (Dec 3)
-  ae86: [3.0, 2.5, 7.0, 8.0, 4.0], s13: [4.6, 4.6, 8.0, 9.4, 5.0], e30: [4.6, 4.5, 8.6, 8.0, 5.5], fc3s: [4.6, 4.8, 7.8, 8.6, 5.2],
-  gr86: [4.2, 5.2, 8.0, 8.8, 6.0], brz: [4.2, 5.2, 8.6, 8.2, 7.0], s14: [4.8, 5.4, 8.4, 9.3, 5.2], missile: [5.0, 5.9, 8.6, 9.8, 6.0],
-  z33: [5.2, 5.9, 8.6, 8.4, 6.5], spindle: [5.6, 6.6, 7.6, 9.0, 7.0], kaiju: [5.5, 6.8, 7.2, 8.0, 7.0], ronin: [6.0, 6.9, 9.0, 5.5, 7.6],
-  brawler: [6.5, 7.6, 7.0, 8.6, 7.8], rival: [7.1, 7.6, 9.0, 8.6, 8.5], sturm: [7.5, 9.0, 9.9, 5.8, 9.9], veloce: [9.3, 8.9, 7.3, 4.6, 8.1],
-  tempesta: [9.1, 9.6, 9.3, 3.2, 9.5], skoll: [10.0, 10.0, 9.7, 4.2, 9.8],
-  // [b2] second batch, same scales (speed from the real top speed, acceleration from the real 0-100, the rest from character)
-  laurel: [3.8, 3.8, 8.4, 8.6, 4.5], altezza: [4.6, 4.0, 8.4, 7.6, 5.6], s14rb: [4.8, 5.4, 8.6, 9.2, 5.4], s2000: [5.0, 5.6, 6.8, 8.2, 6.6],
-  r32: [5.4, 6.1, 8.8, 6.0, 6.6], r33: [5.4, 6.4, 9.0, 5.6, 6.8], a90: [5.4, 7.7, 7.6, 8.8, 7.6], rtr: [5.4, 7.2, 7.2, 9.0, 7.0],
-  c6: [8.6, 8.6, 6.8, 8.4, 8.4], r35: [8.0, 9.4, 9.4, 5.0, 8.8], tesla: [8.3, 10.0, 7.4, 6.8, 7.2],
+  // [roster] speed, acceleration, control, drift, braking (1-10, the full range, deliberately exaggerated so each car reads
+  // differently): from the real top speed, 0-100, braking, grip, power-to-weight and drivetrain, and each car's reputation
+  // (reviews and the drift scene). AWD cars rate low on drift (they are harder to slide in the game too); the F40 has no
+  // ABS and a snappy chassis; the old low-power cars are slow but the best to learn drifting in. Overall = the average.
+  ae86: [1.5, 1.5, 8.5, 9.5, 4.0], s13: [4.0, 4.0, 7.0, 9.5, 4.5], laurel: [3.5, 3.0, 6.0, 8.5, 3.5], e30: [3.5, 3.0, 9.0, 7.5, 5.0],
+  fc3s: [4.0, 4.0, 7.5, 8.5, 4.5], altezza: [3.5, 3.5, 8.0, 7.0, 5.5], gr86: [4.0, 4.5, 8.5, 9.0, 6.5], brz: [4.0, 4.5, 9.0, 8.0, 7.5],
+  s14: [4.5, 5.0, 7.5, 9.5, 5.0], s14rb: [4.5, 5.0, 7.0, 9.5, 5.0], missile: [5.0, 5.5, 8.0, 10.0, 5.5], s2000: [5.0, 5.0, 6.0, 7.5, 6.5],
+  z33: [5.0, 5.5, 7.0, 8.0, 6.0], spindle: [5.5, 6.0, 6.5, 9.0, 6.5], kaiju: [6.0, 6.5, 6.5, 8.0, 6.5], r32: [5.5, 6.0, 8.5, 4.0, 6.0],
+  r33: [6.0, 6.0, 8.5, 3.5, 6.0], ronin: [6.0, 6.5, 9.0, 4.0, 7.0], a90: [6.5, 7.5, 7.0, 8.0, 7.5], brawler: [6.5, 7.5, 5.5, 9.0, 6.5],
+  rtr: [6.0, 7.0, 5.5, 9.5, 5.5], rival: [7.0, 7.5, 8.5, 7.0, 8.0], sturm: [7.5, 8.5, 9.5, 4.0, 9.5], veloce: [8.5, 8.0, 3.5, 6.0, 3.0],
+  c6: [8.5, 8.5, 5.0, 7.5, 7.5], r35: [8.0, 9.5, 9.0, 2.5, 8.5], tesla: [7.0, 10.0, 8.0, 1.5, 7.5], tempesta: [9.0, 9.5, 8.5, 3.0, 9.0],
+  skoll: [10.0, 10.0, 7.5, 3.5, 9.5],
 };
 export function ratings(S) {
   const M = measured(S), r1 = (x) => Math.round(x * 10) / 10;

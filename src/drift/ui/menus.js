@@ -33,10 +33,9 @@ const DIFF_TEXT = {
   EXTREME: 'Steel on both sides and no runoff. One mistake and the whole chain is gone.',
   CIRCUIT: 'A closed race track: curbs, run-off and no finish line. Lap it as long as you like.',
 };
-// [cargrid] car classes: tab order and the one-line description over each group (new classes sort last, no text)
+// [cargrid] car classes: tab order (new classes sort last)
 const CLASS_ORDER = ['street', 'sports', 'drift', 'tuner', 'muscle', 'super', 'hyper', 'ev', 'classic'];
-const CLASS_TEXT = { street: 'Affordable classics and modern coupes: light, honest, made to learn on', sports: 'Turbo legends, race cars and track weapons',
-  drift: 'Built for angle', tuner: 'Modified street cars', muscle: 'Big V8s and long slides', super: 'Mid-engined exotics', hyper: 'The fastest there is', ev: 'Instant torque, no gears', classic: 'Old-school machines' };
+const CLASS_TEXT = {};   // [roster] plain class names only (no flavour lines)
 const GRID_ICON = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="7.5" height="7.5"/><rect x="13.5" y="3" width="7.5" height="7.5"/><rect x="3" y="13.5" width="7.5" height="7.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5"/></svg>';
 const LOCK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><rect x="5" y="11" width="14" height="10" rx="1.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
 const CAR_BASE = (import.meta.env && import.meta.env.BASE_URL ? import.meta.env.BASE_URL : './') + 'drift/cars/';
@@ -686,26 +685,28 @@ export class Menus {
   }
   /** the "car nerd" sheet: power / torque with rpm, weight and balance, engine, drivetrain, gearbox, sprint, top speed, years, fact */
   specsHtml(c) {
-    const sp = c.spec || {}, inf = c.info || {}, r = c.real || {}, mph = this.mph(), f = this.figs(c);
-    const rpm = (v) => (v ? ` <small>@ ${esc(String(v).replace(/\B(?=(\d{3})+(?!\d))/g, ','))} RPM</small>` : '');
-    const nm = sp.torqueNm || r.nm, tq = nm ? (mph ? `${num(nm * 0.737562)} <u>LB-FT</u>` : `${num(nm)} <u>NM</u>`) : '–';
-    const wf = sp.weightFront ? ` <small>${Math.round(sp.weightFront * 100)} / ${100 - Math.round(sp.weightFront * 100)}</small>` : '';
-    const lay = { FR: 'Front-engine', MR: 'Mid-engine', RR: 'Rear-engine' }[c.layout] || '';
-    const dt = c.drivetrain === 'AWD' ? `${lay ? lay + ', ' : ''}all-wheel drive` : `${lay ? lay + ', ' : ''}rear-wheel drive`;
-    const [top, tu] = this.speed(r.topKmh);
+    // [roster] only the figures that are not already under the name (power, weight and the sprint stay there)
+    const sp = c.spec || {}, inf = c.info || {}, r = c.real || {}, mph = this.mph();
+    const rpm = (v) => (v ? `${esc(String(v).replace(/\B(?=(\d{3})+(?!\d))/g, ','))} <u>RPM</u>` : '');
+    const nm = sp.torqueNm || r.nm, tq = nm ? (mph ? `${num(nm * 0.737562)} <u>LB-FT</u>` : `${num(nm)} <u>NM</u>`) : '';
+    const ev = String(sp.engine || '').toLowerCase() === 'electric';
+    const wf = sp.weightFront ? `${Math.round(sp.weightFront * 100)} / ${100 - Math.round(sp.weightFront * 100)} <u>F / R</u>` : '';
+    const lay = ev ? (/three|tri/i.test(inf.engine || '') ? 'Tri-motor electric' : /two|dual/i.test(inf.engine || '') ? 'Dual-motor electric' : 'Electric') : ({ FR: 'Front-engine', MR: 'Mid-engine', RR: 'Rear-engine' }[c.layout] || '');
+    const dt = `${lay ? lay + ', ' : ''}${c.drivetrain === 'AWD' ? 'all-wheel drive' : 'rear-wheel drive'}`;
+    const [top, tu] = this.speed(r.topKmh || sp.topKmh);
     const row = (k, v) => (v ? `<div class="fs-row"><span>${k}</span><b>${v}</b></div>` : '');
     return `<div class="fs-grid">
-      ${row('POWER', `${f.hp} <u>HP</u>${rpm(inf.powerRpm)}`)}
-      ${row('TORQUE', `${tq}${rpm(inf.torqueRpm)}`)}
-      ${row('WEIGHT', `${f.wt} <u>${f.wu}</u>${wf}`)}
+      ${row('TORQUE', tq + (inf.torqueRpm ? ` <small>@ ${rpm(inf.torqueRpm)}</small>` : ''))}
+      ${row('PEAK POWER', ev ? '' : rpm(inf.powerRpm))}
+      ${row('BALANCE', wf)}
       ${row('ENGINE', inf.engine ? `<i>${esc(inf.engine)}</i>` : '')}
       ${row('DRIVETRAIN', `<i>${esc(dt)}</i>`)}
       ${row('GEARBOX', `<i>${esc(inf.gearbox || (c.gears ? c.gears + '-speed' : ''))}</i>`)}
-      ${row(f.zl, `${f.z} <u>S</u>`)}
-      ${row('TOP SPEED', `${num(top)} <u>${tu}</u>`)}
+      ${row('TOP SPEED', top ? `${num(top)} <u>${tu}</u>` : '')}
       ${row('YEARS', inf.years ? `<i>${esc(inf.years)}</i>` : '')}
     </div>${inf.fact ? `<div class="fs-fact">${esc(inf.fact)}</div>` : ''}`;
   }
+
 
   // ---------------------------------------------------------------- [cargrid] car select: every car as a card, by class
   // Opened from the garage (ALL CARS / G / gamepad X). Tabs come from the classes in the manifest (known ones first,
@@ -729,16 +730,14 @@ export class Menus {
       t.dataset.k = k; return t;
     });
     for (const k of classes) {
-      heads[k] = h('div', 'cg-sec', grid, `<b>${esc(k.toUpperCase())}</b><span>${esc(CLASS_TEXT[k] || '')}</span><i></i>`);
+      heads[k] = h('div', 'cg-sec', grid, `<b>${esc(k.toUpperCase())}</b><i></i>`);
       for (const c of cars.filter((x) => String(x.class || 'other').toLowerCase() === k)) {
-        const f = this.figs(c), sel = c.id === g.save.car, locked = !!c.locked;
+        const sel = c.id === g.save.car, locked = !!c.locked;
         const card = h('button', 'cg-card' + (sel ? ' sel' : '') + (locked ? ' locked' : ''), grid, `
           <div class="cg-thumb"><img alt="" draggable="false" decoding="async"><div class="cg-load"></div>${sel ? '<span class="cg-cur">SELECTED</span>' : ''}
             <span class="cg-lock">${LOCK_ICON}${c.price ? `<b>$${num(c.price)}</b>` : ''}</span></div>
           <div class="cg-in">
-            <div class="cg-meta"><span>${esc(String(c.class || '').toUpperCase())}</span><i></i><span>${esc(c.drivetrain || '')}</span></div>
             <div class="cg-name">${esc(c.name)}</div>
-            <div class="cg-figs"><div><b>${f.hp}</b><span>HP</span></div><div><b>${f.wt}</b><span>${f.wu}</span></div><div><b>${f.z}</b><span>${this.mph() ? '0–60 S' : '0–100 S'}</span></div></div>
           </div>`);
         card.dataset.nav = ''; card.dataset.k = k; card._car = c;
         if (sel) card.dataset.autofocus = '';

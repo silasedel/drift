@@ -232,10 +232,16 @@ export class Game {
   async loadCarModel(id) {
     const car = this.carOf(id), token = (this._carTok = (this._carTok || 0) + 1);
     let model = null;
+    // [roster] in the garage the car on the turntable is swapped only once its GLB is parsed, uploaded and compiled for the
+    // garage's lights (in idle slices, the old car stays on show meanwhile): an unwarmed car used to stall one frame 0.3-1.3 s
+    if (this.garageOn && this.mCar && this.mCar.preloadCar && car !== FALLBACK_CAR) { const ctx = this.warmCtx(); ctx.sceneKey = 'garage'; try { await this.mCar.preloadCar(id, ctx); } catch (e) { /* the swap still works, with a hitch */ } if (token !== this._carTok) return; }
     if (this.mCar && car !== FALLBACK_CAR) { try { model = await this.mCar.loadCar(id, { paint: this.save.paint ?? undefined }); } catch (e) { console.warn('[drift] car model failed', e); } }
     if (token !== this._carTok) { model && model.dispose && model.dispose(); return; }
     if (!model) model = this.protoModel(car);
-    if (this.model) { this.scene.remove(this.model.root); this.model.dispose && this.model.dispose(); }
+    // [roster] garage: the old car stays on the turntable until the new one's shader variants (paint, lamps, damage, probe
+    // wrapping: only known once it is set up below) are compiled off the frame; its programs are kept for the next visit
+    const swapG = this.garageOn && this.garage && this.renderer.gl.compileAsync && model.entry ? this.model : null;
+    if (this.model && !swapG) { this.scene.remove(this.model.root); this.model.dispose && this.model.dispose(); }
     this.model = model; this.scene.add(model.root);
     model.root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
     this.veh.setSpec(car._spec);
@@ -251,6 +257,13 @@ export class Game {
     if (this.mCar && this.mCar.CarDamage && model.entry) { try { this.damage = new this.mCar.CarDamage(model); this.beams = new this.mCar.CarBeams(model); } catch (e) { console.warn('[dmg] off', e); } }   // [dmg] cosmetic damage, [beams] light shafts
     this.syncCar(0);
     this.reflect.setCar(model);                                                   // [render]
+    if (swapG) {
+      const r = this.renderer.gl, G = this.garage.scene, lay = [];
+      model.root.traverse((o) => { lay.push([o, o.layers.mask]); o.layers.set(31); });   // in the scene (lights, probe) but not drawn yet
+      try { if (model.root.parent !== G) G.add(model.root); await r.compileAsync(model.root, this.camera, G); } catch (e) { /* shown anyway */ }
+      for (const [o, m] of lay) o.layers.mask = m;
+      if (swapG !== this.model) { swapG.root.removeFromParent(); swapG.dispose && swapG.dispose({ keepPrograms: true }); }
+    }
   }
   protoModel(car) {
     const d = car.dims, root = new THREE.Group(), body = new THREE.Group(); root.add(body);

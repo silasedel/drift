@@ -635,7 +635,7 @@
      "finish": "pearl"
     }
    ],
-   "plate": "3HLR516",
+   "plate": "2TDG439",
    "info": {
     "engine": "2.0 L turbo inline-6 (RB20DET)",
     "gearbox": "5-speed manual",
@@ -1097,8 +1097,8 @@
     "front": null,
     "rear": [
      0,
-     0.5,
-     2.17,
+     0.675,
+     2.058,
      0
     ]
    },
@@ -1294,7 +1294,7 @@
      "finish": "metallic"
     }
    ],
-   "plate": "7FAB233",
+   "plate": "9XAJ607",
    "info": {
     "engine": "2.0 L inline-4 (3S-GE \"Beams\", VVT-i)",
     "gearbox": "6-speed manual",
@@ -1324,9 +1324,9 @@
     ],
     "rear": [
      0,
-     0.48,
-     2.332,
-     -0.035
+     0.635,
+     2.216,
+     0
     ]
    }
   },
@@ -2174,7 +2174,7 @@
      "finish": "pearl"
     }
    ],
-   "plate": "5SRB914",
+   "plate": "9DCK853",
    "info": {
     "engine": "2.0 L turbo inline-4 (SR20DET)",
     "gearbox": "5-speed manual",
@@ -2204,9 +2204,9 @@
     ],
     "rear": [
      0,
-     0.5,
-     2.296,
-     -0.037
+     0.36,
+     2.27,
+     0
     ]
    }
   },
@@ -2635,7 +2635,7 @@
      "finish": "pearl"
     }
    ],
-   "plate": "8HSN220",
+   "plate": "6XJX108",
    "info": {
     "engine": "2.0 L inline-4 (F20C, VTEC)",
     "gearbox": "6-speed manual",
@@ -2881,9 +2881,9 @@
     ],
     "rear": [
      0,
-     0.46,
-     2.182,
-     -0.065
+     0.655,
+     2.115,
+     -0.05
     ]
    },
    "info": {
@@ -3520,7 +3520,7 @@
      "finish": "pearl"
     }
    ],
-   "plate": "4BNR326",
+   "plate": "2SSN953",
    "info": {
     "engine": "2.6 L twin-turbo inline-6 (RB26DETT)",
     "gearbox": "5-speed manual",
@@ -3751,7 +3751,7 @@
      "finish": "solid"
     }
    ],
-   "plate": "6BCN339",
+   "plate": "8XSP425",
    "info": {
     "engine": "2.6 L twin-turbo inline-6 (RB26DETT)",
     "gearbox": "5-speed manual",
@@ -4205,7 +4205,7 @@
      "finish": "solid"
     }
    ],
-   "plate": "8GRS305",
+   "plate": "7ZDC578",
    "info": {
     "engine": "3.0 L turbo inline-6 (B58)",
     "gearbox": "8-speed automatic (ZF)",
@@ -4660,7 +4660,7 @@
      "finish": "metallic"
     }
    ],
-   "plate": "7RTR150",
+   "plate": "5YCC604",
    "info": {
     "engine": "5.0 L V8 (Coyote)",
     "gearbox": "6-speed manual",
@@ -4690,9 +4690,9 @@
     ],
     "rear": [
      0,
-     0.34,
-     2.45,
-     0.039
+     0.605,
+     2.425,
+     0
     ]
    }
   },
@@ -5533,7 +5533,7 @@
      "finish": "candy"
     }
    ],
-   "plate": "6ZRA638",
+   "plate": "2YPS468",
    "info": {
     "engine": "6.2 L supercharged V8 (LS9)",
     "gearbox": "6-speed manual",
@@ -5782,7 +5782,7 @@
      "finish": "metallic"
     }
    ],
-   "plate": "9LBW035",
+   "plate": "8JVV658",
    "info": {
     "engine": "3.8 L twin-turbo V6 (VR38DETT)",
     "gearbox": "6-speed dual-clutch transaxle",
@@ -5991,7 +5991,7 @@
      "finish": "metallic"
     }
    ],
-   "plate": "8PLD021",
+   "plate": "9CJW373",
    "info": {
     "engine": "Three electric motors (1 front, 2 rear)",
     "gearbox": "Single-speed reduction (7.56:1)",
@@ -6015,15 +6015,15 @@
    "plates": {
     "front": [
      0,
-     0.56,
-     -2.409,
-     0.012
+     0.45,
+     -2.418,
+     0
     ],
     "rear": [
      0,
-     0.54,
-     2.575,
-     -0.006
+     0.7,
+     2.51,
+     -0.4
     ]
    }
   },

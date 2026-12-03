@@ -9,6 +9,7 @@
 // vehicle = src/drift/vehicle.js state (pitch, roll, spin[], Fz[], brake, speed, surf[], gear, steer, throttle).
 // ctx.wy = world height of the road under each wheel (FL, FR, RL, RR) or null; ctx.map = map id (dust color).
 import * as THREE from 'three';
+import { dressDriver } from './driver.js';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
@@ -157,6 +158,7 @@ export class CarFX {
     // driver
     if (this.entry.driver && opts.driver !== false) {
       this.driver = buildDriver(this.entry.driver); model.body.add(this.driver);
+      this.driver.traverse((o) => { if (o.isMesh) o.userData.standIn = true; }); dressDriver(this.driver, this.entry.driver, this.id);   // [roster] the human driver replaces the stand-in once loaded
       for (const m of this.driver.userData.mats) this.own.push(m);
       this.driver.traverse((o) => { if (o.isMesh) { this.geos.push(o.geometry); o.raycast = () => {}; o.userData.noShadow = true; } });
     }

@@ -1,7 +1,7 @@
 # plates.py <project_root> [ids...]: render the license plate texture of every car in the manifest
 #   -> public/drift/cars/<id>/plate.jpg (1024 x 512, a 12 x 6 in / 2:1 plate: the game's plate quad is 0.31 x 0.155 m)
-# A realistic plate: reflective white sheeting with a faint pattern, a dark header band carrying the DRIFT WORLD logo
-# (public/drift/art/logo.png), the car's plate number (manifest `plate`, 7 characters) stamped and embossed, a
+# A realistic plate: plain reflective white sheeting with a faint pattern, the DRIFT WORLD logo (public/drift/art/logo.png,
+# lettering in plate navy) centred along the top, the car's plate number (manifest `plate`, 7 characters) stamped and embossed, a
 # registration sticker, four mounting bolts, rolled edges and a little road grime. Same image front and rear.
 # Run with python3 -P (this folder has an inspect.py that shadows the stdlib module).
 import json, os, sys, hashlib, random
@@ -46,8 +46,6 @@ def plate(number, seed):
     pat = 0.012 * np.sin((xx + yy * 0.6) / 9.0) * np.sin((xx * 0.4 - yy) / 13.0)      # retro-reflective bead pattern
     base[:] = sheet + pat[..., None]
     # header band
-    band = (yy > 40) & (yy < 128) & (xx > 40) & (xx < W - 40)
-    base[band] = np.array([0.07, 0.11, 0.2])
     # characters: dark navy ink on the raised strokes
     ink = np.zeros((H, W), np.float32); ink[y0:y0 + ta.shape[0], x0:x0 + ta.shape[1]] = ta
     ink = blur(ink, 0.8)
@@ -61,8 +59,12 @@ def plate(number, seed):
     img = np.clip(base * shade[..., None], 0, 1)
     out = Image.fromarray((img * 255).astype(np.uint8), 'RGB')
     # logo in the header band
-    lg = logo.copy(); k = min(560 / lg.width, 70 / lg.height); lg = lg.resize((int(lg.width * k), int(lg.height * k)), Image.LANCZOS)
-    out.paste(lg, ((W - lg.width) // 2, 84 - lg.height // 2), lg)
+    lg = logo.copy(); k = min(520 / lg.width, 66 / lg.height); lg = lg.resize((int(lg.width * k), int(lg.height * k)), Image.LANCZOS)
+    la = np.asarray(lg).astype(np.float32); rgb = la[..., :3]; mx = rgb.max(-1); mn = rgb.min(-1); sat = (mx - mn) / np.maximum(mx, 1)
+    grey = sat < 0.25                                   # the white lettering and the grey smoke -> plate navy (the red stripe stays red)
+    rgb[grey] = np.array([24, 34, 64], np.float32) * (0.75 + 0.25 * (255 - mx[grey, None]) / 255)
+    lg = Image.fromarray(np.concatenate([rgb, la[..., 3:]], -1).clip(0, 255).astype(np.uint8), 'RGBA')
+    out.paste(lg, ((W - lg.width) // 2, 92 - lg.height // 2), lg)
     dr = ImageDraw.Draw(out)
     # registration sticker (top right) and the small print along the bottom
     sc = rnd.choice([(196, 34, 44), (232, 182, 28), (40, 120, 200), (40, 150, 80)])
