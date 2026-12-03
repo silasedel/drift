@@ -249,6 +249,8 @@ export class Level {
 
   update(dt, t, camera, focus) {
     this.sky.update(camera, t);
+    { const su = this.sky.uniforms, A = ATMOS.uniforms.uAtSky, k = (this.env && this.env.fogFromSky) || 0, on = k > 0 && su.uPano.value && su.uPanoMix.value > 0.5;   // [atmo] far fog in the sky photo's horizon colours
+      ATMOS.uniforms.tAtSky.value = on ? su.uPano.value : null; A.value.set(on ? k : 0, su.uPanoRot.value, su.uPanoLift.value, su.uPanoGrade ? su.uPanoGrade.value.x : 1); }
     this.weather.update(dt, camera);
     if (this.terrain) this.terrain.update(camera, t);
     this.updateShadowCamera(focus || camera.position);

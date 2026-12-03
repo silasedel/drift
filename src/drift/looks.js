@@ -202,11 +202,11 @@ const PHOTO = {
   redrock: { sunDir: sun(-95, 36), sunIntensity: 7.6, ambient: 0.62, envIntensity: 0.32, hemiSky: 0xa8b2c6, hemiGround: 0x6a4030, ae: 0.25, roadTone: 0.68,
     fogDensity: 0.00007, fogUniform: 0.000018, haze: 1.2, mist: 0, skyAureole: 0.15, panoSat: 1.15, panoGain: 0.95, cloudOver: 0.3,
     roadWear: 0.45, roadGloss: 0.35, vibrance: 0.14, saturation: 1.02, contrast: 1.16, shadowTint: [0, 0, 0.002], envTint: [0.99, 1.0, 1.01], exposure: 0.84 },
-  coast: { roadWear: 0.6, hemiSky: 0xa6a2b4, envTint: [0.94, 0.97, 1.04], shadowTint: [-0.003, 0.0, 0.007] },   // the violet shade kept, a step less blue on the road
+  coast: { fogFromSky: 0.7, roadWear: 0.6, hemiSky: 0xa6a2b4, envTint: [0.94, 0.97, 1.04], shadowTint: [-0.003, 0.0, 0.007] },   // the violet shade kept, a step less blue on the road
   circuit: { sunIntensity: 7.4, ambient: 0.72, envIntensity: 0.36, hemiSky: 0xa8b6cc, ae: 0.3, roadTone: 0.74, fogDensity: 0.0001, roadWear: 0.25, vibrance: 0.06, saturation: 0.92, shadowTint: [-0.002, 0.001, 0.005], envTint: [0.95, 0.99, 1.03] },
   cota: { sunIntensity: 6.2, ambient: 0.74, envIntensity: 0.4, ae: 0.3, roadTone: 0.8, roadWear: 0.35, vibrance: 0.12, saturation: 1.0, shadowTint: [-0.003, 0.001, 0.006], envTint: [0.92, 0.98, 1.05] },
   airfield: { sunIntensity: 6.2, ambient: 0.72, envIntensity: 0.4, ae: 0.3, roadTone: 0.85, roadWear: 0.5, shadowTint: [-0.004, 0.001, 0.006], envTint: [0.92, 0.98, 1.06] },
-  sakura: { roadWear: 0.55 },
+  sakura: { roadWear: 0.55, fogFromSky: 0.85, probeSat: 0.4, probeGain: 0.8, fogMax: 0.82 },   // the far plain and sea fade into the photo's own horizon colours; car paint keeps its colour
   harbor: { roadWear: 0.6 },
   city: { roadWear: 0.5, mist: 0.0006, halo: 0.32 },
 };

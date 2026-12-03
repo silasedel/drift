@@ -197,6 +197,10 @@ export class Reflections {
       const still = this.lastProbe && this.lastProbe.distanceToSquared(root.position) < 4e-4;
       this.stillN = still ? (this.stillN || 0) + 1 : 0; (this.lastProbe || (this.lastProbe = new THREE.Vector3())).copy(root.position);
       const n = this.dirty || !pr.filled ? 6 : this.stillN > 8 ? 0 : Math.min(6, P.probe | 0);
+      // [atmo] the sky seen in the paint is graded toward neutral (env.probeSat, default 0.7; probeTint rgb): a saturated
+      // sunset photo otherwise turns every car purple / orange; the car keeps its own paint colour
+      const skyG = this.level.sky && this.level.sky.uniforms.uGrade, envL = this.level.env || {}, pt = envL.probeTint || [1, 1, 1];
+      if (skyG && n) skyG.value.set(pt[0], pt[1], pt[2], envL.probeSat ?? 0.7);
       for (let i = 0; i < n; i++) {
         pr.rt.texture.mipmapsAutoUpdate = i === n - 1;                           // one mip rebuild per frame, after the last face
         gl.setRenderTarget(pr.rt, this.face);
@@ -204,6 +208,7 @@ export class Reflections {
         { const st = this.renderer.pipe && this.renderer.pipe.fxPass; if (st && st.renderInto) { try { st.renderInto(gl, pr.cam.children[this.face], undefined, pr.rt.width, pr.rt.height); } catch (e) { /* optional */ } } }   // [fx] tire smoke and flames in the paint's reflections (no-op while the stage is empty)
         this.face = (this.face + 1) % 6;
       }
+      if (skyG) skyG.value.set(1, 1, 1, 1);
       for (const c of hidden) c.visible = true;
       this.level._xsHold = false;
       this.stats.probeFaces = n;

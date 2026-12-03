@@ -13,6 +13,9 @@ export const ATMOS = {
     // [atmo] a second, low layer: valley mist / sea fog / low cloud that lies in the hollows (exponential in height, its own colour)
     uAtMist: { value: new THREE.Vector4(0, 0.02, 0, 0.97) },   // density at the base (1/m), height falloff (1/m), base altitude, max opacity
     uAtMistCol: { value: new THREE.Color(0.8, 0.84, 0.9) },
+    // [atmo] far fog takes the sky photo's own horizon colour in each direction (no hard seam where the land or sea meets
+    // the photo): the panorama, and amount, its rotation (rad), its lift (rad), gain; amount 0 = off (level.update keeps it in step)
+    tAtSky: { value: null }, uAtSky: { value: new THREE.Vector4(0, 0, 0, 1) },
     tAtShadow: { value: null },
     uAtMap: { value: new THREE.Vector4(0, 0, 1, 1) },        // origin x, origin z, 1/size x, 1/size z
     uAtShadow: { value: new THREE.Vector4(0, 0, 4, 0) },     // enabled, base altitude, softness, strength floor
@@ -28,7 +31,7 @@ export const ATMOS = {
 // Shared GLSL (also used by custom ShaderMaterials such as water). Needs `cameraPosition`.
 export const ATMOS_GLSL = /* glsl */`
   uniform vec3 uAtSunDir; uniform vec3 uAtSunCol; uniform vec3 uAtFogCol;
-  uniform vec4 uAtFog; uniform vec4 uAtFog2; uniform vec4 uAtMist; uniform vec3 uAtMistCol; uniform sampler2D tAtShadow; uniform vec4 uAtMap; uniform vec4 uAtShadow;
+  uniform vec4 uAtFog; uniform vec4 uAtFog2; uniform vec4 uAtMist; uniform vec3 uAtMistCol; uniform sampler2D tAtSky; uniform vec4 uAtSky; uniform sampler2D tAtShadow; uniform vec4 uAtMap; uniform vec4 uAtShadow;
   float atSunVis(vec3 wp) {
     if (uAtShadow.x < 0.5) return 1.0;
     vec2 uv = (wp.xz - uAtMap.xy) * uAtMap.zw;
@@ -51,6 +54,13 @@ export const ATMOS_GLSL = /* glsl */`
       float fm = min(1.0 - exp(-max(hm, 0.0)), uAtMist.w);
       vec3 mc = mix(uAtMistCol, uAtSunCol, s * uAtFog2.z * 0.6 * (1.0 - uAtFog2.w));
       c = (c * f + mc * fm) / max(f + fm, 1e-4); f = f + fm - f * fm;
+    }
+    if (uAtSky.x > 0.0) {
+      float az = atan(rd.x, -rd.z) - uAtSky.y;
+      vec2 puv = vec2(fract(az / 6.2831853 + 0.5), 0.5 + (0.03 + uAtSky.z) / 3.14159265);
+      puv.x = clamp(puv.x, 0.002, 0.998);
+      vec3 sk = pow(textureLod(tAtSky, puv, 0.0).rgb, vec3(2.2)) * 1.6 * uAtSky.w;
+      c = mix(c, sk, uAtSky.x * smoothstep(0.15, 0.8, f));
     }
     return vec4(c, f);
   }
@@ -138,4 +148,5 @@ export function setAtmosphere(env) {
   // [atmo] mist: density at its base (1/m, 0 = none), mistFall (1/m), mistBase (m above the lowest point of the road), mistMax, mistColor
   u.uAtMist.value.set(env.mist ?? 0, env.mistFall ?? 0.02, env.mistBase ?? 0, env.mistMax ?? 0.97);
   u.uAtMistCol.value.set(env.mistColor ?? env.fogColor ?? 0xc8d0dc);
+  u.uAtSky.value.x = 0;
 }

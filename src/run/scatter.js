@@ -54,6 +54,24 @@ function natInject(sh, fx, mat) {
     vNormal = normalize((viewMatrix * vec4(natH.x, 0.2 + 0.6 * natHf, natH.y, 0.0)).xyz); }
   #endif\n`;
   vs = vs.replace('#include <begin_vertex>', body);
+  // [atmo] tree crowns (leaf materials of trees, see Scatter.key): the leaf normals are bent toward a spherized crown normal so
+  // the crown has a lit side and a shaded side instead of every card shading alone; the inside and the underside of the
+  // crown darken (ambient occlusion); clusters vary a little in colour (blossom from white to deeper pink)
+  const canopy = !!mat.userData.natCrown && !fx.round;
+  if (fx.round) {   // [atmo] impostors of blossom trees: darker toward the bottom of the crown, warm pale pink, clusters varying
+    vs = vs.replace('#include <common>', '#include <common>\nvarying float vNatImpY;').replace('#include <begin_vertex>', '#include <begin_vertex>\n  vNatImpY = position.y;');
+  }
+  if (canopy) {
+    sh.uniforms.uNatCrown = { value: mat.userData.natCrown };
+    vs = vs.replace('#include <common>', '#include <common>\nuniform vec4 uNatCrown; varying float vNatAO; varying float vNatVar;')
+      .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
+  { vec3 natD = position - uNatCrown.xyz; float natR = length(natD) / uNatCrown.w;
+    vec3 natSN = normalize(natD + vec3(0.0, 0.3 * uNatCrown.w, 0.0));
+    objectNormal = normalize(mix(objectNormal, natSN, 0.62));
+    vNatAO = mix(0.42, 1.0, smoothstep(0.15, 0.95, natR)) * mix(0.68, 1.0, smoothstep(-0.7, 0.35, natD.y / uNatCrown.w));
+    vec3 natCl = floor(position * 1.3 + uNatCrown.w);
+    vNatVar = fract(sin(dot(natCl, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }`);
+  }
   if (fade) vs = vs.replace('#include <project_vertex>', '#include <project_vertex>\n  if (vNatFade < 0.004) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);');
   sh.vertexShader = vs;
   let fs = sh.fragmentShader;
@@ -75,6 +93,16 @@ function natInject(sh, fx, mat) {
         if (vNatFade < 0.996 && vNatFade < fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * mod(floor(uNatTime * 60.0), 64.0), vec2(0.06711056, 0.00583715))))) discard;   // pattern moves every frame: temporal AA averages it into a real blend
         #include <alphatest_fragment>
       #endif` : '\n      #include <alphatest_fragment>'));
+  if (fx.round) fs = fs.replace('#include <common>', '#include <common>\nvarying float vNatImpY;')
+    .replace('#include <alphatest_fragment>', `#include <alphatest_fragment>
+    { float natPk = smoothstep(0.0, 0.06, diffuseColor.r - diffuseColor.g) * smoothstep(0.25, 0.5, diffuseColor.r);
+      float natV = fract(sin(dot(floor(vAtW * 1.1), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+      diffuseColor.rgb *= mix(vec3(1.0), vec3(1.04, 0.92, 0.8) * (0.72 + 0.36 * natV) * mix(0.42, 1.0, smoothstep(0.8, 6.5, vNatImpY)), natPk); }`);
+  if (canopy) fs = fs.replace('#include <common>', '#include <common>\nvarying float vNatAO; varying float vNatVar;')
+    .replace('#include <alphatest_fragment>', `#include <alphatest_fragment>
+    { float natPk = smoothstep(0.0, 0.06, diffuseColor.r - diffuseColor.g) * smoothstep(0.25, 0.5, diffuseColor.r);
+      diffuseColor.rgb *= (0.88 + 0.24 * vNatVar) * mix(vec3(1.0), vec3(1.04, 0.92, 0.8) * mix(vec3(1.06, 1.04, 1.02), vec3(1.0, 0.8, 0.86), vNatVar), natPk);   // blossom: warm pale pink, not lavender; white to deeper pink clusters
+      diffuseColor.rgb *= vNatAO; }`);
   if (fx.snow) fs = fs.replace('#include <lights_physical_fragment>', `{ vec3 natWN = inverseTransformDirection(normal, viewMatrix);
       // [atmo] snow lies in clumps on the up-facing tops of the boughs (world normal + a 15 cm clump pattern); the needles
       // under and between them stay deep green-black instead of a uniform white wash
@@ -114,7 +142,13 @@ export class Scatter {
       if (!mat.userData.atmosChained) {
         const isFlora = (mat.name || '').startsWith('flora:');
         if (fx && fx.fade) mat.userData.natFade = new THREE.Vector4(...fx.fade);
-        chainCompile(mat, (sh) => { atmosInject(sh); if (isFlora) sh.fragmentShader = sh.fragmentShader.replace('float atVis = atSunVis(vAtW);', 'float atVis = atSunVis(vAtW); floraShade *= atVis;'); if (fx) natInject(sh, fx, mat); }, (isFlora ? 'atmosF' : 'atmos') + (fx ? '|nat' + JSON.stringify([fx.wind || 0, fx.transl || 0, fx.snow || 0, !!fx.fade, fx.solid ?? 0.32, !!fx.shrink, !!fx.round]) : ''));
+        // [atmo] a tree's leaf material (translucent, not a card impostor, crown wider than 1.5 m) gets crown shading
+        if (fx && fx.transl && !fx.round && src.lods && src.lods[0] && src.lods[0].geometry) {
+          const g0 = src.lods[0].geometry; if (!g0.boundingBox) g0.computeBoundingBox();
+          const b = g0.boundingBox, c = b.getCenter(new THREE.Vector3()), sz = b.getSize(new THREE.Vector3()), r = Math.max(sz.x, sz.z) * 0.5;
+          if (r > 1.5) mat.userData.natCrown = new THREE.Vector4(c.x, c.y, c.z, Math.max(r, sz.y * 0.4));
+        }
+        chainCompile(mat, (sh) => { atmosInject(sh); if (isFlora) sh.fragmentShader = sh.fragmentShader.replace('float atVis = atSunVis(vAtW);', 'float atVis = atSunVis(vAtW); floraShade *= atVis;'); if (fx) natInject(sh, fx, mat); }, (isFlora ? 'atmosF' : 'atmos') + (fx ? '|nat' + JSON.stringify([fx.wind || 0, fx.transl || 0, fx.snow || 0, !!fx.fade, fx.solid ?? 0.32, !!fx.shrink, !!fx.round, !!mat.userData.natCrown]) : ''));
         mat.userData.atmosChained = true;
       }
       k = { id, lods: src.lods, material: mat, chunks: Array.from({ length: this.nChunks }, () => ({ list: [], n: 0 })), cast, range, lodDist, back, dist, maxInst };

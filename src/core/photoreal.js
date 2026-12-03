@@ -723,7 +723,7 @@ export class PhotoPipeline {
     if (this.cfg === key) return false;
     this.cfg = key; this.P = P; this.taaOn = taa; this.msaa = msaa;
     const A = this.atmos;
-    if (A) for (const k of ['uAtSunDir', 'uAtSunCol', 'uAtFogCol', 'uAtFog', 'uAtFog2', 'uAtMist', 'uAtMistCol', 'tAtShadow', 'uAtMap', 'uAtShadow']) if (A.uniforms[k]) this.ahU[k] = A.uniforms[k];
+    if (A) for (const k of ['uAtSunDir', 'uAtSunCol', 'uAtFogCol', 'uAtFog', 'uAtFog2', 'uAtMist', 'uAtMistCol', 'tAtSky', 'uAtSky', 'tAtShadow', 'uAtMap', 'uAtShadow']) if (A.uniforms[k]) this.ahU[k] = A.uniforms[k];
     if (this.mAH) this.mAH.dispose();
     this.useAH = (P.ao | 0) > 0 || (P.haze | 0) > 0;
     const def = { AO_N: P.ao | 0, HZ_N: A ? P.haze | 0 : 0, RAY_N: A && (P.haze | 0) > 0 ? P.rays | 0 : 0 }; if (A && (P.haze | 0) > 0) def.HALOS = 1;
