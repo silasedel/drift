@@ -38,6 +38,8 @@ const MAPFX = {
   heights: { air: 'snow', plume: { buoyancy: -0.25, lifeMin: 2.2, lifeMax: 4.5 }, edge: 'snow', cold: 1 },
   redrock: { air: 'sand', plume: { buoyancy: 0.3, lifeMin: 3.5, lifeMax: 7.0 }, edge: 'sand' },
   ring:    { air: null, plume: { buoyancy: 0.6, lifeMin: 3, lifeMax: 6 } },             // vacuum: nothing hangs in it
+  harbor:  { air: null, wet: 0, plume: { buoyancy: 0.2, lifeMin: 1.6, lifeMax: 3.6 } },   // damp sea fog: smoke hangs, no rain, no spray
+  city:    { air: null, wet: 0, plume: { buoyancy: 0.35, lifeMin: 1.8, lifeMax: 4.0 } },  // dry night downtown
 };
 // per renderer tier: stage resolution (of the frame), smoke fill budget (full-res screens), share of the air particles
 const TIERS = { low: { scale: 0.25, budget: 3, air: 0 }, medium: { scale: 0.333, budget: 4.5, air: 0.5 }, high: { scale: 0.4, budget: 5, air: 1 }, ultra: { scale: 0.5, budget: 9, air: 1 } };

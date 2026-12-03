@@ -68,19 +68,22 @@ if (LOOKS.circuit) LOOKS.coast = { ...LOOKS.circuit, sunDir: sun(-95, 5), cloudO
 if (LOOKS.circuit) LOOKS.sakura = { ...LOOKS.circuit, sunDir: sun(-110, 8.5), cloudOver: 0.28, cloudOverSpeed: 0.0022, panoDrift: 0.0003,   // [isl] sun where the sky photo has it; clouds drift slowly
   sunIntensity: 6.0, sunColor: 0xffc080, ambient: 1.05, hemiSky: 0xb8c0d8, hemiGround: 0x6a5a40, skyTop: 0x3a62a8, skyHorizon: 0xffc890, skyBottom: 0xb8a080, skyCloudLit: 0xffd8a8, skyCloudDark: 0x8a7a88,
   fogColor: 0xe8cfa8, fogSun: 0xffd090, fogDensity: 0.00016, fogFalloff: 0.012, fogUniform: 0.00003, fogSunAmt: 1.1, haze: 1.5, hazeIso: 0.16, exposure: 0.8, saturation: 1.16, contrast: 1.12 };
-// [td] Night City: rain after midnight. Sodium and LED street light, a dull orange-magenta overcast lit from below, wet tarmac.
-if (LOOKS.lot) LOOKS.city = { ...LOOKS.lot, sunDir: sun(140, 30), sunIntensity: 0.1, sunColor: 0x8090c8, ambient: 0.3, hemiSky: 0x26304e, hemiGround: 0x1a1412, envIntensity: 0.7, exposure: 0.9,
-  skyTop: 0x04060c, skyHorizon: 0x1c1a2c, skyBottom: 0x0c0c14, skyClouds: 0.7, skyCloudLit: 0x3a2a34, skyCloudDark: 0x08090e, stars: 0, cloudOver: 0.9, sunGlow: 0,
-  fogColor: 0x0c0e18, fogSun: 0x1c1420, fogDensity: 0.0003, fogFalloff: 0.006, fogUniform: 0.00022, fogSunAmt: 0.05, fogMax: 0.8, haze: 0.25, hazeIso: 0.2,
-  halo: 0.26, haloFall: 0.13, haloBeam: 0.75, bloom: [0.3, 0.7, 0.85], bloomClamp: 24, saturation: 1.15, contrast: 1.1, roadWet: 0.7, wetReflect: 1,
-  ae: 0.6, aeRef: 0.045, aeMin: 0.45, aeMax: 1.9, flare: 0, flareLamps: 0.8, lampShadow: 0 };
-// [td] Harbor Yard: sea fog before dawn. Teal air, sodium lamps: the fog swallows everything past about 150 m, every flood
-// carries a wide halo and a cone, the wet asphalt mirrors them. The sun sits on the horizon as a faint warm stain.
-if (LOOKS.lot) LOOKS.harbor = { ...LOOKS.lot, sunDir: sun(110, 2.5), sunIntensity: 0.08, sunColor: 0xd0b0a0, ambient: 1.3, hemiSky: 0x5f8ea0, hemiGround: 0x24323a, envIntensity: 0.6, exposure: 0.95,
-  skyTop: 0x16242e, skyHorizon: 0x4f6872, skyBottom: 0x33444c, skyClouds: 0.6, skyCloudLit: 0x51666e, skyCloudDark: 0x18232a, skyBands: 0.1, sunGlow: 0, stars: 0, cloudOver: 0.9,
-  fogColor: 0x4c6874, fogSun: 0x5a6c70, fogDensity: 0.008, fogFalloff: 0.004, fogUniform: 0.007, fogSunAmt: 0.03, fogSunPow: 10, fogMax: 0.95, haze: 0.5, hazeIso: 0.2,
-  halo: 0.45, haloFall: 0.09, haloBeam: 0.85, haloGain: 1.0, bloom: [0.3, 0.7, 0.85], bloomClamp: 24, saturation: 1.18, contrast: 1.08, roadWet: 0.5, wetReflect: 1,
-  ae: 0.6, aeRef: 0.042, aeMin: 0.45, aeMax: 1.8, flare: 0, flareLamps: 0.8, lampShadow: 0 };
+// [td] Night City: a clear, dry night after midnight. No moon; a few stars over the light-polluted dome (sky_city.jpg); the
+// streets lit by the lamps, the shop windows and the office floors still burning. Dry tarmac with a faint sheen, no mirror.
+if (LOOKS.lot) LOOKS.city = { ...LOOKS.lot, sunDir: sun(140, 34), sunIntensity: 0.12, sunColor: 0x8a9cc8, sunDisc: 0, ambient: 0.32, hemiSky: 0x2c3654, hemiGround: 0x1c1814, envIntensity: 0.6, exposure: 0.95,
+  skyTop: 0x03050c, skyHorizon: 0x2a2430, skyBottom: 0x0e0c10, skyClouds: 0, stars: 0, cloudOver: 0, sunGlow: 0,
+  fogColor: 0x101218, fogSun: 0x141418, fogDensity: 0.00016, fogFalloff: 0.006, fogUniform: 0.00012, fogSunAmt: 0.0, fogMax: 0.7, haze: 0.2, hazeIso: 0.2,
+  halo: 0.12, haloFall: 0.16, haloBeam: 0.5, bloom: [0.2, 0.66, 0.95], bloomClamp: 20, saturation: 1.04, contrast: 1.14, roadWet: 0, wetReflect: 0, roadGloss: 0.16,
+  shadowTint: [0.0, 0.004, 0.012], highTint: [0.012, 0.004, -0.008],
+  ae: 0.5, aeRef: 0.04, aeMin: 0.5, aeMax: 1.5, flare: 0, flareLamps: 0.35, lampShadow: 0, whiteBalance: [0.97, 1.0, 1.05] };
+// [td] Harbor Yard: a grey sea-fog day. Overcast: soft, nearly shadowless daylight from a bright white sky, the fog
+// thick enough that the far stacks, cranes and the ship fade to pale silhouettes past ~200 m. No sun disc, no moon.
+if (LOOKS.lot) LOOKS.harbor = { ...NEUTRAL, sunDir: sun(150, 32), sunIntensity: 1.6, sunColor: 0xeef0f2, sunDisc: 0, sunGlow: 0.15, ambient: 2.1, hemiSky: 0xc9d0d6, hemiGround: 0x6c6a64, envIntensity: 0.75,
+  skyTop: 0x8f9ba4, skyHorizon: 0xd4d8da, skyBottom: 0xb6babb, skyClouds: 0.9, skyCloudScale: 0.7, skyCloudLit: 0xe6e8e8, skyCloudDark: 0x939ba2, skyBands: 0.0, stars: 0, cloudOver: 0.7, cloudOverScale: 0.9, cloudOverSpeed: 0.002, horizonSharp: 1.6,
+  fogColor: 0xc3c9cc, fogSun: 0xdcdcd6, fogDensity: 0.0036, fogFalloff: 0.004, fogUniform: 0.0029, fogSunAmt: 0.12, fogSunPow: 4, fogMax: 0.93, haze: 0.55, hazeIso: 0.3,
+  halo: 0, bloom: [0.07, 0.6, 1.15], bloomClamp: 14, exposure: 0.74, saturation: 0.98, contrast: 1.06, roadWet: 0, wetReflect: 0, roadGloss: 0.22,
+  shadowTint: [0.002, 0.004, 0.008], highTint: [0.0, 0.0, 0.0], whiteBalance: [0.99, 1.0, 1.02],
+  ae: 0.5, aeRef: 0.16, aeMin: 0.6, aeMax: 1.6, flare: 0, flareLamps: 0, lampShadow: 0, farShadowExtent: 300 };
 // [td] Lone Star: the circuit's race-day look moved to a golden late afternoon (low warm sun, long shadows, amber haze)
 if (LOOKS.circuit) LOOKS.cota = { ...LOOKS.circuit, sunDir: sun(-70, 17), cloudOver: 0.25, cloudOverSpeed: 0.0022, panoDrift: 0.0003,   // [isl] clouds drift slowly over the photo
   sunIntensity: 5.4, sunColor: 0xffc98a, ambient: 1.0, hemiSky: 0xcdbba6, hemiGround: 0x7a6a48, skyTop: 0x4676bc, skyHorizon: 0xf6d2a0, skyBottom: 0xb09a7c, skyCloudLit: 0xffe2b8, skyCloudDark: 0xa08a86, fogColor: 0xe6cfa8, fogSun: 0xffd6a0, haze: 2.2, exposure: 0.8 };

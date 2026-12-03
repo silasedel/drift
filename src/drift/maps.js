@@ -233,46 +233,53 @@ MAPS.cota = {
     ]) },
   targets: { bronze: 2500, silver: 5000, gold: 10500 },
 };
-// ---------------------------------------------------------------- [td] easy 2: container port before dawn, in sea fog
-// Borrows the lot's flat concrete ground and night handling; its own look (looks.js), dressing (dress_harbor.js) and horizon.
+// ---------------------------------------------------------------- [td] easy 2: container port on a foggy overcast day
+// The lanes run between real container stacks: the stacks ARE the edge of the road (an invisible wall at the paved edge,
+// barrierShow: [] draws no concrete anywhere). Water-filled barriers close off the quay. Turn 3 is THE STACK: a wide
+// half-circle drifted round a container pyramid. Look in looks.js, dressing in dress_harbor.js.
 const HARBOR_PRE = [S(50), A(150, 25), S(36)], HARBOR_POST = [S(130), A(140, -30), S(70)];
 MAPS.harbor = {
-  id: 'harbor', name: 'HARBOR YARD', sub: 'Container port in the dawn sea fog', difficulty: 'EASY', song: 'quarter', like: 'lot', audioLike: 'lot', backdrop: 'harbor', night: 1,
-  env: { ...MAPS.lot.env }, biome: { ...MAPS.lot.biome, riverDepth: 7, water: { shallow: 0x16323a, deep: 0x040b10, foam: 0x8fa0a4, flow: 0.25, bed: 0x1a2226 } },   // dark harbor water below the quay
+  id: 'harbor', name: 'HARBOR YARD', sub: 'Container port on a grey sea-fog day: drift the stacks', difficulty: 'EASY', song: 'quarter', like: 'lot', audioLike: 'lot', backdrop: 'harbor', night: 0,
+  env: { ...MAPS.lot.env }, biome: { ...MAPS.lot.biome, riverDepth: 7, water: { shallow: 0x1d3a42, deep: 0x061218, foam: 0x8fa0a4, flow: 0.25, bed: 0x1a2226 } },   // dark harbor water below the quay
   terrain, shadowExtent: 80, riverSide: -1,
-  road: { barrier: 'circuit', railOffset: 6.5, shoulder: 'concrete', surface: 'road', wet: 0.6, centre: 'dash', lineColor: 0xe0b420, kerbs: false, cornerMaxR: 90, ...ends(HARBOR_PRE, HARBOR_POST), tex: { asphalt: 'asphalt', concrete: 'concrete' } },
-  track: { stats: { km: 2.16, corners: 5 }, ds: 2, smooth: 14, lead: 40, tail: 60, start: { x: 0, z: 0, y: 6, heading: 0 }, riverSide: -1, defaults: { w: 70, rw: 9.5, rim: 1, run: 200, river: 0, mamp: 0, rough: 0, meander: 0, terrace: 0 },
-    // EASY, 2.5 km, flat, 26 m of road between the barriers and 6.5 m of concrete apron each side. Straight lanes between the
-    // stacks, square corners at their ends, the quay straight with open water beside it, one wide sweep round the crane.
+  // the whole width between the stacks is paved (no shoulder to drop onto: the old 6.5 m concrete apron counted as off-road
+  // and buzzed the camera every time a slide ran wide); 'metal' = the containers' bounce
+  road: { barrier: 'metal', barrierShow: [], closureProps: false, railOffset: 0.35, shoulder: 'road', surface: 'road', wet: 0, centre: 'dash', lineColor: 0xe0b420, kerbs: false, cornerMaxR: 90, gridSlots: 4, ...ends(HARBOR_PRE, HARBOR_POST), tex: { asphalt: 'asphalt_worn', concrete: 'concrete' } },
+  track: { stats: { km: 2.2, corners: 5 }, ds: 2, smooth: 14, lead: 40, tail: 60, start: { x: 0, z: 0, y: 6, heading: 0 }, riverSide: -1, defaults: { w: 70, rw: 11.5, rim: 1, run: 200, river: 0, mamp: 0, rough: 0, meander: 0, terrace: 0 },
+    // EASY, flat, about 31 m of asphalt between the container walls. Straight lanes between the stacks, square corners at
+    // their ends, the quay straight with the cranes and the ship, then THE STACK.
     segs: course([...HARBOR_PRE,
-      S(70, { rw: 11 }), S(150, { rw: 9.5 }),                                         // gate apron and grid
-      A(50, 90),                                                                      // 1 Stack End: square right
-      S(200),
-      A(50, -90),                                                                     // 2 Quayside: square left onto the quay
-      S(40), S(400, { w: 38, river: 170 }), S(40, { w: 70, river: 0 }),               // the quay straight: cranes, the ship, water below the edge
-      A(78, 180, { rw: 10.5 }),                                                       // 3 CRANE SWEEP: one wide half-circle round the pedestal crane
-      S(320, { rw: 9.5 }),                                                            // Reefer Row: the return lane between the refrigerated stacks
-      A(50, -90),                                                                     // 4 Cold Store: square left
-      S(220),
-      A(50, 90),                                                                      // 5 Gatehouse: square right to the line
-      S(170),
+      S(70, { rw: 12.5 }), S(150, { rw: 11.5 }),                                      // gate apron and grid
+      A(52, 90, { rw: 13.5 }),                                                        // 1 Stack End: square right, widened through the bend
+      S(200, { rw: 11.5 }),
+      A(52, -90, { rw: 13.5 }),                                                       // 2 Quayside: square left onto the quay
+      S(40, { rw: 11.5 }), S(400, { w: 38, river: 170 }), S(40, { w: 70, river: 0 }),   // the quay straight: cranes, the ship, water beyond the barriers
+      A(54, 180, { rw: 13.5, tag: 'stack' }),                                         // 3 THE STACK: a half-circle round the container pyramid
+      S(320, { rw: 11.5 }),                                                           // Reefer Row: the return lane between the refrigerated stacks
+      A(52, -90, { rw: 13.5 }),                                                       // 4 Cold Store: square left
+      S(220, { rw: 11.5 }),
+      A(52, 90, { rw: 13.5 }),                                                        // 5 Gatehouse: square right to the line
+      S(170, { rw: 11.5 }),
       ...HARBOR_POST]) },
   targets: { bronze: 2500, silver: 6000, gold: 14500 },   // [td] the valley's targets scaled by length: not yet calibrated with dev/driftrig.mjs targets
 };
-// ---------------------------------------------------------------- [td] hard 2: downtown after midnight, in rain
+// ---------------------------------------------------------------- [td] hard 2: downtown after midnight, a street takeover
+// Dry, clear night. The route runs through real streets: curbs and sidewalks are the edge (an invisible wall at the curb,
+// barrierShow keeps a concrete parapet only on the on-ramp and the viaduct), side streets are closed with barricades,
+// water-filled barriers, cones and parked cars. Buildings are the library's office blocks and storefronts (dress_city.js).
 const CITY_PRE = [S(50), A(120, -30), S(36)], CITY_POST = [S(130), A(120, 30), S(70)];
 MAPS.city = {
-  id: 'city', name: 'NIGHT CITY', sub: 'Downtown after midnight: wet streets, an on-ramp loop, the viaduct and a tunnel', difficulty: 'HARD', song: 'quarter', like: 'lot', audioLike: 'lot', backdrop: 'city', night: 1,
+  id: 'city', name: 'NIGHT CITY', sub: 'Downtown after midnight: a street takeover through the grid, the on-ramp loop, the viaduct and a tunnel', difficulty: 'HARD', song: 'quarter', like: 'lot', audioLike: 'lot', backdrop: 'city', night: 1,
   env: { ...MAPS.lot.env }, biome: { ...MAPS.lot.biome },
   terrain, shadowExtent: 70,
-  road: { barrier: 'circuit', railOffset: 1.4, shoulder: 'concrete', surface: 'road', wet: 0.7, centre: 'double', lineColor: 0xe8c860, kerbs: true, kerbColors: [0x8a2a22, 0x77756f], cornerMaxR: 90, ...ends(CITY_PRE, CITY_POST), tex: { asphalt: 'asphalt', concrete: 'concrete' } },
+  road: { barrier: 'concrete', barrierShow: ['ramp', 'viaduct'], closureProps: false, railOffset: 0.3, shoulder: 'road', surface: 'road', wet: 0, centre: 'double', lanes: 2, edgeLine: false, lineColor: 0xd8b048, kerbs: false, cornerMaxR: 90, patchOpacity: 0.16, ...ends(CITY_PRE, CITY_POST), tex: { asphalt: 'asphalt', concrete: 'concrete' } },
   track: { stats: { km: 2.69, corners: 10 }, ds: 2, smooth: 10, lead: 40, tail: 60, start: { x: 0, z: 0, y: 12, heading: 90 }, defaults: { w: 60, rw: 6, rim: 1, run: 200, river: 0, mamp: 0, rough: 0, meander: 0, terrace: 0 },
     // HARD, 2.7 km. Square downtown corners, an on-ramp loop that climbs 8 m to the viaduct, a curving tunnel, a palm boulevard.
     segs: course([...CITY_PRE,
       S(150, { rw: 7 }),                                                              // grid on Main Street
       A(28, 90, { rw: 6 }), S(140), A(28, -90), S(120), A(28, 90), S(160), A(30, -90),   // 1-4 The Grid: right, left, right, left through four intersections
       S(100),
-      A(40, -30, { g: 4 }), A(48, 240), A(40, -30),                                   // 5-7 On-Ramp: a climbing 240 deg loop
+      A(40, -30, { g: 4, tag: 'ramp' }), A(48, 240, { tag: 'ramp' }), A(40, -30, { tag: 'ramp' }),   // 5-7 On-Ramp: a climbing 240 deg loop
       S(520, { g: 0, tag: 'viaduct' }),                                               // the river viaduct
       A(60, -80, { g: -2 }),                                                          // 8 Embankment: fast left off the bridge
       S(120, { tag: 'tunnel' }), A(90, 60, { tag: 'tunnel' }), S(80, { tag: 'tunnel', g: -1.5 }),   // 9 the tunnel, curving right under orange lamps

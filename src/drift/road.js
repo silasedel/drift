@@ -105,7 +105,7 @@ export class Road {
     this.shoulderGrip = GRIP[opts.shoulder || 'dirt'] ?? 0.7; this.shoulderKind = opts.shoulder || 'dirt';
     this.roadGrip = (GRIP[opts.surface || 'road'] ?? 1) * (1 - (opts.wet || 0) * 0.14);
     this.group = new THREE.Group();
-    this.uniforms = { uWet: { value: opts.wet || 0 }, uFinish: { value: this.loop ? this.sLine : this.sFinish }, uStart: { value: this.loop ? -1e9 : this.sLine }, uLine: { value: new THREE.Color(opts.lineColor ?? 0xe8e8e2) }, uLot: { value: opts.style === 'lot' ? 1 : 0 }, uCentre: { value: opts.centre === 'none' ? 0 : opts.centre === 'double' ? 2 : 1 },
+    this.uniforms = { uWet: { value: opts.wet || 0 }, uFinish: { value: this.loop ? this.sLine : this.sFinish }, uStart: { value: this.loop ? -1e9 : this.sLine }, uLine: { value: new THREE.Color(opts.lineColor ?? 0xe8e8e2) }, uLot: { value: opts.style === 'lot' ? 1 : 0 }, uCentre: { value: opts.centre === 'none' ? 0 : opts.centre === 'double' ? 2 : 1 }, uLanes: { value: opts.lanes || 0 }, uEdge: { value: opts.edgeLine === false ? 0 : 1 },   // [city] lanes per direction (white dashed dividers), edge line on/off
       // [render] wet-road planar reflection, filled in by reflect.js (uPlanarOn 0 = plain environment reflections)
       tPlanar: { value: null }, uPlanarMat: { value: new THREE.Matrix4() }, uPlanarOn: { value: 0 },
       uGloss: { value: 0 }, uLap: { value: this.loop ? Math.max(1, Math.round(this.lapLength / 12)) * 12 : 0 } };   // [rp] uLap > 0: closed circuit (the lap in the surface's own `rs` units, see kq in buildSurface): the finish band wraps across the mesh seam   // [rp] 0..1 polish of the dry surface (looks.js roadGloss): worn tarmac sheen toward a low sun, the ring's metal deck
@@ -158,7 +158,7 @@ export class Road {
       Object.assign(sh.uniforms, U);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aRoad; varying vec3 vRoad;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRoad = aRoad;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', /* glsl */`#include <common>
-        varying vec3 vRoad; uniform float uWet, uFinish, uStart, uLot, uCentre; uniform vec3 uLine;
+        varying vec3 vRoad; uniform float uWet, uFinish, uStart, uLot, uCentre, uLanes, uEdge; uniform vec3 uLine;
         uniform sampler2D tPlanar; uniform mat4 uPlanarMat; uniform float uPlanarOn; uniform float uGloss; uniform float uLap;
         // [render] mirror of the scene in the wet surface: rippled by the asphalt normal map, blurred (mips) and stretched
         // toward the viewer by roughness, the way lights smear on damp tarmac
@@ -186,10 +186,14 @@ export class Road {
         float wear = smoothstep(0.18, 0.62, fine * 0.6 + big * 0.5);
         float paint = 0.0; vec3 pc = uLine;
         if (uLot < 0.5) {
-          paint = lineAA(abs(rt) - (rw - 0.32), 0.065);
+          paint = lineAA(abs(rt) - (rw - 0.32), 0.065) * uEdge;
           float dash = step(fract(rs / 12.0), 0.34);
           if (uCentre > 1.5) { paint = max(paint, lineAA(abs(rt) - 0.14, 0.055)); }
           else if (uCentre > 0.5) paint = max(paint, lineAA(rt, 0.06) * dash);
+          if (uLanes > 1.5) {   // [city] white lane dividers: 3 m stripes every 12 m between the lanes of each direction
+            float lw = rw / uLanes, ar = abs(rt), lane = lineAA(ar - lw * clamp(floor(ar / lw + 0.5), 1.0, uLanes - 1.0), 0.06) * step(fract(rs / 12.0 + 0.37), 0.25);
+            pc = mix(pc, vec3(0.86, 0.86, 0.84), step(paint, lane)); paint = max(paint, lane);
+          }
         } else {
           // apron: slab joints, bay grid and a painted perimeter
           float jx = lineAA(fract(rt / 7.5) - 0.5, 0.004), js = lineAA(fract(rs / 7.5) - 0.5, 0.004);
@@ -216,7 +220,7 @@ export class Road {
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(mix(normal, nonPerturbedNormal, wetM * 0.85));')
         .replace('#include <lights_fragment_maps>', THREE.ShaderChunk.lights_fragment_maps.replace('radiance += iblRadiance;', 'iblRadiance = roadPlanar(iblRadiance, material.roughness, (normal - nonPerturbedNormal).xy, vAtW);\n\tradiance += iblRadiance;'));
     };
-    m.customProgramCacheKey = () => 'drift-road-v7';
+    m.customProgramCacheKey = () => 'drift-road-v8';
     const mesh = new THREE.Mesh(g, m); mesh.receiveShadow = true; mesh.frustumCulled = false;
     this.surfaceMesh = mesh; this.group.add(mesh);
   }
@@ -405,15 +409,23 @@ export class Road {
     if (!layers) layers = [{ profile, mat, paint }];
     for (const Ly of layers) { Ly.mat.side = THREE.DoubleSide; if (Ly.paint) Ly.mat.vertexColors = true; }
     const a0 = loop ? this.ia : 0, a1 = loop ? this.ib : n - 1;
+    // [harbor/city] opts.barrierShow: the barrier is drawn only inside track sections carrying one of these tags (padded by
+    // 8 m); everywhere else it is an invisible wall and the map's dressing (container rows, building lines) is the edge.
+    const show = Array.isArray(O.barrierShow) ? new Uint8Array(n) : null;
+    if (show) for (const g of tr.tags || []) if (O.barrierShow.includes(g.tag)) for (let i = Math.max(0, Math.floor((g.s0 - 8) / tr.ds)); i <= Math.min(n - 1, Math.ceil((g.s1 + 8) / tr.ds)); i++) show[i] = 1;
     for (let sd = 0; sd < 2; sd++) {
-      // break the sweep into chunks so frustum culling works
+      // break the sweep into chunks so frustum culling works (and into the visible runs when only some of it is drawn)
       for (let a = a0; a < a1; a += 60) {
-        const b = Math.min(a1, a + 60), seg = lines[sd].slice(a, b + 1);
-        for (const Ly of layers) {
-          const g = sweep(seg, Ly.profile, 0.5, Ly.paint ? (k, c) => Ly.paint(sd, a + k, c) : null, Ly.shade || null, Ly.gap ? (k) => Ly.gap(a + k) : null);
-          if (!g.index.count) continue;
-          const mesh = new THREE.Mesh(g, Ly.mat); mesh.castShadow = true; mesh.receiveShadow = true;
-          this.group.add(mesh);
+        const b = Math.min(a1, a + 60), runs = [];
+        if (!show) runs.push([a, b]); else { let r0 = -1; for (let i = a; i <= b; i++) { if (show[i] && r0 < 0) r0 = i; if ((!show[i] || i === b) && r0 >= 0) { const r1 = show[i] ? i : i - 1; if (r1 > r0) runs.push([r0, r1]); r0 = -1; } } }
+        for (const [ra, rb] of runs) {
+          const seg = lines[sd].slice(ra, rb + 1);
+          for (const Ly of layers) {
+            const g = sweep(seg, Ly.profile, 0.5, Ly.paint ? (k, c) => Ly.paint(sd, ra + k, c) : null, Ly.shade || null, Ly.gap ? (k) => Ly.gap(ra + k) : null);
+            if (!g.index.count) continue;
+            const mesh = new THREE.Mesh(g, Ly.mat); mesh.castShadow = true; mesh.receiveShadow = true;
+            this.group.add(mesh);
+          }
         }
       }
     }
@@ -495,7 +507,8 @@ export class Road {
       }
     }
     // --- barricades across the road at both closures: a row of red and white blocks with a striped board on top
-    for (const c of this.caps) {
+    // (opts.closureProps === false: the map's dressing stands real barrier models there instead)
+    for (const c of (this.opts.closureProps === false ? [] : this.caps)) {
       const w = Math.hypot(c.bx - c.ax, c.bz - c.az), cnt = Math.max(2, Math.round(w / 2.0)), yaw = Math.atan2(c.bx - c.ax, c.bz - c.az) + Math.PI / 2;
       for (let k = 0; k < cnt; k++) {
         const f = (k + 0.5) / cnt, x = c.ax + (c.bx - c.ax) * f - c.nx * 0.3, z = c.az + (c.bz - c.az) * f - c.nz * 0.3;

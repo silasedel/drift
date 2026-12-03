@@ -131,3 +131,15 @@ export function particles(level, o = {}) {
   level.updaters.push((dt, t, cam) => { U.uT.value = t || 0; if (cam) U.uCam.value.copy(cam.position); });
   return mesh;
 }
+/** [harbor/city] The road's two closures (road.caps) dressed with real models: a row of striped Jersey barriers (Fence 1)
+ *  with a Type III ROAD CLOSED barricade at each end and cones in front. Returns placement lists for instancing. */
+export function closureProps(level) {
+  const out = { jersey_striped: [], st_barricade: [], cone_plain: [] };
+  for (const c of level.road.caps || []) {
+    const w = Math.hypot(c.bx - c.ax, c.bz - c.az), yaw = Math.atan2(c.bx - c.ax, c.bz - c.az), n = Math.max(2, Math.floor((w - 3) / 2.02));
+    for (let k = 0; k < n; k++) { const f = 0.5 + ((k - (n - 1) / 2) * 2.02) / w; out.jersey_striped.push([c.ax + (c.bx - c.ax) * f - c.nx * 0.5, c.y, c.az + (c.bz - c.az) * f - c.nz * 0.5, yaw + Math.PI / 2, 1]); }
+    for (const f of [0.04, 0.96]) out.st_barricade.push([c.ax + (c.bx - c.ax) * f + c.nx * 0.6, c.y, c.az + (c.bz - c.az) * f + c.nz * 0.6, yaw + Math.PI / 2, 1]);
+    for (let k = 1; k < 6; k++) { const f = k / 6; out.cone_plain.push([c.ax + (c.bx - c.ax) * f + c.nx * 2.2, c.y, c.az + (c.bz - c.az) * f + c.nz * 2.2, k * 1.7, 1]); }
+  }
+  return out;
+}

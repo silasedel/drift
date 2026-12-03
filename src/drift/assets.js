@@ -58,6 +58,7 @@ export const TEX_SETS = {
   hull: { tile: 4, px: 1024, h: true },   // pale station hull plating (4 m tile, 256 px/m); arm B = bare-metal plates and fasteners
   basalt: { tile: 6, px: 1024, h: true },   // [isl] near-black vesicular basalt (tools/env/scripts/build_volcanic.py)
   cinder: { tile: 3, px: 1024, h: true },   // [isl] dark scoria, ash and lava rubble
+  sidewalk: { tile: 2.4, px: 1024 },   // [city] scored concrete sidewalk slabs (Poly Haven concrete_pavement, CC0)
   /*TEX-END*/
 };
 
@@ -264,6 +265,40 @@ export const PROPS = [
   {"name": "lavarock", "size": [1.52, 1.71, 2.79], "tris": 6000, "tags": ["island", "rock"], "kb": 1171, "credit": "vesicular lava rock photoscan (user download, DriftWorld_Incoming/model)"},
   {"name": "lavaflow", "size": [17.3, 1.64, 16.49], "tris": 8000, "tags": ["island", "rock"], "kb": 1196, "credit": "pahoehoe lava flow 3D scan (user download, DriftWorld_Incoming/lava-flow-pbr-3d-scan)"},
   {"name": "boulder_moss", "size": [4.83, 1.6, 4.95], "tris": 2399, "tags": ["coast", "sakura", "rock"], "kb": 1934, "credit": "mossy beach boulder photoscan (user download, DriftWorld_Incoming/mossy-beach-boulder-photoscan)"},
+  {"name": "container_20", "size": [2.44, 2.58, 6.05], "tris": 12, "tags": ["harbor"], "kb": 854, "credit": "Industrial Props Pack 1 Container_01, baked to a box (tools/env/scripts/bake_container.py)"},
+  {"name": "car_suv", "size": [2.38, 1.92, 5.38], "tris": 8108, "tags": ["city", "car"], "kb": 476, "credit": "SUV 3 - Southline Models library (user-licensed)"},
+  {"name": "car_van", "size": [2.39, 2.61, 6.12], "tris": 7183, "tags": ["city", "car"], "kb": 384, "credit": "Van 1 - Southline Models library (user-licensed)"},
+  {"name": "car_sedan", "size": [2.02, 1.49, 4.74], "tris": 10701, "tags": ["city", "car"], "kb": 646, "credit": "Sedan 3 - Southline Models library (user-licensed)"},
+  {"name": "car_hatch", "size": [2.09, 1.42, 4.46], "tris": 11831, "tags": ["city", "car"], "kb": 646, "credit": "Hatchback 1 - Southline Models library (user-licensed)"},
+  {"name": "car_sedan2", "size": [2.0, 1.48, 4.65], "tris": 8273, "tags": ["city", "car"], "kb": 492, "credit": "Sedan 5 - Southline Models library (user-licensed)"},
+  {"name": "sg_stop", "size": [0.75, 2.9, 0.06], "tris": 80, "tags": ["city", "sign"], "kb": 110, "credit": "Sign Set 6 - Southline Models library (user-licensed)"},
+  {"name": "sg_speed", "size": [0.65, 2.9, 0.06], "tris": 96, "tags": ["city", "sign"], "kb": 110, "credit": "Sign Set 6 - Southline Models library (user-licensed)"},
+  {"name": "sg_oneway", "size": [1.49, 2.9, 0.06], "tris": 148, "tags": ["city", "sign"], "kb": 113, "credit": "Sign Set 6 - Southline Models library (user-licensed)"},
+  {"name": "sg_noparking", "size": [0.51, 2.9, 0.06], "tris": 96, "tags": ["city", "sign"], "kb": 110, "credit": "Sign Set 6 - Southline Models library (user-licensed)"},
+  {"name": "sg_donotenter", "size": [0.64, 2.9, 0.06], "tris": 96, "tags": ["city", "sign"], "kb": 110, "credit": "Sign Set 6 - Southline Models library (user-licensed)"},
+  {"name": "sg_nouturn", "size": [0.65, 2.9, 0.06], "tris": 96, "tags": ["city", "sign"], "kb": 110, "credit": "Sign Set 6 - Southline Models library (user-licensed)"},
+  {"name": "sg_signal", "size": [0.89, 2.9, 0.06], "tris": 96, "tags": ["city", "sign"], "kb": 111, "credit": "Sign Set 6 - Southline Models library (user-licensed)"},
+  {"name": "sg_pedestrian", "size": [0.89, 2.9, 0.06], "tris": 96, "tags": ["city", "sign"], "kb": 111, "credit": "Sign Set 6 - Southline Models library (user-licensed)"},
+  {"name": "sg_slow", "size": [0.94, 2.9, 0.06], "tris": 96, "tags": ["city", "sign"], "kb": 110, "credit": "Sign Set 6 - Southline Models library (user-licensed)"},
+  {"name": "sg_chevron", "size": [0.53, 2.9, 0.06], "tris": 96, "tags": ["city", "sign"], "kb": 110, "credit": "Sign Set 6 - Southline Models library (user-licensed)"},
+  {"name": "st_dockbollard", "size": [1.05, 0.62, 0.98], "tris": 1999, "tags": ["harbor"], "kb": 174, "credit": "Bollard 1 - Southline Models library (user-licensed)"},
+  {"name": "bld_off4", "size": [32.0, 23.76, 31.37], "tris": 2012, "tags": ["city", "building"], "kb": 276, "credit": "Office Building 4 - Seven-Story Dark Grid Block With Roof Plant Boxes - Southline Models library (user-licensed)"},
+  {"name": "bld_off5", "size": [65.51, 29.23, 56.62], "tris": 1702, "tags": ["city", "building"], "kb": 274, "credit": "Office Building 5 - Angular Dark Office Block With Shop Strip Base - Southline Models library (user-licensed)", "alpha": "test"},
+  {"name": "bld_off6", "size": [32.0, 49.45, 33.29], "tris": 1893, "tags": ["city", "building"], "kb": 301, "credit": "Office Building 6 - Tall Stepped Dark Mid-Rise With Curved Corner - Southline Models library (user-licensed)"},
+  {"name": "bld_off9", "size": [15.12, 14.0, 36.12], "tris": 132, "tags": ["city", "building"], "kb": 426, "credit": "Office Building 9 - Cheap Four-Story Glass Strip Office - Southline Models library (user-licensed)"},
+  {"name": "bld_off7", "size": [43.2, 50.21, 43.2], "tris": 8708, "tags": ["city", "building"], "kb": 926, "credit": "Office Building 7 - Black Glass Fourteen-Story With Light Podium And Plaza Slab - Southline Models library (user-licensed)", "alpha": "test"},
+  {"name": "bld_off11", "size": [56.0, 122.47, 40.0], "tris": 3954, "tags": ["city", "building"], "kb": 273, "credit": "Office Building 11 - Stepped Art Deco Stripe Tower - Southline Models library (user-licensed)"},
+  {"name": "bld_b28", "size": [31.27, 10.57, 23.61], "tris": 3784, "tags": ["city", "building"], "kb": 370, "credit": "Building 28 - Dark Grimy Brick Two-Story Fire Station With Roof Units - Southline Models library (user-licensed)"},
+  {"name": "bld_b18", "size": [86.7, 90.0, 86.7], "tris": 3994, "tags": ["city", "building"], "kb": 2367, "credit": "Building 18 - Weathered Concrete High-Rise On Round Base - Southline Models library (user-licensed)"},
+  {"name": "bld_sf6", "size": [9.0, 5.68, 12.29], "tris": 3199, "tags": ["city", "building"], "kb": 2457, "credit": "Storefront 6 - Small Brick Gun Shop With Barred Windows And Roof Units - Southline Models library (user-licensed)"},
+  {"name": "st_lamp", "size": [2.15, 6.2, 0.57], "tris": 1476, "tags": ["city", "lamp"], "kb": 77, "credit": "Street Lamp Set 1 - Southline Models library (user-licensed)"},
+  {"name": "st_lamp2", "size": [2.41, 6.2, 0.71], "tris": 1204, "tags": ["city", "lamp"], "kb": 61, "credit": "Street Lamp Set 1 - Southline Models library (user-licensed)"},
+  {"name": "st_signal", "size": [5.5, 7.76, 1.68], "tris": 5879, "tags": ["city"], "kb": 468, "credit": "Traffic Light 1 - Southline Models library (user-licensed)"},
+  {"name": "st_hydrant", "size": [0.43, 0.78, 0.42], "tris": 1167, "tags": ["city"], "kb": 219, "credit": "Fire Hydrant 1 - Southline Models library (user-licensed)"},
+  {"name": "st_meter", "size": [0.19, 1.45, 0.19], "tris": 1399, "tags": ["city"], "kb": 157, "credit": "Parking Meter 2 - Southline Models library (user-licensed)", "alpha": "test"},
+  {"name": "st_shelter", "size": [1.99, 3.19, 8.84], "tris": 2748, "tags": ["city"], "kb": 516, "credit": "Bus Shelter 2 - Southline Models library (user-licensed)"},
+  {"name": "st_manhole", "size": [0.69, 0.07, 0.69], "tris": 499, "tags": ["city"], "kb": 185, "credit": "Manhole 4 - Southline Models library (user-licensed)"},
+  {"name": "st_barricade", "size": [1.04, 1.55, 1.85], "tris": 2500, "tags": ["city", "barrier"], "kb": 518, "credit": "Sign Set 7 - Southline Models library (user-licensed)"},
   /*PROPS-END*/
 ];
 const propIndex = new Map(PROPS.map((p) => [p.name, p]));
