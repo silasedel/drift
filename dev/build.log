@@ -43,4 +43,4 @@ dist_next/assets/remote-D9pArLnc.js            823.83 kB │ gzip: 251.31 kB
 
 [INEFFECTIVE_DYNAMIC_IMPORT] src/drift/dress_lot.js is dynamically imported by src/drift/world.js but also statically imported by src/drift/dress.js, dynamic import will not move module into another chunk.
 
-✓ built in 301ms
+✓ built in 295ms
