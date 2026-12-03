@@ -353,6 +353,8 @@ export const PROPS = [
   {"name": "bld_gas", "size": [48.41, 10.56, 24.45], "tris": 6679, "tags": ["city", "building"], "alpha": "test", "kb": 468, "credit": "Gas Station 1 - Canopy Station With Convenience Store (fictional FUEL 24) - Southline Models library via pages-gta6 web set (user-licensed)"},
   {"name": "bld_hotel", "size": [67.65, 150.24, 45.3], "tris": 20000, "tags": ["city", "building"], "alpha": "test", "kb": 2481, "credit": "Hotel 1 - Tall Beige Tower - Southline Models library via pages-gta6 web set (user-licensed)"},
   {"name": "bld_duplex", "size": [10.2, 8.03, 16.93], "tris": 4841, "tags": ["city", "building"], "kb": 1148, "credit": "brick duplex - Southline Models library via pages-gta6 web set (user-licensed)"},
+  {"name": "wharf", "size": [24.04, 3.05, 23.93], "tris": 14000, "tags": ["harbor", "coast"], "kb": 2925, "credit": "the-wharf-fishing-harbor-wood-39-mb (user download, licensed by the user)"},
+  {"name": "bld_cafe", "size": [29.09, 14.04, 28.89], "tris": 15999, "tags": ["harbor", "building"], "kb": 2892, "note": "the front (harbor sign, windows, benches) is the model -X side", "credit": "harbor-breakfast-building.zip (user download, licensed by the user)"},
   /*PROPS-END*/
 ];
 // [rr] Red Rock scrub, kept out of the generated block above (tools/env/scripts/build_redrock_props.py)

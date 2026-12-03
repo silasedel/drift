@@ -69,6 +69,9 @@ export async function dressHarbor(level, A) {
   const mastAt = [];                                                                     // s of the high masts (their aisle is kept clear)
   for (let s = road.iMin * ds + 30, m = 0; s < road.iMax * ds - 10; s += 84, m++) mastAt.push([s, m % 2]);
   const nearMast = (s, sd, d) => mastAt.some(([ms, msd]) => msd === sd && Math.abs(ms - s) < d);
+  // [assets] the harbourside breakfast cafe (the user's model) at the gate, on the land side: its lot is kept clear of containers
+  const cafe = A && A.propInfo && A.propInfo('bld_cafe') ? { s: road.iMin * ds + 46, sd: 1 - waterSide } : null;
+  const inCafe = (s, sd) => !!cafe && sd === cafe.sd && Math.abs(s - cafe.s) < 24;
   for (let sd = 0; sd < 2; sd++) {
     const side = sd ? 1 : -1;
     for (let r = 0; r < 14; r++) {
@@ -86,6 +89,7 @@ export async function dressHarbor(level, A) {
         const isStack = sd === stackSide && inStack(s, 10);
         if (r >= (isStack ? 14 : 5)) continue;
         if (sd === waterSide && quayZone(s)) continue;                                       // the quay apron belongs to the cranes
+        if (inCafe(s, sd)) continue;
         if (r > 0 && !isStack && (bay % 8 === 0 || nearMast(s, sd, 5))) continue;            // aisles between blocks, and round the masts
         if (!clearOf(cx, cz, Wc / 2 + 0.02)) continue;                                       // never into another leg's road
         const blk = Math.floor(bay / 5) * 31 + sd * 7 + r * 13 + Math.floor(s / 400) * 101;
@@ -264,6 +268,12 @@ export async function dressHarbor(level, A) {
   };
   await inst('jersey_striped', waterB);                                                   // red-and-white striped barriers along the quay (Fence 1)
   await inst('st_dockbollard', bollards); await inst('lamp_arm', poles); await inst('crane_mhc', cranes);
+  if (cafe) { const side = cafe.sd ? 1 : -1, o = P(cafe.s, side * (E(cafe.s) + 0.4 + 14.5)), fx = Math.cos(o.h) * side, fz = -Math.sin(o.h) * side; await inst('bld_cafe', [[o.x, o.y - 0.02, o.z, Math.atan2(fx, fz) + Math.PI / 2, 1, null, cafe.s]]); }   // front (model -X) toward the road
+  // [assets] an old timber fishing pier (the user's wharf model) off the quay at the near end of the berth, deck just below the cope
+  if (A && A.propInfo && A.propInfo('wharf') && level.waterY) {
+    const s = sQa + 26, t = wS * (Wq(s) + 11.5), o = P(s, t), wy = level.waterY(o.x, o.z, s);
+    if (wy > -1e8) await inst('wharf', [[o.x, o.y - 3.35, o.z, o.h + 0.02, 1, null, s]]);
+  }
   for (const k of Object.keys(clutter)) await inst(k, clutter[k]);
   for (const [k, l] of Object.entries(closureProps(level))) await inst(k, l);   // the two ends of the course
 

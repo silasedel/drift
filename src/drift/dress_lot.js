@@ -260,7 +260,7 @@ export async function dressLot(level, A, put, at, rng) {
   const LIVERY = [[1, 1, 1], [0.72, 0.86, 1.05], [1.05, 0.8, 0.62], [0.74, 1, 0.82], [1.0, 0.95, 0.6], [0.8, 0.8, 0.86]];
   // the yard's loose containers are the library's two real 20 ft boxes (as at Harbor Yard): container_20 (red, rust-streaked)
   // and container_20b (blue), in their own paint; only a subtle brightness per box, no tints
-  const C20 = !!(A.propInfo && A.propInfo('container_20') && A.propInfo('container_20b')), C20V = ['container_20', 'container_20b', 'container_20b', 'container_20', 'container_20', 'container_20b'], C20K = [1, 0.94, 1.02, 0.92, 0.97, 1.04];
+  const C20 = !!(A.propInfo && A.propInfo('container_20') && A.propInfo('container_20b')), C20V = A.propInfo && A.propInfo('container_q') ? ['container_20', 'container_20b', 'container_qg', 'container_q', 'container_qw', 'container_qb'] : ['container_20', 'container_20b', 'container_20b', 'container_20', 'container_20', 'container_20b'], C20K = [1, 0.94, 1.02, 0.92, 0.97, 1.04];   // [assets] + the shipping-containers pack's green / red / white / blue
   const cName = () => (rng.next() < 0.5 ? 'container_a' : 'container_b');
   const cont = (s, t, yaw, level2 = 0, o = {}) => { const li = o.rgb ? Math.max(0, LIVERY.indexOf(o.rgb)) : Math.floor(rng.next() * LIVERY.length); return place(C20 ? C20V[(li + level2) % C20V.length] : o.name || cName(), s, t, yaw + (level2 ? (rng.next() - 0.5) * 0.05 : 0), { up: level2 * 2.6, rgb: C20 ? undefined : o.rgb || LIVERY[li], tint: C20 ? C20K[li] : undefined, cast: o.cast }); };
 
@@ -488,8 +488,10 @@ export async function dressLot(level, A, put, at, rng) {
     return [{ lods: [{ geometry: merge(G) }], material: new THREE.MeshStandardMaterial({ map: contT.map, normalMap: contT.normalMap, roughnessMap: contT.armMap, metalnessMap: contT.armMap, roughness: 1, metalness: 1, emissive: SODIUM, emissiveMap: contT.map, emissiveIntensity: 0.05 }) }];
   })();
   const real2 = !!(yardReal && yardReal.length && yardReal2 && yardReal2.length);
+  // [assets] the shipping-containers pack's liveries join the yard (green, white, blue; real paint, same sodium wash)
+  const yardQ = real2 && A.propInfo && A.propInfo('container_q') ? await Promise.all(['container_qg', 'container_qw', 'container_qb'].map((n) => variant(n, sodiumWash).catch(() => null))) : [];
   const PAINT = real2 ? [0xffffff, 0xf2f2f2, 0xe8e8e8, 0xfafafa, 0xececec, 0xf6f6f6, 0xe4e4e4, 0xffffff, 0xeeeeee, 0xf4f4f4] : [0x8c3a26, 0x24557e, 0x2c6a4c, 0xb0672a, 0x868b90, 0x97852e, 0x5c2424, 0x1b6470, 0x8c3a26, 0x24557e];   // real boxes: brightness only
-  const yard = (s, t, yaw, lv) => { const j = yaw + (lv ? (rng.next() - 0.5) * 0.04 : 0), pi = Math.floor(rng.next() * PAINT.length), b = real2 && pi % 5 > 1; inst(b ? 'yardB' : 'yard', b ? yardReal2 : yardPart, s, t, j, { up: lv * 2.6, color: PAINT[pi], cast: false }); };
+  const yard = (s, t, yaw, lv) => { const j = yaw + (lv ? (rng.next() - 0.5) * 0.04 : 0), pi = Math.floor(rng.next() * PAINT.length), b = real2 && pi % 5 > 1, q = yardQ.length ? Math.floor(rng.next() * 6) : 9; if (q < 3 && yardQ[q] && yardQ[q].length) { inst('yardQ' + q, yardQ[q], s, t, j, { up: lv * 2.6, color: PAINT[pi], cast: false }); return; } inst(b ? 'yardB' : 'yard', b ? yardReal2 : yardPart, s, t, j, { up: lv * 2.6, color: PAINT[pi], cast: false }); };
   for (const [sa, n] of [[58, 7], [150, 6], [312, 5], [398, 7]]) for (let k = 0; k < n; k++) { const s = sa + k * 6.3, h = 1 + Math.floor(rng.next() * 2.6); for (let lv = 0; lv < h; lv++) yard(s, -(OUT + 5.6), 0, lv); if (rng.next() < 0.55) for (let lv = 0; lv < Math.max(1, h - 1); lv++) yard(s, -(OUT + 8.5), 0, lv); }
   for (const [s, n] of [[214, 3], [352, 2]]) for (let k = 0; k < n; k++) yard(s + k * 2.7, -(OUT + 8), HALF, 0);
   // east side: hangar, shed, tanks, billboards, poles

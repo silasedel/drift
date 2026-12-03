@@ -421,3 +421,33 @@ User feedback (frame at 53 %, ~130 km/h): beyond the road the ground rose as smo
 - Volcano Island: lighting and grade are close to the mockup; the left side lacks the big trees that throw the mockup's dappled shade, and the patches / stains in the asphalt are subtle at chase distance.
 - Skyreach Circuit: cartoon mountain backdrop and very even grass.
 - Garage: GPU timing in the garage could not be measured reliably (calibration 12-18 ms, i.e. the GPU was 10x contended); the showroom boost was left as the lead set it.
+
+## Asset upgrade: cherries, fan palms, containers, cranes, harbour water edge, city lights / tunnel / buildings [assets]
+
+**Imported (source -> prop, all user-licensed)**
+- `source-models/cherry-blossom-trees/CherryBlossoms.blend` (3 trees, 157k tris) -> `cherry_a` 9.1k, `cherry_b` 10.8k, `cherry_big` 18.8k (blossom cards rebuilt as 4-triangle bent cards and grown 1.3x by `prep_cherry.py`, bark decimated, 1K textures, alpha-tested double-sided foliage).
+- `realistic-hd-california-fan-palm-2025 / -2525`, `realistic-hd-mexican-fan-palm-810 / -1010` (LOD3) -> `palm_cal`, `palm_cal_b` 7.5k, `palm_mex`, `palm_mex_tall` 8.8k (materials merged to 4-5), plus `*_lod` 1.4-1.6k.
+- `shipping-containers` (Crates.fbx + Red/Green/White/Blue 4K PBR) -> `container_q` (12 tris, 2x2 livery atlas 3072 px, `build_container_quad.py`) + derived `container_qg/qw/qb`. The Green/Blue/White sets carried real shipping-line names (CHINA SHIPPING, YANG MING): painted out by `clean_container_tex.py`.
+- `harbor-crane` (mobile harbour crane, 255k tris, fictional "MRHTECH" livery) -> `crane_mhc` 53k (`prep_decimate.py` per part: wheel sets 93k -> 3.5k; one UV map name so the joined mesh keeps its UVs; baked transmission / emission maps dropped with conv.py `clear_sockets`).
+- `harbor-navigation-buoy` -> `nav_buoy` 3.5k. `lighthouse` -> `lighthouse` 12k (40 m, on its rock). `the-wharf-fishing-harbor-wood` -> `wharf` 14k. `harbor-breakfast-building` (COLLADA -> GLB with assimp) -> `bld_cafe` 16k (street boxes with real postal / newspaper logos dropped).
+- Library: `Hibiscus 1` (HD) -> card atlas (`render_card.py`, `bloom_card.py`) -> `flower_bush` (8 tris crossed cards). pages-gta6 web set (Draco GLBs) -> `bld_gridtower` 16k, `bld_redband` 12k, `bld_podium` 8.9k, `bld_oldbrick` 6.8k, `bld_concrete` 0.8k, `bld_diner` 3.4k, `bld_motel` 9k, `bld_gas` 6.7k (FUEL 24, interior dropped, 51 -> 14 materials), `bld_hotel` 20k, `bld_duplex` 4.8k.
+- Library search (other game): no crane, cargo ship, multi-level parking deck or bank exterior exists; Hotel 1 is usable via its web build (45k).
+
+**Where used**
+- Sakura Pass: cherry groves (NATURE.sakura stands, wider band), impostors far. Saplings stay the low-poly sakura_tree.
+- Coastal Cliffs: palms are `palm_mex_tall` / `palm_mex` (same layout, fuller crowns), lighthouse model with lamp glow and two slow sweeping beams.
+- Volcano Island: forest thinned (base 0.3 -> 0.09, mask 0.5 -> 0.3); coconut palms keep the full mesh range (`heavyAt`, `treeBudget`; they turned into impostors ~47 m from the road = the pop-in); red hibiscus band along both guardrails (~10k cards); fan palm pairs / rows on the land side (LOD swap at 320 m). Match: `dev/shots/island_veg_match.jpg`.
+- Night City: LA cobra-head lights on both curbs (17 m stagger) and at every intersection, additive light pools on the road, exposure 0.95 -> 1.12 / ambient 0.34 -> 0.5 (looks.js city line); mid-block route crosswalks removed, stop lines at the intersection crosswalks, 15 poles / signs that stood on the asphalt dropped (`put` filter); tunnel rebuilt as a tiled LA underpass (tile walls, LED strips, walkways, railings, fire cabinets, exit signs, portals with the street above); new library buildings in the street wall and skyline; procedural parking decks; LA street palms.
+- Harbor Yard: six liveries (two meshes per 140 m chunk); three mobile harbour cranes on the apron; open quay edge (`quayedge`, 150 m before THE STACK: no wall, `fallOff`, `waterFall.below 1.0`; tested: splash, sinks ~2 s, respawn on the road at the same metre); nine buoys bobbing / rolling with a flashing lantern; cafe at the gate; fishing pier at the near end of the berth.
+- The Lot / Circuit / Lone Star paddock: `container_q*` liveries mixed in with container_20 / 20b.
+
+**Measured** (gl.info, chase points, same session unless noted; quality tier varied between loads)
+- City before 399-463 calls / 2.17-2.75 M tris (ultra) -> after 448-553 / 2.42-3.46 M (ultra), 429-549 / 2.2-2.9 M (high).
+- Harbor (log, high) 306-315 / 1.35-1.65 M -> 335 / 1.70 M (high), 358 / 1.72 M (ultra).
+- Sakura (log, high) 373-423 / 1.84-3.30 M -> 391-435 / 1.82-2.49 M (ultra); full-detail range 95 m, heavy (cherries) 48 m, impostors beyond.
+- Coast (log, high) 518 / 2.72 M -> 340 / 2.94 M (high).
+- Island 402-448 / 4.4-5.1 M -> 425-462 / 5.6-6.1 M (high/medium): mostly the lava / basalt rock scans (~3.2 M in view), not the trees.
+
+**Checked**: no console errors on harbor, sakura, island, coast, city, lot, circuit; `vite build` to a scratch dir passes. Shots: `dev/shots/assets_*`.
+
+**Not done / issues**: the moored ship is still procedural boxes (no ship model); water at the quay edge is 1.3 m below the road (WATER_DROP is global); the island's flowers read olive when back-lit; city palms have no LOD (8.8k each); the hotel (24 materials) and motel (13) cost a draw per material; the wharf / cafe were checked in one frame each; the Night City tunnel ceiling uses the concrete_streak scan (a bit coarse up close). The commit 793df57 (Red Rock) reverted 92c900a through a stale index entry left by my plumbing commit; 3476f24 restores it.

@@ -186,7 +186,7 @@ export async function dressCircuit(level, A, put, at, rng, ctx = {}) {
     let px = -Lb / 2 + 4;
     // paddock containers: the library's two real 20 ft boxes (container_20 red / container_20b blue) in their own paint, brightness only
     const C20 = A && A.propInfo && A.propInfo('container_20') && A.propInfo('container_20b'), PAINT = [[1, 1, 1], [0.93, 0.93, 0.93], [0.97, 0.97, 0.97], [0.9, 0.9, 0.9], [1.03, 1.03, 1.03]];
-    for (let pi = 0; px < Lb / 2 - 8 && pi < 40; pi++) { const [name0, len] = props[pi % props.length], box = name0.startsWith('container') && C20, name = box ? ((name0 === 'container_b') !== (pi % 24 >= 12) ? 'container_20b' : 'container_20') : name0; const p = at(wrap(sPit + px + len / 2), side * (zg + gd + 16 + rng.next() * 3)); await put(name, wrap(sPit), p.x, p.z, hP + Math.PI / 2 + (rng.next() - 0.5) * 0.08, 1, { range: 700, clear: railOff + 6, rgb: box ? PAINT[pi % PAINT.length] : undefined }); px += len + 1.5 + rng.next() * 4; }
+    for (let pi = 0; px < Lb / 2 - 8 && pi < 40; pi++) { const [name0, len] = props[pi % props.length], box = name0.startsWith('container') && C20, name = box ? (A.propInfo('container_q') ? ['container_20', 'container_20b', 'container_qg', 'container_qw', 'container_q', 'container_qb'][(pi * 7 + (name0 === 'container_b' ? 3 : 0)) % 6] : ((name0 === 'container_b') !== (pi % 24 >= 12) ? 'container_20b' : 'container_20')) : name0;   /* [assets] six real liveries */ const p = at(wrap(sPit + px + len / 2), side * (zg + gd + 16 + rng.next() * 3)); await put(name, wrap(sPit), p.x, p.z, hP + Math.PI / 2 + (rng.next() - 0.5) * 0.08, 1, { range: 700, clear: railOff + 6, rgb: box ? PAINT[pi % PAINT.length] : undefined }); px += len + 1.5 + rng.next() * 4; }
     built.pit = 1;
   }
 

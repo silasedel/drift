@@ -3117,6 +3117,39 @@
    ],
    "kb": 1148,
    "credit": "brick duplex - Southline Models library via pages-gta6 web set (user-licensed)"
+  },
+  {
+   "name": "wharf",
+   "size": [
+    24.04,
+    3.05,
+    23.93
+   ],
+   "tris": 14000,
+   "origin": "ground-centre",
+   "tags": [
+    "harbor",
+    "coast"
+   ],
+   "kb": 2925,
+   "credit": "the-wharf-fishing-harbor-wood-39-mb (user download, licensed by the user)"
+  },
+  {
+   "name": "bld_cafe",
+   "size": [
+    29.09,
+    14.04,
+    28.89
+   ],
+   "tris": 15999,
+   "origin": "ground-centre",
+   "tags": [
+    "harbor",
+    "building"
+   ],
+   "kb": 2892,
+   "note": "the front (harbor sign, windows, benches) is the model -X side",
+   "credit": "harbor-breakfast-building.zip (user download, licensed by the user)"
   }
  ],
  "credits": [

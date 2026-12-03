@@ -7,6 +7,7 @@ if src.endswith('.blend'): bpy.ops.wm.open_mainfile(filepath=src, use_scripts=Fa
 else:
     bpy.ops.wm.read_factory_settings(use_empty=True)
     if src.endswith('.fbx'): bpy.ops.import_scene.fbx(filepath=src)
+    elif src.endswith('.obj'): bpy.ops.wm.obj_import(filepath=src)
     else: bpy.ops.import_scene.gltf(filepath=src)
 sc = bpy.context.scene
 for o in list(sc.objects):
@@ -18,6 +19,7 @@ if len(a) > 5:   # crown close-up: aim at this fraction of the height, frame a s
     c.z = lo.z + (hi.z - lo.z) * float(a[5]); r = max(hi.x - lo.x, hi.y - lo.y) * 0.75
 cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); sc.collection.objects.link(cam); sc.camera = cam; cam.data.lens = 50
 d = r / math.sin(math.radians(17)) * dk; e = math.radians(elev); az = math.radians(-35)
+cam.data.clip_end = d * 4 + r * 2; cam.data.clip_start = max(0.05, d * 0.002)
 cam.location = c + mathutils.Vector((math.sin(az) * math.cos(e), -math.cos(az) * math.cos(e), math.sin(e))) * d
 cam.rotation_euler = (c - cam.location).to_track_quat('-Z', 'Y').to_euler()
 sun = bpy.data.objects.new('sun', bpy.data.lights.new('sun', 'SUN')); sc.collection.objects.link(sun); sun.data.energy = 4.0

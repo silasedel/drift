@@ -219,6 +219,24 @@ SPECS += [
  dict(name='bld_garagerow', src=PB + 'garage_row.glb', weld=0, maxtex=1024, tags=['harbor', 'building'], credit='Building 2 - Long Mossy Warehouse Row' + PBC),
  dict(name='bld_hangarlong', src=PB + 'hangar_long.glb', weld=0, maxtex=1024, tags=['harbor', 'building'], credit='Hangar 4 - Long Gray Multi-Bay Hangar Block' + PBC),
 ]
+# [assets] Harbor Yard fishing pier: the-wharf-fishing-harbor-wood (user download), cm -> m, 35k -> 14k tris
+WH = "/Users/silasedel/Downloads/DriftWorld_Incoming/the-wharf-fishing-harbor-wood-39-mb/"
+SPECS += [
+ dict(name='wharf', src=WH + "source/Untitled 1/Untitled 1.obj", texdir=WH + "textures", scale=0.01, tris=14000, weld=0, maxtex=1024,
+      texmat={'^Mat_1$': {'color': 'Untitled_1_Mat_1_BaseColor.png', 'normal': 'Untitled_1_Mat_1_Normal.png', 'rough_v': 0.85, 'metal_v': 0.0},
+              '^Mat\\.1_1$': {'color': 'Untitled_1_Mat.1_1_BaseColor.png', 'normal': 'Untitled_1_Mat.1_1_Normal.png', 'rough': 'Untitled_1_Mat.1_1_Roughness.png', 'metal_v': 0.0},
+              '^Mat\\.2_1$': {'color': 'Car_Tire_BaseColor.png', 'normal': 'Car_Tire_Normal.png', 'rough': 'Car_Tire_Roughness.png', 'metal_v': 0.0},
+              '^Mat_2$': {'color': 'DefaultMaterial_baseColor.jpg', 'normal': 'DefaultMaterial_normal.jpg', 'rough_v': 0.85, 'metal_v': 0.0}},
+      tags=['harbor', 'coast'], credit='the-wharf-fishing-harbor-wood-39-mb (user download, licensed by the user)'),
+]
+# [assets] Harbor Yard: the harbourside breakfast cafe (harbor-breakfast-building.zip; COLLADA converted to GLB with assimp into
+# source-models/_prep/breakfast/), cm -> m; the street boxes with real postal / newspaper logos (mat11-13) are dropped
+BF = "/Users/silasedel/Downloads/DriftWorld_Incoming/harbor-breakfast-building/textures/"
+SPECS += [
+ dict(name='bld_cafe', src="/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/_prep/breakfast/breakfast.glb", texdir=BF, scale=0.01, tris=16000, weld=0, maxtex=512, dropmat='^mat1[123]$',
+      texmat={f'^mat{k}$': {'color': f'mat{k}_albedo.jpeg', 'normal': f'mat{k}_normal.png', 'rough': f'mat{k}_roughness.jpeg', 'metal': f'mat{k}_metallic.jpeg'} for k in range(1, 17)},
+      tags=['harbor', 'building'], credit='harbor-breakfast-building.zip (user download, licensed by the user)'),
+]
 _last = {}
 for _s in SPECS:
     if not _s['name'].startswith(('kit_', 'car_')): _last[_s['name']] = _s   # car_*: Southline web cars need its runtime wheel assembly + vertex-colour shader; dropped
