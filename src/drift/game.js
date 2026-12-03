@@ -43,6 +43,41 @@ function loadSave() {
 
 // [lead] how each barrier gives the car back: [restitution, sliding friction]. Concrete barely bounces and scrapes hard,
 // W-beam steel flexes a little, tire walls spring, station steel plate is stiff and slick
+// [hs] off-road ground that is too steep to drive up is a wall. Checked at the car's body outline (corners, bumper and
+// side midpoints) and its wheels: a point whose ground stands higher above the ground under the car's middle than a
+// 38-degree rise over that distance (plus a little body clearance) is inside a bank or rock cut, so the car is pushed
+// back out downhill (the slope's own horizontal normal) with little bounce and a good deal of scrub, like hitting a
+// barrier. Gentle slopes are still climbed, with gravity along the incline (vehicle.normal). Before: only the four
+// wheel points' heights were followed, so a car that ran wide drove straight up a cut slope and flew off it, or sank
+// its nose into the rock and stuck there.
+const SLOPE_WALL = Math.tan(38 * Math.PI / 180), _gS = {}, _gP = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+function terrainContact(road, v, c8) {
+  road.surface(v.x, v.z, v.hintS, _gS); const y0 = _gS.y;
+  const P = _gP; let n = 0;
+  for (let k = 0; k < 4; k++) { P[n++] = c8[k * 2]; P[n++] = c8[k * 2 + 1]; }
+  for (let k = 0; k < 4; k++) { const j = (k + 1) % 4; P[n++] = (c8[k * 2] + c8[j * 2]) / 2; P[n++] = (c8[k * 2 + 1] + c8[j * 2 + 1]) / 2; }   // front, right, rear, left midpoints
+  const sh = Math.sin(v.h), ch = Math.cos(v.h), wp = v.wp;
+  for (let i = 0; i < 4; i++) { P[n++] = v.x + wp[i][0] * sh - wp[i][1] * ch; P[n++] = v.z + wp[i][0] * ch + wp[i][1] * sh; }
+  // the underside of the body, as a plane through the wheels' ground (the attitude the model is drawn with)
+  const yb = v.groundY ?? y0, sF = v.slopeF || 0, sR = v.slopeR || 0;
+  let hit = 0;
+  for (let k = 0; k < n; k += 2) {
+    const px = P[k], pz = P[k + 1];
+    road.surface(px, pz, v.hintS, _gS); if (_gS.onRoad) continue;
+    const dx = px - v.x, dz = pz - v.z, d = Math.hypot(dx, dz);
+    let over = _gS.y - (y0 + SLOPE_WALL * d + 0.18);                                       // too steep to drive up
+    if (k < 16) over = Math.max(over, _gS.y - (yb + sF * (dx * sh + dz * ch) + sR * (-dx * ch + dz * sh) + 0.22));   // ground up through the body's underside
+
+    if (over <= 0) continue;
+    const e = 0.6, yC = _gS.y;
+    const gx = (road.surface(px + e, pz, v.hintS, _gS).y - yC) / e, gz = (road.surface(px, pz + e, v.hintS, _gS).y - yC) / e, g = Math.hypot(gx, gz);
+    let nx, nz;
+    if (g > 0.15) { nx = -gx / g; nz = -gz / g; } else { nx = v.x - px; nz = v.z - pz; const l = Math.hypot(nx, nz) || 1; nx /= l; nz /= l; }   // (a lip with no clear slope: straight back toward the car's middle)
+    v.contact(px, pz, nx, nz, Math.min(0.5, over / Math.max(g, SLOPE_WALL)), 0.08, 0.6);
+    hit++;
+  }
+  return hit;
+}
 const WALL_BOUNCE = { circuit: [0.12, 0.45], concrete: [0.1, 0.45], guardrail: [0.16, 0.3], tire: [0.3, 0.5], tirewall: [0.3, 0.5], metal: [0.2, 0.26] };
 export class Game {
   constructor() {
@@ -453,6 +488,7 @@ export class Game {
           if (d < 0) { const wb = WALL_BOUNCE[(MAPS[this.mapId].road || {}).barrier] || WALL_BOUNCE.guardrail; v.contact(px, pz, nx2, nz2, -d, wb[0], wb[1]); this._hitX = px; this._hitZ = pz; }
         }
       });
+      if (onRoad < 4 && this.level.terrain && !this.noSlopeWalls) terrainContact(road, v, _c8);   // [hs] banks and rock cuts are walls (noSlopeWalls: A/B testing from the console)
       if (this.level.solids && this.level.solids.length) { collideSolids(this.level, v, _c8); }
       if (this.mp && this.mp.mode === 'real') this.mp.collide(v, _c8);   // [mp] realistic mode: solid opponents
       if (v.lastImpact > impactMax) impactMax = v.lastImpact;
