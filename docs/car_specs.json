@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "status": "complete (first pass)",
+  "status": "complete: all manifest ids (second pass)",
   "units": "mm, kg, kW, Nm, rpm; steerLockDeg = max road-wheel angle (inner wheel) at full lock; steeringRatio = handwheel:road-wheel; lockToLockTurns = handwheel turns",
   "notes": "Stock specs unless noted. 'est' marks values without a hard source. Steering lock is derived from published turning circles where no direct figure exists.",
   "cars": {
@@ -662,11 +662,811 @@
       "steerLockOuterDeg": 31.7,
       "turningRadius": "4.8 m (221616.com / carsensor K's)",
       "steeringNote": "lock derived from 4.8 m radius; ratio/turns est"
+    },
+    "ae86": {
+      "name": "Toyota Sprinter Trueno GT-APEX (AE86, 1985)",
+      "power": {
+        "kW": 96,
+        "PS": 130,
+        "rpm": 6600,
+        "note": "JDM gross; 112 hp US net"
+      },
+      "torque": {
+        "Nm": 149,
+        "rpm": 5200
+      },
+      "redline": 7600,
+      "massKg": 940,
+      "weightFront": 0.53,
+      "wheelbaseMm": 2400,
+      "trackFMm": 1360,
+      "trackRMm": 1350,
+      "tireF": "185/60R14",
+      "tireR": "185/60R14",
+      "tireCompound": "period summer radial (est)",
+      "drivetrain": "RWD",
+      "diff": "open; optional LSD",
+      "gearbox": {
+        "type": "T50 5MT",
+        "ratios": [
+          3.587,
+          2.022,
+          1.384,
+          1.0,
+          0.861
+        ],
+        "final": 4.3
+      },
+      "steerLockDeg": 40.6,
+      "steerLockOuterDeg": 30.0,
+      "steeringRatio": 16.0,
+      "lockToLockTurns": 3.1,
+      "turningRadius": "4.8 m (kurumaerabi catalog, GT-APEX)",
+      "steeringNote": "rack and pinion (power assist optional); ratio/turns est; lock derived from 4.8 m",
+      "sources": [
+        "https://www.kurumaerabi.com/catalog/toyota/4056/fmc004/15281/",
+        "https://wikiwiki.jp/zeus-car/TOYOTA",
+        "https://en.wikipedia.org/wiki/Toyota_AE86"
+      ],
+      "confidence": "high for engine/gearbox/turning radius; tracks medium; ratio est"
+    },
+    "s13": {
+      "name": "Nissan 180SX Type X (RPS13, 1994-95)",
+      "power": {
+        "kW": 151,
+        "PS": 205,
+        "rpm": 6000
+      },
+      "torque": {
+        "Nm": 275,
+        "rpm": 4000
+      },
+      "redline": 7500,
+      "massKg": 1240,
+      "weightFront": 0.55,
+      "wheelbaseMm": 2475,
+      "trackFMm": 1470,
+      "trackRMm": 1460,
+      "tireF": "205/60R15",
+      "tireR": "205/60R15",
+      "tireCompound": "summer radial (est)",
+      "drivetrain": "RWD",
+      "diff": "viscous LSD",
+      "gearbox": {
+        "type": "5MT",
+        "ratios": [
+          3.321,
+          1.902,
+          1.308,
+          1.0,
+          0.759
+        ],
+        "final": 4.083,
+        "note": "final est"
+      },
+      "steerLockDeg": 44.4,
+      "steerLockOuterDeg": 31.8,
+      "steeringRatio": 15.0,
+      "lockToLockTurns": 3.15,
+      "turningRadius": "4.7 m (221616.com / carsensor Type X)",
+      "steeringNote": "lock derived from 4.7 m; ratio/turns est; HICAS optional",
+      "sources": [
+        "https://221616.com/catalog/nissan/180sx/198903_199901/1501961/",
+        "https://www.carsensor.net/catalog/nissan/180sx/F001/M003G002/",
+        "https://en.wikipedia.org/wiki/Nissan_180SX"
+      ],
+      "confidence": "high for engine, dims, turning radius; split, ratio est"
+    },
+    "e30": {
+      "name": "BMW M3 (E30, 2.3)",
+      "power": {
+        "kW": 143,
+        "PS": 195,
+        "rpm": 6750,
+        "note": "195 PS cat / 200 PS non-cat; 215 PS Evo II; 238 PS Sport Evo 2.5"
+      },
+      "torque": {
+        "Nm": 230,
+        "rpm": 4750
+      },
+      "redline": 7250,
+      "massKg": 1200,
+      "weightFront": 0.53,
+      "wheelbaseMm": 2565,
+      "trackFMm": 1414,
+      "trackRMm": 1435,
+      "tireF": "205/55VR15",
+      "tireR": "205/55VR15",
+      "tireCompound": "period summer radial (est)",
+      "drivetrain": "RWD",
+      "diff": "25% clutch LSD",
+      "gearbox": {
+        "type": "Getrag 265 dogleg 5MT (Euro)",
+        "ratios": [
+          3.72,
+          2.4,
+          1.77,
+          1.26,
+          1.0
+        ],
+        "final": 3.25,
+        "usAlt": {
+          "ratios": [
+            3.83,
+            2.2,
+            1.4,
+            1.0,
+            0.81
+          ],
+          "final": 4.1
+        }
+      },
+      "steerLockDeg": 37.3,
+      "steerLockOuterDeg": 28.2,
+      "steeringRatio": 19.6,
+      "lockToLockTurns": 3.45,
+      "turningRadius": "11.1 m diameter (auto-data; 10.5 m per e30zone)",
+      "steeringNote": "quick-ratio power rack unique to M3; 19.6:1 unverified; turns derived",
+      "sources": [
+        "https://www.auto-data.net/en/bmw-m3-coupe-e30-2.3-215hp-cat-9888",
+        "https://strictlyeta.net/specifications/",
+        "https://www.e30zone.net/e30wiki/index.php?title=E30",
+        "https://en.wikipedia.org/wiki/BMW_M3"
+      ],
+      "confidence": "high for engine/mass/split/tracks; steering ratio low"
+    },
+    "fc3s": {
+      "name": "Mazda RX-7 GT-X (FC3S series 5, 1989-91)",
+      "power": {
+        "kW": 151,
+        "PS": 205,
+        "rpm": 6500
+      },
+      "torque": {
+        "Nm": 270,
+        "rpm": 3500
+      },
+      "redline": 7000,
+      "massKg": 1290,
+      "weightFront": 0.51,
+      "wheelbaseMm": 2430,
+      "trackFMm": 1450,
+      "trackRMm": 1440,
+      "tireF": "205/60R15",
+      "tireR": "205/60R15",
+      "tireCompound": "summer radial (est)",
+      "drivetrain": "RWD",
+      "diff": "viscous LSD",
+      "gearbox": {
+        "type": "5MT",
+        "ratios": [
+          3.475,
+          2.002,
+          1.366,
+          1.0,
+          0.756
+        ],
+        "final": 4.1
+      },
+      "steerLockDeg": 40.9,
+      "steerLockOuterDeg": 29.7,
+      "steeringRatio": 15.0,
+      "lockToLockTurns": 2.95,
+      "turningRadius": "4.9 m (wikiwiki, E-FC3S 5MT)",
+      "steeringNote": "lock derived; ratio/turns est; 13B-T twin-scroll turbo boost onset ~3000 rpm",
+      "sources": [
+        "https://wikiwiki.jp/zeus-car/MAZDA",
+        "https://en.wikipedia.org/wiki/Mazda_RX-7"
+      ],
+      "confidence": "high for engine/gearbox; medium tracks/radius; ratio est"
+    },
+    "gr86": {
+      "name": "Toyota GR86 RZ (ZN8, 2022+)",
+      "power": {
+        "kW": 173,
+        "PS": 235,
+        "rpm": 7000,
+        "note": "US 228 hp (170 kW)"
+      },
+      "torque": {
+        "Nm": 250,
+        "rpm": 3700
+      },
+      "redline": 7400,
+      "massKg": 1275,
+      "weightFront": 0.53,
+      "wheelbaseMm": 2575,
+      "trackFMm": 1520,
+      "trackRMm": 1550,
+      "tireF": "215/40R18",
+      "tireR": "215/40R18",
+      "tireCompound": "Michelin Pilot Sport 4",
+      "drivetrain": "RWD",
+      "diff": "Torsen LSD",
+      "gearbox": {
+        "type": "6MT",
+        "ratios": [
+          3.626,
+          2.188,
+          1.541,
+          1.213,
+          1.0,
+          0.767
+        ],
+        "final": 4.1,
+        "note": "MT final 4.10 (AT 3.909); manifest uses 4.3"
+      },
+      "steerLockDeg": 38.6,
+      "steerLockOuterDeg": 28.5,
+      "steeringRatio": 13.5,
+      "lockToLockTurns": 2.5,
+      "turningRadius": "5.4 m at tire / 5.7 m body (Toyota UK)",
+      "steeringNote": "13.5:1, 2.5 turns (Toyota); derived lock cross-checks",
+      "sources": [
+        "https://media.toyota.co.uk/wp-content/uploads/sites/5/pdf/220523M-GR86-Tech-Spec.pdf",
+        "https://www.edmunds.com/toyota/gr86/2022/features-specs"
+      ],
+      "confidence": "high"
+    },
+    "brz": {
+      "name": "Subaru BRZ tS (ZD8, 2024)",
+      "power": {
+        "kW": 170,
+        "hp": 228,
+        "rpm": 7000
+      },
+      "torque": {
+        "Nm": 249,
+        "rpm": 3700
+      },
+      "redline": 7400,
+      "massKg": 1291,
+      "weightFront": 0.53,
+      "wheelbaseMm": 2575,
+      "trackFMm": 1520,
+      "trackRMm": 1550,
+      "tireF": "215/40R18",
+      "tireR": "215/40R18",
+      "tireCompound": "Michelin Pilot Sport 4",
+      "drivetrain": "RWD",
+      "diff": "Torsen LSD",
+      "gearbox": {
+        "type": "6MT",
+        "ratios": [
+          3.626,
+          2.188,
+          1.541,
+          1.213,
+          1.0,
+          0.767
+        ],
+        "final": 4.1
+      },
+      "steerLockDeg": 38.6,
+      "steerLockOuterDeg": 28.5,
+      "steeringRatio": 13.5,
+      "lockToLockTurns": 2.5,
+      "turningRadius": "35.4 ft diameter",
+      "steeringNote": "13.5:1, 2.5 turns (Subaru 2025 sheet); STI-tuned Hitachi dampers, Brembo brakes",
+      "sources": [
+        "https://media.subaru.com/pressrelease/2077/new-performance-focused-2024-subaru-brz-ts-debuts",
+        "https://s3.amazonaws.com/subarumedia.iconicweb.com/mediasite/specs/2025_BRZ_Specs_-_FINAL.pdf",
+        "https://www.thedrive.com/car-reviews/2024-subaru-brz-ts-review"
+      ],
+      "confidence": "high"
+    },
+    "s14": {
+      "name": "Nissan Silvia K's Aero (S14 kouki, stock body)",
+      "power": {
+        "kW": 184,
+        "PS": 250,
+        "rpm": 6400
+      },
+      "torque": {
+        "Nm": 275,
+        "rpm": 4800
+      },
+      "redline": 7500,
+      "massKg": 1240,
+      "weightFront": 0.55,
+      "wheelbaseMm": 2525,
+      "trackFMm": 1480,
+      "trackRMm": 1470,
+      "tireF": "205/55R16",
+      "tireR": "205/55R16",
+      "tireCompound": "summer performance (est)",
+      "drivetrain": "RWD",
+      "diff": "viscous LSD",
+      "gearbox": {
+        "type": "5MT",
+        "ratios": [
+          3.321,
+          1.902,
+          1.308,
+          1.0,
+          0.759
+        ],
+        "final": 4.083,
+        "note": "final 4.083 vs 4.375 unverified"
+      },
+      "steeringRatio": 15.0,
+      "lockToLockTurns": 3.15,
+      "steerLockDeg": 44.1,
+      "sources": [
+        "https://en.wikipedia.org/wiki/Nissan_Silvia",
+        "https://www.nissan-global.com/EN/HERITAGE/silvia_ks_s14.html",
+        "https://www.carsensor.net/catalog/nissan/silvia/F002/M002G003/"
+      ],
+      "confidence": "high for engine; medium for final drive; split est",
+      "steerLockOuterDeg": 31.7,
+      "turningRadius": "4.8 m (221616.com / carsensor K's)",
+      "steeringNote": "lock derived from 4.8 m radius; ratio/turns est"
+    },
+    "missile": {
+      "name": "Nissan Silvia Spec-R (S15)",
+      "power": {
+        "kW": 184,
+        "PS": 250,
+        "rpm": 6400
+      },
+      "torque": {
+        "Nm": 275,
+        "rpm": 4800
+      },
+      "redline": 7500,
+      "massKg": 1240,
+      "weightFront": 0.55,
+      "wheelbaseMm": 2525,
+      "trackFMm": 1480,
+      "trackRMm": 1470,
+      "tireF": "215/45R17",
+      "tireR": "215/45R17",
+      "tireCompound": "Bridgestone Potenza RE040 (est)",
+      "drivetrain": "RWD",
+      "diff": "helical LSD (Spec-R)",
+      "gearbox": {
+        "type": "6MT",
+        "ratios": [
+          3.626,
+          2.2,
+          1.541,
+          1.213,
+          1.0,
+          0.767
+        ],
+        "final": 4.083,
+        "note": "ratios/final est"
+      },
+      "steerLockDeg": 42.9,
+      "steerLockOuterDeg": 31.0,
+      "steeringRatio": 15.0,
+      "lockToLockTurns": 3.1,
+      "turningRadius": "4.9 m (221616.com Spec-R 6MT)",
+      "steeringNote": "lock derived from 4.9 m; ratio/turns est; Super HICAS optional",
+      "sources": [
+        "https://221616.com/catalog/nissan/silvia/199901_200211/1501995/",
+        "https://en.wikipedia.org/wiki/Nissan_Silvia#S15"
+      ],
+      "confidence": "high for engine/mass/radius; gearing medium",
+      "asBuiltNote": "manifest spec is the widebody build (257 kW/430 Nm, 235/265 tires); stock figures here"
+    },
+    "z33": {
+      "name": "Nissan 350Z (Z33, 2003-05)",
+      "power": {
+        "kW": 214,
+        "hp": 287,
+        "rpm": 6200
+      },
+      "torque": {
+        "Nm": 371,
+        "rpm": 4800
+      },
+      "redline": 6600,
+      "massKg": 1450,
+      "weightFront": 0.53,
+      "wheelbaseMm": 2650,
+      "trackFMm": 1535,
+      "trackRMm": 1545,
+      "tireF": "225/45R18",
+      "tireR": "245/45R18",
+      "tireCompound": "Bridgestone Potenza RE040",
+      "drivetrain": "RWD",
+      "diff": "viscous LSD (Performance/Track)",
+      "gearbox": {
+        "type": "6MT",
+        "ratios": [
+          3.794,
+          2.324,
+          1.624,
+          1.271,
+          1.0,
+          0.794
+        ],
+        "final": 3.538
+      },
+      "steerLockDeg": 41.4,
+      "steerLockOuterDeg": 30.3,
+      "steeringRatio": 16.0,
+      "lockToLockTurns": 2.6,
+      "turningRadius": "35.3 ft diameter",
+      "steeringNote": "16:1 (15.9); 2.6 turns (Velocity Journal) vs 3.0 (cars.com)",
+      "sources": [
+        "https://www.edmunds.com/nissan/350z/2003/features-specs",
+        "https://www.cars.com/research/nissan-350z-2003/specs/668/",
+        "https://www.velocityjournal.com/models/3082/configuration/25072"
+      ],
+      "confidence": "high; split est"
+    },
+    "spindle": {
+      "name": "Mazda RX-7 Type RS (FD3S, 1999+)",
+      "power": {
+        "kW": 206,
+        "PS": 280,
+        "rpm": 6500
+      },
+      "torque": {
+        "Nm": 314,
+        "rpm": 5000
+      },
+      "redline": 8000,
+      "massKg": 1280,
+      "weightFront": 0.5,
+      "wheelbaseMm": 2425,
+      "trackFMm": 1460,
+      "trackRMm": 1460,
+      "tireF": "235/45ZR17",
+      "tireR": "235/45ZR17",
+      "tireCompound": "Bridgestone Potenza RE040 (est)",
+      "drivetrain": "RWD",
+      "diff": "Torsen LSD",
+      "gearbox": {
+        "type": "5MT",
+        "ratios": [
+          3.483,
+          2.015,
+          1.391,
+          1.0,
+          0.719
+        ],
+        "final": 4.3
+      },
+      "steerLockDeg": 38.7,
+      "steerLockOuterDeg": 28.4,
+      "steeringRatio": 15.0,
+      "lockToLockTurns": 2.8,
+      "turningRadius": "5.1 m (kurumaerabi Type RS)",
+      "steeringNote": "lock derived; ratio/turns est; sequential twin turbo: primary ~2500, secondary handover ~4500 rpm (torque dip)",
+      "sources": [
+        "https://www.kurumaerabi.com/catalog/mazda/2550/fmc001/35517/",
+        "https://gazoo.com/catalog/maker/MAZDA/RX7/199710/2502193/",
+        "https://en.wikipedia.org/wiki/Mazda_RX-7"
+      ],
+      "confidence": "high for engine/dims; gearing medium",
+      "asBuiltNote": "manifest spec is R Magic tuned (294 kW, 255/285 tires)"
+    },
+    "kaiju": {
+      "name": "Toyota Supra RZ (JZA80, 6MT)",
+      "power": {
+        "kW": 206,
+        "PS": 280,
+        "rpm": 5600
+      },
+      "torque": {
+        "Nm": 431,
+        "rpm": 3600,
+        "note": "451 Nm with 1997+ VVT-i"
+      },
+      "redline": 6800,
+      "massKg": 1510,
+      "weightFront": 0.53,
+      "wheelbaseMm": 2550,
+      "trackFMm": 1520,
+      "trackRMm": 1525,
+      "tireF": "235/45ZR17",
+      "tireR": "255/40ZR17",
+      "tireCompound": "Bridgestone Potenza (est)",
+      "drivetrain": "RWD",
+      "diff": "Torsen LSD",
+      "gearbox": {
+        "type": "Getrag V160 6MT",
+        "ratios": [
+          3.827,
+          2.36,
+          1.685,
+          1.312,
+          1.0,
+          0.793
+        ],
+        "final": 3.266,
+        "note": "US 3.133"
+      },
+      "steerLockDeg": 38.2,
+      "steerLockOuterDeg": 28.2,
+      "steeringRatio": 15.0,
+      "lockToLockTurns": 2.8,
+      "turningRadius": "5.4 m (221616.com RZ 6MT)",
+      "steeringNote": "lock derived; ratio/turns est; sequential twins: 2nd turbo ~4000 rpm",
+      "sources": [
+        "https://221616.com/catalog/toyota/supra/199305_200207/1001011/",
+        "https://toyota.jp/ucar/catalog/brand-TOYOTA/car-SUPRA/199604/1001011/",
+        "https://en.wikipedia.org/wiki/Toyota_Supra#Fourth_generation_(A80;_1993)"
+      ],
+      "confidence": "high",
+      "asBuiltNote": "manifest spec is a big-single-turbo build (441 kW/720 Nm, 255/295 18in)"
+    },
+    "brawler": {
+      "name": "Ford Mustang Dark Horse (S650, 2024)",
+      "power": {
+        "kW": 373,
+        "hp": 500,
+        "rpm": 7250
+      },
+      "torque": {
+        "Nm": 567,
+        "rpm": 4900
+      },
+      "redline": 7500,
+      "massKg": 1800,
+      "weightFront": 0.54,
+      "wheelbaseMm": 2720,
+      "trackFMm": 1580,
+      "trackRMm": 1623,
+      "tireF": "255/40R19 (Pirelli P Zero PZ4)",
+      "tireR": "275/40R19",
+      "tireCompound": "Pirelli P Zero PZ4; optional Trofeo RS 305/30R19 F / 315/30R19 R",
+      "drivetrain": "RWD",
+      "diff": "Torsen LSD",
+      "gearbox": {
+        "type": "Tremec TR-3160 6MT (or 10R80 10AT)",
+        "final": 3.73,
+        "note": "6MT ratios not found"
+      },
+      "steerLockDeg": 39.1,
+      "steerLockOuterDeg": 28.9,
+      "steeringRatio": 15.5,
+      "lockToLockTurns": 2.95,
+      "turningRadius": "37.8 ft curb-to-curb (19in, 2026 sheet; est)",
+      "steeringNote": "15.5:1 (2026 sheet; 16.0 on SC); turns derived",
+      "sources": [
+        "https://www.fromtheroad.ford.com/content/dam/fordmediasite/us/en/library/2026/specs/2026_Mustang_Technical_Specs.pdf",
+        "https://www.auto-data.net/en/ford-mustang-vii-dark-horse-5.0-v8-500hp-46775",
+        "https://autos.yahoo.com/2024-ford-mustang-dark-horse-100000953.html"
+      ],
+      "confidence": "high for power/tracks; mass from 2026 sheet; split est"
+    },
+    "rival": {
+      "name": "BMW M3 GTR Strassenversion (E46, P60B40)",
+      "power": {
+        "kW": 280,
+        "hp": 380,
+        "rpm": 7000,
+        "note": "race car 444 hp (331 kW) - manifest uses race figure"
+      },
+      "torque": {
+        "Nm": 495,
+        "rpm": 4500,
+        "note": "365 lb-ft (51gt3); est"
+      },
+      "redline": 7500,
+      "massKg": 1350,
+      "weightFront": 0.5,
+      "wheelbaseMm": 2731,
+      "trackFMm": 1508,
+      "trackRMm": 1525,
+      "tireF": "245/40ZR18 (est)",
+      "tireR": "275/35ZR18 (est)",
+      "tireCompound": "street: summer UHP (est); race: slicks",
+      "drivetrain": "RWD",
+      "diff": "variable M differential lock (est)",
+      "gearbox": {
+        "type": "6MT",
+        "note": "ratios not found"
+      },
+      "steerLockDeg": 40.1,
+      "steerLockOuterDeg": 29.9,
+      "steeringRatio": 15.4,
+      "lockToLockTurns": 2.95,
+      "turningRadius": "~11.2 m (est, from E46 M3)",
+      "steeringNote": "E46 M3 rack ~15.4:1 (est)",
+      "sources": [
+        "https://www.bmwgroup-classic.com/en/models/bmw-classics/product-description-page.ad-900-1.bmw-m3-gtr-e46.html",
+        "https://wikipedia.com/wiki/BMW_P60B40",
+        "https://www.supercars.net/blog/2002-bmw-m3-gtr-strasenversion/",
+        "https://51gt3.com/en/cardb/details/bmw-e46-m3-gtr-street-car-2000"
+      ],
+      "confidence": "medium for power/mass/wheelbase; tracks, tires, steering est"
+    },
+    "sturm": {
+      "name": "Porsche 911 GT3 RS (992, 2023)",
+      "power": {
+        "kW": 386,
+        "PS": 525,
+        "rpm": 8500
+      },
+      "torque": {
+        "Nm": 465,
+        "rpm": 6300
+      },
+      "redline": 9000,
+      "massKg": 1450,
+      "weightFront": 0.39,
+      "wheelbaseMm": 2457,
+      "trackFMm": 1630,
+      "trackRMm": 1582,
+      "tireF": "275/35ZR20",
+      "tireR": "335/30ZR21",
+      "tireCompound": "Michelin Pilot Sport Cup 2 (Cup 2 R optional)",
+      "drivetrain": "RWD, rear engine",
+      "diff": "electronically controlled locking diff (PTV Plus)",
+      "gearbox": {
+        "type": "7-speed PDK",
+        "note": "ratios not found"
+      },
+      "steerLockDeg": 38.6,
+      "steerLockOuterDeg": 27.1,
+      "steeringRatio": 14.1,
+      "lockToLockTurns": 2.6,
+      "turningRadius": "10.5 m diameter (with rear-axle steering)",
+      "steeringNote": "14.1:1 at center, variable (Porsche); rear-axle steering ~±2 deg (est), counter-steers at low speed; front lock derived assuming 2 deg rear counter-steer",
+      "sources": [
+        "https://download.newsroom.porsche.com/dam/jcr:1d390f77-93c3-49c0-89c7-634f5f02b26a/S22_3515_en.pdf",
+        "https://newsroom.porsche.com/en/2022/products/porsche-911-gt3-rs-world-premiere-29177.html"
+      ],
+      "confidence": "high for engine/dims/steering ratio; split est",
+      "rearSteer": {
+        "maxDeg": 2.0,
+        "lowSpeed": "counter-phase",
+        "highSpeed": "in-phase",
+        "note": "angle est"
+      }
+    },
+    "veloce": {
+      "name": "Ferrari F40 (LB-Works body)",
+      "power": {
+        "kW": 352,
+        "PS": 478,
+        "rpm": 7000
+      },
+      "torque": {
+        "Nm": 577,
+        "rpm": 4000
+      },
+      "redline": 7750,
+      "massKg": 1235,
+      "weightFront": 0.42,
+      "wheelbaseMm": 2450,
+      "trackFMm": 1594,
+      "trackRMm": 1606,
+      "tireF": "245/40ZR17",
+      "tireR": "335/35ZR17",
+      "tireCompound": "Pirelli P Zero (orig.)",
+      "drivetrain": "RWD, mid engine",
+      "diff": "ZF 40% LSD (est)",
+      "gearbox": {
+        "type": "5MT gated",
+        "ratios": [
+          2.769,
+          1.882,
+          1.4,
+          1.065,
+          0.77
+        ],
+        "final": 2.727,
+        "note": "only 5th 0.77 confirmed; rest est"
+      },
+      "steerLockDeg": 34.8,
+      "steerLockOuterDeg": 25.6,
+      "steeringRatio": 16.0,
+      "lockToLockTurns": 2.7,
+      "turningRadius": "11.6 m diameter",
+      "steeringNote": "unassisted rack and pinion, heavy at low speed; ratio/turns est; IHI twin turbos boost onset ~3500-4000 rpm, abrupt",
+      "sources": [
+        "https://www.auto-data.net/en/ferrari-f40-2.9-i-v8-32v-478hp-6524",
+        "https://en.wikipedia.org/wiki/Ferrari_F40",
+        "https://www.evo.co.uk/ferrari/f40/6214/ferrari-f40-review-history-prices-and-specs"
+      ],
+      "confidence": "high for engine/turning circle; mass 1100 dry / 1235 curb; split, gearing est"
+    },
+    "tempesta": {
+      "name": "Lamborghini Aventador SVJ Roadster (2019)",
+      "power": {
+        "kW": 566,
+        "PS": 770,
+        "rpm": 8500
+      },
+      "torque": {
+        "Nm": 720,
+        "rpm": 6750
+      },
+      "redline": 8700,
+      "massKg": 1575,
+      "weightFront": 0.43,
+      "wheelbaseMm": 2700,
+      "trackFMm": 1720,
+      "trackRMm": 1680,
+      "tireF": "255/30ZR20",
+      "tireR": "355/25ZR21",
+      "tireCompound": "Pirelli P Zero Corsa",
+      "drivetrain": "AWD: Haldex IV electronically controlled center coupling, rear-biased (est up to ~70% rear normally, can send more front on slip)",
+      "diff": "rear mechanical self-locking diff; front open",
+      "gearbox": {
+        "type": "ISR 7-speed single-clutch automated manual",
+        "note": "ratios not found"
+      },
+      "steerLockDeg": 36.7,
+      "steerLockOuterDeg": 26.2,
+      "steeringRatio": 13.0,
+      "lockToLockTurns": 2.4,
+      "turningRadius": "11.5 m diameter (11.5 vs 12.5 in sources)",
+      "steeringNote": "LDS variable-ratio active steering (ratio varies by mode, est); LRS rear-wheel steering ~±3 deg (est), counter-phase at low speed; front lock derived assuming 3 deg rear counter-steer",
+      "sources": [
+        "https://media.lamborghini.com/english/models/automobili-lamborghini-launches-the-aventador-svj-roadster--at-geneva-motor-show-2019--exclusive-ope/s/347a6f41-bcd0-44f5-89b5-ba72eb9ecd4f",
+        "https://www.lambocars.com/lamborghini-aventador-svj-roadster-specs-performance/",
+        "https://www.auto-data.net/en/lamborghini-aventador-svj-roadster-6.5-v12-770hp-4wd-isr-36500"
+      ],
+      "confidence": "high for engine/tracks; mass is dry (curb ~1,770 est); torque split, ratio est",
+      "rearSteer": {
+        "maxDeg": 3.0,
+        "lowSpeed": "counter-phase",
+        "highSpeed": "in-phase",
+        "note": "angle est"
+      },
+      "manifestIssue": "manifest drivetrain says RWD; real car is AWD"
+    },
+    "skoll": {
+      "name": "Koenigsegg Jesko Attack",
+      "power": {
+        "kW": 955,
+        "hp": 1280,
+        "rpm": 7800,
+        "e85": {
+          "kW": 1195,
+          "hp": 1600
+        }
+      },
+      "torque": {
+        "Nm": 1500,
+        "rpm": 5100
+      },
+      "redline": 8500,
+      "massKg": 1420,
+      "weightFront": 0.42,
+      "wheelbaseMm": 2700,
+      "trackFMm": 1690,
+      "trackRMm": 1640,
+      "tireF": "265/35ZR20",
+      "tireR": "325/30ZR21",
+      "tireCompound": "Michelin Pilot Sport Cup 2 R",
+      "drivetrain": "RWD, mid engine",
+      "diff": "electronic differential",
+      "gearbox": {
+        "type": "Koenigsegg LST 9-speed multi-clutch",
+        "note": "ratios not found"
+      },
+      "steerLockDeg": 39.1,
+      "steerLockOuterDeg": 27.7,
+      "steeringRatio": 15.6,
+      "lockToLockTurns": 2.9,
+      "turningRadius": "11 m diameter (Koenigsegg)",
+      "steeringNote": "2.9 turns lock-to-lock (Koenigsegg); active rear-wheel steering up to ~3 deg: counter-steers at low speed, in-phase at high speed; ratio derived assuming 3 deg rear counter-steer; tracks est",
+      "sources": [
+        "https://www.koenigsegg.com/technical-specifications-jesko-attack",
+        "https://en.wikipedia.org/wiki/Koenigsegg_Jesko"
+      ],
+      "confidence": "high for power/torque/turning/turns; tracks, split est",
+      "rearSteer": {
+        "maxDeg": 3.0,
+        "lowSpeed": "counter-phase",
+        "highSpeed": "in-phase"
+      }
     }
   },
   "steeringMethod": "steerLockDeg = inner road-wheel angle at full lock, derived from published minimum turning radius via Ackermann geometry (outer: asin(L/R)); where turns or ratio was published the derived lock cross-checks within ~5% (S2000, IS300, C6). Ratios marked est assume ~15:1 typical of the era.",
   "manifestIssues": [
     "r33 manifest spec uses R32 5-speed ratios; R33 GT-R has Getrag 6MT 3.827/2.360/1.685/1.312/1.000/0.793, final 4.111",
-    "r33 manifest gears=5 should be 6"
+    "r33 manifest gears=5 should be 6",
+    "tempesta manifest drivetrain RWD; SVJ is AWD (Haldex IV)",
+    "gr86/brz manifest final 4.3; MT final is 4.10",
+    "missile, spindle, kaiju, rival manifest specs are tuned/race builds, not stock"
   ]
 }
