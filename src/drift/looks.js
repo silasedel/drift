@@ -52,8 +52,13 @@ export const LOOKS = legacy ? {} : {
 // [td] Airfield: golden hour. The sun low down the runway, long shadows, warm dust in the air, shafts between the hangars.
 if (LOOKS.circuit) LOOKS.airfield = { ...LOOKS.circuit, sunDir: sun(-25, 11), sunIntensity: 5.6, sunColor: 0xffb86a, ambient: 0.95, hemiSky: 0xbfb2a4, hemiGround: 0x7c6842, skyTop: 0x3f6fb4, skyHorizon: 0xf8cf96, skyBottom: 0xb89c72, skyCloudLit: 0xffd8a4, skyCloudDark: 0x9c8684, skyClouds: 0.3,
   fogColor: 0xe4c79a, fogSun: 0xffcf8c, fogDensity: 0.0002, fogUniform: 0.00006, fogSunAmt: 1.2, haze: 2.6, hazeIso: 0.2, exposure: 0.82, saturation: 1.12, contrast: 1.08 };
-// [td] Volcano Island: a bright tropical morning, high clear sun, blue sky fill, a little sea haze.
-if (LOOKS.circuit) LOOKS.island = { ...LOOKS.circuit, sunDir: sun(70, 48), sunIntensity: 6.6, sunColor: 0xfff4de, ambient: 1.35, hemiSky: 0x9fd0f2, hemiGround: 0x5c6a4a, skyTop: 0x1f6fd0, skyHorizon: 0xb8e2f4, fogColor: 0xbfe0f0, fogDensity: 0.00012, haze: 1.6, exposure: 0.76, saturation: 1.2 };
+// [isl] Volcano Island: a clear tropical morning under the sky photo (sun 32 deg up, where the photo has it). Sea haze at the
+// horizon matches the photo's horizon band, a thin layer of cumulus drifts slowly over the photo and the photo itself turns
+// very slowly (panoDrift, rad/s), blue sky fill in the shade, warm sun on the black rock.
+if (LOOKS.circuit) LOOKS.island = { ...LOOKS.circuit, sunDir: sun(70, 32), sunIntensity: 6.4, sunColor: 0xfff0dc, ambient: 1.45, hemiSky: 0x9cc6ee, hemiGround: 0x4c5a3e, envIntensity: 0.55,
+  skyTop: 0x1f6fd0, skyHorizon: 0xc8d4e2, skyCloudLit: 0xffffff, skyCloudDark: 0x9aa8bc, cloudOver: 0.32, cloudOverScale: 1.1, cloudOverSpeed: 0.0025, panoDrift: 0.0004,
+  fogColor: 0xc4d0de, fogSun: 0xfff2dc, fogDensity: 0.00011, fogFalloff: 0.009, fogUniform: 0.000035, fogSunAmt: 1.1, fogSunPow: 8, fogMax: 0.78, haze: 1.7, hazeIso: 0.15,
+  exposure: 0.78, saturation: 1.12, contrast: 1.1, shadowTint: [-0.004, 0.0, 0.01], highTint: [0.012, 0.006, -0.008], flare: 0.8 };
 // [td] Coastal Cliffs: sunset. The sun 7 degrees up over the water, everything gold and long-shadowed, warm haze on the sea.
 if (LOOKS.circuit) LOOKS.coast = { ...LOOKS.circuit, sunDir: sun(-95, 7), sunIntensity: 5.2, sunColor: 0xffa860, ambient: 0.9, hemiSky: 0xc8a8a0, hemiGround: 0x7a6040, skyTop: 0x3a5a9c, skyHorizon: 0xffb878, skyBottom: 0xc09068, skyCloudLit: 0xffc890, skyCloudDark: 0x8a6a78,
   fogColor: 0xe8b890, fogSun: 0xffc080, fogDensity: 0.00022, fogUniform: 0.00007, fogSunAmt: 1.3, haze: 2.8, hazeIso: 0.2, exposure: 0.84, saturation: 1.14 };

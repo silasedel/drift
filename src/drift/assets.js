@@ -56,6 +56,8 @@ export const TEX_SETS = {
   sand_ripple: { tile: 4, px: 1024, h: true },   // wind-rippled drift sand
   snow_dirty: { tile: 3, px: 1024, h: true },   // plowed roadside snow, gritty and grey
   hull: { tile: 4, px: 1024, h: true },   // pale station hull plating (4 m tile, 256 px/m); arm B = bare-metal plates and fasteners
+  basalt: { tile: 6, px: 1024, h: true },   // [isl] near-black vesicular basalt (tools/env/scripts/build_volcanic.py)
+  cinder: { tile: 3, px: 1024, h: true },   // [isl] dark scoria, ash and lava rubble
   /*TEX-END*/
 };
 
@@ -255,6 +257,12 @@ export const PROPS = [
   {"name": "torii", "size": [0.88, 8.5, 11.71], "tris": 1252, "tags": ["sakura"], "kb": 314, "credit": "japanese-torii-gate.zip (user download, Sketchfab)"},
   {"name": "stone_lantern", "size": [0.83, 1.9, 0.83], "tris": 1500, "tags": ["sakura"], "kb": 518, "credit": "japanese-stone-lantern.zip (user download, Sketchfab)"},
   {"name": "sakura_tree", "size": [7.74, 8.0, 7.7], "tris": 6000, "tags": ["sakura", "tree"], "alpha": "test", "kb": 508, "credit": "sakura-tree-01-low-poly-model.zip (user download, Sketchfab)"},
+  {"name": "basalt_a", "size": [1.28, 1.0, 1.79], "tris": 900, "tags": ["island", "rock"], "kb": 1973, "credit": "boulder_01 - Poly Haven (CC0)"},
+  {"name": "basalt_b", "size": [3.6, 2.61, 2.79], "tris": 1199, "tags": ["island", "rock"], "kb": 1830, "credit": "rock_face_01 - Poly Haven (CC0)"},
+  {"name": "basalt_c", "size": [2.48, 1.11, 4.84], "tris": 900, "tags": ["island", "rock"], "kb": 1150, "credit": "rock_09 - Poly Haven (CC0)"},
+  {"name": "basalt_shore", "size": [59.5, 3.24, 42.52], "tris": 5000, "tags": ["island", "rock"], "kb": 1745, "credit": "coast_rocks_01 - Poly Haven (CC0)"},
+  {"name": "lavarock", "size": [1.52, 1.71, 2.79], "tris": 6000, "tags": ["island", "rock"], "kb": 1171, "credit": "vesicular lava rock photoscan (user download, DriftWorld_Incoming/model)"},
+  {"name": "lavaflow", "size": [17.3, 1.64, 16.49], "tris": 8000, "tags": ["island", "rock"], "kb": 1196, "credit": "pahoehoe lava flow 3D scan (user download, DriftWorld_Incoming/lava-flow-pbr-3d-scan)"},
   /*PROPS-END*/
 ];
 const propIndex = new Map(PROPS.map((p) => [p.name, p]));

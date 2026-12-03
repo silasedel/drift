@@ -61,6 +61,20 @@ NATURE.circuit = { ...NATURE.valley, forest: { base: 0.45, mask: 0.4, near: 0, f
 NATURE.cota = { ...NATURE.circuit, forest: { ...NATURE.circuit.forest, base: 0, mask: 0 }, bush: { ...NATURE.circuit.bush, rate: 0.25 }, grass: { ...NATURE.circuit.grass, tint: [1.3, 1.08, 0.55], dry: [1.35, 1.12, 0.6] } };
 // [td] Airfield: dry grass all round the pad, nothing on it (the pad is 108 m either side of the centre line), almost no trees
 NATURE.airfield = { ...NATURE.cota, forest: { ...NATURE.circuit.forest, base: 0.04, mask: 0.85 }, keepOut: 178, bushClear: 172, noInfield: false, bush: { ...NATURE.circuit.bush, rate: 0.2 }, grass: { ...NATURE.circuit.grass, tint: [1.3, 1.08, 0.55], dry: [1.35, 1.12, 0.6], field: 0.6, band: 60, minClear: 112 } };
+// [isl] Volcano Island: palm groves and broadleaf rainforest on the lower flanks (real meshes near, baked impostors far, as on
+// the valley), tropical scrub and ferns, lush turf, half-buried basalt boulders. The forest stops at the ash line (biome.tree.line).
+NATURE.island = {
+  stands: [
+    [-0.12, [['palm_coconut', 3], ['palm_green', 2.2]]],
+    [0.3, [['palm_green', 2.5], ['oak_big', 1.6], ['palm_coconut', 1.6], ['oak', 0.8]]],
+    [9, [['oak_big', 2.6], ['oak', 1.4], ['palm_green', 1.4], ['palm_coconut', 0.8]]],
+  ],
+  forest: { base: 0.3, mask: 0.5, near: 0.4, farT: 640, minNy: 0.62, steepNy: 0.5 }, lodK: 0.75, treeTop: 150,
+  leafTint: { oak_big: [0.42, 0.66, 0.3], oak: [0.5, 0.72, 0.36] },
+  bush: { rate: 1.1, tints: [[0.5, 0.74, 0.34], [0.42, 0.66, 0.3], [0.6, 0.8, 0.4], [0.36, 0.58, 0.28]], dry: 0.05, fern: 1 },
+  grass: { tint: [0.62, 0.92, 0.42], dry: [0.86, 0.94, 0.5], vary: 0.18, verge: 2.0, field: 0.6, band: 36, below: 160, above: 0.05, kinds: [['tuft', 5], ['tall', 3], ['weed', 1.4], ['seed', 1.2]] },
+  rocks: 0.42, rockSet: ['lavarock', 'basalt_a', 'lavarock'], logs: 0,
+};
 const xBand = (L) => Math.max(10, Math.min(36, L * 0.3));   // [fx] metres over which a tree mesh dissolves into its impostor (was 6: a visible pop at speed)
 const FXDEF = {
   leaf: (lod, snow) => ({ wind: [0.2, 12, 0.03], transl: 0.8, snow: snow || 0, fade: [-2, -1, lod - xBand(lod), lod] }),   // [fx] long hand-over to the impostor
@@ -74,6 +88,8 @@ async function source(A, name, cache) {
     const m = p.material.clone(); m.userData = {}; m.name = p.material.name;
     // [nat] leaf cards: fill the colour under the alpha edge (no pale fringe), once per texture per session
     if (m.map && (m.alphaTest > 0 || m.transparent)) { if (!BLED.has(m.map)) BLED.set(m.map, bleedTexture(m.map)); m.map = BLED.get(m.map); }
+    // [isl] modelled (opaque) fronds, e.g. the palms: both faces, and no glossy glints that crawl from pixel to pixel at distance
+    if (LEAF.test(m.name || '') && !(m.alphaTest > 0) && !m.transparent) { m.side = THREE.DoubleSide; m.roughness = Math.max(m.roughness ?? 1, 0.75); if (m.roughnessMap) m.roughnessMap = null; }
     return { lods: [{ geometry: p.geometry }], material: m };
   })).catch(() => []));
   return cache.get(name);
@@ -226,7 +242,7 @@ export async function dressRoadside(level, A, progress) {
     const parts = await source(A, name, SRC); if (!parts.length) return false;
     if (opts.dry) return true;                                     // [lead] placement checked only; the caller draws it (bendable posts)
     const y = (opts.y ?? terrain.height(x, z)) - (opts.sink ?? 0);
-    const tc = LEAF_TINT[name], tv = opts.tint ?? 1, rgb = opts.rgb;
+    const tc = (N && N.leafTint && N.leafTint[name]) || LEAF_TINT[name], tv = opts.tint ?? 1, rgb = opts.rgb;   // [isl] N.leafTint: a map's own foliage colour
     parts.forEach((src, i) => {
       const leaf = LEAF.test(src.material.name || ''), fx = typeof opts.fx === 'function' ? opts.fx(leaf) : (opts.fx || null);
       scatter.addRock('prop:' + name + ':' + i + (opts.tag || ''), src, s, x, y, z, yaw, scale, tc && leaf ? _c.setRGB(tc[0] * tv, tc[1] * tv, tc[2] * tv) : rgb ? _c.setRGB(rgb[0] * tv, rgb[1] * tv, rgb[2] * tv) : white(tv), null, 0,
@@ -251,7 +267,8 @@ export async function dressRoadside(level, A, progress) {
     const names = [...new Set(N.stands.flatMap(([, l]) => l.map(([n]) => n)))], entries = [];
     for (const n of names) {
       const parts = await source(A, n, SRC); if (!parts.length) continue;
-      entries.push({ name: n, parts: parts.map((p) => ({ geometry: p.lods[0].geometry, material: p.material })), tints: parts.map((p) => (LEAF.test(p.material.name || '') && LEAF_TINT[n] ? new THREE.Color(...LEAF_TINT[n]) : null)) });
+      const lt = (N.leafTint && N.leafTint[n]) || LEAF_TINT[n];   // [isl]
+      entries.push({ name: n, parts: parts.map((p) => ({ geometry: p.lods[0].geometry, material: p.material })), tints: parts.map((p) => (LEAF.test(p.material.name || '') && lt ? new THREE.Color(...lt) : null)) });
     }
     let imp = null;
     try { imp = bakeImpostors(level.renderer.gl, entries, { snow: N.snow || 0 }); } catch (e) { console.warn('[nat] impostor bake failed', e); }
@@ -274,6 +291,7 @@ export async function dressRoadside(level, A, progress) {
       if (_n.y < (far ? F.steepNy : F.minNy) || (far && _n.y < F.minNy && rng.next() > (_n.y - F.steepNy) / (F.minNy - F.steepNy) * 0.8 + 0.1)) return;   // cliffs stay bare; steep slopes carry a few clinging trees
       if (far) { terrain.normal(p.x, p.z, _n, 18); if (_n.y < 0.62 && rng.next() > 0.22) return; }   // a ledge on a rock wall carries the odd tree, not a hedge
       const y = terrain.height(p.x, p.z);
+      if (N.treeTop && y > N.treeTop + noise(p.x * 0.006, p.z * 0.006) * 45) return;   // [isl] the forest stops below the bare ash slopes
       if (level.waterY && y < level.waterY(p.x, p.z, ss) + 0.4) return;
       const name = pick(standOf(p.x, p.z), rng.next()), sc = 0.62 + rng.next() * 0.52, tv = 0.82 + rng.next() * 0.3, yaw = rng.next() * 6.283, sy = 0.92 + rng.next() * 0.18;
       recs.push({ name, ss, x: p.x, y, z: p.z, yaw, sc, tv, sy });
@@ -311,7 +329,7 @@ export async function dressRoadside(level, A, progress) {
       const p = at(ss, tt), cl = noise(p.x * 0.03 + 77, p.z * 0.03), f = terrain.mask(p.x, p.z, 1);
       if (N.noInfield && inside(p.x, p.z)) continue;
       if (rng.next() > (0.2 + 0.5 * Math.max(0, cl) + 0.3 * f) * q * (B ? B.rate : 0.5)) continue;
-      terrain.normal(p.x, p.z, _n, 2.5); if (_n.y < 0.68) continue;
+      terrain.normal(p.x, p.z, _n, 2.5); if (_n.y < 0.68) continue; if (N.treeTop && terrain.height(p.x, p.z) > N.treeTop + 25) continue;
       const r = rng.next(), tv = 0.82 + rng.next() * 0.32;
       if (B && r < 0.6) {
         const sc = 0.5 + rng.next() * rng.next() * 1.5;
@@ -326,15 +344,15 @@ export async function dressRoadside(level, A, progress) {
   }
   // ---- boulders, half buried, each with a couple of chips beside it (grass is planted around them in buildGrass)
   if (N && N.rocks) {
-    const names = ['boulder_a', 'boulder_b', 'boulder_c'], fxR = N.snow ? { snow: 0.75 } : null;
+    const names = N.rockSet || ['boulder_a', 'boulder_b', 'boulder_c'], fxR = N.snow ? { snow: 0.75 } : null;
     for (let s = s0 - 30; s < s1 + 60; s += 6) {
       if (rng.next() > N.rocks) continue;
       const side = rng.next() < 0.5 ? -1 : 1, tt = side * (railT(s) + 2.2 + rng.next() * rng.next() * 30);
       if (inRiver(s, tt)) continue;
       const p = at(s, tt), sc = 0.5 + rng.next() * rng.next() * 1.9, tv = 0.85 + rng.next() * 0.25;
-      if (!(await put(names[Math.floor(rng.next() * 3)], s, p.x, p.z, rng.next() * 6.283, sc, { sink: 0.36 * sc, tint: tv, range: 420, fx: fxR, clear: railOff + 0.4 + 1.2 * sc }))) continue;
+      if (!(await put(names[Math.floor(rng.next() * 3)], s, p.x, p.z, rng.next() * 6.283, sc, { sink: 0.36 * sc, tint: tv, rgb: N.rockRgb, range: 420, fx: fxR, clear: railOff + 0.4 + 1.2 * sc }))) continue;
       rockSpots.push({ s, x: p.x, z: p.z, r: 1.15 * sc });
-      for (let k = 0, n = Math.floor(rng.next() * 3.2); k < n; k++) { const a = rng.next() * 6.283, d = sc * (1.3 + rng.next() * 1.4), c = sc * (0.14 + rng.next() * 0.22); await put(names[Math.floor(rng.next() * 3)], s, p.x + Math.cos(a) * d, p.z + Math.sin(a) * d, rng.next() * 6.283, c, { sink: 0.3 * c, tint: tv, range: 420, fx: fxR, cast: false }); }
+      for (let k = 0, n = Math.floor(rng.next() * 3.2); k < n; k++) { const a = rng.next() * 6.283, d = sc * (1.3 + rng.next() * 1.4), c = sc * (0.14 + rng.next() * 0.22); await put(names[Math.floor(rng.next() * 3)], s, p.x + Math.cos(a) * d, p.z + Math.sin(a) * d, rng.next() * 6.283, c, { sink: 0.3 * c, tint: tv, rgb: N.rockRgb, range: 420, fx: fxR, cast: false }); }
     }
   }
   // ---- dead wood: fallen trunks under the trees

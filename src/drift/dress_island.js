@@ -1,50 +1,79 @@
 // VOLCANO ISLAND: a lap of a small tropical island. [td]
-// The sea is the engine's flat sea sheet: the ground drops to it on the outside of the lap (dropL); the volcano is the terrain rising on the inside.
-// Palms, banyans, ferns and lava boulders are library props, instanced; a steam plume stands over the summit.
+// The sea is the engine's flat sea sheet; the stratovolcano, the beaches and the lava cliffs are baked into the terrain
+// (biome.volcano, GROUND.island). Palms, rainforest, scrub, ferns, turf and boulders come from the nature planting in
+// dress.js (NATURE.island). This file adds what belongs to the shore and the summit: basalt shelves and boulders along the
+// waterline, and the steam plume over the crater. [isl]
 import * as THREE from 'three';
-import { frame, hash, instProp, litBoxes, steam } from './dress_kit.js';
+import { frame, hash, instProp } from './dress_kit.js';
+
+// A slow, billowing steam column from the crater: overlapping puffs (a cauliflower texture drawn once) that rise, swell, drift
+// downwind and thin out. Dense and slightly grey at the vent, white and faint where it spreads. [isl]
+function puffTexture() {
+  const S = 256, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d');
+  for (let i = 0; i < 90; i++) {
+    const a = hash(i * 1.7) * 6.283, r = Math.pow(hash(i * 2.9), 0.7) * S * 0.3, x = S / 2 + Math.cos(a) * r, y = S / 2 + Math.sin(a) * r * 0.8, R = S * (0.08 + hash(i * 4.3) * 0.16);
+    const gr = g.createRadialGradient(x, y, 0, x, y, R); gr.addColorStop(0, 'rgba(255,255,255,0.22)'); gr.addColorStop(0.6, 'rgba(255,255,255,0.1)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, S, S);
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+function plume(level, x, y, z) {
+  if (typeof document === 'undefined') return;
+  const tex = puffTexture(), N = 46, puffs = [];
+  for (let k = 0; k < N; k++) {
+    const m = new THREE.SpriteMaterial({ map: tex, color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, fog: true, rotation: hash(k * 3.1) * 6.28 });
+    const sp = new THREE.Sprite(m); sp.userData.k = k / N + hash(k * 7.7) * 0.02; sp.renderOrder = 4; level.root.add(sp); puffs.push(sp);
+  }
+  const wind = new THREE.Vector2(0.8, 0.35).normalize(), col = new THREE.Color();
+  level.updaters.push((dt, t) => {
+    for (const sp of puffs) {
+      const u = ((t || 0) * 0.006 + sp.userData.k) % 1, e = Math.pow(u, 0.8), k = sp.userData.k * 37;
+      const r = 26 + e * 210, h = e * 420, side = e * e * 380;
+      sp.position.set(x + wind.x * side + Math.sin(k) * 14 * (1 + e * 3), y + 6 + h, z + wind.y * side + Math.cos(k * 1.3) * 14 * (1 + e * 3));
+      sp.scale.set(r, r * 0.86, 1);
+      sp.material.opacity = 0.7 * Math.min(1, u * 9) * Math.pow(1 - u, 1.6);
+      sp.material.color.copy(col.setRGB(0.78 + 0.22 * e, 0.77 + 0.22 * e, 0.76 + 0.22 * e));
+    }
+  });
+}
 
 export async function dressIsland(level, A) {
   const { tr, P, E, other, ground } = frame(level), a = tr.s0, b = tr.s1, sea = -1;   // the sea is on the left of a clockwise lap
-  const palmsA = [], palmsB = [], banyans = [], ferns = [], rocks = [];
-  for (let s = a, n = 0; s < b; s += 9, n++) {
-    // shore side: a thin line of leaning coconut palms between the rail and the water
-    if (hash(n * 1.9) < 0.75) { const t = sea * (E(s) + 2 + hash(n * 3.1) * 7), p = P(s, t); if (!other(p.x, p.z, t) && ground(p.x, p.z, p.y) > p.y - 5.5) palmsA.push([p.x, ground(p.x, p.z, p.y) - 0.15, p.z, hash(n) * 6.28, 0.8 + hash(n * 7) * 0.5, null, s]); }
-    // mountain side: jungle edge
-    for (let k = 0; k < 5; k++) {
-      const t = -sea * (E(s) + 2.5 + Math.pow(hash(n * 5.3 + k), 1.5) * 60), p = P(s + hash(n + k * 9) * 9, t); if (other(p.x, p.z, t)) continue;
-      const y = ground(p.x, p.z, p.y) - 0.2, r = hash(n * 11 + k * 3);
-      if (r < 0.34) palmsB.push([p.x, y, p.z, r * 60, 0.35 + hash(n * 2 + k) * 0.25, null, s]);
-      else if (r < 0.5) palmsA.push([p.x, y, p.z, r * 60, 0.9 + hash(n * 4 + k) * 0.5, null, s]);
-      else if (r < 0.9) ferns.push([p.x, y + 0.1, p.z, r * 60, 1.2 + hash(n * 6 + k) * 1.6, null, s]);
-      else if (r < 0.925 && banyans.length < 14) banyans.push([p.x, y, p.z, r * 60, 0.9 + hash(n * 8) * 0.3, null, s]);
-      else if (r > 0.95) rocks.push([p.x, y - 0.3, p.z, r * 60, 0.8 + hash(n * 9 + k) * 1.8, 0x3a3634, s]);
+  const seaY = level.def.biome.sea ? level.def.biome.sea.level : 0.9;
+  const shelves = [], boulders = [];
+  // walk out from the rail toward the sea until the ground meets the water: that is where the surf breaks on the rocks
+  const shoreAt = (s) => { for (let t = E(s) + 3; t < E(s) + 120; t += 1.5) { const p = P(s, sea * t); if (ground(p.x, p.z, p.y) < seaY + 0.35) return { t, p }; } return null; };
+  for (let s = a, n = 0; s < b; s += 6, n++) {
+    if (tr.val('dropL', s) < 1) continue;
+    const sh = shoreAt(s + hash(n * 2.3) * 6); if (!sh) continue;
+    const rocky = tr.val('cliffW', s) < 22;                                     // lava cliffs: shelves and piles of blocks; beaches: the odd boulder
+    if (rocky && hash(n * 4.1) < 0.24) {
+      const p = P(s, sea * (sh.t + 1 + hash(n * 6.7) * 6)); if (!other(p.x, p.z, sh.t)) shelves.push([p.x, seaY - 1.1 - hash(n) * 0.6, p.z, hash(n * 9.1) * 6.28, 0.16 + hash(n * 3.7) * 0.18, null, s]);
+    }
+    const k = rocky ? 3 : hash(n * 5.9) < 0.3 ? 1 : 0;
+    for (let j = 0; j < k; j++) {
+      const t = sh.t + (hash(n * 7.3 + j) - 0.45) * 9, p = P(s + (hash(n + j * 3) - 0.5) * 6, sea * t); if (other(p.x, p.z, t)) continue;
+      const y = ground(p.x, p.z, p.y), sc = 0.5 + Math.pow(hash(n * 11 + j), 2) * 2.2;
+      boulders.push([p.x, Math.min(y, seaY + 0.6) - 0.35 * sc, p.z, hash(n * 13 + j) * 6.28, sc, null, s, j % 3]);
     }
   }
-  const n1 = await instProp(level, A, 'palm_coconut', palmsA, { chunk: 220, far: 520 }), n2 = await instProp(level, A, 'palm_green', palmsB, { chunk: 220, far: 520 });
-  const n3 = await instProp(level, A, 'banyan', banyans, { chunk: 400, far: 420 }), n4 = await instProp(level, A, 'fern', ferns, { chunk: 160, far: 240, cast: false }), n5 = await instProp(level, A, 'boulder_a', rocks, { chunk: 300, far: 500 });
-  // steam plume over the summit: soft discs that always face the camera, drifting up and downwind
-  let cx = 0, cz = 0, top = -1e9; const N = tr.lapN || tr.n; for (let i = 0; i < N; i++) { cx += tr.px[i + Math.round(a / tr.ds)] || 0; cz += tr.pz[i + Math.round(a / tr.ds)] || 0; } cx /= N; cz /= N;
-  // the volcano: a cone with gullied flanks and a crater, dark lava above, jungle green on the lower slopes
-  let R = 1e9; for (let i = Math.round(a / tr.ds); i < Math.round(b / tr.ds); i += 4) R = Math.min(R, Math.hypot(tr.px[i] - cx, tr.pz[i] - cz)); R = Math.max(120, R - 30);
-  const Hv = R * 1.2, y0 = tr.py[Math.round(a / tr.ds)] - 2; top = y0 + Hv * 0.86;
-  { const NA = 96, NR = 40, pos = [], col = [], idx = [], c1 = new THREE.Color(0x3f7a34), c2 = new THREE.Color(0x4a3a34), c3 = new THREE.Color(0x24201f), cc = new THREE.Color();
-    for (let j = 0; j <= NR; j++) for (let i = 0; i <= NA; i++) {
-      const u = j / NR, ang = i / NA * Math.PI * 2, gul = 0.5 + 0.5 * Math.sin(ang * 17 + Math.sin(ang * 5) * 2), rr = R * u * (1 + 0.1 * Math.sin(ang * 5 + 1) * u);
-      let h = Hv * Math.pow(1 - u, 1.45) * (1 - 0.07 * gul * Math.sin(u * Math.PI)) * (1 + 0.04 * Math.sin(ang * 3 + 2)); if (u < 0.09) h = Hv * Math.pow(1 - 0.09, 1.45) - (0.09 - u) * Hv * 0.9;
-      pos.push(cx + Math.cos(ang) * rr, y0 + h, cz + Math.sin(ang) * rr); cc.copy(u > 0.62 ? c1 : c2).lerp(u > 0.62 ? c2 : c3, u > 0.62 ? Math.min(1, (1 - u) / 0.38 * 1.4 + gul * 0.2) : 1 - u / 0.62).multiplyScalar(0.8 + 0.3 * gul); col.push(cc.r, cc.g, cc.b);
-      if (j < NR && i < NA) { const q = j * (NA + 1) + i; idx.push(q, q + 1, q + NA + 1, q + 1, q + NA + 2, q + NA + 1); }
-    }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
-    const vm = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide })); vm.receiveShadow = true; vm.castShadow = false; vm.frustumCulled = false; vm.name = 'island:volcano'; level.root.add(vm); }
-  // lava: a few glowing threads down the upper flank, and a second, darker plume of ash
-  { const lava = []; for (let k = 0; k < 5; k++) { const ang = k * 1.31 + 0.4; for (let u = 0.06; u < 0.42; u += 0.02) { const rr = R * u, h = Hv * Math.pow(1 - u, 1.45) * 0.95; lava.push([cx + Math.cos(ang + u * 0.6) * rr, y0 + h + 1.5, cz + Math.sin(ang + u * 0.6) * rr, 3.2, 3, 3.2, ang, 0xff5a10, 2.2 - u * 3]); } } litBoxes(level, lava, 'island:lava'); }
-  steam(level, [[cx, top, cz, 70, 420], [cx + 20, top - 10, cz - 15, 55, 360]], { per: 7, alpha: 0.55, speed: 0.03, drift: 0.7, fog: false });
-  if (false) {
-    const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 4, 64, 64, 62); gr.addColorStop(0, 'rgba(255,255,255,0.85)'); gr.addColorStop(0.5, 'rgba(240,240,244,0.35)'); gr.addColorStop(1, 'rgba(230,230,236,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
-    const tex = new THREE.CanvasTexture(c), puffs = [];
-    for (let k = 0; k < 14; k++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, opacity: 0.5, depthWrite: false, fog: false })); sp.userData.k = k; level.root.add(sp); puffs.push(sp); }
-    level.updaters.push((dt, t) => { for (const sp of puffs) { const u = ((t || 0) * 0.02 + sp.userData.k / puffs.length) % 1, r = 50 + u * 190; sp.position.set(cx + u * 260 + Math.sin(sp.userData.k * 2.4) * 30, top + 20 + u * 330, cz + u * 90 + Math.cos(sp.userData.k * 1.7) * 30); sp.scale.set(r, r, 1); sp.material.opacity = 0.55 * Math.sin(Math.min(1, u * 5) * Math.PI / 2) * (1 - u); } });
+  // lava fields: slabs of a scanned pahoehoe flow and loose blocks of vesicular lava on the land side, thickest along the
+  // Lava Field esses (where noise says so elsewhere)
+  const flows = [];
+  for (let s = a, n = 0; s < b; s += 11, n++) {
+    const field = Math.max(Math.sin(s * 0.0042 + 1.1), 0) ** 3;
+    if (hash(n * 3.9 + 1) > 0.08 + 0.5 * field) continue;
+    const t = -sea * (E(s) + 5 + Math.pow(hash(n * 2.1), 1.4) * 70), p = P(s, t); if (other(p.x, p.z, t, 6)) continue;
+    const y = ground(p.x, p.z, p.y);
+    if (hash(n * 8.3) < 0.55) flows.push([p.x, y - 1.05, p.z, hash(n * 5.1) * 6.28, 0.7 + hash(n * 6.1) * 0.6, null, s]);
+    else boulders.push([p.x, y - 0.4, p.z, hash(n * 9.7) * 6.28, 0.6 + hash(n * 4.4) * 1.4, null, s, 0]);
   }
-  level.islandStats = { palms: n1 + n2, banyans: n3, ferns: n4, rocks: n5, summit: Math.round(top - tr.py[0]) };
+  const n1 = await instProp(level, A, 'basalt_shore', shelves, { chunk: 300, far: 900 });
+  const n3 = await instProp(level, A, 'lavaflow', flows, { chunk: 300, far: 700 });
+  const byKind = [[], [], []]; for (const r of boulders) byKind[r[7]].push(r);
+  let n2 = 0; for (let k = 0; k < 3; k++) n2 += await instProp(level, A, ['lavarock', 'basalt_a', 'basalt_c'][k], byKind[k], { chunk: 260, far: 520 });
+  // steam from the crater: a broad slow column leaning downwind, a thinner wisp from the breach
+  const V = level.terrain && level.terrain.volcano; let top = 0;
+  if (V) { top = V.top; const c = V.crater || V; plume(level, c.x, level.terrain.height(c.x, c.z), c.z); }
+  level.islandStats = { shelves: n1, boulders: n2, flows: n3, summit: Math.round(top - tr.py[Math.round(a / tr.ds)]) };
 }

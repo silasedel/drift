@@ -142,12 +142,12 @@ export class Sky {
     if (env.skyCloudLit !== undefined) u.uCloudLit.value.set(env.skyCloudLit);
     if (env.skyCloudDark !== undefined) u.uCloudDark.value.set(env.skyCloudDark);
     u.uHorizonSharp.value = env.horizonSharp ?? 2.5;
-    u.uPanoLift.value = (env.panoLift ?? 0) * Math.PI / 180; this.panoYaw = (env.panoYaw ?? 0) * Math.PI / 180;
+    u.uPanoLift.value = (env.panoLift ?? 0) * Math.PI / 180; this.panoYaw = (env.panoYaw ?? 0) * Math.PI / 180; this.panoDrift = env.panoDrift ?? 0;   // [isl] rad/s: the photo turns very slowly so its clouds drift
     u.uOver.value.set(env.cloudOver ?? 0, env.cloudOverScale ?? 1, env.cloudOverSpeed ?? 0.004, 0);
     if (env.nebulaA !== undefined) u.uNebulaA.value.set(env.nebulaA);
     if (env.nebulaB !== undefined) u.uNebulaB.value.set(env.nebulaB);
   }
-  update(camera, t) { this.mesh.position.copy(camera.position); this.uniforms.uTime.value = t; }
+  update(camera, t) { this.mesh.position.copy(camera.position); this.uniforms.uTime.value = t; if (this.panoDrift && this._panoRot0 !== undefined) this.uniforms.uPanoRot.value = this._panoRot0 + Math.sin(t * this.panoDrift / 0.06) * 0.06; }   // swings at most 3.4 deg either way, so the photo's sun never wanders off the light
   // Optional painted panorama: public/sky/<zone>.jpg — the sun is expected at the horizontal centre of the image.
   loadPanorama(zoneId, sunDir) {
     const u = this.uniforms;
@@ -160,7 +160,7 @@ export class Sky {
         tex.colorSpace = THREE.NoColorSpace; tex.wrapS = THREE.RepeatWrapping; tex.minFilter = THREE.LinearFilter; tex.generateMipmaps = false;
         const old = u.uPano.value; u.uPano.value = tex; u.uPanoMix.value = 1;
         if (old && old !== tex && old.isTexture && old.image && old.image.width > 4) old.dispose();   // the previous map's panorama
-        u.uPanoRot.value = Math.atan2(sunDir.x, -sunDir.z) + (this.panoYaw || 0);   // panoYaw: where the photo's sun sits off its centre
+        u.uPanoRot.value = Math.atan2(sunDir.x, -sunDir.z) + (this.panoYaw || 0); this._panoRot0 = u.uPanoRot.value;   // panoYaw: where the photo's sun sits off its centre
       }, undefined, () => tryExt(exts.slice(1)));
     };
     tryExt(['jpg', 'png', 'webp']);

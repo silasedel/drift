@@ -287,8 +287,9 @@ MAPS.city = {
 // The sea is the terrain's water channel, 340 m wide, on the outside (left) of the clockwise lap. The ground is nearly flat
 // (a long run-out keeps the channel open); the volcano in the middle is a mesh built in dress_island.js.
 MAPS.island = {
-  id: 'island', name: 'VOLCANO ISLAND', sub: 'One lap of the island: coast road, lava fields, black sand and jungle switchbacks', difficulty: 'EXTREME', song: 'hub', loop: true, like: 'valley', audioLike: 'valley', backdrop: 'island',
-  env: { ...MAPS.valley.env }, biome: { ...MAPS.valley.biome, warp: 0.03, wallRough: 2, terraceH: 0, mtnAmp: 80, rimFar: 20, riverDepth: 5, sea: { level: 0.9 }, water: { shallow: 0x38c8c0, deep: 0x0c5f8c, foam: 0xffffff, flow: 0.4, bed: 0x2a2826, surf: 0.7 } },
+  id: 'island', name: 'VOLCANO ISLAND', sub: 'One lap of the island: coast road, lava fields, black sand and jungle switchbacks', difficulty: 'EXTREME', song: 'hub', loop: true, like: 'valley', audioLike: 'valley', backdrop: 'none',   // [isl] no painted strip: the real sea runs to the horizon
+  env: { ...MAPS.valley.env }, biome: { ...MAPS.valley.biome, warp: 0.03, wallRough: 2, terraceH: 0, mtnAmp: 80, rimFar: 20, riverDepth: 5, sea: { level: 0.9 }, water: { shallow: 0x2fb8b0, deep: 0x0a4f78, foam: 0xf4f8f8, flow: 0.4, bed: 0x6a6052, surf: 0.85 },
+    volcano: { h: 470, clear: 34, crater: 0.085, craterDepth: 48, gully: 14, profile: 1.8, dem: 'volcano_dem.bin', footM: 4300, turn: 200, craterPx: [8, 60] }, tree: { thresh: 0.28, slopeMax: 0.62, line: 150 } },   // [isl] the stratovolcano is part of the baked terrain (src/run/terrain.js)
   terrain: { ...terrain, fieldR: 800 }, shadowExtent: 75, riverSide: -1,   // a wide path field: the drop to the sea carries on to the edge of the map
   road: { barrier: 'guardrail', railOffset: 1.0, shoulder: 'sand', centre: 'double', lineColor: 0xe8c860, kerbs: true, startOffset: 60, cornerMaxR: 230, tex: { asphalt: 'asphalt_worn', rail: 'metal_rail', concrete: 'concrete' } },
   track: { stats: { km: 3.91, corners: 14 }, loop: true, ds: 2, smooth: 11, overlap: 160, start: { x: 0, z: 0, y: 9, heading: 90 }, riverSide: -1, defaults: { w: 16, rw: 4.6, rim: 22, run: 6000, river: 0, mamp: 0.15, rough: 0.2, meander: 0, terrace: 0, dropL: 9.5, cliffW: 14 },
@@ -298,11 +299,11 @@ MAPS.island = {
       S(200),                                                                         // harbor straight (start/finish line 63 m in)
       A(220, 60), S(120),                                                             // 1 Windward: long right along the cliffs
       A(70, -40), A(60, 80), A(70, -40),                                              // 2-4 Lava Field: left, long right, left between the flows
-      S(150), A(200, 70, { cliffW: 42 }),                                             // 5 Black Sand: sweeper onto the beach (a long sand slope, not a bank)
-      S(130), A(300, -15), A(300, 15), S(130, { cliffW: 14 }),                                       // the beach straight, with a flat-out wiggle
+      S(150), A(200, 70, { cliffW: 36, dropL: 7 }),                                   // 5 Black Sand: sweeper onto the beach (a long sand slope down to a flat strand)
+      S(130), A(300, -15), A(300, 15), S(130, { cliffW: 14, dropL: 9.5 }),                           // the beach straight, with a flat-out wiggle
       A(120, 50),                                                                     // 6 Reef: right, braking for the climb
       A(24, 150), S(90, { dropL: 0 }), A(24, -150), S(90), A(24, 150), S(90), A(24, -150),   // 7-10 JUNGLE SWITCHBACKS: four hairpins into the flank and back (no drop: other legs lie to the left)
-      S(180), A(260, -12, { dropL: 9.5 }), A(260, 12), S(180), A(180, 90),                            // the lee shore straight, then 11 Leeward: long right
+      S(180), A(260, -12, { dropL: 7, cliffW: 34 }), A(260, 12), S(180), A(180, 90, { dropL: 9.5, cliffW: 14 }),   // the lee shore straight along a beach, then 11 Leeward: long right
       S(150, { fit: true }), A(110, -32), A(110, 64), A(110, -32), S(110),            // Mangrove: a fast left-right-left in place of one long straight
       A(150, 90),                                                                     // 12 Home Bay: right onto the harbor straight
       S(200, { fit: true }),
