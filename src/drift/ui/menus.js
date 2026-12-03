@@ -430,6 +430,7 @@ export class Menus {
   }
   loadingGoal(el, p) {
     const fill = el._fill, done = p >= 1;
+    if (!done) p *= 0.97;   // [ui] the last 3% is the cut: the bar shows at most 97% until the world is truly ready
     el._goal = Math.max(el._goal || 0, p);
     if (document.documentElement.classList.contains('ui-static') || typeof fill.animate !== 'function') {
       el._shown = el._goal; fill.style.transform = `scaleX(${el._goal.toFixed(3)})`; el._pct.textContent = Math.round(el._goal * 100) + '%';
@@ -437,8 +438,8 @@ export class Menus {
       return;
     }
     const cur = Math.max(el._shown || 0, this.loadingShown(el)), goal = Math.max(el._goal, cur);
-    const ceil = done ? 1 : Math.max(goal, Math.min(0.995, el._goal + Math.min(0.12, (1 - el._goal) * 0.6)));
-    const catchMs = done ? 160 + 260 * (1 - cur) : goal > cur + 0.001 ? 140 + 520 * Math.min(1, goal - cur) : 0;
+    const ceil = done ? 1 : Math.max(goal, Math.min(0.97, el._goal + Math.min(0.12, (0.97 - el._goal) * 0.6)));
+    const catchMs = done ? 90 + 200 * (1 - cur) : goal > cur + 0.001 ? 140 + 520 * Math.min(1, goal - cur) : 0;
     const creepMs = done ? 0 : 60000, tau = 4500, total = catchMs + creepMs, kf = [{ transform: `scaleX(${cur.toFixed(4)})`, offset: 0, easing: 'cubic-bezier(0.2, 0.7, 0.3, 1)' }];
     if (catchMs) kf.push({ transform: `scaleX(${goal.toFixed(4)})`, offset: catchMs / total });
     for (let i = 1; !done && i <= 24; i++) {   // the creep: goal → ceiling, 1 - e^(-t/tau), sampled (linear between samples)
@@ -468,11 +469,20 @@ export class Menus {
     const m = /url\("?([^")]+)"?\)/.exec(div.style.backgroundImage || ''); if (!m) return null;
     const i = new Image(); i.src = m[1]; return i.decode ? i.decode().catch(() => null) : null;
   }
+  /** [ui] the end of a load: the bar runs from where it is (97% at most) to 100% in about a tenth of a second, the run
+   * begins under the card, and the card is cut (no fade) on the first frame after the world has been drawn (`drawn()`) */
+  async loadingCut(begin, drawn = () => true) {
+    const el = this.loadingEl;
+    if (el) { this.loading(true, 'READY', el._t, 1); await this.loadingSettled(); }
+    if (begin) begin();
+    for (let i = 0; i < 8; i++) { await new Promise((r) => requestAnimationFrame(r)); if (drawn()) break; }   // our frame callback runs after the game loop's: the world is on the canvas
+    if (el && this.loadingEl === el) { this.loadingEl = null; if (el._anim) el._anim.cancel(); el.remove(); if (el._settle) el._settle(); }
+  }
   /** resolves once the loading bar has filled to 100% (start() waits for it before the run begins); never waits long */
   loadingSettled() {
     const el = this.loadingEl;
     if (!el || el._shown >= 1 || !el._anim) return new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-    return new Promise((r) => { const t = setTimeout(r, 700); el._settle = () => { clearTimeout(t); el._settle = null; requestAnimationFrame(() => r()); }; if (el._shown >= 1) el._settle(); });
+    return new Promise((r) => { const t = setTimeout(r, 700); el._settle = () => { clearTimeout(t); el._settle = null; r(); }; if (el._shown >= 1) el._settle(); });
   }
 
   // ---------------------------------------------------------------- title

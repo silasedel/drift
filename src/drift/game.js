@@ -352,10 +352,9 @@ export class Game {
     // leave the garage view and settle the render size behind the card too, then show one finished frame at 100%
     this.syncGarage && this.syncGarage(); this.syncShowroomRes && this.syncShowroomRes();
     try { await this.firstFrames((f) => this.menus.loading(true, 'FINAL TOUCHES', this.tip, 0.96 + 0.035 * f)); } catch (e) { console.warn('[load] first frames', e); }
-    this.menus.loading(true, 'READY', this.tip, 1); await painted(); if (this.menus.loadingSettled) await this.menus.loadingSettled();   // [ui] the bar eases to 100%, then the run starts
-    this.menus.loading(false);
-    this.save.map = mapId; this.saveSoon();
-    this.begin();
+    // [ui] 100% only now: the bar runs the last 3%, the run begins under the card, and the card is cut on the first frame
+    // the world has been drawn (no fade, so neither the menu nor the title art can show through)
+    await this.menus.loadingCut(() => { this.save.map = mapId; this.saveSoon(); this.begin(); }, () => !this.covered);
   }
   // [ui] behind the loading card: wait until no loader has anything in flight (checked over a few frames, since a model's
   // textures start after the model itself), build the environment map from the loaded sky, then upload every texture
@@ -429,7 +428,7 @@ export class Game {
   }
   // [perf] a tier change held over from the last run lands here: its new shader variants are compiled behind the loading card
   // (as start() does), not on the first frames of the run
-  async restart() { this.menus.hideAll(); if (this.applyDueTier()) { this.state = 'loading'; this.menus.loading(true, 'LOADING', this.tip || TIPS[0], 0.9); try { await this.warmShaders(); } catch (e) { /* first frames compile instead */ } this.menus.loading(false); } if (this.mp && this.mp.host) this.mp.hostGroup(this.mapId); this.begin(); }
+  async restart() { this.menus.hideAll(); if (this.applyDueTier()) { this.state = 'loading'; this.menus.loading(true, 'LOADING', this.tip || TIPS[0], 0.9); try { await this.warmShaders(); } catch (e) { /* first frames compile instead */ } try { await this.firstFrames(); } catch (e) { /* settles in play */ } if (this.mp && this.mp.host) this.mp.hostGroup(this.mapId); await this.menus.loadingCut(() => this.begin(), () => !this.covered); return; } if (this.mp && this.mp.host) this.mp.hostGroup(this.mapId); this.begin(); }   // [ui] a tier change: the same cut as start()
   applyTier(name) { this.renderer.applyQuality(name); this.level && this.level.setupShadows(this.renderer.q); const D = this.renderer.drs; if (D) { D.tierFloor = false; D.stuck = 0; } this.renderer.pipe && this.renderer.pipe.setScale(1); }
   applyDueTier() { const t = this._tierDue; this._tierDue = null; if (t && this.settings.quality === 'auto' && t !== this.renderer.qualityName) { this.applyTier(t); return true; } return false; }
   begin() {

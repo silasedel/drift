@@ -1361,3 +1361,5 @@ body:has(.fm-pause) .dh { opacity: 0; }
 .rs-score.off { display: none; }
 .rs-main:has(> .rs-score.off) { grid-template-columns: minmax(0, 1fr); }
 .pd-read.practice .r-score, .pd-read.practice .r-mult { display: none; }
+/* [ui] nothing from the world floats over the loading card: multiplayer name tags hide while it is up */
+body:has(.fm-loading:not(.out)) .mp-tags { visibility: hidden; }
