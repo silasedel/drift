@@ -359,7 +359,7 @@ export function planSetPieces(level) {
 export function scatterRocks(level, scatter, sp) {
   const mats = sp.mats, _mx = new THREE.Matrix4(), _qq = new THREE.Quaternion(), _pp = new THREE.Vector3(), _ss = new THREE.Vector3();
   const { track: tr, terrain, def } = level, B = def.biome;
-  if (B.city || typeof KIT.boulder !== 'function') return;
+  if (B.city || !terrain || typeof KIT.boulder !== 'function') return;   // maps without a heightfield (the Lot) have nothing to scatter on
   const style = B.rockStyle || 'granite', rng = new RNG(4242 + (def.seed || 1));
   const geoOf = (parts) => parts && parts.find((p) => p.mat === 'rock' || p.mat === 'ice');
   const variants = (name, n, mk) => {
