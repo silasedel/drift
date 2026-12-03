@@ -89,6 +89,9 @@ LAYERS.circuit = LAYERS.valley; REAL_PAL.circuit = REAL_PAL.valley;
 // [td] Lone Star: the same venue ground, sun-dried (straw-coloured turf, paler earth)
 GROUND.cota = { ...GROUND.circuit, tint: [[1.06, 1.0, 0.9], [1.02, 0.96, 0.84], [1.12, 1.0, 0.52], [1.0, 0.94, 0.74], [0.98, 0.93, 0.84], [1.35, 1.22, 0.9]] };
 LAYERS.cota = LAYERS.valley; REAL_PAL.cota = REAL_PAL.valley;
+// [td] Harbor Yard stands on the lot's concrete. It must have a GROUND entry: without one the terrain falls back to three
+// separate layer textures, and with the headlight cookies of a night map that is more than 16 samplers in one shader.
+GROUND.harbor = GROUND.lot; LAYERS.harbor = LAYERS.lot; REAL_PAL.harbor = REAL_PAL.lot;
 
 const loadImg = (src) => new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
 

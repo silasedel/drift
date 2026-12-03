@@ -233,7 +233,35 @@ MAPS.cota = {
     ]) },
   targets: { bronze: 2500, silver: 5000, gold: 10500 },
 };
-export const MAP_ORDER = ['lot', 'valley', 'heights', 'redrock', 'ring', 'circuit', 'cota'];
+// ---------------------------------------------------------------- [td] easy 2: container port before dawn, in sea fog
+// Borrows the lot's flat concrete ground and night handling; its own look (looks.js), dressing (dress_harbor.js) and horizon.
+const HARBOR_PRE = [S(50), A(150, 25), S(36)], HARBOR_POST = [S(130), A(140, -30), S(70)];
+MAPS.harbor = {
+  id: 'harbor', name: 'HARBOR YARD', sub: 'Container port in the dawn sea fog', difficulty: 'EASY', song: 'quarter', like: 'lot', audioLike: 'lot', backdrop: 'harbor', night: 1,
+  env: { ...MAPS.lot.env }, biome: { ...MAPS.lot.biome },
+  terrain, shadowExtent: 80,
+  road: { barrier: 'circuit', railOffset: 6.5, shoulder: 'concrete', surface: 'road', wet: 0.6, centre: 'dash', kerbs: false, cornerMaxR: 90, ...ends(HARBOR_PRE, HARBOR_POST), tex: { asphalt: 'asphalt', concrete: 'concrete' } },
+  track: { stats: { km: 2.40, corners: 7 }, ds: 2, smooth: 14, lead: 40, tail: 60, start: { x: 0, z: 0, y: 6, heading: 0 }, defaults: { w: 70, rw: 9.5, rim: 1, run: 200, river: 0, mamp: 0, rough: 0, meander: 0, terrace: 0 },
+    // EASY, 2.5 km, flat, 26 m of road between the barriers and 6.5 m of concrete apron each side. Square corners at the ends
+    // of the stacks, the quay straight under the cranes, one long roundabout, an S through the reefer row.
+    segs: course([...HARBOR_PRE,
+      S(70, { rw: 11 }), S(150, { rw: 9.5 }),                                         // gate apron and grid
+      A(50, 90),                                                                      // 1 Stack End: square right
+      S(200),
+      A(50, -90),                                                                     // 2 Quayside: square left onto the quay
+      S(480),                                                                         // the quay straight, under the cranes, ship alongside
+      A(55, -30), A(62, 240, { rw: 10.5 }), A(55, -30, { rw: 9.5 }),                  // 3-5 CRANE CIRCLE: 240 deg round the crane base
+      S(240),
+      A(75, -50), A(75, 50),                                                          // 6-7 Reefer Row: wide S between the refrigerated stacks
+      S(120),
+      A(50, -90),                                                                     // 8 Cold Store: square left
+      S(220),
+      A(50, 90),                                                                      // 9 Gatehouse: square right to the line
+      S(170),
+      ...HARBOR_POST]) },
+  targets: { bronze: 2500, silver: 6000, gold: 14500 },   // [td] the valley's targets scaled by length: not yet calibrated with dev/driftrig.mjs targets
+};
+export const MAP_ORDER = ['lot', 'valley', 'heights', 'redrock', 'ring', 'circuit', 'cota', 'harbor'];
 
 // [lead] wider roads everywhere but the open lot: every paved half-width (rw) and the shelf cut for it (w) × ROAD_WIDEN.
 // Done once here so per-corner widening keeps its proportions; shared option objects are scaled only once.

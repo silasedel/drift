@@ -49,6 +49,13 @@ export const LOOKS = legacy ? {} : {
     fogColor: 0xbfd2ea, fogSun: 0xfff0d8, fogDensity: 0.00014, fogFalloff: 0.01, fogUniform: 0.00003, fogSunAmt: 1.05, fogSunPow: 8, fogMax: 0.75, haze: 1.9, hazeIso: 0.14,
     bloom: [0.08, 0.6, 1.2], exposure: 0.74, ae: 0.5, aeRef: 0.2, aeMin: 0.6, aeMax: 1.7, flare: 0.8, saturation: 1.14, contrast: 1.1 },
 };
+// [td] Harbor Yard: sea fog before dawn. Teal air, sodium lamps: the fog swallows everything past about 150 m, every flood
+// carries a wide halo and a cone, the wet asphalt mirrors them. The sun sits on the horizon as a faint warm stain.
+if (LOOKS.lot) LOOKS.harbor = { ...LOOKS.lot, sunDir: sun(110, 2.5), sunIntensity: 0.18, sunColor: 0xe0a680, ambient: 0.75, hemiSky: 0x3f7486, hemiGround: 0x1f2a2e, envIntensity: 0.6, exposure: 0.95,
+  skyTop: 0x0e1a22, skyHorizon: 0x3f555c, skyBottom: 0x2c3a3f, skyClouds: 0.6, skyCloudLit: 0x4c6068, skyCloudDark: 0x18232a, skyBands: 0.1, sunGlow: 0.18, stars: 0, cloudOver: 0.8,
+  fogColor: 0x2f4852, fogSun: 0x94775c, fogDensity: 0.008, fogFalloff: 0.004, fogUniform: 0.007, fogSunAmt: 0.1, fogSunPow: 10, fogMax: 0.95, haze: 0.9, hazeIso: 0.2,
+  halo: 0.55, haloFall: 0.075, haloBeam: 0.85, haloGain: 1.0, bloom: [0.3, 0.7, 0.85], bloomClamp: 24, saturation: 1.12, contrast: 1.08, roadWet: 0.9, wetReflect: 1,
+  ae: 0.6, aeRef: 0.042, aeMin: 0.45, aeMax: 1.8, flare: 0, flareLamps: 0.8, lampShadow: 0 };
 // [td] Lone Star: the circuit's race-day look moved to a golden late afternoon (low warm sun, long shadows, amber haze)
 if (LOOKS.circuit) LOOKS.cota = { ...LOOKS.circuit, sunDir: sun(-70, 17), sunIntensity: 5.4, sunColor: 0xffc98a, ambient: 1.0, hemiSky: 0xcdbba6, hemiGround: 0x7a6a48, skyTop: 0x4676bc, skyHorizon: 0xf6d2a0, skyBottom: 0xb09a7c, skyCloudLit: 0xffe2b8, skyCloudDark: 0xa08a86, fogColor: 0xe6cfa8, fogSun: 0xffd6a0, haze: 2.2, exposure: 0.8 };
 export { sun as sunDirection };

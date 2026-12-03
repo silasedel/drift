@@ -8,6 +8,7 @@ import { Simplex } from '../core/noise.js';
 import { dressLot } from './dress_lot.js';
 import { dressRing } from './dress_ring.js';
 import { dressCircuit } from './dress_circuit.js';
+import { dressHarbor } from './dress_harbor.js';
 
 const _c = new THREE.Color();
 const BLED = new Map();
@@ -459,6 +460,7 @@ export async function dressRoadside(level, A, progress) {
   // ---------------------------------------------------------------- the practice lot: a yard to slide around
   if (id === 'lot') await dressLot(level, A, put, at, rng);
   if (id === 'ring') await dressRing(level, A, put, at, rng);
+  if (id === 'harbor') await dressHarbor(level);   // [td]
   if (id === 'circuit' || id === 'cota') await dressCircuit(level, A, put, at, rng, { clearance, railOff });   // [nat]
 }
 const _n = new THREE.Vector3();

@@ -28,7 +28,7 @@ import { Road } from '../src/drift/road.js';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2), VERBOSE0 = args.includes('-v'), PNG = args.includes('--png');
 const ids = args.filter((a) => !a.startsWith('-'));
-const TARGET = { valley: 3300, heights: 2900, redrock: 3800, ring: 3600, circuit: 3350, cota: 3750 };   // wave 2 brief: hard maps doubled, the others lengthened
+const TARGET = { valley: 3300, heights: 2900, redrock: 3800, ring: 3600, circuit: 3350, cota: 3750, harbor: 2400 };   // wave 2 brief: hard maps doubled, the others lengthened
 const FAR_ARC = 130, MIN_FAR = 45, G = 9.81;
 const deg = (r) => r * 180 / Math.PI;
 
@@ -55,6 +55,7 @@ export function analyse(id, def = MAPS[id]) {
       if (d < 90) { const h = Math.abs(tr.py[i] - tr.py[j]) / d; if (h > dy.v) dy = { v: h, a: i * ds - road.sStart, b: j * ds - road.sStart, d, h: Math.abs(tr.py[i] - tr.py[j]) }; }
     } else {
       const need = tr.ch.rw[i] + tr.ch.rw[j] + 2 * railOff + 3;
+      if (arc < need * 1.6) continue;                                   // two points this close along a wide road are simply the same stretch of it
       if (d - need < throat.d - throat.need) throat = { d, need, a: i * ds - road.sStart, b: j * ds - road.sStart };
     }
   }
