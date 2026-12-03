@@ -402,10 +402,10 @@ MAPS.sakura = {
   respawnOff: { far: 16, time: 1.4 },   // [sak] off the edge or far off the road: fade and back on the course (game.js watchOffTrack)
   env: { ...MAPS.valley.env }, biome: { ...MAPS.valley.biome, warp: 0.1, wallRough: 8, terraceH: 14, mtnAmp: 0, rimFar: 150,
     side: { up: [0.3, -1], rise: 0.5, fall: 0.85, crest: 170, floor: 115, cut: 1.15, fill: 0.95, shoulder: 2.2, detail: 16, spur: 16, edge: 420 },   // [sak] terrain.js TG_SIDE
-    sea: { level: 112, reach: 9000 } },
+    sea: { level: 112, reach: 9000, glitter: { amp: 0.9, spark: 0.35, rough: 0.34 } } },   // [sak] swell and a broad sun path instead of a mirror line (the 'pillar' under the sun)
   terrain: { ...terrain, margin: 560 }, shadowExtent: 70,
   road: { closureProps: false, barrier: 'guardrail', railOffset: 1.1, shoulder: 'grass', centre: 'double', lineColor: 0xe8e8e2, kerbs: false, ...ends(SAKURA_PRE, SAKURA_POST), tex: { asphalt: 'asphalt_worn', rail: 'metal_rail', concrete: 'concrete' },
-    railMode: sakuraRail, railPaint: 0xe9e9e4, fallOff: true },
+    railMode: sakuraRail, railPaint: 0xe9e9e4, fallOff: true, railTidy: { minRun: 32, fillGap: 26, end: 6 } },   // [sak] no rail stubs; free ends flare and turn down (road.js)
   track: { stats: { km: 4.29, corners: 25 }, ds: 2, smooth: 12, lead: 40, tail: 60, start: { x: 0, z: 0, y: 560, heading: 20 }, defaults: { w: 11, rw: 5.0, rim: 64, run: 140, river: 0, mamp: 0.7, rough: 0.6, terrace: 0, cliffW: 18 },
     // EXTREME: the longest map. A descent at up to 10 %: summit esses, a ladder of three hairpins, the balcony, a gallery
     // tunnel, more hairpins, the torii straight, a second curving tunnel that opens toward the sun, a last ladder, the bridge.

@@ -16,6 +16,9 @@ export const ATMOS = {
     // [atmo] far fog takes the sky photo's own horizon colour in each direction (no hard seam where the land or sea meets
     // the photo): the panorama, and amount, its rotation (rad), its lift (rad), gain; amount 0 = off (level.update keeps it in step)
     tAtSky: { value: null }, uAtSky: { value: new THREE.Vector4(0, 0, 0, 1) },
+    // [sak] beyond x m the fog thickens to fully opaque by y m (0, 0 = off): the far sea / plain meets the far clip and the sky
+    // below the horizon in one colour (env.fogSkyFar)
+    uAtSkyFar: { value: new THREE.Vector2(0, 0) },
     tAtShadow: { value: null },
     uAtMap: { value: new THREE.Vector4(0, 0, 1, 1) },        // origin x, origin z, 1/size x, 1/size z
     uAtShadow: { value: new THREE.Vector4(0, 0, 4, 0) },     // enabled, base altitude, softness, strength floor
@@ -31,7 +34,7 @@ export const ATMOS = {
 // Shared GLSL (also used by custom ShaderMaterials such as water). Needs `cameraPosition`.
 export const ATMOS_GLSL = /* glsl */`
   uniform vec3 uAtSunDir; uniform vec3 uAtSunCol; uniform vec3 uAtFogCol;
-  uniform vec4 uAtFog; uniform vec4 uAtFog2; uniform vec4 uAtMist; uniform vec3 uAtMistCol; uniform sampler2D tAtSky; uniform vec4 uAtSky; uniform sampler2D tAtShadow; uniform vec4 uAtMap; uniform vec4 uAtShadow;
+  uniform vec4 uAtFog; uniform vec4 uAtFog2; uniform vec4 uAtMist; uniform vec3 uAtMistCol; uniform sampler2D tAtSky; uniform vec4 uAtSky; uniform vec2 uAtSkyFar; uniform sampler2D tAtShadow; uniform vec4 uAtMap; uniform vec4 uAtShadow;
   float atSunVis(vec3 wp) {
     if (uAtShadow.x < 0.5) return 1.0;
     vec2 uv = (wp.xz - uAtMap.xy) * uAtMap.zw;
@@ -56,6 +59,7 @@ export const ATMOS_GLSL = /* glsl */`
       c = (c * f + mc * fm) / max(f + fm, 1e-4); f = f + fm - f * fm;
     }
     if (uAtSky.x > 0.0) {
+      if (uAtSkyFar.y > 0.0) f = max(f, smoothstep(uAtSkyFar.x, uAtSkyFar.y, dist));
       float az = atan(rd.x, -rd.z) - uAtSky.y;
       vec2 puv = vec2(fract(az / 6.2831853 + 0.5), 0.5 + (0.03 + uAtSky.z) / 3.14159265);
       puv.x = clamp(puv.x, 0.002, 0.998);
@@ -149,4 +153,26 @@ export function setAtmosphere(env) {
   u.uAtMist.value.set(env.mist ?? 0, env.mistFall ?? 0.02, env.mistBase ?? 0, env.mistMax ?? 0.97);
   u.uAtMistCol.value.set(env.mistColor ?? env.fogColor ?? 0xc8d0dc);
   u.uAtSky.value.x = 0;
+  if (u.uAtSkyFar) u.uAtSkyFar.value.set(...(env.fogSkyFar || [0, 0]));
+}
+
+// [sak] The sky photo's horizon as a 512 x 1 strip: each column the mean of the photo 0.3-3.5 deg above its horizon, blurred
+// round the circle (sigma ~4 deg), hot columns (the sun's own) clamped to 1.6x the strip's mean, the photo's saturation grade
+// baked in. Used as the far fog colour (tAtSky) and the sky's horizon haze: no streaks per azimuth, no line at the horizon.
+export function horizonStrip(pano, lift = 0, sat = 1) {
+  const img = pano && pano.image; if (!img || !img.width) return null;
+  const W = 512, H = 48, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const v = (e) => 0.5 + (e + lift) / Math.PI, e0 = 0.3 * Math.PI / 180, e1 = 3.5 * Math.PI / 180;   // texture v (0 = bottom row)
+  const y0 = (1 - v(e1)) * img.height, y1 = (1 - v(e0)) * img.height;
+  const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, y0, img.width, Math.max(1, y1 - y0), 0, 0, W, H);
+  const px = g.getImageData(0, 0, W, H).data, col = new Float32Array(W * 3), lin = (x) => Math.pow(x / 255, 2.2);
+  for (let x = 0; x < W; x++) for (let y = 0; y < H; y++) for (let k = 0; k < 3; k++) col[x * 3 + k] += lin(px[(y * W + x) * 4 + k]) / H;
+  let mean = 0; for (let x = 0; x < W; x++) mean += (col[x * 3] * 0.2126 + col[x * 3 + 1] * 0.7152 + col[x * 3 + 2] * 0.0722) / W;
+  for (let x = 0; x < W; x++) { const l = col[x * 3] * 0.2126 + col[x * 3 + 1] * 0.7152 + col[x * 3 + 2] * 0.0722, k = l > mean * 1.6 ? mean * 1.6 / l : 1; for (let j = 0; j < 3; j++) col[x * 3 + j] *= k; }
+  const out = new Float32Array(W * 3), sg = 6, R = sg * 3;
+  for (let x = 0; x < W; x++) { let ws = 0; for (let d = -R; d <= R; d++) { const w = Math.exp(-d * d / (2 * sg * sg)), xx = (x + d + W) % W; ws += w; for (let j = 0; j < 3; j++) out[x * 3 + j] += col[xx * 3 + j] * w; } for (let j = 0; j < 3; j++) out[x * 3 + j] /= ws; }
+  const data = new Uint8Array(W * 4);
+  for (let x = 0; x < W; x++) { const l = out[x * 3] * 0.2126 + out[x * 3 + 1] * 0.7152 + out[x * 3 + 2] * 0.0722; for (let j = 0; j < 3; j++) data[x * 4 + j] = Math.round(255 * Math.pow(Math.max(0, Math.min(1, l + (out[x * 3 + j] - l) * sat)), 1 / 2.2)); data[x * 4 + 3] = 255; }
+  const t = new THREE.DataTexture(data, W, 1); t.wrapS = THREE.RepeatWrapping; t.magFilter = t.minFilter = THREE.LinearFilter; t.colorSpace = THREE.NoColorSpace; t.needsUpdate = true;
+  return t;
 }

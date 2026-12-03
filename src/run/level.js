@@ -5,7 +5,7 @@ import { Sky } from '../world/sky.js';
 import { Weather } from '../game/fx.js';
 import { Track } from './track.js';
 import { Terrain } from './terrain.js';
-import { ATMOS, ATMOS_GLSL, installAtmos, setAtmosphere } from './atmos.js';
+import { ATMOS, ATMOS_GLSL, installAtmos, setAtmosphere, horizonStrip } from './atmos.js';
 import { buildContent } from './content.js';
 
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _v4 = new THREE.Vector4(), _up = new THREE.Vector3(0, 1, 0), _m1 = new THREE.Matrix4(), _m2 = new THREE.Matrix4();
@@ -249,7 +249,13 @@ export class Level {
   update(dt, t, camera, focus) {
     this.sky.update(camera, t);
     { const su = this.sky.uniforms, A = ATMOS.uniforms.uAtSky, k = (this.env && this.env.fogFromSky) || 0, on = k > 0 && su.uPano.value && su.uPanoMix.value > 0.5;   // [atmo] far fog in the sky photo's horizon colours
-      ATMOS.uniforms.tAtSky.value = on ? su.uPano.value : null; A.value.set(on ? k : 0, su.uPanoRot.value, su.uPanoLift.value, su.uPanoGrade ? su.uPanoGrade.value.x : 1); }
+      let tex = on ? su.uPano.value : null;
+      if (on && this.env.fogStrip) {   // [sak] a blurred strip of the photo's horizon (atmos.js horizonStrip), shared with the sky's horizon haze
+        const key = tex.uuid + ':' + su.uPanoLift.value + ':' + su.uPanoGrade.value.y;
+        if (this._hzKey !== key) { const st = horizonStrip(tex, su.uPanoLift.value, su.uPanoGrade.value.y); if (st) { if (this._hzTex) this._hzTex.dispose(); this._hzTex = st; this._hzKey = key; } }
+        if (this._hzTex && this._hzKey === key) { tex = this._hzTex; su.tHz.value = tex; su.uHz.value.x = 1; }
+      } else if (su.uHz) su.uHz.value.x = 0;
+      ATMOS.uniforms.tAtSky.value = tex; A.value.set(on ? k : 0, su.uPanoRot.value, su.uPanoLift.value, su.uPanoGrade ? su.uPanoGrade.value.x : 1); }
     this.weather.update(dt, camera);
     if (this.terrain) this.terrain.update(camera, t);
     this.updateShadowCamera(focus || camera.position);

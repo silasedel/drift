@@ -484,6 +484,30 @@ export class Road {
         if (m === 'open') this.railOpen[sd][i] = 1; if (m === 'open' || m === 'hide') hide[sd][i] = 1;
       }
     }
+    // [sak] opts.railTidy { minRun, fillGap, end } (m): open gaps shorter than fillGap between two barriers (or a barrier and a
+    // tunnel / bridge) get the rail, visible runs shorter than minRun are lengthened (no 2-18 m stubs where the drop hovers at the
+    // threshold), and a free end (one that does not meet a structure) is a terminal: the beam flares away from the road and
+    // turns down into the ground over its last `end` metres. railOpen follows, so the collision matches what is drawn.
+    if (hide && O.railTidy) {
+      const { minRun = 30, fillGap = 24, end = 6 } = O.railTidy, mr = Math.round(minRun / tr.ds), fg = Math.round(fillGap / tr.ds), ne = Math.max(2, Math.round(end / tr.ds));
+      for (let sd = 0; sd < 2; sd++) {
+        const H = hide[sd], OP = this.railOpen[sd], on = (k) => { OP[k] = 0; H[k] = 0; };
+        for (let i = i0, g0 = -1; i <= i1; i++) { if (OP[i]) { if (g0 < 0) g0 = i; } else { if (g0 > i0 && i - g0 <= fg) for (let k = g0; k < i; k++) on(k); g0 = -1; } }
+        const runs = []; for (let i = i0, r0 = -1; i <= i1 + 1; i++) { const v = i <= i1 && !H[i]; if (v && r0 < 0) r0 = i; if (!v && r0 >= 0) { runs.push([r0, i - 1]); r0 = -1; } }
+        for (const r of runs) for (let k = 0; r[1] - r[0] + 1 < mr && k < mr * 2; k++) {
+          const lo = r[0] - 1, hi = r[1] + 1, canLo = lo >= i0 && OP[lo], canHi = hi <= i1 && OP[hi];
+          if (!canLo && !canHi) break;
+          if (canLo && (k % 2 === 0 || !canHi)) { on(lo); r[0] = lo; } else { on(hi); r[1] = hi; }
+        }
+        for (const [a, b] of runs) for (const [e, dir] of [[a, 1], [b, -1]]) {
+          const nb = e - dir; if (nb < i0 || nb > i1 || !OP[nb]) continue;   // meets a structure / the road's own end: no terminal
+          for (let k = 0; k < ne && e + dir * k >= a && e + dir * k <= b; k++) {
+            const p = lines[sd][e + dir * k], f = (1 - k / ne) ** 2;
+            p.y -= 0.78 * f; p.x += p.ox * 0.7 * f; p.z += p.oz * 0.7 * f;
+          }
+        }
+      }
+    }
     const vis = (sd, i) => (!show || show[i]) && !(hide && hide[sd][i]);
     for (let sd = 0; sd < 2; sd++) {
       // break the sweep into chunks so frustum culling works (and into the visible runs when only some of it is drawn)

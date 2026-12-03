@@ -3470,6 +3470,149 @@
    ],
    "kb": 158,
    "credit": "dried-sagebrush (dried sagebrush.blend, 6 sprigs arranged into a clump) (user download, licensed by the user)"
+  },
+  {
+   "name": "sak_cagelamp",
+   "size": [
+    1.06,
+    0.16,
+    0.31
+   ],
+   "tris": 2036,
+   "origin": "mount-face",
+   "tags": [
+    "sakura",
+    "lamp"
+   ],
+   "emissive": "CageLamp",
+   "kb": 856,
+   "credit": "Ceiling Lamp 1 - Caged Fluorescent Ceiling Light (Southline Models library, user download)"
+  },
+  {
+   "name": "sak_mirror",
+   "size": [
+    0.9,
+    3.28,
+    0.37
+   ],
+   "tris": 6139,
+   "origin": "pole-base",
+   "tags": [
+    "sakura",
+    "sign",
+    "mirror"
+   ],
+   "alpha": "test",
+   "kb": 183,
+   "credit": "Japanese Road Signs Pack (28 road signs and more), user download; warning faces generated (sakura_sign_tex.py)"
+  },
+  {
+   "name": "sak_mirror_b",
+   "size": [
+    0.82,
+    3.36,
+    0.63
+   ],
+   "tris": 8085,
+   "origin": "pole-base",
+   "tags": [
+    "sakura",
+    "sign",
+    "mirror"
+   ],
+   "alpha": "test",
+   "kb": 244,
+   "credit": "Japanese Road Signs Pack (28 road signs and more), user download; warning faces generated (sakura_sign_tex.py)"
+  },
+  {
+   "name": "sak_warn_r",
+   "size": [
+    0.85,
+    2.73,
+    0.16
+   ],
+   "tris": 1780,
+   "origin": "pole-base",
+   "tags": [
+    "sakura",
+    "sign",
+    "warning"
+   ],
+   "alpha": "test",
+   "kb": 232,
+   "credit": "Japanese Road Signs Pack (28 road signs and more), user download; warning faces generated (sakura_sign_tex.py)"
+  },
+  {
+   "name": "sak_warn_l",
+   "size": [
+    0.85,
+    2.73,
+    0.16
+   ],
+   "tris": 1780,
+   "origin": "pole-base",
+   "tags": [
+    "sakura",
+    "sign",
+    "warning"
+   ],
+   "alpha": "test",
+   "kb": 232,
+   "credit": "Japanese Road Signs Pack (28 road signs and more), user download; warning faces generated (sakura_sign_tex.py)"
+  },
+  {
+   "name": "sak_warn_w",
+   "size": [
+    0.85,
+    2.73,
+    0.16
+   ],
+   "tris": 1780,
+   "origin": "pole-base",
+   "tags": [
+    "sakura",
+    "sign",
+    "warning"
+   ],
+   "alpha": "test",
+   "kb": 232,
+   "credit": "Japanese Road Signs Pack (28 road signs and more), user download; warning faces generated (sakura_sign_tex.py)"
+  },
+  {
+   "name": "sak_arrow_r",
+   "size": [
+    0.55,
+    1.42,
+    0.07
+   ],
+   "tris": 68,
+   "origin": "pole-base",
+   "tags": [
+    "sakura",
+    "sign",
+    "arrow"
+   ],
+   "alpha": "test",
+   "kb": 173,
+   "credit": "Japanese Road Signs Pack (28 road signs and more), user download; warning faces generated (sakura_sign_tex.py)"
+  },
+  {
+   "name": "sak_arrow_l",
+   "size": [
+    0.55,
+    1.42,
+    0.07
+   ],
+   "tris": 68,
+   "origin": "pole-base",
+   "tags": [
+    "sakura",
+    "sign",
+    "arrow"
+   ],
+   "alpha": "test",
+   "kb": 173,
+   "credit": "Japanese Road Signs Pack (28 road signs and more), user download; warning faces generated (sakura_sign_tex.py)"
   }
  ],
  "credits": [

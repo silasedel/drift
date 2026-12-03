@@ -1,10 +1,11 @@
 // SAKURA PASS: a touge cut into the side of a mountain at sunset, with light snow falling. [td] [sak]
-// The terrain (terrain.js TG_SIDE) benches the road into the slope; this file dresses it: two bored tunnels (weathered concrete
-// portals, painted lower walls, shotcrete arch, sodium lamp rows, gutters, cable trays, jet fans), the torii and stone lanterns,
-// the gorge bridge, low curbs and delineators where the edge is open, curve mirrors on the blind hairpins, a fishing town on
-// the coastal plain far below, the distant ranges across the bay and inland (snow on the high peaks), and falling snow.
+// The terrain (terrain.js TG_SIDE) benches the road into the slope; this file dresses it: two NATM mountain tunnels (cast
+// concrete lining, caged fluorescent fittings, drains, walkways, emergency equipment, headwall portals under the hillside), the
+// torii and stone lanterns, the gorge bridge (vermilion handrail), low curbs where the edge is open, curve mirrors and Japanese
+// road signs, a fishing town on the coastal plain far below, the distant ranges across the bay and inland, and falling snow.
 import * as THREE from 'three';
-import { frame, hash, boxesMesh, instProp, glowMesh, lampHead, lampPool } from './dress_kit.js';
+import { frame, hash, boxesMesh, instProp, glowMesh, lampHead, lampPool, litBoxes } from './dress_kit.js';
+import { chainCompile } from '../run/atmos.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 
@@ -14,23 +15,18 @@ export async function dressSakura(level, A) {
   // ---------------------------------------------------------------- torii straight: the gate and stone lanterns
   for (const g of tag('torii')) { const s = (g.s0 + g.s1) / 2, p = P(s, 0); gates.push([p.x, p.y - 0.1, p.z, p.h - Math.PI / 2, (E(s) * 2 + 2.6) / 7.0, null, s]);
     for (let q = g.s0 + 10; q < g.s1 - 5; q += 22) for (const sd of [-1, 1]) { const l = P(q, sd * (E(q) + 1.3)); lanterns.push([l.x, ground(l.x, l.z, l.y), l.z, l.h, 1.4, null, q]); glows.push([l.x, l.y + 2.0, l.z, 0.22, 0xffb060, 5]); lampHead(level, l.x, l.y + 2.0, l.z, 0xffb060, 4, 0.3, 'lamp'); } }
-  // ---------------------------------------------------------------- the gorge bridge: vermilion parapets on the barrier line, piers, deck
-  for (const g of tag('bridge')) for (let s = g.s0; s <= g.s1; s += 4) for (const sd of [-1, 1]) {
-    const p = P(s, sd * (E(s) + 0.2)); boxes.push([p.x, p.y + 0.55, p.z, 0.35, 1.1, 4.1, p.h, 0xa03a2c]);
-    if (Math.round((s - g.s0) / 4) % 5 === 0) boxes.push([p.x, p.y + 0.65, p.z, 0.6, 1.3, 0.6, p.h, 0x8a2a20]);
-    if (Math.round((s - g.s0) / 4) % 5 === 2) { const gy = Math.min(p.y - 8, ground(p.x, p.z, p.y) - 1.5); boxes.push([p.x, (p.y + gy) / 2 - 0.6, p.z, 2.2, p.y - gy, 2.8, p.h, 0x8a857a]); if (sd > 0) { const c = P(s, 0); boxes.push([c.x, p.y - 1.05, c.z, (E(s) + 0.9) * 2, 1.1, 20.2, p.h, 0x8a857a], [c.x, p.y - 2.4, c.z, (E(s) + 0.3) * 2, 1.6, 2.4, p.h, 0x7d786e]); } }
-  }
-  boxesMesh(level, boxes, { name: 'sakura:bridge', roughness: 0.85 }); glowMesh(level, glows);
+  glowMesh(level, glows);
   const n3 = await instProp(level, A, 'torii', gates, { solid: true }), n4 = await instProp(level, A, 'stone_lantern', lanterns, { solid: true });
   for (const g of gates) { const half = g[4] * 3.6; for (const sd of [-1, 1]) level.solids.push({ x: g[0] - Math.cos(g[3] + Math.PI / 2) * sd * half, z: g[2] + Math.sin(g[3] + Math.PI / 2) * sd * half, r: 0.6 }); }
 
+  const bridge = await buildBridge(level, A);
   const tunnels = await buildTunnels(level, A);
   const edges = await buildEdges(level, A);
-  const mirrors = buildMirrors(level);
+  const furniture = await buildMirrorsAndSigns(level, A);
   const town = buildTown(level);
   buildRanges(level);
   // [atmo] the falling snow is now src/drift/fx/snowfall.js (driftfx MAPFX.sakura 'light'); buildSnow is kept for reference
-  level.sakuraStats = { torii: n3, lanterns: n4, tunnels, edges, mirrors, town };
+  level.sakuraStats = { torii: n3, lanterns: n4, tunnels, lamps: level.sakuraTunnel && level.sakuraTunnel.lamps, edges, ...furniture, bridge, town };
 }
 
 // ---------------------------------------------------------------- helpers
@@ -53,87 +49,315 @@ function sweep(tr, list, profile, yOf = (s) => tr.y(s)) {
 const merge = (runs) => { const out = []; for (const g of runs) { const p = out[out.length - 1]; if (p && g.s0 <= p.s1 + 1) p.s1 = g.s1; else out.push({ s0: g.s0, s1: g.s1 }); } return out; };
 
 // ---------------------------------------------------------------- tunnels
-// Bored through the spur the terrain raises over every 'tunnel' section (track channel bore = 1: vertical trench walls the
-// width of the shell). Cross-section: raised inspection walkways with a gutter grate at their foot, painted wall panels to
-// 2.8 m, a shotcrete arch to 7.1 m, sodium lamps in two rows on the arch shoulders, a cable tray on the left wall, jet fans
-// in pairs under the crown. Each portal: a headwall of weathered, rain-streaked concrete with a projecting collar, wing walls
-// down the cut, and a cap of forest floor over the trench between the portals.
+// Two NATM mountain tunnels bored through the spur the terrain raises over every 'tunnel' section (track channel bore = 1: a
+// trench the width of the shell, closed over by a mound of hillside). Cross-section, outward from the road: a side drain with a
+// steel grate, a 25 cm kerb and a 1.2 m inspection walkway, then the cast-in-place lining: smooth concrete (tunnel_lining scan)
+// with a painted lower band, ring joints every 10.5 m (the travelling form), leak stains and white efflorescence at some joints,
+// soot over the lanes; a cable tray and conduit on the walls. Light: caged fluorescent fittings (the user's library model) on
+// both shoulders, close-set in the entrance zones; their light is baked into the lining, the walkway and the road (pools), a few
+// real point lights follow the car, and the sky light fades out over the first metres inside (the car darkens with it). Yellow
+// no-overtaking centre lines, emergency phones, extinguisher / hydrant cabinets with push buttons. Portals: a headwall of
+// weathered, rain-streaked concrete with a projecting arch ring and a carved granite name plate, the hillside mound behind it.
+const TUN_ATLAS = { name: [[0, 0.75, 0.5, 1], [0, 0.5, 0.5, 0.75]], phone: [0.5, 0.75, 0.75, 1], fire: [0.75, 0.75, 1, 1], btn: [0.5, 0.5, 0.75, 0.75], phonebox: [0.75, 0.5, 1, 0.75], cab: [0, 0, 0.5, 0.5], info: [0.5, 0, 1, 0.5] };
+const LAMP_COL = new THREE.Color(0xfff0d6);
+const WALKH = 0.25, SPRING = 2.4, RV = 4.6;     // walkway height, springline, arch rise: crown at 7.0 m
+// lining cross-section [t, y] from the left foot over the crown to the right foot; slightly battered lower walls
+function liningProfile(half) {
+  const p = [];
+  for (let k = 0; k <= 3; k++) { const y = WALKH + (SPRING - WALKH) * k / 3; p.push([-(half - 0.18 * (1 - k / 3) ** 1.5), y]); }
+  for (let k = 1; k < 24; k++) { const a = Math.PI * k / 24; p.push([-half * Math.cos(a), SPRING + RV * Math.sin(a)]); }
+  for (let k = 3; k >= 0; k--) { const y = WALKH + (SPRING - WALKH) * k / 3; p.push([half - 0.18 * (1 - k / 3) ** 1.5, y]); }
+  return p;
+}
+const GLSL_HASH = /* glsl */`
+  float tnH(float n){ return fract(sin(n * 127.1) * 43758.5453); }
+  float tnN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); float a = tnH(i.x + i.y * 57.0), b = tnH(i.x + 1.0 + i.y * 57.0), c = tnH(i.x + (i.y + 1.0) * 57.0), d = tnH(i.x + 1.0 + (i.y + 1.0) * 57.0); return mix(mix(a, b, f.x), mix(c, d, f.x), f.y); }
+  float tnF(vec2 p){ return tnN(p) * 0.55 + tnN(p * 2.1 + 3.7) * 0.3 + tnN(p * 4.3 + 9.1) * 0.15; }
+`;
+// patch a tunnel surface material: aLit.x = baked lamp irradiance, aLit.y = how much sky / sun reaches the point (1 at the portal,
+// ~0 deep inside). opts.lining adds the lining's weathering from the raw uv (u = s, v = metres round the profile, uArc total).
+function tunnelSurface(m, opts = {}) {
+  const U = { uLampCol: { value: LAMP_COL.clone() }, uArc: { value: opts.arc || 1 }, uPaintH: { value: opts.paintH || 0 } };
+  m.userData.tun = U; m.side = THREE.DoubleSide;
+  return chainCompile(m, (sh) => {
+    Object.assign(sh.uniforms, U);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aLit; varying vec2 vLit; varying vec2 vRawUv;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLit = aLit; vRawUv = uv;');
+    let fs = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vLit; varying vec2 vRawUv; uniform vec3 uLampCol; uniform float uArc, uPaintH;\n' + GLSL_HASH)
+      .replace('float atVis = atSunVis(vAtW);', 'float atVis = atSunVis(vAtW) * vLit.y;');
+    if (opts.lining) fs = fs.replace('#include <map_fragment>', /* glsl */`#include <map_fragment>
+      float tS = vRawUv.x, tV = vRawUv.y, foot = min(tV, uArc - tV), tExtra = 0.0;
+      float jI = floor(tS / 10.5 + 0.5), dj = abs(tS - jI * 10.5), jh = tnH(jI * 1.37 + 0.3), jh2 = tnH(jI * 3.11 + 7.0);
+      float joint = 1.0 - smoothstep(0.008, 0.028, dj);
+      float seam = (1.0 - smoothstep(0.004, 0.016, abs(fract((foot - uPaintH) / 1.5 + 0.5) - 0.5) * 1.5)) * step(uPaintH + 0.4, foot) * 0.5;
+      float upper = smoothstep(uPaintH + 0.6, uArc * 0.5, foot);
+      float soot = upper * (0.35 + 0.45 * tnF(vec2(tS * 0.12, tV * 0.35))) * (0.55 + 0.45 * smoothstep(uArc * 0.25, uArc * 0.5, foot));
+      // leaks: a wet streak down from the crown at some joints, widening and fading toward the walls; calcite crust along it
+      float lw = 0.25 + 0.9 * jh2, run = 1.0 - smoothstep(uArc * (0.12 + 0.2 * jh), uArc * (0.3 + 0.18 * jh), foot);
+      float leak = step(0.45, jh) * (1.0 - smoothstep(lw * 0.3, lw, dj + (tnF(vec2(tV * 0.9, jI)) - 0.5) * 0.5)) * (1.0 - run) * (0.6 + 0.4 * tnF(vec2(tS * 1.3, tV * 2.0)));
+      float effl = step(0.62, jh2) * (1.0 - smoothstep(0.02, 0.12 + 0.12 * jh, dj + (tnF(vec2(tV * 3.0, jI * 1.7)) - 0.5) * 0.18)) * smoothstep(uArc * 0.2, uArc * 0.42, foot) * smoothstep(0.35, 0.65, tnF(vec2(tS * 3.0, tV * 1.4)));
+      vec3 dC = diffuseColor.rgb;
+      dC *= 1.0 - joint * 0.55 - seam * 0.18;
+      dC *= 1.0 - soot * 0.74;
+      dC = mix(dC, dC * vec3(0.42, 0.4, 0.37), leak * 0.75);
+      dC = mix(dC, vec3(0.8, 0.79, 0.75), effl * 0.4);
+      // painted lower band (both walls): off-white with tyre spray and road grime toward the foot, a worn edge at the top
+      float paint = 1.0 - smoothstep(uPaintH - 0.01, uPaintH + 0.01, foot);
+      float tl = dot(diffuseColor.rgb, vec3(0.333)) / 0.3;
+      vec3 pc = vec3(0.6, 0.595, 0.56) * (0.7 + 0.3 * tl) * (0.9 + 0.2 * tnF(vec2(tS * 0.9, foot * 0.7)));
+      float grime = (1.0 - smoothstep(0.0, 1.1 + 0.5 * tnF(vec2(tS * 0.25, 1.0)), foot)) * 0.6 + tnF(vec2(tS * 0.6, foot * 2.0)) * 0.12 + smoothstep(0.55, 0.9, tnF(vec2(tS * 2.3, foot * 0.25))) * 0.18 * (1.0 - smoothstep(0.0, uPaintH, foot));
+      pc *= 1.0 - grime; pc *= 1.0 - joint * 0.4;
+      dC = mix(dC, pc, paint);
+      dC *= 1.0 - (1.0 - smoothstep(0.0, 0.025, abs(foot - uPaintH))) * 0.35;
+      diffuseColor.rgb = dC; tExtra = leak * 0.45 - paint * 0.3 - effl * 0.1;`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor - tExtra, 0.2, 1.0);');
+    fs = fs.replace('#include <lights_fragment_end>', /* glsl */`#include <lights_fragment_end>
+      reflectedLight.indirectDiffuse *= 0.08 + 0.92 * vLit.y; reflectedLight.indirectSpecular *= 0.15 + 0.85 * vLit.y;
+      reflectedLight.indirectDiffuse += BRDF_Lambert(diffuseColor.rgb) * uLampCol * vLit.x;`);
+    sh.fragmentShader = fs;
+  }, 'sak-tun' + (opts.lining ? 'L' : ''));
+}
+// baked irradiance from the fittings at the vertices of g (positions world, normals computed); sky(s) per row
+function bakeLit(g, lamps, sOf, skyOf, I = 48) {
+  const P = g.attributes.position, N = g.attributes.normal, lit = new Float32Array(P.count * 2), v = new THREE.Vector3(), n = new THREE.Vector3(), d = new THREE.Vector3();
+  for (let i = 0; i < P.count; i++) {
+    v.fromBufferAttribute(P, i); n.fromBufferAttribute(N, i); const s = sOf(i); let E = 0;
+    for (const L of lamps) {
+      if (Math.abs(L.s - s) > 26) continue;
+      d.subVectors(L.p, v); const d2 = Math.max(d.lengthSq(), 1.0), dl = Math.sqrt(d2); d.divideScalar(dl);
+      const cs = Math.abs(n.dot(d)), cl = Math.max(0, -d.dot(L.n));
+      E += I * cs * (0.3 + 0.7 * cl) / d2;
+    }
+    lit[i * 2] = Math.min(E, 9); lit[i * 2 + 1] = skyOf(s);
+  }
+  g.setAttribute('aLit', new THREE.BufferAttribute(lit, 2));
+}
+function quad(pos, uv, idx, a, b, c, d, u0, v0, u1, v1) {   // a b c d counter-clockwise seen from the front, uv rect
+  const k = pos.length / 3; pos.push(...a, ...b, ...c, ...d); uv.push(u0, v0, u1, v0, u1, v1, u0, v1); idx.push(k, k + 1, k + 2, k, k + 2, k + 3);
+}
+function geo(pos, uv, idx) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g; }
+
 async function buildTunnels(level, A) {
-  const { tr, P, E, ground } = frame(level), runs = merge((tr.tags || []).filter((g) => g.tag === 'tunnel')); if (!runs.length) return 0;
+  const { tr, P, E, ground } = frame(level), road = level.road, runs = merge((tr.tags || []).filter((g) => g.tag === 'tunnel')); if (!runs.length) return 0;
   const root = new THREE.Group(); root.name = 'sakura:tunnels'; level.root.add(root);
-  const [mPanel, mArch, mWalk, mPortal, mCap] = await Promise.all([
-    texMat(A, 'concrete_wall', 3, { color: 0xd8d4c8, side: THREE.DoubleSide }), texMat(A, 'shotcrete', 2.5, { color: 0x9c9890, side: THREE.DoubleSide, normal: 1.4 }),
-    texMat(A, 'concrete', 3, { color: 0xb8b4aa }), texMat(A, 'concrete_streak', 7, { color: 0xe4e0d8, normal: 1.2 }), texMat(A, 'forest_floor', 3, { color: 0xb0a890, side: THREE.DoubleSide })]);
-  const grate = new THREE.MeshStandardMaterial({ color: 0x2a2b2c, roughness: 0.6, metalness: 0.6 }), steel = new THREE.MeshStandardMaterial({ color: 0x9a9da0, roughness: 0.45, metalness: 0.75 });
-  const lampMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffa040).multiplyScalar(4), toneMapped: false });
-  const add = (g, m, cast = true) => { const o = new THREE.Mesh(g, m); o.castShadow = cast; o.receiveShadow = true; root.add(o); return o; };
-  const lamps = [], fans = [], spots = [];
-  let n = 0;
-  for (const R of runs) {
-    n++;
-    const list = []; for (let s = R.s0; s < R.s1; s += 2) list.push(s); list.push(R.s1);
-    const hw = (s) => E(s) + 0.6, rw = (s) => tr.val('rw', s), RV = 4.3, WALL = 2.8;
-    const half = hw((R.s0 + R.s1) / 2), r0 = rw((R.s0 + R.s1) / 2);
-    // walkways and gutters (both sides), wall panels, the arch
+  const [tLin, mWalk, mPortal, mCapG, mCapS] = await Promise.all([
+    A.loadTexSet('tunnel_lining', { repeat: 1 / 3 }), texMat(A, 'concrete', 2.5, { color: 0xb6b2a8 }), texMat(A, 'concrete_streak', 5, { color: 0xd6d2c8, normal: 1.3 }),
+    texMat(A, 'grass', 3, { color: 0x8c9478 }), A.loadTexSet('snow', { repeat: 1 / 4 })]);
+  const atlasSet = await A.loadTexSet('sak_tunnel', { repeat: 1, aniso: 8 }), atlas = atlasSet.missing ? null : atlasSet.map;   // [sak] decal atlas (tools/env/scripts/sakura_tunnel_atlas.py)
+  const linMat = (arc, paintH) => tunnelSurface(Object.assign(new THREE.MeshStandardMaterial({ map: tLin.map, normalMap: tLin.normalMap, roughnessMap: tLin.armMap, aoMap: tLin.armMap, color: 0xc6c2b8, roughness: 1, metalness: 0, envMapIntensity: 0.6 }), { name: 'sak:lining' }), { lining: true, arc, paintH });
+  const walkMat = tunnelSurface(Object.assign(mWalk.clone(), { envMapIntensity: 0.5 }));
+  const grateMat = tunnelSurface(new THREE.MeshStandardMaterial({ map: grateTexture(), color: 0xffffff, roughness: 0.55, metalness: 0.7, envMapIntensity: 0.4 }));
+  const steel = tunnelSurface(new THREE.MeshStandardMaterial({ color: 0x8d9092, roughness: 0.5, metalness: 0.75 })), dark = tunnelSurface(new THREE.MeshStandardMaterial({ color: 0x1c1d1e, roughness: 0.7, metalness: 0 })), pvc = tunnelSurface(new THREE.MeshStandardMaterial({ color: 0x9fa3a2, roughness: 0.6, metalness: 0 }));
+  const capMat = capMaterial(mCapG, mCapS);
+  const ringMat = tunnelSurface(new THREE.MeshStandardMaterial({ map: tLin.map, normalMap: tLin.normalMap, roughnessMap: tLin.armMap, color: 0xc4c0b6, roughness: 1, metalness: 0 }));
+  const shellMat = new THREE.MeshStandardMaterial({ color: 0x55534e, roughness: 1, side: THREE.DoubleSide });
+  const add = (g, m, cast = true, name) => { const o = new THREE.Mesh(g, m); o.castShadow = cast; o.receiveShadow = true; if (name) o.name = name; root.add(o); return o; };
+  const lampsAll = [], lampsPer = [], spots = [], boxes = { phone: [], cab: [], plate: [] }, decals = [], skyRuns = [], trees = [];
+  let lampCount = 0;
+  for (const [ri, R] of runs.entries()) {
+    const s0 = R.s0, s1 = R.s1, len = s1 - s0, sky = (s) => { const d = Math.max(0, Math.min(s - s0, s1 - s)); return 0.05 + 0.95 * Math.exp(-d / 9); };
+    skyRuns.push({ s0, s1, sky });
+    const list = []; for (let s = s0 - 0.4; s < s1 + 0.4; s += 1.5) list.push(s); list.push(s1 + 0.4);
+    const rw = tr.val('rw', (s0 + s1) / 2), half = E((s0 + s1) / 2) + 0.6, prof = liningProfile(half);
+    let arc = 0; for (let k = 1; k < prof.length; k++) arc += Math.hypot(prof[k][0] - prof[k - 1][0], prof[k][1] - prof[k - 1][1]);
+    // ---- fittings: both shoulders at ~5.2 m; every 8 m staggered inside, every 3 m over the first and last 20 m
+    const lamps = [], aL = Math.asin((5.2 - SPRING) / RV);
+    const lampAt = (s, side) => {
+      const p = P(s, side * half * Math.cos(aL) * 0.995), h = tr.heading(s), rx = -Math.cos(h), rz = Math.sin(h);
+      const nt = side * Math.cos(aL) / half, ny = Math.sin(aL) / RV, nl = Math.hypot(nt, ny), out = new THREE.Vector3(rx * nt / nl, ny / nl, rz * nt / nl);
+      const pos = new THREE.Vector3(p.x, tr.y(s) + SPRING + RV * Math.sin(aL) * 0.995, p.z), fwd = new THREE.Vector3(Math.sin(h), 0, Math.cos(h));
+      lamps.push({ s, p: pos.clone().addScaledVector(out, -0.12), n: out.clone().negate(), pos, out, fwd });
+    };
+    for (let s = s0 + 1.5; s < s1 - 1; s += 0) {
+      const ent = s - s0 < 20 || s1 - s < 20, step = ent ? 3 : 4;
+      if (ent) { lampAt(s, -1); lampAt(s, 1); } else lampAt(s, Math.round((s - s0) / 4) % 2 ? 1 : -1);
+      s += step;
+    }
+    lampsAll.push(...lamps); lampsPer.push(lamps); lampCount += lamps.length;
+    for (let k = 0; k < lamps.length; k += 3) { const L = lamps[k]; spots.push(L.p.clone().addScaledVector(L.n, 0.4)); lampHead(level, L.p.x, L.p.y, L.p.z, 0xfff0d6, 1.6, 0.22, 'lamp'); }
+    // ---- lining, walkway, kerb, drain, grate
+    const lg = sweep(tr, list, prof); bakeLit(lg, lamps, (i) => list[Math.floor(i / prof.length)], sky); add(lg, linMat(arc, 2.2), true, 'sakura:lining');
     for (const sd of [-1, 1]) {
-      const walk = [[sd * (r0 + 0.05), 0.0], [sd * (r0 + 0.05), 0.28], [sd * (half - 0.02), 0.28]];
-      add(sweep(tr, list, sd < 0 ? walk.slice().reverse() : walk), mWalk);
-      add(sweep(tr, list, [[sd * (r0 - 0.32), 0.012], [sd * (r0 + 0.04), 0.012]]), grate, false);
-      add(sweep(tr, list, [[sd * half, 0.28], [sd * half, WALL]]), mPanel);
+      const walk = [[sd * (rw + 0.5), 0.02], [sd * (rw + 0.5), WALKH], [sd * (rw + 0.56), WALKH + 0.01], [sd * (half - 0.16), WALKH + 0.01]];
+      const wg = sweep(tr, list, sd < 0 ? walk.slice().reverse() : walk); bakeLit(wg, lamps, (i) => list[Math.floor(i / 4)], sky); add(wg, walkMat, false, 'sakura:walkway');
+      const ch = [[sd * (rw - 0.02), 0.005], [sd * (rw + 0.02), -0.18], [sd * (rw + 0.46), -0.18], [sd * (rw + 0.5), 0.02]];
+      const cg = sweep(tr, list, sd < 0 ? ch : ch.slice().reverse()); bakeLit(cg, lamps, (i) => list[Math.floor(i / 4)], sky); add(cg, walkMat, false);
+      const gg = sweep(tr, list, sd < 0 ? [[sd * (rw + 0.48), 0.012], [sd * (rw + 0.0), 0.012]] : [[sd * (rw + 0.0), 0.012], [sd * (rw + 0.48), 0.012]]);
+      bakeLit(gg, lamps, (i) => list[Math.floor(i / 2)], sky); add(gg, grateMat, false, 'sakura:grate');
     }
-    const arch = []; for (let k = 0; k <= 18; k++) { const a = Math.PI * k / 18; arch.push([-half * Math.cos(a), WALL + RV * Math.sin(a)]); }
-    add(sweep(tr, list, arch), mArch);
-    // outer shell: closes the space between the lining and the trench walls so no light leaks in at the shoulders
-    add(sweep(tr, list, [[-half - 1.4, -0.3], [-half - 1.4, WALL + RV + 1.2], [half + 1.4, WALL + RV + 1.2], [half + 1.4, -0.3]]), mArch);
-    // cable tray on the left wall
-    add(sweep(tr, list, [[-half + 0.02, 3.25], [-half + 0.42, 3.25], [-half + 0.42, 3.4]]), steel, false);
-    for (let s = R.s0 + 3; s < R.s1 - 2; s += 6) {
-      const lit = (k) => { const a = Math.PI * k, p = P(s, -half * Math.cos(a) * 0.97); return [p.x, tr.y(s) + WALL + RV * Math.sin(a) * 0.97 - 0.05, p.z]; };
-      for (const k of [0.22, 0.78]) { const [x, y, z] = lit(k); lamps.push([x, y, z, tr.heading(s), k < 0.5 ? -0.75 : 0.75]); }
-      if (Math.round((s - R.s0 - 3) / 6) % 4 === 1) { const p = P(s, 0); spots.push(new THREE.Vector3(p.x, tr.y(s) + 5.4, p.z)); lampHead(level, p.x, tr.y(s) + 6.4, p.z, 0xffa040, 2.2, 0.35, 'lamp'); }
+    // the outer shell behind the lining (closes the trench round it; casts the shadow that keeps the low sun out)
+    add(sweep(tr, list, [[-half - 1.4, -0.3], [-half - 1.4, SPRING + RV + 1.0], [half + 1.4, SPRING + RV + 1.0], [half + 1.4, -0.3]]), shellMat, true);
+    // ---- cable tray (left wall, 3.3 m) with brackets and cables, a conduit on the right wall
+    const xT = (y) => half - 0.02 - (y < SPRING ? 0 : half * (1 - Math.cos(Math.asin(Math.min(1, (y - SPRING) / RV)))));
+    { const y = 3.3, x = xT(y), tray = [[-(x - 0.02), y], [-(x - 0.02), y - 0.12], [-(x - 0.4), y - 0.12], [-(x - 0.4), y - 0.02]];
+      const tg = sweep(tr, list, tray); bakeLit(tg, lamps, (i) => list[Math.floor(i / 4)], sky); add(tg, steel, false, 'sakura:tray');
+      add(sweep(tr, list, [[-(x - 0.06), y - 0.07], [-(x - 0.06), y - 0.03], [-(x - 0.34), y - 0.03], [-(x - 0.34), y - 0.07]]), dark, false);
+      const cp = []; for (let k = 0; k <= 8; k++) { const a = Math.PI * 2 * k / 8; cp.push([xT(2.75) - 0.08 + Math.cos(a) * 0.055, 2.75 + Math.sin(a) * 0.055]); }
+      const pg = sweep(tr, list, cp); bakeLit(pg, lamps, (i) => list[Math.floor(i / 9)], sky); add(pg, pvc, false, 'sakura:conduit');
+      for (let s = s0 + 1; s < s1 - 0.5; s += 1.5) { const p = P(s, -(x - 0.22)); boxes.plate.push([p.x, tr.y(s) + y - 0.14, p.z, 0.05, 0.04, 0.44, tr.heading(s) + Math.PI / 2, 0x7d8082]); }
     }
-    for (let s = R.s0 + 40; s < R.s1 - 30; s += 110) for (const t of [-2.1, 2.1]) { const p = P(s, t); fans.push([p.x, tr.y(s) + WALL + RV - 1.25, p.z, tr.heading(s)]); }
-    // trench cap: forest floor from the hill on one side to the hill on the other, tucked under the terrain at both edges
-    const edge = r0 + 7.6, capY = (s) => tr.y(s);
-    const cap = []; for (let k = 0; k <= 8; k++) cap.push([-edge + (2 * edge) * k / 8, 0]);
-    const cg = sweep(tr, list, cap, capY), cp = cg.attributes.position;
-    for (let r = 0; r < list.length; r++) {
-      const s = list[r], L = P(s, -edge), Rr = P(s, edge), yl = ground(L.x, L.z, tr.y(s)) - 0.6, yr = ground(Rr.x, Rr.z, tr.y(s)) - 0.6, top = Math.max(tr.y(s) + WALL + RV + 1.6, (yl + yr) / 2 + 0.8);
-      for (let k = 0; k <= 8; k++) { const u = k / 8, y = yl + (yr - yl) * u, bulge = Math.min(1, Math.sin(Math.PI * u) * 1.6); cp.setY(r * 9 + k, Math.max(y, y + (top - y) * bulge)); }
-    }
-    cp.needsUpdate = true; cg.computeVertexNormals(); add(cg, mCap, false);
-    // portals
-    for (const [s, dir] of [[R.s0, -1], [R.s1, 1]]) {
-      const p = P(s, 0), y = tr.y(s), h = tr.heading(s), Wd = half + 9, Ht = WALL + RV + 6.5, sh = new THREE.Shape();
-      sh.moveTo(-Wd, -1.6); sh.lineTo(Wd, -1.6); sh.lineTo(Wd, Ht); sh.lineTo(-Wd, Ht); sh.lineTo(-Wd, -1.6);
-      const hole = new THREE.Path(); hole.moveTo(half, -1.45); hole.lineTo(half, WALL); for (let k = 1; k <= 24; k++) { const a = Math.PI * k / 24; hole.lineTo(half * Math.cos(a), WALL + RV * Math.sin(a)); } hole.lineTo(-half, -1.45); hole.lineTo(half, -1.45); sh.holes.push(hole);
-      const g = new THREE.ExtrudeGeometry(sh, { depth: 1.4, bevelEnabled: false, curveSegments: 1 });
-      const col = new THREE.Shape(); col.moveTo(half + 1.1, 0); col.lineTo(half + 1.1, WALL); for (let k = 0; k <= 24; k++) { const a = Math.PI * k / 24; col.lineTo((half + 1.1) * Math.cos(a), WALL + (RV + 1.1) * Math.sin(a)); } col.lineTo(-half - 1.1, 0); col.lineTo(-half, 0); col.lineTo(-half, WALL);
-      for (let k = 24; k >= 0; k--) { const a = Math.PI * k / 24; col.lineTo(half * Math.cos(a), WALL + RV * Math.sin(a)); } col.lineTo(half, 0); col.lineTo(half + 1.1, 0);
-      const cgeo = new THREE.ExtrudeGeometry(col, { depth: 1.0, bevelEnabled: false, curveSegments: 1 });
-      for (const [geo, out] of [[g, 0.2], [cgeo, 1.15]]) {
-        const m = add(geo, mPortal); m.position.set(p.x + Math.sin(h) * dir * out, y, p.z + Math.cos(h) * dir * out); m.rotation.y = h + (dir > 0 ? Math.PI : 0); m.updateMatrixWorld();
+    // ---- yellow no-overtaking centre lines (over the road's white pair) from 40 m before the portal
+    { const pos = [], uv = [], idx = [], q = {};
+      for (const c of [-0.14, 0.14]) for (let s = s0 - 40; s < s1; s += 1) {
+        const a = P(s, c - 0.075), b = P(s, c + 0.075), a2 = P(s + 1, c - 0.075), b2 = P(s + 1, c + 0.075), y = (pp, ss) => road.surface(pp.x, pp.z, ss, q).y + 0.008;
+        quad(pos, uv, idx, [a.x, y(a, s), a.z], [b.x, y(b, s), b.z], [b2.x, y(b2, s + 1), b2.z], [a2.x, y(a2, s + 1), a2.z], 0, 0, 1, 1);
       }
-      // a cornice along the top and wing walls angled back into the cut
-      const top = new THREE.Mesh(new THREE.BoxGeometry(Wd * 2 + 0.6, 0.6, 2.0), mPortal); top.position.set(p.x + Math.sin(h) * dir * 0.6, y + Ht + 0.3, p.z + Math.cos(h) * dir * 0.6); top.rotation.y = h; top.castShadow = true; root.add(top);
-      for (const sd of [-1, 1]) {
-        const wl = 9, ww = new THREE.Mesh(new THREE.BoxGeometry(0.9, Ht * 0.7, wl), mPortal), q = P(s + dir * wl * 0.45, sd * (Wd - 1.0 + wl * 0.18));
-        ww.position.set(q.x, y + Ht * 0.35 - 1.2, q.z); ww.rotation.y = h - sd * dir * 0.38; ww.castShadow = true; ww.receiveShadow = true; root.add(ww);
+      const m = new THREE.MeshStandardMaterial({ color: 0xe0a21a, roughness: 0.55, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+      add(geo(pos, uv, idx), m, false, 'sakura:yellow-line'); }
+    // ---- the road: sky light fades (multiply) and lamp pools (additive), baked on a strip over the paved width
+    { const cols = 13, pos = [], col = [], lit = [], idx = [], q = {}, rows = [];
+      for (let s = s0 - 6; s <= s1 + 6; s += 1) rows.push(s);
+      rows.forEach((s, r) => { for (let c = 0; c < cols; c++) { const t = -(rw + 0.02) + (2 * rw + 0.04) * c / (cols - 1), p = P(s, t); pos.push(p.x, road.surface(p.x, p.z, s, q).y + 0.012, p.z); }
+        if (r) for (let c = 0; c < cols - 1; c++) { const a = (r - 1) * cols + c; idx.push(a, a + cols, a + 1, a + 1, a + cols, a + cols + 1); } });
+      const g = geo(pos, new Array(pos.length / 3 * 2).fill(0), idx); g.attributes.normal.array.fill(0); for (let i = 1; i < g.attributes.normal.array.length; i += 3) g.attributes.normal.array[i] = 1;
+      bakeLit(g, lamps, (i) => rows[Math.floor(i / cols)], sky);
+      const L = g.attributes.aLit, shade = new Float32Array(L.count * 3), glow = new Float32Array(L.count * 3), alb = 0.22 / Math.PI;
+      for (let i = 0; i < L.count; i++) { const sk = L.getY(i), k = 0.2 + 0.8 * sk; shade.set([k, k, k], i * 3); const e = L.getX(i) * alb; glow.set([e * LAMP_COL.r, e * LAMP_COL.g, e * LAMP_COL.b], i * 3); }
+      const g2 = g.clone(); g.setAttribute('color', new THREE.BufferAttribute(shade, 3)); g2.setAttribute('color', new THREE.BufferAttribute(glow, 3));
+      const mMul = new THREE.MeshBasicMaterial({ vertexColors: true, blending: THREE.MultiplyBlending, premultipliedAlpha: true, transparent: true, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+      const mAdd = new THREE.MeshBasicMaterial({ vertexColors: true, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+      const a = add(g, mMul, false, 'sakura:road-shade'), b = add(g2, mAdd, false, 'sakura:road-light'); a.renderOrder = 2; b.renderOrder = 3; a.receiveShadow = b.receiveShadow = false; }
+    // ---- emergency phones (left, every ~100 m) and extinguisher / hydrant cabinets (alternate sides, every 50 m)
+    for (let s = s0 + 30; s < s1 - 15; s += 100) boxes.phone.push({ s, side: -1 });
+    for (let s = s0 + 22, k = 0; s < s1 - 10; s += 50, k++) boxes.cab.push({ s, side: k % 2 ? 1 : -1 });
+    // ---- trench cap: the hillside carried over the tunnel; a portal headwall at each end
+    const W = rw + 13, NC = 15, capRows = [], capProfile = (s) => {
+      const out = [], yC = tr.y(s) + SPRING + RV + 2.2, gs = [];
+      for (let k = 0; k < NC; k++) { const t = -W + 2 * W * k / (NC - 1), p = P(s, t); gs.push(Math.abs(t) > rw + 8.5 ? ground(p.x, p.z, yC) : null); }
+      const outerL = gs.findIndex((g) => g === null) - 1, outerR = NC - gs.slice().reverse().findIndex((g) => g === null);
+      for (let k = 0; k < NC; k++) {
+        const t = -W + 2 * W * k / (NC - 1);
+        if (gs[k] !== null) { out.push([t, gs[k] - 0.18 - tr.y(s)]); continue; }
+        const u = (k - outerL) / (outerR - outerL), yl = gs[outerL] ?? yC, yr = gs[outerR] ?? yC, base = yl + (yr - yl) * u;
+        out.push([t, Math.max(base + 0.25, yC) + 1.6 * Math.sin(Math.PI * u) - tr.y(s)]);
       }
+      return out;
+    };
+    const capList = []; for (let s = s0; s < s1; s += 2) capList.push(s); capList.push(s1);
+    { const pos = [], uv = [], idx = [];
+      capList.forEach((s, r) => { const pr = capProfile(s); capRows.push(pr); pr.forEach(([t, y]) => { const p = P(s, t); pos.push(p.x, tr.y(s) + y, p.z); uv.push(p.x, p.z); });
+        if (r) for (let k = 0; k < NC - 1; k++) { const a = (r - 1) * NC + k; idx.push(a, a + NC, a + 1, a + 1, a + NC, a + NC + 1); } });
+      const cg = geo(pos, uv, idx); const cm = add(cg, capMat, true, 'sakura:cap');
+      // trees and shrubs on the mound and along its lips (the map's own scatter keeps clear of the tunnels)
+      capList.forEach((s, r) => { if (r % 3) return; const pr = capRows[r];
+        for (let k = 2; k < NC - 2; k++) { const hsh = hash(s * 0.37 + k * 1.91 + ri); if (hsh > 0.36) continue; const t = pr[k][0] + (hash(s + k) - 0.5) * 2, p = P(s, t); trees.push([p.x, tr.y(s) + pr[k][1] - 0.25, p.z, hash(k * 3.1 + s) * 6.28, 0.75 + hash(s * 1.3 + k) * 0.5, null, s, hsh]); } });
     }
-    // collisions: the walkway kerb is the wall (the road's barriers are invisible here)
+    for (const [s, dir] of [[s0, -1], [s1, 1]]) {
+      const pr = capProfile(s), h = tr.heading(s), p = P(s, 0), y0 = tr.y(s), sgn = dir;   // local x = dir * t (see below)
+      const sh = new THREE.Shape(); sh.moveTo(sgn * pr[0][0], -2.2);
+      sh.lineTo(sgn * pr[NC - 1][0], -2.2); for (let k = NC - 1; k >= 0; k--) sh.lineTo(sgn * pr[k][0], pr[k][1] + 0.35);
+      const hole = new THREE.Path(); const hp = prof.map(([t, y]) => [sgn * t, y]); hole.moveTo(hp[0][0], -1.9); for (const [x, y] of hp) hole.lineTo(x, y); hole.lineTo(hp[hp.length - 1][0], -1.9); hole.lineTo(hp[0][0], -1.9); sh.holes.push(hole);
+      const wall = new THREE.ExtrudeGeometry(sh, { depth: 1.3, bevelEnabled: false, curveSegments: 1 });
+      const ring = new THREE.Shape(), outer = liningProfile(half + 0.85).map(([t, y]) => [sgn * t, y + (y > SPRING ? 0.45 * (y - SPRING) / RV : 0)]);
+      ring.moveTo(outer[0][0], -0.02); for (const [x, y] of outer) ring.lineTo(x, y); ring.lineTo(outer[outer.length - 1][0], -0.02); ring.lineTo(hp[hp.length - 1][0], -0.02);
+      for (let k = hp.length - 1; k >= 0; k--) ring.lineTo(hp[k][0], hp[k][1]); ring.lineTo(hp[0][0], -0.02); ring.lineTo(outer[0][0], -0.02);
+      const rg = new THREE.ExtrudeGeometry(ring, { depth: 0.9, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.04, bevelSegments: 1, curveSegments: 1 });
+      const yaw = h + (dir > 0 ? Math.PI : 0), fw = new THREE.Vector3(Math.sin(h), 0, Math.cos(h));
+      for (const [g, m, off] of [[wall, mPortal, 0], [rg, ringMat, -0.45]]) {
+        if (m.userData.tun) { const n = g.attributes.position.count, lit = new Float32Array(n * 2); for (let i = 0; i < n; i++) { lit[i * 2] = 0; lit[i * 2 + 1] = 1; } g.setAttribute('aLit', new THREE.BufferAttribute(lit, 2)); }
+        const o = add(g, m, true, 'sakura:portal'); o.position.set(p.x - fw.x * dir * off, y0, p.z - fw.z * dir * off); o.rotation.y = yaw; o.updateMatrixWorld();
+      }
+      // coping along the top edge of the headwall: a 0.3 m slab standing 0.25 m proud of the face
+      { const pos = [], uv = [], idx = [], o = fw.clone().multiplyScalar(-dir * 0.25), n = fw.clone().multiplyScalar(dir * 0.5), V = (k, off, dy) => { const pp = P(s, pr[k][0]); return [pp.x + off.x, y0 + pr[k][1] + 0.35 + dy, pp.z + off.z]; };
+        for (let k = 0; k < NC - 1; k++) { let L = 0; const d = [0, 0, 0];
+          quad(pos, uv, idx, V(k, o, 0), V(k + 1, o, 0), V(k + 1, o, 0.3), V(k, o, 0.3), 0, 0, 2.4, 0.1);
+          quad(pos, uv, idx, V(k, o, 0.3), V(k + 1, o, 0.3), V(k + 1, n, 0.3), V(k, n, 0.3), 0, 0.1, 2.4, 0.25);
+          quad(pos, uv, idx, V(k, n, 0), V(k + 1, n, 0), V(k + 1, o, 0), V(k, o, 0), 0, 0.25, 2.4, 0.4); }
+        const cm2 = mPortal.clone(); cm2.side = THREE.DoubleSide; add(geo(pos, uv, idx), cm2, true, 'sakura:coping'); }
+      decals.push({ s, dir, t: 0, y: y0 + SPRING + RV + 2.05, w: 4.4, h: 1.1, off: 0.0, rect: TUN_ATLAS.name[ri % 2] });
+    }
+    // the blue entry board 45 m before the entrance on the left, on two galvanized posts
+    { const s = s0 - 45, p = P(s, -(E(s) + 1.4)), y = ground(p.x, p.z, tr.y(s)); decals.push({ board: true, x: p.x, z: p.z, y: y + 2.1, yaw: tr.heading(s) + Math.PI, w: 2.0, h: 1.0, rect: TUN_ATLAS.info, s }); }
   }
-  // sodium lamp fittings (instanced boxes, unlit), jet fans (instanced cylinders), and a few real lights following the camera
-  const lg = new THREE.BoxGeometry(0.34, 0.12, 1.3), li = new THREE.InstancedMesh(lg, lampMat, lamps.length), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E2 = new THREE.Euler();
-  lamps.forEach((l, i) => { E2.set(0, l[3], l[4], 'YXZ'); Q.setFromEuler(E2); M.compose(new THREE.Vector3(l[0], l[1], l[2]), Q, new THREE.Vector3(1, 1, 1)); li.setMatrixAt(i, M); });
-  li.frustumCulled = false; li.name = 'sakura:tunnel-lamps'; root.add(li);
-  if (fans.length) {
-    const fg = new THREE.CylinderGeometry(0.62, 0.62, 4.2, 18, 1, false); fg.rotateX(Math.PI / 2);
-    const fi = new THREE.InstancedMesh(fg, steel, fans.length); fans.forEach((f, i) => { M.compose(new THREE.Vector3(f[0], f[1], f[2]), Q.setFromAxisAngle(UP, f[3]), new THREE.Vector3(1, 1, 1)); fi.setMatrixAt(i, M); });
-    fi.castShadow = false; fi.receiveShadow = true; fi.frustumCulled = false; root.add(fi);
+  // ---- fittings: the library's caged fluorescent light, its tube lit; one instanced set per part
+  const parts = await A.loadPropMeshes('sak_cagelamp').catch(() => []);
+  if (parts.length && lampsAll.length) for (const lampSet of lampsPer) {
+    const M4 = new THREE.Matrix4(), X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), lampsAll = lampSet;   // one instanced set per tunnel (culled apart)
+    for (const part of parts) {
+      const m = part.material.clone(); if (m.emissiveMap) { m.emissive = LAMP_COL.clone(); m.emissiveIntensity = 7; } m.envMapIntensity = 0.5;
+      const im = new THREE.InstancedMesh(part.geometry, m, lampsAll.length);
+      lampsAll.forEach((L, i) => { X.copy(L.fwd); Y.copy(L.out); Z.crossVectors(X, Y).normalize(); X.crossVectors(Y, Z); M4.makeBasis(X, Y, Z); M4.setPosition(L.pos); im.setMatrixAt(i, M4); });
+      im.computeBoundingSphere(); im.frustumCulled = true; im.castShadow = false; im.receiveShadow = false; im.name = 'sakura:cagelamps'; root.add(im);
+    }
   }
-  lampPool(level, spots, 0xffa040, 320, 4, 30, 120, 200);
+  lampPool(level, spots, 0xfff0d6, 26, 4, 22, 40, 70);
+  // ---- emergency boxes, cabinets, plates, boards: painted boxes with an atlas face
+  const half0 = (s) => E(s) + 0.6;
+  const faceMat = atlas ? tunnelSurface(new THREE.MeshStandardMaterial({ map: atlas, roughness: 0.55, metalness: 0, envMapIntensity: 0.5 })) : null;
+  const faces = { pos: [], uv: [], idx: [], lit: [] }, solidB = [];
+  const face = (c, right, up, w, h, rect, lit = [0.6, 0.15]) => {   // c centre, right / up unit vectors, size, atlas rect
+    const a = [c.x - right.x * w / 2 - up.x * h / 2, c.y - up.y * h / 2, c.z - right.z * w / 2 - up.z * h / 2], k = (sx, sy) => [c.x + right.x * w * sx + up.x * h * sy, c.y + up.y * h * sy, c.z + right.z * w * sx + up.z * h * sy];
+    quad(faces.pos, faces.uv, faces.idx, k(-0.5, -0.5), k(0.5, -0.5), k(0.5, 0.5), k(-0.5, 0.5), rect[0], rect[1], rect[2], rect[3]); for (let i = 0; i < 4; i++) faces.lit.push(...lit); return a;
+  };
+  const wallX = (s, y) => { const hf = half0(s); return y < SPRING ? hf - 0.18 * (1 - (y - WALKH) / (SPRING - WALKH)) ** 1.5 : hf * Math.cos(Math.asin(Math.min(1, (y - SPRING) / RV))); };
+  const wallFrame = (s, side, y, d) => { const h = tr.heading(s), right = new THREE.Vector3(-Math.cos(h), 0, Math.sin(h)), fw = new THREE.Vector3(Math.sin(h), 0, Math.cos(h)), p = P(s, side * (wallX(s, y) - 0.015 - d)); return { c: new THREE.Vector3(p.x, tr.y(s) + y, p.z), inward: right.clone().multiplyScalar(-side), along: fw.clone().multiplyScalar(-side), yaw: h + (side < 0 ? Math.PI / 2 : -Math.PI / 2) }; };
+  const litAt = (s) => { const R = skyRuns.find((r) => s >= r.s0 - 1 && s <= r.s1 + 1); return [0.9, R ? R.sky(s) : 1]; };
+  for (const b of boxes.phone) {
+    const f = wallFrame(b.s, b.side, WALKH + 0.6, 0.18); boxes.plate.push([f.c.x, f.c.y, f.c.z, 0.7, 1.15, 0.36, f.yaw, 0xd8d4c6]);
+    face(f.c.clone().addScaledVector(f.inward, 0.185), f.along, new THREE.Vector3(0, 1, 0), 0.68, 0.34 * 0.68 / 0.68 * 1.0, TUN_ATLAS.phonebox, litAt(b.s));
+    const g = wallFrame(b.s, b.side, 2.55, 0.0); face(g.c.clone().addScaledVector(g.inward, 0.0), g.along, new THREE.Vector3(0, 1, 0), 1.0, 0.5, TUN_ATLAS.phone, litAt(b.s));
+    decals.push({ glow: true, x: g.c.x, y: 2.95 + tr.y(b.s), z: g.c.z, s: b.s });
+  }
+  for (const b of boxes.cab) {
+    const f = wallFrame(b.s, b.side, WALKH + 1.1, 0.08); boxes.plate.push([f.c.x, f.c.y, f.c.z, 1.3, 0.7, 0.16, f.yaw, 0x9e1c18]);
+    face(f.c.clone().addScaledVector(f.inward, 0.085), f.along, new THREE.Vector3(0, 1, 0), 1.24, 0.62, TUN_ATLAS.cab, litAt(b.s));
+    const g = wallFrame(b.s, b.side, WALKH + 1.75, 0.0); face(g.c.clone().addScaledVector(g.inward, 0.0), g.along, new THREE.Vector3(0, 1, 0), 0.9, 0.45, TUN_ATLAS.fire, litAt(b.s));
+  }
+  for (const d of decals) {
+    if (d.glow) { boxes.plate.push([d.x, d.y, d.z, 0.14, 0.14, 0.14, 0, 0xff2a1a, 1, true]); continue; }
+    if (d.board) {
+      const right = new THREE.Vector3(Math.cos(d.yaw), 0, -Math.sin(d.yaw)), fwd = new THREE.Vector3(Math.sin(d.yaw), 0, Math.cos(d.yaw));
+      face(new THREE.Vector3(d.x, d.y, d.z).addScaledVector(fwd, 0.035), right, new THREE.Vector3(0, 1, 0), d.w, d.h, d.rect, [0, 1]);
+      boxes.plate.push([d.x, d.y, d.z, d.w + 0.04, d.h + 0.04, 0.05, d.yaw, 0xb8bab8]);
+      for (const sx of [-0.75, 0.75]) boxes.plate.push([d.x + right.x * sx, d.y - 1.05, d.z + right.z * sx, 0.08, 2.3, 0.08, d.yaw, 0xa8aaa8]);
+      level.solids.push({ x: d.x, z: d.z, r: 0.5 }); continue;
+    }
+    const h = tr.heading(d.s), fw = new THREE.Vector3(Math.sin(h), 0, Math.cos(h)).multiplyScalar(d.dir), right = new THREE.Vector3(-Math.cos(h), 0, Math.sin(h)).multiplyScalar(-d.dir), p = P(d.s, 0);
+    face(new THREE.Vector3(p.x, d.y, p.z).addScaledVector(fw, d.off + 0.1), right, new THREE.Vector3(0, 1, 0), d.w, d.h, d.rect, [0, 1]);
+    boxes.plate.push([p.x + fw.x * (d.off + 0.02), d.y, p.z + fw.z * (d.off + 0.02), d.w + 0.24, d.h + 0.24, 0.08, h, 0x3a3c3e]);
+  }
+  if (faceMat && faces.idx.length) { const g = geo(faces.pos, faces.uv, faces.idx); g.setAttribute('aLit', new THREE.Float32BufferAttribute(faces.lit, 2)); add(g, faceMat, false, 'sakura:tunnel-signs'); }
+  // painted boxes (cabinets, plates, tray brackets, posts) and the red phone lamps
+  const plain = boxes.plate.filter((b) => !b[9]), glows = boxes.plate.filter((b) => b[9]);
+  if (plain.length) { const bm = tunnelSurface(new THREE.MeshStandardMaterial({ roughness: 0.55, metalness: 0.3 })), im = boxesMesh(level, plain, { material: bm, name: 'sakura:tunnel-boxes' }); if (im) { const n = im.geometry.attributes.position.count, lit = new Float32Array(n * 2).fill(0.5); im.geometry.setAttribute('aLit', new THREE.BufferAttribute(lit, 2)); } }
+  if (glows.length) litBoxes(level, glows.map((b) => [b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7], 3]), 'sakura:phone-lamps');
+  // ---- trees on the mounds (cherries and pines, a few shrubs)
+  const lists = [[], [], []]; for (const t of trees) lists[t[7] < 0.035 ? 0 : t[7] < 0.2 ? 1 : 2].push(t.slice(0, 7));
+  await instProp(level, A, 'cherry_a', lists[0], { chunk: 60, far: 380, cast: false }); await instProp(level, A, 'pine_c', lists[1], { chunk: 60, far: 600, lod: 'pine_c_lod', lodDist: 110 }); await instProp(level, A, 'bush', lists[2].map((t) => [...t.slice(0, 4), t[4] * 1.4, null, t[6]]), { chunk: 60, far: 300 });
+  // ---- inside: the sky light on the car and everything else fades with the depth into the tunnel
+  const hemi = level.hemi, scn = level.scene, h0 = hemi ? hemi.intensity : 1, e0 = scn ? scn.environmentIntensity : 1; let kNow = 1, tint0 = null;
+  level.updaters.push((dt) => {
+    const s = level.focusS ?? -1e9, R = skyRuns.find((r) => s > r.s0 - 2 && s < r.s1 + 2), want = R ? R.sky(s) : 1;
+    kNow += (want - kNow) * Math.min(1, (dt || 0.016) * 3);
+    if (hemi) hemi.intensity = h0 * (0.25 + 0.75 * kNow); if (scn) scn.environmentIntensity = e0 * (0.3 + 0.7 * kNow);
+    // the look's cool shadow tint is for open-air shade: under the lamps it would turn the whole tunnel blue-black
+    const gu = level.renderer && level.renderer.grade && level.renderer.grade.uShadowTint; if (gu) { if (!tint0) tint0 = gu.value.clone(); gu.value.copy(tint0).multiplyScalar(kNow); }
+  });
+  level.sakuraTunnel = { lamps: lampCount, runs: runs.length };
   return runs.length;
+}
+// a steel drain grate: 30 mm flat bars across the channel with dark slots, a frame along both edges (u = metres along, v across)
+let _grate = null;
+function grateTexture() {
+  if (_grate) return _grate;
+  const c = document.createElement('canvas'); c.width = 256; c.height = 64; const g = c.getContext('2d');
+  g.fillStyle = '#0c0d0e'; g.fillRect(0, 0, 256, 64);
+  for (let x = 0; x < 256; x += 16) { g.fillStyle = '#5b5e60'; g.fillRect(x, 6, 7, 52); g.fillStyle = '#6c6f70'; g.fillRect(x, 6, 2, 52); }
+  g.fillStyle = '#4a4c4d'; g.fillRect(0, 0, 256, 7); g.fillRect(0, 57, 256, 7);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1 / 0.5, 1 / 0.48); t.anisotropy = 8; _grate = t; return t;
+}
+// the mound over the tunnels: dry grass with snow lying in patches on the flatter ground (world-space)
+function capMaterial(mG, snow) {
+  const m = mG.clone(); m.name = 'sak:cap';
+  const U = { tSnowC: { value: snow.map } };
+  return chainCompile(m, (sh) => {
+    Object.assign(sh.uniforms, U);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vCapW; varying vec3 vCapN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCapW = (modelMatrix * vec4(position, 1.0)).xyz; vCapN = normalize(mat3(modelMatrix) * normal);');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vCapW; varying vec3 vCapN; uniform sampler2D tSnowC;\n' + GLSL_HASH)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        float cs = smoothstep(0.34, 0.5, tnF(vCapW.xz * 0.11) * 0.75 + tnF(vCapW.xz * 0.6) * 0.25 + (vCapN.y - 0.8) * 1.2);
+        diffuseColor.rgb = mix(diffuseColor.rgb, texture2D(tSnowC, vCapW.xz * 0.25).rgb * 0.92, cs);`);
+  }, 'sak-cap');
 }
 
 // ---------------------------------------------------------------- open edges and roadside furniture
@@ -163,26 +387,85 @@ async function buildEdges(level, A) {
   return count;
 }
 
-// curve mirrors (カーブミラー) on the inside of the blind hairpins: orange pole, round convex mirror with an orange rim
-function buildMirrors(level) {
-  const { tr, P, E, ground } = frame(level), road = level.road, list = [];
-  for (const c of road.corners || []) {
+// ---------------------------------------------------------------- curve mirrors and Japanese road signs
+// Curve mirrors (カーブミラー, the user's sign pack: orange pole and hood, 注意 plate, convex glass) on every blind hairpin: a pair
+// on the outside of the apex, one looking back down each approach (the inside where the outside hangs over the drop). Signs
+// stand on the left (Japan drives on the left), facing the driver: yellow warning diamonds 70 m before the bends (curve left /
+// right, つづら折り winding road ahead of a hairpin ladder), 徐行 before the three tightest hairpins, 40 / 50 limits at the
+// start, the torii straight and after each tunnel, no-entry signs at the closure past the finish; curve arrow boards (矢印板)
+// along the outside of the bends. No US signs on this map.
+async function buildMirrorsAndSigns(level, A) {
+  const { tr, P, E, ground } = frame(level), road = level.road, ds = tr.ds, out = {}, add = (k, l) => (out[k] || (out[k] = [])).push(l), used = [];
+  const free = (s, side, gap = 18) => !used.some((u) => u.side === side && Math.abs(u.s - s) < gap);
+  // a foot on firm ground near road level at the edge: the first of these offsets past the paved edge that is within 0.9 m
+  const foot = (s, side, offs, lo = 1.5, hi = 2.5) => { for (const o of offs) { const p = P(s, side * o), g = ground(p.x, p.z, p.y), dy = g - tr.y(s); if (dy > -lo && dy < hi) return { x: p.x, y: Math.min(g, tr.y(s) + 0.1) - 0.02, z: p.z, h: p.h }; } return null; };
+  const sign = (name, s, side = -1, offs = null) => {
+    if (s < road.sStart - 30 || s > road.sFinish + 30 || !free(s, side)) return false;
+    if ((tr.tags || []).some((g) => (g.tag === 'tunnel' || g.tag === 'bridge') && s > g.s0 - 12 && s < g.s1 + 12)) return false;
+    const f = foot(s, side, offs || [E(s) + 0.9, E(s) + 0.4, tr.val('rw', s) + 0.9]); if (!f) return false;
+    add(name, [f.x, f.y, f.z, f.h + Math.PI, 1, null, s]); used.push({ s, side }); level.solids.push({ x: f.x, z: f.z, r: 0.09 }); return true;
+  };
+  const signL = (name, s) => [0, 12, 24, 36].some((d) => sign(name, s + d, -1) || sign(name, s + d, 1));   // left first (Japan drives on the left), the right if the left is a drop
+  const corners = (road.corners || []).slice().sort((a, b) => a.sApex - b.sApex);
+  // mirrors
+  let nm = 0;
+  for (const c of corners) {
     if (c.angle < 2.2) continue;
-    const s = c.sApex, inside = c.dir === 'L' ? -1 : 1, p = P(s, inside * (E(s) + 0.8)), toward = tr.heading(c.i0 * tr.ds) + Math.PI;
-    list.push([p.x, ground(p.x, p.z, p.y), p.z, toward]);
-    level.solids.push({ x: p.x, z: p.z, r: 0.12 });
+    const s = c.sApex, o = c.dir === 'L' ? 1 : -1, entry = P(c.i0 * ds - 12, 0), exit = P(c.i1 * ds + 12, 0);
+    for (const side of [o, -o]) {
+      const fa = foot(s - 0.9, side, [E(s) + 0.9, E(s) + 0.5], 0.9, 1.2), fb = foot(s + 0.9, side, [E(s) + 0.9, E(s) + 0.5], 0.9, 1.2); if (!fa || !fb) continue;
+      add('sak_mirror', [fa.x, fa.y, fa.z, Math.atan2(entry.x - fa.x, entry.z - fa.z), 1, null, s]); add('sak_mirror_b', [fb.x, fb.y, fb.z, Math.atan2(exit.x - fb.x, exit.z - fb.z), 1, null, s]);
+      level.solids.push({ x: fa.x, z: fa.z, r: 0.1 }, { x: fb.x, z: fb.z, r: 0.1 }); used.push({ s, side }); nm += 2; break;
+    }
   }
-  if (!list.length) return 0;
-  const pole = new THREE.CylinderGeometry(0.05, 0.05, 3.2, 10); pole.translate(0, 1.6, 0);
-  const rim = new THREE.TorusGeometry(0.42, 0.05, 8, 28); rim.translate(0, 3.25, 0.12);
-  const face = new THREE.SphereGeometry(0.42, 20, 10, 0, Math.PI * 2, 0, 0.5); face.rotateX(Math.PI / 2); face.scale(1, 1, 0.35); face.translate(0, 3.25, 0.1);
-  const orange = new THREE.MeshStandardMaterial({ color: 0xe0601c, roughness: 0.5, metalness: 0.1 }), glass = new THREE.MeshStandardMaterial({ color: 0xdfe6ee, roughness: 0.04, metalness: 1.0, envMapIntensity: 1.4 });
-  const M = new THREE.Matrix4(), Q = new THREE.Quaternion();
-  for (const [g, m] of [[pole, orange], [rim, orange], [face, glass]]) {
-    const im = new THREE.InstancedMesh(g, m, list.length); list.forEach((l, i) => { M.compose(new THREE.Vector3(l[0], l[1], l[2]), Q.setFromAxisAngle(UP, l[3]), new THREE.Vector3(1, 1, 1)); im.setMatrixAt(i, M); });
-    im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false; im.name = 'sakura:mirrors'; level.root.add(im);
+  // warning diamonds: a ladder of hairpins (2+ bends over 2 rad within 260 m) gets one winding-road sign ahead of it
+  for (let i = 0; i < corners.length; i++) {
+    const c = corners[i]; if (c.angle < 1.2) continue;
+    const prev = corners[i - 1], ladder = c.angle > 2 && corners[i + 1] && corners[i + 1].angle > 2 && corners[i + 1].sApex - c.sApex < 260, inLadder = prev && prev.angle > 2 && c.angle > 2 && c.sApex - prev.sApex < 260;
+    if (inLadder) continue;
+    signL(ladder ? 'sak_warn_w' : c.dir === 'L' ? 'sak_warn_l' : 'sak_warn_r', c.i0 * ds - 70);
   }
-  return list.length;
+  for (const c of corners.filter((c) => c.angle > 2.85).sort((a, b) => b.angle - a.angle).slice(0, 3)) signL('jp_slow', c.i0 * ds - 34);
+  signL('jp_speed40', road.sStart + 45);
+  for (const g of (tr.tags || []).filter((g) => g.tag === 'torii')) signL('jp_speed50', g.s0 + 4);
+  for (const R of merge((tr.tags || []).filter((g) => g.tag === 'tunnel'))) signL('jp_speed40', R.s1 + 40);
+  const endCap = (road.caps || []).reduce((b, c) => (!b || c.i > b.i ? c : b), null);
+  if (endCap) for (const side of [-1, 1]) { const s = endCap.i * ds - 7, f = foot(s, side, [tr.val('rw', s) + 0.9, E(s) + 0.6], 3, 3); if (f) { add('jp_noentry', [f.x, f.y, f.z, f.h + Math.PI, 1, null, s]); level.solids.push({ x: f.x, z: f.z, r: 0.09 }); } }
+  // curve arrow boards on the outside of the bends
+  let nb = 0;
+  for (const c of corners) {
+    if (c.angle < 0.9) continue;
+    const o = c.dir === 'L' ? 1 : -1, n = c.angle > 2 ? 6 : c.angle > 1.4 ? 5 : 4, sA = c.i0 * ds, sB = c.i1 * ds, span = Math.max(10, (sB - sA) * 0.8), name = c.dir === 'L' ? 'sak_arrow_l' : 'sak_arrow_r';
+    for (let k = 0; k < n; k++) {
+      const s = c.sApex + (k / (n - 1) - 0.45) * span; if ((tr.tags || []).some((g) => (g.tag === 'tunnel' || g.tag === 'bridge') && s > g.s0 - 6 && s < g.s1 + 6)) continue;
+      const f = foot(s, o, [E(s) + 0.55, E(s) + 0.9], 0.9, 1.6); if (!f) continue;
+      add(name, [f.x, f.y, f.z, tr.heading(Math.max(0, s - 22)) + Math.PI, 1.35, null, s]); level.solids.push({ x: f.x, z: f.z, r: 0.06 }); nb++;
+    }
+  }
+  level.sakuraSigns = Object.fromEntries(Object.entries(out).map(([k, l]) => [k, l.map((c) => Math.round(c[6] - road.sStart))]));   // for the dev shots
+  let n = 0; for (const [k, l] of Object.entries(out)) n += await instProp(level, A, k, l, { chunk: 200, far: 420 });
+  return { mirrors: nm, boards: nb, signs: n - nm - nb };
+}
+
+// ---------------------------------------------------------------- the gorge bridge: concrete deck edge, vermilion handrail
+// (朱塗りの高欄, posts every 2 m, top and mid rails), piers down to the gorge floor
+async function buildBridge(level, A) {
+  const { tr, P, E, ground } = frame(level), runs = merge((tr.tags || []).filter((g) => g.tag === 'bridge')); if (!runs.length) return 0;
+  const mCurb = await texMat(A, 'concrete', 2.5, { color: 0xbdb9b0, side: THREE.DoubleSide }), mPier = await texMat(A, 'concrete_streak', 5, { color: 0xb6b2a8 });
+  const red = new THREE.MeshStandardMaterial({ color: 0xb8321e, roughness: 0.42, metalness: 0.15, side: THREE.DoubleSide }), boxes = [], piers = [];
+  for (const R of runs) {
+    const list = []; for (let s = R.s0 - 3; s < R.s1 + 3; s += 1) list.push(s); list.push(R.s1 + 3);
+    for (const sd of [-1, 1]) {
+      const e = E((R.s0 + R.s1) / 2) + 0.2, c = [[sd * (e - 0.3), 0.0], [sd * (e - 0.3), 0.55], [sd * (e + 0.3), 0.55], [sd * (e + 0.3), -0.9], [sd * (e + 0.6), -0.9], [sd * (e + 0.6), -1.4]];
+      const m = new THREE.Mesh(sweep(tr, list, sd < 0 ? c : c.slice().reverse()), mCurb); m.castShadow = m.receiveShadow = true; m.name = 'sakura:bridge-curb'; level.root.add(m);
+      for (const [y, r] of [[1.32, 0.06], [0.95, 0.04]]) { const ring = []; for (let k = 0; k <= 8; k++) { const a = Math.PI * 2 * k / 8; ring.push([sd * e + Math.cos(a) * r, y + Math.sin(a) * r]); } const rm = new THREE.Mesh(sweep(tr, list, ring), red); rm.castShadow = true; rm.receiveShadow = true; level.root.add(rm); }
+      if (sd > 0) { const dk = new THREE.Mesh(sweep(tr, list, [[-(e + 0.6), -1.4], [-(e - 0.8), -1.75], [e - 0.8, -1.75], [e + 0.6, -1.4]]), mPier); dk.castShadow = dk.receiveShadow = true; level.root.add(dk); }
+      for (let s = R.s0 - 2; s <= R.s1 + 2; s += 2) { const p = P(s, sd * e); boxes.push([p.x, tr.y(s) + 0.97, p.z, 0.11, 0.84, 0.11, p.h, 0xffffff]); if (Math.round((s - R.s0) / 2) % 5 === 0) boxes.push([p.x, tr.y(s) + 1.4, p.z, 0.16, 0.1, 0.16, p.h, 0xffffff]); }
+    }
+    for (let s = R.s0 + 10; s < R.s1 - 5; s += 20) for (const sd of [-1, 1]) { const p = P(s, sd * (E(s) - 1.5)), gy = Math.min(tr.y(s) - 8, ground(p.x, p.z, tr.y(s)) - 1.5); piers.push([p.x, (tr.y(s) - 1.4 + gy) / 2, p.z, 1.8, tr.y(s) - 1.4 - gy, 2.4, p.h, 0xffffff]); }
+  }
+  boxesMesh(level, boxes, { material: red, name: 'sakura:bridge-rail' }); boxesMesh(level, piers, { material: mPier, name: 'sakura:bridge-piers' });
+  return runs.length;
 }
 
 // ---------------------------------------------------------------- the town on the coastal plain far below
