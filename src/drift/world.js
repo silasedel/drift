@@ -8,6 +8,7 @@ import { tick } from '../run/tick.js';
 import { RNG } from '../core/noise.js';
 import { dressRoadside } from './dress.js';
 import { loadBackdrop } from './backdrop.js';
+import { impactsFor } from './impacts.js';   // [coll] breakaway posts, guardrail dents, water barriers
 import { LAYERS, REAL_PAL, REAL_BIOME, prepareGround } from './ground.js';   // [tg] prepareGround
 
 let assets = null;
@@ -63,7 +64,7 @@ export async function buildDriftContent(level, progress) {
   progress(0.7, 'Dressing the roadside'); await tick();
   const scatter = level.scatter = new Scatter(level, level.q);
   if (def.biome.flora) scatter.buildFlora(def.biome.flora);
-  level.cones = []; level.solids = []; level.softPosts = []; level.farPlane = 0; level.lampHeads = []; level.lamps = [];   // [hd] softPosts
+  level.cones = []; level.solids = []; level.softPosts = []; level.instSets = []; level.impacts = null; level.farPlane = 0; level.lampHeads = []; level.lamps = [];   // [hd] softPosts
   // far scenery wrapped around the horizon
   const backdrop = await loadBackdrop(def.backdrop || def.like || def.id, env);   // [td] def.backdrop: a map can name its own horizon
   if (backdrop) { level.root.add(backdrop); level.updaters.push((dt, t, cam) => { if (cam) backdrop.position.copy(cam.position); }); }
@@ -75,7 +76,7 @@ export async function buildDriftContent(level, progress) {
   // ---- cones (knock-about)
   const rng = new RNG(def.id.length * 97 + 5);
   // [lead] which cones a map uses (a mix, picked per cone), and only these maps get cones at all
-  const CONE_SET = { lot: ['cone', 'cone_small', 'cone_tall', 'cone_plain'], valley: ['cone', 'cone_plain'], redrock: ['cone_tall', 'cone_plain'], harbor: ['cone_plain', 'cone_small', 'cone_tall'], airfield: ['cone', 'cone_tall', 'cone_plain'] };
+  const CONE_SET = { lot: ['cone', 'cone_small', 'cone_tall', 'cone_plain'], harbor: ['cone_plain', 'cone_small', 'cone_tall'], airfield: ['cone', 'cone_tall', 'cone_plain'] };   // [coll] no apex cones on the public roads (valley, red rock): only the lot, the yard and the airfield
   const coneKinds = CONE_SET[def.id] || [];
   const coneSrcs = A && coneKinds.length ? (await Promise.all(coneKinds.map((n) => A.loadProp(n).catch(() => null)))).filter(Boolean) : [];
   let coneK = 0;
@@ -108,6 +109,7 @@ export function updateCones(level, dt, veh, onHit) {
   // [hd] flexible marker posts (level.softPosts): driven over, never snagged on. Each costs a little speed, more the faster
   // and the squarer the hit, and nudges the yaw a touch when clipped with a corner. level.onSoftHit(strength 0..1) is the sound hook.
   if (level.softPosts && level.softPosts.length) updatePosts(level, dt, veh);
+  if (level.impacts) level.impacts.update(dt);                       // [coll] bending posts, shoved barriers
   const cones = level.cones; if (!cones) return;
   const road = level.road, c8 = updateCones._c || (updateCones._c = new Float32Array(8));
   veh.corners(c8);
@@ -131,13 +133,23 @@ export function updateCones(level, dt, veh, onHit) {
     c.mesh.position.set(c.x, c.y + (Math.abs(Math.sin(c.rx)) + Math.abs(Math.sin(c.rz))) * 0.12, c.z); c.mesh.rotation.set(c.rx, 0, c.rz);
   }
 }
-export function resetCones(level) { resetPosts(level); for (const c of level.cones || []) { c.hit = false; c.vx = c.vy = c.vz = c.wx = c.wz = c.rx = c.rz = 0; c.x = c.home[0]; c.y = c.y0 = c.home[1]; c.z = c.home[2]; c.mesh.position.set(c.x, c.y, c.z); c.mesh.rotation.set(0, 0, 0); } }
+export function resetCones(level) { resetPosts(level); if (level.impacts) level.impacts.reset(); for (const c of level.cones || []) { c.hit = false; c.vx = c.vy = c.vz = c.wx = c.wz = c.rx = c.rz = 0; c.x = c.home[0]; c.y = c.y0 = c.home[1]; c.z = c.home[2]; c.mesh.position.set(c.x, c.y, c.z); c.mesh.rotation.set(0, 0, 0); } }
 
 // posts ({x,z,r}) and boxes ({x,z,hx,hz,yaw}) against the car's outline: c8 = vehicle.corners()
+// [coll] Breakaway solids (flagged `breakaway` or `pole`, or any post thinner than 17 cm: sign posts, mirror poles, boards)
+// are never walls: the first touch hands them to impacts.js (a little speed lost, the post folds over and stays bent).
+// The circuits' water-filled barriers are bodies of their own there too (impacts.collideBlocks).
+const softSolid = (o) => o.breakaway || o.pole || (o.r !== undefined && o.r <= 0.17);
 export function collideSolids(level, v, c8) {
+  const IM = impactsFor(level); IM.collideBlocks(v, c8);
   const list = level.solids; if (!list || !list.length) return;
   const sh = Math.sin(v.h), ch = Math.cos(v.h), S = v.S, hl = S.length / 2, hw = S.width / 2, c0 = (v.lf - v.lr) / 2;
   const cx = v.x + sh * c0, cz = v.z + ch * c0, reach = hl + 0.5;
+  const touch = (ox, oz, r) => {                                   // overlap with the car's outline: -1..1 across the car, or null
+    const dx = ox - cx, dz = oz - cz, lf = dx * sh + dz * ch, lr = dx * -ch + dz * sh;
+    const qf = lf < -hl ? -hl : lf > hl ? hl : lf, qr = lr < -hw ? -hw : lr > hw ? hw : lr;
+    return Math.hypot(lf - qf, lr - qr) < r ? qr / hw : null;
+  };
   const circle = (ox, oz, r) => {
     const dx = ox - cx, dz = oz - cz, lf = dx * sh + dz * ch, lr = dx * -ch + dz * sh;
     const qf = lf < -hl ? -hl : lf > hl ? hl : lf, qr = lr < -hw ? -hw : lr > hw ? hw : lr, ef = lf - qf, er = lr - qr, d = Math.hypot(ef, er);
@@ -148,8 +160,16 @@ export function collideSolids(level, v, c8) {
     v.contact(cx + qf * sh - qr * ch, cz + qf * ch + qr * sh, nf * sh - nr * ch, nf * ch + nr * sh, Math.min(pen, 0.6));
   };
   for (const o of list) {
+    if (o.down) continue;                                           // [coll] already knocked over
     const R = o.r !== undefined ? o.r : Math.hypot(o.hx, o.hz), dx = o.x - cx, dz = o.z - cz;
     if (dx > reach + R || dx < -reach - R || dz > reach + R || dz < -reach - R) continue;
+    if (softSolid(o)) {                                             // [coll]
+      let lr = null;
+      if (o.r !== undefined) lr = touch(o.x, o.z, o.r);
+      else { const co = Math.cos(o.yaw), so = Math.sin(o.yaw); for (let k = -2; k <= 2 && lr === null; k++) lr = touch(o.x + co * o.hx * k / 2, o.z - so * o.hx * k / 2, o.hz + 0.05); }
+      if (lr !== null) IM.hitPost(o, v, lr);
+      continue;
+    }
     if (o.r !== undefined) { circle(o.x, o.z, o.r); continue; }
     const co = Math.cos(o.yaw), so = Math.sin(o.yaw);
     for (let k = 0; k < 4; k++) {                                    // car corners inside the box

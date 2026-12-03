@@ -325,7 +325,8 @@ export class Road {
       while (b < c.i1 && Math.abs(this.curvAt(b + 1)) > kMin) b++;
       if (on) mark(inSd, a - 2, b + 2, wIn);
       if (on && c.angle > 0.6 && c.radius < 95) mark(outSd, Math.round(c.apex + (c.i1 - c.apex) * 0.45), c.i1 + Math.round(10 / ds), wOut);
-      if (c.angle > 1.0 && c.radius < 60) for (let i = Math.max(0, a - Math.round(14 / ds)); i <= Math.min(n - 1, b + Math.round(8 / ds)); i++) this.hazard[outSd][i] = 1;
+      // [coll] red-and-white painted barrier blocks only where the map is a race track (kerbs: true): public roads keep plain concrete
+      if (this.opts.kerbs === true && c.angle > 1.0 && c.radius < 60) for (let i = Math.max(0, a - Math.round(14 / ds)); i <= Math.min(n - 1, b + Math.round(8 / ds)); i++) this.hazard[outSd][i] = 1;
     }
     if (this.loop) {                                                     // the copies before s0 and after s1 carry the same kerbs as the lap
       const N = this.track.lapN, a = Math.round(this.track.s0 / ds), home = (i) => a + ((((i - a) % N) + N) % N);
@@ -519,7 +520,7 @@ export class Road {
           for (const Ly of layers) {
             const g = sweep(seg, Ly.profile, 0.5, Ly.paint ? (k, c) => Ly.paint(sd, ra + k, c) : null, Ly.shade || null, Ly.gap ? (k) => Ly.gap(ra + k) : null);
             if (!g.index.count) continue;
-            const mesh = new THREE.Mesh(g, Ly.mat); mesh.castShadow = true; mesh.receiveShadow = true;
+            const mesh = new THREE.Mesh(g, Ly.mat); mesh.castShadow = true; mesh.receiveShadow = true; mesh.userData.rail = { kind, P: Ly.paint ? 0 : Ly.profile.length };   // [coll] impacts.js dents / scuffs it
             this.group.add(mesh);
           }
         }
@@ -538,7 +539,7 @@ export class Road {
         const p = lines[sd][i]; q.setFromAxisAngle(up, Math.atan2(p.ox, p.oz));      // local +Z points away from the road
         M.compose(v.set(p.x, p.y, p.z), q, s1); im.setMatrixAt(k++, M);
       }
-      im.count = k; im.castShadow = true; im.frustumCulled = false; this.group.add(im);
+      im.count = k; im.castShadow = true; im.frustumCulled = false; im.userData.railPosts = true; this.group.add(im);   // [coll] railPosts: they lean back where the rail is dented
       // reflectors
       const rg = new THREE.PlaneGeometry(0.1, 0.07), rm = new THREE.MeshBasicMaterial({ color: this.opts.reflector ?? 0xffb030, toneMapped: false, side: THREE.DoubleSide });
       const ri = new THREE.InstancedMesh(rg, rm, cnt); k = 0;
