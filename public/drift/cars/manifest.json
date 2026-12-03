@@ -1007,7 +1007,7 @@
    },
    "spec": {
     "drivetrain": "RWD",
-    "powerKW": 170,
+    "powerKW": 173,
     "torqueNm": 250,
     "massKg": 1275,
     "redline": 7400,
@@ -1031,7 +1031,7 @@
       1.0,
       0.767
      ],
-     "final": 4.3,
+     "final": 4.1,
      "torquePeak": 0.5,
      "powerPeak": 0.946,
      "torqueLow": 0.72
@@ -1232,8 +1232,8 @@
    "spec": {
     "drivetrain": "RWD",
     "powerKW": 170,
-    "torqueNm": 250,
-    "massKg": 1300,
+    "torqueNm": 249,
+    "massKg": 1291,
     "redline": 7400,
     "idle": 800,
     "cylinders": 4,
@@ -1255,7 +1255,7 @@
       1.0,
       0.767
      ],
-     "final": 4.3,
+     "final": 4.1,
      "torquePeak": 0.5,
      "powerPeak": 0.946,
      "torqueLow": 0.72
@@ -1682,21 +1682,38 @@
    },
    "spec": {
     "drivetrain": "RWD",
-    "powerKW": 257,
-    "torqueNm": 430,
-    "massKg": 1210,
-    "redline": 7600,
-    "idle": 950,
+    "powerKW": 184,
+    "torqueNm": 275,
+    "massKg": 1240,
+    "redline": 7500,
+    "idle": 850,
     "cylinders": 4,
     "turbo": true,
     "engine": "i4",
     "layout": "front",
-    "weightFront": 0.54,
+    "weightFront": 0.55,
     "gears": 6,
     "topKmh": 245,
-    "zeroTo100": 4.9,
-    "tireF": "235/40R18",
-    "tireR": "265/35R18"
+    "zeroTo100": 5.8,
+    "tireF": "215/45R17",
+    "tireR": "215/45R17",
+    "tune": {
+     "gears": [
+      3.626,
+      2.2,
+      1.541,
+      1.213,
+      1.0,
+      0.767
+     ],
+     "final": 4.083,
+     "torquePeak": 0.64,
+     "powerPeak": 0.85,
+     "torqueLow": 0.55,
+     "boostAt": 0.28,
+     "boostBand": 0.2,
+     "boostLow": 0.6
+    }
    },
    "paints": [
     "#9aa0a6",
@@ -2126,21 +2143,37 @@
    },
    "spec": {
     "drivetrain": "RWD",
-    "powerKW": 294,
-    "torqueNm": 420,
-    "massKg": 1260,
-    "redline": 9000,
-    "idle": 1000,
+    "powerKW": 206,
+    "torqueNm": 314,
+    "massKg": 1280,
+    "redline": 8000,
+    "idle": 850,
     "cylinders": 2,
     "turbo": true,
     "engine": "rotary",
     "layout": "front",
     "weightFront": 0.5,
     "gears": 5,
-    "topKmh": 270,
-    "zeroTo100": 4.5,
-    "tireF": "255/35R18",
-    "tireR": "285/30R18"
+    "topKmh": 255,
+    "zeroTo100": 5.2,
+    "tireF": "235/45R17",
+    "tireR": "235/45R17",
+    "tune": {
+     "gears": [
+      3.483,
+      2.015,
+      1.391,
+      1.0,
+      0.719
+     ],
+     "final": 4.3,
+     "torquePeak": 0.625,
+     "powerPeak": 0.81,
+     "torqueLow": 0.55,
+     "boostAt": 0.25,
+     "boostBand": 0.3,
+     "boostLow": 0.55
+    }
    },
    "paints": [
     "#0b0c0e",
@@ -2326,21 +2359,38 @@
    },
    "spec": {
     "drivetrain": "RWD",
-    "powerKW": 441,
-    "torqueNm": 720,
-    "massKg": 1520,
-    "redline": 7400,
-    "idle": 900,
+    "powerKW": 206,
+    "torqueNm": 431,
+    "massKg": 1510,
+    "redline": 6800,
+    "idle": 750,
     "cylinders": 6,
     "turbo": true,
     "engine": "i6",
     "layout": "front",
     "weightFront": 0.53,
     "gears": 6,
-    "topKmh": 300,
-    "zeroTo100": 3.9,
-    "tireF": "255/35R18",
-    "tireR": "295/30R18"
+    "topKmh": 250,
+    "zeroTo100": 5.1,
+    "tireF": "235/45R17",
+    "tireR": "255/40R17",
+    "tune": {
+     "gears": [
+      3.827,
+      2.36,
+      1.685,
+      1.312,
+      1.0,
+      0.793
+     ],
+     "final": 3.266,
+     "torquePeak": 0.53,
+     "powerPeak": 0.82,
+     "torqueLow": 0.6,
+     "boostAt": 0.25,
+     "boostBand": 0.22,
+     "boostLow": 0.6
+    }
    },
    "paints": [
     "#e4570f",
@@ -2548,22 +2598,40 @@
     "size": 0.42
    },
    "spec": {
-    "drivetrain": "RWD",
-    "powerKW": 368,
-    "torqueNm": 560,
-    "massKg": 1540,
-    "redline": 8200,
-    "idle": 950,
+    "drivetrain": "AWD",
+    "powerKW": 206,
+    "torqueNm": 392,
+    "massKg": 1560,
+    "redline": 8000,
+    "idle": 900,
     "cylinders": 6,
     "turbo": true,
     "engine": "i6",
     "layout": "front",
-    "weightFront": 0.55,
+    "weightFront": 0.57,
     "gears": 6,
-    "topKmh": 290,
-    "zeroTo100": 4.3,
-    "tireF": "265/35R18",
-    "tireR": "265/35R18"
+    "topKmh": 265,
+    "zeroTo100": 5.0,
+    "tireF": "245/40R18",
+    "tireR": "245/40R18",
+    "tune": {
+     "gears": [
+      3.827,
+      2.36,
+      1.685,
+      1.312,
+      1.0,
+      0.793
+     ],
+     "final": 3.545,
+     "torquePeak": 0.55,
+     "powerPeak": 0.85,
+     "torqueLow": 0.55,
+     "boostAt": 0.3,
+     "boostBand": 0.2,
+     "boostLow": 0.6,
+     "rearSplit": 0.85
+    }
    },
    "paints": [
     "#1f3f9a",
@@ -2771,7 +2839,7 @@
     "drivetrain": "RWD",
     "powerKW": 373,
     "torqueNm": 567,
-    "massKg": 1790,
+    "massKg": 1800,
     "redline": 7500,
     "idle": 750,
     "cylinders": 8,
@@ -2780,10 +2848,21 @@
     "layout": "front",
     "weightFront": 0.54,
     "gears": 6,
-    "topKmh": 267,
+    "topKmh": 270,
     "zeroTo100": 4.4,
     "tireF": "255/40R19",
-    "tireR": "275/40R19"
+    "tireR": "275/40R19",
+    "tune": {
+     "gears": [
+      3.25,
+      2.23,
+      1.61,
+      1.24,
+      1.0,
+      0.63
+     ],
+     "final": 3.73
+    }
    },
    "paints": [
     "#22344f",
@@ -2865,7 +2944,7 @@
    "id": "rival",
    "name": "BMW M3 GTR (E46)",
    "class": "sports",
-   "blurb": "The 4.0 V8 race car in its famous silver and blue: light, stiff, a big wing and linear race-engine power. Razor-sharp and grippy.",
+   "blurb": "The 4.0 V8 homologation special (specs of the road-legal Strassenversion) in its famous silver and blue: stiff, a big wing and linear power. Razor-sharp and grippy.",
    "source": "User download, source-models/2005-bmw-m3-e46-gtr-nfs-most-wanted/source/FINAL_MODEL_MW.fbx",
    "credit": "User-supplied model download (silver and blue liveried V8 race coupe, FBX with textures); licensed by the user",
    "resembles": "BMW M3 GTR (E46, P60 4.0 V8) in the Need for Speed Most Wanted livery",
@@ -2979,10 +3058,10 @@
    },
    "spec": {
     "drivetrain": "RWD",
-    "powerKW": 331,
-    "torqueNm": 480,
-    "massKg": 1280,
-    "redline": 8200,
+    "powerKW": 280,
+    "torqueNm": 495,
+    "massKg": 1350,
+    "redline": 7500,
     "idle": 950,
     "cylinders": 8,
     "turbo": false,
@@ -2990,10 +3069,14 @@
     "layout": "front",
     "weightFront": 0.5,
     "gears": 6,
-    "topKmh": 295,
-    "zeroTo100": 3.8,
+    "topKmh": 285,
     "tireF": "265/35R18",
-    "tireR": "285/35R18"
+    "tireR": "285/35R18",
+    "tune": {
+     "torquePeak": 0.6,
+     "powerPeak": 0.93,
+     "torqueLow": 0.7
+    }
    },
    "paints": [
     "#f4f4f2",
@@ -3401,7 +3484,7 @@
     "drivetrain": "RWD",
     "powerKW": 352,
     "torqueNm": 577,
-    "massKg": 1250,
+    "massKg": 1235,
     "redline": 7750,
     "idle": 1000,
     "cylinders": 8,
@@ -3413,7 +3496,17 @@
     "topKmh": 324,
     "zeroTo100": 4.1,
     "tireF": "245/40R17",
-    "tireR": "335/35R17"
+    "tireR": "335/35R17",
+    "tune": {
+     "gears": [
+      2.769,
+      1.882,
+      1.4,
+      1.065,
+      0.77
+     ],
+     "final": 2.727
+    }
    },
    "paints": [
     "#c4161c",
@@ -3488,12 +3581,12 @@
   },
   {
    "id": "tempesta",
-   "name": "Lamborghini Aventador SVJ Roadster",
+   "name": "Lamborghini Aventador SVJ 63 Roadster",
    "class": "super",
    "blurb": "Naturally aspirated 6.5 V12 to 8700 rpm, all intakes and wing. Huge grip and a rear-biased four-wheel drive: wide, heavy and spectacular sideways.",
    "source": "Southline library: Models/Cars/Supercars/Super Car 1 - Italian V12 Roadster/Super Car 1.blend",
    "credit": "User's Southline model library, 'Super Car 1 - Italian V12 Roadster'; author not recorded, Southline Models/catalog.csv marks it 'looks extracted from a racing game; personal use only'",
-   "resembles": "2019 Lamborghini Aventador SVJ Roadster (6.5 V12, rear-biased AWD)",
+   "resembles": "2019 Lamborghini Aventador SVJ 63 Roadster (6.5 V12, rear-biased AWD; the 63 livery)",
    "tris": 212901,
    "bytes": 8126576,
    "dims": {
@@ -3603,7 +3696,7 @@
     "size": 0.42
    },
    "spec": {
-    "drivetrain": "RWD",
+    "drivetrain": "AWD",
     "powerKW": 566,
     "torqueNm": 720,
     "massKg": 1575,
@@ -3618,7 +3711,10 @@
     "topKmh": 350,
     "zeroTo100": 2.9,
     "tireF": "255/30R20",
-    "tireR": "355/25R21"
+    "tireR": "355/25R21",
+    "tune": {
+     "rearSplit": 0.8
+    }
    },
    "paints": [
     "#8fc31f",

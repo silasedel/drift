@@ -113,6 +113,7 @@ for c in CARS:
     sp = dict(c['spec']); add = {} if '--no-spec' in sys.argv else roster.SPEC.get(c['id'], {})
     for k, v in add.items():
         if k == 'tune': sp['tune'] = {**sp.get('tune', {}), **v}
+        elif v is None: sp.pop(k, None)
         else: sp[k] = v
     c['spec'] = sp
 have = {c['id'] for c in CARS}

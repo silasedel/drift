@@ -240,9 +240,9 @@ function glowSprite(pos, color, size, axisZ) {
   return sp;
 }
 
-// License plates: one generated DRIFT WORLD plate per car (front where the car has a mount, and rear).
+// License plates: one DRIFT WORLD plate per car with its own plate number (front where the car has a mount, and rear).
 // manifest `plates`: { front: [x, y, z, slope] | null, rear: [x, y, z, slope] } on the bumper surface (slope = dz/dy there).
-const plateTex = new Map();
+const plateTex = new Map(), plateLoader = new THREE.TextureLoader();
 function plateTexture(tag) {
   if (plateTex.has(tag)) return plateTex.get(tag);
   const c = document.createElement('canvas'); c.width = 512; c.height = 256; const g = c.getContext('2d');
@@ -255,10 +255,11 @@ function plateTexture(tag) {
     g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle'; try { g.letterSpacing = sp + 'px'; } catch { /* older canvas */ }
     g.fillStyle = 'rgba(255,255,255,0.9)'; g.fillText(txt, x + 1.5, y + 2.5); g.fillStyle = 'rgba(0,0,0,0.28)'; g.fillText(txt, x - 1, y - 1.5); g.fillStyle = fill; g.fillText(txt, x, y);
   };
-  emboss('DRIFT WORLD', 256, 46, '800 34px "Arial Narrow", "Helvetica Neue", Arial, sans-serif', '#b3121b', 7);
-  const big = String(tag).toUpperCase().slice(0, 9);
+  g.fillStyle = '#121c33'; g.fillRect(14, 14, 484, 50);
+  g.font = '800 italic 34px "Arial Narrow", "Helvetica Neue", Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#f4f4f2'; g.fillText('DRIFT WORLD', 256, 40);
+  const big = String(tag).toUpperCase().replace(/\s+/g, '').slice(0, 8);
   emboss(big, 256, 134, `900 ${big.length > 7 ? 92 : 112}px Impact, "Arial Black", "Helvetica Neue", Arial, sans-serif`, '#141a26', 6);
-  emboss('DRIFTWORLD.GG', 256, 219, '700 21px "Helvetica Neue", Arial, sans-serif', '#1b2433', 4);
+  emboss('SIDEWAYS SINCE 1983', 256, 219, '700 21px "Helvetica Neue", Arial, sans-serif', '#1b2433', 4);
   for (const [x, y] of [[34, 34], [478, 34], [34, 222], [478, 222]]) { g.beginPath(); g.arc(x, y, 6, 0, 7); g.fillStyle = '#8f9299'; g.fill(); g.beginPath(); g.arc(x - 1, y - 1, 3, 0, 7); g.fillStyle = '#c9ccd2'; g.fill(); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
   plateTex.set(tag, t); return t;
@@ -266,7 +267,13 @@ function plateTexture(tag) {
 let plateGeo = null;
 function addPlates(body, entry, src) {
   const P = entry.plates; if (!P || typeof document === 'undefined') return [];
-  const mat = src.plateMat || (src.plateMat = new THREE.MeshStandardMaterial({ name: 'plate:' + entry.id, map: plateTexture(entry.plateTag || entry.id || 'DW'), roughness: 0.38, metalness: 0.05, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  // [roster] a realistic plate rendered offline (tools/cars/scripts/plates.py -> <id>/plate.jpg: DRIFT WORLD logo header and
+  // the car's plate number, manifest `plate`); until it loads (or if it is missing) a generated stand-in with the same number
+  let mat = src.plateMat;
+  if (!mat) {
+    mat = src.plateMat = new THREE.MeshStandardMaterial({ name: 'plate:' + entry.id, map: plateTexture(entry.plate || 'DW 0000'), roughness: 0.42, metalness: 0.08, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    if (entry.id && entry.plate) plateLoader.load(CARS_BASE + entry.id + '/plate.jpg', (t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; mat.map = t; mat.needsUpdate = true; }, undefined, () => {});
+  }
   mat.userData.role = 'plate';
   plateGeo = plateGeo || new THREE.PlaneGeometry(0.31, 0.155);
   const out = [];

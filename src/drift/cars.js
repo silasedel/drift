@@ -11,33 +11,33 @@ const map = (v, a, b, c, d) => c + (d - c) * clamp((v - a) / (b - a), 0, 1);
 // per-car character overrides (keyed by manifest id); anything here wins over the derived defaults
 export const TUNE = {
   // [car] drift icons added Dec 3 (starting points: tune by feel)
-  missile: { rearGripK: 1.21, muF: 1.06, muR: 1.1, slipPeakA: 0.155, tireSlide: 0.9, steerLock: 0.95, steerRate: 6.6, driftLimit: 0.7 },   // light wide-body turbo four: big lock, eager
-  spindle: { muF: 1.1, muR: 1.14, slipPeakA: 0.14, steerLock: 0.9, steerRate: 6.4, yawInertia: 0.9, spool: 1.2 },          // rotary: featherweight, rotates fast, peaky
-  ronin: { muF: 1.08, muR: 1.16, slipPeakA: 0.15, steerLock: 0.86, yawInertia: 1.05, spool: 1.4 },                          // twin-turbo six: stable, torquey
-  kaiju: { muF: 1.06, muR: 1.15, slipPeakA: 0.15, steerLock: 0.85, yawInertia: 1.08, spool: 1.9 },                          // big single turbo: lazy, then a lot
-  rival: { muF: 1.16, muR: 1.22, slipPeakA: 0.13, steerLock: 0.84, steerRate: 6, cdA: 0.74, clA: 0.8 },                     // race V8 coupe: sharp, grippy, linear
+  missile: { rearGripK: 1.21, muF: 1.06, muR: 1.1, slipPeakA: 0.155, tireSlide: 0.9, steerLock: 0.657, steerRate: 6.6, driftLimit: 0.7, driveK: 0.95 },   // light wide-body turbo four: big lock, eager
+  spindle: { muF: 1.1, muR: 1.14, slipPeakA: 0.14, steerLock: 0.592, steerRate: 6.4, yawInertia: 0.9, spool: 1.2 },          // rotary: featherweight, rotates fast, peaky
+  ronin: { muF: 1.08, muR: 1.1, slipPeakA: 0.15, steerLock: 0.577, yawInertia: 1.05, spool: 1.4, tireSlide: 0.9 },                          // twin-turbo six: stable, torquey
+  kaiju: { muF: 1.06, muR: 1.15, slipPeakA: 0.15, steerLock: 0.585, yawInertia: 1.08, spool: 1.9 },                          // big single turbo: lazy, then a lot
+  rival: { muF: 1.16, muR: 1.22, slipPeakA: 0.13, steerLock: 0.614, steerRate: 6, cdA: 0.74, clA: 0.8 },                     // race V8 coupe: sharp, grippy, linear
   // forgiving: progressive tires that break away early and gently, quick steering
   // 1980s flat-twelve wedge: long, wide-tailed and mid-engined, smooth power. Slow to rotate, slow to stop rotating: big stable arcs
   // modern muscle: torque everywhere, long wheelbase feel, heavy nose
-  brawler: { muF: 1.05, muR: 1.14, slipPeakA: 0.15, steerLock: 0.86, yawInertia: 1.06, cdA: 0.74, clA: 0.18, torqueLow: 0.74, driftLimit: 0.68 },
+  brawler: { muF: 1.05, muR: 1.14, slipPeakA: 0.15, steerLock: 0.599, yawInertia: 1.06, cdA: 0.74, clA: 0.18, torqueLow: 0.74, driftLimit: 0.68, driveK: 0.86 },
   // rear engine, big wing, track tires: huge grip and traction, a sharp peak, and a tail that keeps swinging once it goes
-  sturm: { absLatR: 0.8, lowFront: 0.35, assistDamp: 0.24, muF: 1.35, muR: 1.55, slipPeakA: 0.12, slideR: 0.8, tireFall: 1.5, brakeBias: 0.54, engBrakeK: 1.4, steerLock: 0.8, steerRate: 6.5, loadRate: 18, yawInertia: 1.08, cdA: 0.78, clA: 1.3, aeroBal: 0.22, cgH: 0.44, driftLimit: 0.6 },
+  sturm: { absLatR: 0.8, lowFront: 0.35, assistDamp: 0.24, muF: 1.35, muR: 1.55, slipPeakA: 0.12, slideR: 0.8, tireFall: 1.5, brakeBias: 0.54, engBrakeK: 1.4, steerLock: 0.591, steerRate: 6.5, loadRate: 18, yawInertia: 1.08, cdA: 0.78, clA: 1.3, aeroBal: 0.22, cgH: 0.44, driftLimit: 0.6 },
   // 1980s twin-turbo: light, quick to rotate, nothing below the boost threshold and then all of it
-  veloce: { diffTBR: 2.5, muF: 1.08, muR: 1.17, slipPeakA: 0.135, steerLock: 0.82, steerRate: 6, spool: 1.5, boostLow: 0.4, boostAt: 0.4, boostBand: 0.18, boostExp: 1.7, cdA: 0.62, clA: 0.5, cgH: 0.4, yawInertia: 0.9, driftLimit: 0.6 },
+  veloce: { diffTBR: 2.5, muF: 1.08, muR: 1.17, slipPeakA: 0.135, steerLock: 0.533, steerRate: 6, spool: 1.5, boostLow: 0.4, boostAt: 0.4, boostBand: 0.18, boostExp: 1.7, cdA: 0.62, clA: 0.5, cgH: 0.4, yawInertia: 0.9, driftLimit: 0.6 },
   // modern V12 flagship: wide, heavy, sticky, and the power keeps building all the way to 8700
-  tempesta: { diffTBR: 2.5, assistDamp: 0.24, muF: 1.2, muR: 1.3, slipPeakA: 0.13, slideR: 0.85, steerLock: 0.8, yawInertia: 1.06, cdA: 0.74, clA: 2.1, aeroBal: 0.34, cgH: 0.42, torqueLow: 0.55, torquePeak: 0.66, powerPeak: 0.92, driftLimit: 0.62 },
+  tempesta: { diffTBR: 2.5, assistDamp: 0.24, muF: 1.2, muR: 1.3, slipPeakA: 0.13, slideR: 0.85, steerLock: 0.562, yawInertia: 1.06, cdA: 0.74, clA: 2.1, aeroBal: 0.34, cgH: 0.42, torqueLow: 0.55, torquePeak: 0.66, powerPeak: 0.92, driftLimit: 0.62, driveK: 0.84 },
   // 1600 hp: downforce and sticky tires hide it until the turbos wake up
   // ---- [roster] the street cars added Dec 3 (real specs in the manifest; character here; checked with dev/driftrig.mjs + gripturn/swing/driftspeed/turnin)
-  ae86: { muF: 1.0, muR: 1.06, slipPeakA: 0.16, tireSlide: 0.9, steerLock: 0.92, steerRate: 6.6, yawInertia: 0.85, cgH: 0.5 },       // 940 kg on 185/60R14: little grip, nimble, a momentum car
-  s13: { muF: 1.04, muR: 1.1, slipPeakA: 0.15, steerLock: 0.9, steerRate: 6.4, yawInertia: 0.95 },                                    // the benchmark: neutral, predictable once loose
-  e30: { muF: 1.06, muR: 1.12, slipPeakA: 0.145, steerLock: 0.88, steerRate: 6.4, yawInertia: 0.92, cgH: 0.48 },                       // balanced, talkative, gentle slides
-  fc3s: { muF: 1.04, muR: 1.1, slipPeakA: 0.15, steerLock: 0.88, steerRate: 6.3, yawInertia: 0.9 },                                    // near 50:50, progressive
-  gr86: { muF: 1.05, muR: 1.08, slipPeakA: 0.15, steerLock: 0.9, steerRate: 6.5, yawInertia: 0.92, cgH: 0.44 },                        // low CG, modest rear grip: playful
-  brz: { muF: 1.06, muR: 1.14, slipPeakA: 0.145, steerLock: 0.9, steerRate: 6.4, yawInertia: 0.95, cgH: 0.44 },                        // tS: more rear grip, calmer at the limit
-  s14: { muF: 1.05, muR: 1.12, slipPeakA: 0.15, steerLock: 0.9, steerRate: 6.3, yawInertia: 1.0 },                                     // longer wheelbase: wide calm slides
-  z33: { muF: 1.07, muR: 1.15, slipPeakA: 0.145, steerLock: 0.86, steerRate: 6.0, yawInertia: 1.05, cgH: 0.49 },                       // heavy-ish, torquey: steady power slides
+  ae86: { muF: 1.0, muR: 1.03, slipPeakA: 0.16, tireSlide: 0.91, steerLock: 0.622, steerRate: 6.6, yawInertia: 0.9, cgH: 0.5, driveK: 0.96 },       // 940 kg on 185/60R14: little grip, nimble, a momentum car
+  s13: { muF: 1.04, muR: 1.04, slipPeakA: 0.15, steerLock: 0.68, steerRate: 6.4, yawInertia: 0.9, boostLow: 0.6, driveK: 0.87, tireSlide: 0.92 },                                    // the benchmark: neutral, predictable once loose
+  e30: { muF: 1.06, muR: 1.12, slipPeakA: 0.145, steerLock: 0.571, steerRate: 6.4, yawInertia: 0.92, cgH: 0.48 },                       // balanced, talkative, gentle slides
+  fc3s: { muF: 1.04, muR: 1.1, slipPeakA: 0.15, steerLock: 0.626, steerRate: 6.3, yawInertia: 0.9 },                                    // near 50:50, progressive
+  gr86: { muF: 1.05, muR: 1.03, slipPeakA: 0.15, steerLock: 0.591, steerRate: 6.5, yawInertia: 0.92, cgH: 0.44, tireSlide: 0.92 },                        // low CG, modest rear grip: playful
+  brz: { muF: 1.06, muR: 1.14, slipPeakA: 0.145, steerLock: 0.591, steerRate: 6.4, yawInertia: 0.95, cgH: 0.44 },                        // tS: more rear grip, calmer at the limit
+  s14: { muF: 1.05, muR: 1.05, slipPeakA: 0.15, steerLock: 0.675, steerRate: 6.3, yawInertia: 0.95, boostLow: 0.6, driveK: 0.88, tireSlide: 0.92 },                                     // longer wheelbase: wide calm slides
+  z33: { muF: 1.07, muR: 1.15, slipPeakA: 0.145, steerLock: 0.634, steerRate: 6.0, yawInertia: 1.05, cgH: 0.49, driveK: 0.84 },                       // heavy-ish, torquey: steady power slides
   // ---- [roster] end
-  skoll: { diffTBR: 2.5, gearGrip: 0.8, assistDamp: 0.24, muF: 1.25, muR: 1.35, slipPeakA: 0.125, slideR: 0.84, steerLock: 0.8, spool: 2.4, boostLow: 0.48, boostAt: 0.3, boostBand: 0.22, boostExp: 1.3, cdA: 0.72, clA: 3.0, aeroBal: 0.34, cgH: 0.41, driftLimit: 0.6 },
+  skoll: { diffTBR: 2.5, gearGrip: 0.8, assistDamp: 0.24, muF: 1.25, muR: 1.35, slipPeakA: 0.125, slideR: 0.84, steerLock: 0.599, spool: 2.4, boostLow: 0.48, boostAt: 0.3, boostBand: 0.22, boostExp: 1.3, cdA: 0.72, clA: 3.0, aeroBal: 0.34, cgH: 0.41, driftLimit: 0.6 },
 };
 
 export function buildSpec(car) {
@@ -164,9 +164,12 @@ export function measured(S) { const k = S.id || S; if (!memo.has(k)) memo.set(k,
 // car slots in without moving the others.
 // [lead] garage ratings as set by the designer (0-10), shown as-is; the measured numbers stay in .real / .measured
 export const STATS = {
-  kaiju: [5.9, 5.7, 6.8, 8.2, 6.4], brawler: [6.5, 7.4, 7.0, 8.6, 7.8], missile: [5.6, 6.7, 8.6, 9.8, 7.4], spindle: [6.4, 7.3, 8.3, 9.5, 7.8],
-  ronin: [7.0, 8.1, 8.5, 6.3, 7.9], rival: [7.1, 7.6, 9.0, 8.8, 8.7], sturm: [7.5, 9.0, 9.9, 5.8, 9.9], veloce: [9.3, 8.9, 7.3, 4.6, 8.1],
-  tempesta: [9.1, 9.6, 9.3, 3.7, 9.5], skoll: [10.0, 10.0, 9.7, 4.2, 9.8],
+  // [roster] speed, acceleration, control, drift, braking: from the real top speed and 0-100 and each car's character (Dec 3)
+  ae86: [3.0, 2.5, 7.0, 8.0, 4.0], s13: [4.6, 4.6, 8.0, 9.4, 5.0], e30: [4.6, 4.5, 8.6, 8.0, 5.5], fc3s: [4.6, 4.8, 7.8, 8.6, 5.2],
+  gr86: [4.2, 5.2, 8.0, 8.8, 6.0], brz: [4.2, 5.2, 8.6, 8.2, 7.0], s14: [4.8, 5.4, 8.4, 9.3, 5.2], missile: [5.0, 5.9, 8.6, 9.8, 6.0],
+  z33: [5.2, 5.9, 8.6, 8.4, 6.5], spindle: [5.6, 6.6, 7.6, 9.0, 7.0], kaiju: [5.5, 6.8, 7.2, 8.0, 7.0], ronin: [6.0, 6.9, 9.0, 5.5, 7.6],
+  brawler: [6.5, 7.6, 7.0, 8.6, 7.8], rival: [7.1, 7.6, 9.0, 8.6, 8.5], sturm: [7.5, 9.0, 9.9, 5.8, 9.9], veloce: [9.3, 8.9, 7.3, 4.6, 8.1],
+  tempesta: [9.1, 9.6, 9.3, 3.2, 9.5], skoll: [10.0, 10.0, 9.7, 4.2, 9.8],
 };
 export function ratings(S) {
   const M = measured(S), r1 = (x) => Math.round(x * 10) / 10;
