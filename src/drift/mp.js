@@ -9,7 +9,7 @@ import { Broker, BROKERS } from '../game/netlink.js';
 import { cleanName } from './namefilter.js';
 import { leaderboard } from './leaderboard.js';
 
-const NS = 'driftworld-mp-v1/', CODE_KEY = 'driftworld.mp.code', ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const NS = 'driftworld-mp-v1/', CODE_KEY = 'driftworld.mp.code', HOST_KEY = 'driftworld.mp.host', MODE_KEY = 'driftworld.mp.mode', ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const DELAY = 0.15, PEER_TIMEOUT = 8, RUN = new Set(['play', 'countdown', 'paused']);
 const _e = new THREE.Euler(), _v = new THREE.Vector3(), _q0 = new THREE.Quaternion(), _q1 = new THREE.Quaternion();
 const r2 = (x) => Math.round(x * 100) / 100;
@@ -22,6 +22,10 @@ export class Multiplayer {
     this.g = game; this.code = null; this.me = Math.random().toString(36).slice(2, 10);
     this.peers = new Map(); this.seen = new Map(); this.brokers = []; this.n = 0; this.sendT = 0; this.uiT = 0; this.clock = 0;
     this.onChange = null;                                     // menus refresh hook
+    // [mp] modes, chosen by the lobby's host: 'ghost' = see-through cars, no contact, everyone starts on the same spot;
+    // 'real' = solid cars that hit each other, starting side by side on a grid
+    this.host = false; this.mode = 'ghost';
+    try { this.mode = localStorage.getItem(MODE_KEY) === 'real' ? 'real' : 'ghost'; } catch (e) { /* private mode */ }
     this.badge = document.createElement('div'); this.badge.className = 'mp-badge'; this.badge.hidden = true;
     this.badge.onclick = (e) => { e.stopPropagation(); this.g.menus && this.g.menus.mpPanel && this.g.menus.mpPanel(); };
     this.tags = document.createElement('div'); this.tags.className = 'mp-tags';
@@ -35,12 +39,21 @@ export class Multiplayer {
   get connected() { return this.brokers.some((b) => b.ok); }
   list() { return [...this.peers.values()].sort((a, b) => a.name.localeCompare(b.name)); }
 
-  create() { let c = ''; for (let i = 0; i < 4; i++) c += ABC[Math.floor(Math.random() * ABC.length)]; this.join(c); return c; }
+  create() { let c = ''; for (let i = 0; i < 4; i++) c += ABC[Math.floor(Math.random() * ABC.length)]; try { localStorage.setItem(HOST_KEY, c); } catch (e) { /* private mode */ } this.join(c); return c; }
+  /** host only: switch the lobby between 'ghost' and 'real' (everyone follows) */
+  setMode(m) {
+    if (!this.host) return false;
+    m = m === 'real' ? 'real' : 'ghost'; if (m === this.mode) return true;
+    this.mode = m; try { localStorage.setItem(MODE_KEY, m); } catch (e) { /* private mode */ }
+    this.restyle(); this.sendT = 0; this.changed(); return true;
+  }
+  restyle() { for (const p of this.peers.values()) if (p.ghost && p.ghost.style !== this.mode) this.dropGhost(p, true); }
   join(code) {
     code = normCode(code); if (code.length < 4) return false;
     if (code === this.code) return true;
     this.leave(true);
     this.code = code; this.topic = NS + code + '/all';
+    let hc = ''; try { hc = localStorage.getItem(HOST_KEY) || ''; } catch (e) { /* private mode */ } this.host = hc === code;
     try { localStorage.setItem(CODE_KEY, code); } catch (e) { /* private mode */ }
     this.brokers = BROKERS.map((u) => new Broker(u, this.topic, (d) => this.recv(d), () => { this.sendT = 0; }));
     this.sendT = 0; this.changed();
@@ -51,8 +64,8 @@ export class Multiplayer {
     this.send({ t: 'bye' });
     const bs = this.brokers; this.brokers = []; setTimeout(() => bs.forEach((b) => b.close()), 250);
     for (const p of this.peers.values()) this.dropGhost(p);
-    this.peers.clear(); this.seen.clear(); this.code = null; this.tags.innerHTML = '';
-    if (!quiet) { try { localStorage.removeItem(CODE_KEY); } catch (e) { /* private mode */ } }
+    this.peers.clear(); this.seen.clear(); this.code = null; this.host = false; this.tags.innerHTML = '';
+    if (!quiet) { try { localStorage.removeItem(CODE_KEY); localStorage.removeItem(HOST_KEY); } catch (e) { /* private mode */ } }
     this.changed();
   }
   send(obj) {
@@ -70,7 +83,8 @@ export class Multiplayer {
     const c = cleanName(String(d.nm || '')); const name = c.ok ? c.name : 'PLAYER';
     const moved = p.map !== d.map || p.state !== d.st || p.name !== name;
     p.name = name; p.map = String(d.map || ''); p.car = String(d.car || ''); p.paint = d.pt ?? null; p.state = String(d.st || 'menu');
-    p.score = Math.max(0, Math.round(+d.sc || 0)); p.speed = +d.sp || 0; p.seen = this.clock;
+    p.score = Math.max(0, Math.round(+d.sc || 0)); p.speed = +d.sp || 0; p.seen = this.clock; p.host = !!d.ho;
+    if (p.host && !this.host && (d.md === 'real' || d.md === 'ghost') && d.md !== this.mode) { this.mode = d.md; this.restyle(); this.changed(); }
     if (Array.isArray(d.p) && d.p.length >= 6 && d.p.every(Number.isFinite)) {
       p.samples.push({ t: this.clock, x: d.p[0], y: d.p[1], z: d.p[2], h: d.p[3], pi: d.p[4], ro: d.p[5], br: +d.br || 0 });
       if (p.samples.length > 40) p.samples.splice(0, p.samples.length - 40);
@@ -88,7 +102,7 @@ export class Multiplayer {
     this.sendT -= dt;
     if (this.sendT <= 0) {
       this.sendT = inRun && g.state !== 'paused' ? 1 / 15 : 1;
-      const m = { t: 'st', nm: this.name, map: inRun ? g.mapId : '', car: g.save && g.save.car, pt: g.save && g.save.paint, st: inRun ? g.state : (g.state === 'loading' ? 'loading' : 'menu'), sc: g.scoring ? Math.round(g.scoring.score || 0) : 0 };
+      const m = { t: 'st', nm: this.name, map: inRun ? g.mapId : '', car: g.save && g.save.car, pt: g.save && g.save.paint, st: inRun ? g.state : (g.state === 'loading' ? 'loading' : 'menu'), ho: this.host ? 1 : 0, md: this.mode, sc: g.scoring ? Math.round(g.scoring.score || 0) : 0 };
       if (inRun && v) { m.p = [r2(v.x), r2(v.y ?? 0), r2(v.z), r2(v.h), r2(Math.atan(v.slopeF || 0)), r2(Math.atan(v.slopeR || 0))]; m.sp = r2(v.speed || 0); m.br = r2(v.brake || 0); }
       this.send(m);
     }
@@ -115,7 +129,8 @@ export class Multiplayer {
   // ---- ghost cars
   ensureGhost(p) {
     const g = this.g;
-    if (p.ghost && p.ghost.car === p.car && p.ghost.paint === p.paint) return p.ghost;
+    if (p.ghost && p.ghost.car === p.car && p.ghost.paint === p.paint && p.ghost.style === this.mode) return p.ghost;
+    if (p.ghost && p.ghost.style !== this.mode && !p.loading) this.dropGhost(p, true);
     if (p.loading) return null;
     const want = p.car, paint = p.paint;
     p.loading = (async () => {
@@ -125,12 +140,14 @@ export class Multiplayer {
       p.loading = null;
       if (!model || !this.peers.has(p.id)) { model && model.dispose && model.dispose(); return; }
       this.dropGhost(p, true);
-      model.root.traverse((o) => {
+      const style = this.mode;
+      if (style === 'ghost') model.root.traverse((o) => {
         if (!o.isMesh) return; o.castShadow = false; o.receiveShadow = false;
-        const ghostly = (m) => { const c = m.clone(); c.transparent = true; c.opacity = Math.min(c.opacity ?? 1, 0.55); c.depthWrite = true; return c; };
+        const ghostly = (m) => { const c = m.clone(); c.transparent = true; c.opacity = Math.min(c.opacity ?? 1, 0.5); c.depthWrite = true; c.userData.mpGhost = true; return c; };
         o.material = Array.isArray(o.material) ? o.material.map(ghostly) : ghostly(o.material);
       });
-      p.ghost = { model, car: want, paint, wheel: 0 };
+      else model.root.traverse((o) => { if (o.isMesh) { o.castShadow = !o.userData.noShadow; o.receiveShadow = true; } });
+      p.ghost = { model, car: want, paint, wheel: 0, style, x: 0, z: 0, h: 0, vx: 0, vz: 0 };
       if (!p.tag) { p.tag = document.createElement('div'); p.tag.className = 'mp-tag'; this.tags.append(p.tag); }
     })();
     return null;
@@ -147,7 +164,11 @@ export class Multiplayer {
     // snap if they teleported (restart, new map), else glide
     if (G.placed && _v.set(x, y, z).distanceToSquared(M.root.position) < 40 * 40) M.root.position.lerp(_v, Math.min(1, dt * 18)); else M.root.position.set(x, y, z);
     G.placed = true;
-    _e.set(a.pi + (b.pi - a.pi) * f, lerpAng(a.h, b.h, f) + Math.PI, a.ro + (b.ro - a.ro) * f, 'YXZ'); M.root.quaternion.setFromEuler(_e);
+    const hh = lerpAng(a.h, b.h, f);
+    _e.set(a.pi + (b.pi - a.pi) * f, hh + Math.PI, a.ro + (b.ro - a.ro) * f, 'YXZ'); M.root.quaternion.setFromEuler(_e);
+    G.x = M.root.position.x; G.z = M.root.position.z; G.h = hh; G.y = M.root.position.y;
+    if (span > 1e-4) { G.vx = (b.x - a.x) / span; G.vz = (b.z - a.z) / span; }
+    G.live = true;
     G.wheel -= (p.speed / 0.33) * dt; if (M.wheels) for (const w of M.wheels) if (w) w.rotation.x = G.wheel;
     // name tag above the roof
     if (p.tag && g.state === 'paused') p.tag.hidden = true;
@@ -161,9 +182,45 @@ export class Multiplayer {
       }
     }
   }
-  hideGhost(p) { if (p.ghost) p.ghost.model.root.visible = false; if (p.tag) p.tag.hidden = true; if (p.ghost) p.ghost.placed = false; }
+  // [mp] realistic mode: the other cars are solid. Each player resolves its own car against the others (moving, heavy
+  // obstacles at their latest pose), so a hit pushes both apart on both screens. corners = vehicle.corners() output.
+  collide(v, corners) {
+    if (this.mode !== 'real' || !this.code) return;
+    const HW = 0.95, HL = 2.3;
+    for (const p of this.peers.values()) {
+      const G = p.ghost; if (!G || !G.live) continue;
+      const dx = v.x - G.x, dz = v.z - G.z; if (dx * dx + dz * dz > 49 || Math.abs((v.y ?? 0) - (G.y ?? 0)) > 2.5) continue;
+      const fx = Math.sin(G.h), fz = Math.cos(G.h), rx = -fz, rz = fx;              // their forward / right
+      const mfx = Math.sin(v.h), mfz = Math.cos(v.h), mrx = -mfz, mrz = mfx;        // mine
+      const hit = (px, pz, nx, nz, pen) => { v.vx -= G.vx; v.vz -= G.vz; v.contact(px, pz, nx, nz, Math.min(pen, 0.5), 0.22, 0.25); v.vx += G.vx; v.vz += G.vz; };
+      // my corners inside their box
+      for (let k = 0; k < 4; k++) {
+        const px = corners[k * 2], pz = corners[k * 2 + 1], lx = px - G.x, lz = pz - G.z;
+        const a = lx * fx + lz * fz, b = lx * rx + lz * rz, ea = HL - Math.abs(a), eb = HW - Math.abs(b);
+        if (ea <= 0 || eb <= 0) continue;
+        if (ea < eb) hit(px, pz, fx * Math.sign(a), fz * Math.sign(a), ea); else hit(px, pz, rx * Math.sign(b), rz * Math.sign(b), eb);
+      }
+      // their corners inside my box
+      for (const sa of [-1, 1]) for (const sb of [-1, 1]) {
+        const px = G.x + fx * HL * sa + rx * HW * sb, pz = G.z + fz * HL * sa + rz * HW * sb, lx = px - v.x, lz = pz - v.z;
+        const a = lx * mfx + lz * mfz, b = lx * mrx + lz * mrz, ea = HL - Math.abs(a), eb = HW - Math.abs(b);
+        if (ea <= 0 || eb <= 0) continue;
+        if (ea < eb) hit(px, pz, -mfx * Math.sign(a), -mfz * Math.sign(a), ea); else hit(px, pz, -mrx * Math.sign(b), -mrz * Math.sign(b), eb);
+      }
+    }
+  }
+  // [mp] realistic mode start grid: players on this map, ordered by id, two abreast, rows 7 m apart.
+  // Returns { side, back } in meters (side + = right of the start line's center), or null (ghost mode: same spot).
+  gridSlot(mapId) {
+    if (this.mode !== 'real' || !this.code) return null;
+    const ids = [this.me]; for (const p of this.peers.values()) if (p.map === mapId || p.state === 'menu' || p.state === 'loading') ids.push(p.id);
+    if (ids.length < 2) return null;
+    ids.sort(); const i = ids.indexOf(this.me);
+    return { side: (i % 2 ? 1 : -1) * 2.6, back: Math.floor(i / 2) * 7 };
+  }
+  hideGhost(p) { if (p.ghost) { p.ghost.model.root.visible = false; p.ghost.live = false; } if (p.tag) p.tag.hidden = true; if (p.ghost) p.ghost.placed = false; }
   dropGhost(p, keepTag) {
-    if (p.ghost) { const r = p.ghost.model.root; r.parent && r.parent.remove(r); r.traverse((o) => { if (o.isMesh) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => m.dispose()); }); p.ghost.model.dispose && p.ghost.model.dispose(); p.ghost = null; }
+    if (p.ghost) { const r = p.ghost.model.root; r.parent && r.parent.remove(r); r.traverse((o) => { if (o.isMesh) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => { if (m.userData.mpGhost) m.dispose(); }); }); p.ghost.model.dispose && p.ghost.model.dispose(); p.ghost = null; }
     if (p.tag && !keepTag) { p.tag.remove(); p.tag = null; }
   }
 }

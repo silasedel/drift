@@ -1159,3 +1159,8 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
 .mp-p .fm-b { padding: 6px 10px; }
 .mp-foot { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
 .mp-foot > span { flex: 1; color: #aab3bd; }
+.mp-mode { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 12px 0 2px; }
+.mp-mode > span { color: #aab3bd; font-weight: 800; letter-spacing: 0.14em; font-size: 12px; }
+.mp-mode > b { color: #fff; letter-spacing: 0.1em; }
+.mp-mode > em { color: #aab3bd; font-style: normal; font-size: 12px; }
+.mp-mode .fm-b.on { background: #ff4b3e; color: #fff; border-color: #ff4b3e; }

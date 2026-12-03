@@ -324,12 +324,15 @@ export class Menus {
         const rows = ps.length ? ps.map((p) => {
           const where = p.state === 'menu' ? 'in menus' : p.state === 'loading' ? 'loading' : mapName(p.map) ? 'driving ' + esc(mapName(p.map)) : 'driving';
           const can = p.map && mapName(p.map) && !(g.mapId === p.map && ['play', 'countdown', 'paused'].includes(g.state));
-          return `<div class="mp-p"><b>${esc(p.name)}</b><span>${where}${p.score && p.map ? ' · ' + p.score.toLocaleString() : ''}</span>${can ? `<button class="fm-b mp-go" data-map="${esc(p.map)}"><span>JOIN MAP</span></button>` : ''}</div>`;
+          return `<div class="mp-p"><b>${esc(p.name)}</b><span>${p.host ? 'host · ' : ''}${where}${p.score && p.map ? ' · ' + p.score.toLocaleString() : ''}</span>${can ? `<button class="fm-b mp-go" data-map="${esc(p.map)}"><span>JOIN MAP</span></button>` : ''}</div>`;
         }).join('') : '<div class="mp-p empty">Waiting for players: share the code.</div>';
         P.innerHTML = `<h3>LOBBY</h3><div class="mp-code">${mp.code}</div><p class="mp-st">${mp.connected ? 'Connected' : 'Connecting…'} · tell a friend to open the game, choose MULTIPLAYER and enter this code</p>
-          <div class="mp-list"><div class="mp-p me"><b>${name}</b><span>you</span></div>${rows}</div>
+          <div class="mp-mode"><span>MODE</span>${mp.host ? `<button class="fm-b mp-m${mp.mode === 'ghost' ? ' on' : ''}" data-m="ghost"><span>GHOST</span></button><button class="fm-b mp-m${mp.mode === 'real' ? ' on' : ''}" data-m="real"><span>REALISTIC</span></button>` : `<b>${mp.mode === 'real' ? 'REALISTIC' : 'GHOST'}</b><em>the host chooses</em>`}</div>
+          <p class="mp-st">${mp.mode === 'real' ? 'Solid cars that hit each other; everyone starts side by side on the grid.' : 'See-through cars, no contact; everyone starts on the same spot.'}</p>
+          <div class="mp-list"><div class="mp-p me"><b>${name}</b><span>you${mp.host ? ' · host' : ''}</span></div>${rows}</div>
           <div class="mp-foot"><button class="fm-b mp-leave"><span>LEAVE LOBBY</span></button><button class="fm-b mp-name"><span>CHANGE NAME</span></button><button class="fm-b primary mp-close"><span>CLOSE</span></button></div>`;
         P.querySelector('.mp-leave').onclick = () => { mp.leave(); draw(); };
+        P.querySelectorAll('.mp-m').forEach((b) => { b.onclick = () => { mp.setMode(b.dataset.m); draw(); }; });
         P.querySelectorAll('.mp-go').forEach((b) => { b.onclick = () => { close(); this.launch(b.dataset.map); }; });
       }
       P.querySelectorAll('button').forEach((b) => { b.dataset.nav = ''; });

@@ -246,7 +246,10 @@ export class Game {
   }
   parkCar() {
     const road = this.level.road; if (!road) return;
-    const p = road.startPose(_S); this.veh.reset(p.x, p.z, p.h, 0); this.veh.hintS = p.s; this.veh.y = road.surface(p.x, p.z, p.s, _S).y; this.syncCar(0);
+    const p = road.startPose(_S);
+    const slot = this.mp && this.state !== 'menu' && this.mp.gridSlot ? this.mp.gridSlot(this.mapId) : null;   // [mp] realistic mode: side by side on the grid
+    if (slot) { const fx = Math.sin(p.h), fz = Math.cos(p.h), rx = -Math.cos(p.h), rz = Math.sin(p.h); p.x += rx * slot.side - fx * slot.back; p.z += rz * slot.side - fz * slot.back; }
+    this.veh.reset(p.x, p.z, p.h, 0); this.veh.hintS = p.s; this.veh.y = road.surface(p.x, p.z, p.s, _S).y; this.syncCar(0);
   }
   updateTouch() { const on = (this.state === 'play' || this.state === 'countdown') && this.isTouch && !this.remote.active; this.touch.show(on, { gyro: this.input.mode === 'gyro' }); if (this.input.touch) this.input.touch.active = on; }
   pause() { if (this.state !== 'play' && this.state !== 'countdown') return; this.pausedFrom = this.state; this.state = 'paused'; this.touch.show(false); this.audio.suspend && this.audio.suspend(true); this.menus.showPause(); }
@@ -402,6 +405,7 @@ export class Game {
         }
       });
       if (this.level.solids && this.level.solids.length) { collideSolids(this.level, v, _c8); }
+      if (this.mp && this.mp.mode === 'real') this.mp.collide(v, _c8);   // [mp] realistic mode: solid opponents
       if (v.lastImpact > impactMax) impactMax = v.lastImpact;
       // smoke + skid marks
       for (let i = 0; i < 4; i++) {
