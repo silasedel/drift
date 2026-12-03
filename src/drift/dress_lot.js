@@ -258,10 +258,11 @@ export async function dressLot(level, A, put, at, rng) {
   })();
   const tyres = async (s, t, tall = false, yaw = rng.next() * TAU) => { if (TYRES) inst('tyres' + (tall ? 6 : 4), TYRES[tall ? 6 : 4], s, t, yaw); else await place(tall ? 'tyre_stack_tall' : 'tyre_stack', s, t, yaw); };
   const LIVERY = [[1, 1, 1], [0.72, 0.86, 1.05], [1.05, 0.8, 0.62], [0.74, 1, 0.82], [1.0, 0.95, 0.6], [0.8, 0.8, 0.86]];
-  // [cine] the yard's loose containers are the library's full-detail 20 ft box (container_20, as at Harbor Yard), painted per instance
-  const C20 = (A.propInfo && A.propInfo('container_20')) ? 'container_20' : null, C20RGB = [[0.6, 0.25, 0.17], [0.2, 0.38, 0.58], [0.22, 0.48, 0.34], [0.74, 0.46, 0.2], [0.6, 0.62, 0.64], [0.68, 0.6, 0.26]];
-  const cName = () => C20 || (rng.next() < 0.5 ? 'container_a' : 'container_b');
-  const cont = (s, t, yaw, level2 = 0, o = {}) => { const li = o.rgb ? Math.max(0, LIVERY.indexOf(o.rgb)) : Math.floor(rng.next() * LIVERY.length); return place(C20 || o.name || cName(), s, t, yaw + (level2 ? (rng.next() - 0.5) * 0.05 : 0), { up: level2 * 2.6, rgb: C20 ? C20RGB[li % C20RGB.length] : o.rgb || LIVERY[li], cast: o.cast }); };
+  // the yard's loose containers are the library's two real 20 ft boxes (as at Harbor Yard): container_20 (red, rust-streaked)
+  // and container_20b (blue), in their own paint; only a subtle brightness per box, no tints
+  const C20 = !!(A.propInfo && A.propInfo('container_20') && A.propInfo('container_20b')), C20V = ['container_20', 'container_20b', 'container_20b', 'container_20', 'container_20', 'container_20b'], C20K = [1, 0.94, 1.02, 0.92, 0.97, 1.04];
+  const cName = () => (rng.next() < 0.5 ? 'container_a' : 'container_b');
+  const cont = (s, t, yaw, level2 = 0, o = {}) => { const li = o.rgb ? Math.max(0, LIVERY.indexOf(o.rgb)) : Math.floor(rng.next() * LIVERY.length); return place(C20 ? C20V[(li + level2) % C20V.length] : o.name || cName(), s, t, yaw + (level2 ? (rng.next() - 0.5) * 0.05 : 0), { up: level2 * 2.6, rgb: C20 ? undefined : o.rgb || LIVERY[li], tint: C20 ? C20K[li] : undefined, cast: o.cast }); };
 
   // ================================================================ on the pad
   // ---- end walls: the same concrete profile as the side walls, closing the pad where the invisible caps are
@@ -475,8 +476,10 @@ export async function dressLot(level, A, put, at, rng) {
   for (const t of [-64, 0, 64]) { sodium(FENCE_S0 + 2.2, t + 16, 1, 0); sodium(FENCE_S1 - 2.2, t, -1, 0); }
 
   // ---- container yard along the harbor (west) side: tidy stacks, lit sodium-orange
-  // [cine] the stacks are the library's real 20 ft box (container_20) with the sodium wash in its emissive; the generated box is the fallback
-  const yardReal = C20 ? await variant('container_20', (m) => { m.emissive = new THREE.Color(SODIUM); m.emissiveMap = m.map; m.emissiveIntensity = 0.05; m.envMapIntensity = 0.55; }).catch(() => null) : null;
+  // the stacks are the library's two real 20 ft boxes (container_20 red, container_20b blue) with the sodium wash in their emissive;
+  // the generated box is the fallback
+  const sodiumWash = (m) => { m.emissive = new THREE.Color(SODIUM); m.emissiveMap = m.map; m.emissiveIntensity = 0.05; m.envMapIntensity = 0.55; };
+  const yardReal = C20 ? await variant('container_20', sodiumWash).catch(() => null) : null, yardReal2 = C20 ? await variant('container_20b', sodiumWash).catch(() => null) : null;
   const contT = yardReal && yardReal.length ? null : await A.loadTexSet('container');
   const yardPart = yardReal && yardReal.length ? yardReal : (() => {
     const w = 2.44, h = 2.59, l = 6.06, T = 1.8, G = [tile(plane(l, h, w / 2, h / 2, 0, 0, HALF), l / T, h / T), tile(plane(l, h, -w / 2, h / 2, 0, 0, -HALF), l / T, h / T), tile(plane(w, h, 0, h / 2, l / 2), w / T, h / T), tile(plane(w, h, 0, h / 2, -l / 2, 0, Math.PI), w / T, h / T), tile(plane(w, l, 0, h, 0, -HALF), w / T, l / T)];
@@ -484,8 +487,9 @@ export async function dressLot(level, A, put, at, rng) {
     for (const z of [-1, 1]) for (const y of [0.07, h - 0.06]) G.push(box(w, 0.13, 0.1, 0, y, z * (l / 2 - 0.03)));
     return [{ lods: [{ geometry: merge(G) }], material: new THREE.MeshStandardMaterial({ map: contT.map, normalMap: contT.normalMap, roughnessMap: contT.armMap, metalnessMap: contT.armMap, roughness: 1, metalness: 1, emissive: SODIUM, emissiveMap: contT.map, emissiveIntensity: 0.05 }) }];
   })();
-  const PAINT = yardReal && yardReal.length ? [0x9a3e2a, 0x2c5f8e, 0x2f7454, 0xb8722e, 0x8e9398, 0xa8923a, 0x6a2a2a, 0x1f7480, 0x9a3e2a, 0x2c5f8e] : [0x8c3a26, 0x24557e, 0x2c6a4c, 0xb0672a, 0x868b90, 0x97852e, 0x5c2424, 0x1b6470, 0x8c3a26, 0x24557e];
-  const yard = (s, t, yaw, lv) => inst('yard', yardPart, s, t, yaw + (lv ? (rng.next() - 0.5) * 0.04 : 0), { up: lv * 2.6, color: PAINT[Math.floor(rng.next() * PAINT.length)], cast: false });
+  const real2 = !!(yardReal && yardReal.length && yardReal2 && yardReal2.length);
+  const PAINT = real2 ? [0xffffff, 0xf2f2f2, 0xe8e8e8, 0xfafafa, 0xececec, 0xf6f6f6, 0xe4e4e4, 0xffffff, 0xeeeeee, 0xf4f4f4] : [0x8c3a26, 0x24557e, 0x2c6a4c, 0xb0672a, 0x868b90, 0x97852e, 0x5c2424, 0x1b6470, 0x8c3a26, 0x24557e];   // real boxes: brightness only
+  const yard = (s, t, yaw, lv) => { const j = yaw + (lv ? (rng.next() - 0.5) * 0.04 : 0), pi = Math.floor(rng.next() * PAINT.length), b = real2 && pi % 5 > 1; inst(b ? 'yardB' : 'yard', b ? yardReal2 : yardPart, s, t, j, { up: lv * 2.6, color: PAINT[pi], cast: false }); };
   for (const [sa, n] of [[58, 7], [150, 6], [312, 5], [398, 7]]) for (let k = 0; k < n; k++) { const s = sa + k * 6.3, h = 1 + Math.floor(rng.next() * 2.6); for (let lv = 0; lv < h; lv++) yard(s, -(OUT + 5.6), 0, lv); if (rng.next() < 0.55) for (let lv = 0; lv < Math.max(1, h - 1); lv++) yard(s, -(OUT + 8.5), 0, lv); }
   for (const [s, n] of [[214, 3], [352, 2]]) for (let k = 0; k < n; k++) yard(s + k * 2.7, -(OUT + 8), HALF, 0);
   // east side: hangar, shed, tanks, billboards, poles

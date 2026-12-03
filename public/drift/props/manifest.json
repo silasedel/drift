@@ -1763,8 +1763,30 @@
    "tags": [
     "harbor"
    ],
-   "kb": 854,
-   "credit": "Industrial Props Pack 1 Container_01, baked to a box (tools/env/scripts/bake_container.py)",
+   "kb": 1467,
+   "credit": "Industrial Props Pack 1 Container_01 and Container_02, each with its own paint, rust and stencils, baked to one box with a two-variant atlas (tools/env/scripts/bake_container.py)",
+   "origin": "ground-centre",
+   "note": "red rust-streaked box (Container_01); its UVs use the top half of the atlas: +0.5 on v gives container_20b"
+  },
+  {
+   "name": "container_20b",
+   "size": [
+    2.44,
+    2.58,
+    6.05
+   ],
+   "tris": 12,
+   "tags": [
+    "harbor"
+   ],
+   "kb": 0,
+   "of": "container_20",
+   "uvShift": [
+    0,
+    0.5
+   ],
+   "credit": "Industrial Props Pack 1 Container_02 (blue), from container_20's atlas",
+   "note": "derived: container_20's mesh with v + 0.5, same material and textures (no extra download)",
    "origin": "ground-centre"
   },
   {

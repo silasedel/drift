@@ -1,20 +1,21 @@
 // HARBOR YARD: a container port at first light, in sea fog. [td]
 // The edge of the road is the container stacks themselves: the road's barrier is an invisible wall at the paved edge
 // (maps.js barrierShow: []) and row 0 of every block stands with its long side on that line. Containers are the library's
-// real 20 ft box (Industrial Props Pack 1, Container_01) baked onto 12 triangles (container_20.glb: corrugation, door gear,
-// dents and AO in the maps), instanced in 140 m chunks with a livery per instance, so ~10,000 of them cost a few draw calls.
+// real 20 ft boxes of Industrial Props Pack 1 (Container_01: red, rust-streaked; Container_02: blue), each with its own paint,
+// rust, stencils, corrugation and door gear baked onto one 12-triangle box with a two-variant atlas (container_20.glb). They are
+// instanced in 140 m chunks, the variant picked per instance in the shader (aCv shifts the atlas v), so ~12,000 boxes in both
+// liveries still cost one draw call per chunk. No paint tints: only a subtle per-box brightness (sun-fade / grime).
 // Water-filled barriers close off the quay; ship-to-shore cranes straddle the quay apron; a ship lies alongside. Turn 3
 // (track tag 'stack') is THE STACK: concentric rings of containers stepping up to a pyramid inside the half-circle.
 // High masts with sodium floods feed the shared lamp list (halo pass); six real point lights follow the camera mast to mast.
 import * as THREE from 'three';
 import { hash, closureProps } from './dress_kit.js';
+import { chainCompile } from '../run/atmos.js';
 
 const SODIUM = 0xffa040, RED = 0xff2a18, COOL = 0xcfe2ff, WHITE_LED = 0xe8eeff;
-// liveries (sRGB, multiplied into the baked grey paint): weighted toward the reds, blues, greys and whites a real yard shows
-const LIVERY = [[0x8e3a2e, 4], [0x2a4270, 3], [0x4a7ca0, 2], [0x36624a, 2], [0xb06a38, 1], [0x2f6a70, 2], [0x8a8d8f, 3], [0xc8c9c4, 2], [0xa88a3e, 1], [0x5a2a26, 2], [0x4a4c4f, 2], [0x6e4430, 2], [0x6f7246, 1]];
-const LW = LIVERY.reduce((a, l) => a + l[1], 0);
-const livery = (h) => { let x = h * LW; for (const [c, w] of LIVERY) { if ((x -= w) < 0) return c; } return LIVERY[0][0]; };
-const Lc = 6.05, Wc = 2.44, Hc = 2.578, GRIME = new THREE.Color(0x6a5c50);                                               // container_20.glb (a real 20 ft box)
+// which of the two real boxes: owners' boxes cluster, so each block leans red or blue and single boxes still mix in
+const boxOf = (h, blk) => (h < 0.3 + 0.4 * hash(blk * 0.73 + 5) ? 1 : 0);                 // 0 = Container_01 (red), 1 = Container_02 (blue)
+const Lc = 6.05, Wc = 2.44, Hc = 2.578;                                                    // container_20.glb (a real 20 ft box)
 
 // points every `pitch` metres along a polyline of [x, z, s, heading] samples → chords [A, B] of length `len` (A at each
 // pitch mark). A chord that crosses a fold (the offset line running backwards on the inside of a tight bend) is dropped.
@@ -53,7 +54,6 @@ export async function dressHarbor(level, A) {
   const quayZone = (s) => s > sQa - 46 && s < sQb + 46;
   const stack = (tr.tags || []).find((g) => g.tag === 'stack'), big = road.corners.reduce((m, c) => (c.angle > m.angle ? c : m), road.corners[0]);
   const stackSide = big.dir === 'R' ? 1 : 0, inStack = (s, pad = 0) => stack && s > stack.s0 - pad && s < stack.s1 + pad;
-  const reefer = (s) => stack && s > stack.s1 + 30 && s < stack.s1 + 330;
 
   // ---- container rows along both walls. Each row follows its own offset of the wall line (so rows never interpenetrate on
   // the inside of a corner) and is cut into bays of one container plus a small gap; rows behind the first leave aisles.
@@ -86,10 +86,10 @@ export async function dressHarbor(level, A) {
         else if (r === 0) tiers = [1, 2, 2, 3, 3, 3, 4][Math.floor(hash(blk * 1.31) * 7)] - (hash(bay * 7.7 + sd) < 0.12 ? 1 : 0);
         else tiers = [2, 3, 3, 4, 4, 5][Math.floor(hash(blk * 2.17 + r) * 6)] - (hash(bay * 5.3 + r * 9) < 0.15 ? 1 : 0);
         if (tiers < 1) tiers = 1;
-        const y0 = tr.py[Math.min(n - 1, Math.round(s / ds))] - 0.02, cold = reefer(s) && sd !== stackSide && r < 3;
+        const y0 = tr.py[Math.min(n - 1, Math.round(s / ds))] - 0.02;
         for (let j = 0; j < tiers; j++) {
           const q = bay * 17 + j * 7 + r * 131 + sd * 977, jx = (hash(q) - 0.5) * 0.06, jz = (hash(q + 1) - 0.5) * 0.08;
-          conts.push([cx + jx, y0 + j * Hc + hash(q + 9) * 0.012, cz + jz, yaw + (hash(q + 5) < 0.5 ? Math.PI : 0) + (hash(q + 6) - 0.5) * 0.004, cold ? 0xe6e8e6 : livery(hash(q + 2)), 0.78 + hash(q + 3) * 0.3, s]);
+          conts.push([cx + jx, y0 + j * Hc + hash(q + 9) * 0.012, cz + jz, yaw + (hash(q + 5) < 0.5 ? Math.PI : 0) + (hash(q + 6) - 0.5) * 0.004, boxOf(hash(q + 2), blk), 0.9 + hash(q + 3) * 0.14, s]);
         }
         if (r === 1 && !isStack && hash(bay * 9.1 + sd) < 0.09) {                            // pallets and drums in the aisle mouths
           const kind = ['pallet_stack', 'crate_stack', 'barrel'][Math.floor(hash(bay + sd * 3) * 3)], ax = cx, az = cz;
@@ -156,7 +156,7 @@ export async function dressHarbor(level, A) {
     for (let f = 0; f < 5; f++) for (let k = -5; k <= 5; k++) if (hash(f * 13 + k) < 0.4) { const q = P(sM - LEN / 2 + 15.2, tC + wS * k * 3.0); glows.push([q.x, y + 17 + f * 2.8, q.z, 0.28, hash(k + f) < 0.6 ? 0xffd9a0 : COOL, 0.5]); }
     for (let a = -LEN / 2 + 40; a < LEN / 2 - 8; a += 12.9) for (let c = -6; c <= 6; c++) {
       const nT = 2 + Math.floor(hash(a * 0.31 + c * 1.7) * 4.5), q0 = P(sM + a - 3.1, tC + wS * c * (Wc + 0.12)), q1 = P(sM + a + 3.1, tC + wS * c * (Wc + 0.12));
-      for (let j = 0; j < nT; j++) for (const q of [q0, q1]) { const id = Math.floor(a * 5 + c * 17 + j * 91 + (q === q1 ? 7 : 0)); conts.push([q.x, y + 13.55 + j * Hc, q.z, q.h, livery(hash(id)), 0.7 + hash(id + 1) * 0.3, sM + a]); }
+      for (let j = 0; j < nT; j++) for (const q of [q0, q1]) { const id = Math.floor(a * 5 + c * 17 + j * 91 + (q === q1 ? 7 : 0)); conts.push([q.x, y + 13.55 + j * Hc, q.z, q.h, boxOf(hash(id), Math.floor(a / 13) + c * 7), 0.88 + hash(id + 1) * 0.14, sM + a]); }
     }
     for (const a of [-LEN / 2 + 22, LEN / 2 - 6]) { const q = P(sM + a, tC); lamp(q.x, y + (a < 0 ? 48 : 16), q.z, WHITE_LED, 6, 0.35, 'lamp'); }
     // hull detail on the quay side: weld seams, the white draft line, and mooring lines from the bollards up to the deck
@@ -185,15 +185,20 @@ export async function dressHarbor(level, A) {
   {
     let parts = A ? await A.loadPropMeshes('container_20').catch(() => []) : [];
     if (!parts.length) parts = [{ geometry: new THREE.BoxGeometry(Wc, Hc, Lc).translate(0, Hc / 2, 0), material: new THREE.MeshStandardMaterial({ color: 0xbcbcbc, roughness: 0.6, metalness: 0.2 }) }];
-    const mats = parts.map((p) => { const m = p.material.clone(); m.envMapIntensity = 0.55; return m; });
+    // the variant: aCv (0 | 1) moves every map lookup to the atlas half of that box (+0.5 on v)
+    const mats = parts.map((p) => chainCompile(Object.assign(p.material.clone(), { envMapIntensity: 0.55 }), (sh) => {
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aCv;').replace('#include <uv_vertex>', '#include <uv_vertex>\n' +
+        ['MAP', 'NORMALMAP', 'ROUGHNESSMAP', 'METALNESSMAP', 'AOMAP', 'EMISSIVEMAP'].map((k) => `#ifdef USE_${k}\n v${{ MAP: 'Map', NORMALMAP: 'NormalMap', ROUGHNESSMAP: 'RoughnessMap', METALNESSMAP: 'MetalnessMap', AOMAP: 'AoMap', EMISSIVEMAP: 'EmissiveMap' }[k]}Uv.y += aCv * 0.5;\n#endif`).join('\n'));
+    }, 'container2v'));
     const groups = new Map(), CH = 140;
     for (const c of conts) { const key = Math.floor(c[0] / CH) + ',' + Math.floor(c[2] / CH); if (!groups.has(key)) groups.set(key, []); groups.get(key).push(c); }
     for (const [, list] of groups) {
       let cx = 0, cz = 0; for (const c of list) { cx += c[0]; cz += c[2]; } cx /= list.length; cz /= list.length;
       const grp = new THREE.Group(); grp.name = 'harbor:containers';
       parts.forEach((part, pi) => {
-        const im = new THREE.InstancedMesh(part.geometry, mats[pi], list.length);
-        list.forEach((c, i) => { M.compose(v.set(c[0], c[1], c[2]), q.setFromAxisAngle(up, c[3]), sc.set(1, 1, 1)); im.setMatrixAt(i, M); im.setColorAt(i, col.set(c[4]).lerp(GRIME, hash(c[0] * 0.37 + c[2] * 0.11 + c[1]) * 0.32).multiplyScalar(c[5] * 1.4)); });   // weathered: some boxes faded toward rust-grey
+        const geo = part.geometry.clone(); geo.setAttribute('aCv', new THREE.InstancedBufferAttribute(Float32Array.from(list, (c) => c[4]), 1));
+        const im = new THREE.InstancedMesh(geo, mats[pi], list.length);
+        list.forEach((c, i) => { M.compose(v.set(c[0], c[1], c[2]), q.setFromAxisAngle(up, c[3]), sc.set(1, 1, 1)); im.setMatrixAt(i, M); im.setColorAt(i, col.setScalar(c[5])); });   // brightness only: no hue
         im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere(); im.frustumCulled = true; grp.add(im);
       });
       level.root.add(grp); chunks.push({ grp, x: cx, z: cz });

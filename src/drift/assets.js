@@ -265,7 +265,8 @@ export const PROPS = [
   {"name": "lavarock", "size": [1.52, 1.71, 2.79], "tris": 6000, "tags": ["island", "rock"], "kb": 1171, "credit": "vesicular lava rock photoscan (user download, DriftWorld_Incoming/model)"},
   {"name": "lavaflow", "size": [17.3, 1.64, 16.49], "tris": 8000, "tags": ["island", "rock"], "kb": 1196, "credit": "pahoehoe lava flow 3D scan (user download, DriftWorld_Incoming/lava-flow-pbr-3d-scan)"},
   {"name": "boulder_moss", "size": [4.83, 1.6, 4.95], "tris": 2399, "tags": ["coast", "sakura", "rock"], "kb": 1934, "credit": "mossy beach boulder photoscan (user download, DriftWorld_Incoming/mossy-beach-boulder-photoscan)"},
-  {"name": "container_20", "size": [2.44, 2.58, 6.05], "tris": 12, "tags": ["harbor"], "kb": 854, "credit": "Industrial Props Pack 1 Container_01, baked to a box (tools/env/scripts/bake_container.py)"},
+  {"name": "container_20", "size": [2.44, 2.58, 6.05], "tris": 12, "tags": ["harbor"], "kb": 1467, "credit": "Industrial Props Pack 1 Container_01 and Container_02, each with its own paint, rust and stencils, baked to one box with a two-variant atlas (tools/env/scripts/bake_container.py)", "note": "red rust-streaked box (Container_01); its UVs use the top half of the atlas: +0.5 on v gives container_20b"},
+  {"name": "container_20b", "size": [2.44, 2.58, 6.05], "tris": 12, "tags": ["harbor"], "kb": 0, "of": "container_20", "uvShift": [0, 0.5], "credit": "Industrial Props Pack 1 Container_02 (blue), from container_20's atlas", "note": "derived: container_20's mesh with v + 0.5, same material and textures (no extra download)"},
   {"name": "car_suv", "size": [2.38, 1.92, 5.38], "tris": 8108, "tags": ["city", "car"], "kb": 476, "credit": "SUV 3 - Southline Models library (user-licensed)"},
   {"name": "car_van", "size": [2.39, 2.61, 6.12], "tris": 7183, "tags": ["city", "car"], "kb": 384, "credit": "Van 1 - Southline Models library (user-licensed)"},
   {"name": "car_sedan", "size": [2.02, 1.49, 4.74], "tris": 10701, "tags": ["city", "car"], "kb": 646, "credit": "Sedan 3 - Southline Models library (user-licensed)"},
@@ -371,6 +372,16 @@ function placeholder(info) {
 export function loadProp(name) {
   if (!propCache.has(name)) {
     const info = propIndex.get(name);
+    if (info && info.of) {   // a derived prop: the base prop's scene with its UVs shifted onto another part of a shared atlas
+      propCache.set(name, loadProp(info.of).then((b) => {
+        if (!b) return null;
+        const scene = b.scene.clone(); scene.name = name; const [du, dv] = info.uvShift || [0, 0];
+        scene.traverse((o) => { if (!o.isMesh) return; o.geometry = o.geometry.clone(); const uv = o.geometry.attributes.uv; if (uv) { for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) + du, uv.getY(i) + dv); uv.needsUpdate = true; } });
+        scene.updateMatrixWorld(true);
+        return { ...b, scene, info };
+      }));
+      return propCache.get(name);
+    }
     propCache.set(name, new Promise((res) => {
       gltfLoader.load(url('props/' + name + '.glb'), (gltf) => {
         const scene = gltf.scene; scene.name = name;
