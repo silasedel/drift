@@ -343,9 +343,19 @@ export const PROPS = [
   {"name": "nav_buoy", "size": [2.0, 5.34, 2.0], "tris": 3500, "tags": ["harbor", "coast"], "kb": 912, "note": "origin = keel bottom; waterline ~1.1 m up (sink it by that)", "credit": "harbor-navigation-buoy.zip (user download, licensed by the user)"},
   {"name": "lighthouse", "size": [46.12, 40.0, 22.37], "tris": 11999, "tags": ["coast", "building"], "alpha": "test", "emissive": "Glass", "lights": {"positions": [[7.58, 35.72, -1.18]], "aim": "down", "kind": "lighthouse"}, "kb": 1163, "credit": "lighthouse.zip (user download, licensed by the user)"},
   {"name": "flower_bush", "size": [1.8, 1.72, 1.8], "tris": 8, "tags": ["island", "plant"], "alpha": "test", "alphaTest": 0.35, "kb": 136, "note": "crossed-card red hibiscus shrub (4 cards); the crown fills the lower ~65% of the card", "credit": "Hibiscus 1 - Realistic HD Chinese Hibiscus Shrub (LOD1 crown baked to a two-view card atlas by render_card.py, extra blossoms by bloom_card.py) - Southline Models library (licensed by the user)"},
+  {"name": "bld_gridtower", "size": [60.83, 212.0, 96.85], "tris": 16000, "tags": ["city", "building"], "alpha": "test", "kb": 1413, "credit": "Office Building 1 - Tall Black Grid Glass Tower - Southline Models library via pages-gta6 web set (user-licensed)"},
+  {"name": "bld_redband", "size": [59.28, 105.81, 56.44], "tris": 12000, "tags": ["city", "building"], "alpha": "test", "kb": 946, "credit": "red band tower - Southline Models library via pages-gta6 web set (user-licensed)"},
+  {"name": "bld_podium", "size": [94.97, 152.53, 94.97], "tris": 8924, "tags": ["city", "building"], "kb": 771, "credit": "Building 9 - Tall Podium Skyscraper - Southline Models library via pages-gta6 web set (user-licensed)"},
+  {"name": "bld_oldbrick", "size": [24.73, 40.05, 39.96], "tris": 6817, "tags": ["city", "building"], "kb": 1007, "credit": "Office Building 10 - Old Brick And Orange Panel towers - Southline Models library via pages-gta6 web set (user-licensed)"},
+  {"name": "bld_concrete", "size": [43.08, 85.63, 29.28], "tris": 842, "tags": ["city", "building"], "kb": 1180, "credit": "concrete tower - Southline Models library via pages-gta6 web set (user-licensed)"},
+  {"name": "bld_diner", "size": [31.5, 5.8, 11.2], "tris": 3415, "tags": ["city", "harbor", "building"], "kb": 381, "credit": "Diner 3 - Long Low Strip Diner - Southline Models library via pages-gta6 web set (user-licensed)"},
+  {"name": "bld_motel", "size": [50.33, 12.83, 42.64], "tris": 9000, "tags": ["city", "building"], "kb": 967, "credit": "Motel 2 - Two-Building Roadside Motel - Southline Models library via pages-gta6 web set (user-licensed)"},
+  {"name": "bld_gas", "size": [48.41, 10.56, 24.45], "tris": 6679, "tags": ["city", "building"], "alpha": "test", "kb": 468, "credit": "Gas Station 1 - Canopy Station With Convenience Store (fictional FUEL 24) - Southline Models library via pages-gta6 web set (user-licensed)"},
+  {"name": "bld_hotel", "size": [67.65, 150.24, 45.3], "tris": 20000, "tags": ["city", "building"], "alpha": "test", "kb": 2481, "credit": "Hotel 1 - Tall Beige Tower - Southline Models library via pages-gta6 web set (user-licensed)"},
+  {"name": "bld_duplex", "size": [10.2, 8.03, 16.93], "tris": 4841, "tags": ["city", "building"], "kb": 1148, "credit": "brick duplex - Southline Models library via pages-gta6 web set (user-licensed)"},
   /*PROPS-END*/
 ];
-// [rr] Red Rock scrub, kept out of the generated block above (tools/env/scripts/conv.py, specs in build_redrock_tex.py's header)
+// [rr] Red Rock scrub, kept out of the generated block above (tools/env/scripts/build_redrock_props.py)
 PROPS.push(
   { name: 'rr_sage', size: [0.78, 1.0, 0.91], tris: 2684, tags: ['redrock', 'plant'], alpha: 'test', kb: 190, credit: 'wild_rooibos_bush (LOD d) - Poly Haven (CC0)' },
   { name: 'rr_sage_lo', size: [0.91, 1.0, 0.54], tris: 1193, tags: ['redrock', 'plant'], alpha: 'test', kb: 119, credit: 'wild_rooibos_bush (LOD e) - Poly Haven (CC0)' },
