@@ -171,6 +171,7 @@ export class Game {
   async selectCar(id) { if (id === this.save.car && this.model) return; this.save.car = id; this.save.paint = null; this.saveSoon(); const ld = (this._carLoad = this.loadCarModel(id)); await ld; if (this.state === 'menu' || this.state === 'title') this.parkCar(); this.warmCars(); /* [car] */ }   // [qa] a slow car load must not re-park the car mid-run
   setPaint(hex) { this.save.paint = hex; this.saveSoon(); this.model && this.model.setPaint && this.model.setPaint(hex); }
   showroom(on) { this.showroomOn = !!on; this.cam.init = false; if (on) this.warmCars(); }
+  syncShowroomRes() { const want = this.state === 'menu' && !!this.showroomOn; if (want !== this._srRes) { this._srRes = want; this.renderer.setShowroom && this.renderer.setShowroom(want); } }   // [lead] full-res garage
   // [car] parse, upload and compile the previous / next car in idle time so swapping in the garage does not hitch
   warmCars() { const m = this.mCar; if (!m || !m.preloadNeighbors || !this.showroomOn) return; m.preloadNeighbors(this.save.car, this.warmCtx()); }
   // [car] ctx.prepare runs the hidden copy through the same material wrapping as a shown car (reflect.setCar + level.polish), then hands the probe back
@@ -296,6 +297,7 @@ export class Game {
     const aud = this.state === 'play' || this.state === 'countdown' || (this.state === 'menu' && !!this.showroomOn);
     if (aud !== this._aud) { this._aud = aud; this.audio.suspend && this.audio.suspend(!aud); }
     if (this.audio.setGarage) this.audio.setGarage(this.state === 'menu' && !!this.showroomOn);   // garage music (and no map ambience) while browsing cars
+    this.syncShowroomRes();   // full-resolution garage
     // menu pages that sit on the title art need no 3D frame at all
     const covered = (this.state === 'menu' || this.state === 'title' || this.state === 'boot') && !this.showroomOn;
     if (covered !== this.covered) { this.covered = covered; this.boot_ && this.boot_.setArt(covered); if (!covered) this.cam.init = false; }

@@ -205,6 +205,7 @@ export class Renderer {
     const base = QUALITY[name] || QUALITY.high;
     this.q = { ...base, photo: { ...(base.photo || {}) } };      // a private copy: the Settings overrides below never leak into the tier table
     this.applyOverrides();
+    if (this._showroom) { this._prPrev = this.q.pixelRatio; this.q.pixelRatio = Math.max(this.q.pixelRatio, Math.min(2, window.devicePixelRatio || 1)); }
     if (!this.photoreal) {
       this.bloomPass.enabled = this.q.bloom;
       this.finalPass.material.defines.RAY_SAMPLES = this.q.rays || 0;
@@ -339,7 +340,16 @@ export class Renderer {
   // [lead] refresh-aware: aims for the display's rate (120 Hz on ProMotion / high-refresh screens, else 60). If 120 cannot be
   // held even at the lowest 120 Hz scale, it settles for 60 at full scale; if 60 cannot be held at the lowest scale, it asks
   // the game (onSlow) to drop a quality tier (shadows, reflections, effects) and starts again from full resolution.
+  // [lead] garage / showroom: one car on a turntable costs little, so it is shown at full sharpness: render scale 1,
+  // the screen's own pixel ratio (up to 2) and no dynamic resolution until the player drives again
+  setShowroom(on) {
+    on = !!on; if (on === !!this._showroom) return; this._showroom = on;
+    if (on) { this._prPrev = this.q.pixelRatio; this.q.pixelRatio = Math.max(this.q.pixelRatio, Math.min(2, window.devicePixelRatio || 1)); if (this.pipe) { this._scalePrev = this.pipe.scale; this.pipe.setScale(1); } }
+    else { if (this._prPrev) this.q.pixelRatio = this._prPrev; if (this.pipe && this._scalePrev && this._scalePrev < 1) this.pipe.setScale(this._scalePrev); }
+    this.resize();
+  }
   autoScale(dt) {
+    if (this._showroom) return;
     const D = this.drs, pipe = this.pipe, L = D.ladder || (D.ladder = [1, 0.9, 0.8, 0.7, 0.6]);
     if ((typeof document !== 'undefined' && document.hidden) || !(dt > 0) || dt > 0.2) { D.n = 0; D.acc = 0; return; }
     D.n = (D.n || 0) + 1; D.acc = (D.acc || 0) + dt; D.cool = Math.max(0, (D.cool || 0) - dt);
