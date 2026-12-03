@@ -207,7 +207,7 @@ export class Vehicle {
       if (cntKey) {
         const ab2 = Math.abs(betaR), slideW = clamp((ab2 - 0.17) / 0.17, 0, 1), sb2 = Math.sign(betaR);
         const catchK = Math.max(clamp((ab2 - (S.cntCatchA ?? 0.95)) / 0.3, 0, 1), clamp((sb2 * this.betaDot - (S.cntCatchRate ?? 0.6)) / 1.0, 0, 1));
-        pkCnt = pkC * lerp(1, lerp(S.cntHold ?? 1, 1, catchK), slideW);
+        pkCnt = pkC * lerp(1, lerp(lerp(S.cntHold ?? 1, 1, Math.min(1, a * 2)), 1, catchK), slideW);   // (with the steering assist on, the assist holds the slide and a countersteer key is a catch: a first-evening driver holding the key with the gas down looped otherwise)
       }
       if (target > 0) target = Math.min(target, lerp(S.steerLock, Math.max((target * this.beta < 0 ? pkCnt : pkC) - trav, 0.02), fw));   // (the lerp's first term only matters below walking pace)
       else if (target < 0) target = Math.max(target, -lerp(S.steerLock, Math.max((target * this.beta < 0 ? pkCnt : pkC) + trav, 0.02), fw));
@@ -300,7 +300,10 @@ export class Vehicle {
     const tc = 1;
     const engT = this.torqueAt(engRpm) * (S.driveK ?? 1) * (S.gearCap && this.gear >= 1 ? S.gearCap[this.gear - 1] : 1) * this.throttle * boostMul * this.powerCut * limK * tc;
     const engBrake = engRpm > S.idle + 250 ? (0.04 + 0.06 * engRpm / S.redline) * S.torqueNm * (S.engBrakeK ?? 1) * (1 - this.throttle) : 0;
-    if (!kicking) driveT = (engT - engBrake + this.kick * S.torqueNm * (S.kickGain ?? 4) * this.clutch) * ratio * 0.9;
+    // [drift] a deliberate clutch kick (the clutch key, not a gear change) dumps harder: kickGain, and kickGripK below
+    if (inp.clutch) this.userKick = 1; else if (this.clutch >= 1 && this.kick < 0.01) this.userKick = 0;
+    const kickK = this.userKick ? (S.kickGain ?? 4) : (S.shiftKickGain ?? 7);
+    if (!kicking) driveT = (engT - engBrake + this.kick * S.torqueNm * kickK * this.clutch) * ratio * 0.9;
     if (elec && (this.handbrake > 0.45 || reverse)) driveT *= this.handbrake > 0.45 ? 0 : 0.25;   // [ev] handbrake cuts the motors; reverse is torque-limited
     this.rpm += (clamp(engRpm, S.idle * 0.9, S.redline * 1.02) - this.rpm) * Math.min(1, dt * 30);
     // ---- gearbox. Decisions use the shaft speed a real box sees: the faster of the wheels and the road (so wheelspin
@@ -354,6 +357,10 @@ export class Vehicle {
     const brakeF = pedal * S.brakeForce;                           // total brake force (N) at full pedal
     let Ff = 0, Fr = 0, tau = 0, rollF = 0;
     const slideK = S.tyreSlide, fall = S.tyreFall ?? 0.9, muX = S.muLong ?? 1.08, rk = this._rk;
+    // [drift] the rear tires' drive-direction grip (muLongR): the tire grip is scaled up ~1.7x over a real car's for steering,
+    // and with the cars on their real (stock) power the engine could no longer spin the rears: no clutch kick, no power-over
+    // and on a clutch kick (the flywheel's energy dumped into the axle) the rears let go for a moment (kickGripK)
+    const muXR = (S.muLongR ?? muX) * (this.userKick ? 1 - (1 - (S.kickGripK ?? 1)) * clamp(this.kick * 5, 0, 1) : 1);
     // front pair, and the rear pair's kinematics
     for (let i = 0; i < 4; i++) {
       const pf = this.wp[i][0], pr = this.wp[i][1], front = i < 2;
@@ -407,8 +414,8 @@ export class Vehicle {
         let Fx = 0, stiff = 0;
         for (let j = 0; j < 2; j++) {
           const q = rk[j], sxn = ((w * wR - q[0]) / q[3]) / S.slipPeakK, syn = (q[1] / q[3]) / (S.slipPeakA * (S.rearPeakK ?? 0.72)), sl = Math.hypot(sxn, syn);
-          if (sl > 1e-6) Fx += q[2] * muX * tyreCurve(sl, slR, fallR) * sxn / sl;
-          stiff += q[2] * muX * 1.6 * wR / (q[3] * S.slipPeakK) / Math.max(1, sl);
+          if (sl > 1e-6) Fx += q[2] * muXR * tyreCurve(sl, slR, fallR) * sxn / sl;
+          stiff += q[2] * muXR * 1.6 * wR / (q[3] * S.slipPeakK) / Math.max(1, sl);
         }
         let wn = w + (Tdrive - Fx * wR) * hdt / (I + stiff * wR * hdt);
         const db = Tb / I * hdt;                                    // brakes can stop the shaft but never reverse it
@@ -422,7 +429,7 @@ export class Vehicle {
         const sxn = ((this.wRear * wR - q[0]) / q[3]) / S.slipPeakK, syn = (q[1] / q[3]) / (S.slipPeakA * (S.rearPeakK ?? 0.72)), sl = Math.hypot(sxn, syn);
         const F = q[2] * tyreCurve(sl, slR, fallR);
         let Fxw = 0, Fyw = 0;
-        if (sl > 1e-6) { Fxw = F * muX * sxn / sl; Fyw = -F * syn / sl; }
+        if (sl > 1e-6) { Fxw = F * muXR * sxn / sl; Fyw = -F * syn / sl; }
         this.spin[i] = this.wRear; this.slip[i] = sl;
         this.slipV[i] = Math.hypot(this.wRear * wR - q[0], q[1]);
         const fF = Fxw * cdR + Fyw * sdR, fR = -Fxw * sdR + Fyw * cdR;   // (rear steer: wheel frame -> car frame, as the fronts)

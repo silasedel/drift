@@ -119,7 +119,7 @@ export function buildSpec(car) {
   // (cntLock, a drift car's angle kit; turning lock stays at the car's own). Measured with dev/feel.mjs.
   S.cntHold = S.cntHold ?? -1; S.cntLock = S.cntLock ?? 0.9; S.cntCatchA = S.cntCatchA ?? 0.8;
   S.slideR = (S.rearSlide ?? 0.78) * (S.slideR ? S.slideR / S.tireSlide : 1);   // (a car with its own rear slide keeps its character relative to the rest)
-  S.kickGain = S.kickGain ?? 7;                                     // clutch kick: the dumped revs must still break the stickier rears loose
+  S.kickGain = S.kickGain ?? 14; S.kickGripK = S.kickGripK ?? 0.25;   // [drift] with the cars on stock power a clutch kick no longer broke the rears loose (0 of 28 entries): a stronger dump, and the rears' drive grip drops to 25% for the moment of the kick (no change to power-over or traction otherwise)                                     // clutch kick: the dumped revs must still break the stickier rears loose
   // [hs] brakes: about 1 g at full pedal, as a road car on good tires (40 m from 100 km/h). They used to be sized with the
   // tire grip (up to 1.8 g, 22-27 m) and stopped the car dead.
   S.brakeForce = S.brakeForce || S.mass * G * 0.98 * (S.brakeForceK || 1);
