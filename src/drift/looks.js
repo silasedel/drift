@@ -76,11 +76,18 @@ if (LOOKS.circuit) LOOKS.island = { ...LOOKS.circuit, sunDir: sun(70, 32), sunIn
   exposure: 0.78, saturation: 1.06, contrast: 1.12, shadowTint: [-0.006, 0.002, 0.012], highTint: [0.016, 0.008, -0.008], flare: 0.8,
   envTint: [0.94, 1.0, 1.06], sunRays: 0.9, rayAir: 150, vibrance: 0.28 };
 // [td] Coastal Cliffs: sunset. The sun 7 degrees up over the water, everything gold and long-shadowed, warm haze on the sea.
-if (LOOKS.circuit) LOOKS.coast = { ...LOOKS.circuit, sunDir: sun(-95, 5), cloudOver: 0.28, cloudOverSpeed: 0.0022, panoDrift: 0.0003,   // [isl] sun where the sky photo has it; clouds drift slowly
-  sunIntensity: 5.6, sunColor: 0xffa860, ambient: 1.25, hemiSky: 0xc8a8a0, hemiGround: 0x7a6040, skyTop: 0x3a5a9c, skyHorizon: 0xffb878, skyBottom: 0xc09068, skyCloudLit: 0xffc890, skyCloudDark: 0x8a6a78,
-  fogColor: 0xa8a8b4, fogSun: 0xffb870, fogDensity: 0.00017, fogUniform: 0.00005, fogSunAmt: 1.4, fogSunPow: 5, haze: 2.8, hazeIso: 0.18, exposure: 0.84, saturation: 1.06, contrast: 1.12,
-  hemiSky: 0xa0acc4, envTint: [0.88, 1.0, 1.1], envSat: 0.35, sunRays: 1.3, rayAir: 140, roadGloss: 0.28,
-  shadowTint: [-0.008, 0.002, 0.012], highTint: [0.03, 0.012, -0.016] };   // [cine] gold toward the sun, blue-grey shade (was pink all over)
+// [cc] golden hour on the Pacific: the sun 4.5 deg up over the sea ahead-left of the road for most of the run (sky_coast.jpg is
+// re-projected so its horizon is the real one and its own sun is out; sky.js draws the disc where the light is: sunOverPano),
+// a low warm key raking across the hillside and rim-lighting rails, poles and car, cool violet skylight in the shade,
+// aerial perspective that turns the headlands blue-violet with distance and warm toward the sun, a glossy road sheen.
+if (LOOKS.circuit) LOOKS.coast = { ...LOOKS.circuit, sunDir: sun(12, 4.5), sunOverPano: 1, sunOverGlow: 1, sunOverSize: 0.8, panoLift: 0, panoDrift: 0.00015,
+  cloudOver: 0.34, cloudOverScale: 1.15, cloudOverSpeed: 0.0016, skyCloudLit: 0xffb48a, skyCloudDark: 0x6c5c7c,
+  sunIntensity: 7.2, sunColor: 0xffae62, ambient: 1.25, hemiSky: 0x9aa4c8, hemiGround: 0x6a5238, envIntensity: 0.6,
+  skyTop: 0x4a5a9c, skyHorizon: 0xffb878, skyBottom: 0x6a6070,
+  fogColor: 0x9098b8, fogSun: 0xffb46a, fogDensity: 0.00018, fogFalloff: 0.006, fogUniform: 0.00006, fogSunAmt: 0.4, fogSunPow: 6, fogMax: 0.6, haze: 1.0, hazeIso: 0.16,
+  bloom: [0.32, 0.78, 0.85], bloomClamp: 30, exposure: 0.68, ae: 0.3, aeRef: 0.14, aeMin: 0.75, aeMax: 1.3, flare: 1.0, flareStreak: 0.6, flareGhosts: 0,
+  saturation: 1.08, contrast: 1.12, envTint: [0.86, 0.96, 1.14], envSat: 0.5, sunRays: 1.0, rayAir: 160, roadGloss: 0.7,
+  shadowTint: [-0.006, 0.0, 0.016], highTint: [0.03, 0.012, -0.016], vibrance: 0.26 };
 // [td] Sakura Pass: sunset in the mountains. Low pink-gold sun, rose haze, mist lying in the valley below.
 if (LOOKS.circuit) LOOKS.sakura = { ...LOOKS.circuit, sunDir: sun(-110, 8.5), cloudOver: 0.28, cloudOverSpeed: 0.0022, panoDrift: 0.0003,   // [isl] sun where the sky photo has it; clouds drift slowly
   sunIntensity: 6.0, sunColor: 0xffc080, ambient: 1.05, hemiSky: 0xb8c0d8, hemiGround: 0x6a5a40, skyTop: 0x3a62a8, skyHorizon: 0xffc890, skyBottom: 0xb8a080, skyCloudLit: 0xffd8a8, skyCloudDark: 0x8a7a88,

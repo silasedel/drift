@@ -315,6 +315,8 @@ export const PROPS = [
   {"name": "st_shelter", "size": [1.99, 3.19, 8.84], "tris": 2748, "tags": ["city"], "kb": 516, "credit": "Bus Shelter 2 - Southline Models library (user-licensed)"},
   {"name": "st_manhole", "size": [0.69, 0.07, 0.69], "tris": 499, "tags": ["city"], "kb": 185, "credit": "Manhole 4 - Southline Models library (user-licensed)"},
   {"name": "st_barricade", "size": [1.04, 1.55, 1.85], "tris": 2500, "tags": ["city", "barrier"], "kb": 518, "credit": "Sign Set 7 - Southline Models library (user-licensed)"},
+  {"name": "palm_fan", "size": [3.15, 16.98, 3.31], "tris": 4802, "tags": ["coast", "tree"], "kb": 400, "credit": "Fan Palm 7 - Mexican Fan Palm HD (Washingtonia robusta, LOD3) - Southline Models library (source/licence not recorded: check before shipping)"},
+  {"name": "house_coast", "size": [9.84, 7.06, 8.06], "tris": 6999, "tags": ["coast", "building"], "kb": 1400, "credit": "Building 26 - Blue Two-Story Gabled House With Porch (siding recoloured cream) - Southline Models library (source/licence not recorded: check before shipping)"},
   /*PROPS-END*/
 ];
 const propIndex = new Map(PROPS.map((p) => [p.name, p]));

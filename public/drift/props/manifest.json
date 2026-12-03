@@ -2555,6 +2555,36 @@
    "kb": 518,
    "credit": "Sign Set 7 - Southline Models library (user-licensed)",
    "origin": "ground-centre"
+  },
+  {
+   "name": "palm_fan",
+   "size": [
+    3.15,
+    16.98,
+    3.31
+   ],
+   "tris": 4802,
+   "tags": [
+    "coast",
+    "tree"
+   ],
+   "kb": 400,
+   "credit": "Fan Palm 7 - Mexican Fan Palm HD (Washingtonia robusta, LOD3) - Southline Models library (source/licence not recorded: check before shipping)"
+  },
+  {
+   "name": "house_coast",
+   "size": [
+    9.84,
+    7.06,
+    8.06
+   ],
+   "tris": 6999,
+   "tags": [
+    "coast",
+    "building"
+   ],
+   "kb": 1400,
+   "credit": "Building 26 - Blue Two-Story Gabled House With Porch (siding recoloured cream) - Southline Models library (source/licence not recorded: check before shipping)"
   }
  ],
  "credits": [

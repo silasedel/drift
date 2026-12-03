@@ -60,6 +60,7 @@ export function createWater(track, terrain, env, biome) {
     uShallow: col(W.shallow), uDeep: col(W.deep), uFoam: col(W.foam), uBed: col(W.bed),
     uSunCol: col(env.sunColor), uWallCol: col(W.wall ?? (biome.pal ? biome.pal.rock2 : 0x555555)),
     uAmb: col(env.hemiSky), uWallGlow: col(W.glow || 0x000000), uFlow: { value: W.flow }, uSurf: { value: W.surf ?? 0 }, uSunI: { value: (env.sunIntensity ?? 3) / 3 },
+    uSunDirW: { value: (env.sunDir ? env.sunDir.clone() : new THREE.Vector3(0, 0.3, -1)).normalize() }, uGlit: { value: new THREE.Vector4(...(sea && sea.glitter ? [sea.glitter.amp ?? 1, sea.glitter.spark ?? 1, sea.glitter.rough ?? 0.16, 0] : [0, 0, 0, 0])) },   // [cc] open-ocean swell and sun glitter (biome.sea.glitter)
   };
   // A physically lit surface: the sky and sun come from the scene's own environment and lights, so the river always
   // matches the hour. On top of that: flow-advected ripples, depth colour over the baked river bed, bank foam, and the
@@ -75,7 +76,7 @@ export function createWater(track, terrain, env, biome) {
       .replace('#include <common>', /* glsl */`#include <common>
         varying vec3 vST;
         uniform float uTime, uFlow, uSunI, uSurf; uniform sampler2D tNoise, tTH; uniform vec4 uMapV;
-        uniform vec3 uShallow, uDeep, uFoam, uBed, uSunCol, uWallCol, uAmb, uWallGlow;
+        uniform vec3 uShallow, uDeep, uFoam, uBed, uSunCol, uWallCol, uAmb, uWallGlow; uniform vec3 uSunDirW; uniform vec4 uGlit;
         float wTerrH(vec2 w){ vec2 fp = (w - uMapV.xy) * uMapV.z - 0.5; vec2 fl = floor(fp); vec2 f = fp - fl; ivec2 i0 = ivec2(fl); ivec2 mx = textureSize(tTH, 0) - 1;
           float a = texelFetch(tTH, clamp(i0, ivec2(0), mx), 0).r, b = texelFetch(tTH, clamp(i0+ivec2(1,0), ivec2(0), mx), 0).r;
           float c = texelFetch(tTH, clamp(i0+ivec2(0,1), ivec2(0), mx), 0).r, d = texelFetch(tTH, clamp(i0+ivec2(1,1), ivec2(0), mx), 0).r;
@@ -103,6 +104,20 @@ export function createWater(track, terrain, env, biome) {
         // calmer in the deep pools, livelier over the shallows; ripples flatten with distance instead of sparkling
         wg *= 0.03 * (1.0 + vST.z * 25.0) * mix(1.5, 0.8, smoothstep(0.2, 2.0, wDz)) / (1.0 + wCamD * 0.004);
         vec3 wN = normalize(vec3(-wg.x, 1.0, -wg.y));
+        #ifdef TD_GLIT
+        // [cc] the open Pacific: a long swell and two chops whose slopes hold with distance (so the sun's path on the water
+        // widens toward the horizon instead of shrinking to a line), roughness rising with distance for the same reason
+        vec2 sp = vAtW.xz; float se = 0.01;
+        vec2 q1 = sp * 0.0042 + vec2(uTime * 0.006, uTime * 0.0025), q2 = sp * 0.013 + vec2(-uTime * 0.011, uTime * 0.014), q3 = sp * 0.047 + vec2(uTime * 0.03, -uTime * 0.021), q4 = sp * 0.16 + vec2(-uTime * 0.05, -uTime * 0.07);
+        float a1 = wHgt(q1), a2 = wHgt(q2), a3 = wHgt(q3), a4 = wHgt(q4);
+        vec2 sg = vec2(wHgt(q1 + vec2(se, 0.0)) - a1, wHgt(q1 + vec2(0.0, se)) - a1) * 0.0042 * 26.0
+                + vec2(wHgt(q2 + vec2(se, 0.0)) - a2, wHgt(q2 + vec2(0.0, se)) - a2) * 0.013 * 12.0
+                + vec2(wHgt(q3 + vec2(se, 0.0)) - a3, wHgt(q3 + vec2(0.0, se)) - a3) * 0.047 * 3.2
+                + vec2(wHgt(q4 + vec2(se, 0.0)) - a4, wHgt(q4 + vec2(0.0, se)) - a4) * 0.16 * 0.7 * (1.0 - smoothstep(60.0, 400.0, wCamD));
+        sg = sg / se * uGlit.x * mix(1.0, 0.6, smoothstep(150.0, 2500.0, wCamD));
+        wN = normalize(vec3(-sg.x, 1.0, -sg.y));
+        float wGl = a3 * 0.6 + a4 * 0.4;   // sparkle seed
+        #endif
         // what is seen through the surface: the bed up close to the bank, green-brown depth further out
         vec3 wBody = mix(uShallow, uDeep, 1.0 - exp(-wDz * 0.55));
         wBody = mix(uBed * (0.75 + 0.4 * h3), wBody, 1.0 - exp(-wDz * 1.7));
@@ -115,10 +130,21 @@ export function createWater(track, terrain, env, biome) {
         float wFoam = clamp(shore + rap + fleck, 0.0, 1.0);
         diffuseColor.rgb = mix(wBody, uFoam, wFoam * 0.9);
         float wRough = mix(0.07, 0.75, wFoam) + smoothstep(60.0, 400.0, wCamD) * 0.1;
+        #ifdef TD_GLIT
+        wRough = mix(mix(0.05, uGlit.z, smoothstep(80.0, 1800.0, wCamD)), 0.75, wFoam);
+        #endif
         wN = normalize(mix(wN, vec3(0.0, 1.0, 0.0), wFoam * 0.6));`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = wRough;')
       .replace('#include <normal_fragment_maps>', 'normal = normalize(mat3(viewMatrix) * wN);')
       .replace('#include <lights_fragment_end>', /* glsl */`#include <lights_fragment_end>
+        #ifdef TD_GLIT
+        {
+          // [cc] glitter: hot points where a facet throws the low sun straight at the eye, densest on the sun's path
+          vec3 gV = normalize(cameraPosition - vAtW), gR = reflect(-gV, wN); float gA = max(dot(gR, normalize(uSunDirW)), 0.0);
+          float gS = smoothstep(0.62, 0.9, fract(wGl * 7.3 + uTime * 0.35) * 0.5 + wGl * 0.6) * pow(gA, 900.0) * 60.0 + pow(gA, 90.0) * 1.2;
+          reflectedLight.directSpecular += uSunCol * uSunI * gS * uGlit.y * (1.0 - wFoam);
+        }
+        #endif
         #ifndef TD_SEA
         {
           // the valley walls and banks in the mirror: march the reflected ray over the baked height field
@@ -141,7 +167,8 @@ export function createWater(track, terrain, env, biome) {
         #endif`);
   };
   if (sea) mat.defines = { ...mat.defines, TD_SEA: 1 };            // [td] the open sea skips the march for valley walls in the mirror: it fills the view and has none
-  mat.customProgramCacheKey = () => (sea ? 'tg-water-v2-sea' : 'tg-water-v2');
+  if (sea && sea.glitter) mat.defines = { ...mat.defines, TD_GLIT: 1 };   // [cc] open-ocean swell and sun glitter
+  mat.customProgramCacheKey = () => (sea ? (sea.glitter ? 'tg-water-v2-sea-glit' : 'tg-water-v2-sea') : 'tg-water-v2');
   const mesh = new THREE.Mesh(geo, mat);
   mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.castShadow = false;
   mesh.userData.update = (t) => { uniforms.uTime.value = t; };

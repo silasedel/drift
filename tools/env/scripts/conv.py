@@ -181,6 +181,18 @@ for m in me.materials:
 if S.get('dropmat'):
     mn_ = [m.name if m else '' for m in me.materials]; bmd = bmesh.new(); bmd.from_mesh(me)
     bmesh.ops.delete(bmd, geom=[f for f in bmd.faces if re.search(S['dropmat'], mn_[f.material_index] if f.material_index < len(mn_) else '')], context='FACES'); bmd.to_mesh(me); bmd.free()
+if S.get('mergemat'):   # [cc] {mat regex: target material name}: faces of matching materials take the target's material (fewer draws per instance); unused slots are removed
+    mn_ = [m.name if m else '' for m in me.materials]
+    for rx, tgt in S['mergemat'].items():
+        if tgt not in mn_: print('note mergemat target missing', tgt); continue
+        ti = mn_.index(tgt)
+        for p_ in me.polygons:
+            if p_.material_index < len(mn_) and mn_[p_.material_index] != tgt and re.search(rx, mn_[p_.material_index]): p_.material_index = ti
+    usedi = sorted({p_.material_index for p_ in me.polygons}); remap = {o_: n_ for n_, o_ in enumerate(usedi)}; keepm = [me.materials[i] for i in usedi]
+    want = [remap[p_.material_index] for p_ in me.polygons]
+    me.materials.clear()
+    for m_ in keepm: me.materials.append(m_)
+    me.polygons.foreach_set('material_index', want)   # after the slots are rebuilt (clearing them resets the indices)
 if S.get('clip'):   # drop faces with a vertex outside [min,max] on an axis (source coords): {"axis":0,"min":..,"max":..}
     bmc = bmesh.new(); bmc.from_mesh(me); ax = S['clip']['axis']; lo = S['clip'].get('min', -1e9); hi = S['clip'].get('max', 1e9)
     bmesh.ops.delete(bmc, geom=[f for f in bmc.faces if any(v.co[ax] < lo or v.co[ax] > hi for v in f.verts)], context='FACES'); bmc.to_mesh(me); bmc.free()

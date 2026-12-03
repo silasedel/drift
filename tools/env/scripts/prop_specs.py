@@ -143,6 +143,13 @@ SPECS += [
       texmat={'.': {'color': 'MossyBoulder_Bake1_PBR StoA_Diffuse.png', 'rough_v': 0.9}}, emit={'.': [0, 0, 0, 0]}, texdir="/Users/silasedel/Downloads/DriftWorld_Incoming/mossy-beach-boulder-photoscan/source/unz",
       tags=['coast', 'sakura', 'rock'], credit='mossy beach boulder photoscan (user download, DriftWorld_Incoming/mossy-beach-boulder-photoscan)'),
 ]
+# [cc] Coastal Cliffs: a Malibu-style Mexican fan palm (the library's HD model at its LOD3, 13 materials merged to 4), a hillside house
+FP7 = M + "Trees/Fan Palm 7 - Mexican Fan Palm HD (1010)/source/inner_Washingtonia robusta HD V2_Malibu style mat 100/zzz_LODs/LOD3/"
+SPECS += [
+ dict(name='palm_fan', src=FP7 + "Washingtonia robusta HD V2_Malibu style mat 100_LOD3.fbx", texdir=FP7, height=17, tris=5000, weld=0, maxtex=1024, webp=False, dropmat='(?i)spines',
+      mergemat={'(?i)leaf 0[23]': 'Wash leaf 01', '(?i)leaf stalk 0[36]': 'Wash leaf stalk 01', '(?i)cut stalk|crownshaft': 'Wash cut stalk 01'}, tags=['coast', 'tree'], credit='Fan Palm 7 - Mexican Fan Palm HD (Washingtonia robusta, LOD3) - ' + UNK),
+ dict(name='house_coast', src=M + "Buildings/Building 26 - Blue Two-Story Gabled House With Porch/Building 26.blend", tris=7000, maxtex=1024, mergemat={'(?i)glass': 'Misc'}, hue={'(?i)siding': [0.47, 0.3, 1.35]}, tags=['coast', 'building'], credit='Building 26 - Blue Two-Story Gabled House With Porch (siding recoloured cream) - ' + UNK),
+]
 _last = {}
 for _s in SPECS:
     if not _s['name'].startswith(('kit_', 'car_')): _last[_s['name']] = _s   # car_*: Southline web cars need its runtime wheel assembly + vertex-colour shader; dropped

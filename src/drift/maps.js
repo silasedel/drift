@@ -322,9 +322,13 @@ const COAST_PRE = [S(50), A(140, 28), S(36)], COAST_POST = [S(130), A(140, -30),
 MAPS.coast = {
   id: 'coast', name: 'COASTAL CLIFFS', sub: 'A shore road at sunset: sweeping corners with the sea beside you', difficulty: 'MEDIUM', song: 'hub', like: 'cota', audioLike: 'valley', backdrop: 'none',   // [isl] no painted strip in front of the real sea
  
-  env: { ...MAPS.valley.env }, biome: { ...MAPS.valley.biome, warp: 0.03, wallRough: 2, terraceH: 0, mtnAmp: 80, rimFar: 20, riverDepth: 5, sea: { level: -20.6 }, water: { shallow: 0x4a8fa0, deep: 0x123a58, foam: 0xfff0dc, flow: 0.4, bed: 0x3a3630, surf: 1 } },
-  terrain: { ...terrain, fieldR: 800 }, shadowExtent: 75, riverSide: -1,   // a wide path field: the drop to the sea carries on to the edge of the map
-  road: { closureProps: false, barrier: 'guardrail', railOffset: 1.1, shoulder: 'grass', centre: 'double', lineColor: 0xe8c860, kerbs: true, cornerMaxR: 130, ...ends(COAST_PRE, COAST_POST), tex: { asphalt: 'asphalt_worn', rail: 'metal_rail', concrete: 'concrete' } },
+  env: { ...MAPS.valley.env }, biome: { ...MAPS.valley.biome, warp: 0.03, wallRough: 2, terraceH: 0, mtnAmp: 80, rimFar: 20, riverDepth: 5, sea: { level: -20.6, glitter: { amp: 1, spark: 1, rough: 0.16 } }, water: { shallow: 0x4a8fa0, deep: 0x123a58, foam: 0xfff0dc, flow: 0.4, bed: 0x3a3630, surf: 1 },
+    // [cc] a road benched into the coastal hills (terrain.js TG_SIDE): the slope climbs inland (north-west, right of the road) to
+    // ridges ~150 m up, and on the sea side drops past the 31 m cliff to the sea bed, so the Pacific is open to the horizon
+    side: { up: [-0.83, -0.55], rise: 0.38, fall: 1.3, crest: 160, floor: -70, cut: 0.62, fill: 0.9, shoulder: 3.0, detail: 12, spur: 0, edge: 700 } },
+  terrain: { ...terrain, fieldR: 800, margin: 520 }, shadowExtent: 75, riverSide: -1,   // a wide path field: the drop to the sea carries on to the edge of the map
+  road: { closureProps: false, barrier: 'guardrail', railOffset: 1.1, shoulder: 'grass', centre: 'double', lineColor: 0xe8c860, kerbs: false, cornerMaxR: 130,   // [cc] no circuit kerbs on a highway
+    ...ends(COAST_PRE, COAST_POST), tex: { asphalt: 'asphalt_worn', rail: 'metal_rail', concrete: 'concrete' } },
   track: { stats: { km: 2.27, corners: 13 }, ds: 2, smooth: 13, lead: 40, tail: 60, start: { x: 0, z: 0, y: 9, heading: 0 }, riverSide: -1, defaults: { w: 16, rw: 5.2, rim: 46, run: 240, river: 0, mamp: 0.25, rough: 0.3, meander: 0, terrace: 0, dropL: 31, cliffW: 24 },   // [isl] grassy hills roll up on the land side
     // MEDIUM, 2.3 km, flat, on a cliff top 30 m above the sea (dropL), the bridge over a flooded canyon (gap), 14 m of road. Medium-radius corners that link in pairs, no hairpins.
     segs: course([...COAST_PRE,
