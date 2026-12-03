@@ -19,6 +19,16 @@ Statuses: **done** · **in progress** (an agent is on it) · **queued** (planned
 | Night City: fill the flat areas with buildings, grass, trees and real ground | in progress (city) |
 | Night City tunnel: real light fixtures | in progress (city) |
 | Curve signs on sharp turns, in each country's real style | in progress (city + signs) |
+| Accelerating with the wheels turned keeps front traction; per-car steering and grip by speed | in progress (physics) |
+| Rear swings out less, countersteer saves work, sustained drifts easier, less momentum slide | in progress (physics) |
+| Less pixelated / layered look; no cross-hatching in car shadows | in progress (rendering) |
+| Lights visible from far away (no popping or blinking on, incl. Sakura tunnel) | in progress (rendering) |
+| Volcano Island: no dirt or lava rock over the road, sharper lava rock, overpass lane lines, volcano climb texture, distant islands, boats, rounded pier edge, new final section | in progress (island) |
+| Signs and poles bend instead of stopping you; guardrails dent but never break; smooth rock collisions | in progress (collisions) |
+| Water falls: tip over the edge, realistic splash, visible sinking | in progress (collisions) |
+| Fewer bollards (none on the Sakura bridge), right cone types per place, curbs only on circuits | in progress (collisions) |
+| Curve mirrors reflect properly; Sakura bush on the cliff edge and sky seam; smaller, more snowflakes | in progress (collisions) |
+| Results screen overlap; gold medal for #1; mouse/trackpad steering; smoother loading bar; 2-lap maps | in progress (UI) |
 
 ## Recently done (live)
 | Request | Notes |
