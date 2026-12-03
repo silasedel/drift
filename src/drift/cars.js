@@ -28,7 +28,7 @@ export const TUNE = {
   tempesta: { diffTBR: 2.5, assistDamp: 0.24, muF: 1.2, muR: 1.3, slipPeakA: 0.13, slideR: 0.85, steerLock: 0.562, yawInertia: 1.06, cdA: 0.74, clA: 2.1, aeroBal: 0.34, cgH: 0.42, torqueLow: 0.55, torquePeak: 0.66, powerPeak: 0.92, driftLimit: 0.62, driveK: 0.84 },
   // 1600 hp: downforce and sticky tires hide it until the turbos wake up
   // ---- [roster] the street cars added Dec 3 (real specs in the manifest; character here; checked with dev/driftrig.mjs + gripturn/swing/driftspeed/turnin)
-  ae86: { muF: 1.0, muR: 1.03, slipPeakA: 0.16, tireSlide: 0.91, steerLock: 0.622, steerRate: 6.6, yawInertia: 0.9, cgH: 0.5, driveK: 0.96 },       // 940 kg on 185/60R14: little grip, nimble, a momentum car
+  ae86: { muF: 1.0, muR: 1.07, slipPeakA: 0.16, tireSlide: 0.9, steerLock: 0.622, steerRate: 6.6, yawInertia: 0.95, cgH: 0.5, driveK: 0.96 },       // 940 kg on 185/60R14: little grip, nimble, a momentum car
   s13: { muF: 1.04, muR: 1.04, slipPeakA: 0.15, steerLock: 0.68, steerRate: 6.4, yawInertia: 0.9, boostLow: 0.6, driveK: 0.87, tireSlide: 0.92 },                                    // the benchmark: neutral, predictable once loose
   e30: { muF: 1.06, muR: 1.12, slipPeakA: 0.145, steerLock: 0.571, steerRate: 6.4, yawInertia: 0.92, cgH: 0.48 },                       // balanced, talkative, gentle slides
   fc3s: { muF: 1.04, muR: 1.1, slipPeakA: 0.15, steerLock: 0.626, steerRate: 6.3, yawInertia: 0.9 },                                    // near 50:50, progressive
