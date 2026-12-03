@@ -9,6 +9,11 @@ import { clamp, damp } from '../core/noise.js';
 import { Level } from '../run/level.js';
 import { tick } from '../run/tick.js';
 // [lead] wait until the browser has actually drawn a frame (a setTimeout(0) can run before the paint, so the loading card never showed)
+// [ui] every three.js loader that is not given a manager (TextureLoader, GLTFLoader and the textures inside a GLB, the sky
+// panorama, banners, plants, props) reports to DefaultLoadingManager: count what is still in flight so the loading card can
+// wait for it (start() → settleLoads)
+const LOADS = { started: 0, done: 0 };
+{ const M = THREE.DefaultLoadingManager, s0 = M.itemStart.bind(M), e0 = M.itemEnd.bind(M); M.itemStart = (u) => { LOADS.started++; s0(u); }; M.itemEnd = (u) => { LOADS.done++; e0(u); }; }
 const painted = () => (typeof document !== 'undefined' && document.hidden ? Promise.resolve() : new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0))));
 import { Multiplayer } from './mp.js';
 import { MAPS, MAP_ORDER } from './maps.js';
@@ -298,7 +303,7 @@ export class Game {
     this.camera.far = this.level.farPlane || 9000; this.camera.updateProjectionMatrix();
     const env = this.level.env, L = this.level;
     L.sky.loadPanorama('../drift/art/sky_' + (env.skyPhoto || id), env.sunDir);   // [atmo] env.skyPhoto: borrow another map's sky photo
-    setTimeout(() => { if (L.sky.uniforms.uPanoMix.value > 0.5 && this.mapId === id) L.buildEnvironmentMap(); }, 2500);
+    setTimeout(() => { if (L.sky.uniforms.uPanoMix.value > 0.5 && this.mapId === id && L._envFor !== id) L.buildEnvironmentMap(); }, 2500);   // [ui] start() builds it behind the loading card
     const road = L.road;
     if (this.smoke) { this.smoke.clear(); this.smoke.setEnvironment({ sunDir: env.sunDir, sunColor: new THREE.Color(env.sunColor).multiplyScalar(env.sunIntensity || 3), ambient: new THREE.Color(env.hemiSky).multiplyScalar(env.ambient || 1), wind: new THREE.Vector3(1.2, 0, 0.6), groundY: (x, z) => road.surface(x, z, this.veh.hintS, _S).y, night: def.night ? 1 : 0 }); }
     if (this.exhaust && this.exhaust.setEnvironment) this.exhaust.setEnvironment({ sunColor: new THREE.Color(env.sunColor).multiplyScalar(env.sunIntensity || 3), ambient: new THREE.Color(env.hemiSky).multiplyScalar(env.ambient || 1), wind: new THREE.Vector3(1.2, 0, 0.6), night: def.night ? 1 : 0 });
@@ -316,20 +321,68 @@ export class Game {
     this.tip = TIPS[Math.floor(Math.random() * TIPS.length)];
     this.save.map = mapId;   // the loading card reads the current map: set it before showing the card
     this.menus.loading(true, 'LOADING ' + MAPS[mapId].name, this.tip, 0); await painted();   // the card is on screen before any heavy work
+    if (this.menus.loadingArt) { await this.menus.loadingArt(800); await painted(); }   // [ui] with the map's art in it
     this.syncGarage && this.syncGarage(); this.syncShowroomRes && this.syncShowroomRes();   // the car leaves the garage now, so its map shaders are warmed below
     this.applyDueTier();
     if (this.mp && this.mp.host) this.mp.hostGroup(mapId);   // [mp] the host takes the whole lobby along
-    this._loadScale = 0.82;   // map load fills the bar to 82%; preparing the graphics fills the rest, so 100% means ready
+    this._loadScale = 0.7;   // [ui] map load fills the bar to 70%; then streaming (70-80), shaders (80-96), first frames (96-99.5): 100% means ready
     try { await this.loadMap(mapId); } catch (e) { this._loadScale = 1; console.error(e); this.menus.loading(false); this.state = 'menu'; this.menus.showMain(); this.menus.toastModal && this.menus.toastModal('Could not load that map.'); return; }
     if (this._carLoad) { try { await this._carLoad; } catch (e) { /* falls back to the current model */ } }   // [qa] wait for a car picked in the garage that is still loading
     this._loadScale = 1;
-    try { await this.warmShaders((f) => this.menus.loading(true, 'PREPARING GRAPHICS', this.tip, 0.82 + 0.17 * f)); } catch (e) { /* first frames compile instead */ }
+    // [ui] the card stays up until everything is in: queued texture / model loads, the sky panorama and the environment
+    // map lit from it, every texture uploaded to the GPU, shaders compiled, then a few steady frames from the start line
+    try { await this.settleLoads((f) => this.menus.loading(true, 'STREAMING TEXTURES', this.tip, 0.7 + 0.1 * f)); } catch (e) { console.warn('[load] settle', e); }
+    try { await this.warmShaders((f) => this.menus.loading(true, 'PREPARING GRAPHICS', this.tip, 0.8 + 0.16 * f)); } catch (e) { /* first frames compile instead */ }
     // leave the garage view and settle the render size behind the card too, then show one finished frame at 100%
     this.syncGarage && this.syncGarage(); this.syncShowroomRes && this.syncShowroomRes();
+    try { await this.firstFrames((f) => this.menus.loading(true, 'FINAL TOUCHES', this.tip, 0.96 + 0.035 * f)); } catch (e) { console.warn('[load] first frames', e); }
     this.menus.loading(true, 'READY', this.tip, 1); await painted(); if (this.menus.loadingSettled) await this.menus.loadingSettled();   // [ui] the bar eases to 100%, then the run starts
     this.menus.loading(false);
     this.save.map = mapId; this.saveSoon();
     this.begin();
+  }
+  // [ui] behind the loading card: wait until no loader has anything in flight (checked over a few frames, since a model's
+  // textures start after the model itself), build the environment map from the loaded sky, then upload every texture
+  async settleLoads(progress, maxMs = 30000) {
+    const t0 = performance.now(), base = LOADS.done;
+    let calm = 0;
+    while (performance.now() - t0 < maxMs) {
+      const open = LOADS.started - LOADS.done, got = LOADS.done - base;
+      progress && progress(open > 0 ? got / (got + open) : 1);
+      calm = open > 0 ? 0 : calm + 1;
+      if (calm >= 3) break;
+      await new Promise((r) => (document.hidden ? setTimeout(r, 30) : requestAnimationFrame(() => setTimeout(r, 0))));
+    }
+    if (LOADS.started > LOADS.done) console.warn('[load] still waiting on', LOADS.started - LOADS.done, 'loads after', maxMs, 'ms: starting anyway');
+    const L = this.level;
+    if (L && L.sky && L.sky.uniforms.uPanoMix.value > 0.5 && L._envFor !== this.mapId) { L.buildEnvironmentMap(); L._envFor = this.mapId; }
+    const gl = this.renderer.gl, seen = new Set();
+    if (gl.initTexture) this.scene.traverse((o) => {
+      const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
+      for (const m of ms) for (const k in m) { const t = m[k]; if (t && t.isTexture && !seen.has(t) && t.image) { seen.add(t); try { gl.initTexture(t); } catch (e) { /* drawn on first use instead */ } } }
+      if (o.material && o.material.uniforms) for (const k in o.material.uniforms) { const t = o.material.uniforms[k] && o.material.uniforms[k].value; if (t && t.isTexture && !seen.has(t) && t.image) { seen.add(t); try { gl.initTexture(t); } catch (e) { /* later */ } } }
+    });
+    progress && progress(1);
+  }
+  // [ui] the last step behind the card: the car on the grid, the camera where the run starts, and frames drawn until a few
+  // in a row come in on time with nothing new loading (car reflections, shadows and LOD settle here, not on screen)
+  async firstFrames(progress, need = 4, max = 40) {
+    const road = this.level && this.level.road; if (!road || document.hidden) { progress && progress(1); return; }
+    this.parkCar();
+    const v = this.veh, cam = this.camera, fx = Math.sin(v.h || 0), fz = Math.cos(v.h || 0);
+    const p0 = cam.position.clone(), q0 = cam.quaternion.clone();
+    cam.position.set(v.x - fx * 6.5, (v.y || 0) + 2.4, v.z - fz * 6.5); cam.lookAt(v.x + fx * 8, (v.y || 0) + 1, v.z + fz * 8); cam.updateMatrixWorld();
+    let ok = 0, last = performance.now(), loads = LOADS.started;
+    for (let i = 0; i < max && ok < need; i++) {
+      try { this.reflect && this.reflect.update(1 / 60, cam, { menu: false }); } catch (e) { /* reflections settle in play */ }
+      this.renderer.render(1 / 60, this.time);
+      await new Promise((r) => requestAnimationFrame(r));
+      const now = performance.now(), dt = now - last; last = now;
+      ok = dt < 70 && LOADS.started === loads && LOADS.started === LOADS.done ? ok + 1 : 0; loads = LOADS.started;
+      progress && progress(Math.min(1, (i + 1) / max + ok / need));
+    }
+    cam.position.copy(p0); cam.quaternion.copy(q0); cam.updateMatrixWorld(); this.renderer.pipe && this.renderer.pipe.resetHistory && this.renderer.pipe.resetHistory(); this.cam.init = false;
+    progress && progress(1);
   }
   // [perf] three.js compiles a shader the first time its object is drawn, which freezes the game for up to seconds the
   // first time a new kind of object comes into view mid-drive. Behind the loading card: compile every material in the

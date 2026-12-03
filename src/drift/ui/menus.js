@@ -398,7 +398,7 @@ export class Menus {
       if (mapId !== el._map) {
         el._map = mapId;
         el._art.className = 'ld-art art-' + (mapId || 'none'); el._art.style.backgroundImage = '';
-        if (mapId) { const lk = m && m.like; artBg(el._art, `load_${mapId}.jpg`).then((ok) => { if (!ok && lk) artBg(el._art, `load_${lk}.jpg`); }); }
+        if (mapId) { const lk = m && m.like; el._artP = artBg(el._art, `load_${mapId}.jpg`).then((ok) => (ok || !lk ? ok : artBg(el._art, `load_${lk}.jpg`))); }
         el._name.textContent = m ? m.name : 'DRIFT WORLD'; el._sub.textContent = m ? m.sub || '' : '';
         el._diff.textContent = m ? m.difficulty || '' : ''; el._diff.className = 'ld-diff fm-diff d-' + String(m ? m.difficulty : '').toLowerCase();
       }
@@ -459,6 +459,15 @@ export class Menus {
       };
       el._raf = requestAnimationFrame(tick);
     }
+  }
+  /** [ui] resolves once the map's loading art is in (or after ms): start() waits for it so the card never opens on a bare background */
+  loadingArt(ms = 800) {
+    const el = this.loadingEl;
+    return el && el._artP ? Promise.race([el._artP.then(() => (el._art.style.backgroundImage ? this.decodeBg(el._art) : null)), new Promise((r) => setTimeout(r, ms))]) : Promise.resolve();
+  }
+  decodeBg(div) {   // decode the background image before the heavy work starts, so the first frames of the card already show it
+    const m = /url\("?([^")]+)"?\)/.exec(div.style.backgroundImage || ''); if (!m) return null;
+    const i = new Image(); i.src = m[1]; return i.decode ? i.decode().catch(() => null) : null;
   }
   /** resolves once the loading bar has filled to 100% (start() waits for it before the run begins); never waits long */
   loadingSettled() {
