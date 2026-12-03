@@ -881,6 +881,34 @@ export class DriftAudio {
     }
   }
 
+  // [ev] electric motor voice: no samples. A pitch-tracking motor / inverter whine (the motor's electrical order), a
+  // lower gear-reduction hum and a faint high gear-mesh order, plus inverter hiss under load. Louder and brighter on
+  // power than on regen (lift); silent at standstill. Built the first time an electric car drives.
+  _evVoice(rpm, thr, load, on, K) {
+    if (!this.ev) {
+      if (!on) return;
+      const ctx = this.ctx, V = this.ev = {};
+      V.out = this._gain(0, this.engineBus);
+      V.lp = this._biquad('lowpass', 5000, 0.7, V.out);
+      V.hp = this._biquad('highpass', 70, 0.7, V.lp);
+      const osc = (type) => { const o = ctx.createOscillator(); o.type = type; o.frequency.value = 0; const g = this._gain(0, V.hp); o.connect(g); o.start(); return [o, g]; };
+      [V.o1, V.g1] = osc('sine'); [V.o2, V.g2] = osc('triangle'); [V.o3, V.g3] = osc('sine'); [V.o4, V.g4] = osc('sine');
+      V.wob = ctx.createOscillator(); V.wob.frequency.value = 5.3; V.wobG = this._gain(0, V.o1.frequency); V.wob.connect(V.wobG); V.wob.start();
+      V.n = this._loop(this.noiseBuf, 1, null); V.nbp = this._biquad('bandpass', 6500, 2.5, null); V.n.connect(V.nbp); V.ng = this._gain(0, V.lp); V.nbp.connect(V.ng);
+    }
+    const V = this.ev, t = this._t, set = (p, v, tc) => { if (v - v === 0) p.setTargetAtTime(v, t, tc); };   // [nf] finite only
+    const f = rpm / 60, k = clamp(rpm / 18000, 0, 1.1), live = on ? 1 : 0;
+    const fade = sstep(0, 400, rpm) * live, pw = 0.35 + 0.65 * clamp(load, 0, 1), regen = clamp(1 - thr, 0, 1) * sstep(1500, 5000, rpm);
+    set(V.out.gain, (on ? 1 : 0) * K.engine * 0.9, 0.05);
+    set(V.o1.frequency, f * 6, 0.02); set(V.o2.frequency, f * 1.5, 0.02); set(V.o3.frequency, f * 19, 0.02); set(V.o4.frequency, f * 12.06, 0.02);
+    set(V.wobG.gain, f * 0.012, 0.1);
+    set(V.g1.gain, fade * (0.045 * pw + 0.018 * regen) * (0.55 + 0.45 * k), 0.04);       // motor / inverter whine
+    set(V.g2.gain, fade * 0.035 * pw * (0.7 + 0.3 * k), 0.05);                           // reduction gear hum
+    set(V.g3.gain, fade * 0.006 * (0.4 + 0.6 * pw) * k, 0.05);                           // gear mesh, high and faint
+    set(V.g4.gain, fade * 0.012 * regen, 0.06);                                          // regen tone (slightly detuned octave)
+    set(V.nbp.frequency, 4500 + 4000 * k, 0.1); set(V.ng.gain, fade * 0.012 * clamp(load, 0, 1) * (0.3 + 0.7 * k), 0.05);
+    set(V.lp.frequency, 2600 + 7000 * (0.4 * k + 0.6 * clamp(load, 0, 1)), 0.06);
+  }
   _buildEngine() {
     const ctx = this.ctx, E = this.eng = {};
     E.out = this._gain(1, this.engineBus);
@@ -1104,6 +1132,10 @@ export class DriftAudio {
       if (ratio < 0.88 || ratio > 1.12 || el > 0.3) this._shiftTail(ratio < 0.96 ? 1 : ratio > 1.04 ? -1 : 0);
     }
     this._rpm = rpm;
+    // [ev] electric drive (car.engine 'electric'): the engine voice is muted and a motor whine plays instead (_evVoice)
+    const isEv = car.engine === 'electric';
+    if (isEv !== !!this._evMuted) { const g = E.out.gain; g.cancelScheduledValues(this._t); g.setTargetAtTime(isEv ? 0 : 1, this._t, 0.02); this._evMuted = isEv; }
+    if (isEv || this.ev) this._evVoice(clamp(+s.rpm || 0, 0, car.redline * 1.1), thr, L, isEv, K);
 
     // recorded engine: crossfade the two rpm bands around the live revs, each re-pitched to them; the synth steps aside
     const S = E.smp, syn = S ? 0 : 1;

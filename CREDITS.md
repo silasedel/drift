@@ -4,6 +4,29 @@ Family-only private game. Car models are the user's own downloads (CC0 / CC-BY /
 car below and in `public/drift/cars/manifest.json` → `credit`). Manufacturer logos, badges and lettering are removed
 from every car; number plates are the game's own DRIFT WORLD plates (`tools/cars/scripts/plates.py`).
 
+## Cars, roster (the first 18) [roster]
+
+- Toyota Sprinter Trueno GT-APEX (AE86): Sketchfab, 'Toyota AE86 Sprinter Trueno (Zenki)' (toyota-ae86-sprinter-trueno-zenki.zip). Author/license: not stated in the archive.
+- Nissan 180SX Type X (RPS13): Sketchfab, 'Nissan 180SX (free)' (nissan-180sx-free.zip). Author/license: readme: converted/edited by AutoNGraphic (vk.com/autongraphic); parts from the LossTunes workshop; credits GTAinside, ImVehFT, DK22Pac, MadDriver, Firemonkeys Studios, Need for Speed / Electronic Arts.
+- BMW M3 (E30): Sketchfab, 'Free BMW M3 E30' (free-bmw-m3-e30.zip). Author/license: not stated in the archive.
+- Mazda RX-7 GT-X (FC3S): Sketchfab, '1992 Mazda RX-7 FC3S' (1992-mazda-rx-7-fc3s.zip). Author/license: not stated (texture names refer to Initial D: likely extracted from a game).
+- Toyota GR86 RZ (ZN8, aero kit): Sketchfab, '2023 Toyota GR86 RZ Xeno GT-Spec Aero Kit' (2023-toyota-gr86-rz-xeno-gt-spec-aero-kit.zip). Author/license: not stated (material naming follows a racing game).
+- Subaru BRZ tS: Sketchfab, '2024 Subaru BRZ tS' (2024-subaru-brz-ts.zip). Author/license: not stated (material naming follows a racing game).
+- Nissan Silvia K's Aero (S14 Kouki): Sketchfab, "1998 Nissan Silvia K's Aero (S14)" (1998-nissan-silvia-ks-aero-s14.zip). Author/license: not stated (material naming follows a racing game).
+- Nissan Silvia Spec-R (S15): Sketchfab, 'Nissan Silvia S15 (custom)' (nissan-silvia-s15-custom.zip). Author/license: not stated in the archive.
+- Nissan 350Z (Z33): Sketchfab, 'Nissan 350Z' (nissan-350z.zip). Author/license: not stated (material naming follows a racing game).
+- Mazda RX-7 Type RS (FD3S): Sketchfab, '2010 R Magic FD Armor Mazda RX-7 FD3S' (2010-r-magic-fd-armor-mazda-rx-7-fd3s.zip). Author/license: not stated (material naming follows a racing game).
+- Toyota Supra RZ (A80): Sketchfab, 'Toyota Supra A80 1993' (toyota-supra-a80-1993.zip). Author/license: not stated in the archive.
+- Nissan Skyline GT-R V-spec II (R34): Sketchfab, '2006 Sunline Racing Nissan Skyline GT-R R34' (2006-sunline-racing-nissan-skyline-gt-r-r34.zip). Author/license: not stated (material naming follows a racing game).
+- Ford Mustang Dark Horse: Southline model library, 'Coupe 2 - American V8 Muscle' (Models/Cars/Coupes/Coupe 2). Author/license: source and license unknown in Models/catalog.csv.
+- BMW M3 GTR (E46): Sketchfab, '2005 BMW M3 E46 GTR (NFS Most Wanted)' (2005-bmw-m3-e46-gtr-nfs-most-wanted.zip). Author/license: not stated; the livery is the Need for Speed: Most Wanted (EA) design.
+- Porsche 911 GT3 RS (992): Southline model library, 'Super Car 4 - Rear-Engine Track Coupe' (Models/Cars/Supercars/Super Car 4). Author/license: source and license unknown in Models/catalog.csv.
+- Ferrari F40 (LB-Works): Sketchfab download 'Old Ferrari Lookin Drift Car' (file lb-works_ferrari_f40_-__free.glb) (Old Ferrarri Lookin Drift Car.zip). Author/license: not stated in the archive.
+- Lamborghini Aventador SVJ 63 Roadster: Southline model library, 'Super Car 1 - Italian V12 Roadster' (Models/Cars/Supercars/Super Car 1). Author/license: catalog: 'looks extracted from a racing game; personal use only'.
+- Koenigsegg Jesko Attack: Sketchfab download 'Jesko-Looking Hypercar' (FINAL_MODEL_AT.fbx) (Jesko-Looking Hypercar.zip). Author/license: not stated (material naming follows a racing game).
+
+Real-world car specifications: `docs/car_specs.json` (sources per car).
+
 ## Cars, batch 2 (Dec 3) — `tools/cars/scripts/roster_b2.py`
 
 | id | car | model download (source-models/incoming/…) | author / license | changes |

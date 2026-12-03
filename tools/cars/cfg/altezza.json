@@ -1,0 +1,132 @@
+{
+ "id": "altezza",
+ "src": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/toyota-altezza-trd/source/altezza.blend",
+ "texdir": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/toyota-altezza-trd/source/unz/Toyota Altezza TRD 2003/textures",
+ "findMissing": true,
+ "texStem": true,
+ "L": 4.43,
+ "fwd": "-y",
+ "roleOn": "mat",
+ "noDefaultRoles": true,
+ "wheelObj": "tyre_0|Lip_0|Face_0|Barrel_Dark|Center Cap|Lugnuts|ren_rotor",
+ "hubObj": "Susp_(LF|RF|LR|RR)_",
+ "notWheel": "steering|interior|wiper|Trim",
+ "drop": "Wiring|Center Cap_..._SUB1",
+ "glow": {
+  "lamp": null,
+  "interior": null
+ },
+ "roles": [
+  [
+   "Interior_Emblems|EXT_PLATE|Material #19[89]|Digital_Screen|Defrost",
+   "drop"
+  ],
+  [
+   "Body_Main_2|supra_exterior_metal",
+   "paint"
+  ],
+  [
+   "Material #465",
+   "tire"
+  ],
+  [
+   "Paintable|Lugs|Barrel|Very chrome|Cap\\(shiny\\)",
+   "rim"
+  ],
+  [
+   "Lip Chrome",
+   "chrome"
+  ],
+  [
+   "rotor",
+   "disc"
+  ],
+  [
+   "Calipers",
+   "caliper"
+  ],
+  [
+   "Glass_Lights_2|^kind=\\w+\\|Lights$",
+   "lamp"
+  ],
+  [
+   "Glass_Lights|Lights_Chrome",
+   "lens"
+  ],
+  [
+   "Lights_Body",
+   "plastic"
+  ],
+  [
+   "Exterior_Windows|Material #109685|Window_F_Interior|Glass_Gauges",
+   "glass"
+  ],
+  [
+   "Mirror_Placement",
+   "mirror"
+  ],
+  [
+   "Engine|ITB|Exhaust|Intercooler|Hose|1_Metals|1_Plastics|HELLA",
+   "engine"
+  ],
+  [
+   "Suspension",
+   "under"
+  ],
+  [
+   "Interior|Steering|Seatbelt|Stitching|Gauge|TRD",
+   "interior"
+  ],
+  [
+   "CARBON1",
+   "carbon"
+  ],
+  [
+   "ext_chrome|^kind=\\w+\\|Chrome",
+   "chrome"
+  ],
+  [
+   "Grill",
+   "grille"
+  ],
+  [
+   "Body_Plastics|Front_Plastics|plastic2|^kind=\\w+\\|Plastic",
+   "plastic"
+  ]
+ ],
+ "decimate": [
+  [
+   "Face_0",
+   0.4
+  ],
+  [
+   "Lip_0",
+   0.35
+  ],
+  [
+   "Suspension",
+   0.2
+  ],
+  [
+   "HELLA",
+   0.2
+  ],
+  [
+   "Engine|ITB|Exhaust|Intercooler|1_Metals",
+   0.3
+  ],
+  [
+   "Steering_Wheel",
+   0.25
+  ],
+  [
+   "Interior_Plastic",
+   0.4
+  ],
+  [
+   "sideskirt_splat",
+   0.4
+  ]
+ ],
+ "note": "source/altezza.blend = unz/Toyota Altezza TRD 2003/fbx/toyota_altezza.fbx (FBX 6.1) converted with tools/cars/scripts/fbx2blend.py (Blender's new wm.fbx_import); after prep: glbtex.py --max 512 --max-normal 512"
+}

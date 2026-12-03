@@ -1,0 +1,21 @@
+{
+ "src": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/2020-hks-gr-toyota-supra-a90/source/unz/FINAL_MODEL_6.fbx",
+ "texdir": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/2020-hks-gr-toyota-supra-a90/source/unz",
+ "findMissing": true,
+ "texStem": true,
+ "L": 4.42,
+ "fwd": "-y",
+ "roles": [
+  [
+   "Badge|RimBadge|LicensePlate|ManufacturerPlate",
+   "drop"
+  ]
+ ],
+ "decimate": [
+  [
+   "Engine",
+   0.3
+  ]
+ ],
+ "id": "a90"
+}

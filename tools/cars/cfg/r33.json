@@ -1,0 +1,21 @@
+{
+ "src": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/2023-pandem-nissan-skyline-rocket-bunny-r33/source/unz/FINAL_MODEL_P.fbx",
+ "texdir": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/2023-pandem-nissan-skyline-rocket-bunny-r33/source/unz",
+ "findMissing": true,
+ "texStem": true,
+ "L": 4.72,
+ "fwd": "-y",
+ "roles": [
+  [
+   "Badge|RimBadge|LicensePlate|ManufacturerPlate",
+   "drop"
+  ]
+ ],
+ "decimate": [
+  [
+   "Engine",
+   0.3
+  ]
+ ],
+ "id": "r33"
+}

@@ -1,0 +1,74 @@
+{
+ "id": "r32",
+ "src": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/nissan-skyline-r32-gt-r/source/unz/r32.obj",
+ "texdir": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/nissan-skyline-r32-gt-r/textures",
+ "L": 4.545,
+ "fwd": "-y",
+ "roleOn": "mat",
+ "noDefaultRoles": true,
+ "wheelObj": "WHEEL|brakes",
+ "hubObj": "calip_none",
+ "drop": "jpnumberplate|^/?/?Plane$|Cube.00[23]",
+ "glow": {
+  "lamp": null,
+  "interior": null
+ },
+ "roles": [
+  [
+   "logo|numberplate|nothing\\.",
+   "drop"
+  ],
+  [
+   "car_paint",
+   "paint"
+  ],
+  [
+   "orange_glass",
+   "glass_amber"
+  ],
+  [
+   "dark_red_glass|red_glass",
+   "glass_red"
+  ],
+  [
+   "backlight_chrome",
+   "chrome"
+  ],
+  [
+   "backlight",
+   "lamp"
+  ],
+  [
+   "chrome|metal",
+   "chrome"
+  ],
+  [
+   "mirror",
+   "mirror"
+  ],
+  [
+   "interior",
+   "interior"
+  ],
+  [
+   "rubber",
+   "tire"
+  ],
+  [
+   "wheel_metal",
+   "rim"
+  ],
+  [
+   "brake_disc",
+   "disc"
+  ],
+  [
+   "glass",
+   "glass"
+  ],
+  [
+   "plastic|misc",
+   "plastic"
+  ]
+ ]
+}

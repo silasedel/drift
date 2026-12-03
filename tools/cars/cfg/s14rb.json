@@ -1,0 +1,21 @@
+{
+ "src": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/2015-rocket-bunnys-nissan-silvia-s14-v2-boss/source/unz/FINAL_MODEL_RB2.fbx",
+ "texdir": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/2015-rocket-bunnys-nissan-silvia-s14-v2-boss/source/unz",
+ "findMissing": true,
+ "texStem": true,
+ "L": 4.58,
+ "fwd": "-y",
+ "roles": [
+  [
+   "Badge|RimBadge|LicensePlate|ManufacturerPlate",
+   "drop"
+  ]
+ ],
+ "decimate": [
+  [
+   "Engine",
+   0.3
+  ]
+ ],
+ "id": "s14rb"
+}

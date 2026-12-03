@@ -21,4 +21,18 @@ Car models (private family game; logos and badges removed; real names for identi
 - Lamborghini Aventador SVJ 63 Roadster: Southline model library, 'Super Car 1 - Italian V12 Roadster' (Models/Cars/Supercars/Super Car 1). Author/license: catalog: 'looks extracted from a racing game; personal use only'.
 - Koenigsegg Jesko Attack: Sketchfab download 'Jesko-Looking Hypercar' (FINAL_MODEL_AT.fbx) (Jesko-Looking Hypercar.zip). Author/license: not stated (material naming follows a racing game).
 
+Car models, second batch [b2]
+
+- Nissan Laurel Medalist Club S (C33): Sketchfab, '1993 Nissan Laurel Drift Custom' (1993 Nissan Laurel Drift Custom.zip). Author/license: not stated; drift livery and sponsor decals replaced by solid paint.
+- Toyota Altezza RS200 (SXE10, TRD): Sketchfab, 'Toyota Altezza TRD' (Toyota_Altezza_TRD_2003.rar). Author/license: not stated in the archive.
+- Nissan Silvia S14 Rocket Bunny: Sketchfab, '2015 Rocket Bunny's Nissan Silvia S14 V2 Boss' (2015-rocket-bunnys-nissan-silvia-s14-v2-boss.zip). Author/license: not stated (material naming follows a racing game).
+- Honda S2000 (AP1, Pandem): Sketchfab, '2018 Honda S2000 Pandem Widebody Kit' (2018-honda-s2000-pandem-widebody-kit.zip). Author/license: not stated (material naming follows a racing game).
+- Nissan Skyline GT-R (R32): Sketchfab, 'Nissan Skyline R32 GT-R' (untitled.zip). Author/license: not stated in the archive.
+- Nissan Skyline GT-R V-spec (R33, Pandem): Sketchfab, '2023 Pandem Nissan Skyline Rocket Bunny R33' (2023-pandem-nissan-skyline-rocket-bunny-r33.zip). Author/license: not stated (material naming follows a racing game).
+- Toyota GR Supra 3.0 (A90, HKS): Sketchfab, '2020 HKS GR Toyota Supra A90' (2020-hks-gr-toyota-supra-a90.zip). Author/license: not stated (material naming follows a racing game).
+- Ford Mustang RTR (S550): Sketchfab, '2015 Ford Mustang RTR' (2015-ford-mustang-rtr.zip). Author/license: not stated (material naming follows a racing game).
+- Chevrolet Corvette ZR1 (C6): Sketchfab, '2012 Chevrolet Corvette C6 ZR1' (GLB). Author/license: not stated (material naming follows a racing game).
+- Nissan GT-R (R35, LB-Works): Sketchfab, '2015 LB-Works Nissan GT-R R35 Ver.1 Wing' (2015-lb-works-nissan-gt-r-r35-ver1-wing.zip). Author/license: not stated (material naming follows a racing game).
+- Tesla Model S Plaid: Sketchfab, '2023 Tesla Model S Plaid' (GLB). Author/license: not stated.
+
 Real-world car specifications: docs/car_specs.json in the project (sources per car).

@@ -1,0 +1,34 @@
+{
+ "id": "c6",
+ "src": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/2012-chevrolet-corvette-c6-zr1/source/2012 Chevrolet Corvette C6 ZR1.glb",
+ "texdir": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/2012-chevrolet-corvette-c6-zr1/textures",
+ "findMissing": true,
+ "texStem": true,
+ "L": 4.476,
+ "fwd": "-y",
+ "hubObj": "calip_none",
+ "roles": [
+  [
+   "Badge|ManufacturerPlate|LicensePlate",
+   "drop"
+  ]
+ ],
+ "decimate": [
+  [
+   "Engine",
+   0.15
+  ],
+  [
+   "Interior_Geo",
+   0.2
+  ],
+  [
+   "Combined3DWheel",
+   0.35
+  ],
+  [
+   "Coloured_Geo",
+   0.6
+  ]
+ ]
+}

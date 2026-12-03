@@ -1,0 +1,87 @@
+{
+ "id": "tesla",
+ "src": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/2023-tesla-model-s-plaid/source/2023 Model S.glb",
+ "texdir": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/2023-tesla-model-s-plaid/textures",
+ "L": 5.02,
+ "fwd": "-y",
+ "noDefaultRoles": true,
+ "wheelObj": "Roll_|Wheel_..?_(Tire|Disc|ChromePlastic)",
+ "hubObj": "Caliper",
+ "notWheel": "steering|interior|RearviewMirror",
+ "glow": {
+  "lamp": null,
+  "interior": null
+ },
+ "roles": [
+  [
+   "Logo|Body_Plate|Trunk_Body_Plate|CarShadow",
+   "drop"
+  ],
+  [
+   "Caliper",
+   "caliper"
+  ],
+  [
+   "Wheel_.._Tire",
+   "tire"
+  ],
+  [
+   "Wheel_.._Disc",
+   "disc"
+  ],
+  [
+   "Wheel_.._ChromePlastic",
+   "wheel"
+  ],
+  [
+   "Lamp_Glass|BOLI",
+   "lens"
+  ],
+  [
+   "Trunk_Lamp_Glass|RearBumper_Glass",
+   "glass_red"
+  ],
+  [
+   "Lamp_Int|Trunk_Lamp_Int",
+   "lamp"
+  ],
+  [
+   "Lamp_ChromePlastic",
+   "plastic"
+  ],
+  [
+   "MirrorGlass",
+   "mirror"
+  ],
+  [
+   "Car_Glass",
+   "glass"
+  ],
+  [
+   "RearviewMirror_Cover|Car_Paint",
+   "paint"
+  ],
+  [
+   "Internal|Leather|Cloth|SeatBack|Body_Int|M_Int",
+   "interior"
+  ],
+  [
+   "M_Chrome\\b|M_Chrome$",
+   "chrome"
+  ],
+  [
+   "ChromePlastic",
+   "plastic"
+  ]
+ ],
+ "decimate": [
+  [
+   "Body_Leather|SeatBack_Leather",
+   0.25
+  ],
+  [
+   "\u7f51\u683c050",
+   0.3
+  ]
+ ]
+}

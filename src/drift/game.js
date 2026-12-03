@@ -611,7 +611,7 @@ export class Game {
       }
       if (scoring) sc.update(H, v, { onRoad, impact: v.lastImpact, wallDist, active: true });
       // lift-off overrun pops
-      if (!popped && thr0 > 0.75 && inp.throttle < 0.15 && v.rpm > v.S.redline * 0.62 && Math.random() < 0.02) { popped = true; if (this.exhaust) this.exhaust.pop(0.4 + Math.random() * 0.5); this.audio.play('pop', { intensity: 0.7 }); }
+      if (!popped && !v.S.electric && thr0 > 0.75 && inp.throttle < 0.15 && v.rpm > v.S.redline * 0.62 && Math.random() < 0.02) { popped = true; if (this.exhaust) this.exhaust.pop(0.4 + Math.random() * 0.5); this.audio.play('pop', { intensity: 0.7 }); }
     }
     v.updateBody(dt);
     v.y = damp(v.y ?? v.groundY, v.groundY ?? 0, 30, dt);
@@ -715,7 +715,7 @@ export class Game {
   pushHUD(dt) {
     const v = this.veh, sc = this.scoring, R = this.run, def = MAPS[this.mapId], road = this.level.road;
     const d = this._hud || (this._hud = {}), mph = this.settings.units === 'mph';
-    d.redline = v.S.redline; d.speed = v.speed * (mph ? 2.237 : 3.6); d.unit = mph ? 'MPH' : 'KM/H'; d.rpm01 = v.rpm / v.S.redline; d.gear = v.gear === -1 ? 'R' : v.gear === 0 ? 'N' : String(v.gear); d.limiter = v.limiter;
+    d.redline = v.S.redline; d.speed = v.speed * (mph ? 2.237 : 3.6); d.unit = mph ? 'MPH' : 'KM/H'; d.rpm01 = v.rpm / v.S.redline; d.gear = v.gear === -1 ? 'R' : v.gear === 0 ? 'N' : v.S.electric ? 'D' : String(v.gear);   // [ev] electric: D d.limiter = v.limiter;
     d.throttle = v.throttle; d.brake = v.brake; d.handbrake = v.handbrake; d.steer = this.input.state.steer;
     d.angle = sc.angle; d.drifting = sc.drifting; d.grade = sc.grade; d.score = sc.score; d.chain = Math.round(sc.chain); d.mult = sc.mult; d.chainT = sc.chainT;
     d.progress = R.loop ? clamp(road.lapS(v.hintS) / road.lapLength, 0, 1) : R.free ? (R.limit ? clamp(R.time / R.limit, 0, 1) : null) : clamp((v.hintS - road.sStart) / (road.sFinish - road.sStart), 0, 1);

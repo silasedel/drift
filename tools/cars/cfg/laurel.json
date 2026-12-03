@@ -1,0 +1,89 @@
+{
+ "id": "laurel",
+ "src": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/nissan-laurel-c33-drift/clean/1993 Nissan Laurel Drift Custom.obj",
+ "texdir": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/nissan-laurel-c33-drift/clean",
+ "L": 4.69,
+ "fwd": "+y",
+ "roleOn": "mat",
+ "noDefaultRoles": true,
+ "islandWheels": ".",
+ "smooth": false,
+ "wheelObj": "wheel_(FL|FR|RL|RR)",
+ "hubObj": "calip_none",
+ "notWheel": null,
+ "glow": {
+  "lamp": null,
+  "interior": null
+ },
+ "roles": [
+  [
+   "Mesh1Mtl",
+   "glass"
+  ],
+  [
+   "Mesh4Mtl|Mesh6Mtl|Mesh11Mtl|Mesh5Mtl",
+   "coloured"
+  ],
+  [
+   "Mesh2Mtl|Mesh3Mtl",
+   "textured"
+  ],
+  [
+   "Mesh8Mtl|Mesh9Mtl",
+   "wheel"
+  ]
+ ],
+ "uvRole": [
+  [
+   "^coloured:.*Mesh(4|6|11)",
+   "lamp",
+   [
+    0.1,
+    0.2,
+    0.37,
+    0.33
+   ]
+  ],
+  [
+   "^coloured:.*Mesh(4|6|11)",
+   "lamp",
+   [
+    0.0,
+    0.03,
+    0.26,
+    0.12
+   ]
+  ],
+  [
+   "^coloured:.*Mesh(4|6|11)",
+   "lamp",
+   [
+    0.83,
+    0.0,
+    0.93,
+    0.05
+   ]
+  ],
+  [
+   "^coloured:.*Mesh(4|6|11)",
+   "lamp",
+   [
+    0.23,
+    0.62,
+    0.36,
+    0.66
+   ]
+  ],
+  [
+   "^coloured:.*Mesh(4|6|11|5)",
+   "paint",
+   [
+    0,
+    0,
+    1,
+    1
+   ]
+  ]
+ ],
+ "note": "clean/ = the source OBJ with sponsor stickers and the LAUREL lettering painted out of Mesh2/Mesh3_diff.png; after prep: python3 -P tools/cars/scripts/glbstrip.py out/laurel/car.glb '^paint:' (solid paint instead of the livery atlas)"
+}

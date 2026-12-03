@@ -1,0 +1,35 @@
+{
+ "src": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/2015-ford-mustang-rtr/source/unz/FINAL_RTR.fbx",
+ "texdir": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/2015-ford-mustang-rtr/source/unz",
+ "findMissing": true,
+ "texStem": true,
+ "L": 4.8,
+ "fwd": "-y",
+ "roles": [
+  [
+   "M_Badge|RimBadge|LicensePlate|CalliperBadge|ManufacturerPlate",
+   "drop"
+  ],
+  [
+   "CarPaint_Trim_PianoBlack",
+   "plastic"
+  ],
+  [
+   "CarPaint_Trim_PlasticSmoothBlack",
+   "plastic"
+  ],
+  [
+   "M_Interior",
+   "interior"
+  ]
+ ],
+ "decimate": [
+  [
+   "Engine",
+   0.3
+  ]
+ ],
+ "id": "rtr",
+ "hubObj": "Calliper (Front|Rear) [LR]\\.001|CalliperBadge",
+ "roleOn": "mat"
+}

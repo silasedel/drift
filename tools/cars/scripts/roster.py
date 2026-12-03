@@ -185,3 +185,11 @@ INFO = {
                fact='Its gearbox can jump from any gear to any other almost instantly.'),
 }
 
+# ---- [b2] second batch of cars (roster_b2.py: Altezza, S2000, S14 Rocket Bunny, Laurel, R32, R33, GR Supra, Mustang RTR,
+# Corvette ZR1, GT-R R35, Model S Plaid): merged into R / INFO / ORDER here so every mkmanifest run keeps them
+try:
+    import roster_b2 as _b2, sys as _sys
+    _b2.merge(_sys.modules[__name__])
+except ImportError:
+    pass
+# ---- [b2] end

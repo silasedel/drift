@@ -172,17 +172,16 @@
       "drivetrain": "AWD ATTESA E-TS Pro 0:100 to 50:50",
       "diff": "active rear LSD (V-spec)",
       "gearbox": {
-        "type": "Getrag 6MT",
+        "type": "Nissan FS5R30A 5MT (same box as the R32; the Getrag V160 6-speed came with the R34)",
         "ratios": [
-          3.827,
-          2.36,
-          1.685,
-          1.312,
+          3.214,
+          1.925,
+          1.302,
           1.0,
-          0.793
+          0.752
         ],
         "final": 4.111,
-        "note": "manifest currently uses R32 5-speed ratios: wrong for R33"
+        "note": "corrected Dec 3 (batch-2 car agent): the BCNR33 GT-R has the 5-speed FS5R30A, not the Getrag 6-speed. Sources: https://www.gtrusablog.com/2014/03/nissan-skyline-gt-r-transmissions-and.html (R32/R33 Nissan 5-speed FS5R30A, R34 Getrag V160 FS6R93A); https://cdn.shopify.com/s/files/1/0160/4173/8340/files/101224_BNR32_BCNR33_RB26DETT_5spd_Gear.pdf and https://justjap.com/products/os-giken-5-speed-cross-gear-set-fs5w30a-fits-nissan-r32-r33-skyline-gtr-c34-stagea-260rs-rb26dett (BNR32/BCNR33 5-speed gearsets)"
       },
       "steeringRatio": 15.0,
       "lockToLockTurns": 2.75,
@@ -1463,8 +1462,7 @@
   },
   "steeringMethod": "steerLockDeg = inner road-wheel angle at full lock, derived from published minimum turning radius via Ackermann geometry (outer: asin(L/R)); where turns or ratio was published the derived lock cross-checks within ~5% (S2000, IS300, C6). Ratios marked est assume ~15:1 typical of the era.",
   "manifestIssues": [
-    "r33 manifest spec uses R32 5-speed ratios; R33 GT-R has Getrag 6MT 3.827/2.360/1.685/1.312/1.000/0.793, final 4.111",
-    "r33 manifest gears=5 should be 6",
+    "r33: resolved, the R33 GT-R keeps the 5-speed FS5R30A (3.214/1.925/1.302/1.000/0.752, final 4.111); the earlier Getrag 6-speed note was wrong (that box came with the R34)",
     "tempesta manifest drivetrain RWD; SVJ is AWD (Haldex IV)",
     "gr86/brz manifest final 4.3; MT final is 4.10",
     "missile, spindle, kaiju, rival manifest specs are tuned/race builds, not stock"

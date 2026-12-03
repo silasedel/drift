@@ -1,0 +1,21 @@
+{
+ "src": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/2015-lb-works-nissan-gt-r-r35-ver1-wing/source/unz/FINAL_MODEL_15LB.fbx",
+ "texdir": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/2015-lb-works-nissan-gt-r-r35-ver1-wing/source/unz",
+ "findMissing": true,
+ "texStem": true,
+ "L": 4.76,
+ "fwd": "-y",
+ "roles": [
+  [
+   "Badge|RimBadge|LicensePlate|ManufacturerPlate",
+   "drop"
+  ]
+ ],
+ "decimate": [
+  [
+   "Engine",
+   0.3
+  ]
+ ],
+ "id": "r35"
+}

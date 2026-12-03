@@ -1,0 +1,21 @@
+{
+ "src": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/2018-honda-s2000-pandem-widebody-kit/source/unz/FINAL_MODEL_4.fbx",
+ "texdir": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/2018-honda-s2000-pandem-widebody-kit/source/unz",
+ "findMissing": true,
+ "texStem": true,
+ "L": 4.17,
+ "fwd": "-y",
+ "roles": [
+  [
+   "Badge|RimBadge|LicensePlate|ManufacturerPlate",
+   "drop"
+  ]
+ ],
+ "decimate": [
+  [
+   "Engine",
+   0.3
+  ]
+ ],
+ "id": "s2000"
+}

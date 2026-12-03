@@ -42,6 +42,19 @@ export const TUNE = {
   s14: { muF: 1.05, muR: 1.05, slipPeakA: 0.15, steerLock: 0.675, steerRate: 6.3, yawInertia: 0.95, boostLow: 0.6, driveK: 0.88, tireSlide: 0.92 },                                     // longer wheelbase: wide calm slides
   z33: { muF: 1.07, muR: 1.15, slipPeakA: 0.145, steerLock: 0.634, steerRate: 6.0, yawInertia: 1.05, cgH: 0.49, driveK: 0.84 },                       // heavy-ish, torquey: steady power slides
   // ---- [roster] end
+  // ---- [b2] second batch (Dec 3; real specs in the manifest via tools/cars/scripts/roster_b2.py; character here; measured with dev/b2rig.mjs)
+  laurel: { muF: 1.02, muR: 1.07, slipPeakA: 0.16, steerLock: 0.9, steerRate: 5.8, yawInertia: 1.1, cgH: 0.5, shiftTime: 0.28 },                         // long soft sedan: lazy, long, predictable slides
+  altezza: { muF: 1.04, muR: 1.06, slipPeakA: 0.15, steerLock: 0.9, steerRate: 6.4, yawInertia: 0.93 },                                 // neutral, revvy, short on torque
+  s14rb: { muF: 1.06, muR: 1.11, slipPeakA: 0.15, steerLock: 0.92, steerRate: 6.3, yawInertia: 1.0, shiftTime: 0.28 },                                 // the S14 on wider rears: a touch calmer
+  s2000: { muF: 1.08, muR: 1.08, slipPeakA: 0.14, tireSlide: 0.86, steerLock: 0.88, steerRate: 7.0, yawInertia: 0.85, cgH: 0.44, launchRpm: 6500 },   // short, quick steering, snappy tail
+  r32: { muF: 1.08, muR: 1.14, slipPeakA: 0.15, steerLock: 0.86, yawInertia: 1.02, spool: 1.6, shiftTime: 0.28 },                                     // ATTESA: rear-driven until the rears slip
+  r33: { muF: 1.08, muR: 1.16, slipPeakA: 0.15, steerLock: 0.85, yawInertia: 1.08, spool: 1.5 },                                       // longer, heavier, more stable than the R32
+  a90: { muF: 1.08, muR: 1.08, slipPeakA: 0.145, steerLock: 0.88, steerRate: 6.6, yawInertia: 0.92, gearGrip: 0.9 },                  // short wheelbase, active diff, torque everywhere: playful
+  rtr: { muF: 1.05, muR: 1.12, slipPeakA: 0.15, steerLock: 0.88, yawInertia: 1.06, driftLimit: 0.68, shiftTime: 0.3, driveK: 0.95 },                    // heavy nose, big torque: lazy power slides
+  c6: { muF: 1.12, muR: 1.12, slipPeakA: 0.135, steerLock: 0.84, steerRate: 6.2, yawInertia: 0.98, cgH: 0.44, clA: 0.4, shiftTime: 0.3, driveK: 0.93 }, // 819 Nm: traction-limited, steps out on demand
+  r35: { muF: 1.14, muR: 1.12, slipPeakA: 0.14, steerLock: 0.82, yawInertia: 1.05, cgH: 0.46, rearSplit: 0.85 },                          // heavy, grippy, rear-biased AWD
+  tesla: { muF: 1.1, muR: 1.14, slipPeakA: 0.145, steerLock: 0.82, steerRate: 5.8, yawInertia: 1.15, cgH: 0.42, gearGrip: 1.9 },       // 2.2 t, low CG, tri-motor AWD, no traction control
+  // ---- [b2] end
   skoll: { diffTBR: 2.5, gearGrip: 0.8, assistDamp: 0.24, muF: 1.25, muR: 1.35, slipPeakA: 0.125, slideR: 0.84, steerLock: 0.599, spool: 2.4, boostLow: 0.48, boostAt: 0.3, boostBand: 0.22, boostExp: 1.3, cdA: 0.72, clA: 3.0, aeroBal: 0.34, cgH: 0.41, driftLimit: 0.6 },
 };
 
@@ -195,6 +208,10 @@ export const STATS = {
   z33: [5.2, 5.9, 8.6, 8.4, 6.5], spindle: [5.6, 6.6, 7.6, 9.0, 7.0], kaiju: [5.5, 6.8, 7.2, 8.0, 7.0], ronin: [6.0, 6.9, 9.0, 5.5, 7.6],
   brawler: [6.5, 7.6, 7.0, 8.6, 7.8], rival: [7.1, 7.6, 9.0, 8.6, 8.5], sturm: [7.5, 9.0, 9.9, 5.8, 9.9], veloce: [9.3, 8.9, 7.3, 4.6, 8.1],
   tempesta: [9.1, 9.6, 9.3, 3.2, 9.5], skoll: [10.0, 10.0, 9.7, 4.2, 9.8],
+  // [b2] second batch, same scales (speed from the real top speed, acceleration from the real 0-100, the rest from character)
+  laurel: [3.8, 3.8, 8.4, 8.6, 4.5], altezza: [4.6, 4.0, 8.4, 7.6, 5.6], s14rb: [4.8, 5.4, 8.6, 9.2, 5.4], s2000: [5.0, 5.6, 6.8, 8.2, 6.6],
+  r32: [5.4, 6.1, 8.8, 6.0, 6.6], r33: [5.4, 6.4, 9.0, 5.6, 6.8], a90: [5.4, 7.7, 7.6, 8.8, 7.6], rtr: [5.4, 7.2, 7.2, 9.0, 7.0],
+  c6: [8.6, 8.6, 6.8, 8.4, 8.4], r35: [8.0, 9.4, 9.4, 5.0, 8.8], tesla: [8.3, 10.0, 7.4, 6.8, 7.2],
 };
 export function ratings(S) {
   const M = measured(S), r1 = (x) => Math.round(x * 10) / 10;
