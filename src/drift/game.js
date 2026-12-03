@@ -241,7 +241,7 @@ export class Game {
     this.run = { countdown: 3.4, last: 4, time: 0, finished: false, finishT: 0, wrongT: 0, limit: def.timeLimit || 0, free: !!def.free, loop: !!(this.level.road && this.level.road.loop), lap: 1, laps: [], cross: 0, lapScore0: 0, lapTime0: 0, best0: this.save.bests[this.mapId] || null };   // [lb] best0: the best before this run (loop maps update bests lap by lap)
     this.state = 'countdown'; this.fade = 1; this.cam.init = false; this.acc = 0;
     document.body.classList.add('ingame');
-    this.hud.reset(); this.hud.show(true); this.hud.banner(def.name, def.sub);
+    this.hud.reset(); this.hud.show(true);   // [lead] no map title / description at the start: just the countdown
     if (this.input.gyroActive) this.input.calibrate();
     this.updateTouch(); this.last = performance.now();
   }
