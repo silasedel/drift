@@ -14,7 +14,7 @@ const man = JSON.parse(readFileSync(new URL('../public/drift/cars/manifest.json'
 const cars = F('cars', man.map((c) => c.id).join(',')).split(','), speeds = F('speeds', '60,90,120').split(',').map(Number);
 const rearSlip = (v) => (v.speed > 8 ? Math.atan2(v.vlat + v.r * v.lr, Math.max(Math.abs(v.u), 3)) * 57.3 : 0);
 export function swing(id, kmh, mode) {
-  const sim = new Sim(id, null, { scoring: false, assist }), v = sim.v, vt = kmh / 3.6; Object.assign(v.S, SET); v.reset(0, 0, 0, vt);
+  const sim = new Sim(id, null, { scoring: false, assist }), v = sim.v, vt = kmh / 3.6; Object.assign(v.S, SET); v.setSpec(v.S); v.reset(0, 0, 0, vt);
   sim.run(0.3, () => ({ steer: 0, throttle: 0.3, brake: 0, handbrake: 0 }));
   const plan = mode === 'hold' ? [[-1, 3]] : mode === 'exit' ? [[-1, 1.5], [0, 2.5]] : [[-1, 0.6], [1, 0.6], [-1, 0.6], [1, 0.6], [0, 2]];
   let ks = 0, t = 0, seg = 0, segT = 0, peak = 0, rMin = 0, rMax = 0, after = 0, back = 0, over = 0;

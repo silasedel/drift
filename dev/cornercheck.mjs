@@ -19,7 +19,7 @@ function corners(tr, n) {
   return pk.sort((a, b) => a[1] - b[1]).slice(0, n);
 }
 function attempt(id, mapId, sApex, kmh, brakes) {
-  const sim = new Sim(id, mapId, { scoring: false, assist: 0 }), v = sim.v, road = sim.road, tr = sim.track; Object.assign(v.S, SET);
+  const sim = new Sim(id, mapId, { scoring: false, assist: 0 }), v = sim.v, road = sim.road, tr = sim.track; Object.assign(v.S, SET); v.setSpec(v.S);
   sim.place(sApex - 90 - road.sStart, 0, kmh / 3.6);
   const env = { half: (s) => tr.val('rw', s), curv: (s) => tr.curvature(s), heading: (s) => tr.heading(s), x: (s) => tr.x(s), z: (s) => tr.z(s), sEnd: road.sFinish };
   const bot = new NaiveKeys({ slide: false, react: 0.12, pace: 1.25 }); let ok = true, offT = 0;

@@ -15,7 +15,7 @@ const assist = +F('assist', 0), ANALOG = ARG.includes('--analog'),   // --analog
 const man = JSON.parse(readFileSync(new URL('../public/drift/cars/manifest.json', import.meta.url))).cars;
 const cars = F('cars', man.map((c) => c.id).join(',')).split(','), speeds = F('speeds', '40,60,80,100,120').split(',').map(Number);
 export function scen(id, kmh, mode, as = assist) {
-  const sim = new Sim(id, null, { scoring: false, assist: as }), v = sim.v, vt = kmh / 3.6; Object.assign(v.S, SET); v.reset(0, 0, 0, vt);
+  const sim = new Sim(id, null, { scoring: false, assist: as }), v = sim.v, vt = kmh / 3.6; Object.assign(v.S, SET); v.setSpec(v.S); v.reset(0, 0, 0, vt);
   sim.run(0.3, () => ({ steer: 0, throttle: 0.3, brake: 0, handbrake: 0 }));
   let ks = 0, t = 0, R = 0, g = 0, n = 0, bA = 0, bB = 0, h1 = null, h2 = null, beta = 0;
   const T1 = mode === 'trail' ? 0 : 1.5, T2 = T1 + (mode === 'lift' ? 1.5 : 1.2), end = mode === 'hold' || mode === 'floor' ? 4 : T2 + 0.6;

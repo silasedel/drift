@@ -13,7 +13,7 @@ const man = JSON.parse(readFileSync(new URL('../public/drift/cars/manifest.json'
 const cars = F('cars', man.map((c) => c.id).join(',')).split(',');
 const env = { half: () => 9, free: true, R, dir: 1, assist, curv: () => 1 / R, project(v) { return { s: 0, t: Math.hypot(v.x, v.z) - R }; }, headingAt(v) { return Math.atan2(v.z, -v.x); } };
 export function held(id, thr, secs = 14) {
-  const sim = new Sim(id, null, { scoring: false, assist }), v = sim.v; Object.assign(v.S, SET);
+  const sim = new Sim(id, null, { scoring: false, assist }), v = sim.v; Object.assign(v.S, SET); v.setSpec(v.S);
   v.reset(R, 0, Math.PI, Math.min(38, Math.sqrt(0.78 * 9.81 * R) * 1.18)); v.gear = 2;
   const bot = new DriftBot({ skill: 'expert', angle: tgt }), dev = new Device('ideal');
   let acc = 0, n = 0, all = 0, cut = 0, kmh = 0, last = v.speed;

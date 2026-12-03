@@ -456,3 +456,22 @@ User feedback (frame at 53 %, ~130 km/h): beyond the road the ground rose as smo
 - Red Rock: sun lowered to 36 deg (cliffs model in light and shade, the car throws a crisp shadow beside itself), key up (7.6) and sky fill / ambient / environment fill down (~5:1), auto-exposure strength 0.25 so the frame is not lifted back to flat, less mid-distance haze, mist off, a deeper sky photo (panoSat 1.15), neutral shade (no blue in the shadow tint or skylight), darker tarmac through the new `roadTone` (road albedo, road.js uRoadTone), less bleaching. `dev/shots/redrock_light_match.jpg` (33.webp | game | 34.webp), `atmo_key_redrock_<i>.jpg`.
 - The same model on the other clear-day maps: Skyreach Circuit, Lone Star, Airfield, Valley get a higher key:fill, less auto-exposure lift and darker tarmac (`atmo_key_<map>_<i>.jpg`). Night maps unchanged in this step (their lamps are already the key light).
 - Not done: terrain normal strength / cliff self-shadowing (ground.js belongs to the Red Rock rework), sun shadow resolution (cascade) near the car, contact-hardening shadows; deep shade in Red Rock's canyon still reads a little blue on the tarmac.
+
+### No electronic aids: handling from the tires [hs3]
+
+User: "remove traction control; just have the tires be a bit more realistically grippy to take turns better."
+
+**Removed** (`vehicle.js`): traction control (tcBase, the per-car strength, the wheelspin cap, the "deliberate drift" detection and feint detection), the stability power cut and the outside-front ESC braking. The engine's torque now reaches the rears as the pedal asks, limited only by the fixed per-gear engine map (`gearCap`, not reactive) and, at assist levels above 0, the steering-assist drift limiter (a user setting, off by default).
+**Kept**: the steering limit near the fronts' peak slip (steering geometry), the no-phantom-weight load transfer, and ABS as plain brake behavior (a keyboard brake is always 100%; without it the rears lock and swap ends, which is not something a modern car does).
+**Tires instead** (`cars.js`): rears grip 12% more than the fronts relative to their load (x1.04 x1.12), so the nose runs wide first at the limit; once sliding the rears keep 72% of peak (was 87%; per-car rear slide characters kept relative), so a drift doesn't scrub the speed away; clutch kick gain 4 -> 7 so a kick still breaks the stickier rears loose; sturm's rear brake share follows its cornering load (absLatR 0.8). Locked diff kept on every car (an open diff/LSD model was not needed for stability and would blunt power drifts).
+
+**c868085 (aids) -> now (no aids)**, keys, assist off:
+- Held corner, peak rear slip 60/100/120 km/h: kaiju 4.0/5.0/5.5 -> 3.4/4.0/4.3, missile 4.4/6.2/6.6 -> 3.5/4.8/5.0, rival 3.8/4.7/4.9 -> 3.2/3.6/3.8, skoll 1.8/3.0/3.4 -> 1.4/2.4/2.8. Radius unchanged (100 km/h 38-45 m, 160 km/h 87-95 m).
+- Slalom 120 km/h, peak rear slip: kaiju 7.8 -> 4.9, brawler 7.4 -> 4.7, missile 11.6 -> 7.3, spindle 7.1 -> 5.0, ronin 8.1 -> 5.0, rival 6.7 -> 4.5, grip cars 3-5 -> 2.5-3.4. Yaw overshoot 75-148% -> 46-82% on the coupes. Assist 0.65 the same.
+- Brake / trail-brake mid-corner: rear slip ≤ 6 deg on all cars at 40-120 km/h (sturm 12.7 before its rear-brake fix, 4.1 after).
+- Gas in a drift (km/h per s while 25-45 deg sideways): kaiju -1.2 -> +1.9, brawler -3.1 -> -0.8, missile +3.6 -> +4.5, spindle +0.4 -> +0.1, ronin +3.2 -> +3.5, rival +4.4 -> +3.7, sturm -11.3 -> -8.0, veloce -5.2 -> -2.2, tempesta +3.4 -> +6.0, skoll -0.7 -> +22.6.
+- Floor through a corner: 3rd gear and up stays at 3-5 deg on every car except skoll (1600 hp: spins up to 100 km/h, as it would without TC); 1st/2nd at 40 km/h breaks the drift cars and rival loose (power-over).
+- Drift entries (init, assist 0, 60/90/120 km/h): handbrake on every car; clutch kick on kaiju, missile, spindle, ronin, rival, skoll at 60 km/h (weaker at speed in higher gears); flick at 120 on missile/spindle. Assist 0.65: no spins.
+- Corners (`cornercheck`): within ±5 km/h except skoll on the hairpins (-5 to -10 km/h, wheelspin out of them) and some fast valley/coast bends (kaiju coast s1234 110 -> 150, missile valley s2862 160 -> 125).
+- Drift bot, all maps: beginner / decent / naive finish 128 / 104 / 130 -> 128 / 113 / 130 of 130, scores +40-70%, spins 488 / 1019 / 15 -> 397 / 894 / 11; the expert bot (tuned to drive with the wheelspin cap) finishes 85 -> 70 and spins more (1658 -> 2347), mostly rival, missile, skoll.
+- Braking 100-0 unchanged (21.8-27.0 m).
