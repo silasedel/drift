@@ -213,6 +213,7 @@ export async function dressRoadside(level, A, progress) {
   const put = async (name, s, x, z, yaw, scale, opts = {}) => {
     if (guard && clearance(x, z, (opts.clear ?? railOff + 0.3) + 16) < (opts.clear ?? railOff + 0.3)) return false;
     const parts = await source(A, name, SRC); if (!parts.length) return false;
+    if (opts.dry) return true;                                     // [lead] placement checked only; the caller draws it (bendable posts)
     const y = (opts.y ?? terrain.height(x, z)) - (opts.sink ?? 0);
     const tc = LEAF_TINT[name], tv = opts.tint ?? 1, rgb = opts.rgb;
     parts.forEach((src, i) => {
@@ -424,7 +425,7 @@ export async function dressRoadside(level, A, progress) {
     const post = id === 'heights' ? 'snow_pole' : 'reflector_post', gap = id === 'heights' ? 18 : 24;
     for (let s = s0 - 10; s < s1 + 30; s += gap) for (const side of [-1, 1]) {
       const tt = side * (tr.val('rw', s) + 0.55); if (inRiver(s, tt)) continue;
-      const p = at(s, tt); if (await put(post, s, p.x, p.z, p.h + Math.PI + (side > 0 ? -0.25 : 0.25), 1, { y: road.surface(p.x, p.z, s).y, range: 260, cast: false, clear: 0.3 })) (level.softPosts || (level.softPosts = [])).push({ x: p.x, z: p.z, t: 0 });   // [hd] flexible delineators: soft contact in world.js updateCones, not rigid solids   // [nat] reflector toward the approaching driver
+      const p = at(s, tt), yaw = p.h + Math.PI + (side > 0 ? -0.25 : 0.25), y = road.surface(p.x, p.z, s).y; if (await put(post, s, p.x, p.z, yaw, 1, { y, clear: 0.3, dry: true })) (level.softPosts || (level.softPosts = [])).push({ x: p.x, z: p.z, y, yaw, name: post, t: 0 });   // [hd] flexible delineators: soft contact in world.js updateCones, not rigid solids   // [nat] reflector toward the approaching driver
     }
     for (const c of road.corners) {
       if (c.angle < 0.75) continue;

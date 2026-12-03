@@ -7,10 +7,10 @@ dist_next/flight.html                            0.79 kB │ gzip:   0.41 kB
 dist_next/index.html                             1.03 kB │ gzip:   0.51 kB
 dist_next/assets/pedals-DiYLvNzw.css           191.38 kB │ gzip: 100.84 kB
 dist_next/assets/flight-NQCgcZSV.css           238.20 kB │ gzip: 142.63 kB
-dist_next/assets/dress_lot-D2mImKA_.js           0.04 kB │ gzip:   0.06 kB
+dist_next/assets/dress_lot-JPWt7Mzz.js           0.04 kB │ gzip:   0.06 kB
 dist_next/assets/store-C_pQ7TWN.js               0.77 kB │ gzip:   0.45 kB
 dist_next/assets/rolldown-runtime-BLXQ4ufn.js    0.77 kB │ gzip:   0.44 kB
-dist_next/assets/index-aGISwJfO.js               1.13 kB │ gzip:   0.67 kB
+dist_next/assets/index-DU24I1qr.js               1.13 kB │ gzip:   0.67 kB
 dist_next/assets/flight-D0tXpsPa.js              1.28 kB │ gzip:   0.76 kB
 dist_next/assets/touch-eoXsNExi.js               2.09 kB │ gzip:   0.89 kB
 dist_next/assets/preload-helper-DRvfxHwN.js      2.40 kB │ gzip:   1.15 kB
@@ -31,12 +31,12 @@ dist_next/assets/carmodel-BJc03SzX.js           34.85 kB │ gzip:  12.92 kB
 dist_next/assets/smoke-CleWo640.js              38.66 kB │ gzip:  15.64 kB
 dist_next/assets/GLTFLoader-SuGviN-t.js         45.49 kB │ gzip:  13.33 kB
 dist_next/assets/menus-CXppxtk3.js              47.46 kB │ gzip:  17.61 kB
-dist_next/assets/audio-9shSYn0t.js              58.35 kB │ gzip:  20.66 kB
+dist_next/assets/audio-Ci4L33zw.js              59.06 kB │ gzip:  20.84 kB
 dist_next/assets/game-DMaTIjbe.js              136.64 kB │ gzip:  48.19 kB
-dist_next/assets/game-BTNpprxf.js              263.78 kB │ gzip: 102.98 kB
+dist_next/assets/game-D0tEb-Y7.js              266.15 kB │ gzip: 103.88 kB
 dist_next/assets/noise-Q_IAvfor.js             271.92 kB │ gzip:  73.28 kB
 dist_next/assets/remote-QPl23En7.js            823.45 kB │ gzip: 251.17 kB
 
 [INEFFECTIVE_DYNAMIC_IMPORT] src/drift/dress_lot.js is dynamically imported by src/drift/world.js but also statically imported by src/drift/dress.js, dynamic import will not move module into another chunk.
 
-✓ built in 325ms
+✓ built in 326ms

@@ -118,7 +118,7 @@ export class Vehicle {
     const sAbs = Math.abs(clamp(inp.steer || 0, -1, 1)), sSg = Math.sign(inp.steer || 0);
     // the peak sits at 60% of an analog input's travel; a key reaches the peak at once and winds on the rest while it stays down
     if (inp.digital) { this.holdT = sAbs > 0.9 && sSg === this.holdSg ? (this.holdT || 0) + dt : sAbs > 0.9 ? 0 : Math.max(0, (this.holdT || 0) - dt * 4); if (sAbs > 0.9) this.holdSg = sSg; }
-    const lockGeo = inp.digital ? lerp(lockPk, lockFull, clamp((this.holdT - 0.25) / 0.45, 0, 1)) : lockFull;   // [lead] analog (phone, pad): straight proportional, input × all the rack gives at this speed
+    const lockGeo = inp.digital ? lerp(lockPk, lockFull, clamp(0.2 + (this.holdT - 0.12) / 0.33, 0, 1)) : lockFull;   // [lead] analog (phone, pad): straight proportional, input × all the rack gives at this speed
     const counter = sSg * this.beta > 0.05 ? clamp((Math.abs(this.beta) - 0.05) / 0.12, 0, 1) : 0;
     const lockRaw = lerp(Math.min(S.steerLock, lockGeo), S.steerLock, counter);
     const vFrontR = vl - this.r * this.lf;
@@ -128,7 +128,7 @@ export class Vehicle {
     const pkA = S.slipPeakA * 1.3 + 0.025, bigA = Math.max(pkA, Math.min(lockRaw, S.slipPeakA * (S.steerBig ?? 1.5) + 0.03));
     let off;                                                                              // wanted front angle off the direction of travel (rad, magnitude)
     if (inp.digital) {
-      off = aIn * lerp(pkA, bigA, clamp((this.holdT - 0.1) / 0.3, 0, 1));
+      off = aIn * lerp(pkA, bigA, clamp((this.holdT - 0.05) / 0.22, 0, 1));
     } else off = aIn < 0.6 ? pkA * Math.pow(aIn / 0.6, 1.4) : pkA + (aIn - 0.6) * 2.5 * (bigA - pkA);   // analog: fine near the center, the tires' peak at 60% of travel
     const wA = (inp.digital ? Math.min(1, a * 2.5) : Math.min(1, a * 1.6)) * clamp((speed - 3) / 6, 0, 1) * (u > 0 ? 1 : 0);
     const cGain = Math.min(1, a * 1.8);                                                   // hands off = wheels trail the travel direction from ~0.55 up

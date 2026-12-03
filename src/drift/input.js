@@ -6,7 +6,7 @@ export const isTouchDevice = () => ('ontouchstart' in window) || navigator.maxTo
 // ---- input shaping (pure functions: dev/driftrig.mjs drives the physics through the same code)
 // keyboard steering ramp: cur → toward key (-1 | 0 | 1)
 export function keyRamp(cur, key, dt) {
-  const rate = key === 0 ? 14 : (cur !== 0 && Math.sign(key) !== Math.sign(cur) ? 24 : 14);
+  const rate = key === 0 ? 16 : (cur !== 0 && Math.sign(key) !== Math.sign(cur) ? 28 : 18);
   return cur + clamp(key - cur, -rate * dt, rate * dt);
 }
 // gamepad stick: small dead zone, then a curve that keeps the center fine and still reaches full lock

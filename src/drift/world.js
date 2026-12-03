@@ -66,6 +66,7 @@ export async function buildDriftContent(level, progress) {
   if (backdrop) { level.root.add(backdrop); level.updaters.push((dt, t, cam) => { if (cam) backdrop.position.copy(cam.position); }); }
   if (A) { try { await dressRoadside(level, A, progress); } catch (e) { console.warn('[drift] roadside dressing failed', e); } }
   scatter.finalize();
+  if (A && level.softPosts.length) { try { await buildPosts(level, A); } catch (e) { console.warn('[drift] marker posts failed', e); } }
   level.trees = null;                                   // cars collide with barriers and level.solids, not with the scatter grid
 
   // ---- cones (knock-about)
@@ -95,15 +96,7 @@ export async function buildDriftContent(level, progress) {
 export function updateCones(level, dt, veh, onHit) {
   // [hd] flexible marker posts (level.softPosts): driven over, never snagged on. Each costs a little speed, more the faster
   // and the squarer the hit, and nudges the yaw a touch when clipped with a corner. level.onSoftHit(strength 0..1) is the sound hook.
-  if (level.softPosts && level.softPosts.length && veh.speed > 0.5) {
-    const sh = Math.sin(veh.h), ch = Math.cos(veh.h), S = veh.S, hl = S.length / 2 + 0.1, hw = S.width / 2 + 0.05, c0 = (veh.lf - veh.lr) / 2;
-    for (const q of level.softPosts) {
-      const dx = q.x - veh.x, dz = q.z - veh.z; if (dx > 4 || dx < -4 || dz > 4 || dz < -4) { q.t = 0; continue; }
-      const lf = dx * sh + dz * ch - c0, lr = dx * -ch + dz * sh, inside = Math.abs(lf) < hl && Math.abs(lr) < hw;
-      if (inside && !q.t) { q.t = 1; const k = Math.min(1, veh.speed / 40), loss = 0.012 + 0.03 * k; veh.vx *= 1 - loss; veh.vz *= 1 - loss; veh.r += (lr / hw) * -0.04 * k * Math.sign(lf || 1); level.onSoftHit && level.onSoftHit(0.3 + 0.7 * k); }
-      else if (!inside) q.t = 0;
-    }
-  }
+  if (level.softPosts && level.softPosts.length) updatePosts(level, dt, veh);
   const cones = level.cones; if (!cones) return;
   const road = level.road, c8 = updateCones._c || (updateCones._c = new Float32Array(8));
   veh.corners(c8);
@@ -127,7 +120,7 @@ export function updateCones(level, dt, veh, onHit) {
     c.mesh.position.set(c.x, c.y + (Math.abs(Math.sin(c.rx)) + Math.abs(Math.sin(c.rz))) * 0.12, c.z); c.mesh.rotation.set(c.rx, 0, c.rz);
   }
 }
-export function resetCones(level) { for (const c of level.cones || []) { c.hit = false; c.vx = c.vy = c.vz = c.wx = c.wz = c.rx = c.rz = 0; c.x = c.home[0]; c.y = c.y0 = c.home[1]; c.z = c.home[2]; c.mesh.position.set(c.x, c.y, c.z); c.mesh.rotation.set(0, 0, 0); } }
+export function resetCones(level) { resetPosts(level); for (const c of level.cones || []) { c.hit = false; c.vx = c.vy = c.vz = c.wx = c.wz = c.rx = c.rz = 0; c.x = c.home[0]; c.y = c.y0 = c.home[1]; c.z = c.home[2]; c.mesh.position.set(c.x, c.y, c.z); c.mesh.rotation.set(0, 0, 0); } }
 
 // posts ({x,z,r}) and boxes ({x,z,hx,hz,yaw}) against the car's outline: c8 = vehicle.corners()
 export function collideSolids(level, v, c8) {
@@ -158,5 +151,73 @@ export function collideSolids(level, v, c8) {
       const lx = k & 1 ? o.hx : -o.hx, lz = k & 2 ? o.hz : -o.hz;
       circle(o.x + lx * co + lz * so, o.z - lx * so + lz * co, 0.05);
     }
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// [lead] flexible marker posts (delineators): their own instanced meshes so each one can move. Driven over, a post
+// folds flat under the car in the direction of travel and springs back up with a wobble once the car has passed;
+// hit fast enough it pops off its base and tumbles away. Costs the car a fraction of a percent of speed, never snags.
+const _pm = new THREE.Matrix4(), _pq = new THREE.Quaternion(), _pq2 = new THREE.Quaternion(), _pp = new THREE.Vector3(), _pa = new THREE.Vector3(), _ps = new THREE.Vector3(1, 1, 1), _up = new THREE.Vector3(0, 1, 0);
+async function buildPosts(level, A) {
+  const byName = new Map();
+  for (const q of level.softPosts) { if (!byName.has(q.name)) byName.set(q.name, []); byName.get(q.name).push(q); }
+  level.postMeshes = []; level.postsLive = new Set();
+  for (const [name, list] of byName) {
+    const parts = await A.loadPropMeshes(name); if (!parts.length) continue;
+    const meshes = parts.map((p) => { const m = new THREE.InstancedMesh(p.geometry, p.material, list.length); m.castShadow = false; m.receiveShadow = true; m.frustumCulled = false; level.root.add(m); level.postMeshes.push(m); return m; });
+    list.forEach((q, i) => { q.i = i; q.meshes = meshes; q.th = 0; q.w = 0; q.ax = 1; q.az = 0; q.fly = null; q.down = false; postMatrix(q); });
+    for (const m of meshes) { m.instanceMatrix.needsUpdate = true; m.computeBoundingSphere(); }
+  }
+}
+function postMatrix(q) {
+  if (q.fly) { const f = q.fly; _pp.set(f.x, f.y, f.z); _pa.set(f.ax, 0, f.az).normalize(); _pq.setFromAxisAngle(_pa, f.ang); }
+  else { _pp.set(q.x, q.y, q.z); _pa.set(q.ax, 0, q.az); _pq.setFromAxisAngle(_pa, q.th); }
+  _pq2.setFromAxisAngle(_up, q.yaw); _pq.multiply(_pq2); _pm.compose(_pp, _pq, _ps);
+  for (const m of q.meshes) { m.setMatrixAt(q.i, _pm); m.instanceMatrix.needsUpdate = true; }
+}
+function resetPosts(level) {
+  for (const q of level.softPosts || []) { if (!q.meshes) continue; const moved = q.th || q.fly; q.th = q.w = 0; q.fly = null; q.down = false; q.t = 0; if (moved) postMatrix(q); }
+  level.postsLive && level.postsLive.clear();
+  for (const m of level.postMeshes || []) m.computeBoundingSphere();
+}
+function updatePosts(level, dt, veh) {
+  const live = level.postsLive || (level.postsLive = new Set());
+  const sh = Math.sin(veh.h), ch = Math.cos(veh.h), S = veh.S, hl = S.length / 2 + 0.1, hw = S.width / 2 + 0.05, c0 = (veh.lf - veh.lr) / 2, sp = veh.speed;
+  for (const q of level.softPosts) {
+    if (q.fly) continue;
+    const dx = q.x - veh.x, dz = q.z - veh.z; if (dx > 5 || dx < -5 || dz > 5 || dz < -5) { q.t = 0; continue; }
+    const lf = dx * sh + dz * ch - c0, lr = dx * -ch + dz * sh, inside = Math.abs(lf) < hl && Math.abs(lr) < hw && sp > 0.4;
+    if (inside && !q.t) {
+      q.t = 1; const k = Math.min(1, sp / 40);
+      // a plastic post weighs ~1 kg against a ~1300 kg car: a few tenths of a percent of speed, a hair of yaw on a corner clip
+      const loss = 0.002 + 0.008 * k; veh.vx *= 1 - loss; veh.vz *= 1 - loss; veh.r += (lr / hw) * -0.012 * k * Math.sign(lf || 1);
+      const vl = Math.hypot(veh.vx, veh.vz) || 1, tx = veh.vx / vl, tz = veh.vz / vl;
+      q.ax = tz; q.az = -tx;                                                   // bend axis across the car's travel: the top folds the way the car is going
+      if (sp > 24 && Math.random() < (sp - 24) / 14) {                          // ~85+ km/h: pops off its base and flies
+        q.fly = { x: q.x, y: q.y, z: q.z, vx: veh.vx * (0.75 + Math.random() * 0.3) + (Math.random() - 0.5) * 3, vy: 2.5 + Math.random() * 2.5 + sp * 0.05, vz: veh.vz * (0.75 + Math.random() * 0.3) + (Math.random() - 0.5) * 3, ax: tz + (Math.random() - 0.5), az: -tx + (Math.random() - 0.5), ang: 0, aw: 9 + Math.random() * 9, rest: false };
+        level.onSoftHit && level.onSoftHit(1, true);
+      } else level.onSoftHit && level.onSoftHit(0.3 + 0.7 * k, false);
+      live.add(q);
+    } else if (!inside && q.t) q.t = 0;
+    q.down = inside;
+  }
+  for (const q of live) {
+    if (q.fly) {
+      const f = q.fly;
+      if (!f.rest) {
+        f.vy -= 9.81 * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.z += f.vz * dt; f.ang += f.aw * dt;
+        const g = level.road ? level.road.surface(f.x, f.z, veh.hintS).y : q.y;
+        if (f.y < g + 0.05) {                                                    // bounce, skid, then lie on its side
+          f.y = g + 0.05; f.vy = Math.abs(f.vy) * 0.25; f.vx *= 0.55; f.vz *= 0.55; f.aw *= 0.5;
+          if (Math.hypot(f.vx, f.vz) < 0.6 && f.vy < 0.6) { f.rest = true; f.ang = Math.PI / 2; f.y = g + 0.05; }
+        }
+      } else live.delete(q);
+      postMatrix(q); continue;
+    }
+    if (q.down) { q.th += (1.45 - q.th) * Math.min(1, dt * 28); q.w = 0; }      // pressed flat under the car
+    else { q.w += (-95 * q.th - 6.5 * q.w) * dt; q.th += q.w * dt; }           // springs back past upright and settles
+    if (!q.down && Math.abs(q.th) < 0.003 && Math.abs(q.w) < 0.03) { q.th = 0; q.w = 0; live.delete(q); }
+    postMatrix(q);
   }
 }

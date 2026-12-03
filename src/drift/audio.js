@@ -315,10 +315,16 @@ const CAR_SMP = {
   sturm: { bands: [['rs_2200', 800], ['v6_low', 2300], ['rs_4750', 4800, 0.75], ['rs_6250', 6250], ['rs_7200', 7400], ['rs_8750', 8750]], eq: [0, 2, 2], gain: 1.05, pop: [0.4, 0.1, 0.4, 0, 1.15] },
   lama: { bands: [['v12_idle', 900], ['v12_mid', 2600], ['v12_high', 4300], ['v10_high', 6700]], eq: [1, 1, -2], gain: 1.26, pop: [0.2, 0, 0.15, 0, 0.9] },
   tempesta: { bands: [['v12_idle', 950], ['v12_mid', 2800], ['v12_high', 4700], ['v10_high', 7700]], eq: [0, 2, 3], gain: 1.08, pop: [0.6, 0.35, 0.6, 0.3, 1] },
+  // [lead] the five drift cars: built from the same recordings, set apart by band choice, tone and pops
+  missile: { bands: [['n_2750', 1000], ['i4_low', 2400], ['i4_mid', 4500], ['i4_high', 6300]], eq: [2, 1, 2], gain: 1.02, pop: [1, 0.75, 0.7, 0.45, 1.05] },          // turbo four: chatty overrun, sharp upshift bangs
+  spindle: { bands: [['v6_idle', 900], ['i4_low', 2700], ['i4_mid', 5000], ['v10_high', 8200]], eq: [-1, 3, 4], gain: 0.96, pop: [1, 0.85, 0.8, 0.6, 1.15] },        // rotary: buzzy, high revving, pops on everything
+  ronin: { bands: [['v6_idle', 800], ['v6_low', 2300], ['rs_4750', 4900, 0.75], ['rs_6250', 6400], ['rs_7200', 7600]], eq: [2, 1, 0], gain: 1.05, pop: [0.8, 0.55, 0.6, 0.35, 0.95] },   // straight six, twin turbo
+  kaiju: { bands: [['v6_idle', 750], ['v6_low', 2200], ['rs_4750', 4700, 0.72], ['rs_6250', 6100]], eq: [3, 1, -1], gain: 1.08, pop: [0.75, 0.5, 0.55, 0.45, 0.9] },     // big single-turbo six: deeper
+  rival: { bands: [['v8_idle', 850], ['v8_low', 1900], ['v8_mid', 3300], ['v8_high', 5600], ['v10_high', 7700]], eq: [1, 2, 3], gain: 1.0, pop: [0.8, 0.45, 0.6, 0.4, 1] },        // race V8, revs high
 };
 const POP0 = [0.6, 0.2, 0.4, 0.1, 1];
 const smpDef = (car) => CAR_SMP[car.id] || (car.engine === 'i4' || car.engine === 'i3' ? CAR_SMP.kite : car.engine === 'v8' ? CAR_SMP.brawler
-  : car.engine === 'v12' || car.engine === 'v10' ? CAR_SMP.tempesta : car.engine === 'flat6' || car.engine === 'v6' || car.engine === 'i6' ? CAR_SMP.sturm : null);
+  : car.engine === 'v12' || car.engine === 'v10' ? CAR_SMP.tempesta : car.engine === 'flat6' || car.engine === 'v6' ? CAR_SMP.sturm : car.engine === 'i6' ? CAR_SMP.ronin : car.engine === 'rotary' ? CAR_SMP.spindle : null);
 // ambience beds: [file, gain, playback rate, low-pass Hz (0 = none)]
 const BED_REC = { rain: ['bed_rain_01', 0.080, 1, 0], port: ['bed_port_02', 0.072, 1, 0], city: ['bed_downtown_01', 0.048, 1, 1400], wind: ['bed_wind_coast_01', 0.056, 1, 0],
   breeze: ['bed_wind_coast_01', 0.032, 0.9, 2500], gale: ['bed_wind_coast_01', 0.120, 1.15, 0], drywind: ['bed_wind_coast_01', 0.064, 0.8, 1600], river: ['fountain_01', 0.112, 1, 0],
