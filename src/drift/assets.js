@@ -161,6 +161,8 @@ export const PROPS = [
   /*PROPS-BEGIN*/
   {"name": "cone", "size": [0.39, 0.71, 0.39], "tris": 752, "tags": ["lot", "track"], "kb": 187, "credit": "Traffic Cone Set 1 - Southline Models library (source/licence not recorded: check before shipping)"},
   {"name": "cone_tall", "size": [0.47, 0.94, 0.47], "tris": 752, "tags": ["lot", "track"], "kb": 187, "credit": "Traffic Cone Set 1 - Southline Models library (source/licence not recorded: check before shipping)"},
+  {"name": "cone_plain", "size": [0.43, 0.74, 0.43], "tris": 510, "tags": ["lot", "track"], "kb": 179, "credit": "Traffic Cone Set 1 - Southline Models library"},
+  {"name": "cone_small", "size": [0.32, 0.49, 0.32], "tris": 510, "tags": ["lot", "track"], "kb": 179, "credit": "Traffic Cone Set 1 - Southline Models library"},
   {"name": "delineator", "size": [0.36, 1.1, 0.34], "tris": 434, "tags": ["lot", "track"], "kb": 179, "credit": "Traffic Cone Set 1 - Southline Models library (source/licence not recorded: check before shipping)"},
   {"name": "channelizer", "size": [0.57, 1.15, 0.38], "tris": 236, "tags": ["lot", "track"], "kb": 175, "credit": "Traffic Cone Set 1 - Southline Models library (source/licence not recorded: check before shipping)"},
   {"name": "jersey_barrier", "size": [1.81, 0.85, 0.52], "tris": 1400, "tags": ["lot", "redrock", "barrier"], "kb": 135, "credit": "Barrier 2 (concrete-barriers.zip, Sketchfab) - Southline Models library (user-verified free for any use, Sketchfab download)"},

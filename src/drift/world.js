@@ -70,14 +70,20 @@ export async function buildDriftContent(level, progress) {
   level.trees = null;                                   // cars collide with barriers and level.solids, not with the scatter grid
 
   // ---- cones (knock-about)
-  const coneSrc = (A && (await A.loadProp('cone').catch(() => null))) || null;
+  const rng = new RNG(def.id.length * 97 + 5);
+  // [lead] which cones a map uses (a mix, picked per cone), and only these maps get cones at all
+  const CONE_SET = { lot: ['cone', 'cone_small', 'cone_tall', 'cone_plain'], valley: ['cone', 'cone_plain'], redrock: ['cone_tall', 'cone_plain'], harbor: ['cone_plain', 'cone_small', 'cone_tall'] };
+  const coneKinds = CONE_SET[def.id] || [];
+  const coneSrcs = A && coneKinds.length ? (await Promise.all(coneKinds.map((n) => A.loadProp(n).catch(() => null)))).filter(Boolean) : [];
+  let coneK = 0;
   const addCone = (s, t) => {
-    const p = road.pose(s, t), m = coneSrc ? coneSrc.scene.clone() : coneMesh();
+    const src = coneSrcs.length ? coneSrcs[(coneK++ * 7 + Math.floor(rng.next() * 3)) % coneSrcs.length] : null;
+    const p = road.pose(s, t), m = src ? src.scene.clone() : coneMesh(); m.rotation.y = rng.next() * 6.283;
     const y = road.surface(p.x, p.z, s).y;
     m.position.set(p.x, y, p.z); level.root.add(m);
     level.cones.push({ mesh: m, x: p.x, z: p.z, y, y0: y, vx: 0, vy: 0, vz: 0, rx: 0, rz: 0, wx: 0, wz: 0, hit: false, home: [p.x, y, p.z] });
   };
-  const s0 = track.s0, rng = new RNG(def.id.length * 97 + 5);
+  const s0 = track.s0;
   const lotCones = def.id === 'lot' ? await import('./dress_lot.js').then((m) => m.LOT_CONES, () => null) : null;   // [lot] practice layout: [s, t] list
   if (lotCones && lotCones.length) { for (const [s, t] of lotCones) addCone(s, t); }                                   // [lot]
   else if (def.id === 'lot') {
@@ -85,8 +91,8 @@ export async function buildDriftContent(level, progress) {
     for (let s = 45; s < track.s1 - 20; s += 90) if (s > s0 + 10) addCone(s, 0);
     for (let k = 0; k < 9; k++) addCone(s0 + 60 + k * 22, -52);
     for (let k = 0; k < 7; k++) { addCone(s0 + 80 + k * 44, 44 + (k % 2 ? 9 : -9)); addCone(s0 + 80 + k * 44, 44 + (k % 2 ? 9 : -9) + 7); }
-  } else {
-    // apex cones on the inside of each corner
+  } else if (coneKinds.length) {
+    // apex cones on the inside of each corner (only maps listed in CONE_SET)
     for (const c of road.corners) { const side = c.dir === 'L' ? -1 : 1, i = c.apex; addCone(i * track.ds, side * (road.rw[i] - 0.35)); }
   }
   progress(0.9, 'Warming tires');

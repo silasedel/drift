@@ -18,6 +18,8 @@ SPECS = [
  # --- lot / track furniture
  dict(name='cone', src=CS, keep=r'^Traffic_Cone_2_2\.002$', height=0.71, tris=752, maxtex=512, texmat=CT, emit={'.': [0, 0, 0, 0]}, tags=['lot', 'track'], credit='Traffic Cone Set 1 - ' + UNK),
  dict(name='cone_tall', src=CS, keep=r'^Traffic_Cone_3_2\.001$', height=0.94, tris=752, maxtex=512, texmat=CT, emit={'.': [0, 0, 0, 0]}, tags=['lot', 'track'], credit='Traffic Cone Set 1 - ' + UNK),
+ dict(name='cone_small', src=CS, keep=r'^Traffic_Cone_1_1\.001$', height=0.49, tris=752, maxtex=512, texmat=CT, emit={'.': [0, 0, 0, 0]}, tags=['lot', 'track'], credit='Traffic Cone Set 1 - ' + UNK),
+ dict(name='cone_plain', src=CS, keep=r'^Traffic_Cone_2_1\.001$', height=0.74, tris=752, maxtex=512, texmat=CT, emit={'.': [0, 0, 0, 0]}, tags=['lot', 'track'], credit='Traffic Cone Set 1 - ' + UNK),
  dict(name='delineator', src=CS, keep=r'^Bollard_1\.001$', height=1.1, tris=434, maxtex=512, texmat=CT, emit={'.': [0, 0, 0, 0]}, tags=['lot', 'track'], credit='Traffic Cone Set 1 - ' + UNK),
  dict(name='channelizer', src=CS, keep=r'^Vertical_Panel_1\.001$', height=1.15, tris=400, maxtex=512, texmat=CT, emit={'.': [0, 0, 0, 0]}, tags=['lot', 'track'], credit='Traffic Cone Set 1 - ' + UNK),
  dict(name='jersey_barrier', src=M + "Barriers/Barrier 2 - Twelve Jersey Concrete Road Barriers/Barrier 2.blend", keep=r'^Cube\.016$', height=0.85, tris=1400, maxtex=1024, texmat={'.': {'metal_v': 0.0, 'rough_v': 0.85}}, tags=['lot', 'redrock', 'barrier'], credit='Barrier 2 (concrete-barriers.zip, Sketchfab) - ' + UV),
