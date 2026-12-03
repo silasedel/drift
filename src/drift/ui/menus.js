@@ -1,0 +1,978 @@
+// DRIFT WORLD — menus: title → main → garage (car select over the 3D showroom) → map select → (touch: steering
+// preflight) → start; pause; results; settings; controls; phone pairing; credits; loading screen.
+// Plain DOM. Keyboard / gamepad / touch all drive the same "[data-nav]" focus model (onKey / move / activate).
+// Everything lives inside the uiRoot passed in (nothing is appended to <body>).
+import './style.css';
+import QRCode from 'qrcode';
+import { h, esc, num, clamp, ICON, ART_BASE, art, artImg, artBg } from './pedals.js';
+import { store } from './store.js';
+import { fmtTime } from './hud.js';
+
+const DIRS = { ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1], ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0] };
+const TIERS = ['bronze', 'silver', 'gold'];
+const DIFFS = ['PRACTICE', 'EASY', 'MEDIUM', 'HARD', 'EXTREME'];
+// what each difficulty means, in one line (map select)
+const DIFF_TEXT = {
+  PRACTICE: 'Open pad, nothing to hit, two minutes on the clock. Learn the handbrake here.',
+  EASY: 'Wide road and long sweepers with room to recover. Hold one slide through each corner.',
+  MEDIUM: 'Real hairpins and elevation. Link the corners or the chain runs out between them.',
+  HARD: 'Tight, blind and lined with concrete. A wall tap scores, a crash ends the chain.',
+  EXTREME: 'Steel on both sides and no runoff. One mistake and the whole chain is gone.',
+};
+const STAT_ROWS = [['speed', 'SPEED'], ['accel', 'ACCELERATION'], ['control', 'CONTROL'], ['drift', 'DRIFT'], ['braking', 'BRAKING']];
+const TIPS = [
+  'Flick the handbrake on turn-in, then catch the slide with throttle and opposite lock.',
+  'Angle scores, speed multiplies. A slow slide is worth less than a fast one.',
+  'Link corners without straightening up to keep the chain — and the multiplier — alive.',
+  'A wall tap costs you the chain. Bank it before the tight stuff if you are unsure.',
+  'Brush the clipping points on the inside of a corner for a bonus.',
+  'Too much angle and you spin. Ease off the throttle to pull the nose back.',
+  'Manual gearbox: hold a low gear through a corner to keep the rear tires lit.',
+  'Your phone can be the controller: tilt it like a wheel, with pedals and a handbrake under your thumbs.',
+];
+// decorative corner glyph per map (not the real layout)
+const SQUIGGLE = {
+  lot: 'M22 44c0-16 22-16 22 0s22 16 22 0-22-16-22 0-22 16-22 0',
+  valley: 'M8 46c14 0 14-24 28-24s12 22 26 22 10-18 18-18',
+  heights: 'M8 50l14-22 10 12 12-26 12 22 10-10 12 22',
+  redrock: 'M10 48h44c10 0 10-12 0-12H34c-10 0-10-12 0-12h44',
+  ring: 'M12 30a32 14 0 1 0 64 0a32 14 0 1 0-64 0M30 30a14 6 0 1 0 28 0a14 6 0 1 0-28 0',
+};
+const stars = (n, cls = '') => `<span class="fm-stars ${cls}">${[0, 1, 2].map((i) => `<i class="${i < n ? 'on' : ''}">${ICON.star}</i>`).join('')}</span>`;
+const cssHex = (p) => (typeof p === 'number' ? '#' + p.toString(16).padStart(6, '0') : String(p || '#888'));
+const sameHex = (a, b) => a !== undefined && a !== null && b !== undefined && b !== null && cssHex(a).toLowerCase() === cssHex(b).toLowerCase();
+const fix = (v, d = 1) => (Number.isFinite(Number(v)) ? Number(v).toFixed(d) : '–');
+
+export class Menus {
+  constructor(root, game) {
+    this.root = root; this.game = game;
+    this.layer = h('div', 'fm-layer', root);
+    this.rotateHint = h('div', 'fm-rotate', root, `<div class="ph"></div><div>ROTATE TO LANDSCAPE</div>`);
+    this.loadingEl = null;
+    this.stack = [];
+    this.view = null; this.focusEl = null; this.refreshConnect = null; this.titleGo = null; this.pageKey = null;
+    this._showroom = false; this._tip = 0;
+    window.addEventListener('keydown', (e) => this.onKey(e));
+    this.layer.addEventListener('pointerover', (e) => {
+      if (e.pointerType !== 'mouse') return;
+      const t = e.target.closest && e.target.closest('[data-nav]');
+      if (t && t !== this.focusEl && this.scope().contains(t)) this.setFocus(t, false, true);
+    });
+    this._padTimer = setInterval(() => this.pollPad(), 110);
+    // btn.png = a pill plate: used as a 3-slice (round caps kept, middle stretched) behind the big menu buttons
+    art('btn.png').then((url) => {
+      if (!url) return;
+      const img = new Image();
+      img.onload = () => {
+        if (!(img.naturalHeight > 1)) return;
+        this.root.style.setProperty('--btn-plate', `url("${url}")`);
+        this.root.style.setProperty('--btn-cap', String(Math.round(Math.min(img.naturalHeight / 2, img.naturalWidth / 2 - 1))));
+        this.root.classList.add('has-btn');
+      };
+      img.src = url;
+    });
+    art('icon.png').then((url) => {
+      if (!url) return;
+      for (const rel of ['icon', 'apple-touch-icon']) { let l = document.head.querySelector(`link[rel="${rel}"]`); if (!l) { l = document.createElement('link'); l.rel = rel; document.head.appendChild(l); } l.href = url; }
+    });
+    try { if (game.hud && game.hud.setGame) game.hud.setGame(game); } catch (e) { /* HUD without minimap / lesson */ }
+    const R = game.remote;
+    if (R && R.on) { try { R.on(() => { if (this.refreshConnect) this.refreshConnect(); if (this.refreshMain) this.refreshMain(); }); } catch (e) { /* no events */ } }
+  }
+  get g() { return this.game; }
+  get S() { return this.game.settings || (this.game.save && this.game.save.settings) || {}; }
+  sfx(n) { try { this.g.audio && this.g.audio.play && this.g.audio.play(n); } catch (e) { /* audio not ready */ } }
+  cars() { try { return this.g.cars() || []; } catch (e) { console.warn(e); return []; } }
+  maps() { try { return this.g.maps() || []; } catch (e) { console.warn(e); return []; } }
+  car() { const cs = this.cars(); return cs.find((c) => c.id === (this.g.save && this.g.save.car)) || cs[0] || null; }
+  map(id = this.g.save && this.g.save.map) { const ms = this.maps(); return ms.find((m) => m.id === id) || null; }
+  mph() { return this.S.units === 'mph'; }
+  speed(kmh) { return this.mph() ? [Math.round((kmh || 0) * 0.621371), 'MPH'] : [Math.round(kmh || 0), 'KM/H']; }
+  dist(km) { return this.mph() ? [fix((km || 0) * 0.621371, 1), 'MI'] : [fix(km || 0, 1), 'KM']; }
+  persist() { try { this.g.saveSoon && this.g.saveSoon(); } catch (e) { console.warn(e); } }
+  setShowroom(on) { on = !!on; if (on === this._showroom) return; this._showroom = on; try { this.g.showroom && this.g.showroom(on); } catch (e) { console.warn(e); } }
+
+  // ---------------------------------------------------------------- view stack
+  hideAll() {
+    this.layer.innerHTML = ''; this.stack = []; this.refreshConnect = null; this.refreshMain = null; this.pageKey = null; this.pageAlt = null; this.photoOff = null;
+    this.focusEl = null; this.view = null;
+    this.root.querySelectorAll('.fm-modal').forEach((m) => m.remove());
+    if (this.titleGo) { window.removeEventListener('keydown', this.titleGo); this.titleGo = null; }
+    this.setShowroom(false);
+  }
+  push(fn) {
+    const top = this.stack[this.stack.length - 1];
+    if (top) top.focus = this.navItems().indexOf(this.focusEl);
+    this.stack.push({ fn, focus: -1 });
+    this.render();
+  }
+  back() {
+    if (this.stack.length < 2) return;
+    this.sfx('uiBack');
+    this.stack.pop();
+    this.render();
+  }
+  render() {
+    const top = this.stack[this.stack.length - 1];
+    this.layer.innerHTML = ''; this.focusEl = null; this.refreshConnect = null; this.refreshMain = null; this.pageKey = null; this.pageAlt = null; this.photoOff = null;
+    if (!top) { this.setShowroom(false); return; }
+    top.fn();
+    this.setShowroom(this.view === 'garage');
+    if (top.focus >= 0) { const it = this.navItems()[top.focus]; if (it) { this.setFocus(it, true); return; } }
+    this.focusAuto();
+  }
+
+  // ---------------------------------------------------------------- focus / navigation
+  scope() { const ms = this.root.querySelectorAll('.fm-modal'); return ms.length ? ms[ms.length - 1] : this.layer; }
+  isOpen() { return this.layer.childElementCount > 0 || !!this.root.querySelector('.fm-modal'); }
+  navItems() { return [...this.scope().querySelectorAll('[data-nav]')].filter((e) => !e.disabled && e.getClientRects().length > 0); }
+  focusAuto(scope = this.scope()) {
+    const el = scope.querySelector('[data-autofocus]') || scope.querySelector('[data-nav]');
+    if (el) this.setFocus(el, true);
+  }
+  setFocus(el, scroll = true, sound = false) {
+    if (this.focusEl === el) return;
+    if (this.focusEl) { this.focusEl.classList.remove('focus'); const r = this.focusEl.closest('.st-row'); if (r) r.classList.remove('focus-in'); }
+    this.focusEl = el;
+    if (!el) return;
+    el.classList.add('focus');
+    const row = el.closest('.st-row'); if (row) row.classList.add('focus-in');
+    if (scroll && el.scrollIntoView) { try { el.scrollIntoView({ block: 'nearest', inline: el.classList.contains('mp-card') ? 'center' : 'nearest' }); } catch (e) { /* old browsers */ } }
+    if (sound) this.sfx('ui');
+    if (el._onFocus) el._onFocus();
+  }
+  move(dx, dy) {
+    if (this.pageKey && !this.root.querySelector('.fm-modal') && this.pageKey(dx, dy)) return;
+    const items = this.navItems();
+    if (!items.length) return;
+    const cur = this.focusEl;
+    if (!cur || !items.includes(cur)) { this.setFocus(items[0], true, true); return; }
+    if (cur.type === 'range' && dx) { this.nudge(cur, dx); return; }
+    const r = cur.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    // settings rows: up / down always steps one row, landing on the control nearest in x
+    const row = dy && cur.closest('.st-row');
+    if (row) {
+      const rows = [...this.scope().querySelectorAll('.st-row')].filter((x) => x.querySelector('[data-nav]'));
+      const next = rows[rows.indexOf(row) + dy];
+      if (next) {
+        let pick = null, pd = Infinity;
+        for (const it of next.querySelectorAll('[data-nav]')) { const q = it.getBoundingClientRect(); const d = Math.abs(q.left + q.width / 2 - cx); if (d < pd && !it.disabled) { pd = d; pick = it; } }
+        if (pick) { this.setFocus(pick, true, true); return; }
+      }
+    }
+    let best = null, bs = Infinity;
+    for (const it of items) {
+      if (it === cur) continue;
+      const q = it.getBoundingClientRect();
+      const along = dx ? (dx > 0 ? q.left - r.right : r.left - q.right) : (dy > 0 ? q.top - r.bottom : r.top - q.bottom);
+      const cAlong = dx ? (q.left + q.width / 2 - cx) * dx : (q.top + q.height / 2 - cy) * dy;
+      if (cAlong < 3 || along < -Math.min(dx ? r.width : r.height, dx ? q.width : q.height) * 0.6) continue;
+      const ov = dx ? Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top) : Math.min(r.right, q.right) - Math.max(r.left, q.left);
+      if (dx && ov < -12) continue;   // sideways moves stay in the same row; up / down may jump anywhere
+      const across = ov > 0 ? 0 : (dx ? Math.abs(q.top + q.height / 2 - cy) : Math.abs(q.left + q.width / 2 - cx));
+      const score = Math.max(0, along) + across * 3 + cAlong * 0.02;
+      if (score < bs) { bs = score; best = it; }
+    }
+    if (best) this.setFocus(best, true, true);
+  }
+  nudge(input, dir) {
+    const step = parseFloat(input.step) || 1, min = parseFloat(input.min), max = parseFloat(input.max);
+    const big = Math.max(step, (max - min) / 20);
+    const v = Math.min(max, Math.max(min, parseFloat(input.value) + dir * big));
+    input.value = Math.round(v / step) * step;
+    input.dispatchEvent(new Event('input')); input.dispatchEvent(new Event('change'));
+  }
+  activate() { const el = this.focusEl; if (el && el.isConnected && el.type !== 'range') el.click(); }
+  cancel() {
+    const ms = this.root.querySelectorAll('.fm-modal');
+    if (ms.length) { const m = ms[ms.length - 1]; this.sfx('uiBack'); if (m._cancel) m._cancel(); else this.closeModal(m); return true; }
+    if (this.photoOff) { this.photoOff(); return true; }
+    if (this.stack.length > 1) { this.back(); return true; }
+    if (this.view === 'pause' && this.g.state === 'paused') { this.resumeSoon(); return true; }
+    return false;
+  }
+  // Esc / P is also the game's pause key: resume one frame later so the same key press is not read as "pause" again
+  resumeSoon() {
+    if (this._resuming) return; this._resuming = true;
+    const go = () => { if (!this._resuming) return; this._resuming = false; if (this.g.state === 'paused') this.g.resume(); };
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(go);
+    setTimeout(go, 120);
+  }
+  onKey(e) {
+    const k = e.code, ae = document.activeElement;
+    const typing = ae && ae.tagName === 'INPUT' && ae.type !== 'range';
+    if (k === 'Escape' || ((k === 'KeyP' || k === 'Backspace') && !typing)) { if (this.isOpen() && this.view !== 'title' && this.cancel()) { e.preventDefault(); e.stopImmediatePropagation(); } return; }
+    if (!this.isOpen() || this.view === 'title' || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (typing) { if (k === 'Enter') { const p = this.scope().querySelector('.fm-b.primary'); if (p) p.click(); } return; }
+    if (ae && ae !== document.body && ae.blur && this.root.contains(ae)) ae.blur();   // we drive focus ourselves
+    const d = DIRS[k];
+    if (d) { e.preventDefault(); this.move(d[0], d[1]); return; }
+    if (this.photoOff) { e.preventDefault(); this.photoOff(); return; }     // photo mode: any key brings the interface back
+    if (k === 'KeyH' && this.pageAlt) { this.pageAlt(); return; }
+    if (k === 'KeyQ' || k === 'BracketLeft') { if (this.pageKey) this.pageKey(-1, 0, true); return; }
+    if (k === 'KeyE' || k === 'BracketRight') { if (this.pageKey) this.pageKey(1, 0, true); return; }
+    if (k === 'Tab') { e.preventDefault(); const it = this.navItems(); if (it.length) this.setFocus(it[(it.indexOf(this.focusEl) + (e.shiftKey ? -1 : 1) + it.length) % it.length], true, true); return; }
+    if (k === 'Enter' || k === 'NumpadEnter' || k === 'Space') { e.preventDefault(); if (!e.repeat) this.activate(); }
+  }
+  pollPad() {
+    if (!this.isOpen() || !navigator.getGamepads) { this._pad = null; return; }
+    let p = null; for (const x of navigator.getGamepads()) if (x && x.connected) { p = x; break; }
+    if (!p) { this._pad = null; return; }
+    const b = (i) => !!(p.buttons[i] && p.buttons[i].pressed);
+    const ax = p.axes[0] || 0, ay = p.axes[1] || 0;
+    const st = { u: b(12) || ay < -0.6, d: b(13) || ay > 0.6, l: b(14) || ax < -0.6, r: b(15) || ax > 0.6, a: b(0), bk: b(1), lb: b(4), rb: b(5), y: b(3) };
+    const prev = this._pad || st, now = performance.now();   // first poll: treat held buttons as already handled
+    this._pad = st;
+    if (this.titleGo) { if ((st.a && !prev.a) || b(9)) this.titleGo(); return; }
+    for (const [key, dx, dy] of [['u', 0, -1], ['d', 0, 1], ['l', -1, 0], ['r', 1, 0]]) {
+      if (st[key] && (!prev[key] || now > this._padRep)) { this._padRep = now + (prev[key] ? 150 : 400); this.move(dx, dy); }
+    }
+    if (this.pageKey && st.lb && !prev.lb) this.pageKey(-1, 0, true);
+    if (this.pageKey && st.rb && !prev.rb) this.pageKey(1, 0, true);
+    if (this.photoOff) { if ((st.a && !prev.a) || (st.bk && !prev.bk) || (st.y && !prev.y)) this.photoOff(); return; }
+    if (this.pageAlt && st.y && !prev.y) this.pageAlt();
+    if (st.a && !prev.a) this.activate();
+    if (st.bk && !prev.bk) this.cancel();
+  }
+
+  // ---------------------------------------------------------------- building blocks
+  logo(parent, cls = '') {
+    const el = h('div', 'fm-logo ' + cls, parent, `<span class="w"><span class="a">DRIFT</span><span class="b">WORLD</span></span><i class="sl"></i>`);
+    artImg(el, 'logo.png', 'fm-logo-img');
+    return el;
+  }
+  btn(parent, label, sub, fn, cls = '') {
+    const b = h('button', 'fm-btn ' + cls, parent, `<span class="lbl">${label}</span><span class="sub">${sub || ''}</span>`);
+    b.dataset.nav = '';
+    b.onclick = (e) => { e.stopPropagation(); try { this.g.audio && this.g.audio.init && this.g.audio.init(); } catch (err) { /* later */ } this.sfx('uiSelect'); fn(b); };
+    return b;
+  }
+  /** compact button (page heads, modals, results actions) */
+  b(parent, label, fn, cls = '') {
+    const b = h('button', 'fm-b ' + cls, parent, `<span>${label}</span>`);
+    b.dataset.nav = '';
+    b.onclick = (e) => { e.stopPropagation(); this.sfx('uiSelect'); fn(b, e); };
+    return b;
+  }
+  modal(html) {
+    const m = h('div', 'fm-modal', this.root, `<div class="fm-panel">${html}</div>`);
+    m._prev = this.focusEl;
+    m.querySelectorAll('button').forEach((b) => { b.dataset.nav = ''; });
+    this.focusEl && this.focusEl.classList.remove('focus'); this.focusEl = null;
+    const first = m.querySelector('.fm-b.primary') || m.querySelector('[data-nav]');
+    if (first) this.setFocus(first, false);
+    return m;
+  }
+  closeModal(m) {
+    m.remove();
+    this.focusEl = null;
+    if (m._prev && m._prev.isConnected) this.setFocus(m._prev, false); else this.focusAuto();
+  }
+  toastModal(text) {
+    const m = this.modal(`<p>${text}</p><div class="fm-actions"><button class="fm-b primary"><span>OK</span></button></div>`);
+    m.querySelector('button').onclick = () => this.closeModal(m);
+    return m;
+  }
+  confirm(title, text, yes, yesLabel = 'CONFIRM') {
+    const m = this.modal(`<h3>${title}</h3><p>${text}</p><div class="fm-actions"><button class="fm-b primary"><span>${yesLabel}</span></button><button class="fm-b"><span>CANCEL</span></button></div>`);
+    const [a, b] = m.querySelectorAll('button');
+    a.onclick = () => { this.closeModal(m); yes(); };
+    b.onclick = () => { this.sfx('uiBack'); this.closeModal(m); };
+  }
+  pageShell(title, { clear = false, foot = false, sub = '' } = {}) {
+    this.layer.innerHTML = '';
+    const p = h('div', 'fm-page' + (clear ? ' clear' : ''), this.layer);
+    const head = h('div', 'fm-head', p, `<button class="fm-b back"><span>${ICON.left}BACK</span></button><h2>${title}</h2><div class="fm-hsub">${sub}</div><div class="fm-spacer"></div>`);
+    const bk = head.querySelector('button'); bk.dataset.nav = ''; bk.onclick = (e) => { e.stopPropagation(); this.back(); };
+    const body = h('div', 'fm-body', p);
+    const footEl = foot ? h('div', 'fm-foot', p) : null;
+    return { p, head, body, foot: footEl };
+  }
+  keyhint(parent, pairs) {
+    return h('div', 'fm-keys', parent, pairs.map(([k, l]) => `<span>${k.split(' ').map((x) => `<b>${x}</b>`).join('')}${l}</span>`).join(''));
+  }
+
+  // ---------------------------------------------------------------- loading
+  loading(on, msg = '', tip = '', progress) {
+    if (on) {
+      let el = this.loadingEl;
+      const m = this.map();
+      const mapId = m ? m.id : '';
+      if (!el) {
+        el = this.loadingEl = h('div', 'fm-loading', this.root, `<div class="ld-art"></div><div class="ld-shade"></div>
+          <div class="ld-top"></div>
+          <div class="ld-box"><div class="ld-diff"></div><div class="ld-name"></div><div class="ld-sub"></div>
+            <div class="ld-row"><span class="ld-msg"></span><b class="ld-pct"></b></div><div class="ld-bar ind"><i></i></div>
+            <div class="ld-tip"><b>TIP</b><span></span></div></div>`);
+        this.logo(el.querySelector('.ld-top'), 'small');
+        const q = (s) => el.querySelector(s);
+        el._art = q('.ld-art'); el._msg = q('.ld-msg'); el._bar = q('.ld-bar'); el._fill = q('.ld-bar i'); el._pct = q('.ld-pct'); el._tip = q('.ld-tip span');
+        el._name = q('.ld-name'); el._sub = q('.ld-sub'); el._diff = q('.ld-diff');
+        el._m = null; el._t = null; el._p = undefined; el._map = null;
+        this._tip = (this._tip + 1) % TIPS.length;
+      }
+      if (mapId !== el._map) {
+        el._map = mapId;
+        el._art.className = 'ld-art art-' + (mapId || 'none'); el._art.style.backgroundImage = '';
+        if (mapId) artBg(el._art, `load_${mapId}.jpg`);
+        el._name.textContent = m ? m.name : 'DRIFT WORLD'; el._sub.textContent = m ? m.sub || '' : '';
+        el._diff.textContent = m ? m.difficulty || '' : ''; el._diff.className = 'ld-diff fm-diff d-' + String(m ? m.difficulty : '').toLowerCase();
+      }
+      msg = String(msg || 'LOADING').toUpperCase();
+      if (msg !== el._m) { el._m = msg; el._msg.textContent = msg; }
+      tip = tip || TIPS[this._tip];
+      if (tip !== el._t) { el._t = tip; el._tip.textContent = tip; }
+      const p = typeof progress === 'number' && isFinite(progress) ? clamp(progress, 0, 1) : null;
+      if (p !== el._p) {
+        el._p = p;
+        el._bar.classList.toggle('ind', p === null);
+        el._fill.style.transform = p === null ? '' : `scaleX(${p.toFixed(3)})`;
+        el._pct.textContent = p === null ? '' : Math.round(p * 100) + '%';
+      }
+    } else if (this.loadingEl) {
+      const el = this.loadingEl; this.loadingEl = null;
+      el.classList.add('out'); setTimeout(() => el.remove(), 500);
+    }
+  }
+
+  // ---------------------------------------------------------------- title
+  showTitle() {
+    this.hideAll();
+    this.view = 'title';
+    const s = h('div', 'fm-screen fm-title', this.layer);
+    const key = h('div', 'fm-keyart', s);
+    artBg(key, 'title.jpg');
+    h('div', 'fm-title-shade', s);
+    const mid = h('div', 'fm-title-in', s);
+    this.logo(mid, 'big');
+    h('div', 'fm-tag', mid, `<span>ANGLE.</span><span>SMOKE.</span><span>POINTS.</span>`);
+    h('div', 'fm-press', s, this.g.isTouch ? 'TAP TO START' : 'PRESS ANY KEY');
+    h('div', 'fm-ver', s, 'YOUR PHONE CAN BE THE CONTROLLER  ·  HEADPHONES RECOMMENDED');
+    const go = (e) => {
+      if (e && e.type === 'keydown' && (e.metaKey || e.ctrlKey || e.altKey || ['Shift', 'Control', 'Alt', 'Meta', 'Tab'].includes(e.key))) return;
+      if (this.titleGo !== go) return;
+      window.removeEventListener('keydown', go); this.titleGo = null;
+      try { const a = this.g.audio; a && a.init && a.init(); } catch (err) { /* later */ }
+      this.sfx('uiSelect');
+      if (this.g.state === 'title' || this.g.state === 'boot') this.g.state = 'menu';
+      this.showMain();
+    };
+    this.titleGo = go;
+    s.addEventListener('pointerdown', go);
+    window.addEventListener('keydown', go);
+  }
+
+  // ---------------------------------------------------------------- main menu
+  showMain() {
+    const after = this._after && performance.now() - this._after.t < 2500 ? this._after.view : null;
+    if (after && this.view === after) return;          // the game echoed showMain() after we already moved on
+    this._after = null;
+    this.hideAll(); this.push(() => this.mainView());
+    if (after === 'garage') this.push(() => this.garagePage(false));
+  }
+  mainView() {
+    this.view = 'main';
+    const g = this.g;
+    const s = h('div', 'fm-screen fm-main', this.layer);
+    const L = h('div', 'fm-left', s);
+    this.logo(L, 'mid');
+    h('div', 'fm-tag small', L, `<span>ANGLE.</span><span>SMOKE.</span><span>POINTS.</span>`);
+    const list = h('div', 'fm-list', L);
+    const car = this.car(), maps = this.maps();
+    const earned = maps.reduce((a, m) => a + ((m.best && m.best.stars) || 0), 0);
+    this.btn(list, 'DRIVE', maps.length ? `<i class="s1">${ICON.star}</i>${earned}/${maps.length * 3}` : '', () => this.push(() => this.garagePage(true)), 'go').dataset.autofocus = '';
+    this.btn(list, 'GARAGE', car ? esc(car.name) : '', () => this.push(() => this.garagePage(false)));
+    let cb;
+    if (!g.isTouch) cb = this.btn(list, 'CONNECT PHONE', '', () => this.push(() => this.connectPage()));
+    else this.btn(list, 'USE AS CONTROLLER', '', () => this.controllerModeModal());
+    this.btn(list, 'SETTINGS', '', () => this.push(() => this.settingsPage()));
+    this.btn(list, 'CREDITS', '', () => this.push(() => this.creditsPage()));
+    this.refreshMain = () => {
+      if (!cb || !cb.isConnected) return;
+      const on = !!(g.remote && g.remote.connected), sub = cb.querySelector('.sub');
+      sub.textContent = on ? '● CONNECTED' : 'AS CONTROLLER'; sub.classList.toggle('live', on);
+    };
+    this.refreshMain();
+    this.keyhint(s, [['↑ ↓', 'SELECT'], ['ENTER', 'CONFIRM']]);
+  }
+
+  // ---------------------------------------------------------------- garage (car select over the 3D showroom)
+  paintInfoOf(c) {
+    // finish names live in the car manifest (paintInfo: [{ name, hex, finish }]); cars() may pass them, else read the raw list
+    let info = c && c.paintInfo;
+    if (!info) { try { const raw = (this.g.carList || []).find((x) => x.id === c.id); info = raw && raw.paintInfo; } catch (e) { info = null; } }
+    return Array.isArray(info) ? info : [];
+  }
+  garagePage(drive) {
+    this.view = 'garage';
+    const g = this.g, cars = this.cars();
+    const { p, head, body } = this.pageShell('GARAGE', { clear: true, sub: drive ? 'CHOOSE YOUR CAR' : '' });
+    p.classList.add('fm-garage');
+    if (!cars.length) { h('div', 'fm-empty', body, 'NO CARS AVAILABLE'); return; }
+    let idx = Math.max(0, cars.findIndex((c) => c.id === g.save.car));
+    const base = cars[idx];                               // the car you walked in with: the bars compare against it
+    const info = h('div', 'fg-info', body);
+    const stage = h('div', 'fg-stage', body);
+    const statsEl = h('div', 'fg-stats', body, `<div class="fg-sh"><span>PERFORMANCE</span><em class="fg-vs"></em></div>` + STAT_ROWS.map(([k, l]) => `<div class="fg-stat" data-k="${k}"><span>${l}</span><em></em><b></b><div class="bar"><i></i><u></u></div></div>`).join(''));
+    const vsEl = statsEl.querySelector('.fg-vs');
+    const aL = h('button', 'fg-arrow l', stage, ICON.left), aR = h('button', 'fg-arrow r', stage, ICON.right);
+    const bottom = h('div', 'fg-bottom', body);
+    const dots = h('div', 'fg-dots', bottom);
+    const paintBox = h('div', 'fg-paintbox', bottom, `<div class="fg-pname"><b></b><span></span></div><div class="fg-paints"></div>`);
+    const paintsEl = paintBox.querySelector('.fg-paints'), pName = paintBox.querySelector('.fg-pname b'), pFinish = paintBox.querySelector('.fg-pname span');
+    const acts = h('div', 'fg-acts', bottom);
+    const photoBtn = this.b(acts, ICON.camera + 'PHOTO', () => photo(true), 'big');
+    const primary = this.b(acts, (drive ? 'CHOOSE MAP' : 'DRIVE') + ICON.right, () => this.push(() => this.mapsPage()), 'primary big');
+    primary.dataset.autofocus = '';
+    const photoHint = h('div', 'fg-photohint', p, g.isTouch ? 'TAP TO BRING THE GARAGE BACK' : 'PRESS ANY KEY TO BRING THE GARAGE BACK');
+    // photo mode: nothing on screen but the car
+    const photo = (on) => {
+      p.classList.toggle('photo', on);
+      this.photoOff = on ? () => photo(false) : null;
+      if (!on) this.setFocus(photoBtn, false);
+    };
+    p.addEventListener('pointerdown', (e) => { if (this.photoOff && !e.target.closest('.fm-b')) { e.stopPropagation(); this.photoOff(); } }, true);
+    photoHint.onclick = () => this.photoOff && this.photoOff();
+    const paintLabel = (c, hex) => {
+      const pi = this.paintInfoOf(c).find((x) => sameHex(x.hex, hex));
+      pName.textContent = pi ? String(pi.name || '').toUpperCase() : 'PAINT';
+      pFinish.textContent = pi && pi.finish ? String(pi.finish).toUpperCase() : '';
+    };
+    const paint = () => {
+      const c = cars[idx];
+      const [top, tu] = this.speed(c.real && c.real.topKmh);
+      const r = c.real || {};
+      const z = this.mph() ? '0–62 MPH' : '0–100 KM/H';
+      info.innerHTML = `<div class="fg-id"><div class="fg-class">${esc(String(c.class || '').toUpperCase())}<i></i>${esc(c.drivetrain || '')}</div>
+        <div class="fg-name">${esc(c.name)}</div>
+        ${c.blurb ? `<div class="fg-res"><small>${esc(c.blurb)}</small></div>` : ''}</div>
+        <div class="fg-real">
+          <div><span>POWER</span><b>${num(r.hp)}<u>HP</u></b></div>
+          <div><span>WEIGHT</span><b>${num(r.kg)}<u>KG</u></b></div>
+          <div><span>${z}</span><b>${fix(r.zeroTo100, 1)}<u>S</u></b></div>
+          <div><span>TOP SPEED</span><b>${num(top)}<u>${tu}</u></b></div>
+          <div><span>POWER / TON</span><b>${r.kg ? num(r.hp / r.kg * 1000) : '–'}<u>HP</u></b></div>
+        </div>`;
+      const same = c.id === base.id;
+      vsEl.textContent = same ? 'YOUR CAR' : 'VS ' + String(base.name || '').toUpperCase();
+      statsEl.classList.toggle('cmp', !same);
+      for (const [k] of STAT_ROWS) {
+        const row = statsEl.querySelector(`[data-k="${k}"]`), v = clamp(Number(c.stats && c.stats[k]) || 0, 0, 10), bv = clamp(Number(base.stats && base.stats[k]) || 0, 0, 10);
+        row.querySelector('b').textContent = v.toFixed(1);
+        row.querySelector('i').style.transform = `scaleX(${(v / 10).toFixed(3)})`;
+        row.querySelector('u').style.transform = `translateX(${(bv * 10).toFixed(1)}%)`;
+        const dlt = Math.round((v - bv) * 10) / 10, em = row.querySelector('em');
+        em.textContent = same || !dlt ? '' : (dlt > 0 ? '+' : '−') + Math.abs(dlt).toFixed(1);
+        em.className = dlt > 0 ? 'up' : dlt < 0 ? 'dn' : '';
+        row.classList.toggle('max', v >= 9.5);
+      }
+      dots.innerHTML = `<b>${idx + 1}</b><span>/ ${cars.length}</span>` + cars.map((_, i) => `<i class="${i === idx ? 'on' : ''}"></i>`).join('');
+      const had = this.focusEl && this.focusEl.classList.contains('fg-sw') ? [...paintsEl.children].indexOf(this.focusEl) : -1;
+      paintsEl.innerHTML = '';
+      const list = c.paints || [];
+      let cur = list.findIndex((x) => sameHex(x, g.save.paint));
+      if (cur < 0 && (g.save.paint === null || g.save.paint === undefined)) cur = 0;   // no paint chosen yet = the car's first (factory) color
+      list.forEach((hex, i) => {
+        const sw = h('button', 'fg-sw' + (i === cur ? ' on' : ''), paintsEl, '<i></i>');
+        sw.style.setProperty('--c', cssHex(hex)); sw.dataset.nav = '';
+        sw._onFocus = () => paintLabel(c, hex);
+        sw.onclick = (e) => {
+          e.stopPropagation(); this.sfx('uiSelect');
+          try { g.setPaint(hex); } catch (err) { console.warn(err); }
+          paintsEl.querySelectorAll('.fg-sw').forEach((x) => x.classList.toggle('on', x === sw));
+          paintLabel(c, hex);
+        };
+      });
+      paintLabel(c, list[Math.max(0, cur)]);
+      if (had >= 0) { this.focusEl = null; const it = paintsEl.children[Math.min(had, paintsEl.children.length - 1)]; if (it) this.setFocus(it, false); }
+    };
+    const go = (dir) => {
+      idx = (idx + dir + cars.length) % cars.length;
+      try { g.selectCar(cars[idx].id); } catch (err) { console.warn(err); }
+      this.sfx('ui');
+      paint();
+      const a = dir < 0 ? aL : aR; a.classList.remove('kick'); void a.offsetWidth; a.classList.add('kick');
+    };
+    aL.onclick = (e) => { e.stopPropagation(); go(-1); };
+    aR.onclick = (e) => { e.stopPropagation(); go(1); };
+    // swipe across the car
+    let sx = null, sid = null;
+    stage.addEventListener('pointerdown', (e) => { if (e.target.closest('.fg-arrow')) return; sx = e.clientX; sid = e.pointerId; });
+    stage.addEventListener('pointerup', (e) => { if (e.pointerId !== sid || sx === null) return; const dx = e.clientX - sx; sx = null; if (Math.abs(dx) > 44) go(dx < 0 ? 1 : -1); });
+    stage.addEventListener('pointercancel', () => { sx = null; });
+    // ← → change car unless a paint swatch has focus; Q/E, [ ], LB/RB always do. H / gamepad Y = photo mode.
+    // focus order is vertical: BACK ↕ paint row ↕ bottom buttons (they sit on one line, so geometry alone would skip the paints)
+    const backBtn = head.querySelector('.back');
+    this.pageAlt = () => photo(!this.photoOff);
+    this.pageKey = (dx, dy, force) => {
+      if (this.photoOff) { this.photoOff(); return true; }
+      const f = this.focusEl, onSw = !!(f && f.classList.contains('fg-sw')), onAct = f === primary || f === photoBtn;
+      if (dy) {
+        const sw = paintsEl.querySelector('.fg-sw.on') || paintsEl.firstElementChild;
+        const target = onSw ? (dy > 0 ? primary : backBtn) : onAct ? (dy < 0 ? sw || backBtn : null) : (dy > 0 ? sw || primary : null);
+        if (target) this.setFocus(target, false, true);
+        return true;
+      }
+      if (!force && onSw) { const sws = [...paintsEl.children], i = sws.indexOf(f); if (sws[i + dx]) return false; }
+      go(dx); return true;
+    };
+    paint();
+    this.keyhint(head, [['← →', 'CAR'], ['↑ ↓', 'PAINT'], ['H', 'PHOTO'], ['ENTER', 'SELECT'], ['ESC', 'BACK']]);
+  }
+
+  // ---------------------------------------------------------------- map select
+  mapCardArt(m) {
+    return `<svg class="mp-sq" viewBox="0 0 88 60" aria-hidden="true"><path d="${SQUIGGLE[m.id] || SQUIGGLE.valley}"/></svg>`;
+  }
+  diffBadge(d) {
+    const i = Math.max(0, DIFFS.indexOf(String(d || '').toUpperCase()));
+    return `<span class="fm-diff d-${String(d || '').toLowerCase()}">${esc(d || '')}<em>${[0, 1, 2, 3, 4].map((k) => `<i class="${k <= i ? 'on' : ''}"></i>`).join('')}</em></span>`;
+  }
+  targetsHtml(t, score) {
+    if (!t) return '';
+    return `<div class="fm-targets">${TIERS.map((k) => `<div class="${k}${score !== undefined && score !== null && score >= t[k] ? ' got' : ''}"><i></i><span>${k.toUpperCase()}</span><b>${num(t[k])}</b></div>`).join('')}</div>`;
+  }
+  mapsPage() {
+    this.view = 'maps';
+    const g = this.g, maps = this.maps(), car = this.car();
+    const { p, head, body, foot } = this.pageShell('SELECT MAP', { foot: true, sub: car ? esc(car.name) : '' });
+    p.classList.add('fm-maps');
+    const row = h('div', 'mp-row', body);
+    let sel = maps.find((m) => m.id === g.save.map) || maps[0];
+    const startBtn = this.b(foot, 'START' + ICON.right, () => sel && this.launch(sel.id), 'primary big');
+    const explain = h('div', 'mp-explain', foot);
+    const showExplain = (m) => {
+      const d = String(m.difficulty || '').toUpperCase();
+      explain.innerHTML = `${this.diffBadge(m.difficulty)}<span>${DIFF_TEXT[d] || ''}</span>`;
+    };
+    maps.forEach((m) => {
+      const [len, lu] = this.dist(m.lengthKm);
+      const mine = car ? store.carBest(m.id, car.id) : null;
+      const c = h('button', 'mp-card', row, `
+        <div class="mp-thumb art-${esc(m.id)}">${this.mapCardArt(m)}${this.diffBadge(m.difficulty)}</div>
+        <div class="mp-in">
+          <div class="mp-name">${esc(m.name)}</div>
+          <div class="mp-sub">${esc(m.sub || '')}</div>
+          <div class="mp-meta"><span><b>${len}</b>${lu}</span>${m.corners ? `<span><b>${num(m.corners)}</b>CORNERS</span>` : `<span><b>OPEN</b>PAD</span>`}</div>
+          <div class="mp-best"><span class="k">BEST</span>${m.best ? `${stars(m.best.stars || 0)}<b>${num(m.best.score)}</b>` : `${stars(0)}<span>NO SCORE YET</span>`}</div>
+          <div class="mp-best car"><span class="k">THIS CAR</span>${mine ? `${stars(mine.stars || 0)}<b>${num(mine.score)}</b>` : `<span>–</span>`}</div>
+          ${this.targetsHtml(m.targets, m.best ? m.best.score : null)}
+        </div>`);
+      artBg(c.querySelector('.mp-thumb'), `load_${m.id}.jpg`);
+      c.dataset.nav = '';
+      if (m === sel) c.dataset.autofocus = '';
+      c._onFocus = () => { sel = m; row.querySelectorAll('.mp-card').forEach((x) => x.classList.toggle('sel', x === c)); showExplain(m); };
+      c.onclick = (e) => {
+        e.stopPropagation();
+        if (this.focusEl !== c) { this.setFocus(c, true, true); return; }   // touch: first tap selects, second starts
+        this.sfx('uiSelect'); this.launch(m.id);
+      };
+    });
+    if (sel) showExplain(sel);
+    startBtn.onclick = (e) => { e.stopPropagation(); this.sfx('uiSelect'); if (sel) this.launch(sel.id); };
+    // ↑ from START returns to the selected card, not whichever card happens to sit above the button
+    this.pageKey = (dx, dy) => {
+      if (dy < 0 && this.focusEl === startBtn) { const c = row.querySelector('.mp-card.sel') || row.firstElementChild; if (c) this.setFocus(c, true, true); return true; }
+      return false;
+    };
+    this.keyhint(head, [['← →', 'MAP'], ['ENTER', 'START'], ['ESC', 'BACK']]);
+  }
+
+  launch(id) { this.preflight(() => this.start(id)); }
+  start(id) {
+    let pr;
+    try { pr = this.g.start(id); } catch (e) { pr = Promise.reject(e); }
+    if (pr && pr.catch) pr.catch((e) => { console.error(e); this.loading(false); if (this.g.state === 'loading') this.g.state = 'menu'; this.showMain(); this.toastModal('That map could not be loaded.'); });
+  }
+  fullscreen() {
+    try { const fs = document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); fs && fs.then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {})).catch(() => {}); } catch (e) { /* fire and forget */ }
+  }
+  // touch devices: TILT STEERING vs TOUCH STEERING (asked once, remembered in settings.touchSteer)
+  preflight(then) {
+    const g = this.g, inp = g.input || {}, S = this.S;
+    if (!g.isTouch) { then(); return; }
+    this.fullscreen();
+    if (inp.mode === 'gyro' && S.touchSteer !== 'touch') { then(); return; }
+    const tilt = async () => {
+      let ok = false;
+      try { ok = await inp.enableGyro(); } catch (e) { ok = false; }
+      if (ok) { try { inp.calibrate && inp.calibrate(); } catch (e) { /* optional */ } S.touchSteer = 'tilt'; this.persist(); then(); return; }
+      inp.mode = 'touch'; S.touchSteer = 'touch'; this.persist();
+      const m = this.toastModal('Motion sensors are not available here — using touch steering.' + (window.isSecureContext ? '' : ' (Tilt needs an HTTPS link.)'));
+      const done = () => { this.closeModal(m); then(); };
+      m.querySelector('button').onclick = done; m._cancel = done;
+    };
+    if (S.touchSteer === 'touch') { inp.mode = 'touch'; then(); return; }
+    if (S.touchSteer === 'tilt') { tilt(); return; }
+    const m = this.modal(`<h3>HOW DO YOU WANT TO STEER?</h3>
+      <div class="fm-choice">
+        <button class="fm-b primary tall"><span>${ICON.phone}<b>TILT STEERING</b><small>Hold the phone like a steering wheel and tilt it</small></span></button>
+        <button class="fm-b tall"><span>${ICON.left}${ICON.right}<b>TOUCH STEERING</b><small>Drag a slider at the bottom of the screen</small></span></button>
+      </div>
+      <p class="dim">Pedals and the handbrake are on screen either way. You can change this in Settings.</p>`);
+    const [b1, b2] = m.querySelectorAll('button');
+    b1.onclick = () => { m.remove(); this.focusEl = null; tilt(); };
+    b2.onclick = () => { m.remove(); this.focusEl = null; inp.mode = 'touch'; S.touchSteer = 'touch'; this.persist(); then(); };
+  }
+
+  // ---------------------------------------------------------------- pause
+  showPause() { this.hideAll(); this.push(() => this.pauseView()); }
+  pauseView() {
+    this.view = 'pause';
+    const g = this.g, m = this.map(), car = this.car();
+    const s = h('div', 'fm-screen fm-pause', this.layer);
+    const L = h('div', 'fm-left', s);
+    h('div', 'fm-ttl', L, 'PAUSED');
+    h('div', 'fm-ttl-sub', L, esc(m ? m.name : 'DRIFT WORLD'));
+    const list = h('div', 'fm-list', L);
+    this.btn(list, 'RESUME', '', () => g.resume(), 'go').dataset.autofocus = '';
+    this.btn(list, 'RESTART', '', () => g.restart());
+    const coach = g.hud && g.hud.coach;
+    if (coach && coach.active) this.btn(list, 'SKIP THE LESSON', '', () => { coach.skip(); g.resume(); });
+    else if (coach) this.btn(list, 'HOW TO DRIFT', m && m.id !== 'lot' ? 'BEST ON THE LOT' : '4 MOVES', () => { g.resume(); coach.start(); });
+    this.btn(list, 'SETTINGS', '', () => this.push(() => this.settingsPage()));
+    this.btn(list, 'CONTROLS', '', () => this.push(() => this.controlsPage()));
+    this.btn(list, 'QUIT TO MENU', '', () => g.toMenu());
+    const R = h('div', 'fm-right', s);
+    if (m) {
+      h('div', 'fm-card', R, `<div class="fm-card-h">${this.diffBadge(m.difficulty)}<b>${esc(m.name)}</b></div>
+        <div class="fm-kv"><span>CAR</span><b>${esc(car ? car.name : '–')}</b></div>
+        <div class="fm-kv"><span>YOUR BEST</span><b>${m.best ? `${stars(m.best.stars || 0)}${num(m.best.score)}` : '–'}</b></div>
+        ${this.targetsHtml(m.targets, m.best ? m.best.score : null)}`);
+    }
+    const sheet = h('div', 'fm-card ctl', R);
+    this.controlsSheet(sheet, this.inputMode());
+    this.keyhint(s, [['↑ ↓', 'SELECT'], ['ENTER', 'CONFIRM'], ['ESC', 'RESUME']]);
+  }
+  inputMode() {
+    const g = this.g, m = g.input && g.input.mode;
+    if (m === 'remote' || (g.remote && g.remote.connected && m !== 'gamepad' && m !== 'keys' && !g.isTouch)) return 'remote';
+    if (m === 'gyro') return 'gyro';
+    if (m === 'touch' || (g.isTouch && m !== 'gamepad')) return 'touch';
+    if (m === 'gamepad') return 'gamepad';
+    return 'keys';
+  }
+  controlSets() {
+    const sets = {
+      keys: ['KEYBOARD', [['W|↑', 'Throttle'], ['S|↓', 'Brake / reverse'], ['A|D|←|→', 'Steer'], ['SPACE', 'Handbrake'], ['SHIFT', 'Clutch kick'], ['E|Q', 'Shift up / down <small>manual</small>'], ['C', 'Camera'], ['R', 'Reset to road'], ['ESC|P', 'Pause']]],
+      gamepad: ['GAMEPAD', [['RT', 'Throttle'], ['LT', 'Brake / reverse'], ['L-STICK', 'Steer'], ['A|RB', 'Handbrake'], ['LB', 'Clutch kick'], ['B|X', 'Shift up / down <small>manual</small>'], ['Y', 'Camera'], ['BACK', 'Reset to road'], ['START', 'Pause']]],
+      touch: ['TOUCH', [['RIGHT PEDAL', 'Throttle — slide up for more'], ['LEFT PEDAL', 'Brake / reverse'], ['LEVER', 'Hold for handbrake'], ['SLIDER', 'Drag to steer, release to center'], ['▲|▼', 'Shift <small>manual</small>'], ['TOP LEFT', 'Pause · camera · reset']]],
+      gyro: ['TILT', [['TILT', 'Turn the phone like a steering wheel'], ['RIGHT PEDAL', 'Throttle — slide up for more'], ['LEFT PEDAL', 'Brake / reverse'], ['LEVER', 'Hold for handbrake'], ['▲|▼', 'Shift <small>manual</small>'], ['TOP LEFT', 'Pause · camera · reset']]],
+      remote: ['PHONE CONTROLLER', [['TILT', 'Turn the phone like a steering wheel'], ['RIGHT PEDAL', 'Throttle — slide up for more'], ['LEFT PEDAL', 'Brake / reverse'], ['LEVER', 'Hold for handbrake'], ['▲|▼', 'Shift <small>manual</small>'], ['TOP ROW', 'Camera · pause · reset · center']]],
+    };
+    try {   // optional: the game may publish its real bindings — game.controls() → { keys: [[key, label]…], gamepad: […] }
+      const o = this.g.controls && this.g.controls();
+      if (o) for (const k of Object.keys(o)) if (sets[k] && Array.isArray(o[k]) && o[k].length) sets[k] = [sets[k][0], o[k]];
+    } catch (e) { /* defaults */ }
+    return sets;
+  }
+  controlsSheet(parent, mode) {
+    const [title, rows] = this.controlSets()[mode] || this.controlSets().keys;
+    const K = (s) => String(s).split('|').map((k) => `<b>${esc(k)}</b>`).join('');
+    parent.innerHTML = `<div class="fm-card-h"><b>CONTROLS</b><span>${title}</span></div><div class="fm-ctl">${rows.map(([k, l]) => `<div><span class="keys">${K(k)}</span><span class="what">${l}</span></div>`).join('')}</div>`;
+  }
+  controlsPage() {
+    this.view = 'controls';
+    const { body } = this.pageShell('CONTROLS');
+    const wrap = h('div', 'fm-controls', body);
+    const tabs = h('div', 'fm-seg wide', wrap), sheet = h('div', 'fm-card ctl', wrap);
+    const sets = this.controlSets();
+    let mode = this.inputMode();
+    const order = this.g.isTouch ? ['touch', 'gyro', 'gamepad', 'keys', 'remote'] : ['keys', 'gamepad', 'remote', 'touch', 'gyro'];
+    const show = (m) => { mode = m; tabs.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.m === m)); this.controlsSheet(sheet, m); };
+    for (const m of order) { const b = h('button', '', tabs, sets[m][0]); b.dataset.nav = ''; b.dataset.m = m; if (m === mode) b.dataset.autofocus = ''; b.onclick = (e) => { e.stopPropagation(); this.sfx('ui'); show(m); }; }
+    show(mode);
+  }
+
+  // ---------------------------------------------------------------- results
+  showResults(results) {
+    this.hideAll();
+    this.view = 'results';
+    const g = this.g, r = results || g.results || {};
+    const maps = this.maps(), cars = this.cars(), mi = maps.findIndex((m) => m.id === r.map), next = mi >= 0 ? maps[mi + 1] : null;
+    const st = clamp(Math.round(r.stars || 0), 0, 3), medal = st > 0 ? TIERS[st - 1] : null;
+    const t = r.targets || (maps[mi] && maps[mi].targets) || null;
+    const [top, tu] = this.speed(r.topSpeedKmh);
+    const nextT = t && st < 3 ? [TIERS[st], t[TIERS[st]]] : null;
+    // per-car bests are kept by the UI (store.js) until the game tracks them; record each results object once
+    const carName = (id) => { const c = cars.find((x) => x.id === id); return c ? c.name : String(id || ''); };
+    let rec = { best: null, isBest: false };
+    if (r && r.map && r._uiRecorded === undefined) { rec = store.recordRun(r.map, r.car, r.score || 0, st); try { r._uiRecorded = rec; } catch (e) { /* frozen */ } } else if (r && r._uiRecorded) rec = r._uiRecorded;
+    const carBests = Object.entries(store.carBests(r.map)).map(([id, b]) => ({ id, ...b })).sort((a, b) => b.score - a.score).slice(0, 6);
+    const s = h('div', 'fm-screen fm-results', this.layer);
+    const P = h('div', 'rs-panel', s);
+    h('div', 'rs-head', P, `<span>RUN COMPLETE</span><b>${esc(r.mapName || (maps[mi] && maps[mi].name) || '')}</b>${r.isBest ? '<em>NEW BEST</em>' : rec.isBest && rec.best ? '<em class="car">BEST IN THIS CAR</em>' : ''}`);
+    const main = h('div', 'rs-main', P);
+    const A = h('div', 'rs-award', main, `
+      <div class="rs-medal ${medal || 'none'}"><div class="disc"><i></i>${ICON.star}</div></div>
+      <div class="rs-mname ${medal || 'none'}">${medal ? medal.toUpperCase() : 'NO MEDAL'}</div>
+      ${stars(st, 'big')}`);
+    if (medal) {
+      const box = A.querySelector('.rs-medal');
+      artImg(box, `medal_${medal}.png`, 'rs-medal-img').then((url) => {
+        if (url || medal === 'gold' || !box.isConnected) return;
+        artImg(box, 'medal_gold.png', 'rs-medal-img tint-' + medal);   // file missing: derive it from the gold one
+      });
+    }
+    const C = h('div', 'rs-score', main, `
+      <div class="k">SCORE</div><div class="v">${num(r.score)}</div>
+      <div class="rs-sub">${r.isBest ? `<span>PREVIOUS BEST</span><b>${r.best !== null && r.best !== undefined && r.best !== r.score ? num(r.best) : '–'}</b>` : `<span>YOUR BEST</span><b>${r.best !== null && r.best !== undefined ? num(r.best) : '–'}</b>`}</div>
+      ${nextT ? `<div class="rs-next ${nextT[0]}"><i></i>${nextT[0].toUpperCase()} AT <b>${num(nextT[1])}</b><span>${num(Math.max(0, nextT[1] - (r.score || 0)))} TO GO</span></div>` : t ? `<div class="rs-next gold"><i></i>ALL TARGETS CLEARED</div>` : ''}
+      ${this.targetsHtml(t, r.score)}`);
+    h('div', 'rs-break', main, [
+      ['LONGEST CHAIN', num(r.longestChain), ''], ['BEST ANGLE', Math.round(r.bestAngle || 0) + '°', ''], ['TOP SPEED', num(top), tu],
+      ['DRIFTS', num(r.drifts), r.links ? num(r.links) + (r.links === 1 ? ' LINK' : ' LINKS') : ''], ['WALL TAPS', num(r.wallTaps), ''], ['CRASHES', num(r.hits), r.hits ? '' : 'CLEAN'], ['TIME', fmtTime(r.time), ''],
+    ].map(([k, v, u]) => `<div><span>${k}</span><b>${v}${u ? `<u>${u}</u>` : ''}</b></div>`).join(''));
+    if (carBests.length) {
+      h('div', 'rs-cars', P, `<span class="k">BEST PER CAR</span>` + carBests.map((b) => `<div class="${b.id === r.car ? 'me' : ''}"><i class="${b.stars ? TIERS[b.stars - 1] : 'none'}"></i><span>${esc(carName(b.id))}</span><b>${num(b.score)}</b></div>`).join(''));
+    }
+    const acts = h('div', 'rs-actions', P);
+    const retry = this.b(acts, 'RETRY', () => g.restart(), 'big');
+    const nx = next ? this.b(acts, 'NEXT MAP' + ICON.right, () => this.launch(next.id), 'big') : null;
+    this.b(acts, 'GARAGE', () => this.leaveTo('garage'), 'big');
+    this.b(acts, 'MENU', () => this.leaveTo(null), 'big');
+    const pick = nx && st > 0 ? nx : retry;
+    pick.classList.add('primary'); pick.dataset.autofocus = '';
+    this.stack = [{ fn: () => {}, focus: -1 }];
+    this.focusAuto();
+    // score count-up (the final value is already in the DOM; if frames are not running it simply stays)
+    const vEl = C.querySelector('.v'), total = Math.round(r.score || 0);
+    if (total > 0 && !document.documentElement.classList.contains('ui-static') && typeof requestAnimationFrame === 'function') {
+      let t0 = 0;
+      const dur = 1100;
+      const step = (now) => {
+        if (!vEl.isConnected) return;
+        if (!t0) t0 = now;
+        const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+        vEl.textContent = num(total * e);
+        if (k < 1) requestAnimationFrame(step); else { vEl.textContent = num(total); vEl.classList.add('done'); }
+      };
+      requestAnimationFrame(step);
+    }
+  }
+  /** results → menu (optionally straight into the garage). The game's toMenu() normally calls showMain() itself. */
+  leaveTo(view) {
+    this._after = view ? { view, t: performance.now() } : null;
+    const before = this.view;
+    try { this.g.toMenu(); } catch (e) { console.warn(e); }
+    if (this.view === before) this.showMain();
+  }
+
+  // ---------------------------------------------------------------- settings
+  // Everything is written to game.settings and applied with game.applySettings(). Keys the game did not have before this
+  // round (the lead wires them): gfxScale, gfxAA, gfxShadows, gfxReflections, gfxMotionBlur ('auto' = follow the quality
+  // preset), gyroDead (tilt dead zone, 0..0.15 of full lock), touchLayout ('right' | 'left': read by TouchDrive itself),
+  // touchSteer ('tilt' | 'touch': set by the preflight).
+  settingsPage() {
+    this.view = 'settings';
+    const g = this.g, S = this.S;
+    const { body } = this.pageShell('SETTINGS');
+    const box = h('div', 'st-box', body);
+    const apply = () => { try { g.applySettings && g.applySettings(); } catch (e) { console.warn(e); } this.persist(); };
+    const sec = (t) => h('div', 'st-sec', box, t);
+    const row = (label, hint, ctl, val) => {
+      const r = h('div', 'st-row', box, `<label>${label}<span class="hint">${hint || ''}</span></label>`);
+      if (val) r.appendChild(val);
+      r.appendChild(ctl); return r;
+    };
+    const pct = (v) => Math.round(v * 100) + '%';
+    const slider = (label, hint, key, min, max, step, fmt = pct, def = 1, live) => {
+      const i = document.createElement('input'); i.type = 'range'; i.className = 'st-sl'; i.min = min; i.max = max; i.step = step;
+      if (typeof S[key] !== 'number') S[key] = def;
+      i.value = S[key]; i.setAttribute('value', S[key]); i.dataset.nav = '';
+      const val = h('div', 'st-val');
+      const paint = () => { val.textContent = fmt(parseFloat(i.value)); i.style.setProperty('--p', ((parseFloat(i.value) - min) / (max - min) * 100).toFixed(1) + '%'); };
+      i.oninput = () => { S[key] = parseFloat(i.value); paint(); if (live) live(); };
+      i.onchange = () => { S[key] = parseFloat(i.value); apply(); };
+      paint();
+      return row(label, hint, i, val);
+    };
+    // opts: [value, label, description?] — when descriptions are given, the hint line explains the chosen one in plain words
+    const seg = (label, hint, key, opts, def, onSet) => {
+      const d = h('div', 'fm-seg');
+      if (S[key] === undefined || S[key] === null) S[key] = def;
+      const r = row(label, hint, d), hintEl = r.querySelector('.hint');
+      const describe = () => { const o = opts.find((x) => x[0] === S[key]); if (o && o[2]) hintEl.textContent = o[2]; };
+      for (const [v, l] of opts) {
+        const b = h('button', S[key] === v ? 'on' : '', d, l); b.dataset.nav = '';
+        b.onclick = (e) => { e.stopPropagation(); S[key] = v; d.querySelectorAll('button').forEach((x) => x.classList.remove('on')); b.classList.add('on'); describe(); onSet && onSet(v, d); apply(); this.sfx('ui'); };
+      }
+      describe();
+      return r;
+    };
+    const vol = () => { try { g.audio && g.audio.setVolumes && !g.muted && g.audio.setVolumes({ master: S.master, engine: S.engine, tires: S.tires, sfx: S.sfx }); } catch (e) { /* audio not ready */ } };
+    // steering assist is stored as a number (0..1); snap whatever is saved to the nearest named level
+    const ASSIST = [[0, 'OFF', 'Raw. The car never steers for you: every catch is yours.'], [0.35, 'LOW', 'A light nudge toward the slide. You still do most of the countersteering.'],
+      [0.65, 'MEDIUM', 'Helps you catch the slide and stops most spins. Recommended for keyboard and for learning.'], [1, 'HIGH', 'The car countersteers for you. Point it with the throttle and handbrake.']];
+    if (typeof S.steerAssist !== 'number') S.steerAssist = 0.65;
+    S.steerAssist = ASSIST.reduce((a, b) => (Math.abs(b[0] - S.steerAssist) < Math.abs(a[0] - S.steerAssist) ? b : a))[0];
+
+    sec('DRIVING');
+    seg('Steering assist', '', 'steerAssist', ASSIST, 0.65);
+    seg('Transmission', '', 'transmission', [['auto', 'AUTOMATIC', 'Shifts for you. It holds a gear while you are sliding.'], ['manual', 'MANUAL', 'You shift. Hold a low gear to keep the rear tires spinning through a corner.']], 'auto');
+    seg('Camera', '', 'camera', [['chase', 'CHASE', 'Behind the car. Best for judging your angle.'], ['far', 'FAR', 'Higher and further back: see more of the corner.'], ['hood', 'HOOD', 'On the hood. Fast and immersive, harder to judge the tail.']], 'chase');
+    slider('Camera shake', 'Bumps, impacts and speed rumble', 'shake', 0, 1, 0.05, pct, 0.6);
+    seg('Units', '', 'units', [['kmh', 'KM/H'], ['mph', 'MPH']], 'kmh');
+
+    sec('CONTROLS');
+    if (g.isTouch) {
+      const d = h('div', 'fm-seg');
+      const cur = g.input && g.input.mode === 'gyro' ? 'tilt' : S.touchSteer === 'tilt' ? 'tilt' : 'touch';
+      const b1 = h('button', cur === 'tilt' ? 'on' : '', d, 'TILT'), b2 = h('button', cur === 'touch' ? 'on' : '', d, 'TOUCH');
+      b1.dataset.nav = ''; b2.dataset.nav = '';
+      b1.onclick = async (e) => {
+        e.stopPropagation();
+        let ok = false; try { ok = await g.input.enableGyro(); } catch (err) { ok = false; }
+        if (ok) { S.touchSteer = 'tilt'; b1.classList.add('on'); b2.classList.remove('on'); apply(); this.sfx('ui'); }
+        else this.toastModal('Motion sensors are not available on this connection or device.');
+      };
+      b2.onclick = (e) => { e.stopPropagation(); S.touchSteer = 'touch'; if (g.input) { g.input.disableGyro && g.input.disableGyro(); g.input.mode = 'touch'; } b2.classList.add('on'); b1.classList.remove('on'); apply(); this.sfx('ui'); };
+      row('Steering on this device', 'Tilt the device like a wheel, or drag a slider', d);
+      seg('Pedal layout', '', 'touchLayout', [['right', 'GAS RIGHT', 'Throttle under your right thumb, brake and handbrake under your left.'], ['left', 'GAS LEFT', 'Mirrored: throttle under your left thumb, brake and handbrake under your right.']], 'right');
+    }
+    slider('Tilt sensitivity', 'Higher = less turning of the device for full lock', 'gyroSens', 0.5, 2, 0.05, (v) => v.toFixed(2) + '×', 1);
+    slider('Tilt dead zone', 'How far you can wobble around center before the car steers', 'gyroDead', 0, 0.15, 0.01, (v) => Math.round(v * 100) + '%', 0.03);
+    h('div', 'st-note', box, `${ICON.phone}<span>Using a phone as the controller? Its own options (left- or right-handed layout, tilt range, vibration) are on the phone: tap <b>SETUP</b> on the controller.</span>`);
+
+    sec('GRAPHICS');
+    seg('Quality preset', '', 'quality', [['auto', 'AUTO', 'Picks a preset for this device.'], ['low', 'LOW', 'Fastest. No shadows, reflections or haze.'], ['medium', 'MED', 'Shadows, soft haze and simple reflections.'],
+      ['high', 'HIGH', 'Full lighting, 4× anti-aliasing, live car reflections. The intended look.'], ['ultra', 'ULTRA', 'Everything at its best. For fast desktop graphics cards.']], 'auto');
+    seg('Resolution', '', 'gfxScale', [['auto', 'AUTO', 'Follows the quality preset.'], [0.5, '50%', 'Half resolution: much faster, visibly soft.'], [0.75, '75%', 'A little soft, a good trade on laptops and phones.'], [1, '100%', 'One rendered pixel per screen point.'], [1.5, '150%', 'Sharper on high-density screens.'], [2, '200%', 'Full sharpness on high-density screens. Heavy.']], 'auto');
+    seg('Anti-aliasing', '', 'gfxAA', [['auto', 'AUTO', 'Follows the quality preset.'], ['off', 'OFF', 'Jagged edges, fastest.'], ['fxaa', 'FAST', 'Smooths edges after the frame is drawn. Nearly free.'], ['msaa', '4× MSAA', 'True edge smoothing on geometry. Cleanest fences, wires and car outlines.']], 'auto');
+    seg('Shadows', '', 'gfxShadows', [['auto', 'AUTO', 'Follows the quality preset.'], ['off', 'OFF', 'No sun shadows.'], ['low', 'LOW', 'Soft, short-range shadows.'], ['high', 'HIGH', 'Sharp shadows that reach far down the road.']], 'auto');
+    seg('Reflections', '', 'gfxReflections', [['auto', 'AUTO', 'Follows the quality preset.'], ['off', 'OFF', 'Paint and wet road reflect the sky only.'], ['low', 'LOW', 'The car reflects its surroundings, refreshed slowly.'], ['high', 'HIGH', 'Live reflections on the paint and a mirror on wet asphalt.']], 'auto');
+    seg('Motion blur', '', 'gfxMotionBlur', [['auto', 'AUTO', 'Follows the quality preset.'], ['off', 'OFF', 'Every frame is crisp.'], ['low', 'LOW', 'A touch of blur at speed.'], ['high', 'HIGH', 'Strong streaking at speed, like a long camera exposure.']], 'auto');
+    seg('Tire smoke', '', 'smoke', [['low', 'LOW', 'Fewer, simpler puffs.'], ['high', 'HIGH', 'Dense smoke that catches the sun and the car’s lights.']], 'high');
+
+    sec('AUDIO');
+    slider('Master volume', '', 'master', 0, 1, 0.01, pct, 0.8, vol);
+    slider('Engine', '', 'engine', 0, 1, 0.01, pct, 0.8, vol);
+    slider('Tires', '', 'tires', 0, 1, 0.01, pct, 0.8, vol);
+    slider('Effects', '', 'sfx', 0, 1, 0.01, pct, 0.8, vol);
+
+    // start on the first setting; BACK sits above the first row
+    const rowCtl = (r) => r && (r.querySelector('.fm-seg button.on') || r.querySelector('[data-nav]'));
+    const rows = [...box.querySelectorAll('.st-row')], first = rowCtl(rows[0]), backBtn = this.layer.querySelector('.fm-head .back');
+    if (first) first.dataset.autofocus = '';
+    this.pageKey = (dx, dy) => {
+      const f = this.focusEl;
+      if (dy > 0 && f === backBtn) { const c = rowCtl(rows[0]); if (c) this.setFocus(c, true, true); return true; }
+      if (dy < 0 && f && f.closest('.st-row') === rows[0]) { this.setFocus(backBtn, true, true); body.scrollTop = 0; return true; }
+      return false;
+    };
+  }
+
+  // ---------------------------------------------------------------- phone pairing
+  connectPage() {
+    this.view = 'connect';
+    const { body } = this.pageShell('CONNECT PHONE');
+    const R = this.g.remote || {};
+    const wrap = h('div', 'fm-connect', body);
+    let token = 0;
+    const render = async () => {
+      const my = ++token;
+      wrap.innerHTML = '';
+      if (!R.available) {
+        h('div', 'fm-card', wrap, `<div class="fm-card-h"><b>PHONE LINK UNAVAILABLE HERE</b></div><p>To use your phone as a controller, run the game with the local server (<b>npm run play</b> in the game folder, then open the address it prints), or open the published DRIFT WORLD link.</p>
+          <p class="dim">You can also play directly on your phone — open the game link on the phone itself.</p>`);
+        return;
+      }
+      if (!R.code) { h('div', 'fm-card', wrap, '<div class="fm-card-h"><b>OPENING A ROOM…</b></div><p class="dim">One moment.</p>'); try { R.connect && R.connect(); } catch (e) { /* retried on next event */ } return; }
+      let url = null; try { url = R.padUrl && R.padUrl(); } catch (e) { url = null; }
+      if (url) {
+        const qr = h('div', 'fm-qr', wrap);
+        const c = document.createElement('canvas'); qr.appendChild(c);
+        try { await QRCode.toCanvas(c, url, { margin: 1, width: 400, color: { dark: '#0b0b0d', light: '#ffffff' } }); } catch (e) { qr.remove(); }
+        if (my !== token) return;
+        c.style.width = '100%'; c.style.height = '100%';
+      }
+      const info = h('div', 'fm-card', wrap);
+      const https = !!(R.info && R.info.httpsPort);
+      const pub = !!(R.info && R.info.publicUrl);                    // [lead] internet link: phone can be on cellular
+      const steps = pub
+        ? [`Your phone can be on <b>any network</b>: cellular or a different Wi-Fi both work.`,
+          `Scan the code with the camera, or open <span class="url">${esc(url || '')}</span>`,
+          `Tap <b>CONNECT</b> and hold the phone sideways like a steering wheel.`]
+        : R.kind === 'ws'
+        ? [`Put your phone on the <b>same Wi-Fi</b> as this computer.`,
+          `Scan the code with the camera, or open <span class="url">${esc(url || '')}</span>`,
+          https ? `Your phone will warn about a private certificate — choose <b>Show details → visit this website</b> (it is your own computer).` : `Tilt steering on iPhone needs the HTTPS server (<b>npm run play</b>). Without it you get drag steering.`,
+          `Tap <b>CONNECT</b> and hold the phone sideways like a steering wheel.`]
+        : [`On your phone, open ${url ? 'the QR code link, or ' : ''}this same DRIFT WORLD link.`,
+          `Choose <b>USE AS CONTROLLER</b> in the main menu and enter the code below.`,
+          `Tap <b>CONNECT</b> and hold the phone sideways like a steering wheel.`];
+      info.innerHTML = `<div class="fm-card-h"><b class="${R.connected ? 'ok' : ''}">${R.connected ? '● PHONE CONNECTED' : 'PAIR YOUR PHONE'}</b></div>
+        <ol class="fm-steps">${steps.map((s) => `<li>${s}</li>`).join('')}</ol>
+        <div class="fm-code"><span>ROOM CODE</span><b>${esc(R.code)}</b></div>
+        <p class="dim">Tilt = steer · right pedal = throttle · left pedal = brake · lever = handbrake</p>`;
+    };
+    this.refreshConnect = render;
+    render();
+    // [lead] the internet address appears a few seconds after the server starts: pick it up while this page is open
+    const poll = async (n) => { if (this.view !== 'connect' || !R.refreshInfo) return; if (await R.refreshInfo()) render(); if (n > 0 && !(R.info && R.info.publicUrl)) setTimeout(() => poll(n - 1), 2500); };
+    poll(8);
+  }
+  controllerModeModal() {
+    const m = this.modal(`<h3>USE THIS PHONE AS A CONTROLLER</h3>
+      <p>Open DRIFT WORLD on your computer, choose <b>CONNECT PHONE</b>, and enter the 4-letter code shown there.</p>
+      <input class="fm-codein" maxlength="4" placeholder="CODE" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" />
+      <div class="fm-actions"><button class="fm-b primary"><span>CONTINUE</span></button><button class="fm-b"><span>CANCEL</span></button></div>`);
+    const inp = m.querySelector('input');
+    const [a, b] = m.querySelectorAll('button');
+    inp.oninput = () => inp.classList.remove('bad');
+    a.onclick = () => {
+      const code = inp.value.trim().toUpperCase();
+      if (code.length !== 4) { inp.classList.add('bad'); return; }
+      try { this.g.halt && this.g.halt(); } catch (e) { console.warn(e); }
+      m.remove();
+      this.hideAll();
+      import('../pad.js').then(({ startPad }) => startPad(code));
+    };
+    b.onclick = () => this.closeModal(m);
+  }
+
+  // ---------------------------------------------------------------- credits
+  creditsPage() {
+    this.view = 'credits';
+    const { body } = this.pageShell('CREDITS');
+    const box = h('div', 'fm-credits', body);
+    this.logo(box, 'mid');
+    h('div', 'fm-tag small', box, `<span>ANGLE.</span><span>SMOKE.</span><span>POINTS.</span>`);
+    const us = (s) => String(s).replace(/\blicence/g, 'license').replace(/\bLicence/g, 'License').replace(/\bcentre/g, 'center');   // manifests are written in mixed spelling
+    let lines = [];
+    try { lines = (this.g.credits && this.g.credits()) || []; } catch (e) { lines = []; }
+    const rowsEl = h('div', 'cr-rows', box);
+    const add = (k, v, parent = rowsEl) => h('div', 'cr-row' + (k ? '' : ' plain'), parent, k ? `<span class="k">${esc(us(k))}</span><span>${esc(us(v))}</span>` : `<span>${esc(us(v))}</span>`);
+    h('div', 'cr-sec', rowsEl, 'CARS');
+    if (!lines.length) add('', 'Car models from the Southline library.');
+    for (const line of lines) {
+      const s = String(line), m = /^([^:—–]{2,30})\s*[:—–]\s+(.+)$/.exec(s);
+      if (m) add(m[1].trim().toUpperCase(), m[2]); else add('', s);
+    }
+    // scenery: generated from the props manifest (one row per distinct source), filled in when it arrives
+    h('div', 'cr-sec', rowsEl, 'SCENERY');
+    const scenery = h('div', 'cr-group', rowsEl);
+    add('', 'Trees, rocks, barriers and set pieces from the Southline library.', scenery);
+    fetch(ART_BASE.replace(/art\/$/, 'props/manifest.json')).then((r) => (r.ok ? r.json() : null)).then((m) => {
+      const list = Array.isArray(m) ? m : m && Array.isArray(m.props) ? m.props : null;
+      if (!list || !scenery.isConnected) return;
+      const seen = new Map();
+      for (const pr of list) {
+        if (!pr || !pr.credit) continue;
+        const mm = /^(.*?)\s+-\s+(.*)$/.exec(String(pr.credit)), name = (mm ? mm[1] : String(pr.credit)).replace(/\s*\([^)]*\)\s*$/, ''), src = mm ? mm[2] : '';
+        if (!seen.has(name)) seen.set(name, src);
+      }
+      if (!seen.size) return;
+      scenery.innerHTML = '';
+      for (const [name, src] of seen) add(name.toUpperCase(), src || 'Southline library', scenery);
+    }).catch(() => { /* keep the summary line */ });
+    h('div', 'cr-sec', rowsEl, 'SURFACES · SKIES · ART');
+    add('TEXTURES', 'Southline library road, ground and rock materials; Poly Haven (CC0) asphalt, gravel, sand and forest floor.');
+    add('ARTWORK', 'Key art, loading screens, medals and controller art supplied by the player.');
+    h('div', 'cr-sec', rowsEl, 'BUILT WITH');
+    add('ENGINE', 'three.js');
+    add('TYPEFACE', 'Rajdhani — Indian Type Foundry (SIL Open Font License)');
+    h('div', 'cr-thanks', box, 'THANKS FOR DRIVING');
+  }
+  showCredits() { if (!this.stack.length) this.showMain(); this.push(() => this.creditsPage()); }
+}

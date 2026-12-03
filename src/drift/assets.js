@@ -1,0 +1,373 @@
+// FULL LOCK — environment assets: tileable PBR texture sets, dressing props, optional sky panoramas.
+// Files: public/drift/tex/<name>_{col,nrm,arm}.jpg, public/drift/props/<name>.glb + manifest.json, public/drift/art/sky_<map>.jpg.
+//
+//   const { map, normalMap, armMap, tile } = await loadTexSet('asphalt', { repeat: 20 / 4 });   // tile = metres one repeat was authored for
+//   const mat = await texMaterial('asphalt', { repeat: [w / 4, len / 4] });                      // ready MeshStandardMaterial
+//   const { scene, size, tris } = await loadProp('cone');  world.add(scene.clone());            // origin = ground, footprint centre
+//   const parts = await loadPropMeshes('cone');            // [{ geometry, material }] transforms baked → THREE.InstancedMesh
+//   listProps()                                            // [{ name, size:[x,y,z], tris, tags, ... }] (sync, inlined table)
+//   const sky = await loadSky('valley');                   // { texture } | null
+//
+// Everything is cached (textures by URL, props by name); returned textures are per-(name, repeat) clones that share
+// one GPU upload. Colour spaces: albedo sRGB, normal / arm linear. Normals are OpenGL (+Y up). arm = AO (R), roughness (G),
+// metalness (B). A missing file never throws: textures fall back to flat neutrals, props to a box of the manifest size.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+// Dev server: /public is served at the web root for every page (dev/*.html too). Build: relative to index.html.
+let ROOT = (import.meta.env && import.meta.env.DEV) ? '/' : ((import.meta.env && import.meta.env.BASE_URL) || './');
+export function setAssetRoot(url) { ROOT = url.endsWith('/') ? url : url + '/'; }
+const url = (p) => ROOT + 'drift/' + p;
+
+// ---------------------------------------------------------------------------------------------------------------
+// Texture sets. tile = real-world metres covered by ONE repeat (so repeat = surfaceMetres / tile).
+// px = albedo resolution. See public/drift/tex/SOURCES.txt for where each came from.
+export const TEX_SETS = {
+  /*TEX-BEGIN*/
+  asphalt: { tile: 4, px: 2048 },   // clean dark race tarmac
+  asphalt_worn: { tile: 4, px: 2048 },   // grey, cracked
+  asphalt_patch: { tile: 8, px: 2048 },   // patched/repaired road; 8 m tile
+  asphalt_wet: { tile: 8, px: 2048 },   // rain-soaked night tarmac; puddles are mirror-smooth (rough 0.03)
+  concrete: { tile: 3, px: 2048 },   // cast slab concrete with panel joints: aprons, lot paving, barriers
+  concrete_wall: { tile: 3, px: 1024 },   // board-formed wall concrete (form lines run along U): tunnels, retaining / avalanche walls
+  curb: { tile: 2, px: 1024 },   // U along the track: 1 repeat = 2 m (1 m red + 1 m white); V across the kerb (0..1 = full width, rubber heaviest mid-kerb)
+  paint_line: { tile: 2, px: 1024, mask: true },   // white; tint with material.color for yellow. paint_line_mask.jpg = paint coverage (use as alphaMap to lay it over any road)
+  grass: { tile: 3, px: 1024 },   // lush mown/meadow green
+  grass_dry: { tile: 3, px: 1024 },   // straw / autumn verge grass
+  dirt: { tile: 3, px: 1024 },   // brown stony soil
+  gravel: { tile: 2, px: 1024 },   // fine run-off gravel
+  sand: { tile: 3, px: 1024 },   // natural beach / desert sand
+  forest_floor: { tile: 3, px: 1024 },   // leaf + twig litter
+  rock: { tile: 6, px: 1024 },   // grey fractured cliff, strata run horizontally in U
+  rock_red: { tile: 6, px: 1024 },   // red sandstone
+  snow: { tile: 4, px: 1024 },   // albedo ~0.8 linear: keep exposure in mind
+  metal_rail: { tile: 1, px: 1024 },   // metalness 1: needs scene.environment
+  rust: { tile: 2, px: 1024 },   // heavy flaking rust
+  container: { tile: 1.8, px: 1024 },   // neutral light-grey paint so material.color tints it any livery; corrugations run vertically (V up)
+  deck: { tile: 2, px: 2048 },   // diamond tread plate, four 1 m plates per tile; metalness 1: needs scene.environment
+  // [tg] terrain layer sets (tools/env/scripts/build_ground.py); h: true = <name>_h.jpg height map for height-blended transitions
+  scree: { tile: 3, px: 1024, h: true },   // grey talus / broken rock under cliffs
+  scree_red: { tile: 3, px: 1024, h: true },   // red sandstone talus / rubble
+  verge: { tile: 3, px: 1024, h: true },   // bare earth with dry tufts: verges, under trees
+  gravel_pale: { tile: 2.5, px: 1024, h: true },   // pale crushed-stone road shoulder
+  earth_cracked: { tile: 3.5, px: 1024, h: true },   // sun-baked cracked clay pan
+  concrete_cracked: { tile: 3.5, px: 1024, h: true },   // old cracked apron concrete
+  sand_ripple: { tile: 4, px: 1024, h: true },   // wind-rippled drift sand
+  snow_dirty: { tile: 3, px: 1024, h: true },   // plowed roadside snow, gritty and grey
+  hull: { tile: 4, px: 1024, h: true },   // pale station hull plating (4 m tile, 256 px/m); arm B = bare-metal plates and fasteners
+  /*TEX-END*/
+};
+
+const texLoader = new THREE.TextureLoader();
+const baseTex = new Map();   // url → Promise<Texture | null>
+const setCache = new Map();  // name|repeat|aniso → Promise<set>
+
+function flatTexture(r, g, b, srgb) {
+  const t = new THREE.DataTexture(new Uint8Array([r, g, b, 255]), 1, 1, THREE.RGBAFormat);
+  t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.needsUpdate = true; return t;
+}
+function loadBase(file, srgb) {
+  const u = url('tex/' + file);
+  if (!baseTex.has(u)) {
+    baseTex.set(u, new Promise((res) => {
+      texLoader.load(u, (t) => {
+        t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+        t.wrapS = t.wrapT = THREE.RepeatWrapping;
+        t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter;
+        res(t);
+      }, undefined, () => res(null));
+    }));
+  }
+  return baseTex.get(u);
+}
+function variant(base, fallback, repeat, aniso) {
+  const t = base ? base.clone() : fallback;          // clone shares the Source → one GPU upload
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  if (Array.isArray(repeat)) t.repeat.set(repeat[0], repeat[1]); else t.repeat.set(repeat, repeat);
+  t.anisotropy = aniso; t.needsUpdate = true; return t;
+}
+
+/** → { map, normalMap, armMap, alphaMap?, tile, name, missing }. `repeat`: number or [u, v]. */
+export function loadTexSet(name, { repeat = 1, aniso = 8 } = {}) {
+  const key = name + '|' + (Array.isArray(repeat) ? repeat.join(',') : repeat) + '|' + aniso;
+  if (!setCache.has(key)) {
+    const info = TEX_SETS[name] || {};
+    const jobs = [loadBase(name + '_col.jpg', true), loadBase(name + '_nrm.jpg', false), loadBase(name + '_arm.jpg', false)];
+    if (info.mask) jobs.push(loadBase(name + '_mask.jpg', false));
+    setCache.set(key, Promise.all(jobs).then(([col, nrm, arm, mask]) => {
+      if (!col) console.warn(`[assets] texture set "${name}" is missing (public/drift/tex/${name}_col.jpg), using a flat fallback`);
+      const set = {
+        name, tile: info.tile || 1, missing: !col,
+        map: variant(col, flatTexture(128, 128, 128, true), repeat, aniso),
+        normalMap: variant(nrm, flatTexture(128, 128, 255, false), repeat, aniso),
+        armMap: variant(arm, flatTexture(255, 220, 0, false), repeat, aniso),
+      };
+      if (mask) set.alphaMap = variant(mask, null, repeat, aniso);
+      return set;
+    }));
+  }
+  return setCache.get(key);
+}
+
+/** Convenience: a MeshStandardMaterial wired with a texture set (roughness / metalness / AO all read the arm map). */
+export async function texMaterial(name, { repeat = 1, aniso = 8, normalScale = 1, ao = true, ...params } = {}) {
+  const s = await loadTexSet(name, { repeat, aniso });
+  const m = new THREE.MeshStandardMaterial({
+    map: s.map, normalMap: s.normalMap, roughnessMap: s.armMap, metalnessMap: s.armMap,
+    roughness: 1, metalness: 1, ...params,
+  });
+  if (ao) { m.aoMap = s.armMap; m.aoMapIntensity = 1; }
+  m.normalScale.set(normalScale, normalScale);
+  m.name = 'tex:' + name; m.userData.tile = s.tile;
+  return m;
+}
+
+/** Atlas cells of public/drift/tex/grass_cards.png (u0, v0, u1, v1 with v up), blades rooted at the bottom edge of each cell. */
+export const GRASS_CARDS = {
+  /*CARDS-BEGIN*/
+  strip_a: { uv: [0.0107, 0.8267, 0.4971, 0.9932], aspect: 2.921, height: 0.38 },
+  strip_b: { uv: [0.0122, 0.6602, 0.4976, 0.7974], aspect: 3.537, height: 0.32 },
+  strip_c: { uv: [0.0151, 0.4922, 0.4902, 0.6543], aspect: 2.931, height: 0.36 },
+  clump_a: { uv: [0.5625, 0.7935, 0.7124, 0.9888], aspect: 0.767, height: 0.55 },
+  clump_b: { uv: [0.7910, 0.7935, 0.9678, 0.9873], aspect: 0.912, height: 0.55 },
+  clump_c: { uv: [0.5176, 0.5093, 0.6436, 0.7358], aspect: 0.556, height: 0.7 },
+  clump_d: { uv: [0.6865, 0.5088, 0.8169, 0.7295], aspect: 0.591, height: 0.7 },
+  clump_e: { uv: [0.8433, 0.5088, 0.9893, 0.7378], aspect: 0.638, height: 0.7 },
+  weed_a: { uv: [0.0063, 0.2217, 0.1606, 0.3730], aspect: 1.019, height: 0.3 },
+  weed_b: { uv: [0.1719, 0.2217, 0.3335, 0.3970], aspect: 0.922, height: 0.32 },
+  weed_c: { uv: [0.3599, 0.2217, 0.4971, 0.3872], aspect: 0.829, height: 0.3 },
+  weed_d: { uv: [0.3364, 0.0137, 0.4912, 0.1880], aspect: 0.888, height: 0.32 },
+  blade_a: { uv: [0.5342, 0.0171, 0.5659, 0.4819], aspect: 0.068, height: 0.5 },
+  blade_b: { uv: [0.6250, 0.0020, 0.6670, 0.4888], aspect: 0.086, height: 0.5 },
+  blade_c: { uv: [0.7246, 0.0029, 0.7573, 0.4951], aspect: 0.066, height: 0.5 },
+  blade_d: { uv: [0.8257, 0.0024, 0.8555, 0.4873], aspect: 0.061, height: 0.5 },
+  blade_e: { uv: [0.9263, 0.0283, 0.9521, 0.4785], aspect: 0.057, height: 0.5 },
+  /*CARDS-END*/
+};
+let cardsTex = null;
+export function loadGrassCards({ aniso = 4 } = {}) {
+  if (!cardsTex) {
+    cardsTex = new Promise((res) => texLoader.load(url('tex/grass_cards.png'), (t) => {
+      t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = aniso; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; res(t);
+    }, undefined, () => res(null)));
+  }
+  return cardsTex;   // → Texture | null; use with alphaTest ≈ 0.4, side: DoubleSide
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Props. Inlined copy of public/drift/props/manifest.json (written by the asset build) so listProps() is synchronous.
+export const PROPS = [
+  /*PROPS-BEGIN*/
+  {"name": "cone", "size": [0.39, 0.71, 0.39], "tris": 752, "tags": ["lot", "track"], "kb": 187, "credit": "Traffic Cone Set 1 - Southline Models library (source/licence not recorded: check before shipping)"},
+  {"name": "cone_tall", "size": [0.47, 0.94, 0.47], "tris": 752, "tags": ["lot", "track"], "kb": 187, "credit": "Traffic Cone Set 1 - Southline Models library (source/licence not recorded: check before shipping)"},
+  {"name": "delineator", "size": [0.36, 1.1, 0.34], "tris": 434, "tags": ["lot", "track"], "kb": 179, "credit": "Traffic Cone Set 1 - Southline Models library (source/licence not recorded: check before shipping)"},
+  {"name": "channelizer", "size": [0.57, 1.15, 0.38], "tris": 236, "tags": ["lot", "track"], "kb": 175, "credit": "Traffic Cone Set 1 - Southline Models library (source/licence not recorded: check before shipping)"},
+  {"name": "jersey_barrier", "size": [1.81, 0.85, 0.52], "tris": 1400, "tags": ["lot", "redrock", "barrier"], "kb": 135, "credit": "Barrier 2 (concrete-barriers.zip, Sketchfab) - Southline Models library (user-verified free for any use, Sketchfab download)"},
+  {"name": "jersey_striped", "size": [2.0, 0.81, 0.69], "tris": 442, "tags": ["lot", "barrier"], "kb": 740, "credit": "Fence 1 - Southline Models library (source/licence not recorded: check before shipping)"},
+  {"name": "container_a", "size": [2.44, 2.59, 6.06], "tris": 992, "tags": ["lot", "ring"], "kb": 552, "credit": "Industrial Props Pack 1 (factory-props.zip, Sketchfab) - Southline Models library (user-verified free for any use, Sketchfab download)"},
+  {"name": "container_b", "size": [2.44, 2.6, 6.05], "tris": 959, "tags": ["lot", "ring"], "kb": 436, "credit": "Industrial Props Pack 1 (factory-props.zip, Sketchfab) - Southline Models library (user-verified free for any use, Sketchfab download)"},
+  {"name": "crate", "size": [0.93, 0.93, 0.93], "tris": 192, "tags": ["lot", "ring"], "kb": 158, "credit": "Industrial Props Pack 1 (factory-props.zip, Sketchfab) - Southline Models library (user-verified free for any use, Sketchfab download)"},
+  {"name": "pallet", "size": [0.81, 0.16, 1.2], "tris": 348, "tags": ["lot"], "kb": 168, "credit": "Industrial Props Pack 1 (factory-props.zip, Sketchfab) - Southline Models library (user-verified free for any use, Sketchfab download)"},
+  {"name": "pallet_stack", "size": [1.2, 1.11, 1.23], "tris": 2088, "tags": ["lot"], "kb": 658, "credit": "Industrial Props Pack 1 (factory-props.zip, Sketchfab) - Southline Models library (user-verified free for any use, Sketchfab download)"},
+  {"name": "crate_stack", "size": [1.47, 1.38, 1.08], "tris": 1325, "tags": ["lot", "ring"], "kb": 1191, "credit": "Industrial Props Pack 1 (factory-props.zip, Sketchfab) - Southline Models library (user-verified free for any use, Sketchfab download)"},
+  {"name": "barrel", "size": [0.5, 0.9, 0.5], "tris": 419, "tags": ["lot", "ring"], "kb": 151, "credit": "Industrial Props Pack 1 (factory-props.zip, Sketchfab) - Southline Models library (user-verified free for any use, Sketchfab download)"},
+  {"name": "generator", "size": [4.3, 1.79, 1.85], "tris": 2500, "tags": ["lot", "ring"], "kb": 467, "credit": "Industrial Props Pack 1 (factory-props.zip, Sketchfab) - Southline Models library (user-verified free for any use, Sketchfab download)"},
+  {"name": "work_light", "size": [0.66, 1.72, 0.62], "tris": 1500, "tags": ["lot", "ring"], "lights": {"positions": [[-0.03, 1.6, -0.0]], "aim": "down", "kind": "work light"}, "kb": 204, "credit": "Industrial Props Pack 1 (factory-props.zip, Sketchfab) - Southline Models library (user-verified free for any use, Sketchfab download)"},
+  {"name": "pipe_run", "size": [7.74, 0.57, 0.57], "tris": 576, "tags": ["ring"], "kb": 327, "credit": "Industrial Props Pack 1 (factory-props.zip, Sketchfab) - Southline Models library (user-verified free for any use, Sketchfab download)"},
+  {"name": "pipe_bend", "size": [2.13, 0.57, 2.1], "tris": 768, "tags": ["ring"], "kb": 325, "credit": "Industrial Props Pack 1 (factory-props.zip, Sketchfab) - Southline Models library (user-verified free for any use, Sketchfab download)"},
+  {"name": "pipe_valve", "size": [0.5, 0.91, 1.15], "tris": 999, "tags": ["ring"], "kb": 153, "credit": "Industrial Props Pack 1 (factory-props.zip, Sketchfab) - Southline Models library (user-verified free for any use, Sketchfab download)"},
+  {"name": "strip_light", "size": [1.35, 0.13, 0.23], "tris": 386, "tags": ["ring", "lot"], "kb": 133, "credit": "Industrial Props Pack 1 (factory-props.zip, Sketchfab) - Southline Models library (user-verified free for any use, Sketchfab download)"},
+  {"name": "fence_chainlink", "size": [5.67, 3.5, 0.11], "tris": 1200, "tags": ["lot", "ring"], "alpha": "blend", "kb": 717, "credit": "Fence 13 - Southline Models library (user-verified free for any use, Sketchfab download)"},
+  {"name": "fence_timber", "size": [5.0, 0.7, 0.93], "tris": 606, "tags": ["valley", "heights"], "kb": 775, "credit": "Fence 9 (wooden farm fence, Sketchfab) - licensed by the user"},
+  {"name": "utility_pole", "size": [0.54, 6.86, 2.1], "tris": 1500, "origin": "pole-base", "tags": ["valley", "lot"], "kb": 908, "credit": "Street Lamp Pack 1 (Sketchfab) - licensed by the user"},
+  {"name": "lamp_wood", "size": [0.67, 6.86, 3.24], "tris": 1250, "origin": "pole-base", "tags": ["valley", "lot"], "lights": {"positions": [[-0.0, 5.17, 1.97]], "aim": "down", "kind": "street lamp"}, "kb": 898, "credit": "Street Lamp Pack 1 (Sketchfab) - licensed by the user"},
+  {"name": "lamp_arm", "size": [0.51, 7.6, 3.12], "tris": 804, "origin": "pole-base", "tags": ["valley", "lot", "heights"], "emissive": "Light", "lights": {"positions": [[-0.0, 7.21, 2.52]], "aim": "down", "kind": "street lamp"}, "kb": 37, "credit": "Street Lamp Set 1 - Southline Models library (user-verified free for any use, Sketchfab download)"},
+  {"name": "warehouse_quonset", "size": [19.22, 8.27, 27.44], "tris": 9648, "tags": ["lot", "building"], "kb": 1302, "credit": "Hangar 2 - Southline Models library (user-verified free for any use, Sketchfab download)"},
+  {"name": "boulder_a", "size": [2.24, 1.48, 3.36], "tris": 800, "tags": ["valley", "heights"], "kb": 499, "credit": "rock_moss_set_01 - Poly Haven (CC0)"},
+  {"name": "boulder_b", "size": [2.14, 1.76, 1.96], "tris": 799, "tags": ["valley", "heights"], "kb": 498, "credit": "rock_moss_set_01 - Poly Haven (CC0)"},
+  {"name": "boulder_c", "size": [2.65, 1.23, 3.27], "tris": 800, "tags": ["valley", "heights"], "kb": 501, "credit": "rock_moss_set_01 - Poly Haven (CC0)"},
+  {"name": "redrock_a", "size": [8.06, 2.81, 3.94], "tris": 1500, "tags": ["redrock"], "kb": 871, "credit": "namaqualand_boulder_02 - Poly Haven (CC0)"},
+  {"name": "redrock_c", "size": [12.26, 4.4, 16.99], "tris": 1499, "tags": ["redrock"], "kb": 3186, "note": "wide outcrop (non-uniformly scaled scan)", "credit": "namaqualand_boulder_02 - Poly Haven (CC0)"},
+  {"name": "garage", "size": [10.3, 4.0, 9.27], "tris": 975, "tags": ["lot", "building"], "kb": 357, "credit": "Military Base Pack 1 - Southline Models library (user-verified free for any use, Sketchfab download)"},
+  {"name": "fuel_tank", "size": [5.19, 2.22, 1.76], "tris": 2999, "tags": ["lot", "ring"], "kb": 680, "credit": "Tank 2 - Southline Models library (user-verified free for any use, Sketchfab download)"},
+  {"name": "pine_a", "size": [6.76, 22.0, 6.48], "tris": 630, "tags": ["valley", "heights", "tree"], "alpha": "test", "kb": 621, "credit": "Tree Pack 1 - Southline Models library (source/licence not recorded: check before shipping)", "lod": "pine_a_lod"},
+  {"name": "pine_b", "size": [9.27, 17.0, 9.27], "tris": 624, "tags": ["valley", "heights", "tree"], "alpha": "test", "kb": 621, "credit": "Tree Pack 1 - Southline Models library (source/licence not recorded: check before shipping)", "lod": "pine_b_lod"},
+  {"name": "pine_c", "size": [6.29, 11.0, 5.82], "tris": 624, "tags": ["valley", "heights", "tree"], "alpha": "test", "kb": 620, "credit": "Tree Pack 1 - Southline Models library (source/licence not recorded: check before shipping)", "lod": "pine_c_lod"},
+  {"name": "birch_autumn", "size": [6.69, 12.0, 7.75], "tris": 285, "tags": ["valley", "heights", "tree"], "alpha": "test", "kb": 176, "credit": "Tree Pack 1 - Southline Models library (source/licence not recorded: check before shipping)"},
+  {"name": "pine_a_lod", "size": [5.21, 22.0, 5.18], "tris": 117, "tags": ["valley", "heights", "tree"], "alpha": "test", "kb": 438, "credit": "Tree Pack 1 - Southline Models library (source/licence not recorded: check before shipping)"},
+  {"name": "pine_b_lod", "size": [7.9, 17.0, 7.9], "tris": 109, "tags": ["valley", "heights", "tree"], "alpha": "test", "kb": 438, "credit": "Tree Pack 1 - Southline Models library (source/licence not recorded: check before shipping)"},
+  {"name": "pine_c_lod", "size": [2.95, 11.0, 2.98], "tris": 109, "tags": ["valley", "heights", "tree"], "alpha": "test", "kb": 438, "credit": "Tree Pack 1 - Southline Models library (source/licence not recorded: check before shipping)"},
+  {"name": "conifer_card_a", "size": [7.46, 28.0, 7.2], "tris": 109, "tags": ["valley", "heights", "tree"], "alpha": "test", "kb": 438, "credit": "Tree Pack 1 - Southline Models library (source/licence not recorded: check before shipping)"},
+  {"name": "conifer_card_b", "size": [6.53, 16.0, 6.53], "tris": 36, "tags": ["valley", "heights", "tree"], "alpha": "test", "kb": 435, "credit": "Tree Pack 1 - Southline Models library (source/licence not recorded: check before shipping)"},
+  {"name": "oak", "size": [8.65, 10.03, 7.95], "tris": 2877, "tags": ["valley", "tree"], "alpha": "test", "kb": 1172, "credit": "Oak Tree 4 - Southline Models library (source/licence not recorded: check before shipping)"},
+  {"name": "oak_autumn", "size": [10.28, 11.53, 9.23], "tris": 2877, "tags": ["valley", "tree"], "alpha": "test", "kb": 1179, "credit": "Oak Tree 4 - Southline Models library (source/licence not recorded: check before shipping)"},
+  {"name": "oak_big", "size": [14.31, 12.0, 11.14], "tris": 5669, "tags": ["valley", "tree"], "alpha": "test", "kb": 1122, "credit": "Oak Tree 3 - Southline Models library (source/licence not recorded: check before shipping)"},
+  {"name": "billboard", "size": [11.07, 12.23, 3.68], "tris": 1655, "tags": ["lot", "valley", "redrock"], "face": {"material": "Face", "size": [11.07, 4.43], "faces": 2}, "kb": 240, "note": "advert panel = material 'Face' (UV 0..1): set .map / .emissiveMap", "credit": "Billboard 1 - Southline Models library (user-verified free for any use, Sketchfab download)"},
+  {"name": "redrock_b", "size": [7.67, 8.38, 10.29], "tris": 1500, "tags": ["redrock"], "kb": 3186, "note": "tall formation (non-uniformly scaled scan)", "credit": "namaqualand_boulder_02 - Poly Haven (CC0)"},
+  {"name": "agave", "size": [1.5, 0.31, 1.49], "tris": 360, "tags": ["redrock", "plant"], "alpha": "test", "kb": 24, "credit": "Shrub 2 - Southline Models library (source/licence not recorded: check before shipping)"},
+  {"name": "bush_dry", "size": [1.45, 1.2, 1.59], "tris": 244, "tags": ["redrock", "valley", "plant"], "alpha": "test", "alphaTest": 0.4, "kb": 264, "credit": "Shrub 1 - Southline Models library (source/licence not recorded: check before shipping)"},
+  {"name": "guardrail", "size": [4.0, 0.77, 0.35], "tris": 90, "tags": ["valley", "heights", "barrier"], "emissive": "Reflector", "kb": 110, "credit": "generated for FULL LOCK (procedural mesh; textures from this pack / Southline Sign Set 6 atlas)"},
+  {"name": "guardrail_end", "size": [4.0, 0.77, 0.35], "tris": 54, "tags": ["valley", "heights", "barrier"], "kb": 106, "credit": "generated for FULL LOCK (procedural mesh; textures from this pack / Southline Sign Set 6 atlas)"},
+  {"name": "reflector_post", "size": [0.12, 1.05, 0.08], "tris": 35, "tags": ["valley", "heights"], "emissive": "Reflector", "kb": 5, "credit": "generated for FULL LOCK (procedural mesh; textures from this pack / Southline Sign Set 6 atlas)"},
+  {"name": "snow_pole", "size": [0.06, 2.8, 0.06], "tris": 118, "tags": ["heights"], "emissive": "Reflector", "kb": 11, "credit": "generated for FULL LOCK (procedural mesh; textures from this pack / Southline Sign Set 6 atlas)"},
+  {"name": "chevron_right", "size": [0.6, 1.95, 0.06], "tris": 14, "tags": ["sign"], "kb": 41, "credit": "generated for FULL LOCK (procedural mesh; textures from this pack / Southline Sign Set 6 atlas)"},
+  {"name": "chevron_left", "size": [0.6, 1.95, 0.06], "tris": 14, "tags": ["sign"], "kb": 41, "credit": "generated for FULL LOCK (procedural mesh; textures from this pack / Southline Sign Set 6 atlas)"},
+  {"name": "chevron_board_right", "size": [1.8, 1.95, 0.06], "tris": 24, "tags": ["sign"], "kb": 42, "credit": "generated for FULL LOCK (procedural mesh; textures from this pack / Southline Sign Set 6 atlas)"},
+  {"name": "chevron_board_left", "size": [1.8, 1.95, 0.06], "tris": 24, "tags": ["sign"], "kb": 42, "credit": "generated for FULL LOCK (procedural mesh; textures from this pack / Southline Sign Set 6 atlas)"},
+  {"name": "sign_curve_right", "size": [1.06, 2.27, 0.06], "tris": 14, "tags": ["sign"], "kb": 39, "credit": "generated for FULL LOCK (procedural mesh; textures from this pack / Southline Sign Set 6 atlas)"},
+  {"name": "sign_curve_left", "size": [1.06, 2.27, 0.06], "tris": 14, "tags": ["sign"], "kb": 39, "credit": "generated for FULL LOCK (procedural mesh; textures from this pack / Southline Sign Set 6 atlas)"},
+  {"name": "sign_winding", "size": [1.06, 2.27, 0.06], "tris": 14, "tags": ["sign"], "kb": 40, "credit": "generated for FULL LOCK (procedural mesh; textures from this pack / Southline Sign Set 6 atlas)"},
+  {"name": "sign_speed", "size": [0.6, 2.27, 0.06], "tris": 14, "tags": ["sign"], "kb": 42, "credit": "generated for FULL LOCK (procedural mesh; textures from this pack / Southline Sign Set 6 atlas)"},
+  {"name": "sign_slow", "size": [1.06, 2.27, 0.06], "tris": 14, "tags": ["sign"], "kb": 43, "credit": "generated for FULL LOCK (procedural mesh; textures from this pack / Southline Sign Set 6 atlas)"},
+  {"name": "barrier_water_red", "size": [2.12, 0.95, 0.52], "tris": 198, "tags": ["lot", "barrier"], "kb": 15, "credit": "generated for FULL LOCK (procedural mesh; textures from this pack / Southline Sign Set 6 atlas)"},
+  {"name": "barrier_water_white", "size": [2.12, 0.95, 0.52], "tris": 198, "tags": ["lot", "barrier"], "kb": 15, "credit": "generated for FULL LOCK (procedural mesh; textures from this pack / Southline Sign Set 6 atlas)"},
+  {"name": "tyre", "size": [0.65, 0.21, 0.65], "tris": 440, "tags": ["lot"], "kb": 26, "credit": "generated for FULL LOCK (procedural mesh; textures from this pack / Southline Sign Set 6 atlas)"},
+  {"name": "tyre_stack", "size": [0.67, 0.87, 0.69], "tris": 1760, "tags": ["lot"], "kb": 63, "credit": "generated for FULL LOCK (procedural mesh; textures from this pack / Southline Sign Set 6 atlas)"},
+  {"name": "tyre_stack_tall", "size": [0.69, 1.31, 0.67], "tris": 2640, "tags": ["lot"], "kb": 88, "credit": "generated for FULL LOCK (procedural mesh; textures from this pack / Southline Sign Set 6 atlas)"},
+  {"name": "light_mast", "size": [3.4, 18.0, 0.72], "tris": 200, "origin": "pole-base", "tags": ["lot", "lamp"], "emissive": "Lamp", "lights": {"positions": [[-1.25, 17.5, 0.3], [-0.42, 17.5, 0.3], [0.42, 17.5, 0.3], [1.25, 17.5, 0.3], [-1.25, 16.5, 0.3], [-0.42, 16.5, 0.3], [0.42, 16.5, 0.3], [1.25, 16.5, 0.3]], "aim": "forward (+Z) and 32 deg down", "kind": "floodlight"}, "kb": 118, "note": "floodlight heads face +Z", "credit": "generated for FULL LOCK (procedural mesh; textures from this pack / Southline Sign Set 6 atlas)"},
+  {"name": "light_pole_tech", "size": [0.36, 6.07, 1.18], "tris": 50, "origin": "pole-base", "tags": ["ring", "lamp"], "emissive": "Lamp", "lights": {"positions": [[0, 5.95, 0.5]], "aim": "down", "kind": "led bar"}, "kb": 62, "note": "LED strip + arm face +Z", "credit": "generated for FULL LOCK (procedural mesh; textures from this pack / Southline Sign Set 6 atlas)"},
+  {"name": "hazard_block", "size": [2.0, 0.86, 0.6], "tris": 42, "tags": ["ring", "barrier"], "kb": 230, "credit": "generated for FULL LOCK (procedural mesh; textures from this pack / Southline Sign Set 6 atlas)"},
+  {"name": "barrier_metal", "size": [4.0, 0.9, 0.32], "tris": 92, "tags": ["ring", "barrier"], "kb": 225, "credit": "generated for FULL LOCK (procedural mesh; textures from this pack / Southline Sign Set 6 atlas)"},
+  {"name": "sign_frame", "size": [6.05, 6.22, 0.6], "tris": 106, "tags": ["lot", "ring"], "emissive": "Face,Neon", "face": {"material": "Face", "size": [5.76, 2.76]}, "kb": 208, "credit": "generated for FULL LOCK (procedural mesh; textures from this pack / Southline Sign Set 6 atlas)"},
+  {"name": "wall_panel", "size": [4.0, 3.5, 1.6], "tris": 18, "tags": ["heights", "valley"], "kb": 403, "credit": "generated for FULL LOCK (procedural mesh; textures from this pack / Southline Sign Set 6 atlas)"},
+  {"name": "cactus", "size": [2.1, 5.55, 0.5], "tris": 918, "tags": ["redrock", "plant"], "kb": 43, "credit": "generated for FULL LOCK (procedural mesh; textures from this pack / Southline Sign Set 6 atlas)"},
+  {"name": "cactus_small", "size": [0.44, 3.5, 1.15], "tris": 500, "tags": ["redrock", "plant"], "kb": 28, "credit": "generated for FULL LOCK (procedural mesh; textures from this pack / Southline Sign Set 6 atlas)"},
+  {"name": "oak_big_autumn", "size": [14.31, 12.0, 11.14], "tris": 5669, "tags": ["valley", "tree"], "alpha": "test", "kb": 1120, "credit": "Oak Tree 3 - Southline Models library (source/licence not recorded: check before shipping)"},
+  {"name": "oak_big_gold", "size": [9.26, 10.5, 12.66], "tris": 5669, "tags": ["valley", "tree"], "alpha": "test", "kb": 1125, "credit": "Oak Tree 3 - Southline Models library (source/licence not recorded: check before shipping)"},
+  {"name": "oak_big_red", "size": [11.33, 9.5, 10.49], "tris": 5669, "tags": ["valley", "tree"], "alpha": "test", "kb": 1113, "credit": "Oak Tree 3 - Southline Models library (source/licence not recorded: check before shipping)"},
+  {"name": "bush", "size": [1.45, 1.2, 1.59], "tris": 244, "tags": ["valley", "heights", "plant"], "alpha": "test", "alphaTest": 0.4, "kb": 275, "credit": "Shrub 1 - Southline Models library (source/licence not recorded: check before shipping)"},
+  {"name": "fern", "size": [0.55, 0.29, 0.61], "tris": 784, "tags": ["valley", "plant"], "alpha": "test", "alphaTest": 0.4, "kb": 105, "credit": "fern_02 - Poly Haven (CC0)"},
+  {"name": "fern_b", "size": [0.57, 0.21, 0.59], "tris": 816, "tags": ["valley", "plant"], "alpha": "test", "alphaTest": 0.4, "kb": 106, "credit": "fern_02 - Poly Haven (CC0)"},
+  /*PROPS-END*/
+];
+const propIndex = new Map(PROPS.map((p) => [p.name, p]));
+
+/** → [{ name, size:[x,y,z] (m), tris, tags, kb, credit, and when relevant: lod (name of the cheap far version),
+ *  alpha ('test' | 'blend'), emissive (material name(s) of lamp lenses / reflectors / screens), face ({ material, size }),
+ *  lights ({ positions:[[x,y,z]], aim, kind } for real light sources), note }] */
+export function listProps() { return PROPS; }
+export function propInfo(name) { return propIndex.get(name) || null; }
+/** props tagged for a map / kind: propsByTag('heights'), propsByTag('barrier'), propsByTag('tree') ... */
+export function propsByTag(tag) { return PROPS.filter((p) => (p.tags || []).includes(tag)); }
+/** Find a prop instance's named material(s) — e.g. the 'Face' panel of a billboard / sign_frame, or 'Lamp' lenses to switch on at night.
+ *  Materials are shared between clones of a prop: clone the material first if only one instance should change. */
+export function propMaterials(object, name) {
+  const out = new Set();
+  object.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) if (m && m.name === name) out.add(m); });
+  return [...out];
+}
+
+const gltfLoader = new GLTFLoader();
+const propCache = new Map();
+const meshCache = new Map();
+
+function tune(scene, info) {
+  let tris = 0;
+  // Leaf cards use a low cut-off: with mip-mapping the averaged alpha of a sparse crown drops below 0.5 at distance and the
+  // leaves would vanish (bare branches); at 0.22 crowns stay full and simply get denser far away.
+  const foliage = !!info && (info.tags || []).some((t) => t === 'tree' || t === 'plant');
+  const cut = info && info.alphaTest != null ? info.alphaTest : (foliage ? 0.22 : 0.5);
+  scene.traverse((o) => {
+    if (!o.isMesh) return;
+    o.castShadow = true; o.receiveShadow = true;
+    const g = o.geometry; tris += (g.index ? g.index.count : g.attributes.position.count) / 3;
+    for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+      if (!m || m.userData._tuned) continue; m.userData._tuned = true;
+      for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap', 'alphaMap']) if (m[k]) m[k].anisotropy = 4;
+      // foliage cards: hard alpha-test (sorts correctly, writes depth, casts cut-out shadows, lights both faces);
+      // fine wire mesh (manifest alpha: 'blend') keeps real blending because alpha-test mips eat thin wires at distance
+      if (m.alphaTest > 0 || m.transparent) {
+        m.side = THREE.DoubleSide;
+        if (info && info.alpha === 'blend') { m.transparent = true; m.depthWrite = false; m.alphaTest = 0.02; }
+        else { m.transparent = false; m.alphaTest = cut; m.depthWrite = true; m.shadowSide = THREE.DoubleSide; }
+      }
+    }
+  });
+  return tris;
+}
+function placeholder(info) {
+  const [x, y, z] = info.size;
+  const m = new THREE.Mesh(new THREE.BoxGeometry(x, y, z).translate(0, y / 2, 0), new THREE.MeshStandardMaterial({ color: 0x777777, roughness: 0.9 }));
+  m.castShadow = m.receiveShadow = true; const g = new THREE.Group(); g.add(m); return g;
+}
+
+/** → { scene (clone it per use), size: Vector3 (m), tris, info } or null for an unknown name. Origin: ground, footprint centre. */
+export function loadProp(name) {
+  if (!propCache.has(name)) {
+    const info = propIndex.get(name);
+    propCache.set(name, new Promise((res) => {
+      gltfLoader.load(url('props/' + name + '.glb'), (gltf) => {
+        const scene = gltf.scene; scene.name = name;
+        const tris = tune(scene, info);
+        scene.updateMatrixWorld(true);
+        const size = info ? new THREE.Vector3(...info.size) : new THREE.Box3().setFromObject(scene).getSize(new THREE.Vector3());
+        res({ scene, size, tris: info ? info.tris : tris, info: info || null });
+      }, undefined, (e) => {
+        if (!info) { console.warn(`[assets] unknown prop "${name}"`); res(null); return; }
+        console.warn(`[assets] prop "${name}" failed to load, using a box`, e && e.message);
+        res({ scene: placeholder(info), size: new THREE.Vector3(...info.size), tris: 12, info, missing: true });
+      });
+    }));
+  }
+  return propCache.get(name);
+}
+
+/** → [{ geometry, material }] with node transforms baked in and one entry per material: feed straight to InstancedMesh. */
+export function loadPropMeshes(name) {
+  if (!meshCache.has(name)) {
+    meshCache.set(name, loadProp(name).then((p) => {
+      if (!p) return [];
+      p.scene.updateMatrixWorld(true);
+      const inv = new THREE.Matrix4().copy(p.scene.matrixWorld).invert(), m4 = new THREE.Matrix4();
+      const byMat = new Map();
+      p.scene.traverse((o) => {
+        if (!o.isMesh) return;
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        mats.forEach((mat, i) => {
+          let g = o.geometry;
+          if (mats.length > 1) {   // split multi-material meshes by group
+            const grp = g.groups[i]; if (!grp) return;
+            g = g.clone(); const idx = g.index.array.slice(grp.start, grp.start + grp.count); g.setIndex(Array.from(idx)); g.clearGroups();
+          } else g = g.clone();
+          g.applyMatrix4(m4.multiplyMatrices(inv, o.matrixWorld));
+          for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'tangent', 'color'].includes(k)) g.deleteAttribute(k);
+          if (!byMat.has(mat)) byMat.set(mat, []);
+          byMat.get(mat).push(g);
+        });
+      });
+      const out = [];
+      for (const [material, geos] of byMat) {
+        let geometry = geos[0];
+        if (geos.length > 1) {
+          // mergeGeometries needs identical attribute sets
+          const keys = Object.keys(geos[0].attributes).filter((k) => geos.every((g) => g.attributes[k]));
+          for (const g of geos) for (const k of Object.keys(g.attributes)) if (!keys.includes(k)) g.deleteAttribute(k);
+          const allIdx = geos.every((g) => g.index), noneIdx = geos.every((g) => !g.index);
+          const list = (allIdx || noneIdx) ? geos : geos.map((g) => (g.index ? g.toNonIndexed() : g));
+          geometry = mergeGeometries(list, false) || geos[0];
+        }
+        geometry.computeBoundingBox(); geometry.computeBoundingSphere();
+        out.push({ geometry, material });
+      }
+      return out;
+    }));
+  }
+  return meshCache.get(name);
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Optional user-supplied sky panoramas: public/drift/art/sky_<map>.jpg (equirect). null when absent.
+const skyCache = new Map();
+export function loadSky(mapId) {
+  if (!skyCache.has(mapId)) {
+    skyCache.set(mapId, new Promise((res) => {
+      texLoader.load(url('art/sky_' + mapId + '.jpg'), (t) => {
+        t.colorSpace = THREE.SRGBColorSpace; t.mapping = THREE.EquirectangularReflectionMapping;
+        t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping;
+        t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; res({ texture: t });
+      }, undefined, () => res(null));
+    }));
+  }
+  return skyCache.get(mapId);
+}

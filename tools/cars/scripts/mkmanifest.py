@@ -1,0 +1,89 @@
+# measure.json (prep.py) + static car data -> public/drift/cars/manifest.json, and copies car.glb into place.
+#   python3 mkmanifest.py <work_dir> <project_root> [ids...]
+import json, os, sys, shutil
+W, P = sys.argv[1], sys.argv[2]
+ONLY = sys.argv[3:]
+DST = os.path.join(P, 'public', 'drift', 'cars')
+LIB = 'Southline library: Models/Cars/'
+NOLIC = 'author and license not recorded (Southline Models/catalog.csv: source unknown, license unknown; CREDITS.md has no per-model entry)'
+CARS = [
+ dict(id='kite', blurb='Light turbo four with a short wheelbase and modest power: the forgiving one. Easy to initiate, easy to catch.', name='Kaido Kite TR', cls='sedan',
+      source=LIB + 'Sedans/Sedan 9 - Korean Sport Sedan/Sedan 9.blend', credit="User's Southline model library, 'Sedan 9 - Korean Sport Sedan'; " + NOLIC,
+      resembles='2022 Hyundai Elantra N (compact 2.0 turbo sport sedan; front-drive in reality, set up here as a rear-drive drift build)',
+      spec=dict(drivetrain='RWD', powerKW=206, torqueNm=392, massKg=1480, redline=6800, idle=850, cylinders=4, turbo=True, engine='i4', layout='front', weightFront=0.57,
+                gears=6, topKmh=250, zeroTo100=5.4, tireF='245/35R19', tireR='245/35R19'),
+      paints=[('Circuit Blue', '#5d96d8', 'solid'), ('Cyber Gray', '#6c7278', 'metallic'), ('Phantom Black', '#0a0b0d', 'pearl'), ('Ceramic White', '#eceeec', 'solid'), ('Fiery Red', '#b01219', 'pearl'), ('Deep Sea Blue', '#1b3c88', 'metallic')]),
+ dict(id='brawler', blurb='Modern 5.0 V8 fastback. Big torque everywhere, long slides on the throttle, heavy nose.', name='Harlan Brawler GT', cls='muscle',
+      source=LIB + 'Coupes/Coupe 2 - American V8 Muscle/Coupe 2.blend', credit="User's Southline model library, 'Coupe 2 - American V8 Muscle'; " + NOLIC,
+      resembles='2024 Ford Mustang Dark Horse (S650, 5.0 V8 fastback)',
+      spec=dict(drivetrain='RWD', powerKW=373, torqueNm=567, massKg=1790, redline=7500, idle=750, cylinders=8, turbo=False, engine='v8', layout='front', weightFront=0.54,
+                gears=6, topKmh=267, zeroTo100=4.4, tireF='255/40R19', tireR='275/40R19'),
+      paints=[('Ember Blue', '#22344f', 'metallic'), ('Race Red', '#b8141a', 'solid'), ('Grab Blue', '#1b76d0', 'solid'), ('Shadow Black', '#0a0b0d', 'metallic'), ('Pearl White', '#eceeed', 'pearl'), ('Eruption Green', '#1e4a30', 'metallic')]),
+ dict(id='sledge', blurb='Big-block classic on tall sidewalls. Soft, slow steering and a tidal wave of torque: huge lazy drifts.', name="Dixon Sledge '70", cls='classic',
+      source=LIB + 'Coupes/Coupe 4 - 1970 American Muscle Coupe/FINAL_MODEL_SS.fbx', credit="User's Southline model library, 'Coupe 4 - 1970 American Muscle Coupe': user-provided download, licensed by the user (confirmed Nov 17 in Models/catalog.csv); original author not named",
+      resembles='1970 Chevrolet Chevelle SS 454 (LS6 big-block hardtop)',
+      spec=dict(drivetrain='RWD', powerKW=336, torqueNm=678, massKg=1750, redline=6000, idle=800, cylinders=8, turbo=False, engine='v8', layout='front', weightFront=0.57,
+                gears=4, topKmh=210, zeroTo100=6.1, tireF='F70-14', tireR='F70-14'),
+      paints=[('Cranberry Red', '#8a1620', 'solid'), ('Fathom Blue', '#17305c', 'metallic'), ('Tuxedo Black', '#08090a', 'solid'), ('Forest Green', '#1f3d2b', 'metallic'), ('Daytona Yellow', '#e9b616', 'solid'), ('Cortez Silver', '#a9adb0', 'metallic')]),
+ dict(id='sturm', blurb='Rear-engined flat-six that revs to 9000. Enormous traction and a pendulum tail: precise or punishing.', name='Kessler Sturm RS', cls='sports',
+      source=LIB + 'Supercars/Super Car 4 - Rear-Engine Track Coupe/Super Car 4.blend', credit="User's Southline model library, 'Super Car 4 - Rear-Engine Track Coupe'; " + NOLIC,
+      resembles='2023 Porsche 911 GT3 RS (992, rear-engined 4.0 flat-six track coupe)',
+      spec=dict(drivetrain='RWD', powerKW=386, torqueNm=465, massKg=1450, redline=9000, idle=900, cylinders=6, turbo=False, engine='flat6', layout='rear', weightFront=0.39,
+                gears=7, topKmh=296, zeroTo100=3.2, tireF='275/35R20', tireR='335/30R21'),
+      paints=[('Signal Red', '#c2141b', 'solid'), ('Arctic Silver', '#a4a8ac', 'metallic'), ('Shark Blue', '#1c6cc0', 'solid'), ('Mamba Green', '#2c8a3c', 'solid'), ('Racing Yellow', '#f0c20c', 'solid'), ('Chalk White', '#e8e8e3', 'solid')]),
+ dict(id='veloce', blurb='Wide-body 1980s twin-turbo V8, mid-engined and feather light. Nothing, nothing, then all the boost at once: quick hands required.', name="Corsa Veloce '87", cls='super',
+      source="User download 'Old Ferrarri Lookin Drift Car.zip' -> source/lb-works_ferrari_f40_-__free.glb", credit='User-supplied model download (wide-body 1980s supercar, GLB export); the archive carries no license or readme and names no author',
+      resembles='1987 Ferrari F40 with a Liberty Walk (LB-Works) wide-body kit (mid-engined 2.9 twin-turbo V8)',
+      spec=dict(drivetrain='RWD', powerKW=352, torqueNm=577, massKg=1250, redline=7750, idle=1000, cylinders=8, turbo=True, engine='v8', layout='mid', weightFront=0.42,
+                gears=5, topKmh=324, zeroTo100=4.1, tireF='245/40R17', tireR='335/35R17'),
+      paints=[('Corsa Red', '#c4161c', 'solid'), ('Sunflower Yellow', '#f2bf10', 'solid'), ('Pearl White', '#eef0ee', 'pearl'), ('Midnight Black', '#0a0a0b', 'solid'), ('Adriatic Blue', '#1f5fa8', 'metallic'), ('Gunmetal', '#3a3d42', 'metallic')]),
+ dict(id='skoll', blurb='Mid-engined twin-turbo V8 with 1600 hp. The fastest and hardest to tame: boost arrives like a switch.', name='Valdr Skoll', cls='hyper',
+      source="User download 'Jesko-Looking Hypercar.zip' -> source/FINAL_MODEL_AT.zip -> FINAL_MODEL_AT.fbx", credit='User-supplied model download (hypercar, FBX with textures); the archive carries no license or readme and names no author',
+      resembles='Koenigsegg Jesko Attack (mid-engined 5.0 twin-turbo V8 hypercar, 1600 hp on E85)',
+      spec=dict(drivetrain='RWD', powerKW=1193, torqueNm=1500, massKg=1420, redline=8500, idle=950, cylinders=8, turbo=True, engine='v8', layout='mid', weightFront=0.43,
+                gears=9, topKmh=480, zeroTo100=2.5, tireF='265/35R20', tireR='325/30R21'),
+      paints=[('Tang Orange', '#d9600f', 'pearl'), ('Glacier White', '#e9ebee', 'pearl'), ('Graphite Gray', '#2b2e33', 'metallic'), ('Nordic Blue', '#0e3a7a', 'candy'), ('Crimson Candy', '#8c0f1c', 'candy'), ('Bare Silver', '#b9bec4', 'metallic')]),
+]
+EXTRA = json.load(open(os.path.join(W, 'cfg', 'extra.json'))) if os.path.exists(os.path.join(W, 'cfg', 'extra.json')) else {}
+r3 = lambda v: round(float(v), 3)
+ORDER = ['kite', 'sledge', 'brawler', 'sturm', 'veloce', 'skoll']
+CARS.sort(key=lambda c: ORDER.index(c['id']))
+out = []
+for c in CARS:
+    if ONLY and c['id'] not in ONLY and not os.path.exists(os.path.join(DST, c['id'], 'car.glb')): continue
+    mp = os.path.join(W, 'out', c['id'], 'measure.json')
+    if not os.path.exists(mp): continue
+    m = json.load(open(mp)); x = EXTRA.get(c['id'], {})
+    os.makedirs(os.path.join(DST, c['id']), exist_ok=True)
+    if not ONLY or c['id'] in ONLY: shutil.copyfile(os.path.join(W, 'out', c['id'], 'car.glb'), os.path.join(DST, c['id'], 'car.glb'))
+    wh = m['wheels']
+    # symmetric, exact: x = +-track/2 per axle, z = +-wheelbase/2, y = wheel radius above the ground plane
+    tf = 0.5 * (wh[1][0] - wh[0][0]); tr = 0.5 * (wh[3][0] - wh[2][0]); wb2 = 0.5 * m['wheelbase']
+    wheels = [[r3(wh[0][0]), r3(wh[0][1]), r3(wh[0][2])], [r3(wh[1][0]), r3(wh[1][1]), r3(wh[1][2])], [r3(wh[2][0]), r3(wh[2][1]), r3(wh[2][2])], [r3(wh[3][0]), r3(wh[3][1]), r3(wh[3][2])]]
+    rF = 0.5 * (m['wheelR'][0] + m['wheelR'][1]); rR = 0.5 * (m['wheelR'][2] + m['wheelR'][3])
+    wF = 0.5 * (m['wheelW'][0] + m['wheelW'][1]); wR = 0.5 * (m['wheelW'][2] + m['wheelW'][3])
+    sym = lambda p: None if not p or not p[0] or not p[1] else [[-r3(0.5 * (p[1][0] - p[0][0])), r3(0.5 * (p[0][1] + p[1][1])), r3(0.5 * (p[0][2] + p[1][2]))], [r3(0.5 * (p[1][0] - p[0][0])), r3(0.5 * (p[0][1] + p[1][1])), r3(0.5 * (p[0][2] + p[1][2]))]]
+    head = x.get('headlights') or sym(m['headlights']) or []
+    tail = x.get('taillights') or sym(m['taillights']) or []
+    e = {
+        'id': c['id'], 'name': c['name'], 'class': c['cls'], 'blurb': c['blurb'], 'source': c['source'], 'credit': c['credit'], 'resembles': c['resembles'],
+        'tris': m['tris'], 'bytes': os.path.getsize(os.path.join(DST, c['id'], 'car.glb')),
+        'dims': {'length': m['dims']['length'], 'width': x.get('width', m.get('bodyWidth', m['dims']['width'])), 'height': m['dims']['height'], 'wheelbase': r3(m['wheelbase']),
+                 'trackF': r3(m['trackF']), 'trackR': r3(m['trackR']), 'wheelRadius': r3(0.5 * (rF + rR)), 'wheelWidth': r3(0.5 * (wF + wR)),
+                 'wheelRadiusF': r3(rF), 'wheelRadiusR': r3(rR), 'wheelWidthF': r3(wF), 'wheelWidthR': r3(wR),
+                 'front': r3(-m['front']), 'rear': r3(-m['rear']), 'widthMirrors': m['dims']['width'],
+                 'groundClearance': m.get('groundClearance'), 'noseClearance': m.get('noseClearance'), 'tailClearance': m.get('tailClearance')},
+        'wheels': wheels,
+        'exhausts': x.get('exhausts', []), 'headlights': head, 'taillights': tail,
+        'lampGlow': {'head': x.get('headGlow') or sym(m.get('headGlow')) or head, 'tail': x.get('tailGlow') or sym(m.get('tailGlow')) or tail,
+                     'headColor': x.get('headColor', '#fff3e0'), 'size': x.get('glowSize', 0.42)},
+        'spec': c['spec'],
+        'paints': [p[1] for p in c['paints']],
+        'paintInfo': [{'name': p[0], 'hex': p[1], 'finish': p[2]} for p in c['paints']],
+    }
+    for k in ('materials', 'lampGain', 'roleMap', 'notes'):
+        if k in x: e[k] = x[k]
+    out.append(e)
+json.dump({'version': 1, 'frame': 'forward -Z, right +X, up +Y; origin on the ground under the mid-wheelbase; meters', 'wheelOrder': ['FL', 'FR', 'RL', 'RR'], 'cars': out},
+          open(os.path.join(DST, 'manifest.json'), 'w'), indent=1)
+print('manifest:', [(e['id'], e['tris'], round(e['bytes'] / 1e6, 2)) for e in out])

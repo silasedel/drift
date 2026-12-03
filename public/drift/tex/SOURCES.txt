@@ -1,0 +1,38 @@
+FULL LOCK environment textures. <name>_col.jpg albedo (sRGB), <name>_nrm.jpg OpenGL normal (+Y up), <name>_arm.jpg (R AO, G roughness, B metalness).
+All derived from the user's Southline library (Models/ = the user's own downloads, public/assets/city/pbr = Poly Haven CC0)
+or generated in code; built by the env-asset pipeline (texlib.py / build_tex.py). tile = metres one repeat was authored for.
+
+asphalt        2048px  tile 4 m  <- Southline roads/asphalt <- Models/Roads/Road 6 (Asphalt Color/Normal/Roughness)  [clean dark race tarmac]
+asphalt_worn   2048px  tile 4 m  <- Poly Haven asphalt_02 (CC0) + Road 6 asphalt fine detail  [grey, cracked]
+asphalt_patch  2048px  tile 8 m  <- composite: asphalt_worn + fresh asphalt patches + tar-sealed cracks (generated)  [patched/repaired road; 8 m tile]
+asphalt_wet    2048px  tile 8 m  <- asphalt (Road 6) darkened + generated damp/puddle roughness mask  [rain-soaked night tarmac; puddles are mirror-smooth (rough 0.03)]
+concrete       2048px  tile 3 m  <- Models/Roads/Road 5 - Overpass With Underpass (Slab)  [cast slab concrete with panel joints: aprons, lot paving, barriers]
+concrete_wall  1024px  tile 3 m  <- Models/Roads/Road 5 - Overpass With Underpass (Skirting)  [board-formed wall concrete (form lines run along U): tunnels, retaining / avalanche walls]
+curb           1024px  tile 2 m  <- generated: red/white kerb paint + tyre rubber over Concrete 3  [U along the track: 1 repeat = 2 m (1 m red + 1 m white); V across the kerb (0..1 = full width, rubber heaviest mid-kerb)]
+paint_line     1024px  tile 2 m  <- generated: worn thermoplastic line paint over asphalt (Road 6)  [white; tint with material.color for yellow. paint_line_mask.jpg = paint coverage (use as alphaMap to lay it over any road)]
+grass          1024px  tile 3 m  <- Models/Roads/Road 11 - Dirt Road Forest Island Scene (Grass Close)  [lush mown/meadow green]
+grass_dry      1024px  tile 3 m  <- Southline ground/grass <- Models/Textures/Grass Cards 3 (Top Seamless)  [straw / autumn verge grass]
+dirt           1024px  tile 3 m  <- Poly Haven forest_ground_04 (CC0)  [brown stony soil]
+gravel         1024px  tile 2 m  <- Poly Haven gravel_floor (CC0)  [fine run-off gravel]
+sand           1024px  tile 3 m  <- Poly Haven coast_sand_01 (CC0)  [natural beach / desert sand]
+forest_floor   1024px  tile 3 m  <- Poly Haven forest_leaves_02 (CC0)  [leaf + twig litter]
+rock           1024px  tile 6 m  <- Models/Roads/Road 11 - Dirt Road Forest Island Scene (Tall Cliff)  [grey fractured cliff, strata run horizontally in U]
+rock_red       1024px  tile 6 m  <- Models/Roads/Road 11 - Dirt Road Forest Island Scene (Rock Sloped), recoloured  [red sandstone]
+snow           1024px  tile 4 m  <- generated (packed snow height field) + Poly Haven coast_sand_01 grain  [albedo ~0.8 linear: keep exposure in mind]
+metal_rail     1024px  tile 1 m  <- generated galvanised steel (spangle + streaks), grime detail from Poly Haven corrugated_iron  [metalness 1: needs scene.environment]
+rust           1024px  tile 2 m  <- Models/Roads/Road 4 - Road Bridge Over Dirt (Metal01)  [heavy flaking rust]
+container      1024px  tile 1.8 m  <- Poly Haven container_side (CC0), paint desaturated  [neutral light-grey paint so material.color tints it any livery; corrugations run vertically (V up)]
+deck           2048px  tile 2 m  <- Poly Haven metal_plate (CC0) recoloured to dark steel + generated plate seams/bolts  [diamond tread plate, four 1 m plates per tile; metalness 1: needs scene.environment]
+grass_cards.png  2048 RGBA atlas (strips / clumps / weeds / blades; cells in src/drift/assets.js GRASS_CARDS) <- Southline ground/grass_cards.png (Models/Textures/Grass Cards 1-4)
+
+Terrain layer sets (tools/env/scripts/build_ground.py). Each also has <name>_h.jpg (height, used for height-blended layer transitions);
+rock, rock_red, grass, grass_dry, dirt, gravel, sand, forest_floor, snow, concrete, concrete_wall got an _h.jpg integrated from their normal maps.
+scree          1024px  tile 3 m  <- Models/Roads/Road 11 - Dirt Road Forest Island Scene (Broken Rocks)  [grey talus / broken rock under cliffs]
+scree_red      1024px  tile 3 m  <- Broken Rocks (Road 11), recoloured to red sandstone  [red sandstone talus / rubble]
+verge          1024px  tile 3 m  <- Models/Roads/Road 11 - Dirt Road Forest Island Scene (Ground Dirt)  [bare earth with dry tufts: verges, under trees]
+gravel_pale    1024px  tile 2.5 m  <- Models/Textures/Dirt 1 - Pale Gray Gravelly Dirt + Poly Haven gravel_floor aggregate (CC0)  [pale crushed-stone road shoulder]
+earth_cracked  1024px  tile 3.5 m  <- Poly Haven cracked_concrete (CC0) recoloured to dry clay + coast_sand grain  [sun-baked cracked clay pan]
+concrete_cracked 1024px  tile 3.5 m  <- Poly Haven cracked_concrete (CC0)  [old cracked apron concrete]
+sand_ripple    1024px  tile 4 m  <- generated wind ripples + Poly Haven coast_sand_01 grain (CC0)  [wind-rippled drift sand]
+snow_dirty     1024px  tile 3 m  <- generated (plow-thrown clumps + road grit; grit pattern from Poly Haven gravel_floor)  [plowed roadside snow, gritty and grey]
+hull           1024px  tile 4 m  <- generated: ceramic-coated hull plates, joints, recessed fasteners, bare service plates  [pale station hull plating]

@@ -1,0 +1,499 @@
+// FULL LOCK — exhaust gas, afterfire flames, sparks.
+//
+//   const ex = new ExhaustFX(scene);
+//   ex.attach(carRoot, tipsLocal /* Vector3[] car-local, flames point along car +Z */);
+//   ex.update(dt, { rpm01, throttle, load, speed, limiter, cold }, camera);
+//   ex.pop(intensity);            // afterfire: flame burst + sparks + light flash + soot
+//   scene.add(ex.light);          // THREE.PointLight, intensity driven by pops (positioned every update)
+//
+// Gas: a small pool of soft puffs born at the tips with the tip's own velocity plus the exit velocity, then dragged
+// hard toward still air, so they hang as a haze at idle and shear into a streak at speed. One puff per exhaust
+// pulse (pulse rate follows rpm), darker and richer for ~¼ s after a throttle stab, white and long-lived with `cold`.
+// Flames: per tip an axis-aligned billboard (seen from the side) + a camera-facing bloom (seen down the pipe), both
+// additive and shaped by scrolling noise: white-yellow core → orange body → blue skirt at the tip of the pipe.
+import * as THREE from 'three';
+import { FX_SOFT_GLSL } from './stage.js';
+
+const TAU = Math.PI * 2;
+const GAS_MAX = 320, GAS_STRIDE = 12;      // x y z size | rot alpha seed age01 | r g b flash
+const HOT_STRIDE = 12;                     // ax ay az width | bx by bz kind | intensity seed life01 0
+const SPARK_MAX = 64, FLAME_MAX = 8;
+
+const GAS_VERT = /* glsl */`
+attribute vec4 aPos; attribute vec4 aMisc; attribute vec4 aCol;
+uniform vec3 uFlashPos; uniform vec3 uFlashCol;
+varying vec2 vUv; varying vec4 vMisc; varying vec3 vCol; varying vec2 vSoft;
+#ifdef USE_FOG
+  varying float vFogDepth;
+#endif
+void main(){
+  float c = cos(aMisc.x), s = sin(aMisc.x);
+  vec2 q = position.xy; vec2 rq = vec2(c*q.x - s*q.y, s*q.x + c*q.y) * aPos.w;
+  vec4 mv = viewMatrix * vec4(aPos.xyz, 1.0);
+  float depth = -mv.z;
+  mv.xy += rq;
+  gl_Position = projectionMatrix * mv;
+  vUv = uv * 2.0 - 1.0;
+  float nearFade = clamp((depth - 0.1) / (0.4 + aPos.w), 0.0, 1.0);
+  vMisc = vec4(aMisc.y * nearFade, aMisc.z, aMisc.w, 0.0);
+  vSoft = vec2(depth, 0.03 + 0.3 * aPos.w);
+  vec3 d = aPos.xyz - uFlashPos;
+  vCol = aCol.rgb + uFlashCol * (aCol.a / (0.08 + dot(d, d) * 4.0));
+  #ifdef USE_FOG
+    vFogDepth = depth;
+  #endif
+}`;
+const GAS_FRAG = /* glsl */`
+uniform float uTime;
+varying vec2 vUv; varying vec4 vMisc; varying vec3 vCol; varying vec2 vSoft;
+${FX_SOFT_GLSL}
+#ifdef USE_FOG
+  uniform vec3 fogColor; varying float vFogDepth;
+  #ifdef FOG_EXP2
+    uniform float fogDensity;
+  #else
+    uniform float fogNear; uniform float fogFar;
+  #endif
+#endif
+#include <common>
+float h2(vec2 p){ p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
+  return mix(mix(h2(i), h2(i + vec2(1,0)), f.x), mix(h2(i + vec2(0,1)), h2(i + vec2(1,1)), f.x), f.y); }
+void main(){
+  float r = length(vUv);
+  vec2 q = vUv * 1.7 + vec2(vMisc.y * 37.0, vMisc.y * 91.0);
+  float n = n2(q + uTime * 0.5) * 0.6 + n2(q * 2.3 - uTime * 0.7) * 0.4;
+  float d = (1.0 - smoothstep(0.1, 0.95, r + (n - 0.5) * (0.7 + 0.5 * vMisc.z))) * (1.0 - smoothstep(0.7, 0.98, r));
+  float a = d * d * vMisc.x * fxSoft(vSoft.x, vSoft.y);
+  if (a < 0.002) discard;
+  // a little shading so puffs are not flat: brighter top, darker core underside
+  vec3 col = vCol * (0.86 + 0.22 * vUv.y + 0.12 * (n - 0.5));
+  #ifdef USE_FOG
+    #ifdef FOG_EXP2
+      float fogF = 1.0 - exp(-fogDensity * fogDensity * vFogDepth * vFogDepth);
+    #else
+      float fogF = smoothstep(fogNear, fogFar, vFogDepth);
+    #endif
+    col = mix(col, fogColor, fogF);
+  #endif
+  gl_FragColor = vec4(col, 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  gl_FragColor = vec4(gl_FragColor.rgb * a, a);
+}`;
+
+const HOT_VERT = /* glsl */`
+attribute vec4 aA; attribute vec4 aB; attribute vec4 aC;
+varying vec2 vUv; varying vec4 vC; varying float vKind; varying float vZ;
+void main(){
+  vec3 a = (viewMatrix * vec4(aA.xyz, 1.0)).xyz;
+  vec2 q = position.xy;                         // -0.5..0.5
+  vec3 p;
+  if (aB.w > 0.5 && aB.w < 1.5) {               // kind 1: camera-facing bloom
+    p = a + vec3(q * aA.w, 0.0);
+  } else {                                      // kind 0 / 2: beam from A to B, as wide as aA.w, turned to the camera
+    vec3 b = (viewMatrix * vec4(aB.xyz, 1.0)).xyz;
+    vec3 ax = b - a; float l = length(ax);
+    vec3 dir = l > 1e-5 ? ax / l : vec3(0.0, 1.0, 0.0);
+    vec3 mid = (a + b) * 0.5;
+    vec3 side = cross(dir, normalize(mid));
+    float sl = length(side);
+    side = sl > 1e-4 ? side / sl : vec3(1.0, 0.0, 0.0);
+    // seen end-on the beam would collapse to a line: keep it at least as long as it is wide
+    p = a + ax * (q.x + 0.5) + side * (q.y * aA.w);
+  }
+  gl_Position = projectionMatrix * vec4(p, 1.0);
+  vUv = uv; vC = aC; vKind = aB.w; vZ = -p.z;
+}`;
+const HOT_FRAG = /* glsl */`
+uniform float uTime; uniform float uGain;
+varying vec2 vUv; varying vec4 vC; varying float vKind; varying float vZ;
+${FX_SOFT_GLSL}
+#include <common>
+float h2(vec2 p){ p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
+  return mix(mix(h2(i), h2(i + vec2(1,0)), f.x), mix(h2(i + vec2(0,1)), h2(i + vec2(1,1)), f.x), f.y); }
+vec3 flameRamp(float t){
+  // t: 0 cool edge → 1 core
+  vec3 c = mix(vec3(1.0, 0.16, 0.02), vec3(1.0, 0.50, 0.08), smoothstep(0.0, 0.45, t));
+  c = mix(c, vec3(1.0, 0.86, 0.45), smoothstep(0.4, 0.8, t));
+  return mix(c, vec3(1.0, 0.97, 0.88), smoothstep(0.78, 1.0, t));
+}
+void main(){
+  float I = vC.x, seed = vC.y, k = vC.z;
+  vec3 col; float a;
+  if (vKind < 0.5) {
+    // --- flame body. x: 0 at the pipe → 1 at the end of the quad, y: -1..1 across (the flame keeps inside ±0.6)
+    float x = vUv.x, y = vUv.y * 2.0 - 1.0;
+    float reach = mix(0.35, 1.0, smoothstep(0.0, 0.3, k)) * (1.0 - 0.5 * smoothstep(0.5, 1.0, k));   // shoots out, then pulls back
+    float xr = x / (reach * 0.92);
+    float n = n2(vec2(x * 4.0 - uTime * 30.0 + seed * 17.0, y * 1.8 + seed * 5.0)) * 0.6 + n2(vec2(x * 11.0 - uTime * 52.0, y * 4.5 + seed * 9.0)) * 0.4;
+    // teardrop: narrow at the pipe, belly at ~35 %, a torn tongue toward the end
+    float w = 0.60 * (0.30 + 0.70 * smoothstep(0.0, 0.35, xr)) * (1.0 - smoothstep(0.35, 1.0, xr));
+    float yy = y + (n - 0.5) * 0.45 * xr;
+    float r = abs(yy) / max(w, 0.001) + (n - 0.5) * 0.8 * (0.25 + xr);
+    float body = (1.0 - smoothstep(0.15, 1.0, r)) * smoothstep(0.0, 0.05, x) * (1.0 - smoothstep(0.85, 1.0, xr));
+    float heat = body * (1.0 - 0.6 * xr) * (0.8 + 0.4 * n);
+    col = flameRamp(clamp(heat * 1.3, 0.0, 1.0)) * heat;
+    // blue skirt where the gas leaves the pipe and along the cool edge
+    float skirt = (1.0 - smoothstep(0.0, 0.5, xr)) * smoothstep(0.45, 0.9, r) * (1.0 - smoothstep(0.9, 1.25, r)) * smoothstep(0.0, 0.05, x);
+    col += vec3(0.16, 0.38, 1.0) * skirt * 0.5;
+    float fade = 1.0 - smoothstep(0.55, 1.0, k);
+    col *= I * fade * uGain;
+  } else if (vKind < 1.5) {
+    // --- glow around the pipe mouth (also what you see looking straight into the pipe)
+    vec2 p = vUv * 2.0 - 1.0; float r = length(p);
+    float n = n2(p * 2.5 + seed * 23.0 + uTime * 9.0);
+    float core = exp(-r * r * 22.0), halo = exp(-r * r * 4.5) * (0.7 + 0.6 * n);
+    float fade = 1.0 - smoothstep(0.35, 1.0, k);
+    col = (vec3(1.0, 0.85, 0.6) * core * 0.55 + vec3(1.0, 0.40, 0.08) * halo * 0.16) * I * fade * uGain * (1.0 - smoothstep(0.7, 1.0, r));
+  } else {
+    // --- spark streak
+    float y = vUv.y * 2.0 - 1.0;
+    float s = (1.0 - smoothstep(0.0, 1.0, abs(y))) * smoothstep(0.0, 0.25, vUv.x) * (1.0 - smoothstep(0.75, 1.0, vUv.x));
+    col = mix(vec3(1.0, 0.75, 0.35), vec3(1.0, 0.25, 0.04), smoothstep(0.2, 1.0, k)) * s * I * (1.0 - k * k) * uGain * 1.2;
+  }
+  col *= fxSoft(vZ, 0.06);
+  gl_FragColor = vec4(col, 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`;
+
+export class ExhaustFX {
+  /** @param {THREE.Scene} scene  @param {{ lightPower?: number }} opts */
+  constructor(scene, opts = {}) {
+    this.scene = scene;
+    this.car = null; this.tips = [];
+    /** Tunables. */
+    this.params = {
+      gas: 1.0,            // overall gas opacity
+      flame: 1.0,          // flame brightness
+      flameLength: 1.0,    // flame size multiplier
+      sparks: 1.0,         // spark count multiplier
+      lightPower: opts.lightPower ?? 12,    // PointLight peak intensity (cd) for pop(1)
+      limiterRate: 9.5,    // pops / s on the limiter
+    };
+    this.env = { sunColor: new THREE.Color(3, 2.8, 2.5), ambient: new THREE.Color(0.7, 0.85, 1.1), wind: new THREE.Vector3(), night: 0 };
+    this._lit = new THREE.Color(1, 1, 1);
+    /** Afterfire flash. Add it to the scene (or any parent); it is positioned at the tips on every update. */
+    this.light = new THREE.PointLight(0xff9a3c, 0, 10, 2);
+    this.light.name = 'ExhaustFlash';
+    this.time = 0;
+    let s = 0x9e3779b9;
+    this._rnd = () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+
+    // --- gas pool
+    const G = GAS_MAX, f = () => new Float32Array(G);
+    this.g = { x: f(), y: f(), z: f(), vx: f(), vy: f(), vz: f(), age: f(), life: f(), s0: f(), s1: f(), a: f(), r: f(), g: f(), b: f(), rot: f(), rv: f(), seed: f(), lift: f() };
+    this._gHead = 0;
+    const quad = new THREE.PlaneGeometry(1, 1);
+    const mk = (buf, stride, names) => {
+      const geo = new THREE.InstancedBufferGeometry();
+      geo.setIndex(quad.index); geo.setAttribute('position', quad.attributes.position); geo.setAttribute('uv', quad.attributes.uv);
+      const ib = new THREE.InstancedInterleavedBuffer(buf, stride, 1); ib.setUsage(THREE.DynamicDrawUsage);
+      names.forEach((n, i) => geo.setAttribute(n, new THREE.InterleavedBufferAttribute(ib, 4, i * 4)));
+      geo.instanceCount = 0;
+      return { geo, ib };
+    };
+    this._gBuf = new Float32Array(G * GAS_STRIDE);
+    const gg = mk(this._gBuf, GAS_STRIDE, ['aPos', 'aMisc', 'aCol']);
+    this._gGeo = gg.geo; this._gIb = gg.ib;
+    this.gasUniforms = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uTime: { value: 0 }, uFlashPos: { value: new THREE.Vector3() }, uFlashCol: { value: new THREE.Color(0, 0, 0) } }]);
+    this.gasMaterial = new THREE.ShaderMaterial({
+      vertexShader: GAS_VERT, fragmentShader: GAS_FRAG, uniforms: this.gasUniforms, fog: true,
+      transparent: true, depthWrite: false, premultipliedAlpha: true,
+      blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+      blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
+    });
+    this.gasMesh = new THREE.Mesh(this._gGeo, this.gasMaterial);
+    this.gasMesh.name = 'ExhaustGas'; this.gasMesh.frustumCulled = false; this.gasMesh.renderOrder = 21; this.gasMesh.matrixAutoUpdate = false;
+
+    // --- flames + sparks (additive)
+    const H = FLAME_MAX * 2 + SPARK_MAX;
+    this._hBuf = new Float32Array(H * HOT_STRIDE);
+    const hh = mk(this._hBuf, HOT_STRIDE, ['aA', 'aB', 'aC']);
+    this._hGeo = hh.geo; this._hIb = hh.ib;
+    this.hotUniforms = { uTime: { value: 0 }, uGain: { value: 5.0 } };
+    this.hotMaterial = new THREE.ShaderMaterial({
+      vertexShader: HOT_VERT, fragmentShader: HOT_FRAG, uniforms: this.hotUniforms,
+      transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
+    });
+    this.hotMesh = new THREE.Mesh(this._hGeo, this.hotMaterial);
+    this.hotMesh.name = 'ExhaustFlames'; this.hotMesh.frustumCulled = false; this.hotMesh.renderOrder = 22; this.hotMesh.matrixAutoUpdate = false;
+    scene.add(this.gasMesh, this.hotMesh);
+
+    this._flames = [];
+    for (let i = 0; i < FLAME_MAX; i++) this._flames.push({ tip: 0, age: 0, life: 0, I: 0, len: 0, wid: 0, seed: 0 });
+    const sf = () => new Float32Array(SPARK_MAX);
+    this.sp = { x: sf(), y: sf(), z: sf(), vx: sf(), vy: sf(), vz: sf(), age: sf(), life: sf(), I: sf() };
+    this._spHead = 0;
+    this._soot = [];                                         // pending soot puffs { t, tip, I }
+    for (let i = 0; i < 8; i++) this._soot.push({ t: -1, tip: 0, I: 0 });
+
+    this._tipW = []; this._tipPrev = []; this._tipVel = []; this._hasPrev = false;
+    this._dir = new THREE.Vector3(0, 0, 1); this._up = new THREE.Vector3(0, 1, 0);
+    this._groundY = 0; this._phase = 0; this._pulse = 0; this._rich = 0; this._prevThr = 0; this._flash = 0; this._limT = 0; this._popTip = 0;
+    this._v = new THREE.Vector3();
+  }
+
+  /** carRoot: the car's root Object3D (forward −Z). tipsLocal: Vector3[] in car space. */
+  attach(carRoot, tipsLocal) {
+    this.car = carRoot;
+    this.tips = (tipsLocal || []).map((t) => t.clone());
+    this._tipW = this.tips.map(() => new THREE.Vector3()); this._tipPrev = this.tips.map(() => new THREE.Vector3()); this._tipVel = this.tips.map(() => new THREE.Vector3());
+    this._hasPrev = false;
+  }
+
+  /** Optional (not in the base contract): match the gas to the scene light. Same meaning as TireSmoke.setEnvironment. */
+  setEnvironment(e = {}) {
+    if (e.sunColor) this.env.sunColor.copy(e.sunColor);
+    if (e.ambient) this.env.ambient.copy(e.ambient);
+    if (e.wind) this.env.wind.copy(e.wind);
+    if (e.night !== undefined) this.env.night = Math.min(1, Math.max(0, e.night));
+  }
+
+  /** Afterfire. intensity 0..1 (bigger = longer flame, more sparks, brighter flash). Optional tip index, default all tips. */
+  pop(intensity = 1, tip = -1) {
+    if (!this.car || this.tips.length === 0) return;
+    const I = Math.min(1.3, Math.max(0.15, intensity)), rnd = this._rnd, P = this.params;
+    const n = this.tips.length;
+    for (let k = 0; k < n; k++) {
+      if (tip >= 0 && k !== tip) continue;
+      // reuse this tip's slot if it is still burning, else the first free one
+      let fl = null;
+      for (const f of this._flames) if (f.life > 0 && f.tip === k) { fl = f; break; }
+      if (!fl) for (const f of this._flames) if (f.life <= 0) { fl = f; break; }
+      if (!fl) continue;
+      const Ik = I * (0.8 + 0.4 * rnd());
+      fl.tip = k; fl.age = 0; fl.life = 0.055 + 0.065 * Math.min(1, Ik); fl.I = Ik;
+      fl.len = (0.16 + 0.36 * Ik) * P.flameLength; fl.wid = (0.085 + 0.065 * Ik) * P.flameLength; fl.seed = rnd();
+      // sparks
+      const ns = Math.round((1 + 5 * Ik * rnd()) * P.sparks), sp = this.sp, d = this._dir, tw = this._tipW[k], tv = this._tipVel[k];
+      for (let j = 0; j < ns; j++) {
+        const i = this._spHead; this._spHead = (i + 1) % SPARK_MAX;
+        const sp0 = 4 + 9 * rnd() * Ik;
+        sp.x[i] = tw.x; sp.y[i] = tw.y; sp.z[i] = tw.z;
+        sp.vx[i] = tv.x + d.x * sp0 + (rnd() - 0.5) * 3.2; sp.vy[i] = tv.y + d.y * sp0 + (rnd() - 0.35) * 2.6; sp.vz[i] = tv.z + d.z * sp0 + (rnd() - 0.5) * 3.2;
+        sp.age[i] = 0; sp.life[i] = 0.18 + 0.5 * rnd(); sp.I[i] = 0.5 + 0.8 * rnd();
+      }
+      for (const so of this._soot) if (so.t < 0) { so.t = 0.045 + 0.03 * rnd(); so.tip = k; so.I = Ik; break; }
+    }
+    this._flash = Math.max(this._flash, I);
+  }
+
+  /** Draw on an FxStage (soft against the scene depth, composited after the tire smoke) instead of in the main scene. */
+  setStage(stage) {
+    if (this.stage === stage || !stage) return;
+    this.stage = stage;
+    this.scene.remove(this.gasMesh, this.hotMesh); stage.add(this.gasMesh, this.hotMesh);
+    this.gasMesh.renderOrder = 22; this.hotMesh.renderOrder = 30;
+    stage.adopt(this.gasMaterial); stage.adopt(this.hotMaterial);
+  }
+  /** 0..1 strength of the current afterfire flash (for lighting smoke) and where it is. */
+  get flash() { return this._flash; }
+  get flashPos() { return this.gasUniforms.uFlashPos.value; }
+
+  clear() {
+    this.g.life.fill(0); this.sp.life.fill(0);
+    for (const f of this._flames) f.life = 0;
+    for (const s of this._soot) s.t = -1;
+    this._flash = 0; this.light.intensity = 0; this._gGeo.instanceCount = 0; this._hGeo.instanceCount = 0; this._hasPrev = false;
+  }
+
+  dispose() {
+    this.scene.remove(this.gasMesh, this.hotMesh);
+    if (this.light.parent) this.light.parent.remove(this.light);
+    this._gGeo.dispose(); this._hGeo.dispose(); this.gasMaterial.dispose(); this.hotMaterial.dispose();
+  }
+
+  _gas(k, speedOut, size0, size1, life, alpha, r, g, b, lift, jitter) {
+    const G = this.g, rnd = this._rnd, i = this._gHead; this._gHead = (i + 1) % GAS_MAX;
+    const tw = this._tipW[k], tv = this._tipVel[k], d = this._dir;
+    G.x[i] = tw.x + d.x * 0.03; G.y[i] = tw.y + d.y * 0.03; G.z[i] = tw.z + d.z * 0.03;
+    G.vx[i] = tv.x + d.x * speedOut + (rnd() - 0.5) * jitter; G.vy[i] = tv.y + d.y * speedOut + (rnd() - 0.5) * jitter; G.vz[i] = tv.z + d.z * speedOut + (rnd() - 0.5) * jitter;
+    G.age[i] = 0; G.life[i] = life; G.s0[i] = size0; G.s1[i] = size1; G.a[i] = alpha; G.r[i] = r; G.g[i] = g; G.b[i] = b;
+    G.rot[i] = rnd() * TAU; G.rv[i] = (rnd() - 0.5) * 3; G.seed[i] = rnd(); G.lift[i] = lift;
+  }
+
+  /**
+   * @param dt seconds
+   * @param s { rpm01 0..1, throttle 0..1, load 0..1, speed m/s, limiter bool, cold 0..1 }
+   * @param camera only needed to keep the signature of the contract; billboarding happens on the GPU
+   */
+  update(dt, s = {}, camera) {
+    const car = this.car;
+    if (!car || this.tips.length === 0) return;
+    const rnd = this._rnd, P = this.params, env = this.env, nT = this.tips.length;
+    const rpm = Math.min(1, Math.max(0, s.rpm01 ?? 0)), thr = Math.min(1, Math.max(0, s.throttle ?? 0)), load = Math.min(1, Math.max(0, s.load ?? thr));
+    const speed = Math.abs(s.speed ?? 0), cold = Math.min(1, Math.max(0, s.cold ?? 0));
+    if (dt > 0.05) dt = 0.05;
+    this.time += dt;
+    // --- tips in world space, their velocity, the exit direction
+    car.updateWorldMatrix(true, false);
+    const m = car.matrixWorld, me = m.elements;
+    this._dir.set(me[8], me[9], me[10]).normalize();
+    this._groundY = me[13];
+    for (let k = 0; k < nT; k++) {
+      const w = this._tipW[k], p = this._tipPrev[k], v = this._tipVel[k];
+      w.copy(this.tips[k]).applyMatrix4(m);
+      if (this._hasPrev && dt > 0) v.copy(w).sub(p).multiplyScalar(1 / dt); else v.set(0, 0, 0);
+      if (v.lengthSq() > 150 * 150) v.set(0, 0, 0);          // teleport / respawn
+      p.copy(w);
+    }
+    this._hasPrev = true;
+    if (dt <= 0) { this._write(); return; }
+
+    // --- scene light on the gas (unlit particles tinted by what would light them)
+    const ik = 1 / Math.PI, n = env.night;
+    this._lit.setRGB((env.sunColor.r * 0.45 + env.ambient.r) * ik, (env.sunColor.g * 0.45 + env.ambient.g) * ik, (env.sunColor.b * 0.45 + env.ambient.b) * ik);
+    // night caps the scene light at moonlight levels (same rule as TireSmoke): already-dark colours pass through
+    const lum = 0.2126 * this._lit.r + 0.7152 * this._lit.g + 0.0722 * this._lit.b;
+    this._lit.multiplyScalar(1 - n * (1 - Math.min(1, 0.07 / (lum + 1e-6))));
+    const lr = this._lit.r, lg = this._lit.g, lb = this._lit.b;
+
+    // --- gas emission: one puff per exhaust pulse and tip
+    const dThr = (thr - this._prevThr) / dt; this._prevThr = thr;
+    if (dThr > 3.5 && thr > 0.45) this._rich = Math.min(1, this._rich + 0.6 + 0.4 * rpm);
+    this._rich *= Math.exp(-dt / 0.22);
+    const rich = this._rich;
+    const pulseHz = 9 + 46 * rpm;
+    this._phase += pulseHz * dt;
+    let pulses = Math.floor(this._phase); this._phase -= pulses; if (pulses > 3) pulses = 3;
+    // visible at a standstill, sheared thin at speed
+    const shear = 1 / (1 + speed * 0.05);
+    const outV = 1.6 + 13 * rpm * (0.3 + 0.7 * load);
+    for (let q = 0; q < pulses; q++) {
+      this._pulse++;
+      for (let t = 0; t < nT; t++) {
+        // idle lope: every other pulse is a touch stronger, so the haze visibly puffs
+        const beat = (this._pulse + t) & 1 ? 1.0 : 0.72;
+        if (rich > 0.08) {
+          const a = (0.16 + 0.30 * rich) * P.gas * beat;
+          const c = 0.16 - 0.10 * rich;
+          this._gas(t, outV * 1.2, 0.07, 0.55 + 0.5 * rich + speed * 0.012, 0.55 + 0.5 * rnd(), a, c * lr, c * lg, c * 1.05 * lb, 0.5, 0.8);
+        } else {
+          const a = (0.045 + 0.05 * load + 0.03 * (1 - rpm)) * P.gas * beat * (0.4 + 0.6 * shear);
+          this._gas(t, outV, 0.06, 0.34 + 0.25 * rnd() + speed * 0.012, 0.42 + 0.4 * rnd() * shear, a, 0.50 * lr, 0.54 * lg, 0.62 * lb, 0.9, 0.5);
+        }
+        if (cold > 0.02 && ((this._pulse + t) % 2 === 0 || rpm < 0.4)) {
+          const a = (0.10 + 0.20 * cold) * P.gas * beat;
+          this._gas(t, outV * 1.3 + 1.2, 0.08, 0.6 + 0.6 * cold + speed * 0.015, (1.0 + 1.4 * rnd()) * (0.5 + 0.5 * cold), a * 1.3, 0.92 * lr, 0.93 * lg, 0.95 * lb, 1.3, 0.6);
+        }
+      }
+    }
+    // --- limiter: rhythmic afterfire by itself
+    if (s.limiter) {
+      this._limT -= dt;
+      if (this._limT <= 0) {
+        this._limT += 1 / P.limiterRate * (0.8 + 0.4 * rnd()); if (this._limT < 0) this._limT = 0.05;
+        // alternate strong / weak, wander between the tips
+        const strong = (this._popTip++ & 1) === 0;
+        this.pop(strong ? 0.75 + 0.35 * rnd() : 0.35 + 0.3 * rnd(), nT > 1 && !strong ? (this._popTip >> 1) % nT : -1);
+      }
+    } else this._limT = 0;
+    // --- soot after each pop
+    for (const so of this._soot) {
+      if (so.t < 0) continue;
+      so.t -= dt;
+      if (so.t <= 0) {
+        so.t = -1;
+        const cnt = 2 + (so.I > 0.7 ? 1 : 0);
+        for (let j = 0; j < cnt; j++) this._gas(so.tip, 2.5 + 5 * rnd(), 0.09, 0.45 + 0.35 * so.I, 0.5 + 0.4 * rnd(), (0.22 + 0.2 * so.I) * P.gas, 0.035 * lr, 0.033 * lg, 0.032 * lb, 0.4, 1.4);
+      }
+    }
+
+    // --- simulate gas
+    const G = this.g, wx = env.wind.x, wy = env.wind.y, wz = env.wind.z, gY = this._groundY;
+    for (let i = 0; i < GAS_MAX; i++) {
+      if (G.life[i] <= 0) continue;
+      const a = G.age[i] + dt;
+      if (a >= G.life[i]) { G.life[i] = 0; continue; }
+      G.age[i] = a;
+      const rx = G.vx[i] - wx, ry = G.vy[i] - wy, rz = G.vz[i] - wz;
+      const spd = Math.sqrt(rx * rx + ry * ry + rz * rz);
+      const f = 1 / (1 + (2.8 + 0.5 * spd) * dt);
+      // a slow wobble so a standing stream curls instead of running out in a straight line
+      const ph = this.time * 3.7 + G.seed[i] * 40, wob = 1.1 * dt * Math.min(1, a * 4);
+      G.vx[i] = wx + rx * f + Math.sin(ph) * wob; G.vy[i] = wy + ry * f + (G.lift[i] * (1 - a / G.life[i]) + Math.sin(ph * 1.3 + 2) * 0.5 * Math.min(1, a * 4)) * dt; G.vz[i] = wz + rz * f + Math.cos(ph * 0.83) * wob;
+      G.x[i] += G.vx[i] * dt; G.y[i] += G.vy[i] * dt; G.z[i] += G.vz[i] * dt;
+      if (G.y[i] < gY + 0.04) { G.y[i] = gY + 0.04; if (G.vy[i] < 0) G.vy[i] = 0; }
+      G.rot[i] += G.rv[i] * dt;
+    }
+    // --- sparks: ballistic, a bounce or two on the road
+    const sp = this.sp;
+    for (let i = 0; i < SPARK_MAX; i++) {
+      if (sp.life[i] <= 0) continue;
+      const a = sp.age[i] + dt;
+      if (a >= sp.life[i]) { sp.life[i] = 0; continue; }
+      sp.age[i] = a;
+      const dr = 1 / (1 + 1.2 * dt);
+      sp.vx[i] *= dr; sp.vz[i] *= dr; sp.vy[i] = sp.vy[i] * dr - 9.81 * dt;
+      sp.x[i] += sp.vx[i] * dt; sp.y[i] += sp.vy[i] * dt; sp.z[i] += sp.vz[i] * dt;
+      if (sp.y[i] < gY + 0.01) { sp.y[i] = gY + 0.01; sp.vy[i] = Math.abs(sp.vy[i]) * 0.35; sp.vx[i] *= 0.7; sp.vz[i] *= 0.7; }
+    }
+    for (const fl of this._flames) if (fl.life > 0) { fl.age += dt; if (fl.age >= fl.life) fl.life = 0; }
+
+    // --- flash light
+    this._flash *= Math.exp(-dt / 0.045);
+    if (this._flash < 0.004) this._flash = 0;
+    const L = this.light;
+    L.intensity = this._flash * P.lightPower * P.flame;
+    const v = this._v.set(0, 0, 0);
+    for (let t = 0; t < nT; t++) v.add(this._tipW[t]);
+    v.multiplyScalar(1 / nT).addScaledVector(this._dir, 0.3); v.y += 0.05;
+    this.gasUniforms.uFlashPos.value.copy(v);
+    this.gasUniforms.uFlashCol.value.setRGB(1.0, 0.5, 0.16).multiplyScalar(this._flash * 0.9 * P.flame);
+    if (L.parent) { L.parent.updateWorldMatrix(true, false); L.parent.worldToLocal(v); }
+    L.position.copy(v);
+    this.gasUniforms.uTime.value = this.time; this.hotUniforms.uTime.value = this.time; this.hotUniforms.uGain.value = 3.2 * P.flame;
+    this._write();
+  }
+
+  _write() {
+    // gas
+    const G = this.g, gb = this._gBuf;
+    let o = 0, n = 0;
+    // ring order: oldest first
+    for (let q = 0; q < GAS_MAX; q++) {
+      let i = this._gHead + q; if (i >= GAS_MAX) i -= GAS_MAX;
+      const L = G.life[i]; if (L <= 0) continue;
+      const k = G.age[i] / L, grow = Math.sqrt(k) * (0.6 + 0.4 * k);
+      const sz = G.s0[i] + (G.s1[i] - G.s0[i]) * grow;
+      let al = G.a[i] * (1 - k * k) * (1 - k) * Math.min(1, G.age[i] / 0.03) * Math.min(1, 0.3 + G.s0[i] * 3.0 / sz);
+      gb[o] = G.x[i]; gb[o + 1] = G.y[i]; gb[o + 2] = G.z[i]; gb[o + 3] = sz;
+      gb[o + 4] = G.rot[i]; gb[o + 5] = al; gb[o + 6] = G.seed[i]; gb[o + 7] = k;
+      gb[o + 8] = G.r[i]; gb[o + 9] = G.g[i]; gb[o + 10] = G.b[i]; gb[o + 11] = 0.5;
+      o += GAS_STRIDE; n++;
+    }
+    this._gGeo.instanceCount = n;
+    if (n) { this._gIb.clearUpdateRanges(); this._gIb.addUpdateRange(0, o); this._gIb.needsUpdate = true; }
+    // flames + sparks
+    const hb = this._hBuf, d = this._dir;
+    o = 0; n = 0;
+    for (const fl of this._flames) {
+      if (fl.life <= 0) continue;
+      const tw = this._tipW[fl.tip], k = fl.age / fl.life;
+      hb[o] = tw.x; hb[o + 1] = tw.y; hb[o + 2] = tw.z; hb[o + 3] = fl.wid;
+      hb[o + 4] = tw.x + d.x * fl.len; hb[o + 5] = tw.y + d.y * fl.len + fl.len * 0.06; hb[o + 6] = tw.z + d.z * fl.len; hb[o + 7] = 0;
+      hb[o + 8] = fl.I; hb[o + 9] = fl.seed; hb[o + 10] = k; hb[o + 11] = 0;
+      o += HOT_STRIDE; n++;
+      const gl = fl.len * 0.12;
+      hb[o] = tw.x + d.x * gl; hb[o + 1] = tw.y + d.y * gl; hb[o + 2] = tw.z + d.z * gl; hb[o + 3] = fl.wid * 1.6 + fl.len * 0.22;
+      hb[o + 4] = 0; hb[o + 5] = 0; hb[o + 6] = 0; hb[o + 7] = 1;
+      hb[o + 8] = fl.I; hb[o + 9] = fl.seed; hb[o + 10] = k; hb[o + 11] = 0;
+      o += HOT_STRIDE; n++;
+    }
+    const sp = this.sp;
+    for (let i = 0; i < SPARK_MAX; i++) {
+      if (sp.life[i] <= 0) continue;
+      const tl = 0.014;                                        // streak = distance flown in ~1.5 frames
+      hb[o] = sp.x[i]; hb[o + 1] = sp.y[i]; hb[o + 2] = sp.z[i]; hb[o + 3] = 0.009;
+      hb[o + 4] = sp.x[i] - sp.vx[i] * tl; hb[o + 5] = sp.y[i] - sp.vy[i] * tl; hb[o + 6] = sp.z[i] - sp.vz[i] * tl; hb[o + 7] = 2;
+      hb[o + 8] = sp.I[i]; hb[o + 9] = 0; hb[o + 10] = sp.age[i] / sp.life[i]; hb[o + 11] = 0;
+      o += HOT_STRIDE; n++;
+    }
+    this._hGeo.instanceCount = n;
+    if (n) { this._hIb.clearUpdateRanges(); this._hIb.addUpdateRange(0, o); this._hIb.needsUpdate = true; }
+  }
+}

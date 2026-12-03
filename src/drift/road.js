@@ -1,0 +1,523 @@
+// The paved road laid along a Track: surface mesh with painted markings, kerbs on the corners, barriers
+// along both edges, and the exact analytic surface + barrier segments the physics drives on.
+import * as THREE from 'three';
+import { clamp } from '../core/noise.js';
+
+const GRIP = { road: 1.0, kerb: 0.96, dirt: 0.72, grass: 0.6, sand: 0.58, snow: 0.42, metal: 0.86, concrete: 0.92 };
+
+function stdMat(tex, opts = {}) {
+  const m = new THREE.MeshStandardMaterial({ color: opts.color ?? 0xffffff, roughness: opts.roughness ?? 1, metalness: opts.metalness ?? 0, envMapIntensity: opts.env ?? 1 });
+  if (tex) { m.map = tex.map || null; m.normalMap = tex.normalMap || null; if (tex.armMap) { m.roughnessMap = tex.armMap; m.metalnessMap = opts.metalMap ? tex.armMap : null; m.aoMap = tex.armMap; } if (opts.normalScale) m.normalScale.setScalar(opts.normalScale); }
+  return m;
+}
+
+// sweep a 2D profile [[offset from the line (+ = away from the road), height]...] along a polyline.
+// [td] colorFn(k, color) paints segment k (between points k and k+1): each segment then gets its own vertices, so
+// precast barrier sections are flat-shaded and take one colour each.
+function sweep(line, profile, uvScale = 1, colorFn = null) {
+  const n = line.length, P = profile.length, pos = [], uv = [], idx = [], col = colorFn ? [] : null, c = new THREE.Color(1, 1, 1);
+  const dist = [0]; for (let i = 1; i < n; i++) dist.push(dist[i - 1] + Math.hypot(line[i].x - line[i - 1].x, line[i].z - line[i - 1].z));
+  const ring = (i) => {
+    const p = line[i]; let run = 0;
+    for (let k = 0; k < P; k++) {
+      if (k > 0) run += Math.hypot(profile[k][0] - profile[k - 1][0], profile[k][1] - profile[k - 1][1]);
+      pos.push(p.x + p.ox * profile[k][0], p.y + profile[k][1], p.z + p.oz * profile[k][0]);
+      uv.push(dist[i] * uvScale, run * uvScale); if (col) col.push(c.r, c.g, c.b);
+    }
+  };
+  const quads = (a) => { for (let k = 0; k < P - 1; k++) { const v = a + k, b = v + 1, d = v + P, e = d + 1; idx.push(v, d, b, b, d, e); } };
+  if (!colorFn) { for (let i = 0; i < n; i++) { ring(i); if (i < n - 1) quads(i * P); } }
+  else for (let i = 0; i < n - 1; i++) { colorFn(i, c); const a = pos.length / 3; ring(i); ring(i + 1); quads(a); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  if (col) g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setIndex(idx); g.computeVertexNormals();
+  return g;
+}
+
+// [td] collects oriented boxes into one vertex-coloured mesh (posts, gantries, barricades, drain covers): one draw call
+const _bm = new THREE.Matrix4(), _be = new THREE.Euler(), _bv = new THREE.Vector3();
+const BOX_FACES = [[0, 1, 1, 2], [0, -1, 2, 1], [1, 1, 2, 0], [1, -1, 0, 2], [2, 1, 0, 1], [2, -1, 1, 0]];     // normal axis, sign, u axis, v axis (u x v = n)
+class Batch {
+  constructor() { this.pos = []; this.nrm = []; this.col = []; this.idx = []; }
+  // centre (x,y,z); half sizes hx (across), hy (up), hz (along); yaw = road heading; c = [r,g,b] linear; pitch about X, roll about Z
+  box(x, y, z, hx, hy, hz, yaw, c, pitch = 0, roll = 0) {
+    _bm.makeRotationFromEuler(_be.set(pitch, yaw, roll, 'YXZ'));
+    const h = [hx, hy, hz], l = [0, 0, 0];
+    for (const [na, sg, ua, va] of BOX_FACES) {
+      const a = this.pos.length / 3;
+      l[0] = l[1] = l[2] = 0; l[na] = sg; _bv.set(l[0], l[1], l[2]).applyMatrix4(_bm); const nx = _bv.x, ny = _bv.y, nz = _bv.z;
+      for (const [su, sv] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+        l[na] = sg * h[na]; l[ua] = su * h[ua]; l[va] = sv * h[va];
+        _bv.set(l[0], l[1], l[2]).applyMatrix4(_bm);
+        this.pos.push(x + _bv.x, y + _bv.y, z + _bv.z); this.nrm.push(nx, ny, nz); this.col.push(c[0], c[1], c[2]);
+      }
+      this.idx.push(a, a + 1, a + 2, a, a + 2, a + 3);
+    }
+    return this;
+  }
+  geometry() {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nrm, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3)); g.setIndex(this.idx);
+    return g;
+  }
+  mesh(mat) { return new THREE.Mesh(this.geometry(), mat); }
+}
+
+// [td] START / FINISH board for the gantries (drawn once per map; null outside a browser)
+function signTexture(kind, aspect = 6) {
+  if (typeof document === 'undefined') return null;
+  const H = 192, W = Math.round(H * aspect), c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+  g.fillStyle = '#0d0f11'; g.fillRect(0, 0, W, H);
+  const q = H / 6, cols = 5;
+  for (let y = 0; y < 6; y++) for (let x = 0; x < cols; x++) { g.fillStyle = (x + y) % 2 ? '#0d0f11' : (kind === 'finish' ? '#e6e4dc' : '#b8261d'); g.fillRect(x * q, y * q, q + 1, q + 1); g.fillRect(W - (x + 1) * q, y * q, q + 1, q + 1); }
+  g.fillStyle = '#e6e4dc'; g.font = `900 ${Math.round(H * 0.62)}px "Orbitron", "Arial Black", "Helvetica Neue", sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(kind === 'finish' ? 'FINISH' : 'START', W / 2, H * 0.54, W - cols * q * 2 - 40);
+  g.strokeStyle = '#e6e4dc'; g.lineWidth = 5; g.strokeRect(2.5, 2.5, W - 5, H - 5);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  return t;
+}
+
+export class Road {
+  // opts: { tex: { asphalt, kerb?, rail?, concrete? }, barrier: 'guardrail'|'concrete'|'metal'|'none', railOffset, shoulder: 'dirt'|..., style: 'road'|'lot', wet: 0..1, lineColor, centre: 'dash'|'double'|'none' }
+  constructor(level, opts = {}) {
+    this.level = level; this.track = level.track; this.terrain = level.terrain; this.opts = opts;
+    const tr = this.track;
+    this.n = tr.n; this.ds = tr.ds;
+    this.rw = tr.ch.rw; this.bank = tr.ch.bank;
+    this.sStart = tr.s0 + (opts.startOffset ?? 14); this.sFinish = tr.s1 - (opts.finishOffset ?? 24);
+    this.railOff = opts.railOffset ?? 1.0;
+    this.shoulderGrip = GRIP[opts.shoulder || 'dirt'] ?? 0.7; this.shoulderKind = opts.shoulder || 'dirt';
+    this.roadGrip = (GRIP[opts.surface || 'road'] ?? 1) * (1 - (opts.wet || 0) * 0.14);
+    this.group = new THREE.Group();
+    this.uniforms = { uWet: { value: opts.wet || 0 }, uFinish: { value: this.sFinish }, uStart: { value: this.sStart }, uLine: { value: new THREE.Color(opts.lineColor ?? 0xe8e8e2) }, uLot: { value: opts.style === 'lot' ? 1 : 0 }, uCentre: { value: opts.centre === 'none' ? 0 : opts.centre === 'double' ? 2 : 1 },
+      // [render] wet-road planar reflection, filled in by reflect.js (uPlanarOn 0 = plain environment reflections)
+      tPlanar: { value: null }, uPlanarMat: { value: new THREE.Matrix4() }, uPlanarOn: { value: 0 } };
+    // [td] a cambered section pivots about its LOW edge (the ground under the road is flat, so the deck is lifted and the
+    // high side stands on an embankment): lift = centre-line height above the track line
+    this.lift = new Float32Array(this.n);
+    for (let i = 0; i < this.n; i++) this.lift[i] = this.rw[i] * Math.abs(Math.tan(this.bank[i]));
+    this.findCorners(); this.planKerbs();
+    this.buildSurface(); this.buildVerge(); this.buildKerbs(); this.buildBarriers(); this.buildFurniture();
+    level.root.add(this.group);
+  }
+
+  // edge point at sample i, lateral t (+ right), height offset
+  pt(i, t, up = 0, out = {}) {
+    const tr = this.track, h = tr.head[i], rx = -Math.cos(h), rz = Math.sin(h);
+    out.x = tr.px[i] + rx * t; out.z = tr.pz[i] + rz * t; out.y = tr.py[i] + this.lift[i] - t * Math.tan(this.bank[i]) + up; out.ox = rx; out.oz = rz;
+    return out;
+  }
+
+  buildSurface() {
+    const tr = this.track, n = this.n, cols = [-1.04, -1, -0.5, 0, 0.5, 1, 1.04], C = cols.length;
+    const pos = new Float32Array(n * C * 3), uv = new Float32Array(n * C * 2), road = new Float32Array(n * C * 3), nrm = new Float32Array(n * C * 3), idx = [];
+    const p = {};
+    for (let i = 0; i < n; i++) {
+      const rw = Math.max(this.rw[i], 0.01), s = i * tr.ds;
+      for (let c = 0; c < C; c++) {
+        const skirt = c === 0 || c === C - 1, t = cols[c] * rw;
+        this.pt(i, t, skirt ? -0.45 : 0.0, p);
+        const o = (i * C + c) * 3;
+        pos[o] = p.x; pos[o + 1] = p.y; pos[o + 2] = p.z;
+        nrm[o] = Math.sin(this.bank[i]) * p.ox; nrm[o + 1] = Math.cos(this.bank[i]); nrm[o + 2] = Math.sin(this.bank[i]) * p.oz;
+        uv[(i * C + c) * 2] = t / 4; uv[(i * C + c) * 2 + 1] = s / 4;
+        road[o] = t; road[o + 1] = s; road[o + 2] = rw;
+      }
+      if (i < n - 1 && this.rw[i] > 0.1 && this.rw[i + 1] > 0.1) for (let c = 0; c < C - 1; c++) { const a = i * C + c, b = a + 1, d = a + C, e = d + 1; idx.push(a, b, d, d, b, e); }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setAttribute('aRoad', new THREE.BufferAttribute(road, 3));
+    g.setIndex(idx); g.computeBoundingSphere();
+    const tex = this.opts.tex && this.opts.tex.asphalt;
+    const m = stdMat(tex, { color: tex ? 0xffffff : 0x26272a, roughness: tex ? 1 : 0.9, env: 0.9, normalScale: 1.2 });
+    const U = this.uniforms;
+    const prev = m.onBeforeCompile;
+    m.onBeforeCompile = (sh, r) => {
+      if (prev) prev.call(m, sh, r);
+      Object.assign(sh.uniforms, U);
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aRoad; varying vec3 vRoad;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRoad = aRoad;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', /* glsl */`#include <common>
+        varying vec3 vRoad; uniform float uWet, uFinish, uStart, uLot, uCentre; uniform vec3 uLine;
+        uniform sampler2D tPlanar; uniform mat4 uPlanarMat; uniform float uPlanarOn;
+        // [render] mirror of the scene in the wet surface: rippled by the asphalt normal map, blurred (mips) and stretched
+        // toward the viewer by roughness, the way lights smear on damp tarmac
+        vec3 roadPlanar(vec3 ibl, float rough, vec2 ripple, vec3 wp) {
+          if (uPlanarOn < 0.5) return ibl;
+          vec4 pc = uPlanarMat * vec4(wp, 1.0);
+          vec2 uv = pc.xy / pc.w + ripple * (0.02 + 0.05 * rough);
+          float lod = rough * 6.5, stretch = 0.012 + 0.22 * rough;
+          vec3 acc = vec3(0.0); float ws = 0.0;
+          for (int i = 0; i < 6; i++) { float t = (float(i) + 0.5) / 6.0; float w = 1.0 - 0.75 * t; acc += textureLod(tPlanar, uv - vec2(0.0, t * t * stretch), lod + t * 1.5).rgb * w; ws += w; }
+          return acc / ws;
+        }
+        float rhash(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+        float rnoise(vec2 x){ vec2 i = floor(x), f = fract(x); f = f*f*(3.0-2.0*f); return mix(mix(rhash(i), rhash(i+vec2(1,0)), f.x), mix(rhash(i+vec2(0,1)), rhash(i+vec2(1,1)), f.x), f.y); }
+        float lineAA(float d, float w){ float a = fwidth(d) * 1.2; return 1.0 - smoothstep(w - a, w + a, abs(d)); }`)
+        .replace('#include <map_fragment>', /* glsl */`#include <map_fragment>
+        float rt = vRoad.x, rs = vRoad.y, rw = vRoad.z;
+        float big = rnoise(vec2(rt, rs) * 0.11), fine = rnoise(vec2(rt * 3.0, rs * 0.7));
+        // tarmac variation: patches, a rubbered-in line, tar seams
+        diffuseColor.rgb *= 0.86 + 0.24 * big;
+        diffuseColor.rgb *= 1.0 - 0.16 * exp(-pow(rt / max(rw * 0.55, 0.5), 2.0)) * (1.0 - uLot);
+        float seam = lineAA(fract(rs / 37.0 + big * 0.02) - 0.5, 0.0009) * step(0.4, rnoise(vec2(floor(rs / 37.0), 3.0)));
+        diffuseColor.rgb *= 1.0 - seam * 0.45;
+        // paint
+        float wear = smoothstep(0.18, 0.62, fine * 0.6 + big * 0.5);
+        float paint = 0.0; vec3 pc = uLine;
+        if (uLot < 0.5) {
+          paint = lineAA(abs(rt) - (rw - 0.32), 0.065);
+          float dash = step(fract(rs / 12.0), 0.34);
+          if (uCentre > 1.5) { paint = max(paint, lineAA(abs(rt) - 0.14, 0.055)); }
+          else if (uCentre > 0.5) paint = max(paint, lineAA(rt, 0.06) * dash);
+        } else {
+          // apron: slab joints, bay grid and a painted perimeter
+          float jx = lineAA(fract(rt / 7.5) - 0.5, 0.004), js = lineAA(fract(rs / 7.5) - 0.5, 0.004);
+          diffuseColor.rgb *= 1.0 - max(jx, js) * 0.5;
+          paint = lineAA(abs(rt) - (rw - 1.2), 0.08);
+          float bay = lineAA(fract(rs / 2.7) - 0.5, 0.02) * step(rw - 9.0, abs(rt)) * step(abs(rt), rw - 3.0);
+          paint = max(paint, bay * 0.8);
+          float ring = length(vec2(rt, mod(rs, 90.0) - 45.0));
+          paint = max(paint, lineAA(ring - 14.0, 0.07) * 0.9);
+          pc = mix(uLine, vec3(0.95, 0.72, 0.1), step(0.5, lineAA(ring - 14.0, 0.07)));
+        }
+        // start box and chequered finish
+        float fin = step(abs(rs - uFinish), 1.2) * step(abs(rt), rw - 0.4);
+        float chk = step(0.5, fract(rt / 1.2)) == step(0.5, fract((rs - uFinish) / 1.2 + 0.5)) ? 1.0 : 0.0;
+        paint = max(paint, lineAA(rs - uStart, 0.12) * step(abs(rt), rw - 0.4));
+        diffuseColor.rgb = mix(diffuseColor.rgb, pc * (0.62 + 0.3 * big), paint * (0.45 + 0.5 * wear));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(chk) * 0.85 + 0.04, fin * 0.92);
+        // standing water collects in the low patches; the rest of the surface is damp (darker, glossier)
+        float pud = big * 0.75 + rnoise(vec2(rt, rs) * 0.035) * 0.6 + (rnoise(vec2(rt, rs) * 0.9) - 0.5) * 0.08;
+        float pudLo = 0.93 - 0.24 * uWet; float wetM = step(0.01, uWet) * smoothstep(pudLo, pudLo + 0.1, pud + (fine - 0.5) * 0.05);
+        diffuseColor.rgb *= 1.0 - 0.6 * max(uWet * 0.8, wetM);`)
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(mix(roughnessFactor * mix(1.0, 0.82, paint), 0.16 + 0.22 * roughnessFactor, uWet * 0.9), 0.045, wetM);')
+        .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(mix(normal, nonPerturbedNormal, wetM * 0.85));')
+        .replace('#include <lights_fragment_maps>', THREE.ShaderChunk.lights_fragment_maps.replace('radiance += iblRadiance;', 'iblRadiance = roadPlanar(iblRadiance, material.roughness, (normal - nonPerturbedNormal).xy, vAtW);\n\tradiance += iblRadiance;'));
+    };
+    m.customProgramCacheKey = () => 'drift-road-v5';
+    const mesh = new THREE.Mesh(g, m); mesh.receiveShadow = true; mesh.frustumCulled = false;
+    this.surfaceMesh = mesh; this.group.add(mesh);
+  }
+
+  // ---------------------------------------------------------------- [td] corners (run first: kerbs, paint and signs hang off them)
+  curvAt(i) { const tr = this.track; return (tr.head[Math.min(this.n - 1, i + 1)] - tr.head[Math.max(0, i - 1)]) / (2 * tr.ds); }
+  // corners for clipping points, kerbs, signs and stats: { i0, i1, apex (sample indices), sApex, dir 'L'|'R', radius (m, at the apex), angle (rad) }
+  findCorners() {
+    const tr = this.track, n = this.n; this.corners = [];
+    const curv = (i) => (tr.head[Math.min(n - 1, i + 2)] - tr.head[Math.max(0, i - 2)]) / (4 * tr.ds);
+    let i = Math.floor(tr.s0 / tr.ds);
+    const end = Math.floor(tr.s1 / tr.ds);
+    while (i < end) {
+      if (Math.abs(curv(i)) > 1 / 150) {
+        const sign = Math.sign(curv(i)); let j = i, best = i, bk = 0, turn = 0;
+        while (j < end && Math.sign(curv(j)) === sign && Math.abs(curv(j)) > 1 / 200) { if (Math.abs(curv(j)) > bk) { bk = Math.abs(curv(j)); best = j; } turn += Math.abs(curv(j)) * tr.ds; j++; }
+        // the apex of a long constant-radius corner is its middle, not the first sample that happens to be tightest
+        let a = best, b = best; while (a > i && Math.abs(curv(a - 1)) > bk * 0.97) a--; while (b < j - 1 && Math.abs(curv(b + 1)) > bk * 0.97) b++;
+        best = (a + b) >> 1;
+        if (turn > 0.35) this.corners.push({ i0: i, i1: j, apex: best, dir: sign > 0 ? 'L' : 'R', radius: 1 / bk, angle: turn, sApex: best * tr.ds });
+        i = j + 1;
+      } else i++;
+    }
+  }
+
+  // ---------------------------------------------------------------- [td] kerbs
+  // Where the kerbs go: kerbW[side][i] = kerb width in metres at sample i (0 = none), side 0 = left, 1 = right.
+  // Inside kerb around the apex (the part of the corner at least 55 % as tight as the apex); outside kerb on the
+  // track-out zone from just past the apex to 10 m beyond the corner. Both taper in and out over 6 m.
+  planKerbs() {
+    const n = this.n, ds = this.ds;
+    this.kerbW = [new Float32Array(n), new Float32Array(n)]; this.kerb = new Uint8Array(n);     // kerb: bit 1 = left, bit 2 = right
+    this.hazard = [new Uint8Array(n), new Uint8Array(n)];                                         // painted barrier on the outside of hard corners
+    if (this.opts.style === 'lot') return;
+    const wIn = Math.min(1.0, this.railOff - 0.12), wOut = Math.min(1.25, this.railOff - 0.12), on = this.opts.kerbs !== false && wIn >= 0.25;
+    const mark = (sd, a, b, w) => { const A = this.kerbW[sd]; a = Math.max(2, a); b = Math.min(n - 3, b); for (let i = a; i <= b; i++) A[i] = Math.max(A[i], w * Math.min(1, (i - a + 1) / 3, (b - i + 1) / 3)); };
+    for (const c of this.corners) {
+      const inSd = c.dir === 'L' ? 0 : 1, outSd = 1 - inSd, kMin = 0.55 / c.radius;
+      let a = c.apex, b = c.apex;
+      while (a > c.i0 && Math.abs(this.curvAt(a - 1)) > kMin) a--;
+      while (b < c.i1 && Math.abs(this.curvAt(b + 1)) > kMin) b++;
+      if (on) mark(inSd, a - 2, b + 2, wIn);
+      if (on && c.angle > 0.6 && c.radius < 95) mark(outSd, Math.round(c.apex + (c.i1 - c.apex) * 0.45), c.i1 + Math.round(10 / ds), wOut);
+      if (c.angle > 1.0 && c.radius < 60) for (let i = Math.max(0, a - Math.round(14 / ds)); i <= Math.min(n - 1, b + Math.round(8 / ds)); i++) this.hazard[outSd][i] = 1;
+    }
+    for (let i = 0; i < n; i++) this.kerb[i] = (this.kerbW[0][i] > 0.05 ? 1 : 0) | (this.kerbW[1][i] > 0.05 ? 2 : 0);
+  }
+  // kerb cross-section: height above the plane of the road at d metres outside the paved edge, for a kerb w metres wide.
+  // A short ramp off the tarmac, a slow rise to 7 cm at the back. Used for both the mesh and the physics, so they agree.
+  kerbY(d, w) {
+    const hk = 0.07 * Math.min(1, w / 0.6);
+    return d <= 0 ? 0 : d < 0.14 ? 0.457 * hk * (d / 0.14) : d < w - 0.1 ? hk * (0.457 + 0.543 * (d - 0.14) / Math.max(0.01, w - 0.24)) : hk;
+  }
+
+  buildKerbs() {
+    if (!this.kerbW || this.opts.style === 'lot' || this.opts.kerbs === false) return;
+    const tr = this.track, n = this.n, pos = [], col = [], idx = [], p = {}, q = {};
+    const KC = this.opts.kerbColors || [0xa3221c, 0xc2c0b8];              // weathered paint (~0.55 albedo): pure white clips in full sun
+    const cA = new THREE.Color(KC[0]), cB = new THREE.Color(KC[1]);
+    const sub = Math.max(1, Math.round(tr.ds / 1.0));                     // 1 m paint blocks
+    const ring = (i, f, side, w, c) => {                                   // one cross-section of the kerb at sample i + f
+      this.pt(i, 0, 0, p); this.pt(i + 1, 0, 0, q);
+      const rw = this.rw[i] + (this.rw[i + 1] - this.rw[i]) * f, tb = Math.tan(this.bank[i] + (this.bank[i + 1] - this.bank[i]) * f);
+      const cx = p.x + (q.x - p.x) * f, cy = p.y + (q.y - p.y) * f, cz = p.z + (q.z - p.z) * f, ox = p.ox + (q.ox - p.ox) * f, oz = p.oz + (q.oz - p.oz) * f;
+      const d1 = Math.min(0.14, w * 0.4), d2 = Math.max(d1 + 0.02, w - 0.1), prof = [[-0.04, 0.004], [d1, this.kerbY(d1, w)], [d2, this.kerbY(w, w)], [w, this.kerbY(w, w)], [w + 0.06, -0.14]];
+      for (const [d, hgt] of prof) { const t = side * (rw + d); pos.push(cx + ox * t, cy - t * tb + hgt + 0.004, cz + oz * t); col.push(c.r, c.g, c.b); }
+      return prof.length;
+    };
+    for (let sd = 0; sd < 2; sd++) {
+      const side = sd ? 1 : -1, W = this.kerbW[sd];
+      for (let i = 2; i < n - 3; i++) {
+        if (W[i] <= 0.05 && W[i + 1] <= 0.05) continue;
+        for (let j = 0; j < sub; j++) {
+          const f0 = j / sub, f1 = (j + 1) / sub, w0 = W[i] + (W[i + 1] - W[i]) * f0, w1 = W[i] + (W[i + 1] - W[i]) * f1;
+          if (w0 < 0.12 && w1 < 0.12) continue;
+          const c = (i * sub + j) % 2 ? cA : cB, a = pos.length / 3;
+          const P = ring(i, f0, side, Math.max(w0, 0.2), c); ring(i, f1, side, Math.max(w1, 0.2), c);
+          for (let k = 0; k < P - 1; k++) { const v0 = a + k, v1 = v0 + 1, v2 = a + P + k, v3 = v2 + 1; if (side < 0) idx.push(v0, v2, v1, v1, v2, v3); else idx.push(v0, v1, v2, v1, v3, v2); }
+        }
+      }
+    }
+    if (!pos.length) return;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    g.setIndex(idx); g.computeVertexNormals();
+    const tex = this.opts.tex && this.opts.tex.concrete;
+    const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, normalMap: tex ? tex.normalMap : null, side: THREE.DoubleSide });
+    const mesh = new THREE.Mesh(g, m); mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.name = 'kerbs';
+    this.kerbMesh = mesh; this.group.add(mesh);
+  }
+
+  // ---------------------------------------------------------------- [td] embankment under the high side of cambered sections
+  // The deck of a banked corner is lifted off the (flat) ground: a concrete verge carries the plane of the road out past
+  // the barrier, then a batter drops to the ground. Without it the high edge would hang in the air.
+  buildVerge() {
+    const tr = this.track, n = this.n, pos = [], uv = [], idx = [], p = {};
+    const out = this.railOff + (this.opts.barrier === 'guardrail' ? 0.75 : 1.0);
+    let prev = -1, prevSide = 0;
+    for (let i = 1; i < n - 1; i++) {
+      if (this.lift[i] < 0.015 || this.rw[i] < 0.5) { prev = -1; continue; }
+      const side = this.bank[i] > 0 ? -1 : 1, rw = this.rw[i], a = pos.length / 3, s = i * tr.ds;
+      const t1 = side * (rw + out), y1 = tr.py[i] + this.lift[i] - t1 * Math.tan(this.bank[i]), drop = y1 - (tr.py[i] - 0.7);
+      const prof = [[side * (rw - 0.02), 0, 0], [t1, 0, 0], [side * (rw + out + 0.18), -0.18, 0], [side * (rw + out + 0.18 + drop * 0.8), -drop, 0]];
+      let run = 0, lt = prof[0][0], ly = 0;
+      for (const [t, dy] of prof) { this.pt(i, t, 0, p); const y = dy === 0 ? p.y - 0.012 : y1 + dy; run += Math.hypot(t - lt, dy - ly); lt = t; ly = dy; pos.push(p.x, y, p.z); uv.push(s / 3, run / 3); }
+      if (prev >= 0 && prevSide === side) for (let k = 0; k < 3; k++) { const v0 = prev + k, v1 = v0 + 1, v2 = a + k, v3 = v2 + 1; if (side < 0) idx.push(v0, v2, v1, v1, v2, v3); else idx.push(v0, v1, v2, v1, v3, v2); }
+      prev = a; prevSide = side;
+    }
+    if (!idx.length) return;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setIndex(idx); g.computeVertexNormals();
+    const T = this.opts.tex || {}, steel = this.opts.barrier === 'metal';
+    const m = steel ? stdMat(T.metal, { color: T.metal ? 0x9aa0aa : 0x4a4f58, roughness: T.metal ? 1 : 0.55, metalness: 0.7 }) : stdMat(T.concrete, { color: T.concrete ? 0xbdbab2 : 0x8e8c86, roughness: T.concrete ? 1 : 0.88 });
+    m.side = THREE.DoubleSide;
+    const mesh = new THREE.Mesh(g, m); mesh.receiveShadow = true; mesh.castShadow = true; mesh.frustumCulled = false; mesh.name = 'verge';
+    this.group.add(mesh);
+  }
+
+  // ---------------------------------------------------------------- [td] barriers
+  buildBarriers() {
+    const kind = this.opts.barrier || 'guardrail';
+    this.rails = [null, null]; this.caps = [];
+    if (kind === 'none') return;
+    const tr = this.track, n = this.n, T = this.opts.tex || {};
+    const lines = [[], []];
+    for (let i = 0; i < n; i++) for (let sd = 0; sd < 2; sd++) {
+      const side = sd ? 1 : -1, p = this.pt(i, side * (this.rw[i] + this.railOff), 0, {});
+      p.ox *= side; p.oz *= side;                                  // profile offsets point away from the road
+      // sit on whichever is higher: the road edge or the ground
+      p.y = Math.max(p.y, this.terrain ? this.terrain.height(p.x, p.z) - 0.05 : p.y);
+      lines[sd].push(p);
+    }
+    this.rails = lines.map((L) => { const a = new Float32Array(L.length * 2); L.forEach((p, i) => { a[i * 2] = p.x; a[i * 2 + 1] = p.z; }); return a; });
+    const i0 = Math.max(0, Math.floor((tr.s0 - 6) / tr.ds)), i1 = Math.min(n - 1, Math.ceil((tr.s1 + 30) / tr.ds));
+    this.iMin = i0; this.iMax = i1;
+    let profile, mat, postEvery = 0, paint = null;
+    const HZ = (this.opts.hazardColors || [0xb3261e, 0xd9d6ce]).map((c) => new THREE.Color(c));
+    if (kind === 'guardrail') {
+      profile = [[0.02, 0.44], [0.07, 0.5], [0.0, 0.56], [0.07, 0.63], [0.0, 0.69], [0.07, 0.75], [0.02, 0.81], [0.1, 0.81], [0.1, 0.44], [0.02, 0.44]];
+      mat = stdMat(T.rail, { color: T.rail ? 0xffffff : 0xb8bcc0, roughness: T.rail ? 1 : 0.42, metalness: 0.85, env: 1.2 }); postEvery = 2;
+      // turned-down terminals: the beam dives into the ground over the last 8 m at each end, beyond the closures
+      for (const L of lines) for (let k = 0; k < 5; k++) { const d = 0.86 * (1 - k / 4) ** 1.5; if (L[i0 - 6 + k] && i0 - 6 >= 0) L[i0 - 6 + k].y -= d; if (L[i1 + 6 - k] && i1 + 6 < n) L[i1 + 6 - k].y -= d; }
+    } else if (kind === 'concrete') {
+      profile = [[0, 0], [0.0, 0.08], [0.16, 0.3], [0.2, 0.86], [0.44, 0.86], [0.48, 0.3], [0.64, 0.08], [0.64, 0]];
+      mat = stdMat(T.concrete, { color: T.concrete ? 0xdddddd : 0x9a9a96, roughness: T.concrete ? 1 : 0.85 });
+      // precast sections 4 m long, a shade apart; red and white blocks on the outside of the hard corners
+      paint = (sd, i, c) => { if (this.hazard[sd][i]) c.copy(HZ[i % 2]); else c.setScalar((i >> 1) % 2 ? 0.9 : 1.0); };
+    } else {
+      profile = [[0, 0], [0, 1.15], [0.12, 1.25], [0.5, 1.25], [0.5, 0]];
+      mat = stdMat(T.metal, { color: T.metal ? 0xbfc4cc : 0x565b64, roughness: T.metal ? 1 : 0.5, metalness: 0.8, env: 1.1 });
+      paint = (sd, i, c) => { if (this.hazard[sd][i]) c.copy(HZ[i % 2]); else c.setScalar((i >> 1) % 2 ? 0.88 : 1.0); };
+    }
+    mat.side = THREE.DoubleSide; if (paint) mat.vertexColors = true;
+    const a0 = kind === 'guardrail' ? Math.max(0, i0 - 6) : 0, a1 = kind === 'guardrail' ? Math.min(n - 1, i1 + 6) : n - 1;
+    for (let sd = 0; sd < 2; sd++) {
+      // break the sweep into chunks so frustum culling works
+      for (let a = a0; a < a1; a += 60) {
+        const b = Math.min(a1, a + 60), seg = lines[sd].slice(a, b + 1);
+        const g = sweep(seg, profile, 0.5, paint ? (k, c) => paint(sd, a + k, c) : null);
+        const mesh = new THREE.Mesh(g, mat); mesh.castShadow = true; mesh.receiveShadow = true;
+        this.group.add(mesh);
+      }
+    }
+    if (postEvery) {
+      // posts with the spacer block that holds the beam off them
+      const B = new Batch(), grey = [0.52, 0.53, 0.54];
+      B.box(0, 0.4, 0.2, 0.045, 0.475, 0.07, 0, grey); B.box(0, 0.62, 0.115, 0.05, 0.15, 0.045, 0, grey);
+      const pg = B.geometry(); pg.deleteAttribute('color');
+      const cnt = Math.floor(n / postEvery) * 2;
+      const pm = new THREE.MeshStandardMaterial({ color: 0x8a8d90, roughness: 0.55, metalness: 0.8 });
+      const im = new THREE.InstancedMesh(pg, pm, cnt); let k = 0; const M = new THREE.Matrix4(), q = new THREE.Quaternion(), s1 = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+      for (let i = a0 + 2; i <= a1 - 2; i += postEvery) for (let sd = 0; sd < 2; sd++) {
+        const p = lines[sd][i]; q.setFromAxisAngle(up, Math.atan2(p.ox, p.oz));      // local +Z points away from the road
+        M.compose(v.set(p.x, p.y, p.z), q, s1); im.setMatrixAt(k++, M);
+      }
+      im.count = k; im.castShadow = true; im.frustumCulled = false; this.group.add(im);
+      // reflectors
+      const rg = new THREE.PlaneGeometry(0.1, 0.07), rm = new THREE.MeshBasicMaterial({ color: this.opts.reflector ?? 0xffb030, toneMapped: false, side: THREE.DoubleSide });
+      const ri = new THREE.InstancedMesh(rg, rm, cnt); k = 0;
+      for (let i = a0 + 2; i <= a1 - 2; i += postEvery * 3) for (let sd = 0; sd < 2; sd++) {
+        const p = lines[sd][i]; q.setFromAxisAngle(up, tr.head[i]);
+        M.compose(v.set(p.x - p.ox * 0.02, p.y + 0.62, p.z - p.oz * 0.02), q, s1); ri.setMatrixAt(k++, M);
+      }
+      ri.count = k; ri.frustumCulled = false; this.group.add(ri);
+    }
+    // closures at both ends so nobody drives off the map (collision here, the visible barricade in buildFurniture)
+    for (const [i, dir] of [[i0, 1], [i1, -1]]) {
+      const a = lines[0][i], b = lines[1][i], h = tr.head[i];
+      this.caps.push({ ax: a.x, az: a.z, bx: b.x, bz: b.z, nx: Math.sin(h) * dir, nz: Math.cos(h) * dir, i, y: tr.py[i] + this.lift[i] });
+    }
+  }
+
+  // ---------------------------------------------------------------- [td] start / finish gantries, end barricades, drain covers, patch repairs
+  buildFurniture() {
+    if (this.opts.style === 'lot' || this.opts.furniture === false) return;
+    const tr = this.track, ds = tr.ds, B = new Batch(), p = {}, steel = this.opts.barrier === 'metal';
+    const cFrame = steel ? [0.2, 0.22, 0.26] : [0.33, 0.34, 0.36], cDark = [0.05, 0.05, 0.055], cRed = [0.62, 0.1, 0.08], cWht = [0.8, 0.79, 0.76], cIron = [0.09, 0.09, 0.1], cCon = [0.5, 0.49, 0.47];
+    // --- gantries: two lattice legs outside the barriers, a truss across, a sign board facing the oncoming car
+    const gantry = (s, kind) => {
+      const i = Math.round(s / ds), h = tr.head[i], half = this.rw[i] + this.railOff + 1.15, y0 = tr.py[i] + this.lift[i], Hc = 5.6;
+      const fx = Math.sin(h), fz = Math.cos(h), rx = -Math.cos(h), rz = Math.sin(h), cx = tr.px[i], cz = tr.pz[i];
+      const at = (t, up, al = 0) => [cx + rx * t + fx * al, y0 + up, cz + rz * t + fz * al];
+      for (const sd of [-1, 1]) {
+        const gy = this.terrain ? Math.min(y0, this.terrain.height(cx + rx * sd * half, cz + rz * sd * half)) - 0.3 : y0 - 0.5, base = gy - y0;
+        for (const dt of [-0.3, 0.3]) for (const da of [-0.3, 0.3]) { const q = at(sd * half + dt, (Hc + 0.9 + base) / 2, da); B.box(q[0], q[1], q[2], 0.05, (Hc + 0.9 - base) / 2, 0.05, h, cFrame); }
+        for (let u = 0.5; u < Hc + 0.6; u += 0.85) {                                      // lacing
+          for (const da of [-0.3, 0.3]) { const q = at(sd * half, u, da); B.box(q[0], q[1], q[2], 0.3, 0.025, 0.025, h, cFrame); const d = at(sd * half, u + 0.425, da); B.box(d[0], d[1], d[2], 0.52, 0.02, 0.02, h, cFrame, 0, (Math.round(u / 0.85) % 2 ? 1 : -1) * 0.955); }
+          for (const dt of [-0.3, 0.3]) { const q = at(sd * half + dt, u, 0); B.box(q[0], q[1], q[2], 0.025, 0.025, 0.3, h, cFrame); }
+        }
+        const f = at(sd * half, base + 0.12, 0); B.box(f[0], f[1], f[2], 0.55, 0.12, 0.55, h, cCon);                 // footing
+      }
+      for (const [up, al] of [[Hc, -0.3], [Hc, 0.3], [Hc + 0.8, -0.3], [Hc + 0.8, 0.3]]) { const q = at(0, up, al); B.box(q[0], q[1], q[2], half + 0.3, 0.045, 0.045, h, cFrame); }
+      const bays = Math.max(4, Math.round(half * 2 / 1.1)), bw = half * 2 / bays;
+      for (let k = 0; k <= bays; k++) {
+        const t = -half + k * bw;
+        for (const al of [-0.3, 0.3]) { const q = at(t, Hc + 0.4, al); B.box(q[0], q[1], q[2], 0.022, 0.4, 0.022, h, cFrame); }
+        for (const up of [Hc, Hc + 0.8]) { const q = at(t, up, 0); B.box(q[0], q[1], q[2], 0.022, 0.022, 0.3, h, cFrame); }
+        if (k < bays) for (const al of [-0.3, 0.3]) { const q = at(t + bw / 2, Hc + 0.4, al); B.box(q[0], q[1], q[2], Math.hypot(bw, 0.8) / 2, 0.018, 0.018, h, cFrame, 0, (k % 2 ? 1 : -1) * Math.atan2(0.8, bw)); }
+      }
+      // sign board hung under the truss, facing back up the road
+      const bwid = Math.min(this.rw[i] * 1.5, 9), bh = 1.25, board = new THREE.Mesh(new THREE.PlaneGeometry(bwid, bh), new THREE.MeshStandardMaterial({ map: signTexture(kind, bwid / bh), color: 0xffffff, roughness: 0.62, metalness: 0, side: THREE.DoubleSide }));
+      if (steel && board.material.map) { board.material.emissiveMap = board.material.map; board.material.emissive.set(0xffffff); board.material.emissiveIntensity = 0.55; }
+      const bp = at(0, Hc - bh / 2 - 0.08, -0.36); board.position.set(bp[0], bp[1], bp[2]); board.rotation.y = h + Math.PI; board.castShadow = true; board.name = 'sign_' + kind; this.group.add(board);
+      const bb = at(0, Hc - bh / 2 - 0.08, -0.33); B.box(bb[0], bb[1], bb[2], bwid / 2 + 0.06, bh / 2 + 0.06, 0.02, h, cDark);
+      for (const t of [-bwid / 2 + 0.4, bwid / 2 - 0.4]) { const q = at(t, Hc - 0.04, -0.33); B.box(q[0], q[1], q[2], 0.03, 0.06, 0.03, h, cFrame); }
+      if (kind === 'start') for (let k = -2; k <= 2; k++) {                                // start lamps
+        const q = at(k * 0.62, Hc + 0.4, -0.37); B.box(q[0], q[1], q[2], 0.24, 0.3, 0.07, h, cDark);
+        for (const up of [0.13, -0.13]) { const l = at(k * 0.62, Hc + 0.4 + up, -0.45); B.box(l[0], l[1], l[2], 0.09, 0.09, 0.012, h, [0.32, 0.03, 0.02]); }
+      }
+    };
+    gantry(this.sStart + 10, 'start'); gantry(this.sFinish, 'finish');
+    // --- barricades across the road at both closures: a row of red and white blocks with a striped board on top
+    for (const c of this.caps) {
+      const w = Math.hypot(c.bx - c.ax, c.bz - c.az), cnt = Math.max(2, Math.round(w / 2.0)), yaw = Math.atan2(c.bx - c.ax, c.bz - c.az) + Math.PI / 2;
+      for (let k = 0; k < cnt; k++) {
+        const f = (k + 0.5) / cnt, x = c.ax + (c.bx - c.ax) * f - c.nx * 0.3, z = c.az + (c.bz - c.az) * f - c.nz * 0.3;
+        B.box(x, c.y + 0.12, z, w / cnt / 2 - 0.03, 0.14, 0.28, yaw, k % 2 ? cRed : cWht); B.box(x, c.y + 0.5, z, w / cnt / 2 - 0.03, 0.26, 0.17, yaw, k % 2 ? cRed : cWht);
+        B.box(x, c.y + 1.02, z, w / cnt / 2, 0.1, 0.02, yaw, k % 2 ? cWht : cRed); if (k % 2 === 0) B.box(x, c.y + 0.86, z, 0.03, 0.12, 0.03, yaw, cFrame);
+      }
+    }
+    // --- drain covers on the low edge every ~46 m (iron grate in a concrete frame, flush with the tarmac)
+    let seed = 1234567 + this.n; const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+    const s0 = tr.s0 - 10, s1 = tr.s1 + 20;
+    for (let s = s0 + 20; s < s1; s += 40 + rnd() * 14) {
+      const i = Math.round(s / ds); if (this.rw[i] < 3) continue;
+      const k = this.curvAt(i), side = Math.abs(this.bank[i]) > 0.01 ? Math.sign(this.bank[i]) : Math.abs(k) > 1 / 300 ? (k > 0 ? -1 : 1) : (rnd() < 0.5 ? -1 : 1);
+      if (this.kerbW[side < 0 ? 0 : 1][i] > 0) continue;
+      this.pt(i, side * (this.rw[i] - 0.74), 0, p); const roll = -this.bank[i], pitch = -Math.atan(tr.grade(i * ds));
+      B.box(p.x, p.y - 0.02, p.z, 0.26, 0.026, 0.5, tr.head[i], cCon, pitch, -roll); B.box(p.x, p.y - 0.018, p.z, 0.2, 0.026, 0.44, tr.head[i], cIron, pitch, -roll);
+      for (let b = -3; b <= 3; b++) B.box(p.x + Math.sin(tr.head[i]) * b * 0.12, p.y - 0.014 + tr.grade(i * ds) * b * 0.12, p.z + Math.cos(tr.head[i]) * b * 0.12, 0.2, 0.026, 0.022, tr.head[i], [0.16, 0.16, 0.17], pitch, -roll);
+    }
+    const mesh = B.mesh(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: steel ? 0.5 : 0.25 }));
+    mesh.castShadow = true; mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.name = 'road_furniture'; this.group.add(mesh);
+    // --- patch repairs: darker rectangles of newer tarmac that follow the road (a thin dark film just above the surface)
+    const pos = [], idx = [];
+    for (let s = s0 + 30; s < s1; s += 45 + rnd() * 60) {
+      const i = Math.round(s / ds), len = 2 + Math.floor(rnd() * 4), rw = this.rw[i]; if (rw < 3 || i + len >= this.n - 2) continue;
+      const wid = 1.2 + rnd() * 1.8, tc = (rnd() * 2 - 1) * Math.max(0, rw - wid / 2 - 0.7);
+      for (let k = 0; k <= len; k++) {
+        const a = pos.length / 3;
+        for (const t of [tc - wid / 2, tc + wid / 2]) { this.pt(i + k, t, 0.006, p); pos.push(p.x, p.y, p.z); }
+        if (k < len) idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+      }
+    }
+    if (idx.length) {
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+      const pm = new THREE.MeshBasicMaterial({ color: 0x050505, transparent: true, opacity: this.opts.patchOpacity ?? 0.2, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide });
+      const pmesh = new THREE.Mesh(g, pm); pmesh.frustumCulled = false; pmesh.renderOrder = 1; pmesh.name = 'road_patches'; this.group.add(pmesh);
+    }
+  }
+
+  // ---- queries
+  // nearest road sample to (x,z) searching around the hint distance; returns out { s, t, i, f }
+  project(x, z, hint, out = {}) {
+    const tr = this.track, ds = tr.ds, n = this.n;
+    const c = clamp(Math.round(hint / ds), 0, n - 2);
+    let best = 1e18, bi = c;
+    for (let i = Math.max(0, c - 9); i <= Math.min(n - 2, c + 9); i++) { const dx = x - tr.px[i], dz = z - tr.pz[i], d = dx * dx + dz * dz; if (d < best) { best = d; bi = i; } }
+    let bs = bi * ds, bt = 0, bd = 1e18, bf = 0, bj = bi;
+    for (let i = Math.max(0, bi - 1); i <= Math.min(n - 2, bi); i++) {
+      const ax = tr.px[i], az = tr.pz[i], bx = tr.px[i + 1] - ax, bz = tr.pz[i + 1] - az;
+      let f = ((x - ax) * bx + (z - az) * bz) / (bx * bx + bz * bz); f = f < 0 ? 0 : f > 1 ? 1 : f;
+      const dx = x - (ax + bx * f), dz = z - (az + bz * f), d = dx * dx + dz * dz;
+      if (d < bd) { bd = d; bs = (i + f) * ds; bt = (dx * -bz + dz * bx) > 0 ? Math.sqrt(d) : -Math.sqrt(d); bf = f; bj = i; }
+    }
+    out.s = bs; out.t = bt; out.i = bj; out.f = bf;
+    return out;
+  }
+  // surface under (x,z): out { y, grip, kind, s, t, onRoad }
+  surface(x, z, hint, out = {}) {
+    const tr = this.track; this.project(x, z, hint, out);
+    const i = out.i, f = out.f, rw = this.rw[i] + (this.rw[i + 1] - this.rw[i]) * f, at = Math.abs(out.t), sd = out.t < 0 ? 0 : 1;
+    const lift = this.lift[i] + (this.lift[i + 1] - this.lift[i]) * f, tb = Math.tan(this.bank[i] + (this.bank[i + 1] - this.bank[i]) * f);
+    const yRoad = tr.py[i] + (tr.py[i + 1] - tr.py[i]) * f + lift - out.t * tb;          // the plane of the road, carried past its edge
+    if (at <= rw) { out.y = yRoad; out.kind = 'road'; out.grip = this.roadGrip; out.onRoad = true; return out; }
+    // [td] kerb: same cross-section as the mesh (ramps up from the tarmac, no step to trip on)
+    const kw = this.kerbW[sd][i] + (this.kerbW[sd][i + 1] - this.kerbW[sd][i]) * f, d = at - rw, hasK = kw > 0.12;
+    if (hasK && d <= kw) { out.y = yRoad + this.kerbY(d, kw); out.kind = 'kerb'; out.grip = GRIP.kerb * this.roadGrip; out.onRoad = true; return out; }
+    // shoulder: falls away to the ground over 1.6 m; on the high side of a cambered section it is the embankment top, in the plane of the road
+    const top = hasK ? this.kerbY(kw, kw) : 0, k = clamp((hasK ? d - kw : d) / 1.6, 0, 1);
+    const yT = this.terrain ? this.terrain.height(x, z) : yRoad, low = Math.max(yT, yRoad - 0.35), high = clamp((out.t * tb < 0 ? lift : 0) / 0.12, 0, 1);
+    out.y = yRoad + top * (1 - k) + (low + (yRoad - low) * high - yRoad) * k; out.kind = this.shoulderKind; out.grip = this.shoulderGrip; out.onRoad = false;
+    return out;
+  }
+  // calls cb(ax, az, bx, bz, nx, nz) for barrier segments near sample i (normal points to the road)
+  segments(i, cb, span = 5) {
+    if (!this.rails[0]) return;
+    const tr = this.track, a0 = Math.max(this.iMin ?? 0, i - span), a1 = Math.min((this.iMax ?? this.n - 1) - 1, i + span);
+    for (let sd = 0; sd < 2; sd++) {
+      const R = this.rails[sd], sgn = sd ? -1 : 1;                  // left rail's inward normal is +right
+      for (let k = a0; k <= a1; k++) {
+        const ax = R[k * 2], az = R[k * 2 + 1], bx = R[k * 2 + 2], bz = R[k * 2 + 3];
+        const dx = bx - ax, dz = bz - az, l = Math.hypot(dx, dz) || 1;
+        cb(ax, az, bx, bz, sgn * -dz / l, sgn * dx / l);
+      }
+    }
+    for (const c of this.caps) cb(c.ax, c.az, c.bx, c.bz, c.nx, c.nz);
+  }
+  startPose(out = {}) { const tr = this.track, s = this.sStart; out.x = tr.x(s); out.z = tr.z(s); out.h = tr.heading(s); out.s = s; return out; }
+  pose(s, t = 0, out = {}) { const tr = this.track, h = tr.heading(s); out.x = tr.x(s) - Math.cos(h) * t; out.z = tr.z(s) + Math.sin(h) * t; out.h = h; out.s = s; return out; }
+  dispose() { this.group.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); if (this.group.parent) this.group.parent.remove(this.group); }
+}

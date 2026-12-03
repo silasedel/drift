@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>DRIFT WORLD — UI harness</title>
+<style>
+  /* fake world behind the UI: dusk road, a car and its smoke — just enough contrast variety to judge legibility */
+  #bg { position: fixed; inset: 0; overflow: hidden; background: linear-gradient(180deg, #22305f 0%, #7a5c8e 24%, #f0a070 43%, #ffd9a8 50%, #4a4f55 50.5%, #2b2e33 62%, #17181b 100%); }
+  #bg .hills { position: absolute; left: 0; right: 0; top: 30%; height: 21%; background: linear-gradient(180deg, #3a3350, #1d2030); clip-path: polygon(0 62%, 9% 30%, 17% 52%, 26% 12%, 36% 55%, 45% 34%, 55% 70%, 63% 40%, 72% 8%, 82% 48%, 91% 26%, 100% 56%, 100% 100%, 0 100%); }
+  #bg .road { position: absolute; left: 0; right: 0; top: 50.5%; bottom: 0; background: linear-gradient(180deg, #5a5d63, #2c2e33 30%, #1a1b1e); clip-path: polygon(44% 0, 56% 0, 118% 100%, -18% 100%); }
+  #bg .lines { position: absolute; left: 0; right: 0; top: 50.5%; bottom: 0; background: repeating-linear-gradient(180deg, rgba(255,255,255,0.75) 0 7%, transparent 7% 16%); clip-path: polygon(49.8% 0, 50.2% 0, 51.6% 100%, 48.4% 100%); }
+  #bg .sun { position: absolute; left: 62%; top: 44%; width: 30vmin; height: 30vmin; transform: translate(-50%, -50%); background: radial-gradient(circle, #fff6dc 0%, rgba(255,214,160,0.75) 24%, transparent 66%); }
+  #bg .car { position: absolute; left: 50%; top: 70%; width: 21vmin; height: 9.5vmin; transform: translate(-50%, -50%) rotate(-7deg) skewX(-10deg); border-radius: 2.2vmin 2.2vmin 1vmin 1vmin; background: linear-gradient(180deg, #b01219 0, #7c0b10 55%, #19191c 56%); box-shadow: 0 2.4vmin 3vmin rgba(0,0,0,0.6), inset 0 0.6vmin 0 rgba(255,255,255,0.35); }
+  #bg .car::before { content: ''; position: absolute; left: 14%; right: 14%; top: -42%; height: 50%; border-radius: 2vmin 2vmin 0 0; background: linear-gradient(180deg, #16181c, #2c3138); }
+  #bg .car::after { content: ''; position: absolute; left: 4%; right: 4%; top: 30%; height: 14%; background: linear-gradient(90deg, #ff3b3b 0 22%, transparent 22% 78%, #ff3b3b 78%); box-shadow: 0 0 2vmin rgba(255,60,60,0.8); }
+  #bg .smoke { position: absolute; left: 50%; top: 78%; width: 70vmin; height: 26vmin; transform: translate(-72%, -50%); background: radial-gradient(50% 50% at 62% 44%, rgba(255,255,255,0.62), transparent), radial-gradient(40% 46% at 30% 56%, rgba(255,255,255,0.4), transparent), radial-gradient(30% 40% at 84% 60%, rgba(255,255,255,0.3), transparent); }
+  #bg.night { background: linear-gradient(180deg, #02030a 0%, #0b1030 34%, #2a1a4a 49%, #0b0b0f 50.5%, #060608 100%); }
+  #bg.night .sun { opacity: 0.12; } #bg.night .hills { background: #06070d; } #bg.night .road { background: linear-gradient(180deg, #2a2b30, #101113 40%, #08080a); }
+  #bg.snow { background: linear-gradient(180deg, #5d9ee0 0%, #cfe6ff 40%, #ffffff 50%, #e9eef4 50.5%, #c3cdd8 100%); }
+  #bg.snow .hills { background: linear-gradient(180deg, #ffffff, #c5d2e0); } #bg.snow .road { background: linear-gradient(180deg, #8c9198, #5b5f66); }
+  #bg.menu .car, #bg.menu .smoke { display: none; }
+  #bg.showroom { background: radial-gradient(60% 50% at 50% 64%, #3a3d46, #101114 70%); }
+  #bg.showroom .hills, #bg.showroom .road, #bg.showroom .lines, #bg.showroom .sun, #bg.showroom .smoke { display: none; }
+  #bg.showroom .car { display: block; top: 56%; width: 46vmin; height: 19vmin; transform: translate(-50%, -50%) skewX(-8deg); }
+  html.ui-static *, html.ui-static *::before, html.ui-static *::after { animation: none !important; transition: none !important; }
+</style>
+</head>
+<body>
+  <div id="bg"><div class="sun"></div><div class="hills"></div><div class="road"></div><div class="lines"></div><div class="smoke"></div><div class="car"></div></div>
+  <div id="ui"></div>
+  <script type="module" src="./driftui.js"></script>
+</body>
+</html>

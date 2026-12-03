@@ -1,0 +1,323 @@
+// DRIFT WORLD — phone-as-controller page. Loaded when the URL has ?pad=CODE (or from USE AS CONTROLLER).
+// Landscape, full screen: tilt the phone like a steering wheel, pedals + handbrake under the thumbs.
+//
+// Protocol (docs/DRIFT_ARCH.md): link.setState({ st, th, br, hb, seq }) streamed every frame,
+// link.send({ t: 'ev', e: 'up' | 'down' | 'cam' | 'pause' | 'reset' }) for buttons; the game streams back
+// { spd, gear, rpm01, score, mult, slip } (slip drives the haptic rumble).
+//
+// Steering: the wheel angle is the direction of gravity inside the screen plane, computed from the fused
+// deviceorientation angles (identical on iOS and Android, unlike accelerationIncludingGravity whose sign
+// differs). It therefore does not matter how far the phone is pitched back, only how it is turned.
+// ±60° of wheel = full lock. In portrait (OS rotation lock on) the whole UI is CSS-rotated so it still works.
+import './ui/style.css';
+import { probeTransport, openLink } from '../game/link.js';
+import { store } from './ui/store.js';
+import { h, clamp, num, ICON, artImg, artBg, makePedal, makeHandbrake, makeButton, makeSteer, guardGestures } from './ui/pedals.js';
+
+const D2R = Math.PI / 180, R2D = 180 / Math.PI;
+// the controller's own preferences live on the phone (store key "pad")
+const PREFS = { lefty: false, lock: 60, dead: 2, haptics: true };
+const WHEEL_SVG = `<svg viewBox="0 0 200 200" aria-hidden="true">
+  <circle class="w-rim" cx="100" cy="100" r="86"/>
+  <path class="w-spoke" d="M18 96h58l10 10H22zM182 96h-58l-10 10h64zM90 120h20l6 62H84z"/>
+  <circle class="w-hub" cx="100" cy="102" r="26"/>
+  <path class="w-top" d="M92 6h16v18H92z"/>
+  <text class="w-txt" x="100" y="108">DW</text></svg>`;
+
+/**
+ * @param {string} code  4-letter room code (may be empty: the connect screen asks for it)
+ * @param {object} [opts] dev hooks: { root, link: async (handlers, code) => link }  (fake transport for the harness)
+ */
+export function startPad(code, opts = {}) {
+  const host = opts.root || document.getElementById('ui') || document.body;
+  const canvas = document.getElementById('game'); if (canvas) canvas.style.display = 'none';
+  const root = h('div', 'pd-root', host); root.id = 'pad';
+  const stage = h('div', 'pd-stage', root);
+  guardGestures(root);
+  code = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
+
+  // ---- orientation: rotate the UI ourselves when the page is stuck in portrait
+  const mq = window.matchMedia ? window.matchMedia('(orientation: portrait)') : null;
+  let rot = false;
+  const applyRot = () => { rot = !!(mq && mq.matches) && !opts.noRotate; root.classList.toggle('rot', rot); };
+  applyRot();
+  if (mq) { if (mq.addEventListener) mq.addEventListener('change', applyRot); else if (mq.addListener) mq.addListener(applyRot); }
+  const rotated = () => rot;
+  const screenAngle = () => { const a = (screen.orientation && typeof screen.orientation.angle === 'number') ? screen.orientation.angle : (typeof window.orientation === 'number' ? window.orientation : 0); return a + (rot ? 90 : 0); };
+
+  // ---- state
+  const S = { st: 0, th: 0, br: 0, hb: 0 };
+  let link = null, seq = 0, joined = false, everJoined = false, retries = 0, retryT = 0, disposed = false;
+  let mode = 'drag', tiltSeen = false, listening = false, motion = 'unknown';
+  let phiRaw = 0, phi = 0, zero = 0, flat = false, dragSteer = 0;
+  let lastHud = 0, slip = 0, rumbleT = 0, sendT = 0, lastSent = '', keepT = 0, hostGone = false;
+  const active = () => !!(navigator.userActivation ? navigator.userActivation.hasBeenActive : true);
+  const P = Object.assign({}, PREFS, store.get('pad', {}));
+  const buzz = (ms) => { try { if (P.haptics && navigator.vibrate && active()) navigator.vibrate(ms); } catch (e) { /* unsupported (iOS) */ } };
+  const send = (o) => { if (link) link.send(o); };
+  const ev = (e) => () => { send({ t: 'ev', e }); buzz(10); };
+
+  // ---- connect screen
+  const cv = h('div', 'pd-connect', stage, `
+    <div class="pd-cbg"></div>
+    <div class="fm-logo mid"><span class="w"><span class="a">DRIFT</span><span class="b">WORLD</span></span><i class="sl"></i></div>
+    <div class="pd-k">PHONE CONTROLLER</div>
+    <div class="pd-coderow"><input class="fm-codein" maxlength="4" placeholder="CODE" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" /></div>
+    <div class="pd-btns"><button class="fm-b primary big pd-go"><span>CONNECT</span></button><button class="fm-b big pd-motion"><span>ENABLE TILT STEERING</span></button></div>
+    <div class="pd-note"></div>`);
+  artImg(cv.querySelector('.fm-logo'), 'logo.png', 'fm-logo-img');
+  artBg(cv.querySelector('.pd-cbg'), 'title.jpg');
+  const codeIn = cv.querySelector('input'), goBtn = cv.querySelector('.pd-go'), motionBtn = cv.querySelector('.pd-motion'), note = cv.querySelector('.pd-note');
+  codeIn.value = code;
+  codeIn.setAttribute('value', code);
+  const needsPermission = !!(window.DeviceOrientationEvent && typeof window.DeviceOrientationEvent.requestPermission === 'function');
+  motionBtn.classList.toggle('hidden', !needsPermission);
+  const DEFAULT_NOTE = 'HOLD YOUR PHONE SIDEWAYS LIKE A STEERING WHEEL';
+  const setNote = (t, bad) => { note.textContent = t || DEFAULT_NOTE; note.classList.toggle('bad', !!bad); };
+  setNote('');
+
+  // ---- controller
+  const ctl = h('div', 'pd-ctl hidden', stage);
+  const top = h('div', 'pd-top', ctl);
+  const tl = h('div', 'pd-tl', top);
+  makeButton(tl, 'pd-b', ICON.pause + '<b>PAUSE</b>', ev('pause'));
+  makeButton(tl, 'pd-b', ICON.camera + '<b>CAM</b>', ev('cam'));
+  makeButton(tl, 'pd-b', ICON.reset + '<b>RESET</b>', ev('reset'));
+  const read = h('div', 'pd-read', top, `<div class="r-gear">N</div><div class="r-mid"><div class="r-spd"><b>0</b><span>KM/H</span></div><div class="r-rpm"><i></i></div></div><div class="r-ang off"><b>0</b><span>ANGLE</span></div><div class="r-score"><span>SCORE</span><b>0</b></div><div class="r-mult">×1</div>`);
+  const tr = h('div', 'pd-tr', top);
+  const recenter = () => { zero = clamp(phiRaw, -30, 30); buzz(10); tip('CENTERED', 1.2); };
+  makeButton(tr, 'pd-b pd-center', ICON.center + '<b>CENTER</b>', recenter);
+  makeButton(tr, 'pd-b pd-setbtn', '<b>SETUP</b>', () => openSetup(true));
+  const status = h('div', 'pd-status', ctl, '<i></i><span>CONNECTING…</span>');
+  const statusT = status.querySelector('span');
+
+  const brake = makePedal(ctl, { kind: 'brake', label: 'BRAKE', rotated, artFile: 'pedal_brake.png', onChange: (v) => { S.br = v; } });
+  const hb = makeHandbrake(ctl, { artFile: 'handbrake.png', onChange: (b) => { S.hb = b ? 1 : 0; ctl.classList.toggle('hb-on', b); if (b) buzz(30); } });
+  const gas = makePedal(ctl, { kind: 'gas', label: 'GAS', rotated, artFile: 'pedal_gas.png', onChange: (v) => { S.th = v; } });
+  const shift = h('div', 'pd-shift', ctl);
+  makeButton(shift, 'pd-up', ICON.up + '<b>UP</b>', ev('up'));
+  makeButton(shift, 'pd-down', ICON.down + '<b>DOWN</b>', ev('down'));
+
+  const mid = h('div', 'pd-mid', ctl, `<i class="pd-notch"></i><div class="pd-wheel">${WHEEL_SVG}</div><div class="pd-lock"><i></i></div><div class="pd-hint"></div>`);
+  const wheel = mid.querySelector('.pd-wheel'), lockI = mid.querySelector('.pd-lock i'), hint = mid.querySelector('.pd-hint');
+  artImg(wheel, 'wheel.png', 'pd-wheel-img');
+  const drag = makeSteer(ctl, { rotated, label: 'DRAG TO STEER', onChange: (v) => { dragSteer = v; } });
+
+  const rd = { gear: read.querySelector('.r-gear'), spd: read.querySelector('.r-spd b'), unit: read.querySelector('.r-spd span'), rpm: read.querySelector('.r-rpm i'), rpmBox: read.querySelector('.r-rpm'), score: read.querySelector('.r-score b'), mult: read.querySelector('.r-mult'), ang: read.querySelector('.r-ang'), angV: read.querySelector('.r-ang b') };
+  const shown = {};
+
+  function setMode(m, user) {
+    if (m === 'tilt' && !tiltSeen) { if (user) { requestMotion(); tip(needsPermission && motion !== 'granted' ? 'TILT NEEDS MOTION ACCESS' : window.isSecureContext ? 'NO MOTION SENSOR FOUND' : 'TILT NEEDS AN HTTPS LINK', 4); } m = 'drag'; }
+    mode = m;
+    ctl.classList.toggle('tilt', m === 'tilt'); ctl.classList.toggle('drag', m !== 'tilt');
+    syncSetup();
+    drag.reset(); dragSteer = 0;
+  }
+  let hintShown = null, tipText = '', tipT = 0;
+  function setHint(t) { if (t === hintShown) return; hintShown = t; hint.textContent = t; hint.classList.toggle('off', !t); }
+  /** short message over the wheel (calibration, mode changes); the "phone is flat" warning wins while it applies */
+  function tip(text, secs = 3) { tipText = text; tipT = secs; }
+
+  // ---- setup sheet: layout, steering mode, tilt range, dead zone, vibration, calibration (all stored on the phone)
+  const setup = h('div', 'pd-setup hidden', stage, `<div class="ps-panel">
+    <div class="ps-h"><b>CONTROLLER SETUP</b><button class="fm-b primary ps-close" type="button"><span>DONE</span></button></div>
+    <div class="ps-row" data-k="lefty"><label>LAYOUT<small>Which thumb gets the throttle</small></label><div class="fm-seg"><button data-v="0" type="button">GAS RIGHT</button><button data-v="1" type="button">GAS LEFT</button></div></div>
+    <div class="ps-row" data-k="mode"><label>STEERING<small>Turn the phone like a wheel, or drag</small></label><div class="fm-seg"><button data-v="tilt" type="button">TILT</button><button data-v="drag" type="button">DRAG</button></div></div>
+    <div class="ps-row" data-k="lock"><label>TILT FOR FULL LOCK<small>Smaller = quicker steering</small></label><div class="fm-seg"><button data-v="40" type="button">40°</button><button data-v="60" type="button">60°</button><button data-v="80" type="button">80°</button></div></div>
+    <div class="ps-row" data-k="dead"><label>DEAD ZONE<small>Ignore small wobbles around center</small></label><div class="fm-seg"><button data-v="0" type="button">OFF</button><button data-v="2" type="button">SMALL</button><button data-v="5" type="button">LARGE</button></div></div>
+    <div class="ps-row" data-k="haptics"><label>VIBRATION<small>${navigator.vibrate ? 'Rumble when the tires slide' : 'Not supported by this browser'}</small></label><div class="fm-seg"><button data-v="1" type="button">ON</button><button data-v="0" type="button">OFF</button></div></div>
+    <div class="ps-foot"><button class="fm-b ps-cal" type="button"><span>SET CENTER NOW</span></button><span>Hold the phone the way you will drive, then tap.</span></div>
+  </div>`);
+  function syncSetup() {
+    const cur = { lefty: P.lefty ? '1' : '0', mode, lock: String(P.lock), dead: String(P.dead), haptics: P.haptics ? '1' : '0' };
+    setup.querySelectorAll('.ps-row').forEach((r) => r.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === cur[r.dataset.k])));
+    ctl.classList.toggle('lefty', !!P.lefty);
+  }
+  function openSetup(on) { setup.classList.toggle('hidden', !on); if (on) { syncSetup(); gas.reset(); brake.reset(); hb.reset(); } }
+  setup.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.classList.contains('ps-close')) { openSetup(false); return; }
+    if (b.classList.contains('ps-cal')) { zero = clamp(phiRaw, -30, 30); buzz(15); b.querySelector('span').textContent = 'CENTER SET'; setTimeout(() => { b.querySelector('span').textContent = 'SET CENTER NOW'; }, 1200); return; }
+    const row = b.closest('.ps-row'); if (!row) return;
+    const k = row.dataset.k, v = b.dataset.v;
+    if (k === 'mode') { userChoseDrag = v === 'drag'; setMode(v, true); }
+    else { P[k] = k === 'lefty' || k === 'haptics' ? v === '1' : Number(v); store.set('pad', P); if (k === 'haptics' && P.haptics) buzz(25); }
+    syncSetup();
+  });
+
+  // ---- motion
+  function onOri(e) {
+    if (e.beta === null || e.beta === undefined || e.gamma === null || e.gamma === undefined) return;
+    const b = e.beta * D2R, g = e.gamma * D2R;
+    const gx = Math.cos(b) * Math.sin(g), gy = -Math.sin(b);          // gravity in device axes (x right, y up)
+    const A = screenAngle() * D2R, ca = Math.cos(A), sa = Math.sin(A);
+    const sx = gx * ca - gy * sa, sy = gx * sa + gy * ca;             // … in screen axes
+    flat = Math.hypot(sx, sy) < 0.3;
+    if (!flat) phiRaw = Math.atan2(sx, -sy) * R2D;
+    if (!tiltSeen) { tiltSeen = true; motion = 'granted'; if (!userChoseDrag) setMode('tilt'); }
+  }
+  let userChoseDrag = false;
+  async function requestMotion() {
+    try {
+      const DO = window.DeviceOrientationEvent;
+      if (DO && typeof DO.requestPermission === 'function') {
+        const r = await DO.requestPermission();
+        if (r !== 'granted') { motion = 'denied'; return false; }
+        motion = 'granted';
+      }
+    } catch (e) { motion = 'denied'; return false; }
+    if (!listening) { listening = true; window.addEventListener('deviceorientation', onOri); }
+    motionBtn.classList.add('done');
+    return true;
+  }
+  if (!needsPermission) requestMotion();   // Android / desktop: no prompt, just listen
+
+  // ---- full screen + wake lock (fire and forget; both can hang or reject)
+  let wake = null;
+  const wakeLock = () => { try { navigator.wakeLock && navigator.wakeLock.request('screen').then((w) => { wake = w; }).catch(() => {}); } catch (e) { /* unsupported */ } };
+  const goFull = () => {
+    try { const el = document.documentElement, fs = el.requestFullscreen && el.requestFullscreen(); fs && fs.then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {})).catch(() => {}); } catch (e) { /* unsupported */ }
+    wakeLock();
+  };
+  let firstTouch = false;
+  const onFirst = () => { if (firstTouch) return; firstTouch = true; if (!opts.link) goFull(); };
+  root.addEventListener('pointerdown', onFirst);
+  const onVis = () => { if (document.visibilityState === 'visible' && firstTouch && !opts.link) wakeLock(); };
+  document.addEventListener('visibilitychange', onVis);
+
+  // ---- link
+  const setStatus = (t, cls) => { if (shown.status === t) return; shown.status = t; statusT.textContent = t; status.className = 'pd-status ' + (cls || ''); };
+  const showConnect = (msg, bad) => { joined = false; cv.classList.remove('hidden'); ctl.classList.add('hidden'); setNote(msg, bad); goBtn.disabled = false; };
+  function onMsg(d) {
+    if (!d) return;
+    if (d.t === 'joined') {
+      joined = true; everJoined = true; retries = 0; hostGone = false; lastHud = performance.now();
+      cv.classList.add('hidden'); ctl.classList.remove('hidden');
+      zero = 0; setStatus('CONNECTED', 'ok');
+      tip(mode === 'tilt' ? 'HOLD IT LIKE A WHEEL · TAP CENTER TO RE-ZERO' : 'DRAG BELOW TO STEER', 4);
+    } else if (d.t === 'error') {
+      try { link && link.close(); } catch (e) { /* gone */ } link = null; joined = false;
+      if (everJoined && retries < 15) { retries++; setStatus('RECONNECTING…', 'bad'); clearTimeout(retryT); retryT = setTimeout(connect, 2000); }
+      else showConnect(String(d.msg || 'COULD NOT JOIN').toUpperCase(), true);
+    } else if (d.t === 'hud') onHud(d);
+    else if (d.t === 'haptic') buzz(d.ms || 20);
+    else if (d.t === 'host-left') { hostGone = true; setStatus('GAME DISCONNECTED — WAITING…', 'bad'); }
+    else if (d.t === 'host-back') { hostGone = false; lastHud = performance.now(); setStatus('CONNECTED', 'ok'); }
+  }
+  function onHud(d) {
+    lastHud = performance.now(); hostGone = false;
+    const spd = Math.round(Number(d.spd) || 0);
+    if (spd !== shown.spd) { shown.spd = spd; rd.spd.textContent = spd; }
+    if (d.unit && d.unit !== shown.unit) { shown.unit = d.unit; rd.unit.textContent = d.unit; }
+    const gear = String(d.gear ?? 'N');
+    if (gear !== shown.gear) { shown.gear = gear; rd.gear.textContent = gear; }
+    const rpm = Math.round(clamp(Number(d.rpm01) || 0, 0, 1) * 50);
+    if (rpm !== shown.rpm) { shown.rpm = rpm; rd.rpm.style.transform = `scaleX(${rpm / 50})`; rd.rpmBox.classList.toggle('hot', rpm >= 46); }
+    const score = Math.round(Number(d.score) || 0);
+    if (score !== shown.score) { shown.score = score; rd.score.textContent = num(score); }
+    const mult = Math.round((Number(d.mult) || 1) * 10) / 10;
+    if (mult !== shown.mult) { shown.mult = mult; rd.mult.textContent = '×' + (mult % 1 ? mult.toFixed(1) : mult); rd.mult.classList.toggle('big', mult >= 2); }
+    slip = clamp(Number(d.slip) || 0, 0, 1);
+    // optional drift fields (ang: slip angle in degrees, drift: 0/1, grade): shown when the game streams them
+    if (d.ang !== undefined) {
+      const a = Math.round(Math.abs(Number(d.ang) || 0)), on = !!d.drift, g = String(d.grade || '');
+      if (a !== shown.ang) { shown.ang = a; rd.angV.textContent = a + '°'; }
+      const cls = 'r-ang' + (on ? ' on' : '') + (g === 'INSANE' ? ' g3' : g === 'GREAT' ? ' g2' : '');
+      if (cls !== shown.angCls) { shown.angCls = cls; rd.ang.className = cls; }
+    }
+  }
+  const handlers = {
+    onMsg,
+    onState: onHud,
+    onPeers: (n) => { hostGone = n <= 0; if (joined) setStatus(n > 0 ? 'CONNECTED' : 'WAITING FOR THE GAME…', n > 0 ? 'ok' : 'bad'); },
+  };
+  async function connect() {
+    if (disposed) return;
+    try {
+      if (opts.link) { link = await opts.link(handlers, code); onMsg({ t: 'joined' }); return; }
+      const t = await probeTransport();
+      if (!t) { showConnect('NO LINK HERE — OPEN THE LINK FROM THE QR CODE ON YOUR COMPUTER', true); return; }
+      link = await openLink(t, 'pad', code, handlers);
+      if (t.kind === 'room') onMsg({ t: 'joined' });
+    } catch (e) {
+      if (everJoined && retries < 15) { retries++; clearTimeout(retryT); retryT = setTimeout(connect, 2000); }
+      else showConnect('COULD NOT JOIN — CHECK THE CODE', true);
+    }
+  }
+  codeIn.addEventListener('input', () => { codeIn.value = codeIn.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); codeIn.classList.remove('bad'); });
+  goBtn.addEventListener('click', () => {
+    code = codeIn.value.trim().toUpperCase();
+    if (code.length !== 4) { codeIn.classList.add('bad'); setNote('ENTER THE 4-LETTER CODE SHOWN ON YOUR COMPUTER', true); return; }
+    codeIn.blur(); onFirst();
+    requestMotion();                       // inside the tap: iOS only grants motion access from a gesture
+    goBtn.disabled = true; setNote('CONNECTING…');
+    if (link) { try { link.close(); } catch (e) { /* gone */ } link = null; }
+    everJoined = false; retries = 0;
+    connect();
+  });
+  motionBtn.addEventListener('click', async () => {
+    const ok = await requestMotion();
+    setNote(ok ? 'TILT STEERING READY' : 'MOTION ACCESS DENIED — YOU CAN STILL STEER BY DRAGGING', !ok);
+  });
+
+  // ---- frame
+  function tick(dt) {
+    dt = clamp(dt || 0, 0, 0.1);
+    let st;
+    if (mode === 'tilt') {
+      const target = clamp(phiRaw - zero, -90, 90);
+      phi += (target - phi) * (1 - Math.exp(-dt / 0.045));
+      // dead zone around center, then rescale so full lock is still reached at P.lock degrees
+      const a = Math.abs(phi), dz = Math.min(P.dead, P.lock - 5);
+      st = clamp(a <= dz ? 0 : Math.sign(phi) * (a - dz) / (P.lock - dz), -1, 1);
+      if (tipT > 0) tipT -= dt;
+      setHint(flat ? 'TIP THE PHONE UP TO STEER' : tipT > 0 ? tipText : '');
+    } else { st = dragSteer; phi = st * P.lock; if (tipT > 0) tipT -= dt; setHint(tipT > 0 ? tipText : ''); }
+    S.st = st;
+    const wq = Math.round(clamp(phi, -90, 90) * 2) / 2;
+    if (wq !== shown.w) { shown.w = wq; wheel.style.transform = `rotate(${wq}deg)`; }
+    const lq = Math.round(st * 50);
+    if (lq !== shown.l) { shown.l = lq; lockI.style.transform = `translate3d(${lq}%,0,0)`; mid.classList.toggle('full', Math.abs(lq) >= 50); }
+
+    const now = performance.now();
+    if (link) {
+      // stream at up to 60 Hz while changing, 10 Hz keep-alive when still (the host treats > 0.8 s of silence as gone)
+      sendT += dt; keepT += dt;
+      const msg = `${st.toFixed(3)},${S.th.toFixed(2)},${S.br.toFixed(2)},${S.hb}`;
+      const minGap = link.kind === 'room' ? 0.033 : 0.012;
+      if ((msg !== lastSent && sendT >= minGap) || keepT >= 0.1) {
+        lastSent = msg; sendT = 0; keepT = 0; seq++;
+        link.setState({ st: +st.toFixed(3), th: +S.th.toFixed(2), br: +S.br.toFixed(2), hb: S.hb, seq });
+      }
+      if (link.poll) link.poll();
+      if (joined && !hostGone) setStatus(now - lastHud > 3000 ? 'WAITING FOR THE GAME…' : 'CONNECTED', now - lastHud > 3000 ? 'bad' : 'ok');
+    }
+    // tire-slip rumble: short pulses, longer and closer together the more the tires slide
+    if (slip > 0.12 && now - lastHud < 600) {
+      rumbleT -= dt;
+      if (rumbleT <= 0) { buzz(Math.round(6 + slip * 26)); rumbleT = 0.14 - slip * 0.07; }
+    } else rumbleT = 0;
+  }
+  let last = performance.now(), raf = 0;
+  const loop = (now) => { if (disposed) return; tick((now - last) / 1000); last = now; raf = requestAnimationFrame(loop); };
+  raf = requestAnimationFrame(loop);
+  setMode('drag');
+
+  if (code.length === 4 && opts.autoConnect) { goBtn.disabled = true; connect(); }
+
+  return {
+    el: root, state: S, tick,
+    /** dev: feed a wheel angle in degrees as if the phone were turned */
+    setTilt(deg) { phiRaw = deg; flat = false; if (!tiltSeen) { tiltSeen = true; } setMode('tilt'); phi = clamp(deg - zero, -90, 90); },
+    openSetup, prefs: P,
+    feed: onMsg,
+    get mode() { return mode; },
+    dispose() {
+      disposed = true; cancelAnimationFrame(raf); clearTimeout(retryT);
+      window.removeEventListener('deviceorientation', onOri); document.removeEventListener('visibilitychange', onVis);
+      try { link && link.close(); } catch (e) { /* gone */ }
+      try { wake && wake.release(); } catch (e) { /* gone */ }
+      root.remove();
+    },
+  };
+}

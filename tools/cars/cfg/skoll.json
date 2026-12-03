@@ -1,0 +1,125 @@
+{
+ "src": "/private/tmp/claude-501/-Users-silasedel-Library-Application-Support-Claude-scratch-workspaces-a2432c3f-704a-48a2-8201-54e53d82f100-f0a1068f-9464-4c58-b7e3-43eb8e799611-scratch-2026-12-01-8f04da/1ef082b9-bdab-4045-ac87-7d1af7d6f60a/scratchpad/cars-work/jesko-src/FINAL_MODEL_AT.fbx",
+ "texdir": "/private/tmp/claude-501/-Users-silasedel-Library-Application-Support-Claude-scratch-workspaces-a2432c3f-704a-48a2-8201-54e53d82f100-f0a1068f-9464-4c58-b7e3-43eb8e799611-scratch-2026-12-01-8f04da/1ef082b9-bdab-4045-ac87-7d1af7d6f60a/scratchpad/cars-work/jesko-src",
+ "L": 4.61,
+ "fwd": "-y",
+ "id": "skoll",
+ "roleOn": "mat",
+ "noDefaultRoles": true,
+ "wheelObj": "Ani_Wheel_(FL|BR)\\d|Ani_Disc_Scale|SK_Rim_101",
+ "hubObj": "Ani_Wheel_Caliper|SK_Brake_101",
+ "notWheel": null,
+ "roles": [
+  [
+   "MI_Logo",
+   "drop"
+  ],
+  [
+   "MI_1361040001",
+   "paint"
+  ],
+  [
+   "MI_Paint1",
+   "paint2"
+  ],
+  [
+   "MI_Carbon",
+   "carbon"
+  ],
+  [
+   "MI_Glass_Light",
+   "lens"
+  ],
+  [
+   "MI_Glass1",
+   "glass"
+  ],
+  [
+   "MI_Light1",
+   "lamp"
+  ],
+  [
+   "MI_Mirror",
+   "mirror"
+  ],
+  [
+   "Tyre",
+   "tire"
+  ],
+  [
+   "Rim",
+   "rim"
+  ],
+  [
+   "kind=wheel\\|.*Brake",
+   "disc"
+  ],
+  [
+   "Brake",
+   "caliper"
+  ],
+  [
+   "Grid|gruid",
+   "grille"
+  ],
+  [
+   "Cabin|Leather|Stitch|Dashboard|Suede",
+   "interior"
+  ],
+  [
+   "Engine|Tinfoil",
+   "engine"
+  ],
+  [
+   "MI_Exhaust",
+   "textured"
+  ]
+ ],
+ "glow": {
+  "lamp": "T_Light_E",
+  "interior": null
+ },
+ "tex": {
+  "MI_Dashboard": {
+   "emissive": "T_Dashboard_E"
+  },
+  "MI_Light1": {
+   "rme": "T_Light_RME"
+  },
+  "Rim": {
+   "rme": "T_Rim_RME"
+  },
+  "Tyre": {
+   "rme": "T_Tyre_RME"
+  },
+  "Brake": {
+   "rme": "T_Brake_RME"
+  },
+  "MI_Exhaust": {
+   "rme": "T_tongyong_RME"
+  },
+  "MI_Cabin1|MI_Cabin_A1|Leather|Suede|Plastic_A1": {
+   "rme": "T_Cabin_RME"
+  },
+  "MI_Engine(1|_A1|_Plastic)": {
+   "rme": "T_Engine_RME"
+  }
+ },
+ "lensMaxZ": 0.7,
+ "killBoxes": [
+  {
+   "mat": "^textured:",
+   "min": [
+    0.5,
+    0.86,
+    0.4
+   ],
+   "max": [
+    0.7,
+    0.93,
+    0.76
+   ],
+   "maxSize": 0.32
+  }
+ ]
+}

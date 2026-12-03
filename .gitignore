@@ -1,0 +1,8 @@
+node_modules/
+dist/
+dist_stable/
+dist_broken/
+dev/shots/
+dev/server.log
+.cert/
+.DS_Store

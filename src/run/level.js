@@ -1,0 +1,245 @@
+// One loaded run: scene, sky, lighting, baked terrain, water, scatter, set-pieces, gates and collision.
+import * as THREE from 'three';
+import { tick } from './tick.js';
+import { Sky } from '../world/sky.js';
+import { Weather } from '../game/fx.js';
+import { Track } from './track.js';
+import { Terrain } from './terrain.js';
+import { ATMOS, ATMOS_GLSL, installAtmos, setAtmosphere } from './atmos.js';
+import { buildContent } from './content.js';
+
+const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _v4 = new THREE.Vector4(), _up = new THREE.Vector3(0, 1, 0), _m1 = new THREE.Matrix4(), _m2 = new THREE.Matrix4();
+
+export const LEVEL_QUALITY = {
+  low:    { maxTexels: 3.0e6, clipN: 80,  clipLevels: 6, scatter: 0.35, treeDist: 900 },
+  medium: { maxTexels: 6.0e6, clipN: 104, clipLevels: 6, scatter: 0.65, treeDist: 1300 },
+  high:   { maxTexels: 1.0e7, clipN: 128, clipLevels: 6, scatter: 1.0,  treeDist: 1800 },
+  ultra:  { maxTexels: 1.3e7, clipN: 160, clipLevels: 6, scatter: 1.3,  treeDist: 2400 },
+};
+
+export class Level {
+  constructor(renderer) {
+    installAtmos();
+    this.renderer = renderer;
+    renderer.setAtmosphere && renderer.setAtmosphere(ATMOS, ATMOS_GLSL);   // photoreal pipeline: volumetric haze shares the fog + baked shadow
+    this.scene = new THREE.Scene();
+    this.scene.fog = new THREE.FogExp2(0x9a8aa0, 0.0001);   // enables USE_FOG; colour/density come from ATMOS uniforms
+    this.sky = new Sky();
+    this.scene.add(this.sky.mesh);
+    this.sun = new THREE.DirectionalLight(0xffffff, 3);
+    this.scene.add(this.sun); this.scene.add(this.sun.target);
+    this.hemi = new THREE.HemisphereLight(0x8899cc, 0x332222, 1.0);
+    this.scene.add(this.hemi);
+    this.weather = new Weather(this.scene);
+    this.root = null; this.def = null; this.env = {};
+    this.updaters = [];
+  }
+
+  dispose() {
+    if (this.terrain) { this.terrain.dispose(); this.terrain = null; }
+    if (this.root) {
+      this.scene.remove(this.root);
+      const mats = new Set();
+      this.root.traverse((o) => {
+        if (o.geometry) o.geometry.dispose();
+        if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => mats.add(m));
+      });
+      mats.forEach((m) => m.dispose());
+      this.root = null;
+    }
+    this.updaters = [];
+  }
+
+  async load(def, qualityName, renderQuality, progress = () => {}) {
+    this.dispose();
+    this.def = def;
+    const Q = this.q = LEVEL_QUALITY[qualityName] || LEVEL_QUALITY.high;
+    this.root = new THREE.Group(); this.scene.add(this.root);
+    progress(0.05, 'Charting the line'); await tick();
+    this.track = new Track(def.track);
+    this.setEnvironment(def.env);
+    progress(0.15, 'Raising the mountains'); await tick();
+    this.terrain = new Terrain(this.renderer.gl, this.track, def.biome, { sunDir: this.env.sunDir, maxTexels: Q.maxTexels, clipN: Q.clipN, clipLevels: Q.clipLevels, ...(def.terrain || {}) }).bake();
+    this.root.add(this.terrain.mesh);
+    progress(0.5, 'Filling the valley'); await tick();
+    await (def.buildContent || buildContent)(this, progress);
+    this.setupShadows(renderQuality);
+    this.buildEnvironmentMap();
+    progress(1, 'Ready');
+  }
+
+  // Photoreal pipeline housekeeping (safe to call again, e.g. after a car is added or the quality changes):
+  //  - alpha-tested foliage / cut-outs resolve through MSAA coverage instead of a hard, crawling discard
+  //  - lamp fixtures feed the airlight halo pass: level.lampHeads [{ position, color?, intensity? }] if the map provides
+  //    them, else the PointLights in level.lamps
+  polish(q = this.renderer.q) {
+    const r = this.renderer; if (!r.photoreal) return;
+    const a2c = !!(q && q.photo && q.photo.msaa && !q.photo.taa);   // with TAA the jittered alpha test is resolved over time instead
+    this.scene.traverse((o) => {
+      const m = o.material; if (!m) return;
+      for (const mm of Array.isArray(m) ? m : [m]) if (mm.alphaTest > 0 && !mm.transparent && mm.alphaToCoverage !== a2c) { mm.alphaToCoverage = a2c; mm.needsUpdate = true; }
+      // grass cards shadowing each other at shadow-map texel size reads as dark blocky noise: contact shading comes from the AO pass
+      if (o.castShadow && !Array.isArray(m) && m.name === 'grasscards') o.castShadow = false;
+    });
+    const k = this.env.haloGain ?? 1;
+    let src = this.lampHeads && this.lampHeads.length ? this.lampHeads : null;
+    if (!src) {
+      // no fixture list: glow from the mast nearest to each light (posts in level.solids), else from the light itself
+      const posts = (this.solids || []).filter((o) => o.r !== undefined);
+      src = (this.lamps || []).map((l) => {
+        let best = null, bd = 30 * 30;
+        for (const o of posts) { const d = (o.x - l.position.x) ** 2 + (o.z - l.position.z) ** 2; if (d < bd) { bd = d; best = o; } }
+        return { position: best ? new THREE.Vector3(best.x, l.position.y + 1, best.z) : l.position, color: l.color };
+      });
+    }
+    r.setLamps(src.map((l) => ({ position: l.position, radius: l.radius || 0.45, color: new THREE.Color(l.color ?? 0xfff0d4).multiplyScalar(k) })));
+  }
+
+  setEnvironment(env) {
+    const e = this.env = { ...env };
+    e.sunDir = e.sunDir.clone().normalize();
+    this.sky.set(e);
+    this.sun.color.set(e.sunColor ?? 0xffffff); this.sun.intensity = e.sunIntensity ?? 3;
+    this.hemi.color.set(e.hemiSky ?? 0x8899cc); this.hemi.groundColor.set(e.hemiGround ?? 0x443322); this.hemi.intensity = e.ambient ?? 1;
+    setAtmosphere(e);
+    ATMOS.uniforms.uAtFog.value.z = this.track ? this.track.bounds.minY : 0;
+    const r = this.renderer;
+    r.fx.uRayStr.value = e.rays ?? 0.8; r.fx.uRayColor.value.set(e.rayColor ?? 0xffffff);
+    r.grade.uContrast.value = e.contrast ?? 1.08; r.grade.uSaturation.value = e.saturation ?? 1.1;
+    if (e.shadowTint) r.grade.uShadowTint.value.setRGB(...e.shadowTint);
+    if (e.highTint) r.grade.uHighTint.value.setRGB(...e.highTint);
+    if (e.bloom) r.setBloom(...e.bloom);
+    r.setLook && r.setLook(e);
+    this.weather.set(e.weather && e.weather !== 'none' ? e.weather : null, e.weatherColor);
+  }
+
+  buildEnvironmentMap() {
+    const gl = this.renderer.gl;
+    if (!this.pmrem) this.pmrem = new THREE.PMREMGenerator(gl);
+    const envScene = new THREE.Scene();
+    envScene.add(new THREE.Mesh(this.sky.mesh.geometry, this.sky.mesh.material));
+    const prevTM = gl.toneMapping;
+    if (this.envRT) this.envRT.dispose();
+    this.envRT = this.pmrem.fromScene(envScene, 0.03, 0.1, 5000);
+    gl.toneMapping = prevTM;
+    this.scene.environment = this.envRT.texture;
+    this.scene.environmentIntensity = this.env.envIntensity ?? 0.5;
+  }
+
+  setupShadows(q) {
+    this.polish(q);
+    const on = !!(q && q.shadows), gl = this.renderer.gl;
+    gl.shadowMap.enabled = on; gl.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.sun.castShadow = on;
+    if (!on) { this.setupExtraShadows(null, 0); return; }
+    const S = this.sun.shadow, size = q.shadowSize || 2048;
+    S.mapSize.set(size, size);
+    if (S.map) { S.map.dispose(); S.map = null; }
+    const e = this.shadowExtent = this.def && this.def.shadowExtent ? this.def.shadowExtent : Math.min(q.shadowExtent || 500, 420);
+    S.camera.left = -e; S.camera.right = e; S.camera.top = e; S.camera.bottom = -e;
+    const fine = !!(this.def && this.def.shadowExtent);
+    // photoreal + car-scale maps: a tight depth range. Only props, trees and cars cast into this map (the terrain shadow is
+    // baked), and with 5 km of range the depth bias alone was 1.2 m: light leaked under the car and at the foot of barriers.
+    const tight = fine && this.renderer.photoreal;
+    this.shadowDist = tight ? 450 : 2500;
+    S.camera.near = tight ? 1 : 10; S.camera.far = tight ? 900 : 5000; S.camera.updateProjectionMatrix();
+    this.setupExtraShadows(q, e);
+    S.bias = tight ? -0.00006 : fine ? -0.00025 : -0.0004; S.normalBias = tight ? 0.045 : fine ? 0.06 : 1.0; S.radius = fine ? (this.renderer.photoreal ? 2.2 * size / 2048 : 1.6) : 2.5;   // photoreal: ~15 cm penumbra whatever the map size
+  }
+  // Two more shadow maps for the photoreal pipeline, rendered through three's own shadow pass (alpha-tested, castShadow only)
+  // from lights that are NOT in the scene, and sampled in atmos.js:
+  //  - far: a wide box of the sun (env.farShadowExtent, default 400 m half size) so trees and props beyond the sharp map still
+  //    cast; re-rendered only when the car has moved ~16 m, so it costs nothing on most frames
+  //  - lamp: the nearest floodlight (level.lamps PointLights) as a tight spot on the car, every frame
+  setupExtraShadows(q, nearExtent) {
+    const A = ATMOS.uniforms, P = (q && q.photo) || {};
+    for (const k of ['farSun', 'lampSpot']) { const L = this[k]; if (L && L.shadow.map) { L.shadow.map.depthTexture && L.shadow.map.depthTexture.dispose(); L.shadow.map.dispose(); L.shadow.map = null; } }
+    A.uAtFar.value.x = 0; A.tAtFar.value = null; A.uAtLamp.value.w = 0; A.tAtLamp.value = null;
+    this.farOn = false; this.lampOn = false;
+    if (!q || !this.renderer.photoreal || !(this.def && this.def.shadowExtent)) return;
+    if ((P.farShadow | 0) > 0 && (this.env.farShadow ?? 1) > 0 && (this.env.sunIntensity ?? 3) > 1) {
+      const L = this.farSun || (this.farSun = new THREE.DirectionalLight()), S = L.shadow, E = this.farExtent = this.env.farShadowExtent ?? 400;
+      L.castShadow = true; S.mapSize.set(P.farShadow, P.farShadow); S.autoUpdate = false; S.needsUpdate = true;
+      S.camera.left = -E; S.camera.right = E; S.camera.top = E; S.camera.bottom = -E; S.camera.near = 1; S.camera.far = 1400; S.camera.updateProjectionMatrix();
+      A.uAtFar.value.set(0, nearExtent / (2 * E), 1 / P.farShadow, 0.0009); this.farOn = true; this.farC = null;
+    }
+    if ((P.lampShadow | 0) > 0 && this.lamps && this.lamps.length && (this.env.lampShadow ?? 1) > 0) {
+      const L = this.lampSpot || (this.lampSpot = new THREE.SpotLight()), S = L.shadow;
+      L.castShadow = true; S.mapSize.set(P.lampShadow, P.lampShadow);
+      A.uAtFarC.value.z = 1 / P.lampShadow; A.uAtFarC.value.w = 0.004; this.lampOn = true;
+    }
+  }
+  updateExtraShadows(focus, camera) {
+    const gl = this.renderer.gl, A = ATMOS.uniforms;
+    if (!gl.shadowMap.enabled || !(this.sun.shadow && this.sun.shadow.map)) return;   // after the main view's first frame
+    if (this.farOn) {
+      const L = this.farSun, S = L.shadow, E = this.farExtent, dir = this.env.sunDir, step = (2 * E / S.mapSize.x) * 41;   // re-centre in whole texels (~16 m)
+      const rot = _m1.lookAt(_v.set(0, 0, 0), _v2.copy(dir).negate(), _up), inv = _m2.copy(rot).invert();
+      // look ahead: most of the box lies in front of the camera
+      const c = _v3.copy(focus); camera.getWorldDirection(_v2); _v2.y = 0; if (_v2.lengthSq() > 1e-4) c.addScaledVector(_v2.normalize(), E * 0.45);
+      c.applyMatrix4(inv); c.x = Math.round(c.x / step) * step; c.y = Math.round(c.y / step) * step;
+      if (!this.farC || Math.abs(c.x - this.farC.x) > 1e-3 || Math.abs(c.y - this.farC.y) > 1e-3 || S.needsUpdate) {
+        this.farC = this.farC || new THREE.Vector3(); this.farC.copy(c);
+        c.applyMatrix4(rot);
+        L.target.position.copy(c); L.position.copy(c).addScaledVector(dir, 700); L.updateMatrixWorld(); L.target.updateMatrixWorld();
+        S.needsUpdate = true;
+        gl.shadowMap.render([L], this.scene, camera);
+        S.needsUpdate = false;
+        A.tAtFar.value = S.map ? S.map.depthTexture : null; A.uAtFarMat.value.copy(S.matrix); A.uAtFar.value.x = S.map ? 1 : 0;
+        this.farRenders = (this.farRenders || 0) + 1;
+      }
+      // where the sharp map sits inside the wide one
+      _v4.set(this.sun.target.position.x, this.sun.target.position.y, this.sun.target.position.z, 1).applyMatrix4(S.matrix);
+      A.uAtFarC.value.x = _v4.x; A.uAtFarC.value.y = _v4.y;
+    }
+    if (this.lampOn) {
+      let a = null, da = 1e18, db = 1e18;
+      for (const l of this.lamps) { if (!l.isPointLight || !l.visible || l.intensity <= 0) continue; const d = l.position.distanceToSquared(focus); if (d < da) { db = da; da = d; a = l; } else if (d < db) db = d; }
+      da = Math.sqrt(da); db = Math.sqrt(db);
+      // strength fades to nothing half way between two masts, so the shadow can change sides without a pop
+      const k = a ? Math.min(1, Math.max(0, (db - da) / 14)) * Math.min(1, Math.max(0, (170 - da) / 40)) : 0;
+      if (k > 0.01) {
+        const L = this.lampSpot, S = L.shadow;
+        L.position.copy(a.position); L.target.position.copy(focus); L.target.position.y += 0.5;
+        L.angle = Math.atan(8 / Math.max(da, 9)); L.distance = da + 30; S.camera.near = Math.max(0.5, da - 30);
+        S.camera.updateProjectionMatrix(); L.updateMatrixWorld(); L.target.updateMatrixWorld();
+        gl.shadowMap.render([L], this.scene, camera);
+        A.tAtLamp.value = S.map ? S.map.depthTexture : null; A.uAtLampMat.value.copy(S.matrix);
+        A.uAtLamp.value.set(a.position.x, a.position.y, a.position.z, S.map ? k * (this.env.lampShadow ?? 1) : 0);
+      } else A.uAtLamp.value.w = 0;
+    }
+  }
+  updateShadowCamera(focus) {
+    const dir = this.env.sunDir;
+    if (!this.sun.castShadow) { this.sun.position.copy(focus).addScaledVector(dir, 1000); this.sun.target.position.copy(focus); this.sun.target.updateMatrixWorld(); return; }
+    const S = this.sun.shadow, texel = (this.shadowExtent * 2) / S.mapSize.x;
+    const rot = new THREE.Matrix4().lookAt(new THREE.Vector3(), dir.clone().negate(), new THREE.Vector3(0, 1, 0));
+    const inv = rot.clone().invert();
+    const c = focus.clone().applyMatrix4(inv);
+    c.x = Math.floor(c.x / texel) * texel; c.y = Math.floor(c.y / texel) * texel;
+    c.applyMatrix4(rot);
+    this.sun.target.position.copy(c); this.sun.position.copy(c).addScaledVector(dir, this.shadowDist || 2500);
+    this.sun.target.updateMatrixWorld();
+  }
+
+  update(dt, t, camera, focus) {
+    this.sky.update(camera, t);
+    this.weather.update(dt, camera);
+    if (this.terrain) this.terrain.update(camera, t);
+    this.updateShadowCamera(focus || camera.position);
+    if (this.farOn || this.lampOn) this.updateExtraShadows(focus || camera.position, camera);
+    for (const fn of this.updaters) fn(dt, t, camera);
+  }
+
+  // sun position on screen for god rays: returns {x, y, vis}
+  sunScreen(camera, out = {}) {
+    _v.copy(camera.position).addScaledVector(this.env.sunDir, 1000).project(camera);
+    const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+    const facing = fwd.dot(this.env.sunDir);
+    out.x = _v.x * 0.5 + 0.5; out.y = _v.y * 0.5 + 0.5;
+    let vis = facing > 0 ? THREE.MathUtils.smoothstep(facing, 0.1, 0.6) : 0;
+    if (vis > 0 && this.terrain && this.terrain.raycast(camera.position, this.env.sunDir, 3000, 24) > 0) vis *= 0.25;
+    out.vis = vis;
+    return out;
+  }
+}

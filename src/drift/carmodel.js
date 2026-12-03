@@ -1,0 +1,463 @@
+// FULL LOCK — car models. Loads the prepared GLBs in public/drift/cars/<id>/car.glb and upgrades their materials for
+// image-based lighting (clear-coated paint, tinted reflective glass, chrome, rubber, emissive lamps).
+//
+//   const cars = await listCars();                      // manifest.cars
+//   const car = await loadCar('apex', { paint: '#c8102e' });
+//   scene.add(car.root); car.wheels[0].rotation.x = spin; car.steer[0].rotation.y = angle; car.hubs[2].position.y = rest + travel;
+//   car.setPaint('#101820'); car.setLights({ head: true, brake: 0.8, reverse: false }); car.dispose();
+//
+// Car frame: forward -Z, right +X, up +Y, origin on the ground under the middle of the wheelbase. Wheel order FL, FR, RL, RR.
+// GLB contract (written by the prep script): nodes `body`, `hub_XX` -> [`steer_XX` ->] `wheel_XX`, optional `caliper_XX` under
+// the hub. Material names are "<role>:<source name>"; the role picks the runtime material (see ROLE below).
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+const WHEEL_IDS = ['FL', 'FR', 'RL', 'RR'];
+let CARS_BASE = './drift/cars/';
+/** Where manifest.json and the car folders live (default './drift/cars/', relative to the page). */
+export function setCarsBase(url) { CARS_BASE = url.endsWith('/') ? url : url + '/'; manifestP = null; }
+
+let manifestP = null;
+const gltfCache = new Map();       // url -> Promise<{ scene, mats: Map<srcMaterial, upgraded> }>
+const loader = new GLTFLoader();
+
+export async function listCars() {
+  if (!manifestP) {
+    manifestP = fetch(CARS_BASE + 'manifest.json').then((r) => { if (!r.ok) throw new Error('cars manifest ' + r.status); return r.json(); })
+      .then((m) => m.cars || []).catch((e) => { manifestP = null; throw e; });
+  }
+  return manifestP;
+}
+
+export async function loadCar(id, { paint } = {}) {
+  const cars = await listCars();
+  const entry = cars.find((c) => c.id === id);
+  if (!entry) throw new Error('unknown car ' + id);
+  return loadCarFromUrl(CARS_BASE + id + '/car.glb', entry, { paint });
+}
+
+/** Low-level: any prepared GLB + a manifest-like entry (dev preview uses it for candidates). */
+export async function loadCarFromUrl(url, entry = {}, { paint } = {}) {
+  let p = gltfCache.get(url);
+  if (!p) {
+    p = loader.loadAsync(url).then((g) => ({ scene: g.scene, mats: new Map(), fx: { uGrime: { value: new THREE.Vector4(0, 0.55, 0, 0) }, uDust: { value: new THREE.Color(0x6b5a48) } }, spots: null }));
+    gltfCache.set(url, p); p.catch(() => gltfCache.delete(url));
+  }
+  const src = await p;
+  return instantiate(src, entry, paint);
+}
+
+// ------------------------------------------------------------------------------------------------ paint finishes
+// flake = normal jitter of the base coat (0 = none), flop = how far the color travels toward `flopTo` at grazing angles
+const FINISH = {
+  solid: { metalness: 0.0, roughness: 0.46, clearcoat: 1, clearcoatRoughness: 0.03, flake: 0, flop: 0.12, flopTo: 'dark' },
+  metallic: { metalness: 0.62, roughness: 0.4, clearcoat: 1, clearcoatRoughness: 0.03, flake: 0.2, flop: 0.5, flopTo: 'dark' },
+  pearl: { metalness: 0.38, roughness: 0.34, clearcoat: 1, clearcoatRoughness: 0.03, flake: 0.1, flop: 0.42, flopTo: 'shift' },
+  candy: { metalness: 0.9, roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.02, flake: 0.14, flop: 0.6, flopTo: 'dark' },
+  satin: { metalness: 0.5, roughness: 0.45, clearcoat: 1, clearcoatRoughness: 0.26, flake: 0.1, flop: 0.3, flopTo: 'dark' },
+  matte: { metalness: 0.4, roughness: 0.62, clearcoat: 0.55, clearcoatRoughness: 0.55, flake: 0.06, flop: 0.15, flopTo: 'dark' },
+};
+export const PAINT_FINISHES = Object.keys(FINISH);
+const hexOf = (c) => '#' + new THREE.Color(c).getHexString();
+
+// ------------------------------------------------------------------------------------------------ shader patches
+// Glass: tint the background by opacity but keep reflections at full strength (premultiplied output: diffuse * a + specular).
+function patchGlass(mat) {
+  mat.transparent = true; mat.premultipliedAlpha = true; mat.depthWrite = false;
+  mat.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <opaque_fragment>', `
+        vec3 gSpec = reflectedLight.directSpecular + reflectedLight.indirectSpecular;
+        vec3 gRest = max(outgoingLight - gSpec, vec3(0.0));
+        float gA = clamp(diffuseColor.a, 0.0, 1.0);
+        gl_FragColor = vec4(gRest * gA + gSpec, gA);`)
+      .replace('#include <premultiplied_alpha_fragment>', '');
+  };
+  mat.customProgramCacheKey = () => 'fl-glass';
+  return mat;
+}
+// Car paint: base coat with metallic flake (normal jitter that fades to extra roughness with distance), a little orange peel
+// in the clear coat, a color flop toward grazing angles, and road dust on the lower body (shared `fx` uniforms, see carfx.js).
+const GRIME_VERT = ['#include <common>', '#include <common>\nvarying vec3 vFlPos;'];
+const GRIME_VERT2 = ['#include <begin_vertex>', '#include <begin_vertex>\nvFlPos = position;'];
+const GRIME_HEAD = `#include <common>
+varying vec3 vFlPos; uniform vec4 uGrime; uniform vec3 uDust;
+float flHash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float flGrime() {                                        // 0..1 dust cover: thick low on the body, a thin film above
+  vec3 q = vFlPos * vec3(7.0, 11.0, 4.0);
+  float n = 0.5 + 0.25 * sin(q.x + 1.7 * sin(q.z * 1.3)) + 0.25 * sin(q.y * 1.9 + q.z * 2.3);
+  float low = 1.0 - smoothstep(0.08, uGrime.y, vFlPos.y + (n - 0.5) * 0.16);
+  return clamp(uGrime.x * (low * (0.55 + 0.45 * n) + 0.12 * n), 0.0, 0.92);
+}`;
+const GRIME_BODY = `
+  float flG = flGrime();
+  diffuseColor.rgb = mix(diffuseColor.rgb, uDust, flG);
+  roughnessFactor = mix(roughnessFactor, 0.92, flG); metalnessFactor *= 1.0 - flG;`;
+function patchPaint(mat, fx) {
+  mat.userData.uFlake = { value: new THREE.Vector2(0.2, 2200) }; mat.userData.uPeel = { value: 0.012 }; mat.userData.uFlop = { value: new THREE.Vector4(0, 0, 0, 0.4) };
+  mat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, { uGrime: fx.uGrime, uDust: fx.uDust, uFlake: mat.userData.uFlake, uPeel: mat.userData.uPeel, uFlop: mat.userData.uFlop });
+    sh.vertexShader = sh.vertexShader.replace(...GRIME_VERT).replace(...GRIME_VERT2);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', GRIME_HEAD + '\nuniform vec2 uFlake; uniform float uPeel; uniform vec4 uFlop;')
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        {
+          vec3 fp = vFlPos * uFlake.y; float fw = length(fwidth(fp));
+          float fade = 1.0 - smoothstep(0.35, 1.6, fw);                     // flakes smaller than a pixel become roughness
+          vec3 cell = floor(fp);
+          vec3 rnd = vec3(flHash(cell), flHash(cell + 19.3), flHash(cell + 47.7)) * 2.0 - 1.0;
+          normal = normalize(normal + rnd * uFlake.x * fade);
+          roughnessFactor = min(1.0, roughnessFactor + uFlake.x * (1.0 - fade) * 0.22);
+          float fl = pow(1.0 - clamp(abs(dot(normal, normalize(vViewPosition))), 0.0, 1.0), 2.5);
+          diffuseColor.rgb = mix(diffuseColor.rgb, uFlop.rgb, fl * uFlop.a);
+        }` + GRIME_BODY)
+      .replace('#include <clearcoat_normal_fragment_maps>', `#include <clearcoat_normal_fragment_maps>
+        #ifdef USE_CLEARCOAT
+        {
+          vec3 pp = vFlPos * 950.0; float pf = 1.0 - smoothstep(0.5, 1.8, length(fwidth(pp)));
+          vec3 pn = vec3(sin(pp.x + 1.3 * sin(pp.y * 0.9)), sin(pp.y * 1.1 + 1.3 * sin(pp.z * 0.8)), sin(pp.z * 0.95 + 1.3 * sin(pp.x * 1.2)));
+          clearcoatNormal = normalize(clearcoatNormal + pn * uPeel * pf);
+        }
+        #endif`)
+      .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
+        #ifdef USE_CLEARCOAT
+          material.clearcoat *= 1.0 - flG; material.clearcoatRoughness = mix(material.clearcoatRoughness, 0.85, flG);
+        #endif`);
+  };
+  mat.customProgramCacheKey = () => 'fl-paint2';
+  return mat;
+}
+// the same dust on the other painted / plastic / carbon parts of the body
+function patchGrime(mat, fx) {
+  mat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, { uGrime: fx.uGrime, uDust: fx.uDust });
+    sh.vertexShader = sh.vertexShader.replace(...GRIME_VERT).replace(...GRIME_VERT2);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', GRIME_HEAD)
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>' + GRIME_BODY)
+      .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
+        #ifdef USE_CLEARCOAT
+          material.clearcoat *= 1.0 - flG;
+        #endif`);
+  };
+  mat.customProgramCacheKey = () => 'fl-grime';
+  return mat;
+}
+const GRIME_ROLES = new Set(['paint2', 'coloured', 'carbon', 'plastic', 'misc', 'textured', 'chrome']);
+
+// Lamps: one glow atlas usually holds white (head / reverse), red (tail / brake) and amber (markers) lamps. uLamp = (white, red, amber)
+// gains; each texel is classified by hue so the brake pedal lights only the red parts, reverse only the white ones.
+function patchLamp(mat, uLamp, uSpot, uSpotCol) {
+  const albedoGlow = !!mat.userData.glowFromAlbedo;
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uLamp = uLamp; sh.uniforms.uSpot = uSpot; sh.uniforms.uSpotCol = uSpotCol;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vFlPos;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFlPos = position;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform vec3 uLamp; uniform vec4 uSpot[4]; uniform vec3 uSpotCol[4]; varying vec3 vFlPos;')
+      .replace('#include <emissivemap_fragment>', `
+        vec3 lampE = vec3(0.0);
+        #ifdef USE_EMISSIVEMAP
+          lampE = texture2D( emissiveMap, vEmissiveMapUv ).rgb;
+          float lampM = max(lampE.r, max(lampE.g, lampE.b)) + 1e-4;
+          float lampG = lampE.g / lampM, lampB = lampE.b / lampM;
+          float wWhite = smoothstep(0.5, 0.78, min(lampG, lampB));
+          float wRed = (1.0 - smoothstep(0.42, 0.62, lampG)) * (1.0 - wWhite);
+          float wAmber = clamp(1.0 - wWhite - wRed, 0.0, 1.0);
+          vec3 lampRed = vec3(lampM, lampM * 0.012, 0.0);
+          totalEmissiveRadiance = emissive * (lampE * (uLamp.x * wWhite * ${albedoGlow ? '0.12' : '1.0'} + uLamp.z * wAmber) + lampRed * uLamp.y * wRed);
+        #endif
+        // lamp cores: the bulbs / projectors themselves (and reverse lamps), bright where the reflector is bright
+        float lampL = 0.35 + 0.65 * max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b));
+        for (int i = 0; i < 4; i++) {
+          float d = distance(vFlPos, uSpot[i].xyz);
+          totalEmissiveRadiance += uSpotCol[i] * lampL * (1.0 - smoothstep(uSpot[i].w * 0.35, uSpot[i].w, d));
+        }`);
+  };
+  mat.customProgramCacheKey = () => 'fl-lamp2' + (albedoGlow ? 'a' : '');
+  return mat;
+}
+
+// Colour-swatch atlases (one texel block per trim colour) carry no roughness / metal: derive them from the swatch colour so
+// bright neutral swatches read as polished metal and dark ones as satin plastic.
+function swatchORM(map) {
+  const img = map?.image; if (!img || !img.width || typeof document === 'undefined') return null;
+  const w = Math.min(512, img.width), h = Math.min(512, img.height);
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  try { ctx.drawImage(img, 0, 0, w, h); } catch { return null; }
+  let d; try { d = ctx.getImageData(0, 0, w, h); } catch { return null; }
+  const px = d.data;
+  for (let i = 0; i < px.length; i += 4) {
+    const r = px[i] / 255, g = px[i + 1] / 255, b = px[i + 2] / 255;
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), sat = mx > 0 ? (mx - mn) / mx : 0;
+    let rough, metal;
+    if (sat < 0.1 && mx > 0.66) { metal = 1; rough = 0.14 + (1 - mx) * 0.3; }            // silver / chrome / aluminum
+    else if (mx < 0.12) { metal = 0; rough = 0.46; }                                      // black plastic / rubber seals
+    else if (sat > 0.45) { metal = 0.05; rough = 0.34; }                                  // painted parts (calipers, accents)
+    else { metal = 0; rough = 0.52; }                                                     // gray molded plastic, satin trim
+    px[i] = 255; px[i + 1] = Math.round(rough * 255); px[i + 2] = Math.round(metal * 255); px[i + 3] = 255;
+  }
+  ctx.putImageData(d, 0, 0);
+  const t = new THREE.CanvasTexture(c);
+  t.flipY = map.flipY; t.wrapS = map.wrapS; t.wrapT = map.wrapT; t.repeat.copy(map.repeat); t.offset.copy(map.offset); t.channel = map.channel;
+  t.colorSpace = THREE.NoColorSpace; t.magFilter = map.magFilter; t.minFilter = map.minFilter; t.generateMipmaps = map.generateMipmaps;
+  return t;
+}
+
+// Lamp glow sprites: a soft additive halo in front of each lamp so head / brake lights read from the chase camera without
+// relying on post-processing. They fade with the angle between the lamp axis and the camera and are depth-tested (the body hides them).
+let glowTex = null;
+function glowTexture() {
+  if (glowTex) return glowTex;
+  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+  const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.12, 'rgba(255,255,255,0.75)'); gr.addColorStop(0.3, 'rgba(255,255,255,0.28)');
+  gr.addColorStop(0.6, 'rgba(255,255,255,0.07)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+  glowTex = new THREE.CanvasTexture(c); glowTex.colorSpace = THREE.SRGBColorSpace;
+  return glowTex;
+}
+const _gv = new THREE.Vector3(), _gd = new THREE.Vector3(), _gq = new THREE.Quaternion();
+function glowSprite(pos, color, size, axisZ) {
+  const mat = new THREE.SpriteMaterial({ map: glowTexture(), color, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0 });
+  const sp = new THREE.Sprite(mat); sp.position.copy(pos); sp.scale.setScalar(size); sp.visible = false; sp.renderOrder = 6;
+  sp.userData = { level: 0, size, axisZ };
+  sp.raycast = () => {};                 // never a pick / collision target (Sprite.raycast also needs raycaster.camera)
+  sp.onBeforeRender = (renderer, scene, camera) => {
+    // lamp axis (car -Z for head lamps, +Z for tail lamps) against the direction to the camera
+    sp.getWorldPosition(_gv); _gd.copy(camera.position).sub(_gv).normalize();
+    sp.parent.getWorldQuaternion(_gq); const ax = new THREE.Vector3(0, 0, axisZ).applyQuaternion(_gq);
+    const f = THREE.MathUtils.smoothstep(_gd.dot(ax), -0.15, 0.55);
+    mat.opacity = Math.min(1, sp.userData.level) * (0.25 + 0.75 * f);
+  };
+  return sp;
+}
+
+// ------------------------------------------------------------------------------------------------ role -> material
+// perInstance roles are cloned for every loadCar() (paint colour, lamp state); the rest are shared between instances.
+const PER_INSTANCE = new Set(['paint', 'lamp_head', 'lamp_tail', 'lamp', 'glass_red', 'glass_amber']);
+
+function baseProps(m) {
+  return { name: m.name, map: m.map || null, normalMap: m.normalMap || null, normalScale: m.normalScale ? m.normalScale.clone() : undefined, side: m.side };
+}
+function make(role, m, entry, fx) {
+  const P = baseProps(m); if (!P.normalMap) delete P.normalScale;
+  const col = m.color ? m.color.clone() : new THREE.Color(0xffffff);
+  // a source roughness / metalness texture (packed G / B) wins over the role constants
+  const orm = (o) => (m.roughnessMap || m.metalnessMap) && !o.roughnessMap && o.map !== null
+    ? { ...o, roughnessMap: m.roughnessMap || null, metalnessMap: m.metalnessMap || null, roughness: m.roughnessMap ? 1 : o.roughness, metalness: m.metalnessMap ? 1 : o.metalness } : o;
+  const std = (o) => new THREE.MeshStandardMaterial({ ...P, color: col, ...orm(o) });
+  const phys = (o) => new THREE.MeshPhysicalMaterial({ ...P, color: col, ...orm(o) });
+  const cut = (mat, a = 0.5) => { if (mat.map) { mat.alphaTest = a; mat.alphaToCoverage = false; } return mat; };
+  switch (role) {
+    case 'paint': { const f = FINISH.metallic; return patchPaint(phys({ normalMap: null, color: new THREE.Color(0x808890), metalness: f.metalness, roughness: f.roughness, clearcoat: f.clearcoat, clearcoatRoughness: f.clearcoatRoughness, envMapIntensity: 1.0 }), fx); }   // a map here is a stripe / livery mask
+    case 'paint2': return phys({ map: P.map, metalness: 0.6, roughness: 0.4, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1.0 });
+    case 'carbon': return phys({ metalness: 0.0, roughness: 0.42, clearcoat: 1, clearcoatRoughness: 0.06 });
+    case 'chrome': return std({ metalness: 1, roughness: 0.06, envMapIntensity: 1.15 });
+    case 'mirror': return std({ map: null, color: new THREE.Color(0xdfe6ea), metalness: 1, roughness: 0.02, envMapIntensity: 1.2 });
+    case 'coloured': {
+      const sw = m.roughnessMap ? null : swatchORM(P.map);
+      return cut(std(sw ? { metalness: 1, roughness: 1, metalnessMap: sw, roughnessMap: sw } : { metalness: 0.15, roughness: 0.45 }), 0.35);
+    }
+    case 'tire': { const t = std({ metalness: 0, roughness: 0.9, envMapIntensity: 0.45 }); if (!m.roughnessMap) { t.roughnessMap = null; t.roughness = 0.9; } t.color.multiplyScalar(P.map ? 0.8 : 1); if (!P.map) t.color.set(0x0c0c0d); return t; }
+    case 'rim': return std({ metalness: 0.9, roughness: 0.28 });
+    case 'wheel': return std({ metalness: 0.55, roughness: 0.42 });
+    case 'disc': return std({ metalness: 1, roughness: 0.38 });
+    case 'caliper': return cut(phys({ metalness: 0.2, roughness: 0.4, clearcoat: 0.6, clearcoatRoughness: 0.15 }), 0.35);
+    case 'interior': {
+      const i = cut(std({ metalness: 0, roughness: 0.72, envMapIntensity: 0.6 }), 0.35);
+      if (m.emissiveMap) { i.emissiveMap = m.emissiveMap; i.emissive.set(0xffffff); i.emissiveIntensity = 0.9; }
+      return i;
+    }
+    case 'engine': return cut(std({ metalness: 0.35, roughness: 0.55, envMapIntensity: 0.7 }), 0.35);
+    case 'grille': { const g = cut(std({ metalness: 0.3, roughness: 0.5, side: THREE.DoubleSide }), 0.5); return g; }
+    case 'under': return std({ metalness: 0, roughness: 0.85, envMapIntensity: 0.4 });
+    case 'plastic': return std({ metalness: 0, roughness: 0.55 });
+    case 'glass': return patchGlass(phys({ map: null, normalMap: null, color: new THREE.Color(0x05070a), metalness: 0, roughness: 0.02, opacity: 0.58, envMapIntensity: 1.6, ior: 1.52, specularIntensity: 1 }));
+    case 'lens': return patchGlass(phys({ map: null, normalMap: null, color: new THREE.Color(0xffffff), metalness: 0, roughness: 0.03, opacity: 0.1, envMapIntensity: 1.5 }));
+    case 'glass_red': return patchGlass(phys({ map: null, normalMap: null, color: new THREE.Color(0x7a0606), metalness: 0, roughness: 0.08, opacity: 0.78, envMapIntensity: 1.3, emissive: new THREE.Color(0xff1408), emissiveIntensity: 0 }));
+    case 'glass_amber': return patchGlass(phys({ map: null, normalMap: null, color: new THREE.Color(0xb55a00), metalness: 0, roughness: 0.08, opacity: 0.7, envMapIntensity: 1.3, emissive: new THREE.Color(0xff7a00), emissiveIntensity: 0 }));
+    case 'lamp': case 'lamp_head': case 'lamp_tail': {
+      const l = cut(std({ metalness: 0.55, roughness: 0.22 }), 0.35);
+      const atlas = entry.lampAtlas === false ? null : m.emissiveMap;
+      l.emissiveMap = atlas || P.map || null; l.emissive.set(0xffffff); l.emissiveIntensity = 1;
+      if (!l.emissiveMap) { l.emissive.set(role === 'lamp_tail' ? 0xff1408 : 0xfff2dc); l.emissiveIntensity = 0; }
+      l.userData.glowFromAlbedo = !atlas;
+      return l;
+    }
+    case 'textured': return cut(std({ metalness: 0.1, roughness: 0.55 }), 0.35);
+    default: return cut(std({ metalness: m.metalness ?? 0.1, roughness: m.roughness ?? 0.55 }), 0.35);
+  }
+}
+const roleOf = (name) => { const i = (name || '').indexOf(':'); return i > 0 ? name.slice(0, i) : 'misc'; };
+function applyOverrides(mat, role, entry) {
+  for (const [re, props] of entry.materials || []) {
+    if (!new RegExp(re, 'i').test(mat.name)) continue;
+    for (const [k, v] of Object.entries(props)) {
+      if (k === 'color' || k === 'emissive') mat[k].set(v);
+      else if (k === 'normalY') { if (mat.normalScale) mat.normalScale.y = Math.abs(mat.normalScale.y) * v; }
+      else if (k === 'normal') { if (mat.normalScale) mat.normalScale.multiplyScalar(v); }
+      else if (k === 'doubleSide') mat.side = v ? THREE.DoubleSide : THREE.FrontSide;
+      else if (k === 'noMap') { if (v) mat.map = null; }
+      else if (k === 'noNormal') { if (v) mat.normalMap = null; }
+      else if (k === 'noGlow') { if (v) { mat.emissiveMap = null; mat.emissiveIntensity = 0; } }
+      else mat[k] = v;
+    }
+    mat.needsUpdate = true;
+  }
+  return mat;
+}
+
+// ------------------------------------------------------------------------------------------------ instance
+function instantiate(src, entry, paint) {
+  const root = new THREE.Group(); root.name = 'car_' + (entry.id || 'x');
+  const model = src.scene.clone(true);
+  while (model.children.length) root.add(model.children[0]);
+  const own = [];                          // per-instance materials (disposed with the car)
+  const mine = new Map();                  // src material -> this instance's material
+  const paintMats = [], lampHead = [], lampTail = [], redGlass = [], amberGlass = [];
+  const uHead = { value: new THREE.Vector3() }, uTail = { value: new THREE.Vector3() };
+  const mk4 = (f) => [0, 1, 2, 3].map(f);
+  const uSpotH = { value: mk4(() => new THREE.Vector4(0, -99, 0, 0.01)) }, uSpotHC = { value: mk4(() => new THREE.Vector3()) };
+  const uSpotT = { value: mk4(() => new THREE.Vector4(0, -99, 0, 0.01)) }, uSpotTC = { value: mk4(() => new THREE.Vector3()) };
+  const fx = src.fx;
+  const resolve = (m) => {
+    const role = roleOf(m.name);
+    const roleKey = entry.roleMap?.[role] || role;
+    if (!PER_INSTANCE.has(roleKey)) {
+      let u = src.mats.get(m);
+      if (!u) { u = make(roleKey, m, entry, fx); if (GRIME_ROLES.has(roleKey)) patchGrime(u, fx); applyOverrides(u, roleKey, entry); u.userData.role = roleKey; src.mats.set(m, u); }
+      return u;
+    }
+    let u = mine.get(m);
+    if (!u) {
+      u = make(roleKey, m, entry, fx); u.userData.role = roleKey;
+      if (roleKey === 'lamp_head' || roleKey === 'lamp') { patchLamp(u, uHead, uSpotH, uSpotHC); lampHead.push(u); }
+      else if (roleKey === 'lamp_tail') { patchLamp(u, uTail, uSpotT, uSpotTC); lampTail.push(u); }
+      else if (roleKey === 'paint') paintMats.push(u);
+      else if (roleKey === 'glass_red') redGlass.push(u);
+      else if (roleKey === 'glass_amber') amberGlass.push(u);
+      applyOverrides(u, roleKey, entry);
+      mine.set(m, u); own.push(u);
+    }
+    return u;
+  };
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    o.material = Array.isArray(o.material) ? o.material.map(resolve) : resolve(o.material);
+    const role = (Array.isArray(o.material) ? o.material[0] : o.material).userData.role;
+    const glassy = role === 'glass' || role === 'lens' || role === 'glass_red' || role === 'glass_amber';
+    o.castShadow = !glassy; o.receiveShadow = !glassy;
+    if (glassy) o.renderOrder = role === 'glass' ? 3 : 2;      // lamp lenses first, then the cabin glass, both after opaque
+    o.userData.role = role;
+  });
+
+  // lamp cores (once per GLB): where the forward / rearward facing lamp surface sits on each side
+  if (!src.spots) {
+    const acc = { h: [[0, 0, 0, 0], [0, 0, 0, 0]], t: [[0, 0, 0, 0], [0, 0, 0, 0]] };
+    const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
+    root.traverse((o) => {
+      const role = o.isMesh && o.userData.role; if (role !== 'lamp_head' && role !== 'lamp_tail' && role !== 'lamp') return;
+      const g = o.geometry, pos = g.attributes.position, idx = g.index, cnt = idx ? idx.count : pos.count, dir = role === 'lamp_tail' ? 1 : -1, tgt = role === 'lamp_tail' ? acc.t : acc.h;
+      for (let i = 0; i < cnt; i += 3) {
+        a.fromBufferAttribute(pos, idx ? idx.getX(i) : i); b.fromBufferAttribute(pos, idx ? idx.getX(i + 1) : i + 1); c.fromBufferAttribute(pos, idx ? idx.getX(i + 2) : i + 2);
+        n.crossVectors(e1.subVectors(b, a), e2.subVectors(c, a)); const ar = n.length() * 0.5; if (ar < 1e-9) continue;
+        if (n.z / (ar * 2) * dir < 0.45) continue;
+        const cx = (a.x + b.x + c.x) / 3, t = tgt[cx < 0 ? 0 : 1]; if (Math.abs(cx) < 0.12) continue;
+        t[0] += cx * ar; t[1] += (a.y + b.y + c.y) / 3 * ar; t[2] += (a.z + b.z + c.z) / 3 * ar; t[3] += ar;
+      }
+    });
+    const fin = (t) => (t[3] > 1e-5 ? [t[0] / t[3], t[1] / t[3], t[2] / t[3], Math.min(0.15, Math.max(0.06, Math.sqrt(t[3] / Math.PI) * 0.8))] : null);
+    src.spots = { head: acc.h.map(fin), tail: acc.t.map(fin) };
+  }
+  const spots = { head: entry.lampSpots?.head || src.spots.head, tail: src.spots.tail, reverse: entry.lampSpots?.reverse || src.spots.tail.map((t) => t && [t[0] * 0.72, t[1] - 0.01, t[2], 0.05]) };
+  spots.head.forEach((p, i) => { if (p) uSpotH.value[i].set(p[0], p[1], p[2], p[3]); });
+  spots.reverse.forEach((p, i) => { if (p) uSpotT.value[i].set(p[0], p[1], p[2], p[3]); });
+
+  const find = (n) => root.getObjectByName(n);
+  let body = find('body');
+  if (!body) { body = new THREE.Group(); body.name = 'body'; while (root.children.length) body.add(root.children[0]); root.add(body); }
+  const hubs = [], wheels = [], steer = [];
+  WHEEL_IDS.forEach((id, i) => {
+    const pos = entry.wheels?.[i] || [((i % 2) ? 1 : -1) * 0.8, 0.33, i < 2 ? -1.35 : 1.35];
+    let hub = find('hub_' + id), wheel = find('wheel_' + id), st = find('steer_' + id);
+    if (!hub) { hub = new THREE.Group(); hub.name = 'hub_' + id; hub.position.fromArray(pos); root.add(hub); }
+    if (i < 2 && !st) { st = new THREE.Group(); st.name = 'steer_' + id; hub.add(st); }
+    if (!wheel) { wheel = new THREE.Group(); wheel.name = 'wheel_' + id; (st || hub).add(wheel); }
+    hub.userData.rest = hub.position.clone();
+    hubs.push(hub); wheels.push(wheel); if (i < 2) steer.push(st);
+  });
+
+  // glow sprites (manifest lampGlow: { head: [[x,y,z]x2], tail: [...], headColor, size }; lampGlow: false turns them off)
+  const glow = { head: [], tail: [], reverse: [] };
+  const LG = entry.lampGlow;
+  if (LG && typeof document !== 'undefined') {
+    const size = (LG.size || 0.42) * 0.62;
+    for (const p of LG.head || []) { const sp = glowSprite(new THREE.Vector3(p[0], p[1], p[2] - 0.04), new THREE.Color(LG.headColor || '#fff3e0'), size, -1); body.add(sp); glow.head.push(sp); }
+    for (const p of LG.tail || []) {
+      const sp = glowSprite(new THREE.Vector3(p[0], p[1], p[2] + 0.04), new THREE.Color(0xff1206), size, 1); body.add(sp); glow.tail.push(sp);
+      const rv = glowSprite(new THREE.Vector3(p[0] * 0.8, p[1] - 0.02, p[2] + 0.04), new THREE.Color(0xf4f7ff), size * 0.7, 1); body.add(rv); glow.reverse.push(rv);
+    }
+    for (const sp of [...glow.head, ...glow.tail, ...glow.reverse]) own.push(sp.material);
+  }
+  const setGlow = (list, level) => { for (const sp of list) { sp.userData.level = level; sp.visible = level > 0.01; sp.scale.setScalar(sp.userData.size * (0.75 + 0.25 * Math.min(1, level))); } };
+
+  const paintInfo = entry.paintInfo || [];
+  const state = { paint: null, finish: null, head: 0, brake: 0, reverse: 0 };
+  const _hsl = { h: 0, s: 0, l: 0 };
+  function setPaint(hex, finishName) {
+    if (hex == null) return;
+    const c = new THREE.Color(hex); const key = hexOf(c);
+    const info = paintInfo.find((p) => hexOf(p.hex) === key);
+    const name = FINISH[finishName] ? finishName : (FINISH[info?.finish] ? info.finish : (state.finish || 'metallic')), f = FINISH[name];
+    for (const m of paintMats) {
+      m.color.copy(c); m.metalness = f.metalness; m.roughness = f.roughness; m.clearcoat = f.clearcoat; m.clearcoatRoughness = f.clearcoatRoughness;
+      m.userData.uFlake.value.x = f.flake;
+      const flop = m.userData.uFlop.value, t = new THREE.Color().copy(c);
+      if (f.flopTo === 'shift') { t.getHSL(_hsl); t.setHSL((_hsl.h + 0.07) % 1, Math.min(1, _hsl.s * 1.1), Math.min(0.9, _hsl.l * 1.25 + 0.05)); } else t.multiplyScalar(0.42);
+      flop.set(t.r, t.g, t.b, f.flop);
+    }
+    state.paint = key; state.finish = name;
+  }
+  const K = { head: 9, core: 22, drl: 3, tail: 1.3, brake: 7, reverse: 8, ...(entry.lampGain || {}) };   // HDR: the game's bloom takes it from here
+  function setLights({ head = state.head, brake = state.brake, reverse = state.reverse } = {}) {
+    const h = head === true ? 1 : +head || 0, b = THREE.MathUtils.clamp(+brake || 0, 0, 1), r = reverse === true ? 1 : +reverse || 0;
+    state.head = h; state.brake = b; state.reverse = r;
+    uHead.value.set(h * K.head, 0, h * K.drl);
+    uTail.value.set(r * K.reverse, Math.max(h * K.tail, b * K.brake), 0);
+    for (let i = 0; i < 4; i++) { uSpotHC.value[i].set(1, 0.96, 0.88).multiplyScalar(h * K.core); uSpotTC.value[i].set(1, 1, 1).multiplyScalar(r * K.reverse * 1.6); }
+    for (const m of lampHead) if (!m.emissiveMap) m.emissiveIntensity = h * 0.5;          // untextured lamp housings: a modest even glow
+    for (const m of lampTail) if (!m.emissiveMap) m.emissiveIntensity = Math.max(h * K.tail, b * K.brake) * 0.8;
+    for (const m of redGlass) m.emissiveIntensity = Math.max(h * 0.35, b * 2.2);
+    for (const m of amberGlass) m.emissiveIntensity = h * 0.25;
+    setGlow(glow.head, h * 0.5); setGlow(glow.tail, Math.max(h * 0.1, b * 0.4)); setGlow(glow.reverse, r * 0.35);
+  }
+  setPaint(paint ?? entry.paints?.[0] ?? '#8a9099');
+  setLights({ head: 0, brake: 0, reverse: 0 });
+
+  const v3 = (a) => (a || []).filter(Boolean).map((p) => new THREE.Vector3(p[0], p[1], p[2]));
+  return {
+    id: entry.id, entry, root, body, wheels, steer, hubs,
+    dims: entry.dims || null,
+    exhausts: v3(entry.exhausts), headlights: v3(entry.headlights), taillights: v3(entry.taillights),
+    paintMaterials: paintMats, lightMaterials: { head: lampHead, tail: lampTail, redGlass, amberGlass }, glowSprites: glow,
+    get paint() { return state.paint; }, get finish() { return state.finish; }, fx, lampSpots: spots, get lights() { return { head: state.head, brake: state.brake, reverse: state.reverse }; },
+    setPaint, setLights,
+    dispose() { root.removeFromParent(); for (const m of own) m.dispose(); },   // geometry / textures stay cached with the GLB
+  };
+}
+
+/** Free a cached GLB completely (geometry, textures, shared materials). Only when no instance of it is alive. */
+export async function unloadCar(id) {
+  const url = CARS_BASE + id + '/car.glb'; const p = gltfCache.get(url); if (!p) return;
+  gltfCache.delete(url);
+  const src = await p.catch(() => null); if (!src) return;
+  const tex = new Set();
+  src.scene.traverse((o) => {
+    if (!o.isMesh) return; o.geometry.dispose();
+    for (const m of Array.isArray(o.material) ? o.material : [o.material]) { for (const k of ['map', 'normalMap', 'emissiveMap', 'roughnessMap', 'metalnessMap']) if (m[k]) tex.add(m[k]); m.dispose(); }
+  });
+  for (const m of src.mats.values()) { for (const k of ['roughnessMap', 'metalnessMap']) if (m[k]) tex.add(m[k]); m.dispose(); }
+  for (const t of tex) t.dispose();
+}
+
+export { CarFX } from './carfx.js';

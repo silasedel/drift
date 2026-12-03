@@ -1,0 +1,249 @@
+// Real-time reflections for the drift game.
+//
+//  1. Car probe: a cube camera that follows the car (the car itself hidden while it renders), a few faces per
+//     frame, prefiltered (PMREM) and bound as envMap on every car material, so paint, glass and chrome mirror
+//     the road, cliffs, trees, barriers and lamps instead of only the sky dome.
+//  2. Wet road: a planar reflection of the scene about the road plane under the car at reduced resolution with
+//     a mip chain; road.js samples it (rippled by the asphalt normal map, stretched and blurred by roughness,
+//     strongest in the puddles). Only when the map's road is wet (env.wetReflect or road.opts.wet).
+//
+// Usage (game.js):  this.reflect = new Reflections(renderer, level);
+//                   reflect.setLevel(level, def) after a map loads, reflect.setCar(model) after a car loads,
+//                   reflect.update(dt, camera) every frame right before renderer.render().
+// Quality comes from renderer.q.photo: { probe: faces per frame (0 = off), probeSize, planar: scale (0 = off) }.
+import * as THREE from 'three';
+import { chainCompile } from '../run/atmos.js';
+
+const _p = new THREE.Vector3(), _view = new THREE.Vector3(), _target = new THREE.Vector3(), _look = new THREE.Vector3();
+const _rot = new THREE.Matrix4(), _plane = new THREE.Plane(), _clip = new THREE.Vector4(), _q = new THREE.Vector4();
+// Parallax-corrected probe lookup: a reflection ray that goes down hits the road plane under the car, not a point at
+// infinity, so the centre line and kerbs sit where they should in the doors and bumpers (uRpProbe: probe xyz, ground y;
+// uRpOn: 1 while the live probe is bound).
+const PARALLAX_CHUNK = /* glsl */`
+  uniform vec4 uRpProbe; uniform float uRpOn;
+  vec3 rpParallax(vec3 r){
+    if (uRpOn < 0.5 || r.y > -0.015) return r;
+    vec3 wp = cameraPosition - vViewPosition * mat3(viewMatrix);
+    float t = min((uRpProbe.w - wp.y) / r.y, 400.0);
+    return normalize(wp + r * t - uRpProbe.xyz);
+  }
+` + THREE.ShaderChunk.envmap_physical_pars_fragment.replace('reflectVec = transformDirectionByInverseViewMatrix( reflectVec, viewMatrix );', 'reflectVec = transformDirectionByInverseViewMatrix( reflectVec, viewMatrix );\n\t\t\treflectVec = rpParallax( reflectVec );');
+const HALO_LAYER = 3;                                          // glow sprites only the reflection cameras see (the main view gets its halos in post)
+const BIAS = new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
+
+export class Reflections {
+  constructor(renderer, level) {
+    this.renderer = renderer; this.gl = renderer.gl; this.level = level; this.scene = level.scene;
+    this.model = null; this.mats = []; this.face = 0; this.frame = 0; this.gain = 1;
+    this.probe = null; this.planar = null; this.road = null; this.wet = false;
+    this.planarCam = new THREE.PerspectiveCamera();
+    this.texMat = new THREE.Matrix4();
+    this.stats = { probeFaces: 0, planar: 0 };
+    this.uProbe = { value: new THREE.Vector4() }; this.uProbeOn = { value: 0 };
+    this.n = new THREE.Vector3(0, 1, 0);                         // road plane normal under the car
+    this.halos = []; this.planarCam.layers.enable(HALO_LAYER);
+  }
+
+  // ---------------------------------------------------------------- wiring
+  setLevel(level, def) {
+    this.level = level; this.scene = level.scene;
+    const env = level.env || {}, road = this.road = level.road || null;
+    this.gain = env.probeGain ?? 1;
+    this.wet = !!road && (env.wetReflect ?? ((road.opts && road.opts.wet) || 0) > 0);
+    if (road && road.uniforms) {
+      if (env.roadWet !== undefined) road.uniforms.uWet.value = env.roadWet;        // visual wetness only (grip is set by the map)
+      if (road.uniforms.uPlanarOn) road.uniforms.uPlanarOn.value = 0;
+    }
+    this.applyGain();
+    this.buildHalos(env);
+    this.dirty = true;
+  }
+  // Lamp glow for the mirror and the probe: the post halo pass only exists in the main view, so reflections of the masts
+  // looked like bare bulbs. One additive sprite per fixture with the same falloff, on a layer the main camera does not see.
+  buildHalos(env) {
+    for (const h of this.halos) { h.removeFromParent(); h.material.dispose(); } this.halos = [];
+    const lamps = (this.renderer.pipe && this.renderer.pipe.lamps) || [], k = (env.halo ?? 0) * (env.haloMirror ?? 1);
+    if (!lamps.length || k <= 0 || typeof document === 'undefined') return;
+    if (!Reflections.haloTex) {
+      const S = 128, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d'), img = g.createImageData(S, S), R = 20, fall = env.haloFall ?? 0.07;
+      for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+        const r = Math.hypot(x + 0.5 - S / 2, y + 0.5 - S / 2) / (S / 2) * R, v = r >= R ? 0 : Math.min(1, 1.2 / (0.6 + r) * Math.exp(-r * fall) * (1 - r / R));
+        const o = (y * S + x) * 4, b = Math.round(255 * Math.pow(v, 1 / 2.2)); img.data[o] = img.data[o + 1] = img.data[o + 2] = b; img.data[o + 3] = 255;
+      }
+      g.putImageData(img, 0, 0); Reflections.haloTex = new THREE.CanvasTexture(c); Reflections.haloTex.colorSpace = THREE.SRGBColorSpace;
+    }
+    for (const l of lamps) {
+      const m = new THREE.SpriteMaterial({ map: Reflections.haloTex, color: new THREE.Color().copy(l.color).multiplyScalar(2.2 * k), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false, toneMapped: false });
+      const sp = new THREE.Sprite(m); sp.position.copy(l.position); sp.scale.setScalar(40); sp.layers.set(HALO_LAYER); sp.raycast = () => {};
+      this.level.root.add(sp); this.halos.push(sp);
+    }
+  }
+  setCar(model) {
+    this.release();
+    this.model = model || null;
+    if (!model) return;
+    const seen = new Set();
+    model.root.traverse((o) => {
+      if (!o.isMesh) return;
+      for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+        if (!m || !m.isMeshStandardMaterial || seen.has(m)) continue;
+        seen.add(m); if (m.userData._env0 === undefined) m.userData._env0 = m.envMapIntensity;
+        if (!m.userData._rpParallax) {                           // once per material (shared ones outlive the car instance)
+          m.userData._rpParallax = true;
+          const uP = this.uProbe, uOn = this.uProbeOn;
+          chainCompile(m, (sh) => { sh.uniforms.uRpProbe = uP; sh.uniforms.uRpOn = uOn; sh.fragmentShader = sh.fragmentShader.replace('#include <envmap_physical_pars_fragment>', PARALLAX_CHUNK); }, 'rp-parallax');
+        }
+        this.mats.push(m);
+      }
+    });
+    this.level.polish && this.level.polish();            // alpha-to-coverage on the car's cut-out materials
+    this.addContact(model);
+    this.dirty = true;
+  }
+  // Ambient contact shadow: the sky cannot reach the tarmac under a car, and screen-space AO cannot see under it
+  // from a chase camera. A soft multiply decal in the tire contact plane grounds the car in sun and in shade.
+  addContact(model) {
+    if (this.contact) { this.contact.removeFromParent(); this.contact.geometry.dispose(); this.contact = null; }
+    if (typeof document === 'undefined') return;
+    const d = model.dims || { length: 4.5, width: 1.8 }, pad = 0.55, L = d.length + pad * 2, W = d.width + pad * 2;
+    if (!Reflections.contactTex) {
+      const S = 128, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d'), img = g.createImageData(S, S);
+      for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+        // rounded box distance in decal space (unit square): dark core under the floor pan, soft falloff outside the sills
+        const u = Math.abs((x + 0.5) / S * 2 - 1), v = Math.abs((y + 0.5) / S * 2 - 1);
+        const qx = Math.max(u - 0.52, 0), qy = Math.max(v - 0.6, 0), dist = Math.hypot(qx, qy) + Math.min(Math.max(u - 0.52, v - 0.6), 0);
+        const k = 1 - Math.min(Math.max((dist + 0.1) / 0.42, 0), 1), a = k * k * (3 - 2 * k) * 0.8;
+        const o = (y * S + x) * 4, val = Math.round(255 * (1 - a)); img.data[o] = img.data[o + 1] = img.data[o + 2] = val; img.data[o + 3] = 255;
+      }
+      g.putImageData(img, 0, 0);
+      Reflections.contactTex = new THREE.CanvasTexture(c); Reflections.contactTex.colorSpace = THREE.NoColorSpace;
+    }
+    const mat = new THREE.MeshBasicMaterial({ map: Reflections.contactTex, transparent: true, depthWrite: false, fog: false, toneMapped: false,
+      blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, blendEquation: THREE.AddEquation, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    const geo = new THREE.PlaneGeometry(W, L); geo.rotateX(-Math.PI / 2);
+    const m = this.contact = new THREE.Mesh(geo, mat); m.name = 'CarContactShadow'; m.position.set(0, 0.02, 0); m.renderOrder = 1; m.castShadow = false; m.receiveShadow = false;
+    model.root.add(m);
+  }
+  release() { if (this.contact) { this.contact.removeFromParent(); this.contact.geometry.dispose(); this.contact.material.dispose(); this.contact = null; }
+    for (const m of this.mats) { if (m.envMap) { m.envMap = null; m.needsUpdate = true; } m.envMapIntensity = m.userData._env0 ?? m.envMapIntensity; } this.mats = []; }
+  applyGain() { for (const m of this.mats) if (m.envMap) m.envMapIntensity = (m.userData._env0 ?? 1) * this.gain; }
+  bind(tex) {
+    for (const m of this.mats) {
+      if (m.envMap === tex) continue;
+      const had = !!m.envMap; m.envMap = tex; m.envMapIntensity = tex ? (m.userData._env0 ?? 1) * this.gain : (m.userData._env0 ?? 1);
+      if (had !== !!tex) m.needsUpdate = true;
+    }
+  }
+
+  // ---------------------------------------------------------------- targets
+  ensureProbe(size) {
+    if (this.probe && this.probe.size === size) return this.probe;
+    this.disposeProbe();
+    // Roughness comes from the GPU mip chain of the cube itself (one glGenerateMipmap per frame). three's own PMREM
+    // filter costs 3-6 ms per update here, far too much for a probe that refreshes every frame. The materials see the
+    // cube through a proxy texture flagged as prefiltered, so three samples mip = f(roughness) and never reprocesses it.
+    const rt = new THREE.WebGLCubeRenderTarget(size, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter });
+    const cam = new THREE.CubeCamera(0.3, 6500, rt); cam.layers.enable(HALO_LAYER);
+    cam.coordinateSystem = this.gl.coordinateSystem; cam.updateCoordinateSystem();
+    const env = new THREE.CubeTexture();
+    env.name = 'CarProbe'; env.isRenderTargetTexture = true; env.isPMREMTexture = true; env.mapping = THREE.CubeReflectionMapping;
+    env.type = THREE.HalfFloatType; env.colorSpace = rt.texture.colorSpace; env.generateMipmaps = false;
+    for (let w = size; w >= 1; w >>= 1) env.mipmaps.push({ width: w, height: w });
+    this.probe = { size, rt, cam, env, filled: false };
+    return this.probe;
+  }
+  disposeProbe() { const P = this.probe; if (!P) return; this.bind(null); this.gl.properties.remove(P.env); P.rt.dispose(); this.probe = null; }
+  ensurePlanar(w, h) {
+    if (this.planar && this.planar.width === w && this.planar.height === h) return this.planar;
+    if (this.planar) this.planar.dispose();
+    this.planar = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, depthBuffer: true, stencilBuffer: false });
+    return this.planar;
+  }
+
+  // ---------------------------------------------------------------- per frame
+  // view: { menu, showroom, photo } from the game (menus get depth of field, driving gets motion blur)
+  update(dt, camera, view) {
+    const r = this.renderer, P = (r.photoreal && r.q.photo) || {}, gl = this.gl, road = this.road;
+    this.frame++;
+    if (r.pipe) {                                                // the post pipeline needs the car's rigid motion (TAA, motion blur) and where to focus
+      if (this.model) { this.model.root.updateMatrixWorld(true); r.pipe.setCar(this.model.root.matrixWorld, this.model.dims); } else r.pipe.setCar(null);
+      if (view) r.pipe.setView(view);
+    }
+    // the first frame of a level belongs to the main view: it renders the shadow maps the reflection passes reuse
+    // (materials first drawn without them leave their shadow samplers unbound: every later draw is rejected)
+    const sun = this.level.sun;
+    if (gl.shadowMap.enabled && sun && sun.castShadow && !(sun.shadow && sun.shadow.map)) return;
+    const prevRT = gl.getRenderTarget(), prevFace = gl.getActiveCubeFace(), prevMip = gl.getActiveMipmapLevel(), prevAuto = gl.autoClear, prevShadow = gl.shadowMap.autoUpdate;
+    gl.autoClear = true; gl.shadowMap.autoUpdate = false;                     // reuse the main view's shadow map
+    const fog2 = r.pipe && r.pipe.atmos ? r.pipe.atmos.uniforms.uAtFog2.value : null;
+    if (fog2) fog2.w = 0;                                                      // reflections have no haze pass: the materials add the sun in-scatter themselves
+    const planarOn = this.wet && (P.planar || 0) > 0 && road && road.uniforms && road.uniforms.uPlanarOn;
+    if (road && road.uniforms && road.uniforms.uPlanarOn) road.uniforms.uPlanarOn.value = 0;   // the probe must not sample a mirror made for another camera
+    // ---- car probe
+    if ((P.probe | 0) > 0 && this.model && this.mats.length) {
+      const pr = this.ensureProbe(P.probeSize || 256), root = this.model.root;
+      pr.cam.position.copy(root.position); pr.cam.position.y += 0.95; pr.cam.updateMatrixWorld(true);
+      this.uProbe.value.set(pr.cam.position.x, pr.cam.position.y, pr.cam.position.z, root.position.y); this.uProbeOn.value = 1;
+      const hidden = [];
+      for (const c of root.children) if (!c.isLight && c.visible) { c.visible = false; hidden.push(c); }
+      const n = this.dirty || !pr.filled ? 6 : Math.min(6, P.probe | 0);
+      for (let i = 0; i < n; i++) {
+        pr.rt.texture.mipmapsAutoUpdate = i === n - 1;                           // one mip rebuild per frame, after the last face
+        gl.setRenderTarget(pr.rt, this.face);
+        gl.render(this.scene, pr.cam.children[this.face]);
+        this.face = (this.face + 1) % 6;
+      }
+      for (const c of hidden) c.visible = true;
+      this.stats.probeFaces = n;
+      gl.properties.get(pr.env).__webglTexture = gl.properties.get(pr.rt.texture).__webglTexture;
+      pr.filled = true;
+      this.bind(pr.env);
+    } else { this.uProbeOn.value = 0; if (this.probe) this.disposeProbe(); }
+    // ---- planar road mirror
+    if (planarOn && camera) {
+      const w = Math.max(64, Math.round(r.pipe.w * P.planar)), h = Math.max(64, Math.round(r.pipe.h * P.planar));
+      const rt = this.ensurePlanar(w, h);
+      // the mirror plane is the road under the car, tilted with it on banked or sloping road
+      if (this.model) { _p.copy(this.model.root.position); this.n.set(0, 1, 0).applyQuaternion(this.model.root.quaternion); if (this.n.y < 0.5) this.n.set(0, 1, 0); }
+      else { _p.copy(camera.position); _p.y -= 1.5; this.n.set(0, 1, 0); }
+      this.planeP = this.planeP || new THREE.Vector3(); this.planeP.copy(_p);
+      if (_view.subVectors(camera.position, _p).dot(this.n) > 0.02) {
+        this.mirror(camera);
+        const mesh = road.surfaceMesh, vis = mesh.visible; mesh.visible = false;         // it samples the target being drawn
+        gl.setRenderTarget(rt); gl.render(this.scene, this.planarCam);
+        mesh.visible = vis;
+        road.uniforms.tPlanar.value = rt.texture; road.uniforms.uPlanarMat.value.copy(this.texMat); road.uniforms.uPlanarOn.value = 1;
+        this.stats.planar = 1;
+      }
+    } else { this.stats.planar = 0; if (this.planar && !planarOn) { this.planar.dispose(); this.planar = null; } }
+    this.dirty = false;
+    gl.setRenderTarget(prevRT, prevFace, prevMip); gl.autoClear = prevAuto; gl.shadowMap.autoUpdate = prevShadow;
+  }
+
+  // mirror `camera` about the plane (this.planeP, this.n) (as three's Reflector: reflected pose + oblique near plane)
+  mirror(camera) {
+    const cam = this.planarCam, _n = this.n;
+    _p.copy(this.planeP);
+    camera.updateMatrixWorld();
+    const camPos = _look.setFromMatrixPosition(camera.matrixWorld).clone();
+    _view.subVectors(_p, camPos).reflect(_n).negate().add(_p);
+    _rot.extractRotation(camera.matrixWorld);
+    _look.set(0, 0, -1).applyMatrix4(_rot).add(camPos);
+    _target.subVectors(_p, _look).reflect(_n).negate().add(_p);
+    cam.position.copy(_view); cam.up.set(0, 1, 0).applyMatrix4(_rot).reflect(_n); cam.lookAt(_target);
+    cam.near = camera.near; cam.far = camera.far; cam.updateMatrixWorld();
+    cam.projectionMatrix.copy(camera.projectionMatrix);
+    cam.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
+    this.texMat.copy(BIAS).multiply(cam.projectionMatrix).multiply(cam.matrixWorldInverse);
+    // oblique near plane = the road plane, so nothing below the surface leaks into the mirror
+    _plane.setFromNormalAndCoplanarPoint(_n, _p).applyMatrix4(cam.matrixWorldInverse);
+    _clip.set(_plane.normal.x, _plane.normal.y, _plane.normal.z, _plane.constant);
+    const pm = cam.projectionMatrix, e = pm.elements;
+    _q.x = (Math.sign(_clip.x) + e[8]) / e[0]; _q.y = (Math.sign(_clip.y) + e[9]) / e[5]; _q.z = -1; _q.w = (1 + e[10]) / e[14];
+    _clip.multiplyScalar(2 / _clip.dot(_q));
+    e[2] = _clip.x; e[6] = _clip.y; e[10] = _clip.z + 1 - 0.003; e[14] = _clip.w;
+    cam.projectionMatrixInverse.copy(pm).invert();
+  }
+
+  dispose() { for (const h of this.halos) { h.removeFromParent(); h.material.dispose(); } this.halos = []; this.release(); this.disposeProbe(); if (this.planar) { this.planar.dispose(); this.planar = null; } }
+}

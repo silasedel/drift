@@ -1,0 +1,28 @@
+{
+ "src": "/Users/silasedel/Downloads/Apps_Games/GTA 6/Southline/Models/Cars/Supercars/Super Car 4 - Rear-Engine Track Coupe/Super Car 4.blend",
+ "L": 4.57,
+ "fwd": "-y",
+ "id": "sturm",
+ "glowUV": 1,
+ "glow": {
+  "lamp": "^Light A Glow",
+  "interior": null
+ },
+ "texFix": {
+  "^Wheel1A 3D Material Color": {
+   "hue": "g",
+   "sat": 0.35,
+   "to": [
+    0.045,
+    0.047,
+    0.052
+   ]
+  }
+ },
+ "roles": [
+  [
+   "\\|Material\\.017$",
+   "paint"
+  ]
+ ]
+}

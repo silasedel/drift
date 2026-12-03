@@ -1,0 +1,25 @@
+{
+  "name": "drift-world",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "vite build",
+    "start": "node server.js",
+    "play": "vite build && node server.js",
+    "preview": "vite preview --host"
+  },
+  "dependencies": {
+    "@fontsource/orbitron": "*",
+    "@fontsource/rajdhani": "*",
+    "qrcode": "^1.5.4",
+    "selfsigned": "^5.5.0",
+    "three": "^0.187.0",
+    "three-mesh-bvh": "^0.10.0",
+    "ws": "^8.23.1"
+  },
+  "devDependencies": {
+    "vite": "^8.4.0"
+  }
+}

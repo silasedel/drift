@@ -1,0 +1,11 @@
+{
+ "src": "/Users/silasedel/Downloads/Apps_Games/GTA 6/Southline/Models/Cars/Coupes/Coupe 2 - American V8 Muscle/Coupe 2.blend",
+ "L": 4.81,
+ "fwd": "-y",
+ "id": "brawler",
+ "glowUV": 1,
+ "glow": {
+  "lamp": "^Light A Glow",
+  "interior": null
+ }
+}

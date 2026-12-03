@@ -1,0 +1,11 @@
+{
+ "src": "/Users/silasedel/Downloads/Apps_Games/GTA 6/Southline/Models/Cars/Sedans/Sedan 9 - Korean Sport Sedan/Sedan 9.blend",
+ "L": 4.68,
+ "fwd": "-y",
+ "id": "kite",
+ "glowUV": 1,
+ "glow": {
+  "lamp": "^Light A Glow",
+  "interior": null
+ }
+}

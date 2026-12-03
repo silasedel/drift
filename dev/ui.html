@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>ui harness</title>
+<style>
+  /* fake world behind the UI: a canyon-ish backdrop with a bright sky band and dark walls */
+  #bg { position: fixed; inset: 0; overflow: hidden; background: linear-gradient(180deg, #27407e 0%, #6d6aa6 26%, #e79a86 46%, #ffd2a6 56%, #6d5a55 57%, #2e3a36 72%, #14201f 100%); }
+  #bg::before, #bg::after { content: ''; position: absolute; inset: 0; }
+  #bg::before { background: linear-gradient(180deg, #6b4d58, #3a2a35 60%, #1b1620); clip-path: polygon(0 18%, 9% 12%, 17% 24%, 24% 40%, 30% 52%, 36% 60%, 40% 100%, 0 100%, 0 18%, 100% 10%, 100% 100%, 62% 100%, 65% 62%, 71% 50%, 78% 36%, 86% 22%, 93% 16%, 100% 10%); }
+  #bg::after { background: linear-gradient(180deg, rgba(20,14,22,0.0), #0a0b10 85%), linear-gradient(180deg, #2a1d28, #0d0c12); clip-path: polygon(0 0, 5% 6%, 10% 30%, 15% 55%, 22% 78%, 27% 100%, 0 100%, 0 0, 100% 0, 100% 100%, 76% 100%, 80% 74%, 87% 50%, 92% 24%, 96% 6%, 100% 0); }
+  #bg .sun { position: absolute; left: 50%; top: 52%; width: 44vmin; height: 44vmin; transform: translate(-50%, -50%); background: radial-gradient(circle, #fff6dc 0%, rgba(255,214,160,0.7) 22%, transparent 64%); }
+  #bg .river { position: absolute; left: 36%; right: 34%; top: 57%; bottom: 0; background: linear-gradient(180deg, #ffd9b0, #5f9aa0 30%, #16404a); clip-path: polygon(44% 0, 56% 0, 100% 100%, 0 100%); opacity: 0.85; }
+  #bg.sky { background: linear-gradient(180deg, #8fc4f5 0%, #d6ecff 40%, #ffffff 58%, #b7c7d6 59%, #7d8fa0 100%); }
+  #bg.sky::before { background: linear-gradient(180deg, #dfe8f0, #aab8c6); }
+  #bg.sky::after { background: linear-gradient(180deg, #c9d6e2, #8697a8); }
+  #bg.sky .sun { background: radial-gradient(circle, #ffffff 0%, rgba(255,255,255,0.8) 30%, transparent 66%); }
+  #bg.sky .river { background: linear-gradient(180deg, #ffffff, #bfe0f2 40%, #7fb2cf); }
+  #bg.dark { background: linear-gradient(180deg, #02040c 0%, #071226 50%, #0b1c2e 58%, #04070c 59%, #010204 100%); }
+  #bg.dark::before { background: #050a14; } #bg.dark::after { background: #010306; }
+  #bg.dark .sun { opacity: 0.15; } #bg.dark .river { opacity: 0.2; }
+  #bg .jet { position: absolute; left: 50%; top: 61%; width: 150px; height: 50px; transform: translate(-50%, -50%) rotate(-8deg); background: #1a1f26; clip-path: polygon(50% 0, 58% 40%, 100% 78%, 100% 92%, 60% 80%, 56% 100%, 44% 100%, 40% 80%, 0 92%, 0 78%, 42% 40%); box-shadow: 0 0 0 2px #000; }
+  #bg.menu .jet { display: none; }
+  html.ui-static *, html.ui-static *::before, html.ui-static *::after { animation: none !important; transition: none !important; }
+</style>
+</head>
+<body>
+  <div id="bg"><div class="sun"></div><div class="river"></div><div class="jet"></div></div>
+  <div id="ui"></div>
+  <script type="module" src="./ui.js"></script>
+</body>
+</html>

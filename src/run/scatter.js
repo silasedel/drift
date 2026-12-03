@@ -1,0 +1,284 @@
+// Streams instanced vegetation and rocks along the track. Placement is precomputed per 128 m chunk
+// from the baked terrain (height, slope, forest/wet masks); each frame-window copies the chunks around
+// the player into a handful of InstancedMeshes (near chunks → LOD0, far chunks → LOD1).
+//
+// [nat] Foliage effects, opt-in per material through key(..., { fx }) / addRock(..., { fx }):
+//   fx.wind  [amp m, refHeight m, flutter m]  vertex sway growing with height (grass, leaves, whole trees)
+//   fx.transl  0..1                           back-lit leaves / grass toward the sun (terrain-shadowed)
+//   fx.snow  0..1                             snow on up-facing surfaces (world normal)
+//   fx.fade  [in0, in1, out0, out1] metres    per-instance camera-distance cross-fade: a mesh key fading out and an
+//                                             impostor key fading in over the same distances make a pop-free LOD; instances
+//                                             outside the band are clipped in the vertex shader (no fill cost)
+// Keys also take `back` (metres kept behind the player, default 240) and `dist` [min, max] metres: a real camera-distance
+// filter per instance, refreshed every few metres of travel. Chunks are indexed along the track, so on hairpins the other
+// leg of the road is "far" by index but close by eye: dist-keys take a wide index window and keep only what is truly near
+// (or, for impostors, truly far).
+import * as THREE from 'three';
+import { RNG, clamp } from '../core/noise.js';
+import { floraSpecies, floraUniforms, FLORA_VARIANTS } from './kit/flora.js';
+import { atmosInject, chainCompile } from './atmos.js';
+
+const CHUNK = 128;
+const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _n = new THREE.Vector3(), _c = new THREE.Color();
+const UP = new THREE.Vector3(0, 1, 0);
+
+// [nat] shared foliage uniforms (time for wind); per-material fade bands live in material.userData.natFade
+export const NAT = { uNatTime: { value: 0 } };
+const f1 = (v) => Number(v).toFixed(4);
+function natInject(sh, fx, mat) {
+  if (sh.vertexShader.includes('uNatTime')) return;
+  sh.uniforms.uNatTime = NAT.uNatTime;
+  const fade = !!fx.fade, wind = fx.wind;
+  if (fade) sh.uniforms.uNatFade = { value: mat.userData.natFade };
+  let vs = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uNatTime;' + (fade ? '\nuniform vec4 uNatFade; varying float vNatFade;' : ''));
+  let body = `#include <begin_vertex>
+  #ifdef USE_INSTANCING
+    vec3 natO = instanceMatrix[3].xyz;
+  #else
+    vec3 natO = modelMatrix[3].xyz;
+  #endif\n`;
+  if (wind) body += `  { float natH = max(transformed.y, 0.0) / ${f1(wind[1])}; float natPh = natO.x * 0.21 + natO.z * 0.17;
+    float natG = sin(uNatTime * 1.15 + natPh) * 0.55 + sin(uNatTime * 2.7 + natPh * 1.9) * 0.3 + 0.35;
+    float natF = sin(uNatTime * 5.3 + dot(transformed, vec3(1.7, 2.3, 1.1)) + natPh) * ${f1(wind[2] || 0)};
+    transformed.xz += vec2(0.82, 0.48) * (natG * ${f1(wind[0])} * min(natH * natH, 2.5)) + vec2(natF, natF * 0.7) * min(natH, 1.0); }\n`;
+  if (fade) body += `  { float natD = distance(cameraPosition.xz, natO.xz); vNatFade = smoothstep(uNatFade.x, uNatFade.y, natD) * (1.0 - smoothstep(uNatFade.z, uNatFade.w, natD)); }\n`;
+  vs = vs.replace('#include <begin_vertex>', body);
+  if (fade) vs = vs.replace('#include <project_vertex>', '#include <project_vertex>\n  if (vNatFade < 0.004) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);');
+  sh.vertexShader = vs;
+  let fs = sh.fragmentShader;
+  if (fade) {
+    fs = fs.replace('#include <common>', '#include <common>\nvarying float vNatFade;')
+      .replace('#include <alphatest_fragment>', `
+      #ifdef ALPHA_TO_COVERAGE
+        #include <alphatest_fragment>
+        diffuseColor.a *= vNatFade;
+      #else
+        if (vNatFade < 0.996 && vNatFade < fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard;
+        #include <alphatest_fragment>
+      #endif`);
+  }
+  if (fx.snow) fs = fs.replace('#include <lights_physical_fragment>', `{ vec3 natWN = inverseTransformDirection(normal, viewMatrix);
+      float natSn = smoothstep(0.08, 0.5, natWN.y) * ${f1(fx.snow)};
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.84, 0.88, 0.95), natSn); }
+    #include <lights_physical_fragment>`);
+  if (fx.transl) fs = fs.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+    #if NUM_DIR_LIGHTS > 0
+    { vec3 natV = normalize(vAtW - cameraPosition);
+      float natBack = pow(max(dot(natV, uAtSunDir), 0.0), 3.0);
+      float natThru = max(dot(-inverseTransformDirection(normal, viewMatrix), uAtSunDir), 0.0);
+      reflectedLight.directDiffuse += material.diffuseColor * directionalLights[0].color * (atVis * ${f1(fx.transl)} * RECIPROCAL_PI * (0.45 * natThru + 0.75 * natBack)); }
+    #endif`);
+  sh.fragmentShader = fs;
+}
+
+function pick(list, r) { let t = 0; for (const [, w] of list) t += w; let x = r * t; for (const [n, w] of list) { x -= w; if (x <= 0) return n; } return list[0][0]; }
+
+export class Scatter {
+  constructor(level, Q) {
+    this.level = level; this.Q = Q;
+    const tr = level.track;
+    this.nChunks = Math.ceil(tr.length / CHUNK);
+    this.keys = new Map();          // key → { lods:[{geometry}], material, chunks:[{mat,col,n}], cast, range, mesh0, mesh1 }
+    this.group = new THREE.Group();
+    this.treeGrid = new Map(); this.cell = 32;
+    this.lastChunk = -999;
+    level.root.add(this.group);
+  }
+
+  // registers an instancing key. geo: {lods:[{geometry}], material}
+  key(id, src, { range, lodDist = 380, cast = true, back = 240, fx = null, dist = null, maxInst = 0 } = {}) {
+    let k = this.keys.get(id);
+    if (!k) {
+      const mat = src.material;
+      if (!mat.userData.atmosChained) {
+        const isFlora = (mat.name || '').startsWith('flora:');
+        if (fx && fx.fade) mat.userData.natFade = new THREE.Vector4(...fx.fade);
+        chainCompile(mat, (sh) => { atmosInject(sh); if (isFlora) sh.fragmentShader = sh.fragmentShader.replace('float atVis = atSunVis(vAtW);', 'float atVis = atSunVis(vAtW); floraShade *= atVis;'); if (fx) natInject(sh, fx, mat); }, (isFlora ? 'atmosF' : 'atmos') + (fx ? '|nat' + JSON.stringify([fx.wind || 0, fx.transl || 0, fx.snow || 0, !!fx.fade]) : ''));
+        mat.userData.atmosChained = true;
+      }
+      k = { id, lods: src.lods, material: mat, chunks: Array.from({ length: this.nChunks }, () => ({ list: [], n: 0 })), cast, range, lodDist, back, dist, maxInst };
+      this.keys.set(id, k);
+    }
+    return k;
+  }
+  add(k, chunk, x, y, z, yaw, scale, color, normal = null, align = 0, sy = 1, rot = null) {
+    _q.setFromAxisAngle(UP, yaw);
+    if (rot) _q.multiply(rot);                                       // [nat] extra local rotation (fallen logs, leaning trunks)
+    if (normal && align > 0) { _q2.setFromUnitVectors(UP, _n.copy(UP).lerp(normal, align).normalize()); _q.premultiply(_q2); }
+    _m.compose(_p.set(x, y, z), _q, _s.set(scale, scale * sy, scale));
+    const L = k.chunks[chunk].list;
+    for (let i = 0; i < 16; i++) L.push(_m.elements[i]);
+    L.push(color.r, color.g, color.b);
+    k.chunks[chunk].n++;
+  }
+
+  // ---- vegetation
+  buildFlora(F) {
+    const { track: tr, terrain } = this.level, Q = this.Q;
+    const dens = (F.density ?? 1) * Q.scatter;
+    const rng = new RNG(977);
+    const tints = (F.tints || [0xffffff]).map((c) => new THREE.Color(c));
+    const species = new Map();
+    const sp = (name) => {
+      if (!species.has(name)) {
+        const nv = FLORA_VARIANTS[name] || 1, vs = [];
+        for (let v = 0; v < Math.min(nv, 3); v++) vs.push(floraSpecies(name, { seed: 11 + v * 7, variant: v }));
+        species.set(name, vs);
+      }
+      return species.get(name);
+    };
+    const tintFor = (r1, r2, amount = 1) => {
+      const a = tints[Math.floor(r1 * tints.length) % tints.length];
+      const v = 0.82 + r2 * 0.36;
+      return _c.setRGB(1, 1, 1).lerp(a, amount).multiplyScalar(v);
+    };
+    const place = (name, chunk, x, z, r, { range, cast = true, smin = 0.75, smax = 1.35, tint = 1, lodDist = 380, collide = false, sink = 0.25 }) => {
+      const vs = sp(name), vi = Math.floor(r.next() * vs.length), S = vs[vi];
+      const y = terrain.height(x, z);
+      terrain.normal(x, z, _n, 6);
+      const slope = 1 - _n.y;
+      if (S.slope && (slope < S.slope[0] || slope > S.slope[1])) return false;
+      const k = this.key(name + ':' + vi, S, { range, cast, lodDist });
+      const sc = smin + (smax - smin) * r.next();
+      const col = S.tintable ? tintFor(r.next(), r.next(), 1) : _c.setScalar(0.86 + r.next() * 0.26);
+      this.add(k, chunk, x, y - sink * sc, z, r.next() * Math.PI * 2, sc, col, _n.clone(), S.align ?? 0, 0.9 + r.next() * 0.25);
+      if (collide && S.collide && S.collide !== 'none') {
+        const ck = Math.floor(x / this.cell) + ',' + Math.floor(z / this.cell);
+        let arr = this.treeGrid.get(ck); if (!arr) this.treeGrid.set(ck, arr = []);
+        arr.push({ x, z, y, h: S.height * sc, r: S.radius * sc, tr: (S.trunkRadius || 0.4) * sc, solid: S.collide === 'solid' });
+      }
+      return true;
+    };
+    const treeRange = Q.treeDist, underRange = Math.min(560, Q.treeDist * 0.4), grassRange = Math.min(400, Q.treeDist * 0.28);
+    for (let c = 0; c < this.nChunks; c++) {
+      const r = new RNG(c * 7919 + 13);
+      const s0 = c * CHUNK, sm = s0 + CHUNK / 2;
+      const w = tr.val('w', sm), run = tr.val('run', sm), rv = tr.val('river', sm), rT = tr.val('riverT', sm);
+      const T = Math.min(w + run * 1.2, 640);
+      const fwdCol = (spacing, T2, fn) => {
+        for (let ds = spacing * 0.5; ds < CHUNK; ds += spacing) for (let t = -T2; t <= T2; t += spacing) {
+          const s = s0 + ds + (r.next() - 0.5) * spacing, tt = t + (r.next() - 0.5) * spacing;
+          const h = tr.heading(s), x = tr.x(s) - Math.cos(h) * tt, z = tr.z(s) + Math.sin(h) * tt;
+          fn(x, z, tt);
+        }
+      };
+      // trees
+      if (F.trees && F.trees.length) fwdCol(12.5, T, (x, z, t) => {
+        const f = terrain.mask(x, z, 1);
+        const lone = terrain.mask(x, z, 0) < 0.04 ? 0.035 : 0.012;
+        if (r.next() > Math.max(f * 0.92, lone) * dens) return;
+        const list = F.snowTrees && terrain.height(x, z) > F.snowAbove + (r.next() - 0.5) * 120 ? F.snowTrees : F.trees;
+        place(pick(list, r.next()), c, x, z, r, { range: treeRange, tint: F.tintAmt ?? 1, collide: Math.abs(t) < w + 70, smin: 0.8, smax: 1.45 });
+      });
+      // understory
+      if (F.under && F.under.length) fwdCol(8, Math.min(w + 90, T), (x, z) => {
+        const f = terrain.mask(x, z, 1), wet = terrain.mask(x, z, 2);
+        if (wet > 0.75 || r.next() > (0.16 + f * 0.5) * dens) return;
+        place(pick(F.under, r.next()), c, x, z, r, { range: underRange, cast: false, tint: F.underTint ?? 0.6, lodDist: 260, smin: 0.7, smax: 1.3, sink: 0.1 });
+      });
+      // grass tufts on the valley floor
+      if (F.grass) fwdCol(5.2, Math.min(w + 25, 190), (x, z) => {
+        const wet = terrain.mask(x, z, 2);
+        if (wet > 0.85 || r.next() > 0.62 * Math.min(1.3, dens)) return;
+        place(F.grass, c, x, z, r, { range: grassRange, cast: false, tint: F.grassTint ?? 0.5, lodDist: 1e9, smin: F.grassScale ? F.grassScale[0] : 1.5, smax: F.grassScale ? F.grassScale[1] : 3.2, sink: 0.05 });
+      });
+      // reeds / shore plants along the river
+      if (F.shore && rv > 0.5) for (let ds = 2; ds < CHUNK; ds += 4) for (const side of [-1, 1]) {
+        if (r.next() > (F.shoreRate ?? 0.55) * dens) continue;
+        const s = s0 + ds, tt = tr.val('riverT', s) + side * tr.val('river', s) * (0.92 + r.next() * 0.3) + (r.next() - 0.5) * 3;
+        const h = tr.heading(s), x = tr.x(s) - Math.cos(h) * tt, z = tr.z(s) + Math.sin(h) * tt;
+        place(F.shore, c, x, z, r, { range: underRange, cast: false, tint: 0.3, lodDist: 1e9, smin: 0.9, smax: 1.6, sink: 0.1 });
+      }
+    }
+  }
+
+  // ---- generic instanced pieces (boulders, outcrops): src = { lods:[{geometry}], material }
+  addRock(id, src, chunkOfS, x, y, z, yaw, scale, color, normal, align, opts = {}) {
+    const k = this.key(id, src, { range: opts.range || this.Q.treeDist, cast: opts.cast ?? true, lodDist: opts.lodDist || 1e9, back: opts.back ?? 240, fx: opts.fx || null, dist: opts.dist || null, maxInst: opts.maxInst || 0 });
+    this.add(k, clamp(Math.floor(chunkOfS / CHUNK), 0, this.nChunks - 1), x, y, z, yaw, scale, color, normal, align, opts.sy || 1, opts.rot || null);
+  }
+
+  finalize() {
+    for (const k of this.keys.values()) {
+      for (const ch of k.chunks) { ch.data = new Float32Array(ch.list); ch.list = null; }
+      const span = Math.min(this.nChunks, Math.ceil((k.range + (k.back ?? 240) + 20) / CHUNK) + 1);
+      if (k.dist) this.hasDist = true;
+      let cap = 0;
+      for (let c = 0; c < this.nChunks; c++) { let sum = 0; for (let j = c; j < Math.min(this.nChunks, c + span); j++) sum += k.chunks[j].n; if (sum > cap) cap = sum; }
+      if (cap === 0) continue;
+      if (k.dist && k.maxInst) cap = Math.min(cap, k.maxInst);      // dist-keys only ever show what is inside their disc
+      const mk = (geo, cast) => {
+        const m = new THREE.InstancedMesh(geo, k.material, cap);
+        m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3);
+        m.count = 0; m.frustumCulled = false; m.castShadow = cast; m.receiveShadow = true;
+        this.group.add(m); return m;
+      };
+      const two = k.lods.length > 1 && k.lodDist < 1e8;
+      k.mesh0 = mk(k.lods[0].geometry, k.cast);
+      k.mesh1 = two ? mk(k.lods[k.lods.length - 1].geometry, false) : null;
+    }
+    this.level.updaters.push((dt, t) => { floraUniforms.uTime.value = t; NAT.uNatTime.value = t; this.update(this.level.focusS || 0); });
+    this.level.trees = this;
+    this.update(this.level.track.s0, true);
+  }
+
+  update(s, force) {
+    const c = Math.floor(s / CHUNK), chunkChanged = c !== this.lastChunk || !!force;
+    const moved = force || Math.abs(s - (this.lastS ?? -1e9)) > 8;
+    if (!chunkChanged && !(moved && this.hasDist)) return;
+    this.lastChunk = c; if (moved) this.lastS = s;
+    const tr = this.level.track, fx = tr.x(s), fz = tr.z(s);
+    for (const k of this.keys.values()) {
+      if (!k.mesh0) continue;
+      if (!k.dist && !chunkChanged) continue;
+      const c0 = Math.max(0, Math.floor((s - (k.back ?? 240)) / CHUNK)), c1 = Math.min(this.nChunks - 1, Math.floor((s + k.range) / CHUNK));
+      const nearC = k.mesh1 ? Math.floor((s + k.lodDist) / CHUNK) : 1e9;
+      const d0 = k.dist ? k.dist[0] * k.dist[0] : 0, d1 = k.dist ? k.dist[1] * k.dist[1] : 0, cap = k.mesh0.instanceMatrix.count;
+      let n0 = 0, n1 = 0;
+      const put = (mesh, at, ch) => {
+        const M = mesh.instanceMatrix.array, C = mesh.instanceColor.array, D = ch.data;
+        let w = at;
+        for (let i = 0; i < ch.n; i++) {
+          const o = i * 19;
+          if (k.dist) { const dx = D[o + 12] - fx, dz = D[o + 14] - fz, dd = dx * dx + dz * dz; if (dd < d0 || dd > d1 || w >= cap) continue; }
+          for (let j = 0; j < 16; j++) M[w * 16 + j] = D[o + j];
+          C[w * 3] = D[o + 16]; C[w * 3 + 1] = D[o + 17]; C[w * 3 + 2] = D[o + 18]; w++;
+        }
+        return w - at;
+      };
+      for (let j = c0; j <= c1; j++) {
+        const ch = k.chunks[j]; if (!ch.n) continue;
+        if (j <= nearC) n0 += put(k.mesh0, n0, ch); else n1 += put(k.mesh1, n1, ch);
+      }
+      k.mesh0.count = n0; k.mesh0.instanceMatrix.needsUpdate = true; k.mesh0.instanceColor.needsUpdate = true;
+      if (k.mesh1) { k.mesh1.count = n1; k.mesh1.instanceMatrix.needsUpdate = true; k.mesh1.instanceColor.needsUpdate = true; }
+    }
+  }
+
+  // [nat] what is in the streaming window right now: { instances, tris, draws, top: [[id, instances, tris] ...] }
+  stats() {
+    let inst = 0, tris = 0, draws = 0; const rows = [];
+    for (const k of this.keys.values()) for (const m of [k.mesh0, k.mesh1]) {
+      if (!m || !m.count) continue;
+      const g = m.geometry, t = (g.index ? g.index.count : g.attributes.position.count) / 3 * m.count;
+      inst += m.count; tris += t; draws++; rows.push([k.id, m.count, Math.round(t)]);
+    }
+    rows.sort((a, b) => b[2] - a[2]);
+    return { instances: inst, tris: Math.round(tris), draws, top: rows.slice(0, 12) };
+  }
+
+  // tree collision: returns null | { solid, nx, nz }
+  hit(p, pad) {
+    const cx = Math.floor(p.x / this.cell), cz = Math.floor(p.z / this.cell);
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
+      const arr = this.treeGrid.get((cx + i) + ',' + (cz + j)); if (!arr) continue;
+      for (const t of arr) {
+        const dy = p.y - t.y; if (dy < 0 || dy > t.h + 1) continue;
+        const dx = p.x - t.x, dz = p.z - t.z, d = Math.hypot(dx, dz);
+        if (t.solid && d < t.tr + pad * 0.5 && dy < t.h * 0.9) return { solid: true, nx: dx / (d || 1), nz: dz / (d || 1) };
+        if (dy > t.h * 0.28 && d < t.r * 0.8 + pad * 0.25) return { solid: false, nx: dx / (d || 1), nz: dz / (d || 1) };
+      }
+    }
+    return null;
+  }
+}

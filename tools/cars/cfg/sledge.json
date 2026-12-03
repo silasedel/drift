@@ -1,0 +1,80 @@
+{
+ "src": "/Users/silasedel/Downloads/Apps_Games/GTA 6/Southline/Models/Cars/Coupes/Coupe 4 - 1970 American Muscle Coupe/FINAL_MODEL_SS.fbx",
+ "L": 5.03,
+ "fwd": "-y",
+ "texdir": "/Users/silasedel/Downloads/Apps_Games/GTA 6/Southline/Models/Cars/Coupes/Coupe 4 - 1970 American Muscle Coupe",
+ "id": "sledge",
+ "hubObj": "caliper|rotor",
+ "wheelObj": "wheel|rim|tire|tyre",
+ "glow": {
+  "lamp": null,
+  "interior": null
+ },
+ "roles": [
+  [
+   "emble",
+   "drop"
+  ],
+  [
+   "\\|CarPaint$",
+   "paint"
+  ],
+  [
+   "rotor.*\\|Ext_Metal",
+   "disc"
+  ],
+  [
+   "caliper.*\\|Ext_Metal",
+   "caliper"
+  ],
+  [
+   "(_matt|_mat_|matte).*\\|Ext_Metal",
+   "textured"
+  ],
+  [
+   "\\|Ext_Metal$",
+   "chrome"
+  ],
+  [
+   "\\|EXT$|\\|EXT_Plsatic$|\\|rubber$",
+   "plastic"
+  ],
+  [
+   "\\|window$",
+   "glass"
+  ],
+  [
+   "\\|int_glass$",
+   "lens"
+  ],
+  [
+   "\\|Ligth_glass$|\\|light$",
+   "lamp"
+  ],
+  [
+   "\\|(INT_|Int_|int_|INt_)",
+   "interior"
+  ],
+  [
+   "\\|under$",
+   "under"
+  ],
+  [
+   "\\|rim$",
+   "rim"
+  ],
+  [
+   "\\|mirror$",
+   "mirror"
+  ],
+  [
+   "Wheel5A",
+   "tire"
+  ]
+ ],
+ "tex": {
+  "^paint:CarPaint": {
+   "base": "^nodamage_Lod0"
+  }
+ }
+}
