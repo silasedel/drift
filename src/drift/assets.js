@@ -362,6 +362,16 @@ PROPS.push(
   { name: 'rr_sage', size: [0.78, 1.0, 0.91], tris: 2684, tags: ['redrock', 'plant'], alpha: 'test', kb: 190, credit: 'wild_rooibos_bush (LOD d) - Poly Haven (CC0)' },
   { name: 'rr_sage_lo', size: [0.91, 1.0, 0.54], tris: 1193, tags: ['redrock', 'plant'], alpha: 'test', kb: 119, credit: 'wild_rooibos_bush (LOD e) - Poly Haven (CC0)' },
 );
+// [imp]-BEGIN the December downloads (tools/env/scripts/build_import_props.py, written by register_import_props.py)
+PROPS.push(
+  {"name": "jp_speed40", "size": [0.55, 2.57, 0.15], "tris": 1498, "tags": ["sakura", "sign"], "kb": 155, "credit": "japanese-road-signs-28-road-signs-and-more (user download, licensed by the user)", "note": "Japanese regulatory sign 323 (max speed 40) on its 2.5 m pole; face toward +Z, origin at the pole base"},
+  {"name": "jp_speed50", "size": [0.55, 2.57, 0.15], "tris": 1494, "tags": ["sakura", "sign"], "kb": 150, "credit": "japanese-road-signs-28-road-signs-and-more (user download, licensed by the user)", "note": "max speed 50; face +Z, origin pole base"},
+  {"name": "jp_speed60", "size": [0.55, 2.57, 0.15], "tris": 1502, "tags": ["sakura", "sign"], "kb": 150, "credit": "japanese-road-signs-28-road-signs-and-more (user download, licensed by the user)", "note": "max speed 60; face +Z, origin pole base"},
+  {"name": "jp_noentry", "size": [0.55, 2.57, 0.15], "tris": 1494, "tags": ["sakura", "sign"], "kb": 429, "credit": "japanese-road-signs-28-road-signs-and-more (user download, licensed by the user)", "note": "no entry (303); face +Z, origin pole base"},
+  {"name": "jp_stop", "size": [0.51, 2.5, 0.14], "tris": 1246, "tags": ["sakura", "sign"], "kb": 144, "credit": "japanese-road-signs-28-road-signs-and-more (user download, licensed by the user)", "note": "tomare / STOP inverted triangle (330-A); face +Z, origin pole base"},
+  {"name": "jp_slow", "size": [0.51, 2.5, 0.14], "tris": 1244, "tags": ["sakura", "sign"], "kb": 146, "credit": "japanese-road-signs-28-road-signs-and-more (user download, licensed by the user)", "note": "jokou / SLOW inverted triangle (329-A); face +Z, origin pole base"},
+);
+// [imp]-END
 const propIndex = new Map(PROPS.map((p) => [p.name, p]));
 
 /** → [{ name, size:[x,y,z] (m), tris, tags, kb, credit, and when relevant: lod (name of the cheap far version),

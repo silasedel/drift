@@ -3150,6 +3150,102 @@
    "kb": 2892,
    "note": "the front (harbor sign, windows, benches) is the model -X side",
    "credit": "harbor-breakfast-building.zip (user download, licensed by the user)"
+  },
+  {
+   "name": "jp_speed40",
+   "size": [
+    0.55,
+    2.57,
+    0.15
+   ],
+   "tris": 1498,
+   "tags": [
+    "sakura",
+    "sign"
+   ],
+   "kb": 155,
+   "credit": "japanese-road-signs-28-road-signs-and-more (user download, licensed by the user)",
+   "note": "Japanese regulatory sign 323 (max speed 40) on its 2.5 m pole; face toward +Z, origin at the pole base"
+  },
+  {
+   "name": "jp_speed50",
+   "size": [
+    0.55,
+    2.57,
+    0.15
+   ],
+   "tris": 1494,
+   "tags": [
+    "sakura",
+    "sign"
+   ],
+   "kb": 150,
+   "credit": "japanese-road-signs-28-road-signs-and-more (user download, licensed by the user)",
+   "note": "max speed 50; face +Z, origin pole base"
+  },
+  {
+   "name": "jp_speed60",
+   "size": [
+    0.55,
+    2.57,
+    0.15
+   ],
+   "tris": 1502,
+   "tags": [
+    "sakura",
+    "sign"
+   ],
+   "kb": 150,
+   "credit": "japanese-road-signs-28-road-signs-and-more (user download, licensed by the user)",
+   "note": "max speed 60; face +Z, origin pole base"
+  },
+  {
+   "name": "jp_noentry",
+   "size": [
+    0.55,
+    2.57,
+    0.15
+   ],
+   "tris": 1494,
+   "tags": [
+    "sakura",
+    "sign"
+   ],
+   "kb": 429,
+   "credit": "japanese-road-signs-28-road-signs-and-more (user download, licensed by the user)",
+   "note": "no entry (303); face +Z, origin pole base"
+  },
+  {
+   "name": "jp_stop",
+   "size": [
+    0.51,
+    2.5,
+    0.14
+   ],
+   "tris": 1246,
+   "tags": [
+    "sakura",
+    "sign"
+   ],
+   "kb": 144,
+   "credit": "japanese-road-signs-28-road-signs-and-more (user download, licensed by the user)",
+   "note": "tomare / STOP inverted triangle (330-A); face +Z, origin pole base"
+  },
+  {
+   "name": "jp_slow",
+   "size": [
+    0.51,
+    2.5,
+    0.14
+   ],
+   "tris": 1244,
+   "tags": [
+    "sakura",
+    "sign"
+   ],
+   "kb": 146,
+   "credit": "japanese-road-signs-28-road-signs-and-more (user download, licensed by the user)",
+   "note": "jokou / SLOW inverted triangle (329-A); face +Z, origin pole base"
   }
  ],
  "credits": [
