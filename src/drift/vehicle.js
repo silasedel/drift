@@ -289,7 +289,7 @@ export class Vehicle {
       const c = front ? cd : 1, s = front ? sd : 0;
       const vxw = uw * c - vw * s, vyw = uw * s + vw * c;          // in the wheel's own frame
       // [lead] grip rises a little with speed (≈ downforce on a performance car): +12% from 60 to 150 km/h, so fast corners are not a hard wall
-      const mu = (front ? S.muF : S.muR) * this.wheelGrip[i] * (1 - S.loadSens * (Fz[i] / (m * G * 0.25) - 1)) * (1 + (front ? (S.frontAero ?? 0.28) : 0.34) * clamp((speed - 11) / 25, 0, 1) * clamp(1 - (S.clA || 0), 0, 1));   /* cars with real downforce (clA) already have it */   // [lead] the fronts gain more than the rears at speed: the nose follows the turn
+      const mu = (front ? S.muF : S.muR) * this.wheelGrip[i] * (1 - S.loadSens * (Fz[i] / (m * G * 0.25) - 1)) * (1 + (front ? (S.frontAero ?? 0.28) : 0.34) * clamp((speed - 11) / 25, 0, 1) * clamp(1 - (S.clA || 0), 0, 1)) * (front ? 1 + (S.lowFront ?? 0) * clamp((22 - speed) / 14, 0, 1) : 1);   // [lead] lowFront: extra front bite at city speed only (a tail-heavy car that would otherwise plow), gone by ~80 km/h   /* cars with real downforce (clA) already have it */   // [lead] the fronts gain more than the rears at speed: the nose follows the turn
       const cap = Math.max(0, mu * Fz[i]);
       const den = Math.max(Math.abs(vxw), 2.2);
       rollF += (SURF_DRAG[this.surf[i]] ?? 0.014) * Fz[i];

@@ -21,7 +21,7 @@ export const TUNE = {
   // modern muscle: torque everywhere, long wheelbase feel, heavy nose
   brawler: { muF: 1.05, muR: 1.14, slipPeakA: 0.15, steerLock: 0.86, yawInertia: 1.06, cdA: 0.74, clA: 0.18, torqueLow: 0.74, driftLimit: 0.68 },
   // rear engine, big wing, track tires: huge grip and traction, a sharp peak, and a tail that keeps swinging once it goes
-  sturm: { assistDamp: 0.24, muF: 1.2, muR: 1.55, slipPeakA: 0.12, slideR: 0.8, tireFall: 1.5, brakeBias: 0.54, engBrakeK: 2.4, steerLock: 0.8, steerRate: 6.5, loadRate: 18, yawInertia: 1.08, cdA: 0.78, clA: 1.3, aeroBal: 0.22, cgH: 0.44, driftLimit: 0.6 },
+  sturm: { lowFront: 0.35, assistDamp: 0.24, muF: 1.2, muR: 1.55, slipPeakA: 0.12, slideR: 0.8, tireFall: 1.5, brakeBias: 0.54, engBrakeK: 2.4, steerLock: 0.8, steerRate: 6.5, loadRate: 18, yawInertia: 1.08, cdA: 0.78, clA: 1.3, aeroBal: 0.22, cgH: 0.44, driftLimit: 0.6 },
   // 1980s twin-turbo: light, quick to rotate, nothing below the boost threshold and then all of it
   veloce: { muF: 1.08, muR: 1.17, slipPeakA: 0.135, steerLock: 0.82, steerRate: 6, spool: 1.5, boostLow: 0.4, boostAt: 0.4, boostBand: 0.18, boostExp: 1.7, cdA: 0.62, clA: 0.5, cgH: 0.4, yawInertia: 0.9, driftLimit: 0.6 },
   // modern V12 flagship: wide, heavy, sticky, and the power keeps building all the way to 8700
@@ -52,7 +52,7 @@ export function buildSpec(car) {
   // down to match, so once the rear is loose a drift carries the same force as before: grip driving gets better,
   // drifting does not get harder, and breaking traction is a clearer step (easier to commit to a slide)
   const gk = S.gripK ?? 1.7; S.muF *= gk; S.muR *= gk; S.tireSlide = S.tireSlide ?? 0.87;   // [lead] sliding keeps ~87% of peak grip, as real tires do: steerable slides, no runaway rotation after a handbrake pull
-  S.steerLock = Math.min(1.02, S.steerLock * 1.14);                   // more lock at parking-lot speed (tighter turning circle)
+  S.steerLock = Math.min(0.72, S.steerLock * 1.14);   // [lead] about 41 deg at the wheels, like a real car: more is past what the fronts can use and only plows                   // more lock at parking-lot speed (tighter turning circle)
   // [lead] traction control strength by kind: supercars, hypercars and track cars hold the road; drift builds get a lighter touch
   if (S.tcBase === undefined) S.tcBase = /^(super|hyper|sports)$/.test(String(car.class || '')) ? 1 : 0.6;
   if (S.tcBase >= 1 && S.tcSteer === undefined) S.tcSteer = 0;
