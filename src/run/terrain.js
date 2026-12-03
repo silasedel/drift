@@ -117,7 +117,64 @@ const VALLEY = /* glsl */`
   }
 `;
 
-const HEIGHT_FN = CITY_GLSL + /* glsl */`
+// [isl] optional stratovolcano (biome.volcano, compiled in only with TG_VOLC): a concave cone whose foot follows the road
+// all round (uVolR: radius of the foot per bearing), radial erosion gullies that branch on the way down, a crater with a
+// breached rim, and a few parasitic cinder cones on the lower flanks.
+const VOLC_FN = /* glsl */`
+#ifdef TG_VOLC
+  uniform vec4 uVolc;    // centre x, z, summit height above the foot (m), -
+  uniform vec4 uVolc2;   // crater radius (share of the foot radius), crater depth (m), gully depth (m), profile exponent
+  uniform float uVolR[64];
+  float volcR(float a){ float f = (a / 6.2831853 + 0.5) * 64.0; float fl = floor(f); int i = int(fl); int i0 = i - (i / 64) * 64, i1 = (i + 1) - ((i + 1) / 64) * 64; return mix(uVolR[i0], uVolR[i1], f - fl); }
+  #ifdef TG_VOLC_DEM
+  uniform sampler2D tVolDem; uniform vec4 uVolD;   // [isl] real volcano heights (0..1); foot radius as a share of the model's half-width, rotation (rad)
+  float demAt(vec2 q){
+    ivec2 sz = textureSize(tVolDem, 0); vec2 fp = (q * 0.5 + 0.5) * vec2(sz) - 0.5; vec2 fl = floor(fp), f = fp - fl; ivec2 i0 = ivec2(fl), mx = sz - 1;
+    float a = texelFetch(tVolDem, clamp(i0, ivec2(0), mx), 0).r, b = texelFetch(tVolDem, clamp(i0 + ivec2(1, 0), ivec2(0), mx), 0).r;
+    float c = texelFetch(tVolDem, clamp(i0 + ivec2(0, 1), ivec2(0), mx), 0).r, d = texelFetch(tVolDem, clamp(i0 + ivec2(1, 1), ivec2(0), mx), 0).r;
+    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y); }
+  #endif
+  float smin1(float a, float b, float k){ float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0); return mix(b, a, h) - k * h * (1.0 - h); }
+  float volcano(vec2 wp){
+    vec2 d = wp - uVolc.xy; float r = length(d), a = atan(d.y, d.x); vec2 dir = d / max(r, 0.001);
+    float R = volcR(a) * (1.0 + (fbm(dir * 2.6 + 7.0, 3) - 0.5) * 0.14);
+    float u = r / R; if (u >= 1.0) return 0.0;
+    float H = uVolc.z, p = uVolc2.w;
+    #ifdef TG_VOLC_DEM
+    float cs = cos(uVolD.y), sn = sin(uVolD.y); vec2 q = mat2(cs, sn, -sn, cs) * (dir * u) * uVolD.x;
+    float h = H * demAt(q) * (1.0 - smoothstep(0.5, 1.0, u)) * (1.0 - smoothstep(0.86, 1.0, u));   // the real mountain, tapered into the foot so it meets the coast plain
+    #else
+    float h = H * pow(1.0 - u, p);
+    #endif
+    // gullies: V-shaped, deepest on the mid flanks; the finer set only starts lower down, where the slope gathers more water
+    float wa = (fbm(dir * 3.3 + r * 0.0021, 3) - 0.5) * 5.5 + (fbm(wp * 0.0042 + 3.0, 3) - 0.5) * 3.0;
+    float g1 = abs(sin(a * 19.0 + wa)), g2 = abs(sin(a * 47.0 + wa * 1.6 + 2.0)), g3 = abs(sin(a * 103.0 + wa * 2.3 + 5.0));
+    float amp = 0.55 + 0.9 * fbm(dir * 6.0 + 21.0, 2);
+    float env = smoothstep(uVolc2.x * 1.1, 0.3, u) * (1.0 - smoothstep(0.62, 0.97, u));
+    float gul = (1.0 - g1) * 0.55 + (1.0 - g2) * 0.3 * smoothstep(0.25, 0.5, u) + (1.0 - g3) * 0.15 * smoothstep(0.4, 0.65, u);
+    h -= uVolc2.z * amp * env * (gul - 0.35) * (0.4 + 0.6 * pow(1.0 - u, 0.6));
+    // crater: a bowl under an uneven rim, breached on one side
+    #ifndef TG_VOLC_DEM
+    float uc = uVolc2.x * (1.0 + (fbm(dir * 2.2 + 3.0, 2) - 0.5) * 0.35);
+    float rimH = H * pow(1.0 - uc, p);
+    float bowl = rimH - uVolc2.y * (1.0 - pow(min(u / uc, 1.6), 2.2));
+    h = smin1(h, bowl, 9.0);
+    h -= uVolc2.y * 0.45 * smoothstep(0.55, 0.98, dot(dir, normalize(vec2(0.62, -0.78)))) * (1.0 - smoothstep(uc * 0.8, uc * 2.4, u));
+    #endif
+    // parasitic cinder cones
+    for (int k = 0; k < 4; k++) {
+      float ka = float(k) * 1.71 - 2.2, ku = 0.5 + 0.22 * fract(float(k) * 0.618 + 0.3);
+      vec2 c = uVolc.xy + vec2(cos(ka), sin(ka)) * volcR(ka) * ku;
+      float cr = 46.0 + 22.0 * fract(float(k) * 0.37), dc = length(wp - c) / cr;
+      if (dc < 1.0) { float ch = (18.0 + 14.0 * fract(float(k) * 0.71)) * pow(1.0 - dc, 1.4) - 7.0 * (1.0 - smoothstep(0.0, 0.3, dc)); h += max(ch, 0.0); }
+    }
+    // blocky lava lumps, strongest low down where the flows ended
+    h += (fbm(wp * 0.021 + 9.0, 4) - 0.5) * 7.0 * smoothstep(0.15, 0.6, u) * (1.0 - smoothstep(0.85, 1.0, u));
+    return max(h, 0.0);
+  }
+#endif
+`;
+const HEIGHT_FN = CITY_GLSL + VOLC_FN + /* glsl */`
   uniform vec4 uWall;    // k, roughness, micro, floor bump
   uniform vec4 uTerr;    // terrace height, ledge fraction, river depth, rim far
   uniform vec4 uMtn;     // freq, amp, seed x, seed y
@@ -184,6 +241,9 @@ const HEIGHT_FN = CITY_GLSL + /* glsl */`
         if (ch > 0.0) h = max(h, base + 2.0 + ch);
       }
     }
+    #ifdef TG_VOLC
+    h += volcano(wp) * smoothstep(v.P2.z + 7.0, v.P2.z + 42.0, v.d);          // [isl] the island's stratovolcano, kept off every leg of the road
+    #endif
     float dr = v.t < 0.0 ? v.P3.x : v.P3.y;                                    // [td] one-sided drop: flat to the shoulder, then a steep face down
     if (dr > 0.01) {
       float e0 = v.P2.z + 4.5, cw = max(v.P3.z, 4.0);
@@ -464,11 +524,39 @@ export class Terrain {
       uCity2: { value: new THREE.Vector4(B.city ? B.city.density : 0, B.city ? B.city.style : 0, ox, oz) },
     };
 
+    // --- [isl] volcano: centred on the lap, its foot kept `clear` metres inside the nearest road on every bearing
+    let hDef = null;
+    this.volcano = null;
+    if (B.volcano && tr.loop) {
+      const V = B.volcano, N = 64, iA = Math.round(tr.s0 / tr.ds), iB = Math.round(tr.s1 / tr.ds);
+      let cx = 0, cz = 0, n = 0; for (let i = iA; i < iB; i += 2) { cx += tr.px[i]; cz += tr.pz[i]; n++; } cx /= n; cz /= n;
+      cx += (V.shift || [0, 0])[0]; cz += (V.shift || [0, 0])[1];
+      const Rm = new Float32Array(N).fill(1e9);
+      for (let i = iA; i < iB; i++) { const dx = tr.px[i] - cx, dz = tr.pz[i] - cz, b = Math.min(N - 1, Math.floor((Math.atan2(dz, dx) / (Math.PI * 2) + 0.5) * N)); Rm[b] = Math.min(Rm[b], Math.hypot(dx, dz)); }
+      const mn = Float32Array.from(Rm, (_, i) => Math.min(Rm[(i + N - 1) % N], Rm[i], Rm[(i + 1) % N]));
+      const R = Float32Array.from(mn, (_, i) => { let a = 0, w = 0; for (let k = -3; k <= 3; k++) { const g = Math.exp(-k * k / 4); a += Math.min(mn[(i + k + N) % N], 2000) * g; w += g; } return Math.max(60, Math.min(a / w, mn[i]) - (V.clear ?? 30)); });
+      U.uVolc = { value: new THREE.Vector4(cx, cz, V.h, 0) };
+      U.uVolc2 = { value: new THREE.Vector4(V.crater ?? 0.09, V.craterDepth ?? 40, V.gully ?? 14, V.profile ?? 1.7) };
+      U.uVolR = { value: Array.from(R) };
+      hDef = { TG_VOLC: 1 };
+      this.volcano = { x: cx, z: cz, R };
+      const D = V.demData;
+      if (D && D.h && D.n) {
+        const f = new Float32Array(D.n * D.n); for (let i = 0; i < f.length; i++) f[i] = D.h[i] / 65535;
+        const dt = new THREE.DataTexture(f, D.n, D.n, THREE.RedFormat, THREE.FloatType); dt.needsUpdate = true;
+        U.tVolDem = { value: dt }; U.uVolD = { value: new THREE.Vector4((V.footM ?? 4300) / D.radius, (V.turn ?? 0) * Math.PI / 180, 0, 0) };
+        hDef.TG_VOLC_DEM = 1; this._demTex = dt;
+        // the model's own crater (its pixel offset from the summit, V.craterPx) in world space, for the plume
+        if (V.craterPx) { const qx = V.craterPx[0] / (D.n / 2), qz = V.craterPx[1] / (D.n / 2), k = U.uVolD.value.x, a0 = U.uVolD.value.y, c0 = Math.cos(a0), s0 = Math.sin(a0);
+          const ux = (c0 * qx + s0 * qz) / k, uz = (c0 * qz - s0 * qx) / k, br = Math.atan2(uz, ux), bi = (br / (Math.PI * 2) + 0.5) * N, i0 = Math.floor(bi) % N, Rb = R[i0] + (R[(i0 + 1) % N] - R[i0]) * (bi - Math.floor(bi));
+          this.volcano.crater = { x: cx + ux * Rb, z: cz + uz * Rb }; }
+      }
+    }
     // --- 2. height (R32F)
     let hRT = floatRT(nx, nz, { format: THREE.RedFormat });
     pass(hRT, NOISE + VALLEY + HEIGHT_FN + /* glsl */`
       uniform float uOutCell;
-      void main(){ vec2 wp = uOrigin + gl_FragCoord.xy * uOutCell; Valley v = valley(wp); gl_FragColor = vec4(heightOf(wp, v), 0.0, 0.0, 1.0); }`, U);
+      void main(){ vec2 wp = uOrigin + gl_FragCoord.xy * uOutCell; Valley v = valley(wp); gl_FragColor = vec4(heightOf(wp, v), 0.0, 0.0, 1.0); }`, U, hDef);
     U.tH.value = hRT.texture;
     // --- 2b. (road maps) smooth the ground away from the road: at car scale the path field's facets show up as
     //         saw-teeth along every steep edge; the photo textures carry the fine detail instead
@@ -537,6 +625,7 @@ export class Terrain {
       }
       strip.dispose();
     }
+    if (this.volcano) { let top = -1e9, rim = 0; const Vo = this.volcano, r0 = Math.min(...Vo.R) * 0.3; for (let z = -r0; z <= r0; z += 3) for (let x = -r0; x <= r0; x += 3) { const y = this.height(Vo.x + x, Vo.z + z); if (y > top) { top = y; rim = Math.hypot(x, z); } } Vo.top = top; Vo.rimR = rim; Vo.floor = this.height(Vo.x, Vo.z); }   // [isl] summit (crater rim) for the plume and the dressing
 
     // --- 3. shadow altitude (half res, R16F, linear)
     const L = this.sunDir, lxz = Math.hypot(L.x, L.z);
@@ -703,6 +792,8 @@ export class Terrain {
         uGD: { value: new THREE.Vector4(G.sparkle ?? 1, G.wet ?? 0, G.litter ?? 1, G.normal ?? 1.2) },
         uVarA: v3(G.varA || [1, 1, 1]), uVarB: v3(G.varB || [1, 1, 1]), uStrA: v3(G.strA || [1, 1, 1]), uStrB: v3(G.strB || [1, 1, 1]),
       });
+      if (G.beach) Object.assign(U, { uGE: { value: new THREE.Vector4(B.sea ? B.sea.level : 0, G.beach.h ?? 3, G.beach.ash ? G.beach.ash[0] : 1e6, G.beach.ash ? G.beach.ash[1] : 30) },
+        uGF: { value: new THREE.Vector4(G.beach.black ?? 0, G.beach.wet ?? 0.9, this.volcano ? this.volcano.x : 0, this.volcano ? this.volcano.z : 0) } });   // [isl]
     }
     const mat = this.material = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, side: THREE.DoubleSide, envMapIntensity: 0.35 });
     mat.onBeforeCompile = (sh) => {
@@ -721,7 +812,7 @@ export class Terrain {
             return mix(mix(a,b,f.x), mix(c,d,f.x), f.y); }`)
         .replace('#include <begin_vertex>', 'vec3 transformed = vec3(position.x, terrH(position.xz + modelMatrix[3].xz) - position.y, position.z);');
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\n' + (pbr ? `#define TG_KIND ${B.ground.kind | 0}\n#define TG_Q ${this.tier}\n` + TERRAIN_PBR_PARS : (real ? '#define TERRAIN_REAL\n' : '') + TERRAIN_FRAG_PARS + (city ? TERRAIN_CITY_PARS : '')))
+        .replace('#include <common>', '#include <common>\n' + (pbr ? `#define TG_KIND ${B.ground.kind | 0}\n#define TG_Q ${this.tier}\n` + (B.ground.beach ? '#define TG_BEACH\n' : '') + TERRAIN_PBR_PARS : (real ? '#define TERRAIN_REAL\n' : '') + TERRAIN_FRAG_PARS + (city ? TERRAIN_CITY_PARS : '')))
         .replace('#include <map_fragment>', pbr ? TERRAIN_PBR_COLOR : TERRAIN_FRAG_COLOR + (city ? TERRAIN_CITY_COLOR : 'vec3 cityEm = vec3(0.0); float tMetal = 0.0;'))
         .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = tMetal;')
         .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += cityEm;')
@@ -729,7 +820,7 @@ export class Terrain {
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = tRough;')
         .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= tAO; reflectedLight.indirectSpecular *= tAO * tAO; reflectedLight.directDiffuse *= mix(1.0, tAO, 0.4);');
     };
-    mat.customProgramCacheKey = () => 'terrain-v5' + (city ? '-city' : '') + (real ? '-real' : '') + (pbr ? `-pbr${B.ground.kind}q${this.tier}` : '');
+    mat.customProgramCacheKey = () => 'terrain-v5' + (city ? '-city' : '') + (real ? '-real' : '') + (pbr ? `-pbr${B.ground.kind}q${this.tier}` + (B.ground.beach ? '-beach' : '') : '');
     const geo = buildClipGeometry(this.cell, this.clipN, this.clipLevels);
     this.mesh = new THREE.Mesh(geo, mat);
     this.mesh.frustumCulled = false; this.mesh.receiveShadow = true; this.mesh.castShadow = false;
@@ -921,6 +1012,9 @@ const TERRAIN_PBR_PARS = /* glsl */`
   uniform vec4 uMap; uniform float uLS[6]; uniform vec3 uLT[6]; uniform float uLM[6]; uniform vec3 uLC[6];
   float tgFar;                                    // 0 near .. ~0.8 far: photos settle toward their mean colour so no repeat shows from the air
   uniform vec4 uGA, uGB, uGC, uGD; uniform vec3 uVarA, uVarB, uStrA, uStrB; uniform float uTime;
+  #ifdef TG_BEACH
+  uniform vec4 uGE, uGF;   // [isl] sea level, beach height, bare-ash altitude, its softness | black-sand share, wet-sand band (m), -, -
+  #endif
   const mat2 TGR = mat2(0.8, -0.6, 0.6, 0.8);
   float tgLum(vec3 c){ return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
   float tgHash(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
@@ -1001,6 +1095,12 @@ const TERRAIN_PBR_COLOR = /* glsl */`
     float worn = (1.0 - smoothstep(uGB.x + 0.5, uGB.x + 5.0, roadD)) * 0.45;                             // thin, trodden grass behind the shoulder
     wAlt = clamp(smoothstep(0.64, 0.8, patchN + tm.g * 0.16 + slope * 0.7) + worn, 0.0, 1.0) * uGA.w;
     wCover = smoothstep(0.45, 0.8, tm.g * 0.75 + (patchN - 0.5) * 0.7 + (nzC - 0.5) * 0.3) * uGD.z;       // leaf litter in drifts under the trees
+    #ifdef TG_BEACH
+    float ySea = vAtW.y - uGE.x, bNz = (nzA - 0.5) * 1.8 + (nzB - 0.5) * 0.9 + (macro - 0.5) * 1.2;
+    float wBeach = (1.0 - smoothstep(uGE.y * 0.6, uGE.y, ySea + bNz)) * (1.0 - smoothstep(0.28, 0.5, slope - max(0.0, 1.2 - ySea) * 0.25));   // [isl] sand from the waterline up the gentle shore
+    float wAsh = smoothstep(uGE.z - uGE.w, uGE.z + uGE.w, vAtW.y + (macro - 0.5) * 70.0 + (nzA - 0.5) * 40.0 + (patchN - 0.5) * 18.0);   // [isl] bare cinder and ash above the vegetation line
+    wScree = max(wScree * mix(0.3, 1.0, wAsh), wAsh); wAlt *= 1.0 - wAsh * 0.85; wCover *= 1.0 - wAsh;   // below the ash line steep jungle slopes stay green
+    #endif
   #elif TG_KIND == 1
     wAlt = smoothstep(0.6, 0.74, patchN) * uGA.w;
     float snowLine = smoothstep(uGB.z - uGB.w, uGB.z + uGB.w, vAtW.y + (macro - 0.5) * 60.0 + (nzA - 0.5) * 30.0);
@@ -1033,6 +1133,19 @@ const TERRAIN_PBR_COLOR = /* glsl */`
     rc *= mix(0.8, 1.0, rN.z) * (0.9 + 0.2 * nzB) * (0.8 + 0.4 * macro);         // grime in the cracks, tone drifting across a face and across the range                              // grime in the cracks, broad tone drift
     bl = TG_BLEND(wRock, rN.w); col = mix(col, rc, bl); rgh = mix(rgh, rA.a, bl); dN = mix(dN, rD, bl); aoD = mix(aoD, rN.z, bl); hAcc = mix(hAcc, rN.w, bl);
   }
+  #if defined(TG_BEACH) && TG_KIND == 0
+  {
+    // [isl] the bare upper volcano: ash streaked down the fall line (radial about the summit), rust-red oxidised patches
+    vec2 vd = vAtW.xz - uGF.zw; float va = atan(vd.y, vd.x), vr = length(vd);
+    float strk = texture2D(tNoise, vec2(va * 1.59, vr * 0.0017)).r * 0.6 + texture2D(tNoise, vec2(va * 4.77, vr * 0.0043 + 0.3)).g * 0.4;
+    float rust = smoothstep(0.56, 0.76, texture2D(tNoise, vAtW.xz * 0.0019 + 0.61).g + (nzB - 0.5) * 0.15);
+    vec3 ashC = col * mix(0.7, 1.28, smoothstep(0.32, 0.68, strk));
+    ashC = mix(ashC, vec3(tgLum(ashC)) * vec3(1.42, 0.9, 0.68), rust * 0.55);
+    col = mix(col, ashC, wAsh);
+    float moss = (1.0 - wAsh) * (1.0 - smoothstep(0.8, 1.15, slope)) * smoothstep(0.38, 0.62, nzA * 0.6 + macro * 0.4) * 0.65;   // below the ash line the lava faces are furred with moss and ferns
+    col = mix(col, vec3(tgLum(col)) * vec3(0.62, 0.95, 0.42) * 1.15, moss);
+  }
+  #endif
   // ---- cover, then the road shoulder on top
   float covAmt = 0.0; vec2 nc;
   if (wCover > 0.004) {
@@ -1045,14 +1158,28 @@ const TERRAIN_PBR_COLOR = /* glsl */`
     nc = cN.xy * 2.0 - 1.0; covAmt = bl;
     col = mix(col, cA.rgb * uLT[5], bl); rgh = mix(rgh, cA.a, bl); dN = mix(dN, vec3(nc.x, 0.0, nc.y), bl); aoD = mix(aoD, cN.z, bl); hAcc = mix(hAcc, cN.w, bl);
   }
+  #if defined(TG_BEACH) && TG_KIND == 0
+  wShould = max(wShould, wBeach);
+  #endif
   if (wShould > 0.004) {
     tgTop(4.0, vAtW.xz, dPx.xz, dPy.xz, nearG, cA, cN);
     bl = TG_BLEND(wShould, cN.w); nc = cN.xy * 2.0 - 1.0;
+    #if defined(TG_BEACH) && TG_KIND == 0
+    float blk = smoothstep(0.44, 0.6, texture2D(tNoise, vAtW.xz * 0.0009 + vec2(0.31, 0.77)).r + (nzA - 0.5) * 0.12) * uGF.x;   // [isl] black volcanic sand along part of the shore
+    cA.rgb = mix(cA.rgb * uLT[4], vec3(tgLum(cA.rgb)) * vec3(0.3, 0.29, 0.28), blk); cA.rgb /= uLT[4];
+    #endif
     col = mix(col, cA.rgb * uLT[4], bl); rgh = mix(rgh, cA.a, bl); dN = mix(dN, vec3(nc.x, 0.0, nc.y), bl); aoD = mix(aoD, cN.z, bl); hAcc = mix(hAcc, cN.w, bl);
     #if TG_KIND == 1
     covAmt = max(covAmt, bl);
     #endif
   }
+  #if defined(TG_BEACH) && TG_KIND == 0
+  {
+    float swash = 0.18 * sin(uTime * 0.55 + dot(vAtW.xz, vec2(0.031, 0.022)) + nzA * 6.0) + 0.1 * sin(uTime * 0.23 + vAtW.x * 0.013);   // [isl] the wet band breathes with the swash
+    float wetS = 1.0 - smoothstep(uGF.y * 0.35, uGF.y, ySea - swash + (nzC - 0.5) * 0.25);
+    col *= mix(1.0, 0.52, wetS); rgh = mix(rgh, 0.16, wetS * 0.9); dN *= 1.0 - wetS * 0.55; aoD = mix(aoD, 1.0, wetS * 0.3);
+  }
+  #endif
   #if TG_KIND == 1
   // snow stays bright in the hollows, and up close single crystals catch the sun
   tAO = mix(tAO, 1.0, covAmt * 0.35); aoD = mix(aoD, 1.0, covAmt * 0.4);

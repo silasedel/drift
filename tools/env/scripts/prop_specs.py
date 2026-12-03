@@ -126,6 +126,23 @@ SPECS += [
  dict(name='fern_b', src=M + "Plants/Fern 1 - Four Lush Fern Plants With Alpha Cards/Fern 1.blend", keep=r'^fern_02_d$', weld=0, maxtex=1024, alpha='.', texmat={'.': {'alpha': 'Fern 02 Alpha.png', 'rough_v': 0.7, 'nonormal': True}}, meta={'alphaTest': 0.4}, tags=['valley', 'plant'], credit='fern_02 - ' + PH),
 ]
 
+# [isl] volcanic boulders for Volcano Island: Poly Haven scans (the user's library copies) desaturated and darkened to basalt
+PHM = "/Users/silasedel/Downloads/Apps_Games/BusinessRabbitHole/17-filet/assets/rb2/"
+SPECS += [
+ dict(name='basalt_a', src=PHM + "lib/models/boulder_01/boulder_01.gltf", tris=900, maxtex=1024, quality=80, hue={'.': [0.0, 0.18, 0.42]}, tags=['island', 'rock'], credit='boulder_01 - ' + PH),
+ dict(name='basalt_b', src=PHM + "lib/models/rock_face_01/rock_face_01.gltf", tris=1200, maxtex=1024, height=2.6, quality=80, hue={'.': [0.0, 0.15, 0.4]}, tags=['island', 'rock'], credit='rock_face_01 - ' + PH),
+ dict(name='basalt_c', src=PHM + "lib/models/rock_09/rock_09.gltf", tris=900, maxtex=1024, height=1.1, quality=80, hue={'.': [0.0, 0.15, 0.4]}, tags=['island', 'rock'], credit='rock_09 - ' + PH),
+ dict(name='basalt_shore', src=PHM + "sara/models/coast_rocks_01/coast_rocks_01.gltf", tris=5000, maxtex=1024, quality=80, hue={'.': [0.0, 0.2, 0.45]}, tags=['island', 'rock'], credit='coast_rocks_01 - ' + PH),
+ dict(name='lavarock', src="/Users/silasedel/Downloads/DriftWorld_Incoming/model/source/unz/shareModel.obj", tris=6000, maxtex=2048, height=1.7,
+      texmat={'.': {'color': 'tex_u1_v1_diffuse.jpg', 'normal': 'tex_u1_v1_normal.jpg', 'rough_v': 0.88}}, texdir="/Users/silasedel/Downloads/DriftWorld_Incoming/model/source/unz",
+      tags=['island', 'rock'], credit='vesicular lava rock photoscan (user download, DriftWorld_Incoming/model)'),
+ dict(name='lavaflow', src="/Users/silasedel/Downloads/DriftWorld_Incoming/lava-flow-pbr-3d-scan/source/unz/lavaA2.fbx", tris=8000, maxtex=2048,
+      texmat={'.': {'color': 'lavaA.jpg', 'rough_v': 0.8, 'metal_v': 0.0}}, emit={'.': [0, 0, 0, 0]}, texdir="/Users/silasedel/Downloads/DriftWorld_Incoming/lava-flow-pbr-3d-scan/source/unz", hue={'.': [0.0, 0.12, 0.55]},
+      tags=['island', 'rock'], credit='pahoehoe lava flow 3D scan (user download, DriftWorld_Incoming/lava-flow-pbr-3d-scan)'),
+ dict(name='boulder_moss', src="/Users/silasedel/Downloads/DriftWorld_Incoming/mossy-beach-boulder-photoscan/source/unz/MossyBoulder.obj", tris=2400, maxtex=2048, height=1.6,
+      texmat={'.': {'color': 'MossyBoulder_Bake1_PBR StoA_Diffuse.png', 'rough_v': 0.9}}, emit={'.': [0, 0, 0, 0]}, texdir="/Users/silasedel/Downloads/DriftWorld_Incoming/mossy-beach-boulder-photoscan/source/unz",
+      tags=['coast', 'sakura', 'rock'], credit='mossy beach boulder photoscan (user download, DriftWorld_Incoming/mossy-beach-boulder-photoscan)'),
+]
 _last = {}
 for _s in SPECS:
     if not _s['name'].startswith(('kit_', 'car_')): _last[_s['name']] = _s   # car_*: Southline web cars need its runtime wheel assembly + vertex-colour shader; dropped

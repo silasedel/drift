@@ -94,7 +94,17 @@ LAYERS.cota = LAYERS.valley; REAL_PAL.cota = REAL_PAL.valley;
 // [td] Airfield: the Lone Star's dried turf, a shade paler. Needs its own entry (see the harbor note about the sampler limit).
 GROUND.airfield = { ...GROUND.cota, tint: [[1.06, 1.0, 0.9], [1.04, 0.98, 0.84], [1.2, 1.04, 0.56], [1.04, 0.96, 0.74], [1.0, 0.94, 0.84], [1.38, 1.24, 0.9]] }; LAYERS.airfield = LAYERS.valley; REAL_PAL.airfield = REAL_PAL.valley;
 // [td] island: dark volcanic rock and scree, black-brown sand, deep green cover
-GROUND.island = { ...GROUND.valley, tint: [[0.42, 0.4, 0.4], [0.4, 0.38, 0.37], [0.62, 1.05, 0.5], [0.5, 0.46, 0.4], [0.45, 0.43, 0.42], [0.7, 0.95, 0.5]] }; LAYERS.island = LAYERS.valley; REAL_PAL.island = REAL_PAL.valley;
+// [isl] Volcano Island: vesicular basalt on the faces, scoria and ash above the vegetation line, lush tropical turf, red-brown
+// volcanic earth, a sand shore (black in places) with a wet swash band at the waterline, jungle litter under the trees.
+GROUND.island = { ...GROUND.valley,
+  sets: ['basalt', 'cinder', 'grass', 'verge', 'sand', 'forest_floor'],
+  tile: [7, 3.4, 2.6, 3.4, 3.6, 3.0],
+  tint: [[1.25, 1.22, 1.2], [1.85, 1.72, 1.6], [0.74, 0.98, 0.56], [0.8, 0.66, 0.56], [1.04, 0.98, 0.9], [0.95, 0.95, 0.8]],
+  varA: [1.0, 1.05, 0.84], varB: [0.84, 0.96, 0.78], rockLo: 0.5, rockHi: 0.66, scree: 1, alt: 0.35, litter: 0.7, wet: 0.4,
+  beach: { h: 3.6, black: 0.6, wet: 1.0, ash: [175, 45] }, water: undefined, mtnRamp: undefined,
+  // the volcano's flanks: stacked lava-flow ledges broken by chutes, rubble at their feet, all wandering and dipping
+  shape: { band: 20, benchGrade: 0.75, benchShare: 0.3, banded: 0.0, warp: 46, tilt: 0.06, flute: 1.4, fluteGap: 9, gully: 7, steepLo: 0.5, steepHi: 0.95, rough: 0.55 } };
+LAYERS.island = LAYERS.valley; REAL_PAL.island = REAL_PAL.valley;
 GROUND.coast = { ...GROUND.cota }; LAYERS.coast = LAYERS.valley; REAL_PAL.coast = REAL_PAL.valley;   // [td] coast: golden dry grass
 GROUND.sakura = { ...GROUND.valley }; LAYERS.sakura = LAYERS.valley; REAL_PAL.sakura = REAL_PAL.valley;   // [td] sakura pass: the valley's green slopes
 GROUND.city = GROUND.lot; LAYERS.city = LAYERS.lot; REAL_PAL.city = REAL_PAL.lot;   // [td] night city: wet concrete

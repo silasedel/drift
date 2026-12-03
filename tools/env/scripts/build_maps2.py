@@ -13,7 +13,19 @@ def bld(name, path, tris, **k): return dict(name=name, src=M + path, tris=tris, 
 S6 = M + "Signs/Sign Set 6 - Road Sign Collection/Sign Set 6.glb"
 def sign(name, obj): return dict(name=name, src=S6, keep='^' + obj.replace('.', r'\.') + '$', height=2.9, tris=400, maxtex=512, tags=['city', 'sign'], credit='Sign Set 6 - ' + LIB)
 # parked cars (car_suv, car_van, car_sedan, car_sedan2, car_hatch) are built by make_parked_car.py from the Southline web cars
+P1 = M + "Prop Packs/Street Props Pack 1 - Bus Stop Benches Bins Mailbox Dumpster And Manholes/Street Props Pack 1.glb"
+P2 = M + "Prop Packs/Street Props Pack 2 - Town Square Signs Subway Entrance Parking Valet And Kiosks/Street Props Pack 2.glb"
+def fu(name, src, keep, tris, **k): return dict(name=name, src=src, keep=keep, tris=tris, maxtex=k.pop('maxtex', 512), tags=['city', 'street'], credit=('Street Props Pack 1' if src == P1 else 'Street Props Pack 2') + ' - ' + LIB, **k)
 SPECS = [
+ fu('fu_trashcan', P1, r'^TrashCanCap$', 1500), fu('fu_trashsmall', P1, r'^TrashCommercial$', 1200),
+ fu('fu_bench', P1, r'^ParkBenchLong$', 2000), fu('fu_stormdrain', P1, r'^StormDrain$', 600),
+ fu('fu_dumpster', P1, r'^(Dumpster|LidLeft|LidRight)$', 2400),
+ fu('fu_kiosk', P2, r'^information$', 1400), fu('fu_bench2', P2, r'^bench_double$', 1800),
+ fu('fu_clock', P2, r'^clock$', 2000), fu('fu_subway', P2, r'^subway$', 5000, maxtex=1024), fu('fu_planter', P2, r'^planter$', 162), fu('fu_parking', P2, r'^public_parking$', 98),
+ dict(name='fu_pole', src=M + 'Utility Poles/Utility Pole 1 - Utility Pole With Crossarms (2K textures)/source/Utility Pole.fbx', height=11.5, tris=1600, maxtex=1024, tags=['city', 'street'], credit='Utility Pole 1 - ' + LIB),
+ dict(name='fu_mailbox', src=M + 'Mailboxes/Mailbox 3 - Grey Street Drop Mailbox/Mailbox 3.fbx', height=1.25, tris=1500, maxtex=512, tags=['city', 'street'], credit='Mailbox 3 - ' + LIB),
+ bld('bld_sf1', 'Storefronts/Storefront 1 - Blue-Gray Two-Story Bookshop Front With Hanging Signs/Storefront 1.glb', 6000),
+ bld('bld_b23', 'Buildings/Building 23 - Green Stucco Five-Story Apartment With Orange Base/Building 23.glb', 12000),
  sign('sg_stop', 'Cube.080'), sign('sg_speed', 'Cube.054'), sign('sg_oneway', 'Cube.089'), sign('sg_noparking', 'Cube.044'), sign('sg_donotenter', 'Cube.049'),
  sign('sg_nouturn', 'Cube.063'), sign('sg_signal', 'Cube.069'), sign('sg_pedestrian', 'Cube.076'), sign('sg_slow', 'Cube.065'), sign('sg_chevron', 'Cube.055'),
  dict(name="st_dockbollard", src=M + "Bollards/Bollard 1 - Rusty Cast-Iron Dock Bollard/Bollard 1.blend", height=0.62, tris=2000, maxtex=512, tags=["harbor"], credit="Bollard 1 - " + LIB),

@@ -56,6 +56,8 @@ export const TEX_SETS = {
   sand_ripple: { tile: 4, px: 1024, h: true },   // wind-rippled drift sand
   snow_dirty: { tile: 3, px: 1024, h: true },   // plowed roadside snow, gritty and grey
   hull: { tile: 4, px: 1024, h: true },   // pale station hull plating (4 m tile, 256 px/m); arm B = bare-metal plates and fasteners
+  basalt: { tile: 6, px: 1024, h: true },   // [isl] near-black vesicular basalt (tools/env/scripts/build_volcanic.py)
+  cinder: { tile: 3, px: 1024, h: true },   // [isl] dark scoria, ash and lava rubble
   sidewalk: { tile: 2.4, px: 1024 },   // [city] scored concrete sidewalk slabs (Poly Haven concrete_pavement, CC0)
   /*TEX-END*/
 };
@@ -256,12 +258,34 @@ export const PROPS = [
   {"name": "torii", "size": [0.88, 8.5, 11.71], "tris": 1252, "tags": ["sakura"], "kb": 314, "credit": "japanese-torii-gate.zip (user download, Sketchfab)"},
   {"name": "stone_lantern", "size": [0.83, 1.9, 0.83], "tris": 1500, "tags": ["sakura"], "kb": 518, "credit": "japanese-stone-lantern.zip (user download, Sketchfab)"},
   {"name": "sakura_tree", "size": [7.74, 8.0, 7.7], "tris": 6000, "tags": ["sakura", "tree"], "alpha": "test", "kb": 508, "credit": "sakura-tree-01-low-poly-model.zip (user download, Sketchfab)"},
+  {"name": "basalt_a", "size": [1.28, 1.0, 1.79], "tris": 900, "tags": ["island", "rock"], "kb": 1973, "credit": "boulder_01 - Poly Haven (CC0)"},
+  {"name": "basalt_b", "size": [3.6, 2.61, 2.79], "tris": 1199, "tags": ["island", "rock"], "kb": 1830, "credit": "rock_face_01 - Poly Haven (CC0)"},
+  {"name": "basalt_c", "size": [2.48, 1.11, 4.84], "tris": 900, "tags": ["island", "rock"], "kb": 1150, "credit": "rock_09 - Poly Haven (CC0)"},
+  {"name": "basalt_shore", "size": [59.5, 3.24, 42.52], "tris": 5000, "tags": ["island", "rock"], "kb": 1745, "credit": "coast_rocks_01 - Poly Haven (CC0)"},
+  {"name": "lavarock", "size": [1.52, 1.71, 2.79], "tris": 6000, "tags": ["island", "rock"], "kb": 1171, "credit": "vesicular lava rock photoscan (user download, DriftWorld_Incoming/model)"},
+  {"name": "lavaflow", "size": [17.3, 1.64, 16.49], "tris": 8000, "tags": ["island", "rock"], "kb": 1196, "credit": "pahoehoe lava flow 3D scan (user download, DriftWorld_Incoming/lava-flow-pbr-3d-scan)"},
+  {"name": "boulder_moss", "size": [4.83, 1.6, 4.95], "tris": 2399, "tags": ["coast", "sakura", "rock"], "kb": 1934, "credit": "mossy beach boulder photoscan (user download, DriftWorld_Incoming/mossy-beach-boulder-photoscan)"},
   {"name": "container_20", "size": [2.44, 2.58, 6.05], "tris": 12, "tags": ["harbor"], "kb": 854, "credit": "Industrial Props Pack 1 Container_01, baked to a box (tools/env/scripts/bake_container.py)"},
   {"name": "car_suv", "size": [2.38, 1.92, 5.38], "tris": 8108, "tags": ["city", "car"], "kb": 476, "credit": "SUV 3 - Southline Models library (user-licensed)"},
   {"name": "car_van", "size": [2.39, 2.61, 6.12], "tris": 7183, "tags": ["city", "car"], "kb": 384, "credit": "Van 1 - Southline Models library (user-licensed)"},
   {"name": "car_sedan", "size": [2.02, 1.49, 4.74], "tris": 10701, "tags": ["city", "car"], "kb": 646, "credit": "Sedan 3 - Southline Models library (user-licensed)"},
   {"name": "car_hatch", "size": [2.09, 1.42, 4.46], "tris": 11831, "tags": ["city", "car"], "kb": 646, "credit": "Hatchback 1 - Southline Models library (user-licensed)"},
   {"name": "car_sedan2", "size": [2.0, 1.48, 4.65], "tris": 8273, "tags": ["city", "car"], "kb": 492, "credit": "Sedan 5 - Southline Models library (user-licensed)"},
+  {"name": "fu_trashcan", "size": [0.94, 1.26, 0.94], "tris": 1500, "tags": ["city", "street"], "kb": 142, "credit": "Street Props Pack 1 - Southline Models library (user-licensed)"},
+  {"name": "fu_trashsmall", "size": [0.6, 1.02, 0.6], "tris": 1200, "tags": ["city", "street"], "kb": 116, "credit": "Street Props Pack 1 - Southline Models library (user-licensed)"},
+  {"name": "fu_bench", "size": [1.05, 1.08, 3.23], "tris": 2000, "tags": ["city", "street"], "kb": 237, "credit": "Street Props Pack 1 - Southline Models library (user-licensed)"},
+  {"name": "fu_stormdrain", "size": [1.18, 0.04, 1.34], "tris": 600, "tags": ["city", "street"], "kb": 179, "credit": "Street Props Pack 1 - Southline Models library (user-licensed)"},
+  {"name": "fu_dumpster", "size": [1.45, 1.48, 2.13], "tris": 2400, "tags": ["city", "street"], "kb": 260, "credit": "Street Props Pack 1 - Southline Models library (user-licensed)"},
+  {"name": "fu_kiosk", "size": [1.12, 2.58, 0.51], "tris": 1400, "tags": ["city", "street"], "kb": 159, "credit": "Street Props Pack 2 - Southline Models library (user-licensed)"},
+  {"name": "fu_bench2", "size": [2.89, 0.91, 1.67], "tris": 1799, "tags": ["city", "street"], "kb": 236, "credit": "Street Props Pack 2 - Southline Models library (user-licensed)"},
+  {"name": "fu_clock", "size": [0.72, 3.89, 0.38], "tris": 2000, "tags": ["city", "street"], "kb": 113, "credit": "Street Props Pack 2 - Southline Models library (user-licensed)"},
+  {"name": "fu_subway", "size": [8.56, 7.65, 8.37], "tris": 5000, "tags": ["city", "street"], "kb": 977, "credit": "Street Props Pack 2 - Southline Models library (user-licensed)", "alpha": "test"},
+  {"name": "fu_planter", "size": [0.91, 0.76, 0.91], "tris": 162, "tags": ["city", "street"], "kb": 179, "credit": "Street Props Pack 2 - Southline Models library (user-licensed)"},
+  {"name": "fu_parking", "size": [2.2, 3.83, 0.17], "tris": 98, "tags": ["city", "street"], "kb": 75, "credit": "Street Props Pack 2 - Southline Models library (user-licensed)"},
+  {"name": "fu_pole", "size": [3.83, 11.5, 0.67], "tris": 1600, "tags": ["city", "street"], "kb": 86, "credit": "Utility Pole 1 - Southline Models library (user-licensed)"},
+  {"name": "fu_mailbox", "size": [0.75, 1.25, 0.71], "tris": 1500, "tags": ["city", "street"], "kb": 55, "credit": "Mailbox 3 - Southline Models library (user-licensed)"},
+  {"name": "bld_sf1", "size": [5.2, 7.48, 3.12], "tris": 5998, "tags": ["city", "building"], "kb": 2212, "credit": "Storefront 1 - Blue-Gray Two-Story Bookshop Front With Hanging Signs - Southline Models library (user-licensed)", "alpha": "test"},
+  {"name": "bld_b23", "size": [19.19, 14.47, 21.93], "tris": 11999, "tags": ["city", "building"], "kb": 1907, "credit": "Building 23 - Green Stucco Five-Story Apartment With Orange Base - Southline Models library (user-licensed)"},
   {"name": "sg_stop", "size": [0.75, 2.9, 0.06], "tris": 80, "tags": ["city", "sign"], "kb": 110, "credit": "Sign Set 6 - Southline Models library (user-licensed)"},
   {"name": "sg_speed", "size": [0.65, 2.9, 0.06], "tris": 96, "tags": ["city", "sign"], "kb": 110, "credit": "Sign Set 6 - Southline Models library (user-licensed)"},
   {"name": "sg_oneway", "size": [1.49, 2.9, 0.06], "tris": 148, "tags": ["city", "sign"], "kb": 113, "credit": "Sign Set 6 - Southline Models library (user-licensed)"},

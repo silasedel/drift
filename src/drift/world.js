@@ -28,6 +28,8 @@ export async function prepareMap(def) {
       def.biome = { ...def.biome, layerTex: { rock: ad(rock), ground: ad(ground), cover: ad(cover || ground) }, pal: { ...def.biome.pal, ...(REAL_PAL[def.id] || REAL_PAL[lk] || {}) }, ...REAL_BIOME, rockLo: Math.min(def.biome.rockLo ?? 0.3, 0.26), rockHi: Math.min(def.biome.rockHi ?? 0.48, 0.4) };
     }
   }
+  const VD = def.biome.volcano;   // [isl] a real volcano's elevation model for the shape of biome.volcano (src/run/terrain.js)
+  if (VD && VD.dem && !VD.demData) { try { const root = (import.meta.env && import.meta.env.DEV) ? '/' : './', r = await fetch(root + 'drift/tex/' + VD.dem); if (r.ok) { const buf = await r.arrayBuffer(), dv = new DataView(buf); def.biome = { ...def.biome, volcano: { ...VD, demData: { n: dv.getUint16(0, true), radius: dv.getFloat32(4, true), top: dv.getFloat32(8, true), h: new Uint16Array(buf, 12) } } }; } } catch (e) { console.warn('[isl] volcano elevation model unavailable, using the procedural cone', e); } }
   try { const GA = await getAssets(); if (GA) await prepareGround(def, GA.loadTexSet); } catch (e) { console.warn('[tg] layered ground unavailable, using the three-layer fallback', e); }   // [tg] six-layer photo ground
   // the stylised kit plants never belong on a photographed road: all planting comes from dress.js (scanned trees, grass cards)
   if (await getAssets()) def.biome = { ...def.biome, flora: null };
