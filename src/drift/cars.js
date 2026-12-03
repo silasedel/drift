@@ -17,9 +17,7 @@ export const TUNE = {
   kaiju: { muF: 1.06, muR: 1.15, slipPeakA: 0.15, steerLock: 0.85, yawInertia: 1.08, spool: 1.9 },                          // big single turbo: lazy, then a lot
   rival: { muF: 1.16, muR: 1.22, slipPeakA: 0.13, steerLock: 0.84, steerRate: 6, cdA: 0.74, clA: 0.8 },                     // race V8 coupe: sharp, grippy, linear
   // forgiving: progressive tires that break away early and gently, quick steering
-  kite: { muF: 1.04, muR: 1.12, slipPeakA: 0.16, tireSlide: 0.89, steerLock: 0.9, steerRate: 6.2, driftLimit: 0.64 },
   // 1980s flat-twelve wedge: long, wide-tailed and mid-engined, smooth power. Slow to rotate, slow to stop rotating: big stable arcs
-  lama: { muF: 1.02, muR: 1.11, slipPeakA: 0.15, tireSlide: 0.89, steerLock: 0.8, steerRate: 5, yawInertia: 1.14, cdA: 0.7, clA: 0.3, cgH: 0.42, torqueLow: 0.78, torquePeak: 0.6, driftLimit: 0.7 },
   // modern muscle: torque everywhere, long wheelbase feel, heavy nose
   brawler: { muF: 1.05, muR: 1.14, slipPeakA: 0.15, steerLock: 0.86, yawInertia: 1.06, cdA: 0.74, clA: 0.18, torqueLow: 0.74, driftLimit: 0.68 },
   // rear engine, big wing, track tires: huge grip and traction, a sharp peak, and a tail that keeps swinging once it goes

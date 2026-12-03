@@ -90,7 +90,7 @@ export class Game {
     if (!this.carList.length) this.carList = [FALLBACK_CAR];
     for (const c of this.carList) { c._spec = buildSpec(c); c._rate = ratings(c._spec); }
     const devCar = P.get('car'), devMap = P.get('map');
-    if (!this.carList.find((c) => c.id === this.save.car)) this.save.car = (this.carList.find((c) => c.id === 'kite') || this.carList[0]).id;   // new players start in the forgiving one
+    if (!this.carList.find((c) => c.id === this.save.car)) this.save.car = (this.carList.find((c) => c.id === 'missile') || this.carList[0]).id;   // new players start in the forgiving one
     if (devCar && this.carList.find((c) => c.id === devCar)) this.save.car = devCar;
     this.veh = new Vehicle(this.carOf(this.save.car)._spec);
     this.veh.events.shift = (d) => { this.audio.play('shift', { dir: d }); if (this.veh.rpm > this.veh.S.redline * 0.7 && this.exhaust && Math.random() < 0.6) { this.exhaust.pop(0.5); this.audio.play('pop', { intensity: 0.5 }); } };
