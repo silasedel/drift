@@ -1,0 +1,170 @@
+// DRIFT WORLD — online lobbies. Everyone who enters the same 4-character code shares a lobby over the same free public
+// MQTT brokers the phone controller uses (netlink.js): no account, no server of our own, works from the GitHub Pages site.
+// Each player sends a small state packet (~15 Hz while driving, 1 Hz in menus): name, map, car, paint, pose, speed, score.
+// Players on the same map see each other as translucent ghost cars with a name tag (no collisions), interpolated
+// ~150 ms behind real time so the motion is smooth. The lobby survives map changes and trips to the main menu, and the
+// code is remembered so a page reload rejoins it. Only game state goes over the wire: the name you chose, nothing else.
+import * as THREE from 'three';
+import { Broker, BROKERS } from '../game/netlink.js';
+import { cleanName } from './namefilter.js';
+import { leaderboard } from './leaderboard.js';
+
+const NS = 'driftworld-mp-v1/', CODE_KEY = 'driftworld.mp.code', ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const DELAY = 0.15, PEER_TIMEOUT = 8, RUN = new Set(['play', 'countdown', 'paused']);
+const _e = new THREE.Euler(), _v = new THREE.Vector3(), _q0 = new THREE.Quaternion(), _q1 = new THREE.Quaternion();
+const r2 = (x) => Math.round(x * 100) / 100;
+const lerpAng = (a, b, f) => { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return a + d * f; };
+
+export function normCode(s) { return String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6); }
+
+export class Multiplayer {
+  constructor(game) {
+    this.g = game; this.code = null; this.me = Math.random().toString(36).slice(2, 10);
+    this.peers = new Map(); this.seen = new Map(); this.brokers = []; this.n = 0; this.sendT = 0; this.uiT = 0; this.clock = 0;
+    this.onChange = null;                                     // menus refresh hook
+    this.badge = document.createElement('div'); this.badge.className = 'mp-badge'; this.badge.hidden = true;
+    this.badge.onclick = (e) => { e.stopPropagation(); this.g.menus && this.g.menus.mpPanel && this.g.menus.mpPanel(); };
+    this.tags = document.createElement('div'); this.tags.className = 'mp-tags';
+    document.body.append(this.tags, this.badge);
+    let saved = ''; try { saved = localStorage.getItem(CODE_KEY) || ''; } catch (e) { /* private mode */ }
+    if (normCode(saved).length >= 4) this.join(saved);
+    addEventListener('pagehide', () => this.send({ t: 'bye' }));
+  }
+  get name() { return leaderboard.lastName() || 'PLAYER'; }
+  get active() { return !!this.code; }
+  get connected() { return this.brokers.some((b) => b.ok); }
+  list() { return [...this.peers.values()].sort((a, b) => a.name.localeCompare(b.name)); }
+
+  create() { let c = ''; for (let i = 0; i < 4; i++) c += ABC[Math.floor(Math.random() * ABC.length)]; this.join(c); return c; }
+  join(code) {
+    code = normCode(code); if (code.length < 4) return false;
+    if (code === this.code) return true;
+    this.leave(true);
+    this.code = code; this.topic = NS + code + '/all';
+    try { localStorage.setItem(CODE_KEY, code); } catch (e) { /* private mode */ }
+    this.brokers = BROKERS.map((u) => new Broker(u, this.topic, (d) => this.recv(d), () => { this.sendT = 0; }));
+    this.sendT = 0; this.changed();
+    return true;
+  }
+  leave(quiet) {
+    if (!this.code) return;
+    this.send({ t: 'bye' });
+    const bs = this.brokers; this.brokers = []; setTimeout(() => bs.forEach((b) => b.close()), 250);
+    for (const p of this.peers.values()) this.dropGhost(p);
+    this.peers.clear(); this.seen.clear(); this.code = null; this.tags.innerHTML = '';
+    if (!quiet) { try { localStorage.removeItem(CODE_KEY); } catch (e) { /* private mode */ } }
+    this.changed();
+  }
+  send(obj) {
+    if (!this.code || !this.brokers.length) return;
+    const s = JSON.stringify({ ...obj, _s: this.me, _n: ++this.n });
+    for (const b of this.brokers) b.publish(this.topic, s);
+  }
+  recv(d) {
+    if (!d || d._s === this.me || typeof d._s !== 'string') return;
+    const last = this.seen.get(d._s) || 0; if (!(d._n > last)) return; this.seen.set(d._s, d._n);
+    if (d.t === 'bye') { const p = this.peers.get(d._s); if (p) { this.dropGhost(p); this.peers.delete(d._s); this.changed(); } return; }
+    if (d.t !== 'st') return;
+    let p = this.peers.get(d._s), isNew = false;
+    if (!p) { p = { id: d._s, samples: [], ghost: null, tag: null, loading: null }; this.peers.set(d._s, p); isNew = true; }
+    const c = cleanName(String(d.nm || '')); const name = c.ok ? c.name : 'PLAYER';
+    const moved = p.map !== d.map || p.state !== d.st || p.name !== name;
+    p.name = name; p.map = String(d.map || ''); p.car = String(d.car || ''); p.paint = d.pt ?? null; p.state = String(d.st || 'menu');
+    p.score = Math.max(0, Math.round(+d.sc || 0)); p.speed = +d.sp || 0; p.seen = this.clock;
+    if (Array.isArray(d.p) && d.p.length >= 6 && d.p.every(Number.isFinite)) {
+      p.samples.push({ t: this.clock, x: d.p[0], y: d.p[1], z: d.p[2], h: d.p[3], pi: d.p[4], ro: d.p[5], br: +d.br || 0 });
+      if (p.samples.length > 40) p.samples.splice(0, p.samples.length - 40);
+    }
+    if (isNew || moved) this.changed();
+  }
+  changed() { this.uiT = 0; try { this.onChange && this.onChange(); } catch (e) { /* menu gone */ } }
+
+  // ---- every frame (from game.loop, menus included)
+  update(dt) {
+    if (!this.code) { this.badge.hidden = true; return; }
+    this.clock += dt;
+    const g = this.g, inRun = RUN.has(g.state) && !!g.run, v = g.veh;
+    // send
+    this.sendT -= dt;
+    if (this.sendT <= 0) {
+      this.sendT = inRun && g.state !== 'paused' ? 1 / 15 : 1;
+      const m = { t: 'st', nm: this.name, map: inRun ? g.mapId : '', car: g.save && g.save.car, pt: g.save && g.save.paint, st: inRun ? g.state : (g.state === 'loading' ? 'loading' : 'menu'), sc: g.scoring ? Math.round(g.scoring.score || 0) : 0 };
+      if (inRun && v) { m.p = [r2(v.x), r2(v.y ?? 0), r2(v.z), r2(v.h), r2(Math.atan(v.slopeF || 0)), r2(Math.atan(v.slopeR || 0))]; m.sp = r2(v.speed || 0); m.br = r2(v.brake || 0); }
+      this.send(m);
+    }
+    // forget players who went quiet
+    for (const [id, p] of this.peers) if (this.clock - p.seen > PEER_TIMEOUT) { this.dropGhost(p); this.peers.delete(id); this.changed(); }
+    // ghosts
+    for (const p of this.peers.values()) {
+      const show = inRun && p.map === g.mapId && RUN.has(p.state) && p.samples.length > 0;
+      if (show) this.poseGhost(p, dt); else this.hideGhost(p);
+    }
+    // badge (twice a second)
+    this.uiT -= dt; if (this.uiT <= 0) { this.uiT = 0.5; this.drawBadge(inRun); }
+  }
+
+  drawBadge(inRun) {
+    const B = this.badge, ps = this.list(), on = this.connected;
+    B.hidden = false; B.classList.toggle('ingame', inRun); B.classList.toggle('off', !on);
+    const with_ = ps.length ? ps.map((p) => p.name).slice(0, 3).join(', ') + (ps.length > 3 ? ` +${ps.length - 3}` : '') : '';
+    const where = inRun ? 'IN GAME' : 'IN LOBBY';
+    B.innerHTML = `<i class="dot"></i><b>${where}</b>${with_ ? ` <span>with ${esc(with_)}</span>` : ' <span>waiting for players</span>'}<em>${this.code}</em>`;
+    if (!on) B.innerHTML = `<i class="dot"></i><b>CONNECTING</b><em>${this.code}</em>`;
+  }
+
+  // ---- ghost cars
+  ensureGhost(p) {
+    const g = this.g;
+    if (p.ghost && p.ghost.car === p.car && p.ghost.paint === p.paint) return p.ghost;
+    if (p.loading) return null;
+    const want = p.car, paint = p.paint;
+    p.loading = (async () => {
+      let model = null;
+      try { if (g.mCar && g.mCar.loadCar) model = await g.mCar.loadCar(want, paint != null ? { paint } : {}); } catch (e) { /* unknown car: fall back below */ }
+      if (!model) { try { model = await g.mCar.loadCar(g.save.car); } catch (e) { model = null; } }
+      p.loading = null;
+      if (!model || !this.peers.has(p.id)) { model && model.dispose && model.dispose(); return; }
+      this.dropGhost(p, true);
+      model.root.traverse((o) => {
+        if (!o.isMesh) return; o.castShadow = false; o.receiveShadow = false;
+        const ghostly = (m) => { const c = m.clone(); c.transparent = true; c.opacity = Math.min(c.opacity ?? 1, 0.55); c.depthWrite = true; return c; };
+        o.material = Array.isArray(o.material) ? o.material.map(ghostly) : ghostly(o.material);
+      });
+      p.ghost = { model, car: want, paint, wheel: 0 };
+      if (!p.tag) { p.tag = document.createElement('div'); p.tag.className = 'mp-tag'; this.tags.append(p.tag); }
+    })();
+    return null;
+  }
+  poseGhost(p, dt) {
+    const G = this.ensureGhost(p); if (!G) return;
+    const g = this.g, M = G.model, S = p.samples, t = this.clock - DELAY;
+    let a = S[0], b = S[S.length - 1];
+    for (let i = S.length - 1; i > 0; i--) if (S[i - 1].t <= t) { a = S[i - 1]; b = S[i]; break; }
+    const span = b.t - a.t, f = span > 1e-4 ? Math.min(1.25, Math.max(0, (t - a.t) / span)) : 1;   // brief extrapolation past the newest packet
+    const x = a.x + (b.x - a.x) * f, y = a.y + (b.y - a.y) * f, z = a.z + (b.z - a.z) * f;
+    if (!M.root.parent) g.scene.add(M.root);
+    M.root.visible = true;
+    // snap if they teleported (restart, new map), else glide
+    if (G.placed && _v.set(x, y, z).distanceToSquared(M.root.position) < 40 * 40) M.root.position.lerp(_v, Math.min(1, dt * 18)); else M.root.position.set(x, y, z);
+    G.placed = true;
+    _e.set(a.pi + (b.pi - a.pi) * f, lerpAng(a.h, b.h, f) + Math.PI, a.ro + (b.ro - a.ro) * f, 'YXZ'); M.root.quaternion.setFromEuler(_e);
+    G.wheel -= (p.speed / 0.33) * dt; if (M.wheels) for (const w of M.wheels) if (w) w.rotation.x = G.wheel;
+    // name tag above the roof
+    if (p.tag && g.state === 'paused') p.tag.hidden = true;
+    else if (p.tag && g.camera) {
+      _v.copy(M.root.position); _v.y += 1.9; _v.project(g.camera);
+      const dist = g.camera.position.distanceTo(M.root.position), vis = _v.z < 1 && _v.z > -1 && Math.abs(_v.x) < 1.1 && Math.abs(_v.y) < 1.1 && dist < 600;
+      p.tag.hidden = !vis;
+      if (vis) {
+        p.tag.style.transform = `translate(${((_v.x + 1) / 2 * innerWidth).toFixed(1)}px, ${((1 - _v.y) / 2 * innerHeight).toFixed(1)}px) translate(-50%, -100%) scale(${Math.max(0.6, Math.min(1, 40 / Math.max(1, dist))).toFixed(2)})`;
+        const txt = `${esc(p.name)}<i>${p.score ? p.score.toLocaleString() : ''}</i>`; if (p.tag._t !== txt) { p.tag._t = txt; p.tag.innerHTML = txt; }
+      }
+    }
+  }
+  hideGhost(p) { if (p.ghost) p.ghost.model.root.visible = false; if (p.tag) p.tag.hidden = true; if (p.ghost) p.ghost.placed = false; }
+  dropGhost(p, keepTag) {
+    if (p.ghost) { const r = p.ghost.model.root; r.parent && r.parent.remove(r); r.traverse((o) => { if (o.isMesh) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => m.dispose()); }); p.ghost.model.dispose && p.ghost.model.dispose(); p.ghost = null; }
+    if (p.tag && !keepTag) { p.tag.remove(); p.tag = null; }
+  }
+}
+function esc(s) { return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }

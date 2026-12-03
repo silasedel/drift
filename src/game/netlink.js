@@ -5,7 +5,7 @@
 //   host → pads: room (local only), joined, hud, haptic, host-left        pads → host: hello, in, ev
 // Controller input only; nothing personal goes over it.
 
-const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
+export const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
 const NS = 'driftworld-v1/';
 const enc = new TextEncoder(), dec = new TextDecoder();
 
@@ -14,7 +14,7 @@ function varLen(n) { const o = []; do { let b = n % 128; n = Math.floor(n / 128)
 function str(s) { const b = enc.encode(s); return [b.length >> 8, b.length & 255, ...b]; }
 function packet(type, body) { const out = new Uint8Array(1 + varLen(body.length).length + body.length); const h = [type, ...varLen(body.length)]; out.set(h, 0); out.set(body, h.length); return out; }
 
-class Broker {
+export class Broker {
   constructor(url, topicIn, onPayload, onUp) {
     this.url = url; this.topicIn = topicIn; this.onPayload = onPayload; this.onUp = onUp; this.ok = false; this.closed = false; this.buf = new Uint8Array(0);
     this.open();

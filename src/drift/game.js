@@ -8,6 +8,7 @@ import { MAT_QUALITY } from '../core/materials.js';
 import { clamp, damp } from '../core/noise.js';
 import { Level } from '../run/level.js';
 import { tick } from '../run/tick.js';
+import { Multiplayer } from './mp.js';
 import { MAPS, MAP_ORDER } from './maps.js';
 import { prepareMap, updateCones, resetCones, collideSolids } from './world.js';
 import { Vehicle } from './vehicle.js';
@@ -83,6 +84,7 @@ export class Game {
     if (mHud) this.hud = new mHud.DriftHUD(ui);
     if (mTouch) this.touch = new mTouch.TouchDrive(ui, this.input);
     if (mMenus) this.menus = new mMenus.Menus(ui, this);
+    try { this.mp = new Multiplayer(this); } catch (e) { console.warn('[mp] off', e); this.mp = null; }   // online lobbies + ghost cars
     this.boot_ = new BootScreen(ui); this.booting = true; this.boot_.set(0.04, 'Starting engines', TIPS[Math.floor(Math.random() * TIPS.length)]);
     if (mSmoke) this.smoke = new mSmoke.TireSmoke(this.scene, { max: this.isTouch ? 2200 : 5000, quality: this.settings.smoke === 'low' || this.isTouch ? 'low' : 'high', renderer: this.renderer.gl });
     if (mSkid) this.skids = new mSkid.SkidMarks(this.scene, { max: 6000 });
@@ -276,7 +278,7 @@ export class Game {
   // ------------------------------------------------------------------ loop
   // [rp] the frame-rate governor now lives in the renderer (Renderer.autoScale: dynamic resolution from the frame interval and
   // GPU timer queries, no target reallocation hitch); it gets the true frame interval here, the physics step stays clamped.
-  loop(now) { if (this.halted) return; requestAnimationFrame((t) => this.loop(t)); let dt = (now - this.last) / 1000; this.last = now; if (!(dt > 0)) dt = 0.016; this.renderer.frameDt = dt; this.trackLoad(dt); this.step(Math.min(dt, 0.05)); }
+  loop(now) { if (this.halted) return; requestAnimationFrame((t) => this.loop(t)); let dt = (now - this.last) / 1000; this.last = now; if (!(dt > 0)) dt = 0.016; this.renderer.frameDt = dt; this.trackLoad(dt); this.step(Math.min(dt, 0.05)); if (this.mp) { try { this.mp.update(Math.min(dt, 0.1)); } catch (e) { /* never stop the game for the lobby */ } } }
   // [lead] fast frame-time watch (~0.25 s): frameLoad drops toward 0.4 when frames run long (a crash, a big smoke cloud) and
   // climbs back to 1 once they are on time; the effects scale their smoke budget by it, so spikes do not cost the 60
   trackLoad(dt) { if (!(dt > 0) || dt > 0.25) return; const hz = (this.renderer.drs && this.renderer.drs.hz) || 60, fm = 1 / hz; this._ema = this._ema ? this._ema + (dt - this._ema) * Math.min(1, dt / 0.25) : dt; const want = this._ema > fm * 1.08 ? Math.max(0.4, (this.frameLoad ?? 1) - dt * 2.5) : Math.min(1, (this.frameLoad ?? 1) + dt * 0.4); this.frameLoad = want; }

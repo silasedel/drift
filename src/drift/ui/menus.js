@@ -8,6 +8,9 @@ import { h, esc, num, clamp, ICON, ART_BASE, art, artImg, artBg } from './pedals
 import { store } from './store.js';
 import { fmtTime } from './hud.js';
 import { resultsBoard, boardsPage } from './lbui.js';   // [lb]
+import { leaderboard as LB } from '../leaderboard.js';
+import { cleanName, NAME_MAX } from '../namefilter.js';
+import { normCode } from '../mp.js';
 
 const DIRS = { ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1], ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0] };
 const TIERS = ['bronze', 'silver', 'gold'];
@@ -283,6 +286,59 @@ export class Menus {
     this.focusEl = null;
     if (m._prev && m._prev.isConnected) this.setFocus(m._prev, false); else this.focusAuto();
   }
+  // [mp] player name: asked once on first launch, used for the leaderboard and in multiplayer lobbies
+  nameModal(then) {
+    const m = this.modal(`<h3>YOUR DRIVER NAME</h3><p>Shown on leaderboards and to players in your lobby.</p><div class="lb-form"><input class="lb-in" type="text" maxlength="${NAME_MAX}" placeholder="YOUR NAME" autocomplete="off" spellcheck="false" autocapitalize="characters" aria-label="Driver name"></div><p class="mp-err"></p><div class="fm-actions"><button class="fm-b primary"><span>SAVE</span></button></div>`);
+    const input = m.querySelector('input'), err = m.querySelector('.mp-err'), ok = m.querySelector('button');
+    input.value = LB.lastName(); input.dataset.nav = '';
+    input.addEventListener('input', () => { const v = input.value.replace(/[^A-Za-z0-9 _-]/g, ''); if (v !== input.value) input.value = v; err.textContent = ''; });
+    const go = () => { const c = cleanName(input.value); if (!c.ok) { err.textContent = c.reason; input.focus(); return; } LB.rememberName(c.name); this.closeModal(m); then && then(c.name); };
+    input.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.code === 'Enter' || e.code === 'NumpadEnter') { e.preventDefault(); go(); } });
+    ok.onclick = go;
+    setTimeout(() => { input.focus(); input.select(); }, 30);
+    return m;
+  }
+  // [mp] lobby panel: create / join with a code, see who is in it and where, jump to their map, leave
+  mpPanel() {
+    const g = this.g, mp = g.mp; if (!mp) { this.toastModal('Multiplayer is not available in this browser.'); return; }
+    if (!LB.lastName()) { this.nameModal(() => this.mpPanel()); return; }
+    const m = this.modal('<div class="mp-panel"></div>'), P = m.querySelector('.mp-panel');
+    const close = () => { this._mpRefresh = null; this.closeModal(m); };
+    const draw = () => {
+      if (!P.isConnected) { this._mpRefresh = null; return; }
+      const name = esc(LB.lastName());
+      if (!mp.code) {
+        P.innerHTML = `<h3>MULTIPLAYER</h3><p>Drive with friends anywhere: create a lobby and share its code, or enter theirs. Players on the same map see each other as ghost cars.</p>
+          <div class="mp-row"><button class="fm-b primary mp-create"><span>CREATE LOBBY</span></button></div>
+          <div class="lb-form mp-join"><input class="lb-in" type="text" maxlength="6" placeholder="CODE" autocomplete="off" spellcheck="false" autocapitalize="characters" aria-label="Lobby code"><button class="fm-b"><span>JOIN</span></button></div>
+          <p class="mp-err"></p>
+          <div class="mp-foot"><span>Driving as <b>${name}</b></span><button class="fm-b mp-name"><span>CHANGE NAME</span></button><button class="fm-b mp-close"><span>CLOSE</span></button></div>`;
+        const inp = P.querySelector('.mp-join input');
+        const join = () => { const c = normCode(inp.value); if (c.length < 4) { P.querySelector('.mp-err').textContent = 'Codes are 4 characters.'; inp.focus(); return; } mp.join(c); draw(); };
+        inp.addEventListener('input', () => { inp.value = normCode(inp.value); });
+        inp.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.code === 'Enter' || e.code === 'NumpadEnter') { e.preventDefault(); join(); } });
+        P.querySelector('.mp-join button').onclick = join;
+        P.querySelector('.mp-create').onclick = () => { mp.create(); draw(); };
+      } else {
+        const ps = mp.list(), mapName = (id) => { const x = this.maps().find((q) => q.id === id); return x ? x.name : ''; };
+        const rows = ps.length ? ps.map((p) => {
+          const where = p.state === 'menu' ? 'in menus' : p.state === 'loading' ? 'loading' : mapName(p.map) ? 'driving ' + esc(mapName(p.map)) : 'driving';
+          const can = p.map && mapName(p.map) && !(g.mapId === p.map && ['play', 'countdown', 'paused'].includes(g.state));
+          return `<div class="mp-p"><b>${esc(p.name)}</b><span>${where}${p.score && p.map ? ' · ' + p.score.toLocaleString() : ''}</span>${can ? `<button class="fm-b mp-go" data-map="${esc(p.map)}"><span>JOIN MAP</span></button>` : ''}</div>`;
+        }).join('') : '<div class="mp-p empty">Waiting for players: share the code.</div>';
+        P.innerHTML = `<h3>LOBBY</h3><div class="mp-code">${mp.code}</div><p class="mp-st">${mp.connected ? 'Connected' : 'Connecting…'} · tell a friend to open the game, choose MULTIPLAYER and enter this code</p>
+          <div class="mp-list"><div class="mp-p me"><b>${name}</b><span>you</span></div>${rows}</div>
+          <div class="mp-foot"><button class="fm-b mp-leave"><span>LEAVE LOBBY</span></button><button class="fm-b mp-name"><span>CHANGE NAME</span></button><button class="fm-b primary mp-close"><span>CLOSE</span></button></div>`;
+        P.querySelector('.mp-leave').onclick = () => { mp.leave(); draw(); };
+        P.querySelectorAll('.mp-go').forEach((b) => { b.onclick = () => { close(); this.launch(b.dataset.map); }; });
+      }
+      P.querySelectorAll('button').forEach((b) => { b.dataset.nav = ''; });
+      P.querySelector('.mp-close').onclick = close;
+      P.querySelector('.mp-name').onclick = () => { this.nameModal(() => draw()); };
+    };
+    this._mpRefresh = draw; draw();
+    const tick = setInterval(() => { if (!P.isConnected) { clearInterval(tick); return; } if (mp.code) draw(); }, 2000);
+  }
   toastModal(text) {
     const m = this.modal(`<p>${text}</p><div class="fm-actions"><button class="fm-b primary"><span>OK</span></button></div>`);
     m.querySelector('button').onclick = () => this.closeModal(m);
@@ -403,6 +459,9 @@ export class Menus {
     this.btn(list, 'DRIVE', maps.length ? `<i class="s1">${ICON.star}</i>${earned}/${maps.length * 3}` : '', () => this.push(() => this.mapsPage()), 'go').dataset.autofocus = '';
     this.btn(list, 'GARAGE', car ? esc(car.name) : '', () => this.push(() => this.garagePage()));
     this.btn(list, 'LEADERBOARDS', '', () => this.push(() => boardsPage(this)));   // [lb]
+    const mpB = this.btn(list, 'MULTIPLAYER', g.mp && g.mp.code ? 'LOBBY ' + g.mp.code : '', () => this.mpPanel());
+    if (g.mp) g.mp.onChange = () => { if (mpB.isConnected) mpB.querySelector('.sub').textContent = g.mp.code ? 'LOBBY ' + g.mp.code : ''; if (this._mpRefresh) this._mpRefresh(); };
+    if (!LB.lastName() && !this._askedName) { this._askedName = true; setTimeout(() => this.nameModal(), 350); }
     if (g.isTouch) this.btn(list, 'USE AS CONTROLLER', '', () => this.controllerModeModal());
     this.btn(list, 'SETTINGS', '', () => this.push(() => this.settingsPage()));
     // [lead] phone pairing lives in a small QR card in the bottom-right corner of the main menu (no menu entry, no credits page)
@@ -663,6 +722,7 @@ export class Menus {
     const coach = g.hud && g.hud.coach;
     if (coach && coach.active) this.btn(list, 'SKIP THE LESSON', '', () => { coach.skip(); g.resume(); });
     if (!g.isTouch) this.btn(list, 'CONNECT PHONE', g.remote && g.remote.connected ? '● CONNECTED' : 'SHOW QR CODE', () => this.push(() => this.connectPage()));
+    this.btn(list, 'MULTIPLAYER', g.mp && g.mp.code ? 'LOBBY ' + g.mp.code : 'PLAY WITH FRIENDS', () => this.mpPanel());
     this.btn(list, 'SETTINGS', '', () => this.push(() => this.settingsPage()));
     this.btn(list, 'GARAGE', 'ENDS THIS RUN', () => this.leaveTo('garage', { map: m && m.id }));
     this.btn(list, 'QUIT TO MENU', '', () => g.toMenu());
