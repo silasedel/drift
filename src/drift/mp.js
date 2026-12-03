@@ -64,7 +64,9 @@ export class Multiplayer {
     this.send({ t: 'bye' });
     const bs = this.brokers; this.brokers = []; setTimeout(() => bs.forEach((b) => b.close()), 250);
     for (const p of this.peers.values()) this.dropGhost(p);
-    this.peers.clear(); this.seen.clear(); this.code = null; this.host = false; this.tags.innerHTML = '';
+    this.peers.clear(); this.seen.clear(); this.code = null; this.host = false; this.group = null; this.tags.innerHTML = '';
+    this.badge.hidden = true; this.badge.innerHTML = '';   // [mp] gone from the lobby at once, not on the next frame
+    const R = this.g.run; if (R && R.hold) { R.hold = false; this.g.hud && this.g.hud.banner && this.g.hud.banner(''); }
     if (!quiet) { try { localStorage.removeItem(CODE_KEY); localStorage.removeItem(HOST_KEY); } catch (e) { /* private mode */ } }
     this.changed();
   }
