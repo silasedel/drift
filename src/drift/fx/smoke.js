@@ -493,7 +493,7 @@ export class TireSmoke {
       inherit: 0.5,             // fraction of emitter velocity the smoke starts with
       spread: 0.9,              // m/s random ejection speed (+ a share of emitter speed)
       dragLin: 1.4, dragQuad: 0.85,
-      buoyancy: 1.7, heatTau: 1.9, heatFloor: 0.10,
+      buoyancy: 0.75, heatTau: 1.1, heatFloor: 0.03,   // [lead] tire smoke is heavy and cools fast: it rolls out low along the road and only lifts a little
       turbulence: 0.5,          // m/s ambient eddies
       wakeTurbulence: 1.0,      // scale of the extra churn fresh smoke gets from the car's wake
       wakeSize: 1.9,            // m the wake can add to a fresh puff (reached at ~40 m/s)
@@ -502,7 +502,7 @@ export class TireSmoke {
       groundShadow: 0.85,       // darkness of the plume's shadow on the road (0 = off)
       brightness: 1.0,          // overall gain on the lit smoke (exposure trim)
       veil: 0.06,               // most the near-camera veil may hide
-      cameraClear: 9.0,         // m: smoke nearer the lens than this thins out (to 15 %), so a chase camera keeps the car in view (0 = no veil: smoke around the lens just fades)
+      cameraClear: 11.0,         // m: smoke nearer the lens than this thins out (to 15 %), so a chase camera keeps the car in view (0 = no veil: smoke around the lens just fades)
       erosion: 0.58,            // how far the shared noise eats into each puff (wispier ↔ fuller)
       scatter: 3.0,             // forward-scatter rim when looking toward the sun
       fillBudget: opts.fillBudget ?? (low ? 9 : 20),   // max overdraw (screens) before near, huge puffs are thinned
