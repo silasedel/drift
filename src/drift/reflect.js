@@ -41,7 +41,10 @@ const FOLIAGE_LAYER = 5, SMALL_LAYER = 6, CASTER_LAYER = 7, PROBE_ONLY_LAYER = 8
 const MAIN_MASK = (1 << 0) | (1 << FOLIAGE_LAYER) | (1 << SMALL_LAYER) | (1 << NOPROBE_LAYER), SHADOW_MASK = MAIN_MASK | (1 << CASTER_LAYER);
 const FOLIAGE_RE = /grass|leaf|leaves|foliage|fern|flower|bush|petal|weed|shrub|scrub|clover|hibiscus|reed/i;
 const HALO_VS = /* glsl */`
-  attribute vec3 instanceColor; varying vec2 vUv; varying vec3 vCol;
+  #ifndef USE_INSTANCING_COLOR
+  attribute vec3 instanceColor;
+  #endif
+  varying vec2 vUv; varying vec3 vCol;   // three declares instanceColor itself when the mesh has instance colours
   void main(){
     vUv = uv; vCol = instanceColor;
     vec4 c = modelViewMatrix * vec4(instanceMatrix[3].xyz, 1.0);
