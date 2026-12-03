@@ -321,14 +321,19 @@ export class Vehicle {
       let TbS = brakeF * (1 - S.brakeBias) * wR;
       if (TbS > 0) { let capT = 0; for (let j = 0; j < 2; j++) { const q = rk[j], sy = Math.abs(q[1] / q[3]) / (S.slipPeakA * (S.rearPeakK ?? 0.72)); capT += q[2] * muX * wR * Math.max(0.15, 1 - (S.absLatR ?? 0.6) * Math.min(1, sy)); } TbS = Math.min(TbS, capT * 0.9); }
       const Tb = TbS + this.handbrake * S.handbrakeT;
-      const Tdrive = driveT * rearSplit, slR = S.slideR ?? slideK;   // [lead] rear tires are stiffer than the fronts (rearPeakK): they peak at a smaller slip angle, so turn-in does not swing the tail out and steal the turn
+      let Tdrive = driveT * rearSplit; const slR = S.slideR ?? slideK, fallR = S.tyreFallR ?? fall;   // [lead] rear tires are stiffer than the fronts (rearPeakK): they peak at a smaller slip angle, so turn-in does not swing the tail out and steal the turn
+      // limited-slip differential (S.diffTBR = torque bias ratio; none = locked): the axle can only take as much drive as
+      // the lighter-loaded wheel can react, times the bias ratio. Hard cornering unloads the inside rear, so floored power
+      // spins it up instead of overpowering the loaded outside tire. A mechanical part, not an aid.
+      const TBR = S.diffTBR;
+      if (TBR && Tdrive > 0) { const cMin = Math.min(rk[0][2], rk[1][2]) * muX * wR; Tdrive = Math.min(Tdrive, cMin * (1 + TBR) + (S.diffPreload ?? 150)); }
       let w = this.wRear;
       const N = 3, hdt = dt / N;
       for (let k = 0; k < N; k++) {
         let Fx = 0, stiff = 0;
         for (let j = 0; j < 2; j++) {
           const q = rk[j], sxn = ((w * wR - q[0]) / q[3]) / S.slipPeakK, syn = (q[1] / q[3]) / (S.slipPeakA * (S.rearPeakK ?? 0.72)), sl = Math.hypot(sxn, syn);
-          if (sl > 1e-6) Fx += q[2] * muX * tyreCurve(sl, slR, fall) * sxn / sl;
+          if (sl > 1e-6) Fx += q[2] * muX * tyreCurve(sl, slR, fallR) * sxn / sl;
           stiff += q[2] * muX * 1.6 * wR / (q[3] * S.slipPeakK) / Math.max(1, sl);
         }
         let wn = w + (Tdrive - Fx * wR) * hdt / (I + stiff * wR * hdt);
@@ -341,7 +346,7 @@ export class Vehicle {
       for (let j = 0; j < 2; j++) {
         const i = j + 2, q = rk[j], pf = this.wp[i][0], pr = this.wp[i][1];
         const sxn = ((this.wRear * wR - q[0]) / q[3]) / S.slipPeakK, syn = (q[1] / q[3]) / (S.slipPeakA * (S.rearPeakK ?? 0.72)), sl = Math.hypot(sxn, syn);
-        const F = q[2] * tyreCurve(sl, slR, fall);
+        const F = q[2] * tyreCurve(sl, slR, fallR);
         let Fxw = 0, Fyw = 0;
         if (sl > 1e-6) { Fxw = F * muX * sxn / sl; Fyw = -F * syn / sl; }
         this.spin[i] = this.wRear; this.slip[i] = sl;
