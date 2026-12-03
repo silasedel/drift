@@ -1,0 +1,672 @@
+{
+  "version": 1,
+  "status": "complete (first pass)",
+  "units": "mm, kg, kW, Nm, rpm; steerLockDeg = max road-wheel angle (inner wheel) at full lock; steeringRatio = handwheel:road-wheel; lockToLockTurns = handwheel turns",
+  "notes": "Stock specs unless noted. 'est' marks values without a hard source. Steering lock is derived from published turning circles where no direct figure exists.",
+  "cars": {
+    "tesla": {
+      "name": "Tesla Model S Plaid (2023)",
+      "power": {
+        "kW": 760,
+        "hp": 1020,
+        "rpm": "peak ~80-100 km/h (EV)"
+      },
+      "torque": {
+        "Nm": 1420,
+        "rpm": "0 (EV, flat from standstill)",
+        "note": "Tesla does not publish torque; 1420 is est"
+      },
+      "maxMotorRpm": 20000,
+      "massKg": 2190,
+      "weightFront": 0.49,
+      "wheelbaseMm": 2960,
+      "trackFMm": 1662,
+      "trackRMm": 1700,
+      "tireF": "265/35R21 (21in Arachnid) or 255/45R19",
+      "tireR": "295/30R21 or 285/40R19",
+      "tireCompound": "summer UHP (Michelin Pilot Sport 4S or Goodyear Eagle F1 Supercar 3R on 21in); all-season on 19in",
+      "drivetrain": "AWD tri-motor: 1 front PM motor, 2 independent rear PM motors (true torque vectoring)",
+      "diff": "front open + rear motor-per-wheel torque vectoring",
+      "gearbox": {
+        "type": "single-speed fixed reduction",
+        "ratioF": 7.56,
+        "ratioR": 7.56
+      },
+      "steeringRatio": 12.2,
+      "lockToLockTurns": 2.33,
+      "steerLockDeg": 39.6,
+      "sources": [
+        "https://www.tesla.com/ownersmanual/models/en_us/GUID-E414862C-CFA1-4A0B-9548-BE21C32CAA58.html",
+        "https://autos.yahoo.com/tested-2021-tesla-model-plaid-140000565.html",
+        "https://www.tirerack.com/tires/tesla/model-s-plaid",
+        "https://service.tesla.com/docs/ModelS/ServiceManual/Palladium/en-us/GUID-92AB1F42-7358-45AD-BACC-90A41BB3E715.html"
+      ],
+      "confidence": "high for power, gearing, tires, mass; torque and weight split est",
+      "steerLockOuterDeg": 29.5,
+      "turningRadius": "12.3 m curb-to-curb diameter",
+      "steeringNote": "variable-ratio EPS; 2.33 turns lock-to-lock per owner's manual; ratio derived (est); yoke or wheel",
+      "trackNote": "tracks est (not found)"
+    },
+    "laurel": {
+      "name": "Nissan Laurel C33 Medalist Club S (RB20DET)",
+      "power": {
+        "kW": 151,
+        "PS": 205,
+        "rpm": 6400
+      },
+      "torque": {
+        "Nm": 265,
+        "rpm": 3200
+      },
+      "redline": 7500,
+      "swap": {
+        "engine": "RB25DET",
+        "kW": 184,
+        "PS": 250,
+        "rpm": 6400,
+        "Nm": 319,
+        "torqueRpm": 4000
+      },
+      "massKg": 1380,
+      "weightFront": 0.55,
+      "wheelbaseMm": 2670,
+      "trackFMm": 1460,
+      "trackRMm": 1455,
+      "tireF": "205/60R15",
+      "tireR": "205/60R15",
+      "tireCompound": "street summer radial (est)",
+      "drivetrain": "RWD",
+      "diff": "rear viscous LSD (Club S std); HICAS-II 4WS",
+      "gearbox": {
+        "type": "5MT (FS5R30A family) or 4AT",
+        "ratios": [
+          3.321,
+          1.902,
+          1.308,
+          1.0,
+          0.759
+        ],
+        "final": 4.111,
+        "note": "ratios/final unverified"
+      },
+      "steeringRatio": 15.0,
+      "lockToLockTurns": 3.1,
+      "steerLockDeg": 42.8,
+      "sources": [
+        "https://www.nissan-global.com/EN/HERITAGE_COLLECTION/laurel_rb20.html",
+        "https://www.goo-net.com/catalog/NISSAN/LAUREL/1501255/",
+        "https://www.jdmbuysell.com/learn/nissan/laurel/c33/",
+        "https://www.carsensor.net/catalog/nissan/laurel/F001/M001G029/"
+      ],
+      "confidence": "high for power/torque; medium for mass; low for gearing, tracks, tires",
+      "steerLockOuterDeg": 31.6,
+      "turningRadius": "~5.0-5.1 m (NA Medalist lists 5.0 m)",
+      "steeringNote": "ratio and turns est; HICAS-II rear steer"
+    },
+    "r32": {
+      "name": "Nissan Skyline GT-R (BNR32)",
+      "power": {
+        "kW": 206,
+        "PS": 280,
+        "rpm": 6800
+      },
+      "torque": {
+        "Nm": 353,
+        "rpm": 4400
+      },
+      "redline": 8000,
+      "massKg": 1430,
+      "weightFront": 0.59,
+      "wheelbaseMm": 2615,
+      "trackFMm": 1480,
+      "trackRMm": 1480,
+      "tireF": "225/50R16",
+      "tireR": "225/50R16",
+      "tireCompound": "summer performance (Bridgestone Potenza RE71, est)",
+      "drivetrain": "AWD ATTESA E-TS: 0:100 normally, up to 50:50 front on rear slip (hydraulic multi-plate clutch)",
+      "diff": "rear viscous LSD; Super-HICAS rear steer",
+      "gearbox": {
+        "type": "5MT",
+        "ratios": [
+          3.214,
+          1.925,
+          1.302,
+          1.0,
+          0.752
+        ],
+        "final": 4.111
+      },
+      "steeringRatio": 15.0,
+      "lockToLockTurns": 2.9,
+      "steerLockDeg": 39.9,
+      "sources": [
+        "https://en.wikipedia.org/wiki/Nissan_Skyline_GT-R",
+        "https://221616.com/catalog/nissan/skyline/198905_199308/1501472/",
+        "https://www.nissan-global.com/EN/HERITAGE_COLLECTION/skyline_gt-r_1989.html"
+      ],
+      "confidence": "high",
+      "steerLockOuterDeg": 29.6,
+      "turningRadius": "5.3 m (221616.com catalog)",
+      "steeringNote": "lock derived from 5.3 m radius; ratio/turns est; Super-HICAS rear steer"
+    },
+    "r33": {
+      "name": "Nissan Skyline GT-R V-spec (BCNR33, Pandem)",
+      "power": {
+        "kW": 206,
+        "PS": 280,
+        "rpm": 6800
+      },
+      "torque": {
+        "Nm": 368,
+        "rpm": 4400
+      },
+      "redline": 8000,
+      "massKg": 1540,
+      "weightFront": 0.6,
+      "wheelbaseMm": 2720,
+      "trackFMm": 1480,
+      "trackRMm": 1490,
+      "tireF": "245/45ZR17",
+      "tireR": "245/45ZR17",
+      "tireCompound": "summer performance (Bridgestone Potenza, est)",
+      "drivetrain": "AWD ATTESA E-TS Pro 0:100 to 50:50",
+      "diff": "active rear LSD (V-spec)",
+      "gearbox": {
+        "type": "Getrag 6MT",
+        "ratios": [
+          3.827,
+          2.36,
+          1.685,
+          1.312,
+          1.0,
+          0.793
+        ],
+        "final": 4.111,
+        "note": "manifest currently uses R32 5-speed ratios: wrong for R33"
+      },
+      "steeringRatio": 15.0,
+      "lockToLockTurns": 2.75,
+      "steerLockDeg": 37.6,
+      "sources": [
+        "https://en.wikipedia.org/wiki/Nissan_Skyline_GT-R",
+        "https://221616.com/catalog/nissan/skyline/199308_199901/1501468/",
+        "https://www.nissan-global.com/EN/HERITAGE_COLLECTION/211_skyline_gt-r_v-spec.html"
+      ],
+      "confidence": "high for engine/gearbox; weight split est",
+      "steerLockOuterDeg": 28.5,
+      "turningRadius": "5.7 m (221616.com catalog)",
+      "steeringNote": "lock derived from 5.7 m radius; ratio/turns est; Super-HICAS"
+    },
+    "ronin": {
+      "name": "Nissan Skyline GT-R V-spec (BNR34)",
+      "power": {
+        "kW": 206,
+        "PS": 280,
+        "rpm": 6800
+      },
+      "torque": {
+        "Nm": 392,
+        "rpm": 4400
+      },
+      "redline": 8000,
+      "massKg": 1560,
+      "weightFront": 0.57,
+      "wheelbaseMm": 2665,
+      "trackFMm": 1480,
+      "trackRMm": 1490,
+      "tireF": "245/40ZR18",
+      "tireR": "245/40ZR18",
+      "tireCompound": "summer performance (Bridgestone Potenza RE040, est)",
+      "drivetrain": "AWD ATTESA E-TS Pro 0:100 to 50:50",
+      "diff": "active rear LSD (V-spec)",
+      "gearbox": {
+        "type": "Getrag 6MT",
+        "ratios": [
+          3.827,
+          2.36,
+          1.685,
+          1.312,
+          1.0,
+          0.793
+        ],
+        "final": 3.545
+      },
+      "steeringRatio": 15.0,
+      "lockToLockTurns": 2.75,
+      "steerLockDeg": 37.7,
+      "sources": [
+        "https://en.wikipedia.org/wiki/Nissan_Skyline_GT-R",
+        "https://221616.com/catalog/nissan/skyline/199805_200208/1501419/",
+        "https://www.nissan-global.com/EN/HERITAGE_COLLECTION/280_skyline_gt-r_v-spec_ii.html"
+      ],
+      "confidence": "high; weight split est",
+      "steerLockOuterDeg": 28.4,
+      "turningRadius": "5.6 m (221616.com catalog, V-spec)",
+      "steeringNote": "lock derived from 5.6 m radius; ratio/turns est; Super-HICAS"
+    },
+    "r35": {
+      "name": "Nissan GT-R MY15 Premium (LB-Works body)",
+      "power": {
+        "kW": 406,
+        "hp": 545,
+        "rpm": 6400
+      },
+      "torque": {
+        "Nm": 632,
+        "rpm": "3200-5800"
+      },
+      "redline": 7000,
+      "lbWorksNote": "LB-Works is aero/body only; no standard LB power figure",
+      "massKg": 1740,
+      "weightFront": 0.54,
+      "wheelbaseMm": 2780,
+      "trackFMm": 1590,
+      "trackRMm": 1600,
+      "tireF": "255/40ZRF20",
+      "tireR": "285/35ZRF20",
+      "tireCompound": "run-flat summer (Dunlop SP Sport Maxx GT600 DSST CTT / Bridgestone Potenza RE070R)",
+      "drivetrain": "AWD ATTESA E-TS, rear transaxle, rear-biased 0:100 to 50:50",
+      "diff": "rear 1.5-way mechanical LSD",
+      "gearbox": {
+        "type": "GR6 6-speed DCT",
+        "ratios": [
+          4.056,
+          2.301,
+          1.595,
+          1.248,
+          1.001,
+          0.796
+        ],
+        "final": 3.7
+      },
+      "steeringRatio": 12.2,
+      "lockToLockTurns": 2.4,
+      "steerLockDeg": 40.7,
+      "sources": [
+        "https://en.wikipedia.org/wiki/Nissan_GT-R",
+        "https://www.speedhunters.com/?p=170267",
+        "https://xr793.com/wp-content/uploads/2022/10/2015-Nissan-GT-R-UK.pdf"
+      ],
+      "confidence": "high",
+      "steerLockOuterDeg": 29.9,
+      "turningRadius": "11.4 m curb-to-curb / 12.1 m wall-to-wall diameter",
+      "steeringNote": "2.4 turns per 2015 UK spec sheet (2.6 elsewhere); ratio derived (est)"
+    },
+    "a90": {
+      "name": "Toyota GR Supra 3.0 (A90, 2020, HKS kit)",
+      "power": {
+        "kW": 250,
+        "hp": 335,
+        "rpm": "5000-6500"
+      },
+      "torque": {
+        "Nm": 495,
+        "rpm": "1600-4500"
+      },
+      "redline": 7000,
+      "update2021": {
+        "kW": 285,
+        "hp": 382,
+        "rpm": "5800-6500",
+        "Nm": 500,
+        "torqueRpm": "1800-5000"
+      },
+      "massKg": 1541,
+      "weightFront": 0.5,
+      "wheelbaseMm": 2470,
+      "trackFMm": 1594,
+      "trackRMm": 1589,
+      "tireF": "255/35ZR19",
+      "tireR": "275/35ZR19",
+      "tireCompound": "Michelin Pilot Super Sport",
+      "drivetrain": "RWD",
+      "diff": "active electronic LSD",
+      "gearbox": {
+        "type": "ZF 8HP51 8AT",
+        "ratios": [
+          5.0,
+          3.2,
+          2.143,
+          1.72,
+          1.314,
+          1.0,
+          0.822,
+          0.64
+        ],
+        "final": 3.154
+      },
+      "steeringRatio": 15.1,
+      "lockToLockTurns": 2.85,
+      "steerLockDeg": 39.6,
+      "sources": [
+        "https://en.wikipedia.org/wiki/Toyota_GR_Supra",
+        "https://pressroom.toyota.com/",
+        "https://media.toyota.co.uk/wp-content/uploads/sites/5/pdf/240429-GR-Supra-Tech-Specs.pdf",
+        "https://www.toyota.com/content/dam/toyota/brochures/pdf/2020/gr-supra_ebrochure.pdf"
+      ],
+      "confidence": "high",
+      "steerLockOuterDeg": 28.4,
+      "turningRadius": "5.2 m at tire (Toyota UK sheet)",
+      "steeringNote": "15.1:1 overall ratio (Toyota); turns derived"
+    },
+    "rtr": {
+      "name": "Ford Mustang RTR 2015 (S550 GT base)",
+      "power": {
+        "kW": 324,
+        "hp": 435,
+        "rpm": 6500
+      },
+      "torque": {
+        "Nm": 542,
+        "rpm": 4250
+      },
+      "redline": 7000,
+      "rtrPower": {
+        "spec2NA_hp": 460,
+        "spec2Supercharged_hp": 725,
+        "laterSpec3_hp": "750 (2018-21), 810 (2025+)"
+      },
+      "massKg": 1690,
+      "weightFront": 0.53,
+      "wheelbaseMm": 2720,
+      "trackFMm": 1582,
+      "trackRMm": 1648,
+      "tireF": "255/40R19 (GT Performance Pack)",
+      "tireR": "275/40R19",
+      "tireCompound": "Pirelli P Zero (PP); RTR wheel/tire sizes unverified",
+      "drivetrain": "RWD",
+      "diff": "Torsen LSD (PP) / clutch LSD",
+      "gearbox": {
+        "type": "MT82 6MT",
+        "ratios": [
+          3.66,
+          2.43,
+          1.69,
+          1.32,
+          1.0,
+          0.65
+        ],
+        "final": 3.55,
+        "finalPP": 3.73
+      },
+      "steeringRatio": 16.0,
+      "lockToLockTurns": 2.8,
+      "steerLockDeg": 36.1,
+      "sources": [
+        "https://gtspirit.com/2014/11/04/official-2015-ford-mustang-rtr/",
+        "https://tractionlife.com/2015-ford-mustang-rtr-specs/",
+        "https://en.wikipedia.org/wiki/Ford_Mustang_(sixth_generation)",
+        "https://www.carexpert.com.au/ford/mustang/2015/specs",
+        "https://classics.autotrader.com/articles/2015-ford-mustang-specifications"
+      ],
+      "confidence": "high for base GT; medium for RTR figures",
+      "steerLockOuterDeg": 27.1,
+      "turningRadius": "40.0 ft curb-to-curb diameter (Performance Pack/19in+)",
+      "steeringNote": "16:1 ratio (Ford spec sheet); turns derived"
+    },
+    "c6": {
+      "name": "Chevrolet Corvette ZR1 (C6, 2009-13)",
+      "power": {
+        "kW": 476,
+        "hp": 638,
+        "rpm": 6500
+      },
+      "torque": {
+        "Nm": 819,
+        "rpm": 3800
+      },
+      "redline": 6600,
+      "massKg": 1519,
+      "weightFront": 0.51,
+      "wheelbaseMm": 2685,
+      "trackFMm": 1607,
+      "trackRMm": 1580,
+      "tireF": "285/30ZR19",
+      "tireR": "335/25ZR20",
+      "tireCompound": "Michelin Pilot Sport 2 (ZP)",
+      "drivetrain": "RWD, rear transaxle",
+      "diff": "clutch-type LSD",
+      "gearbox": {
+        "type": "TR6060 6MT",
+        "ratios": [
+          2.29,
+          1.61,
+          1.21,
+          1.0,
+          0.81,
+          0.67
+        ],
+        "final": 3.42
+      },
+      "steeringRatio": 16.1,
+      "lockToLockTurns": 2.66,
+      "steerLockDeg": 36.7,
+      "sources": [
+        "https://www.corvetteactioncenter.com/specs/c6/2010-corvette/2010-corvette-zr1-specifications.html",
+        "https://corvetteactioncenter.com/specs/c6/2009/zr1/2009_zr1_press6.html",
+        "https://cars-data.com/en/chevrolet/corvette/2010-coupe/zr1-coupe--58982/specs",
+        "https://www.corvsport.com/?p=106159"
+      ],
+      "confidence": "high",
+      "steerLockOuterDeg": 27.3,
+      "turningRadius": "39.4 ft (12.0 m) curb-to-curb diameter",
+      "steeringNote": "16.1:1, 2.66 turns (2010 Corvette specs)"
+    },
+    "altezza": {
+      "name": "Toyota Altezza RS200 (SXE10, 6MT)",
+      "power": {
+        "kW": 154,
+        "PS": 210,
+        "rpm": 7600
+      },
+      "torque": {
+        "Nm": 216,
+        "rpm": 6400
+      },
+      "redline": 7800,
+      "massKg": 1360,
+      "weightFront": 0.53,
+      "wheelbaseMm": 2670,
+      "trackFMm": 1495,
+      "trackRMm": 1485,
+      "tireF": "215/45ZR17",
+      "tireR": "215/45ZR17",
+      "tireCompound": "summer performance (est)",
+      "drivetrain": "RWD",
+      "diff": "Torsen LSD (std on 6MT)",
+      "gearbox": {
+        "type": "6MT",
+        "ratios": [
+          3.874,
+          2.175,
+          1.484,
+          1.223,
+          1.0,
+          0.869
+        ],
+        "final": 4.3,
+        "finalEarly": 4.1,
+        "note": "4.100 Oct 1998-May 2001; 4.300 after"
+      },
+      "steeringRatio": 15.0,
+      "lockToLockTurns": 3.1,
+      "steerLockDeg": 43.1,
+      "sources": [
+        "https://www.goo-net-exchange.com/catalog/TOYOTA__ALTEZZA/10017712",
+        "https://www.jdmbuysell.com/learn/toyota/altezza/xe10/",
+        "https://www.tc-v.com/specifications/toyota/altezza/rs200_mt/6179/",
+        "https://response.jp/assistance/catalog/model/TO/S007/F001/M002/G002/"
+      ],
+      "confidence": "high for engine/gearbox; split est",
+      "steerLockOuterDeg": 31.6,
+      "turningRadius": "~5.1 m (est, not found)",
+      "steeringNote": "power rack and pinion; ratio, turns, radius est",
+      "massNote": "1,340-1,360 kg by grade"
+    },
+    "is300": {
+      "name": "Lexus IS300 (JCE10, US)",
+      "power": {
+        "kW": 160,
+        "hp": 215,
+        "rpm": 5800
+      },
+      "torque": {
+        "Nm": 294,
+        "rpm": 3800
+      },
+      "redline": 6500,
+      "massKg": 1476,
+      "weightFront": 0.52,
+      "wheelbaseMm": 2670,
+      "trackFMm": 1496,
+      "trackRMm": 1476,
+      "tireF": "215/45ZR17",
+      "tireR": "215/45ZR17",
+      "tireCompound": "summer performance (est)",
+      "drivetrain": "RWD",
+      "diff": "open (LSD on some trims, est)",
+      "gearbox": {
+        "type": "5MT",
+        "ratios": [
+          3.57,
+          2.06,
+          1.38,
+          1.0,
+          0.85
+        ],
+        "final": 3.727,
+        "finalAT": 3.909
+      },
+      "steeringRatio": 15.0,
+      "lockToLockTurns": 3.0,
+      "steerLockDeg": 43.3,
+      "sources": [
+        "https://media.lexus.ca/en/specifications/2003/2003-lexus-is-300--specifications.html",
+        "https://www.carspecs.us/cars/2002/lexus/is-300",
+        "https://www.edmunds.com/lexus/is-300/2002/st-100003422/features-specs",
+        "https://www.cars.com/research/lexus-is_300-2002/specs/"
+      ],
+      "confidence": "high for engine/gearbox/mass; tracks, rear tire, split est",
+      "steerLockOuterDeg": 31.7,
+      "turningRadius": "34.1 ft curb-to-curb diameter (Lexus Canada)",
+      "steeringNote": "15:1 and 3.0 turns (cars.com); 15.7:1 / 3.2 turns elsewhere",
+      "trackNote": "tracks from SportCross wagon listing (58.9/58.1 in)"
+    },
+    "s2000": {
+      "name": "Honda S2000 (AP1, Pandem)",
+      "power": {
+        "kW": 176,
+        "hp": 240,
+        "rpm": 8300
+      },
+      "torque": {
+        "Nm": 208,
+        "rpm": 7500
+      },
+      "redline": 9000,
+      "ap2": {
+        "kW": 177,
+        "hp": 237,
+        "rpm": 7800,
+        "Nm": 220,
+        "torqueRpm": 6500,
+        "redline": 8000,
+        "ratios": [
+          3.133,
+          2.045,
+          1.481,
+          1.161,
+          0.943,
+          0.763
+        ],
+        "tireF": "215/45R17",
+        "tireR": "245/40R17"
+      },
+      "massKg": 1250,
+      "weightFront": 0.5,
+      "wheelbaseMm": 2400,
+      "trackFMm": 1470,
+      "trackRMm": 1510,
+      "tireF": "205/55R16",
+      "tireR": "225/50R16",
+      "tireCompound": "Bridgestone Potenza S-02",
+      "drivetrain": "RWD",
+      "diff": "Torsen LSD",
+      "gearbox": {
+        "type": "6MT",
+        "ratios": [
+          3.133,
+          2.045,
+          1.481,
+          1.161,
+          0.971,
+          0.811
+        ],
+        "final": 4.1
+      },
+      "steeringRatio": 13.8,
+      "lockToLockTurns": 2.4,
+      "steerLockDeg": 35.5,
+      "sources": [
+        "https://en.wikipedia.org/wiki/Honda_S2000",
+        "https://www.s2000.club/ap1specs.html"
+      ],
+      "confidence": "high",
+      "steerLockOuterDeg": 26.4,
+      "turningRadius": "35.4 ft diameter at wheel center",
+      "steeringNote": "AP1 13.8:1, 2.4 turns; AP2 14.9:1, 2.6 turns; 2008+ Type S/CR VGS option 1.4 turns"
+    },
+    "s14rb": {
+      "name": "Nissan Silvia S14 Kouki K's (Rocket Bunny Boss); also applies to id s14",
+      "power": {
+        "kW": 184,
+        "PS": 250,
+        "rpm": 6400
+      },
+      "torque": {
+        "Nm": 275,
+        "rpm": 4800
+      },
+      "redline": 7500,
+      "massKg": 1240,
+      "weightFront": 0.55,
+      "wheelbaseMm": 2525,
+      "trackFMm": 1480,
+      "trackRMm": 1470,
+      "tireF": "205/55R16",
+      "tireR": "205/55R16",
+      "tireCompound": "summer performance (est)",
+      "drivetrain": "RWD",
+      "diff": "viscous LSD",
+      "gearbox": {
+        "type": "5MT",
+        "ratios": [
+          3.321,
+          1.902,
+          1.308,
+          1.0,
+          0.759
+        ],
+        "final": 4.083,
+        "note": "final 4.083 vs 4.375 unverified"
+      },
+      "steeringRatio": 15.0,
+      "lockToLockTurns": 3.15,
+      "steerLockDeg": 44.1,
+      "sources": [
+        "https://en.wikipedia.org/wiki/Nissan_Silvia",
+        "https://www.nissan-global.com/EN/HERITAGE/silvia_ks_s14.html",
+        "https://www.carsensor.net/catalog/nissan/silvia/F002/M002G003/"
+      ],
+      "confidence": "high for engine; medium for final drive; split est",
+      "steerLockOuterDeg": 31.7,
+      "turningRadius": "4.8 m (221616.com / carsensor K's)",
+      "steeringNote": "lock derived from 4.8 m radius; ratio/turns est"
+    }
+  },
+  "steeringMethod": "steerLockDeg = inner road-wheel angle at full lock, derived from published minimum turning radius via Ackermann geometry (outer: asin(L/R)); where turns or ratio was published the derived lock cross-checks within ~5% (S2000, IS300, C6). Ratios marked est assume ~15:1 typical of the era.",
+  "manifestIssues": [
+    "r33 manifest spec uses R32 5-speed ratios; R33 GT-R has Getrag 6MT 3.827/2.360/1.685/1.312/1.000/0.793, final 4.111",
+    "r33 manifest gears=5 should be 6"
+  ]
+}
