@@ -8,6 +8,8 @@ import { MAT_QUALITY } from '../core/materials.js';
 import { clamp, damp } from '../core/noise.js';
 import { Level } from '../run/level.js';
 import { tick } from '../run/tick.js';
+// [lead] wait until the browser has actually drawn a frame (a setTimeout(0) can run before the paint, so the loading card never showed)
+const painted = () => (typeof document !== 'undefined' && document.hidden ? Promise.resolve() : new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0))));
 import { Multiplayer } from './mp.js';
 import { MAPS, MAP_ORDER } from './maps.js';
 import { prepareMap, updateCones, resetCones, collideSolids } from './world.js';
@@ -251,7 +253,7 @@ export class Game {
     if (this.mapId === id && this.level.terrain) return;
     const def = await prepareMap(MAPS[id]);
     const names = ['low', 'medium', 'high', 'ultra'], qn = names.includes(this.renderer.qualityName) ? this.renderer.qualityName : 'high';
-    await this.level.load(def, qn, this.renderer.q, (p, msg) => (this.booting ? this.boot_.set(0.06 + p * 0.82, msg || 'Loading') : this.menus.loading(true, (msg || 'LOADING').toUpperCase(), this.tip || TIPS[0], p)));
+    await this.level.load(def, qn, this.renderer.q, (p, msg) => (this.booting ? this.boot_.set(0.06 + p * 0.82, msg || 'Loading') : this.menus.loading(true, (msg || 'LOADING').toUpperCase(), this.tip || TIPS[0], p * (this._loadScale ?? 1))));
     this.mapId = id;
     this.audio.setMap && this.audio.setMap(id, MAPS[id].audioLike ? { like: MAPS[id].audioLike } : undefined);   // per-map acoustics and ambience
     this.camera.far = this.level.farPlane || 9000; this.camera.updateProjectionMatrix();
@@ -274,12 +276,18 @@ export class Game {
     this.state = 'loading'; this.hud.show(false); this.touch.show(false); this.menus.hideAll(); this.showroomOn = false;
     this.tip = TIPS[Math.floor(Math.random() * TIPS.length)];
     this.save.map = mapId;   // the loading card reads the current map: set it before showing the card
-    this.menus.loading(true, 'LOADING ' + MAPS[mapId].name, this.tip, 0); await tick();
+    this.menus.loading(true, 'LOADING ' + MAPS[mapId].name, this.tip, 0); await painted();   // the card is on screen before any heavy work
+    this.syncGarage && this.syncGarage(); this.syncShowroomRes && this.syncShowroomRes();   // the car leaves the garage now, so its map shaders are warmed below
     this.applyDueTier();
     if (this.mp && this.mp.host) this.mp.hostGroup(mapId);   // [mp] the host takes the whole lobby along
-    try { await this.loadMap(mapId); } catch (e) { console.error(e); this.menus.loading(false); this.state = 'menu'; this.menus.showMain(); this.menus.toastModal && this.menus.toastModal('Could not load that map.'); return; }
+    this._loadScale = 0.82;   // map load fills the bar to 82%; preparing the graphics fills the rest, so 100% means ready
+    try { await this.loadMap(mapId); } catch (e) { this._loadScale = 1; console.error(e); this.menus.loading(false); this.state = 'menu'; this.menus.showMain(); this.menus.toastModal && this.menus.toastModal('Could not load that map.'); return; }
     if (this._carLoad) { try { await this._carLoad; } catch (e) { /* falls back to the current model */ } }   // [qa] wait for a car picked in the garage that is still loading
-    try { await this.warmShaders(); } catch (e) { /* first frames compile instead */ }
+    this._loadScale = 1;
+    try { await this.warmShaders((f) => this.menus.loading(true, 'PREPARING GRAPHICS', this.tip, 0.82 + 0.17 * f)); } catch (e) { /* first frames compile instead */ }
+    // leave the garage view and settle the render size behind the card too, then show one finished frame at 100%
+    this.syncGarage && this.syncGarage(); this.syncShowroomRes && this.syncShowroomRes();
+    this.menus.loading(true, 'READY', this.tip, 1); await painted();
     this.menus.loading(false);
     this.save.map = mapId; this.saveSoon();
     this.begin();
@@ -288,16 +296,26 @@ export class Game {
   // first time a new kind of object comes into view mid-drive. Behind the loading card: compile every material in the
   // scene (hidden ones too, in parallel where the GPU allows), then draw frames from points along the whole road so the
   // shadow, depth and post-processing variants are built as well.
-  async warmShaders() {
+  async warmShaders(progress) {
     const r = this.renderer, gl = r.gl, sc = this.scene, cam = this.camera, tr = this.level && this.level.track;
     const hidden = []; sc.traverse((o) => { if (!o.visible) { hidden.push(o); o.visible = true; } });
-    try { if (gl.compileAsync) await gl.compileAsync(sc, cam); else gl.compile(sc, cam); } finally { for (const o of hidden) o.visible = false; }
-    if (!tr) return;
+    progress && progress(0); await painted();
+    // compile in slices (one top-level group at a time, a painted frame between) so the bar keeps moving
+    try {
+      const parts = sc.children.slice(), n = parts.length || 1;
+      for (let i = 0; i < parts.length; i++) {
+        const o = parts[i];
+        if (gl.compileAsync) await gl.compileAsync(o, cam, sc); else gl.compile(o, cam, sc);
+        if (i % 3 === 2 || i === parts.length - 1) { progress && progress(0.4 * (i + 1) / n); await tick(); }
+      }
+    } finally { for (const o of hidden) o.visible = false; }
+    progress && progress(0.4);
+    if (!tr) { progress && progress(1); return; }
     const p0 = cam.position.clone(), q0 = cam.quaternion.clone(), N = 12, a = tr.s0 ?? 0, b = tr.s1 ?? tr.length;
     for (let k = 0; k < N; k++) {
       const s = a + (b - a) * (k + 0.5) / N, x = tr.x(s), z = tr.z(s), y = tr.y(s);
       cam.position.set(x, y + 2.5, z); cam.lookAt(tr.x(s + 10), y + 1.2, tr.z(s + 10)); cam.updateMatrixWorld();
-      r.render(1 / 60, this.time); await tick();
+      r.render(1 / 60, this.time); progress && progress(0.4 + 0.6 * (k + 1) / N); await tick();
     }
     cam.position.copy(p0); cam.quaternion.copy(q0); cam.updateMatrixWorld(); r.pipe && r.pipe.resetHistory(); this.cam.init = false;
   }
@@ -373,7 +391,7 @@ export class Game {
     this.syncShowroomRes();   // full-resolution garage
     this.syncGarage();        // [garage] the garage scene while the garage page is open
     // menu pages that sit on the title art need no 3D frame at all
-    const covered = (this.state === 'menu' || this.state === 'title' || this.state === 'boot') && !this.showroomOn;
+    const covered = ((this.state === 'menu' || this.state === 'title' || this.state === 'boot') && !this.showroomOn) || this.state === 'loading';   // [lead] nothing to draw behind the loading card: the load gets the whole frame
     if (covered !== this.covered) { this.covered = covered; this.boot_ && this.boot_.setArt(covered); if (!covered) this.cam.init = false; }
     if (covered) return;
     if (this.state === 'play' || this.state === 'countdown') {
