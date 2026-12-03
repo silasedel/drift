@@ -262,7 +262,8 @@ export class Renderer {
     if (!this.photoreal) return;
     const L = this.pipe.look, fx = this.fx;
     L.exposure = env.exposure ?? 1; L.tone = TONE[env.tone] ?? TONE.agx;
-    L.ao = env.ao ?? 1; L.aoPower = env.aoPower ?? 1.6; L.aoRadius = env.aoRadius ?? 1.1; L.aoDist = env.aoDist ?? 70;
+    L.ao = (env.ao ?? 1) * 0.85;   // [lead] slightly lighter contact shading
+    L.aoPower = env.aoPower ?? 1.6; L.aoRadius = env.aoRadius ?? 1.1; L.aoDist = env.aoDist ?? 70;
     L.haze = env.haze ?? 1; L.hazeIso = env.hazeIso ?? 0.12; L.hazeFar = env.hazeFar ?? 2600; L.shaftFar = env.shaftFar ?? 320; L.rays = env.sunRays ?? 0; L.rayAir = env.rayAir ?? 120; L.halo = env.halo ?? 0; L.haloFall = env.haloFall ?? 0.06; L.haloBeam = env.haloBeam ?? 0;
     L.bloomClamp = env.bloomClamp ?? 12; L.bloomKnee = env.bloomKnee ?? 0.5;
     L.ae = env.ae ?? 0; L.aeRef = env.aeRef ?? 0.2; L.aeMin = env.aeMin ?? 0.6; L.aeMax = env.aeMax ?? 2.2; L.aeUp = env.aeUp ?? 2.2; L.aeDown = env.aeDown ?? 1.0;
@@ -271,7 +272,7 @@ export class Renderer {
     this.pipe.resetHistory();
     const wb = env.whiteBalance || [1, 1, 1]; fx.uWhite.value.setRGB(wb[0], wb[1], wb[2]);
     fx.uGrain.value = Math.min(env.grain ?? 0.007, 0.01);   // [aa] film grain is added after TAA, so it read as live noise: keep it a whisper
-    fx.uLook.value.set(env.lookPower ?? 1.0, env.lookSat ?? 1.0, env.vibrance ?? 0, env.toe ?? 0);   // [cine] tone 'cine': AgX look power / saturation; vibrance and toe apply to every curve
+    fx.uLook.value.set(1 + ((env.lookPower ?? 1.0) - 1) * 0.7, env.lookSat ?? 1.0, env.vibrance ?? 0, (env.toe ?? 0) * 0.5);   // [lead] brighter shadows: softer toe and midtone power on every map   // [cine] tone 'cine': AgX look power / saturation; vibrance and toe apply to every curve
     if (env.vignette !== undefined) fx.uVignette.value = env.vignette;
   }
   setAtmosphere(atmos, glsl) { if (this.photoreal) this.pipe.setAtmosphere(atmos, glsl); }
