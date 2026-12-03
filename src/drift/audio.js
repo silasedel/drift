@@ -179,6 +179,82 @@ const VOICES = {
     turbo: { ...TURBO, whistle: 1.0, hiss: 1.2, bov: 1.3, flutter: 0.4, wg: 0.5, f0: 2200, f1: 6200 } },
 };
 
+// [eng] the rest of the roster. Firing geometry from the ENGINES recipes; pulse shape, formants and manners per engine.
+Object.assign(VOICES, {
+  // 4A-GE 1.6 16v: light flywheel, individual-throttle-body honk, thin and nasal, 7600
+  ae86: { ...ENGINES.i4, on: [2.0, 12], off: [4.5, 17], cylVar: 0.2, formants: [[170, 1.2, 2], [560, 2.2, 5], [1500, 2.8, 7], [3300, 2.4, 6]], lp: [1700, 8200], tilt: 8,
+    drive: 1.35, lope: 0.05, jitter: 8, intake: 0.85, hiss: 1.0, burble: 0.6, chop: 17, disp: 0.45, tick: 0.8, gain: 1.0, top: 0.7, seed: 301 },
+  // F20C 2.0 to 9000: VTEC crossover at 5800 opens the high-lift cams (intake roar jumps), needle-sharp pulses
+  s2000: { ...ENGINES.i4, on: [1.8, 10], off: [4, 16], cylVar: 0.1, formants: [[180, 1.2, 2], [620, 2.2, 5], [1700, 3.0, 7], [3800, 2.5, 6]], lp: [1800, 9500], tilt: 9,
+    drive: 1.3, lope: 0.03, jitter: 6, intake: 0.7, hiss: 1.0, burble: 0.5, chop: 18, disp: 0.45, tick: 0.7, gain: 1.0, top: 0.66, vtec: 5800, seed: 307 },
+  // 3S-GE "Beams" 2.0: smooth for a four, VVT-i, a hard-edged top end
+  altezza: { ...ENGINES.i4, on: [2.3, 13], off: [4.5, 17], cylVar: 0.12, formants: [[150, 1.2, 3], [500, 2.0, 4], [1300, 2.6, 6], [3000, 2.4, 5]], lp: [1600, 8000], tilt: 7,
+    drive: 1.2, lope: 0.04, jitter: 7, intake: 0.65, hiss: 0.9, burble: 0.6, chop: 16, disp: 0.5, tick: 0.6, gain: 1.0, top: 0.72, seed: 311 },
+  // BMW S14 2.3 16v: four individual throttles, a hard metallic bark, race-bred to 7250
+  e30: { ...ENGINES.i4, on: [2.0, 11], off: [4.5, 16], cylVar: 0.14, formants: [[160, 1.3, 3], [520, 2.2, 5], [1400, 3.0, 7], [3200, 2.6, 6]], lp: [1700, 8500], tilt: 8,
+    drive: 1.45, lope: 0.06, jitter: 8, intake: 0.85, hiss: 1.0, burble: 0.7, chop: 15, disp: 0.45, tick: 0.75, gain: 1.0, top: 0.7, seed: 313 },
+  // SR20DET: the kite recipe (turbo four, chatty overrun, eager whistle)
+  s13: { ...VOICES.kite, seed: 317 }, s14: { ...VOICES.kite, formants: [[140, 1.2, 4], [440, 2.0, 4], [1200, 2.8, 6], [2900, 2.5, 5]], seed: 331 },
+  // FA20 / FA24 boxer: unequal-length headers pair the cylinders, the off-beat burble under a flat rasp
+  brz: { ...ENGINES.flat4, seed: 337 }, gr86: { ...ENGINES.flat4, formants: [[115, 1.3, 6], [360, 2.0, 5], [940, 2.4, 5], [2300, 2.0, 5]], seed: 347 },
+  // 2JZ-GTE: big, round, smooth straight six; sequential twin turbo with a soft whoosh
+  kaiju: { ...ENGINES.i6, on: [3.8, 17], off: [6, 21], cylVar: 0.04, formants: [[150, 1.2, 4], [460, 2.0, 5], [1200, 2.4, 4], [2800, 2.0, 3]], lp: [1300, 6800], tilt: 5,
+    drive: 0.85, lope: 0.03, jitter: 5, intake: 0.5, hiss: 0.8, burble: 0.5, chop: 15, disp: 0.7, tick: 0.4, gain: 1.15, top: 0.9, seed: 349,
+    turbo: { ...TURBO, whistle: 0.8, hiss: 1.0, bov: 1.1, flutter: 0.4, f0: 1500, f1: 4200 } },
+  // RB26DETT: rawer and revvier than the 2JZ, six throttle bodies, two ceramic turbos that whistle hard
+  rb26: { ...ENGINES.i6, on: [3.0, 14], off: [5.5, 19], cylVar: 0.06, formants: [[175, 1.2, 3], [540, 2.2, 5], [1450, 2.6, 6], [3300, 2.2, 4]], lp: [1500, 8000], tilt: 7,
+    drive: 0.95, lope: 0.04, jitter: 6, intake: 0.65, hiss: 0.9, burble: 0.6, chop: 16, disp: 0.65, tick: 0.45, gain: 1.15, top: 0.82, seed: 353,
+    turbo: { ...TURBO, whistle: 1.3, hiss: 1.2, bov: 1.2, flutter: 0.8, f0: 2000, f1: 5600 } },
+  // RB20DET: the small RB, single turbo, softer and thinner
+  laurel: { ...ENGINES.i6, on: [3.2, 15], off: [5.5, 19], formants: [[180, 1.2, 3], [560, 2.2, 4], [1400, 2.5, 5], [3200, 2.0, 3]], lp: [1500, 7400], tilt: 6, gain: 1.15, top: 0.85, seed: 359,
+    turbo: { ...TURBO, whistle: 0.9, hiss: 0.9, bov: 1.0, flutter: 0.7, f0: 1900, f1: 5000 } },
+  // B58: modern, muffled, smooth; sport-mode crackle on lift; turbo mostly hiss
+  a90: { ...ENGINES.i6, on: [3.6, 16], off: [6, 20], cylVar: 0.03, formants: [[130, 1.3, 5], [400, 2.0, 4], [1000, 2.2, 3], [2400, 2.0, 2]], lp: [1100, 5600], tilt: 4,
+    drive: 0.8, lope: 0.02, jitter: 4, intake: 0.4, hiss: 0.7, burble: 0.8, chop: 14, disp: 0.75, tick: 0.3, gain: 1.2, top: 0.95, seed: 367,
+    turbo: { ...TURBO, whistle: 0.4, hiss: 1.0, bov: 0.3, flutter: 0.1, f0: 1600, f1: 4000 } },
+  // S54 3.2 to 8000: six individual throttles, metallic howl
+  e46: { ...ENGINES.i6, on: [2.6, 12], off: [5, 17], cylVar: 0.05, formants: [[170, 1.2, 3], [560, 2.2, 5], [1550, 3.0, 7], [3500, 2.4, 5]], lp: [1700, 9000], tilt: 8,
+    drive: 1.05, intake: 0.8, gain: 1.15, top: 0.75, seed: 373 },
+  // VQ35DE: the 350Z's raspy V6 "trumpet" at the top, a hollow drone mid-range
+  z33: { ...ENGINES.v6, on: [2.8, 13], off: [5, 18], formants: [[120, 1.3, 4], [400, 2.0, 5], [1150, 2.6, 7], [2500, 2.4, 6]], lp: [1400, 7600], tilt: 7,
+    drive: 1.15, lope: 0.05, jitter: 7, intake: 0.6, hiss: 0.9, burble: 0.6, chop: 15, disp: 0.6, tick: 0.5, gain: 1.2, top: 0.85, seed: 379 },
+  // VR38DETT: muted twin-turbo V6, the turbos and intake louder than the pipes
+  r35: { ...ENGINES.v6, on: [3.2, 15], off: [5.5, 19], formants: [[110, 1.3, 5], [360, 2.0, 4], [950, 2.2, 4], [2200, 2.0, 3]], lp: [1200, 6200], tilt: 5,
+    drive: 0.9, lope: 0.03, intake: 0.5, hiss: 0.9, burble: 0.7, gain: 1.2, top: 0.95, seed: 383,
+    turbo: { ...TURBO, whistle: 1.1, hiss: 1.4, bov: 0.6, flutter: 0.2, wg: 0.3, f0: 1700, f1: 4800 } },
+  // 13B rotary: needle pulses, lumpy "brap" idle from the bridge/peripheral-port overlap, buzzsaw to 9000
+  spindle: { ...ENGINES.rotary, lope: 0.26, lopeRate: 0.3, seed: 389, turbo: { ...TURBO, whistle: 1.0, hiss: 1.1, bov: 1.0, flutter: 0.9, f0: 1800, f1: 5200 } },
+  fc3s: { ...ENGINES.rotary, on: [1.8, 11], formants: [[220, 1.5, 3], [800, 2.4, 5], [1900, 3.0, 5], [3800, 2.5, 4]], lp: [1800, 9000], lope: 0.3, lopeRate: 0.26, seed: 397,
+    turbo: { ...TURBO, whistle: 0.8, hiss: 1.0, bov: 0.8, flutter: 1.0, f0: 1600, f1: 4400 } },
+  // LS9 6.2 supercharged cross-plane: heavy burble, big lope, Eaton TVS blower at ~2.2x crank with 4-lobe rotors
+  c6: { ...VOICES.sledge, on: [3.5, 15], formants: [[90, 1.5, 6], [240, 2.0, 5], [620, 2.2, 5], [1600, 2.0, 3]], lp: [1100, 5200], lope: 0.3, top: 1.15, sc: [8.8, 0.05], seed: 401 },
+  // Coyote 5.0 cross-plane: the brawler recipe; the RTR with an aftermarket cat-back is louder and lumpier
+  rtr: { ...VOICES.brawler, lope: 0.14, burble: 0.95, formants: [[100, 1.5, 6], [280, 2.0, 5], [720, 2.4, 5], [1900, 2.2, 4]], seed: 409 },
+  // P60B40 4.0 race V8 (M3 GTR): straight-cut gears, straight pipes, high and hard
+  rival: { ...ENGINES.v8, on: [2.2, 10], off: [4.5, 15], cylVar: 0.08, offVar: 0.24, bankGain: 0.7, bankDelay: 0.0004, formants: [[130, 1.3, 4], [420, 2.0, 5], [1150, 2.6, 7], [2800, 2.4, 6]],
+    lp: [1600, 9000], hp: 32, tilt: 8, drive: 1.35, lope: 0.08, jitter: 7, intake: 0.6, hiss: 1.0, burble: 0.85, chop: 17, disp: 0.55, tick: 0.5, gain: 1.0, top: 0.7, seed: 419 },
+  // Aventador 6.5 V12 to 8700: dense 6th order, a scream on top, single-clutch shift bark
+  tempesta: { ...ENGINES.v12, on: [2.2, 9.5], formants: [[170, 1.2, 2], [600, 2.2, 5], [1650, 2.8, 7], [3600, 2.5, 6]], lp: [1800, 10500], tilt: 8, drive: 1.0, gain: 0.85, top: 0.7, seed: 421 },
+});
+
+// [eng] which roster car a car sounds like: its own id when it has a profile, else the engine named in its description
+// (car.resembles / car.name), so a car added later (another RB26, a second S54, an E46) picks up the right engine
+const SOUND_LIKE = [[/P60|M3 GTR/i, 'rival'], [/Tesla|electric|tri-motor/i, 'tesla'], [/B58|GR Supra|\(A90/i, 'a90'], [/2JZ|Supra/i, 'kaiju'], [/RB26|GT-R \((?:R3[234]|BNR|BCNR)|Skyline GT-R/i, 'ronin'],
+  [/RB2[05]|Laurel|Cefiro/i, 'laurel'], [/13B|20B|26B|rotary|RX-?[78]/i, 'spindle'], [/4A-?GE|AE86|Trueno|Levin/i, 'ae86'], [/SR20|Silvia|180SX|200SX|240SX/i, 's14'],
+  [/F20C|F22C|S2000/i, 's2000'], [/3S-GE|Altezza/i, 'altezza'], [/FA2[04]|BRZ|GR ?86|GT ?86|FR-S/i, 'brz'], [/VR38|GT-R \(R35|Nissan GT-R/i, 'r35'], [/VQ3[57]|350Z|370Z/i, 'z33'],
+  [/F40|F50|288 GTO/i, 'veloce'], [/Jesko|Koenigsegg|Agera|Regera/i, 'skoll'], [/V12|Aventador|Murci/i, 'tempesta'], [/LS9|LS7|ZR1|Z06|Corvette/i, 'c6'], [/Coyote|Mustang/i, 'rtr'],
+  [/S54|E46/i, 'e46'], [/E30|BMW.*S14\b/i, 'e30'], [/flat-six|911|GT3|Porsche/i, 'sturm']];
+// synth voice per roster id where it is not the id itself
+const VOICE_OF = { r32: 'rb26', r33: 'rb26', ronin: 'rb26', s14rb: 's14', missile: 'kite', tesla: 'kite' };
+function likeId(car) {
+  if (car.like) return car.like;
+  const id = car.id || '';
+  if (CAR_SMP[id] || VOICES[id] || VOICE_OF[id]) return id;
+  const txt = `${car.resembles || ''} ${car.name || ''}`;
+  for (const [re, to] of SOUND_LIKE) if (re.test(txt)) return to;
+  return id;
+}
+
 function engineDef(car) {
   const d = baseDef(car), v = car.voice;
   return v && typeof v === 'object' ? { ...d, ...v, turbo: v.turbo ? { ...TURBO, ...d.turbo, ...v.turbo } : d.turbo } : d;
@@ -188,7 +264,8 @@ function baseDef(car) {
   // (or one whose id is not wired yet) still lands on the closest tuned voice
   const named = typeof car.voice === 'string' ? car.voice : car.voice && car.voice.like;
   if (named && (VOICES[named] || ENGINES[named])) return VOICES[named] || ENGINES[named];
-  if (car.id && VOICES[car.id]) return VOICES[car.id];
+  const lk = likeId(car), vk = VOICE_OF[lk] || lk;
+  if (vk && VOICES[vk]) return VOICES[vk];
   if (car.engine === 'v8') return car.turbo ? (car.redline >= 8000 ? VOICES.skoll : VOICES.veloce) : (car.redline <= 6300 ? VOICES.sledge : VOICES.brawler);
   if (car.engine === 'flat6') return VOICES.sturm;
   if (car.engine === 'i4' && car.turbo) return VOICES.kite;
@@ -336,19 +413,34 @@ const CAR_SMP = {
   tempesta: { bands: [['v12_idle'], ['v12_mid'], ['v12_high'], ['v10_high']], eq: [0, 2, 3], gain: 1.08, pop: [0.6, 0.35, 0.6, 0.3, 1] },
 };
 const POP0 = [0.6, 0.2, 0.4, 0.1, 1];
-const smpDef = (car) => CAR_SMP[car.id] || (car.engine === 'i4' || car.engine === 'i3' || car.engine === 'flat4' ? CAR_SMP.missile : car.engine === 'v8' ? CAR_SMP.brawler
+const bandFiles = (sd) => [...new Set(sd.bands.flatMap((b) => (Array.isArray(b) ? [b[0]] : [b.on, b.off].filter(Boolean))))];
+const smpDef = (car) => CAR_SMP[likeId(car)] || (car.engine === 'i4' || car.engine === 'i3' || car.engine === 'flat4' ? CAR_SMP.missile : car.engine === 'v8' ? CAR_SMP.brawler
   : car.engine === 'v12' || car.engine === 'v10' ? CAR_SMP.tempesta : car.engine === 'flat6' || car.engine === 'v6' ? CAR_SMP.sturm : car.engine === 'i6' ? CAR_SMP.ronin : car.engine === 'rotary' ? CAR_SMP.spindle : null);
 // ambience beds: [file, gain, playback rate, low-pass Hz (0 = none)]
 const BED_REC = { rain: ['bed_rain_01', 0.080, 1, 0], port: ['bed_port_02', 0.072, 1, 0], city: ['bed_downtown_01', 0.048, 1, 1400], wind: ['bed_wind_coast_01', 0.056, 1, 0],
   breeze: ['bed_wind_coast_01', 0.032, 0.9, 2500], gale: ['bed_wind_coast_01', 0.120, 1.15, 0], drywind: ['bed_wind_coast_01', 0.064, 0.8, 1600], river: ['fountain_01', 0.112, 1, 0],
   birds: ['bed_park_day_01', 0.035, 1, 0], station: ['bed_industrial_01', 0.080, 1, 0], hum: ['ac_hum_02', 0.048, 1, 0], crowd: ['bed_crowd_01', 0.072, 1, 0] };
+// [music] playlists: 'menu' (title, map select), 'garage' (car select) and one per map id for the drive slot (a run, its
+// finish and results). Each song is one file in public/drift/audio/ (Ogg Opus ~128 kbps, every track normalized to the
+// same loudness by tools/audio/music_prep.py) with its loop: the intro plays once, then loopStart → loopEnd (seconds,
+// whole bars, found offline by matching the waveform at the seam) repeats seamlessly. gain = per-song trim (1 = as
+// normalized). A song is fetched only when its slot or map actually starts, never up front. A map without its own
+// list uses 'default'. Until the chosen songs arrive every list holds the original garage track (32 bars at 128 BPM).
+const PLACEHOLDER = { file: 'garage_music', loopStart: 37, loopEnd: 97, gain: 1 };
+const MUSIC_LISTS = {
+  menu: [PLACEHOLDER], garage: [PLACEHOLDER], default: [PLACEHOLDER],
+  lot: [PLACEHOLDER], airfield: [PLACEHOLDER], harbor: [PLACEHOLDER], valley: [PLACEHOLDER], heights: [PLACEHOLDER], coast: [PLACEHOLDER],
+  redrock: [PLACEHOLDER], city: [PLACEHOLDER], sakura: [PLACEHOLDER], island: [PLACEHOLDER], circuit: [PLACEHOLDER], cota: [PLACEHOLDER], ring: [PLACEHOLDER],
+};
+// slot level before the Music volume: driving sits lower so the engine stays on top
+const MUSIC_LEVEL = { menu: 0.40, garage: 0.42, drive: 0.26 };
 
 // indices into the parameter cache (update() only schedules automation for values that actually moved)
 const FREQ = 0, LOAD = 1, DRIVE = 2, LPF = 3, LEVEL = 4, INT_F = 5, INT_G = 6, HISS = 7, CRK = 8, CRK_R = 9, CHOP = 10,
   LOPE_A = 11, LOPE_D = 12, TW_F = 13, TW_G = 14, TH_G = 15, TH_F = 16, TICK = 17, WG_G = 18, AX0 = 19, AX1 = 28,
   ROAD_F = 37, ROAD_G = 38, WIND_F = 39, WIND_G = 40, OFF_F = 41, OFF_G = 42, OFF_R = 43, OFFH_F = 44, OFFH_G = 45, OFF_Q = 46,
   PING_G = 47, PING_R = 48, KERB_F = 49, KERB_G = 50, KERB_P = 51, SPRAY_G = 52, IN_LP = 53, IN_ENG = 54, IN_TIRE = 55,
-  SLAP_T1 = 56, SLAP_T2 = 57, SLAP_G = 58, REV_G = 59, BOOM = 60, BED_RIVER = 61, BED_RAIN = 62, BED_LIVE = 63, S_LP = 64, S_LV = 65, SB0 = 66, SPOOL_R = 78, SPOOL_G = 79, SLAP_GL = 80, SLAP_GR = 81, NPARAM = 84;
+  SLAP_T1 = 56, SLAP_T2 = 57, SLAP_G = 58, REV_G = 59, BOOM = 60, BED_RIVER = 61, BED_RAIN = 62, BED_LIVE = 63, S_LP = 64, S_LV = 65, SB0 = 66, SPOOL_R = 78, SPOOL_G = 79, SLAP_GL = 80, SLAP_GR = 81, MUS_DRV = 82, SC_F = 83, SC_G = 84, NPARAM = 86;
 const A_SCR_F = 0, A_SCR_G = 1, A_SQ_F1 = 2, A_SQ_F2 = 3, A_SQ_O = 4, A_SQ_G = 5, A_PAN = 6, A_OSC_G = 7, A_JUD = 8;
 const UNSET = 1e30;
 
@@ -366,7 +458,7 @@ export class DriftAudio {
     this.offline = false;
     this.ready = false;
     this.muted = false;
-    this.vol = { master: 0.8, engine: 0.85, tires: 0.8, sfx: 0.9, ambience: 0.8 };
+    this.vol = { master: 0.8, engine: 0.85, tires: 0.8, sfx: 0.9, ambience: 0.8, music: 0.7 };
     this.tune = { ...TUNE };
     this.car = { id: '', voice: null, engine: 'i4', cylinders: 4, idle: 900, redline: 7200, turbo: false };
     this.def = ENGINES.i4;
@@ -404,7 +496,7 @@ export class DriftAudio {
   }
   // one recorded hit: random take, its own level and speed, optional low-pass, optional reverb send
   _one(pool, bus, gain, rate, rev, when, lp) {
-    const b = this._pick(pool); if (!b || !(gain > 0)) return;
+    const b = this._pick(pool); if (!b || !(gain > 0) || !(gain - gain === 0) || !(rate > 0) || !(rate - rate === 0)) return;   // [nf]
     const ctx = this.ctx, src = ctx.createBufferSource(), g = ctx.createGain(); src.buffer = b; src.playbackRate.value = rate; g.gain.value = gain;
     if (lp) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lp; src.connect(f); f.connect(g); } else src.connect(g);
     g.connect(bus); if (rev) this._send(g, rev);
@@ -413,11 +505,12 @@ export class DriftAudio {
   _loadCar() {
     const sd = this.samples && smpDef(this.car); this._killSmpEngine();
     if (!sd || !this.ready) return;
-    this._load(sd.bands.map((b) => b[0])).then(() => { if (this.ready && smpDef(this.car) === sd && sd.bands.every((b) => this.buf[b[0]])) this._buildSmpEngine(sd); });
+    const files = bandFiles(sd);
+    this._load(files).then(() => { if (this.ready && smpDef(this.car) === sd && files.every((n) => this.buf[n])) this._buildSmpEngine(sd); });
   }
   _killSmpEngine() {
     const S = this.eng && this.eng.smp; if (!S) return;
-    for (const b of S.bands) { try { b.src.stop(); } catch (e) { /* */ } b.src.disconnect(); }
+    for (const b of S.bands) for (const src of [b.src, b.srcOff]) if (src) { try { src.stop(); } catch (e) { /* */ } src.disconnect(); }
     this.eng.chopDepth.disconnect(S.cut.gain); S.cut.disconnect(); this.eng.smp = null; this._pv.fill(UNSET);
   }
   // rpm-band loops, crossfaded and re-pitched to the live revs → per-car EQ → load low-pass → level → limiter/shift cut
@@ -430,8 +523,15 @@ export class DriftAudio {
     const mid = this._biquad('peaking', 1200, 0.9, hi); mid.gain.value = sd.eq[1];
     const lo = this._biquad('lowshelf', 150, 0.7, mid); lo.gain.value = sd.eq[0];
     const P = pulses(this.car);
-    for (const [name, lvl] of sd.bands) { const g = this._gain(0, lo), b = this.buf[name]; S.bands.push({ g, rpm: LOOP_HZ[name] * 60 / P, lvl: lvl || 1, src: this._loop(b, 1, g, this._rand() * b.duration * 0.8) }); }
+    // each band: the on-throttle loop and, where the car has one, the overrun loop cut at the same revs (crossfaded by load)
+    for (const bd of sd.bands) {
+      const B = Array.isArray(bd) ? { on: bd[0], lvl: bd[1], hz: LOOP_HZ[bd[0]] } : bd;
+      const g = this._gain(0, lo), b = this.buf[B.on], X = { g, rpm: B.hz * 60 / P, lvl: B.lvl || 1, src: this._loop(b, 1, g, this._rand() * b.duration * 0.8), gOff: null, srcOff: null };
+      if (B.off && this.buf[B.off]) { const bo = this.buf[B.off]; X.gOff = this._gain(0, lo); X.srcOff = this._loop(bo, 1, X.gOff, this._rand() * bo.duration * 0.8); }
+      S.bands.push(X);
+    }
     S.bands.sort((x, y) => x.rpm - y.rpm);
+    S.pv = new Float64Array(S.bands.length * 3).fill(UNSET); S.hasOff = S.bands.some((b) => b.srcOff);
     E.smp = S; this._pv.fill(UNSET);
   }
   // recorded tire loops replace the synthetic squeal; the gravel recording replaces the synthetic grains
@@ -458,7 +558,9 @@ export class DriftAudio {
       if (wall === 'tire' || wall === 'concrete') src.connect(this._biquad('lowpass', wall === 'tire' ? 900 : 2600, 0.6, v.g)); else src.connect(v.g);
       v.g.connect(v.pan); v.pan.connect(this.worldSfx); this._send(v.g, 0.15);
     }
-    v.g.gain.setTargetAtTime(Math.min(1, 0.25 + k) * 0.7 * this.tune.impacts, t, 0.03); v.pan.pan.setTargetAtTime(clamp(pan || 0, -1, 1) * 0.8, t, 0.05);
+    v.k = Math.min(1, 0.25 + k) * 0.7 * this.tune.impacts;
+    if (v.t < 0) { v.g.gain.cancelScheduledValues(t); v.g.gain.setValueAtTime(v.g.gain.value, t); v.g.gain.linearRampToValueAtTime(v.k, t + 0.04); }   // a new grind: short ramp in
+    v.pan.pan.setTargetAtTime(clamp(pan || 0, -1, 1) * 0.8, t, 0.05);
     v.t = t; this._scrOn = true;
   }
   // recorded version of an event; false = not covered (or not loaded yet), so the caller falls back to synthesis
@@ -523,38 +625,93 @@ export class DriftAudio {
 
   // ---------------------------------------------------------------- public controls
   setVolumes(v) {
-    if (v) for (const k of ['master', 'engine', 'tires', 'sfx', 'ambience']) if (typeof v[k] === 'number' && isFinite(v[k])) this.vol[k] = clamp(v[k], 0, 1.5);
-    if (this.ready) this._applyVolumes(0.04);
+    const m0 = this.vol.music > 0;
+    if (v) for (const k of ['master', 'engine', 'tires', 'sfx', 'ambience', 'music']) if (typeof v[k] === 'number' && isFinite(v[k])) this.vol[k] = clamp(v[k], 0, 1.5);
+    if (this.ready) { this._applyVolumes(0.04); if (m0 !== this.vol.music > 0) this._musicSync(0.8); }
   }
 
-  // Garage music: one phonk track. The intro plays once, then 37 s → 97 s loops seamlessly (exactly 32 bars at 128 BPM,
-  // found by matching the waveform at the seam). Leaving the garage fades it out; coming back within 30 s fades the same
-  // playback back in, after that it starts again from the intro. The map's ambience bed is muted while it plays.
-  setGarage(on) {
-    on = !!on;
-    if (on === this._garage && this._garageReady === !!this.ready) return;
-    this._garage = on; this._garageReady = !!this.ready;
-    if (!this.ready || this.offline) return;
-    const ctx = this.ctx, LEVEL = 0.42;
-    if (!this.musicG) this.musicG = this._gain(0, this.master);
-    const fade = (to, dur) => { const g = this.musicG.gain, t = ctx.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(to, t + dur); };
-    const bed = this.bedLive && this.bedLive.gain; if (bed) { const t = ctx.currentTime; bed.cancelScheduledValues(t); bed.setTargetAtTime(on ? 0 : this.tune.ambience, t, 0.3); }
-    clearTimeout(this._musicStopT);
-    if (on) {
-      this._load(['garage_music']).then(([b]) => {
-        if (!b || !this._garage) return;
-        if (!this.musicSrc) { const src = ctx.createBufferSource(); src.buffer = b; src.loop = true; src.loopStart = 37; src.loopEnd = 97; src.connect(this.musicG); src.start(); this.musicSrc = src; }
-        fade(LEVEL, 1.2);
-      });
-    } else {
-      fade(0, 0.8);
-      this._musicStopT = setTimeout(() => { if (!this._garage && this.musicSrc) { try { this.musicSrc.stop(); } catch (e) { /* already stopped */ } this.musicSrc.disconnect(); this.musicSrc = null; } }, 30000);
+  // [music] Three slots: 'menu' (title, map select), 'garage' (car select), 'drive' (from the start of a run through the
+  // finish and the results, until you leave to the menu). Entering a slot picks the next song of its playlist
+  // (MUSIC_LISTS: the map's own list for 'drive'), rotating so a song never repeats back to back; a retry stays in the
+  // drive slot, so the song keeps playing. Slot changes crossfade (out linear, in quarter-sine). The menu or garage song
+  // left for less than 30 s comes back where it was. Music volume 0 (Settings → Music: OFF) means nothing is fetched or
+  // played; ?mute silences it with the rest. The map's ambience bed is off in the menu and garage.
+  // setGarage(on) is the old one-slot call, kept working.
+  setGarage(on) { this.setMusic(on ? 'garage' : null); }
+  /** @param {'menu'|'garage'|'drive'|null} slot  'drive' plays the playlist of the map last given to setMap() */
+  setMusic(slot) {
+    slot = slot && MUSIC_LEVEL[slot] ? slot : null;
+    if (slot === this._mSlot && this._mReady === !!this.ready) return;
+    const prev = this._mSlot;
+    this._mSlot = slot; this._mReady = !!this.ready; this._mEnter = true;
+    this._garage = slot === 'menu' || slot === 'garage';   // map ambience bed off outside a run
+    if (!this.ready) return;
+    const bed = this.bedLive && this.bedLive.gain; if (bed) { const t = this.ctx.currentTime; bed.cancelScheduledValues(t); bed.setTargetAtTime(this._garage ? 0 : this.tune.ambience, t, 0.3); }
+    this._musicSync(prev === 'drive' && slot === 'menu' ? 2.6 : 1.6);
+  }
+  _musicOn() { return !!(this._mSlot && this.vol.music > 0 && !this.muted); }
+  _musicList(slot) { const k = slot === 'drive' ? (MUSIC_LISTS[this.map] ? this.map : 'default') : slot; return [k, MUSIC_LISTS[k] || MUSIC_LISTS.default]; }
+  // next song of a playlist: a random start, then round the list (never the same song twice running)
+  _nextSong(slot) {
+    const [k, list] = this._musicList(slot), rot = this._mRot || (this._mRot = {});
+    rot[k] = rot[k] === undefined ? (this._rand() * list.length) | 0 : (rot[k] + 1) % list.length;
+    return list[rot[k]];
+  }
+  // bring the voices in line with the slot / music volume / mute; xf = crossfade seconds
+  _musicSync(xf = 1.6) {
+    if (!this.ready) return;
+    const ctx = this.ctx, mv = this._mv || (this._mv = []), want = this._musicOn() ? this._mSlot : null;
+    if (!this.musicBus) {
+      this.musicBus = this._gain(this.vol.music, this.master);
+      this.musicDuck = this._gain(1, this.musicBus);     // brief dip under a hard crash
+      this.musicDrive = this._gain(1, this.musicDuck);   // a dB or two under the engine on throttle (drive slot)
     }
+    let cur = this._mCur && !this._mCur.dead ? this._mCur : null;
+    if (want && (this._mEnter || !cur || cur.slot !== want)) {
+      this._mEnter = false;
+      const back = want !== 'drive' && mv.find((v) => v.slot === want && v.src && !v.dead);   // menu/garage resume
+      cur = back || { slot: want, song: this._nextSong(want), g: this._gain(0, this.musicDrive), src: null, buf: null, stopT: 0, dead: false };
+      if (!back) mv.push(cur);
+    } else if (!want) cur = null;
+    this._mCur = cur;
+    const kill = (v) => { v.dead = true; if (v.src) { try { v.src.stop(); } catch (e) { /* stopped */ } v.src.disconnect(); v.src = null; } v.g.disconnect(); const i = mv.indexOf(v); if (i >= 0) mv.splice(i, 1); };
+    for (const v of mv.slice()) {
+      if (v === cur) continue;
+      const g = v.g.gain, t = ctx.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(0, t + xf * 0.85);
+      clearTimeout(v.stopT);
+      // a menu/garage song waits 30 s in case you come back; a finished run's song, or music switched off, just ends
+      v.stopT = setTimeout(() => { if (this._mCur !== v) kill(v); }, v.slot !== 'drive' && want ? 30000 : xf * 1000 + 250);
+    }
+    if (!cur) return;
+    clearTimeout(cur.stopT);
+    if (!this.offline && ctx.state === 'suspended') { const p = ctx.resume(); if (p && p.catch) p.catch(() => {}); }   // a sleeping context (paused menus) wakes for its music
+    const fadeIn = () => {
+      const t = ctx.currentTime, g = cur.g.gain, n = 32, from = g.value, to = MUSIC_LEVEL[cur.slot] * (cur.song.gain ?? 1), curve = new Float32Array(n);
+      for (let i = 0; i < n; i++) curve[i] = from + (to - from) * Math.sin(i / (n - 1) * Math.PI / 2);
+      g.cancelScheduledValues(t); try { g.setValueCurveAtTime(curve, t, xf); } catch (e) { g.setTargetAtTime(to, t, xf / 3); }
+    };
+    if (cur.src) { fadeIn(); return; }
+    this._musicBuf(cur.song).then((r) => {
+      if (!r || cur.dead || this._mCur !== cur || cur.src) return;
+      const src = ctx.createBufferSource(); src.buffer = r.buf; src.loop = true; src.loopStart = r.song.loopStart; src.loopEnd = r.song.loopEnd;
+      src.connect(cur.g); cur.g.gain.setValueAtTime(0, ctx.currentTime); src.start(); cur.src = src; cur.buf = r.buf;
+      fadeIn();
+    });
+  }
+  // the song's own file, or the placeholder track if that file is missing
+  _musicBuf(song) {
+    return this._load([song.file]).then(([b]) => (b ? { buf: b, song } : song === PLACEHOLDER ? null : this._load([PLACEHOLDER.file]).then(([f]) => (f ? { buf: f, song: PLACEHOLDER } : null))));
+  }
+  // a hard hit pushes the music down a little for a moment (only in the drive slot, never more than ~3 dB)
+  _musicHit(k) {
+    if (!this.musicDuck || this._mSlot !== 'drive' || !(k > 0.45)) return;
+    const g = this.musicDuck.gain, t = this.ctx.currentTime, to = Math.pow(10, -3.2 * Math.min(1, k) / 20);
+    g.cancelScheduledValues(t); g.setTargetAtTime(to, t, 0.03); g.setTargetAtTime(1, t + 0.35, 0.5);
   }
 
   setMuted(b) {
     this.muted = !!b;
-    if (this.ready) this.mute.gain.setTargetAtTime(this.muted ? 0 : 1, this.ctx.currentTime, 0.02);
+    if (this.ready) { this.mute.gain.setTargetAtTime(this.muted ? 0 : 1, this.ctx.currentTime, 0.02); this._musicSync(0.6); }
   }
 
   /**
@@ -578,7 +735,7 @@ export class DriftAudio {
     clearTimeout(this._sleepT);
     if (!on) { this._wake(); return; }
     if (hard) { ctx.suspend(); return; }
-    this._sleepT = setTimeout(() => { if (this._paused && ctx.state === 'running') ctx.suspend(); }, 15000);
+    this._sleepT = setTimeout(() => { if (this._paused && ctx.state === 'running' && !this._musicOn()) ctx.suspend(); }, 15000);   // [music] menus keep their music
   }
 
   // Fade all continuous car/map voices to nothing (the graph keeps running). update() brings them back.
@@ -586,7 +743,7 @@ export class DriftAudio {
     if (!this.ready) return;
     const t = this.ctx.currentTime, E = this.eng, T = this.tire;
     const z = (p) => { p.cancelScheduledValues(t); p.setTargetAtTime(0, t, 0.02); };
-    z(E.level.gain); z(E.intG.gain); z(E.hissG.gain); z(E.tickG.gain); z(E.crkG.gain); z(E.twG.gain); z(E.thG.gain); z(E.wgG.gain); z(E.chopDepth.gain);
+    z(E.level.gain); if (E.scG) z(E.scG.gain); z(E.intG.gain); z(E.hissG.gain); z(E.tickG.gain); z(E.crkG.gain); z(E.twG.gain); z(E.thG.gain); z(E.wgG.gain); z(E.chopDepth.gain);
     for (const X of T.ax) { z(X.scrG.gain); z(X.sqG.gain); z(X.judG.gain); }
     z(T.roadG.gain); z(T.windG.gain); z(T.offG.gain); z(T.offHG.gain); z(T.pingG.gain); z(T.kerbG.gain); z(T.sprayG.gain);
     z(this.slapSend.gain); z(this.revWorld.gain); z(this.bedLive.gain);
@@ -612,6 +769,7 @@ export class DriftAudio {
     if (car) {
       c.id = car.id ? String(car.id).toLowerCase() : '';
       c.voice = car.voice || null;
+      c.resembles = car.resembles || ''; c.name = car.name || ''; c.like = typeof car.sound === 'string' ? car.sound : '';   // [eng] see likeId()
       if (car.engine) c.engine = String(car.engine).toLowerCase();
       c.cylinders = car.cylinders > 0 ? car.cylinders | 0 : (DEFAULT_CYL[c.engine] || 4);
       if (car.redline > 0) c.redline = +car.redline;
@@ -803,6 +961,7 @@ export class DriftAudio {
     set(this.bedBus.gain, v.ambience);
     set(this.worldSfx.gain, v.sfx);
     set(this.uiBus.gain, v.sfx);
+    if (this.musicBus) set(this.musicBus.gain, v.music);
   }
 
   _applyEnv() {
@@ -881,34 +1040,6 @@ export class DriftAudio {
     }
   }
 
-  // [ev] electric motor voice: no samples. A pitch-tracking motor / inverter whine (the motor's electrical order), a
-  // lower gear-reduction hum and a faint high gear-mesh order, plus inverter hiss under load. Louder and brighter on
-  // power than on regen (lift); silent at standstill. Built the first time an electric car drives.
-  _evVoice(rpm, thr, load, on, K) {
-    if (!this.ev) {
-      if (!on) return;
-      const ctx = this.ctx, V = this.ev = {};
-      V.out = this._gain(0, this.engineBus);
-      V.lp = this._biquad('lowpass', 5000, 0.7, V.out);
-      V.hp = this._biquad('highpass', 70, 0.7, V.lp);
-      const osc = (type) => { const o = ctx.createOscillator(); o.type = type; o.frequency.value = 0; const g = this._gain(0, V.hp); o.connect(g); o.start(); return [o, g]; };
-      [V.o1, V.g1] = osc('sine'); [V.o2, V.g2] = osc('triangle'); [V.o3, V.g3] = osc('sine'); [V.o4, V.g4] = osc('sine');
-      V.wob = ctx.createOscillator(); V.wob.frequency.value = 5.3; V.wobG = this._gain(0, V.o1.frequency); V.wob.connect(V.wobG); V.wob.start();
-      V.n = this._loop(this.noiseBuf, 1, null); V.nbp = this._biquad('bandpass', 6500, 2.5, null); V.n.connect(V.nbp); V.ng = this._gain(0, V.lp); V.nbp.connect(V.ng);
-    }
-    const V = this.ev, t = this._t, set = (p, v, tc) => { if (v - v === 0) p.setTargetAtTime(v, t, tc); };   // [nf] finite only
-    const f = rpm / 60, k = clamp(rpm / 18000, 0, 1.1), live = on ? 1 : 0;
-    const fade = sstep(0, 400, rpm) * live, pw = 0.35 + 0.65 * clamp(load, 0, 1), regen = clamp(1 - thr, 0, 1) * sstep(1500, 5000, rpm);
-    set(V.out.gain, (on ? 1 : 0) * K.engine * 0.9, 0.05);
-    set(V.o1.frequency, f * 6, 0.02); set(V.o2.frequency, f * 1.5, 0.02); set(V.o3.frequency, f * 19, 0.02); set(V.o4.frequency, f * 12.06, 0.02);
-    set(V.wobG.gain, f * 0.012, 0.1);
-    set(V.g1.gain, fade * (0.045 * pw + 0.018 * regen) * (0.55 + 0.45 * k), 0.04);       // motor / inverter whine
-    set(V.g2.gain, fade * 0.035 * pw * (0.7 + 0.3 * k), 0.05);                           // reduction gear hum
-    set(V.g3.gain, fade * 0.006 * (0.4 + 0.6 * pw) * k, 0.05);                           // gear mesh, high and faint
-    set(V.g4.gain, fade * 0.012 * regen, 0.06);                                          // regen tone (slightly detuned octave)
-    set(V.nbp.frequency, 4500 + 4000 * k, 0.1); set(V.ng.gain, fade * 0.012 * clamp(load, 0, 1) * (0.3 + 0.7 * k), 0.05);
-    set(V.lp.frequency, 2600 + 7000 * (0.4 * k + 0.6 * clamp(load, 0, 1)), 0.06);
-  }
   _buildEngine() {
     const ctx = this.ctx, E = this.eng = {};
     E.out = this._gain(1, this.engineBus);
@@ -995,6 +1126,10 @@ export class DriftAudio {
     E.wgBP = this._biquad('bandpass', 1500, 1.1, null); E.noise.connect(E.wgBP);
     E.wgAm = this._gain(0.2, null); E.wgBP.connect(E.wgAm); E.pmDepth.connect(E.wgAm.gain);
     E.wgG = this._gain(0, E.auxCut); E.wgAm.connect(E.wgG);
+    // supercharger whine: rotor-pass tone plus its octave, narrow and a little rough (gear noise rides on it)
+    { const re = new Float32Array([0, 0, 0, 0, 0]), im = new Float32Array([0, 1, 0.35, 0.12, 0.05]);
+      E.sc = ctx.createOscillator(); E.sc.setPeriodicWave(ctx.createPeriodicWave(re, im)); E.sc.frequency.value = 100;
+      E.scG = this._gain(0, E.auxCut); E.sc.connect(E.scG); E.wobFast.connect(this._gain(12, E.sc.detune)); E.sc.start(); }
   }
 
   _applyCar(force) {
@@ -1079,14 +1214,19 @@ export class DriftAudio {
   }
 
   // ---------------------------------------------------------------- per-frame update (allocation-free)
+  _setp(c, i, p, v, tc) {   // _set against a private cache (the recorded-engine bands)
+    if (!(v - v === 0)) return; const d = v - c[i];
+    if (d > 2e-4 * (1 + Math.abs(v)) || d < -2e-4 * (1 + Math.abs(v))) { c[i] = v; p.setTargetAtTime(v, this._t, tc); }
+  }
   _set(i, p, v, tc) {
+    if (!(v - v === 0)) return;   // [nf] NaN / ±Infinity never reach an AudioParam (it throws)
     const c = this._pv, d = v - c[i];
     if (d > 2e-4 * (1 + Math.abs(v)) || d < -2e-4 * (1 + Math.abs(v))) { c[i] = v; p.setTargetAtTime(v, this._t, tc); }
   }
   // number | [fl, fr, rl, rr] | undefined → 0..1 for the wheel pair (i, j); −1 when the game did not send it
   _pair(x, i, j) {
     if (x == null) return -1;
-    if (typeof x === 'number') return clamp(x, 0, 1);
+    if (typeof x === 'number') return clamp(x || 0, 0, 1);   // [nf] NaN → 0 (clamp passes NaN through)
     const a = +x[i] || 0, b = +x[j] || 0;
     return clamp(a > b ? a : b, 0, 1);
   }
@@ -1122,7 +1262,8 @@ export class DriftAudio {
     // listener for positional one-shots and tire panning: camera position and its right vector (world space)
     const cp = s.camPos, cr = s.camRight;
     if (cp && cr) { this._cx = cp.x; this._cy = cp.y; this._cz = cp.z; this._rx = cr.x; this._ry = cr.y; this._rz = cr.z; this._hasCam = true;
-      const kr = s.carRight; this._side = kr ? clamp(kr.x * cr.x + kr.y * cr.y + kr.z * cr.z, -1, 1) : 1; }
+      const kr = s.carRight; this._side = kr ? clamp(kr.x * cr.x + kr.y * cr.y + kr.z * cr.z || 0, -1, 1) : 1;
+      if (!(this._cx - this._cx === 0 && this._rx - this._rx === 0)) this._hasCam = false; }   // [nf] a camera matrix with NaN in it (first frame of a map load) gives no pan
     // the limiter flag may flicker at physics rate: follow it with a short memory so the stutter stays even
     this._lim += (lim - this._lim) * Math.min(1, dt * (lim > this._lim ? 20 : 7));
     const limS = this._lim;
@@ -1132,23 +1273,30 @@ export class DriftAudio {
       if (ratio < 0.88 || ratio > 1.12 || el > 0.3) this._shiftTail(ratio < 0.96 ? 1 : ratio > 1.04 ? -1 : 0);
     }
     this._rpm = rpm;
-    // [ev] electric drive (car.engine 'electric'): the engine voice is muted and a motor whine plays instead (_evVoice)
-    const isEv = car.engine === 'electric';
-    if (isEv !== !!this._evMuted) { const g = E.out.gain; g.cancelScheduledValues(this._t); g.setTargetAtTime(isEv ? 0 : 1, this._t, 0.02); this._evMuted = isEv; }
-    if (isEv || this.ev) this._evVoice(clamp(+s.rpm || 0, 0, car.redline * 1.1), thr, L, isEv, K);
 
     // recorded engine: crossfade the two rpm bands around the live revs, each re-pitched to them; the synth steps aside
-    const S = E.smp, syn = S ? 0 : 1;
+    // [eng] the synth stays under a recording at the car's `layer` share: its firing-order wave, induction roar and
+    // valve tick carry the character the borrowed or free-revving loops lack (0 = recording only)
+    const S = E.smp, syn = S ? (S.def.layer || 0) : 1;
     if (S) {
-      const Bn = S.bands, n = Bn.length; let i = 0; while (i < n - 2 && rpm > Bn[i + 1].rpm) i++;
-      let x = clamp(Math.log(rpm / Bn[i].rpm) / Math.log(Bn[i + 1].rpm / Bn[i].rpm), 0, 1); x = x * x; x = x * x * (3 - 2 * x);
+      const Bn = S.bands, n = Bn.length, pv = S.pv; let i = 0; while (i < n - 2 && rpm > Bn[i + 1].rpm) i++;
+      let x = n > 1 ? clamp(Math.log(rpm / Bn[i].rpm) / Math.log(Bn[i + 1].rpm / Bn[i].rpm), 0, 1) : 0; x = x * x * (3 - 2 * x);
+      // on/off: equal-power crossfade by engine load, so a lift swaps the pulling loop for the same engine on overrun
+      const lo = clamp(L * 1.25 - 0.1, 0, 1), wOn = Math.sin(lo * 1.5708), wOff = Math.cos(lo * 1.5708);
       for (let k = 0; k < n; k++) {
-        this._set(SB0 + 2 * k, Bn[k].g.gain, (k === i ? Math.cos(x * 1.5708) : k === i + 1 ? Math.sin(x * 1.5708) : 0) * Bn[k].lvl, 0.03);
-        this._set(SB0 + 2 * k + 1, Bn[k].src.playbackRate, clamp(rpm / Bn[k].rpm, 0.4, 2.4), 0.016);
+        const w = (k === i ? Math.cos(x * 1.5708) : k === i + 1 ? Math.sin(x * 1.5708) : 0) * Bn[k].lvl, X = Bn[k], rate = clamp(rpm / X.rpm, 0.4, 2.4);
+        this._setp(pv, 3 * k, X.g.gain, X.srcOff ? w * wOn : w, 0.03);
+        if (X.srcOff) this._setp(pv, 3 * k + 1, X.gOff.gain, w * wOff * (S.def.offLvl || 0.9), 0.03);
+        if (w > 0 || pv[3 * k + 2] === UNSET) { this._setp(pv, 3 * k + 2, X.src.playbackRate, rate, 0.016); if (X.srcOff) X.srcOff.playbackRate.setTargetAtTime(rate, this._t, 0.016); }
       }
-      this._set(S_LP, S.lp.frequency, lerp(650 + 2600 * r01, 18000, Ls), 0.05);
-      this._set(S_LV, S.level.gain, S.def.gain * K.engine * (0.4 + 0.6 * Ls) * (0.72 + 0.28 * r01) * (1 - 0.15 * limS) * 0.9, 0.05);
+      // with real overrun loops the low-pass only takes a little edge off a lift; without them it fakes the overrun
+      this._set(S_LP, S.lp.frequency, S.hasOff ? lerp(2400 + 5000 * r01, 18000, Ls) : lerp(650 + 2600 * r01, 18000, Ls), 0.05);
+      this._set(S_LV, S.level.gain, S.def.gain * K.engine * (S.hasOff ? 0.62 + 0.38 * Ls : 0.4 + 0.6 * Ls) * (0.72 + 0.28 * r01) * (1 - 0.15 * limS) * 0.9, 0.05);
     }
+    // [eng] supercharger (roots / twin-screw): a whine locked to crank speed × drive ratio × lobes, louder under boost
+    if (E.scG) { const sc = (S && S.def.sc) || def.sc;
+      this._set(SC_F, E.sc.frequency, sc ? rpm / 60 * sc[0] : 100, 0.016);
+      this._set(SC_G, E.scG.gain, sc ? sc[1] * K.whistle * (0.15 + 0.85 * Math.pow(L, 1.5)) * Math.pow(clamp(rpm / car.redline, 0, 1.1), 1.3) : 0, 0.05); }
     this._set(FREQ, E.freq.offset, rpm / 60 / def.revs, 0.016);
     this._set(LOAD, E.load.offset, L, 0.035);
     this._set(DRIVE, E.drive.gain, 0.5 + (0.35 + 0.4 * r01) * L * def.drive, 0.04);
@@ -1171,12 +1319,19 @@ export class DriftAudio {
     this._set(CRK, E.crkG.gain, this.smpCore ? 0 : this._crk * 1.5 * K.crackle, 0.03);
     // recorded overrun crackle: single anti-lag reports fired at random, denser and louder the harder the overrun
     if (this.smpCore && this._crk > 0.04) { const P = (S && S.def.pop) || POP0; if (this._rand() < dt * (1 + 8 * this._crk) * P[0]) this._one('crackle', E.out, (0.15 + 0.35 * this._rand()) * this._crk * (0.5 + 0.5 * P[0]) * K.crackle * K.pops, (0.8 + 0.4 * this._rand()) * P[4], 0.15); }
-    if (this._scrOn) { let on = false; for (const key in this._scr) { const sv = this._scr[key]; if (sv.t >= 0) { if (this._t - sv.t > 0.22) { sv.g.gain.setTargetAtTime(0, this._t, 0.07); sv.t = -1; } else on = true; } } this._scrOn = on; }
+    // [hit] grind loops: follow the sliding speed while the contact is reported; when it stops (no report for 0.15 s,
+    // or the car below walking pace) a 0.18 s linear fade from wherever the level is — no click, nothing left looping
+    if (this._scrOn) { let on = false; const sp = this._spd || 0, sk = clamp((sp - 1.5) / 14, 0, 1);
+      for (const key in this._scr) { const sv = this._scr[key]; if (sv.t < 0) continue; const g = sv.g.gain;
+        if (this._t - sv.t > 0.15 || sp < 1.5) { g.cancelScheduledValues(this._t); g.setValueAtTime(g.value, this._t); g.linearRampToValueAtTime(0, this._t + 0.18); sv.t = -1; }
+        else { g.setTargetAtTime(sv.k * (0.35 + 0.65 * sk), this._t, 0.05); on = true; } }
+      this._scrOn = on; }
     this._set(CRK_R, E.crk.playbackRate, 0.75 + 0.7 * r01, 0.1);
     // turbo
     if (car.turbo) {
       const tb = def.turbo || TURBO;
       const boost = clamp(+s.boost || 0, 0, 1);
+      if (!(this._boostHold - this._boostHold === 0)) this._boostHold = 0;   // [nf] Math.max(NaN, x) is NaN: never let the blow-off memory go non-finite
       const wf = tb.f0 + (tb.f1 - tb.f0) * Math.pow(boost, 0.7) + 500 * r01;
       this._set(TW_F, E.tw.frequency, wf, 0.06);
       this._set(TH_F, E.twBP.frequency, wf, 0.06);
@@ -1195,7 +1350,7 @@ export class DriftAudio {
     }
 
     // ---- tires
-    const v = Math.abs(+s.speed || 0);
+    const v = Math.abs(+s.speed || 0); this._spd = v;
     const sl = s.slip;
     const fl = sl ? clamp(+sl[0] || 0, 0, 1) : 0, fr = sl ? clamp(+sl[1] || 0, 0, 1) : 0;
     const rl = sl ? clamp(+sl[2] || 0, 0, 1) : 0, rr = sl ? clamp(+sl[3] || 0, 0, 1) : 0;
@@ -1281,6 +1436,8 @@ export class DriftAudio {
       if (B.rain) this._set(BED_RAIN, B.rain.gain, env.rain * (1 - 0.3 * inside), 0.3);
     }
     this._set(BED_LIVE, this.bedLive.gain, this._garage ? 0 : K.ambience, 0.25);
+    // [music] drive slot: the music gives the engine ~2 dB on throttle at high revs, back up on lift
+    if (this.musicDrive) this._set(MUS_DRV, this.musicDrive.gain, this._mSlot === 'drive' ? 1 - 0.2 * thr * (0.4 + 0.6 * Math.min(1, r01)) : 1, 0.35);
 
     // ---- camera
     this._set(IN_LP, this.insideLP.frequency, inside ? Math.min(3400, env.lp) : env.lp, 0.09);
@@ -1318,7 +1475,7 @@ export class DriftAudio {
       this._set(base + A_JUD, X.rec[1].g.gain, sp, 0.06);
       this._set(base + A_SQ_G, X.sqG.gain, squeal * 0.85 * K.squeal, 0.06);
       this._set(base + A_PAN, X.pan.pan, clamp((r - l) * 0.9 * this._side, -0.75, 0.75), 0.08);
-      if (lk !== X._lk) { X._lk = lk; X.rec[2].g.gain.setTargetAtTime(lk, this._t, 0.06); }
+      if (lk !== X._lk && lk - lk === 0) { X._lk = lk; X.rec[2].g.gain.setTargetAtTime(lk, this._t, 0.06); }   // [nf] (NaN !== NaN would re-send it every frame)
       this._set(base + A_SCR_F, X.scrBP.frequency, (650 + 950 * slip + 14 * vc) * (1 + 0.5 * sp), 0.07);
       this._set(base + A_SCR_G, X.scrG.gain, scrub * 0.05 * K.scrub, 0.05);
       return;
@@ -1339,6 +1496,7 @@ export class DriftAudio {
   }
 
   _env(g, t, a, d, peak) {
+    if (!(peak - peak === 0) || peak <= 0) peak = 1e-4; if (!(a - a === 0)) a = 0.002; if (!(d - d === 0)) d = 0.05;   // [nf]
     g.gain.setValueAtTime(0, t);
     g.gain.linearRampToValueAtTime(peak, t + a);
     g.gain.exponentialRampToValueAtTime(peak * 0.001, t + a + d);
@@ -1361,6 +1519,7 @@ export class DriftAudio {
   /** pitched voice: f0 → f1 glide, attack a, decay d */
   _tone(bus, t, f0, f1, type, a, d, peak, rev) {
     const ctx = this.ctx, o = ctx.createOscillator(); o.type = type;
+    if (!(f0 - f0 === 0)) f0 = 440; if (!(f1 - f1 === 0)) f1 = 0;   // [nf]
     o.frequency.setValueAtTime(f0, t);
     if (f1 && f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t + a + d);
     const g = ctx.createGain(); this._env(g, t, a, d, peak);
@@ -1372,6 +1531,7 @@ export class DriftAudio {
   /** filtered noise voice (buf: white noise by default, or the grain/crackle buffer) */
   _noise(bus, t, type, f0, f1, q, a, d, peak, rev, buf) {
     const ctx = this.ctx, s = ctx.createBufferSource(); s.buffer = buf || this.noiseBuf; s.loop = true;
+    if (!(f0 - f0 === 0)) f0 = 1000; if (!(f1 - f1 === 0)) f1 = 0;   // [nf]
     const fl = ctx.createBiquadFilter(); fl.type = type; fl.Q.value = q; fl.frequency.setValueAtTime(f0, t);
     if (f1 && f1 !== f0) fl.frequency.exponentialRampToValueAtTime(f1, t + a + d);
     const g = ctx.createGain(); this._env(g, t, a, d, peak);
@@ -1455,9 +1615,27 @@ export class DriftAudio {
     if (!this.offline && ctx.state !== 'running') {
       // a UI sound while the context sleeps: wake it, and put it back to sleep later if the game is still paused
       const p = ctx.resume(); if (p && p.catch) p.catch(() => {});
-      if (this._paused) { clearTimeout(this._sleepT); this._sleepT = setTimeout(() => { if (this._paused && ctx.state === 'running') ctx.suspend(); }, 15000); }
+      if (this._paused) { clearTimeout(this._sleepT); this._sleepT = setTimeout(() => { if (this._paused && ctx.state === 'running' && !this._musicOn()) ctx.suspend(); }, 15000); }
     }
     const t = ctx.currentTime + 0.002, R = this._rand, K = this.tune;
+    // [hit] the game reports wall contact every frame it happens (crash above a hard dv, scrape below). Only a NEW impact
+    // makes a crash: the first report after 0.3 s without contact, or a hit clearly harder than the contact that is
+    // already going on (a second corner striking, a bounce back in), at most one per 0.3 s. Everything else is the same
+    // contact continuing: it grinds only while the car is actually moving along the wall, scaled by that speed, and the
+    // grind loop fades out (update) as soon as the reports stop or the car stops. A car resting against a wall is silent.
+    if (name === 'crash' || name === 'scrape') {
+      const C = this._hit || (this._hit = { last: -1, lvl: 0, crashT: -1 }), kin = o && typeof o.intensity === 'number' && isFinite(o.intensity) ? clamp(o.intensity, 0, 1.5) : 0.75;
+      const since = t - C.last, fresh = C.last < 0 || since > 0.3, lvl = fresh ? 0 : C.lvl * Math.exp(-since / 0.25);
+      C.last = t; C.lvl = Math.max(lvl, kin);
+      if (name === 'crash') {
+        if ((fresh || kin > lvl * 1.7 + 0.15) && t - C.crashT > 0.3) { C.crashT = t; this._musicHit(kin); }
+        else name = 'scrape';
+      }
+      if (name === 'scrape') {
+        const sp = this._spd || 0; if (sp < 1.5) return;
+        o = { ...(o || {}), intensity: Math.min(kin, 0.8) * (this.smpCore ? 1 : clamp((sp - 1.5) / 14, 0.15, 1)) };   // (the recorded grind loop follows the speed in update)
+      }
+    }
     const gap = MIN_GAP[name];
     if (gap && this._last[name] !== undefined && t - this._last[name] < gap) return;
     this._last[name] = t;

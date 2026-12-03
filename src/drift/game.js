@@ -208,7 +208,7 @@ export class Game {
   saveSoon() { clearTimeout(this._st); this._st = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(this.save)); } catch (e) { /* ignore */ } }, 500); }
   applySettings() {
     const s = this.settings;
-    this.audio.setVolumes({ master: this.muted ? 0 : s.master, engine: s.engine, tires: s.tires, sfx: s.sfx });
+    this.audio.setVolumes({ master: this.muted ? 0 : s.master, engine: s.engine, tires: s.tires, sfx: s.sfx, music: s.music ?? 0.7 });   // [music] music 0 = off (nothing loads)
     this.cam.mode = s.camera || 'chase';
     if (s.quality !== 'auto' && s.quality !== this.renderer.qualityName) { this.renderer.applyQuality(s.quality); this.level.setupShadows(this.renderer.q); }
     else if (s.quality === 'auto' && this._lastQ && this._lastQ !== 'auto') { const t = (this.autoTier && this.autoTier.tier) || (this.isTouch ? 'medium' : 'high'); if (t !== this.renderer.qualityName) { this.renderer.applyQuality(t); this.level.setupShadows(this.renderer.q); } }   // [qa] back to AUTO from a fixed preset: return to the tier picked for this device
@@ -230,7 +230,7 @@ export class Game {
     model.root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
     this.veh.setSpec(car._spec);
     if (this.exhaust) this.exhaust.attach(model.body || model.root, model.exhausts || []);   // [car] on the sprung body: tips roll / pitch / squat with it
-    this.audio.setCar && this.audio.setCar({ id: car.id, engine: car._spec.engine, cylinders: car._spec.cylinders, idle: car._spec.idle, redline: car._spec.redline, turbo: car._spec.turbo });
+    this.audio.setCar && this.audio.setCar({ id: car.id, engine: car._spec.engine, cylinders: car._spec.cylinders, idle: car._spec.idle, redline: car._spec.redline, turbo: car._spec.turbo, resembles: car.resembles, name: car.name, sound: car.sound || (car.spec && car.spec.sound) });   // [eng] resembles/name/sound: engine profile for cars without their own
     // headlights for night maps
     for (const l of this.headL) l.parent && l.parent.remove(l);
     this.headL = (model.headlights || []).slice(0, 2).map((p) => { const L = new THREE.SpotLight(0xfff4e0, 0, 110, 0.5, 0.65, 1.6); L.position.copy(p); L.target.position.set(p.x * 0.6, p.y - 0.9, p.z - 30); model.root.add(L); model.root.add(L.target); return L; });
@@ -422,7 +422,9 @@ export class Game {
     // the engine is heard only while the car is on screen: driving, or idling in the garage
     const aud = this.state === 'play' || this.state === 'countdown' || (this.state === 'menu' && !!this.showroomOn);
     if (aud !== this._aud) { this._aud = aud; this.audio.suspend && this.audio.suspend(!aud); }
-    if (this.audio.setGarage) this.audio.setGarage(this.state === 'menu' && !!this.showroomOn);   // garage music (and no map ambience) while browsing cars
+    // [music] three slots: menu (title, map select), garage (car select), drive (countdown → results, until back to the menu); loading keeps what plays
+    if (this.audio.setMusic) { const st = this.state; if (st !== 'loading') this.audio.setMusic(st === 'menu' && this.showroomOn ? 'garage' : st === 'countdown' || st === 'play' || st === 'paused' || st === 'results' ? 'drive' : st === 'halted' ? null : 'menu'); }
+    else if (this.audio.setGarage) this.audio.setGarage(this.state === 'menu' && !!this.showroomOn);
     this.syncShowroomRes();   // full-resolution garage
     this.syncGarage();        // [garage] the garage scene while the garage page is open
     // menu pages that sit on the title art need no 3D frame at all

@@ -1076,7 +1076,7 @@ export class Menus {
       describe();
       return r;
     };
-    const vol = () => { try { g.audio && g.audio.setVolumes && !g.muted && g.audio.setVolumes({ master: S.master, engine: S.engine, tires: S.tires, sfx: S.sfx }); } catch (e) { /* audio not ready */ } };
+    const vol = () => { try { g.audio && g.audio.setVolumes && !g.muted && g.audio.setVolumes({ master: S.master, engine: S.engine, tires: S.tires, sfx: S.sfx, music: S.music }); } catch (e) { /* audio not ready */ } };
     // steering assist is stored as a number (0..1); snap whatever is saved to the nearest named level
     const ASSIST = [[0, 'OFF', 'Raw. The car never steers for you: every catch is yours.'], [0.35, 'LOW', 'A light nudge toward the slide. You still do most of the countersteering.'],
       [0.65, 'MEDIUM', 'Helps you catch the slide and stops most spins. Recommended for keyboard and for learning.'], [1, 'HIGH', 'The car countersteers for you. Point it with the throttle and handbrake.']];
@@ -1135,6 +1135,7 @@ export class Menus {
     slider('Engine', '', 'engine', 0, 1, 0.01, pct, 0.8, vol);
     slider('Tires', '', 'tires', 0, 1, 0.01, pct, 0.8, vol);
     slider('Effects', '', 'sfx', 0, 1, 0.01, pct, 0.8, vol);
+    slider('Music', 'Menu, garage and driving music. Off at zero', 'music', 0, 1, 0.01, (v) => (v > 0 ? pct(v) : 'OFF'), 0.7, vol);   // [music]
 
     // start on the first setting; BACK sits above the first row
     const rowCtl = (r) => r && (r.querySelector('.fm-seg button.on') || r.querySelector('[data-nav]'));
