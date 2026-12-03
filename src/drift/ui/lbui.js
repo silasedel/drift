@@ -60,7 +60,7 @@ export function resultsBoard(M, panel, r, before) {
       lb.rememberName(c.name);
       const row = { map: r.map, name: c.name, score: Math.round(r.score), car: carNameOf(M, r.car) };
       try { await lb.submit(row); } catch (e) {
-        r._lbSent = false; send.disabled = skip.disabled = input.disabled = false;
+        r._lbSent = false; send.disabled = skip.disabled = input.disabled = false; form.style.display = '';   // auto-submit failed: show the form so it can be retried
         err.textContent = /HTTP|fetch|network|abort|Failed/i.test(String(e && e.message)) ? OFFLINE : String((e && e.message) || OFFLINE);
         return;
       }
