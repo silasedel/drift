@@ -174,6 +174,8 @@ export class Game {
     this.audio.setVolumes({ master: this.muted ? 0 : s.master, engine: s.engine, tires: s.tires, sfx: s.sfx });
     this.cam.mode = s.camera || 'chase';
     if (s.quality !== 'auto' && s.quality !== this.renderer.qualityName) { this.renderer.applyQuality(s.quality); this.level.setupShadows(this.renderer.q); }
+    else if (s.quality === 'auto' && this._lastQ && this._lastQ !== 'auto') { const t = (this.autoTier && this.autoTier.tier) || (this.isTouch ? 'medium' : 'high'); if (t !== this.renderer.qualityName) { this.renderer.applyQuality(t); this.level.setupShadows(this.renderer.q); } }   // [qa] back to AUTO from a fixed preset: return to the tier picked for this device
+    this._lastQ = s.quality;
     // Settings > Graphics rows, on top of the quality tier ('auto' leaves the tier's choice)
     if (this.renderer.setOverrides) { const key = [s.gfxScale, s.gfxAA, s.gfxShadows, s.gfxReflections, s.gfxMotionBlur].join('|'); if (key !== this._gfxKey) { this._gfxKey = key; const sc = s.gfxScale; this.renderer.setOverrides({ scale: sc === undefined || sc === 'auto' ? 'auto' : +sc, aa: s.gfxAA || 'auto', shadows: s.gfxShadows || 'auto', reflections: s.gfxReflections || 'auto', motionBlur: s.gfxMotionBlur || 'auto' }); this.level.setupShadows(this.renderer.q); } }
     this.touch.setManual && this.touch.setManual(s.transmission === 'manual');
@@ -420,7 +422,8 @@ export class Game {
 
   resetCar() {
     const road = this.level.road, v = this.veh, s = clamp(v.hintS - 8, road.sStart, road.sFinish);
-    const p = road.pose(s, 0, _S); v.reset(p.x, p.z, p.h, 0); v.hintS = s; this.scoring.lose('RESET'); this.cam.init = false; this.fade = 0.6;
+    const p = road.pose(s, 0, _S); v.reset(p.x, p.z, p.h, 0); v.hintS = s; v.y = road.surface(p.x, p.z, s, _S).y; v.t = 0; this.scoring.lose('RESET'); this.cam.init = false; this.fade = 0.6;
+    const R = this.run; if (R) { R.sink = null; R.offT = 0; R.stuckT = 0; }   // [qa] R while sinking / fading off the edge: the pending respawn must not drag the car back down
     this.skids && [0, 1, 2, 3].forEach((i) => this.skids.lift(i));
   }
 

@@ -154,7 +154,7 @@ export class Level {
   setupShadows(q) {
     this.polish(q);
     const on = !!(q && q.shadows), gl = this.renderer.gl;
-    gl.shadowMap.enabled = on; gl.shadowMap.type = THREE.PCFSoftShadowMap;
+    gl.shadowMap.enabled = on; gl.shadowMap.type = THREE.PCFShadowMap;   // [qa] three r18x dropped PCFSoft (it swapped to PCF inside its shadow pass with a warning every level load)
     this.sun.castShadow = on;
     if (!on) { this.setupExtraShadows(null, 0); return; }
     const S = this.sun.shadow, size = q.shadowSize || 2048;
