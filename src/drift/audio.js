@@ -523,6 +523,31 @@ export class DriftAudio {
     if (this.ready) this._applyVolumes(0.04);
   }
 
+  // Garage music: one phonk track. The intro plays once, then 37 s → 97 s loops seamlessly (exactly 32 bars at 128 BPM,
+  // found by matching the waveform at the seam). Leaving the garage fades it out; coming back within 30 s fades the same
+  // playback back in, after that it starts again from the intro. The map's ambience bed is muted while it plays.
+  setGarage(on) {
+    on = !!on;
+    if (on === this._garage && this._garageReady === !!this.ready) return;
+    this._garage = on; this._garageReady = !!this.ready;
+    if (!this.ready || this.offline) return;
+    const ctx = this.ctx, LEVEL = 0.42;
+    if (!this.musicG) this.musicG = this._gain(0, this.master);
+    const fade = (to, dur) => { const g = this.musicG.gain, t = ctx.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(to, t + dur); };
+    const bed = this.bedLive && this.bedLive.gain; if (bed) { const t = ctx.currentTime; bed.cancelScheduledValues(t); bed.setTargetAtTime(on ? 0 : this.tune.ambience, t, 0.3); }
+    clearTimeout(this._musicStopT);
+    if (on) {
+      this._load(['garage_music']).then(([b]) => {
+        if (!b || !this._garage) return;
+        if (!this.musicSrc) { const src = ctx.createBufferSource(); src.buffer = b; src.loop = true; src.loopStart = 37; src.loopEnd = 97; src.connect(this.musicG); src.start(); this.musicSrc = src; }
+        fade(LEVEL, 1.2);
+      });
+    } else {
+      fade(0, 0.8);
+      this._musicStopT = setTimeout(() => { if (!this._garage && this.musicSrc) { try { this.musicSrc.stop(); } catch (e) { /* already stopped */ } this.musicSrc.disconnect(); this.musicSrc = null; } }, 30000);
+    }
+  }
+
   setMuted(b) {
     this.muted = !!b;
     if (this.ready) this.mute.gain.setTargetAtTime(this.muted ? 0 : 1, this.ctx.currentTime, 0.02);
@@ -1219,7 +1244,7 @@ export class DriftAudio {
       if (B.river) this._set(BED_RIVER, B.river.gain, (s.water == null ? env.water : clamp(+s.water || 0, 0, 1)), 0.3);
       if (B.rain) this._set(BED_RAIN, B.rain.gain, env.rain * (1 - 0.3 * inside), 0.3);
     }
-    this._set(BED_LIVE, this.bedLive.gain, K.ambience, 0.25);
+    this._set(BED_LIVE, this.bedLive.gain, this._garage ? 0 : K.ambience, 0.25);
 
     // ---- camera
     this._set(IN_LP, this.insideLP.frequency, inside ? Math.min(3400, env.lp) : env.lp, 0.09);
