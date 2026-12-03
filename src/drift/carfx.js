@@ -254,9 +254,10 @@ export class CarFX {
       if (M.steer) for (const s of M.steer) if (s) s.rotation.y = 0.42;
     }
     if (this.lights) {
-      for (const L of this.lights.head) L.intensity = 1500;
+      const D = M.lampDamage, tg = D ? (D.tail[0] + D.tail[1]) / 2 : 1;      // [dmg] a broken lamp throws no beam
+      for (const L of this.lights.head) L.intensity = 1500 * (D ? D.head[L.position.x < 0 ? 0 : 1] : 1);
       const T = this.lights.tail;
-      T.intensity = 0.6 + brk * 4 + rev * 6; T.color.setRGB(1, 0.14 + rev * 0.72, 0.06 + rev * 0.78);
+      T.intensity = (0.6 + brk * 4 + rev * 6) * tg; T.color.setRGB(1, 0.14 + rev * 0.72, 0.06 + rev * 0.78);
     }
     if (this.driver) this.driver.rotation.z = -(v.roll || 0) * B.roll * 0.5;          // the driver leans against the roll a little
   }

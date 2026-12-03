@@ -143,6 +143,7 @@ export class Game {
     if (!this.carList.find((c) => c.id === this.save.car)) this.save.car = (this.carList.find((c) => c.id === (this.carStarter || 'ae86')) || this.carList.find((c) => c.id === 'missile') || this.carList[0]).id;   // [roster] new players start in the starter (manifest.starter: the AE86)
     if (devCar && this.carList.find((c) => c.id === devCar)) this.save.car = devCar;
     this.veh = new Vehicle(this.carOf(this.save.car)._spec);
+    { const v = this.veh, c0 = v.contact; v.contact = (px, pz, nx, nz, pen, e, f) => { const h = c0.call(v, px, pz, nx, nz, pen, e, f); if (h > 0.12 && this.damage && this.state === 'play') this.damage.hit(px, pz, nx, nz, h, v); return h; }; }   // [dmg] every wall / prop / bank / car contact can mark the body
     this.veh.events.shift = (d) => { this.audio.play('shift', { dir: d }); if (this.veh.rpm > this.veh.S.redline * 0.7 && this.exhaust && Math.random() < 0.6) { this.exhaust.pop(0.5); this.audio.play('pop', { intensity: 0.5 }); } };
     await this.loadMap(devMap && MAPS[devMap] ? devMap : (MAPS[this.save.map] ? this.save.map : 'lot'));
     this.boot_.set(0.9, 'Rolling the car out');
@@ -237,6 +238,8 @@ export class Game {
     // [car] dynamic car effects (carfx.js): cookie beams + tail light that replace headL, suspension, driver, brake heat, dust
     if (this.carfx) { this.carfx.dispose(); this.carfx = null; }
     if (this.mCar && this.mCar.CarFX && model.entry) { this.carfx = new this.mCar.CarFX(model); for (const l of this.headL) { l.parent && l.parent.remove(l); l.target.parent && l.target.parent.remove(l.target); } this.headL = []; model.root.traverse((o) => { if (o.userData.noShadow) o.castShadow = false; }); }   // [car]
+    if (this.damage) { this.damage.dispose(); this.damage = null; } if (this.beams) { this.beams.dispose(); this.beams = null; }
+    if (this.mCar && this.mCar.CarDamage && model.entry) { try { this.damage = new this.mCar.CarDamage(model); this.beams = new this.mCar.CarBeams(model); } catch (e) { console.warn('[dmg] off', e); } }   // [dmg] cosmetic damage, [beams] light shafts
     this.syncCar(0);
     this.reflect.setCar(model);                                                   // [render]
   }
@@ -363,6 +366,7 @@ export class Game {
     const def = MAPS[this.mapId];
     this.parkCar();
     this.scoring.reset(); this.skids && this.skids.clear(); this.smoke && this.smoke.clear(); resetCones(this.level);
+    this.damage && this.damage.reset();   // [dmg]
     this.run = { countdown: 3.4, last: 4, time: 0, finished: false, finishT: 0, wrongT: 0, limit: def.timeLimit || 0, free: !!def.free, loop: !!(this.level.road && this.level.road.loop), lap: 1, laps: [], cross: 0, lapScore0: 0, lapTime0: 0, best0: this.save.bests[this.mapId] || null };   // [lb] best0: the best before this run (loop maps update bests lap by lap)
     this.state = 'countdown'; this.fade = 1; this.cam.init = false; this.acc = 0;
     if (this.mp && this.mp.holdFor && this.mp.holdFor(this.mapId)) { this.run.hold = true; this.run.holdT = 0; }   // [mp] wait on the grid until everyone has loaded
@@ -485,6 +489,7 @@ export class Game {
     const p = road.pose(s, 0, _S); v.reset(p.x, p.z, p.h, 0); v.hintS = s; v.y = road.surface(p.x, p.z, s, _S).y; v.t = 0; this.scoring.lose('RESET'); this.cam.init = false; this.fade = 0.6;
     const R = this.run; if (R) { R.sink = null; R.offT = 0; R.stuckT = 0; }   // [qa] R while sinking / fading off the edge: the pending respawn must not drag the car back down
     this.skids && [0, 1, 2, 3].forEach((i) => this.skids.lift(i));
+    this.damage && this.damage.reset();   // [dmg] R: a fresh car
   }
 
   // [sak] Off-track respawn. Any map: the car more than 8 m below the road (fell off a drop). Maps with `respawnOff`
@@ -526,7 +531,7 @@ export class Game {
     const q = road.project(v.x, v.z, v.hintS, {}), S = clamp(s ?? q.s, road.sStart - (road.opts.backRoom ?? 0) + 4, road.loop ? Infinity : road.sFinish + 2);
     const p = road.pose(S, 0, {}); v.reset(p.x, p.z, p.h, 0); v.hintS = S; v.y = road.surface(p.x, p.z, S, {}).y; v.t = 0;
     if (this.scoring && this.run && !this.run.free) this.scoring.lose('OFF TRACK');
-    this.skids && [0, 1, 2, 3].forEach((k) => this.skids.lift(k)); this.cam.init = false; this.fade = 1; this.syncCar(0);
+    this.skids && [0, 1, 2, 3].forEach((k) => this.skids.lift(k)); this.cam.init = false; this.fade = 1; this.damage && this.damage.reset(); this.syncCar(0);   // [dmg] respawned clean
     return tr ? S : 0;
   }
 
@@ -646,6 +651,9 @@ export class Game {
     M.setLights && M.setLights({ head: !!night, brake: clamp(v.brake * 2 + (v.handbrake > 0.5 ? 0.4 : 0), 0, 1), reverse: v.gear === -1 });
     for (const l of this.headL) l.intensity = night ? 900 : 0;
     this.carfx && this.carfx.update(dt, v, { night: !!night, wy: this._wy, map: this.mapId, showroom: this.showroomOn && this.state !== 'play', camera: this.camera });   // [car]
+    const shown = this.garageOn || (this.showroomOn && this.state !== 'play');
+    if (this.damage) { if (shown) this.damage.reset(); this.damage.update(dt); }   // [dmg] the garage always shows the car clean
+    if (this.beams) this.beams.update(dt, { env: this.level.env, camera: this.camera, show: shown, night: !!night });   // [beams]
   }
 
   // [hd] cameras (whole function rewritten in wave 2):

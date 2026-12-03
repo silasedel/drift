@@ -97,14 +97,52 @@ const GRIME_BODY = `
 const newFx = () => ({ uGrime: { value: new THREE.Vector4(0, 0.55, 0, 0) }, uDust: { value: new THREE.Color(0x6b5a48) } });
 const FX0 = newFx();                                  // fallback so a patched shader always finds its uniforms
 const spot4 = () => ({ pos: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, -99, 0, 0.01)) }, col: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) } });
+// [dmg] scrapes in the paint (cardamage.js fills the spots): up to DMG_N streaky patches in body space that wear through the
+// clear coat, then the color to grey primer, then to bare metal at the core. uDmgN = 0 (every clean car) skips the loop.
+export const DMG_N = 12;
+const newDmg = () => ({ uDmgN: { value: 0 }, uDmgInv: { value: new THREE.Matrix4() }, uDmgA: { value: Array.from({ length: DMG_N }, () => new THREE.Vector4()) },
+  uDmgB: { value: Array.from({ length: DMG_N }, () => new THREE.Vector4()) }, uDmgC: { value: Array.from({ length: DMG_N }, () => new THREE.Vector4()) } });
+const DMG_VERT = ['#include <project_vertex>', '#include <project_vertex>\nvDmgPos = (uDmgInv * modelMatrix * vec4(transformed, 1.0)).xyz;'];
+const DMG_HEAD = `uniform float uDmgN; uniform vec4 uDmgA[${DMG_N}]; uniform vec4 uDmgB[${DMG_N}]; uniform vec4 uDmgC[${DMG_N}]; varying vec3 vDmgPos;`;
+// a = (center, cross radius), b = (scrape direction, half length), c = (push direction into the car, strength 0..1)
+const DMG_FRAG = `
+  float dmScuff = 0.0, dmPrimer = 0.0, dmMetal = 0.0;
+  for (int i = 0; i < ${DMG_N}; i++) {
+    if (float(i) >= uDmgN) break;
+    vec3 q = vDmgPos - uDmgA[i].xyz; vec3 t = uDmgB[i].xyz;
+    float al = dot(q, t), dn = abs(dot(q, uDmgC[i].xyz)), dy = q.y;
+    float dmE = length(vec2(al / max(uDmgB[i].w, 0.05), dy / uDmgA[i].w));
+    float fall = (1.0 - smoothstep(0.45, 1.0, dmE)) * (1.0 - smoothstep(0.35, 0.6, dn));
+    if (fall <= 0.0) continue;
+    float k = fall * uDmgC[i].w;
+    // streaks along the scrape: thin random lines across its height, broken up along its length
+    float sc = dy * 140.0 + dot(q, cross(t, vec3(0.0, 1.0, 0.0))) * 40.0, fw = fwidth(sc);
+    float ln = flHash(vec3(floor(sc), float(i), 3.0)), seg = flHash(vec3(floor(sc), floor(al * 9.0 + ln * 7.0), float(i)));
+    float aa = 1.0 - smoothstep(0.6, 2.0, fw);                                  // finer than a pixel: an even scuff instead
+    float st = mix(0.45, step(0.3, seg) * ln, aa);
+    float blot = 0.5 + 0.5 * sin(al * 23.0 + dy * 41.0 + float(i)) * sin(al * 9.0 - dy * 67.0);   // where the paint flaked off in patches
+    float wear = k * (0.5 + 0.5 * st) + 0.3 * (blot - 0.5) * k;
+    dmScuff = max(dmScuff, smoothstep(0.0, 0.2, k));
+    dmPrimer = max(dmPrimer, smoothstep(0.3, 0.42, wear));
+    dmMetal = max(dmMetal, smoothstep(0.62, 0.72, wear) * step(0.5, st + 0.3 * (1.0 - aa)));
+  }
+  if (uDmgN > 0.0) {
+    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.75 + 0.07, dmScuff * 0.6);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.36, 0.37, 0.36), dmPrimer);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.58, 0.58, 0.6), dmMetal);
+    roughnessFactor = mix(mix(roughnessFactor, 0.55, dmScuff * 0.6), 0.72, dmPrimer); roughnessFactor = mix(roughnessFactor, 0.32, dmMetal);
+    metalnessFactor = mix(metalnessFactor * (1.0 - dmPrimer), 1.0, dmMetal);
+  }`;
 function patchPaint(mat, fx) {
   fx = fx || FX0;
   mat.userData.uFlake = { value: new THREE.Vector2(0.2, 2200) }; mat.userData.uPeel = { value: 0.012 }; mat.userData.uFlop = { value: new THREE.Vector4(0, 0, 0, 0.4) };
+  const D = mat.userData.dmg = newDmg();
   mat.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, { uGrime: fx.uGrime, uDust: fx.uDust, uFlake: mat.userData.uFlake, uPeel: mat.userData.uPeel, uFlop: mat.userData.uFlop });
-    sh.vertexShader = sh.vertexShader.replace(...GRIME_VERT).replace(...GRIME_VERT2);
+    Object.assign(sh.uniforms, { uGrime: fx.uGrime, uDust: fx.uDust, uFlake: mat.userData.uFlake, uPeel: mat.userData.uPeel, uFlop: mat.userData.uFlop }, D);
+    sh.vertexShader = sh.vertexShader.replace(...GRIME_VERT).replace(...GRIME_VERT2)
+      .replace('#include <common>', '#include <common>\nuniform mat4 uDmgInv; varying vec3 vDmgPos;').replace(...DMG_VERT);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', GRIME_HEAD + '\nuniform vec2 uFlake; uniform float uPeel; uniform vec4 uFlop;')
+      .replace('#include <common>', GRIME_HEAD + '\nuniform vec2 uFlake; uniform float uPeel; uniform vec4 uFlop;\n' + DMG_HEAD)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         {
           vec3 fp = vFlPos * uFlake.y; float fw = length(fwidth(fp));
@@ -115,7 +153,7 @@ function patchPaint(mat, fx) {
           roughnessFactor = min(1.0, roughnessFactor + uFlake.x * (1.0 - fade) * 0.22);
           float fl = pow(1.0 - clamp(abs(dot(normal, normalize(vViewPosition))), 0.0, 1.0), 2.5);
           diffuseColor.rgb = mix(diffuseColor.rgb, uFlop.rgb, fl * uFlop.a);
-        }` + GRIME_BODY)
+        }` + GRIME_BODY + DMG_FRAG)
       .replace('#include <clearcoat_normal_fragment_maps>', `#include <clearcoat_normal_fragment_maps>
         #ifdef USE_CLEARCOAT
         {
@@ -126,10 +164,10 @@ function patchPaint(mat, fx) {
         #endif`)
       .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
         #ifdef USE_CLEARCOAT
-          material.clearcoat *= 1.0 - flG; material.clearcoatRoughness = mix(material.clearcoatRoughness, 0.85, flG);
+          material.clearcoat *= (1.0 - flG) * (1.0 - max(dmPrimer, dmScuff * 0.7)); material.clearcoatRoughness = mix(material.clearcoatRoughness, 0.85, max(flG, dmScuff * 0.5));
         #endif`);
   };
-  mat.customProgramCacheKey = () => 'fl-paint2';
+  mat.customProgramCacheKey = () => 'fl-paint3';
   return mat;
 }
 // the same dust on the other painted / plastic / carbon parts of the body
@@ -152,15 +190,18 @@ const GRIME_ROLES = new Set(['paint2', 'coloured', 'carbon', 'plastic', 'misc', 
 
 // Lamps: one glow atlas usually holds white (head / reverse), red (tail / brake) and amber (markers) lamps. uLamp = (white, red, amber)
 // gains; each texel is classified by hue so the brake pedal lights only the red parts, reverse only the white ones.
-function patchLamp(mat, uLamp, uSpot, uSpotCol) {
+// [dmg] uLampDmg = (left gain, right gain, left crack, right crack): a hard hit cracks the lens over the lamp on that side
+// (a web of dark lines with bright chips) and dims or kills it
+function patchLamp(mat, uLamp, uSpot, uSpotCol, uLampDmg) {
   if (!uLamp) uLamp = { value: new THREE.Vector3() };
   if (!uSpot || !uSpotCol) { const d = spot4(); uSpot = d.pos; uSpotCol = d.col; }
+  if (!uLampDmg) uLampDmg = { value: new THREE.Vector4(1, 1, 0, 0) };
   const albedoGlow = !!mat.userData.glowFromAlbedo;
   mat.onBeforeCompile = (sh) => {
-    sh.uniforms.uLamp = uLamp; sh.uniforms.uSpot = uSpot; sh.uniforms.uSpotCol = uSpotCol;
+    sh.uniforms.uLamp = uLamp; sh.uniforms.uSpot = uSpot; sh.uniforms.uSpotCol = uSpotCol; sh.uniforms.uLampDmg = uLampDmg;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vFlPos;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFlPos = position;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform vec3 uLamp; uniform vec4 uSpot[4]; uniform vec3 uSpotCol[4]; varying vec3 vFlPos;')
+      .replace('#include <common>', '#include <common>\nuniform vec3 uLamp; uniform vec4 uSpot[4]; uniform vec3 uSpotCol[4]; uniform vec4 uLampDmg; varying vec3 vFlPos;')
       .replace('#include <emissivemap_fragment>', `
         vec3 lampE = vec3(0.0);
         #ifdef USE_EMISSIVEMAP
@@ -178,9 +219,24 @@ function patchLamp(mat, uLamp, uSpot, uSpotCol) {
         for (int i = 0; i < 4; i++) {
           float d = distance(vFlPos, uSpot[i].xyz);
           totalEmissiveRadiance += uSpotCol[i] * lampL * (1.0 - smoothstep(uSpot[i].w * 0.35, uSpot[i].w, d));
+        }
+        {
+          bool lf = vFlPos.x < 0.0; float lg = lf ? uLampDmg.x : uLampDmg.y, lc = lf ? uLampDmg.z : uLampDmg.w;
+          totalEmissiveRadiance *= lg;
+          if (lc > 0.0) {                                                     // crazed glass: cell edges of a jittered grid
+            vec3 cp = vFlPos * 34.0; vec3 ci = floor(cp); float d1 = 9.0, d2 = 9.0;
+            for (int z = -1; z <= 1; z++) for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+              vec3 c = ci + vec3(float(x), float(y), float(z)); vec3 o = c + vec3(fract(sin(dot(c, vec3(12.9, 78.2, 37.7))) * 43758.5), fract(sin(dot(c, vec3(39.3, 11.1, 83.9))) * 24634.6), fract(sin(dot(c, vec3(73.1, 52.3, 9.7))) * 56445.2));
+              float dd = distance(cp, o); if (dd < d1) { d2 = d1; d1 = dd; } else if (dd < d2) d2 = dd;
+            }
+            float edge = 1.0 - smoothstep(0.0, 0.09 + 0.06 * fwidth(cp.x) * 10.0, d2 - d1);
+            float k = clamp(lc, 0.0, 1.0) * edge;
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.02), k * 0.85);
+            totalEmissiveRadiance *= 1.0 - k * 0.8;
+          }
         }`);
   };
-  mat.customProgramCacheKey = () => 'fl-lamp2' + (albedoGlow ? 'a' : '');
+  mat.customProgramCacheKey = () => 'fl-lamp3' + (albedoGlow ? 'a' : '');
   return mat;
 }
 
@@ -234,8 +290,8 @@ function glowSprite(pos, color, size, axisZ) {
     // lamp axis (car -Z for head lamps, +Z for tail lamps) against the direction to the camera
     sp.getWorldPosition(_gv); _gd.copy(camera.position).sub(_gv).normalize();
     sp.parent.getWorldQuaternion(_gq); const ax = _ga.set(0, 0, axisZ).applyQuaternion(_gq);   // [perf] no allocation per sprite per pass
-    const f = THREE.MathUtils.smoothstep(_gd.dot(ax), -0.15, 0.55);
-    mat.opacity = Math.min(1, sp.userData.level) * (0.25 + 0.75 * f);
+    const f = THREE.MathUtils.smoothstep(_gd.dot(ax), 0.0, 0.6);           // [beams] gone side-on: a lamp seen edge-on throws no halo
+    mat.opacity = Math.min(1, sp.userData.level) * f;
   };
   return sp;
 }
@@ -404,6 +460,7 @@ function instantiate(src, entry, paint) {
   const mk4 = (f) => [0, 1, 2, 3].map(f);
   const uSpotH = { value: mk4(() => new THREE.Vector4(0, -99, 0, 0.01)) }, uSpotHC = { value: mk4(() => new THREE.Vector3()) };
   const uSpotT = { value: mk4(() => new THREE.Vector4(0, -99, 0, 0.01)) }, uSpotTC = { value: mk4(() => new THREE.Vector3()) };
+  const uDmgH = { value: new THREE.Vector4(1, 1, 0, 0) }, uDmgT = { value: new THREE.Vector4(1, 1, 0, 0) };   // [dmg] lamp damage per side
   const fx = src.fx || (src.fx = newFx());
   const resolve = (m) => {
     const role = roleOf(m.name);
@@ -416,8 +473,8 @@ function instantiate(src, entry, paint) {
     let u = mine.get(m);
     if (!u) {
       u = make(roleKey, m, entry, fx); u.userData.role = roleKey;
-      if (roleKey === 'lamp_head' || roleKey === 'lamp') { patchLamp(u, uHead, uSpotH, uSpotHC); lampHead.push(u); }
-      else if (roleKey === 'lamp_tail') { patchLamp(u, uTail, uSpotT, uSpotTC); lampTail.push(u); }
+      if (roleKey === 'lamp_head' || roleKey === 'lamp') { patchLamp(u, uHead, uSpotH, uSpotHC, uDmgH); lampHead.push(u); }
+      else if (roleKey === 'lamp_tail') { patchLamp(u, uTail, uSpotT, uSpotTC, uDmgT); lampTail.push(u); }
       else if (roleKey === 'paint') paintMats.push(u);
       else if (roleKey === 'glass_red') redGlass.push(u);
       else if (roleKey === 'glass_amber') amberGlass.push(u);
@@ -477,14 +534,24 @@ function instantiate(src, entry, paint) {
   const LG = entry.lampGlow;
   if (LG && typeof document !== 'undefined') {
     const size = (LG.size || 0.42) * 0.62;
-    for (const p of LG.head || []) { const sp = glowSprite(new THREE.Vector3(p[0], p[1], p[2] - 0.04), new THREE.Color(LG.headColor || '#fff3e0'), size, -1); body.add(sp); glow.head.push(sp); }
-    for (const p of LG.tail || []) {
-      const sp = glowSprite(new THREE.Vector3(p[0], p[1], p[2] + 0.04), new THREE.Color(0xff1206), size, 1); body.add(sp); glow.tail.push(sp);
-      const rv = glowSprite(new THREE.Vector3(p[0] * 0.8, p[1] - 0.02, p[2] + 0.04), new THREE.Color(0xf4f7ff), size * 0.7, 1); body.add(rv); glow.reverse.push(rv);
+    // [beams] on the lamp itself: the manifest points were often a hand's width off the lens (the Jesko's sat 15 cm ahead of
+    // the nose and showed as a dot floating in front of the car), so each sprite goes on the measured lamp core of its side
+    // (lamp faces of the GLB, see spots) and sits just on the lens, not in front of it
+    const onLamp = (p, list) => {
+      const q = (list || []).find((s) => s && Math.sign(s[0]) === Math.sign(p[0]) && Math.abs(s[0] - p[0]) < 0.35 && Math.abs(s[1] - p[1]) < 0.3 && Math.abs(s[2] - p[2]) < 0.5);
+      if (!q) return p;
+      return Math.abs(q[0] - p[0]) < 0.12 && Math.abs(q[1] - p[1]) < 0.12 ? [q[0], q[1], q[2]] : [p[0], p[1], q[2]];   // twin lamps (R32): keep the hand-placed one, on the lens
+    };
+    for (const p0 of LG.head || []) { const p = onLamp(p0, spots.head); const sp = glowSprite(new THREE.Vector3(p[0], p[1], p[2] - 0.01), new THREE.Color(LG.headColor || '#fff3e0'), size, -1); body.add(sp); glow.head.push(sp); }
+    for (const p0 of LG.tail || []) {
+      const p = onLamp(p0, spots.tail);
+      const sp = glowSprite(new THREE.Vector3(p[0], p[1], p[2] + 0.01), new THREE.Color(0xff1206), size, 1); body.add(sp); glow.tail.push(sp);
+      const rv = glowSprite(new THREE.Vector3(p[0] * 0.8, p[1] - 0.02, p[2] + 0.01), new THREE.Color(0xf4f7ff), size * 0.7, 1); body.add(rv); glow.reverse.push(rv);
     }
     for (const sp of [...glow.head, ...glow.tail, ...glow.reverse]) own.push(sp.material);
   }
-  const setGlow = (list, level) => { for (const sp of list) { sp.userData.level = level; sp.visible = level > 0.01; sp.scale.setScalar(sp.userData.size * (0.75 + 0.25 * Math.min(1, level))); } };
+  const lampGain = (d, x) => (x < 0 ? d.x : d.y);       // [dmg] a broken lamp's glow goes with it
+  const setGlow = (list, level, d) => { for (const sp of list) { if (d) level = sp.userData.l0 * lampGain(d.value, sp.position.x); sp.userData.level = level; sp.visible = level > 0.01; sp.scale.setScalar(sp.userData.size * (0.75 + 0.25 * Math.min(1, level))); } };
 
   addPlates(body, entry, src);
   const paintInfo = entry.paintInfo || [];
@@ -512,12 +579,22 @@ function instantiate(src, entry, paint) {
     const run = K.tail * (0.8 + 0.2 * h);                 // running tail lamps are always on, day and night; the brake is several times brighter
     uTail.value.set(r * K.reverse, Math.max(run, b * K.brake), Math.max(run, b * K.brake) * 0.7);   // orange-red tail strips classify as amber: light them with the reds
     for (let i = 0; i < 4; i++) { uSpotHC.value[i].set(1, 0.96, 0.88).multiplyScalar(h * K.core); uSpotTC.value[i].set(1, 1, 1).multiplyScalar(r * K.reverse * 1.6); }
+    const tg = (uDmgT.value.x + uDmgT.value.y) / 2;
     for (const m of lampHead) if (!m.emissiveMap) m.emissiveIntensity = h * 0.5;          // untextured lamp housings: a modest even glow
     for (const m of lampTail) if (!m.emissiveMap) m.emissiveIntensity = Math.max(run, b * K.brake) * 0.8;
-    for (const m of redGlass) m.emissiveIntensity = Math.max(1.1, b * 6.5) * (K.tail / 2.4);   // per-car lampGain reaches the red lenses too
+    for (const m of redGlass) m.emissiveIntensity = Math.max(1.1, b * 6.5) * (K.tail / 2.4) * tg;   // per-car lampGain reaches the red lenses too
     for (const m of amberGlass) m.emissiveIntensity = h * 0.25;
-    setGlow(glow.head, h * 0.5); setGlow(glow.tail, Math.max(0.24, b * 0.8)); setGlow(glow.reverse, r * 0.35);
+    for (const [list, l0] of [[glow.head, h * 0.5], [glow.tail, Math.max(0.24, b * 0.8)], [glow.reverse, r * 0.35]]) for (const sp of list) sp.userData.l0 = l0;
+    setGlow(glow.head, 0, uDmgH); setGlow(glow.tail, 0, uDmgT); setGlow(glow.reverse, 0, uDmgT);
   }
+  // [dmg] cardamage.js: per-side lamp gain (1 = whole, 0 = out) and crack amount; null = all whole again
+  function setLampDamage(d) {
+    const H = d ? d.head : [1, 1], T = d ? d.tail : [1, 1], cH = d ? d.crackHead : [0, 0], cT = d ? d.crackTail : [0, 0];
+    uDmgH.value.set(H[0], H[1], cH[0], cH[1]); uDmgT.value.set(T[0], T[1], cT[0], cT[1]);
+    lampDamage.head[0] = H[0]; lampDamage.head[1] = H[1]; lampDamage.tail[0] = T[0]; lampDamage.tail[1] = T[1];
+    setLights();
+  }
+  const lampDamage = { head: [1, 1], tail: [1, 1] };
   setPaint(paint ?? entry.paints?.[0] ?? '#8a9099');
   setLights({ head: 0, brake: 0, reverse: 0 });
 
@@ -528,7 +605,7 @@ function instantiate(src, entry, paint) {
     exhausts: v3(entry.exhausts), headlights: v3(entry.headlights), taillights: v3(entry.taillights),
     paintMaterials: paintMats, lightMaterials: { head: lampHead, tail: lampTail, redGlass, amberGlass }, glowSprites: glow,
     get paint() { return state.paint; }, get finish() { return state.finish; }, fx, lampSpots: spots, get lights() { return { head: state.head, brake: state.brake, reverse: state.reverse }; },
-    setPaint, setLights,
+    setPaint, setLights, setLampDamage, lampDamage,
     dispose() { if (!root.userData.gone) { root.userData.gone = true; src.live = Math.max(0, (src.live || 1) - 1); } root.removeFromParent(); for (const m of own) m.dispose(); },   // geometry / textures stay cached with the GLB
   };
 }
@@ -646,3 +723,5 @@ export async function unloadCar(id) {
 }
 
 export { CarFX };
+export { CarDamage } from './cardamage.js';   // [dmg]
+export { CarBeams } from './carbeams.js';     // [beams]
