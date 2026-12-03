@@ -107,9 +107,9 @@ export async function dressCity(level, A) {
   const lists = {};
   // [assets] poles, signs and street furniture never stand where the car drives (the route cuts the inside corner of every square
   // turn, so corner-based placements could land on the asphalt): anything of these kinds closer than 0.15 m to the wall is dropped
-  const POLE = /^(st_signal|st_lamp|lamp_arm|sg_|fu_(?!stormdrain)|st_hydrant|st_meter|st_shelter|palm_)/;
+  const POLE = /^(st_signal|st_lamp|lamp_arm|sg_|fu_(?!stormdrain)|st_hydrant|st_meter|st_shelter|palm_|city_)/;   // [new2] + street trees
   let dropped = 0; const put = (name, x, y, z, yaw, sc = 1, hex = null) => { if (POLE.test(name) && !clearOf(x, z, 0.15)) { dropped++; return; } (lists[name] || (lists[name] = [])).push([x, y, z, yaw, sc, hex]); };
-  const boxes = [], glows = [], spots = [], decals = [], asphalt = [], walks = [], backs = [];
+  const boxes = [], glows = [], spots = [], decals = [], asphalt = [], walks = [], backs = [], shopFronts = [];
   const box = (x, y, z, sx, sy, sz, yaw, hex, k = 1) => boxes.push([x, y, z, sx, sy, sz, yaw, hex, k]);
   const sA = road.iMin * ds - 120, sB = road.iMax * ds + 160;
 
@@ -186,8 +186,8 @@ export async function dressCity(level, A) {
     let d = dAt(sA), lot = 0, shopRun = 0; const dEnd = dAt(sB);
     while (d < dEnd) {
       lot++;
-      let pick = STREET[Math.floor(hash(lot * 7.31 + side * 3.3) * STREET.length)];
-      if (pick.name === 'SHOPS' || shopRun > 0) { if (shopRun <= 0) shopRun = 3 + Math.floor(hash(lot * 1.9) * 4); pick = SHOPS[Math.floor(hash(lot * 3.7 + side) * SHOPS.length)]; shopRun--; }
+      let pick = STREET[Math.floor(hash(lot * 7.31 + side * 3.3) * STREET.length)], isShop = false;
+      if (pick.name === 'SHOPS' || shopRun > 0) { isShop = true; if (shopRun <= 0) shopRun = 3 + Math.floor(hash(lot * 1.9) * 4); pick = SHOPS[Math.floor(hash(lot * 3.7 + side) * SHOPS.length)]; shopRun--; }
       const sc = pick.back ? 1.0 : 0.9 + hash(lot * 2.9 + side) * 0.22, w = pick.w * sc;
       const ch = walk(pts, d, w); if (!ch) { d += 6; continue; }
       const [a, b] = ch, sMid = (a[2] + b[2]) / 2;
@@ -200,6 +200,7 @@ export async function dressCity(level, A) {
       if (!ok) { d += 6; continue; }
       if (pick.name === 'PARKING') { parkingDeck(cx, yAt(sMid) + CURB - 0.05, cz, yaw, w, dd, lot); d += w + 0.6; continue; }
       put(pick.name, cx, yAt(sMid) + CURB - 0.05, cz, yaw + pick.yaw, sc);
+      if (isShop) shopFronts.push({ x: (a[0] + b[0]) / 2, z: (a[1] + b[1]) / 2, y: yAt(sMid) + CURB, yaw, w, lot: lot * 2 + (side > 0 ? 1 : 0), s: sMid });   // [new2] neon signs
       if (pick.back) { const [bh, bd] = pick.back, bx = cx - nx * (dd / 2 + bd / 2), bz = cz - nz * (dd / 2 + bd / 2); backs.push([bx, yAt(sMid) + CURB + bh / 2 - 0.1, bz, w + 0.02, bh, bd, yaw, [0x4e3e36, 0x5c5048, 0x3e3a38][lot % 3], 0.9]); }
       const alley = !pick.back && hash(lot * 4.1) < 0.25;
       if (alley) { const ax = (b[0]) + (b[0] - a[0]) / w * 1.75 - nx * 5, az = b[1] + (b[1] - a[1]) / w * 1.75 - nz * 5; put('fu_dumpster', ax, yAt(sMid) + CURB - 0.05, az, yaw + Math.PI / 2 + (hash(lot) - 0.5) * 0.3); }
@@ -316,6 +317,11 @@ export async function dressCity(level, A) {
     const i = Math.round(s / ds), h = tr.head[i], y = tr.py[i] + CURB, e = road.rw[i] + road.railOff, r = hash(m * 1.37 + side * 9);
     if ((inTag('palms', s, 0) && m % 2 === 0) || r < 0.06) { const p = P(s + 3, side * (e + 1.5)); put(hash(m * 1.9 + side) < 0.8 ? 'palm_mex_tall' : 'palm_cal', p.x, y - 0.1, p.z, hash(m + side) * 6.28, 0.85 + hash(m * 3 + side) * 0.3); continue; }   // [assets] LA street palms (were coconut palms)
     const face = h + (side < 0 ? -Math.PI / 2 : Math.PI / 2);                                // +Z toward the street
+    if (r > 0.8 && r < 0.95 && !inTag('palms', s, 0)) {   // [new2] broadleaf street trees in tree wells (city-pack lime / oak), off the palm boulevard
+      const p = P(s, side * (e + 1.5)), k = hash(m * 5.3 + side); put(['city_lime', 'city_lime_b', 'city_oak', 'city_oak_b'][Math.floor(k * 4)], p.x, y - 0.02, p.z, hash(m * 2.2) * 6.28, 0.72 + hash(m * 4.1 + side) * 0.22);
+      if (lists[['city_lime', 'city_lime_b', 'city_oak', 'city_oak_b'][Math.floor(k * 4)]]) box(p.x, y + 0.005, p.z, 1.3, 0.02, 1.3, h, 0x1a1612, 1);   // the well's dark soil
+      continue;
+    }
     if (r < 0.16) { const p = P(s, side * (e + 0.55)); put('st_hydrant', p.x, y, p.z, h + hash(m) * 6.28); continue; }
     if (r < 0.3 && hash(Math.floor(s / 90) + side * 5) < 0.45) { for (let k = 0; k < 2; k++) { const p = P(s + k * 6.5, side * (e + 0.5)); put('st_meter', p.x, y, p.z, face); } continue; }
     if (r < 0.4) { const p = P(s, side * (e + 0.65)); put(r < 0.35 ? 'fu_trashcan' : 'fu_trashsmall', p.x, y, p.z, hash(m * 3) * 6.28); continue; }
@@ -454,6 +460,7 @@ export async function dressCity(level, A) {
     pools.forEach((q, i) => { M4.compose(V3.set(q[0], q[1], q[2]), Q.setFromAxisAngle(UP, q[4]), S3.set(q[3] * 1.25, 1, q[3])); im.setMatrixAt(i, M4); im.setColorAt(i, q[6] ? COL.setRGB(q[5] * 0.92, q[5] * 1.12, q[5] * 1.5) : COL.setRGB(q[5], q[5] * 0.86, q[5] * 0.66)); });   // q[6]: the tunnel's cool LED light
     im.frustumCulled = false; im.renderOrder = 2; im.name = 'city:lightpools'; level.root.add(im);
   }
+  await neonSigns(level, A, shopFronts, box);   // [new2]
   boxesMesh(level, boxes, { name: 'city:steel', roughness: 0.6, metalness: 0.4, cast: false }); boxesMesh(level, backs, { name: 'city:backs', roughness: 0.92, metalness: 0, cast: false }); glowMesh(level, glows);
   lampPool(level, spots, 0xffe6c8, 1500, 6, 40, 80, 150);
   level.cityStats = { droppedOnRoad: dropped, objects: nObj, buildings: Object.entries(lists).filter(([k]) => /^bld_|^tower_/.test(k)).reduce((a, [, l]) => a + l.length, 0), sideStreets: SIDE.length, intersections: X.length, boxes: boxes.length, decals: decals.length, lamps: level.lampHeads.length };
@@ -512,4 +519,66 @@ async function tunnelShell(level, A, tun, P, E, H, WK, strips) {
   const M = new THREE.Matrix4(), Qn = new THREE.Quaternion(), V = new THREE.Vector3(), Sc = new THREE.Vector3(1, 1, 1), C = new THREE.Color(0xe8f0ff).multiplyScalar(5);
   strips.forEach((q, i) => { M.compose(V.set(q[0], q[1], q[2]), Qn.setFromAxisAngle(new THREE.Vector3(0, 1, 0), q[3]), Sc); im.setMatrixAt(i, M); im.setColorAt(i, C); });
   im.frustumCulled = false; im.name = 'city:tunnel-leds'; level.root.add(im);
+}
+
+// [new2] Neon on the shopfronts: a few of the SHOPS runs get a made-up name in glass tubes over the door (one canvas atlas,
+// all the flat signs in one additive, un-tone-mapped draw so they bloom; a dark backing board behind each), and a few a
+// projecting blade sign (the user's neon-sign model: OPEN on a chili pepper) hung off the facade at first-floor height.
+// One flat sign buzzes: it drops out in short bursts now and then.
+const NEON = [
+  ['LUCKY 8 NOODLES', '#ff3b5c'], ['TACO LUNA', '#ffb030'], ['VOLT KARAOKE', '#36e0ff'], ['NEON KOI', '#ff5ad8'], ['CAFE MIRAGE', '#7dff6a'],
+  ['PAWN & GOLD', '#ffd23a'], ['OPEN 24 HRS', '#ff4040'], ['STARLITE LAUNDRY', '#5aa8ff'], ['BAR TOKYO NIGHTS', '#ff6a2a'], ['ROSA BEAUTY', '#ff8ad0'],
+];
+async function neonSigns(level, A, fronts, box) {
+  if (!fronts.length || typeof document === 'undefined') return;
+  const ROW = 128, cv = document.createElement('canvas'); cv.width = 1024; cv.height = ROW * NEON.length; const g = cv.getContext('2d');
+  g.fillStyle = '#000'; g.fillRect(0, 0, cv.width, cv.height); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+  const widths = NEON.map(([txt, col], i) => {
+    const cy = i * ROW + ROW / 2; let fs = 84; g.font = `600 ${fs}px "Arial Rounded MT Bold", "Trebuchet MS", sans-serif`;
+    while (g.measureText(txt).width > 940 && fs > 40) { fs -= 4; g.font = `600 ${fs}px "Arial Rounded MT Bold", "Trebuchet MS", sans-serif`; }
+    const tw = g.measureText(txt).width;
+    g.strokeStyle = col; g.shadowColor = col; g.shadowBlur = 22; g.lineWidth = 7; g.strokeText(txt, 512, cy); g.shadowBlur = 10; g.strokeText(txt, 512, cy);   // the glow and the tube
+    g.shadowBlur = 0; g.strokeStyle = 'rgba(255,255,255,0.85)'; g.lineWidth = 2.2; g.strokeText(txt, 512, cy);                                          // the hot core
+    g.strokeStyle = col; g.lineWidth = 3; g.shadowColor = col; g.shadowBlur = 12; g.strokeRect(512 - tw / 2 - 26, cy - 50, tw + 52, 100); g.shadowBlur = 0;   // border tube
+    return (tw + 70) / 1024;
+  });
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  const mk = () => new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(3.6, 3.6, 3.6), toneMapped: false, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: true });
+  const pos = [], uv = [], idx = [], fpos = [], fuv = [], fidx = [];
+  const quad = (P, U, I, cx, cy, cz, yaw, w, hgt, row, frac) => {
+    const ux = Math.cos(yaw), uz = -Math.sin(yaw), b = P.length / 3, u0 = 0.5 - frac / 2, u1 = 0.5 + frac / 2, v0 = 1 - (row + 1) / NEON.length, v1 = 1 - row / NEON.length;
+    for (const [du, dv, uu, vv] of [[-1, -1, u0, v0], [1, -1, u1, v0], [1, 1, u1, v1], [-1, 1, u0, v1]]) { P.push(cx + ux * du * w / 2, cy + dv * hgt / 2, cz + uz * du * w / 2); U.push(uu, vv); }
+    I.push(b, b + 1, b + 2, b, b + 2, b + 3);
+  };
+  let nFlat = 0, nBlade = 0, flick = -1; const blades = [];
+  const sorted = fronts.slice().sort((p, q) => hash(p.lot * 3.17) - hash(q.lot * 3.17));
+  for (const f of sorted) {
+    if (nFlat >= 14 && nBlade >= 6) break;
+    const nx = Math.sin(f.yaw), nz = Math.cos(f.yaw), kind = hash(f.lot * 1.91);
+    if (kind < 0.3 && nBlade < 6) { blades.push(f); nBlade++; continue; }
+    if (nFlat >= 14) continue;
+    const row = (f.lot * 7 + nFlat * 3) % NEON.length, frac = widths[row], w0 = Math.min(f.w * 0.82, 5.2), h0 = w0 * (ROW / 1024) / frac, w = h0 > 1.3 ? w0 * 1.3 / h0 : w0, hgt = Math.min(1.3, h0);
+    const cx = f.x + nx * 0.2, cz = f.z + nz * 0.2, cy = f.y + 3.9;
+    box(f.x + nx * 0.1, cy, f.z + nz * 0.1, w + 0.25, hgt + 0.2, 0.08, f.yaw, 0x121214, 1);           // backing board
+    if (flick < 0 && nFlat === 2) { flick = nFlat; quad(fpos, fuv, fidx, cx, cy, cz, f.yaw, w, hgt, row, frac); } else quad(pos, uv, idx, cx, cy, cz, f.yaw, w, hgt, row, frac);
+    nFlat++;
+  }
+  const build = (P, U, I, name) => { if (!I.length) return null; const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); geo.setIndex(I); geo.computeBoundingSphere();
+    const m = new THREE.Mesh(geo, mk()); m.renderOrder = 4; m.frustumCulled = false; m.name = name; level.root.add(m); return m; };
+  build(pos, uv, idx, 'city:neon');
+  const fm = build(fpos, fuv, fidx, 'city:neonFlicker');
+  if (fm) {   // a failing transformer: steady most of the time, then a burst of drop-outs every few seconds
+    level.updaters.push((dt, t) => { t = t || 0; const ph = t % 6.3, burst = ph > 5.2 ? (Math.sin(t * 61) > 0.15 ? 1 : 0.08) : (ph > 2.4 && ph < 2.55 ? 0.15 : 1); fm.material.color.setScalar(3.6 * burst); });
+  }
+  // blade signs: the model's tubes carry an emission map; its rods (+X) go to the wall, the board stands out over the sidewalk
+  if (blades.length && A && A.propInfo && A.propInfo('neon_open')) {
+    const parts = await A.loadPropMeshes('neon_open').catch(() => []), M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), S1 = new THREE.Vector3(1, 1, 1), UP = new THREE.Vector3(0, 1, 0);
+    for (const part of parts) {   // one instanced draw for all of them
+      const mat = part.material.clone(); mat.emissive = new THREE.Color(1, 1, 1); mat.emissiveIntensity = 3.2;
+      const im = new THREE.InstancedMesh(part.geometry, mat, blades.length);
+      blades.forEach((f, i) => { const nx = Math.sin(f.yaw), nz = Math.cos(f.yaw); M4.compose(V.set(f.x + nx * 0.62, f.y + 2.9, f.z + nz * 0.62), Q.setFromAxisAngle(UP, f.yaw + Math.PI / 2), S1); im.setMatrixAt(i, M4); });
+      im.castShadow = false; im.receiveShadow = false; im.computeBoundingSphere(); im.name = 'city:neonBlade'; level.root.add(im);
+    }
+  }
+  level.cityNeon = { flat: nFlat, blade: blades.length, flicker: fm ? 1 : 0, shops: fronts.length };
 }

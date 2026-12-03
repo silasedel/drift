@@ -30,6 +30,9 @@ for o in [o for o in sc.objects if o.type == 'MESH' and (o.visible_get() or S.ge
     if box:
         bb = [o.matrix_world @ mathutils.Vector(c) for c in o.bound_box]; c = sum(bb, mathutils.Vector()) / 8
         if not all(box[i] <= c[i] <= box[i + 3] for i in range(3)): continue
+    if S.get('dropbox'):   # [new2] drop objects whose bounds centre lies in any of these boxes (e.g. a cabin interior)
+        bb = [o.matrix_world @ mathutils.Vector(c) for c in o.bound_box]; c = sum(bb, mathutils.Vector()) / 8
+        if any(all(B[i] <= c[i] <= B[i + 3] for i in range(3)) for B in S['dropbox']): continue
     ev = o.evaluated_get(dg); me = bpy.data.meshes.new_from_object(ev, preserve_all_data_layers=True, depsgraph=dg); me.transform(o.matrix_world)
     if o.matrix_world.determinant() < 0: me.flip_normals()
     n = bpy.data.objects.new(o.name + '_w', me); sc.collection.objects.link(n); objs.append(n)
@@ -117,6 +120,8 @@ for m in me.materials:
                 for sk in ('Roughness', 'Metallic'):
                     for l in list(b.inputs[sk].links): nt.links.remove(l)
                 nt.links.new(sp.outputs['Green'], b.inputs['Roughness']); nt.links.new(sp.outputs['Blue'], b.inputs['Metallic'])
+        if tf.get('emit') and img(tf['emit']):   # [new2] emission map (neon tubes): Emission Color <- image, strength emit_k
+            link_tex(nt, b, 'Emission Color', img(tf['emit'])); b.inputs['Emission Strength'].default_value = tf.get('emit_k', 1.0)
         if tf.get('normal') and img(tf['normal']):
             for l in list(b.inputs['Normal'].links): nt.links.remove(l)
             t = nt.nodes.new('ShaderNodeTexImage'); t.image = img(tf['normal']); t.image.colorspace_settings.name = 'Non-Color'

@@ -394,6 +394,27 @@ PROPS.push(
   {"name": "rr_sagebrush", "size": [1.03, 1.05, 0.67], "tris": 1120, "tags": ["redrock", "plant"], "kb": 158, "credit": "dried-sagebrush (dried sagebrush.blend, 6 sprigs arranged into a clump) (user download, licensed by the user)"},
 );
 // [imp]-END
+// [new2]-BEGIN the newest map models (tools/env/scripts/build_new2_props.py, written by register_new2_props.py)
+PROPS.push(
+  {"name": "jet_phenom", "size": [15.43, 4.73, 16.2], "tris": 31999, "tags": ["airfield", "aircraft"], "kb": 1920, "lod": "jet_phenom_lod", "credit": "embraer-phenom-300-private-jet-full-interior (user download, licensed by the user)", "note": "light business jet at real size, cabin stripped, airstair down on the left; nose +Z, origin ground / footprint centre"},
+  {"name": "jet_phenom_lod", "size": [15.43, 4.73, 16.18], "tris": 7999, "tags": ["airfield", "aircraft", "lod"], "kb": 572, "lodOf": "jet_phenom", "credit": "embraer-phenom-300-private-jet-full-interior (user download, licensed by the user)"},
+  {"name": "jet_eclipse", "size": [11.6, 3.29, 10.4], "tris": 23915, "tags": ["airfield", "aircraft"], "kb": 1315, "lod": "jet_eclipse_lod", "credit": "eclipse-550-se (user download, licensed by the user)", "note": "very light jet, registration painted out, cabin stripped; nose +Z"},
+  {"name": "jet_eclipse_lod", "size": [11.65, 3.3, 9.72], "tris": 13099, "tags": ["airfield", "aircraft", "lod"], "kb": 809, "lodOf": "jet_eclipse", "credit": "eclipse-550-se (user download, licensed by the user)"},
+  {"name": "plane_light", "size": [12.7, 2.83, 9.28], "tris": 13997, "tags": ["airfield", "aircraft"], "kb": 935, "lod": "plane_light_lod", "credit": "plane (planedone.fbx) (user download, licensed by the user)", "note": "single-engine high-wing light plane, cabin stripped; nose +Z"},
+  {"name": "plane_light_lod", "size": [12.7, 2.83, 9.28], "tris": 2999, "tags": ["airfield", "aircraft", "lod"], "kb": 274, "lodOf": "plane_light", "credit": "plane (planedone.fbx) (user download, licensed by the user)"},
+  {"name": "gse_catering", "size": [2.75, 3.42, 9.13], "tris": 11999, "tags": ["airfield", "vehicle"], "kb": 881, "credit": "Airport Truck 1 (catering hi-lift truck) - Southline Models library (the other game; user-verified free for any use)", "note": "badge and maker labels painted out; front +Z"},
+  {"name": "gse_bagcart", "size": [2.06, 2.79, 4.12], "tris": 1970, "tags": ["airfield", "vehicle"], "kb": 132, "credit": "Baggage Cart 1 (enclosed baggage dolly) - Southline Models library (the other game; user-verified free for any use)"},
+  {"name": "arch_longbow", "size": [119.2, 49.33, 78.64], "tris": 45000, "tags": ["redrock", "rock", "landmark"], "kb": 5443, "lod": "arch_longbow_lod", "credit": "longbow-arch (photogrammetry scan) (user download, licensed by the user)", "note": "alcove arch with its slickrock slope, 119 x 79 m, 49 m high; arch faces +Z"},
+  {"name": "arch_longbow_lod", "size": [119.21, 49.32, 78.64], "tris": 8999, "tags": ["redrock", "rock", "lod"], "kb": 1086, "lodOf": "arch_longbow", "credit": "longbow-arch (user download, licensed by the user)"},
+  {"name": "arch_arsenic", "size": [25.81, 26.28, 10.25], "tris": 23999, "tags": ["redrock", "rock", "landmark"], "kb": 3126, "lod": "arch_arsenic_lod", "credit": "arsenic-arch (photogrammetry scan) (user download, licensed by the user)", "note": "one-sided 26 m cliff face with an arch window, double sided; face +Z, set it against a riser"},
+  {"name": "arch_arsenic_lod", "size": [25.81, 26.28, 10.25], "tris": 5999, "tags": ["redrock", "rock", "lod"], "kb": 791, "lodOf": "arch_arsenic", "credit": "arsenic-arch (user download, licensed by the user)"},
+  {"name": "neon_open", "size": [1.11, 1.7, 0.15], "tris": 2600, "tags": ["city", "sign", "neon"], "kb": 342, "emissive": "Body", "credit": "neon-sign (neon_sign.fbx) (user download, licensed by the user)", "note": "projecting blade sign, OPEN on a chili pepper, emission map; mounting rods on +X"},
+  {"name": "city_lime", "size": [6.82, 9.25, 8.01], "tris": 1072, "tags": ["city", "tree"], "alpha": "test", "kb": 250, "credit": "city-pack-trees-props-and-containers (tr_lime, medium LOD) (user download, licensed by the user)"},
+  {"name": "city_lime_b", "size": [7.11, 10.8, 6.74], "tris": 993, "tags": ["city", "tree"], "alpha": "test", "kb": 246, "credit": "city-pack-trees-props-and-containers (tr_lime_b, medium LOD) (user download, licensed by the user)"},
+  {"name": "city_oak", "size": [7.55, 10.36, 7.18], "tris": 943, "tags": ["city", "tree"], "alpha": "test", "kb": 263, "credit": "city-pack-trees-props-and-containers (tr_oak, medium LOD) (user download, licensed by the user)"},
+  {"name": "city_oak_b", "size": [8.38, 9.6, 8.64], "tris": 918, "tags": ["city", "tree"], "alpha": "test", "kb": 261, "credit": "city-pack-trees-props-and-containers (tr_oak_b, medium LOD) (user download, licensed by the user)"},
+);
+// [new2]-END
 const propIndex = new Map(PROPS.map((p) => [p.name, p]));
 
 /** → [{ name, size:[x,y,z] (m), tris, tags, kb, credit, and when relevant: lod (name of the cheap far version),

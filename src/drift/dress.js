@@ -515,6 +515,7 @@ export async function dressRoadside(level, A, progress) {
       }
     }
   }
+  if (id === 'redrock' && A.propInfo && A.propInfo('arch_longbow')) await redrockArches(level, A, at, clearance, railOff);   // [new2] [rr]
 
   // ---------------------------------------------------------------- lines of things along the road
   const along = async (name, { from = s0 - 20, to = s1 + 40, step, t, yaw = 0, keep = () => true, solid = 0, sink = 0, scale = 1, rangeM = 520, rec = null, clearM = 0.8 }) => {
@@ -636,3 +637,69 @@ export async function dressRoadside(level, A, progress) {
   if (id === 'circuit' || id === 'cota') await dressCircuit(level, A, put, at, rng, { clearance, railOff });   // [nat]
 }
 const _n = new THREE.Vector3(), _pq = {};
+
+// [new2] [rr] Two real sandstone arch scans as landmarks off the road (the user's longbow-arch and arsenic-arch). The scans
+// are shells (a face and its own slickrock, open behind), so each is set at the foot of a riser, backed into it: the search
+// walks out from the road (both sides, every 20 m) to where the canyon floor meets a wall, keeps spots that no other leg of
+// the course comes near (60 m), whose front half is level enough (Ar.rough), and that the driver sees: the ground between the road 90 m before
+// and the arch stays under the line from the eye to the arch's middle. The arch faces that driver; its base is sunk into
+// the floor; plants / boulders / impostors inside its footprint are culled; colour pulled toward the canyon's sandstone.
+// Near / far via THREE.LOD.
+const ARCHES = [
+  // name, footprint half-extents (m, model x / z), distance band from the road edge, LOD switch, tint, sink, aim height
+  { name: 'arch_longbow', hx: 50, hz: 30, d: [60, 260], far: 240, tint: [0.96, 0.66, 0.5], sink: 4, dy: 16, rough: 32, fade: 10, fadeTop: false },
+  { name: 'arch_arsenic', hx: 12, hz: 4, d: [45, 160], far: 170, tint: [0.92, 0.6, 0.46], sink: 1.5, dy: 12, rough: 12, lean: true, fade: 8, cast: false },   // flush on the riser: its edge would draw a shadow line
+];
+async function redrockArches(level, A, at, clearance, railOff) {
+  const { track: tr, terrain, scatter } = level, sA = tr.s0 + 80, sB = tr.s1 - 80, used = [], placed = [], nrm = new THREE.Vector3();
+  const groundAt = (x, z, yaw, hx, hz) => { const hs = []; const c = Math.cos(yaw), sn = Math.sin(yaw);
+    for (let i = -2; i <= 2; i++) for (let j = -2; j <= 0; j++) { const ox = hx * i / 2, oz = hz * j / 2; hs.push(terrain.height(x + ox * c + oz * sn, z - ox * sn + oz * c)); }
+    hs.sort((a, b) => a - b); return { lo: hs[0], p20: hs[Math.floor(hs.length * 0.2)], hi: hs[hs.length - 1] }; };
+  for (const Ar of ARCHES) {
+    let best = null;
+    for (let s = sA; s < sB; s += 20) for (const side of [-1, 1]) {
+      const e = tr.val('rw', s) + railOff;
+      let foot = null;                                                                          // the riser foot: first steep ground out from the road
+      for (let d = 10; d < Ar.d[1] + Ar.hz; d += 4) { const q = at(s, side * (e + d)); terrain.normal(q.x, q.z, nrm, 3); if (nrm.y < 0.7) { foot = d; break; } }
+      if (foot === null || foot - Ar.hz * 0.5 < Ar.d[0]) continue;
+      const d = foot - Ar.hz * 0.5, p = at(s, side * (e + d)), x = p.x, z = p.z;              // the face stands just in front of the wall
+      if (used.some((u) => Math.hypot(u.x - x, u.z - z) < 500)) continue;
+      const cl = clearance(x, z, 120); if (cl < Math.min(60, Ar.d[0] + 10)) continue;
+      const vs = Math.max(sA, s - 90), vx = tr.x(vs), vz = tr.z(vs), yaw = Math.atan2(vx - x, vz - z);
+      const g = groundAt(x, z, yaw, Ar.hx, Ar.hz), y = g.p20 - Ar.sink;
+      if (g.hi - g.lo > Ar.rough) continue;
+      const ey = tr.y(vs) + 1.4, ty = y + Ar.dy; let block = 0;
+      for (let f = 0.12; f < 0.85; f += 0.04) { const gx = vx + (x - vx) * f, gz = vz + (z - vz) * f; if (terrain.height(gx, gz) > ey + (ty - ey) * f - 1) block++; }
+      if (block > 0) continue;
+      const score = -(g.hi - g.lo) + 0.1 * Math.min(cl, 100) - 0.02 * Math.abs(d - (Ar.d[0] + Ar.d[1]) / 2);
+      let lean = 0; if (Ar.lean) { const q = at(s, side * (e + foot + 6)); terrain.normal(q.x, q.z, nrm, 4); lean = Math.max(0, Math.PI / 2 - Math.acos(Math.min(1, nrm.y))) * 0.85; }   // lie back along the riser
+      if (!best || score > best.score) best = { score, s, x, z, y, yaw, side, d, lean };
+    }
+    if (!best) continue;
+    const near = await A.loadProp(Ar.name).catch(() => null); if (!near) continue;
+    const far = await A.loadProp(Ar.name + '_lod').catch(() => null), L = new THREE.LOD();
+    const tintIt = (o) => { o.traverse((m) => { if (m.isMesh) { m.material = m.material.clone(); m.material.color.setRGB(...Ar.tint); m.material.roughness = 0.95; m.material.metalness = 0; m.castShadow = Ar.cast !== false; m.receiveShadow = true; if (Ar.fade) edgeFade(m, Ar.fade, Ar.fadeTop !== false); } }); return o; };
+    L.addLevel(tintIt(near.scene.clone(true)), 0); if (far) L.addLevel(tintIt(far.scene.clone(true)), Ar.far);
+    L.position.set(best.x, best.y, best.z); L.rotation.order = 'YXZ'; L.rotation.set(-best.lean, best.yaw, 0); L.name = 'rr:' + Ar.name; level.root.add(L);
+    used.push(best); placed.push({ name: Ar.name, s: Math.round(best.s), side: best.side, d: best.d, y: +best.y.toFixed(1) });
+    const c = Math.cos(best.yaw), sn = Math.sin(best.yaw);
+    scatter.cull(/^(prop:|imp:|cut:|log)/, (px, pz) => { const dx = px - best.x, dz = pz - best.z, lx = dx * c - dz * sn, lz = dx * sn + dz * c; return Math.abs(lx) < Ar.hx + 3 && Math.abs(lz) < Ar.hz + 3; });
+  }
+  level.rrArches = placed;
+}
+
+// [new2] [rr] A scan cut square at its sides (and top: arsenic-arch) frays out over the last `w` metres: a dithered discard by the
+// distance to the mesh's own side / top bounds, so the cut edge breaks up against the riser behind it instead of reading as a panel.
+function edgeFade(mesh, w, top = true) {
+  const g = mesh.geometry; g.computeBoundingBox(); const b = g.boundingBox, M = mesh.material;
+  M.onBeforeCompile = (sh) => {
+    sh.uniforms.uBox = { value: new THREE.Vector4(b.min.x, b.max.x, top ? b.max.y : 1e6, w) };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLocP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLocP = position;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vLocP;\nuniform vec4 uBox;')
+      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+      { float e = min(min(vLocP.x - uBox.x, uBox.y - vLocP.x), uBox.z - vLocP.y) / uBox.w;
+        float n = fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453) * 0.6 + fract(sin(dot(floor(vLocP.xy * 1.7), vec2(39.3, 11.1))) * 9631.7) * 0.4;
+        if (e < n) discard; }`);
+  };
+  M.customProgramCacheKey = () => 'rrEdgeFade' + (top ? 1 : 0);
+}

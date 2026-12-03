@@ -62,8 +62,10 @@ export async function dressAirfield(level, A) {
   await place('hangar_barrel', 700, edge + 22, Math.PI / 2);
   for (const [n, s, t, y] of [['fuel_tank', 480, edge + 8, 0], ['fuel_tank', 487, edge + 8, 0], ['container_a', 640, edge + 9, 0.2], ['container_b', 652, edge + 10, -0.1], ['barrel', 474, edge + 5, 0], ['barrel', 475.2, edge + 5.4, 1], ['pallet_stack', 630, edge + 6, 0.4], ['generator', 745, edge + 8, 0]]) await place(n, s, t, y);
 
-  // ---- control tower (no model: built from boxes), and a row of old runway-edge lamp stubs
   const boxes = [], box = (x, y, z, sx, sy, sz, yaw, hex) => boxes.push([x, y, z, sx, sy, sz, yaw, hex]);
+  await parkedAircraft(level, A, P, box);
+
+  // ---- control tower (no model: built from boxes), and a row of old runway-edge lamp stubs
   { const p = P(300, edge + 18), y = p.y;
     box(p.x, y + 9, p.z, 7, 18, 7, p.h, 0xb9b2a2); box(p.x, y + 18.3, p.z, 9.4, 0.6, 9.4, p.h, 0x8c8678); box(p.x, y + 20.2, p.z, 8.2, 3.2, 8.2, p.h, 0x2c3a40); box(p.x, y + 22.1, p.z, 9.8, 0.5, 9.8, p.h, 0x8c8678);
     box(p.x, y + 25, p.z, 0.2, 5.4, 0.2, p.h, 0x6a2a20); box(p.x + 9, y + 2.2, p.z, 11, 4.4, 8, p.h, 0xa8a090);
@@ -74,4 +76,65 @@ export async function dressAirfield(level, A) {
   boxes.forEach((bx, i) => { M.compose(v.set(bx[0], bx[1], bx[2]), q.setFromAxisAngle(up, bx[6]), sc.set(bx[3], bx[4], bx[5])); im.setMatrixAt(i, M); im.setColorAt(i, col.set(bx[7])); });
   im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false; im.name = 'airfield:boxes'; level.root.add(im);
   level.airfieldStats = { paintQuads: (white.idx.length + yellow.idx.length + rubber.idx.length) / 6, boxes: boxes.length, cones: AIRFIELD_CONES.length };
+}
+
+// [new2] The apron is no longer empty: the user's business jets and a light plane parked on the concrete in front of the
+// hangars at real size (Phenom 300 with its airstair down and a catering truck beside it, an Eclipse 550, two high-wing
+// singles tied down), with chocks at the wheels, cones at the wingtips and nose, a train of baggage dollies. Near / far
+// meshes through THREE.LOD (far ~25-40 %). Placed clear of the figure-eight markers (s 420-480, t 84) and the cone layouts.
+// Wheel / tie-down points are in each model's own frame (nose +Z, x across the span).
+const PARK = [
+  // name, s, t, yaw (PI/2 = nose toward the runway), wheels [[x, z]], tie-downs [[x, y, z]] (wing / tail rings)
+  { name: 'jet_phenom', s: 560, t: 94, yaw: Math.PI / 2 + 0.06, wheels: [[-1.45, -0.35], [1.45, -0.35], [0, 6.4]], cones: [[-8.4, -0.8], [8.4, -0.8], [0, 9.2], [0, -8.9]] },
+  { name: 'jet_eclipse', s: 378, t: 98, yaw: Math.PI / 2 - 0.22, wheels: [[-1.55, 0.2], [1.55, 0.2], [0, 3.9]], cones: [[-6.4, 0.4], [6.4, 0.4], [0, 6.2]] },
+  { name: 'plane_light', s: 694, t: 99, yaw: Math.PI / 2, wheels: [[-1.25, 1.1], [1.25, 1.1], [0, 3.6]], ties: [[-4.2, 2.45, 1.45], [4.2, 2.45, 1.45], [0, 0.85, -4.1]] },
+  { name: 'plane_light', s: 712, t: 100, yaw: Math.PI / 2 + 0.1, wheels: [[-1.25, 1.1], [1.25, 1.1], [0, 3.6]], ties: [[-4.2, 2.45, 1.45], [4.2, 2.45, 1.45], [0, 0.85, -4.1]] },
+];
+async function parkedAircraft(level, A, P, box) {
+  if (!A || !A.propInfo || !A.propInfo('jet_phenom')) return;
+  const solids = level.solids, up = new THREE.Vector3(0, 1, 0), stats = { aircraft: 0, gse: 0, cones: 0, chocks: 0, ties: 0 };
+  const lodOf = async (name, far = 140) => {
+    const B = await A.loadProp(name).catch(() => null); if (!B) return null;
+    const info = A.propInfo(name), L = new THREE.LOD(); L.addLevel(B.scene.clone(true), 0);
+    if (info && info.lod) { const F = await A.loadProp(info.lod).catch(() => null); if (F) L.addLevel(F.scene.clone(true), far); }
+    L.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); return { L, info };
+  };
+  const put = (obj, s, t, yaw, ox = 0, oz = 0) => {   // obj at (s, t) turned by yaw, offset (ox, oz) in its own frame
+    const p = P(s, t), a = p.h + yaw, c = Math.cos(a), sn = Math.sin(a);
+    const x = p.x + ox * c + oz * sn, z = p.z - ox * sn + oz * c; obj.position.set(x, P(s, t).y, z); obj.rotation.y = a; level.root.add(obj); return { x, z, a };
+  };
+  const local = (s, t, yaw, ox, oz) => { const p = P(s, t), a = p.h + yaw, c = Math.cos(a), sn = Math.sin(a); return { x: p.x + ox * c + oz * sn, z: p.z - ox * sn + oz * c, y: p.y, a }; };
+  const cone = (await A.loadProp('cone').catch(() => null)), ropes = [];
+  for (const k of PARK) {
+    const r = await lodOf(k.name); if (!r) continue;
+    const at = put(r.L, k.s, k.t, k.yaw); stats.aircraft++;
+    const [sx, , sz] = r.info.size;
+    // collision: the fuselage (a long box) and the wing (a thin wide box at its own station)
+    solids.push({ x: at.x, z: at.z, hx: 1.1, hz: sz / 2 * 0.95, yaw: at.a }, { x: at.x, z: at.z, hx: sx / 2 * 0.92, hz: 1.0, yaw: at.a });
+    for (const [wx, wz] of k.wheels) for (const d of [-0.42, 0.42]) {   // a chock fore and aft of each wheel
+      const q = local(k.s, k.t, k.yaw, wx, wz + d); box(q.x, q.y + 0.09, q.z, 0.32, 0.18, 0.16, q.a, 0xd8a21c); stats.chocks++;
+    }
+    for (const [cx, cz] of k.cones || []) if (cone) { const q = local(k.s, k.t, k.yaw, cx, cz), m = cone.scene.clone(true); m.position.set(q.x, q.y, q.z); m.rotation.y = q.a; level.root.add(m); stats.cones++; }
+    for (const [tx, ty, tz] of k.ties || []) {   // tie-down: a rope from the ring under the wing / tail to a ground anchor just outboard
+      const hi = local(k.s, k.t, k.yaw, tx, tz), lo = local(k.s, k.t, k.yaw, tx * 1.06, tz - 0.25);
+      ropes.push([hi.x, hi.y + ty, hi.z, lo.x, lo.y + 0.04, lo.z]); box(lo.x, lo.y + 0.03, lo.z, 0.22, 0.06, 0.22, lo.a, 0x3c3c3a); stats.ties++;
+    }
+  }
+  // ground equipment: the catering truck drawn up beside the Phenom's door, a baggage-dolly train behind it
+  const gse = async (name, s, t, yaw, solid = true) => {
+    const B = await A.loadProp(name).catch(() => null); if (!B) return;
+    const m = B.scene.clone(true); m.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    const at = put(m, s, t, yaw); stats.gse++;
+    if (solid) solids.push({ x: at.x, z: at.z, hx: B.size.x / 2, hz: B.size.z / 2, yaw: at.a });
+  };
+  await gse('gse_catering', 572.5, 93, Math.PI / 2 + 0.06);
+  for (let k = 0; k < 3; k++) await gse('gse_bagcart', 590 + k * 4.9, 101.5, Math.PI * 0.0 + 0.04 * k);
+  await gse('gse_bagcart', 607, 97.5, 0.5);
+  if (ropes.length) {   // ropes: one instanced cylinder, each instance stretched and turned from its ring to its anchor
+    const im = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.012, 0.012, 1, 5).translate(0, 0.5, 0), new THREE.MeshStandardMaterial({ color: 0xc9b47a, roughness: 0.9 }), ropes.length);
+    const M = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), d = new THREE.Vector3(), sc = new THREE.Vector3();
+    ropes.forEach((r, i) => { d.set(r[3] - r[0], r[4] - r[1], r[5] - r[2]); const len = d.length(); q.setFromUnitVectors(up, d.normalize()); M.compose(v.set(r[0], r[1], r[2]), q, sc.set(1, len, 1)); im.setMatrixAt(i, M); });
+    im.castShadow = false; im.receiveShadow = true; im.frustumCulled = false; im.name = 'airfield:tiedowns'; level.root.add(im);
+  }
+  level.airfieldPark = stats;
 }
