@@ -187,6 +187,20 @@ SPECS += [
 SPECS += [
  dict(name='nav_buoy', src="/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/_prep/buoy.blend", keep=r'^Navigation_Buoy$', weld=0, maxtex=1024, alpha='$^', clear_sockets=['Transmission Weight', 'Emission Color'], tags=['harbor', 'coast'], credit='harbor-navigation-buoy.zip (user download, licensed by the user)', meta={'waterline': 1.03}),
 ]
+# [assets] Coastal Cliffs lighthouse on its rock (lighthouse.zip, user download): 17.5k tris, 74 m in the file -> 40 m
+LH = "/Users/silasedel/Downloads/DriftWorld_Incoming/lighthouse/source/LightHouse/"
+SPECS += [
+ dict(name='lighthouse', src=LH + "LightHouse.fbx", texdir=LH, height=40, tris=12000, weld=0, maxtex=2048, alpha='(?i)glass', ds='(?i)glass',
+      texmat={'(?i)^lighthouse': {'color': 'Lighthouse_color.png', 'rough_v': 0.6, 'metal_v': 0.0}, '(?i)bottom': {'color': 'Bottom_color.png', 'rough_v': 0.8, 'metal_v': 0.0}, '(?i)rock': {'color': 'Rock_color.png', 'rough_v': 0.9, 'metal_v': 0.0},
+              '(?i)glass': {'color_v': [0.75, 0.85, 0.9], 'alpha': 'glass_alpha.jpg', 'rough_v': 0.1, 'metal_v': 0.0}}, lamp={'mat': '(?i)glass', 'kind': 'lighthouse'},
+      tags=['coast', 'building'], credit='lighthouse.zip (user download, licensed by the user)'),
+]
+# [assets] Volcano Island roadside: the library's HD Chinese hibiscus (red flowers) at LOD4, materials merged, decimated
+HIB = M + "Plants/Hibiscus 1 - Realistic HD Chinese Hibiscus Shrub/source/inner_Hibiscus rosa-sinensis HD_Small tree mat 25/zzz_LODs/LOD4/"
+SPECS += [
+ dict(name='hibiscus', src=HIB + "Hibiscus rosa-sinensis HD_Small tree mat 25_LOD4.fbx", texdir=HIB, tris=2200, weld=0, maxtex=512, alpha='(?i)petal|bud|leaf', ds='(?i)petal|bud|leaf',
+      mergemat={'(?i)leaf 0[13-9]': 'Hibiscus rs leaf 02', '(?i)petal.*back|bud': 'Hibiscus petal 01', '(?i)twig|stalk': 'Hibiscus rs bark 01'}, tags=['island', 'plant'], credit='Hibiscus 1 - Realistic HD Chinese Hibiscus Shrub (LOD4) - Southline Models library (licensed by the user)'),
+]
 _last = {}
 for _s in SPECS:
     if not _s['name'].startswith(('kit_', 'car_')): _last[_s['name']] = _s   # car_*: Southline web cars need its runtime wheel assembly + vertex-colour shader; dropped

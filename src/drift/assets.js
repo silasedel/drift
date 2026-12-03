@@ -341,8 +341,15 @@ export const PROPS = [
   {"name": "container_qw", "size": [2.43, 2.59, 6.02], "tris": 12, "tags": ["harbor", "lot", "ring"], "kb": 0, "of": "container_q", "uvShift": [0.0, 0.5], "credit": "shipping-containers.zip (user download, licensed by the user): one 12-triangle 20 ft box with Red / Green / White / Blue PBR sets, shipping-line names painted out (clean_container_tex.py), baked to a 2x2 livery atlas (build_container_quad.py)", "note": "derived: container_q with v + 0.5 (white livery)"},
   {"name": "container_qb", "size": [2.43, 2.59, 6.02], "tris": 12, "tags": ["harbor", "lot", "ring"], "kb": 0, "of": "container_q", "uvShift": [0.5, 0.5], "credit": "shipping-containers.zip (user download, licensed by the user): one 12-triangle 20 ft box with Red / Green / White / Blue PBR sets, shipping-line names painted out (clean_container_tex.py), baked to a 2x2 livery atlas (build_container_quad.py)", "note": "derived: container_q with u and v + 0.5 (blue livery)"},
   {"name": "nav_buoy", "size": [2.0, 5.34, 2.0], "tris": 3500, "tags": ["harbor", "coast"], "kb": 912, "note": "origin = keel bottom; waterline ~1.1 m up (sink it by that)", "credit": "harbor-navigation-buoy.zip (user download, licensed by the user)"},
+  {"name": "lighthouse", "size": [46.12, 40.0, 22.37], "tris": 11999, "tags": ["coast", "building"], "alpha": "test", "emissive": "Glass", "lights": {"positions": [[7.58, 35.72, -1.18]], "aim": "down", "kind": "lighthouse"}, "kb": 1163, "credit": "lighthouse.zip (user download, licensed by the user)"},
+  {"name": "flower_bush", "size": [1.8, 1.72, 1.8], "tris": 8, "tags": ["island", "plant"], "alpha": "test", "alphaTest": 0.35, "kb": 136, "note": "crossed-card red hibiscus shrub (4 cards); the crown fills the lower ~65% of the card", "credit": "Hibiscus 1 - Realistic HD Chinese Hibiscus Shrub (LOD1 crown baked to a two-view card atlas by render_card.py, extra blossoms by bloom_card.py) - Southline Models library (licensed by the user)"},
   /*PROPS-END*/
 ];
+// [rr] Red Rock scrub, kept out of the generated block above (tools/env/scripts/conv.py, specs in build_redrock_tex.py's header)
+PROPS.push(
+  { name: 'rr_sage', size: [0.78, 1.0, 0.91], tris: 2684, tags: ['redrock', 'plant'], alpha: 'test', kb: 190, credit: 'wild_rooibos_bush (LOD d) - Poly Haven (CC0)' },
+  { name: 'rr_sage_lo', size: [0.91, 1.0, 0.54], tris: 1193, tags: ['redrock', 'plant'], alpha: 'test', kb: 119, credit: 'wild_rooibos_bush (LOD e) - Poly Haven (CC0)' },
+);
 const propIndex = new Map(PROPS.map((p) => [p.name, p]));
 
 /** → [{ name, size:[x,y,z] (m), tris, tags, kb, credit, and when relevant: lod (name of the cheap far version),

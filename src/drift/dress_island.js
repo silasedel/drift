@@ -72,8 +72,33 @@ export async function dressIsland(level, A) {
   const n3 = await instProp(level, A, 'lavaflow', flows, { chunk: 300, far: 700 });
   const byKind = [[], [], []]; for (const r of boulders) byKind[r[7]].push(r);
   let n2 = 0; for (let k = 0; k < 3; k++) n2 += await instProp(level, A, ['lavarock', 'basalt_a', 'basalt_c'][k], byKind[k], { chunk: 260, far: 520 });
+  // [assets] fan palms (California / Mexican, the user's HD palms) planted along the road on the land side, as round a Hawaiian
+  // town or resort drive: pairs and short rows every ~130 m. Coconut palms stay on the beaches (the nature planting).
+  const fans = [[], [], []], FAN = ['palm_mex_tall', 'palm_cal', 'palm_mex'];
+  for (let s = a + 60, n = 0; s < b - 60; s += 110 + hash(n * 2.9) * 70, n++) {
+    if (hash(n * 1.7 + 3) < 0.3) continue;
+    const k = 2 + Math.floor(hash(n * 4.3) * 3), kind = Math.floor(hash(n * 6.1) * 3);
+    for (let j = 0; j < k; j++) {
+      const ss = s + j * (9 + hash(n + j) * 3), t = -sea * (E(ss) + 4 + hash(n * 3 + j) * 3), p = P(ss, t); if (other(p.x, p.z, t, 6)) continue;
+      const y = ground(p.x, p.z, p.y); if (Math.abs(y - p.y) > 2.5) continue;   // level ground beside the road only
+      fans[kind].push([p.x, y - 0.25, p.z, hash(n * 9 + j) * 6.28, (kind === 0 ? 0.78 : 0.9) + hash(n * 7 + j) * 0.25, null, ss]);
+    }
+  }
+  let nF = 0; for (let k = 0; k < 3; k++) nF += await instProp(level, A, FAN[k], fans[k], { chunk: 300, far: 1500, lod: FAN[k] + '_lod', lodDist: 320 });
+  // [assets] a band of red flowering hibiscus along the guardrail on both sides (the mockup): crossed-card shrubs baked from the
+  // library's HD hibiscus, in drifts with gaps, just behind the rail; only on ground level with the road (not over a drop)
+  const flowers = [];
+  for (let s = a + 4, n = 0; s < b - 4; s += 1.0, n++) for (const side of [-1, 1]) for (let row = 0; row < 2; row++) {
+    const drift = Math.sin(s * 0.021 + side * 1.7 + Math.sin(s * 0.0063) * 2.5) * 0.5 + 0.5;
+    if (hash(n * 3.31 + side + row * 0.71) > (row ? 0.25 + 0.55 * drift : 0.55 + 0.45 * drift)) continue;
+    const ss = s + (hash(n * 5.7 + side) - 0.5) * 1.4, t = side * (E(ss) + 0.8 + row * 1.6 + Math.pow(hash(n * 7.9 + side + row), 1.6) * (row ? 3.5 : 1.4)), p = P(ss, t);
+    if (other(p.x, p.z, t, 2)) continue;
+    const y = ground(p.x, p.z, p.y); if (y < p.y - 1.4 || y > p.y + 2.5) continue;
+    flowers.push([p.x, y - 0.1, p.z, hash(n * 11.3 + side + row) * 6.28, 0.85 + hash(n * 13.1 + side + row) * 0.7 + row * 0.25, null, ss]);
+  }
+  const nFl = await instProp(level, A, 'flower_bush', flowers, { chunk: 160, far: 520, cast: false });
   // steam from the crater: a broad slow column leaning downwind, a thinner wisp from the breach
   const V = level.terrain && level.terrain.volcano; let top = 0;
   if (V) { top = V.top; const c = V.crater || V; plume(level, c.x, level.terrain.height(c.x, c.z), c.z); }
-  level.islandStats = { shelves: n1, boulders: n2, flows: n3, summit: Math.round(top - tr.py[Math.round(a / tr.ds)]) };
+  level.islandStats = { flowers: nFl, fanPalms: nF, shelves: n1, boulders: n2, flows: n3, summit: Math.round(top - tr.py[Math.round(a / tr.ds)]) };
 }

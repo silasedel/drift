@@ -50,7 +50,7 @@ const NATURE = {
   redrock: {
     stands: null,
     bush: null,
-    grass: { tint: [1.2, 0.98, 0.58], dry: [1.25, 1.05, 0.66], vary: 0.22, verge: 0.5, field: 0.2, band: 30, kinds: [['seed', 4], ['tuft', 1.2]] },
+    grass: { tint: [1.12, 0.98, 0.78], dry: [1.2, 1.04, 0.84], vary: 0.18, verge: 0.3, field: 0.1, band: 30, kinds: [['seed', 4], ['tuft', 0.8]] },   // [rr] sparse sun-bleached bunchgrass
     rocks: 0, logs: 0,
   },
 };
@@ -105,7 +105,7 @@ NATURE.island = {
     [0.3, [['palm_green', 2.5], ['oak_big', 1.6], ['palm_coconut', 1.6], ['oak', 0.8]]],
     [9, [['oak_big', 2.6], ['oak', 1.4], ['palm_green', 1.4], ['palm_coconut', 0.8]]],
   ],
-  forest: { base: 0.3, mask: 0.5, near: 0.4, farT: 640, minNy: 0.62, steepNy: 0.5 }, lodK: 0.75, treeTop: 150,
+  forest: { base: 0.09, mask: 0.3, near: 0.26, farT: 640, minNy: 0.66, steepNy: 0.55 }, lodK: 0.85, treeTop: 150, heavyAt: 3600, treeBudget: 1000000,   // [assets] the coconut palms (3.4k tris) keep the full mesh range: they were handed to their impostors at ~47 m, right beside the road (the pop-in)   // [assets] natural Hawaiian density (was base 0.3, mask 0.5, near 0.4): open grass and lava between loose groves, clear sightlines, and a smaller triangle load so the full-detail range stays wide (no near pop)
   leafTint: { oak_big: [0.42, 0.66, 0.3], oak: [0.5, 0.72, 0.36] },
   bush: { rate: 1.1, tints: [[0.5, 0.74, 0.34], [0.42, 0.66, 0.3], [0.6, 0.8, 0.4], [0.36, 0.58, 0.28]], dry: 0.05, fern: 1 },
   grass: { tint: [0.62, 0.92, 0.42], dry: [0.86, 0.94, 0.5], vary: 0.18, verge: 2.0, field: 0.6, band: 36, below: 160, above: 0.05, kinds: [['tuft', 5], ['tall', 3], ['weed', 1.4], ['seed', 1.2]] },
@@ -306,7 +306,7 @@ export async function dressRoadside(level, A, progress) {
   const q = level.q.scatter, lod = Math.round(Math.max(70, Math.min(240, 60 + 110 * q)) * ((N && N.lodK) || 1)), rockSpots = [];
   const inside = makeInside(tr);                                     // closed circuits keep their infield open
   const lodH = Math.round(Math.max(50, lod * 0.5));                  // heavy scans (the broadleaf oaks, 1.9-2.9k triangles) hand over to their impostor earlier
-  const heavy = (name) => { const i = A.propInfo && A.propInfo(name); return !!i && i.tris > 1800; };
+  const heavy = (name) => { const i = A.propInfo && A.propInfo(name); return !!i && i.tris > ((N && N.heavyAt) || 1800); };   // [assets] N.heavyAt: maps whose main trees should keep the full mesh range
   const treeFxFor = (L) => (leaf) => (leaf ? FXDEF.leaf(L, N && N.snow) : FXDEF.bark(L, N && N.snow));
   const treeFx = treeFxFor(lod), treeFxH = treeFxFor(lodH);
   const wide = { range: 1e7, back: 1e7, maxInst: 900 };             // tree meshes: picked by true camera distance from the whole map
@@ -359,7 +359,7 @@ export async function dressRoadside(level, A, progress) {
     }
       // Triangle budget: the mesh range shrinks until the densest spot on the course fits (tracks get redesigned, forests differ).
     const triOf = (n) => { const i = A.propInfo && A.propInfo(n); return i ? i.tris : 1500; };
-    const B = 430000 * Math.min(1.3, Math.max(0.35, q)); let worst = 0;
+    const B = ((N && N.treeBudget) || 430000) * Math.min(1.3, Math.max(0.35, q)); let worst = 0;   // [assets] N.treeBudget per map
     for (let s = sA; s < sB; s += 60) { const fx = tr.x(s), fz = tr.z(s); let sum = 0; for (const r of recs) { const L = heavy(r.name) ? lodH : lod, dx = r.x - fx, dz = r.z - fz; if (dx * dx + dz * dz < L * L) sum += triOf(r.name); } if (sum > worst) worst = sum; }
     const kB = worst > B ? Math.max(0.42, Math.sqrt(B / worst)) : 1, lodT = Math.round(lod * kB), lodHT = Math.round(Math.max(40, lodH * kB));
     const fxT = treeFxFor(lodT), fxTH = treeFxFor(lodHT);
@@ -425,28 +425,58 @@ export async function dressRoadside(level, A, progress) {
       }
     }
   }
-  // ---- desert: sagebrush in clumps along the washes, agave, saguaro, tumbleweed, scree at the foot of the walls
+  // ---- [rr] canyon-country scrub: big sagebrush and blackbrush (Poly Haven rooibos scan, silver / dark tints) spaced out
+  // over the pavement, dead brush, yucca rosettes, and low pinyon / juniper on the level treads. No saguaros: they grow
+  // only in the Sonoran desert, not among the sandstone.
   if (id === 'redrock') {
-    const D = 250, o = { range: D + 400, back: D + 400, dist: [0, D + 2], maxInst: 3000 }, fxS = { wind: [0.04, 1.0, 0.01], transl: 0.3, fade: [-2, -1, D * 0.75, D], shrink: true }, fxC = { fade: [-2, -1, D * 0.75, D], shrink: true };
-    const plants = [['sage', 6], ['sage2', 3.5], ['tumble', 1], ['agave', 2], ['cactus_small', 0.8], ['cactus', 0.6]];
+    const D = 250, o = { range: D + 400, back: D + 400, dist: [0, D + 2], maxInst: 3000 }, fxS = { wind: [0.03, 1.0, 0.01], transl: 0.2, fade: [-2, -1, D * 0.75, D], shrink: true }, fxC = { fade: [-2, -1, D * 0.75, D], shrink: true };
+    const plants = [['sage', 5], ['ephedra', 3], ['ephedra_lo', 2.4], ['black', 2.2], ['dead', 1.6], ['yucca', 1.1]];
     for (let s = sA; s < sB; s += 2.0) for (const side of [-1, 1]) for (let rep2 = 0; rep2 < 2; rep2++) {
-      const u = rng.next(), kind = pick(plants, rng.next()), tall = kind.startsWith('cactus');
-      const ss = s + (rng.next() - 0.5) * 2, tt = side * (railT(ss) + (tall ? 3 : 1.1) + Math.pow(u, 1.6) * 42), p = at(ss, tt);
-      const cl = noise(p.x * 0.022 + 5, p.z * 0.022);                // washes: plants gather where the noise is high
-      if (rng.next() > (0.2 + 0.7 * Math.max(0, cl + 0.15)) * Math.min(1.25, q)) continue;
-      terrain.normal(p.x, p.z, _n, 2); if (_n.y < (tall ? 0.86 : 0.72)) continue;
+      const u = rng.next(), kind = pick(plants, rng.next());
+      const ss = s + (rng.next() - 0.5) * 2, tt = side * (railT(ss) + 1.2 + Math.pow(u, 1.4) * 64), p = at(ss, tt);
+      const cl = noise(p.x * 0.022 + 5, p.z * 0.022);                // scrub thickens where run-off gathers, thins on the bare pavement
+      if (rng.next() > (0.16 + 0.6 * Math.max(0, cl + 0.2)) * Math.min(1.25, q)) continue;
+      terrain.normal(p.x, p.z, _n, 2); if (_n.y < 0.8) continue;
       const tv = 0.85 + rng.next() * 0.25, yaw = rng.next() * 6.283;
-      if (kind === 'sage') { const sc = 0.45 + rng.next() * 0.75; await put('bush_dry', ss, p.x, p.z, yaw, sc, { sink: 0.1 * sc, rgb: [0.66, 0.72, 0.58], tint: tv, sy: 0.7 + rng.next() * 0.3, ...o, fx: fxS }); }
-      else if (kind === 'sage2') { const sc = 0.4 + rng.next() * 0.6; await put('bush', ss, p.x, p.z, yaw, sc, { sink: 0.1 * sc, rgb: [0.62, 0.62, 0.42], tint: tv, sy: 0.65 + rng.next() * 0.3, ...o, fx: fxS }); }
-      else if (kind === 'tumble') { const sc = 0.35 + rng.next() * 0.4; await put('bush_dry', ss, p.x, p.z, yaw, sc, { sink: -0.04, rgb: [0.72, 0.56, 0.38], tint: tv, sy: 0.95, ...o, fx: fxS }); }
-      else if (kind === 'agave') await put('agave', ss, p.x, p.z, yaw, 0.6 + rng.next() * 0.8, { sink: 0.02, tint: tv, ...o, fx: fxC });
-      else { const sc = kind === 'cactus' ? 0.55 + rng.next() * 0.55 : 0.5 + rng.next() * 0.5; await put(kind, ss, p.x, p.z, yaw, sc, { sink: 0.06 * sc, tint: tv, range: 520, clear: railOff + 1.6 }); }
+      if (kind === 'sage') { const sc = 0.4 + rng.next() * 0.55; await put('bush_dry', ss, p.x, p.z, yaw, sc, { sink: 0.08 * sc, rgb: [0.68, 0.74, 0.62], tint: tv, sy: 0.65 + rng.next() * 0.3, ...o, fx: fxS }); }
+      else if (kind === 'ephedra') { const sc = 0.7 + rng.next() * 0.5; await put('rr_sage', ss, p.x, p.z, yaw, sc, { sink: 0.06 * sc, rgb: [0.95, 1.0, 0.88], tint: tv, sy: 0.7 + rng.next() * 0.3, ...o, fx: fxS }); }
+      else if (kind === 'ephedra_lo') { const sc = 0.55 + rng.next() * 0.45; await put('rr_sage_lo', ss, p.x, p.z, yaw, sc, { sink: 0.04 * sc, rgb: [0.9, 0.94, 0.82], tint: tv, sy: 0.7 + rng.next() * 0.3, ...o, fx: fxS }); }
+      else if (kind === 'black') { const sc = 0.35 + rng.next() * 0.35; await put('bush_dry', ss, p.x, p.z, yaw, sc, { sink: 0.06 * sc, rgb: [0.46, 0.43, 0.37], tint: tv, sy: 0.6 + rng.next() * 0.3, ...o, fx: fxS }); }
+      else if (kind === 'dead') { const sc = 0.35 + rng.next() * 0.4; await put('bush_dry', ss, p.x, p.z, yaw, sc, { sink: 0.02, rgb: [0.86, 0.72, 0.6], tint: tv, sy: 0.7 + rng.next() * 0.3, ...o, fx: fxS }); }
+      else await put('agave', ss, p.x, p.z, yaw, 0.45 + rng.next() * 0.5, { sink: 0.02, rgb: [0.82, 0.92, 0.7], tint: tv, ...o, fx: fxC });
+    }
+    // pinyon / juniper: small dark conifers (pine_c at a third of its size) alone or in twos on the flat treads
+    for (let s = sA; s < sB; s += 9) for (const side of [-1, 1]) {
+      if (rng.next() > 0.3 * Math.min(1.2, q)) continue;
+      const tt = side * (railT(s) + 6 + Math.pow(rng.next(), 0.8) * 150), p = at(s, tt);
+      terrain.normal(p.x, p.z, _n, 3); if (_n.y < 0.93) continue;
+      for (let k = 0, n = rng.next() < 0.3 ? 2 : 1; k < n; k++) {
+        const a = rng.next() * 6.283, d = k * (2.5 + rng.next() * 3), sc = 0.24 + rng.next() * 0.16;
+        await put('pine_c', s, p.x + Math.cos(a) * d, p.z + Math.sin(a) * d, rng.next() * 6.283, sc, { sink: 0.15, rgb: [0.62, 0.66, 0.5], tint: 0.8 + rng.next() * 0.25, sy: 0.8 + rng.next() * 0.3, range: 700, back: 700, clear: railOff + 3, fx: treeFx });
+      }
+    }
+    // talus: blocks fallen from each riser lie in a fan at its foot (found by walking out from the road until the ground steepens)
+    const tal = ['redrock_a', 'boulder_a', 'boulder_b', 'boulder_c'];
+    for (let s = sA; s < sB; s += 7) for (const side of [-1, 1]) {
+      let prevY = null;
+      for (let t = railT(s) + 5; t < railT(s) + 120; t += 3) {
+        const p = at(s, t * side); terrain.normal(p.x, p.z, _n, 1.5);
+        if (_n.y > 0.8) { prevY = p; continue; }
+        if (!prevY || rng.next() > 0.7) break;
+        for (let k = 0, n = 2 + Math.floor(rng.next() * 4); k < n; k++) {
+          const a = rng.next() * 6.283, d = rng.next() * 7, x = prevY.x + Math.cos(a) * d, z = prevY.z + Math.sin(a) * d, big = rng.next() < 0.25;
+          terrain.normal(x, z, _n, 1.5); if (_n.y < 0.75) continue;
+          const nm = big || rng.next() < 0.4 ? 'redrock_a' : tal[1 + Math.floor(rng.next() * 3)], sc = nm === 'redrock_a' ? (big ? 0.14 + rng.next() * 0.22 : 0.05 + rng.next() * 0.1) : 0.25 + rng.next() * rng.next() * 0.9;
+          await put(nm, s, x, z, rng.next() * 6.283, sc, { sink: 0.3 * sc, rgb: nm === 'redrock_a' ? null : [1.3, 0.82, 0.62], tint: 0.8 + rng.next() * 0.3, range: 520, back: 520, cast: sc > 0.3, clear: railOff + 1 + 3 * sc, tag: 'talus' });
+        }
+        break;
+      }
     }
     const chips = ['boulder_a', 'boulder_b', 'boulder_c'];
     for (let s = s0 - 40; s < s1 + 60; s += 2.4) {
       if (rng.next() > 0.55) continue;
       const side = rng.next() < 0.5 ? -1 : 1, p = at(s, side * (railT(s) + 1.3 + rng.next() * rng.next() * 16)), sc = 0.06 + rng.next() * rng.next() * 0.34;
-      await put(chips[Math.floor(rng.next() * 3)], s, p.x, p.z, rng.next() * 6.283, sc, { sink: 0.3 * sc, rgb: [1.0, 0.62, 0.44], tint: 0.8 + rng.next() * 0.3, range: 520, back: 520, dist: [0, 110], maxInst: 400, cast: false, tag: 'scree', fx: { fade: [-2, -1, 85, 110], shrink: true } });
+      await put(chips[Math.floor(rng.next() * 3)], s, p.x, p.z, rng.next() * 6.283, sc, { sink: 0.3 * sc, rgb: [1.3, 0.82, 0.62], tint: 0.8 + rng.next() * 0.3, range: 520, back: 520, dist: [0, 110], maxInst: 400, cast: false, tag: 'scree', fx: { fade: [-2, -1, 85, 110], shrink: true } });
     }
   }
   progress && progress(0.78, 'Dressing the roadside');
@@ -462,7 +492,9 @@ export async function dressRoadside(level, A, progress) {
         await put('redrock_a', s, p.x, p.z, rng.next() * 6.283, sc, { sink: 0.35 * sc, tint: 0.9 + rng.next() * 0.2, range: 520, clear: railOff + 0.4 + 4.2 * sc });
       } else if (r < 0.42) {                                         // spires and buttes standing off the road
         const p = at(s, side * (railT(s) + 16 + rng.next() * 60)), sc = 0.8 + rng.next() * 1.5;
-        terrain.normal(p.x, p.z, _n, 6); if (_n.y < 0.6) continue;
+        terrain.normal(p.x, p.z, _n, 6); if (_n.y < 0.85) continue;
+        const r4 = 5 * sc, hs = [[r4, 0], [-r4, 0], [0, r4], [0, -r4]].map(([dx, dz]) => terrain.height(p.x + dx, p.z + dz));   // [rr] only on a level tread, never hung on a riser
+        if (Math.max(...hs) - Math.min(...hs) > 1.6 * sc) continue;
         await put(rng.next() < 0.55 ? 'redrock_b' : 'redrock_c', s, p.x, p.z, rng.next() * 6.283, sc, { sink: 1.2 * sc, tint: 0.92 + rng.next() * 0.16, clear: railOff + 2 + 9 * sc });
       }
     }

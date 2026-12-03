@@ -2904,6 +2904,54 @@
    "kb": 912,
    "note": "origin = keel bottom; waterline ~1.1 m up (sink it by that)",
    "credit": "harbor-navigation-buoy.zip (user download, licensed by the user)"
+  },
+  {
+   "name": "lighthouse",
+   "size": [
+    46.12,
+    40.0,
+    22.37
+   ],
+   "tris": 11999,
+   "origin": "ground-centre",
+   "tags": [
+    "coast",
+    "building"
+   ],
+   "alpha": "test",
+   "emissive": "Glass",
+   "lights": {
+    "positions": [
+     [
+      7.58,
+      35.72,
+      -1.18
+     ]
+    ],
+    "aim": "down",
+    "kind": "lighthouse"
+   },
+   "kb": 1163,
+   "credit": "lighthouse.zip (user download, licensed by the user)"
+  },
+  {
+   "name": "flower_bush",
+   "size": [
+    1.8,
+    1.72,
+    1.8
+   ],
+   "tris": 8,
+   "origin": "ground-centre",
+   "tags": [
+    "island",
+    "plant"
+   ],
+   "alpha": "test",
+   "alphaTest": 0.35,
+   "kb": 136,
+   "note": "crossed-card red hibiscus shrub (4 cards); the crown fills the lower ~65% of the card",
+   "credit": "Hibiscus 1 - Realistic HD Chinese Hibiscus Shrub (LOD1 crown baked to a two-view card atlas by render_card.py, extra blossoms by bloom_card.py) - Southline Models library (licensed by the user)"
   }
  ],
  "credits": [
