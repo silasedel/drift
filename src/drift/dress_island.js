@@ -4,7 +4,9 @@
 // dress.js (NATURE.island). This file adds what belongs to the shore and the summit: basalt shelves and boulders along the
 // waterline, and the steam plume over the crater. [isl]
 import * as THREE from 'three';
-import { frame, hash, instProp, steam } from './dress_kit.js';
+import { frame, hash, instProp as instKit, steam } from './dress_kit.js';
+let REC = null;   // [isl3] what dressIsland placed (name, [x, y, z, yaw, scale, ...]): dev/island_check.js tests it against the road
+const instProp = (level, A, name, list, o) => { if (REC) REC.push({ name, list }); return instKit(level, A, name, list, o); };
 
 // A slow, billowing steam column from the crater: overlapping puffs (a cauliflower texture drawn once) that rise, swell, drift
 // downwind and thin out. Dense and slightly grey at the vent, white and faint where it spreads. [isl]
@@ -38,14 +40,80 @@ function plume(level, x, y, z) {
 }
 
 
+
+// ---------------------------------------------------------------- [isl3] nothing of a rock stands on the road
+// Every rock instance near the road is tested vertex by vertex against the road surface across the paved width plus a
+// margin: one that would poke through is sunk until it clears (up to a share of its height), and otherwise left out - or,
+// for the lava-flow slabs, cut: the slab is baked into its own mesh with every vertex inside the road corridor pressed
+// down under the road, so the road reads as a cut blasted through the flow (dev/island_check.js tests the result).
+const _vc = new Map(), _sf = {}, _pq2 = {};
+function propVerts(A, name) {
+  if (!_vc.has(name)) _vc.set(name, A.loadPropMeshes(name).then((parts) => {
+    const pts = []; let h = 0;
+    for (const p of parts) { const a = p.geometry.attributes.position, st = Math.max(1, Math.floor(a.count / 1800)); for (let k = 0; k < a.count; k += st) { pts.push(a.getX(k), a.getY(k), a.getZ(k)); h = Math.max(h, a.getY(k)); } }
+    const f = new Float32Array(pts); let r = 0; for (let k = 0; k < f.length; k += 3) r = Math.max(r, Math.hypot(f[k], f[k + 2]));
+    return { p: f, r, h };
+  }).catch(() => null));
+  return _vc.get(name);
+}
+// metres the instance c = [x, y, z, yaw, scale] must sink so that no vertex stands above the road inside rw + margin
+function sinkNeeded(level, V, c, margin = 0.6) {
+  const tr = level.track, road = level.road, sc = c[4] || 1;
+  const q = tr.project(c[0], c[2], -1, _pq2), rw0 = tr.val('rw', q.s); if (q.d > V.r * sc + rw0 + margin + 2) return 0;
+  const co = Math.cos(c[3] || 0), si = Math.sin(c[3] || 0), hint = q.s; let need = 0;
+  for (let k = 0; k < V.p.length; k += 3) {
+    const lx = V.p[k] * sc, lz = V.p[k + 2] * sc, x = c[0] + lx * co + lz * si, z = c[2] - lx * si + lz * co, y = c[1] + V.p[k + 1] * sc;
+    road.surface(x, z, hint, _sf); const i = Math.max(0, Math.min(road.n - 1, Math.round(_sf.s / tr.ds)));
+    if (Math.abs(_sf.t) > road.rw[i] + margin) continue;
+    need = Math.max(need, y - (_sf.y - 0.08));
+  }
+  return need;
+}
+// keep / sink / drop (or hand to `cut`) every instance of a list; returns the instances to place
+async function fitRocks(level, A, name, list, { sinkMax = 0.4, margin = 0.6, cut = null } = {}) {
+  const V = await propVerts(A, name); if (!V) return list;
+  const out = [];
+  for (const c of list) {
+    const need = sinkNeeded(level, V, c, margin);
+    if (need <= 0) { out.push(c); continue; }
+    if (need <= V.h * (c[4] || 1) * sinkMax) { const d = c.slice(); d[1] -= need; out.push(d); continue; }
+    if (cut) cut.push(c);
+  }
+  return out;
+}
+// lava-flow slabs the road is cut through: one mesh each (the far version of the scan), every vertex inside the road
+// corridor pressed 25 cm under the road surface, the ones just outside left standing (the cut face)
+async function cutSlabs(level, A, name, list) {
+  if (!list.length) return 0;
+  const parts = await A.loadPropMeshes(name).catch(() => []); if (!parts.length) return 0;
+  const tr = level.track, road = level.road, T = level.terrain, CUT = (level.def.road.railOffset ?? 1) + 0.9, grp = new THREE.Group(); grp.name = 'isl3:cut-' + name;
+  for (const c of list) {
+    const sc = c[4] || 1, co = Math.cos(c[3] || 0), si = Math.sin(c[3] || 0), hint = tr.project(c[0], c[2], -1, _pq2).s;
+    for (const part of parts) {
+      const g = part.geometry.clone(), a = g.attributes.position, nrm = g.attributes.normal;
+      for (let k = 0; k < a.count; k++) {
+        const lx = a.getX(k) * sc, lz = a.getZ(k) * sc, x = c[0] + lx * co + lz * si, z = c[2] - lx * si + lz * co; let y = c[1] + a.getY(k) * sc;
+        road.surface(x, z, hint, _sf); const i = Math.max(0, Math.min(road.n - 1, Math.round(_sf.s / tr.ds))), at = Math.abs(_sf.t), rw = road.rw[i];
+        if (at <= rw + CUT) { const th = T ? T.height(x, z) : _sf.y, floor = at <= rw || !Number.isFinite(th) ? _sf.y : Math.min(_sf.y, th); y = Math.min(y, floor - 0.22 - Math.max(0, rw + 0.4 - at) * 0.05); }   // the bed of the cut: under the road and its shoulder, out past the guardrail
+        a.setXYZ(k, x, y, z);
+        if (nrm) { const nx = nrm.getX(k), nz = nrm.getZ(k); nrm.setXYZ(k, nx * co + nz * si, nrm.getY(k), -nx * si + nz * co); }
+      }
+      a.needsUpdate = true; g.computeBoundingSphere(); g.computeBoundingBox();
+      const m = new THREE.Mesh(g, part.material); m.castShadow = m.receiveShadow = true; grp.add(m);
+    }
+  }
+  level.root.add(grp); return list.length;
+}
+
 // ---------------------------------------------------------------- [isl2] what stays off the climb, the jetty and the open edge
 // NATURE.island.avoid (dress.js): no trees, bushes or grass on the bare cinder round the climb (behind the road edge), nothing
 // planted on or round the jetty, and no marker posts on the open cliff-top edge.
 const _pq = {};
 export function islandAvoid(level, x, z) {
   const tr = level.track; if (!tr || !tr.tags) return false;
-  const C = level._islAv || (level._islAv = { bridge: tr.tags.filter((g) => g.tag === 'bridge'), rim: tr.tags.filter((g) => g.tag === 'rim') });
+  const C = level._islAv || (level._islAv = { bridge: tr.tags.filter((g) => g.tag === 'bridge'), rim: tr.tags.filter((g) => g.tag === 'rim'), canyon: tr.tags.filter((g) => g.tag === 'canyon') });
   const q = tr.project(x, z, -1, _pq), s = tr.wrap(q.s), rw = tr.val('rw', q.s);
+  if (C.canyon.some((g) => s > g.s0 - 25 && s < g.s1 + 10) && q.d < rw + 70) return true;   // [isl3] the lava canyon is bare rock (dressCanyon plants its own)
   if (C.bridge.some((g) => s > g.s0 - 16 && s < g.s1 + 16) && q.d < rw + 30) return true;
   if (q.t < 0 && C.rim.some((g) => s > g.s0 - 2 && s < g.s1 + 2) && q.d < rw + 8) return true;
   const V = level.terrain && level.terrain.volcano, cl = V && V.climb;
@@ -118,31 +186,41 @@ async function buildJetty(level, A, seaY) {
   const open = (i) => { const q = road.pt(i, 0, 0, {}); return T.height(q.x, q.z) < q.y - 0.8; };
   while (ia > 2 && open(ia - 1)) ia--; while (ib < road.n - 3 && open(ib + 1)) ib++;
   ia = Math.max(1, ia - 2); ib = Math.min(road.n - 2, ib + 2);
-  const WALK = 2.0, GUARD = 0.3, OUT = WALK + GUARD, STEP = 0.12, SLAB = 0.95, CAP = 0.7;
-  const geo = { conc: G(), deck: G(), wood: G(), steel: G() };
+  // [isl3] the deck edge is finished, not a hard box: a rounded curb drops 12 cm from the road to the timber walkway, and the
+  // slab ends in a cast nosing of 25 cm radius that turns down into the fascia (no raised wheel guard to trip on). The same
+  // profile is the car's ground (road.opts.edgeY below): off the walkway the car rolls over the nosing and tips into the sea.
+  const WALK = 2.05, NOSE = 0.25, OUT = WALK + NOSE, STEP = 0.12, SLAB = 0.95, CAP = 0.7;
+  const geo = { conc: G(), wood: G(), steel: G() };
   function G() { return { p: [], n: [], u: [], i: [] }; }
   const q = {};
-  // sweep a cross-section line along samples ia..ib. Points are [side, offset, up]: t = side * (paved half-width + offset)
-  // (side 0: t = offset). uv: (s / us, t / ut), or (s / us, distance along the section / ut)
+  // sweep a polyline cross-section along samples ia..ib. Points are [side, offset, up]: t = side * (paved half-width + offset)
+  // (side 0: t = offset). uv: (s / us, distance along the section / ut). Faces point out of the deck (flip per side).
   const tOf = (c, i) => (c[0] === 0 ? c[1] : c[0] * (tr.ch.rw[i] + c[1]));
-  const sweep = (g, a, b, us, ut, byLen, flip) => {
-    const base = g.p.length / 3;
-    for (let i = ia; i <= ib; i++) { const ta = tOf(a, i), tb = tOf(b, i), segL = Math.hypot(tb - ta, b[2] - a[2]);
-      for (const [k, c, t] of [[0, a, ta], [1, b, tb]]) { road.pt(i, t, 0, q); g.p.push(q.x, tr.py[i] + c[2], q.z); g.n.push(0, 1, 0); g.u.push(i * ds / us, byLen ? k * segL / ut : t / ut); } }
-    for (let i = 0; i < ib - ia; i++) { const v = base + i * 2; if (flip) g.i.push(v, v + 1, v + 2, v + 1, v + 3, v + 2); else g.i.push(v, v + 2, v + 1, v + 1, v + 2, v + 3); }
+  const sweepPoly = (g, pts, us, ut, flip) => {
+    const m = pts.length, base = g.p.length / 3;
+    for (let i = ia; i <= ib; i++) { let acc = 0;
+      for (let k = 0; k < m; k++) { const c = pts[k], t = tOf(c, i); if (k) { const b = pts[k - 1]; acc += Math.hypot(c[1] - b[1], c[2] - b[2]); }
+        road.pt(i, t, 0, q); g.p.push(q.x, tr.py[i] + c[2], q.z); g.n.push(0, 1, 0); g.u.push(i * ds / us, acc / ut); } }
+    for (let i = 0; i < ib - ia; i++) for (let k = 0; k < m - 1; k++) { const v = base + i * m + k, w = v + m; if (flip) g.i.push(v, v + 1, w, v + 1, w + 1, w); else g.i.push(v, w, v + 1, v + 1, w, w + 1); }
   };
-  // winding: forward x (b - a) is the face normal unflipped; every face below points out of the deck
-  sweep(geo.deck, [-1, 0.02, 0.012], [1, 0.02, 0.012], 3.2, 3.2, false, true);
+  const arc = (sd, cx, cy, r, a0, a1, n) => Array.from({ length: n + 1 }, (_, k) => { const a = a0 + (a1 - a0) * k / n; return [sd, cx + r * Math.sin(a), cy + r * Math.cos(a)]; });
   for (const sd of [-1, 1]) {
     const f = sd > 0;
-    sweep(geo.conc, [sd, 0, 0.012], [sd, 0, -STEP], 2.4, 2.4, true, f);           // curb face
-    sweep(geo.wood, [sd, 0, -STEP], [sd, WALK, -STEP], 2.0, 2.0, false, f);       // walkway planks (boards across)
-    sweep(geo.wood, [sd, WALK, -STEP], [sd, WALK, 0.14], 2.0, 0.6, true, f);      // wheel guard, inner face
-    sweep(geo.wood, [sd, WALK, 0.14], [sd, OUT, 0.14], 2.0, 0.6, false, f);       // its top
-    sweep(geo.wood, [sd, OUT, 0.14], [sd, OUT, -0.25], 2.0, 0.6, true, f);        // its outer face
-    sweep(geo.conc, [sd, OUT, -0.25], [sd, OUT, -SLAB], 2.4, 2.4, true, f);       // fascia
+    sweepPoly(geo.conc, [[sd, 0, 0.004], ...arc(sd, 0.0, -0.04, 0.044, 0.2, Math.PI / 2, 3).slice(1), [sd, 0.06, -0.1], [sd, 0.1, -STEP], [sd, 0.16, -STEP]], 2.4, 2.4, f);   // rounded curb
+    sweepPoly(geo.wood, [[sd, 0.16, -STEP], [sd, WALK - 0.04, -STEP]], 2.0, 2.0, f);                                         // walkway planks
+    sweepPoly(geo.conc, [[sd, WALK - 0.04, -STEP], ...arc(sd, WALK, -STEP - NOSE, NOSE, 0, Math.PI / 2, 7), [sd, OUT, -SLAB + 0.06], [sd, OUT - 0.06, -SLAB]], 2.4, 2.4, f);   // nosing, fascia, chamfer
   }
-  sweep(geo.conc, [-1, OUT, -SLAB], [1, OUT, -SLAB], 2.4, 2.4, false, false);   // soffit
+  sweepPoly(geo.conc, [[-1, OUT - 0.06, -SLAB], [1, OUT - 0.06, -SLAB]], 2.4, 2.4, false);   // soffit
+  // the car's ground over the deck edge: the same profile, then straight down to the sea
+  const sA = ia * ds, sB = ib * ds;
+  road.opts.edgeY = (s, d, yRoad, trk, Tr, x, z) => {
+    if (s < sA || s > sB) return null;
+    const yT = Tr ? Tr.height(x, z) : -1e9; if (yT > yRoad - 0.6) return null;   // land under the abutments: the road's own shoulder
+    if (d <= 0.16) return yRoad - STEP * (0.5 - 0.5 * Math.cos(Math.PI * d / 0.16));
+    if (d <= WALK) return yRoad - STEP;
+    if (d <= OUT) { const u = d - WALK; return yRoad - STEP - (NOSE - Math.sqrt(Math.max(0, NOSE * NOSE - u * u))); }
+    return Math.max(yT, yRoad - STEP - NOSE - (d - OUT) * 12);
+  };
   // steel finger joints across the deck over every second bent; bolt heads along the wheel guards
   const BENT = 9, boxes = { cap: [], girder: [], steel: [] }, piles = [], foam = [], ladders = [];
   const yAt = (i) => tr.py[i];
@@ -161,8 +239,7 @@ async function buildJetty(level, A, seaY) {
   }
   // longitudinal girders between the caps (three lines)
   for (let i = ia; i < ib; i += 2) { const h = tr.head[i], y = yAt(i), rw = tr.ch.rw[i]; for (const t of [-(rw + 1.3), 0, rw + 1.3]) { const p = road.pt(i, t, 0, {}); boxes.girder.push([p.x, y - SLAB - 0.35, p.z, 0.55, 0.7, ds * 2 + 0.05, h, 0xffffff]); } }
-  // bolts on top of the wheel guards, steel ladders down the fascia
-  for (let i = ia + 1; i < ib; i++) for (const sd of [-1, 1]) { const rw = tr.ch.rw[i], p = road.pt(i, sd * (rw + WALK + GUARD / 2), 0, {}); boxes.steel.push([p.x, yAt(i) + 0.15, p.z, 0.07, 0.025, 0.07, tr.head[i], 0x3a3c3e]); }
+  // steel ladders down the fascia
   for (const [frac, sd] of [[0.18, -1], [0.42, 1], [0.6, -1], [0.85, 1]]) {
     const i = Math.round(ia + (ib - ia) * frac), h = tr.head[i], y = yAt(i), top = y + 0.9, bot = seaY - 1.2, rw = tr.ch.rw[i];
     for (const w of [-0.24, 0.24]) { const p = road.pt(i, sd * (rw + OUT + 0.08), 0, {}); ladders.push([p.x + Math.sin(h) * w, (top + bot) / 2, p.z + Math.cos(h) * w, 0.05, top - bot, 0.05, h, 0x6c7176]); }
@@ -170,14 +247,13 @@ async function buildJetty(level, A, seaY) {
   }
   // materials
   const tex = async (name, o) => { try { return await A.texMaterial(name, { repeat: 1, ...o }); } catch (e) { return new THREE.MeshStandardMaterial({ color: 0x8a8884, roughness: 0.85 }); } };
-  const [mConc, mDeck, mWood] = await Promise.all([tex('pier_conc', { color: new THREE.Color(0.95, 0.98, 1.02) }), tex('pier_conc', { color: new THREE.Color(0.74, 0.78, 0.84) }), tex('pier_plank', { color: new THREE.Color(1.05, 1.0, 0.95), normalScale: 1.2 })]);
+  const [mConc, mWood] = await Promise.all([tex('pier_conc', { color: new THREE.Color(0.95, 0.98, 1.02) }), tex('pier_plank', { color: new THREE.Color(1.05, 1.0, 0.95), normalScale: 1.2 })]);
   wetConcrete(mConc, seaY);
-  mDeck.polygonOffset = true; mDeck.polygonOffsetFactor = -1; mDeck.polygonOffsetUnits = -2;
   mConc.side = mWood.side = THREE.DoubleSide;
   const mSteel = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.55, metalness: 0.6 });
   const mPile = wetConcrete(new THREE.MeshStandardMaterial({ color: 0x8d8a83, roughness: 0.9, metalness: 0 }), seaY);
   const root = new THREE.Group(); root.name = 'isl2:jetty';
-  for (const [k, m] of [['conc', mConc], ['deck', mDeck], ['wood', mWood]]) {
+  for (const [k, m] of [['conc', mConc], ['wood', mWood]]) {
     const g = geo[k]; if (!g.i.length) continue; const bg = new THREE.BufferGeometry();
     bg.setAttribute('position', new THREE.Float32BufferAttribute(g.p, 3)); bg.setAttribute('normal', new THREE.Float32BufferAttribute(g.n, 3)); bg.setAttribute('uv', new THREE.Float32BufferAttribute(g.u, 2));
     bg.setIndex(g.i); bg.computeVertexNormals(); bg.setAttribute('uv1', bg.attributes.uv);
@@ -202,11 +278,11 @@ async function buildJetty(level, A, seaY) {
   for (const i of [ia, ib]) for (let k = 0; k < 16; k++) {
     const rw = tr.ch.rw[i], t = (hash(i + k * 3.1) - 0.5) * 2 * (rw + 9), p = road.pt(Math.min(road.n - 1, Math.max(0, i + Math.round((hash(i * 7 + k) - 0.5) * 8))), t, 0, {});
     if (Math.abs(t) < rw + OUT + 0.6) continue;
-    rocks.push([p.x, Math.min(T.height(p.x, p.z), seaY) - 0.3, p.z, hash(k * 5.3 + i) * 6.28, 0.8 + hash(k + i) * 1.4, null, i * ds, k % 3]);
+    rocks.push([p.x, Math.min(T.height(p.x, p.z), seaY) - 0.3, p.z, hash(k * 5.3 + i) * 6.28, 0.8 + hash(k + i) * 1.4, null, i * ds, k % 3]);   // [isl3] riprap, not 60 m shore shelves
   }
   const nb = await instProp(level, A, 'st_dockbollard', bol, { cast: true });
   const byK = [[], [], []]; for (const r of rocks) byK[r[7]].push(r);
-  for (let k = 0; k < 3; k++) await instProp(level, A, ['basalt_shore', 'basalt_a', 'basalt_c'][k], byK[k], {});
+  for (let k = 0; k < 3; k++) { const nm = ['lava_aa', 'basalt_a', 'basalt_c'][k]; await instProp(level, A, nm, await fitRocks(level, A, nm, byK[k], { margin: OUT + 0.4 }), {}); }
   // abutments: a concrete wall where the deck leaves the land at each end, down to the sea bed
   const abut = [];
   for (const i of [ia, ib]) { const rw = tr.ch.rw[i], c = road.pt(i, 0, 0, {}), bed = Math.min(T.height(c.x, c.z), seaY - 1), top = tr.py[i] - SLAB; if (top - bed > 0.4) abut.push([c.x, (top + bed) / 2, c.z, 2 * (rw + OUT), top - bed, 1.6, tr.head[i], 0xffffff]); }
@@ -214,7 +290,167 @@ async function buildJetty(level, A, seaY) {
   return { from: Math.round(ia * ds - road.sStart), to: Math.round(ib * ds - road.sStart), deckY: +tr.py[Math.round((ia + ib) / 2)].toFixed(2), piles: piles.length, foam: foam.length, bollards: nb };
 }
 
+
+
+// ---------------------------------------------------------------- [isl3] the climb is an engineered road
+// A cast concrete V-gutter runs along the uphill side of the climb wherever the road is benched into the slope (the cut
+// bank higher than the road), with a raised lip the guardrail posts stand on; the cut banks above it are shotcreted
+// (terrain.js). Drawn only: the car's ground there is the road's own shoulder.
+async function climbGutters(level, A) {
+  const tr = level.track, road = level.road, T = level.terrain, V = T && T.volcano && T.volcano.climb; if (!V || !road) return 0;
+  const ds = tr.ds, i0 = road.loop ? road.ia : 0, i1 = road.loop ? road.ib : road.n - 1, q = {};
+  const PROF = [[0.07, -0.01], [0.14, -0.05], [0.36, -0.2], [0.5, -0.22], [0.78, -0.04], [0.86, 0.06], [1.08, 0.06], [1.14, -0.35]];
+  const g = { p: [], u: [], i: [] }; let runs = 0;
+  for (const sd of [-1, 1]) {
+    let run = [];
+    const flush = () => {
+      if (run.length > 6) {
+        const m = PROF.length, base = g.p.length / 3;
+        for (const i of run) { let acc = 0; PROF.forEach((c, k) => { if (k) acc += Math.hypot(c[0] - PROF[k - 1][0], c[1] - PROF[k - 1][1]); road.pt(i, sd * (road.rw[i] + c[0]), 0, q); g.p.push(q.x, tr.py[i] + road.lift[i] - sd * (road.rw[i] + c[0]) * Math.tan(road.bank[i]) + c[1], q.z); g.u.push(i * ds / 2.4, acc / 2.4); }); }
+        for (let a = 0; a < run.length - 1; a++) for (let k = 0; k < m - 1; k++) { const v = base + a * m + k, w = v + m; if (sd > 0) g.i.push(v, v + 1, w, v + 1, w + 1, w); else g.i.push(v, w, v + 1, v + 1, w, w + 1); }
+        runs++;
+      }
+      run = [];
+    };
+    for (let i = i0; i <= i1; i++) {
+      const s = i * ds, y = tr.py[i]; road.pt(i, sd * (road.rw[i] + 3.5), 0, q);
+      const onClimb = y > V.y + 2 && (tr.px[i] - V.x) ** 2 + (tr.pz[i] - V.z) ** 2 < V.r * V.r && !(sd < 0 && tr.val('dropL', s) > 1) && !(sd > 0 && tr.val('dropR', s) > 1);
+      const o = {}; road.pt(i, -sd * (road.rw[i] + 6), 0, o); road.pt(i, sd * (road.rw[i] + 6), 0, q);
+      const up = T.height(q.x, q.z) > T.height(o.x, o.z) + 0.3; road.pt(i, sd * (road.rw[i] + 2.2), 0, q);   // the uphill side, where the run-off goes
+      if (onClimb && up && T.height(q.x, q.z) > y - 0.5 && !(road.railOpen && road.railOpen[sd < 0 ? 0 : 1][i])) run.push(i); else flush();
+    }
+    flush();
+  }
+  if (!g.i.length) return 0;
+  const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.Float32BufferAttribute(g.p, 3)); bg.setAttribute('uv', new THREE.Float32BufferAttribute(g.u, 2)); bg.setIndex(g.i); bg.computeVertexNormals(); bg.setAttribute('uv1', bg.attributes.uv);
+  let mat; try { mat = await A.texMaterial('concrete', { repeat: 1, color: new THREE.Color(0.78, 0.76, 0.72) }); } catch (e) { mat = new THREE.MeshStandardMaterial({ color: 0x8a8782, roughness: 0.9 }); }
+  mat.polygonOffset = true; mat.polygonOffsetFactor = -1; mat.polygonOffsetUnits = -1;
+  const me = new THREE.Mesh(bg, mat); me.receiveShadow = true; me.castShadow = false; me.name = 'isl3:gutters'; level.root.add(me);
+  return runs;
+}
+
+// ---------------------------------------------------------------- [isl3] the Lava Canyon
+// The road cut through a young aa flow (track tag 'canyon'; the terrain's w / rim / run channels raise the cut faces and
+// the ground shader paints the flow, terrain.js uGH). Here: aa rubble fallen along the foot of both faces (kept clear of
+// the road edge by fitRocks), slabs of the scanned flow on the rims, scan rock faces standing against the cut, sword
+// ferns (the first plants on new lava) in the cracks, and a couple of vents steaming at the foot.
+async function dressCanyon(level, A, P, ground) {
+  const tr = level.track, cg = (tr.tags || []).filter((g) => g.tag === 'canyon'); if (!cg.length) return null;
+  const s0 = Math.min(...cg.map((g) => g.s0)) - 6, s1 = Math.max(...cg.map((g) => g.s1)) + 6;
+  const rub = [[], []], faces = [], faces2 = [], top = [], slabs = [], ferns = [[], []], vents = [];
+  for (let s = s0, n = 0; s < s1; s += 2.0, n++) for (const side of [-1, 1]) {
+    const w = tr.val('w', s), h = tr.heading(s), yR = tr.y(s);
+    if (hash(n * 3.1 + side) < 0.62) {                                             // rubble at the foot of the face
+      const t = side * (w - 0.3 + hash(n * 5.7 + side) * 1.8), p = P(s + hash(n + side) * 2, t), y = ground(p.x, p.z, p.y), sc = 0.35 + Math.pow(hash(n * 7.3 + side), 1.8) * 1.0;
+      rub[hash(n * 2.9 + side) < 0.22 ? 0 : 1].push([p.x, y - 0.3 * sc, p.z, hash(n * 9.1 + side) * 6.28, sc, null, s]);
+    }
+    if (n % 2 === 0) {                                                              // the cut face itself: big scanned blocks set along the foot of the terrain
+      const t = side * (w + 2.0 + hash(n * 4.4 + side) * 0.8), p = P(s + hash(n * 2.7 + side), t);   // wall, long side along the road, so the face reads as jointed rock
+      const big = hash(n * 3.9 + side) < 0.6, yaw = h - Math.PI / 2 + (hash(n * 5.1 + side) < 0.5 ? Math.PI : 0) + (hash(n * 8.8 + side) - 0.5) * 0.7;
+      (big ? faces : faces2).push([p.x, yR - 0.6 + hash(n * 1.1 + side) * 0.9, p.z, yaw, big ? 2.2 + hash(n * 6.6 + side) * 0.8 : 2.4 + hash(n * 6.6 + side) * 0.9, null, s]);
+    }
+    if (hash(n * 9.3 + side) < 0.5) {                                              // aa clinker strewn over the flow on top of the cut
+      const t = side * (w + 4 + Math.pow(hash(n * 2.3 + side), 1.3) * 34), p = P(s + hash(n * 7.1 + side) * 2, t), y = ground(p.x, p.z, p.y);
+      if (y > yR + 3) top.push([p.x, y - 0.35, p.z, hash(n * 3.7 + side) * 6.28, 0.45 + Math.pow(hash(n * 4.9 + side), 2) * 1.1, null, s]);
+    }
+    if (hash(n * 6.1 + side) < 0.22) {                                             // ferns in the cracks, low on the faces and at the foot
+      const t = side * (w + 0.6 + hash(n * 3.3 + side) * 4), p = P(s + hash(n * 1.3) * 2, t), y = ground(p.x, p.z, p.y);
+      if (y < yR + 6) ferns[hash(n * 1.9 + side) < 0.5 ? 0 : 1].push([p.x, y - 0.05, p.z, hash(n * 4.9 + side) * 6.28, 1.6 + hash(n * 2.2 + side) * 1.8, null, s]);
+    }
+  }
+  for (const f of [0.22, 0.58, 0.83]) { const s = s0 + (s1 - s0) * f, side = f < 0.5 ? 1 : -1, p = P(s, side * (tr.val('w', s) + 1.2)); vents.push([p.x, ground(p.x, p.z, p.y) + 0.2, p.z, 1.6, 9]); }
+  steam(level, vents, { per: 4, speed: 0.1, alpha: 0.26, drift: 0.8 });
+  const cut = [];
+  const nR = (await instProp(level, A, 'lava_aa', await fitRocks(level, A, 'lava_aa', rub[0], { margin: 1.1, sinkMax: 0.5 }), { chunk: 200, far: 420, lodDist: 70 }))
+    + (await instProp(level, A, 'basalt_a', await fitRocks(level, A, 'basalt_a', rub[1], { margin: 1.1, sinkMax: 0.5 }), { chunk: 200, far: 420 }));
+  const nF = (await instProp(level, A, 'basalt_b', await fitRocks(level, A, 'basalt_b', faces, { margin: 1.1, sinkMax: 0.6 }), { chunk: 200, far: 650 }))
+    + (await instProp(level, A, 'basalt_c', await fitRocks(level, A, 'basalt_c', faces2, { margin: 1.1, sinkMax: 0.6 }), { chunk: 200, far: 650 }));
+  const nS = await instProp(level, A, 'basalt_a', top, { chunk: 220, far: 380 });   // the light scan (900 triangles): hundreds of them on the rims
+  const nCut = await cutSlabs(level, A, 'lavaflow_lod', cut);
+  const nFe = (await instProp(level, A, 'fern', ferns[0], { chunk: 150, far: 220, cast: false })) + (await instProp(level, A, 'fern_b', ferns[1], { chunk: 150, far: 220, cast: false }));
+  return { from: Math.round(s0 - level.road.sLine), to: Math.round(s1 - level.road.sLine), rubble: nR, faces: nF, clinker: nS, cut: nCut, ferns: nFe, vents: vents.length };
+}
+
+// ---------------------------------------------------------------- [isl3] the islands on the horizon
+// Real low-poly silhouettes, not cards: each is a radial mesh (a volcanic cone, a long eroded ridge or a low atoll with a
+// knoll) 4-9 km out, coloured by height and slope - a pale sand rim at the waterline, jungle green on the lower slopes,
+// grey-brown rock on the steep and high ground - so the map's own aerial haze and fog fade them into the horizon.
+function distantIslands(level, seaY) {
+  const V = level.terrain && level.terrain.volcano, cx = V ? V.x : 0, cz = V ? V.z : 0;
+  const KINDS = [
+    { az: 0.35, d: 4600, R: 1500, H: 620, kind: 'cone' }, { az: 1.55, d: 6200, R: 2600, H: 380, kind: 'ridge', stretch: 2.6, yaw: 0.6 },
+    { az: 2.6, d: 4300, R: 650, H: 70, kind: 'atoll' }, { az: 3.6, d: 5800, R: 1900, H: 820, kind: 'cone' },
+    { az: 4.7, d: 5600, R: 1200, H: 260, kind: 'ridge', stretch: 2.0, yaw: -0.4 }, { az: 5.6, d: 7000, R: 2300, H: 520, kind: 'ridge', stretch: 1.6, yaw: 1.2 },
+  ];
+  const nz = (x, z, f, sd) => { let a = 0, amp = 1, w = 0; for (let o = 0; o < 4; o++) { a += amp * (Math.sin(x * f * 1.7 + sd + Math.sin(z * f * 1.3 + o)) * Math.cos(z * f * 1.9 - sd * 0.7 + Math.cos(x * f * 1.1)) ); w += amp; amp *= 0.5; f *= 2.03; } return a / w; };
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, flatShading: false, envMapIntensity: 0.2 });
+  const grp = new THREE.Group(); grp.name = 'isl3:far-islands';
+  const C = new THREE.Color(), SAND = new THREE.Color(0.62, 0.57, 0.47), JUNGLE = new THREE.Color(0.11, 0.2, 0.08), SCRUB = new THREE.Color(0.24, 0.27, 0.15), ROCK = new THREE.Color(0.26, 0.23, 0.21);
+  KINDS.forEach((I, k) => {
+    const RING = 34, SEG = 72, pos = [], col = [], idx = [];
+    for (let r = 0; r <= RING; r++) for (let a = 0; a < SEG; a++) {
+      const u = r / RING, ang = a / SEG * Math.PI * 2, lx = Math.cos(ang) * u, lz = Math.sin(ang) * u;
+      const coast = 1 + 0.22 * nz(Math.cos(ang) * 3, Math.sin(ang) * 3, 1.3, k * 3.1);   // a ragged shoreline
+      let x = lx * I.R * coast, z = lz * I.R * coast;
+      if (I.stretch) x *= I.stretch;
+      let h;
+      if (I.kind === 'cone') h = Math.pow(Math.max(0, 1 - u), 1.6) * (1 + 0.25 * nz(x * 0.001, z * 0.001, 2.1, k)) - (u < 0.08 ? (0.08 - u) * 2.5 : 0);   // a summit crater
+      else if (I.kind === 'ridge') h = Math.pow(Math.max(0, 1 - u), 1.1) * (0.75 + 0.45 * nz(x * 0.0008, z * 0.0008, 2.4, k * 2.3)) * (1 - 0.35 * Math.abs(Math.sin(ang * 3 + k)));
+      else h = (u < 0.9 ? 0.18 : 0.18 * (1 - u) / 0.1) + Math.max(0, 0.35 - u) * 2.4;   // a low flat island with one knoll
+      h = Math.max(h, 0) * I.H + (u > 0.97 ? -12 * (u - 0.97) / 0.03 : 0);              // the rim dips under the sea
+      const yaw = I.yaw || 0, wx = x * Math.cos(yaw) - z * Math.sin(yaw), wz = x * Math.sin(yaw) + z * Math.cos(yaw);
+      pos.push(wx, seaY - 1 + h, wz);
+      const hh = h / I.H, sl = Math.min(1, (I.H / I.R) * 1.4 * (1 - u + 0.2));
+      if (h < 14) C.copy(SAND); else C.copy(JUNGLE).lerp(SCRUB, Math.min(1, hh * 1.2 + 0.2 * nz(x * 0.003, z * 0.003, 1, k))).lerp(ROCK, Math.min(1, Math.max(0, hh - 0.55) * 2 + sl * 0.3));
+      col.push(C.r, C.g, C.b);
+    }
+    for (let r = 0; r < RING; r++) for (let a = 0; a < SEG; a++) { const i0 = r * SEG + a, i1 = r * SEG + (a + 1) % SEG, j0 = i0 + SEG, j1 = i1 + SEG; idx.push(i0, j0, i1, i1, j0, j1); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
+    const m = new THREE.Mesh(g, mat); m.position.set(cx + Math.cos(I.az) * I.d, 0, cz + Math.sin(I.az) * I.d); m.castShadow = false; m.receiveShadow = false; m.name = 'isl3:far-' + I.kind;
+    grp.add(m);
+  });
+  level.root.add(grp); level.farPlane = Math.max(level.farPlane || 0, 12000);
+  return KINDS.length;
+}
+
+// ---------------------------------------------------------------- [isl3] boats on the sea
+// A wooden fishing trawler working off the north shore and a motor yacht at anchor off the jetty (the user's Southline
+// library models), each riding the swell: a slow heave, pitch and roll from three out-of-phase waves.
+let GLASS = null;
+async function boats(level, A, seaY) {
+  const tr = level.track, T = level.terrain; if (!T) return 0;
+  const want = [{ name: 'boat_trawler', at: 0.93, off: 420, scale: 1.0, draft: 2.2 }, { name: 'boat_yacht', at: 0.17, off: 640, scale: 0.62, draft: 3.0 }, { name: 'boat_trawler', at: 0.36, off: 900, scale: 0.92, draft: 2.2 }];
+  const live = [];
+  for (const [k, b] of want.entries()) {
+    const p = await A.loadProp(b.name).catch(() => null); if (!p) continue;
+    // a spot out to sea (the sea is on the left of the lap) with deep water under the whole hull
+    let spot = null; const L = tr.s1 - tr.s0;
+    for (let j = 0; j < 30 && !spot; j++) {
+      const s = tr.s0 + L * ((b.at + j * 0.013) % 1), h = tr.heading(s), d = b.off + j * 25, x = tr.x(s) + Math.cos(h) * d, z = tr.z(s) - Math.sin(h) * d;
+      if (tr.project(x, z, -1, _pq2).d < b.off * 0.8) continue;
+      let deep = true; for (let a = 0; a < 8 && deep; a++) { const r = 14 * b.scale; if (T.height(x + Math.cos(a) * r, z + Math.sin(a) * r) > seaY - 3) deep = false; }
+      if (deep) spot = { x, z, yaw: h + (k === 1 ? 0.9 : -0.4) };
+    }
+    if (!spot) continue;
+    const m = p.scene.clone(); m.scale.setScalar(b.scale);
+    m.traverse((o) => { if (!o.isMesh) return; o.castShadow = true; o.receiveShadow = true;
+      if (/glass/i.test(o.material.name || '')) o.material = GLASS || (GLASS = new THREE.MeshStandardMaterial({ name: 'isl3:boatglass', color: 0x1c2228, roughness: 0.08, metalness: 0.2, envMapIntensity: 1.2 })); });   // cabin windows: dark glass reflecting the sky
+    m.position.set(spot.x, seaY - b.draft * b.scale, spot.z); m.rotation.y = spot.yaw; m.name = 'isl3:' + b.name; level.root.add(m);
+    live.push({ m, y0: m.position.y, yaw: spot.yaw, ph: k * 2.1 + 0.4, sc: b.scale });
+  }
+  level.updaters.push((dt, t) => {
+    t = t || 0;
+    for (const b of live) {
+      const a = t + b.ph, amp = 1 / Math.sqrt(b.sc);
+      b.m.position.y = b.y0 + (0.16 * Math.sin(a * 0.62) + 0.07 * Math.sin(a * 1.31 + 1.7)) * amp;
+      b.m.rotation.set(0.022 * Math.sin(a * 0.55 + 0.6) * amp, b.yaw + 0.01 * Math.sin(a * 0.13), 0.035 * Math.sin(a * 0.71 + 2.2) * amp + 0.012 * Math.sin(a * 1.7));
+    }
+  });
+  return live.length;
+}
+
 export async function dressIsland(level, A) {
+  REC = level.islandProps = [];   // [isl3] every placed prop list, for dev/island_check.js
   const { tr, P, E, other, ground } = frame(level), a = tr.s0, b = tr.s1, sea = -1;   // the sea is on the left of a clockwise lap
   const seaY = level.def.biome.sea ? level.def.biome.sea.level : 0.9;
   const Vc = level.terrain && level.terrain.volcano && level.terrain.volcano.climb;
@@ -247,10 +483,20 @@ export async function dressIsland(level, A) {
     if (hash(n * 8.3) < 0.55) flows.push([p.x, y - 1.05, p.z, hash(n * 5.1) * 6.28, 0.7 + hash(n * 6.1) * 0.6, null, s]);
     else boulders.push([p.x, y - 0.4, p.z, hash(n * 9.7) * 6.28, 0.6 + hash(n * 4.4) * 1.4, null, s, 0]);
   }
-  const n1 = await instProp(level, A, 'basalt_shore', shelves, { chunk: 300, far: 900 });
-  const n3 = await instProp(level, A, 'lavaflow', flows, { chunk: 300, far: 700 });
+  // [isl3] the Lava Field esses run through the flow: slabs laid right up to the road on the land side are cut back to a
+  // clean face beyond the guardrail (cutSlabs), the flow carrying on behind it
+  const roadCut = [];
+  for (let rel = 330, n = 0; rel < 760; rel += 13 + hash(n * 1.7) * 9, n++) {
+    const s = level.road.sLine + rel, t = -sea * (E(s) + 1.2 + hash(n * 3.3) * 4), p = P(s, t); if (other(p.x, p.z, t, 6) || islandAvoid(level, p.x, p.z)) continue;
+    roadCut.push([p.x, ground(p.x, p.z, p.y) - 0.55 - hash(n * 4.1) * 0.3, p.z, hash(n * 5.9) * 6.28, 0.7 + hash(n * 6.3) * 0.45, null, s]);
+  }
+  const nRoadCut = await cutSlabs(level, A, 'lavaflow_lod', roadCut);
+  const n1 = await instProp(level, A, 'basalt_shore', await fitRocks(level, A, 'basalt_shore', shelves, { sinkMax: 1 }), { chunk: 300, far: 900 });
+  const cuts = [];
+  const n3 = await instProp(level, A, 'lavaflow', await fitRocks(level, A, 'lavaflow', flows, { sinkMax: 0.3, cut: cuts }), { chunk: 300, far: 700, lod: 'lavaflow_lod', lodDist: 140 });
+  const nCut = await cutSlabs(level, A, 'lavaflow_lod', cuts);
   const byKind = [[], [], []]; for (const r of boulders) byKind[r[7]].push(r);
-  let n2 = 0; for (let k = 0; k < 3; k++) n2 += await instProp(level, A, ['lavarock', 'basalt_a', 'basalt_c'][k], byKind[k], { chunk: 260, far: 520 });
+  let n2 = 0; for (let k = 0; k < 3; k++) { const nm = ['lava_aa', 'basalt_a', 'basalt_c'][k]; n2 += await instProp(level, A, nm, await fitRocks(level, A, nm, byKind[k]), { chunk: 260, far: 520, lodDist: k ? undefined : 90 }); }
   // [assets] fan palms (California / Mexican, the user's HD palms) planted along the road on the land side, as round a Hawaiian
   // town or resort drive: pairs and short rows every ~130 m. Coconut palms stay on the beaches (the nature planting).
   const fans = [[], [], []], FAN = ['palm_mex_tall', 'palm_cal', 'palm_mex'];
@@ -295,9 +541,12 @@ export async function dressIsland(level, A) {
     if (other(p.x, p.z, t, 4)) continue; vents.push([p.x, ground(p.x, p.z, p.y) + 0.3, p.z, 3.2 + hash(k) * 2.5, 14 + hash(k * 7) * 10]);
   }
   steam(level, vents, { per: 4, speed: 0.12, alpha: 0.32, drift: 0.6 });
-  const nC = (await instProp(level, A, 'basalt_a', cl[0], { chunk: 200, far: 600 })) + (await instProp(level, A, 'basalt_c', cl[1], { chunk: 200, far: 600 }));   // the light scans (900 triangles), not the 6k lava block
+  const nC = (await instProp(level, A, 'basalt_a', await fitRocks(level, A, 'basalt_a', cl[0]), { chunk: 200, far: 600 })) + (await instProp(level, A, 'basalt_c', await fitRocks(level, A, 'basalt_c', cl[1]), { chunk: 200, far: 600 }));   // the light scans (900 triangles), not the 6k lava block
+  let canyon = null; try { canyon = await dressCanyon(level, A, P, ground); } catch (e) { console.warn('[isl3] canyon', e); }
+  let gutters = 0; try { gutters = await climbGutters(level, A); } catch (e) { console.warn('[isl3] gutters', e); }
+  let farIslands = 0, nBoats = 0; try { farIslands = distantIslands(level, seaY); nBoats = await boats(level, A, seaY); } catch (e) { console.warn('[isl3] sea', e); }
   // steam from the crater: a broad slow column leaning downwind, a thinner wisp from the breach
   const V = level.terrain && level.terrain.volcano; let top = 0;
   if (V) { top = V.top; const c = V.crater || V; plume(level, c.x, level.terrain.height(c.x, c.z), c.z); }
-  level.islandStats = { flowers: nFl, fanPalms: nF, shelves: n1, boulders: n2, flows: n3, summit: Math.round(top - tr.py[Math.round(a / tr.ds)]), jetty, climbRocks: nC, vents: vents.length };
+  level.islandStats = { canyon, gutters, farIslands, boats: nBoats, flowers: nFl, fanPalms: nF, shelves: n1, boulders: n2, flows: n3, cutSlabs: nCut + nRoadCut, summit: Math.round(top - tr.py[Math.round(a / tr.ds)]), jetty, climbRocks: nC, vents: vents.length };
 }

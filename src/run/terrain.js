@@ -645,6 +645,11 @@ export class Terrain {
       { let ym = 0, k = 0; for (let i = iA; i < iB; i++) { ym += tr.py[i]; k++; } ym /= k; let qx = 0, qz = 0, qn = 0; const hi = [];   // [isl2] the climb: the stretch of lap well above the coast road
         for (let i = iA; i < iB; i += 2) if (tr.py[i] > ym + 7) { qx += tr.px[i]; qz += tr.pz[i]; qn++; hi.push(i); }
         if (qn) { qx /= qn; qz /= qn; let r = 0; for (const i of hi) r = Math.max(r, Math.hypot(tr.px[i] - qx, tr.pz[i] - qz)); this.volcano.climb = { x: qx, z: qz, r: r + 40, y: ym + 5 }; } }
+      { const cg = (tr.tags || []).filter((g) => g.tag === 'canyon');   // [isl3] the lava flow round the canyon road cut: a capsule over its first and last sample
+        if (cg.length) { const i0 = Math.round(Math.min(...cg.map((g) => g.s0)) / tr.ds), i1 = Math.round(Math.max(...cg.map((g) => g.s1)) / tr.ds), a = [tr.px[i0], tr.pz[i0]], b = [tr.px[i1], tr.pz[i1]];
+          const ux = b[0] - a[0], uz = b[1] - a[1], L2 = ux * ux + uz * uz || 1; let r = 0;
+          for (let i = i0; i <= i1; i++) { const f = Math.max(0, Math.min(1, ((tr.px[i] - a[0]) * ux + (tr.pz[i] - a[1]) * uz) / L2)); r = Math.max(r, Math.hypot(tr.px[i] - a[0] - ux * f, tr.pz[i] - a[1] - uz * f)); }
+          this.volcano.lava = { a, b, r: r + 75 }; } }
       const D = V.demData;
       if (D && D.h && D.n) {
         const f = new Float32Array(D.n * D.n); for (let i = 0; i < f.length; i++) f[i] = D.h[i] / 65535;
@@ -993,7 +998,9 @@ export class Terrain {
       if (G.dust) U.uGDu = { value: new THREE.Vector4(G.dust.amount ?? 0.6, G.dust.alt ?? 0, G.dust.soft ?? 40, G.dust.sparkle ?? 1) };   // [atmo] a dusting of fresh snow (TG_DUST)
       if (G.beach) Object.assign(U, { uGE: { value: new THREE.Vector4(B.sea ? B.sea.level : 0, G.beach.h ?? 3, G.beach.ash ? G.beach.ash[0] : 1e6, G.beach.ash ? G.beach.ash[1] : 30) },
         uGF: { value: new THREE.Vector4(G.beach.black ?? 0, G.beach.wet ?? 0.9, this.volcano ? this.volcano.x : 0, this.volcano ? this.volcano.z : 0) },   // [isl]
-        uGG: { value: this.volcano && this.volcano.climb ? new THREE.Vector4(this.volcano.climb.x, this.volcano.climb.z, this.volcano.climb.r, this.volcano.climb.y) : new THREE.Vector4(0, 0, 1, 1e6) } });   // [isl2]
+        uGG: { value: this.volcano && this.volcano.climb ? new THREE.Vector4(this.volcano.climb.x, this.volcano.climb.z, this.volcano.climb.r, this.volcano.climb.y) : new THREE.Vector4(0, 0, 1, 1e6) },   // [isl2]
+        uGH: { value: this.volcano && this.volcano.lava ? new THREE.Vector4(...this.volcano.lava.a, ...this.volcano.lava.b) : new THREE.Vector4(0, 0, 0, 0) },   // [isl3] the lava flow the canyon is cut through: a capsule a..b
+        uGI: { value: new THREE.Vector4(this.volcano && this.volcano.lava ? this.volcano.lava.r : -1, 0, 0, 0) } });
     }
     const mat = this.material = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, side: THREE.DoubleSide, envMapIntensity: 0.35 });
     mat.onBeforeCompile = (sh) => {
@@ -1216,7 +1223,7 @@ const TERRAIN_PBR_PARS = /* glsl */`
   uniform vec4 uGDu;       // [atmo] snow dusting: amount, altitude where it starts, its softness (m), sparkle
   #endif
   #ifdef TG_BEACH
-  uniform vec4 uGE, uGF, uGG;   // [isl2] uGG: the climb's centre x, z, radius, height where the cinder starts; sea level, beach height, bare-ash altitude, its softness | black-sand share, wet-sand band (m), -, -
+  uniform vec4 uGE, uGF, uGG, uGH, uGI;   // [isl3] uGH, uGI: the lava flow (capsule ends, radius); [isl2] uGG: the climb's centre x, z, radius, height where the cinder starts; sea level, beach height, bare-ash altitude, its softness | black-sand share, wet-sand band (m), -, -
   #endif
   const mat2 TGR = mat2(0.8, -0.6, 0.6, 0.8);
   float tgLum(vec3 c){ return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
@@ -1303,7 +1310,15 @@ const TERRAIN_PBR_COLOR = /* glsl */`
     float wBeach = (1.0 - smoothstep(uGE.y * 0.6, uGE.y, ySea + bNz)) * (1.0 - smoothstep(0.28, 0.5, slope - max(0.0, 1.2 - ySea) * 0.25));   // [isl] sand from the waterline up the gentle shore
     float wAsh = smoothstep(uGE.z - uGE.w, uGE.z + uGE.w, vAtW.y + (macro - 0.5) * 70.0 + (nzA - 0.5) * 40.0 + (patchN - 0.5) * 18.0);   // [isl] bare cinder and ash above the vegetation line
     wAsh = max(wAsh, (1.0 - smoothstep(uGG.z * 0.65, uGG.z, length(vAtW.xz - uGG.xy) + (macro - 0.5) * 40.0)) * smoothstep(uGG.w, uGG.w + 9.0, vAtW.y + (nzA - 0.5) * 8.0 + (patchN - 0.5) * 6.0) * (1.0 - smoothstep(uGG.w + 45.0, uGG.w + 75.0, vAtW.y + (macro - 0.5) * 30.0)) * 0.96);   // [isl2] the climb: dark cinder and basalt round the road up the flank
-    wScree = max(wScree * mix(0.3, 1.0, wAsh), wAsh); wAlt *= 1.0 - wAsh * 0.85; wCover *= 1.0 - wAsh;   // below the ash line steep jungle slopes stay green
+    // [isl3] the climb and the ash: outcrops of the basalt breaking through the cinder in broad irregular patches (mixed
+    // materials, never one texture over a whole hillside)
+    float outc = smoothstep(0.58, 0.7, texture2D(tNoise, vAtW.xz * 0.0105 + vec2(0.17, 0.43)).r * 0.65 + nzB * 0.25 + (macro - 0.5) * 0.3 + slope * 0.35);
+    wRock = max(wRock, outc * wAsh * 0.95);
+    // [isl3] the canyon's lava flow: young aa, bare and black, rubble on every flat, the cut faces sheer
+    vec2 lvU = uGH.zw - uGH.xy, lvP = vAtW.xz - uGH.xy; float lvD = length(lvP - lvU * clamp(dot(lvP, lvU) / max(dot(lvU, lvU), 1.0), 0.0, 1.0));
+    float wLava = uGI.x > 0.0 ? (1.0 - smoothstep(uGI.x * 0.62, uGI.x, lvD + (macro - 0.5) * 50.0 + (nzA - 0.5) * 30.0 + (patchN - 0.5) * 14.0)) * (1.0 - wBeach) : 0.0;
+    wRock = max(wRock, wLava * smoothstep(0.16, 0.4, slope + brk + (nzC - 0.5) * 0.12));
+    wScree = max(wScree * mix(0.3, 1.0, wAsh), max(wAsh, wLava)); wAlt *= 1.0 - max(wAsh, wLava); wCover *= 1.0 - max(wAsh, wLava * 0.92);   // below the ash line steep jungle slopes stay green
     #endif
   #elif TG_KIND == 1
     wAlt = smoothstep(0.6, 0.74, patchN) * uGA.w;
@@ -1381,6 +1396,24 @@ const TERRAIN_PBR_COLOR = /* glsl */`
       rc *= 1.0 - 0.35 * seep * smoothstep(0.45, 0.7, slope) * (1.0 - tgFar);
     }
     #endif
+    #if defined(TG_BEACH) && TG_KIND == 0
+    {
+      // [isl3] volcanic faces: stacked lava-flow units (dense dark cores, red-brown rubbly clinker between them) that wander
+      // and pinch out along a face, tone drifting at two big scales, gullies streaking down the fall line, so no stretch
+      // of the volcano's flanks repeats the photo
+      float m1 = texture2D(tNoise, vAtW.xz * 0.0013 + 0.21).r, m2 = texture2D(tNoise, (vAtW.xz + vAtW.y * 0.8) * 0.0072 + 0.53).g;
+      rc *= mix(vec3(1.06, 0.95, 0.88), vec3(0.8, 0.82, 0.86), smoothstep(0.32, 0.68, m1)) * (0.76 + 0.42 * smoothstep(0.2, 0.8, m2));
+      float bedK = vAtW.y * 0.2 + dot(vAtW.xz, vec2(0.011, -0.007)) + (nzA - 0.5) * 1.6 + (macro - 0.5) * 2.4;
+      float bed = texture2D(tNoise, vec2(bedK * 0.37, 0.29)).r, bedF = texture2D(tNoise, vec2(bedK * 2.1, 0.61)).g;
+      float clink = smoothstep(0.56, 0.7, bed) * (1.0 - tgFar * 0.6);
+      rc = mix(rc, rc * vec3(1.3, 0.86, 0.68) * (0.8 + 0.4 * bedF), clink * 0.65);
+      rc *= mix(1.0, 0.9 + 0.2 * bedF, 1.0 - tgFar);
+      float hx = (vAtW.x * tw.z + vAtW.z * tw.x) / max(tw.x + tw.z, 1e-3);
+      float gul = smoothstep(0.58, 0.74, texture2D(tNoise, vec2(hx * 0.047, vAtW.y * 0.0042 + 0.2)).r * 0.75 + texture2D(tNoise, vec2(hx * 0.21, vAtW.y * 0.017)).g * 0.25);
+      rc *= 1.0 - 0.38 * gul * smoothstep(0.3, 0.6, slope);
+      rN.z *= 1.0 - 0.3 * clink;
+    }
+    #endif
     rc *= mix(0.8, 1.0, rN.z) * (0.9 + 0.2 * nzB) * (0.8 + 0.4 * macro);         // grime in the cracks, tone drifting across a face and across the range                              // grime in the cracks, broad tone drift
     bl = TG_BLEND(wRock, rN.w); col = mix(col, rc, bl); rgh = mix(rgh, rA.a, bl); dN = mix(dN, rD, bl); aoD = mix(aoD, rN.z, bl); hAcc = mix(hAcc, rN.w, bl);
   }
@@ -1403,8 +1436,49 @@ const TERRAIN_PBR_COLOR = /* glsl */`
     float rust = smoothstep(0.56, 0.76, texture2D(tNoise, vAtW.xz * 0.0019 + 0.61).g + (nzB - 0.5) * 0.15);
     vec3 ashC = col * mix(0.7, 1.28, smoothstep(0.32, 0.68, strk));
     ashC = mix(ashC, vec3(tgLum(ashC)) * vec3(1.42, 0.9, 0.68), rust * 0.55);
+    // [isl3] macro variation at three scales: red-brown scoria, black cinder and grey ash drift across the slope in tongues
+    // and fans (no stretch of the flank repeats), finer patches of each inside them
+    float m1 = texture2D(tNoise, vAtW.xz * 0.0021 + vec2(0.71, 0.13)).g, m2 = texture2D(tNoise, vAtW.xz * 0.0093 + vec2(0.29, 0.57)).r, m3 = nzB;
+    vec3 tint = mix(vec3(1.18, 0.86, 0.7), vec3(0.6, 0.6, 0.62), smoothstep(0.35, 0.65, m1));
+    tint = mix(tint, vec3(1.12, 1.1, 1.06), smoothstep(0.55, 0.75, m2) * 0.7) * (0.86 + 0.28 * m3);
+    ashC *= mix(vec3(1.0), tint, wAsh);
+    // [isl3] rills and gullies cut down the fall line (radial about the summit) at three spacings, shaded as relief: the
+    // flanks read as eroded ground at every distance instead of one smooth sheet
+    float rA = va * 650.0 + (texture2D(tNoise, vec2(vr * 0.0021, va * 0.31)).g - 0.5) * 9.0, rT = vr * 0.0004;   // constant angle: straight radial rills, wandering a little
+    float r1 = texture2D(tNoise, vec2(rA * 0.0105, rT)).r, r2 = texture2D(tNoise, vec2(rA * 0.043 + 0.3, rT * 2.6)).g, r3 = texture2D(tNoise, vec2(rA * 0.17 + 0.7, rT * 7.0)).r;
+    float e = 0.6, r1b = texture2D(tNoise, vec2((rA + e) * 0.0105, rT)).r, r2b = texture2D(tNoise, vec2((rA + e) * 0.043 + 0.3, rT * 2.6)).g, r3b = texture2D(tNoise, vec2((rA + e) * 0.17 + 0.7, rT * 7.0)).r;
+    float rill = r1 * 0.5 + r2 * 0.32 + r3 * 0.18, dRill = ((r1b - r1) * 0.5 + (r2b - r2) * 0.32 * (1.0 - tgFar) + (r3b - r3) * 0.18 * (1.0 - smoothstep(60.0, 200.0, camD))) / e;
+    vec3 across = normalize(vec3(-vd.y, 0.0, vd.x) + 1e-4);
+    float kR = wAsh * smoothstep(0.08, 0.3, slope) * (1.0 - wBeach);
+    dN += across * dRill * 6.0 * kR;
+    ashC *= mix(1.0, 0.9 + 0.2 * smoothstep(0.3, 0.7, rill), kR);
     col = mix(col, ashC, wAsh);
-    float moss = (1.0 - wAsh) * (1.0 - smoothstep(0.8, 1.15, slope)) * smoothstep(0.38, 0.62, nzA * 0.6 + macro * 0.4) * 0.65;   // below the ash line the lava faces are furred with moss and ferns
+    // fine relief that the 1 m height grid cannot carry: pebbles and rills up close (a bump read off two octaves of noise)
+    if (camD < 60.0) {
+      vec2 q1 = vAtW.xz * 1.9, q2 = vAtW.xz * 6.1 + 3.3; float e1 = 0.02;
+      float b0 = texture2D(tNoise, q1 * 0.05).r * 0.6 + texture2D(tNoise, q2 * 0.05).g * 0.4;
+      float bx1 = texture2D(tNoise, (q1 + vec2(e1 * 20.0, 0.0)) * 0.05).r * 0.6 + texture2D(tNoise, (q2 + vec2(e1 * 20.0, 0.0)) * 0.05).g * 0.4;
+      float bz1 = texture2D(tNoise, (q1 + vec2(0.0, e1 * 20.0)) * 0.05).r * 0.6 + texture2D(tNoise, (q2 + vec2(0.0, e1 * 20.0)) * 0.05).g * 0.4;
+      float kB = max(wAsh, wLava) * (1.0 - smoothstep(25.0, 60.0, camD)) * 2.2;
+      dN += vec3(b0 - bx1, 0.0, b0 - bz1) * kB; aoD *= 1.0 - 0.25 * kB * smoothstep(0.45, 0.7, b0);
+    }
+    // [isl3] the climb's cut banks are human work: the faces right above the road shotcreted grey, with weep holes in rows
+    {
+      float cutF = wAsh * (1.0 - smoothstep(4.5, 8.5, roadD + (nzC - 0.5) * 1.5)) * smoothstep(0.4, 0.6, slope) * (1.0 - wBeach);
+      vec2 hz = vec2(vAtW.x * 0.7071 + vAtW.z * 0.7071, vAtW.y);
+      vec2 wc = fract(hz / vec2(2.6, 1.9)) - 0.5; float weep = 1.0 - smoothstep(0.035, 0.06, length(wc * vec2(2.6, 1.9)) / 2.0);
+      vec3 shot = vec3(0.47, 0.46, 0.44) * (0.88 + 0.16 * nzC + 0.1 * (texture2D(tNoise, vAtW.xz * 0.31).r - 0.5));
+      shot *= 1.0 - 0.3 * smoothstep(0.55, 0.75, texture2D(tNoise, vec2(hz.x * 0.4, hz.y * 0.05)).g);   // dark run-off streaks down the spray
+      col = mix(col, mix(shot, vec3(0.05), weep * 0.9), cutF); rgh = mix(rgh, 0.88, cutF); dN *= 1.0 - 0.65 * cutF;
+    }
+    // [isl3] the lava flow: black-brown aa, rust where it has weathered, a faint blue-violet sheen on the fresh glassy crust
+    if (wLava > 0.004) {
+      float ox = smoothstep(0.55, 0.78, texture2D(tNoise, vAtW.xz * 0.013 + 0.37).g + (nzC - 0.5) * 0.2);
+      vec3 lc = vec3(tgLum(col)) * mix(vec3(0.92, 0.84, 0.78), vec3(1.2, 0.84, 0.64), ox * 0.6) * (0.85 + 0.35 * nzB);
+      lc += vec3(0.012, 0.012, 0.02) * smoothstep(0.6, 0.9, nzC);
+      col = mix(col, lc, wLava * 0.8); rgh = mix(rgh, 0.8, wLava * 0.5); dN *= 1.0 + 0.6 * wLava;
+    }
+    float moss = (1.0 - max(wAsh, wLava)) * smoothstep(uGG.z * 0.8, uGG.z * 1.3, length(vAtW.xz - uGG.xy)) * (1.0 - smoothstep(0.8, 1.15, slope)) * smoothstep(0.38, 0.62, nzA * 0.6 + macro * 0.4) * 0.65;   // below the ash line the lava faces are furred with moss and ferns
     col = mix(col, vec3(tgLum(col)) * vec3(0.62, 0.95, 0.42) * 1.15, moss);
   }
   #endif
@@ -1427,7 +1501,7 @@ const TERRAIN_PBR_COLOR = /* glsl */`
     tgTop(4.0, vAtW.xz, dPx.xz, dPy.xz, nearG, cA, cN);
     bl = TG_BLEND(wShould, cN.w); nc = cN.xy * 2.0 - 1.0;
     #if defined(TG_BEACH) && TG_KIND == 0
-    float blk = smoothstep(0.44, 0.6, texture2D(tNoise, vAtW.xz * 0.0009 + vec2(0.31, 0.77)).r + (nzA - 0.5) * 0.12) * uGF.x;   // [isl] black volcanic sand along part of the shore
+    float blk = max(smoothstep(0.44, 0.6, texture2D(tNoise, vAtW.xz * 0.0009 + vec2(0.31, 0.77)).r + (nzA - 0.5) * 0.12) * uGF.x, max(wLava, wAsh));   // [isl] black volcanic sand along part of the shore; [isl3] crushed cinder on the shoulders of the climb and the canyon
     cA.rgb = mix(cA.rgb * uLT[4], vec3(tgLum(cA.rgb)) * vec3(0.3, 0.29, 0.28), blk); cA.rgb /= uLT[4];
     #endif
     col = mix(col, cA.rgb * uLT[4], bl); rgh = mix(rgh, cA.a, bl); dN = mix(dN, vec3(nc.x, 0.0, nc.y), bl); aoD = mix(aoD, cN.z, bl); hAcc = mix(hAcc, cN.w, bl);

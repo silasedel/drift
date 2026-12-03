@@ -686,6 +686,7 @@ export class Road {
     if (hasK && d <= kw) { out.y = yRoad + this.kerbY(d, kw); out.kind = 'kerb'; out.grip = GRIP.kerb * this.roadGrip; out.onRoad = true; return out; }
     // shoulder: falls away to the ground over 1.6 m; on the high side of a cambered section it is the embankment top, in the plane of the road
     const top = hasK ? this.kerbY(kw, kw) : 0, k = clamp((hasK ? d - kw : d) / 1.6, 0, 1);
+    if (this.opts.edgeY) { const e = this.opts.edgeY(out.s, d, yRoad, this.track, this.terrain, x, z); if (e !== null) { out.y = e; out.kind = 'concrete'; out.grip = GRIP.concrete * this.roadGrip; out.onRoad = false; return out; } }   // [isl3] a map's own edge profile (the jetty's rounded deck edge)
     const yT = this.terrain ? this.terrain.height(x, z) : yRoad, low = this.opts.fallOff && d > 2.2 ? yT : Math.max(yT, yRoad - 0.35), high = clamp((out.t * tb < 0 ? lift : 0) / 0.12, 0, 1);
     out.y = yRoad + top * (1 - k) + (low + (yRoad - low) * high - yRoad) * k; out.kind = this.shoulderKind; out.grip = this.shoulderGrip; out.onRoad = false;
     return out;

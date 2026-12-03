@@ -305,20 +305,22 @@ const islandRail = (side, s, fall, tr) => {
   if (!tr) return 'rail'; const w = tr.wrap(s);
   if (tr.tags.some((g) => g.tag === 'bridge' && w > g.s0 - 4 && w < g.s1 + 4)) return 'open';
   if (side < 0 && tr.tags.some((g) => g.tag === 'rim' && w > g.s0 + 4 && w < g.s1 - 4)) return 'open';
+  const cy = tr._cyn || (tr._cyn = ((c) => (c.length ? [Math.min(...c.map((g) => g.s0)), Math.max(...c.map((g) => g.s1))] : [1, 0]))(tr.tags.filter((g) => g.tag === 'canyon')));
+  if (w > cy[0] + 14 && w < cy[1] - 8) return 'hide';   // [isl3] the canyon: the cut lava faces are the edge (an invisible wall at the foot of the rubble)
   return 'rail';
 };
 const islandInTag = (tag, pad = 0) => (s, tr) => { const w = tr.wrap(s); return tr.tags.some((g) => g.tag === tag && w > g.s0 - pad && w < g.s1 + pad); };
 MAPS.island = {
   laps: 2,   // [ui] a closed loop that is not a circuit: two laps, then the results (like the Ring)
-  id: 'island', name: 'VOLCANO ISLAND', sub: 'Two laps of the island: lava-field chicanes, the jetty over the sea, a climb round the inlet to the cliff top, hairpins', difficulty: 'EXTREME', song: 'hub', loop: true, like: 'valley', audioLike: 'valley', backdrop: 'none',   // [isl] no painted strip: the real sea runs to the horizon
+  id: 'island', name: 'VOLCANO ISLAND', sub: 'Two laps of the island: lava-field chicanes, the jetty over the sea, a climb round the inlet to the cliff top, hairpins and the lava canyon', difficulty: 'EXTREME', song: 'hub', loop: true, like: 'valley', audioLike: 'valley', backdrop: 'none',   // [isl] no painted strip: the real sea runs to the horizon
   respawnOff: { far: 16, time: 1.4 },   // [isl2] off the cliff-top run: fade and back on the course (game.js watchOffTrack)
   waterFall: { below: 3.2, where: islandInTag('bridge', 30) },   // [isl2] off the jetty deck (3.4 m above the sea): splash, sink, back where you fell
-  env: { ...MAPS.valley.env }, biome: { ...MAPS.valley.biome, warp: 0.03, wallRough: 2, terraceH: 0, mtnAmp: 80, rimFar: 20, riverDepth: 5, sea: { level: 0.9 }, water: { shallow: 0x2fb8b0, deep: 0x0a4f78, foam: 0xf4f8f8, flow: 0.4, bed: 0x6a6052, surf: 0.85 },
+  env: { ...MAPS.valley.env }, biome: { ...MAPS.valley.biome, warp: 0.03, wallRough: 2, terraceH: 0, mtnAmp: 80, rimFar: 9, riverDepth: 5, sea: { level: 0.9 }, water: { shallow: 0x2fb8b0, deep: 0x0a4f78, foam: 0xf4f8f8, flow: 0.4, bed: 0x6a6052, surf: 0.85 },
     volcano: { h: 470, clear: 34, crater: 0.085, craterDepth: 48, gully: 14, profile: 1.8, dem: 'volcano_dem.bin', footM: 4300, turn: 200, craterPx: [8, 60], smoothRoad: 1, shift: [-10, -115] }, tree: { thresh: 0.28, slopeMax: 0.62, line: 150 } },   // [isl] the stratovolcano is part of the baked terrain (src/run/terrain.js); [isl2] smoothRoad: the ground between legs at different heights is one smooth surface
   terrain: { ...terrain, fieldR: 800 }, shadowExtent: 75, riverSide: -1,   // a wide path field: the drop to the sea carries on to the edge of the map
-  road: { barrier: 'guardrail', railOffset: 1.0, shoulder: 'sand', centre: 'double', lineColor: 0xe8c860, kerbs: true, kerbSkip: islandInTag('bridge', 8), startOffset: 60, cornerMaxR: 230, tex: { asphalt: 'asphalt_worn', rail: 'metal_rail', concrete: 'concrete' },
+  road: { barrier: 'guardrail', railOffset: 1.0, shoulder: 'sand', centre: 'double', lineColor: 0xe8c860, kerbs: false, startOffset: 60, cornerMaxR: 230, tex: { asphalt: 'asphalt_worn', rail: 'metal_rail', concrete: 'concrete' },
     railMode: islandRail, fallOff: true },
-  track: { stats: { km: 4.65, corners: 21 }, loop: true, ds: 2, smooth: 11, overlap: 160, start: { x: 0, z: 0, y: 9, heading: 90 }, riverSide: -1, defaults: { w: 16, rw: 4.6, rim: 22, run: 6000, river: 0, mamp: 0.15, rough: 0.2, meander: 0, terrace: 0, dropL: 9.5, cliffW: 14 },
+  track: { stats: { km: 4.43, corners: 25 }, loop: true, ds: 2, smooth: 11, overlap: 160, start: { x: 0, z: 0, y: 9, heading: 90 }, riverSide: -1, defaults: { w: 16, rw: 4.6, rim: 22, run: 6000, river: 0, mamp: 0.15, rough: 0.2, meander: 0, terrace: 0, dropL: 9.5, cliffW: 14 },
     // EXTREME: a closed lap, clockwise, 12.4 m of road between guardrails (15.5 m through the hairpins). The two straights marked
     // fit are sized by the engine.
     segs: course([
@@ -350,10 +352,18 @@ MAPS.island = {
       A(150, 34, { g: 0 }), A(48, 56),                                                // 16-17 Leeward: fast right that closes into a hard one
       S(150, { fit: true }),
       A(26, 180, { dropL: 0 }), S(60), A(26, -180),                                   // 18-19 BANYAN HAIRPINS: right, then left, linked by a short chute (inland, no drop)
-      S(80, { dropL: 9.5 }), A(260, -16), S(90), A(260, 16), S(60),                    // the lee shore: two flat-out kinks
-      A(48, -55), A(36, 110), A(48, -55), S(70),                                      // 20-22 Mangrove: left-right-left, linked and tight
-      A(38, 70), S(30), A(150, 20),                                                   // 23-24 Home Bay: hard right, then it opens onto the straight
-      S(200, { fit: true }),
+      // --- [isl3] the LAVA CANYON: off the hairpins, up onto a young aa flow and through the road cut blasted into it; walls of
+      // black lava two to three storeys high, a linked chain of esses with no room to straighten the car, out onto the north shore
+      S(60, { g: 2.5 }),
+      A(110, 50, { g: 1.5, tag: 'canyon', w: 6.0, rim: 6.5, run: 3, mamp: 0, dropL: 0 }),     // 20 Cut Entry: a fast right as the walls rise
+      A(50, -64, { g: -1, tag: 'canyon', w: 6.2 }), S(14, { tag: 'canyon', w: 5.8 }),   // 21-24 the Canyon esses: left,
+      A(42, 84, { tag: 'canyon', w: 7.0 }), S(10, { tag: 'canyon', w: 5.8 }),            //   right,
+      A(46, -78, { g: -2, tag: 'canyon', w: 6.6 }), S(18, { tag: 'canyon', w: 5.8 }),    //   left,
+      A(64, 52, { tag: 'canyon', w: 6.2 }), S(40, { tag: 'canyon', w: 5.8, g: 1 }),     //   right, a breath over a rise,
+      A(56, -60, { g: -1.5, tag: 'canyon', w: 6.2 }), S(12, { tag: 'canyon', w: 5.8 }), A(52, 60, { tag: 'canyon', w: 6.2 }),   //   then left-right again
+      A(130, -22, { g: -2.5, tag: 'canyon', w: 6.0, rim: 6 }), S(60, { tag: 'canyon' }),       // 25 Flow Front: a flat-out flick as the cut opens
+      A(58, 68, { g: -1, w: 16, rim: 22, run: 6000, mamp: 0.15, dropL: 9.5 }),                    // 26 Black Rock Bay: a long right off the flow onto the north shore
+      S(200, { g: 0, fit: true }),
     ]) },
   targets: { bronze: 5000, silver: 10500, gold: 22000 },   // [isl2] per lap: the old lap's targets x1.3, the ratio of `driftrig.mjs targets` new/old (rig suggests 2000/3000/6000 vs 1500/2500/4500 before; 14/20 rig runs finish, 18/20 before)
 };
