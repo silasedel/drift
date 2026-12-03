@@ -448,6 +448,22 @@ async function buildMirrorsAndSigns(level, A) {
   }
   level.sakuraSigns = Object.fromEntries(Object.entries(out).map(([k, l]) => [k, l.map((c) => Math.round(c[6] - road.sStart))]));   // for the dev shots
   let n = 0; for (const [k, l] of Object.entries(out)) n += await instProp(level, A, k, l, { chunk: 200, far: 420 });
+  // [coll] the pack's curve arrow boards are printed yellow with black chevrons, the US (MUTCD W1-8) look; Japanese 矢印板 on a
+  // prefectural mountain road are white arrows on blue. The print is recoloured in the shader: the yellow field to sign blue,
+  // the black chevrons to retroreflective white (edges and wear keep their shading)
+  level.root.traverse((o) => {
+    if (!/^kit:sak_arrow/.test(o.name)) return;
+    for (const im of o.children) {
+      if (!im.material || !im.material.map) continue;
+      const m = im.material.clone(); m.name = (m.name || '') + ':jp';
+      m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+        { vec3 c = diffuseColor.rgb; float yel = smoothstep(0.08, 0.25, min(c.r, c.g) - c.b), lum = dot(c, vec3(0.3, 0.55, 0.15)), dark = 1.0 - smoothstep(0.03, 0.12, lum);
+          diffuseColor.rgb = mix(c, vec3(0.012, 0.09, 0.32) * (lum / max(dot(vec3(0.75, 0.6, 0.08), vec3(0.3, 0.55, 0.15)), 1e-3)), yel);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.78, 0.8, 0.82), dark * (1.0 - yel)); }`); };
+      m.customProgramCacheKey = () => 'sakArrowJP';
+      im.material = m;
+    }
+  });
   return { mirrors: nm, boards: nb, signs: n - nm - nb };
 }
 

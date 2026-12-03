@@ -89,7 +89,7 @@ function makeBeam(apex, axis, tanH, tanV, near, far, shape) {
   geo.deleteAttribute('uv'); geo.deleteAttribute('normal'); geo.computeBoundingSphere();
   const U = {
     uToBeam: { value: toBeam }, uCarMat: { value: new THREE.Matrix4() }, uCam: { value: new THREE.Vector3() }, uAxis: { value: z.clone() }, uCol: { value: new THREE.Vector3() },
-    uZ: { value: new THREE.Vector4(near, far, far * 0.55, 0.35) }, uShape: { value: new THREE.Vector4(...shape) }, uT: { value: new THREE.Vector2() }, uInside: { value: 0 }, uExt: { value: 0.01 },
+    uZ: { value: new THREE.Vector4(near, far, far * 0.3, 0.35) }, uShape: { value: new THREE.Vector4(...shape) }, uT: { value: new THREE.Vector2() }, uInside: { value: 0 }, uExt: { value: 0.01 },
   };
   const mat = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: FS, uniforms: U, transparent: true, depthWrite: false, depthTest: true, blending: THREE.AdditiveBlending,
     side: THREE.DoubleSide, toneMapped: false, fog: false });
@@ -135,7 +135,7 @@ export class CarBeams {
     const L = M.lights || { head: 1, brake: 0, reverse: 0 }, D = M.lampDamage || { head: [1, 1], tail: [1, 1] };
     this.root.updateMatrixWorld();
     _m.copy(this.root.matrixWorld).invert(); _c.copy(cam.position).applyMatrix4(_m);         // camera in car space
-    const day = ctx.night ? 1.7 : 0.25 + 0.2 * Math.min(air, 2.5), ext = 0.01 + air * 0.03;            // by day the lamps are lost in the daylight but for fog
+    const day = ctx.night ? 1.7 : 0.04 + 0.08 * Math.min(air, 2.5), ext = 0.01 + air * 0.03;            // by day the lamps are lost in the daylight but for fog   // [coll] was 0.25 + 0.2 x air: at dusk on Sakura the two beams laid a pale 34 m slab over the road ahead of a parked car (lines washed out, a hard far edge)
     const head = day * (L.head || 0), brake = ctx.brake ?? L.brake ?? 0, rev = (ctx.reverse ?? L.reverse) ? 1 : 0;
     const set = (m, col, k) => {
       const U = m.material.uniforms; U.uCarMat.value.copy(this.root.matrixWorld); U.uCam.value.copy(_c); U.uT.value.set(this.t, this.frame); U.uExt.value = ext;
