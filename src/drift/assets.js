@@ -419,6 +419,11 @@ PROPS.push(
   {"name": "city_oak_b", "size": [8.38, 9.6, 8.64], "tris": 918, "tags": ["city", "tree"], "alpha": "test", "kb": 261, "credit": "city-pack-trees-props-and-containers (tr_oak_b, medium LOD) (user download, licensed by the user)"},
 );
 // [new2]-END
+// [city2]-BEGIN Night City district props (tools/env/scripts/build_city2_props.py)
+PROPS.push(
+  {"name": "city_tunlum", "size": [0.324, 0.142, 2.007], "tris": 9000, "tags": ["city", "lamp"], "kb": 347, "emissive": "T_Overhead_light", "credit": "ceiling-light (SM_overhead_light.fbx, linear LED overhead luminaire) (user download, licensed by the user)", "note": "2 m linear LED luminaire with heat-sink fins; the diffuser faces +Y in the file: hang it upside down (rotate 180 deg about Z)"},
+);
+// [city2]-END
 const propIndex = new Map(PROPS.map((p) => [p.name, p]));
 
 /** → [{ name, size:[x,y,z] (m), tris, tags, kb, credit, and when relevant: lod (name of the cheap far version),

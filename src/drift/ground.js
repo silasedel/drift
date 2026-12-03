@@ -116,7 +116,10 @@ GROUND.island = { ...GROUND.valley,
 LAYERS.island = LAYERS.valley; REAL_PAL.island = REAL_PAL.valley;
 GROUND.coast = { ...GROUND.cota }; LAYERS.coast = LAYERS.valley; REAL_PAL.coast = REAL_PAL.valley;   // [td] coast: golden dry grass
 GROUND.sakura = { ...GROUND.valley, dust: { amount: 0.75, alt: 300, soft: 60, sparkle: 1 }, water: { shallow: 0x2e5a60, deep: 0x0c2634, bed: 0x3a3a34, foam: 0xdfe4e4, wall: 0x3a3c3a, flow: 0 } }; LAYERS.sakura = LAYERS.valley; REAL_PAL.sakura = REAL_PAL.valley;   // [td] sakura pass: the valley's green slopes
-GROUND.city = GROUND.lot; LAYERS.city = LAYERS.lot; REAL_PAL.city = REAL_PAL.lot;   // [td] night city: wet concrete
+// [city2] night city: what little terrain still shows near the road at street level (inside corners, under the closures) is
+// plain cast concrete in the pads' tone, not the stained / cracked apron of the lot
+GROUND.city = { ...GROUND.lot, sets: ['concrete', 'concrete', 'concrete', 'concrete', 'concrete', 'concrete'], unique: 1, tint: [[0.62, 0.61, 0.6], [0.62, 0.61, 0.6], [0.66, 0.65, 0.63], [0.66, 0.65, 0.63], [0.66, 0.65, 0.63], [0.66, 0.65, 0.63]], wet: 0 };
+LAYERS.city = LAYERS.lot; REAL_PAL.city = REAL_PAL.lot;
 GROUND.harbor = GROUND.lot; LAYERS.harbor = LAYERS.lot; REAL_PAL.harbor = REAL_PAL.lot;
 
 const loadImg = (src) => new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });

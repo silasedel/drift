@@ -60,7 +60,7 @@ export async function instProp(level, A, name, list, opts = {}) {
   const grp = new THREE.Group(); grp.name = 'kit:' + name; level.root.add(grp);
   const band = (list, far) => list.map((part) => {
     const im = new THREE.InstancedMesh(part.geometry, material(part), n); im.count = 0;
-    if (CS) { im.setColorAt(0, COL.set(0xffffff)); }
+    if (CS && (!opts.paintOnly || opts.paintOnly.test(part.material.name || ''))) { im.setColorAt(0, COL.set(0xffffff)); }   // [city2] opts.paintOnly: only these materials take the instance colour (car paint, not glass / tyres)
     im.castShadow = opts.cast !== false && (!far || autoLod); im.receiveShadow = true; im.frustumCulled = true;
     im.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1); grp.add(im); return im;
   });

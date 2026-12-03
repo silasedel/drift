@@ -510,7 +510,7 @@ export class Terrain {
     this.nx = Math.ceil(W / cell / 4) * 4; this.nz = Math.ceil(D / cell / 2) * 2;
     this.ox = b.minX - margin; this.oz = b.minZ - margin;
     this.sx = this.nx * cell; this.sz = this.nz * cell;
-    this.baseY = (b.minY + b.maxY) / 2;
+    this.baseY = biome.baseY ?? (b.minY + b.maxY) / 2;   // [city2] a map can pin the far ground level (Night City: under its streets)
     this.fieldR = opts.fieldR || 1700; this.smoothFar = !!opts.smoothFar;
     this.margin = margin; this.extendEnds = opts.extendEnds ?? !!biome.ground;      // [tg] see the path field in bake()
     this.clipN = opts.clipN || 128; this.clipLevels = opts.clipLevels || 6;

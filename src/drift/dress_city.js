@@ -7,7 +7,9 @@
 // shelters, manholes and palms on the sidewalks. Towers further back make the skyline. At night every building's glass is
 // lit floor by floor from a world-space grid of rooms (some on, most off), and the shop floors glow warm.
 import * as THREE from 'three';
-import { frame, hash, boxesMesh, glowMesh, lampHead, lampPool, closureProps } from './dress_kit.js';
+import { frame, hash, boxesMesh, glowMesh, lampHead, lampPool, closureProps, instProp } from './dress_kit.js';
+import { cityGrid, dressDistrict } from './city_district.js';   // [city2] the city round the route
+import { usSigns } from './city_signs.js';   // [city2] MUTCD curve warnings, chevrons, street name blades
 
 const SODIUM = 0xffb060, LED = 0xe4ecff, LAMP = 0xffe2bc;   // street lamps: warm-white LED retrofits (LA), sodium left on the viaduct and in the tunnel
 const SW = 4.6, CURB = 0.15;                                                              // sidewalk width, curb height
@@ -101,7 +103,7 @@ function walk(pts, start, len) {
 export async function dressCity(level, A) {
   const { tr, P, E, tag } = frame(level), road = level.road, ds = tr.ds, n = tr.n;
   const inTag = (name, s, pad = 0) => tag(name).some((g) => s > g.s0 - pad && s < g.s1 + pad);
-  const raised = (s, pad = 0) => inTag('ramp', s, pad) || inTag('viaduct', s, pad) || inTag('tunnel', s, pad);
+  const raised = (s, pad = 0) => inTag('ramp', s, pad) || inTag('viaduct', s, pad) || inTag('tunnel', s, pad);   // ('viaduct' also tags the curve off the bridge [city2])
   const _pr = {}; const clearOf = (x, z, need) => { tr.project(x, z, -1, _pr); return _pr.d - E(_pr.s) >= need; };
   const yAt = (s) => tr.y(Math.max(0, Math.min(tr.length, s)));
   const lists = {};
@@ -109,7 +111,7 @@ export async function dressCity(level, A) {
   // turn, so corner-based placements could land on the asphalt): anything of these kinds closer than 0.15 m to the wall is dropped
   const POLE = /^(st_signal|st_lamp|lamp_arm|sg_|fu_(?!stormdrain)|st_hydrant|st_meter|st_shelter|palm_|city_)/;   // [new2] + street trees
   let dropped = 0; const put = (name, x, y, z, yaw, sc = 1, hex = null) => { if (POLE.test(name) && !clearOf(x, z, 0.15)) { dropped++; return; } (lists[name] || (lists[name] = [])).push([x, y, z, yaw, sc, hex]); };
-  const boxes = [], glows = [], spots = [], decals = [], asphalt = [], walks = [], backs = [], shopFronts = [];
+  const boxes = [], glows = [], spots = [], decals = [], asphalt = [], walks = [], backs = [], shopFronts = [], foot = [];   // foot: [city2] footprints of the street wall, for the district
   const box = (x, y, z, sx, sy, sz, yaw, hex, k = 1) => boxes.push([x, y, z, sx, sy, sz, yaw, hex, k]);
   const sA = road.iMin * ds - 120, sB = road.iMax * ds + 160;
 
@@ -127,12 +129,15 @@ export async function dressCity(level, A) {
   const nearX = (s, pad) => X.some((x) => s > x.s0 - pad && s < x.s1 + pad);
 
   // ---- side streets: a gap in the street wall every block or so, closed at the curb line
-  const SIDE = [];
-  for (let s = sA + 70, k = 0; s < sB - 40; k++) {
-    const side = hash(k * 3.7) < 0.5 ? -1 : 1, w = 12;
-    const ok = !raised(s, 34) && !nearX(s, 32) && Math.abs(tr.curvature(s)) < 1 / 150 && Math.abs(tr.curvature(s - 10)) < 1 / 150 && Math.abs(tr.curvature(s + 10)) < 1 / 150;
-    if (ok) SIDE.push({ s, side, w, both: hash(k * 9.1) < 0.45 });
-    s += ok ? 80 + hash(k * 5.3) * 60 : 12;
+  // [city2] the side streets are the district's grid streets where they meet the route (city_district.js cityGrid): one at every
+  // crossing of a grid line on a straight, both sides open (a side is dropped below where it would run into something)
+  const G = cityGrid(level), SIDE = [];
+  for (let i = Math.round(sA / ds), k = 0; i < Math.round(sB / ds); i++) {
+    const s = i * ds, dh = tr.head[i] - G.bh, u = G.toU(tr.px[i], tr.pz[i]), v = G.toV(tr.px[i], tr.pz[i]);
+    const L = Math.abs(Math.cos(dh)) < 0.03 ? G.UL : Math.abs(Math.sin(dh)) < 0.03 ? G.VL : null; if (!L) continue;
+    const c = L === G.UL ? u : v, hit = L.find((l) => !l.route && Math.abs(l.c - c) <= ds * 0.51); if (!hit) continue;
+    const ok = !raised(s, 34) && !nearX(s, 32) && Math.abs(tr.curvature(s)) < 1 / 150 && Math.abs(tr.curvature(s - 10)) < 1 / 150 && Math.abs(tr.curvature(s + 10)) < 1 / 150 && !SIDE.some((q) => Math.abs(q.s - s) < 30);
+    if (ok) SIDE.push({ s, side: 1, w: 2 * hit.hw, both: true, k: k++ });
   }
   const inSide = (s, side, pad = 0) => SIDE.some((q) => (q.side === side || q.both) && Math.abs(s - q.s) < q.w / 2 + pad);
 
@@ -198,6 +203,7 @@ export async function dressCity(level, A) {
       const ux = Math.cos(yaw), uz = -Math.sin(yaw); let ok = true;
       for (const [fa, fb] of [[-0.5, 0], [0.5, 0], [0, 0], [-0.5, 0.5], [0.5, 0.5], [-0.5, 1], [0.5, 1], [0, 1]]) { const x = cx + ux * w * fa - nx * dd * (fb - 0.5), z = cz + uz * w * fa - nz * dd * (fb - 0.5); if (!clearOf(x, z, SW + 0.2)) { ok = false; break; } }
       if (!ok) { d += 6; continue; }
+      foot.push({ x: cx, z: cz, w, d: dd + (pick.back ? pick.back[1] : 0) * 2, yaw });
       if (pick.name === 'PARKING') { parkingDeck(cx, yAt(sMid) + CURB - 0.05, cz, yaw, w, dd, lot); d += w + 0.6; continue; }
       put(pick.name, cx, yAt(sMid) + CURB - 0.05, cz, yaw + pick.yaw, sc);
       if (isShop) shopFronts.push({ x: (a[0] + b[0]) / 2, z: (a[1] + b[1]) / 2, y: yAt(sMid) + CURB, yaw, w, lot: lot * 2 + (side > 0 ? 1 : 0), s: sMid });   // [new2] neon signs
@@ -211,15 +217,9 @@ export async function dressCity(level, A) {
   for (const x of X) {
     const b = bl.bld_off4, sc = 0.95, fx = x.f0, fy = [-x.f1[0], -x.f1[1]], off0 = x.rw + 0.3 + SW + 0.6 + b.d * sc / 2, off1 = x.rw + 0.3 + SW + 0.6 + b.w * sc / 2;
     const cx = x.V[0] + fx[0] * off1 + fy[0] * off0, cz = x.V[1] + fx[1] * off1 + fy[1] * off0;
-    if (clearOf(cx, cz, SW + 14)) put(b.name, cx, x.y + CURB - 0.05, cz, Math.atan2(x.f1[0], x.f1[1]), sc);
+    if (clearOf(cx, cz, SW + 14)) { put(b.name, cx, x.y + CURB - 0.05, cz, Math.atan2(x.f1[0], x.f1[1]), sc); foot.push({ x: cx, z: cz, w: b.w * sc, d: b.d * sc, yaw: Math.atan2(x.f1[0], x.f1[1]) }); }
   }
-  // skyline: towers well back from the street
-  for (let s = sA + 60, k = 0; s < sB; s += 70 + hash(k * 1.7) * 60, k++) for (const side of [-1, 1]) {
-    if (hash(k * 5.9 + side) < 0.35) continue;
-    const t = side * (E(s) + 75 + hash(k * 3.1 + side) * 150), p = P(s, t), q = SKY[Math.floor(hash(k * 2.3 + side * 7) * SKY.length)];
-    if (!clearOf(p.x, p.z, q.r + SW + 30)) continue;
-    put(q.name, p.x, yAt(s) - 0.3, p.z, hash(k * 9.7 + side) * 6.28, 0.85 + hash(k + side) * 0.3);
-  }
+  // [city2] the skyline is the district's now (towers on whole blocks, city_district.js); the old random towers stood in its streets
 
   // ---- side-street closures: asphalt running off, crosswalk across the mouth, barricades on the curb line, a car parked across
   const closeLine = (x0, z0, yaw, width, y, seed) => {
@@ -373,7 +373,7 @@ export async function dressCity(level, A) {
         if (k % 2 === 0) { const rp = P(s, sd * (e + WK - 0.12)); box(rp.x, p.y + 0.25 + 1.12, rp.z, 0.07, 0.07, 4.0, p.h, 0xb4b8bc, 1); }
         if (k % 12 === 3) { const fc = P(s, sd * (e + WK + 0.02)); box(fc.x, p.y + 1.45, fc.z, 0.12, 1.0, 0.8, p.h, 0xb3241c, 1); glows.push([P(s, sd * (e + WK - 0.04)).x, p.y + 1.45, P(s, sd * (e + WK - 0.04)).z, 0.06, 0xff6040, 2]); }   // fire-hose cabinet
         if (k % 12 === 9) { const es = P(s, sd * (e + WK - 0.02)); box(es.x, p.y + 2.6, es.z, 0.06, 0.32, 0.9, p.h, 0x0e7a3a, 1); glows.push([es.x, p.y + 2.6, es.z, 0.14, 0x30ff80, 3]); }   // emergency exit sign
-        const ls = P(s, sd * (e + WK - 0.55)); strips.push([ls.x, p.y + H - 0.06, ls.z, p.h]);                                       // LED strip (continuous, 4 m pieces)
+        const ls = P(s, sd * (e + WK - 0.95)); strips.push([ls.x, p.y + H - 0.03, ls.z, p.h]);                                       // [city2] luminaire row (conduit every 4 m, a fitting every 12 m)
       }
       { const pp = P(s, 0); pools.push([pp.x, p.y + 0.03, pp.z, e * 1.5, p.h, 0.3, 1]); }                                           // overlapping: an even wash down the tube
       if (k % 4 === 0) for (const sd of [-1, 1]) { const q = P(s, sd * (e + WK - 0.55)); lampHead(level, q.x, p.y + H - 0.2, q.z, LED, 2.2, 0.35, 'lamp'); if (sd > 0 && k % 8 === 0) spots.push(new THREE.Vector3(p.x, p.y + H - 0.8, p.z)); }
@@ -383,7 +383,7 @@ export async function dressCity(level, A) {
       const p = P(s, 0), e = E(s) + WK, w = 2 * e + 2.4;
       box(p.x, p.y + H + 1.5, p.z, w + 6, 3.0, 1.4, p.h, 0xa8a49a, 0.95);                                                      // headwall
       box(P(s + dir * 0.75, 0).x, p.y + H + 3.1, P(s + dir * 0.75, 0).z, w + 6.4, 0.3, 0.5, p.h, 0xb8b4aa, 1);                    // cornice
-      const dk = P(s - dir * 9, 0); box(dk.x, p.y + H + 2.7, dk.z, w + 40, 0.5, 20, p.h, 0x5a5a5c, 0.9);                          // the street above (deck)
+      // [city2] (the street deck above each portal is gone: the hill's terraces and the planted lid are on top now)
       for (const sd of [-1, 1]) { const wq = P(s + dir * 6, sd * (e + 1.4)); box(wq.x, p.y + (H + 1) / 2, wq.z, 0.9, H + 1, 12, p.h, 0xa09c92, 0.95); }   // wing walls
       for (let u = -w / 2 - 3; u <= w / 2 + 3; u += 2.5) { const q = P(s + dir * 0.4, u); box(q.x, p.y + H + 3.9, q.z, 0.08, 1.1, 0.08, p.h, 0x7a7e82, 1); }
       { const q = P(s + dir * 0.4, 0); box(q.x, p.y + H + 4.4, q.z, w + 6, 0.08, 0.08, p.h, 0x8a8e92, 1); }
@@ -410,20 +410,35 @@ export async function dressCity(level, A) {
       if (gl !== undefined) { if (!mats.has(mat)) mats.set(mat, nightFacade(mat, gl)); mat = mats.get(mat); }
       const paint = o.paint && /paint/i.test(mat.name || '');
       // many small props: split into 520 m cells so frustum culling drops the ones behind and beside the camera
-      const cells = new Map(); for (const c of list) { const key = list.length > 40 && !/^(bld_|tower_)/.test(name) ? Math.floor(c[0] / 520) + ',' + Math.floor(c[2] / 520) : '0'; if (!cells.has(key)) cells.set(key, []); cells.get(key).push(c); }
+      // [city2] 900 m cells (was 520: the district's extra street furniture would split every list into many more draws); buildings stay one mesh per part
+      const cs = 900, cells = new Map(); for (const c of list) { const key = list.length > 40 && !/^(bld_|tower_)/.test(name) ? Math.floor(c[0] / cs) + ',' + Math.floor(c[2] / cs) : '0'; if (!cells.has(key)) cells.set(key, []); cells.get(key).push(c); }
       for (const L of cells.values()) {
         const im = new THREE.InstancedMesh(part.geometry, mat, L.length);
         L.forEach((c, i) => { M4.compose(V3.set(c[0], c[1], c[2]), Q.setFromAxisAngle(UP, c[3]), S3.setScalar(c[4] || 1)); im.setMatrixAt(i, M4); if (paint || o.tint) im.setColorAt(i, COL.set(o.tint ?? c[5] ?? 0xffffff)); });
         im.castShadow = false; im.receiveShadow = true; im.computeBoundingSphere(); im.frustumCulled = true; im.name = 'city:' + name; level.root.add(im);
+        if (cells.size > 1 && G.dist(im.boundingSphere.center.x, im.boundingSphere.center.z) > im.boundingSphere.radius + 220) im.userData.noProbe = true;   // [city2] cells far off the route: not in the car's reflection probe
       }
     }
     nObj += list.length; return list.length;
   };
+  // [city2] the district: grid streets, blocks, buildings, lots, parks, the hill over the tunnel, the ramp's walls, the viaduct deck
+  {
+    const lib = STREET.filter((b) => b.w && !/PARKING|SHOPS|bld_b23|bld_motel|bld_gas|bld_sf6|bld_diner/.test(b.name) && b.d < 50)   // (the heaviest models stay on the route's own street).map((b) => ({ name: b.name, w: b.yaw ? b.d : b.w, d: b.yaw ? b.w : b.d, yaw: b.yaw }));
+    const towersLib = A && A.propInfo ? SKY.filter((q) => /^(tower_slim|tower_glass|tower_dark|bld_off11|bld_concrete)$/.test(q.name)).map((q) => { const i = A.propInfo(q.name); return i ? { name: q.name, w: i.size[0], d: i.size[2] } : null; }).filter(Boolean) : [];
+    const rampArc = tag('ramp').find((g) => g.seg && Math.abs(g.seg.turn) > 200); let loop = null;
+    if (rampArc) { for (const sd of [-1, 1]) { const cs = []; for (let s = rampArc.s0 + 10; s < rampArc.s1 - 10; s += 8) { const p = P(s, sd * 48); cs.push([p.x, p.z]); } const mx = cs.reduce((a, c) => a + c[0], 0) / cs.length, mz = cs.reduce((a, c) => a + c[1], 0) / cs.length, sp = cs.reduce((a, c) => a + Math.hypot(c[0] - mx, c[1] - mz), 0) / cs.length; if (!loop || sp < loop.sp) loop = { x: mx, z: mz, r: 48 - E(rampArc.s0 + 50) - 6.5, sp }; } }
+    const vd = tag('viaduct')[0], vm = vd ? P((vd.s0 + vd.s1) / 2, 0) : null, cx = (tr.px[road.iMin] + tr.px[road.iMax]) / 2, cz = (tr.pz[road.iMin] + tr.pz[road.iMax]) / 2;
+    const core = [[cx, cz, 380]]; if (vm) { const p = P((vd.s0 + vd.s1) / 2, 300); core.push([p.x, p.z, 300]); const q = P((vd.s0 + vd.s1) / 2, -320); core.push([q.x, q.z, 260]); }
+    await dressDistrict(level, A, { G, put, foot, asph: asphalt, walks, LAMP, lib, towersLib, core, loop, pools });
+    level.citySigns = usSigns(level, { G, P, E, tr, road, X, SIDE, raised, inTag, clearOf });
+  }
   for (const [k, l] of Object.entries(closureProps(level))) for (const c of l) put(k, ...c);   // the two ends of the route
   const TINT = { fu_pole: 0x5a4838, fu_mailbox: 0x39424e };   // these two came without their textures: weathered wood, painted steel
-  for (const [name, list] of Object.entries(lists)) await instance(name, list, { tint: TINT[name] });
+  // [city2] the palms go through near / far bands with their own far versions (were full detail everywhere: 8.8k triangles each)
+  const PALM_LOD = { palm_mex_tall: 'palm_mex_tall_lod', palm_cal: 'palm_cal_lod' };
+  for (const [name, list] of Object.entries(lists)) { if (PALM_LOD[name] && A) { await instProp(level, A, name, list, { chunk: 300, far: 700, lod: PALM_LOD[name], lodDist: 90, cast: false }); nObj += list.length; continue; } await instance(name, list, { tint: TINT[name] }); }
   for (const c of deckCars) parked.push([CARS[Math.floor(c[4] * CARS.length)], c[0], c[1], c[2], c[3], PAINT[Math.floor(hash(c[4] * 9.1) * PAINT.length)]]);
-  { const byCar = {}; for (const p of parked) (byCar[p[0]] || (byCar[p[0]] = [])).push([p[1], p[2], p[3], p[4], 1, p[5]]); for (const [k, l] of Object.entries(byCar)) await instance(k, l, { paint: true, cast: true }); }
+  { const byCar = {}; for (const p of parked) (byCar[p[0]] || (byCar[p[0]] = [])).push([p[1], p[2], p[3], p[4], 1, p[5]]); for (const [k, l] of Object.entries(byCar)) { if (A) await instProp(level, A, k, l, { chunk: 300, far: 360, cast: false, paintOnly: /paint/i, lodDist: 50 }); nObj += l.length; } }   // [city2] near / far bands (a clustered far copy past 50 m)
   // side-street asphalt (under the road surface where they overlap) and painted decals
   if (asphalt.length) {
     const T = A ? await A.loadTexSet('asphalt').catch(() => null) : null, geo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
@@ -468,7 +483,7 @@ export async function dressCity(level, A) {
 
 // [assets] the LA underpass shell: swept along the course so it follows the curve. Glazed cream tiles (a drawn texture, 15 x 7.5 cm
 // running bond, glossy) with grime from the gutter and streaks under the haunch (vertex colours), walkway slabs, concrete ceiling
-// and outer shell (the library's concrete scans), LED strips as one emissive instanced mesh.
+// and outer shell (the library's concrete scans), rows of linear LED luminaires [city2].
 async function tunnelShell(level, A, tun, P, E, H, WK, strips) {
   const tileTex = (() => {
     const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d');
@@ -514,11 +529,38 @@ async function tunnelShell(level, A, tun, P, E, H, WK, strips) {
   }
   strip([(e) => [-(e + WK - 0.7), H], (e) => [e + WK - 0.7, H]], concM, 'ceiling', 4, () => 0.62);
   strip([(e) => [-(e + WK + 0.9), H + 1.3], (e) => [e + WK + 0.9, H + 1.3]], concM, 'roof', 4, () => 0.6);
-  // LED strips
-  const im = new THREE.InstancedMesh(new THREE.BoxGeometry(0.22, 0.05, 3.7), new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, fog: true }), strips.length);
-  const M = new THREE.Matrix4(), Qn = new THREE.Quaternion(), V = new THREE.Vector3(), Sc = new THREE.Vector3(1, 1, 1), C = new THREE.Color(0xe8f0ff).multiplyScalar(5);
-  strips.forEach((q, i) => { M.compose(V.set(q[0], q[1], q[2]), Qn.setFromAxisAngle(new THREE.Vector3(0, 1, 0), q[3]), Sc); im.setMatrixAt(i, M); im.setColorAt(i, C); });
-  im.frustumCulled = false; im.name = 'city:tunnel-leds'; level.root.add(im);
+  // [city2] the luminaires: the user's linear LED overhead fittings (city_tunlum, 2 m, heat-sink fins) in a row along each haunch,
+  // one every 12 m, hung 0.3 m below the soffit on two drop rods from a galvanised conduit that runs the length of the tunnel; the
+  // diffuser lit (emission map). Groups of three per side are one instanced mesh each (culled as a group), with a clustered far copy
+  // beyond 40 m (THREE.LOD). Was: continuous emissive LED strips.
+  const fixtures = strips.filter((q, k) => (k >> 1) % 3 === 0), rods = [], conduit = [], diffusers = [];
+  for (const q of strips) conduit.push([q[0], q[1] - 0.02, q[2], 0.05, 0.05, 4.02, q[3], 0x9aa0a4, 1]);
+  const parts = A && A.propInfo && A.propInfo('city_tunlum') ? await A.loadPropMeshes('city_tunlum').catch(() => []) : [];
+  const M = new THREE.Matrix4(), Qn = new THREE.Quaternion(), V = new THREE.Vector3(), Sc = new THREE.Vector3(1, 1, 1), UP = new THREE.Vector3(0, 1, 0);
+  if (parts.length) {
+    const { clusterLod } = await import('../core/lod.js');
+    const flip = (g) => { const c = g.clone(); c.rotateZ(Math.PI); c.computeBoundingBox(); c.translate(0, -c.boundingBox.max.y, 0); return c; };   // diffuser down, mounting face at y = 0
+    const near = parts.map((p) => { const m = p.material.clone(); m.emissive = new THREE.Color(0xeef4ff); m.emissiveIntensity = m.emissiveMap ? 2.6 : 0; return { geo: flip(p.geometry), mat: m }; });
+    const far = near.map((p) => ({ geo: clusterLod(p.geo, 600), mat: p.mat }));
+    for (let g0 = 0; g0 < fixtures.length; g0 += 6) {
+      const grp = fixtures.slice(g0, g0 + 6), lod = new THREE.LOD(), cx = grp.reduce((a, q) => a + q[0], 0) / grp.length, cy = grp[0][1], cz = grp.reduce((a, q) => a + q[2], 0) / grp.length;
+      lod.position.set(cx, cy, cz);
+      for (const [set, dist] of [[near, 0], [far, 40]]) {
+        const holder = new THREE.Group();
+        for (const p of set) { const im = new THREE.InstancedMesh(p.geo, p.mat, grp.length); im.name = 'city:tunnel-lum'; grp.forEach((q, i) => { M.compose(V.set(q[0] - cx, -0.28, q[2] - cz), Qn.setFromAxisAngle(UP, q[3]), Sc); im.setMatrixAt(i, M); }); im.computeBoundingSphere(); im.castShadow = false; holder.add(im); }
+        lod.addLevel(holder, dist);
+      }
+      lod.addLevel(new THREE.Group(), 320);   // nothing at all from far off
+      lod.name = 'city:tunnel-lums'; level.root.add(lod);
+      for (const q of grp) diffusers.push(q);
+      for (const q of grp) for (const o of [-0.7, 0.7]) rods.push([q[0] + Math.sin(q[3]) * o, q[1] - 0.15, q[2] + Math.cos(q[3]) * o, 0.02, 0.28, 0.02, q[3], 0x8a9094, 1]);
+    }
+  }
+  boxesMesh(level, conduit.concat(rods), { name: 'city:tunnel-conduit', roughness: 0.5, metalness: 0.6, cast: false });
+  if (diffusers.length) {   // the lit opal diffuser under each fitting (one unlit instanced draw, above tone mapping so it blooms)
+    const dm = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.24, 1.86).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xeef4ff).multiplyScalar(3.2), toneMapped: false, fog: true }), diffusers.length);
+    diffusers.forEach((q, i) => { M.compose(V.set(q[0], q[1] - 0.28 - 0.145, q[2]), Qn.setFromAxisAngle(UP, q[3]), Sc); dm.setMatrixAt(i, M); }); dm.frustumCulled = false; dm.name = 'city:tunnel-diffusers'; level.root.add(dm);
+  }
 }
 
 // [new2] Neon on the shopfronts: a few of the SHOPS runs get a made-up name in glass tubes over the door (one canvas atlas,
