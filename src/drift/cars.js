@@ -15,13 +15,13 @@ export const TUNE = {
   spindle: { muF: 1.1, muR: 1.14, slipPeakA: 0.14, steerLock: 0.9, steerRate: 6.4, yawInertia: 0.9, spool: 1.2 },          // rotary: featherweight, rotates fast, peaky
   ronin: { muF: 1.08, muR: 1.16, slipPeakA: 0.15, steerLock: 0.86, yawInertia: 1.05, spool: 1.4 },                          // twin-turbo six: stable, torquey
   kaiju: { muF: 1.06, muR: 1.15, slipPeakA: 0.15, steerLock: 0.85, yawInertia: 1.08, spool: 1.9 },                          // big single turbo: lazy, then a lot
-  rival: { tcBase: 1, muF: 1.16, muR: 1.22, slipPeakA: 0.13, steerLock: 0.84, steerRate: 6, cdA: 0.74, clA: 0.8 },                     // race V8 coupe: sharp, grippy, linear
+  rival: { muF: 1.16, muR: 1.22, slipPeakA: 0.13, steerLock: 0.84, steerRate: 6, cdA: 0.74, clA: 0.8 },                     // race V8 coupe: sharp, grippy, linear
   // forgiving: progressive tires that break away early and gently, quick steering
   // 1980s flat-twelve wedge: long, wide-tailed and mid-engined, smooth power. Slow to rotate, slow to stop rotating: big stable arcs
   // modern muscle: torque everywhere, long wheelbase feel, heavy nose
   brawler: { muF: 1.05, muR: 1.14, slipPeakA: 0.15, steerLock: 0.86, yawInertia: 1.06, cdA: 0.74, clA: 0.18, torqueLow: 0.74, driftLimit: 0.68 },
   // rear engine, big wing, track tires: huge grip and traction, a sharp peak, and a tail that keeps swinging once it goes
-  sturm: { lowFront: 0.35, assistDamp: 0.24, muF: 1.2, muR: 1.55, slipPeakA: 0.12, slideR: 0.8, tireFall: 1.5, brakeBias: 0.54, engBrakeK: 2.4, steerLock: 0.8, steerRate: 6.5, loadRate: 18, yawInertia: 1.08, cdA: 0.78, clA: 1.3, aeroBal: 0.22, cgH: 0.44, driftLimit: 0.6 },
+  sturm: { absLatR: 0.8, lowFront: 0.35, assistDamp: 0.24, muF: 1.2, muR: 1.55, slipPeakA: 0.12, slideR: 0.8, tireFall: 1.5, brakeBias: 0.54, engBrakeK: 2.4, steerLock: 0.8, steerRate: 6.5, loadRate: 18, yawInertia: 1.08, cdA: 0.78, clA: 1.3, aeroBal: 0.22, cgH: 0.44, driftLimit: 0.6 },
   // 1980s twin-turbo: light, quick to rotate, nothing below the boost threshold and then all of it
   veloce: { muF: 1.08, muR: 1.17, slipPeakA: 0.135, steerLock: 0.82, steerRate: 6, spool: 1.5, boostLow: 0.4, boostAt: 0.4, boostBand: 0.18, boostExp: 1.7, cdA: 0.62, clA: 0.5, cgH: 0.4, yawInertia: 0.9, driftLimit: 0.6 },
   // modern V12 flagship: wide, heavy, sticky, and the power keeps building all the way to 8700
@@ -53,11 +53,15 @@ export function buildSpec(car) {
   // drifting does not get harder, and breaking traction is a clearer step (easier to commit to a slide)
   const gk = S.gripK ?? 1.7; S.muF *= gk; S.muR *= gk; S.tireSlide = S.tireSlide ?? 0.87;   // [lead] sliding keeps ~87% of peak grip, as real tires do: steerable slides, no runaway rotation after a handbrake pull
   S.steerLock = Math.min(0.72, S.steerLock * 1.14);   // [lead] about 41 deg at the wheels, like a real car: more is past what the fronts can use and only plows                   // more lock at parking-lot speed (tighter turning circle)
-  // [lead] traction control strength by kind: supercars, hypercars and track cars hold the road; drift builds get a lighter touch
-  if (S.tcBase === undefined) S.tcBase = /^(super|hyper|sports)$/.test(String(car.class || '')) ? 1 : 0.6;
-  if (S.tcBase >= 1 && S.tcSteer === undefined) S.tcSteer = 0;
   S.tyreSlide = S.tireSlide; if (S.tireFall) S.tyreFall = S.tireFall;   // the vehicle model's own names
-  S.muR *= 1.04;                                                    // planted rear: it lets go when provoked, not on a normal corner exit                 // the rears give up a little more once they are sliding: easier to get sideways and to stay there
+  // [hs3] no traction or stability control: the balance comes from the tires. The rears grip 12% more than the fronts
+  // relative to their load (x1.04 x1.12), so at the limit of a normal corner the nose runs wide first (understeer) and the
+  // tail stays behind the car through a slalom; once they ARE sliding (handbrake, clutch kick, power in a low gear) they
+  // keep 72% of their peak (was 87%), so a slide does not scrub the speed away and the gas keeps driving it.
+  // Measured (dev/gripturn.mjs, dev/swing.mjs, dev/driftspeed.mjs) against the old electronic aids, see OVERNIGHT_LOG [hs3].
+  S.muR *= 1.04 * (S.rearGripK ?? 1.12);
+  S.slideR = (S.rearSlide ?? 0.72) * (S.slideR ? S.slideR / S.tireSlide : 1);   // (a car with its own rear slide keeps its character relative to the rest)
+  S.kickGain = S.kickGain ?? 7;                                     // clutch kick: the dumped revs must still break the stickier rears loose
   S.brakeForce = S.brakeForce || S.mass * G * 1.22 * (S.brakeForceK || 1) * (1 + (gk - 1) * 0.6);
   // the handbrake must lock the rear axle on any surface, at any speed (downforce included)
   S.handbrakeT = S.handbrakeT || 1.9 * S.muR * (S.muLong || 1.08) * S.mass * G * (1 - S.frontBias) * S.wheelR;

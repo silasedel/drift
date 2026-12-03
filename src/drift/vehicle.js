@@ -2,7 +2,9 @@
 //  - per-wheel combined-slip tires (friction ellipse, peak then a gentle fall-off so slides are holdable),
 //  - longitudinal + lateral load transfer (per-car suspension lag), load-sensitive grip, per-wheel surface grip and drag,
 //  - engine torque curve → gearbox → locked rear differential (optional front drive for AWD), rev limiter, turbo lag,
-//    clutch kick, engine braking, auto or manual shifting,
+//    clutch kick, engine braking, auto or manual shifting. No traction control and no stability control: grip and
+//    balance come from the tires (cars.js) and the chassis,
+//  - ABS (plain brake behavior: the pedal never locks a wheel, and keeps some of the tire for steering),
 //  - handbrake that really locks the rear axle (and cuts the clutch while it is pulled), front/rear brake bias,
 //  - driver aids that only move the controls a person has: steering that follows the direction of travel (what the
 //    self-aligning torque does to a loosely held wheel) and an eased throttle past a slide-angle limit. Nothing adds
@@ -225,50 +227,10 @@ export class Vehicle {
       this.boost += (tb - this.boost) * Math.min(1, dt * (tb > this.boost ? S.spool : 6));
       const lo = S.boostLow ?? 0.55; boostMul = lo + (1 - lo) * Math.pow(this.boost, S.boostExp ?? 1);
     } else this.boost = this.throttle;
-    // traction help (assist 0.5 and up, fading out below): while the car is not sliding, the right foot is eased to keep
-    // the rears at the top of their grip instead of smoking them, so a floored launch or a floored corner exit hooks up
-    // rather than sitting on the limiter. It lets go the moment the car is sideways, or you pull the handbrake, kick the
-    // clutch or brake: wheelspin on purpose is always yours. (With assist low, flooring it in a corner is a power-over.)
-    if (inp.clutch || this.handbrake > 0.3) this.tcOff = 1.2; else if (this.tcOff > 0) this.tcOff -= dt;
-    if (this.tcOff > 0 && Math.abs(this.beta) > 0.12) this.tcOff = Math.max(this.tcOff, 0.3);   // [lead] a drift you started stays yours until the car is straight again
-    // a feint (Scandinavian flick): off the throttle, lock one way, then the other inside half a second. That is a
-    // deliberate drift entry and the help stands back. (Without the lift it is just a quick correction on the keys, and
-    // counting those as feints turned the stability help off mid-corner whenever a keyboard driver corrected.)
-    this.liftT = thrIn < 0.25 ? 0 : (this.liftT ?? 9) + dt;
-    const sgNow = Math.abs(inp.steer || 0) > 0.6 ? Math.sign(inp.steer) : 0;
-    if (sgNow) { if (this.flSg && sgNow !== this.flSg && this.flT < 0.5 && this.liftT < 0.4 && speed > 8) this.tcOff = Math.max(this.tcOff, 1.2); if (sgNow !== this.flSg) this.flT = 0; this.flSg = sgNow; }
-    this.flT = (this.flT ?? 9) + dt;
-    // Drifts start from what a driver does on purpose: the handbrake, a clutch kick, a feint, or (a drift car only) the
-    // throttle buried in first or second. Anything else (a held corner, a lift, a stab of brake, a floored exit in a
-    // higher gear) is a grip corner and the traction control keeps it one, on every car, at full strength.
-    const deliberate = this.deliberate = this.tcOff > 0 || ((S.tcBase ?? 0.6) < 1 && this.gear >= 1 && this.gear <= 2);
-    const tcL = deliberate ? Math.max(clamp(a / 0.5, 0, 1), S.tcBase ?? 0.6) : 1;   // [lead] every car has traction control (S.tcBase), as real ones do; the assist setting can only add
-    let tc = 1;
-    {
-      // "sliding" = the rear axle is moving sideways well past its grip angle (judged by speed at donut pace, where angles mean little)
-      const vRl = Math.abs(vl + this.r * this.lr), aR = vRl / Math.max(Math.abs(u), 3) / S.slipPeakA;
-      const slidingK = speed > 5 ? clamp((aR - 1.35) / 0.8, 0, 1) : clamp((vRl - 0.9) / 1.0, 0, 1);
-      // (asking for turn AND power at speed is asking for the tail: the help backs off with steering input, above walking pace)
-      const want = tcL * (deliberate ? (1 - slidingK * (1 - 0.85 * (S.tcBase ?? 0.6))) * (1 - (S.tcSteer ?? 0.3) * aIn * clamp((speed - 7) / 6, 0, 1)) : 1) * (this.tcOff > 0 || this.brake > 0.15 || reverse || u < -0.5 ? 0 : 1);
-      // (measured against the OUTSIDE rear wheel: with a locked diff the inside one always scrubs in a tight turn, and
-      // judging by the axle's middle would stall the car at full lock)
-      const uOut = u + Math.abs(this.r) * S.track * 0.5;
-      const sx = (this.wRear * wR - uOut) / Math.max(Math.abs(uOut), 2.2) / S.slipPeakK;      // rear slip against its peak
-      // cornering already uses part of the tire: the drive gets what is left of the circle
-      const room = speed > 8 ? Math.sqrt(Math.max(0.05, 1.08 - Math.min(aR, 1.02) ** 2)) : 1.05;   // (walking pace: full drive, or full lock would stall it)
-      const hold = clamp(1 - (sx - room) / ((S.tcBase ?? 0.6) >= 1 ? 0.45 : 0.9), 0.04, 1);   // [lead] strong systems cut sooner
-      this.tcW = (this.tcW ?? 0) + (want - (this.tcW ?? 0)) * Math.min(1, dt * 10);
-      tc = 1 - this.tcW * (1 - hold);
-      // stability: not a deliberate slide, and the rear axle is past its grip angle → the power comes off until it is back
-      // (the drive was eating the circle the rears need to hold the corner)
-      if (!deliberate && speed > 8 && u > 0) tc = Math.min(tc, clamp(1 - (aR / (S.rearPeakK ?? 0.72) - (S.escAt ?? 1.0)) / 0.45, 0.06, 1));
-      // mid-slide the same foot keeps the wheelspin useful (a few m/s over road speed, more as speed rises) instead of
-      // pinning the engine on the limiter; a clutch kick or a handbrake release gets its burst first
-      // (a donut or a slow power turn gets more spin to work with, but still short of the limiter in first)
-      const spinCap = 3 + 0.2 * Math.max(u, 0) + 4.5 * clamp(1 - (speed - 4) / 6, 0, 1), wS = tcL * (this.tcOff > 0 || reverse ? 0 : 1);   // [hs] a drift you started is yours to the end: no wheelspin cap (it ate up to 40% of the power mid-drift and the car bled speed with the gas flat)
-      tc = Math.min(tc, 1 - wS * (1 - clamp(1 - (this.wRear * wR - uOut - spinCap) / 2, 0.08, 1)));
-      this.tcCut = (this.tcCut ?? 1) + (tc - (this.tcCut ?? 1)) * Math.min(1, dt * (tc < (this.tcCut ?? 1) ? 60 : 12)); tc = this.tcCut;
-    }
+    // No traction control and no stability control: the engine's torque reaches the rear tires as the right foot asks
+    // (only the fixed per-gear engine map, S.gearCap, and the steering-assist drift limiter, which is off at assist 0).
+    // What keeps a normal corner a grip corner is the tires and the chassis (see cars.js).
+    const tc = 1;
     const engT = this.torqueAt(engRpm) * (S.driveK ?? 1) * (S.gearCap && this.gear >= 1 ? S.gearCap[this.gear - 1] : 1) * this.throttle * boostMul * this.powerCut * limK * tc;
     const engBrake = engRpm > S.idle + 250 ? (0.06 + 0.1 * engRpm / S.redline) * S.torqueNm * (S.engBrakeK ?? 1) * (1 - this.throttle) : 0;
     if (!kicking) driveT = (engT - engBrake + this.kick * S.torqueNm * (S.kickGain ?? 4) * this.clutch) * ratio * 0.9;
@@ -320,16 +282,6 @@ export class Vehicle {
     // ---- tires
     const brakeF = this.brake * S.brakeForce;                      // total brake force (N) at full pedal
     let Ff = 0, Fr = 0, tau = 0, rollF = 0;
-    // stability control (what a modern car's ESC does): no drift was asked for, the rear axle is sliding past its grip
-    // angle and the slide is turning the car further into the corner → brake the OUTSIDE front wheel, which yaws the
-    // nose back out, and let go as the rear hooks up. A real wheel's real brake, so it slows the car a little too.
-    // Measured (dev/swing.mjs): without it a quick left-right on the keys at 120 km/h swung the tail further at every
-    // change of direction until the car spun (every RWD coupe).
-    this.escB = 0; this.escW = -1;
-    if (!this.deliberate && speed > 8 && u > 3 && (S.escYaw ?? 1) > 0) {
-      const vRr = vl + this.r * this.lr, aRr = Math.abs(vRr) / Math.max(Math.abs(u), 3) / (S.slipPeakA * (S.rearPeakK ?? 0.72));
-      if (vRr * this.r > 0) { this.escB = clamp((aRr - (S.escYawAt ?? 0.85)) / 0.5, 0, 1) * (S.escYaw ?? 1); this.escW = this.r > 0 ? 1 : 0; }
-    }
     const slideK = S.tyreSlide, fall = S.tyreFall ?? 0.9, muX = S.muLong ?? 1.08, rk = this._rk;
     // front pair, and the rear pair's kinematics
     for (let i = 0; i < 4; i++) {
@@ -346,7 +298,6 @@ export class Vehicle {
       const syn = (vyw / den) / S.slipPeakA;
       // non-driven (or part-driven) front: longitudinal force is commanded, lateral takes what is left of the ellipse
       let cmd = -Math.sign(vxw) * brakeF * S.brakeBias * 0.5 * (Math.abs(vxw) < 0.4 ? Math.abs(vxw) / 0.4 : 1);
-      if (i === this.escW) cmd -= Math.sign(vxw) * this.escB * cap * muX * 0.85;
       if (rearSplit < 1) cmd += driveT * (1 - rearSplit) * 0.5 / wR;
       // ABS: braking while the tire is also cornering keeps a share of the circle for the turn (slip held near its peak
       // instead of locking), so a keyboard brake mid-corner still steers
