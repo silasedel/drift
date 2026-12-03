@@ -83,6 +83,8 @@ export class Vehicle {
 
   torqueAt(rpm) {
     const S = this.S, x = rpm / S.redline;
+    // [ev] electric motor: full torque from standstill up to the base speed, then constant power, fading out at the motor's top speed
+    if (S.electric) { const w = Math.max(1, rpm) * TAU / 60; return Math.max(0, Math.min(S.torqueNm, (S.powerKW * 1000) / w) * clamp((1.03 - x) / 0.08, 0, 1)); }
     // smooth curve through: idle 0.62·Tmax → peak torque at tq → power peak at pw → redline
     const tq = S.torquePeak, pw = S.powerPeak;
     const Tp = (S.powerKW * 1000) / (pw * S.redline * TAU / 60);       // torque at the power peak
@@ -205,6 +207,7 @@ export class Vehicle {
     const aRear = Math.atan2(Math.abs(vl + this.r * this.lr), Math.max(Math.abs(u), 3)) * clamp((speed - 4) / 4, 0, 1);
     const sideK = clamp((aRear - 0.14) / 0.17, 0, 1);
     const rearUse = clamp((aRear / (S.slipPeakA * (S.rearPeakK ?? 0.72)) - (S.diveUse0 ?? 0.6)) / 0.8, 0, 1);   // rears nearing their peak
+    // (sideK is also read by the tires' midGrip below)
     // ---- loads
     const m = S.mass, hcg = S.cgH, L = S.wheelbase, W = S.track;
     const down = 0.5 * 1.2 * S.clA * speed * speed;
@@ -228,10 +231,14 @@ export class Vehicle {
     this.shiftT -= dt;
     // the handbrake lever cuts the clutch while it is pulled (a drift car's clutch switch): the engine keeps its revs,
     // the rear axle is free to lock, and letting go dumps the revs back in
-    const kicking = !!inp.clutch || this.handbrake > 0.45 || this.shiftT > 0 || ratio === 0;
+    // [ev] S.electric: single-speed motor drive, no clutch (no kick, no launch slip, no free revs), no rev limiter; the
+    // handbrake lever cuts the motor torque so the rear axle can lock
+    const elec = !!S.electric;
+    const kicking = !elec && (!!inp.clutch || this.handbrake > 0.45 || this.shiftT > 0 || ratio === 0);
     const wheelRpm = Math.max(0, this.wRear * ratio) * 60 / TAU;     // zero while the wheels turn against the gear (rolling back in first)
     let engRpm, driveT = 0;
-    if (kicking) {
+    if (elec) { engRpm = Math.abs(this.wRear * ratio) * 60 / TAU; this.clutch = 1; this.kick = 0; this.engineFree = engRpm; }
+    else if (kicking) {
       // clutch open: the engine revs freely
       const tgt = S.idle + (S.redline * 1.02 - S.idle) * this.throttle;
       this.engineFree += (tgt - this.engineFree) * Math.min(1, dt * (tgt > this.engineFree ? (S.revUp ?? 7) : 3));
@@ -251,7 +258,7 @@ export class Vehicle {
     // (the flag still pulses for the sound and the dash)
     const redl = reverse ? S.redline * 0.6 : S.redline;              // reverse is governed: about 40 km/h
     const limK = clamp((redl * 1.005 - engRpm) / (redl * 0.025), 0, 1);
-    if (engRpm >= S.redline * 0.992 && this.throttle > 0.2) { this.limiter = true; this.limT = 0.05; } else if (this.limiter) { this.limT -= dt; if (this.limT <= 0) this.limiter = false; }
+    if (!elec && engRpm >= S.redline * 0.992 && this.throttle > 0.2) { this.limiter = true; this.limT = 0.05; } else if (this.limiter) { this.limT -= dt; if (this.limT <= 0) this.limiter = false; }
     // turbo boost lags behind throttle and revs
     let boostMul = 1;
     if (S.turbo) {
@@ -266,6 +273,7 @@ export class Vehicle {
     const engT = this.torqueAt(engRpm) * (S.driveK ?? 1) * (S.gearCap && this.gear >= 1 ? S.gearCap[this.gear - 1] : 1) * this.throttle * boostMul * this.powerCut * limK * tc;
     const engBrake = engRpm > S.idle + 250 ? (0.04 + 0.06 * engRpm / S.redline) * S.torqueNm * (S.engBrakeK ?? 1) * (1 - this.throttle) : 0;
     if (!kicking) driveT = (engT - engBrake + this.kick * S.torqueNm * (S.kickGain ?? 4) * this.clutch) * ratio * 0.9;
+    if (elec && (this.handbrake > 0.45 || reverse)) driveT *= this.handbrake > 0.45 ? 0 : 0.25;   // [ev] handbrake cuts the motors; reverse is torque-limited
     this.rpm += (clamp(engRpm, S.idle * 0.9, S.redline * 1.02) - this.rpm) * Math.min(1, dt * 30);
     // ---- gearbox. Decisions use the shaft speed a real box sees: the faster of the wheels and the road (so wheelspin
     // shifts up instead of sitting on the limiter, and a locked handbrake axle never asks for first at 100 km/h),
@@ -325,7 +333,7 @@ export class Vehicle {
       const c = front ? cd : 1, s = front ? sd : 0;
       const vxw = uw * c - vw * s, vyw = uw * s + vw * c;          // in the wheel's own frame
       // [lead] grip rises a little with speed (≈ downforce on a performance car): +12% from 60 to 150 km/h, so fast corners are not a hard wall
-      const mu = (front ? S.muF : S.muR) * this.wheelGrip[i] * (1 - S.loadSens * (Fz[i] / (m * G * 0.25) - 1)) * (1 + (front ? (S.frontAero ?? 0.28) : (S.rearAero ?? 0.34)) * clamp((speed - 11) / 25, 0, 1) * clamp(1 - (S.clA || 0), 0, 1)) * (front ? 1 + (S.lowFront ?? 0) * clamp((22 - speed) / 14, 0, 1) : 1);   // [lead] lowFront: extra front bite at city speed only (a tail-heavy car that would otherwise plow), gone by ~80 km/h   /* cars with real downforce (clA) already have it */   // [lead] the fronts gain more than the rears at speed: the nose follows the turn
+      const mu = (front ? S.muF : S.muR) * this.wheelGrip[i] * (1 - S.loadSens * (Fz[i] / (m * G * 0.25) - 1)) * (1 + (front ? (S.frontAero ?? 0.28) : (S.rearAero ?? 0.34)) * clamp((speed - 11) / 25, 0, 1) * clamp(1 - (S.clA || 0), 0, 1)) * (front ? 1 + (S.lowFront ?? 0) * clamp((22 - speed) / 14, 0, 1) : 1) * (1 + (front ? (S.midGrip ?? 0) : (S.midGripR ?? S.midGrip ?? 0)) * clamp(((S.midGripTo ?? 28) - speed) / 10, 0, 1) * (1 - (front ? (S.midGripSlide ?? 0) : (S.midGripSlideR ?? S.midGripSlide ?? 0)) * sideK));   // [tt] midGrip / midGripR: more grip up to ~65 km/h, fading out by 100 and as the rears slide (midGripSlide x sideK): tighter low-medium speed grip turns, drift balance unchanged   // [lead] lowFront: extra front bite at city speed only (a tail-heavy car that would otherwise plow), gone by ~80 km/h   /* cars with real downforce (clA) already have it */   // [lead] the fronts gain more than the rears at speed: the nose follows the turn
       const cap = Math.max(0, mu * Fz[i]);
       const den = Math.max(Math.abs(vxw), 2.2);
       rollF += (SURF_DRAG[this.surf[i]] ?? 0.014) * Fz[i];
@@ -363,8 +371,8 @@ export class Vehicle {
       // limited-slip differential (S.diffTBR = torque bias ratio; none = locked): the axle can only take as much drive as
       // the lighter-loaded wheel can react, times the bias ratio. Hard cornering unloads the inside rear, so floored power
       // spins it up instead of overpowering the loaded outside tire. A mechanical part, not an aid.
-      const TBR = S.diffTBR;
-      if (TBR && Tdrive > 0) { const cMin = Math.min(rk[0][2], rk[1][2]) * muX * wR; Tdrive = Math.min(Tdrive, cMin * (1 + TBR) + (S.diffPreload ?? 150)); }
+      const TBR = S.diffTBR;   // [tt] diffMinShare: a floor on the light wheel's share (clutch-type preload), see cars.js
+      if (TBR && Tdrive > 0) { const cMin = Math.max(Math.min(rk[0][2], rk[1][2]), (S.diffMinShare ?? 0) * (rk[0][2] + rk[1][2]) * 0.5) * muX * wR; Tdrive = Math.min(Tdrive, cMin * (1 + TBR) + (S.diffPreload ?? 150)); }
       let w = this.wRear;
       const N = 3, hdt = dt / N;
       for (let k = 0; k < N; k++) {

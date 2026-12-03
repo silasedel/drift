@@ -44,7 +44,7 @@ export function buildSpec(car) {
   const sp = car.spec || {}, d = car.dims || {};
   const L0 = String(sp.layout || '').toLowerCase(), layout = L0 === 'mid' || L0 === 'mr' ? 'MR' : L0 === 'rear' || L0 === 'rr' ? 'RR' : L0 ? 'FR' : (car.class === 'super' || car.class === 'hyper' ? 'MR' : 'FR');
   const S = {
-    id: car.id, mass: sp.massKg || 1350, powerKW: sp.powerKW || 220, torqueNm: sp.torqueNm || 360, redline: sp.redline || 7200, idle: sp.idle || 900,
+    id: car.id, mass: sp.massKg || 1350, powerKW: sp.powerKW || 220, torqueNm: sp.torqueNm || 360, redline: sp.redline || 7200, idle: sp.electric ? 0 : sp.idle || 900, electric: !!sp.electric,   // [ev] electric: no idle, see Vehicle.torqueAt
     drivetrain: sp.drivetrain === 'AWD' ? 'AWD' : 'RWD', rearSplit: 0.72, turbo: !!sp.turbo, engine: sp.engine || 'i4', cylinders: sp.cylinders || 4,
     wheelbase: d.wheelbase || 2.6, track: ((d.trackF || 1.55) + (d.trackR || 1.55)) / 2, wheelR: d.wheelRadius || 0.33, length: d.length || 4.5, width: Math.min(d.width || 1.8, ((d.trackF || 1.55) + (d.trackR || 1.55)) / 2 + 0.34),
     frontBias: sp.weightFront || (layout === 'MR' ? 0.43 : layout === 'RR' ? 0.39 : 0.53), cgH: 0.47, layout,
@@ -71,6 +71,15 @@ export function buildSpec(car) {
   // Measured (dev/gripturn.mjs, dev/swing.mjs, dev/driftspeed.mjs) against the old electronic aids, see OVERNIGHT_LOG [hs3].
   S.muR *= 1.04 * (S.rearGripK ?? 1.165);
   S.muF *= S.frontGripK ?? 1.07;   // [hs] fronts 7% grippier (and the rears 4% to keep the balance): the front axle set the limit of every normal turn
+  // [tt] tighter turns at low-medium speed ("make the front tires stick a little better so the car takes tighter turns"):
+  // fronts +18%, rears +10% (midGrip / midGripR) up to ~65 km/h, fading out by 100 km/h, and only while the car grips: it
+  // fades out as the rears slide past 8-18 deg (midGripSlide), so a drift's balance is what it was (with it on in the slide
+  // too, the keyboard drift bot holding the key in a slide spun and hit more). Held key at 60 km/h: radius ~15%
+  // tighter, rears still at <= 75% of their peak slip at the limit (nose-limited as before); above 100 km/h unchanged. The
+  // rears get less so a low-gear power-over still breaks them loose at 40 km/h (+18% stopped it on six cars). The LSD cars
+  // (diffTBR) keep 8% of the axle's drive when the inside rear goes light (diffMinShare): with the extra grip the inside
+  // wheel unloaded at ~2 g and the diff cut the drive, so a held corner bogged from 60 to 40 km/h. dev/tightturn.mjs.
+  S.midGrip = S.midGrip ?? 0.18; S.midGripR = S.midGripR ?? 0.1; S.midGripSlide = S.midGripSlide ?? 1; S.diffMinShare = S.diffMinShare ?? 0.08;
   S.slideR = (S.rearSlide ?? 0.78) * (S.slideR ? S.slideR / S.tireSlide : 1);   // (a car with its own rear slide keeps its character relative to the rest)
   S.kickGain = S.kickGain ?? 7;                                     // clutch kick: the dumped revs must still break the stickier rears loose
   // [hs] brakes: about 1 g at full pedal, as a road car on good tires (40 m from 100 km/h). They used to be sized with the
@@ -78,12 +87,12 @@ export function buildSpec(car) {
   S.brakeForce = S.brakeForce || S.mass * G * 0.98 * (S.brakeForceK || 1);
   // [brk] the brake in a drift ("the brake does too much, the second I press it mid-drift it loses traction"): sideways, a
   // full pedal is a soft 70% (brakeSideCap), the sliding rears' brake fades to ~10% off the gas (rearSlideBrake; with
-  // the gas down most of it stays, where it only trims the wheelspin: rearSlideThr), and under braking 80%
-  // of the pitch moment reaches the axles in a grip corner, 50% once the rears are near their limit (diveK / diveSlideK,
+  // the gas down most of it stays, where it only trims the wheelspin: rearSlideThr), and under braking 65%
+  // of the pitch moment reaches the axles in a grip corner, 40% once the rears are near their limit (diveK / diveSlideK,
   // anti-dive geometry): a brake tap trims speed and adds a few degrees, a held brake slows the slide without spinning it,
   // and a brake at turn-in loads the nose without snapping the tail. Straight-line stops unchanged (36-42 m from 100 km/h).
   // Measured with dev/brakedrift.mjs (held / entry / mid; --nobrk = without these).
-  S.brakeSideCap = S.brakeSideCap ?? 0.7; S.rearSlideBrake = S.rearSlideBrake ?? 0.1; S.rearSlideThr = S.rearSlideThr ?? 0.6; S.diveK = S.diveK ?? 0.8; S.diveSlideK = S.diveSlideK ?? 0.5;
+  S.brakeSideCap = S.brakeSideCap ?? 0.7; S.rearSlideBrake = S.rearSlideBrake ?? 0.1; S.rearSlideThr = S.rearSlideThr ?? 0.6; S.diveK = S.diveK ?? 0.65; S.diveSlideK = S.diveSlideK ?? 0.4;
   // the handbrake must lock the rear axle on any surface, at any speed (downforce included)
   S.handbrakeT = S.handbrakeT || 1.9 * S.muR * (S.muLong || 1.08) * S.mass * G * (1 - S.frontBias) * S.wheelR;
   // gearbox: six ratios spread geometrically from a first gear good for ~0.2 of top speed up to top speed at the redline
