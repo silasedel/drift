@@ -910,3 +910,12 @@ User: "The city map is still terrible. Lots of generic places and lots of flat a
 **Checks**
 - All four tiers compile with no console errors on island, city and sakura.
 - NaN scan: no NaN / Inf (only the sun disc above 30 000).
+
+### Garage pass: swap stalls, driver, plates, badges, ratings, card [roster2]
+
+- **Swap stalls** (headless Chromium, all 29 cars, garage open): the turntable car is swapped only when its GLB is warmed for the garage and the new instance's own shader variants are compiled (old car stays shown meanwhile); swapped-out cars park their materials so programs stay linked. Second lap through all cars: worst frame after each swap 2-7 ms, 0 new programs (before: 20-690 ms and a recompile on many cars every visit). First lap: frames after a swap median 4 ms, worst 76 ms; one ~0.95 s frame while the garage's background preload starts. The car appears 0.15-1.3 s after the click while it is prepared (no frozen frame).
+- **Driver**: `src/drift/driver.js`, an MPFB2/MakeHuman (CC0) human from the Southline library, seated and posed per car (IK hands on the rim), baked static. Shots `dev/shots/drv_*.jpg`, `drvf_*.jpg`.
+- **Plates**: plain white plates with the logo centred on all 29 cars; recesses fixed on 6 cars (Tesla trunk-lid recess, tilted). Sheets `dev/shots/plates_rear_sheet.jpg`, `plates_front_sheet.jpg`.
+- **Badges**: `tools/cars/cfg/badges.json` + `glbtexedit.py` (23 cars' textures), `glbkill.py` emblem geometry on 12 cars. Interior / engine-bay labels (gauges, under-hood stickers) left.
+- **Ratings** for all 29 on the full 1-10 range (see cars.js STATS). Rating vs in-game feel, for the physics agent: Tesla (drift 1.5) and C6 drift a lot with the Lot bot (51% / 52% of the lap sideways); R35 (2.5) 29%; F40 rated control 3.5 but has no ABS model and handles like the others.
+- **UI**: RATING / SPECS card fixed at 380 x 512 in both states, quiet tabs, specs sheet without the basics, electric drivetrain text, class tabs not clipped, grid cards picture + name only at half saturation. Shots `dev/shots/ui_toggle_rating.jpg`, `ui_toggle_specs_nohover.jpg`, `ui_grid_all.jpg`, `ui_grid_hyper.jpg`.
