@@ -303,6 +303,9 @@ const HEIGHT_FN = CITY_GLSL + VOLC_FN + /* glsl */`
 // [tg] pass 2c of the bake (see Terrain.bake)
 const SHAPE_FS = /* glsl */`
   uniform sampler2D tH, tHB; uniform float uOutCell; uniform vec4 uShA, uShB, uShC;
+  #ifdef TG_LEDGE
+  uniform vec4 uShD;   // [rr] tread share on gentle ground, tread share on steep walls, joint spacing (m), how far the riser jogs at a joint
+  #endif
   // uShA: band height (m), grade of the wooded benches, share of a band's width that is bench, how much of the wall is banded at least (0..1)
   // uShB: metres the bands wander, dip of the beds, flute depth (m), flute spacing (m)
   // uShC: gully depth (m), grade where shaping starts, grade where it is complete, surface roughness (m)
@@ -332,6 +335,27 @@ const SHAPE_FS = /* glsl */`
     float banded = max(uShA.w, smoothstep(0.4, 0.64, fbm(wp * 0.0052 + 61.0, 3))) * (1.0 - smoothstep(0.3, 0.8, chute));
     banded *= mix(1.0 - smoothstep(1.1, 2.1, v.x), 1.0, uShA.w);        // the high faces behind the valley rim stay plain slopes (stacked bands read as stripes from afar)
     float T = uShA.x * (0.75 + 0.5 * fbm(wp * 0.0031 + 27.0, 2));
+    #ifdef TG_LEDGE
+    // [rr] canyon-country ledges (Red Rock): every bed is a near-level tread of talus and pavement ending in a short sheer
+    // riser. On gentle ground the treads are broad and the risers steep (the stair-stepped benches of the Colorado Plateau),
+    // on steep walls the faces take most of the height. The riser line jogs in and out along two sets of vertical joints.
+    float k = (hb - uBaseY + off) / T + 64.0; float id = floor(k), f = k - id;
+    vec2 jw = wp + vec2(fbm(wp * 0.02 + 8.0, 2), fbm(wp * 0.02 + 19.0, 2)) * 7.0;
+    vec2 ja = vec2(dot(jw, vec2(0.866, 0.5)), dot(jw, vec2(-0.5, 0.866))) / uShD.z;           // joint sets ~N60E and N30W
+    vec2 jc = floor(ja), jf = fract(ja); vec2 js = smoothstep(0.0, 0.12, jf) * (1.0 - smoothstep(0.88, 1.0, jf));
+    float jog = mix(hash12(jc + id * 1.7) - 0.5, hash12(jc + vec2(0.5) + id * 1.7) - 0.5, 0.35) * js.x * js.y;
+    float u = clamp(mix(uShD.x, uShD.y, smoothstep(0.25, 1.4, g0)) + (hash12(vec2(id, 7.3)) - 0.5) * 0.1 + jog * uShD.w, 0.3, 0.95);
+    float q = mix(1.0, min(uShA.y / max(g0, 0.05), 1.0), banded);
+    q = mix(q, 1.0, step(hash12(vec2(id, 4.1)), 0.3) * 0.8);          // about a third of the beds are slope-formers (shale): no ledge
+    float S = (1.0 - u * q) / (1.0 - u), e = 0.035;
+    float o = smax(f * q, u * q + (f - u) * S, e);
+    o = smin(o, 1.0 - (1.0 - f) * q, e);
+    o = smin(o, f * S, e) + e * 0.25;
+    o += 0.09 * pow(smoothstep(u - 0.3, u + 0.01, f), 2.0) * (1.0 - smoothstep(u, 1.0, f)) * banded;   // talus wedge banked against the foot
+    o -= 0.04 * (1.0 - js.x * js.y) * smoothstep(u, u + 0.05, f);                                     // joints notch the faces
+    float h = (id + o - 64.0) * T - off + uBaseY;
+    float face = smoothstep(u - 0.03, u + 0.03, f) * banded + (1.0 - banded) * 0.6;
+    #else
     float k = (hb - uBaseY + off) / T + 64.0; float id = floor(k), f = k - id;
     float u = clamp(uShA.z + (hash12(vec2(id, 7.3)) - 0.5) * 0.3 + (fbm(wp * 0.013 + 5.0, 2) - 0.5) * 0.3, 0.3, 0.85);
     float q = mix(1.0, min(uShA.y / max(g0, 0.05), 1.0), banded);
@@ -341,6 +365,7 @@ const SHAPE_FS = /* glsl */`
     o = smin(o, f * S, e) + e * 0.25;                         // ... and just past it
     float h = (id + o - 64.0) * T - off + uBaseY;
     float face = smoothstep(u - 0.1, u + 0.1, f) * banded + (1.0 - banded) * 0.6;
+    #endif
     // flutes and buttresses on the faces, the gullies themselves, and broad lumps: all smooth and wider than 4 cells
     h += (fbm(wp / uShB.w + 4.0, 3) - 0.5) * 2.0 * uShB.z * face;
     h += (0.18 - chute) * uShC.x + (fbm(wp * 0.011 + 41.0, 3) - 0.5) * uShC.x * 1.4;
@@ -637,7 +662,8 @@ export class Terrain {
       const h3 = floatRT(nx, nz, { format: THREE.RedFormat });
       pass(h3, NOISE + VALLEY + SHAPE_FS, { ...U, tHB: { value: hbB.texture },
         uShA: { value: new THREE.Vector4(S.band, S.benchGrade, S.benchShare, S.banded) }, uShB: { value: new THREE.Vector4(S.warp, S.tilt, S.flute, S.fluteGap) },
-        uShC: { value: new THREE.Vector4(S.gully, S.steepLo, S.steepHi, S.rough) } });
+        uShC: { value: new THREE.Vector4(S.gully, S.steepLo, S.steepHi, S.rough) },
+        uShD: { value: new THREE.Vector4(...(S.ledge || [0, 0, 1, 0])) } }, S.ledge ? { TG_LEDGE: 1 } : undefined);   // [rr] ledge mode: Red Rock only
       // a last 3x3 binomial over what was reshaped: nothing sharper than two cells is left for the mesh to alias on
       pass(hbA, /* glsl */`uniform sampler2D tH, tA, tB;
         void main(){ ivec2 p = ivec2(gl_FragCoord.xy); ivec2 mx = textureSize(tA, 0) - 1; float acc = 0.0;
@@ -1221,8 +1247,15 @@ const TERRAIN_PBR_COLOR = /* glsl */`
     float snowLine = smoothstep(uGB.z - uGB.w, uGB.z + uGB.w, vAtW.y + (macro - 0.5) * 60.0 + (nzA - 0.5) * 30.0);
     wCover = snowLine * (1.0 - smoothstep(uGC.x - 0.1, uGC.x + 0.08, slope + brk * 1.2 - max(tm.a - 0.5, 0.0) * 0.5));
   #else
-    wAlt = smoothstep(0.6, 0.72, patchN) * (1.0 - smoothstep(0.03, 0.1, slope)) * uGA.w;                 // clay pans on the flats
-    wCover = smoothstep(0.6, 0.76, nzB * 0.5 + nzA * 0.2 + macro * 0.3 + max(tm.a - 0.5, 0.0) * 1.2) * (1.0 - smoothstep(0.06, 0.16, slope));   // drift sand in the lee
+    // [rr] canyon country: talus over every bench and slope (rubble shed by the risers), clay pans in the hollows of the
+    // flats, red drift sand banked in the lee and in long tongues, desert pavement between
+    wScree = max(wScree, smoothstep(0.035, 0.11, slope + brk * 0.6 + foot * 0.5) * uGA.z);
+    wAlt = smoothstep(0.56, 0.7, patchN * 0.7 + max(tm.a - 0.5, 0.0) * 0.8 + (nzA - 0.5) * 0.4) * (1.0 - smoothstep(0.02, 0.07, slope)) * uGA.w;
+    wCover = smoothstep(0.58, 0.74, nzB * 0.4 + nzA * 0.3 + macro * 0.3 + max(tm.a - 0.5, 0.0) * 1.2) * (1.0 - smoothstep(0.05, 0.14, slope));
+    // slickrock: bare sandstone breaking through the floor in broad sheets, kept off the shoulder
+    float slick = texture2D(tNoise, vAtW.xz * 0.0047 + vec2(0.13, 0.71)).g * 0.6 + nzB * 0.25 + (macro - 0.5) * 0.3 + (tm.a - 0.5) * -0.4;
+    float wSlick = smoothstep(0.515, 0.54, slick) * smoothstep(uGB.x + 4.0, uGB.x + 12.0, roadD) * (1.0 - wCover);
+    wRock = max(wRock, wSlick); wAlt *= 1.0 - wSlick;
   #endif
   // ---- flat-projected layers
   tgTop(2.0, vAtW.xz, dPx.xz, dPy.xz, nearG, cA, cN);
@@ -1244,7 +1277,31 @@ const TERRAIN_PBR_COLOR = /* glsl */`
     rc *= mix(vec3(1.0), mix(uStrB, uStrA, smoothstep(0.36, 0.64, band)) * (0.84 + 0.32 * band2), uGC.y);
     float stX = texture2D(tNoise, vec2(vAtW.z * 0.085, vAtW.y * 0.0055)).g, stZ = texture2D(tNoise, vec2(vAtW.x * 0.085, vAtW.y * 0.0055 + 0.5)).g;
     float st = (stX * tw.x + stZ * tw.z) / max(tw.x + tw.z, 1e-3);
+    #if TG_KIND == 2
+    {
+      // [rr] sandstone: thick lithologic units by height (pale bleached caprock, Navajo orange, deep Kayenta red-brown) that
+      // wander with the beds; thin cross-bedded laminae; desert varnish hanging in dark streaks from every brow; open
+      // vertical joints. Replaces the generic strata / streak below.
+      float uy = vAtW.y * 0.045 + (macro - 0.5) * 0.9 + (nzA - 0.5) * 0.5;
+      float un = texture2D(tNoise, vec2(uy * 0.37, 0.61)).r;
+      vec3 unitC = mix(vec3(0.78, 0.6, 0.56), vec3(1.0), smoothstep(0.3, 0.45, un));                     // red-brown siltstone below ...
+      unitC = mix(unitC, vec3(1.28, 1.12, 1.0), smoothstep(0.66, 0.8, un));                              // ... bleached caprock above
+      float hx = (vAtW.x * tw.z + vAtW.z * tw.x) / max(tw.x + tw.z, 1e-3);
+      float xb = texture2D(tNoise, vec2(vAtW.y * 0.9 + hx * 0.22, hx * 0.013)).g;                       // cross-bed laminae dipping across the face
+      float lam = texture2D(tNoise, vec2(vAtW.y * 0.31 + (nzB - 0.5) * 0.4, 0.17)).r;
+      vec3 sc = rA.rgb * unitC * (0.92 + 0.16 * smoothstep(0.3, 0.7, lam)) * (0.95 + 0.1 * xb);
+      float jt = texture2D(tNoise, vec2(hx * 0.043, vAtW.y * 0.0017)).r;                                 // joints: thin dark verticals
+      float jl = 1.0 - smoothstep(0.006, 0.03, abs(jt - 0.5));
+      float vs = texture2D(tNoise, vec2(hx * 0.29, vAtW.y * 0.006 + 0.3)).g * 0.6 + texture2D(tNoise, vec2(hx * 0.9, vAtW.y * 0.02)).r * 0.4;
+      float vband = smoothstep(0.4, 0.56, texture2D(tNoise, vec2(hx * 0.013, 0.83)).r);                 // varnish curtains come and go along a wall
+      float varn = smoothstep(0.49, 0.63, vs) * vband * smoothstep(0.28, 0.55, slope) * uGC.w;            // desert varnish streaks hanging down the faces
+      sc = mix(sc, vec3(tgLum(sc)) * vec3(0.4, 0.3, 0.27), varn * 0.7);
+      sc *= 1.0 - jl * 0.5 * smoothstep(0.3, 0.55, slope) * (1.0 - tgFar);
+      rc = mix(rc, sc * uLT[0], uGC.y);
+    }
+    #else
     rc *= mix(1.0, mix(0.7, 1.08, smoothstep(0.36, 0.62, st)), uGC.w * smoothstep(0.35, 0.6, slope));
+    #endif
     rc *= mix(0.8, 1.0, rN.z) * (0.9 + 0.2 * nzB) * (0.8 + 0.4 * macro);         // grime in the cracks, tone drifting across a face and across the range                              // grime in the cracks, broad tone drift
     bl = TG_BLEND(wRock, rN.w); col = mix(col, rc, bl); rgh = mix(rgh, rA.a, bl); dN = mix(dN, rD, bl); aoD = mix(aoD, rN.z, bl); hAcc = mix(hAcc, rN.w, bl);
   }

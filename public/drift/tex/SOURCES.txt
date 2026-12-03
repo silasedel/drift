@@ -36,3 +36,9 @@ concrete_cracked 1024px  tile 3.5 m  <- Poly Haven cracked_concrete (CC0)  [old 
 sand_ripple    1024px  tile 4 m  <- generated wind ripples + Poly Haven coast_sand_01 grain (CC0)  [wind-rippled drift sand]
 snow_dirty     1024px  tile 3 m  <- generated (plow-thrown clumps + road grit; grit pattern from Poly Haven gravel_floor)  [plowed roadside snow, gritty and grey]
 hull           1024px  tile 4 m  <- generated: ceramic-coated hull plates, joints, recessed fasteners, bare service plates  [pale station hull plating]
+
+Red Rock layer sets (tools/env/scripts/build_redrock_tex.py; Poly Haven scans, CC0, from the user's other projects):
+navajo_cliff   1024px  tile 8 m  <- Poly Haven cliff_side, recoloured to Navajo / Wingate orange-red  [layered sandstone cliff, beds along U]
+desert_pave    1024px  tile 3 m  <- Poly Haven dry_ground_rocks, warmed  [desert pavement]
+mud_cracked    1024px  tile 3.5 m  <- Poly Haven mud_cracked_dry_03, warmed  [cracked clay pans]
+desert_gravel  1024px  tile 2.4 m  <- Poly Haven rock_04  [coarse grit, road shoulders]

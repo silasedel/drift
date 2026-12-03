@@ -102,14 +102,14 @@ export const MAPS = {
   redrock: {
     id: 'redrock', name: 'RED ROCK', sub: 'Desert switchbacks and slot canyons lined with concrete', difficulty: 'HARD', song: 'wastes',
     env: { ...LEVELS.wastes.env, weather: 'none', sunDir: sun(-60, 58), ambient: 2.4 },
-    biome: { ...LEVELS.wastes.biome, ...common, warp: 0.1, wallRough: 7, terraceH: 9, mtnAmp: 180, rimFar: 110, tree: { thresh: 0.5, slopeMax: 0.3, line: 30 } },
+    biome: { ...LEVELS.wastes.biome, ...common, warp: 0.1, wallRough: 7, terraceH: 34, terraceLedge: 0.72, mtnAmp: 180, rimFar: 110, tree: { thresh: 0.5, slopeMax: 0.3, line: 30 } },   // [rr] terraceH / Ledge: mesa steps (flat treads, ~35 m escarpments)
     terrain, shadowExtent: 65,
     road: { closureProps: false, barrier: 'concrete', railOffset: 0.7, shoulder: 'sand', centre: 'double', lineColor: 0xe8c860, ...ends(PRE.redrock, POST.redrock), tex: { asphalt: 'asphalt_worn', concrete: 'concrete' } },
-    track: { stats: { km: 3.67, corners: 29 }, ds: 2, smooth: 10, lead: 40, tail: 60, start: { x: 0, z: 0, y: 150, heading: -40 }, defaults: { w: 15, rw: 4.7, rim: 50, run: 92, river: 0, mamp: 1, rough: 0.45, terrace: 0.12 },
+    track: { stats: { km: 3.67, corners: 29 }, ds: 2, smooth: 10, lead: 40, tail: 60, start: { x: 0, z: 0, y: 150, heading: -40 }, defaults: { w: 15, rw: 4.7, rim: 50, run: 92, river: 0, mamp: 1, rough: 0.45, terrace: 0.85 },
       // [td] HARD, 3.7 km, 29 corners. Rolling ground (+8 .. -7 %), 9.4 m of road, concrete at the edge. Corners tighten (2, 27),
       // hide behind crests (3, 23-25) or sit between slot-canyon walls (4-7, 12-13, 26); the banked Mesa Bowl and the Wash
       // are the two places to breathe.
-      segs: (() => { const open = { w: 34, rim: 20, run: 150 }, mid = { w: 15, rim: 50, run: 92 }, slot = { w: 7.5, rim: 96, run: 44 }; return course([...PRE.redrock,
+      segs: (() => { const open = { w: 34, rim: 20, run: 150, terrace: 0.85 }, mid = { w: 15, rim: 50, run: 92, terrace: 0.85 }, slot = { w: 7.5, rim: 96, run: 44, terrace: 0.35 }; return course([...PRE.redrock,
         S(60, { ...open, g: -1.5, rw: 6.5 }), S(80, { rw: 4.7 }),                     // staging apron and grid on open desert
         A(50, 75), A(57, -40), A(34, -70, { g: 2 }),                                  // 1-2 Sidewinder: fast right, then a left that tightens
         S(60, { g: 6, ...mid }), A(45, 60, { g: 1 }), S(40, { g: -7 }),               // 3 Overlook: climb to a right-hander on the crest, then the drop

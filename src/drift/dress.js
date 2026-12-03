@@ -50,7 +50,7 @@ const NATURE = {
   redrock: {
     stands: null,
     bush: null,
-    grass: { tint: [1.12, 0.98, 0.78], dry: [1.2, 1.04, 0.84], vary: 0.18, verge: 0.3, field: 0.1, band: 30, kinds: [['seed', 4], ['tuft', 0.8]] },   // [rr] sparse sun-bleached bunchgrass
+    grass: { tint: [0.98, 0.86, 0.7], dry: [1.08, 0.94, 0.76], vary: 0.18, verge: 0.3, field: 0.1, band: 30, kinds: [['seed', 4], ['tuft', 0.8]] },   // [rr] sparse sun-bleached bunchgrass
     rocks: 0, logs: 0,
   },
 };
@@ -439,8 +439,8 @@ export async function dressRoadside(level, A, progress) {
       terrain.normal(p.x, p.z, _n, 2); if (_n.y < 0.8) continue;
       const tv = 0.85 + rng.next() * 0.25, yaw = rng.next() * 6.283;
       if (kind === 'sage') { const sc = 0.4 + rng.next() * 0.55; await put('bush_dry', ss, p.x, p.z, yaw, sc, { sink: 0.08 * sc, rgb: [0.68, 0.74, 0.62], tint: tv, sy: 0.65 + rng.next() * 0.3, ...o, fx: fxS }); }
-      else if (kind === 'ephedra') { const sc = 0.7 + rng.next() * 0.5; await put('rr_sage', ss, p.x, p.z, yaw, sc, { sink: 0.06 * sc, rgb: [0.95, 1.0, 0.88], tint: tv, sy: 0.7 + rng.next() * 0.3, ...o, fx: fxS }); }
-      else if (kind === 'ephedra_lo') { const sc = 0.55 + rng.next() * 0.45; await put('rr_sage_lo', ss, p.x, p.z, yaw, sc, { sink: 0.04 * sc, rgb: [0.9, 0.94, 0.82], tint: tv, sy: 0.7 + rng.next() * 0.3, ...o, fx: fxS }); }
+      else if (kind === 'ephedra') { const sc = 0.7 + rng.next() * 0.5; await put('rr_sage', ss, p.x, p.z, yaw, sc, { sink: 0.06 * sc, rgb: [0.95, 1.0, 0.88], tint: tv, sy: 0.7 + rng.next() * 0.3, ...o, cast: false, fx: fxS }); }
+      else if (kind === 'ephedra_lo') { const sc = 0.55 + rng.next() * 0.45; await put('rr_sage_lo', ss, p.x, p.z, yaw, sc, { sink: 0.04 * sc, rgb: [0.9, 0.94, 0.82], tint: tv, sy: 0.7 + rng.next() * 0.3, ...o, cast: false, fx: fxS }); }
       else if (kind === 'black') { const sc = 0.35 + rng.next() * 0.35; await put('bush_dry', ss, p.x, p.z, yaw, sc, { sink: 0.06 * sc, rgb: [0.46, 0.43, 0.37], tint: tv, sy: 0.6 + rng.next() * 0.3, ...o, fx: fxS }); }
       else if (kind === 'dead') { const sc = 0.35 + rng.next() * 0.4; await put('bush_dry', ss, p.x, p.z, yaw, sc, { sink: 0.02, rgb: [0.86, 0.72, 0.6], tint: tv, sy: 0.7 + rng.next() * 0.3, ...o, fx: fxS }); }
       else await put('agave', ss, p.x, p.z, yaw, 0.45 + rng.next() * 0.5, { sink: 0.02, rgb: [0.82, 0.92, 0.7], tint: tv, ...o, fx: fxC });
@@ -452,22 +452,22 @@ export async function dressRoadside(level, A, progress) {
       terrain.normal(p.x, p.z, _n, 3); if (_n.y < 0.93) continue;
       for (let k = 0, n = rng.next() < 0.3 ? 2 : 1; k < n; k++) {
         const a = rng.next() * 6.283, d = k * (2.5 + rng.next() * 3), sc = 0.24 + rng.next() * 0.16;
-        await put('pine_c', s, p.x + Math.cos(a) * d, p.z + Math.sin(a) * d, rng.next() * 6.283, sc, { sink: 0.15, rgb: [0.62, 0.66, 0.5], tint: 0.8 + rng.next() * 0.25, sy: 0.8 + rng.next() * 0.3, range: 700, back: 700, clear: railOff + 3, fx: treeFx });
+        await put('pine_c', s, p.x + Math.cos(a) * d, p.z + Math.sin(a) * d, rng.next() * 6.283, sc, { sink: 0.15, rgb: [0.62, 0.66, 0.5], tint: 0.8 + rng.next() * 0.25, sy: 0.55 + rng.next() * 0.25, range: 700, back: 700, clear: railOff + 3, fx: treeFx });
       }
     }
     // talus: blocks fallen from each riser lie in a fan at its foot (found by walking out from the road until the ground steepens)
     const tal = ['redrock_a', 'boulder_a', 'boulder_b', 'boulder_c'];
-    for (let s = sA; s < sB; s += 7) for (const side of [-1, 1]) {
+    for (let s = sA; s < sB; s += 11) for (const side of [-1, 1]) {
       let prevY = null;
       for (let t = railT(s) + 5; t < railT(s) + 120; t += 3) {
         const p = at(s, t * side); terrain.normal(p.x, p.z, _n, 1.5);
         if (_n.y > 0.8) { prevY = p; continue; }
         if (!prevY || rng.next() > 0.7) break;
-        for (let k = 0, n = 2 + Math.floor(rng.next() * 4); k < n; k++) {
+        for (let k = 0, n = 1 + Math.floor(rng.next() * 3); k < n; k++) {
           const a = rng.next() * 6.283, d = rng.next() * 7, x = prevY.x + Math.cos(a) * d, z = prevY.z + Math.sin(a) * d, big = rng.next() < 0.25;
           terrain.normal(x, z, _n, 1.5); if (_n.y < 0.75) continue;
-          const nm = big || rng.next() < 0.4 ? 'redrock_a' : tal[1 + Math.floor(rng.next() * 3)], sc = nm === 'redrock_a' ? (big ? 0.14 + rng.next() * 0.22 : 0.05 + rng.next() * 0.1) : 0.25 + rng.next() * rng.next() * 0.9;
-          await put(nm, s, x, z, rng.next() * 6.283, sc, { sink: 0.3 * sc, rgb: nm === 'redrock_a' ? null : [1.3, 0.82, 0.62], tint: 0.8 + rng.next() * 0.3, range: 520, back: 520, cast: sc > 0.3, clear: railOff + 1 + 3 * sc, tag: 'talus' });
+          const nm = big ? 'redrock_a' : tal[1 + Math.floor(rng.next() * 3)], sc = big ? 0.14 + rng.next() * 0.22 : 0.25 + rng.next() * rng.next() * 0.9;
+          await put(nm, s, x, z, rng.next() * 6.283, sc, { sink: 0.3 * sc, rgb: big ? null : [1.3, 0.82, 0.62], tint: 0.8 + rng.next() * 0.3, range: 520, back: 520, cast: big, clear: railOff + 1 + 3 * sc, tag: 'talus', ...(big ? {} : { dist: [0, 230], maxInst: 600, fx: { fade: [-2, -1, 190, 230], shrink: true } }) });
         }
         break;
       }

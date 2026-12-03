@@ -201,24 +201,6 @@ SPECS += [
  dict(name='hibiscus', src=HIB + "Hibiscus rosa-sinensis HD_Small tree mat 25_LOD4.fbx", texdir=HIB, tris=2200, weld=0, maxtex=512, alpha='(?i)petal|bud|leaf', ds='(?i)petal|bud|leaf',
       mergemat={'(?i)leaf 0[13-9]': 'Hibiscus rs leaf 02', '(?i)petal.*back|bud': 'Hibiscus petal 01', '(?i)twig|stalk': 'Hibiscus rs bark 01'}, tags=['island', 'plant'], credit='Hibiscus 1 - Realistic HD Chinese Hibiscus Shrub (LOD4) - Southline Models library (licensed by the user)'),
 ]
-# [assets] Night City / Harbor Yard: buildings from the other game's web-ready set (pages-gta6/assets/models/buildings, Draco GLBs
-# made from the Southline library); Blender imports the Draco meshes, conv.py decimates the heavy ones and re-exports plain GLB
-PB = "/Users/silasedel/Downloads/Apps_Games/GTA 6/pages-gta6/assets/models/buildings/"
-PBC = ' - Southline Models library via pages-gta6 web set (user-licensed)'
-SPECS += [
- dict(name='bld_gridtower', src=PB + 'grid_tower.glb', tris=16000, weld=0, maxtex=1024, tags=['city', 'building'], credit='Office Building 1 - Tall Black Grid Glass Tower' + PBC),
- dict(name='bld_redband', src=PB + 'red_band_tower.glb', tris=12000, weld=0, maxtex=1024, tags=['city', 'building'], credit='red band tower' + PBC),
- dict(name='bld_podium', src=PB + 'podium_tower.glb', tris=8924, weld=0, maxtex=1024, tags=['city', 'building'], credit='Building 9 - Tall Podium Skyscraper' + PBC),
- dict(name='bld_oldbrick', src=PB + 'old_brick_towers.glb', tris=6817, weld=0, maxtex=1024, tags=['city', 'building'], credit='Office Building 10 - Old Brick And Orange Panel towers' + PBC),
- dict(name='bld_concrete', src=PB + 'concrete_tower.glb', weld=0, maxtex=1024, tags=['city', 'building'], credit='concrete tower' + PBC),
- dict(name='bld_diner', src=PB + 'strip_diner.glb', weld=0, maxtex=1024, tags=['city', 'harbor', 'building'], credit='Diner 3 - Long Low Strip Diner' + PBC),
- dict(name='bld_motel', src=PB + 'motel.glb', tris=9000, weld=0, maxtex=512, tags=['city', 'building'], credit='Motel 2 - Two-Building Roadside Motel' + PBC),
- dict(name='bld_gas', src=PB + 'gas_station.glb', weld=0, maxtex=512, dropmat='(?i)bathroom|sanitary|toilet|deposit|sweets|checker|coffee|fridge|fusible|^ice|management|office ceiling|refriger|camera|carpet|foods|lighters|shelving|others|marble|tiles 01|board|trash', mergemat={'(?i)metal 0[123]|metalplates': 'Metal', '(?i)concrete 01|plaster|bricksmall': 'Concrete', '(?i)door 01': 'Door', '(?i)sign\\.001': 'Sign', '(?i)tilesplain': 'Tiles'}, tags=['city', 'building'], credit='Gas Station 1 - Canopy Station With Convenience Store (fictional FUEL 24)' + PBC),
- dict(name='bld_hotel', src=PB + 'hotel_tower.glb', tris=20000, weld=0, maxtex=1024, tags=['city', 'building'], credit='Hotel 1 - Tall Beige Tower' + PBC),
- dict(name='bld_duplex', src=PB + 'brick_duplex.glb', weld=0, maxtex=1024, tags=['city', 'building'], credit='brick duplex' + PBC),
- dict(name='bld_garagerow', src=PB + 'garage_row.glb', weld=0, maxtex=1024, tags=['harbor', 'building'], credit='Building 2 - Long Mossy Warehouse Row' + PBC),
- dict(name='bld_hangarlong', src=PB + 'hangar_long.glb', weld=0, maxtex=1024, tags=['harbor', 'building'], credit='Hangar 4 - Long Gray Multi-Bay Hangar Block' + PBC),
-]
 _last = {}
 for _s in SPECS:
     if not _s['name'].startswith(('kit_', 'car_')): _last[_s['name']] = _s   # car_*: Southline web cars need its runtime wheel assembly + vertex-colour shader; dropped

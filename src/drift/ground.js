@@ -54,15 +54,20 @@ export const GROUND = {
     mtnRamp: [0.45, 2.7],
     shape: { band: 30, benchGrade: 0.55, benchShare: 0.55, banded: 0.08, warp: 60, tilt: 0.14, flute: 2.2, fluteGap: 12, gully: 9, steepLo: 0.5, steepHi: 1.0, rough: 0.45 },
   },
+  // [rr] Red Rock: Colorado Plateau canyon country. Layered Navajo / Wingate sandstone on the faces (Poly Haven cliff_side,
+  // recoloured), red talus on the benches, desert pavement on the flats, cracked clay in the low pans, coarse grit on the
+  // shoulders, red drift sand in the lee. The shaping pass turns every slope into level treads and sheer jointed risers
+  // (shape.ledge, TG_LEDGE in terrain.js) instead of smooth bowls.
   redrock: {
     kind: 2,
-    sets: ['rock_red', 'scree_red', 'sand', 'earth_cracked', 'gravel', 'sand_ripple'],
-    tile: [8, 3.2, 3.2, 3.8, 2.2, 4.2],
-    tint: [[1.0, 0.86, 0.76], [0.98, 0.9, 0.84], [1.0, 0.8, 0.6], [1.0, 0.92, 0.84], [0.95, 0.78, 0.64], [1.02, 0.8, 0.58]],
-    varA: [1.04, 1.0, 0.96], varB: [0.92, 0.95, 1.0],
-    rockLo: 0.28, rockHi: 0.42, scree: 1, alt: 1, shoulder: [1.5, 1.3], coverAlt: 1e6, coverSoft: 30, coverSlope: 0.3,
-    strata: 0.8, strataScale: 0.11, streak: 0.7, strA: [1.12, 0.95, 0.84], strB: [0.74, 0.6, 0.56], normal: 1.1, wet: 0,
-    shape: { band: 28, benchGrade: 0.35, benchShare: 0.58, banded: 0.8, warp: 9, tilt: 0.015, flute: 1.3, fluteGap: 18, gully: 5, steepLo: 0.45, steepHi: 0.95, rough: 0.3 },
+    sets: ['navajo_cliff', 'scree_red', 'desert_pave', 'mud_cracked', 'desert_gravel', 'sand_ripple'],
+    tile: [9, 3.4, 3.0, 3.6, 2.4, 4.6],
+    tint: [[1.0, 0.98, 0.98], [0.86, 0.76, 0.72], [0.98, 0.9, 0.88], [1.0, 0.92, 0.9], [0.96, 0.94, 0.92], [1.06, 0.78, 0.58]],
+    varA: [1.06, 0.99, 0.93], varB: [0.84, 0.77, 0.75],
+    rockLo: 0.2, rockHi: 0.32, scree: 1, alt: 0.55, shoulder: [1.8, 1.5], coverAlt: 1e6, coverSoft: 30, coverSlope: 0.3,
+    strata: 0.85, strataScale: 0.06, streak: 0.8, strA: [1.1, 0.97, 0.88], strB: [0.8, 0.62, 0.56], normal: 1.15, wet: 0,
+    shape: { band: 15, benchGrade: 0.08, benchShare: 0.6, banded: 0.95, warp: 22, tilt: 0.02, flute: 0.9, fluteGap: 9, gully: 4, steepLo: 0.22, steepHi: 0.55, rough: 0.35,
+      ledge: [0.7, 0.22, 12, 0.12] },
   },
   lot: {
     kind: 3,
