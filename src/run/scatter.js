@@ -44,6 +44,15 @@ function natInject(sh, fx, mat) {
     float natF = sin(uNatTime * 5.3 + dot(transformed, vec3(1.7, 2.3, 1.1)) + natPh) * ${f1(wind[2] || 0)};
     transformed.xz += vec2(0.82, 0.48) * (natG * ${f1(wind[0])} * min(natH * natH, 2.5)) + vec2(natF, natF * 0.7) * min(natH, 1.0); }\n`;
   if (fade) body += `  { float natD = distance(cameraPosition.xz, natO.xz); vNatFade = smoothstep(uNatFade.x, uNatFade.y, natD) * (1.0 - smoothstep(uNatFade.z, uNatFade.w, natD));${fx.shrink ? ' transformed *= vNatFade;' : ''} }\n`;
+  // [fx] impostor cards shade like the round crown they stand for: the normal runs from the card's edges round to the
+  // camera side and tips up toward the top, so the lit and shaded sides fall where the real tree's do (no flat silhouette)
+  if (fx.round) body += `  #if defined( USE_INSTANCING ) && ! defined( FLAT_SHADED )
+  { vec2 natOff = (mat3(instanceMatrix) * position).xz; float natL = length(natOff);
+    vec2 natC = normalize(cameraPosition.xz - natO.xz + vec2(1e-4)); vec2 natP = vec2(-natC.y, natC.x);
+    float natU = natL > 1e-4 ? dot(natOff / natL, natP) : 0.0, natHf = clamp((normal.y - 0.85) / 0.15, 0.0, 1.0);
+    vec2 natH = natP * (natU * 0.9) + natC * 0.55;
+    vNormal = normalize((viewMatrix * vec4(natH.x, 0.2 + 0.6 * natHf, natH.y, 0.0)).xyz); }
+  #endif\n`;
   vs = vs.replace('#include <begin_vertex>', body);
   if (fade) vs = vs.replace('#include <project_vertex>', '#include <project_vertex>\n  if (vNatFade < 0.004) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);');
   sh.vertexShader = vs;
@@ -102,7 +111,7 @@ export class Scatter {
       if (!mat.userData.atmosChained) {
         const isFlora = (mat.name || '').startsWith('flora:');
         if (fx && fx.fade) mat.userData.natFade = new THREE.Vector4(...fx.fade);
-        chainCompile(mat, (sh) => { atmosInject(sh); if (isFlora) sh.fragmentShader = sh.fragmentShader.replace('float atVis = atSunVis(vAtW);', 'float atVis = atSunVis(vAtW); floraShade *= atVis;'); if (fx) natInject(sh, fx, mat); }, (isFlora ? 'atmosF' : 'atmos') + (fx ? '|nat' + JSON.stringify([fx.wind || 0, fx.transl || 0, fx.snow || 0, !!fx.fade, fx.solid ?? 0.32, !!fx.shrink]) : ''));
+        chainCompile(mat, (sh) => { atmosInject(sh); if (isFlora) sh.fragmentShader = sh.fragmentShader.replace('float atVis = atSunVis(vAtW);', 'float atVis = atSunVis(vAtW); floraShade *= atVis;'); if (fx) natInject(sh, fx, mat); }, (isFlora ? 'atmosF' : 'atmos') + (fx ? '|nat' + JSON.stringify([fx.wind || 0, fx.transl || 0, fx.snow || 0, !!fx.fade, fx.solid ?? 0.32, !!fx.shrink, !!fx.round]) : ''));
         mat.userData.atmosChained = true;
       }
       k = { id, lods: src.lods, material: mat, chunks: Array.from({ length: this.nChunks }, () => ({ list: [], n: 0 })), cast, range, lodDist, back, dist, maxInst };

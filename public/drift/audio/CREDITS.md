@@ -55,3 +55,13 @@ Everything else is CC0 1.0 (public domain dedication) or under the Pixabay Conte
 - metal_impact_01.ogg, metal_impact_02.ogg, debris_metal_01.ogg, debris_metal_02.ogg, debris_metal_03.ogg — "Large Metal Hit", Pixabay Content License (from the owner's downloads; uploader not recorded in the source library)
 - body_car_hit_01.ogg, body_car_hit_02.ogg, body_car_hit_03.ogg, body_car_hit_04.ogg — "HARD Impact" / "Hard Punch" (some layered with "Large Metal Hit"), Pixabay Content License (from the owner's downloads; uploader not recorded)
 - bed_industrial_01.ogg — "Ominus Indrustrial Ambience", Pixabay Content License (from the owner's downloads; uploader not recorded)
+
+## Car-specific engine loops (cut for Drift World from Wikimedia Commons recordings, all CC BY 3.0)
+Steady-rpm segments were cut, crossfade-looped and level-matched; in the game they are pitch-shifted and equalized.
+- rs_2200.ogg, rs_4750.ogg — "Porsche 911 GT3 RS (991) - engine and exhaust sound (YouTube otznJ2rBoks).opus", Automotion Media (YouTube), CC BY 3.0 — https://commons.wikimedia.org/wiki/File:Porsche_911_GT3_RS_(991)_-_engine_and_exhaust_sound_(YouTube_otznJ2rBoks).opus
+- rs_6250.ogg, rs_7200.ogg, rs_8750.ogg — "Porsche 911 GT3 RS - engine and exhaust sound (YouTube 1t2wz1iLHJ4).opus", Supercars67 (YouTube), CC BY 3.0 — https://commons.wikimedia.org/wiki/File:Porsche_911_GT3_RS_-_engine_and_exhaust_sound_(YouTube_1t2wz1iLHJ4).opus
+- f40_2800.ogg, f40_5900.ogg — "Ferrari F40 - engine and exhaust sound (YouTube yfF5gtwxBzY).opus", Car Trends (YouTube), CC BY 3.0 — https://commons.wikimedia.org/wiki/File:Ferrari_F40_-_engine_and_exhaust_sound_(YouTube_yfF5gtwxBzY).opus
+- gt350_850.ogg, gt350_1900.ogg — "Shelby GT350 - engine and exhaust sound (YouTube tZyiN61fTHI).opus", Triple A Dogs (YouTube), CC BY 3.0 — https://commons.wikimedia.org/wiki/File:Shelby_GT350_-_engine_and_exhaust_sound_(YouTube_tZyiN61fTHI).opus
+- gt_1950.ogg — "Ford Mustang GT (S550) - engine and exhaust sound (YouTube 2ceiDjGgpI8).opus", Cestni dirkač (YouTube), CC BY 3.0 — https://commons.wikimedia.org/wiki/File:Ford_Mustang_GT_(S550)_-_engine_and_exhaust_sound_(YouTube_2ceiDjGgpI8).opus
+- n_2750.ogg — "Hyundai i30 N - engine and exhaust sound (YouTube 2f yrtRcF4c).opus", DL Automotive Experience (YouTube), CC BY 3.0 — https://commons.wikimedia.org/wiki/File:Hyundai_i30_N_-_engine_and_exhaust_sound_(YouTube_2f_yrtRcF4c).opus
+- turbo_spool_01.ogg — "Import car revs on Chassis Dyno with Turbo.wav", editboy23, CC0 1.0 — https://freesound.org/people/editboy23/sounds/496171/

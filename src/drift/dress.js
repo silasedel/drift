@@ -50,9 +50,10 @@ const NATURE = {
 // the circuit is a mown venue: forest and scrub start well outside the debris fence, long grass only beyond the tire walls
 NATURE.circuit = { ...NATURE.valley, forest: { base: 0.45, mask: 0.4, near: 0, farT: 420, minNy: 0.6, steepNy: 0.5 }, keepOut: 46, bushClear: 42, saplings: null, noInfield: true, lodK: 0.6,   // clear of the grandstands, boards and camera towers behind the fence
   bush: { ...NATURE.valley.bush, rate: 0.6, fern: 0 }, grass: { ...NATURE.valley.grass, verge: 0, field: 0.45, band: 30, minClear: 8.4 }, rocks: 0, logs: 0 };
+const xBand = (L) => Math.max(10, Math.min(36, L * 0.3));   // [fx] metres over which a tree mesh dissolves into its impostor (was 6: a visible pop at speed)
 const FXDEF = {
-  leaf: (lod, snow) => ({ wind: [0.2, 12, 0.03], transl: 0.8, snow: snow || 0, fade: [-2, -1, lod - 6, lod] }),
-  bark: (lod, snow) => ({ wind: [0.2, 12, 0], snow: (snow || 0) * 0.5, fade: [-2, -1, lod - 6, lod] }),
+  leaf: (lod, snow) => ({ wind: [0.2, 12, 0.03], transl: 0.8, snow: snow || 0, fade: [-2, -1, lod - xBand(lod), lod] }),   // [fx] long hand-over to the impostor
+  bark: (lod, snow) => ({ wind: [0.2, 12, 0], snow: (snow || 0) * 0.5, fade: [-2, -1, lod - xBand(lod), lod] }),
 };
 
 // Prop parts for instancing. Materials are cloned per level load: the foliage effects (snow amount, LOD fade distances) are
@@ -245,8 +246,8 @@ export async function dressRoadside(level, A, progress) {
     const impMat = () => { const m = new THREE.MeshStandardMaterial({ map: imp.texture, alphaTest: 0.42, side: THREE.FrontSide, roughness: 0.95, metalness: 0 }); m.name = 'impostor'; return m; };
     const impM = imp && impMat(), impH = imp && impMat(), impGeo = {};
     if (imp) for (const n of Object.keys(imp.cells)) impGeo[n] = { lods: [{ geometry: crossGeo(imp.cells[n]) }] };
-    const F = N.forest, treeRange = level.q.treeDist, nearT = 105, dens = Math.min(1.25, 0.55 + 0.45 * q), IMPK = 0.62;
-    const fxImp = (L) => ({ wind: [0.2, 12, 0], transl: 0.35, solid: 0.06, fade: [L - 12, L - 9, treeRange * 0.86, treeRange] });   // the impostor is already solid behind the mesh while the mesh dissolves (L-10..L)
+    const F = N.forest, treeRange = level.q.treeDist, nearT = 105, dens = Math.min(1.25, 0.55 + 0.45 * q), IMPK = 1.25, IMPK_PINE = 1.15;   // [fx] was 0.62 with flat up-facing card normals
+    const fxImp = (L) => ({ wind: [0.2, 12, 0], transl: 0.8, round: true, solid: 0.06, fade: [L - xBand(L) - 9, L - xBand(L) - 4, treeRange * 0.86, treeRange] });   // the impostor is already solid behind the mesh while the mesh dissolves (L-10..L)
     const recs = [];
     const standOf = (x, z) => { const v = noise(x * 0.0045 + 9, z * 0.0045) + (rng.next() - 0.5) * 0.3; for (const [th, list] of N.stands) if (v < th) return list; return N.stands[N.stands.length - 1][1]; };
     const tree = async (ss, tt, far) => {
@@ -283,7 +284,7 @@ export async function dressRoadside(level, A, progress) {
     for (const r of recs) {
       const hv = heavy(r.name), L = hv ? lodHT : lodT, sink = (r.name.startsWith('pine') ? 1.0 : 0.25) * r.sc;   // the scanned pines flare out at the root: bury the flare
       await put(r.name, r.ss, r.x, r.z, r.yaw, r.sc, { y: r.y, sink, tint: r.tv, sy: r.sy, ...wide, dist: [0, L + 26], fx: hv ? fxTH : fxT, clear: railOff + 3.3 });
-      if (imp && impGeo[r.name]) scatter.addRock('imp:' + r.name, { ...impGeo[r.name], material: hv ? impH : impM }, r.ss, r.x, r.y - sink, r.z, r.yaw, r.sc, white(r.tv * IMPK), null, 0,
+      if (imp && impGeo[r.name]) scatter.addRock('imp:' + r.name, { ...impGeo[r.name], material: hv ? impH : impM }, r.ss, r.x, r.y - sink, r.z, r.yaw, r.sc, white(r.tv * IMPK * (r.name.startsWith('pine') ? IMPK_PINE : 1)), null, 0,
         { range: 1e7, back: 1e7, cast: false, sy: r.sy, fx: fxImp(L), dist: [L - 62, treeRange + 10] });
     }
   }
@@ -423,7 +424,7 @@ export async function dressRoadside(level, A, progress) {
     const post = id === 'heights' ? 'snow_pole' : 'reflector_post', gap = id === 'heights' ? 18 : 24;
     for (let s = s0 - 10; s < s1 + 30; s += gap) for (const side of [-1, 1]) {
       const tt = side * (tr.val('rw', s) + 0.55); if (inRiver(s, tt)) continue;
-      const p = at(s, tt); await put(post, s, p.x, p.z, p.h + Math.PI + (side > 0 ? -0.25 : 0.25), 1, { y: road.surface(p.x, p.z, s).y, range: 260, cast: false, clear: 0.3 });   // [nat] reflector toward the approaching driver
+      const p = at(s, tt); if (await put(post, s, p.x, p.z, p.h + Math.PI + (side > 0 ? -0.25 : 0.25), 1, { y: road.surface(p.x, p.z, s).y, range: 260, cast: false, clear: 0.3 })) solids.push({ x: p.x, z: p.z, r: 0.07 });   // [lead] marker posts have hitboxes   // [nat] reflector toward the approaching driver
     }
     for (const c of road.corners) {
       if (c.angle < 0.75) continue;

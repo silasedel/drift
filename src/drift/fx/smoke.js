@@ -484,9 +484,9 @@ export class TireSmoke {
     /** Tunables. Safe to change at any time. */
     this.params = {
       minPerMeter: 3.2,         // fewest puffs laid per meter of emitter travel (thin smoke stays a ribbon, not dots)
-      rate: N * 0.07,           // particles / s per emitter at amount 1 (two wheels at full life ≈ 85 % of the pool)
-      lifeMin: 4, lifeMax: 9,   // s
-      sizeStart: low ? 0.5 : 0.36, sizeEndMin: low ? 4.2 : 3.0, sizeEndMax: low ? 7.5 : 6.0,   // m
+      rate: N * 0.04,           // particles / s per emitter at amount 1 (two wheels at full life ≈ 85 % of the pool)
+      lifeMin: 3.5, lifeMax: 6.5,   // s
+      sizeStart: low ? 0.5 : 0.36, sizeEndMin: low ? 3.0 : 2.2, sizeEndMax: low ? 5.2 : 4.2,   // m
       opacity: low ? 0.27 : 0.22,   // per-puff opacity at birth (wave 3: well under half of before; the plume is a haze you see the road through)
       maxAlpha: 0.6,            // no single puff is ever more opaque than this
       thinning: 0.95,           // opacity ∝ (wake size / size)^thinning as a puff expands

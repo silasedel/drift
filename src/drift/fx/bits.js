@@ -46,7 +46,8 @@ void main(){
   gl_Position = projectionMatrix * vec4(p, 1.0);
   vZ = -p.z;
   // a piece narrower than the minimum width is dimmed by the same ratio (energy stays right)
-  vC.a *= min(1.0, aA.w / (uPx.x * z));
+  float thin = min(1.0, aA.w / (uPx.x * z));
+  vC.a *= aB.w > 0.5 && aB.w < 1.5 ? max(0.45, sqrt(thin)) : thin;   // a spark is a light source far brighter than the frame can hold: it stays a bright point at any distance
 }`;
 const FRAG = /* glsl */`
 uniform vec3 uSunCol, uAmbCol; uniform float uGain;
@@ -108,7 +109,7 @@ export class Bits {
     geo.setAttribute('aB', new THREE.InterleavedBufferAttribute(ib, 4, 4));
     geo.setAttribute('aC', new THREE.InterleavedBufferAttribute(ib, 4, 8));
     geo.instanceCount = 0;
-    this.uniforms = { uSunCol: { value: new THREE.Color(1, 1, 1) }, uAmbCol: { value: new THREE.Color(0.3, 0.3, 0.3) }, uGain: { value: 10 }, uPx: { value: new THREE.Vector2(0.002, 0) }, ...ATMOS.uniforms };
+    this.uniforms = { uSunCol: { value: new THREE.Color(1, 1, 1) }, uAmbCol: { value: new THREE.Color(0.3, 0.3, 0.3) }, uGain: { value: 18 }, uPx: { value: new THREE.Vector2(0.002, 0) }, ...ATMOS.uniforms };
     this.material = new THREE.ShaderMaterial({
       vertexShader: VERT, fragmentShader: FRAG, uniforms: this.uniforms, transparent: true, depthWrite: false, depthTest: true, side: THREE.DoubleSide, premultipliedAlpha: true,
       blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
@@ -218,7 +219,7 @@ export class Bits {
         const fl = 0.72 + 0.56 * (((Math.imul(i, 2654435761) + Math.imul(fr, 40503)) >>> 24) / 255);
         fade = (0.05 + 1.15 * T * T) * fl * (k > 0.9 ? (1 - k) * 10 : 1);
         cr *= hr; cg *= hg; cb *= hb;
-        const tl = 0.017; tx = vx[i] * tl; ty = vy[i] * tl; tz = vz[i] * tl;          // one frame of motion
+        const tl = 0.03; tx = vx[i] * tl; ty = vy[i] * tl; tz = vz[i] * tl;          // one frame of motion
       } else if (kd === DROP) { fade = 1 - k * k; const tl = 0.02; tx = vx[i] * tl; ty = vy[i] * tl; tz = vz[i] * tl; }
       else { fade = k > 0.8 ? (1 - k) * 5 : 1; tx = ty = tz = 0; }
       buf[o] = x[i]; buf[o + 1] = y[i]; buf[o + 2] = z[i]; buf[o + 3] = sz;

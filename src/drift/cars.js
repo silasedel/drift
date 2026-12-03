@@ -39,7 +39,7 @@ export function buildSpec(car) {
     wheelbase: d.wheelbase || 2.6, track: ((d.trackF || 1.55) + (d.trackR || 1.55)) / 2, wheelR: d.wheelRadius || 0.33, length: d.length || 4.5, width: Math.min(d.width || 1.8, ((d.trackF || 1.55) + (d.trackR || 1.55)) / 2 + 0.34),
     frontBias: sp.weightFront || (layout === 'MR' ? 0.43 : layout === 'RR' ? 0.39 : 0.53), cgH: 0.47, layout,
     muF: 1.06, muR: 1.14, muLong: 1.08, tireSlide: 0.87, slipPeakA: 0.145, slipPeakK: 0.115, loadSens: 0.07,
-    steerLock: 0.84, steerHigh: 0.6, brakeBias: 0.62, driveK: 1.1,   // driveK: every car pulls 10% harder than its book figures (asked for by the driver; the order between cars is unchanged)
+    steerLock: 0.84, steerHigh: 0.6, brakeBias: 0.62, driveK: 1.0,   // driveK: every car pulls 10% harder than its book figures (asked for by the driver; the order between cars is unchanged)
     cdA: 0.66, clA: 0.25, aeroBal: 0.42, rollF: 0.57, crr: 0.014,
     torquePeak: 0.58, powerPeak: 0.87, launchRpm: 4300, spool: 3.4, shiftTime: 0.13, reverse: 3.3, final: 3.9,
     pitchGain: 0.0058, rollGain: 0.0068, yawInertia: 1, engineInertia: 0.16,
@@ -50,7 +50,7 @@ export function buildSpec(car) {
   // (kite at 80 km/h on a held key: 0.98 g and a 39 m radius before, 1.2 g and 25 m now).
   const gk = S.gripK ?? 1.3; S.muF *= gk; S.muR *= gk;
   S.tyreSlide = S.tireSlide; if (S.tireFall) S.tyreFall = S.tireFall;   // the vehicle model's own names
-  if (S.slideR == null) S.slideR = S.tireSlide - 0.07;                 // the rears give up a little more once they are sliding: easier to get sideways and to stay there
+  S.muR *= 1.04;                                                    // planted rear: it lets go when provoked, not on a normal corner exit                 // the rears give up a little more once they are sliding: easier to get sideways and to stay there
   S.brakeForce = S.brakeForce || S.mass * G * 1.22 * (S.brakeForceK || 1) * (1 + (gk - 1) * 0.6);
   // the handbrake must lock the rear axle on any surface, at any speed (downforce included)
   S.handbrakeT = S.handbrakeT || 1.9 * S.muR * (S.muLong || 1.08) * S.mass * G * (1 - S.frontBias) * S.wheelR;
@@ -61,6 +61,10 @@ export function buildSpec(car) {
     const wRed = S.redline * TAU / 60, n = clamp(Math.round(+sp.gears || 6), 4, 7), v1 = clamp(S.topSpeed * (n <= 4 ? 0.3 : 0.2), 14, 27), k = Math.pow(S.topSpeed * 1.07 / v1, 1 / (n - 1));   // top gear reaches top speed just past the power peak
     S.gears = []; for (let i = 0; i < n; i++) S.gears.push(wRed * S.wheelR / (v1 * Math.pow(k, i)) / S.final);
   }
+  // engine map: in each gear the torque is held to what the rear tires can put down in a straight line (plus a margin
+  // that still lets a deliberate boot of throttle mid-corner break them loose). Fixed per gear, not a reaction to slip.
+  { const put = (S.gearGrip ?? 1.12) * S.muR * (S.muLong || 1.08) * S.mass * G * (1 - S.frontBias + 0.08) * S.wheelR;
+    S.gearCap = S.gears.map((g) => Math.min(1, put / (S.torqueNm * (S.driveK || 1) * g * S.final * 0.9))); }
   S.zeroTo100 = sp.zeroTo100 || zeroTo100(S);
   return S;
 }

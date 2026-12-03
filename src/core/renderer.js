@@ -221,14 +221,16 @@ export class Renderer {
     if (on(o.shadows)) {
       if (o.shadows === 'off') { q.shadows = false; P.farShadow = 0; P.lampShadow = 0; }
       else if (o.shadows === 'low') { q.shadows = true; q.shadowSize = 1024; P.farShadow = 0; P.lampShadow = 0; }
+      else if (o.shadows === 'medium') { q.shadows = true; q.shadowSize = 2048; P.farShadow = 1024; P.lampShadow = 0; }
       else { q.shadows = true; q.shadowSize = Math.max(2048, q.shadowSize || 0); P.farShadow = 2048; P.lampShadow = 1024; }
     }
     if (on(o.reflections)) {
       if (o.reflections === 'off') { P.probe = 0; P.planar = 0; }
       else if (o.reflections === 'low') { P.probe = 1; P.probeSize = 128; P.planar = 0.35; }
+      else if (o.reflections === 'medium') { P.probe = 1; P.probeSize = 256; P.planar = 0.5; }
       else { P.probe = Math.max(2, P.probe | 0); P.probeSize = Math.max(256, P.probeSize | 0); P.planar = Math.max(0.5, P.planar || 0); }
     }
-    if (on(o.motionBlur)) P.mb = o.motionBlur === 'off' ? 0 : o.motionBlur === 'low' ? 6 : 12;
+    if (on(o.motionBlur)) P.mb = o.motionBlur === 'off' ? 0 : o.motionBlur === 'low' ? 5 : o.motionBlur === 'medium' ? 8 : 12;
   }
   setWorld(scene, camera) {
     this.worldScene = scene; this.worldCamera = camera;

@@ -96,7 +96,7 @@ export class Vehicle {
       if (!reverse) { this.revT = brkIn > 0.3 && thrIn < 0.1 && speed < 1.2 && Math.abs(this.r) < 0.6 ? this.revT + dt : 0; if (this.revT > 0.22) { this.gear = -1; reverse = true; this.revT = 0; } }
       else if ((thrIn > 0.15 && brkIn < 0.3) || u > 1.5) { this.gear = 1; reverse = false; }
     }
-    const throttle = reverse && opt.auto ? brkIn * 0.7 : thrIn, brake = reverse && opt.auto ? thrIn : brkIn;
+    const throttle = reverse && opt.auto ? brkIn : thrIn, brake = reverse && opt.auto ? thrIn : brkIn;
     this.throttle += (throttle - this.throttle) * Math.min(1, dt * 22);
     this.brake += (brake - this.brake) * Math.min(1, dt * 24);
     this.handbrake += (clamp(inp.handbrake, 0, 1) - this.handbrake) * Math.min(1, dt * 30);
@@ -109,7 +109,12 @@ export class Vehicle {
     // speed); the rest, or a key that stays down, adds only a little more: measured, more lock than that turns the car
     // LESS (the fronts scrub and the path opens), so how tightly the car turns is set by tire grip, in cars.js.
     const a = clamp(opt.assist ?? 0.5, 0, 1);
-    const lockRaw = S.steerLock * lerp(1, S.steerHigh, clamp((speed - 12) / 45, 0, 1));
+    // steering ratio (no aid: this is the rack). Full input gives the angle that corners the car as hard as the tires
+    // allow at this speed: the geometric angle for that radius plus the fronts' peak slip angle. More than that only
+    // scrubs the fronts and opens the line. Full lock below ~25 km/h; opposite lock (catching a slide) is never limited.
+    const lockGeo = Math.min(S.steerLock, Math.atan(S.wheelbase * S.muF * G * 1.05 / Math.max(speed * speed, 9)) + S.slipPeakA * 1.35 + 0.02);
+    const counter = Math.sign(inp.steer || 0) * this.beta > 0.05 ? clamp((Math.abs(this.beta) - 0.05) / 0.12, 0, 1) : 0;
+    const lockRaw = lerp(lockGeo, S.steerLock, counter);
     const vFrontR = vl - this.r * this.lf;
     const fadeV = u > 0 ? clamp((speed - 3) / 5, 0, 1) : 0;
     const caster = fadeV > 0 ? Math.atan2(vFrontR, Math.abs(u) + 1.5) * fadeV : 0;       // + = front axle sliding right
@@ -177,7 +182,7 @@ export class Vehicle {
     }
     // rev limiter: power tapers off over the last 2.5% so the engine holds the redline instead of banging on and off
     // (the flag still pulses for the sound and the dash)
-    const redl = reverse ? S.redline * 0.55 : S.redline;              // reverse is governed: about 40 km/h
+    const redl = reverse ? S.redline * 0.6 : S.redline;              // reverse is governed: about 40 km/h
     const limK = clamp((redl * 1.005 - engRpm) / (redl * 0.025), 0, 1);
     if (engRpm >= S.redline * 0.992 && this.throttle > 0.2) { this.limiter = true; this.limT = 0.05; } else if (this.limiter) { this.limT -= dt; if (this.limT <= 0) this.limiter = false; }
     // turbo boost lags behind throttle and revs
@@ -215,7 +220,7 @@ export class Vehicle {
       tc = Math.min(tc, 1 - wS * (1 - clamp(1 - (this.wRear * wR - uOut - spinCap) / 2, 0.08, 1)));
       this.tcCut = (this.tcCut ?? 1) + (tc - (this.tcCut ?? 1)) * Math.min(1, dt * (tc < (this.tcCut ?? 1) ? 60 : 12)); tc = this.tcCut;
     }
-    const engT = this.torqueAt(engRpm) * (S.driveK ?? 1) * this.throttle * boostMul * this.powerCut * limK * tc;
+    const engT = this.torqueAt(engRpm) * (S.driveK ?? 1) * (S.gearCap && this.gear >= 1 ? S.gearCap[this.gear - 1] : 1) * this.throttle * boostMul * this.powerCut * limK * tc;
     const engBrake = engRpm > S.idle + 250 ? (0.06 + 0.1 * engRpm / S.redline) * S.torqueNm * (S.engBrakeK ?? 1) * (1 - this.throttle) : 0;
     if (!kicking) driveT = (engT - engBrake + this.kick * S.torqueNm * (S.kickGain ?? 2.2) * this.clutch) * ratio * 0.9;
     this.rpm += (clamp(engRpm, S.idle * 0.9, S.redline * 1.02) - this.rpm) * Math.min(1, dt * 30);
@@ -228,7 +233,7 @@ export class Vehicle {
       const shaft = Math.max(0, this.wRear * dirOK, u / wR * dirOK) * k, x = shaft / S.redline;
       const sliding = Math.abs(this.beta) > 0.2 && speed > 6;
       // top of the gear: the redline under power, much earlier on a light throttle
-      const xUp = lerp(0.6, 0.955, clamp((this.throttle - 0.25) / 0.5, 0, 1));
+      const xUp = lerp(0.6, 0.92, clamp((this.throttle - 0.25) / 0.5, 0, 1));
       this.limHold = x > xUp && (this.throttle > 0.1 || x > 0.955) ? this.limHold + dt : Math.max(0, this.limHold - dt * 3);
       // revs the NEXT gear would show at road speed: if the wheels are only up there because they are spinning (a donut,
       // a slow slide), the next gear would bog the moment they hook up, so the box holds the gear on the limiter instead
@@ -243,7 +248,7 @@ export class Vehicle {
       if (opt.auto) {
         if (this.shiftT <= 0 && !(this.handbrake > 0.45) && !inp.clutch) {
           // up at the top of the gear: at once when driving straight, after a moment on the limiter mid-slide (a slide wants the revs)
-          if (up && this.limHold > (sliding ? 0.4 : lerp(0.9, 0.04, clamp((this.throttle - 0.3) / 0.5, 0, 1))) && this.sinceShift > 0.3 && (sliding ? xSpeedUp > 0.5 : xRoadUp > 0.4)) { this.shift(1); this.limHold = 0; }
+          if (up && this.limHold > (sliding ? 0.4 : lerp(0.9, 0.04, clamp((this.throttle - 0.3) / 0.5, 0, 1))) && this.sinceShift > 0.3 && (sliding ? xSpeedUp > 0.5 : xRoadUp > 0.33)) { this.shift(1); this.limHold = 0; }
           // down when the revs have fallen out of the power (sooner with the throttle down), never onto the lower gear's limiter,
           // and not straight after an up-shift unless the car has really slowed
           // (mid-slide the engine has to stay in its power: the box keeps the revs above half)

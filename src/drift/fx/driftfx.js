@@ -34,9 +34,9 @@ const SURF = {
 // per map: air preset, pool behaviour for the plumes, wet road
 const MAPFX = {
   lot:     { air: 'rain', wet: 0.85, plume: { buoyancy: 0.25, lifeMin: 1.2, lifeMax: 3.0 } },
-  valley:  { air: 'motes', plume: { buoyancy: 0.5, lifeMin: 3.5, lifeMax: 7.5 }, edge: 'grass' },
-  heights: { air: 'snow', plume: { buoyancy: -0.25, lifeMin: 3.0, lifeMax: 6.0 }, edge: 'snow', cold: 1 },
-  redrock: { air: 'sand', plume: { buoyancy: 0.3, lifeMin: 5.0, lifeMax: 11.0 }, edge: 'sand' },
+  valley:  { air: 'motes', plume: { buoyancy: 0.5, lifeMin: 2.5, lifeMax: 5.0 }, edge: 'grass' },
+  heights: { air: 'snow', plume: { buoyancy: -0.25, lifeMin: 2.2, lifeMax: 4.5 }, edge: 'snow', cold: 1 },
+  redrock: { air: 'sand', plume: { buoyancy: 0.3, lifeMin: 3.5, lifeMax: 7.0 }, edge: 'sand' },
   ring:    { air: null, plume: { buoyancy: 0.6, lifeMin: 3, lifeMax: 6 } },             // vacuum: nothing hangs in it
 };
 // per renderer tier: stage resolution (of the frame), smoke fill budget (full-res screens), share of the air particles
@@ -63,7 +63,7 @@ export class DriftFX {
     const scene = game.scene, st = this.stage;
     // the second pool: dust / sand / snow / spray
     this.plume = new TireSmoke(scene, { max: low ? 1400 : 2200, quality: low ? 'low' : 'high', renderer: r && r.gl });
-    Object.assign(this.plume.params, { rate: low ? 60 : 110, sizeStart: 0.42, sizeEndMin: 2.2, sizeEndMax: 4.6, opacity: 0.16, inherit: 0.4, spread: 1.3, wakeSize: 1.5, groundShadow: 0.5, erosion: 0.66, veil: 0.05 });
+    Object.assign(this.plume.params, { rate: low ? 40 : 66, sizeStart: 0.42, sizeEndMin: 1.7, sizeEndMax: 3.3, opacity: 0.16, inherit: 0.4, spread: 1.3, wakeSize: 1.5, groundShadow: 0.5, erosion: 0.66, veil: 0.05 });
     this.plume.mesh.renderOrder = 19; this.plume.stepDt = 1 / 60;
     this.bits = new Bits(scene, { max: low ? 350 : 800 });
     this.air = new Weather(scene, { max: low ? 2200 : 5200 });
@@ -271,19 +271,19 @@ export class DriftFX {
     // contact pressure is never steady: the flow wanders, changing its mind a few times a second
     if ((this._gustT -= dt) <= 0) { this._gustT = 0.05 + 0.2 * rnd(); const r = rnd(); this._gustTo = 0.12 + 2.6 * r * r; }
     this._gust += ((this._gustTo ?? 1) - this._gust) * Math.min(1, dt * 14);
-    let want = B.sparks * (scrape * 2.6 * Math.pow(vt, 1.25) * this._gust * dt + (impact ? 14 + impact * 24 * (0.6 + 0.8 * rnd()) : 0));
+    let want = B.sparks * (scrape * 4.2 * Math.pow(vt, 1.25) * this._gust * dt + (impact ? 14 + impact * 24 * (0.6 + 0.8 * rnd()) : 0));
     let heavy = 0;
     if (scrape && rnd() < dt * 2.2 * Math.min(1.5, vt / 12) * B.sparks) { want += 8 + 30 * rnd() * rnd(); heavy = 1 + (rnd() * 2.5 | 0); }   // the panel catches
     if (impact) heavy += 1 + (impact * (0.5 + rnd()) | 0);
     if (this.low) want *= 0.5;
-    let n = (this._sp = (this._sp || 0) + want) | 0; this._sp -= n; if (n > 90) n = 90;
+    let n = (this._sp = (this._sp || 0) + want) | 0; this._sp -= n; if (n > 120) n = 120;
     for (let j = 0; j < n; j++) {
       const u = rnd(), px = x0 + ex * reach * u * u + (rnd() - 0.5) * 0.04, pz = z0 + ez * reach * u * u + (rnd() - 0.5) * 0.04, py = y0 + h0 + (h1 - h0) * rnd();
       // three sorts of grain: dust-fine (most), ordinary, and the rare heavy one that keeps glowing on the road
       const c = rnd(), big = j < heavy || c < B.chunks, mid = !big && c > 0.8;
       const size = big ? 0.011 + 0.009 * rnd() : mid ? 0.0055 + 0.005 * rnd() : 0.0022 + 0.0035 * rnd();
       const life = (big ? 1.1 + 1.5 * rnd() : mid ? 0.35 + 0.7 * rnd() : 0.08 + 0.5 * rnd() * rnd()) * B.life;
-      const along = (big ? 0.2 + 0.4 * rnd() : 0.35 + 0.7 * rnd()) * vt * B.speed, out = (0.3 + 4.5 * rnd() * rnd()) * B.speed + (impact ? impact * rnd() * 1.2 : 0);
+      const along = (big ? 0.2 + 0.4 * rnd() : 0.15 + 0.85 * rnd()) * vt * B.speed, out = (0.3 + 4.5 * rnd() * rnd()) * B.speed + (impact ? impact * rnd() * 1.2 : 0);
       const r2 = rnd();
       bits.add(SPARK, px, py, pz,
         tx * along + hnx * out + (rnd() - 0.5) * 1.6, (r2 * r2 * 5.5 - 1.2) * B.speed, tz * along + hnz * out + (rnd() - 0.5) * 1.6,

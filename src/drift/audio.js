@@ -303,16 +303,16 @@ const seq = (p, n) => Array.from({ length: n }, (_, i) => p + '0' + (i + 1));
 const POOLS = { crackle: seq('crackle_', 8), backfire: seq('backfire_', 4), blowoff: seq('blowoff_', 5), shift: seq('shift_', 6), clunk: seq('clunk_', 6),
   crashL: seq('crash_light_', 6), crashM: seq('crash_medium_', 6), crashH: seq('crash_heavy_', 6), metal: seq('metal_impact_', 2), debris: seq('debris_metal_', 3),
   glass: ['glass_shatter_02', 'glass_shatter_03'], body: seq('body_car_hit_', 4) };
-const SMP_CORE = [].concat(...Object.values(POOLS), ['squeal_asphalt_01', 'squeal_asphalt_02', 'squeal_asphalt_03', 'skid_concrete_01', 'skid_concrete_02', 'skid_gravel_01', 'scrape_metal_01', 'scrape_metal_02']);
+const SMP_CORE = [].concat(...Object.values(POOLS), ['turbo_spool_01', 'squeal_asphalt_01', 'squeal_asphalt_02', 'squeal_asphalt_03', 'skid_concrete_01', 'skid_concrete_02', 'skid_gravel_01', 'scrape_metal_01', 'scrape_metal_02']);
 // engine sets: [loop, rpm at which it plays at its recorded pitch] low → high; eq = dB [below 150 Hz, at 1.2 kHz, above 4 kHz]
 const CAR_SMP = {
-  kite: { bands: [['i4turbo_idle', 850, 0.85], ['i4_low', 2300], ['i4_mid', 4100], ['i4_high', 5700]], eq: [0, 2, 3], gain: 1.0 },
-  roan: { bands: [['v8_idle', 800], ['v8_low', 1900], ['v8_mid', 3200], ['v8_high', 5300]], eq: [2, 0, -2], gain: 1.17 },
+  kite: { bands: [['i4turbo_idle', 850, 0.85], ['n_2750', 2750], ['i4_mid', 4300], ['i4_high', 5900]], eq: [0, 2, 3], gain: 1.0 },
+  roan: { bands: [['gt350_850', 850], ['gt350_1900', 1900], ['v8_mid', 3300], ['v8_high', 5400]], eq: [2, 0, -2], gain: 1.17 },
   sledge: { bands: [['v8_idle', 880], ['v8_low', 2100], ['v8_mid', 3500], ['v8_high', 5900]], eq: [5, -1, -4], gain: 0.98 },
-  brawler: { bands: [['v8_idle', 750], ['v8_low', 1800], ['v8_mid', 3000], ['v8_high', 5800]], eq: [1, 2, 2], gain: 1.16 },
-  veloce: { bands: [['v8_idle', 900], ['v8_low', 1750], ['v8_mid', 2900], ['v8_high', 5300], ['v10_high', 7900]], eq: [-2, 3, 4], gain: 0.9 },
+  brawler: { bands: [['v8_idle', 750], ['gt_1950', 1950], ['v8_mid', 3400], ['v8_high', 6000]], eq: [1, 2, 2], gain: 1.16 },
+  veloce: { bands: [['v8_idle', 950], ['f40_2800', 2800], ['f40_5900', 5900]], eq: [-2, 3, 4], gain: 0.9 },
   skoll: { bands: [['v8_idle', 850], ['v8_low', 1700], ['v8_mid', 2800], ['v8_high', 5000], ['v10_high', 7600]], eq: [0, 3, 5], gain: 0.95 },
-  sturm: { bands: [['v6_idle', 900, 1.8], ['v6_low', 2300], ['v10_mid', 4300], ['v10_high', 7900]], eq: [-3, 4, 4], gain: 1.05 },
+  sturm: { bands: [['v6_idle', 900, 1.8], ['rs_2200', 2200], ['rs_4750', 4750], ['rs_6250', 6250], ['rs_7200', 7200], ['rs_8750', 8750]], eq: [-3, 4, 4], gain: 1.05 },
   lama: { bands: [['v12_idle', 900], ['v12_mid', 2600], ['v12_high', 4300], ['v10_high', 6700]], eq: [1, 1, -2], gain: 1.26 },
   tempesta: { bands: [['v12_idle', 950], ['v12_mid', 2800], ['v12_high', 4700], ['v10_high', 7700]], eq: [0, 2, 3], gain: 1.08 },
 };
@@ -328,7 +328,7 @@ const FREQ = 0, LOAD = 1, DRIVE = 2, LPF = 3, LEVEL = 4, INT_F = 5, INT_G = 6, H
   LOPE_A = 11, LOPE_D = 12, TW_F = 13, TW_G = 14, TH_G = 15, TH_F = 16, TICK = 17, WG_G = 18, AX0 = 19, AX1 = 28,
   ROAD_F = 37, ROAD_G = 38, WIND_F = 39, WIND_G = 40, OFF_F = 41, OFF_G = 42, OFF_R = 43, OFFH_F = 44, OFFH_G = 45, OFF_Q = 46,
   PING_G = 47, PING_R = 48, KERB_F = 49, KERB_G = 50, KERB_P = 51, SPRAY_G = 52, IN_LP = 53, IN_ENG = 54, IN_TIRE = 55,
-  SLAP_T1 = 56, SLAP_T2 = 57, SLAP_G = 58, REV_G = 59, BOOM = 60, BED_RIVER = 61, BED_RAIN = 62, BED_LIVE = 63, S_LP = 64, S_LV = 65, SB0 = 66, NPARAM = 80;
+  SLAP_T1 = 56, SLAP_T2 = 57, SLAP_G = 58, REV_G = 59, BOOM = 60, BED_RIVER = 61, BED_RAIN = 62, BED_LIVE = 63, S_LP = 64, S_LV = 65, SB0 = 66, SPOOL_R = 78, SPOOL_G = 79, NPARAM = 80;
 const A_SCR_F = 0, A_SCR_G = 1, A_SQ_F1 = 2, A_SQ_F2 = 3, A_SQ_O = 4, A_SQ_G = 5, A_PAN = 6, A_OSC_G = 7, A_JUD = 8;
 const UNSET = 1e30;
 
@@ -423,6 +423,7 @@ export class DriftAudio {
     });
     try { T.grain.stop(); } catch (e) { /* */ } T.grain.disconnect();
     T.grain = this._loop(this.buf.skid_gravel_01, 1, T.offBP, 0); T.recGrain = true;
+    const E = this.eng; E.spoolG = this._gain(0, E.auxCut); E.spool = this._loop(this.buf.turbo_spool_01, 0.3, E.spoolG, 0);   // recorded compressor whistle
     this._pv.fill(UNSET);
   }
   _scrape(wall, k, pan) {
@@ -1093,9 +1094,10 @@ export class DriftAudio {
       const wf = tb.f0 + (tb.f1 - tb.f0) * Math.pow(boost, 0.7) + 500 * r01;
       this._set(TW_F, E.tw.frequency, wf, 0.06);
       this._set(TH_F, E.twBP.frequency, wf, 0.06);
-      this._set(TW_G, E.twG.gain, boost * boost * (S ? 0.02 : 0.05) * tb.whistle * K.whistle * (0.45 + 0.55 * thr), 0.07);
-      this._set(TH_G, E.thG.gain, Math.pow(boost, 1.5) * (S ? 0.012 : 0.03) * tb.hiss * K.whistle, 0.07);
-      this._set(WG_G, E.wgG.gain, sstep(0.78, 1, boost) * thr * (0.4 + 0.6 * r01) * (S ? 0.5 : 1.2) * tb.wg * K.wastegate, 0.05);
+      this._set(TW_G, E.twG.gain, boost * boost * (S ? 0 : 0.05) * tb.whistle * K.whistle * (0.45 + 0.55 * thr), 0.07);
+      this._set(TH_G, E.thG.gain, Math.pow(boost, 1.5) * (S ? 0 : 0.03) * tb.hiss * K.whistle, 0.07);
+      this._set(WG_G, E.wgG.gain, sstep(0.78, 1, boost) * thr * (0.4 + 0.6 * r01) * (S ? 0 : 1.2) * tb.wg * K.wastegate, 0.05);
+      if (E.spool) { this._set(SPOOL_R, E.spool.playbackRate, 0.28 + 0.3 * Math.pow(boost, 0.7) + 0.05 * r01, 0.06); this._set(SPOOL_G, E.spoolG.gain, boost * boost * 0.12 * tb.whistle * K.whistle * (0.4 + 0.6 * thr), 0.07); }
       if (boost > this._boostHold) this._boostHold = boost; else this._boostHold = Math.max(boost, this._boostHold - dt * 0.9);
       if (thr > 0.45 && boost > 0.3) this._bovArmed = true;
       else if (this._bovArmed && thr < 0.2) { this._bovArmed = false; if (this._boostHold > 0.25) this._blowoff(this._boostHold, r01); }
@@ -1103,6 +1105,7 @@ export class DriftAudio {
       this._set(TW_G, E.twG.gain, 0, 0.05);
       this._set(TH_G, E.thG.gain, 0, 0.05);
       this._set(WG_G, E.wgG.gain, 0, 0.05);
+      if (E.spool) this._set(SPOOL_G, E.spoolG.gain, 0, 0.05);
     }
 
     // ---- tires
@@ -1129,21 +1132,21 @@ export class DriftAudio {
     this._axle(T.ax[0], AX0, fl, fr, v, tarF, 1.17, spF, lkF, wet);
     this._axle(T.ax[1], AX1, rl, rr, v, tarR, 1.0, spR, lkR, wet);
 
-    const vr = clamp(v / 45, 0, 1.3), vf = clamp(v / 14, 0, 1);
+    const vr = clamp(v / 45, 0, 1.3), vf = clamp(v / 14, 0, 1), sy = this.smpCore ? 0.3 : 1;   // synthetic beds nearly off under recordings
     this._set(ROAD_F, T.roadBP.frequency, 110 + 3.5 * Math.min(v, 70), 0.15);
-    this._set(ROAD_G, T.roadG.gain, Math.pow(vr, 1.3) * (0.2 + 0.22 * tar) * env.road * K.road, 0.12);
+    this._set(ROAD_G, T.roadG.gain, Math.pow(vr, 1.3) * (0.2 + 0.22 * tar) * env.road * K.road * sy, 0.12);
     this._set(WIND_F, T.windBP.frequency, 420 + 20 * Math.min(v, 80), 0.15);
-    this._set(WIND_G, T.windG.gain, vr * vr * 0.11 * (1 - 0.25 * inside) * env.wind * K.wind, 0.15);
+    this._set(WIND_G, T.windG.gain, vr * vr * 0.11 * (1 - 0.25 * inside) * env.wind * K.wind * sy, 0.15);
     // wet tarmac: spray grows with speed, more when the tires are sliding through it
     const savg = (fl + fr + rl + rr) * 0.25;
-    this._set(SPRAY_G, T.sprayG.gain, wet * tar * (Math.pow(clamp(v / 32, 0, 1.2), 1.6) * 0.12 + savg * vf * 0.09) * K.spray, 0.1);
+    this._set(SPRAY_G, T.sprayG.gain, wet * tar * (Math.pow(clamp(v / 32, 0, 1.2), 1.6) * 0.12 + savg * vf * 0.09) * K.spray * sy, 0.1);
     // kerb rumble: wheels on the ridges, pitch from ground speed
     const nk = cnt[5];
     if (nk) {
       this._set(KERB_F, T.kerbOsc.frequency, clamp(v / K.kerbPitch, 6, 170), 0.04);
       this._set(KERB_P, T.kerbPan.pan, clamp(((c1 === 5 ? 1 : 0) + (c3 === 5 ? 1 : 0) - (c0 === 5 ? 1 : 0) - (c2 === 5 ? 1 : 0)) / nk, -1, 1) * 0.6, 0.06);
     }
-    this._set(KERB_G, T.kerbG.gain, nk ? (0.45 + 0.18 * nk) * clamp(v / 9, 0, 1) * (0.7 + 0.3 * vr) * 0.38 * K.kerb : 0, 0.035);
+    this._set(KERB_G, T.kerbG.gain, nk ? (0.45 + 0.18 * nk) * clamp(v / 9, 0, 1) * (0.7 + 0.3 * vr) * 0.38 * K.kerb * (this.smpCore ? 0.45 : 1) : 0, 0.035);
     // loose ground: the commonest loose surface under the wheels sets the voice, the share of wheels on it the level
     let surf = 0, on = 0;
     for (let k = 1; k <= 4; k++) if (cnt[k] > on) { on = cnt[k]; surf = k; }
@@ -1170,7 +1173,7 @@ export class DriftAudio {
     const tau = clamp(2 * (s.wallDist > 0 ? +s.wallDist : env.wall) / 343, 0.024, 0.7);
     this._set(SLAP_T1, this.slap[0].dl.delayTime, tau, 0.3);
     this._set(SLAP_T2, this.slap[1].dl.delayTime, tau * 1.43 + 0.011, 0.3);
-    this._set(SLAP_G, this.slapSend.gain, env.slap * (0.2 + 0.8 * enc) * K.slap, 0.15);
+    this._set(SLAP_G, this.slapSend.gain, env.slap * (0.2 + 0.8 * enc) * K.slap * (this.smpCore ? 0.6 : 1), 0.15);
     this._set(REV_G, this.revWorld.gain, (env.rev * (0.4 + 0.6 * enc) + 0.1 * enc * enc * (env.slap > 0 ? 1 : 0.4)) * K.reverb, 0.15);
     this._set(BOOM, this.envBoom.gain, 8 * enc * Math.sqrt(enc) * env.boom * K.boom, 0.15);
     const B = this.bed;
@@ -1218,7 +1221,7 @@ export class DriftAudio {
       this._set(base + A_PAN, X.pan.pan, clamp((r - l) * 0.7, -0.6, 0.6), 0.08);
       if (lk !== X._lk) { X._lk = lk; X.rec[2].g.gain.setTargetAtTime(lk, this._t, 0.06); }
       this._set(base + A_SCR_F, X.scrBP.frequency, (650 + 950 * slip + 14 * vc) * (1 + 0.5 * sp), 0.07);
-      this._set(base + A_SCR_G, X.scrG.gain, scrub * 0.2 * K.scrub, 0.05);
+      this._set(base + A_SCR_G, X.scrG.gain, scrub * 0.05 * K.scrub, 0.05);
       return;
     }
     this._set(base + A_SQ_F1, X.bp1.frequency, f, 0.09);
@@ -1578,5 +1581,6 @@ export default DriftAudio;
 /** Attribution lines the Credits page must show (CC BY 3.0 recordings). The full list is public/drift/audio/CREDITS.md. */
 export const AUDIO_CREDITS = [
   'Engine and exhaust recordings: "Oldsmobile 442 - engine and exhaust sound" by Luciano\'s Classics, "BMW M5 E60 - engine and exhaust sound" by asTUBE, "Peugeot 406 Turbo (HKS blow-off valve) - engine and exhaust sound" by nick7100, via Wikimedia Commons, CC BY 3.0 (edited: trimmed, looped, pitch-shifted).',
+  'Engine recordings (CC BY 3.0, via Wikimedia Commons, edited): "Porsche 911 GT3 RS (991)" by Automotion Media, "Porsche 911 GT3 RS" by Supercars67, "Ferrari F40" by Car Trends, "Shelby GT350" by Triple A Dogs, "Ford Mustang GT (S550)" by Cestni dirkač, "Hyundai i30 N" by DL Automotive Experience (each titled "… - engine and exhaust sound").',
   'All other sound effects and ambiences: freesound.org contributors (CC0) and Pixabay Content License; full list in drift/audio/CREDITS.md.',
 ];
