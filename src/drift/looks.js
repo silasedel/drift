@@ -80,12 +80,15 @@ if (LOOKS.circuit) LOOKS.island = { ...LOOKS.circuit, sunDir: sun(70, 32), sunIn
 // re-projected so its horizon is the real one and its own sun is out; sky.js draws the disc where the light is: sunOverPano),
 // a low warm key raking across the hillside and rim-lighting rails, poles and car, cool violet skylight in the shade,
 // aerial perspective that turns the headlands blue-violet with distance and warm toward the sun, a glossy road sheen.
-if (LOOKS.circuit) LOOKS.coast = { ...LOOKS.circuit, sunDir: sun(12, 4.5), sunOverPano: 1, sunOverGlow: 1, sunOverSize: 0.8, panoLift: 0, panoDrift: 0.00015,
-  cloudOver: 0.34, cloudOverScale: 1.15, cloudOverSpeed: 0.0016, skyCloudLit: 0xffb48a, skyCloudDark: 0x6c5c7c,
+// [atmo] the sky is now the user's golden-hour photo (sky_coast.jpg: horizon on the middle row, its own sun at the image centre
+// ~0.9 deg up): the drawn disc is off, the light sits at the photo's sun (same azimuth, 1.8 deg up) and the photo no longer
+// swings (panoDrift 0, it would move the photo's sun off the light); the air takes the photo's horizon colours
+if (LOOKS.circuit) LOOKS.coast = { ...LOOKS.circuit, sunDir: sun(12, 1.8), sunOverPano: 0, sunOverGlow: 0, sunDisc: 0, panoLift: 0, panoDrift: 0,
+  cloudOver: 0.14, cloudOverScale: 1.15, cloudOverSpeed: 0.0016, skyCloudLit: 0xffb48a, skyCloudDark: 0x6c5c7c, panoGain: 0.66, panoSat: 0.74,
   sunIntensity: 7.2, sunColor: 0xffae62, ambient: 1.25, hemiSky: 0x9aa4c8, hemiGround: 0x6a5238, envIntensity: 0.6,
   skyTop: 0x4a5a9c, skyHorizon: 0xffb878, skyBottom: 0x6a6070,
-  fogColor: 0x9098b8, fogSun: 0xffb46a, fogDensity: 0.00018, fogFalloff: 0.006, fogUniform: 0.00006, fogSunAmt: 0.4, fogSunPow: 6, fogMax: 0.6, haze: 1.0, hazeIso: 0.16,
-  bloom: [0.32, 0.78, 0.85], bloomClamp: 30, exposure: 0.68, ae: 0.3, aeRef: 0.14, aeMin: 0.75, aeMax: 1.3, flare: 1.0, flareStreak: 0.6, flareGhosts: 0,
+  fogColor: 0x9c8a9e, fogSun: 0xffa45a, fogDensity: 0.00018, fogFalloff: 0.006, fogUniform: 0.00006, fogSunAmt: 0.7, fogSunPow: 5, fogMax: 0.6, haze: 1.0, hazeIso: 0.16,
+  bloom: [0.24, 0.76, 0.9], bloomClamp: 30, exposure: 0.68, ae: 0.3, aeRef: 0.14, aeMin: 0.75, aeMax: 1.3, flare: 1.0, flareStreak: 0.6, flareGhosts: 0,
   saturation: 1.08, contrast: 1.12, envTint: [0.86, 0.96, 1.14], envSat: 0.5, sunRays: 1.0, rayAir: 160, roadGloss: 0.7,
   shadowTint: [-0.006, 0.0, 0.016], highTint: [0.03, 0.012, -0.016], vibrance: 0.26 };
 // [td] Sakura Pass: sunset in the mountains. Low pink-gold sun, rose haze, mist lying in the valley below.

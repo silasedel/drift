@@ -33,6 +33,7 @@ export class Sky {
       uOver: { value: new THREE.Vector4(0, 1, 0.02, 0) },   // moving cloud layer over the panorama: amount, scale, speed, -
       uSunOver: { value: new THREE.Vector4(0, 0, 0, 0) },   // [cc] sun drawn over the panorama: disc, glow, size (deg), - (a photo without its own sun)
       uGrade: { value: new THREE.Vector4(1, 1, 1, 1) },   // [cine] tint rgb + saturation; only set while the environment map is captured (level.buildEnvironmentMap)
+      uPanoGrade: { value: new THREE.Vector4(1, 1, 0, 0) },   // [atmo] panorama gain, saturation, Mie aureole strength around the light, its width (deg)
     };
     const mat = new THREE.ShaderMaterial({
       uniforms: this.uniforms,
@@ -45,7 +46,7 @@ export class Sky {
         uniform vec3 uTop, uHorizon, uBottom, uSunDir, uSunColor, uNebulaA, uNebulaB;
         uniform float uSunSize, uSunDisc, uSunGlow, uStars, uNebula, uHorizonSharp, uTime, uBands;
         uniform sampler2D uNoise; uniform float uCloud, uCloudScale; uniform vec3 uCloudLit, uCloudDark;
-        uniform sampler2D uPano; uniform float uPanoMix, uPanoRot, uPanoLift; uniform vec4 uOver; uniform vec4 uGrade; uniform vec4 uSunOver;
+        uniform sampler2D uPano; uniform float uPanoMix, uPanoRot, uPanoLift; uniform vec4 uOver; uniform vec4 uGrade; uniform vec4 uSunOver; uniform vec4 uPanoGrade;
         float cn(vec2 p){ return texture2D(uNoise, p).r; }
         float cfbm(vec2 p){ float s = 0.0, a = 0.55; for (int i = 0; i < 5; i++){ s += a * cn(p); p = p * 2.03 + vec2(0.31, 0.17); a *= 0.42; } return s / 0.93; }
         varying vec3 vDir;
@@ -96,7 +97,8 @@ export class Sky {
             float sw = smoothstep(0.96, 1.0, puv.x); puv.x = clamp(puv.x, 0.0012, 0.9988);
             vec3 pc = texture2D(uPano, puv).rgb;
             if (sw > 0.0) pc = mix(pc, texture2D(uPano, vec2(1.0 - puv.x, puv.y)).rgb, sw);
-            pc = pow(pc, vec3(2.2)) * 1.6; // sRGB → linear, lifted for HDR
+            pc = pow(pc, vec3(2.2)) * 1.6 * uPanoGrade.x; // sRGB → linear, lifted for HDR
+            pc = max(mix(vec3(dot(pc, vec3(0.2126, 0.7152, 0.0722))), pc, uPanoGrade.y), vec3(0.0));   // [atmo] per-map gain / saturation of the photo
             col = mix(col, pc + uSunColor * pow(sd, 400.0) * 3.0, uPanoMix * smoothstep(-0.25, 0.02, h));
           }
           // [cc] the sun over a panorama that has none of its own: a hot disc with a soft limb, a tight bloom halo and a wide warm glow
@@ -106,6 +108,8 @@ export class Sky {
             vec3 hot = mix(uSunColor, vec3(1.0, 0.96, 0.86), 0.6);   // the disc and its core burn nearly white, the halo stays gold
             col += (hot * disc * 40.0 * uSunOver.x + (hot * exp(-ang * 60.0) * 3.0 + uSunColor * (exp(-ang * 16.0) * 0.7 + exp(-ang * 6.0) * 0.18)) * uSunOver.y) * smoothstep(-0.01, 0.004, h);
           }
+          // [atmo] forward-scattering glow of the air around the sun (Mie aureole): wide, soft, warm; over photo or procedural sky
+          if (uPanoGrade.z > 0.0) { float ang = acos(clamp(sd, -1.0, 1.0)), w = radians(max(uPanoGrade.w, 1.0)); col += uSunColor * uPanoGrade.z * (exp(-ang / w) * 0.6 + exp(-ang / (w * 4.0)) * 0.15) * smoothstep(-0.12, 0.02, h); }
           // a thin layer of drifting cloud over the (still) panorama, lit from the sun side: the sky is alive, the photo stays the base
           if (uOver.x > 0.0 && h > 0.0) {
             vec2 op = d.xz / (h + 0.22) * 0.06 * uOver.y + vec2(uTime * uOver.z, uTime * uOver.z * 0.37);
@@ -160,6 +164,7 @@ export class Sky {
     u.uHorizonSharp.value = env.horizonSharp ?? 2.5;
     u.uPanoLift.value = (env.panoLift ?? 0) * Math.PI / 180; this.panoYaw = (env.panoYaw ?? 0) * Math.PI / 180; this.panoDrift = env.panoDrift ?? 0;   // [isl] rad/s: the photo turns very slowly so its clouds drift
     u.uOver.value.set(env.cloudOver ?? 0, env.cloudOverScale ?? 1, env.cloudOverSpeed ?? 0.004, 0);
+    u.uPanoGrade.value.set(env.panoGain ?? 1, env.panoSat ?? 1, env.skyAureole ?? 0, env.skyAureoleW ?? 6);   // [atmo]
     u.uSunOver.value.set(env.sunOverPano ?? 0, env.sunOverGlow ?? (env.sunOverPano ?? 0), env.sunOverSize ?? 0.55, 0);   // [cc] off unless a map asks
     if (env.nebulaA !== undefined) u.uNebulaA.value.set(env.nebulaA);
     if (env.nebulaB !== undefined) u.uNebulaB.value.set(env.nebulaB);
