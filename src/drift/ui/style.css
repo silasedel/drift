@@ -1164,3 +1164,8 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
 .mp-mode > b { color: #fff; letter-spacing: 0.1em; }
 .mp-mode > em { color: #aab3bd; font-style: normal; font-size: 12px; }
 .mp-mode .fm-b.on { background: #ff4b3e; color: #fff; border-color: #ff4b3e; }
+/* [mp] footer buttons: same height, centered single-line labels, share the row evenly */
+.mp-foot .fm-b { flex: 1 1 0; min-width: 0; height: 2.6rem; padding: 0 0.8rem; align-items: center; }
+.mp-foot .fm-b > span { font-size: 0.95rem; line-height: 1; white-space: nowrap; }
+.fm-panel:has(.mp-panel) { width: min(42rem, calc(100% - 3rem)); }
+.mp-panel { min-width: 0; }

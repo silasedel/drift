@@ -242,6 +242,7 @@ export class Game {
     this.save.map = mapId;   // the loading card reads the current map: set it before showing the card
     this.menus.loading(true, 'LOADING ' + MAPS[mapId].name, this.tip, 0); await tick();
     this.applyDueTier();
+    if (this.mp && this.mp.host) this.mp.hostGroup(mapId);   // [mp] the host takes the whole lobby along
     try { await this.loadMap(mapId); } catch (e) { console.error(e); this.menus.loading(false); this.state = 'menu'; this.menus.showMain(); this.menus.toastModal && this.menus.toastModal('Could not load that map.'); return; }
     if (this._carLoad) { try { await this._carLoad; } catch (e) { /* falls back to the current model */ } }   // [qa] wait for a car picked in the garage that is still loading
     try { await this.warmShaders(); } catch (e) { /* first frames compile instead */ }
@@ -266,7 +267,7 @@ export class Game {
     }
     cam.position.copy(p0); cam.quaternion.copy(q0); cam.updateMatrixWorld(); r.pipe && r.pipe.resetHistory(); this.cam.init = false;
   }
-  restart() { this.menus.hideAll(); this.applyDueTier(); this.begin(); }
+  restart() { this.menus.hideAll(); this.applyDueTier(); if (this.mp && this.mp.host) this.mp.hostGroup(this.mapId); this.begin(); }
   applyTier(name) { this.renderer.applyQuality(name); this.level && this.level.setupShadows(this.renderer.q); const D = this.renderer.drs; if (D) { D.tierFloor = false; D.stuck = 0; } this.renderer.pipe && this.renderer.pipe.setScale(1); }
   applyDueTier() { const t = this._tierDue; this._tierDue = null; if (t && this.settings.quality === 'auto' && t !== this.renderer.qualityName) this.applyTier(t); }
   begin() {
@@ -275,6 +276,7 @@ export class Game {
     this.scoring.reset(); this.skids && this.skids.clear(); this.smoke && this.smoke.clear(); resetCones(this.level);
     this.run = { countdown: 3.4, last: 4, time: 0, finished: false, finishT: 0, wrongT: 0, limit: def.timeLimit || 0, free: !!def.free, loop: !!(this.level.road && this.level.road.loop), lap: 1, laps: [], cross: 0, lapScore0: 0, lapTime0: 0, best0: this.save.bests[this.mapId] || null };   // [lb] best0: the best before this run (loop maps update bests lap by lap)
     this.state = 'countdown'; this.fade = 1; this.cam.init = false; this.acc = 0;
+    if (this.mp && this.mp.holdFor && this.mp.holdFor(this.mapId)) { this.run.hold = true; this.run.holdT = 0; }   // [mp] wait on the grid until everyone has loaded
     document.body.classList.add('ingame');
     this.hud.reset(); this.hud.show(true);   // [lead] no map title / description at the start: just the countdown
     if (this.input.gyroActive) this.input.calibrate();
@@ -342,9 +344,12 @@ export class Game {
       if (inp.camera) { const m = ['chase', 'far', 'hood']; this.cam.mode = m[(m.indexOf(this.cam.mode) + 1) % 3]; this.settings.camera = this.cam.mode; this.saveSoon(); this.audio.play('ui'); }
     }
     if (this.state === 'countdown') {
-      R.countdown -= dt; const n = Math.ceil(R.countdown - 0.4);
-      if (n !== R.last && n <= 3) { R.last = n; if (n >= 1) { this.hud.countdown(String(n)); this.audio.play('count'); } }
-      if (R.countdown <= 0.4) { this.state = 'play'; this.hud.countdown('GO'); this.audio.play('go'); }
+      if (R.hold) { if ((R.holdT = (R.holdT || 0) - dt) <= 0) { R.holdT = 1; const w = this.mp ? this.mp.waitingNames() : ''; this.hud.banner('WAITING FOR PLAYERS', w ? 'Loading: ' + w : 'Starting…', 1.4); } } else
+      {
+        R.countdown -= dt; const n = Math.ceil(R.countdown - 0.4);
+        if (n !== R.last && n <= 3) { R.last = n; if (n >= 1) { this.hud.countdown(String(n)); this.audio.play('count'); } }
+        if (R.countdown <= 0.4) { this.state = 'play'; this.hud.countdown('GO'); this.audio.play('go'); }
+      }
       this.simulate(dt, { steer: inp.steer, throttle: inp.throttle, brake: 0, handbrake: 1, clutch: true }, false);
     } else if (this.state === 'play') {
       if (inp.reset) this.resetCar();

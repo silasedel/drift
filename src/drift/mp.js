@@ -10,7 +10,7 @@ import { cleanName } from './namefilter.js';
 import { leaderboard } from './leaderboard.js';
 
 const NS = 'driftworld-mp-v1/', CODE_KEY = 'driftworld.mp.code', HOST_KEY = 'driftworld.mp.host', MODE_KEY = 'driftworld.mp.mode', ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const DELAY = 0.15, PEER_TIMEOUT = 8, RUN = new Set(['play', 'countdown', 'paused']);
+const PEER_TIMEOUT = 8, SEND_HZ = 20, GROUP_WAIT = 25, RUN = new Set(['play', 'countdown', 'paused']);
 const _e = new THREE.Euler(), _v = new THREE.Vector3(), _q0 = new THREE.Quaternion(), _q1 = new THREE.Quaternion();
 const r2 = (x) => Math.round(x * 100) / 100;
 const lerpAng = (a, b, f) => { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return a + d * f; };
@@ -77,17 +77,35 @@ export class Multiplayer {
     if (!d || d._s === this.me || typeof d._s !== 'string') return;
     const last = this.seen.get(d._s) || 0; if (!(d._n > last)) return; this.seen.set(d._s, d._n);
     if (d.t === 'bye') { const p = this.peers.get(d._s); if (p) { this.dropGhost(p); this.peers.delete(d._s); this.changed(); } return; }
+    // [mp] group start: the host's 'go' loads everyone into its map; its 'start' releases the grid once all are on the line
+    if (d.t === 'go' && d.ho && !this.host && typeof d.id === 'string') {
+      if (!this.group || this.group.id !== d.id) { this.group = { id: d.id, map: String(d.map || ''), started: false, host: false }; this.joinGroupRun(); }
+      return;
+    }
+    if (d.t === 'start' && d.ho && this.group && this.group.id === d.id && !this.group.started) { this.group.started = true; this.releaseHold(); return; }
     if (d.t !== 'st') return;
     let p = this.peers.get(d._s), isNew = false;
     if (!p) { p = { id: d._s, samples: [], ghost: null, tag: null, loading: null }; this.peers.set(d._s, p); isNew = true; }
     const c = cleanName(String(d.nm || '')); const name = c.ok ? c.name : 'PLAYER';
     const moved = p.map !== d.map || p.state !== d.st || p.name !== name;
     p.name = name; p.map = String(d.map || ''); p.car = String(d.car || ''); p.paint = d.pt ?? null; p.state = String(d.st || 'menu');
-    p.score = Math.max(0, Math.round(+d.sc || 0)); p.speed = +d.sp || 0; p.seen = this.clock; p.host = !!d.ho;
+    p.score = Math.max(0, Math.round(+d.sc || 0)); p.speed = +d.sp || 0; p.seen = this.clock; p.host = !!d.ho; p.rd = typeof d.rd === 'string' ? d.rd : '';
     if (p.host && !this.host && (d.md === 'real' || d.md === 'ghost') && d.md !== this.mode) { this.mode = d.md; this.restyle(); this.changed(); }
     if (Array.isArray(d.p) && d.p.length >= 6 && d.p.every(Number.isFinite)) {
-      p.samples.push({ t: this.clock, x: d.p[0], y: d.p[1], z: d.p[2], h: d.p[3], pi: d.p[4], ro: d.p[5], br: +d.br || 0 });
-      if (p.samples.length > 40) p.samples.splice(0, p.samples.length - 40);
+      // [mp] place samples on the SENDER's clock (mapped to ours by the smallest seen offset, which drifts up slowly), so
+      // broker jitter does not shake the car; the playback delay adapts to how jittery this player's packets are
+      let ts = this.clock;
+      if (Number.isFinite(d.tm)) {
+        const est = this.clock - d.tm;
+        p.off = p.off == null || est < p.off ? est : p.off + 0.0015;
+        p.jit = (p.jit ?? 0.03) + ((est - p.off) - (p.jit ?? 0.03)) * 0.1;
+        ts = d.tm + p.off;
+      }
+      const L = p.samples[p.samples.length - 1];
+      if (!L || ts > L.t + 1e-4) {
+        p.samples.push({ t: ts, x: d.p[0], y: d.p[1], z: d.p[2], h: d.p[3], pi: d.p[4], ro: d.p[5], vx: Number.isFinite(d.p[6]) ? d.p[6] : null, vz: Number.isFinite(d.p[7]) ? d.p[7] : null, br: +d.br || 0 });
+        if (p.samples.length > 60) p.samples.splice(0, p.samples.length - 60);
+      }
     }
     if (isNew || moved) this.changed();
   }
@@ -101,11 +119,12 @@ export class Multiplayer {
     // send
     this.sendT -= dt;
     if (this.sendT <= 0) {
-      this.sendT = inRun && g.state !== 'paused' ? 1 / 15 : 1;
-      const m = { t: 'st', nm: this.name, map: inRun ? g.mapId : '', car: g.save && g.save.car, pt: g.save && g.save.paint, st: inRun ? g.state : (g.state === 'loading' ? 'loading' : 'menu'), ho: this.host ? 1 : 0, md: this.mode, sc: g.scoring ? Math.round(g.scoring.score || 0) : 0 };
-      if (inRun && v) { m.p = [r2(v.x), r2(v.y ?? 0), r2(v.z), r2(v.h), r2(Math.atan(v.slopeF || 0)), r2(Math.atan(v.slopeR || 0))]; m.sp = r2(v.speed || 0); m.br = r2(v.brake || 0); }
+      this.sendT = inRun && g.state !== 'paused' ? 1 / SEND_HZ : 1;
+      const m = { t: 'st', nm: this.name, map: inRun ? g.mapId : '', car: g.save && g.save.car, pt: g.save && g.save.paint, st: inRun ? g.state : (g.state === 'loading' ? 'loading' : 'menu'), ho: this.host ? 1 : 0, md: this.mode, tm: Math.round(this.clock * 1000) / 1000, rd: g.run && g.run.hold && this.group ? this.group.id : '', sc: g.scoring ? Math.round(g.scoring.score || 0) : 0 };
+      if (inRun && v) { m.p = [r2(v.x), r2(v.y ?? 0), r2(v.z), Math.round(v.h * 1000) / 1000, r2(Math.atan(v.slopeF || 0)), r2(Math.atan(v.slopeR || 0)), r2(v.vx || 0), r2(v.vz || 0)]; m.sp = r2(v.speed || 0); m.br = r2(v.brake || 0); }
       this.send(m);
     }
+    this.groupTick(dt);
     // forget players who went quiet
     for (const [id, p] of this.peers) if (this.clock - p.seen > PEER_TIMEOUT) { this.dropGhost(p); this.peers.delete(id); this.changed(); }
     // ghosts
@@ -116,6 +135,39 @@ export class Multiplayer {
     // badge (twice a second)
     this.uiT -= dt; if (this.uiT <= 0) { this.uiT = 0.5; this.drawBadge(inRun); }
   }
+
+  // ---- [mp] group start (host): load everyone into the host's map, start the countdown when all are on the grid
+  hostGroup(mapId) {
+    if (!this.code || !this.host || !this.peers.size) { this.group = null; return; }
+    const id = Math.random().toString(36).slice(2, 10);
+    this.group = { id, map: mapId, started: false, host: true, members: new Set(this.peers.keys()), t0: this.clock, goT: 0 };
+    this.send({ t: 'go', id, map: mapId, ho: 1 });
+  }
+  groupTick(dt) {
+    const G = this.group, g = this.g; if (!G) return;
+    if (G.started) { if (G.host && this.clock - G.startT < 10 && (G.goT -= dt) <= 0) { G.goT = 1; this.send({ t: 'start', id: G.id, ho: 1 }); } return; }   // late or lossy peers
+    if (!G.host) {
+      if (G.map !== g.mapId && g.state !== 'loading' && this.clock - (G.tryT || 0) > 3) this.joinGroupRun();
+      // the host is already racing (we missed 'start'), or nobody answered for too long: go
+      const H = [...this.peers.values()].find((q) => q.host);
+      if (g.run && g.run.hold && ((H && H.map === G.map && H.state === 'play') || (g.run.holdAge = (g.run.holdAge || 0) + dt) > GROUP_WAIT + 5)) { G.started = true; this.releaseHold(); }
+      return;
+    }
+    if ((G.goT -= dt) <= 0) { G.goT = 1; this.send({ t: 'go', id: G.id, map: G.map, ho: 1 }); }   // repeat for late or lossy peers
+    for (const id of [...G.members]) if (!this.peers.has(id)) G.members.delete(id);
+    const meReady = !!(g.run && g.run.hold && g.mapId === G.map);
+    const allReady = [...G.members].every((id) => this.peers.get(id).rd === G.id);
+    if (meReady && (allReady || this.clock - G.t0 > GROUP_WAIT)) { G.started = true; G.startT = this.clock; G.goT = 1; this.send({ t: 'start', id: G.id, ho: 1 }); this.send({ t: 'start', id: G.id, ho: 1 }); this.releaseHold(); }
+  }
+  joinGroupRun() {
+    const G = this.group, g = this.g; if (!G) return; G.tryT = this.clock;
+    if (!G.map) return;
+    try { if (g.mapId === G.map && g.run && RUN.has(g.state)) g.restart(); else if (g.state !== 'loading') g.start(G.map); } catch (e) { /* stay */ }
+  }
+  /** game.begin() asks: should this run wait on the grid for the others? */
+  holdFor(mapId) { const G = this.group; return !!(G && !G.started && G.map === mapId); }
+  releaseHold() { const R = this.g.run; if (R && R.hold) { R.hold = false; this.g.hud && this.g.hud.banner && this.g.hud.banner(''); } }
+  waitingNames() { const G = this.group; if (!G) return ''; const ids = G.host ? [...G.members] : [...this.peers.keys()]; return ids.map((id) => this.peers.get(id)).filter((p) => p && p.rd !== G.id).map((p) => p.name).slice(0, 4).join(', '); }
 
   drawBadge(inRun) {
     const B = this.badge, ps = this.list(), on = this.connected;
@@ -154,20 +206,34 @@ export class Multiplayer {
   }
   poseGhost(p, dt) {
     const G = this.ensureGhost(p); if (!G) return;
-    const g = this.g, M = G.model, S = p.samples, t = this.clock - DELAY;
-    let a = S[0], b = S[S.length - 1];
-    for (let i = S.length - 1; i > 0; i--) if (S[i - 1].t <= t) { a = S[i - 1]; b = S[i]; break; }
-    const span = b.t - a.t, f = span > 1e-4 ? Math.min(1.25, Math.max(0, (t - a.t) / span)) : 1;   // brief extrapolation past the newest packet
-    const x = a.x + (b.x - a.x) * f, y = a.y + (b.y - a.y) * f, z = a.z + (b.z - a.z) * f;
+    const g = this.g, M = G.model, S = p.samples;
+    // [mp] playback delay: one send interval plus twice this player's measured jitter (60..250 ms)
+    const delay = Math.min(0.25, Math.max(0.06, 1 / SEND_HZ + 2 * (p.jit ?? 0.03))), t = this.clock - delay;
+    let a = S[S.length - 1], b = a, ext = 0;
+    if (t < S[0].t) { a = b = S[0]; }
+    else if (t >= a.t) { ext = Math.min(0.35, t - a.t); }               // ran out of packets: carry on along the last velocity
+    else for (let i = S.length - 1; i > 0; i--) if (S[i - 1].t <= t) { a = S[i - 1]; b = S[i]; break; }
+    const span = b.t - a.t, f = span > 1e-4 ? Math.min(1, Math.max(0, (t - a.t) / span)) : 0;
+    let x, y, z;
+    if (ext > 0 || a === b) {
+      const vx = a.vx ?? 0, vz = a.vz ?? 0; x = a.x + vx * ext; y = a.y; z = a.z + vz * ext;
+    } else {
+      // cubic Hermite with the sent velocities: smooth through every packet, no corners at 20 Hz
+      const avx = a.vx ?? (b.x - a.x) / span, avz = a.vz ?? (b.z - a.z) / span, bvx = b.vx ?? avx, bvz = b.vz ?? avz;
+      const f2 = f * f, f3 = f2 * f, h00 = 2 * f3 - 3 * f2 + 1, h10 = f3 - 2 * f2 + f, h01 = -2 * f3 + 3 * f2, h11 = f3 - f2;
+      x = h00 * a.x + h10 * span * avx + h01 * b.x + h11 * span * bvx;
+      z = h00 * a.z + h10 * span * avz + h01 * b.z + h11 * span * bvz;
+      y = a.y + (b.y - a.y) * f;
+    }
     if (!M.root.parent) g.scene.add(M.root);
     M.root.visible = true;
-    // snap if they teleported (restart, new map), else glide
-    if (G.placed && _v.set(x, y, z).distanceToSquared(M.root.position) < 40 * 40) M.root.position.lerp(_v, Math.min(1, dt * 18)); else M.root.position.set(x, y, z);
+    // snap if they teleported (restart, new map); otherwise only soak up tiny corrections
+    if (G.placed && _v.set(x, y, z).distanceToSquared(M.root.position) < 25 * 25) M.root.position.lerp(_v, Math.min(1, dt * 30)); else M.root.position.set(x, y, z);
     G.placed = true;
-    const hh = lerpAng(a.h, b.h, f);
+    const hh = ext > 0 ? a.h : lerpAng(a.h, b.h, f);
     _e.set(a.pi + (b.pi - a.pi) * f, hh + Math.PI, a.ro + (b.ro - a.ro) * f, 'YXZ'); M.root.quaternion.setFromEuler(_e);
     G.x = M.root.position.x; G.z = M.root.position.z; G.h = hh; G.y = M.root.position.y;
-    if (span > 1e-4) { G.vx = (b.x - a.x) / span; G.vz = (b.z - a.z) / span; }
+    G.vx = a.vx ?? (span > 1e-4 ? (b.x - a.x) / span : 0); G.vz = a.vz ?? (span > 1e-4 ? (b.z - a.z) / span : 0);
     G.live = true;
     G.wheel -= (p.speed / 0.33) * dt; if (M.wheels) for (const w of M.wheels) if (w) w.rotation.x = G.wheel;
     // name tag above the roof
