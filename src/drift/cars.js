@@ -4,6 +4,11 @@
 // raw-steering handbrake entry) and ratings() scores the results. Change a tire or a torque curve and the bars move with it.
 // `node dev/driftrig.mjs ratings` prints the whole table.
 import { Vehicle } from './vehicle.js';
+import { CAR_REAL } from './carspecs.js';
+// [specs] tire grip factor from width per kilo and compound, relative to the roster's mean (so the fleet's average grip,
+// which the handling was tuned on, is unchanged; the cars spread around it)
+const tireK = (R, wf) => { const kg = R.kg || 1400, perF = 2 * R.wF / (kg * wf), perR = 2 * R.wR / (kg * (1 - wf)); return (R.cmp === 'track' ? 1.05 : R.cmp === 'old' ? 0.95 : 1) * Math.pow(Math.sqrt(perF * perR), 0.15); };
+const TIRE_MEAN = (() => { const v = Object.values(CAR_REAL).filter((R) => R.wF && R.wR && R.wf).map((R) => tireK(R, R.wf)); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : 1; })();
 const G = 9.81, TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const map = (v, a, b, c, d) => c + (d - c) * clamp((v - a) / (b - a), 0, 1);
@@ -62,7 +67,18 @@ export function buildSpec(car) {
   // down to match, so once the rear is loose a drift carries the same force as before: grip driving gets better,
   // drifting does not get harder, and breaking traction is a clearer step (easier to commit to a slide)
   const gk = S.gripK ?? 1.7; S.muF *= gk; S.muR *= gk; S.tireSlide = S.tireSlide ?? 0.87;   // [lead] sliding keeps ~87% of peak grip, as real tires do: steerable slides, no runaway rotation after a handbrake pull
-  S.steerLock = Math.min(0.72, S.steerLock * 1.14);   // [lead] about 41 deg at the wheels, like a real car: more is past what the fronts can use and only plows                   // more lock at parking-lot speed (tighter turning circle)
+  S.steerLock = Math.min(0.72, S.steerLock * 1.14);   // [lead] about 41 deg at the wheels, like a real car: more is past what the fronts can use and only plows
+  // [specs] the real car where it is known (docs/car_specs.json -> carspecs.js): road-wheel lock, steering ratio (how quick
+  // the wheels follow the input), weight split, and the tires: width per kilo on each axle and the compound move grip
+  // (mildly: x^0.15 and at most +-6%, both axles, the front/rear width split moving the balance by at most 2%; the per-car
+  // TUNE above keeps the character)
+  const RL = CAR_REAL[car.id];
+  if (RL && !S.noReal) {
+    if (RL.lock && !S.noRealLock) S.steerLock = clamp(RL.lock * Math.PI / 180, 0.55, 0.8);
+    if (RL.ratio && !S.noRealRate) S.steerRate = (S.steerRate || 5.5) * clamp(15 / RL.ratio, 0.85, 1.25);
+    if (RL.wf && !S.noRealBias) S.frontBias = RL.wf;
+    if (RL.rs && S.rearSteer == null) S.rearSteer = RL.rs * Math.PI / 180;
+  }
   S.tyreSlide = S.tireSlide; if (S.tireFall) S.tyreFall = S.tireFall;   // the vehicle model's own names
   // [hs3] no traction or stability control: the balance comes from the tires. The rears grip 12% more than the fronts
   // relative to their load (x1.04 x1.12), so at the limit of a normal corner the nose runs wide first (understeer) and the
@@ -71,6 +87,10 @@ export function buildSpec(car) {
   // Measured (dev/gripturn.mjs, dev/swing.mjs, dev/driftspeed.mjs) against the old electronic aids, see OVERNIGHT_LOG [hs3].
   S.muR *= 1.04 * (S.rearGripK ?? 1.165);
   S.muF *= S.frontGripK ?? 1.07;   // [hs] fronts 7% grippier (and the rears 4% to keep the balance): the front axle set the limit of every normal turn
+  if (RL && !S.noReal && !S.noRealTire && RL.wF && RL.wR) {
+    const kT = clamp(tireK(RL, S.frontBias) / TIRE_MEAN, 0.94, 1.06), kg = RL.kg || S.mass, perF = 2 * RL.wF / (kg * S.frontBias), perR = 2 * RL.wR / (kg * (1 - S.frontBias)), kB = clamp(Math.pow(perR / perF, 0.05), 0.98, 1.02);   // grip from the tires; the balance moves at most 2% (the TUNE balance is kept)
+    S.muF *= kT / kB; S.muR *= kT * kB;
+  }
   // [tt] tighter turns at low-medium speed ("make the front tires stick a little better so the car takes tighter turns"):
   // fronts +18%, rears +10% (midGrip / midGripR) up to ~65 km/h, fading out by 100 km/h, and only while the car grips: it
   // fades out as the rears slide past 8-18 deg (midGripSlide), so a drift's balance is what it was (with it on in the slide
@@ -80,6 +100,11 @@ export function buildSpec(car) {
   // (diffTBR) keep 8% of the axle's drive when the inside rear goes light (diffMinShare): with the extra grip the inside
   // wheel unloaded at ~2 g and the diff cut the drive, so a held corner bogged from 60 to 40 km/h. dev/tightturn.mjs.
   S.midGrip = S.midGrip ?? 0.18; S.midGripR = S.midGripR ?? 0.1; S.midGripSlide = S.midGripSlide ?? 1; S.diffMinShare = S.diffMinShare ?? 0.08;
+  S.midGripHi = S.midGripHi ?? 0.6;   // [steer] 60% of that boost stays above 100 km/h ("can't steer the Jesko on the circuit"): skoll 120 km/h 48.7 -> 43.7 m
+  // [drift] keys in a slide: a held countersteer key holds the slide (wheels just inside the front axle's path, cntHold) and
+  // only winds on to the full catch past ~46 deg of rear-axle slip or while the tail is still swinging out; opposite lock reaches 52 deg
+  // (cntLock, a drift car's angle kit; turning lock stays at the car's own). Measured with dev/feel.mjs.
+  S.cntHold = S.cntHold ?? -1; S.cntLock = S.cntLock ?? 0.9; S.cntCatchA = S.cntCatchA ?? 0.8;
   S.slideR = (S.rearSlide ?? 0.78) * (S.slideR ? S.slideR / S.tireSlide : 1);   // (a car with its own rear slide keeps its character relative to the rest)
   S.kickGain = S.kickGain ?? 7;                                     // clutch kick: the dumped revs must still break the stickier rears loose
   // [hs] brakes: about 1 g at full pedal, as a road car on good tires (40 m from 100 km/h). They used to be sized with the
@@ -87,12 +112,12 @@ export function buildSpec(car) {
   S.brakeForce = S.brakeForce || S.mass * G * 0.98 * (S.brakeForceK || 1);
   // [brk] the brake in a drift ("the brake does too much, the second I press it mid-drift it loses traction"): sideways, a
   // full pedal is a soft 70% (brakeSideCap), the sliding rears' brake fades to ~10% off the gas (rearSlideBrake; with
-  // the gas down most of it stays, where it only trims the wheelspin: rearSlideThr), and under braking 65%
-  // of the pitch moment reaches the axles in a grip corner, 40% once the rears are near their limit (diveK / diveSlideK,
+  // the gas down most of it stays, where it only trims the wheelspin: rearSlideThr), and under braking all
+  // of the pitch moment reaches the axles in a grip corner (diveK 1), 60% once the rears are near their limit (diveK / diveSlideK,
   // anti-dive geometry): a brake tap trims speed and adds a few degrees, a held brake slows the slide without spinning it,
   // and a brake at turn-in loads the nose without snapping the tail. Straight-line stops unchanged (36-42 m from 100 km/h).
   // Measured with dev/brakedrift.mjs (held / entry / mid; --nobrk = without these).
-  S.brakeSideCap = S.brakeSideCap ?? 0.7; S.rearSlideBrake = S.rearSlideBrake ?? 0.1; S.rearSlideThr = S.rearSlideThr ?? 0.6; S.diveK = S.diveK ?? 0.65; S.diveSlideK = S.diveSlideK ?? 0.4;
+  S.brakeSideCap = S.brakeSideCap ?? 0.7; S.rearSlideBrake = S.rearSlideBrake ?? 0.1; S.rearSlideThr = S.rearSlideThr ?? 0.6; S.diveK = S.diveK ?? 1; S.diveSlideK = S.diveSlideK ?? 0.6;   // [drift] full weight transfer on the brakes in a grip corner again: braking into the turn is how a drift starts (the countersteer key now holds what comes)
   // the handbrake must lock the rear axle on any surface, at any speed (downforce included)
   S.handbrakeT = S.handbrakeT || 1.9 * S.muR * (S.muLong || 1.08) * S.mass * G * (1 - S.frontBias) * S.wheelR;
   // gearbox: six ratios spread geometrically from a first gear good for ~0.2 of top speed up to top speed at the redline

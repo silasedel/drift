@@ -136,14 +136,21 @@ export class Vehicle {
     const sAbs = Math.abs(clamp(inp.steer || 0, -1, 1)), sSg = Math.sign(inp.steer || 0);
     // a key settles just past the peak while it stays down; full analog travel a little beyond (straight proportional)
     if (inp.digital) { this.holdT = sAbs > 0.9 && sSg === this.holdSg ? (this.holdT || 0) + dt : sAbs > 0.9 ? 0 : Math.max(0, (this.holdT || 0) - dt * 4); if (sAbs > 0.9) this.holdSg = sSg; }
-    const lockGeo = inp.digital ? lockPk * lerp(0.95, S.keyOver ?? 1.05, clamp((this.holdT - 0.1) / 0.7, 0, 1)) : lockPk * (S.padOver ?? 1.15);
+    const holdK = clamp(this.holdT / (S.keyHoldT ?? 0.3), 0, 1);          // [steer] a key held past full keeps winding on a little more lock
+    const lockGeo = inp.digital ? lockPk * lerp(1.0, S.keyOver ?? 1.05, holdK) : lockPk * (S.padOver ?? 1.15);
     const counter = sSg * this.beta > 0.05 ? clamp((Math.abs(this.beta) - 0.05) / 0.12, 0, 1) : 0;
-    const lockRaw = lerp(Math.min(S.steerLock, lockGeo), S.steerLock, counter);
+    const bR0 = speed > 3 ? Math.atan2(vl + this.r * this.lr, Math.max(Math.abs(u), 3)) : 0, counterR = sSg * bR0 > 0.14 ? clamp((Math.abs(bR0) - 0.14) / 0.1, 0, 1) : 0;   // [drift] the extra opposite lock only in a real (rear-axle) slide
+    const lockRaw = lerp(Math.min(S.steerLock, lockGeo), lerp(S.steerLock, Math.max(S.steerLock, S.cntLock ?? S.steerLock), counterR), counter);   // [drift] opposite lock reaches cntLock
     const vFrontR = vl - this.r * this.lf;
     const fadeV = u > 0 ? clamp((speed - 3) / 5, 0, 1) : 0;
     const caster = fadeV > 0 ? Math.atan2(vFrontR, Math.abs(u) + 1.5) * fadeV : 0;       // + = front axle sliding right
     const sIn = clamp(inp.steer, -1, 1), sgIn = Math.sign(sIn);
-    let target = -sIn * lockRaw;                                                          // steer right → negative delta (delta + = left)
+    // [drift] a countersteer key in a slide is not ramped: any press is the full countersteer, shaped below into hold or catch
+    // (the progressive key build-up is for turning in; a catch cannot wait 0.35 s)
+    // (judged by the REAR axle's slip, signed like beta: a tight low-speed turn has body slip from geometry alone)
+    const betaR = speed > 3 ? Math.atan2(vl + this.r * this.lr, Math.max(Math.abs(u), 3)) : 0;
+    const cntKey = inp.digital && sIn * betaR > 0 && Math.abs(betaR) > 0.14 && sAbs > 0.03;
+    let target = -(cntKey ? sgIn : sIn) * lockRaw;                                                          // steer right → negative delta (delta + = left)
     if (a > 0) {
       // assisted grip driving (as before): the front wheels trail the direction the front axle is travelling, as a wheel
       // held loosely does, and the input steers RELATIVE to that, up to the fronts' peak; rotation is damped a little.
@@ -190,17 +197,37 @@ export class Vehicle {
       const against = target * this.r < 0;
       const rSS = -this.ayF / Math.max(Math.abs(u), 3), rEff = against ? this.r : Math.sign(this.r) * Math.min(Math.abs(this.r), Math.max(0, Math.sign(this.r) * rSS) + (S.capYawSlack ?? 1) / Math.max(Math.abs(u), 3));   // (signed: + ay is to the right, so a left turn's ay is negative)
       const fw = clamp((speed - 2.5) / 3, 0, 1), trav = Math.atan2(vl - rEff * this.lf, Math.abs(u));    // + = front axle moving right
-      const pkC = S.slipPeakA * (inp.digital ? (S.keyPeak ?? 1.1) : (S.padPeak ?? 1.2));
-      if (target > 0) target = Math.min(target, lerp(S.steerLock, Math.max(pkC - trav, 0.02), fw));
-      else if (target < 0) target = Math.max(target, -lerp(S.steerLock, Math.max(pkC + trav, 0.02), fw));
+      const pkC = S.slipPeakA * (inp.digital ? lerp(S.keyPeak ?? 1.1, S.keyPeakHeld ?? S.keyPeak ?? 1.1, holdK) : (S.padPeak ?? 1.2));
+      // [drift] a held countersteer KEY in a slide holds the slide: the wheels go down the slide to just inside the front
+      // axle's path, so the fronts keep pulling the nose round a little (a key can only be all or nothing: at "travel +
+      // peak" it was the hardest catch there is, and held through a drift it killed the slide in a moment and swung the car
+      // back; let go, the wheels point straight and the car loops). Only when the slide is getting away - past cntCatchA (rear axle),
+      // or the tail still swinging out fast - does the key wind on to the full catch.
+      let pkCnt = pkC;
+      if (cntKey) {
+        const ab2 = Math.abs(betaR), slideW = clamp((ab2 - 0.17) / 0.17, 0, 1), sb2 = Math.sign(betaR);
+        const catchK = Math.max(clamp((ab2 - (S.cntCatchA ?? 0.95)) / 0.3, 0, 1), clamp((sb2 * this.betaDot - (S.cntCatchRate ?? 0.6)) / 1.0, 0, 1));
+        pkCnt = pkC * lerp(1, lerp(S.cntHold ?? 1, 1, catchK), slideW);
+      }
+      if (target > 0) target = Math.min(target, lerp(S.steerLock, Math.max((target * this.beta < 0 ? pkCnt : pkC) - trav, 0.02), fw));   // (the lerp's first term only matters below walking pace)
+      else if (target < 0) target = Math.max(target, -lerp(S.steerLock, Math.max((target * this.beta < 0 ? pkCnt : pkC) + trav, 0.02), fw));
     }
-    target = clamp(target, -S.steerLock, S.steerLock);
+    // [drift] opposite lock may go further than turning lock (cntLock, a drift car's angle kit): at 60 deg of slide the
+    // wheels could not point down the slide at 41 deg, so the fronts still pulled the nose in and a big slide could not
+    // be caught however fast the countersteer came
+    const cntLk = cntKey || (!inp.digital && target * betaR < 0 && sIn * betaR > 0.05) || (a > 0 && target * betaR < 0 && Math.abs(betaR) > 0.14) ? Math.max(S.steerLock, S.cntLock ?? S.steerLock) : S.steerLock;
+    target = clamp(target, -cntLk, cntLk);
     // [lead] a key winds lock on like hands on a wheel at speed (~0.25 s) instead of snapping it: no yaw overshoot, no twitch;
     // unwinding and opposite lock stay quick
-    const keyEase = inp.digital && Math.abs(target) > Math.abs(this.steer) && Math.sign(target || 1) === Math.sign(this.steer || target) ? clamp((S.keyEaseV ?? 5) / Math.max(speed, 1), S.keyEaseMin ?? 0.15, 1) : 1;
+    const keyEase = inp.digital && (S.keyEaseOn ?? 0) && Math.abs(target) > Math.abs(this.steer) && Math.sign(target || 1) === Math.sign(this.steer || target) ? clamp((S.keyEaseV ?? 5) / Math.max(speed, 1), S.keyEaseMin ?? 0.15, 1) : 1;
     const rate = (opt.steerRate || S.steerRate || 5.5) * 1.6 * (1 + a * 0.8) * keyEase;
     this.steer += clamp(target - this.steer, -rate * dt, rate * dt);
     const cd = Math.cos(this.steer), sd = Math.sin(this.steer);
+    // [specs] active rear-wheel steer (S.rearSteer, max rad; the Jesko, the SVJ, the GT3 RS): the rears turn against the fronts
+    // below ~50 km/h (a tighter turning circle) and with them above ~80 km/h (a calmer, quicker change of direction)
+    const rsPh = speed < 13.9 ? -clamp((13.9 - speed) / 6, 0, 1) * clamp(1.3 - Math.abs(this.ayF) / G, 0, 1) : clamp((speed - 16.7) / 5.5, 0, 1);   // (counter-phase eased out as the corner loads up: at 1.5 g it would only step the tail out)
+    const rsA = S.rearSteer ? S.rearSteer * clamp(this.steer / S.steerLock, -1, 1) * rsPh * (u > 0 ? 1 : 0) : 0;
+    const cdR = Math.cos(rsA), sdR = Math.sin(rsA); this.rearSteerA = rsA;
 
     // [brk] how sideways the car is, from the REAR axle's slip angle (a tight low-speed turn has body slip from geometry alone,
     // the rear axle does not): sideK 0 below ~8 deg, 1 from ~18 deg; rearUse 0 -> 1 as the rears near their peak slip angle.
@@ -227,6 +254,7 @@ export class Vehicle {
     Fz[0] = hF + dF; Fz[1] = hF - dF; Fz[2] = hR + dR; Fz[3] = hR - dR;
 
     // ---- driveline
+    if (this.gear > S.gears.length) this.gear = S.gears.length;     // [ev] a gear past the box (e.g. a test asking a single-speed car for 3rd) is its top gear
     const ratio = this.gear === -1 ? -S.reverse * S.final : this.gear === 0 ? 0 : S.gears[this.gear - 1] * S.final;
     this.shiftT -= dt;
     // the handbrake lever cuts the clutch while it is pulled (a drift car's clutch switch): the engine keeps its revs,
@@ -330,10 +358,10 @@ export class Vehicle {
     for (let i = 0; i < 4; i++) {
       const pf = this.wp[i][0], pr = this.wp[i][1], front = i < 2;
       const uw = u + this.r * pr, vw = vl - this.r * pf;           // contact velocity (forward, right) in car frame
-      const c = front ? cd : 1, s = front ? sd : 0;
+      const c = front ? cd : cdR, s = front ? sd : sdR;
       const vxw = uw * c - vw * s, vyw = uw * s + vw * c;          // in the wheel's own frame
       // [lead] grip rises a little with speed (≈ downforce on a performance car): +12% from 60 to 150 km/h, so fast corners are not a hard wall
-      const mu = (front ? S.muF : S.muR) * this.wheelGrip[i] * (1 - S.loadSens * (Fz[i] / (m * G * 0.25) - 1)) * (1 + (front ? (S.frontAero ?? 0.28) : (S.rearAero ?? 0.34)) * clamp((speed - 11) / 25, 0, 1) * clamp(1 - (S.clA || 0), 0, 1)) * (front ? 1 + (S.lowFront ?? 0) * clamp((22 - speed) / 14, 0, 1) : 1) * (1 + (front ? (S.midGrip ?? 0) : (S.midGripR ?? S.midGrip ?? 0)) * clamp(((S.midGripTo ?? 28) - speed) / 10, 0, 1) * (1 - (front ? (S.midGripSlide ?? 0) : (S.midGripSlideR ?? S.midGripSlide ?? 0)) * sideK));   // [tt] midGrip / midGripR: more grip up to ~65 km/h, fading out by 100 and as the rears slide (midGripSlide x sideK): tighter low-medium speed grip turns, drift balance unchanged   // [lead] lowFront: extra front bite at city speed only (a tail-heavy car that would otherwise plow), gone by ~80 km/h   /* cars with real downforce (clA) already have it */   // [lead] the fronts gain more than the rears at speed: the nose follows the turn
+      const mu = (front ? S.muF : S.muR) * this.wheelGrip[i] * (1 - S.loadSens * (Fz[i] / (m * G * 0.25) - 1)) * (1 + (front ? (S.frontAero ?? 0.28) : (S.rearAero ?? 0.34)) * clamp((speed - 11) / 25, 0, 1) * clamp(1 - (S.clA || 0), 0, 1)) * (front ? 1 + (S.lowFront ?? 0) * clamp((22 - speed) / 14, 0, 1) : 1) * (1 + (front ? (S.midGrip ?? 0) : (S.midGripR ?? S.midGrip ?? 0)) * lerp(S.midGripHi ?? 0, 1, clamp(((S.midGripTo ?? 28) - speed) / 10, 0, 1)) * (1 - (front ? (S.midGripSlide ?? 0) : (S.midGripSlideR ?? S.midGripSlide ?? 0)) * sideK));   // [tt] midGrip / midGripR: more grip up to ~65 km/h, fading out by 100 and as the rears slide (midGripSlide x sideK): tighter low-medium speed grip turns, drift balance unchanged   // [lead] lowFront: extra front bite at city speed only (a tail-heavy car that would otherwise plow), gone by ~80 km/h   /* cars with real downforce (clA) already have it */   // [lead] the fronts gain more than the rears at speed: the nose follows the turn
       const cap = Math.max(0, mu * Fz[i]);
       const den = Math.max(Math.abs(vxw), 2.2);
       rollF += (SURF_DRAG[this.surf[i]] ?? 0.014) * Fz[i];
@@ -397,7 +425,8 @@ export class Vehicle {
         if (sl > 1e-6) { Fxw = F * muX * sxn / sl; Fyw = -F * syn / sl; }
         this.spin[i] = this.wRear; this.slip[i] = sl;
         this.slipV[i] = Math.hypot(this.wRear * wR - q[0], q[1]);
-        Ff += Fxw; Fr += Fyw; tau += pr * Fxw - pf * Fyw;
+        const fF = Fxw * cdR + Fyw * sdR, fR = -Fxw * sdR + Fyw * cdR;   // (rear steer: wheel frame -> car frame, as the fronts)
+        Ff += fF; Fr += fR; tau += pr * fF - pf * fR;
       }
     }
 
