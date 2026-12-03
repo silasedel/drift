@@ -36,3 +36,5 @@ Car models, second batch [b2]
 - Tesla Model S Plaid: Sketchfab, '2023 Tesla Model S Plaid' (GLB). Author/license: not stated.
 
 Real-world car specifications: docs/car_specs.json in the project (sources per car).
+
+Driver figure: MPFB2 / MakeHuman human (CC0).
