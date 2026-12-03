@@ -288,3 +288,35 @@ User feedback: background mountains huge and weird, a big wall either side, pink
 **Checked**: centre-line bot start to results; no console errors on a fresh load. Shots: `dev/shots/cc_compare_19.jpg` (before / after / mockup), `cc_after_points.jpg` (5 / 45 / 70 / 90 %), `cc_bridge*.jpg`, `cc_air5.jpg`.
 
 **Not done / gaps vs the mockup**: palm crowns are slimmer than the mockup's; the 19 % frame has no house in view (they stand further along); the hillside to the right is back-lit and darker than the mockup's sunlit bank; the road sheen is drier than the mockup's damp gloss; from high above the land reads as a big island (the baked area ends in the sea); impostor vs mesh hand-over of the new palm was not checked in motion.
+
+## High-speed cornering and grip-state stability (keyboard, tilt, touch) [hs]
+
+User feedback: still can't make some turns at speed on the keyboard; a tight turn with no drift inputs should not drift.
+
+**Measured first** (`dev/gripturn.mjs`, `dev/hsradius.mjs`, every car, full key held through the game's keyRamp, assist off = the game default). On flat ground a held key already reached 1.4-2.1 g, so the problem was not lock or grip in a steady corner. What broke:
+- **Braking while turning** (what you do arriving fast at a corner): a keyboard brake is always 100%, the fronts used their whole circle for braking (no steering left) and the rears locked. Brake 1.2 s mid-corner: rear slides of 15-50 deg at 80-120 km/h on every car; brake + key from a straight at 100-120 km/h: 40-75 deg (spins).
+- **Phantom load**: lateral load transfer kept piling onto the outside wheels after the inside ones reached zero, so above ~1.5 g the car weighed up to 20% more than it does, mostly on the front axle. With the fronts working properly that swung the tail out on a held corner (spindle spun on a held key at 100 km/h already before; rival slid at 120).
+- **Fronts over-slipped**: the speed-based key lock left the fronts at ~2x their peak slip at 100 km/h; they scrubbed, the drag needed full throttle to hold speed, and the rears ran out of grip.
+- **Traction control let go of any slide** on the drift cars (and backed off with steering input), so flooring a corner exit in 3rd-5th stepped the tail out 15-33 deg (kaiju, missile, rival, sturm), spindle spun.
+
+**Changes** (`src/drift/vehicle.js` only):
+- Load transfer: each axle moves at most its own load; the rest of the roll moment goes to the other axle; total load = the car's weight.
+- Steering grip limiter (all inputs, all assist levels): toward the turn the road wheels go no further than the fronts' peak slip angle (x1.1 keys, x1.2 analog/tilt/touch) relative to where the front axle is actually travelling (yaw taken from what the tires carry, |ay|/u). Lock winds on as the car rotates; opposite lock never limited. Countersteer is judged by the rear axle's slide, not body slip (at city speed a plain turn shows an inside body slip that was being read as opposite lock and gave full 41 deg lock that plowed).
+- ABS: front braking keeps up to 40% of the circle for cornering when the tire is turning; the rear pedal share is capped at what the rear tires can take after cornering and the forward weight shift (handbrake unaffected).
+- Stability: drifts start only from deliberate inputs: handbrake, clutch kick, a feint (lift + lock one way then the other within 0.5 s), or on the drift cars (tcBase < 1) the throttle in 1st/2nd. Otherwise traction control runs at full strength and cuts power when the rear axle passes its peak slip angle. (A first version counted any quick left-right as a feint; keyboard corrections triggered it and turned the help off mid-corner, measured on the corner test.)
+
+**Before -> after** (assist off, keys; rear-axle slip angle deg; radius at constant speed):
+- Held key, radius 40 / 60 / 80 / 100 / 120 km/h: kaiju 10/19/31/39/50 -> 9/18/28/41/56 m; sturm 11/22/33/36/44 -> 6/13/26/39/55; veloce 15/23/34/48/57 -> 11/21/32/44/56; skoll 13/21/32/43/55 -> 9/18/28/40/54. Lateral g at 60 km/h 1.17-1.46 -> 1.31-2.06. Spindle 100/120: spun -> 38/52 m, 5.6/7 deg. Rival 120: 13 deg -> 5.
+- Brake 1.2 s mid-corner, peak rear slip at 80/100/120: kaiju 16/32/48 -> 4/4/4, missile 14/30/51 -> 4/4/4, sturm 16/32/43 -> 5/4/4, skoll 7/18/25 -> 4/3/4; degrees turned while braking up (e.g. 40 km/h 8 -> 38, 80 km/h 27 -> 48).
+- Brake + key from a straight at 100/120: kaiju 55/73 -> 5/6, rival 40/47 -> 4/5, skoll 24/29 -> 4/6, all cars <= 7.
+- Floor through the corner (3rd and up): kaiju 100 km/h 33 -> 7, rival 120 21 -> 8, sturm 100 18 -> 3, skoll 7 -> 7, spindle 60-120 43-80 -> 6-7. Low-gear power-over on drift cars still breaks loose (spindle/kaiju at 40 km/h).
+- Lift mid-corner: unchanged, small (2-5 deg) on all cars; spindle 100/120 no longer spins.
+- Low speed radius (`dev/radius.mjs`) 30/50/70 km/h: e.g. veloce 7.9/17.9/28.0 -> 6.1/15.3/25.8 m, sturm 5.3/16.0/25.2 -> 4.4/8.8/18.3; 15 km/h unchanged.
+- Analog (tilt/touch/phone, same physics path): held full input 60/80 km/h 19-24/26-35 m -> 16-21/26-32 m; spindle 100/120 spun -> 38/53 m.
+
+**Corners** (`dev/cornercheck.mjs`: keyboard bot, no brakes, fastest entry km/h that clears the tightest 3 bends of each map): the hairpins (R20-26 on heights, redrock, sakura, island, circuit, ring) are the same or 5-10 km/h faster for every car (e.g. heights s2264 sturm 70 -> 80, redrock s928 sturm 65 -> 75). Valley's fast bends much better for the drift cars (s1600 kaiju 110 -> 170, rival 115 -> 170). Some 100+ km/h sweepers lost 5-40 km/h (coast s2016 rival 150 -> 110, sturm 155 -> 125; circuit s592 kaiju 145 -> 125): that is the phantom-load fix (above 1.8 g there is now no extra weight on the tires). No corner became unmakeable.
+- Drift bot over every map/car/skill (`node dev/driftrig.mjs maps`, assist 0.65): finished 432 -> 453 of 520 runs, spins 4137 -> 3141, offs 3655 -> 2996, wall hits 13416 -> 10869, total score +15%. `init`: handbrake / clutch kick / feint entries all still start drifts (clutch kicks now start on cars where they did not: missile, ronin, rival 60 km/h); a plain power-on at 90-120 km/h no longer spins.
+
+**Not changed**: tire grip (gripK 1.7) is still far above a real car's (~1.9 g at 100 km/h held, a real sports car does ~1.0 g, so radius at 100 km/h is ~40 m instead of 70-90 m). Lowering it to real numbers would double the turning radius at speed, which is the opposite of the feedback; it is a feel decision left to the user. `pad.js` unchanged (phone steering goes through the analog path and gets the limiter).
+
+**Tools**: `dev/gripturn.mjs` (hold / floor / lift / brake / trail table per car; `--analog`, `--assist`, `--set=key:val`), `dev/hsradius.mjs` (radius and g at 40-160 km/h), `dev/cornercheck.mjs` (each map's tightest corners on the keys).
