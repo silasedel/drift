@@ -24,6 +24,35 @@ export function resultsBoard(M, panel, r, before) {
     box.innerHTML = head('TOP 5') + (list.length ? list.map((row, i) => `<div class="${i === mine ? 'me' : ''}" title="${esc(row.car)}"><em>${i + 1}</em><span>${esc(row.name)}</span><b>${num(row.score)}</b></div>`).join('') : '<span class="lb-note">No scores yet</span>');
     refocus(M);
   };
+  // [lead] a known driver never sees a form: the run is submitted on its own and the box shows where it ranks, with a
+  // small callout for anything achieved (#1, top 5, top 10, personal best). Only a first-time player is asked for a name.
+  const RANKED = 50;
+  const ranked = (list, rank, mine, achieved) => {
+    if (!box.isConnected) return;
+    const top = list.slice(0, TOP_RESULTS);
+    const rows = top.map((row, i) => `<div class="${i === mine ? 'me' : ''}" title="${esc(row.car)}"><em>${i + 1}</em><span>${esc(row.name)}</span><b>${num(row.score)}</b></div>`).join('');
+    const you = rank > TOP_RESULTS ? `<div class="me"><em>${rank > RANKED ? '—' : rank}</em><span>${esc(lb.lastName() || 'YOU')}</span><b>${num(Math.round(r.score))}</b></div>` : '';
+    const badge = achieved ? `<span class="lb-ach">${esc(achieved)}</span>` : '';
+    box.innerHTML = head(rank <= RANKED ? `YOU RANK #${rank}` : 'LEADERBOARD') + badge + (list.length ? rows + you : '<span class="lb-note">No scores yet</span>');
+    refocus(M);
+  };
+  const auto = async () => {
+    if (r._lb) { ranked(r._lb.list, r._lb.rank, r._lb.mine, r._lb.achieved); return; }
+    note('POSTING YOUR RUN…');
+    let list = [];
+    try { list = await lb.top(r.map, RANKED); } catch (e) { note(OFFLINE); return; }
+    const score = Math.round(r.score), rank = list.filter((x) => x.score > score).length + 1, name = cleanName(lb.lastName()).name;
+    if (rank <= RANKED && !r._lbSent) {
+      r._lbSent = true;
+      try { await lb.submit({ map: r.map, name, score, car: carNameOf(M, r.car) }); list = (await lb.top(r.map, RANKED).catch(() => null)) || [...list, { name, score, car: '' }].sort((a, b) => b.score - a.score); }
+      catch (e) { r._lbSent = false; }
+    }
+    const mine = list.findIndex((x) => x.name === name && x.score === score);
+    const achieved = rank === 1 ? 'NEW #1 ON THIS MAP' : rank <= 5 ? 'TOP 5' : rank <= 10 ? 'TOP 10' : r.isBest ? 'NEW PERSONAL BEST' : '';
+    r._lb = { list, rank, mine, achieved };
+    ranked(list, rank, mine, achieved);
+  };
+  if (cleanName(lb.lastName()).ok) { auto(); return; }
   if (r._lb) { board(r._lb.list, r._lb.mine); return; }   // results shown again for the same run
   note('LOADING…');
   lb.top(r.map, TOP_RESULTS).then((list) => {
