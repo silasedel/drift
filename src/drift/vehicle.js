@@ -26,6 +26,19 @@ function tyreCurve(s, slide, fall) {
   return slide + (1 - slide) * Math.exp(-(s - 1) * fall);
 }
 
+// Steering-assist helper: how hard the car's slide is carrying it toward the edge of the road in the next ~0.6 s
+// (0..1) and on which side (+1 = its right). Shared by the game and the rig.
+export function edgeRisk(v, road, track, out) {
+  const s = v.hintS, i = clamp(Math.round(s / road.ds), 0, road.rw.length - 1), h = track.heading(s);
+  const vt = v.vx * -Math.cos(h) + v.vz * Math.sin(h);                     // sideways speed across the road (+ = to its right)
+  const tP = (v.t || 0) + vt * 0.6, lim = road.rw[i] - 1.2;
+  out.edgeRisk = clamp((Math.abs(tP) - lim) / 1.5, 0, 1);
+  // which way that is for the car: its right is (-cos h_car, sin h_car)
+  const side = Math.sign(tP) || 1, dot = (-Math.cos(h) * -Math.cos(v.h) + Math.sin(h) * Math.sin(v.h));
+  out.edgeSide = side * (Math.sign(dot) || 1);
+  return out;
+}
+
 export class Vehicle {
   constructor(spec) {
     this.setSpec(spec);
@@ -100,53 +113,64 @@ export class Vehicle {
     }
     const throttle = reverse && opt.auto ? brkIn : thrIn, brake = reverse && opt.auto ? thrIn : brkIn;
     this.throttle += (throttle - this.throttle) * Math.min(1, dt * 22);
-    this.brake += (brake - this.brake) * Math.min(1, dt * 24);
+    // [hs] the brake comes on over ~0.25 s (a foot squeezing the pedal, not a switch: a tap on the key is a light brake),
+    // and lets go at once
+    this.brake = brake > this.brake ? Math.min(brake, this.brake + dt / (S.brakeRamp ?? 0.25)) : this.brake + (brake - this.brake) * Math.min(1, dt * 24);
     this.handbrake += (clamp(inp.handbrake, 0, 1) - this.handbrake) * Math.min(1, dt * 30);
 
     // ---- steering
-    // raw (assist 0): the stick/wheel sets the road-wheel angle (speed-sensitive lock).
-    // assisted: the front wheels trail the direction the front axle is travelling, as a wheel held loosely does, and the
-    // input steers RELATIVE to that. So "left" always means "rotate left", in a straight line or at 40 degrees of slide.
-    // The first half of the travel works the front tires up to their peak (the hardest the car can corner at that
-    // speed); the rest, or a key that stays down, adds only a little more: measured, more lock than that turns the car
-    // LESS (the fronts scrub and the path opens), so how tightly the car turns is set by tire grip, in cars.js.
-    const a = clamp(opt.assist ?? 0.5, 0, 1);
-    // steering ratio (no aid: this is the rack). Full input gives the angle that corners the car as hard as the tires
-    // allow at this speed: the geometric angle for that radius plus the fronts' peak slip angle. More than that only
-    // scrubs the fronts and opens the line. Full lock below ~25 km/h; opposite lock (catching a slide) is never limited.
+    // The input sets the road-wheel angle (the rack): full input is the lock that corners the car as hard as the tires
+    // allow at this speed (the geometric angle for that radius plus the fronts' peak slip angle; full lock below ~25 km/h),
+    // then the grip limiter below holds the fronts at their peak relative to where the axle is really going.
+    // Steering assist (opt.assist 0..1, the menu's OFF/LOW/MEDIUM/HIGH) is a DRIFT helper and does nothing while the car
+    // grips. Once the car is sideways it reads the input as the angle you want (nothing = hold a ~35 deg drift, into the
+    // turn = more angle, opposite lock = less) and blends in the countersteer that holds it; past ~65 deg, or rotating fast
+    // toward it, it countersteers hard and trims the throttle so the slide is caught instead of spun; and if the slide is
+    // carrying the car wide into the outside edge of the road (opt.edgeRisk, from edgeRisk() below) it asks for more angle,
+    // which tightens the line.
+    const a = clamp(opt.assist ?? 0, 0, 1);
     const geo = Math.atan(S.wheelbase * S.muF * G * 1.05 / Math.max(speed * speed, 9));
-    const lockPk = Math.min(S.steerLock, geo + S.slipPeakA * 1.0 + 0.01);   // [lead] was ×1.35: the fronts sat past their peak and washed out on a held key at speed                 // the angle that corners hardest
-    const lockFull = Math.min(S.steerLock, geo + S.slipPeakA * (S.steerOver ?? 2.4) + 0.07); // all the rack gives at this speed: past the peak, so it CAN be overdone (scrub, then slide)
+    const lockPk = Math.min(S.steerLock, geo + S.slipPeakA * 1.0 + 0.01);
     const sAbs = Math.abs(clamp(inp.steer || 0, -1, 1)), sSg = Math.sign(inp.steer || 0);
-    // the peak sits at 60% of an analog input's travel; a key reaches the peak at once and winds on the rest while it stays down
+    // a key settles just past the peak while it stays down; full analog travel a little beyond (straight proportional)
     if (inp.digital) { this.holdT = sAbs > 0.9 && sSg === this.holdSg ? (this.holdT || 0) + dt : sAbs > 0.9 ? 0 : Math.max(0, (this.holdT || 0) - dt * 4); if (sAbs > 0.9) this.holdSg = sSg; }
-    const lockGeo = inp.digital ? lockPk * lerp(0.95, S.keyOver ?? 1.05, clamp((this.holdT - 0.1) / 0.7, 0, 1)) : lockPk * (S.padOver ?? 1.15);   // [lead] the fronts' best-grip angle: a held key settles just past it, full tilt a little beyond (straight proportional)
+    const lockGeo = inp.digital ? lockPk * lerp(0.95, S.keyOver ?? 1.05, clamp((this.holdT - 0.1) / 0.7, 0, 1)) : lockPk * (S.padOver ?? 1.15);
     const counter = sSg * this.beta > 0.05 ? clamp((Math.abs(this.beta) - 0.05) / 0.12, 0, 1) : 0;
     const lockRaw = lerp(Math.min(S.steerLock, lockGeo), S.steerLock, counter);
     const vFrontR = vl - this.r * this.lf;
     const fadeV = u > 0 ? clamp((speed - 3) / 5, 0, 1) : 0;
     const caster = fadeV > 0 ? Math.atan2(vFrontR, Math.abs(u) + 1.5) * fadeV : 0;       // + = front axle sliding right
-    const sIn = clamp(inp.steer, -1, 1), aIn = Math.abs(sIn), sgIn = Math.sign(sIn);
-    const pkA = S.slipPeakA * 1.3 + 0.025, bigA = Math.max(pkA, Math.min(lockRaw, S.slipPeakA * (S.steerBig ?? 1.5) + 0.03));
-    let off;                                                                              // wanted front angle off the direction of travel (rad, magnitude)
-    if (inp.digital) {
-      off = aIn * lerp(pkA, bigA, clamp((this.holdT - 0.05) / 0.22, 0, 1));
-    } else off = aIn < 0.6 ? pkA * Math.pow(aIn / 0.6, 1.4) : pkA + (aIn - 0.6) * 2.5 * (bigA - pkA);   // analog: fine near the center, the tires' peak at 60% of travel
-    const wA = (inp.digital ? Math.min(1, a * 2.5) : Math.min(1, a * 1.6)) * clamp((speed - 3) / 6, 0, 1) * (u > 0 ? 1 : 0);
-    const cGain = Math.min(1, a * 1.8);                                                   // hands off = wheels trail the travel direction from ~0.55 up
-    // the rate damping can be told to stand down while the driver steers into the rotation (spec.freeK); off by default:
-    // measured with the keyboard bot, standing it down trebled the spins
-    const sb = Math.sign(this.beta), rotSg = Math.sign(this.betaDot) || sb;
-    const fk = S.freeK ?? 0, into = clamp(-sIn * rotSg, 0, 1), free = 1 - into * fk;
-    let target = -sgIn * lerp(aIn * lockRaw, off, wA) - caster * cGain - this.betaDot * (S.assistDamp ?? 0.3) * a * fadeV * free;   // steer right → negative delta (delta + = left)
+    const sIn = clamp(inp.steer, -1, 1), sgIn = Math.sign(sIn);
+    let target = -sIn * lockRaw;                                                          // steer right → negative delta (delta + = left)
+    if (a > 0) {
+      // assisted grip driving (as before): the front wheels trail the direction the front axle is travelling, as a wheel
+      // held loosely does, and the input steers RELATIVE to that, up to the fronts' peak; rotation is damped a little.
+      // Driving straight with no input it does nothing.
+      const aIn = Math.abs(sIn), pkA = S.slipPeakA * 1.3 + 0.025, bigA = Math.max(pkA, Math.min(lockRaw, S.slipPeakA * (S.steerBig ?? 1.5) + 0.03));
+      const off = inp.digital ? aIn * lerp(pkA, bigA, clamp((this.holdT - 0.05) / 0.22, 0, 1)) : aIn < 0.6 ? pkA * Math.pow(aIn / 0.6, 1.4) : pkA + (aIn - 0.6) * 2.5 * (bigA - pkA);
+      const wA = (inp.digital ? Math.min(1, a * 2.5) : Math.min(1, a * 1.6)) * clamp((speed - 3) / 6, 0, 1) * (u > 0 ? 1 : 0);
+      target = -sgIn * lerp(aIn * lockRaw, off, wA) - caster * Math.min(1, a * 1.8) - this.betaDot * (S.assistDamp ?? 0.3) * a * fadeV;
+    }
+    let cut = 1;
+    const sb = Math.sign(this.beta) || 1, ab = Math.abs(this.beta);
+    if (a > 0 && u > 0) {
+      const aw = Math.min(1, a * (S.assistGain ?? 1.5)), w = aw * clamp((ab - 0.26) / 0.2, 0, 1) * clamp((speed - 6) / 4, 0, 1);       // 0 while gripping or barely sliding (MEDIUM and up hold the angle fully)
+      if (w > 0) {
+        const into = Math.max(0, -sIn * sb), opp = Math.max(0, sIn * sb);               // (a slide to the right is a left-hand drift: "into" = left)
+        const edge = opt.edgeRisk && opt.edgeSide === sb ? opt.edgeRisk : 0;            // drifting wide toward the road's edge
+        // the angle to hold: about where the car is now (a drift that is going is kept going, not pushed somewhere else),
+        // a little more for the key into the turn, less for opposite lock
+        const want = clamp(clamp(ab, 0.45, 0.85) + 0.12 * into - 0.3 * opp + 0.25 * edge, 0.2, 0.95);
+        // wheels down the slide, a little inside it so the fronts keep pulling the nose round, corrected on the angle and its rate
+        const hold = -caster + sb * S.slipPeakA * (S.assistLead ?? 1.0) - sb * (S.assistKp ?? 3) * (ab - want) - (S.assistKd ?? 0.2) * this.betaDot;
+        target = lerp(target, hold, w);
+      }
+      // spin catch: past ~65 deg, or heading there fast → hard opposite lock and the throttle trimmed
+      const bPred = ab + Math.max(0, sb * this.betaDot) * 0.25;
+      const spin = clamp((bPred - (S.spinAt ?? 0.75)) / 0.3, 0, 1) * Math.min(1, a * (S.assistGain ?? 1.5)) * clamp((speed - 7) / 5, 0, 1);
+      if (spin > 0) { target = lerp(target, -caster - sb * 0.25, spin); cut = 1 - (S.spinCut ?? 0.85) * spin; }
+    }
     if (u < -1) target += Math.atan2(vFrontR, Math.abs(u) + 1.5) * a * 0.9;               // rolling backwards: steer the other way
-    // drift limit: past the angle, ease the power (and, wheel free or countersteering, add opposite lock) so a held slide
-    // does not simply spin (fades in with speed, so slow donuts and burnouts stay free; the limit opens up as assist comes down)
-    const bLim = (S.driftLimit ?? 0.66) + (1 - a) * 0.3;
-    const bPred = Math.abs(this.beta) + Math.max(0, sb * this.betaDot) * 0.25;          // where the angle will be in a quarter of a second
-    const over = u > 0 ? Math.max(0, bPred - bLim) * clamp((speed - 9) / 7, 0, 1) : 0;
-    if (over > 0) target += -sb * over * 1.6 * a;                                         // (the one place the assist overrules a held key: past the limit it is a spin, not steering)
-    const cut = 1 - clamp(over / 0.35, 0, 1) * 0.92 * Math.min(1, a * 1.4);
     this.powerCut += (cut - this.powerCut) * Math.min(1, dt * (cut < this.powerCut ? 30 : 6));
     // grip limiter (every input, every assist level): the road wheels go no further than the angle that puts the front
     // tires just past their peak slip RELATIVE TO WHERE THE FRONT AXLE IS ACTUALLY TRAVELLING, which is the lock a
@@ -232,7 +256,7 @@ export class Vehicle {
     // What keeps a normal corner a grip corner is the tires and the chassis (see cars.js).
     const tc = 1;
     const engT = this.torqueAt(engRpm) * (S.driveK ?? 1) * (S.gearCap && this.gear >= 1 ? S.gearCap[this.gear - 1] : 1) * this.throttle * boostMul * this.powerCut * limK * tc;
-    const engBrake = engRpm > S.idle + 250 ? (0.06 + 0.1 * engRpm / S.redline) * S.torqueNm * (S.engBrakeK ?? 1) * (1 - this.throttle) : 0;
+    const engBrake = engRpm > S.idle + 250 ? (0.04 + 0.06 * engRpm / S.redline) * S.torqueNm * (S.engBrakeK ?? 1) * (1 - this.throttle) : 0;
     if (!kicking) driveT = (engT - engBrake + this.kick * S.torqueNm * (S.kickGain ?? 4) * this.clutch) * ratio * 0.9;
     this.rpm += (clamp(engRpm, S.idle * 0.9, S.redline * 1.02) - this.rpm) * Math.min(1, dt * 30);
     // ---- gearbox. Decisions use the shaft speed a real box sees: the faster of the wheels and the road (so wheelspin

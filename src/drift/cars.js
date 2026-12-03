@@ -11,7 +11,7 @@ const map = (v, a, b, c, d) => c + (d - c) * clamp((v - a) / (b - a), 0, 1);
 // per-car character overrides (keyed by manifest id); anything here wins over the derived defaults
 export const TUNE = {
   // [car] drift icons added Dec 3 (starting points: tune by feel)
-  missile: { muF: 1.06, muR: 1.1, slipPeakA: 0.155, tireSlide: 0.9, steerLock: 0.95, steerRate: 6.6, driftLimit: 0.7 },   // light wide-body turbo four: big lock, eager
+  missile: { rearGripK: 1.21, muF: 1.06, muR: 1.1, slipPeakA: 0.155, tireSlide: 0.9, steerLock: 0.95, steerRate: 6.6, driftLimit: 0.7 },   // light wide-body turbo four: big lock, eager
   spindle: { muF: 1.1, muR: 1.14, slipPeakA: 0.14, steerLock: 0.9, steerRate: 6.4, yawInertia: 0.9, spool: 1.2 },          // rotary: featherweight, rotates fast, peaky
   ronin: { muF: 1.08, muR: 1.16, slipPeakA: 0.15, steerLock: 0.86, yawInertia: 1.05, spool: 1.4 },                          // twin-turbo six: stable, torquey
   kaiju: { muF: 1.06, muR: 1.15, slipPeakA: 0.15, steerLock: 0.85, yawInertia: 1.08, spool: 1.9 },                          // big single turbo: lazy, then a lot
@@ -21,7 +21,7 @@ export const TUNE = {
   // modern muscle: torque everywhere, long wheelbase feel, heavy nose
   brawler: { muF: 1.05, muR: 1.14, slipPeakA: 0.15, steerLock: 0.86, yawInertia: 1.06, cdA: 0.74, clA: 0.18, torqueLow: 0.74, driftLimit: 0.68 },
   // rear engine, big wing, track tires: huge grip and traction, a sharp peak, and a tail that keeps swinging once it goes
-  sturm: { absLatR: 0.8, lowFront: 0.35, assistDamp: 0.24, muF: 1.35, muR: 1.55, slipPeakA: 0.12, slideR: 0.8, tireFall: 1.5, brakeBias: 0.54, engBrakeK: 2.4, steerLock: 0.8, steerRate: 6.5, loadRate: 18, yawInertia: 1.08, cdA: 0.78, clA: 1.3, aeroBal: 0.22, cgH: 0.44, driftLimit: 0.6 },
+  sturm: { absLatR: 0.8, lowFront: 0.35, assistDamp: 0.24, muF: 1.35, muR: 1.55, slipPeakA: 0.12, slideR: 0.8, tireFall: 1.5, brakeBias: 0.54, engBrakeK: 1.4, steerLock: 0.8, steerRate: 6.5, loadRate: 18, yawInertia: 1.08, cdA: 0.78, clA: 1.3, aeroBal: 0.22, cgH: 0.44, driftLimit: 0.6 },
   // 1980s twin-turbo: light, quick to rotate, nothing below the boost threshold and then all of it
   veloce: { diffTBR: 2.5, muF: 1.08, muR: 1.17, slipPeakA: 0.135, steerLock: 0.82, steerRate: 6, spool: 1.5, boostLow: 0.4, boostAt: 0.4, boostBand: 0.18, boostExp: 1.7, cdA: 0.62, clA: 0.5, cgH: 0.4, yawInertia: 0.9, driftLimit: 0.6 },
   // modern V12 flagship: wide, heavy, sticky, and the power keeps building all the way to 8700
@@ -57,12 +57,15 @@ export function buildSpec(car) {
   // [hs3] no traction or stability control: the balance comes from the tires. The rears grip 12% more than the fronts
   // relative to their load (x1.04 x1.12), so at the limit of a normal corner the nose runs wide first (understeer) and the
   // tail stays behind the car through a slalom; once they ARE sliding (handbrake, clutch kick, power in a low gear) they
-  // keep 72% of their peak (was 87%), so a slide does not scrub the speed away and the gas keeps driving it.
+  // keep 78% of their peak (was 87%; 72% let a held drift spin out), so a slide does not scrub the speed away and the gas keeps driving it.
   // Measured (dev/gripturn.mjs, dev/swing.mjs, dev/driftspeed.mjs) against the old electronic aids, see OVERNIGHT_LOG [hs3].
-  S.muR *= 1.04 * (S.rearGripK ?? 1.12);
-  S.slideR = (S.rearSlide ?? 0.72) * (S.slideR ? S.slideR / S.tireSlide : 1);   // (a car with its own rear slide keeps its character relative to the rest)
+  S.muR *= 1.04 * (S.rearGripK ?? 1.165);
+  S.muF *= S.frontGripK ?? 1.07;   // [hs] fronts 7% grippier (and the rears 4% to keep the balance): the front axle set the limit of every normal turn
+  S.slideR = (S.rearSlide ?? 0.78) * (S.slideR ? S.slideR / S.tireSlide : 1);   // (a car with its own rear slide keeps its character relative to the rest)
   S.kickGain = S.kickGain ?? 7;                                     // clutch kick: the dumped revs must still break the stickier rears loose
-  S.brakeForce = S.brakeForce || S.mass * G * 1.22 * (S.brakeForceK || 1) * (1 + (gk - 1) * 0.6);
+  // [hs] brakes: about 1 g at full pedal, as a road car on good tires (40 m from 100 km/h). They used to be sized with the
+  // tire grip (up to 1.8 g, 22-27 m) and stopped the car dead.
+  S.brakeForce = S.brakeForce || S.mass * G * 0.98 * (S.brakeForceK || 1);
   // the handbrake must lock the rear axle on any surface, at any speed (downforce included)
   S.handbrakeT = S.handbrakeT || 1.9 * S.muR * (S.muLong || 1.08) * S.mass * G * (1 - S.frontBias) * S.wheelR;
   // gearbox: six ratios spread geometrically from a first gear good for ~0.2 of top speed up to top speed at the redline
