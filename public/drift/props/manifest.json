@@ -1722,18 +1722,18 @@
   {
    "name": "lavaflow",
    "size": [
-    17.3,
-    1.64,
+    17.31,
+    1.65,
     16.49
    ],
-   "tris": 8000,
+   "tris": 16000,
    "origin": "ground-centre",
    "tags": [
     "island",
     "rock"
    ],
-   "kb": 1196,
-   "credit": "pahoehoe lava flow 3D scan (user download, DriftWorld_Incoming/lava-flow-pbr-3d-scan)"
+   "kb": 3488,
+   "credit": "pahoehoe lava flow 3D scan (user download, DriftWorld_Incoming/lava-flow-pbr-3d-scan); [isl3] normal + roughness from the scan's height / specular maps"
   },
   {
    "name": "boulder_moss",
@@ -3898,6 +3898,70 @@
    "alpha": "test",
    "kb": 261,
    "credit": "city-pack-trees-props-and-containers (tr_oak_b, medium LOD) (user download, licensed by the user)"
+  },
+  {
+   "name": "lavaflow_lod",
+   "size": [
+    17.3,
+    1.64,
+    16.47
+   ],
+   "tris": 3999,
+   "origin": "ground-centre",
+   "tags": [
+    "island",
+    "rock"
+   ],
+   "kb": 1035,
+   "credit": "pahoehoe lava flow 3D scan, far / road-cut version"
+  },
+  {
+   "name": "lava_aa",
+   "size": [
+    1.34,
+    1.8,
+    1.3
+   ],
+   "tris": 9000,
+   "origin": "ground-centre",
+   "tags": [
+    "island",
+    "rock"
+   ],
+   "kb": 2126,
+   "credit": "lava rock scan (user download, DriftWorld_Incoming/lava-rock)"
+  },
+  {
+   "name": "boat_trawler",
+   "size": [
+    6.7,
+    12.15,
+    15.8
+   ],
+   "tris": 23997,
+   "origin": "ground-centre",
+   "tags": [
+    "island",
+    "boat"
+   ],
+   "kb": 2048,
+   "credit": "Boat 6 - Wooden Fishing Trawler (Southline Models library, user download)"
+  },
+  {
+   "name": "boat_yacht",
+   "size": [
+    8.21,
+    15.65,
+    40.33
+   ],
+   "tris": 8534,
+   "origin": "ground-centre",
+   "tags": [
+    "island",
+    "boat"
+   ],
+   "kb": 641,
+   "credit": "Boat 1 - Large Motor Yacht (Southline Models library, user download)"
   }
  ],
  "credits": [
