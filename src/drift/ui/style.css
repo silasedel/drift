@@ -971,3 +971,109 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
 /* garage: arrows sit low on the stage so they never cover the car; the blurb gets a third line */
 .fg-arrow { top: auto; bottom: 0.3rem; margin: 0; }
 .fg-res small { -webkit-line-clamp: 3; }
+
+/* =====================================================================================
+   WAVE 3 — instrument cluster (dash.js: game HUD bottom right + phone controller top), bigger handbrake zone,
+   map-first menu flow. Text inside the dash is sized in em so the whole cluster scales with its width.
+   ===================================================================================== */
+.dash { position: relative; width: 16.5rem; aspect-ratio: 320 / 200; font-size: 1.03rem; color: #fff; text-shadow: none; --gc: #fff; }
+.dash.g2 { --gc: var(--amber); }
+.dash.g3 { --gc: var(--acc); }
+.dash svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; }
+.k-plate { fill: rgba(9, 9, 12, 0.82); stroke: rgba(255, 255, 255, 0.17); stroke-width: 1.2; }
+.k-edge { fill: none; stroke: var(--acc); stroke-width: 2.6; }
+.k-leds rect { fill: rgba(255, 255, 255, 0.13); }
+.k-leds rect.on.g { fill: #3dff8f; }
+.k-leds rect.on.a { fill: var(--amber); }
+.k-leds rect.on.r { fill: var(--acc); }
+.dash.shift .k-leds rect { fill: #fff; animation: fm-blink 0.12s steps(2) infinite; }
+.k-track { fill: none; stroke: rgba(255, 255, 255, 0.13); stroke-width: 11; }
+.k-red { fill: none; stroke: var(--acc); stroke-width: 11; }
+.k-redglow { fill: none; stroke: var(--acc); stroke-width: 20; opacity: 0.4; filter: blur(5px); }
+.dash.shift .k-redglow { opacity: 0.85; }
+.k-sweep { fill: none; stroke: #fff; stroke-width: 11; stroke-dasharray: 0 500; }
+.dash.shift .k-sweep { stroke: var(--acc-hi); }
+.k-tick { stroke: rgba(255, 255, 255, 0.5); stroke-width: 1.3; }
+.k-tick.maj { stroke: #fff; stroke-width: 2.3; }
+.k-tick.hot { stroke: var(--acc-hi); }
+.k-num { fill: rgba(255, 255, 255, 0.92); font: italic 700 12.5px var(--disp); text-anchor: middle; }
+.k-num.hot { fill: var(--acc-hi); }
+.k-tip { transform-box: view-box; transform-origin: 160px 150px; transform: rotate(-100deg); fill: #fff; stroke: rgba(0, 0, 0, 0.45); stroke-width: 0.8; }
+.k-bar-bg { fill: none; stroke: rgba(255, 255, 255, 0.14); stroke-width: 5; stroke-linecap: round; }
+.k-abar-bg { fill: none; stroke: rgba(255, 255, 255, 0.15); stroke-width: 6; }
+.k-zone { fill: none; stroke: rgba(255, 255, 255, 0.38); stroke-width: 6; }
+.k-amid { stroke: #fff; stroke-width: 1.6; }
+.k-lamp circle, .k-lamp path { fill: none; stroke: rgba(255, 255, 255, 0.22); stroke-width: 1.6; stroke-linecap: round; }
+.k-lamp text { fill: rgba(255, 255, 255, 0.22); font: 700 9px var(--body); text-anchor: middle; }
+.k-lamp.on circle, .k-lamp.on path { stroke: var(--amber); filter: drop-shadow(0 0 3px var(--amber)); }
+.k-lamp.on text { fill: var(--amber); }
+.k-brk, .k-thr { position: absolute; top: 30%; width: 1.56%; height: 52%; border-radius: 1em; transform-origin: 50% 100%; transform: scaleY(0); }
+.k-brk { left: 3.6%; background: var(--acc); }
+.k-thr { left: 94.84%; background: #fff; }
+.k-ang { position: absolute; top: 90.75%; width: 25.3%; height: 3%; background: var(--gc); transform: scaleX(0); }
+.k-ang.r { left: 50%; transform-origin: 0 50%; }
+.k-ang.l { left: 24.7%; transform-origin: 100% 50%; }
+.k-gear { position: absolute; left: 0; right: 0; top: 39.5%; text-align: center; padding-right: 0.06em; font-family: var(--disp); font-style: italic; font-weight: 800; font-size: 3em; line-height: 1; }
+.k-gear.kick { animation: fm-kick 0.18s both; }
+.dash.shift .k-gear { color: var(--acc-hi); }
+.k-speed { position: absolute; left: 0; right: 0; top: 68.5%; display: flex; align-items: baseline; justify-content: center; gap: 0.3em; line-height: 1; }
+.k-speed b { font-family: var(--disp); font-style: italic; font-weight: 800; font-size: 1.7em; font-variant-numeric: tabular-nums; }
+.k-speed span { font-weight: 700; font-size: 0.5em; letter-spacing: 0.2em; color: rgba(255, 255, 255, 0.7); }
+.k-side { position: absolute; bottom: 4%; display: flex; align-items: baseline; gap: 0.3em; line-height: 1; white-space: nowrap; }
+.k-side.l { left: 7%; }
+.k-side.r { right: 7%; }
+.k-side span { font-weight: 700; font-size: 0.42em; letter-spacing: 0.16em; color: rgba(255, 255, 255, 0.6); }
+.k-side b { font-family: var(--disp); font-style: italic; font-weight: 800; font-size: 0.82em; font-variant-numeric: tabular-nums; min-width: 1.5em; }
+.k-side.l b { color: var(--gc); }
+.k-side.r.hot b { color: var(--amber); }
+
+/* game HUD: bottom right; with the touch layout it shrinks and sits beside the throttle pedal */
+.dh-dash { position: absolute; right: calc(var(--sr) + var(--pad)); bottom: calc(var(--sb) + 0.9rem); transform-origin: 100% 100%; }
+.dh.touch .dh-dash { transform: scale(0.72); right: calc(var(--sr) + 9.4rem); bottom: calc(var(--sb) + 0.4rem); }
+.dh.touch.lefty .dh-dash { right: auto; left: calc(var(--sl) + 9.4rem); transform-origin: 0 100%; }
+.dh-coach { width: min(27rem, calc(100% - 48rem)); }
+.td .sz { left: calc(50% - 1rem); width: min(25rem, calc(100% - 41.5rem - var(--sl) - var(--sr))); }
+.td.lefty .sz { left: calc(50% + 1.8rem); }
+
+/* handbrake: the whole box is the touch target, so it is big enough to find without looking */
+.hb-zone { position: absolute; inset: 0; border-radius: 1rem; border: 1px dashed rgba(255, 176, 32, 0.4); background: radial-gradient(closest-side, rgba(255, 176, 32, 0.1), rgba(255, 176, 32, 0.02)); transition: background-color 0.08s, border-color 0.08s; }
+.hb.on .hb-zone { border-style: solid; border-color: var(--amber); background-color: rgba(255, 176, 32, 0.2); box-shadow: 0 0 1.6rem rgba(255, 176, 32, 0.45); }
+.hb-lab { bottom: 0.45rem; padding: 0.26rem 0.7rem 0.28rem; }
+.hb-lab span { font-size: 1.05rem; }
+.hb-lab small { font-size: 0.56rem; }
+.td .hb, .td .hb.has-art { width: 8.4rem; height: min(14rem, 47%); }
+.td .pd-brake.art ~ .hb { left: calc(var(--sl) + 10.4rem); }
+.td.lefty .pd-brake.art ~ .hb { left: auto; right: calc(var(--sr) + 10.4rem); }
+.pd-ctl .hb, .pd-ctl .hb.has-art { left: calc(var(--sl) + 10rem); width: 12.4rem; height: min(19.5rem, 66%); }
+.pd-ctl .pd-brake.art ~ .hb { left: calc(var(--sl) + 11.6rem); width: 11.6rem; }
+.pd-ctl.lefty .hb, .pd-ctl.lefty .pd-brake.art ~ .hb { left: auto; right: calc(var(--sr) + 11.6rem); }
+
+/* phone controller: the dash replaces the old strip, score and multiplier ride on its flanks */
+.pd-cluster { flex: none; display: flex; align-items: flex-start; gap: 0.8rem; }
+.pd-dash { width: 15.5rem; font-size: 0.97rem; }
+.pd-wing { display: flex; flex-direction: column; gap: 0.25rem; min-width: 5.6rem; padding-top: 1.4rem; line-height: 1; }
+.pd-wing.l { align-items: flex-end; text-align: right; }
+.pd-wing.r { align-items: flex-start; }
+.pd-wing span { font-weight: 700; font-size: 0.6rem; letter-spacing: 0.24em; color: var(--mute); }
+.pd-wing b { font-family: var(--disp); font-style: italic; font-weight: 800; font-variant-numeric: tabular-nums; }
+.w-score { font-size: 1.9rem; }
+.w-mult { padding: 0.12rem 0.55rem 0.12rem 0.42rem; font-size: 1.6rem; color: var(--ink); background: #fff; transform: skewX(-12deg); }
+.w-mult.h1 { background: var(--amber); }
+.w-mult.h2, .w-mult.h3 { color: #fff; background: var(--acc); }
+.w-mult.h3 { box-shadow: 0 0 0 2px #fff, 0 0 1.2rem rgba(255, 45, 85, 0.9); }
+.pd-wing .w-grade { min-height: 1rem; font-family: var(--disp); font-style: italic; font-weight: 800; font-size: 1rem; letter-spacing: 0.1em; color: #fff; }
+.pd-wing .w-grade.g2 { color: var(--amber); }
+.pd-wing .w-grade.g3 { color: var(--acc-hi); }
+.pd-mid { left: calc(var(--sl) + 23.6rem); top: calc(var(--st) + 11.6rem); }
+.pd-ctl .sz { left: calc(var(--sl) + 23.6rem); }
+.pd-ctl.lefty .pd-mid, .pd-ctl.lefty .sz { left: calc(var(--sl) + 15.6rem); right: calc(var(--sr) + 23.6rem); }
+.pd-fsnote { font-weight: 700; font-size: 0.72rem; letter-spacing: 0.16em; color: var(--amber); }
+
+/* menus: map select carries the garage button; settings carries the controls and the lesson */
+.fm-b.two > span { flex-direction: column; align-items: flex-start; gap: 0.05rem; }
+.fm-b.two b { font-size: 1.15rem; line-height: 1; }
+.fm-b.two small { font-family: var(--body); font-style: normal; font-weight: 700; font-size: 0.56rem; letter-spacing: 0.18em; text-transform: uppercase; color: var(--mute); max-width: 11rem; overflow: hidden; text-overflow: ellipsis; }
+.fm-b.two.focus small { color: #fff; }
+.fm-foot .fm-b { flex: none; }
+.st-links { display: flex; align-items: center; flex-wrap: wrap; gap: 0.9rem; padding: 0.2rem 0.6rem 0.5rem; }
+.st-linknote { font-weight: 500; font-size: 0.86rem; color: var(--mute); }

@@ -6,21 +6,24 @@ export const isTouchDevice = () => ('ontouchstart' in window) || navigator.maxTo
 // ---- input shaping (pure functions: dev/driftrig.mjs drives the physics through the same code)
 // keyboard steering ramp: cur → toward key (-1 | 0 | 1)
 export function keyRamp(cur, key, dt) {
-  const rate = key === 0 ? 12 : (cur !== 0 && Math.sign(key) !== Math.sign(cur) ? 18 : 9);
+  const rate = key === 0 ? 14 : (cur !== 0 && Math.sign(key) !== Math.sign(cur) ? 24 : 14);
   return cur + clamp(key - cur, -rate * dt, rate * dt);
 }
 // gamepad stick: small dead zone, then a curve that keeps the center fine and still reaches full lock
-export function padCurve(ax) { const a = Math.abs(ax); if (a < 0.08) return 0; const x = (a - 0.08) / 0.92; return Math.sign(ax) * (0.45 * x + 0.55 * x * x * x) / 1; }
+export function padCurve(ax) { const a = Math.abs(ax); if (a < 0.08) return 0; const x = (a - 0.08) / 0.92; return Math.sign(ax) * (0.7 * x + 0.3 * x * x * x); }
 // tilt / phone steering: a One-Euro filter. Still hands → heavy smoothing (sensor noise never reaches the front
 // wheels); a quick flick → almost none (no added lag when you countersteer). st = { x, dx }.
-export function tiltFilter(st, raw, dt, minCut = 2.2, beta = 9) {
+export function tiltFilter(st, raw, dt, minCut = 4, beta = 14) {
   if (st.x === undefined || !(dt > 0)) { st.x = raw; st.dx = 0; return raw; }
   const aD = 1 - Math.exp(-dt * 2 * Math.PI * 3), dx = (raw - st.x) / dt; st.dx += (dx - st.dx) * aD;
   const cut = minCut + beta * Math.abs(st.dx), a = 1 - Math.exp(-dt * 2 * Math.PI * cut);
   st.x += (raw - st.x) * a; return st.x;
 }
 // tilt response: a hair of dead zone and a gentle curve around center
-export function tiltCurve(x) { const a = Math.abs(x); if (a < 0.015) return 0; const y = (a - 0.015) / 0.985; return Math.sign(x) * (0.7 * y + 0.3 * y * y * y); }
+export function tiltCurve(x) { const a = Math.abs(x); if (a < 0.012) return 0; return Math.sign(x) * Math.min(1, (a - 0.012) / 0.988); }
+// degrees of tilt for full lock on the device's own sensor (was 34), and the gain on the phone controller's steering:
+// the pad sends -1..1 over ITS "tilt for full lock" (40/60/80 degrees), so x3 makes those about 13/20/27 degrees.
+export const TILT_FULL_DEG = 17, PHONE_GAIN = 3, TOUCH_GAIN = 1.7;
 // used by the rig's keyboard model
 export function shapeKeys(ks, key, thr, brk, dt) { ks.steer = keyRamp(ks.steer, key, dt); ks.throttle = thr; ks.brake = brk; ks.digital = true; return ks; }
 
@@ -87,12 +90,12 @@ export class DriveInput {
     }
     // touch / tilt
     const T = this.touch;
-    if (T.active) { throttle = Math.max(throttle, T.throttle); brake = Math.max(brake, T.brake); hb = Math.max(hb, T.handbrake ? 1 : 0); if (!this.gyroActive) steer += T.steer; }
-    if (this.gyroActive && this.mode === 'gyro') { const lim = (34 * Math.PI / 180) / (this.settings.gyroSens || 1); steer += tiltCurve(tiltFilter(this._tf || (this._tf = {}), clamp((this.gyro.raw - this.gyro.zero) / lim, -1, 1), dt)); }
+    if (T.active) { throttle = Math.max(throttle, T.throttle); brake = Math.max(brake, T.brake); hb = Math.max(hb, T.handbrake ? 1 : 0); if (!this.gyroActive) steer += clamp(T.steer * (this.settings.touchGain ?? TOUCH_GAIN), -1, 1); }
+    if (this.gyroActive && this.mode === 'gyro') { const lim = (TILT_FULL_DEG * Math.PI / 180) / (this.settings.gyroSens || 1); steer += tiltCurve(tiltFilter(this._tf || (this._tf = {}), clamp((this.gyro.raw - this.gyro.zero) / lim, -1, 1), dt)); }
     // phone controller
     const R = this.remote;
     if (R && R.active) {
-      const r = R.state; steer += tiltCurve(tiltFilter(this._rf || (this._rf = {}), clamp(+r.st || 0, -1, 1), dt)); throttle = Math.max(throttle, r.th); brake = Math.max(brake, r.br); hb = Math.max(hb, r.hb);
+      const r = R.state; steer += tiltCurve(tiltFilter(this._rf || (this._rf = {}), clamp((+r.st || 0) * (this.settings.phoneGain ?? PHONE_GAIN), -1, 1), dt)); throttle = Math.max(throttle, r.th); brake = Math.max(brake, r.br); hb = Math.max(hb, r.hb);
       for (const e of R.take()) { if (e === 'up') this.trig.shiftUp = true; else if (e === 'down') this.trig.shiftDown = true; else if (e === 'cam') this.trig.camera = true; else if (e === 'pause') this.trig.pause = true; else if (e === 'reset') this.trig.reset = true; }
       this.mode = 'remote';
     } else if (this.mode === 'remote') this.mode = isTouchDevice() ? 'touch' : 'keys';

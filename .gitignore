@@ -10,3 +10,5 @@ dev/hd_base/
 .cert/
 .DS_Store
 source-models/
+dev/hd_base2/
+dev/vite.log

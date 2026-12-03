@@ -18,11 +18,11 @@ import { readFileSync } from 'node:fs';
 import { DriftBot, NaiveKeys, Device, figure8, SKILLS } from './driftbot.js';
 
 const ARG = process.argv.slice(2), FLAG = (k, d) => { const a = ARG.find((x) => x.startsWith('--' + k)); return a ? (a.includes('=') ? a.split('=')[1] : true) : d; };
-const BASE = !!FLAG('base', false), SRC = BASE ? './hd_base/drift/' : '../src/drift/';
+const BASE = !!FLAG('base', false), SRC = BASE ? (FLAG('base') === '2' ? './hd_base2/drift/' : './hd_base/drift/') : '../src/drift/';   // --base = before wave 2, --base=2 = end of wave 2
 const { Vehicle } = await import(SRC + 'vehicle.js');
 const CARS = await import(SRC + 'cars.js');
 const { Scoring } = await import(SRC + 'scoring.js');
-const INPUT = BASE ? null : await import('../src/drift/input.js').catch(() => null);
+const INPUT = BASE ? (FLAG('base') === '2' ? await import('./hd_base2/drift/input.js') : null) : await import('../src/drift/input.js').catch(() => null);
 const manifest = JSON.parse(readFileSync(new URL('../public/drift/cars/manifest.json', import.meta.url)));
 const CAR_IDS = manifest.cars.map((c) => c.id);
 export const specOf = (id) => CARS.buildSpec(manifest.cars.find((c) => c.id === id));
@@ -412,3 +412,53 @@ export function wallTest(id, deg, kmh, input = {}) {
   return { car: id, angle: deg, kmh, after: Math.round(v.speed * KMH), kept: Math.round(100 * v.speed * KMH / kmh) + '%', headingToRoad: Math.round(rel), hits, contactS: r2(contact), maxImpact: r1(maxI), wallToWall: sides, spun: spun ? 'SPUN' : '' };
 }
 if (cmd === 'walls') { const rows = []; for (const id of (only ? cars : ['kite', 'skoll'])) for (const [a, k] of [[5, 80], [5, 160], [15, 80], [15, 140], [30, 60], [30, 110], [60, 60], [90, 50], [90, 100]]) rows.push(wallTest(id, a, k)); table(rows); }
+
+// ------------------------------------------------------------------------------------------------ steering authority (wave 3)
+// node dev/driftrig.mjs steer [--device=keys|tilt] : from a steady speed, full steering held for 3 s on a light throttle.
+//   gMax = peak lateral g; rMin = tightest radius the car's path reaches (m); t90 = seconds to turn the course 90 degrees;
+//   kmh3 = speed left after 3 s; beta = body angle at the end ('!' = it spun).
+// node dev/driftrig.mjs hairpin : fastest entry speed (km/h) at which a driver who just HOLDS THE KEY (off the gas, no brake, no handbrake)
+//   gets round a 180 degree hairpin of centre-line radius R on a road 8.8 m wide (the ring's) without touching either wall. '+gas' = throttle held.
+function dev3(device) { const ks = { steer: 0 }, tf = {}; let lag = 0, held = 0, acc = 0; const rnd = (() => { let a = 7; return () => { a = (a * 16807) % 2147483647; return a / 2147483647; }; })();
+  return (want, dt) => { if (device === 'keys') { ks.steer = INPUT ? INPUT.keyRamp(ks.steer, want, dt) : ks.steer + clamp(want - ks.steer, -3.6 * dt, 3.6 * dt); return { steer: ks.steer, digital: true }; }
+    // tilt: the phone is turned 20 degrees for "full" (a comfortable wrist turn); what that means is up to the game
+    const fullDeg = +FLAG('deg', 20), deg = want * fullDeg; lag += (deg - lag) * Math.min(1, dt / 0.06); acc += dt; if (acc >= 1 / 30) { acc = 0; held = lag + (rnd() - 0.5) * 1.6; }
+    const lim = INPUT && INPUT.TILT_FULL_DEG ? INPUT.TILT_FULL_DEG : 34; let x = clamp(held / lim, -1, 1); if (INPUT && INPUT.tiltFilter) x = INPUT.tiltCurve(INPUT.tiltFilter(tf, x, dt)); return { steer: x, digital: false }; }; }
+export function steerTest(id, kmh, device = 'keys', as = 0.65) {
+  const sim = new Sim(id, null, { scoring: false, assist: as }), v = sim.v, d = dev3(device); v.reset(0, 0, 0, kmh / KMH);
+  let gMax = 0, rMin = 1e9, t90 = null, prev = 0, turned = 0, spun = false;
+  sim.run(3, () => IN({ ...d(1, H), throttle: 0.3 }), () => { const g = Math.hypot(v.axF, v.ayF) && Math.abs(v.ayF) / 9.81; if (g > gMax) gMax = g; const c = Math.atan2(v.vx, v.vz), dc = Math.atan2(Math.sin(c - prev), Math.cos(c - prev)); prev = c; turned += Math.abs(dc); const w = Math.abs(dc) / H; if (v.speed > 3 && w > 0.01) rMin = Math.min(rMin, v.speed / w); if (t90 == null && turned >= Math.PI / 2) t90 = sim.t; if (Math.abs(v.beta) > 100 * DEG || v.u < -1) spun = true; });
+  return { gMax, rMin, t90, kmh3: v.speed * KMH, beta: Math.abs(v.beta) / DEG, spun, turned: turned / DEG };
+}
+// the bend as a path the bots can read: run-in along +z at x = -R, 180 degrees left about the origin, run-out along -z at x = R
+function hairpinEnv(R, as) { const L0 = 60, arc = Math.PI * R;
+  const at = (s) => { if (s < L0) return { x: -R, z: s - L0, h: 0, k: 0 }; if (s < L0 + arc) { const a = (s - L0) / R; return { x: -R * Math.cos(a), z: R * Math.sin(a), h: a, k: 1 / R }; } return { x: R, z: -(s - L0 - arc), h: Math.PI, k: 0 }; };
+  return { R, L0, arc, assist: as, half: () => 4.4, curv: (s) => at(s).k, heading: (s) => at(s).h, x: (s) => at(s).x, z: (s) => at(s).z,
+    project(v, bot) { let best = 1e9, bs = bot.sProg || 0; for (let d = -3; d <= 12; d += 0.5) { const p = at((bot.sProg || 0) + d), e = (p.x - v.x) ** 2 + (p.z - v.z) ** 2; if (e < best) { best = e; bs = (bot.sProg || 0) + d; } } bot.sProg = Math.max(0, bs); const p = at(bot.sProg); return { s: bot.sProg, t: (v.x - p.x) * -Math.cos(p.h) + (v.z - p.z) * Math.sin(p.h) }; } };
+}
+// mode: 'lift' = key steering only, easing to 80% of the entry speed in the bend; 'gas' = entry speed held on the throttle;
+// 'space' = a 0.3 s handbrake tap on turn-in, then the gas held to the floor
+export function hairpin(id, R, kmh, mode = 'lift', as = 0.65) {
+  const sim = new Sim(id, null, { scoring: false, assist: as }), v = sim.v, env = hairpinEnv(R, as), bot = new NaiveKeys({ slide: mode === 'space', pace: 9 }), kr = INPUT && INPUT.keyRamp;
+  v.reset(-R, -45, 0, kmh / KMH); bot.sProg = 15; let ok = true, done = false, off = 0;
+  sim.run(16, () => { const o = bot.input(v, env, H, kr), inBend = bot.sProg > env.L0 - 6; return IN({ steer: o.steer, digital: true, handbrake: o.handbrake, throttle: mode === 'space' ? (inBend ? 1 : 0.3) : mode === 'lift' ? (v.speed < kmh / KMH * (inBend ? 0.8 : 1) ? 0.6 : 0) : (v.speed < kmh / KMH ? 1 : 0.1), brake: 0 }); },
+    () => { const t = env.project(v, bot).t; if (Math.abs(t) > 4.4 - 0.95) { ok = false; return false; } if (bot.sProg > env.L0 + env.arc + 14) { done = true; return false; } if (v.speed < 1.5 && sim.t > 3) return false; });
+  return ok && done;
+}
+export function hairpinMax(id, R, mode, as) { let best = 0; for (let k = 30; k <= 150; k += 5) { if (hairpin(id, R, k, mode, as)) best = k; else if (k > best + 15 && best > 0) break; } return best; }
+if (cmd === 'steer') { const rows = [], dv = FLAG('device', 'keys'); for (const id of (only ? cars : ['kite', 'brawler', 'sturm'])) for (const k of [40, 80, 120]) { const o = steerTest(id, k, dv, assist); rows.push({ car: id, device: dv, kmh: k, gMax: r2(o.gMax), rMin: r1(o.rMin), t90: o.t90 == null ? '-' : r2(o.t90), turned3s: Math.round(o.turned), kmh3: Math.round(o.kmh3), beta: Math.round(o.beta) + (o.spun ? '!' : '') }); } console.log('assist', assist); table(rows); }
+if (cmd === 'hairpin') { const rows = []; for (const id of (only ? cars : ['kite', 'brawler', 'sturm', 'skoll'])) { const row = { car: id }; for (const R of [18, 25, 40]) for (const m of ['lift', 'gas', 'space']) row['R' + R + ' ' + m] = hairpinMax(id, R, m, assist); rows.push(row); } console.log('assist', assist, ' fastest entry (km/h) that gets round without touching a wall. Grip-limit speed for R18/25/40 at 1 g: 48 / 56 / 71 km/h'); table(rows); }
+
+// ------------------------------------------------------------------------------------------------ catching a big slide on a narrow road
+// node dev/driftrig.mjs recover : the car is thrown sideways (angle deg, speed km/h) on a straight 8.8 m wide (the ring's walls) with the
+// first-evening keyboard driver at the wheel, gas held. Reported: did a corner of the car reach a wall, the widest it got from the centre line (m),
+// seconds until it is straight again (< 8 deg), and how far it swung back the other way (deg).
+export function recoverTest(id, deg, kmh, as = 0.65) {
+  const sim = new Sim(id, null, { scoring: false, assist: as }), v = sim.v, kr = INPUT && INPUT.keyRamp, bot = new NaiveKeys({ slide: false, pace: 9 });
+  const env = { assist: as, half: () => 4.4, curv: () => 0, heading: () => 0, x: () => 0, z: (s) => s, project(v2, b) { b.sProg = v2.z; return { s: v2.z, t: -v2.x }; } };
+  v.reset(0, 0, deg * DEG, kmh / KMH); v.vx = 0; v.vz = kmh / KMH; v.r = 0.9; bot.sProg = 0;          // travelling +z, nose swung left and still rotating
+  let wide = 0, hit = false, rec = null, back = 0; const c8 = new Float32Array(8);
+  sim.run(6, () => { const o = bot.input(v, env, H, kr); return IN({ steer: o.steer, digital: true, throttle: 1 }); }, () => { v.corners(c8); for (let k = 0; k < 4; k++) { const d = Math.abs(c8[k * 2]); if (d > wide) wide = d; if (d > 4.4 + 0.55) hit = true; } const b = v.beta / DEG; if (rec == null && Math.abs(b) < 8 && sim.t > 0.3) rec = sim.t; if (b < -back) back = -b; if (Math.abs(b) > 110) { hit = true; } });
+  return { car: id, angle: deg, kmh, wall: hit ? 'HIT' : 'clear', widest: r1(wide), straightIn: rec == null ? '-' : r1(rec), swingBack: Math.round(back) };
+}
+if (cmd === 'recover') { const rows = []; for (const id of (only ? cars : ['kite', 'brawler', 'sturm', 'skoll'])) for (const [a, k] of [[25, 80], [40, 80], [40, 110], [55, 90]]) rows.push(recoverTest(id, a, k, assist)); table(rows); }

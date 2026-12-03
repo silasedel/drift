@@ -21,12 +21,13 @@ const dB = (x) => (x > 0 ? +(20 * Math.log10(x)).toFixed(1) : -999);
 const r2 = (x) => +x.toFixed(2), r1 = (x) => +x.toFixed(1), r4 = (x) => +x.toFixed(4);
 
 // ---------------------------------------------------------------- render
-export const opts = { linear: false };   // linear: bypass the master dynamics to read pre-master levels
-export async function render(dur, { car = CARS.i4, vol = null, drive = null, reps = 1, linear = opts.linear } = {}) {
+export const opts = { linear: false, samples: false };   // samples: true = render with the recorded audio   // linear: bypass the master dynamics to read pre-master levels
+export async function render(dur, { car = CARS.i4, vol = null, drive = null, reps = 1, linear = opts.linear, map = null, samples = opts.samples } = {}) {
   const frames = Math.ceil(dur * SR / STEP) * STEP;
   const ctx = new OfflineAudioContext(2, frames, SR);
-  const audio = new DriftAudio({ context: ctx });
-  audio.init(); audio.setCar(car); if (vol) audio.setVolumes(vol);
+  const audio = new DriftAudio({ context: ctx, samples });
+  audio.init(); audio.setCar(car); if (map) audio.setMap(map); if (vol) audio.setVolumes(vol);
+  if (samples) for (let i = 0; i < 3; i++) { await audio.whenLoaded(); await new Promise((r) => setTimeout(r, 0)); }   // recordings decoded and attached
   if (linear) { audio.comp.ratio.value = 1; audio.limiter.ratio.value = 1; }
   let updMs = 0, updN = 0;
   const tick = (i) => {
@@ -659,6 +660,37 @@ export async function testGeneric() {
   return out;
 }
 
+// Wave 3: recorded audio. One pass: every car (idle / part / full / redline / overrun), tires, hits, beds.
+export async function testSamples() {
+  const was = opts.samples; opts.samples = true; const out = { cars: [], misc: [] };
+  const CARS9 = { ...GAME_CARS, roan: { id: 'roan', engine: 'v8', cylinders: 8, idle: 800, redline: 6500 }, lama: { id: 'lama', engine: 'v12', cylinders: 12, idle: 900, redline: 6800 }, tempesta: { id: 'tempesta', engine: 'v12', cylinders: 12, idle: 950, redline: 8700 } };
+  for (const id of Object.keys(CARS9)) { const car = CARS9[id], row = { id };
+    for (const [scen, f, thr] of [['idle', 0, 0], ['part', 0.45, 0.4], ['wot85', 0.85, 1], ['redline', 1, 1], ['overrun', 0.7, 0]]) {
+      let rec = false; const st = ST({ rpm: f ? car.redline * f : car.idle, throttle: thr, load: f ? thr : 0.06, boost: car.turbo ? thr : 0 });
+      const r = await render(2.4, { car, vol: ENG_ONLY, drive: (a) => { rec = !!a.eng.smp; a.update(DT, st); } });
+      const s = stats(r.L, 1, 2.4), sp = spectrum(r.L, 1, 2.4);
+      row[scen] = `${dB(s.rms)}/${r2(s.peak)} c${Math.round(centroid(sp))}` + (s.nan ? ' NaN' : '') + (rec ? '' : ' SYNTH');
+    }
+    // sweep: level must move smoothly through the band crossfades (largest step between 100 ms blocks)
+    const r = await render(5, { car, vol: ENG_ONLY, drive: (a, t) => a.update(DT, ST({ rpm: car.idle + (car.redline - car.idle) * Math.min(1, t / 4.5), throttle: 1, load: 1 })) });
+    const e = envBlocks(r.L, 0.5, 4.5, 100); let step = 0, mn = 1e9, mx = 0; for (let i = 1; i < e.length; i++) { step = Math.max(step, Math.abs(dB(e[i] / e[i - 1]))); mn = Math.min(mn, e[i]); mx = Math.max(mx, e[i]); }
+    row.sweep = `maxStep ${r1(step)} dB, range ${r1(dB(mx / mn))} dB, maxΔ ${r4(stats(r.L).maxDelta)}`;
+    out.cars.push(row); }
+  const m = async (label, o, t0 = 1, t1 = 2.4) => { const r = await render(2.6, o); const s = stats(r.L, t0, t1), sR = stats(r.R, t0, t1), sp = spectrum(r.L, t0, t1, 16384); out.misc.push(`${label}: ${dB(s.rms)}/${dB(sR.rms)} dB pk ${r2(Math.max(s.peak, sR.peak))} cen ${Math.round(centroid(sp))}` + (s.nan + sR.nan ? ' NaN' : '') + (r.audio.smpCore ? '' : ' NO-SAMPLES')); };
+  for (const [label, st] of [['squeal lateral', { speed: 22, slip: [0.2, 0.2, 0.8, 0.8], spin: 0, lock: 0 }], ['squeal spin', { speed: 22, slip: [0.1, 0.1, 0.9, 0.9], spin: 1, lock: 0 }], ['skid lock', { speed: 22, slip: [0.1, 0.1, 0.9, 0.9], spin: 0, lock: 1 }], ['low slip 0.3', { speed: 22, slip: [0.1, 0.1, 0.3, 0.3] }], ['gravel', { speed: 20, slip: [0.5, 0.5, 0.5, 0.5], surface: 'gravel' }], ['snow', { speed: 15, slip: [0.5, 0.5, 0.5, 0.5], surface: 'snow' }]])
+    await m('tires ' + label, { vol: TIRE_ONLY, drive: (a) => a.update(DT, ST(st)) });
+  for (const [name, o] of [['pop', { intensity: 0.4 }], ['pop', { intensity: 0.9 }], ['backfire', { intensity: 1 }], ['crash', { intensity: 0.3 }], ['crash', { intensity: 1 }], ['crash', { intensity: 1, wall: 'concrete' }], ['crash', { intensity: 1, wall: 'metal' }], ['crash', { intensity: 1, wall: 'tires' }], ['cone', { intensity: 0.7 }], ['shift', { dir: 1 }], ['clutch', undefined]])
+    await m(name + ' ' + JSON.stringify(o || {}), { car: GAME_CARS.brawler, drive: (a, t, i) => { if (i === 62) a.play(name, o); } }, 62 * DT, 62 * DT + 0.4);
+  await m('scrape guardrail (held 1 s)', { car: GAME_CARS.brawler, drive: (a, t, i) => { a.update(DT, ST({ rpm: 800 })); a.tune.engine = 0; if (i > 62 && i < 125) a.play('scrape', { intensity: 0.7, wall: 'guardrail' }); } }, 1.3, 1.9);
+  await m('scrape released (+0.6 s)', { car: GAME_CARS.brawler, drive: (a, t, i) => { a.update(DT, ST({ rpm: 800 })); a.tune.engine = 0; if (i > 62 && i < 100) a.play('scrape', { intensity: 0.7, wall: 'guardrail' }); } }, 2.2, 2.5);
+  for (const map of [...MAP_IDS, 'circuit']) await m('bed ' + map, { map, vol: { master: 0.8, engine: 0, tires: 0, sfx: 0, ambience: 0.8 }, drive: (a) => a.update(DT, ST({ rpm: 900 })) });
+  // overrun crackle: how many separate reports in 3 s, and the takes used by ten pops in a row
+  { let picks = []; const r = await render(4, { car: GAME_CARS.kite, vol: ENG_ONLY, drive: (a, t, i) => { a.update(DT, ST({ rpm: 5500, throttle: 0, load: 0 })); if (i === 0) { const op = a._pick.bind(a); a._pick = (p) => { const b = op(p); picks.push(a._lastPick[p]); return b; }; } } });
+    let rep = 0; for (let i = 1; i < picks.length; i++) if (picks[i] === picks[i - 1]) rep++;
+    out.misc.push(`overrun crackle (kite 5500 rpm, 4 s): ${picks.length} reports, immediate repeats ${rep}, level ${dB(stats(r.L, 1, 4).rms)} dB pk ${r2(stats(r.L, 1, 4).peak)}`); }
+  opts.samples = was; return out;
+}
+
 export async function runAll() {
   const out = {};
   out.engines = []; for (const id of Object.keys(CARS)) out.engines.push(...await testEngine(id));
@@ -677,7 +709,7 @@ export async function runAll() {
   return out;
 }
 
-window.AT = { testPause, testShift, testLimiter2, testGeneric, GAME_CARS, MAP_IDS, testCars, testMapEcho, testMapBeds, testMapTone, testSurfaces2, testEvents2, testDuck, testMatrix, testWorst2, testCpu2, testApi, testIdle, brief, opts, profile, render, stats, spectrum, peakIn, centroid, band, acf, testEngine, testSweep, testThrottle, testTires, testLimiter, testClicks, testShots, testWorst, testMix, testTurbo, testCpu, runAll, CARS, ST, DriftAudio, ready: true };
+window.AT = { testSamples, testPause, testShift, testLimiter2, testGeneric, GAME_CARS, MAP_IDS, testCars, testMapEcho, testMapBeds, testMapTone, testSurfaces2, testEvents2, testDuck, testMatrix, testWorst2, testCpu2, testApi, testIdle, brief, opts, profile, render, stats, spectrum, peakIn, centroid, band, acf, testEngine, testSweep, testThrottle, testTires, testLimiter, testClicks, testShots, testWorst, testMix, testTurbo, testCpu, runAll, CARS, ST, DriftAudio, ready: true };
 
 // long suites from a tool with a per-call time limit: AT.run(() => AT.testCars()); then poll `await AT.wait()` and read AT.job.res
 window.AT.job = null;

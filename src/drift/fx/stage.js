@@ -51,6 +51,8 @@ const UP_FS = /* glsl */`
   uniform sampler2D tLo, tLoDepth; uniform vec2 uLoRes;
   void main(){
     float zf = linD(texture2D(tDepth, vUv).x);
+    // nearly every pixel sits in a flat stretch of depth: there a plain bilinear read is the right answer (3 reads, not 9)
+    if (abs(texture2D(tLoDepth, vUv).x - zf) < 0.02 * zf + 0.02) { gl_FragColor = texture2D(tLo, vUv); return; }
     vec2 p = vUv * uLoRes - 0.5, f = fract(p); ivec2 i0 = ivec2(floor(p)), hi = ivec2(uLoRes) - 1;
     vec4 acc = vec4(0.0); float ws = 0.0;
     float tol = 1.0 / (0.06 * zf + 0.05);
@@ -71,6 +73,8 @@ export class FxStage {
     this.scene = new THREE.Scene(); this.scene.name = 'FxStage'; this.scene.matrixWorldAutoUpdate = true;
     this.scale = opts.scale ?? 0.5;
     this.enabled = true;
+    /** draw the stage into reflection-probe faces too (renderInto): around the car it is a lot of fill, so only the top tier turns it on */
+    this.probe = false;
     /** uniforms shared by every adopted particle material */
     this.uniforms = { tFxDepth: { value: null }, uFxRes: { value: new THREE.Vector2(1, 1) }, uFxGlass: { value: 1 } };
     this.sets = []; this.cur = null; this._tick = 0; this.glass = []; this.glassScene = null; this.mGlass = null; this.mDepth = null; this.mUp = null;
@@ -115,8 +119,7 @@ export class FxStage {
       if (!S) {
         const mkT = (ww, hh, o) => new THREE.WebGLRenderTarget(ww, hh, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, stencilBuffer: false, generateMipmaps: false, ...o });
         S = { key, w: pipe.w, h: pipe.h, lw, lh,
-          depth: mkT(lw, lh, { format: THREE.RGFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }),
-          lo: mkT(lw, lh, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }), full: mkT(pipe.w, pipe.h) };
+          depth: mkT(lw, lh, { format: THREE.RGFormat }), lo: mkT(lw, lh), full: mkT(pipe.w, pipe.h) };   // linear: particles read exact texel centres, the upsample reads between them
         this.sets.push(S);
         if (this.sets.length > 3) { let o = 0; for (let i = 1; i < this.sets.length; i++) if (this.sets[i].used < this.sets[o].used) o = i; const dead = this.sets.splice(o, 1)[0]; dead.depth.dispose(); dead.lo.dispose(); dead.full.dispose(); }
       }
@@ -177,7 +180,7 @@ export class FxStage {
    * The caller has bound and cleared `target`; `w`, `h` are its size.
    */
   renderInto(gl, camera, target, w, h, face) {
-    if (!this.enabled || !this.active()) return;
+    if (!this.enabled || !this.probe || !this.active()) return;
     if (!FxStage.far) { const t = new THREE.DataTexture(new Float32Array([6e4, 6e4, 6e4, 6e4]), 1, 1, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; FxStage.far = t; }
     const U = this.uniforms, d0 = U.tFxDepth.value, rx = U.uFxRes.value.x, ry = U.uFxRes.value.y, auto = gl.autoClear, hid = this._hid || (this._hid = []);
     for (const c of this.scene.children) if (c.visible && c.userData.fxMainOnly) { c.visible = false; hid.push(c); }

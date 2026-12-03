@@ -48,11 +48,11 @@ const NATURE = {
   },
 };
 // the circuit is a mown venue: forest and scrub start well outside the debris fence, long grass only beyond the tire walls
-NATURE.circuit = { ...NATURE.valley, forest: { base: 0.45, mask: 0.4, near: 0, farT: 420, minNy: 0.6, steepNy: 0.5 }, keepOut: 26, bushClear: 11, saplings: null, noInfield: true, lodK: 0.6,
+NATURE.circuit = { ...NATURE.valley, forest: { base: 0.45, mask: 0.4, near: 0, farT: 420, minNy: 0.6, steepNy: 0.5 }, keepOut: 46, bushClear: 42, saplings: null, noInfield: true, lodK: 0.6,   // clear of the grandstands, boards and camera towers behind the fence
   bush: { ...NATURE.valley.bush, rate: 0.6, fern: 0 }, grass: { ...NATURE.valley.grass, verge: 0, field: 0.45, band: 30, minClear: 8.4 }, rocks: 0, logs: 0 };
 const FXDEF = {
-  leaf: (lod, snow) => ({ wind: [0.2, 12, 0.03], transl: 0.8, snow: snow || 0, fade: [-2, -1, lod - 10, lod] }),
-  bark: (lod, snow) => ({ wind: [0.2, 12, 0], snow: (snow || 0) * 0.5, fade: [-2, -1, lod - 10, lod] }),
+  leaf: (lod, snow) => ({ wind: [0.2, 12, 0.03], transl: 0.8, snow: snow || 0, fade: [-2, -1, lod - 6, lod] }),
+  bark: (lod, snow) => ({ wind: [0.2, 12, 0], snow: (snow || 0) * 0.5, fade: [-2, -1, lod - 6, lod] }),
 };
 
 // Prop parts for instancing. Materials are cloned per level load: the foliage effects (snow amount, LOD fade distances) are
@@ -246,7 +246,7 @@ export async function dressRoadside(level, A, progress) {
     const impM = imp && impMat(), impH = imp && impMat(), impGeo = {};
     if (imp) for (const n of Object.keys(imp.cells)) impGeo[n] = { lods: [{ geometry: crossGeo(imp.cells[n]) }] };
     const F = N.forest, treeRange = level.q.treeDist, nearT = 105, dens = Math.min(1.25, 0.55 + 0.45 * q), IMPK = 0.62;
-    const fxImp = (L) => ({ wind: [0.2, 12, 0], transl: 0.35, solid: 0.06, fade: [L - 16, L - 13, treeRange * 0.86, treeRange] });   // the impostor is already solid behind the mesh while the mesh dissolves (L-10..L)
+    const fxImp = (L) => ({ wind: [0.2, 12, 0], transl: 0.35, solid: 0.06, fade: [L - 12, L - 9, treeRange * 0.86, treeRange] });   // the impostor is already solid behind the mesh while the mesh dissolves (L-10..L)
     const recs = [];
     const standOf = (x, z) => { const v = noise(x * 0.0045 + 9, z * 0.0045) + (rng.next() - 0.5) * 0.3; for (const [th, list] of N.stands) if (v < th) return list; return N.stands[N.stands.length - 1][1]; };
     const tree = async (ss, tt, far) => {

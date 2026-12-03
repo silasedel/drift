@@ -1,18 +1,16 @@
-// DRIFT WORLD — first-run teaching: a short, skippable "how to drift" sequence that watches what the player
-// actually does, plus contextual one-line hints (wrong way, stuck / reset, try the handbrake, spin, shift up).
+// DRIFT WORLD — the "how to drift" lesson: a short, skippable sequence that watches what the player actually does.
+// It never starts by itself: it is launched from Settings > HOW TO DRIFT (Menus arms it with coach.armed = true and
+// starts THE LOT, or resumes the current run and calls coach.start()). `&coach` on the URL forces it for testing.
 //
 // It is driven entirely by the per-frame HUD data (DriftHUD.update(d, dt)), so it needs no extra per-frame hook:
-//   speed + unit, throttle, handbrake, steer, angle (deg, + = sliding right), drifting, mult, offRoad, wrongWay, limiter.
-// From the game object (optional, DriftHUD.setGame) it only reads: mapId, state, input.mode, settings.transmission,
-// and — while the lesson runs on a timed free map — it holds run.time still so the lesson never eats the clock.
-//
-// The lesson arms itself on THE LOT until it has been finished or skipped once (store key coachDone); the pause menu
-// can replay it. `?dev` URLs never auto-arm (other tooling drives the car there); add `&coach` to force it.
+//   speed + unit, throttle, handbrake, steer, angle (deg, + = sliding right), drifting, chain.
+// From the game object (optional, DriftHUD.setGame) it only reads state and input.mode, and — while the lesson runs on
+// a timed free map — it holds run.time still so the lesson never eats the clock.
 import { h } from './pedals.js';
 import { store } from './store.js';
 
 const Q = typeof location !== 'undefined' ? location.search : '';
-const DEV = /[?&]dev\b/.test(Q), FORCE = /[?&]coach\b/.test(Q);
+const FORCE = /[?&]coach\b/.test(Q);
 const GLYPH = {
   keys: { gas: ['W'], steer: ['A', 'D'], hb: ['SPACE'], clutch: ['SHIFT'], reset: ['R'], up: ['E'], skip: ['ENTER'] },
   gamepad: { gas: ['RT'], steer: ['L-STICK'], hb: ['A'], clutch: ['LB'], reset: ['BACK'], up: ['B'], skip: [] },
@@ -29,7 +27,6 @@ const STEPS = [
   { id: 'hold', title: 'HOLD IT ON THE THROTTLE', text: (K) => `Balance the angle with ${keys(K.gas)}. More gas, more angle. Keep the needle in the bright zone.` },
   { id: 'link', title: 'LINK THE NEXT ONE', text: (K) => `Flick it the other way before the chain timer runs out. Every link raises the multiplier.` },
 ];
-const HINT_MAX_LIFETIME = 4, HINT_GAP = 14;
 
 export class Coach {
   constructor(hud) {
@@ -38,12 +35,11 @@ export class Coach {
       <div class="co-top"><span class="co-k">HOW TO DRIFT</span><span class="co-pips">${'<i></i>'.repeat(4)}</span><button class="co-skip" type="button">SKIP</button></div>
       <div class="co-title"></div><div class="co-text"></div>
       <div class="co-bar"><i></i></div><div class="co-sub"></div>`);
-    this.hintEl = h('div', 'dh-hint off', hud.el, '<b></b><span></span>');
     const q = (s) => this.el.querySelector(s);
-    this.n = { title: q('.co-title'), text: q('.co-text'), bar: q('.co-bar i'), sub: q('.co-sub'), pips: [...this.el.querySelectorAll('.co-pips i')], skip: q('.co-skip'), hintT: this.hintEl.querySelector('b'), hintS: this.hintEl.querySelector('span') };
+    this.n = { title: q('.co-title'), text: q('.co-text'), bar: q('.co-bar i'), sub: q('.co-sub'), pips: [...this.el.querySelectorAll('.co-pips i')], skip: q('.co-skip') };
     this.n.skip.addEventListener('click', (e) => { e.stopPropagation(); this.skip(); });
     window.addEventListener('keydown', (e) => { if (this.active && e.code === 'Enter' && !e.repeat && this.playing()) { e.preventDefault(); this.skip(); } });
-    this.active = false; this.step = -1; this.shown = {}; this.sess = {};
+    this.active = false; this.step = -1; this.armed = false;
     this.reset();
   }
   playing() { const g = this.hud.game; return !g || g.state === 'play' || g.state === 'countdown'; }
@@ -51,16 +47,15 @@ export class Coach {
 
   /** called from DriftHUD.reset() (every run start) */
   reset() {
-    this.checked = false; this.t = 0; this.hintUntil = 0; this.hintCd = 6; this.acc = {}; this.c = {}; this.h = null; this.finUntil = 0; this.holdT = undefined;
-    this.el.classList.add('off'); this.hintEl.classList.add('off');
+    this.checked = false; this.acc = {}; this.c = {}; this.finUntil = 0; this.holdT = undefined;
+    this.el.classList.add('off');
     this.active = false; this.step = -1;
     this.hud.el.classList.remove('coaching');
   }
-  /** start the lesson now (pause menu "HOW TO DRIFT", or auto on THE LOT) */
+  /** start the lesson now (Settings > HOW TO DRIFT) */
   start() {
     this.active = true; this.step = -1; this.done = 0; this.acc = {}; this.c = {};
     this.el.classList.remove('off', 'fin'); this.hud.el.classList.add('coaching');
-    this.hintEl.classList.add('off');
     this.go(0, null);
   }
   skip() { if (!this.active) return; store.set('coachDone', true); this.finish(false); }
@@ -89,24 +84,13 @@ export class Coach {
   sub(t) { if (t === this.c.sub) return; this.c.sub = t; this.n.sub.textContent = t; }
   bar(v) { const q = Math.round(Math.max(0, Math.min(1, v)) * 50); if (q === this.c.bar) return; this.c.bar = q; this.n.bar.style.transform = `scaleX(${q / 50})`; }
 
-  hint(id, title, html, dur = 5) {
-    if (this.hintCd > 0 || (this.sess[id] || 0) >= 2 || store.get('hint_' + id, 0) >= HINT_MAX_LIFETIME) return false;
-    this.sess[id] = (this.sess[id] || 0) + 1; store.bump('hint_' + id);
-    this.n.hintT.textContent = title; this.n.hintS.innerHTML = html;
-    this.hintEl.classList.add('off'); void this.hintEl.offsetWidth; this.hintEl.classList.remove('off');
-    this.hintUntil = dur; this.hintCd = dur + HINT_GAP;
-    return true;
-  }
-
   update(d, dt) {
     const g = this.hud.game, playing = !g || g.state === 'play';
     if (!this.checked) {
       this.checked = true;
-      if (FORCE || (!DEV && g && g.mapId === 'lot' && !store.get('coachDone'))) this.start();
+      if (FORCE || this.armed) { this.armed = false; this.start(); }
     }
     if (this.finUntil > 0) { this.finUntil -= dt; if (this.finUntil <= 0) this.el.classList.add('off'); }
-    if (this.hintUntil > 0) { this.hintUntil -= dt; if (this.hintUntil <= 0) this.hintEl.classList.add('off'); }
-    if (this.hintCd > 0) this.hintCd -= dt;
     if (!playing) return;
     const kmh = (d.unit === 'MPH' ? 1.609 : 1) * (d.speed || 0), ang = d.angle || 0, aa = Math.abs(ang);
     const A = this.acc;
@@ -159,21 +143,5 @@ export class Coach {
       return;
     }
     this.holdT = undefined;
-
-    // ---- contextual hints (never during the lesson)
-    if (DEV && !FORCE) return;
-    const K = GLYPH[this.mode(d)];
-    this.t += dt;
-    const H = this.h || (this.h = { wrong: 0, off: 0, stuck: 0, nohb: 0, lim: 0 });
-    H.wrong = d.wrongWay ? H.wrong + dt : 0;
-    H.off = d.offRoad ? H.off + dt : 0;
-    H.stuck = kmh < 4 && d.throttle > 0.5 ? H.stuck + dt : 0;
-    H.lim = d.limiter ? H.lim + dt : 0;
-    if (d.handbrake > 0.5 || d.drifting) H.used = true;
-    if (H.wrong > 2.5) this.hint('wrong', 'WRONG WAY', `Turn around, or press ${keys(K.reset)} to be put back on the road.`);
-    else if (H.off > 3 || H.stuck > 3.5) this.hint('reset', 'STUCK?', `${keys(K.reset)} puts you back on the road.`);
-    else if (aa > 105 && kmh > 18) this.hint('spin', 'SPUN OUT', 'Add countersteer sooner and ease off the gas.');
-    else if (H.lim > 1.6 && g && g.settings && g.settings.transmission === 'manual') this.hint('shift', 'ON THE LIMITER', `Shift up with ${keys(K.up)}.`);
-    else if (!H.used && this.t > 22 && kmh > 40) this.hint('hb', 'USE THE HANDBRAKE', `Turn in, then tap ${keys(K.hb)} to kick the tail out.`);
   }
 }

@@ -21,16 +21,12 @@ const DIFF_TEXT = {
 };
 const STAT_ROWS = [['speed', 'SPEED'], ['accel', 'ACCELERATION'], ['control', 'CONTROL'], ['drift', 'DRIFT'], ['braking', 'BRAKING']];
 const TIPS = [
-  'Flick the handbrake on turn-in, then catch the slide with throttle and opposite lock.',
   'Angle scores, speed multiplies. A slow slide is worth less than a fast one.',
-  'Link corners without straightening up to keep the chain — and the multiplier — alive.',
+  'Link corners without straightening up to keep the chain, and the multiplier, alive.',
   'A light wall tap scores a bonus. A hard hit ends the chain.',
-  'Three ways to start a slide: pull the handbrake, stab the brake on turn-in to shift weight forward, or kick the clutch.',
-  'A slide that is dying can be saved: a short pull of the handbrake or a clutch kick brings the angle back.',
-  'Brush the clipping points on the inside of a corner for a bonus.',
-  'Too much angle and you spin. Ease off the throttle to pull the nose back.',
-  'Manual gearbox: hold a low gear through a corner to keep the rear tires lit.',
-  'Your phone can be the controller: tilt it like a wheel, with pedals and a handbrake under your thumbs.',
+  'The chain banks when you straighten up. Until then it can still be lost.',
+  'Too much angle and the car spins: the bright zone on the angle meter is where the points are.',
+  'Each car keeps its own best on every map.',
 ];
 // how a drift is started, in plain words (controls page, loading card)
 const TECHNIQUES = [
@@ -38,14 +34,6 @@ const TECHNIQUES = [
   ['BRAKE', 'A sharp stab of the foot brake as you turn in throws the weight onto the front tires, so the rear goes light and lets go.'],
   ['CLUTCH KICK', 'Stay on the throttle and kick the clutch. The engine revs jump and shock the rear tires loose. Best mid-corner, to add angle.'],
 ];
-// the few controls a new player needs first, per input device (loading screen card)
-const QUICK = {
-  keys: [['W|↑', 'Gas'], ['S|↓', 'Brake'], ['A|D', 'Steer'], ['SPACE', 'Handbrake', 1], ['SHIFT', 'Clutch kick'], ['R', 'Reset to the road'], ['C', 'Camera']],
-  gamepad: [['RT', 'Gas'], ['LT', 'Brake'], ['L-STICK', 'Steer'], ['A', 'Handbrake', 1], ['LB', 'Clutch kick'], ['BACK', 'Reset to the road'], ['Y', 'Camera']],
-  touch: [['RIGHT PEDAL', 'Gas: slide up for more'], ['LEFT PEDAL', 'Brake'], ['LEVER', 'Hold for the handbrake', 1], ['SLIDER', 'Drag to steer']],
-  gyro: [['TILT', 'Turn the device like a wheel'], ['RIGHT PEDAL', 'Gas: slide up for more'], ['LEFT PEDAL', 'Brake'], ['LEVER', 'Hold for the handbrake', 1]],
-  remote: [['TILT', 'Turn the phone like a wheel'], ['RIGHT PEDAL', 'Gas: slide up for more'], ['LEFT PEDAL', 'Brake'], ['LEVER', 'Hold for the handbrake', 1]],
-};
 // decorative corner glyph per map (not the real layout)
 const SQUIGGLE = {
   lot: 'M22 44c0-16 22-16 22 0s22 16 22 0-22-16-22 0-22 16-22 0',
@@ -319,10 +307,8 @@ export class Menus {
           <div class="ld-top"></div>
           <div class="ld-box"><div class="ld-diff"></div><div class="ld-name"></div><div class="ld-sub"></div>
             <div class="ld-row"><span class="ld-msg"></span><b class="ld-pct"></b></div><div class="ld-bar ind"><i></i></div>
-            <div class="ld-tip"><b>TIP</b><span></span></div></div>
-          <div class="ld-ctl"></div>`);
+            <div class="ld-tip"><b>TIP</b><span></span></div></div>`);
         this.logo(el.querySelector('.ld-top'), 'small');
-        this.quickControls(el.querySelector('.ld-ctl'));
         const q = (s) => el.querySelector(s);
         el._art = q('.ld-art'); el._msg = q('.ld-msg'); el._bar = q('.ld-bar'); el._fill = q('.ld-bar i'); el._pct = q('.ld-pct'); el._tip = q('.ld-tip span');
         el._name = q('.ld-name'); el._sub = q('.ld-sub'); el._diff = q('.ld-diff');
@@ -382,11 +368,16 @@ export class Menus {
 
   // ---------------------------------------------------------------- main menu
   showMain() {
-    const after = this._after && performance.now() - this._after.t < 2500 ? this._after.view : null;
+    const a = this._after && performance.now() - this._after.t < 2500 ? this._after : null, after = a && a.view;
     if (after && this.view === after) return;          // the game echoed showMain() after we already moved on
     this._after = null;
     this.hideAll(); this.push(() => this.mainView());
-    if (after === 'garage') this.push(() => this.garagePage(false));
+    if (after === 'garage') {
+      // results / pause → garage: map select sits underneath, so DONE (or BACK) lands on the maps
+      const mp = a.map ? this.map(a.map) : null;
+      this.push(() => this.mapsPage());
+      this.push(() => this.garagePage(mp ? { drive: { label: 'DRIVE ' + esc(mp.name), fn: () => this.launch(mp.id) } } : {}));
+    }
   }
   mainView() {
     this.view = 'main';
@@ -398,8 +389,8 @@ export class Menus {
     const list = h('div', 'fm-list', L);
     const car = this.car(), maps = this.maps();
     const earned = maps.reduce((a, m) => a + ((m.best && m.best.stars) || 0), 0);
-    this.btn(list, 'DRIVE', maps.length ? `<i class="s1">${ICON.star}</i>${earned}/${maps.length * 3}` : '', () => this.push(() => this.garagePage(true)), 'go').dataset.autofocus = '';
-    this.btn(list, 'GARAGE', car ? esc(car.name) : '', () => this.push(() => this.garagePage(false)));
+    this.btn(list, 'DRIVE', maps.length ? `<i class="s1">${ICON.star}</i>${earned}/${maps.length * 3}` : '', () => this.push(() => this.mapsPage()), 'go').dataset.autofocus = '';
+    this.btn(list, 'GARAGE', car ? esc(car.name) : '', () => this.push(() => this.garagePage()));
     let cb;
     if (!g.isTouch) cb = this.btn(list, 'CONNECT PHONE', '', () => this.push(() => this.connectPage()));
     else this.btn(list, 'USE AS CONTROLLER', '', () => this.controllerModeModal());
@@ -411,7 +402,6 @@ export class Menus {
       sub.textContent = on ? '● CONNECTED' : 'AS CONTROLLER'; sub.classList.toggle('live', on);
     };
     this.refreshMain();
-    this.keyhint(s, [['↑ ↓', 'SELECT'], ['ENTER', 'CONFIRM']]);
   }
 
   // ---------------------------------------------------------------- garage (car select over the 3D showroom)
@@ -421,10 +411,11 @@ export class Menus {
     if (!info) { try { const raw = (this.g.carList || []).find((x) => x.id === c.id); info = raw && raw.paintInfo; } catch (e) { info = null; } }
     return Array.isArray(info) ? info : [];
   }
-  garagePage(drive) {
+  /** opts.drive = { label, fn }: a primary button that goes driving instead of back (pause → garage → same map) */
+  garagePage(opts = {}) {
     this.view = 'garage';
     const g = this.g, cars = this.cars();
-    const { p, head, body } = this.pageShell('GARAGE', { clear: true, sub: drive ? 'CHOOSE YOUR CAR' : '' });
+    const { p, head, body } = this.pageShell('GARAGE', { clear: true });
     p.classList.add('fm-garage');
     if (!cars.length) { h('div', 'fm-empty', body, 'NO CARS AVAILABLE'); return; }
     let idx = Math.max(0, cars.findIndex((c) => c.id === g.save.car));
@@ -440,7 +431,7 @@ export class Menus {
     const paintsEl = paintBox.querySelector('.fg-paints'), pName = paintBox.querySelector('.fg-pname b'), pFinish = paintBox.querySelector('.fg-pname span');
     const acts = h('div', 'fg-acts', bottom);
     const photoBtn = this.b(acts, ICON.camera + 'PHOTO', () => photo(true), 'big');
-    const primary = this.b(acts, (drive ? 'CHOOSE MAP' : 'DRIVE') + ICON.right, () => this.push(() => this.mapsPage()), 'primary big');
+    const primary = opts.drive ? this.b(acts, opts.drive.label + ICON.right, () => opts.drive.fn(), 'primary big') : this.b(acts, 'DONE', () => this.back(), 'primary big');
     primary.dataset.autofocus = '';
     const photoHint = h('div', 'fg-photohint', p, g.isTouch ? 'TAP TO BRING THE GARAGE BACK' : 'PRESS ANY KEY TO BRING THE GARAGE BACK');
     // photo mode: nothing on screen but the car
@@ -535,7 +526,6 @@ export class Menus {
       go(dx); return true;
     };
     paint();
-    this.keyhint(head, [['← →', 'CAR'], ['↑ ↓', 'PAINT'], ['H', 'PHOTO'], ['ENTER', 'SELECT'], ['ESC', 'BACK']]);
   }
 
   // ---------------------------------------------------------------- map select
@@ -553,11 +543,12 @@ export class Menus {
   mapsPage() {
     this.view = 'maps';
     const g = this.g, maps = this.maps(), car = this.car();
-    const { p, head, body, foot } = this.pageShell('SELECT MAP', { foot: true, sub: car ? esc(car.name) : '' });
+    const { p, head, body, foot } = this.pageShell('SELECT MAP', { foot: true });
     p.classList.add('fm-maps');
     const row = h('div', 'mp-row', body);
     let sel = maps.find((m) => m.id === g.save.map) || maps[0];
     const startBtn = this.b(foot, 'START' + ICON.right, () => sel && this.launch(sel.id), 'primary big');
+    const garageBtn = this.b(foot, `<b>GARAGE</b><small>${car ? esc(car.name) : ''}</small>`, () => this.push(() => this.garagePage()), 'big two');
     const explain = h('div', 'mp-explain', foot);
     const showExplain = (m) => {
       const d = String(m.difficulty || '').toUpperCase();
@@ -590,10 +581,9 @@ export class Menus {
     startBtn.onclick = (e) => { e.stopPropagation(); this.sfx('uiSelect'); if (sel) this.launch(sel.id); };
     // ↑ from START returns to the selected card, not whichever card happens to sit above the button
     this.pageKey = (dx, dy) => {
-      if (dy < 0 && this.focusEl === startBtn) { const c = row.querySelector('.mp-card.sel') || row.firstElementChild; if (c) this.setFocus(c, true, true); return true; }
+      if (dy < 0 && (this.focusEl === startBtn || this.focusEl === garageBtn)) { const c = row.querySelector('.mp-card.sel') || row.firstElementChild; if (c) this.setFocus(c, true, true); return true; }
       return false;
     };
-    this.keyhint(head, [['← →', 'MAP'], ['ENTER', 'START'], ['ESC', 'BACK']]);
   }
 
   launch(id) { this.preflight(() => this.start(id)); }
@@ -647,9 +637,9 @@ export class Menus {
     this.btn(list, 'RESTART', '', () => g.restart());
     const coach = g.hud && g.hud.coach;
     if (coach && coach.active) this.btn(list, 'SKIP THE LESSON', '', () => { coach.skip(); g.resume(); });
-    else if (coach) this.btn(list, 'HOW TO DRIFT', m && m.id !== 'lot' ? 'BEST ON THE LOT' : '4 MOVES', () => { g.resume(); coach.start(); });
+    if (!g.isTouch) this.btn(list, 'CONNECT PHONE', g.remote && g.remote.connected ? '● CONNECTED' : 'SHOW QR CODE', () => this.push(() => this.connectPage()));
     this.btn(list, 'SETTINGS', '', () => this.push(() => this.settingsPage()));
-    this.btn(list, 'CONTROLS', '', () => this.push(() => this.controlsPage()));
+    this.btn(list, 'GARAGE', 'ENDS THIS RUN', () => this.leaveTo('garage', { map: m && m.id }));
     this.btn(list, 'QUIT TO MENU', '', () => g.toMenu());
     const R = h('div', 'fm-right', s);
     if (m) {
@@ -658,9 +648,6 @@ export class Menus {
         <div class="fm-kv"><span>YOUR BEST</span><b>${m.best ? `${stars(m.best.stars || 0)}${num(m.best.score)}` : '–'}</b></div>
         ${this.targetsHtml(m.targets, m.best ? m.best.score : null)}`);
     }
-    const sheet = h('div', 'fm-card ctl', R);
-    this.controlsSheet(sheet, this.inputMode());
-    this.keyhint(s, [['↑ ↓', 'SELECT'], ['ENTER', 'CONFIRM'], ['ESC', 'RESUME']]);
   }
   inputMode() {
     const g = this.g, m = g.input && g.input.mode;
@@ -683,12 +670,6 @@ export class Menus {
       if (o) for (const k of Object.keys(o)) if (sets[k] && Array.isArray(o[k]) && o[k].length) sets[k] = [sets[k][0], o[k]];
     } catch (e) { /* defaults */ }
     return sets;
-  }
-  /** short "what do I press" card for the device in use (loading screen) */
-  quickControls(parent) {
-    const mode = this.inputMode(), rows = QUICK[mode] || QUICK.keys, title = (this.controlSets()[mode] || this.controlSets().keys)[0];
-    const K = (s) => String(s).split('|').map((k) => `<b>${esc(k)}</b>`).join('');
-    parent.innerHTML = `<div class="fm-card-h"><b>CONTROLS</b><span>${title}</span></div><div class="fm-ctl">${rows.map(([k, l, star]) => `<div class="${star ? 'star' : ''}"><span class="keys">${K(k)}</span><span class="what">${l}</span></div>`).join('')}</div>`;
   }
   controlsSheet(parent, mode) {
     const [title, rows] = this.controlSets()[mode] || this.controlSets().keys;
@@ -780,8 +761,8 @@ export class Menus {
     }
   }
   /** results → menu (optionally straight into the garage). The game's toMenu() normally calls showMain() itself. */
-  leaveTo(view) {
-    this._after = view ? { view, t: performance.now() } : null;
+  leaveTo(view, extra) {
+    this._after = view ? { view, t: performance.now(), ...(extra || {}) } : null;
     const before = this.view;
     try { this.g.toMenu(); } catch (e) { console.warn(e); }
     if (this.view === before) this.showMain();
@@ -836,6 +817,11 @@ export class Menus {
     if (typeof S.steerAssist !== 'number') S.steerAssist = 0.65;
     S.steerAssist = ASSIST.reduce((a, b) => (Math.abs(b[0] - S.steerAssist) < Math.abs(a[0] - S.steerAssist) ? b : a))[0];
 
+    // controls and the drift lesson live here and nowhere else
+    const links = h('div', 'st-links', box);
+    const bCtl = this.b(links, 'CONTROLS', () => this.push(() => this.controlsPage()), 'big');
+    const bLes = this.b(links, 'HOW TO DRIFT', () => this.startLesson(), 'big');
+    h('span', 'st-linknote', links, 'Every control for every device, and a short hands-on drift lesson.');
     sec('DRIVING');
     seg('Transmission', '', 'transmission', [['auto', 'AUTOMATIC', 'Shifts for you and holds a gear while you are sliding. Start here.'], ['manual', 'MANUAL', 'You shift. Hold a low gear to keep the rear tires spinning through a corner.']], 'auto');
     seg('Steering assist', '', 'steerAssist', ASSIST, 0.65);
@@ -859,7 +845,6 @@ export class Menus {
       row('Steering on this device', 'Tilt the device like a wheel, or drag a slider', d);
       seg('Pedal layout', '', 'touchLayout', [['right', 'GAS RIGHT', 'Throttle under your right thumb, brake and handbrake under your left.'], ['left', 'GAS LEFT', 'Mirrored: throttle under your left thumb, brake and handbrake under your right.']], 'right');
     }
-    seg('Control hints while driving', '', 'hudHints', [['auto', 'FIRST RUNS', 'The key legend stays on screen for your first few runs, then gets out of the way.'], ['on', 'ALWAYS', 'The key legend is always on screen.'], ['off', 'OFF', 'No key legend. The pause menu still lists every control.']], 'auto');
     slider('Tilt sensitivity', 'Higher = less turning of the device for full lock', 'gyroSens', 0.5, 2, 0.05, (v) => v.toFixed(2) + '×', 1);
     slider('Tilt dead zone', 'How far you can wobble around center before the car steers', 'gyroDead', 0, 0.15, 0.01, (v) => Math.round(v * 100) + '%', 0.03);
     h('div', 'st-note', box, `${ICON.phone}<span>Using a phone as the controller? Its own options (left- or right-handed layout, tilt range, vibration) are on the phone: tap <b>SETUP</b> on the controller.</span>`);
@@ -886,10 +871,23 @@ export class Menus {
     if (first) first.dataset.autofocus = '';
     this.pageKey = (dx, dy) => {
       const f = this.focusEl;
-      if (dy > 0 && f === backBtn) { const c = rowCtl(rows[0]); if (c) this.setFocus(c, true, true); return true; }
-      if (dy < 0 && f && f.closest('.st-row') === rows[0]) { this.setFocus(backBtn, true, true); body.scrollTop = 0; return true; }
+      const onLink = f === bCtl || f === bLes;
+      if (dy > 0 && f === backBtn) { this.setFocus(bCtl, true, true); return true; }
+      if (dy > 0 && onLink) { const c = rowCtl(rows[0]); if (c) this.setFocus(c, true, true); return true; }
+      if (dy < 0 && onLink) { this.setFocus(backBtn, true, true); return true; }
+      if (dy < 0 && f && f.closest('.st-row') === rows[0]) { this.setFocus(bCtl, true, true); body.scrollTop = 0; return true; }
       return false;
     };
+  }
+
+  /** Settings > HOW TO DRIFT: paused → resume and teach right there; from the menus → start THE LOT with the lesson armed */
+  startLesson() {
+    const g = this.g, coach = g.hud && g.hud.coach;
+    if (!coach) return;
+    if (g.state === 'paused') { g.resume(); coach.start(); return; }
+    const maps = this.maps(), lot = maps.find((m) => m.id === 'lot') || maps[0];
+    if (!lot) return;
+    coach.armed = true; this.launch(lot.id);
   }
 
   // ---------------------------------------------------------------- phone pairing

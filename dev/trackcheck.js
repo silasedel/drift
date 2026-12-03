@@ -28,7 +28,7 @@ import { Road } from '../src/drift/road.js';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2), VERBOSE0 = args.includes('-v'), PNG = args.includes('--png');
 const ids = args.filter((a) => !a.startsWith('-'));
-const TARGET = { valley: 3300, heights: 2900, redrock: 3800, ring: 3700, circuit: 2800 };   // wave 2 brief: hard maps doubled, the others lengthened
+const TARGET = { valley: 3300, heights: 2900, redrock: 3800, ring: 3600, circuit: 4400 };   // wave 2 brief: hard maps doubled, the others lengthened
 const FAR_ARC = 130, MIN_FAR = 45, G = 9.81;
 const deg = (r) => r * 180 / Math.PI;
 

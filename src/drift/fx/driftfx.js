@@ -41,11 +41,16 @@ const MAPFX = {
 };
 // per renderer tier: stage resolution (of the frame), smoke fill budget (full-res screens), share of the air particles
 const TIERS = { low: { scale: 0.25, budget: 3, air: 0 }, medium: { scale: 0.333, budget: 4.5, air: 0.5 }, high: { scale: 0.4, budget: 5, air: 1 }, ultra: { scale: 0.5, budget: 9, air: 1 } };
-// what a barrier gives back when the body scrapes it
+// what a barrier gives back when the body scrapes it. sparks = how readily it throws them, tint = their color at full
+// heat, h = height band of the contact above the road (m), life / speed = scale on how long and how fast they fly,
+// bounce = how lively they are off the road, chunks = share of heavy long-lived grains, dust / flecks = plume and paint
 const BARRIER = {
-  guardrail: { sparks: 1.0, color: C(1.0, 0.72, 0.34), dust: 0.0, flecks: 0.5 },
-  concrete:  { sparks: 0.22, color: C(1.0, 0.62, 0.26), dust: 1.0, flecks: 1.0, dustTint: C(0.72, 0.70, 0.66) },
-  metal:     { sparks: 1.6, color: C(0.95, 0.9, 1.0), dust: 0.0, flecks: 0.3 },
+  // W-beam steel: a steady shower of fine yellow-white sparks from the beam's edge
+  guardrail: { sparks: 1.0, tint: C(1.0, 0.86, 0.55), h: [0.42, 0.64], life: 1.0, speed: 1.0, bounce: 0.38, chunks: 0.035, dust: 0.0, flecks: 0.5 },
+  // concrete: it mostly grinds. A few short orange sparks off the aggregate, a lot of pale dust, paint left behind
+  concrete:  { sparks: 0.22, tint: C(1.0, 0.62, 0.30), h: [0.15, 0.7], life: 0.6, speed: 0.75, bounce: 0.28, chunks: 0.01, dust: 1.0, flecks: 1.0, dustTint: C(0.72, 0.70, 0.66) },
+  // station steel plate: the liveliest, whiter, bouncing far across the deck
+  metal:     { sparks: 1.5, tint: C(1.0, 0.93, 0.78), h: [0.15, 0.85], life: 1.15, speed: 1.1, bounce: 0.46, chunks: 0.05, dust: 0.0, flecks: 0.3 },
 };
 
 export class DriftFX {
@@ -58,7 +63,7 @@ export class DriftFX {
     const scene = game.scene, st = this.stage;
     // the second pool: dust / sand / snow / spray
     this.plume = new TireSmoke(scene, { max: low ? 1400 : 2200, quality: low ? 'low' : 'high', renderer: r && r.gl });
-    Object.assign(this.plume.params, { rate: low ? 60 : 110, sizeStart: 0.42, sizeEndMin: 2.2, sizeEndMax: 4.6, opacity: 0.5, inherit: 0.4, spread: 1.3, wakeSize: 1.5, groundShadow: 0.5, erosion: 0.66, veil: 0.12 });
+    Object.assign(this.plume.params, { rate: low ? 60 : 110, sizeStart: 0.42, sizeEndMin: 2.2, sizeEndMax: 4.6, opacity: 0.16, inherit: 0.4, spread: 1.3, wakeSize: 1.5, groundShadow: 0.5, erosion: 0.66, veil: 0.05 });
     this.plume.mesh.renderOrder = 19; this.plume.stepDt = 1 / 60;
     this.bits = new Bits(scene, { max: low ? 350 : 800 });
     this.air = new Weather(scene, { max: low ? 2200 : 5200 });
@@ -68,6 +73,7 @@ export class DriftFX {
       for (const o of [game.smoke, game.exhaust, this.plume, this.bits]) o && o.setStage && o.setStage(st);     // the air stays in the main scene
     }
     this.temp = 0;                                            // rear tire temperature 0 (cold) .. 1 (cooking)
+    this._gust = 1; this._gustT = 0; this._glow = 0; this._glowPos = new THREE.Vector3(); this._glowCol = new THREE.Color(1, 0.6, 0.25);
     this._wall = [0, 0, 0, 0]; this._acc = new Float32Array(16); this._cone = 0; this.lamps = [];
     this._paint = new THREE.Color(0.5, 0.5, 0.55);
     this.stats = { plume: 0, bits: 0 };
@@ -108,7 +114,7 @@ export class DriftFX {
     const r = this.game.renderer, tier = (r && r.qualityName) || 'high';
     if (tier === this._tier) return; this._tier = tier;
     const T = TIERS[tier] || TIERS.high, g = this.game;
-    if (this.stage) this.stage.scale = T.scale;
+    if (this.stage) { this.stage.scale = T.scale; this.stage.probe = tier === 'ultra'; }
     if (g.smoke) g.smoke.params.fillBudget = this.low ? Math.min(T.budget, 3) : T.budget;
     this.plume.params.fillBudget = T.budget * 0.5;
     if (this.mapId && this.M) this.air.setDensity((this.low ? 0.45 : 1) * T.air);
@@ -208,7 +214,7 @@ export class DriftFX {
         smoke.emitGain = (0.6 + 0.6 * T) * wet;
         (smoke.emitTint || (smoke.emitTint = new THREE.Color())).setRGB(1.0 - 0.02 * T, 1.0 - 0.045 * T, 1.03 - 0.11 * T);
       }
-      if (live) this._barrier(dt, v, road, sh, ch);
+      if (live) this._barrier(dt, v, road, sh, ch); else if (this._glow > 0) { this._glow = 0; this._sparkLight(); }
       this._cones(L, v);
       this._lamps(g, v, sh, ch);
     }
@@ -224,36 +230,67 @@ export class DriftFX {
     this.stats.plume = this.plume.live; this.stats.bits = this.bits.live;
   }
 
-  // body against the barrier: sparks along the scrape, a burst on the hit, dust and paint off concrete.
-  // The physics resolves a hit inside one frame (the corner is already bouncing away when we look), so a hit is read
-  // from the approach speed collapsing next to the rail, and a scrape from a corner that stays within a hand of it.
+  // Body against the barrier. The physics resolves a hit inside one frame (the corner is already bouncing away when
+  // we look), so a hit is read from the approach speed collapsing next to the rail, and a scrape from a corner that
+  // stays within a hand of it. Sparks are born along the stretch of bodywork that is actually on the barrier, at the
+  // height where it bites, and leave with what the metal was doing there: mostly the car's own speed along the wall,
+  // a kick out of the wall, some up, some down. No two are alike (see Bits: size, heat, life, bounce per grain), the
+  // flow gusts with the contact pressure, now and then the panel catches and throws a burst with a few heavy grains.
   _barrier(dt, v, road, sh, ch) {
-    const B = this.barrier, bits = this.bits, speed = v.speed;
-    if (!B || speed < 1.5 || !road.segments) { this._pvn = 0; this._scr = 0; return; }
+    const B = this.barrier, bits = this.bits, speed = v.speed, rnd = bits._rnd;
+    this._glow *= Math.exp(-dt / 0.06);
+    if (!B || speed < 1.5 || !road.segments) { this._pvn = 0; this._sparkLight(); return; }
     v.corners(_c8);
-    let hit = -1, hd = 1.0, hnx = 0, hnz = 0;
+    let hit = -1, hd = 1.0, hnx = 0, hnz = 0, hax = 0, haz = 0;
     road.segments(Math.round(v.hintS / road.ds), (ax, az, bx, bz, nx, nz) => {
       const ex = bx - ax, ez = bz - az, l2 = ex * ex + ez * ez;
       for (let k = 0; k < 4; k++) {
         const px = _c8[k * 2], pz = _c8[k * 2 + 1], d = (px - ax) * nx + (pz - az) * nz;
         if (d > hd || d < -1.2) continue;
         const al = ((px - ax) * ex + (pz - az) * ez) / l2; if (al < -0.05 || al > 1.05) continue;
-        hit = k; hd = d; hnx = nx; hnz = nz;
+        hit = k; hd = d; hnx = nx; hnz = nz; hax = ax; haz = az;
       }
     });
-    if (hit < 0) { this._pvn = 0; this._scr = 0; return; }
-    const vn = -(v.vx * hnx + v.vz * hnz), vt = Math.abs(v.vx * -hnz + v.vz * hnx), pvn = this._pvn || 0;
+    if (hit < 0) { this._pvn = 0; this._sparkLight(); return; }
+    const vn = -(v.vx * hnx + v.vz * hnz), pvn = this._pvn || 0;
     this._pvn = vn;
+    // along the wall, in the direction the car is sliding
+    let tx = -hnz, tz = hnx, vt = v.vx * tx + v.vz * tz; if (vt < 0) { tx = -tx; tz = -tz; vt = -vt; }
     const impact = hd < 0.4 && pvn > 0.45 && vn < pvn * 0.5 ? pvn : 0;
     const scrape = hd < 0.1 && vt > 2.5 ? 1 : 0;
     this._wall[hit] = impact || scrape ? 1 : 0;
-    if (!impact && !scrape) return;
-    const y = (v.y || 0) + 0.38;
-    _v.set(_c8[hit * 2] - hnx * Math.max(0, hd), y, _c8[hit * 2 + 1] - hnz * Math.max(0, hd));
-    // sparks trail back along the wall and a little out of it
-    const add = B.sparks * (scrape * vt * 14 * dt + (impact ? impact * 20 + 12 : 0)) * (this.low ? 0.5 : 1);
-    let n = (this._sp = (this._sp || 0) + add) | 0; this._sp -= n; if (n > 48) n = 48;
-    if (n > 0) { _v2.set(v.vx * 0.6 + hnx * 1.6, 0.7, v.vz * 0.6 + hnz * 1.6); bits.spawn(SPARK, _v, _v2, { n, spread: 2.4 + vt * 0.14, up: 1.0, color: B.color, size: 0.011, life: 0.7, jitter: 0.25 }); }
+    if (!impact && !scrape) { this._sparkLight(); return; }
+    // the stretch in contact: from the touching corner toward the next corner on the same flank; all of it when that
+    // one is on the wall too, otherwise just the corner and the first few hand-widths of panel behind it
+    let c2 = -1, d2 = 9;
+    for (let k = 0; k < 4; k++) { if (k === hit) continue; const dk = (_c8[k * 2] - hax) * hnx + (_c8[k * 2 + 1] - haz) * hnz; if (dk < d2) { d2 = dk; c2 = k; } }
+    const x0 = _c8[hit * 2] - hnx * Math.max(0, hd), z0 = _c8[hit * 2 + 1] - hnz * Math.max(0, hd);
+    let ex = _c8[c2 * 2] - _c8[hit * 2], ez = _c8[c2 * 2 + 1] - _c8[hit * 2 + 1]; const el = Math.hypot(ex, ez) || 1; ex /= el; ez /= el;
+    const flank = d2 < 0.18, reach = flank ? el : 0.3 + 0.25 * this._gust;
+    const y0 = (v.y || 0), h0 = B.h[0], h1 = B.h[1], T = B.tint;
+    // contact pressure is never steady: the flow wanders, changing its mind a few times a second
+    if ((this._gustT -= dt) <= 0) { this._gustT = 0.05 + 0.2 * rnd(); const r = rnd(); this._gustTo = 0.12 + 2.6 * r * r; }
+    this._gust += ((this._gustTo ?? 1) - this._gust) * Math.min(1, dt * 14);
+    let want = B.sparks * (scrape * 2.6 * Math.pow(vt, 1.25) * this._gust * dt + (impact ? 14 + impact * 24 * (0.6 + 0.8 * rnd()) : 0));
+    let heavy = 0;
+    if (scrape && rnd() < dt * 2.2 * Math.min(1.5, vt / 12) * B.sparks) { want += 8 + 30 * rnd() * rnd(); heavy = 1 + (rnd() * 2.5 | 0); }   // the panel catches
+    if (impact) heavy += 1 + (impact * (0.5 + rnd()) | 0);
+    if (this.low) want *= 0.5;
+    let n = (this._sp = (this._sp || 0) + want) | 0; this._sp -= n; if (n > 90) n = 90;
+    for (let j = 0; j < n; j++) {
+      const u = rnd(), px = x0 + ex * reach * u * u + (rnd() - 0.5) * 0.04, pz = z0 + ez * reach * u * u + (rnd() - 0.5) * 0.04, py = y0 + h0 + (h1 - h0) * rnd();
+      // three sorts of grain: dust-fine (most), ordinary, and the rare heavy one that keeps glowing on the road
+      const c = rnd(), big = j < heavy || c < B.chunks, mid = !big && c > 0.8;
+      const size = big ? 0.011 + 0.009 * rnd() : mid ? 0.0055 + 0.005 * rnd() : 0.0022 + 0.0035 * rnd();
+      const life = (big ? 1.1 + 1.5 * rnd() : mid ? 0.35 + 0.7 * rnd() : 0.08 + 0.5 * rnd() * rnd()) * B.life;
+      const along = (big ? 0.2 + 0.4 * rnd() : 0.35 + 0.7 * rnd()) * vt * B.speed, out = (0.3 + 4.5 * rnd() * rnd()) * B.speed + (impact ? impact * rnd() * 1.2 : 0);
+      const r2 = rnd();
+      bits.add(SPARK, px, py, pz,
+        tx * along + hnx * out + (rnd() - 0.5) * 1.6, (r2 * r2 * 5.5 - 1.2) * B.speed, tz * along + hnz * out + (rnd() - 0.5) * 1.6,
+        size, life, T.r, T.g, T.b, B.bounce * (0.7 + 0.6 * rnd()) * (big ? 1.25 : 1), big ? 0.85 + 0.15 * rnd() : 0.7 + 0.3 * rnd());
+    }
+    if (n > 0) { this._glow = Math.min(1.6, this._glow + n * 0.035); this._glowPos.set(x0 + ex * reach * 0.3 + hnx * 0.5, y0, z0 + ez * reach * 0.3 + hnz * 0.5); this._glowCol.copy(T); }
+    _v.set(x0 + ex * reach * 0.3, y0 + 0.5 * (h0 + h1), z0 + ez * reach * 0.3);
     if (B.dust > 0 && (impact || vt > 4)) {
       _v2.set(v.vx * 0.3 + hnx * 1.2, 0.8, v.vz * 0.3 + hnz * 1.2);
       this.plume.emit(_v, _v2, clamp((scrape * vt * 0.05 + impact * 0.3) * B.dust, 0, 1), { dt: impact ? 0.06 : dt, tint: B.dustTint, opacity: 0.8, life: 0.5, size: 0.7 });
@@ -266,6 +303,17 @@ export class DriftFX {
       _v2.set(v.vx * 0.5 + hnx * 1.2, 0.8, v.vz * 0.5 + hnz * 1.2);
       bits.spawn(CHIP, _v, _v2, { n: nf, spread: 2.4, up: 1.2, color: this._paint, size: 0.008, life: 1.4, jitter: 0.2 });
     }
+    this._sparkLight();
+  }
+
+  // what is burning lights the road under it and the smoke around it, for as long as it burns
+  _sparkLight() {
+    const L = this._glow, on = L > 0.03, g = this.game;
+    // the road is dark and rough: it gives back a small, warm share of that light
+    if (on) { _c.copy(this._glowCol); _c.g *= 0.72; _c.b *= 0.42; this.bits.setGlow(0, this._glowPos, 0.9 + 0.35 * L, _c, Math.min(1.2, L) * (this.night ? 0.16 : 0.09)); }
+    _v2.copy(this._glowPos); _v2.y += 0.5;
+    const c = on ? _c.copy(this._glowCol).multiplyScalar(L * (this.night ? 0.45 : 0.35)) : null;
+    for (const p of [g.smoke, this.plume]) p && p.setLight(5, on ? _v2 : null, c, on ? 3.2 : 0);
   }
 
   // a cone that has just been punted: orange plastic and a puff off the ground

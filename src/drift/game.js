@@ -19,7 +19,7 @@ import { Reflections } from './reflect.js';
 
 const H = 1 / 240;                                  // physics step
 const KEY = 'driftworld.save.v1';
-const DEFAULT_SETTINGS = { quality: 'auto', transmission: 'auto', steerAssist: 0.65, camera: 'chase', units: 'kmh', master: 0.8, engine: 0.8, tires: 0.8, sfx: 0.9, gyroSens: 1, shake: 1, smoke: 'high' };
+const DEFAULT_SETTINGS = { quality: 'auto', transmission: 'auto', steerAssist: 0, camera: 'chase', units: 'kmh', master: 0.8, engine: 0.8, tires: 0.8, sfx: 0.9, gyroSens: 1, shake: 1, smoke: 'high' };
 const TIPS = [
   'Flick the car in, then hold the slide on the throttle — steering sets the angle, throttle holds it.',
   'Tap the handbrake to start a drift or to tighten the line mid-corner.',
@@ -33,9 +33,10 @@ const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 const noop = () => {};
 const stubHud = new Proxy({}, { get: () => noop });
 
+// steering assist is off by default; older saves are reset to off once (assistV2)
 function loadSave() {
   const d = { car: null, paint: null, map: 'lot', bests: {}, settings: { ...DEFAULT_SETTINGS } };
-  try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s) return { ...d, ...s, settings: { ...d.settings, ...(s.settings || {}) } }; } catch (e) { /* private mode */ }
+  try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s) { const st = { ...d.settings, ...(s.settings || {}) }; if (!s.assistV2) { st.steerAssist = 0; s.assistV2 = 1; } return { ...d, ...s, settings: st }; } } catch (e) { /* private mode */ }
   return d;
 }
 
@@ -75,7 +76,7 @@ export class Game {
       opt(() => import('./audio.js')), opt(() => import('./ui/hud.js')), opt(() => import('./ui/menus.js')), opt(() => import('./ui/touch.js')),
     ]);
     this.mCar = mCar;
-    if (mAudio) { this.audio = new mAudio.DriftAudio(); if (this.muted) this.audio.setMuted(true); }
+    if (mAudio) { this.audioCredits = (mAudio.AUDIO_CREDITS || []).map(String); this.audio = new mAudio.DriftAudio(); if (this.muted) this.audio.setMuted(true); }
     if (mHud) this.hud = new mHud.DriftHUD(ui);
     if (mTouch) this.touch = new mTouch.TouchDrive(ui, this.input);
     if (mMenus) this.menus = new mMenus.Menus(ui, this);
@@ -112,7 +113,7 @@ export class Game {
   carOf(id) { return this.carList.find((c) => c.id === id) || this.carList[0]; }
   cars() { return this.carList.map((c) => ({ id: c.id, name: c.name, class: c.class, resembles: '', blurb: c.blurb || '', drivetrain: c._spec.drivetrain, stats: c._rate.stats, real: c._rate.real, paints: c.paints || [], paintInfo: c.paintInfo || [] })); }
   maps() { return MAP_ORDER.map((id) => { const m = MAPS[id], st = m.track.stats; let L = 0; for (const s of m.track.segs) L += s.len || 0; return { id, name: m.name, sub: m.sub, difficulty: m.difficulty, like: m.like || null, loop: !!m.track.loop, laps: 0, lengthKm: st ? +(+st.km).toFixed(2) : +(L / 1000).toFixed(2), corners: st ? st.corners : m.track.segs.filter((s) => Math.abs(s.turn) > 30).length, best: this.save.bests[id] || null, targets: m.targets }; }); }
-  credits() { return this.carList.filter((c) => c.credit).map((c) => `${c.name}: ${c.credit}`); }
+  credits() { return this.carList.filter((c) => c.credit).map((c) => `${c.name}: ${c.credit}`).concat(this.audioCredits || []); }
   saveSoon() { clearTimeout(this._st); this._st = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(this.save)); } catch (e) { /* ignore */ } }, 500); }
   applySettings() {
     const s = this.settings;
@@ -373,7 +374,7 @@ export class Game {
     if (this.smoke && this.model.taillights && MAPS[this.mapId].night) { const tl = this.model.taillights; for (let i = 0; i < 2 && i < tl.length; i++) { _v.copy(tl[i]); this.model.root.localToWorld(_v); this.smoke.setLight(i, _v, (this._tlc || (this._tlc = new THREE.Color())).setRGB(1, 0.1, 0.05).multiplyScalar(0.1 + v.brake * 0.45), 3.6); } }
     this.audio.update && this.audio.update(dt, { rpm: v.rpm, throttle: v.throttle, load, speed: v.speed, slip: this._slipN || (this._slipN = [0, 0, 0, 0]), surface: v.surf[2] === 'road' || v.surf[2] === 'kerb' ? 'road' : v.surf[2] === 'sand' ? 'sand' : 'grass', limiter: v.limiter, boost: v.S.turbo ? v.boost : 0, inside: this.cam.mode === 'hood', surfaces: v.surf, wet: (MAPS[this.mapId].road || {}).wet || 0, handbrake: v.handbrake, clutch: !!inp.clutch, water: road.track && road.track.val('river', v.hintS) > 0.5 ? clamp(1 - Math.abs((v.t || 0) - road.track.val('riverT', v.hintS)) / 60, 0, 1) : 0 });
     for (let i = 0; i < 4; i++) this._slipN[i] = clamp((v.slipV[i] - 1.5) / 10, 0, 1);
-    this.remote.hud(dt, { spd: Math.round(v.speed * 3.6), gear: v.gear, rpm01: +rpm01.toFixed(2), score: sc.score + Math.round(sc.chain), mult: sc.mult, slip: +Math.max(this._slipN[2], this._slipN[3]).toFixed(2), ang: Math.round(sc.angle || 0), drift: sc.drifting ? 1 : 0, grade: sc.grade || '', man: this.settings.transmission === 'manual' ? 1 : 0, lim: v.limiter ? 1 : 0, unit: this.settings.units === 'mph' ? 'mph' : 'kmh' });
+    this.remote.hud(dt, { spd: Math.round(v.speed * 3.6), gear: v.gear, rpm01: +rpm01.toFixed(2), score: sc.score + Math.round(sc.chain), mult: sc.mult, slip: +Math.max(this._slipN[2], this._slipN[3]).toFixed(2), ang: Math.round(sc.angle || 0), drift: sc.drifting ? 1 : 0, grade: sc.grade || '', man: this.settings.transmission === 'manual' ? 1 : 0, lim: v.limiter ? 1 : 0, red: v.S.redline, unit: this.settings.units === 'mph' ? 'mph' : 'kmh' });
   }
 
   // put the 3D model where the physics says

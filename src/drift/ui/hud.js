@@ -6,7 +6,7 @@
 import './style.css';
 import { h, clamp, num, ICON } from './pedals.js';
 import { Coach } from './coach.js';
-import { store } from './store.js';
+import { createDash } from './dash.js';
 
 export const fmtTime = (t) => {
   if (t === null || t === undefined || !isFinite(t)) return '-:--.--';
@@ -17,27 +17,12 @@ export const fmtTime = (t) => {
   return `${m}:${s < 10 ? '0' : ''}${s}.${c < 10 ? '0' : ''}${c}`;
 };
 
-// ---- tachometer geometry (viewBox 200×200, angles in clock degrees: 0 = 12 o'clock, clockwise positive)
-const T_CX = 100, T_CY = 100, T_R = 84, T_A0 = -135, T_SWEEP = 270;
-const T_LEN = T_R * T_SWEEP * Math.PI / 180;
+// angles in clock degrees: 0 = 12 o'clock, clockwise positive
 const pol = (cx, cy, r, deg) => { const a = deg * Math.PI / 180; return [cx + r * Math.sin(a), cy - r * Math.cos(a)]; };
 const arc = (cx, cy, r, a0, a1) => {
   const [x0, y0] = pol(cx, cy, r, a0), [x1, y1] = pol(cx, cy, r, a1);
   return `M${x0.toFixed(2)} ${y0.toFixed(2)}A${r} ${r} 0 ${Math.abs(a1 - a0) > 180 ? 1 : 0} ${a1 > a0 ? 1 : 0} ${x1.toFixed(2)} ${y1.toFixed(2)}`;
 };
-function tachFace(redline, dialMax) {
-  const f = (rpm) => T_A0 + T_SWEEP * rpm / dialMax;
-  let s = `<path class="t-track" d="${arc(T_CX, T_CY, T_R, T_A0, T_A0 + T_SWEEP)}"/>`;
-  s += `<path class="t-red" d="${arc(T_CX, T_CY, T_R, f(redline), T_A0 + T_SWEEP)}"/>`;
-  for (let rpm = 0; rpm <= dialMax; rpm += 500) {
-    const major = rpm % 1000 === 0, a = f(rpm), hot = rpm >= redline;
-    const [x0, y0] = pol(T_CX, T_CY, major ? 69 : 74, a), [x1, y1] = pol(T_CX, T_CY, 79, a);
-    s += `<path class="t-tick${major ? ' maj' : ''}${hot ? ' hot' : ''}" d="M${x0.toFixed(1)} ${y0.toFixed(1)}L${x1.toFixed(1)} ${y1.toFixed(1)}"/>`;
-    if (major) { const [tx, ty] = pol(T_CX, T_CY, 58, a); s += `<text class="t-num${hot ? ' hot' : ''}" x="${tx.toFixed(1)}" y="${(ty + 4.5).toFixed(1)}">${rpm / 1000}</text>`; }
-  }
-  return s;
-}
-
 // ---- slip-angle arc (viewBox 320×70): ±90° of body slip drawn over ±38° of a shallow arc
 const G_CX = 160, G_CY = 236, G_R = 220, G_HALF = 38, G_MAX = 90;
 const G_LEN = G_R * (2 * G_HALF) * Math.PI / 180;
@@ -55,13 +40,6 @@ function angleFace() {
 
 const GRADES = { '': 0, GOOD: 1, GREAT: 2, INSANE: 3 };
 const POP_LIFE = { bank: 1.7, link: 1.3, clip: 1.4, wall: 1.3, speed: 1.3, fail: 1.7, info: 1.6 };
-// always-visible control legend for the first runs (settings.hudHints: 'auto' = first runs | 'on' | 'off'); rows light up as you use them
-const LEGEND = {
-  keys: [['gas', 'W|↑', 'GAS'], ['brake', 'S|↓', 'BRAKE'], ['steer', 'A|D', 'STEER'], ['hb', 'SPACE', 'HANDBRAKE'], ['', 'SHIFT', 'CLUTCH KICK'], ['', 'R', 'RESET'], ['', 'C', 'CAMERA']],
-  gamepad: [['gas', 'RT', 'GAS'], ['brake', 'LT', 'BRAKE'], ['steer', 'L-STICK', 'STEER'], ['hb', 'A', 'HANDBRAKE'], ['', 'LB', 'CLUTCH KICK'], ['', 'BACK', 'RESET'], ['', 'Y', 'CAMERA']],
-};
-const LEGEND_RUNS = 6;
-const DEV_URL = typeof location !== 'undefined' && /[?&]dev\b/.test(location.search) && !/[?&]coach\b/.test(location.search);
 const MULT_HEAT = (m) => (m >= 7 ? 3 : m >= 4 ? 2 : m >= 2 ? 1 : 0);
 const C_ARROW = '<svg class="c-turn" viewBox="0 0 32 32"><path d="M9 29V16a8 8 0 0 1 8-8h8M20 2l6 6-6 6"/></svg><svg class="c-hair" viewBox="0 0 32 32"><path d="M8 29V13a7.5 7.5 0 0 1 15 0v10M17 18l6 7 6-7"/></svg>';
 const MAX_POPS = 3;
@@ -94,28 +72,14 @@ export class DriftHUD {
         <div class="dh-chain off"><div class="dh-crow"><b class="dh-cv">0</b><span class="dh-mult">×1</span></div><div class="dh-ctime"><i></i></div></div>
       </div>
       <div class="dh-pops"></div>
-      <div class="dh-keys off"></div>
       <div class="dh-corner off">${C_ARROW}<div><b></b><span></span></div></div>
       <div class="dh-map off"><svg viewBox="0 0 100 100" aria-hidden="true"><path class="m-track"/><path class="m-done" pathLength="1"/><circle class="m-fin" r="3.2"/></svg><i class="m-car"></i></div>
       <div class="dh-warn off"><span></span></div>
       <div class="dh-count off"><b></b></div>
       <div class="dh-banner off"><b></b><span></span></div>
-      <div class="dh-toast off"><b></b><span></span></div>
-      <div class="dh-inputs">
-        <div class="dh-bars">
-          <div class="dh-bar thr"><div><i></i></div><span>THR</span></div>
-          <div class="dh-bar brk"><div><i></i></div><span>BRK</span></div>
-          <div class="dh-bar hbk"><div><i></i></div><span>E-BRK</span></div>
-        </div>
-        <div class="dh-steer"><i class="mid"></i><i class="dot"></i></div>
-      </div>
-      <div class="dh-tach">
-        <svg viewBox="0 0 200 200" aria-hidden="true"><circle class="t-bg" cx="100" cy="100" r="97"/><g class="t-face"></g><path class="t-sweep" d="${arc(T_CX, T_CY, T_R, T_A0, T_A0 + T_SWEEP)}"/><g class="t-needle"><path d="M97.6 60L100 6l2.4 54z"/></g></svg>
-        <div class="dh-leds">${'<i></i>'.repeat(5)}</div>
-        <div class="dh-gear">N</div>
-        <div class="dh-rpmk">RPM ×1000</div>
-        <div class="dh-speed"><b>0</b><span>KM/H</span></div>
-      </div>`;
+      <div class="dh-toast off"><b></b><span></span></div>`;
+    // bottom right: the instrument cluster (shared with the phone controller, see dash.js)
+    this.dash = createDash(el, { cls: 'dh-dash' });
     const q = (s) => el.querySelector(s);
     this.n = {
       time: q('.dh-time'), tl: q('.dh-tl'), rfill: q('.dh-rfill'), rmark: q('.dh-rmark'), rp: q('.dh-rp'),
@@ -125,10 +89,7 @@ export class DriftHUD {
       chain: q('.dh-chain'), cv: q('.dh-cv'), mult: q('.dh-mult'), ctime: q('.dh-ctime'), ctimeI: q('.dh-ctime i'),
       pops: q('.dh-pops'), warn: q('.dh-warn'), warnT: q('.dh-warn span'), count: q('.dh-count'), countT: q('.dh-count b'),
       banner: q('.dh-banner'), bannerT: q('.dh-banner b'), bannerS: q('.dh-banner span'), toast: q('.dh-toast'), toastT: q('.dh-toast b'), toastS: q('.dh-toast span'),
-      thr: q('.dh-bar.thr i'), brk: q('.dh-bar.brk i'), hbk: q('.dh-bar.hbk i'), hbkBar: q('.dh-bar.hbk'), dot: q('.dh-steer .dot'),
-      tach: q('.dh-tach'), face: q('.t-face'), sweep: q('.t-sweep'), needle: q('.t-needle'), leds: q('.dh-leds'), gear: q('.dh-gear'),
-      spd: q('.dh-speed b'), unit: q('.dh-speed span'),
-      keys: q('.dh-keys'), rs: q('.dh-rs'), re: q('.dh-re'), lapsc: q('.dh-lapsc'), lapscV: q('.dh-lapsc b'),
+      rs: q('.dh-rs'), re: q('.dh-re'), lapsc: q('.dh-lapsc'), lapscV: q('.dh-lapsc b'),
       map: q('.dh-map'), mtrack: q('.m-track'), mdone: q('.m-done'), mfin: q('.m-fin'), mcar: q('.m-car'), corner: q('.dh-corner'), cornerT: q('.dh-corner b'), cornerD: q('.dh-corner span'),
     };
     this.game = null; this.popQ = []; this.compact = false;
@@ -139,7 +100,6 @@ export class DriftHUD {
     this.vScore = 0; this.vChain = 0;
     this.until = { count: 0, banner: 0, toast: 0 };
     this._sweep = setInterval(() => this.expire(performance.now()), 500);   // safety net only (see header)
-    this.setRedline(8000);
     this.reset();
   }
 
@@ -151,28 +111,20 @@ export class DriftHUD {
     this.c = {}; this.vScore = 0; this.vChain = 0; this.warnText = null;
     for (const p of this.popList) p.el.remove();
     this.popList.length = 0; if (this.popQ) this.popQ.length = 0;
-    this.runs = DEV_URL ? 99 : store.bump('runs');
     if (this.coach) this.coach.reset();
+    if (this.dash) this.dash.reset();
     const n = this.n;
     n.count.classList.add('off'); n.banner.classList.add('off'); n.toast.classList.add('off'); n.warn.classList.add('off');
     this.until.count = this.until.banner = this.until.toast = 0;
   }
 
-  /** tach numerals: redline in rpm. Optional — the game may pass d.redline in update(); default 8000. */
-  setRedline(rpm) {
-    rpm = clamp(Math.round(Number(rpm) || 8000), 3000, 13000);
-    if (rpm === this.redline) return;
-    this.redline = rpm;
-    this.dialMax = (Math.floor(rpm / 1000) + 1) * 1000;
-    this.n.face.innerHTML = tachFace(rpm, this.dialMax);
-    this.c.rf = -1;
-  }
+  /** tach numerals: redline in rpm (the game passes d.redline in update(); default 8000) */
+  setRedline(rpm) { this.dash.setRedline(rpm); }
 
   update(d, dt = 1 / 60) {
     if (!d) return;
     const n = this.n, c = this.c;
     dt = dt > 0 ? dt : 0;
-    if (d.redline && d.redline !== c.redlineIn) { c.redlineIn = d.redline; this.setRedline(d.redline); }
     const touch = !!d.touch;
     if (touch !== c.touch) { c.touch = touch; this.el.classList.toggle('touch', touch); }
     const lefty = touch && !!(this.game && this.game.settings && this.game.settings.touchLayout === 'left');
@@ -180,31 +132,18 @@ export class DriftHUD {
     const compact = touch || this.mqSmall.matches;      // small screens: one popup at a time, right under the chain, never over the car
     if (compact !== c.compact) { c.compact = compact; this.compact = compact; this.el.classList.toggle('compact', compact); }
 
-    // ---- speed / gear / tach
-    const spd = Math.max(0, Math.round(d.speed || 0));
-    if (spd !== c.spd) { c.spd = spd; n.spd.textContent = spd; }
-    const unit = d.unit || 'KM/H';
-    if (unit !== c.unit) { c.unit = unit; n.unit.textContent = unit; }
-    const gear = String(d.gear ?? 'N');
-    if (gear !== c.gear) { c.gear = gear; n.gear.textContent = gear; n.gear.classList.remove('kick'); void n.gear.offsetWidth; n.gear.classList.add('kick'); }
-    const rpm01 = clamp(d.rpm01 || 0, 0, 1.04);
-    const rf = Math.round(clamp(rpm01 * this.redline / this.dialMax, 0, 1) * 540) / 540;
-    if (rf !== c.rf) {
-      c.rf = rf;
-      n.needle.style.transform = `rotate(${(T_A0 + T_SWEEP * rf).toFixed(1)}deg)`;
-      n.sweep.style.strokeDasharray = `${(T_LEN * rf).toFixed(1)} ${T_LEN + 4}`;
+    // ---- instrument cluster: rpm sweep, shift lights, gear, speed, pedals, handbrake lamp, angle bar, boost / slip.
+    //      Boost (turbo cars) and rear tire slip are read from the game object when it is attached (veh.boost, _slipN).
+    const D = this._dash || (this._dash = {}), gm = this.game;
+    D.redline = d.redline; D.rpm01 = d.rpm01; D.limiter = d.limiter; D.gear = d.gear; D.speed = d.speed; D.unit = d.unit;
+    D.angle = d.angle; D.drifting = d.drifting; D.grade = d.grade; D.throttle = d.throttle; D.brake = d.brake; D.handbrake = d.handbrake;
+    D.boost = d.boost; D.slip = d.slip;
+    if (gm && gm.veh) {
+      const v = gm.veh, sn = gm._slipN;
+      if (D.boost === undefined && v.S && v.S.turbo && typeof v.boost === 'number') D.boost = v.boost;
+      if (D.slip === undefined && sn) D.slip = Math.max(sn[2] || 0, sn[3] || 0);
     }
-    const lim = !!d.limiter, led = rpm01 < 0.8 ? 0 : Math.min(5, 1 + Math.floor((rpm01 - 0.8) / 0.04));
-    const ledKey = lim || rpm01 >= 0.97 ? 9 : led;
-    if (ledKey !== c.led) { c.led = ledKey; n.leds.className = 'dh-leds l' + ledKey; n.tach.classList.toggle('hot', ledKey === 9); }
-
-    // ---- inputs
-    const thr = Math.round(clamp(d.throttle || 0, 0, 1) * 50), brk = Math.round(clamp(d.brake || 0, 0, 1) * 50), hbk = Math.round(clamp(Number(d.handbrake) || 0, 0, 1) * 50);
-    if (thr !== c.thr) { c.thr = thr; n.thr.style.transform = `scaleY(${thr / 50})`; }
-    if (brk !== c.brk) { c.brk = brk; n.brk.style.transform = `scaleY(${brk / 50})`; }
-    if (hbk !== c.hbk) { c.hbk = hbk; n.hbk.style.transform = `scaleY(${hbk / 50})`; n.hbkBar.classList.toggle('on', hbk > 25); }
-    const st = Math.round(clamp(d.steer || 0, -1, 1) * 50);
-    if (st !== c.st) { c.st = st; n.dot.style.transform = `translate3d(${st}%,0,0)`; }
+    this.dash.update(D);
 
     // ---- drift block
     const chainTarget = Math.max(0, Math.round(d.chain || 0));
@@ -294,23 +233,6 @@ export class DriftHUD {
     }
     const lsc = lap > 0 && d.lapScore !== undefined && d.lapScore !== null ? Math.round(d.lapScore) : -1;
     if (lsc !== c.lsc) { c.lsc = lsc; n.lapsc.classList.toggle('off', lsc < 0); if (lsc >= 0) n.lapscV.textContent = num(lsc); }
-
-    // ---- control legend
-    const g = this.game, mode = g && g.input && g.input.mode, pref = (g && g.settings && g.settings.hudHints) || 'auto';
-    const lkey = LEGEND[mode] && !touch && (pref === 'on' || (pref === 'auto' && this.runs <= LEGEND_RUNS)) ? mode : '';
-    if (lkey !== c.lkey) {
-      c.lkey = lkey; c.lg = c.lb = c.ls = c.lh = undefined;
-      n.keys.classList.toggle('off', !lkey);
-      if (lkey) n.keys.innerHTML = LEGEND[lkey].map(([id, k, l]) => `<div data-k="${id}"><span>${k.split('|').map((x) => `<kbd>${x}</kbd>`).join('')}</span><b>${l}</b></div>`).join('');
-      this.lgRows = lkey ? { gas: n.keys.querySelector('[data-k="gas"]'), brake: n.keys.querySelector('[data-k="brake"]'), steer: n.keys.querySelector('[data-k="steer"]'), hb: n.keys.querySelector('[data-k="hb"]') } : null;
-    }
-    if (lkey && this.lgRows) {
-      const R = this.lgRows, lg = thr > 3, lb = brk > 3, ls = Math.abs(st) > 6, lh = hbk > 25;
-      if (lg !== c.lg) { c.lg = lg; R.gas.classList.toggle('on', lg); }
-      if (lb !== c.lb) { c.lb = lb; R.brake.classList.toggle('on', lb); }
-      if (ls !== c.ls) { c.ls = ls; R.steer.classList.toggle('on', ls); }
-      if (lh !== c.lh) { c.lh = lh; R.hb.classList.toggle('on', lh); }
-    }
 
     // ---- warnings (explicit setWarning wins, then WRONG WAY, then OFF ROAD)
     const w = this.warnText || (d.wrongWay ? 'WRONG WAY' : d.offRoad ? 'OFF ROAD' : '');

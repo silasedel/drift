@@ -487,8 +487,9 @@ export class TireSmoke {
       rate: N * 0.07,           // particles / s per emitter at amount 1 (two wheels at full life ≈ 85 % of the pool)
       lifeMin: 4, lifeMax: 9,   // s
       sizeStart: low ? 0.5 : 0.36, sizeEndMin: low ? 4.2 : 3.0, sizeEndMax: low ? 7.5 : 6.0,   // m
-      opacity: low ? 0.66 : 0.56,
-      thinning: 0.82,           // opacity ∝ (wake size / size)^thinning as a puff expands
+      opacity: low ? 0.27 : 0.22,   // per-puff opacity at birth (wave 3: well under half of before; the plume is a haze you see the road through)
+      maxAlpha: 0.6,            // no single puff is ever more opaque than this
+      thinning: 0.95,           // opacity ∝ (wake size / size)^thinning as a puff expands
       inherit: 0.5,             // fraction of emitter velocity the smoke starts with
       spread: 0.9,              // m/s random ejection speed (+ a share of emitter speed)
       dragLin: 1.4, dragQuad: 0.85,
@@ -497,11 +498,11 @@ export class TireSmoke {
       wakeTurbulence: 1.0,      // scale of the extra churn fresh smoke gets from the car's wake
       wakeSize: 1.9,            // m the wake can add to a fresh puff (reached at ~40 m/s)
       wake: 1.0,                // strength / length of the car's wake flow (needs setBody each frame; 0 = no wake, body still blocks)
-      shadow: 1.0,              // plume self-shadow strength
+      shadow: 1.7,              // plume self-shadow strength (per unit of opacity: thinner smoke keeps its lit / shaded form)
       groundShadow: 0.85,       // darkness of the plume's shadow on the road (0 = off)
       brightness: 1.0,          // overall gain on the lit smoke (exposure trim)
-      veil: 0.15,               // most the near-camera veil may hide
-      cameraClear: 5.0,         // m: smoke nearer the lens than this thins out (to 30 %), so a chase camera keeps the car in view (0 = no veil: smoke around the lens just fades)
+      veil: 0.06,               // most the near-camera veil may hide
+      cameraClear: 9.0,         // m: smoke nearer the lens than this thins out (to 15 %), so a chase camera keeps the car in view (0 = no veil: smoke around the lens just fades)
       erosion: 0.58,            // how far the shared noise eats into each puff (wispier ↔ fuller)
       scatter: 3.0,             // forward-scatter rim when looking toward the sun
       fillBudget: opts.fillBudget ?? (low ? 9 : 20),   // max overdraw (screens) before near, huge puffs are thinned
@@ -762,7 +763,7 @@ export class TireSmoke {
       const sw = s0 + Math.min(P.wakeSize, speed * 0.045) * (0.75 + 0.5 * rnd());
       this.sw[i] = sw; this.fin[i] = fadeIn;
       this.s1[i] = Math.max(sw * 1.8, (P.sizeEndMin + (P.sizeEndMax - P.sizeEndMin) * rnd()) * (0.75 + 0.25 * amount) * oSize);
-      this.a0[i] = Math.min(0.92, aBase * (0.8 + 0.4 * rnd())); this.alpha[i] = 0;
+      this.a0[i] = Math.min(P.maxAlpha, aBase * (0.8 + 0.4 * rnd())); this.alpha[i] = 0;
       this.rot[i] = rnd() * TAU; this.rotV[i] = (rnd() - 0.5) * 2.4;
       this.heat[i] = hot * (0.9 + 0.2 * rnd()); this.turb[i] = wake * (0.9 + 0.2 * rnd());
       this.jx[i] = 0; this.jy[i] = 0; this.jz[i] = 0;
@@ -819,10 +820,11 @@ export class TireSmoke {
     const free = this._free; let freeN = this._freeN;
     // the car as an obstacle and a source of flow (setBody)
     const B = this.body, bOn = !!(B && B.on);
-    let bX = 0, bY = 0, bZ = 0, bSh = 0, bCh = 1, bVx = 0, bVz = 0, bU = 0, bDx = 0, bDz = 0, bR = 1, bR3 = 1, bW = 1, bLen = 5, bHL = 2, bHW = 0.9, bClr = 0.2, bTop = 1.3, bC0 = 0, bRange2 = 0, bWake = 0;
+    let bX = 0, bY = 0, bZ = 0, bSh = 0, bCh = 1, bVx = 0, bVz = 0, bU = 0, bDx = 0, bDz = 0, bR = 1, bR3 = 1, bW = 1, bLen = 5, bHL = 2, bHW = 0.9, bClr = 0.2, bTop = 1.3, bC0 = 0, bRange2 = 0, bWake = 0, bIA = 1, bIB = 1, bIC = 1, bMidY = 0.7;
     if (bOn) {
       bX = B.x; bY = B.y; bZ = B.z; bSh = Math.sin(B.h); bCh = Math.cos(B.h); bVx = B.vx; bVz = B.vz; bU = Math.hypot(bVx, bVz);
       bHL = B.length * 0.5; bHW = B.width * 0.5; bClr = B.clearance; bTop = B.height; bC0 = B.c0 || 0;
+      bIA = 1 / (bHL * 0.96); bIB = 1 / (bHW * 0.98); bIC = 1 / (0.56 * (bTop - bClr)); bMidY = bClr + 0.5 * (bTop - bClr);
       if (bU > 0.5) {
         bDx = -bVx / bU; bDz = -bVz / bU;                       // downstream
         // what the air sees: the car's side when it is sliding, its nose when it is not
@@ -884,17 +886,22 @@ export class TireSmoke {
               }
             }
           }
-          // the body itself (box in the car's frame, open underneath up to the ground clearance)
-          const lf = ox * bSh + oz * bCh - bC0, lr = oz * bSh - ox * bCh, mrg = 0.06;
-          const pf = bHL + mrg - (lf < 0 ? -lf : lf), ps = bHW + mrg - (lr < 0 ? -lr : lr), pb = oy - bClr, pt = bTop + mrg - oy;
-          if (pf > 0 && ps > 0 && pb > 0 && pt > 0) {
-            // out through the nearest face; under the floor it is squeezed down and out, never up through the cabin
-            let m = ps, nx = lr < 0 ? bCh : -bCh, ny = 0, nz = lr < 0 ? -bSh : bSh;
-            if (pf < m) { m = pf; const sg = lf < 0 ? -1 : 1; nx = bSh * sg; ny = 0; nz = bCh * sg; }
-            if (pt < m && oy > bClr + 0.45) { m = pt; nx = 0; ny = 1; nz = 0; }
-            if (pb < m && pb < 0.3) { m = pb; nx = 0; ny = -1; nz = 0; }
-            const mv = m < 5 * dt ? m : 5 * dt;
-            pushX = nx * mv; pushY = ny * mv; pushZ = nz * mv; grab = 1;
+          // the body: a rounded volume in the car's frame that small, fresh puffs are eased out of (sideways or up,
+          // never down, never snapped). Big, old puffs are left alone: the scene's depth already hides whatever is
+          // inside the bodywork, and a hard keep-out box showed as a car-shaped hole with a rim on the ground when
+          // the car sat in, or crept through, its own cloud.
+          const szB = size[i], kS = szB < 0.5 ? 1 : szB > 1.3 ? 0 : (1.3 - szB) * 1.25;
+          if (kS > 0 && oy > bClr) {
+            const lf = ox * bSh + oz * bCh - bC0, lr = oz * bSh - ox * bCh;
+            const ef = lf * bIA, er = lr * bIB, ey = (oy - bMidY) * bIC, e2 = ef * ef + er * er + ey * ey;
+            if (e2 < 1) {
+              let gf = ef * bIA, gr = er * bIB, gy = ey * bIC; if (gy < 0) gy = 0;
+              const gl = Math.sqrt(gf * gf + gr * gr + gy * gy);
+              if (gl > 1e-4) {
+                const pen = (1 - Math.sqrt(e2)) * bHW, mv = (pen < 2.5 * dt ? pen : 2.5 * dt) * kS / gl;
+                pushX = (gf * bSh - gr * bCh) * mv; pushY = gy * mv; pushZ = (gf * bCh + gr * bSh) * mv; grab = kS;
+              }
+            }
           }
         }
       }
@@ -905,7 +912,7 @@ export class TireSmoke {
       const ht = heat[i];
       const nvx0 = ux + rx * f, nvy0 = uy + ry * f + buoy * ht, nvz0 = uz + rz * f;
       let nvx = nvx0, nvy = nvy0, nvz = nvz0;
-      if (grab) { const gk = dt * 9 > 1 ? 1 : dt * 9; nvx += (bVx - nvx) * gk; nvz += (bVz - nvz) * gk; if (nvy < 0) nvy *= 1 - gk; x += pushX; y += pushY; z += pushZ; }
+      if (grab > 0) { const gk = (dt * 4 > 1 ? 1 : dt * 4) * grab; nvx += (bVx - nvx) * gk; nvz += (bVz - nvz) * gk; x += pushX; y += pushY; z += pushZ; }
       vx[i] = nvx; vy[i] = nvy; vz[i] = nvz;
       heat[i] = heatFloor + (ht - heatFloor) * heatK;
       turb[i] = (e > eWake ? e : eWake) * turbK;
@@ -1095,7 +1102,7 @@ export class TireSmoke {
     for (let j = 0; j < n; j++) {
       const jj = sorted ? order[j] : j, i = idx[jj];
       let al = alpha[i] * near[jj];
-      if (clearK > 0) { const cd = (depth[jj] - 0.8) * clearK; if (cd < 1) al *= cd < 0 ? 0.3 : 0.3 + 0.7 * cd * cd * (3 - 2 * cd); }
+      if (clearK > 0) { const cd = (depth[jj] - 0.8) * clearK; if (cd < 1) al *= cd < 0 ? 0.15 : 0.15 + 0.85 * cd * cd * (3 - 2 * cd); }
       const cs = (cov[jj] - 0.02) * 5, soft = cs < 0 ? 0 : cs > 1 ? 1 : cs;     // 0..1: how huge this puff is on screen
       if (keep < 0.995) {
         // too much fill: drop a stable random share of the puffs that are huge on screen. The survivors are only

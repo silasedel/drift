@@ -1,7 +1,6 @@
 {
   "version": "0.0.1",
   "configurations": [
-    { "name": "driftline-dev", "runtimeExecutable": "npx", "runtimeArgs": ["vite", "--port", "5173", "--host"], "port": 5173 },
-    { "name": "driftline-preview", "runtimeExecutable": "npx", "runtimeArgs": ["vite", "preview", "--port", "4173", "--outDir", "/private/tmp/claude-501/-Users-silasedel-Library-Application-Support-Claude-scratch-workspaces-a2432c3f-704a-48a2-8201-54e53d82f100-f0a1068f-9464-4c58-b7e3-43eb8e799611-scratch-2026-12-01-8f04da/1ef082b9-bdab-4045-ac87-7d1af7d6f60a/scratchpad/dist"], "port": 4173 }
+    { "name": "driftline-dev", "runtimeExecutable": "/bin/sh", "runtimeArgs": ["-c", "cd \"/Users/silasedel/Downloads/Apps_Games/Drift World\" && exec npx vite --port 5173 --host"], "port": 5173 }
   ]
 }

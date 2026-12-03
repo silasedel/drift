@@ -57,13 +57,13 @@ function natInject(sh, fx, mat) {
         diffuseColor.a = min(1.0, diffuseColor.a * (1.0 + ${f1(fx.solid ?? 0.32)} * natLod)); }
       #endif`;
   const xfade = fade && !fx.shrink;                                  // shrink: instances scale to nothing instead (no stipple at all)
-  if (xfade) fs = fs.replace('#include <common>', '#include <common>\nvarying float vNatFade;');
+  if (xfade) fs = fs.replace('#include <common>', '#include <common>\nvarying float vNatFade; uniform float uNatTime;');
   fs = fs.replace('#include <alphatest_fragment>', solid + (xfade ? `
       #ifdef ALPHA_TO_COVERAGE
         #include <alphatest_fragment>
         diffuseColor.a *= vNatFade;
       #else
-        if (vNatFade < 0.996 && vNatFade < fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard;
+        if (vNatFade < 0.996 && vNatFade < fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * mod(floor(uNatTime * 60.0), 64.0), vec2(0.06711056, 0.00583715))))) discard;   // pattern moves every frame: temporal AA averages it into a real blend
         #include <alphatest_fragment>
       #endif` : '\n      #include <alphatest_fragment>'));
   if (fx.snow) fs = fs.replace('#include <lights_physical_fragment>', `{ vec3 natWN = inverseTransformDirection(normal, viewMatrix);

@@ -109,9 +109,9 @@ export function makePedal(parent, { kind = 'gas', label = '', onChange, rotated,
   return P;
 }
 
-/** Hold-to-pull handbrake lever. opts: { onChange(bool), artFile } */
+/** Hold-to-pull handbrake lever. The whole box (.hb-zone) is the touch target: size it generously in CSS. opts: { onChange(bool), artFile } */
 export function makeHandbrake(parent, { onChange, artFile } = {}) {
-  const el = h('div', 'hb', parent, `<div class="hb-base"></div><div class="hb-lever"><i class="hb-grip"></i><i class="hb-btn"></i></div><b class="hb-lab"><span>HANDBRAKE</span><small>HOLD</small></b>`);
+  const el = h('div', 'hb', parent, `<i class="hb-zone"></i><div class="hb-base"></div><div class="hb-lever"><i class="hb-grip"></i><i class="hb-btn"></i></div><b class="hb-lab"><span>HANDBRAKE</span><small>HOLD</small></b>`);
   if (artFile) artImg(el, artFile, 'hb-art');
   const H = { el, on: false, id: null };
   const set = (b) => { if (b === H.on) return; H.on = b; el.classList.toggle('on', b); onChange && onChange(b); };

@@ -222,10 +222,11 @@ export class Road {
     // open roads: only between the start and the finish (the bends of road beyond either end are scenery, not corners)
     let i = Math.floor((this.loop ? tr.s0 : Math.max(tr.s0, this.sStart - 10)) / tr.ds);
     const end = Math.floor((this.loop ? tr.s1 : Math.min(tr.s1, this.sFinish + 20)) / tr.ds);
+    const kOn = 1 / (this.opts.cornerMaxR ?? 150);                       // gentlest bend that counts as a corner
     while (i < end) {
-      if (Math.abs(curv(i)) > 1 / 150) {
+      if (Math.abs(curv(i)) > kOn) {
         const sign = Math.sign(curv(i)); let j = i, best = i, bk = 0, turn = 0;
-        while (j < end && Math.sign(curv(j)) === sign && Math.abs(curv(j)) > 1 / 200) { if (Math.abs(curv(j)) > bk) { bk = Math.abs(curv(j)); best = j; } turn += Math.abs(curv(j)) * tr.ds; j++; }
+        while (j < end && Math.sign(curv(j)) === sign && Math.abs(curv(j)) > kOn * 0.75) { if (Math.abs(curv(j)) > bk) { bk = Math.abs(curv(j)); best = j; } turn += Math.abs(curv(j)) * tr.ds; j++; }
         // the apex of a long constant-radius corner is its middle, not the first sample that happens to be tightest
         let a = best, b = best; while (a > i && Math.abs(curv(a - 1)) > bk * 0.97) a--; while (b < j - 1 && Math.abs(curv(b + 1)) > bk * 0.97) b++;
         best = (a + b) >> 1;
@@ -244,7 +245,8 @@ export class Road {
     this.kerbW = [new Float32Array(n), new Float32Array(n)]; this.kerb = new Uint8Array(n);     // kerb: bit 1 = left, bit 2 = right
     this.hazard = [new Uint8Array(n), new Uint8Array(n)];                                         // painted barrier on the outside of hard corners
     if (this.opts.style === 'lot') return;
-    const wIn = Math.min(1.0, this.railOff - 0.12), wOut = Math.min(1.25, this.railOff - 0.12), on = this.opts.kerbs !== false && wIn >= 0.25;
+    const KW = this.opts.kerbWidth || [1.0, 1.25];                       // [td] inside / outside curb width (circuit: wide flat race curbs)
+    const wIn = Math.min(KW[0], this.railOff - 0.12), wOut = Math.min(KW[1], this.railOff - 0.12), on = this.opts.kerbs !== false && wIn >= 0.25;
     const mark = (sd, a, b, w) => { const A = this.kerbW[sd]; a = Math.max(2, a); b = Math.min(n - 3, b); for (let i = a; i <= b; i++) A[i] = Math.max(A[i], w * Math.min(1, (i - a + 1) / 3, (b - i + 1) / 3)); };
     for (const c of this.corners) {
       const inSd = c.dir === 'L' ? 0 : 1, outSd = 1 - inSd, kMin = 0.55 / c.radius;
@@ -459,7 +461,7 @@ export class Road {
     {
       const line = (s, t, hx, hz) => { const i = Math.round(s / ds); this.pt(i, t, 0.005, p); B.box(p.x, p.y, p.z, hx, 0.004, hz, tr.head[i], [0.74, 0.73, 0.7], -Math.atan(tr.grade(s)), -this.bank[i]); };
       const i = Math.round(this.sStart / ds), lane = Math.min(1.9, this.rw[i] * 0.4);
-      for (let k = 0; k < 6; k++) {
+      for (let k = 0; k < (this.opts.gridSlots ?? 6); k++) {
         const s = this.sStart + 2.5 - k * 8, t = k === 0 ? 0 : (k % 2 ? 1 : -1) * lane; if (s - 5 < this.iMin * ds + 3) break;
         line(s, t, 1.25, 0.06); line(s - 1.0, t - 1.25, 0.06, 1.0); line(s - 1.0, t + 1.25, 0.06, 1.0);
       }

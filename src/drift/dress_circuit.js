@@ -1,4 +1,6 @@
-// SKYREACH CIRCUIT: the furniture of a permanent race track. [nat]
+// SKYREACH CIRCUIT: the furniture of a permanent Grand Prix venue. [nat]
+// Everything is derived from the road (start line, the straight it sits on, the corner list, widths), so it follows the layout
+// whenever the track is redesigned: nothing here is placed at a hard-coded distance.
 // Pit building with garages, pit wall and apron, timing tower and scoring pylon, a roofed main grandstand and bleachers at the
 // hairpins and the Carousel, debris fencing on posts behind the tire walls, marshal posts, advertising hoardings and two
 // bridges carrying the user's banner art (public/drift/art/banner_1..6.jpg), gravel traps on the outside of the corners,
@@ -63,6 +65,8 @@ export async function dressCircuit(level, A, put, at, rng, ctx = {}) {
   const rw = (s) => tr.val('rw', s), wrap = (s) => s0 + ((((s - s0) % LAP) + LAP) % LAP), H = (x, z) => terrain.height(x, z);
   const P = (s, t) => { const p = at(wrap(s), t); p.y = H(p.x, p.z); return p; };
   const K = new Kit(), solids = level.solids;
+  // between the road edge and the barrier the ground is the road's own graded, banked shoulder, not the terrain underneath it
+  const RS = (s, t) => { const p = at(wrap(s), t), g = H(p.x, p.z); let y = g; try { const q = road.surface(p.x, p.z, wrap(s)); if (q && Number.isFinite(q.y)) y = Math.max(g, q.y); } catch (e) { /* terrain height */ } p.y = y; return p; };
 
   // ------------------------------------------------------------------ materials
   const std = (o) => new THREE.MeshStandardMaterial({ roughness: 0.7, metalness: 0, ...o });
@@ -75,6 +79,9 @@ export async function dressCircuit(level, A, put, at, rng, ctx = {}) {
   const [sc, sg] = cv(256, 64); sg.fillStyle = '#3a3d42'; sg.fillRect(0, 0, 256, 64);
   for (let i = 0; i < 8; i++) { sg.fillStyle = ['#1d4f9e', '#1d4f9e', '#c8ccd2', '#1d4f9e', '#b3202a', '#1d4f9e', '#1d4f9e', '#c8ccd2'][i]; sg.fillRect(i * 32 + 3, 8, 26, 50); sg.fillStyle = 'rgba(0,0,0,0.28)'; sg.fillRect(i * 32 + 3, 40, 26, 18); }
   const seat = std({ map: ctex(sc, true), roughness: 0.6 });
+  const seatOf = (cols) => { const [c, g] = cv(256, 64); g.fillStyle = '#34373c'; g.fillRect(0, 0, 256, 64); for (let i = 0; i < 8; i++) { g.fillStyle = cols[i % cols.length]; g.fillRect(i * 32 + 3, 8, 26, 50); g.fillStyle = 'rgba(0,0,0,0.28)'; g.fillRect(i * 32 + 3, 40, 26, 18); } return std({ map: ctex(c, true), roughness: 0.6 }); };
+  const seatBlocks = [seatOf(['#b3202a']), seatOf(['#e9e9e4']), seatOf(['#1d4f9e']), seatOf(['#e2b91c']), seatOf(['#1f8a4a'])];
+  const TEAMS = [0xc8102e, 0x00a19c, 0x1e41ff, 0xff8000, 0x006f62, 0x0090ff, 0xb6babd, 0x2b4562, 0x52e252, 0xf58020];
   // chain-link mesh (blended: wire this thin would dissolve under alpha test)
   const [lc, lg] = cv(128, 128); lg.clearRect(0, 0, 128, 128); lg.strokeStyle = 'rgba(205,210,214,0.95)'; lg.lineWidth = 2.2;
   for (let i = -128; i < 256; i += 16) { lg.beginPath(); lg.moveTo(i, 0); lg.lineTo(i + 128, 128); lg.stroke(); lg.beginPath(); lg.moveTo(i + 128, 0); lg.lineTo(i, 128); lg.stroke(); }
@@ -92,28 +99,58 @@ export async function dressCircuit(level, A, put, at, rng, ctx = {}) {
     flagY: std({ color: 0xf2c417, side: THREE.DoubleSide, roughness: 0.8 }), flagG: std({ color: 0x1f9d4a, side: THREE.DoubleSide, roughness: 0.8 }), flagR: std({ color: 0xc8202a, side: THREE.DoubleSide, roughness: 0.8 }), flagB: std({ color: 0x2456b8, side: THREE.DoubleSide, roughness: 0.8 }), flagW: std({ color: 0xf2f2f0, side: THREE.DoubleSide, roughness: 0.8 }),
   };
   banners.forEach((m, i) => { M['ban' + i] = m; });
+  seatBlocks.forEach((m, i) => { M['seat' + i] = m; }); TEAMS.forEach((c, i) => { M['team' + i] = std({ color: c, roughness: 0.5 }); });
+  M.tecR = std({ color: 0xc2161f, roughness: 0.42 }); M.tecW = std({ color: 0xecece8, roughness: 0.42 }); M.tecB = std({ color: 0x1d4f9e, roughness: 0.42 });
+  M.lampOff = std({ color: 0x1a0606, roughness: 0.3 }); M.lampRed = std({ color: 0x400404, emissive: 0xff1408, emissiveIntensity: 9.0, roughness: 0.3 }); M.cam = std({ color: 0x2a2c30, roughness: 0.4, metalness: 0.5 });
   const ban = (i) => 'ban' + (((i % 6) + 6) % 6);
   // true when a footprint (local rect around a track position) keeps clear of every leg of the course
   const free = (s, t0, t1, half, need = railOff + 1.5) => { for (let ds2 = -half; ds2 <= half; ds2 += Math.max(6, half / 4)) for (const t of [t0, (t0 + t1) / 2, t1]) { const p = at(wrap(s + ds2), t); if (clearance(p.x, p.z, need + 20) < need) return false; } return true; };
   const built = {};
 
   // ------------------------------------------------------------------ pit straight: pit wall, apron, garages, tower, pylon
-  const sPit = s0 + 86, hP = tr.heading(sPit), oP = P(sPit, 0), wT = rw(sPit) + railOff;      // local frame at the middle of the first part of the straight
-  const inside = makeInside(tr), pIn = at(sPit, 30), side = inside(pIn.x, pIn.z) ? 1 : -1;    // infield side (the pits), found by testing a point 30 m to the right
-  const pitOK = free(sPit, side * (wT + 2.2), side * (wT + 36), 80, railOff + 1.2);
+  // the start straight: walk both ways from the line while the road stays straight
+  let sa = road.sLine, sb = road.sLine;
+  while (sb - sa < LAP * 0.45 && Math.abs(tr.curvature(wrap(sa - 6))) < 0.0025) sa -= 6;
+  while (sb - sa < LAP * 0.45 && Math.abs(tr.curvature(wrap(sb + 6))) < 0.0025) sb += 6;
+  const Lst = sb - sa;
+  let LbP = Math.max(60, Math.min(288, Math.floor((Lst - 24) / 12) * 12));                     // pit building: as long as the straight allows, in 12 m team units
+  let sPit = (sa + sb) / 2, pitHalf = 0;
+  // the track owner's pit lane (def.road.pit: side, from, to, taper in metres from the start of the lap; road.pitLane once it is built):
+  // the garages line up with it and stay out of its entry and exit tapers
+  const PD = def.road.pit && Number.isFinite(def.road.pit.from) && Number.isFinite(def.road.pit.to) ? def.road.pit : null, PL = road.pitLane || null;
+  if (PD) {
+    let cPit = s0 + (PD.from + PD.to) / 2; while (cPit - road.sLine > LAP / 2) cPit -= LAP; while (road.sLine - cPit > LAP / 2) cPit += LAP;
+    pitHalf = (PD.to - PD.from) / 2;
+    LbP = Math.max(60, Math.min(LbP, Math.floor((PD.to - PD.from - 2 * (PD.taper ?? 60) - 12) / 12) * 12));
+    sPit = Math.max(sa + LbP / 2 + 6, Math.min(sb - LbP / 2 - 6, cPit));
+  }
+  const hP = tr.heading(wrap(sPit)), oP = P(sPit, 0), wT = rw(wrap(sPit)) + railOff;          // local frame on the straight, at the middle of the pit building
+  const laneOut = PL ? (PL.outer ?? PL.tOuter ?? PL.tOut ?? PL.edge ?? (Number.isFinite(PL.offset) && Number.isFinite(PL.width) ? PL.offset + PL.width : null)) : null;   // far edge of their lane from the centre line, if they publish one
+  const lapDist = (s, c) => { const d = ((((s - c) % LAP) + LAP) % LAP); return Math.min(d, LAP - d); };
+  const inside = makeInside(tr), pIn = at(wrap(sPit), 30), side = inside(pIn.x, pIn.z) ? 1 : -1;    // infield side (the pits), found by testing a point 30 m to the right
+  const pitOK = free(sPit, side * (wT + 2.2), side * (wT + 36), LbP / 2 + 6, railOff + 1.2);
   K.at(oP.x, oP.y, oP.z, hP);
   const Z = (z) => side * z, zb = (z0, w) => (side > 0 ? z0 : -z0 - w);                       // mirror helper: distances from the centre line toward the infield
   if (pitOK) {
-    const z0 = wT + 1.3, zl = wT + 2.2, zg = wT + 15.5, gd = 12, Lb = 150, bays = 25, bw = Lb / bays;
-    K.box('conc', -84, -0.5, zb(z0, 0.3), 168, 1.5, 0.3, 3);                                  // pit wall
-    K.box('apron', -88, -0.5, zb(zl, zg - zl), 176, 0.56, zg - zl, 4);                        // pit lane apron
-    K.box('white', -84, 0.062, zb(zl + 3.6, 0.15), 168, 0.004, 0.15, 3, 'b+x-x+z-z');         // pit lane line
+    const z0 = wT + 1.3, zl = wT + 2.2, zg = Math.max(wT + 15.5, Number.isFinite(laneOut) ? Math.abs(laneOut) + 5 : 0), gd = 12, Lb = LbP, bays = Lb / 6, bw = 6, Lw = Lb + 18;
+    if (!PL) {                                                                                 // no pit lane from the road yet: lay our own wall, apron and timing stands
+      K.box('conc', -Lw / 2, -0.5, zb(z0, 0.3), Lw, 1.5, 0.3, 3);                                  // pit wall
+      K.box('apron', -Lw / 2 - 4, -0.5, zb(zl, zg - zl), Lw + 8, 0.56, zg - zl, 4);                        // pit lane apron
+      K.box('white', -Lw / 2, 0.062, zb(zl + 3.6, 0.15), Lw, 0.004, 0.15, 3, 'b+x-x+z-z');
+      // pit wall: debris screen on top and a timing stand (canopied perch) per team
+      for (let x = -Lw / 2; x <= Lw / 2; x += 4) K.box('steel', x - 0.03, 1.0, zb(z0 + 0.1, 0.06), 0.06, 1.6, 0.06, 1);
+      K.panel('link', side > 0 ? '-z' : '+z', 0, 1.0, Z(z0 + 0.13), Lw, 1.6, Lw / 1.2);
+      for (let b = 0; b < bays / 2; b++) { const x = -Lb / 2 + b * 12 + 4.5, tm = 'team' + (b % 10);
+        for (const dx of [0, 3]) K.box('steel', x + dx - 0.04, 1.0, zb(z0 + 0.5, 0.08), 0.08, 1.7, 0.08, 1);
+        K.box(tm, x - 0.3, 2.7, zb(z0 + 0.2, 1.6), 3.6, 0.1, 1.6, 2, ''); K.box('dark', x + 0.3, 1.0, zb(z0 + 0.45, 0.5), 2.4, 0.5, 0.5, 2); }         // pit lane line
+    } else K.box('apron', -Lb / 2 - 4, -0.5, zb(zg - 6, 6), Lb + 8, 0.56, 6, 4);              // working apron in front of the garages, up to their lane
     // garages: pillars, header, dark interiors, every third door rolled down; hospitality level with glass and a balcony
     K.box('wall', -Lb / 2, -0.5, zb(zg + gd - 0.3, 0.3), Lb, 8.3, 0.3, 3);                    // back wall
     for (const x of [-Lb / 2, Lb / 2 - 0.3]) K.box('wall', x, -0.5, zb(zg, gd), 0.3, 8.3, gd, 3);
     K.box('int', -Lb / 2 + 0.3, 0.02, zb(zg + 4.5, 0.1), Lb - 0.6, 3.5, 0.1, 3, 'bt');        // interior shadow wall
     K.box('conc', -Lb / 2, 0.0, zb(zg, gd), Lb, 0.06, gd, 3, 'b+x-x+z-z');                    // garage floor
     for (let b = 0; b <= bays; b++) K.box('white', -Lb / 2 + b * bw - 0.25, 0, zb(zg, 0.5), 0.5, 3.5, 0.5, 3);
+    for (let b = 0; b < bays; b++) K.panel('team' + ((b >> 1) % 10), side > 0 ? '-z' : '+z', -Lb / 2 + b * bw + bw / 2, 3.0, Z(zg - 0.03), bw - 0.6, 0.5);   // team colour band over each garage
     for (let b = 0; b < bays; b++) {
       const x = -Lb / 2 + b * bw;
       K.panel(ban(b >> 1), side > 0 ? '-z' : '+z', x + bw / 2, 3.55, Z(zg - 0.02), bw - 0.1, 0.6);   // sponsor fascia over each door
@@ -130,24 +167,24 @@ export async function dressCircuit(level, A, put, at, rng, ctx = {}) {
     for (let x = -Lb / 2; x <= Lb / 2; x += 12) K.box('steel', x - 0.06, 4.25, zb(zg - 1.75, 0.12), 0.12, 3.35, 0.12, 1);
     // timing / race control tower at the end of the building, scoring pylon on the pit wall at the line
     const xt = Lb / 2 + 1;
-    K.box('wall', xt, -0.5, zb(zg + 1, 9), 9, 15.5, 9, 3); K.box('white', xt - 0.3, 15, zb(zg + 0.7, 9.6), 9.6, 0.5, 9.6, 3, '');
-    for (const y of [8.6, 11.8]) { K.panel('glass', side > 0 ? '-z' : '+z', xt + 4.5, y, Z(zg + 0.96), 8.2, 2.3); K.panel('glass', '-x', xt - 0.04, y, Z(zg + 5.5), 8.2, 2.3); K.panel('glass', '+x', xt + 9.04, y, Z(zg + 5.5), 8.2, 2.3); }
+    K.box('wall', xt, -0.5, zb(zg + 1, 9), 9, 21.5, 9, 3); K.box('white', xt - 0.6, 21, zb(zg + 0.4, 10.2), 10.2, 0.5, 10.2, 3, ''); K.box('steel', xt + 4.4, 21.5, zb(zg + 5.4, 0.2), 0.2, 6, 0.2, 1);
+    for (const y of [8.6, 11.8, 15.0, 18.2]) { K.panel('glass', side > 0 ? '-z' : '+z', xt + 4.5, y, Z(zg + 0.96), 8.2, 2.3); K.panel('glass', '-x', xt - 0.04, y, Z(zg + 5.5), 8.2, 2.3); K.panel('glass', '+x', xt + 9.04, y, Z(zg + 5.5), 8.2, 2.3); }
     K.panel(ban(2), side > 0 ? '-z' : '+z', xt + 4.5, 4.3, Z(zg + 0.95), 8.2, 3.4);
     const xl = (road.sLine - sPit);                                                            // the start line in this frame
     K.box('dark', xl + 6, 0, zb(z0 + 0.5, 1.0), 1.5, 13, 1.0, 2); K.panel('pylon', side > 0 ? '-z' : '+z', xl + 6.75, 4.2, Z(z0 + 0.48), 1.3, 8.6); K.panel('pylon', '-x', xl + 5.98, 4.2, Z(z0 + 1.0), 0.9, 8.6);
     // flags along the roof edge
-    ['flagR', 'flagW', 'flagB', 'flagY', 'flagG', 'flagW', 'flagR', 'flagB'].forEach((f, i) => { const x = -56 + i * 16, zf = Z(zg - 2.3); K.box('steel', x - 0.04, 7.9, zf - 0.04, 0.08, 5.2, 0.08, 1); K.quad(f, [x + 0.05, 11.6, zf], [x + 2.0, 11.45, zf + 0.25], [x + 2.0, 12.75, zf + 0.25], [x + 0.05, 12.9, zf], [[0, 0], [1, 0], [1, 1], [0, 1]]); });
+    ['flagR', 'flagW', 'flagB', 'flagY', 'flagG', 'flagW', 'flagR', 'flagB'].forEach((f, i) => { const x = -Lb / 2 + (i + 0.5) * Lb / 8, zf = Z(zg - 2.3); K.box('steel', x - 0.04, 7.9, zf - 0.04, 0.08, 5.2, 0.08, 1); K.quad(f, [x + 0.05, 11.6, zf], [x + 2.0, 11.45, zf + 0.25], [x + 2.0, 12.75, zf + 0.25], [x + 0.05, 12.9, zf], [[0, 0], [1, 0], [1, 1], [0, 1]]); });
     // paddock behind the garages: marquees, then containers, crates and tires from the prop library
-    for (let i = 0; i < 7; i++) {
-      const x = -62 + i * 20, zt = zg + gd + 5, w = 9, d = 6;
+    for (let i = 0; i < Math.floor(Lb / 20); i++) {
+      const x = -Lb / 2 + 6 + i * 20, zt = zg + gd + 5, w = 9, d = 6;
       for (const [dx, dz] of [[0, 0], [w, 0], [0, d], [w, d]]) K.box('steel', x + dx - 0.04, 0, zb(zt + dz - 0.04, 0.08), 0.08, 2.6, 0.08, 1);
       const zA = Z(zt), zB = Z(zt + d), zM = Z(zt + d / 2);
       K.quad('tent', [x, 2.6, zA], [x + w, 2.6, zA], [x + w, 3.9, zM], [x, 3.9, zM], [[0, 0], [1, 0], [1, 1], [0, 1]]); K.quad('tent', [x + w, 2.6, zB], [x, 2.6, zB], [x, 3.9, zM], [x + w, 3.9, zM], [[0, 0], [1, 0], [1, 1], [0, 1]]);
       K.quad(i % 2 ? 'flagR' : 'flagB', [x, 2.2, zA], [x + w, 2.2, zA], [x + w, 2.6, zA], [x, 2.6, zA], [[0, 0], [1, 0], [1, 1], [0, 1]]);
     }
     const props = [['container_a', 6.2], ['container_b', 6.2], ['container_a', 6.2], ['crate_stack', 2], ['tyre_stack', 1.2], ['container_b', 6.2], ['barrel', 1], ['pallet_stack', 1.6], ['container_a', 6.2], ['tyre_stack_tall', 1.2], ['generator', 4.6], ['container_b', 6.2]];
-    let px = -70;
-    for (const [name, len] of props) { const p = at(wrap(sPit + px + len / 2), side * (zg + gd + 16 + rng.next() * 3)); await put(name, sPit, p.x, p.z, hP + Math.PI / 2 + (rng.next() - 0.5) * 0.08, 1, { range: 700, clear: railOff + 6 }); px += len + 1.5 + rng.next() * 4; }
+    let px = -Lb / 2 + 4;
+    for (let pi = 0; px < Lb / 2 - 8 && pi < 40; pi++) { const [name, len] = props[pi % props.length]; const p = at(wrap(sPit + px + len / 2), side * (zg + gd + 16 + rng.next() * 3)); await put(name, wrap(sPit), p.x, p.z, hP + Math.PI / 2 + (rng.next() - 0.5) * 0.08, 1, { range: 700, clear: railOff + 6 }); px += len + 1.5 + rng.next() * 4; }
     built.pit = 1;
   }
 
@@ -163,7 +200,8 @@ export async function dressCircuit(level, A, put, at, rng, ctx = {}) {
     for (let r = 0; r < rows; r++) {
       const z = t0 + 0.25 + r * 0.85, y = 1.6 + r * 0.42;
       K.box('conc', -len / 2, -0.6, zs(z, 0.85), len, y + 0.6, 0.85, 3, 'b' + (r < rows - 1 ? (sd > 0 ? '+z' : '-z') : ''));
-      K.panel('seat', fz, 0, y, sd * (z + 0.46), len - 2, 0.42, Math.round((len - 2) / 4.4));  // seat backs
+      const nb = Math.max(1, Math.round((len - 2) / 17.6)), wb = (len - 2) / nb;                // seat backs in colour blocks
+      for (let b = 0; b < nb; b++) K.panel('seat' + ((b + (r > rows * 0.55 ? 1 : 0) + Math.floor(s / 90)) % 5), fz, -len / 2 + 1 + (b + 0.5) * wb, y, sd * (z + 0.46), wb - 0.5, 0.42, Math.round(wb / 4.4));
     }
     const zB = t0 + 0.25 + rows * 0.85, top = 1.6 + rows * 0.42;
     K.box('wall', -len / 2, -0.6, zs(zB, 0.3), len, top + (roof ? 5.4 : 1.7), 0.3, 3);        // back wall
@@ -175,10 +213,11 @@ export async function dressCircuit(level, A, put, at, rng, ctx = {}) {
     }
     return true;
   };
-  built.main = stand(sPit, -side, 140, 16, true, 3.2) ? 1 : 0;
+  built.main = stand(sPit, -side, Math.max(60, Math.min(260, Lst - 16)), 22, true, 3.2) ? 1 : 0;
   const hair = road.corners.filter((c) => c.sApex >= s0 && c.sApex < s1).sort((a, b) => b.angle - a.angle);
   built.stands = 0;
-  for (const c of hair.slice(0, 4)) { const out = c.dir === 'L' ? 1 : -1; if (stand(c.sApex, out, c.radius > 60 ? 60 : 36, 8, false, c.radius > 60 ? 14 : 12)) built.stands++; }
+  const standAt = new Set();
+  hair.slice(0, 7).forEach((c, k) => { const out = c.dir === 'L' ? 1 : -1; if (lapDist(c.sApex, sPit) < Lst / 2 + 60) return; if (stand(c.sApex, out, c.radius > 60 ? 80 : 44, k < 2 ? 14 : 9, k < 2, c.radius > 60 ? 15 : 13)) { built.stands++; standAt.add(c); } });
 
   // ------------------------------------------------------------------ debris fence on posts + hoardings, all round the outside
   let fences = 0, hoard = 0;
@@ -186,20 +225,21 @@ export async function dressCircuit(level, A, put, at, rng, ctx = {}) {
     let prev = null, run = 0;
     for (let s = s0; s < s1 - 0.01; s += 4) {
       const t = sd * (rw(s) + railOff + 1.7), p = P(s, t), h = tr.heading(s);
-      const inPit = built.pit && sd === side && Math.abs(s - sPit) < 96;
+      const inPit = sd === side && ((built.pit && lapDist(s, sPit) < LbP / 2 + 14) || (PD && lapDist(s, sPit) < pitHalf + 20));   // the pit wall takes over; entry and exit stay open
       const ok = !inPit && clearance(p.x, p.z, 30) > railOff + 1.3 && (sd !== side || Math.abs(tr.curvature(s)) < 0.012 || clearance(p.x, p.z, 60) > railOff + 20);
       if (ok) {
         K.at(p.x, p.y, p.z, h); K.box('steel', -0.04, -0.3, -0.04, 0.08, 3.9, 0.08, 1);
         if (prev && Math.hypot(prev.x - p.x, prev.z - p.z) < 5) {
           K.world();
           K.quad('link', [prev.x, prev.y + 0.05, prev.z], [p.x, p.y + 0.05, p.z], [p.x, p.y + 3.5, p.z], [prev.x, prev.y + 3.5, prev.z], [[0, 0], [5, 0], [5, 4.4], [0, 4.4]]); fences++;
+          for (const yc of [1.25, 2.4, 3.5]) { const a = [prev.x, prev.y + yc, prev.z], b = [p.x, p.y + yc, p.z], a2 = [a[0], a[1] + 0.03, a[2]], b2 = [b[0], b[1] + 0.03, b[2]], uv = [[0, 0], [1, 0], [1, 0.05], [0, 0.05]]; K.quad('steel', a, b, b2, a2, uv); K.quad('steel', b, a, a2, b2, uv); }   // tensioned cables
           // hoardings: runs of boards against the fence, facing the track (denser on the outside of corners)
           const corner = Math.abs(tr.curvature(s)) > 0.006, on = sd === -side && (corner || Math.sin(s * 0.013 + 1.3) > 0.35);
           if (on) {
             const k = ban(Math.floor(s / 48)), nx = (p.z - prev.z), nz = -(p.x - prev.x), nl = Math.hypot(nx, nz) || 1, q = at(wrap(s), 0), toward = ((q.x - p.x) * nx + (q.z - p.z) * nz) > 0 ? 1 : -1, ox = nx / nl * 0.12 * toward, oz = nz / nl * 0.12 * toward;
             const a = [prev.x + ox, prev.y + 0.15, prev.z + oz], b = [p.x + ox, p.y + 0.15, p.z + oz], u0 = (run % 3) / 3, u1 = u0 + 1 / 3;
             const A2 = toward > 0 ? b : a, B2 = toward > 0 ? a : b;       // counter-clockwise seen from the track
-            K.quad(k, A2, B2, [B2[0], B2[1] + 1.05, B2[2]], [A2[0], A2[1] + 1.05, A2[2]], toward > 0 ? [[1 - u1, 0], [1 - u0, 0], [1 - u0, 1], [1 - u1, 1]] : [[u0, 0], [u1, 0], [u1, 1], [u0, 1]]); hoard++; run++;
+            K.quad(k, A2, B2, [B2[0], B2[1] + 1.4, B2[2]], [A2[0], A2[1] + 1.4, A2[2]], toward > 0 ? [[1 - u1, 0], [1 - u0, 0], [1 - u0, 1], [1 - u1, 1]] : [[u0, 0], [u1, 0], [u1, 1], [u0, 1]]); hoard++; run++;
           } else run = 0;
         }
         prev = p;
@@ -208,7 +248,7 @@ export async function dressCircuit(level, A, put, at, rng, ctx = {}) {
   }
 
   // ------------------------------------------------------------------ corners: marshal posts, gravel traps, braking boards
-  let marshals = 0, traps = 0, boards = 0;
+  let marshals = 0, traps = 0, boards = 0, tecpro = 0;
   const lapCorners = road.corners.filter((c) => c.sApex >= s0 && c.sApex < s1);
   for (const c of lapCorners) {
     const out = c.dir === 'L' ? 1 : -1, sA = c.i0 * ds, sB = c.i1 * ds;
@@ -223,10 +263,15 @@ export async function dressCircuit(level, A, put, at, rng, ctx = {}) {
       }
     }
     // gravel trap between the curb and the tires on the outside
-    if (c.angle > 0.8) {
+    if (c.angle > 0.8 && !road.runoff) {
+      for (let s = Math.max(sA - 8, c.sApex - 50), k = 0; s <= Math.min(sB + 18, c.sApex + 70); s += 1.56, k++) {   // the impact zone, not the whole corner     // moulded energy-absorbing blocks, alternating colours, against the tire wall
+        const p = RS(s, out * (rw(s) + railOff - 0.72)); if (clearance(p.x, p.z, 20) < 2.5) continue;
+        K.at(p.x, p.y, p.z, tr.heading(wrap(s))); K.box(['tecR', 'tecW', 'tecR', 'tecW', 'tecB', 'tecW'][k % 6], -0.75, 0, -0.3, 1.5, 1.05, 0.6, 2); K.box('dark', -0.75, 0.42, -0.31, 1.5, 0.08, 0.62, 2, 'bt');
+        if (k % 2 === 0) solids.push({ x: p.x, z: p.z, r: 0.5 }); tecpro++;
+      }
       let rowPrev = null;
       for (let s = sA - 14; s <= sB + 30; s += 2) {
-        const f = Math.min(1, (s - (sA - 14)) / 10, (sB + 30 - s) / 10), tA = rw(s) + 1.7, tB = tA + (railOff - 2.5) * Math.max(0.15, f), a = P(s, out * tA), b = P(s, out * tB);
+        const f = Math.min(1, (s - (sA - 14)) / 10, (sB + 30 - s) / 10), tA = rw(s) + 1.7, tB = tA + (railOff - 2.5) * Math.max(0.15, f), a = RS(s, out * tA), b = RS(s, out * tB);
         if (clearance(b.x, b.z, 20) < 1.5) { rowPrev = null; continue; }
         const row = [[a.x, a.y + 0.035, a.z], [b.x, b.y + 0.035, b.z], s / 2, tB - tA];
         if (rowPrev) { K.world(); const q = out > 0 ? [rowPrev[1], row[1], row[0], rowPrev[0]] : [rowPrev[0], row[0], row[1], rowPrev[1]]; K.quad('gravel', q[0], q[1], q[2], q[3], [[0, rowPrev[2]], [0, row[2]], [row[3] / 2, row[2]], [rowPrev[3] / 2, rowPrev[2]]]); }
@@ -237,7 +282,7 @@ export async function dressCircuit(level, A, put, at, rng, ctx = {}) {
     // braking boards on the outside before the heavy stops
     if (c.angle > 1.2) for (const d of [150, 100, 50]) {
       const s = sA - d; if (Math.abs(tr.curvature(wrap(s))) > 0.004) continue;
-      const p = P(s, out * (rw(s) + 3.4)); if (clearance(p.x, p.z, 20) < 2.5) continue;
+      const p = RS(s, out * (rw(s) + 3.4)); if (clearance(p.x, p.z, 20) < 2.5) continue;
       K.at(p.x, p.y, p.z, tr.heading(wrap(s))); K.box('steel', -0.03, 0, -0.03, 0.06, 1.3, 0.06, 1); K.box('white', -0.03, 0.75, -0.4, 0.05, 0.75, 0.8, 1); K.panel('b' + d, '-x', -0.04, 0.78, 0, 0.74, 0.7);
       solids.push({ x: p.x, z: p.z, r: 0.08 }); boards++;
     }
@@ -257,15 +302,35 @@ export async function dressCircuit(level, A, put, at, rng, ctx = {}) {
     lastB = s; bridges++;
   }
 
-  // ------------------------------------------------------------------ light masts round the lap (heads toward the track)
-  let masts = 0;
-  for (let s = s0 + 20; s < s1; s += 110) for (const sd of [-1, 1]) {
-    const p = P(s, sd * (rw(s) + railOff + 5.2)); if (clearance(p.x, p.z, 40) < railOff + 4.5) continue;
-    if (await put('light_mast', wrap(s), p.x, p.z, tr.heading(wrap(s)) + (sd < 0 ? -1 : 1) * -Math.PI / 2 + Math.PI, 1, { range: 900, clear: railOff + 4 })) masts++;
-  }
+  // ------------------------------------------------------------------ TV camera towers, giant screens of banner art, start lights (a daytime venue: no floodlights)
+  let towers = 0, giants = 0;
+  lapCorners.slice().sort((a, b) => b.angle - a.angle).slice(0, 8).forEach((c, k) => {
+    const out = c.dir === 'L' ? 1 : -1, sT = c.i1 * ds + 14, tT = out * (rw(sT) + railOff + 6.5), p = P(sT, tT);
+    if (clearance(p.x, p.z, 40) > railOff + 4.5) {
+      K.at(p.x, p.y, p.z, tr.heading(wrap(sT)));
+      for (const [x, z] of [[-1.2, -1.2], [1.2, -1.2], [-1.2, 1.2], [1.2, 1.2]]) K.box('steel', x - 0.05, -0.3, z - 0.05, 0.1, 7.9, 0.1, 1);
+      for (const y of [2.5, 5.0]) { K.box('steel', -1.25, y, -1.25, 2.5, 0.06, 0.06, 1); K.box('steel', -1.25, y, 1.19, 2.5, 0.06, 0.06, 1); K.box('steel', -1.25, y, -1.25, 0.06, 0.06, 2.5, 1); K.box('steel', 1.19, y, -1.25, 0.06, 0.06, 2.5, 1); }
+      K.box('dark', -1.4, 6.4, -1.4, 2.8, 0.12, 2.8, 2, ''); for (const z of [-1.4, 1.34]) K.box('steel', -1.4, 7.5, z, 2.8, 0.06, 0.06, 1);
+      K.box('steel', -0.05, 6.5, -0.05, 0.1, 1.0, 0.1, 1); K.box('cam', -0.2, 7.5, out > 0 ? -0.7 : -0.2, 0.4, 0.4, 0.9, 1); K.panel(ban(k), out > 0 ? '-z' : '+z', 0, 5.2, out > 0 ? -1.42 : 1.42, 2.6, 1.1);
+      towers++;
+    }
+    // a giant board on the outside of the corners that have no grandstand
+    const sG = c.sApex, tG = out * (rw(sG) + railOff + 10), q = P(sG, tG);
+    if (!standAt.has(c) && giants < 4 && free(sG, tG - out * 1.5, tG + out * 1.5, 9, railOff + 5)) {
+      K.at(q.x, q.y, q.z, tr.heading(wrap(sG))); const fzG = out > 0 ? '-z' : '+z';
+      for (const x of [-6, 0, 6]) K.box('dark', x - 0.15, -0.5, -0.15, 0.3, 9.6, 0.3, 2);
+      K.box('dark', -8.2, 3.1, -0.25, 16.4, 6.0, 0.4, 2); K.panel(ban(k + 2), fzG, 0, 3.3, out > 0 ? -0.27 : 0.27, 16, 5.6);
+      giants++;
+    }
+  });
+  // five pairs of start lights under the gantry at the line, facing the grid
+  { const o = P(road.sLine + 0.9, 0); K.at(o.x, o.y, o.z, tr.heading(wrap(road.sLine)));
+    K.box('dark', -0.2, 4.55, -3.4, 0.35, 0.9, 6.8, 2, '');
+    for (let i = 0; i < 5; i++) for (const y of [4.68, 5.08]) K.panel(y > 5 ? 'lampOff' : 'lampRed', '-x', -0.21, y, -2.6 + i * 1.3, 0.3, 0.3); }
+  const masts = 0;
 
   const group = new THREE.Group(); group.name = 'circuit:set';
   const tris = K.meshes(M, group); level.root.add(group);
-  level.natCircuit = { ...built, fences, hoard, marshals, traps, boards, bridges, masts, tris, draws: group.children.length };
+  level.natCircuit = { ...built, straight: Math.round(Lst), pitLen: LbP, fences, hoard, marshals, traps, tecpro, boards, bridges, towers, giants, tris, draws: group.children.length };
   return level.natCircuit;
 }

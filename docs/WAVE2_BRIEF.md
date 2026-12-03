@@ -1,7 +1,9 @@
-# DRIFT WORLD — wave 2 shared brief (read this first)
+# DRIFT WORLD — shared brief for builders (read this first)
+
+**Wave 3 (current):** the user has now played it by hand on a Mac and on a phone. Their words: "This is actually really good... the graphics are overall good", "this one also looks insanely good". Everything below still applies. Their Mac is the same machine we test on and they may be playing while you work: keep exactly ONE browser tab, stop its game loop whenever you are not capturing (W.ready() does), and close it when done.
 
 Browser drifting game: Three.js r0.187 + Vite, plain JS modules. Project root (paths have spaces, quote them):
-`/Users/silasedel/Library/Application Support/Claude/scratch-workspaces/a2432c3f-704a-48a2-8201-54e53d82f100/f0a1068f-9464-4c58-b7e3-43eb8e799611/scratch-2026-12-01-8f04da`
+`/Users/silasedel/Downloads/Apps_Games/Drift World` (THE PROJECT MOVED HERE: never edit the old scratch-workspace copy)
 
 The user's standing demand, in their words: "piroitize photo real graphics", "the current plants look terrible, i want
 PHOTOREAL", "have REALLY good atmosphere and shaders", "Don't stop until it is literally like photorealistic graphics",
@@ -48,7 +50,7 @@ Read: `README.md` (what the game is), `docs/DRIFT_ARCH.md` (module contracts; pa
 - Do not run `vite build`, do not start or stop servers, do not touch `dist/`. Do not delete anything outside the project.
 
 ## Looking at the game (the app window is hidden: use exactly this)
-- Dev server: http://localhost:5173 (already running, hot reload is OFF: reload your tab yourself after you edit).
+- Dev server: http://localhost:5173 (already running from the new folder, hot reload is OFF: reload your tab yourself after you edit). The user plays the production build on http://localhost:8090; never touch dist/ or that server.
 - Open your OWN tab (`mcp__Claude_Browser__tabs_create`, then `navigate` it). Never touch the tab named `seed` or another agent's tab.
 - URL: `http://localhost:5173/?map=<lot|valley|heights|redrock|ring>&dev&car=<kite|sledge|brawler|sturm|veloce|skoll>`.
   `?dev` mutes audio and skips menus; ALWAYS use it. Never play sound. Without `map=` you get the title/menus (still muted with `?dev`).

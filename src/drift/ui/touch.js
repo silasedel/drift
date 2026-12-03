@@ -36,10 +36,8 @@ export class TouchDrive {
     this.shift = h('div', 'td-shift hidden', el);
     makeButton(this.shift, 'td-up', ICON.up + '<b>UP</b>', () => { buzz(8); trig('shiftUp')(); });
     makeButton(this.shift, 'td-down', ICON.down + '<b>DOWN</b>', () => { buzz(8); trig('shiftDown')(); });
-    this.hint = h('div', 'td-hint gone', el);
 
     this.visible = false; this.gyro = false; this.manual = false;
-    this._hintT = 0;
   }
 
   /** show / hide the layer. opts.gyro = true → tilt steering, the drag zone is hidden. */
@@ -56,12 +54,6 @@ export class TouchDrive {
       this.gyro = gyro;
       this.el.classList.toggle('gyro', gyro);
       this.steer.reset(); this.state.steer = 0;
-    }
-    if (b && !was) {
-      const text = gyro ? 'TILT THE PHONE TO STEER' : 'DRAG HERE TO STEER';
-      if (this._hint !== text) { this._hint = text; this.hint.textContent = text; }
-      this.hint.classList.remove('gone');
-      clearTimeout(this._hintT); this._hintT = setTimeout(() => this.hint.classList.add('gone'), 4500);
     }
     if (!b && was) this.release();
   }

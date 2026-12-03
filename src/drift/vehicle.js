@@ -58,7 +58,7 @@ export class Vehicle {
     this.wRear = speed / this.S.wheelR; this.wFront[0] = this.wFront[1] = this.wRear;
     this.steer = 0; this.axF = this.ayF = 0; this.pitch = this.roll = this.pitchV = this.rollV = 0;
     this.rpm = this.S.idle; this.clutch = 1; this.limiter = false; this.boost = 0; this.kick = 0; this.shiftT = 0; this.revT = 0; this.limHold = 0;
-    this.beta = 0; this.betaDot = 0; this.powerCut = 1; this.tcW = 0; this.tcCut = 1; this.tcOff = 0; this.sinceShift = 9; this.u = speed; this.vlat = 0; this.speed = speed;
+    this.beta = 0; this.betaDot = 0; this.powerCut = 1; this.tcW = 0; this.tcCut = 1; this.tcOff = 0; this.holdT = 0; this.holdSg = 0; this.sinceShift = 9; this.u = speed; this.vlat = 0; this.speed = speed;
     this.throttle = 0; this.brake = 0; this.handbrake = 0;
     // pick the gear a driver would be in at this speed
     const S = this.S; this.gear = 1;
@@ -102,32 +102,42 @@ export class Vehicle {
     this.handbrake += (clamp(inp.handbrake, 0, 1) - this.handbrake) * Math.min(1, dt * 30);
 
     // ---- steering
-    // raw: the stick/wheel sets the road-wheel angle (speed-sensitive lock).
+    // raw (assist 0): the stick/wheel sets the road-wheel angle (speed-sensitive lock).
     // assisted: the front wheels trail the direction the front axle is travelling, as a wheel held loosely does, and the
-    // input steers RELATIVE to that with just enough lock to work the front tires either way. So "left" always means
-    // "rotate left", in a straight line or at 40 degrees of slide. assist blends between the two.
+    // input steers RELATIVE to that. So "left" always means "rotate left", in a straight line or at 40 degrees of slide.
+    // The first half of the travel works the front tires up to their peak (the hardest the car can corner at that
+    // speed); the rest, or a key that stays down, adds only a little more: measured, more lock than that turns the car
+    // LESS (the fronts scrub and the path opens), so how tightly the car turns is set by tire grip, in cars.js.
     const a = clamp(opt.assist ?? 0.5, 0, 1);
     const lockRaw = S.steerLock * lerp(1, S.steerHigh, clamp((speed - 12) / 45, 0, 1));
     const vFrontR = vl - this.r * this.lf;
     const fadeV = u > 0 ? clamp((speed - 3) / 5, 0, 1) : 0;
     const caster = fadeV > 0 ? Math.atan2(vFrontR, Math.abs(u) + 1.5) * fadeV : 0;       // + = front axle sliding right
-    const sIn = clamp(inp.steer, -1, 1);
-    const lockGrip = Math.min(lockRaw, S.slipPeakA * 1.3 + 0.025);
-    // keys are all-or-nothing, so they get the tighter lock sooner than a stick or a tilted phone
-    const lockEff = lerp(lockRaw, lockGrip, (inp.digital ? Math.min(1, a * 2.5) : a) * clamp((speed - 3) / 6, 0, 1) * (u > 0 ? 1 : 0));
+    const sIn = clamp(inp.steer, -1, 1), aIn = Math.abs(sIn), sgIn = Math.sign(sIn);
+    const pkA = S.slipPeakA * 1.3 + 0.025, bigA = Math.max(pkA, Math.min(lockRaw, S.slipPeakA * (S.steerBig ?? 1.5) + 0.03));
+    let off;                                                                              // wanted front angle off the direction of travel (rad, magnitude)
+    if (inp.digital) {
+      this.holdT = aIn > 0.9 && sgIn === this.holdSg ? (this.holdT || 0) + dt : aIn > 0.9 ? 0 : Math.max(0, (this.holdT || 0) - dt * 4); if (aIn > 0.9) this.holdSg = sgIn;
+      off = aIn * lerp(pkA, bigA, clamp((this.holdT - 0.1) / 0.3, 0, 1));
+    } else off = aIn < 0.6 ? pkA * Math.pow(aIn / 0.6, 1.4) : pkA + (aIn - 0.6) * 2.5 * (bigA - pkA);   // analog: fine near the center, the tires' peak at 60% of travel
+    const wA = (inp.digital ? Math.min(1, a * 2.5) : Math.min(1, a * 1.6)) * clamp((speed - 3) / 6, 0, 1) * (u > 0 ? 1 : 0);
     const cGain = Math.min(1, a * 1.8);                                                   // hands off = wheels trail the travel direction from ~0.55 up
-    let target = -sIn * lockEff - caster * cGain - this.betaDot * (S.assistDamp ?? 0.2) * a * fadeV;   // steer right → negative delta (delta + = left)
+    // the rate damping can be told to stand down while the driver steers into the rotation (spec.freeK); off by default:
+    // measured with the keyboard bot, standing it down trebled the spins
+    const sb = Math.sign(this.beta), rotSg = Math.sign(this.betaDot) || sb;
+    const fk = S.freeK ?? 0, into = clamp(-sIn * rotSg, 0, 1), free = 1 - into * fk;
+    let target = -sgIn * lerp(aIn * lockRaw, off, wA) - caster * cGain - this.betaDot * (S.assistDamp ?? 0.3) * a * fadeV * free;   // steer right → negative delta (delta + = left)
     if (u < -1) target += Math.atan2(vFrontR, Math.abs(u) + 1.5) * a * 0.9;               // rolling backwards: steer the other way
-    // drift limit: past the angle, add opposite lock and ease the power so a held slide does not simply spin
-    // (fades in with speed, so slow donuts and burnouts stay free; the limit opens up as assist comes down)
-    const bLim = (S.driftLimit ?? 0.66) + (1 - a) * 0.4, sb = Math.sign(this.beta);
+    // drift limit: past the angle, ease the power (and, wheel free or countersteering, add opposite lock) so a held slide
+    // does not simply spin (fades in with speed, so slow donuts and burnouts stay free; the limit opens up as assist comes down)
+    const bLim = (S.driftLimit ?? 0.66) + (1 - a) * 0.3;
     const bPred = Math.abs(this.beta) + Math.max(0, sb * this.betaDot) * 0.25;          // where the angle will be in a quarter of a second
     const over = u > 0 ? Math.max(0, bPred - bLim) * clamp((speed - 9) / 7, 0, 1) : 0;
-    if (over > 0) target += -sb * over * 1.6 * a;
+    if (over > 0) target += -sb * over * 1.6 * a;                                         // (the one place the assist overrules a held key: past the limit it is a spin, not steering)
     const cut = 1 - clamp(over / 0.35, 0, 1) * 0.92 * Math.min(1, a * 1.4);
     this.powerCut += (cut - this.powerCut) * Math.min(1, dt * (cut < this.powerCut ? 30 : 6));
     target = clamp(target, -S.steerLock, S.steerLock);
-    const rate = (opt.steerRate || S.steerRate || 5.5) * (1 + a * 0.8);
+    const rate = (opt.steerRate || S.steerRate || 5.5) * 1.6 * (1 + a * 0.8);
     this.steer += clamp(target - this.steer, -rate * dt, rate * dt);
     const cd = Math.cos(this.steer), sd = Math.sin(this.steer);
 
@@ -187,7 +197,8 @@ export class Vehicle {
       // "sliding" = the rear axle is moving sideways well past its grip angle (judged by speed at donut pace, where angles mean little)
       const vRl = Math.abs(vl + this.r * this.lr), aR = vRl / Math.max(Math.abs(u), 3) / S.slipPeakA;
       const slidingK = speed > 5 ? clamp((aR - 1.35) / 0.8, 0, 1) : clamp((vRl - 0.9) / 1.0, 0, 1);
-      const want = clamp(a / 0.5, 0, 1) * (1 - slidingK) * (this.tcOff > 0 || this.brake > 0.15 || reverse || u < -0.5 ? 0 : 1);
+      // (asking for turn AND power at speed is asking for the tail: the help backs off with steering input, above walking pace)
+      const want = clamp(a / 0.5, 0, 1) * (1 - slidingK) * (1 - (S.tcSteer ?? 0.3) * aIn * clamp((speed - 7) / 6, 0, 1)) * (this.tcOff > 0 || this.brake > 0.15 || reverse || u < -0.5 ? 0 : 1);
       // (measured against the OUTSIDE rear wheel: with a locked diff the inside one always scrubs in a tight turn, and
       // judging by the axle's middle would stall the car at full lock)
       const uOut = u + Math.abs(this.r) * S.track * 0.5;
@@ -204,7 +215,7 @@ export class Vehicle {
       tc = Math.min(tc, 1 - wS * (1 - clamp(1 - (this.wRear * wR - uOut - spinCap) / 2, 0.08, 1)));
       this.tcCut = (this.tcCut ?? 1) + (tc - (this.tcCut ?? 1)) * Math.min(1, dt * (tc < (this.tcCut ?? 1) ? 60 : 12)); tc = this.tcCut;
     }
-    const engT = this.torqueAt(engRpm) * this.throttle * boostMul * this.powerCut * limK * tc;
+    const engT = this.torqueAt(engRpm) * (S.driveK ?? 1) * this.throttle * boostMul * this.powerCut * limK * tc;
     const engBrake = engRpm > S.idle + 250 ? (0.06 + 0.1 * engRpm / S.redline) * S.torqueNm * (S.engBrakeK ?? 1) * (1 - this.throttle) : 0;
     if (!kicking) driveT = (engT - engBrake + this.kick * S.torqueNm * (S.kickGain ?? 2.2) * this.clutch) * ratio * 0.9;
     this.rpm += (clamp(engRpm, S.idle * 0.9, S.redline * 1.02) - this.rpm) * Math.min(1, dt * 30);
