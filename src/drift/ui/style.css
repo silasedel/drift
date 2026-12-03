@@ -1106,3 +1106,12 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
 .fm-pairqr.live .t { color: #4ade80; }
 .fm-pairqr.live .q { opacity: 0.3; box-shadow: none; }
 .fm-pairqr.off { display: none; }
+
+/* [lead] map cards: all the same size, a little taller than wide, picture covering the whole card, text over a fade */
+.mp-col { flex: 0 0 12.5rem; }
+.mp-col .mp-card { flex: 1 1 0; display: block; position: relative; }
+.mp-col .mp-thumb { position: absolute; inset: 0; min-height: 0; background-size: cover !important; background-position: center !important; }
+.mp-col .mp-thumb::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0, 0, 0, 0) 35%, rgba(0, 0, 0, 0.55) 62%, rgba(6, 6, 8, 0.94) 100%); pointer-events: none; }
+.mp-col .mp-in { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; padding: 0.55rem 0.65rem 0.6rem; }
+.mp-col .mp-meta, .mp-col .mp-best { font-size: 0.82em; }
+.mp-col .mp-thumb .fm-diff, .mp-col .mp-thumb .mp-loop, .mp-col .mp-thumb svg { position: absolute; z-index: 1; }
