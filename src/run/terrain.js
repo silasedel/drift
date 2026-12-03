@@ -623,7 +623,12 @@ export class Terrain {
       U.uVolc2 = { value: new THREE.Vector4(V.crater ?? 0.09, V.craterDepth ?? 40, V.gully ?? 14, V.profile ?? 1.7) };
       U.uVolR = { value: Array.from(R) };
       hDef = { TG_VOLC: 1 };
+      if (V.smoothRoad) { const E = this._roadSurface(tr, iA, iB, ox, oz, nx * cell, nz * cell); const et = new THREE.DataTexture(E.data, E.w, E.h, THREE.RedFormat, THREE.FloatType); et.needsUpdate = true;
+        U.tVolE = { value: et }; U.uVolE = { value: new THREE.Vector4(ox, oz, E.cell, 0) }; hDef.TG_VOLC_E = 1; this._volETex = et; U.uKeepCliff = { value: 1 }; }   // [isl2]
       this.volcano = { x: cx, z: cz, R };
+      { let ym = 0, k = 0; for (let i = iA; i < iB; i++) { ym += tr.py[i]; k++; } ym /= k; let qx = 0, qz = 0, qn = 0; const hi = [];   // [isl2] the climb: the stretch of lap well above the coast road
+        for (let i = iA; i < iB; i += 2) if (tr.py[i] > ym + 7) { qx += tr.px[i]; qz += tr.pz[i]; qn++; hi.push(i); }
+        if (qn) { qx /= qn; qz /= qn; let r = 0; for (const i of hi) r = Math.max(r, Math.hypot(tr.px[i] - qx, tr.pz[i] - qz)); this.volcano.climb = { x: qx, z: qz, r: r + 40, y: ym + 5 }; } }
       const D = V.demData;
       if (D && D.h && D.n) {
         const f = new Float32Array(D.n * D.n); for (let i = 0; i < f.length; i++) f[i] = D.h[i] / 65535;
@@ -639,12 +644,7 @@ export class Terrain {
     // --- [sak] mountainside: the slope surface the road is benched into (see SIDE_FN)
     if (B.side) {
       const S = this._sideSurface(B.side);
-      if (V.smoothRoad) { const E = this._roadSurface(tr, iA, iB, ox, oz, nx * cell, nz * cell); const et = new THREE.DataTexture(E.data, E.w, E.h, THREE.RedFormat, THREE.FloatType); et.needsUpdate = true;
-        U.tVolE = { value: et }; U.uVolE = { value: new THREE.Vector4(ox, oz, E.cell, 0) }; hDef.TG_VOLC_E = 1; this._volETex = et; U.uKeepCliff = { value: 1 }; }   // [isl2]
       const st = new THREE.DataTexture(S.data, S.w, S.h, THREE.RedFormat, THREE.FloatType); st.needsUpdate = true;
-      { let ym = 0, k = 0; for (let i = iA; i < iB; i++) { ym += tr.py[i]; k++; } ym /= k; let qx = 0, qz = 0, qn = 0; const hi = [];   // [isl2] the climb: the stretch of lap well above the coast road
-        for (let i = iA; i < iB; i += 2) if (tr.py[i] > ym + 7) { qx += tr.px[i]; qz += tr.pz[i]; qn++; hi.push(i); }
-        if (qn) { qx /= qn; qz /= qn; let r = 0; for (const i of hi) r = Math.max(r, Math.hypot(tr.px[i] - qx, tr.pz[i] - qz)); this.volcano.climb = { x: qx, z: qz, r: r + 40, y: ym + 5 }; } }
       U.tSide = { value: st }; U.uSideMap = { value: new THREE.Vector4(S.ox, S.oz, S.cell, 0) };
       U.uSide2 = { value: new THREE.Vector4(B.side.cut ?? 1.1, B.side.fill ?? 0.9, B.side.shoulder ?? 2.2, B.side.detail ?? 14) };
       hDef = { ...(hDef || {}), TG_SIDE: 1 }; this._sideTex = st; this.side = S;
@@ -662,6 +662,7 @@ export class Terrain {
       pass(h2, NOISE + VALLEY + /* glsl */`uniform sampler2D tH; uniform float uOutCell; uniform float uKeepCliff;
         void main(){ vec2 wp = uOrigin + gl_FragCoord.xy * uOutCell; Valley v = valley(wp); ivec2 p = ivec2(gl_FragCoord.xy); ivec2 mx = textureSize(tH, 0) - 1;
           float h0 = texelFetch(tH, p, 0).r; float w = smoothstep(v.P2.z + 7.0, v.P2.z + 26.0, v.d);
+          w *= 1.0 - uKeepCliff * 0.85 * smoothstep(18.0, 36.0, v.t < 0.0 ? v.P3.x : v.P3.y) * (1.0 - smoothstep(60.0, 110.0, v.d));   // [isl2] the high sea cliffs keep their face
           if (w < 0.002) { gl_FragColor = vec4(h0, 0.0, 0.0, 1.0); return; }
           float acc = 0.0, tot = 0.0;
           for (int j = -5; j <= 5; j++) for (int i = -5; i <= 5; i++) { float g = exp(-float(i*i + j*j) / 13.0); acc += texelFetch(tH, clamp(p + ivec2(i, j) * 2, ivec2(0), mx), 0).r * g; tot += g; }
@@ -678,7 +679,6 @@ export class Terrain {
         void main(){ ivec2 p = ivec2(gl_FragCoord.xy); ivec2 mx = textureSize(tH, 0) - 1; float acc = 0.0, tot = 0.0;
           for (int i = -5; i <= 5; i++) { float g = exp(-float(i * i) / 12.0); acc += texelFetch(tH, clamp(p + uDir * i, ivec2(0), mx), 0).r * g; tot += g; }
           gl_FragColor = vec4(acc / tot, 0.0, 0.0, 1.0); }`;
-          w *= 1.0 - uKeepCliff * 0.85 * smoothstep(18.0, 36.0, v.t < 0.0 ? v.P3.x : v.P3.y) * (1.0 - smoothstep(60.0, 110.0, v.d));   // [isl2] the high sea cliffs keep their face
       pass(hbA, BLUR, { tH: U.tH, uDir: { value: new THREE.Vector2(st, 0) } });
       pass(hbB, BLUR, { tH: { value: hbA.texture }, uDir: { value: new THREE.Vector2(0, st) } });
       const h3 = floatRT(nx, nz, { format: THREE.RedFormat });
@@ -824,23 +824,6 @@ export class Terrain {
   // valley floor side.floor). That is exact beside each leg but steps where the nearest leg changes, so the field is blurred
   // away from the road and kept as it is near it. Tunnels (track tag 'tunnel') get a spur over them, ramped in before
   // the portals so the road enters a cut and then the hillside.
-  _sideSurface(o) {
-    const tr = this.track, cell = o.cell || 8, w = Math.ceil(this.sx / cell) + 1, h = Math.ceil(this.sz / cell) + 1, ox = this.ox, oz = this.oz;
-    const ul = Math.hypot(o.up[0], o.up[1]) || 1, ux = o.up[0] / ul, uz = o.up[1] / ul, rise = o.rise ?? 0.45, fall = o.fall ?? 0.6, crest = o.crest ?? 160, floor = o.floor ?? (tr.bounds.minY - 200);
-    const stx = [], stz = [], sty = [], sts = []; for (let i = 0; i < tr.n; i += 2) { stx.push(tr.px[i]); stz.push(tr.pz[i]); sty.push(tr.py[i]); sts.push(i * tr.ds); }
-    // the straight continuation past both ends (the path field does the same), so the slope carries on off the map
-    const last = tr.n - 1; for (let d = 8; d < 1600; d += 8) for (const [i, sg] of [[0, -1], [last, 1]]) { const hd = tr.head[i]; stx.push(tr.px[i] + Math.sin(hd) * d * sg); stz.push(tr.pz[i] + Math.cos(hd) * d * sg); sty.push(tr.py[i]); sts.push(i * tr.ds + d * sg); }
-    const N = stx.length, B = 48, bw = Math.ceil(this.sx / B) + 1, bh = Math.ceil(this.sz / B) + 1, bins = Array.from({ length: bw * bh }, () => []);
-    for (let k = 0; k < N; k++) { const bi = Math.floor((stx[k] - ox) / B), bj = Math.floor((stz[k] - oz) / B); if (bi >= 0 && bj >= 0 && bi < bw && bj < bh) bins[bj * bw + bi].push(k); }
-    const near = (x, z) => {                                     // nearest station: rings of bins until the ring is further than the best
-      const ci = Math.floor((x - ox) / B), cj = Math.floor((z - oz) / B); let best = 1e18, bk = -1;
-      for (let r = 0; r < Math.max(bw, bh); r++) {
-        if (bk >= 0 && (r - 1) * B > Math.sqrt(best)) break;
-        for (let j = cj - r; j <= cj + r; j++) for (let i = ci - r; i <= ci + r; i++) {
-          if (Math.max(Math.abs(i - ci), Math.abs(j - cj)) !== r || i < 0 || j < 0 || i >= bw || j >= bh) continue;
-          for (const k of bins[j * bw + i]) { const dx = x - stx[k], dz = z - stz[k], d = dx * dx + dz * dz; if (d < best) { best = d; bk = k; } }
-        }
-      }
   // [isl2] A smooth surface through the road heights of a closed lap (inverse-distance weights ~1/d^4 over stations every
   // 6 m, fading out by 420 m into a base at the lap's median height; used out to ~200 m from the road): where legs at different heights lie side by side (the
   // switchbacks of a climb) the ground between them is a slope instead of a step on the halfway line. 8 m grid.
@@ -863,6 +846,23 @@ export class Terrain {
     }
     return { data, w, h, cell };
   }
+  _sideSurface(o) {
+    const tr = this.track, cell = o.cell || 8, w = Math.ceil(this.sx / cell) + 1, h = Math.ceil(this.sz / cell) + 1, ox = this.ox, oz = this.oz;
+    const ul = Math.hypot(o.up[0], o.up[1]) || 1, ux = o.up[0] / ul, uz = o.up[1] / ul, rise = o.rise ?? 0.45, fall = o.fall ?? 0.6, crest = o.crest ?? 160, floor = o.floor ?? (tr.bounds.minY - 200);
+    const stx = [], stz = [], sty = [], sts = []; for (let i = 0; i < tr.n; i += 2) { stx.push(tr.px[i]); stz.push(tr.pz[i]); sty.push(tr.py[i]); sts.push(i * tr.ds); }
+    // the straight continuation past both ends (the path field does the same), so the slope carries on off the map
+    const last = tr.n - 1; for (let d = 8; d < 1600; d += 8) for (const [i, sg] of [[0, -1], [last, 1]]) { const hd = tr.head[i]; stx.push(tr.px[i] + Math.sin(hd) * d * sg); stz.push(tr.pz[i] + Math.cos(hd) * d * sg); sty.push(tr.py[i]); sts.push(i * tr.ds + d * sg); }
+    const N = stx.length, B = 48, bw = Math.ceil(this.sx / B) + 1, bh = Math.ceil(this.sz / B) + 1, bins = Array.from({ length: bw * bh }, () => []);
+    for (let k = 0; k < N; k++) { const bi = Math.floor((stx[k] - ox) / B), bj = Math.floor((stz[k] - oz) / B); if (bi >= 0 && bj >= 0 && bi < bw && bj < bh) bins[bj * bw + bi].push(k); }
+    const near = (x, z) => {                                     // nearest station: rings of bins until the ring is further than the best
+      const ci = Math.floor((x - ox) / B), cj = Math.floor((z - oz) / B); let best = 1e18, bk = -1;
+      for (let r = 0; r < Math.max(bw, bh); r++) {
+        if (bk >= 0 && (r - 1) * B > Math.sqrt(best)) break;
+        for (let j = cj - r; j <= cj + r; j++) for (let i = ci - r; i <= ci + r; i++) {
+          if (Math.max(Math.abs(i - ci), Math.abs(j - cj)) !== r || i < 0 || j < 0 || i >= bw || j >= bh) continue;
+          for (const k of bins[j * bw + i]) { const dx = x - stx[k], dz = z - stz[k], d = dx * dx + dz * dz; if (d < best) { best = d; bk = k; } }
+        }
+      }
       if (bk < 0) for (let k = 0; k < N; k++) { const dx = x - stx[k], dz = z - stz[k], d = dx * dx + dz * dz; if (d < best) { best = d; bk = k; } }
       return bk;
     };
@@ -1285,6 +1285,7 @@ const TERRAIN_PBR_COLOR = /* glsl */`
     float ySea = vAtW.y - uGE.x, bNz = (nzA - 0.5) * 1.8 + (nzB - 0.5) * 0.9 + (macro - 0.5) * 1.2;
     float wBeach = (1.0 - smoothstep(uGE.y * 0.6, uGE.y, ySea + bNz)) * (1.0 - smoothstep(0.28, 0.5, slope - max(0.0, 1.2 - ySea) * 0.25));   // [isl] sand from the waterline up the gentle shore
     float wAsh = smoothstep(uGE.z - uGE.w, uGE.z + uGE.w, vAtW.y + (macro - 0.5) * 70.0 + (nzA - 0.5) * 40.0 + (patchN - 0.5) * 18.0);   // [isl] bare cinder and ash above the vegetation line
+    wAsh = max(wAsh, (1.0 - smoothstep(uGG.z * 0.65, uGG.z, length(vAtW.xz - uGG.xy) + (macro - 0.5) * 40.0)) * smoothstep(uGG.w, uGG.w + 9.0, vAtW.y + (nzA - 0.5) * 8.0 + (patchN - 0.5) * 6.0) * (1.0 - smoothstep(uGG.w + 45.0, uGG.w + 75.0, vAtW.y + (macro - 0.5) * 30.0)) * 0.96);   // [isl2] the climb: dark cinder and basalt round the road up the flank
     wScree = max(wScree * mix(0.3, 1.0, wAsh), wAsh); wAlt *= 1.0 - wAsh * 0.85; wCover *= 1.0 - wAsh;   // below the ash line steep jungle slopes stay green
     #endif
   #elif TG_KIND == 1
@@ -1302,7 +1303,6 @@ const TERRAIN_PBR_COLOR = /* glsl */`
     float wSlick = smoothstep(0.515, 0.54, slick) * smoothstep(uGB.x + 4.0, uGB.x + 12.0, roadD) * (1.0 - wCover);
     wRock = max(wRock, wSlick); wAlt *= 1.0 - wSlick;
   #endif
-    wAsh = max(wAsh, (1.0 - smoothstep(uGG.z * 0.65, uGG.z, length(vAtW.xz - uGG.xy) + (macro - 0.5) * 40.0)) * smoothstep(uGG.w, uGG.w + 9.0, vAtW.y + (nzA - 0.5) * 8.0 + (patchN - 0.5) * 6.0) * (1.0 - smoothstep(uGG.w + 45.0, uGG.w + 75.0, vAtW.y + (macro - 0.5) * 30.0)) * 0.96);   // [isl2] the climb: dark cinder and basalt round the road up the flank
   // ---- flat-projected layers
   tgTop(2.0, vAtW.xz, dPx.xz, dPy.xz, nearG, cA, cN);
   col = cA.rgb * baseTint; rgh = cA.a; nT = cN.xy * 2.0 - 1.0; aoD = cN.z; hAcc = cN.w;
