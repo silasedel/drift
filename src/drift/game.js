@@ -292,6 +292,7 @@ export class Game {
     // the engine is heard only while the car is on screen: driving, or idling in the garage
     const aud = this.state === 'play' || this.state === 'countdown' || (this.state === 'menu' && !!this.showroomOn);
     if (aud !== this._aud) { this._aud = aud; this.audio.suspend && this.audio.suspend(!aud); }
+    if (this.audio.setGarage) this.audio.setGarage(this.state === 'menu' && !!this.showroomOn);   // garage music (and no map ambience) while browsing cars
     // menu pages that sit on the title art need no 3D frame at all
     const covered = (this.state === 'menu' || this.state === 'title' || this.state === 'boot') && !this.showroomOn;
     if (covered !== this.covered) { this.covered = covered; this.boot_ && this.boot_.setArt(covered); if (!covered) this.cam.init = false; }
