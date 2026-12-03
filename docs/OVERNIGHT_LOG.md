@@ -566,3 +566,30 @@ User feedback on the winter map (four points), fixed in that order.
 - The wall at s 1880 is still dark: it is back-lit by the late sun, and the haze helps only a little at 150 m.
 - Some snow caps on bough cards near the camera have a crisp, cut-out edge (alpha-tested cards); the pine textures have no separate snow layer.
 - Valley has a single billboard (its other big corners have no level ground 13-22 m off the rail); not changed.
+
+## December downloads: ships, bollards, saguaros, juniper, sagebrush, Japanese signs [imp]
+
+**Imported (source -> prop; built by `tools/env/scripts/build_import_props.py`, registered by `register_import_props.py` into the `[imp]` block of `assets.js` and `manifest.json`)**
+- `cargo-ship-09` (OBJ, 2.9 M tris) -> `ship_container` 60k / `ship_container_lod` 20k: 180 m feeder, beam narrowed to 29 m and hull depth to 22 m (the model is stubby), its modelled deck cargo (12 container materials with stencilled codes) dropped, 33 materials merged to 8, double sided (half the source hull plates face inward). No brands or logos on the remaining textures. Bow +Z, origin at the keel.
+- `cargo-ship-v2-pbr` (7.4k tris, 2K PBR; its FBX pointed at missing .psd files, the PNGs are linked by hand) -> `ship_coaster` 95 m rusty general-cargo coaster, 512 px maps.
+- `industrial-traffic-barrier-pole-game-ready` -> `bollard_steel` (2.5k tris, 1K PBR). It is a 1.2 m galvanised safety bollard, not a boom-barrier arm, so the boom arms at the gate are drawn boxes.
+- `realistic-hd-saguaro-cactus-{530,2030,2930,1930,1430,2730,730}` -> `sag_a`..`sag_g`: the LOD2 meshes (0.4-3.6k tris; LOD0/1 are 0.1-1.6 M), real heights 2.4-8 m, flowers dropped, bark colour + normal 1K.
+- `cactus` (30k) -> `cactus_young` 2.6k, 2.6 m two-armed young saguaro. `realistic-saguaro-cactus-1-3d-model-free` (Meshy AI, 22k) -> `cactus_organ` 2.5k, 2.3 m (root ball sunk in game).
+- `juniper` (Tree IT ASCII FBX 6.1, refused by Blender and assimp) -> read by the new `fbx6_to_obj.py` -> `juniper` 2.6k tris, crown widened to a broad 2.3 x 3.8 m Utah-juniper shape, alpha-tested branch cards (`leaves_*` so the leaf shader / impostor crown shading apply).
+- `dried-sagebrush` (one 280-tri sprig) -> `rr_sagebrush`: four sprigs leaned and turned into a 1 m clump, 1.1k tris.
+- `japanese-road-signs-28-road-signs-and-more` -> `jp_speed40/50/60`, `jp_noentry`, `jp_stop`, `jp_slow` (~1.25-1.5k tris each with the 2.5 m pole, 2 materials; plates planar-dissolved from 7.4k; the plates' second alpha link made the faces punch through and is dropped). Committed in 27f89a7 but **not placed**: Sakura Pass moved to its own agent. The pack has no yellow curve-warning diamonds; its two curve mirrors (`Mirroir_3` / `_6` on `Poteau_superieur`) were not extracted.
+- `lighthouse/` skipped (already on Coastal Cliffs).
+
+**Where used**
+- Harbor Yard (`dress_harbor.js`): the box-built moored ship is replaced by `ship_container` (THREE.LOD, 20k version past 420 m) along the quay at mid-berth, 10 m draft, its open holds filled with the yard's own container liveries (two tiers in the hold, 0-4 on deck, 40 ft bays, ~560 boxes); mooring lines re-hung to the new rail height; night-only deck floods, mast-head, side lights and lit cabin windows (lamp() no-ops by day, like the rest of the yard). `ship_coaster` rides at anchor ~130 m out in the channel among the buoys (fog swallows it most of the time). Steel bollards round every yard light pole and crane base and along the cafe frontage; the cafe lot entry gets two boom barriers (yellow housing, red-and-white 4.2 m arm, fork rest). The old procedural ship remains as the fallback.
+- Red Rock (`dress.js` NATURE.redrock + the [rr] block): saguaros and junipers planted through the nature tree system (stands: juniper patches where the stand noise is low, mixed saguaros elsewhere; `minNy 0.9 / steepNy 0.88` keeps them on the floor and lower slopes, never on the risers; meshes to 170 m, baked lit impostors beyond; 1,160 trees). Sagebrush clumps replace most of the tinted `bush_dry` (silver-green tint; the dead-brush kind uses the clump as it comes), visible to 150 m; a share stays the cheap card bush to the old 250 m. A few young cacti (`cactus_young`, `cactus_organ`) a step back from the barrier. Pinyons (pine_c) thinned from 0.3 to 0.12 per 9 m. The 793df57 note said saguaros are Sonoran, not sandstone country; the user asked for cacti in the desert, so they are back, sparse and on the flats.
+- Airfield and Lone Star: no cacti (dry grassland / Texas hill country, they do not read as cactus desert). Night City road closures unchanged (the bollard is not a closure barrier).
+
+**Measured** (dev server, high, chase points; other agents' perf work landed in the same tree during the session, so draw calls moved for reasons outside this change)
+- Red Rock at 8/30/53/75/90 %: before 446/368/377/363/369 calls, 1.54/1.73/1.80/1.86/1.77 M tris; after 340/262/273/257/265 calls, 1.50/1.93/2.18/1.92/1.84 M tris. A first version with 6-sprig sagebrush to 250 m added ~1 M tris; clumps cut to 4 sprigs and 150 m.
+- Harbor at 15/40/60/85 %: before 348/343/375/316 calls, 1.88/1.78/1.96/1.27 M; after 203/200/238/167 calls, 1.85/1.79/1.98/1.08 M (the ship model in view replaces ~2,000 deck boxes of the old ship).
+- No console errors on redrock or harbor; `vite build` to a scratch dir passes.
+
+**Shots** (`dev/shots/`): `imp_before_{harbor,redrock,sakura}_*.jpg`, `new_redrock_{8,30,53,75,90}.jpg`, `new_redrock_look30/look53/close42/air75.jpg`, `new_harbor_{15,40,60,85}.jpg`, `new_harbor_ship_deck/ship_water/ship_quay/ship_bow/coaster_near/gate/quaychase.jpg`.
+
+**Not done / issues**: the saguaros read darker green than real ones in the low Red Rock sun (bark material, no per-species tint in the stands system); the juniper is a stretched columnar tree, not a gnarled multi-trunk Utah juniper; the container ship's textures are low-res photo crops (fine at quay distance, soft from the deck); the ship has no collision (it is in the water beyond the quay); the boom barriers are boxes; Japanese signs are built but placement is left to the Sakura agent.

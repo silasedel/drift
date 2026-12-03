@@ -3246,6 +3246,230 @@
    "kb": 146,
    "credit": "japanese-road-signs-28-road-signs-and-more (user download, licensed by the user)",
    "note": "jokou / SLOW inverted triangle (329-A); face +Z, origin pole base"
+  },
+  {
+   "name": "ship_container",
+   "size": [
+    29.35,
+    44.26,
+    180.0
+   ],
+   "tris": 59991,
+   "tags": [
+    "harbor",
+    "ship"
+   ],
+   "kb": 2466,
+   "credit": "cargo-ship-09 (Cargo Ship 09) (user download, licensed by the user)",
+   "origin": "keel-centre"
+  },
+  {
+   "name": "ship_coaster",
+   "size": [
+    14.71,
+    26.55,
+    95.0
+   ],
+   "tris": 7374,
+   "tags": [
+    "harbor",
+    "ship"
+   ],
+   "kb": 874,
+   "credit": "cargo-ship-v2-pbr (user download, licensed by the user)",
+   "origin": "keel-centre"
+  },
+  {
+   "name": "bollard_steel",
+   "size": [
+    0.34,
+    1.22,
+    0.35
+   ],
+   "tris": 2472,
+   "tags": [
+    "harbor",
+    "city",
+    "street"
+   ],
+   "kb": 816,
+   "credit": "industrial-traffic-barrier-pole-game-ready (user download, licensed by the user)",
+   "note": "galvanised steel safety bollard on a base plate, 1.2 m"
+  },
+  {
+   "name": "sag_a",
+   "size": [
+    2.67,
+    7.94,
+    2.31
+   ],
+   "tris": 3604,
+   "tags": [
+    "redrock",
+    "tree",
+    "cactus"
+   ],
+   "kb": 525,
+   "credit": "realistic-hd-saguaro-cactus-530 (Carnegiea gigantea HD, Standard, many arms, LOD2, flowers dropped) (user download, licensed by the user)"
+  },
+  {
+   "name": "sag_b",
+   "size": [
+    3.24,
+    7.6,
+    2.64
+   ],
+   "tris": 2348,
+   "tags": [
+    "redrock",
+    "tree",
+    "cactus"
+   ],
+   "kb": 490,
+   "credit": "realistic-hd-saguaro-cactus-2030 (Carnegiea gigantea HD, Standard, LOD2, flowers dropped) (user download, licensed by the user)"
+  },
+  {
+   "name": "sag_c",
+   "size": [
+    1.57,
+    6.05,
+    1.68
+   ],
+   "tris": 2114,
+   "tags": [
+    "redrock",
+    "tree",
+    "cactus"
+   ],
+   "kb": 463,
+   "credit": "realistic-hd-saguaro-cactus-2930 (Carnegiea gigantea HD, Western, LOD2, flowers dropped) (user download, licensed by the user)"
+  },
+  {
+   "name": "sag_d",
+   "size": [
+    2.38,
+    5.77,
+    2.03
+   ],
+   "tris": 2570,
+   "tags": [
+    "redrock",
+    "tree",
+    "cactus"
+   ],
+   "kb": 477,
+   "credit": "realistic-hd-saguaro-cactus-1930 (Carnegiea gigantea HD, Standard, LOD2, flowers dropped) (user download, licensed by the user)"
+  },
+  {
+   "name": "sag_e",
+   "size": [
+    1.71,
+    5.35,
+    1.23
+   ],
+   "tris": 1584,
+   "tags": [
+    "redrock",
+    "tree",
+    "cactus"
+   ],
+   "kb": 448,
+   "credit": "realistic-hd-saguaro-cactus-1430 (Carnegiea gigantea HD, Western, LOD2, flowers dropped) (user download, licensed by the user)"
+  },
+  {
+   "name": "sag_f",
+   "size": [
+    0.63,
+    2.84,
+    0.47
+   ],
+   "tris": 778,
+   "tags": [
+    "redrock",
+    "tree",
+    "cactus"
+   ],
+   "kb": 368,
+   "credit": "realistic-hd-saguaro-cactus-2730 (Carnegiea gigantea HD, Western, young, LOD2, flowers dropped) (user download, licensed by the user)"
+  },
+  {
+   "name": "sag_g",
+   "size": [
+    0.25,
+    2.39,
+    0.25
+   ],
+   "tris": 374,
+   "tags": [
+    "redrock",
+    "tree",
+    "cactus"
+   ],
+   "kb": 189,
+   "credit": "realistic-hd-saguaro-cactus-730 (Carnegiea gigantea HD, Totem, young spear, LOD2, flowers dropped) (user download, licensed by the user)"
+  },
+  {
+   "name": "cactus_young",
+   "size": [
+    0.92,
+    2.6,
+    0.39
+   ],
+   "tris": 2600,
+   "tags": [
+    "redrock",
+    "plant",
+    "cactus"
+   ],
+   "kb": 652,
+   "credit": "cactus (Cactus.glb) (user download, licensed by the user)"
+  },
+  {
+   "name": "cactus_organ",
+   "size": [
+    0.67,
+    2.3,
+    1.02
+   ],
+   "tris": 2477,
+   "tags": [
+    "redrock",
+    "plant",
+    "cactus"
+   ],
+   "kb": 508,
+   "credit": "realistic-saguaro-cactus-1-3d-model-free (Meshy AI \"Desert Sentinel\") (user download, licensed by the user)"
+  },
+  {
+   "name": "juniper",
+   "size": [
+    2.25,
+    3.8,
+    2.33
+   ],
+   "tris": 2616,
+   "tags": [
+    "redrock",
+    "tree"
+   ],
+   "kb": 680,
+   "credit": "juniper (Tree IT, ASCII FBX 6 read by fbx6_to_obj.py) (user download, licensed by the user)",
+   "note": "leaf cards: material leaves_*, alpha-tested"
+  },
+  {
+   "name": "rr_sagebrush",
+   "size": [
+    1.03,
+    1.05,
+    0.67
+   ],
+   "tris": 1120,
+   "tags": [
+    "redrock",
+    "plant"
+   ],
+   "kb": 158,
+   "credit": "dried-sagebrush (dried sagebrush.blend, 6 sprigs arranged into a clump) (user download, licensed by the user)"
   }
  ],
  "credits": [

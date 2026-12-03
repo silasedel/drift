@@ -49,7 +49,16 @@ const NATURE = {
     rocks: 0.4, logs: 0.25,
   },
   redrock: {
-    stands: null,
+    // [imp] the user's saguaros (seven HD scans, 2.4-8 m, young spears to many-armed giants) standing alone on the desert
+    // floor and the gentle lower slopes, never on the sandstone risers (minNy / steepNy: level ground only); Utah junipers
+    // (the user's juniper, dark olive) in loose patches where the stand noise is low. Real meshes near, lit impostors far.
+    stands: [
+      [-0.2, [['juniper', 3], ['sag_f', 0.5], ['sag_g', 0.4], ['sag_c', 0.3]]],
+      [9, [['sag_a', 0.8], ['sag_b', 1.1], ['sag_c', 1.3], ['sag_d', 1.1], ['sag_e', 1.4], ['sag_f', 1.2], ['sag_g', 0.9], ['juniper', 0.35]]],
+    ],
+    standJitter: 0.3, spacing: { juniper: 3.2, sag_a: 4.5, sag_b: 4.5, sag_c: 3.5, sag_d: 4, sag_e: 3.5, sag_f: 2.5, sag_g: 2.5 },
+    forest: { base: 0.05, mask: 0.04, near: 0.06, farT: 460, minNy: 0.9, steepNy: 0.88 }, heavyAt: 4000, lodK: 1.0,
+    leafTint: { juniper: [0.5, 0.56, 0.4] },
     bush: null,
     grass: { tint: [0.98, 0.86, 0.7], dry: [1.08, 0.94, 0.76], vary: 0.18, verge: 0.3, field: 0.1, band: 30, kinds: [['seed', 4], ['tuft', 0.8]] },   // [rr] sparse sun-bleached bunchgrass
     rocks: 0, logs: 0,
@@ -429,11 +438,13 @@ export async function dressRoadside(level, A, progress) {
     }
   }
   // ---- [rr] canyon-country scrub: big sagebrush and blackbrush (Poly Haven rooibos scan, silver / dark tints) spaced out
-  // over the pavement, dead brush, yucca rosettes, and low pinyon / juniper on the level treads. No saguaros: they grow
-  // only in the Sonoran desert, not among the sandstone.
+  // over the pavement, dead brush, yucca rosettes, and low pinyon / juniper on the level treads. [imp] The sagebrush and dead
+  // brush are now the user's dried-sagebrush clumps (rr_sagebrush), with the odd young cactus near the road; the saguaros and
+  // junipers themselves are planted as trees (NATURE.redrock.stands: meshes near, impostors far).
   if (id === 'redrock') {
     const D = 250, o = { range: D + 400, back: D + 400, dist: [0, D + 2], maxInst: 3000 }, fxS = { wind: [0.03, 1.0, 0.01], transl: 0.2, fade: [-2, -1, D * 0.75, D], shrink: true }, fxC = { fade: [-2, -1, D * 0.75, D], shrink: true };
-    const plants = [['sage', 5], ['ephedra', 3], ['ephedra_lo', 2.4], ['black', 2.2], ['dead', 1.6], ['yucca', 1.1]];
+    const oS = { ...o, dist: [0, 150], maxInst: 2500 }, fxSS = { ...fxS, fade: [-2, -1, 115, 150] };   // [imp] the sagebrush clumps (1.1k tris) only out to 150 m
+    const plants = [['sage', 5], ['ephedra', 3], ['ephedra_lo', 2.4], ['black', 2.2], ['dead', 1.6], ['yucca', 1.1], ['cyoung', 0.22], ['corgan', 0.12]];   // [imp] + young cacti
     for (let s = sA; s < sB; s += 2.0) for (const side of [-1, 1]) for (let rep2 = 0; rep2 < 2; rep2++) {
       const u = rng.next(), kind = pick(plants, rng.next());
       const ss = s + (rng.next() - 0.5) * 2, tt = side * (railT(ss) + 1.2 + Math.pow(u, 1.4) * 64), p = at(ss, tt);
@@ -441,16 +452,18 @@ export async function dressRoadside(level, A, progress) {
       if (rng.next() > (0.16 + 0.6 * Math.max(0, cl + 0.2)) * Math.min(1.25, q)) continue;
       terrain.normal(p.x, p.z, _n, 2); if (_n.y < 0.8) continue;
       const tv = 0.85 + rng.next() * 0.25, yaw = rng.next() * 6.283;
-      if (kind === 'sage') { const sc = 0.4 + rng.next() * 0.55; await put('bush_dry', ss, p.x, p.z, yaw, sc, { sink: 0.08 * sc, rgb: [0.68, 0.74, 0.62], tint: tv, sy: 0.65 + rng.next() * 0.3, ...o, fx: fxS }); }
+      if (kind === 'sage') { const sc = 0.7 + rng.next() * 0.7; if (rng.next() < 0.35) { await put('bush_dry', ss, p.x, p.z, yaw, 0.4 + rng.next() * 0.55, { sink: 0.06, rgb: [0.68, 0.74, 0.62], tint: tv, sy: 0.65 + rng.next() * 0.3, ...o, fx: fxS }); continue; }   // a share stays the cheap card bush (seen to D)
+        await put('rr_sagebrush', ss, p.x, p.z, yaw, sc, { sink: 0.04 * sc, rgb: [0.78, 0.86, 0.74], tint: tv, sy: 0.75 + rng.next() * 0.35, ...oS, cast: sc > 1.1, fx: fxSS }); }   // [imp] the user's sagebrush, pulled toward its silver-green
       else if (kind === 'ephedra') { const sc = 0.7 + rng.next() * 0.5; await put('rr_sage', ss, p.x, p.z, yaw, sc, { sink: 0.06 * sc, rgb: [0.95, 1.0, 0.88], tint: tv, sy: 0.7 + rng.next() * 0.3, ...o, cast: false, fx: fxS }); }
       else if (kind === 'ephedra_lo') { const sc = 0.55 + rng.next() * 0.45; await put('rr_sage_lo', ss, p.x, p.z, yaw, sc, { sink: 0.04 * sc, rgb: [0.9, 0.94, 0.82], tint: tv, sy: 0.7 + rng.next() * 0.3, ...o, cast: false, fx: fxS }); }
       else if (kind === 'black') { const sc = 0.35 + rng.next() * 0.35; await put('bush_dry', ss, p.x, p.z, yaw, sc, { sink: 0.06 * sc, rgb: [0.46, 0.43, 0.37], tint: tv, sy: 0.6 + rng.next() * 0.3, ...o, fx: fxS }); }
-      else if (kind === 'dead') { const sc = 0.35 + rng.next() * 0.4; await put('bush_dry', ss, p.x, p.z, yaw, sc, { sink: 0.02, rgb: [0.86, 0.72, 0.6], tint: tv, sy: 0.7 + rng.next() * 0.3, ...o, fx: fxS }); }
+      else if (kind === 'dead') { const sc = 0.55 + rng.next() * 0.5; await put('rr_sagebrush', ss, p.x, p.z, yaw, sc, { sink: 0.02, rgb: [1.05, 0.95, 0.86], tint: tv, sy: 0.7 + rng.next() * 0.3, ...oS, cast: false, fx: fxSS }); }   // [imp] dried sagebrush as it comes
+      else if (kind === 'cyoung' || kind === 'corgan') { if (Math.abs(tt) < railT(ss) + 4) continue; const sc = 0.6 + rng.next() * 0.6; await put(kind === 'cyoung' ? 'cactus_young' : 'cactus_organ', ss, p.x, p.z, yaw, sc, { sink: (kind === 'corgan' ? 0.18 : 0.05) * sc, tint: tv, ...o, fx: fxC, clear: railOff + 3 }); }   // [imp] young cacti, a step back from the barrier
       else await put('agave', ss, p.x, p.z, yaw, 0.45 + rng.next() * 0.5, { sink: 0.02, rgb: [0.82, 0.92, 0.7], tint: tv, ...o, fx: fxC });
     }
     // pinyon / juniper: small dark conifers (pine_c at a third of its size) alone or in twos on the flat treads
     for (let s = sA; s < sB; s += 9) for (const side of [-1, 1]) {
-      if (rng.next() > 0.3 * Math.min(1.2, q)) continue;
+      if (rng.next() > 0.12 * Math.min(1.2, q)) continue;   // [imp] fewer: the junipers are real now (NATURE.redrock.stands), these are the pinyons among them
       const tt = side * (railT(s) + 6 + Math.pow(rng.next(), 0.8) * 150), p = at(s, tt);
       terrain.normal(p.x, p.z, _n, 3); if (_n.y < 0.93) continue;
       for (let k = 0, n = rng.next() < 0.3 ? 2 : 1; k < n; k++) {

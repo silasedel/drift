@@ -180,8 +180,51 @@ export async function dressHarbor(level, A) {
     lamp(o.x, o.y + 48.6, o.z, RED, 6, 0.3, 'lamp'); lamp(o.x + fx * 52, o.y + 47.5, o.z + fz * 52, RED, 6, 0.3, 'lamp');
     lamp(o.x + fx * 30, o.y + 36, o.z + fz * 30, SODIUM, 26, 0.6, 'flood'); masts.push(new THREE.Vector3(o.x + fx * 6, o.y + 30, o.z + fz * 6));
   }
-  // the moored ship: dark hull with a red boot-top, white accommodation aft, deck cargo of real containers in 40 ft bays
-  {
+  // [imp] the moored ship is the user's container ship model (ship_container, 180 m feeder, 29 m beam, hull 21.8 m keel to
+  // rail, origin at the keel, bow +Z): rigid along the quay at the middle of the berth, 10 m draft, its open holds filled with
+  // container_q / container_20 stacks in 40 ft bays (two tiers inside the hold, 1-4 above the rail), deck floods and
+  // accommodation lights, mooring lines from the bollards. A 95 m general-cargo coaster (ship_coaster) rides at anchor out in
+  // the channel. The box-built ship below stays as the fallback when the model is missing.
+  const shipInfo = A && A.propInfo && A.propInfo('ship_container'), ships = [];
+  if (shipInfo) {
+    const o = P(sM, 0), beam = 29.3, DRAFT = 10, RAIL = 21.8, tC = wS * (Wq(sM) + 2.6 + beam / 2);
+    const ax = Math.sin(o.h), az = Math.cos(o.h), rx = -Math.cos(o.h), rz = Math.sin(o.h);   // along the road / to its right
+    const at = (a, c) => ({ x: o.x + rx * tC + ax * a + rx * c, z: o.z + rz * tC + az * a + rz * c });
+    const c0 = at(0, 0), wy = level.waterY ? level.waterY(c0.x, c0.z, sM) : o.y - 1.3, keel = (wy > -1e8 ? wy : o.y - 1.3) - DRAFT, deck = keel + RAIL;
+    ships.push({ name: 'ship_container', lod: 'ship_container_lod', x: c0.x, y: keel, z: c0.z, yaw: o.h + (wS > 0 ? Math.PI : 0), s: sM });   // bow toward the open edge end
+    const bow = wS > 0 ? -1 : 1;                                                                // model +Z in road-along terms
+    // holds: between the aft house (model z -59 and aft) and the forecastle house (z +55): 40 ft bays of two 20 ft boxes
+    for (let a = -50; a <= 46; a += 12.9) for (let c = -4; c <= 4; c++) {
+      const top = 2 + Math.floor(hash(a * 0.37 + c * 1.9) * 4.6) + (Math.abs(c) > 3 ? -1 : 0);    // two tiers in the hold + 0-4 on deck
+      if (hash(a * 1.3 + c * 0.7) < 0.06) continue;                                                // the odd empty slot
+      for (let j = 0; j < top; j++) for (const d of [-3.1, 3.1]) {
+        const p = at(bow * (a + d), c * (Wc + 0.12)), id = Math.floor(a * 5 + c * 17 + j * 91 + (d > 0 ? 7 : 0));
+        conts.push([p.x, deck - 2 * Hc + 0.2 + j * Hc, p.z, o.h, boxOf(hash(id), Math.floor(a / 13) + c * 7), 0.86 + hash(id + 1) * 0.14, sM + a]);
+      }
+    }
+    // lights (night only, like every lamp here): deck floods on the house fronts, white mast-head and red / green sidelights
+    for (const [a, c, up, hex, k, r] of [[-56, 0, RAIL + 18, WHITE_LED, 8, 0.4], [54, 0, RAIL + 9, WHITE_LED, 7, 0.35], [-56, -11, RAIL + 2, SODIUM, 10, 0.4], [-56, 11, RAIL + 2, SODIUM, 10, 0.4],
+      [54, -10, RAIL + 2, SODIUM, 9, 0.4], [54, 10, RAIL + 2, SODIUM, 9, 0.4], [-60, 0, RAIL + 30, WHITE_LED, 5, 0.3], [-62, -14.2, RAIL + 14, RED, 4, 0.25], [-62, 14.2, RAIL + 14, 0x30ff60, 4, 0.25]]) {
+      const p = at(bow * a, wS * c); lamp(p.x, keel + up, p.z, hex, k, r, hex === WHITE_LED || hex === SODIUM ? 'flood' : 'lamp');
+    }
+    if (night) for (let f = 0; f < 4; f++) for (let k = -4; k <= 4; k++) if (hash(f * 13 + k) < 0.45) { const p = at(bow * -51.5, k * 2.6); glows.push([p.x, keel + RAIL + 4 + f * 2.9, p.z, 0.26, hash(k + f) < 0.6 ? 0xffd9a0 : COOL, 0.5]); }   // lit cabins on the aft house front
+    masts.push(new THREE.Vector3(at(bow * -50, 0).x, deck + 6, at(bow * -50, 0).z), new THREE.Vector3(at(bow * 50, 0).x, deck + 5, at(bow * 50, 0).z));
+    // mooring lines: head, breast and stern lines from the quay bollards up to the rail on the quay side
+    const side = -wS * (beam / 2 - 0.8);
+    for (const a of [-80, -62, -20, 24, 62, 80]) {
+      const s = sM + a; if (openEdge(s, 12)) continue;
+      const b = P(s, wS * (Wq(s) - 0.9 - 0.2)), d = at(a + (a < 0 ? -10 : 10) * (Math.abs(a) > 50 ? 1 : 0), side), dx = d.x - b.x, dz = d.z - b.z, hz = Math.hypot(dx, dz), dy = deck - (b.y ?? o.y) - 0.6;
+      box((b.x + d.x) / 2, o.y + 0.6 + dy / 2, (b.z + d.z) / 2, 0.07, 0.07, Math.hypot(hz, dy), Math.atan2(dx, dz), 0x8a8270, 0.8, -Math.atan2(dy, hz));
+    }
+    // the coaster at anchor out in the channel, swung a little to the tide
+    if (A.propInfo('ship_coaster') && level.waterY) {
+      const sA2 = Math.min(sQb - 40, sM + 120), q = P(sA2, wS * (Wq(sA2) + 128)), wy2 = level.waterY(q.x, q.z, sA2);
+      if (wy2 > -1e8) ships.push({ name: 'ship_coaster', x: q.x, y: wy2 - 5.2, z: q.z, yaw: q.h + 0.55 + (wS > 0 ? 0 : Math.PI), s: sA2 });
+      if (wy2 > -1e8) { lamp(q.x, wy2 + 20, q.z, WHITE_LED, 4, 0.3, 'lamp'); }   // anchor light
+    }
+  }
+  // the moored ship (fallback): dark hull with a red boot-top, white accommodation aft, deck cargo of real containers in 40 ft bays
+  if (!shipInfo) {
     const LEN = Math.min(280, sQb - sQa + 30), o = P(sM, 0), beam = 36, tC = wS * (Wq(sM) + 3 + beam / 2), y = o.y;
     lbox(o, tC, 4.5, 0, beam, 17, LEN, 0x161d26); lbox(o, tC, -2.2, 0, beam + 0.3, 3.4, LEN + 0.3, 0x5a1f18); lbox(o, tC, 13.3, 0, beam + 0.4, 0.5, LEN + 0.6, 0x8e908e, 0.8);
     lbox(o, tC, 9, LEN / 2 + 8, beam * 0.55, 13, 18, 0x161d26); lbox(o, tC, 9, -LEN / 2 - 6, beam * 0.7, 12, 14, 0x161d26);   // bow and stern
@@ -203,6 +246,30 @@ export async function dressHarbor(level, A) {
     }
   }
 
+  // [imp] steel safety bollards (bollard_steel): round every yard light pole and crane base, along the cafe's frontage, and
+  // a terminal entry for the cafe lot: two red-and-white boom barriers on their housings, a bollard at each housing
+  const bolls = [];
+  if (A && A.propInfo && A.propInfo('bollard_steel')) {
+    const bl = bolls, booms = [];
+    for (const c of poles) for (let k = 0; k < 3; k++) { const a = c[3] + Math.PI + (k - 1) * 0.9; bl.push([c[0] + Math.sin(a) * 1.1, c[1], c[2] + Math.cos(a) * 1.1, 0, 1, null, c[6]]); }
+    for (const c of cranes) for (let k = 0; k < 4; k++) { const a = c[3] + Math.PI / 4 + k * Math.PI / 2; bl.push([c[0] + Math.sin(a) * 9.6, c[1], c[2] + Math.cos(a) * 9.6, 0, 1, null, c[6]]); }
+    if (cafe) {
+      const side = cafe.sd ? 1 : -1;
+      for (let a = -21; a <= 21; a += 2.6) { if (Math.abs(a) < 5.4) continue; const p = P(cafe.s + a, side * (E(cafe.s + a) + 0.55)); bl.push([p.x, p.y - 0.02, p.z, 0, 1, null, cafe.s + a]); }
+      for (const dir of [-1, 1]) {   // the lot entry: housings 0.9 m in from each side of the 9 m gap, booms down across it
+        const h = P(cafe.s + dir * 4.6, side * (E(cafe.s) + 1.1)), b = P(cafe.s + dir * 4.6, side * (E(cafe.s) + 2.1));
+        bl.push([b.x, b.y - 0.02, b.z, 0, 1, null, cafe.s]); booms.push({ x: h.x, y: h.y, z: h.z, h: h.h, dir });
+      }
+    }
+    if (booms.length) {   // housing (yellow box), the 4.2 m arm in red and white bands on its pivot, a fork rest at the far end
+      for (const b of booms) {
+        const ax = Math.sin(b.h) * -b.dir, az = Math.cos(b.h) * -b.dir;
+        box(b.x, b.y + 0.55, b.z, 0.4, 1.1, 0.4, b.h, 0xd8b020, 0.9);
+        for (let k = 0; k < 7; k++) { const u = 0.35 + k * 0.6; box(b.x + ax * u, b.y + 0.95, b.z + az * u, 0.07, 0.09, 0.6, b.h, k % 2 ? 0xe8e8e2 : 0xc0221a, 1); }
+        box(b.x + ax * 4.35, b.y + 0.45, b.z + az * 4.35, 0.08, 0.9, 0.08, b.h, 0x9a9a96, 0.9);
+      }
+    }
+  }
   // ---- THE STACK: a tall mast on top of the pyramid, floods all round
   if (stack && night) {
     const inS = stackSide ? 1 : -1, c = P(big.sApex, inS * big.radius), y = c.y + 6 * Hc, H = 26;
@@ -268,6 +335,16 @@ export async function dressHarbor(level, A) {
   };
   await inst('jersey_striped', waterB);                                                   // red-and-white striped barriers along the quay (Fence 1)
   await inst('st_dockbollard', bollards); await inst('lamp_arm', poles); await inst('crane_mhc', cranes);
+  // [imp] the ships: one mesh set each (a THREE.LOD swaps the 60k-tri moored ship for its 20k-tri version past 420 m)
+  for (const sh of ships) {
+    const near = await A.loadPropMeshes(sh.name).catch(() => []); if (!near.length) continue;
+    const far = sh.lod ? await A.loadPropMeshes(sh.lod).catch(() => []) : [];
+    const grp = (parts) => { const g = new THREE.Group(); for (const p of parts) { const m = new THREE.Mesh(p.geometry, p.material); m.castShadow = true; m.receiveShadow = true; g.add(m); } return g; };
+    const obj = far.length ? new THREE.LOD() : grp(near);
+    if (far.length) { obj.addLevel(grp(near), 0); obj.addLevel(grp(far), 420); }
+    obj.position.set(sh.x, sh.y, sh.z); obj.rotation.y = sh.yaw; obj.name = 'harbor:' + sh.name; level.root.add(obj);
+  }
+  if (bolls.length) { await inst('bollard_steel', bolls); level.harborBollards = bolls.length; }
   if (cafe) { const side = cafe.sd ? 1 : -1, o = P(cafe.s, side * (E(cafe.s) + 0.4 + 14.5)), fx = Math.cos(o.h) * side, fz = -Math.sin(o.h) * side; await inst('bld_cafe', [[o.x, o.y - 0.02, o.z, Math.atan2(fx, fz) + Math.PI / 2, 1, null, cafe.s]]); }   // front (model -X) toward the road
   // [assets] an old timber fishing pier (the user's wharf model) off the quay at the near end of the berth, deck just below the cope
   if (A && A.propInfo && A.propInfo('wharf') && level.waterY) {
