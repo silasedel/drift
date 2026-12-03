@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { RNG } from '../core/noise.js';
 import { pick, bakeImpostors, crossGeo, quadCards, cableGeo, makeClearance, bleedTexture, makeInside } from './dress_util.js';
 import { Simplex } from '../core/noise.js';
+import { crownOf } from '../run/scatter.js';
 import { dressLot } from './dress_lot.js';
 import { dressRing } from './dress_ring.js';
 import { dressCircuit } from './dress_circuit.js';
@@ -316,15 +317,16 @@ export async function dressRoadside(level, A, progress) {
     for (const n of names) {
       const parts = await source(A, n, SRC); if (!parts.length) continue;
       const lt = (N.leafTint && N.leafTint[n]) || LEAF_TINT[n];   // [isl]
-      entries.push({ name: n, parts: parts.map((p) => ({ geometry: p.lods[0].geometry, material: p.material })), tints: parts.map((p) => (LEAF.test(p.material.name || '') && lt ? new THREE.Color(...lt) : null)) });
+      entries.push({ name: n, parts: parts.map((p) => ({ geometry: p.lods[0].geometry, material: p.material })), tints: parts.map((p) => (LEAF.test(p.material.name || '') && lt ? new THREE.Color(...lt) : null)),
+        leaf: parts.map((p) => LEAF.test(p.material.name || '')), crown: parts.filter((p) => LEAF.test(p.material.name || '')).map((p) => crownOf(p.lods[0].geometry)).find(Boolean) || null });   // [atmo] the leaf shader's crown shading, baked
     }
     let imp = null;
     try { imp = bakeImpostors(level.renderer.gl, entries, { snow: N.snow || 0 }); } catch (e) { console.warn('[nat] impostor bake failed', e); }
-    const impMat = () => { const m = new THREE.MeshStandardMaterial({ map: imp.texture, alphaTest: 0.42, side: THREE.FrontSide, roughness: 0.95, metalness: 0 }); m.name = 'impostor'; return m; };
+    const impMat = () => { const m = new THREE.MeshStandardMaterial({ map: imp.texture, alphaTest: 0.42, side: THREE.FrontSide, roughness: 0.95, metalness: 0 }); m.name = 'impostor'; m.userData.natNrm = imp.normal; return m; };
     const impM = imp && impMat(), impH = imp && impMat(), impGeo = {};
     if (imp) for (const n of Object.keys(imp.cells)) impGeo[n] = { lods: [{ geometry: crossGeo(imp.cells[n]) }] };
-    const F = N.forest, treeRange = level.q.treeDist, nearT = 105, dens = Math.min(1.25, 0.55 + 0.45 * q), IMPK = 1.25, IMPK_PINE = 1.15;   // [fx] was 0.62 with flat up-facing card normals
-    const fxImp = (L) => ({ wind: [0.2, 12, 0], transl: 0.8, round: true, solid: 0.06, fade: [L - xBand(L) - 9, L - xBand(L) - 4, treeRange * 0.86, treeRange] });   // the impostor is already solid behind the mesh while the mesh dissolves (L-10..L)
+    const F = N.forest, treeRange = level.q.treeDist, nearT = 105, dens = Math.min(1.25, 0.55 + 0.45 * q), IMPK = 1.0, IMPK_PINE = 1.0, IMPK_BLOSSOM = 0.9;   // [atmo] lit per pixel from the baked normal atlas now (was 1.25 / x1.15 to make up for the flat card normals); the blossom cards read a little lighter than the open crowns they stand for
+    const fxImp = (L) => ({ wind: [0.2, 12, 0], transl: 0.8, nmap: true, solid: 0.06, fade: [L - xBand(L) - 9, L - xBand(L) - 4, treeRange * 0.86, treeRange] });   // the impostor is already solid behind the mesh while the mesh dissolves (L-10..L)
     const recs = [], spGrid = new Map();
     const standOf = (x, z) => { const v = noise(x * 0.0045 + 9, z * 0.0045) + (rng.next() - 0.5) * (N.standJitter ?? 0.3); for (const [th, list] of N.stands) if (v < th) return list; return N.stands[N.stands.length - 1][1]; };
     const tree = async (ss, tt, far) => {
@@ -368,7 +370,7 @@ export async function dressRoadside(level, A, progress) {
     for (const r of recs) {
       const hv = heavy(r.name), L = hv ? lodHT : lodT, sink = (r.name.startsWith('pine') ? 1.0 : 0.25) * r.sc;   // the scanned pines flare out at the root: bury the flare
       await put(r.name, r.ss, r.x, r.z, r.yaw, r.sc, { y: r.y, sink, tint: r.tv, sy: r.sy, ...wide, dist: [0, L + 26], fx: hv ? fxTH : fxT, clear: railOff + 3.3 });
-      if (imp && impGeo[r.name]) scatter.addRock('imp:' + r.name, { ...impGeo[r.name], material: hv ? impH : impM }, r.ss, r.x, r.y - sink, r.z, r.yaw, r.sc, white(r.tv * IMPK * (r.name.startsWith('pine') ? IMPK_PINE : 1)), null, 0,
+      if (imp && impGeo[r.name]) scatter.addRock('imp:' + r.name, { ...impGeo[r.name], material: hv ? impH : impM }, r.ss, r.x, r.y - sink, r.z, r.yaw, r.sc, white(r.tv * IMPK * (r.name.startsWith('pine') ? IMPK_PINE : r.name.startsWith('cherry') ? IMPK_BLOSSOM : 1)), null, 0,
         { range: 1e7, back: 1e7, cast: false, sy: r.sy, fx: fxImp(L), dist: [L - 62, treeRange + 10] });
     }
   }

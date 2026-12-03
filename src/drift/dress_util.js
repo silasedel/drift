@@ -1,75 +1,102 @@
 // Small helpers shared by the dressing modules.
 import * as THREE from 'three';
+import { CROWN_GLSL } from '../run/scatter.js';
 
 // weighted pick: list of [value, weight], r in 0..1
 export const pick = (list, r) => { let t = 0; for (const [, w] of list) t += w; let x = r * t; for (const [n, w] of list) { x -= w; if (x <= 0) return n; } return list[0][0]; };
 
 // [nat] ---------------------------------------------------------------------------------------------------------
 // Tree impostors baked at load time from the real prop meshes, so the far forest has exactly the colours of the near trees.
-// entries: [{ name, parts: [{ geometry, material }], tints: [THREE.Color | null per part] }]
-// → { texture, cells: { name: { uv: [u0, v0, u1, v1], w, h } } }   (w, h = metres the cell covers; the trunk stands at the cell's centre)
-const BAKE_VS = 'varying vec2 vUv; varying vec3 vN; void main() { vUv = uv; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
-const BAKE_FS = `uniform sampler2D map; uniform vec3 tint; uniform float cut, snow; varying vec2 vUv; varying vec3 vN;
-  void main() { vec4 c = texture2D(map, vUv); if (c.a < cut) discard; vec3 n = gl_FrontFacing ? vN : -vN;
-    vec3 col = mix(c.rgb * tint, vec3(0.84, 0.88, 0.95), snow * smoothstep(0.08, 0.5, n.y));
+// entries: [{ name, parts: [{ geometry, material }], tints: [THREE.Color | null per part], crown: Vector4 | null, leaf: [bool per part] }]
+// → { texture, normal, cells: { name: { uv: [u0, v0, u1, v1], w, h } } }   (w, h = metres the cell covers; the trunk stands at the cell's centre)
+// [atmo] Two atlases from the same front view: colour (with the crown's ambient occlusion and blossom grading of the real
+// leaf shader, CROWN_GLSL) and the crown's normals in card space (x along the card, y up, z out of it), so the impostor is
+// lit per pixel by the scene's sun and sky like the mesh it stands for instead of shading as one flat card. The trunk and
+// boughs inside the crown take its occlusion too (the mesh has them in the crown's shadow).
+const BAKE_VS = `uniform vec4 crown; uniform float leaf; varying vec2 vUv; varying vec3 vN, vSN, vP; varying float vAO, vVar;
+  ${CROWN_GLSL}
+  void main() { vUv = uv; vP = position; vN = normalize(mat3(modelMatrix) * normal);
+    vSN = vN; vAO = 1.0; vVar = 0.5;
+    if (crown.w > 0.0) { vAO = natCrownAO(position, crown); if (leaf > 0.5) { vSN = natCrownN(position, crown); vVar = natCrownVar(position, crown); } else vAO *= vAO; }
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
+const BAKE_FS = `uniform sampler2D map; uniform vec3 tint; uniform vec4 crown; uniform float cut, snow, mode, leaf; varying vec2 vUv; varying vec3 vN, vSN, vP; varying float vAO, vVar;
+  ${CROWN_GLSL}
+  void main() { vec4 c = texture2D(map, vUv); if (c.a < cut) discard; vec3 n = normalize(gl_FrontFacing ? vN : -vN);
+    if (crown.w > 0.0 && leaf > 0.5) n = normalize(mix(n, normalize(vSN), 0.62));
+    if (mode > 0.5) { gl_FragColor = vec4(n * 0.5 + 0.5, 1.0); return; }
+    vec3 col = c.rgb * tint;
+    if (crown.w > 0.0) col = (leaf > 0.5 ? natBlossom(col, vVar) : col) * vAO;
+    if (snow > 0.0) { float cl = fract(sin(dot(floor(vP * 6.5), vec3(12.9898, 78.233, 37.719))) * 43758.5453);   // as the mesh's fx.snow: clumps on the bough tops
+      col = mix(col * 0.82, vec3(0.9, 0.92, 0.96), smoothstep(0.22 + 0.32 * cl, 0.7 + 0.15 * cl, n.y) * snow * (leaf > 0.5 ? 1.0 : 0.5)); }
     gl_FragColor = vec4(col, 1.0);
     #include <colorspace_fragment>
   }`;
 export function bakeImpostors(gl, entries, { snow = 0, width = 2048, height = 1024 } = {}) {
   const n = entries.length; if (!n) return null;
   const cols = Math.ceil(n / 2), rows = n > cols ? 2 : 1, cw = Math.floor(width / cols), ch = Math.floor(height / rows);
-  const rt = new THREE.WebGLRenderTarget(width, height, { depthBuffer: true, format: THREE.RGBAFormat, type: THREE.UnsignedByteType });
-  rt.texture.colorSpace = THREE.SRGBColorSpace;
+  const mkRT = (cs) => { const t = new THREE.WebGLRenderTarget(width, height, { depthBuffer: true, format: THREE.RGBAFormat, type: THREE.UnsignedByteType }); t.texture.colorSpace = cs; return t; };
+  const rtC = mkRT(THREE.SRGBColorSpace), rtN = mkRT(THREE.NoColorSpace);
   const prevRT = gl.getRenderTarget(), prevAuto = gl.autoClear, cc = gl.getClearColor(new THREE.Color()), ca = gl.getClearAlpha(), prevShadow = gl.shadowMap.enabled;
   const white = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); white.needsUpdate = true;
   const scene = new THREE.Scene(), cam = new THREE.OrthographicCamera(), cells = {}, box = new THREE.Box3(), made = [];
   gl.shadowMap.enabled = false; gl.autoClear = false; gl.setClearColor(0x000000, 0);
-  rt.scissorTest = false; gl.setRenderTarget(rt); gl.clear(true, true, true);
+  for (const rt of [rtC, rtN]) { rt.scissorTest = false; gl.setRenderTarget(rt); gl.clear(true, true, true); }
   entries.forEach((e, i) => {
     scene.clear(); box.makeEmpty();
+    const mats = [];
     e.parts.forEach((p, k) => {
       if (!p.geometry.boundingBox) p.geometry.computeBoundingBox();
       box.union(p.geometry.boundingBox);
       const m = p.material, mat = new THREE.ShaderMaterial({ vertexShader: BAKE_VS, fragmentShader: BAKE_FS, side: THREE.DoubleSide,
-        uniforms: { map: { value: m.map || white }, tint: { value: (e.tints && e.tints[k]) || new THREE.Color(m.color ? m.color.getHex() : 0xffffff) }, cut: { value: m.alphaTest > 0 ? Math.max(m.alphaTest, 0.3) : 0 }, snow: { value: snow } } });
-      scene.add(new THREE.Mesh(p.geometry, mat)); made.push(mat);
+        uniforms: { map: { value: m.map || white }, tint: { value: (e.tints && e.tints[k]) || new THREE.Color(m.color ? m.color.getHex() : 0xffffff) }, cut: { value: m.alphaTest > 0 ? Math.max(m.alphaTest, 0.3) : 0 }, snow: { value: snow },
+          crown: { value: e.crown || new THREE.Vector4(0, 0, 0, 0) }, leaf: { value: e.leaf && e.leaf[k] ? 1 : 0 }, mode: { value: 0 } } });
+      scene.add(new THREE.Mesh(p.geometry, mat)); made.push(mat); mats.push(mat);
     });
     const r = Math.max(Math.abs(box.min.x), Math.abs(box.max.x), Math.abs(box.min.z), Math.abs(box.max.z)) * 1.02, h = box.max.y * 1.02, w = r * 2;
     const vw = Math.floor(Math.min(cw - 4, (ch - 4) * w / h)), vh = Math.floor(vw * h / w), x0 = (i % cols) * cw + 2, y0 = Math.floor(i / cols) * ch + 2;
     cam.left = -r; cam.right = r; cam.bottom = 0; cam.top = h; cam.near = 0.1; cam.far = r * 4 + 10; cam.position.set(0, 0, r * 2 + 5); cam.lookAt(0, 0, 0); cam.rotation.set(0, 0, 0); cam.updateProjectionMatrix(); cam.updateMatrixWorld(true);
-    rt.viewport.set(x0, y0, vw, vh); rt.scissor.set(x0, y0, vw, vh); rt.scissorTest = true;
-    gl.setRenderTarget(rt); gl.render(scene, cam);
+    [rtC, rtN].forEach((rt, mode) => {
+      mats.forEach((m) => { m.uniforms.mode.value = mode; });
+      rt.viewport.set(x0, y0, vw, vh); rt.scissor.set(x0, y0, vw, vh); rt.scissorTest = true;
+      gl.setRenderTarget(rt); gl.render(scene, cam);
+    });
     cells[e.name] = { uv: [(x0 + 1) / width, (y0 + 1) / height, (x0 + vw - 1) / width, (y0 + vh - 1) / height], w, h, px: [x0, y0, vw, vh] };
   });
-  const buf = new Uint8Array(width * height * 4);
-  rt.scissorTest = false; rt.viewport.set(0, 0, width, height); gl.setRenderTarget(rt);
-  gl.readRenderTargetPixels(rt, 0, 0, width, height, buf);
+  const buf = new Uint8Array(width * height * 4), nbuf = new Uint8Array(width * height * 4);
+  for (const [rt, b] of [[rtC, buf], [rtN, nbuf]]) { rt.scissorTest = false; rt.viewport.set(0, 0, width, height); gl.setRenderTarget(rt); gl.readRenderTargetPixels(rt, 0, 0, width, height, b); }
   gl.setRenderTarget(prevRT); gl.autoClear = prevAuto; gl.setClearColor(cc, ca); gl.shadowMap.enabled = prevShadow;
-  // empty texels take the mean colour of their tree, so mip-mapping never pulls a dark halo around the crowns
+  // empty texels take the mean colour of their tree (and a card-facing normal), so mip-mapping never pulls a dark halo around the crowns
   for (const c of Object.values(cells)) {
     const [x0, y0, vw, vh] = c.px; let r = 0, g = 0, b = 0, m = 0;
     for (let y = y0; y < y0 + vh; y++) for (let x = x0; x < x0 + vw; x++) { const o = (y * width + x) * 4; if (buf[o + 3] > 127) { r += buf[o]; g += buf[o + 1]; b += buf[o + 2]; m++; } }
     if (!m) continue; r = Math.round(r / m); g = Math.round(g / m); b = Math.round(b / m);
-    for (let y = y0 - 2; y < y0 + vh + 2; y++) for (let x = x0 - 2; x < x0 + vw + 2; x++) { const o = (y * width + x) * 4; if (buf[o + 3] <= 127) { buf[o] = r; buf[o + 1] = g; buf[o + 2] = b; buf[o + 3] = 0; } else buf[o + 3] = 255; }
+    for (let y = y0 - 2; y < y0 + vh + 2; y++) for (let x = x0 - 2; x < x0 + vw + 2; x++) {
+      const o = (y * width + x) * 4;
+      if (buf[o + 3] <= 127) { buf[o] = r; buf[o + 1] = g; buf[o + 2] = b; buf[o + 3] = 0; nbuf[o] = 128; nbuf[o + 1] = 150; nbuf[o + 2] = 240; } else buf[o + 3] = 255;
+      nbuf[o + 3] = 255;
+    }
     delete c.px;
   }
-  rt.dispose(); made.forEach((m) => m.dispose());
-  const texture = new THREE.DataTexture(buf, width, height, THREE.RGBAFormat); texture.colorSpace = THREE.SRGBColorSpace;
-  texture.generateMipmaps = true; texture.minFilter = THREE.LinearMipmapLinearFilter; texture.magFilter = THREE.LinearFilter; texture.anisotropy = 4; texture.needsUpdate = true;
-  return { texture, cells };
+  rtC.dispose(); rtN.dispose(); made.forEach((m) => m.dispose());
+  const tex = (data, cs) => { const t = new THREE.DataTexture(data, width, height, THREE.RGBAFormat); t.colorSpace = cs;
+    t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 4; t.needsUpdate = true; return t; };
+  return { texture: tex(buf, THREE.SRGBColorSpace), normal: tex(nbuf, THREE.NoColorSpace), cells };
 }
 
 // Card geometry helpers. Cards carry both windings and soft "canopy" normals (FrontSide material): a DoubleSide card flips its
 // normal on the back face, which lights one side of every plant like a ceiling.
 export function quadCards(list) {   // list: [{ a:[x,y,z], b, c, d (counter-clockwise from bottom-left), uv:[u0,v0,u1,v1], nb:[x,y,z] bottom normal, nt: top normal }]
-  const pos = [], uv = [], nor = [], idx = [];
+  const pos = [], uv = [], nor = [], idx = [], ua = [];
   for (const q of list) {
     const o = pos.length / 3, [u0, v0, u1, v1] = q.uv, nb = q.nb || [0, 1, 0], nt = q.nt || nb;
     pos.push(...q.a, ...q.b, ...q.c, ...q.d); uv.push(u0, v0, u1, v0, u1, v1, u0, v1); nor.push(...nb, ...nb, ...nt, ...nt);
+    const ux = q.b[0] - q.a[0], uy = q.b[1] - q.a[1], uz = q.b[2] - q.a[2], ul = Math.hypot(ux, uy, uz) || 1;   // [atmo] the card's u axis (impostor normal atlas)
+    for (let k = 0; k < 4; k++) ua.push(ux / ul, uy / ul, uz / ul);
     idx.push(o, o + 1, o + 2, o, o + 2, o + 3, o, o + 2, o + 1, o, o + 3, o + 2);
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('natU', new THREE.Float32BufferAttribute(ua, 3));
   g.setIndex(idx); g.computeBoundingSphere(); return g;
 }
 // two crossed upright quads for a baked tree impostor cell
