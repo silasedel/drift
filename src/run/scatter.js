@@ -40,6 +40,42 @@ vec3 natBlossom(vec3 col, float v) {
 // graded blossom (pink, blue over green: not bark, not needles), for the lighting below
 float natPink(vec3 c) { float r = max(c.r, 1e-3); return smoothstep(0.08, 0.2, (c.r - c.g) / r) * smoothstep(-0.02, 0.03, (c.b - c.g) / r); }
 `;
+// [gp] snow on conifer boughs, shared by the leaf shader (natInject) and the impostor bake (dress_util.bakeImpostors).
+// The pine boughs are near-vertical alpha cards, so their geometric normal says nothing about which needles face the sky:
+// natSnowCap looks straight up from the texel through the card's own texture (the world-up direction carried into uv
+// space with screen derivatives) and returns how open the sky is just above it: 1 on the top edge of every bough, all
+// the way down the tree, 0 under and inside. natSnowEx = exposure in the crown (outer branch tips and the top more, near
+// the trunk and the lower crown less). natSnowMask adds horizontal faces and clumps (35 cm and 14 cm value noise).
+export const SNOW_GLSL = `
+float natH3(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+float natVN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(natH3(i), natH3(i + vec3(1, 0, 0)), f.x), mix(natH3(i + vec3(0, 1, 0)), natH3(i + vec3(1, 1, 0)), f.x), f.y),
+             mix(mix(natH3(i + vec3(0, 0, 1)), natH3(i + vec3(1, 0, 1)), f.x), mix(natH3(i + vec3(0, 1, 1)), natH3(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
+float natSnowCap(sampler2D m, vec2 uv, vec3 P, float cut) {
+  vec3 q0 = dFdx(P), q1 = dFdy(P); vec2 s0 = dFdx(uv), s1 = dFdy(uv);
+  float a00 = dot(q0, q0), a01 = dot(q0, q1), a11 = dot(q1, q1), det = a00 * a11 - a01 * a01;
+  if (abs(det) < 1e-14) return 0.0;
+  float c0 = (a11 * q0.y - a01 * q1.y) / det, c1 = (a00 * q1.y - a01 * q0.y) / det;   // world up projected on the card = c0 q0 + c1 q1
+  float rise = c0 * q0.y + c1 * q1.y; if (rise < 0.15) return 0.0;                   // card lying flat: the normal decides
+  vec2 d = (c0 * s0 + c1 * s1) / rise;                                                // uv per metre straight up the card
+  float e1 = 1.0 - smoothstep(cut * 0.6, cut, textureGrad(m, uv + d * 0.045, s0, s1).a);
+  float e2 = 1.0 - smoothstep(cut * 0.6, cut, textureGrad(m, uv + d * 0.11, s0, s1).a);
+  float e3 = 1.0 - smoothstep(cut * 0.6, cut, textureGrad(m, uv + d * 0.24, s0, s1).a);
+  return max(e1, max(0.8 * e2, 0.45 * e3));
+}
+float natSnowEx(vec3 p, vec4 c) {
+  if (c.w <= 0.0) return 0.75;
+  float f = clamp((c.y + 1.25 * c.w - p.y) / (2.5 * c.w), 0.0, 1.0), r = length(p.xz - c.xz) / (max(0.14, f) * 0.5 * c.w);
+  return clamp(smoothstep(0.25, 0.95, r) + 0.35 * (1.0 - f), 0.0, 1.0);
+}
+float natSnowMask(float cap, float ny, float ex, vec3 w) {
+  float cl = natVN(w * 2.8) * 0.65 + natVN(w * 7.1 + 3.7) * 0.35;
+  float top = max(cap, smoothstep(0.3, 0.75, ny));
+  return clamp(top * smoothstep(0.28, 0.62, cl + 0.22 * ex) * mix(0.5, 1.0, ex) + 0.1 * ex * smoothstep(0.45, 0.8, cl), 0.0, 1.0);
+}
+// snow colour: sunlit-white on the outside, the lower and inner crown a cooler, darker blue-white
+vec3 natSnowCol(float ex, float ao) { return mix(vec3(0.66, 0.75, 0.9), vec3(0.93, 0.95, 0.98), clamp(ex * 0.75 + 0.25, 0.0, 1.0)) * mix(0.78, 1.0, ao); }
+`;
 // [atmo] light inside a blossom crown: what reaches the shaded petals has bounced between pink petals (the cool sky fill
 // turns cool pink, not lavender), and the petals' white scatter takes a little of the orange out of the low sun
 const BLOSSOM_LIGHT = `
@@ -140,13 +176,27 @@ function natInject(sh, fx, mat) {
     // the crown shadows itself: leaves on the side away from the sun lie in its shadow on the mesh (shadow map), so the
     // sun (direct and shining through) reaches the impostor's far side only at the rim
     .replace('atVis *= atFarVis(vAtW);', 'atVis *= atFarVis(vAtW);\natVis *= mix(0.2, 1.0, smoothstep(-0.3, 0.35, dot(inverseTransformDirection(normal, viewMatrix), uAtSunDir)));');
-  if (fx.snow) fs = fs.replace('#include <lights_physical_fragment>', `{ vec3 natWN = inverseTransformDirection(normal, viewMatrix);
-      // [atmo] snow lies in clumps on the up-facing tops of the boughs (world normal + a 15 cm clump pattern); the needles
-      // under and between them stay deep green-black instead of a uniform white wash
-      float natCl = fract(sin(dot(floor(vAtW * 6.5), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
-      float natSn = smoothstep(0.22 + 0.32 * natCl, 0.7 + 0.15 * natCl, natWN.y) * ${f1(fx.snow)};
-      diffuseColor.rgb = mix(diffuseColor.rgb * 0.82, vec3(0.9, 0.92, 0.96), natSn); }
+  if (fx.snow) {
+    // [gp] snow on every bough's upper edge down the whole tree (SNOW_GLSL), not only where the crown normal points up;
+    // the per-card normal is taken before the crown bend (natN0), the snow itself turns the normal toward the sky
+    if (canopy) {
+      sh.uniforms.uNatCrownS = { value: mat.userData.natCrown };
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vNatPO;').replace('#include <begin_vertex>', '#include <begin_vertex>\n  vNatPO = position;');
+    }
+    fs = fs.replace('#include <common>', '#include <common>\n' + SNOW_GLSL + (canopy ? 'varying vec3 vNatPO; uniform vec4 uNatCrownS;\n' : ''))
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n    vec3 natN0 = normal;')
+      .replace('#include <lights_physical_fragment>', `{ float natNy = inverseTransformDirection(natN0, viewMatrix).y;
+      #if defined( USE_MAP ) && defined( USE_ALPHATEST )
+        float natCap = natSnowCap(map, vMapUv, vAtW, 0.42);
+      #else
+        float natCap = 0.0;
+      #endif
+      float natEx = ${canopy ? 'natSnowEx(vNatPO, uNatCrownS)' : '0.75'}, natAO = ${canopy ? 'vNatAO' : '1.0'};
+      float natSn = natSnowMask(natCap, natNy, natEx, vAtW) * ${f1(fx.snow)};
+      diffuseColor.rgb = mix(diffuseColor.rgb * 0.82, natSnowCol(natEx, natAO), natSn);
+      normal = normalize(mix(normal, (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz, 0.55 * natSn)); }
     #include <lights_physical_fragment>`);
+  }
   if (fx.transl) fs = fs.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
     #if NUM_DIR_LIGHTS > 0
     { vec3 natV = normalize(vAtW - cameraPosition);
@@ -181,7 +231,7 @@ export class Scatter {
         if (fx && fx.fade) mat.userData.natFade = new THREE.Vector4(...fx.fade);
         // [atmo] a tree's leaf material (translucent, not a card impostor, crown wider than 1.5 m) gets crown shading
         if (fx && fx.transl && !fx.nmap && src.lods && src.lods[0] && src.lods[0].geometry) { const cr = crownOf(src.lods[0].geometry); if (cr) mat.userData.natCrown = cr; }
-        chainCompile(mat, (sh) => { atmosInject(sh); if (isFlora) sh.fragmentShader = sh.fragmentShader.replace('float atVis = atSunVis(vAtW);', 'float atVis = atSunVis(vAtW); floraShade *= atVis;'); if (fx) natInject(sh, fx, mat); }, (isFlora ? 'atmosF' : 'atmos') + (fx ? '|nat' + JSON.stringify([fx.wind || 0, fx.transl || 0, fx.snow || 0, !!fx.fade, fx.solid ?? 0.32, !!fx.shrink, !!fx.nmap, !!mat.userData.natCrown]) : ''));
+        chainCompile(mat, (sh) => { atmosInject(sh); if (isFlora) sh.fragmentShader = sh.fragmentShader.replace('float atVis = atSunVis(vAtW);', 'float atVis = atSunVis(vAtW); floraShade *= atVis;'); if (fx) natInject(sh, fx, mat); }, (isFlora ? 'atmosF' : 'atmos') + (fx ? '|nat2' + JSON.stringify([fx.wind || 0, fx.transl || 0, fx.snow || 0, !!fx.fade, fx.solid ?? 0.32, !!fx.shrink, !!fx.nmap, !!mat.userData.natCrown]) : ''));
         mat.userData.atmosChained = true;
       }
       k = { id, lods: src.lods, material: mat, chunks: Array.from({ length: this.nChunks }, () => ({ list: [], n: 0 })), cast, range, lodDist, back, dist, maxInst };
@@ -284,6 +334,23 @@ export class Scatter {
   addRock(id, src, chunkOfS, x, y, z, yaw, scale, color, normal, align, opts = {}) {
     const k = this.key(id, src, { range: opts.range || this.Q.treeDist, cast: opts.cast ?? true, lodDist: opts.lodDist || 1e9, back: opts.back ?? 240, fx: opts.fx || null, dist: opts.dist || null, maxInst: opts.maxInst || 0 });
     this.add(k, clamp(Math.floor(chunkOfS / CHUNK), 0, this.nChunks - 1), x, y, z, yaw, scale, color, normal, align, opts.sy || 1, opts.rot || null);
+  }
+
+  // [gp] drops instances standing in a keep-out area (the sight lines to a billboard): every key whose id matches `re`,
+  // before finalize. out(x, z) -> true for a position to remove. Returns how many went.
+  cull(re, out) {
+    let n = 0;
+    for (const k of this.keys.values()) {
+      if (!re.test(k.id)) continue;
+      for (const ch of k.chunks) {
+        const L = ch.list; if (!L || !ch.n) continue;
+        const keep = [];
+        for (let i = 0; i < L.length; i += 19) { if (out(L[i + 12], L[i + 14])) { n++; continue; } for (let j = 0; j < 19; j++) keep.push(L[i + j]); }
+        ch.list = keep; ch.n = keep.length / 19;
+      }
+    }
+    for (const [key, arr] of this.treeGrid) this.treeGrid.set(key, arr.filter((t) => !out(t.x, t.z)));
+    return n;
   }
 
   finalize() {

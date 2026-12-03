@@ -47,12 +47,16 @@ export const GROUND = {
     kind: 1,
     sets: ['rock', 'scree', 'grass_dry', 'verge', 'snow_dirty', 'snow'],
     tile: [7.5, 3.2, 2.8, 3.4, 3.2, 4.5],
-    tint: [[0.62, 0.64, 0.68], [0.72, 0.73, 0.76], [0.9, 0.86, 0.72], [0.85, 0.82, 0.8], [0.84, 0.83, 0.82], [1.0, 1.0, 1.0]],
+    // [gp] rock a step lighter (it read as flat dark slabs); terrain.js TG_KIND 1 adds hue / tone drift, dipping beds, seeps and
+    // snow on the ledges; more run-off streaks and normal detail on the faces
+    tint: [[0.74, 0.75, 0.78], [0.72, 0.73, 0.76], [0.9, 0.86, 0.72], [0.85, 0.82, 0.8], [0.84, 0.83, 0.82], [1.0, 1.0, 1.0]],
     varA: [1, 1, 1], varB: [0.9, 0.92, 0.9],
     rockLo: 0.34, rockHi: 0.48, scree: 0.8, alt: 0.6, shoulder: [3.4, 2.6], coverAlt: 236, coverSoft: 26, coverSlope: 0.36,
-    strata: 0.0, strataScale: 0.05, streak: 0.35, strA: [1, 1, 1], strB: [0.8, 0.8, 0.82], normal: 1.05, wet: 0.2,
+    strata: 0.0, strataScale: 0.05, streak: 0.55, strA: [1, 1, 1], strB: [0.8, 0.8, 0.82], normal: 1.25, wet: 0.2,
     mtnRamp: [0.45, 2.7],
-    shape: { band: 30, benchGrade: 0.55, benchShare: 0.55, banded: 0.08, warp: 60, tilt: 0.14, flute: 2.2, fluteGap: 12, gully: 9, steepLo: 0.5, steepHi: 1.0, rough: 0.45 },
+    // [gp] ribs: buttresses and couloirs down the big walls (5 m relief, ~46 m apart) with crags (9 m, 1.6 m relief): no planar faces
+    shape: { band: 30, benchGrade: 0.55, benchShare: 0.55, banded: 0.08, warp: 60, tilt: 0.14, flute: 3.0, fluteGap: 12, gully: 11, steepLo: 0.5, steepHi: 1.0, rough: 0.7,
+      ribs: [5, 46, 9, 1.6] },
   },
   // [rr] Red Rock: Colorado Plateau canyon country. Layered Navajo / Wingate sandstone on the faces (Poly Haven cliff_side,
   // recoloured), red talus on the benches, desert pavement on the flats, cracked clay in the low pans, coarse grit on the

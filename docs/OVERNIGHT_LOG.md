@@ -537,3 +537,32 @@ User: the island drove like a medium map; wanted an inlet that goes up the volca
 - The jetty deck reads brownish against the low sun; no lamps on the pier; bollards are not solid (they stand on the walkway, past the drivable edge).
 - Patches of far land at the corners of the overview (beyond the bake) were not investigated.
 - The rig's drift bots get stuck for a while at Windward II (fast into slow) on the new lap; humans and the keyboard corner bot get through.
+
+## Glacier Pass polish: snow on every bough, real mountain faces, clear billboards, wind-blown powder [gp]
+
+User feedback on the winter map (four points), fixed in that order.
+
+**1. Snow on the pines only at the top.** Cause: the pine boughs are near-vertical alpha cards (their normals point sideways), and the snow mask (scatter.js `fx.snow`, 8d9d80c) read the normal *after* the crown bend (normal mixed 62 % toward a sphere round the crown). Only the top of that sphere faces up, so only the top of each tree got snow; the impostor bake did the same and came out almost all white, so near and far trees did not match.
+- New shared `SNOW_GLSL` (scatter.js, used by the leaf shader and by `dress_util.bakeImpostors`): `natSnowCap` carries world-up into the card's uv space with screen derivatives and samples the card's own alpha 4.5 / 11 / 24 cm straight above each texel. Open sky above = the top edge of a bough, so every bough carries a cap of snow all the way down the tree and the undersides stay green. `natSnowEx`: exposure in a cone-shaped crown (outer branch tips and the top more, near the trunk and the lower crown less). `natSnowMask`: caps + truly horizontal faces (per-card normal before the crown bend), 35 cm and 14 cm clumps (value noise), a little dusting on the exposed tips. `natSnowCol`: sunlit white outside, a cooler darker blue-white in the lower and inner crown (with the crown AO). Snowy texels bend the normal toward the sky so they light like snow.
+- The impostor bake runs the same functions (object space), so the far forest now matches the meshes (was a white wash).
+
+**2. Flat, repetitive mountain faces.** The worst were the 50-100 m walls 90-250 m from the road (s 1200, 1440, 1880, 1960, 0): smooth planar faces with one dark rock photo and a level brow.
+- Geometry (`terrain.js` shape pass, compiled in only with `TG_RIBS`, `GROUND.heights.shape.ribs [5, 46, 9, 1.6]`): buttresses and couloirs from domain-warped ridged noise ~46 m apart with ~5 m of horizontal relief, crags (9 m, 1.6 m), offsets scaled by the grade so a 70 deg wall gets as much relief as a 40 deg one; the brows now wander. Calmer beyond ~400 m from the road. A first version that turned the noise frame with the local slope swirled into marbling on the far domes (dev/shots/gp_wall_zoom*.jpg) and was dropped. Flutes 2.2 -> 3 m, gullies 9 -> 11 m, rough 0.45 -> 0.7 m.
+- Shading (`TG_KIND == 1` only): rock hue and tone drift at two big scales (warm gneiss / cool limestone, bleached / lichen-dark), dipping beds of darker and paler rock (up close only), dark seep lines below the brows, rock tint 0.62 -> 0.74, more run-off streak (0.35 -> 0.55) and normal detail (1.05 -> 1.25).
+- Snow on the faces: on every ledge and crack where the rock's own relief faces up, and in broken lines along the beds near the camera; none on the sheerest walls. Far off, the snow edge on stepped ground is softened into patches (no contour rings).
+- Air: Glacier Pass fog 0.00011 -> 0.00014, uniform veil 0.000025 -> 0.00007 (looks.js PHOTO.heights): far faces now sit back in a little haze.
+
+**3. Billboards blocked by trees.** The three boards (dress.js, valley / redrock / heights) were placed after all the planting with no keep-out. Now: each board faces the road point 60 m before its apex (was the road heading plus a fixed toe-in), tries 13 / 17 / 22 m off the rail before giving up, and after planting `Scatter.cull` (new) removes trees, impostors, tall cut-outs, saplings, bushes and logs inside 9 m of the board and in a 7 m corridor along the sight lines from 30-110 m before the apex (plus the flora kit's trees and their tree-grid collisions, and the matching tree solids). A small self-light (emissive 0.16 of the banner) keeps the face readable in shade. Heights removed 62 plants, valley 15, redrock 26. Glacier Pass places 2 boards (the third corner has no level ground within 22 m), Valley 1, Red Rock 3; all clear from the approach.
+
+**4. Ground drift on the road** (road.js snow block): the powder "snakes" were one stretched noise band (a set of straight stripes). Now thin wisps from a domain-warped ridged noise whose width varies along and between ribbons (exponent 3-9), torn apart and feathered, with a faint veil between them, carried downwind with the snowfall's wind, mostly inside passing gusts (a gust field moving with the wind plus a slow global gust level), thicker in the lee of the ploughed banks, faded out by 75 m. Opacity 0.8 -> 0.55, roughness share 0.7 -> 0.45.
+
+**Checked**
+- Low / medium / high / ultra compile with no console or GL errors (`cine_shots.tiers`); `vite build` to a scratch dir passes.
+- Perf (heights, chase at 18 / 62 / 91 %, 2048x1536, GPU shared with other sessions, so ms are noisy: the calibration pass ran 0.75-2.5 ms before and 2.1-4.2 after): before medium 3.98 ms / 380 calls / 2.05 M tris, high 5.83 / 383 / 2.06 M, ultra 11.41 / 385 / 2.06 M; after medium 2.93 / 378 / 2.01 M, high 4.45 / 381 / 2.02 M, ultra 8.38 / 383 / 2.02 M. Draw calls and triangles unchanged within noise (13 550 -> 12 987 trees: the relief moved some slopes past the tree limits).
+- Shots (`dev/shots/`, before | after with the same cameras, helper `dev/heights_polish.js`): `heights_polish_{before,after}_{chase18,chase40,chase62,chase91,treesnear,treesnear2,treesfar,face1880,face1200,face1960,face1440,face0,board0,board1,drift}.jpg`, `heights_polish_other_valley_board0.jpg`, `gp_other_redrock_board2.jpg` (the other two Red Rock frames have the parked car in front of the lens).
+
+**Not done / issues**
+- No rock-scan props against the faces (Red Rock style): the relief is in the height field only.
+- The wall at s 1880 is still dark: it is back-lit by the late sun, and the haze helps only a little at 150 m.
+- Some snow caps on bough cards near the camera have a crisp, cut-out edge (alpha-tested cards); the pine textures have no separate snow layer.
+- Valley has a single billboard (its other big corners have no level ground 13-22 m off the rail); not changed.

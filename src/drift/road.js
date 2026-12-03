@@ -247,17 +247,28 @@ export class Road {
           float lane = rw * 0.5, tw = 0.82;                                                 // wheel tracks: two per lane, kept clear by traffic
           float trk = max(max(exp(-pow(abs(rt) - (lane - tw), 2.0) * 9.0), exp(-pow(abs(rt) - (lane + tw), 2.0) * 9.0)), 0.0);
           float dust = smoothstep(0.4, 0.85, n4 * 0.55 + rnoise(swp * 1.7) * 0.3 + rnoise(swp * 6.3) * 0.15 + uSnow.y * 0.4 - 0.2) * uSnow.y * (1.0 - trk * 0.92);
-          vec2 wd = normalize(uSnowW.xy + 1e-4), wq = vec2(dot(swp, wd) - uSnowW.w * 0.8, dot(swp, vec2(-wd.y, wd.x)));
-          wq.y += (rnoise(vec2(wq.x * 0.15, wq.y * 0.3)) - 0.5) * 1.6;                                 // ribbons meander
-          float rib = rnoise(vec2(wq.x * 0.45, wq.y * 6.0)), gate = rnoise(vec2(wq.x * 0.11 + 5.0, wq.y * 0.35));
-          float snake = smoothstep(0.62, 0.86, rib) * smoothstep(0.35, 0.7, gate) * (0.6 + 0.4 * rnoise(vec2(wq.x * 2.3, wq.y * 11.0))) * uSnow.z;
+          // [gp] wind-blown powder: thin wisps that snake and break up (domain-warped, ridged, width varying), carried
+          // downwind with the snowfall's wind, mostly inside passing gusts, thicker in the lee of the banks, faded with distance
+          vec2 wd = normalize(uSnowW.xy + 1e-4), wn = vec2(-wd.y, wd.x); float adv = uSnowW.w * 0.8;
+          vec2 wq = vec2(dot(swp, wd) - adv, dot(swp, wn));
+          vec2 wp2 = wq + vec2((rnoise(wq * vec2(0.07, 0.21) + 5.2) - 0.5) * 3.0, (rnoise(wq * vec2(0.07, 0.21)) - 0.5) * 2.6);
+          wp2.y += (rnoise(wp2 * vec2(0.31, 0.8) + 9.1) - 0.5) * 0.7;
+          float rdg = 1.0 - abs(rnoise(vec2(wp2.x * 0.17, wp2.y * 1.25)) * 2.0 - 1.0);
+          float wisp = pow(rdg, mix(3.0, 9.0, rnoise(wp2 * 0.06 + 2.3)));                                     // ribbon width varies along and between ribbons
+          float brkW = smoothstep(0.32, 0.78, rnoise(vec2(wp2.x * 0.45, wp2.y * 1.1) + 7.7)) * (0.45 + 0.55 * rnoise(vec2(wp2.x * 3.0, wp2.y * 7.0)));   // they tear apart, feathered
+          wisp = wisp * brkW + smoothstep(0.58, 0.9, rnoise(wp2 * vec2(0.1, 0.45) + 3.3)) * 0.28 * rnoise(swp * 2.1);   // a thin veil of powder between them
+          brkW = 1.0;
+          float gst = smoothstep(0.42, 0.78, rnoise(vec2((wq.x + adv * 0.4) * 0.03, wq.y * 0.05 + 1.3)) * 0.75 + rnoise(vec2(adv * 0.013, 4.1)) * 0.4);
+          float lee = 1.0 - smoothstep(0.25, 2.4, ed - bw * step(0.01, uSnow.x));
+          float fadeD = 1.0 - smoothstep(22.0, 75.0, length(vAtW - cameraPosition));
+          float snake = clamp(wisp * brkW * gst * (1.0 + 0.8 * lee) * fadeD, 0.0, 1.0) * uSnow.z;
           bank *= cov; slush *= cov; dust *= cov; snake *= cov;
           vec3 packed = vec3(0.6, 0.63, 0.67) * (0.82 + 0.3 * n2) * mix(vec3(1.0), vec3(0.82, 0.8, 0.76), smoothstep(0.5, 0.9, rnoise(swp * 7.0)) * 0.6);   // grit and road spray
           diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.62, 0.64, 0.68), slush * 0.85);
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.74, 0.77, 0.81), clamp(dust, 0.0, 1.0) * 0.75);
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.82, 0.85, 0.89), snake * 0.8);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.84, 0.87, 0.91), snake * 0.55);
           diffuseColor.rgb = mix(diffuseColor.rgb, packed, bank);
-          rSnow = max(max(bank, dust * 0.8), snake * 0.7); rSlush = slush;
+          rSnow = max(max(bank, dust * 0.8), snake * 0.45); rSlush = slush;
         }
         // standing water collects in the low patches; the rest of the surface is damp (darker, glossier)
         float pud = big * 0.75 + rnoise(vec2(rt, rs) * 0.035) * 0.6 + (rnoise(vec2(rt, rs) * 0.9) - 0.5) * 0.08;
@@ -267,7 +278,7 @@ export class Road {
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(mix(normal, nonPerturbedNormal, max(wetM * 0.85, max(rSnow * 0.7, rSlush * 0.5))));')
         .replace('#include <lights_fragment_maps>', THREE.ShaderChunk.lights_fragment_maps.replace('radiance += iblRadiance;', 'iblRadiance = roadPlanar(iblRadiance, material.roughness, (normal - nonPerturbedNormal).xy, vAtW);\n\tradiance += iblRadiance;'));
     };
-    m.customProgramCacheKey = () => 'drift-road-v9';
+    m.customProgramCacheKey = () => 'drift-road-v10';
     const mesh = new THREE.Mesh(g, m); mesh.receiveShadow = true; mesh.frustumCulled = false;
     this.surfaceMesh = mesh; this.group.add(mesh);
   }

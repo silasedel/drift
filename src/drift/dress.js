@@ -577,17 +577,37 @@ export async function dressRoadside(level, A, progress) {
   }
 
   // ---------------------------------------------------------------- billboards on the outside of the big corners
+  // [gp] each board faces the driver coming up to the corner (from 60 m before the apex) and has a clear view: trees,
+  // impostors, tall cut-outs and bushes inside its footprint (9 m round it) or in a 7 m corridor along the sight lines
+  // from the road 30-110 m before the apex are taken out after planting; a touch of self-light keeps it readable in shade.
   if (id === 'valley' || id === 'redrock' || id === 'heights') {
     const big = road.corners.filter((c) => c.angle > 0.9).sort((a, b) => b.angle - a.angle).slice(0, id === 'valley' ? 4 : 3);
+    const keep = [], segD = (px, pz, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, u = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(px - ax - dx * u, pz - az - dz * u); };
     let bi = 0;
     for (const c of big) {
-      const s = c.sApex, side = c.dir === 'L' ? 1 : -1, p = at(s, side * (railT(s) + 13));
-      terrain.normal(p.x, p.z, _n, 6); if (_n.y < 0.8 || inRiver(s, side * (railT(s) + 13)) || clearance(p.x, p.z, 40) < railOff + 8) continue;
+      const s = c.sApex, side = c.dir === 'L' ? 1 : -1; let p = null;
+      for (const off of [13, 17, 22]) {
+        const q = at(s, side * (railT(s) + off)); terrain.normal(q.x, q.z, _n, 6);
+        if (_n.y < 0.8 || inRiver(s, side * (railT(s) + off)) || clearance(q.x, q.z, 40) < railOff + 8) continue;
+        p = q; break;
+      }
+      if (!p) continue;
       const B = await A.loadProp('billboard'); if (!B) break;
       const m = B.scene.clone(true), tex = bannerTex(bi++);
-      m.traverse((o) => { if (o.isMesh && o.material && o.material.name === 'Face') { o.material = o.material.clone(); o.material.map = tex; o.material.color.set(0xffffff); o.material.roughness = 0.55; o.material.metalness = 0; o.material.needsUpdate = true; } });
-      m.position.set(p.x, terrain.height(p.x, p.z) - 0.3, p.z); m.rotation.y = tr.heading(Math.max(0, s - 50)) + Math.PI + (side > 0 ? -0.3 : 0.3);   // [nat] face (+Z) toward the approaching driver, toed in to the road
-      level.root.add(m); solids.push({ x: p.x, z: p.z, r: 0.6 });
+      m.traverse((o) => { if (o.isMesh && o.material && o.material.name === 'Face') { o.material = o.material.clone(); o.material.map = tex; o.material.color.set(0xffffff); o.material.roughness = 0.55; o.material.metalness = 0; o.material.emissiveMap = tex; o.material.emissive = new THREE.Color(0xffffff); o.material.emissiveIntensity = 0.16; o.material.needsUpdate = true; } });
+      const sv = Math.max(0, s - 60), vx = tr.x(sv), vz = tr.z(sv);
+      m.position.set(p.x, terrain.height(p.x, p.z) - 0.3, p.z); m.rotation.y = Math.atan2(vx - p.x, vz - p.z);   // face (+Z) toward the approaching driver
+      m.userData.billboard = true; m.userData.s = s;
+      level.root.add(m);
+      const views = [30, 50, 70, 90, 110].map((d) => { const sd = Math.max(0, s - d); return [tr.x(sd), tr.z(sd)]; });
+      keep.push({ x: p.x, z: p.z, views });
+    }
+    if (keep.length) {
+      const out = (x, z) => keep.some((k) => Math.hypot(x - k.x, z - k.z) < 9 || k.views.some(([ax, az]) => segD(x, z, ax, az, k.x, k.z) < 7));
+      const n = scatter.cull(/^(prop:(pine|oak|birch|cherry|palm|bush|fern|sakura|juniper|pinyon)|imp:|cut:|log|spruce|snowpine|deadtree|pine)/, out);
+      for (let i = solids.length - 1; i >= 0; i--) { const o = solids[i]; if (out(o.x, o.z) && clearance(o.x, o.z, 40) >= railOff + 3.2) solids.splice(i, 1); }
+      for (const k of keep) solids.push({ x: k.x, z: k.z, r: 0.6 });
+      level.boardsClear = n;
     }
   }
 

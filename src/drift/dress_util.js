@@ -1,6 +1,6 @@
 // Small helpers shared by the dressing modules.
 import * as THREE from 'three';
-import { CROWN_GLSL } from '../run/scatter.js';
+import { CROWN_GLSL, SNOW_GLSL } from '../run/scatter.js';
 
 // weighted pick: list of [value, weight], r in 0..1
 export const pick = (list, r) => { let t = 0; for (const [, w] of list) t += w; let x = r * t; for (const [n, w] of list) { x -= w; if (x <= 0) return n; } return list[0][0]; };
@@ -21,13 +21,18 @@ const BAKE_VS = `uniform vec4 crown; uniform float leaf; varying vec2 vUv; varyi
     gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
 const BAKE_FS = `uniform sampler2D map; uniform vec3 tint; uniform vec4 crown; uniform float cut, snow, mode, leaf; varying vec2 vUv; varying vec3 vN, vSN, vP; varying float vAO, vVar;
   ${CROWN_GLSL}
-  void main() { vec4 c = texture2D(map, vUv); if (c.a < cut) discard; vec3 n = normalize(gl_FrontFacing ? vN : -vN);
+  ${SNOW_GLSL}
+  void main() { vec4 c = texture2D(map, vUv); if (c.a < cut) discard; vec3 n = normalize(gl_FrontFacing ? vN : -vN), n0 = n;
     if (crown.w > 0.0 && leaf > 0.5) n = normalize(mix(n, normalize(vSN), 0.62));
+    float sn = 0.0, ex = 0.75;
+    if (snow > 0.0) {   // [gp] as the mesh's fx.snow (SNOW_GLSL): every bough's top edge, exposure, clumps
+      ex = leaf > 0.5 ? natSnowEx(vP, crown) : 0.75;
+      sn = natSnowMask(cut > 0.0 ? natSnowCap(map, vUv, vP, max(cut, 0.42)) : 0.0, n0.y, ex, vP) * snow * (leaf > 0.5 ? 1.0 : 0.5);
+      n = normalize(mix(n, vec3(0.0, 1.0, 0.0), 0.55 * sn)); }
     if (mode > 0.5) { gl_FragColor = vec4(n * 0.5 + 0.5, 1.0); return; }
     vec3 col = c.rgb * tint;
     if (crown.w > 0.0) col = (leaf > 0.5 ? natBlossom(col, vVar) : col) * vAO;
-    if (snow > 0.0) { float cl = fract(sin(dot(floor(vP * 6.5), vec3(12.9898, 78.233, 37.719))) * 43758.5453);   // as the mesh's fx.snow: clumps on the bough tops
-      col = mix(col * 0.82, vec3(0.9, 0.92, 0.96), smoothstep(0.22 + 0.32 * cl, 0.7 + 0.15 * cl, n.y) * snow * (leaf > 0.5 ? 1.0 : 0.5)); }
+    if (snow > 0.0) col = mix(col * 0.82, natSnowCol(ex, vAO), sn);
     gl_FragColor = vec4(col, 1.0);
     #include <colorspace_fragment>
   }`;

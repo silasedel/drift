@@ -322,6 +322,9 @@ const SHAPE_FS = /* glsl */`
   #ifdef TG_LEDGE
   uniform vec4 uShD;   // [rr] tread share on gentle ground, tread share on steep walls, joint spacing (m), how far the riser jogs at a joint
   #endif
+  #ifdef TG_RIBS
+  uniform vec4 uShE;   // [gp] buttress relief (m, horizontal), buttress spacing (m), crag size (m), crag relief (m, horizontal)
+  #endif
   // uShA: band height (m), grade of the wooded benches, share of a band's width that is bench, how much of the wall is banded at least (0..1)
   // uShB: metres the bands wander, dip of the beds, flute depth (m), flute spacing (m)
   // uShC: gully depth (m), grade where shaping starts, grade where it is complete, surface roughness (m)
@@ -386,6 +389,19 @@ const SHAPE_FS = /* glsl */`
     h += (fbm(wp / uShB.w + 4.0, 3) - 0.5) * 2.0 * uShB.z * face;
     h += (0.18 - chute) * uShC.x + (fbm(wp * 0.011 + 41.0, 3) - 0.5) * uShC.x * 1.4;
     h += (fbm(wp * 0.15 + 3.0, 2) - 0.5) * 2.0 * uShC.w * mix(0.35, 1.0, face);
+    #ifdef TG_RIBS
+    {
+      // [gp] Glacier Pass: big walls are never planar. Buttresses and couloirs (domain-warped ridged noise, ~46 m apart)
+      // with crags on them; offsets are horizontal metres (scaled by the grade), so a 70 deg wall
+      // gets as much relief as a 40 deg one and its brow wanders. Fixed world axes (a frame turning with the local slope
+      // swirled into marbling on the domes); calmer on the far walls, where the grid is coarse.
+      float gk = clamp(g0, 0.6, 3.5) * (1.0 - 0.6 * smoothstep(260.0, 560.0, v.d));
+      vec2 rp = (wp + vec2(fbm(wp * 0.006 + 2.0, 2), fbm(wp * 0.006 + 9.0, 2)) * 40.0) / uShE.y;
+      float rb = 1.0 - abs(fbm(rp + 11.0, 3) * 2.0 - 1.0);
+      h += (rb * rb - 0.4) * 2.0 * uShE.x * gk;
+      h += (fbm(wp / uShE.z + 7.0, 3) - 0.5) * 2.0 * uShE.w * gk * (0.5 + rb);
+    }
+    #endif
     gl_FragColor = vec4(mix(h0, h, steep), 0.0, 0.0, 1.0);
   }
 `;
@@ -685,7 +701,8 @@ export class Terrain {
       pass(h3, NOISE + VALLEY + SHAPE_FS, { ...U, tHB: { value: hbB.texture },
         uShA: { value: new THREE.Vector4(S.band, S.benchGrade, S.benchShare, S.banded) }, uShB: { value: new THREE.Vector4(S.warp, S.tilt, S.flute, S.fluteGap) },
         uShC: { value: new THREE.Vector4(S.gully, S.steepLo, S.steepHi, S.rough) },
-        uShD: { value: new THREE.Vector4(...(S.ledge || [0, 0, 1, 0])) } }, S.ledge ? { TG_LEDGE: 1 } : undefined);   // [rr] ledge mode: Red Rock only
+        uShD: { value: new THREE.Vector4(...(S.ledge || [0, 0, 1, 0])) }, uShE: { value: new THREE.Vector4(...(S.ribs || [0, 1, 1, 0])) } },
+        S.ledge || S.ribs ? { ...(S.ledge ? { TG_LEDGE: 1 } : {}), ...(S.ribs ? { TG_RIBS: 1 } : {}) } : undefined);   // [rr] ledge mode: Red Rock only; [gp] ribs: Glacier Pass
       // a last 3x3 binomial over what was reshaped: nothing sharper than two cells is left for the mesh to alias on
       pass(hbA, /* glsl */`uniform sampler2D tH, tA, tB;
         void main(){ ivec2 p = ivec2(gl_FragCoord.xy); ivec2 mx = textureSize(tA, 0) - 1; float acc = 0.0;
@@ -1291,7 +1308,9 @@ const TERRAIN_PBR_COLOR = /* glsl */`
   #elif TG_KIND == 1
     wAlt = smoothstep(0.6, 0.74, patchN) * uGA.w;
     float snowLine = smoothstep(uGB.z - uGB.w, uGB.z + uGB.w, vAtW.y + (macro - 0.5) * 60.0 + (nzA - 0.5) * 30.0);
-    wCover = snowLine * (1.0 - smoothstep(uGC.x - 0.1, uGC.x + 0.08, slope + brk * 1.2 - max(tm.a - 0.5, 0.0) * 0.5));
+    float gpFarS = smoothstep(200.0, 750.0, camD);   // [gp] far off the snow edge on the stepped faces softens into patches instead of crisp contour rings (marbling)
+    wCover = snowLine * (1.0 - smoothstep(uGC.x - 0.1 - 0.22 * gpFarS, uGC.x + 0.08 + 0.22 * gpFarS, slope + brk * 1.2 - max(tm.a - 0.5, 0.0) * 0.5
+      + ((nzA - 0.5) * 0.3 + (nzB - 0.5) * 0.2) * smoothstep(120.0, 420.0, camD)));
   #else
     // [rr] canyon country: talus over every bench and slope (rubble shed by the risers), clay pans in the hollows of the
     // flats, red drift sand banked in the lee and in long tongues, desert pavement between
@@ -1348,9 +1367,34 @@ const TERRAIN_PBR_COLOR = /* glsl */`
     #else
     rc *= mix(1.0, mix(0.7, 1.08, smoothstep(0.36, 0.62, st)), uGC.w * smoothstep(0.35, 0.6, slope));
     #endif
+    #if TG_KIND == 1
+    {
+      // [gp] alpine faces: tone and hue drift at two big scales (warm gneiss / cool limestone, sun-bleached / lichen-dark
+      // patches) so no stretch of wall repeats the photo; dipping beds of darker and paler rock; dark seep lines below brows
+      float m1 = texture2D(tNoise, vAtW.xz * 0.0013 + 0.21).r, m2 = texture2D(tNoise, (vAtW.xz + vAtW.y * 0.8) * 0.0072 + 0.53).g;
+      rc *= mix(vec3(1.08, 1.0, 0.9), vec3(0.86, 0.93, 1.04), smoothstep(0.32, 0.68, m1)) * (0.8 + 0.36 * smoothstep(0.22, 0.78, m2));
+      float bedK = vAtW.y * 0.085 + dot(vAtW.xz, vec2(0.019, -0.012)) + (nzA - 0.5) * 1.4 + (macro - 0.5) * 1.8;
+      float bed = texture2D(tNoise, vec2(bedK * 0.37, 0.29)).r, bedF = texture2D(tNoise, vec2(bedK * 1.9, 0.61)).g;
+      rc *= mix(1.0, mix(0.86, 1.08, smoothstep(0.3, 0.7, bed)) * (0.94 + 0.12 * bedF), 1.0 - tgFar);   // beds only up close: far off they read as marbling
+      float hx = (vAtW.x * tw.z + vAtW.z * tw.x) / max(tw.x + tw.z, 1e-3);
+      float seep = smoothstep(0.55, 0.7, texture2D(tNoise, vec2(hx * 0.21, vAtW.y * 0.008 + 0.4)).r * 0.7 + texture2D(tNoise, vec2(hx * 0.8, vAtW.y * 0.03)).g * 0.3);
+      rc *= 1.0 - 0.35 * seep * smoothstep(0.45, 0.7, slope) * (1.0 - tgFar);
+    }
+    #endif
     rc *= mix(0.8, 1.0, rN.z) * (0.9 + 0.2 * nzB) * (0.8 + 0.4 * macro);         // grime in the cracks, tone drifting across a face and across the range                              // grime in the cracks, broad tone drift
     bl = TG_BLEND(wRock, rN.w); col = mix(col, rc, bl); rgh = mix(rgh, rA.a, bl); dN = mix(dN, rD, bl); aoD = mix(aoD, rN.z, bl); hAcc = mix(hAcc, rN.w, bl);
   }
+  #if TG_KIND == 1
+  if (wRock > 0.004) {
+    // [gp] snow held on the faces: on every ledge and crack where the rock's own relief faces up, and in lines along the
+    // beds; none on the sheerest walls, broken up by noise, only where it is cold enough to lie
+    vec3 rnU = normalize(tNw + dN * 1.6);
+    float bedS = texture2D(tNoise, vec2((vAtW.y * 0.085 + dot(vAtW.xz, vec2(0.019, -0.012)) + (nzA - 0.5) * 1.4 + (macro - 0.5) * 1.8) * 1.3, 0.83)).g;
+    float hold = (1.0 - smoothstep(0.8, 0.96, slope)) * smoothstep(0.32, 0.6, nzB * 0.7 + nzC * 0.3 + 0.25 * macro);
+    float ls = max(smoothstep(0.6, 0.85, rnU.y), smoothstep(0.66, 0.74, bedS) * smoothstep(0.45, 0.7, nzA + 0.3 * nzB) * 0.75 * (1.0 - smoothstep(50.0, 160.0, camD))) * hold * smoothstep(uGB.z - uGB.w * 3.0, uGB.z, vAtW.y + (macro - 0.5) * 60.0);
+    wCover = max(wCover, ls * wRock * 0.92);
+  }
+  #endif
   #if defined(TG_BEACH) && TG_KIND == 0
   {
     // [isl] the bare upper volcano: ash streaked down the fall line (radial about the summit), rust-red oxidised patches
@@ -1369,7 +1413,7 @@ const TERRAIN_PBR_COLOR = /* glsl */`
   if (wCover > 0.004) {
     tgTop(5.0, vAtW.xz, dPx.xz, dPy.xz, nearG, cA, cN);
     #if TG_KIND == 1
-    bx = wCover + (0.5 - hAcc) * 2.0 * wCover * (1.0 - wCover); bl = smoothstep(0.3, 0.7, bx);          // snow fills the low spots first
+    bx = wCover + (0.5 - hAcc) * 2.0 * wCover * (1.0 - wCover); bl = smoothstep(0.3 - 0.22 * gpFarS, 0.7 + 0.22 * gpFarS, bx);          // snow fills the low spots first
     #else
     bl = TG_BLEND(wCover, cN.w);
     #endif
