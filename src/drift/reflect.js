@@ -29,6 +29,28 @@ const PARALLAX_CHUNK = /* glsl */`
   }
 ` + THREE.ShaderChunk.envmap_physical_pars_fragment.replace('reflectVec = transformDirectionByInverseViewMatrix( reflectVec, viewMatrix );', 'reflectVec = transformDirectionByInverseViewMatrix( reflectVec, viewMatrix );\n\t\t\treflectVec = rpParallax( reflectVec );');
 const HALO_LAYER = 3;                                          // glow sprites only the reflection cameras see (the main view gets its halos in post)
+// [perf] What the reflection cameras skip. The car probe and the wet-road mirror used to draw the whole scene again
+// (on Night City at high: 607 draw calls for the probe's two faces against 416 for the main view). Map content is sorted
+// once into layers when a level is set (classify): small alpha-cut foliage (grass, flower and fern cards) is seen by the
+// main view and the shadow maps only; props under ~4 m (barriers, cones, posts, parked cars) by everything but the car
+// probe below high (128 px there, refreshed every other frame).
+// The car's shadow comes from one merged depth-only copy of its body (CASTER, shadow maps only) instead of ~50 parts per map.
+// Pieces with a far version (dress_kit instProp, scatter auto-LOD) put their near copies on NOPROBE and a far-version copy of
+// the same instances on PROBE_ONLY: the probe sees cheap rocks.
+const FOLIAGE_LAYER = 5, SMALL_LAYER = 6, CASTER_LAYER = 7, PROBE_ONLY_LAYER = 8, NOPROBE_LAYER = 9;
+const MAIN_MASK = (1 << 0) | (1 << FOLIAGE_LAYER) | (1 << SMALL_LAYER) | (1 << NOPROBE_LAYER), SHADOW_MASK = MAIN_MASK | (1 << CASTER_LAYER);
+const FOLIAGE_RE = /grass|leaf|leaves|foliage|fern|flower|bush|petal|weed|shrub|scrub|clover|hibiscus|reed/i;
+const HALO_VS = /* glsl */`
+  attribute vec3 instanceColor; varying vec2 vUv; varying vec3 vCol;
+  void main(){
+    vUv = uv; vCol = instanceColor;
+    vec4 c = modelViewMatrix * vec4(instanceMatrix[3].xyz, 1.0);
+    c.xy += position.xy * 40.0;                                  // camera-facing square, 40 m (the old sprite scale)
+    gl_Position = projectionMatrix * c;
+  }`;
+const HALO_FS = /* glsl */`
+  uniform sampler2D map; varying vec2 vUv; varying vec3 vCol;
+  void main(){ vec3 t = texture2D(map, vUv).rgb; gl_FragColor = vec4(t * vCol, 1.0); }`;
 const BIAS = new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
 
 export class Reflections {
@@ -42,7 +64,76 @@ export class Reflections {
     this.uProbe = { value: new THREE.Vector4() }; this.uProbeOn = { value: 0 };
     this.n = new THREE.Vector3(0, 1, 0);                         // road plane normal under the car
     this.halos = []; this.planarCam.layers.enable(HALO_LAYER);
+    this.classified = 0;
+    renderer.benchView = () => this.benchView();                 // [perf] for Renderer.benchmarkTier
   }
+  // [perf] the tier benchmark's view: the chase camera behind the grid, with this frame's reflection passes (probe faces,
+  // mirror) drawn before every benchmark frame as they are while driving. Returns { pre, restore } or null.
+  benchView() {
+    const cam = this.renderer.worldCamera, road = this.road, tr = this.level && this.level.track;
+    if (!cam || !road || !tr || !road.startPose) return null;
+    const p0 = cam.position.clone(), q0 = cam.quaternion.clone(), st = road.startPose({}), s0 = Math.max(0, st.s - 7), s1 = st.s + 25;
+    const focus = new THREE.Vector3(st.x, tr.y(st.s), st.z);
+    cam.position.set(tr.x(s0), tr.y(s0) + 2.4, tr.z(s0)); cam.lookAt(tr.x(s1), tr.y(s1) + 1, tr.z(s1)); cam.updateMatrixWorld();
+    try { this.level.update(1 / 60, 0, cam, focus); } catch (e) { /* the view still renders */ }
+    return {
+      pre: () => { this.stillN = 0; this.lastProbe = null; this.update(1 / 60, cam, { menu: false, showroom: false, photo: null }); },
+      restore: () => { cam.position.copy(p0); cam.quaternion.copy(q0); cam.updateMatrixWorld(); if (this.renderer.pipe) this.renderer.pipe.resetHistory(); },
+    };
+  }
+  // [perf] sort the map's meshes into the reflection layers (see FOLIAGE_LAYER). Only meshes still on the default layer are
+  // touched, the car and anything already on a layer of its own are left alone, so it can run again for late arrivals.
+  classify() {
+    const root = (this.level && this.level.root) || null; if (!root) return 0;
+    let n = 0; root.updateMatrixWorld(true);
+    root.traverse((o) => {
+      if (!o.isMesh || o.layers.mask !== 1 || o.isSkinnedMesh || !o.geometry) return;   // (nature chunks are frustumCulled = false: still sorted by size)
+      if (o.userData.probeOnly || o.userData.noProbe) { o.layers.set(o.userData.probeOnly ? PROBE_ONLY_LAYER : NOPROBE_LAYER); n++; return; }
+      const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); if (!g.boundingSphere) return;
+      let sc = o.matrixWorld.getMaxScaleOnAxis();
+      if (o.isInstancedMesh) {                                    // largest instance scale (unwritten slots read as 1)
+        const a = o.instanceMatrix.array; let m2 = 0;
+        for (let i = 0, N = Math.min(o.instanceMatrix.count, 20000); i < N; i++) { const k = i * 16; m2 = Math.max(m2, a[k] * a[k] + a[k + 1] * a[k + 1] + a[k + 2] * a[k + 2], a[k + 4] * a[k + 4] + a[k + 5] * a[k + 5] + a[k + 6] * a[k + 6]); }
+        sc *= m2 > 0 ? Math.sqrt(m2) : 1;
+      }
+      const r = g.boundingSphere.radius * sc; if (!(r > 0) || r > 6) return;
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      const foliage = mats.some((m) => m && ((m.alphaTest > 0 && FOLIAGE_RE.test((m.name || '') + ' ' + (o.name || '') + ' ' + ((o.parent && o.parent.name) || ''))) || m.name === 'grasscards'));
+      if (!foliage && r > 4) return;
+      o.layers.set(foliage ? FOLIAGE_LAYER : SMALL_LAYER); n++;
+    });
+    this.classified += n; return n;
+  }
+  // [perf] the car's shadow from merged copies of its rigid parts (positions only): one for the body, one per wheel, steering
+  // knuckle and hub (they turn, steer and travel on their own), drawn only into the shadow maps (CASTER_LAYER). The ~50
+  // separate parts of a car were drawn into every shadow map every frame.
+  buildCaster(model) {
+    const body = model.body || model.root, ud = model.userData || (model.userData = {});
+    for (const old of ud._casters || []) { old.removeFromParent(); old.geometry.dispose(); } ud._casters = [];
+    model.root.updateWorldMatrix(true, true);
+    const rigid = new Set([body, ...(model.hubs || []), ...(model.steer || []), ...(model.wheels || [])]), groups = new Map();
+    model.root.traverse((o) => {
+      if (!o.isMesh || !o.castShadow || o.isSkinnedMesh || o.isInstancedMesh || o.morphTargetInfluences || !o.geometry || !o.geometry.attributes.position || o.layers.mask !== 1) return;
+      let p = o.parent; while (p && !rigid.has(p)) p = p.parent; if (!p) return;
+      (groups.get(p) || groups.set(p, []).get(p)).push(o);
+    });
+    const m = new THREE.Matrix4(), inv = new THREE.Matrix4(), v = new THREE.Vector3();
+    for (const [node, parts] of groups) {
+      if (parts.length < 2) continue;
+      inv.copy(node.matrixWorld).invert(); const pos = [], idx = [];
+      for (const o of parts) {
+        const g = o.geometry, P = g.attributes.position, base = pos.length / 3; m.multiplyMatrices(inv, o.matrixWorld);
+        for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(m); pos.push(v.x, v.y, v.z); }
+        if (g.index) { const I = g.index.array; for (let i = 0; i < g.index.count; i++) idx.push(base + I[i]); } else for (let i = 0; i < P.count; i++) idx.push(base + i);
+      }
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeBoundingSphere();
+      const mesh = new THREE.Mesh(geo, Reflections.casterMat || (Reflections.casterMat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false })));
+      mesh.name = 'CarShadowCaster'; mesh.castShadow = true; mesh.receiveShadow = false; mesh.layers.set(CASTER_LAYER); mesh.raycast = () => {};
+      for (const o of parts) o.castShadow = false;
+      node.add(mesh); ud._casters.push(mesh);
+    }
+  }
+
 
   // ---------------------------------------------------------------- wiring
   setLevel(level, def) {
@@ -57,12 +148,13 @@ export class Reflections {
     }
     this.applyGain();
     this.buildHalos(env);
+    this.classified = 0; this.classify(); this.reclass = [120, 360]; this.frame0 = undefined;   // and again for meshes that arrive a little later
     this.dirty = true;
   }
   // Lamp glow for the mirror and the probe: the post halo pass only exists in the main view, so reflections of the masts
   // looked like bare bulbs. One additive sprite per fixture with the same falloff, on a layer the main camera does not see.
   buildHalos(env) {
-    for (const h of this.halos) { h.removeFromParent(); h.material.dispose(); } this.halos = [];
+    for (const h of this.halos) { h.removeFromParent(); h.material.dispose(); h.geometry && h.geometry.dispose(); } this.halos = [];
     const lamps = (this.renderer.pipe && this.renderer.pipe.lamps) || [], k = (env.halo ?? 0) * (env.haloMirror ?? 1);
     if (!lamps.length || k <= 0 || typeof document === 'undefined') return;
     if (!Reflections.haloTex) {
@@ -73,11 +165,14 @@ export class Reflections {
       }
       g.putImageData(img, 0, 0); Reflections.haloTex = new THREE.CanvasTexture(c); Reflections.haloTex.colorSpace = THREE.SRGBColorSpace;
     }
-    for (const l of lamps) {
-      const m = new THREE.SpriteMaterial({ map: Reflections.haloTex, color: new THREE.Color().copy(l.color).multiplyScalar(2.2 * k), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false, toneMapped: false });
-      const sp = new THREE.Sprite(m); sp.position.copy(l.position); sp.scale.setScalar(40); sp.layers.set(HALO_LAYER); sp.raycast = () => {};
-      this.level.root.add(sp); this.halos.push(sp);
-    }
+    // [perf] one instanced camera-facing quad for all of them (was a Sprite per lamp: one draw call each, per probe face and mirror)
+    const geo = new THREE.PlaneGeometry(1, 1), mat = new THREE.ShaderMaterial({ vertexShader: HALO_VS, fragmentShader: HALO_FS, uniforms: { map: { value: Reflections.haloTex } },
+      blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false, toneMapped: false });
+    const im = new THREE.InstancedMesh(geo, mat, lamps.length), M = new THREE.Matrix4(), c = new THREE.Color();
+    lamps.forEach((l, i) => { M.makeTranslation(l.position.x, l.position.y, l.position.z); im.setMatrixAt(i, M); im.setColorAt(i, c.copy(l.color).multiplyScalar(2.2 * k)); });
+    im.computeBoundingSphere(); if (im.boundingSphere) im.boundingSphere.radius += 30;
+    im.layers.set(HALO_LAYER); im.raycast = () => {}; im.name = 'ReflectHalos';
+    this.level.root.add(im); this.halos.push(im);
   }
   setCar(model) {
     this.release();
@@ -101,6 +196,7 @@ export class Reflections {
     const P = (this.renderer.q && this.renderer.q.photo) || {}, a2c = !!(P.msaa && !P.taa);
     for (const m of seen) if (m.alphaTest > 0 && !m.transparent && m.alphaToCoverage !== a2c) { m.alphaToCoverage = a2c; m.needsUpdate = true; }
     this.addContact(model);
+    try { this.buildCaster(model); } catch (e) { /* keep the per-part shadows */ }
     // a swap does not touch the probe: the car is hidden in it anyway, so nothing has to be re-rendered or re-filtered
   }
   // Ambient contact shadow: the sky cannot reach the tarmac under a car, and screen-space AO cannot see under it
@@ -168,6 +264,13 @@ export class Reflections {
   update(dt, camera, view) {
     const r = this.renderer, P = (r.photoreal && r.q.photo) || {}, gl = this.gl, road = this.road, sunL = this.level.sun;
     this.frame++;
+    // [perf] layers: the main view and the shadow maps see everything (the shadow maps also the car's merged caster, the main
+    // view not); the reflections skip foliage cards, and small props too below high
+    if (this.reclass && this.reclass.length && this.frame >= this.reclass[0] + (this.frame0 ?? (this.frame0 = this.frame))) { this.reclass.shift(); this.classify(); }
+    if (camera) camera.layers.mask = MAIN_MASK | (camera.layers.mask & ~SHADOW_MASK & ~(1 << HALO_LAYER) & ~(1 << PROBE_ONLY_LAYER));
+    const reflMask = (1 << 0) | (1 << HALO_LAYER) | (P.reflectSmall === false ? 0 : 1 << SMALL_LAYER);
+    this.planarCam.layers.mask = reflMask | (1 << SMALL_LAYER) | (1 << NOPROBE_LAYER);    // the mirror keeps the barriers and posts that line the road at every tier
+    for (const L of [sunL, this.level.farSun, this.level.lampSpot]) if (L && L.shadow) L.shadow.camera.layers.mask = SHADOW_MASK;
     // menus / garage: nothing that casts moves, so the sun shadow map is drawn once and kept
     if (sunL && sunL.shadow) { const freeze = !!(view && view.menu) && (this.stillN || 0) > 8 && !!sunL.shadow.map; if (sunL.shadow.autoUpdate === freeze) { sunL.shadow.autoUpdate = !freeze; sunL.shadow.needsUpdate = true; } }
     if (r.pipe) r.pipe.frameTimer(true);                         // GPU frame time (dynamic resolution) includes the reflection passes
@@ -187,7 +290,7 @@ export class Reflections {
     if (road && road.uniforms && road.uniforms.uPlanarOn) road.uniforms.uPlanarOn.value = 0;   // the probe must not sample a mirror made for another camera
     // ---- car probe
     if ((P.probe | 0) > 0 && this.model && this.mats.length) {
-      const pr = this.ensureProbe(P.probeSize || 256), root = this.model.root;
+      const pr = this.ensureProbe(P.probeSize || 256), root = this.model.root; pr.cam.layers.mask = reflMask | (1 << PROBE_ONLY_LAYER);
       pr.cam.position.copy(root.position); pr.cam.position.y += 0.95; pr.cam.updateMatrixWorld(true);
       this.uProbe.value.set(pr.cam.position.x, pr.cam.position.y, pr.cam.position.z, root.position.y); this.uProbeOn.value = 1;
       const hidden = [];
@@ -196,7 +299,8 @@ export class Reflections {
       // a parked car in an unchanged spot needs no new faces once all six are fresh (garage, menus, the countdown)
       const still = this.lastProbe && this.lastProbe.distanceToSquared(root.position) < 4e-4;
       this.stillN = still ? (this.stillN || 0) + 1 : 0; (this.lastProbe || (this.lastProbe = new THREE.Vector3())).copy(root.position);
-      const n = this.dirty || !pr.filled ? 6 : this.stillN > 8 ? 0 : Math.min(6, P.probe | 0);
+      // [perf] probeEvery: one refresh every N frames (medium / low: a face every other frame, the whole cube in 12 frames)
+      const n = this.dirty || !pr.filled ? 6 : this.stillN > 8 ? 0 : this.frame % Math.max(1, P.probeEvery | 0 || 1) ? 0 : Math.min(6, P.probe | 0);
       // [atmo] the sky seen in the paint is graded toward neutral (env.probeSat, default 0.7; probeTint rgb): a saturated
       // sunset photo otherwise turns every car purple / orange; the car keeps its own paint colour
       const skyG = this.level.sky && this.level.sky.uniforms.uGrade, envL = this.level.env || {}, pt = envL.probeTint || [1, 1, 1];
@@ -224,8 +328,12 @@ export class Reflections {
       if (this.model) { _p.copy(this.model.root.position); this.n.set(0, 1, 0).applyQuaternion(this.model.root.quaternion); if (this.n.y < 0.5) this.n.set(0, 1, 0); }
       else { _p.copy(camera.position); _p.y -= 1.5; this.n.set(0, 1, 0); }
       this.planeP = this.planeP || new THREE.Vector3(); this.planeP.copy(_p);
-      if (_view.subVectors(camera.position, _p).dot(this.n) > 0.02) {
-        this.mirror(camera);
+      // [perf] planarEvery (medium): the mirror is redrawn every N frames; in between the last image is shown through the
+      // projection it was drawn with (one frame old, under ripples and blur)
+      const every = Math.max(1, P.planarEvery | 0 || 1), reuse = every > 1 && this.planarKept === rt && (this.frame + 1) % every !== 0 && !this.dirty;   // (odd frames: the probe takes the even ones)
+      if (reuse) { road.uniforms.tPlanar.value = rt.texture; road.uniforms.uPlanarOn.value = 1; this.stats.planar = 0; }
+      else if (_view.subVectors(camera.position, _p).dot(this.n) > 0.02) {
+        this.mirror(camera); this.planarKept = rt;
         const mesh = road.surfaceMesh, vis = mesh.visible; mesh.visible = false;         // it samples the target being drawn
         gl.setRenderTarget(rt); gl.render(this.scene, this.planarCam);
         mesh.visible = vis;
@@ -233,7 +341,7 @@ export class Reflections {
         road.uniforms.tPlanar.value = rt.texture; road.uniforms.uPlanarMat.value.copy(this.texMat); road.uniforms.uPlanarOn.value = 1;
         this.stats.planar = 1;
       }
-    } else { this.stats.planar = 0; if (this.planar && !planarOn) { this.planar.dispose(); this.planar = null; } }
+    } else { this.stats.planar = 0; this.planarKept = null; if (this.planar && !planarOn) { this.planar.dispose(); this.planar = null; } }
     this.dirty = false;
     gl.setRenderTarget(prevRT, prevFace, prevMip); gl.autoClear = prevAuto; gl.shadowMap.autoUpdate = prevShadow;
   }
@@ -279,5 +387,5 @@ export class Reflections {
   }
 
   dispose() { if (this.contact) { this.contact.removeFromParent(); this.contact.geometry.dispose(); this.contact.material.dispose(); this.contact = null; }
-    for (const h of this.halos) { h.removeFromParent(); h.material.dispose(); } this.halos = []; this.release(); this.disposeProbe(); if (this.planar) { this.planar.dispose(); this.planar = null; } }
+    for (const h of this.halos) { h.removeFromParent(); h.material.dispose(); h.geometry && h.geometry.dispose(); } this.halos = []; this.release(); this.disposeProbe(); if (this.planar) { this.planar.dispose(); this.planar = null; } }
 }

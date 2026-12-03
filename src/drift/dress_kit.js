@@ -1,6 +1,7 @@
 // Shared building blocks for the procedural map sets (city, island, coast, sakura). [td]
 // Everything goes into instanced meshes; lights are a small pool that fades from lamp to lamp with the camera.
 import * as THREE from 'three';
+import { clusterLod, triCount } from '../core/lod.js';
 
 export const hash = (k) => { const x = Math.sin(k * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), SC = new THREE.Vector3(), COL = new THREE.Color(), UP = new THREE.Vector3(0, 1, 0);
@@ -22,40 +23,75 @@ export function boxesMesh(level, boxes, opts = {}) {
   boxes.forEach((b, i) => { M.compose(V.set(b[0], b[1], b[2]), Q.setFromAxisAngle(UP, b[6] || 0), SC.set(b[3], b[4], b[5])); im.setMatrixAt(i, M); im.setColorAt(i, COL.set(b[7] ?? 0xffffff).multiplyScalar(b[8] ?? 1)); });
   im.castShadow = opts.cast !== false; im.receiveShadow = true; im.frustumCulled = false; im.name = opts.name || 'kit:boxes'; level.root.add(im); return im;
 }
-/** A library prop instanced many times. list: [x, y, z, yaw, scale, hex?, s?]. With opts.chunk (metres along s) the instances are split
- *  into groups that hide beyond opts.far metres from the camera. Returns the number placed. */
+/** A library prop instanced many times. list: [x, y, z, yaw, scale, hex?, s?]. With opts.chunk the instances hide beyond opts.far metres
+ *  from the camera. Returns the number placed.
+ *  [perf] With opts.chunk the set is re-sorted around the camera every ~0.25 s (or 6 m of camera travel) into two instanced meshes per
+ *  part: full detail within opts.lodDist and a far version beyond it, up to opts.far. Instead of whole 300 m chunks switching
+ *  (every rock of the chunk at full detail, one draw call per chunk and part): the nearest rocks on Volcano Island were 321 x 6k
+ *  triangles in every pass. The far version is opts.lod (a prop of its own, e.g. 'palm_mex_lod', no shadow as before) or, for
+ *  props over ~800 triangles, a clustered copy at ~12 % made here (it still casts: it is cheap), unless opts.autoLod === false. */
 export async function instProp(level, A, name, list, opts = {}) {
   if (!A || !list.length) return 0;
   const parts = await A.loadPropMeshes(name).catch(() => []); if (!parts.length) return 0;
-  // [assets] opts.lod: a far version of the prop (e.g. 'palm_mex_lod'); chunks further than opts.lodDist (default 260 m) show it instead
-  const lodParts = opts.lod ? await A.loadPropMeshes(opts.lod).catch(() => []) : [];
-  const groups = new Map();
-  for (const c of list) { const key = opts.chunk ? Math.floor((c[6] || 0) / opts.chunk) : 0; if (!groups.has(key)) groups.set(key, []); groups.get(key).push(c); }
-  const chunks = [];
-  for (const [, L] of groups) {
-    const grp = new THREE.Group(); let cx = 0, cz = 0; for (const c of L) { cx += c[0]; cz += c[2]; }
-    const near = lodParts.length ? new THREE.Group() : grp, farG = lodParts.length ? new THREE.Group() : null;
-    if (farG) { grp.add(near, farG); farG.visible = false; }
-    for (const [list, into] of farG ? [[parts, near], [lodParts, farG]] : [[parts, grp]]) for (const part of list) {
-      let mat = opts.tintAll ? Object.assign(part.material.clone(), { color: new THREE.Color(opts.tintAll) }) : part.material;
-      if (opts.glow) mat = Object.assign(mat.clone(), { emissive: new THREE.Color(opts.glowColor ?? 0xffd9a8), emissiveMap: mat.map || null, emissiveIntensity: opts.glow });   // night buildings: the facade's own pattern glows, brightest where it is palest
-      if (opts.matte) mat = Object.assign(mat.clone(), { metalness: 0, roughness: 0.8 });
-      if (opts.solid) mat = Object.assign(mat.clone(), { alphaTest: 0, opacity: 1, transparent: false });   // some FBX exports carry a junk alpha that would cut the whole mesh away
-      const im = new THREE.InstancedMesh(part.geometry, mat, L.length);
-      L.forEach((c, i) => { M.compose(V.set(c[0], c[1], c[2]), Q.setFromAxisAngle(UP, c[3] || 0), SC.setScalar(c[4] || 1)); im.setMatrixAt(i, M); if (c[5] != null) im.setColorAt(i, COL.set(c[5])); });
-      im.castShadow = opts.cast !== false && into !== farG; im.receiveShadow = true; im.frustumCulled = false;
-      if (into !== grp && im.computeBoundingSphere) { im.computeBoundingSphere(); im.frustumCulled = true; }   // [assets] per-chunk frustum culling (LOD props)
-      into.add(im);
+  // [assets] opts.lod: a far version of the prop (e.g. 'palm_mex_lod'); further than opts.lodDist (default 260 m) it shows instead
+  let lodParts = opts.lod ? await A.loadPropMeshes(opts.lod).catch(() => []) : [], autoLod = false;
+  const tris = parts.reduce((n, p) => n + triCount(p.geometry), 0);
+  if (!lodParts.length && opts.chunk && opts.autoLod !== false && tris > 800) {
+    lodParts = parts.map((p) => ({ geometry: clusterLod(p.geometry, Math.max(300, triCount(p.geometry) * 0.12)), material: p.material })); autoLod = true;
+  }
+  const material = (part) => {
+    let mat = opts.tintAll ? Object.assign(part.material.clone(), { color: new THREE.Color(opts.tintAll) }) : part.material;
+    if (opts.glow) mat = Object.assign(mat.clone(), { emissive: new THREE.Color(opts.glowColor ?? 0xffd9a8), emissiveMap: mat.map || null, emissiveIntensity: opts.glow });   // night buildings: the facade's own pattern glows, brightest where it is palest
+    if (opts.matte) mat = Object.assign(mat.clone(), { metalness: 0, roughness: 0.8 });
+    if (opts.solid) mat = Object.assign(mat.clone(), { alphaTest: 0, opacity: 1, transparent: false });   // some FBX exports carry a junk alpha that would cut the whole mesh away
+    return mat;
+  };
+  const place = (im, c, i) => { M.compose(V.set(c[0], c[1], c[2]), Q.setFromAxisAngle(UP, c[3] || 0), SC.setScalar(c[4] || 1)); im.setMatrixAt(i, M); if (c[5] != null) im.setColorAt(i, COL.set(c[5])); };
+  if (!opts.chunk) {
+    const grp = new THREE.Group();
+    for (const part of parts) { const im = new THREE.InstancedMesh(part.geometry, material(part), list.length); list.forEach((c, i) => place(im, c, i)); im.castShadow = opts.cast !== false; im.receiveShadow = true; im.frustumCulled = false; grp.add(im); }
+    grp.name = 'kit:' + name; level.root.add(grp); return list.length;
+  }
+  // every instance's matrix (and colour) once; the meshes take the ones in their distance band
+  const n = list.length, MS = new Float32Array(n * 16), CS = list.some((c) => c[5] != null) ? new Float32Array(n * 3) : null, P3 = new Float32Array(n * 3);
+  let rad = 1; for (const p of parts) { if (!p.geometry.boundingSphere) p.geometry.computeBoundingSphere(); rad = Math.max(rad, p.geometry.boundingSphere.radius); }
+  list.forEach((c, i) => { M.compose(V.set(c[0], c[1], c[2]), Q.setFromAxisAngle(UP, c[3] || 0), SC.setScalar(c[4] || 1)); M.toArray(MS, i * 16); P3[i * 3] = c[0]; P3[i * 3 + 1] = c[1]; P3[i * 3 + 2] = c[2]; if (CS) COL.set(c[5] ?? 0xffffff).toArray(CS, i * 3); });
+  const maxSc = list.reduce((m, c) => Math.max(m, c[4] || 1), 1) * rad;
+  const grp = new THREE.Group(); grp.name = 'kit:' + name; level.root.add(grp);
+  const band = (list, far) => list.map((part) => {
+    const im = new THREE.InstancedMesh(part.geometry, material(part), n); im.count = 0;
+    if (CS) { im.setColorAt(0, COL.set(0xffffff)); }
+    im.castShadow = opts.cast !== false && (!far || autoLod); im.receiveShadow = true; im.frustumCulled = true;
+    im.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1); grp.add(im); return im;
+  });
+  const nearM = band(parts, false), farM = lodParts.length ? band(lodParts, true) : [];
+  // the car's reflection probe sees the near ones through the far version too (reflect.js layers: probeOnly / noProbe)
+  const probeM = lodParts.length ? band(lodParts, true) : [];
+  for (const im of probeM) { im.castShadow = false; im.userData.probeOnly = true; } if (probeM.length) for (const im of nearM) im.userData.noProbe = true;
+  const far2 = (opts.far || 400) ** 2, lod2 = lodParts.length ? (opts.lodDist || (autoLod ? 130 : 260)) ** 2 : Infinity;
+  const fill = (meshes, idx, k, bb) => {
+    for (const im of meshes) {
+      const A1 = im.instanceMatrix.array, C1 = CS && im.instanceColor ? im.instanceColor.array : null;
+      for (let j = 0; j < k; j++) { const i = idx[j]; A1.set(MS.subarray(i * 16, i * 16 + 16), j * 16); if (C1) { C1[j * 3] = CS[i * 3]; C1[j * 3 + 1] = CS[i * 3 + 1]; C1[j * 3 + 2] = CS[i * 3 + 2]; } }
+      im.count = k; im.visible = k > 0; im.instanceMatrix.clearUpdateRanges(); im.instanceMatrix.addUpdateRange(0, k * 16); im.instanceMatrix.needsUpdate = true;
+      if (C1) { im.instanceColor.clearUpdateRanges(); im.instanceColor.addUpdateRange(0, k * 3); im.instanceColor.needsUpdate = true; }
+      im.boundingSphere.center.set((bb[0] + bb[3]) / 2, (bb[1] + bb[4]) / 2, (bb[2] + bb[5]) / 2); im.boundingSphere.radius = Math.hypot(bb[3] - bb[0], bb[4] - bb[1], bb[5] - bb[2]) / 2 + maxSc;
     }
-    grp.name = 'kit:' + name; level.root.add(grp); chunks.push({ grp, near, farG, x: cx / L.length, z: cz / L.length });
-  }
-  if (opts.chunk) {
-    const far2 = (opts.far || 400) ** 2, lod2 = (opts.lodDist || 260) ** 2; let acc = 1;
-    level.updaters.push((dt, t, cam) => {
-      if (!cam || (acc += dt || 0.016) < 0.3) return; acc = 0;
-      for (const c of chunks) { const d2 = (c.x - cam.position.x) ** 2 + (c.z - cam.position.z) ** 2; c.grp.visible = d2 < far2; if (c.farG) { const f = d2 > lod2; c.farG.visible = f; c.near.visible = !f; } }
-    });
-  }
+  };
+  const iN = new Int32Array(n), iF = new Int32Array(n), bN = new Float32Array(6), bF = new Float32Array(6), last = new THREE.Vector3(1e9, 0, 0);
+  let acc = 1;
+  const sort = (cam) => {
+    let kN = 0, kF = 0; bN.set([1e9, 1e9, 1e9, -1e9, -1e9, -1e9]); bF.set(bN);
+    const cx = cam.position.x, cz = cam.position.z;
+    for (let i = 0; i < n; i++) {
+      const x = P3[i * 3], y = P3[i * 3 + 1], z = P3[i * 3 + 2], d2 = (x - cx) ** 2 + (z - cz) ** 2; if (d2 > far2) continue;
+      const b = d2 < lod2 ? bN : bF; if (d2 < lod2) iN[kN++] = i; else iF[kF++] = i;
+      if (x < b[0]) b[0] = x; if (y < b[1]) b[1] = y; if (z < b[2]) b[2] = z; if (x > b[3]) b[3] = x; if (y > b[4]) b[4] = y; if (z > b[5]) b[5] = z;
+    }
+    fill(nearM, iN, kN, bN); fill(farM, iF, kF, bF); fill(probeM, iN, kN, bN); last.copy(cam.position);
+  };
+  level.updaters.push((dt, t, cam) => { if (!cam) return; acc += dt || 0.016; if (acc < 0.25 && last.distanceToSquared(cam.position) < 36) return; acc = 0; sort(cam); });
+  sort({ position: new THREE.Vector3(list[0][0], list[0][1], list[0][2]) });
   return list.length;
 }
 /** Scattered trees beyond the venue: every `step` metres, either side, between tMin and tMax past the barrier. kinds: [[prop, scale lo, scale hi, tint?]]. */

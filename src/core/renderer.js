@@ -126,16 +126,17 @@ const GradeShader = {
 //   ao / haze: sample counts of the half-res passes (0 = off; haze >= 3 marches sun shafts through the shadow maps over the
 //        first shaftFar metres, plus 2 coarse far steps), mb: motion blur taps (0 = off), dof: depth-of-field taps (0 = off)
 //   probe: car reflection cube faces refreshed per frame (0 = static sky reflections), probeSize, planar: wet-road mirror scale (0 = off)
+//   probeEvery / planarEvery: refresh the probe / the mirror every N frames (default 1), reflectSmall: false = props under ~4 m stay out of the car probe (reflect.js)
 //   farShadow: size of the second, wide sun shadow map (0 = off), lampShadow: size of the floodlight shadow map (0 = off)
 export const QUALITY = {
   low:    { pixelRatio: 0.75, bloom: false, antialias: false, bloomScale: 0.25, drawDistance: 0.6, particles: 0.4, shadows: false, rays: 0,
             photo: { taa: false, msaa: 0, fxaa: true, ao: 0, haze: 0, mb: 0, dof: 0, bloomMips: 4, probe: 0, probeSize: 64, planar: 0, farShadow: 0, lampShadow: 0 } },
   medium: { pixelRatio: 1.25,  bloom: true,  antialias: false, bloomScale: 0.35, drawDistance: 0.8, particles: 0.7, shadows: true, shadowSize: 1024, shadowExtent: 380, rays: 12,
-            photo: { taa: true, msaa: 0, fxaa: true, ao: 5, haze: 3, rays: 0, mb: 6, dof: 16, bloomMips: 5, probe: 1, probeSize: 128, planar: 0.35, farShadow: 1024, lampShadow: 512 } },
+            photo: { taa: true, msaa: 0, fxaa: true, ao: 5, haze: 3, rays: 0, mb: 6, dof: 16, bloomMips: 5, probe: 1, probeSize: 128, probeEvery: 2, reflectSmall: false, planar: 0.35, planarEvery: 2, farShadow: 1024, lampShadow: 512 } },
   high:   { pixelRatio: 1.5,  bloom: true,  antialias: true,  bloomScale: 0.5,  drawDistance: 1.0, particles: 1.0, shadows: true, shadowSize: 2048, shadowExtent: 520, rays: 24,
-            photo: { taa: true, msaa: 4, fxaa: true, ao: 8, haze: 10, rays: 14, mb: 10, dof: 24, bloomMips: 6, probe: 2, probeSize: 256, planar: 0.5, farShadow: 2048, lampShadow: 1024 } },
+            photo: { taa: true, msaa: 4, fxaa: true, ao: 8, haze: 10, rays: 14, mb: 10, dof: 24, bloomMips: 6, probe: 1, probeSize: 256, planar: 0.5, farShadow: 2048, lampShadow: 1024 } },
   ultra:  { pixelRatio: 2.0,  bloom: true,  antialias: true,  bloomScale: 0.5,  drawDistance: 1.0, particles: 1.0, shadows: true, shadowSize: 4096, shadowExtent: 700, rays: 32,
-            photo: { taa: true, msaa: 4, fxaa: true, ao: 12, haze: 16, rays: 20, mb: 12, dof: 40, bloomMips: 7, probe: 3, probeSize: 512, planar: 0.6, farShadow: 2048, lampShadow: 1024 } },
+            photo: { taa: true, msaa: 4, fxaa: true, ao: 12, haze: 16, rays: 20, mb: 12, dof: 40, bloomMips: 7, probe: 2, probeSize: 512, planar: 0.6, farShadow: 2048, lampShadow: 1024 } },
 };
 // dev overrides: ?aa=taa|msaa|fxaa|none picks the anti-aliasing path whatever the tier (comparisons), ?drs=1 forces dynamic resolution on
 const URLQ = typeof location !== 'undefined' ? new URLSearchParams(location.search) : new Map();
@@ -235,9 +236,9 @@ export class Renderer {
     }
     if (on(o.reflections)) {
       if (o.reflections === 'off') { P.probe = 0; P.planar = 0; }
-      else if (o.reflections === 'low') { P.probe = 1; P.probeSize = 128; P.planar = 0.35; }
-      else if (o.reflections === 'medium') { P.probe = 1; P.probeSize = 256; P.planar = 0.5; }
-      else { P.probe = Math.max(2, P.probe | 0); P.probeSize = Math.max(256, P.probeSize | 0); P.planar = Math.max(0.5, P.planar || 0); }
+      else if (o.reflections === 'low') { P.probe = 1; P.probeSize = 128; P.planar = 0.35; P.probeEvery = 2; P.reflectSmall = false; }
+      else if (o.reflections === 'medium') { P.probe = 1; P.probeSize = 256; P.planar = 0.5; P.probeEvery = 1; P.reflectSmall = true; }
+      else { P.probeEvery = 1; P.reflectSmall = true; P.probe = Math.max(2, P.probe | 0); P.probeSize = Math.max(256, P.probeSize | 0); P.planar = Math.max(0.5, P.planar || 0); }
     }
     if (on(o.motionBlur)) P.mb = o.motionBlur === 'off' ? 0 : o.motionBlur === 'low' ? 5 : o.motionBlur === 'medium' ? 8 : 12;
   }
@@ -283,33 +284,52 @@ export class Renderer {
   // what the camera is doing: { menu, showroom } switch motion blur off and depth of field (focused on the car) on;
   // photo: { aperture (m, default 0.09), focus (m, default the car) } | null is the photo mode
   setView(v) { if (this.photoreal) this.pipe.setView(v); }
-  // Pick a quality tier from a short GPU benchmark of the scene on screen (call once a map and car are loaded, 'auto' quality).
-  // Renders `frames` frames at the current tier with timer queries and returns { tier, ms, calib } without applying it;
-  // returns null when it cannot measure (no timer queries, legacy pipeline, or a hidden tab whose timings mean nothing).
+  // Pick a quality tier from a short benchmark of the scene on screen (call once a map and car are loaded, 'auto' quality).
+  // Renders `frames` frames at the current tier and returns { tier, ms, calib, how } without applying it; null when it cannot
+  // measure (legacy pipeline, or a hidden tab whose timings mean nothing).
+  // [perf] - timed with GPU timer queries where the browser has them, else (Safari, Firefox) by the wall clock of the frames
+  //          up to a 1-pixel read-back (CPU + GPU, which is what limits the frame rate anyway)
+  //        - this.benchView (reflect.js) puts the camera behind the car on the grid and adds the reflection passes, which
+  //          are part of every driving frame (the camera at boot was wherever it was left, and the probe was never counted)
+  //        - medium leans on dynamic resolution (render scale down to 0.8 before a tier drop): it is picked when it fits there,
+  //          so an integrated laptop GPU lands on medium (crisp, full effects) rather than low
   async benchmarkTier(frames = 10, force = false) {
     if (!this.photoreal || (!force && typeof document !== 'undefined' && document.visibilityState !== 'visible')) return null;
-    const ctx = this.gl.getContext(), ext = ctx.getExtension('EXT_disjoint_timer_query_webgl2'); if (!ext) return null;
+    const ctx = this.gl.getContext(), ext = ctx.getExtension('EXT_disjoint_timer_query_webgl2');
     const pipe = this.pipe, was = pipe.autoTimer; pipe.autoTimer = false;
-    const calib = await pipe.calibrate(4);
-    for (let i = 0; i < 3; i++) pipe.render(1 / 60, 0);
-    const qs = [];
-    for (let i = 0; i < frames; i++) { const q = ctx.createQuery(); ctx.beginQuery(ext.TIME_ELAPSED_EXT, q); pipe.render(1 / 60, 0); ctx.endQuery(ext.TIME_ELAPSED_EXT); qs.push(q); }
-    ctx.flush();
-    const out = [];
-    for (let tries = 0; tries < 80 && qs.length; tries++) {
-      await new Promise((r) => setTimeout(r, 25));
-      for (let i = qs.length - 1; i >= 0; i--) if (ctx.getQueryParameter(qs[i], ctx.QUERY_RESULT_AVAILABLE)) { out.push(ctx.getQueryParameter(qs[i], ctx.QUERY_RESULT) / 1e6); ctx.deleteQuery(qs[i]); qs.splice(i, 1); }
-    }
-    pipe.autoTimer = was;
-    if (!out.length) return null;
-    out.sort((a, b) => a - b); const ms = out[out.length >> 1];
+    let view = null; try { view = this.benchView ? this.benchView() : null; } catch (e) { view = null; }
+    const frame = () => { if (view && view.pre) view.pre(); pipe.render(1 / 60, 0); };
+    let ms = null, calib = null, how = ext ? 'timer' : 'clock';
+    try {
+      if (ext) calib = await pipe.calibrate(4);
+      for (let i = 0; i < 4; i++) frame();
+      const out = [];
+      if (ext) {
+        const qs = [];
+        for (let i = 0; i < frames; i++) { const q = ctx.createQuery(); ctx.beginQuery(ext.TIME_ELAPSED_EXT, q); frame(); ctx.endQuery(ext.TIME_ELAPSED_EXT); qs.push(q); }
+        ctx.flush();
+        for (let tries = 0; tries < 80 && qs.length; tries++) {
+          await new Promise((r) => setTimeout(r, 25));
+          for (let i = qs.length - 1; i >= 0; i--) if (ctx.getQueryParameter(qs[i], ctx.QUERY_RESULT_AVAILABLE)) { out.push(ctx.getQueryParameter(qs[i], ctx.QUERY_RESULT) / 1e6); ctx.deleteQuery(qs[i]); qs.splice(i, 1); }
+        }
+      }
+      if (!out.length) {                                            // wall clock: batches of frames, each closed by a read-back
+        how = 'clock'; const px = new Uint8Array(4), sync = () => ctx.readPixels(0, 0, 1, 1, ctx.RGBA, ctx.UNSIGNED_BYTE, px), n = Math.max(3, frames >> 1);
+        for (let b = 0; b < 3; b++) { sync(); const t0 = performance.now(); for (let i = 0; i < n; i++) frame(); sync(); out.push((performance.now() - t0) / n); await new Promise((r) => setTimeout(r, 0)); }
+      }
+      if (out.length) { out.sort((a, b) => a - b); ms = out[out.length >> 1]; }
+    } finally { try { view && view.restore && view.restore(); } catch (e) { /* keep going */ } pipe.autoTimer = was; }
+    if (ms === null) return null;
     // cost scales roughly with pixels: project this tier's time onto the others
     const px = (n) => Math.min(window.devicePixelRatio || 1, QUALITY[n].pixelRatio) ** 2, here = px(this.qualityName) || 1, budget = 1000 / 60 * 0.8;
     const est = (n, k) => ms * px(n) / here * k;                  // k: rough feature cost relative to this tier
-    const rel = { low: 0.45, medium: 0.7, high: 1, ultra: 1.1 }, k0 = rel[this.qualityName] || 1;
+    const rel = { low: 0.45, medium: 0.68, high: 1, ultra: 1.15 }, k0 = rel[this.qualityName] || 1;
     let tier = 'low';
-    for (const n of ['ultra', 'high', 'medium']) if (est(n, rel[n] / k0) <= budget * (n === 'ultra' ? 0.65 : 1)) { tier = n; break; }   // ultra only with real headroom
-    return { tier, ms: +ms.toFixed(2), calib };
+    for (const n of ['ultra', 'high', 'medium']) {
+      let e = est(n, rel[n] / k0); if (n === 'medium') e *= 0.72;   // medium at the 0.8 render scale dynamic resolution may use (0.64 of the pixels, some costs fixed)
+      if (e <= budget * (n === 'ultra' ? 0.65 : 1)) { tier = n; break; }   // ultra only with real headroom
+    }
+    return { tier, ms: +ms.toFixed(2), calib, how };
   }
   resize() {
     const w = window.innerWidth, h = window.innerHeight;

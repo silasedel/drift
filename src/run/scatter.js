@@ -19,6 +19,7 @@ import * as THREE from 'three';
 import { RNG, clamp } from '../core/noise.js';
 import { floraSpecies, floraUniforms, FLORA_VARIANTS } from './kit/flora.js';
 import { atmosInject, chainCompile } from './atmos.js';
+import { clusterLod, triCount } from '../core/lod.js';
 
 const CHUNK = 128;
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _n = new THREE.Vector3(), _c = new THREE.Color();
@@ -234,7 +235,11 @@ export class Scatter {
         chainCompile(mat, (sh) => { atmosInject(sh); if (isFlora) sh.fragmentShader = sh.fragmentShader.replace('float atVis = atSunVis(vAtW);', 'float atVis = atSunVis(vAtW); floraShade *= atVis;'); if (fx) natInject(sh, fx, mat); }, (isFlora ? 'atmosF' : 'atmos') + (fx ? '|nat2' + JSON.stringify([fx.wind || 0, fx.transl || 0, fx.snow || 0, !!fx.fade, fx.solid ?? 0.32, !!fx.shrink, !!fx.nmap, !!mat.userData.natCrown]) : ''));
         mat.userData.atmosChained = true;
       }
-      k = { id, lods: src.lods, material: mat, chunks: Array.from({ length: this.nChunks }, () => ({ list: [], n: 0 })), cast, range, lodDist, back, dist, maxInst };
+      // [perf] a heavy single-LOD piece placed by chunk (the roadside boulder scans: 6k triangles each on Volcano Island) gets a
+      // clustered far copy at ~12 %: full detail only from 60 m behind to 150 m ahead of the car
+      let lods = src.lods, autoLod = false;
+      if (!dist && lods && lods.length === 1 && lods[0].geometry && triCount(lods[0].geometry) > 2500) { lods = [lods[0], { geometry: clusterLod(lods[0].geometry, Math.max(300, triCount(lods[0].geometry) * 0.12)) }]; lodDist = Math.min(lodDist, 150); autoLod = true; }
+      k = { id, lods, material: mat, chunks: Array.from({ length: this.nChunks }, () => ({ list: [], n: 0 })), cast, range, lodDist, back, dist, maxInst, autoLod };
       this.keys.set(id, k);
     }
     return k;
@@ -371,24 +376,38 @@ export class Scatter {
       };
       const two = k.lods.length > 1 && k.lodDist < 1e8;
       k.mesh0 = mk(k.lods[0].geometry, k.cast);
-      k.mesh1 = two ? mk(k.lods[k.lods.length - 1].geometry, false) : null;
+      k.mesh1 = two ? mk(k.lods[k.lods.length - 1].geometry, !!k.autoLod && k.cast) : null;   // [perf] the clustered far rocks still cast (cheap)
+      if (two && k.autoLod) { k.meshP = mk(k.lods[1].geometry, false); k.meshP.userData.probeOnly = true; k.mesh0.userData.noProbe = true; }   // [perf] the car probe sees the near ones as the far copy (reflect.js)
     }
-    this.level.updaters.push((dt, t) => { floraUniforms.uTime.value = t; NAT.uNatTime.value = t; this.update(this.level.focusS || 0); });
+    this.level.updaters.push((dt, t, cam) => { floraUniforms.uTime.value = t; NAT.uNatTime.value = t; this.update(this.level.focusS || 0, false, cam); });
     this.level.trees = this;
     this.update(this.level.track.s0, true);
   }
 
-  update(s, force) {
+  // [perf] view wedge: the distance-picked keys (nature trees, bushes, impostors) only take instances within 45 m of the camera,
+  // inside the view +-75 deg (the view is ~+-46), or whose shadow (70 m away from the sun) reaches into it. Trees behind the
+  // camera were drawn in full in every pass: on Volcano Island half of the 2.2 M tree triangles per pass. Re-picked when the
+  // camera has turned 20 deg (at most every 0.12 s unless it turned 45: a camera cut).
+  update(s, force, cam) {
     const c = Math.floor(s / CHUNK), chunkChanged = c !== this.lastChunk || !!force;
-    const moved = force || Math.abs(s - (this.lastS ?? -1e9)) > 8;
+    let moved = force || Math.abs(s - (this.lastS ?? -1e9)) > 8;
+    const W = this.wedge || (this.wedge = { on: false, x: 0, z: 0, fx: 0, fz: 1, yaw: 1e9, t: 0, sx: 0, sz: 0 }), now = performance.now();
+    if (cam && this.hasDist && this.viewCull !== false) {
+      cam.getWorldDirection(_p); const yaw = Math.atan2(_p.x, _p.z); let dy = Math.abs(yaw - W.yaw); if (dy > Math.PI) dy = 2 * Math.PI - dy;
+      const turned = dy > 0.35 && (now - W.t > 120 || dy > 0.8), shifted = (cam.position.x - W.x) ** 2 + (cam.position.z - W.z) ** 2 > 64;
+      if (turned || shifted || moved || !W.on) {
+        const l = Math.hypot(_p.x, _p.z) || 1; W.on = true; W.x = cam.position.x; W.z = cam.position.z; W.fx = _p.x / l; W.fz = _p.z / l; W.yaw = yaw; W.t = now; moved = true;
+        const sd = this.level.env && this.level.env.sunDir, sl = sd ? Math.hypot(sd.x, sd.z) : 0; W.sx = sl > 1e-3 ? -sd.x / sl * 70 : 0; W.sz = sl > 1e-3 ? -sd.z / sl * 70 : 0;
+      }
+    } else W.on = false;
     if (!chunkChanged && !(moved && this.hasDist)) return;
     this.lastChunk = c; if (moved) this.lastS = s;
-    const tr = this.level.track, fx = tr.x(s), fz = tr.z(s);
+    const tr = this.level.track, fx = tr.x(s), fz = tr.z(s), cosW = 0.26, near2 = 45 * 45;
     for (const k of this.keys.values()) {
       if (!k.mesh0) continue;
       if (!k.dist && !chunkChanged) continue;
       const c0 = Math.max(0, Math.floor((s - (k.back ?? 240)) / CHUNK)), c1 = Math.min(this.nChunks - 1, Math.floor((s + k.range) / CHUNK));
-      const nearC = k.mesh1 ? Math.floor((s + k.lodDist) / CHUNK) : 1e9;
+      const nearC = k.mesh1 ? Math.floor((s + k.lodDist) / CHUNK) : 1e9, nearB = k.autoLod ? Math.floor((s - 60) / CHUNK) : -1e9;
       const d0 = k.dist ? k.dist[0] * k.dist[0] : 0, d1 = k.dist ? k.dist[1] * k.dist[1] : 0, cap = k.mesh0.instanceMatrix.count;
       let n0 = 0, n1 = 0;
       const put = (mesh, at, ch) => {
@@ -397,7 +416,11 @@ export class Scatter {
         for (let i = 0; i < ch.n; i++) {
           const o = i * 19;
           if (w >= cap) break;
-          if (k.dist) { const dx = D[o + 12] - fx, dz = D[o + 14] - fz, dd = dx * dx + dz * dz; if (dd < d0 || dd > d1) continue; }
+          if (k.dist) {
+            const dx = D[o + 12] - fx, dz = D[o + 14] - fz, dd = dx * dx + dz * dz; if (dd < d0 || dd > d1) continue;
+            if (W.on) { const vx = D[o + 12] - W.x, vz = D[o + 14] - W.z, v2 = vx * vx + vz * vz;
+              if (v2 > near2 && vx * W.fx + vz * W.fz < cosW * Math.sqrt(v2)) { const tx = vx + W.sx, tz = vz + W.sz; if (tx * W.fx + tz * W.fz < cosW * Math.hypot(tx, tz)) continue; } }
+          }
           for (let j = 0; j < 16; j++) M[w * 16 + j] = D[o + j];
           C[w * 3] = D[o + 16]; C[w * 3 + 1] = D[o + 17]; C[w * 3 + 2] = D[o + 18]; w++;
         }
@@ -405,13 +428,14 @@ export class Scatter {
       };
       for (let j = c0; j <= c1; j++) {
         const ch = k.chunks[j]; if (!ch.n) continue;
-        if (j <= nearC) n0 += put(k.mesh0, n0, ch); else n1 += put(k.mesh1, n1, ch);
+        if (j <= nearC && j >= nearB) n0 += put(k.mesh0, n0, ch); else n1 += put(k.mesh1, n1, ch);
       }
       if (tr.loop && !k.mesh1) for (const s2 of [s - tr.lapLength, s + tr.lapLength]) {   // [nat] closed lap: what lies just across the join is close by eye, a lap away by index
         const a0 = Math.max(0, Math.floor((s2 - (k.back ?? 240)) / CHUNK)), a1 = Math.min(this.nChunks - 1, Math.floor((s2 + k.range) / CHUNK));
         for (let j = a0; j <= a1; j++) { if (j >= c0 && j <= c1) continue; const ch = k.chunks[j]; if (ch.n) n0 += put(k.mesh0, n0, ch); }
       }
       k.mesh0.count = n0; k.mesh0.instanceMatrix.needsUpdate = true; k.mesh0.instanceColor.needsUpdate = true;
+      if (k.meshP) { const P = k.meshP; P.instanceMatrix.array.set(k.mesh0.instanceMatrix.array.subarray(0, n0 * 16)); P.instanceColor.array.set(k.mesh0.instanceColor.array.subarray(0, n0 * 3)); P.count = n0; P.instanceMatrix.needsUpdate = true; P.instanceColor.needsUpdate = true; }
       if (k.mesh1) { k.mesh1.count = n1; k.mesh1.instanceMatrix.needsUpdate = true; k.mesh1.instanceColor.needsUpdate = true; }
     }
   }

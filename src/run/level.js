@@ -238,9 +238,8 @@ export class Level {
     const dir = this.env.sunDir;
     if (!this.sun.castShadow) { this.sun.position.copy(focus).addScaledVector(dir, 1000); this.sun.target.position.copy(focus); this.sun.target.updateMatrixWorld(); return; }
     const S = this.sun.shadow, texel = (this.shadowExtent * 2) / S.mapSize.x;
-    const rot = new THREE.Matrix4().lookAt(new THREE.Vector3(), dir.clone().negate(), new THREE.Vector3(0, 1, 0));
-    const inv = rot.clone().invert();
-    const c = focus.clone().applyMatrix4(inv);
+    const rot = _m1.lookAt(_v.set(0, 0, 0), _v2.copy(dir).negate(), _up), inv = _m2.copy(rot).invert();   // [perf] scratch objects: this runs every frame
+    const c = _v3.copy(focus).applyMatrix4(inv);
     c.x = Math.floor(c.x / texel) * texel; c.y = Math.floor(c.y / texel) * texel;
     c.applyMatrix4(rot);
     this.sun.target.position.copy(c); this.sun.position.copy(c).addScaledVector(dir, this.shadowDist || 2500);
@@ -261,7 +260,7 @@ export class Level {
   // sun position on screen for god rays: returns {x, y, vis}
   sunScreen(camera, out = {}) {
     _v.copy(camera.position).addScaledVector(this.env.sunDir, 1000).project(camera);
-    const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+    const fwd = _v2.set(0, 0, -1).applyQuaternion(camera.quaternion);
     const facing = fwd.dot(this.env.sunDir);
     out.x = _v.x * 0.5 + 0.5; out.y = _v.y * 0.5 + 0.5;
     let vis = facing > 0 ? THREE.MathUtils.smoothstep(facing, 0.1, 0.6) : 0;

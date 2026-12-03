@@ -273,9 +273,11 @@ export class Game {
     }
     cam.position.copy(p0); cam.quaternion.copy(q0); cam.updateMatrixWorld(); r.pipe && r.pipe.resetHistory(); this.cam.init = false;
   }
-  restart() { this.menus.hideAll(); this.applyDueTier(); if (this.mp && this.mp.host) this.mp.hostGroup(this.mapId); this.begin(); }
+  // [perf] a tier change held over from the last run lands here: its new shader variants are compiled behind the loading card
+  // (as start() does), not on the first frames of the run
+  async restart() { this.menus.hideAll(); if (this.applyDueTier()) { this.state = 'loading'; this.menus.loading(true, 'LOADING', this.tip || TIPS[0], 0.9); try { await this.warmShaders(); } catch (e) { /* first frames compile instead */ } this.menus.loading(false); } if (this.mp && this.mp.host) this.mp.hostGroup(this.mapId); this.begin(); }
   applyTier(name) { this.renderer.applyQuality(name); this.level && this.level.setupShadows(this.renderer.q); const D = this.renderer.drs; if (D) { D.tierFloor = false; D.stuck = 0; } this.renderer.pipe && this.renderer.pipe.setScale(1); }
-  applyDueTier() { const t = this._tierDue; this._tierDue = null; if (t && this.settings.quality === 'auto' && t !== this.renderer.qualityName) this.applyTier(t); }
+  applyDueTier() { const t = this._tierDue; this._tierDue = null; if (t && this.settings.quality === 'auto' && t !== this.renderer.qualityName) { this.applyTier(t); return true; } return false; }
   begin() {
     const def = MAPS[this.mapId];
     this.parkCar();

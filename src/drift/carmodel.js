@@ -224,7 +224,7 @@ function glowTexture() {
   glowTex = new THREE.CanvasTexture(c); glowTex.colorSpace = THREE.SRGBColorSpace;
   return glowTex;
 }
-const _gv = new THREE.Vector3(), _gd = new THREE.Vector3(), _gq = new THREE.Quaternion();
+const _gv = new THREE.Vector3(), _gd = new THREE.Vector3(), _gq = new THREE.Quaternion(), _ga = new THREE.Vector3();
 function glowSprite(pos, color, size, axisZ) {
   const mat = new THREE.SpriteMaterial({ map: glowTexture(), color, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0 });
   const sp = new THREE.Sprite(mat); sp.position.copy(pos); sp.scale.setScalar(size); sp.visible = false; sp.renderOrder = 6;
@@ -233,7 +233,7 @@ function glowSprite(pos, color, size, axisZ) {
   sp.onBeforeRender = (renderer, scene, camera) => {
     // lamp axis (car -Z for head lamps, +Z for tail lamps) against the direction to the camera
     sp.getWorldPosition(_gv); _gd.copy(camera.position).sub(_gv).normalize();
-    sp.parent.getWorldQuaternion(_gq); const ax = new THREE.Vector3(0, 0, axisZ).applyQuaternion(_gq);
+    sp.parent.getWorldQuaternion(_gq); const ax = _ga.set(0, 0, axisZ).applyQuaternion(_gq);   // [perf] no allocation per sprite per pass
     const f = THREE.MathUtils.smoothstep(_gd.dot(ax), -0.15, 0.55);
     mat.opacity = Math.min(1, sp.userData.level) * (0.25 + 0.75 * f);
   };
