@@ -291,7 +291,7 @@ elif kind == 'sign_frame':
     dk = mat('DarkSteel', texset='deck', px=512); face = mat('Face', color=(0.05, 0.05, 0.06), rough=0.25, emit=(0.6, 0.85, 1.0, 1.5)); neon = mat('Neon', color=(1.0, 0.2, 0.6), rough=0.3, emit=(1.0, 0.15, 0.55, 8.0))
     for x in (-w / 2 + 0.4, w / 2 - 0.4): mb.box((x, 0.12, clear / 2), (0.22, 0.22, clear), dk, t=1.0, bottom=False); mb.box((x, 0.12, 0.03), (0.6, 0.6, 0.06), dk, t=1.0)
     cz = clear + h / 2; mb.box((0, 0.08, cz), (w, 0.3, h), dk, t=1.0)
-    mb.quad((-w / 2 + 0.12, -0.075, clear + 0.12), (w / 2 - 0.12, -0.075, clear + 0.12), (w / 2 - 0.12, -0.075, clear + h - 0.12), (-w / 2 + 0.12, -0.075, clear + h - 0.12), face)
+    mb.quad((-w / 2 + 0.12, -0.075, clear + 0.12), (w / 2 - 0.12, -0.075, clear + 0.12), (w / 2 - 0.12, -0.075, clear + h - 0.12), (-w / 2 + 0.12, -0.075, clear + h - 0.12), face, ((0, 1), (1, 1), (1, 0), (0, 0)))
     t = 0.05
     for (a, b_) in (((-w / 2, clear), (w / 2, clear)), ((-w / 2, clear + h), (w / 2, clear + h))): mb.box(((a[0] + b_[0]) / 2, -0.1, a[1]), (w + t, t, t), neon)
     for x in (-w / 2, w / 2): mb.box((x, -0.1, cz), (t, t, h), neon)

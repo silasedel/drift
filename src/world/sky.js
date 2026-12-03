@@ -28,6 +28,8 @@ export class Sky {
       uPano: { value: null },
       uPanoMix: { value: 0 },
       uPanoRot: { value: 0 },
+      uPanoLift: { value: 0 },   // radians: lowers (+) or raises (-) the panorama so its sun meets the light direction
+      uOver: { value: new THREE.Vector4(0, 1, 0.02, 0) },   // moving cloud layer over the panorama: amount, scale, speed, -
     };
     const mat = new THREE.ShaderMaterial({
       uniforms: this.uniforms,
@@ -40,7 +42,7 @@ export class Sky {
         uniform vec3 uTop, uHorizon, uBottom, uSunDir, uSunColor, uNebulaA, uNebulaB;
         uniform float uSunSize, uSunGlow, uStars, uNebula, uHorizonSharp, uTime, uBands;
         uniform sampler2D uNoise; uniform float uCloud, uCloudScale; uniform vec3 uCloudLit, uCloudDark;
-        uniform sampler2D uPano; uniform float uPanoMix, uPanoRot;
+        uniform sampler2D uPano; uniform float uPanoMix, uPanoRot, uPanoLift; uniform vec4 uOver;
         float cn(vec2 p){ return texture2D(uNoise, p).r; }
         float cfbm(vec2 p){ float s = 0.0, a = 0.55; for (int i = 0; i < 5; i++){ s += a * cn(p); p = p * 2.03 + vec2(0.31, 0.17); a *= 0.42; } return s / 0.93; }
         varying vec3 vDir;
@@ -85,10 +87,20 @@ export class Sky {
           col += uSunColor * smoothstep(0.9994 - 0.0008*uSunSize, 0.9997 - 0.0006*uSunSize, sd) * 6.0;
           if (uPanoMix > 0.0) {
             float az = atan(d.x, -d.z) - uPanoRot;
-            vec2 puv = vec2(fract(az / 6.2831853 + 0.5), clamp(0.5 + asin(clamp(d.y, -1.0, 1.0)) / 3.14159265, 0.002, 0.998));
+            vec2 puv = vec2(fract(az / 6.2831853 + 0.5), clamp(0.5 + (asin(clamp(d.y, -1.0, 1.0)) + uPanoLift) / 3.14159265, 0.002, 0.998));
             vec3 pc = texture2D(uPano, puv).rgb;
             pc = pow(pc, vec3(2.2)) * 1.6; // sRGB → linear, lifted for HDR
             col = mix(col, pc + uSunColor * pow(sd, 400.0) * 3.0, uPanoMix * smoothstep(-0.25, 0.02, h));
+          }
+          // a thin layer of drifting cloud over the (still) panorama, lit from the sun side: the sky is alive, the photo stays the base
+          if (uOver.x > 0.0 && h > 0.0) {
+            vec2 op = d.xz / (h + 0.22) * 0.06 * uOver.y + vec2(uTime * uOver.z, uTime * uOver.z * 0.37);
+            float od = cfbm(op + (vec2(cfbm(op * 0.6 + 2.3), cfbm(op * 0.6 + 7.1)) - 0.5) * 0.3);
+            float oc = smoothstep(0.5, 0.78, od) * smoothstep(0.02, 0.2, h) * (1.0 - smoothstep(0.55, 0.95, h));
+            vec3 osd = normalize(uSunDir);
+            float olit = clamp(0.55 + (od - cfbm(op + normalize(osd.xz + 1e-4) * 0.02)) * 5.0, 0.0, 1.0);
+            vec3 ocol = mix(uCloudDark, uCloudLit, olit) + uSunColor * (pow(sd, 4.0) * 0.9 + pow(sd, 24.0) * 1.6) * (1.0 - oc * 0.5);
+            col = mix(col, ocol, oc * uOver.x);
           }
           if (uNebula > 0.0) {
             float n = fbm(d*2.2 + vec3(4.0));
@@ -130,6 +142,8 @@ export class Sky {
     if (env.skyCloudLit !== undefined) u.uCloudLit.value.set(env.skyCloudLit);
     if (env.skyCloudDark !== undefined) u.uCloudDark.value.set(env.skyCloudDark);
     u.uHorizonSharp.value = env.horizonSharp ?? 2.5;
+    u.uPanoLift.value = (env.panoLift ?? 0) * Math.PI / 180; this.panoYaw = (env.panoYaw ?? 0) * Math.PI / 180;
+    u.uOver.value.set(env.cloudOver ?? 0, env.cloudOverScale ?? 1, env.cloudOverSpeed ?? 0.004, 0);
     if (env.nebulaA !== undefined) u.uNebulaA.value.set(env.nebulaA);
     if (env.nebulaB !== undefined) u.uNebulaB.value.set(env.nebulaB);
   }
@@ -144,8 +158,9 @@ export class Sky {
       new THREE.TextureLoader().load(`./sky/${zoneId}.${exts[0]}`, (tex) => {
         if (token !== this._panoToken) return;
         tex.colorSpace = THREE.NoColorSpace; tex.wrapS = THREE.RepeatWrapping; tex.minFilter = THREE.LinearFilter; tex.generateMipmaps = false;
-        u.uPano.value = tex; u.uPanoMix.value = 1;
-        u.uPanoRot.value = Math.atan2(sunDir.x, -sunDir.z);
+        const old = u.uPano.value; u.uPano.value = tex; u.uPanoMix.value = 1;
+        if (old && old !== tex && old.isTexture && old.image && old.image.width > 4) old.dispose();   // the previous map's panorama
+        u.uPanoRot.value = Math.atan2(sunDir.x, -sunDir.z) + (this.panoYaw || 0);   // panoYaw: where the photo's sun sits off its centre
       }, undefined, () => tryExt(exts.slice(1)));
     };
     tryExt(['jpg', 'png', 'webp']);

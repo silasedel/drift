@@ -24,12 +24,28 @@ const TIPS = [
   'Flick the handbrake on turn-in, then catch the slide with throttle and opposite lock.',
   'Angle scores, speed multiplies. A slow slide is worth less than a fast one.',
   'Link corners without straightening up to keep the chain — and the multiplier — alive.',
-  'A wall tap costs you the chain. Bank it before the tight stuff if you are unsure.',
+  'A light wall tap scores a bonus. A hard hit ends the chain.',
+  'Three ways to start a slide: pull the handbrake, stab the brake on turn-in to shift weight forward, or kick the clutch.',
+  'A slide that is dying can be saved: a short pull of the handbrake or a clutch kick brings the angle back.',
   'Brush the clipping points on the inside of a corner for a bonus.',
   'Too much angle and you spin. Ease off the throttle to pull the nose back.',
   'Manual gearbox: hold a low gear through a corner to keep the rear tires lit.',
   'Your phone can be the controller: tilt it like a wheel, with pedals and a handbrake under your thumbs.',
 ];
+// how a drift is started, in plain words (controls page, loading card)
+const TECHNIQUES = [
+  ['HANDBRAKE', 'Turn in and pull it for a moment. The rear wheels lock and the tail swings out. Also rescues a slide that is straightening up.'],
+  ['BRAKE', 'A sharp stab of the foot brake as you turn in throws the weight onto the front tires, so the rear goes light and lets go.'],
+  ['CLUTCH KICK', 'Stay on the throttle and kick the clutch. The engine revs jump and shock the rear tires loose. Best mid-corner, to add angle.'],
+];
+// the few controls a new player needs first, per input device (loading screen card)
+const QUICK = {
+  keys: [['W|↑', 'Gas'], ['S|↓', 'Brake'], ['A|D', 'Steer'], ['SPACE', 'Handbrake', 1], ['SHIFT', 'Clutch kick'], ['R', 'Reset to the road'], ['C', 'Camera']],
+  gamepad: [['RT', 'Gas'], ['LT', 'Brake'], ['L-STICK', 'Steer'], ['A', 'Handbrake', 1], ['LB', 'Clutch kick'], ['BACK', 'Reset to the road'], ['Y', 'Camera']],
+  touch: [['RIGHT PEDAL', 'Gas: slide up for more'], ['LEFT PEDAL', 'Brake'], ['LEVER', 'Hold for the handbrake', 1], ['SLIDER', 'Drag to steer']],
+  gyro: [['TILT', 'Turn the device like a wheel'], ['RIGHT PEDAL', 'Gas: slide up for more'], ['LEFT PEDAL', 'Brake'], ['LEVER', 'Hold for the handbrake', 1]],
+  remote: [['TILT', 'Turn the phone like a wheel'], ['RIGHT PEDAL', 'Gas: slide up for more'], ['LEFT PEDAL', 'Brake'], ['LEVER', 'Hold for the handbrake', 1]],
+};
 // decorative corner glyph per map (not the real layout)
 const SQUIGGLE = {
   lot: 'M22 44c0-16 22-16 22 0s22 16 22 0-22-16-22 0-22 16-22 0',
@@ -303,8 +319,10 @@ export class Menus {
           <div class="ld-top"></div>
           <div class="ld-box"><div class="ld-diff"></div><div class="ld-name"></div><div class="ld-sub"></div>
             <div class="ld-row"><span class="ld-msg"></span><b class="ld-pct"></b></div><div class="ld-bar ind"><i></i></div>
-            <div class="ld-tip"><b>TIP</b><span></span></div></div>`);
+            <div class="ld-tip"><b>TIP</b><span></span></div></div>
+          <div class="ld-ctl"></div>`);
         this.logo(el.querySelector('.ld-top'), 'small');
+        this.quickControls(el.querySelector('.ld-ctl'));
         const q = (s) => el.querySelector(s);
         el._art = q('.ld-art'); el._msg = q('.ld-msg'); el._bar = q('.ld-bar'); el._fill = q('.ld-bar i'); el._pct = q('.ld-pct'); el._tip = q('.ld-tip span');
         el._name = q('.ld-name'); el._sub = q('.ld-sub'); el._diff = q('.ld-diff');
@@ -314,7 +332,7 @@ export class Menus {
       if (mapId !== el._map) {
         el._map = mapId;
         el._art.className = 'ld-art art-' + (mapId || 'none'); el._art.style.backgroundImage = '';
-        if (mapId) artBg(el._art, `load_${mapId}.jpg`);
+        if (mapId) { const lk = m && m.like; artBg(el._art, `load_${mapId}.jpg`).then((ok) => { if (!ok && lk) artBg(el._art, `load_${lk}.jpg`); }); }
         el._name.textContent = m ? m.name : 'DRIFT WORLD'; el._sub.textContent = m ? m.sub || '' : '';
         el._diff.textContent = m ? m.difficulty || '' : ''; el._diff.className = 'ld-diff fm-diff d-' + String(m ? m.difficulty : '').toLowerCase();
       }
@@ -549,16 +567,16 @@ export class Menus {
       const [len, lu] = this.dist(m.lengthKm);
       const mine = car ? store.carBest(m.id, car.id) : null;
       const c = h('button', 'mp-card', row, `
-        <div class="mp-thumb art-${esc(m.id)}">${this.mapCardArt(m)}${this.diffBadge(m.difficulty)}</div>
+        <div class="mp-thumb art-${esc(m.id)}">${this.mapCardArt(m)}${this.diffBadge(m.difficulty)}${m.loop ? '<span class="mp-loop">CIRCUIT</span>' : ''}</div>
         <div class="mp-in">
           <div class="mp-name">${esc(m.name)}</div>
           <div class="mp-sub">${esc(m.sub || '')}</div>
-          <div class="mp-meta"><span><b>${len}</b>${lu}</span>${m.corners ? `<span><b>${num(m.corners)}</b>CORNERS</span>` : `<span><b>OPEN</b>PAD</span>`}</div>
+          <div class="mp-meta"><span><b>${len}</b>${lu}${m.loop ? ' LAP' : ''}</span>${m.corners ? `<span><b>${num(m.corners)}</b>CORNERS</span>` : `<span><b>OPEN</b>PAD</span>`}${m.loop ? `<span class="loop"><b>${m.laps ? num(m.laps) : '∞'}</b>${m.laps === 1 ? 'LAP' : 'LAPS'}</span>` : ''}</div>
           <div class="mp-best"><span class="k">BEST</span>${m.best ? `${stars(m.best.stars || 0)}<b>${num(m.best.score)}</b>` : `${stars(0)}<span>NO SCORE YET</span>`}</div>
           <div class="mp-best car"><span class="k">THIS CAR</span>${mine ? `${stars(mine.stars || 0)}<b>${num(mine.score)}</b>` : `<span>–</span>`}</div>
           ${this.targetsHtml(m.targets, m.best ? m.best.score : null)}
         </div>`);
-      artBg(c.querySelector('.mp-thumb'), `load_${m.id}.jpg`);
+      { const th = c.querySelector('.mp-thumb'); artBg(th, `load_${m.id}.jpg`).then((ok) => { if (!ok && m.like) artBg(th, `load_${m.like}.jpg`); }); }   // [lead] new maps borrow art until theirs exists
       c.dataset.nav = '';
       if (m === sel) c.dataset.autofocus = '';
       c._onFocus = () => { sel = m; row.querySelectorAll('.mp-card').forEach((x) => x.classList.toggle('sel', x === c)); showExplain(m); };
@@ -666,6 +684,12 @@ export class Menus {
     } catch (e) { /* defaults */ }
     return sets;
   }
+  /** short "what do I press" card for the device in use (loading screen) */
+  quickControls(parent) {
+    const mode = this.inputMode(), rows = QUICK[mode] || QUICK.keys, title = (this.controlSets()[mode] || this.controlSets().keys)[0];
+    const K = (s) => String(s).split('|').map((k) => `<b>${esc(k)}</b>`).join('');
+    parent.innerHTML = `<div class="fm-card-h"><b>CONTROLS</b><span>${title}</span></div><div class="fm-ctl">${rows.map(([k, l, star]) => `<div class="${star ? 'star' : ''}"><span class="keys">${K(k)}</span><span class="what">${l}</span></div>`).join('')}</div>`;
+  }
   controlsSheet(parent, mode) {
     const [title, rows] = this.controlSets()[mode] || this.controlSets().keys;
     const K = (s) => String(s).split('|').map((k) => `<b>${esc(k)}</b>`).join('');
@@ -675,7 +699,8 @@ export class Menus {
     this.view = 'controls';
     const { body } = this.pageShell('CONTROLS');
     const wrap = h('div', 'fm-controls', body);
-    const tabs = h('div', 'fm-seg wide', wrap), sheet = h('div', 'fm-card ctl', wrap);
+    const tabs = h('div', 'fm-seg wide', wrap), cols = h('div', 'fm-ctlcols', wrap), sheet = h('div', 'fm-card ctl', cols);
+    h('div', 'fm-card tech', cols, `<div class="fm-card-h"><b>HOW A DRIFT STARTS</b><span>ALL THREE WORK HERE</span></div><p class="dim">Real drift cars use a hydraulic handbrake lever to start or extend a slide, the foot brake to shift weight, and the clutch kick to break traction.</p>` + TECHNIQUES.map(([k, t]) => `<div class="fm-tech"><b>${k}</b><span>${t}</span></div>`).join(''));
     const sets = this.controlSets();
     let mode = this.inputMode();
     const order = this.g.isTouch ? ['touch', 'gyro', 'gamepad', 'keys', 'remote'] : ['keys', 'gamepad', 'remote', 'touch', 'gyro'];
@@ -723,6 +748,10 @@ export class Menus {
       ['LONGEST CHAIN', num(r.longestChain), ''], ['BEST ANGLE', Math.round(r.bestAngle || 0) + '°', ''], ['TOP SPEED', num(top), tu],
       ['DRIFTS', num(r.drifts), r.links ? num(r.links) + (r.links === 1 ? ' LINK' : ' LINKS') : ''], ['WALL TAPS', num(r.wallTaps), ''], ['CRASHES', num(r.hits), r.hits ? '' : 'CLEAN'], ['TIME', fmtTime(r.time), ''],
     ].map(([k, v, u]) => `<div><span>${k}</span><b>${v}${u ? `<u>${u}</u>` : ''}</b></div>`).join(''));
+    if (Array.isArray(r.laps) && r.laps.length) {
+      const bestLap = r.laps.reduce((a, b, i) => ((b.score || 0) > (r.laps[a].score || 0) ? i : a), 0);
+      h('div', 'rs-cars laps', P, `<span class="k">LAPS</span>` + r.laps.map((lp, i) => `<div class="${i === bestLap && r.laps.length > 1 ? 'me' : ''}"><span>LAP ${i + 1}</span><b>${num(lp.score)}</b>${lp.time ? `<span>${fmtTime(lp.time)}</span>` : ''}</div>`).join(''));
+    }
     if (carBests.length) {
       h('div', 'rs-cars', P, `<span class="k">BEST PER CAR</span>` + carBests.map((b) => `<div class="${b.id === r.car ? 'me' : ''}"><i class="${b.stars ? TIERS[b.stars - 1] : 'none'}"></i><span>${esc(carName(b.id))}</span><b>${num(b.score)}</b></div>`).join(''));
     }
@@ -808,8 +837,8 @@ export class Menus {
     S.steerAssist = ASSIST.reduce((a, b) => (Math.abs(b[0] - S.steerAssist) < Math.abs(a[0] - S.steerAssist) ? b : a))[0];
 
     sec('DRIVING');
+    seg('Transmission', '', 'transmission', [['auto', 'AUTOMATIC', 'Shifts for you and holds a gear while you are sliding. Start here.'], ['manual', 'MANUAL', 'You shift. Hold a low gear to keep the rear tires spinning through a corner.']], 'auto');
     seg('Steering assist', '', 'steerAssist', ASSIST, 0.65);
-    seg('Transmission', '', 'transmission', [['auto', 'AUTOMATIC', 'Shifts for you. It holds a gear while you are sliding.'], ['manual', 'MANUAL', 'You shift. Hold a low gear to keep the rear tires spinning through a corner.']], 'auto');
     seg('Camera', '', 'camera', [['chase', 'CHASE', 'Behind the car. Best for judging your angle.'], ['far', 'FAR', 'Higher and further back: see more of the corner.'], ['hood', 'HOOD', 'On the hood. Fast and immersive, harder to judge the tail.']], 'chase');
     slider('Camera shake', 'Bumps, impacts and speed rumble', 'shake', 0, 1, 0.05, pct, 0.6);
     seg('Units', '', 'units', [['kmh', 'KM/H'], ['mph', 'MPH']], 'kmh');
@@ -830,6 +859,7 @@ export class Menus {
       row('Steering on this device', 'Tilt the device like a wheel, or drag a slider', d);
       seg('Pedal layout', '', 'touchLayout', [['right', 'GAS RIGHT', 'Throttle under your right thumb, brake and handbrake under your left.'], ['left', 'GAS LEFT', 'Mirrored: throttle under your left thumb, brake and handbrake under your right.']], 'right');
     }
+    seg('Control hints while driving', '', 'hudHints', [['auto', 'FIRST RUNS', 'The key legend stays on screen for your first few runs, then gets out of the way.'], ['on', 'ALWAYS', 'The key legend is always on screen.'], ['off', 'OFF', 'No key legend. The pause menu still lists every control.']], 'auto');
     slider('Tilt sensitivity', 'Higher = less turning of the device for full lock', 'gyroSens', 0.5, 2, 0.05, (v) => v.toFixed(2) + '×', 1);
     slider('Tilt dead zone', 'How far you can wobble around center before the car steers', 'gyroDead', 0, 0.15, 0.01, (v) => Math.round(v * 100) + '%', 0.03);
     h('div', 'st-note', box, `${ICON.phone}<span>Using a phone as the controller? Its own options (left- or right-handed layout, tilt range, vibration) are on the phone: tap <b>SETUP</b> on the controller.</span>`);

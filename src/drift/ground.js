@@ -27,28 +27,32 @@ export const REAL_BIOME = { strataAmt: 0, forestAmt: 0.25, tex: [0.09, 0.24, 0.2
 // sets: the six layers; tile: metres per repeat up close (a 4.3x larger rotated copy takes over with distance);
 // tint: linear multiplier per layer. Everything else is documented where terrain.js reads it (uGA..uGD).
 // shape: car-scale rock shaping baked into the height field beyond the road zone (see Terrain.bake, pass 2c):
-//   T1/T2 bench heights (m), sharp: 0 soft slope .. 1 vertical risers, warp: metres the beds wander, tilt: bed dip,
-//   frac/fracCell: joint blocks (m), gully: erosion chutes (m), talus: metres of rubble apron under faces.
+//   band: height of one cliff + talus band (m), benchGrade: slope of the wooded talus benches (rise/run; trees need < 1),
+//   benchShare: share of a band's width that is bench, banded: minimum share of the walls that is banded (the rest is plain slope),
+//   warp / tilt: how far the bands wander (m) and dip, flute / fluteGap: ribs on the faces (m), gully: chutes (m), rough: lumps (m).
 export const GROUND = {
   valley: {
     kind: 0,
     sets: ['rock', 'scree', 'grass', 'verge', 'gravel_pale', 'forest_floor'],
     tile: [7.5, 3.2, 2.6, 3.4, 2.2, 3.0],
-    tint: [[1.02, 0.98, 0.93], [0.96, 0.93, 0.88], [0.92, 0.96, 0.70], [1.0, 0.97, 0.92], [0.92, 0.9, 0.86], [0.95, 0.9, 0.8]],
+    tint: [[1.02, 0.98, 0.93], [0.96, 0.93, 0.88], [0.92, 0.96, 0.70], [0.86, 0.9, 0.84], [0.92, 0.9, 0.86], [1.3, 1.25, 1.0]],
     varA: [1.08, 1.02, 0.78], varB: [0.86, 1.0, 0.8],             // meadow drifts between sun-dried and lush
-    rockLo: 0.2, rockHi: 0.34, scree: 1, alt: 1, shoulder: [1.9, 1.6], coverAlt: 1e6, coverSoft: 30, coverSlope: 0.5,
-    strata: 0.0, strataScale: 0.05, streak: 0.5, strA: [1, 1, 1], strB: [0.78, 0.76, 0.74], normal: 1.25, wet: 0.5,
-    shape: { T1: 27, T2: 5.5, sharp: 0.86, sharp2: 0.6, warp: 26, tilt: 0.05, frac: 3.2, fracCell: 8, gully: 6, steepLo: 0.5, steepHi: 1.0, talus: 0.5 },
+    rockLo: 0.36, rockHi: 0.5, scree: 1, alt: 1, shoulder: [1.9, 1.6], coverAlt: 1e6, coverSoft: 30, coverSlope: 0.5,
+    strata: 0.0, strataScale: 0.05, streak: 0.5, strA: [1, 1, 1], strB: [0.78, 0.76, 0.74], normal: 1.05, wet: 0.5, litter: 0.6,
+    water: { shallow: 0x35523f, deep: 0x0c1f1d, bed: 0x3a352b, foam: 0xd8d4c8, wall: 0x4a4640, flow: 1.1 },   // a mountain river at dusk: dark green depth, the colour comes from the sky
+    mtnRamp: [0.5, 2.7],          // the high ground starts further back: a cliff by the road, wooded slopes above it
+    shape: { band: 34, benchGrade: 0.5, benchShare: 0.62, banded: 0.12, warp: 56, tilt: 0.07, flute: 1.6, fluteGap: 14, gully: 8, steepLo: 0.5, steepHi: 1.0, rough: 0.35 },
   },
   heights: {
     kind: 1,
     sets: ['rock', 'scree', 'grass_dry', 'verge', 'snow_dirty', 'snow'],
     tile: [7.5, 3.2, 2.8, 3.4, 3.2, 4.5],
-    tint: [[0.62, 0.64, 0.68], [0.72, 0.73, 0.76], [0.9, 0.86, 0.72], [0.85, 0.82, 0.8], [0.98, 0.99, 1.0], [1.0, 1.0, 1.0]],
+    tint: [[0.62, 0.64, 0.68], [0.72, 0.73, 0.76], [0.9, 0.86, 0.72], [0.85, 0.82, 0.8], [0.84, 0.83, 0.82], [1.0, 1.0, 1.0]],
     varA: [1, 1, 1], varB: [0.9, 0.92, 0.9],
-    rockLo: 0.24, rockHi: 0.38, scree: 0.8, alt: 0.6, shoulder: [3.4, 2.6], coverAlt: 236, coverSoft: 26, coverSlope: 0.36,
-    strata: 0.0, strataScale: 0.05, streak: 0.35, strA: [1, 1, 1], strB: [0.8, 0.8, 0.82], normal: 1.2, wet: 0.2,
-    shape: { T1: 24, T2: 4.5, sharp: 0.9, sharp2: 0.7, warp: 22, tilt: 0.12, frac: 4.0, fracCell: 7, gully: 7, steepLo: 0.5, steepHi: 1.0, talus: 0.4 },
+    rockLo: 0.34, rockHi: 0.48, scree: 0.8, alt: 0.6, shoulder: [3.4, 2.6], coverAlt: 236, coverSoft: 26, coverSlope: 0.36,
+    strata: 0.0, strataScale: 0.05, streak: 0.35, strA: [1, 1, 1], strB: [0.8, 0.8, 0.82], normal: 1.05, wet: 0.2,
+    mtnRamp: [0.45, 2.7],
+    shape: { band: 30, benchGrade: 0.55, benchShare: 0.55, banded: 0.08, warp: 60, tilt: 0.14, flute: 2.2, fluteGap: 12, gully: 9, steepLo: 0.5, steepHi: 1.0, rough: 0.45 },
   },
   redrock: {
     kind: 2,
@@ -56,9 +60,9 @@ export const GROUND = {
     tile: [8, 3.2, 3.2, 3.8, 2.2, 4.2],
     tint: [[1.0, 0.86, 0.76], [0.98, 0.9, 0.84], [1.0, 0.8, 0.6], [1.0, 0.92, 0.84], [0.95, 0.78, 0.64], [1.02, 0.8, 0.58]],
     varA: [1.04, 1.0, 0.96], varB: [0.92, 0.95, 1.0],
-    rockLo: 0.2, rockHi: 0.34, scree: 1, alt: 1, shoulder: [1.5, 1.3], coverAlt: 1e6, coverSoft: 30, coverSlope: 0.3,
-    strata: 0.55, strataScale: 0.16, streak: 0.7, strA: [1.12, 0.95, 0.84], strB: [0.74, 0.6, 0.56], normal: 1.25, wet: 0,
-    shape: { T1: 15, T2: 2.8, sharp: 0.93, sharp2: 0.8, warp: 5, tilt: 0.015, frac: 1.4, fracCell: 13, gully: 4.5, steepLo: 0.45, steepHi: 0.95, talus: 0.6 },
+    rockLo: 0.28, rockHi: 0.42, scree: 1, alt: 1, shoulder: [1.5, 1.3], coverAlt: 1e6, coverSoft: 30, coverSlope: 0.3,
+    strata: 0.8, strataScale: 0.11, streak: 0.7, strA: [1.12, 0.95, 0.84], strB: [0.74, 0.6, 0.56], normal: 1.1, wet: 0,
+    shape: { band: 28, benchGrade: 0.35, benchShare: 0.58, banded: 0.8, warp: 9, tilt: 0.015, flute: 1.3, fluteGap: 18, gully: 5, steepLo: 0.45, steepHi: 0.95, rough: 0.3 },
   },
   lot: {
     kind: 3,
@@ -70,11 +74,18 @@ export const GROUND = {
   ring: {
     kind: 4, metalInH: true,
     sets: ['hull', 'hull', 'hull', 'hull', 'hull', 'hull'], unique: 1,
-    tile: [4, 4, 4, 4, 4, 4],
+    tile: [8, 8, 8, 8, 8, 8],
     tint: [[1, 1, 1], [1, 1, 1], [1, 1, 1], [1, 1, 1], [1, 1, 1], [1, 1, 1]],
     varA: [1, 1, 1], varB: [1, 1, 1], rockLo: 0.3, rockHi: 0.45, normal: 1.0, wet: 0,
   },
 };
+
+// the purpose-built circuit: mown infield turf right up to the curbs, a narrow strip of marbles and gravel at the edge,
+// bare earth only where it is worn, no leaf litter; the hills around it keep the valley's rock
+GROUND.circuit = { ...GROUND.valley, tile: [7.5, 3.2, 2.2, 3.4, 2.2, 3.0],
+  tint: [[1.02, 0.98, 0.93], [0.96, 0.93, 0.88], [0.8, 1.0, 0.62], [0.86, 0.9, 0.84], [0.92, 0.9, 0.86], [1.3, 1.25, 1.0]],
+  varA: [1.04, 1.02, 0.9], varB: [0.94, 1.0, 0.92], alt: 0.45, shoulder: [0.9, 1.2], litter: 0, water: undefined };
+LAYERS.circuit = LAYERS.valley; REAL_PAL.circuit = REAL_PAL.valley;
 
 const loadImg = (src) => new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
 
@@ -88,6 +99,7 @@ export async function prepareGround(def, loadSet) {
   if (sets.some((s) => !s || s.missing || !s.map.image)) return false;
   const hs = await Promise.all(sets.map((s) => loadImg(String(s.map.image.currentSrc || s.map.image.src).replace(/_col\.jpg(\?.*)?$/, '_h.jpg'))));
   const layers = sets.map((s, i) => ({ name: names[i], col: s.map.image, nrm: s.normalMap.image, arm: s.armMap.image, h: hs[i] }));
-  def.biome = { ...def.biome, ...(G.biome || {}), ground: { ...G, layers }, shape: G.shape || null };
+  const coverAlt = G.kind === 1 && def.biome.coverAlt < 1e5 ? Math.min(G.coverAlt, def.biome.coverAlt - 10) : G.coverAlt;      // never above the map's own snow line
+  def.biome = { ...def.biome, ...(G.biome || {}), ground: { ...G, coverAlt, layers }, shape: G.shape || null, mtnRamp: G.mtnRamp || def.biome.mtnRamp };
   return true;
 }

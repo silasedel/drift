@@ -97,3 +97,70 @@ export function cableGeo(spans, { sag = 0.9, seg = 10, radius = 0.014 } = {}) { 
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(idx); g.computeBoundingSphere(); return g;
 }
+
+// [nat] Whole-course clearance. Props are placed in course coordinates (s metres along, t metres to the side), but the road
+// doubles back on itself (hairpins, loops), so "20 m to the left" can be the middle of the next leg. This hashes the whole
+// centre line once; the returned function gives, for any world position, the smallest (distance to the centre line minus the
+// road half-width there) over every part of the course: > 0 is off the tarmac, > rail offset is beyond the barrier.
+export function makeClearance(tr, step = 4, cell = 20, extra = null) {   // extra(s): metres added to the half-width (curbs)
+  const n = Math.max(2, Math.ceil(tr.length / step) + 1), X = new Float32Array(n), Z = new Float32Array(n), RW = new Float32Array(n);
+  for (let i = 0; i < n; i++) { const s = Math.min(i * step, tr.length); X[i] = tr.x(s); Z[i] = tr.z(s); RW[i] = tr.val('rw', s) + (extra ? Math.max(extra(s), extra(Math.max(0, s - step / 2)), extra(Math.min(tr.length, s + step / 2))) : 0); }
+  const closed = Math.hypot(X[0] - X[n - 1], Z[0] - Z[n - 1]) < step * 3, segs = closed ? n : n - 1, grid = new Map();
+  const key = (cx, cz) => (cx + 8192) * 16384 + (cz + 8192);
+  for (let i = 0; i < segs; i++) {
+    const j = (i + 1) % n, x0 = Math.floor(Math.min(X[i], X[j]) / cell), x1 = Math.floor(Math.max(X[i], X[j]) / cell), z0 = Math.floor(Math.min(Z[i], Z[j]) / cell), z1 = Math.floor(Math.max(Z[i], Z[j]) / cell);
+    for (let cx = x0; cx <= x1; cx++) for (let cz = z0; cz <= z1; cz++) { const k = key(cx, cz); let a = grid.get(k); if (!a) grid.set(k, a = []); a.push(i); }
+  }
+  return (x, z, reach = 30) => {
+    let best = Infinity;
+    const x0 = Math.floor((x - reach) / cell), x1 = Math.floor((x + reach) / cell), z0 = Math.floor((z - reach) / cell), z1 = Math.floor((z + reach) / cell);
+    for (let cx = x0; cx <= x1; cx++) for (let cz = z0; cz <= z1; cz++) {
+      const a = grid.get(key(cx, cz)); if (!a) continue;
+      for (let m = 0; m < a.length; m++) {
+        const i = a[m], j = (i + 1) % n, ax = X[i], az = Z[i], bx = X[j] - ax, bz = Z[j] - az, L2 = bx * bx + bz * bz;
+        let u = L2 > 0 ? ((x - ax) * bx + (z - az) * bz) / L2 : 0; u = u < 0 ? 0 : u > 1 ? 1 : u;
+        const dx = x - ax - bx * u, dz = z - az - bz * u, v = Math.sqrt(dx * dx + dz * dz) - Math.max(RW[i], RW[j]);
+        if (v < best) best = v;
+      }
+    }
+    return best;
+  };
+}
+
+// [nat] Pale / dark fringes on leaf cards come from the colour stored under transparent texels (it leaks in through bilinear
+// and mip filtering). Push-pull fill: every transparent or nearly transparent texel takes the colour of the nearest leaves,
+// alpha is left untouched. Returns a DataTexture with the source texture's settings, or the source if it cannot be read.
+export function bleedTexture(tex, cut = 56) {
+  try {
+    const img = tex.image, w = img.width, h = img.height; if (!w || !h) return tex;
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(img, 0, 0);
+    const d = cx.getImageData(0, 0, w, h).data, N = w * h;
+    let L = { w, h, c: new Float32Array(N * 3), k: new Float32Array(N) }; const levels = [L];
+    for (let i = 0; i < N; i++) if (d[i * 4 + 3] > cut) { L.k[i] = 1; L.c[i * 3] = d[i * 4]; L.c[i * 3 + 1] = d[i * 4 + 1]; L.c[i * 3 + 2] = d[i * 4 + 2]; }
+    while (L.w > 1 || L.h > 1) {                                     // pull: average only the known texels
+      const W2 = Math.max(1, L.w >> 1), H2 = Math.max(1, L.h >> 1), M = { w: W2, h: H2, c: new Float32Array(W2 * H2 * 3), k: new Float32Array(W2 * H2) };
+      for (let y = 0; y < L.h; y++) { const y2 = Math.min(H2 - 1, y >> 1); for (let x = 0; x < L.w; x++) { const i = y * L.w + x; if (!L.k[i]) continue; const o = y2 * W2 + Math.min(W2 - 1, x >> 1); M.k[o] += 1; M.c[o * 3] += L.c[i * 3]; M.c[o * 3 + 1] += L.c[i * 3 + 1]; M.c[o * 3 + 2] += L.c[i * 3 + 2]; } }
+      for (let o = 0; o < W2 * H2; o++) if (M.k[o]) { M.c[o * 3] /= M.k[o]; M.c[o * 3 + 1] /= M.k[o]; M.c[o * 3 + 2] /= M.k[o]; M.k[o] = 1; }
+      levels.push(M); L = M;
+    }
+    for (let l = levels.length - 2; l >= 0; l--) {                   // push: unknown texels inherit from the coarser level
+      const A = levels[l], B = levels[l + 1];
+      for (let y = 0; y < A.h; y++) { const y2 = Math.min(B.h - 1, y >> 1); for (let x = 0; x < A.w; x++) { const i = y * A.w + x; if (A.k[i]) continue; const o = y2 * B.w + Math.min(B.w - 1, x >> 1); A.c[i * 3] = B.c[o * 3]; A.c[i * 3 + 1] = B.c[o * 3 + 1]; A.c[i * 3 + 2] = B.c[o * 3 + 2]; A.k[i] = B.k[o]; } }
+    }
+    const out = new Uint8Array(N * 4), C = levels[0].c;
+    for (let i = 0; i < N; i++) { const a = d[i * 4 + 3]; if (a > cut) { out[i * 4] = d[i * 4]; out[i * 4 + 1] = d[i * 4 + 1]; out[i * 4 + 2] = d[i * 4 + 2]; } else { out[i * 4] = C[i * 3]; out[i * 4 + 1] = C[i * 3 + 1]; out[i * 4 + 2] = C[i * 3 + 2]; } out[i * 4 + 3] = a; }
+    const t = new THREE.DataTexture(out, w, h, THREE.RGBAFormat);
+    t.colorSpace = tex.colorSpace; t.flipY = false; t.wrapS = tex.wrapS; t.wrapT = tex.wrapT; t.repeat.copy(tex.repeat); t.offset.copy(tex.offset); t.channel = tex.channel;
+    t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = Math.max(tex.anisotropy || 1, 8); t.name = (tex.name || 'tex') + ':bled'; t.needsUpdate = true;
+    return t;
+  } catch (e) { return tex; }
+}
+
+// [nat] closed circuits: is a world position inside the lap (the infield)? Ray-cast against the centre line of one lap.
+export function makeInside(tr, step = 6) {
+  if (!tr.loop) return () => false;
+  const X = [], Z = []; for (let s = tr.s0; s < tr.s1; s += step) { X.push(tr.x(s)); Z.push(tr.z(s)); }
+  const n = X.length;
+  return (x, z) => { let c = false; for (let i = 0, j = n - 1; i < n; j = i++) if ((Z[i] > z) !== (Z[j] > z) && x < (X[j] - X[i]) * (z - Z[i]) / (Z[j] - Z[i]) + X[i]) c = !c; return c; };
+}

@@ -139,5 +139,12 @@
    ],
    "maxSize": 0.25
   }
- ]
+ ],
+ "sidewall": {
+  "white": true,
+  "band": [
+   0.3,
+   0.8
+  ]
+ }
 }

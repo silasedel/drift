@@ -5,11 +5,12 @@ import * as THREE from 'three';
 // repeats: copies around the full circle. crop: horizontal part of the image used. base: where the ground line
 // sits in the image (0 = top, 1 = bottom); that row is drawn at eye level. lift: degrees to raise the strip.
 const SETUP = {
-  lot: { repeats: 4, base: 0.872, gain: 1.35, haze: 0.0, lift: 2.2 },   // [lot] towers ~13 deg tall; lifted so the water shows above the fence line
+  lot: { repeats: 4, crop: [0.075, 1], base: 0.872, gain: 1.35, haze: 0.0, lift: 2.2, turn: Math.PI / 4 },   // [lot] towers ~13 deg tall; lifted so the water shows above the fence line; the four mirror seams sit on the pad's diagonals
   valley: { repeats: 5, base: 0.9, gain: 1.0, haze: 0.3, lift: 0.5 },
   heights: { repeats: 4, base: 0.86, gain: 1.05, haze: 0.22, lift: 1.5 },
   redrock: { repeats: 5, base: 0.85, gain: 1.0, haze: 0.2, lift: 0.3 },
-  ring: { repeats: 6, crop: [0.145, 0.855], base: 0.9, gain: 1.5, haze: 0.0, lift: 0.0 },
+  // [ring] no photo strip on the station: the horizon there is 3D megastructure and the ring band from dress_ring.js, lit by
+  // the map's own sun. To bring the strip back: ring: { repeats: 6, crop: [0.145, 0.855], base: 0.9, gain: 1.5, haze: 0.0, lift: 0.0 },
 };
 const R = 5200;
 
@@ -45,7 +46,7 @@ export function loadBackdrop(id, env) {
       transparent: true, depthWrite: false, depthTest: true, side: THREE.DoubleSide, fog: false, toneMapped: false,
     });
     const mesh = new THREE.Mesh(geo, mat); mesh.name = 'Backdrop'; mesh.frustumCulled = false; mesh.renderOrder = -8; mesh.castShadow = false; mesh.receiveShadow = false;
-    mesh.rotation.y = 0.41;                                             // keeps the mirror seams off the straight-ahead view
+    mesh.rotation.y = S.turn ?? 0.41;   // [lot] optional per-map turn                                           // keeps the mirror seams off the straight-ahead view
     res(mesh);
   }, undefined, () => res(null)));
 }

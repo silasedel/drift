@@ -1,0 +1,14 @@
+{
+ "src": "/Users/silasedel/Downloads/Apps_Games/GTA 6/Southline/Models/Cars/Coupes/Coupe 5 - 1965 American Pony Coupe/FINAL_MODEL_65.fbx",
+ "texdir": "/Users/silasedel/Downloads/Apps_Games/GTA 6/Southline/Models/Cars/Coupes/Coupe 5 - 1965 American Pony Coupe",
+ "L": 4.61,
+ "fwd": "-y",
+ "glow": {
+  "lamp": null,
+  "interior": null
+ },
+ "sidewall": {
+  "white": false
+ },
+ "id": "roan"
+}

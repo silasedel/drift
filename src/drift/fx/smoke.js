@@ -31,7 +31,7 @@
 // When the estimated overdraw exceeds params.fillBudget, puffs that are huge on screen are stochastically dropped.
 import * as THREE from 'three';
 import { ATMOS, ATMOS_GLSL } from '../../run/atmos.js';
-import { FX_SOFT_GLSL } from './stage.js';
+import { FX_SOFT_GLSL, streamBuffer, streamUpload } from './stage.js';
 
 const TAU = Math.PI * 2;
 const LUT_N = 2048, LUT_M = LUT_N - 1, LUT_S = LUT_N / TAU, LUT_Q = LUT_N >> 2;
@@ -241,6 +241,9 @@ varying vec3 vNoiseP;
 varying float vH;
 varying vec2 vSoft;    // view depth, half thickness of the puff (soft test against the scene depth)
 varying vec3 vSLamp;   // light from the map's lamps (floodlights)
+varying vec4 vFog;     // atmosphere fog color, amount (per vertex: both vary slowly)
+varying float vTV;     // baked terrain shadow at this corner
+${ATMOS_GLSL}
 uniform vec4 uSLampPos[${SCENE_LAMPS}];   // xyz, 1 / range²
 uniform vec3 uSLampCol[${SCENE_LAMPS}];
 uniform int uSLampN;
@@ -280,6 +283,8 @@ void main(){
     sl += uSLampCol[i] * (f * f / (1.0 + d2));
   }
   vSLamp = sl;
+  vFog = atFog(wp, cameraPosition);
+  vTV = atSunVis(wp);
 }`;
 
 const FRAG = /* glsl */`
@@ -304,10 +309,13 @@ varying vec3 vShade;
 varying float vH;
 varying vec2 vSoft;
 varying vec3 vSLamp;
+varying vec4 vFog;
+varying float vTV;
 #include <common>
-${ATMOS_GLSL}
 ${FX_SOFT_GLSL}
 void main(){
+  // the puff never reaches the corners of its quad: a third of the fragments leave before any texture is read
+  vec2 pc = vUv * 2.0 - 1.0; if (dot(pc, pc) > 0.86) discard;
   float age = vPar.y;
   // plume-coherent 3D noise, anchored to the birth position, slowly churning
   vec3 np = vNoiseP * uNoiseScale + vec3(0.0, -uTime * 0.030, uTime * 0.018);
@@ -323,6 +331,14 @@ void main(){
   float er = uErode * (0.55 + 0.45 * smoothstep(0.0, 0.7, age));
   float bil = vol.r * 0.66 + vol.g * 0.34;
   float d = clamp((t.a * (1.0 + 0.5 * er) - er * (1.0 - bil)) / (mix(uYoung, 0.75, smoothstep(0.0, 0.5, age)) * (1.0 + 2.5 * vPar.w)), 0.0, 1.0);
+  #ifdef FX_STAGE
+    float gf = fxSoft(vSoft.x, vSoft.y);                    // true soft particle: fades into whatever it meets
+  #else
+    float gf = smoothstep(0.0, vRot.w, vH);
+  #endif
+  float a = min(d * vPar.x * gf, 0.96);                     // never above 1: a negative transmittance turns bright things behind it inside out
+  if (a < 0.0015) discard;
+
   // the same field a step toward the sun: more smoke that way = this spot sits in a crevice
   #ifdef SMOKE_LOW
     float occ = 0.0;
@@ -330,14 +346,6 @@ void main(){
     vec2 volS = texture(uVol, np + uSunDirW * uSunStep).rg;
     float occ = (volS.r * 0.66 + volS.g * 0.34) - bil;
   #endif
-  #ifdef FX_STAGE
-    float gf = fxSoft(vSoft.x, vSoft.y);                    // true soft particle: fades into whatever it meets
-  #else
-    float gf = smoothstep(0.0, vRot.w, vH);
-  #endif
-  float a = d * vPar.x * gf;
-  if (a < 0.0015) discard;
-
   vec3 n; n.xy = t.rg * 2.0 - 1.0; n.x *= vRot.z;
   n.xy = vec2(vRot.x * n.x - vRot.y * n.y, vRot.y * n.x + vRot.x * n.y);
   n.z = sqrt(max(0.04, 1.0 - dot(n.xy, n.xy)));
@@ -348,7 +356,7 @@ void main(){
   float ndl = dot(n, sunV);
   float wrap = clamp((ndl + uWrap) / (1.0 + uWrap), 0.0, 1.0);
   // multiple scattering keeps shadowed smoke from going black
-  float tv = atSunVis(vWorld);                               // baked terrain shadow: smoke in a canyon's shade is only sky-lit
+  float tv = vTV;                                            // baked terrain shadow: smoke in a canyon's shade is only sky-lit
   float sunVis = (uShadeMin + (1.0 - uShadeMin) * shade) * tv;
   float billow = clamp(1.0 - occ * uBillow, 0.25, 1.6);
   vec3 light = uSunCol * mix(uSunMin, 1.0, wrap) * sunVis * mix(1.0, ao, 0.6) * billow;
@@ -373,10 +381,9 @@ void main(){
     }
   }
   // thin smoke scatters a touch blue, dense smoke is neutral-warm
-  vec3 alb = uAlbedo * mix(vec3(0.84, 0.90, 1.0), vec3(1.0, 0.985, 0.96), smoothstep(0.0, 0.7, d)) * vTint;
+  vec3 alb = uAlbedo * mix(vec3(0.92, 0.95, 1.0), vec3(1.0, 0.985, 0.96), smoothstep(0.0, 0.7, d)) * vTint;
   vec3 col = alb * light * uGain;
-  vec4 atF = atFog(vWorld, cameraPosition);
-  col = mix(col, atF.rgb, atF.a);
+  col = mix(col, vFog.rgb, vFog.a);
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -413,22 +420,25 @@ const SH_VERT = /* glsl */`
 attribute vec4 aP;     // shadow centre on the ground xyz, radius
 attribute float aS;    // strength
 uniform vec3 uAxis;    // sun azimuth (x, z), stretch along it
-varying vec2 vQ; varying float vS;
+varying vec2 vQ; varying float vS; varying vec3 vSW; varying float vSZ;
 #ifdef USE_FOG
   varying float vFogDepth;
 #endif
 void main(){
-  vec2 q = position.xy * 2.0; vQ = q; vS = aS;
+  vec2 q = position.xy * 2.0; vQ = q; vS = aS; vSW = aP.xyz;
   vec2 a = uAxis.xy, b = vec2(-a.y, a.x);
   vec2 off = a * (q.x * aP.w * uAxis.z) + b * (q.y * aP.w);
   vec4 mv = viewMatrix * vec4(aP.x + off.x, aP.y, aP.z + off.y, 1.0);
   gl_Position = projectionMatrix * mv;
+  vSZ = -mv.z;
   #ifdef USE_FOG
     vFogDepth = -mv.z;
   #endif
 }`;
 const SH_FRAG = /* glsl */`
-varying vec2 vQ; varying float vS;
+varying vec2 vQ; varying float vS; varying vec3 vSW; varying float vSZ;
+${ATMOS_GLSL}
+${FX_SOFT_GLSL}
 #ifdef USE_FOG
   varying float vFogDepth;
   #ifdef FOG_EXP2
@@ -439,7 +449,7 @@ varying vec2 vQ; varying float vS;
 #endif
 void main(){
   float g = max(0.0, 1.0 - dot(vQ, vQ)); g *= g;
-  float a = vS * g;
+  float a = vS * g * atSunVis(vSW + vec3(0.0, 0.3, 0.0));   // no sun shadow where the terrain already shades the road
   #ifdef USE_FOG
     #ifdef FOG_EXP2
       a *= exp(-fogDensity * fogDensity * vFogDepth * vFogDepth);
@@ -447,7 +457,14 @@ void main(){
       a *= 1.0 - smoothstep(fogNear, fogFar, vFogDepth);
     #endif
   #endif
-  gl_FragColor = vec4(vec3(1.0 - a), 1.0);
+  #ifdef FX_STAGE
+    // on the stage the blobs are black "over" layers that only land where the scene really is the ground under them
+    // (hundreds of multiply layers straight into the scene's packed 11/11/10-bit target drift toward green)
+    a *= 1.0 - smoothstep(0.12, 0.4 + 0.02 * vSZ, abs(fxSceneZ() - vSZ));
+    gl_FragColor = vec4(0.0, 0.0, 0.0, a);
+  #else
+    gl_FragColor = vec4(vec3(1.0 - a), 1.0);
+  #endif
 }`;
 
 // ---------------------------------------------------------------------------------------------- TireSmoke
@@ -466,11 +483,12 @@ export class TireSmoke {
     this.stepDt = opts.stepDt ?? 1 / 120;
     /** Tunables. Safe to change at any time. */
     this.params = {
+      minPerMeter: 3.2,         // fewest puffs laid per meter of emitter travel (thin smoke stays a ribbon, not dots)
       rate: N * 0.07,           // particles / s per emitter at amount 1 (two wheels at full life ≈ 85 % of the pool)
       lifeMin: 4, lifeMax: 9,   // s
       sizeStart: low ? 0.5 : 0.36, sizeEndMin: low ? 4.2 : 3.0, sizeEndMax: low ? 7.5 : 6.0,   // m
-      opacity: low ? 0.58 : 0.46,
-      thinning: 0.70,           // opacity ∝ (wake size / size)^thinning as a puff expands
+      opacity: low ? 0.66 : 0.56,
+      thinning: 0.82,           // opacity ∝ (wake size / size)^thinning as a puff expands
       inherit: 0.5,             // fraction of emitter velocity the smoke starts with
       spread: 0.9,              // m/s random ejection speed (+ a share of emitter speed)
       dragLin: 1.4, dragQuad: 0.85,
@@ -478,17 +496,19 @@ export class TireSmoke {
       turbulence: 0.5,          // m/s ambient eddies
       wakeTurbulence: 1.0,      // scale of the extra churn fresh smoke gets from the car's wake
       wakeSize: 1.9,            // m the wake can add to a fresh puff (reached at ~40 m/s)
+      wake: 1.0,                // strength / length of the car's wake flow (needs setBody each frame; 0 = no wake, body still blocks)
       shadow: 1.0,              // plume self-shadow strength
       groundShadow: 0.85,       // darkness of the plume's shadow on the road (0 = off)
       brightness: 1.0,          // overall gain on the lit smoke (exposure trim)
-      veil: 0.5,                // most the near-camera veil may hide (0 = no veil: smoke around the lens just fades)
+      veil: 0.15,               // most the near-camera veil may hide
+      cameraClear: 5.0,         // m: smoke nearer the lens than this thins out (to 30 %), so a chase camera keeps the car in view (0 = no veil: smoke around the lens just fades)
       erosion: 0.58,            // how far the shared noise eats into each puff (wispier ↔ fuller)
       scatter: 3.0,             // forward-scatter rim when looking toward the sun
-      fillBudget: opts.fillBudget ?? (low ? 16 : 40),   // max overdraw (screens) before near, huge puffs are thinned
+      fillBudget: opts.fillBudget ?? (low ? 9 : 20),   // max overdraw (screens) before near, huge puffs are thinned
     };
     this.env = {
       sunDir: new THREE.Vector3(0.4, 0.6, 0.3).normalize(), sunColor: new THREE.Color(3, 2.8, 2.5), ambient: new THREE.Color(0.7, 0.85, 1.1),
-      ground: null, wind: new THREE.Vector3(0.6, 0, 0.2), groundY: null, night: 0,
+      ground: null, wind: new THREE.Vector3(0.6, 0, 0.2), groundY: null, night: 0, ambientGain: 1.2,
     };
     this.time = 0; this.frame = 0; this.live = 0; this.drawn = 0; this.overdraw = 0; this.stolen = 0;
     this._rs = 0x2545f491; this._head = 0; this._carry = 0; this._emitted = 0; this._rateEMA = 0; this._lifeScale = 1; this._keep = 1;
@@ -516,7 +536,7 @@ export class TireSmoke {
     const geo = this.geometry = new THREE.InstancedBufferGeometry();
     geo.setIndex(base.index); geo.setAttribute('position', base.attributes.position); geo.setAttribute('uv', base.attributes.uv);
     this._buf = new Float32Array(N * STRIDE);
-    const ib = this._ib = new THREE.InstancedInterleavedBuffer(this._buf, STRIDE, 1); ib.setUsage(THREE.DynamicDrawUsage);
+    const ib = this._ib = streamBuffer(new THREE.InstancedInterleavedBuffer(this._buf, STRIDE, 1));
     geo.setAttribute('aPos', new THREE.InterleavedBufferAttribute(ib, 4, 0));
     geo.setAttribute('aMisc', new THREE.InterleavedBufferAttribute(ib, 4, 4));
     geo.setAttribute('aCol', new THREE.InterleavedBufferAttribute(ib, 4, 8));
@@ -527,7 +547,7 @@ export class TireSmoke {
     this.uniforms = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
       uAtlas: { value: null }, uVol: { value: null },
       uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color() }, uAmbCol: { value: new THREE.Color() }, uGroundCol: { value: new THREE.Color() },
-      uAlbedo: { value: new THREE.Color(0.72, 0.72, 0.72) },
+      uAlbedo: { value: new THREE.Color(0.8, 0.8, 0.8) },
       uLampPos: { value: Array.from({ length: CAR_LAMPS }, () => new THREE.Vector4()) },
       uLampCol: { value: Array.from({ length: CAR_LAMPS }, () => new THREE.Color(0, 0, 0)) },
       uSLampPos: { value: Array.from({ length: SCENE_LAMPS }, () => new THREE.Vector4()) },
@@ -552,7 +572,7 @@ export class TireSmoke {
       blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
     });
     this.veilMesh = new THREE.Mesh(base, this.veilMaterial);
-    this.veilMesh.name = 'TireSmokeVeil'; this.veilMesh.frustumCulled = false; this.veilMesh.renderOrder = 21; this.veilMesh.matrixAutoUpdate = false; this.veilMesh.visible = false;
+    this.veilMesh.name = 'TireSmokeVeil'; this.veilMesh.userData.fxMainOnly = true; this.veilMesh.frustumCulled = false; this.veilMesh.renderOrder = 21; this.veilMesh.matrixAutoUpdate = false; this.veilMesh.visible = false;
     this._veil = 0; this._veilShade = 1; this.stage = null; this._sLamps = [];
     /** global modifiers for emit() calls that pass no options (the tire-temperature model drives these) */
     this.emitGain = 1; this.emitTint = null;
@@ -567,11 +587,12 @@ export class TireSmoke {
     const sgeo = this.shadowGeometry = new THREE.InstancedBufferGeometry();
     sgeo.setIndex(base.index); sgeo.setAttribute('position', base.attributes.position);
     this._sbuf = new Float32Array(N * 5);
-    const sib = this._sib = new THREE.InstancedInterleavedBuffer(this._sbuf, 5, 1); sib.setUsage(THREE.DynamicDrawUsage);
+    const sib = this._sib = streamBuffer(new THREE.InstancedInterleavedBuffer(this._sbuf, 5, 1));
     sgeo.setAttribute('aP', new THREE.InterleavedBufferAttribute(sib, 4, 0));
     sgeo.setAttribute('aS', new THREE.InterleavedBufferAttribute(sib, 1, 4));
     sgeo.instanceCount = 0;
     this.shadowUniforms = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uAxis: { value: new THREE.Vector3(1, 0, 1) } }]);
+    Object.assign(this.shadowUniforms, ATMOS.uniforms);
     this.shadowMaterial = new THREE.ShaderMaterial({
       vertexShader: SH_VERT, fragmentShader: SH_FRAG, uniforms: this.shadowUniforms, fog: true, toneMapped: false,
       transparent: true, depthWrite: false, depthTest: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -3,
@@ -621,7 +642,8 @@ export class TireSmoke {
     l = 0.2126 * amb.r + 0.7152 * amb.g + 0.0722 * amb.b;
     const ambK = 1 - n * (1 - Math.min(1, 0.035 / (l + 1e-6)));
     amb.multiplyScalar(ambK); l *= ambK;
-    d = 0.3; amb.r += (l - amb.r) * d; amb.g += (l - amb.g) * d; amb.b += (l - amb.b) * d;
+    // the scene's surfaces also get image-based light on top of the hemisphere: fill in for it, nearly neutral
+    d = 0.35; amb.r += (l - amb.r) * d; amb.g += (l - amb.g) * d; amb.b += (l - amb.b) * d; amb.multiplyScalar(env.ambientGain ?? 1.2);
     if (env.ground) gnd.copy(env.ground).multiplyScalar(k * ambK);
     else {
       // light bounced off dark asphalt: ~12 % of what reaches the ground
@@ -656,12 +678,32 @@ export class TireSmoke {
     U.uSLampN.value = n;
   }
 
+  /**
+   * The car, as an obstacle and as a mover of air. Call every frame (or with null to remove it):
+   * { x, y, z (ground point under the middle of the body), h (heading: forward = (sin h, cos h)), vx, vz (m/s),
+   *   length, width, height (roof above ground), clearance, c0 (body centre ahead of the origin, m) }
+   * Smoke cannot enter the body box (it is squeezed out through the nearest face and dragged along while it
+   * touches), the air ahead and beside the car is displaced around it, and a wake behind it carries smoke along
+   * and rolls it up; all of it scales with the car's speed, so at a standstill only the blocking remains.
+   */
+  setBody(b) {
+    if (!b) { if (this.body) this.body.on = false; return; }
+    const B = this.body || (this.body = { on: true, x: 0, y: 0, z: 0, h: 0, vx: 0, vz: 0, length: 4.5, width: 1.8, height: 1.35, clearance: 0.22, c0: 0 });
+    B.on = true; B.x = b.x; B.y = b.y; B.z = b.z; B.h = b.h; B.vx = b.vx; B.vz = b.vz;
+    if (b.length) B.length = b.length; if (b.width) B.width = b.width; if (b.height) B.height = b.height; if (b.clearance !== undefined) B.clearance = b.clearance; if (b.c0 !== undefined) B.c0 = b.c0;
+  }
+
   /** Draw on an FxStage (reduced resolution, soft against the scene depth) instead of in the main scene. */
   setStage(stage) {
     if (this.stage === stage) return;
     (this.mesh.parent || this.scene).remove(this.mesh, this.veilMesh);
     this.stage = stage || null;
-    if (stage) { stage.add(this.mesh, this.veilMesh); stage.adopt(this.material); stage.adopt(this.veilMaterial); }
+    if (stage) {
+      stage.add(this.mesh, this.veilMesh); stage.adopt(this.material); stage.adopt(this.veilMaterial);
+      // the road shadow too: drawn first, as black premultiplied layers
+      this.scene.remove(this.shadowMesh); stage.add(this.shadowMesh); stage.adopt(this.shadowMaterial); this.shadowMesh.renderOrder = 1;
+      const m = this.shadowMaterial; m.polygonOffset = false; m.blendSrc = THREE.OneFactor; m.blendDst = THREE.OneMinusSrcAlphaFactor; m.blendSrcAlpha = THREE.OneFactor; m.blendDstAlpha = THREE.OneMinusSrcAlphaFactor;
+    }
     else { this.scene.add(this.mesh, this.veilMesh); for (const m of [this.material, this.veilMaterial]) { delete m.defines.FX_STAGE; m.needsUpdate = true; } this.material.depthTest = true; }
   }
 
@@ -679,14 +721,19 @@ export class TireSmoke {
     const tint = (opts && opts.tint) || this.emitTint;
     const vx = vel ? vel.x : 0, vy = vel ? vel.y : 0, vz = vel ? vel.z : 0;
     const speed = Math.sqrt(vx * vx + vy * vy + vz * vz);
-    let n = Math.pow(amount, 0.75) * P.rate * dt + this._carry;
+    // a light emitter that moves fast would leave a dotted line of puffs: keep at least minPerMeter of them along the
+    // path and make each one proportionally thinner instead
+    let want = Math.pow(amount, 0.75) * P.rate * dt, thinK = 1;
+    const floorN = speed * dt * P.minPerMeter;
+    if (want < floorN) { thinK = want / floorN; want = floorN; }
+    let n = want + this._carry;
     const count = n | 0; this._carry = n - count;
     if (count === 0) return;
     const env = this.env, gfn = env.groundY;
     const g = gfn ? gfn(pos.x, pos.z) : 0;
     const oSize = (opts && opts.size) || 1;
     const lifeK = this._lifeScale * (0.6 + 0.4 * amount) * ((opts && opts.life) || 1);
-    const aBase = P.opacity * (0.5 + 0.5 * amount) * (1 + 0.8 * Math.min(1, speed / 40)) * ((opts && opts.opacity) || 1) * this.emitGain;
+    const aBase = P.opacity * (0.5 + 0.5 * amount) * (1 + 0.8 * Math.min(1, speed / 40)) * ((opts && opts.opacity) || 1) * this.emitGain * thinK;
     const still = 1 / (1 + speed * 0.22);                // 1 at a standstill → 0 at speed
     const eject = P.spread * (1 + 1.3 * still) + 0.07 * speed;
     const wake = P.wakeTurbulence * Math.min(5, 0.9 + 0.8 * still * amount + 0.09 * speed);
@@ -715,7 +762,7 @@ export class TireSmoke {
       const sw = s0 + Math.min(P.wakeSize, speed * 0.045) * (0.75 + 0.5 * rnd());
       this.sw[i] = sw; this.fin[i] = fadeIn;
       this.s1[i] = Math.max(sw * 1.8, (P.sizeEndMin + (P.sizeEndMax - P.sizeEndMin) * rnd()) * (0.75 + 0.25 * amount) * oSize);
-      this.a0[i] = aBase * (0.8 + 0.4 * rnd()); this.alpha[i] = 0;
+      this.a0[i] = Math.min(0.92, aBase * (0.8 + 0.4 * rnd())); this.alpha[i] = 0;
       this.rot[i] = rnd() * TAU; this.rotV[i] = (rnd() - 0.5) * 2.4;
       this.heat[i] = hot * (0.9 + 0.2 * rnd()); this.turb[i] = wake * (0.9 + 0.2 * rnd());
       this.jx[i] = 0; this.jy[i] = 0; this.jz[i] = 0;
@@ -770,6 +817,21 @@ export class TireSmoke {
     const heatK = Math.exp(-dt / P.heatTau), heatFloor = P.heatFloor, turbK = Math.exp(-dt / 0.8), rotK = Math.exp(-dt / 2.2);
     const thin = P.thinning;
     const free = this._free; let freeN = this._freeN;
+    // the car as an obstacle and a source of flow (setBody)
+    const B = this.body, bOn = !!(B && B.on);
+    let bX = 0, bY = 0, bZ = 0, bSh = 0, bCh = 1, bVx = 0, bVz = 0, bU = 0, bDx = 0, bDz = 0, bR = 1, bR3 = 1, bW = 1, bLen = 5, bHL = 2, bHW = 0.9, bClr = 0.2, bTop = 1.3, bC0 = 0, bRange2 = 0, bWake = 0;
+    if (bOn) {
+      bX = B.x; bY = B.y; bZ = B.z; bSh = Math.sin(B.h); bCh = Math.cos(B.h); bVx = B.vx; bVz = B.vz; bU = Math.hypot(bVx, bVz);
+      bHL = B.length * 0.5; bHW = B.width * 0.5; bClr = B.clearance; bTop = B.height; bC0 = B.c0 || 0;
+      if (bU > 0.5) {
+        bDx = -bVx / bU; bDz = -bVz / bU;                       // downstream
+        // what the air sees: the car's side when it is sliding, its nose when it is not
+        const cb = Math.abs(bDx * bSh + bDz * bCh), across = bHW * 2 * cb + bHL * 2 * Math.sqrt(Math.max(0, 1 - cb * cb));
+        bR = 0.55 * Math.sqrt(across * (bTop - bClr * 0.5)); bR3 = bR * bR * bR; bW = 0.55 * across + 0.25;
+        bLen = (B.length * 1.1 + 0.22 * bU) * P.wake; bWake = Math.min(0.85, 0.5 + 0.012 * bU) * Math.min(1, P.wake);
+      }
+      const rg = 4 + bHL + bLen * 3; bRange2 = rg * rg;
+    }
     let live = 0;
     for (let i = 0; i < N; i++) {
       const L = life[i];
@@ -796,15 +858,57 @@ export class TireSmoke {
       let uz = wz + A1 * (0.6 * sy1 + 0.8 * cx1) + A2 * (0.7 * sx2 + cz2);
       const h = y - g;
       uy = wy + uy * (h < 1.2 ? 0.2 + h * 0.667 : 1);          // no flow through the ground
+      // --- the car: air is pushed aside by the body, dragged along in its wake, and cannot pass through it
+      let pushX = 0, pushY = 0, pushZ = 0, grab = 0, eWake = 0;
+      if (bOn) {
+        const ox = x - bX, oz = z - bZ, r2h = ox * ox + oz * oz;
+        if (r2h < bRange2) {
+          const oy = y - bY;
+          if (bU > 0.5) {
+            // potential flow around a moving body (doublet): ahead it shoves air forward and out, alongside the air
+            // slips backward, right behind it follows the car
+            const cy = oy - 0.55, rr = Math.sqrt(r2h + cy * cy), rc = rr < bR ? bR : rr, k = bR3 / (2 * rc * rc * rc), ir = 1 / (rr + 1e-4);
+            const ur = (bVx * ox + bVz * oz) * ir;
+            ux += k * (3 * ur * ox * ir - bVx); uy += k * 3 * ur * cy * ir * (h < 1 ? h : 1); uz += k * (3 * ur * oz * ir - bVz);
+            // wake: a tongue of air behind the car travels with it, widening and dying off downstream; a pair of
+            // trailing vortices rolls smoke in along the ground, up the middle and out over the top
+            const sdn = ox * bDx + oz * bDz;
+            if (sdn > -0.5) {
+              const lat = oz * bDx - ox * bDz, w = bW + 0.24 * sdn, hgt = 1.25 + 0.13 * sdn, q = lat / w, gl = Math.exp(-q * q);
+              const f = bWake * Math.exp(-(sdn > 0 ? sdn : 0) / bLen) * gl * (oy < hgt ? 1 : Math.exp(-(oy - hgt) * 1.6)) * (sdn < 0 ? 1 + sdn * 2 : 1);
+              if (f > 0.004) {
+                ux += bVx * f; uz += bVz * f;
+                const ph = oy < hgt ? oy / hgt : 1, sw = bU * f * 0.42, lv = -q * Math.cos(ph * 3.14159) * sw;
+                ux += -bDz * lv; uz += bDx * lv; uy += (1 - 2 * q * q) * Math.sin(ph * 3.14159) * sw * 0.55;
+                eWake = 0.16 * bU * f;
+              }
+            }
+          }
+          // the body itself (box in the car's frame, open underneath up to the ground clearance)
+          const lf = ox * bSh + oz * bCh - bC0, lr = oz * bSh - ox * bCh, mrg = 0.06;
+          const pf = bHL + mrg - (lf < 0 ? -lf : lf), ps = bHW + mrg - (lr < 0 ? -lr : lr), pb = oy - bClr, pt = bTop + mrg - oy;
+          if (pf > 0 && ps > 0 && pb > 0 && pt > 0) {
+            // out through the nearest face; under the floor it is squeezed down and out, never up through the cabin
+            let m = ps, nx = lr < 0 ? bCh : -bCh, ny = 0, nz = lr < 0 ? -bSh : bSh;
+            if (pf < m) { m = pf; const sg = lf < 0 ? -1 : 1; nx = bSh * sg; ny = 0; nz = bCh * sg; }
+            if (pt < m && oy > bClr + 0.45) { m = pt; nx = 0; ny = 1; nz = 0; }
+            if (pb < m && pb < 0.3) { m = pb; nx = 0; ny = -1; nz = 0; }
+            const mv = m < 5 * dt ? m : 5 * dt;
+            pushX = nx * mv; pushY = ny * mv; pushZ = nz * mv; grab = 1;
+          }
+        }
+      }
       // --- drag toward the air (implicit, quadratic + linear)
       let rx = vx[i] - ux, ry = vy[i] - uy, rz = vz[i] - uz;
       const sp = Math.sqrt(rx * rx + ry * ry + rz * rz);
       const f = 1 / (1 + dLin + dQuad * sp);
       const ht = heat[i];
-      const nvx = ux + rx * f, nvy = uy + ry * f + buoy * ht, nvz = uz + rz * f;
+      const nvx0 = ux + rx * f, nvy0 = uy + ry * f + buoy * ht, nvz0 = uz + rz * f;
+      let nvx = nvx0, nvy = nvy0, nvz = nvz0;
+      if (grab) { const gk = dt * 9 > 1 ? 1 : dt * 9; nvx += (bVx - nvx) * gk; nvz += (bVz - nvz) * gk; if (nvy < 0) nvy *= 1 - gk; x += pushX; y += pushY; z += pushZ; }
       vx[i] = nvx; vy[i] = nvy; vz[i] = nvz;
       heat[i] = heatFloor + (ht - heatFloor) * heatK;
-      turb[i] = e * turbK;
+      turb[i] = (e > eWake ? e : eWake) * turbK;
       // turbulent diffusion: every puff also random-walks a little, or a steady emitter would draw streaklines
       const jA = (0.45 * amb + 0.42 * e) * jS;
       rs ^= rs << 13; rs ^= rs >> 17; rs ^= rs << 5; const j1 = jx[i] * jK + rs * jA;
@@ -820,6 +924,7 @@ export class TireSmoke {
       // --- ground: puffs sit on it and spread, never sink through
       const floor = g + sz * 0.30;
       if (y < floor) { y += (floor - y) * Math.min(1, dt * 12); if (y < g + sz * 0.18) y = g + sz * 0.18; if (vy[i] < 0) vy[i] *= 0.5; }
+      if (!(x === x && y === y && z === z)) { life[i] = 0; alpha[i] = 0; free[freeN++] = i; live--; continue; }   // never keep a NaN alive
       px[i] = x; py[i] = y; pz[i] = z;
       dx[i] += (nvx - wx) * dt; dy[i] += nvy * dt; dz[i] += (nvz - wz) * dt;
       rot[i] += rotV[i] * dt; rotV[i] *= rotK;
@@ -922,7 +1027,7 @@ export class TireSmoke {
       o += 5; n++;
     }
     geo.instanceCount = n;
-    if (n > 0) { this._sib.clearUpdateRanges(); this._sib.addUpdateRange(0, o); this._sib.needsUpdate = true; }
+    streamUpload(this._sib, o);
   }
 
   /** Cull, depth-sort (back to front) and write the instance buffer. */
@@ -940,20 +1045,20 @@ export class TireSmoke {
     const near = this._near, shadeHi0 = this.shadeHi, shadeLo0 = this.shadeLo;
     let n = 0, dmin = Infinity, dmax = -Infinity, cost = 0, big = 0, vTau = 0, vSh = 0;
     for (let i = 0; i < N; i++) {                           // slot order is the (stable) draw order when not sorting
-      if (life[i] <= 0 || alpha[i] < 0.0012) continue;
+      if (life[i] <= 0 || alpha[i] < 0.004) continue;       // too faint to be worth its fill
       const sz = size[i] * QUAD;
       const ox = px[i] - cx, oy = py[i] - cy, oz = pz[i] - cz;
       const d = ox * fx + oy * fy + oz * fz;
       // a puff taller than the frame cannot be told from fog: fade it out and add what it would hide to the veil
       const frac = d > 0.05 ? sz * fracK / d : 99;
-      let wN = frac < 0.6 ? 1 : frac > 1.6 ? 0 : 1 - (frac - 0.6);
+      let wN = frac < 1.7 ? 1 : frac > 3.4 ? 0 : 1 - (frac - 1.7) / 1.7;
       wN = wN * wN * (3 - 2 * wN);
       const nf = (d - 0.12 * sz - 0.15) / (0.55 * sz + 0.25);             // the vertex shader's near fade
       const vis = wN * (nf < 0 ? 0 : nf > 1 ? 1 : nf);
       if (vis < 0.995 && d > -0.35 * sz) {
         const lat = Math.hypot(ox * rx + oy * ry + oz * rz, ox * ux + oy * uy + oz * uz) / (0.5 * sz);
         const wv = (1 - vis) * (lat < 0.5 ? 1 : lat > 1.3 ? 0 : (1.3 - lat) * 1.25) * (d < 0 ? 1 + d / (0.35 * sz) : 1);
-        if (wv > 0) { const m = alpha[i] * 0.45 * wv; vTau += m; const sh = shadeHi0[i]; vSh += m * (sh < 0 ? 1 : 0.5 * (sh + shadeLo0[i])); }
+        if (wv > 0) { const m = alpha[i] * 0.3 * wv; vTau += m; const sh = shadeHi0[i]; vSh += m * (sh < 0 ? 1 : 0.5 * (sh + shadeLo0[i])); }
       }
       if (vis < 0.004) continue;
       const c = Math.min(1, covK * sz * sz * 0.6 / (d * d));
@@ -973,7 +1078,7 @@ export class TireSmoke {
     // over budget: only the puffs that are huge on screen pay for it (they are the fill cost, and the least detailed)
     const keepT = cost > budget && big > 0 ? Math.min(1, Math.max(0.06, (budget - (cost - big)) / big)) : 1;
     this._keep += (keepT - this._keep) * 0.15;
-    const keep = this._keep;
+    const keep = this._keep, clearK = P.cameraClear > 0.9 ? 1 / (P.cameraClear - 0.8) : 0;
     let src = idx;
     if (this.quality === 'high' && n > 1) {
       const B = SORT_BUCKETS, sc = (B - 1) / Math.max(1e-3, dmax - dmin);
@@ -990,6 +1095,7 @@ export class TireSmoke {
     for (let j = 0; j < n; j++) {
       const jj = sorted ? order[j] : j, i = idx[jj];
       let al = alpha[i] * near[jj];
+      if (clearK > 0) { const cd = (depth[jj] - 0.8) * clearK; if (cd < 1) al *= cd < 0 ? 0.3 : 0.3 + 0.7 * cd * cd * (3 - 2 * cd); }
       const cs = (cov[jj] - 0.02) * 5, soft = cs < 0 ? 0 : cs > 1 ? 1 : cs;     // 0..1: how huge this puff is on screen
       if (keep < 0.995) {
         // too much fill: drop a stable random share of the puffs that are huge on screen. The survivors are only
@@ -1011,7 +1117,7 @@ export class TireSmoke {
     }
     this.drawn = drawn;
     this.geometry.instanceCount = drawn;
-    if (drawn > 0) { this._ib.clearUpdateRanges(); this._ib.addUpdateRange(0, o); this._ib.needsUpdate = true; }
+    streamUpload(this._ib, o);
   }
 
   // lamp light reaching the camera, for the veil
@@ -1030,7 +1136,7 @@ export class TireSmoke {
   }
 
   dispose() {
-    (this.mesh.parent || this.scene).remove(this.mesh, this.veilMesh); this.scene.remove(this.shadowMesh);
+    (this.mesh.parent || this.scene).remove(this.mesh, this.veilMesh); (this.shadowMesh.parent || this.scene).remove(this.shadowMesh);
     this.geometry.dispose(); this.material.dispose(); this.veilMaterial.dispose(); this.shadowGeometry.dispose(); this.shadowMaterial.dispose();
   }
 }

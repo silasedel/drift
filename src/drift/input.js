@@ -3,10 +3,31 @@
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 export const isTouchDevice = () => ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
 
+// ---- input shaping (pure functions: dev/driftrig.mjs drives the physics through the same code)
+// keyboard steering ramp: cur → toward key (-1 | 0 | 1)
+export function keyRamp(cur, key, dt) {
+  const rate = key === 0 ? 12 : (cur !== 0 && Math.sign(key) !== Math.sign(cur) ? 18 : 9);
+  return cur + clamp(key - cur, -rate * dt, rate * dt);
+}
+// gamepad stick: small dead zone, then a curve that keeps the center fine and still reaches full lock
+export function padCurve(ax) { const a = Math.abs(ax); if (a < 0.08) return 0; const x = (a - 0.08) / 0.92; return Math.sign(ax) * (0.45 * x + 0.55 * x * x * x) / 1; }
+// tilt / phone steering: a One-Euro filter. Still hands → heavy smoothing (sensor noise never reaches the front
+// wheels); a quick flick → almost none (no added lag when you countersteer). st = { x, dx }.
+export function tiltFilter(st, raw, dt, minCut = 2.2, beta = 9) {
+  if (st.x === undefined || !(dt > 0)) { st.x = raw; st.dx = 0; return raw; }
+  const aD = 1 - Math.exp(-dt * 2 * Math.PI * 3), dx = (raw - st.x) / dt; st.dx += (dx - st.dx) * aD;
+  const cut = minCut + beta * Math.abs(st.dx), a = 1 - Math.exp(-dt * 2 * Math.PI * cut);
+  st.x += (raw - st.x) * a; return st.x;
+}
+// tilt response: a hair of dead zone and a gentle curve around center
+export function tiltCurve(x) { const a = Math.abs(x); if (a < 0.015) return 0; const y = (a - 0.015) / 0.985; return Math.sign(x) * (0.7 * y + 0.3 * y * y * y); }
+// used by the rig's keyboard model
+export function shapeKeys(ks, key, thr, brk, dt) { ks.steer = keyRamp(ks.steer, key, dt); ks.throttle = thr; ks.brake = brk; ks.digital = true; return ks; }
+
 export class DriveInput {
   constructor(settings) {
     this.settings = settings; this.keys = new Set(); this.trig = {}; this.enabled = true;
-    this.state = { steer: 0, throttle: 0, brake: 0, handbrake: 0, clutch: false, shiftUp: false, shiftDown: false, camera: false, pause: false, reset: false };
+    this.state = { steer: 0, digital: false, throttle: 0, brake: 0, handbrake: 0, clutch: false, shiftUp: false, shiftDown: false, camera: false, pause: false, reset: false };
     this.touch = { steer: 0, throttle: 0, brake: 0, handbrake: false, active: false };
     this.keySteer = 0; this.mode = isTouchDevice() ? 'touch' : 'keys'; this.remote = null;
     this.gyro = { active: false, steer: 0, zero: 0, raw: 0 }; this.gyroActive = false; this._askedGyro = false;
@@ -40,11 +61,13 @@ export class DriveInput {
   update(dt) {
     const s = this.state, K = this.keys, has = (...c) => c.some((k) => K.has(k));
     let steer = 0, throttle = 0, brake = 0, hb = 0, clutch = false;
-    // keyboard: steering ramps so taps make small corrections
+    // keyboard: a held key reaches full in about a tenth of a second, a tap is a small correction, letting go
+    // centers at once, and reversing is quicker still. (The vehicle turns "full" into the front tires' peak at any
+    // speed when assist is on, so the same press means the same thing at 40 or 200 km/h.)
     const kd = (has('ArrowRight', 'KeyD') ? 1 : 0) - (has('ArrowLeft', 'KeyA') ? 1 : 0);
-    const rate = kd === 0 ? 5.5 : (Math.sign(kd) !== Math.sign(this.keySteer) && this.keySteer !== 0 ? 9 : 3.6);
-    this.keySteer += clamp(kd - this.keySteer, -rate * dt, rate * dt);
+    this.keySteer = keyRamp(this.keySteer, kd, dt);
     steer += this.keySteer;
+    let digital = kd !== 0 || Math.abs(this.keySteer) > 0.02;
     if (has('ArrowUp', 'KeyW')) throttle = 1;
     if (has('ArrowDown', 'KeyS')) brake = 1;
     if (has('Space')) hb = 1;
@@ -56,7 +79,7 @@ export class DriveInput {
       const ax = Math.abs(p.axes[0]) > 0.08 ? p.axes[0] : 0;
       const b = (i) => (p.buttons[i] ? p.buttons[i].value : 0);
       if (ax || b(7) > 0.05 || b(6) > 0.05 || b(0)) this.mode = this.mode === 'remote' ? 'remote' : 'gamepad';
-      steer += Math.sign(ax) * Math.pow(Math.abs(ax), 1.6);
+      steer += padCurve(ax); if (ax) digital = false;
       throttle = Math.max(throttle, b(7)); brake = Math.max(brake, b(6)); hb = Math.max(hb, b(0), b(5)); clutch = clutch || b(4) > 0.5;
       const edge = (i, name) => { const k = 'gp' + i, v = b(i) > 0.5; if (v && !this[k]) this.trig[name] = true; this[k] = v; };
       edge(2, 'shiftDown'); edge(1, 'shiftUp'); edge(3, 'camera'); edge(9, 'pause'); edge(8, 'reset');
@@ -65,14 +88,16 @@ export class DriveInput {
     // touch / tilt
     const T = this.touch;
     if (T.active) { throttle = Math.max(throttle, T.throttle); brake = Math.max(brake, T.brake); hb = Math.max(hb, T.handbrake ? 1 : 0); if (!this.gyroActive) steer += T.steer; }
-    if (this.gyroActive && this.mode === 'gyro') { const lim = (34 * Math.PI / 180) / (this.settings.gyroSens || 1); steer += clamp((this.gyro.raw - this.gyro.zero) / lim, -1, 1); }
+    if (this.gyroActive && this.mode === 'gyro') { const lim = (34 * Math.PI / 180) / (this.settings.gyroSens || 1); steer += tiltCurve(tiltFilter(this._tf || (this._tf = {}), clamp((this.gyro.raw - this.gyro.zero) / lim, -1, 1), dt)); }
     // phone controller
     const R = this.remote;
     if (R && R.active) {
-      const r = R.state; steer += r.st; throttle = Math.max(throttle, r.th); brake = Math.max(brake, r.br); hb = Math.max(hb, r.hb);
+      const r = R.state; steer += tiltCurve(tiltFilter(this._rf || (this._rf = {}), clamp(+r.st || 0, -1, 1), dt)); throttle = Math.max(throttle, r.th); brake = Math.max(brake, r.br); hb = Math.max(hb, r.hb);
       for (const e of R.take()) { if (e === 'up') this.trig.shiftUp = true; else if (e === 'down') this.trig.shiftDown = true; else if (e === 'cam') this.trig.camera = true; else if (e === 'pause') this.trig.pause = true; else if (e === 'reset') this.trig.reset = true; }
       this.mode = 'remote';
     } else if (this.mode === 'remote') this.mode = isTouchDevice() ? 'touch' : 'keys';
+    if (T.active || (this.gyroActive && this.mode === 'gyro') || (R && R.active)) digital = digital && Math.abs(steer - this.keySteer) < 0.02;
+    s.digital = digital;                                             // [hd] steering is coming from keys (read by Vehicle.step)
     s.steer = clamp(steer, -1, 1); s.throttle = clamp(throttle, 0, 1); s.brake = clamp(brake, 0, 1); s.handbrake = clamp(hb, 0, 1); s.clutch = clutch;
     for (const k of ['shiftUp', 'shiftDown', 'camera', 'pause', 'reset']) { s[k] = !!this.trig[k]; this.trig[k] = false; }
     if (!this.enabled) { s.steer = s.throttle = s.brake = s.handbrake = 0; s.clutch = false; }

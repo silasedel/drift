@@ -38,6 +38,7 @@ export class Track {
   // def: { start: {x, z, y, heading(deg)}, segs: [{ len, turn(deg, +right), dy, ...channels, tag }], ds }
   constructor(def) {
     const ds = this.ds = def.ds || 8;
+    if (def.loop) { this._loop(def); return; }                  // [td] closed circuit: see _loop() below
     const lead = def.lead ?? 900, tail = def.tail ?? 900;      // straight run-in / run-out beyond the course
     const segs = [{ len: lead, turn: 0, dy: 0, _pad: true }, ...def.segs, { len: tail, turn: 0, dy: 0, _pad: true }];
     let total = 0; for (const s of segs) total += s.len;
@@ -85,6 +86,82 @@ export class Track {
       b.minY = Math.min(b.minY, this.py[k]); b.maxY = Math.max(b.maxY, this.py[k]);
     }
   }
+
+  // [td] Closed circuit (def.loop = true). The segments must turn through +-360 deg in total. Two straights marked
+  // { fit: true } (not parallel to each other) are stretched or shortened until the lap closes; what is left over (less
+  // than a sample) is spread evenly round the lap, and so is any leftover height. Smoothing wraps round the lap.
+  // The arrays hold the lap PLUS an exact copy of its last `overlap` metres before s0 and of its first `overlap` metres
+  // after s1, so everything that reads the path as an open line (terrain bake, scatter, look-ahead) works unchanged and
+  // sees coincident geometry at the join. Lap = [s0, s1), s1 - s0 = lapLength; wrap(s) folds any distance into it.
+  _loop(def) {
+    const ds = this.ds, segs = def.segs.map((s) => ({ ...s })), R = Math.max(2, Math.round((def.smooth || 110) / ds));
+    const fit = []; segs.forEach((s, k) => { if (s.fit && !s.turn) fit.push(k); });
+    const wrapSmooth = (a, r, passes = 2) => {
+      const n = a.length; let src = a, dst = new Float32Array(n);
+      for (let p = 0; p < passes; p++) {
+        let acc = 0; for (let i = -r; i <= r; i++) acc += src[((i % n) + n) % n];
+        for (let i = 0; i < n; i++) { dst[i] = acc / (2 * r + 1); acc += src[(i + r + 1) % n] - src[(((i - r) % n) + n) % n]; }
+        const t = src; src = dst; dst = (t === a) ? new Float32Array(n) : t;
+      }
+      return src;
+    };
+    let L = null;
+    const lay = () => {
+      const cnts = segs.map((s) => Math.max(1, Math.round(s.len / ds))); let N = 0; for (const c of cnts) N += c;
+      const dh = new Float32Array(N), slope = new Float32Array(N), ch = {}, segAt = new Int32Array(N);
+      for (const k of CH_NAMES) ch[k] = new Float32Array(N);
+      const cur = { ...CHANNELS, ...(def.defaults || {}) }; let i = 0, turn = 0;
+      segs.forEach((sg, q) => {
+        for (const k of CH_NAMES) if (sg[k] !== undefined) cur[k] = sg[k];
+        const d = -(sg.turn || 0) * DEG / cnts[q], sl = (sg.dy || 0) / sg.len; turn += d * cnts[q];
+        for (let j = 0; j < cnts[q]; j++, i++) { dh[i] = d; slope[i] = sl; segAt[i] = q; for (const k of CH_NAMES) ch[k][i] = cur[k]; }
+      });
+      const lapTurn = Math.sign(turn || 1) * Math.PI * 2, eh = (lapTurn - turn) / N;       // exactly one revolution
+      if (Math.abs(lapTurn - turn) > 0.02) console.warn(`[track] loop turns ${(turn / DEG).toFixed(1)} deg, not 360: spreading the difference`);
+      for (let k = 0; k < N; k++) dh[k] += eh;
+      const dhs = wrapSmooth(dh, R), sls = wrapSmooth(slope, R); let ms = 0; for (let k = 0; k < N; k++) ms += sls[k]; ms /= N;
+      const head = new Float32Array(N + 1), px = new Float32Array(N + 1), pz = new Float32Array(N + 1), py = new Float32Array(N + 1);
+      let h = (def.start.heading || 0) * DEG, x = def.start.x || 0, z = def.start.z || 0, y = def.start.y || 0;
+      for (let k = 0; k <= N; k++) { h += dhs[k % N]; head[k] = h; px[k] = x; pz[k] = z; py[k] = y; x += Math.sin(h) * ds; z += Math.cos(h) * ds; y += (sls[k % N] - ms) * ds; }
+      const chs = {}; for (const k of CH_NAMES) chs[k] = wrapSmooth(ch[k], R);
+      return { N, cnts, head, px, pz, py, ch: chs, lapTurn, segAt, ex: px[N] - px[0], ez: pz[N] - pz[0] };
+    };
+    L = lay();
+    if (fit.length >= 2) for (let it = 0; it < 12 && Math.hypot(L.ex, L.ez) > ds * 0.75; it++) {
+      // direction of each fit straight (at its middle), then solve  dA*uA + dB*uB = -error
+      const dir = fit.slice(0, 2).map((q) => { let a = 0; for (let k = 0; k < q; k++) a += L.cnts[k]; const m = a + (L.cnts[q] >> 1); return [Math.sin(L.head[m]), Math.cos(L.head[m])]; });
+      const det = dir[0][0] * dir[1][1] - dir[0][1] * dir[1][0]; if (Math.abs(det) < 0.05) { console.warn('[track] loop: the two fit straights are nearly parallel'); break; }
+      const dA = (-L.ex * dir[1][1] + L.ez * dir[1][0]) / det, dB = (-dir[0][0] * L.ez + dir[0][1] * L.ex) / det;
+      segs[fit[0]].len = Math.max(ds * 4, segs[fit[0]].len + dA); segs[fit[1]].len = Math.max(ds * 4, segs[fit[1]].len + dB);
+      L = lay();
+    }
+    const N = L.N, err = Math.hypot(L.ex, L.ez);
+    if (err > ds * 3) console.warn(`[track] loop does not close: ${err.toFixed(1)} m left over (mark two straights { fit: true })`);
+    this.closeError = err; this.fitLengths = fit.map((q) => segs[q].len);
+    for (let k = 0; k <= N; k++) { L.px[k] -= L.ex * k / N; L.pz[k] -= L.ez * k / N; }
+    const ov = Math.round((def.overlap ?? 160) / ds), n = this.n = N + 2 * ov + 1;
+    this.loop = true; this.lapN = N; this.lapLength = N * ds; this.length = (n - 1) * ds; this.s0 = ov * ds; this.s1 = this.s0 + N * ds; this.lapTurn = L.lapTurn;
+    this.head = new Float32Array(n); this.px = new Float32Array(n); this.py = new Float32Array(n); this.pz = new Float32Array(n);
+    this.ch = {}; for (const k of CH_NAMES) this.ch[k] = new Float32Array(n);
+    this.riverT = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const q = i - ov, lap = Math.floor(q / N), k = q - lap * N;
+      this.head[i] = L.head[k] + lap * L.lapTurn; this.px[i] = L.px[k]; this.py[i] = L.py[k]; this.pz[i] = L.pz[k];
+      for (const c of CH_NAMES) this.ch[c][i] = L.ch[c][k];
+      const a = k / N * Math.PI * 2;
+      this.riverT[i] = (def.riverSide ?? 0) * (this.ch.w[i] + this.ch.river[i]) + (Math.sin(a * 3 + 1.3) * 0.6 + Math.sin(a * 7 + 4.1) * 0.4) * this.ch.w[i] * this.ch.meander[i];
+    }
+    this.tags = []; let sAcc = this.s0; segs.forEach((sg, q) => { const len = L.cnts[q] * ds; if (sg.tag) this.tags.push({ tag: sg.tag, s0: sAcc, s1: sAcc + len, seg: sg }); sAcc += len; });
+    this.bounds = { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity, minY: Infinity, maxY: -Infinity };
+    for (let k = 0; k < n; k++) {
+      const b = this.bounds;
+      b.minX = Math.min(b.minX, this.px[k]); b.maxX = Math.max(b.maxX, this.px[k]);
+      b.minZ = Math.min(b.minZ, this.pz[k]); b.maxZ = Math.max(b.maxZ, this.pz[k]);
+      b.minY = Math.min(b.minY, this.py[k]); b.maxY = Math.max(b.maxY, this.py[k]);
+    }
+  }
+  // [td] fold a distance into the lap [s0, s1) of a closed circuit (returns s unchanged on an open track)
+  wrap(s) { if (!this.loop) return s; const L = this.lapLength; return this.s0 + ((((s - this.s0) % L) + L) % L); }
 
   _idx(s) { const f = Math.min(this.n - 1.001, Math.max(0, s / this.ds)); const i = Math.floor(f); return [i, f - i]; }
   x(s) { const [i, f] = this._idx(s); return this.px[i] + (this.px[i + 1] - this.px[i]) * f; }

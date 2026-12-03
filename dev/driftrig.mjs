@@ -15,7 +15,7 @@ import { MAPS, MAP_ORDER } from '../src/drift/maps.js';
 import { Track } from '../src/run/track.js';
 import { Road } from '../src/drift/road.js';
 import { readFileSync } from 'node:fs';
-import { DriftBot, Device, figure8, SKILLS } from './driftbot.js';
+import { DriftBot, NaiveKeys, Device, figure8, SKILLS } from './driftbot.js';
 
 const ARG = process.argv.slice(2), FLAG = (k, d) => { const a = ARG.find((x) => x.startsWith('--' + k)); return a ? (a.includes('=') ? a.split('=')[1] : true) : d; };
 const BASE = !!FLAG('base', false), SRC = BASE ? './hd_base/drift/' : '../src/drift/';
@@ -166,13 +166,13 @@ export function initiate(id, kmh, tech, assist = 0.65, after = 'throttle') {
 }
 
 // ------------------------------------------------------------------------------------------------ bot on the flat: hold / transition / recover
-function flatEnv(R, dir = 1) {       // endless circle of radius R centred on the origin; dir +1 = left-hander
-  return { half: () => 9, free: true, R, dir, curv: () => dir / R,
+function flatEnv(R, dir = 1, assist = undefined) {       // endless circle of radius R centred on the origin; dir +1 = left-hander
+  return { half: () => 9, free: true, R, dir, assist, curv: () => dir / R,
     project(v) { return { s: 0, t: (Math.hypot(v.x, v.z) - R) * dir }; },
     headingAt(v) { return dir > 0 ? Math.atan2(v.z, -v.x) : Math.atan2(-v.z, v.x); } };
 }
 export function holdTest(id, R, target, skill = 'expert', assist = 0.65, secs = 14, device = 'ideal', botOpt = {}) {
-  const sim = new Sim(id, null, { assist }), v = sim.v, env = flatEnv(R, 1);
+  const sim = new Sim(id, null, { assist }), v = sim.v, env = flatEnv(R, 1, assist);
   const v0 = Math.min(38, Math.sqrt(0.78 * 9.81 * R) * 1.18);
   v.reset(R, 0, Math.PI, v0); v.gear = 2;                                 // at (R,0) heading -z: the centre is on the car's left
   const bot = new DriftBot({ skill, angle: target, ...botOpt }), dev = new Device(device, INPUT);
@@ -188,11 +188,12 @@ export function holdTest(id, R, target, skill = 'expert', assist = 0.65, secs = 
 // ------------------------------------------------------------------------------------------------ maps
 export function lapMap(mapId, carId, skill = 'decent', o = {}) {
   const sim = new Sim(carId, mapId, { assist: o.assist ?? 0.65 }), v = sim.v, road = sim.road, tr = sim.track, def = sim.map.def;
-  const env = def.free ? figure8(road, tr) : { half: (s) => tr.val('rw', s), curv: (s) => tr.curvature(s), heading: (s) => tr.heading(s), x: (s) => tr.x(s), z: (s) => tr.z(s), sEnd: road.sFinish, rail: road.railOff };
-  const bot = new DriftBot({ skill, seed: o.seed ?? 1, ...(o.bot || {}) }), dev = new Device(o.device || 'ideal', INPUT, o.seed ?? 1);
+  const env = def.free ? figure8(road, tr) : { half: (s) => tr.val('rw', s), curv: (s) => tr.curvature(s), heading: (s) => tr.heading(s), x: (s) => tr.x(s), z: (s) => tr.z(s), sEnd: road.sFinish, rail: road.railOff }; env.assist = sim.opt.assist;
+  const naive = SKILLS[skill] && SKILLS[skill].naive, bot = naive ? new NaiveKeys({ ...SKILLS[skill], seed: o.seed ?? 1, ...(o.bot || {}) }) : new DriftBot({ skill, seed: o.seed ?? 1, ...(o.bot || {}) }), dev = new Device(naive ? 'ideal' : (o.device || 'ideal'), INPUT, o.seed ?? 1);
+  const kr = INPUT && INPUT.keyRamp;
   const limit = def.timeLimit || 400, log = { spins: 0, offs: 0, stuck: 0, resets: 0, driftT: 0, angSum: 0, kmhSum: 0, where: [] };
   let spinning = false, offT = 0, stuckT = 0, lastS = v.hintS, finished = false, wasOff = false;
-  sim.run(limit, () => dev.filter(bot.input(v, env, H), v, H), () => {
+  sim.run(limit, () => (naive ? bot.input(v, env, H, kr) : dev.filter(bot.input(v, env, H), v, H)), () => {
     const b = Math.abs(v.beta) / DEG;
     if (sim.sc.drifting) { log.driftT += H; log.angSum += b * H; log.kmhSum += v.speed * KMH * H; }
     if ((b > 115 && v.speed > 6) || v.u < -2) { if (!spinning) { log.spins++; log.where.push('spin@' + Math.round(v.hintS - road.sStart)); } spinning = true; } else if (b < 40 && v.u > 3) spinning = false;
@@ -235,7 +236,7 @@ if (cmd === 'hold') {
 }
 if (cmd === 'maps') {
   const rows = [], skills = FLAG('skill', null) ? String(FLAG('skill')).split(',') : Object.keys(SKILLS), maps = FLAG('map', null) ? String(FLAG('map')).split(',') : MAP_ORDER, device = FLAG('device', 'ideal'), seeds = +FLAG('seeds', 1);
-  for (const mp of maps) for (const id of cars) for (const sk of skills) for (let sd = 1; sd <= seeds; sd++) { const r = lapMap(mp, id, sk, { assist: FLAG('assist', null) != null ? assist : SKILLS[sk].assist, device, seed: sd }); r.T = JSON.stringify(MAPS[mp].targets ? Object.values(MAPS[mp].targets) : ''); rows.push(r); }
+  for (const mp of maps) for (const id of cars) for (const sk of skills) for (let sd = 1; sd <= seeds; sd++) { const r = lapMap(mp, id, sk, { assist: FLAG('assist', null) != null ? assist : SKILLS[sk].assist, device, seed: sd, bot: { ...(FLAG('pace', null) ? { pace: +FLAG('pace') } : {}), ...(FLAG('noslide', false) ? { slide: false } : {}), ...(FLAG('angle', null) ? { angle: +FLAG('angle') } : {}) } }); r.T = JSON.stringify(MAPS[mp].targets ? Object.values(MAPS[mp].targets) : ''); rows.push(r); }
   table(rows);
 }
 export { CARS, CAR_IDS, Vehicle, Scoring, INPUT, IN, table, r1, r2, MAPS, MAP_ORDER };
@@ -243,19 +244,171 @@ export { CARS, CAR_IDS, Vehicle, Scoring, INPUT, IN, table, r1, r2, MAPS, MAP_OR
 if (cmd === 'trace') {
   const id = cars[0], skill = FLAG('skill', 'decent'), mapId = FLAG('map', null), hz = +FLAG('hz', 5), secs = +FLAG('secs', 20), device = FLAG('device', 'ideal');
   const as = FLAG('assist', null) != null ? assist : SKILLS[skill].assist;
-  let sim, env; const bot = new DriftBot({ skill, target: +FLAG('target', 0) || undefined, ...(FLAG('tech', null) ? { tech: FLAG('tech') } : {}), ...(FLAG('angle', null) ? { angle: +FLAG('angle') } : {}) }), dev = new Device(device, INPUT);
-  if (mapId) { sim = new Sim(id, mapId, { assist: as }); const tr = sim.track, road = sim.road; env = sim.map.def.free ? figure8(road, tr) : { half: (s) => tr.val('rw', s), curv: (s) => tr.curvature(s), heading: (s) => tr.heading(s), x: (s) => tr.x(s), z: (s) => tr.z(s) }; if (+FLAG('from', 0)) sim.place(+FLAG('from', 0), 0, +FLAG('v0', 15)); }
-  else { const R = +FLAG('R', 45); sim = new Sim(id, null, { assist: as }); env = flatEnv(R, 1); sim.v.reset(R, 0, Math.PI, Math.min(38, Math.sqrt(0.78 * 9.81 * R) * 1.18)); sim.v.gear = 2; }
+  let sim, env; const nv = SKILLS[skill] && SKILLS[skill].naive, kr = INPUT && INPUT.keyRamp; const bot = nv ? new NaiveKeys({ ...SKILLS[skill], ...(FLAG('pace', null) ? { pace: +FLAG('pace') } : {}), ...(FLAG('noslide', false) ? { slide: false } : {}) }) : new DriftBot({ skill, target: +FLAG('target', 0) || undefined, ...(FLAG('tech', null) ? { tech: FLAG('tech') } : {}), ...(FLAG('angle', null) ? { angle: +FLAG('angle') } : {}) }), dev = new Device(device, INPUT);
+  if (mapId) { sim = new Sim(id, mapId, { assist: as }); const tr = sim.track, road = sim.road; env = sim.map.def.free ? figure8(road, tr) : { half: (s) => tr.val('rw', s), curv: (s) => tr.curvature(s), heading: (s) => tr.heading(s), x: (s) => tr.x(s), z: (s) => tr.z(s) }; env.assist = as; if (+FLAG('from', 0)) sim.place(+FLAG('from', 0), 0, +FLAG('v0', 15)); }
+  else { const R = +FLAG('R', 45); sim = new Sim(id, null, { assist: as }); env = flatEnv(R, 1, as); sim.v.reset(R, 0, Math.PI, Math.min(38, Math.sqrt(0.78 * 9.81 * R) * 1.18)); sim.v.gear = 2; }
   const v = sim.v, rows = []; let n = 0;
-  sim.run(secs, () => dev.filter(bot.input(v, env, H), v, H), () => { if (n++ % Math.round(240 / hz) === 0) rows.push({ t: r1(sim.t), s: Math.round(v.hintS - (sim.road ? sim.road.sStart : 0)), lat: r1(env.project ? env.project(v, bot).t : v.t), kmh: Math.round(v.speed * KMH), beta: Math.round(v.beta / DEG), r: r2(v.r), steer: r2(v.steer), in: r2(dev.o.steer), thr: r2(v.throttle), brk: r2(v.brake), hb: v.handbrake > 0.5 ? 'H' : '', g: v.gear, rpm: Math.round(v.rpm / 100), lim: v.limiter ? 'L' : '', slipR: r1(v.slip[2]), mode: bot.mode + (bot.dir > 0 ? ' L' : bot.dir < 0 ? ' R' : ''), k: r1(1 / (env.curv(env.project ? 0 : v.hintS + 2) || 1e-9)), drift: sim.sc.drifting ? '*' : '', chain: Math.round(sim.sc.chain), x: sim.sc.mult, score: sim.sc.score, hit: v.lastImpact > 0.3 ? r1(v.lastImpact) : '', ...(FLAG('dbg', false) && bot.dbg ? { tgt: Math.round(bot.dbg.tgt), wC: r2(bot.dbg.wC), rDes: r2(bot.dbg.rDes), sDes: r1(bot.dbg.sDes), sNow: r1(bot.dbg.slipNow), aim: r2(bot.dbg.aim), vTar: Math.round(bot.dbg.vTar * 3.6), FzR: Math.round((v.Fz[2] + v.Fz[3]) / v.S.mass / 9.81 * 100), ax: r1(v.axF), ay: r1(v.ayF) } : {}) }); });
+  sim.run(secs, () => (nv ? bot.input(v, env, H, kr) : dev.filter(bot.input(v, env, H), v, H)), () => { if (nv) dev.o.steer = bot.out.steer; if (n++ % Math.round(240 / hz) === 0) rows.push({ t: r1(sim.t), s: Math.round(v.hintS - (sim.road ? sim.road.sStart : 0)), lat: r1(env.project ? env.project(v, bot).t : v.t), kmh: Math.round(v.speed * KMH), beta: Math.round(v.beta / DEG), r: r2(v.r), steer: r2(v.steer), in: r2(dev.o.steer), thr: r2(v.throttle), brk: r2(v.brake), hb: v.handbrake > 0.5 ? 'H' : '', g: v.gear, rpm: Math.round(v.rpm / 100), lim: v.limiter ? 'L' : '', slipR: r1(v.slip[2]), mode: bot.mode + (bot.dir > 0 ? ' L' : bot.dir < 0 ? ' R' : ''), k: r1(1 / (env.curv(env.project ? 0 : v.hintS + 2) || 1e-9)), drift: sim.sc.drifting ? '*' : '', chain: Math.round(sim.sc.chain), x: sim.sc.mult, score: sim.sc.score, hit: v.lastImpact > 0.3 ? r1(v.lastImpact) : '', ...(FLAG('dbg', false) && bot.dbg ? { tgt: Math.round(bot.dbg.tgt), wC: r2(bot.dbg.wC), rDes: r2(bot.dbg.rDes), sDes: r1(bot.dbg.sDes), sNow: r1(bot.dbg.slipNow), aim: r2(bot.dbg.aim), vTar: Math.round(bot.dbg.vTar * 3.6), FzR: Math.round((v.Fz[2] + v.Fz[3]) / v.S.mass / 9.81 * 100), ax: r1(v.axF), ay: r1(v.ayF) } : {}) }); });
   if (FLAG('dbg', false)) for (const r of rows) { delete r.s; delete r.k; delete r.drift; delete r.chain; delete r.x; delete r.score; delete r.hit; delete r.brk; delete r.lim; }
   table(rows);
 }
 
-// sweep bot gains: node dev/driftrig.mjs sweep
+// sweep bot gains over real maps: node dev/driftrig.mjs sweep
 if (cmd === 'sweep') {
-  const grid = { kB: [1.5], kD: [0.4], kS: [2], kL: [4, 10, 20], kLd: [0, 0.15], kI: [0.2], kV: [0, 1.5, 3], s0: [0.6, 0.8], pred: [0.12] };
-  const keys = Object.keys(grid), res = [];
-  const rec = (i, cur) => { if (i === keys.length) { let score = 0, spun = 0, lost = 0, win = 0, n = 0, off = 0; for (const id of ['kite', 'brawler', 'sturm']) for (const [R, tg] of [[30, 35], [50, 45], [80, 35]]) for (const as of [0.3, 0.65]) { const o = holdTest(id, R, tg, 'expert', as, 12, 'ideal', cur); win += o.inWin; lost += o.lost; off += o.off; spun += o.spun ? 1 : 0; n++; } res.push({ ...cur, win: Math.round(100 * win / n), lost: Math.round(100 * lost / n), spun, off: r1(off / n) }); return; } for (const x of grid[keys[i]]) rec(i + 1, { ...cur, [keys[i]]: x }); };
-  rec(0, {}); res.sort((a, b) => (b.win - b.spun * 8 - b.off * 4) - (a.win - a.spun * 8 - a.off * 4)); table(res.slice(0, 14));
+  const grid = JSON.parse(FLAG('grid', '{"kA":[0.7,1.2],"kDd":[0.04,0.12],"kS2":[5,12],"over":[8,16],"pace":[0.8,0.92]}'));
+  const keys = Object.keys(grid), res = [], maps = String(FLAG('map', 'valley,heights,ring')).split(','), sk = FLAG('skill', 'decent');
+  const rec = (i, cur) => { if (i === keys.length) { let score = 0, bad = 0, time = 0, fin = 0, n = 0; for (const id of (only ? cars : ['kite', 'brawler', 'sturm'])) for (const mp of maps) { const o = lapMap(mp, id, sk, { bot: cur }); score += o.score; bad += o.hits + o.spins * 2 + o.resets * 3; time += o.time; fin += o.finished ? 1 : 0; n++; } res.push({ ...cur, score: Math.round(score / n), bad: r1(bad / n), time: Math.round(time / n), fin: fin + '/' + n }); return; } for (const x of grid[keys[i]]) rec(i + 1, { ...cur, [keys[i]]: x }); };
+  rec(0, {}); res.sort((a, b) => a.bad - b.bad); table(res.slice(0, 12));
 }
+
+// ------------------------------------------------------------------------------------------------ gearbox behavior
+// Each scenario is a scripted pedal trace a keyboard player would produce. Reported: shifts, hunts (a shift reversed within 1.2 s),
+// seconds within 3% of the redline with the throttle down ("lim"), seconds lugging below 28% revs in a gear above first at full
+// throttle ("bog"), and a scenario result.
+export function gearScenario(id, name, as = 0.65) {
+  const sim = new Sim(id, null, { scoring: false, assist: as }), v = sim.v, o = { shifts: 0, hunt: 0, lim: 0, bog: 0, maxLim: 0 };
+  let lastT = -9, lastD = 0, run = 0;
+  v.events.shift = (d) => { o.shifts++; if (sim.t - lastT < 1.2 && d !== lastD) o.hunt++; lastT = sim.t; lastD = d; };
+  const each = () => { const x = v.rpm / v.S.redline; if (x > 0.97 && v.throttle > 0.5) { o.lim += H; run += H; if (run > o.maxLim) o.maxLim = run; } else run = 0; if (x < 0.28 && v.throttle > 0.8 && v.gear > 1 && v.speed > 3) o.bog += H; };
+  const go = (secs, fn) => sim.run(secs, (s, t) => IN(fn(t)), each);
+  if (name === 'launch') { go(12, () => ({ throttle: 1 })); o.res = Math.round(v.speed * KMH) + ' km/h g' + v.gear; }
+  if (name === 'launchSteer') { go(8, (t) => ({ throttle: 1, steer: Math.sin(t * 5) * 0.2 })); o.res = Math.round(v.speed * KMH) + ' km/h g' + v.gear; }
+  if (name === 'liftOn') { go(5, () => ({ throttle: 1 })); go(2, () => ({})); go(4, () => ({ throttle: 1 })); o.res = Math.round(v.speed * KMH) + ' km/h g' + v.gear; }
+  if (name === 'taps') { v.reset(0, 0, 0, 60 / KMH); go(8, (t) => ({ throttle: (t * 3) % 1 < 0.5 ? 1 : 0 })); o.res = Math.round(v.speed * KMH) + ' km/h g' + v.gear; }
+  if (name === 'cruise') { v.reset(0, 0, 0, 70 / KMH); go(12, () => ({ throttle: 0.3 })); o.res = Math.round(v.speed * KMH) + ' km/h g' + v.gear; }
+  if (name === 'brake') { v.reset(0, 0, 0, 150 / KMH); go(1, () => ({ throttle: 1 })); go(4.2, () => ({ brake: 1 })); const g0 = v.gear, s0 = v.speed; go(2.5, () => ({ brake: 1 })); const rv = -v.u * KMH; go(3, () => ({ throttle: 1 })); o.res = 'stop g' + g0 + (s0 > 1 ? '(moving)' : '') + ' rev ' + Math.round(rv) + ' then fwd ' + Math.round(v.u * KMH) + ' g' + v.gear; }
+  if (name === 'spin') { v.reset(0, 0, 0, 90 / KMH); go(1.6, (t) => ({ steer: -1, handbrake: t > 0.1 ? 1 : 0 })); const b = Math.round(Math.abs(Math.atan2(Math.sin(v.h), Math.cos(v.h))) / DEG); go(1.2, () => ({})); const g1 = v.gear; go(4, () => ({ throttle: 1 })); o.res = 'yawed ' + b + ' g' + g1 + ' → ' + Math.round(v.speed * KMH) + ' km/h g' + v.gear; }
+  if (name === 'hbSlide') { v.reset(0, 0, 0, 100 / KMH); go(0.5, () => ({ throttle: 1 })); const g0 = v.gear; go(0.5, () => ({ throttle: 1, steer: -1, handbrake: 1 })); const g1 = v.gear; go(6, () => ({ throttle: 1, steer: -0.3 })); o.res = 'g' + g0 + ' hb g' + g1 + ' → g' + v.gear + ' ' + Math.round(v.speed * KMH) + ' km/h ' + Math.round(v.beta / DEG) + 'deg'; }
+  if (name === 'drift') {
+    const R = 45, env = flatEnv(R, 1, as), bot = new DriftBot({ skill: 'decent' }); v.reset(R, 0, Math.PI, 22);
+    sim.run(16, () => bot.input(v, env, H), each); o.res = Math.round(v.speed * KMH) + ' km/h g' + v.gear + ' ' + Math.round(v.beta / DEG) + 'deg';
+  }
+  if (name === 'manual') { sim.opt.auto = false; go(10, () => ({ throttle: 1 })); o.res = Math.round(v.speed * KMH) + ' km/h g' + v.gear + ' (no shift input)'; }
+  // QA's cases (dev/qa/qa.js): limiter time is counted from the `limiter` flag, as they do
+  if (name === 'lockLaunch' || name === 'qaSlide' || name === 'weave') {
+    let lim = 0, spell = 0, worst = 0, n = 0, yaw = 0; const secs = name === 'lockLaunch' ? 10 : 7;
+    if (name !== 'lockLaunch') v.reset(0, 0, 0, 24);
+    sim.run(secs, (s, t) => { const i = Math.round(t * 60); return IN(name === 'lockLaunch' ? { throttle: 1, steer: -1, digital: true } : name === 'weave' ? { throttle: 1, steer: Math.sin(t * 2.2) > 0 ? 1 : -1, digital: true } : { throttle: 1, steer: i > 20 && i < 70 ? -1 : (v.beta > 0.1 ? 0.5 : v.beta < -0.1 ? -0.5 : 0), handbrake: i > 30 && i < 55 ? 1 : 0 }); }, () => { n++; yaw += Math.abs(v.r) * H; if (v.limiter && sim.t > 0.33) { lim++; spell++; if (spell > worst) worst = spell; } else spell = 0; });
+    o.lim = lim * H; o.maxLim = worst * H; o.res = Math.round(100 * lim / n) + '% lim, ' + r1(yaw / 6.283) + ' turns, ' + Math.round(v.speed * KMH) + ' km/h g' + v.gear + ' ' + Math.round(v.beta / DEG) + 'deg ' + (worst * H <= 0.6 && lim / n <= 0.12 ? 'PASS' : 'FAIL');
+  }
+  if (name === 'donut') { go(8, () => ({ throttle: 1, steer: -1 })); o.res = Math.round(v.speed * KMH) + ' km/h g' + v.gear + ' ' + Math.round(v.beta / DEG) + 'deg r=' + r1(v.r); }
+  return { car: id, test: name, shifts: o.shifts, hunt: o.hunt, lim: r1(o.lim), maxLim: r1(o.maxLim), bog: r1(o.bog), res: o.res };
+}
+if (cmd === 'gearbox') { const rows = []; for (const id of cars) for (const n of (FLAG('qa', false) ? ['launch', 'lockLaunch', 'qaSlide', 'weave'] : ['launch', 'launchSteer', 'liftOn', 'taps', 'cruise', 'brake', 'spin', 'hbSlide', 'drift', 'donut', 'manual', 'lockLaunch', 'qaSlide', 'weave'])) rows.push(gearScenario(id, n, assist)); table(rows); }
+
+// ------------------------------------------------------------------------------------------------ character on the keys
+// What a keyboard player gets from simple, repeatable moves at 60 / 90 / 120 km/h (assist as given, keys = digital steering):
+//  move for the first second, then the steer key stays HELD with the throttle floored until 4 s, then the key is released.
+// Reported per speed: peak angle in the first 1.6 s, angle@km/h at 4 s (is the slide being held?), '!' if it ever went past 80 deg,
+// and the seconds from releasing the key until the car is straight (< 8 deg).
+export const MOVES = {
+  steady: (t) => ({ throttle: 0.45, keep: true }),                                            // just turn in on part throttle: should grip
+  power: (t) => ({ throttle: 1 }),                                                // turn in and floor it
+  lift: (t) => ({ throttle: t > 0.25 && t < 0.8 ? 0 : 1 }),                       // turn in, lift, back on it
+  brake: (t) => ({ throttle: t < 0.6 ? 0 : 1, brake: t < 0.6 ? 0.8 : 0 }),        // brake into the corner (weight on the nose), then power
+  handbrake: (t) => ({ throttle: 1, handbrake: t > 0.15 && t < 0.5 ? 1 : 0 }),    // Space for a third of a second, gas held
+  clutch: (t) => ({ throttle: 1, clutch: t > 0.2 && t < 0.45 }),                  // Shift (clutch kick), gas held
+  flick: (t) => ({ throttle: t > 0.25 && t < 0.5 ? 0.2 : 1, flick: t < 0.3 }),    // feint away first
+};
+export function keysMove(id, kmh, move, as = 0.65) {
+  const sim = new Sim(id, null, { scoring: false, assist: as }), v = sim.v; v.reset(0, 0, 0, kmh / KMH);
+  const ks = { steer: 0 }, o = { peak: 0, over: false, rec: null, at4: 0, kmh4: 0 }; let t0;
+  sim.run(0.8, () => IN({ throttle: 0.5 })); t0 = sim.t;
+  sim.run(8, () => { const t = sim.t - t0, m = MOVES[move](t), key = t > 4 ? 0 : (m.flick ? 1 : -1); INPUT ? (ks.steer = INPUT.keyRamp(ks.steer, key, H)) : (ks.steer += clamp(key - ks.steer, -(key === 0 ? 5.5 : 3.6) * H, (key === 0 ? 5.5 : 3.6) * H)); if (t > 1 && !m.keep) { m.throttle = 1; m.brake = 0; m.handbrake = 0; m.clutch = false; } return IN({ ...m, steer: ks.steer, digital: true }); }, () => {
+    const t = sim.t - t0, b = Math.abs(v.beta) / DEG;
+    if (t < 1.6 && b > o.peak) o.peak = b; if (b > 80 || v.u < -1) o.over = true;
+    if (t > 3.95 && t < 4) { o.at4 = b; o.kmh4 = v.speed * KMH; }
+    if (t > 4 && o.rec == null && b < 8) o.rec = t - 4;
+  });
+  return o;
+}
+if (cmd === 'char') {
+  const rows = [];
+  for (const id of cars) for (const mv of Object.keys(MOVES)) { const row = { car: id, move: mv }; for (const k of [60, 90, 120]) { const o = keysMove(id, k, mv, assist); row['pk' + k] = Math.round(o.peak) + (o.over ? '!' : ''); row['hold' + k] = Math.round(o.at4) + '@' + Math.round(o.kmh4); row['rec' + k] = o.rec == null ? '-' : r1(o.rec); } rows.push(row); }
+  console.log('assist', assist); table(rows);
+}
+
+// ------------------------------------------------------------------------------------------------ scoring exploits
+// Each row is a way to farm points without really drifting; `honest` rows are real drifting for the same length of time.
+export function exploit(name, id = 'brawler', secs = 60, as = 0.65) {
+  let sim, fn;
+  const K = (o) => IN({ digital: true, ...o });
+  if (name === 'donut') { sim = new Sim(id, null, { assist: as }); fn = (t) => K({ steer: -1, throttle: 1, handbrake: t > 0.5 && t < 0.9 ? 1 : 0 }); }
+  if (name === 'donutClutch') { sim = new Sim(id, null, { assist: as }); fn = (t) => K({ steer: -1, throttle: 1, clutch: (t % 4) > 3.7 }); }
+  if (name === 'limiterSit') { sim = new Sim(id, null, { assist: as }); fn = () => K({ throttle: 1, handbrake: 1 }); }
+  if (name === 'zigzag') { sim = new Sim(id, null, { assist: as }); sim.v.reset(0, 0, 0, 25); fn = (t) => { const ph = t % 2.2, d = Math.floor(t / 2.2) % 2 ? 1 : -1; return K({ steer: ph < 1.0 ? d : ph < 1.6 ? -d : 0, throttle: 1, handbrake: ph > 0.1 && ph < 0.4 ? 1 : 0 }); }; }
+  if (name === 'gripLap') { sim = new Sim(id, null, { assist: as }); const R = 45; sim.v.reset(R, 0, Math.PI, 19); fn = () => { const v = sim.v, rad = Math.hypot(v.x, v.z), wantH = Math.atan2(v.z, -v.x), he = Math.atan2(Math.sin(wantH - v.h), Math.cos(wantH - v.h)); return IN({ steer: clamp(-(Math.atan(v.S.wheelbase / R) + he * 1.6 + (rad - R) * 0.12) / 0.3, -1, 1), throttle: v.speed < 21.5 ? 0.8 : 0.2 }); }; }
+  if (name === 'wallGrind' || name === 'wallLean') {
+    sim = new Sim(id, 'ring', { assist: as }); sim.place(20, 0, 20);
+    // hug the right-hand wall: steer into it; 'lean' adds handbrake stabs to hold some angle against the steel
+    fn = (t) => { const v = sim.v, near = sim.road.rw[Math.round(v.hintS / sim.road.ds)] - v.t; return K({ steer: near > 1.6 ? 0.6 : name === 'wallLean' ? ((t % 1.4) < 0.5 ? 1 : -0.3) : 0.25, throttle: v.speed < 24 ? 1 : 0.3, handbrake: name === 'wallLean' && (t % 1.4) > 0.1 && (t % 1.4) < 0.35 ? 1 : 0 }); };
+  }
+  if (name === 'honestCircle') { sim = new Sim(id, null, { assist: as }); const R = 45, env = flatEnv(R, 1, as), bot = new DriftBot({ skill: 'decent' }); sim.v.reset(R, 0, Math.PI, 21); fn = () => bot.input(sim.v, env, H); }
+  if (name === 'honestKeysCircle') { sim = new Sim(id, null, { assist: as }); const R = 45, env = flatEnv(R, 1, as), bot = new DriftBot({ skill: 'decent' }), dev = new Device('keys', INPUT); sim.v.reset(R, 0, Math.PI, 21); fn = () => dev.filter(bot.input(sim.v, env, H), sim.v, H); }
+  let driftT = 0, maxMult = 1; const pops = {};
+  sim.run(secs, (s, t) => fn(t), () => { if (sim.sc.drifting) driftT += H; if (sim.sc.mult > maxMult) maxMult = sim.sc.mult; for (const e of sim.sc.events) { const k = e.text.replace(/[+\d,. x]+/g, ' ').trim().split(' ').slice(0, 2).join(' '); pops[k] = (pops[k] || 0) + 1; } sim.sc.events.length = 0; });
+  const live = Math.round(sim.sc.chain); sim.sc.finish();
+  return { test: name, car: id, secs, score: sim.sc.score, perMin: Math.round(sim.sc.score / secs * 60), driftPct: Math.round(100 * driftT / secs), maxMult, links: sim.sc.stats.links, taps: sim.sc.stats.wallTaps, crashes: sim.sc.stats.hits, endKmh: Math.round(sim.v.speed * KMH), popups: Object.entries(pops).map(([k, n]) => k + '×' + n).join(', ').slice(0, 90) };
+}
+if (cmd === 'exploit') { const rows = []; for (const id of (only ? cars : ['brawler'])) for (const n of ['honestCircle', 'honestKeysCircle', 'donut', 'donutClutch', 'limiterSit', 'zigzag', 'gripLap', 'wallGrind', 'wallLean']) rows.push(exploit(n, id, 60, assist)); table(rows); }
+
+// garage ratings as the game computes them (cars.js measure() + ratings())
+if (cmd === 'ratings') {
+  const rows = [], t0 = performance.now();
+  for (const id of cars) { const S = specOf(id), R = CARS.ratings(S), M = R.measured || {}; rows.push({ car: id, hp: R.real.hp, kg: R.real.kg, '0-100': R.real.zeroTo100, spec: S.zeroTo100, '0-200': R.real.zeroTo200, top: R.real.topKmh, specTop: Math.round(S.topSpeed * KMH), brake: R.real.brake100m, g: R.real.skidpadG, hbPk: Math.round(M.hbPeak), hold: Math.round(M.hold) + '@' + Math.round(M.holdKmh), rec: r1(M.rec), snap: Math.round(M.snap), pwrPk: Math.round(M.powerPeak), rawSwing: Math.round(M.rawSwing), '|': '|', SPEED: R.stats.speed, ACCEL: R.stats.accel, CONTROL: R.stats.control, DRIFT: R.stats.drift, BRAKING: R.stats.braking }); }
+  table(rows); console.log('measured in', Math.round(performance.now() - t0), 'ms for', cars.length, 'cars');
+}
+
+// ------------------------------------------------------------------------------------------------ keyboard steering response
+// Hold the right-arrow key from t = 0 at a steady speed, light throttle. How quickly does the car answer and does the answer last?
+//   g@.25 / g@.5 = lateral g a quarter and half a second after the key goes down; gHold = mean lateral g from 1 to 2.5 s (key still held);
+//   turn = degrees the car's COURSE has turned after 2.5 s; wheel = front-wheel angle as % of full lock at its peak → at 2.5 s;
+//   slipF = front slip angle against its peak at 2.5 s (1 = the tires' best; far above = scrubbing); beta = body angle at 2.5 s; tap = course change from a 0.1 s tap.
+export function keyResponse(id, kmh, as = 0.65) {
+  const mk = () => { const sim = new Sim(id, null, { scoring: false, assist: as }); sim.v.reset(0, 0, 0, kmh / KMH); return sim; };
+  const ramp = (ks, key) => (INPUT ? INPUT.keyRamp(ks, key, H) : ks + clamp(key - ks, -(key === 0 ? 5.5 : 3.6) * H, (key === 0 ? 5.5 : 3.6) * H));
+  let sim = mk(), v = sim.v, ks = 0, o = { pk: 0 }, gs = 0, gn = 0; const c0 = 0;
+  sim.run(2.5, () => { ks = ramp(ks, 1); return IN({ steer: ks, digital: true, throttle: v.speed < kmh / KMH ? 0.5 : 0.15 }); }, () => {
+    const g = Math.abs(v.ayF) / 9.81, t = sim.t, w = Math.abs(v.steer) / v.S.steerLock * 100; if (w > o.pk) o.pk = w;
+    if (!o.g25 && t >= 0.25) o.g25 = g; if (!o.g5 && t >= 0.5) o.g5 = g; if (t > 1) { gs += g; gn++; } });
+  const vF = v.vlat - v.r * v.lf, slipF = Math.abs(Math.atan2(vF, Math.abs(v.u) + 0.01) + v.steer) / v.S.slipPeakA;
+  o.gHold = gs / gn; o.turn = Math.abs(Math.atan2(Math.sin(Math.atan2(v.vx, v.vz) - c0), Math.cos(Math.atan2(v.vx, v.vz) - c0))) / DEG; o.end = Math.abs(v.steer) / v.S.steerLock * 100; o.slipF = slipF; o.beta = Math.abs(v.beta) / DEG; o.kmh = v.speed * KMH;
+  sim = mk(); v = sim.v; ks = 0; sim.run(1.2, (s, t) => { ks = ramp(ks, t < 0.1 ? 1 : 0); return IN({ steer: ks, digital: true, throttle: 0.2 }); }); o.tap = Math.abs(Math.atan2(v.vx, v.vz)) / DEG;
+  return o;
+}
+if (cmd === 'keys') { const rows = []; for (const id of cars) for (const k of [40, 90, 150]) { const o = keyResponse(id, k, assist); rows.push({ car: id, kmh: k, 'g@.25': r2(o.g25), 'g@.5': r2(o.g5), gHold: r2(o.gHold), turn: Math.round(o.turn), wheel: Math.round(o.pk) + '% → ' + Math.round(o.end) + '%', slipF: r1(o.slipF), beta: Math.round(o.beta), endKmh: Math.round(o.kmh), tap: r1(o.tap) }); } console.log('assist', assist); table(rows); }
+
+// ------------------------------------------------------------------------------------------------ medal targets
+// node dev/driftrig.mjs targets [--map=...] : drives every map with three kinds of driver across a spread of cars and prints the
+// score distribution plus suggested bronze / silver / gold. Re-run after any track or scoring change and copy the numbers into
+// src/drift/maps.js `targets`. Loop maps are driven for one lap from the grid, so their numbers are per-lap.
+//   bronze = a first-evening keyboard player (NaiveKeys) on a typical run   → median of the naive runs
+//   silver = a decent run by someone who can hold a slide                     → upper quartile of naive + decent + expert runs
+//   gold   = the best the rig's drivers manage, and then some                 → 1.15 × the best run
+if (cmd === 'targets') {
+  const maps = FLAG('map', null) ? String(FLAG('map')).split(',') : MAP_ORDER, set = only ? cars : ['kite', 'roan', 'brawler', 'lama', 'sturm', 'tempesta'], rows = [];
+  const q = (a, p) => { const s = [...a].sort((x, y) => x - y); return s.length ? s[Math.min(s.length - 1, Math.floor(p * s.length))] : 0; }, round = (x) => Math.max(500, Math.round(x / 500) * 500);
+  for (const mp of maps) {
+    const by = { naive: [], decent: [], expert: [] }; let time = 0, n = 0, crashes = 0, fin = 0;
+    for (const id of set) for (const sk of ['naive', 'decent', 'expert']) for (const seed of sk === 'naive' ? [1, 2] : [1]) { const r = lapMap(mp, id, sk, { assist: SKILLS[sk].assist, seed }); by[sk].push(r.score); time += r.time; crashes += r.hits; fin += r.finished ? 1 : 0; n++; }
+    const all = [...by.naive, ...by.decent, ...by.expert], best = Math.max(...all);
+    let b = round(q(by.naive, 0.5)), s = round(q(all, 0.75)), g = round(best * 1.15); s = Math.max(s, round(b * 1.6)); g = Math.max(g, round(s * 1.6));
+    const road = roadOf(mp).road;
+    rows.push({ map: mp, km: r1((road.loop ? road.lapLength : road.sFinish - road.sStart) / 1000), loop: road.loop ? 'lap' : '', avgTime: Math.round(time / n), finished: fin + '/' + n, crashesPerRun: r1(crashes / n), naive: Math.round(q(by.naive, 0.25)) + '/' + Math.round(q(by.naive, 0.5)) + '/' + Math.round(q(by.naive, 0.9)), decent: Math.round(q(by.decent, 0.5)) + '/' + Math.max(...by.decent), expert: Math.round(q(by.expert, 0.5)) + '/' + Math.max(...by.expert), now: Object.values(MAPS[mp].targets).filter((x) => typeof x === 'number').join('/'), suggest: `{ bronze: ${b}, silver: ${s}, gold: ${g} }` });
+  }
+  table(rows);
+}
+
+// ------------------------------------------------------------------------------------------------ wall impacts
+// Aim the car at a barrier on a straight (ring, steel both sides) at an angle and a speed, hands and feet off. Does it stick, pinball, or glance?
+//   out: speed and angle to the wall 1.5 s later, separate hits, seconds in contact, lateral bounces (wall-to-wall), spun?
+export function wallTest(id, deg, kmh, input = {}) {
+  const sim = new Sim(id, 'ring', { scoring: false }), v = sim.v, road = sim.road, tr = sim.track;
+  let s0 = 0; for (let s = road.sStart + 10; s < road.sFinish - 120; s += 4) { let ok = true; for (let d = 0; d < 110; d += 6) if (Math.abs(tr.curvature(s + d)) > 1 / 900) { ok = false; break; } if (ok) { s0 = s; break; } }
+  const p = road.pose(s0 + 8, 0, {}); v.reset(p.x, p.z, p.h - deg * DEG, kmh / KMH); v.hintS = p.s;       // nose swung to the right by `deg`
+  let hits = 0, inHit = 0, contact = 0, maxI = 0, sides = 0, lastSide = 0, spun = false, first = null;
+  sim.run(3, () => IN(input), () => { if (v.lastImpact > 0.3) { contact += H; if (inHit <= 0) { hits++; const sd = Math.sign(v.t); if (lastSide && sd !== lastSide) sides++; lastSide = sd; if (first == null) first = sim.t; } inHit = 0.15; if (v.lastImpact > maxI) maxI = v.lastImpact; } else inHit -= H; if (Math.abs(v.beta) > 100 * DEG || v.u < -1) spun = true; if (first != null && sim.t > first + 1.5) return false; });
+  const rel = Math.atan2(Math.sin(v.h - tr.heading(v.hintS)), Math.cos(v.h - tr.heading(v.hintS))) / DEG;
+  return { car: id, angle: deg, kmh, after: Math.round(v.speed * KMH), kept: Math.round(100 * v.speed * KMH / kmh) + '%', headingToRoad: Math.round(rel), hits, contactS: r2(contact), maxImpact: r1(maxI), wallToWall: sides, spun: spun ? 'SPUN' : '' };
+}
+if (cmd === 'walls') { const rows = []; for (const id of (only ? cars : ['kite', 'skoll'])) for (const [a, k] of [[5, 80], [5, 160], [15, 80], [15, 140], [30, 60], [30, 110], [60, 60], [90, 50], [90, 100]]) rows.push(wallTest(id, a, k)); table(rows); }

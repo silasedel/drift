@@ -73,7 +73,7 @@ function signTexture(kind, aspect = 6) {
   const q = H / 6, cols = 5;
   for (let y = 0; y < 6; y++) for (let x = 0; x < cols; x++) { g.fillStyle = (x + y) % 2 ? '#0d0f11' : (kind === 'finish' ? '#e6e4dc' : '#b8261d'); g.fillRect(x * q, y * q, q + 1, q + 1); g.fillRect(W - (x + 1) * q, y * q, q + 1, q + 1); }
   g.fillStyle = '#e6e4dc'; g.font = `900 ${Math.round(H * 0.62)}px "Orbitron", "Arial Black", "Helvetica Neue", sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillText(kind === 'finish' ? 'FINISH' : 'START', W / 2, H * 0.54, W - cols * q * 2 - 40);
+  g.fillText(kind === 'finish' ? 'FINISH' : kind === 'lap' ? 'START  /  FINISH' : 'START', W / 2, H * 0.54, W - cols * q * 2 - 40);
   g.strokeStyle = '#e6e4dc'; g.lineWidth = 5; g.strokeRect(2.5, 2.5, W - 5, H - 5);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
   return t;
@@ -86,14 +86,21 @@ export class Road {
     const tr = this.track;
     this.n = tr.n; this.ds = tr.ds;
     this.rw = tr.ch.rw; this.bank = tr.ch.bank;
-    this.sStart = tr.s0 + (opts.startOffset ?? 14); this.sFinish = tr.s1 - (opts.finishOffset ?? 24);
+    // [td] closed circuits (track.loop): one start/finish line. The meshes cover exactly one lap from that line; the arrays
+    // (and so the physics) run on through the overlap copies at both ends; game code folds distances with wrapS().
+    this.loop = !!tr.loop; this.lapLength = tr.lapLength || 0;
+    this.sStart = tr.s0 + (opts.startOffset ?? (this.loop ? 40 : 14));                // where the car is placed
+    this.sLine = (Math.round((this.sStart + 3.2) / tr.ds)) * tr.ds;                    // the painted line, just ahead of its nose
+    this.sFinish = this.loop ? this.sLine + this.lapLength : tr.s1 - (opts.finishOffset ?? 24);
+    this.ia = this.loop ? Math.round(this.sLine / tr.ds) : 0; this.ib = this.loop ? this.ia + tr.lapN : tr.n - 1;   // sample range the meshes cover
     this.railOff = opts.railOffset ?? 1.0;
     this.shoulderGrip = GRIP[opts.shoulder || 'dirt'] ?? 0.7; this.shoulderKind = opts.shoulder || 'dirt';
     this.roadGrip = (GRIP[opts.surface || 'road'] ?? 1) * (1 - (opts.wet || 0) * 0.14);
     this.group = new THREE.Group();
-    this.uniforms = { uWet: { value: opts.wet || 0 }, uFinish: { value: this.sFinish }, uStart: { value: this.sStart }, uLine: { value: new THREE.Color(opts.lineColor ?? 0xe8e8e2) }, uLot: { value: opts.style === 'lot' ? 1 : 0 }, uCentre: { value: opts.centre === 'none' ? 0 : opts.centre === 'double' ? 2 : 1 },
+    this.uniforms = { uWet: { value: opts.wet || 0 }, uFinish: { value: this.loop ? this.sLine : this.sFinish }, uStart: { value: this.loop ? -1e9 : this.sLine }, uLine: { value: new THREE.Color(opts.lineColor ?? 0xe8e8e2) }, uLot: { value: opts.style === 'lot' ? 1 : 0 }, uCentre: { value: opts.centre === 'none' ? 0 : opts.centre === 'double' ? 2 : 1 },
       // [render] wet-road planar reflection, filled in by reflect.js (uPlanarOn 0 = plain environment reflections)
-      tPlanar: { value: null }, uPlanarMat: { value: new THREE.Matrix4() }, uPlanarOn: { value: 0 } };
+      tPlanar: { value: null }, uPlanarMat: { value: new THREE.Matrix4() }, uPlanarOn: { value: 0 },
+      uGloss: { value: 0 }, uLap: { value: this.loop ? Math.max(1, Math.round(this.lapLength / 12)) * 12 : 0 } };   // [rp] uLap > 0: closed circuit (the lap in the surface's own `rs` units, see kq in buildSurface): the finish band wraps across the mesh seam   // [rp] 0..1 polish of the dry surface (looks.js roadGloss): worn tarmac sheen toward a low sun, the ring's metal deck
     // [td] a cambered section pivots about its LOW edge (the ground under the road is flat, so the deck is lifted and the
     // high side stands on an embankment): lift = centre-line height above the track line
     this.lift = new Float32Array(this.n);
@@ -112,20 +119,23 @@ export class Road {
 
   buildSurface() {
     const tr = this.track, n = this.n, cols = [-1.04, -1, -0.5, 0, 0.5, 1, 1.04], C = cols.length;
-    const pos = new Float32Array(n * C * 3), uv = new Float32Array(n * C * 2), road = new Float32Array(n * C * 3), nrm = new Float32Array(n * C * 3), idx = [];
+    // [td] rows ia..ib (the whole path, or one lap from the start/finish line: the join sits under the chequered band, and
+    // the painted distance is scaled a hair so the centre-line dashes (12 m) meet themselves after a lap)
+    const ia = this.ia, ib = this.ib, M = ib - ia + 1, kq = this.loop ? Math.max(1, Math.round(this.lapLength / 12)) * 12 / this.lapLength : 1;
+    const pos = new Float32Array(M * C * 3), uv = new Float32Array(M * C * 2), road = new Float32Array(M * C * 3), nrm = new Float32Array(M * C * 3), idx = [];
     const p = {};
-    for (let i = 0; i < n; i++) {
-      const rw = Math.max(this.rw[i], 0.01), s = i * tr.ds;
+    for (let i = ia; i <= ib; i++) {
+      const r = i - ia, rw = Math.max(this.rw[i], 0.01), s = ia * tr.ds + r * tr.ds * kq;
       for (let c = 0; c < C; c++) {
         const skirt = c === 0 || c === C - 1, t = cols[c] * rw;
         this.pt(i, t, skirt ? -0.45 : 0.0, p);
-        const o = (i * C + c) * 3;
+        const o = (r * C + c) * 3;
         pos[o] = p.x; pos[o + 1] = p.y; pos[o + 2] = p.z;
         nrm[o] = Math.sin(this.bank[i]) * p.ox; nrm[o + 1] = Math.cos(this.bank[i]); nrm[o + 2] = Math.sin(this.bank[i]) * p.oz;
-        uv[(i * C + c) * 2] = t / 4; uv[(i * C + c) * 2 + 1] = s / 4;
+        uv[(r * C + c) * 2] = t / 4; uv[(r * C + c) * 2 + 1] = s / 4;
         road[o] = t; road[o + 1] = s; road[o + 2] = rw;
       }
-      if (i < n - 1 && this.rw[i] > 0.1 && this.rw[i + 1] > 0.1) for (let c = 0; c < C - 1; c++) { const a = i * C + c, b = a + 1, d = a + C, e = d + 1; idx.push(a, b, d, d, b, e); }
+      if (i < ib && this.rw[i] > 0.1 && this.rw[i + 1] > 0.1) for (let c = 0; c < C - 1; c++) { const a = r * C + c, b = a + 1, d = a + C, e = d + 1; idx.push(a, b, d, d, b, e); }
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
@@ -141,7 +151,7 @@ export class Road {
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aRoad; varying vec3 vRoad;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRoad = aRoad;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', /* glsl */`#include <common>
         varying vec3 vRoad; uniform float uWet, uFinish, uStart, uLot, uCentre; uniform vec3 uLine;
-        uniform sampler2D tPlanar; uniform mat4 uPlanarMat; uniform float uPlanarOn;
+        uniform sampler2D tPlanar; uniform mat4 uPlanarMat; uniform float uPlanarOn; uniform float uGloss; uniform float uLap;
         // [render] mirror of the scene in the wet surface: rippled by the asphalt normal map, blurred (mips) and stretched
         // toward the viewer by roughness, the way lights smear on damp tarmac
         vec3 roadPlanar(vec3 ibl, float rough, vec2 ripple, vec3 wp) {
@@ -184,20 +194,21 @@ export class Road {
           pc = mix(uLine, vec3(0.95, 0.72, 0.1), step(0.5, lineAA(ring - 14.0, 0.07)));
         }
         // start box and chequered finish
-        float fin = step(abs(rs - uFinish), 1.2) * step(abs(rt), rw - 0.4);
-        float chk = step(0.5, fract(rt / 1.2)) == step(0.5, fract((rs - uFinish) / 1.2 + 0.5)) ? 1.0 : 0.0;
+        float fs = rs - uFinish; if (uLap > 0.0) fs -= uLap * floor(fs / uLap + 0.5);   // [rp] on a loop the band covers both ends of the lap mesh, hiding the tarmac seam
+        float fin = step(abs(fs), 1.2) * step(abs(rt), rw - 0.4);
+        float chk = step(0.5, fract(rt / 1.2)) == step(0.5, fract(fs / 1.2 + 0.5)) ? 1.0 : 0.0;
         paint = max(paint, lineAA(rs - uStart, 0.12) * step(abs(rt), rw - 0.4));
         diffuseColor.rgb = mix(diffuseColor.rgb, pc * (0.62 + 0.3 * big), paint * (0.45 + 0.5 * wear));
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(chk) * 0.85 + 0.04, fin * 0.92);
         // standing water collects in the low patches; the rest of the surface is damp (darker, glossier)
         float pud = big * 0.75 + rnoise(vec2(rt, rs) * 0.035) * 0.6 + (rnoise(vec2(rt, rs) * 0.9) - 0.5) * 0.08;
         float pudLo = 0.93 - 0.24 * uWet; float wetM = step(0.01, uWet) * smoothstep(pudLo, pudLo + 0.1, pud + (fine - 0.5) * 0.05);
-        diffuseColor.rgb *= 1.0 - 0.6 * max(uWet * 0.8, wetM);`)
-        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(mix(roughnessFactor * mix(1.0, 0.82, paint), 0.16 + 0.22 * roughnessFactor, uWet * 0.9), 0.045, wetM);')
+        diffuseColor.rgb *= 1.0 - 0.8 * max(uWet * 0.88, wetM);`)   // [rp] wet tarmac is near black: under floodlights it must read as black with highlights, not chalk
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(mix(roughnessFactor * mix(1.0, 0.82, paint), 0.16 + 0.22 * roughnessFactor, uWet * 0.9), 0.045, wetM);\nroughnessFactor *= 1.0 - 0.62 * uGloss;')
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(mix(normal, nonPerturbedNormal, wetM * 0.85));')
         .replace('#include <lights_fragment_maps>', THREE.ShaderChunk.lights_fragment_maps.replace('radiance += iblRadiance;', 'iblRadiance = roadPlanar(iblRadiance, material.roughness, (normal - nonPerturbedNormal).xy, vAtW);\n\tradiance += iblRadiance;'));
     };
-    m.customProgramCacheKey = () => 'drift-road-v5';
+    m.customProgramCacheKey = () => 'drift-road-v7';
     const mesh = new THREE.Mesh(g, m); mesh.receiveShadow = true; mesh.frustumCulled = false;
     this.surfaceMesh = mesh; this.group.add(mesh);
   }
@@ -208,8 +219,9 @@ export class Road {
   findCorners() {
     const tr = this.track, n = this.n; this.corners = [];
     const curv = (i) => (tr.head[Math.min(n - 1, i + 2)] - tr.head[Math.max(0, i - 2)]) / (4 * tr.ds);
-    let i = Math.floor(tr.s0 / tr.ds);
-    const end = Math.floor(tr.s1 / tr.ds);
+    // open roads: only between the start and the finish (the bends of road beyond either end are scenery, not corners)
+    let i = Math.floor((this.loop ? tr.s0 : Math.max(tr.s0, this.sStart - 10)) / tr.ds);
+    const end = Math.floor((this.loop ? tr.s1 : Math.min(tr.s1, this.sFinish + 20)) / tr.ds);
     while (i < end) {
       if (Math.abs(curv(i)) > 1 / 150) {
         const sign = Math.sign(curv(i)); let j = i, best = i, bk = 0, turn = 0;
@@ -243,6 +255,10 @@ export class Road {
       if (on && c.angle > 0.6 && c.radius < 95) mark(outSd, Math.round(c.apex + (c.i1 - c.apex) * 0.45), c.i1 + Math.round(10 / ds), wOut);
       if (c.angle > 1.0 && c.radius < 60) for (let i = Math.max(0, a - Math.round(14 / ds)); i <= Math.min(n - 1, b + Math.round(8 / ds)); i++) this.hazard[outSd][i] = 1;
     }
+    if (this.loop) {                                                     // the copies before s0 and after s1 carry the same kerbs as the lap
+      const N = this.track.lapN, a = Math.round(this.track.s0 / ds), home = (i) => a + ((((i - a) % N) + N) % N);
+      for (const A of [this.kerbW[0], this.kerbW[1], this.hazard[0], this.hazard[1]]) { for (let i = 0; i < n; i++) { const k = home(i); if (A[i] > A[k]) A[k] = A[i]; } for (let i = 0; i < n; i++) A[i] = A[home(i)]; }
+    }
     for (let i = 0; i < n; i++) this.kerb[i] = (this.kerbW[0][i] > 0.05 ? 1 : 0) | (this.kerbW[1][i] > 0.05 ? 2 : 0);
   }
   // kerb cross-section: height above the plane of the road at d metres outside the paved edge, for a kerb w metres wide.
@@ -268,7 +284,7 @@ export class Road {
     };
     for (let sd = 0; sd < 2; sd++) {
       const side = sd ? 1 : -1, W = this.kerbW[sd];
-      for (let i = 2; i < n - 3; i++) {
+      for (let i = Math.max(2, this.ia); i < Math.min(n - 3, this.ib); i++) {
         if (W[i] <= 0.05 && W[i + 1] <= 0.05) continue;
         for (let j = 0; j < sub; j++) {
           const f0 = j / sub, f1 = (j + 1) / sub, w0 = W[i] + (W[i + 1] - W[i]) * f0, w1 = W[i] + (W[i + 1] - W[i]) * f1;
@@ -296,7 +312,7 @@ export class Road {
     const tr = this.track, n = this.n, pos = [], uv = [], idx = [], p = {};
     const out = this.railOff + (this.opts.barrier === 'guardrail' ? 0.75 : 1.0);
     let prev = -1, prevSide = 0;
-    for (let i = 1; i < n - 1; i++) {
+    for (let i = Math.max(1, this.ia); i <= Math.min(n - 2, this.ib); i++) {
       if (this.lift[i] < 0.015 || this.rw[i] < 0.5) { prev = -1; continue; }
       const side = this.bank[i] > 0 ? -1 : 1, rw = this.rw[i], a = pos.length / 3, s = i * tr.ds;
       const t1 = side * (rw + out), y1 = tr.py[i] + this.lift[i] - t1 * Math.tan(this.bank[i]), drop = y1 - (tr.py[i] - 0.7);
@@ -332,27 +348,36 @@ export class Road {
       lines[sd].push(p);
     }
     this.rails = lines.map((L) => { const a = new Float32Array(L.length * 2); L.forEach((p, i) => { a[i * 2] = p.x; a[i * 2 + 1] = p.z; }); return a; });
-    const i0 = Math.max(0, Math.floor((tr.s0 - 6) / tr.ds)), i1 = Math.min(n - 1, Math.ceil((tr.s1 + 30) / tr.ds));
+    // closures (open roads only): backRoom metres behind the start line and runOff metres past the finish line; the road and
+    // its barriers carry on beyond them, so what the player sees is a barricade across a road that keeps going
+    const loop = this.loop, O = this.opts;
+    const i0 = loop ? 0 : clamp(O.backRoom != null ? Math.round((this.sStart - O.backRoom) / tr.ds) : Math.floor((tr.s0 - 6) / tr.ds), 0, n - 1);
+    const i1 = loop ? n - 1 : clamp(O.runOff != null ? Math.round((this.sFinish + O.runOff) / tr.ds) : Math.ceil((tr.s1 + 30) / tr.ds), 0, n - 1);
     this.iMin = i0; this.iMax = i1;
     let profile, mat, postEvery = 0, paint = null;
     const HZ = (this.opts.hazardColors || [0xb3261e, 0xd9d6ce]).map((c) => new THREE.Color(c));
     if (kind === 'guardrail') {
       profile = [[0.02, 0.44], [0.07, 0.5], [0.0, 0.56], [0.07, 0.63], [0.0, 0.69], [0.07, 0.75], [0.02, 0.81], [0.1, 0.81], [0.1, 0.44], [0.02, 0.44]];
       mat = stdMat(T.rail, { color: T.rail ? 0xffffff : 0xb8bcc0, roughness: T.rail ? 1 : 0.42, metalness: 0.85, env: 1.2 }); postEvery = 2;
-      // turned-down terminals: the beam dives into the ground over the last 8 m at each end, beyond the closures
-      for (const L of lines) for (let k = 0; k < 5; k++) { const d = 0.86 * (1 - k / 4) ** 1.5; if (L[i0 - 6 + k] && i0 - 6 >= 0) L[i0 - 6 + k].y -= d; if (L[i1 + 6 - k] && i1 + 6 < n) L[i1 + 6 - k].y -= d; }
+      // turned-down terminals: the beam dives into the ground over the last 8 m at each end of the road
+      if (!loop) for (const L of lines) for (let k = 0; k < 5; k++) { const d = 0.86 * (1 - k / 4) ** 1.5; L[k].y -= d; L[n - 1 - k].y -= d; }
     } else if (kind === 'concrete') {
       profile = [[0, 0], [0.0, 0.08], [0.16, 0.3], [0.2, 0.86], [0.44, 0.86], [0.48, 0.3], [0.64, 0.08], [0.64, 0]];
       mat = stdMat(T.concrete, { color: T.concrete ? 0xdddddd : 0x9a9a96, roughness: T.concrete ? 1 : 0.85 });
       // precast sections 4 m long, a shade apart; red and white blocks on the outside of the hard corners
       paint = (sd, i, c) => { if (this.hazard[sd][i]) c.copy(HZ[i % 2]); else c.setScalar((i >> 1) % 2 ? 0.9 : 1.0); };
+    } else if (kind === 'tires') {
+      // tire wall: four courses of tires, strapped; painted red and white on the outside of the hard corners
+      profile = [[0.07, 0], [0, 0.06], [0, 0.17], [0.07, 0.23], [0, 0.29], [0, 0.4], [0.07, 0.46], [0, 0.52], [0, 0.63], [0.07, 0.69], [0, 0.75], [0, 0.86], [0.08, 0.93], [0.56, 0.93], [0.64, 0.86], [0.64, 0]];
+      mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92, metalness: 0 });
+      paint = (sd, i, c) => { if (this.hazard[sd][i]) c.copy(HZ[i % 2]); else c.setScalar(0.022 + 0.012 * ((i * 7) % 3)); };
     } else {
       profile = [[0, 0], [0, 1.15], [0.12, 1.25], [0.5, 1.25], [0.5, 0]];
       mat = stdMat(T.metal, { color: T.metal ? 0xbfc4cc : 0x565b64, roughness: T.metal ? 1 : 0.5, metalness: 0.8, env: 1.1 });
       paint = (sd, i, c) => { if (this.hazard[sd][i]) c.copy(HZ[i % 2]); else c.setScalar((i >> 1) % 2 ? 0.88 : 1.0); };
     }
     mat.side = THREE.DoubleSide; if (paint) mat.vertexColors = true;
-    const a0 = kind === 'guardrail' ? Math.max(0, i0 - 6) : 0, a1 = kind === 'guardrail' ? Math.min(n - 1, i1 + 6) : n - 1;
+    const a0 = loop ? this.ia : 0, a1 = loop ? this.ib : n - 1;
     for (let sd = 0; sd < 2; sd++) {
       // break the sweep into chunks so frustum culling works
       for (let a = a0; a < a1; a += 60) {
@@ -370,7 +395,7 @@ export class Road {
       const cnt = Math.floor(n / postEvery) * 2;
       const pm = new THREE.MeshStandardMaterial({ color: 0x8a8d90, roughness: 0.55, metalness: 0.8 });
       const im = new THREE.InstancedMesh(pg, pm, cnt); let k = 0; const M = new THREE.Matrix4(), q = new THREE.Quaternion(), s1 = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
-      for (let i = a0 + 2; i <= a1 - 2; i += postEvery) for (let sd = 0; sd < 2; sd++) {
+      for (let i = loop ? a0 : a0 + 2; loop ? i < a1 : i <= a1 - 2; i += postEvery) for (let sd = 0; sd < 2; sd++) {
         const p = lines[sd][i]; q.setFromAxisAngle(up, Math.atan2(p.ox, p.oz));      // local +Z points away from the road
         M.compose(v.set(p.x, p.y, p.z), q, s1); im.setMatrixAt(k++, M);
       }
@@ -378,14 +403,14 @@ export class Road {
       // reflectors
       const rg = new THREE.PlaneGeometry(0.1, 0.07), rm = new THREE.MeshBasicMaterial({ color: this.opts.reflector ?? 0xffb030, toneMapped: false, side: THREE.DoubleSide });
       const ri = new THREE.InstancedMesh(rg, rm, cnt); k = 0;
-      for (let i = a0 + 2; i <= a1 - 2; i += postEvery * 3) for (let sd = 0; sd < 2; sd++) {
+      for (let i = loop ? a0 : a0 + 2; loop ? i < a1 : i <= a1 - 2; i += postEvery * 3) for (let sd = 0; sd < 2; sd++) {
         const p = lines[sd][i]; q.setFromAxisAngle(up, tr.head[i]);
         M.compose(v.set(p.x - p.ox * 0.02, p.y + 0.62, p.z - p.oz * 0.02), q, s1); ri.setMatrixAt(k++, M);
       }
       ri.count = k; ri.frustumCulled = false; this.group.add(ri);
     }
     // closures at both ends so nobody drives off the map (collision here, the visible barricade in buildFurniture)
-    for (const [i, dir] of [[i0, 1], [i1, -1]]) {
+    if (!loop) for (const [i, dir] of [[i0, 1], [i1, -1]]) {
       const a = lines[0][i], b = lines[1][i], h = tr.head[i];
       this.caps.push({ ax: a.x, az: a.z, bx: b.x, bz: b.z, nx: Math.sin(h) * dir, nz: Math.cos(h) * dir, i, y: tr.py[i] + this.lift[i] });
     }
@@ -424,12 +449,21 @@ export class Road {
       const bp = at(0, Hc - bh / 2 - 0.08, -0.36); board.position.set(bp[0], bp[1], bp[2]); board.rotation.y = h + Math.PI; board.castShadow = true; board.name = 'sign_' + kind; this.group.add(board);
       const bb = at(0, Hc - bh / 2 - 0.08, -0.33); B.box(bb[0], bb[1], bb[2], bwid / 2 + 0.06, bh / 2 + 0.06, 0.02, h, cDark);
       for (const t of [-bwid / 2 + 0.4, bwid / 2 - 0.4]) { const q = at(t, Hc - 0.04, -0.33); B.box(q[0], q[1], q[2], 0.03, 0.06, 0.03, h, cFrame); }
-      if (kind === 'start') for (let k = -2; k <= 2; k++) {                                // start lamps
+      if (kind !== 'finish') for (let k = -2; k <= 2; k++) {                                // start lamps
         const q = at(k * 0.62, Hc + 0.4, -0.37); B.box(q[0], q[1], q[2], 0.24, 0.3, 0.07, h, cDark);
         for (const up of [0.13, -0.13]) { const l = at(k * 0.62, Hc + 0.4 + up, -0.45); B.box(l[0], l[1], l[2], 0.09, 0.09, 0.012, h, [0.32, 0.03, 0.02]); }
       }
     };
-    gantry(this.sStart + 10, 'start'); gantry(this.sFinish, 'finish');
+    if (this.loop) gantry(this.sLine, 'lap'); else { gantry(this.sLine + 8, 'start'); gantry(this.sFinish, 'finish'); }
+    // --- start grid: a box round the car on pole, staggered slots behind it (paint a few millimetres proud of the tarmac)
+    {
+      const line = (s, t, hx, hz) => { const i = Math.round(s / ds); this.pt(i, t, 0.005, p); B.box(p.x, p.y, p.z, hx, 0.004, hz, tr.head[i], [0.74, 0.73, 0.7], -Math.atan(tr.grade(s)), -this.bank[i]); };
+      const i = Math.round(this.sStart / ds), lane = Math.min(1.9, this.rw[i] * 0.4);
+      for (let k = 0; k < 6; k++) {
+        const s = this.sStart + 2.5 - k * 8, t = k === 0 ? 0 : (k % 2 ? 1 : -1) * lane; if (s - 5 < this.iMin * ds + 3) break;
+        line(s, t, 1.25, 0.06); line(s - 1.0, t - 1.25, 0.06, 1.0); line(s - 1.0, t + 1.25, 0.06, 1.0);
+      }
+    }
     // --- barricades across the road at both closures: a row of red and white blocks with a striped board on top
     for (const c of this.caps) {
       const w = Math.hypot(c.bx - c.ax, c.bz - c.az), cnt = Math.max(2, Math.round(w / 2.0)), yaw = Math.atan2(c.bx - c.ax, c.bz - c.az) + Math.PI / 2;
@@ -441,7 +475,7 @@ export class Road {
     }
     // --- drain covers on the low edge every ~46 m (iron grate in a concrete frame, flush with the tarmac)
     let seed = 1234567 + this.n; const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
-    const s0 = tr.s0 - 10, s1 = tr.s1 + 20;
+    const s0 = this.loop ? this.sLine + 2 : this.iMin * ds, s1 = this.loop ? this.sLine + this.lapLength - 4 : this.iMax * ds;
     for (let s = s0 + 20; s < s1; s += 40 + rnd() * 14) {
       const i = Math.round(s / ds); if (this.rw[i] < 3) continue;
       const k = this.curvAt(i), side = Math.abs(this.bank[i]) > 0.01 ? Math.sign(this.bank[i]) : Math.abs(k) > 1 / 300 ? (k > 0 ? -1 : 1) : (rnd() < 0.5 ? -1 : 1);
@@ -465,7 +499,7 @@ export class Road {
     }
     if (idx.length) {
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
-      const pm = new THREE.MeshBasicMaterial({ color: 0x050505, transparent: true, opacity: this.opts.patchOpacity ?? 0.2, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide });
+      const pm = new THREE.MeshBasicMaterial({ color: 0x050505, transparent: true, opacity: this.opts.patchOpacity ?? 0.11, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide });
       const pmesh = new THREE.Mesh(g, pm); pmesh.frustumCulled = false; pmesh.renderOrder = 1; pmesh.name = 'road_patches'; this.group.add(pmesh);
     }
   }
@@ -517,6 +551,11 @@ export class Road {
     }
     for (const c of this.caps) cb(c.ax, c.az, c.bx, c.bz, c.nx, c.nz);
   }
+  // [td] closed circuits: fold a distance back into the lap once it is 8 m past the line (hysteresis, so it cannot flutter).
+  // Returns s unchanged on an open road. Positions do not move when s wraps: the arrays overlap exactly.
+  wrapS(s) { if (!this.loop) return s; const L = this.lapLength; return s >= this.sLine + L + 8 ? s - L : s < this.sLine - 8 ? s + L : s; }
+  // metres driven since the start/finish line: 0..lapLength on a circuit, distance from the start line on an open road
+  lapS(s) { const d = s - this.sLine; if (!this.loop) return d; const L = this.lapLength; return ((d % L) + L) % L; }
   startPose(out = {}) { const tr = this.track, s = this.sStart; out.x = tr.x(s); out.z = tr.z(s); out.h = tr.heading(s); out.s = s; return out; }
   pose(s, t = 0, out = {}) { const tr = this.track, h = tr.heading(s); out.x = tr.x(s) - Math.cos(h) * t; out.z = tr.z(s) + Math.sin(h) * t; out.h = h; out.s = s; return out; }
   dispose() { this.group.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); if (this.group.parent) this.group.parent.remove(this.group); }

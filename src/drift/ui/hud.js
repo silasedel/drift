@@ -6,6 +6,7 @@
 import './style.css';
 import { h, clamp, num, ICON } from './pedals.js';
 import { Coach } from './coach.js';
+import { store } from './store.js';
 
 export const fmtTime = (t) => {
   if (t === null || t === undefined || !isFinite(t)) return '-:--.--';
@@ -54,6 +55,13 @@ function angleFace() {
 
 const GRADES = { '': 0, GOOD: 1, GREAT: 2, INSANE: 3 };
 const POP_LIFE = { bank: 1.7, link: 1.3, clip: 1.4, wall: 1.3, speed: 1.3, fail: 1.7, info: 1.6 };
+// always-visible control legend for the first runs (settings.hudHints: 'auto' = first runs | 'on' | 'off'); rows light up as you use them
+const LEGEND = {
+  keys: [['gas', 'W|↑', 'GAS'], ['brake', 'S|↓', 'BRAKE'], ['steer', 'A|D', 'STEER'], ['hb', 'SPACE', 'HANDBRAKE'], ['', 'SHIFT', 'CLUTCH KICK'], ['', 'R', 'RESET'], ['', 'C', 'CAMERA']],
+  gamepad: [['gas', 'RT', 'GAS'], ['brake', 'LT', 'BRAKE'], ['steer', 'L-STICK', 'STEER'], ['hb', 'A', 'HANDBRAKE'], ['', 'LB', 'CLUTCH KICK'], ['', 'BACK', 'RESET'], ['', 'Y', 'CAMERA']],
+};
+const LEGEND_RUNS = 6;
+const DEV_URL = typeof location !== 'undefined' && /[?&]dev\b/.test(location.search) && !/[?&]coach\b/.test(location.search);
 const MULT_HEAT = (m) => (m >= 7 ? 3 : m >= 4 ? 2 : m >= 2 ? 1 : 0);
 const C_ARROW = '<svg class="c-turn" viewBox="0 0 32 32"><path d="M9 29V16a8 8 0 0 1 8-8h8M20 2l6 6-6 6"/></svg><svg class="c-hair" viewBox="0 0 32 32"><path d="M8 29V13a7.5 7.5 0 0 1 15 0v10M17 18l6 7 6-7"/></svg>';
 const MAX_POPS = 3;
@@ -77,6 +85,7 @@ export class DriftHUD {
         <div class="dh-next"><span class="dh-nk"></span><b class="dh-nv"></b></div>
         <div class="dh-nbar"><i></i></div>
         <div class="dh-best"><span>BEST</span><b></b></div>
+        <div class="dh-lapsc off"><span>THIS LAP</span><b></b></div>
       </div>
       <div class="dh-drift idle g0">
         <svg class="dh-gauge" viewBox="0 0 320 70" aria-hidden="true">${angleFace()}<path class="g-fill" d="${arc(G_CX, G_CY, G_R, -G_HALF, G_HALF)}"/><g class="g-mark"><path d="M160 12l-8-12h16z"/><path class="g-line" d="M160 11v13"/></g></svg>
@@ -85,6 +94,7 @@ export class DriftHUD {
         <div class="dh-chain off"><div class="dh-crow"><b class="dh-cv">0</b><span class="dh-mult">×1</span></div><div class="dh-ctime"><i></i></div></div>
       </div>
       <div class="dh-pops"></div>
+      <div class="dh-keys off"></div>
       <div class="dh-corner off">${C_ARROW}<div><b></b><span></span></div></div>
       <div class="dh-map off"><svg viewBox="0 0 100 100" aria-hidden="true"><path class="m-track"/><path class="m-done" pathLength="1"/><circle class="m-fin" r="3.2"/></svg><i class="m-car"></i></div>
       <div class="dh-warn off"><span></span></div>
@@ -118,6 +128,7 @@ export class DriftHUD {
       thr: q('.dh-bar.thr i'), brk: q('.dh-bar.brk i'), hbk: q('.dh-bar.hbk i'), hbkBar: q('.dh-bar.hbk'), dot: q('.dh-steer .dot'),
       tach: q('.dh-tach'), face: q('.t-face'), sweep: q('.t-sweep'), needle: q('.t-needle'), leds: q('.dh-leds'), gear: q('.dh-gear'),
       spd: q('.dh-speed b'), unit: q('.dh-speed span'),
+      keys: q('.dh-keys'), rs: q('.dh-rs'), re: q('.dh-re'), lapsc: q('.dh-lapsc'), lapscV: q('.dh-lapsc b'),
       map: q('.dh-map'), mtrack: q('.m-track'), mdone: q('.m-done'), mfin: q('.m-fin'), mcar: q('.m-car'), corner: q('.dh-corner'), cornerT: q('.dh-corner b'), cornerD: q('.dh-corner span'),
     };
     this.game = null; this.popQ = []; this.compact = false;
@@ -140,6 +151,7 @@ export class DriftHUD {
     this.c = {}; this.vScore = 0; this.vChain = 0; this.warnText = null;
     for (const p of this.popList) p.el.remove();
     this.popList.length = 0; if (this.popQ) this.popQ.length = 0;
+    this.runs = DEV_URL ? 99 : store.bump('runs');
     if (this.coach) this.coach.reset();
     const n = this.n;
     n.count.classList.add('off'); n.banner.classList.add('off'); n.toast.classList.add('off'); n.warn.classList.add('off');
@@ -269,6 +281,35 @@ export class DriftHUD {
       if (p !== c.p) { c.p = p; n.rfill.style.transform = `scaleX(${p / 100})`; n.rmark.style.transform = `translate3d(${p}%,0,0)`; }
       const pi = Math.round(p);
       if (pi !== c.pi) { c.pi = pi; n.rp.textContent = pi + '%'; }
+    }
+
+    // ---- laps (loop maps): d.lap (1-based), d.laps (total, 0 = open-ended), d.lapScore (points this lap)
+    const lap = d.lap | 0, laps = d.laps | 0, lapKey = lap + '/' + laps;
+    if (lapKey !== c.lapKey) {
+      const was = c.lap || 0; c.lapKey = lapKey; c.lap = lap;
+      n.tl.classList.toggle('laps', lap > 0);
+      n.rs.textContent = lap > 0 ? 'LAP ' + lap + (laps ? ' / ' + laps : '') : 'START';
+      n.re.textContent = lap > 0 ? '' : 'FINISH';
+      if (was > 0 && lap > was) this.popup(laps && lap === laps ? 'FINAL LAP' : 'LAP ' + lap + (laps ? ' / ' + laps : ''), 'link');
+    }
+    const lsc = lap > 0 && d.lapScore !== undefined && d.lapScore !== null ? Math.round(d.lapScore) : -1;
+    if (lsc !== c.lsc) { c.lsc = lsc; n.lapsc.classList.toggle('off', lsc < 0); if (lsc >= 0) n.lapscV.textContent = num(lsc); }
+
+    // ---- control legend
+    const g = this.game, mode = g && g.input && g.input.mode, pref = (g && g.settings && g.settings.hudHints) || 'auto';
+    const lkey = LEGEND[mode] && !touch && (pref === 'on' || (pref === 'auto' && this.runs <= LEGEND_RUNS)) ? mode : '';
+    if (lkey !== c.lkey) {
+      c.lkey = lkey; c.lg = c.lb = c.ls = c.lh = undefined;
+      n.keys.classList.toggle('off', !lkey);
+      if (lkey) n.keys.innerHTML = LEGEND[lkey].map(([id, k, l]) => `<div data-k="${id}"><span>${k.split('|').map((x) => `<kbd>${x}</kbd>`).join('')}</span><b>${l}</b></div>`).join('');
+      this.lgRows = lkey ? { gas: n.keys.querySelector('[data-k="gas"]'), brake: n.keys.querySelector('[data-k="brake"]'), steer: n.keys.querySelector('[data-k="steer"]'), hb: n.keys.querySelector('[data-k="hb"]') } : null;
+    }
+    if (lkey && this.lgRows) {
+      const R = this.lgRows, lg = thr > 3, lb = brk > 3, ls = Math.abs(st) > 6, lh = hbk > 25;
+      if (lg !== c.lg) { c.lg = lg; R.gas.classList.toggle('on', lg); }
+      if (lb !== c.lb) { c.lb = lb; R.brake.classList.toggle('on', lb); }
+      if (ls !== c.ls) { c.ls = ls; R.steer.classList.toggle('on', ls); }
+      if (lh !== c.lh) { c.lh = lh; R.hb.classList.toggle('on', lh); }
     }
 
     // ---- warnings (explicit setWarning wins, then WRONG WAY, then OFF ROAD)

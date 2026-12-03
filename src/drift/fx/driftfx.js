@@ -13,7 +13,7 @@
 //   tires    a tire-temperature model that thickens and warms the rubber smoke as the rears heat up
 // Everything is read from the game's state once per frame; nothing here runs inside the physics loop.
 import * as THREE from 'three';
-import { FxStage } from './stage.js';
+import { FxStage, setFxContext } from './stage.js';
 import { TireSmoke } from './smoke.js';
 import { SkidMarks } from './skid.js';
 import { Bits, CHIP, SPARK, DROP } from './bits.js';
@@ -25,10 +25,10 @@ const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 
 // what a wheel raises from each surface kind (road.surface().kind)
 const SURF = {
-  grass:    { tint: C(0.58, 0.50, 0.38), op: 0.85, life: 0.75, size: 0.9, roll: 0.25, chip: C(0.20, 0.17, 0.10), chipSize: 0.016, chips: 9, rut: C(0.62, 0.56, 0.46), rutOp: 0.5 },
-  dirt:     { tint: C(0.60, 0.48, 0.34), op: 1.0, life: 0.9, size: 1.0, roll: 0.35, chip: C(0.24, 0.18, 0.12), chipSize: 0.018, chips: 12, rut: C(0.6, 0.52, 0.42), rutOp: 0.55 },
-  sand:     { tint: C(0.86, 0.66, 0.46), op: 1.0, life: 1.35, size: 1.1, roll: 0.4, chip: C(0.55, 0.40, 0.26), chipSize: 0.010, chips: 6, rut: C(0.70, 0.62, 0.54), rutOp: 0.6 },
-  snow:     { tint: C(1.30, 1.33, 1.40), op: 0.9, life: 0.42, size: 0.85, roll: 0.5, chip: C(1.0, 1.02, 1.08), chipSize: 0.022, chips: 14, rut: C(0.66, 0.72, 0.84), rutOp: 0.7 },
+  grass:    { tint: C(0.64, 0.48, 0.30), op: 1.2, life: 0.75, size: 0.9, roll: 0.25, chip: C(0.20, 0.17, 0.10), chipSize: 0.016, chips: 9, rut: C(0.62, 0.56, 0.46), rutOp: 0.5 },
+  dirt:     { tint: C(0.66, 0.47, 0.28), op: 1.3, life: 0.9, size: 1.0, roll: 0.35, chip: C(0.24, 0.18, 0.12), chipSize: 0.018, chips: 12, rut: C(0.6, 0.52, 0.42), rutOp: 0.55 },
+  sand:     { tint: C(1.0, 0.72, 0.44), op: 1.0, life: 1.35, size: 1.1, roll: 0.4, chip: C(0.55, 0.40, 0.26), chipSize: 0.010, chips: 6, rut: C(0.70, 0.62, 0.54), rutOp: 0.6 },
+  snow:     { tint: C(1.36, 1.38, 1.42), op: 1.0, life: 0.42, size: 0.85, roll: 0.5, chip: C(1.0, 1.02, 1.08), chipSize: 0.022, chips: 14, rut: C(0.66, 0.72, 0.84), rutOp: 0.7 },
   concrete: null, metal: null, road: null, kerb: null,
 };
 // per map: air preset, pool behaviour for the plumes, wet road
@@ -37,8 +37,10 @@ const MAPFX = {
   valley:  { air: 'motes', plume: { buoyancy: 0.5, lifeMin: 3.5, lifeMax: 7.5 }, edge: 'grass' },
   heights: { air: 'snow', plume: { buoyancy: -0.25, lifeMin: 3.0, lifeMax: 6.0 }, edge: 'snow', cold: 1 },
   redrock: { air: 'sand', plume: { buoyancy: 0.3, lifeMin: 5.0, lifeMax: 11.0 }, edge: 'sand' },
-  ring:    { air: 'glitter', plume: { buoyancy: 0.6, lifeMin: 3, lifeMax: 6 } },
+  ring:    { air: null, plume: { buoyancy: 0.6, lifeMin: 3, lifeMax: 6 } },             // vacuum: nothing hangs in it
 };
+// per renderer tier: stage resolution (of the frame), smoke fill budget (full-res screens), share of the air particles
+const TIERS = { low: { scale: 0.25, budget: 3, air: 0 }, medium: { scale: 0.333, budget: 4.5, air: 0.5 }, high: { scale: 0.4, budget: 5, air: 1 }, ultra: { scale: 0.5, budget: 9, air: 1 } };
 // what a barrier gives back when the body scrapes it
 const BARRIER = {
   guardrail: { sparks: 1.0, color: C(1.0, 0.72, 0.34), dust: 0.0, flecks: 0.5 },
@@ -51,18 +53,19 @@ export class DriftFX {
     this.game = game;
     const r = game.renderer, low = game.smoke ? game.smoke.quality === 'low' : !!game.isTouch;
     this.low = low; this.mapId = null; this.time = 0;
-    this.stage = r && r.photoreal && r.pipe ? new FxStage({ scale: low ? 0.375 : 0.5 }).attach(r.pipe) : null;
+    if (r && r.gl && r.gl.getContext) setFxContext(r.gl.getContext());     // dynamic buffers are streamed by us, not rewritten mid-pass by three
+    this.stage = r && r.photoreal && r.pipe ? new FxStage({ scale: 0.4 }).attach(r.pipe) : null;
     const scene = game.scene, st = this.stage;
     // the second pool: dust / sand / snow / spray
     this.plume = new TireSmoke(scene, { max: low ? 1400 : 2200, quality: low ? 'low' : 'high', renderer: r && r.gl });
-    Object.assign(this.plume.params, { rate: low ? 60 : 110, sizeStart: 0.42, sizeEndMin: 2.2, sizeEndMax: 4.6, opacity: 0.4, inherit: 0.4, spread: 1.3, wakeSize: 1.5, groundShadow: 0.5, erosion: 0.66, veil: 0.25 });
+    Object.assign(this.plume.params, { rate: low ? 60 : 110, sizeStart: 0.42, sizeEndMin: 2.2, sizeEndMax: 4.6, opacity: 0.5, inherit: 0.4, spread: 1.3, wakeSize: 1.5, groundShadow: 0.5, erosion: 0.66, veil: 0.12 });
     this.plume.mesh.renderOrder = 19; this.plume.stepDt = 1 / 60;
     this.bits = new Bits(scene, { max: low ? 350 : 800 });
     this.air = new Weather(scene, { max: low ? 2200 : 5200 });
     this.ruts = new SkidMarks(scene, { max: low ? 1200 : 3000, opacity: 0.6 });
     this.ruts.mesh.renderOrder = -7;
     if (st) {
-      for (const o of [game.smoke, game.exhaust, this.plume, this.bits, this.air]) o && o.setStage && o.setStage(st);
+      for (const o of [game.smoke, game.exhaust, this.plume, this.bits]) o && o.setStage && o.setStage(st);     // the air stays in the main scene
     }
     this.temp = 0;                                            // rear tire temperature 0 (cold) .. 1 (cooking)
     this._wall = [0, 0, 0, 0]; this._acc = new Float32Array(16); this._cone = 0; this.lamps = [];
@@ -79,13 +82,16 @@ export class DriftFX {
     const wind = this.wind = new THREE.Vector3(1.2, 0, 0.6);
     const groundY = (x, z) => road.surface(x, z, g.veh.hintS, _S).y;
     this.plume.clear(); this.bits.clear(); this.ruts.clear();
-    this.plume.setEnvironment({ sunDir: env.sunDir, sunColor, ambient, wind, groundY, night: night ? 1 : 0 });
+    const ground = new THREE.Color(env.hemiGround ?? 0x443322).multiplyScalar((env.ambient ?? 1) * 0.9);
+    this.plume.setEnvironment({ sunDir: env.sunDir, sunColor, ambient, ground, wind, groundY, night: night ? 1 : 0 });
+    g.smoke && g.smoke.setEnvironment({ ground });               // undersides take the map's ground bounce, like every lit surface
     Object.assign(this.plume.params, M.plume || {});
     this.bits.setEnvironment({ sunColor, ambient, groundY });
     // the map's lamps light the smoke, the plumes and the rain (the lot's floodlights)
     const lamps = this.lamps = (L.lamps || []).filter((l) => l && l.isPointLight).map((l) => ({ position: l.getWorldPosition(new THREE.Vector3()), color: l.color, intensity: l.intensity, distance: l.distance }));
     for (const p of [g.smoke, this.plume]) p && p.setSceneLamps && p.setSceneLamps(lamps);
-    this.air.setMap(g.settings && g.settings.quality === 'low' ? null : M.air, { density: this.low ? 0.45 : 1, lamps, sunColor, ambient, wind });
+    this.air.setMap(M.air, { density: 1, lamps, sunColor, ambient, wind });
+    this._tier = null; this._tierApply();
     // ruts take the color of the shoulder
     const sk = SURF[road.shoulderKind];
     if (sk) { this.ruts.uniforms.uRubber.value.copy(sk.rut); this.ruts.uniforms.uOpacity.value = sk.rutOp; }
@@ -96,13 +102,39 @@ export class DriftFX {
     this.temp = 0;
   }
 
+  // Fill is what smoke costs: stage resolution and the overdraw budget follow the renderer's quality tier.
+  // budget = full-resolution screens' worth of smoke fragments per frame; scale² of it is what the stage really shades.
+  _tierApply() {
+    const r = this.game.renderer, tier = (r && r.qualityName) || 'high';
+    if (tier === this._tier) return; this._tier = tier;
+    const T = TIERS[tier] || TIERS.high, g = this.game;
+    if (this.stage) this.stage.scale = T.scale;
+    if (g.smoke) g.smoke.params.fillBudget = this.low ? Math.min(T.budget, 3) : T.budget;
+    this.plume.params.fillBudget = T.budget * 0.5;
+    if (this.mapId && this.M) this.air.setDensity((this.low ? 0.45 : 1) * T.air);
+  }
+
   update(dt, t) {
     const g = this.game, v = g.veh, L = g.level, road = L && L.road, smoke = g.smoke, ex = g.exhaust, M = this.M || {};
+    this._tierApply();
     if (!road || !v || !this.mapId) return;
     this.time += dt;
     const live = dt > 0 && (g.state === 'play' || g.state === 'countdown' || g.state === 'results');
+    // car glass tints the smoke seen through it (the panes are re-collected when the model changes)
+    if (this.stage && g.model && g.model.root && this._glassFor !== g.model.root) {
+      this._glassFor = g.model.root; const panes = []; let op = 0.58;
+      g.model.root.traverse((o) => { if (o.isMesh && o.userData.role === 'glass') { panes.push(o); if (o.material && o.material.opacity < 1) op = o.material.opacity; } });
+      this.stage.setGlass(panes, 1 - op);
+    }
+    // afterfire character follows the car in use
+    if (ex && ex.setEngine && this._engFor !== v.S) { this._engFor = v.S; ex.setEngine(v.S); }
     if (g.model && g.model.root && dt > 0 && g._wx) {
       const sh = Math.sin(v.h), ch = Math.cos(v.h), speed = v.speed, wR = v.S.wheelR, m = v.S.mass;
+      // the car as an obstacle and a mover of air for both pools (wake, flow around the body, no smoke through the cabin)
+      const dims = g.model.dims || {}, B = this._body || (this._body = {});
+      B.x = v.x; B.y = v.y ?? v.groundY ?? 0; B.z = v.z; B.h = v.h; B.vx = v.vx; B.vz = v.vz;
+      B.length = v.S.length || dims.length || 4.5; B.width = v.S.width || dims.width || 1.8; B.height = dims.height || 1.35; B.clearance = 0.2; B.c0 = ((v.lf || 0) - (v.lr || 0)) / 2;
+      smoke && smoke.setBody && smoke.setBody(B); this.plume.setBody(B);
       let rearHeat = 0;
       for (let i = 0; i < 4; i++) {
         const px = g._wx[i], pz = g._wz[i], py = g._wy ? g._wy[i] : v.y;
@@ -111,6 +143,16 @@ export class DriftFX {
         const slipAmt = clamp((sv - 1.2) / 8, 0, 1) * Math.min(1, load);
         const spin = i >= 2 ? (v.wRear * wR - v.u) : 0;
         if (i >= 2 && tar) rearHeat += clamp((sv - 2.4) / 9, 0, 1) * Math.min(1, load) * 0.5;
+        // a spinning rear drags its smoke round with it: part of it leaves over the top of the tire, out of the arch
+        if (i >= 2 && tar && smoke && live && spin > 3.5) {
+          const a2 = clamp((sv - 2.4) / 9, 0, 1) * Math.min(1, load) * clamp((spin - 3.5) / 10, 0, 1) * 0.4;
+          if (a2 > 0.03) {
+            const side = i === 2 ? -1 : 1;                      // wheel order FL FR RL RR, right = (-cos h, sin h)
+            _v.set(px - sh * 0.28 + side * -ch * 0.10, py + wR * 1.75, pz - ch * 0.28 + side * sh * 0.10);
+            _v2.set(v.vx * 0.55 - sh * 1.5 + side * -ch * 1.6, 0.9, v.vz * 0.55 - ch * 1.5 + side * sh * 1.6);
+            smoke.emit(_v, _v2, a2, { dt, size: 0.8 });
+          }
+        }
         const S = SURF[kind];
         if (S && speed > 1.5 && live) {
           // ---- off the tar: dust / sand / snow, clods, a rut
@@ -173,20 +215,23 @@ export class DriftFX {
     // afterfire lights the smoke around the tail
     if (smoke && ex && ex.flash !== undefined) {
       const f = ex.flash, on = f > 0.02;
-      for (const p of [smoke, this.plume]) p.setLight(4, on ? ex.flashPos : null, on ? _c.setRGB(1.0, 0.5, 0.16).multiplyScalar(f * 2.6) : null, on ? 5 : 0);
+      for (const p of [smoke, this.plume]) p.setLight(4, on ? ex.flashPos : null, on ? _c.setRGB(1.0, 0.5, 0.16).multiplyScalar(f * (this.night ? 0.45 : 0.3)) : null, on ? 3.2 : 0);
     }
     this.bits.update(dt);
     this.air.update(dt, this.time);
+    g.skids && g.skids.flush && g.skids.flush(); this.ruts.flush();
     this.plume.update(dt, g.camera);
     this.stats.plume = this.plume.live; this.stats.bits = this.bits.live;
   }
 
-  // body against the barrier: sparks along the scrape, a burst on the hit, dust and paint off concrete
+  // body against the barrier: sparks along the scrape, a burst on the hit, dust and paint off concrete.
+  // The physics resolves a hit inside one frame (the corner is already bouncing away when we look), so a hit is read
+  // from the approach speed collapsing next to the rail, and a scrape from a corner that stays within a hand of it.
   _barrier(dt, v, road, sh, ch) {
-    const B = this.barrier, wall = this._wall, bits = this.bits, speed = v.speed;
-    if (!B || speed < 1.5 || !road.segments) { wall[0] = wall[1] = wall[2] = wall[3] = 0; return; }
+    const B = this.barrier, bits = this.bits, speed = v.speed;
+    if (!B || speed < 1.5 || !road.segments) { this._pvn = 0; this._scr = 0; return; }
     v.corners(_c8);
-    let hit = -1, hd = 0.09, hnx = 0, hnz = 0;
+    let hit = -1, hd = 1.0, hnx = 0, hnz = 0;
     road.segments(Math.round(v.hintS / road.ds), (ax, az, bx, bz, nx, nz) => {
       const ex = bx - ax, ez = bz - az, l2 = ex * ex + ez * ez;
       for (let k = 0; k < 4; k++) {
@@ -196,22 +241,25 @@ export class DriftFX {
         hit = k; hd = d; hnx = nx; hnz = nz;
       }
     });
-    for (let k = 0; k < 4; k++) if (k !== hit) wall[k] = Math.max(0, wall[k] - dt * 4);
-    if (hit < 0) return;
-    const vn = -(v.vx * hnx + v.vz * hnz), vt = Math.abs(v.vx * -hnz + v.vz * hnx);
-    const fresh = wall[hit] < 0.5; wall[hit] = 1;
+    if (hit < 0) { this._pvn = 0; this._scr = 0; return; }
+    const vn = -(v.vx * hnx + v.vz * hnz), vt = Math.abs(v.vx * -hnz + v.vz * hnx), pvn = this._pvn || 0;
+    this._pvn = vn;
+    const impact = hd < 0.4 && pvn > 0.45 && vn < pvn * 0.5 ? pvn : 0;
+    const scrape = hd < 0.1 && vt > 2.5 ? 1 : 0;
+    this._wall[hit] = impact || scrape ? 1 : 0;
+    if (!impact && !scrape) return;
     const y = (v.y || 0) + 0.38;
-    _v.set(_c8[hit * 2], y, _c8[hit * 2 + 1]);
+    _v.set(_c8[hit * 2] - hnx * Math.max(0, hd), y, _c8[hit * 2 + 1] - hnz * Math.max(0, hd));
     // sparks trail back along the wall and a little out of it
-    const add = B.sparks * (vt * 5.5 * dt + (fresh ? Math.max(0, vn) * 10 + 4 : 0)) * (this.low ? 0.5 : 1);
-    let n = (this._sp = (this._sp || 0) + add) | 0; this._sp -= n; if (n > 40) n = 40;
-    if (n > 0) { _v2.set(v.vx * 0.55 + hnx * 1.5, 0.6, v.vz * 0.55 + hnz * 1.5); bits.spawn(SPARK, _v, _v2, { n, spread: 2.2 + vt * 0.12, up: 0.9, color: B.color, size: 0.011, life: 0.5, jitter: 0.25 }); }
-    if (B.dust > 0 && vt + vn * 3 > 2) {
+    const add = B.sparks * (scrape * vt * 14 * dt + (impact ? impact * 20 + 12 : 0)) * (this.low ? 0.5 : 1);
+    let n = (this._sp = (this._sp || 0) + add) | 0; this._sp -= n; if (n > 48) n = 48;
+    if (n > 0) { _v2.set(v.vx * 0.6 + hnx * 1.6, 0.7, v.vz * 0.6 + hnz * 1.6); bits.spawn(SPARK, _v, _v2, { n, spread: 2.4 + vt * 0.14, up: 1.0, color: B.color, size: 0.011, life: 0.7, jitter: 0.25 }); }
+    if (B.dust > 0 && (impact || vt > 4)) {
       _v2.set(v.vx * 0.3 + hnx * 1.2, 0.8, v.vz * 0.3 + hnz * 1.2);
-      this.plume.emit(_v, _v2, clamp((vt * 0.05 + Math.max(0, vn) * 0.25) * B.dust, 0, 1), { dt, tint: B.dustTint, opacity: 0.8, life: 0.5, size: 0.7 });
+      this.plume.emit(_v, _v2, clamp((scrape * vt * 0.05 + impact * 0.3) * B.dust, 0, 1), { dt: impact ? 0.06 : dt, tint: B.dustTint, opacity: 0.8, life: 0.5, size: 0.7 });
     }
-    // paint: a few flecks in the car's own color, more on the first touch
-    const fl = B.flecks * (fresh ? 6 + vn * 3 : vt * 0.5 * dt * 8);
+    // paint: a few flecks in the car's own color, most on the hit itself
+    const fl = B.flecks * (impact ? 6 + impact * 3 : scrape * vt * 0.5 * dt * 8);
     let nf = (this._fl = (this._fl || 0) + fl) | 0; this._fl -= nf; if (nf > 16) nf = 16;
     if (nf > 0) {
       const paint = this.game.save && this.game.save.paint; if (paint != null) this._paint.set(paint);

@@ -18,7 +18,7 @@ for n in order:
     e['credit'] = d.get('credit', ''); props.append(e); credits.setdefault(e['credit'], []).append(n)
 names = {p['name'] for p in props}
 for f in glob.glob(dst + '/*.glb'):   # prune props this pipeline published earlier and has since dropped
-    if os.path.basename(f)[:-4] not in names: os.remove(f); print('pruned', os.path.basename(f))
+    if os.path.basename(f)[:-4] not in names: print('not mine / stale (kept):', os.path.basename(f))
 for p in props:
     if p['name'] + '_lod' in names: p['lod'] = p['name'] + '_lod'
 man = {'units': 'metres, Y up, origin on the ground at the footprint centre, front = +Z', 'props': props,

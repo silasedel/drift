@@ -11,9 +11,30 @@ with a solid background, say "same image, transparent background".
 
 ## Status
 
-**Received and installed (25 files):** logo, icon, title, all five loading screens, all five skies, wheel, gas pedal,
-brake pedal, handbrake, button plate, gold medal, banners 1–6. Nothing in that set needs redoing except the one
-sky noted below. Everything under "Round 1" further down is done; only **Round 2** is open.
+**Received and installed (33 files):** everything from Round 1 and Round 2. Only **Round 3** below is open.
+
+---
+
+## Round 3 · for the new race circuit (optional)
+
+Round 2 is all received and installed (silver and bronze medals, the higher-sun valley sky, five horizon backdrops).
+The only new thing that would use art is the sixth map, SKYREACH CIRCUIT, a closed-loop race track. Until these
+exist it borrows the valley's sky and backdrop and shows a plain loading card.
+
+`load_circuit.jpg` (16:9)
+```
+Photorealistic wide shot from low on the track of a permanent motor racing circuit on a clear late afternoon, looking into a long sweeping corner: dark tarmac covered in curved black tire marks, red-and-white curbs on the inside and outside of the corner, a strip of mown green grass, then a wall of stacked tires and tall catch fencing; a grandstand and a pit building with garages in the background, advertising hoardings with made-up sponsor names along the fence, forested hills beyond, thin tire smoke hanging over the corner, warm low sun with long shadows. No cars, no people, no real brand logos. 16:9, 2560x1440.
+```
+
+`sky_circuit.jpg` (2:1 panorama, same rules as the other skies)
+```
+Create a wide 2:1 equirectangular 360-degree sky panorama, photorealistic, a clear late-afternoon sky over a race track: deep blue overhead fading to pale warm haze at the horizon, a few bright white cumulus clouds with soft grey bases. The sun is a small bright disc exactly at the horizontal centre of the image, about 35 degrees above the horizon. The horizon is a perfectly level line across the exact vertical middle of the image; below it only soft pale haze. No ground, no buildings, no trees, no text. Seamless left-right wrap.
+```
+
+`backdrop_circuit.png` (transparent, very wide 3:1, same rules as the other backdrops)
+```
+A very wide 3:1 panoramic strip, photorealistic, of gentle forested green hills on a clear late afternoon, with a few distant grandstands, floodlight towers and a white control tower poking above a tree line at the foot of the hills. Straight-on view, perfectly level, evenly spread from the left edge to the right edge with nothing dominant, so the strip can repeat side by side. The sky above the hills is fully TRANSPARENT. The scenery fills the lower half and touches the bottom edge all the way across. No text, no logos. PNG with transparent background.
+```
 
 ---
 

@@ -241,7 +241,7 @@ if S.get('face'):   # give the advert / screen panel its own 'Face' material wit
         for f in sel:
             f.material_index = fi
             for l in f.loops:
-                u = (l.vert.co[ua] - u0) / (u1 - u0); l[uvl].uv = ((1 - u) if flip else u, (l.vert.co[2] - z0) / (z1 - z0))
+                u = (l.vert.co[ua] - u0) / (u1 - u0); l[uvl].uv = ((1 - u) if flip else u, 1.0 - (l.vert.co[2] - z0) / (z1 - z0))   # v flipped: the glTF exporter flips it back, so three.js textures with the default flipY (CanvasTexture, TextureLoader) read upright
         face_info = {'material': 'Face', 'size': [round(u1 - u0, 3), round(z1 - z0, 3)], 'faces': len(sel)}
     else: print('note face: nothing matched')
     bm.to_mesh(me); bm.free()

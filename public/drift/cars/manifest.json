@@ -9,192 +9,191 @@
  ],
  "cars": [
   {
-   "id": "kite",
-   "name": "Kaido Kite TR",
-   "class": "sedan",
-   "blurb": "Light turbo four with a short wheelbase and modest power: the forgiving one. Easy to initiate, easy to catch.",
-   "source": "Southline library: Models/Cars/Sedans/Sedan 9 - Korean Sport Sedan/Sedan 9.blend",
-   "credit": "User's Southline model library, 'Sedan 9 - Korean Sport Sedan'; author and license not recorded (Southline Models/catalog.csv: source unknown, license unknown; CREDITS.md has no per-model entry)",
-   "resembles": "2022 Hyundai Elantra N (compact 2.0 turbo sport sedan; front-drive in reality, set up here as a rear-drive drift build)",
-   "tris": 256998,
-   "bytes": 12140676,
+   "id": "roan",
+   "name": "Dixon Roan '65",
+   "class": "classic",
+   "blurb": "Light 1960s pony coupe with a small-block V8 on skinny tires. Modest grip, friendly breakaway: slides at any speed.",
+   "source": "Southline library: Models/Cars/Coupes/Coupe 5 - 1965 American Pony Coupe/FINAL_MODEL_65.fbx",
+   "credit": "User's Southline model library, 'Coupe 5 - 1965 American Pony Coupe': user-provided download, licensed by the user (confirmed Nov 17 in Models/catalog.csv); original author not named",
+   "resembles": "1965 Ford Mustang hardtop (289 HiPo small-block V8)",
+   "tris": 91478,
+   "bytes": 9271872,
    "dims": {
-    "length": 4.68,
-    "width": 1.797,
-    "height": 1.404,
-    "wheelbase": 2.709,
-    "trackF": 1.556,
-    "trackR": 1.541,
-    "wheelRadius": 0.327,
-    "wheelWidth": 0.273,
-    "wheelRadiusF": 0.327,
+    "length": 4.61,
+    "width": 1.732,
+    "height": 1.467,
+    "wheelbase": 2.757,
+    "trackF": 1.423,
+    "trackR": 1.451,
+    "wheelRadius": 0.328,
+    "wheelWidth": 0.262,
+    "wheelRadiusF": 0.328,
     "wheelRadiusR": 0.328,
-    "wheelWidthF": 0.27,
-    "wheelWidthR": 0.275,
-    "front": -2.266,
-    "rear": 2.414,
-    "widthMirrors": 2.129,
-    "groundClearance": 0.161,
-    "noseClearance": 0.141,
-    "tailClearance": 0.172
+    "wheelWidthF": 0.262,
+    "wheelWidthR": 0.262,
+    "front": -2.225,
+    "rear": 2.385,
+    "widthMirrors": 1.764,
+    "groundClearance": 0.205,
+    "noseClearance": 0.276,
+    "tailClearance": 0.236
    },
    "wheels": [
     [
-     -0.778,
-     0.324,
-     -1.355
+     -0.711,
+     0.327,
+     -1.379
     ],
     [
-     0.778,
-     0.324,
-     -1.355
+     0.711,
+     0.327,
+     -1.379
     ],
     [
-     -0.771,
-     0.328,
-     1.355
+     -0.725,
+     0.327,
+     1.379
     ],
     [
-     0.771,
-     0.328,
-     1.355
+     0.725,
+     0.327,
+     1.379
     ]
    ],
    "exhausts": [
     [
-     -0.605,
-     0.301,
-     2.28
+     -0.47,
+     0.275,
+     2.32
     ],
     [
-     0.605,
-     0.301,
-     2.28
+     0.47,
+     0.275,
+     2.32
     ]
    ],
    "headlights": [
     [
-     -0.717,
-     0.6,
-     -1.937
+     -0.714,
+     0.635,
+     -1.97
     ],
     [
-     0.717,
-     0.6,
-     -1.937
+     0.714,
+     0.635,
+     -1.97
     ]
    ],
    "taillights": [
     [
-     -0.625,
-     0.811,
-     2.169
+     -0.644,
+     0.656,
+     2.347
     ],
     [
-     0.625,
-     0.811,
-     2.169
+     0.644,
+     0.656,
+     2.347
     ]
    ],
    "lampGlow": {
     "head": [
      [
-      -0.717,
-      0.6,
-      -2.097
+      -0.714,
+      0.635,
+      -1.999
      ],
      [
-      0.717,
-      0.6,
-      -2.097
+      0.714,
+      0.635,
+      -1.999
      ]
     ],
     "tail": [
      [
-      -0.625,
-      0.811,
-      2.242
+      -0.644,
+      0.656,
+      2.366
      ],
      [
-      0.625,
-      0.811,
-      2.242
+      0.644,
+      0.656,
+      2.366
      ]
     ],
-    "headColor": "#eef4ff",
+    "headColor": "#ffe9c4",
     "size": 0.42
    },
    "spec": {
     "drivetrain": "RWD",
-    "powerKW": 206,
-    "torqueNm": 392,
-    "massKg": 1480,
-    "redline": 6800,
-    "idle": 850,
-    "cylinders": 4,
-    "turbo": true,
-    "engine": "i4",
+    "powerKW": 202,
+    "torqueNm": 423,
+    "massKg": 1300,
+    "redline": 6500,
+    "idle": 800,
+    "cylinders": 8,
+    "turbo": false,
+    "engine": "v8",
     "layout": "front",
-    "weightFront": 0.57,
-    "gears": 6,
-    "topKmh": 250,
-    "zeroTo100": 5.4,
-    "tireF": "245/35R19",
-    "tireR": "245/35R19"
+    "weightFront": 0.55,
+    "gears": 4,
+    "topKmh": 200,
+    "zeroTo100": 7.0,
+    "tireF": "205/70R14",
+    "tireR": "205/70R14"
    },
    "paints": [
-    "#5d96d8",
-    "#6c7278",
-    "#0a0b0d",
-    "#eceeec",
-    "#b01219",
-    "#1b3c88"
+    "#a3161c",
+    "#e9e6da",
+    "#16346e",
+    "#22402f",
+    "#e6d27a",
+    "#08090a"
    ],
    "paintInfo": [
     {
-     "name": "Circuit Blue",
-     "hex": "#5d96d8",
+     "name": "Barn Door Red",
+     "hex": "#a3161c",
      "finish": "solid"
     },
     {
-     "name": "Cyber Gray",
-     "hex": "#6c7278",
-     "finish": "metallic"
-    },
-    {
-     "name": "Phantom Black",
-     "hex": "#0a0b0d",
-     "finish": "pearl"
-    },
-    {
-     "name": "Ceramic White",
-     "hex": "#eceeec",
+     "name": "Diner Cream",
+     "hex": "#e9e6da",
      "finish": "solid"
     },
     {
-     "name": "Fiery Red",
-     "hex": "#b01219",
-     "finish": "pearl"
+     "name": "Blue Ribbon",
+     "hex": "#16346e",
+     "finish": "metallic"
     },
     {
-     "name": "Deep Sea Blue",
-     "hex": "#1b3c88",
+     "name": "Pine Hollow Green",
+     "hex": "#22402f",
      "finish": "metallic"
+    },
+    {
+     "name": "Butter Yellow",
+     "hex": "#e6d27a",
+     "finish": "solid"
+    },
+    {
+     "name": "Lacquer Black",
+     "hex": "#08090a",
+     "finish": "solid"
     }
    ],
    "driver": {
     "hip": [
-     -0.38,
-     0.496,
-     0.095
+     -0.388,
+     0.581,
+     0.259
     ],
     "wheel": [
-     -0.361,
-     0.837,
-     -0.394
+     -0.376,
+     0.852,
+     -0.14
     ]
-   },
-   "lampAtlas": false
+   }
   },
   {
    "id": "sledge",
@@ -340,32 +339,32 @@
    ],
    "paintInfo": [
     {
-     "name": "Cranberry Red",
+     "name": "Cherry Cola",
      "hex": "#8a1620",
      "finish": "solid"
     },
     {
-     "name": "Fathom Blue",
+     "name": "Quarter Mile Blue",
      "hex": "#17305c",
      "finish": "metallic"
     },
     {
-     "name": "Tuxedo Black",
+     "name": "Asphalt Black",
      "hex": "#08090a",
      "finish": "solid"
     },
     {
-     "name": "Forest Green",
+     "name": "Backroad Green",
      "hex": "#1f3d2b",
      "finish": "metallic"
     },
     {
-     "name": "Daytona Yellow",
+     "name": "High Noon Yellow",
      "hex": "#e9b616",
      "finish": "solid"
     },
     {
-     "name": "Cortez Silver",
+     "name": "Burnout Silver",
      "hex": "#a9adb0",
      "finish": "metallic"
     }
@@ -397,6 +396,399 @@
      -0.368,
      0.904,
      -0.22
+    ]
+   }
+  },
+  {
+   "id": "kite",
+   "name": "Kaido Kite TR",
+   "class": "sedan",
+   "blurb": "Light turbo four with a short wheelbase and modest power: the forgiving one. Easy to initiate, easy to catch.",
+   "source": "Southline library: Models/Cars/Sedans/Sedan 9 - Korean Sport Sedan/Sedan 9.blend",
+   "credit": "User's Southline model library, 'Sedan 9 - Korean Sport Sedan'; author and license not recorded (Southline Models/catalog.csv: source unknown, license unknown; CREDITS.md has no per-model entry)",
+   "resembles": "2022 Hyundai Elantra N (compact 2.0 turbo sport sedan; front-drive in reality, set up here as a rear-drive drift build)",
+   "tris": 256998,
+   "bytes": 12140676,
+   "dims": {
+    "length": 4.68,
+    "width": 1.797,
+    "height": 1.404,
+    "wheelbase": 2.709,
+    "trackF": 1.556,
+    "trackR": 1.541,
+    "wheelRadius": 0.327,
+    "wheelWidth": 0.273,
+    "wheelRadiusF": 0.327,
+    "wheelRadiusR": 0.328,
+    "wheelWidthF": 0.27,
+    "wheelWidthR": 0.275,
+    "front": -2.266,
+    "rear": 2.414,
+    "widthMirrors": 2.129,
+    "groundClearance": 0.161,
+    "noseClearance": 0.141,
+    "tailClearance": 0.172
+   },
+   "wheels": [
+    [
+     -0.778,
+     0.324,
+     -1.355
+    ],
+    [
+     0.778,
+     0.324,
+     -1.355
+    ],
+    [
+     -0.771,
+     0.328,
+     1.355
+    ],
+    [
+     0.771,
+     0.328,
+     1.355
+    ]
+   ],
+   "exhausts": [
+    [
+     -0.605,
+     0.301,
+     2.28
+    ],
+    [
+     0.605,
+     0.301,
+     2.28
+    ]
+   ],
+   "headlights": [
+    [
+     -0.717,
+     0.6,
+     -1.937
+    ],
+    [
+     0.717,
+     0.6,
+     -1.937
+    ]
+   ],
+   "taillights": [
+    [
+     -0.625,
+     0.811,
+     2.169
+    ],
+    [
+     0.625,
+     0.811,
+     2.169
+    ]
+   ],
+   "lampGlow": {
+    "head": [
+     [
+      -0.717,
+      0.6,
+      -2.097
+     ],
+     [
+      0.717,
+      0.6,
+      -2.097
+     ]
+    ],
+    "tail": [
+     [
+      -0.625,
+      0.811,
+      2.242
+     ],
+     [
+      0.625,
+      0.811,
+      2.242
+     ]
+    ],
+    "headColor": "#eef4ff",
+    "size": 0.42
+   },
+   "spec": {
+    "drivetrain": "RWD",
+    "powerKW": 206,
+    "torqueNm": 392,
+    "massKg": 1480,
+    "redline": 6800,
+    "idle": 850,
+    "cylinders": 4,
+    "turbo": true,
+    "engine": "i4",
+    "layout": "front",
+    "weightFront": 0.57,
+    "gears": 6,
+    "topKmh": 250,
+    "zeroTo100": 5.4,
+    "tireF": "245/35R19",
+    "tireR": "245/35R19"
+   },
+   "paints": [
+    "#5d96d8",
+    "#6c7278",
+    "#0a0b0d",
+    "#eceeec",
+    "#b01219",
+    "#1b3c88"
+   ],
+   "paintInfo": [
+    {
+     "name": "Tidewater Blue",
+     "hex": "#5d96d8",
+     "finish": "solid"
+    },
+    {
+     "name": "Pit Lane Gray",
+     "hex": "#6c7278",
+     "finish": "metallic"
+    },
+    {
+     "name": "Night Shift Black",
+     "hex": "#0a0b0d",
+     "finish": "pearl"
+    },
+    {
+     "name": "Paper Crane White",
+     "hex": "#eceeec",
+     "finish": "solid"
+    },
+    {
+     "name": "Redline Pearl",
+     "hex": "#b01219",
+     "finish": "pearl"
+    },
+    {
+     "name": "Night Harbor Blue",
+     "hex": "#1b3c88",
+     "finish": "metallic"
+    }
+   ],
+   "driver": {
+    "hip": [
+     -0.38,
+     0.496,
+     0.095
+    ],
+    "wheel": [
+     -0.361,
+     0.837,
+     -0.394
+    ]
+   },
+   "lampAtlas": false
+  },
+  {
+   "id": "lama",
+   "name": "Corsa Lama '86",
+   "class": "super",
+   "blurb": "1980s flat-twelve wedge with side strakes and a wide tail. Smooth power and a long wheelbase make big, stable arcs.",
+   "source": "Southline library: Models/Cars/Supercars/Super Car 6 - Classic Wedge Mid-Engine Sports Coupe/Super Car 6.blend",
+   "credit": "User's Southline model library, 'Super Car 6 - Classic Wedge Mid-Engine Sports Coupe'; author and license not recorded (Southline Models/catalog.csv: source unknown, license unknown; CREDITS.md has no per-model entry)",
+   "resembles": "1986 Ferrari Testarossa (mid-engined 4.9 flat-twelve)",
+   "tris": 261246,
+   "bytes": 11439704,
+   "dims": {
+    "length": 4.49,
+    "width": 1.983,
+    "height": 1.154,
+    "wheelbase": 2.567,
+    "trackF": 1.543,
+    "trackR": 1.675,
+    "wheelRadius": 0.326,
+    "wheelWidth": 0.266,
+    "wheelRadiusF": 0.318,
+    "wheelRadiusR": 0.334,
+    "wheelWidthF": 0.248,
+    "wheelWidthR": 0.283,
+    "front": -2.382,
+    "rear": 2.108,
+    "widthMirrors": 1.983,
+    "groundClearance": 0.145,
+    "noseClearance": 0.161,
+    "tailClearance": 0.135
+   },
+   "wheels": [
+    [
+     -0.772,
+     0.315,
+     -1.284
+    ],
+    [
+     0.772,
+     0.315,
+     -1.284
+    ],
+    [
+     -0.838,
+     0.335,
+     1.284
+    ],
+    [
+     0.838,
+     0.335,
+     1.284
+    ]
+   ],
+   "exhausts": [
+    [
+     -0.5,
+     0.31,
+     2.05
+    ],
+    [
+     -0.44,
+     0.31,
+     2.05
+    ],
+    [
+     0.44,
+     0.31,
+     2.05
+    ],
+    [
+     0.5,
+     0.31,
+     2.05
+    ]
+   ],
+   "headlights": [
+    [
+     -0.557,
+     0.416,
+     -2.216
+    ],
+    [
+     0.557,
+     0.416,
+     -2.216
+    ]
+   ],
+   "taillights": [
+    [
+     -0.705,
+     0.617,
+     1.97
+    ],
+    [
+     0.705,
+     0.617,
+     1.97
+    ]
+   ],
+   "lampGlow": {
+    "head": [
+     [
+      -0.557,
+      0.416,
+      -2.336
+     ],
+     [
+      0.557,
+      0.416,
+      -2.336
+     ]
+    ],
+    "tail": [
+     [
+      -0.705,
+      0.617,
+      1.996
+     ],
+     [
+      0.705,
+      0.617,
+      1.996
+     ]
+    ],
+    "headColor": "#fff0d2",
+    "size": 0.42
+   },
+   "spec": {
+    "drivetrain": "RWD",
+    "powerKW": 287,
+    "torqueNm": 490,
+    "massKg": 1506,
+    "redline": 6800,
+    "idle": 900,
+    "cylinders": 12,
+    "turbo": false,
+    "engine": "v12",
+    "layout": "mid",
+    "weightFront": 0.41,
+    "gears": 5,
+    "topKmh": 290,
+    "zeroTo100": 5.3,
+    "tireF": "225/50R16",
+    "tireR": "255/50R16"
+   },
+   "paints": [
+    "#c4161c",
+    "#eeeeea",
+    "#0a0a0b",
+    "#f2c010",
+    "#a8acb0",
+    "#1d4f8f"
+   ],
+   "paintInfo": [
+    {
+     "name": "Sunset Strip Red",
+     "hex": "#c4161c",
+     "finish": "solid"
+    },
+    {
+     "name": "Boardwalk White",
+     "hex": "#eeeeea",
+     "finish": "solid"
+    },
+    {
+     "name": "Cassette Black",
+     "hex": "#0a0a0b",
+     "finish": "solid"
+    },
+    {
+     "name": "Neon Lemon",
+     "hex": "#f2c010",
+     "finish": "solid"
+    },
+    {
+     "name": "Mirrorball Silver",
+     "hex": "#a8acb0",
+     "finish": "metallic"
+    },
+    {
+     "name": "Synth Blue",
+     "hex": "#1d4f8f",
+     "finish": "metallic"
+    }
+   ],
+   "materials": [
+    [
+     "^coloured:",
+     {
+      "color": "#1b1b1d"
+     }
+    ]
+   ],
+   "driver": {
+    "hip": [
+     -0.38,
+     0.317,
+     -0.23
+    ],
+    "wheel": [
+     -0.359,
+     0.678,
+     -0.509
     ]
    }
   },
@@ -554,32 +946,32 @@
    ],
    "paintInfo": [
     {
-     "name": "Ember Blue",
+     "name": "Stormfront Blue",
      "hex": "#22344f",
      "finish": "metallic"
     },
     {
-     "name": "Race Red",
+     "name": "Stoplight Red",
      "hex": "#b8141a",
      "finish": "solid"
     },
     {
-     "name": "Grab Blue",
+     "name": "Loud Blue",
      "hex": "#1b76d0",
      "finish": "solid"
     },
     {
-     "name": "Shadow Black",
+     "name": "Blackout",
      "hex": "#0a0b0d",
      "finish": "metallic"
     },
     {
-     "name": "Pearl White",
+     "name": "Whiteout Pearl",
      "hex": "#eceeed",
      "finish": "pearl"
     },
     {
-     "name": "Eruption Green",
+     "name": "Deep Woods Green",
      "hex": "#1e4a30",
      "finish": "metallic"
     }
@@ -594,193 +986,6 @@
      -0.377,
      0.859,
      -0.148
-    ]
-   }
-  },
-  {
-   "id": "sturm",
-   "name": "Kessler Sturm RS",
-   "class": "sports",
-   "blurb": "Rear-engined flat-six that revs to 9000. Enormous traction and a pendulum tail: precise or punishing.",
-   "source": "Southline library: Models/Cars/Supercars/Super Car 4 - Rear-Engine Track Coupe/Super Car 4.blend",
-   "credit": "User's Southline model library, 'Super Car 4 - Rear-Engine Track Coupe'; author and license not recorded (Southline Models/catalog.csv: source unknown, license unknown; CREDITS.md has no per-model entry)",
-   "resembles": "2023 Porsche 911 GT3 RS (992, rear-engined 4.0 flat-six track coupe)",
-   "tris": 252830,
-   "bytes": 9875144,
-   "dims": {
-    "length": 4.57,
-    "width": 1.9,
-    "height": 1.363,
-    "wheelbase": 2.453,
-    "trackF": 1.609,
-    "trackR": 1.575,
-    "wheelRadius": 0.361,
-    "wheelWidth": 0.332,
-    "wheelRadiusF": 0.352,
-    "wheelRadiusR": 0.371,
-    "wheelWidthF": 0.295,
-    "wheelWidthR": 0.368,
-    "front": -2.269,
-    "rear": 2.3,
-    "widthMirrors": 2.027,
-    "groundClearance": 0.105,
-    "noseClearance": 0.116,
-    "tailClearance": 0.143
-   },
-   "wheels": [
-    [
-     -0.804,
-     0.35,
-     -1.226
-    ],
-    [
-     0.804,
-     0.35,
-     -1.226
-    ],
-    [
-     -0.787,
-     0.369,
-     1.227
-    ],
-    [
-     0.787,
-     0.369,
-     1.226
-    ]
-   ],
-   "exhausts": [
-    [
-     -0.062,
-     0.318,
-     2.18
-    ],
-    [
-     0.062,
-     0.318,
-     2.18
-    ]
-   ],
-   "headlights": [
-    [
-     -0.688,
-     0.637,
-     -1.73
-    ],
-    [
-     0.688,
-     0.637,
-     -1.73
-    ]
-   ],
-   "taillights": [
-    [
-     -0.549,
-     0.764,
-     2.003
-    ],
-    [
-     0.549,
-     0.764,
-     2.003
-    ]
-   ],
-   "lampGlow": {
-    "head": [
-     [
-      -0.688,
-      0.637,
-      -1.881
-     ],
-     [
-      0.688,
-      0.637,
-      -1.881
-     ]
-    ],
-    "tail": [
-     [
-      -0.549,
-      0.764,
-      2.137
-     ],
-     [
-      0.549,
-      0.764,
-      2.137
-     ]
-    ],
-    "headColor": "#eef4ff",
-    "size": 0.42
-   },
-   "spec": {
-    "drivetrain": "RWD",
-    "powerKW": 386,
-    "torqueNm": 465,
-    "massKg": 1450,
-    "redline": 9000,
-    "idle": 900,
-    "cylinders": 6,
-    "turbo": false,
-    "engine": "flat6",
-    "layout": "rear",
-    "weightFront": 0.39,
-    "gears": 7,
-    "topKmh": 296,
-    "zeroTo100": 3.2,
-    "tireF": "275/35R20",
-    "tireR": "335/30R21"
-   },
-   "paints": [
-    "#c2141b",
-    "#a4a8ac",
-    "#1c6cc0",
-    "#2c8a3c",
-    "#f0c20c",
-    "#e8e8e3"
-   ],
-   "paintInfo": [
-    {
-     "name": "Signal Red",
-     "hex": "#c2141b",
-     "finish": "solid"
-    },
-    {
-     "name": "Arctic Silver",
-     "hex": "#a4a8ac",
-     "finish": "metallic"
-    },
-    {
-     "name": "Shark Blue",
-     "hex": "#1c6cc0",
-     "finish": "solid"
-    },
-    {
-     "name": "Mamba Green",
-     "hex": "#2c8a3c",
-     "finish": "solid"
-    },
-    {
-     "name": "Racing Yellow",
-     "hex": "#f0c20c",
-     "finish": "solid"
-    },
-    {
-     "name": "Chalk White",
-     "hex": "#e8e8e3",
-     "finish": "solid"
-    }
-   ],
-   "driver": {
-    "hip": [
-     -0.4,
-     0.351,
-     -0.09
-    ],
-    "wheel": [
-     -0.375,
-     0.815,
-     -0.316
     ]
    }
   },
@@ -933,32 +1138,32 @@
    ],
    "paintInfo": [
     {
-     "name": "Corsa Red",
+     "name": "Pit Wall Red",
      "hex": "#c4161c",
      "finish": "solid"
     },
     {
-     "name": "Sunflower Yellow",
+     "name": "Sodium Yellow",
      "hex": "#f2bf10",
      "finish": "solid"
     },
     {
-     "name": "Pearl White",
+     "name": "Wide Body White",
      "hex": "#eef0ee",
      "finish": "pearl"
     },
     {
-     "name": "Midnight Black",
+     "name": "Soot Black",
      "hex": "#0a0a0b",
      "finish": "solid"
     },
     {
-     "name": "Adriatic Blue",
+     "name": "Coastline Blue",
      "hex": "#1f5fa8",
      "finish": "metallic"
     },
     {
-     "name": "Gunmetal",
+     "name": "Wastegate Gray",
      "hex": "#3a3d42",
      "finish": "metallic"
     }
@@ -973,6 +1178,380 @@
      -0.36,
      0.7,
      -0.5
+    ]
+   }
+  },
+  {
+   "id": "sturm",
+   "name": "Kessler Sturm RS",
+   "class": "sports",
+   "blurb": "Rear-engined flat-six that revs to 9000. Enormous traction and a pendulum tail: precise or punishing.",
+   "source": "Southline library: Models/Cars/Supercars/Super Car 4 - Rear-Engine Track Coupe/Super Car 4.blend",
+   "credit": "User's Southline model library, 'Super Car 4 - Rear-Engine Track Coupe'; author and license not recorded (Southline Models/catalog.csv: source unknown, license unknown; CREDITS.md has no per-model entry)",
+   "resembles": "2023 Porsche 911 GT3 RS (992, rear-engined 4.0 flat-six track coupe)",
+   "tris": 252830,
+   "bytes": 9875144,
+   "dims": {
+    "length": 4.57,
+    "width": 1.9,
+    "height": 1.363,
+    "wheelbase": 2.453,
+    "trackF": 1.609,
+    "trackR": 1.575,
+    "wheelRadius": 0.361,
+    "wheelWidth": 0.332,
+    "wheelRadiusF": 0.352,
+    "wheelRadiusR": 0.371,
+    "wheelWidthF": 0.295,
+    "wheelWidthR": 0.368,
+    "front": -2.269,
+    "rear": 2.3,
+    "widthMirrors": 2.027,
+    "groundClearance": 0.105,
+    "noseClearance": 0.116,
+    "tailClearance": 0.143
+   },
+   "wheels": [
+    [
+     -0.804,
+     0.35,
+     -1.226
+    ],
+    [
+     0.804,
+     0.35,
+     -1.226
+    ],
+    [
+     -0.787,
+     0.369,
+     1.227
+    ],
+    [
+     0.787,
+     0.369,
+     1.226
+    ]
+   ],
+   "exhausts": [
+    [
+     -0.062,
+     0.318,
+     2.18
+    ],
+    [
+     0.062,
+     0.318,
+     2.18
+    ]
+   ],
+   "headlights": [
+    [
+     -0.688,
+     0.637,
+     -1.73
+    ],
+    [
+     0.688,
+     0.637,
+     -1.73
+    ]
+   ],
+   "taillights": [
+    [
+     -0.549,
+     0.764,
+     2.003
+    ],
+    [
+     0.549,
+     0.764,
+     2.003
+    ]
+   ],
+   "lampGlow": {
+    "head": [
+     [
+      -0.688,
+      0.637,
+      -1.881
+     ],
+     [
+      0.688,
+      0.637,
+      -1.881
+     ]
+    ],
+    "tail": [
+     [
+      -0.549,
+      0.764,
+      2.137
+     ],
+     [
+      0.549,
+      0.764,
+      2.137
+     ]
+    ],
+    "headColor": "#eef4ff",
+    "size": 0.42
+   },
+   "spec": {
+    "drivetrain": "RWD",
+    "powerKW": 386,
+    "torqueNm": 465,
+    "massKg": 1450,
+    "redline": 9000,
+    "idle": 900,
+    "cylinders": 6,
+    "turbo": false,
+    "engine": "flat6",
+    "layout": "rear",
+    "weightFront": 0.39,
+    "gears": 7,
+    "topKmh": 296,
+    "zeroTo100": 3.2,
+    "tireF": "275/35R20",
+    "tireR": "335/30R21"
+   },
+   "paints": [
+    "#c2141b",
+    "#a4a8ac",
+    "#1c6cc0",
+    "#2c8a3c",
+    "#f0c20c",
+    "#e8e8e3"
+   ],
+   "paintInfo": [
+    {
+     "name": "Curbstone Red",
+     "hex": "#c2141b",
+     "finish": "solid"
+    },
+    {
+     "name": "Switchback Silver",
+     "hex": "#a4a8ac",
+     "finish": "metallic"
+    },
+    {
+     "name": "Slipstream Blue",
+     "hex": "#1c6cc0",
+     "finish": "solid"
+    },
+    {
+     "name": "Green Flag",
+     "hex": "#2c8a3c",
+     "finish": "solid"
+    },
+    {
+     "name": "Yellow Flag",
+     "hex": "#f0c20c",
+     "finish": "solid"
+    },
+    {
+     "name": "Guardrail White",
+     "hex": "#e8e8e3",
+     "finish": "solid"
+    }
+   ],
+   "driver": {
+    "hip": [
+     -0.4,
+     0.351,
+     -0.09
+    ],
+    "wheel": [
+     -0.375,
+     0.815,
+     -0.316
+    ]
+   }
+  },
+  {
+   "id": "tempesta",
+   "name": "Tauro Tempesta",
+   "class": "super",
+   "blurb": "Flagship V12 wedge, all intakes and wing. Huge naturally aspirated power that builds to a scream: wide, heavy and spectacular sideways.",
+   "source": "Southline library: Models/Cars/Supercars/Super Car 1 - Italian V12 Roadster/Super Car 1.blend",
+   "credit": "User's Southline model library, 'Super Car 1 - Italian V12 Roadster'; author not recorded, Southline Models/catalog.csv marks it 'looks extracted from a racing game; personal use only'",
+   "resembles": "Lamborghini Aventador SVJ Roadster (6.5 V12; all-wheel drive in reality, set up here as a rear-drive drift build)",
+   "tris": 212901,
+   "bytes": 8129908,
+   "dims": {
+    "length": 4.94,
+    "width": 2.098,
+    "height": 1.113,
+    "wheelbase": 2.701,
+    "trackF": 1.704,
+    "trackR": 1.655,
+    "wheelRadius": 0.345,
+    "wheelWidth": 0.33,
+    "wheelRadiusF": 0.332,
+    "wheelRadiusR": 0.357,
+    "wheelWidthF": 0.282,
+    "wheelWidthR": 0.378,
+    "front": -2.581,
+    "rear": 2.359,
+    "widthMirrors": 2.274,
+    "groundClearance": 0.047,
+    "noseClearance": 0.055,
+    "tailClearance": 0.12
+   },
+   "wheels": [
+    [
+     -0.852,
+     0.331,
+     -1.351
+    ],
+    [
+     0.852,
+     0.331,
+     -1.351
+    ],
+    [
+     -0.827,
+     0.356,
+     1.351
+    ],
+    [
+     0.827,
+     0.356,
+     1.351
+    ]
+   ],
+   "exhausts": [
+    [
+     -0.28,
+     0.6,
+     2.06
+    ],
+    [
+     0.28,
+     0.6,
+     2.06
+    ]
+   ],
+   "headlights": [
+    [
+     -0.675,
+     0.538,
+     -2.0
+    ],
+    [
+     0.675,
+     0.538,
+     -2.0
+    ]
+   ],
+   "taillights": [
+    [
+     -0.648,
+     0.746,
+     2.038
+    ],
+    [
+     0.648,
+     0.746,
+     2.038
+    ]
+   ],
+   "lampGlow": {
+    "head": [
+     [
+      -0.675,
+      0.538,
+      -2.211
+     ],
+     [
+      0.675,
+      0.538,
+      -2.211
+     ]
+    ],
+    "tail": [
+     [
+      -0.648,
+      0.746,
+      2.152
+     ],
+     [
+      0.648,
+      0.746,
+      2.152
+     ]
+    ],
+    "headColor": "#f2f6ff",
+    "size": 0.42
+   },
+   "spec": {
+    "drivetrain": "RWD",
+    "powerKW": 566,
+    "torqueNm": 720,
+    "massKg": 1575,
+    "redline": 8700,
+    "idle": 950,
+    "cylinders": 12,
+    "turbo": false,
+    "engine": "v12",
+    "layout": "mid",
+    "weightFront": 0.43,
+    "gears": 7,
+    "topKmh": 350,
+    "zeroTo100": 2.9,
+    "tireF": "255/30R20",
+    "tireR": "355/25R21"
+   },
+   "paints": [
+    "#8fc31f",
+    "#e2620e",
+    "#f2c40f",
+    "#5a5d61",
+    "#eceeed",
+    "#3a1d5c"
+   ],
+   "paintInfo": [
+    {
+     "name": "Toxic Lime",
+     "hex": "#8fc31f",
+     "finish": "pearl"
+    },
+    {
+     "name": "Lava Flow Orange",
+     "hex": "#e2620e",
+     "finish": "pearl"
+    },
+    {
+     "name": "Wasp Yellow",
+     "hex": "#f2c40f",
+     "finish": "solid"
+    },
+    {
+     "name": "Storm Cloud Matte",
+     "hex": "#5a5d61",
+     "finish": "matte"
+    },
+    {
+     "name": "Salt Flat White",
+     "hex": "#eceeed",
+     "finish": "solid"
+    },
+    {
+     "name": "Blacklight Violet",
+     "hex": "#3a1d5c",
+     "finish": "candy"
+    }
+   ],
+   "driver": {
+    "hip": [
+     -0.38,
+     0.27,
+     -0.12
+    ],
+    "wheel": [
+     -0.37,
+     0.69,
+     -0.55
     ]
    }
   },
@@ -1120,32 +1699,32 @@
    ],
    "paintInfo": [
     {
-     "name": "Tang Orange",
+     "name": "Forge Orange",
      "hex": "#d9600f",
      "finish": "pearl"
     },
     {
-     "name": "Glacier White",
+     "name": "Permafrost White",
      "hex": "#e9ebee",
      "finish": "pearl"
     },
     {
-     "name": "Graphite Gray",
+     "name": "Bare Weave Gray",
      "hex": "#2b2e33",
      "finish": "metallic"
     },
     {
-     "name": "Nordic Blue",
+     "name": "Cold Sea Blue",
      "hex": "#0e3a7a",
      "finish": "candy"
     },
     {
-     "name": "Crimson Candy",
+     "name": "Blood Moon",
      "hex": "#8c0f1c",
      "finish": "candy"
     },
     {
-     "name": "Bare Silver",
+     "name": "Raw Alloy",
      "hex": "#b9bec4",
      "finish": "metallic"
     }

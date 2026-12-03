@@ -94,6 +94,7 @@ for rx_, ratio in (CFG.get('decimate') or []):
         for an in ('custom_normal',):
             if an in me2.attributes: me2.attributes.remove(me2.attributes[an])
         bm_ = bmesh.new(); bm_.from_mesh(me2); lim = math.radians(CFG.get('decimateSharp', 40))
+        bmesh.ops.remove_doubles(bm_, verts=bm_.verts, dist=1e-5)
         for f_ in bm_.faces: f_.smooth = True
         for e_ in bm_.edges:
             e_.smooth = not (len(e_.link_faces) == 2 and e_.calc_face_angle(0.0) > lim)
@@ -141,6 +142,55 @@ for it in items:
 allmin += off; allmax += off
 for w in wc: wc[w] = wc[w] + off
 
+def islands(me, sel=None):
+    """union-find over polygons (vertices welded by position); returns per-polygon island id (-1 for unselected)"""
+    co = me_co(me); key = np.round(co * 2000).astype(np.int64)
+    _, inv = np.unique(key, axis=0, return_inverse=True); inv = inv.reshape(-1)
+    parent = np.arange(inv.max() + 1)
+    def find(a):
+        while parent[a] != a:
+            parent[a] = parent[parent[a]]; a = parent[a]
+        return a
+    pv = []
+    for p in me.polygons:
+        if sel is not None and not sel[p.index]: pv.append(None); continue
+        vs = [int(inv[v]) for v in p.vertices]; pv.append(vs[0])
+        r0 = find(vs[0])
+        for v in vs[1:]:
+            r1 = find(v)
+            if r1 != r0: parent[r1] = r0
+    return np.array([find(v) if v is not None else -1 for v in pv]), co
+
+# ---------------------------------------------------------------- brake discs out of the static hub group (they spin with the wheel)
+def _islands_np(me):
+    isl, co = islands(me)
+    return isl, co
+if have_wheels and not CFG.get('noDiscSplit'):
+    import bmesh
+    for w in WID:
+        c = wc[w]; keep_h = []; moved = 0
+        for it in hubs[w]:
+            me = it['me']; isl, co = _islands_np(me); n = len(me.polygons)
+            disc = np.zeros(n, dtype=bool)
+            pvs = [list(p.vertices) for p in me.polygons]
+            for iid in np.unique(isl):
+                f = np.where(isl == iid)[0]
+                vs = np.unique(np.concatenate([pvs[i] for i in f])); pts = co[vs]; mn = pts.min(0); mx = pts.max(0); ctr = 0.5 * (mn + mx)
+                ry = 0.5 * (mx[1] - mn[1]); rz = 0.5 * (mx[2] - mn[2])
+                if abs(ctr[1] - c[1]) < 0.015 and abs(ctr[2] - c[2]) < 0.015 and abs(ry - rz) < 0.06 * max(ry, rz, 1e-3) and 0.085 < ry < 0.27 and (mx[0] - mn[0]) < 0.13: disc[f] = True
+            if disc.all():
+                it['kind'] = 'wheel'; it['forceRole'] = 'disc'; wheels[w].append(it); moved += n; continue
+            if disc.any():
+                me_d = me.copy()
+                for mesh_, kill_ in ((me_d, ~disc), (me, disc)):
+                    bm = bmesh.new(); bm.from_mesh(mesh_); bm.faces.ensure_lookup_table()
+                    bmesh.ops.delete(bm, geom=[f for f in bm.faces if kill_[f.index]], context='FACES'); bm.to_mesh(mesh_); bm.free(); mesh_.update()
+                it2 = dict(it); it2['me'] = me_d; it2['kind'] = 'wheel'; it2['forceRole'] = 'disc'; it2['name'] = it['name'] + '_disc'
+                items.append(it2); wheels[w].append(it2); moved += int(disc.sum())
+            keep_h.append(it)
+        hubs[w] = keep_h
+        if moved: log('wheel', w, 'disc faces moved to the spinning group', moved)
+
 # ---------------------------------------------------------------- roles
 DEF_ROLES = [
     [r'badge|logo|emblem|manufacturer|maker.?plate|licen[sc]e', 'drop'],
@@ -176,6 +226,7 @@ def linked_image(inp):
     return None
 def find_tex(pattern):
     if not pattern: return None
+    if os.path.isabs(pattern): return pattern if os.path.exists(pattern) else None
     r_ = re.compile(pattern, re.I)
     for f in sorted(os.listdir(TEXDIR)):
         if r_.search(f): return os.path.join(TEXDIR, f)
@@ -198,6 +249,15 @@ def texfix(im):
         sel = (sat > sp.get('sat', 0.3)) & (mx > sp.get('minV', 0.08))
         if 'hue' in sp:   # 'g' | 'r' | 'b': dominant channel
             ch = {'r': 0, 'g': 1, 'b': 2}[sp['hue']]; sel &= a[:, ch] >= mx - 1e-6
+        if sp.get('fillDarkOn'):
+            img = a.reshape(h, w, 4); field = ((sat > 0.5) & (mx > 0.35)).reshape(h, w); grow = field.copy()
+            for _ in range(int(sp.get('radius', 7))):
+                g2 = grow.copy(); g2[1:, :] |= grow[:-1, :]; g2[:-1, :] |= grow[1:, :]; g2[:, 1:] |= grow[:, :-1]; g2[:, :-1] |= grow[:, 1:]; grow = g2
+            dark_ = (mx.reshape(h, w) < 0.3) & grow & ~field
+            med = np.median(img[field][:, :3], axis=0) if field.any() else np.array([0.5, 0.2, 0.0])
+            img[dark_, :3] = med; im.pixels.foreach_set(img.reshape(-1))
+            p = os.path.join(OUT, '_tex_' + re.sub(r'[^A-Za-z0-9]+', '_', im.name) + '.png')
+            im.filepath_raw = p; im.file_format = 'PNG'; im.save(); log('lettering filled', im.name, int(dark_.sum()), 'texels'); continue
         col = np.array(sp['to'], dtype=np.float32)
         a[sel, :3] = col[None, :] * (mx[sel, None] / max(float(mx[sel].max()) if sel.any() else 1.0, 1e-6)) if sp.get('keepValue') else col[None, :]
         im.pixels.foreach_set(a.reshape(-1))
@@ -215,9 +275,10 @@ def fit(im):
     except Exception as e: log('texfix failed', im.name, e)
     try:
         w, h = im.size
-        if max(w, h) > MAXTEX:
-            k = MAXTEX / max(w, h); cs = im.colorspace_settings.name
-            im.scale(max(2, int(w * k)), max(2, int(h * k)))
+        if max(w, h) > MAXTEX or (CFG.get('optAll') and max(w, h) >= 256):
+            k = min(1.0, MAXTEX / max(w, h)); cs = im.colorspace_settings.name
+            if k < 1.0: im.scale(max(2, int(w * k)), max(2, int(h * k)))
+            else: im.pixels[0] = im.pixels[0]          # touch: make Blender write our copy
             p = os.path.join(OUT, '_tex_' + re.sub(r'[^A-Za-z0-9]+', '_', im.name) + '.png')
             im.filepath_raw = p; im.file_format = 'PNG'; im.save()
             try:
@@ -324,7 +385,7 @@ def retag(it):
     roles = []
     uvn = me.uv_layers[GLOWUV].name if len(me.uv_layers) > GLOWUV else None
     for i, m in enumerate(it['mats']):
-        role = role_of(it['tag'], m.name if m else '', it['kind'])
+        role = it.get('forceRole') or role_of(it['tag'], m.name if m else '', it['kind'])
         roles.append(role)
         nm_ = role_mat(role, m, uvn) if role != 'drop' else role_mat('misc', m, uvn)
         if i < len(me.materials): me.materials[i] = nm_          # in place: pop()/clear() would remap the polygon indices
@@ -361,25 +422,6 @@ def join(its, name):
 def empty(name, loc, parent=None):
     e = bpy.data.objects.new(name, None); col.objects.link(e); e.parent = parent; e.location = loc; return e
 def tris(o): return sum(len(p.vertices) - 2 for p in o.data.polygons) if o else 0
-def islands(me, sel=None):
-    """union-find over polygons (vertices welded by position); returns per-polygon island id (-1 for unselected)"""
-    co = me_co(me); key = np.round(co * 2000).astype(np.int64)
-    _, inv = np.unique(key, axis=0, return_inverse=True); inv = inv.reshape(-1)
-    parent = np.arange(inv.max() + 1)
-    def find(a):
-        while parent[a] != a:
-            parent[a] = parent[parent[a]]; a = parent[a]
-        return a
-    pv = []
-    for p in me.polygons:
-        if sel is not None and not sel[p.index]: pv.append(None); continue
-        vs = [int(inv[v]) for v in p.vertices]; pv.append(vs[0])
-        r0 = find(vs[0])
-        for v in vs[1:]:
-            r1 = find(v)
-            if r1 != r0: parent[r1] = r0
-    return np.array([find(v) if v is not None else -1 for v in pv]), co
-
 def slot_for(me, mat):
     for i, m in enumerate(me.materials):
         if m == mat: return i
@@ -495,6 +537,102 @@ head_s = [surf(p, True) for p in head]; tail_s = [surf(p, False) for p in tail]
 heady = [ext(lambda r_: r_ == 'lamp_head', s, True) for s in (-1, 1)]
 taily = [ext(lambda r_: r_ in ('lamp_tail', 'glass_red'), s, False) for s in (-1, 1)]
 
+# ---------------------------------------------------------------- tire sidewalls: brand lettering replaced by fictional marks
+def _tex_node(sock):
+    if sock is None or not sock.links: return None
+    n = sock.links[0].from_node; seen = 0
+    while n is not None and seen < 8:
+        seen += 1
+        if n.type == 'TEX_IMAGE' and n.image: return n
+        nxt = None
+        for i in n.inputs:
+            if i.links and i.name not in ('Vector',): nxt = i.links[0].from_node; break
+        n = nxt
+    return None
+def _swap_image(old, pixels, tag):
+    w, h = old.size
+    old.pixels.foreach_set(pixels.reshape(-1).astype(np.float32))
+    p = os.path.join(OUT, '_tex_' + tag + '_' + re.sub(r'[^A-Za-z0-9]+', '_', old.name) + '.png')
+    old.filepath_raw = p; old.file_format = 'PNG'; old.save()
+    try:
+        import subprocess
+        subprocess.run([CFG.get('python', '/opt/homebrew/Caskroom/miniconda/base/bin/python3'), os.path.join(os.path.dirname(os.path.abspath(__file__)), 'pngopt.py'), p], check=True, timeout=120)
+    except Exception as e: log('pngopt skipped', e)
+    new = bpy.data.images.load(p, check_existing=False); new.colorspace_settings.name = old.colorspace_settings.name
+    for m_ in bpy.data.materials:
+        if m_.node_tree:
+            for n_ in m_.node_tree.nodes:
+                if n_.type == 'TEX_IMAGE' and n_.image == old: n_.image = new
+    return new
+def retex_sidewall(wme, Rw):
+    cfg = CFG.get('sidewall', {})
+    if cfg is False or not len(wme.uv_layers): return
+    names = [m.name for m in wme.materials]; ts = [i for i, n in enumerate(names) if n.split(':', 1)[0] == 'tire']
+    if not ts: return
+    b = principled(wme.materials[ts[0]])
+    bn = _tex_node(b.inputs['Base Color']); nn = _tex_node(b.inputs['Normal']); rn = _tex_node(b.inputs['Roughness'])
+    if bn is None: return
+    im = bn.image; W_, H_ = im.size
+    uv = np.empty(len(wme.loops) * 2, dtype=np.float32); wme.uv_layers[0].data.foreach_get('uv', uv); uv = uv.reshape(-1, 2)
+    co = me_co(wme)
+    rmap = np.full((H_, W_), -1.0, dtype=np.float32); cmap = np.zeros((H_, W_), dtype=np.float32); smap = np.zeros((H_, W_), dtype=np.float32)
+    ntri = 0
+    for p in wme.polygons:
+        if p.material_index not in ts or abs(p.normal[0]) < 0.5: continue
+        ls = list(p.loop_indices); vs = list(p.vertices)
+        for k in range(1, len(ls) - 1):
+            tu = uv[[ls[0], ls[k], ls[k + 1]]] * (W_, H_); pt = co[[vs[0], vs[k], vs[k + 1]]]
+            rr = np.hypot(pt[:, 1], pt[:, 2]); cs = pt[:, 1] / np.maximum(rr, 1e-6); sn = pt[:, 2] / np.maximum(rr, 1e-6); rr = rr / Rw
+            x0 = int(max(0, math.floor(tu[:, 0].min() - 1))); x1 = int(min(W_ - 1, math.ceil(tu[:, 0].max() + 1)))
+            y0 = int(max(0, math.floor(tu[:, 1].min() - 1))); y1 = int(min(H_ - 1, math.ceil(tu[:, 1].max() + 1)))
+            if x1 < x0 or y1 < y0: continue
+            gx, gy = np.meshgrid(np.arange(x0, x1 + 1) + 0.5, np.arange(y0, y1 + 1) + 0.5)
+            d = (tu[1, 1] - tu[2, 1]) * (tu[0, 0] - tu[2, 0]) + (tu[2, 0] - tu[1, 0]) * (tu[0, 1] - tu[2, 1])
+            if abs(d) < 1e-9: continue
+            w0 = ((tu[1, 1] - tu[2, 1]) * (gx - tu[2, 0]) + (tu[2, 0] - tu[1, 0]) * (gy - tu[2, 1])) / d
+            w1 = ((tu[2, 1] - tu[0, 1]) * (gx - tu[2, 0]) + (tu[0, 0] - tu[2, 0]) * (gy - tu[2, 1])) / d
+            w2 = 1 - w0 - w1; eps = -0.12                       # a little bleed past the edges covers the seams
+            ins = (w0 >= eps) & (w1 >= eps) & (w2 >= eps)
+            if not ins.any(): continue
+            sub = (slice(y0, y1 + 1), slice(x0, x1 + 1))
+            rmap[sub][ins] = (w0 * rr[0] + w1 * rr[1] + w2 * rr[2])[ins]; cmap[sub][ins] = (w0 * cs[0] + w1 * cs[1] + w2 * cs[2])[ins]; smap[sub][ins] = (w0 * sn[0] + w1 * sn[1] + w2 * sn[2])[ins]
+            ntri += 1
+    cov = rmap >= 0
+    if cov.sum() < 200: log('sidewall: no coverage'); return
+    rv = rmap[cov]; rmin = float(np.percentile(rv, 1)); rmax = float(np.percentile(rv, 99)); span = max(rmax - rmin, 1e-3)
+    th = np.arctan2(smap, cmap); q = np.clip((rmap - rmin) / span, 0, 1)
+    strip = bpy.data.images.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'sidewall_text.png'), check_existing=True)
+    sw, sh = strip.size; sp_ = np.empty(sw * sh * 4, dtype=np.float32); strip.pixels.foreach_get(sp_); sp_ = sp_.reshape(sh, sw, 4)[:, :, 0]
+    b0, b1 = cfg.get('band', [0.34, 0.8]); rep_ = cfg.get('repeat', 2)
+    tu_ = ((th / (2 * math.pi) + 0.5) * rep_) % 1.0; tv_ = (q - b0) / (b1 - b0)
+    text = np.where(cov & (tv_ > 0) & (tv_ < 1), sp_[np.clip((tv_ * (sh - 1)).astype(np.int32), 0, sh - 1), np.clip((tu_ * (sw - 1)).astype(np.int32), 0, sw - 1)], 0.0).astype(np.float32)
+    ridges = (np.exp(-((q - 0.1) / 0.025) ** 2) + np.exp(-((q - 0.2) / 0.02) ** 2) + np.exp(-((q - 0.9) / 0.025) ** 2)).astype(np.float32) * cov
+    def blur(a_):
+        for _ in range(2): a_ = (a_ + np.roll(a_, 1, 0) + np.roll(a_, -1, 0) + np.roll(a_, 1, 1) + np.roll(a_, -1, 1)) / 5.0
+        return a_
+    height = blur(text * 1.0 + ridges * 0.6)
+    white = bool(cfg.get('white'))
+    px = np.empty(W_ * H_ * 4, dtype=np.float32); im.pixels.foreach_get(px); px = px.reshape(H_, W_, 4)
+    base_c = 0.15; let_c = 0.86 if white else 0.2
+    val = base_c + blur(text) * (let_c - base_c) + ridges * 0.015
+    for ch in range(3): px[:, :, ch][cov] = val[cov]
+    px[:, :, 3][cov] = 1.0
+    _swap_image(im, px, 'sw')
+    if nn is not None and nn.image.size[0] > 0:
+        imn = nn.image; Wn, Hn = imn.size
+        hgt = height if (Wn, Hn) == (W_, H_) else None
+        if hgt is not None:
+            pn = np.empty(Wn * Hn * 4, dtype=np.float32); imn.pixels.foreach_get(pn); pn = pn.reshape(Hn, Wn, 4)
+            k_ = cfg.get('emboss', 2.2); dy, dx = np.gradient(hgt)
+            nx = -dx * k_; ny = -dy * k_; nz = np.ones_like(nx); ln = np.sqrt(nx * nx + ny * ny + 1)
+            pn[:, :, 0][cov] = (nx / ln * 0.5 + 0.5)[cov]; pn[:, :, 1][cov] = (ny / ln * 0.5 + 0.5)[cov]; pn[:, :, 2][cov] = (nz / ln * 0.5 + 0.5)[cov]
+            _swap_image(imn, pn, 'swn')
+    if rn is not None and rn.image.size[0] == W_ and rn.image.size[1] == H_ and rn.image != im:
+        imr = rn.image; pr = np.empty(W_ * H_ * 4, dtype=np.float32); imr.pixels.foreach_get(pr); pr = pr.reshape(H_, W_, 4)
+        pr[:, :, 0][cov] = 0.86; pr[:, :, 1][cov] = 0.86 if low.endswith(('.glb', '.gltf')) else 0.0; pr[:, :, 2][cov] = 0.0
+        _swap_image(imr, pr, 'swr')
+    log('sidewall retextured', im.name, W_, H_, 'texels', int(cov.sum()), 'tris', ntri, 'r', round(rmin, 3), round(rmax, 3))
+
 wheel_tris = 0; wheel_info = {}
 if have_wheels:
     for w in WID:
@@ -541,6 +679,9 @@ if have_wheels:
             if vs:
                 tc = co[list(vs)]; tw = float(tc[:, 0].max() - tc[:, 0].min()); tx = float(0.5 * (tc[:, 0].max() + tc[:, 0].min()))
                 rr = np.sqrt(tc[:, 1] ** 2 + tc[:, 2] ** 2); Rw = float(np.percentile(rr, 99.5))
+        if w == 'FL':
+            try: retex_sidewall(wme, Rw)
+            except Exception as e: log('sidewall retexture failed', repr(e))
         wheel_info[w] = {'c': [float(c[0]), float(c[1]), float(c[2])], 'r': Rw, 'rBox': float(wr[w]), 'w': tw, 'tyreX': tx, 'tris': tris(wo)}
         wheel_tris += tris(wo)
         if hubs[w]:

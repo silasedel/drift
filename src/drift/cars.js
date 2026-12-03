@@ -1,17 +1,33 @@
 // Turns a car's manifest entry (dimensions + real-world spec) into the full physics spec the Vehicle uses,
-// and into the 0..10 garage ratings. Everything shown in the garage is computed from the numbers that drive the car.
+// and into the 0..10 garage ratings. The ratings are MEASURED: measure() drives the real Vehicle model through a short
+// test programme (launch, top speed, braking, skidpad, handbrake and power slides on the default assist, and a
+// raw-steering handbrake entry) and ratings() scores the results. Change a tire or a torque curve and the bars move with it.
+// `node dev/driftrig.mjs ratings` prints the whole table.
+import { Vehicle } from './vehicle.js';
 const G = 9.81, TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const map = (v, a, b, c, d) => c + (d - c) * clamp((v - a) / (b - a), 0, 1);
 
 // per-car character overrides (keyed by manifest id); anything here wins over the derived defaults
 export const TUNE = {
-  kite: { muF: 1.1, muR: 0.98, steerLock: 0.9, slipPeakA: 0.155 },                                  // forgiving: breaks away early and gently
-  sledge: { muF: 0.98, muR: 0.9, slipPeakA: 0.19, slipPeakK: 0.14, tireSlide: 0.9, steerLock: 0.8, rollGain: 0.0105, pitchGain: 0.009, cgH: 0.55, brakeForceK: 0.95, cdA: 0.86, clA: 0.02 },   // tall sidewalls, drum brakes, lots of body roll
-  brawler: { muF: 1.12, muR: 1.02, steerLock: 0.86, cdA: 0.74, clA: 0.18 },
-  sturm: { muF: 1.2, muR: 1.2, slipPeakA: 0.125, steerLock: 0.8, cdA: 0.78, clA: 1.3, aeroBal: 0.38, yawInertia: 0.92, cgH: 0.44 },   // big wing, rear engine: grip, then a pendulum
-  veloce: { muF: 1.12, muR: 1.1, slipPeakA: 0.135, steerLock: 0.82, spool: 1.9, cdA: 0.62, clA: 0.5, cgH: 0.4, yawInertia: 0.9 },   // old-school turbo lag
-  skoll: { muF: 1.22, muR: 1.2, slipPeakA: 0.125, steerLock: 0.8, spool: 2.6, cdA: 0.72, clA: 2.2, aeroBal: 0.4, cgH: 0.41 },
+  // forgiving: progressive tires that break away early and gently, quick steering
+  kite: { muF: 1.04, muR: 1.12, slipPeakA: 0.16, tireSlide: 0.89, steerLock: 0.9, steerRate: 6.2, driftLimit: 0.64 },
+  // 1965 pony coupe: light, skinny bias-ply tires, small-block torque. Lets go early and gently at any speed
+  roan: { muF: 0.9, muR: 0.97, slipPeakA: 0.19, slipPeakK: 0.135, tireSlide: 0.92, steerLock: 0.84, steerRate: 4.6, loadRate: 8.5, rollGain: 0.0095, pitchGain: 0.008, cgH: 0.52, brakeForceK: 0.93, cdA: 0.8, clA: 0.02, torqueLow: 0.8, torquePeak: 0.52, launchRpm: 3200, driftLimit: 0.62 },
+  // tall sidewalls, soft springs, drum brakes: low grip, lots of slip angle, slow weight transfer, slow steering, a wave of torque from idle
+  sledge: { muF: 0.86, muR: 0.92, slipPeakA: 0.2, slipPeakK: 0.14, tireSlide: 0.91, steerLock: 0.84, steerRate: 4.6, loadRate: 7, yawInertia: 1.15, assistDamp: 0.3, rollGain: 0.0105, pitchGain: 0.009, cgH: 0.55, brakeForceK: 0.95, cdA: 0.86, clA: 0.02, torqueLow: 0.82, torquePeak: 0.5, launchRpm: 3000, driftLimit: 0.6 },
+  // 1980s flat-twelve wedge: long, wide-tailed and mid-engined, smooth power. Slow to rotate, slow to stop rotating: big stable arcs
+  lama: { muF: 1.02, muR: 1.11, slipPeakA: 0.15, tireSlide: 0.89, steerLock: 0.8, steerRate: 5, yawInertia: 1.14, cdA: 0.7, clA: 0.3, cgH: 0.42, torqueLow: 0.78, torquePeak: 0.6, driftLimit: 0.7 },
+  // modern muscle: torque everywhere, long wheelbase feel, heavy nose
+  brawler: { muF: 1.05, muR: 1.14, slipPeakA: 0.15, steerLock: 0.86, yawInertia: 1.06, cdA: 0.74, clA: 0.18, torqueLow: 0.74, driftLimit: 0.68 },
+  // rear engine, big wing, track tires: huge grip and traction, a sharp peak, and a tail that keeps swinging once it goes
+  sturm: { muF: 1.2, muR: 1.32, slipPeakA: 0.12, slideR: 0.8, tireFall: 1.5, brakeBias: 0.54, engBrakeK: 2.4, steerLock: 0.8, steerRate: 6.5, loadRate: 18, yawInertia: 1.08, cdA: 0.78, clA: 1.3, aeroBal: 0.38, cgH: 0.44, driftLimit: 0.6 },
+  // 1980s twin-turbo: light, quick to rotate, nothing below the boost threshold and then all of it
+  veloce: { muF: 1.08, muR: 1.17, slipPeakA: 0.135, steerLock: 0.82, steerRate: 6, spool: 1.5, boostLow: 0.4, boostAt: 0.4, boostBand: 0.18, boostExp: 1.7, cdA: 0.62, clA: 0.5, cgH: 0.4, yawInertia: 0.9, driftLimit: 0.6 },
+  // modern V12 flagship: wide, heavy, sticky, and the power keeps building all the way to 8700
+  tempesta: { muF: 1.2, muR: 1.3, slipPeakA: 0.13, slideR: 0.85, steerLock: 0.8, yawInertia: 1.06, cdA: 0.74, clA: 1.4, aeroBal: 0.4, cgH: 0.42, torqueLow: 0.55, torquePeak: 0.66, powerPeak: 0.92, driftLimit: 0.62 },
+  // 1600 hp: downforce and sticky tires hide it until the turbos wake up
+  skoll: { muF: 1.25, muR: 1.35, slipPeakA: 0.125, slideR: 0.84, steerLock: 0.8, spool: 2.4, boostLow: 0.48, boostAt: 0.3, boostBand: 0.22, boostExp: 1.3, cdA: 0.72, clA: 2.2, aeroBal: 0.4, cgH: 0.41, driftLimit: 0.6 },
 };
 
 export function buildSpec(car) {
@@ -22,14 +38,14 @@ export function buildSpec(car) {
     drivetrain: sp.drivetrain === 'AWD' ? 'AWD' : 'RWD', rearSplit: 0.72, turbo: !!sp.turbo, engine: sp.engine || 'i4', cylinders: sp.cylinders || 4,
     wheelbase: d.wheelbase || 2.6, track: ((d.trackF || 1.55) + (d.trackR || 1.55)) / 2, wheelR: d.wheelRadius || 0.33, length: d.length || 4.5, width: Math.min(d.width || 1.8, ((d.trackF || 1.55) + (d.trackR || 1.55)) / 2 + 0.34),
     frontBias: sp.weightFront || (layout === 'MR' ? 0.43 : layout === 'RR' ? 0.39 : 0.53), cgH: 0.47, layout,
-    muF: 1.14, muR: 1.04, tireSlide: 0.87, slipPeakA: 0.145, slipPeakK: 0.115, loadSens: 0.07,
+    muF: 1.06, muR: 1.14, muLong: 1.08, tireSlide: 0.87, slipPeakA: 0.145, slipPeakK: 0.115, loadSens: 0.07,
     steerLock: 0.84, steerHigh: 0.5, brakeBias: 0.62,
     cdA: 0.66, clA: 0.25, aeroBal: 0.42, rollF: 0.57, crr: 0.014,
     torquePeak: 0.58, powerPeak: 0.87, launchRpm: 4300, spool: 3.4, shiftTime: 0.13, reverse: 3.3, final: 3.9,
     pitchGain: 0.0058, rollGain: 0.0068, yawInertia: 1, engineInertia: 0.16,
     ...(sp.tune || {}), ...(TUNE[car.id] || {}),
   };
-  S.tyreSlide = S.tireSlide;                                        // the vehicle model's own name for it
+  S.tyreSlide = S.tireSlide; if (S.tireFall) S.tyreFall = S.tireFall;   // the vehicle model's own names
   S.brakeForce = S.brakeForce || S.mass * G * 1.22 * (S.brakeForceK || 1);
   // the handbrake must lock the rear axle on any surface, at any speed (downforce included)
   S.handbrakeT = S.handbrakeT || 1.9 * S.muR * (S.muLong || 1.08) * S.mass * G * (1 - S.frontBias) * S.wheelR;
@@ -37,14 +53,14 @@ export function buildSpec(car) {
   S.topSpeed = sp.topKmh ? sp.topKmh / 3.6 : topSpeed(S);
   if (sp.topKmh) S.cdA = dragFor(S, S.topSpeed);                      // drag sized so the car really tops out where its spec says
   if (!S.gears) {
-    const wRed = S.redline * TAU / 60, n = clamp(Math.round(+sp.gears || 6), 4, 7), v1 = clamp(S.topSpeed * (n <= 4 ? 0.3 : 0.2), 14, 27), k = Math.pow(S.topSpeed * 1.03 / v1, 1 / (n - 1));
+    const wRed = S.redline * TAU / 60, n = clamp(Math.round(+sp.gears || 6), 4, 7), v1 = clamp(S.topSpeed * (n <= 4 ? 0.3 : 0.2), 14, 27), k = Math.pow(S.topSpeed * 1.07 / v1, 1 / (n - 1));   // top gear reaches top speed just past the power peak
     S.gears = []; for (let i = 0; i < n; i++) S.gears.push(wRed * S.wheelR / (v1 * Math.pow(k, i)) / S.final);
   }
   S.zeroTo100 = sp.zeroTo100 || zeroTo100(S);
   return S;
 }
 
-function dragFor(S, v) { return clamp((S.powerKW * 880 - S.crr * S.mass * G * v) / (0.5 * 1.2 * v * v * v), 0.42, 1.1); }
+function dragFor(S, v) { return clamp((S.powerKW * 868 - S.crr * S.mass * G * v) / (0.5 * 1.2 * v * v * v), 0.36, 1.1); }
 function topSpeed(S) { let v = 60; for (let i = 0; i < 40; i++) { const need = 0.5 * 1.2 * S.cdA * v * v * v + S.crr * S.mass * G * v; v *= Math.cbrt((S.powerKW * 880) / need); } return v; }
 function zeroTo100(S) {
   let v = 0, t = 0; const dt = 0.01, driven = S.drivetrain === 'AWD' ? 1 : (1 - S.frontBias) + 0.12;
@@ -52,18 +68,66 @@ function zeroTo100(S) {
   return t + 0.25;
 }
 
+// ---------------------------------------------------------------------------------------------- measured behavior
+const H = 1 / 240, DEG = Math.PI / 180;
+const IN = () => ({ steer: 0, digital: false, throttle: 0, brake: 0, handbrake: 0, clutch: false, shiftUp: false, shiftDown: false });
+function run(v, secs, opt, fn) { const inp = IN(), n = Math.round(secs / H); for (let i = 0; i < n; i++) { if (fn(i * H, inp) === false) break; v.step(H, inp, null, opt); } }
+
+// Drives the car through the test programme. ~25,000 physics steps, a few tens of milliseconds.
+export function measure(S) {
+  const auto = { auto: true, assist: 0.65 }, raw = { auto: true, assist: 0 }, M = {};
+  // launch → top speed: throttle to the floor, the default assist doing the launch (what a player gets)
+  let v = new Vehicle(S); v.reset(0, 0, 0, 0); let t = 0, vPrev = 0, tPrev = 0;
+  run(v, 70, auto, (tt, i) => { i.throttle = 1; t = tt; const k = v.speed * 3.6; if (!M.t100 && k >= 100) M.t100 = tt; if (!M.t200 && k >= 200) M.t200 = tt; if (!M.qm && Math.hypot(v.x, v.z) >= 402.3) M.qm = tt; if (tt - tPrev >= 2) { if (v.speed - vPrev < 0.12 && tt > 8) return false; vPrev = v.speed; tPrev = tt; } });
+  M.top = v.speed * 3.6; M.t100 = M.t100 || 99; M.t200 = M.t200 || 99; M.qm = M.qm || 99;
+  // braking 100 → 0
+  v = new Vehicle(S); v.reset(0, 0, 0, 100 / 3.6); run(v, 8, auto, (tt, i) => { i.brake = 1; if (Math.hypot(v.vx, v.vz) < 0.3) return false; }); M.brake = Math.hypot(v.x, v.z);
+  // skidpad: hold a 40 m circle while the speed creeps up; best lateral g kept on line without sliding
+  { const R = 40; v = new Vehicle(S); let target = Math.sqrt(0.7 * Math.min(S.muF, S.muR) * G * R), best = 0, lost = 0; v.reset(R, 0, Math.PI, target);
+    run(v, 22, raw, (tt, i) => { target += H * 0.5; const rad = Math.hypot(v.x, v.z), he = Math.atan2(Math.sin(Math.atan2(v.z, -v.x) - v.h), Math.cos(Math.atan2(v.z, -v.x) - v.h)), lock = S.steerLock * (1 + (S.steerHigh - 1) * clamp((v.speed - 12) / 45, 0, 1));
+      i.steer = clamp(-(Math.atan(S.wheelbase / R) + he * 1.6 + (rad - R) * 0.12) / lock, -1, 1); i.throttle = clamp((target - v.speed) * 0.5 + 0.12 + v.speed * 0.006, 0, 1);
+      if (Math.abs(rad - R) < 1.2 && Math.abs(v.beta) < 9 * DEG) { const g = v.speed * v.speed / R / G; if (g > best) best = g; lost = 0; } else if ((lost += H) > 1.2) return false; });
+    M.g = best; }
+  // on the keys with the default assist, from 85 km/h: (a) Space for a third of a second, then the key held with the gas down
+  // until 3.5 s, then let go; (b) no handbrake, just turn in and floor it
+  const slide = (hb) => { v = new Vehicle(S); v.reset(0, 0, 0, 85 / 3.6); let ks = 0, peak = 0, at = 0, kmh = 0, rec = null, snap = 0, sg = 1;
+    run(v, 7.5, auto, (tt, i) => { const key = tt < 3.5 ? -1 : 0; ks += clamp(key - ks, -(key ? 9 : 12) * H, (key ? 9 : 12) * H); i.steer = ks; i.digital = true; i.throttle = 1; i.handbrake = hb && tt > 0.15 && tt < 0.5 ? 1 : 0;
+      const b = v.beta / DEG; if (tt < 1.6 && Math.abs(b) > peak) peak = Math.abs(b); if (tt > 3.4 && tt < 3.5) { at = Math.abs(b); kmh = v.speed * 3.6; sg = Math.sign(b); } if (tt > 3.5) { if (rec === null && Math.abs(b) < 8) rec = tt - 3.5; if (-b * sg > snap) snap = -b * sg; } });
+    return { peak, at, kmh, rec: rec === null ? 4 : rec, snap }; };
+  const hb = slide(true), pw = slide(false);
+  M.hbPeak = hb.peak; M.hold = hb.at; M.holdKmh = hb.kmh; M.rec = hb.rec; M.snap = hb.snap; M.powerPeak = pw.peak; M.powerHold = pw.at;
+  // raw steering (assist 0): the same handbrake entry, then a driver who only keeps the front wheels a little inside the
+  // direction of travel (0.12 s late) on a steady 60% throttle. How far does the tail swing in the next two seconds?
+  // A forgiving car settles around 45 degrees; a snappy one is past 70 and still going.
+  { v = new Vehicle(S); v.reset(0, 0, 0, 85 / 3.6); const q = []; let pk = 0;
+    run(v, 2.4, raw, (tt, i) => { const lock = S.steerLock * (1 + (S.steerHigh - 1) * clamp((v.speed - 12) / 45, 0, 1)), al = Math.atan2(v.vlat - v.r * v.lf, Math.abs(v.u) + 1.5);
+      q.push(clamp((al + v.betaDot * 0.12 - (tt < 0.6 ? 1.3 : 0.6) * S.slipPeakA) / lock, -1, 1)); i.steer = q.length > 29 ? q.shift() : q[0]; i.handbrake = tt > 0.15 && tt < 0.55 ? 1 : 0; i.throttle = 0.6;
+      const b = Math.abs(v.beta) / DEG; if (b > pk) pk = b; });
+    M.rawSwing = pk; }
+  return M;
+}
+
+const memo = new Map();
+export function measured(S) { const k = S.id || S; if (!memo.has(k)) memo.set(k, measure(S)); return memo.get(k); }
+
+// 0..10 garage bars from the measurements. The scales are absolute (not relative to the current car list), so a new
+// car slots in without moving the others.
 export function ratings(S) {
-  const pw = S.powerKW / S.mass * 1000;                               // W/kg
-  const rearGrip = S.muR * (1 - S.frontBias);
-  const speed = map(S.topSpeed * 3.6, 190, 470, 3.5, 10);
-  // acceleration follows power-to-weight (launches are traction-limited for every rear-drive car)
-  const accel = clamp(3 + 7 * (1 - Math.exp(-(pw - 100) / 260)), 2, 10);
-  // control: grip and balance help; power, weight, a far-off weight split, body roll and turbo lag all hurt
-  const control = clamp(10.4 - pw / 120 - (S.mass - 1100) / 380 - Math.abs(S.frontBias - 0.52) * 9 + (S.muF + S.muR - 2.1) * 8 - (S.rollGain - 0.0068) * 400 - (S.turbo ? (3.4 - S.spool) * 0.6 : 0), 2, 10);
-  const drift = clamp(3.6 + (pw / rearGrip) / 105 + (S.steerLock - 0.7) * 9 - (S.drivetrain === 'AWD' ? 1.6 : 0) - Math.abs(S.wheelbase - 2.62) * 2.2, 2, 10);
-  const braking = clamp(8.6 - (S.mass - 1250) / 260 + (S.muF - 1.1) * 8 + S.clA * 1.2, 2, 10);
-  const r1 = (x) => Math.round(x * 10) / 10;
-  return { stats: { speed: r1(speed), accel: r1(accel), control: r1(control), drift: r1(drift), braking: r1(braking) }, real: { hp: Math.round(S.powerKW * 1.341), kg: Math.round(S.mass), topKmh: Math.round(S.topSpeed * 3.6), zeroTo100: Math.round(S.zeroTo100 * 10) / 10 } };
+  const M = measured(S), r1 = (x) => Math.round(x * 10) / 10;
+  const speed = map(M.top, 180, 470, 3, 10);
+  // acceleration: 0-100 (launch, traction) and 100-200 (power)
+  const accel = clamp(0.55 * map(M.t100, 8, 3, 2.5, 10) + 0.45 * map(Math.min(M.t200 - M.t100, 30), 22, 3.5, 2.5, 10), 2, 10);
+  // control: how forgiving the car is. How far the tail swings on raw steering after a handbrake entry, how quickly it
+  // straightens when you let go, how little it snaps back the other way, how much it grips, and whether it stays planted
+  // when you simply turn in and floor it
+  const control = clamp(2.2 + map(M.rawSwing, 85, 42, 0, 3.4) + map(M.rec, 3.2, 1.0, 0, 1.6) + map(M.g, 0.75, 1.25, 0, 1.8) - map(M.snap, 3, 25, 0, 1.2) - map(M.powerPeak, 12, 45, 0, 1.4) + map(M.brake, 44, 31, 0, 0.8), 2, 10);
+  // drift: how readily it goes sideways and how well it stays there. Angle from a handbrake tap, angle and speed still
+  // carried three seconds later on the throttle, and whether power alone will break it loose
+  const drift = clamp(1.2 + map(M.hbPeak, 25, 55, 0, 2.2) + map(M.hold, 15, 48, 0, 2.6) + map(M.holdKmh, 40, 75, 0, 1.6) + map(M.powerPeak, 8, 40, 0, 1.6) + map(M.powerHold, 10, 45, 0, 0.8), 2, 10);
+  const braking = map(M.brake, 46, 30, 3.5, 10);
+  return { stats: { speed: r1(speed), accel: r1(accel), control: r1(control), drift: r1(drift), braking: r1(braking) },
+    real: { hp: Math.round(S.powerKW * 1.341), kg: Math.round(S.mass), topKmh: Math.round(M.top), zeroTo100: Math.round(M.t100 * 10) / 10, zeroTo200: Math.round(M.t200 * 10) / 10, quarterMile: Math.round(M.qm * 10) / 10, brake100m: Math.round(M.brake * 10) / 10, skidpadG: Math.round(M.g * 100) / 100 },
+    measured: M };
 }
 
 // placeholder used until the real manifest is available

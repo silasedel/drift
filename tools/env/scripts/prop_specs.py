@@ -75,8 +75,8 @@ SPECS += [
  dict(name='oak', src=O4, box=[-100, -2.6, -100, 100, 100, 100], height=10, tris=4200, dec_mat='Bark', weld=0, maxtex=1024, alpha='Leaf', texmat={'.': {'rough_v': 0.8}}, hue={'Leaf': [0.02, 1.7, 0.55]}, tags=['valley', 'tree'], credit='Oak Tree 4 - ' + UNK),
  dict(name='oak_autumn', src=O4, box=[-100, -2.6, -100, 100, 100, 100], height=11.5, rotz=140, tris=4200, dec_mat='Bark', weld=0, maxtex=1024, alpha='Leaf', texmat={'.': {'rough_v': 0.8}}, hue={'Leaf': [-0.1, 1.7, 0.6]}, tags=['valley', 'tree'], credit='Oak Tree 4 - ' + UNK),
 
- dict(name='oak_big', src=M + "Trees/Oak Tree 3 - Gnarled Spreading Oak/Oak Tree 3.blend", height=12, tris=6000, dec_mat='(?i)bark', weld=0, maxtex=1024, alpha='(?i)leaf', texmat={'(?i)leaf': {'alpha': 'Oak Leaf Alpha.png', 'rough_v': 0.75}}, tags=['valley', 'tree'], credit='Oak Tree 3 - ' + UNK),
- dict(name='billboard', src=M + "Billboards/Billboard 1 - Single-Sided Metal Billboard On Pole With Platform/Billboard 1.blend", drop=r'^Alpha$', rotz=-90, tris=0, maxtex=1024, alpha='$^', face={'axis': 'y', 'sign': -1, 'min_area': 4.0}, tags=['lot', 'valley', 'redrock'], credit='Billboard 1 - ' + UV, note="advert panel = material 'Face' (UV 0..1): set .map / .emissiveMap"),
+ dict(name='oak_big', src=M + "Trees/Oak Tree 3 - Gnarled Spreading Oak/Oak Tree 3.blend", height=12, tris=2700, dec_mat='(?i)bark', weld=0, maxtex=1024, alpha='(?i)leaf', texmat={'(?i)leaf': {'alpha': 'Oak Leaf Alpha.png', 'rough_v': 0.75}}, tags=['valley', 'tree'], credit='Oak Tree 3 - ' + UNK),
+ dict(name='billboard', src=M + "Billboards/Billboard 1 - Single-Sided Metal Billboard On Pole With Platform/Billboard 1.blend", drop=r'^Alpha$', rotz=-90, tris=0, maxtex=1024, alpha='$^', face={'axis': 'y', 'sign': -1, 'min_area': 4.0}, tags=['lot', 'valley', 'redrock'], credit='Billboard 1 - ' + UV, note="advert panel = material 'Face' (UV 0..1, upright for three.js textures with default flipY): set .map / .emissiveMap"),
  dict(name='redrock_b', src=R1, hidden=True, keep=r'_LOD3$', nonuniform=[3.4, 5.2, 9.5], rotz=35, tris=1500, maxtex=2048, hue={'.': [-0.025, 1.3, 1.0]}, tags=['redrock'], credit='namaqualand_boulder_02 - ' + PH, note='tall formation (non-uniformly scaled scan)'),
  dict(name='redrock_c', src=R1, hidden=True, keep=r'_LOD3$', nonuniform=[6.5, 7.5, 5.0], rotz=120, tris=1500, maxtex=2048, hue={'.': [-0.025, 1.3, 1.0]}, tags=['redrock'], credit='namaqualand_boulder_02 - ' + PH, note='wide outcrop (non-uniformly scaled scan)'),
  dict(name='agave', src=M + "Plants/Shrub 2 - Blue Agave Rosette/Shrub 2.blend", dropmat='(?i)shadow|ground', length=1.5, tris=400, alpha='.', hue={'.': [-0.38, 0.38, 0.75]}, weld=0, maxtex=512, tags=['redrock', 'plant'], credit='Shrub 2 - ' + UNK),
@@ -99,10 +99,16 @@ SPECS += [
  gen('cactus', 'cactus', ['redrock', 'plant'], variant=0, sharp=80), gen('cactus_small', 'cactus', ['redrock', 'plant'], variant=1, sharp=80),
 ]
 
-OB = dict(src=M + "Trees/Oak Tree 3 - Gnarled Spreading Oak/Oak Tree 3.blend", height=12, tris=6000, dec_mat='(?i)bark', weld=0, maxtex=1024, alpha='(?i)leaf', texmat={'(?i)leaf': {'alpha': 'Oak Leaf Alpha.png', 'rough_v': 0.75}}, tags=['valley', 'tree'], credit='Oak Tree 3 - ' + UNK)
+OB = dict(src=M + "Trees/Oak Tree 3 - Gnarled Spreading Oak/Oak Tree 3.blend", height=12, tris=2700, dec_mat='(?i)bark', weld=0, maxtex=1024, alpha='(?i)leaf', texmat={'(?i)leaf': {'alpha': 'Oak Leaf Alpha.png', 'rough_v': 0.75}}, tags=['valley', 'tree'], credit='Oak Tree 3 - ' + UNK)
 def car(name, key, tris=7000, **kw): return dict(name=name, script='conv_car.py', src=SV + key + '.glb', tris=tris, **kw, tags=['lot', 'vehicle'], credit='Southline web vehicle set (' + key + ') <- Models/Cars - see Southline CREDITS.md / catalog.csv')
 SPECS += [dict(name='oak_big_autumn', **OB, hue={'(?i)leaf': [-0.15, 1.2, 1.2]}), dict(name='oak_big_gold', **{**OB, 'height': 10.5, 'rotz': 70}, hue={'(?i)leaf': [-0.095, 1.2, 1.35]}), dict(name='oak_big_red', **{**OB, 'height': 9.5, 'rotz': 200}, hue={'(?i)leaf': [-0.2, 0.95, 0.9]}),
           car('car_van', 'van1', paint=[0.62, 0.63, 0.62]), car('car_sedan', 'sedan1', paint=[0.05, 0.07, 0.12]), car('car_suv', 'suv1', paint=[0.18, 0.02, 0.02]), car('car_hatch', 'hatch1', paint=[0.3, 0.32, 0.34])]
+
+SPECS += [
+ dict(name='bush', src=M + "Plants/Shrub 1 - Round Green Cliff Shrub/Shrub 1.blend", height=1.2, weld=0, maxtex=1024, alpha='.', meta={'alphaTest': 0.4}, tags=['valley', 'heights', 'plant'], credit='Shrub 1 - ' + UNK),
+ dict(name='fern', src=M + "Plants/Fern 1 - Four Lush Fern Plants With Alpha Cards/Fern 1.blend", keep=r'^fern_02_a$', weld=0, maxtex=1024, alpha='.', texmat={'.': {'alpha': 'Fern 02 Alpha.png', 'rough_v': 0.7, 'nonormal': True}}, meta={'alphaTest': 0.4}, tags=['valley', 'plant'], credit='fern_02 - ' + PH),
+ dict(name='fern_b', src=M + "Plants/Fern 1 - Four Lush Fern Plants With Alpha Cards/Fern 1.blend", keep=r'^fern_02_d$', weld=0, maxtex=1024, alpha='.', texmat={'.': {'alpha': 'Fern 02 Alpha.png', 'rough_v': 0.7, 'nonormal': True}}, meta={'alphaTest': 0.4}, tags=['valley', 'plant'], credit='fern_02 - ' + PH),
+]
 
 _last = {}
 for _s in SPECS:

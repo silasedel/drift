@@ -18,6 +18,7 @@ const BODY = {
   sledge: { roll: 1.55, pitch: 1.6, squat: 0.0, heaveK: 0.9 }, kite: { roll: 1.1, pitch: 1.1, squat: 0.004, heaveK: 0.7 },
   brawler: { roll: 1.0, pitch: 1.05, squat: 0.004, heaveK: 0.7 }, sturm: { roll: 0.62, pitch: 0.7, squat: 0.016, heaveK: 0.5 },
   veloce: { roll: 0.7, pitch: 0.75, squat: 0.008, heaveK: 0.45 }, skoll: { roll: 0.5, pitch: 0.55, squat: 0.022, heaveK: 0.45 },
+  roan: { roll: 1.6, pitch: 1.6, squat: 0.0, heaveK: 0.9 }, lama: { roll: 0.85, pitch: 0.9, squat: 0.006, heaveK: 0.55 }, tempesta: { roll: 0.55, pitch: 0.6, squat: 0.02, heaveK: 0.45 },
 };
 const DUST = { valley: 0x7a6650, redrock: 0x9a5a3c, heights: 0xcfd6de, lot: 0x3a3a40, ring: 0x6a6c72 };
 
@@ -74,8 +75,8 @@ function buildDriver(d) {
   const lean = 0.36;                                                   // seat back angle from vertical (rad)
   const sh = new THREE.Vector3(hip.x, hip.y + 0.46 * Math.cos(lean), hip.z + 0.46 * Math.sin(lean));   // shoulder line
   const head = new THREE.Vector3(sh.x, sh.y + 0.21, sh.z - 0.02);
-  const add = (geo, mat, pos, rot, scale) => { const m = new THREE.Mesh(geo, mat); m.position.copy(pos); if (rot) m.rotation.set(rot[0], rot[1], rot[2]); if (scale) m.scale.set(scale[0], scale[1], scale[2]); m.castShadow = false; m.receiveShadow = false; g.add(m); return m; };
-  const limb = (a, b, r, mat) => { const dir = new THREE.Vector3().subVectors(b, a), len = dir.length(); const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, Math.max(0.01, len - r * 2), 3, 8), mat); m.position.copy(a).addScaledVector(dir, 0.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize()); m.castShadow = false; g.add(m); return m; };
+  const add = (geo, mat, pos, rot, scale) => { const m = new THREE.Mesh(geo, mat); m.position.copy(pos); if (rot) m.rotation.set(rot[0], rot[1], rot[2]); if (scale) m.scale.set(scale[0], scale[1], scale[2]); m.castShadow = false; m.receiveShadow = true; g.add(m); return m; };
+  const limb = (a, b, r, mat) => { const dir = new THREE.Vector3().subVectors(b, a), len = dir.length(); const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, Math.max(0.01, len - r * 2), 3, 8), mat); m.position.copy(a).addScaledVector(dir, 0.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize()); m.castShadow = false; m.receiveShadow = true; g.add(m); return m; };
   // torso (hips to shoulders), shoulders, neck
   limb(new THREE.Vector3(hip.x, hip.y + 0.06, hip.z + 0.03), new THREE.Vector3(sh.x, sh.y - 0.04, sh.z), 0.15, suit).scale.set(1.15, 1, 0.8);
   add(new THREE.CapsuleGeometry(0.075, 0.26, 3, 8), suit, sh, [0, 0, Math.PI / 2]);
@@ -99,6 +100,7 @@ function buildDriver(d) {
 }
 
 // ---------------------------------------------------------------------------------------------------- CarFX
+const METRICS = new Map();      // car id -> per-wheel { side, rimR, xOut, xDisc } (ray-measured once per car)
 export class CarFX {
   constructor(model, opts = {}) {
     this.model = model; this.entry = model.entry || {}; this.id = this.entry.id;
@@ -110,8 +112,11 @@ export class CarFX {
     const root = model.root; root.updateMatrixWorld(true);
     const inv = new THREE.Matrix4();
     // per wheel: rim radius, outer face and disc plane (measured from the meshes, in the non-spinning wheel carrier frame)
+    const cached = METRICS.get(this.id), measured = [];
     model.wheels.forEach((wheel, i) => {
       const carrier = wheel.parent; if (!carrier) return;
+      let side, rimR, xOut, xDisc;
+      if (cached && cached[i]) ({ side, rimR, xOut, xDisc } = cached[i]); else {
       inv.copy(carrier.matrixWorld).invert();
       const box = new THREE.Box3(), rimBox = new THREE.Box3(), tmp = new THREE.Box3(); let rimColor = null; const meshes = [];
       wheel.traverse((o) => {
@@ -121,9 +126,9 @@ export class CarFX {
         if (role !== 'tire') { rimBox.union(tmp); if (role === 'rim' || role === 'carbon') rimColor = rimColor || o.material.color; }
       });
       if (rimBox.isEmpty()) return;
-      const side = Math.sign(carrier.getWorldPosition(new THREE.Vector3()).applyMatrix4(new THREE.Matrix4().copy(root.matrixWorld).invert()).x) || (i % 2 ? 1 : -1);
-      const rimR = Math.max(rimBox.max.y - rimBox.min.y, rimBox.max.z - rimBox.min.z) / 2;
-      const xOut = side > 0 ? rimBox.max.x : rimBox.min.x;
+      side = Math.sign(carrier.getWorldPosition(new THREE.Vector3()).applyMatrix4(new THREE.Matrix4().copy(root.matrixWorld).invert()).x) || (i % 2 ? 1 : -1);
+      rimR = Math.max(rimBox.max.y - rimBox.min.y, rimBox.max.z - rimBox.min.z) / 2;
+      xOut = side > 0 ? rimBox.max.x : rimBox.min.x;
       // brake disc plane: rays along the axle at mid-disc radius; the most inboard consistent first hit is the friction face
       const rc = new THREE.Raycaster(), o = new THREE.Vector3(), dir = new THREE.Vector3(-side, 0, 0), hits = [];
       const cw = new THREE.Matrix4().copy(carrier.matrixWorld);
@@ -133,7 +138,9 @@ export class CarFX {
         const h = rc.intersectObjects(meshes, false)[0]; if (h) hits.push(side * h.point.applyMatrix4(inv).x);      // outboard positive
       }
       hits.sort((p, q) => p - q);
-      const xDisc = hits.length ? side * hits[Math.floor(hits.length * 0.2)] : side * 0.02;                     // the inboard cluster
+      xDisc = hits.length ? side * hits[Math.floor(hits.length * 0.2)] : side * 0.02;                           // the inboard cluster
+      }
+      measured[i] = { side, rimR, xOut, xDisc };
       // glow ring just outboard of the friction face (additive: invisible when cold; spokes and caliper hide it by depth)
       const rm = new THREE.MeshBasicMaterial({ map: ringTexture(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0, side: THREE.DoubleSide, toneMapped: true, fog: false });
       const ring = new THREE.Mesh(new THREE.CircleGeometry(rimR * 0.8, 40), rm); ring.rotation.y = side > 0 ? Math.PI / 2 : -Math.PI / 2; ring.position.set(xDisc + side * 0.006, 0, 0);
@@ -144,6 +151,7 @@ export class CarFX {
       const smear = new THREE.Mesh(new THREE.CircleGeometry(rimR * 0.985, 40), sm); smear.rotation.y = side > 0 ? Math.PI / 2 : -Math.PI / 2; smear.position.set(xOut - side * 0.012, 0, 0);
       smear.visible = false; smear.raycast = () => {}; smear.renderOrder = 4; carrier.add(smear); this.smears[i] = smear; this.own.push(sm); this.geos.push(smear.geometry);
     });
+    if (!cached && this.id) METRICS.set(this.id, measured);
     // driver
     if (this.entry.driver && opts.driver !== false) {
       this.driver = buildDriver(this.entry.driver); model.body.add(this.driver);
@@ -169,7 +177,7 @@ export class CarFX {
     }
     const tl = M.taillights || [], d = M.dims || {};
     const tail = new THREE.PointLight(0xff2a12, 0, 9, 1.8);
-    tail.position.set(0, (tl[0] ? tl[0].y : 0.7) + 0.05, (tl[0] ? tl[0].z : (d.rear || 2.2)) + 0.45); root.add(tail); all.push(tail);
+    tail.position.set(0, 0.32, (tl[0] ? tl[0].z : (d.rear || 2.2)) + 1.2); root.add(tail); all.push(tail);      // low and well behind: it lights the road and the smoke, not the car's own tail
     this.lights = { head, tail, all };
   }
 
@@ -245,7 +253,7 @@ export class CarFX {
     if (this.lights) {
       for (const L of this.lights.head) L.intensity = 1500;
       const T = this.lights.tail;
-      T.intensity = 2.2 + brk * 16 + rev * 10; T.color.setRGB(1, 0.16 + rev * 0.7, 0.07 + rev * 0.75);
+      T.intensity = 0.6 + brk * 4 + rev * 6; T.color.setRGB(1, 0.14 + rev * 0.72, 0.06 + rev * 0.78);
     }
     if (this.driver) this.driver.rotation.z = -(v.roll || 0) * B.roll * 0.5;          // the driver leans against the roll a little
   }

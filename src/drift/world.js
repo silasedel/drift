@@ -18,13 +18,14 @@ async function tex(name, opts) { const A = await getAssets(); if (!A || !name) r
 export async function prepareMap(def) {
   if (def._prepared) return def; def._prepared = true;
   // per-map look (sun, haze, exposure, grade) tuned separately in looks.js
-  try { const { LOOKS } = await import('./looks.js'); if (LOOKS && LOOKS[def.id]) def.env = { ...def.env, ...LOOKS[def.id] }; } catch (e) { /* optional */ }
-  const L = LAYERS[def.id];
+  const lk = def.like || def.id;                                    // a new map can borrow another map's look, ground and backdrop until it has its own
+  try { const { LOOKS } = await import('./looks.js'); const lo = LOOKS && (LOOKS[def.id] || LOOKS[lk]); if (lo) def.env = { ...def.env, ...lo }; } catch (e) { /* optional */ }
+  const L = LAYERS[def.id] || LAYERS[lk];
   if (L && !def.biome.city) {
     const [rock, ground, cover] = await Promise.all([tex(L.rock), tex(L.ground), tex(L.cover)]);
     if (rock && ground) {
       const ad = (t) => ({ map: t.map, normal: t.normalMap });
-      def.biome = { ...def.biome, layerTex: { rock: ad(rock), ground: ad(ground), cover: ad(cover || ground) }, pal: { ...def.biome.pal, ...(REAL_PAL[def.id] || {}) }, ...REAL_BIOME, rockLo: Math.min(def.biome.rockLo ?? 0.3, 0.26), rockHi: Math.min(def.biome.rockHi ?? 0.48, 0.4) };
+      def.biome = { ...def.biome, layerTex: { rock: ad(rock), ground: ad(ground), cover: ad(cover || ground) }, pal: { ...def.biome.pal, ...(REAL_PAL[def.id] || REAL_PAL[lk] || {}) }, ...REAL_BIOME, rockLo: Math.min(def.biome.rockLo ?? 0.3, 0.26), rockHi: Math.min(def.biome.rockHi ?? 0.48, 0.4) };
     }
   }
   try { const GA = await getAssets(); if (GA) await prepareGround(def, GA.loadTexSet); } catch (e) { console.warn('[tg] layered ground unavailable, using the three-layer fallback', e); }   // [tg] six-layer photo ground
@@ -61,7 +62,7 @@ export async function buildDriftContent(level, progress) {
   if (def.biome.flora) scatter.buildFlora(def.biome.flora);
   level.cones = []; level.solids = []; level.farPlane = 0; level.lampHeads = []; level.lamps = [];
   // far scenery wrapped around the horizon
-  const backdrop = await loadBackdrop(def.id, env);
+  const backdrop = await loadBackdrop(def.like || def.id, env);
   if (backdrop) { level.root.add(backdrop); level.updaters.push((dt, t, cam) => { if (cam) backdrop.position.copy(cam.position); }); }
   if (A) { try { await dressRoadside(level, A, progress); } catch (e) { console.warn('[drift] roadside dressing failed', e); } }
   scatter.finalize();

@@ -12,7 +12,7 @@
 // groundY. Pieces are a centimetre or two across, so they are kept at least ~1.3 px wide on screen.
 import * as THREE from 'three';
 import { ATMOS, ATMOS_GLSL } from '../../run/atmos.js';
-import { FX_SOFT_GLSL } from './stage.js';
+import { FX_SOFT_GLSL, streamBuffer, streamUpload } from './stage.js';
 
 export const CHIP = 0, SPARK = 1, DROP = 2;
 const STRIDE = 12;   // ax ay az size | bx by bz kind | r g b fade
@@ -42,9 +42,8 @@ varying vec2 vUv; varying vec4 vC; varying float vKind; varying float vZ; varyin
 ${ATMOS_GLSL}
 ${FX_SOFT_GLSL}
 void main(){
-  float vis = step(0.5, fxSoft(vZ, 0.04));
   float r2 = dot(vUv, vUv);
-  if (vis < 0.5 || r2 > 1.0) discard;
+  if (fxSoft(vZ, 0.04) < 0.2 || r2 > 1.0) discard;          // hard against the scene; still there behind car glass
   vec3 col; float a;
   if (vKind < 0.5) {
     // matte chip: a lump, lit from above
@@ -80,7 +79,7 @@ export class Bits {
     const geo = this.geometry = new THREE.InstancedBufferGeometry();
     geo.setIndex(quad.index); geo.setAttribute('position', quad.attributes.position); geo.setAttribute('uv', quad.attributes.uv);
     this._buf = new Float32Array(N * STRIDE);
-    const ib = this._ib = new THREE.InstancedInterleavedBuffer(this._buf, STRIDE, 1); ib.setUsage(THREE.DynamicDrawUsage);
+    const ib = this._ib = streamBuffer(new THREE.InstancedInterleavedBuffer(this._buf, STRIDE, 1));
     geo.setAttribute('aA', new THREE.InterleavedBufferAttribute(ib, 4, 0));
     geo.setAttribute('aB', new THREE.InterleavedBufferAttribute(ib, 4, 4));
     geo.setAttribute('aC', new THREE.InterleavedBufferAttribute(ib, 4, 8));
@@ -161,7 +160,7 @@ export class Bits {
       o += STRIDE; n++;
     }
     this.live = n; this.geometry.instanceCount = n;
-    if (n > 0) { this._ib.clearUpdateRanges(); this._ib.addUpdateRange(0, o); this._ib.needsUpdate = true; }
+    streamUpload(this._ib, o);
   }
   dispose() { (this.mesh.parent || this.scene).remove(this.mesh); this.geometry.dispose(); this.material.dispose(); }
 }

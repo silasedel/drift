@@ -112,11 +112,11 @@ export class Vehicle {
     const fadeV = u > 0 ? clamp((speed - 3) / 5, 0, 1) : 0;
     const caster = fadeV > 0 ? Math.atan2(vFrontR, Math.abs(u) + 1.5) * fadeV : 0;       // + = front axle sliding right
     const sIn = clamp(inp.steer, -1, 1);
-    const lockGrip = Math.min(lockRaw, S.slipPeakA * 1.5 + 0.04);
+    const lockGrip = Math.min(lockRaw, S.slipPeakA * 1.3 + 0.025);
     // keys are all-or-nothing, so they get the tighter lock sooner than a stick or a tilted phone
-    const lockEff = lerp(lockRaw, lockGrip, (inp.digital ? Math.sqrt(a) : a) * clamp((speed - 6) / 10, 0, 1) * (u > 0 ? 1 : 0));
+    const lockEff = lerp(lockRaw, lockGrip, (inp.digital ? Math.min(1, a * 2.5) : a) * clamp((speed - 3) / 6, 0, 1) * (u > 0 ? 1 : 0));
     const cGain = Math.min(1, a * 1.8);                                                   // hands off = wheels trail the travel direction from ~0.55 up
-    let target = -sIn * lockEff - caster * cGain - this.betaDot * (S.assistDamp ?? 0.1) * a * fadeV;   // steer right → negative delta (delta + = left)
+    let target = -sIn * lockEff - caster * cGain - this.betaDot * (S.assistDamp ?? 0.2) * a * fadeV;   // steer right → negative delta (delta + = left)
     if (u < -1) target += Math.atan2(vFrontR, Math.abs(u) + 1.5) * a * 0.9;               // rolling backwards: steer the other way
     // drift limit: past the angle, add opposite lock and ease the power so a held slide does not simply spin
     // (fades in with speed, so slow donuts and burnouts stay free; the limit opens up as assist comes down)
@@ -147,7 +147,7 @@ export class Vehicle {
     // the handbrake lever cuts the clutch while it is pulled (a drift car's clutch switch): the engine keeps its revs,
     // the rear axle is free to lock, and letting go dumps the revs back in
     const kicking = !!inp.clutch || this.handbrake > 0.45 || this.shiftT > 0 || ratio === 0;
-    const wheelRpm = Math.abs(this.wRear * ratio) * 60 / TAU;
+    const wheelRpm = Math.max(0, this.wRear * ratio) * 60 / TAU;     // zero while the wheels turn against the gear (rolling back in first)
     let engRpm, driveT = 0;
     if (kicking) {
       // clutch open: the engine revs freely
@@ -167,7 +167,8 @@ export class Vehicle {
     }
     // rev limiter: power tapers off over the last 2.5% so the engine holds the redline instead of banging on and off
     // (the flag still pulses for the sound and the dash)
-    const limK = clamp((S.redline * 1.005 - engRpm) / (S.redline * 0.025), 0, 1);
+    const redl = reverse ? S.redline * 0.55 : S.redline;              // reverse is governed: about 40 km/h
+    const limK = clamp((redl * 1.005 - engRpm) / (redl * 0.025), 0, 1);
     if (engRpm >= S.redline * 0.992 && this.throttle > 0.2) { this.limiter = true; this.limT = 0.05; } else if (this.limiter) { this.limT -= dt; if (this.limT <= 0) this.limiter = false; }
     // turbo boost lags behind throttle and revs
     let boostMul = 1;
@@ -176,21 +177,35 @@ export class Vehicle {
       this.boost += (tb - this.boost) * Math.min(1, dt * (tb > this.boost ? S.spool : 6));
       const lo = S.boostLow ?? 0.55; boostMul = lo + (1 - lo) * Math.pow(this.boost, S.boostExp ?? 1);
     } else this.boost = this.throttle;
-    // traction help (assist): going straight with the wheel near centre, the right foot is eased to keep the rears at the
-    // top of their grip instead of smoking them, so a floored launch hooks up. It lets go the moment you steer in, slide,
-    // touch the handbrake, brake or kick the clutch: wheelspin on purpose is always yours.
+    // traction help (assist 0.5 and up, fading out below): while the car is not sliding, the right foot is eased to keep
+    // the rears at the top of their grip instead of smoking them, so a floored launch or a floored corner exit hooks up
+    // rather than sitting on the limiter. It lets go the moment the car is sideways, or you pull the handbrake, kick the
+    // clutch or brake: wheelspin on purpose is always yours. (With assist low, flooring it in a corner is a power-over.)
     if (inp.clutch || this.handbrake > 0.3) this.tcOff = 1.2; else if (this.tcOff > 0) this.tcOff -= dt;
     let tc = 1;
     {
-      const want = clamp(a / 0.5, 0, 1) * (1 - clamp((Math.abs(sIn) - 0.3) / 0.3, 0, 1)) * (1 - clamp((Math.abs(this.beta) - 0.08) / 0.1, 0, 1)) * (this.tcOff > 0 || this.brake > 0.15 || reverse ? 0 : 1);
-      const sx = (this.wRear * wR - u) / Math.max(Math.abs(u), 2.2) / S.slipPeakK;      // rear slip against its peak
-      const hold = clamp(1 - (sx - 1.05) / 0.9, 0.04, 1);
+      // "sliding" = the rear axle is moving sideways well past its grip angle (judged by speed at donut pace, where angles mean little)
+      const vRl = Math.abs(vl + this.r * this.lr), aR = vRl / Math.max(Math.abs(u), 3) / S.slipPeakA;
+      const slidingK = speed > 5 ? clamp((aR - 1.35) / 0.8, 0, 1) : clamp((vRl - 0.9) / 1.0, 0, 1);
+      const want = clamp(a / 0.5, 0, 1) * (1 - slidingK) * (this.tcOff > 0 || this.brake > 0.15 || reverse || u < -0.5 ? 0 : 1);
+      // (measured against the OUTSIDE rear wheel: with a locked diff the inside one always scrubs in a tight turn, and
+      // judging by the axle's middle would stall the car at full lock)
+      const uOut = u + Math.abs(this.r) * S.track * 0.5;
+      const sx = (this.wRear * wR - uOut) / Math.max(Math.abs(uOut), 2.2) / S.slipPeakK;      // rear slip against its peak
+      // cornering already uses part of the tire: the drive gets what is left of the circle
+      const room = speed > 8 ? Math.sqrt(Math.max(0.05, 1.08 - Math.min(aR, 1.02) ** 2)) : 1.05;   // (walking pace: full drive, or full lock would stall it)
+      const hold = clamp(1 - (sx - room) / 0.9, 0.04, 1);
       this.tcW = (this.tcW ?? 0) + (want - (this.tcW ?? 0)) * Math.min(1, dt * 10);
       tc = 1 - this.tcW * (1 - hold);
+      // mid-slide the same foot keeps the wheelspin useful (a few m/s over road speed, more as speed rises) instead of
+      // pinning the engine on the limiter; a clutch kick or a handbrake release gets its burst first
+      // (a donut or a slow power turn gets more spin to work with, but still short of the limiter in first)
+      const spinCap = 3 + 0.2 * Math.max(u, 0) + 4.5 * clamp(1 - (speed - 4) / 6, 0, 1), wS = clamp(a / 0.5, 0, 1) * (this.tcOff > 0.7 || reverse ? 0 : 1);
+      tc = Math.min(tc, 1 - wS * (1 - clamp(1 - (this.wRear * wR - uOut - spinCap) / 2, 0.08, 1)));
       this.tcCut = (this.tcCut ?? 1) + (tc - (this.tcCut ?? 1)) * Math.min(1, dt * (tc < (this.tcCut ?? 1) ? 60 : 12)); tc = this.tcCut;
     }
     const engT = this.torqueAt(engRpm) * this.throttle * boostMul * this.powerCut * limK * tc;
-    const engBrake = engRpm > S.idle + 250 ? (0.06 + 0.1 * engRpm / S.redline) * S.torqueNm * (1 - this.throttle) : 0;
+    const engBrake = engRpm > S.idle + 250 ? (0.06 + 0.1 * engRpm / S.redline) * S.torqueNm * (S.engBrakeK ?? 1) * (1 - this.throttle) : 0;
     if (!kicking) driveT = (engT - engBrake + this.kick * S.torqueNm * (S.kickGain ?? 2.2) * this.clutch) * ratio * 0.9;
     this.rpm += (clamp(engRpm, S.idle * 0.9, S.redline * 1.02) - this.rpm) * Math.min(1, dt * 30);
     // ---- gearbox. Decisions use the shaft speed a real box sees: the faster of the wheels and the road (so wheelspin
@@ -201,21 +216,37 @@ export class Vehicle {
       const k = S.gears[this.gear - 1] * S.final * 60 / TAU, dirOK = this.gear >= 1 ? 1 : -1;
       const shaft = Math.max(0, this.wRear * dirOK, u / wR * dirOK) * k, x = shaft / S.redline;
       const sliding = Math.abs(this.beta) > 0.2 && speed > 6;
-      this.limHold = x > 0.955 && this.throttle > 0.3 ? this.limHold + dt : Math.max(0, this.limHold - dt * 3);   // time spent at the top of the gear
+      // top of the gear: the redline under power, much earlier on a light throttle
+      const xUp = lerp(0.6, 0.955, clamp((this.throttle - 0.25) / 0.5, 0, 1));
+      this.limHold = x > xUp && (this.throttle > 0.1 || x > 0.955) ? this.limHold + dt : Math.max(0, this.limHold - dt * 3);
+      // revs the NEXT gear would show at road speed: if the wheels are only up there because they are spinning (a donut,
+      // a slow slide), the next gear would bog the moment they hook up, so the box holds the gear on the limiter instead
+      const kUp = this.gear < S.gears.length ? S.gears[this.gear] * S.final * 60 / TAU / wR / S.redline : 0;
+      const xRoadUp = Math.max(0, u) * kUp;
+      // mid-slide the same question is asked of the car's whole speed (the forward part sags with the angle): if the next
+      // gear would still be at half revs, take it rather than hang on the limiter. The down-shift rule below uses the same
+      // measure, so the two cannot chase each other.
+      const xSpeedUp = speed * kUp;
       const up = this.gear < S.gears.length, dn = this.gear > 1;
       const xDn = dn ? x * S.gears[this.gear - 2] / S.gears[this.gear - 1] : 9;             // where the revs would land one gear down
       if (opt.auto) {
         if (this.shiftT <= 0 && !(this.handbrake > 0.45) && !inp.clutch) {
           // up at the top of the gear: at once when driving straight, after a moment on the limiter mid-slide (a slide wants the revs)
-          if (up && this.limHold > (sliding ? 0.4 : 0.04) && this.sinceShift > 0.3) { this.shift(1); this.limHold = 0; }
+          if (up && this.limHold > (sliding ? 0.4 : lerp(0.9, 0.04, clamp((this.throttle - 0.3) / 0.5, 0, 1))) && this.sinceShift > 0.3 && (sliding ? xSpeedUp > 0.5 : xRoadUp > 0.4)) { this.shift(1); this.limHold = 0; }
           // down when the revs have fallen out of the power (sooner with the throttle down), never onto the lower gear's limiter,
           // and not straight after an up-shift unless the car has really slowed
-          else if (dn && x < lerp(0.34, 0.5, this.throttle) && xDn < 0.8 && this.sinceShift > (x < 0.26 ? 0.25 : 0.9)) this.shift(-1);
+          // (mid-slide the engine has to stay in its power: the box keeps the revs above half)
+          // Sideways, the wheels only see the forward part of the car's speed, so the revs sag with the angle: judged by
+          // the car's whole speed there, or the box would drop a gear at every big slide and take it back at every exit.
+          else if (dn && x < (sliding ? 0.52 : lerp(0.34, 0.48, this.throttle)) && xDn < 0.8 && (!sliding || speed / wR * k / S.redline < 0.5) && this.sinceShift > (x < 0.26 ? 0.25 : 0.9)) this.shift(-1);
+        } else if (this.handbrake > 0.45 && dn && this.shiftT <= 0 && this.sinceShift > 0.12 && Math.max(0, u) / wR * k / S.redline < 0.46) {
+          // handbrake pulled (clutch is cut): take the gear the slide will want, as a driver does with the lever in hand
+          this.shift(-1);
         }
       } else {
         if (inp.shiftUp) this.shift(1); if (inp.shiftDown && xDn < 1.02) this.shift(-1);
         // manual, but the box will not let the engine sit on the limiter for long or lug below idle
-        if (up && this.limHold > 1.1 && this.shiftT <= 0) { this.shift(1); this.limHold = 0; }
+        if (up && this.limHold > 1.1 && x > 0.955 && xRoadUp > 0.4 && this.shiftT <= 0) { this.shift(1); this.limHold = 0; }
         else if (dn && shaft < S.idle * 1.15 && this.shiftT <= 0 && this.sinceShift > 0.4) this.shift(-1);
       }
     } else if (!opt.auto) { if (inp.shiftUp) this.shift(1); if (inp.shiftDown) this.shift(-1); }

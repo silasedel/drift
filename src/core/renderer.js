@@ -119,7 +119,8 @@ const GradeShader = {
 };
 
 // `photo` blocks are only read by the photoreal pipeline (photoreal.js / drift reflect.js):
-//   taa: temporal AA (jittered projection + reprojected history; replaces MSAA), taaBurst: sub-frames rendered after a camera cut
+//   taa: temporal AA (jittered projection + reprojected history; replaces MSAA). After a camera cut the history refills over a few
+//        frames; under ?dev (stills for review) it is refilled at once with a burst of 6 jittered sub-frames (taaBurst)
 //   msaa: samples of the HDR scene target when taa is off, fxaa: post AA when taa is off
 //   ao / haze: sample counts of the half-res passes (0 = off), mb: motion blur taps (0 = off), dof: depth-of-field taps (0 = off)
 //   probe: car reflection cube faces refreshed per frame (0 = static sky reflections), probeSize, planar: wet-road mirror scale (0 = off)
@@ -130,12 +131,13 @@ export const QUALITY = {
   medium: { pixelRatio: 1.0,  bloom: true,  antialias: false, bloomScale: 0.35, drawDistance: 0.8, particles: 0.7, shadows: true, shadowSize: 1024, shadowExtent: 380, rays: 12,
             photo: { taa: false, msaa: 0, fxaa: true, ao: 5, haze: 6, mb: 6, dof: 16, bloomMips: 5, probe: 1, probeSize: 128, planar: 0.35, farShadow: 1024, lampShadow: 512 } },
   high:   { pixelRatio: 1.5,  bloom: true,  antialias: true,  bloomScale: 0.5,  drawDistance: 1.0, particles: 1.0, shadows: true, shadowSize: 2048, shadowExtent: 520, rays: 24,
-            photo: { taa: true, taaBurst: 6, msaa: 4, fxaa: true, ao: 8, haze: 10, mb: 8, dof: 24, bloomMips: 6, probe: 2, probeSize: 256, planar: 0.5, farShadow: 2048, lampShadow: 1024 } },
+            photo: { taa: true, msaa: 4, fxaa: true, ao: 8, haze: 10, mb: 8, dof: 24, bloomMips: 6, probe: 2, probeSize: 256, planar: 0.5, farShadow: 2048, lampShadow: 1024 } },
   ultra:  { pixelRatio: 2.0,  bloom: true,  antialias: true,  bloomScale: 0.5,  drawDistance: 1.0, particles: 1.0, shadows: true, shadowSize: 4096, shadowExtent: 700, rays: 32,
-            photo: { taa: true, taaBurst: 8, msaa: 4, fxaa: true, ao: 12, haze: 16, mb: 12, dof: 40, bloomMips: 7, probe: 3, probeSize: 512, planar: 0.6, farShadow: 2048, lampShadow: 1024 } },
+            photo: { taa: true, msaa: 4, fxaa: true, ao: 12, haze: 16, mb: 12, dof: 40, bloomMips: 7, probe: 3, probeSize: 512, planar: 0.6, farShadow: 2048, lampShadow: 1024 } },
 };
 // dev overrides: ?aa=taa|msaa|fxaa|none picks the anti-aliasing path whatever the tier (comparisons), ?drs=1 forces dynamic resolution on
 const URLQ = typeof location !== 'undefined' ? new URLSearchParams(location.search) : new Map();
+if (URLQ.has('dev')) for (const k in QUALITY) QUALITY[k].photo.taaBurst = 6;
 if (URLQ.get('aa')) for (const k in QUALITY) { const P = QUALITY[k].photo, aa = URLQ.get('aa'); P.taa = aa === 'taa'; P.msaa = aa === 'msaa' ? 4 : 0; P.fxaa = aa === 'fxaa' || aa === 'msaa'; }
 
 export class Renderer {
@@ -192,13 +194,41 @@ export class Renderer {
   }
   applyQuality(name) {
     this.qualityName = name;
-    this.q = QUALITY[name] || QUALITY.high;
+    const base = QUALITY[name] || QUALITY.high;
+    this.q = { ...base, photo: { ...(base.photo || {}) } };      // a private copy: the Settings overrides below never leak into the tier table
+    this.applyOverrides();
     if (!this.photoreal) {
       this.bloomPass.enabled = this.q.bloom;
       this.finalPass.material.defines.RAY_SAMPLES = this.q.rays || 0;
       this.finalPass.material.needsUpdate = true;
     }
     this.resize();
+  }
+  // Settings > Graphics, applied on top of the quality tier (each key optional, 'auto' / undefined = what the tier says):
+  //   scale        'auto' = dynamic resolution, or a pixel ratio 0.5 .. 2 (fixed, dynamic resolution off)
+  //   aa           'auto' | 'off' | 'fxaa' | 'msaa' | 'taa'
+  //   shadows      'auto' | 'off' | 'low' | 'high'      (call level.setupShadows(renderer.q) afterwards, as after applyQuality)
+  //   reflections  'auto' | 'off' | 'low' | 'high'      (car probe + wet-road mirror)
+  //   motionBlur   'auto' | 'off' | 'low' | 'high'
+  // Returns renderer.q. Survives applyQuality(); pass {} or all 'auto' to clear.
+  setOverrides(o = {}) { this.overrides = { ...o }; this.applyQuality(this.qualityName); return this.q; }
+  applyOverrides() {
+    const o = this.overrides || {}, q = this.q, P = q.photo, on = (v) => v !== undefined && v !== null && v !== 'auto';
+    const fixed = on(o.scale) && +o.scale > 0;
+    if (fixed) q.pixelRatio = Math.min(2, Math.max(0.5, +o.scale));
+    if (this.drs) { this.drs.user = fixed; if (fixed && this.pipe) this.pipe.setScale(1); }
+    if (on(o.aa)) { P.taa = o.aa === 'taa'; P.msaa = o.aa === 'msaa' ? 4 : 0; P.fxaa = o.aa === 'fxaa' || o.aa === 'msaa'; }
+    if (on(o.shadows)) {
+      if (o.shadows === 'off') { q.shadows = false; P.farShadow = 0; P.lampShadow = 0; }
+      else if (o.shadows === 'low') { q.shadows = true; q.shadowSize = 1024; P.farShadow = 0; P.lampShadow = 0; }
+      else { q.shadows = true; q.shadowSize = Math.max(2048, q.shadowSize || 0); P.farShadow = 2048; P.lampShadow = 1024; }
+    }
+    if (on(o.reflections)) {
+      if (o.reflections === 'off') { P.probe = 0; P.planar = 0; }
+      else if (o.reflections === 'low') { P.probe = 1; P.probeSize = 128; P.planar = 0.35; }
+      else { P.probe = Math.max(2, P.probe | 0); P.probeSize = Math.max(256, P.probeSize | 0); P.planar = Math.max(0.5, P.planar || 0); }
+    }
+    if (on(o.motionBlur)) P.mb = o.motionBlur === 'off' ? 0 : o.motionBlur === 'low' ? 6 : 12;
   }
   setWorld(scene, camera) {
     this.worldScene = scene; this.worldCamera = camera;
@@ -221,7 +251,7 @@ export class Renderer {
     const L = this.pipe.look, fx = this.fx;
     L.exposure = env.exposure ?? 1; L.tone = TONE[env.tone] ?? TONE.agx;
     L.ao = env.ao ?? 1; L.aoPower = env.aoPower ?? 1.6; L.aoRadius = env.aoRadius ?? 1.1; L.aoDist = env.aoDist ?? 70;
-    L.haze = env.haze ?? 1; L.hazeIso = env.hazeIso ?? 0.12; L.hazeFar = env.hazeFar ?? 2600; L.halo = env.halo ?? 0; L.haloFall = env.haloFall ?? 0.06;
+    L.haze = env.haze ?? 1; L.hazeIso = env.hazeIso ?? 0.12; L.hazeFar = env.hazeFar ?? 2600; L.halo = env.halo ?? 0; L.haloFall = env.haloFall ?? 0.06; L.haloBeam = env.haloBeam ?? 0;
     L.bloomClamp = env.bloomClamp ?? 12; L.bloomKnee = env.bloomKnee ?? 0.5;
     L.ae = env.ae ?? 0; L.aeRef = env.aeRef ?? 0.2; L.aeMin = env.aeMin ?? 0.6; L.aeMax = env.aeMax ?? 2.2; L.aeUp = env.aeUp ?? 2.2; L.aeDown = env.aeDown ?? 1.0;
     L.flare = env.flare ?? 0.6; L.flareStreak = env.flareStreak ?? 0.6; L.flareGhosts = env.flareGhosts ?? 1; L.flareLamps = env.flareLamps ?? 0.5;
@@ -233,6 +263,7 @@ export class Renderer {
   }
   setAtmosphere(atmos, glsl) { if (this.photoreal) this.pipe.setAtmosphere(atmos, glsl); }
   setLamps(list) { if (this.photoreal) this.pipe.setLamps(list); }
+  setSun(light) { if (this.photoreal) this.pipe.setSun(light); }
   // what the camera is doing: { menu, showroom } switch motion blur off and depth of field (focused on the car) on;
   // photo: { aperture (m, default 0.09), focus (m, default the car) } | null is the photo mode
   setView(v) { if (this.photoreal) this.pipe.setView(v); }
@@ -261,7 +292,7 @@ export class Renderer {
     const est = (n, k) => ms * px(n) / here * k;                  // k: rough feature cost relative to this tier
     const rel = { low: 0.45, medium: 0.7, high: 1, ultra: 1.1 }, k0 = rel[this.qualityName] || 1;
     let tier = 'low';
-    for (const n of ['ultra', 'high', 'medium']) if (est(n, rel[n] / k0) <= budget) { tier = n; break; }
+    for (const n of ['ultra', 'high', 'medium']) if (est(n, rel[n] / k0) <= budget * (n === 'ultra' ? 0.65 : 1)) { tier = n; break; }   // ultra only with real headroom
     return { tier, ms: +ms.toFixed(2), calib };
   }
   resize() {
@@ -284,21 +315,27 @@ export class Renderer {
     this.width = w; this.height = h;
   }
   render(dt, t) {
-    if (this.photoreal) { this.pipe.render(dt, t); if (this.drs.on) this.autoScale(dt); return; }
+    if (this.photoreal) { this.pipe.render(dt, t); if (this.drs.on && !this.drs.user) this.autoScale(this.frameDt || dt); this.frameDt = 0; return; }
     this.fx.uTime.value = t;
     this.overlayPass.enabled = this.overlayEnabled;
     this.composer.render(dt);
   }
-  // dynamic resolution: GPU frame time (timer queries) when available, else the frame interval
+  // Dynamic resolution. Two signals over a ~0.75 s window: the frame interval (are we missing 60 Hz?) and the GPU time of
+  // the whole frame from timer queries (how much headroom is there?). Steps down a ladder of render scales when frames run
+  // long, and back up only when the GPU time predicts the larger size fits. The canvas keeps its size: the final pass upsamples.
   autoScale(dt) {
-    const D = this.drs, pipe = this.pipe;
-    if (D.hold > 0) { D.hold--; return; }
-    let ms = pipe.gpuMs;
-    if (!ms) { D.slow = D.slow * 0.9 + (dt * 1000) * 0.1; ms = D.slow > 19 ? D.target * 1.3 : D.slow < 17.2 && pipe.scale < 1 && (D.probe = (D.probe || 0) + 1) > 300 ? D.target * 0.6 : D.target * 0.9; if (ms < D.target * 0.7) D.probe = 0; }
-    let s = pipe.scale;
-    if (ms > D.target * 1.06) s = Math.max(D.min, s * Math.max(0.85, Math.sqrt(D.target / ms)));
-    else if (ms < D.target * 0.72 && s < 1) s = Math.min(1, s + 0.05);
+    const D = this.drs, pipe = this.pipe, L = D.ladder || (D.ladder = [1, 0.85, 0.7, 0.6, 0.5]);
+    if ((typeof document !== 'undefined' && document.hidden) || !(dt > 0) || dt > 0.2) { D.n = 0; D.acc = 0; return; }
+    D.n = (D.n || 0) + 1; D.acc = (D.acc || 0) + dt; D.cool = Math.max(0, (D.cool || 0) - dt);
+    if (D.acc < 0.75 || D.n < 12) return;
+    const avg = D.acc / D.n * 1000, gpu = pipe.gpuMs || 0; D.n = 0; D.acc = 0; D.avg = avg;
+    let i = L.indexOf(pipe.scale); if (i < 0) i = 0;
+    const budget = D.target;                                     // ms of GPU time we allow (leaves room for the compositor)
+    if ((avg > 19.2 || gpu > budget * 1.12) && i < L.length - 1 && L[i + 1] >= D.min) {
+      // very long frames skip a rung
+      i += (avg > 28 || gpu > budget * 1.7) && i < L.length - 2 && L[i + 2] >= D.min ? 2 : 1; D.cool = 4;
+    } else if (i > 0 && D.cool <= 0 && avg < 17.4 && (!gpu || gpu * (L[i - 1] / L[i]) ** 2 < budget * 0.85)) { i--; D.cool = gpu ? 2.5 : 8; }
     else return;
-    if (Math.abs(s - pipe.scale) >= 0.045 || (s === 1 && pipe.scale < 1)) { pipe.setScale(s); pipe.gpuMs = 0; D.hold = 45; }
+    pipe.setScale(L[i]); pipe.gpuMs = 0;
   }
 }

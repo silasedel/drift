@@ -20,9 +20,10 @@
 // tick table for idle, slow random pitch/level wander (jitter, idle lope), overrun crackle, turbo whistle, wastegate
 // and blow-off.
 //
-// World: engine + tires + effects + ambience bed → pause gate → map acoustics (trench boom, snow/hull tone,
-// two cross-panned slap-back delays keyed to wall distance, a per-map generated reverb impulse) → camera filter →
-// stinger duck → master (compressor → limiter → soft clip, ≈ +9 dB make-up on quiet material).
+// World: engine + tires + effects + ambience bed → map acoustics (trench boom, snow/hull tone, two cross-panned
+// slap-back delays keyed to wall distance, a per-map generated reverb impulse) → camera filter → stinger duck →
+// pause gate → master (compressor → limiter → soft clip, ≈ +9 dB make-up on quiet material). The gate is the last
+// world stage, so suspend(true) leaves nothing of the car or the map audible — only the interface bus.
 // dev/audio.js renders all of it through an OfflineAudioContext and reports the numbers; nothing needs speakers.
 
 /**
@@ -39,6 +40,8 @@ export const TUNE = {
   blowoff: 1,     // blow-off / flutter on lift
   wastegate: 1,   // wastegate roar at full boost
   pops: 1,        // 'pop' / 'backfire' one-shots
+  limiter: 1,     // depth of the rev-limiter stutter (0 = just holds at the limit, 1.6 = hard cut)
+  shift: 1,       // gearbox sounds and the size of the torque gap / kick around a shift
   squeal: 1,      // pitched tire howl
   scrub: 1,       // broadband tire scrub hiss
   spray: 1,       // wet-road spray
@@ -173,7 +176,14 @@ const VOICES = {
 };
 
 function engineDef(car) {
-  // a known car id wins; otherwise recognise the six from their spec so the voices work before the id is wired
+  const d = baseDef(car), v = car.voice;
+  return v && typeof v === 'object' ? { ...d, ...v, turbo: v.turbo ? { ...TURBO, ...d.turbo, ...v.turbo } : d.turbo } : d;
+}
+function baseDef(car) {
+  // an explicit voice name wins, then a known car id; otherwise recognise the layout from the spec, so a new car
+  // (or one whose id is not wired yet) still lands on the closest tuned voice
+  const named = typeof car.voice === 'string' ? car.voice : car.voice && car.voice.like;
+  if (named && (VOICES[named] || ENGINES[named])) return VOICES[named] || ENGINES[named];
   if (car.id && VOICES[car.id]) return VOICES[car.id];
   if (car.engine === 'v8') return car.turbo ? (car.redline >= 8000 ? VOICES.skoll : VOICES.veloce) : (car.redline <= 6300 ? VOICES.sledge : VOICES.brawler);
   if (car.engine === 'flat6') return VOICES.sturm;
@@ -259,6 +269,9 @@ const surfCode = (k) => (k === 'kerb' ? 5 : k === 'grass' ? 1 : k === 'gravel' |
 const ENVS = {
   none: { lp: 20000, shelf: 0, low: 0, slap: 0, slapLP: 4000, fb: 0, wall: 30, enc: 0, rev: 0, boom: 1,
     ir: { dur: 0.85, pow: 3.2, dark: 0, early: 6, span: 0.11 }, wind: 1, road: 1, wet: 0, rain: 0, water: 0, beds: [] },
+  // any outdoor map this file has not met: light air, one faint distant slap
+  open: { lp: 20000, shelf: 0, low: 0, slap: 0.1, slapLP: 3000, fb: 0.1, wall: 40, enc: 0.2, rev: 0.04, boom: 1,
+    ir: { dur: 0.8, pow: 3.6, dark: 0, early: 5, span: 0.14 }, wind: 1, road: 1, wet: 0, rain: 0, water: 0, beds: ['breeze'] },
   // open wet harbor pad at night: dry and wide, one late soft slap off the sheds, city far away, rain on everything
   lot: { lp: 20000, shelf: 0, low: 0, slap: 0.12, slapLP: 2400, fb: 0.1, wall: 46, enc: 0.15, rev: 0.04, boom: 0.6,
     ir: { dur: 0.7, pow: 4.5, dark: 0, early: 4, span: 0.16 }, wind: 1, road: 1, wet: 0.55, rain: 0.5, water: 0, beds: ['breeze', 'city', 'rain'] },
@@ -282,7 +295,7 @@ const FREQ = 0, LOAD = 1, DRIVE = 2, LPF = 3, LEVEL = 4, INT_F = 5, INT_G = 6, H
   LOPE_A = 11, LOPE_D = 12, TW_F = 13, TW_G = 14, TH_G = 15, TH_F = 16, TICK = 17, WG_G = 18, AX0 = 19, AX1 = 28,
   ROAD_F = 37, ROAD_G = 38, WIND_F = 39, WIND_G = 40, OFF_F = 41, OFF_G = 42, OFF_R = 43, OFFH_F = 44, OFFH_G = 45, OFF_Q = 46,
   PING_G = 47, PING_R = 48, KERB_F = 49, KERB_G = 50, KERB_P = 51, SPRAY_G = 52, IN_LP = 53, IN_ENG = 54, IN_TIRE = 55,
-  SLAP_T1 = 56, SLAP_T2 = 57, SLAP_G = 58, REV_G = 59, BOOM = 60, BED_RIVER = 61, BED_RAIN = 62, NPARAM = 64;
+  SLAP_T1 = 56, SLAP_T2 = 57, SLAP_G = 58, REV_G = 59, BOOM = 60, BED_RIVER = 61, BED_RAIN = 62, BED_LIVE = 63, NPARAM = 64;
 const A_SCR_F = 0, A_SCR_G = 1, A_SQ_F1 = 2, A_SQ_F2 = 3, A_SQ_O = 4, A_SQ_G = 5, A_PAN = 6, A_OSC_G = 7, A_JUD = 8;
 const UNSET = 1e30;
 
@@ -302,7 +315,7 @@ export class DriftAudio {
     this.muted = false;
     this.vol = { master: 0.8, engine: 0.85, tires: 0.8, sfx: 0.9, ambience: 0.8 };
     this.tune = { ...TUNE };
-    this.car = { id: '', engine: 'i4', cylinders: 4, idle: 900, redline: 7200, turbo: false };
+    this.car = { id: '', voice: null, engine: 'i4', cylinders: 4, idle: 900, redline: 7200, turbo: false };
     this.def = ENGINES.i4;
     this.map = 'none';
     this.env = ENVS.none;
@@ -311,7 +324,8 @@ export class DriftAudio {
     this._cnt = new Int8Array(6);
     this._t = 0;
     this._paused = false;
-    this._crk = 0; this._boostHold = 0; this._bovArmed = false; this._hbOn = false; this._clutch = false;
+    this._crk = 0; this._lim = 0; this._boostHold = 0; this._bovArmed = false; this._hbOn = false; this._clutch = false;
+    this._live = false; this._rpm = 0; this._shT = -1; this._shRpm = 0; this._wdT = 0;
     this._last = {};
     this._sleepT = 0;
     this._rand = mulberry(this._seed ^ 0x9e3779b9);
@@ -319,7 +333,7 @@ export class DriftAudio {
 
   static get ENGINES() { return Object.keys(ENGINES); }
   static get VOICES() { return Object.keys(VOICES); }
-  static get MAPS() { return Object.keys(ENVS).filter((k) => k !== 'none'); }
+  static get MAPS() { return Object.keys(ENVS).filter((k) => k !== 'none' && k !== 'open'); }
 
   /** Combustion events per second at `rpm` for the current car (piston: rpm/60 × cylinders/2; rotary: rpm/60 × rotors). */
   firingHz(rpm) { return rpm / 60 / this.def.revs * this.def.fire.length; }
@@ -341,6 +355,7 @@ export class DriftAudio {
     this._applyVolumes(0);
     this._applyCar(true);
     this._applyEnv();
+    if (!this.offline) this._wdT = setInterval(() => this._watch(), 250);
     this._wake();
     return this;
   }
@@ -362,11 +377,17 @@ export class DriftAudio {
    * with suspend(true, true) (tab hidden). suspend(false) brings everything back.
    */
   suspend(on, hard = false) {
+    const was = this._paused;
     this._paused = !!on;
     if (!this.ready) return;
-    const ctx = this.ctx, t = ctx.currentTime;
-    this.worldGate.gain.cancelScheduledValues(t);
-    this.worldGate.gain.setTargetAtTime(on ? 0 : 1, t, on ? 0.03 : 0.06);
+    const ctx = this.ctx, t = ctx.currentTime, g = this.worldGate.gain;
+    if (was !== this._paused) {
+      // linear ramps reach exactly 0 / 1: a paused world is digital silence, and coming back is click-free
+      g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(on ? 0 : 1, t + (on ? 0.07 : 0.12));
+      // drop every car and map voice behind the closed gate, so nothing stale is there when it opens again:
+      // the engine only comes back from the first update() after the resume, fading in at its true revs
+      this._silenceWorld();
+    }
     if (this.offline) return;
     clearTimeout(this._sleepT);
     if (!on) { this._wake(); return; }
@@ -374,11 +395,35 @@ export class DriftAudio {
     this._sleepT = setTimeout(() => { if (this._paused && ctx.state === 'running') ctx.suspend(); }, 15000);
   }
 
-  /** @param {{ id?: string, engine: string, cylinders?: number, idle?: number, redline?: number, turbo?: boolean }} car */
+  // Fade all continuous car/map voices to nothing (the graph keeps running). update() brings them back.
+  _silenceWorld() {
+    if (!this.ready) return;
+    const t = this.ctx.currentTime, E = this.eng, T = this.tire;
+    const z = (p) => { p.cancelScheduledValues(t); p.setTargetAtTime(0, t, 0.02); };
+    z(E.level.gain); z(E.intG.gain); z(E.hissG.gain); z(E.tickG.gain); z(E.crkG.gain); z(E.twG.gain); z(E.thG.gain); z(E.wgG.gain); z(E.chopDepth.gain);
+    for (const X of T.ax) { z(X.scrG.gain); z(X.sqG.gain); z(X.judG.gain); }
+    z(T.roadG.gain); z(T.windG.gain); z(T.offG.gain); z(T.offHG.gain); z(T.pingG.gain); z(T.kerbG.gain); z(T.sprayG.gain);
+    z(this.slapSend.gain); z(this.revWorld.gain); z(this.bedLive.gain);
+    this._pv.fill(UNSET);
+    this._live = false; this._crk = 0; this._lim = 0; this._bovArmed = false; this._boostHold = 0; this._shT = -1; this._hbOn = false; this._clutch = false;
+  }
+  // Safety net for a live context: if the game stops calling update() without suspending (loading screen, hidden
+  // tab, a crash in the frame loop) the car must not drone on.
+  _watch() {
+    if (this.ready && this._live && !this._paused && (this.offline || this.ctx.state === 'running') && this.ctx.currentTime - this._t > 0.45) this._silenceWorld();
+  }
+
+  /**
+   * @param {{ id?: string, engine: string, cylinders?: number, idle?: number, redline?: number, turbo?: boolean, voice?: string|object }} car
+   *   engine: 'i4'|'i6'|'v6'|'v8'|'v8f' (flat-plane)|'v10'|'v12'|'flat6'|'rotary' — any other name becomes an even-firing
+   *   engine with `cylinders`. id selects a tuned voice when one exists. voice: the name of a voice/engine to use
+   *   instead, or an object of recipe overrides ({ like: 'skoll', tilt: 8, lope: 0.1, turbo: { bov: 2 } … }).
+   */
   setCar(car) {
     const c = this.car;
     if (car) {
       c.id = car.id ? String(car.id).toLowerCase() : '';
+      c.voice = car.voice || null;
       if (car.engine) c.engine = String(car.engine).toLowerCase();
       c.cylinders = car.cylinders > 0 ? car.cylinders | 0 : (DEFAULT_CYL[c.engine] || 4);
       if (car.redline > 0) c.redline = +car.redline;
@@ -398,14 +443,21 @@ export class DriftAudio {
   }
 
   /**
-   * Choose the map's acoustics and ambience bed. Unknown ids give a neutral, dry world.
-   * @param {string} id  'lot' | 'valley' | 'heights' | 'redrock' | 'ring'
-   * @param {{ wet?: number, rain?: number, water?: number, enclosure?: number, wallDist?: number }} [o]  map-wide defaults
+   * Choose the map's acoustics and ambience bed.
+   * @param {string} id  'lot' | 'valley' | 'heights' | 'redrock' | 'ring'; any other id gets a generic open-air preset
+   * @param {object} [o]  `like`: borrow a known map's preset for a new map (e.g. setMap('circuit', { like: 'valley' }));
+   *   map-wide defaults `wet`, `rain`, `water`, `enclosure`, `wallDist`; or any preset key (slap, rev, shelf, lp, beds …)
    */
   setMap(id, o) {
-    const base = ENVS[id] || ENVS.none;
-    this.map = ENVS[id] ? id : 'none';
-    this.env = o ? { ...base, wet: o.wet ?? base.wet, rain: o.rain ?? base.rain, water: o.water ?? base.water, enc: o.enclosure ?? base.enc, wall: o.wallDist ?? base.wall } : base;
+    const base = ENVS[id] || (o && ENVS[o.like]) || (id ? ENVS.open : ENVS.none);
+    this.map = id || 'none';
+    if (o) {
+      const env = { ...base, ...o };
+      if (o.enclosure != null) env.enc = o.enclosure;
+      if (o.wallDist != null) env.wall = o.wallDist;
+      if (!Array.isArray(env.beds)) env.beds = base.beds;
+      this.env = env;
+    } else this.env = base;
     if (this.ready) this._applyEnv();
   }
 
@@ -512,21 +564,22 @@ export class DriftAudio {
     comp.connect(lim);
     this.master = this._gain(0, comp);
     // world (everything that stops when the game pauses):
-    //   buses → pause gate → trench boom → snow/air shelf → hull warmth → camera low-pass → stinger duck → master
-    this.worldDuck = this._gain(1, this.master);
+    //   buses → trench boom → snow/air shelf → hull warmth → camera low-pass → stinger duck → pause gate → master
+    this.worldGate = this._gain(1, this.master);
+    this.worldDuck = this._gain(1, this.worldGate);
     this.insideLP = this._biquad('lowpass', 20000, 0.6, this.worldDuck, true);
     this.envLow = this._biquad('lowshelf', 200, 0.7, this.insideLP); this.envLow.gain.value = 0;
     this.envShelf = this._biquad('highshelf', 3000, 0.7, this.envLow); this.envShelf.gain.value = 0;
     this.envBoom = this._biquad('peaking', 135, 1.1, this.envShelf, true); this.envBoom.gain.value = 0;
-    this.worldGate = this._gain(1, this.envBoom);
-    this.engineBus = this._gain(0, null); this.insideEng = this._gain(1, this.worldGate); this.engineBus.connect(this.insideEng);
-    this.tireBus = this._gain(0, null); this.insideTire = this._gain(1, this.worldGate); this.tireBus.connect(this.insideTire);
-    this.ambBus = this._gain(0, this.worldGate);        // road roar + wind (tire volume, no camera duck)
-    this.bedBus = this._gain(0, this.worldGate);        // map ambience bed
-    this.worldSfx = this._gain(0, this.worldGate);      // crash / scrape / cone / cabin clicks
-    this.uiBus = this._gain(0, this.master);            // menu + scoring sounds: dry, never paused, never ducked
+    this.worldSum = this._gain(1, this.envBoom);
+    this.engineBus = this._gain(0, null); this.insideEng = this._gain(1, this.worldSum); this.engineBus.connect(this.insideEng);
+    this.tireBus = this._gain(0, null); this.insideTire = this._gain(1, this.worldSum); this.tireBus.connect(this.insideTire);
+    this.ambBus = this._gain(0, this.worldSum);         // road roar + wind (tire volume, no camera duck)
+    this.bedBus = this._gain(0, this.worldSum);         // map ambience bed …
+    this.bedLive = this._gain(0, this.bedBus);          // … which only exists while the game is feeding update()
+    this.worldSfx = this._gain(0, this.worldSum);       // crash / scrape / cone / cabin clicks
     // slap-back off the nearest wall: two cross-panned delay lines with a little regeneration, darkened by distance
-    this.slapSend = this._gain(0, null); this.worldGate.connect(this.slapSend);
+    this.slapSend = this._gain(0, null); this.worldSum.connect(this.slapSend);
     this.slap = [];
     for (let i = 0; i < 2; i++) {
       const dl = ctx.createDelay(1.2); dl.delayTime.value = 0.2 + i * 0.09;
@@ -535,10 +588,15 @@ export class DriftAudio {
       this.slapSend.connect(dl); dl.connect(lp); lp.connect(fb); lp.connect(pan); pan.connect(this.insideLP);
       this.slap.push({ dl, lp, fb });
     }
-    // reverb: one-shots send to it directly, the whole world feeds it by map and enclosure
+    // world reverb: impacts and pops send to it directly, everything else by map and enclosure; it sits behind the gate
     this.reverb = ctx.createConvolver(); this.reverb.buffer = this.revBuf;
-    this.reverbOut = this._gain(0.5, this.master); this.reverb.connect(this.reverbOut);
-    this.revWorld = this._gain(0, this.reverb); this.worldGate.connect(this.revWorld);
+    this.reverbOut = this._gain(0.5, this.worldGate); this.reverb.connect(this.reverbOut);
+    this.revWorld = this._gain(0, this.reverb); this.worldSum.connect(this.revWorld);
+    // interface: dry bus, never paused or ducked, with its own small shimmer instead of the world's reverb
+    this.uiBus = this._gain(0, this.master);
+    this.uiFx = this._gain(1, null);
+    { const dl = ctx.createDelay(0.5); dl.delayTime.value = 0.083; const lp = this._biquad('lowpass', 3600, 0.5, null);
+      this.uiFx.connect(dl); dl.connect(lp); lp.connect(this._gain(0.3, dl)); lp.connect(this._gain(0.7, this.uiBus)); }
   }
 
   _applyVolumes(tc) {
@@ -567,7 +625,7 @@ export class DriftAudio {
   // Ambience bed for the current map. Only the layers a map uses exist, so an unused river costs nothing.
   _buildBeds() {
     if (this.bed) { for (const src of this.bed.src) { try { src.stop(); } catch (e) { /* not started */ } src.disconnect(); } this.bed.out.disconnect(); }
-    const ctx = this.ctx, B = this.bed = { src: [], out: this._gain(1, this.bedBus), river: null, rain: null };
+    const ctx = this.ctx, B = this.bed = { src: [], out: this._gain(1, this.bedLive), river: null, rain: null };
     const noise = (rate, off) => { const n = this._loop(this.noiseBuf, rate, null, off); B.src.push(n); return n; };
     const wob = (rate, off) => { const n = this._loop(this.wobbleBuf, rate, null, off); B.src.push(n); return n; };
     const tone = (f) => { const o = ctx.createOscillator(); o.frequency.value = f; o.start(); B.src.push(o); return o; };
@@ -678,9 +736,9 @@ export class DriftAudio {
     E.hissAm = this._gain(0.3, null); E.hissHP.connect(E.hissAm); E.pmDepth.connect(E.hissAm.gain);
     E.hissG = this._gain(0, E.limCut); E.hissAm.connect(E.hissG);
 
-    // rev limiter: 12–18 Hz ignition chop. gain = 1 − d·(1 + square)/2, edges rounded so the cut never clicks
+    // rev limiter: 12–18 Hz ignition chop. gain = 1 − d·(1 + square)/2, the square rounded almost to a sine
     E.chop = ctx.createOscillator(); E.chop.type = 'square'; E.chop.frequency.value = 15;
-    E.chopLP = this._biquad('lowpass', 70, 0.6, null); E.chop.connect(E.chopLP);
+    E.chopLP = this._biquad('lowpass', 34, 0.6, null); E.chop.connect(E.chopLP);
     E.chopDepth = this._gain(0, null); E.chopLP.connect(E.chopDepth); E.one = this._const(1); E.one.connect(E.chopDepth);
     E.chopDepth.connect(E.limCut.gain); E.chop.start();
 
@@ -693,16 +751,17 @@ export class DriftAudio {
     // turbo: compressor whistle (tone + narrow noise) and intake hiss
     E.tw = ctx.createOscillator(); E.tw.type = 'sine'; E.tw.frequency.value = 2400;
     E.twBP = this._biquad('bandpass', 2400, 14, null, true); E.noise.connect(E.twBP);
-    E.twG = this._gain(0, E.out); E.tw.connect(E.twG);
+    E.auxCut = this._gain(1, E.out);                 // turbo layers dip with the torque gap of a shift too
+    E.twG = this._gain(0, E.auxCut); E.tw.connect(E.twG);
     E.twN = this._gain(9, E.twG); E.twBP.connect(E.twN);
     E.wobFast.connect(this._gain(25, E.tw.detune));
     E.thBP = this._biquad('bandpass', 3500, 1.4, null, true); E.noise.connect(E.thBP);
-    E.thG = this._gain(0, E.out); E.thBP.connect(E.thG);
+    E.thG = this._gain(0, E.auxCut); E.thBP.connect(E.thG);
     E.tw.start();
     // wastegate: a hard, pulse-gated roar that opens at full boost
     E.wgBP = this._biquad('bandpass', 1500, 1.1, null); E.noise.connect(E.wgBP);
     E.wgAm = this._gain(0.2, null); E.wgBP.connect(E.wgAm); E.pmDepth.connect(E.wgAm.gain);
-    E.wgG = this._gain(0, E.out); E.wgAm.connect(E.wgG);
+    E.wgG = this._gain(0, E.auxCut); E.wgAm.connect(E.wgG);
   }
 
   _applyCar(force) {
@@ -824,13 +883,23 @@ export class DriftAudio {
     const r01 = clamp((rpm - car.idle) / (car.redline - car.idle), 0, 1.15);
     const inside = s.inside ? 1 : 0;
     const Ls = Math.pow(L, 0.7);
+    this._live = true;
+    // the limiter flag may flicker at physics rate: follow it with a short memory so the stutter stays even
+    this._lim += (lim - this._lim) * Math.min(1, dt * (lim > this._lim ? 20 : 7));
+    const limS = this._lim;
+    // a shift that came without a direction: read it off what the revs do next
+    if (this._shT >= 0) {
+      const ratio = rpm / this._shRpm, el = this._t - this._shT;
+      if (ratio < 0.88 || ratio > 1.12 || el > 0.3) this._shiftTail(ratio < 0.96 ? 1 : ratio > 1.04 ? -1 : 0);
+    }
+    this._rpm = rpm;
 
     this._set(FREQ, E.freq.offset, rpm / 60 / def.revs, 0.016);
     this._set(LOAD, E.load.offset, L, 0.035);
     this._set(DRIVE, E.drive.gain, 0.5 + (0.35 + 0.4 * r01) * L * def.drive, 0.04);
     this._set(LPF, E.lp.frequency, lerp(def.lp[0] * (1 + 1.6 * r01), def.lp[1] * (0.38 + 0.62 * r01), Ls), 0.05);
     // the drive stage, the brighter table and the opening low-pass already make it louder with load; this only trims
-    this._set(LEVEL, E.level.gain, def.gain * K.engine * (0.14 + 0.085 * r01 - 0.045 * Ls) * (1 + ((def.top || 1) - 1) * Ls), 0.05);
+    this._set(LEVEL, E.level.gain, def.gain * K.engine * (0.14 + 0.085 * r01 - 0.045 * Ls) * (1 + ((def.top || 1) - 1) * Ls) * (1 - 0.15 * limS), 0.05);
     this._set(INT_F, E.intBP.frequency, 450 + 1500 * r01, 0.08);
     this._set(INT_G, E.intG.gain, def.intake * K.intake * (1 + (2 + 3 * r01) * L), 0.05);
     this._set(HISS, E.hissG.gain, def.hiss * K.intake * L * (0.15 + 0.85 * r01) * 0.5, 0.06);
@@ -840,8 +909,9 @@ export class DriftAudio {
     this._set(LOPE_A, E.lopeAm.gain, Math.min(0.85, lope * 1.6), 0.1);
     this._set(LOPE_D, E.lopeDet.gain, lope * 260, 0.1);
     // limiter chop + overrun burble (closed throttle at high revs, or sitting on the limiter)
-    this._set(CHOP, E.chopDepth.gain, lim * -0.42, 0.006);
-    const crkT = Math.max(thr < 0.06 ? sstep(0.3, 0.8, r01) * def.burble : 0, lim * 0.55);
+    // limiter: a firm, rounded stutter (gain swings 1 ↔ ≈0.4 at 12–17 Hz), not an on/off gate
+    this._set(CHOP, E.chopDepth.gain, limS * -0.31 * K.limiter, 0.012);
+    const crkT = Math.max(thr < 0.06 ? sstep(0.3, 0.8, r01) * def.burble : 0, limS * 0.3);
     this._crk += (crkT - this._crk) * Math.min(1, dt * (crkT > this._crk ? 14 : 3));
     this._set(CRK, E.crkG.gain, this._crk * 1.5 * K.crackle, 0.03);
     this._set(CRK_R, E.crk.playbackRate, 0.75 + 0.7 * r01, 0.1);
@@ -934,9 +1004,10 @@ export class DriftAudio {
     this._set(BOOM, this.envBoom.gain, 8 * enc * Math.sqrt(enc) * env.boom * K.boom, 0.15);
     const B = this.bed;
     if (B) {
-      if (B.river) this._set(BED_RIVER, B.river.gain, (s.water == null ? env.water : clamp(+s.water || 0, 0, 1)) * K.ambience, 0.3);
-      if (B.rain) this._set(BED_RAIN, B.rain.gain, env.rain * (1 - 0.3 * inside) * K.ambience, 0.3);
+      if (B.river) this._set(BED_RIVER, B.river.gain, (s.water == null ? env.water : clamp(+s.water || 0, 0, 1)), 0.3);
+      if (B.rain) this._set(BED_RAIN, B.rain.gain, env.rain * (1 - 0.3 * inside), 0.3);
     }
+    this._set(BED_LIVE, this.bedLive.gain, K.ambience, 0.25);
 
     // ---- camera
     this._set(IN_LP, this.insideLP.frequency, inside ? Math.min(3400, env.lp) : env.lp, 0.09);
@@ -986,7 +1057,7 @@ export class DriftAudio {
     g.gain.exponentialRampToValueAtTime(peak * 0.001, t + a + d);
     g.gain.linearRampToValueAtTime(0, t + a + d + 0.012);
   }
-  _send(node, amt) { if (amt > 0) { const s = this._gain(amt, this.reverb); node.connect(s); } }
+  _send(node, amt, bus) { if (amt > 0) { const s = this._gain(amt, bus && bus._ui ? this.uiFx : this.reverb); node.connect(s); } }
   // a bus for one event: level trim and, for things that happen on one side of the car, a pan
   _group(to, level, pan) {
     const g = this._gain(level, null);
@@ -1006,7 +1077,7 @@ export class DriftAudio {
     o.frequency.setValueAtTime(f0, t);
     if (f1 && f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t + a + d);
     const g = ctx.createGain(); this._env(g, t, a, d, peak);
-    o.connect(g); g.connect(bus); if (rev) this._send(g, rev);
+    o.connect(g); g.connect(bus); if (rev) this._send(g, rev, bus);
     o.start(t); o.stop(t + a + d + 0.03);
     return g;
   }
@@ -1017,7 +1088,7 @@ export class DriftAudio {
     const fl = ctx.createBiquadFilter(); fl.type = type; fl.Q.value = q; fl.frequency.setValueAtTime(f0, t);
     if (f1 && f1 !== f0) fl.frequency.exponentialRampToValueAtTime(f1, t + a + d);
     const g = ctx.createGain(); this._env(g, t, a, d, peak);
-    s.connect(fl); fl.connect(g); g.connect(bus); if (rev) this._send(g, rev);
+    s.connect(fl); fl.connect(g); g.connect(bus); if (rev) this._send(g, rev, bus);
     s.start(t, this._rand() * (s.buffer.duration - 0.1)); s.stop(t + a + d + 0.03);
     return g;
   }
@@ -1027,6 +1098,26 @@ export class DriftAudio {
     for (let i = 0; i < modes.length; i++) {
       const f = modes[i] * (0.9 + 0.2 * R());
       this._noise(bus, t + 0.002 * i, 'bandpass', f, f * 0.985, q, 0.002, ring * (0.6 + 0.6 * R()), peak / (1 + i * 0.3), rev);
+    }
+  }
+
+  // second half of a gear change. dir +1: the next gear takes up with a thump and a surge; −1: rev-match blip and a
+  // burst of overrun burble; 0 (could not tell): a small neutral take-up
+  _shiftTail(dir) {
+    this._shT = -1;
+    const ks = this.tune.shift; if (!(ks > 0) || this._paused) return;
+    const E = this.eng, t = this.ctx.currentTime + 0.002, at = Math.max(t, this._shEnd || t), g = E.shiftCut.gain;
+    const b = this._group(E.out, Math.min(1.4, ks), 0);
+    if (dir < 0) {
+      g.setTargetAtTime(1.4, at, 0.018); g.setTargetAtTime(1, at + 0.13, 0.08);
+      this._noise(b, at, 'bandpass', 620, 330, 1.1, 0.004, 0.1, 0.5, 0.1);
+      this._tone(b, at, 150, 80, 'sine', 0.004, 0.09, 0.22, 0);
+      this._crk = Math.max(this._crk, 0.55 * this.def.burble);
+    } else {
+      g.setTargetAtTime(dir > 0 ? 1.32 : 1.1, at, 0.02); g.setTargetAtTime(1, at + 0.1, 0.07);
+      this._tone(b, at, 118, 58, 'sine', 0.005, 0.1, dir > 0 ? 0.32 : 0.2, 0);
+      this._noise(b, at, 'lowpass', 520, 190, 0.7, 0.004, 0.08, dir > 0 ? 0.4 : 0.25, 0.08);
+      if (dir > 0 && this.car.turbo && this._boostHold > 0.4) this._noise(b, t, 'bandpass', 2600, 1300, 1.4, 0.004, 0.07, 0.1 * (this.def.turbo || TURBO).bov * this.tune.blowoff, 0.05);
     }
   }
 
@@ -1049,16 +1140,19 @@ export class DriftAudio {
 
   /**
    * @param {string} name
-   *   car:     'shift' | 'pop' | 'backfire' | 'clutch' | 'handbrake' | 'handbrakeOff'
+   *   car:     'shift' (or 'shiftUp' / 'shiftDown') | 'pop' | 'backfire' | 'clutch' | 'handbrake' | 'handbrakeOff'
    *   impacts: 'crash' | 'scrape' | 'cone' | 'tirewall'
    *   interface / scoring: 'ui' | 'uiSelect' | 'uiBack' | 'count' | 'go' | 'bank' | 'combo' | 'fail'
-   * @param {{ intensity?: number, wall?: 'guardrail'|'concrete'|'metal'|'steel'|'tire', pan?: number, mult?: number }} [o]
+   * @param {{ intensity?: number, dir?: number, wall?: 'guardrail'|'concrete'|'metal'|'steel'|'tire', pan?: number, mult?: number }} [o]
+   *   dir: +1 upshift / −1 downshift for 'shift' (without it the direction is read from what the revs do next);
    *   intensity 0..1 (default ≈ 0.75); wall chooses the crash/scrape material; pan −1 (left) … 1 (right) for impacts;
    *   'combo' steps its pitch by `mult` (1, 2, 3 …), or by intensity read as mult / 8 when that is all it gets
    */
   play(name, o) {
     if (!this.ready) return;
     const ctx = this.ctx;
+    let dir = o && o.dir ? (o.dir > 0 ? 1 : -1) : 0;
+    if (name === 'shiftUp') { name = 'shift'; dir = 1; } else if (name === 'shiftDown') { name = 'shift'; dir = -1; }
     const world = WORLD_SHOTS[name] === 1;
     if (world && this._paused) return;
     if (!this.offline && ctx.state !== 'running') {
@@ -1078,13 +1172,18 @@ export class DriftAudio {
     if (wall === 'metal') wall = 'steel';
 
     switch (name) {
-      case 'shift': {   // ignition cut, then the driveline taking up
-        const g = E.shiftCut.gain;
-        g.cancelScheduledValues(t); g.setTargetAtTime(0.22, t, 0.006); g.setTargetAtTime(1, t + 0.055 + 0.02 * k, 0.02);
-        this._noise(E.out, t + 0.012, 'bandpass', 760, 420, 2.2, 0.002, 0.05, 0.9 * k, 0.05);
-        this._tone(E.out, t + 0.012, 1900 + 300 * R(), 1400, 'triangle', 0.001, 0.02, 0.1 * k, 0);
-        this._noise(E.out, t + 0.014, 'bandpass', 1700, 1100, 1.5, 0.001, 0.022, 0.5 * k, 0.05);
-        this._tone(E.out, t + 0.06, 125, 55, 'sine', 0.005, 0.1, 0.28 * k, 0);
+      case 'shift': {   // torque gap, selector, dogs — then _shiftTail() brings the power back (up) or blips (down)
+        const ks = k * K.shift / 0.75; if (!(ks > 0)) break;
+        const g = E.shiftCut.gain, ga = E.auxCut.gain, cut = 0.12;
+        g.cancelScheduledValues(t); g.setTargetAtTime(0.13, t, 0.008); g.setTargetAtTime(1, t + cut, 0.025);
+        ga.cancelScheduledValues(t); ga.setTargetAtTime(0.3, t, 0.01); ga.setTargetAtTime(1, t + cut, 0.04);
+        // everything sits below ~2.5 kHz so it reads as metal moving, not as a click
+        const b = this._group(E.out, Math.min(1.4, ks), 0);
+        this._noise(b, t + 0.006, 'bandpass', 1150, 800, 3, 0.0015, 0.018, 0.6, 0.03);
+        this._noise(b, t + 0.05, 'bandpass', 460, 300, 2.4, 0.002, 0.05, 1.1, 0.06);
+        this._tone(b, t + 0.05, 165, 95, 'sine', 0.003, 0.055, 0.3, 0);
+        this._shEnd = t + cut;
+        if (dir) this._shiftTail(dir); else { this._shT = t; this._shRpm = this._rpm || this.car.idle; }
         break;
       }
       case 'clutch': {  // clutch kick: the driveline snapping tight
@@ -1205,7 +1304,7 @@ export class DriftAudio {
         break;
       }
       default: {        // interface and scoring: dry, on their own bus
-        const ui = this._group(this.uiBus, K.ui, 0);
+        const ui = this._group(this.uiBus, K.ui, 0); ui._ui = true;
         switch (name) {
           case 'ui':
             this._tone(ui, t, 2100, 1750, 'sine', 0.001, 0.035, 0.11, 0);
@@ -1267,7 +1366,7 @@ export class DriftAudio {
   }
 
   dispose() {
-    clearTimeout(this._sleepT);
+    clearTimeout(this._sleepT); clearInterval(this._wdT);
     this.ready = false;
     if (this.ctx && this._ownCtx && this.ctx.close) { try { this.ctx.close(); } catch (e) { /* already closed */ } }
     this.ctx = null;

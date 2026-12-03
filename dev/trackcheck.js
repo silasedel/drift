@@ -28,24 +28,28 @@ import { Road } from '../src/drift/road.js';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2), VERBOSE0 = args.includes('-v'), PNG = args.includes('--png');
 const ids = args.filter((a) => !a.startsWith('-'));
-const TARGET = { valley: 2400, heights: 1700, redrock: 1900, ring: 1700 };
+const TARGET = { valley: 3300, heights: 2900, redrock: 3800, ring: 3700, circuit: 2800 };   // wave 2 brief: hard maps doubled, the others lengthened
 const FAR_ARC = 130, MIN_FAR = 45, G = 9.81;
 const deg = (r) => r * 180 / Math.PI;
 
 export function analyse(id, def = MAPS[id]) {
   const tr = new Track(def.track), ds = tr.ds;
   const road = new Road({ track: tr, terrain: null, root: new THREE.Group(), def }, { ...def.road, tex: {} });
-  const i0 = Math.round(road.sStart / ds), i1 = Math.round(road.sFinish / ds);
+  const loop = !!tr.loop, N = tr.lapN || 0;
+  const i0 = loop ? road.ia : Math.round(road.sStart / ds), i1 = loop ? road.ib - 1 : Math.round(road.sFinish / ds);
   const out = { id, tr, road, fails: [], warns: [], info: {} };
   const fail = (m) => out.fails.push(m), warn = (m) => out.warns.push(m);
-  const L = road.sFinish - road.sStart; out.info.length = L;
+  const L = loop ? tr.lapLength : road.sFinish - road.sStart; out.info.length = L; out.info.loop = loop;
+  if (loop) { out.info.closeError = tr.closeError; out.info.fit = tr.fitLengths; if (tr.closeError > ds * 3) fail(`loop does not close: ${tr.closeError.toFixed(1)} m left over`); }
   if (TARGET[id] && Math.abs(L / TARGET[id] - 1) > 0.25) fail(`length ${L.toFixed(0)} m is outside +-25 % of ${TARGET[id]} m`);
 
   // ---- self distance (whole built path, including the lead-in and run-out)
   let far = { d: 1e9 }, throat = { d: 1e9, need: 0 }, dy = { v: 0 };
   const railOff = road.railOff;
-  for (let i = 0; i < tr.n; i += 2) for (let j = i + Math.ceil(40 / ds); j < tr.n; j += 2) {
-    const d = Math.hypot(tr.px[i] - tr.px[j], tr.pz[i] - tr.pz[j]), arc = (j - i) * ds;
+  const a0 = loop ? Math.round(tr.s0 / ds) : 0, a1 = loop ? a0 + N : tr.n;            // a closed circuit is scanned over one lap, distances along it both ways round
+  for (let i = a0; i < a1; i += 2) for (let j = i + Math.ceil(40 / ds); j < a1; j += 2) {
+    const d = Math.hypot(tr.px[i] - tr.px[j], tr.pz[i] - tr.pz[j]), arc = (loop ? Math.min(j - i, N - (j - i)) : j - i) * ds;
+    if (arc < 40) continue;
     if (arc > FAR_ARC) {
       if (d < far.d) far = { d, a: i * ds - road.sStart, b: j * ds - road.sStart };
       if (d < 90) { const h = Math.abs(tr.py[i] - tr.py[j]) / d; if (h > dy.v) dy = { v: h, a: i * ds - road.sStart, b: j * ds - road.sStart, d, h: Math.abs(tr.py[i] - tr.py[j]) }; }
@@ -106,6 +110,7 @@ export function analyse(id, def = MAPS[id]) {
   if (C.length) {
     out.info.lead = C[0].s0; out.info.runout = L - C[C.length - 1].s1;
     if (C[0].s0 < 90) warn(`only ${C[0].s0.toFixed(0)} m before the first corner`);
+    if (loop && (C[0].s0 < 25 || tr.s1 - road.sStart - C[C.length - 1].s1 < 25)) warn('a corner runs through the lap join: move the start line onto a straight');
     let links = 0; for (let k = 1; k < C.length; k++) { C[k].gap = C[k].s0 - C[k - 1].s1; if (C[k].gap < 30 && C[k].dir !== C[k - 1].dir) { links++; C[k].linked = true; } }
     out.info.links = links; out.info.hairpins = C.filter((c) => c.angle > 135).length;
     out.info.turn = C.reduce((a, c) => a + c.angle, 0);
@@ -159,7 +164,7 @@ export function plan(A, file, W = 1400) {
 // ------------------------------------------------------------------ report
 export function report(A, VERBOSE = VERBOSE0) {
   const I = A.info, f = (v, d = 0) => v.toFixed(d);
-  console.log(`\n== ${A.id.toUpperCase()}  ${f(I.length)} m   drop ${f(I.drop, 1)} m   grade ${f(I.gMin * 100, 1)} .. ${f(I.gMax * 100, 1)} %   est. clean run ${f(I.time)} s`);
+  console.log(`\n== ${A.id.toUpperCase()}${I.loop ? '  CLOSED LOOP (join error ' + f(I.closeError, 2) + ' m, fit straights ' + I.fit.map((v) => f(v)).join(' / ') + ' m)' : ''}  ${f(I.length)} m   drop ${f(I.drop, 1)} m   grade ${f(I.gMin * 100, 1)} .. ${f(I.gMax * 100, 1)} %   est. clean run ${f(I.time)} s`);
   console.log(`   corners ${A.corners.length} (menu counts ${I.menuCorners})   hairpins(>135) ${I.hairpins}   linked transitions ${I.links}   total turning ${f(I.turn)} deg   tightest R ${f(I.minR, 1)} m at s=${f(I.minRs)}`);
   console.log(`   first corner after ${f(I.lead ?? 0)} m, run-out ${f(I.runout ?? 0)} m   far self-distance ${f(I.far.d, 1)} m (s=${f(I.far.a ?? 0)}/${f(I.far.b ?? 0)})   throat margin ${f(I.throat.d - I.throat.need, 1)} m   inside-barrier R ${f(I.minIn, 1)} m`);
   console.log(`   max ground step between legs ${f(I.step.h ?? 0, 1)} m over ${f(I.step.d ?? 0)} m   sharpest crest unload ${f(I.crest.v * 100)} % (s=${f(I.crest.s ?? 0)})   banked high edge lift ${f(I.bankLift, 2)} m`);
@@ -174,9 +179,11 @@ export function report(A, VERBOSE = VERBOSE0) {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   let bad = 0;
+  const mins = [];
   for (const id of (ids.length ? ids : MAP_ORDER.filter((m) => m !== 'lot'))) {
-    const A = analyse(id); report(A); bad += A.fails.length;
+    const A = analyse(id); report(A); bad += A.fails.length; mins.push(`${id} ${A.info.far.d.toFixed(0)} m`);
     if (PNG) console.log('   plan → ' + plan(A, path.join(ROOT, 'dev/shots', `td_plan_${id}.png`)));
   }
+  console.log('\nminimum leg separation (centre line to centre line, points > ' + FAR_ARC + ' m apart along the road): ' + mins.join(', '));
   process.exit(bad ? 1 : 0);
 }

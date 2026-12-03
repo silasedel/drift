@@ -11,6 +11,7 @@
 // whatever is underneath (dst × mix(1, rubber, a)), with soft shoulders, streaks along the direction of travel and
 // asphalt grain showing through light marks. Marks only disappear when the ring wraps onto them.
 import * as THREE from 'three';
+import { streamBuffer, streamUpload } from './stage.js';
 
 const STRIDE = 8;          // x y z | u(-1..1) v(m) alpha | width(m) seed
 const VERT = /* glsl */`
@@ -86,7 +87,7 @@ export class SkidMarks {
     this.liftH = opts.lift ?? 0.012;
     this.patch = opts.patch ?? 0.17;
     this._buf = new Float32Array(max * 4 * STRIDE);
-    const ib = this._ib = new THREE.InterleavedBuffer(this._buf, STRIDE); ib.setUsage(THREE.DynamicDrawUsage);
+    const ib = this._ib = streamBuffer(new THREE.InterleavedBuffer(this._buf, STRIDE));
     const geo = this.geometry = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.InterleavedBufferAttribute(ib, 3, 0));
     geo.setAttribute('aData', new THREE.InterleavedBufferAttribute(ib, 3, 3));
@@ -221,13 +222,14 @@ export class SkidMarks {
 
   _touch(s) { if (s < this._lo) this._lo = s; if (s > this._hi) this._hi = s; }
 
+  /**
+   * Send this frame's changes to the GPU. Called by the effects director before the frame renders (and from
+   * onBeforeRender as a fallback). The used part of the buffer is re-specified whole: see streamUpload in stage.js.
+   */
+  flush() { this._flush(); }
   _flush() {
     if (this._hi < 0 && !this._all) return;
-    const ib = this._ib;
-    ib.clearUpdateRanges();
-    // a wrap inside one frame makes lo..hi span the buffer; that is rare and still a single upload
-    if (!this._all) ib.addUpdateRange(this._lo * 4 * STRIDE, (this._hi - this._lo + 1) * 4 * STRIDE);
-    ib.needsUpdate = true;
+    streamUpload(this._ib, (this._all ? this.max : Math.max(1, this._used)) * 4 * STRIDE);
     this._lo = Infinity; this._hi = -1; this._all = false;
   }
 }

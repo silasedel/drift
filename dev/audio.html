@@ -2,10 +2,15 @@
 <style>html,body{margin:0;background:#111;color:#ddd;font:12px/1.5 ui-monospace,monospace}#log{white-space:pre;padding:12px}
 #aud{padding:12px;border-bottom:1px solid #333}button,select,input{font:inherit;margin:2px}</style></head>
 <body>
-<div id="aud">Offline bench runs silently from the console: <b>await AT.runAll()</b>.
-Manual audition (makes sound, only on click): <button id="live">start live audio</button>
-<select id="eng"></select> rpm <input id="rpm" type="range" min="700" max="9000" value="900"> thr <input id="thr" type="range" min="0" max="100" value="0">
-slip <input id="slip" type="range" min="0" max="100" value="0"> speed <input id="spd" type="range" min="0" max="60" value="0">
-<label><input id="turbo" type="checkbox">turbo</label> <label><input id="lim" type="checkbox">limiter</label> <label><input id="ins" type="checkbox">inside</label>
-<select id="surf"><option>road</option><option>grass</option><option>gravel</option><option>sand</option></select> <span id="shots"></span></div>
+<div id="aud">Offline bench runs silently from the console: <b>await AT.runAll()</b> (wave 2: AT.testCars(), AT.testMapEcho('valley'), AT.testSurfaces2(), AT.testPause() …).<br>
+Ear check (makes sound, only on click): <button id="live">start live audio</button>
+car <select id="eng"></select> map <select id="map"><option>none</option><option>lot</option><option>valley</option><option>heights</option><option>redrock</option><option>ring</option></select>
+<label><input id="susp" type="checkbox">suspend (menus)</label><br>
+rpm <input id="rpm" type="range" min="700" max="9000" value="900"> throttle <input id="thr" type="range" min="0" max="100" value="0">
+slip <input id="slip" type="range" min="0" max="100" value="0"> speed m/s <input id="spd" type="range" min="0" max="60" value="0">
+wet <input id="wet" type="range" min="0" max="100" value="0"> enclosure <input id="enc" type="range" min="0" max="100" value="30"> water <input id="water" type="range" min="0" max="100" value="30"><br>
+<label><input id="lim" type="checkbox">limiter</label> <label><input id="ins" type="checkbox">hood cam</label>
+<label><input id="spin" type="checkbox">wheelspin</label> <label><input id="lock" type="checkbox">lock-up</label>
+surface <select id="surf"><option>road</option><option>kerb</option><option>grass</option><option>gravel</option><option>sand</option><option>snow</option></select>
+wall <select id="wall"><option>guardrail</option><option>concrete</option><option>metal</option><option>tire</option></select><br><span id="shots"></span></div>
 <div id="log"></div><script type="module" src="./audio.js"></script></body></html>

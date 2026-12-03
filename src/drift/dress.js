@@ -3,13 +3,14 @@
 // prop costs one instanced draw per material however many copies there are.
 import * as THREE from 'three';
 import { RNG } from '../core/noise.js';
-import { pick, bakeImpostors, crossGeo, quadCards, cableGeo } from './dress_util.js';
+import { pick, bakeImpostors, crossGeo, quadCards, cableGeo, makeClearance, bleedTexture, makeInside } from './dress_util.js';
 import { Simplex } from '../core/noise.js';
 import { dressLot } from './dress_lot.js';
 import { dressRing } from './dress_ring.js';
+import { dressCircuit } from './dress_circuit.js';
 
 const _c = new THREE.Color();
-const SRC = new Map();
+const BLED = new Map();
 
 // [nat] ---------------------------------------------------------------------------------------------------------
 // Per-biome planting. Species are grouped into stands (a low-frequency noise decides which stand owns a spot) so the
@@ -24,7 +25,7 @@ const NATURE = {
       [0.22, [['oak_big_gold', 3], ['oak_big_autumn', 3], ['birch_autumn', 3], ['oak_autumn', 2], ['pine_c', 1.2], ['oak_big_red', 1], ['oak', 1]]],
       [9, [['oak_big_autumn', 2.5], ['oak_big_red', 1.6], ['oak_big_gold', 2], ['oak_big', 1.2], ['oak', 1.4], ['pine_b', 1.2], ['birch_autumn', 2]]],
     ],
-    forest: { base: 0.62, mask: 0.38, near: 0.5, farT: 560, minNy: 0.6, steepNy: 0.4 },
+    forest: { base: 0.62, mask: 0.38, near: 0.5, farT: 560, minNy: 0.6, steepNy: 0.5 },
     saplings: [['birch_autumn', 3], ['pine_c', 2], ['oak_autumn', 0.6]],
     bush: { rate: 1, tints: [[0.72, 0.8, 0.42], [1.0, 0.66, 0.3], [0.95, 0.5, 0.26], [0.6, 0.72, 0.4], [1.05, 0.86, 0.42]], dry: 0.25, fern: 0.5 },
     grass: { tint: [0.74, 0.9, 0.5], dry: [1.08, 0.98, 0.58], vary: 0.2, verge: 2.2, field: 0.55, band: 34, kinds: [['tuft', 5], ['tall', 2.4], ['weed', 1.4], ['seed', 2]] },
@@ -32,8 +33,8 @@ const NATURE = {
   },
   heights: {
     stands: [[9, [['pine_a', 4], ['pine_b', 3], ['pine_c', 3]]]],
-    forest: { base: 0.14, mask: 0.86, near: 0.3, farT: 520, minNy: 0.6, steepNy: 0.42 },
-    snow: 0.82, lodK: 0.72,                                        // dense light pines: a shorter mesh range keeps the budget
+    forest: { base: 0.12, mask: 0.7, near: 0.26, farT: 520, minNy: 0.6, steepNy: 0.5 },
+    snow: 0.82, lodK: 0.5,                                         // dense light pines: a shorter mesh range keeps the budget
     saplings: [['pine_c', 1]],
     bush: { rate: 0.5, tints: [[0.42, 0.33, 0.27], [0.5, 0.4, 0.3], [0.36, 0.3, 0.26]], dry: 0, fern: 0, snow: 0.55 },
     grass: { tint: [1.08, 0.96, 0.66], dry: [1.15, 1.02, 0.74], vary: 0.18, verge: 0.9, field: 0.16, band: 22, kinds: [['seed', 3], ['tuft', 2], ['tall', 1]], below: 322, above: 0.3 },
@@ -46,14 +47,24 @@ const NATURE = {
     rocks: 0, logs: 0,
   },
 };
+// the circuit is a mown venue: forest and scrub start well outside the debris fence, long grass only beyond the tire walls
+NATURE.circuit = { ...NATURE.valley, forest: { base: 0.45, mask: 0.4, near: 0, farT: 420, minNy: 0.6, steepNy: 0.5 }, keepOut: 26, bushClear: 11, saplings: null, noInfield: true, lodK: 0.6,
+  bush: { ...NATURE.valley.bush, rate: 0.6, fern: 0 }, grass: { ...NATURE.valley.grass, verge: 0, field: 0.45, band: 30, minClear: 8.4 }, rocks: 0, logs: 0 };
 const FXDEF = {
-  leaf: (lod, snow) => ({ wind: [0.2, 12, 0.03], transl: 0.55, snow: snow || 0, fade: [-2, -1, lod - 34, lod] }),
-  bark: (lod, snow) => ({ wind: [0.2, 12, 0], snow: (snow || 0) * 0.5, fade: [-2, -1, lod - 34, lod] }),
+  leaf: (lod, snow) => ({ wind: [0.2, 12, 0.03], transl: 0.8, snow: snow || 0, fade: [-2, -1, lod - 10, lod] }),
+  bark: (lod, snow) => ({ wind: [0.2, 12, 0], snow: (snow || 0) * 0.5, fade: [-2, -1, lod - 10, lod] }),
 };
 
-async function source(A, name) {
-  if (!SRC.has(name)) SRC.set(name, A.loadPropMeshes(name).then((parts) => parts.map((p) => ({ lods: [{ geometry: p.geometry }], material: p.material }))).catch(() => []));
-  return SRC.get(name);
+// Prop parts for instancing. Materials are cloned per level load: the foliage effects (snow amount, LOD fade distances) are
+// compiled into the material and differ per map and quality, while the prop cache in assets.js lives for the whole session.
+async function source(A, name, cache) {
+  if (!cache.has(name)) cache.set(name, A.loadPropMeshes(name).then((parts) => parts.map((p) => {
+    const m = p.material.clone(); m.userData = {}; m.name = p.material.name;
+    // [nat] leaf cards: fill the colour under the alpha edge (no pale fringe), once per texture per session
+    if (m.map && (m.alphaTest > 0 || m.transparent)) { if (!BLED.has(m.map)) BLED.set(m.map, bleedTexture(m.map)); m.map = BLED.get(m.map); }
+    return { lods: [{ geometry: p.geometry }], material: m };
+  })).catch(() => []));
+  return cache.get(name);
 }
 
 // advert faces: the user's banner art when present, otherwise drawn ones
@@ -103,17 +114,20 @@ async function buildGrass(level, A, rng, N, noise, rockSpots) {
     geo.weed.push(cardGeo(weeds, rng, { n: 3, spread: 0.5, scale: 1.3 }));
     geo.seed.push(cardGeo(clumps, rng, { n: 3, spread: 0.35, scale: 1.3 }));
   }
-  const { track: tr, terrain, def, scatter } = level, q = Math.min(1.3, level.q.scatter), D = 55 + 55 * q;
-  const fx = { wind: [0.055, 0.45, 0.012], transl: 0.6, fade: [-2, -1, D * 0.72, D] }, opts = { range: D + 400, back: D + 400, dist: [0, D + 2], maxInst: 6000, cast: false, fx }, clear = level.natRoadClear;
+  const { track: tr, terrain, def, scatter, road } = level, q = Math.min(1.3, level.q.scatter), D = 55 + 55 * q;
+  const sA = tr.loop ? tr.s0 : 0, sB = tr.loop ? tr.s1 : tr.length;   // a closed lap is planted once: the copies at the join would double everything
+  const fx = { wind: [0.055, 0.45, 0.012], transl: 0.8, solid: 0.25, fade: [-2, -1, D * 0.6, D], shrink: true }, opts = { range: D + 400, back: D + 400, dist: [0, D + 2], maxInst: 6000, cast: false, fx }, clearance = level.natClearanceK || level.natClearance || (() => Infinity), railOff = def.road.railOffset ?? 1.2;
   const col = new THREE.Color(), nrm = new THREE.Vector3(), rw0 = (s) => tr.val('rw', s);
   const one = (s, x, z, kind, scale, dryness) => {
+    const cK = clearance(x, z, 18); if (cK < (G.minClear ?? 0.4)) return;   // never on the tarmac or the curbs of any leg of the course
+    if (cK < railOff + 0.5) { if (kind === 'tall' || kind === 'seed') kind = 'tuft'; scale = Math.min(scale, 0.8); }   // mown short between the road edge and the barrier
     const y = terrain.height(x, z); terrain.normal(x, z, nrm, 1.5); if (nrm.y < 0.7) return;
     if (G.below && y > G.below + (rng.next() - 0.5) * 16 && rng.next() > (G.above || 0)) return;
     const v = Math.floor(rng.next() * V), b = 1 - G.vary + rng.next() * G.vary * 2, d = Math.min(1, Math.max(0, dryness));
     col.setRGB((G.tint[0] + (G.dry[0] - G.tint[0]) * d) * b, (G.tint[1] + (G.dry[1] - G.tint[1]) * d) * b * (0.95 + rng.next() * 0.1), (G.tint[2] + (G.dry[2] - G.tint[2]) * d) * b);
     scatter.addRock('grass:' + kind + v, { lods: [{ geometry: geo[kind][v] }], material: mat }, s, x, y, z, rng.next() * 6.283, scale, col, nrm.clone(), 1, opts);
   };
-  for (let s = 0; s < tr.length; s += 1.0) {
+  for (let s = sA; s < sB; s += 1.0) {
     const rw = tr.val('rw', s), h = tr.heading(s), rv = tr.val('river', s), rT = tr.val('riverT', s), ch = Math.cos(h), sh = Math.sin(h);
     for (const side of [-1, 1]) {
       const nV = G.verge * q * 2.0, nF = G.field * q * G.band * 0.5;
@@ -124,13 +138,13 @@ async function buildGrass(level, A, rng, N, noise, rockSpots) {
         const t = side * (rw + off), ss = s + (rng.next() - 0.5) * 1.4;
         if (rv > 0.5 && Math.abs(t - rT) < rv + 0.8) continue;
         const x = tr.x(ss) - ch * t, z = tr.z(ss) + sh * t, pn = noise(x * 0.045, z * 0.045), pn2 = noise(x * 0.011 + 40, z * 0.011);
-        if (!verge && (pn < -0.25 + off / G.band * 0.5 || !clear(x, z, ss, 8))) continue;   // meadow grows in patches, thinner far from the road
+        if (!verge && pn < -0.25 + off / G.band * 0.5) continue;   // meadow grows in patches, thinner far from the road
         const kind = verge ? pick(G.kinds, rng.next()) : (pn > 0.35 ? (rng.next() < 0.6 ? 'tall' : 'seed') : pick(G.kinds, rng.next()));
         one(ss, x, z, kind, (verge ? 0.75 : 0.9) + rng.next() * 0.75, 0.5 + pn2 * 0.9 + (rng.next() - 0.5) * 0.3);
       }
     }
   }
-  for (let s = 0; s < tr.length; s += 1.2) {                         // reeds and tall grass along the river bank
+  for (let s = sA; s < sB; s += 1.2) {                         // reeds and tall grass along the river bank
     const rv = tr.val('river', s); if (rv <= 0.5) continue;
     const rT = tr.val('riverT', s), h = tr.heading(s);
     for (const side of [-1, 1]) for (let k = 0; k < 2; k++) {
@@ -159,6 +173,7 @@ function loadCutout(name) {
 async function buildCutouts(level, rng) {
   const list = CUTOUTS[level.def.id]; if (!list) return;
   const { track: tr, terrain, def, scatter } = level, railOff = def.road.railOffset ?? 1.2, ready = [];
+  const sA = tr.loop ? tr.s0 : 0, sB = tr.loop ? tr.s1 : tr.length;
   for (const [name, height, weight] of list) {
     const tex = await loadCutout(name); if (!tex) continue;
     const asp = tex.image.width / tex.image.height, w = height * asp, g = new THREE.BufferGeometry(), pos = [], uv = [], nor = [], idx = [];
@@ -169,26 +184,34 @@ async function buildCutouts(level, rng) {
   }
   if (!ready.length) return;
   const nrm = new THREE.Vector3(), col = new THREE.Color();
-  for (let s = 0; s < tr.length; s += 3.2) for (const side of [-1, 1]) {
+  for (let s = sA; s < sB; s += 3.2) for (const side of [-1, 1]) {
     if (rng.next() > 0.55 * Math.min(1.2, level.q.scatter)) continue;
     const src = pick(ready, rng.next()), u = rng.next(), t = side * (tr.val('rw', s) + railOff + (src.tall ? 5 : 1.4) + u * u * 30);
     if (tr.val('river', s) > 0.5 && Math.abs(t - tr.val('riverT', s)) < tr.val('river', s) + 1.5) continue;
     const h = tr.heading(s), x = tr.x(s) - Math.cos(h) * t, z = tr.z(s) + Math.sin(h) * t;
-    terrain.normal(x, z, nrm, 2); if (nrm.y < 0.72) continue;
+    terrain.normal(x, z, nrm, 2); if (nrm.y < 0.72 || (level.natClearance && level.natClearance(x, z, 24) < railOff + (src.tall ? 3.5 : 0.5))) continue;
     scatter.addRock('cut:' + src.name, src, s, x, terrain.height(x, z), z, rng.next() * 6.283, 0.75 + rng.next() * 0.6, col.setScalar(0.85 + rng.next() * 0.25), null, 0, { range: src.tall ? 600 : 320, cast: src.tall });
   }
 }
 
 export async function dressRoadside(level, A, progress) {
   const { track: tr, terrain, def, road, scatter } = level, id = def.id;
-  const rng = new RNG(id.length * 131 + 7);
+  const rng = new RNG(id.length * 131 + 7), SRC = new Map();
   const range = Math.min(level.q.treeDist, 760), s0 = tr.s0, s1 = tr.s1;
   const white = (v = 1) => _c.setScalar(v);
   const railT = (s) => tr.val('rw', s) + (def.road.railOffset ?? 1.2);
   const inRiver = (s, t) => tr.val('river', s) > 0.5 && Math.abs(t - tr.val('riverT', s)) < tr.val('river', s) + 2.5;
   // opts: y, sink, tint (brightness), rgb, range, back, cast, sy, and [nat] fx (object or (isLeaf) => object), dist [min, max], rot, tag
+  const railOff = def.road.railOffset ?? 1.2, guard = !!NATURE[id], sA = tr.loop ? tr.s0 : 0, sB = tr.loop ? tr.s1 : tr.length;
+  const clearance = guard ? makeClearance(tr) : () => Infinity;      // [nat] distance beyond the road edge, against EVERY leg of the course
+  level.natClearance = clearance;
+  const kerbAt = road && road.kerbW ? (s) => { const i = Math.min(road.kerbW[0].length - 1, Math.max(0, Math.round(s / tr.ds))); return Math.max(road.kerbW[0][i], road.kerbW[1][i]); } : null;
+  level.natClearanceK = guard && kerbAt ? makeClearance(tr, 4, 20, kerbAt) : clearance;   // same, measured from the outer edge of the curbs
+  // On the nature maps every prop must sit beyond the barrier of every leg (opts.clear = metres beyond the road edge, default
+  // just behind the rail): returns false (nothing placed) otherwise.
   const put = async (name, s, x, z, yaw, scale, opts = {}) => {
-    const parts = await source(A, name); if (!parts.length) return false;
+    if (guard && clearance(x, z, (opts.clear ?? railOff + 0.3) + 16) < (opts.clear ?? railOff + 0.3)) return false;
+    const parts = await source(A, name, SRC); if (!parts.length) return false;
     const y = (opts.y ?? terrain.height(x, z)) - (opts.sink ?? 0);
     const tc = LEAF_TINT[name], tv = opts.tint ?? 1, rgb = opts.rgb;
     parts.forEach((src, i) => {
@@ -204,28 +227,17 @@ export async function dressRoadside(level, A, progress) {
   // ================================================================ [nat] planting for the nature maps
   const N = NATURE[id], simplex = new Simplex(id.length * 17 + 3), noise = (x, z) => simplex.noise2(x, z);
   const q = level.q.scatter, lod = Math.round(Math.max(70, Math.min(240, 60 + 110 * q)) * ((N && N.lodK) || 1)), rockSpots = [];
-  const lodH = Math.round(Math.max(50, lod * 0.42));                 // heavy scans (the 5.7k-triangle oaks) hand over to their impostor much earlier
-  const heavy = (name) => { const i = A.propInfo && A.propInfo(name); return !!i && i.tris > 4000; };
+  const inside = makeInside(tr);                                     // closed circuits keep their infield open
+  const lodH = Math.round(Math.max(50, lod * 0.5));                  // heavy scans (the broadleaf oaks, 1.9-2.9k triangles) hand over to their impostor earlier
+  const heavy = (name) => { const i = A.propInfo && A.propInfo(name); return !!i && i.tris > 1800; };
   const treeFxFor = (L) => (leaf) => (leaf ? FXDEF.leaf(L, N && N.snow) : FXDEF.bark(L, N && N.snow));
   const treeFx = treeFxFor(lod), treeFxH = treeFxFor(lodH);
   const wide = { range: 1e7, back: 1e7, maxInst: 900 };             // tree meshes: picked by true camera distance from the whole map
-  // the road doubles back on itself (hairpins, loops): nothing may be planted on another leg of it
-  const RG = new Map(), RC = 24;
-  for (let s = 0; s < tr.length; s += 5) { const x = tr.x(s), z = tr.z(s), k = Math.floor(x / RC) + ',' + Math.floor(z / RC); let a = RG.get(k); if (!a) RG.set(k, a = []); a.push(x, z, s); }
-  const roadClear = (x, z, sOwn, minD) => {
-    const cx = Math.floor(x / RC), cz = Math.floor(z / RC), R = Math.ceil(minD / RC), m2 = minD * minD;
-    for (let i = -R; i <= R; i++) for (let j = -R; j <= R; j++) {
-      const a = RG.get((cx + i) + ',' + (cz + j)); if (!a) continue;
-      for (let n = 0; n < a.length; n += 3) { if (Math.abs(a[n + 2] - sOwn) < 60) continue; const dx = a[n] - x, dz = a[n + 1] - z; if (dx * dx + dz * dz < m2) return false; }
-    }
-    return true;
-  };
-  level.natRoadClear = roadClear;
   if (N && N.stands) {
     // ---- forest: real meshes within `lod` metres of the camera, baked impostors of the same trees beyond and on the far slopes
     const names = [...new Set(N.stands.flatMap(([, l]) => l.map(([n]) => n)))], entries = [];
     for (const n of names) {
-      const parts = await source(A, n); if (!parts.length) continue;
+      const parts = await source(A, n, SRC); if (!parts.length) continue;
       entries.push({ name: n, parts: parts.map((p) => ({ geometry: p.lods[0].geometry, material: p.material })), tints: parts.map((p) => (LEAF.test(p.material.name || '') && LEAF_TINT[n] ? new THREE.Color(...LEAF_TINT[n]) : null)) });
     }
     let imp = null;
@@ -234,56 +246,68 @@ export async function dressRoadside(level, A, progress) {
     const impM = imp && impMat(), impH = imp && impMat(), impGeo = {};
     if (imp) for (const n of Object.keys(imp.cells)) impGeo[n] = { lods: [{ geometry: crossGeo(imp.cells[n]) }] };
     const F = N.forest, treeRange = level.q.treeDist, nearT = 105, dens = Math.min(1.25, 0.55 + 0.45 * q), IMPK = 0.62;
-    const fxImp = (L) => ({ wind: [0.2, 12, 0], transl: 0.35, fade: [L - 34, L, treeRange * 0.86, treeRange] });
+    const fxImp = (L) => ({ wind: [0.2, 12, 0], transl: 0.35, solid: 0.06, fade: [L - 16, L - 13, treeRange * 0.86, treeRange] });   // the impostor is already solid behind the mesh while the mesh dissolves (L-10..L)
+    const recs = [];
     const standOf = (x, z) => { const v = noise(x * 0.0045 + 9, z * 0.0045) + (rng.next() - 0.5) * 0.3; for (const [th, list] of N.stands) if (v < th) return list; return N.stands[N.stands.length - 1][1]; };
     const tree = async (ss, tt, far) => {
       const a = Math.abs(tt), rt = railT(ss);
-      if (a < rt + 4.5 || inRiver(ss, tt)) return;
+      if (a < rt + 3.5 || inRiver(ss, tt)) return;
       const p = at(ss, tt), f = terrain.mask(p.x, p.z, 1), cl = noise(p.x * 0.012 + 31, p.z * 0.012);
       let prob = (F.base + F.mask * f) * Math.min(1, Math.max(0, (cl + 0.5) / 0.6));
       if (a < rt + 24) prob = Math.max(prob, F.near);               // a loose line of trees close to the road
       if (rng.next() > prob * dens) return;
-      if (a > 14 && !roadClear(p.x, p.z, ss, 15)) return;
+      const cr = clearance(p.x, p.z, 40); if (cr < (N.keepOut ?? railOff + 3.3) || (N.noInfield && inside(p.x, p.z))) return;   // off every leg of the road, trunk well behind the barrier
       terrain.normal(p.x, p.z, _n, 5);
       if (_n.y < (far ? F.steepNy : F.minNy) || (far && _n.y < F.minNy && rng.next() > (_n.y - F.steepNy) / (F.minNy - F.steepNy) * 0.8 + 0.1)) return;   // cliffs stay bare; steep slopes carry a few clinging trees
+      if (far) { terrain.normal(p.x, p.z, _n, 18); if (_n.y < 0.62 && rng.next() > 0.22) return; }   // a ledge on a rock wall carries the odd tree, not a hedge
       const y = terrain.height(p.x, p.z);
       if (level.waterY && y < level.waterY(p.x, p.z, ss) + 0.4) return;
       const name = pick(standOf(p.x, p.z), rng.next()), sc = 0.62 + rng.next() * 0.52, tv = 0.82 + rng.next() * 0.3, yaw = rng.next() * 6.283, sy = 0.92 + rng.next() * 0.18;
-      // every tree exists twice: the real mesh inside `lod` metres of the camera, its baked impostor beyond (cross-faded in the shader)
-      const hv = heavy(name), L = hv ? lodH : lod;
-      await put(name, ss, p.x, p.z, yaw, sc, { y, sink: 0.25 * sc, tint: tv, sy, ...wide, dist: [0, L + 26], fx: hv ? treeFxH : treeFx });
-      if (a < rt + 9) solids.push({ x: p.x, z: p.z, r: 0.35 * sc });
-      if (imp && impGeo[name]) scatter.addRock('imp:' + name, { ...impGeo[name], material: hv ? impH : impM }, ss, p.x, y - 0.25 * sc, p.z, yaw, sc, white(tv * IMPK), null, 0,
-        { range: 1e7, back: 1e7, cast: false, sy, fx: fxImp(L), dist: [L - 62, treeRange + 10] });
+      recs.push({ name, ss, x: p.x, y, z: p.z, yaw, sc, tv, sy });
+      if (cr < railOff + 8) solids.push({ x: p.x, z: p.z, r: 0.35 * sc });
     };
-    const gF = 11 / Math.sqrt(Math.min(1.3, Math.max(0.5, q)));
-    for (let s = 0; s < tr.length; s += 8) for (let t = -nearT; t <= nearT; t += 8) await tree(s + (rng.next() - 0.5) * 8, t + (rng.next() - 0.5) * 8, false);
-    for (let s = 0; s < tr.length; s += gF) {
+    const gF = 7.5 / Math.sqrt(Math.min(1.3, Math.max(0.4, q)));     // fine enough to find the ledges on the walls
+    for (let s = sA; s < sB; s += 8) for (let t = -nearT; t <= nearT; t += 8) await tree(s + (rng.next() - 0.5) * 8, t + (rng.next() - 0.5) * 8, false);
+    for (let s = sA; s < sB; s += gF) {
       const T = Math.min(tr.val('w', s) + tr.val('run', s) * 1.3 + 260, F.farT);   // up the walls and along the rim: the skyline
       for (let t = nearT + gF * 0.5; t <= T; t += gF) for (const side of [-1, 1]) await tree(s + (rng.next() - 0.5) * gF, side * (t + (rng.next() - 0.5) * gF), true);
+    }
+      // Triangle budget: the mesh range shrinks until the densest spot on the course fits (tracks get redesigned, forests differ).
+    const triOf = (n) => { const i = A.propInfo && A.propInfo(n); return i ? i.tris : 1500; };
+    const B = 430000 * Math.min(1.3, Math.max(0.35, q)); let worst = 0;
+    for (let s = sA; s < sB; s += 60) { const fx = tr.x(s), fz = tr.z(s); let sum = 0; for (const r of recs) { const L = heavy(r.name) ? lodH : lod, dx = r.x - fx, dz = r.z - fz; if (dx * dx + dz * dz < L * L) sum += triOf(r.name); } if (sum > worst) worst = sum; }
+    const kB = worst > B ? Math.max(0.42, Math.sqrt(B / worst)) : 1, lodT = Math.round(lod * kB), lodHT = Math.round(Math.max(40, lodH * kB));
+    const fxT = treeFxFor(lodT), fxTH = treeFxFor(lodHT);
+    level.natForest = { trees: recs.length, worstTris: Math.round(worst), meshRange: lodT, meshRangeHeavy: lodHT };
+    // every tree exists twice: the real mesh inside the mesh range of the camera, its baked impostor beyond (handed over in the shader)
+    for (const r of recs) {
+      const hv = heavy(r.name), L = hv ? lodHT : lodT, sink = (r.name.startsWith('pine') ? 1.0 : 0.25) * r.sc;   // the scanned pines flare out at the root: bury the flare
+      await put(r.name, r.ss, r.x, r.z, r.yaw, r.sc, { y: r.y, sink, tint: r.tv, sy: r.sy, ...wide, dist: [0, L + 26], fx: hv ? fxTH : fxT, clear: railOff + 3.3 });
+      if (imp && impGeo[r.name]) scatter.addRock('imp:' + r.name, { ...impGeo[r.name], material: hv ? impH : impM }, r.ss, r.x, r.y - sink, r.z, r.yaw, r.sc, white(r.tv * IMPK), null, 0,
+        { range: 1e7, back: 1e7, cast: false, sy: r.sy, fx: fxImp(L), dist: [L - 62, treeRange + 10] });
     }
   }
   if (N && (N.bush || N.saplings)) {
     // ---- undergrowth between the grass and the trees: bushes in clumps, ferns near the road, saplings
     const B = N.bush, D = Math.min(lod + 60, 230), o = { range: D + 400, back: D + 400, dist: [0, D + 2], maxInst: 3000 };
-    const fxB = { wind: [0.05, 1.0, 0.012], transl: 0.5, snow: (B && B.snow) || 0, fade: [-2, -1, D * 0.75, D] };
-    const fxFern = { wind: [0.03, 0.3, 0.008], transl: 0.6, fade: [-2, -1, 55, 75] };
-    for (let s = 0; s < tr.length; s += 2.2) for (const side of [-1, 1]) {
+    const fxB = { wind: [0.05, 1.0, 0.012], transl: 0.5, snow: (B && B.snow) || 0, fade: [-2, -1, D * 0.75, D], shrink: true };
+    const fxFern = { wind: [0.03, 0.3, 0.008], transl: 0.6, fade: [-2, -1, 55, 75], shrink: true };
+    for (let s = sA; s < sB; s += 2.2) for (const side of [-1, 1]) {
       const u = rng.next(), off = 1.6 + Math.pow(u, 1.5) * 46, ss = s + (rng.next() - 0.5) * 2.2, tt = side * (railT(ss) + off);
       if (inRiver(ss, tt)) continue;
       const p = at(ss, tt), cl = noise(p.x * 0.03 + 77, p.z * 0.03), f = terrain.mask(p.x, p.z, 1);
-      if (off > 6 && !roadClear(p.x, p.z, ss, 9)) continue;
+      if (N.noInfield && inside(p.x, p.z)) continue;
       if (rng.next() > (0.2 + 0.5 * Math.max(0, cl) + 0.3 * f) * q * (B ? B.rate : 0.5)) continue;
       terrain.normal(p.x, p.z, _n, 2.5); if (_n.y < 0.68) continue;
       const r = rng.next(), tv = 0.82 + rng.next() * 0.32;
       if (B && r < 0.6) {
         const sc = 0.5 + rng.next() * rng.next() * 1.5;
-        await put(B.dry && rng.next() < B.dry ? 'bush_dry' : 'bush', ss, p.x, p.z, rng.next() * 6.283, sc, { sink: 0.14 * sc, rgb: B.tints[Math.floor(rng.next() * B.tints.length)], tint: tv, sy: 0.8 + rng.next() * 0.4, ...o, fx: fxB });
+        await put(B.dry && rng.next() < B.dry ? 'bush_dry' : 'bush', ss, p.x, p.z, rng.next() * 6.283, sc, { sink: 0.14 * sc, rgb: B.tints[Math.floor(rng.next() * B.tints.length)], tint: tv, sy: 0.8 + rng.next() * 0.4, ...o, fx: fxB, clear: N.bushClear });
       } else if (B && B.fern && r < 0.6 + 0.22 * B.fern && off < 24 && q >= 0.9) {
         await put(rng.next() < 0.5 ? 'fern' : 'fern_b', ss, p.x, p.z, rng.next() * 6.283, 1.3 + rng.next() * 1.1, { sink: 0.02, tint: tv, rgb: [0.8, 0.9, 0.6], range: 480, back: 480, dist: [0, 77], maxInst: 600, cast: false, fx: fxFern });
       } else if (N.saplings) {
         const name = pick(N.saplings, rng.next()), sc = 0.15 + rng.next() * 0.22;
-        await put(name, ss, p.x, p.z, rng.next() * 6.283, sc, { sink: 0.2 * sc, tint: tv, sy: 0.85 + rng.next() * 0.3, tag: 'sap', range: 600, back: 600, maxInst: 600, dist: [0, Math.min(lod, 170)], fx: treeFx });
+        await put(name, ss, p.x, p.z, rng.next() * 6.283, sc, { sink: (name.startsWith('pine') ? 1.0 : 0.2) * sc, tint: tv, sy: 0.85 + rng.next() * 0.3, tag: 'sap', range: 600, back: 600, maxInst: 600, dist: [0, Math.min(lod, 170)], fx: treeFx });
       }
     }
   }
@@ -295,48 +319,48 @@ export async function dressRoadside(level, A, progress) {
       const side = rng.next() < 0.5 ? -1 : 1, tt = side * (railT(s) + 2.2 + rng.next() * rng.next() * 30);
       if (inRiver(s, tt)) continue;
       const p = at(s, tt), sc = 0.5 + rng.next() * rng.next() * 1.9, tv = 0.85 + rng.next() * 0.25;
-      await put(names[Math.floor(rng.next() * 3)], s, p.x, p.z, rng.next() * 6.283, sc, { sink: 0.36 * sc, tint: tv, range: 420, fx: fxR });
+      if (!(await put(names[Math.floor(rng.next() * 3)], s, p.x, p.z, rng.next() * 6.283, sc, { sink: 0.36 * sc, tint: tv, range: 420, fx: fxR, clear: railOff + 0.4 + 1.2 * sc }))) continue;
       rockSpots.push({ s, x: p.x, z: p.z, r: 1.15 * sc });
       for (let k = 0, n = Math.floor(rng.next() * 3.2); k < n; k++) { const a = rng.next() * 6.283, d = sc * (1.3 + rng.next() * 1.4), c = sc * (0.14 + rng.next() * 0.22); await put(names[Math.floor(rng.next() * 3)], s, p.x + Math.cos(a) * d, p.z + Math.sin(a) * d, rng.next() * 6.283, c, { sink: 0.3 * c, tint: tv, range: 420, fx: fxR, cast: false }); }
     }
   }
   // ---- dead wood: fallen trunks under the trees
   if (N && N.logs) {
-    const parts = await source(A, 'pine_c'), trunk = parts.find((p) => !LEAF.test(p.material.name || ''));
+    const parts = await source(A, 'pine_c', SRC), trunk = parts.find((p) => !LEAF.test(p.material.name || ''));
     if (trunk) {
       const logSrc = { lods: trunk.lods, material: trunk.material.clone() }, lay = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2 - 0.04);
       logSrc.material.name = 'log';
       for (let s = s0; s < s1; s += 12) {
         if (rng.next() > N.logs * Math.min(1.2, q)) continue;
         const side = rng.next() < 0.5 ? -1 : 1, tt = side * (railT(s) + 5 + rng.next() * 34); if (inRiver(s, tt)) continue;
-        const p = at(s, tt); terrain.normal(p.x, p.z, _n, 4); if (_n.y < 0.82 || !roadClear(p.x, p.z, s, 10)) continue;
+        const p = at(s, tt); terrain.normal(p.x, p.z, _n, 4); if (_n.y < 0.82 || clearance(p.x, p.z, 30) < railOff + 3.5) continue;
         const sc = 0.45 + rng.next() * 0.4;
-        scatter.addRock('log', logSrc, s, p.x, terrain.height(p.x, p.z) + 0.12 * sc, p.z, rng.next() * 6.283, sc, white(0.7 + rng.next() * 0.25), null, 0, { range: 600, back: 600, maxInst: 200, dist: [0, lod], rot: lay, fx: { snow: (N.snow || 0) * 0.8, fade: [-2, -1, lod - 34, lod] } });
+        scatter.addRock('log', logSrc, s, p.x, terrain.height(p.x, p.z) + 0.12 * sc, p.z, rng.next() * 6.283, sc, white(0.7 + rng.next() * 0.25), null, 0, { range: 600, back: 600, maxInst: 200, dist: [0, lod], rot: lay, fx: { snow: (N.snow || 0) * 0.8, fade: [-2, -1, lod - 34, lod], shrink: true } });
       }
     }
   }
   // ---- desert: sagebrush in clumps along the washes, agave, saguaro, tumbleweed, scree at the foot of the walls
   if (id === 'redrock') {
-    const D = 250, o = { range: D + 400, back: D + 400, dist: [0, D + 2], maxInst: 3000 }, fxS = { wind: [0.04, 1.0, 0.01], transl: 0.3, fade: [-2, -1, D * 0.75, D] }, fxC = { fade: [-2, -1, D * 0.75, D] };
+    const D = 250, o = { range: D + 400, back: D + 400, dist: [0, D + 2], maxInst: 3000 }, fxS = { wind: [0.04, 1.0, 0.01], transl: 0.3, fade: [-2, -1, D * 0.75, D], shrink: true }, fxC = { fade: [-2, -1, D * 0.75, D], shrink: true };
     const plants = [['sage', 6], ['sage2', 3.5], ['tumble', 1], ['agave', 2], ['cactus_small', 0.8], ['cactus', 0.6]];
-    for (let s = 0; s < tr.length; s += 2.0) for (const side of [-1, 1]) {
+    for (let s = sA; s < sB; s += 2.0) for (const side of [-1, 1]) for (let rep2 = 0; rep2 < 2; rep2++) {
       const u = rng.next(), kind = pick(plants, rng.next()), tall = kind.startsWith('cactus');
       const ss = s + (rng.next() - 0.5) * 2, tt = side * (railT(ss) + (tall ? 3 : 1.1) + Math.pow(u, 1.6) * 42), p = at(ss, tt);
       const cl = noise(p.x * 0.022 + 5, p.z * 0.022);                // washes: plants gather where the noise is high
-      if (rng.next() > (0.1 + 0.75 * Math.max(0, cl + 0.15)) * Math.min(1.25, q)) continue;
-      terrain.normal(p.x, p.z, _n, 2); if (_n.y < (tall ? 0.86 : 0.72) || !roadClear(p.x, p.z, ss, 9)) continue;
+      if (rng.next() > (0.2 + 0.7 * Math.max(0, cl + 0.15)) * Math.min(1.25, q)) continue;
+      terrain.normal(p.x, p.z, _n, 2); if (_n.y < (tall ? 0.86 : 0.72)) continue;
       const tv = 0.85 + rng.next() * 0.25, yaw = rng.next() * 6.283;
       if (kind === 'sage') { const sc = 0.45 + rng.next() * 0.75; await put('bush_dry', ss, p.x, p.z, yaw, sc, { sink: 0.1 * sc, rgb: [0.66, 0.72, 0.58], tint: tv, sy: 0.7 + rng.next() * 0.3, ...o, fx: fxS }); }
       else if (kind === 'sage2') { const sc = 0.4 + rng.next() * 0.6; await put('bush', ss, p.x, p.z, yaw, sc, { sink: 0.1 * sc, rgb: [0.62, 0.62, 0.42], tint: tv, sy: 0.65 + rng.next() * 0.3, ...o, fx: fxS }); }
       else if (kind === 'tumble') { const sc = 0.35 + rng.next() * 0.4; await put('bush_dry', ss, p.x, p.z, yaw, sc, { sink: -0.04, rgb: [0.72, 0.56, 0.38], tint: tv, sy: 0.95, ...o, fx: fxS }); }
       else if (kind === 'agave') await put('agave', ss, p.x, p.z, yaw, 0.6 + rng.next() * 0.8, { sink: 0.02, tint: tv, ...o, fx: fxC });
-      else { const sc = kind === 'cactus' ? 0.55 + rng.next() * 0.55 : 0.5 + rng.next() * 0.5; await put(kind, ss, p.x, p.z, yaw, sc, { sink: 0.06 * sc, tint: tv, range: 520 }); }
+      else { const sc = kind === 'cactus' ? 0.55 + rng.next() * 0.55 : 0.5 + rng.next() * 0.5; await put(kind, ss, p.x, p.z, yaw, sc, { sink: 0.06 * sc, tint: tv, range: 520, clear: railOff + 1.6 }); }
     }
     const chips = ['boulder_a', 'boulder_b', 'boulder_c'];
     for (let s = s0 - 40; s < s1 + 60; s += 2.4) {
       if (rng.next() > 0.55) continue;
       const side = rng.next() < 0.5 ? -1 : 1, p = at(s, side * (railT(s) + 1.3 + rng.next() * rng.next() * 16)), sc = 0.06 + rng.next() * rng.next() * 0.34;
-      await put(chips[Math.floor(rng.next() * 3)], s, p.x, p.z, rng.next() * 6.283, sc, { sink: 0.3 * sc, rgb: [1.0, 0.62, 0.44], tint: 0.8 + rng.next() * 0.3, range: 300, cast: sc > 0.2, tag: 'scree' });
+      await put(chips[Math.floor(rng.next() * 3)], s, p.x, p.z, rng.next() * 6.283, sc, { sink: 0.3 * sc, rgb: [1.0, 0.62, 0.44], tint: 0.8 + rng.next() * 0.3, range: 520, back: 520, dist: [0, 110], maxInst: 400, cast: false, tag: 'scree', fx: { fade: [-2, -1, 85, 110], shrink: true } });
     }
   }
   progress && progress(0.78, 'Dressing the roadside');
@@ -349,23 +373,23 @@ export async function dressRoadside(level, A, progress) {
       if (r < 0.34) {                                                // fallen blocks at the foot of the walls
         const p = at(s, side * (railT(s) + 2.6 + rng.next() * 5)), sc = 0.22 + rng.next() * 0.3;
         terrain.normal(p.x, p.z, _n, 3); if (_n.y < 0.8) continue;
-        await put('redrock_a', s, p.x, p.z, rng.next() * 6.283, sc, { sink: 0.35 * sc, tint: 0.9 + rng.next() * 0.2, range: 520 });
+        await put('redrock_a', s, p.x, p.z, rng.next() * 6.283, sc, { sink: 0.35 * sc, tint: 0.9 + rng.next() * 0.2, range: 520, clear: railOff + 0.4 + 4.2 * sc });
       } else if (r < 0.42) {                                         // spires and buttes standing off the road
         const p = at(s, side * (railT(s) + 16 + rng.next() * 60)), sc = 0.8 + rng.next() * 1.5;
         terrain.normal(p.x, p.z, _n, 6); if (_n.y < 0.6) continue;
-        await put(rng.next() < 0.55 ? 'redrock_b' : 'redrock_c', s, p.x, p.z, rng.next() * 6.283, sc, { sink: 1.2 * sc, tint: 0.92 + rng.next() * 0.16 });
+        await put(rng.next() < 0.55 ? 'redrock_b' : 'redrock_c', s, p.x, p.z, rng.next() * 6.283, sc, { sink: 1.2 * sc, tint: 0.92 + rng.next() * 0.16, clear: railOff + 2 + 9 * sc });
       }
     }
   }
 
   // ---------------------------------------------------------------- lines of things along the road
-  const along = async (name, { from = s0 - 20, to = s1 + 40, step, t, yaw = 0, keep = () => true, solid = 0, sink = 0, scale = 1, rangeM = 520, rec = null }) => {
+  const along = async (name, { from = s0 - 20, to = s1 + 40, step, t, yaw = 0, keep = () => true, solid = 0, sink = 0, scale = 1, rangeM = 520, rec = null, clearM = 0.8 }) => {
     for (let s = from; s < to; s += step) {
       if (!keep(s)) continue;
       const tt = typeof t === 'function' ? t(s) : t; if (inRiver(s, tt)) continue;
       const p = at(s, tt);
       const yw = p.h + (typeof yaw === 'function' ? yaw(s) : yaw);
-      await put(name, s, p.x, p.z, yw, scale, { sink, range: rangeM });
+      if (!(await put(name, s, p.x, p.z, yw, scale, { sink, range: rangeM, clear: railOff + clearM }))) continue;
       if (rec) rec.push({ x: p.x, y: terrain.height(p.x, p.z) - sink, z: p.z, yaw: yw });
       if (solid) solids.push({ x: p.x, z: p.z, r: solid });
     }
@@ -373,7 +397,7 @@ export async function dressRoadside(level, A, progress) {
   const straight = (s) => Math.abs(tr.curvature(s)) < 0.004, poles = [];
   if (id === 'valley') {
     // timber fence on the hill side of the straights, wooden lamp poles on the river side
-    await along('fence_timber', { step: 5, t: (s) => -(railT(s) + 5.5), yaw: Math.PI / 2, keep: (s) => straight(s) && Math.sin(s * 0.011) > -0.2, sink: 0.05 });
+    await along('fence_timber', { clearM: 2.2, step: 5, t: (s) => -(railT(s) + 5.5), yaw: Math.PI / 2, keep: (s) => straight(s) && Math.sin(s * 0.011) > -0.2, sink: 0.05 });
     await along('lamp_wood', { step: 64, t: (s) => railT(s) + 2.4, yaw: Math.PI / 2, solid: 0.22 });
     await along('utility_pole', { from: s0 - 20, step: 52, t: (s) => -(railT(s) + 3.4), yaw: Math.PI / 2, solid: 0.22, rec: poles, rangeM: 700 });
   }
@@ -381,7 +405,7 @@ export async function dressRoadside(level, A, progress) {
   if (id === 'redrock') await along('utility_pole', { step: 58, t: (s) => railT(s) + 3.4, yaw: Math.PI / 2, solid: 0.22, rec: poles, rangeM: 700 });
   // [nat] power lines strung between the poles (attachment points read from the pole mesh: the ends of its cross-arms)
   if (poles.length > 1) {
-    const parts = await source(A, 'utility_pole'), ys = [];
+    const parts = await source(A, 'utility_pole', SRC), ys = [];
     for (const p of parts) { const P = p.lods[0].geometry.attributes.position; for (let i = 0; i < P.count; i++) if (Math.abs(P.getZ(i)) > 0.72) ys.push(P.getY(i)); }
     ys.sort((a, b) => a - b);
     const arms = []; for (let i = 0; i < ys.length; i++) if (i === ys.length - 1 || ys[i + 1] - ys[i] > 0.3) arms.push(ys[i]);   // top of each cross-arm cluster
@@ -399,7 +423,7 @@ export async function dressRoadside(level, A, progress) {
     const post = id === 'heights' ? 'snow_pole' : 'reflector_post', gap = id === 'heights' ? 18 : 24;
     for (let s = s0 - 10; s < s1 + 30; s += gap) for (const side of [-1, 1]) {
       const tt = side * (tr.val('rw', s) + 0.55); if (inRiver(s, tt)) continue;
-      const p = at(s, tt); await put(post, s, p.x, p.z, p.h + Math.PI + (side > 0 ? -0.25 : 0.25), 1, { y: road.surface(p.x, p.z, s).y, range: 260, cast: false });   // [nat] reflector toward the approaching driver
+      const p = at(s, tt); await put(post, s, p.x, p.z, p.h + Math.PI + (side > 0 ? -0.25 : 0.25), 1, { y: road.surface(p.x, p.z, s).y, range: 260, cast: false, clear: 0.3 });   // [nat] reflector toward the approaching driver
     }
     for (const c of road.corners) {
       if (c.angle < 0.75) continue;
@@ -407,9 +431,9 @@ export async function dressRoadside(level, A, progress) {
       const sA = c.i0 * tr.ds, sB = c.i1 * tr.ds, span = Math.max(8, (sB - sA) * 0.7), mid = c.sApex;
       for (let k = 0; k < n; k++) {
         const s = mid + (k / (n - 1) - 0.42) * span, p = at(s, out * (railT(s) + 0.9)), ah = tr.heading(Math.max(0, s - 22));
-        await put(board, s, p.x, p.z, ah + Math.PI, 1, { range: 420 }); solids.push({ x: p.x, z: p.z, r: 0.12 });
+        if (await put(board, s, p.x, p.z, ah + Math.PI, 1, { range: 420 })) solids.push({ x: p.x, z: p.z, r: 0.12 });
       }
-      const sW = sA - 55; if (sW > s0 + 20) { const p = at(sW, railT(sW) + 1.1); await put(c.angle > 1.9 ? 'sign_slow' : c.dir === 'L' ? 'sign_curve_left' : 'sign_curve_right', sW, p.x, p.z, p.h + Math.PI, 1, { range: 320 }); solids.push({ x: p.x, z: p.z, r: 0.1 }); }
+      const sW = sA - 55; if (sW > s0 + 20) { const p = at(sW, railT(sW) + 1.1); if (await put(c.angle > 1.9 ? 'sign_slow' : c.dir === 'L' ? 'sign_curve_left' : 'sign_curve_right', sW, p.x, p.z, p.h + Math.PI, 1, { range: 320 })) solids.push({ x: p.x, z: p.z, r: 0.1 }); }
     }
   }
 
@@ -419,7 +443,7 @@ export async function dressRoadside(level, A, progress) {
     let bi = 0;
     for (const c of big) {
       const s = c.sApex, side = c.dir === 'L' ? 1 : -1, p = at(s, side * (railT(s) + 13));
-      terrain.normal(p.x, p.z, _n, 6); if (_n.y < 0.8 || inRiver(s, side * (railT(s) + 13))) continue;
+      terrain.normal(p.x, p.z, _n, 6); if (_n.y < 0.8 || inRiver(s, side * (railT(s) + 13)) || clearance(p.x, p.z, 40) < railOff + 8) continue;
       const B = await A.loadProp('billboard'); if (!B) break;
       const m = B.scene.clone(true), tex = bannerTex(bi++);
       m.traverse((o) => { if (o.isMesh && o.material && o.material.name === 'Face') { o.material = o.material.clone(); o.material.map = tex; o.material.color.set(0xffffff); o.material.roughness = 0.55; o.material.metalness = 0; o.material.needsUpdate = true; } });
@@ -431,5 +455,6 @@ export async function dressRoadside(level, A, progress) {
   // ---------------------------------------------------------------- the practice lot: a yard to slide around
   if (id === 'lot') await dressLot(level, A, put, at, rng);
   if (id === 'ring') await dressRing(level, A, put, at, rng);
+  if (id === 'circuit') await dressCircuit(level, A, put, at, rng, { clearance, railOff });   // [nat]
 }
 const _n = new THREE.Vector3();

@@ -6,6 +6,8 @@
 //   fx.wind  [amp m, refHeight m, flutter m]  vertex sway growing with height (grass, leaves, whole trees)
 //   fx.transl  0..1                           back-lit leaves / grass toward the sun (terrain-shadowed)
 //   fx.snow  0..1                             snow on up-facing surfaces (world normal)
+//   fx.solid 0..1 (default 0.32)               alpha gain per mip level on cut-out cards: keeps coverage with distance
+//   fx.shrink true                             with fx.fade: instances shrink into the ground over the band instead of dithering
 //   fx.fade  [in0, in1, out0, out1] metres    per-instance camera-distance cross-fade: a mesh key fading out and an
 //                                             impostor key fading in over the same distances make a pop-free LOD; instances
 //                                             outside the band are clipped in the vertex shader (no fill cost)
@@ -41,22 +43,29 @@ function natInject(sh, fx, mat) {
     float natG = sin(uNatTime * 1.15 + natPh) * 0.55 + sin(uNatTime * 2.7 + natPh * 1.9) * 0.3 + 0.35;
     float natF = sin(uNatTime * 5.3 + dot(transformed, vec3(1.7, 2.3, 1.1)) + natPh) * ${f1(wind[2] || 0)};
     transformed.xz += vec2(0.82, 0.48) * (natG * ${f1(wind[0])} * min(natH * natH, 2.5)) + vec2(natF, natF * 0.7) * min(natH, 1.0); }\n`;
-  if (fade) body += `  { float natD = distance(cameraPosition.xz, natO.xz); vNatFade = smoothstep(uNatFade.x, uNatFade.y, natD) * (1.0 - smoothstep(uNatFade.z, uNatFade.w, natD)); }\n`;
+  if (fade) body += `  { float natD = distance(cameraPosition.xz, natO.xz); vNatFade = smoothstep(uNatFade.x, uNatFade.y, natD) * (1.0 - smoothstep(uNatFade.z, uNatFade.w, natD));${fx.shrink ? ' transformed *= vNatFade;' : ''} }\n`;
   vs = vs.replace('#include <begin_vertex>', body);
   if (fade) vs = vs.replace('#include <project_vertex>', '#include <project_vertex>\n  if (vNatFade < 0.004) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);');
   sh.vertexShader = vs;
   let fs = sh.fragmentShader;
-  if (fade) {
-    fs = fs.replace('#include <common>', '#include <common>\nvarying float vNatFade;')
-      .replace('#include <alphatest_fragment>', `
+  // cut-out cards: alpha averaged down the mip chain falls under the cut-off and the plant thins to dots with distance;
+  // scaling alpha with the mip level keeps the coverage (and the silhouette solid) at every distance
+  const solid = `
+      #if defined( USE_MAP ) && defined( USE_ALPHATEST )
+      { vec2 natTS = vec2(textureSize(map, 0)); vec2 natDx = dFdx(vMapUv) * natTS, natDy = dFdy(vMapUv) * natTS;
+        float natLod = max(0.0, 0.5 * log2(max(dot(natDx, natDx), dot(natDy, natDy))));
+        diffuseColor.a = min(1.0, diffuseColor.a * (1.0 + ${f1(fx.solid ?? 0.32)} * natLod)); }
+      #endif`;
+  const xfade = fade && !fx.shrink;                                  // shrink: instances scale to nothing instead (no stipple at all)
+  if (xfade) fs = fs.replace('#include <common>', '#include <common>\nvarying float vNatFade;');
+  fs = fs.replace('#include <alphatest_fragment>', solid + (xfade ? `
       #ifdef ALPHA_TO_COVERAGE
         #include <alphatest_fragment>
         diffuseColor.a *= vNatFade;
       #else
         if (vNatFade < 0.996 && vNatFade < fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard;
         #include <alphatest_fragment>
-      #endif`);
-  }
+      #endif` : '\n      #include <alphatest_fragment>'));
   if (fx.snow) fs = fs.replace('#include <lights_physical_fragment>', `{ vec3 natWN = inverseTransformDirection(normal, viewMatrix);
       float natSn = smoothstep(0.08, 0.5, natWN.y) * ${f1(fx.snow)};
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.84, 0.88, 0.95), natSn); }
@@ -93,7 +102,7 @@ export class Scatter {
       if (!mat.userData.atmosChained) {
         const isFlora = (mat.name || '').startsWith('flora:');
         if (fx && fx.fade) mat.userData.natFade = new THREE.Vector4(...fx.fade);
-        chainCompile(mat, (sh) => { atmosInject(sh); if (isFlora) sh.fragmentShader = sh.fragmentShader.replace('float atVis = atSunVis(vAtW);', 'float atVis = atSunVis(vAtW); floraShade *= atVis;'); if (fx) natInject(sh, fx, mat); }, (isFlora ? 'atmosF' : 'atmos') + (fx ? '|nat' + JSON.stringify([fx.wind || 0, fx.transl || 0, fx.snow || 0, !!fx.fade]) : ''));
+        chainCompile(mat, (sh) => { atmosInject(sh); if (isFlora) sh.fragmentShader = sh.fragmentShader.replace('float atVis = atSunVis(vAtW);', 'float atVis = atSunVis(vAtW); floraShade *= atVis;'); if (fx) natInject(sh, fx, mat); }, (isFlora ? 'atmosF' : 'atmos') + (fx ? '|nat' + JSON.stringify([fx.wind || 0, fx.transl || 0, fx.snow || 0, !!fx.fade, fx.solid ?? 0.32, !!fx.shrink]) : ''));
         mat.userData.atmosChained = true;
       }
       k = { id, lods: src.lods, material: mat, chunks: Array.from({ length: this.nChunks }, () => ({ list: [], n: 0 })), cast, range, lodDist, back, dist, maxInst };
@@ -205,6 +214,7 @@ export class Scatter {
       if (k.dist) this.hasDist = true;
       let cap = 0;
       for (let c = 0; c < this.nChunks; c++) { let sum = 0; for (let j = c; j < Math.min(this.nChunks, c + span); j++) sum += k.chunks[j].n; if (sum > cap) cap = sum; }
+      if (this.level.track.loop) { let all = 0; for (const ch of k.chunks) all += ch.n; cap = Math.min(all, cap * 2); }   // the wrapped window adds the other side of the join
       if (cap === 0) continue;
       if (k.dist && k.maxInst) cap = Math.min(cap, k.maxInst);      // dist-keys only ever show what is inside their disc
       const mk = (geo, cast) => {
@@ -240,7 +250,8 @@ export class Scatter {
         let w = at;
         for (let i = 0; i < ch.n; i++) {
           const o = i * 19;
-          if (k.dist) { const dx = D[o + 12] - fx, dz = D[o + 14] - fz, dd = dx * dx + dz * dz; if (dd < d0 || dd > d1 || w >= cap) continue; }
+          if (w >= cap) break;
+          if (k.dist) { const dx = D[o + 12] - fx, dz = D[o + 14] - fz, dd = dx * dx + dz * dz; if (dd < d0 || dd > d1) continue; }
           for (let j = 0; j < 16; j++) M[w * 16 + j] = D[o + j];
           C[w * 3] = D[o + 16]; C[w * 3 + 1] = D[o + 17]; C[w * 3 + 2] = D[o + 18]; w++;
         }
@@ -249,6 +260,10 @@ export class Scatter {
       for (let j = c0; j <= c1; j++) {
         const ch = k.chunks[j]; if (!ch.n) continue;
         if (j <= nearC) n0 += put(k.mesh0, n0, ch); else n1 += put(k.mesh1, n1, ch);
+      }
+      if (tr.loop && !k.mesh1) for (const s2 of [s - tr.lapLength, s + tr.lapLength]) {   // [nat] closed lap: what lies just across the join is close by eye, a lap away by index
+        const a0 = Math.max(0, Math.floor((s2 - (k.back ?? 240)) / CHUNK)), a1 = Math.min(this.nChunks - 1, Math.floor((s2 + k.range) / CHUNK));
+        for (let j = a0; j <= a1; j++) { if (j >= c0 && j <= c1) continue; const ch = k.chunks[j]; if (ch.n) n0 += put(k.mesh0, n0, ch); }
       }
       k.mesh0.count = n0; k.mesh0.instanceMatrix.needsUpdate = true; k.mesh0.instanceColor.needsUpdate = true;
       if (k.mesh1) { k.mesh1.count = n1; k.mesh1.instanceMatrix.needsUpdate = true; k.mesh1.instanceColor.needsUpdate = true; }

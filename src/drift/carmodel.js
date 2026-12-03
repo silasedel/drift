@@ -11,6 +11,7 @@
 // the hub. Material names are "<role>:<source name>"; the role picks the runtime material (see ROLE below).
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { CarFX } from './carfx.js';
 
 const WHEEL_IDS = ['FL', 'FR', 'RL', 'RR'];
 let CARS_BASE = './drift/cars/';
@@ -40,7 +41,7 @@ export async function loadCar(id, { paint } = {}) {
 export async function loadCarFromUrl(url, entry = {}, { paint } = {}) {
   let p = gltfCache.get(url);
   if (!p) {
-    p = loader.loadAsync(url).then((g) => ({ scene: g.scene, mats: new Map(), fx: { uGrime: { value: new THREE.Vector4(0, 0.55, 0, 0) }, uDust: { value: new THREE.Color(0x6b5a48) } }, spots: null }));
+    p = loader.loadAsync(url).then((g) => ({ scene: g.scene, mats: new Map(), fx: newFx(), spots: null }));
     gltfCache.set(url, p); p.catch(() => gltfCache.delete(url));
   }
   const src = await p;
@@ -50,10 +51,10 @@ export async function loadCarFromUrl(url, entry = {}, { paint } = {}) {
 // ------------------------------------------------------------------------------------------------ paint finishes
 // flake = normal jitter of the base coat (0 = none), flop = how far the color travels toward `flopTo` at grazing angles
 const FINISH = {
-  solid: { metalness: 0.0, roughness: 0.46, clearcoat: 1, clearcoatRoughness: 0.03, flake: 0, flop: 0.12, flopTo: 'dark' },
-  metallic: { metalness: 0.62, roughness: 0.4, clearcoat: 1, clearcoatRoughness: 0.03, flake: 0.2, flop: 0.5, flopTo: 'dark' },
-  pearl: { metalness: 0.38, roughness: 0.34, clearcoat: 1, clearcoatRoughness: 0.03, flake: 0.1, flop: 0.42, flopTo: 'shift' },
-  candy: { metalness: 0.9, roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.02, flake: 0.14, flop: 0.6, flopTo: 'dark' },
+  solid: { metalness: 0.0, roughness: 0.46, clearcoat: 1, clearcoatRoughness: 0.07, flake: 0, flop: 0.12, flopTo: 'dark' },
+  metallic: { metalness: 0.62, roughness: 0.4, clearcoat: 1, clearcoatRoughness: 0.07, flake: 0.2, flop: 0.5, flopTo: 'dark' },
+  pearl: { metalness: 0.38, roughness: 0.34, clearcoat: 1, clearcoatRoughness: 0.06, flake: 0.1, flop: 0.42, flopTo: 'shift' },
+  candy: { metalness: 0.9, roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.05, flake: 0.14, flop: 0.6, flopTo: 'dark' },
   satin: { metalness: 0.5, roughness: 0.45, clearcoat: 1, clearcoatRoughness: 0.26, flake: 0.1, flop: 0.3, flopTo: 'dark' },
   matte: { metalness: 0.4, roughness: 0.62, clearcoat: 0.55, clearcoatRoughness: 0.55, flake: 0.06, flop: 0.15, flopTo: 'dark' },
 };
@@ -93,7 +94,11 @@ const GRIME_BODY = `
   float flG = flGrime();
   diffuseColor.rgb = mix(diffuseColor.rgb, uDust, flG);
   roughnessFactor = mix(roughnessFactor, 0.92, flG); metalnessFactor *= 1.0 - flG;`;
+const newFx = () => ({ uGrime: { value: new THREE.Vector4(0, 0.55, 0, 0) }, uDust: { value: new THREE.Color(0x6b5a48) } });
+const FX0 = newFx();                                  // fallback so a patched shader always finds its uniforms
+const spot4 = () => ({ pos: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, -99, 0, 0.01)) }, col: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) } });
 function patchPaint(mat, fx) {
+  fx = fx || FX0;
   mat.userData.uFlake = { value: new THREE.Vector2(0.2, 2200) }; mat.userData.uPeel = { value: 0.012 }; mat.userData.uFlop = { value: new THREE.Vector4(0, 0, 0, 0.4) };
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, { uGrime: fx.uGrime, uDust: fx.uDust, uFlake: mat.userData.uFlake, uPeel: mat.userData.uPeel, uFlop: mat.userData.uFlop });
@@ -129,6 +134,7 @@ function patchPaint(mat, fx) {
 }
 // the same dust on the other painted / plastic / carbon parts of the body
 function patchGrime(mat, fx) {
+  fx = fx || FX0;
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, { uGrime: fx.uGrime, uDust: fx.uDust });
     sh.vertexShader = sh.vertexShader.replace(...GRIME_VERT).replace(...GRIME_VERT2);
@@ -147,6 +153,8 @@ const GRIME_ROLES = new Set(['paint2', 'coloured', 'carbon', 'plastic', 'misc', 
 // Lamps: one glow atlas usually holds white (head / reverse), red (tail / brake) and amber (markers) lamps. uLamp = (white, red, amber)
 // gains; each texel is classified by hue so the brake pedal lights only the red parts, reverse only the white ones.
 function patchLamp(mat, uLamp, uSpot, uSpotCol) {
+  if (!uLamp) uLamp = { value: new THREE.Vector3() };
+  if (!uSpot || !uSpotCol) { const d = spot4(); uSpot = d.pos; uSpotCol = d.col; }
   const albedoGlow = !!mat.userData.glowFromAlbedo;
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uLamp = uLamp; sh.uniforms.uSpot = uSpot; sh.uniforms.uSpotCol = uSpotCol;
@@ -310,6 +318,7 @@ function applyOverrides(mat, role, entry) {
 // ------------------------------------------------------------------------------------------------ instance
 function instantiate(src, entry, paint) {
   const root = new THREE.Group(); root.name = 'car_' + (entry.id || 'x');
+  src.live = (src.live || 0) + 1; src.used = performance.now();
   const model = src.scene.clone(true);
   while (model.children.length) root.add(model.children[0]);
   const own = [];                          // per-instance materials (disposed with the car)
@@ -319,7 +328,7 @@ function instantiate(src, entry, paint) {
   const mk4 = (f) => [0, 1, 2, 3].map(f);
   const uSpotH = { value: mk4(() => new THREE.Vector4(0, -99, 0, 0.01)) }, uSpotHC = { value: mk4(() => new THREE.Vector3()) };
   const uSpotT = { value: mk4(() => new THREE.Vector4(0, -99, 0, 0.01)) }, uSpotTC = { value: mk4(() => new THREE.Vector3()) };
-  const fx = src.fx;
+  const fx = src.fx || (src.fx = newFx());
   const resolve = (m) => {
     const role = roleOf(m.name);
     const roleKey = entry.roleMap?.[role] || role;
@@ -346,7 +355,7 @@ function instantiate(src, entry, paint) {
     o.material = Array.isArray(o.material) ? o.material.map(resolve) : resolve(o.material);
     const role = (Array.isArray(o.material) ? o.material[0] : o.material).userData.role;
     const glassy = role === 'glass' || role === 'lens' || role === 'glass_red' || role === 'glass_amber';
-    o.castShadow = !glassy; o.receiveShadow = !glassy;
+    o.castShadow = !glassy; o.receiveShadow = true;
     if (glassy) o.renderOrder = role === 'glass' ? 3 : 2;      // lamp lenses first, then the cabin glass, both after opaque
     o.userData.role = role;
   });
@@ -418,7 +427,7 @@ function instantiate(src, entry, paint) {
     }
     state.paint = key; state.finish = name;
   }
-  const K = { head: 9, core: 22, drl: 3, tail: 1.3, brake: 7, reverse: 8, ...(entry.lampGain || {}) };   // HDR: the game's bloom takes it from here
+  const K = { head: 9, core: 22, drl: 3, tail: 1.2, brake: 4.2, reverse: 7, ...(entry.lampGain || {}) };   // HDR: the game's bloom takes it from here
   function setLights({ head = state.head, brake = state.brake, reverse = state.reverse } = {}) {
     const h = head === true ? 1 : +head || 0, b = THREE.MathUtils.clamp(+brake || 0, 0, 1), r = reverse === true ? 1 : +reverse || 0;
     state.head = h; state.brake = b; state.reverse = r;
@@ -442,8 +451,87 @@ function instantiate(src, entry, paint) {
     paintMaterials: paintMats, lightMaterials: { head: lampHead, tail: lampTail, redGlass, amberGlass }, glowSprites: glow,
     get paint() { return state.paint; }, get finish() { return state.finish; }, fx, lampSpots: spots, get lights() { return { head: state.head, brake: state.brake, reverse: state.reverse }; },
     setPaint, setLights,
-    dispose() { root.removeFromParent(); for (const m of own) m.dispose(); },   // geometry / textures stay cached with the GLB
+    dispose() { if (!root.userData.gone) { root.userData.gone = true; src.live = Math.max(0, (src.live || 1) - 1); } root.removeFromParent(); for (const m of own) m.dispose(); },   // geometry / textures stay cached with the GLB
   };
+}
+
+// ------------------------------------------------------------------------------------------------ preloading
+// Swapping cars hitches when the GLB is parsed, its textures are uploaded and its shaders are compiled in the frame that
+// shows it. preloadCar() does all of that ahead of time in small slices:
+//   await preloadCar('veloce', { renderer, scene, camera, envMap });     // renderer = THREE.WebGLRenderer; envMap = the car reflection probe (if any)
+//   preloadNeighbors('veloce', ctx);                                     // previous and next car in manifest order, one after the other
+// A warmed car keeps one hidden instance alive so its shader programs stay linked. At most `keep` GLBs stay cached.
+const idle = () => new Promise((r) => (typeof requestIdleCallback === 'function' ? requestIdleCallback(() => r(), { timeout: 120 }) : setTimeout(r, 16)));
+const warming = new Map();
+let warmRT = null, warmScene = null;
+export function preloadCar(id, ctx = {}) {
+  const key = id + (ctx.renderer ? ':gpu' : '');
+  if (warming.has(key)) return warming.get(key);
+  const p = (async () => {
+    const cars = await listCars(); const entry = cars.find((c) => c.id === id); if (!entry) return false;
+    const url = CARS_BASE + id + '/car.glb';
+    let sp = gltfCache.get(url);
+    if (!sp) { await idle(); sp = loader.loadAsync(url).then((g) => ({ scene: g.scene, mats: new Map(), fx: newFx(), spots: null })); gltfCache.set(url, sp); sp.catch(() => gltfCache.delete(url)); }
+    const src = await sp; src.used = performance.now();
+    const r = ctx.renderer; if (!r || src.warm) return true;
+    await idle();
+    const inst = instantiate(src, entry); inst.root.userData.gone = true; src.live = Math.max(0, src.live - 1);      // hidden: never in a scene
+    src.warm = inst;
+    try { src.warmFx = new CarFX(inst); } catch (e) { console.warn('[cars] warm fx', e); }       // its materials and wheel measurements too (no lights: the shown car's are already in the scene)
+    // the game wraps car materials (probe parallax, alpha-to-coverage): ctx.prepare(inst) must apply the same to this hidden copy
+    if (ctx.prepare) { try { ctx.prepare(inst); } catch (e) { console.warn('[cars] warm prepare', e); } }
+    const mats = new Set(), tex = new Set();
+    inst.root.traverse((o) => { if (o.isMesh) for (const m of Array.isArray(o.material) ? o.material : [o.material]) mats.add(m); });
+    for (const m of mats) {
+      if (ctx.envMap && m.isMeshStandardMaterial && !m.envMap) { m.envMap = ctx.envMap; }
+      for (const k of ['map', 'normalMap', 'emissiveMap', 'roughnessMap', 'metalnessMap', 'alphaMap']) if (m[k] && m[k].image) tex.add(m[k]);
+    }
+    let n = 0; for (const t of tex) { try { r.initTexture(t); } catch { /* not ready: the first frame uploads it */ } if (++n % 3 === 0) await idle(); }
+    if (ctx.camera && r.compileAsync) {
+      // the game draws the car into an HDR target (no tone mapping, linear output) with shadows on every mesh: compile exactly that variant
+      const hidden = [];
+      inst.root.traverse((o) => { if (o.isMesh) { o.receiveShadow = true; o.castShadow = !o.userData.noShadow; if (!o.visible) { hidden.push(o); o.visible = true; } } });
+      const prev = r.getRenderTarget(), rt = warmRT || (warmRT = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType }));
+      try { r.setRenderTarget(ctx.target || rt); const done = r.compileAsync(inst.root, ctx.camera, ctx.scene || inst.root); r.setRenderTarget(prev); for (const o of hidden) o.visible = false; await done; }
+      catch (e) { r.setRenderTarget(prev); for (const o of hidden) o.visible = false; console.warn('[cars] warm compile', e); }
+    }
+    // vertex buffers: draw the hidden copy a few meshes at a time into a 4 px target with one flat material (uploads every attribute)
+    if (ctx.camera) {
+      const ws = warmScene || (warmScene = Object.assign(new THREE.Scene(), { overrideMaterial: new THREE.MeshBasicMaterial() }));
+      const rt = warmRT || (warmRT = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType }));
+      const meshes = []; inst.root.traverse((o) => { if (o.isMesh) meshes.push([o, o.visible, o.frustumCulled]); });
+      for (const [o] of meshes) o.visible = false;
+      ws.add(inst.root);
+      for (let i = 0; i < meshes.length; i += 4) {
+        const batch = meshes.slice(i, i + 4); for (const [o] of batch) { o.visible = true; o.frustumCulled = false; }
+        const prev = r.getRenderTarget(), auto = r.shadowMap.autoUpdate; r.shadowMap.autoUpdate = false;
+        try { r.setRenderTarget(rt); r.render(ws, ctx.camera); } catch (e) { /* the real first frame uploads what is left */ }
+        r.setRenderTarget(prev); r.shadowMap.autoUpdate = auto;
+        for (const [o] of batch) o.visible = false;
+        await idle();
+      }
+      ws.remove(inst.root);
+      for (const [o, vis, fc] of meshes) { o.visible = vis; o.frustumCulled = fc; }
+    }
+    if (ctx.envMap) for (const m of src.mats.values()) if (m.envMap === ctx.envMap) m.envMap = null;      // shared materials: the reflection probe binds them itself (both program variants stay linked)
+    return true;
+  })().catch((e) => { warming.delete(key); console.warn('[cars] preload failed', id, e); return false; });
+  warming.set(key, p);
+  return p;
+}
+export async function preloadNeighbors(id, ctx = {}, keep = 4) {
+  const cars = await listCars(), i = cars.findIndex((c) => c.id === id); if (i < 0) return;
+  const ids = [cars[(i + 1) % cars.length].id, cars[(i - 1 + cars.length) % cars.length].id].filter((x, k, a) => x !== id && a.indexOf(x) === k);
+  for (const n of ids) await preloadCar(n, ctx);
+  // forget the least recently used cars that nobody is showing
+  const live = [];
+  for (const [url, p] of gltfCache) { const s = await p.catch(() => null); if (s) live.push({ url, s }); }
+  live.sort((a, b) => (b.s.used || 0) - (a.s.used || 0));
+  for (const { url, s } of live.slice(Math.max(keep, 1))) {
+    const cid = url.slice(CARS_BASE.length).split('/')[0];
+    if ((s.live || 0) > 0 || cid === id || ids.includes(cid)) continue;
+    warming.delete(cid); warming.delete(cid + ':gpu'); await unloadCar(cid);
+  }
 }
 
 /** Free a cached GLB completely (geometry, textures, shared materials). Only when no instance of it is alive. */
@@ -451,6 +539,8 @@ export async function unloadCar(id) {
   const url = CARS_BASE + id + '/car.glb'; const p = gltfCache.get(url); if (!p) return;
   gltfCache.delete(url);
   const src = await p.catch(() => null); if (!src) return;
+  if (src.warmFx) { src.warmFx.dispose(); src.warmFx = null; }
+  if (src.warm) { src.warm.dispose(); src.warm = null; }
   const tex = new Set();
   src.scene.traverse((o) => {
     if (!o.isMesh) return; o.geometry.dispose();
@@ -460,4 +550,4 @@ export async function unloadCar(id) {
   for (const t of tex) t.dispose();
 }
 
-export { CarFX } from './carfx.js';
+export { CarFX };

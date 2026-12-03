@@ -1,0 +1,17 @@
+{
+ "src": "/Users/silasedel/Downloads/Apps_Games/GTA 6/Southline/Models/Cars/Supercars/Super Car 1 - Italian V12 Roadster/Super Car 1.blend",
+ "L": 4.94,
+ "fwd": "-y",
+ "wheelObj": "3DWheel|CombinedCarbon|RIM_2",
+ "roles": [
+  [
+   "BLACK_PAINT",
+   "paint2"
+  ]
+ ],
+ "glow": {
+  "lamp": null,
+  "interior": null
+ },
+ "id": "tempesta"
+}

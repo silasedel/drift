@@ -1,7 +1,8 @@
 // DRIFT WORLD — the air of each map: rain on the lot, snow on the heights, pollen in the valley's sun shafts, blowing
 // sand in the desert, ice glitter around the station. Subtle on purpose.
 //
-//   const air = new Weather(scene); air.setStage(stage);
+//   const air = new Weather(scene);                 // drawn in the main scene: thousands of tiny quads cost next to nothing
+//                                                   // there, and the soft-particle stage can stay switched off while only the air moves
 //   air.setMap('rain' | 'snow' | 'motes' | 'sand' | 'glitter' | null, { count, lamps, sunColor, ambient, wind });
 //   air.update(dt, t, camera);
 //
@@ -55,23 +56,23 @@ void main(){
   vA = (1.0 - smoothstep(0.75, 1.0, max(e.x, max(e.y, e.z)))) * smoothstep(0.3, 1.5, z) * min(1.0, uShape.x * (0.6 + 0.8 * r) / (uPx.x * z));
 }`;
 const FRAG = /* glsl */`
-uniform float uAlpha;
+uniform float uAlpha, uCover;
 varying vec2 vUv; varying vec3 vCol; varying float vZ; varying float vA;
 ${FX_SOFT_GLSL}
 void main(){
   float core = exp(-vUv.y * vUv.y * 3.5) * (1.0 - smoothstep(0.55, 1.0, abs(vUv.x)));
-  float a = core * vA * uAlpha * step(0.5, fxSoft(vZ, 0.05));
+  float a = core * vA * uAlpha * fxSoft(vZ, 0.05);
   if (a < 0.003) discard;
-  gl_FragColor = vec4(vCol * a, a * 0.6);
+  gl_FragColor = vec4(vCol * a, min(a * uCover, 0.95));                  // rain adds light and hides next to nothing; snow and sand cover
 }`;
 
 const PRESETS = {
   // box m, velocity m/s (+ wind), size m, streak s, wobble m, speed jitter, tint, look (sun, ambient, forward, twinkle), alpha, count
-  rain:    { box: [44, 26, 44], vel: [1.6, -9.5, 0.8], shape: [0.012, 0.045, 0.0, 0.5], tint: [0.9, 0.95, 1.0], look: [0.15, 0.5, 0.6, 0], alpha: 0.5, count: 5200 },
-  snow:    { box: [36, 20, 36], vel: [1.1, -1.0, 0.5], shape: [0.022, 0.0, 0.5, 0.6], tint: [1.0, 1.0, 1.0], look: [0.8, 0.9, 1.2, 0.0], alpha: 0.85, count: 2600 },
-  motes:   { box: [26, 12, 26], vel: [0.25, 0.04, 0.12], shape: [0.008, 0.0, 0.35, 0.8], tint: [1.0, 0.95, 0.8], look: [1.6, 0.15, 5.0, 0.35], alpha: 0.9, count: 900 },
-  sand:    { box: [40, 6, 40], vel: [6.5, -0.15, 2.5], shape: [0.012, 0.03, 0.12, 0.7], tint: [0.9, 0.72, 0.52], look: [0.9, 0.7, 1.0, 0], alpha: 0.45, count: 2200 },
-  glitter: { box: [60, 30, 60], vel: [0.12, 0.02, -0.08], shape: [0.012, 0.0, 0.1, 0.9], tint: [0.9, 0.95, 1.0], look: [0.9, 0.05, 4.0, 0.85], alpha: 0.9, count: 700 },
+  rain:    { box: [44, 26, 44], vel: [1.6, -9.5, 0.8], shape: [0.008, 0.03, 0.0, 0.5], tint: [0.9, 0.95, 1.0], look: [0.1, 0.04, 0.5, 0], alpha: 0.13, cover: 0.03, count: 5200 },
+  snow:    { box: [36, 20, 36], vel: [1.1, -1.0, 0.5], shape: [0.022, 0.0, 0.5, 0.6], tint: [1.0, 1.0, 1.0], look: [0.8, 0.9, 1.2, 0.0], alpha: 0.85, cover: 0.85, count: 2600 },
+  motes:   { box: [26, 12, 26], vel: [0.25, 0.04, 0.12], shape: [0.008, 0.0, 0.35, 0.8], tint: [1.0, 0.95, 0.8], look: [1.6, 0.15, 5.0, 0.35], alpha: 0.9, cover: 0.15, count: 900 },
+  sand:    { box: [40, 6, 40], vel: [6.5, -0.15, 2.5], shape: [0.007, 0.02, 0.12, 0.7], tint: [0.62, 0.46, 0.32], look: [0.8, 0.7, 0.6, 0], alpha: 0.2, cover: 0.7, count: 1800 },
+  glitter: { box: [60, 30, 60], vel: [0.12, 0.02, -0.08], shape: [0.012, 0.0, 0.1, 0.9], tint: [0.9, 0.95, 1.0], look: [0.9, 0.05, 4.0, 0.85], alpha: 0.9, cover: 0.1, count: 700 },
 };
 
 export class Weather {
@@ -87,7 +88,7 @@ export class Weather {
     geo.instanceCount = 0;
     this.uniforms = {
       uBox: { value: new THREE.Vector3(40, 20, 40) }, uVel: { value: new THREE.Vector3(0, -1, 0) }, uCam: { value: new THREE.Vector3() }, uShape: { value: new THREE.Vector4(0.01, 0, 0, 0) },
-      uTime: { value: 0 }, uPx: { value: new THREE.Vector2(0.002, 0) }, uAlpha: { value: 1 },
+      uTime: { value: 0 }, uPx: { value: new THREE.Vector2(0.002, 0) }, uAlpha: { value: 1 }, uCover: { value: 0.5 },
       uLampPos: { value: Array.from({ length: LAMPS }, () => new THREE.Vector4()) }, uLampCol: { value: Array.from({ length: LAMPS }, () => new THREE.Color(0, 0, 0)) }, uLampN: { value: 0 },
       uSunCol: { value: new THREE.Color(1, 1, 1) }, uAmbCol: { value: new THREE.Color(0.3, 0.3, 0.3) }, uTint: { value: new THREE.Color(1, 1, 1) }, uLook: { value: new THREE.Vector4(1, 1, 0, 0) },
       ...ATMOS.uniforms,
@@ -97,7 +98,7 @@ export class Weather {
       blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
     });
     const m = this.mesh = new THREE.Mesh(geo, this.material);
-    m.name = 'FxWeather'; m.frustumCulled = false; m.renderOrder = 26; m.matrixAutoUpdate = false; m.visible = false;
+    m.name = 'FxWeather'; m.userData.fxMainOnly = true; m.frustumCulled = false; m.renderOrder = 26; m.matrixAutoUpdate = false; m.visible = false;
     m.onBeforeRender = (renderer, sc, camera) => {
       const rt = renderer.getRenderTarget(), h = rt ? rt.height : renderer.domElement.height;
       this.uniforms.uPx.value.x = (2 * 1.2 / h) / camera.projectionMatrix.elements[5];
@@ -105,6 +106,7 @@ export class Weather {
     };
     scene.add(m);
   }
+  /** Optional: draw on the FX stage instead (soft against the scene, but the stage then runs every frame). Not used by the game. */
   setStage(stage) { if (!stage || this.stage === stage) return; this.stage = stage; this.scene.remove(this.mesh); stage.add(this.mesh); stage.adopt(this.material); }
 
   /** kind: a preset name or null (off). o: { density 0..1.5, lamps [{position,color,intensity,distance}], sunColor, ambient (× intensity), wind: Vector3 } */
@@ -113,7 +115,7 @@ export class Weather {
     if (!P) { this.mesh.visible = false; this.geometry.instanceCount = 0; return; }
     const U = this.uniforms, k = 1 / Math.PI;
     U.uBox.value.fromArray(P.box); U.uVel.value.fromArray(P.vel); if (o.wind) { U.uVel.value.x += o.wind.x; U.uVel.value.z += o.wind.z; }
-    U.uShape.value.fromArray(P.shape); U.uTint.value.fromArray(P.tint); U.uLook.value.fromArray(P.look); U.uAlpha.value = P.alpha;
+    U.uShape.value.fromArray(P.shape); U.uTint.value.fromArray(P.tint); U.uLook.value.fromArray(P.look); U.uAlpha.value = P.alpha; U.uCover.value = P.cover;
     if (o.sunColor) U.uSunCol.value.copy(o.sunColor).multiplyScalar(k);
     if (o.ambient) U.uAmbCol.value.copy(o.ambient).multiplyScalar(k);
     const lamps = o.lamps || [], n = Math.min(LAMPS, lamps.length);
@@ -122,6 +124,8 @@ export class Weather {
     this.geometry.instanceCount = Math.min(this.max, Math.round(P.count * (o.density ?? 1)));
     this.mesh.visible = this.geometry.instanceCount > 0;
   }
+  /** Share of the preset's particle count to draw (0 = off). */
+  setDensity(k) { const P = PRESETS[this.kind]; if (!P) return; this.geometry.instanceCount = Math.min(this.max, Math.round(P.count * Math.max(0, k))); this.mesh.visible = this.geometry.instanceCount > 0; }
   update(dt, t) { this.uniforms.uTime.value = t; }
   dispose() { (this.mesh.parent || this.scene).remove(this.mesh); this.geometry.dispose(); this.material.dispose(); }
 }

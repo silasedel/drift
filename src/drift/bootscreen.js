@@ -36,7 +36,7 @@ export class BootScreen {
     this.msg = el.querySelector('.dw-boot-msg'); this.pct = el.querySelector('.dw-boot-pct'); this.fill = el.querySelector('.dw-bar-fill'); this.tip = el.querySelector('.dw-boot-tip');
     ui.appendChild(el); this.p = 0;
   }
-  setArt(on) { this.ui.classList.toggle('menu-art', !!on); }
+  setArt(on) { this.ui.classList.toggle('menu-art', !!on); if (this._art === undefined) this._art = this.ui.style.backgroundImage; this.ui.style.backgroundImage = on ? this._art : ''; }   // [qa] the inline art stayed on #ui and hid the 3D view in the garage and in play
   set(p, msg, tip) {
     p = Math.max(this.p, Math.min(1, p || 0)); this.p = p;                 // never runs backwards
     this.fill.style.transform = `scaleX(${p.toFixed(3)})`; this.pct.innerHTML = Math.round(p * 100) + '<i>%</i>';

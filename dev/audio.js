@@ -558,6 +558,107 @@ export async function testCpu2() {
   return out;
 }
 
+// =============================================================================================================
+// Play-test round: silent menus, clean resume, gearbox and limiter manners, cars/maps this file has never met
+const nz = (x, t0, t1) => { let n = 0, mx = 0; for (let i = Math.floor(t0 * SR); i < Math.min(x.length, t1 * SR); i++) { const a = Math.abs(x[i]); if (a > 0) n++; if (a > mx) mx = a; } return [n, mx]; };
+export async function testPause() {
+  const out = {}, car = GAME_CARS.skoll, FULL = { master: 0.8, engine: 0.85, tires: 0.8, sfx: 0.9, ambience: 0.8 }, NOUI = { ...FULL, sfx: 0 };
+  const drift = ST({ rpm: 7800, throttle: 0.9, load: 0.9, speed: 28, slip: [0.3, 0.3, 0.9, 0.9], boost: 0.9, enclosure: 1, wallDist: 40, water: 1 });
+  const idle = ST({ rpm: 950, load: 0.06 });
+  // 1. nothing before the first update(): init + car + every map in turn must leave the output at digital zero
+  let r = await render(1.5, { car, vol: FULL, drive: (a, t, i) => { if (i % 10 === 0) a.setMap(MAP_IDS[(i / 10) % 5]); if (i === 25) a.setCar(GAME_CARS.sledge); } });
+  out.beforeFirstUpdate = { nonZeroSamples: nz(r.L, 0, 1.5)[0] + nz(r.R, 0, 1.5)[0] };
+  // 2. loud drift in an echoing canyon → suspend → menu sounds → resume at idle (as the garage would)
+  const P = 62, Rz = 190;
+  const run = async (vol) => render(5, { car, vol, drive: (a, t, i) => { if (i === 0) a.setMap('valley'); if (i === P) a.suspend(true); if (i === Rz) a.suspend(false);
+    if (i < P) a.update(DT, drift); else if (i >= Rz) a.update(DT, idle); else a.update(DT, drift);   // update() while suspended must be ignored
+    if (i === P + 12) a.play('uiSelect'); if (i === P + 40) a.play('bank', { intensity: 1 }); if (i === P + 30) a.play('pop', { intensity: 1 }); if (i === P + 31) a.play('crash', { intensity: 1 }); } });
+  r = await run(NOUI);
+  const tp = P * DT, tr = Rz * DT, zero = nz(r.L, tp + 0.08, tr), zeroR = nz(r.R, tp + 0.08, tr);
+  out.pause = { beforeDb: dB(stats(r.L, 0.4, tp).rms), at40msDb: dB(stats(r.L, tp + 0.03, tp + 0.05).rms), nonZeroSamplesFrom80ms: zero[0] + zeroR[0], maxAbsFrom80ms: Math.max(zero[1], zeroR[1]),
+    fadeMaxDelta: r4(stats(r.L, tp, tp + 0.08).maxDelta), steadyMaxDelta: r4(stats(r.L, 0.5, tp).maxDelta) };
+  const e = envBlocks(r.L, tr, 5, 10), fin = stats(r.L, 4, 5).rms; let t90 = 0; for (let i = 0; i < e.length; i++) if (e[i] > fin * 0.9) { t90 = i * 10; break; }
+  // stale-voice check: the drift's firing line (skoll 7800 rpm = 520 Hz) must not reappear when the gate opens on an idling engine
+  const sp = spectrum(r.L, tr, tr + 0.17, 8192), stale = peakIn(sp, 500, 540), idleLine = peakIn(sp, 55, 72);
+  out.resume = { first30msDb: dB(stats(r.L, tr, tr + 0.03).rms), t90Ms: t90, settledDb: dB(fin), maxDelta: r4(stats(r.L, tr, tr + 0.3).maxDelta), settledMaxDelta: r4(stats(r.L, 4, 5).maxDelta),
+    staleDriftLineDb: dB(stale.a), idleFiringLineDb: dB(idleLine.a), peakFirst300ms: r2(stats(r.L, tr, tr + 0.3).peak), peakSettled: r2(stats(r.L, 4, 5).peak) };
+  r = await run(FULL);
+  out.uiWhilePaused = { selectDb: dB(stats(r.L, tp + 12 * DT, tp + 12 * DT + 0.2).rms), bankDb: dB(stats(r.L, tp + 40 * DT, tp + 40 * DT + 0.4).rms), popAndCrashWindowDb: dB(stats(r.L, tp + 30 * DT, tp + 38 * DT).rms) };
+  // 3. the game just stops calling update() (no suspend): the watchdog has to clear the car out
+  r = await render(3, { car, vol: NOUI, drive: (a, t, i) => { if (i === 0) a.setMap('valley'); if (i < 62) a.update(DT, drift); if (i === 62 + 30) a._watch(); } });
+  const w = nz(r.L, 62 * DT + 0.48 + 0.3, 3);
+  out.watchdog = { droneBeforeDb: dB(stats(r.L, 62 * DT + 0.1, 62 * DT + 0.45).rms), after300msDb: dB(stats(r.L, 62 * DT + 0.78, 62 * DT + 0.9).rms), lateDb: dB(stats(r.L, 2.6, 3).rms), note: 'tail is the canyon echo/reverb ringing out, then silence' };
+  return out;
+}
+
+export async function testShift() {
+  const rows = [];
+  for (const [label, car, pre, post, o, name] of [
+    ['upshift, dir sent', GAME_CARS.brawler, { rpm: 7200, throttle: 1, load: 1 }, { rpm: 5300, throttle: 1, load: 1 }, { dir: 1 }, 'shift'],
+    ['upshift, inferred', GAME_CARS.brawler, { rpm: 7200, throttle: 1, load: 1 }, { rpm: 5300, throttle: 1, load: 1 }, undefined, 'shift'],
+    ['upshift turbo (kite)', GAME_CARS.kite, { rpm: 6500, throttle: 1, load: 1, boost: 1 }, { rpm: 4800, throttle: 1, load: 1, boost: 0.8 }, { dir: 1 }, 'shift'],
+    ['downshift, dir sent', GAME_CARS.brawler, { rpm: 3600, throttle: 0.1, load: 0.1 }, { rpm: 5200, throttle: 0.1, load: 0.1 }, { dir: -1 }, 'shift'],
+    ['downshift, inferred', GAME_CARS.brawler, { rpm: 3600, throttle: 0.1, load: 0.1 }, { rpm: 5200, throttle: 0.1, load: 0.1 }, undefined, 'shift'],
+    ['shiftDown alias', GAME_CARS.sturm, { rpm: 4500, throttle: 0, load: 0 }, { rpm: 6400, throttle: 0, load: 0 }, undefined, 'shiftDown'],
+    ['no rpm change (unknown)', GAME_CARS.brawler, { rpm: 5000, throttle: 0.6, load: 0.6 }, { rpm: 5000, throttle: 0.6, load: 0.6 }, undefined, 'shift'],
+  ]) {
+    const S0 = ST({ speed: 30, ...pre }), S1 = ST({ speed: 30, ...post }), P = 100;
+    // the revs move to the new gear's over ~80 ms, as the vehicle model does when the clutch closes
+    const r = await render(3.2, { car, vol: ENG_ONLY, drive: (a, t, i) => { const k = Math.min(1, Math.max(0, (i - P - 4) / 5)); S1.rpm = pre.rpm + (post.rpm - pre.rpm) * k; a.update(DT, i <= P ? S0 : S1); if (i === P) a.play(name, o); } });
+    const t0 = P * DT, e = envBlocks(r.L, t0 - 0.5, t0 + 0.8, 10), ref = e.slice(0, 45).reduce((a, b) => a + b, 0) / 45, after = e.slice(-30).reduce((a, b) => a + b, 0) / 30;
+    let mn = 1e9, mnAt = 0, mx = 0, mxAt = 0, gap = 0; for (let i = 50; i < e.length - 30; i++) { if (e[i] < mn) { mn = e[i]; mnAt = (i - 50) * 10; } if (e[i] > mx) { mx = e[i]; mxAt = (i - 50) * 10; } if (i < 75 && e[i] < ref * 0.5) gap += 10; }
+    const pre3k = spectrum(r.L, t0 - 0.4, t0 - 0.05, 4096), at3k = spectrum(r.L, t0, t0 + 0.25, 4096);
+    rows.push({ label, beforeDb: dB(ref), gapDb: r1(dB(mn / ref)), gapAtMs: mnAt, gapBelow6dBMs: gap, kickDb: r1(dB(mx / Math.max(ref, after))), kickAtMs: mxAt, afterDb: dB(after),
+      mid300_1500Db: r1(dB(band(at3k, 300, 1500)) - dB(band(pre3k, 300, 1500))), hf3k_10kDb: r1(dB(band(at3k, 3000, 10000)) - dB(band(pre3k, 3000, 10000))),
+      maxDelta: r4(stats(r.L, t0, t0 + 0.3).maxDelta), steadyMaxDelta: r4(stats(r.L, t0 - 0.5, t0).maxDelta), peak: r2(stats(r.L, t0, t0 + 0.4).peak), nan: stats(r.L).nan });
+  }
+  return rows;
+}
+
+export async function testLimiter2() {
+  const rows = [];
+  for (const [id, mode] of [['kite', 'held'], ['sledge', 'held'], ['skoll', 'held'], ['brawler', 'flicker'], ['brawler', 'bounce'], ['brawler', 'off']]) {
+    const car = GAME_CARS[id];
+    // held: flag stays on. flicker: flag alternates every physics frame. bounce: 0.25 s on / 0.1 s off, revs sagging 4 % (a bad auto box)
+    const r = await render(4, { car, vol: ENG_ONLY, drive: (a, t, i) => { const on = mode === 'held' ? true : mode === 'flicker' ? i % 2 === 0 : mode === 'bounce' ? (t % 0.35) < 0.25 : false;
+      a.update(DT, ST({ rpm: car.redline * (mode === 'bounce' && !on ? 0.96 : 1), throttle: 1, load: on ? 0.3 : 1, limiter: on, boost: car.turbo ? 1 : 0 })); } });
+    const hop = 48, n = Math.floor((r.L.length - SR) / hop), N = 4096, re = new Float64Array(N), im = new Float64Array(N), env = new Float64Array(n);
+    let mean = 0; for (let i = 0; i < n; i++) { let q = 0; for (let j = 0; j < hop * 4; j++) { const v = r.L[SR + i * hop + j] || 0; q += v * v; } env[i] = Math.sqrt(q / (hop * 4)); mean += env[i]; } mean /= n;
+    const sorted = Array.from(env).sort((a, b) => a - b), lo = sorted[Math.floor(n * 0.05)], hi = sorted[Math.floor(n * 0.95)];
+    for (let i = 0; i < N; i++) re[i] = i < n ? (env[i] - mean) * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / Math.min(n, N))) : 0;
+    fft(re, im); const df = 1000 / N; let bk = Math.ceil(4 / df); for (let k = bk; k < 60 / df; k++) if (Math.hypot(re[k], im[k]) > Math.hypot(re[bk], im[bk])) bk = k;
+    let rough = 0, tot = 0; for (let k = Math.ceil(4 / df); k < 200 / df; k++) { const p = re[k] * re[k] + im[k] * im[k]; tot += p; if (k * df > 40) rough += p; }
+    const s = stats(r.L, 1, 4), sp = spectrum(r.L, 1, 4);
+    rows.push({ car: id, mode, chopHz: r1(bk * df), swingDb: r1(dB(lo / hi)), envAbove40HzPct: r1(100 * rough / tot), rmsDb: dB(s.rms), peak: r2(s.peak), crestDb: r1(dB(s.peak / s.rms)), centroid: Math.round(centroid(sp)), hi3k_10kDb: dB(band(sp, 3000, 10000)), nan: s.nan });
+  }
+  return rows;
+}
+
+// cars and maps nobody has tuned: generic layouts, a voice override, an unknown map id
+export async function testGeneric() {
+  const out = { cars: [], maps: [] };
+  const list = [['v12 supercar', { id: 'aurora', engine: 'v12', cylinders: 12, idle: 1000, redline: 9000, turbo: false }], ['v10 supercar', { id: 'tempest', engine: 'v10', cylinders: 10, idle: 1000, redline: 8700, turbo: false }],
+    ['v12 + voice override', { id: 'aurora', engine: 'v12', cylinders: 12, idle: 1000, redline: 9000, voice: { tilt: 10, burble: 0.8, lope: 0.05 } }], ['i6 turbo', { id: 'x', engine: 'i6', cylinders: 6, idle: 800, redline: 7000, turbo: true }],
+    ['v6', { engine: 'v6', cylinders: 6, redline: 7000 }], ['rotary turbo', { engine: 'rotary', cylinders: 2, idle: 900, redline: 9000, turbo: true }], ['unknown v8 (new car)', { id: 'newv8', engine: 'v8', cylinders: 8, idle: 800, redline: 7000 }],
+    ['voice by name', { id: 'newcar', engine: 'v8', cylinders: 8, idle: 900, redline: 8200, turbo: true, voice: 'skoll' }], ['w16 (unknown layout)', { engine: 'w16', cylinders: 16, idle: 900, redline: 6700, turbo: true }], ['i5', { engine: 'i5', cylinders: 5, redline: 7000, turbo: true }]];
+  for (const [label, car] of list) {
+    const row = { label };
+    for (const [scen, f, thr] of [['idle', 0, 0], ['wot85', 0.85, 1]]) {
+      let fire = 0, idleRpm = 0, red = 0;
+      const r = await render(2.4, { car, vol: ENG_ONLY, drive: (a, t, i) => { if (i === 0) { idleRpm = a.car.idle; red = a.car.redline; } const rpm = f ? red * f : idleRpm; fire = a.firingHz(rpm); a.update(DT, ST({ rpm, throttle: thr, load: f ? 1 : 0.06, boost: car.turbo ? thr : 0 })); } });
+      const s = stats(r.L, 1, 2.4), sp = spectrum(r.L, 1, 2.4), pk = peakIn(sp, fire * 0.95, fire * 1.05);
+      row[scen] = `${dB(s.rms)} dB pk ${r2(s.peak)} fire ${r1(pk.f)}/${r1(fire)} Hz cen ${Math.round(centroid(sp))}` + (s.nan ? ' NaN!' : '');
+    }
+    out.cars.push(row);
+  }
+  for (const [label, id, o] of [['unknown id', 'circuit', undefined], ['like valley', 'circuit', { like: 'valley' }], ['own preset', 'circuit', { slap: 0.4, wallDist: 15, beds: ['wind', 'leaves'], shelf: -2 }], ['empty id', '', undefined]]) {
+    const st = ST({ rpm: 6000, throttle: 0.85, load: 0.85, speed: 25, slip: [0.25, 0.3, 0.9, 0.85] });
+    let env = null; const r = await render(3, { car: GAME_CARS.brawler, drive: (a, t, i) => { if (i === 0) { a.setMap(id, o); env = { map: a.map, slap: a.env.slap, wall: a.env.wall, beds: a.env.beds.join('+') }; } a.update(DT, st); } });
+    const s = stats(r.L, 1.4, 3); out.maps.push({ label, ...env, rmsDb: dB(s.rms), peak: r2(s.peak), nan: s.nan });
+  }
+  return out;
+}
+
 export async function runAll() {
   const out = {};
   out.engines = []; for (const id of Object.keys(CARS)) out.engines.push(...await testEngine(id));
@@ -576,7 +677,7 @@ export async function runAll() {
   return out;
 }
 
-window.AT = { GAME_CARS, MAP_IDS, testCars, testMapEcho, testMapBeds, testMapTone, testSurfaces2, testEvents2, testDuck, testMatrix, testWorst2, testCpu2, testApi, testIdle, brief, opts, profile, render, stats, spectrum, peakIn, centroid, band, acf, testEngine, testSweep, testThrottle, testTires, testLimiter, testClicks, testShots, testWorst, testMix, testTurbo, testCpu, runAll, CARS, ST, DriftAudio, ready: true };
+window.AT = { testPause, testShift, testLimiter2, testGeneric, GAME_CARS, MAP_IDS, testCars, testMapEcho, testMapBeds, testMapTone, testSurfaces2, testEvents2, testDuck, testMatrix, testWorst2, testCpu2, testApi, testIdle, brief, opts, profile, render, stats, spectrum, peakIn, centroid, band, acf, testEngine, testSweep, testThrottle, testTires, testLimiter, testClicks, testShots, testWorst, testMix, testTurbo, testCpu, runAll, CARS, ST, DriftAudio, ready: true };
 
 // long suites from a tool with a per-call time limit: AT.run(() => AT.testCars()); then poll `await AT.wait()` and read AT.job.res
 window.AT.job = null;
@@ -586,23 +687,25 @@ window.AT.wait = async (ms = 38000) => { const t0 = Date.now(), J = window.AT.jo
 // ---------------------------------------------------------------- manual audition (human click only)
 const $ = (id) => document.getElementById(id);
 if ($('live')) {
-for (const id of Object.keys(CARS)) { const o = document.createElement('option'); o.textContent = id; $('eng').appendChild(o); }
-let live = null;
-$('live').addEventListener('click', () => {
-  if (live) return;
-  live = new DriftAudio(); live.init();
-  const car = () => ({ ...CARS[$('eng').value], turbo: $('turbo').checked });
-  live.setCar(car());
-  $('eng').onchange = $('turbo').onchange = () => live.setCar(car());
-  for (const n of ['shift', 'pop', 'crash', 'scrape', 'cone', 'ui', 'uiSelect', 'uiBack', 'count', 'go', 'bank', 'combo', 'fail']) {
-    const b = document.createElement('button'); b.textContent = n; b.onclick = () => live.play(n, { intensity: n === 'combo' ? 1 + (Math.random() * 8 | 0) : 0.9 }); $('shots').appendChild(b);
-  }
-  const S = ST({});
-  setInterval(() => {
-    const thr = $('thr').value / 100, sl = $('slip').value / 100;
-    S.rpm = +$('rpm').value; S.throttle = thr; S.load = thr; S.boost = thr; S.speed = +$('spd').value; S.slip[0] = sl * 0.4; S.slip[1] = sl * 0.5; S.slip[2] = sl; S.slip[3] = sl * 0.9;
-    S.limiter = $('lim').checked; S.inside = $('ins').checked; S.surface = $('surf').value;
-    live.update(1 / 60, S);
-  }, 16);
-});
+  const ALL = { ...GAME_CARS, 'generic v12': { engine: 'v12', cylinders: 12, idle: 1000, redline: 9000 }, 'generic v10': { engine: 'v10', cylinders: 10, idle: 1000, redline: 8700 }, 'generic i6 turbo': { id: 'x', engine: 'i6', cylinders: 6, idle: 800, redline: 7000, turbo: true }, 'generic rotary': { engine: 'rotary', cylinders: 2, idle: 900, redline: 9000, turbo: true } };
+  for (const id of Object.keys(ALL)) { const o = document.createElement('option'); o.textContent = id; $('eng').appendChild(o); }
+  let live = null;
+  $('live').addEventListener('click', () => {
+    if (live) return;
+    live = window.liveAudio = new DriftAudio(); live.init();
+    const setCar = () => { const c = ALL[$('eng').value]; live.setCar(c); $('rpm').max = c.redline; };
+    setCar(); live.setMap($('map').value);
+    $('eng').onchange = setCar; $('map').onchange = () => live.setMap($('map').value); $('susp').onchange = () => live.suspend($('susp').checked);
+    for (const n of ['shiftUp', 'shiftDown', 'pop', 'backfire', 'clutch', 'handbrake', 'handbrakeOff', 'crash', 'scrape', 'cone', 'ui', 'uiSelect', 'uiBack', 'count', 'go', 'bank', 'combo', 'fail']) {
+      const b = document.createElement('button'); b.textContent = n; b.onclick = () => live.play(n, n === 'combo' ? { mult: 1 + (Math.random() * 8 | 0) } : { intensity: 0.9, wall: $('wall').value }); $('shots').appendChild(b);
+    }
+    const S = ST({ surfaces: ['road', 'road', 'road', 'road'], spin: 0, lock: 0 });
+    setInterval(() => {
+      const thr = $('thr').value / 100, sl = $('slip').value / 100;
+      S.rpm = +$('rpm').value; S.throttle = thr; S.load = thr; S.boost = thr; S.speed = +$('spd').value; S.slip[0] = sl * 0.4; S.slip[1] = sl * 0.5; S.slip[2] = sl; S.slip[3] = sl * 0.9;
+      S.limiter = $('lim').checked; S.inside = $('ins').checked; S.surfaces[1] = S.surfaces[3] = $('surf').value; S.surface = $('surf').value;
+      S.wet = $('wet').value / 100; S.enclosure = $('enc').value / 100; S.water = $('water').value / 100; S.spin = $('spin').checked ? 1 : 0; S.lock = $('lock').checked ? 1 : 0;
+      live.update(1 / 60, S);
+    }, 16);
+  });
 }

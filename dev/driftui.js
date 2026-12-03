@@ -9,6 +9,8 @@
 //   ui.popups() ui.countdown('3') ui.banner() ui.toast() ui.warn('WRONG WAY')
 //   ui.pad() / ui.pad('connect')  controller page with a fake link; ui.padCtl.setTilt(deg)
 //   ?noart                        pretend no optional art exists (pure-CSS look); default = whatever is in public/drift/art/
+//   round 2 screens: coach1 coach2 coach4 coachDone coachTouch hint hudKeys hudLaps hudCorner garageCompare garagePhoto mapsLoop resultsLaps
+//                    touchLefty padSetup padLefty padCaps   (the harness keeps the UI store in memory: nothing reaches the game's storage)
 //   ui.fakeArt(true)              swap in generated placeholder art for every file — tests the art path without the real files
 //   ui.font('fallback')           force the non-Apple display-font fallback
 //   await ui.snap(name, w, h)     rasterise the UI at w×h (SVG foreignObject) → dev/shots/<name>.jpg
@@ -72,7 +74,7 @@ const game = {
     connect() { note('remote.connect'); }, padUrl() { return this.code ? `https://192.168.1.24:8443/?pad=${this.code}` : null; },
   },
   cars() { return CARS; },
-  maps() { return MAPS.map((m) => ({ ...m, best: this.save.bests[m.id] || null })); },
+  maps() { const list = MAPS.map((m) => ({ ...m, best: this.save.bests[m.id] || null })); if (this.extraMaps) list.push({ id: 'oval', name: 'HARBOR LOOP', sub: 'A looping circuit around the docks', difficulty: 'MEDIUM', lengthKm: 1.6, corners: 8, loop: true, laps: 3, best: null, targets: { bronze: 20000, silver: 45000, gold: 80000 } }, { id: 'pass', name: 'CLOUD PASS', sub: 'Long downhill with a view', difficulty: 'HARD', lengthKm: 6.2, corners: 34, best: null, targets: { bronze: 30000, silver: 60000, gold: 110000 } }); return list; },
   credits() { return CARS.map((c) => `${c.name}: Southline library — model by the Southline team, CC-BY 4.0 conversion and rigging`).concat(['Road, kerb and rock textures: Southline library (ambientCG CC0 sources)', 'Skies — rendered for the flight game in this repo']); },
   selectCar(id) { note('selectCar', id); this.save.car = id; this.save.paint = null; },
   setPaint(hex) { note('setPaint', hex); this.save.paint = hex; },
@@ -122,7 +124,7 @@ const clear = () => {
   game.isTouch = params.has('touch'); input.mode = game.isTouch ? 'touch' : 'keys'; input.gyroActive = false;
   game.remote.available = params.has('remote'); game.remote.code = game.remote.available ? 'KXRD' : null; game.remote.connected = false;
   game.save.car = 'brawler'; game.save.paint = '#b8141a'; game.save.map = 'valley'; delete game.settings.touchSteer; delete game.settings.touchLayout; game.settings.units = 'kmh'; game.settings.transmission = 'auto';
-  input.settings = game.settings;
+  input.settings = game.settings; delete game.settings.hudHints; game.extraMaps = false;
   store.set('coachDone', true); store.set('carBests', { valley: { brawler: { score: 61200, stars: 2 }, kite: { score: 74250, stars: 2 }, skoll: { score: 18900, stars: 0 } }, lot: { brawler: { score: 96400, stars: 3 } }, heights: { sturm: { score: 31900, stars: 0 } } });
 };
 const RES = { map: 'valley', mapName: 'SKYREACH VALLEY', car: 'brawler', score: 138450, best: 74250, isBest: true, stars: 3, targets: MAPS[1].targets, time: 127.36, longestChain: 41250, bestAngle: 63.4, topSpeedKmh: 171.2, hits: 0, drifts: 23 };
@@ -165,6 +167,11 @@ const SCREENS = {
   coachDone() { SCREENS.coach4(); hud.coach.finish(true); },
   coachTouch() { bgc('night'); game.isTouch = true; input.mode = 'touch'; game.state = 'play'; ui.hudDemo(3, { touch: true, progress: null, mult: 1 }); game.updateTouch(); hud.coach.start(); hud.coach.go(2, ui.lastHud); hud.coach.bar(0.4); },
   hint() { bgc(''); game.state = 'play'; ui.hudDemo(3, { drifting: false, chain: 0, mult: 1, grade: '', angle: 0, offRoad: true, progress: 0.3 }); hud.coach.hintCd = 0; hud.coach.hint('reset', 'STUCK?', '<kbd>R</kbd> puts you back on the road.'); },
+  hudKeys() { bgc(''); game.state = 'play'; game.settings.hudHints = 'on'; ui.hudDemo(3, { progress: 0.3, handbrake: 1 }); },
+  hudLaps() { bgc(''); game.state = 'play'; game.settings.hudHints = 'on'; ui.hudDemo(3, { progress: 0.62, lap: 1, laps: 3, lapScore: 9100 }); hud.update({ ...ui.lastHud, lap: 2, lapScore: 0 }, 0.016); },
+  mapsLoop() { bgc('menu'); game.state = 'menu'; game.extraMaps = true; menus.showMain(); menus.push(() => menus.mapsPage()); },
+  resultsLaps() { bgc(''); game.state = 'results'; game.results = { ...RES, map: 'oval', mapName: 'HARBOR LOOP', laps: [{ score: 31200, time: 41.2 }, { score: 58900, time: 39.8 }, { score: 48350, time: 40.9 }] }; menus.showResults(game.results); },
+  padCaps() { ui.pad(); ui.padCtl.feed({ t: 'hud', spd: 96, gear: 3, rpm01: 0.99, score: 12500, mult: 4, slip: 0.7, ang: -41, drift: 1, grade: 'GREAT', man: 0, cap: 'ck,trans' }); },
   hudCorner() { bgc(''); game.state = 'play'; ui.hudDemo(3, { progress: 0.3 }); },
   garagePhoto() { SCREENS.garage(); menus.pageAlt(); },
   garageCompare() { bgc('menu'); game.state = 'menu'; menus.showMain(); menus.push(() => menus.garagePage(true)); menus.pageKey(1, 0, true); menus.pageKey(1, 0, true); menus.pageKey(1, 0, true); },

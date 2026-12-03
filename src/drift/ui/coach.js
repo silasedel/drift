@@ -14,8 +14,8 @@ import { store } from './store.js';
 const Q = typeof location !== 'undefined' ? location.search : '';
 const DEV = /[?&]dev\b/.test(Q), FORCE = /[?&]coach\b/.test(Q);
 const GLYPH = {
-  keys: { gas: ['W'], steer: ['A', 'D'], hb: ['SPACE'], reset: ['R'], up: ['E'], skip: ['ENTER'] },
-  gamepad: { gas: ['RT'], steer: ['L-STICK'], hb: ['A'], reset: ['BACK'], up: ['B'], skip: [] },
+  keys: { gas: ['W'], steer: ['A', 'D'], hb: ['SPACE'], clutch: ['SHIFT'], reset: ['R'], up: ['E'], skip: ['ENTER'] },
+  gamepad: { gas: ['RT'], steer: ['L-STICK'], hb: ['A'], clutch: ['LB'], reset: ['BACK'], up: ['B'], skip: [] },
   touch: { gas: ['GAS PEDAL'], steer: ['SLIDER'], hb: ['HANDBRAKE'], reset: ['↻'], up: ['▲'], skip: [] },
   gyro: { gas: ['GAS PEDAL'], steer: ['TILT'], hb: ['HANDBRAKE'], reset: ['↻'], up: ['▲'], skip: [] },
   remote: { gas: ['GAS PEDAL'], steer: ['TILT'], hb: ['HANDBRAKE'], reset: ['RESET'], up: ['▲'], skip: [] },
@@ -23,8 +23,8 @@ const GLYPH = {
 const keys = (list) => list.map((k) => `<kbd>${k}</kbd>`).join('');
 // the four moves (step 0 is just "get moving")
 const STEPS = [
-  { id: 'speed', title: 'BUILD SPEED', text: (K) => `Hold ${keys(K.gas)} and get rolling.` },
-  { id: 'init', title: 'PULL THE HANDBRAKE', text: (K) => `Turn in with ${keys(K.steer)}, then give ${keys(K.hb)} a quick pull. The tail steps out.` },
+  { id: 'speed', title: 'BUILD SPEED', text: (K) => `Drift cars break traction three ways: the handbrake lever, a stab of brake to shift weight, or a clutch kick. All three work here. First, hold ${keys(K.gas)} and get rolling.` },
+  { id: 'init', title: 'PULL THE HANDBRAKE', text: (K) => `Turn in with ${keys(K.steer)}, then give ${keys(K.hb)} a quick pull. It locks the rear wheels and the tail steps out.` },
   { id: 'catch', title: 'CATCH THE SLIDE', text: (K) => `Steer the other way with ${keys(K.steer)}, toward where the car is sliding.` },
   { id: 'hold', title: 'HOLD IT ON THE THROTTLE', text: (K) => `Balance the angle with ${keys(K.gas)}. More gas, more angle. Keep the needle in the bright zone.` },
   { id: 'link', title: 'LINK THE NEXT ONE', text: (K) => `Flick it the other way before the chain timer runs out. Every link raises the multiplier.` },
@@ -69,10 +69,11 @@ export class Coach {
     if (ok) {
       store.set('coachDone', true);
       this.el.classList.add('fin');
-      this.n.title.textContent = 'THAT IS A DRIFT'; this.n.text.innerHTML = 'Straighten up to bank the chain. Now go and score.';
+      const K = GLYPH[this.mode(null)];
+      this.n.title.textContent = 'THAT IS A DRIFT'; this.n.text.innerHTML = `Straighten up to bank the chain. Next, try starting a slide with a stab of brake on turn-in${K.clutch ? `, or a clutch kick with ${keys(K.clutch)}` : ''}. The handbrake also extends a slide that is dying.`;
       this.n.sub.textContent = ''; this.n.bar.style.transform = 'scaleX(1)';
       for (const p of this.n.pips) p.className = 'on';
-      this.finUntil = 4;
+      this.finUntil = 8;
     } else { this.el.classList.add('off'); this.finUntil = 0; }
   }
   go(i, d) {
@@ -113,15 +114,20 @@ export class Coach {
       // a timed free map (THE LOT): the lesson holds the clock
       if (g && g.run && g.run.limit) { if (this.holdT === undefined) this.holdT = g.run.time; g.run.time = this.holdT; }
       A.t += dt;
+      // wedged against something: the lesson cannot continue until the car is free
+      A.stuck = kmh < 3 && d.throttle > 0.5 && A.t > 3 ? (A.stuck || 0) + dt : 0;
+      if (A.stuck > 2.5) { this.n.sub.innerHTML = `Stuck? ${keys(GLYPH[this.mode(d)].reset)} puts you back in the open.`; this.c.sub = 'stuck'; return; }
       const id = STEPS[this.step].id;
       if (id === 'speed') {
-        this.bar(kmh / 50);
-        if (kmh >= 50) this.go(1, d);
+        this.bar(kmh / 40);
+        if (d.drifting && aa > 14) { this.go(2, d); return; }               // already sliding: skip ahead, the lesson follows the player
+        if (kmh >= 40) this.go(1, d);
         else if (A.t > 6 && kmh < 8) this.sub('Hold the throttle to move.');
       } else if (id === 'init') {
-        if (d.handbrake > 0.5 && kmh > 28) A.a = 1.6;                       // pulled it at speed: now watch for the tail stepping out
+        if (d.handbrake > 0.5 && kmh > 28 && Math.abs(d.steer || 0) >= 0.15) A.a = 1.6;                       // pulled it at speed: now watch for the tail stepping out
         if (A.a > 0) { A.a -= dt; this.bar(0.5 + Math.min(0.5, aa / 28)); if (aa > 14) { this.go(2, d); return; } }
         else this.bar(0);
+        if (A.a <= 0 && d.drifting && aa > 16) { this.go(2, d); this.sub('That works too: brake stabs and clutch kicks also break traction.'); return; }
         if (kmh < 22) { A.slow += dt; if (A.slow > 1.4) { this.go(0, d); this.sub('Too slow. Speed first, then the handbrake.'); } } else A.slow = 0;
         if (A.a <= 0 && d.handbrake > 0.5 && Math.abs(d.steer || 0) < 0.15) this.sub('Steer into the corner first, then pull it.');
         else if (A.a <= 0 && A.t > 7) this.sub('Turn, then pull the handbrake for half a second.');

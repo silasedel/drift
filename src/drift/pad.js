@@ -50,12 +50,32 @@ export function startPad(code, opts = {}) {
   let link = null, seq = 0, joined = false, everJoined = false, retries = 0, retryT = 0, disposed = false;
   let mode = 'drag', tiltSeen = false, listening = false, motion = 'unknown';
   let phiRaw = 0, phi = 0, zero = 0, flat = false, dragSteer = 0;
+  let limiter = false, limT = 0, capCk = false;
   let lastHud = 0, slip = 0, rumbleT = 0, sendT = 0, lastSent = '', keepT = 0, hostGone = false;
   const active = () => !!(navigator.userActivation ? navigator.userActivation.hasBeenActive : true);
   const P = Object.assign({}, PREFS, store.get('pad', {}));
-  const buzz = (ms) => { try { if (P.haptics && navigator.vibrate && active()) navigator.vibrate(ms); } catch (e) { /* unsupported (iOS) */ } };
+  // ---- haptics. Android: navigator.vibrate. iOS Safari has no vibrate(): toggling a hidden <input type="checkbox" switch>
+  //      through its label plays one light system tick (Safari 17.4+), so patterns there are short runs of ticks.
+  const canVibrate = typeof navigator.vibrate === 'function';
+  let iosTick = null;
+  if (!canVibrate && (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1))) {
+    const lab = document.createElement('label'); lab.setAttribute('aria-hidden', 'true'); lab.style.cssText = 'position:fixed;left:-99px;top:-99px;width:1px;height:1px;opacity:0;pointer-events:none;overflow:hidden';
+    const sw = document.createElement('input'); sw.type = 'checkbox'; sw.setAttribute('switch', ''); sw.tabIndex = -1; lab.appendChild(sw); document.body.appendChild(lab);
+    iosTick = () => { try { lab.click(); } catch (e) { /* older Safari: nothing happens */ } };
+  }
+  const hapticKind = canVibrate ? 'vibrate' : iosTick ? 'tick' : 'none';
+  let lastTick = 0;
+  /** ms = Android vibration length (or pattern); ticks = how many taps the same event gets on iPhone */
+  const buzz = (ms, ticks = 1) => {
+    if (!P.haptics || !active()) return;
+    try {
+      if (canVibrate) navigator.vibrate(ms);
+      else if (iosTick) { const now = performance.now(); if (now - lastTick < 40) return; lastTick = now; iosTick(); for (let k = 1; k < ticks; k++) setTimeout(iosTick, k * 60); }
+    } catch (e) { /* unsupported */ }
+  };
+  const HAPTIC = { tap: () => buzz(10), hbOn: () => buzz([0, 28, 30, 18], 2), hbOff: () => buzz(8), shift: () => buzz(14), limiter: () => buzz(9), hit: (ms) => buzz(clamp(ms || 40, 20, 220), ms > 100 ? 4 : 2) };
   const send = (o) => { if (link) link.send(o); };
-  const ev = (e) => () => { send({ t: 'ev', e }); buzz(10); };
+  const ev = (e) => () => { send({ t: 'ev', e }); HAPTIC.tap(); };
 
   // ---- connect screen
   const cv = h('div', 'pd-connect', stage, `
@@ -85,18 +105,23 @@ export function startPad(code, opts = {}) {
   makeButton(tl, 'pd-b', ICON.reset + '<b>RESET</b>', ev('reset'));
   const read = h('div', 'pd-read', top, `<div class="r-gear">N</div><div class="r-mid"><div class="r-spd"><b>0</b><span>KM/H</span></div><div class="r-rpm"><i></i></div></div><div class="r-ang off"><b>0</b><span>ANGLE</span></div><div class="r-score"><span>SCORE</span><b>0</b></div><div class="r-mult">×1</div>`);
   const tr = h('div', 'pd-tr', top);
-  const recenter = () => { zero = clamp(phiRaw, -30, 30); buzz(10); tip('CENTERED', 1.2); };
+  const recenter = () => { zero = clamp(phiRaw, -30, 30); HAPTIC.tap(); tip('CENTERED', 1.2); };
   makeButton(tr, 'pd-b pd-center', ICON.center + '<b>CENTER</b>', recenter);
   makeButton(tr, 'pd-b pd-setbtn', '<b>SETUP</b>', () => openSetup(true));
   const status = h('div', 'pd-status', ctl, '<i></i><span>CONNECTING…</span>');
   const statusT = status.querySelector('span');
 
   const brake = makePedal(ctl, { kind: 'brake', label: 'BRAKE', rotated, artFile: 'pedal_brake.png', onChange: (v) => { S.br = v; } });
-  const hb = makeHandbrake(ctl, { artFile: 'handbrake.png', onChange: (b) => { S.hb = b ? 1 : 0; ctl.classList.toggle('hb-on', b); if (b) buzz(30); } });
+  const hb = makeHandbrake(ctl, { artFile: 'handbrake.png', onChange: (b) => { S.hb = b ? 1 : 0; ctl.classList.toggle('hb-on', b); if (b) HAPTIC.hbOn(); else HAPTIC.hbOff(); } });
   const gas = makePedal(ctl, { kind: 'gas', label: 'GAS', rotated, artFile: 'pedal_gas.png', onChange: (v) => { S.th = v; } });
   const shift = h('div', 'pd-shift', ctl);
+  // gearbox toggle and clutch kick appear only when the game says it understands them (stream fields `man` / `cap`)
+  const transBtn = makeButton(shift, 'pd-trans hidden', '<b>AUTO</b><small>GEARBOX</small>', () => { send({ t: 'ev', e: 'trans' }); HAPTIC.tap(); setMan(!manual); });
   makeButton(shift, 'pd-up', ICON.up + '<b>UP</b>', ev('up'));
   makeButton(shift, 'pd-down', ICON.down + '<b>DOWN</b>', ev('down'));
+  const clutchBtn = makeButton(ctl, 'pd-clutch hidden', '<b>CLUTCH</b><small>KICK</small>', () => { S.ck = 1; HAPTIC.tap(); }, () => { S.ck = 0; });
+  let manual = null;
+  function setMan(m) { manual = !!m; transBtn.classList.remove('hidden'); transBtn.querySelector('b').textContent = manual ? 'MANUAL' : 'AUTO'; shift.classList.toggle('auto', !manual); }
 
   const mid = h('div', 'pd-mid', ctl, `<i class="pd-notch"></i><div class="pd-wheel">${WHEEL_SVG}</div><div class="pd-lock"><i></i></div><div class="pd-hint"></div>`);
   const wheel = mid.querySelector('.pd-wheel'), lockI = mid.querySelector('.pd-lock i'), hint = mid.querySelector('.pd-hint');
@@ -125,7 +150,7 @@ export function startPad(code, opts = {}) {
     <div class="ps-row" data-k="mode"><label>STEERING<small>Turn the phone like a wheel, or drag</small></label><div class="fm-seg"><button data-v="tilt" type="button">TILT</button><button data-v="drag" type="button">DRAG</button></div></div>
     <div class="ps-row" data-k="lock"><label>TILT FOR FULL LOCK<small>Smaller = quicker steering</small></label><div class="fm-seg"><button data-v="40" type="button">40°</button><button data-v="60" type="button">60°</button><button data-v="80" type="button">80°</button></div></div>
     <div class="ps-row" data-k="dead"><label>DEAD ZONE<small>Ignore small wobbles around center</small></label><div class="fm-seg"><button data-v="0" type="button">OFF</button><button data-v="2" type="button">SMALL</button><button data-v="5" type="button">LARGE</button></div></div>
-    <div class="ps-row" data-k="haptics"><label>VIBRATION<small>${navigator.vibrate ? 'Rumble when the tires slide' : 'Not supported by this browser'}</small></label><div class="fm-seg"><button data-v="1" type="button">ON</button><button data-v="0" type="button">OFF</button></div></div>
+    <div class="ps-row" data-k="haptics"><label>VIBRATION<small>${hapticKind === 'vibrate' ? 'Rumble for tire slip, handbrake, shifts and hits' : hapticKind === 'tick' ? 'Light taps for handbrake, shifts, limiter and hits' : 'Not supported by this browser'}</small></label><div class="fm-seg"><button data-v="1" type="button">ON</button><button data-v="0" type="button">OFF</button></div></div>
     <div class="ps-foot"><button class="fm-b ps-cal" type="button"><span>SET CENTER NOW</span></button><span>Hold the phone the way you will drive, then tap.</span></div>
   </div>`);
   function syncSetup() {
@@ -200,7 +225,7 @@ export function startPad(code, opts = {}) {
       if (everJoined && retries < 15) { retries++; setStatus('RECONNECTING…', 'bad'); clearTimeout(retryT); retryT = setTimeout(connect, 2000); }
       else showConnect(String(d.msg || 'COULD NOT JOIN').toUpperCase(), true);
     } else if (d.t === 'hud') onHud(d);
-    else if (d.t === 'haptic') buzz(d.ms || 20);
+    else if (d.t === 'haptic') HAPTIC.hit(d.ms);
     else if (d.t === 'host-left') { hostGone = true; setStatus('GAME DISCONNECTED — WAITING…', 'bad'); }
     else if (d.t === 'host-back') { hostGone = false; lastHud = performance.now(); setStatus('CONNECTED', 'ok'); }
   }
@@ -210,7 +235,10 @@ export function startPad(code, opts = {}) {
     if (spd !== shown.spd) { shown.spd = spd; rd.spd.textContent = spd; }
     if (d.unit && d.unit !== shown.unit) { shown.unit = d.unit; rd.unit.textContent = d.unit; }
     const gear = String(d.gear ?? 'N');
-    if (gear !== shown.gear) { shown.gear = gear; rd.gear.textContent = gear; }
+    if (gear !== shown.gear) { if (shown.gear !== undefined && gear !== 'N' && gear !== '0') HAPTIC.shift(); shown.gear = gear; rd.gear.textContent = gear === '0' ? 'N' : gear === '-1' ? 'R' : gear; }
+    limiter = d.lim !== undefined ? !!d.lim : (Number(d.rpm01) || 0) >= 0.985;
+    if (d.man !== undefined && !!d.man !== manual) setMan(d.man);
+    if (d.cap !== undefined) { const ck = String(d.cap).includes('ck'); if (ck !== capCk) { capCk = ck; clutchBtn.classList.toggle('hidden', !ck); } }
     const rpm = Math.round(clamp(Number(d.rpm01) || 0, 0, 1) * 50);
     if (rpm !== shown.rpm) { shown.rpm = rpm; rd.rpm.style.transform = `scaleX(${rpm / 50})`; rd.rpmBox.classList.toggle('hot', rpm >= 46); }
     const score = Math.round(Number(d.score) || 0);
@@ -283,11 +311,13 @@ export function startPad(code, opts = {}) {
     if (link) {
       // stream at up to 60 Hz while changing, 10 Hz keep-alive when still (the host treats > 0.8 s of silence as gone)
       sendT += dt; keepT += dt;
-      const msg = `${st.toFixed(3)},${S.th.toFixed(2)},${S.br.toFixed(2)},${S.hb}`;
+      const msg = `${st.toFixed(3)},${S.th.toFixed(2)},${S.br.toFixed(2)},${S.hb},${S.ck || 0}`;
       const minGap = link.kind === 'room' ? 0.033 : 0.012;
       if ((msg !== lastSent && sendT >= minGap) || keepT >= 0.1) {
         lastSent = msg; sendT = 0; keepT = 0; seq++;
-        link.setState({ st: +st.toFixed(3), th: +S.th.toFixed(2), br: +S.br.toFixed(2), hb: S.hb, seq });
+        const o = { st: +st.toFixed(3), th: +S.th.toFixed(2), br: +S.br.toFixed(2), hb: S.hb, seq };
+        if (capCk) o.ck = S.ck ? 1 : 0;
+        link.setState(o);
       }
       if (link.poll) link.poll();
       if (joined && !hostGone) setStatus(now - lastHud > 3000 ? 'WAITING FOR THE GAME…' : 'CONNECTED', now - lastHud > 3000 ? 'bad' : 'ok');
@@ -295,8 +325,10 @@ export function startPad(code, opts = {}) {
     // tire-slip rumble: short pulses, longer and closer together the more the tires slide
     if (slip > 0.12 && now - lastHud < 600) {
       rumbleT -= dt;
-      if (rumbleT <= 0) { buzz(Math.round(6 + slip * 26)); rumbleT = 0.14 - slip * 0.07; }
+      if (rumbleT <= 0) { buzz(Math.round(6 + slip * 26)); rumbleT = (canVibrate ? 0.14 : 0.2) - slip * 0.07; }
     } else rumbleT = 0;
+    // rev limiter: a quick, even patter
+    if (limiter && now - lastHud < 600) { limT -= dt; if (limT <= 0) { HAPTIC.limiter(); limT = 0.11; } } else limT = 0;
   }
   let last = performance.now(), raf = 0;
   const loop = (now) => { if (disposed) return; tick((now - last) / 1000); last = now; raf = requestAnimationFrame(loop); };
@@ -309,7 +341,7 @@ export function startPad(code, opts = {}) {
     el: root, state: S, tick,
     /** dev: feed a wheel angle in degrees as if the phone were turned */
     setTilt(deg) { phiRaw = deg; flat = false; if (!tiltSeen) { tiltSeen = true; } setMode('tilt'); phi = clamp(deg - zero, -90, 90); },
-    openSetup, prefs: P,
+    openSetup, prefs: P, hapticKind,
     feed: onMsg,
     get mode() { return mode; },
     dispose() {

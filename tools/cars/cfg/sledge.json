@@ -12,7 +12,7 @@
  },
  "roles": [
   [
-   "emble",
+   "emble|bumperRa_text",
    "drop"
   ],
   [
@@ -74,7 +74,17 @@
  ],
  "tex": {
   "^paint:CarPaint": {
-   "base": "^nodamage_Lod0"
+   "base": "/private/tmp/claude-501/-Users-silasedel-Library-Application-Support-Claude-scratch-workspaces-a2432c3f-704a-48a2-8201-54e53d82f100-f0a1068f-9464-4c58-b7e3-43eb8e799611-scratch-2026-12-01-8f04da/1ef082b9-bdab-4045-ac87-7d1af7d6f60a/scratchpad/cars-work/gen/sledge_paintmask.png"
+  },
+  "^rim:rim": {
+   "base": "/private/tmp/claude-501/-Users-silasedel-Library-Application-Support-Claude-scratch-workspaces-a2432c3f-704a-48a2-8201-54e53d82f100-f0a1068f-9464-4c58-b7e3-43eb8e799611-scratch-2026-12-01-8f04da/1ef082b9-bdab-4045-ac87-7d1af7d6f60a/scratchpad/cars-work/gen/sledge_wheel_lod0.png"
   }
+ },
+ "sidewall": {
+  "white": true,
+  "band": [
+   0.3,
+   0.8
+  ]
  }
 }

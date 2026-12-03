@@ -27,6 +27,12 @@ export class TouchDrive {
     makeButton(top, 'td-pause', ICON.pause, trig('pause'));
     makeButton(top, 'td-cam', ICON.camera, trig('camera'));
     makeButton(top, 'td-reset', ICON.reset, trig('reset'));
+    // gearbox toggle: flips settings.transmission (the game reads it every frame) and tells the game so it can save it
+    this.transBtn = makeButton(top, 'td-trans', '<b>AUTO</b>', () => {
+      const S = input.settings; if (!S) return;
+      S.transmission = S.transmission === 'manual' ? 'auto' : 'manual';
+      this.setManual(S.transmission === 'manual'); trig('transmission')();
+    });
     this.shift = h('div', 'td-shift hidden', el);
     makeButton(this.shift, 'td-up', ICON.up + '<b>UP</b>', () => { buzz(8); trig('shiftUp')(); });
     makeButton(this.shift, 'td-down', ICON.down + '<b>DOWN</b>', () => { buzz(8); trig('shiftDown')(); });
@@ -45,6 +51,7 @@ export class TouchDrive {
     this.el.classList.toggle('hidden', !b);
     // settings.touchLayout 'left' mirrors the pedals (the HUD mirrors its tachometer to match)
     this.el.classList.toggle('lefty', !!(this.input.settings && this.input.settings.touchLayout === 'left'));
+    if (b && this.input.settings) this.setManual(this.input.settings.transmission === 'manual');
     if (gyro !== this.gyro || !was) {
       this.gyro = gyro;
       this.el.classList.toggle('gyro', gyro);
@@ -64,6 +71,7 @@ export class TouchDrive {
     b = !!b;
     if (b === this.manual) return; this.manual = b;
     this.shift.classList.toggle('hidden', !b);
+    this.transBtn.querySelector('b').textContent = b ? 'MANUAL' : 'AUTO';
     this.el.classList.toggle('manual', b);
   }
 

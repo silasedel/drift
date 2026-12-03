@@ -69,7 +69,12 @@ const VALLEY = /* glsl */`
   uniform sampler2D tField; uniform sampler2D tParam;
   uniform vec2 uOrigin; uniform float uFieldCell; uniform float uFieldR; uniform float uBaseY;
   uniform vec2 uParam;   // ds between param texels, texel count
-  uniform float uWarp;
+  uniform float uWarp; uniform float uLoop; uniform vec2 uEnds;
+  // noise coordinate that runs along the course: wrapped onto a circle on a closed lap, so there is no scar where it closes
+  vec2 alongP(float s, float k, float ox, float oy){
+    if (uLoop > 0.0) { float a = s / uLoop * 6.2831853, r = uLoop * k / 6.2831853; return vec2(cos(a) * r + ox, sin(a) * r + oy); }
+    return vec2(s * k + ox, oy);
+  }
   struct Valley { float d; float t; float s; float x; float floorY; float w; float rim; float run; float rv; float dRiver; float ch; float far; vec4 P1; vec4 P2; };
   vec4 fieldAt(vec2 wp){
     vec2 fp = (wp - uOrigin) / uFieldCell - 0.5;
@@ -90,7 +95,9 @@ const VALLEY = /* glsl */`
   }
   Valley valley(vec2 wp){
     Valley v; vec4 f = fieldAt(wp); vec4 P0, P1, P2; params(f.g, P0, P1, P2);
-    v.t = f.r; v.s = f.g; v.d = abs(f.r); v.P1 = P1; v.P2 = P2;
+    v.t = f.r; v.s = f.g; v.d = abs(f.r);
+    if (uEnds.y > 0.5) P2.z *= 1.0 - smoothstep(6.0, 50.0, max(-f.g, f.g - uEnds.x));      // no road bed past the ends of the course
+    v.P1 = P1; v.P2 = P2;
     v.far = smoothstep(uFieldR*0.6, uFieldR*0.97, v.d);
     v.floorY = mix(f.b, uBaseY, v.far);
     v.w = P0.x; v.rim = P0.y; v.run = P0.z; v.rv = P0.w;
@@ -99,8 +106,8 @@ const VALLEY = /* glsl */`
     float dd = v.d + (wa*(v.w*0.45 + 30.0) + wb*16.0) * uWarp;
     float side = sign(f.r) * 37.0;
     float sw = v.s + wa*260.0;                                   // slightly sheared so flutes are not perfectly radial
-    float butt = (ridged(vec2(sw*0.0042 + side, 1.7)) - 0.5) * v.run * 0.34 + (fbm(vec2(sw*0.017 + side, 5.0), 3) - 0.5) * v.run * 0.16;
-    float trib = smoothstep(0.80, 0.94, fbm(vec2(v.s*0.0016 + side*0.7, 9.3), 2) * 1.25);
+    float butt = (ridged(alongP(sw, 0.0042, side, 1.7)) - 0.5) * v.run * 0.34 + (fbm(alongP(sw, 0.017, side, 5.0), 3) - 0.5) * v.run * 0.16;
+    float trib = smoothstep(0.80, 0.94, fbm(alongP(v.s, 0.0016, side*0.7, 9.3), 2) * 1.25);
     dd += butt * P2.x * smoothstep(v.w*0.5, v.w + v.run*0.3, v.d) - trib * uWarp * v.run * 0.55 * smoothstep(v.w*0.8, v.w*1.2, v.d);
     v.x = max(dd - v.w, 0.0) / v.run;
     v.dRiver = abs(f.r - P1.w + wb*v.rv*0.9*uWarp);
@@ -115,6 +122,7 @@ const HEIGHT_FN = CITY_GLSL + /* glsl */`
   uniform vec4 uMtn;     // freq, amp, seed x, seed y
   uniform vec4 uSpire;   // cell, hmin, hmax, rmin
   uniform float uSpireR; // rmax
+  uniform vec2 uMtnRamp; // valley coordinate where the mountains start to rise, and where they are at full height
   float heightOf(vec2 wp, Valley v){
     float xc = clamp(v.x, 0.0, 1.0);
     float xt = xc*xc/(xc+0.05);                          // soft toe where wall meets floor
@@ -124,7 +132,7 @@ const HEIGHT_FN = CITY_GLSL + /* glsl */`
     float rel = prof * rim;
     // mountains beyond the rim
     float m = eroded(wp*uMtn.x + uMtn.zw);
-    float mf = smoothstep(0.08, 1.6, v.x);
+    float mf = smoothstep(uMtnRamp.x, uMtnRamp.y, v.x);
     rel += uMtn.y * v.P1.z * m * mf;
     // wall roughness (buttresses, gullies)
     float rg = ridged(wp*0.0065 + 2.0);
@@ -182,43 +190,49 @@ const HEIGHT_FN = CITY_GLSL + /* glsl */`
 
 // [tg] pass 2c of the bake (see Terrain.bake)
 const SHAPE_FS = /* glsl */`
-  uniform sampler2D tH; uniform float uOutCell; uniform vec4 uShA, uShB, uShC;
+  uniform sampler2D tH, tHB; uniform float uOutCell; uniform vec4 uShA, uShB, uShC;
+  // uShA: band height (m), grade of the wooded benches, share of a band's width that is bench, how much of the wall is banded at least (0..1)
+  // uShB: metres the bands wander, dip of the beds, flute depth (m), flute spacing (m)
+  // uShC: gully depth (m), grade where shaping starts, grade where it is complete, surface roughness (m)
   float hT(ivec2 p){ return texelFetch(tH, clamp(p, ivec2(0), textureSize(tH, 0) - 1), 0).r; }
+  float hB(ivec2 p){ return texelFetch(tHB, clamp(p, ivec2(0), textureSize(tHB, 0) - 1), 0).r; }
+  float smin(float a, float b, float e){ float h = max(e - abs(a - b), 0.0) / e; return min(a, b) - h * h * e * 0.25; }
+  float smax(float a, float b, float e){ float h = max(e - abs(a - b), 0.0) / e; return max(a, b) + h * h * e * 0.25; }
   void main(){
     ivec2 p = ivec2(gl_FragCoord.xy); vec2 wp = uOrigin + gl_FragCoord.xy * uOutCell; Valley v = valley(wp);
     float h0 = hT(p);
-    float w = v.P2.z > 0.1 ? smoothstep(v.P2.z + 8.0, v.P2.z + 17.0, v.d) : 1.0;
+    float w = v.P2.z > 0.1 ? smoothstep(v.P2.z + 8.0, v.P2.z + 19.0, v.d) : 1.0;
     if (v.rv > 0.5) w *= smoothstep(v.rv * 1.3 + 2.0, v.rv * 1.3 + 12.0, v.dRiver);
     if (w < 0.002) { gl_FragColor = vec4(h0, 0.0, 0.0, 1.0); return; }
-    float acc = 0.0, tot = 0.0;
-    for (int j = -3; j <= 3; j++) for (int i = -3; i <= 3; i++) { float g = exp(-float(i*i + j*j) / 6.0); acc += hT(p + ivec2(i, j) * 2) * g; tot += g; }
-    float hb = acc / tot;
-    vec2 gr = vec2(hT(p + ivec2(5, 0)) - hT(p - ivec2(5, 0)), hT(p + ivec2(0, 5)) - hT(p - ivec2(0, 5))) / (10.0 * uOutCell);
-    float steep = smoothstep(uShC.y, uShC.z, length(gr)) * w;
+    // everything below is built on a 5 m low-pass of the surface and from features several cells wide, so no edge can
+    // follow the facets of the path field or alias on the height grid
+    int g3 = int(max(1.0, floor(3.0 / uOutCell + 0.5)));
+    float hb = hB(p);
+    vec2 gr = vec2(hB(p + ivec2(g3, 0)) - hB(p - ivec2(g3, 0)), hB(p + ivec2(0, g3)) - hB(p - ivec2(0, g3))) / (2.0 * float(g3) * uOutCell);
+    float g0 = length(gr);
+    float steep = smoothstep(uShC.y, uShC.z, g0) * w;
     if (steep < 0.002) { gl_FragColor = vec4(h0, 0.0, 0.0, 1.0); return; }
-    // beds wander slowly and dip a little, so benches are never ruler-straight contour lines
+    // bands of cliff over wooded talus slopes. They wander and dip (never level contour lines), fade in and out along
+    // the wall, and give way to a rubble cone wherever a gully comes down.
     float wl = (fbm(wp * 0.0045 + 3.1, 3) - 0.5) * 2.0;
     float off = wl * uShB.x + dot(wp, vec2(0.7, 0.5)) * uShB.y;
-    float k = (hb + off) / uShA.x; float id = floor(k), f = k - id;
-    float a = 0.36 + 0.34 * hash12(vec2(id, 7.3));
-    float riser = smoothstep(a - 0.05, a + 0.2, f);
-    float y1 = (id + mix(f, smoothstep(a, 1.0, f), uShA.z)) * uShA.x;
-    float off2 = (fbm(wp * 0.021 + 9.0, 2) - 0.5) * uShA.y * 1.6;
-    float k2 = (y1 + off2) / uShA.y; float id2 = floor(k2), f2 = k2 - id2;
-    float a2 = 0.25 + 0.45 * hash12(vec2(id2, 3.1));
-    float y2 = (id2 + mix(f2, smoothstep(a2, 1.0, f2), uShA.w * mix(0.45, 1.0, riser))) * uShA.y - off2;
-    float h = y2 - off;
-    // joint blocks: columns of rock that stand proud of or behind their neighbours, split by cracks
-    vec2 q = wp / uShB.w + (vec2(fbm(wp * 0.03 + 4.0, 2), fbm(wp * 0.03 + 8.5, 2)) - 0.5) * 1.4;
-    vec2 ip = floor(q), fp = q - ip; float d1 = 8.0, d2 = 8.0; vec2 cid = ip;
-    for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 c = vec2(float(i), float(j)); vec2 r = c + hash22(ip + c) - fp; float d = dot(r, r); if (d < d1) { d2 = d1; d1 = d; cid = ip + c; } else if (d < d2) d2 = d; }
-    float edge = sqrt(d2) - sqrt(d1);
-    float blk = (hash12(cid + 5.5) - 0.5) * 2.0;
-    h += (blk - (1.0 - smoothstep(0.0, 0.16, edge)) * 0.7) * uShB.z * mix(0.22, 1.0, riser);
-    // erosion chutes and buttresses that cut across the bands
-    float rg = 1.0 - abs(noised(wp * 0.021 + 17.0).x * 2.0 - 1.0);
-    h += (-(rg * rg * rg) + 0.18) * uShC.x + (fbm(wp * 0.011 + 41.0, 3) - 0.5) * uShC.x * 1.4;
-    h += (fbm(wp * 0.33 + 3.0, 2) - 0.5) * 0.9 * mix(0.3, 1.0, riser);
+    float rg = 1.0 - abs(noised(wp * 0.017 + 17.0).x * 2.0 - 1.0); float chute = rg * rg * rg;
+    float banded = max(uShA.w, smoothstep(0.4, 0.64, fbm(wp * 0.0052 + 61.0, 3))) * (1.0 - smoothstep(0.3, 0.8, chute));
+    banded *= mix(1.0 - smoothstep(1.1, 2.1, v.x), 1.0, uShA.w);        // the high faces behind the valley rim stay plain slopes (stacked bands read as stripes from afar)
+    float T = uShA.x * (0.75 + 0.5 * fbm(wp * 0.0031 + 27.0, 2));
+    float k = (hb - uBaseY + off) / T + 64.0; float id = floor(k), f = k - id;
+    float u = clamp(uShA.z + (hash12(vec2(id, 7.3)) - 0.5) * 0.3 + (fbm(wp * 0.013 + 5.0, 2) - 0.5) * 0.3, 0.3, 0.85);
+    float q = mix(1.0, min(uShA.y / max(g0, 0.05), 1.0), banded);
+    float S = (1.0 - u * q) / (1.0 - u), e = 0.14;
+    float o = smax(f * q, u * q + (f - u) * S, e);            // rounded foot of the face
+    o = smin(o, 1.0 - (1.0 - f) * q, e);                      // rounded brow, approaching the next bench
+    o = smin(o, f * S, e) + e * 0.25;                         // ... and just past it
+    float h = (id + o - 64.0) * T - off + uBaseY;
+    float face = smoothstep(u - 0.1, u + 0.1, f) * banded + (1.0 - banded) * 0.6;
+    // flutes and buttresses on the faces, the gullies themselves, and broad lumps: all smooth and wider than 4 cells
+    h += (fbm(wp / uShB.w + 4.0, 3) - 0.5) * 2.0 * uShB.z * face;
+    h += (0.18 - chute) * uShC.x + (fbm(wp * 0.011 + 41.0, 3) - 0.5) * uShC.x * 1.4;
+    h += (fbm(wp * 0.15 + 3.0, 2) - 0.5) * 2.0 * uShC.w * mix(0.35, 1.0, face);
     gl_FragColor = vec4(mix(h0, h, steep), 0.0, 0.0, 1.0);
   }
 `;
@@ -226,18 +240,19 @@ const SHAPE_FS = /* glsl */`
 // [tg] packs the layer photos into two texture arrays: (albedo rgb, roughness) sRGB and (normal xy, AO, height | metalness)
 const SRGB_LIN = new Float32Array(256).map((_, i) => { const c = i / 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); });
 function packLayers(layers, S, metalInH, aniso) {
-  const L = layers.length, n4 = S * S * 4, A = new Uint8Array(n4 * L), Nn = new Uint8Array(n4 * L), mean = [];
+  const L = layers.length, n4 = S * S * 4, A = new Uint8Array(n4 * L), Nn = new Uint8Array(n4 * L), mean = [], meanCol = [];
   const cv = document.createElement('canvas'); cv.width = cv.height = S;
   const cx = cv.getContext('2d', { willReadFrequently: true });
   const grab = (img) => { cx.setTransform(1, 0, 0, -1, 0, S); cx.drawImage(img, 0, 0, S, S); return cx.getImageData(0, 0, S, S).data; };   // row 0 = image bottom (v = 0)
   layers.forEach((ly, l) => {
-    const c = grab(ly.col), a = grab(ly.arm), n = grab(ly.nrm), h = ly.h ? grab(ly.h) : null, o = l * n4; let sum = 0;
+    const c = grab(ly.col), a = grab(ly.arm), n = grab(ly.nrm), h = ly.h ? grab(ly.h) : null, o = l * n4; let sum = 0, sr = 0, sg = 0, sb = 0;
     for (let i = 0; i < n4; i += 4) {
       A[o + i] = c[i]; A[o + i + 1] = c[i + 1]; A[o + i + 2] = c[i + 2]; A[o + i + 3] = a[i + 1];
       Nn[o + i] = n[i]; Nn[o + i + 1] = n[i + 1]; Nn[o + i + 2] = a[i]; Nn[o + i + 3] = metalInH ? a[i + 2] : (h ? h[i] : a[i]);
-      sum += SRGB_LIN[c[i]] * 0.2126 + SRGB_LIN[c[i + 1]] * 0.7152 + SRGB_LIN[c[i + 2]] * 0.0722;
+      sr += SRGB_LIN[c[i]]; sg += SRGB_LIN[c[i + 1]]; sb += SRGB_LIN[c[i + 2]];
     }
-    mean.push(sum / (S * S));
+    sum = sr * 0.2126 + sg * 0.7152 + sb * 0.0722;
+    mean.push(sum / (S * S)); meanCol.push([sr / (S * S), sg / (S * S), sb / (S * S)]);
   });
   const mk = (data, srgb) => {
     const t = new THREE.DataArrayTexture(data, S, S, L);
@@ -245,7 +260,7 @@ function packLayers(layers, S, metalInH, aniso) {
     t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter;
     t.generateMipmaps = true; t.anisotropy = aniso; t.needsUpdate = true; return t;
   };
-  return { col: mk(A, true), nrm: mk(Nn, false), mean };
+  return { col: mk(A, true), nrm: mk(Nn, false), mean, meanCol };
 }
 
 const HSAMPLE = /* glsl */`
@@ -328,9 +343,12 @@ export class Terrain {
     this.sx = this.nx * cell; this.sz = this.nz * cell;
     this.baseY = (b.minY + b.maxY) / 2;
     this.fieldR = opts.fieldR || 1700; this.smoothFar = !!opts.smoothFar;
+    this.margin = margin; this.extendEnds = opts.extendEnds ?? !!biome.ground;      // [tg] see the path field in bake()
     this.clipN = opts.clipN || 128; this.clipLevels = opts.clipLevels || 6;
     // [tg] shader tier for the layered photo ground: 0 low, 1 medium, 2 high / ultra (follows the level quality's clip size)
     this.tier = opts.tier ?? (this.clipN <= 80 ? 0 : this.clipN <= 104 ? 1 : 2);
+    // tighter clipmap on the car-scale maps: at eye level most 1 m cells beyond ~90 m are thinner than a pixel and only cost fill
+    if (biome.ground && !opts.keepClip) this.clipN = this.clipN >= 160 ? 128 : this.tier === 2 ? 96 : this.tier === 1 ? 80 : 64;
   }
 
   // ---------------------------------------------------------------- bake
@@ -345,7 +363,7 @@ export class Terrain {
     tri.geometry.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
     tri.frustumCulled = false; scene.add(tri);
     const pass = (rt, fs, uniforms, defines) => {
-      tri.material = new THREE.ShaderMaterial({ vertexShader: FSQ_VS, fragmentShader: fs, uniforms, defines, depthTest: false, depthWrite: false, blending: THREE.NoBlending });
+      tri.material = new THREE.ShaderMaterial({ vertexShader: FSQ_VS, fragmentShader: fs, uniforms, defines: defines || {}, depthTest: false, depthWrite: false, blending: THREE.NoBlending });
       gl.setRenderTarget(rt); gl.render(scene, cam); tri.material.dispose();
     };
 
@@ -354,14 +372,39 @@ export class Terrain {
     const fieldRT = floatRT(fw, fh, { depth: true });
     {
       const cols = [-1, -0.59, -0.31, -0.153, -0.076, -0.035, -0.015, 0, 0.015, 0.035, 0.076, 0.153, 0.31, 0.59, 1].map((k) => k * R);
-      const step = Math.max(1, Math.round(Math.min(16, R / 100) / tr.ds)), rows = Math.floor((tr.n - 1) / step) + 1, C = cols.length;
+      const step = Math.max(1, Math.round(Math.min(16, R / 100) / tr.ds)), C = cols.length;
+      // stations along the path: the track samples, plus [tg] either a straight continuation past both ends (open courses:
+      // the valley runs on to the edge of the map instead of stopping in a wall) or the closing span of a lap
+      // A closed circuit (track.loop: the sample arrays hold the lap plus an overlap at both ends) contributes exactly one
+      // lap, so the field has a single seam, and everything that varies along the course is periodic over the lap.
+      const stn = [], last = tr.n - 1, lap = !!(tr.loop && tr.lapLength > 0);
+      const iA = lap ? Math.round(tr.s0 / tr.ds) : 0, iB = lap ? Math.min(last, Math.round(tr.s1 / tr.ds)) : last;
+      for (let i = iA; i < iB; i += step) stn.push([tr.px[i], tr.pz[i], tr.py[i], tr.head[i], i * tr.ds, 0]);
+      stn.push([tr.px[iB], tr.pz[iB], tr.py[iB], tr.head[iB], iB * tr.ds, 0]);
+      const gap = Math.hypot(tr.px[iA] - tr.px[iB], tr.pz[iA] - tr.pz[iB]);
+      this.loop = lap ? tr.lapLength : (tr.closed || gap < Math.max(6, tr.ds * 3)) ? last * tr.ds + gap : 0;
+      this.ends = null;
+      if (this.loop) { if (gap > 0.01) stn.push([tr.px[iA], tr.pz[iA], tr.py[iA], tr.head[iA], iB * tr.ds + gap, 0]); }
+      else if (this.extendEnds) {
+        const ext = this.margin * 2.2, dS = step * tr.ds, k = Math.min(last, Math.max(1, Math.round(30 / tr.ds)));
+        const g0 = Math.max(-0.05, Math.min(0.05, (tr.py[k] - tr.py[0]) / (k * tr.ds))), g1 = Math.max(-0.05, Math.min(0.05, (tr.py[last] - tr.py[last - k]) / (k * tr.ds)));
+        const pre = [], post = [];
+        for (let d = dS; d <= ext; d += dS) {
+          const h0 = tr.head[0], h1 = tr.head[last], pen = Math.min(d * 0.8, 220);     // the real course wins wherever the continuation would cut across it
+          pre.unshift([tr.px[0] - Math.sin(h0) * d, tr.pz[0] - Math.cos(h0) * d, tr.py[0] - g0 * d, h0, -d, pen]);
+          post.push([tr.px[last] + Math.sin(h1) * d, tr.pz[last] + Math.cos(h1) * d, tr.py[last] + g1 * d, h1, last * tr.ds + d, pen]);
+        }
+        stn.unshift(...pre); stn.push(...post);
+        this.ends = { ext, g0, g1 };
+      }
+      const rows = stn.length;
       const pos = new Float32Array(rows * C * 3), dat = new Float32Array(rows * C * 3), ind = [];
       for (let r = 0; r < rows; r++) {
-        const i = Math.min(tr.n - 1, r * step), h = tr.head[i], rx = -Math.cos(h), rz = Math.sin(h);
+        const S = stn[r], rx = -Math.cos(S[3]), rz = Math.sin(S[3]);
         for (let c = 0; c < C; c++) {
           const o = (r * C + c) * 3, t = cols[c];
-          pos[o] = tr.px[i] + rx * t; pos[o + 1] = tr.pz[i] + rz * t; pos[o + 2] = Math.abs(t);
-          dat[o] = t; dat[o + 1] = i * tr.ds; dat[o + 2] = tr.py[i];
+          pos[o] = S[0] + rx * t; pos[o + 1] = S[1] + rz * t; pos[o + 2] = Math.min(Math.abs(t) + S[5], R);
+          dat[o] = t; dat[o + 1] = S[4]; dat[o + 2] = S[2];
         }
         if (r < rows - 1) for (let c = 0; c < C - 1; c++) { const a = r * C + c, b2 = a + 1, d = a + C, e = d + 1; ind.push(a, d, b2, b2, d, e); }
       }
@@ -400,10 +443,12 @@ export class Terrain {
       tField: { value: fieldRT.texture }, tParam: { value: pTex }, uOrigin: { value: new THREE.Vector2(ox, oz) },
       uFieldCell: { value: fieldCell }, uFieldR: { value: R }, uBaseY: { value: this.baseY }, uParam: { value: new THREE.Vector2(pDs, pN) },
       uCell: { value: cell }, uOutCell: { value: cell }, uWarp: { value: B.warp ?? 1 },
+      uLoop: { value: this.loop || 0 }, uEnds: { value: new THREE.Vector2(tr.length, this.ends ? 1 : 0) },
       uWall: { value: new THREE.Vector4(B.wallK, B.wallRough, B.micro, B.floorBump) },
       uTerr: { value: new THREE.Vector4(B.terraceH, B.terraceLedge, B.riverDepth, B.rimFar ?? 280) },
       uMtn: { value: new THREE.Vector4(B.mtnFreq, B.mtnAmp, B.mtnSeed[0], B.mtnSeed[1]) },
       uSpire: { value: new THREE.Vector4(B.spireCell, B.spireH[0], B.spireH[1], B.spireR[0]) }, uSpireR: { value: B.spireR[1] },
+      uMtnRamp: { value: new THREE.Vector2(...(B.mtnRamp || [0.08, 1.6])) },
       tH: { value: null },
       uCity: { value: new THREE.Vector4(B.city ? B.city.block * cell : 0, B.city ? B.city.gap * cell : 0, B.city ? B.city.h[0] : 0, B.city ? B.city.h[1] : 0) },
       uCity2: { value: new THREE.Vector4(B.city ? B.city.density : 0, B.city ? B.city.style : 0, ox, oz) },
@@ -432,11 +477,35 @@ export class Terrain {
     // --- 2c. [tg] car-scale rock: cliff bands with benches, ledges, joint blocks and erosion chutes, built in world space on a
     //         low-passed copy of the surface so nothing follows the facets of the path field. The road zone is left alone.
     if (B.shape) {
-      const S = B.shape, h3 = floatRT(nx, nz, { format: THREE.RedFormat });
-      pass(h3, NOISE + VALLEY + SHAPE_FS, { ...U,
-        uShA: { value: new THREE.Vector4(S.T1, S.T2, S.sharp, S.sharp2) }, uShB: { value: new THREE.Vector4(S.warp, S.tilt, S.frac, S.fracCell) },
-        uShC: { value: new THREE.Vector4(S.gully, S.steepLo, S.steepHi, S.talus ?? 0.5) } });
-      hRT.dispose(); hRT = h3; U.tH.value = hRT.texture;
+      const S = B.shape, st = Math.max(1, Math.round(1.6 / cell));
+      const hbA = floatRT(nx, nz, { format: THREE.RedFormat }), hbB = floatRT(nx, nz, { format: THREE.RedFormat });
+      const BLUR = /* glsl */`uniform sampler2D tH; uniform ivec2 uDir;
+        void main(){ ivec2 p = ivec2(gl_FragCoord.xy); ivec2 mx = textureSize(tH, 0) - 1; float acc = 0.0, tot = 0.0;
+          for (int i = -5; i <= 5; i++) { float g = exp(-float(i * i) / 12.0); acc += texelFetch(tH, clamp(p + uDir * i, ivec2(0), mx), 0).r * g; tot += g; }
+          gl_FragColor = vec4(acc / tot, 0.0, 0.0, 1.0); }`;
+      pass(hbA, BLUR, { tH: U.tH, uDir: { value: new THREE.Vector2(st, 0) } });
+      pass(hbB, BLUR, { tH: { value: hbA.texture }, uDir: { value: new THREE.Vector2(0, st) } });
+      const h3 = floatRT(nx, nz, { format: THREE.RedFormat });
+      pass(h3, NOISE + VALLEY + SHAPE_FS, { ...U, tHB: { value: hbB.texture },
+        uShA: { value: new THREE.Vector4(S.band, S.benchGrade, S.benchShare, S.banded) }, uShB: { value: new THREE.Vector4(S.warp, S.tilt, S.flute, S.fluteGap) },
+        uShC: { value: new THREE.Vector4(S.gully, S.steepLo, S.steepHi, S.rough) } });
+      // a last 3x3 binomial over what was reshaped: nothing sharper than two cells is left for the mesh to alias on
+      pass(hbA, /* glsl */`uniform sampler2D tH, tA, tB;
+        void main(){ ivec2 p = ivec2(gl_FragCoord.xy); ivec2 mx = textureSize(tA, 0) - 1; float acc = 0.0;
+          for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) acc += texelFetch(tA, clamp(p + ivec2(i, j), ivec2(0), mx), 0).r * float((2 - abs(i)) * (2 - abs(j)));
+          float a = texelFetch(tA, p, 0).r; float changed = clamp(abs(a - texelFetch(tB, p, 0).r) * 2.0, 0.0, 1.0);
+          gl_FragColor = vec4(mix(a, acc / 16.0, changed * 0.8), 0.0, 0.0, 1.0); }`, { tA: { value: h3.texture }, tB: U.tH });
+      hRT.dispose(); h3.dispose(); hbB.dispose(); hRT = hbA; U.tH.value = hRT.texture;
+    }
+
+    // --- 2d. [tg] mip chain of the heights: far clipmap rings read an area average instead of point samples, so ledges
+    //         soften with distance rather than turning into zig-zags (needs filterable float textures; skipped without)
+    this.hMips = 0;
+    if (B.ground && gl.extensions.has('OES_texture_float_linear')) {
+      const hm = new THREE.WebGLRenderTarget(nx, nz, { type: THREE.FloatType, format: THREE.RedFormat, depthBuffer: false, magFilter: THREE.NearestFilter, minFilter: THREE.NearestMipmapNearestFilter, generateMipmaps: true, wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping });
+      hm.texture.colorSpace = THREE.NoColorSpace;
+      pass(hm, 'uniform sampler2D tH; void main(){ gl_FragColor = vec4(texelFetch(tH, ivec2(gl_FragCoord.xy), 0).r, 0.0, 0.0, 1.0); }', { tH: U.tH });
+      hRT.dispose(); hRT = hm; U.tH = { value: hRT.texture }; this.hMips = Math.min(this.clipLevels - 1, Math.floor(Math.log2(Math.min(nx, nz))) - 2);
     }
 
     // --- readback (4 heights packed per RGBA32F texel)
@@ -482,9 +551,27 @@ export class Terrain {
         float ao = clamp(1.0 - occ/8.0*1.25, 0.0, 1.0);
         gl_FragColor = vec4(n.xz*0.5+0.5, ao, fbm(wp*0.0013 + 1.7, 4)); }`, U);
 
+    // --- 4b. [tg] cliffness: how much of the surrounding ~8 m is steep face. Keeps trees and turf off the narrow ledges
+    //          inside a cliff band while wide benches stay green.
+    let cRT = null;
+    if (B.ground) {
+      const slRT = floatRT(nx / 2, nz / 2, { type: THREE.UnsignedByteType, linear: true });
+      pass(slRT, /* glsl */`uniform vec2 uOrigin; ${HSAMPLE} uniform float uOutCell;
+        void main(){ vec2 wp = uOrigin + gl_FragCoord.xy * uOutCell; float e = max(uCell, 1.5);
+          vec2 g = vec2(hAt(wp + vec2(e,0.0)) - hAt(wp - vec2(e,0.0)), hAt(wp + vec2(0.0,e)) - hAt(wp - vec2(0.0,e))) / (2.0 * e);
+          gl_FragColor = vec4(smoothstep(0.75, 1.5, length(g)), 0.0, 0.0, 1.0); }`, { ...U, uOutCell: { value: cell * 2 } });
+      cRT = floatRT(nx / 2, nz / 2, { type: THREE.UnsignedByteType, linear: true });
+      pass(cRT, /* glsl */`uniform sampler2D tS; uniform float uStep;
+        void main(){ ivec2 p = ivec2(gl_FragCoord.xy); ivec2 mx = textureSize(tS, 0) - 1; float acc = 0.0, tot = 0.0;
+          for (int j = -3; j <= 3; j++) for (int i = -3; i <= 3; i++) { float g = exp(-float(i*i + j*j) / 5.0); acc += texelFetch(tS, clamp(p + ivec2(vec2(float(i), float(j)) * uStep), ivec2(0), mx), 0).r * g; tot += g; }
+          gl_FragColor = vec4(acc / tot, 0.0, 0.0, 1.0); }`, { tS: { value: slRT.texture }, uStep: { value: Math.max(1, 1.6 / cell) } });
+      slRT.dispose();
+    }
+    U.tCliff = { value: cRT ? cRT.texture : null };
+
     // --- 5. masks (half res RGBA8)
     const mRT = floatRT(nx / 2, nz / 2, { type: THREE.UnsignedByteType, linear: true });
-    pass(mRT, NOISE + VALLEY + HSAMPLE + CITY_GLSL + /* glsl */`uniform float uOutCell; uniform vec3 uTree;
+    pass(mRT, NOISE + VALLEY + HSAMPLE + CITY_GLSL + (cRT ? '#define TG_CLIFF\nuniform sampler2D tCliff;\n' : '') + /* glsl */`uniform float uOutCell; uniform vec3 uTree;
       void main(){ vec2 wp = uOrigin + gl_FragCoord.xy * uOutCell; Valley v = valley(wp); float h = hAt(wp); float e = uCell*1.5;
         float hl = hAt(wp - vec2(e,0.0)), hr = hAt(wp + vec2(e,0.0)), hd = hAt(wp - vec2(0.0,e)), hu = hAt(wp + vec2(0.0,e));
         vec3 n = normalize(vec3(hl - hr, 2.0*e, hd - hu)); float slope = 1.0 - n.y; float yRel = h - v.floorY;
@@ -496,25 +583,29 @@ export class Terrain {
         float e2 = uCell*3.0;
         float curv = (hAt(wp - vec2(e2,0.0)) + hAt(wp + vec2(e2,0.0)) + hAt(wp - vec2(0.0,e2)) + hAt(wp + vec2(0.0,e2)))*0.25 - h;
         if (uCity.x > 0.0) forest = step(v.floorY + 14.0, h);
+        #ifdef TG_CLIFF
+        forest *= 1.0 - smoothstep(0.3, 0.55, texture2D(tCliff, gl_FragCoord.xy / vec2(textureSize(tCliff, 0))).r);
+        #endif
         gl_FragColor = vec4(clamp(v.x*0.5, 0.0, 1.0), forest, wet, clamp(0.5 + curv*0.05, 0.0, 1.0)); }`,
       { ...U, uOutCell: { value: cell * 2 }, uTree: { value: new THREE.Vector3(B.tree.thresh, B.tree.slopeMax, B.tree.line) } });
     this.maskW = nx / 2; this.maskH = nz / 2;
     this.masks = new Uint8Array(this.maskW * this.maskH * 4);
     gl.readRenderTargetPixels(mRT, 0, 0, this.maskW, this.maskH, this.masks);
 
-    // --- 6. [tg] ground mask for the layered photo ground (RGBA8, mips): metres to the road edge / 24, fine convexity,
+    // --- 6. [tg] ground mask for the layered photo ground (RGBA8, mips): metres to the road edge / 24, cliffness,
     //         river bank, patch noise
     let gRT = null;
     if (B.ground) {
       gRT = floatRT(nx, nz, { type: THREE.UnsignedByteType, linear: true, mips: true });
       gRT.texture.anisotropy = 4;
-      pass(gRT, NOISE + VALLEY + HSAMPLE + /* glsl */`
-        void main(){ vec2 wp = uOrigin + gl_FragCoord.xy * uCell; Valley v = valley(wp); float h = hAt(wp); float e = uCell * 1.5;
-          float curv = (hAt(wp - vec2(e,0.0)) + hAt(wp + vec2(e,0.0)) + hAt(wp - vec2(0.0,e)) + hAt(wp + vec2(0.0,e))) * 0.25 - h;
+      pass(gRT, NOISE + VALLEY + /* glsl */`uniform sampler2D tCliff; uniform float uCell;
+        void main(){ vec2 wp = uOrigin + gl_FragCoord.xy * uCell; Valley v = valley(wp);
+          float cliff = texture2D(tCliff, gl_FragCoord.xy / vec2(textureSize(tCliff, 0) * 2)).r;
           float road = v.P2.z > 0.1 ? clamp((v.d - v.P2.z) / 24.0, 0.0, 1.0) : 1.0;
           float river = v.rv > 0.5 ? 1.0 - smoothstep(v.rv * 0.9, v.rv * 1.5 + 7.0, v.dRiver) : 0.0;
           float pn = fbm(wp * 0.034 + 13.0, 4) * 0.62 + fbm(wp * 0.15 + 2.0, 3) * 0.38;
-          gl_FragColor = vec4(road, clamp(0.5 - curv * 0.35, 0.0, 1.0), river, clamp((pn - 0.5) * 1.9 + 0.5, 0.0, 1.0)); }`, U);
+          gl_FragColor = vec4(road, cliff, river, clamp((pn - 0.5) * 1.9 + 0.5, 0.0, 1.0)); }`, U);
+      cRT.dispose();
     }
 
     gl.setRenderTarget(prevRT); gl.toneMapping = prevTM; gl.autoClear = prevAuto; gl.setClearColor(prevClear, prevAlpha);
@@ -572,6 +663,7 @@ export class Terrain {
     const col = (c) => ({ value: new THREE.Color(c) });
     const U = this.uniforms = {
       tTH: { value: this.hRT.texture }, uMapV: { value: new THREE.Vector4(this.ox, this.oz, 1 / this.cell, 0) },
+      uClip: { value: new THREE.Vector2(this.clipN * this.cell, this.hMips || 0) },
       tTN: { value: this.nRT.texture }, tTM: { value: this.mRT.texture }, tNoise: { value: noiseTexture() },
       tRockA: { value: rock.map }, tRockN: { value: rock.normal }, tGrndA: { value: grnd.map }, tGrndN: { value: grnd.normal },
       tCovA: { value: cov.map }, tCovN: { value: cov.normal },
@@ -594,6 +686,7 @@ export class Terrain {
       Object.assign(U, {
         tLA: { value: arr.col }, tLN: { value: arr.nrm }, tGM: { value: this.gRT.texture },
         uLS: { value: pad6(G.tile, (t) => 1 / t) }, uLT: { value: pad6(G.tint, (t) => new THREE.Vector3(t[0], t[1], t[2])) }, uLM: { value: pad6(arr.mean, (m) => Math.max(m, 0.01)) },
+        uLC: { value: pad6(arr.meanCol, (m) => new THREE.Vector3(m[0], m[1], m[2])) },
         uGA: { value: new THREE.Vector4(G.rockLo, G.rockHi, G.scree ?? 1, G.alt ?? 1) },
         uGB: { value: new THREE.Vector4(G.shoulder ? G.shoulder[0] : 2, G.shoulder ? G.shoulder[1] : 1.5, G.coverAlt ?? 1e6, G.coverSoft ?? 30) },
         uGC: { value: new THREE.Vector4(G.coverSlope ?? 0.4, G.strata ?? 0, G.strataScale ?? 0.05, G.streak ?? 0) },
@@ -607,10 +700,14 @@ export class Terrain {
       Object.assign(sh.uniforms, U);
       sh.vertexShader = sh.vertexShader
         .replace('#include <common>', /* glsl */`#include <common>
-          uniform sampler2D tTH; uniform vec4 uMapV;
-          float terrH(vec2 w){ vec2 fp = (w - uMapV.xy) * uMapV.z - 0.5; vec2 fl = floor(fp); vec2 f = fp - fl; ivec2 i0 = ivec2(fl); ivec2 mx = textureSize(tTH, 0) - 1;
-            float a = texelFetch(tTH, clamp(i0, ivec2(0), mx), 0).r, b = texelFetch(tTH, clamp(i0+ivec2(1,0), ivec2(0), mx), 0).r;
-            float c = texelFetch(tTH, clamp(i0+ivec2(0,1), ivec2(0), mx), 0).r, d = texelFetch(tTH, clamp(i0+ivec2(1,1), ivec2(0), mx), 0).r;
+          uniform sampler2D tTH; uniform vec4 uMapV; uniform vec2 uClip;
+          float terrH(vec2 w){
+            // [tg] ring L of the clipmap reads mip L of the heights (uClip.y = 0: always the full-resolution level)
+            int lv = int(min(uClip.y, ceil(log2(max(max(abs(position.x), abs(position.z)) / uClip.x, 1.0)))));
+            ivec2 sz = textureSize(tTH, lv); vec2 fp = (w - uMapV.xy) * uMapV.z * vec2(sz) / vec2(textureSize(tTH, 0)) - 0.5;
+            vec2 fl = floor(fp); vec2 f = fp - fl; ivec2 i0 = ivec2(fl); ivec2 mx = sz - 1;
+            float a = texelFetch(tTH, clamp(i0, ivec2(0), mx), lv).r, b = texelFetch(tTH, clamp(i0+ivec2(1,0), ivec2(0), mx), lv).r;
+            float c = texelFetch(tTH, clamp(i0+ivec2(0,1), ivec2(0), mx), lv).r, d = texelFetch(tTH, clamp(i0+ivec2(1,1), ivec2(0), mx), lv).r;
             return mix(mix(a,b,f.x), mix(c,d,f.x), f.y); }`)
         .replace('#include <begin_vertex>', 'vec3 transformed = vec3(position.x, terrH(position.xz + modelMatrix[3].xz) - position.y, position.z);');
       sh.fragmentShader = sh.fragmentShader
@@ -626,6 +723,7 @@ export class Terrain {
     const geo = buildClipGeometry(this.cell, this.clipN, this.clipLevels);
     this.mesh = new THREE.Mesh(geo, mat);
     this.mesh.frustumCulled = false; this.mesh.receiveShadow = true; this.mesh.castShadow = false;
+    if (pbr) this.mesh.renderOrder = 1;                    // [tg] after the other opaque meshes: ground hidden behind road, cars and trees is never shaded
     this.mesh.matrixAutoUpdate = true;
     this.snap = this.cell * (1 << (this.clipLevels - 1));
   }
@@ -810,7 +908,8 @@ const TERRAIN_CITY_COLOR = /* glsl */`
 // TG_Q: 0 low (near copy only where close, no far normals), 1 medium, 2 high.
 const TERRAIN_PBR_PARS = /* glsl */`
   uniform sampler2D tTN, tTM, tGM, tNoise; uniform highp sampler2DArray tLA, tLN;
-  uniform vec4 uMap; uniform float uLS[6]; uniform vec3 uLT[6]; uniform float uLM[6];
+  uniform vec4 uMap; uniform float uLS[6]; uniform vec3 uLT[6]; uniform float uLM[6]; uniform vec3 uLC[6];
+  float tgFar;                                    // 0 near .. ~0.8 far: photos settle toward their mean colour so no repeat shows from the air
   uniform vec4 uGA, uGB, uGC, uGD; uniform vec3 uVarA, uVarB, uStrA, uStrB; uniform float uTime;
   const mat2 TGR = mat2(0.8, -0.6, 0.6, 0.8);
   float tgLum(vec3 c){ return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
@@ -832,6 +931,7 @@ const TERRAIN_PBR_PARS = /* glsl */`
       An.rgb *= mix(1.0, tgLum(Af.rgb) / uLM[li], 0.5);
       A = mix(Af, An, nearW); N = mix(Nf, Nn, nearW);
     } else { A = Af; N = Nf; }
+    A.rgb = mix(A.rgb, uLC[li], tgFar);
   }
   // one side (or top) projection of the rock layer: mid scale + a 4.8x larger copy that carries the big crags
   void tgSide(vec2 p, vec2 dpx, vec2 dpy, float nearW, out vec4 A, out vec4 N){
@@ -839,7 +939,7 @@ const TERRAIN_PBR_PARS = /* glsl */`
     vec3 uf = vec3(p * s2 + 0.19, 0.0);
     vec4 Af = textureGrad(tLA, uf, dpx * s2, dpy * s2);
     #if TG_Q >= 1
-    vec4 Nf = textureGrad(tLN, uf, dpx * s2, dpy * s2); Nf.xy = (Nf.xy - 0.5) * 1.5 + 0.5;
+    vec4 Nf = textureGrad(tLN, uf, dpx * s2, dpy * s2); Nf.xy = (Nf.xy - 0.5) * 1.25 + 0.5;
     #else
     vec4 Nf = vec4(0.5, 0.5, 1.0, 0.5);
     #endif
@@ -850,6 +950,7 @@ const TERRAIN_PBR_PARS = /* glsl */`
       Nn.xy += Nf.xy - 0.5; Nn.z *= mix(1.0, Nf.z, 0.7); Nn.w = Nn.w * 0.45 + Nf.w * 0.55;
       A = mix(Af, An, nearW); N = mix(Nf, Nn, nearW);
     } else { A = Af; N = Nf; }
+    A.rgb = mix(A.rgb, uLC[0], tgFar * 0.35);
   }
 `;
 
@@ -861,22 +962,26 @@ const TERRAIN_PBR_COLOR = /* glsl */`
   float camD = length(vAtW - cameraPosition);
   vec3 dPx = dFdx(vAtW), dPy = dFdy(vAtW);
   float nzA = texture2D(tNoise, vAtW.xz * 0.0031).r, nzB = texture2D(tNoise, vAtW.xz * 0.023).g, nzC = texture2D(tNoise, vAtW.xz * 0.17).r;
-  float slope = 1.0 - tNw.y;
-  float roadD = gm.r * 24.0, riverW = gm.b, patchN = gm.a;
+  // where layers go is decided on a wider footprint than the shading normal: borders follow the land, not the height grid
+  vec2 tnS = texture2D(tTN, tuv, 1.6).rg * 2.0 - 1.0;
+  float slope = 1.0 - sqrt(max(1.0 - dot(tnS, tnS), 0.0004));
+  tAO = 0.25 + 0.75 * tAO;                                        // light bounced between the walls: canyon floors are never black
+  float roadD = gm.r * 24.0, cliff = gm.g, riverW = gm.b, patchN = gm.a;
   #if TG_Q == 0
-  float nearG = 1.0 - smoothstep(14.0, 40.0, camD), nearR = 1.0 - smoothstep(60.0, 200.0, camD);
+  float nearG = 1.0 - smoothstep(14.0, 40.0, camD), nearR = 1.0 - smoothstep(30.0, 110.0, camD);
   #else
-  float nearG = 1.0 - smoothstep(22.0, 70.0, camD), nearR = 1.0 - smoothstep(110.0, 380.0, camD);
+  float nearG = 1.0 - smoothstep(22.0, 70.0, camD), nearR = 1.0 - smoothstep(45.0, 190.0, camD);
   #endif
   vec4 cA, cN; vec3 col, dN; vec2 nT; float rgh, aoD, hAcc, bl, bx;
-  #define TG_BLEND(w, h) (bx = (w) + ((h) - hAcc) * 2.2 * (w) * (1.0 - (w)), smoothstep(0.33, 0.67, bx))
-  #define TG_OVER(L, w) if ((w) > 0.004) { tgTop(L, vAtW.xz, dPx.xz, dPy.xz, nearG, cA, cN); bl = TG_BLEND(w, cN.w); col = mix(col, cA.rgb * uLT[int(L)], bl); rgh = mix(rgh, cA.a, bl); nT = mix(nT, cN.xy * 2.0 - 1.0, bl); aoD = mix(aoD, cN.z, bl); hAcc = mix(hAcc, cN.w, bl); }
+  tgFar = smoothstep(110.0, 420.0, camD) * 0.8;
+  #define TG_BLEND(WGT, HGT) (bx = (WGT) + ((HGT) - hAcc) * 2.2 * (WGT) * (1.0 - (WGT)), smoothstep(0.33, 0.67, bx))
+  #define TG_OVER(LYR, WGT) if ((WGT) > 0.004) { tgTop(LYR, vAtW.xz, dPx.xz, dPy.xz, nearG, cA, cN); bl = TG_BLEND(WGT, cN.w); col = mix(col, cA.rgb * uLT[int(LYR)], bl); rgh = mix(rgh, cA.a, bl); nT = mix(nT, cN.xy * 2.0 - 1.0, bl); aoD = mix(aoD, cN.z, bl); hAcc = mix(hAcc, cN.w, bl); }
 #if TG_KIND <= 2
   // ---- where each layer belongs
   float brk = (nzB - 0.5) * 0.14 + (nzC - 0.5) * 0.07;
-  float wRock = smoothstep(uGA.x, uGA.y, slope + brk);
+  float wRock = smoothstep(uGA.x, uGA.y, slope + brk * 1.3 + cliff * 0.16);                          // faces; ledges inside a cliff band lean to rock too
   float foot = (1.0 - tAO) * 0.32 + max(tm.a - 0.5, 0.0) * 0.6;            // hemmed in and concave: where rubble collects
-  float wScree = smoothstep(uGA.x * 0.4, uGA.x * 0.85, slope + brk + foot) * uGA.z;
+  float wScree = smoothstep(uGA.x * 0.68, uGA.x * 1.0, slope + brk + foot) * uGA.z;
   float flatW = 1.0 - smoothstep(0.2, 0.36, slope);
   float wShould = (1.0 - smoothstep(uGB.x, uGB.x + uGB.y, roadD + (nzC - 0.5) * 1.0 + (patchN - 0.5) * 1.6)) * flatW;
   float wAlt, wCover;
@@ -884,15 +989,15 @@ const TERRAIN_PBR_COLOR = /* glsl */`
   #if TG_KIND == 0
     wScree = max(wScree, riverW * smoothstep(0.3, 0.55, patchN * 0.6 + riverW * 0.5) * uGA.z);          // gravel bars along the river
     float worn = (1.0 - smoothstep(uGB.x + 0.5, uGB.x + 5.0, roadD)) * 0.45;                             // thin, trodden grass behind the shoulder
-    wAlt = clamp(smoothstep(0.56, 0.72, patchN + tm.g * 0.16 + slope * 0.7) + worn, 0.0, 1.0) * uGA.w;
-    wCover = smoothstep(0.3, 0.75, tm.g + (patchN - 0.5) * 0.5) * uGD.z;                                 // leaf litter under the trees
+    wAlt = clamp(smoothstep(0.64, 0.8, patchN + tm.g * 0.16 + slope * 0.7) + worn, 0.0, 1.0) * uGA.w;
+    wCover = smoothstep(0.45, 0.8, tm.g * 0.75 + (patchN - 0.5) * 0.7 + (nzC - 0.5) * 0.3) * uGD.z;       // leaf litter in drifts under the trees
   #elif TG_KIND == 1
     wAlt = smoothstep(0.6, 0.74, patchN) * uGA.w;
     float snowLine = smoothstep(uGB.z - uGB.w, uGB.z + uGB.w, vAtW.y + (macro - 0.5) * 60.0 + (nzA - 0.5) * 30.0);
     wCover = snowLine * (1.0 - smoothstep(uGC.x - 0.1, uGC.x + 0.08, slope + brk * 1.2 - max(tm.a - 0.5, 0.0) * 0.5));
   #else
     wAlt = smoothstep(0.6, 0.72, patchN) * (1.0 - smoothstep(0.03, 0.1, slope)) * uGA.w;                 // clay pans on the flats
-    wCover = smoothstep(0.5, 0.68, nzB * 0.55 + macro * 0.45 + max(tm.a - 0.5, 0.0) * 1.2) * (1.0 - smoothstep(0.1, 0.24, slope));   // drift sand
+    wCover = smoothstep(0.6, 0.76, nzB * 0.5 + nzA * 0.2 + macro * 0.3 + max(tm.a - 0.5, 0.0) * 1.2) * (1.0 - smoothstep(0.06, 0.16, slope));   // drift sand in the lee
   #endif
   // ---- flat-projected layers
   tgTop(2.0, vAtW.xz, dPx.xz, dPy.xz, nearG, cA, cN);
@@ -902,7 +1007,7 @@ const TERRAIN_PBR_COLOR = /* glsl */`
   dN = vec3(nT.x, 0.0, nT.y);
   // ---- rock
   if (wRock > 0.004) {
-    vec3 tw = abs(tNw); tw *= tw; tw *= tw; tw *= step(vec3(0.03), tw / (tw.x + tw.y + tw.z)); tw /= (tw.x + tw.y + tw.z);
+    vec3 tw = abs(tNw); tw *= tw; tw *= tw; tw *= tw; tw *= step(vec3(0.03), tw / (tw.x + tw.y + tw.z)); tw /= (tw.x + tw.y + tw.z);
     vec4 rA = vec4(0.0), rN = vec4(0.0); vec3 rD = vec3(0.0); vec2 n2;
     if (tw.x > 0.0) { tgSide(vAtW.zy, dPx.zy, dPy.zy, nearR, cA, cN); rA += cA * tw.x; rN += cN * tw.x; n2 = cN.xy * 2.0 - 1.0; rD += vec3(0.0, n2.y, n2.x) * tw.x; }
     if (tw.z > 0.0) { tgSide(vAtW.xy + 13.7, dPx.xy, dPy.xy, nearR, cA, cN); rA += cA * tw.z; rN += cN * tw.z; n2 = cN.xy * 2.0 - 1.0; rD += vec3(n2.x, n2.y, 0.0) * tw.z; }
@@ -914,9 +1019,9 @@ const TERRAIN_PBR_COLOR = /* glsl */`
     rc *= mix(vec3(1.0), mix(uStrB, uStrA, smoothstep(0.36, 0.64, band)) * (0.84 + 0.32 * band2), uGC.y);
     float stX = texture2D(tNoise, vec2(vAtW.z * 0.085, vAtW.y * 0.0055)).g, stZ = texture2D(tNoise, vec2(vAtW.x * 0.085, vAtW.y * 0.0055 + 0.5)).g;
     float st = (stX * tw.x + stZ * tw.z) / max(tw.x + tw.z, 1e-3);
-    rc *= mix(1.0, mix(0.6, 1.1, smoothstep(0.36, 0.62, st)), uGC.w * smoothstep(0.35, 0.6, slope));
-    rc *= mix(0.7, 1.0, rN.z) * (0.9 + 0.2 * nzB);                              // grime in the cracks, broad tone drift
-    bl = TG_BLEND(wRock, rN.w); col = mix(col, rc, bl); rgh = mix(rgh, rA.a, bl); dN = mix(dN, rD * 1.15, bl); aoD = mix(aoD, rN.z, bl); hAcc = mix(hAcc, rN.w, bl);
+    rc *= mix(1.0, mix(0.7, 1.08, smoothstep(0.36, 0.62, st)), uGC.w * smoothstep(0.35, 0.6, slope));
+    rc *= mix(0.8, 1.0, rN.z) * (0.9 + 0.2 * nzB) * (0.8 + 0.4 * macro);         // grime in the cracks, tone drifting across a face and across the range                              // grime in the cracks, broad tone drift
+    bl = TG_BLEND(wRock, rN.w); col = mix(col, rc, bl); rgh = mix(rgh, rA.a, bl); dN = mix(dN, rD, bl); aoD = mix(aoD, rN.z, bl); hAcc = mix(hAcc, rN.w, bl);
   }
   // ---- cover, then the road shoulder on top
   float covAmt = 0.0; vec2 nc;
@@ -959,6 +1064,8 @@ const TERRAIN_PBR_COLOR = /* glsl */`
   // ---- cast concrete apron: sound and cracked slabs in broad patches, grime, damp hollows that mirror the lamps
   vec3 uvp = vec3(vAtW.xz * uLS[0], 0.0);
   cA = texture(tLA, uvp); cN = texture(tLN, uvp);
+  if (slope > 0.45) { vec2 sp = abs(tNw.x) > abs(tNw.z) ? vAtW.zy : vAtW.xy, sx = abs(tNw.x) > abs(tNw.z) ? dPx.zy : dPx.xy, sy = abs(tNw.x) > abs(tNw.z) ? dPy.zy : dPy.xy;   // retaining faces
+    cA = textureGrad(tLA, vec3(sp * uLS[0], 0.0), sx * uLS[0], sy * uLS[0]); cN = textureGrad(tLN, vec3(sp * uLS[0], 0.0), sx * uLS[0], sy * uLS[0]); cN.xy = vec2(0.5); }
   col = cA.rgb * uLT[0]; rgh = cA.a; nT = cN.xy * 2.0 - 1.0; aoD = cN.z; hAcc = cN.w;
   float wCr = smoothstep(0.52, 0.66, patchN * 0.55 + nzB * 0.45);
   if (wCr > 0.004) {
@@ -967,32 +1074,35 @@ const TERRAIN_PBR_COLOR = /* glsl */`
   }
   col *= (0.84 + 0.32 * nzA) * (1.0 - 0.34 * smoothstep(0.55, 0.8, nzC * 0.55 + nzB * 0.45));
   float streakP = texture2D(tNoise, vec2(vAtW.x * 0.31, vAtW.z * 0.011)).g;                            // run-off toward the drains
-  col *= 1.0 - 0.18 * smoothstep(0.55, 0.75, streakP);
+  col *= 1.0 - 0.07 * smoothstep(0.55, 0.75, streakP);
   float pud = smoothstep(0.5, 0.64, patchN * 0.5 + macro * 0.25 + nzB * 0.25) * uGD.y;
   float pudIn = pud * (1.0 - smoothstep(0.35, 0.75, hAcc));
   col *= mix(1.0, 0.62, pud); rgh = mix(rgh, mix(0.34, 0.07, pudIn), pud); nT *= 1.0 - pudIn * 0.85;
   dN = vec3(nT.x, 0.0, nT.y);
 #else
-  // ---- station hull: 4 m sheets of ceramic-coated plates; 16 m sections each from their own batch, split by structural joints
+  // ---- station hull: sheets of ceramic-coated plates; 32 m sections each from their own batch, split by structural joints
   vec3 uvp = vec3(vAtW.xz * uLS[0], 0.0);
   cA = texture(tLA, uvp); cN = texture(tLN, uvp);
-  vec2 sec = vAtW.xz / 16.0; vec2 sid = floor(sec), sf = sec - sid;
+  if (slope > 0.45) { vec2 sp = abs(tNw.x) > abs(tNw.z) ? vAtW.zy : vAtW.xy, sx = abs(tNw.x) > abs(tNw.z) ? dPx.zy : dPx.xy, sy = abs(tNw.x) > abs(tNw.z) ? dPy.zy : dPy.xy;   // the faces of deck steps are plated walls
+    cA = textureGrad(tLA, vec3(sp * uLS[0], 0.0), sx * uLS[0], sy * uLS[0]); cN = textureGrad(tLN, vec3(sp * uLS[0], 0.0), sx * uLS[0], sy * uLS[0]); cN.xy = vec2(0.5); }
+  float farH = smoothstep(40.0, 160.0, camD);                                                           // far off the plates merge into sections
+  vec2 sec = vAtW.xz / 32.0; vec2 sid = floor(sec), sf = sec - sid;
   float sTone = tgHash(sid + 2.3), sKind = tgHash(sid + 9.1);
-  col = cA.rgb * uLT[0] * (0.9 + 0.2 * sTone) * (0.93 + 0.14 * nzA);
-  col = mix(col, col * vec3(0.8, 0.83, 0.9), step(0.82, sKind));                                        // the odd darker replacement section
-  rgh = cA.a; nT = cN.xy * 2.0 - 1.0; aoD = cN.z; tMetal = cN.w; hAcc = 0.5;
-  float jd = min(min(sf.x, 1.0 - sf.x), min(sf.y, 1.0 - sf.y)) * 16.0, jw = fwidth(jd) + 0.004;
-  float trench = 1.0 - smoothstep(0.04 - jw, 0.04 + jw, jd), lip = (1.0 - smoothstep(0.04, 0.11, jd)) * (1.0 - trench);
-  col = mix(col, vec3(0.012, 0.013, 0.016), trench); col = mix(col, vec3(0.34, 0.35, 0.37), lip * 0.8); tMetal = max(tMetal * (1.0 - trench), lip * 0.9); rgh = mix(rgh, 0.42, lip);
+  col = mix(cA.rgb, vec3(uLM[0]) * vec3(1.0, 1.02, 1.06), farH * 0.7) * uLT[0] * (0.88 + 0.24 * sTone) * (0.9 + 0.2 * nzA);
+  col = mix(col, col * vec3(0.78, 0.81, 0.88), step(0.8, sKind));                                       // the odd darker replacement section
+  rgh = cA.a; nT = cN.xy * 2.0 - 1.0; aoD = cN.z; tMetal = cN.w * 0.3; hAcc = 0.5;
+  float jd = min(min(sf.x, 1.0 - sf.x), min(sf.y, 1.0 - sf.y)) * 32.0, jw = fwidth(jd) + 0.004;
+  float trench = 1.0 - smoothstep(0.06 - jw, 0.06 + jw, jd), lip = (1.0 - smoothstep(0.06, 0.16, jd)) * (1.0 - trench);
+  col = mix(col, vec3(0.012, 0.013, 0.016), trench * (1.0 - farH * 0.5)); col = mix(col, vec3(0.34, 0.35, 0.37), lip * 0.8); tMetal = max(tMetal * (1.0 - trench), lip * 0.9); rgh = mix(rgh, 0.42, lip);
   aoD *= 1.0 - trench * 0.85;
   // dust, micrometeorite peppering and long scorch marks from thruster wash
   float scorch = texture2D(tNoise, vec2(vAtW.x * 0.013 + 0.2, vAtW.z * 0.21)).r;
-  col *= 1.0 - 0.22 * smoothstep(0.58, 0.8, scorch) - 0.12 * smoothstep(0.6, 0.85, nzC);
+  col *= 1.0 - 0.2 * smoothstep(0.58, 0.8, scorch) - 0.1 * smoothstep(0.6, 0.85, nzC);
   rgh = clamp(rgh + (nzC - 0.5) * 0.22 + (nzB - 0.5) * 0.12, 0.12, 1.0);
   dN = vec3(nT.x, 0.0, nT.y);
 #endif
   diffuseColor.rgb = min(col, vec3(0.93));
   vec3 tNf = normalize(tNw + dN * uGD.w);
   float tRough = clamp(rgh, 0.06, 1.0);
-  tAO *= mix(1.0, aoD, 0.85);
+  tAO *= mix(1.0, aoD, 0.7);
 `;

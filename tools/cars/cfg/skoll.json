@@ -121,5 +121,16 @@
    ],
    "maxSize": 0.32
   }
- ]
+ ],
+ "texFix": {
+  "T_Brake_D": {
+   "fillDarkOn": true,
+   "radius": 7,
+   "to": [
+    0,
+    0,
+    0
+   ]
+  }
+ }
 }

@@ -28,6 +28,15 @@ export class Level {
     this.scene.add(this.sky.mesh);
     this.sun = new THREE.DirectionalLight(0xffffff, 3);
     this.scene.add(this.sun); this.scene.add(this.sun.target);
+    // the extra shadow maps (updateExtraShadows) need three's render state: they are drawn at the tail of the frame's first
+    // render of this scene (normally a reflection probe face, so the main view already sees them)
+    this.scene.onAfterRender = () => {
+      const x = this._xs; if (!x || !x.due || this._xsHold) return; x.due = false;
+      // never let an optional shadow pass take the frame down (materials stream in at any time): on any failure it switches itself off
+      try { this.updateExtraShadows(x.focus, x.camera); }
+      catch (e) { this.farOn = this.lampOn = false; ATMOS.uniforms.uAtFar.value.x = 0; ATMOS.uniforms.uAtLamp.value.w = 0; if (!this._xsWarned) { this._xsWarned = true; console.warn('[level] extra shadow maps disabled', e); } }
+    };
+    renderer.setSun && renderer.setSun(this.sun);                          // photoreal: god rays march through this light's shadow map
     this.hemi = new THREE.HemisphereLight(0x8899cc, 0x332222, 1.0);
     this.scene.add(this.hemi);
     this.weather = new Weather(this.scene);
@@ -39,14 +48,24 @@ export class Level {
     if (this.terrain) { this.terrain.dispose(); this.terrain = null; }
     if (this.root) {
       this.scene.remove(this.root);
-      const mats = new Set();
+      const mats = new Set(), texs = new Set();
+      const grab = (v) => { if (v && v.isTexture && !v.isRenderTargetTexture) texs.add(v); };
       this.root.traverse((o) => {
         if (o.geometry) o.geometry.dispose();
         if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => mats.add(m));
       });
-      mats.forEach((m) => m.dispose());
+      // everything the map put on the GPU goes with it, textures included (canvas textures, backdrop strips, impostor atlases,
+      // photo sets). Cached asset textures are only released on the GPU side: three uploads them again on next use.
+      mats.forEach((m) => {
+        for (const k in m) grab(m[k]);
+        if (m.uniforms) for (const k in m.uniforms) { const u = m.uniforms[k]; if (u && u.value) { if (Array.isArray(u.value)) u.value.forEach(grab); else grab(u.value); } }
+        m.dispose();
+      });
+      texs.forEach((t) => t.dispose());
       this.root = null;
     }
+    this.setupExtraShadows(null, 0);                              // the wide sun map and the floodlight map
+    this.lamps = []; this.lampHeads = [];
     this.updaters = [];
   }
 
@@ -182,7 +201,7 @@ export class Level {
         this.farC = this.farC || new THREE.Vector3(); this.farC.copy(c);
         c.applyMatrix4(rot);
         L.target.position.copy(c); L.position.copy(c).addScaledVector(dir, 700); L.updateMatrixWorld(); L.target.updateMatrixWorld();
-        S.needsUpdate = true;
+        S.needsUpdate = true; gl.shadowMap.needsUpdate = true;      // (reflection passes switch the global auto update off)
         gl.shadowMap.render([L], this.scene, camera);
         S.needsUpdate = false;
         A.tAtFar.value = S.map ? S.map.depthTexture : null; A.uAtFarMat.value.copy(S.matrix); A.uAtFar.value.x = S.map ? 1 : 0;
@@ -203,7 +222,7 @@ export class Level {
         L.position.copy(a.position); L.target.position.copy(focus); L.target.position.y += 0.5;
         L.angle = Math.atan(8 / Math.max(da, 9)); L.distance = da + 30; S.camera.near = Math.max(0.5, da - 30);
         S.camera.updateProjectionMatrix(); L.updateMatrixWorld(); L.target.updateMatrixWorld();
-        gl.shadowMap.render([L], this.scene, camera);
+        gl.shadowMap.needsUpdate = true; gl.shadowMap.render([L], this.scene, camera);
         A.tAtLamp.value = S.map ? S.map.depthTexture : null; A.uAtLampMat.value.copy(S.matrix);
         A.uAtLamp.value.set(a.position.x, a.position.y, a.position.z, S.map ? k * (this.env.lampShadow ?? 1) : 0);
       } else A.uAtLamp.value.w = 0;
@@ -227,7 +246,7 @@ export class Level {
     this.weather.update(dt, camera);
     if (this.terrain) this.terrain.update(camera, t);
     this.updateShadowCamera(focus || camera.position);
-    if (this.farOn || this.lampOn) this.updateExtraShadows(focus || camera.position, camera);
+    if (this.farOn || this.lampOn) { const x = this._xs || (this._xs = { focus: new THREE.Vector3(), camera: null, due: false }); x.focus.copy(focus || camera.position); x.camera = camera; x.due = true; }
     for (const fn of this.updaters) fn(dt, t, camera);
   }
 

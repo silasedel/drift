@@ -1,0 +1,23 @@
+{
+ "src": "/Users/silasedel/Downloads/Apps_Games/GTA 6/Southline/Models/Cars/Supercars/Super Car 6 - Classic Wedge Mid-Engine Sports Coupe/Super Car 6.blend",
+ "L": 4.49,
+ "fwd": "-y",
+ "roles": [
+  [
+   "Coloured",
+   "coloured"
+  ]
+ ],
+ "glow": {
+  "lamp": null,
+  "interior": null
+ },
+ "id": "lama",
+ "decimate": [
+  [
+   ".",
+   1.0
+  ]
+ ],
+ "decimateSharp": 34
+}
