@@ -112,13 +112,21 @@ export function buildSpec(car) {
   // rears get less so a low-gear power-over still breaks them loose at 40 km/h (+18% stopped it on six cars). The LSD cars
   // (diffTBR) keep 8% of the axle's drive when the inside rear goes light (diffMinShare): with the extra grip the inside
   // wheel unloaded at ~2 g and the diff cut the drive, so a held corner bogged from 60 to 40 km/h. dev/tightturn.mjs.
-  S.midGrip = S.midGrip ?? 0.18; S.midGripR = S.midGripR ?? 0.1; S.midGripSlide = S.midGripSlide ?? 1; S.diffMinShare = S.diffMinShare ?? 0.08;
-  S.midGripHi = S.midGripHi ?? 0.6;   // [steer] 60% of that boost stays above 100 km/h ("can't steer the Jesko on the circuit"): skoll 120 km/h 48.7 -> 43.7 m
-  // [drift] keys in a slide: a held countersteer key holds the slide (wheels just inside the front axle's path, cntHold) and
-  // only winds on to the full catch past ~46 deg of rear-axle slip or while the tail is still swinging out; opposite lock reaches 52 deg
-  // (cntLock, a drift car's angle kit; turning lock stays at the car's own). Measured with dev/feel.mjs.
-  S.cntHold = S.cntHold ?? -1; S.cntLock = S.cntLock ?? 0.9; S.cntCatchA = S.cntCatchA ?? 0.8;
+  S.midGrip = S.midGrip ?? 0.25; S.midGripR = S.midGripR ?? 0.2; S.midGripSlide = S.midGripSlide ?? 1; S.diffMinShare = S.diffMinShare ?? 0.08;
+  S.midGripHi = S.midGripHi ?? 0.8;   // [steer] 60% of that boost stays above 100 km/h ("can't steer the Jesko on the circuit"): skoll 120 km/h 48.7 -> 43.7 m
+  // [cnt] countersteer in a slide sets the front wheels against the front axle's real path (vehicle.js [cnt]: more input =
+  // less angle; the full catch past ~46 deg of rear slip, or while the tail is still swinging out, or with the input at the
+  // end of its travel); opposite lock reaches 52 deg (cntLock, a drift car's angle kit; turning lock stays at the car's own).
+  // Measured with dev/countersteer.mjs, dev/drifthold.mjs, dev/feel.mjs.
+  S.cntLock = S.cntLock ?? 0.9; S.cntCatchA = S.cntCatchA ?? 0.8;
   S.slideR = (S.rearSlide ?? 0.78) * (S.slideR ? S.slideR / S.tireSlide : 1);   // (a car with its own rear slide keeps its character relative to the rest)
+  // [hold] holding a drift: the slide angle's rate of change is damped past ~20 deg of rear slip (slideDamp, see vehicle.js;
+  // not during the entry), and countersteer sets the front wheels against the front axle's real path (vehicle.js [cnt]).
+  // dev/drifthold.mjs (30 deg / 70 km/h, asks 30-45-20-35 deg): held 5 s+ on 5/5 cars, analog and keys, OFF and MEDIUM
+  // (was 0/5 and 1/5); dev/countersteer.mjs: more countersteer = less angle over the whole input range.
+  // (muLongSlide, the rears' drive grip in a slide, stays available but is off: with the countersteer fixed it was not needed
+  // and it cost the catch on the gas.)
+  S.slideDamp = S.slideDamp ?? 16; S.slideDampA = S.slideDampA ?? 0.35;
   S.kickGain = S.kickGain ?? 14; S.kickGripK = S.kickGripK ?? 0.25;   // [drift] with the cars on stock power a clutch kick no longer broke the rears loose (0 of 28 entries): a stronger dump, and the rears' drive grip drops to 25% for the moment of the kick (no change to power-over or traction otherwise)                                     // clutch kick: the dumped revs must still break the stickier rears loose
   // [hs] brakes: about 1 g at full pedal, as a road car on good tires (40 m from 100 km/h). They used to be sized with the
   // tire grip (up to 1.8 g, 22-27 m) and stopped the car dead.

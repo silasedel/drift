@@ -30,7 +30,7 @@ export function hold(id, driver = 'pad', as = AS, kmh = 70, b0 = 30) {
     let delta = -caster + sb * v.S.slipPeakA * (+process.env.LEAD || 1.0) - sb * (+process.env.KP || 1.2) * (ab - w) - (+process.env.KD || 0.1) * v.betaDot;     // + = left
     // throttle: integral + proportional on the angle (more gas = more angle), modest
     // a foot, not a servo: the pedal moves at most ~2 per second toward where the driver wants it
-    thrI = clamp(thrI + (w - ab) * 1.0 * H, 0.3, 1);
+    thrI = clamp(thrI + (w - ab) * 1.0 * H, +(process.env.TMIN || 0.3), 1);
     const thrW = clamp(thrI + (w - ab) * (+process.env.KT || 0.8) - sb * v.betaDot * 0.08, 0, 1); thrS = thrS + clamp(thrW - thrS, -2 * H, 2 * H);
     let thr = thrS;
     let o;

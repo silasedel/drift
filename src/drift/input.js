@@ -6,7 +6,7 @@ export const isTouchDevice = () => ('ontouchstart' in window) || navigator.maxTo
 
 // ---- input shaping (pure functions: dev/driftrig.mjs drives the physics through the same code)
 // keyboard steering ramp: cur → toward key (-1 | 0 | 1)
-// [steer] progressive: a tap is a small input (about a third), a held key keeps building to full lock in ~0.35 s.
+// [steer] progressive: a tap is a small input (about a third), a held key keeps building to full lock in ~0.26 s (faster spun the marginal street cars in a 120 km/h slalom).
 // Letting go centres at once; the other key crosses back through zero quickly, then builds the same way.
 export function keyRamp(cur, key, dt) {
   if (key === 0) return cur + clamp(-cur, -16 * dt, 16 * dt);
@@ -14,7 +14,7 @@ export function keyRamp(cur, key, dt) {
   const a = Math.abs(cur), rate = a < (KEY_TAP ?? 0.3) ? 9 : (KEY_BUILD ?? 2.2);
   return cur + clamp(key - cur, -rate * dt, rate * dt);
 }
-export let KEY_TAP = 0.3, KEY_BUILD = 2.2;
+export let KEY_TAP = 0.3, KEY_BUILD = 3.0;
 export function setKeyRamp(tap, build) { KEY_TAP = tap; KEY_BUILD = build; }
 // gamepad stick: small dead zone, then a curve that keeps the center fine and still reaches full lock
 export function padCurve(ax) { const a = Math.abs(ax); if (a < 0.08) return 0; const x = (a - 0.08) / 0.92; return Math.sign(ax) * (0.7 * x + 0.3 * x * x * x); }

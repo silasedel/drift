@@ -179,6 +179,27 @@ export class Vehicle {
       const spin = clamp((bPred - (S.spinAt ?? 0.75)) / 0.3, 0, 1) * Math.min(1, a * (S.assistGain ?? 1.5)) * clamp((speed - 7) / 5, 0, 1);
       if (spin > 0) { target = lerp(target, -caster - sb * 0.25, spin); cut = 1 - (S.spinCut ?? 0.85) * spin; }
     }
+    // [cnt] COUNTERSTEER in a slide (any input device, any assist): the input sets the front wheels relative to the front
+    // axle's real path, the way a driver points them down the slide. A light countersteer keeps them a little inside the path
+    // by 1.5x the tires' peak slip (the fronts pull the nose round hard: more angle), a full input 0.5x (they still pull, a
+    // little: the slide is held at a smaller angle); in between it is linear, so more countersteer = less angle,
+    // progressively, over the whole travel of the input (cntIn / cntSpan). Exiting is a lift (or the throttle down); the
+    // full catch (wheels outside the path: the hardest pull back there is) comes when the slide is getting away. (Before,
+    // the input was a plain wheel angle: on a stick the whole range from "holds" to "snaps straight" sat between 40% and 60%,
+    // and a held key was turned into a hold that kept the fronts pulling the nose in, so the countersteer did not countersteer.)
+    // A held key builds to cntKeyMax of that range; key or stick at the end of its travel goes to the full catch when the
+    // slide is getting away (past cntCatchA of rear slip, or the tail still swinging out fast).
+    let cntSet = false;
+    if (sIn * betaR > 0 && Math.abs(betaR) > 0.14 && sAbs > 0.03 && speed > 4) {
+      const sb2 = Math.sign(betaR), ab2 = Math.abs(betaR), pkF = S.slipPeakA * (inp.digital ? (S.keyPeak ?? 1.1) : (S.padPeak ?? 1.2));
+      const travA = Math.atan2(vl - this.r * this.lf, Math.max(Math.abs(u), 1));                // + = front axle moving right
+      const sMax = inp.digital ? (S.cntKeyMax ?? 0.75) : 1, sEff = Math.min(sAbs, 1) * sMax;
+      const catchK = Math.max(clamp((ab2 - (S.cntCatchA ?? 0.95)) / 0.3, 0, 1), clamp((sb2 * this.betaDot - (S.cntCatchRate ?? 0.6)) / 1.0, 0, 1)) * (inp.digital ? 1 : clamp((sAbs - 0.8) / 0.2, 0, 1));   // (a stick or tilt pushed to the end catches too)
+      const inside = pkF * lerp((S.cntIn ?? 1.5) - (S.cntSpan ?? 1) * sEff, -1, catchK);                                     // wheels inside (+) / outside (-) the path
+      const cntT = -travA + sb2 * inside, slideW = clamp((ab2 - (S.cntFrom ?? 0.26)) / 0.12, 0, 1);   // (only in an established slide: a fishtail of a few degrees gets the plain wheel and the grip limit's catch)
+      target = lerp(target, clamp(cntT, -Math.max(S.steerLock, S.cntLock ?? S.steerLock), Math.max(S.steerLock, S.cntLock ?? S.steerLock)), slideW);
+      cntSet = slideW > 0.5;
+    }
     if (u < -1) target += Math.atan2(vFrontR, Math.abs(u) + 1.5) * a * 0.9;               // rolling backwards: steer the other way
     this.powerCut += (cut - this.powerCut) * Math.min(1, dt * (cut < this.powerCut ? 30 : 6));
     // grip limiter (every input, every assist level): the road wheels go no further than the angle that puts the front
@@ -191,7 +212,7 @@ export class Vehicle {
     // 100 km/h: they scrubbed, the drag asked for full throttle and the rears let go. And (dev/swing.mjs) the old rule
     // "opposite lock is never limited" also fired on every quick left-right: the second key read as countersteer and
     // got up to 41 deg at 120 km/h, a yaw kick that swung the tail past the turn (the fishtail in a slalom).
-    if (u > 3) {
+    if (u > 3 && !cntSet) {
       // toward the turn the axle's path is taken from the yaw the tires are actually carrying, |ay|/u: if the car is
       // rotating faster than its grip turns it (a swing, the start of a spin) the extra rotation must not wind on more lock
       const against = target * this.r < 0;
@@ -203,12 +224,7 @@ export class Vehicle {
       // peak" it was the hardest catch there is, and held through a drift it killed the slide in a moment and swung the car
       // back; let go, the wheels point straight and the car loops). Only when the slide is getting away - past cntCatchA (rear axle),
       // or the tail still swinging out fast - does the key wind on to the full catch.
-      let pkCnt = pkC;
-      if (cntKey) {
-        const ab2 = Math.abs(betaR), slideW = clamp((ab2 - 0.17) / 0.17, 0, 1), sb2 = Math.sign(betaR);
-        const catchK = Math.max(clamp((ab2 - (S.cntCatchA ?? 0.95)) / 0.3, 0, 1), clamp((sb2 * this.betaDot - (S.cntCatchRate ?? 0.6)) / 1.0, 0, 1));
-        pkCnt = pkC * lerp(1, lerp(lerp(S.cntHold ?? 1, 1, Math.min(1, a * 2)), 1, catchK), slideW);   // (with the steering assist on, the assist holds the slide and a countersteer key is a catch: a first-evening driver holding the key with the gas down looped otherwise)
-      }
+      const pkCnt = pkC;
       if (target > 0) target = Math.min(target, lerp(S.steerLock, Math.max((target * this.beta < 0 ? pkCnt : pkC) - trav, 0.02), fw));   // (the lerp's first term only matters below walking pace)
       else if (target < 0) target = Math.max(target, -lerp(S.steerLock, Math.max((target * this.beta < 0 ? pkCnt : pkC) + trav, 0.02), fw));
     }
@@ -360,7 +376,7 @@ export class Vehicle {
     // [drift] the rear tires' drive-direction grip (muLongR): the tire grip is scaled up ~1.7x over a real car's for steering,
     // and with the cars on their real (stock) power the engine could no longer spin the rears: no clutch kick, no power-over
     // and on a clutch kick (the flywheel's energy dumped into the axle) the rears let go for a moment (kickGripK)
-    const muXR = (S.muLongR ?? muX) * (this.userKick ? 1 - (1 - (S.kickGripK ?? 1)) * clamp(this.kick * 5, 0, 1) : 1);
+    const muXR = lerp(S.muLongR ?? muX, S.muLongSlide ?? S.muLongR ?? muX, sideK) * (this.userKick ? 1 - (1 - (S.kickGripK ?? 1)) * clamp(this.kick * 5, 0, 1) : 1);
     // front pair, and the rear pair's kinematics
     for (let i = 0; i < 4; i++) {
       const pf = this.wp[i][0], pr = this.wp[i][1], front = i < 2;
@@ -449,6 +465,10 @@ export class Vehicle {
     this.vx += ax * dt; this.vz += az * dt;
     this.r += tau / this.Iz * dt;
     this.r *= 1 - Math.min(0.5, dt * 0.25);                          // a little aerodynamic/scrub yaw damping
+    // [hold] in a slide, the angle's rate of change is damped (slideDamp): tire relaxation and the fronts' aligning torque
+    // that a planar model leaves out. A drift's angle then answers the throttle and the wheel progressively instead of
+    // snapping straight or swinging round the moment the inputs change.
+    if (S.slideDamp) this.r -= this.betaDot * S.slideDamp * clamp((aRear - (S.slideDampA ?? 0.14)) / 0.17, 0, 1) * dt;
     this.x += this.vx * dt; this.z += this.vz * dt; this.h += this.r * dt;
     // creep to a halt
     if (speed < 0.35 && this.throttle < 0.05 && Math.abs(driveT) < 30) { const f = 1 - Math.min(1, dt * 6); this.vx *= f; this.vz *= f; this.r *= f; }
