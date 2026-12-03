@@ -26,13 +26,34 @@ if CFG.get('findMissing'):
     except Exception as e: print('find missing failed', e)
 TEXDIR = CFG.get('texdir') or os.path.join(os.path.dirname(SRC), 'textures')
 if not os.path.isdir(TEXDIR): TEXDIR = os.path.dirname(SRC)
+# texStem: relink images whose file is missing to a file in texdir with the same stem (Sketchfab re-exports rename
+# .png -> .jpg; Blender's own search wants the exact name). "Tire_color.png.001" -> Tire_color.*
+if CFG.get('texStem'):
+    _stems = {}
+    for f_ in sorted(os.listdir(TEXDIR)):
+        _stems.setdefault(os.path.splitext(f_)[0].lower(), os.path.join(TEXDIR, f_))
+    for im_ in bpy.data.images:
+        if im_.packed_file or im_.source != 'FILE': continue
+        p_ = bpy.path.abspath(im_.filepath)
+        if p_ and os.path.exists(p_): continue
+        st_ = re.sub(r'\.\d{3}$', '', os.path.basename(p_ or im_.name))
+        st_ = os.path.splitext(st_)[0].lower() if re.search(r'\.(png|jpe?g|tga|bmp|tiff?|webp)$', st_, re.I) else st_.lower()
+        hit = _stems.get(st_)
+        if hit: im_.filepath = hit; im_.reload(); print('[prep] relinked', im_.name, '->', os.path.basename(hit))
+        else: print('[prep] texture still missing', im_.name, p_)
 
 # ---------------------------------------------------------------- collect objects, bake world transform into mesh data
 DROP = rx(CFG.get('drop')); KEEP = rx(CFG.get('keep'))
 AUTO_DROP = re.compile(r'shadow|^plane$|ground|floor_plane|collision|_col$|lod[b-z1-9]\b|_lod[1-9]', re.I)
 if CFG.get('noAutoDrop'): AUTO_DROP = re.compile(r'$^')
+# zeroRotZ: objects posed with the front wheels steered (rotation about Z on the object) are put straight first
+if CFG.get('zeroRotZ'):
+    for o in sc.objects:
+        if re.search(CFG['zeroRotZ'], o.name, re.I) and abs(o.rotation_euler.z) > 1e-4:
+            print('[prep] unsteered', o.name, round(math.degrees(o.rotation_euler.z), 1), 'deg'); o.rotation_euler.z = 0.0
+    bpy.context.view_layer.update()
 dg = bpy.context.evaluated_depsgraph_get()
-src_objs = [o for o in sc.objects if o.type == 'MESH' and o.visible_get() and not o.hide_render]
+src_objs =[o for o in sc.objects if o.type == 'MESH' and o.visible_get() and not o.hide_render]
 items = []   # dict(obj, tag)
 def tagof(o):
     par = o.parent.name if o.parent else ''
@@ -90,6 +111,62 @@ if CFG.get('splitQuad'):
                 bmesh.ops.delete(bm, geom=[f for f in bm.faces if not keep_[f.index]], context='FACES'); bm.to_mesh(m2); bm.free(); m2.update()
                 c2 = me_co(m2); i2 = dict(it); i2['me'] = m2; i2['min'] = c2.min(0); i2['max'] = c2.max(0); i2['name'] = it['name'] + '_q%d%d' % (sx, sy); extra_.append(i2)
         items.remove(it)
+    items += extra_
+def islands(me, sel=None):
+    """union-find over polygons (vertices welded by position); returns per-polygon island id (-1 for unselected)"""
+    co = me_co(me); key = np.round(co * 2000).astype(np.int64)
+    _, inv = np.unique(key, axis=0, return_inverse=True); inv = inv.reshape(-1)
+    parent = np.arange(inv.max() + 1)
+    def find(a):
+        while parent[a] != a:
+            parent[a] = parent[parent[a]]; a = parent[a]
+        return a
+    pv = []
+    for p in me.polygons:
+        if sel is not None and not sel[p.index]: pv.append(None); continue
+        vs = [int(inv[v]) for v in p.vertices]; pv.append(vs[0])
+        r0 = find(vs[0])
+        for v in vs[1:]:
+            r1 = find(v)
+            if r1 != r0: parent[r1] = r0
+    return np.array([find(v) if v is not None else -1 for v in pv]), co
+
+# islandWheels: the wheels are welded into one body mesh (single-object OBJ exports). Loose islands that form a round
+# part (tyre) in a corner near the ground, plus every island inside that tyre's cylinder (rim, nuts, disc), become
+# one wheel item per corner; the rest stays body.
+if CFG.get('islandWheels'):
+    import bmesh
+    W_ = float(allmax[0] - allmin[0]); H0 = float(allmax[2] - allmin[2])
+    extra_ = []
+    for it in list(items):
+        if not re.search(CFG['islandWheels'], it['tag'], re.I): continue
+        me0 = it['me']; isl, co = islands(me0)
+        pvs = [list(p.vertices) for p in me0.polygons]
+        ids = np.unique(isl); box = {}
+        for iid in ids:
+            f = np.where(isl == iid)[0]; vs = np.unique(np.concatenate([pvs[i] for i in f])); pts = co[vs]
+            box[iid] = (pts.min(0), pts.max(0), f)
+        tyres = []
+        for iid, (mn, mx, f) in box.items():
+            ry = 0.5 * (mx[1] - mn[1]); rz = 0.5 * (mx[2] - mn[2]); xc = 0.5 * (mn[0] + mx[0])
+            if 0.22 < rz < 0.42 and abs(ry - rz) < 0.12 * rz and mn[2] - allmin[2] < 0.06 and abs(xc - cx) > 0.25 * W_ and (mx[0] - mn[0]) < 0.45:
+                tyres.append((iid, mn, mx))
+        log('islandWheels: tyre islands', len(tyres))
+        sel = {}
+        for iid, mn, mx in tyres:
+            c_ = 0.5 * (mn + mx); r_ = 0.5 * (mx[2] - mn[2]); q = ('F' if c_[1] > cy else 'R') + ('L' if c_[0] < cx else 'R')
+            for jid, (mn2, mx2, f2) in box.items():
+                c2 = 0.5 * (mn2 + mx2)
+                if np.hypot(c2[1] - c_[1], c2[2] - c_[2]) < 0.6 * r_ and mn2[0] > mn[0] - 0.08 and mx2[0] < mx[0] + 0.08 and max(mx2[1] - mn2[1], mx2[2] - mn2[2]) <= 2 * r_ + 0.01:
+                    sel.setdefault(q, set()).add(jid)
+        taken = set().union(*sel.values()) if sel else set()
+        for q, jids in sel.items():
+            keep_ = np.isin(isl, list(jids)); m2 = me0.copy(); bm = bmesh.new(); bm.from_mesh(m2); bm.faces.ensure_lookup_table()
+            bmesh.ops.delete(bm, geom=[f for f in bm.faces if not keep_[f.index]], context='FACES'); bm.to_mesh(m2); bm.free(); m2.update()
+            c2 = me_co(m2); i2 = dict(it); i2['me'] = m2; i2['min'] = c2.min(0); i2['max'] = c2.max(0); i2['name'] = 'wheel_island_' + q; i2['tag'] = it['tag'] + '/wheel_' + q; i2['islandWheel'] = True; extra_.append(i2)
+        if taken:
+            kill_ = np.isin(isl, list(taken)); bm = bmesh.new(); bm.from_mesh(me0); bm.faces.ensure_lookup_table()
+            bmesh.ops.delete(bm, geom=[f for f in bm.faces if kill_[f.index]], context='FACES'); bm.to_mesh(me0); bm.free(); me0.update()
     items += extra_
 for it in items:
     t = it['tag'] + '|' + '|'.join(m.name if m else '' for m in it['mats'])
@@ -160,25 +237,6 @@ for it in items:
     it['me'].transform(T); it['min'] = it['min'] + off; it['max'] = it['max'] + off
 allmin += off; allmax += off
 for w in wc: wc[w] = wc[w] + off
-
-def islands(me, sel=None):
-    """union-find over polygons (vertices welded by position); returns per-polygon island id (-1 for unselected)"""
-    co = me_co(me); key = np.round(co * 2000).astype(np.int64)
-    _, inv = np.unique(key, axis=0, return_inverse=True); inv = inv.reshape(-1)
-    parent = np.arange(inv.max() + 1)
-    def find(a):
-        while parent[a] != a:
-            parent[a] = parent[parent[a]]; a = parent[a]
-        return a
-    pv = []
-    for p in me.polygons:
-        if sel is not None and not sel[p.index]: pv.append(None); continue
-        vs = [int(inv[v]) for v in p.vertices]; pv.append(vs[0])
-        r0 = find(vs[0])
-        for v in vs[1:]:
-            r1 = find(v)
-            if r1 != r0: parent[r1] = r0
-    return np.array([find(v) if v is not None else -1 for v in pv]), co
 
 # ---------------------------------------------------------------- brake discs out of the static hub group (they spin with the wheel)
 def _islands_np(me):
@@ -492,6 +550,20 @@ pa = np.empty(npoly, dtype=np.float32); me.polygons.foreach_get('area', pa)
 mi = np.empty(npoly, dtype=np.int32); me.polygons.foreach_get('material_index', mi)
 names = [m.name for m in me.materials]
 role_idx = lambda pred: [i for i, n in enumerate(names) if pred(n.split(':', 1)[0])]
+# uvRole: [[material regex, role, [u0, v0, u1, v1]], ...] faces of an atlas material whose UV centre falls in the rect get
+# that role (same textures). Rules apply in order, so a lamp rect can come before a catch-all paint rect.
+if CFG.get('uvRole') and len(me.uv_layers):
+    luv = np.empty(len(me.loops) * 2, dtype=np.float32); me.uv_layers[0].data.foreach_get('uv', luv); luv = luv.reshape(-1, 2)
+    ls_ = np.empty(npoly, dtype=np.int32); me.polygons.foreach_get('loop_start', ls_); lt_ = np.empty(npoly, dtype=np.int32); me.polygons.foreach_get('loop_total', lt_)
+    puv = np.add.reduceat(luv, ls_) / lt_[:, None]
+    for rx_, role_, rect in CFG['uvRole']:
+        slots = [i for i, n in enumerate([m.name for m in me.materials]) if re.search(rx_, n, re.I) and not n.startswith(role_ + ':')]
+        inr = (puv[:, 0] >= rect[0]) & (puv[:, 1] >= rect[1]) & (puv[:, 0] <= rect[2]) & (puv[:, 1] <= rect[3])
+        for i in slots:
+            sel = inr & (mi == i)
+            if sel.any(): mi[sel] = slot_for(me, derive_mat(me, i, role_)); log('uvRole', me.materials[i].name, '->', role_, int(sel.sum()))
+    me.polygons.foreach_set('material_index', mi); me.update()
+    names = [m.name for m in me.materials]
 # lamps: front -> lamp_head, rear -> lamp_tail
 lamp_slots = role_idx(lambda r_: r_ == 'lamp')
 for i in lamp_slots:

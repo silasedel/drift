@@ -1,0 +1,98 @@
+{
+ "src": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/toyota-ae86-sprinter-trueno-zenki/source/AE86.fbx",
+ "texdir": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/toyota-ae86-sprinter-trueno-zenki/textures",
+ "findMissing": true,
+ "texStem": true,
+ "L": 4.205,
+ "fwd": "-y",
+ "roleOn": "mat",
+ "noDefaultRoles": true,
+ "wheelObj": "_Wheel",
+ "hubObj": "_Caliper",
+ "notWheel": null,
+ "glow": {
+  "lamp": null,
+  "interior": null
+ },
+ "roles": [
+  [
+   "Trueno$|Shadow|LicensePlate",
+   "drop"
+  ],
+  [
+   "Primary",
+   "paint"
+  ],
+  [
+   "Secondary",
+   "coloured"
+  ],
+  [
+   "Trim1|TailightFrame",
+   "plastic"
+  ],
+  [
+   "LampCovers",
+   "lamp"
+  ],
+  [
+   "Reflector",
+   "chrome"
+  ],
+  [
+   "Windows",
+   "glass"
+  ],
+  [
+   "Mirror",
+   "mirror"
+  ],
+  [
+   "Seatbelt|Interior|SteeringWheel",
+   "interior"
+  ],
+  [
+   "TireMaterial",
+   "tire"
+  ],
+  [
+   "RimMaterial",
+   "rim"
+  ],
+  [
+   "Brake Disc",
+   "disc"
+  ],
+  [
+   "BrakeCaliper",
+   "caliper"
+  ],
+  [
+   "Trim2",
+   "chrome"
+  ]
+ ],
+ "decimate": [
+  [
+   "^/?/?Interior",
+   0.2
+  ],
+  [
+   "CarBody",
+   0.75
+  ],
+  [
+   "_Wheel",
+   0.25
+  ],
+  [
+   "SteeringWheel",
+   0.3
+  ],
+  [
+   "_Caliper",
+   0.4
+  ]
+ ],
+ "id": "ae86"
+}

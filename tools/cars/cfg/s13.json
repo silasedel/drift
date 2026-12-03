@@ -1,0 +1,99 @@
+{
+ "src": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/nissan-180sx-free/source/unz/NISSAN.FBX",
+ "texdir": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/nissan-180sx-free/source/unz",
+ "findMissing": true,
+ "texStem": true,
+ "L": 4.54,
+ "fwd": "+y",
+ "roleOn": "mat",
+ "noDefaultRoles": true,
+ "wheelObj": "wheels",
+ "hubObj": "calip_none",
+ "notWheel": null,
+ "splitQuad": "wheels",
+ "glow": {
+  "lamp": null,
+  "interior": null
+ },
+ "roles": [
+  [
+   "symbols|ssrgartmaierlogo|pioneer|apexi__",
+   "drop"
+  ],
+  [
+   "remap180",
+   "paint"
+  ],
+  [
+   "XHROME|CHROMEE|exhaust",
+   "chrome"
+  ],
+  [
+   "apexiglass",
+   "interior"
+  ],
+  [
+   "GLASS",
+   "glass"
+  ],
+  [
+   "under",
+   "under"
+  ],
+  [
+   "lights|tail__|headlight",
+   "lamp"
+  ],
+  [
+   "tire3",
+   "tire"
+  ],
+  [
+   "brakedisc",
+   "disc"
+  ],
+  [
+   "vs_kf|ssrgartmaier",
+   "rim"
+  ],
+  [
+   "mirror",
+   "mirror"
+  ],
+  [
+   "intcooler|strutbar",
+   "engine"
+  ],
+  [
+   "alcantara|carpets|cinture|dashedint|gauges|interior|red__|zebra|thrash|vertex",
+   "interior"
+  ],
+  [
+   "plastic|Matte",
+   "plastic"
+  ],
+  [
+   "details",
+   "misc"
+  ]
+ ],
+ "decimate": [
+  [
+   "interior_ok",
+   0.3
+  ],
+  [
+   "wheels",
+   0.3
+  ],
+  [
+   "Bride_seats",
+   0.3
+  ],
+  [
+   "steeringwheel",
+   0.3
+  ]
+ ],
+ "id": "s13"
+}

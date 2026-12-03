@@ -1,0 +1,85 @@
+{
+ "id": "fc3s",
+ "src": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/1992-mazda-rx-7-fc3s/clean/1992 Mazda RX-7 FC3S.obj",
+ "texdir": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/1992-mazda-rx-7-fc3s/clean",
+ "L": 4.335,
+ "fwd": "+y",
+ "roleOn": "mat",
+ "noDefaultRoles": true,
+ "islandWheels": ".",
+ "smooth": false,
+ "wheelObj": "wheel_(FL|FR|RL|RR)",
+ "hubObj": "calip_none",
+ "notWheel": null,
+ "glow": {
+  "lamp": null,
+  "interior": null
+ },
+ "roles": [
+  [
+   "0071",
+   "glass"
+  ],
+  [
+   "0041|0051|0061",
+   "coloured"
+  ],
+  [
+   "d1Mtl",
+   "wheel"
+  ]
+ ],
+ "uvRole": [
+  [
+   "^coloured:.*0051",
+   "lamp",
+   [
+    0,
+    0,
+    0.42,
+    0.385
+   ]
+  ],
+  [
+   "^coloured:.*0051",
+   "paint",
+   [
+    0,
+    0,
+    1,
+    1
+   ]
+  ],
+  [
+   "^coloured:.*0061",
+   "paint",
+   [
+    0,
+    0,
+    1,
+    1
+   ]
+  ],
+  [
+   "^coloured:.*0041",
+   "lamp",
+   [
+    0.5,
+    0,
+    1,
+    0.5
+   ]
+  ],
+  [
+   "^coloured:.*0041",
+   "lamp",
+   [
+    0.5,
+    0.87,
+    1,
+    1
+   ]
+  ]
+ ],
+ "note": "clean/ = the source OBJ with the Mazda and Infini emblems painted out of Mazdarx7fc3sinitiald0041_diff.png"
+}

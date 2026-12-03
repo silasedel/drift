@@ -1,8 +1,13 @@
 # measure.json (prep.py) + static car data -> public/drift/cars/manifest.json, and copies car.glb into place.
-#   python3 mkmanifest.py <work_dir> <project_root> [ids...]
+#   python3 mkmanifest.py <work_dir> <project_root> [--merge] [--no-spec] [ids...]   (--no-spec: keep the old specs of the original ten)
+#   --merge: cars not named keep their current manifest entry (dims, wheels, lamps...) and only get the static data
+#   (name, class, blurb, spec, paints, plate, credit) from here and roster.py; named cars are rebuilt from measure.json.
 import json, os, sys, shutil
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import roster
 W, P = sys.argv[1], sys.argv[2]
-ONLY = sys.argv[3:]
+MERGE = '--merge' in sys.argv
+ONLY = [a for a in sys.argv[3:] if not a.startswith('--')]
 DST = os.path.join(P, 'public', 'drift', 'cars')
 LIB = 'Southline library: Models/Cars/'
 NOLIC = 'author and license not recorded (Southline Models/catalog.csv: source unknown, license unknown; CREDITS.md has no per-model entry)'
@@ -97,11 +102,38 @@ CARS += [
                 gears=6, topKmh=295, zeroTo100=3.8, tireF='265/35R18', tireR='285/35R18'),
       paints=[('Blacklist Silver', '#f4f4f2', 'metallic'), ('Pursuit Ice', '#bcd4ee', 'metallic'), ('Heat Level Gold', '#e6c36a', 'metallic'), ('Roadblock Red', '#e58a84', 'metallic'), ('Safehouse Green', '#a9d6b0', 'metallic'), ('Night Chase Gray', '#8a8d92', 'metallic')]),
 ]
-ORDER = ['missile', 'spindle', 'ronin', 'kaiju', 'rival', 'kite', 'brawler', 'veloce', 'lama', 'sturm', 'tempesta', 'skoll']      # garage order set by the lead: Japanese drift icons first
-CARS = [c for c in CARS if c['id'] in ORDER]          # roan and sledge are retired (their files stay on disk)
-CARS.sort(key=lambda c: ORDER.index(c['id']))
-out = []
+# [roster] real names, classes, specs and the new cars come from roster.py (ids unchanged)
+ORDER = roster.ORDER
 for c in CARS:
+    r = roster.R.get(c['id'])
+    if not r: continue
+    for k in ('name', 'blurb', 'resembles', 'source', 'credit', 'plate'):
+        if k in r: c[k] = r[k]
+    if 'cls' in r: c['cls'] = r['cls']
+    sp = dict(c['spec']); add = {} if '--no-spec' in sys.argv else roster.SPEC.get(c['id'], {})
+    for k, v in add.items():
+        if k == 'tune': sp['tune'] = {**sp.get('tune', {}), **v}
+        else: sp[k] = v
+    c['spec'] = sp
+have = {c['id'] for c in CARS}
+for k, r in roster.R.items():
+    if k not in have and 'spec' in r: CARS.append(dict(id=k, **r))
+CARS = [c for c in CARS if c['id'] in ORDER]          # roan, sledge, kite and lama are retired (their files stay on disk)
+CARS.sort(key=lambda c: ORDER.index(c['id']))
+OLD = {}
+if MERGE and os.path.exists(os.path.join(DST, 'manifest.json')):
+    OLD = {e['id']: e for e in json.load(open(os.path.join(DST, 'manifest.json')))['cars']}
+out = []
+def static(c):
+    return {'name': c['name'], 'class': c['cls'], 'blurb': c['blurb'], 'source': c['source'], 'credit': c['credit'], 'resembles': c['resembles'],
+            'spec': c['spec'], 'paints': [p[1] for p in c['paints']], 'paintInfo': [{'name': p[0], 'hex': p[1], 'finish': p[2]} for p in c['paints']], 'plate': c.get('plate'), 'info': roster.INFO.get(c['id'])}
+for c in CARS:
+    if MERGE and c['id'] not in ONLY and c['id'] in OLD:
+        e = dict(OLD[c['id']]); e.update(static(c)); e.pop('plateTag', None)
+        x = EXTRA.get(c['id'], {})
+        for k in ('materials', 'lampGain', 'roleMap', 'notes', 'driver', 'lampAtlas', 'lampSpots', 'plates', 'split'):
+            if k in x: e[k] = x[k]
+        out.append(e); continue
     if ONLY and c['id'] not in ONLY and not os.path.exists(os.path.join(DST, c['id'], 'car.glb')): continue
     mp = os.path.join(W, 'out', c['id'], 'measure.json')
     if not os.path.exists(mp): continue
@@ -132,10 +164,11 @@ for c in CARS:
         'spec': c['spec'],
         'paints': [p[1] for p in c['paints']],
         'paintInfo': [{'name': p[0], 'hex': p[1], 'finish': p[2]} for p in c['paints']],
+        'plate': c.get('plate'), 'info': roster.INFO.get(c['id']),
     }
-    for k in ('materials', 'lampGain', 'roleMap', 'notes', 'driver', 'lampAtlas', 'lampSpots', 'plates', 'plateTag', 'split'):
+    for k in ('materials', 'lampGain', 'roleMap', 'notes', 'driver', 'lampAtlas', 'lampSpots', 'plates', 'split'):
         if k in x: e[k] = x[k]
     out.append(e)
-json.dump({'version': 1, 'frame': 'forward -Z, right +X, up +Y; origin on the ground under the mid-wheelbase; meters', 'wheelOrder': ['FL', 'FR', 'RL', 'RR'], 'cars': out},
+json.dump({'version': 1, 'starter': roster.STARTER, 'frame': 'forward -Z, right +X, up +Y; origin on the ground under the mid-wheelbase; meters', 'wheelOrder': ['FL', 'FR', 'RL', 'RR'], 'cars': out},
           open(os.path.join(DST, 'manifest.json'), 'w'), indent=1)
 print('manifest:', [(e['id'], e['tris'], round(e['bytes'] / 1e6, 2)) for e in out])

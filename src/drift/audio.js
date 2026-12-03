@@ -137,9 +137,13 @@ const ENGINES = {
     formants: [[150, 1.3, 3], [480, 2.2, 5], [1250, 3.0, 5], [2900, 3.0, 6]], lp: [1500, 8500], hp: 34, tilt: 7,
     drive: 1.4, lope: 0.05, jitter: 8, intake: 0.6, hiss: 0.9, burble: 0.65, chop: 15, disp: 0.5, tick: 0.65, gain: 0.92, seed: 83 },
 };
+// [roster] boxer four: even 180° firing, but unequal-length headers pair the cylinders 1-3 / 2-4 into two "banks" a
+// few cm apart, so the pulses arrive unevenly — the off-beat burble under a flat-four's rasp
+ENGINES.flat4 = { ...ENGINES.i4, fire: [[0, 0], [0.25, 1], [0.5, 0], [0.75, 1]], bankGain: 0.72, bankDelay: 0.0009, on: [2.6, 14], off: [5, 18], cylVar: 0.14, offVar: 0.3,
+  formants: [[120, 1.3, 5], [380, 2.0, 5], [980, 2.4, 5], [2400, 2.0, 4]], lp: [1400, 6800], lope: 0.12, lopeRate: 0.2, burble: 0.85, chop: 14, disp: 0.6, gain: 1.05, seed: 17 };
 // flat-plane V8: even 90°, banks strictly alternate, so each pipe is an even-firing four (2nd-order howl, no burble)
 ENGINES.v8f = { ...ENGINES.v8, fire: even(8, [0, 1]), bankGain: 0.72, bankDelay: 0.0004, lope: 0.05, cylVar: 0.09, seed: 97 };
-const DEFAULT_CYL = { i4: 4, i6: 6, v6: 6, v8: 8, v8f: 8, rotary: 2, v10: 10, v12: 12, flat6: 6 };
+const DEFAULT_CYL = { flat4: 4, i4: 4, i6: 6, v6: 6, v8: 8, v8f: 8, rotary: 2, v10: 10, v12: 12, flat6: 6 };
 // turbo voicing: whistle/hiss/bov/wg levels, flutter 0..1 (how readily the blow-off stutters), whistle range Hz
 const TURBO = { whistle: 1, hiss: 1, bov: 1, flutter: 0.6, wg: 0, f0: 1800, f1: 4800 };
 
@@ -332,7 +336,7 @@ const CAR_SMP = {
   tempesta: { bands: [['v12_idle'], ['v12_mid'], ['v12_high'], ['v10_high']], eq: [0, 2, 3], gain: 1.08, pop: [0.6, 0.35, 0.6, 0.3, 1] },
 };
 const POP0 = [0.6, 0.2, 0.4, 0.1, 1];
-const smpDef = (car) => CAR_SMP[car.id] || (car.engine === 'i4' || car.engine === 'i3' ? CAR_SMP.missile : car.engine === 'v8' ? CAR_SMP.brawler
+const smpDef = (car) => CAR_SMP[car.id] || (car.engine === 'i4' || car.engine === 'i3' || car.engine === 'flat4' ? CAR_SMP.missile : car.engine === 'v8' ? CAR_SMP.brawler
   : car.engine === 'v12' || car.engine === 'v10' ? CAR_SMP.tempesta : car.engine === 'flat6' || car.engine === 'v6' ? CAR_SMP.sturm : car.engine === 'i6' ? CAR_SMP.ronin : car.engine === 'rotary' ? CAR_SMP.spindle : null);
 // ambience beds: [file, gain, playback rate, low-pass Hz (0 = none)]
 const BED_REC = { rain: ['bed_rain_01', 0.080, 1, 0], port: ['bed_port_02', 0.072, 1, 0], city: ['bed_downtown_01', 0.048, 1, 1400], wind: ['bed_wind_coast_01', 0.056, 1, 0],
@@ -599,7 +603,7 @@ export class DriftAudio {
 
   /**
    * @param {{ id?: string, engine: string, cylinders?: number, idle?: number, redline?: number, turbo?: boolean, voice?: string|object }} car
-   *   engine: 'i4'|'i6'|'v6'|'v8'|'v8f' (flat-plane)|'v10'|'v12'|'flat6'|'rotary' — any other name becomes an even-firing
+   *   engine: 'i4'|'flat4'|'i6'|'v6'|'v8'|'v8f' (flat-plane)|'v10'|'v12'|'flat6'|'rotary' — any other name becomes an even-firing
    *   engine with `cylinders`. id selects a tuned voice when one exists. voice: the name of a voice/engine to use
    *   instead, or an object of recipe overrides ({ like: 'skoll', tilt: 8, lope: 0.1, turbo: { bov: 2 } … }).
    */

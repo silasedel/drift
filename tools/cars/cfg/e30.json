@@ -1,0 +1,65 @@
+{
+ "src": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/free-bmw-m3-e30/source/E30_Final01.blend",
+ "texdir": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/free-bmw-m3-e30/textures",
+ "findMissing": true,
+ "texStem": true,
+ "L": 4.36,
+ "fwd": "-y",
+ "roleOn": "mat",
+ "noDefaultRoles": true,
+ "wheelObj": "RIM|TIRE|Brake_disc",
+ "hubObj": "Calipers",
+ "notWheel": null,
+ "glow": {
+  "lamp": null,
+  "interior": null
+ },
+ "roles": [
+  [
+   "EMBLEMS|Logo_Plane",
+   "drop"
+  ],
+  [
+   "PAINT",
+   "paint"
+  ],
+  [
+   "BLACKOUT|PLASTIC|Dots",
+   "plastic"
+  ],
+  [
+   "CHROME",
+   "chrome"
+  ],
+  [
+   "WINDOWS|LENS",
+   "glass"
+  ],
+  [
+   "REFLECTOR",
+   "lamp"
+  ],
+  [
+   "SIDE_MIRROR",
+   "mirror"
+  ],
+  [
+   "_RIM",
+   "rim"
+  ],
+  [
+   "_TIRE",
+   "tire"
+  ],
+  [
+   "Brake_Disc",
+   "disc"
+  ],
+  [
+   "Calipers",
+   "caliper"
+  ]
+ ],
+ "id": "e30",
+ "zeroRotZ": "RIM|TIRE|Brake_disc|Brembo|Logo_Plane"
+}

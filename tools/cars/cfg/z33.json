@@ -1,0 +1,86 @@
+{
+ "src": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/nissan-350z/source/unz/FINAL_MODEL.fbx",
+ "texdir": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/nissan-350z/textures",
+ "findMissing": true,
+ "texStem": true,
+ "L": 4.315,
+ "fwd": "-y",
+ "roleOn": "mat",
+ "roles": [
+  [
+   "Badge",
+   "drop"
+  ],
+  [
+   "CarPaint",
+   "paint"
+  ],
+  [
+   "LightGlass_Red",
+   "glass_red"
+  ],
+  [
+   "LightGlass_Orange",
+   "glass_amber"
+  ],
+  [
+   "LightGlassNormal_Clear",
+   "glass"
+  ],
+  [
+   "WindowSurround",
+   "plastic"
+  ],
+  [
+   "Glass_Window",
+   "glass"
+  ],
+  [
+   "MIRROR",
+   "mirror"
+  ],
+  [
+   "M_Light",
+   "lamp"
+  ],
+  [
+   "Rim_",
+   "wheel"
+  ],
+  [
+   "tyre",
+   "tire"
+  ],
+  [
+   "rotor",
+   "disc"
+  ],
+  [
+   "phong1$",
+   "caliper"
+  ],
+  [
+   "Chassis",
+   "under"
+  ],
+  [
+   "Engine",
+   "engine"
+  ],
+  [
+   "Interior",
+   "interior"
+  ],
+  [
+   "ChromeSmooth",
+   "chrome"
+  ],
+  [
+   "PlasticRough|PlasticSmooth",
+   "plastic"
+  ]
+ ],
+ "wheelObj": "Wheel|TYRE|ROTOR",
+ "hubObj": "CALIPER",
+ "id": "z33"
+}

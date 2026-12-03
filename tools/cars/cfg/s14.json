@@ -1,0 +1,53 @@
+{
+ "src": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/1998-nissan-silvia-ks-aero-s14/source/unz/FINAL_MODEL_S14.fbx",
+ "texdir": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/1998-nissan-silvia-ks-aero-s14/textures",
+ "findMissing": true,
+ "texStem": true,
+ "L": 4.52,
+ "fwd": "-y",
+ "roles": [
+  [
+   "bumperf_seta",
+   "lamp"
+  ],
+  [
+   "M_Badge|M_RimBadge|LicensePlate",
+   "drop"
+  ],
+  [
+   "phong9SG1$",
+   "glass_red"
+  ],
+  [
+   "phong8SG1$",
+   "glass_amber"
+  ],
+  [
+   "WindowSurround",
+   "plastic"
+  ],
+  [
+   "GlassOpaque_Mirror",
+   "mirror"
+  ],
+  [
+   "M_LBucket",
+   "lamp"
+  ],
+  [
+   "RubberSmooth",
+   "plastic"
+  ],
+  [
+   "hood_seta",
+   "plastic"
+  ]
+ ],
+ "decimate": [
+  [
+   "M_Engine",
+   0.3
+  ]
+ ],
+ "id": "s14"
+}

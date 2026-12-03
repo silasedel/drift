@@ -1,0 +1,43 @@
+{
+ "src": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/2024-subaru-brz-ts/source/unz/FINAL_MODEL_22.fbx",
+ "texdir": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/2024-subaru-brz-ts/textures",
+ "findMissing": true,
+ "texStem": true,
+ "L": 4.265,
+ "fwd": "-y",
+ "roleOn": "mat",
+ "drop": "emiss:",
+ "roles": [
+  [
+   "Badge|ManufacturerPlate|LicensePlate",
+   "drop"
+  ],
+  [
+   "red_glass",
+   "glass_red"
+  ],
+  [
+   "orange_glass",
+   "glass_amber"
+  ],
+  [
+   "Light_Glass",
+   "lens"
+  ],
+  [
+   "glass_surr",
+   "plastic"
+  ]
+ ],
+ "decimate": [
+  [
+   "InteriorA_Material",
+   0.25
+  ],
+  [
+   "EngineA",
+   0.2
+  ]
+ ],
+ "id": "brz"
+}
