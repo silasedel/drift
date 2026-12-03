@@ -1,0 +1,12 @@
+{
+ "src": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/2006-sunline-racing-nissan-skyline-gt-r-r34/source/FINAL_MODEL_R6.fbx",
+ "texdir": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/2006-sunline-racing-nissan-skyline-gt-r-r34/source",
+ "L": 4.62,
+ "fwd": "-y",
+ "glowUV": 1,
+ "glow": {
+  "lamp": "Light._Emissive",
+  "interior": null
+ },
+ "id": "ronin"
+}

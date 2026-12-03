@@ -10,12 +10,14 @@ const map = (v, a, b, c, d) => c + (d - c) * clamp((v - a) / (b - a), 0, 1);
 
 // per-car character overrides (keyed by manifest id); anything here wins over the derived defaults
 export const TUNE = {
+  // [car] drift icons added Dec 3 (starting points: tune by feel)
+  missile: { muF: 1.06, muR: 1.1, slipPeakA: 0.155, tireSlide: 0.9, steerLock: 0.95, steerRate: 6.6, driftLimit: 0.7 },   // light wide-body turbo four: big lock, eager
+  spindle: { muF: 1.1, muR: 1.14, slipPeakA: 0.14, steerLock: 0.9, steerRate: 6.4, yawInertia: 0.9, spool: 1.2 },          // rotary: featherweight, rotates fast, peaky
+  ronin: { muF: 1.08, muR: 1.16, slipPeakA: 0.15, steerLock: 0.86, yawInertia: 1.05, spool: 1.4 },                          // twin-turbo six: stable, torquey
+  kaiju: { muF: 1.06, muR: 1.15, slipPeakA: 0.15, steerLock: 0.85, yawInertia: 1.08, spool: 1.9 },                          // big single turbo: lazy, then a lot
+  rival: { muF: 1.16, muR: 1.22, slipPeakA: 0.13, steerLock: 0.84, steerRate: 6, cdA: 0.74, clA: 0.8 },                     // race V8 coupe: sharp, grippy, linear
   // forgiving: progressive tires that break away early and gently, quick steering
   kite: { muF: 1.04, muR: 1.12, slipPeakA: 0.16, tireSlide: 0.89, steerLock: 0.9, steerRate: 6.2, driftLimit: 0.64 },
-  // 1965 pony coupe: light, skinny bias-ply tires, small-block torque. Lets go early and gently at any speed
-  roan: { gripK: 1.2, muF: 0.9, muR: 0.97, slipPeakA: 0.19, slipPeakK: 0.135, tireSlide: 0.92, steerLock: 0.84, steerRate: 4.6, loadRate: 8.5, rollGain: 0.0095, pitchGain: 0.008, cgH: 0.52, brakeForceK: 0.93, cdA: 0.8, clA: 0.02, torqueLow: 0.8, torquePeak: 0.52, launchRpm: 3200, driftLimit: 0.62 },
-  // tall sidewalls, soft springs, drum brakes: low grip, lots of slip angle, slow weight transfer, slow steering, a wave of torque from idle
-  sledge: { gripK: 1.2, muF: 0.86, muR: 0.92, slipPeakA: 0.2, slipPeakK: 0.14, tireSlide: 0.91, steerLock: 0.84, steerRate: 4.6, loadRate: 7, yawInertia: 1.15, assistDamp: 0.3, rollGain: 0.0105, pitchGain: 0.009, cgH: 0.55, brakeForceK: 0.95, cdA: 0.86, clA: 0.02, torqueLow: 0.82, torquePeak: 0.5, launchRpm: 3000, driftLimit: 0.6 },
   // 1980s flat-twelve wedge: long, wide-tailed and mid-engined, smooth power. Slow to rotate, slow to stop rotating: big stable arcs
   lama: { muF: 1.02, muR: 1.11, slipPeakA: 0.15, tireSlide: 0.89, steerLock: 0.8, steerRate: 5, yawInertia: 1.14, cdA: 0.7, clA: 0.3, cgH: 0.42, torqueLow: 0.78, torquePeak: 0.6, driftLimit: 0.7 },
   // modern muscle: torque everywhere, long wheelbase feel, heavy nose

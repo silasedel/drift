@@ -1,0 +1,95 @@
+{
+ "src": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/nissan-silvia-s15-custom/source/s15.fbx",
+ "texdir": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/nissan-silvia-s15-custom/textures",
+ "L": 4.78,
+ "fwd": "-y",
+ "findMissing": true,
+ "roleOn": "mat",
+ "noDefaultRoles": true,
+ "wheelObj": "wheel_1|generic_tyre|rotor_face|\\|ln_1",
+ "hubObj": "calip",
+ "notWheel": null,
+ "glow": {
+  "lamp": null,
+  "interior": null
+ },
+ "roles": [
+  [
+   "logo|lic_li",
+   "drop"
+  ],
+  [
+   "\\|BODY1$",
+   "paint"
+  ],
+  [
+   "\\|hlgl$|\\|revgl$",
+   "lens"
+  ],
+  [
+   "\\|tlgl$",
+   "glass_red"
+  ],
+  [
+   "\\|signal$",
+   "glass_amber"
+  ],
+  [
+   "\\|(hlmat\\d*|hl1|tl1|rev)$",
+   "lamp"
+  ],
+  [
+   "\\|mir$",
+   "mirror"
+  ],
+  [
+   "glass|window",
+   "glass"
+  ],
+  [
+   "generic_ty|generic_tr",
+   "tire"
+  ],
+  [
+   "rotor",
+   "disc"
+  ],
+  [
+   "calip",
+   "caliper"
+  ],
+  [
+   "wheel_1|center_|wheel_bl",
+   "rim"
+  ],
+  [
+   "\\|ln_",
+   "chrome"
+  ],
+  [
+   "\\|cf$|carb",
+   "carbon"
+  ],
+  [
+   "seat|LEATHER|CUSHION|S15_ST|int_|ROLLCAGE|bar_1|DECK",
+   "interior"
+  ],
+  [
+   "under",
+   "under"
+  ],
+  [
+   "light|lamp|lens",
+   "lamp"
+  ],
+  [
+   "exh|weld|\\|hw|chrome|metal",
+   "chrome"
+  ],
+  [
+   "trim|TRIM|rbpr|rubber|\\|_7$",
+   "plastic"
+  ]
+ ],
+ "id": "missile"
+}

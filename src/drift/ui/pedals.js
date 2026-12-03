@@ -40,7 +40,7 @@ export function art(file) {
   p = new Promise((res) => {
     const o = artOverride ? artOverride(file) : undefined;
     if (o !== undefined) { res(o); return; }
-    const url = ART_BASE + file, img = new Image();
+    const url = ART_BASE + file.replace(/^(pedal_brake|pedal_gas|wheel|handbrake)\.png$/, '$1.webp'), img = new Image();   // [lead] phone art as small WebP (was ~5 MB of PNG on cellular)
     img.onload = () => res(img.naturalWidth > 1 ? url : null);
     img.onerror = () => res(null);
     img.src = url;

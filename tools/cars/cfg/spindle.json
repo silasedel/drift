@@ -1,0 +1,12 @@
+{
+ "src": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/2010-r-magic-fd-armor-mazda-rx-7-fd3s/source/FINAL_MODEL_RMAGIC.fbx",
+ "texdir": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/2010-r-magic-fd-armor-mazda-rx-7-fd3s/source",
+ "L": 4.36,
+ "fwd": "-y",
+ "glowUV": 1,
+ "glow": {
+  "lamp": "Light._Emissive",
+  "interior": null
+ },
+ "id": "spindle"
+}

@@ -240,6 +240,47 @@ function glowSprite(pos, color, size, axisZ) {
   return sp;
 }
 
+// License plates: one generated DRIFT WORLD plate per car (front where the car has a mount, and rear).
+// manifest `plates`: { front: [x, y, z, slope] | null, rear: [x, y, z, slope] } on the bumper surface (slope = dz/dy there).
+const plateTex = new Map();
+function plateTexture(tag) {
+  if (plateTex.has(tag)) return plateTex.get(tag);
+  const c = document.createElement('canvas'); c.width = 512; c.height = 256; const g = c.getContext('2d');
+  const rr = (x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); };
+  const bg = g.createLinearGradient(0, 0, 0, 256); bg.addColorStop(0, '#f6f4ec'); bg.addColorStop(0.55, '#eeece2'); bg.addColorStop(1, '#e2dfd3');
+  g.fillStyle = '#1a1c20'; g.fillRect(0, 0, 512, 256);
+  rr(4, 4, 504, 248, 18); g.fillStyle = bg; g.fill();
+  rr(13, 13, 486, 230, 12); g.lineWidth = 3; g.strokeStyle = '#1b2433'; g.stroke();
+  const emboss = (txt, x, y, font, fill, sp = 0) => {
+    g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle'; try { g.letterSpacing = sp + 'px'; } catch { /* older canvas */ }
+    g.fillStyle = 'rgba(255,255,255,0.9)'; g.fillText(txt, x + 1.5, y + 2.5); g.fillStyle = 'rgba(0,0,0,0.28)'; g.fillText(txt, x - 1, y - 1.5); g.fillStyle = fill; g.fillText(txt, x, y);
+  };
+  emboss('DRIFT WORLD', 256, 46, '800 34px "Arial Narrow", "Helvetica Neue", Arial, sans-serif', '#b3121b', 7);
+  const big = String(tag).toUpperCase().slice(0, 9);
+  emboss(big, 256, 134, `900 ${big.length > 7 ? 92 : 112}px Impact, "Arial Black", "Helvetica Neue", Arial, sans-serif`, '#141a26', 6);
+  emboss('DRIFTWORLD.GG', 256, 219, '700 21px "Helvetica Neue", Arial, sans-serif', '#1b2433', 4);
+  for (const [x, y] of [[34, 34], [478, 34], [34, 222], [478, 222]]) { g.beginPath(); g.arc(x, y, 6, 0, 7); g.fillStyle = '#8f9299'; g.fill(); g.beginPath(); g.arc(x - 1, y - 1, 3, 0, 7); g.fillStyle = '#c9ccd2'; g.fill(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  plateTex.set(tag, t); return t;
+}
+let plateGeo = null;
+function addPlates(body, entry, src) {
+  const P = entry.plates; if (!P || typeof document === 'undefined') return [];
+  const mat = src.plateMat || (src.plateMat = new THREE.MeshStandardMaterial({ name: 'plate:' + entry.id, map: plateTexture(entry.plateTag || entry.id || 'DW'), roughness: 0.38, metalness: 0.05, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  mat.userData.role = 'plate';
+  plateGeo = plateGeo || new THREE.PlaneGeometry(0.31, 0.155);
+  const out = [];
+  for (const end of ['front', 'rear']) {
+    const p = P[end]; if (!p) continue;
+    const m = new THREE.Mesh(plateGeo, mat); m.name = 'plate_' + end; m.userData.role = 'plate'; m.userData.noShadow = true; m.castShadow = false; m.receiveShadow = true;
+    const tilt = Math.max(-0.6, Math.min(0.6, Math.atan(p[3] || 0)));
+    m.rotation.order = 'YXZ';
+    if (end === 'rear') { m.rotation.x = tilt; m.position.set(p[0], p[1], p[2] + 0.007); } else { m.rotation.y = Math.PI; m.rotation.x = -tilt; m.position.set(p[0], p[1], p[2] - 0.007); }
+    body.add(m); out.push(m);
+  }
+  return out;
+}
+
 // ------------------------------------------------------------------------------------------------ role -> material
 // perInstance roles are cloned for every loadCar() (paint colour, lamp state); the rest are shared between instances.
 const PER_INSTANCE = new Set(['paint', 'lamp_head', 'lamp_tail', 'lamp', 'glass_red', 'glass_amber']);
@@ -410,6 +451,7 @@ function instantiate(src, entry, paint) {
   }
   const setGlow = (list, level) => { for (const sp of list) { sp.userData.level = level; sp.visible = level > 0.01; sp.scale.setScalar(sp.userData.size * (0.75 + 0.25 * Math.min(1, level))); } };
 
+  addPlates(body, entry, src);
   const paintInfo = entry.paintInfo || [];
   const state = { paint: null, finish: null, head: 0, brake: 0, reverse: 0 };
   const _hsl = { h: 0, s: 0, l: 0 };

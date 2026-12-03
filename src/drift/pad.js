@@ -12,14 +12,13 @@
 import './ui/style.css';
 import { probeTransport, openLink } from '../game/link.js';
 import { store } from './ui/store.js';
-import { createDash } from './ui/dash.js';
 import { h, clamp, num, ICON, artImg, artBg, makePedal, makeHandbrake, makeButton, makeSteer, guardGestures } from './ui/pedals.js';
 
 const D2R = Math.PI / 180, R2D = 180 / Math.PI;
 // the controller's own preferences live on the phone (store key "pad")
 // lock = degrees of phone turn the pad maps to ±1; the game multiplies pad steering by 3 (PHONE_GAIN in input.js),
 // so the real full-lock angles are a third of these: the setup sheet shows those (13 / 20 / 27°)
-const PREFS = { lefty: false, lock: 60, dead: 2, haptics: true };
+const PREFS = { lefty: false, lock: 45, dead: 1.5, haptics: true };
 const WHEEL_SVG = `<svg viewBox="0 0 200 200" aria-hidden="true">
   <circle class="w-rim" cx="100" cy="100" r="86"/>
   <path class="w-spoke" d="M18 96h58l10 10H22zM182 96h-58l-10 10h64zM90 120h20l6 62H84z"/>
@@ -62,6 +61,7 @@ export function startPad(code, opts = {}) {
   let lastHud = 0, slip = 0, rumbleT = 0, sendT = 0, lastSent = '', keepT = 0, hostGone = false;
   const active = () => !!(navigator.userActivation ? navigator.userActivation.hasBeenActive : true);
   const P = Object.assign({}, PREFS, store.get('pad', {}));
+  if (P.lockV !== 2) { P.lock = PREFS.lock; P.dead = PREFS.dead; P.lockV = 2; }   // tilt range meant something else before (the game multiplied it by 3): start everyone on the new default once
   // ---- haptics. Android: navigator.vibrate. iOS Safari has no vibrate(): toggling a hidden <input type="checkbox" switch>
   //      through its label plays one light system tick (Safari 17.4+), so patterns there are short runs of ticks.
   const canVibrate = typeof navigator.vibrate === 'function';
@@ -112,9 +112,7 @@ export function startPad(code, opts = {}) {
   makeButton(tl, 'pd-b', ICON.pause + '<b>PAUSE</b>', ev('pause'));
   makeButton(tl, 'pd-b', ICON.camera + '<b>CAM</b>', ev('cam'));
   makeButton(tl, 'pd-b', ICON.reset + '<b>RESET</b>', ev('reset'));
-  // instrument cluster (the same dash the game HUD uses) flanked by score and multiplier
-  const cluster = h('div', 'pd-cluster', top, `<div class="pd-wing l"><span>SCORE</span><b class="w-score">0</b></div><div class="pd-dashslot"></div><div class="pd-wing r"><b class="w-mult">×1</b><span class="w-grade"></span></div>`);
-  const dash = createDash(cluster.querySelector('.pd-dashslot'), { cls: 'pd-dash' });
+  const read = h('div', 'pd-read', top, `<div class="r-gear">N</div><div class="r-mid"><div class="r-spd"><b>0</b><span>KM/H</span></div><div class="r-rpm"><i></i></div></div><div class="r-ang off"><b>0</b><span>ANGLE</span></div><div class="r-score"><span>SCORE</span><b>0</b></div><div class="r-mult">×1</div>`);
   const tr = h('div', 'pd-tr', top);
   const recenter = () => { zero = clamp(phiRaw, -30, 30); HAPTIC.tap(); tip('CENTERED', 1.2); };
   makeButton(tr, 'pd-b pd-center', ICON.center + '<b>CENTER</b>', recenter);
@@ -139,7 +137,7 @@ export function startPad(code, opts = {}) {
   artImg(wheel, 'wheel.png', 'pd-wheel-img');
   const drag = makeSteer(ctl, { rotated, label: 'STEER', onChange: (v) => { dragSteer = v; } });
 
-  const rd = { score: cluster.querySelector('.w-score'), mult: cluster.querySelector('.w-mult'), grade: cluster.querySelector('.w-grade') };
+  const rd = { gear: read.querySelector('.r-gear'), spd: read.querySelector('.r-spd b'), unit: read.querySelector('.r-spd span'), rpm: read.querySelector('.r-rpm i'), rpmBox: read.querySelector('.r-rpm'), score: read.querySelector('.r-score b'), mult: read.querySelector('.r-mult'), ang: read.querySelector('.r-ang'), angV: read.querySelector('.r-ang b') };
   const DD = { rpm01: 0, gear: 'N', speed: 0, unit: 'KM/H', throttle: 0, brake: 0, handbrake: 0, slip: 0, angle: 0 };   // what the dash shows
   const shown = {};
 
@@ -160,7 +158,7 @@ export function startPad(code, opts = {}) {
     <div class="ps-h"><b>CONTROLLER SETUP</b><button class="fm-b primary ps-close" type="button"><span>DONE</span></button></div>
     <div class="ps-row" data-k="lefty"><label>LAYOUT<small>Which thumb gets the throttle</small></label><div class="fm-seg"><button data-v="0" type="button">GAS RIGHT</button><button data-v="1" type="button">GAS LEFT</button></div></div>
     <div class="ps-row" data-k="mode"><label>STEERING<small>Turn the phone like a wheel, or drag</small></label><div class="fm-seg"><button data-v="tilt" type="button">TILT</button><button data-v="drag" type="button">DRAG</button></div></div>
-    <div class="ps-row" data-k="lock"><label>TILT FOR FULL LOCK<small>Smaller = quicker steering</small></label><div class="fm-seg"><button data-v="40" type="button">13°</button><button data-v="60" type="button">20°</button><button data-v="80" type="button">27°</button></div></div>
+    <div class="ps-row" data-k="lock"><label>TILT FOR FULL LOCK<small>Smaller = quicker steering</small></label><div class="fm-seg"><button data-v="30" type="button">30°</button><button data-v="45" type="button">45°</button><button data-v="60" type="button">60°</button></div></div>
     <div class="ps-row" data-k="dead"><label>DEAD ZONE<small>Ignore small wobbles around center</small></label><div class="fm-seg"><button data-v="0" type="button">OFF</button><button data-v="2" type="button">SMALL</button><button data-v="5" type="button">LARGE</button></div></div>
     <div class="ps-row" data-k="haptics"><label>VIBRATION<small>${hapticKind === 'vibrate' ? 'Rumble for tire slip, handbrake, shifts and hits' : hapticKind === 'tick' ? 'Light taps for handbrake, shifts, limiter and hits' : 'Not supported by this browser'}</small></label><div class="fm-seg"><button data-v="1" type="button">ON</button><button data-v="0" type="button">OFF</button></div></div>
     <div class="ps-row" data-k="fs"><label>FULL SCREEN<small>${canFullscreen ? 'Hide the browser bars' : standalone ? 'Running as an app' : 'On iPhone: Share > Add to Home Screen'}</small></label><div class="fm-seg">${canFullscreen ? '<button data-v="1" type="button">GO FULL SCREEN</button>' : ''}</div></div>
@@ -255,22 +253,28 @@ export function startPad(code, opts = {}) {
   }
   function onHud(d) {
     lastHud = performance.now(); hostGone = false;
-    const mph = String(d.unit || '').toLowerCase() === 'mph';
-    DD.speed = (Number(d.spd) || 0) * (mph ? 0.621371 : 1); DD.unit = mph ? 'MPH' : 'KM/H';       // the stream is always km/h
-    const gear = String(d.gear ?? 'N'), gl = gear === '0' ? 'N' : gear === '-1' ? 'R' : gear;
-    if (gl !== shown.gear) { if (shown.gear !== undefined && gl !== 'N') HAPTIC.shift(); shown.gear = gl; }
-    DD.gear = gl; DD.rpm01 = Number(d.rpm01) || 0;
-    if (d.red) DD.redline = Number(d.red);                                                          // optional: redline in rpm for real tach numerals
-    limiter = d.lim !== undefined ? !!d.lim : DD.rpm01 >= 0.985; DD.limiter = limiter;
+    const mph = String(d.unit || '').toLowerCase() === 'mph', spd = Math.round((Number(d.spd) || 0) * (mph ? 0.621371 : 1));
+    if (spd !== shown.spd) { shown.spd = spd; rd.spd.textContent = spd; }
+    const un = mph ? 'MPH' : 'KM/H'; if (un !== shown.unit) { shown.unit = un; rd.unit.textContent = un; }
+    const gear = String(d.gear ?? 'N');
+    if (gear !== shown.gear) { if (shown.gear !== undefined && gear !== 'N' && gear !== '0') HAPTIC.shift(); shown.gear = gear; rd.gear.textContent = gear === '0' ? 'N' : gear === '-1' ? 'R' : gear; }
+    limiter = d.lim !== undefined ? !!d.lim : (Number(d.rpm01) || 0) >= 0.985;
     if (d.man !== undefined && !!d.man !== manual) setMan(d.man);
     if (d.cap !== undefined) { const ck = String(d.cap).includes('ck'); if (ck !== capCk) { capCk = ck; clutchBtn.classList.toggle('hidden', !ck); } }
+    const rpm = Math.round(clamp(Number(d.rpm01) || 0, 0, 1) * 50);
+    if (rpm !== shown.rpm) { shown.rpm = rpm; rd.rpm.style.transform = `scaleX(${rpm / 50})`; rd.rpmBox.classList.toggle('hot', rpm >= 46); }
     const score = Math.round(Number(d.score) || 0);
     if (score !== shown.score) { shown.score = score; rd.score.textContent = num(score); }
     const mult = Math.round((Number(d.mult) || 1) * 10) / 10;
-    if (mult !== shown.mult) { shown.mult = mult; rd.mult.textContent = '×' + (mult % 1 ? mult.toFixed(1) : mult); rd.mult.className = 'w-mult h' + (mult >= 7 ? 3 : mult >= 4 ? 2 : mult >= 2 ? 1 : 0); }
-    slip = clamp(Number(d.slip) || 0, 0, 1); DD.slip = slip;
-    DD.angle = Number(d.ang) || 0; DD.drifting = !!d.drift; DD.grade = String(d.grade || '');
-    if (DD.grade !== shown.grade) { shown.grade = DD.grade; rd.grade.textContent = DD.grade; rd.grade.className = 'w-grade' + (DD.grade === 'INSANE' ? ' g3' : DD.grade === 'GREAT' ? ' g2' : ''); }
+    if (mult !== shown.mult) { shown.mult = mult; rd.mult.textContent = '×' + (mult % 1 ? mult.toFixed(1) : mult); rd.mult.classList.toggle('big', mult >= 2); }
+    slip = clamp(Number(d.slip) || 0, 0, 1);
+    // optional drift fields (ang: slip angle in degrees, drift: 0/1, grade): shown when the game streams them
+    if (d.ang !== undefined) {
+      const a = Math.round(Math.abs(Number(d.ang) || 0)), on = !!d.drift, g = String(d.grade || '');
+      if (a !== shown.ang) { shown.ang = a; rd.angV.textContent = a + '°'; }
+      const cls = 'r-ang' + (on ? ' on' : '') + (g === 'INSANE' ? ' g3' : g === 'GREAT' ? ' g2' : '');
+      if (cls !== shown.angCls) { shown.angCls = cls; rd.ang.className = cls; }
+    }
   }
   const handlers = {
     onMsg,
@@ -312,7 +316,7 @@ export function startPad(code, opts = {}) {
     let st;
     if (mode === 'tilt') {
       const target = clamp(phiRaw - zero, -90, 90);
-      phi += (target - phi) * (1 - Math.exp(-dt / 0.045));
+      phi += (target - phi) * (1 - Math.exp(-dt / 0.02));   // light smoothing only: sensor jitter out, little lag
       // dead zone around center, then rescale so full lock is still reached at P.lock degrees
       const a = Math.abs(phi), dz = Math.min(P.dead, P.lock - 5);
       st = clamp(a <= dz ? 0 : Math.sign(phi) * (a - dz) / (P.lock - dz), -1, 1);
@@ -320,8 +324,6 @@ export function startPad(code, opts = {}) {
       setHint(flat ? 'TIP THE PHONE UP TO STEER' : tipT > 0 ? tipText : '');
     } else { st = dragSteer; phi = st * P.lock; if (tipT > 0) tipT -= dt; setHint(tipT > 0 ? tipText : ''); }
     S.st = st;
-    DD.throttle = S.th; DD.brake = S.br; DD.handbrake = S.hb;
-    dash.update(DD);
     const wq = Math.round(clamp(phi, -90, 90) * 2) / 2;
     if (wq !== shown.w) { shown.w = wq; wheel.style.transform = `rotate(${wq}deg)`; }
     const lq = Math.round(st * 50);
@@ -332,7 +334,7 @@ export function startPad(code, opts = {}) {
       // stream at up to 60 Hz while changing, 10 Hz keep-alive when still (the host treats > 0.8 s of silence as gone)
       sendT += dt; keepT += dt;
       const msg = `${st.toFixed(3)},${S.th.toFixed(2)},${S.br.toFixed(2)},${S.hb},${S.ck || 0}`;
-      const minGap = link.kind === 'room' ? 0.033 : 0.012;
+      const minGap = link.kind === 'room' ? 0.033 : link.kind === 'net' ? 0.02 : 0.008;
       if ((msg !== lastSent && sendT >= minGap) || keepT >= 0.1) {
         lastSent = msg; sendT = 0; keepT = 0; seq++;
         const o = { st: +st.toFixed(3), th: +S.th.toFixed(2), br: +S.br.toFixed(2), hb: S.hb, seq };
@@ -361,7 +363,7 @@ export function startPad(code, opts = {}) {
     el: root, state: S, tick,
     /** dev: feed a wheel angle in degrees as if the phone were turned */
     setTilt(deg) { phiRaw = deg; flat = false; if (!tiltSeen) { tiltSeen = true; } setMode('tilt'); phi = clamp(deg - zero, -90, 90); },
-    openSetup, prefs: P, hapticKind, canFullscreen, dash,
+    openSetup, prefs: P, hapticKind, canFullscreen,
     feed: onMsg,
     get mode() { return mode; },
     dispose() {

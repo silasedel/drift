@@ -107,7 +107,7 @@ export function openNetLink(role, code, handlers) {
     setState(obj) {
       const m = { t: role === 'pad' ? 'in' : 'hud', ...obj };
       if (role === 'host') { out(m); return; }
-      pending = m; if (!flushT) flushT = setTimeout(flush, 33);
+      pending = m; if (!flushT) { const wait = 20 - (performance.now() - (this._lastOut || 0)); if (wait <= 0) { this._lastOut = performance.now(); flush(); } else flushT = setTimeout(() => { this._lastOut = performance.now(); flush(); }, wait); }
     },
     get up() { return brokers.some((b) => b.ok); },
     close() { if (closed) return; closed = true; bye(); clearInterval(tick); clearTimeout(joinT); clearTimeout(flushT); removeEventListener('pagehide', bye); setTimeout(() => brokers.forEach((b) => b.close()), 200); },

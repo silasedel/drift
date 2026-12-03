@@ -17,10 +17,13 @@ def rx(s): return re.compile(s, re.I) if s else None
 if low.endswith('.blend'): bpy.ops.wm.open_mainfile(filepath=SRC, load_ui=False, use_scripts=False)
 else:
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    if low.endswith('.fbx'): bpy.ops.import_scene.fbx(filepath=SRC)
+    if low.endswith('.fbx'): (bpy.ops.wm.fbx_import(filepath=SRC) if hasattr(bpy.ops.wm, 'fbx_import') and open(SRC, 'rb').read(20).startswith(b';') else bpy.ops.import_scene.fbx(filepath=SRC))
     elif low.endswith('.obj'): bpy.ops.wm.obj_import(filepath=SRC)
     else: bpy.ops.import_scene.gltf(filepath=SRC)
 sc = bpy.context.scene
+if CFG.get('findMissing'):
+    try: bpy.ops.file.find_missing_files(directory=CFG.get('texdir'), find_all=True)
+    except Exception as e: print('find missing failed', e)
 TEXDIR = CFG.get('texdir') or os.path.join(os.path.dirname(SRC), 'textures')
 if not os.path.isdir(TEXDIR): TEXDIR = os.path.dirname(SRC)
 
@@ -72,6 +75,22 @@ WHEEL = rx(CFG.get('wheelObj', r'3DWheel|wheel|rim|tire|tyre'))
 HUB = rx(CFG.get('hubObj', r'callip|caliper|brake'))
 NOTWHEEL = rx(CFG.get('notWheel', r'steering|wheelhouse|wheel_?arch|interior'))
 cx = 0.5 * (allmin[0] + allmax[0]); cy = 0.5 * (allmin[1] + allmax[1])
+# one object holding parts for several corners (all four tires in one mesh): one copy per quadrant
+if CFG.get('splitQuad'):
+    import bmesh
+    extra_ = []
+    for it in list(items):
+        if not re.search(CFG['splitQuad'], it['tag'], re.I): continue
+        me0 = it['me']; n_ = len(me0.polygons); pc0 = np.empty(n_ * 3, dtype=np.float32); me0.polygons.foreach_get('center', pc0); pc0 = pc0.reshape(-1, 3)
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                keep_ = ((pc0[:, 0] - cx) * sx > 0) & ((pc0[:, 1] - cy) * sy > 0)
+                if not keep_.any(): continue
+                m2 = me0.copy(); bm = bmesh.new(); bm.from_mesh(m2); bm.faces.ensure_lookup_table()
+                bmesh.ops.delete(bm, geom=[f for f in bm.faces if not keep_[f.index]], context='FACES'); bm.to_mesh(m2); bm.free(); m2.update()
+                c2 = me_co(m2); i2 = dict(it); i2['me'] = m2; i2['min'] = c2.min(0); i2['max'] = c2.max(0); i2['name'] = it['name'] + '_q%d%d' % (sx, sy); extra_.append(i2)
+        items.remove(it)
+    items += extra_
 for it in items:
     t = it['tag'] + '|' + '|'.join(m.name if m else '' for m in it['mats'])
     it['full'] = t

@@ -1,0 +1,67 @@
+{
+ "src": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/toyota-supra-a80-1993/source/supra.obj",
+ "texdir": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/toyota-supra-a80-1993/textures",
+ "L": 4.52,
+ "fwd": "-y",
+ "smooth": true,
+ "roleOn": "mat",
+ "noDefaultRoles": true,
+ "wheelObj": "WHEEL",
+ "hubObj": "brakes",
+ "notWheel": null,
+ "glow": {
+  "lamp": null,
+  "interior": null
+ },
+ "roles": [
+  [
+   "numberplate",
+   "drop"
+  ],
+  [
+   "carpaint",
+   "paint"
+  ],
+  [
+   "glass",
+   "glass"
+  ],
+  [
+   "rubber",
+   "tire"
+  ],
+  [
+   "wheel_metal",
+   "rim"
+  ],
+  [
+   "brake_disc",
+   "disc"
+  ],
+  [
+   "lights11|tail_lights",
+   "lamp"
+  ],
+  [
+   "reflect",
+   "chrome"
+  ],
+  [
+   "chrome|misc_metal",
+   "chrome"
+  ],
+  [
+   "interior",
+   "interior"
+  ],
+  [
+   "nothing",
+   "under"
+  ],
+  [
+   "plastic",
+   "plastic"
+  ]
+ ],
+ "id": "kaiju"
+}

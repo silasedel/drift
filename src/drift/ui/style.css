@@ -253,12 +253,12 @@ canvas#game { position: fixed; inset: 0; width: 100vw; height: 100vh; display: b
 .hb-lab small { margin-top: 0.12rem; font-weight: 700; font-size: 0.5rem; letter-spacing: 0.34em; color: rgba(255, 255, 255, 0.8); }
 .hb.on .hb-lab { background: var(--amber); }
 .hb.on .hb-lab span, .hb.on .hb-lab small { color: var(--ink); }
-.hb.on .hb-lever { transform: perspective(22rem) rotateX(-30deg) rotate(-12deg) scale(1.08); }
-.hb.on .hb-grip { border-color: var(--amber); box-shadow: 0 0 1.4rem rgba(255, 176, 32, 0.55); }
+.hb.on .hb-lever { transform: rotate(-10deg) translateY(5%) scaleY(0.94); }   /* pulled back on its pivot */
+.hb.on .hb-grip { border-color: var(--amber); box-shadow: 0 0.2rem 0.5rem rgba(0, 0, 0, 0.6); }
 .hb.on .hb-base { border-color: var(--amber); }
-.hb-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%; pointer-events: none; transform-origin: 26% 88%; transition: transform 0.08s ease-out; filter: drop-shadow(0 0.4rem 0.5rem rgba(0, 0, 0, 0.6)); }
+.hb-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%; pointer-events: none; transform-origin: 26% 88%; transition: transform 0.06s cubic-bezier(0.3, 0, 0.2, 1); filter: drop-shadow(0 0.4rem 0.5rem rgba(0, 0, 0, 0.6)); }
 .hb.has-art .hb-base, .hb.has-art .hb-lever { display: none; }
-.hb.has-art.on .hb-art { transform: perspective(22rem) rotateX(-28deg) rotate(-8deg) scale(1.09); filter: drop-shadow(0 0.2rem 1rem rgba(255, 176, 32, 0.9)) brightness(1.12); }
+.hb.has-art.on .hb-art { transform: rotate(-9deg) translateY(4%) scaleY(0.95); filter: drop-shadow(0 0.3rem 0.4rem rgba(0, 0, 0, 0.7)) brightness(1.06); }
 
 .tb { display: flex; align-items: center; justify-content: center; touch-action: none; color: #fff; background: rgba(14, 14, 17, 0.62); border: 1px solid rgba(255, 255, 255, 0.26); }
 .tb svg { width: 1.3rem; height: 1.3rem; flex: none; }
@@ -888,7 +888,7 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
 .r-ang.g2 b { color: var(--amber); }
 .r-ang.g3 b { color: var(--acc-hi); }
 .pd-ctl::after { content: ''; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 0 0 rgba(255, 176, 32, 0); transition: box-shadow 0.08s; }
-.pd-ctl.hb-on::after { box-shadow: inset 0 0 0 0.3rem var(--amber), inset 0 0 5rem rgba(255, 176, 32, 0.32); }
+.pd-ctl.hb-on::after { box-shadow: inset 0 0 0 0.15rem var(--amber); }
 .pd-setbtn b, .pd-center b { font-size: 0.7rem; }
 .pd-setup { position: absolute; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.82); }
 .ps-panel { width: min(40rem, calc(100% - 2rem - var(--sl) - var(--sr))); max-height: calc(100% - 1rem); overflow-y: auto; padding: 0.8rem 1.3rem 0.9rem; background: var(--ink2); border: 1px solid var(--line); border-top: 0.25rem solid var(--acc); touch-action: pan-y; }
@@ -1037,7 +1037,7 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
 
 /* handbrake: the whole box is the touch target, so it is big enough to find without looking */
 .hb-zone { position: absolute; inset: 0; border-radius: 1rem; border: 1px dashed rgba(255, 176, 32, 0.4); background: radial-gradient(closest-side, rgba(255, 176, 32, 0.1), rgba(255, 176, 32, 0.02)); transition: background-color 0.08s, border-color 0.08s; }
-.hb.on .hb-zone { border-style: solid; border-color: var(--amber); background-color: rgba(255, 176, 32, 0.2); box-shadow: 0 0 1.6rem rgba(255, 176, 32, 0.45); }
+.hb.on .hb-zone { border-style: solid; border-color: var(--amber); background-color: rgba(255, 176, 32, 0.12); }
 .hb-lab { bottom: 0.45rem; padding: 0.26rem 0.7rem 0.28rem; }
 .hb-lab span { font-size: 1.05rem; }
 .hb-lab small { font-size: 0.56rem; }
@@ -1050,23 +1050,24 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
 
 /* phone controller: the dash replaces the old strip, score and multiplier ride on its flanks */
 .pd-cluster { flex: none; display: flex; align-items: flex-start; gap: 0.8rem; }
-.pd-dash { width: 15.5rem; font-size: 0.97rem; }
-.pd-wing { display: flex; flex-direction: column; gap: 0.25rem; min-width: 5.6rem; padding-top: 1.4rem; line-height: 1; }
+.pd-dash { width: 9.6rem; font-size: 0.62rem; }   /* compact: the wheel gets the screen */
+.pd-wing { display: flex; flex-direction: column; gap: 0.2rem; min-width: 4.2rem; padding-top: 0.6rem; line-height: 1; }
 .pd-wing.l { align-items: flex-end; text-align: right; }
 .pd-wing.r { align-items: flex-start; }
 .pd-wing span { font-weight: 700; font-size: 0.6rem; letter-spacing: 0.24em; color: var(--mute); }
 .pd-wing b { font-family: var(--disp); font-style: italic; font-weight: 800; font-variant-numeric: tabular-nums; }
-.w-score { font-size: 1.9rem; }
-.w-mult { padding: 0.12rem 0.55rem 0.12rem 0.42rem; font-size: 1.6rem; color: var(--ink); background: #fff; transform: skewX(-12deg); }
+.w-score { font-size: 1.3rem; }
+.w-mult { padding: 0.12rem 0.55rem 0.12rem 0.42rem; font-size: 1.1rem; color: var(--ink); background: #fff; transform: skewX(-12deg); }
 .w-mult.h1 { background: var(--amber); }
 .w-mult.h2, .w-mult.h3 { color: #fff; background: var(--acc); }
 .w-mult.h3 { box-shadow: 0 0 0 2px #fff, 0 0 1.2rem rgba(255, 45, 85, 0.9); }
 .pd-wing .w-grade { min-height: 1rem; font-family: var(--disp); font-style: italic; font-weight: 800; font-size: 1rem; letter-spacing: 0.1em; color: #fff; }
 .pd-wing .w-grade.g2 { color: var(--amber); }
 .pd-wing .w-grade.g3 { color: var(--acc-hi); }
-.pd-mid { left: calc(var(--sl) + 23.6rem); top: calc(var(--st) + 11.6rem); }
+.pd-mid { left: calc(var(--sl) + 23.6rem); top: calc(var(--st) + 4.4rem); bottom: calc(var(--sb) + 1.4rem); }
 .pd-ctl .sz { left: calc(var(--sl) + 23.6rem); }
 .pd-ctl.lefty .pd-mid, .pd-ctl.lefty .sz { left: calc(var(--sl) + 15.6rem); right: calc(var(--sr) + 23.6rem); }
+.pd-wheel { max-height: 22rem; }
 .pd-fsnote { font-weight: 700; font-size: 0.72rem; letter-spacing: 0.16em; color: var(--amber); }
 
 /* menus: map select carries the garage button; settings carries the controls and the lesson */

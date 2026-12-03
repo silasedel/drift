@@ -1,0 +1,79 @@
+{
+ "id": "rival",
+ "src": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/2005-bmw-m3-e46-gtr-nfs-most-wanted/source/FINAL_MODEL_MW.fbx",
+ "texdir": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/2005-bmw-m3-e46-gtr-nfs-most-wanted/source",
+ "L": 4.66,
+ "fwd": "-y",
+ "roleOn": "mat",
+ "noDefaultRoles": true,
+ "wheelObj": "SM_Hub|M_Tire|SM_Disk",
+ "hubObj": "SM_Brake",
+ "notWheel": null,
+ "splitQuad": "M_Tire",
+ "glow": {
+  "lamp": null,
+  "interior": null
+ },
+ "roles": [
+  [
+   "Carpaint",
+   "paint"
+  ],
+  [
+   "red_glass",
+   "glass_red"
+  ],
+  [
+   "MAT_Glass",
+   "glass"
+  ],
+  [
+   "MAT_Lights",
+   "lamp"
+  ],
+  [
+   "Carbon",
+   "carbon"
+  ],
+  [
+   "Chassis",
+   "under"
+  ],
+  [
+   "Grid",
+   "grille"
+  ],
+  [
+   "Details_INT",
+   "interior"
+  ],
+  [
+   "Details_Disk",
+   "disc"
+  ],
+  [
+   "kind=hub\\|.*Tire_Brake",
+   "caliper"
+  ],
+  [
+   "Tire_Brake",
+   "rim"
+  ],
+  [
+   "\\|tire$",
+   "tire"
+  ],
+  [
+   "Details_(MAT|EXT)",
+   "coloured"
+  ]
+ ],
+ "tex": {
+  "^paint:": {
+   "base": "^Car_Paint_00_D"
+  },
+  "^lamp": {
+   "emissive": "^TEX_Light_On_D"
+  }
+ }
+}

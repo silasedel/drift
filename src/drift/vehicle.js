@@ -118,7 +118,7 @@ export class Vehicle {
     const sAbs = Math.abs(clamp(inp.steer || 0, -1, 1)), sSg = Math.sign(inp.steer || 0);
     // the peak sits at 60% of an analog input's travel; a key reaches the peak at once and winds on the rest while it stays down
     if (inp.digital) { this.holdT = sAbs > 0.9 && sSg === this.holdSg ? (this.holdT || 0) + dt : sAbs > 0.9 ? 0 : Math.max(0, (this.holdT || 0) - dt * 4); if (sAbs > 0.9) this.holdSg = sSg; }
-    const lockGeo = inp.digital ? lerp(lockPk, lockFull, clamp((this.holdT - 0.25) / 0.45, 0, 1)) : (sAbs < 0.6 ? lockPk / 0.6 * 1 : (lockPk + (sAbs - 0.6) * 2.5 * (lockFull - lockPk)) / Math.max(sAbs, 0.01));
+    const lockGeo = inp.digital ? lerp(lockPk, lockFull, clamp((this.holdT - 0.25) / 0.45, 0, 1)) : lockFull;   // [lead] analog (phone, pad): straight proportional, input × all the rack gives at this speed
     const counter = sSg * this.beta > 0.05 ? clamp((Math.abs(this.beta) - 0.05) / 0.12, 0, 1) : 0;
     const lockRaw = lerp(Math.min(S.steerLock, lockGeo), S.steerLock, counter);
     const vFrontR = vl - this.r * this.lf;

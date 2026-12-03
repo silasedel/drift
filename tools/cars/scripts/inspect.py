@@ -9,7 +9,7 @@ if low.endswith('.blend'):
     bpy.ops.wm.open_mainfile(filepath=src, load_ui=False, use_scripts=False)
 else:
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    if low.endswith('.fbx'): bpy.ops.import_scene.fbx(filepath=src)
+    if low.endswith('.fbx'): (bpy.ops.wm.fbx_import(filepath=src) if hasattr(bpy.ops.wm, 'fbx_import') and open(src, 'rb').read(20).startswith(b';') else bpy.ops.import_scene.fbx(filepath=src))
     elif low.endswith('.obj'): bpy.ops.wm.obj_import(filepath=src)
     else: bpy.ops.import_scene.gltf(filepath=src)
 sc = bpy.context.scene
