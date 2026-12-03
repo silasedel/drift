@@ -458,8 +458,7 @@ export class Menus {
     h('div', 'fm-tag small', L, `<span>ANGLE.</span><span>SMOKE.</span><span>POINTS.</span>`);
     const list = h('div', 'fm-list', L);
     const car = this.car(), maps = this.maps();
-    const earned = maps.reduce((a, m) => a + ((m.best && m.best.stars) || 0), 0);
-    this.btn(list, 'DRIVE', maps.length ? `<i class="s1">${ICON.star}</i>${earned}/${maps.length * 3}` : '', () => this.push(() => this.mapsPage()), 'go').dataset.autofocus = '';
+    this.btn(list, 'DRIVE', '', () => this.push(() => this.mapsPage()), 'go').dataset.autofocus = '';   // [lead] no star counter
     this.btn(list, 'GARAGE', car ? esc(car.name) : '', () => this.push(() => this.garagePage()));
     this.btn(list, 'LEADERBOARDS', '', () => this.push(() => boardsPage(this)));   // [lb]
     const mpB = this.btn(list, 'MULTIPLAYER', g.mp && g.mp.code ? 'LOBBY ' + g.mp.code : '', () => this.mpPanel());
@@ -642,16 +641,16 @@ export class Menus {
     };
     cols.flatMap((c) => c.list).forEach((m) => {
       if (m.wip) { const w = h('button', 'mp-card wip', m._col, `<div class="mp-thumb art-${esc(m.id)}"><span class="mp-wip">IN PROGRESS</span></div><div class="mp-in"><div class="mp-name">${esc(m.name)}</div><div class="mp-sub">${esc(m.sub || '')}</div></div>`); artBg(w.querySelector('.mp-thumb'), `load_${m.id}.jpg`); w.dataset.nav = ''; w._onFocus = () => { row.querySelectorAll('.mp-card').forEach((x) => x.classList.toggle('sel', x === w)); explain.innerHTML = '<span>This map is being built. It will unlock in an update.</span>'; }; w.onclick = (e) => { e.stopPropagation(); this.setFocus(w, true, true); }; return; }
-      const [len, lu] = this.dist(m.lengthKm);
+      const [len, lu] = this.dist(m.lengthKm * (m.loop && m.laps ? m.laps : 1));   // [lead] the whole run's distance (laps included)
       const mine = car ? store.carBest(m.id, car.id) : null;
       const c = h('button', 'mp-card', m._col || row, `
         <div class="mp-thumb art-${esc(m.id)}">${this.mapCardArt(m)}${this.diffBadge(m.difficulty)}${m.loop ? '<span class="mp-loop">CIRCUIT</span>' : ''}</div>
         <div class="mp-in">
           <div class="mp-name">${esc(m.name)}</div>
           <div class="mp-sub">${esc(m.sub || '')}</div>
-          <div class="mp-meta"><span><b>${len}</b>${lu}${m.loop ? ' LAP' : ''}</span>${m.corners ? `<span><b>${num(m.corners)}</b>CORNERS</span>` : `<span><b>OPEN</b>PAD</span>`}${m.loop ? `<span class="loop"><b>${m.laps ? num(m.laps) : '∞'}</b>${m.laps === 1 ? 'LAP' : 'LAPS'}</span>` : ''}</div>
-          <div class="mp-best"><span class="k">BEST</span>${m.best ? `${stars(m.best.stars || 0)}<b>${num(m.best.score)}</b>` : `${stars(0)}<span>NO SCORE YET</span>`}</div>
-          <div class="mp-best car"><span class="k">THIS CAR</span>${mine ? `${stars(mine.stars || 0)}<b>${num(mine.score)}</b>` : `<span>–</span>`}</div>
+          <div class="mp-meta"><span><b>${len}</b>${lu}</span>${m.corners ? `<span><b>${num(m.corners * (m.loop && m.laps ? m.laps : 1))}</b>CORNERS</span>` : `<span><b>OPEN</b>PAD</span>`}</div>
+          <div class="mp-best"><span class="k">BEST</span>${m.best ? `<b>${num(m.best.score)}</b>` : `<span>NO SCORE YET</span>`}</div>
+          <div class="mp-best car"><span class="k">THIS CAR</span>${mine ? `<b>${num(mine.score)}</b>` : `<span>–</span>`}</div>
           ${this.targetsHtml(m.targets, m.best ? m.best.score : null)}
           <div class="mp-play">PLAY${ICON.right}</div>
         </div>`);
@@ -733,7 +732,7 @@ export class Menus {
     if (m) {
       h('div', 'fm-card', R, `<div class="fm-card-h">${this.diffBadge(m.difficulty)}<b>${esc(m.name)}</b></div>
         <div class="fm-kv"><span>CAR</span><b>${esc(car ? car.name : '–')}</b></div>
-        <div class="fm-kv"><span>YOUR BEST</span><b>${m.best ? `${stars(m.best.stars || 0)}${num(m.best.score)}` : '–'}</b></div>
+        <div class="fm-kv"><span>YOUR BEST</span><b>${m.best ? num(m.best.score) : '–'}</b></div>
         ${this.targetsHtml(m.targets, m.best ? m.best.score : null)}`);
     }
   }
