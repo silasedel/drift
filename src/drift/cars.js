@@ -129,7 +129,7 @@ export function buildSpec(car) {
   // (was 0/5 and 1/5); dev/countersteer.mjs: more countersteer = less angle over the whole input range.
   // (muLongSlide, the rears' drive grip in a slide, stays available but is off: with the countersteer fixed it was not needed
   // and it cost the catch on the gas.)
-  S.slideDamp = S.slideDamp ?? 16; S.slideDampA = S.slideDampA ?? 0.35;
+  S.slideDamp = S.slideDamp ?? 16; S.slideDampA = S.slideDampA ?? 0.35; S.slideDampGrow = S.slideDampGrow ?? 0.5;   // (half of it while the angle grows: a handbrake tap still swings the car out)
   S.kickGain = S.kickGain ?? 14; S.kickGripK = S.kickGripK ?? 0.25;   // [drift] with the cars on stock power a clutch kick no longer broke the rears loose (0 of 28 entries): a stronger dump, and the rears' drive grip drops to 25% for the moment of the kick (no change to power-over or traction otherwise)                                     // clutch kick: the dumped revs must still break the stickier rears loose
   // [hs] brakes: about 1 g at full pedal, as a road car on good tires (40 m from 100 km/h). They used to be sized with the
   // tire grip (up to 1.8 g, 22-27 m) and stopped the car dead.

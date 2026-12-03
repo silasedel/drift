@@ -389,7 +389,7 @@ export class Vehicle {
       const cap = Math.max(0, mu * Fz[i]);
       const den = Math.max(Math.abs(vxw), 2.2);
       rollF += (SURF_DRAG[this.surf[i]] ?? 0.014) * Fz[i];
-      if (!front) { const k = rk[i - 2]; k[0] = vxw; k[1] = vyw; k[2] = cap; k[3] = den; continue; }
+      if (!front) { const k = rk[i - 2]; k[0] = vxw; k[1] = vyw; k[2] = cap * (1 - (1 - (S.hbGripK ?? 1)) * clamp(this.handbrake, 0, 1)); k[3] = den; continue; }   // [hb] a locked rear slides on less (hbGripK): a tap starts the slide without bleeding the speed away
       const syn = (vyw / den) / S.slipPeakA;
       // non-driven (or part-driven) front: longitudinal force is commanded, lateral takes what is left of the ellipse
       let cmd = -Math.sign(vxw) * brakeF * S.brakeBias * 0.5 * (Math.abs(vxw) < 0.4 ? Math.abs(vxw) / 0.4 : 1);
@@ -469,7 +469,7 @@ export class Vehicle {
     // [hold] in a slide, the angle's rate of change is damped (slideDamp): tire relaxation and the fronts' aligning torque
     // that a planar model leaves out. A drift's angle then answers the throttle and the wheel progressively instead of
     // snapping straight or swinging round the moment the inputs change.
-    if (S.slideDamp) this.r -= this.betaDot * S.slideDamp * clamp((aRear - (S.slideDampA ?? 0.14)) / 0.17, 0, 1) * dt;
+    if (S.slideDamp) this.r -= this.betaDot * S.slideDamp * clamp((aRear - (S.slideDampA ?? 0.14)) / 0.17, 0, 1) * (this.beta * this.betaDot > 0 ? (S.slideDampGrow ?? 1) : 1) * dt;   // (slideDampGrow: less of it while the angle is growing, so an entry still swings out)
     this.x += this.vx * dt; this.z += this.vz * dt; this.h += this.r * dt;
     // creep to a halt
     if (speed < 0.35 && this.throttle < 0.05 && Math.abs(driveT) < 30) { const f = 1 - Math.min(1, dt * 6); this.vx *= f; this.vz *= f; this.r *= f; }
