@@ -6,6 +6,11 @@ phone as the steering wheel, pedals and handbrake.
 
 ## Play
 
+**In your browser, nothing to install:** https://silasedel.github.io/drift-world/
+(The phone-as-controller pairing needs the local server below; on the website you can still play on a phone with its touch controls.)
+
+To run it yourself:
+
 Double-click **`Play Drift World.command`** (first run installs what it needs), or:
 
 ```bash
