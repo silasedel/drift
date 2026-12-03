@@ -108,7 +108,7 @@ export class Road {
     this.uniforms = { uWet: { value: opts.wet || 0 }, uFinish: { value: this.loop ? this.sLine : this.sFinish }, uStart: { value: this.loop ? -1e9 : this.sLine }, uLine: { value: new THREE.Color(opts.lineColor ?? 0xe8e8e2) }, uLot: { value: opts.style === 'lot' ? 1 : 0 }, uCentre: { value: opts.centre === 'none' ? 0 : opts.centre === 'double' ? 2 : 1 }, uLanes: { value: opts.lanes || 0 }, uEdge: { value: opts.edgeLine === false ? 0 : 1 },   // [city] lanes per direction (white dashed dividers), edge line on/off
       // [render] wet-road planar reflection, filled in by reflect.js (uPlanarOn 0 = plain environment reflections)
       tPlanar: { value: null }, uPlanarMat: { value: new THREE.Matrix4() }, uPlanarOn: { value: 0 },
-      uWear: { value: 0 }, uSnowCov: { value: [new THREE.Vector2(-1e9, -1e9), new THREE.Vector2(-1e9, -1e9), new THREE.Vector2(-1e9, -1e9), new THREE.Vector2(-1e9, -1e9)] }, uSnow: { value: new THREE.Vector4(0, 0, 0, 0) }, uSnowW: { value: new THREE.Vector4(1, 0, 0, 0) },   // [atmo] snow on the tarmac: edge banks, dusting, blowing powder | wind x, z (m/s), speed, metres travelled along it
+      uWear: { value: 0 }, uRoadTone: { value: 1 }, uSnowCov: { value: [new THREE.Vector2(-1e9, -1e9), new THREE.Vector2(-1e9, -1e9), new THREE.Vector2(-1e9, -1e9), new THREE.Vector2(-1e9, -1e9)] }, uSnow: { value: new THREE.Vector4(0, 0, 0, 0) }, uSnowW: { value: new THREE.Vector4(1, 0, 0, 0) },   // [atmo] snow on the tarmac: edge banks, dusting, blowing powder | wind x, z (m/s), speed, metres travelled along it
       uGloss: { value: 0 }, uLap: { value: this.loop ? Math.max(1, Math.round(this.lapLength / 12)) * 12 : 0 } };   // [rp] uLap > 0: closed circuit (the lap in the surface's own `rs` units, see kq in buildSurface): the finish band wraps across the mesh seam   // [rp] 0..1 polish of the dry surface (looks.js roadGloss): worn tarmac sheen toward a low sun, the ring's metal deck
     // [td] a cambered section pivots about its LOW edge (the ground under the road is flat, so the deck is lifted and the
     // high side stands on an embankment): lift = centre-line height above the track line
@@ -161,7 +161,7 @@ export class Road {
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aRoad; varying vec3 vRoad;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRoad = aRoad;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', /* glsl */`#include <common>
         varying vec3 vRoad; uniform float uWet, uFinish, uStart, uLot, uCentre, uLanes, uEdge; uniform vec3 uLine;
-        uniform sampler2D tPlanar; uniform mat4 uPlanarMat; uniform float uPlanarOn; uniform float uGloss; uniform float uLap; uniform vec4 uSnow, uSnowW; uniform float uWear; uniform vec2 uSnowCov[4];
+        uniform sampler2D tPlanar; uniform mat4 uPlanarMat; uniform float uPlanarOn; uniform float uGloss; uniform float uLap; uniform vec4 uSnow, uSnowW; uniform float uWear, uRoadTone; uniform vec2 uSnowCov[4];
         // [render] mirror of the scene in the wet surface: rippled by the asphalt normal map, blurred (mips) and stretched
         // toward the viewer by roughness, the way lights smear on damp tarmac
         vec3 roadPlanar(vec3 ibl, float rough, vec2 ripple, vec3 wp) {
@@ -178,6 +178,7 @@ export class Road {
         float lineAA(float d, float w){ float a = fwidth(d) * 1.2; return 1.0 - smoothstep(w - a, w + a, abs(d)); }`)
         .replace('#include <map_fragment>', /* glsl */`#include <map_fragment>
         float rt = vRoad.x, rs = vRoad.y, rw = vRoad.z;
+        diffuseColor.rgb *= uRoadTone;                                                    // [atmo] per-map tarmac albedo (env.roadTone)
         float big = rnoise(vec2(rt, rs) * 0.11), fine = rnoise(vec2(rt * 3.0, rs * 0.7));
         // tarmac variation: patches, a rubbered-in line, tar seams
         diffuseColor.rgb *= 0.86 + 0.24 * big;

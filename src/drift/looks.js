@@ -181,14 +181,21 @@ for (const k in ATMO) if (LOOKS[k]) Object.assign(LOOKS[k], ATMO[k]);
 // [atmo] photographic pass (the mockups as the bar for every map): weathered tarmac with a grazing sheen, no blue cast in the
 // asphalt shade (shadow tints and skylight fill pulled toward neutral), greens and autumn colours less loud (vibrance and
 // saturation down a step where they read neon), filmic roll-off kept
+// key:fill: the user's Red Rock mockup is the lighting model for every clear day: the sun carries the frame (~4-6:1 over
+// the sky fill), crisp dark cast shadows that still hold detail, darker richer tarmac (roadTone), less auto-exposure lift
 const PHOTO = {
-  valley: { roadWear: 0.7, vibrance: 0.14, saturation: 1.02, shadowTint: [-0.004, 0.001, 0.005], envTint: [0.94, 0.99, 1.04] },
+  valley: { ambient: 0.92, envIntensity: 0.48, roadTone: 0.82, roadWear: 0.7, vibrance: 0.14, saturation: 1.02, shadowTint: [-0.004, 0.001, 0.005], envTint: [0.94, 0.99, 1.04] },
   heights: { roadWear: 0.5, shadowTint: [-0.003, 0.0, 0.007], envTint: [0.95, 0.99, 1.03] },   // snow shade stays cool, the tarmac not indigo
-  redrock: { roadWear: 0.85, roadGloss: 0.3, vibrance: 0.14, saturation: 1.0, shadowTint: [-0.003, 0.001, 0.006], envTint: [0.95, 0.99, 1.03] },
+  // Red Rock to the user's lighting mockup: a hard desert sun with a real key:fill ratio (~5:1: sun up, sky fill and ambient
+  // down), the sun lower (36 deg) so cliffs model in light and shade and the car throws a crisp shadow beside itself, less
+  // mid-distance haze, a deeper sky, darker richer tarmac (less bleaching), micro-contrast in the grade
+  redrock: { sunDir: sun(-95, 36), sunIntensity: 7.6, ambient: 0.62, envIntensity: 0.32, hemiSky: 0xa8b2c6, hemiGround: 0x6a4030, ae: 0.25, roadTone: 0.68,
+    fogDensity: 0.00007, fogUniform: 0.000018, haze: 1.2, mist: 0, skyAureole: 0.15, panoSat: 1.15, panoGain: 0.95, cloudOver: 0.3,
+    roadWear: 0.45, roadGloss: 0.35, vibrance: 0.14, saturation: 1.02, contrast: 1.16, shadowTint: [0, 0, 0.002], envTint: [0.99, 1.0, 1.01], exposure: 0.84 },
   coast: { roadWear: 0.6, hemiSky: 0xa6a2b4, envTint: [0.94, 0.97, 1.04], shadowTint: [-0.003, 0.0, 0.007] },   // the violet shade kept, a step less blue on the road
-  circuit: { roadWear: 0.25, vibrance: 0.06, saturation: 0.92, shadowTint: [-0.002, 0.001, 0.005], envTint: [0.95, 0.99, 1.03] },
-  cota: { roadWear: 0.35, vibrance: 0.12, saturation: 1.0, shadowTint: [-0.003, 0.001, 0.006], envTint: [0.92, 0.98, 1.05] },
-  airfield: { roadWear: 0.5, shadowTint: [-0.004, 0.001, 0.006], envTint: [0.92, 0.98, 1.06] },
+  circuit: { sunIntensity: 7.4, ambient: 0.72, envIntensity: 0.36, hemiSky: 0xa8b6cc, ae: 0.3, roadTone: 0.74, fogDensity: 0.0001, roadWear: 0.25, vibrance: 0.06, saturation: 0.92, shadowTint: [-0.002, 0.001, 0.005], envTint: [0.95, 0.99, 1.03] },
+  cota: { sunIntensity: 6.2, ambient: 0.74, envIntensity: 0.4, ae: 0.3, roadTone: 0.8, roadWear: 0.35, vibrance: 0.12, saturation: 1.0, shadowTint: [-0.003, 0.001, 0.006], envTint: [0.92, 0.98, 1.05] },
+  airfield: { sunIntensity: 6.2, ambient: 0.72, envIntensity: 0.4, ae: 0.3, roadTone: 0.85, roadWear: 0.5, shadowTint: [-0.004, 0.001, 0.006], envTint: [0.92, 0.98, 1.06] },
   sakura: { roadWear: 0.55 },
   harbor: { roadWear: 0.6 },
   city: { roadWear: 0.5, mist: 0.0006, halo: 0.32 },
