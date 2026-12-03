@@ -21,6 +21,14 @@ const STREET = [
   { name: 'bld_b28', w: 31.3, d: 23.6, yaw: 0, glass: 0.1, k: 1 },
   { name: 'bld_sf6', w: 9.0, d: 12.3, yaw: 0, glass: 0.12, k: 2 },
   { name: 'bld_off5', w: 65.5, d: 56.6, yaw: 0, glass: 0.14, k: 1 },
+  { name: 'bld_b23', w: 19.2, d: 21.9, yaw: 0, glass: 0.2, k: 2 },
+  { name: 'bld_off4', w: 32.0, d: 31.4, yaw: 0, glass: 0.16, k: 3 },
+  { name: 'SHOPS' },                                                                       // a run of small shopfronts
+];
+// small shops for the SHOPS runs: shallow fronts get a plain back building so the row reads solid from an angle
+const SHOPS = [
+  { name: 'bld_sf1', w: 5.2, d: 3.1, yaw: 0, glass: 0.18, back: [7.0, 12] },
+  { name: 'bld_sf6', w: 9.0, d: 12.3, yaw: 0, glass: 0.12 },
 ];
 const SKY = [
   { name: 'tower_dark', r: 40, glass: 0.16 }, { name: 'tower_glass', r: 38, glass: 0.22 }, { name: 'tower_slim', r: 38, glass: 0.18 },
@@ -61,7 +69,7 @@ function nightFacade(mat, glassLum) {
           vec3 room = mix(vec3(1.0, 0.68, 0.36), vec3(0.72, 0.82, 1.0), step(0.86, fhash(cell + 7.3)));
           float soft = smoothstep(0.0, 0.18, f.x) * smoothstep(1.0, 0.82, f.x) * smoothstep(0.02, 0.22, f.y) * smoothstep(1.0, 0.75, f.y);
           float shop = (1.0 - smoothstep(4.2, 5.0, up)) * step(0.3, up);
-          totalEmissiveRadiance += glass * (on * soft * room * (0.35 + 0.8 * fhash(cell + 3.1)) * 1.15 + shop * vec3(1.0, 0.8, 0.58) * 0.75);
+          totalEmissiveRadiance += glass * (on * soft * room * (0.35 + 0.8 * fhash(cell + 3.1)) * 1.15 + shop * vec3(1.0, 0.74, 0.48) * 0.42);
         }`);
   };
   m.customProgramCacheKey = () => 'city-night-facade';
@@ -87,7 +95,7 @@ export async function dressCity(level, A) {
   const _pr = {}; const clearOf = (x, z, need) => { tr.project(x, z, -1, _pr); return _pr.d - E(_pr.s) >= need; };
   const yAt = (s) => tr.y(Math.max(0, Math.min(tr.length, s)));
   const lists = {}; const put = (name, x, y, z, yaw, sc = 1, hex = null) => (lists[name] || (lists[name] = [])).push([x, y, z, yaw, sc, hex]);
-  const boxes = [], glows = [], spots = [], decals = [], asphalt = [];
+  const boxes = [], glows = [], spots = [], decals = [], asphalt = [], walks = [], backs = [];
   const box = (x, y, z, sx, sy, sz, yaw, hex, k = 1) => boxes.push([x, y, z, sx, sy, sz, yaw, hex, k]);
   const sA = road.iMin * ds - 120, sB = road.iMax * ds + 160;
 
@@ -108,8 +116,9 @@ export async function dressCity(level, A) {
   const SIDE = [];
   for (let s = sA + 70, k = 0; s < sB - 40; k++) {
     const side = hash(k * 3.7) < 0.5 ? -1 : 1, w = 12;
-    if (!raised(s, 40) && !nearX(s, 40) && Math.abs(tr.curvature(s)) < 1 / 200) SIDE.push({ s, side, w, both: hash(k * 9.1) < 0.35 });
-    s += 120 + hash(k * 5.3) * 90;
+    const ok = !raised(s, 34) && !nearX(s, 32) && Math.abs(tr.curvature(s)) < 1 / 150 && Math.abs(tr.curvature(s - 10)) < 1 / 150 && Math.abs(tr.curvature(s + 10)) < 1 / 150;
+    if (ok) SIDE.push({ s, side, w, both: hash(k * 9.1) < 0.45 });
+    s += ok ? 80 + hash(k * 5.3) * 60 : 12;
   }
   const inSide = (s, side, pad = 0) => SIDE.some((q) => (q.side === side || q.both) && Math.abs(s - q.s) < q.w / 2 + pad);
 
@@ -144,13 +153,15 @@ export async function dressCity(level, A) {
     for (let i = 2; i < n - 2; i++) { const h = tr.head[i], t = side * (road.rw[i] + road.railOff + SW + 0.6); pts.push([tr.px[i] - Math.cos(h) * t, tr.pz[i] + Math.sin(h) * t, i * ds, h]); }
     const cum = [0]; for (let k = 1; k < pts.length; k++) cum.push(cum[k - 1] + Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]));
     const dAt = (s) => { let k = 0; while (k < pts.length - 1 && pts[k][2] < s) k++; return cum[k]; };
-    let d = dAt(sA), lot = 0; const dEnd = dAt(sB);
+    let d = dAt(sA), lot = 0, shopRun = 0; const dEnd = dAt(sB);
     while (d < dEnd) {
       lot++;
-      const pick = STREET[Math.floor(hash(lot * 7.31 + side * 3.3) * STREET.length)], sc = 0.9 + hash(lot * 2.9 + side) * 0.22, w = pick.w * sc;
+      let pick = STREET[Math.floor(hash(lot * 7.31 + side * 3.3) * STREET.length)];
+      if (pick.name === 'SHOPS' || shopRun > 0) { if (shopRun <= 0) shopRun = 3 + Math.floor(hash(lot * 1.9) * 4); pick = SHOPS[Math.floor(hash(lot * 3.7 + side) * SHOPS.length)]; shopRun--; }
+      const sc = pick.back ? 1.0 : 0.9 + hash(lot * 2.9 + side) * 0.22, w = pick.w * sc;
       const ch = walk(pts, d, w); if (!ch) { d += 6; continue; }
       const [a, b] = ch, sMid = (a[2] + b[2]) / 2;
-      if (raised(sMid, 30) || outsideX(a[2], side) || outsideX(b[2], side) || inSide(a[2], side, 2) || inSide(b[2], side, 2) || inSide(sMid, side, 2)) { d += 6; continue; }
+      if (raised(sMid, 30) || outsideX(a[2], side) || outsideX(b[2], side) || inSide(a[2], side, SW + 1) || inSide(b[2], side, SW + 1) || inSide(sMid, side, SW + 1)) { d += 6; shopRun = 0; continue; }
       const yaw = Math.atan2(b[0] - a[0], b[1] - a[1]) + (side < 0 ? -Math.PI / 2 : Math.PI / 2);   // front (+Z) toward the road
       const nx = Math.sin(yaw), nz = Math.cos(yaw), dd = pick.d * sc, cx = (a[0] + b[0]) / 2 - nx * dd / 2, cz = (a[1] + b[1]) / 2 - nz * dd / 2;
       // the whole footprint must keep clear of every leg of the road (and its sidewalk)
@@ -158,7 +169,10 @@ export async function dressCity(level, A) {
       for (const [fa, fb] of [[-0.5, 0], [0.5, 0], [0, 0], [-0.5, 0.5], [0.5, 0.5], [-0.5, 1], [0.5, 1], [0, 1]]) { const x = cx + ux * w * fa - nx * dd * (fb - 0.5), z = cz + uz * w * fa - nz * dd * (fb - 0.5); if (!clearOf(x, z, SW + 0.2)) { ok = false; break; } }
       if (!ok) { d += 6; continue; }
       put(pick.name, cx, yAt(sMid) + CURB - 0.05, cz, yaw + pick.yaw, sc);
-      d += w + 0.6 + (hash(lot * 4.1) < 0.25 ? 3.5 : 0);                                     // party walls, now and then a service alley
+      if (pick.back) { const [bh, bd] = pick.back, bx = cx - nx * (dd / 2 + bd / 2), bz = cz - nz * (dd / 2 + bd / 2); backs.push([bx, yAt(sMid) + CURB + bh / 2 - 0.1, bz, w + 0.02, bh, bd, yaw, [0x4e3e36, 0x5c5048, 0x3e3a38][lot % 3], 0.9]); }
+      const alley = !pick.back && hash(lot * 4.1) < 0.25;
+      if (alley) { const ax = (b[0]) + (b[0] - a[0]) / w * 1.75 - nx * 5, az = b[1] + (b[1] - a[1]) / w * 1.75 - nz * 5; put('fu_dumpster', ax, yAt(sMid) + CURB - 0.05, az, yaw + Math.PI / 2 + (hash(lot) - 0.5) * 0.3); }
+      d += w + (pick.back || pick.name === 'bld_sf6' ? 0.05 : 0.6) + (alley ? 3.5 : 0);   // party walls, now and then a service alley with a dumpster
     }
   }
   // the outside corners of each intersection: a building facing the cross street
@@ -191,6 +205,12 @@ export async function dressCity(level, A) {
     const L = 46, cx = tr.px[i] + nx * (e + L / 2), cz = tr.pz[i] + nz * (e + L / 2);
     if (!clearOf(cx + nx * L / 2, cz + nz * L / 2, 6)) continue;
     asphalt.push([cx, y - 0.02, cz, q.w + 0.6, L, Math.atan2(nx, nz)]);
+    for (const o of [-1, 1]) {                                                              // the side street's own sidewalks, a utility pole line, cars at the curb
+      const lx = fx * o * (q.w / 2 + 0.3 + SW / 2), lz = fz * o * (q.w / 2 + 0.3 + SW / 2), L2 = L - SW - 0.3;
+      walks.push([cx + nx * (SW + 0.3) / 2 + lx, y, cz + nz * (SW + 0.3) / 2 + lz, SW, L2, Math.atan2(nx, nz)]);
+      for (let u = SW + 6; u < L; u += 26) { const px = tr.px[i] + nx * (e + u) + fx * o * (q.w / 2 + 0.3 + SW - 0.6), pz = tr.pz[i] + nz * (e + u) + fz * o * (q.w / 2 + 0.3 + SW - 0.6); put(o > 0 ? 'fu_pole' : 'fu_trashcan', px, y + CURB, pz, Math.atan2(fx, fz)); }
+      if (hash(s * 5.1 + o) < 0.7) parked.push([CARS[Math.floor(hash(s * 0.31 + o) * CARS.length)], tr.px[i] + nx * (e + 20 + o * 6) + fx * o * (q.w / 2 - 1.3), y, tr.pz[i] + nz * (e + 20 + o * 6) + fz * o * (q.w / 2 - 1.3), Math.atan2(nx, nz) + (o > 0 ? Math.PI : 0), PAINT[Math.floor(hash(s * 2.3 + o) * PAINT.length)]]);
+    }
     // crosswalk across the side street just in from the main road; centre lines down it
     for (let k = -Math.floor(q.w / 2) + 1; k <= Math.floor(q.w / 2) - 1; k++) decals.push([tr.px[i] + nx * (e + 2.2) + fx * k, y + 0.012, tr.pz[i] + nz * (e + 2.2) + fz * k, 0.5, 3.0, h + Math.PI / 2, 1]);
     for (let u = 7; u < L; u += 1) for (const o of [-0.14, 0.14]) if ((u % 1) === 0) decals.push([tr.px[i] + nx * (e + u) + fx * o, y + 0.012, tr.pz[i] + nz * (e + u) + fz * o, 0.1, 1.02, Math.atan2(nx, nz), 2]);
@@ -208,6 +228,20 @@ export async function dressCity(level, A) {
     const { V, f0, f1, rw, y, c, out } = x, L = 44;
     asphalt.push([V[0] + f0[0] * (L / 2 + rw * 0.2), y - 0.02, V[1] + f0[1] * (L / 2 + rw * 0.2), 2 * rw + 0.6, L + rw * 2, Math.atan2(f0[0], f0[1])]);
     asphalt.push([V[0] - f1[0] * (L / 2 + rw * 0.2), y - 0.02, V[1] - f1[1] * (L / 2 + rw * 0.2), 2 * rw + 0.6, L + rw * 2, Math.atan2(f1[0], f1[1])]);
+    for (const [dx, dz] of [[f0[0], f0[1]], [-f1[0], -f1[1]]]) for (const o of [-1, 1]) {      // sidewalks down both stubs
+      const px = dz, pz = -dx, a0 = rw + 0.3 + SW + 0.2, len = L + rw - a0;
+      walks.push([V[0] + dx * (a0 + len / 2) + px * o * (rw + 0.3 + SW / 2), y, V[1] + dz * (a0 + len / 2) + pz * o * (rw + 0.3 + SW / 2), SW, len, Math.atan2(dx, dz)]);
+    }
+    {                                                                                      // the plaza in the inside corner
+      const px = V[0] + (f1[0] - f0[0]) * (rw + 9), pz = V[1] + (f1[1] - f0[1]) * (rw + 9), yy = y + CURB, k = Math.round(hash(px) * 10);
+      if (clearOf(px, pz, 5.5)) {
+        put(k % 3 ? 'fu_clock' : 'fu_kiosk', px, yy, pz, Math.atan2(f1[0] - f0[0], f1[1] - f0[1]) + Math.PI);
+        for (const [a2, b2] of [[3, 0], [-3, 0], [0, 3]]) { const qx = px + f1[0] * a2 - f0[0] * b2, qz = pz + f1[1] * a2 - f0[1] * b2; put('fu_planter', qx, yy, qz, 0); }
+        put('fu_bench2', px - f0[0] * -3.2, yy, pz - f0[1] * -3.2, Math.atan2(f1[0], f1[1])); put('fu_trashcan', px + f1[0] * 4.6, yy, pz + f1[1] * 4.6, 0);
+      }
+      const sx = V[0] + (f1[0] - f0[0]) * (rw + 17), sz = V[1] + (f1[1] - f0[1]) * (rw + 17);
+      if (k % 2 === 0 && clearOf(sx, sz, 10)) put('fu_subway', sx, y + CURB, sz, Math.atan2(f0[0] - f1[0], f0[1] - f1[1]));   // a Metro entrance
+    }
     // crosswalks: across the entry and exit just outside the corner, and across both stubs
     for (const [cx0, cz0, dir, w] of [[V[0] - f0[0] * (rw + 4.5), V[1] - f0[1] * (rw + 4.5), f0, rw], [V[0] + f1[0] * (rw + 4.5), V[1] + f1[1] * (rw + 4.5), f1, rw], [V[0] + f0[0] * (rw + 4.5), V[1] + f0[1] * (rw + 4.5), f0, rw], [V[0] - f1[0] * (rw + 4.5), V[1] - f1[1] * (rw + 4.5), f1, rw]]) {
       const px = dir[1], pz = -dir[0];
@@ -242,9 +276,15 @@ export async function dressCity(level, A) {
     if (raised(s, 6) || outsideX(s, side) || inSide(s, side, 4)) continue;
     const i = Math.round(s / ds), h = tr.head[i], y = tr.py[i] + CURB, e = road.rw[i] + road.railOff, r = hash(m * 1.37 + side * 9);
     if ((inTag('palms', s, 0) && m % 2 === 0) || r < 0.06) { const p = P(s + 3, side * (e + 1.5)); put('palm_coconut', p.x, y - 0.1, p.z, hash(m + side) * 6.28, 0.8 + hash(m * 3 + side) * 0.35); continue; }
-    if (r < 0.2) { const p = P(s, side * (e + 0.55)); put('st_hydrant', p.x, y, p.z, h + hash(m) * 6.28); continue; }
-    if (r < 0.34 && hash(Math.floor(s / 90) + side * 5) < 0.4) for (let k = 0; k < 2; k++) { const p = P(s + k * 6.5, side * (e + 0.5)); put('st_meter', p.x, y, p.z, h + (side < 0 ? Math.PI / 2 : -Math.PI / 2)); }
-    if (r > 0.985) { const p = P(s, side * (e + 2.4)); put('st_shelter', p.x, y, p.z, h + (side < 0 ? Math.PI : 0)); }
+    const face = h + (side < 0 ? -Math.PI / 2 : Math.PI / 2);                                // +Z toward the street
+    if (r < 0.16) { const p = P(s, side * (e + 0.55)); put('st_hydrant', p.x, y, p.z, h + hash(m) * 6.28); continue; }
+    if (r < 0.3 && hash(Math.floor(s / 90) + side * 5) < 0.45) { for (let k = 0; k < 2; k++) { const p = P(s + k * 6.5, side * (e + 0.5)); put('st_meter', p.x, y, p.z, face); } continue; }
+    if (r < 0.4) { const p = P(s, side * (e + 0.65)); put(r < 0.35 ? 'fu_trashcan' : 'fu_trashsmall', p.x, y, p.z, hash(m * 3) * 6.28); continue; }
+    if (r < 0.46) { const p = P(s, side * (e + 3.6)); put(r < 0.43 ? 'fu_bench' : 'fu_bench2', p.x, y, p.z, r < 0.43 ? h : face); continue; }
+    if (r < 0.5) { const p = P(s, side * (e + 0.7)); put('fu_mailbox', p.x, y, p.z, face); continue; }
+    if (r < 0.52) { const p = P(s, side * (e + 3.4)); put(r < 0.51 ? 'fu_kiosk' : 'fu_parking', p.x, y, p.z, face); continue; }
+    if (r < 0.62) { const p = P(s, side * (road.rw[i] + 0.12)); put('fu_stormdrain', p.x, tr.py[i] - 0.025, p.z, h); }   // curb inlet in the gutter
+    if (r > 0.985) { const p = P(s, side * (e + 2.4)); put('st_shelter', p.x, y, p.z, h + (side < 0 ? Math.PI : 0)); const t2 = P(s + 6, side * (e + 0.7)); put('fu_trashcan', t2.x, y, t2.z, 0); const b2 = P(s - 6.5, side * (e + 3.6)); put('fu_bench', b2.x, y, b2.z, h); }
     else if (r > 0.95) { const p = P(s, side * (e + 0.45)); put(r > 0.975 ? 'sg_speed' : 'sg_noparking', p.x, y, p.z, h + (side < 0 ? 0 : Math.PI) + (hash(m) - 0.5) * 0.2); }
   }
   for (let s = sA + 40, m = 0; s < sB; s += 38 + hash(m * 3.3) * 40, m++) {
@@ -276,7 +316,7 @@ export async function dressCity(level, A) {
 
   // ---- build
   const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), V3 = new THREE.Vector3(), S3 = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), COL = new THREE.Color();
-  const glassOf = (name) => (STREET.find((b) => b.name === name) || SKY.find((b) => b.name === name) || {}).glass;
+  const glassOf = (name) => (STREET.find((b) => b.name === name) || SHOPS.find((b) => b.name === name) || SKY.find((b) => b.name === name) || {}).glass;
   let nObj = 0;
   const instance = async (name, list, o = {}) => {
     if (!A || !list.length) return 0; const parts = await A.loadPropMeshes(name).catch(() => []); if (!parts.length) return 0;
@@ -285,18 +325,19 @@ export async function dressCity(level, A) {
       let mat = part.material;
       if (gl !== undefined) { if (!mats.has(mat)) mats.set(mat, nightFacade(mat, gl)); mat = mats.get(mat); }
       const paint = o.paint && /paint/i.test(mat.name || '');
-      // many small props: split into 320 m cells so frustum culling drops the ones behind and beside the camera
-      const cells = new Map(); for (const c of list) { const key = list.length > 40 ? Math.floor(c[0] / 320) + ',' + Math.floor(c[2] / 320) : '0'; if (!cells.has(key)) cells.set(key, []); cells.get(key).push(c); }
+      // many small props: split into 520 m cells so frustum culling drops the ones behind and beside the camera
+      const cells = new Map(); for (const c of list) { const key = list.length > 40 && !/^(bld_|tower_)/.test(name) ? Math.floor(c[0] / 520) + ',' + Math.floor(c[2] / 520) : '0'; if (!cells.has(key)) cells.set(key, []); cells.get(key).push(c); }
       for (const L of cells.values()) {
         const im = new THREE.InstancedMesh(part.geometry, mat, L.length);
-        L.forEach((c, i) => { M4.compose(V3.set(c[0], c[1], c[2]), Q.setFromAxisAngle(UP, c[3]), S3.setScalar(c[4] || 1)); im.setMatrixAt(i, M4); if (paint) im.setColorAt(i, COL.set(c[5] ?? 0xffffff)); });
+        L.forEach((c, i) => { M4.compose(V3.set(c[0], c[1], c[2]), Q.setFromAxisAngle(UP, c[3]), S3.setScalar(c[4] || 1)); im.setMatrixAt(i, M4); if (paint || o.tint) im.setColorAt(i, COL.set(o.tint ?? c[5] ?? 0xffffff)); });
         im.castShadow = false; im.receiveShadow = true; im.computeBoundingSphere(); im.frustumCulled = true; im.name = 'city:' + name; level.root.add(im);
       }
     }
     nObj += list.length; return list.length;
   };
   for (const [k, l] of Object.entries(closureProps(level))) for (const c of l) put(k, ...c);   // the two ends of the route
-  for (const [name, list] of Object.entries(lists)) await instance(name, list, { cast: /^(st_|cone|barrier|palm)/.test(name) });
+  const TINT = { fu_pole: 0x5a4838, fu_mailbox: 0x39424e };   // these two came without their textures: weathered wood, painted steel
+  for (const [name, list] of Object.entries(lists)) await instance(name, list, { tint: TINT[name] });
   { const byCar = {}; for (const p of parked) (byCar[p[0]] || (byCar[p[0]] = [])).push([p[1], p[2], p[3], p[4], 1, p[5]]); for (const [k, l] of Object.entries(byCar)) await instance(k, l, { paint: true, cast: true }); }
   // side-street asphalt (under the road surface where they overlap) and painted decals
   if (asphalt.length) {
@@ -309,12 +350,22 @@ export async function dressCity(level, A) {
     asphalt.forEach((a, i) => { M4.compose(V3.set(a[0], a[1], a[2]), Q.setFromAxisAngle(UP, a[5]), S3.set(a[3], 1, a[4])); im.setMatrixAt(i, M4); });
     im.receiveShadow = true; im.frustumCulled = false; im.name = 'city:sidestreets'; level.root.add(im);
   }
+  if (walks.length) {
+    const T = A ? await A.loadTexSet('sidewalk').catch(() => null) : null, geo = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
+    const m = new THREE.MeshStandardMaterial({ color: 0xb8b4ac, roughness: 1, metalness: 0, envMapIntensity: 0.4 });
+    if (T) { m.map = T.map; m.normalMap = T.normalMap; m.roughnessMap = T.armMap; }
+    m.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n vec4 sw = modelMatrix * instanceMatrix * vec4(position, 1.0);\n vec2 suv = (abs(normal.y) > 0.5 ? sw.xz : vec2(sw.x + sw.z, sw.y * 4.0)) / 2.4;\n#ifdef USE_MAP\n vMapUv = suv;\n#endif\n#ifdef USE_NORMALMAP\n vNormalMapUv = suv;\n#endif\n#ifdef USE_ROUGHNESSMAP\n vRoughnessMapUv = suv;\n#endif'); };
+    m.customProgramCacheKey = () => 'city-sidewalk-box';
+    const im = new THREE.InstancedMesh(geo, m, walks.length);
+    walks.forEach((a, i) => { M4.compose(V3.set(a[0], a[1] - 0.02, a[2]), Q.setFromAxisAngle(UP, a[5]), S3.set(a[3], CURB + 0.05, a[4])); im.setMatrixAt(i, M4); });
+    im.receiveShadow = true; im.frustumCulled = false; im.name = 'city:sidestreet_walks'; level.root.add(im);
+  }
   if (decals.length) {
     const im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.004, 1), new THREE.MeshStandardMaterial({ roughness: 0.75, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), decals.length);
     decals.forEach((d, i) => { M4.compose(V3.set(d[0], d[1], d[2]), Q.setFromAxisAngle(UP, d[5]), S3.set(d[3], 1, d[4])); im.setMatrixAt(i, M4); im.setColorAt(i, COL.set(d[6] === 2 ? 0xc8a038 : 0xd0d0cc).multiplyScalar(0.62 + hash(d[0] + d[2]) * 0.2)); });
     im.receiveShadow = true; im.frustumCulled = false; im.name = 'city:paint'; level.root.add(im);
   }
-  boxesMesh(level, boxes, { name: 'city:steel', roughness: 0.6, metalness: 0.4, cast: false }); glowMesh(level, glows);
+  boxesMesh(level, boxes, { name: 'city:steel', roughness: 0.6, metalness: 0.4, cast: false }); boxesMesh(level, backs, { name: 'city:backs', roughness: 0.92, metalness: 0, cast: false }); glowMesh(level, glows);
   lampPool(level, spots, 0xffe6c8, 1500, 6, 40, 80, 150);
   level.cityStats = { objects: nObj, buildings: Object.entries(lists).filter(([k]) => /^bld_|^tower_/.test(k)).reduce((a, [, l]) => a + l.length, 0), sideStreets: SIDE.length, intersections: X.length, boxes: boxes.length, decals: decals.length, lamps: level.lampHeads.length };
 }
