@@ -161,7 +161,7 @@ export class Game {
     // driver reset): never while driving. Mid-run it is only noted ('defer') and applied at the next loading screen or menu.
     this.renderer.onSlow = (last) => { if (this.settings.quality !== 'auto') return false; const n = last ? ['ultra', 'high', 'medium', 'low'] : ['ultra', 'high', 'medium'], k = n.indexOf(this.renderer.qualityName); if (k < 0 || k >= n.length - 1) return false; if (this.state !== 'menu' && this.state !== 'title' && this.state !== 'loading') { this._tierDue = n[k + 1]; return 'defer'; } this.applyTier(n[k + 1]); return true; };
     this.renderer.onLost = () => { this.pause(); };
-    this.renderer.onRestored = () => { this.level && this.level.setupShadows(this.renderer.q); this.recoverGPU(); };   // [stab]
+    this.renderer.onRestored = () => { this.level && this.level.setupShadows(this.renderer.q); };
     if (this.settings.quality === 'auto' && !P.has('dev')) { try { const b = this.autoTier = await this.renderer.benchmarkTier(); if (b && b.tier !== this.renderer.qualityName) { this.renderer.applyQuality(b.tier); this.level.setupShadows(this.renderer.q); } } catch (e) { /* keep the default tier */ } }
     this.booting = false; this.menus.loading(false);
     if (devMap) { this.boot_.el && this.boot_.el.remove(); this.boot_.el = null; }   // [intro] otherwise the title intro ends the boot screen (below)
@@ -339,7 +339,6 @@ export class Game {
     this.menus.loading(true, 'LOADING ' + MAPS[mapId].name, this.tip, 0); await painted();   // the card is on screen before any heavy work
     if (this.menus.loadingArt) { await this.menus.loadingArt(800); await painted(); }   // [ui] with the map's art in it
     this.syncGarage && this.syncGarage(); this.syncShowroomRes && this.syncShowroomRes();   // the car leaves the garage now, so its map shaders are warmed below
-    if (this.mCar && this.mCar.trimCars) { try { await this.mCar.trimCars([this.save.car]); } catch (e) { /* keep going */ } }   // [stab] the garage's warm cars (up to ~0.5 GB of GPU memory) go before the map loads
     this.applyDueTier();
     if (this.mp && this.mp.host) this.mp.hostGroup(mapId);   // [mp] the host takes the whole lobby along
     this._loadScale = 0.7;   // [ui] map load fills the bar to 70%; then streaming (70-80), shaders (80-96), first frames (96-99.5): 100% means ready
@@ -427,23 +426,6 @@ export class Game {
     }
     cam.position.copy(p0); cam.quaternion.copy(q0); cam.updateMatrixWorld(); r.pipe && r.pipe.resetHistory(); this.cam.init = false;
   }
-  // [stab] WebGL context restored after a loss (GPU reset, memory pressure): three.js uploads buffers and textures again by
-  // itself, but whatever was drawn into render targets (environment maps, impostor atlases, the garage room) is gone. Reload
-  // the current scene behind the loading card instead of showing a black or broken frame: a run restarts on its map, the
-  // menu reloads the map underneath and the garage.
-  async recoverGPU() {
-    if (this._recovering || this.booting) return; this._recovering = true;
-    try {
-      const id = this.mapId || this.save.map, st = this.state;
-      if (this.garage) { if (this.garageOn) { try { this.garage.leave(this); } catch (e) { /* rebuilt below */ } this.garageOn = false; } this.garage = null; this._garageP = null; }
-      this.mapId = null;
-      if (st !== 'menu' && st !== 'title') { await this.start(id); return; }
-      const card = (f) => this.menus.loading(true, 'RESTORING GRAPHICS', this.tip || TIPS[0], f);
-      this.state = 'loading'; card(0); await painted();
-      try { await this.loadMap(id); await this.settleLoads((f) => card(0.7 + 0.1 * f)); await this.warmShaders((f) => card(0.8 + 0.2 * f)); } catch (e) { console.warn('[stab] restore', e); }
-      this.menus.loading(false); this.state = st; this.parkCar(); this.cam.init = false; this.syncGarage();
-    } catch (e) { console.warn('[stab] restore failed', e); location.reload(); } finally { this._recovering = false; }
-  }
   // [perf] a tier change held over from the last run lands here: its new shader variants are compiled behind the loading card
   // (as start() does), not on the first frames of the run
   async restart() { this.menus.hideAll(); if (this.applyDueTier()) { this.state = 'loading'; this.menus.loading(true, 'LOADING', this.tip || TIPS[0], 0.9); try { await this.warmShaders(); } catch (e) { /* first frames compile instead */ } try { await this.firstFrames(); } catch (e) { /* settles in play */ } if (this.mp && this.mp.host) this.mp.hostGroup(this.mapId); await this.menus.loadingCut(() => this.begin(), () => !this.covered); return; } if (this.mp && this.mp.host) this.mp.hostGroup(this.mapId); this.begin(); }   // [ui] a tier change: the same cut as start()
@@ -513,8 +495,9 @@ export class Game {
     // the engine is heard only while the car is on screen: driving, or idling in the garage
     const aud = this.state === 'play' || this.state === 'countdown' || (this.state === 'menu' && !!this.showroomOn);
     if (aud !== this._aud) { this._aud = aud; this.audio.suspend && this.audio.suspend(!aud); }
+    // [intro] nothing while the title waits for PRESS ANY KEY: the intro starts the menu song itself, on the press
     // [music] three slots: menu (title, map select), garage (car select), drive (countdown → results, until back to the menu); loading keeps what plays
-    if (this.audio.setMusic) { const st = this.state; if (st !== 'loading') this.audio.setMusic(st === 'menu' && this.showroomOn ? 'garage' : st === 'countdown' || st === 'play' || st === 'paused' || st === 'results' ? 'drive' : st === 'halted' ? null : 'menu'); }
+    if (this.audio.setMusic) { const st = this.state; if (st !== 'loading' && st !== 'title') this.audio.setMusic(st === 'menu' && this.showroomOn ? 'garage' : st === 'countdown' || st === 'play' || st === 'paused' || st === 'results' ? 'drive' : st === 'halted' ? null : 'menu'); }
     else if (this.audio.setGarage) this.audio.setGarage(this.state === 'menu' && !!this.showroomOn);
     this.syncShowroomRes();   // full-resolution garage
     this.syncGarage();        // [garage] the garage scene while the garage page is open

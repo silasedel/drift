@@ -55,3 +55,12 @@ reduction 7.56:1) and Car and Driver test (Plaid); Nissan Heritage Collection an
 (Laurel C33, Skyline GT-R R32/R33); tc-v.com and goo-net-exchange (Altezza RS200 6MT ratios); Corvette Action
 Center (C6 ZR1 specifications); Toyota pressroom (GR Supra); gtspirit / RTR Vehicles (Mustang RTR); docs/car_specs.json.
 R32/R33 gearbox: the 5-speed FS5R30A (3.214 / 1.925 / 1.302 / 1.000 / 0.752, final 4.111).
+
+## Title intro sting [intro]
+
+From the user's own SFX library (`~/Downloads/SFX/03_Other SFX/`), trimmed and encoded to Ogg Opus 96 kbps with ffmpeg:
+
+- `public/drift/audio/intro_whoosh.ogg` — "Whoosh - Short.wav" (96 kHz / 24-bit), 0–0.82 s with a 0.22 s fade-out; loudest
+  at 0.455 s (`INTRO_PEAK` in `src/drift/audio.js`), which is placed on the menu song's first downbeat.
+- `public/drift/audio/intro_boom.ogg` — "Cinematic-Boom.mp3", from its transient (0.495 s) for 2.7 s, −4.4 dB, 1.3 s fade-out;
+  lands on the same downbeat, mixed low.

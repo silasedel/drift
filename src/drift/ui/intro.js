@@ -50,8 +50,11 @@ export class TitleIntro {
   // first load: boot screen → (gate) → hit → main menu with the full intro. showMenu() builds the main menu.
   async first(boot, showMenu) {
     const g = this.g, gate = this.gateWanted();
-    try { g.audio && g.audio.preloadMenuMusic && g.audio.preloadMenuMusic(); } catch (e) { /* fetched on the press instead */ }   // only works once audio is up
-    if (!gate && g.audio && g.audio.init && !g.muted && navigator.userActivation && navigator.userActivation.hasBeenActive) { try { g.audio.init(); g.applySettings(); } catch (e) { /* later */ } }
+    // the song and the whoosh are fetched and decoded while the prompt waits (the graph is built during loading); nothing plays
+    try { const a = g.audio; if (a && a.preloadMenuMusic) (a.whenReady ? a.whenReady() : Promise.resolve()).then(() => a.preloadMenuMusic()); } catch (e) { /* fetched on the press instead */ }
+    // no prompt but audio already unlocked (the page was clicked during loading): same synced drop, straight from loading
+    const live = !gate && g.audio && g.audio.init && !g.muted && navigator.userActivation && navigator.userActivation.hasBeenActive;
+    if (live) { try { g.audio.init(); g.applySettings(); } catch (e) { /* later */ } }
     let hit = false;
     const go = () => {
       if (hit) return; hit = true; window.__dwIntroHit = performance.now();
@@ -61,7 +64,7 @@ export class TitleIntro {
       await boot.finish({ gate: g.isTouch ? 'TAP TO START' : 'PRESS ANY KEY', onPress: () => { this.preroll(400); syncMusicHit(g.audio, go, { onPlan: (ms) => this.preroll(ms) }); } });
     } else {
       await boot.finish({ quick: true, onOut: () => this.preroll(300) });
-      syncMusicHit(null, go, { fallbackMs: 0 });
+      syncMusicHit(live ? g.audio : null, go, { fallbackMs: 0, onPlan: (ms) => this.preroll(ms) });
     }
   }
 
@@ -137,15 +140,18 @@ export class TitleIntro {
   cleanBg() { if (this._pre) { this._pre.cancel(); this._pre = null; } if (this.bg) { this.bg.remove(); this.bg = null; } if (this.dim) { this.dim.remove(); this.dim = null; } }
 }
 
+// lead: the press → hit gap. The whoosh needs ~0.46 s to build to its peak; the rest covers fetching / scheduling.
+const LEAD = 0.6;
 // THE AUDIO HOOK. hit() fires once, on the menu song's first downbeat:
-//   audio.startMenuMusic({ onHit, lead }) (audio.js) schedules the song so that downbeat lands `lead` s or more from now,
+//   audio.startMenuMusic({ onHit, lead, sting }) (audio.js) starts the song right on that downbeat `lead` s or more from now
+//   (the whoosh peaking and a low boom landing on it, all on the audio clock),
 //   calls onHit at that moment and resolves { synced, hitPerf }; onPlan(ms until the hit) lets the pre-roll match it.
 // Unsynced (muted, music off, audio still locked, no API) → hit() after `fallbackMs`. Never waits more than `cap` ms.
 export function syncMusicHit(audio, hit, { fallbackMs = 180, cap = 2600, onPlan = null } = {}) {
   let fired = false; const fire = () => { if (!fired) { fired = true; hit(); } }, t0 = performance.now();
   const at = (ms) => setTimeout(fire, Math.max(0, ms));
   try {
-    const r = audio && typeof audio.startMenuMusic === 'function' ? audio.startMenuMusic({ onHit: fire, lead: 0.35 }) : null;
+    const r = audio && typeof audio.startMenuMusic === 'function' ? audio.startMenuMusic({ onHit: fire, lead: LEAD, sting: true }) : null;
     if (r && typeof r.then === 'function') {
       r.then((res) => {
         if (res && res.synced && isFinite(res.hitPerf)) { const ms = res.hitPerf - performance.now(); if (onPlan && !fired) onPlan(ms); at(ms + 250); }   // onHit should come first

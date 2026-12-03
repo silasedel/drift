@@ -490,6 +490,8 @@ const MUSIC_LISTS = {
   ring: [song('music_ring', 0, 0)],                     // Ben Elson - Callisto 8 (whole song)
   circuit: [], cota: [],                                // no music: lap times, engine and ambience
 };
+// [intro] title-drop sting (startMenuMusic sting: true): intro_whoosh is loudest INTRO_PEAK s in, intro_boom hits at once
+const INTRO_STING = ['intro_whoosh', 'intro_boom'], INTRO_PEAK = 0.455;
 // slot level before the Music volume: driving sits lower so the engine stays on top
 const MUSIC_LEVEL = { menu: 0.40, garage: 0.42, drive: 0.26 };
 
@@ -784,9 +786,10 @@ export class DriftAudio {
       if (!r || cur.dead || this._mCur !== cur || cur.src) { if (this._mHit && this._mCur === cur && !cur.src) this._hitDone(null); return; }
       const src = ctx.createBufferSource(); src.buffer = r.buf; src.loop = true; src.loopStart = r.song.loopStart || 0; src.loopEnd = r.song.loopEnd || 0;
       src.connect(cur.g); cur.g.gain.setValueAtTime(0, ctx.currentTime);
-      // the title intro: start so the first downbeat lands `lead` s from now (or, after a first click, start right on it)
+      // the title intro: the song starts right on its first downbeat, `lead` s from now (the quiet pickup is skipped, the
+      // intro whoosh fills the gap), or, after a first click, right on it
       const hit = cur.slot === 'menu' ? cur.song.hitOffset : undefined; let when = ctx.currentTime, off = 0, fast = false;
-      if (hit != null && this._mHit) { const L = this._mHit.lead; when += Math.max(0, L - hit); off = Math.max(0, hit - L); fast = true; }
+      if (hit != null && this._mHit) { when += this._mHit.lead; off = hit; fast = true; }
       else if (hit != null && (this._mFromHit || (!this.offline && ctx.state !== 'running'))) { off = hit; fast = true; }   // not unlocked yet: it will start on the click, right on the downbeat
       if (cur.slot === 'menu') this._mFromHit = false;
       src.start(when, off); cur.src = src; cur.buf = r.buf; cur.t0 = when - off;
@@ -805,23 +808,46 @@ export class DriftAudio {
    * Not possible yet (no user gesture so far, music OFF, ?mute, or the file failed): resolves { synced: false } at once.
    * Run the intro unsynced then; the menu song starts on the first click right on its downbeat (unless music is off).
    */
-  startMenuMusic({ onHit = null, lead = 0.35 } = {}) {
+  // [intro] sting: true also plays the intro whoosh (loudest right on the hit) and a low boom on it, on the audio clock.
+  // Called inside the unlocking gesture the context is still resuming (or the graph still building): wait for that, up
+  // to 0.7 s, rather than giving up.
+  startMenuMusic({ onHit = null, lead = 0.35, sting = false } = {}) {
     return new Promise((resolve) => {
-      const H = { onHit, lead: Math.max(0.05, +lead || 0.35), resolve };
+      const H = { onHit, lead: Math.max(0.05, +lead || 0.35), resolve, sting };
       if (this._mHit) this._mHit.resolve({ synced: false, hitAt: null });
-      this._mHit = null; this._mHitAt = null;
-      if (!this.ready || this.muted || !(this.vol.music > 0) || (!this.offline && this.ctx.state !== 'running')) { this._mFromHit = true; resolve({ synced: false, hitAt: null }); return; }
-      this._mHit = H;
-      const v = this._mCur;
-      if (v && v.slot === 'menu' && v.src && !v.dead) { this._hitDone(v); return; }
-      if (this._mSlot === 'menu') { this._mEnter = true; this._musicSync(0.3); } else this.setMusic('menu');
-      setTimeout(() => { if (this._mHit === H) this._hitDone(null); }, 8000);   // never left hanging (file failed to load)
+      this._mHit = null; this._mHitAt = null; this._mWait = H;
+      const no = () => { if (this._mWait === H) this._mWait = null; this._mFromHit = true; resolve({ synced: false, hitAt: null }); };
+      if (this.muted || !(this.vol.music > 0) || !this.ctx) { no(); return; }
+      if (sting) this._load(INTRO_STING);
+      const ok = () => this.ready && (this.offline || this.ctx.state === 'running');
+      const go = () => {
+        if (this._mWait !== H) { resolve({ synced: false, hitAt: null }); return; }   // a newer call took over
+        if (!ok()) { no(); return; }
+        this._mWait = null; this._mHit = H;
+        const v = this._mCur;
+        if (v && v.slot === 'menu' && v.src && !v.dead) { this._hitDone(v); return; }
+        if (this._mSlot === 'menu') { this._mEnter = true; this._musicSync(0.3); } else this.setMusic('menu');
+        setTimeout(() => { if (this._mHit === H) this._hitDone(null); }, 8000);   // never left hanging (file failed to load)
+      };
+      if (ok()) go();
+      else Promise.race([this.whenReady().then(() => (ok() ? 0 : this.ctx.resume())), new Promise((r) => setTimeout(r, 700))]).then(go, go);
     });
+  }
+  // [intro] the whoosh peaks on `at` (AudioContext time), the boom lands on it; both on the interface bus (SFX volume)
+  _sting(at) {
+    const ctx = this.ctx, now = ctx.currentTime, out = this._gain(1, this.uiBus || this.master);
+    const play = (buf, t, g) => {
+      if (!buf) return; const off = Math.max(0, now - t); if (off >= buf.duration) return;
+      const s = ctx.createBufferSource(), gg = this._gain(g, out); s.buffer = buf; s.connect(gg); s.start(Math.max(now, t), off);
+      s.onended = () => { s.disconnect(); gg.disconnect(); };
+    };
+    play(this.buf.intro_whoosh, at - INTRO_PEAK, 0.75); play(this.buf.intro_boom, at - 0.01, 0.45);
+    setTimeout(() => out.disconnect(), (at - now + 4) * 1000);
   }
   /** AudioContext time of the last synced menu hit (startMenuMusic), or null. */
   musicHitAt() { return this._mHitAt ?? null; }
   /** Fetch the menu song early (during loading) so startMenuMusic() can start at once. Does nothing with music off / muted. */
-  preloadMenuMusic() { const s = (MUSIC_LISTS.menu || [])[0]; if (s && this.ready && !this.muted && this.vol.music > 0) this._musicBuf(s); }
+  preloadMenuMusic() { const s = (MUSIC_LISTS.menu || [])[0]; if (s && this.ready && !this.muted && this.vol.music > 0) { this._musicBuf(s); this._load(INTRO_STING); } }
   _hitDone(v) {
     const H = this._mHit; this._mHit = null; if (!H) return;
     const s = v && v.song;
@@ -833,6 +859,7 @@ export class DriftAudio {
     const n = bar ? Math.max(0, Math.ceil((pos + H.lead - s.hitOffset - 1e-4) / bar)) : 0;
     const hitAt = now + (s.hitOffset + n * bar - pos), lat = ctx.outputLatency || ctx.baseLatency || 0, ms = (hitAt - now + lat) * 1000;
     this._mHitAt = hitAt;
+    if (H.sting) this._sting(hitAt);
     if (H.onHit) setTimeout(() => { try { H.onHit(hitAt); } catch (e) { console.warn('[audio] onHit', e); } }, Math.max(0, ms));
     H.resolve({ synced: true, hitAt, hitPerf: (typeof performance !== 'undefined' ? performance.now() : 0) + ms, bar });
   }
