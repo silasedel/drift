@@ -92,3 +92,61 @@ The garage scene doubles as the **tuning shop**. It's a place where you visibly 
 4. Rating number and stat preview.
 5. Multiplayer payouts and the host's car rule.
 6. Tuning the prices and payouts by playtesting.
+
+## Update: user direction, Dec 3 afternoon
+
+### Two ways to play
+- **Career (default):** start with the basic car, earn cash and unlock things.
+- **Free Play:** a toggle on the main menu. Every car and every upgrade is available and nothing costs anything. It's for "just pick a car and drive" and for family or guests. Leaderboards record which mode a score was set in.
+
+### Pace
+- **One specific car should be quick to get.** Mid cars take about 30–45 minutes of play, the best drift cars about 1–2 hours.
+- **Getting everything takes a long time.** Owning every car and maxing every car is a long-term goal, measured in tens of hours.
+- **Payouts:** there's a "first time on a map" bonus, and cash scales with drift score, so a better driver earns faster.
+
+### Tires (more options)
+| Tire | Effect | Price band |
+|---|---|---|
+| Street (stock) | balanced, lets go early | — |
+| Sport | more grip | $ |
+| Semi-slick | most grip, harder to drift | $$ |
+| **Drift spec** | keeps more grip while sliding, so long, controllable drifts are easier | $$ |
+| **Drift spec, rear only** (mix-and-match front/rear) | the classic setup: grippy front, slidey but controllable rear | $$ |
+
+### Car select: a grid instead of scrolling
+- **A grid of car pictures:** about 20 cars as large thumbnail images, grouped by class.
+- **Owned cars:** full color, and clicking one selects it and opens the tuning shop (upgrades, paint).
+- **Locked cars:** shown at half color with a lock icon and the price on the card. Clicking one opens **"Buy for $X"**, or "Not enough cash: $Y more".
+- **Thumbnails:** rendered automatically in the garage for each car and paint, so they always match.
+
+### Scoring: replaces the medals (bronze/silver/gold removed today)
+How you get points (shown in a short "HOW SCORING WORKS" card on first launch, and in Settings → Help):
+- **Drift points:** you earn points every second you're sideways. More angle and more speed earn faster.
+- **Chain multiplier:** linking drifts without straightening up raises the multiplier, x1 → x2 → x3…
+- **Penalties:** hitting a wall or spinning out ends the chain and loses the points from the current drift.
+
+What you're chasing, instead of stars:
+- **Personal best per map** (only shown once you've set one), plus the **leaderboard rank**.
+- **Cash** in Career.
+- **Optional:** per-map drift ranks (D, C, B, A, S) shown after a run, calculated from how your score compares to the leaderboard. They're never shown as a target before you've driven the map.
+
+### More cars (target ~20)
+- **Current 10:** kaiju (Supra), brawler, missile (S15), spindle (FD RX-7), ronin (R34), rival (E46), sturm (911), veloce (F40-style), tempesta (Aventador), skoll (Jesko-style).
+- **Wanted:** about 10 more, mostly real drift icons. See the "models wanted" list below.
+
+### Models wanted (user to download)
+Find these as GLB or FBX, ideally with PBR textures and separate wheels, with no logos needed:
+1. Toyota AE86 Trueno or Levin, the starter car candidate
+2. Nissan 180SX or Silvia S13
+3. Nissan Silvia S14 (Kouki)
+4. Mazda RX-7 FC3S
+5. Nissan 350Z or 370Z
+6. BMW E30 or E36 M3
+7. Toyota Chaser JZX100 or Mark II
+8. Toyota GR86 or Subaru BRZ
+9. Ford Mustang (modern GT), a muscle drift car
+10. Nissan Laurel C33 or Cefiro A31, a cheap sedan drift car
+11. Lexus IS300 / Altezza or Toyota GT86, optional
+12. Formula Drift style widebody builds of any of the above, optional
+
+If a car has both a stock and a widebody version, both are useful. Stock can be the base car and widebody the top body kit upgrade.
