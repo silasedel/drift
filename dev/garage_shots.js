@@ -76,3 +76,15 @@ export async function look(name, pos, tgt, fov = 35, w = 1280) {
   }
   return shot(name, w);
 }
+// [cargrid] car-grid thumbnails: a fixed 3/4-front photo of each car (game.carThumb), saved as dev/shots/thumb_<id>.jpg;
+// then `python3 -P tools/cars/scripts/thumbs.py .` writes public/drift/cars/<id>/thumb.webp. No ids = every car.
+export async function thumbs(ids) {
+  const g = window.__game; await open(); const out = [];
+  for (const id of ids || g.carList.map((c) => c.id)) {
+    const url = await g.carThumb(id, { w: 960, h: 600 });
+    if (!url) { out.push(id + ':fail'); continue; }
+    const r = await fetch(location.origin + '/__shot?name=thumb_' + id, { method: 'POST', body: url });
+    out.push(r.ok ? id : id + ':fail');
+  }
+  return out;
+}

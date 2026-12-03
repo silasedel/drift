@@ -33,6 +33,14 @@ const DIFF_TEXT = {
   EXTREME: 'Steel on both sides and no runoff. One mistake and the whole chain is gone.',
   CIRCUIT: 'A closed race track: curbs, run-off and no finish line. Lap it as long as you like.',
 };
+// [cargrid] car classes: tab order and the one-line description over each group (new classes sort last, no text)
+const CLASS_ORDER = ['street', 'sports', 'drift', 'tuner', 'muscle', 'super', 'hyper', 'ev', 'classic'];
+const CLASS_TEXT = { street: 'Affordable classics and modern coupes: light, honest, made to learn on', sports: 'Turbo legends, race cars and track weapons',
+  drift: 'Built for angle', tuner: 'Modified street cars', muscle: 'Big V8s and long slides', super: 'Mid-engined exotics', hyper: 'The fastest there is', ev: 'Instant torque, no gears', classic: 'Old-school machines' };
+const GRID_ICON = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="7.5" height="7.5"/><rect x="13.5" y="3" width="7.5" height="7.5"/><rect x="3" y="13.5" width="7.5" height="7.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5"/></svg>';
+const LOCK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><rect x="5" y="11" width="14" height="10" rx="1.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+const CAR_BASE = (import.meta.env && import.meta.env.BASE_URL ? import.meta.env.BASE_URL : './') + 'drift/cars/';
+const THUMBS = new Map();   // car id -> data URL photographed this session (cars with no thumb.webp yet)
 const STAT_ROWS = [['speed', 'SPEED'], ['accel', 'ACCELERATION'], ['control', 'CONTROL'], ['drift', 'DRIFT'], ['braking', 'BRAKING']];
 const TIPS = [
   'Angle scores, speed multiplies. A slow slide is worth less than a fast one.',
@@ -112,7 +120,7 @@ export class Menus {
 
   // ---------------------------------------------------------------- view stack
   hideAll() {
-    this.layer.innerHTML = ''; this.stack = []; this.refreshConnect = null; this.refreshMain = null; this.pageKey = null; this.pageAlt = null; this.photoOff = null;
+    this.layer.innerHTML = ''; this.stack = []; this.refreshConnect = null; this.refreshMain = null; this.pageKey = null; this.pageAlt = null; this.pageGrid = null; this.photoOff = null;
     this.focusEl = null; this.view = null;
     this.root.querySelectorAll('.fm-modal').forEach((m) => m.remove());
     if (this.titleGo) { window.removeEventListener('keydown', this.titleGo); this.titleGo = null; }
@@ -132,10 +140,10 @@ export class Menus {
   }
   render() {
     const top = this.stack[this.stack.length - 1];
-    this.layer.innerHTML = ''; this.focusEl = null; this.refreshConnect = null; this.refreshMain = null; this.pageKey = null; this.pageAlt = null; this.photoOff = null;
+    this.layer.innerHTML = ''; this.focusEl = null; this.refreshConnect = null; this.refreshMain = null; this.pageKey = null; this.pageAlt = null; this.pageGrid = null; this.photoOff = null;
     if (!top) { this.setShowroom(false); return; }
     top.fn();
-    this.setShowroom(this.view === 'garage');
+    this.setShowroom(this.view === 'garage' || this.view === 'cargrid');
     if (top.focus >= 0) { const it = this.navItems()[top.focus]; if (it) { this.setFocus(it, true); return; } }
     this.focusAuto();
   }
@@ -227,6 +235,7 @@ export class Menus {
     if (d) { e.preventDefault(); this.move(d[0], d[1]); return; }
     if (this.photoOff) { e.preventDefault(); this.photoOff(); return; }     // photo mode: any key brings the interface back
     if (k === 'KeyH' && this.pageAlt) { this.pageAlt(); return; }
+    if (k === 'KeyG' && this.pageGrid) { this.pageGrid(); return; }
     if (k === 'KeyQ' || k === 'BracketLeft') { if (this.pageKey) this.pageKey(-1, 0, true); return; }
     if (k === 'KeyE' || k === 'BracketRight') { if (this.pageKey) this.pageKey(1, 0, true); return; }
     if (k === 'Tab') { e.preventDefault(); const it = this.navItems(); if (it.length) this.setFocus(it[(it.indexOf(this.focusEl) + (e.shiftKey ? -1 : 1) + it.length) % it.length], true, true); return; }
@@ -238,7 +247,7 @@ export class Menus {
     if (!p) { this._pad = null; return; }
     const b = (i) => !!(p.buttons[i] && p.buttons[i].pressed);
     const ax = p.axes[0] || 0, ay = p.axes[1] || 0;
-    const st = { u: b(12) || ay < -0.6, d: b(13) || ay > 0.6, l: b(14) || ax < -0.6, r: b(15) || ax > 0.6, a: b(0), bk: b(1), lb: b(4), rb: b(5), y: b(3) };
+    const st = { u: b(12) || ay < -0.6, d: b(13) || ay > 0.6, l: b(14) || ax < -0.6, r: b(15) || ax > 0.6, a: b(0), bk: b(1), lb: b(4), rb: b(5), y: b(3), x: b(2) };
     const prev = this._pad || st, now = performance.now();   // first poll: treat held buttons as already handled
     this._pad = st;
     if (this.titleGo) { if ((st.a && !prev.a) || b(9)) this.titleGo(); return; }
@@ -249,6 +258,7 @@ export class Menus {
     if (this.pageKey && st.rb && !prev.rb) this.pageKey(1, 0, true);
     if (this.photoOff) { if ((st.a && !prev.a) || (st.bk && !prev.bk) || (st.y && !prev.y)) this.photoOff(); return; }
     if (this.pageAlt && st.y && !prev.y) this.pageAlt();
+    if (this.pageGrid && st.x && !prev.x) this.pageGrid();
     if (st.a && !prev.a) this.activate();
     if (st.bk && !prev.bk) this.cancel();
   }
@@ -498,20 +508,28 @@ export class Menus {
     p.classList.add('fm-garage');
     if (!cars.length) { h('div', 'fm-empty', body, 'NO CARS AVAILABLE'); return; }
     let idx = Math.max(0, cars.findIndex((c) => c.id === g.save.car));
-    const base = cars[idx];                               // the car you walked in with: the bars compare against it
     const info = h('div', 'fg-info', body);
     const stage = h('div', 'fg-stage', body);
-    const statsEl = h('div', 'fg-stats', body, `<div class="fg-sh"><span>PERFORMANCE</span><em class="fg-vs"></em></div>` + STAT_ROWS.map(([k, l]) => `<div class="fg-stat" data-k="${k}"><span>${l}</span><em></em><b></b><div class="bar"><i></i><u></u></div></div>`).join(''));
-    const vsEl = statsEl.querySelector('.fg-vs');
+    // [cargrid] the right-hand card: RATING (the bars you choose by) and a separate SPECS sheet behind a tab
+    const statsEl = h('div', 'fg-stats', body, `<div class="fg-tabs"></div>
+      <div class="fg-pane fg-rating"><div class="fg-ovr"><b></b><span>OVERALL<br>RATING</span></div>` + STAT_ROWS.map(([k, l]) => `<div class="fg-stat" data-k="${k}"><span>${l}</span><em></em><b></b><div class="bar"><i></i><u></u></div></div>`).join('') + `</div>
+      <div class="fg-pane fg-specs"></div>`);
+    const tabsEl = statsEl.querySelector('.fg-tabs'), specsEl = statsEl.querySelector('.fg-specs');
+    const tabs = ['RATING', 'SPECS'].map((l, i) => { const t = this.b(tabsEl, l, () => setTab(i), 'fg-tab'); return t; });
+    const setTab = (i) => { this._garageTab = i; statsEl.classList.toggle('show-specs', i === 1); tabs.forEach((t, k) => t.classList.toggle('on', k === i)); };
+    setTab(this._garageTab || 0);
     const aL = h('button', 'fg-arrow l', stage, ICON.left), aR = h('button', 'fg-arrow r', stage, ICON.right);
     const bottom = h('div', 'fg-bottom', body);
-    const dots = h('div', 'fg-dots', bottom);
+    const left = h('div', 'fg-left', bottom);
+    const allBtn = this.b(left, GRID_ICON + 'ALL CARS', () => this.push(() => this.carGridPage()), 'big fg-all');
+    const dots = h('div', 'fg-dots', left);
     const paintBox = h('div', 'fg-paintbox', bottom, `<div class="fg-pname"><b></b><span></span></div><div class="fg-paints"></div>`);
     const paintsEl = paintBox.querySelector('.fg-paints'), pName = paintBox.querySelector('.fg-pname b'), pFinish = paintBox.querySelector('.fg-pname span');
     const acts = h('div', 'fg-acts', bottom);
     const photoBtn = this.b(acts, ICON.camera + 'PHOTO', () => photo(true), 'big');
     const primary = opts.drive ? this.b(acts, opts.drive.label + ICON.right, () => opts.drive.fn(), 'primary big') : this.b(acts, 'DONE', () => this.back(), 'primary big');
     primary.dataset.autofocus = '';
+    this.keyhint(head, [['G', 'ALL CARS'], ['Q E', 'CHANGE CAR'], ['H', 'PHOTO']]);
     const photoHint = h('div', 'fg-photohint', p, g.isTouch ? 'TAP TO BRING THE GARAGE BACK' : 'PRESS ANY KEY TO BRING THE GARAGE BACK');
     // photo mode: nothing on screen but the car
     const photo = (on) => {
@@ -527,34 +545,28 @@ export class Menus {
       pFinish.textContent = pi && pi.finish ? String(pi.finish).toUpperCase() : '';
     };
     const paint = () => {
-      const c = cars[idx];
-      const [top, tu] = this.speed(c.real && c.real.topKmh);
-      const r = c.real || {};
-      const z = this.mph() ? '0–60 MPH' : '0–100 KM/H';   // 0–60 mph is ~96.6 km/h: the 0–100 time scaled by 0.95
+      const c = cars[idx], f = this.figs(c);
       info.innerHTML = `<div class="fg-id"><div class="fg-class">${esc(String(c.class || '').toUpperCase())}<i></i>${esc(c.drivetrain || '')}</div>
         <div class="fg-name">${esc(c.name)}</div>
         ${c.blurb ? `<div class="fg-res"><small>${esc(c.blurb)}</small></div>` : ''}</div>
         <div class="fg-real">
-          <div><span>POWER</span><b>${num(r.hp)}<u>HP</u></b></div>
-          <div><span>WEIGHT</span><b>${num(r.kg)}<u>KG</u></b></div>
-          <div><span>${z}</span><b>${fix((r.zeroTo100 || 0) * (this.mph() ? 0.95 : 1), 1)}<u>S</u></b></div>
-          <div><span>TOP SPEED</span><b>${num(top)}<u>${tu}</u></b></div>
-          <div><span>POWER / TON</span><b>${r.kg ? num(r.hp / r.kg * 1000) : '–'}<u>HP</u></b></div>
+          <div><span>POWER</span><b>${f.hp}<u>HP</u></b></div>
+          <div><span>WEIGHT</span><b>${f.wt}<u>${f.wu}</u></b></div>
+          <div><span>${f.zl}</span><b>${f.z}<u>S</u></b></div>
         </div>`;
-      const same = c.id === base.id;
-      vsEl.textContent = same ? 'YOUR CAR' : '';   // [lead] plain stats, no comparison
-      statsEl.classList.toggle('cmp', false);
+      let sum = 0, n = 0;
       for (const [k] of STAT_ROWS) {
-        const row = statsEl.querySelector(`[data-k="${k}"]`), v = clamp(Number(c.stats && c.stats[k]) || 0, 0, 10), bv = clamp(Number(base.stats && base.stats[k]) || 0, 0, 10);
+        const row = statsEl.querySelector(`[data-k="${k}"]`), v = clamp(Number(c.stats && c.stats[k]) || 0, 0, 10);
+        sum += v; n++;
         row.querySelector('b').textContent = v.toFixed(1);
         row.querySelector('i').style.transform = `scaleX(${(v / 10).toFixed(3)})`;
         row.querySelector('u').style.display = 'none';
-        const dlt = Math.round((v - bv) * 10) / 10, em = row.querySelector('em');
-        em.textContent = '';
-        em.className = '';
+        row.querySelector('em').textContent = '';
         row.classList.toggle('max', v >= 9.5);
       }
-      dots.innerHTML = `<b>${idx + 1}</b><span>/ ${cars.length}</span>` + cars.map((_, i) => `<i class="${i === idx ? 'on' : ''}"></i>`).join('');
+      statsEl.querySelector('.fg-ovr b').textContent = (n ? sum / n : 0).toFixed(1);
+      specsEl.innerHTML = this.specsHtml(c);
+      dots.innerHTML = `<b>${idx + 1}</b><span>/ ${cars.length}</span>`;
       const had = this.focusEl && this.focusEl.classList.contains('fg-sw') ? [...paintsEl.children].indexOf(this.focusEl) : -1;
       paintsEl.innerHTML = '';
       const list = c.paints || [];
@@ -588,23 +600,140 @@ export class Menus {
     stage.addEventListener('pointerdown', (e) => { if (e.target.closest('.fg-arrow')) return; sx = e.clientX; sid = e.pointerId; });
     stage.addEventListener('pointerup', (e) => { if (e.pointerId !== sid || sx === null) return; const dx = e.clientX - sx; sx = null; if (Math.abs(dx) > 44) go(dx < 0 ? 1 : -1); });
     stage.addEventListener('pointercancel', () => { sx = null; });
-    // ← → change car unless a paint swatch has focus; Q/E, [ ], LB/RB always do. H / gamepad Y = photo mode.
-    // focus order is vertical: BACK ↕ paint row ↕ bottom buttons (they sit on one line, so geometry alone would skip the paints)
+    // ← → change car unless a paint swatch or a tab has focus; Q/E, [ ], LB/RB always do. H / gamepad Y = photo mode,
+    // G / gamepad X = the car grid. Up / down: BACK ↕ paint row ↕ bottom buttons; the tabs and ALL CARS by geometry.
     const backBtn = head.querySelector('.back');
     this.pageAlt = () => photo(!this.photoOff);
+    this.pageGrid = () => this.push(() => this.carGridPage());
     this.pageKey = (dx, dy, force) => {
       if (this.photoOff) { this.photoOff(); return true; }
-      const f = this.focusEl, onSw = !!(f && f.classList.contains('fg-sw')), onAct = f === primary || f === photoBtn;
+      const f = this.focusEl, onSw = !!(f && f.classList.contains('fg-sw')), onAct = f === primary || f === photoBtn, onTab = tabs.includes(f);
       if (dy) {
         const sw = paintsEl.querySelector('.fg-sw.on') || paintsEl.firstElementChild;
-        const target = onSw ? (dy > 0 ? primary : backBtn) : onAct ? (dy < 0 ? sw || backBtn : null) : (dy > 0 ? sw || primary : null);
+        const target = onSw ? (dy > 0 ? primary : backBtn) : onAct ? (dy < 0 ? sw || backBtn : null) : f === backBtn && dy > 0 ? sw || primary : undefined;
+        if (target === undefined) return false;
         if (target) this.setFocus(target, false, true);
         return true;
       }
+      if (!force && (onTab || f === allBtn)) return false;
       if (!force && onSw) { const sws = [...paintsEl.children], i = sws.indexOf(f); if (sws[i + dx]) return false; }
       go(dx); return true;
     };
     paint();
+  }
+
+  /** headline figures of a car in the chosen units: { hp, wt, wu, z, zl } */
+  figs(c) {
+    const r = c.real || {}, mph = this.mph();
+    return { hp: num(r.hp), wt: num(mph ? (r.kg || 0) * 2.20462 : r.kg), wu: mph ? 'LB' : 'KG', z: fix((r.zeroTo100 || 0) * (mph ? 0.95 : 1), 1), zl: mph ? '0–60 MPH' : '0–100 KM/H' };
+  }
+  /** the "car nerd" sheet: power / torque with rpm, weight and balance, engine, drivetrain, gearbox, sprint, top speed, years, fact */
+  specsHtml(c) {
+    const sp = c.spec || {}, inf = c.info || {}, r = c.real || {}, mph = this.mph(), f = this.figs(c);
+    const rpm = (v) => (v ? ` <small>@ ${esc(String(v).replace(/\B(?=(\d{3})+(?!\d))/g, ','))} RPM</small>` : '');
+    const nm = sp.torqueNm || r.nm, tq = nm ? (mph ? `${num(nm * 0.737562)} <u>LB-FT</u>` : `${num(nm)} <u>NM</u>`) : '–';
+    const wf = sp.weightFront ? ` <small>${Math.round(sp.weightFront * 100)} / ${100 - Math.round(sp.weightFront * 100)}</small>` : '';
+    const lay = { FR: 'Front-engine', MR: 'Mid-engine', RR: 'Rear-engine' }[c.layout] || '';
+    const dt = c.drivetrain === 'AWD' ? `${lay ? lay + ', ' : ''}all-wheel drive` : `${lay ? lay + ', ' : ''}rear-wheel drive`;
+    const [top, tu] = this.speed(r.topKmh);
+    const row = (k, v) => (v ? `<div class="fs-row"><span>${k}</span><b>${v}</b></div>` : '');
+    return `<div class="fs-grid">
+      ${row('POWER', `${f.hp} <u>HP</u>${rpm(inf.powerRpm)}`)}
+      ${row('TORQUE', `${tq}${rpm(inf.torqueRpm)}`)}
+      ${row('WEIGHT', `${f.wt} <u>${f.wu}</u>${wf}`)}
+      ${row('ENGINE', inf.engine ? `<i>${esc(inf.engine)}</i>` : '')}
+      ${row('DRIVETRAIN', `<i>${esc(dt)}</i>`)}
+      ${row('GEARBOX', `<i>${esc(inf.gearbox || (c.gears ? c.gears + '-speed' : ''))}</i>`)}
+      ${row(f.zl, `${f.z} <u>S</u>`)}
+      ${row('TOP SPEED', `${num(top)} <u>${tu}</u>`)}
+      ${row('YEARS', inf.years ? `<i>${esc(inf.years)}</i>` : '')}
+    </div>${inf.fact ? `<div class="fs-fact">${esc(inf.fact)}</div>` : ''}`;
+  }
+
+  // ---------------------------------------------------------------- [cargrid] car select: every car as a card, by class
+  // Opened from the garage (ALL CARS / G / gamepad X). Tabs come from the classes in the manifest (known ones first,
+  // any new class gets its own tab). Picking a card selects the car and goes back to the turntable. Cards can be
+  // locked (half colour, lock, price) once there is a shop; for now nothing is locked.
+  carGridPage() {
+    this.view = 'cargrid';
+    const g = this.g, cars = this.cars();
+    const { p, head, body } = this.pageShell('CARS', { sub: `${cars.length} CARS` });
+    p.classList.add('fm-cargrid');
+    const classes = [...new Set(cars.map((c) => String(c.class || 'other').toLowerCase()))].sort((a, b) => (CLASS_ORDER.indexOf(a) + 1 || 99) - (CLASS_ORDER.indexOf(b) + 1 || 99));
+    const tabsEl = h('div', 'cg-tabs', head);
+    head.insertBefore(tabsEl, head.querySelector('.fm-spacer'));
+    this.keyhint(head, [['Q E', 'CLASS'], ['ENTER', 'SELECT']]);
+    const grid = h('div', 'cg-grid', body);
+    const cards = [], heads = {};
+    let tab = this._gridTab && (this._gridTab === 'all' || classes.includes(this._gridTab)) ? this._gridTab : 'all';
+    const tabBtns = ['all', ...classes].map((k) => {
+      const n = k === 'all' ? cars.length : cars.filter((c) => String(c.class || 'other').toLowerCase() === k).length;
+      const t = this.b(tabsEl, `${k === 'all' ? 'ALL' : esc(k.toUpperCase())}<em>${n}</em>`, () => setTab(k), 'cg-tab');
+      t.dataset.k = k; return t;
+    });
+    for (const k of classes) {
+      heads[k] = h('div', 'cg-sec', grid, `<b>${esc(k.toUpperCase())}</b><span>${esc(CLASS_TEXT[k] || '')}</span><i></i>`);
+      for (const c of cars.filter((x) => String(x.class || 'other').toLowerCase() === k)) {
+        const f = this.figs(c), sel = c.id === g.save.car, locked = !!c.locked;
+        const card = h('button', 'cg-card' + (sel ? ' sel' : '') + (locked ? ' locked' : ''), grid, `
+          <div class="cg-thumb"><img alt="" draggable="false" decoding="async"><div class="cg-load"></div>${sel ? '<span class="cg-cur">SELECTED</span>' : ''}
+            <span class="cg-lock">${LOCK_ICON}${c.price ? `<b>$${num(c.price)}</b>` : ''}</span></div>
+          <div class="cg-in">
+            <div class="cg-meta"><span>${esc(String(c.class || '').toUpperCase())}</span><i></i><span>${esc(c.drivetrain || '')}</span></div>
+            <div class="cg-name">${esc(c.name)}</div>
+            <div class="cg-figs"><div><b>${f.hp}</b><span>HP</span></div><div><b>${f.wt}</b><span>${f.wu}</span></div><div><b>${f.z}</b><span>${this.mph() ? '0–60 S' : '0–100 S'}</span></div></div>
+          </div>`);
+        card.dataset.nav = ''; card.dataset.k = k; card._car = c;
+        if (sel) card.dataset.autofocus = '';
+        card._onFocus = () => { this._gridFocus = c.id; };
+        card.onclick = (e) => { e.stopPropagation(); this.setFocus(card, false); this.sfx('uiSelect'); pick(c); };
+        this.cardThumb(card.querySelector('img'), c);
+        cards.push(card);
+      }
+    }
+    const pick = (c) => {
+      if (c.locked) { this.toastModal && this.toastModal('Not for sale yet.'); return; }
+      const sel = () => { try { const pr = g.selectCar(c.id); if (pr && pr.catch) pr.catch((err) => console.warn(err)); } catch (err) { console.warn(err); } };
+      this._thumbStop = true;
+      if (this._thumbBusy) { this._thumbQ.then(() => { sel(); if (this.view === 'garage') this.render(); }); this.back(); return; }   // a thumbnail is being photographed: then switch
+      sel(); this.back();
+    };
+    const setTab = (k) => {
+      tab = this._gridTab = k;
+      tabBtns.forEach((t) => t.classList.toggle('on', t.dataset.k === k));
+      for (const c of cards) c.style.display = k === 'all' || c.dataset.k === k ? '' : 'none';
+      for (const [hk, el] of Object.entries(heads)) el.style.display = k === 'all' || hk === k ? '' : 'none';
+      grid.classList.remove('swap'); void grid.offsetWidth; grid.classList.add('swap');
+      const f = this.focusEl;
+      if (!f || (f.classList.contains('cg-card') && f.style.display === 'none')) { const first = cards.find((c) => c.style.display !== 'none'); if (first) this.setFocus(first, true); }
+      body.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+    setTab(tab);
+    this.pageKey = (dx, dy, force) => {
+      if (!force) return false;
+      const ks = tabBtns.map((t) => t.dataset.k), i = ks.indexOf(tab);
+      setTab(ks[(i + dx + ks.length) % ks.length]); this.sfx('ui');
+      const first = cards.find((c) => c.style.display !== 'none' && c.classList.contains('sel')) || cards.find((c) => c.style.display !== 'none');
+      if (first) this.setFocus(first, true);
+      return true;
+    };
+  }
+  /** a card's picture: <id>/thumb.webp, else one photographed in the garage now (queued, cached for the session) */
+  cardThumb(img, c) {
+    const box = img.parentElement, done = (src) => { img.src = src; img.onload = () => box.classList.add('ok'); };
+    if (THUMBS.has(c.id)) { done(THUMBS.get(c.id)); return; }
+    img.onerror = () => {
+      img.onerror = null;
+      this._thumbStop = false;
+      this._thumbQ = Promise.resolve(this._thumbQ).then(async () => {
+        if (this._thumbStop || !img.isConnected || this.view !== 'cargrid') return;
+        this._thumbBusy = true; let url = null;
+        try { url = this.g.carThumb ? await this.g.carThumb(c.id) : null; } finally { this._thumbBusy = false; }
+        if (url) { THUMBS.set(c.id, url); if (img.isConnected) done(url); }
+      }).catch((e) => console.warn(e));
+    };
+    img.onload = () => box.classList.add('ok');
+    img.src = `${CAR_BASE}${encodeURIComponent(c.id)}/thumb.webp`;
   }
 
   // ---------------------------------------------------------------- map select

@@ -621,6 +621,15 @@ export class Garage {
   // slow orbit around the turntable at a crouching photographer's height; the lens widens to keep the whole car
   orbit(cam, dt, t, C, D = {}) {
     const hl = (D.length || 4.6) / 2, hw = (D.width || 1.9) / 2, hh = D.height || 1.3;
+    // [cargrid] fixed pose for thumbnails (C.pose = { a: angle from the car's heading, r, y, fill }): the whole car framed
+    if (C.pose) {
+      const P = C.pose, a = SPOT.h + (P.a || 0), r = P.r || 6.2;
+      cam.position.set(SPOT.x + Math.sin(a) * r, P.y || 1.1, SPOT.z + Math.cos(a) * r); cam.up.set(0, 1, 0); cam.lookAt(_v2.set(SPOT.x, SPOT.y + 0.5, SPOT.z));
+      const ph = angDiff(a + Math.PI, SPOT.h), sp = Math.abs(Math.sin(ph)), cp = Math.abs(Math.cos(ph)), half = (hl * sp + hw * cp) * (P.fill || 1) + 0.25;
+      const dEff = Math.max(1.6, r - (hl * cp + hw * sp) * 0.5), aspect = cam.aspect || 1.78;
+      cam.fov = clamp(Math.max(2 * Math.atan(Math.tan(Math.atan(half / dEff)) / Math.min(aspect, 1.6)), 2 * Math.atan(hh * 0.9 / dEff)) * 180 / Math.PI, 18, 74); cam.updateProjectionMatrix();
+      C.init = true; return;
+    }
     const a = t * 0.16 + 0.9, r = 6.3 + Math.sin(t * 0.07) * 0.4, y = 1.2 + Math.sin(t * 0.11 + 1) * 0.25;
     _v.set(SPOT.x + Math.sin(a) * r, y, SPOT.z + Math.cos(a) * r);
     if (!C.init) { cam.position.copy(_v); C.init = true; }

@@ -167,7 +167,41 @@ export class Game {
   }
 
   carOf(id) { return this.carList.find((c) => c.id === id) || this.carList[0]; }
-  cars() { return this.carList.map((c) => ({ id: c.id, name: c.name, class: c.class, resembles: '', blurb: c.blurb || '', drivetrain: c._spec.drivetrain, stats: c._rate.stats, real: c._rate.real, paints: c.paints || [], paintInfo: c.paintInfo || [] })); }
+  // [cargrid] the garage shows the REAL figures (manifest spec: book power, curb weight, 0-100, top speed) where they exist,
+  // the measured ones otherwise; spec + info feed the specs card (engine, gearbox, years, rpm of peak power / torque, fact)
+  cars() {
+    return this.carList.map((c) => {
+      const sp = c.spec || {}, m = c._rate.real || {}, real = { ...m };
+      if (sp.powerKW) real.hp = Math.round(sp.powerKW * 1.341);
+      if (sp.massKg) real.kg = Math.round(sp.massKg);
+      if (sp.zeroTo100) real.zeroTo100 = sp.zeroTo100;
+      if (sp.topKmh) real.topKmh = sp.topKmh;
+      if (sp.torqueNm) real.nm = sp.torqueNm;
+      return { id: c.id, name: c.name, class: c.class, resembles: '', blurb: c.blurb || '', drivetrain: c._spec.drivetrain, stats: c._rate.stats, real, measured: m,
+        spec: sp, info: c.info || null, layout: c._spec.layout, gears: (c._spec.gears || []).length, paints: c.paints || [], paintInfo: c.paintInfo || [], locked: false, price: c.price || 0 };
+    });
+  }
+  // [cargrid] a fixed 3/4-front photo of a car on the garage turntable (car grid thumbnails that have no thumb.webp yet).
+  // Only while the garage is showing (the grid page covers it); the selected car and paint are put back afterwards.
+  async carThumb(id, { w = 640, h = 400 } = {}) {
+    if (!this.garage || !this.garageOn || !this.renderer || !this.carList.find((c) => c.id === id)) return null;
+    const prev = this.save.car, prevPaint = this.save.paint, R = this.renderer;
+    try {
+      if (id !== this.save.car || !this.model) await this.selectCar(id);
+      this.cam.pose = { a: -0.72, r: 6.2, y: 1.05, fill: 0.86 }; this.cam.init = false;
+      for (let i = 0; i < 4; i++) await new Promise((r) => setTimeout(r, 50));   // (timers, not frames: a hidden tab gets no frames)
+      for (let i = 0; i < 24; i++) this.step(1 / 600);
+      R.render(0.016, this.time);
+      const src = R.gl.domElement, sw = src.width, sh = src.height, k = Math.min(sw / w, sh / h), cw = w * k, ch = h * k;
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      c.getContext('2d').drawImage(src, (sw - cw) / 2, (sh - ch) / 2, cw, ch, 0, 0, w, h);
+      return c.toDataURL('image/jpeg', 0.86);
+    } catch (e) { console.warn('carThumb', id, e); return null; } finally {
+      this.cam.pose = null; this.cam.init = false;
+      if (prev && prev !== this.save.car) { try { await this.selectCar(prev); } catch (e) { /* keep going */ } }
+      if (prevPaint !== this.save.paint) { this.save.paint = prevPaint; if (prevPaint !== null && prevPaint !== undefined) this.setPaint(prevPaint); else this.saveSoon(); }
+    }
+  }
   maps() { return MAP_ORDER.map((id) => { const m = MAPS[id], st = m.track.stats; let L = 0; for (const s of m.track.segs) L += s.len || 0; return { id, name: m.name, sub: m.sub, difficulty: m.difficulty, like: m.like || null, loop: !!m.track.loop, laps: m.laps || 0, lengthKm: st ? +(+st.km).toFixed(2) : +(L / 1000).toFixed(2), corners: st ? st.corners : m.track.segs.filter((s) => Math.abs(s.turn) > 30).length, best: this.save.bests[id] || null, targets: null }; }); }
   credits() { return this.carList.filter((c) => c.credit).map((c) => `${c.name}: ${c.credit}`).concat(this.audioCredits || []); }
   saveSoon() { clearTimeout(this._st); this._st = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(this.save)); } catch (e) { /* ignore */ } }, 500); }
