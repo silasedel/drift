@@ -118,6 +118,10 @@ export function buildSpec(car) {
   // less angle; the full catch past ~46 deg of rear slip, or while the tail is still swinging out, or with the input at the
   // end of its travel); opposite lock reaches 52 deg (cntLock, a drift car's angle kit; turning lock stays at the car's own).
   // Measured with dev/countersteer.mjs, dev/drifthold.mjs, dev/feel.mjs.
+  // [steer] full input may turn the wheels past the fronts' peak slip: a held key winds to 1.3x after ~0.3 s (keyOver /
+  // keyPeakHeld), a stick, mouse or tilt at the end of its travel 1.35x (padOver / padPeak; was 1.15 / 1.2). The fronts scrub
+  // a little: the steady radius is the same within ~0.5 m (grip sets it), the wheels show the lock you ask for.
+  S.keyOver = S.keyOver ?? 1.3; S.keyPeakHeld = S.keyPeakHeld ?? 1.3; S.padOver = S.padOver ?? 1.35; S.padPeak = S.padPeak ?? 1.35;
   S.cntLock = S.cntLock ?? 0.9; S.cntCatchA = S.cntCatchA ?? 0.8;
   S.slideR = (S.rearSlide ?? 0.78) * (S.slideR ? S.slideR / S.tireSlide : 1);   // (a car with its own rear slide keeps its character relative to the rest)
   // [hold] holding a drift: the slide angle's rate of change is damped past ~20 deg of rear slip (slideDamp, see vehicle.js;
