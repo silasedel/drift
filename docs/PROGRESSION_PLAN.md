@@ -34,12 +34,28 @@ Pacing target: the 2nd car after about 20 minutes of play, a mid car after about
 
 - A bought car starts on **stock parts** and is upgraded on its own.
 
+## The starter car and the first half hour (user direction)
+- **Starter:** one basic car. Its color is locked and it can't be painted.
+- **Early rewards come fast.** Within the first few runs you can afford:
+  - **Paint:** unlocking paint for your car (about $1,000).
+  - **First upgrades:** cheap ones like street tires and an intake (about $1,500 each).
+  - **The next car:** a noticeably better car comes soon after (about $8,000).
+- After that the pace slows into a long-term grind for the bigger upgrades and the fast cars.
+
+## The tuning shop (user direction: "a really cool thing in the shop")
+The garage scene doubles as the **tuning shop**. It's a place where you visibly customize the car, not just a menu of numbers:
+- **Part shown on the car:** when you pick a part, the camera moves to where it goes: the engine bay for the engine, turbo and supercharger, a wheel for tires and brakes, under the car for suspension.
+- **3D part preview:** the part appears as a 3D model on the workbench or the car. For example, a turbocharger model is already in the garage as a prop.
+- **Before/after preview:** stat bars show what changes, and a short rev or sound clip plays for engine, turbo and supercharger parts.
+- **Paint:** colors, finishes (gloss, metallic, matte, pearl) and a live preview on the car.
+
 ## Upgrades (per car)
 
 | Part | Levels | Effect |
 |---|---|---|
-| Engine | 0–5 | +power, revs |
-| Turbo / Forced induction | 0–3 | +power, adds boost and spool sound |
+| Engine | 0–5 | +power, revs: intake, exhaust, cams, internals, stroker |
+| **Forced induction: choose one** | — | **Turbocharger** (single, then big single, then twin): big top-end power with lag and a spool and blow-off sound. **Supercharger** (roots or twin-screw): instant power with a supercharger whine. You can swap later. |
+| Turbo / supercharger stage | 0–3 | more boost |
 | Tires | 0–4 | +grip: street → sport → semi-slick → drift-spec |
 | Suspension | 0–3 | sharper turn-in, less body roll |
 | Brakes | 0–3 | shorter stops |
