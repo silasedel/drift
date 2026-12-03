@@ -30,9 +30,22 @@ Statuses: **done** · **in progress** (an agent is on it) · **queued** (planned
 | Curve mirrors reflect properly; Sakura bush on the cliff edge and sky seam; smaller, more snowflakes | in progress (collisions) |
 | Results screen overlap; gold medal for #1; mouse/trackpad steering; smoother loading bar; 2-lap maps | in progress (UI) |
 
+| Steering much more sensitive (Koenigsegg too); tap = small, hold = builds; controlled, adjustable drifts | in progress (physics) |
+| Per-car engine sounds researched and accurate; crash sounds stop when the crash ends | in progress (audio) |
+| Music: menu, garage, and a playlist per map (tropical island, phonk Sakura, country Red Rock...), music volume/off in Settings | in progress (audio) — waiting for the user's picks |
+| Car damage (dents, scrapes, sagging bumper, cracked lights); headlight dot fixed; volumetric headlight beams | in progress (damage) |
+| Motion blur: no sharp box around the car | in progress (rendering) |
+| Lights still look like they turn on as you approach | in progress (rendering) |
+| Respawn a few meters before the fall on a straight bit; auto reset when far off the road; no falling through the ground | in progress (collisions) |
+| Guardrail and sign posts sunk into the ground; Sakura bridge side gaps; circuit water barriers detailed | in progress (collisions) |
+| Garage: no lag swapping cars, toggle highlight, fixed-size card, better driver, plates on all 29 cars, 50% saturation cards with name and photo only, plain class names, tabs not clipped | in progress (garage) |
 ## Recently done (live)
 | Request | Notes |
 |---|---|
+| 29 cars with real names and specs, car grid and spec sheet | — |
+| Curve signs in each country's style | — |
+| Car no longer flashes black; smoother image; Red Rock dust; arches removed | — |
+| Results layout, gold medal for #1, mouse/trackpad steering, smoother loading bar, 2 laps on Volcano Island | — |
 | Brake mid-drift no longer spins you out | — |
 | Leaderboard posts automatically: your rank plus #1 / top 5 / top 10 / personal best callouts | — |
 | Phone tilt steering progressive (gentler near center, sharper toward full lock) | — |
