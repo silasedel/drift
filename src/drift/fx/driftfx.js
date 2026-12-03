@@ -96,6 +96,7 @@ export class DriftFX {
     { const uw = L.road && L.road.uniforms && L.road.uniforms.uWet ? L.road.uniforms.uWet.value : 0; if (M.wet === undefined && uw > 0.05) M.wet = uw; }   // [car] any wet road sprays
     this.mapId = id;
     const road = L.road, night = !!(g.level.def && g.level.def.night) || id === 'lot';
+    if (!road) return;   // a scene with no road (nothing to dress with spray, snow or ruts)
     this.night = night;
     const sunColor = new THREE.Color(env.sunColor ?? 0xffffff).multiplyScalar(env.sunIntensity ?? 3), ambient = new THREE.Color(env.hemiSky ?? 0x8899cc).multiplyScalar(env.ambient ?? 1);
     const wind = this.wind = new THREE.Vector3(1.2, 0, 0.6);
