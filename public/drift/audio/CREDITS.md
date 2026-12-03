@@ -65,3 +65,13 @@ Steady-rpm segments were cut, crossfade-looped and level-matched; in the game th
 - gt_1950.ogg — "Ford Mustang GT (S550) - engine and exhaust sound (YouTube 2ceiDjGgpI8).opus", Cestni dirkač (YouTube), CC BY 3.0 — https://commons.wikimedia.org/wiki/File:Ford_Mustang_GT_(S550)_-_engine_and_exhaust_sound_(YouTube_2ceiDjGgpI8).opus
 - n_2750.ogg — "Hyundai i30 N - engine and exhaust sound (YouTube 2f yrtRcF4c).opus", DL Automotive Experience (YouTube), CC BY 3.0 — https://commons.wikimedia.org/wiki/File:Hyundai_i30_N_-_engine_and_exhaust_sound_(YouTube_2f_yrtRcF4c).opus
 - turbo_spool_01.ogg — "Import car revs on Chassis Dyno with Turbo.wav", editboy23, CC0 1.0 — https://freesound.org/people/editboy23/sounds/496171/
+
+## Per-car engine loops (cut for Drift World, all CC BY 3.0, Dec 2026)
+Cut with tools/audio/engine_loops.py: the firing frequency is tracked through the recording, every stretch near the target
+rpm is pitch-flattened to exactly that rpm, the stretches are joined and crossfade-looped. `on` loops come from rising revs
+under load, `off` loops from falling revs on a closed throttle. In the game they are re-pitched, equalized and layered with
+a synthesized firing-pulse voice.
+- e_s2000_on_1800/2600/3600/4800/6200.ogg, e_s2000_off_2600/3600/4800/6200.ogg — "Honda S2000 - engine and exhaust sound (YouTube aTd8viYxxnU).opus", Y Racing (YouTube), CC BY 3.0 — https://commons.wikimedia.org/wiki/File:Honda_S2000_-_engine_and_exhaust_sound_(YouTube_aTd8viYxxnU).opus
+- e_z33_on_2600/3400.ogg, e_z33_off_3400.ogg — "Nissan 350Z - engine and exhaust sound (YouTube zNpHriHrNl0).opus", KG's Garage (YouTube), CC BY 3.0 — https://commons.wikimedia.org/wiki/File:Nissan_350Z_-_engine_and_exhaust_sound_(YouTube_zNpHriHrNl0).opus
+- e_r34_on_2100/2900/3800.ogg, e_r34_off_2100.ogg — "Nissan Skyline GT-R R34 - engine and exhaust sound (YouTube GWgYGT9IM4E).opus", Matteo Torrisi Officina Del Pilota (YouTube), CC BY 3.0 — https://commons.wikimedia.org/wiki/File:Nissan_Skyline_GT-R_R34_-_engine_and_exhaust_sound_(YouTube_GWgYGT9IM4E).opus
+- e_skyline_on_3800.ogg — "Nissan Skyline - engine and exhaust sound (YouTube 96H5NNx74rQ).opus", D9 x (YouTube), CC BY 3.0 — https://commons.wikimedia.org/wiki/File:Nissan_Skyline_-_engine_and_exhaust_sound_(YouTube_96H5NNx74rQ).opus

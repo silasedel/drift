@@ -194,7 +194,7 @@ Object.assign(VOICES, {
   e30: { ...ENGINES.i4, on: [2.0, 11], off: [4.5, 16], cylVar: 0.14, formants: [[160, 1.3, 3], [520, 2.2, 5], [1400, 3.0, 7], [3200, 2.6, 6]], lp: [1700, 8500], tilt: 8,
     drive: 1.45, lope: 0.06, jitter: 8, intake: 0.85, hiss: 1.0, burble: 0.7, chop: 15, disp: 0.45, tick: 0.75, gain: 1.0, top: 0.7, seed: 313 },
   // SR20DET: the kite recipe (turbo four, chatty overrun, eager whistle)
-  s13: { ...VOICES.kite, seed: 317 }, s14: { ...VOICES.kite, formants: [[140, 1.2, 4], [440, 2.0, 4], [1200, 2.8, 6], [2900, 2.5, 5]], seed: 331 },
+  s13: { ...VOICES.kite, formants: [[110, 1.5, 6], [330, 2.0, 5], [900, 2.4, 4], [2200, 2.2, 4]], drive: 1.4, burble: 1.05, seed: 317 }, s14: { ...VOICES.kite, formants: [[140, 1.2, 4], [440, 2.0, 4], [1200, 2.8, 6], [2900, 2.5, 5]], seed: 331 },
   // FA20 / FA24 boxer: unequal-length headers pair the cylinders, the off-beat burble under a flat rasp
   brz: { ...ENGINES.flat4, seed: 337 }, gr86: { ...ENGINES.flat4, formants: [[115, 1.3, 6], [360, 2.0, 5], [940, 2.4, 5], [2300, 2.0, 5]], seed: 347 },
   // 2JZ-GTE: big, round, smooth straight six; sequential twin turbo with a soft whoosh
@@ -233,6 +233,17 @@ Object.assign(VOICES, {
   // P60B40 4.0 race V8 (M3 GTR): straight-cut gears, straight pipes, high and hard
   rival: { ...ENGINES.v8, on: [2.2, 10], off: [4.5, 15], cylVar: 0.08, offVar: 0.24, bankGain: 0.7, bankDelay: 0.0004, formants: [[130, 1.3, 4], [420, 2.0, 5], [1150, 2.6, 7], [2800, 2.4, 6]],
     lp: [1600, 9000], hp: 32, tilt: 8, drive: 1.35, lope: 0.08, jitter: 7, intake: 0.6, hiss: 1.0, burble: 0.85, chop: 17, disp: 0.55, tick: 0.5, gain: 1.0, top: 0.7, seed: 419 },
+  // R32: the early RB26 on its stock pipe: thinner, raspier, the turbos louder than the exhaust
+  r32: { ...ENGINES.i6, on: [2.8, 13], off: [5.5, 19], cylVar: 0.07, formants: [[190, 1.2, 2], [600, 2.4, 5], [1650, 2.8, 7], [3600, 2.4, 5]], lp: [1600, 8600], tilt: 8,
+    drive: 1.05, lope: 0.04, jitter: 7, intake: 0.75, hiss: 1.0, burble: 0.7, chop: 16, disp: 0.6, tick: 0.5, gain: 1.15, top: 0.8, seed: 431,
+    turbo: { ...TURBO, whistle: 1.5, hiss: 1.3, bov: 1.3, flutter: 0.9, f0: 2200, f1: 6000 } },
+  // R33 on a big-bore cat-back: deeper, boomier, a fat flutter on lift
+  r33: { ...ENGINES.i6, on: [3.4, 15], off: [6, 21], cylVar: 0.06, formants: [[140, 1.4, 6], [430, 2.0, 5], [1150, 2.4, 4], [2700, 2.0, 3]], lp: [1300, 7000], tilt: 5,
+    drive: 1.0, lope: 0.07, jitter: 6, intake: 0.55, hiss: 0.8, burble: 0.9, chop: 15, disp: 0.7, tick: 0.4, gain: 1.15, top: 0.9, seed: 433,
+    turbo: { ...TURBO, whistle: 1.0, hiss: 1.1, bov: 1.6, flutter: 1.0, f0: 1800, f1: 5000 } },
+  // S14 Rocket Bunny drift build: front-mount, straight-through exhaust, loud anti-lag-ish crackle
+  s14rb: { ...VOICES.kite, formants: [[160, 1.3, 5], [500, 2.2, 6], [1350, 2.8, 7], [3300, 2.4, 6]], drive: 1.5, intake: 0.75, burble: 1.1, seed: 439,
+    turbo: { ...TURBO, whistle: 1.3, hiss: 1.2, bov: 1.5, flutter: 0.9, f0: 2100, f1: 5800 } },
   // Aventador 6.5 V12 to 8700: dense 6th order, a scream on top, single-clutch shift bark
   tempesta: { ...ENGINES.v12, on: [2.2, 9.5], formants: [[170, 1.2, 2], [600, 2.2, 5], [1650, 2.8, 7], [3600, 2.5, 6]], lp: [1800, 10500], tilt: 8, drive: 1.0, gain: 0.85, top: 0.7, seed: 421 },
 });
@@ -245,7 +256,7 @@ const SOUND_LIKE = [[/P60|M3 GTR/i, 'rival'], [/Tesla|electric|tri-motor/i, 'tes
   [/F40|F50|288 GTO/i, 'veloce'], [/Jesko|Koenigsegg|Agera|Regera/i, 'skoll'], [/V12|Aventador|Murci/i, 'tempesta'], [/LS9|LS7|ZR1|Z06|Corvette/i, 'c6'], [/Coyote|Mustang/i, 'rtr'],
   [/S54|E46/i, 'e46'], [/E30|BMW.*S14\b/i, 'e30'], [/flat-six|911|GT3|Porsche/i, 'sturm']];
 // synth voice per roster id where it is not the id itself
-const VOICE_OF = { r32: 'rb26', r33: 'rb26', ronin: 'rb26', s14rb: 's14', missile: 'kite', tesla: 'kite' };
+const VOICE_OF = { ronin: 'rb26', missile: 'kite', tesla: 'kite' };
 function likeId(car) {
   if (car.like) return car.like;
   const id = car.id || '';
@@ -395,23 +406,58 @@ const LOOP_HZ = { n_2750: 36.7, i4turbo_idle: 24, i4_low: 73, i4_mid: 130, i4_hi
   f40_2800: 184, f40_5900: 420, gt350_850: 56.6, gt350_1900: 126, gt_1950: 130 };
 const pulses = (car) => (car.engine === 'rotary' ? (car.cylinders || 2) : (car.cylinders || 4) / 2);
 // engine sets: [loop, level] low → high; eq = dB [below 150 Hz, at 1.2 kHz, above 4 kHz]; pop = [overrun crackle, upshift bang, downshift crackle, big-bang share, pitch]
+// [eng] car-specific loops cut for Drift World from real recordings of that engine (tools/audio/engine_loops.py: firing-
+// frequency tracking, pitch-flattened to one rpm, crossfade-looped; CREDITS.md): e_<source>_<on|off>_<rpm>. `on` was cut
+// from rising revs under load, `off` from falling revs on a closed throttle.
+const cut = (src, P, rpm, off, lvl) => ({ on: `e_${src}_on_${rpm}`, off: off ? `e_${src}_off_${rpm}` : null, hz: rpm / 60 * P, lvl: lvl || 1 });
+// engine sets per car, low → high: [loop, level] (firing Hz from LOOP_HZ) or cut(...) pairs. eq = dB [below 150 Hz, at 1.2 kHz,
+// above 4 kHz]; pop = [overrun crackle, upshift bang, downshift crackle, big-bang share, pitch]; layer = share of the car's own
+// firing-pulse synth voice kept under the recording (more where the loops are borrowed from a related engine)
+const I4 = [['n_2750'], ['i4_low'], ['i4_mid'], ['i4_high']];
 const CAR_SMP = {
   // SR20DET: turbo four, chatty overrun, sharp upshift bangs. The top band is the cleanest 240 Hz loop in the set.
-  missile: { bands: [['n_2750'], ['i4_low'], ['i4_mid'], ['i4_high'], ['rs_4750', 0.8]], eq: [2, 1, 2], gain: 1.02, pop: [1, 0.75, 0.7, 0.45, 1.05] },
-  // 13B twin rotor: two pulses per rev like a four, but even and seamless — no V8 lumps, bright and buzzy to 9000
-  spindle: { bands: [['n_2750'], ['i4_low', 0.9], ['i4_mid'], ['rs_4750', 0.85], ['rs_6250']], eq: [-3, 3, 5], gain: 1.0, pop: [1, 0.85, 0.8, 0.6, 1.15] },
-  // RB26: straight six, twin turbo — the smooth six loops, a little brighter and revvier than the 2JZ
-  ronin: { bands: [['v6_idle'], ['v6_low'], ['rs_4750', 0.75], ['rs_6250'], ['rs_7200'], ['rs_8750']], eq: [1, 1, 1], gain: 1.05, pop: [0.8, 0.55, 0.6, 0.35, 0.95] },
-  // 2JZ: big single-turbo six, deeper and rounder, done by 7400
-  kaiju: { bands: [['v6_idle'], ['v6_low'], ['rs_4750', 0.72], ['rs_6250'], ['rs_7200']], eq: [3, 1, -1], gain: 1.08, pop: [0.75, 0.5, 0.55, 0.45, 0.9] },
+  missile: { bands: [...I4, ['rs_4750', 0.8]], eq: [2, 1, 2], gain: 1.02, pop: [1, 0.75, 0.7, 0.45, 1.05], layer: 0.3 },
+  s13: { bands: [...I4, ['rs_4750', 0.8]], eq: [5, -2, -1], gain: 1.02, pop: [0.9, 0.6, 0.6, 0.4, 1.0], layer: 0.5 },
+  s14: { bands: [...I4, ['rs_4750', 0.8]], eq: [0, 2, 2], gain: 1.02, pop: [0.95, 0.7, 0.65, 0.45, 1.02], layer: 0.4 },
+  // 13B twin rotor: two pulses per rev like a four, but even and seamless, bright and buzzy to 9000; the synth adds the brap
+  spindle: { bands: [['n_2750'], ['i4_low', 0.9], ['i4_mid'], ['rs_4750', 0.85], ['rs_6250']], eq: [-3, 3, 5], gain: 1.0, pop: [1, 0.85, 0.8, 0.6, 1.15], layer: 0.45 },
+  fc3s: { bands: [['n_2750'], ['i4_low', 0.9], ['i4_mid'], ['rs_4750', 0.85]], eq: [0, 2, 2], gain: 1.0, pop: [0.9, 0.6, 0.8, 0.5, 1.05], layer: 0.5 },
+  // RB26: the R34's own low/mid loops, the six-cylinder upper loops above them
+  ronin: { bands: [['v6_idle'], cut('r34', 3, 2100, 1), cut('r34', 3, 2900), cut('r34', 3, 3800), ['rs_6250'], ['rs_7200'], ['rs_8750']], eq: [1, 1, 1], gain: 1.05, pop: [0.8, 0.55, 0.6, 0.35, 0.95], layer: 0.3 },
+  r32: { bands: [['v6_idle'], cut('r34', 3, 2100, 1), cut('r34', 3, 2900), cut('r34', 3, 3800), ['rs_6250'], ['rs_7200']], eq: [-3, 3, 5], gain: 1.02, pop: [0.9, 0.7, 0.7, 0.45, 1.08], layer: 0.45 },
+  r33: { bands: [['v6_idle'], cut('r34', 3, 2100, 1), cut('r34', 3, 2900), cut('r34', 3, 3800), ['rs_6250'], ['rs_7200']], eq: [5, -3, -5], gain: 1.04, pop: [0.8, 0.5, 0.7, 0.5, 0.88], layer: 0.55 },
+  // RB20/25: a non-GT-R Skyline recording through the middle
+  laurel: { bands: [['v6_idle'], ['v6_low'], cut('skyline', 3, 3800), ['rs_6250', 0.85]], eq: [-2, 1, -3], gain: 1.06, pop: [0.6, 0.4, 0.5, 0.3, 0.95], layer: 0.55 },
+  // 2JZ: big turbo six, deeper and rounder, done by 7400
+  kaiju: { bands: [['v6_idle'], ['v6_low'], ['rs_4750', 0.72], ['rs_6250'], ['rs_7200']], eq: [3, 3, 2], gain: 1.08, pop: [0.75, 0.5, 0.55, 0.45, 0.9], layer: 0.3 },
+  // B58: smoother and more muffled again, sport-exhaust crackle
+  a90: { bands: [['v6_low'], ['rs_4750', 0.72], ['rs_6250', 0.9]], eq: [6, -3, -9], gain: 1.1, pop: [0.9, 0.3, 0.8, 0.2, 0.85], layer: 0.55 },
+  // VQ35: the 350Z's own loops, the flat-six top above them for the rasp
+  z33: { bands: [['v6_idle'], ['v6_low'], cut('z33', 3, 2600), cut('z33', 3, 3400, 1), ['rs_4750', 0.8], ['rs_6250', 0.85]], eq: [1, 2, 0], gain: 1.08, pop: [0.5, 0.2, 0.45, 0.1, 0.95], layer: 0.3 },
+  // VR38: the VQ family's loops, darker, more synth (turbos, intake)
+  r35: { bands: [['v6_idle'], ['v6_low'], cut('z33', 3, 2600), cut('z33', 3, 3400, 1), ['rs_6250', 0.8]], eq: [1, -3, -6], gain: 1.06, pop: [0.6, 0.35, 0.5, 0.3, 0.9], layer: 0.6 },
+  // F20C: its own loops to 6200 (on and off throttle), the synth carries the VTEC top end
+  s2000: { bands: [['n_2750'], cut('s2000', 2, 1800), cut('s2000', 2, 2600, 1), cut('s2000', 2, 3600, 1), cut('s2000', 2, 4800, 1), cut('s2000', 2, 6200, 1)], eq: [-1, 2, 3], gain: 1.0, pop: [0.35, 0.1, 0.4, 0.05, 1.1], layer: 0.3 },
+  // naturally aspirated fours on the generic four loops, each with its own voice on top
+  ae86: { bands: I4, eq: [-3, 3, 3], gain: 0.98, pop: [0.3, 0.05, 0.35, 0, 1.15], layer: 0.5 },
+  altezza: { bands: I4, eq: [-1, 1, 1], gain: 1.0, pop: [0.35, 0.05, 0.35, 0, 1.08], layer: 0.45 },
+  e30: { bands: I4, eq: [1, 1, 5], gain: 1.0, pop: [0.45, 0.1, 0.45, 0.05, 1.05], layer: 0.5 },
+  // FA20/FA24 boxers: the four loops darkened, the unequal-pulse synth carries the boxer burble
+  brz: { bands: I4, eq: [0, -3, -4], gain: 1.0, pop: [0.3, 0.05, 0.3, 0, 0.95], layer: 0.5 },
+  gr86: { bands: I4, eq: [7, 3, 3], gain: 1.04, pop: [0.7, 0.15, 0.65, 0.1, 0.9], layer: 0.65 },
   // race V8 to 8200: road V8 at the bottom, the flat-plane F40 loop through the middle, the hard top loop above
-  rival: { bands: [['v8_idle'], ['v8_low'], ['v8_mid'], ['f40_5900'], ['v10_high']], eq: [0, 2, 4], gain: 1.0, pop: [0.8, 0.45, 0.6, 0.4, 1] },
-  brawler: { bands: [['v8_idle'], ['gt_1950'], ['v8_mid'], ['v8_high']], eq: [1, 2, 2], gain: 1.16, pop: [0.7, 0.2, 0.5, 0.1, 0.85] },
-  veloce: { bands: [['v8_idle'], ['f40_2800'], ['f40_5900']], eq: [-2, 3, 4], gain: 0.9, pop: [0.9, 0.5, 0.5, 0.5, 0.95] },
-  skoll: { bands: [['v8_idle'], ['v8_low'], ['v8_mid'], ['v8_high'], ['v10_high']], eq: [0, 3, 5], gain: 0.95, pop: [1, 0.8, 0.7, 0.8, 1] },
-  sturm: { bands: [['rs_2200'], ['v6_low'], ['rs_4750', 0.75], ['rs_6250'], ['rs_7200'], ['rs_8750']], eq: [0, 2, 2], gain: 1.05, pop: [0.4, 0.1, 0.4, 0, 1.15] },
-  tempesta: { bands: [['v12_idle'], ['v12_mid'], ['v12_high'], ['v10_high']], eq: [0, 2, 3], gain: 1.08, pop: [0.6, 0.35, 0.6, 0.3, 1] },
+  rival: { bands: [['v8_idle'], ['v8_low'], ['v8_mid'], ['f40_5900'], ['v10_high']], eq: [0, 2, 4], gain: 1.0, pop: [0.8, 0.45, 0.6, 0.4, 1], layer: 0.25 },
+  brawler: { bands: [['v8_idle'], ['gt_1950'], ['v8_mid'], ['v8_high']], eq: [1, 2, 2], gain: 1.16, pop: [0.7, 0.2, 0.5, 0.1, 0.85], layer: 0.2 },
+  rtr: { bands: [['gt350_850'], ['gt_1950'], ['v8_mid'], ['v8_high']], eq: [3, 2, 1], gain: 1.16, pop: [0.85, 0.3, 0.7, 0.2, 0.82], layer: 0.3 },
+  // LS9: the big-block-ish V8 loops, heavy low end, the synth adds the lope and the blower whine
+  c6: { bands: [['v8_idle'], ['v8_low'], ['v8_mid'], ['v8_high', 0.9]], eq: [4, 0, -2], gain: 1.12, pop: [0.6, 0.2, 0.55, 0.15, 0.8], layer: 0.35 },
+  veloce: { bands: [['v8_idle'], ['f40_2800'], ['f40_5900']], eq: [-2, 3, 4], gain: 0.9, pop: [0.9, 0.5, 0.5, 0.5, 0.95], layer: 0.2 },
+  skoll: { bands: [['v8_idle'], ['v8_low'], ['f40_2800'], ['f40_5900'], ['v10_high']], eq: [0, 3, 5], gain: 0.95, pop: [1, 0.8, 0.7, 0.8, 1], layer: 0.3 },
+  sturm: { bands: [['rs_2200'], ['v6_low'], ['rs_4750', 0.75], ['rs_6250'], ['rs_7200'], ['rs_8750']], eq: [0, 2, 2], gain: 1.05, pop: [0.4, 0.1, 0.4, 0, 1.15], layer: 0.15 },
+  tempesta: { bands: [['v12_idle'], ['v12_mid'], ['v12_high'], ['v10_high']], eq: [0, 2, 3], gain: 1.08, pop: [0.6, 0.35, 0.6, 0.3, 1], layer: 0.2 },
 };
+CAR_SMP.s14rb = { ...CAR_SMP.s14, eq: [2, 5, 6], gain: 1.05, pop: [1, 0.9, 0.85, 0.65, 1.0], layer: 0.5 };
+CAR_SMP.e46 = { ...CAR_SMP.ronin, eq: [-1, 3, 3], pop: [0.4, 0.1, 0.4, 0, 1.05], layer: 0.45 };
 const POP0 = [0.6, 0.2, 0.4, 0.1, 1];
 const bandFiles = (sd) => [...new Set(sd.bands.flatMap((b) => (Array.isArray(b) ? [b[0]] : [b.on, b.off].filter(Boolean))))];
 const smpDef = (car) => CAR_SMP[likeId(car)] || (car.engine === 'i4' || car.engine === 'i3' || car.engine === 'flat4' ? CAR_SMP.missile : car.engine === 'v8' ? CAR_SMP.brawler
@@ -531,7 +577,7 @@ export class DriftAudio {
       S.bands.push(X);
     }
     S.bands.sort((x, y) => x.rpm - y.rpm);
-    S.pv = new Float64Array(S.bands.length * 3).fill(UNSET); S.hasOff = S.bands.some((b) => b.srcOff);
+    S.pv = new Float64Array(S.bands.length * 3).fill(UNSET); S.hasOff = S.bands.some((b) => b.srcOff); S.top = S.bands[S.bands.length - 1].rpm;
     E.smp = S; this._pv.fill(UNSET);
   }
   // recorded tire loops replace the synthetic squeal; the gravel recording replaces the synthetic grains
@@ -1277,7 +1323,7 @@ export class DriftAudio {
     // recorded engine: crossfade the two rpm bands around the live revs, each re-pitched to them; the synth steps aside
     // [eng] the synth stays under a recording at the car's `layer` share: its firing-order wave, induction roar and
     // valve tick carry the character the borrowed or free-revving loops lack (0 = recording only)
-    const S = E.smp, syn = S ? (S.def.layer || 0) : 1;
+    const S = E.smp, syn = S ? Math.min(1, (S.def.layer || 0) * (1 + 0.9 * sstep(S.top * 1.05, S.top * 1.45, rpm))) : 1;   // past the top loop the synth takes more of it
     if (S) {
       const Bn = S.bands, n = Bn.length, pv = S.pv; let i = 0; while (i < n - 2 && rpm > Bn[i + 1].rpm) i++;
       let x = n > 1 ? clamp(Math.log(rpm / Bn[i].rpm) / Math.log(Bn[i + 1].rpm / Bn[i].rpm), 0, 1) : 0; x = x * x * (3 - 2 * x);
@@ -1304,7 +1350,7 @@ export class DriftAudio {
     // the drive stage, the brighter table and the opening low-pass already make it louder with load; this only trims
     this._set(LEVEL, E.level.gain, syn * def.gain * K.engine * (0.14 + 0.085 * r01 - 0.045 * Ls) * (1 + ((def.top || 1) - 1) * Ls) * (1 - 0.15 * limS), 0.05);
     this._set(INT_F, E.intBP.frequency, 450 + 1500 * r01, 0.08);
-    this._set(INT_G, E.intG.gain, syn * def.intake * K.intake * (1 + (2 + 3 * r01) * L), 0.05);
+    this._set(INT_G, E.intG.gain, syn * def.intake * K.intake * (1 + (2 + 3 * r01) * L) * (def.vtec ? 1 + 0.9 * sstep(def.vtec - 250, def.vtec + 250, rpm) : 1), 0.05);   // [eng] VTEC: the high-lift cam opens the intake roar
     this._set(HISS, E.hissG.gain, syn * def.hiss * K.intake * L * (0.15 + 0.85 * r01) * 0.5, 0.06);
     this._set(TICK, E.tickG.gain, syn * def.tick * K.tick * (0.1 + 0.9 * (1 - sstep(0.05, 0.6, r01))) * 0.35, 0.1);
     // idle lope fades out as revs rise
@@ -1868,5 +1914,6 @@ export default DriftAudio;
 export const AUDIO_CREDITS = [
   'Engine and exhaust recordings: "Oldsmobile 442 - engine and exhaust sound" by Luciano\'s Classics, "BMW M5 E60 - engine and exhaust sound" by asTUBE, "Peugeot 406 Turbo (HKS blow-off valve) - engine and exhaust sound" by nick7100, via Wikimedia Commons, CC BY 3.0 (edited: trimmed, looped, pitch-shifted).',
   'Engine recordings (CC BY 3.0, via Wikimedia Commons, edited): "Porsche 911 GT3 RS (991)" by Automotion Media, "Porsche 911 GT3 RS" by Supercars67, "Ferrari F40" by Car Trends, "Shelby GT350" by Triple A Dogs, "Ford Mustang GT (S550)" by Cestni dirkač, "Hyundai i30 N" by DL Automotive Experience (each titled "… - engine and exhaust sound").',
+  'Car-specific engine loops (CC BY 3.0, via Wikimedia Commons, edited: pitch-tracked, pitch-flattened, looped): "Honda S2000" by Y Racing, "Nissan 350Z" by KG\'s Garage, "Nissan Skyline GT-R R34" by Matteo Torrisi Officina Del Pilota, "Nissan Skyline" by D9 x (each titled "… - engine and exhaust sound").',
   'All other sound effects and ambiences: freesound.org contributors (CC0) and Pixabay Content License; full list in drift/audio/CREDITS.md.',
 ];
