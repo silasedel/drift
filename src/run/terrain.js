@@ -503,7 +503,7 @@ export class Terrain {
     const margin = opts.margin || 1500;
     const b = track.bounds;
     const W = b.maxX - b.minX + margin * 2, D = b.maxZ - b.minZ + margin * 2;
-    const maxDim = Math.min(gl.capabilities.maxTextureSize, 8192);
+    const maxDim = Math.min(gl.capabilities.maxTextureSizeHW || gl.capabilities.maxTextureSize, 8192);   // [stab] the hardware limit (renderer.js caps image uploads at 2048)
     let cell = Math.max(opts.cell || 4, Math.sqrt(W * D / maxTexels), W / maxDim, D / maxDim);
     cell = Math.ceil(cell * 4) / 4;
     this.cell = cell;

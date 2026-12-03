@@ -52,6 +52,7 @@ export class Level {
       const grab = (v) => { if (v && v.isTexture && !v.isRenderTargetTexture) texs.add(v); };
       this.root.traverse((o) => {
         if (o.geometry) o.geometry.dispose();
+        if ((o.isInstancedMesh || o.isBatchedMesh) && o.dispose) o.dispose();   // [stab] instanceMatrix / instanceColor buffers (geometry.dispose() leaves them: ~576 GL buffers leaked per map load)
         if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => mats.add(m));
       });
       // everything the map put on the GPU goes with it, textures included (canvas textures, backdrop strips, impostor atlases,

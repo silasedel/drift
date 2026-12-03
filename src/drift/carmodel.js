@@ -46,6 +46,7 @@ export async function loadCarFromUrl(url, entry = {}, { paint } = {}) {
     gltfCache.set(url, p); p.catch(() => gltfCache.delete(url));
   }
   const src = await p;
+  if (src.gone) return loadCarFromUrl(url, entry, { paint });   // [stab] evicted while this load waited: load it again
   return instantiate(src, entry, paint);
 }
 
@@ -608,7 +609,7 @@ function instantiate(src, entry, paint) {
     get paint() { return state.paint; }, get finish() { return state.finish; }, fx, lampSpots: spots, get lights() { return { head: state.head, brake: state.brake, reverse: state.reverse }; },
     setPaint, setLights, setLampDamage, lampDamage,
     dispose(o) { if (!root.userData.gone) { root.userData.gone = true; src.live = Math.max(0, (src.live || 1) - 1); } root.removeFromParent();
-      if (o && o.keepPrograms) { parked.push(...own); while (parked.length > 600) parked.shift().dispose(); } else for (const m of own) m.dispose(); },   // geometry / textures stay cached with the GLB; [roster] keepPrograms: the garage parks the materials so their shader programs stay linked for the next visit
+      if (o && o.keepPrograms) { for (const m of own) parked.push([m, src]); while (parked.length > 600) parked.shift()[0].dispose(); } else for (const m of own) m.dispose(); },   // geometry / textures stay cached with the GLB; [roster] keepPrograms: the garage parks the materials so their shader programs stay linked for the next visit
   };
 }
 
@@ -621,15 +622,18 @@ function instantiate(src, entry, paint) {
 const idle = () => new Promise((r) => (typeof requestIdleCallback === 'function' ? requestIdleCallback(() => r(), { timeout: 120 }) : setTimeout(r, 16)));
 const warming = new Map();
 let warmRT = null, warmScene = null;
+const busy = new Map();   // [stab] id -> preloads in flight (never evicted meanwhile)
 export function preloadCar(id, ctx = {}) {
   const key = id + (ctx.renderer ? ':gpu' + (ctx.sceneKey ? ':' + ctx.sceneKey : '') : '');   // [lead] shaders depend on the scene's lights: warm once per scene (map, garage)
   if (warming.has(key)) return warming.get(key);
+  busy.set(id, (busy.get(id) || 0) + 1);
   const p = (async () => {
     const cars = await listCars(); const entry = cars.find((c) => c.id === id); if (!entry) return false;
     const url = CARS_BASE + id + '/car.glb';
     let sp = gltfCache.get(url);
     if (!sp) { await idle(); sp = loader.loadAsync(url).then((g) => ({ scene: g.scene, mats: new Map(), fx: newFx(), spots: null })); gltfCache.set(url, sp); sp.catch(() => gltfCache.delete(url)); }
     const src = await sp; src.used = performance.now();
+    if (src.gone) { warming.delete(key); busy.set(id, busy.get(id) - 1); return preloadCar(id, ctx).finally(() => busy.set(id, (busy.get(id) || 0) + 1)); }   // [stab] evicted meanwhile: start over
     const r = ctx.renderer; if (!r) return true;
     if (src.warm && ctx.sceneKey && !(src.warmKeys || (src.warmKeys = new Set())).has(ctx.sceneKey) && ctx.camera && r.compileAsync) {
       // [lead] already parsed and uploaded for another scene: only its shader variants for this scene's lights are missing
@@ -683,28 +687,46 @@ export function preloadCar(id, ctx = {}) {
     }
     if (ctx.envMap) for (const m of src.mats.values()) if (m.envMap === ctx.envMap) m.envMap = null;      // shared materials: the reflection probe binds them itself (both program variants stay linked)
     return true;
-  })().catch((e) => { warming.delete(key); console.warn('[cars] preload failed', id, e); return false; });
+  })().catch((e) => { warming.delete(key); console.warn('[cars] preload failed', id, e); return false; })
+    .finally(() => { busy.set(id, Math.max(0, (busy.get(id) || 1) - 1)); });
   warming.set(key, p);
   return p;
 }
-/** [lead] the garage: every car parsed, uploaded and compiled for the garage's lights, the neighbours of `id` first */
+// [stab] Memory: the 29 GLBs together hold about 2.4 GB of textures and 230 MB of vertex buffers once uploaded, which
+// crashed the tab (GPU process out of memory) on 8-16 GB laptops when the garage warmed every car. The garage now keeps a
+// window of WARM_RADIUS cars either side of the shown one warm and evicts the least recently used beyond WARM_KEEP; a far
+// pick loads in the background (the old car stays on the turntable meanwhile).
+export const WARM_RADIUS = 2, WARM_KEEP = 6;
+let warmGen = 0;
+/** [lead] the garage: the cars around `id` parsed, uploaded and compiled for the garage's lights, nearest first; far ones are freed */
 export async function preloadAll(id, ctx = {}) {
-  const cars = await listCars(), i = Math.max(0, cars.findIndex((c) => c.id === id)), n = cars.length, order = [];
-  for (let d = 1; d <= n; d++) { const a = cars[(i + d) % n].id, b = cars[(i - d + n) % n].id; if (!order.includes(a)) order.push(a); if (!order.includes(b)) order.push(b); }
-  for (const c of order) { if (ctx.stop && ctx.stop()) return; await preloadCar(c, ctx); }
+  const gen = ++warmGen;
+  const cars = await listCars(), n = cars.length, i = Math.max(0, cars.findIndex((c) => c.id === id)), order = [cars[i].id];
+  for (let d = 1; d <= WARM_RADIUS; d++) for (const j of [i + d, i - d]) { const c = cars[((j % n) + n) % n].id; if (!order.includes(c)) order.push(c); }
+  await evictCars(order, WARM_KEEP);
+  for (const c of order) {
+    if ((ctx.stop && ctx.stop()) || gen !== warmGen) return;   // left the garage, or a newer pick re-centred the window
+    await preloadCar(c, ctx);
+  }
+  if (gen === warmGen) await evictCars(order, WARM_KEEP);
 }
 export async function preloadNeighbors(id, ctx = {}, keep = 4) {
   const cars = await listCars(), i = cars.findIndex((c) => c.id === id); if (i < 0) return;
   const ids = [cars[(i + 1) % cars.length].id, cars[(i - 1 + cars.length) % cars.length].id].filter((x, k, a) => x !== id && a.indexOf(x) === k);
   for (const n of ids) await preloadCar(n, ctx);
-  // forget the least recently used cars that nobody is showing
-  const live = [];
-  for (const [url, p] of gltfCache) { const s = await p.catch(() => null); if (s) live.push({ url, s }); }
-  live.sort((a, b) => (b.s.used || 0) - (a.s.used || 0));
-  for (const { url, s } of live.slice(Math.max(keep, 1))) {
-    const cid = url.slice(CARS_BASE.length).split('/')[0];
-    if ((s.live || 0) > 0 || cid === id || ids.includes(cid)) continue;
-    warming.delete(cid); warming.delete(cid + ':gpu'); await unloadCar(cid);
+  await evictCars([id, ...ids], Math.max(keep, 1));   // forget the least recently used cars that nobody is showing
+}
+/** [stab] free every cached car except `keepIds` and any car that is on show (e.g. on map start: only the driven car stays) */
+export function trimCars(keepIds = []) { warmGen++; return evictCars(keepIds, 0); }
+async function evictCars(keepIds, max) {
+  const have = [];
+  for (const [url, p] of [...gltfCache]) { if (!url.startsWith(CARS_BASE)) continue; const s = await p.catch(() => null); if (s && !s.gone) have.push({ id: url.slice(CARS_BASE.length).split('/')[0], s }); }
+  have.sort((a, b) => (a.s.used || 0) - (b.s.used || 0));   // least recently used first
+  let left = have.length;
+  for (const { id, s } of have) {
+    if (left <= max) break;
+    if ((s.live || 0) > 0 || keepIds.includes(id) || busy.get(id)) continue;
+    await unloadCar(id); left--;
   }
 }
 
@@ -712,16 +734,24 @@ export async function preloadNeighbors(id, ctx = {}, keep = 4) {
 export async function unloadCar(id) {
   const url = CARS_BASE + id + '/car.glb'; const p = gltfCache.get(url); if (!p) return;
   gltfCache.delete(url);
+  for (const k of [...warming.keys()]) if (k === id || k.startsWith(id + ':')) warming.delete(k);   // [stab] every scene's warm entry, so a later preload starts over
   const src = await p.catch(() => null); if (!src) return;
+  src.gone = true;
   if (src.warmFx) { src.warmFx.dispose(); src.warmFx = null; }
   if (src.warm) { src.warm.dispose(); src.warm = null; }
-  const tex = new Set();
+  const tex = new Set(), grab = (m) => { for (const k in m) { const v = m[k]; if (v && v.isTexture) tex.add(v); } };
+  for (let j = parked.length - 1; j >= 0; j--) if (parked[j][1] === src) { parked[j][0].dispose(); parked.splice(j, 1); }   // [stab] parked materials of this car hold its textures
   src.scene.traverse((o) => {
     if (!o.isMesh) return; o.geometry.dispose();
-    for (const m of Array.isArray(o.material) ? o.material : [o.material]) { for (const k of ['map', 'normalMap', 'emissiveMap', 'roughnessMap', 'metalnessMap']) if (m[k]) tex.add(m[k]); m.dispose(); }
+    for (const m of Array.isArray(o.material) ? o.material : [o.material]) { grab(m); m.dispose(); }
   });
-  for (const m of src.mats.values()) { for (const k of ['roughnessMap', 'metalnessMap']) if (m[k]) tex.add(m[k]); m.dispose(); }
-  for (const t of tex) t.dispose();
+  for (const m of src.mats.values()) { grab(m); m.dispose(); }
+  if (src.plateMat) { src.plateMat.dispose(); src.plateMat = null; }
+  for (const t of tex) {
+    if (t === glowTex) continue;   // shared by every car
+    t.dispose();
+    const d = t.source && t.source.data; if (d && typeof d.close === 'function') { try { d.close(); } catch (e) { /* already closed */ } }   // [stab] the decoded ImageBitmap, now rather than at some later GC
+  }
 }
 
 export { CarFX };

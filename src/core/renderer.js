@@ -157,6 +157,10 @@ export class Renderer {
     this.gl.toneMappingExposure = 1.0;
     this.gl.outputColorSpace = THREE.SRGBColorSpace;
     this.gl.setClearColor(0x000000, 1);
+    // [stab] GPU memory: no image texture is uploaded above 2048 px (three.js scales larger ones down at upload, aspect kept).
+    // The lot's 3072 / 4096 px container sets alone held ~240 MB; together with the garage and a map that crashed the tab on
+    // 8-16 GB laptops. Render targets, data textures and shadow maps are not affected; maxTextureSizeHW keeps the real limit.
+    { const caps = this.gl.capabilities; caps.maxTextureSizeHW = caps.maxTextureSize; caps.maxTextureSize = Math.min(caps.maxTextureSize, 2048); }
 
     this.worldScene = null;
     this.worldCamera = null;
