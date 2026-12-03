@@ -19,6 +19,15 @@ const CSS = `
 .dw-boot.done .dw-bar-sheen { display: none; }
 @keyframes dwb-sheen { to { left: 105%; } }
 @keyframes dwb-in { from { opacity: 0; transform: translateX(-1.5rem); } }
+/* [intro] PRESS ANY KEY: the bar and tip give way to the prompt once loading is done (it also unlocks audio) */
+.dw-boot-row, .dw-bar, .dw-boot-tip { transition: opacity .3s ease, translate .3s ease; }
+.dw-boot.gate .dw-boot-row, .dw-boot.gate .dw-bar, .dw-boot.gate .dw-boot-tip { opacity: 0; translate: 0 .6rem; }
+.dw-boot-press { position: absolute; left: clamp(1.5rem, 6vw, 6rem); bottom: calc(clamp(2rem, 9vh, 6rem) + 2.2rem); display: flex; align-items: center; gap: 1rem; font: italic 900 clamp(1.3rem, 2.4vw, 1.9rem)/1 "Avenir Next Condensed", "Arial Narrow", Impact, sans-serif; letter-spacing: .22em; color: #fff; text-shadow: 0 .2rem 1rem rgba(0,0,0,.8); opacity: 0; transition: opacity .35s ease .15s; }
+.dw-boot-press::before { content: ''; width: 2.6rem; height: .32rem; transform: skewX(-22deg); background: #ff2d55; box-shadow: 0 0 1rem rgba(255,45,85,.6); }
+.dw-boot.gate .dw-boot-press { opacity: 1; }
+.dw-boot.gate .dw-boot-press span { animation: dwb-pulse 1.6s ease-in-out .5s infinite; }
+@keyframes dwb-pulse { 50% { opacity: .35; } }
+.dw-boot.go { transition: opacity .2s ease-in, scale .2s ease-in, filter .2s ease-in; opacity: 0; scale: 1.06; filter: blur(8px); }
 `;
 const artUrl = (f) => new URL('drift/art/' + f, document.baseURI).href;
 
@@ -42,9 +51,31 @@ export class BootScreen {
     this.fill.style.transform = `scaleX(${p.toFixed(3)})`; this.pct.innerHTML = Math.round(p * 100) + '<i>%</i>';
     if (msg) this.msg.textContent = msg; if (tip) this.tip.innerHTML = '<b>TIP</b>' + tip.replace(/[<>&]/g, '');
   }
-  async finish() {
+  // o.gate: show that prompt and wait for a key / tap / pad button (o.onPress runs inside the gesture, so audio may start);
+  // o.quick: a shorter hold on 'Ready'; o.onOut: runs as the screen starts to leave
+  async finish(o = {}) {
     if (!this.el) return; this.set(1, 'Ready'); this.el.classList.add('done');
-    await new Promise((r) => setTimeout(r, 380)); this.el.classList.add('out');
-    await new Promise((r) => setTimeout(r, 300)); this.el.remove(); this.el = null;
+    const el = this.el, wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    if (o.gate) {
+      const pr = document.createElement('div'); pr.className = 'dw-boot-press'; pr.innerHTML = '<span></span>'; pr.firstChild.textContent = o.gate; el.appendChild(pr);
+      await wait(250); el.classList.add('gate');
+      await new Promise((done) => {
+        let raf = 0;
+        const go = (e) => {
+          if (e && e.type === 'keydown' && (e.repeat || e.metaKey || e.ctrlKey || e.altKey || ['Shift', 'Control', 'Alt', 'Meta', 'Tab', 'CapsLock'].includes(e.key))) return;
+          removeEventListener('keydown', go, true); removeEventListener('pointerdown', go, true); cancelAnimationFrame(raf);
+          try { o.onPress && o.onPress(); } catch (err) { console.warn(err); }
+          done();
+        };
+        // a pad button too (polled only while the prompt is up)
+        const pad = () => { const ps = navigator.getGamepads ? navigator.getGamepads() : []; for (const p of ps) if (p && p.buttons.some((b) => b.pressed)) { go(); return; } raf = requestAnimationFrame(pad); };
+        addEventListener('keydown', go, true); addEventListener('pointerdown', go, true); raf = requestAnimationFrame(pad);
+      });
+      el.classList.add('go'); await wait(200);
+    } else {
+      await wait(o.quick ? 200 : 380); o.onOut && o.onOut(); el.classList.add('out');
+      await wait(300);
+    }
+    el.remove(); if (this.el === el) this.el = null;
   }
 }

@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { Renderer, QUALITY } from '../core/renderer.js';
 import { BootScreen } from './bootscreen.js';
+import { TitleIntro } from './ui/intro.js';
 import { initTexgen } from '../core/texgen.js';
 import { MAT_QUALITY } from '../core/materials.js';
 import { clamp, damp } from '../core/noise.js';
@@ -163,14 +164,16 @@ export class Game {
     this.renderer.onRestored = () => { this.level && this.level.setupShadows(this.renderer.q); };
     if (this.settings.quality === 'auto' && !P.has('dev')) { try { const b = this.autoTier = await this.renderer.benchmarkTier(); if (b && b.tier !== this.renderer.qualityName) { this.renderer.applyQuality(b.tier); this.level.setupShadows(this.renderer.q); } } catch (e) { /* keep the default tier */ } }
     this.booting = false; this.menus.loading(false);
-    if (devMap) { this.boot_.el && this.boot_.el.remove(); this.boot_.el = null; } else await this.boot_.finish();
+    if (devMap) { this.boot_.el && this.boot_.el.remove(); this.boot_.el = null; }   // [intro] otherwise the title intro ends the boot screen (below)
     // sound needs a first tap or key press; after that the menus and the engine can be heard
     const wake = () => { this._woke = true; removeEventListener('pointerdown', wake, true); removeEventListener('keydown', wake, true); try { this.audio.init && this.audio.init(); this.applySettings(); } catch (e) { /* later */ } };
     addEventListener('pointerdown', wake, true); addEventListener('keydown', wake, true);
     this.last = performance.now();
     requestAnimationFrame((t) => this.loop(t));
     if (devMap) { this.start(this.mapId); return; }
-    this.state = 'menu'; this.parkCar(); this.menus.showMain();
+    // [intro] PRESS ANY KEY when there is sound to unlock, then the title drop lands on the menu song's first hit (ui/intro.js)
+    this.state = 'title'; this.parkCar(); this.intro = new TitleIntro(this);
+    this.intro.first(this.boot_, () => { if (this.state === 'title') this.state = 'menu'; this.menus.showMain(); });
     setTimeout(() => this.loadGarage(), 400);   // [garage] the showroom garage loads in the background, ready before the garage page is opened
   }
 
@@ -439,7 +442,7 @@ export class Game {
   updateTouch() { const on = (this.state === 'play' || this.state === 'countdown') && this.isTouch && !this.remote.active; this.touch.show(on, { gyro: this.input.mode === 'gyro' }); if (this.input.touch) this.input.touch.active = on; }
   pause() { if (this.state !== 'play' && this.state !== 'countdown') return; this.pausedFrom = this.state; this.state = 'paused'; this.touch.show(false); this.audio.suspend && this.audio.suspend(true); this.menus.showPause(); }
   resume() { this.menus.hideAll(); this.input.trig && Object.keys(this.input.trig).forEach((k) => { this.input.trig[k] = false; }); this.state = this.pausedFrom || 'play'; this.audio.suspend && this.audio.suspend(false); if (this.input.gyroActive) this.input.calibrate(); this.updateTouch(); this.last = performance.now(); }
-  toMenu() { this.applyDueTier(); this.state = 'menu'; this.run = null; this.hud.show(false); this.touch.show(false); document.body.classList.remove('ingame'); this.audio.suspend && this.audio.suspend(false); this.parkCar(); this.cam.init = false; this.saveSoon(); this.menus.showMain(); }
+  toMenu() { this.applyDueTier(); this.state = 'menu'; this.run = null; this.hud.show(false); this.touch.show(false); document.body.classList.remove('ingame'); this.audio.suspend && this.audio.suspend(false); this.parkCar(); this.cam.init = false; this.saveSoon(); this.menus.showMain(); this.intro && this.intro.play('light'); }   // [intro] the light version
   halt() { this.halted = true; this.state = 'halted'; this.audio.suspend && this.audio.suspend(true); this.hud.show(false); this.touch.show(false); this.canvas.style.display = 'none'; }
   finish() {
     const def = MAPS[this.mapId], sc = this.scoring, R = this.run; if (R.finished) return;
