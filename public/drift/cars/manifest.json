@@ -9,6 +9,413 @@
   ],
   "cars": [
     {
+      "id": "kaiju",
+      "name": "Hoshi Kaiju 3.0",
+      "class": "coupe",
+      "blurb": "Big single-turbo straight six in a long grand tourer. Lazy off boost, monstrous on it: smoke for the whole straight.",
+      "source": "User download, source-models/toyota-supra-a80-1993/source/supra.obj",
+      "credit": "User-supplied model download (1990s grand tourer, OBJ); licensed by the user",
+      "resembles": "1993 Toyota Supra A80 (2JZ straight six, single-turbo drift build)",
+      "tris": 29837,
+      "bytes": 760824,
+      "dims": {
+        "length": 4.52,
+        "width": 1.871,
+        "height": 1.265,
+        "wheelbase": 2.533,
+        "trackF": 1.568,
+        "trackR": 1.568,
+        "wheelRadius": 0.331,
+        "wheelWidth": 0.281,
+        "wheelRadiusF": 0.331,
+        "wheelRadiusR": 0.331,
+        "wheelWidthF": 0.281,
+        "wheelWidthR": 0.281,
+        "front": -2.237,
+        "rear": 2.283,
+        "widthMirrors": 2.005,
+        "groundClearance": 0.213,
+        "noseClearance": 0.123,
+        "tailClearance": 0.194
+      },
+      "wheels": [
+        [
+          -0.784,
+          0.331,
+          -1.266
+        ],
+        [
+          0.784,
+          0.331,
+          -1.266
+        ],
+        [
+          -0.784,
+          0.331,
+          1.266
+        ],
+        [
+          0.784,
+          0.331,
+          1.266
+        ]
+      ],
+      "exhausts": [
+        [
+          -0.56,
+          0.275,
+          2.18
+        ]
+      ],
+      "headlights": [
+        [
+          -0.608,
+          0.553,
+          -1.924
+        ],
+        [
+          0.608,
+          0.553,
+          -1.924
+        ]
+      ],
+      "taillights": [
+        [
+          -0.44,
+          0.806,
+          2.087
+        ],
+        [
+          0.44,
+          0.806,
+          2.087
+        ]
+      ],
+      "lampGlow": {
+        "head": [
+          [
+            -0.608,
+            0.553,
+            -2.058
+          ],
+          [
+            0.608,
+            0.553,
+            -2.058
+          ]
+        ],
+        "tail": [
+          [
+            -0.44,
+            0.806,
+            2.15
+          ],
+          [
+            0.44,
+            0.806,
+            2.15
+          ]
+        ],
+        "headColor": "#fff0d2",
+        "size": 0.42
+      },
+      "spec": {
+        "drivetrain": "RWD",
+        "powerKW": 441,
+        "torqueNm": 720,
+        "massKg": 1520,
+        "redline": 7400,
+        "idle": 900,
+        "cylinders": 6,
+        "turbo": true,
+        "engine": "i6",
+        "layout": "front",
+        "weightFront": 0.53,
+        "gears": 6,
+        "topKmh": 300,
+        "zeroTo100": 3.9,
+        "tireF": "255/35R18",
+        "tireR": "295/30R18"
+      },
+      "paints": [
+        "#e4570f",
+        "#efefea",
+        "#a6aaae",
+        "#1f6b3a",
+        "#14357c",
+        "#0a0a0b"
+      ],
+      "paintInfo": [
+        {
+          "name": "Lava Lamp Orange",
+          "hex": "#e4570f",
+          "finish": "pearl"
+        },
+        {
+          "name": "Bubble Era White",
+          "hex": "#efefea",
+          "finish": "pearl"
+        },
+        {
+          "name": "Stock Block Silver",
+          "hex": "#a6aaae",
+          "finish": "metallic"
+        },
+        {
+          "name": "Monster Green",
+          "hex": "#1f6b3a",
+          "finish": "metallic"
+        },
+        {
+          "name": "Deep End Blue",
+          "hex": "#14357c",
+          "finish": "metallic"
+        },
+        {
+          "name": "Tar Black",
+          "hex": "#0a0a0b",
+          "finish": "solid"
+        }
+      ],
+      "driver": {
+        "hip": [
+          0.36,
+          0.36,
+          0.25
+        ],
+        "wheel": [
+          0.36,
+          0.76,
+          -0.2
+        ]
+      },
+      "plates": {
+        "front": [
+          0,
+          0.46,
+          -2.207,
+          -0.31
+        ],
+        "rear": [
+          0,
+          0.6,
+          2.236,
+          0
+        ]
+      }
+    },
+    {
+      "id": "brawler",
+      "name": "Harlan Brawler GT",
+      "class": "muscle",
+      "blurb": "Modern 5.0 V8 fastback. Big torque everywhere, long slides on the throttle, heavy nose.",
+      "source": "Southline library: Models/Cars/Coupes/Coupe 2 - American V8 Muscle/Coupe 2.blend",
+      "credit": "User's Southline model library, 'Coupe 2 - American V8 Muscle'; author and license not recorded (Southline Models/catalog.csv: source unknown, license unknown; CREDITS.md has no per-model entry)",
+      "resembles": "2024 Ford Mustang Dark Horse (S650, 5.0 V8 fastback)",
+      "tris": 295329,
+      "bytes": 12601264,
+      "dims": {
+        "length": 4.81,
+        "width": 1.918,
+        "height": 1.407,
+        "wheelbase": 2.722,
+        "trackF": 1.588,
+        "trackR": 1.634,
+        "wheelRadius": 0.351,
+        "wheelWidth": 0.291,
+        "wheelRadiusF": 0.346,
+        "wheelRadiusR": 0.355,
+        "wheelWidthF": 0.283,
+        "wheelWidthR": 0.3,
+        "front": -2.318,
+        "rear": 2.492,
+        "widthMirrors": 2.082,
+        "groundClearance": 0.151,
+        "noseClearance": 0.132,
+        "tailClearance": 0.206
+      },
+      "wheels": [
+        [
+          -0.794,
+          0.345,
+          -1.361
+        ],
+        [
+          0.794,
+          0.345,
+          -1.361
+        ],
+        [
+          -0.817,
+          0.353,
+          1.361
+        ],
+        [
+          0.817,
+          0.353,
+          1.361
+        ]
+      ],
+      "exhausts": [
+        [
+          -0.642,
+          0.309,
+          2.335
+        ],
+        [
+          -0.533,
+          0.309,
+          2.36
+        ],
+        [
+          0.533,
+          0.309,
+          2.36
+        ],
+        [
+          0.642,
+          0.309,
+          2.335
+        ]
+      ],
+      "headlights": [
+        [
+          -0.716,
+          0.698,
+          -1.937
+        ],
+        [
+          0.716,
+          0.698,
+          -1.937
+        ]
+      ],
+      "taillights": [
+        [
+          -0.634,
+          0.744,
+          2.235
+        ],
+        [
+          0.634,
+          0.744,
+          2.235
+        ]
+      ],
+      "lampGlow": {
+        "head": [
+          [
+            -0.716,
+            0.698,
+            -2.083
+          ],
+          [
+            0.716,
+            0.698,
+            -2.083
+          ]
+        ],
+        "tail": [
+          [
+            -0.634,
+            0.744,
+            2.333
+          ],
+          [
+            0.634,
+            0.744,
+            2.333
+          ]
+        ],
+        "headColor": "#eef4ff",
+        "size": 0.42
+      },
+      "spec": {
+        "drivetrain": "RWD",
+        "powerKW": 373,
+        "torqueNm": 567,
+        "massKg": 1790,
+        "redline": 7500,
+        "idle": 750,
+        "cylinders": 8,
+        "turbo": false,
+        "engine": "v8",
+        "layout": "front",
+        "weightFront": 0.54,
+        "gears": 6,
+        "topKmh": 267,
+        "zeroTo100": 4.4,
+        "tireF": "255/40R19",
+        "tireR": "275/40R19"
+      },
+      "paints": [
+        "#22344f",
+        "#b8141a",
+        "#1b76d0",
+        "#0a0b0d",
+        "#eceeed",
+        "#1e4a30"
+      ],
+      "paintInfo": [
+        {
+          "name": "Stormfront Blue",
+          "hex": "#22344f",
+          "finish": "metallic"
+        },
+        {
+          "name": "Stoplight Red",
+          "hex": "#b8141a",
+          "finish": "solid"
+        },
+        {
+          "name": "Loud Blue",
+          "hex": "#1b76d0",
+          "finish": "solid"
+        },
+        {
+          "name": "Blackout",
+          "hex": "#0a0b0d",
+          "finish": "metallic"
+        },
+        {
+          "name": "Whiteout Pearl",
+          "hex": "#eceeed",
+          "finish": "pearl"
+        },
+        {
+          "name": "Deep Woods Green",
+          "hex": "#1e4a30",
+          "finish": "metallic"
+        }
+      ],
+      "driver": {
+        "hip": [
+          -0.4,
+          0.49,
+          0.34
+        ],
+        "wheel": [
+          -0.377,
+          0.859,
+          -0.148
+        ]
+      },
+      "plates": {
+        "front": [
+          0,
+          0.44,
+          -2.305,
+          0
+        ],
+        "rear": [
+          0,
+          0.59,
+          2.408,
+          -0.28
+        ]
+      }
+    },
+    {
       "id": "missile",
       "name": "Kaido Missile S",
       "class": "coupe",
@@ -597,202 +1004,6 @@
       }
     },
     {
-      "id": "kaiju",
-      "name": "Hoshi Kaiju 3.0",
-      "class": "coupe",
-      "blurb": "Big single-turbo straight six in a long grand tourer. Lazy off boost, monstrous on it: smoke for the whole straight.",
-      "source": "User download, source-models/toyota-supra-a80-1993/source/supra.obj",
-      "credit": "User-supplied model download (1990s grand tourer, OBJ); licensed by the user",
-      "resembles": "1993 Toyota Supra A80 (2JZ straight six, single-turbo drift build)",
-      "tris": 29837,
-      "bytes": 760824,
-      "dims": {
-        "length": 4.52,
-        "width": 1.871,
-        "height": 1.265,
-        "wheelbase": 2.533,
-        "trackF": 1.568,
-        "trackR": 1.568,
-        "wheelRadius": 0.331,
-        "wheelWidth": 0.281,
-        "wheelRadiusF": 0.331,
-        "wheelRadiusR": 0.331,
-        "wheelWidthF": 0.281,
-        "wheelWidthR": 0.281,
-        "front": -2.237,
-        "rear": 2.283,
-        "widthMirrors": 2.005,
-        "groundClearance": 0.213,
-        "noseClearance": 0.123,
-        "tailClearance": 0.194
-      },
-      "wheels": [
-        [
-          -0.784,
-          0.331,
-          -1.266
-        ],
-        [
-          0.784,
-          0.331,
-          -1.266
-        ],
-        [
-          -0.784,
-          0.331,
-          1.266
-        ],
-        [
-          0.784,
-          0.331,
-          1.266
-        ]
-      ],
-      "exhausts": [
-        [
-          -0.56,
-          0.275,
-          2.18
-        ]
-      ],
-      "headlights": [
-        [
-          -0.608,
-          0.553,
-          -1.924
-        ],
-        [
-          0.608,
-          0.553,
-          -1.924
-        ]
-      ],
-      "taillights": [
-        [
-          -0.44,
-          0.806,
-          2.087
-        ],
-        [
-          0.44,
-          0.806,
-          2.087
-        ]
-      ],
-      "lampGlow": {
-        "head": [
-          [
-            -0.608,
-            0.553,
-            -2.058
-          ],
-          [
-            0.608,
-            0.553,
-            -2.058
-          ]
-        ],
-        "tail": [
-          [
-            -0.44,
-            0.806,
-            2.15
-          ],
-          [
-            0.44,
-            0.806,
-            2.15
-          ]
-        ],
-        "headColor": "#fff0d2",
-        "size": 0.42
-      },
-      "spec": {
-        "drivetrain": "RWD",
-        "powerKW": 441,
-        "torqueNm": 720,
-        "massKg": 1520,
-        "redline": 7400,
-        "idle": 900,
-        "cylinders": 6,
-        "turbo": true,
-        "engine": "i6",
-        "layout": "front",
-        "weightFront": 0.53,
-        "gears": 6,
-        "topKmh": 300,
-        "zeroTo100": 3.9,
-        "tireF": "255/35R18",
-        "tireR": "295/30R18"
-      },
-      "paints": [
-        "#e4570f",
-        "#efefea",
-        "#a6aaae",
-        "#1f6b3a",
-        "#14357c",
-        "#0a0a0b"
-      ],
-      "paintInfo": [
-        {
-          "name": "Lava Lamp Orange",
-          "hex": "#e4570f",
-          "finish": "pearl"
-        },
-        {
-          "name": "Bubble Era White",
-          "hex": "#efefea",
-          "finish": "pearl"
-        },
-        {
-          "name": "Stock Block Silver",
-          "hex": "#a6aaae",
-          "finish": "metallic"
-        },
-        {
-          "name": "Monster Green",
-          "hex": "#1f6b3a",
-          "finish": "metallic"
-        },
-        {
-          "name": "Deep End Blue",
-          "hex": "#14357c",
-          "finish": "metallic"
-        },
-        {
-          "name": "Tar Black",
-          "hex": "#0a0a0b",
-          "finish": "solid"
-        }
-      ],
-      "driver": {
-        "hip": [
-          0.36,
-          0.36,
-          0.25
-        ],
-        "wheel": [
-          0.36,
-          0.76,
-          -0.2
-        ]
-      },
-      "plates": {
-        "front": [
-          0,
-          0.46,
-          -2.207,
-          -0.31
-        ],
-        "rear": [
-          0,
-          0.6,
-          2.236,
-          0
-        ]
-      }
-    },
-    {
       "id": "rival",
       "name": "Kessler Rival GT",
       "class": "sports",
@@ -985,418 +1196,6 @@
           0.72,
           2.28,
           -0.2
-        ]
-      }
-    },
-    {
-      "id": "brawler",
-      "name": "Harlan Brawler GT",
-      "class": "muscle",
-      "blurb": "Modern 5.0 V8 fastback. Big torque everywhere, long slides on the throttle, heavy nose.",
-      "source": "Southline library: Models/Cars/Coupes/Coupe 2 - American V8 Muscle/Coupe 2.blend",
-      "credit": "User's Southline model library, 'Coupe 2 - American V8 Muscle'; author and license not recorded (Southline Models/catalog.csv: source unknown, license unknown; CREDITS.md has no per-model entry)",
-      "resembles": "2024 Ford Mustang Dark Horse (S650, 5.0 V8 fastback)",
-      "tris": 295329,
-      "bytes": 12601264,
-      "dims": {
-        "length": 4.81,
-        "width": 1.918,
-        "height": 1.407,
-        "wheelbase": 2.722,
-        "trackF": 1.588,
-        "trackR": 1.634,
-        "wheelRadius": 0.351,
-        "wheelWidth": 0.291,
-        "wheelRadiusF": 0.346,
-        "wheelRadiusR": 0.355,
-        "wheelWidthF": 0.283,
-        "wheelWidthR": 0.3,
-        "front": -2.318,
-        "rear": 2.492,
-        "widthMirrors": 2.082,
-        "groundClearance": 0.151,
-        "noseClearance": 0.132,
-        "tailClearance": 0.206
-      },
-      "wheels": [
-        [
-          -0.794,
-          0.345,
-          -1.361
-        ],
-        [
-          0.794,
-          0.345,
-          -1.361
-        ],
-        [
-          -0.817,
-          0.353,
-          1.361
-        ],
-        [
-          0.817,
-          0.353,
-          1.361
-        ]
-      ],
-      "exhausts": [
-        [
-          -0.642,
-          0.309,
-          2.335
-        ],
-        [
-          -0.533,
-          0.309,
-          2.36
-        ],
-        [
-          0.533,
-          0.309,
-          2.36
-        ],
-        [
-          0.642,
-          0.309,
-          2.335
-        ]
-      ],
-      "headlights": [
-        [
-          -0.716,
-          0.698,
-          -1.937
-        ],
-        [
-          0.716,
-          0.698,
-          -1.937
-        ]
-      ],
-      "taillights": [
-        [
-          -0.634,
-          0.744,
-          2.235
-        ],
-        [
-          0.634,
-          0.744,
-          2.235
-        ]
-      ],
-      "lampGlow": {
-        "head": [
-          [
-            -0.716,
-            0.698,
-            -2.083
-          ],
-          [
-            0.716,
-            0.698,
-            -2.083
-          ]
-        ],
-        "tail": [
-          [
-            -0.634,
-            0.744,
-            2.333
-          ],
-          [
-            0.634,
-            0.744,
-            2.333
-          ]
-        ],
-        "headColor": "#eef4ff",
-        "size": 0.42
-      },
-      "spec": {
-        "drivetrain": "RWD",
-        "powerKW": 373,
-        "torqueNm": 567,
-        "massKg": 1790,
-        "redline": 7500,
-        "idle": 750,
-        "cylinders": 8,
-        "turbo": false,
-        "engine": "v8",
-        "layout": "front",
-        "weightFront": 0.54,
-        "gears": 6,
-        "topKmh": 267,
-        "zeroTo100": 4.4,
-        "tireF": "255/40R19",
-        "tireR": "275/40R19"
-      },
-      "paints": [
-        "#22344f",
-        "#b8141a",
-        "#1b76d0",
-        "#0a0b0d",
-        "#eceeed",
-        "#1e4a30"
-      ],
-      "paintInfo": [
-        {
-          "name": "Stormfront Blue",
-          "hex": "#22344f",
-          "finish": "metallic"
-        },
-        {
-          "name": "Stoplight Red",
-          "hex": "#b8141a",
-          "finish": "solid"
-        },
-        {
-          "name": "Loud Blue",
-          "hex": "#1b76d0",
-          "finish": "solid"
-        },
-        {
-          "name": "Blackout",
-          "hex": "#0a0b0d",
-          "finish": "metallic"
-        },
-        {
-          "name": "Whiteout Pearl",
-          "hex": "#eceeed",
-          "finish": "pearl"
-        },
-        {
-          "name": "Deep Woods Green",
-          "hex": "#1e4a30",
-          "finish": "metallic"
-        }
-      ],
-      "driver": {
-        "hip": [
-          -0.4,
-          0.49,
-          0.34
-        ],
-        "wheel": [
-          -0.377,
-          0.859,
-          -0.148
-        ]
-      },
-      "plates": {
-        "front": [
-          0,
-          0.44,
-          -2.305,
-          0
-        ],
-        "rear": [
-          0,
-          0.59,
-          2.408,
-          -0.28
-        ]
-      }
-    },
-    {
-      "id": "veloce",
-      "name": "Corsa Veloce '87",
-      "class": "super",
-      "blurb": "Wide-body 1980s twin-turbo V8, mid-engined and feather light. Nothing, nothing, then all the boost at once: quick hands required.",
-      "source": "User download 'Old Ferrarri Lookin Drift Car.zip' -> source/lb-works_ferrari_f40_-__free.glb",
-      "credit": "User-supplied model download (wide-body 1980s supercar, GLB export); the archive carries no license or readme and names no author",
-      "resembles": "1987 Ferrari F40 with a Liberty Walk (LB-Works) wide-body kit (mid-engined 2.9 twin-turbo V8)",
-      "tris": 361917,
-      "bytes": 15757260,
-      "dims": {
-        "length": 4.515,
-        "width": 2.127,
-        "height": 1.121,
-        "wheelbase": 2.466,
-        "trackF": 1.527,
-        "trackR": 1.743,
-        "wheelRadius": 0.319,
-        "wheelWidth": 0.319,
-        "wheelRadiusF": 0.315,
-        "wheelRadiusR": 0.324,
-        "wheelWidthF": 0.314,
-        "wheelWidthR": 0.324,
-        "front": -2.38,
-        "rear": 2.135,
-        "widthMirrors": 2.127,
-        "groundClearance": 0.029,
-        "noseClearance": 0.056,
-        "tailClearance": 0.047
-      },
-      "wheels": [
-        [
-          -0.764,
-          0.316,
-          -1.233
-        ],
-        [
-          0.764,
-          0.316,
-          -1.233
-        ],
-        [
-          -0.871,
-          0.323,
-          1.233
-        ],
-        [
-          0.871,
-          0.323,
-          1.233
-        ]
-      ],
-      "exhausts": [
-        [
-          -0.081,
-          0.253,
-          2.118
-        ],
-        [
-          0.0,
-          0.253,
-          2.12
-        ],
-        [
-          0.081,
-          0.253,
-          2.118
-        ]
-      ],
-      "headlights": [
-        [
-          -0.674,
-          0.419,
-          -1.78
-        ],
-        [
-          0.674,
-          0.419,
-          -1.78
-        ]
-      ],
-      "taillights": [
-        [
-          -0.649,
-          0.554,
-          2.067
-        ],
-        [
-          0.649,
-          0.554,
-          2.067
-        ]
-      ],
-      "lampGlow": {
-        "head": [
-          [
-            -0.674,
-            0.419,
-            -2.115
-          ],
-          [
-            0.674,
-            0.419,
-            -2.115
-          ]
-        ],
-        "tail": [
-          [
-            -0.649,
-            0.554,
-            2.09
-          ],
-          [
-            0.649,
-            0.554,
-            2.09
-          ]
-        ],
-        "headColor": "#fff0d2",
-        "size": 0.42
-      },
-      "spec": {
-        "drivetrain": "RWD",
-        "powerKW": 352,
-        "torqueNm": 577,
-        "massKg": 1250,
-        "redline": 7750,
-        "idle": 1000,
-        "cylinders": 8,
-        "turbo": true,
-        "engine": "v8",
-        "layout": "mid",
-        "weightFront": 0.42,
-        "gears": 5,
-        "topKmh": 324,
-        "zeroTo100": 4.1,
-        "tireF": "245/40R17",
-        "tireR": "335/35R17"
-      },
-      "paints": [
-        "#c4161c",
-        "#f2bf10",
-        "#eef0ee",
-        "#0a0a0b",
-        "#1f5fa8",
-        "#3a3d42"
-      ],
-      "paintInfo": [
-        {
-          "name": "Pit Wall Red",
-          "hex": "#c4161c",
-          "finish": "solid"
-        },
-        {
-          "name": "Sodium Yellow",
-          "hex": "#f2bf10",
-          "finish": "solid"
-        },
-        {
-          "name": "Wide Body White",
-          "hex": "#eef0ee",
-          "finish": "pearl"
-        },
-        {
-          "name": "Soot Black",
-          "hex": "#0a0a0b",
-          "finish": "solid"
-        },
-        {
-          "name": "Coastline Blue",
-          "hex": "#1f5fa8",
-          "finish": "metallic"
-        },
-        {
-          "name": "Wastegate Gray",
-          "hex": "#3a3d42",
-          "finish": "metallic"
-        }
-      ],
-      "driver": {
-        "hip": [
-          -0.36,
-          0.26,
-          -0.05
-        ],
-        "wheel": [
-          -0.36,
-          0.7,
-          -0.5
-        ]
-      },
-      "plates": {
-        "front": null,
-        "rear": [
-          0,
-          0.38,
-          2.112,
-          0.05
         ]
       }
     },
@@ -1598,6 +1397,207 @@
           0.52,
           2.249,
           -0.19
+        ]
+      }
+    },
+    {
+      "id": "veloce",
+      "name": "Corsa Veloce '87",
+      "class": "super",
+      "blurb": "Wide-body 1980s twin-turbo V8, mid-engined and feather light. Nothing, nothing, then all the boost at once: quick hands required.",
+      "source": "User download 'Old Ferrarri Lookin Drift Car.zip' -> source/lb-works_ferrari_f40_-__free.glb",
+      "credit": "User-supplied model download (wide-body 1980s supercar, GLB export); the archive carries no license or readme and names no author",
+      "resembles": "1987 Ferrari F40 with a Liberty Walk (LB-Works) wide-body kit (mid-engined 2.9 twin-turbo V8)",
+      "tris": 361917,
+      "bytes": 15757260,
+      "dims": {
+        "length": 4.515,
+        "width": 2.127,
+        "height": 1.121,
+        "wheelbase": 2.466,
+        "trackF": 1.527,
+        "trackR": 1.743,
+        "wheelRadius": 0.319,
+        "wheelWidth": 0.319,
+        "wheelRadiusF": 0.315,
+        "wheelRadiusR": 0.324,
+        "wheelWidthF": 0.314,
+        "wheelWidthR": 0.324,
+        "front": -2.38,
+        "rear": 2.135,
+        "widthMirrors": 2.127,
+        "groundClearance": 0.029,
+        "noseClearance": 0.056,
+        "tailClearance": 0.047
+      },
+      "wheels": [
+        [
+          -0.764,
+          0.316,
+          -1.233
+        ],
+        [
+          0.764,
+          0.316,
+          -1.233
+        ],
+        [
+          -0.871,
+          0.323,
+          1.233
+        ],
+        [
+          0.871,
+          0.323,
+          1.233
+        ]
+      ],
+      "exhausts": [
+        [
+          -0.081,
+          0.253,
+          2.118
+        ],
+        [
+          0.0,
+          0.253,
+          2.12
+        ],
+        [
+          0.081,
+          0.253,
+          2.118
+        ]
+      ],
+      "headlights": [
+        [
+          -0.674,
+          0.419,
+          -1.78
+        ],
+        [
+          0.674,
+          0.419,
+          -1.78
+        ]
+      ],
+      "taillights": [
+        [
+          -0.649,
+          0.554,
+          2.067
+        ],
+        [
+          0.649,
+          0.554,
+          2.067
+        ]
+      ],
+      "lampGlow": {
+        "head": [
+          [
+            -0.674,
+            0.419,
+            -2.115
+          ],
+          [
+            0.674,
+            0.419,
+            -2.115
+          ]
+        ],
+        "tail": [
+          [
+            -0.649,
+            0.554,
+            2.09
+          ],
+          [
+            0.649,
+            0.554,
+            2.09
+          ]
+        ],
+        "headColor": "#fff0d2",
+        "size": 0.42
+      },
+      "spec": {
+        "drivetrain": "RWD",
+        "powerKW": 352,
+        "torqueNm": 577,
+        "massKg": 1250,
+        "redline": 7750,
+        "idle": 1000,
+        "cylinders": 8,
+        "turbo": true,
+        "engine": "v8",
+        "layout": "mid",
+        "weightFront": 0.42,
+        "gears": 5,
+        "topKmh": 324,
+        "zeroTo100": 4.1,
+        "tireF": "245/40R17",
+        "tireR": "335/35R17"
+      },
+      "paints": [
+        "#c4161c",
+        "#f2bf10",
+        "#eef0ee",
+        "#0a0a0b",
+        "#1f5fa8",
+        "#3a3d42"
+      ],
+      "paintInfo": [
+        {
+          "name": "Pit Wall Red",
+          "hex": "#c4161c",
+          "finish": "solid"
+        },
+        {
+          "name": "Sodium Yellow",
+          "hex": "#f2bf10",
+          "finish": "solid"
+        },
+        {
+          "name": "Wide Body White",
+          "hex": "#eef0ee",
+          "finish": "pearl"
+        },
+        {
+          "name": "Soot Black",
+          "hex": "#0a0a0b",
+          "finish": "solid"
+        },
+        {
+          "name": "Coastline Blue",
+          "hex": "#1f5fa8",
+          "finish": "metallic"
+        },
+        {
+          "name": "Wastegate Gray",
+          "hex": "#3a3d42",
+          "finish": "metallic"
+        }
+      ],
+      "driver": {
+        "hip": [
+          -0.36,
+          0.26,
+          -0.05
+        ],
+        "wheel": [
+          -0.36,
+          0.7,
+          -0.5
+        ]
+      },
+      "plates": {
+        "front": null,
+        "rear": [
+          0,
+          0.38,
+          2.112,
+          0.05
         ]
       }
     },

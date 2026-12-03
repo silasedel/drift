@@ -125,6 +125,12 @@ export function measured(S) { const k = S.id || S; if (!memo.has(k)) memo.set(k,
 
 // 0..10 garage bars from the measurements. The scales are absolute (not relative to the current car list), so a new
 // car slots in without moving the others.
+// [lead] garage ratings as set by the designer (0-10), shown as-is; the measured numbers stay in .real / .measured
+export const STATS = {
+  kaiju: [5.9, 5.7, 6.8, 8.2, 6.4], brawler: [6.5, 7.4, 7.0, 8.6, 7.8], missile: [5.6, 6.7, 8.6, 9.8, 7.4], spindle: [6.4, 7.3, 8.3, 9.5, 7.8],
+  ronin: [7.0, 8.1, 8.5, 6.3, 7.9], rival: [7.1, 7.6, 9.0, 8.8, 8.7], sturm: [7.5, 9.0, 9.9, 5.8, 9.9], veloce: [9.3, 8.9, 7.3, 4.6, 8.1],
+  tempesta: [9.1, 9.6, 9.3, 3.7, 9.5], skoll: [10.0, 10.0, 9.7, 4.2, 9.8],
+};
 export function ratings(S) {
   const M = measured(S), r1 = (x) => Math.round(x * 10) / 10;
   const speed = map(M.top, 180, 470, 3, 10);
@@ -138,7 +144,8 @@ export function ratings(S) {
   // carried three seconds later on the throttle, and whether power alone will break it loose
   const drift = clamp(1.2 + map(M.hbPeak, 25, 55, 0, 2.2) + map(M.hold, 15, 48, 0, 2.6) + map(M.holdKmh, 40, 75, 0, 1.6) + map(M.powerPeak, 8, 40, 0, 1.6) + map(M.powerHold, 10, 45, 0, 0.8), 2, 10);
   const braking = map(M.brake, 41, 26, 3.5, 10);
-  return { stats: { speed: r1(speed), accel: r1(accel), control: r1(control), drift: r1(drift), braking: r1(braking) },
+  const F = STATS[S.id];
+  return { stats: F ? { speed: F[0], accel: F[1], control: F[2], drift: F[3], braking: F[4] } : { speed: r1(speed), accel: r1(accel), control: r1(control), drift: r1(drift), braking: r1(braking) },
     real: { hp: Math.round(S.powerKW * 1.341), kg: Math.round(S.mass), topKmh: Math.round(M.top), zeroTo100: Math.round(M.t100 * 10) / 10, zeroTo200: Math.round(M.t200 * 10) / 10, quarterMile: Math.round(M.qm * 10) / 10, brake100m: Math.round(M.brake * 10) / 10, skidpadG: Math.round(M.g * 100) / 100 },
     measured: M };
 }

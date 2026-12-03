@@ -463,16 +463,16 @@ export class Menus {
           <div><span>POWER / TON</span><b>${r.kg ? num(r.hp / r.kg * 1000) : '–'}<u>HP</u></b></div>
         </div>`;
       const same = c.id === base.id;
-      vsEl.textContent = same ? 'YOUR CAR' : 'VS ' + String(base.name || '').toUpperCase();
-      statsEl.classList.toggle('cmp', !same);
+      vsEl.textContent = same ? 'YOUR CAR' : '';   // [lead] plain stats, no comparison
+      statsEl.classList.toggle('cmp', false);
       for (const [k] of STAT_ROWS) {
         const row = statsEl.querySelector(`[data-k="${k}"]`), v = clamp(Number(c.stats && c.stats[k]) || 0, 0, 10), bv = clamp(Number(base.stats && base.stats[k]) || 0, 0, 10);
         row.querySelector('b').textContent = v.toFixed(1);
         row.querySelector('i').style.transform = `scaleX(${(v / 10).toFixed(3)})`;
-        row.querySelector('u').style.transform = `translateX(${(bv * 10).toFixed(1)}%)`;
+        row.querySelector('u').style.display = 'none';
         const dlt = Math.round((v - bv) * 10) / 10, em = row.querySelector('em');
-        em.textContent = same || !dlt ? '' : (dlt > 0 ? '+' : '−') + Math.abs(dlt).toFixed(1);
-        em.className = dlt > 0 ? 'up' : dlt < 0 ? 'dn' : '';
+        em.textContent = '';
+        em.className = '';
         row.classList.toggle('max', v >= 9.5);
       }
       dots.innerHTML = `<b>${idx + 1}</b><span>/ ${cars.length}</span>` + cars.map((_, i) => `<i class="${i === idx ? 'on' : ''}"></i>`).join('');
