@@ -295,31 +295,66 @@ MAPS.city = {
   targets: { bronze: 4000, silver: 8500, gold: 17000 },   // [td] red rock's targets scaled by length: not calibrated
 };
 // ---------------------------------------------------------------- [td] extreme 2: a lap of a volcanic island
-// The sea is the terrain's water channel, 340 m wide, on the outside (left) of the clockwise lap. The ground is nearly flat
-// (a long run-out keeps the channel open); the volcano in the middle is a mesh built in dress_island.js.
+// The sea is the open sea sheet on the outside (left) of the clockwise lap; the coast road runs along a 9.5 m lava cliff. The
+// stratovolcano in the middle is baked into the terrain (biome.volcano). [isl2] Two excursions off the coast: the Jetty, a
+// concrete-and-timber pier that runs out over the sea and turns back on its deck (no rails: fall off and you are in the water,
+// waterFall), and the Fumarole Climb, a branch that climbs the volcano's flank round a sea inlet, runs along the top of its
+// 40 m lava cliff with nothing on the sea side (respawnOff), then drops back to the coast (dress_island.js, terrain.js).
+// [isl2] the open edges: both sides of the pier deck ('bridge' tag) and the sea side of the cliff-top run ('rim'); rails elsewhere
+const islandRail = (side, s, fall, tr) => {
+  if (!tr) return 'rail'; const w = tr.wrap(s);
+  if (tr.tags.some((g) => g.tag === 'bridge' && w > g.s0 - 4 && w < g.s1 + 4)) return 'open';
+  if (side < 0 && tr.tags.some((g) => g.tag === 'rim' && w > g.s0 + 4 && w < g.s1 - 4)) return 'open';
+  return 'rail';
+};
+const islandInTag = (tag, pad = 0) => (s, tr) => { const w = tr.wrap(s); return tr.tags.some((g) => g.tag === tag && w > g.s0 - pad && w < g.s1 + pad); };
 MAPS.island = {
-  id: 'island', name: 'VOLCANO ISLAND', sub: 'One lap of the island: coast road, lava fields, black sand and jungle switchbacks', difficulty: 'EXTREME', song: 'hub', loop: true, like: 'valley', audioLike: 'valley', backdrop: 'none',   // [isl] no painted strip: the real sea runs to the horizon
+  id: 'island', name: 'VOLCANO ISLAND', sub: 'One lap of the island: lava-field chicanes, the jetty over the sea, a climb round the inlet to the cliff top, hairpins', difficulty: 'EXTREME', song: 'hub', loop: true, like: 'valley', audioLike: 'valley', backdrop: 'none',   // [isl] no painted strip: the real sea runs to the horizon
+  respawnOff: { far: 16, time: 1.4 },   // [isl2] off the cliff-top run: fade and back on the course (game.js watchOffTrack)
+  waterFall: { below: 3.2, where: islandInTag('bridge', 30) },   // [isl2] off the jetty deck (3.4 m above the sea): splash, sink, back where you fell
   env: { ...MAPS.valley.env }, biome: { ...MAPS.valley.biome, warp: 0.03, wallRough: 2, terraceH: 0, mtnAmp: 80, rimFar: 20, riverDepth: 5, sea: { level: 0.9 }, water: { shallow: 0x2fb8b0, deep: 0x0a4f78, foam: 0xf4f8f8, flow: 0.4, bed: 0x6a6052, surf: 0.85 },
-    volcano: { h: 470, clear: 34, crater: 0.085, craterDepth: 48, gully: 14, profile: 1.8, dem: 'volcano_dem.bin', footM: 4300, turn: 200, craterPx: [8, 60] }, tree: { thresh: 0.28, slopeMax: 0.62, line: 150 } },   // [isl] the stratovolcano is part of the baked terrain (src/run/terrain.js)
+    volcano: { h: 470, clear: 34, crater: 0.085, craterDepth: 48, gully: 14, profile: 1.8, dem: 'volcano_dem.bin', footM: 4300, turn: 200, craterPx: [8, 60], smoothRoad: 1, shift: [-10, -115] }, tree: { thresh: 0.28, slopeMax: 0.62, line: 150 } },   // [isl] the stratovolcano is part of the baked terrain (src/run/terrain.js); [isl2] smoothRoad: the ground between legs at different heights is one smooth surface
   terrain: { ...terrain, fieldR: 800 }, shadowExtent: 75, riverSide: -1,   // a wide path field: the drop to the sea carries on to the edge of the map
-  road: { barrier: 'guardrail', railOffset: 1.0, shoulder: 'sand', centre: 'double', lineColor: 0xe8c860, kerbs: true, startOffset: 60, cornerMaxR: 230, tex: { asphalt: 'asphalt_worn', rail: 'metal_rail', concrete: 'concrete' } },
-  track: { stats: { km: 3.91, corners: 14 }, loop: true, ds: 2, smooth: 11, overlap: 160, start: { x: 0, z: 0, y: 9, heading: 90 }, riverSide: -1, defaults: { w: 16, rw: 4.6, rim: 22, run: 6000, river: 0, mamp: 0.15, rough: 0.2, meander: 0, terrace: 0, dropL: 9.5, cliffW: 14 },
-    // EXTREME: a closed lap at sea level, clockwise, 12.4 m of road between guardrails. Long coast sweepers, lava-field esses,
-    // the beach straight, then four hairpins cut into the volcano's flank. The two straights marked fit are sized by the engine.
+  road: { barrier: 'guardrail', railOffset: 1.0, shoulder: 'sand', centre: 'double', lineColor: 0xe8c860, kerbs: true, kerbSkip: islandInTag('bridge', 8), startOffset: 60, cornerMaxR: 230, tex: { asphalt: 'asphalt_worn', rail: 'metal_rail', concrete: 'concrete' },
+    railMode: islandRail, fallOff: true },
+  track: { stats: { km: 4.65, corners: 21 }, loop: true, ds: 2, smooth: 11, overlap: 160, start: { x: 0, z: 0, y: 9, heading: 90 }, riverSide: -1, defaults: { w: 16, rw: 4.6, rim: 22, run: 6000, river: 0, mamp: 0.15, rough: 0.2, meander: 0, terrace: 0, dropL: 9.5, cliffW: 14 },
+    // EXTREME: a closed lap, clockwise, 12.4 m of road between guardrails (15.5 m through the hairpins). The two straights marked
+    // fit are sized by the engine.
     segs: course([
       S(200),                                                                         // harbor straight (start/finish line 63 m in)
-      A(220, 60), S(120),                                                             // 1 Windward: long right along the cliffs
-      A(70, -40), A(60, 80), A(70, -40),                                              // 2-4 Lava Field: left, long right, left between the flows
-      S(150), A(200, 70, { cliffW: 36, dropL: 7 }),                                   // 5 Black Sand: sweeper onto the beach (a long sand slope down to a flat strand)
-      S(130), A(300, -15), A(300, 15), S(130, { cliffW: 14, dropL: 9.5 }),                           // the beach straight, with a flat-out wiggle
-      A(120, 50),                                                                     // 6 Reef: right, braking for the climb
-      A(24, 150), S(90, { dropL: 0 }), A(24, -150), S(90), A(24, 150), S(90), A(24, -150),   // 7-10 JUNGLE SWITCHBACKS: four hairpins into the flank and back (no drop: other legs lie to the left)
-      S(180), A(260, -12, { dropL: 7, cliffW: 34 }), A(260, 12), S(180), A(180, 90, { dropL: 9.5, cliffW: 14 }),   // the lee shore straight along a beach, then 11 Leeward: long right
-      S(150, { fit: true }), A(110, -32), A(110, 64), A(110, -32), S(110),            // Mangrove: a fast left-right-left in place of one long straight
-      A(150, 90),                                                                     // 12 Home Bay: right onto the harbor straight
+      A(170, 30), S(24), A(36, 60),                                                   // 1-2 Windward: a fast right that tightens into a hard one
+      S(70),
+      A(90, -26), A(36, 92), S(14), A(40, -66),                                      // 3-5 Lava Field: fast left kink, hard right, left flick
+      S(80, { g: -3.5 }),                                                             // dropping toward the jetty
+      A(40, -90, { g: -3 }),                                                          // 6 Jetty: left off the coast road onto the pier
+      S(24, { g: 0, tag: 'bridge', gap: 1, dropL: 12, dropR: 12, cliffW: 14 }), S(76, { tag: 'bridge' }),   // the pier, 4 m over the sea
+      A(36, 180, { tag: 'bridge' }),                                                  // 7 PIER HEAD: a 180 on the deck, no rails
+      S(100, { tag: 'bridge' }),
+      A(40, -90, { g: 3, gap: 0, dropR: 0, dropL: 9.5 }),                             // 8 Quay: left back onto the coast road
+      S(70, { g: 4 }),
+      A(150, 45, { g: 0, cliffW: 36, dropL: 7 }),                                           // 9 Black Sand: sweeper onto the beach
+      S(30), A(300, -12), A(300, 12), S(30, { cliffW: 14, dropL: 9.5 }),                // the beach, with a flat-out wiggle
+      A(110, 45),                                                                     // 10 Reef: right along the south shore
+      S(40),
+      // --- the Fumarole Climb: up the flank round a sea inlet (on the left), along its cliff top, back down
+      A(34, 90, { g: 4, dropL: 14 }), S(60, { g: 10 }), A(34, 90, { g: 8, dropL: 22 }),   // 11-12 Ascent: two rights up the flank
+      S(110, { g: 10, dropL: 0 }),
+      A(25, -180, { g: 6 }),                                                          // 13 Fumarole: left hairpin on the cinder slope
+      S(170, { g: 7 }),
+      S(60, { g: 1, dropL: 50, cliffW: 12, tag: 'rim' }), A(220, -14, { g: 0, tag: 'rim' }), S(90, { g: -1, tag: 'rim' }),   // the cliff top: nothing between the road and a 50 m drop to the inlet
+      A(60, -76, { g: -6, bank: 0.035, dropL: 46 }),                                  // 14 Crater Drop: off-camber descending left over the inlet
+      S(140, { g: -10, bank: 0, dropL: 36 }),
+      A(40, 90, { g: -8, dropL: 26, cliffW: 16 }),                                   // 15 Lava Foot: right at the bottom, back on the coast
+      S(100, { g: -10, dropL: 18 }), S(60, { g: -10, dropL: 11, cliffW: 14 }), S(10, { g: 0, dropL: 9.5 }),
+      A(150, 34, { g: 0 }), A(48, 56),                                                // 16-17 Leeward: fast right that closes into a hard one
+      S(150, { fit: true }),
+      A(26, 180, { dropL: 0 }), S(60), A(26, -180),                                   // 18-19 BANYAN HAIRPINS: right, then left, linked by a short chute (inland, no drop)
+      S(80, { dropL: 9.5 }), A(260, -16), S(90), A(260, 16), S(60),                    // the lee shore: two flat-out kinks
+      A(48, -55), A(36, 110), A(48, -55), S(70),                                      // 20-22 Mangrove: left-right-left, linked and tight
+      A(38, 70), S(30), A(150, 20),                                                   // 23-24 Home Bay: hard right, then it opens onto the straight
       S(200, { fit: true }),
     ]) },
-  targets: { bronze: 4000, silver: 8000, gold: 17000 },   // [td] the ring's per-lap targets: not calibrated
+  targets: { bronze: 5000, silver: 10500, gold: 22000 },   // [isl2] per lap: the old lap's targets x1.3, the ratio of `driftrig.mjs targets` new/old (rig suggests 2000/3000/6000 vs 1500/2500/4500 before; 14/20 rig runs finish, 18/20 before)
 };
 // ---------------------------------------------------------------- [td] medium 2: a shore road at sunset
 const COAST_PRE = [S(50), A(140, 28), S(36)], COAST_POST = [S(130), A(140, -30), S(70)];

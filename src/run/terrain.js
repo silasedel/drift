@@ -134,6 +134,14 @@ const VOLC_FN = /* glsl */`
     float c = texelFetch(tVolDem, clamp(i0 + ivec2(0, 1), ivec2(0), mx), 0).r, d = texelFetch(tVolDem, clamp(i0 + ivec2(1, 1), ivec2(0), mx), 0).r;
     return mix(mix(a, b, f.x), mix(c, d, f.x), f.y); }
   #endif
+  #ifdef TG_VOLC_E
+  uniform sampler2D tVolE; uniform vec4 uVolE;   // [isl2] smooth road-height surface (Terrain._roadSurface): origin x, z, cell (m), -
+  float volE(vec2 wp){
+    vec2 fp = (wp - uVolE.xy) / uVolE.z; ivec2 sz = textureSize(tVolE, 0); fp = clamp(fp, vec2(0.0), vec2(sz) - 1.001);
+    vec2 fl = floor(fp), f = fp - fl; ivec2 i0 = ivec2(fl); f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(texelFetch(tVolE, i0, 0).r, texelFetch(tVolE, i0 + ivec2(1, 0), 0).r, f.x), mix(texelFetch(tVolE, i0 + ivec2(0, 1), 0).r, texelFetch(tVolE, i0 + ivec2(1, 1), 0).r, f.x), f.y);
+  }
+  #endif
   float smin1(float a, float b, float k){ float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0); return mix(b, a, h) - k * h * (1.0 - h); }
   float volcano(vec2 wp){
     vec2 d = wp - uVolc.xy; float r = length(d), a = atan(d.y, d.x); vec2 dir = d / max(r, 0.001);
@@ -225,6 +233,10 @@ const HEIGHT_FN = CITY_GLSL + VOLC_FN + /* glsl */`
     #ifdef TG_SIDE
     return heightSide(wp, v);
     #endif
+    #ifdef TG_VOLC_E
+    float fRoad = v.floorY;                                                    // [isl2] the road's own height: sea cliffs drop from it
+    v.floorY = mix(v.floorY, volE(wp), smoothstep(v.P2.z + 2.5, v.P2.z + 12.0, v.d) * (1.0 - smoothstep(140.0, 260.0, v.d)));   // [isl2] legs at different heights: the ground between them is one smooth surface, not a step on the halfway line
+    #endif
     float xc = clamp(v.x, 0.0, 1.0);
     float xt = xc*xc/(xc+0.05);                          // soft toe where wall meets floor
     float prof = 1.0 - pow(1.0 - min(xt, 1.0), uWall.x);
@@ -293,7 +305,11 @@ const HEIGHT_FN = CITY_GLSL + VOLC_FN + /* glsl */`
       float d2 = v.d + (fbm(wp*0.021 + 61.0, 3) - 0.5) * cw * 0.5;             // the cliff edge wanders, never inside the shoulder
       float k = max(smoothstep(e0 + cw*0.25, e0 + cw*1.25, d2), v.P3.w * smoothstep(0.0, 2.0, dr));
       float crag = (ridged(wp*0.045 + 7.0) - 0.5) * min(dr*0.12, 5.0) * k * (1.0 - k) * 4.0;
+      #ifdef TG_VOLC_E
+      h = mix(h, min(h, fRoad), k) - dr*k + crag - min(max(v.d - e0 - cw*1.25, 0.0) * 0.08, 6.0) * k;
+      #else
       h = mix(h, min(h, v.floorY), k) - dr*k + crag - min(max(v.d - e0 - cw*1.25, 0.0) * 0.08, 6.0) * k;
+      #endif
     }
     return h;
   }
@@ -623,7 +639,12 @@ export class Terrain {
     // --- [sak] mountainside: the slope surface the road is benched into (see SIDE_FN)
     if (B.side) {
       const S = this._sideSurface(B.side);
+      if (V.smoothRoad) { const E = this._roadSurface(tr, iA, iB, ox, oz, nx * cell, nz * cell); const et = new THREE.DataTexture(E.data, E.w, E.h, THREE.RedFormat, THREE.FloatType); et.needsUpdate = true;
+        U.tVolE = { value: et }; U.uVolE = { value: new THREE.Vector4(ox, oz, E.cell, 0) }; hDef.TG_VOLC_E = 1; this._volETex = et; U.uKeepCliff = { value: 1 }; }   // [isl2]
       const st = new THREE.DataTexture(S.data, S.w, S.h, THREE.RedFormat, THREE.FloatType); st.needsUpdate = true;
+      { let ym = 0, k = 0; for (let i = iA; i < iB; i++) { ym += tr.py[i]; k++; } ym /= k; let qx = 0, qz = 0, qn = 0; const hi = [];   // [isl2] the climb: the stretch of lap well above the coast road
+        for (let i = iA; i < iB; i += 2) if (tr.py[i] > ym + 7) { qx += tr.px[i]; qz += tr.pz[i]; qn++; hi.push(i); }
+        if (qn) { qx /= qn; qz /= qn; let r = 0; for (const i of hi) r = Math.max(r, Math.hypot(tr.px[i] - qx, tr.pz[i] - qz)); this.volcano.climb = { x: qx, z: qz, r: r + 40, y: ym + 5 }; } }
       U.tSide = { value: st }; U.uSideMap = { value: new THREE.Vector4(S.ox, S.oz, S.cell, 0) };
       U.uSide2 = { value: new THREE.Vector4(B.side.cut ?? 1.1, B.side.fill ?? 0.9, B.side.shoulder ?? 2.2, B.side.detail ?? 14) };
       hDef = { ...(hDef || {}), TG_SIDE: 1 }; this._sideTex = st; this.side = S;
@@ -638,7 +659,7 @@ export class Terrain {
     //         saw-teeth along every steep edge; the photo textures carry the fine detail instead
     if (this.smoothFar) {
       const h2 = floatRT(nx, nz, { format: THREE.RedFormat });
-      pass(h2, NOISE + VALLEY + /* glsl */`uniform sampler2D tH; uniform float uOutCell;
+      pass(h2, NOISE + VALLEY + /* glsl */`uniform sampler2D tH; uniform float uOutCell; uniform float uKeepCliff;
         void main(){ vec2 wp = uOrigin + gl_FragCoord.xy * uOutCell; Valley v = valley(wp); ivec2 p = ivec2(gl_FragCoord.xy); ivec2 mx = textureSize(tH, 0) - 1;
           float h0 = texelFetch(tH, p, 0).r; float w = smoothstep(v.P2.z + 7.0, v.P2.z + 26.0, v.d);
           if (w < 0.002) { gl_FragColor = vec4(h0, 0.0, 0.0, 1.0); return; }
@@ -657,6 +678,7 @@ export class Terrain {
         void main(){ ivec2 p = ivec2(gl_FragCoord.xy); ivec2 mx = textureSize(tH, 0) - 1; float acc = 0.0, tot = 0.0;
           for (int i = -5; i <= 5; i++) { float g = exp(-float(i * i) / 12.0); acc += texelFetch(tH, clamp(p + uDir * i, ivec2(0), mx), 0).r * g; tot += g; }
           gl_FragColor = vec4(acc / tot, 0.0, 0.0, 1.0); }`;
+          w *= 1.0 - uKeepCliff * 0.85 * smoothstep(18.0, 36.0, v.t < 0.0 ? v.P3.x : v.P3.y) * (1.0 - smoothstep(60.0, 110.0, v.d));   // [isl2] the high sea cliffs keep their face
       pass(hbA, BLUR, { tH: U.tH, uDir: { value: new THREE.Vector2(st, 0) } });
       pass(hbB, BLUR, { tH: { value: hbA.texture }, uDir: { value: new THREE.Vector2(0, st) } });
       const h3 = floatRT(nx, nz, { format: THREE.RedFormat });
@@ -819,6 +841,28 @@ export class Terrain {
           for (const k of bins[j * bw + i]) { const dx = x - stx[k], dz = z - stz[k], d = dx * dx + dz * dz; if (d < best) { best = d; bk = k; } }
         }
       }
+  // [isl2] A smooth surface through the road heights of a closed lap (inverse-distance weights ~1/d^4 over stations every
+  // 6 m, fading out by 420 m into a base at the lap's median height; used out to ~200 m from the road): where legs at different heights lie side by side (the
+  // switchbacks of a climb) the ground between them is a slope instead of a step on the halfway line. 8 m grid.
+  _roadSurface(tr, iA, iB, ox, oz, W, H) {
+    const cell = 8, w = Math.ceil(W / cell) + 1, h = Math.ceil(H / cell) + 1, st = [];
+    const ys = []; for (let i = iA; i < iB; i += 3) { st.push(tr.px[i], tr.pz[i], tr.py[i]); ys.push(tr.py[i]); }
+    const ns = st.length / 3, ym = ys.sort((p, q) => p - q)[ys.length >> 1];   // base: the coast road (the median height)
+    const B = 100, bins = new Map(), key = (bx, bz) => bx * 65536 + bz;
+    for (let k = 0; k < ns; k++) { const kk = key(Math.floor(st[k * 3] / B), Math.floor(st[k * 3 + 1] / B)); if (!bins.has(kk)) bins.set(kk, []); bins.get(kk).push(k); }
+    const data = new Float32Array(w * h), R = 420, w0 = 1 / (380 * 380) ** 2, C = 225;
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+      const x = ox + i * cell, z = oz + j * cell, bx = Math.floor(x / B), bz = Math.floor(z / B);
+      let sw = w0, sy = w0 * ym;
+      for (let dz = -5; dz <= 5; dz++) for (let dx = -5; dx <= 5; dx++) {
+        const L = bins.get(key(bx + dx, bz + dz)); if (!L) continue;
+        for (const k of L) { const ex = st[k * 3] - x, ez = st[k * 3 + 1] - z, d2 = ex * ex + ez * ez; if (d2 > R * R) continue;
+          const d = Math.sqrt(d2), f = d < 260 ? 1 : 1 - (d - 260) / (R - 260), wt = f * f / ((d2 + C) * (d2 + C)); sw += wt; sy += wt * st[k * 3 + 2]; }
+      }
+      data[j * w + i] = sy / sw;
+    }
+    return { data, w, h, cell };
+  }
       if (bk < 0) for (let k = 0; k < N; k++) { const dx = x - stx[k], dz = z - stz[k], d = dx * dx + dz * dz; if (d < best) { best = d; bk = k; } }
       return bk;
     };
@@ -931,7 +975,8 @@ export class Terrain {
       });
       if (G.dust) U.uGDu = { value: new THREE.Vector4(G.dust.amount ?? 0.6, G.dust.alt ?? 0, G.dust.soft ?? 40, G.dust.sparkle ?? 1) };   // [atmo] a dusting of fresh snow (TG_DUST)
       if (G.beach) Object.assign(U, { uGE: { value: new THREE.Vector4(B.sea ? B.sea.level : 0, G.beach.h ?? 3, G.beach.ash ? G.beach.ash[0] : 1e6, G.beach.ash ? G.beach.ash[1] : 30) },
-        uGF: { value: new THREE.Vector4(G.beach.black ?? 0, G.beach.wet ?? 0.9, this.volcano ? this.volcano.x : 0, this.volcano ? this.volcano.z : 0) } });   // [isl]
+        uGF: { value: new THREE.Vector4(G.beach.black ?? 0, G.beach.wet ?? 0.9, this.volcano ? this.volcano.x : 0, this.volcano ? this.volcano.z : 0) },   // [isl]
+        uGG: { value: this.volcano && this.volcano.climb ? new THREE.Vector4(this.volcano.climb.x, this.volcano.climb.z, this.volcano.climb.r, this.volcano.climb.y) : new THREE.Vector4(0, 0, 1, 1e6) } });   // [isl2]
     }
     const mat = this.material = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, side: THREE.DoubleSide, envMapIntensity: 0.35 });
     mat.onBeforeCompile = (sh) => {
@@ -1154,7 +1199,7 @@ const TERRAIN_PBR_PARS = /* glsl */`
   uniform vec4 uGDu;       // [atmo] snow dusting: amount, altitude where it starts, its softness (m), sparkle
   #endif
   #ifdef TG_BEACH
-  uniform vec4 uGE, uGF;   // [isl] sea level, beach height, bare-ash altitude, its softness | black-sand share, wet-sand band (m), -, -
+  uniform vec4 uGE, uGF, uGG;   // [isl2] uGG: the climb's centre x, z, radius, height where the cinder starts; sea level, beach height, bare-ash altitude, its softness | black-sand share, wet-sand band (m), -, -
   #endif
   const mat2 TGR = mat2(0.8, -0.6, 0.6, 0.8);
   float tgLum(vec3 c){ return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
@@ -1257,6 +1302,7 @@ const TERRAIN_PBR_COLOR = /* glsl */`
     float wSlick = smoothstep(0.515, 0.54, slick) * smoothstep(uGB.x + 4.0, uGB.x + 12.0, roadD) * (1.0 - wCover);
     wRock = max(wRock, wSlick); wAlt *= 1.0 - wSlick;
   #endif
+    wAsh = max(wAsh, (1.0 - smoothstep(uGG.z * 0.65, uGG.z, length(vAtW.xz - uGG.xy) + (macro - 0.5) * 40.0)) * smoothstep(uGG.w, uGG.w + 9.0, vAtW.y + (nzA - 0.5) * 8.0 + (patchN - 0.5) * 6.0) * (1.0 - smoothstep(uGG.w + 45.0, uGG.w + 75.0, vAtW.y + (macro - 0.5) * 30.0)) * 0.96);   // [isl2] the climb: dark cinder and basalt round the road up the flank
   // ---- flat-projected layers
   tgTop(2.0, vAtW.xz, dPx.xz, dPy.xz, nearG, cA, cN);
   col = cA.rgb * baseTint; rgh = cA.a; nT = cN.xy * 2.0 - 1.0; aoD = cN.z; hAcc = cN.w;

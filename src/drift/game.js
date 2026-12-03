@@ -409,7 +409,7 @@ export class Game {
     // [lead] into the water (maps with `waterFall: { below }`, e.g. the harbor quay edge): past the edge and `below` metres
     // under the road = the water surface. A splash, the car sinks nose-first for ~2 s, then it is put back where it went in.
     const WF = def.waterFall;
-    if (WF && R.sink == null && beyond > 0 && below > (WF.below ?? 2.4)) {
+    if (WF && R.sink == null && beyond > 0 && below > (WF.below ?? 2.4) && (!WF.where || WF.where(v.hintS, this.level.track))) {   // [isl2] where(s, track): only over water there (Volcano Island: the jetty, not the cliff top)
       R.sink = 0; R.sinkS = v.hintS; R.sinkY = v.y ?? 0; R.offT = 0;
       this.fxw && this.fxw.splash && this.fxw.splash(v.x, R.sinkY, v.z, v.vx, v.vz, Math.hypot(v.vx, v.vz));
       this.audio && this.audio.play && this.audio.play('crash', { intensity: 0.5 });

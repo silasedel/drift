@@ -501,3 +501,39 @@ User: "remove traction control; just have the tires be a bit more realistically 
 - The flat green card among the pines: the oak_big impostors of the mixed stand (bright, flat lit, or seen edge-on as a sliver). Now shaded and darker, slivers fade out.
 - Sakura at 22/24 %, high: draw calls 389 -> 389, triangles 3.65 M -> 3.65 M (GPU ms too noisy in this session to compare: 7-12.5 ms either way). All four tiers compile, no console errors. `dev/shots/cherry_far.jpg` (before | after: hillside 40-150 m, cherries in front of pines, close mesh, pines 100-250 m).
 - Not done: single front view (no octahedral/multi-angle frames); impostors on the sunlit side still read slightly paler than the meshes at 100 m+.
+
+## Volcano Island: an Extreme lap, the Fumarole Climb and the jetty [isl2]
+
+User: the island drove like a medium map; wanted an inlet that goes up the volcano, runs along the edge and comes back down, and a bridge/dock turn out over the water with no guardrail.
+
+**Layout** (`maps.js` MAPS.island, closed lap, clockwise, 4.65 km, 21 corners, 4 hairpins; was 3.91 km / 14). Grid and start line unchanged (harbor straight, 63 m in).
+- 1-2 Windward: fast R170 right that closes into an R36 right (fast into slow). 3-5 Lava Field: fast left kink, R36 right, short chute, R40 left flick.
+- 6-8 **The Jetty**: left off the coast road onto a pier, 100 m out over the sea, a 180-degree R36 right on the deck (Pier Head), 100 m back, left onto the coast. The road dips to 4.3 m (3.4 m above the sea) for it. No rails either side (`railMode` 'open', track tag `bridge`), no kerbs (`road.kerbSkip`), deep water under and round it (`gap: 1`, `dropL/dropR: 12`).
+- 9 Black Sand, the beach, 10 Reef.
+- 11-14 **The Fumarole Climb** round a new sea inlet: two R34 rights up the flank at 8-10 %, the R25 Fumarole hairpin on the cinder, a long climb, then the cliff top (track tag `rim`, ~200 m at 49.8 m, the highest point of the lap): nothing on the inlet side but a 50 m drop to the sea (left rail 'open'); the volcano wall on the right. 14 Crater Drop: an off-camber (bank +0.035) descending left over the inlet, 140 m at -10 %, 15 Lava Foot R40 right at the bottom.
+- 16 Leeward (fast right closing to R48), 17-18 **Banyan Hairpins** (R26 right then R26 left, linked by a 60 m chute), two flat-out kinks on the lee shore, 19-21 Mangrove (tighter: R48/R36/R48, linked), Home Bay R38 onto the straight.
+- Respawn: `respawnOff` (off the cliff top: fade, back on the road where you went over). `waterFall: { below: 3.2, where }` (new optional `where(s, track)` in game.js `watchOffTrack`, one line): the splash / sink / respawn only over the jetty, so a fall from the cliff top is a fall, not a splash on rock.
+
+**Terrain** (`terrain.js`, island only, `biome.volcano.smoothRoad` -> `TG_VOLC_E`)
+- `_roadSurface`: a smooth surface through the road heights (IDW ~1/d^4 over stations every 6 m, 8 m grid). Beyond 12 m from the road the ground follows it instead of the nearest station's height, so legs at different heights (the climb's switchbacks) have a slope between them instead of a step on the halfway line. Sea cliffs still drop from the road's own height (`fRoad`). Volcano centre moved 115 m north (`shift`) so the cone is not squashed against the climb.
+- Smoothing pass keeps the high sea-cliff faces (`uKeepCliff`, drops over 18-36 m).
+- Ground: dark cinder / basalt round the climb above coast height (`uGG`: climb centre, radius, height band; computed from the lap stations more than 7 m above the mean).
+- Planting: `NATURE.island.avoid = islandAvoid` (dress.js, one line): no trees / bushes / grass on the climb's cinder behind the road edge, nothing on or round the jetty, no marker posts on the open cliff edge. No hibiscus there either; basalt blocks (900-tri scans) on the cinder; three steaming vents beside the Fumarole hairpin (the crater plume as before).
+
+**The jetty** (`dress_island.js` buildJetty, built from the track): cast concrete deck over the road (`pier_conc` = Poly Haven brushed_concrete, CC0, from the library) with steel finger joints every 18 m, curb step, 2 m timber walkways (`pier_plank` = Poly Haven weathered_planks) with a bolted timber wheel guard at the edge, fascia and soffit, bents every 9 m (pile cap, three girder lines, four round concrete piles to the sea bed), steel ladders to the water, mooring bollards (`st_dockbollard`), concrete abutments with basalt armour rock. Piles and caps share a wet-concrete shader by world height: weed and slime below the tide line, a barnacle band, damp spray zone, salt run-off streaks. Foam rings work round every pile (instanced, animated). 152 piles, 1 draw call each for piles / foam / caps / steel.
+
+**Checked**
+- `trackcheck`: all maps pass (island: join 1.06 m, min leg separation 55 m, throat margin 15.6 m; warns: the Crater Drop's off-camber, the crest at the top of the climb goes light at 174 km/h).
+- `cornercheck` island (8 tightest, 5 cars, keys, no brakes): Fumarole R25 70-75 km/h, Banyan R26 75-95, Pier Head R36 90-100, Jetty/Quay R36-40 95-135, Ascent R35 95-125. All makeable.
+- `td_drive` island (kaiju, missile, sturm): two laps each, 0 wall hits, 0 resets, join continuous. WALLS reports 50 escapes: the open edges by design (first at the jetty).
+- In-game centre-line bot: a full lap, 0 respawns, 0 splashes. Falls: off the pier straight, the Pier Head outside and the inside -> splash, sinks ~2 s, back on the deck at the same metre; off the cliff top -> falls ~7 m, fades, back on the rim; no splash. Coast road and the rim's volcano side still hold (rails).
+- Targets: `driftrig.mjs targets` (run on HEAD physics in a worktree: the working tree's in-progress handling makes every rig bot spin out, on heights too): new lap 14/20 rig runs finish (18/20 before), suggestion 2000/3000/6000 vs 1500/2500/4500 before; targets set to the old ones x1.3 = 5000 / 10500 / 22000.
+- No console errors on load (only the existing PCFSoftShadowMap warnings); `vite build` to a scratch dir passes.
+- Perf (high tier, car at road 300 / 760 / 1900 / 2100 / 3500 m; draw calls / triangles incl. shadow passes): before (HEAD served from a worktree) 447/6.23M, 412/4.99M, 467/7.56M, 502/6.86M, 437/6.61M; after 503/6.96M, 430/5.05M, 558/7.93M, 536/7.35M, 507/11.53M. GPU ms were not comparable (other agents loading the GPU; 5.9-8.8 ms before vs 5.9-8.6 ms in the first after-run). At 3500 m (west side, looking across the island) the lava-rock scan (6k tris per block, shore and lava-field boulders, pre-existing) is ~3.4M and the trees ~4.5M of the total; shore blocks per station cut 3 -> 2 for the longer cliff coast.
+- Shots: `dev/shots/island_route_top.jpg` (overview), `_climb.jpg`, `_rim.jpg`, `_rim_chase.jpg`, `_pier.jpg`, `_pier_piles.jpg`, `_pier_deck.jpg`, `_fall_pier_a/b.jpg`, `_fall_rim.jpg`, plan `td_plan_island.png`. Helper: `dev/island_route.js` (look / chase / fall / perf from the page).
+
+**Not done / issues**
+- The volcano flank beside the cliff-top run is a smooth, plain slope up close (the DEM is 90 m; no rock shaping on this map).
+- The jetty deck reads brownish against the low sun; no lamps on the pier; bollards are not solid (they stand on the walkway, past the drivable edge).
+- Patches of far land at the corners of the overview (beyond the bake) were not investigated.
+- The rig's drift bots get stuck for a while at Windward II (fast into slow) on the new lap; humans and the keyboard corner bot get through.

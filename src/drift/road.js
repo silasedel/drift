@@ -331,6 +331,7 @@ export class Road {
 
   buildKerbs() {
     if (!this.kerbW || this.opts.style === 'lot' || this.opts.style === 'pad' || this.opts.kerbs === false) return;
+    if (typeof this.opts.kerbSkip === 'function') for (let i = 0; i < n; i++) if (this.opts.kerbSkip(i * ds, this.track)) { this.kerbW[0][i] = this.kerbW[1][i] = 0; this.hazard[0][i] = this.hazard[1][i] = 0; }   // [isl2] no race kerbs on a pier deck
     const tr = this.track, n = this.n, pos = [], col = [], idx = [], p = {}, q = {};
     const KC = this.opts.kerbColors || [0xa3221c, 0xc2c0b8];              // weathered paint (~0.55 albedo): pure white clips in full sun
     const cA = new THREE.Color(KC[0]), cB = new THREE.Color(KC[1]);

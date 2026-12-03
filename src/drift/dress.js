@@ -12,7 +12,7 @@ import { dressCircuit } from './dress_circuit.js';
 import { dressHarbor } from './dress_harbor.js';
 import { dressAirfield } from './dress_airfield.js';
 import { dressCity } from './dress_city.js';
-import { dressIsland } from './dress_island.js';
+import { dressIsland, islandAvoid } from './dress_island.js';
 import { dressCoast } from './dress_coast.js';
 import { dressSakura } from './dress_sakura.js';
 import { scatterTrees, closureProps } from './dress_kit.js';
@@ -111,6 +111,7 @@ NATURE.island = {
   bush: { rate: 1.1, tints: [[0.5, 0.74, 0.34], [0.42, 0.66, 0.3], [0.6, 0.8, 0.4], [0.36, 0.58, 0.28]], dry: 0.05, fern: 1 },
   grass: { tint: [0.62, 0.92, 0.42], dry: [0.86, 0.94, 0.5], vary: 0.18, verge: 2.0, field: 0.6, band: 36, below: 160, above: 0.05, kinds: [['tuft', 5], ['tall', 3], ['weed', 1.4], ['seed', 1.2]] },
   rocks: 0.42, rockSet: ['lavarock', 'basalt_a', 'lavarock'], logs: 0,
+  avoid: islandAvoid,   // [isl2] bare cinder round the climb, nothing on the jetty or on the open cliff-top edge (dress_island.js)
 };
 const xBand = (L) => Math.max(10, Math.min(36, L * 0.3));   // [fx] metres over which a tree mesh dissolves into its impostor (was 6: a visible pop at speed)
 const FXDEF = {
