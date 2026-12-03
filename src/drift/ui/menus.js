@@ -530,14 +530,14 @@ export class Menus {
       const c = cars[idx];
       const [top, tu] = this.speed(c.real && c.real.topKmh);
       const r = c.real || {};
-      const z = this.mph() ? '0–62 MPH' : '0–100 KM/H';
+      const z = this.mph() ? '0–60 MPH' : '0–100 KM/H';   // 0–60 mph is ~96.6 km/h: the 0–100 time scaled by 0.95
       info.innerHTML = `<div class="fg-id"><div class="fg-class">${esc(String(c.class || '').toUpperCase())}<i></i>${esc(c.drivetrain || '')}</div>
         <div class="fg-name">${esc(c.name)}</div>
         ${c.blurb ? `<div class="fg-res"><small>${esc(c.blurb)}</small></div>` : ''}</div>
         <div class="fg-real">
           <div><span>POWER</span><b>${num(r.hp)}<u>HP</u></b></div>
           <div><span>WEIGHT</span><b>${num(r.kg)}<u>KG</u></b></div>
-          <div><span>${z}</span><b>${fix(r.zeroTo100, 1)}<u>S</u></b></div>
+          <div><span>${z}</span><b>${fix((r.zeroTo100 || 0) * (this.mph() ? 0.95 : 1), 1)}<u>S</u></b></div>
           <div><span>TOP SPEED</span><b>${num(top)}<u>${tu}</u></b></div>
           <div><span>POWER / TON</span><b>${r.kg ? num(r.hp / r.kg * 1000) : '–'}<u>HP</u></b></div>
         </div>`;
