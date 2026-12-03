@@ -113,7 +113,8 @@ export class DriftFX {
       this.snow.tier = (g.renderer && g.renderer.qualityName) || 'high';
       this.snow.setMap(M.snow || null, { sunColor, ambient, cover });
       this.spin.clear(); if (M.spindrift) this.spin.build(L, { count: M.spindrift, wind: this.snow.wind, sunColor, ambient });
-      const rs = env.roadSnow || [0, 0, 0]; if (road.uniforms.uSnow) road.uniforms.uSnow.value.set(rs[0], rs[1], rs[2], 0); if (road.uniforms.uWear) road.uniforms.uWear.value = env.roadWear || 0; }   // [atmo] snow banks, dusting, blowing powder on the tarmac (road.js)
+      const rs = env.roadSnow || [0, 0, 0]; if (road.uniforms.uSnow) road.uniforms.uSnow.value.set(rs[0], rs[1], rs[2], 0); if (road.uniforms.uWear) road.uniforms.uWear.value = env.roadWear || 0;
+      if (road.uniforms.uSnowCov) { const tn = []; for (const t of (tr && tr.tags ? tr.tags : []).filter((x) => x.tag === 'tunnel').sort((a, b) => a.s0 - b.s0)) { const q = tn[tn.length - 1]; if (q && t.s0 <= q.s1 + 1) q.s1 = Math.max(q.s1, t.s1); else tn.push({ s0: t.s0, s1: t.s1 }); }   /* one span per bore */ road.uniforms.uSnowCov.value.forEach((v, i) => tn[i] ? v.set(tn[i].s0, tn[i].s1) : v.set(-1e9, -1e9)); } }   // [atmo] snow banks, dusting, blowing powder on the tarmac (road.js)
     this._tier = null; this._tierApply();
     // ruts take the color of the shoulder
     const sk = SURF[road.shoulderKind];

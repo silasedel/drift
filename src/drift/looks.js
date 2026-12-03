@@ -178,6 +178,22 @@ const ATMO = {
     skyAureole: 0.35, skyAureoleW: 8, roadSnow: [0.6, 0.1, 0.12] },
 };
 for (const k in ATMO) if (LOOKS[k]) Object.assign(LOOKS[k], ATMO[k]);
+// [atmo] photographic pass (the mockups as the bar for every map): weathered tarmac with a grazing sheen, no blue cast in the
+// asphalt shade (shadow tints and skylight fill pulled toward neutral), greens and autumn colours less loud (vibrance and
+// saturation down a step where they read neon), filmic roll-off kept
+const PHOTO = {
+  valley: { roadWear: 0.7, vibrance: 0.14, saturation: 1.02, shadowTint: [-0.004, 0.001, 0.005], envTint: [0.94, 0.99, 1.04] },
+  heights: { roadWear: 0.5, shadowTint: [-0.003, 0.0, 0.007], envTint: [0.95, 0.99, 1.03] },   // snow shade stays cool, the tarmac not indigo
+  redrock: { roadWear: 0.85, roadGloss: 0.3, vibrance: 0.14, saturation: 1.0, shadowTint: [-0.003, 0.001, 0.006], envTint: [0.95, 0.99, 1.03] },
+  coast: { roadWear: 0.6, hemiSky: 0xa6a2b4, envTint: [0.94, 0.97, 1.04], shadowTint: [-0.003, 0.0, 0.007] },   // the violet shade kept, a step less blue on the road
+  circuit: { roadWear: 0.25, vibrance: 0.06, saturation: 0.92, shadowTint: [-0.002, 0.001, 0.005], envTint: [0.95, 0.99, 1.03] },
+  cota: { roadWear: 0.35, vibrance: 0.12, saturation: 1.0, shadowTint: [-0.003, 0.001, 0.006], envTint: [0.92, 0.98, 1.05] },
+  airfield: { roadWear: 0.5, shadowTint: [-0.004, 0.001, 0.006], envTint: [0.92, 0.98, 1.06] },
+  sakura: { roadWear: 0.55 },
+  harbor: { roadWear: 0.6 },
+  city: { roadWear: 0.5, mist: 0.0006, halo: 0.32 },
+};
+for (const k in PHOTO) if (LOOKS[k]) Object.assign(LOOKS[k], PHOTO[k]);
 export { sun as sunDirection };
 // [cine] the look curve darkens the midtones: lift each map's exposure so its tuned brightness holds
 for (const k in LOOKS) if (LOOKS[k].tone === 'cine') LOOKS[k].exposure = (LOOKS[k].exposure ?? 1) * (LOOKS[k].cineGain ?? 1.18);

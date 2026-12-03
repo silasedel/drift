@@ -361,3 +361,63 @@ User feedback (frame at 53 %, ~130 km/h): beyond the road the ground rose as smo
 **Shots** (`dev/shots/`): `redrock_before_{8,30,53,75,90}.jpg`, `redrock_after_*.jpg`, side by side `redrock_compare_{8,30,53,75,90}.jpg`, aerial `redrock_after_air53.jpg`.
 
 **Not done / gaps**: no arches, fins or hoodoos (the height field cannot overhang; the spire props redrock_b/c are the only free-standing rock); the risers are sheer but smooth at car scale beyond the photo texture's own relief (no per-block geometry); the treads are very level and read a little like terraces from the air; there is no real juniper or sagebrush scan in the libraries (pine_c and tinted Shrub 1 stand in); no tire marks or gravel spill on the shoulder (the concrete barrier hides it); the painted backdrop strip (`backdrop_redrock.png`) and the look / haze are unchanged (other owners); slot-canyon walls are mostly unchanged.
+
+## Atmosphere pass on every map, realistic snow, motion blur, Volcano Island to the mockup [atmo] [mb]
+
+**Atmosphere (all maps)** (`src/run/atmos.js`, `src/core/photoreal.js`, `src/world/sky.js`, `src/drift/looks.js` ATMO / PHOTO blocks)
+- Low mist layer: a second exponential height fog with its own base, falloff and colour (`mist`, `mistFall`, `mistBase` m above the road's lowest point, `mistColor`, `mistMax`), integrated along the ray in the material fog (all tiers, analytic, no extra pass) and fed into the volumetric haze march, so sun shafts light the valley mist and sea fog.
+- High / ultra only (`HZ_NOISE`, haze steps >= 8): drifting fog density in the shaft march (two octaves of 3D value noise advected by an integrated wind, `hazeNoise`, `hazeNoiseScale`, `hazeWind`). Jitter stays the per-pixel gradient noise TAA resolves: no banding, no layered steps. Low / medium unchanged apart from the analytic mist term.
+- Sky: `panoGain` / `panoSat` tone a sky photo per map; `skyAureole` / `skyAureoleW` add the wide Mie glow round the sun; `skyPhoto` (game.js) lets a map borrow another photo.
+- Shadows stay as bright as the [lead] pass made them; no grain added.
+- Per map (heavy / medium / light):
+  - Glacier Pass, heavy: a snow squall. Weaker key, more sky fill, visibility down to a few hundred metres in a cold white-blue veil (uniform fog term, not only height fog), low cloud below the road (mist base 40 m under the lowest road point), shafts through the falling snow, thicker clouds, falling snow, road snow, spindrift (below).
+  - Harbor Yard, heavy: sea-fog banks drifting through the stacks (hazeNoise 0.9), mist on the quay and water.
+  - Valley, heavy: sunset mist on the river and low road, gold toward the sun, banks in the shafts, wide sun glow.
+  - Sakura Pass, medium: light snow, rose mist on the coastal plain below the road, shafts, glow round the sun, snow dusting on the upper slopes.
+  - The Lot, medium: a thin damp layer over the wet tarmac, stronger lamp halos and cones.
+  - Airfield, medium: warm dust low over the apron, wider sun glow, more rays.
+  - Lone Star, medium: warm low haze and long shafts.
+  - Volcano Island, medium (reworked, below).
+  - Coastal Cliffs, light: a faint marine layer under the cliffs; its photo look is kept (and the sky photo fix in 568198d).
+  - Red Rock, Skyreach Circuit, Night City, light: low dust; summer glow; a little damp ground haze downtown.
+- Photographic pass (the two mockups as the bar): weathered tarmac on the open roads (`roadWear`: sun-bleached binder, coarse aggregate grain, crisp-edged repair patches, oil and rubber down each lane), less blue in the asphalt shade (shadow tints and skylight fill pulled toward neutral on Valley, Red Rock, Circuit, Lone Star, Airfield, Coastal Cliffs, Glacier Pass), greens and autumn colours a step quieter (vibrance / saturation) on Valley, Red Rock, Circuit, Lone Star. Anisotropic filtering 16x on the terrain layer arrays (high / ultra; medium 8x) and on the road textures.
+
+**Snow (Glacier Pass heavy, Sakura Pass light)** (`src/drift/fx/snowfall.js`, replaces weather.js 'snow' and Sakura's point snow)
+- Two instanced layers in boxes pushed ahead of the camera. Near: aggregate flakes 1-5 cm (most small), falling 0.75-1.4 m/s (bigger ones faster), sliding down a helix, turning edge-on as they tumble, soft and out of focus within ~1.5 m of the lens. Far (to ~28 m): 6-16 mm flakes that go fainter below a pixel instead of bigger, so the distance reads as a fine veil and the fog takes over.
+- Wind: gusting base wind with a slow veer, integrated (no jumps), plus a moving eddy field; fine flakes ride the air more than heavy ones.
+- Motion: world-space positions (exact parallax as the car drives through), each flake drawn as a streak of one shutter time of its velocity relative to the camera: parked they fall, at 90 km/h they stream past. A cut (respawn) resets the camera velocity.
+- Light: sun through the terrain shadow with a Henyey-Greenstein forward lobe (the fall glows toward the sun), glints from plate crystals as they tumble through the mirror angle, sky fill, the car's headlight cone (stronger at night), fog.
+- Cover: none falls in tunnel segments (track tags, 8 m capsules, nearest 24 sent each frame); road snow fades out over the first 14 m inside a bore.
+- Road (`road.js`, `roadSnow` [banks, dusting, powder]): ploughed banks of grit-grey packed snow along both edges, wet slush and melt water inside them, a fresh dusting everywhere except the two wheel tracks per lane, wind-blown powder snakes moving across with the snowfall's wind.
+- Ground: Glacier Pass keeps its snow cover and glints; Sakura gets a dusting (`TG_DUST`, `GROUND.sakura.dust`) on gentle up-facing ground above ~300 m, filling hollows first, tufts and rock poking through, with crystal glints near the camera.
+- Spindrift (`src/drift/fx/spindrift.js`, Glacier Pass, high / ultra): 11 crests found from the baked heights (local maxima well above and 220 m-2.2 km from the road), banners of streamed noise blown downwind off each, gusting per crest, backlit glow (forward scatter), fogged.
+- Tiers (near / far share): low 0.3 / 0, medium 0.5 / 0.3, high and ultra full.
+
+**Motion blur** (`photoreal.js` GEO_FS / MOTION_FS, `renderer.js`, `game.js`)
+- Real shutter: 1/120 s (180 deg at 60 fps). The previous view for the blur keeps the true previous position but moves 75 % of the way to the current orientation (`mbRot` 0.25): a chase camera swinging through a drift no longer smears the whole frame and the sky.
+- Forza-like strength: the world's streaks scale with the car's speed (smoothstep 25 -> 150 km/h), below ~2 px of motion a pixel stays crisp, so the horizon, the middle of the frame and the car stay sharp while the road and roadside streak.
+- Taps centred on the pixel, count from the streak length (one per ~4 px, medium 6 / high 10 / ultra 12), per-pixel gradient-noise jitter, a soft tent, nearer slower surfaces not pulled over farther ones, the car masked.
+- Wheels: `pipe.setWheels(model.wheels, veh.spin, dt)`: wheel pixels move by the wheel's own rotation (axle and radius from the model), so rims and tread blur by their spin.
+- None in menus, garage or photo mode. Garage depth of field capped at 16 taps (photo mode keeps the tier's count); the lead's garage aperture change is in.
+- Shots: `dev/shots/mb_b_redrock.jpg` (124 km/h, off | on), `mb_slow_redrock.jpg` (75 km/h), `mb_valley.jpg`, `mb_drift_redrock.jpg` (rim blur in a drift), `garage_ultra.jpg`.
+
+**Volcano Island** (looks.js): sun low ahead-left behind the palms (az 58, 8 deg) with long palm shadows across the road, the island's own sky photo turned so its sun is behind the camera and the drawn disc / aureole low ahead, muted greens, neutral asphalt, warm glow toward the sun, weathered road with sheen. `dev/shots/island_match.jpg` (game | mockup at 12 % of lap 1).
+
+**Measured** (heights, high/ultra, A/B in the same frames, car parked mid-course: snowfall + spindrift + haze noise on vs off): medium 3.05 vs 2.92 ms (+0.1), high 4.83 vs 4.73 (+0.1), ultra 8.18 vs 8.18 (in the noise). Whole-frame numbers before -> after (gpuMs / draw calls; 2048x1536 canvas; NOTE the GPU was shared with other sessions and the calibration pass ran 1.3-2.5 ms before and 2.4-5.2 ms after, so absolute ms are not comparable): heights medium 2.17/368 -> 3.45/369, high 3.25/370 -> 5.38/372, ultra 5.78/372 -> 9.94/374; valley medium 1.98/418 -> 2.28/418, high 2.77/420 -> 5.52/420, ultra 5.18/422 -> 8.76/422; city medium 2.81/461 -> 3.89/543 (the +82 calls are the uncommitted Night City dressing in the working copy, not this pass). Motion blur at 115-125 km/h costs about as much as the TAA resolve (it only does work where things move fast).
+
+**Checked**: all 12 maps load and compile at low / medium / high / ultra with no console or GL errors (`dev/atmo_shots.js` allMaps); build to a scratch dir passes; centre-line bot 15 s on Glacier Pass and Sakura Pass; Sakura tunnel: no snow falling or lying inside.
+**Shots**: before / after per map `dev/shots/atmo_<map>.jpg` (rows = 22 / 58 / 85 % of the course; the before set has two points), single frames `atmo_before_<map>_<i>.jpg`, `atmo_photo_<map>_<i>.jpg`; `atmo_roll_heights.jpg`, `atmo_roll_sakura.jpg` (snow at speed), `atmo_spin_a.jpg`, `atmo_sak_cover.jpg` (portal | inside), `atmo_sak_view.jpg`.
+
+**Honest critique against the mockups (what still reads "game")**
+- The Lot: the painted neon skyline backdrop; the lot itself is fine.
+- Airfield: the apron and horizon are empty and flat; the concrete lacks breakup at distance.
+- Harbor Yard: the container walls are repetitive slabs; fog helps.
+- Valley: in the canyon shade the frame goes flat and grey (one ambient level, no bounce variation); the cliff faces read painted.
+- Glacier Pass: in mountain shade the tarmac still turns blue (sky fill on snow is right, on the road it reads as a cast).
+- Coastal Cliffs: the sea horizon is a hard line against the photo's glowing haze.
+- Red Rock: good in sun; the kerbs and the barrier tops look clean and synthetic.
+- Night City: big lamp blooms; window grids do not match the facades.
+- Sakura Pass: flakes in direct sun read gold-orange (physically right at sunset, but busy); the distant sea is a flat band.
+- Volcano Island: lighting and grade are close to the mockup; the left side lacks the big trees that throw the mockup's dappled shade, and the patches / stains in the asphalt are subtle at chase distance.
+- Skyreach Circuit: cartoon mountain backdrop and very even grass.
+- Garage: GPU timing in the garage could not be measured reliably (calibration 12-18 ms, i.e. the GPU was 10x contended); the showroom boost was left as the lead set it.

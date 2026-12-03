@@ -3,7 +3,7 @@
 //   await A.perf(['medium', 'high', 'ultra'])                                     -> { tier: { gpuMs, calls, tris } }
 //   await A.tiers()                                                               -> compile / GL / console check of all tiers
 import { ready, shot, tiers as cineTiers } from '/dev/cine_shots.js';
-export const POINTS = { default: [0.22, 0.58] };
+export const POINTS = { default: [0.22, 0.58, 0.85] };
 export async function stills(tag, tier = 'high', points = null) {
   const W = await ready(), g = window.__game, R = g.renderer;
   if (R.qualityName !== tier) { R.applyQuality(tier); g.level.setupShadows(R.q); }

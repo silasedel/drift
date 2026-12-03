@@ -108,7 +108,7 @@ export class Road {
     this.uniforms = { uWet: { value: opts.wet || 0 }, uFinish: { value: this.loop ? this.sLine : this.sFinish }, uStart: { value: this.loop ? -1e9 : this.sLine }, uLine: { value: new THREE.Color(opts.lineColor ?? 0xe8e8e2) }, uLot: { value: opts.style === 'lot' ? 1 : 0 }, uCentre: { value: opts.centre === 'none' ? 0 : opts.centre === 'double' ? 2 : 1 }, uLanes: { value: opts.lanes || 0 }, uEdge: { value: opts.edgeLine === false ? 0 : 1 },   // [city] lanes per direction (white dashed dividers), edge line on/off
       // [render] wet-road planar reflection, filled in by reflect.js (uPlanarOn 0 = plain environment reflections)
       tPlanar: { value: null }, uPlanarMat: { value: new THREE.Matrix4() }, uPlanarOn: { value: 0 },
-      uWear: { value: 0 }, uSnow: { value: new THREE.Vector4(0, 0, 0, 0) }, uSnowW: { value: new THREE.Vector4(1, 0, 0, 0) },   // [atmo] snow on the tarmac: edge banks, dusting, blowing powder | wind x, z (m/s), speed, metres travelled along it
+      uWear: { value: 0 }, uSnowCov: { value: [new THREE.Vector2(-1e9, -1e9), new THREE.Vector2(-1e9, -1e9), new THREE.Vector2(-1e9, -1e9), new THREE.Vector2(-1e9, -1e9)] }, uSnow: { value: new THREE.Vector4(0, 0, 0, 0) }, uSnowW: { value: new THREE.Vector4(1, 0, 0, 0) },   // [atmo] snow on the tarmac: edge banks, dusting, blowing powder | wind x, z (m/s), speed, metres travelled along it
       uGloss: { value: 0 }, uLap: { value: this.loop ? Math.max(1, Math.round(this.lapLength / 12)) * 12 : 0 } };   // [rp] uLap > 0: closed circuit (the lap in the surface's own `rs` units, see kq in buildSurface): the finish band wraps across the mesh seam   // [rp] 0..1 polish of the dry surface (looks.js roadGloss): worn tarmac sheen toward a low sun, the ring's metal deck
     // [td] a cambered section pivots about its LOW edge (the ground under the road is flat, so the deck is lifted and the
     // high side stands on an embankment): lift = centre-line height above the track line
@@ -152,6 +152,7 @@ export class Road {
     g.setIndex(idx); g.computeBoundingSphere();
     const tex = this.opts.tex && this.opts.tex.asphalt;
     const m = stdMat(tex, { color: tex ? 0xffffff : 0x26272a, roughness: tex ? 1 : 0.9, env: 0.9, normalScale: 1.2 });
+    for (const k of ['map', 'normalMap', 'roughnessMap', 'aoMap', 'metalnessMap']) if (m[k] && m[k].anisotropy < 16) { m[k].anisotropy = 16; if (m[k].image) m[k].needsUpdate = true; }   // [atmo] the asphalt at grazing angles stays crisp (clamped to the GPU's max)
     const U = this.uniforms;
     const prev = m.onBeforeCompile;
     m.onBeforeCompile = (sh, r) => {
@@ -160,7 +161,7 @@ export class Road {
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aRoad; varying vec3 vRoad;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRoad = aRoad;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', /* glsl */`#include <common>
         varying vec3 vRoad; uniform float uWet, uFinish, uStart, uLot, uCentre, uLanes, uEdge; uniform vec3 uLine;
-        uniform sampler2D tPlanar; uniform mat4 uPlanarMat; uniform float uPlanarOn; uniform float uGloss; uniform float uLap; uniform vec4 uSnow, uSnowW; uniform float uWear;
+        uniform sampler2D tPlanar; uniform mat4 uPlanarMat; uniform float uPlanarOn; uniform float uGloss; uniform float uLap; uniform vec4 uSnow, uSnowW; uniform float uWear; uniform vec2 uSnowCov[4];
         // [render] mirror of the scene in the wet surface: rippled by the asphalt normal map, blurred (mips) and stretched
         // toward the viewer by roughness, the way lights smear on damp tarmac
         vec3 roadPlanar(vec3 ibl, float rough, vec2 ripple, vec3 wp) {
@@ -236,6 +237,8 @@ export class Road {
         float rSnow = 0.0, rSlush = 0.0;
         if (uSnow.x + uSnow.y + uSnow.z > 0.0 && uLot < 0.5) {
           vec2 swp = vAtW.xz; float ed = rw - abs(rt);
+          float cov = 1.0;                                                                  // no snow under cover: it thins out over the first metres inside a tunnel
+          for (int k = 0; k < 4; k++) cov *= 1.0 - smoothstep(uSnowCov[k].x - 2.0, uSnowCov[k].x + 14.0, rs) * (1.0 - smoothstep(uSnowCov[k].y - 14.0, uSnowCov[k].y + 2.0, rs));
           float n2 = rnoise(swp * 3.1), n3 = rnoise(vec2(rs * 0.09, rt * 0.4 + 7.0)), n4 = rnoise(swp * 0.45 + 3.7);
           float bw = (0.22 + 0.95 * n3 * n3) * uSnow.x;                                   // bank width, ragged along the road
           float bank = (1.0 - smoothstep(bw - 0.12, bw + 0.04, ed + (n2 - 0.5) * 0.22)) * step(0.01, uSnow.x);
@@ -247,6 +250,7 @@ export class Road {
           wq.y += (rnoise(vec2(wq.x * 0.15, wq.y * 0.3)) - 0.5) * 1.6;                                 // ribbons meander
           float rib = rnoise(vec2(wq.x * 0.45, wq.y * 6.0)), gate = rnoise(vec2(wq.x * 0.11 + 5.0, wq.y * 0.35));
           float snake = smoothstep(0.62, 0.86, rib) * smoothstep(0.35, 0.7, gate) * (0.6 + 0.4 * rnoise(vec2(wq.x * 2.3, wq.y * 11.0))) * uSnow.z;
+          bank *= cov; slush *= cov; dust *= cov; snake *= cov;
           vec3 packed = vec3(0.6, 0.63, 0.67) * (0.82 + 0.3 * n2) * mix(vec3(1.0), vec3(0.82, 0.8, 0.76), smoothstep(0.5, 0.9, rnoise(swp * 7.0)) * 0.6);   // grit and road spray
           diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.62, 0.64, 0.68), slush * 0.85);
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.74, 0.77, 0.81), clamp(dust, 0.0, 1.0) * 0.75);
