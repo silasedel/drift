@@ -213,7 +213,7 @@ export class Game {
       if (prevPaint !== this.save.paint) { this.save.paint = prevPaint; if (prevPaint !== null && prevPaint !== undefined) this.setPaint(prevPaint); else this.saveSoon(); }
     }
   }
-  maps() { return MAP_ORDER.map((id) => { const m = MAPS[id], st = m.track.stats; let L = 0; for (const s of m.track.segs) L += s.len || 0; return { id, name: m.name, sub: m.sub, difficulty: m.difficulty, like: m.like || null, loop: !!m.track.loop, laps: m.laps || 0, lengthKm: st ? +(+st.km).toFixed(2) : +(L / 1000).toFixed(2), corners: st ? st.corners : m.track.segs.filter((s) => Math.abs(s.turn) > 30).length, best: this.save.bests[id] || null, targets: null }; }); }
+  maps() { return MAP_ORDER.map((id) => { const m = MAPS[id], st = m.track.stats; let L = 0; for (const s of m.track.segs) L += s.len || 0; return { id, name: m.name, sub: m.sub, difficulty: m.difficulty, like: m.like || null, loop: !!m.track.loop, laps: m.laps || 0, lengthKm: st ? +(+st.km).toFixed(2) : +(L / 1000).toFixed(2), corners: st ? st.corners : m.track.segs.filter((s) => Math.abs(s.turn) > 30).length, best: m.free || m.difficulty === 'PRACTICE' ? null : this.save.bests[id] || null, practice: !!(m.free || m.difficulty === 'PRACTICE'), targets: null }; }); }   // [ui] practice maps: no scores anywhere
   credits() { return this.carList.filter((c) => c.credit).map((c) => `${c.name}: ${c.credit}`).concat(this.audioCredits || []); }
   saveSoon() { clearTimeout(this._st); this._st = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(this.save)); } catch (e) { /* ignore */ } }, 500); }
   applySettings() {
@@ -449,11 +449,11 @@ export class Game {
     R.finished = true; sc.finish();
     const lapBest = R.loop && !def.laps && R.laps.length ? Math.max(...R.laps.map((l) => l.score)) : null, score = lapBest ?? sc.score, t = def.targets || {};   // [lb] loop maps (ended from pause) score their best lap, like bests and the per-lap targets
     const stars = lapBest !== null ? (score >= t.gold ? 3 : score >= t.silver ? 2 : score >= t.bronze ? 1 : 0) : sc.stars(def.targets), prev = R.loop ? R.best0 : this.save.bests[this.mapId], isBest = !prev || score > prev.score;   // [lb]
-    if (isBest && (!R.loop || def.laps)) this.save.bests[this.mapId] = { score: sc.score, stars, time: +sc.stats.time.toFixed(2) };   // [lb] loop bests are saved in lapDone()
+    if (isBest && !R.free && (!R.loop || def.laps)) this.save.bests[this.mapId] = { score: sc.score, stars, time: +sc.stats.time.toFixed(2) };   // [lb] loop bests are saved in lapDone()
     this.saveSoon();
     const i = MAP_ORDER.indexOf(this.mapId);
-    this.results = { map: this.mapId, mapName: def.name, car: this.save.car, score, laps: R.loop ? R.laps.slice() : undefined, best: prev ? prev.score : null, isBest, stars, targets: def.targets, time: sc.stats.time, longestChain: sc.stats.longestChain, bestAngle: Math.round(sc.stats.bestAngle), topSpeedKmh: Math.round(sc.stats.topSpeed), hits: sc.stats.hits, drifts: sc.stats.drifts, wallTaps: sc.stats.wallTaps, links: sc.stats.links, next: MAP_ORDER[i + 1] || null };   // [lb] score + laps
-    this.audio.play('bank', { intensity: 1 }); this.hud.toast('RUN COMPLETE', score.toLocaleString('en-US') + ' PTS', 2.2);   // [lb] score
+    this.results = { practice: !!R.free, map: this.mapId, mapName: def.name, car: this.save.car, score, laps: R.loop ? R.laps.slice() : undefined, best: prev ? prev.score : null, isBest, stars, targets: def.targets, time: sc.stats.time, longestChain: sc.stats.longestChain, bestAngle: Math.round(sc.stats.bestAngle), topSpeedKmh: Math.round(sc.stats.topSpeed), hits: sc.stats.hits, drifts: sc.stats.drifts, wallTaps: sc.stats.wallTaps, links: sc.stats.links, next: MAP_ORDER[i + 1] || null };   // [lb] score + laps
+    this.audio.play('bank', { intensity: 1 }); this.hud.toast(R.free ? 'SESSION OVER' : 'RUN COMPLETE', R.free ? '' : score.toLocaleString('en-US') + ' PTS', 2.2);   // [lb] score ([ui] none on practice maps)
   }
 
   // a lap of a closed circuit: there is no finish, every lap is scored on its own and the best one is kept
@@ -731,7 +731,7 @@ export class Game {
     if (this.smoke && this.model.taillights && MAPS[this.mapId].night) { const tl = this.model.taillights; for (let i = 0; i < 2 && i < tl.length; i++) { _v.copy(tl[i]); this.model.root.localToWorld(_v); this.smoke.setLight(i, _v, (this._tlc || (this._tlc = new THREE.Color())).setRGB(1, 0.1, 0.05).multiplyScalar(0.1 + v.brake * 0.45), 3.6); } }
     this.audio.update && this.audio.update(dt, { rpm: v.rpm, throttle: v.throttle, load, speed: v.speed, slip: this._slipN || (this._slipN = [0, 0, 0, 0]), surface: v.surf[2] === 'road' || v.surf[2] === 'kerb' ? 'road' : v.surf[2] === 'sand' ? 'sand' : 'grass', limiter: v.limiter, boost: v.S.turbo ? v.boost : 0, inside: this.cam.mode === 'hood', surfaces: v.surf, wet: (MAPS[this.mapId].road || {}).wet || 0, handbrake: v.handbrake, clutch: !!inp.clutch, ...this.earProbe(dt, v), water: road.track && road.track.val('river', v.hintS) > 0.5 ? clamp(1 - Math.abs((v.t || 0) - road.track.val('riverT', v.hintS)) / 60, 0, 1) : 0 });
     for (let i = 0; i < 4; i++) this._slipN[i] = clamp((v.slipV[i] - 1.5) / 10, 0, 1);
-    this.remote.hud(dt, { spd: Math.round(v.speed * 3.6), gear: v.gear, rpm01: +rpm01.toFixed(2), score: sc.score + Math.round(sc.chain), mult: sc.mult, slip: +Math.max(this._slipN[2], this._slipN[3]).toFixed(2), ang: Math.round(sc.angle || 0), drift: sc.drifting ? 1 : 0, grade: sc.grade || '', man: this.settings.transmission === 'manual' ? 1 : 0, lim: v.limiter ? 1 : 0, red: v.S.redline, unit: this.settings.units === 'mph' ? 'mph' : 'kmh' });
+    this.remote.hud(dt, { spd: Math.round(v.speed * 3.6), gear: v.gear, rpm01: +rpm01.toFixed(2), score: sc.score + Math.round(sc.chain), mult: sc.mult, pr: this.run && this.run.free ? 1 : 0, slip: +Math.max(this._slipN[2], this._slipN[3]).toFixed(2), ang: Math.round(sc.angle || 0), drift: sc.drifting ? 1 : 0, grade: sc.grade || '', man: this.settings.transmission === 'manual' ? 1 : 0, lim: v.limiter ? 1 : 0, red: v.S.redline, unit: this.settings.units === 'mph' ? 'mph' : 'kmh' });
   }
 
   // put the 3D model where the physics says
@@ -828,7 +828,7 @@ export class Game {
     d.angle = sc.angle; d.drifting = sc.drifting; d.grade = sc.grade; d.score = sc.score; d.chain = Math.round(sc.chain); d.mult = sc.mult; d.chainT = sc.chainT;
     d.progress = R.loop ? clamp(road.lapS(v.hintS) / road.lapLength, 0, 1) : R.free ? (R.limit ? clamp(R.time / R.limit, 0, 1) : null) : clamp((v.hintS - road.sStart) / (road.sFinish - road.sStart), 0, 1);
     if (R.loop) { d.lap = Math.min(R.lap, def.laps || R.lap); d.laps = def.laps || 0; d.lapScore = sc.score + Math.round(sc.chain) - R.lapScore0; }
-    d.practice = R.free; d.time = R.limit ? Math.max(0, R.limit - R.time) : R.time; d.best = (this.save.bests[this.mapId] || {}).score ?? null; d.targets = null;   // [lead] no bronze / silver / gold on the HUD
+    d.practice = R.free; d.time = R.limit ? Math.max(0, R.limit - R.time) : R.time; d.best = R.free ? null : (this.save.bests[this.mapId] || {}).score ?? null; d.targets = null;   // [lead] no bronze / silver / gold on the HUD
     d.offRoad = v.surf[0] !== 'road' && v.surf[1] !== 'road' && v.surf[2] !== 'road' && v.surf[3] !== 'road' && v.surf[2] !== 'kerb'; d.wrongWay = R.wrongT > 1.2; d.touch = this.isTouch && !this.remote.active;
     this.hud.update(d, dt);
   }

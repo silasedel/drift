@@ -82,6 +82,7 @@ const sharedStore = {
 
 const backend = url && key ? remote : shared ? sharedStore : local;
 let lastSubmit = 0;
+const NO_BOARD = new Set(['lot', 'airfield']);   // [ui] practice maps (difficulty PRACTICE / free): never posted, whatever the caller does
 
 export const leaderboard = {
   get kind() { return backend.kind; },
@@ -96,7 +97,7 @@ export const leaderboard = {
     if (!c.ok) throw new Error(c.reason);
     score = Math.round(Number(score));
     if (!(score > 0 && score <= SCORE_MAX)) throw new Error('Score out of range.');
-    if (!map || map === 'lot') throw new Error('This map has no leaderboard.');
+    if (!map || NO_BOARD.has(String(map))) throw new Error('This map has no leaderboard.');
     const now = Date.now(); if (now - lastSubmit < MIN_GAP) throw new Error('Please wait a moment.');
     lastSubmit = now;
     return backend.submit({ map: String(map), name: c.name, score, car: String(car || '').slice(0, 40) });

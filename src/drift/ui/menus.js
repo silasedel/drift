@@ -835,9 +835,9 @@ export class Menus {
           <div class="mp-name">${esc(m.name)}</div>
           <div class="mp-sub">${esc(m.sub || '')}</div>
           <div class="mp-meta"><span><b>${len}</b>${lu}</span>${m.corners ? `<span><b>${num(m.corners * (m.loop && m.laps ? m.laps : 1))}</b>CORNERS</span>` : `<span><b>OPEN</b>PAD</span>`}</div>
-          <div class="mp-best"><span class="k">BEST</span>${m.best ? `<b>${num(m.best.score)}</b>` : `<span>NO SCORE YET</span>`}</div>
+          ${m.practice ? '' : `<div class="mp-best"><span class="k">BEST</span>${m.best ? `<b>${num(m.best.score)}</b>` : `<span>NO SCORE YET</span>`}</div>
           <div class="mp-best car"><span class="k">THIS CAR</span>${mine ? `<b>${num(mine.score)}</b>` : `<span>–</span>`}</div>
-          ${this.targetsHtml(m.targets, m.best ? m.best.score : null)}
+          ${this.targetsHtml(m.targets, m.best ? m.best.score : null)}`}
           <div class="mp-play">PLAY${ICON.right}</div>
         </div>`);
       { const th = c.querySelector('.mp-thumb'); artBg(th, `load_${m.id}.jpg`).then((ok) => { if (!ok && m.like) artBg(th, `load_${m.like}.jpg`); }); }   // [lead] new maps borrow art until theirs exists
@@ -918,8 +918,8 @@ export class Menus {
     if (m) {
       h('div', 'fm-card', R, `<div class="fm-card-h">${this.diffBadge(m.difficulty)}<b>${esc(m.name)}</b></div>
         <div class="fm-kv"><span>CAR</span><b>${esc(car ? car.name : '–')}</b></div>
-        <div class="fm-kv"><span>YOUR BEST</span><b>${m.best ? num(m.best.score) : '–'}</b></div>
-        ${this.targetsHtml(m.targets, m.best ? m.best.score : null)}`);
+        ${m.practice ? '<div class="fm-kv"><span>MODE</span><b>FREE PRACTICE</b></div>' : `<div class="fm-kv"><span>YOUR BEST</span><b>${m.best ? num(m.best.score) : '–'}</b></div>
+        ${this.targetsHtml(m.targets, m.best ? m.best.score : null)}`}`);
     }
   }
   inputMode() {
@@ -976,11 +976,11 @@ export class Menus {
     // per-car bests are kept by the UI (store.js) until the game tracks them; record each results object once
     const carName = (id) => { const c = cars.find((x) => x.id === id); return c ? c.name : String(id || ''); };
     let rec = { best: null, isBest: false };
-    if (r && r.map && r._uiRecorded === undefined) { rec = store.recordRun(r.map, r.car, r.score || 0, st); try { r._uiRecorded = rec; } catch (e) { /* frozen */ } } else if (r && r._uiRecorded) rec = r._uiRecorded;
-    const carBests = Object.entries(store.carBests(r.map)).map(([id, b]) => ({ id, ...b })).sort((a, b) => b.score - a.score).slice(0, 6);
+    if (r && r.map && !r.practice && r._uiRecorded === undefined) { rec = store.recordRun(r.map, r.car, r.score || 0, st); try { r._uiRecorded = rec; } catch (e) { /* frozen */ } } else if (r && r._uiRecorded) rec = r._uiRecorded;
+    const carBests = r.practice ? [] : Object.entries(store.carBests(r.map)).map(([id, b]) => ({ id, ...b })).sort((a, b) => b.score - a.score).slice(0, 6);
     const s = h('div', 'fm-screen fm-results', this.layer);
     const P = h('div', 'rs-panel', s);
-    h('div', 'rs-head', P, `<span>RUN COMPLETE</span><b>${esc(r.mapName || (maps[mi] && maps[mi].name) || '')}</b>${r.isBest ? '<em>NEW BEST</em>' : rec.isBest && rec.best ? '<em class="car">BEST IN THIS CAR</em>' : ''}`);
+    h('div', 'rs-head', P, `<span>${r.practice ? 'SESSION OVER' : 'RUN COMPLETE'}</span><b>${esc(r.mapName || (maps[mi] && maps[mi].name) || '')}</b>${r.practice ? '' : r.isBest ? '<em>NEW BEST</em>' : rec.isBest && rec.best ? '<em class="car">BEST IN THIS CAR</em>' : ''}`);
     const main = h('div', 'rs-main', P);
     // [lead] no medal targets any more: the results lead with the score and your best (no medal disc, no stars)
     const A = t ? h('div', 'rs-award', main, `
@@ -994,13 +994,13 @@ export class Menus {
         artImg(box, 'medal_gold.png', 'rs-medal-img tint-' + medal);   // file missing: derive it from the gold one
       });
     }
-    const C = h('div', 'rs-score', main, `
+    const C = h('div', 'rs-score' + (r.practice ? ' off' : ''), main, r.practice ? '<div class="v"></div>' : `
       <div class="k">SCORE</div><div class="v">${num(r.score)}</div>
       <div class="rs-sub">${r.isBest ? `<span>PREVIOUS BEST</span><b>${r.best !== null && r.best !== undefined && r.best !== r.score ? num(r.best) : '–'}</b>` : `<span>YOUR BEST</span><b>${r.best !== null && r.best !== undefined ? num(r.best) : '–'}</b>`}</div>
       ${nextT ? `<div class="rs-next ${nextT[0]}"><i></i>${nextT[0].toUpperCase()} AT <b>${num(nextT[1])}</b><span>${num(Math.max(0, nextT[1] - (r.score || 0)))} TO GO</span></div>` : t ? `<div class="rs-next gold"><i></i>ALL TARGETS CLEARED</div>` : ''}
       ${this.targetsHtml(t, r.score)}`);
     h('div', 'rs-break', main, [
-      ['LONGEST CHAIN', num(r.longestChain), ''], ['BEST ANGLE', Math.round(r.bestAngle || 0) + '°', ''], ['TOP SPEED', num(top), tu],
+      ...(r.practice ? [] : [['LONGEST CHAIN', num(r.longestChain), '']]), ['BEST ANGLE', Math.round(r.bestAngle || 0) + '°', ''], ['TOP SPEED', num(top), tu],
       ['DRIFTS', num(r.drifts), r.links ? num(r.links) + (r.links === 1 ? ' LINK' : ' LINKS') : ''], ['WALL TAPS', num(r.wallTaps), ''], ['CRASHES', num(r.hits), r.hits ? '' : 'CLEAN'], ['TIME', fmtTime(r.time), ''],
     ].map(([k, v, u]) => `<div><span>${k}</span><b>${v}${u ? `<u>${u}</u>` : ''}</b></div>`).join(''));
     if (Array.isArray(r.laps) && r.laps.length) {
@@ -1021,7 +1021,7 @@ export class Menus {
     this.focusAuto();
     resultsBoard(this, P, r, acts);   // [lb] top 5 + name entry, async (never blocks the results)
     // score count-up (the final value is already in the DOM; if frames are not running it simply stays)
-    const vEl = C.querySelector('.v'), total = Math.round(r.score || 0);
+    const vEl = C.querySelector('.v'), total = r.practice ? 0 : Math.round(r.score || 0);
     if (total > 0 && !document.documentElement.classList.contains('ui-static') && typeof requestAnimationFrame === 'function') {
       let t0 = 0;
       const dur = 1100;

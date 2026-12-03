@@ -122,7 +122,7 @@ export class Multiplayer {
     this.sendT -= dt;
     if (this.sendT <= 0) {
       this.sendT = inRun && g.state !== 'paused' ? 1 / SEND_HZ : 1;
-      const m = { t: 'st', nm: this.name, map: inRun ? g.mapId : '', car: g.save && g.save.car, pt: g.save && g.save.paint, st: inRun ? g.state : (g.state === 'loading' ? 'loading' : 'menu'), ho: this.host ? 1 : 0, md: this.mode, tm: Math.round(this.clock * 1000) / 1000, rd: g.run && g.run.hold && this.group ? this.group.id : '', sc: g.scoring ? Math.round(g.scoring.score || 0) : 0 };
+      const m = { t: 'st', nm: this.name, map: inRun ? g.mapId : '', car: g.save && g.save.car, pt: g.save && g.save.paint, st: inRun ? g.state : (g.state === 'loading' ? 'loading' : 'menu'), ho: this.host ? 1 : 0, md: this.mode, tm: Math.round(this.clock * 1000) / 1000, rd: g.run && g.run.hold && this.group ? this.group.id : '', sc: g.scoring && !(g.run && g.run.free) ? Math.round(g.scoring.score || 0) : 0 };   // [ui] practice maps send no score
       if (inRun && v) { m.p = [r2(v.x), r2(v.y ?? 0), r2(v.z), Math.round(v.h * 1000) / 1000, r2(Math.atan(v.slopeF || 0)), r2(Math.atan(v.slopeR || 0)), r2(v.vx || 0), r2(v.vz || 0)]; m.sp = r2(v.speed || 0); m.br = r2(v.brake || 0); }
       this.send(m);
     }

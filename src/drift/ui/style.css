@@ -1322,3 +1322,7 @@ body:has(.fm-pause) .dh { opacity: 0; }
 @keyframes ld-zoom { from { transform: scale(1.02); } to { transform: scale(1.14); } }
 @media (prefers-reduced-motion: reduce) { .fm-loading .ld-art { animation: none; } }
 .ui-static .fm-loading .ld-art { animation: none; }
+/* [ui] practice maps keep no score: results without the score column, the phone controller without score / multiplier */
+.rs-score.off { display: none; }
+.rs-main:has(> .rs-score.off) { grid-template-columns: minmax(0, 1fr); }
+.pd-read.practice .r-score, .pd-read.practice .r-mult { display: none; }

@@ -263,6 +263,7 @@ export function startPad(code, opts = {}) {
     if (d.cap !== undefined) { const ck = String(d.cap).includes('ck'); if (ck !== capCk) { capCk = ck; clutchBtn.classList.toggle('hidden', !ck); } }
     const rpm = Math.round(clamp(Number(d.rpm01) || 0, 0, 1) * 50);
     if (rpm !== shown.rpm) { shown.rpm = rpm; rd.rpm.style.transform = `scaleX(${rpm / 50})`; rd.rpmBox.classList.toggle('hot', rpm >= 46); }
+    if (d.pr !== undefined && !!d.pr !== read.classList.contains('practice')) read.classList.toggle('practice', !!d.pr);   // [ui] practice maps: no score on the phone
     const score = Math.round(Number(d.score) || 0);
     if (score !== shown.score) { shown.score = score; rd.score.textContent = num(score); }
     const mult = Math.round((Number(d.mult) || 1) * 10) / 10;

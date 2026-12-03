@@ -14,7 +14,7 @@ const refocus = (M) => { if (!M.focusEl || !M.focusEl.isConnected) M.focusAuto()
 
 /** results screen: fetch the map's top 5; if the run places, ask for a name, then show the board with the player's row lit */
 export function resultsBoard(M, panel, r, before) {
-  if (!r || !r.map || r.map === 'lot' || !(r.score > 0)) return;   // the practice lot keeps no scores
+  if (!r || !r.map || r.practice || r.map === 'lot' || (M.maps().find((m) => m.id === r.map) || {}).practice || !(r.score > 0)) return;   // practice maps keep no scores
   const box = h('div', 'rs-cars lb-res');
   panel.insertBefore(box, before || null);
   const head = (k) => `<span class="k">${k}${where()}</span>`;
@@ -120,7 +120,7 @@ export function boardsPage(M) {
   const { body } = M.pageShell('LEADERBOARDS', { sub: `TOP ${TOP_PAGE}${where()}` });
   const wrap = h('div', 'lb-page', body);
   const tabs = h('div', 'fm-seg wide', wrap), card = h('div', 'fm-card lb-card', wrap);
-  const maps = M.maps().filter((m) => m.id !== 'lot');
+  const maps = M.maps().filter((m) => m.id !== 'lot' && !m.practice);   // [ui] practice maps have no board
   if (!maps.length) { card.innerHTML = '<div class="lb-note">No maps</div>'; return; }
   const me = lb.lastName();
   let cur = (maps.find((m) => m.id === (M.g.save && M.g.save.map)) || maps[0]).id, token = 0;
