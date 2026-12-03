@@ -51,7 +51,7 @@ export function buildSpec(car) {
   // [lead] raised again to 1.5 (front a touch more than the rear, so a held corner turns in hard); the sliding share comes
   // down to match, so once the rear is loose a drift carries the same force as before: grip driving gets better,
   // drifting does not get harder, and breaking traction is a clearer step (easier to commit to a slide)
-  const gk = S.gripK ?? 1.5; S.muF *= gk; S.muR *= gk; S.tireSlide = (S.tireSlide ?? 0.87) * 0.9;
+  const gk = S.gripK ?? 1.5; S.muF *= gk; S.muR *= gk; S.tireSlide = S.tireSlide ?? 0.87;   // [lead] sliding keeps ~87% of peak grip, as real tires do: steerable slides, no runaway rotation after a handbrake pull
   S.steerLock = Math.min(1.02, S.steerLock * 1.14);                   // more lock at parking-lot speed (tighter turning circle)
   S.tyreSlide = S.tireSlide; if (S.tireFall) S.tyreFall = S.tireFall;   // the vehicle model's own names
   S.muR *= 1.04;                                                    // planted rear: it lets go when provoked, not on a normal corner exit                 // the rears give up a little more once they are sliding: easier to get sideways and to stay there

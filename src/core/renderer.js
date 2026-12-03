@@ -325,19 +325,29 @@ export class Renderer {
   // Dynamic resolution. Two signals over a ~0.75 s window: the frame interval (are we missing 60 Hz?) and the GPU time of
   // the whole frame from timer queries (how much headroom is there?). Steps down a ladder of render scales when frames run
   // long, and back up only when the GPU time predicts the larger size fits. The canvas keeps its size: the final pass upsamples.
+  // [lead] refresh-aware: aims for the display's rate (120 Hz on ProMotion / high-refresh screens, else 60). If 120 cannot be
+  // held even at the lowest 120 Hz scale, it settles for 60 at full scale; if 60 cannot be held at the lowest scale, it asks
+  // the game (onSlow) to drop a quality tier (shadows, reflections, effects) and starts again from full resolution.
   autoScale(dt) {
     const D = this.drs, pipe = this.pipe, L = D.ladder || (D.ladder = [1, 0.85, 0.7, 0.6, 0.5]);
     if ((typeof document !== 'undefined' && document.hidden) || !(dt > 0) || dt > 0.2) { D.n = 0; D.acc = 0; return; }
     D.n = (D.n || 0) + 1; D.acc = (D.acc || 0) + dt; D.cool = Math.max(0, (D.cool || 0) - dt);
     if (D.acc < 0.75 || D.n < 12) return;
     const avg = D.acc / D.n * 1000, gpu = pipe.gpuMs || 0; D.n = 0; D.acc = 0; D.avg = avg;
+    if (!D.hz) D.hz = 60;
+    if (avg < 10.4 && D.hz !== 120 && !D.no120) D.hz = 120;                          // frames this short: a high-refresh display
+    const fm = 1000 / D.hz, budget = fm * 0.82, min = D.hz === 120 ? Math.max(D.min, 0.7) : D.min;
     let i = L.indexOf(pipe.scale); if (i < 0) i = 0;
-    const budget = D.target;                                     // ms of GPU time we allow (leaves room for the compositor)
-    if ((avg > 19.2 || gpu > budget * 1.12) && i < L.length - 1 && L[i + 1] >= D.min) {
-      // very long frames skip a rung
-      i += (avg > 28 || gpu > budget * 1.7) && i < L.length - 2 && L[i + 2] >= D.min ? 2 : 1; D.cool = 4;
-    } else if (i > 0 && D.cool <= 0 && avg < 17.4 && (!gpu || gpu * (L[i - 1] / L[i]) ** 2 < budget * 0.85)) { i--; D.cool = gpu ? 2.5 : 8; }
-    else return;
+    const slow = avg > fm * 1.15 || gpu > budget * 1.12;
+    if (slow && i < L.length - 1 && L[i + 1] >= min) {
+      i += (avg > fm * 1.7 || gpu > budget * 1.7) && i < L.length - 2 && L[i + 2] >= min ? 2 : 1; D.cool = 4; D.stuck = 0;
+    } else if (slow) {                                                                  // already at the floor
+      D.stuck = (D.stuck || 0) + 1; if (D.stuck < 3) return; D.stuck = 0;
+      if (D.hz === 120) { D.hz = 60; D.no120 = true; i = 0; D.cool = 4; }              // settle for 60, full res
+      else if (this.onSlow && this.onSlow()) { i = 0; D.cool = 6; }                     // a cheaper tier, full res
+      else return;
+    } else if (i > 0 && D.cool <= 0 && avg < fm * 1.04 && (!gpu || gpu * (L[i - 1] / L[i]) ** 2 < budget * 0.85)) { i--; D.cool = gpu ? 2.5 : 8; D.stuck = 0; }
+    else { D.stuck = 0; return; }
     pipe.setScale(L[i]); pipe.gpuMs = 0;
   }
 }

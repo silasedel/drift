@@ -305,25 +305,34 @@ const POOLS = { crackle: seq('crackle_', 8), backfire: seq('backfire_', 4), blow
   glass: ['glass_shatter_02', 'glass_shatter_03'], body: seq('body_car_hit_', 4) };
 const SMP_CORE = [].concat(...Object.values(POOLS), ['turbo_spool_01', 'squeal_asphalt_01', 'squeal_asphalt_02', 'squeal_asphalt_03', 'skid_concrete_01', 'skid_concrete_02', 'skid_gravel_01', 'scrape_metal_01', 'scrape_metal_02']);
 // engine sets: [loop, rpm at which it plays at its recorded pitch] low → high; eq = dB [below 150 Hz, at 1.2 kHz, above 4 kHz]
+// Firing frequency (Hz) of each engine loop as recorded: combustion events per second, measured from the loop
+// (library rpm tag × its cylinder count, or the harmonic series of the cut). A band's reference rpm is derived from
+// this for the car it is used on — Hz × 60 / pulses per rev (i4 and twin-rotor 2, sixes 3, V8 4, V10 5, V12 6) — so a
+// loop borrowed from another layout still lands on the right pitch.
+const LOOP_HZ = { n_2750: 36.7, i4turbo_idle: 24, i4_low: 73, i4_mid: 130, i4_high: 143, v6_idle: 48.5, v6_low: 113, v8_idle: 50, v8_low: 112.7, v8_mid: 192, v8_high: 368,
+  v10_mid: 267, v10_high: 612, v12_idle: 109, v12_mid: 280, v12_high: 400, rs_2200: 37.5, rs_4750: 240, rs_6250: 311, rs_7200: 370, rs_8750: 433,
+  f40_2800: 184, f40_5900: 420, gt350_850: 56.6, gt350_1900: 126, gt_1950: 130 };
+const pulses = (car) => (car.engine === 'rotary' ? (car.cylinders || 2) : (car.cylinders || 4) / 2);
+// engine sets: [loop, level] low → high; eq = dB [below 150 Hz, at 1.2 kHz, above 4 kHz]; pop = [overrun crackle, upshift bang, downshift crackle, big-bang share, pitch]
 const CAR_SMP = {
-  kite: { bands: [['n_2750', 1050], ['i4_low', 2300], ['i4_mid', 4300], ['i4_high', 5900]], eq: [0, 2, 3], gain: 1.0, pop: [1, 0.6, 0.6, 0.3, 1.1] },
-  roan: { bands: [['gt350_850', 850], ['gt350_1900', 1900], ['v8_mid', 3300], ['v8_high', 5400]], eq: [2, 0, -2], gain: 1.17, pop: [0.45, 0, 0.25, 0, 0.7] },
-  sledge: { bands: [['v8_idle', 880], ['v8_low', 2100], ['v8_mid', 3500], ['v8_high', 5900]], eq: [5, -1, -4], gain: 0.98, pop: [0.55, 0, 0.25, 0, 0.62] },
-  brawler: { bands: [['v8_idle', 750], ['gt_1950', 1950], ['v8_mid', 3400], ['v8_high', 6000]], eq: [1, 2, 2], gain: 1.16, pop: [0.7, 0.2, 0.5, 0.1, 0.85] },
-  veloce: { bands: [['v8_idle', 950], ['f40_2800', 2800], ['f40_5900', 5900]], eq: [-2, 3, 4], gain: 0.9, pop: [0.9, 0.5, 0.5, 0.5, 0.95] },
-  skoll: { bands: [['v8_idle', 850], ['v8_low', 1700], ['v8_mid', 2800], ['v8_high', 5000], ['v10_high', 7600]], eq: [0, 3, 5], gain: 0.95, pop: [1, 0.8, 0.7, 0.8, 1] },
-  sturm: { bands: [['rs_2200', 800], ['v6_low', 2300], ['rs_4750', 4800, 0.75], ['rs_6250', 6250], ['rs_7200', 7400], ['rs_8750', 8750]], eq: [0, 2, 2], gain: 1.05, pop: [0.4, 0.1, 0.4, 0, 1.15] },
-  lama: { bands: [['v12_idle', 900], ['v12_mid', 2600], ['v12_high', 4300], ['v10_high', 6700]], eq: [1, 1, -2], gain: 1.26, pop: [0.2, 0, 0.15, 0, 0.9] },
-  tempesta: { bands: [['v12_idle', 950], ['v12_mid', 2800], ['v12_high', 4700], ['v10_high', 7700]], eq: [0, 2, 3], gain: 1.08, pop: [0.6, 0.35, 0.6, 0.3, 1] },
-  // [lead] the five drift cars: built from the same recordings, set apart by band choice, tone and pops
-  missile: { bands: [['n_2750', 1000], ['i4_low', 2400], ['i4_mid', 4500], ['i4_high', 6300]], eq: [2, 1, 2], gain: 1.02, pop: [1, 0.75, 0.7, 0.45, 1.05] },          // turbo four: chatty overrun, sharp upshift bangs
-  spindle: { bands: [['v6_idle', 900], ['i4_low', 2700], ['i4_mid', 5000], ['v10_high', 8200]], eq: [-1, 3, 4], gain: 0.96, pop: [1, 0.85, 0.8, 0.6, 1.15] },        // rotary: buzzy, high revving, pops on everything
-  ronin: { bands: [['v6_idle', 800], ['v6_low', 2300], ['rs_4750', 4900, 0.75], ['rs_6250', 6400], ['rs_7200', 7600]], eq: [2, 1, 0], gain: 1.05, pop: [0.8, 0.55, 0.6, 0.35, 0.95] },   // straight six, twin turbo
-  kaiju: { bands: [['v6_idle', 750], ['v6_low', 2200], ['rs_4750', 4700, 0.72], ['rs_6250', 6100]], eq: [3, 1, -1], gain: 1.08, pop: [0.75, 0.5, 0.55, 0.45, 0.9] },     // big single-turbo six: deeper
-  rival: { bands: [['v8_idle', 850], ['v8_low', 1900], ['v8_mid', 3300], ['v8_high', 5600], ['v10_high', 7700]], eq: [1, 2, 3], gain: 1.0, pop: [0.8, 0.45, 0.6, 0.4, 1] },        // race V8, revs high
+  // SR20DET: turbo four, chatty overrun, sharp upshift bangs. The top band is the cleanest 240 Hz loop in the set.
+  missile: { bands: [['n_2750'], ['i4_low'], ['i4_mid'], ['i4_high'], ['rs_4750', 0.8]], eq: [2, 1, 2], gain: 1.02, pop: [1, 0.75, 0.7, 0.45, 1.05] },
+  // 13B twin rotor: two pulses per rev like a four, but even and seamless — no V8 lumps, bright and buzzy to 9000
+  spindle: { bands: [['n_2750'], ['i4_low', 0.9], ['i4_mid'], ['rs_4750', 0.85], ['rs_6250']], eq: [-3, 3, 5], gain: 1.0, pop: [1, 0.85, 0.8, 0.6, 1.15] },
+  // RB26: straight six, twin turbo — the smooth six loops, a little brighter and revvier than the 2JZ
+  ronin: { bands: [['v6_idle'], ['v6_low'], ['rs_4750', 0.75], ['rs_6250'], ['rs_7200'], ['rs_8750']], eq: [1, 1, 1], gain: 1.05, pop: [0.8, 0.55, 0.6, 0.35, 0.95] },
+  // 2JZ: big single-turbo six, deeper and rounder, done by 7400
+  kaiju: { bands: [['v6_idle'], ['v6_low'], ['rs_4750', 0.72], ['rs_6250'], ['rs_7200']], eq: [3, 1, -1], gain: 1.08, pop: [0.75, 0.5, 0.55, 0.45, 0.9] },
+  // race V8 to 8200: road V8 at the bottom, the flat-plane F40 loop through the middle, the hard top loop above
+  rival: { bands: [['v8_idle'], ['v8_low'], ['v8_mid'], ['f40_5900'], ['v10_high']], eq: [0, 2, 4], gain: 1.0, pop: [0.8, 0.45, 0.6, 0.4, 1] },
+  brawler: { bands: [['v8_idle'], ['gt_1950'], ['v8_mid'], ['v8_high']], eq: [1, 2, 2], gain: 1.16, pop: [0.7, 0.2, 0.5, 0.1, 0.85] },
+  veloce: { bands: [['v8_idle'], ['f40_2800'], ['f40_5900']], eq: [-2, 3, 4], gain: 0.9, pop: [0.9, 0.5, 0.5, 0.5, 0.95] },
+  skoll: { bands: [['v8_idle'], ['v8_low'], ['v8_mid'], ['v8_high'], ['v10_high']], eq: [0, 3, 5], gain: 0.95, pop: [1, 0.8, 0.7, 0.8, 1] },
+  sturm: { bands: [['rs_2200'], ['v6_low'], ['rs_4750', 0.75], ['rs_6250'], ['rs_7200'], ['rs_8750']], eq: [0, 2, 2], gain: 1.05, pop: [0.4, 0.1, 0.4, 0, 1.15] },
+  tempesta: { bands: [['v12_idle'], ['v12_mid'], ['v12_high'], ['v10_high']], eq: [0, 2, 3], gain: 1.08, pop: [0.6, 0.35, 0.6, 0.3, 1] },
 };
 const POP0 = [0.6, 0.2, 0.4, 0.1, 1];
-const smpDef = (car) => CAR_SMP[car.id] || (car.engine === 'i4' || car.engine === 'i3' ? CAR_SMP.kite : car.engine === 'v8' ? CAR_SMP.brawler
+const smpDef = (car) => CAR_SMP[car.id] || (car.engine === 'i4' || car.engine === 'i3' ? CAR_SMP.missile : car.engine === 'v8' ? CAR_SMP.brawler
   : car.engine === 'v12' || car.engine === 'v10' ? CAR_SMP.tempesta : car.engine === 'flat6' || car.engine === 'v6' ? CAR_SMP.sturm : car.engine === 'i6' ? CAR_SMP.ronin : car.engine === 'rotary' ? CAR_SMP.spindle : null);
 // ambience beds: [file, gain, playback rate, low-pass Hz (0 = none)]
 const BED_REC = { rain: ['bed_rain_01', 0.080, 1, 0], port: ['bed_port_02', 0.072, 1, 0], city: ['bed_downtown_01', 0.048, 1, 1400], wind: ['bed_wind_coast_01', 0.056, 1, 0],
@@ -416,7 +425,9 @@ export class DriftAudio {
     const hi = this._biquad('highshelf', 4000, 0.7, S.lp); hi.gain.value = sd.eq[2];
     const mid = this._biquad('peaking', 1200, 0.9, hi); mid.gain.value = sd.eq[1];
     const lo = this._biquad('lowshelf', 150, 0.7, mid); lo.gain.value = sd.eq[0];
-    for (const [name, rpm, lvl] of sd.bands) { const g = this._gain(0, lo), b = this.buf[name]; S.bands.push({ g, rpm, lvl: lvl || 1, src: this._loop(b, 1, g, this._rand() * b.duration * 0.8) }); }
+    const P = pulses(this.car);
+    for (const [name, lvl] of sd.bands) { const g = this._gain(0, lo), b = this.buf[name]; S.bands.push({ g, rpm: LOOP_HZ[name] * 60 / P, lvl: lvl || 1, src: this._loop(b, 1, g, this._rand() * b.duration * 0.8) }); }
+    S.bands.sort((x, y) => x.rpm - y.rpm);
     E.smp = S; this._pv.fill(UNSET);
   }
   // recorded tire loops replace the synthetic squeal; the gravel recording replaces the synthetic grains

@@ -98,6 +98,8 @@ export class Game {
     this.boot_.set(0.9, 'Rolling the car out');
     await this.loadCarModel(this.save.car);
     // [rp] 'auto' quality: a ~0.2 s GPU benchmark of the loaded scene picks the tier (null when it cannot measure, e.g. a hidden tab); dynamic resolution covers the rest
+    // [lead] auto quality keeps 60 FPS: when the lowest render scale still misses it, drop one tier (never below low)
+    this.renderer.onSlow = () => { if (this.settings.quality !== 'auto') return false; const n = ['ultra', 'high', 'medium', 'low'], k = n.indexOf(this.renderer.qualityName); if (k < 0 || k >= n.length - 1) return false; this.renderer.applyQuality(n[k + 1]); this.level && this.level.setupShadows(this.renderer.q); return true; };
     if (this.settings.quality === 'auto' && !P.has('dev')) { try { const b = this.autoTier = await this.renderer.benchmarkTier(); if (b && b.tier !== this.renderer.qualityName) { this.renderer.applyQuality(b.tier); this.level.setupShadows(this.renderer.q); } } catch (e) { /* keep the default tier */ } }
     this.booting = false; this.menus.loading(false);
     if (devMap) { this.boot_.el && this.boot_.el.remove(); this.boot_.el = null; } else await this.boot_.finish();
@@ -462,11 +464,11 @@ export class Game {
     const sk = (this.shake * 0.11 + (offRoad ? 0.018 : 0) * clamp(sp / 15, 0, 1) + clamp((sp - 55) / 60, 0, 1) * 0.006) * (this.settings.shake ?? 1);
     const sx = Math.sin(t * 61.3) * Math.cos(t * 37.1) * sk, sy = Math.sin(t * 53.7 + 1.3) * Math.cos(t * 29.9) * sk, sr = Math.sin(t * 47.9 + 2.1) * sk * 0.12;
     if (C.mode === 'hood' && this.model) {
-      _v.set(0, hh * 0.8, -(v.lf || 1.2) * 0.84).applyQuaternion(this.model.root.quaternion); cam.position.set(v.x + _v.x + sx, v.y + _v.y + sy * 1.4, v.z + _v.z);
+      _v.set(0, hh * 0.94, -(v.lf || 1.2) * 0.52).applyQuaternion(this.model.root.quaternion); cam.position.set(v.x + _v.x + sx, v.y + _v.y + sy * 1.4, v.z + _v.z);
       _e.set(Math.atan(v.slopeF || 0) - 0.035 - v.pitch * 0.5, v.h + slip * 0.3 + Math.PI, Math.atan(v.slopeR || 0) + v.roll * 0.6 + sr, 'YXZ'); cam.quaternion.setFromEuler(_e);
-      cam.fov = damp(cam.fov, 70 + clamp(sp * 0.16, 0, 10), 5, dt);
+      cam.fov = damp(cam.fov, 80 + clamp(sp * 0.14, 0, 9), 5, dt);   // [lead] windshield view, wider
     } else {
-      const far = C.mode === 'far', dist = (far ? 9.5 : 5.7) + sp * 0.022 + C.pull, hgt = (far ? 3.4 : 1.58) + Math.abs(slip) * (far ? 0.3 : 0.22);
+      const far = C.mode === 'far', dist = (far ? 9.5 : 5.7) + sp * 0.022 + C.pull, hgt = (far ? 4.1 : 2.05) + Math.abs(slip) * (far ? 0.3 : 0.22);   // [lead] a little higher on both chase views
       _v.set(v.x - Math.sin(C.yaw) * dist, 0, v.z - Math.cos(C.yaw) * dist);
       const ex = fence(_v, 0.6); C.lift = damp(C.lift || 0, Math.min(1.1, ex * 0.45), 6, dt);       // squeezed against a barrier: rise a little instead
       _v.y = ground(_v.x, _v.z, C.hy + hgt + C.lift, 0.5);
@@ -474,7 +476,7 @@ export class Game {
       const cr = Math.cos(C.yaw), sn = Math.sin(C.yaw); cam.up.set(-cr * Math.sin(C.roll + sr), Math.cos(C.roll + sr), sn * Math.sin(C.roll + sr));
       // look just ahead of the car along the camera line, leaning toward where the nose points as the angle grows
       const ns = Math.abs(slip) * 1.3;
-      cam.lookAt(_v2.set(v.x + sn * 2.3 + Math.sin(v.h) * ns, C.hy + 0.95, v.z + cr * 2.3 + Math.cos(v.h) * ns));
+      cam.lookAt(_v2.set(v.x + sn * 2.3 + Math.sin(v.h) * ns, C.hy + 1.05, v.z + cr * 2.3 + Math.cos(v.h) * ns));
       cam.fov = damp(cam.fov, (far ? 52 : 56) + clamp(sp * 0.24, 0, 17) + Math.abs(slip) * 3, 4, dt);
     }
     cam.updateProjectionMatrix();

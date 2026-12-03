@@ -118,7 +118,7 @@ export class Vehicle {
     const sAbs = Math.abs(clamp(inp.steer || 0, -1, 1)), sSg = Math.sign(inp.steer || 0);
     // the peak sits at 60% of an analog input's travel; a key reaches the peak at once and winds on the rest while it stays down
     if (inp.digital) { this.holdT = sAbs > 0.9 && sSg === this.holdSg ? (this.holdT || 0) + dt : sAbs > 0.9 ? 0 : Math.max(0, (this.holdT || 0) - dt * 4); if (sAbs > 0.9) this.holdSg = sSg; }
-    const lockGeo = inp.digital ? lockPk * lerp(0.95, 1.05, clamp((this.holdT - 0.1) / 0.5, 0, 1)) : lockPk * 1.15;   // [lead] the fronts' best-grip angle: a held key settles just past it, full tilt a little beyond (straight proportional)
+    const lockGeo = inp.digital ? lockPk * lerp(0.95, S.keyOver ?? 1.05, clamp((this.holdT - 0.1) / 0.7, 0, 1)) : lockPk * (S.padOver ?? 1.15);   // [lead] the fronts' best-grip angle: a held key settles just past it, full tilt a little beyond (straight proportional)
     const counter = sSg * this.beta > 0.05 ? clamp((Math.abs(this.beta) - 0.05) / 0.12, 0, 1) : 0;
     const lockRaw = lerp(Math.min(S.steerLock, lockGeo), S.steerLock, counter);
     const vFrontR = vl - this.r * this.lf;
@@ -149,7 +149,7 @@ export class Vehicle {
     target = clamp(target, -S.steerLock, S.steerLock);
     // [lead] a key winds lock on like hands on a wheel at speed (~0.25 s) instead of snapping it: no yaw overshoot, no twitch;
     // unwinding and opposite lock stay quick
-    const keyEase = inp.digital && Math.abs(target) > Math.abs(this.steer) && Math.sign(target || 1) === Math.sign(this.steer || target) ? clamp(4 / Math.max(speed, 1), 0.1, 1) : 1;
+    const keyEase = inp.digital && Math.abs(target) > Math.abs(this.steer) && Math.sign(target || 1) === Math.sign(this.steer || target) ? clamp(9 / Math.max(speed, 1), 0.3, 1) : 1;
     const rate = (opt.steerRate || S.steerRate || 5.5) * 1.6 * (1 + a * 0.8) * keyEase;
     this.steer += clamp(target - this.steer, -rate * dt, rate * dt);
     const cd = Math.cos(this.steer), sd = Math.sin(this.steer);
@@ -286,7 +286,8 @@ export class Vehicle {
       const uw = u + this.r * pr, vw = vl - this.r * pf;           // contact velocity (forward, right) in car frame
       const c = front ? cd : 1, s = front ? sd : 0;
       const vxw = uw * c - vw * s, vyw = uw * s + vw * c;          // in the wheel's own frame
-      const mu = (front ? S.muF : S.muR) * this.wheelGrip[i] * (1 - S.loadSens * (Fz[i] / (m * G * 0.25) - 1));
+      // [lead] grip rises a little with speed (≈ downforce on a performance car): +12% from 60 to 150 km/h, so fast corners are not a hard wall
+      const mu = (front ? S.muF : S.muR) * this.wheelGrip[i] * (1 - S.loadSens * (Fz[i] / (m * G * 0.25) - 1)) * (1 + 0.12 * clamp((speed - 16.7) / 25, 0, 1));
       const cap = Math.max(0, mu * Fz[i]);
       const den = Math.max(Math.abs(vxw), 2.2);
       rollF += (SURF_DRAG[this.surf[i]] ?? 0.014) * Fz[i];
