@@ -73,7 +73,7 @@ export class Vehicle {
     this.wRear = speed / this.S.wheelR; this.wFront[0] = this.wFront[1] = this.wRear;
     this.steer = 0; this.axF = this.ayF = 0; this.pitch = this.roll = this.pitchV = this.rollV = 0;
     this.rpm = this.S.idle; this.clutch = 1; this.limiter = false; this.boost = 0; this.kick = 0; this.shiftT = 0; this.revT = 0; this.limHold = 0;
-    this.beta = 0; this.betaDot = 0; this.powerCut = 1; this.tcW = 0; this.tcCut = 1; this.tcOff = 0; this.holdT = 0; this.holdSg = 0; this.sinceShift = 9; this.u = speed; this.vlat = 0; this.speed = speed;
+    this.beta = 0; this.betaDot = 0; this.powerCut = 1; this.tcW = 0; this.tcCut = 1; this.tcOff = 0; this.cSlip = false; this.lastShift = 0; this.holdT = 0; this.holdSg = 0; this.sinceShift = 9; this.u = speed; this.vlat = 0; this.speed = speed;
     this.throttle = 0; this.brake = 0; this.handbrake = 0;
     // pick the gear a driver would be in at this speed
     const S = this.S; this.gear = 1;
@@ -287,7 +287,22 @@ export class Vehicle {
       // clutch open: the engine revs freely
       const tgt = S.idle + (S.redline * 1.02 - S.idle) * this.throttle;
       this.engineFree += (tgt - this.engineFree) * Math.min(1, dt * (tgt > this.engineFree ? (S.revUp ?? 7) : 3));
-      engRpm = this.engineFree; this.clutch = 0; this.kick = 0;
+      engRpm = this.engineFree; this.clutch = 0; this.kick = 0; this.cSlip = false;
+    } else if (S.clutchSlip && (this.clutch < 1 || this.cSlip)) {
+      // [clutch] re-engaging (handbrake let go, a clutch kick, a gear change): the clutch SLIPS until the engine and the
+      // gearbox shaft turn together. The engine keeps its own speed (engineFree) and inertia; the plate passes at most its
+      // friction torque (clutchCap x the engine's peak, rising with the pedal over ~0.14 s) from the faster side to the
+      // slower. A handbrake released with the revs up therefore spins the rears up from the engine's flywheel, the way a
+      // clutch dump does, instead of the road having to spin the locked axle (and the whole engine) back up: that braked the
+      // car ~8 km/h after every handbrake tap and dropped the revs to ~1300 rpm, out of the power.
+      if (this.clutch < 1 && !this.cSlip) {
+        this.cSlip = true;
+        // an automatic box blips the throttle on a down-shift (rev-matched, no lurch); a manual driver may dump it
+        if (opt.auto && this.lastShift < 0 && this.shiftT > -0.05) this.engineFree = Math.max(this.engineFree, wheelRpm);
+      }
+      this.clutch = Math.min(1, this.clutch + dt * 7);
+      engRpm = Math.max(this.engineFree, S.idle * 0.7);
+      this.kick = Math.max(0, this.engineFree - wheelRpm) / S.redline;
     } else {
       if (this.clutch < 1) {
         // re-engaging: dumped revs hit the driveline as a torque kick
@@ -320,7 +335,17 @@ export class Vehicle {
     // [drift] a deliberate clutch kick (the clutch key, not a gear change) dumps harder: kickGain, and kickGripK below
     if (inp.clutch) this.userKick = 1; else if (this.clutch >= 1 && this.kick < 0.01) this.userKick = 0;
     const kickK = this.userKick ? (S.kickGain ?? 4) : (S.shiftKickGain ?? 7);
-    if (!kicking) driveT = (engT - engBrake + this.kick * S.torqueNm * kickK * this.clutch) * ratio * 0.9;
+    if (this.cSlip && !kicking) {
+      // [clutch] slipping plate (see the driveline above): the torque that would bring engine and shaft together this step,
+      // held to the plate's capacity; the engine side keeps the rest of its own torque. A clutch-key kick is a hard dump
+      // (kickCapK x the capacity: a drift clutch, sidestepped).
+      const wE = this.engineFree * TAU / 60, wS = this.wRear * ratio, Iws = 2 * this.Iw / (ratio * ratio), engNet = engT - engBrake;
+      const cap = (S.clutchCap ?? 1.6) * S.torqueNm * (S.driveK ?? 1) * this.clutch * (this.userKick ? (S.kickCapK ?? 1) : 1);
+      const Tsync = (wE - wS + engNet * dt / this.Ieng) / (dt * (1 / this.Ieng + 1 / Iws)), Tc = clamp(Tsync, -cap, cap);
+      driveT = Tc * ratio * 0.9;
+      this.engineFree = Math.max(S.idle * 0.5, this.engineFree + (engNet - Tc) / this.Ieng * dt * 60 / TAU);
+      if (this.clutch >= 1 && Math.abs(Tsync) <= cap) { this.cSlip = false; this.engineFree = Math.max(wheelRpm, S.idle); }
+    } else if (!kicking) driveT = (engT - engBrake + this.kick * S.torqueNm * kickK * this.clutch) * ratio * 0.9;
     if (elec && (this.handbrake > 0.45 || reverse)) driveT *= this.handbrake > 0.45 ? 0 : 0.25;   // [ev] handbrake cuts the motors; reverse is torque-limited
     this.rpm += (clamp(engRpm, S.idle * 0.9, S.redline * 1.02) - this.rpm) * Math.min(1, dt * 30);
     // ---- gearbox. Decisions use the shaft speed a real box sees: the faster of the wheels and the road (so wheelspin
@@ -389,7 +414,7 @@ export class Vehicle {
       const cap = Math.max(0, mu * Fz[i]);
       const den = Math.max(Math.abs(vxw), 2.2);
       rollF += (SURF_DRAG[this.surf[i]] ?? 0.014) * Fz[i];
-      if (!front) { const k = rk[i - 2]; k[0] = vxw; k[1] = vyw; k[2] = cap * (1 - (1 - (S.hbGripK ?? 1)) * clamp(this.handbrake, 0, 1)); k[3] = den; continue; }   // [hb] a locked rear slides on less (hbGripK): a tap starts the slide without bleeding the speed away
+      if (!front) { const k = rk[i - 2]; k[0] = vxw; k[1] = vyw; k[2] = cap * (1 - (1 - (S.hbGripK ?? 1)) * clamp(this.handbrake, 0, 1)) * (1 - (1 - (S.lockMu ?? 1)) * clamp(1 - Math.abs(this.wRear * wR) / Math.max(Math.abs(vxw) * 0.3, 0.5), 0, 1)); k[3] = den; continue; }   // [hb] a locked rear slides on less (hbGripK): a tap starts the slide without bleeding the speed away
       const syn = (vyw / den) / S.slipPeakA;
       // non-driven (or part-driven) front: longitudinal force is commanded, lateral takes what is left of the ellipse
       let cmd = -Math.sign(vxw) * brakeF * S.brakeBias * 0.5 * (Math.abs(vxw) < 0.4 ? Math.abs(vxw) / 0.4 : 1);
@@ -409,7 +434,7 @@ export class Vehicle {
     // rear axle (locked diff: one shaft). The wheel speed is integrated in sub-steps against the tire force it produces,
     // with the force's own stiffness in the denominator, so it stays stable at walking pace with the clutch open.
     {
-      const I = 2 * this.Iw + (kicking ? 0 : this.Ieng * ratio * ratio);
+      const I = 2 * this.Iw + (kicking || this.cSlip ? 0 : this.Ieng * ratio * ratio);   // ([clutch] a slipping plate decouples the engine's inertia)
       // ABS / brake distribution on the rear axle: the pedal's rear share is held to what the rear tires can take after
       // cornering (and after the load the braking moved forward), so a stamp on the brake mid-corner never locks the
       // rears and swaps the car's ends. The handbrake is not limited: locking the rears is what it is for.
@@ -483,7 +508,7 @@ export class Vehicle {
   shift(d) {
     const g = clamp(this.gear + d, this.S.manualNeutral ? 0 : 1, this.S.gears.length);
     if (g === this.gear) return;
-    this.gear = g; this.shiftT = this.S.shiftTime; this.engineFree = this.rpm; this.sinceShift = 0;
+    this.gear = g; this.shiftT = this.S.shiftTime; this.engineFree = this.rpm; this.sinceShift = 0; this.lastShift = d;
     this.events.shift && this.events.shift(d);
   }
 
