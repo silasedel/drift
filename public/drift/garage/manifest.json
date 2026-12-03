@@ -1,14 +1,25 @@
 [
  {
-  "name": "compressor",
+  "name": "air_compressor",
   "size": [
-   1.062,
-   0.824,
-   0.725
+   0.482,
+   0.791,
+   0.984
   ],
-  "tris": 2400,
-  "bytes": 229260,
-  "credit": "Industrial Props Pack 1 (factory-props.zip, Sketchfab) - Southline Models library (user-verified free for any use, Sketchfab download)"
+  "tris": 9998,
+  "bytes": 1173824,
+  "credit": "User download (licensed by the user) (air-compressor; maker name and label painted out)"
+ },
+ {
+  "name": "battery_charger",
+  "size": [
+   0.928,
+   0.36,
+   0.659
+  ],
+  "tris": 7000,
+  "bytes": 1408472,
+  "credit": "User download (licensed by the user) (battery-charger; maker label painted out)"
  },
  {
   "name": "covered_car",
@@ -106,7 +117,7 @@
    5.82
   ],
   "tris": 13999,
-  "bytes": 1650872,
+  "bytes": 1690204,
   "credit": "User download (licensed by the user) (car-lift)"
  },
  {
@@ -119,6 +130,17 @@
   "tris": 698,
   "bytes": 279024,
   "credit": "Industrial Props Pack 1 (factory-props.zip, Sketchfab) - Southline Models library (user-verified free for any use, Sketchfab download)"
+ },
+ {
+  "name": "parts_shelf",
+  "size": [
+   1.895,
+   2.0,
+   0.685
+  ],
+  "tris": 488,
+  "bytes": 583788,
+  "credit": "User download (licensed by the user) (1950s garage car parts shelf; grime toned down)"
  },
  {
   "name": "shelf_low",
@@ -141,6 +163,17 @@
   "tris": 5000,
   "bytes": 749560,
   "credit": "Industrial Props Pack 1 (factory-props.zip, Sketchfab) - Southline Models library (user-verified free for any use, Sketchfab download)"
+ },
+ {
+  "name": "shop_door",
+  "size": [
+   2.7,
+   4.32,
+   0.654
+  ],
+  "tris": 1400,
+  "bytes": 1267008,
+  "credit": "User download (licensed by the user) (shop door; shop name and all lettering painted out)"
  },
  {
   "name": "step_ladder",
@@ -218,6 +251,17 @@
   "tris": 1799,
   "bytes": 192012,
   "credit": "Interior 4 - Open-Top Garage Workshop - Southline Models library (user download)"
+ },
+ {
+  "name": "turbo",
+  "size": [
+   0.2,
+   0.2,
+   0.171
+  ],
+  "tris": 7999,
+  "bytes": 534580,
+  "credit": "User download (licensed by the user) (basic-turbo-charger)"
  },
  {
   "name": "wall_vent",

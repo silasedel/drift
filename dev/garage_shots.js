@@ -65,3 +65,14 @@ export async function tiers(names = ['low', 'medium', 'high', 'ultra']) {
   R.applyQuality(t0); g.level.setupShadows(R.q);
   return out;
 }
+// a fixed camera (close-ups): pos / look [x, y, z] in garage metres, fov in degrees
+export async function look(name, pos, tgt, fov = 35, w = 1280) {
+  const g = window.__game; await open(); g.fade = 0;
+  const cam = g.camera, R = g.renderer;
+  for (let i = 0; i < 24; i++) {
+    g.step(1 / 600); g.fade = 0;
+    cam.position.set(...pos); cam.up.set(0, 1, 0); cam.lookAt(...tgt); cam.fov = fov; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    g.garage.update(1 / 60, g.time, cam, R.q); g.reflect.update(1 / 60, cam, { menu: true, showroom: true }); R.render(1 / 60, g.time);
+  }
+  return shot(name, w);
+}

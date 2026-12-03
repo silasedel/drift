@@ -28,17 +28,18 @@ const SPOT = { x: 0, y: 0.055, z: 0, h: 2.45 };                    // turntable 
 const ROOT = (import.meta.env && import.meta.env.DEV) ? '/' : ((import.meta.env && import.meta.env.BASE_URL) || './');
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _s = new THREE.Vector3(1, 1, 1), _p = new THREE.Vector3();
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _look = new THREE.Vector3(), _rot = new THREE.Matrix4(), _plane = new THREE.Plane(), _clip = new THREE.Vector4(), _q4 = new THREE.Vector4();
+const HEX_Y = 3.6, FIX_Y = 3.3;                                       // light heights (tube / diffuser level, m)
 const SMALL = 6;                                                     // layer of small props: in the main view, left out of the floor mirror
-const SMALL_KEYS = new Set(['chrome', 'jug', 'jug2', 'wood', 'signal', 'cable', 'galv', 'cardboard', 'extRed', 'hoseYellow', 'rubber', 'kick']);
-const SMALL_PROPS = new Set(['gas_can', 'gas_bottle', 'jack_stand', 'trash_can', 'top_chest', 'wall_vent', 'hand_truck', 'step_ladder', 'compressor', 'drum']);
+const SMALL_KEYS = new Set(['wire', 'cord', 'chrome', 'jug', 'jug2', 'wood', 'signal', 'cable', 'galv', 'cardboard', 'extRed', 'hoseYellow', 'rubber', 'kick']);
+const SMALL_PROPS = new Set(['turbo', 'battery_charger', 'air_compressor', 'gas_can', 'gas_bottle', 'jack_stand', 'trash_can', 'top_chest', 'wall_vent', 'hand_truck', 'step_ladder', 'drum']);
 const BIAS = new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
 const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 
 // the garage's own grade: neutral white light, a little contrast, no haze, no sun
-export const GARAGE_LOOK = { exposure: 0.9, tone: 'agx', ao: 1.0, aoPower: 1.5, aoRadius: 0.7, aoDist: 30, haze: 0, halo: 0, sunRays: 0, flare: 0, flareLamps: 0,
-  ae: 0.12, aeRef: 0.16, aeMin: 0.8, aeMax: 1.3, grain: 0.004, vignette: 0.82, sharpen: 0.12, shutter: 0, toe: 0.02, vibrance: 0.05 };
+export const GARAGE_LOOK = { exposure: 0.92, tone: 'agx', ao: 1.0, aoPower: 1.5, aoRadius: 0.7, aoDist: 30, haze: 0, halo: 0, sunRays: 0, flare: 0, flareLamps: 0,
+  ae: 0.0, aeRef: 0.16, aeMin: 1, aeMax: 1, grain: 0.004, vignette: 0.82, sharpen: 0.12, shutter: 0, toe: 0.02, vibrance: 0.05 };
 
 // ------------------------------------------------------------------------------------------------ geometry batching
 // static parts are collected per material and merged into one mesh each
@@ -189,16 +190,24 @@ export class Garage {
       B.box('steel', 0.14, 0.24, 0.14, RX - 0.1, 1.3, z + doorW / 2 + 0.45); B.box('signal', 0.03, 0.05, 0.05, RX - 0.18, 1.34, z + doorW / 2 + 0.45);   // push-button box
     }
 
-    // ---- turntable: satin black deck, brushed alloy rim, faint light ring at the floor
-    { const deckG = new THREE.CylinderGeometry(2.85, 2.9, 0.05, 96); const t = new THREE.Mesh(deckG, M.turntable); t.position.set(SPOT.x, 0.025, SPOT.z); t.receiveShadow = true; t.castShadow = false; S.add(t);
-      B.add('alloy', new THREE.TorusGeometry(2.9, 0.028, 8, 128), SPOT.x, 0.03, SPOT.z, 0, Math.PI / 2);
-      B.add('glowring', new THREE.TorusGeometry(2.97, 0.012, 6, 128), SPOT.x, 0.006, SPOT.z, 0, Math.PI / 2); }
+    // ---- turntable: fine dark tread-plate deck (tire scuffs where the cars stand), brushed anodised alloy edge band, a
+    // faint light line at the floor
+    { const top = new THREE.CircleGeometry(2.86, 96); top.rotateX(-Math.PI / 2); const t = new THREE.Mesh(top, M.turntable); t.position.set(SPOT.x, 0.05, SPOT.z); t.receiveShadow = true; S.add(t);
+      const band = new THREE.CylinderGeometry(2.9, 2.92, 0.05, 128, 1, true); const uv = band.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 18, uv.getY(i) * 0.05);
+      const b = new THREE.Mesh(band, M.ringAlloy); b.position.set(SPOT.x, 0.025, SPOT.z); b.receiveShadow = true; S.add(b);
+      B.add('alloy', new THREE.TorusGeometry(2.88, 0.022, 8, 128), SPOT.x, 0.05, SPOT.z, 0, Math.PI / 2);   // rounded lip between deck and band
+      B.add('glowring', new THREE.TorusGeometry(2.95, 0.008, 6, 128), SPOT.x, 0.004, SPOT.z, 0, Math.PI / 2); }
 
-    // ---- ceiling LED: hexagon grid over the turntable, linear high-bays elsewhere
-    this.hexGrid(B, 0, 4.45, 0, 0.62, 3.9, 2.9);
-    this.fixtures = [[-9.6, -7.6], [-9.6, -4.2], [-9.6, -0.8], [-9, 3.5], [-6, 7.5], [-4.5, -7.6], [-1.2, -7.6], [2.2, -7.6], [6.5, -7.6], [9, -4.5], [9, 0], [9, 4.5], [8.6, 7.9], [1.5, 7.9], [-2.5, 7.9]];
-    for (const [x, z] of this.fixtures) {                                          // chains for the fluorescent fixtures (models placed in props())
-      for (const s of [-1, 1]) B.cyl('cable', 0.004, 0.004, RH - 4.75, x, (RH + 4.75) / 2, z + s * 0.62, 4);
+    // ---- ceiling light: a hexagon LED grid suspended 3.6 m over the turntable, fluorescent twin-tube fixtures elsewhere.
+    // Fixtures hang under the portal beams (x = -10, -6, -2, 2, 6, 10; bottom flange 5.1 m) on two steel cables each with a
+    // drooping power cord to the beam, tubes ~3.3 m above the floor (models placed in props()).
+    this.hexGrid(B, 0, HEX_Y, 0, 0.62, 3.9, 2.9);
+    this.fixtures = [[-10, -7.6], [-10, -4.2], [-10, -0.8], [-10, 3.6], [-6, 7.6], [-6, -7.6], [-2, -7.6], [2, -7.6], [6, -7.6], [10, -4.6], [10, 0], [10, 4.6], [6, 7.6], [2, 7.6], [-2, 7.6]];
+    for (const [x, z] of this.fixtures) {
+      const top = RH - 0.5, y0 = FIX_Y + 0.11;
+      for (const s of [-1, 1]) { B.cyl('wire', 0.0025, 0.0025, top - y0, x, (top + y0) / 2, z + s * 0.55, 5); B.box('steel', 0.03, 0.03, 0.03, x, top - 0.012, z + s * 0.55); B.cyl('steel', 0.006, 0.006, 0.04, x, y0 + 0.01, z + s * 0.55, 6); }
+      const pts = []; for (let i = 0; i <= 10; i++) { const k = i / 10; pts.push(new THREE.Vector3(x + 0.06 + Math.sin(k * Math.PI) * 0.12, y0 + (top - y0) * k - Math.sin(k * Math.PI) * 0.18, z + 0.15 + k * 0.35)); }
+      B.add('cord', new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 16, 0.005, 5));
     }
 
     // ---- back wall (z = -RZ): tool cabinets, pegboard with tools, workbench, shelving
@@ -234,15 +243,16 @@ export class Garage {
     await this.props();
 
     // ---- lights
-    const key = this.key = new THREE.RectAreaLight(0xfff8f0, 5.0, 7.6, 5.6); key.position.set(SPOT.x, 4.42, SPOT.z); key.lookAt(SPOT.x, 0, SPOT.z); S.add(key);
-    const sp = this.shadowLight = new THREE.SpotLight(0xfff6ee, 90, 14, 0.62, 0.9, 1.6); sp.position.set(SPOT.x + 0.4, 5.0, SPOT.z + 0.3); sp.target.position.set(SPOT.x, 0, SPOT.z);
-    sp.castShadow = true; sp.shadow.mapSize.set(1024, 1024); sp.shadow.bias = -0.0002; sp.shadow.normalBias = 0.02; sp.shadow.radius = 6; sp.shadow.camera.near = 2; sp.shadow.camera.far = 7;
+    const key = this.key = new THREE.RectAreaLight(0xfff8f0, 3.4, 7.6, 5.6); key.position.set(SPOT.x, HEX_Y - 0.03, SPOT.z); key.lookAt(SPOT.x, 0, SPOT.z); S.add(key);
+    const sp = this.shadowLight = new THREE.SpotLight(0xfff6ee, 70, 14, 0.7, 0.95, 1.6); sp.position.set(SPOT.x + 0.4, HEX_Y + 0.4, SPOT.z + 0.3); sp.target.position.set(SPOT.x, 0, SPOT.z);
+    sp.castShadow = true; sp.shadow.mapSize.set(1024, 1024); sp.shadow.bias = -0.0002; sp.shadow.normalBias = 0.02; sp.shadow.radius = 6; sp.shadow.camera.near = 1.5; sp.shadow.camera.far = 6;
     S.add(sp); S.add(sp.target);
-    const f1 = new THREE.PointLight(0xfff1df, 26, 16, 1.6); f1.position.set(-8, 4.2, -5); S.add(f1);
-    const f2 = new THREE.PointLight(0xe8f0ff, 22, 16, 1.6); f2.position.set(7, 4.2, 5.5); S.add(f2);
-    const f3 = new THREE.PointLight(0xfff4e6, 18, 12, 1.6); f3.position.set(-2, 4.0, -7.5); S.add(f3);
+    // fills where the fixture rows are (the rows' own light; the walls and corners stay darker than the turntable)
+    const f1 = new THREE.PointLight(0xfff1df, 16, 11, 1.8); f1.position.set(-10, FIX_Y - 0.1, -4.2); S.add(f1);
+    const f2 = new THREE.PointLight(0xeef2ff, 13, 11, 1.8); f2.position.set(10, FIX_Y - 0.1, 0); S.add(f2);
+    const f3 = new THREE.PointLight(0xfff4e6, 12, 10, 1.8); f3.position.set(0, FIX_Y - 0.1, -7.6); S.add(f3);
     this.fills = [f1, f2, f3];
-    this.hemi = new THREE.HemisphereLight(0xdfe4ea, 0x2a2725, 0.25); S.add(this.hemi);
+    this.hemi = new THREE.HemisphereLight(0xdfe4ea, 0x2a2725, 0.12); S.add(this.hemi);
     this.proxy = { scene: S, sun: sp, sky: null, env: {}, root: S, _xsHold: false };
 
     S.traverse((o) => { if (o.isMesh) o.matrixAutoUpdate = false; o.updateMatrix && o.updateMatrix(); });
@@ -297,7 +307,23 @@ export class Garage {
     M.rubber = std({ color: 0x0d0d0e, roughness: 0.85 });
     M.cable = std({ color: 0x111111, roughness: 0.6 });
     M.housing = std({ color: 0x1c1d1f, roughness: 0.45, metalness: 0.6 });
-    M.turntable = phys({ color: 0x0d0e10, roughness: 0.32, metalness: 0.2, clearcoat: 0.6, clearcoatRoughness: 0.25 });
+    // turntable deck: the tread-plate set at a fine scale, dark anodised; the cars' tire band scuffed and duller
+    M.turntable = std({ map: deck.map.clone(), normalMap: deck.normalMap.clone(), roughnessMap: deck.armMap.clone(), metalnessMap: deck.armMap.clone(), color: new THREE.Color(0.16, 0.165, 0.175), roughness: 1.15, metalness: 0.85 });
+    for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap']) { const t = M.turntable[k]; t.repeat.set(5.7 / 1.4, 5.7 / 1.4); t.needsUpdate = true; }
+    M.turntable.normalScale.set(0.7, 0.7);
+    { const uS = { value: new THREE.Vector2(SPOT.x, SPOT.z) };
+      chainCompile(M.turntable, (sh) => { sh.uniforms.uSpot = uS; sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\nuniform vec2 uSpot;\nfloat tth(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }')
+        .replace('#include <map_fragment>', `#include <map_fragment>
+          vec2 tq = vAtW.xz - uSpot; float tr = length(tq), ta = atan(tq.y, tq.x);
+          float scuff = smoothstep(0.55, 0.0, abs(tr - 1.15)) * (0.55 + 0.45 * tth(vec2(floor(ta * 40.0), floor(tr * 30.0))));
+          float edge = smoothstep(2.5, 2.86, tr);
+          diffuseColor.rgb *= (1.0 - 0.28 * scuff) * (1.0 + 0.25 * edge);`)
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor * 0.75 + 0.2 * scuff, 0.18, 0.85);'); }, 'garage-turntable'); }
+    M.ringAlloy = std({ map: rail.map.clone(), roughnessMap: rail.armMap.clone(), color: new THREE.Color(0.78, 0.8, 0.83), roughness: 0.75, metalness: 1 });
+    for (const k of ['map', 'roughnessMap']) { M.ringAlloy[k].repeat.set(18, 0.05); M.ringAlloy[k].needsUpdate = true; }
+    M.wire = std({ color: 0x8c9095, roughness: 0.35, metalness: 1 });
+    M.cord = std({ color: 0x0c0c0d, roughness: 0.55 });
     M.cabinetRed = phys({ color: 0x7a0f12, roughness: 0.3, metalness: 0.35, clearcoat: 0.8, clearcoatRoughness: 0.12 });
     M.cabinetBlack = phys({ color: 0x18191b, roughness: 0.32, metalness: 0.4, clearcoat: 0.7, clearcoatRoughness: 0.15 });
     M.liftGrey = phys({ color: 0x2b2e33, roughness: 0.4, metalness: 0.3, clearcoat: 0.4, clearcoatRoughness: 0.3 });
@@ -313,7 +339,7 @@ export class Garage {
     M.peg = std({ map: pegTexture(), color: 0xb5b8bb, roughness: 0.55, metalness: 0.3 });
     // light emitters (HDR: well above 1 so they bloom and light the probe / environment map)
     const glow = (c, k) => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), fog: false });
-    M.led = glow(0xfff6ec, 9); M.hex = glow(0xffffff, 11); M.glowring = glow(0xdfe8ff, 2.2); M.daylight = glow(0xcfe0f5, 2.6); M.signal = glow(0x3aff6a, 1.4);
+    M.led = glow(0xfff6ec, 4); M.hex = glow(0xfffaf4, 4.2); M.glowring = glow(0xdfe8ff, 0.9); M.daylight = glow(0xcfe0f5, 2.6); M.signal = glow(0x3aff6a, 1.4);
     return M;
   }
 
@@ -330,7 +356,7 @@ export class Garage {
         B.box('hex', 0.05, 0.03, s - 0.03, cx + mx, y, cz + mz, ang);
         B.box('housing', 0.062, 0.025, s - 0.03, cx + mx, y + 0.026, cz + mz, ang);
       }
-      if ((q + r) % 3 === 0) B.cyl('cable', 0.004, 0.004, RH - y, cx + x + s, (RH + y) / 2, cz + z, 4);
+      if ((q + r) % 3 === 0) { const hx = cx + x + s, hz = cz + z, top = RH - 0.66; B.cyl('wire', 0.0025, 0.0025, top - y, hx, (top + y) / 2, hz, 5); B.box('steel', 0.04, 0.02, 0.04, hx, y + 0.045, hz); }   // steel drops to the purlins
     }
   }
 
@@ -394,7 +420,7 @@ export class Garage {
   async props() {
     const loader = new GLTFLoader(), S = this.scene;
     const load = (n) => new Promise((res) => loader.load(ROOT + 'drift/garage/' + n + '.glb', (g) => res(g.scene), undefined, (e) => { console.warn('[garage] prop failed', n, e); res(null); }));
-    const names = ['lift_2post', 'tool_cabinet', 'top_chest', 'tire_rack', 'tire_pile', 'fluor_lamp', 'covered_scan', 'covered_car', 'shelf_tall', 'shelf_low', 'workbench', 'lockers', 'hand_truck', 'gas_bottle', 'compressor', 'wall_vent', 'drum', 'tire', 'jack_stand', 'trash_can', 'gas_can', 'step_ladder'];
+    const names = ['parts_shelf', 'shop_door', 'turbo', 'battery_charger', 'air_compressor', 'lift_2post', 'tool_cabinet', 'top_chest', 'tire_rack', 'tire_pile', 'fluor_lamp', 'covered_scan', 'covered_car', 'shelf_tall', 'shelf_low', 'workbench', 'lockers', 'hand_truck', 'gas_bottle', 'wall_vent', 'drum', 'tire', 'jack_stand', 'trash_can', 'gas_can', 'step_ladder'];
     const P = {}; (await Promise.all(names.map(load))).forEach((s, i) => { P[names[i]] = s; });
     const put = (name, x, z, ry = 0, y = 0, cast = true, s = 1) => {
       const src = P[name]; if (!src) return null; const o = src.clone(true); o.position.set(x, y, z); o.rotation.y = ry; o.scale.setScalar(s);
@@ -404,12 +430,17 @@ export class Garage {
     // the user's garage set: two-post lifts (one in the lift bay, a free one in the back bay), roll cabs and a top chest,
     // a rusty tire rack and a worn tire pile, the covered cars
     put('lift_2post', -9.6, -4.2, 0); put('lift_2post', 8.6, 7.8, Math.PI / 2);
-    { const c = put('covered_scan', -6.0, 8.1, Math.PI / 2 + 0.04); if (c) c.traverse((m) => { if (m.isMesh) { m.material.color.setScalar(0.62); m.material.side = THREE.DoubleSide; m.material.roughness = 0.9; } }); }   // the scan's cloth: a little greyer, holes closed from inside put('covered_car', 1.6, 8.35, -Math.PI / 2 - 0.03);
+    // the scanned car cover: dark charcoal fabric with a sheen (folds catch the light), holes closed from inside
+    { const c = put('covered_scan', -6.0, 8.1, Math.PI / 2 + 0.04);
+      if (c) c.traverse((m) => { if (!m.isMesh) return; const o = m.material; m.material = new THREE.MeshPhysicalMaterial({ map: o.map, normalMap: o.normalMap, color: new THREE.Color(0.3, 0.31, 0.33), roughness: 0.92, metalness: 0, sheen: 1, sheenColor: new THREE.Color(0.55, 0.57, 0.6), sheenRoughness: 0.55, side: THREE.DoubleSide }); }); }
+    put('covered_car', 1.6, 8.35, -Math.PI / 2 - 0.03);
     put('tool_cabinet', -0.55, -RZ + 0.3, 0); put('top_chest', -0.55, -RZ + 0.33, 0.04, 1.05);
     put('top_chest', 1.6, -RZ + 0.55, -0.12, 0.94);
-    put('tire_rack', 4.9, RZ - 0.45, Math.PI); put('tire_pile', -11.0, 0.9, 0.6); put('tire_pile', 10.9, -7.8, 2.2);
+    put('tire_rack', 4.9, RZ - 0.45, Math.PI); put('tire_pile', -10.9, 7.9, 0.6); put('tire_pile', 10.9, -7.8, 2.2);
+    put('parts_shelf', -RX + 0.36, 1.4, Math.PI / 2); put('shop_door', -2.2, RZ - 0.33, Math.PI, 0, false);
+    put('turbo', 2.65, -RZ + 0.42, 0.5, 0.94); put('battery_charger', -5.3, -RZ + 0.45, 0.25);
     put('drum', -10.9, 9.3, 0.3); put('drum', -10.3, 9.45, 1.4); put('gas_can', -9.7, 9.5, 2.6);
-    put('compressor', -2.9, 9.35, Math.PI); put('trash_can', 3.6, 9.55, 0.4);
+    put('air_compressor', 4.75, RZ - 0.5, Math.PI / 2); put('trash_can', -0.4, 9.6, 0.4);
     put('step_ladder', 11.55, 1.3, -Math.PI / 2 + 0.05, 0, true);
     // back wall: shelving with stock, workbench, lockers
     put('workbench', 2.0, -RZ + 0.58, 0); put('shelf_tall', 5.4, -RZ + 0.42, 0); put('shelf_tall', 7.65, -RZ + 0.42, 0); put('shelf_low', 9.8, -RZ + 0.36, 0);
@@ -426,9 +457,9 @@ export class Garage {
       P.fluor_lamp.updateMatrixWorld(true);
       P.fluor_lamp.traverse((m) => {
         if (!m.isMesh) return;
-        const mat = m.material.clone(); mat.emissive.set(0xfff6ea); mat.emissiveMap = emit; mat.emissiveIntensity = emit ? 14 : 0;
+        const mat = m.material.clone(); mat.emissive.set(0xfff6ea); mat.emissiveMap = emit; mat.emissiveIntensity = emit ? 5 : 0;
         const im = new THREE.InstancedMesh(m.geometry, mat, this.fixtures.length); im.name = 'garage_fixtures';
-        this.fixtures.forEach(([x, z], i) => { _q.setFromEuler(_e.set(0, Math.abs(x) > 8 && Math.abs(z) < 6 ? 0 : 0, 0)); _m.compose(_p.set(x, 4.75 - 0.12, z), _q, _s.set(1, 1, 1)).multiply(m.matrixWorld); im.setMatrixAt(i, _m); });
+        this.fixtures.forEach(([x, z], i) => { _q.setFromEuler(_e.set(0, Math.abs(x) > 8 && Math.abs(z) < 6 ? 0 : 0, 0)); _m.compose(_p.set(x, FIX_Y, z), _q, _s.set(1, 1, 1)).multiply(m.matrixWorld); im.setMatrixAt(i, _m); });
         im.computeBoundingSphere(); S.add(im);
       });
     }
@@ -480,7 +511,7 @@ export class Garage {
       gl.shadowMap.autoUpdate = true; this.shadowLight.shadow.needsUpdate = true;
       try { this.envRT = pm.fromScene(this.scene, 0.02, 0.1, 60, { size: 256, position: new THREE.Vector3(SPOT.x, 1.3, SPOT.z) }); } finally { gl.shadowMap.autoUpdate = prevAuto; }
       pm.dispose(); if (hide) hide.visible = true;
-      this.scene.environment = this.envRT.texture; this.scene.environmentIntensity = 0.85;
+      this.scene.environment = this.envRT.texture; this.scene.environmentIntensity = 0.75;
     }
   }
 
@@ -511,7 +542,7 @@ export class Garage {
     if (g.model) this.attach(g.model);
     r.setWorld(this.scene, g.camera); g.camera.layers.enable(SMALL);
     r.setLook && r.setLook(GARAGE_LOOK);
-    if (pipe) { pipe.setBloom(0.2, 0.55, 0.95); pipe.setLamps([]); pipe.fxPass = null; pipe.resetHistory(); }
+    if (pipe) { pipe.setBloom(0.08, 0.45, 1.25); pipe.setLamps([]); pipe.fxPass = null; pipe.resetHistory(); }
     if (r.grade) { r.grade.uContrast.value = 1.04; r.grade.uSaturation.value = 1.04; r.grade.uShadowTint.value.setRGB(0, 0, 0); r.grade.uHighTint.value.setRGB(0, 0, 0); }
     this.zeroAtmos();
     if (R) { R.level = this.proxy; R.scene = this.scene; R.road = null; R.wet = false; R.gain = 1; R.applyGain(); R.dirty = true; R.stillN = 0; }
