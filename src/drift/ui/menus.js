@@ -916,7 +916,7 @@ export class Menus {
       }
       const info = h('div', 'fm-card', wrap);
       const https = !!(R.info && R.info.httpsPort);
-      const pub = !!(R.info && R.info.publicUrl);                    // [lead] internet link: phone can be on cellular
+      const pub = !!(R.info && R.info.publicUrl) || R.kind === 'net';                    // [lead] internet link: phone can be on cellular
       const steps = pub
         ? [`Your phone can be on <b>any network</b>: cellular or a different Wi-Fi both work.`,
           `Scan the code with the camera, or open <span class="url">${esc(url || '')}</span>`,

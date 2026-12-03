@@ -3,6 +3,8 @@
 //  - 'room' : Claude artifact real-time room (works anywhere the published page is open)
 // Both expose the same tiny interface used by RemoteHost (desktop) and the pad (phone).
 
+import { openNetLink } from './netlink.js';
+
 const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const newCode = () => Array.from({ length: 4 }, () => ALPHA[Math.floor(Math.random() * ALPHA.length)]).join('');
 const withTimeout = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(() => r(null), ms))]);
@@ -21,6 +23,8 @@ export function probeTransport() {
         if (room) return { kind: 'room', room };
       }
     } catch (e) { /* not in an artifact */ }
+    // no local server (e.g. the GitHub Pages site): relay over the internet through public brokers
+    if (typeof WebSocket === 'function') return { kind: 'net' };
     return null;
   })();
   return _probe;
@@ -28,6 +32,7 @@ export function probeTransport() {
 
 // A link endpoint. role: 'host' | 'pad'. handlers: { onMsg(obj), onPeers(count), onState(state) }
 export async function openLink(t, role, code, handlers) {
+  if (t.kind === 'net') return openNetLink(role, code, handlers);
   if (t.kind === 'ws') {
     const proto = location.protocol === 'https:' ? 'wss' : 'ws';
     let ws, closed = false;

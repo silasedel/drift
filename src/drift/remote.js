@@ -6,7 +6,7 @@ export class DriftRemote extends RemoteHost {
   onState(s) {
     const t = this.state; t.st = +s.st || 0; t.th = +s.th || 0; t.br = +s.br || 0; t.hb = s.hb ? 1 : 0;
     this.last = performance.now();
-    if (this.kind === 'room' && this.pads === 0) this.setPads(1);
+    if ((this.kind === 'room' || this.kind === 'net') && this.pads === 0) this.setPads(1);
   }
   onMsg(d) {
     if (d.t === 'in') this.onState(d);

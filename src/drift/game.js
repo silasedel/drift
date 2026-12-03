@@ -61,7 +61,7 @@ export class Game {
     this.hud = stubHud; this.menus = stubHud; this.touch = stubHud; this.audio = stubHud; this.smoke = null; this.skids = null; this.exhaust = null;
     this.headL = [];
     document.addEventListener('visibilitychange', () => { if (document.hidden && (this.state === 'play' || this.state === 'countdown') && !this.noAutoPause) this.pause(); });
-    this.remote.probe().then((t) => { if (t) this.remote.connect(); });
+    this.remote.probe().then((t) => { if (t && t.kind !== 'net') this.remote.connect(); });
     this.remote.on((ev) => { if (ev === 'join') { this.hud.toast('PHONE CONNECTED', 'TILT TO STEER', 2.4); this.audio.play('uiSelect'); } if (ev === 'leave') this.hud.toast('PHONE DISCONNECTED', '', 2); this.menus.refreshConnect && this.menus.refreshConnect(); });
   }
 

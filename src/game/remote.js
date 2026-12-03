@@ -47,17 +47,17 @@ export class RemoteHost {
     this.state.p = s.p ?? 0; this.state.r = s.r ?? 0; this.state.thr = s.thr ?? this.state.thr;
     this.state.b = !!s.b; this.state.br = !!s.br;
     this.last = performance.now();
-    if (this.kind === 'room' && this.pads === 0) this.setPads(1);
+    if ((this.kind === 'room' || this.kind === 'net') && this.pads === 0) this.setPads(1);
   }
 
   async connect() {
     if (this.link || !this.transport) return;
     let code = ss.get(CODE_KEY) || '';
-    if (this.kind === 'room') { code = code || newCode(); this.code = code; ss.set(CODE_KEY, code); }
+    if (this.kind === 'room' || this.kind === 'net') { code = code || newCode(); this.code = code; ss.set(CODE_KEY, code); }
     const handlers = { onMsg: (d) => this.onMsg(d), onPeers: (n) => this.setPads(n), onState: (s) => this.onState(s) };
     try {
       this.link = await openLink(this.transport, 'host', code, handlers);
-      if (this.kind === 'room') this.emit('room');
+      if (this.kind === 'room' || this.kind === 'net') this.emit('room');
     } catch (e) { this.link = null; this.linkError = e && e.code; this.emit('room'); }
   }
 
@@ -74,6 +74,7 @@ export class RemoteHost {
       const port = location.port ? ':' + location.port : '';
       return `${location.protocol}//${lan}${port}/?pad=${this.code}`;
     }
+    if (this.kind === 'net') return `${location.origin}${location.pathname}?pad=${this.code}`;
     const base = import.meta.env.VITE_PUBLIC_URL || '';
     return base ? `${base}${base.includes('?') ? '&' : '?'}pad=${this.code}` : null;
   }
