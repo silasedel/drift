@@ -11,7 +11,7 @@ import { tick } from '../run/tick.js';
 import { Multiplayer } from './mp.js';
 import { MAPS, MAP_ORDER } from './maps.js';
 import { prepareMap, updateCones, resetCones, collideSolids } from './world.js';
-import { Vehicle } from './vehicle.js';
+import { Vehicle, edgeRisk } from './vehicle.js';
 import { buildSpec, ratings, FALLBACK_CAR } from './cars.js';
 import { Scoring } from './scoring.js';
 import { DriveInput, isTouchDevice } from './input.js';
@@ -45,12 +45,12 @@ function loadSave() {
 // W-beam steel flexes a little, tire walls spring, station steel plate is stiff and slick
 // [hs] off-road ground that is too steep to drive up is a wall. Checked at the car's body outline (corners, bumper and
 // side midpoints) and its wheels: a point whose ground stands higher above the ground under the car's middle than a
-// 38-degree rise over that distance (plus a little body clearance) is inside a bank or rock cut, so the car is pushed
+// 48-degree rise over that distance (plus a little body clearance) is inside a bank or rock cut, so the car is pushed
 // back out downhill (the slope's own horizontal normal) with little bounce and a good deal of scrub, like hitting a
 // barrier. Gentle slopes are still climbed, with gravity along the incline (vehicle.normal). Before: only the four
 // wheel points' heights were followed, so a car that ran wide drove straight up a cut slope and flew off it, or sank
 // its nose into the rock and stuck there.
-const SLOPE_WALL = Math.tan(38 * Math.PI / 180), _gS = {}, _gP = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+const SLOPE_WALL = Math.tan(48 * Math.PI / 180), STEP_UP = 0.32, _gS = {}, _gP = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 function terrainContact(road, v, c8) {
   road.surface(v.x, v.z, v.hintS, _gS); const y0 = _gS.y;
   const P = _gP; let n = 0;
@@ -65,14 +65,20 @@ function terrainContact(road, v, c8) {
     const px = P[k], pz = P[k + 1];
     road.surface(px, pz, v.hintS, _gS); if (_gS.onRoad) continue;
     const dx = px - v.x, dz = pz - v.z, d = Math.hypot(dx, dz);
-    let over = _gS.y - (y0 + SLOPE_WALL * d + 0.18);                                       // too steep to drive up
-    if (k < 16) over = Math.max(over, _gS.y - (yb + sF * (dx * sh + dz * ch) + sR * (-dx * ch + dz * sh) + 0.22));   // ground up through the body's underside
-
+    const yP = _gS.y, steep = yP - (y0 + SLOPE_WALL * d + 0.18);                            // too steep to drive up
+    // ground up through the body's underside: only a real face counts (a step taller than the wheels can climb, ~30 cm,
+    // with a steep side). A flat ditch bottom or a gentle bank under a pitched nose is the wheels' business.
+    const under = k < 16 ? yP - (yb + sF * (dx * sh + dz * ch) + sR * (-dx * ch + dz * sh) + STEP_UP) : 0;
+    if (steep <= 0 && under <= 0) continue;
+    const e = 0.6;
+    const gx = (road.surface(px + e, pz, v.hintS, _gS).y - yP) / e, gz = (road.surface(px, pz + e, v.hintS, _gS).y - yP) / e, g = Math.hypot(gx, gz);
+    const over = Math.max(steep, g > SLOPE_WALL ? under : 0);
     if (over <= 0) continue;
-    const e = 0.6, yC = _gS.y;
-    const gx = (road.surface(px + e, pz, v.hintS, _gS).y - yC) / e, gz = (road.surface(px, pz + e, v.hintS, _gS).y - yC) / e, g = Math.hypot(gx, gz);
     let nx, nz;
     if (g > 0.15) { nx = -gx / g; nz = -gz / g; } else { nx = v.x - px; nz = v.z - pz; const l = Math.hypot(nx, nz) || 1; nx /= l; nz /= l; }   // (a lip with no clear slope: straight back toward the car's middle)
+    // only a face the car is moving INTO stops it: driving away from it (off a ledge, down a bank, the rear wheels leaving
+    // a lip) never snags
+    if ((v.vx + v.r * dz) * nx + (v.vz - v.r * dx) * nz > 0.3) continue;
     v.contact(px, pz, nx, nz, Math.min(0.5, over / Math.max(g, SLOPE_WALL)), 0.08, 0.6);
     hit++;
   }
@@ -420,6 +426,11 @@ export class Game {
     const wait = falling ? 0.45 : (O && O.time) ?? 1.5;                                  // over the edge: black within half a second
     if (R.offT > 0) this.fade = Math.max(this.fade, Math.min(1, R.offT / Math.min(wait, 0.35)) + dt * 1.4);
     if (R.offT > wait) { R.offT = 0; this.respawnToTrack(); }
+    // [hs] stuck off the road on any map (a ditch, a hollow, the nose in a bank): ~3 s with the pedal down and no
+    // progress → a short fade and back on the course. (The R key does the same at any time: resetCar.)
+    if (!off && beyond > -0.6 && v.speed < 2 && (v.throttle > 0.3 || v.brake > 0.3)) R.stuckT = (R.stuckT || 0) + dt; else if (v.speed > 3.5 || beyond < -1.5) R.stuckT = 0;
+    if (R.stuckT > 2.6) this.fade = Math.max(this.fade, Math.min(1, (R.stuckT - 2.6) / 0.4) + dt * 1.4);
+    if (R.stuckT > 3) { R.stuckT = 0; this.respawnToTrack(); }
   }
   respawnToTrack(s) {
     const road = this.level.road, v = this.veh, tr = this.level.track; if (!road) return;
@@ -480,6 +491,7 @@ export class Game {
       v.slopeF = sF; v.slopeR = sR; v.groundY = (wy[0] + wy[1] + wy[2] + wy[3]) / 4;
       const thr0 = v.throttle;
       v.lastImpact = 0;
+      if (opt.assist > 0) edgeRisk(v, road, this.level.track, opt); else opt.edgeRisk = 0;   // [hs] the drift assist keeps a wide slide on the road
       v.step(H, inp, null, opt);
       // barriers
       v.corners(_c8); let wallDist = 9;

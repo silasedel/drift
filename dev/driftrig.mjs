@@ -19,7 +19,7 @@ import { DriftBot, NaiveKeys, Device, figure8, SKILLS } from './driftbot.js';
 
 const ARG = process.argv.slice(2), FLAG = (k, d) => { const a = ARG.find((x) => x.startsWith('--' + k)); return a ? (a.includes('=') ? a.split('=')[1] : true) : d; };
 const BASE = !!FLAG('base', false), SRC = BASE ? (FLAG('base') === '2' ? './hd_base2/drift/' : './hd_base/drift/') : '../src/drift/';   // --base = before wave 2, --base=2 = end of wave 2
-const { Vehicle } = await import(SRC + 'vehicle.js');
+const VM = await import(SRC + 'vehicle.js'), { Vehicle } = VM;
 const CARS = await import(SRC + 'cars.js');
 const { Scoring } = await import(SRC + 'scoring.js');
 const INPUT = BASE ? (FLAG('base') === '2' ? await import('./hd_base2/drift/input.js') : null) : await import('../src/drift/input.js').catch(() => null);
@@ -63,6 +63,7 @@ export class Sim {
       v.normal = v.normal || [0, 1, 0]; v.normal[0] = nx * nl; v.normal[1] = nl; v.normal[2] = nz * nl;
     } else { for (let i = 0; i < 4; i++) v.wheelGrip[i] = this.grip; }
     v.lastImpact = 0;
+    if (VM.edgeRisk && road && this.opt.assist > 0) VM.edgeRisk(v, road, this.track, this.opt); else this.opt.edgeRisk = 0;   // (as game.js)
     v.step(H, inp, null, this.opt);
     if (road) {
       v.corners(_c8);
