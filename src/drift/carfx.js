@@ -248,6 +248,7 @@ export class CarFX {
 
     // ---- lights
     const rev = v.gear === -1 ? 1 : 0, brk = clamp(brake * 2 + hb * 0.4, 0, 1);
+    if (!show) M.setLights({ head: 1, brake: brk, reverse: rev });   // lamps are always on: lit lenses by day, beams as well when the map is dark
     if (show) {       // garage: wheels turned toward the camera side, lamps on
       M.setLights({ head: 1, brake: 0, reverse: 0 });
       if (M.steer) for (const s of M.steer) if (s) s.rotation.y = 0.42;

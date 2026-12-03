@@ -469,19 +469,19 @@ function instantiate(src, entry, paint) {
     }
     state.paint = key; state.finish = name;
   }
-  const K = { head: 9, core: 22, drl: 3, tail: 1.5, brake: 7.5, reverse: 7, ...(entry.lampGain || {}) };   // HDR: the game's bloom takes it from here
+  const K = { head: 9, core: 22, drl: 3, tail: 2.4, brake: 11, reverse: 7, ...(entry.lampGain || {}) };   // HDR: the game's bloom takes it from here
   function setLights({ head = state.head, brake = state.brake, reverse = state.reverse } = {}) {
     const h = head === true ? 1 : +head || 0, b = THREE.MathUtils.clamp(+brake || 0, 0, 1), r = reverse === true ? 1 : +reverse || 0;
     state.head = h; state.brake = b; state.reverse = r;
     uHead.value.set(h * K.head, 0, h * K.drl);
     const run = K.tail * (0.8 + 0.2 * h);                 // running tail lamps are always on, day and night; the brake is several times brighter
-    uTail.value.set(r * K.reverse, Math.max(run, b * K.brake), 0);
+    uTail.value.set(r * K.reverse, Math.max(run, b * K.brake), Math.max(run, b * K.brake) * 0.7);   // orange-red tail strips classify as amber: light them with the reds
     for (let i = 0; i < 4; i++) { uSpotHC.value[i].set(1, 0.96, 0.88).multiplyScalar(h * K.core); uSpotTC.value[i].set(1, 1, 1).multiplyScalar(r * K.reverse * 1.6); }
     for (const m of lampHead) if (!m.emissiveMap) m.emissiveIntensity = h * 0.5;          // untextured lamp housings: a modest even glow
     for (const m of lampTail) if (!m.emissiveMap) m.emissiveIntensity = Math.max(run, b * K.brake) * 0.8;
-    for (const m of redGlass) m.emissiveIntensity = Math.max(0.6, b * 5);
+    for (const m of redGlass) m.emissiveIntensity = Math.max(1.1, b * 6.5) * (K.tail / 2.4);   // per-car lampGain reaches the red lenses too
     for (const m of amberGlass) m.emissiveIntensity = h * 0.25;
-    setGlow(glow.head, h * 0.5); setGlow(glow.tail, Math.max(0.08 + h * 0.06, b * 0.5)); setGlow(glow.reverse, r * 0.35);
+    setGlow(glow.head, h * 0.5); setGlow(glow.tail, Math.max(0.24, b * 0.8)); setGlow(glow.reverse, r * 0.35);
   }
   setPaint(paint ?? entry.paints?.[0] ?? '#8a9099');
   setLights({ head: 0, brake: 0, reverse: 0 });

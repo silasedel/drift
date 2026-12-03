@@ -81,7 +81,9 @@ export class DriftFX {
   }
 
   setMap(id) {
-    const g = this.game, L = g.level, env = L.env || {}, M = this.M = MAPFX[id] || {};
+    const g = this.game, L = g.level, env = L.env || {}, like = g.level.def && g.level.def.like;
+    const M = this.M = { ...(MAPFX[id] || MAPFX[like] || {}) };   // [car] a map without its own entry takes its parent's (harbor -> lot)
+    { const uw = L.road && L.road.uniforms && L.road.uniforms.uWet ? L.road.uniforms.uWet.value : 0; if (M.wet === undefined && uw > 0.05) M.wet = uw; }   // [car] any wet road sprays
     this.mapId = id;
     const road = L.road, night = !!(g.level.def && g.level.def.night) || id === 'lot';
     this.night = night;
@@ -184,10 +186,14 @@ export class DriftFX {
           if (tar && live) {
             if (M.wet) {
               // ---- wet pad: spray off every wheel, a mist trail behind, drops in the rooster tail
-              const amt = clamp((speed - 4) / 30, 0, 1) * 0.5 + slipAmt * 0.45;
+              const wetK = clamp(M.wet / 0.6, 0.5, 1.4), amt = (clamp((speed - 3) / 24, 0, 1) * 0.7 + slipAmt * 0.6) * wetK;   // [car] more water with speed, slip and how wet the map is
               if (amt > 0.03) {
                 _v.set(px, py + 0.08, pz); _v2.set(v.vx * 0.55 - sh * spin * 0.3, 0.9 + amt * 1.6, v.vz * 0.55 - ch * spin * 0.3);
-                this.plume.emit(_v, _v2, Math.min(1, amt), { dt, tint: _c.setRGB(0.78, 0.83, 0.92), opacity: 0.55, life: 0.42, size: 0.9 });
+                this.plume.emit(_v, _v2, Math.min(1, amt), { dt, tint: _c.setRGB(0.78, 0.83, 0.92), opacity: 0.62, life: 0.46, size: 0.95 });
+                const side = (i % 2 ? 1 : -1) * (2.2 + speed * 0.16 + sv * 0.25);   // [car] the fan thrown sideways out of the contact patch
+                _v2.set(v.vx * 0.35 + ch * side, 0.7 + amt * 1.2, v.vz * 0.35 - sh * side);
+                this.plume.emit(_v, _v2, Math.min(1, amt * 0.7), { dt, tint: _c.setRGB(0.8, 0.85, 0.93), opacity: 0.5, life: 0.3, size: 0.7 });
+                if (i >= 2 && speed > 9) { _v.set(px, py + 0.25, pz); _v2.set(v.vx * 0.25, 0.5, v.vz * 0.25); this.plume.emit(_v, _v2, Math.min(1, amt * 0.5), { dt, tint: _c.setRGB(0.74, 0.78, 0.86), opacity: 0.26, life: 0.95, size: 1.5 }); _v.set(px, py + 0.08, pz); }   // [car] mist hanging in the wake
                 if ((this._acc[i] += dt * (speed * 1.3 + sv * 3.5) * (this.low ? 0.5 : 1)) >= 1) {
                   const n = this._acc[i] | 0; this._acc[i] -= n;
                   _v2.set(v.vx * 0.55 - sh * (spin * 0.35 + speed * 0.12), 1.4 + speed * 0.05, v.vz * 0.55 - ch * (spin * 0.35 + speed * 0.12));
