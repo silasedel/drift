@@ -4906,6 +4906,489 @@
    }
   },
   {
+   "id": "c6",
+   "name": "Chevrolet Corvette ZR1 (C6)",
+   "class": "sports",
+   "blurb": "The supercharged 6.2 V8 \"Blue Devil\": 638 hp, 819 Nm, carbon roof and fenders, a light rear transaxle car. Traction-limited in the low gears; the tail steps out the moment you ask.",
+   "source": "User download, source-models/incoming/2012-chevrolet-corvette-c6-zr1/source/2012 Chevrolet Corvette C6 ZR1.glb",
+   "credit": "Sketchfab download '2012 Chevrolet Corvette C6 ZR1' (GLB); game-derived model (material and texture names follow a racing game's naming); no license file or author name. Badges and plates removed; wheels and calipers come as one part (the calipers turn with the wheel).",
+   "resembles": "2009-13 Chevrolet Corvette ZR1 (C6, LS9 6.2 supercharged V8)",
+   "tris": 144624,
+   "bytes": 9689776,
+   "dims": {
+    "length": 4.476,
+    "width": 1.978,
+    "height": 1.219,
+    "wheelbase": 2.687,
+    "trackF": 1.64,
+    "trackR": 1.64,
+    "wheelRadius": 0.337,
+    "wheelWidth": 0.329,
+    "wheelRadiusF": 0.328,
+    "wheelRadiusR": 0.346,
+    "wheelWidthF": 0.329,
+    "wheelWidthR": 0.329,
+    "front": -2.288,
+    "rear": 2.188,
+    "widthMirrors": 2.097,
+    "groundClearance": 0.117,
+    "noseClearance": 0.076,
+    "tailClearance": 0.187
+   },
+   "wheels": [
+    [
+     -0.82,
+     0.328,
+     -1.343
+    ],
+    [
+     0.82,
+     0.328,
+     -1.343
+    ],
+    [
+     -0.82,
+     0.346,
+     1.343
+    ],
+    [
+     0.82,
+     0.346,
+     1.343
+    ]
+   ],
+   "exhausts": [
+    [
+     -0.202,
+     0.26,
+     2.141
+    ],
+    [
+     -0.107,
+     0.26,
+     2.141
+    ],
+    [
+     0.107,
+     0.26,
+     2.141
+    ],
+    [
+     0.202,
+     0.26,
+     2.141
+    ]
+   ],
+   "headlights": [
+    [
+     -0.716,
+     0.392,
+     -1.903
+    ],
+    [
+     0.716,
+     0.392,
+     -1.903
+    ]
+   ],
+   "taillights": [
+    [
+     -0.554,
+     0.723,
+     2.054
+    ],
+    [
+     0.554,
+     0.723,
+     2.054
+    ]
+   ],
+   "lampGlow": {
+    "head": [
+     [
+      -0.716,
+      0.392,
+      -2.09
+     ],
+     [
+      0.716,
+      0.392,
+      -2.09
+     ]
+    ],
+    "tail": [
+     [
+      -0.554,
+      0.723,
+      2.112
+     ],
+     [
+      0.554,
+      0.723,
+      2.112
+     ]
+    ],
+    "headColor": "#eef4ff",
+    "size": 0.42
+   },
+   "spec": {
+    "drivetrain": "RWD",
+    "powerKW": 476,
+    "torqueNm": 819,
+    "massKg": 1519,
+    "redline": 6600,
+    "idle": 750,
+    "cylinders": 8,
+    "turbo": false,
+    "engine": "v8",
+    "layout": "front",
+    "weightFront": 0.51,
+    "gears": 6,
+    "topKmh": 330,
+    "zeroTo100": 3.6,
+    "tireF": "285/30R19",
+    "tireR": "335/25R20",
+    "tune": {
+     "gears": [
+      2.29,
+      1.61,
+      1.21,
+      1.0,
+      0.81,
+      0.67
+     ],
+     "final": 3.42,
+     "torquePeak": 0.58,
+     "powerPeak": 0.98,
+     "torqueLow": 0.8
+    }
+   },
+   "paints": [
+    "#c3161d",
+    "#eeeeea",
+    "#0b0b0c",
+    "#a9adb1",
+    "#255d9c",
+    "#6b0f17"
+   ],
+   "paintInfo": [
+    {
+     "name": "Torch Red",
+     "hex": "#c3161d",
+     "finish": "solid"
+    },
+    {
+     "name": "Arctic White",
+     "hex": "#eeeeea",
+     "finish": "solid"
+    },
+    {
+     "name": "Black",
+     "hex": "#0b0b0c",
+     "finish": "solid"
+    },
+    {
+     "name": "Blade Silver Metallic",
+     "hex": "#a9adb1",
+     "finish": "metallic"
+    },
+    {
+     "name": "Jetstream Blue Metallic",
+     "hex": "#255d9c",
+     "finish": "metallic"
+    },
+    {
+     "name": "Crystal Red Tintcoat",
+     "hex": "#6b0f17",
+     "finish": "candy"
+    }
+   ],
+   "plate": "2YPS468",
+   "info": {
+    "engine": "6.2 L supercharged V8 (LS9)",
+    "gearbox": "6-speed manual",
+    "years": "2009-2013",
+    "powerRpm": 6500,
+    "torqueRpm": 3800,
+    "fact": "A window in the carbon hood shows off the top of the supercharger intercooler."
+   },
+   "materials": [
+    [
+     "^(coloured|carbon):",
+     {
+      "color": "#1a1b1e",
+      "roughness": 0.3
+     }
+    ]
+   ],
+   "driver": {
+    "hip": [
+     -0.37,
+     0.324,
+     -0.565
+    ],
+    "wheel": [
+     -0.37,
+     0.724,
+     -1.015
+    ]
+   },
+   "plates": {
+    "front": [
+     0,
+     0.34,
+     -2.261,
+     -0.021
+    ],
+    "rear": [
+     0,
+     0.46,
+     2.191,
+     0.045
+    ]
+   }
+  },
+  {
+   "id": "r35",
+   "name": "Nissan GT-R (R35, LB-Works)",
+   "class": "sports",
+   "blurb": "Twin-turbo VR38 V6, a six-speed dual-clutch transaxle and rear-biased ATTESA all-wheel drive under a Liberty Walk wide-body and wing. Brutal traction and a heavy, grippy chassis; it drifts when you make it, with a handbrake and a lot of throttle.",
+   "source": "User download, source-models/incoming/2015-lb-works-nissan-gt-r-r35-ver1-wing/source/FINAL_MODEL_15LB.zip -> FINAL_MODEL_15LB.fbx",
+   "credit": "Sketchfab download '2015 LB-Works Nissan GT-R R35 Ver.1 Wing' (archive 2015-lb-works-nissan-gt-r-r35-ver1-wing.zip); game-derived model (material and texture names follow a racing game's naming); no license file or author name. Livery decals, badges and plates removed.",
+   "resembles": "2015 Nissan GT-R Premium (R35, VR38DETT 3.8 twin-turbo V6, ATTESA E-TS) with a Liberty Walk LB-Works wide-body kit",
+   "tris": 139475,
+   "bytes": 5545408,
+   "dims": {
+    "length": 4.76,
+    "width": 2.059,
+    "height": 1.342,
+    "wheelbase": 2.757,
+    "trackF": 1.726,
+    "trackR": 1.74,
+    "wheelRadius": 0.354,
+    "wheelWidth": 0.317,
+    "wheelRadiusF": 0.355,
+    "wheelRadiusR": 0.353,
+    "wheelWidthF": 0.302,
+    "wheelWidthR": 0.332,
+    "front": -2.377,
+    "rear": 2.383,
+    "widthMirrors": 2.122,
+    "groundClearance": -0.059,
+    "noseClearance": 0.105,
+    "tailClearance": 0.09
+   },
+   "wheels": [
+    [
+     -0.863,
+     0.359,
+     -1.378
+    ],
+    [
+     0.863,
+     0.359,
+     -1.378
+    ],
+    [
+     -0.87,
+     0.354,
+     1.379
+    ],
+    [
+     0.87,
+     0.354,
+     1.378
+    ]
+   ],
+   "exhausts": [
+    [
+     -0.699,
+     0.287,
+     2.092
+    ],
+    [
+     -0.565,
+     0.287,
+     2.14
+    ],
+    [
+     0.564,
+     0.281,
+     2.14
+    ],
+    [
+     0.698,
+     0.286,
+     2.092
+    ]
+   ],
+   "headlights": [
+    [
+     -0.713,
+     0.678,
+     -1.832
+    ],
+    [
+     0.713,
+     0.678,
+     -1.832
+    ]
+   ],
+   "taillights": [
+    [
+     -0.598,
+     0.791,
+     2.083
+    ],
+    [
+     0.598,
+     0.791,
+     2.083
+    ]
+   ],
+   "lampGlow": {
+    "head": [
+     [
+      -0.713,
+      0.678,
+      -2.039
+     ],
+     [
+      0.713,
+      0.678,
+      -2.039
+     ]
+    ],
+    "tail": [
+     [
+      -0.598,
+      0.791,
+      2.192
+     ],
+     [
+      0.598,
+      0.791,
+      2.192
+     ]
+    ],
+    "headColor": "#eef4ff",
+    "size": 0.42
+   },
+   "spec": {
+    "drivetrain": "AWD",
+    "powerKW": 406,
+    "torqueNm": 632,
+    "massKg": 1740,
+    "redline": 7000,
+    "idle": 750,
+    "cylinders": 6,
+    "turbo": true,
+    "engine": "v6",
+    "layout": "front",
+    "weightFront": 0.54,
+    "gears": 6,
+    "topKmh": 315,
+    "zeroTo100": 3.0,
+    "tireF": "255/40R20",
+    "tireR": "285/35R20",
+    "tune": {
+     "gears": [
+      4.056,
+      2.301,
+      1.595,
+      1.248,
+      1.001,
+      0.796
+     ],
+     "final": 3.7,
+     "torquePeak": 0.46,
+     "powerPeak": 0.91,
+     "torqueLow": 0.6,
+     "boostAt": 0.25,
+     "boostBand": 0.15,
+     "boostLow": 0.65,
+     "spool": 3.6,
+     "shiftTime": 0.08,
+     "rearSplit": 0.78
+    }
+   },
+   "paints": [
+    "#b3b6b9",
+    "#ecebe5",
+    "#0c0c0e",
+    "#b5121a",
+    "#1e3f8d",
+    "#4a4e54"
+   ],
+   "paintInfo": [
+    {
+     "name": "Super Silver",
+     "hex": "#b3b6b9",
+     "finish": "metallic"
+    },
+    {
+     "name": "Pearl White",
+     "hex": "#ecebe5",
+     "finish": "pearl"
+    },
+    {
+     "name": "Jet Black",
+     "hex": "#0c0c0e",
+     "finish": "pearl"
+    },
+    {
+     "name": "Solid Red",
+     "hex": "#b5121a",
+     "finish": "solid"
+    },
+    {
+     "name": "Daytona Blue",
+     "hex": "#1e3f8d",
+     "finish": "metallic"
+    },
+    {
+     "name": "Gun Metallic",
+     "hex": "#4a4e54",
+     "finish": "metallic"
+    }
+   ],
+   "plate": "8JVV658",
+   "info": {
+    "engine": "3.8 L twin-turbo V6 (VR38DETT)",
+    "gearbox": "6-speed dual-clutch transaxle",
+    "years": "2015 (R35 since 2007)",
+    "powerRpm": 6400,
+    "torqueRpm": "3200-5800",
+    "fact": "Each VR38 engine is hand-built by one craftsman, whose name plate is fixed to the engine."
+   },
+   "driver": {
+    "hip": [
+     -0.37,
+     0.441,
+     0.004
+    ],
+    "wheel": [
+     -0.37,
+     0.841,
+     -0.446
+    ]
+   },
+   "plates": {
+    "front": [
+     0,
+     0.46,
+     -2.275,
+     -0.141
+    ],
+    "rear": [
+     0,
+     0.56,
+     2.289,
+     -0.215
+    ]
+   }
+  },
+  {
    "id": "sturm",
    "name": "Porsche 911 GT3 RS (992)",
    "class": "sports",
@@ -5336,698 +5819,6 @@
    }
   },
   {
-   "id": "c6",
-   "name": "Chevrolet Corvette ZR1 (C6)",
-   "class": "super",
-   "blurb": "The supercharged 6.2 V8 \"Blue Devil\": 638 hp, 819 Nm, carbon roof and fenders, a light rear transaxle car. Traction-limited in the low gears; the tail steps out the moment you ask.",
-   "source": "User download, source-models/incoming/2012-chevrolet-corvette-c6-zr1/source/2012 Chevrolet Corvette C6 ZR1.glb",
-   "credit": "Sketchfab download '2012 Chevrolet Corvette C6 ZR1' (GLB); game-derived model (material and texture names follow a racing game's naming); no license file or author name. Badges and plates removed; wheels and calipers come as one part (the calipers turn with the wheel).",
-   "resembles": "2009-13 Chevrolet Corvette ZR1 (C6, LS9 6.2 supercharged V8)",
-   "tris": 144624,
-   "bytes": 9689776,
-   "dims": {
-    "length": 4.476,
-    "width": 1.978,
-    "height": 1.219,
-    "wheelbase": 2.687,
-    "trackF": 1.64,
-    "trackR": 1.64,
-    "wheelRadius": 0.337,
-    "wheelWidth": 0.329,
-    "wheelRadiusF": 0.328,
-    "wheelRadiusR": 0.346,
-    "wheelWidthF": 0.329,
-    "wheelWidthR": 0.329,
-    "front": -2.288,
-    "rear": 2.188,
-    "widthMirrors": 2.097,
-    "groundClearance": 0.117,
-    "noseClearance": 0.076,
-    "tailClearance": 0.187
-   },
-   "wheels": [
-    [
-     -0.82,
-     0.328,
-     -1.343
-    ],
-    [
-     0.82,
-     0.328,
-     -1.343
-    ],
-    [
-     -0.82,
-     0.346,
-     1.343
-    ],
-    [
-     0.82,
-     0.346,
-     1.343
-    ]
-   ],
-   "exhausts": [
-    [
-     -0.202,
-     0.26,
-     2.141
-    ],
-    [
-     -0.107,
-     0.26,
-     2.141
-    ],
-    [
-     0.107,
-     0.26,
-     2.141
-    ],
-    [
-     0.202,
-     0.26,
-     2.141
-    ]
-   ],
-   "headlights": [
-    [
-     -0.716,
-     0.392,
-     -1.903
-    ],
-    [
-     0.716,
-     0.392,
-     -1.903
-    ]
-   ],
-   "taillights": [
-    [
-     -0.554,
-     0.723,
-     2.054
-    ],
-    [
-     0.554,
-     0.723,
-     2.054
-    ]
-   ],
-   "lampGlow": {
-    "head": [
-     [
-      -0.716,
-      0.392,
-      -2.09
-     ],
-     [
-      0.716,
-      0.392,
-      -2.09
-     ]
-    ],
-    "tail": [
-     [
-      -0.554,
-      0.723,
-      2.112
-     ],
-     [
-      0.554,
-      0.723,
-      2.112
-     ]
-    ],
-    "headColor": "#eef4ff",
-    "size": 0.42
-   },
-   "spec": {
-    "drivetrain": "RWD",
-    "powerKW": 476,
-    "torqueNm": 819,
-    "massKg": 1519,
-    "redline": 6600,
-    "idle": 750,
-    "cylinders": 8,
-    "turbo": false,
-    "engine": "v8",
-    "layout": "front",
-    "weightFront": 0.51,
-    "gears": 6,
-    "topKmh": 330,
-    "zeroTo100": 3.6,
-    "tireF": "285/30R19",
-    "tireR": "335/25R20",
-    "tune": {
-     "gears": [
-      2.29,
-      1.61,
-      1.21,
-      1.0,
-      0.81,
-      0.67
-     ],
-     "final": 3.42,
-     "torquePeak": 0.58,
-     "powerPeak": 0.98,
-     "torqueLow": 0.8
-    }
-   },
-   "paints": [
-    "#c3161d",
-    "#eeeeea",
-    "#0b0b0c",
-    "#a9adb1",
-    "#255d9c",
-    "#6b0f17"
-   ],
-   "paintInfo": [
-    {
-     "name": "Torch Red",
-     "hex": "#c3161d",
-     "finish": "solid"
-    },
-    {
-     "name": "Arctic White",
-     "hex": "#eeeeea",
-     "finish": "solid"
-    },
-    {
-     "name": "Black",
-     "hex": "#0b0b0c",
-     "finish": "solid"
-    },
-    {
-     "name": "Blade Silver Metallic",
-     "hex": "#a9adb1",
-     "finish": "metallic"
-    },
-    {
-     "name": "Jetstream Blue Metallic",
-     "hex": "#255d9c",
-     "finish": "metallic"
-    },
-    {
-     "name": "Crystal Red Tintcoat",
-     "hex": "#6b0f17",
-     "finish": "candy"
-    }
-   ],
-   "plate": "2YPS468",
-   "info": {
-    "engine": "6.2 L supercharged V8 (LS9)",
-    "gearbox": "6-speed manual",
-    "years": "2009-2013",
-    "powerRpm": 6500,
-    "torqueRpm": 3800,
-    "fact": "A window in the carbon hood shows off the top of the supercharger intercooler."
-   },
-   "materials": [
-    [
-     "^(coloured|carbon):",
-     {
-      "color": "#1a1b1e",
-      "roughness": 0.3
-     }
-    ]
-   ],
-   "driver": {
-    "hip": [
-     -0.37,
-     0.324,
-     -0.565
-    ],
-    "wheel": [
-     -0.37,
-     0.724,
-     -1.015
-    ]
-   },
-   "plates": {
-    "front": [
-     0,
-     0.34,
-     -2.261,
-     -0.021
-    ],
-    "rear": [
-     0,
-     0.46,
-     2.191,
-     0.045
-    ]
-   }
-  },
-  {
-   "id": "r35",
-   "name": "Nissan GT-R (R35, LB-Works)",
-   "class": "super",
-   "blurb": "Twin-turbo VR38 V6, a six-speed dual-clutch transaxle and rear-biased ATTESA all-wheel drive under a Liberty Walk wide-body and wing. Brutal traction and a heavy, grippy chassis; it drifts when you make it, with a handbrake and a lot of throttle.",
-   "source": "User download, source-models/incoming/2015-lb-works-nissan-gt-r-r35-ver1-wing/source/FINAL_MODEL_15LB.zip -> FINAL_MODEL_15LB.fbx",
-   "credit": "Sketchfab download '2015 LB-Works Nissan GT-R R35 Ver.1 Wing' (archive 2015-lb-works-nissan-gt-r-r35-ver1-wing.zip); game-derived model (material and texture names follow a racing game's naming); no license file or author name. Livery decals, badges and plates removed.",
-   "resembles": "2015 Nissan GT-R Premium (R35, VR38DETT 3.8 twin-turbo V6, ATTESA E-TS) with a Liberty Walk LB-Works wide-body kit",
-   "tris": 139475,
-   "bytes": 5545408,
-   "dims": {
-    "length": 4.76,
-    "width": 2.059,
-    "height": 1.342,
-    "wheelbase": 2.757,
-    "trackF": 1.726,
-    "trackR": 1.74,
-    "wheelRadius": 0.354,
-    "wheelWidth": 0.317,
-    "wheelRadiusF": 0.355,
-    "wheelRadiusR": 0.353,
-    "wheelWidthF": 0.302,
-    "wheelWidthR": 0.332,
-    "front": -2.377,
-    "rear": 2.383,
-    "widthMirrors": 2.122,
-    "groundClearance": -0.059,
-    "noseClearance": 0.105,
-    "tailClearance": 0.09
-   },
-   "wheels": [
-    [
-     -0.863,
-     0.359,
-     -1.378
-    ],
-    [
-     0.863,
-     0.359,
-     -1.378
-    ],
-    [
-     -0.87,
-     0.354,
-     1.379
-    ],
-    [
-     0.87,
-     0.354,
-     1.378
-    ]
-   ],
-   "exhausts": [
-    [
-     -0.699,
-     0.287,
-     2.092
-    ],
-    [
-     -0.565,
-     0.287,
-     2.14
-    ],
-    [
-     0.564,
-     0.281,
-     2.14
-    ],
-    [
-     0.698,
-     0.286,
-     2.092
-    ]
-   ],
-   "headlights": [
-    [
-     -0.713,
-     0.678,
-     -1.832
-    ],
-    [
-     0.713,
-     0.678,
-     -1.832
-    ]
-   ],
-   "taillights": [
-    [
-     -0.598,
-     0.791,
-     2.083
-    ],
-    [
-     0.598,
-     0.791,
-     2.083
-    ]
-   ],
-   "lampGlow": {
-    "head": [
-     [
-      -0.713,
-      0.678,
-      -2.039
-     ],
-     [
-      0.713,
-      0.678,
-      -2.039
-     ]
-    ],
-    "tail": [
-     [
-      -0.598,
-      0.791,
-      2.192
-     ],
-     [
-      0.598,
-      0.791,
-      2.192
-     ]
-    ],
-    "headColor": "#eef4ff",
-    "size": 0.42
-   },
-   "spec": {
-    "drivetrain": "AWD",
-    "powerKW": 406,
-    "torqueNm": 632,
-    "massKg": 1740,
-    "redline": 7000,
-    "idle": 750,
-    "cylinders": 6,
-    "turbo": true,
-    "engine": "v6",
-    "layout": "front",
-    "weightFront": 0.54,
-    "gears": 6,
-    "topKmh": 315,
-    "zeroTo100": 3.0,
-    "tireF": "255/40R20",
-    "tireR": "285/35R20",
-    "tune": {
-     "gears": [
-      4.056,
-      2.301,
-      1.595,
-      1.248,
-      1.001,
-      0.796
-     ],
-     "final": 3.7,
-     "torquePeak": 0.46,
-     "powerPeak": 0.91,
-     "torqueLow": 0.6,
-     "boostAt": 0.25,
-     "boostBand": 0.15,
-     "boostLow": 0.65,
-     "spool": 3.6,
-     "shiftTime": 0.08,
-     "rearSplit": 0.78
-    }
-   },
-   "paints": [
-    "#b3b6b9",
-    "#ecebe5",
-    "#0c0c0e",
-    "#b5121a",
-    "#1e3f8d",
-    "#4a4e54"
-   ],
-   "paintInfo": [
-    {
-     "name": "Super Silver",
-     "hex": "#b3b6b9",
-     "finish": "metallic"
-    },
-    {
-     "name": "Pearl White",
-     "hex": "#ecebe5",
-     "finish": "pearl"
-    },
-    {
-     "name": "Jet Black",
-     "hex": "#0c0c0e",
-     "finish": "pearl"
-    },
-    {
-     "name": "Solid Red",
-     "hex": "#b5121a",
-     "finish": "solid"
-    },
-    {
-     "name": "Daytona Blue",
-     "hex": "#1e3f8d",
-     "finish": "metallic"
-    },
-    {
-     "name": "Gun Metallic",
-     "hex": "#4a4e54",
-     "finish": "metallic"
-    }
-   ],
-   "plate": "8JVV658",
-   "info": {
-    "engine": "3.8 L twin-turbo V6 (VR38DETT)",
-    "gearbox": "6-speed dual-clutch transaxle",
-    "years": "2015 (R35 since 2007)",
-    "powerRpm": 6400,
-    "torqueRpm": "3200-5800",
-    "fact": "Each VR38 engine is hand-built by one craftsman, whose name plate is fixed to the engine."
-   },
-   "driver": {
-    "hip": [
-     -0.37,
-     0.441,
-     0.004
-    ],
-    "wheel": [
-     -0.37,
-     0.841,
-     -0.446
-    ]
-   },
-   "plates": {
-    "front": [
-     0,
-     0.46,
-     -2.275,
-     -0.141
-    ],
-    "rear": [
-     0,
-     0.56,
-     2.289,
-     -0.215
-    ]
-   }
-  },
-  {
-   "id": "tesla",
-   "name": "Tesla Model S Plaid",
-   "class": "super",
-   "blurb": "Three electric motors, 1020 hp and 2160 kg. Full torque from standstill, one gear, no rev limiter, and here no traction control: point it, floor it, and the heavy tail swings round on power alone.",
-   "source": "User download, source-models/incoming/2023-tesla-model-s-plaid/source/2023 Model S.glb",
-   "credit": "Sketchfab download '2023 Tesla Model S Plaid' (GLB); no license file or author name. Badges, lettering and plates removed.",
-   "resembles": "2023 Tesla Model S Plaid (tri-motor all-wheel drive, 19-inch wheels); traction and stability control off",
-   "tris": 173219,
-   "bytes": 5525516,
-   "dims": {
-    "length": 5.02,
-    "width": 1.985,
-    "height": 1.459,
-    "wheelbase": 2.985,
-    "trackF": 1.685,
-    "trackR": 1.71,
-    "wheelRadius": 0.355,
-    "wheelWidth": 0.248,
-    "wheelRadiusF": 0.355,
-    "wheelRadiusR": 0.355,
-    "wheelWidthF": 0.248,
-    "wheelWidthR": 0.248,
-    "front": -2.448,
-    "rear": 2.572,
-    "widthMirrors": 2.231,
-    "groundClearance": 0.15,
-    "noseClearance": 0.12,
-    "tailClearance": 0.159
-   },
-   "wheels": [
-    [
-     -0.843,
-     0.355,
-     -1.492
-    ],
-    [
-     0.843,
-     0.355,
-     -1.492
-    ],
-    [
-     -0.855,
-     0.355,
-     1.492
-    ],
-    [
-     0.855,
-     0.355,
-     1.492
-    ]
-   ],
-   "exhausts": [],
-   "headlights": [
-    [
-     -0.715,
-     0.67,
-     -2.034
-    ],
-    [
-     0.715,
-     0.67,
-     -2.034
-    ]
-   ],
-   "taillights": [
-    [
-     -0.687,
-     0.823,
-     2.302
-    ],
-    [
-     0.687,
-     0.823,
-     2.302
-    ]
-   ],
-   "lampGlow": {
-    "head": [
-     [
-      -0.715,
-      0.67,
-      -2.183
-     ],
-     [
-      0.715,
-      0.67,
-      -2.183
-     ]
-    ],
-    "tail": [
-     [
-      -0.687,
-      0.823,
-      2.377
-     ],
-     [
-      0.687,
-      0.823,
-      2.377
-     ]
-    ],
-    "headColor": "#eef4ff",
-    "size": 0.42
-   },
-   "spec": {
-    "drivetrain": "AWD",
-    "electric": true,
-    "powerKW": 760,
-    "torqueNm": 1420,
-    "massKg": 2162,
-    "redline": 20000,
-    "idle": 0,
-    "cylinders": 0,
-    "turbo": false,
-    "engine": "electric",
-    "layout": "front",
-    "weightFront": 0.48,
-    "gears": 1,
-    "topKmh": 322,
-    "zeroTo100": 2.3,
-    "tireF": "255/45R19",
-    "tireR": "285/40R19",
-    "tune": {
-     "gears": [
-      1.0
-     ],
-     "final": 7.56,
-     "reverse": 4,
-     "rearSplit": 0.68,
-     "shiftTime": 0
-    }
-   },
-   "paints": [
-    "#ecedec",
-    "#0b0b0c",
-    "#4f5459",
-    "#1f3460",
-    "#a3121b",
-    "#9fa3a7"
-   ],
-   "paintInfo": [
-    {
-     "name": "Pearl White Multi-Coat",
-     "hex": "#ecedec",
-     "finish": "pearl"
-    },
-    {
-     "name": "Solid Black",
-     "hex": "#0b0b0c",
-     "finish": "solid"
-    },
-    {
-     "name": "Midnight Silver Metallic",
-     "hex": "#4f5459",
-     "finish": "metallic"
-    },
-    {
-     "name": "Deep Blue Metallic",
-     "hex": "#1f3460",
-     "finish": "metallic"
-    },
-    {
-     "name": "Red Multi-Coat",
-     "hex": "#a3121b",
-     "finish": "candy"
-    },
-    {
-     "name": "Quicksilver",
-     "hex": "#9fa3a7",
-     "finish": "metallic"
-    }
-   ],
-   "plate": "9CJW373",
-   "info": {
-    "engine": "Three electric motors (1 front, 2 rear)",
-    "gearbox": "Single-speed reduction (7.56:1)",
-    "years": "2021-",
-    "powerRpm": null,
-    "torqueRpm": 0,
-    "fact": "The two rear motors use carbon-sleeved rotors so they can spin past 20,000 rpm."
-   },
-   "driver": {
-    "hip": [
-     -0.37,
-     0.452,
-     0.34
-    ],
-    "wheel": [
-     -0.37,
-     0.852,
-     -0.11
-    ]
-   },
-   "plates": {
-    "front": [
-     0,
-     0.45,
-     -2.418,
-     0
-    ],
-    "rear": [
-     0,
-     0.7,
-     2.51,
-     -0.4
-    ]
-   }
-  },
-  {
    "id": "tempesta",
    "name": "Lamborghini Aventador SVJ 63 Roadster",
    "class": "super",
@@ -6454,6 +6245,215 @@
     "powerRpm": 7800,
     "torqueRpm": 5100,
     "fact": "Its gearbox can jump from any gear to any other almost instantly."
+   }
+  },
+  {
+   "id": "tesla",
+   "name": "Tesla Model S Plaid",
+   "class": "ev",
+   "blurb": "Three electric motors, 1020 hp and 2160 kg. Full torque from standstill, one gear, no rev limiter, and here no traction control: point it, floor it, and the heavy tail swings round on power alone.",
+   "source": "User download, source-models/incoming/2023-tesla-model-s-plaid/source/2023 Model S.glb",
+   "credit": "Sketchfab download '2023 Tesla Model S Plaid' (GLB); no license file or author name. Badges, lettering and plates removed.",
+   "resembles": "2023 Tesla Model S Plaid (tri-motor all-wheel drive, 19-inch wheels); traction and stability control off",
+   "tris": 173219,
+   "bytes": 5525516,
+   "dims": {
+    "length": 5.02,
+    "width": 1.985,
+    "height": 1.459,
+    "wheelbase": 2.985,
+    "trackF": 1.685,
+    "trackR": 1.71,
+    "wheelRadius": 0.355,
+    "wheelWidth": 0.248,
+    "wheelRadiusF": 0.355,
+    "wheelRadiusR": 0.355,
+    "wheelWidthF": 0.248,
+    "wheelWidthR": 0.248,
+    "front": -2.448,
+    "rear": 2.572,
+    "widthMirrors": 2.231,
+    "groundClearance": 0.15,
+    "noseClearance": 0.12,
+    "tailClearance": 0.159
+   },
+   "wheels": [
+    [
+     -0.843,
+     0.355,
+     -1.492
+    ],
+    [
+     0.843,
+     0.355,
+     -1.492
+    ],
+    [
+     -0.855,
+     0.355,
+     1.492
+    ],
+    [
+     0.855,
+     0.355,
+     1.492
+    ]
+   ],
+   "exhausts": [],
+   "headlights": [
+    [
+     -0.715,
+     0.67,
+     -2.034
+    ],
+    [
+     0.715,
+     0.67,
+     -2.034
+    ]
+   ],
+   "taillights": [
+    [
+     -0.687,
+     0.823,
+     2.302
+    ],
+    [
+     0.687,
+     0.823,
+     2.302
+    ]
+   ],
+   "lampGlow": {
+    "head": [
+     [
+      -0.715,
+      0.67,
+      -2.183
+     ],
+     [
+      0.715,
+      0.67,
+      -2.183
+     ]
+    ],
+    "tail": [
+     [
+      -0.687,
+      0.823,
+      2.377
+     ],
+     [
+      0.687,
+      0.823,
+      2.377
+     ]
+    ],
+    "headColor": "#eef4ff",
+    "size": 0.42
+   },
+   "spec": {
+    "drivetrain": "AWD",
+    "electric": true,
+    "powerKW": 760,
+    "torqueNm": 1420,
+    "massKg": 2162,
+    "redline": 20000,
+    "idle": 0,
+    "cylinders": 0,
+    "turbo": false,
+    "engine": "electric",
+    "layout": "front",
+    "weightFront": 0.48,
+    "gears": 1,
+    "topKmh": 322,
+    "zeroTo100": 2.3,
+    "tireF": "255/45R19",
+    "tireR": "285/40R19",
+    "tune": {
+     "gears": [
+      1.0
+     ],
+     "final": 7.56,
+     "reverse": 4,
+     "rearSplit": 0.68,
+     "shiftTime": 0
+    }
+   },
+   "paints": [
+    "#ecedec",
+    "#0b0b0c",
+    "#4f5459",
+    "#1f3460",
+    "#a3121b",
+    "#9fa3a7"
+   ],
+   "paintInfo": [
+    {
+     "name": "Pearl White Multi-Coat",
+     "hex": "#ecedec",
+     "finish": "pearl"
+    },
+    {
+     "name": "Solid Black",
+     "hex": "#0b0b0c",
+     "finish": "solid"
+    },
+    {
+     "name": "Midnight Silver Metallic",
+     "hex": "#4f5459",
+     "finish": "metallic"
+    },
+    {
+     "name": "Deep Blue Metallic",
+     "hex": "#1f3460",
+     "finish": "metallic"
+    },
+    {
+     "name": "Red Multi-Coat",
+     "hex": "#a3121b",
+     "finish": "candy"
+    },
+    {
+     "name": "Quicksilver",
+     "hex": "#9fa3a7",
+     "finish": "metallic"
+    }
+   ],
+   "plate": "9CJW373",
+   "info": {
+    "engine": "Three electric motors (1 front, 2 rear)",
+    "gearbox": "Single-speed reduction (7.56:1)",
+    "years": "2021-",
+    "powerRpm": null,
+    "torqueRpm": 0,
+    "fact": "The two rear motors use carbon-sleeved rotors so they can spin past 20,000 rpm."
+   },
+   "driver": {
+    "hip": [
+     -0.37,
+     0.452,
+     0.34
+    ],
+    "wheel": [
+     -0.37,
+     0.852,
+     -0.11
+    ]
+   },
+   "plates": {
+    "front": [
+     0,
+     0.45,
+     -2.418,
+     0
+    ],
+    "rear": [
+     0,
+     0.7,
+     2.51,
+     -0.4
+    ]
    }
   }
  ]

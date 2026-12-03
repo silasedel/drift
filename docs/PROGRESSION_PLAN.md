@@ -27,10 +27,11 @@ Pacing target: the 2nd car after about 20 minutes of play, a mid car after about
 
 | Class | Price | Cars |
 |---|---|---|
-| Street | **$8,000–15,000** | Missile, Rival, Spindle |
-| Sports | **$25,000–45,000** | Ronin, Kaiju, Brawler |
-| Super | **$90,000–150,000** | Sturm, Veloce |
-| Hyper | **$300,000+** | Tempesta, Skoll |
+| Street | **$8,000–15,000** | AE86 (starter, free), 180SX, Laurel, E30 M3, RX-7 FC, Altezza, GR86, BRZ tS, S14, S14 Rocket Bunny, S15, S2000, 350Z |
+| Sports | **$25,000–90,000** | RX-7 FD, Supra A80, R32, R33, R34, GR Supra, Mustang Dark Horse, Mustang RTR, M3 GTR, Corvette ZR1, GT-R R35, 911 GT3 RS |
+| Super | **$150,000–300,000** | F40, Aventador SVJ |
+| Hyper | **$1,000,000+** | Jesko |
+| EV | **$90,000–150,000** | Model S Plaid (the class is open for more electric cars) |
 
 - A bought car starts on **stock parts** and is upgraded on its own.
 

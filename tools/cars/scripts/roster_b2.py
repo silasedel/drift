@@ -12,7 +12,7 @@ def P(*a): return [(n, h, f) for n, h, f in a]
 # garage order: each id goes in right after the id named (the original order stays as it is around them)
 AFTER = [('laurel', 's13'), ('altezza', 'fc3s'), ('s14rb', 's14'), ('s2000', 'missile'),
          ('r32', 'kaiju'), ('r33', 'r32'), ('a90', 'ronin'), ('rtr', 'brawler'),
-         ('c6', 'veloce'), ('r35', 'c6'), ('tesla', 'r35')]
+         ('c6', 'rival'), ('r35', 'c6'), ('tesla', 'skoll')]   # [roster] Corvette / GT-R are sports cars; the Tesla opens the EV class (after hyper)
 
 R = {
  # ------------------------------------------------------------------------------------------------ street
@@ -90,7 +90,7 @@ R = {
              tune=dict(gears=[3.66, 2.43, 1.69, 1.32, 1.0, 0.65], final=3.73, torquePeak=0.61, powerPeak=0.93, torqueLow=0.7)),
    paints=P(('Race Red', '#b4141b', 'solid'), ('Oxford White', '#ecebe6', 'solid'), ('Shadow Black', '#0b0b0c', 'solid'), ('Magnetic Metallic', '#4d5156', 'metallic'), ('Competition Orange', '#d8571a', 'solid'), ('Deep Impact Blue', '#1d2d5c', 'metallic'))),
  # ------------------------------------------------------------------------------------------------ super
- 'c6': dict(name='Chevrolet Corvette ZR1 (C6)', cls='super', plate='2YPS468',
+ 'c6': dict(name='Chevrolet Corvette ZR1 (C6)', cls='sports', plate='2YPS468',
    blurb='The supercharged 6.2 V8 "Blue Devil": 638 hp, 819 Nm, carbon roof and fenders, a light rear transaxle car. Traction-limited in the low gears; the tail steps out the moment you ask.',
    source=IN + '2012-chevrolet-corvette-c6-zr1/source/2012 Chevrolet Corvette C6 ZR1.glb',
    credit="Sketchfab download '2012 Chevrolet Corvette C6 ZR1' (GLB); " + GAME + ". Badges and plates removed; wheels and calipers come as one part (the calipers turn with the wheel).",
@@ -99,7 +99,7 @@ R = {
              gears=6, topKmh=330, zeroTo100=3.6, tireF='285/30R19', tireR='335/25R20',
              tune=dict(gears=[2.29, 1.61, 1.21, 1.0, 0.81, 0.67], final=3.42, torquePeak=0.58, powerPeak=0.98, torqueLow=0.8)),
    paints=P(('Torch Red', '#c3161d', 'solid'), ('Arctic White', '#eeeeea', 'solid'), ('Black', '#0b0b0c', 'solid'), ('Blade Silver Metallic', '#a9adb1', 'metallic'), ('Jetstream Blue Metallic', '#255d9c', 'metallic'), ('Crystal Red Tintcoat', '#6b0f17', 'candy'))),
- 'r35': dict(name='Nissan GT-R (R35, LB-Works)', cls='super', plate='8JVV658',
+ 'r35': dict(name='Nissan GT-R (R35, LB-Works)', cls='sports', plate='8JVV658',
    blurb='Twin-turbo VR38 V6, a six-speed dual-clutch transaxle and rear-biased ATTESA all-wheel drive under a Liberty Walk wide-body and wing. Brutal traction and a heavy, grippy chassis; it drifts when you make it, with a handbrake and a lot of throttle.',
    source=IN + '2015-lb-works-nissan-gt-r-r35-ver1-wing/source/FINAL_MODEL_15LB.zip -> FINAL_MODEL_15LB.fbx',
    credit="Sketchfab download '2015 LB-Works Nissan GT-R R35 Ver.1 Wing' (archive 2015-lb-works-nissan-gt-r-r35-ver1-wing.zip); " + GAME + ". Livery decals, badges and plates removed.",
@@ -108,7 +108,7 @@ R = {
              gears=6, topKmh=315, zeroTo100=3.0, tireF='255/40R20', tireR='285/35R20',
              tune=dict(gears=[4.056, 2.301, 1.595, 1.248, 1.001, 0.796], final=3.7, torquePeak=0.46, powerPeak=0.91, torqueLow=0.6, boostAt=0.25, boostBand=0.15, boostLow=0.65, spool=3.6, shiftTime=0.08, rearSplit=0.78)),
    paints=P(('Super Silver', '#b3b6b9', 'metallic'), ('Pearl White', '#ecebe5', 'pearl'), ('Jet Black', '#0c0c0e', 'pearl'), ('Solid Red', '#b5121a', 'solid'), ('Daytona Blue', '#1e3f8d', 'metallic'), ('Gun Metallic', '#4a4e54', 'metallic'))),
- 'tesla': dict(name='Tesla Model S Plaid', cls='super', plate='9CJW373',
+ 'tesla': dict(name='Tesla Model S Plaid', cls='ev', plate='9CJW373',
    blurb='Three electric motors, 1020 hp and 2160 kg. Full torque from standstill, one gear, no rev limiter, and here no traction control: point it, floor it, and the heavy tail swings round on power alone.',
    source=IN + '2023-tesla-model-s-plaid/source/2023 Model S.glb',
    credit="Sketchfab download '2023 Tesla Model S Plaid' (GLB); no license file or author name. Badges, lettering and plates removed.",
