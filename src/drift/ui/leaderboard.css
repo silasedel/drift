@@ -57,4 +57,4 @@
 @media (prefers-reduced-motion: reduce) { .lb-medal-in, .lb-shine::after { animation: none; } }
 .ui-static .lb-medal-in, .ui-static .lb-shine::after { animation: none; }
 .lb-res .lb-ach { color: #fff; }
-.lb-res .lb-ach.gold { color: #2a1a00; }
+.lb-res .lb-ach.gold { color: #1a1206; text-shadow: 0 1px 0 rgba(255, 240, 190, 0.45); }
