@@ -57,6 +57,8 @@ SPECS = [
       arrange=[dict(keep='_LOD3$', pos=[0, 0, -0.5], rot=[0, 0, 0], scale=[6.5, 8.0, 7.0]), dict(keep='_LOD3$', pos=[1.0, -0.5, 4.2], rot=[0, 0, 100], scale=[4.6, 5.5, 5.5]), dict(keep='_LOD3$', pos=[-1.2, 0.6, 7.8], rot=[0, 0, 215], scale=[3.0, 3.6, 4.2])], tags=['redrock'], credit='namaqualand_boulder_02 - ' + PH, note='stacked butte'),
  # --- buildings / industrial
  dict(name='garage', src=M + "Prop Packs/Military Base Pack 1 - Outpost Watchtower Garage Fuel Tank Barrels And Fences/Military Base Pack 1.glb", keep=r'^Garage$', tris=0, maxtex=1024, emit={'Light': [1.0, 0.9, 0.7, 4.0]}, tags=['lot', 'building'], credit='Military Base Pack 1 - ' + UV),
+ dict(name='hangar_barrel', src=M + "Hangars/Hangar 2 - Rusty Barrel-Vault Hangar With Faded Number/Hangar 2.glb", tris=12000, maxtex=2048, tags=['airfield', 'building'], credit='Hangar 2 - ' + UV),
+ dict(name='hangar_arched', src=M + "Hangars/Hangar 1 - Arched-Roof Airfield Hangar With Brick End Towers/Hangar 1.glb", tris=12000, maxtex=2048, tags=['airfield', 'building'], credit='Hangar 1 - ' + UV),
  dict(name='fuel_tank', src=M + "Tanks/Tank 2 - Horizontal Steel Fuel Tank On Skid Frame/Tank 2.blend", tris=3000, maxtex=1024, tags=['lot', 'ring'], credit='Tank 2 - ' + UV),
  dict(name='kit_b', src=M + "Modular Kits/Modular Kit 3 - Industrial Factory Wall Floor Roof And Pipe Pieces/Modular Kit 3.blend", keep=r'^Factory_modularKit_35$', tris=1050, maxtex=1024, tags=['ring'], credit='Modular Kit 3 - ' + UV),
  dict(name='kit_d', src=M + "Modular Kits/Modular Kit 3 - Industrial Factory Wall Floor Roof And Pipe Pieces/Modular Kit 3.blend", keep=r'^Factory_modularKit_29$', tris=1500, maxtex=1024, tags=['ring'], credit='Modular Kit 3 - ' + UV),

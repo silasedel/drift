@@ -252,7 +252,7 @@ export class Road {
     const n = this.n, ds = this.ds;
     this.kerbW = [new Float32Array(n), new Float32Array(n)]; this.kerb = new Uint8Array(n);     // kerb: bit 1 = left, bit 2 = right
     this.hazard = [new Uint8Array(n), new Uint8Array(n)];                                         // painted barrier on the outside of hard corners
-    if (this.opts.style === 'lot') return;
+    if (this.opts.style === 'lot' || this.opts.style === 'pad') return;   // 'pad': an open paved area like the lot, without the lot's painted bays
     const KW = this.opts.kerbWidth || [1.0, 1.25];                       // [td] inside / outside curb width (circuit: wide flat race curbs)
     const wIn = Math.min(KW[0], this.railOff - 0.12), wOut = Math.min(KW[1], this.railOff - 0.12), on = this.opts.kerbs !== false && wIn >= 0.25;
     const mark = (sd, a, b, w) => { const A = this.kerbW[sd]; a = Math.max(2, a); b = Math.min(n - 3, b); for (let i = a; i <= b; i++) A[i] = Math.max(A[i], w * Math.min(1, (i - a + 1) / 3, (b - i + 1) / 3)); };
@@ -279,7 +279,7 @@ export class Road {
   }
 
   buildKerbs() {
-    if (!this.kerbW || this.opts.style === 'lot' || this.opts.kerbs === false) return;
+    if (!this.kerbW || this.opts.style === 'lot' || this.opts.style === 'pad' || this.opts.kerbs === false) return;
     const tr = this.track, n = this.n, pos = [], col = [], idx = [], p = {}, q = {};
     const KC = this.opts.kerbColors || [0xa3221c, 0xc2c0b8];              // weathered paint (~0.55 albedo): pure white clips in full sun
     const cA = new THREE.Color(KC[0]), cB = new THREE.Color(KC[1]);
@@ -448,7 +448,7 @@ export class Road {
 
   // ---------------------------------------------------------------- [td] start / finish gantries, end barricades, drain covers, patch repairs
   buildFurniture() {
-    if (this.opts.style === 'lot' || this.opts.furniture === false) return;
+    if (this.opts.style === 'lot' || this.opts.style === 'pad' || this.opts.furniture === false) return;
     const tr = this.track, ds = tr.ds, B = new Batch(), p = {}, steel = this.opts.barrier === 'metal';
     const cFrame = steel ? [0.2, 0.22, 0.26] : [0.33, 0.34, 0.36], cDark = [0.05, 0.05, 0.055], cRed = [0.62, 0.1, 0.08], cWht = [0.8, 0.79, 0.76], cIron = [0.09, 0.09, 0.1], cCon = [0.5, 0.49, 0.47];
     // --- gantries: two lattice legs outside the barriers, a truss across, a sign board facing the oncoming car

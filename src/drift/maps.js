@@ -261,7 +261,17 @@ MAPS.harbor = {
       ...HARBOR_POST]) },
   targets: { bronze: 2500, silver: 6000, gold: 14500 },   // [td] the valley's targets scaled by length: not yet calibrated with dev/driftrig.mjs targets
 };
-export const MAP_ORDER = ['lot', 'valley', 'heights', 'redrock', 'ring', 'circuit', 'cota', 'harbor'];
+// ---------------------------------------------------------------- [td] practice 2: abandoned airfield at golden hour
+// One straight 'track' whose paved half-width is the whole pad (see dress_airfield.js for what is painted and parked on it).
+MAPS.airfield = {
+  id: 'airfield', name: 'AIRFIELD', sub: 'Abandoned runway at golden hour: all the room you want', difficulty: 'PRACTICE', song: 'hub', free: true, like: 'cota', audioLike: 'valley', backdrop: 'airfield',
+  env: { ...MAPS.valley.env }, biome: { ...MAPS.valley.biome, ...CIRCUIT_BIOME },
+  terrain, shadowExtent: 80,
+  road: { style: 'pad', barrier: 'guardrail', railOffset: 55, shoulder: 'grass', surface: 'road', centre: 'none', kerbs: false, startOffset: 200, finishOffset: -80, tex: { asphalt: 'concrete', rail: 'metal_rail', concrete: 'concrete' } },
+  track: { stats: { km: 1.7, corners: 0 }, ds: 2, smooth: 10, lead: 30, tail: 30, start: { x: 0, z: 0, y: 40, heading: 0 }, defaults: { w: 150, rw: 80, rim: 5, run: 260, river: 0, mamp: 0, rough: 0, meander: 0, terrace: 0 }, segs: segs([[1700, 0]]) },
+  targets: { bronze: 5000, silver: 11000, gold: 25000 }, timeLimit: 0,
+};
+export const MAP_ORDER = ['lot', 'airfield', 'valley', 'heights', 'redrock', 'ring', 'circuit', 'cota', 'harbor'];
 
 // [lead] wider roads everywhere but the open lot: every paved half-width (rw) and the shelf cut for it (w) × ROAD_WIDEN.
 // Done once here so per-corner widening keeps its proportions; shared option objects are scaled only once.

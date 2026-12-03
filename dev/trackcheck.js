@@ -181,7 +181,7 @@ export function report(A, VERBOSE = VERBOSE0) {
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   let bad = 0;
   const mins = [];
-  for (const id of (ids.length ? ids : MAP_ORDER.filter((m) => m !== 'lot'))) {
+  for (const id of (ids.length ? ids : MAP_ORDER.filter((m) => !MAPS[m].free))) {
     const A = analyse(id); report(A); bad += A.fails.length; mins.push(`${id} ${A.info.far.d.toFixed(0)} m`);
     if (PNG) console.log('   plan → ' + plan(A, path.join(ROOT, 'dev/shots', `td_plan_${id}.png`)));
   }

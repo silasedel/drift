@@ -1421,6 +1421,38 @@
    "alphaTest": 0.4,
    "kb": 106,
    "credit": "fern_02 - Poly Haven (CC0)"
+  },
+  {
+   "name": "hangar_barrel",
+   "size": [
+    19.22,
+    8.27,
+    27.44
+   ],
+   "tris": 9648,
+   "tags": [
+    "airfield",
+    "building"
+   ],
+   "kb": 2286,
+   "credit": "Hangar 2 - Southline Models library (user-verified free for any use, Sketchfab download)",
+   "origin": "ground-centre"
+  },
+  {
+   "name": "hangar_arched",
+   "size": [
+    35.1,
+    10.06,
+    54.64
+   ],
+   "tris": 5928,
+   "tags": [
+    "airfield",
+    "building"
+   ],
+   "kb": 2885,
+   "credit": "Hangar 1 - Southline Models library (user-verified free for any use, Sketchfab download)",
+   "origin": "ground-centre"
   }
  ],
  "credits": [
@@ -1607,6 +1639,13 @@
    "props": [
     "fern",
     "fern_b"
+   ]
+  },
+  {
+   "source": "Hangars 1 and 2 - Southline Models library (user-verified free for any use, Sketchfab download)",
+   "props": [
+    "hangar_barrel",
+    "hangar_arched"
    ]
   }
  ]

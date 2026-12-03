@@ -9,6 +9,7 @@ import { dressLot } from './dress_lot.js';
 import { dressRing } from './dress_ring.js';
 import { dressCircuit } from './dress_circuit.js';
 import { dressHarbor } from './dress_harbor.js';
+import { dressAirfield } from './dress_airfield.js';
 
 const _c = new THREE.Color();
 const BLED = new Map();
@@ -53,6 +54,8 @@ NATURE.circuit = { ...NATURE.valley, forest: { base: 0.45, mask: 0.4, near: 0, f
   bush: { ...NATURE.valley.bush, rate: 0.6, fern: 0 }, grass: { ...NATURE.valley.grass, verge: 0, field: 0.45, band: 30, minClear: 8.4 }, rocks: 0, logs: 0 };
 // [td] Lone Star: dry grassland with scattered trees (sparse forest mask, no undergrowth), straw-coloured long grass
 NATURE.cota = { ...NATURE.circuit, forest: { ...NATURE.circuit.forest, base: 0.12, mask: 0.75 }, bush: { ...NATURE.circuit.bush, rate: 0.25 }, grass: { ...NATURE.circuit.grass, tint: [1.3, 1.08, 0.55], dry: [1.35, 1.12, 0.6] } };
+// [td] Airfield: dry grass all round the pad, nothing on it (the pad is 108 m either side of the centre line), almost no trees
+NATURE.airfield = { ...NATURE.cota, forest: { ...NATURE.circuit.forest, base: 0.04, mask: 0.85 }, keepOut: 178, bushClear: 172, noInfield: false, bush: { ...NATURE.circuit.bush, rate: 0.2 }, grass: { ...NATURE.circuit.grass, tint: [1.3, 1.08, 0.55], dry: [1.35, 1.12, 0.6], field: 0.6, band: 60, minClear: 112 } };
 const xBand = (L) => Math.max(10, Math.min(36, L * 0.3));   // [fx] metres over which a tree mesh dissolves into its impostor (was 6: a visible pop at speed)
 const FXDEF = {
   leaf: (lod, snow) => ({ wind: [0.2, 12, 0.03], transl: 0.8, snow: snow || 0, fade: [-2, -1, lod - xBand(lod), lod] }),   // [fx] long hand-over to the impostor
@@ -461,6 +464,7 @@ export async function dressRoadside(level, A, progress) {
   if (id === 'lot') await dressLot(level, A, put, at, rng);
   if (id === 'ring') await dressRing(level, A, put, at, rng);
   if (id === 'harbor') await dressHarbor(level);   // [td]
+  if (id === 'airfield') await dressAirfield(level, A);   // [td]
   if (id === 'circuit' || id === 'cota') await dressCircuit(level, A, put, at, rng, { clearance, railOff });   // [nat]
 }
 const _n = new THREE.Vector3();

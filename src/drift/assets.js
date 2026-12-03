@@ -241,6 +241,8 @@ export const PROPS = [
   {"name": "bush", "size": [1.45, 1.2, 1.59], "tris": 244, "tags": ["valley", "heights", "plant"], "alpha": "test", "alphaTest": 0.4, "kb": 275, "credit": "Shrub 1 - Southline Models library (source/licence not recorded: check before shipping)"},
   {"name": "fern", "size": [0.55, 0.29, 0.61], "tris": 784, "tags": ["valley", "plant"], "alpha": "test", "alphaTest": 0.4, "kb": 105, "credit": "fern_02 - Poly Haven (CC0)"},
   {"name": "fern_b", "size": [0.57, 0.21, 0.59], "tris": 816, "tags": ["valley", "plant"], "alpha": "test", "alphaTest": 0.4, "kb": 106, "credit": "fern_02 - Poly Haven (CC0)"},
+  {"name": "hangar_barrel", "size": [19.22, 8.27, 27.44], "tris": 9648, "tags": ["airfield", "building"], "kb": 2286, "credit": "Hangar 2 - Southline Models library (user-verified free for any use, Sketchfab download)"},
+  {"name": "hangar_arched", "size": [35.1, 10.06, 54.64], "tris": 5928, "tags": ["airfield", "building"], "kb": 2885, "credit": "Hangar 1 - Southline Models library (user-verified free for any use, Sketchfab download)"},
   /*PROPS-END*/
 ];
 const propIndex = new Map(PROPS.map((p) => [p.name, p]));

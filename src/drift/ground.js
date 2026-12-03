@@ -91,6 +91,8 @@ GROUND.cota = { ...GROUND.circuit, tint: [[1.06, 1.0, 0.9], [1.02, 0.96, 0.84], 
 LAYERS.cota = LAYERS.valley; REAL_PAL.cota = REAL_PAL.valley;
 // [td] Harbor Yard stands on the lot's concrete. It must have a GROUND entry: without one the terrain falls back to three
 // separate layer textures, and with the headlight cookies of a night map that is more than 16 samplers in one shader.
+// [td] Airfield: the Lone Star's dried turf, a shade paler. Needs its own entry (see the harbor note about the sampler limit).
+GROUND.airfield = { ...GROUND.cota, tint: [[1.06, 1.0, 0.9], [1.04, 0.98, 0.84], [1.2, 1.04, 0.56], [1.04, 0.96, 0.74], [1.0, 0.94, 0.84], [1.38, 1.24, 0.9]] }; LAYERS.airfield = LAYERS.valley; REAL_PAL.airfield = REAL_PAL.valley;
 GROUND.harbor = GROUND.lot; LAYERS.harbor = LAYERS.lot; REAL_PAL.harbor = REAL_PAL.lot;
 
 const loadImg = (src) => new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });

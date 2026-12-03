@@ -15,6 +15,7 @@ const SETUP = {
   // [td] circuits have no photo strip: `hills` draws one, as soft ridge lines one behind another, each paler than the one in front.
   // Each entry: [height of the ridge as a fraction of the strip, colour, how far it has faded into the haze 0..1]
   circuit: { repeats: 4, base: 0.9, gain: 1.0, haze: 0.18, lift: 0.0, hills: [[0.78, 0x5f6f86, 0.8], [0.58, 0x4c6170, 0.62], [0.4, 0x3f5a4a, 0.42], [0.26, 0x38523a, 0.22]] },
+  airfield: { repeats: 4, base: 0.9, gain: 1.0, haze: 0.25, lift: 0.0, file: true, hills: [[0.16, 0x9a8c6c, 0.75], [0.11, 0x8a7a52, 0.55], [0.07, 0x786a40, 0.32]] },   // backdrop_airfield.png when it exists, drawn ridges until then
   cota: { repeats: 4, base: 0.9, gain: 1.0, haze: 0.2, lift: 0.0, hills: [[0.2, 0x8a8468, 0.75], [0.14, 0x7d7650, 0.55], [0.09, 0x6f6a3e, 0.32]] },
 };
 const R = 5200;
@@ -63,5 +64,5 @@ export function loadBackdrop(id, env) {
     const mesh = new THREE.Mesh(geo, mat); mesh.name = 'Backdrop'; mesh.frustumCulled = false; mesh.renderOrder = -8; mesh.castShadow = false; mesh.receiveShadow = false;
     mesh.rotation.y = S.turn ?? 0.41;   // [lot] optional per-map turn                                           // keeps the mirror seams off the straight-ahead view
     res(mesh);
-  }; if (S.hills) build(hillStrip(S, env)); else new THREE.TextureLoader().load(root + 'drift/art/backdrop_' + id + '.png', build, undefined, () => res(null)); });
+  }; if (S.hills && !S.file) build(hillStrip(S, env)); else new THREE.TextureLoader().load(root + 'drift/art/backdrop_' + id + '.png', build, undefined, () => (S.hills ? build(hillStrip(S, env)) : res(null))); });
 }
