@@ -1094,12 +1094,15 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
 .mp-card.wip.sel { filter: grayscale(0.6) brightness(0.78); }
 .mp-wip { position: absolute; left: 0.5rem; top: 0.5rem; padding: 0.2rem 0.5rem; font-family: var(--disp); font-style: italic; font-weight: 800; font-size: 0.72rem; letter-spacing: 0.14em; color: #fff; background: rgba(0, 0, 0, 0.7); border: 1px solid rgba(255, 255, 255, 0.35); }
 
-/* [lead] main menu: phone pairing QR card, bottom-right */
-.fm-pairqr { position: absolute; right: calc(var(--sr, 0px) + 1.4rem); bottom: calc(var(--sb, 0px) + 1.4rem); width: 8.2rem; padding: 0.5rem; background: rgba(12, 12, 15, 0.78); border: 1px solid rgba(255, 255, 255, 0.16); text-align: center; pointer-events: none; animation: fm-rise 0.4s ease both; }
-.fm-pairqr .q { width: 7.2rem; height: 7.2rem; margin: 0 auto; background: rgba(255, 255, 255, 0.06); }
-.fm-pairqr .q canvas { width: 100% !important; height: 100% !important; display: block; }
-.fm-pairqr .t { margin-top: 0.45rem; font-family: var(--disp); font-style: italic; font-weight: 800; font-size: 0.7rem; letter-spacing: 0.12em; color: #fff; }
-.fm-pairqr .c { margin-top: 0.15rem; font-weight: 700; font-size: 0.6rem; letter-spacing: 0.24em; color: var(--mute); }
-.fm-pairqr.live .t { color: var(--acc-hi, #4ade80); }
-.fm-pairqr.live .q { opacity: 0.35; }
+/* [lead] main menu: phone pairing QR card, bottom-right: big code in a framed card with accent corners */
+.fm-pairqr { position: absolute; right: calc(var(--sr, 0px) + 1.6rem); bottom: calc(var(--sb, 0px) + 1.6rem); width: 12.6rem; padding: 0.8rem 0.8rem 0.7rem; background: linear-gradient(160deg, rgba(24, 24, 30, 0.9), rgba(8, 8, 10, 0.92)); border: 1px solid rgba(255, 255, 255, 0.14); box-shadow: 0 1rem 2.4rem rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(255, 45, 85, 0.08); text-align: center; pointer-events: none; animation: fm-rise 0.45s ease both; }
+.fm-pairqr::before, .fm-pairqr::after { content: ''; position: absolute; width: 1.4rem; height: 1.4rem; border: 0.2rem solid var(--acc, #ff2d55); }
+.fm-pairqr::before { left: -0.2rem; top: -0.2rem; border-right: 0; border-bottom: 0; }
+.fm-pairqr::after { right: -0.2rem; bottom: -0.2rem; border-left: 0; border-top: 0; }
+.fm-pairqr .q { width: 11rem; height: 11rem; margin: 0 auto; padding: 0.35rem; background: #fff; box-shadow: 0 0 1.6rem rgba(255, 45, 85, 0.25); }
+.fm-pairqr .q canvas { width: 100% !important; height: 100% !important; display: block; image-rendering: pixelated; }
+.fm-pairqr .t { margin-top: 0.65rem; font-family: var(--disp); font-style: italic; font-weight: 900; font-size: 1.05rem; letter-spacing: 0.08em; color: #fff; transform: skewX(-6deg); }
+.fm-pairqr .c { margin-top: 0.2rem; font-weight: 700; font-size: 0.66rem; letter-spacing: 0.3em; color: var(--mute); }
+.fm-pairqr.live .t { color: #4ade80; }
+.fm-pairqr.live .q { opacity: 0.3; box-shadow: none; }
 .fm-pairqr.off { display: none; }

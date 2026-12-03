@@ -416,7 +416,7 @@ export class Menus {
       qrBox.querySelector('.t').textContent = on ? '● PHONE CONNECTED' : 'SCAN TO PAIR PHONE';
       qrBox.querySelector('.c').textContent = on ? '' : 'CODE ' + R.code;
       let url = null; try { url = R.padUrl && R.padUrl(); } catch (e) { url = null; }
-      if (url && url !== qrUrl) { qrUrl = url; const c = document.createElement('canvas'); try { await QRCode.toCanvas(c, url, { margin: 1, width: 220, color: { dark: '#0b0b0d', light: '#ffffff' } }); const q = qrBox.querySelector('.q'); q.innerHTML = ''; q.appendChild(c); } catch (e) { /* no code */ } }
+      if (url && url !== qrUrl) { qrUrl = url; const c = document.createElement('canvas'); try { await QRCode.toCanvas(c, url, { margin: 0, width: 360, color: { dark: '#0b0b0d', light: '#ffffff' } }); const q = qrBox.querySelector('.q'); q.innerHTML = ''; q.appendChild(c); } catch (e) { /* no code */ } }
     };
     if (qrBox) { if (g.remote && g.remote.probe && !g.remote.available) g.remote.probe().then(() => this.refreshMain && this.refreshMain()); setTimeout(() => this.refreshMain && this.refreshMain(), 0); clearInterval(this._qrPoll); this._qrPoll = setInterval(() => { if (!qrBox.isConnected) { clearInterval(this._qrPoll); return; } if (g.remote && g.remote.refreshInfo) g.remote.refreshInfo().then((ch) => { if (ch) { qrUrl = null; this.refreshMain && this.refreshMain(); } }); }, 4000); }
     this.refreshMain();
