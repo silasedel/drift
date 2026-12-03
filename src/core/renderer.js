@@ -128,7 +128,7 @@ const GradeShader = {
 export const QUALITY = {
   low:    { pixelRatio: 0.75, bloom: false, antialias: false, bloomScale: 0.25, drawDistance: 0.6, particles: 0.4, shadows: false, rays: 0,
             photo: { taa: false, msaa: 0, fxaa: true, ao: 0, haze: 0, mb: 0, dof: 0, bloomMips: 4, probe: 0, probeSize: 64, planar: 0, farShadow: 0, lampShadow: 0 } },
-  medium: { pixelRatio: 1.0,  bloom: true,  antialias: false, bloomScale: 0.35, drawDistance: 0.8, particles: 0.7, shadows: true, shadowSize: 1024, shadowExtent: 380, rays: 12,
+  medium: { pixelRatio: 1.25,  bloom: true,  antialias: false, bloomScale: 0.35, drawDistance: 0.8, particles: 0.7, shadows: true, shadowSize: 1024, shadowExtent: 380, rays: 12,
             photo: { taa: false, msaa: 0, fxaa: true, ao: 5, haze: 6, mb: 6, dof: 16, bloomMips: 5, probe: 1, probeSize: 128, planar: 0.35, farShadow: 1024, lampShadow: 512 } },
   high:   { pixelRatio: 1.5,  bloom: true,  antialias: true,  bloomScale: 0.5,  drawDistance: 1.0, particles: 1.0, shadows: true, shadowSize: 2048, shadowExtent: 520, rays: 24,
             photo: { taa: true, msaa: 4, fxaa: true, ao: 8, haze: 10, mb: 8, dof: 24, bloomMips: 6, probe: 2, probeSize: 256, planar: 0.5, farShadow: 2048, lampShadow: 1024 } },
@@ -329,22 +329,26 @@ export class Renderer {
   // held even at the lowest 120 Hz scale, it settles for 60 at full scale; if 60 cannot be held at the lowest scale, it asks
   // the game (onSlow) to drop a quality tier (shadows, reflections, effects) and starts again from full resolution.
   autoScale(dt) {
-    const D = this.drs, pipe = this.pipe, L = D.ladder || (D.ladder = [1, 0.85, 0.7, 0.6, 0.5]);
+    const D = this.drs, pipe = this.pipe, L = D.ladder || (D.ladder = [1, 0.9, 0.8, 0.7, 0.6]);
     if ((typeof document !== 'undefined' && document.hidden) || !(dt > 0) || dt > 0.2) { D.n = 0; D.acc = 0; return; }
     D.n = (D.n || 0) + 1; D.acc = (D.acc || 0) + dt; D.cool = Math.max(0, (D.cool || 0) - dt);
     if (D.acc < 0.75 || D.n < 12) return;
     const avg = D.acc / D.n * 1000, gpu = pipe.gpuMs || 0; D.n = 0; D.acc = 0; D.avg = avg;
     if (!D.hz) D.hz = 60;
     if (avg < 10.4 && D.hz !== 120 && !D.no120) D.hz = 120;                          // frames this short: a high-refresh display
-    const fm = 1000 / D.hz, budget = fm * 0.82, min = D.hz === 120 ? Math.max(D.min, 0.7) : D.min;
+    // [lead] keep it crisp: render scale only goes to 0.8 before effects are traded instead (tier drop, never below medium);
+    // below 0.8 only once medium is reached. At 120 Hz the scale stays >= 0.9: past that, 60 Hz at full sharpness wins.
+    const fm = 1000 / D.hz, budget = fm * 0.82, soft = D.hz === 120 ? 0.9 : 0.8;
+    const floor = D.hz === 120 ? 0.9 : (D.tierFloor ? Math.max(D.min, 0.6) : soft);
     let i = L.indexOf(pipe.scale); if (i < 0) i = 0;
     const slow = avg > fm * 1.15 || gpu > budget * 1.12;
-    if (slow && i < L.length - 1 && L[i + 1] >= min) {
-      i += (avg > fm * 1.7 || gpu > budget * 1.7) && i < L.length - 2 && L[i + 2] >= min ? 2 : 1; D.cool = 4; D.stuck = 0;
-    } else if (slow) {                                                                  // already at the floor
+    if (slow && i < L.length - 1 && L[i + 1] >= floor) {
+      i += 1; D.cool = 4; D.stuck = 0;
+    } else if (slow) {                                                                  // at the floor for now
       D.stuck = (D.stuck || 0) + 1; if (D.stuck < 3) return; D.stuck = 0;
-      if (D.hz === 120) { D.hz = 60; D.no120 = true; i = 0; D.cool = 4; }              // settle for 60, full res
-      else if (this.onSlow && this.onSlow()) { i = 0; D.cool = 6; }                     // a cheaper tier, full res
+      if (D.hz === 120) { D.hz = 60; D.no120 = true; i = 0; D.cool = 4; }              // settle for 60, full sharpness
+      else if (!D.tierFloor && this.onSlow && this.onSlow()) { i = 0; D.cool = 6; }     // cheaper effects, full sharpness
+      else if (!D.tierFloor) { D.tierFloor = true; return; }                          // at medium: now resolution may go lower
       else return;
     } else if (i > 0 && D.cool <= 0 && avg < fm * 1.04 && (!gpu || gpu * (L[i - 1] / L[i]) ** 2 < budget * 0.85)) { i--; D.cool = gpu ? 2.5 : 8; D.stuck = 0; }
     else { D.stuck = 0; return; }

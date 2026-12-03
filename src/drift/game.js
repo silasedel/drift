@@ -98,8 +98,8 @@ export class Game {
     this.boot_.set(0.9, 'Rolling the car out');
     await this.loadCarModel(this.save.car);
     // [rp] 'auto' quality: a ~0.2 s GPU benchmark of the loaded scene picks the tier (null when it cannot measure, e.g. a hidden tab); dynamic resolution covers the rest
-    // [lead] auto quality keeps 60 FPS: when the lowest render scale still misses it, drop one tier (never below low)
-    this.renderer.onSlow = () => { if (this.settings.quality !== 'auto') return false; const n = ['ultra', 'high', 'medium', 'low'], k = n.indexOf(this.renderer.qualityName); if (k < 0 || k >= n.length - 1) return false; this.renderer.applyQuality(n[k + 1]); this.level && this.level.setupShadows(this.renderer.q); return true; };
+    // [lead] auto quality keeps 60 FPS: when the lowest render scale still misses it, drop one tier (never below medium)
+    this.renderer.onSlow = () => { if (this.settings.quality !== 'auto') return false; const n = ['ultra', 'high', 'medium'], k = n.indexOf(this.renderer.qualityName); if (k < 0 || k >= n.length - 1) return false; this.renderer.applyQuality(n[k + 1]); this.level && this.level.setupShadows(this.renderer.q); return true; };
     if (this.settings.quality === 'auto' && !P.has('dev')) { try { const b = this.autoTier = await this.renderer.benchmarkTier(); if (b && b.tier !== this.renderer.qualityName) { this.renderer.applyQuality(b.tier); this.level.setupShadows(this.renderer.q); } } catch (e) { /* keep the default tier */ } }
     this.booting = false; this.menus.loading(false);
     if (devMap) { this.boot_.el && this.boot_.el.remove(); this.boot_.el = null; } else await this.boot_.finish();
