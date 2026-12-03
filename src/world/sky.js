@@ -12,6 +12,7 @@ export class Sky {
       uSunDir: { value: new THREE.Vector3(0, 0.1, -1).normalize() },
       uSunColor: { value: new THREE.Color(1, 0.8, 0.6) },
       uSunSize: { value: 1.0 },
+      uSunDisc: { value: 1.0 },   // 0 = no hard disc (a sun lost in fog or below the horizon: only its glow)
       uSunGlow: { value: 1.0 },
       uStars: { value: 0 },
       uNebula: { value: 0 },
@@ -40,7 +41,7 @@ export class Sky {
       `,
       fragmentShader: /* glsl */`
         uniform vec3 uTop, uHorizon, uBottom, uSunDir, uSunColor, uNebulaA, uNebulaB;
-        uniform float uSunSize, uSunGlow, uStars, uNebula, uHorizonSharp, uTime, uBands;
+        uniform float uSunSize, uSunDisc, uSunGlow, uStars, uNebula, uHorizonSharp, uTime, uBands;
         uniform sampler2D uNoise; uniform float uCloud, uCloudScale; uniform vec3 uCloudLit, uCloudDark;
         uniform sampler2D uPano; uniform float uPanoMix, uPanoRot, uPanoLift; uniform vec4 uOver;
         float cn(vec2 p){ return texture2D(uNoise, p).r; }
@@ -84,7 +85,7 @@ export class Sky {
           }
           col += uSunColor * pow(sd, 6.0) * 0.35 * uSunGlow;
           col += uSunColor * pow(sd, 64.0) * 0.8 * uSunGlow;
-          col += uSunColor * smoothstep(0.9994 - 0.0008*uSunSize, 0.9997 - 0.0006*uSunSize, sd) * 6.0;
+          col += uSunColor * smoothstep(0.9994 - 0.0008*uSunSize, 0.9997 - 0.0006*uSunSize, sd) * 6.0 * uSunDisc;
           if (uPanoMix > 0.0) {
             float az = atan(d.x, -d.z) - uPanoRot;
             vec2 puv = vec2(fract(az / 6.2831853 + 0.5), clamp(0.5 + (asin(clamp(d.y, -1.0, 1.0)) + uPanoLift) / 3.14159265, 0.002, 0.998));
@@ -132,6 +133,7 @@ export class Sky {
     if (env.sunDir) u.uSunDir.value.copy(env.sunDir).normalize();
     if (env.sunColor !== undefined) u.uSunColor.value.set(env.sunColor);
     u.uSunSize.value = env.sunSize ?? 1;
+    u.uSunDisc.value = env.sunDisc ?? 1;
     u.uSunGlow.value = env.sunGlow ?? 1;
     u.uStars.value = env.stars ?? 0;
     u.uNebula.value = env.nebula ?? 0;

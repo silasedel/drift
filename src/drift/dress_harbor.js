@@ -1,160 +1,233 @@
-// HARBOR YARD: a container port before dawn. [td]
-// Everything is procedural and instanced: one mesh of corrugated containers (per-instance color), one mesh of plain
-// boxes for all the steelwork (cranes, light masts, ship, bollards), one of unlit lamp faces. Sodium floods feed the
-// shared lamp list (level.lampHeads: the halo pass and the wet-road mirror pick the nearest ones); six real point
-// lights follow the camera from mast to mast so the road is actually lit without paying for a light per mast.
+// HARBOR YARD: a container port at first light, in sea fog. [td]
+// The edge of the road is the container stacks themselves: the road's barrier is an invisible wall at the paved edge
+// (maps.js barrierShow: []) and row 0 of every block stands with its long side on that line. Containers are the library's
+// real 20 ft box (Industrial Props Pack 1, Container_01) baked onto 12 triangles (container_20.glb: corrugation, door gear,
+// dents and AO in the maps), instanced in 140 m chunks with a livery per instance, so ~10,000 of them cost a few draw calls.
+// Water-filled barriers close off the quay; ship-to-shore cranes straddle the quay apron; a ship lies alongside. Turn 3
+// (track tag 'stack') is THE STACK: concentric rings of containers stepping up to a pyramid inside the half-circle.
+// High masts with sodium floods feed the shared lamp list (halo pass); six real point lights follow the camera mast to mast.
 import * as THREE from 'three';
+import { hash, closureProps } from './dress_kit.js';
 
-const SODIUM = 0xffa040, RED = 0xff2a18, COOL = 0xcfe2ff;
-const PALETTE = [0x7d2a22, 0x26496b, 0x2f5a44, 0xa5562a, 0x6a6d70, 0x2c5f66, 0x8a3b2a, 0x1f3c5a];
-const TINTS = [0xffffff, 0xe8a090, 0x90b4e8, 0xf0b070, 0x9ccfa8, 0xd0d0d0, 0xe89078, 0x88a8d8];   // multiplied into the scanned containers' own paint
-const hash = (k) => { const x = Math.sin(k * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+const SODIUM = 0xffa040, RED = 0xff2a18, COOL = 0xcfe2ff, WHITE_LED = 0xe8eeff;
+// liveries (sRGB, multiplied into the baked grey paint): weighted toward the reds, blues, greys and whites a real yard shows
+const LIVERY = [[0x8e3a2e, 4], [0x2a4270, 3], [0x4a7ca0, 2], [0x36624a, 2], [0xb06a38, 1], [0x2f6a70, 2], [0x8a8d8f, 3], [0xc8c9c4, 2], [0xa88a3e, 1], [0x5a2a26, 2], [0x4a4c4f, 2], [0x6e4430, 2], [0x6f7246, 1]];
+const LW = LIVERY.reduce((a, l) => a + l[1], 0);
+const livery = (h) => { let x = h * LW; for (const [c, w] of LIVERY) { if ((x -= w) < 0) return c; } return LIVERY[0][0]; };
+const Lc = 6.05, Wc = 2.44, Hc = 2.578, GRIME = new THREE.Color(0x6a5c50);                                               // container_20.glb (a real 20 ft box)
 
-// corrugation: vertical ribs as a normal map, plus a grime map (rain streaks, a darker foot, rust freckles)
-function containerMaps() {
-  const W = 256, H = 256, cn = document.createElement('canvas'); cn.width = W; cn.height = 8; const gn = cn.getContext('2d'), img = gn.createImageData(W, 8);
-  for (let x = 0; x < W; x++) { const u = (x % 32) / 32, sl = u < 0.25 ? -1 : u < 0.5 ? 0 : u < 0.75 ? 1 : 0; for (let y = 0; y < 8; y++) { const o = (y * W + x) * 4; img.data[o] = 128 + sl * 90; img.data[o + 1] = 128; img.data[o + 2] = 230; img.data[o + 3] = 255; } }
-  gn.putImageData(img, 0, 0);
-  const nrm = new THREE.CanvasTexture(cn); nrm.wrapS = nrm.wrapT = THREE.RepeatWrapping; nrm.repeat.set(6, 1);
-  const cm = document.createElement('canvas'); cm.width = W; cm.height = H; const g = cm.getContext('2d');
-  const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.7, '#d8d4cc'); gr.addColorStop(1, '#8a8278'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
-  for (let k = 0; k < 90; k++) { const x = hash(k) * W, len = 30 + hash(k + 50) * 170; g.fillStyle = `rgba(40,30,22,${0.05 + hash(k + 9) * 0.12})`; g.fillRect(x, 0, 1 + hash(k + 3) * 3, len); }
-  for (let k = 0; k < 260; k++) { g.fillStyle = `rgba(96,44,18,${0.12 + hash(k + 700) * 0.3})`; g.fillRect(hash(k + 400) * W, hash(k + 500) * H, 1 + hash(k + 600) * 5, 1 + hash(k + 650) * 3); }
-  const map = new THREE.CanvasTexture(cm); map.colorSpace = THREE.SRGBColorSpace; map.wrapS = map.wrapT = THREE.RepeatWrapping; map.repeat.set(2, 1);
-  return { nrm, map };
+// points every `pitch` metres along a polyline of [x, z, s, heading] samples → chords [A, B] of length `len` (A at each
+// pitch mark). A chord that crosses a fold (the offset line running backwards on the inside of a tight bend) is dropped.
+function walk(pts, pitch, len) {
+  const cum = [0], ok = [true];
+  for (let k = 1; k < pts.length; k++) {
+    const a = pts[k - 1], b = pts[k], seg = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    cum.push(cum[k - 1] + seg); ok.push(seg > 0.02 && ((b[0] - a[0]) * Math.sin(a[3]) + (b[1] - a[1]) * Math.cos(a[3])) / seg > 0.5);
+  }
+  let j = 1; const at = (d) => { while (j < cum.length - 1 && cum[j] < d) j++; const f = (d - cum[j - 1]) / Math.max(1e-6, cum[j] - cum[j - 1]), a = pts[j - 1], b = pts[j]; return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f, j]; };
+  const out = [], L = cum[cum.length - 1];
+  for (let d = 0; d + len < L; d += pitch) {
+    const A = at(d), j0 = j, B = at(d + len); let good = true;
+    for (let k = j0; k <= B[3]; k++) if (!ok[k]) { good = false; break; }
+    if (good) out.push([A, B]);
+    j = j0;
+  }
+  return out;
 }
 
 export async function dressHarbor(level, A) {
-  const { track: tr, road, def, terrain } = level, ds = tr.ds, solids = level.solids;
-  const E = (s) => tr.val('rw', s) + (def.road.railOffset ?? 6.5);                     // centre line to the barrier
+  const { track: tr, road, def } = level, ds = tr.ds, n = tr.n;
+  const E = (s) => tr.val('rw', s) + road.railOff;                                        // centre line to the (invisible) wall
   const P = (s, t) => { const h = tr.heading(s); return { x: tr.x(s) - Math.cos(h) * t, z: tr.z(s) + Math.sin(h) * t, h, y: tr.y(s) }; };
-  const _pr = {}, other = (x, z, t) => tr.project(x, z, -1, _pr).d < Math.abs(t) - 2.5;    // true when another leg of the road is nearer than our own
-  const boxes = [], conts = [], glows = [], masts = [];
-  const box = (x, y, z, sx, sy, sz, yaw, hex, k = 1) => boxes.push([x, y, z, sx, sy, sz, yaw, hex, k]);
-  const lbox = (o, dt, up, ds2, sx, sy, sz, hex, k = 1) => box(o.x - Math.cos(o.h) * dt + Math.sin(o.h) * ds2, o.y + up, o.z + Math.sin(o.h) * dt + Math.cos(o.h) * ds2, sx, sy, sz, o.h, hex, k);   // in a road frame: dt across (+ right), ds2 along
-  const lamp = (x, y, z, hex, k, radius = 0.5, kind = 'flood') => { level.lampHeads.push({ position: new THREE.Vector3(x, y, z), color: new THREE.Color(hex).multiplyScalar(k), radius, kind, dir: new THREE.Vector3(0, -1, 0) }); glows.push([x, y, z, radius * 1.6, hex]); };
+  const boxes = [], conts = [], glows = [], masts = [], waterB = [], bollards = [], clutter = { pallet_stack: [], crate_stack: [], barrel: [] };
+  const box = (x, y, z, sx, sy, sz, yaw, hex, k = 1, pitch = 0) => boxes.push([x, y, z, sx, sy, sz, yaw, hex, k, pitch]);
+  const lbox = (o, dt, up, al, sx, sy, sz, hex, k = 1, pitch = 0) => box(o.x - Math.cos(o.h) * dt + Math.sin(o.h) * al, o.y + up, o.z + Math.sin(o.h) * dt + Math.cos(o.h) * al, sx, sy, sz, o.h, hex, k, pitch);   // road frame: dt across (+ right), al along
+  const night = !!def.night;
+  const lamp = (x, y, z, hex, k, radius = 0.5, kind = 'flood', glow = true) => { if (!night) return; level.lampHeads.push({ position: new THREE.Vector3(x, y, z), color: new THREE.Color(hex).multiplyScalar(k), radius, kind, dir: new THREE.Vector3(0, -1, 0) }); if (glow) glows.push([x, y, z, radius, hex]); };
+  // distance from (x, z) to the nearest point of ANY leg of the road, and the wall offset there
+  const _pr = {}; const clearOf = (x, z, need) => { tr.project(x, z, -1, _pr); return _pr.d - E(_pr.s) >= need; };
 
-  // ---- where things are: the quay is the longest straight, the crane circle the biggest corner, the reefer row the S after it
-  const iA = Math.round(road.sStart / ds), iB = Math.round(road.sFinish / ds);
-  let qa = iA, qb = iA, run = 0, a0 = iA;
-  for (let i = iA; i <= iB; i++) { if (Math.abs(tr.curvature(i * ds)) < 1 / 600) { if (!run) a0 = i; run++; if (run > qb - qa) { qa = a0; qb = i; } } else run = 0; }
-  const sQ0 = qa * ds + 30, sQ1 = qb * ds - 30, big = road.corners.reduce((m, c) => (c.angle > m.angle ? c : m), road.corners[0]);
-  const waterSide = big.dir === 'R' ? -1 : 1;                                         // the road turns away from the water at the end of the quay
-  const reefer = road.corners.filter((c) => c.sApex > big.sApex).slice(0, 2), sR0 = reefer.length ? reefer[0].i0 * ds - 40 : 0, sR1 = reefer.length > 1 ? reefer[1].i1 * ds + 40 : 0;
+  // ---- where things are
+  const waterSide = (def.riverSide ?? -1) < 0 ? 0 : 1;                                   // rail index (0 = left) on the water
+  let sQa = 1e9, sQb = -1e9; for (let i = 0; i < n; i++) if (tr.ch.river[i] > 40) { sQa = Math.min(sQa, i * ds); sQb = Math.max(sQb, i * ds); }
+  const quayZone = (s) => s > sQa - 46 && s < sQb + 46;
+  const stack = (tr.tags || []).find((g) => g.tag === 'stack'), big = road.corners.reduce((m, c) => (c.angle > m.angle ? c : m), road.corners[0]);
+  const stackSide = big.dir === 'R' ? 1 : 0, inStack = (s, pad = 0) => stack && s > stack.s0 - pad && s < stack.s1 + pad;
+  const reefer = (s) => stack && s > stack.s1 + 30 && s < stack.s1 + 330;
 
-  // ---- container stacks along both sides of every lane (solid at ground level)
-  const L = 6.06, Hc = 2.6, Wc = 2.44, pitch = 6.35;                                  // the library's 20 ft boxes (container_a / container_b)
-  for (let s = road.sStart - 150; s < road.sFinish + 250; s += pitch) for (const side of [-1, 1]) {
-    if (s < 4 || s > tr.length - 4) continue;
-    const k = tr.curvature(s), inside = (k > 0 ? -1 : 1) === side && Math.abs(k) > 1 / 140;
-    if (inside) continue;                                                             // the inside of a corner is left as open apron
-    if (side === waterSide && s > sQ0 - 60 && s < sQ1 + 60) continue;                  // the quay edge belongs to the cranes and the ship
-    const blk = Math.floor(s / (pitch * 4)) * 2 + (side > 0 ? 1 : 0);
-    if (hash(blk * 7.3) < 0.1) continue;                                              // a gap: an aisle into the yard
-    const cold = s > sR0 && s < sR1, rows = 1 + (hash(blk * 3.1) < 0.3 ? 1 : 0), tiers = 2 + Math.floor(hash(blk * 1.7) * 3.2);
-    for (let r = 0; r < rows; r++) {
-      const t = side * (E(s) + 1.5 + Wc / 2 + r * (Wc + 0.25)), p = P(s, t); if (other(p.x, p.z, t)) continue;
-      const n = Math.max(1, tiers - (r ? Math.floor(hash(blk + r * 5 + Math.floor(s)) * 2) : 0) - (hash(Math.floor(s) * 0.77 + side) < 0.25 ? 1 : 0));
-      for (let j = 0; j < n; j++) { const q = Math.floor(s * 3.7) + j * 13 + r * 29 + (side > 0 ? 500 : 0); conts.push([p.x + (hash(q) - 0.5) * 0.1, p.y + j * Hc, p.z + (hash(q + 1) - 0.5) * 0.1, p.h + (hash(q + 5) < 0.5 ? Math.PI : 0), cold ? 0xdfe3e6 : TINTS[Math.floor(hash(q + 2) * TINTS.length)], 0.75 + hash(q + 3) * 0.35, s, hash(q + 4) < 0.5 ? 0 : 1]); }
-      if (r === 0) solids.push({ x: p.x, z: p.z, hx: Wc / 2 + (rows - 1) * (Wc + 0.25) / 2, hz: L / 2 + 0.15, yaw: p.h });
-      if (cold && r === 0) lbox(P(s, side * (E(s) + 1.5 - 0.2)), 0, 1.2, -L / 2 + 0.5, 0.25, 1.9, 0.9, 0x2a2c30);   // the refrigeration unit on the end
+  // ---- container rows along both walls. Each row follows its own offset of the wall line (so rows never interpenetrate on
+  // the inside of a corner) and is cut into bays of one container plus a small gap; rows behind the first leave aisles.
+  const R0 = 0.12 + Wc / 2, ROW = Wc + 0.34;
+  const mastAt = [];                                                                     // s of the high masts (their aisle is kept clear)
+  for (let s = road.iMin * ds + 30, m = 0; s < road.iMax * ds - 10; s += 84, m++) mastAt.push([s, m % 2]);
+  const nearMast = (s, sd, d) => mastAt.some(([ms, msd]) => msd === sd && Math.abs(ms - s) < d);
+  for (let sd = 0; sd < 2; sd++) {
+    const side = sd ? 1 : -1;
+    for (let r = 0; r < 14; r++) {
+      const off = R0 + r * ROW, pts = [];
+      for (let i = 2; i < n - 2; i++) {
+        const h = tr.head[i], t = side * (road.rw[i] + road.railOff + off);
+        pts.push([tr.px[i] - Math.cos(h) * t, tr.pz[i] + Math.sin(h) * t, i * ds, h]);
+      }
+      // walk the row line in bays: exact points every `pitch` metres along it, one container per chord
+      const pitch = Lc + (r === 0 ? 0.14 : 0.3), bays = walk(pts, pitch, Lc);
+      let bay = 0;
+      for (const [A0, B0] of bays) {
+        bay++;
+        const cx = (A0[0] + B0[0]) / 2, cz = (A0[1] + B0[1]) / 2, s = (A0[2] + B0[2]) / 2, yaw = Math.atan2(B0[0] - A0[0], B0[1] - A0[1]), a = A0;
+        const isStack = sd === stackSide && inStack(s, 10);
+        if (r >= (isStack ? 14 : 5)) continue;
+        if (sd === waterSide && quayZone(s)) continue;                                       // the quay apron belongs to the cranes
+        if (r > 0 && !isStack && (bay % 8 === 0 || nearMast(s, sd, 5))) continue;            // aisles between blocks, and round the masts
+        if (!clearOf(cx, cz, Wc / 2 + 0.02)) continue;                                       // never into another leg's road
+        const blk = Math.floor(bay / 5) * 31 + sd * 7 + r * 13 + Math.floor(s / 400) * 101;
+        let tiers;
+        if (isStack) tiers = Math.min(6, 2 + Math.floor(r * 0.45 + hash(bay * 3.1 + r) * 0.9));   // the pyramid
+        else if (r === 0) tiers = [1, 2, 2, 3, 3, 3, 4][Math.floor(hash(blk * 1.31) * 7)] - (hash(bay * 7.7 + sd) < 0.12 ? 1 : 0);
+        else tiers = [2, 3, 3, 4, 4, 5][Math.floor(hash(blk * 2.17 + r) * 6)] - (hash(bay * 5.3 + r * 9) < 0.15 ? 1 : 0);
+        if (tiers < 1) tiers = 1;
+        const y0 = tr.py[Math.min(n - 1, Math.round(s / ds))] - 0.02, cold = reefer(s) && sd !== stackSide && r < 3;
+        for (let j = 0; j < tiers; j++) {
+          const q = bay * 17 + j * 7 + r * 131 + sd * 977, jx = (hash(q) - 0.5) * 0.06, jz = (hash(q + 1) - 0.5) * 0.08;
+          conts.push([cx + jx, y0 + j * Hc + hash(q + 9) * 0.012, cz + jz, yaw + (hash(q + 5) < 0.5 ? Math.PI : 0) + (hash(q + 6) - 0.5) * 0.004, cold ? 0xe6e8e6 : livery(hash(q + 2)), 0.78 + hash(q + 3) * 0.3, s]);
+        }
+        if (r === 1 && !isStack && hash(bay * 9.1 + sd) < 0.09) {                            // pallets and drums in the aisle mouths
+          const kind = ['pallet_stack', 'crate_stack', 'barrel'][Math.floor(hash(bay + sd * 3) * 3)], ax = cx, az = cz;
+          for (let u = 0; u < 3; u++) clutter[kind].push([ax + Math.sin(yaw) * (Lc / 2 + 1.2 + u * 1.5), y0, az + Math.cos(yaw) * (Lc / 2 + 1.2 + u * 1.5), yaw + hash(bay + u) * 0.5, 1, null, s]);
+        }
+      }
     }
   }
 
-  // ---- light masts: sodium floods every 64 m, alternating sides, behind the barrier
-  for (let s = road.sStart - 90, m = 0; s < road.sFinish + 200; s += 64, m++) {
-    const side = m % 2 ? 1 : -1, onQuay = s > sQ0 - 40 && s < sQ1 + 40; if (onQuay && side === waterSide) continue;
-    const t = side * (E(s) + 0.7), p = P(s, t); if (other(p.x, p.z, t)) continue;
-    const H = 21;
-    box(p.x, p.y + H / 2, p.z, 0.36, H, 0.36, p.h, 0x3a3d40); box(p.x, p.y + 0.5, p.z, 1.1, 1.0, 1.1, p.h, 0x77756f);
-    const hx = p.x + Math.cos(p.h) * side * 3.2, hz = p.z - Math.sin(p.h) * side * 3.2;   // the arm reaches over the lane
-    lbox(p, -side * 1.6, H, 0, 3.4, 0.18, 0.18, 0x3a3d40); box(hx, p.y + H - 0.15, hz, 1.5, 0.3, 0.8, p.h, 0x25272a);
-    lamp(hx, p.y + H - 0.4, hz, SODIUM, 26, 0.6); masts.push(new THREE.Vector3(hx, p.y + H - 0.6, hz));
-    solids.push({ x: p.x, z: p.z, r: 0.6 });
+  // ---- yard lighting: the library's cobra-head street lights (Street Lamp Pack 1, lamp_arm), scaled up to yard poles, in an
+  // aisle behind the first row with the arm reaching out over the wall toward the lane
+  const poles = [];
+  for (const [s, sd] of mastAt) {
+    const side = sd ? 1 : -1; if (sd === waterSide && quayZone(s)) continue;
+    const t = side * (E(s) + R0 + ROW * 0.55), p = P(s, t); if (!clearOf(p.x, p.z, 3)) continue;
+    poles.push([p.x, p.y - 0.02, p.z, Math.atan2(side * Math.cos(p.h), -side * Math.sin(p.h)), 1.75, null, s]);
+    if (night) { const hx = p.x + Math.cos(p.h) * side * 5.2, hz = p.z - Math.sin(p.h) * side * 5.2; lamp(hx, p.y + 12.8, hz, SODIUM, 18, 0.5, 'flood'); masts.push(new THREE.Vector3(hx, p.y + 12.5, hz)); }
   }
 
-  // ---- ship-to-shore gantry cranes along the quay: legs astride the apron, boom out over the ship, floods under the girder
-  const crane = (s, hue) => {
-    const o = P(s, 0), w = waterSide, e = E(s), tL = w * (e + 4), tS = w * (e + 27), H = 44, body = hue, dark = 0x2b2e33;
-    for (const t of [tL, tS]) for (const a of [-9, 9]) { lbox(o, t, H / 2, a, 1.3, H, 1.3, body); lbox(o, t, 0.6, a, 2.6, 1.2, 3.4, dark); }
-    for (const t of [tL, tS]) { lbox(o, t, 12, 0, 1.0, 1.2, 18, body); lbox(o, t, H, 0, 1.2, 1.6, 19.3, body); }
-    for (const a of [-9, 9]) { lbox(o, (tL + tS) / 2, 12, a, Math.abs(tS - tL), 1.0, 1.0, body); lbox(o, (tL + tS) / 2, H, a, Math.abs(tS - tL), 1.4, 1.2, body); }
-    const b0 = w * (e - 12), b1 = w * (e + 27 + 46);                                    // back reach over the lane, boom over the water
-    for (const a of [-3.2, 3.2]) lbox(o, (b0 + b1) / 2, H + 2.2, a, Math.abs(b1 - b0), 2.2, 1.1, body);
-    lbox(o, w * (e + 10), H + 6, 0, 9, 6, 8, 0x55585c, 0.9);                            // machinery house
-    lbox(o, w * (e + 27), H + 15, 0, 1.2, 28, 1.2, body); lbox(o, w * (e + 4), H + 9, 0, 1.0, 16, 1.0, body);   // A-frame posts
-    lbox(o, w * (e + 27 + 23), H + 16, 0, 47, 0.3, 0.3, dark); lbox(o, w * (e + 15.5), H + 23, 0, 24, 0.3, 0.3, dark);   // stays (drawn level: they are lost in the fog)
-    lbox(o, w * (e + 27 + 18), H - 0.4, 0, 5, 2.4, 4.6, dark); lbox(o, w * (e + 27 + 18), H - 16, 0, 0.12, 30, 0.12, dark); lbox(o, w * (e + 27 + 18), H - 31.6, 0, 2.6, 0.5, 12.4, 0xb89a2a);   // trolley, falls, spreader
-    for (const [t, a] of [[b0 + w * 3, 0], [w * (e + 27 + 18), 0]]) { const q = P(s + a, t); lamp(q.x, o.y + H + 0.9, q.z, SODIUM, 30, 0.7); if (Math.abs(t - (b0 + w * 3)) < 0.01) masts.push(new THREE.Vector3(q.x, o.y + 22, q.z)); }
-    for (const [t, up] of [[w * (e + 27), H + 29.4], [b1, H + 3.8], [b0, H + 3.8]]) { const q = P(s, t); lamp(q.x, o.y + up, q.z, RED, 9, 0.35, 'lamp'); }
-    for (const t of [tL, tS]) for (const a of [-9, 9]) { const q = P(s + a, t); solids.push({ x: q.x, z: q.z, r: 1.6 }); }
+  // ---- the quay: water-filled barriers on the wall line, the apron, the quay edge, cranes and the ship
+  const qa = Math.max(road.iMin * ds, sQa - 46), qb = Math.min(road.iMax * ds, sQb + 46), wS = waterSide ? 1 : -1;
+  {
+    // barriers: one continuous line of red and white water-filled blocks, set 0.3 m behind the wall line
+    const pts = []; for (let i = Math.floor(qa / ds); i <= Math.ceil(qb / ds); i++) { const h = tr.head[i], t = wS * (road.rw[i] + road.railOff + 0.28); pts.push([tr.px[i] - Math.cos(h) * t, tr.pz[i] + Math.sin(h) * t, i * ds]); }
+    let cnt = 0;
+    for (const [a, b] of walk(pts.map((p) => [p[0], p[1], p[2], tr.heading(p[2])]), 2.04, 2.0)) waterB.push([(a[0] + b[0]) / 2, tr.py[Math.round(b[2] / ds)] - 0.01, (a[1] + b[1]) / 2, Math.atan2(b[0] - a[0], b[1] - a[1]) + Math.PI / 2, 1, cnt++ % 2, b[2]]);
+  }
+  const sM = (sQa + sQb) / 2, Wq = (s) => tr.val('w', s);
+  // quay edge: a concrete cope beam with yellow-black paint, rubber fenders down the face, iron bollards every 16 m
+  for (let s = sQa - 20; s <= sQb + 20; s += 4) {
+    const o = P(s, 0), tq = wS * (Wq(s) - 0.9), y = o.y;
+    lbox(o, tq, -4.0, 0, 1.8, 8.2, 4.05, 0x7c7a74, 0.85);                                  // quay wall down into the water
+    lbox(o, tq - wS * 0.55, 0.12, 0, 0.7, 0.26, 4.0, Math.round(s / 4) % 2 ? 0xc7a21e : 0x1c1c1e);
+    if (Math.round(s / 4) % 3 === 0) lbox(o, tq + wS * 0.98, -1.4, 0, 0.45, 2.4, 1.5, 0x111113, 1);   // fender
+    if (Math.round(s / 4) % 4 === 0) { const q = P(s, tq - wS * 0.25); bollards.push([q.x, y - 0.01, q.z, q.h + hash(s) * 0.4, 1, null, s]); }   // the library's cast-iron dock bollard
+  }
+  // ship-to-shore cranes: landside leg row behind the barriers, waterside row near the edge; boom out over the ship
+  const crane = (s, body) => {
+    const o = P(s, 0), e = E(s), tL = wS * (e + 5), tS = wS * (Wq(s) - 3.2), H = 46, dark = 0x2b2e33, wht = 0xd6d6d0, span = Math.abs(tS - tL), mid = (tL + tS) / 2;
+    for (const t of [tL, tS]) for (const a of [-9, 9]) { lbox(o, t, H / 2, a, 1.4, H, 1.4, body); lbox(o, t, 0.7, a, 2.8, 1.4, 3.6, dark); lbox(o, t, 0.25, a, 1.0, 0.5, 4.4, 0x555658); }
+    for (const t of [tL, tS]) { lbox(o, t, 13, 0, 1.0, 1.3, 18.6, body); lbox(o, t, H, 0, 1.3, 1.8, 19.6, body); for (const u of [13, 29]) lbox(o, t, (u + (u === 13 ? 29 : H)) / 2, 0, 0.5, Math.hypot(16, 18) * (u === 13 ? 1 : 1.06), 0.5, body, 1, (u === 13 ? 1 : -1) * Math.atan2(18, 16)); }
+    for (const a of [-9, 9]) { lbox(o, mid, 13, a, span, 1.1, 1.0, body); lbox(o, mid, H, a, span, 1.5, 1.3, body); lbox(o, mid, 29, a, span, 0.7, 0.7, body); }
+    const b0 = wS * (e - 14), b1 = wS * (Wq(s) + 52), bl = Math.abs(b1 - b0), bm = (b0 + b1) / 2;
+    for (const a of [-2.6, 2.6]) { lbox(o, bm, H + 2.4, a, bl, 0.7, 0.7, body); lbox(o, bm, H + 5.4, a, bl, 0.55, 0.55, body); }   // boom: bottom and top chords
+    for (let u = -bl / 2 + 3; u < bl / 2; u += 6) for (const a of [-2.6, 2.6]) { lbox(o, bm + wS * u, H + 3.9, a, 0.3, 3.0, 0.3, body); lbox(o, bm + wS * (u + 3), H + 3.9, a, 0.22, 4.2, 0.22, body, 1, 0); }
+    lbox(o, wS * (e + 9), H + 7.5, 0, 10, 6.5, 8.5, wht, 0.85);                             // machinery house
+    lbox(o, wS * (e + 12), H - 3, 0, 3.2, 3.0, 3.4, wht, 0.9);                              // driver's cab (lit)
+    lbox(o, tS, H + 17, 0, 1.3, 32, 1.3, body); lbox(o, tL, H + 10, 0, 1.1, 18, 1.1, body);   // A-frame
+    lbox(o, wS * (Wq(s) + 24), H + 18, 0, 55, 0.25, 0.25, dark, 1, 0); lbox(o, wS * (e + 10), H + 25, 0, 28, 0.25, 0.25, dark);   // forestays and backstays (level: lost in the fog)
+    const tT = wS * (Wq(s) + 20); lbox(o, tT, H + 1.2, 0, 5.4, 2.4, 5.0, dark); lbox(o, tT, H - 15, 0, 0.12, 30, 0.12, dark); lbox(o, tT, H - 30.6, 0, 2.6, 0.55, 12.4, 0xc49a22);   // trolley, falls, spreader
+    for (const t of [wS * (e + 1), tT]) { const q = P(s, t); lamp(q.x, o.y + H + 0.6, q.z, SODIUM, 30, 0.7, 'flood'); }
+    masts.push(new THREE.Vector3(P(s, wS * (e + 3)).x, o.y + H - 2, P(s, wS * (e + 3)).z));
+    for (const [t, up] of [[tS, H + 33.6], [b1, H + 6], [b0, H + 6]]) { const q = P(s, t); lamp(q.x, o.y + up, q.z, RED, 6, 0.3, 'lamp'); }
+    { const q = P(s, wS * (e + 12)); glows.push([q.x, o.y + H - 2.6, q.z, 0.9, COOL, 0.6]); }
   };
-  const nCr = Math.max(2, Math.floor((sQ1 - sQ0) / 95));
-  for (let k = 0; k < nCr; k++) crane(sQ0 + 40 + k * ((sQ1 - sQ0 - 80) / Math.max(1, nCr - 1)), [0x33566f, 0x8a3a26, 0x33566f, 0x6b6f3a, 0x8a3a26][k % 5]);
-
-  // ---- the moored ship: hull, deck cargo, accommodation block with a few lit windows
+  const CR = [0x2f5f8a, 0xa83224, 0x2f5f8a, 0xd0cfc8, 0xa83224], nCr = Math.max(2, Math.round((sQb - sQa - 60) / 85));
+  for (let k = 0; k < nCr; k++) crane(sQa + 30 + k * ((sQb - sQa - 60) / Math.max(1, nCr - 1)), CR[k % CR.length]);
+  // the moored ship: dark hull with a red boot-top, white accommodation aft, deck cargo of real containers in 40 ft bays
   {
-    const sM = (sQ0 + sQ1) / 2, o = P(sM, 0), w = waterSide, t = w * (E(sM) + 31 + 19), LEN = Math.min(300, sQ1 - sQ0 + 40);
-    lbox(o, t, 5.5, 0, 34, 17, LEN, 0x14202b); lbox(o, t, -1.2, 0, 34.3, 3.6, LEN + 0.3, 0x5a2018); lbox(o, t, 14.2, 0, 34.6, 0.5, LEN + 0.6, 0x9a9c9a, 0.8);
-    lbox(o, t, 26, -LEN / 2 + 26, 30, 24, 16, 0xc8c9c4, 0.75); lbox(o, t, 40.5, -LEN / 2 + 26, 36, 3.2, 12, 0xc8c9c4, 0.75); lbox(o, t, 46, -LEN / 2 + 36, 6, 10, 7, 0x8a3a26);
-    for (let a = -LEN / 2 + 44; a < LEN / 2 - 16; a += 12.9) for (let c = -5; c <= 5; c++) {
-      const n = 2 + Math.floor(hash(a * 0.31 + c * 1.7) * 3.6), q = P(sM + a, t + c * (Wc + 0.2));
-      for (let j = 0; j < n; j++) { const id = Math.floor(a * 5 + c * 17 + j * 91); box(q.x, o.y + 14.5 + Hc / 2 + j * Hc, q.z, Wc, Hc, 12.19, q.h, PALETTE[Math.floor(hash(id) * PALETTE.length)], 0.6 + hash(id + 1) * 0.35); }
+    const LEN = Math.min(280, sQb - sQa + 30), o = P(sM, 0), beam = 36, tC = wS * (Wq(sM) + 3 + beam / 2), y = o.y;
+    lbox(o, tC, 4.5, 0, beam, 17, LEN, 0x161d26); lbox(o, tC, -2.2, 0, beam + 0.3, 3.4, LEN + 0.3, 0x5a1f18); lbox(o, tC, 13.3, 0, beam + 0.4, 0.5, LEN + 0.6, 0x8e908e, 0.8);
+    lbox(o, tC, 9, LEN / 2 + 8, beam * 0.55, 13, 18, 0x161d26); lbox(o, tC, 9, -LEN / 2 - 6, beam * 0.7, 12, 14, 0x161d26);   // bow and stern
+    lbox(o, tC, 27, -LEN / 2 + 22, beam - 4, 26, 15, 0xd8d8d2, 0.75); lbox(o, tC, 41.5, -LEN / 2 + 22, beam + 4, 2.6, 11, 0xd8d8d2, 0.75); lbox(o, tC, 46, -LEN / 2 + 31, 6, 9, 7, 0xa83224);
+    for (let f = 0; f < 5; f++) for (let k = -5; k <= 5; k++) if (hash(f * 13 + k) < 0.4) { const q = P(sM - LEN / 2 + 15.2, tC + wS * k * 3.0); glows.push([q.x, y + 17 + f * 2.8, q.z, 0.28, hash(k + f) < 0.6 ? 0xffd9a0 : COOL, 0.5]); }
+    for (let a = -LEN / 2 + 40; a < LEN / 2 - 8; a += 12.9) for (let c = -6; c <= 6; c++) {
+      const nT = 2 + Math.floor(hash(a * 0.31 + c * 1.7) * 4.5), q0 = P(sM + a - 3.1, tC + wS * c * (Wc + 0.12)), q1 = P(sM + a + 3.1, tC + wS * c * (Wc + 0.12));
+      for (let j = 0; j < nT; j++) for (const q of [q0, q1]) { const id = Math.floor(a * 5 + c * 17 + j * 91 + (q === q1 ? 7 : 0)); conts.push([q.x, y + 13.55 + j * Hc, q.z, q.h, livery(hash(id)), 0.7 + hash(id + 1) * 0.3, sM + a]); }
     }
-    for (let k = 0; k < 9; k++) { const q = P(sM - LEN / 2 + 20 + (k % 3) * 5, t - w * 15.2); glows.push([q.x, o.y + 22 + Math.floor(k / 3) * 5.5, q.z, 0.7, COOL]); }
-    for (const a of [-LEN / 2 + 26, LEN / 2 - 6]) { const q = P(sM + a, t); lamp(q.x, o.y + (a < 0 ? 44 : 17), q.z, COOL, 10, 0.45, 'lamp'); }
-    // quay edge: fender beam, bollards, hazard paint; then black water out to the fog
-    const tq = w * (E(sM) + 30);
-    for (let a = -LEN / 2 - 40; a <= LEN / 2 + 40; a += 4) { const q = P(sM + a, tq); box(q.x, o.y + 0.25, q.z, 0.6, 0.5, 4, q.h, Math.round(a / 4) % 2 ? 0xb89a2a : 0x1c1c1e); if (Math.round(a / 4) % 5 === 0) box(q.x - Math.cos(q.h) * w * -1.4, o.y + 0.45, q.z + Math.sin(q.h) * w * -1.4, 0.7, 0.9, 0.7, q.h, 0x1c1c1e); }
+    for (const a of [-LEN / 2 + 22, LEN / 2 - 6]) { const q = P(sM + a, tC); lamp(q.x, y + (a < 0 ? 48 : 16), q.z, WHITE_LED, 6, 0.35, 'lamp'); }
+    // hull detail on the quay side: weld seams, the white draft line, and mooring lines from the bollards up to the deck
+    const tF = tC - wS * (beam / 2 + 0.06);
+    for (const [up, hh, hex, k] of [[12.2, 0.12, 0x0c1016, 1], [8.0, 0.08, 0x0c1016, 1], [3.2, 0.08, 0x0c1016, 1], [0.35, 0.16, 0xd8d8d0, 0.6]]) lbox(o, tF, up, 0, 0.05, hh, LEN - 2, hex, k);
+    for (let a = -LEN / 2 + 12; a < LEN / 2; a += 12) lbox(o, tF, 6.5, a, 0.05, 11, 0.06, 0x0c1016);
+    for (const a of [-LEN / 2 + 10, -LEN / 2 + 26, LEN / 2 - 10, LEN / 2 - 30, -20, 24]) {
+      const b = P(sM + a, wS * (Wq(sM + a) - 0.9 - 0.2)), d = P(sM + a + (a < 0 ? -9 : 9), tF), dx = d.x - b.x, dz = d.z - b.z, hz = Math.hypot(dx, dz), dy = 12.6;
+      box((b.x + d.x) / 2, y + 0.6 + dy / 2, (b.z + d.z) / 2, 0.07, 0.07, Math.hypot(hz, dy), Math.atan2(dx, dz), 0x8a8270, 0.8, -Math.atan2(dy, hz));
+    }
   }
 
-  // ---- the crane circle: a pedestal crane in the middle of the roundabout, four floods on its mast
-  {
-    const inS = big.dir === 'R' ? 1 : -1, c = P(big.sApex, inS * big.radius), y = c.y;
-    box(c.x, y + 1.6, c.z, 16, 3.2, 16, 0.4, 0x77756f); box(c.x, y + 4.2, c.z, 9, 2.0, 9, 0.4, 0x5d5c58);
-    for (const [dx, dz] of [[-2, -2], [2, -2], [-2, 2], [2, 2]]) box(c.x + dx, y + 30, c.z + dz, 0.5, 52, 0.5, 0, 0xb8862a);
-    for (let u = 8; u < 56; u += 4) { box(c.x, y + u, c.z - 2, 4.4, 0.3, 0.3, 0, 0xb8862a); box(c.x, y + u, c.z + 2, 4.4, 0.3, 0.3, 0, 0xb8862a); box(c.x - 2, y + u, c.z, 0.3, 0.3, 4.4, 0, 0xb8862a); box(c.x + 2, y + u, c.z, 0.3, 0.3, 4.4, 0, 0xb8862a); }
-    box(c.x + 14, y + 57.5, c.z, 64, 1.8, 1.8, 0, 0xb8862a); box(c.x - 13, y + 56.4, c.z, 6, 4, 4, 0, 0x4a4c50); box(c.x, y + 62, c.z, 1.2, 8, 1.2, 0, 0xb8862a);
-    for (const [dx, dz] of [[-9, -9], [9, -9], [-9, 9], [9, 9]]) { lamp(c.x + dx, y + 26, c.z + dz, SODIUM, 34, 0.8); box(c.x + dx * 0.6, y + 26.4, c.z + dz * 0.6, Math.abs(dx) * 0.9, 0.25, 0.25, dx * dz > 0 ? -Math.PI / 4 : Math.PI / 4, 0xb8862a); }
-    masts.push(new THREE.Vector3(c.x, y + 24, c.z)); lamp(c.x, y + 66.4, c.z, RED, 9, 0.35, 'lamp'); lamp(c.x + 45.5, y + 58.8, c.z, RED, 9, 0.35, 'lamp');
-    solids.push({ x: c.x, z: c.z, hx: 8, hz: 8, yaw: 0.4 });
+  // ---- THE STACK: a tall mast on top of the pyramid, floods all round
+  if (stack && night) {
+    const inS = stackSide ? 1 : -1, c = P(big.sApex, inS * big.radius), y = c.y + 6 * Hc, H = 26;
+    box(c.x, y + H / 2, c.z, 0.5, H, 0.5, 0, 0x6e7276);
+    for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; const fx = c.x + Math.sin(a) * 1.4, fz = c.z + Math.cos(a) * 1.4; box(fx, y + H - 0.3, fz, 0.7, 0.5, 0.42, a, 0x2a2c2f, 1, 0.5); glows.push([fx, y + H - 0.58, fz, 0.26, SODIUM]); }
+    lamp(c.x, y + H + 1, c.z, RED, 5, 0.2, 'lamp');
+    for (const a of [0, Math.PI / 2, Math.PI, Math.PI * 1.5]) { lamp(c.x + Math.sin(a) * 2, y + H - 0.6, c.z + Math.cos(a) * 2, SODIUM, 22, 0.6, 'flood', false); }
+    masts.push(new THREE.Vector3(c.x, y + H - 1, c.z));
   }
 
-  // ---- build the three instanced meshes
-  const M = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), sc = new THREE.Vector3(), col = new THREE.Color();
-  // containers: the scanned models, instanced in 160 m chunks so the ones lost in the fog are not drawn at all
+  // ---- build: containers (chunked, culled), steelwork, lamp faces, water barriers, clutter
+  const M = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), sc = new THREE.Vector3(), col = new THREE.Color(), e3 = new THREE.Euler();
   const chunks = [];
   {
-    const kinds = A ? await Promise.all(['container_a', 'container_b'].map((n) => A.loadPropMeshes(n).catch(() => []))) : [[], []];
-    const { nrm, map } = containerMaps(), fallback = [{ geometry: new THREE.BoxGeometry(Wc, Hc, L).translate(0, Hc / 2, 0), material: new THREE.MeshStandardMaterial({ map, normalMap: nrm, roughness: 0.62, metalness: 0.25 }) }];
-    const groups = new Map();
-    for (const c of conts) { const key = Math.floor(c[6] / 160) * 2 + c[7]; if (!groups.has(key)) groups.set(key, []); groups.get(key).push(c); }
-    for (const [key, list] of groups) {
-      const parts = (kinds[key & 1] && kinds[key & 1].length) ? kinds[key & 1] : fallback, grp = new THREE.Group(); let cx = 0, cz = 0;
-      for (const c of list) { cx += c[0]; cz += c[2]; } cx /= list.length; cz /= list.length;
-      for (const part of parts) {
-        const im = new THREE.InstancedMesh(part.geometry, part.material, list.length);
-        list.forEach((c, i) => { M.compose(v.set(c[0], c[1], c[2]), q.setFromAxisAngle(up, c[3]), sc.set(1, 1, 1)); im.setMatrixAt(i, M); im.setColorAt(i, col.set(c[4]).multiplyScalar(c[5])); });
-        im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false; grp.add(im);
-      }
-      grp.name = 'harbor:containers'; level.root.add(grp); chunks.push({ grp, x: cx, z: cz });
+    let parts = A ? await A.loadPropMeshes('container_20').catch(() => []) : [];
+    if (!parts.length) parts = [{ geometry: new THREE.BoxGeometry(Wc, Hc, Lc).translate(0, Hc / 2, 0), material: new THREE.MeshStandardMaterial({ color: 0xbcbcbc, roughness: 0.6, metalness: 0.2 }) }];
+    const mats = parts.map((p) => { const m = p.material.clone(); m.envMapIntensity = 0.55; return m; });
+    const groups = new Map(), CH = 140;
+    for (const c of conts) { const key = Math.floor(c[0] / CH) + ',' + Math.floor(c[2] / CH); if (!groups.has(key)) groups.set(key, []); groups.get(key).push(c); }
+    for (const [, list] of groups) {
+      let cx = 0, cz = 0; for (const c of list) { cx += c[0]; cz += c[2]; } cx /= list.length; cz /= list.length;
+      const grp = new THREE.Group(); grp.name = 'harbor:containers';
+      parts.forEach((part, pi) => {
+        const im = new THREE.InstancedMesh(part.geometry, mats[pi], list.length);
+        list.forEach((c, i) => { M.compose(v.set(c[0], c[1], c[2]), q.setFromAxisAngle(up, c[3]), sc.set(1, 1, 1)); im.setMatrixAt(i, M); im.setColorAt(i, col.set(c[4]).lerp(GRIME, hash(c[0] * 0.37 + c[2] * 0.11 + c[1]) * 0.32).multiplyScalar(c[5] * 1.4)); });   // weathered: some boxes faded toward rust-grey
+        im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere(); im.frustumCulled = true; grp.add(im);
+      });
+      level.root.add(grp); chunks.push({ grp, x: cx, z: cz });
     }
   }
   {
-    const im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ roughness: 0.7, metalness: 0.35, envMapIntensity: 0.6 }), boxes.length);
-    boxes.forEach((b, i) => { M.compose(v.set(b[0], b[1], b[2]), q.setFromAxisAngle(up, b[6]), sc.set(b[3], b[4], b[5])); im.setMatrixAt(i, M); im.setColorAt(i, col.set(b[7]).multiplyScalar(b[8])); });
+    const im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ roughness: 0.62, metalness: 0.3, envMapIntensity: 0.5 }), boxes.length);
+    boxes.forEach((b, i) => { M.compose(v.set(b[0], b[1], b[2]), q.setFromEuler(e3.set(b[9] || 0, b[6], 0, 'YXZ')), sc.set(b[3], b[4], b[5])); im.setMatrixAt(i, M); im.setColorAt(i, col.set(b[7]).multiplyScalar(b[8])); });
     im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false; im.name = 'harbor:steel'; level.root.add(im);
   }
-  {
-    const im = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 6), new THREE.MeshBasicMaterial({ toneMapped: false, fog: false }), glows.length);
-    glows.forEach((g, i) => { M.compose(v.set(g[0], g[1], g[2]), q.identity(), sc.set(g[3], g[3] * 0.5, g[3])); im.setMatrixAt(i, M); im.setColorAt(i, col.set(g[4]).multiplyScalar(g[4] === RED ? 3 : 6)); });
+  if (night && glows.length) {
+    // lamp faces: fogged like everything else (a lamp 300 m off in sea fog is a smudge, not a dot)
+    const im = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 6), new THREE.MeshBasicMaterial({ toneMapped: false, fog: true }), glows.length);
+    glows.forEach((g, i) => { M.compose(v.set(g[0], g[1], g[2]), q.identity(), sc.set(g[3], g[3] * 0.45, g[3])); im.setMatrixAt(i, M); im.setColorAt(i, col.set(g[4]).multiplyScalar((g[5] ?? 1) * (g[4] === RED ? 3 : 7))); });
     im.frustumCulled = false; im.name = 'harbor:lamps'; level.root.add(im);
   }
+  const inst = async (name, list, o = {}) => {
+    if (!A || !list.length) return 0; const parts = await A.loadPropMeshes(name).catch(() => []); if (!parts.length) return 0;
+    for (const part of parts) {
+      const im = new THREE.InstancedMesh(part.geometry, part.material, list.length);
+      list.forEach((c, i) => { M.compose(v.set(c[0], c[1], c[2]), q.setFromAxisAngle(up, c[3]), sc.setScalar(c[4] || 1)); im.setMatrixAt(i, M); });
+      im.castShadow = o.cast !== false; im.receiveShadow = true; im.computeBoundingSphere(); im.frustumCulled = true; im.name = 'harbor:' + name; level.root.add(im);
+    }
+    return list.length;
+  };
+  await inst('jersey_striped', waterB);                                                   // red-and-white striped barriers along the quay (Fence 1)
+  await inst('st_dockbollard', bollards); await inst('lamp_arm', poles);
+  for (const k of Object.keys(clutter)) await inst(k, clutter[k]);
+  for (const [k, l] of Object.entries(closureProps(level))) await inst(k, l);   // the two ends of the course
 
   // ---- six real lights follow the camera from mast to mast. A light never jumps while lit: it fades out over 0.7 s, moves,
   // and fades back in. Every lamp's halo strength follows its distance, so lamps join and leave the halo pass at zero.
-  const pool = []; for (let k = 0; k < 6; k++) { const Lt = new THREE.PointLight(SODIUM, 0, 140, 1.8); Lt.position.copy(masts[k % masts.length]); Lt.userData = { at: masts[k % masts.length], to: null, k: 0 }; level.root.add(Lt); level.lamps.push(Lt); pool.push(Lt); }
-  const FULL = 2200, heads = level.lampHeads.map((h) => ({ h, base: h.color.clone() }));
+  const pool = []; if (night && masts.length) for (let k = 0; k < 6; k++) { const Lt = new THREE.PointLight(SODIUM, 0, 150, 1.8); Lt.position.copy(masts[k % masts.length]); Lt.userData = { at: masts[k % masts.length], to: null, k: 0 }; level.root.add(Lt); level.lamps.push(Lt); pool.push(Lt); }
+  const FULL = 2600, heads = level.lampHeads.map((h) => ({ h, base: h.color.clone() }));
   let acc = 1;
   level.updaters.push((dt, t, cam) => {
     if (!cam) return; const cp = cam.position; dt = Math.min(dt || 0.016, 0.1);
@@ -162,11 +235,12 @@ export async function dressHarbor(level, A) {
       acc = 0;
       for (const m of masts) m._d = m.distanceToSquared(cp);
       const near = masts.slice().sort((a2, b2) => a2._d - b2._d).slice(0, pool.length), used = new Set(pool.map((Lt) => Lt.userData.to || Lt.userData.at));
-      for (const Lt of pool) { const u = Lt.userData; if (u.to || near.includes(u.at)) continue; const want = near.find((m) => !used.has(m)); if (want) { u.to = want; used.add(want); } }   // a light whose mast fell out of range heads for a free near one
-      for (const c of chunks) c.grp.visible = (c.x - cp.x) ** 2 + (c.z - cp.z) ** 2 < 330 * 330;
+      for (const Lt of pool) { const u = Lt.userData; if (u.to || near.includes(u.at)) continue; const want = near.find((m) => !used.has(m)); if (want) { u.to = want; used.add(want); } }
+      for (const c of chunks) c.grp.visible = (c.x - cp.x) ** 2 + (c.z - cp.z) ** 2 < 460 * 460;
     }
+    if (!pool.length) return;
     for (const Lt of pool) { const u = Lt.userData; if (u.to) { u.k -= dt / 0.7; if (u.k <= 0) { u.k = 0; u.at = u.to; u.to = null; Lt.position.copy(u.at); } } else if (u.k < 1) u.k = Math.min(1, u.k + dt / 0.7); Lt.intensity = FULL * u.k * u.k * (3 - 2 * u.k); }
-    for (const e of heads) { const d = e.h.position.distanceTo(cp), f = 1 - Math.min(1, Math.max(0, (d - 110) / 70)); e.h.color.copy(e.base).multiplyScalar(f * f * (3 - 2 * f)); }
+    for (const e of heads) { const d = e.h.position.distanceTo(cp), f = 1 - Math.min(1, Math.max(0, (d - 120) / 80)); e.h.color.copy(e.base).multiplyScalar(f * f * (3 - 2 * f)); }
   });
-  level.harborStats = { containers: conts.length, chunks: chunks.length, boxes: boxes.length, lamps: level.lampHeads.length, masts: masts.length, solids: solids.length };
+  level.harborStats = { containers: conts.length, chunks: chunks.length, boxes: boxes.length, lamps: level.lampHeads.length, masts: masts.length, waterBarriers: waterB.length };
 }
