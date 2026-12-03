@@ -16,6 +16,7 @@ import { dressIsland, islandAvoid } from './dress_island.js';
 import { dressCoast } from './dress_coast.js';
 import { dressSakura } from './dress_sakura.js';
 import { scatterTrees, closureProps } from './dress_kit.js';
+import { dressSigns, SIGN_STYLE } from './dress_signs.js';   // [sign]
 
 const _c = new THREE.Color();
 const BLED = new Map();
@@ -558,28 +559,20 @@ export async function dressRoadside(level, A, progress) {
   }
 
   // ---------------------------------------------------------------- road furniture: marker posts, chevrons and warning signs
-  if (id === 'valley' || id === 'heights' || id === 'redrock' || id === 'island' || id === 'coast' || id === 'sakura') {   // [isl] real posts, chevrons and warning signs on the newer road maps too
-    const usSigns = id !== 'sakura';   // [sak] Japan: no US chevrons, curve diamonds or SLOW signs (dress_sakura.js stands curve mirrors instead)
-    const post = id === 'heights' ? 'snow_pole' : 'reflector_post', gap = id === 'heights' ? 18 : 24;
+  // [coll] Free-standing posts only where a real road has them: the alpine pass keeps its snow poles (for the ploughs, every
+  // 30 m, never on a bridge or in a tunnel). Everywhere else the barrier carries its own reflectors, so no row of white
+  // posts stands in front of it (they lined the Sakura bridge and every straight before).
+  if (id === 'heights') {
+    const post = 'snow_pole', gap = 30;
     for (let s = s0 - 10; s < s1 + 30; s += gap) for (const side of [-1, 1]) {
       const tt = side * (tr.val('rw', s) + 0.55); if (inRiver(s, tt)) continue;
+      if ((tr.tags || []).some((g) => (g.tag === 'bridge' || g.tag === 'tunnel') && s > g.s0 - 6 && s < g.s1 + 6)) continue;
       if (N && N.avoid && N.avoid(level, at(s, tt).x, at(s, tt).z)) continue;   // [sak] none inside the tunnels
       const p = at(s, tt), yaw = p.h + Math.PI + (side > 0 ? -0.25 : 0.25), y = road.surface(p.x, p.z, s).y; if (await put(post, s, p.x, p.z, yaw, 1, { y, clear: 0.3, dry: true })) (level.softPosts || (level.softPosts = [])).push({ x: p.x, z: p.z, y, yaw, name: post, t: 0 });   // [hd] flexible delineators: soft contact in world.js updateCones, not rigid solids   // [nat] reflector toward the approaching driver
     }
-    // [cine] chevrons are the library's own (Sign Set 6 W1-8 on its post), one per sign along the outside of the bend instead of the
-    // generated three-chevron boards; the left-hand version is the same model mirrored (geometry flipped, winding restored)
-    const chevL = usSigns ? await chevronVariants(A, SRC) : null;
-    for (const c of usSigns ? road.corners : []) {
-      if (c.angle < 0.75) continue;
-      const out = c.dir === 'L' ? 1 : -1, n = c.angle > 1.6 ? 8 : 5, sign = chevL ? (c.dir === 'L' ? chevL.left : chevL.right) : (c.dir === 'L' ? 'chevron_board_left' : 'chevron_board_right');
-      const sA = c.i0 * tr.ds, sB = c.i1 * tr.ds, span = Math.max(8, (sB - sA) * 0.75), mid = c.sApex;
-      for (let k = 0; k < n; k++) {
-        const s = mid + (k / (n - 1) - 0.42) * span, p = at(s, out * (railT(s) + 0.9)), ah = tr.heading(Math.max(0, s - 22));
-        if (await put(sign, s, p.x, p.z, ah + Math.PI, 1, { range: 420 })) solids.push({ x: p.x, z: p.z, r: 0.08 });
-      }
-      const sW = sA - 55; if (sW > s0 + 20) { const p = at(sW, railT(sW) + 1.1); if (await put(c.angle > 1.9 ? 'sg_slow' : c.dir === 'L' ? 'sign_curve_left' : 'sign_curve_right', sW, p.x, p.z, p.h + Math.PI, 1, { range: 320 })) solids.push({ x: p.x, z: p.z, r: 0.1 }); }   // [cine] SLOW: the library sign
-    }
   }
+  // [sign] curve warnings, plaques and chevron / Leitwinkel boards drawn to each map's own national standard (dress_signs.js)
+  if (SIGN_STYLE[id]) { try { await dressSigns(level, { clearance }); } catch (e) { console.warn('[drift] road signs failed', e); } }
 
   // [cine] the two road closures stand the library's real barriers (striped Jersey row, Type III ROAD CLOSED barricades, cones)
   // instead of the generated red and white blocks (maps set road.closureProps: false)

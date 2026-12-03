@@ -9,6 +9,7 @@
 // is merged into one mesh per material (about 20 draws for the whole venue).
 import * as THREE from 'three';
 import { makeInside } from './dress_util.js';
+import { impactsFor } from './impacts.js';   // [coll]
 
 const ART = (import.meta.env && import.meta.env.DEV ? '/' : './') + 'drift/art/';
 const cv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; };
@@ -95,9 +96,13 @@ export async function dressCircuit(level, A, put, at, rng, ctx = {}) {
     white: std({ color: 0xe9e9e4, roughness: 0.6 }), red: std({ color: 0xb3202a, roughness: 0.55 }), orange: std({ color: 0xe8641a, roughness: 0.6 }), int: std({ color: 0x17181b, roughness: 0.9 }),
     glass: std({ color: 0x1b2a3a, roughness: 0.08, metalness: 0.9 }), door: std({ color: 0xc9ccd0, roughness: 0.45, metalness: 0.5 }), tent: std({ color: 0xf1f1ee, roughness: 0.8, side: THREE.DoubleSide }),
     pylon: std({ color: 0x111111, emissive: 0xffffff, emissiveMap: pylonT, emissiveIntensity: 1.6, map: pylonT }),
-    b150: board('150'), b100: board('100'), b50: board('50'),
+    b300: board('300'), b200: board('200'), b150: board('150'), b100: board('100'), b50: board('50'),   // [sign] 300 / 200 / 100 after the long straights
     flagY: std({ color: 0xf2c417, side: THREE.DoubleSide, roughness: 0.8 }), flagG: std({ color: 0x1f9d4a, side: THREE.DoubleSide, roughness: 0.8 }), flagR: std({ color: 0xc8202a, side: THREE.DoubleSide, roughness: 0.8 }), flagB: std({ color: 0x2456b8, side: THREE.DoubleSide, roughness: 0.8 }), flagW: std({ color: 0xf2f2f0, side: THREE.DoubleSide, roughness: 0.8 }),
   };
+  // [sign] turn-number boards: one atlas of the numbers 1..24 (white on navy, TURN over the figure), each board picks its cell
+  { const [c, g] = cv(1024, 512); g.fillStyle = '#16264a'; g.fillRect(0, 0, 1024, 512); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#f4f4f0';
+    for (let k = 0; k < 24; k++) { const x = (k % 8) * 128, y = Math.floor(k / 8) * 170; g.strokeStyle = '#f4f4f0'; g.lineWidth = 4; g.strokeRect(x + 6, y + 6, 116, 158); g.font = '700 22px Arial, sans-serif'; g.fillText('TURN', x + 64, y + 30); g.font = '900 88px Arial, sans-serif'; g.fillText(String(k + 1), x + 64, y + 104); }
+    M.turnNo = std({ map: ctex(c), roughness: 0.5 }); }
   banners.forEach((m, i) => { M['ban' + i] = m; });
   seatBlocks.forEach((m, i) => { M['seat' + i] = m; }); TEAMS.forEach((c, i) => { M['team' + i] = std({ color: c, roughness: 0.5 }); });
   M.tecR = std({ color: 0xc2161f, roughness: 0.42 }); M.tecW = std({ color: 0xecece8, roughness: 0.42 }); M.tecB = std({ color: 0x1d4f9e, roughness: 0.42 });
@@ -250,7 +255,8 @@ export async function dressCircuit(level, A, put, at, rng, ctx = {}) {
   }
 
   // ------------------------------------------------------------------ corners: marshal posts, gravel traps, braking boards
-  let marshals = 0, traps = 0, boards = 0, tecpro = 0;
+  let marshals = 0, traps = 0, boards = 0, tecpro = 0, turnBoards = 0;
+  const jugs = [];
   const lapCorners = road.corners.filter((c) => c.sApex >= s0 && c.sApex < s1);
   for (const c of lapCorners) {
     const out = c.dir === 'L' ? 1 : -1, sA = c.i0 * ds, sB = c.i1 * ds;
@@ -268,8 +274,7 @@ export async function dressCircuit(level, A, put, at, rng, ctx = {}) {
     if (c.angle > 0.8 && !road.runoff) {
       for (let s = Math.max(sA - 8, c.sApex - 50), k = 0; s <= Math.min(sB + 18, c.sApex + 70); s += 1.56, k++) {   // the impact zone, not the whole corner     // moulded energy-absorbing blocks, alternating colours, against the tire wall
         const p = RS(s, out * (rw(s) + railOff - 0.72)); if (clearance(p.x, p.z, 20) < 2.5) continue;
-        K.at(p.x, p.y, p.z, tr.heading(wrap(s))); K.box(['tecR', 'tecW', 'tecR', 'tecW', 'tecB', 'tecW'][k % 6], -0.75, 0, -0.3, 1.5, 1.05, 0.6, 2); K.box('dark', -0.75, 0.42, -0.31, 1.5, 0.08, 0.62, 2, 'bt');
-        if (k % 2 === 0) solids.push({ x: p.x, z: p.z, r: 0.5 }); tecpro++;
+        jugs.push({ x: p.x, y: p.y, z: p.z, yaw: tr.heading(wrap(s)) - Math.PI / 2, red: k % 2 === 0 }); tecpro++;   // [coll] molded water-filled barriers (impacts.js): shoved, not a wall
       }
       let rowPrev = null;
       for (let s = sA - 14; s <= sB + 30; s += 2) {
@@ -281,14 +286,28 @@ export async function dressCircuit(level, A, put, at, rng, ctx = {}) {
       }
       traps++;
     }
-    // braking boards on the outside before the heavy stops
-    if (c.angle > 1.2) for (const d of [150, 100, 50]) {
+    // braking boards on the outside before the heavy stops: 300 / 200 / 100 m after a long straight, 150 / 100 / 50 after a short one [sign]
+    const ci = lapCorners.indexOf(c), prevC = lapCorners[(ci - 1 + lapCorners.length) % lapCorners.length], runIn = ((sA - prevC.i1 * ds) % LAP + LAP) % LAP;
+    if (c.angle > 1.2) for (const d of runIn > 420 ? [300, 200, 100] : [150, 100, 50]) {
       const s = sA - d; if (Math.abs(tr.curvature(wrap(s))) > 0.004) continue;
       const p = RS(s, out * (rw(s) + 3.4)); if (clearance(p.x, p.z, 20) < 2.5) continue;
       K.at(p.x, p.y, p.z, tr.heading(wrap(s))); K.box('steel', -0.03, 0, -0.03, 0.06, 1.3, 0.06, 1); K.box('white', -0.03, 0.75, -0.4, 0.05, 0.75, 0.8, 1); K.panel('b' + d, '-x', -0.04, 0.78, 0, 0.74, 0.7);
       solids.push({ x: p.x, z: p.z, r: 0.08 }); boards++;
     }
+    // [sign] turn number on the outside at the turn-in point, square to the approach, in front of the barrier
+    const turnNo = road.sLine != null ? lapCorners.filter((o) => (((o.sApex - road.sLine) % LAP) + LAP) % LAP <= (((c.sApex - road.sLine) % LAP) + LAP) % LAP).length - 1 : ci;   // Turn 1 = first corner past the start line
+    if (c.angle > 0.45 && turnNo < 24) {
+      for (const sN of [sA - 4, sA - 12, sA + 4]) {
+        const tN = out * (rw(sN) + railOff - 0.9), p = RS(sN, tN); if (clearance(p.x, p.z, 20) < railOff - 1.6) continue;
+        const k = turnNo, u0 = (k % 8) / 8, u1 = u0 + 1 / 8, v1 = 1 - Math.floor(k / 8) * 170 / 512, v0 = v1 - 170 / 512;
+        K.at(p.x, p.y, p.z, tr.heading(wrap(sN))); K.box('steel', -0.03, 0, -0.03, 0.06, 2.1, 0.06, 1); K.box('dark', -0.025, 1.17, -0.36, 0.05, 0.96, 0.72, 1);   // over the top of the barrier blocks
+        K.quad('turnNo', [-0.055, 1.2, -0.33], [-0.055, 1.2, 0.33], [-0.055, 2.1, 0.33], [-0.055, 2.1, -0.33], [[u0, v0], [u1, v0], [u1, v1], [u0, v1]]);
+        solids.push({ x: p.x, z: p.z, r: 0.08 }); turnBoards++; break;
+      }
+    }
   }
+
+  impactsFor(level).addBlocks(jugs);
 
   // ------------------------------------------------------------------ bridges with banner faces over two straights
   let bridges = 0, lastB = -1e9;
@@ -333,6 +352,6 @@ export async function dressCircuit(level, A, put, at, rng, ctx = {}) {
 
   const group = new THREE.Group(); group.name = 'circuit:set';
   const tris = K.meshes(M, group); level.root.add(group);
-  level.natCircuit = { ...built, straight: Math.round(Lst), pitLen: LbP, fences, hoard, marshals, traps, tecpro, boards, bridges, towers, giants, tris, draws: group.children.length };
+  level.natCircuit = { ...built, straight: Math.round(Lst), pitLen: LbP, fences, hoard, marshals, traps, tecpro, boards, turnBoards, bridges, towers, giants, tris, draws: group.children.length };
   return level.natCircuit;
 }
