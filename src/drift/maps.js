@@ -40,7 +40,7 @@ export const MAPS = {
     env: { ...LEVELS.gorge.env, weather: 'none', sunDir: sun(-8, 31), sunIntensity: 4.4, ambient: 2.9, hemiSky: 0xcdd3e4, hemiGround: 0x9c8e7c, envIntensity: 0.34, sunColor: 0xffcf9e, rays: 0.3, sunGlow: 0.4, bloom: [0.14, 0.5, 1.05], contrast: 1.06 },
     biome: { ...LEVELS.gorge.biome, ...common, warp: 0.14, wallRough: 9, terraceH: 16, mtnAmp: 420, rimFar: 120, tree: { thresh: 0.3, slopeMax: 0.5, line: 220 } },
     terrain, shadowExtent: 75, riverSide: 1,
-    road: { closureProps: false, barrier: 'guardrail', railOffset: 2.5, shoulder: 'grass', centre: 'dash', ...ends(PRE.valley, POST.valley), tex: { asphalt: 'asphalt', rail: 'metal_rail', concrete: 'concrete' } },
+    road: { closureProps: false, barrier: 'guardrail', railOffset: 2.5, shoulder: 'grass', centre: 'dash', kerbs: false, ...ends(PRE.valley, POST.valley), tex: { asphalt: 'asphalt', rail: 'metal_rail', concrete: 'concrete' } },
     track: { stats: { km: 3.29, corners: 17 }, ds: 2, smooth: 16, lead: 40, tail: 60, start: { x: 0, z: 0, y: 130, heading: 0 }, riverSide: 1, defaults: { w: 13, rw: 6.5, rim: 70, run: 110, river: 10, mamp: 0.5, rough: 0.8, meander: 0.05, terrace: 0.3 },
       // [td] EASY, 3.3 km, 18 corners. Every corner is long, constant-radius and readable from its entry; nothing under 60 m
       // radius, 13-15 m of road, 2.5 m of grass before the rail. Gently downhill all the way (46 m).
@@ -71,7 +71,7 @@ export const MAPS = {
     env: { ...LEVELS.heights.env, weather: 'none', sunDir: sun(40, 46), ambient: 2.2 },
     biome: { ...LEVELS.heights.biome, ...common, warp: 0.12, wallRough: 10, terraceH: 18, mtnAmp: 620, rimFar: 160, coverAlt: 250, coverSoft: 30, tree: { thresh: 0.34, slopeMax: 0.5, line: 160 }, flora: { ...LEVELS.heights.biome.flora, snowAbove: 250 } },
     terrain, shadowExtent: 70,
-    road: { closureProps: false, barrier: 'guardrail', railOffset: 1.1, shoulder: 'snow', centre: 'double', lineColor: 0xe8c860, ...ends(PRE.heights, POST.heights), tex: { asphalt: 'asphalt_worn', rail: 'metal_rail', concrete: 'concrete' } },
+    road: { closureProps: false, barrier: 'guardrail', railOffset: 1.1, shoulder: 'snow', centre: 'double', lineColor: 0xe8c860, kerbs: false, ...ends(PRE.heights, POST.heights), tex: { asphalt: 'asphalt_worn', rail: 'metal_rail', concrete: 'concrete' } },
     track: { stats: { km: 2.93, corners: 18 }, ds: 2, smooth: 12, lead: 40, tail: 60, start: { x: 0, z: 0, y: 480, heading: 20 }, defaults: { w: 11, rw: 5.2, rim: 64, run: 140, river: 0, mamp: 0.7, rough: 0.6, terrace: 0 },
       // [td] MEDIUM, 2.9 km, 18 corners, 187 m of descent at up to 10 %. Fast esses off the summit, a ladder of three hairpins
       // (25 m radius, widened to 14 m, flatter than the legs between them), a cambered balcony sweeper; then the lower half:
@@ -104,7 +104,7 @@ export const MAPS = {
     env: { ...LEVELS.wastes.env, weather: 'none', sunDir: sun(-60, 58), ambient: 2.4 },
     biome: { ...LEVELS.wastes.biome, ...common, warp: 0.1, wallRough: 7, terraceH: 34, terraceLedge: 0.72, mtnAmp: 180, rimFar: 110, tree: { thresh: 0.5, slopeMax: 0.3, line: 30 } },   // [rr] terraceH / Ledge: mesa steps (flat treads, ~35 m escarpments)
     terrain, shadowExtent: 65,
-    road: { closureProps: false, barrier: 'concrete', railOffset: 0.7, shoulder: 'sand', centre: 'double', lineColor: 0xe8c860, ...ends(PRE.redrock, POST.redrock), tex: { asphalt: 'asphalt_worn', concrete: 'concrete' } },
+    road: { closureProps: false, barrier: 'concrete', railOffset: 0.7, shoulder: 'sand', centre: 'double', lineColor: 0xe8c860, kerbs: false, ...ends(PRE.redrock, POST.redrock), tex: { asphalt: 'asphalt_worn', concrete: 'concrete' } },
     track: { stats: { km: 3.67, corners: 29 }, ds: 2, smooth: 10, lead: 40, tail: 60, start: { x: 0, z: 0, y: 150, heading: -40 }, defaults: { w: 15, rw: 4.7, rim: 50, run: 92, river: 0, mamp: 1, rough: 0.45, terrace: 0.85 },
       // [td] HARD, 3.7 km, 29 corners. Rolling ground (+8 .. -7 %), 9.4 m of road, concrete at the edge. Corners tighten (2, 27),
       // hide behind crests (3, 23-25) or sit between slot-canyon walls (4-7, 12-13, 26); the banked Mesa Bowl and the Wash
@@ -403,7 +403,8 @@ const SAKURA_PRE = [S(50, { g: -3 }), A(120, 30), S(36)], SAKURA_POST = [S(130, 
 const SAKURA_OPEN = [[1215, 1530, -1], [1712, 1905, 1], [2140, 2232, 1], [2460, 2560, -1], [4300, 4760, -1], [905, 935, 1], [3555, 3650, 1]];
 const sakuraRail = (side, s, fall, tr) => {
   if (tr && tr.tags.some((g) => g.tag === 'tunnel' && s > g.s0 - 2 && s < g.s1 + 2)) return 'hide';   // tunnel: the lining is the wall
-  if (tr && tr.tags.some((g) => g.tag === 'bridge' && s > g.s0 - 4 && s < g.s1 + 4)) return 'hide';                              // bridge: its own parapet
+  if (tr && tr.tags.some((g) => g.tag === 'bridge' && s > g.s0 - 15 && s < g.s1 + 15)) return 'hide';                            // bridge: its own parapet, carried 16 m onto each approach [coll]
+  if (tr && tr.tags.some((g) => g.tag === 'bridge' && s > g.s0 - 48 && s < g.s1 + 48)) return 'rail';                            // [coll] and a guardrail on from there: no open gap at either end
   if (SAKURA_OPEN.some(([a, b, sd]) => sd === side && s > a && s < b)) return 'open';
   if (fall < 2.2) return 'open';                                    // the hill side and level verges: a ditch or the cut bank, no rail
   return 'rail';

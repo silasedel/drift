@@ -14,6 +14,7 @@ import { Multiplayer } from './mp.js';
 import { MAPS, MAP_ORDER } from './maps.js';
 import { prepareMap, updateCones, resetCones, collideSolids } from './world.js';
 import { impactsFor } from './impacts.js';   // [coll]
+import { overWater, startFall, stepFall, syncFall, watchFall, fallCamera } from './waterfall.js';   // [coll] off the quay / jetty into the water
 import { Vehicle, edgeRisk } from './vehicle.js';
 import { buildSpec, ratings, FALLBACK_CAR } from './cars.js';
 import { Scoring } from './scoring.js';
@@ -73,7 +74,7 @@ function terrainContact(road, v, c8) {
     // with a steep side). A flat ditch bottom or a gentle bank under a pitched nose is the wheels' business.
     const under = k < 16 ? yP - (yb + sF * (dx * sh + dz * ch) + sR * (-dx * ch + dz * sh) + STEP_UP) : 0;
     if (steep <= 0 && under <= 0) continue;
-    const e = 0.6;
+    const e = 1.0;   // [coll] the face's slope over a metre: rock-scale noise is not a wall (0.6 m before)
     const gx = (road.surface(px + e, pz, v.hintS, _gS).y - yP) / e, gz = (road.surface(px, pz + e, v.hintS, _gS).y - yP) / e, g = Math.hypot(gx, gz);
     const over = Math.max(steep, g > SLOPE_WALL ? under : 0);
     if (over <= 0) continue;
@@ -469,7 +470,8 @@ export class Game {
     this.updateCamera(dt, t);
     this.level.focusS = v.hintS;
     if (!this.garageOn) this.level.update(dt, t, this.camera, _v.set(v.x, v.y, v.z));   // [garage] the map sleeps while the garage is shown
-    this.fxw && this.fxw.update(this.state === 'paused' ? 0 : dt, t);             // [fx] before smoke.update (it emits into the pools)
+    this.fxw && this.fxw.update(this.state === 'paused' ? 0 : dt, t);
+    this._waterFx && this._waterFx.update(this.state === 'paused' ? 0 : dt, this.camera);   // [coll] foam, ripples, bubbles, underwater tint             // [fx] before smoke.update (it emits into the pools)
     if (this.smoke) this.smoke.update(this.state === 'paused' ? 0 : dt, this.camera);
     this.fade = Math.max(0, this.fade - dt * 1.4); this.shake = Math.max(0, this.shake - dt * 3);
     const fx = this.renderer.fx, live = this.state === 'play';
@@ -487,7 +489,7 @@ export class Game {
   resetCar() {
     const road = this.level.road, v = this.veh, s = clamp(v.hintS - 8, road.sStart, road.sFinish);
     const p = road.pose(s, 0, _S); v.reset(p.x, p.z, p.h, 0); v.hintS = s; v.y = road.surface(p.x, p.z, s, _S).y; v.t = 0; this.scoring.lose('RESET'); this.cam.init = false; this.fade = 0.6;
-    const R = this.run; if (R) { R.sink = null; R.offT = 0; R.stuckT = 0; }   // [qa] R while sinking / fading off the edge: the pending respawn must not drag the car back down
+    const R = this.run; if (R) { R.sink = null; R.fall = null; R.offT = 0; R.stuckT = 0; }   // [qa] R while sinking / fading off the edge: the pending respawn must not drag the car back down
     this.skids && [0, 1, 2, 3].forEach((i) => this.skids.lift(i));
     this.damage && this.damage.reset();   // [dmg] R: a fresh car
   }
@@ -500,9 +502,13 @@ export class Game {
     const R = this.run, road = this.level.road, v = this.veh; if (!R || !road || R.finished || R.free) return;
     const def = MAPS[this.mapId] || {}, O = def.respawnOff || null, i = Math.max(0, Math.min(road.n - 1, Math.round(v.hintS / road.ds)));
     const below = (this.level.track.y(v.hintS) + (road.lift ? road.lift[i] : 0)) - (v.y ?? 0), beyond = Math.abs(v.t || 0) - (road.rw[i] + road.railOff);
+    if (Math.abs(v.t || 0) < road.rw[i] + 0.3 && below < 1.5 && !R.fall) R.lastOnS = v.hintS;   // [coll] the last point the car was on the tarmac
     // [lead] into the water (maps with `waterFall: { below }`, e.g. the harbor quay edge): past the edge and `below` metres
     // under the road = the water surface. A splash, the car sinks nose-first for ~2 s, then it is put back where it went in.
     const WF = def.waterFall;
+    // [coll] now a rigid-body fall: over the edge it tips, falls, splashes and sinks (waterfall.js); the old sink below stays for safety
+    if (watchFall(this, dt)) return;
+    if (WF && R.sink == null) { const wY = overWater(this, WF); if (wY !== null) { startFall(this, wY); return; } }
     if (WF && R.sink == null && beyond > 0 && below > (WF.below ?? 2.4) && (!WF.where || WF.where(v.hintS, this.level.track))) {   // [isl2] where(s, track): only over water there (Volcano Island: the jetty, not the cliff top)
       R.sink = 0; R.sinkS = v.hintS; R.sinkY = v.y ?? 0; R.offT = 0;
       this.fxw && this.fxw.splash && this.fxw.splash(v.x, R.sinkY, v.z, v.vx, v.vz, Math.hypot(v.vx, v.vz));
@@ -515,7 +521,9 @@ export class Game {
       if (R.sink > 2.0) { R.sink = null; this.respawnToTrack(R.sinkS); }
       return;
     }
-    const falling = below > 8 || (!!O && beyond > 0 && below > 2.5), off = falling || (!!O && beyond > (O.far ?? 14));
+    // [coll] any map: more than 25 m past the edge of the course, or 4 m under it, for 1.5 s = lost: back on the road
+    const far = Math.abs(v.t || 0) > road.rw[i] + road.railOff + 25 || below > 4;
+    const falling = below > 8 || (!!O && beyond > 0 && below > 2.5), off = falling || far || (!!O && beyond > (O.far ?? 14));
     R.offT = off ? (R.offT || 0) + dt : 0;
     const wait = falling ? 0.45 : (O && O.time) ?? 1.5;                                  // over the edge: black within half a second
     if (R.offT > 0) this.fade = Math.max(this.fade, Math.min(1, R.offT / Math.min(wait, 0.35)) + dt * 1.4);
@@ -528,11 +536,35 @@ export class Game {
   }
   respawnToTrack(s) {
     const road = this.level.road, v = this.veh, tr = this.level.track; if (!road) return;
-    const q = road.project(v.x, v.z, v.hintS, {}), S = clamp(s ?? q.s, road.sStart - (road.opts.backRoom ?? 0) + 4, road.loop ? Infinity : road.sFinish + 2);
+    if (this.run) this.run.fall = null;   // [coll]
+    // [coll] a fair restart: a few metres before where the car left the tarmac (or went in), and if that is in a corner, back to
+    // the nearest straighter piece before it (up to 70 m), facing along the road, stopped
+    const q = road.project(v.x, v.z, v.hintS, {}), R0 = this.run;
+    let S0 = (s ?? (R0 && R0.lastOnS != null && Math.abs(R0.lastOnS - q.s) < 400 ? R0.lastOnS : q.s)) - 5;
+    for (let k = 0, base = S0; k <= 35; k++) { const c = Math.abs(tr.curvature(base - k * 2)); if (c < 0.012) { S0 = base - k * 2; break; } }
+    if (R0) R0.lastOnS = null;
+    const S = clamp(S0, road.sStart - (road.opts.backRoom ?? 0) + 4, road.loop ? Infinity : road.sFinish + 2);
     const p = road.pose(S, 0, {}); v.reset(p.x, p.z, p.h, 0); v.hintS = S; v.y = road.surface(p.x, p.z, S, {}).y; v.t = 0;
     if (this.scoring && this.run && !this.run.free) this.scoring.lose('OFF TRACK');
     this.skids && [0, 1, 2, 3].forEach((k) => this.skids.lift(k)); this.cam.init = false; this.fade = 1; this.damage && this.damage.reset(); this.syncCar(0);   // [dmg] respawned clean
     return tr ? S : 0;
+  }
+
+  // [coll] Off the tarmac (rock, scree, lava, ledges) the raw ground under a wheel changes in steps from one 120 Hz step to the
+  // next: the drawn car popped up 20-50 cm in a frame and its roll rattled. Each wheel now rides its tire footprint (the highest
+  // of three points over 0.6 m of travel, so a bump lifts it before the contact point gets there) through an alpha-beta tracker:
+  // steady slopes are followed without lag, steps and rock noise are smoothed over ~80 ms, and it never sinks more than 6 cm
+  // into the ground. On the road it is the raw surface (the tracker resets there).
+  wheelRide(i, y, onRoad, road, px, pz, v, sh, ch) {
+    const W = this._ride || (this._ride = { y: [0, 0, 0, 0], d: [0, 0, 0, 0], on: [false, false, false, false], S: {} });
+    if (onRoad) { W.on[i] = false; return y; }
+    const S = W.S; let top = y;
+    for (const f of [-0.3, 0.3]) { road.surface(px + sh * f, pz + ch * f, v.hintS, S); if (!S.onRoad && S.y > top) top = S.y; }
+    if (!W.on[i] || !Number.isFinite(W.y[i]) || Math.abs(top - W.y[i]) > 3) { W.on[i] = true; W.y[i] = top; W.d[i] = 0; return top; }
+    const pred = W.y[i] + W.d[i] * H, err = top - pred;
+    W.y[i] = pred + 0.05 * err; W.d[i] = clamp(W.d[i] + 0.0013 * err / H, -12, 12);   // critically damped alpha-beta at 240 Hz (~80 ms)
+    if (W.y[i] < top - 0.06) { W.y[i] = top - 0.06; if (W.d[i] < 0) W.d[i] *= 0.5; }
+    return W.y[i];
   }
 
   // fixed-step physics + everything that hangs off it
@@ -563,6 +595,7 @@ export class Game {
     const m = v.S.mass, wR = v.S.wheelR, wp = v.wp;
     while (this.acc >= H) {
       this.acc -= H;
+      if (this.run && this.run.fall) { stepFall(this, H); continue; }   // [coll] over the edge: a falling / sinking body
       if (this.run && this.run.sink != null) {   // [lead] sinking: no driving, the water slows the car and pulls it down nose-first
         const R = this.run, k = R.sink, dr = Math.exp(-2.6 * H);
         v.vx *= dr; v.vz *= dr; v.r *= dr; v.x += v.vx * H; v.z += v.vz * H;
@@ -577,6 +610,7 @@ export class Game {
       for (let i = 0; i < 4; i++) {
         const px = v.x + wp[i][0] * sh - wp[i][1] * ch, pz = v.z + wp[i][0] * ch + wp[i][1] * sh;
         road.surface(px, pz, v.hintS, _S); wy[i] = _S.y; v.wheelGrip[i] = _S.grip; v.surf[i] = _S.kind; if (_S.onRoad) onRoad++;
+        wy[i] = this.wheelRide(i, wy[i], _S.onRoad, road, px, pz, v, sh, ch);   // [coll] tire footprint + suspension off the tarmac
         this._wx = this._wx || []; this._wx[i] = px; this._wz = this._wz || []; this._wz[i] = pz;
       }
       const sF = ((wy[0] + wy[1]) - (wy[2] + wy[3])) / 2 / v.S.wheelbase, sR = ((wy[1] + wy[3]) - (wy[0] + wy[2])) / 2 / v.S.track;
@@ -601,6 +635,12 @@ export class Game {
       });
       if (onRoad < 4 && this.level.terrain && !this.noSlopeWalls) terrainContact(road, v, _c8);   // [hs] banks and rock cuts are walls (noSlopeWalls: A/B testing from the console)
       collideSolids(this.level, v, _c8);                                                 // [coll] posts break away, barriers shove (impacts.js)
+      { // [coll] swept guard: off the tarmac the ground under the car's middle cannot rise more than 0.9 m in one 4 ms step (a rock
+        // face or cut the outline checks missed at speed, a gap in the height lookup): the step is undone and the car stopped there
+        const W = this._sw || (this._sw = { x: v.x, z: v.z, y: 0, ok: false }); road.surface(v.x, v.z, v.hintS, _S);
+        if (W.ok && !_S.onRoad && _S.y - W.y > 0.9 && Math.hypot(v.x - W.x, v.z - W.z) < 2) { v.x = W.x; v.z = W.z; v.vx *= -0.15; v.vz *= -0.15; v.r *= 0.5; v.lastImpact = Math.max(v.lastImpact || 0, 2); }
+        else { W.x = v.x; W.z = v.z; W.y = _S.y; W.ok = true; }
+      }
       if (this.mp && this.mp.mode === 'real') this.mp.collide(v, _c8);   // [mp] realistic mode: solid opponents
       if (v.lastImpact > impactMax) impactMax = v.lastImpact;
       // smoke + skid marks
@@ -621,7 +661,7 @@ export class Game {
       if (!popped && !v.S.electric && thr0 > 0.75 && inp.throttle < 0.15 && v.rpm > v.S.redline * 0.62 && Math.random() < 0.02) { popped = true; if (this.exhaust) this.exhaust.pop(0.4 + Math.random() * 0.5); this.audio.play('pop', { intensity: 0.7 }); }
     }
     v.updateBody(dt);
-    v.y = damp(v.y ?? v.groundY, v.groundY ?? 0, 30, dt);
+    if (!(this.run && this.run.fall)) v.y = damp(v.y ?? v.groundY, v.groundY ?? 0, 30, dt);   // [coll] (the fall sets its own height)
     // feedback
     if (impactMax > 0.5) { this.shake = Math.max(this.shake, clamp(impactMax / 6, 0.15, 1)); this.audio.play(impactMax > 3 ? 'crash' : 'scrape', { intensity: clamp(impactMax / 8, 0.1, 1), wall: (MAPS[this.mapId].road || {}).barrier, pos: { x: this._hitX ?? v.x, y: (v.y || 0) + 0.4, z: this._hitZ ?? v.z } }); this._hitX = this._hitZ = undefined; this.remote.haptic(impactMax > 3 ? 200 : 40); this._woke && navigator.vibrate && navigator.vibrate(impactMax > 3 ? 80 : 20); }
     for (const e of sc.events) { if (!this.run.free) this.hud.popup(e.text, e.kind); this.audio.play(e.kind === 'bank' ? 'bank' : e.kind === 'fail' ? 'fail' : 'combo', { intensity: clamp(sc.mult / 8, 0.1, 1) }); }
@@ -645,6 +685,7 @@ export class Game {
     M.root.position.set(v.x, (v.y ?? 0), v.z);
     _e.set(pitch, v.h + Math.PI, roll, 'YXZ'); M.root.quaternion.setFromEuler(_e);
     if (M.body) { M.body.rotation.x = -v.pitch; M.body.rotation.z = v.roll; }
+    if (this.run && this.run.fall) syncFall(this);   // [coll] tumbling / sinking attitude
     for (let i = 0; i < 4; i++) { this.wheelAng[i] -= v.spin[i] * dt; if (M.wheels[i]) M.wheels[i].rotation.x = this.wheelAng[i]; }
     if (M.steer) for (const s of M.steer) s.rotation.y = v.steer;
     const night = MAPS[this.mapId] && MAPS[this.mapId].night;
@@ -665,6 +706,7 @@ export class Game {
   //                in frame at any aspect ratio.
   //  Every camera position is kept inside the barriers (nothing outside them is solid to the camera) and above the ground.
   updateCamera(dt, t) {
+    if (this.run && this.run.fall && fallCamera(this, dt)) return;   // [coll] over the edge: the camera follows the fall and the sinking
     const v = this.veh, cam = this.camera, C = this.cam, terrain = this.level.terrain, road = this.level.road, track = this.level.track;
     const D = (this.model && this.model.dims) || {}, hl = (D.length || 4.6) / 2, hw = (D.width || 1.9) / 2, hh = D.height || 1.3;
     // pull a point back inside the barriers (margin metres clear of them); returns how far it had to move

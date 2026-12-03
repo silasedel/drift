@@ -91,6 +91,8 @@ export async function instProp(level, A, name, list, opts = {}) {
     fill(nearM, iN, kN, bN); fill(farM, iF, kF, bF); fill(probeM, iN, kN, bN); last.copy(cam.position);
   };
   level.updaters.push((dt, t, cam) => { if (!cam) return; acc += dt || 0.016; if (acc < 0.25 && last.distanceToSquared(cam.position) < 36) return; acc = 0; sort(cam); });
+  for (const im of [...nearM, ...farM, ...probeM]) im.userData.chunked = true;   // [coll] impacts.js bends posts through MS, not these
+  (level.instSets || (level.instSets = [])).push({ name, n, MS, dirty: () => { acc = 1; last.set(1e9, 0, 0); } });
   sort({ position: new THREE.Vector3(list[0][0], list[0][1], list[0][2]) });
   return list.length;
 }

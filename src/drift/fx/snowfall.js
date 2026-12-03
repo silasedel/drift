@@ -121,14 +121,14 @@ const KINDS = {
   },
   // Glacier Pass after the squall: a few big flakes still drifting in a breeze off the ridges, sunlit
   flurry: {
-    near: { box: [14, 10, 17], count: 2600, size: [0.008, 0.032], fall: [0.7, 1.3], sway: [0.24, 0.42, 2.0, 0.3], fade: [0.2, 0.7, 8, 10.5] },
-    far:  { box: [46, 24, 52], count: 6000, size: [0.006, 0.014], fall: [0.8, 1.3], sway: [0.16, 0.5, 1.5, 0.4], fade: [7, 10, 22, 28] },
+    near: { box: [14, 10, 17], count: 5600, size: [0.004, 0.017], fall: [0.6, 1.1], sway: [0.24, 0.42, 2.0, 0.3], fade: [0.2, 0.7, 8, 10.5] },   // [coll] finer and denser:
+    far:  { box: [46, 24, 52], count: 13000, size: [0.003, 0.008], fall: [0.7, 1.15], sway: [0.16, 0.5, 1.5, 0.4], fade: [7, 10, 22, 28] },     // half the size, ~2x the flakes (less fill)
     wind: [2.2, 0, 0.9], gust: 0.5, gustT: 10, look: [0.45, 1.1, 0.9, 18], alpha: 0.75, softNear: 1.5,
   },
   // Sakura Pass: light snow in still air at sunset; soft flakes drifting down, a thin distant fall
   light: {
-    near: { box: [14, 10, 17], count: 4500, size: [0.01, 0.04], fall: [0.6, 1.1], sway: [0.28, 0.35, 1.6, 0.25], fade: [0.2, 0.7, 8, 10.5] },
-    far:  { box: [44, 22, 50], count: 9000, size: [0.006, 0.014], fall: [0.7, 1.1], sway: [0.18, 0.45, 1.2, 0.35], fade: [7, 10, 20, 26] },
+    near: { box: [14, 10, 17], count: 9000, size: [0.005, 0.02], fall: [0.5, 0.95], sway: [0.28, 0.35, 1.6, 0.25], fade: [0.2, 0.7, 8, 10.5] },    // [coll] finer and denser
+    far:  { box: [44, 22, 50], count: 18000, size: [0.003, 0.008], fall: [0.6, 1.0], sway: [0.18, 0.45, 1.2, 0.35], fade: [7, 10, 20, 26] },
     wind: [1.1, 0, 0.45], gust: 0.4, gustT: 12, look: [0.5, 1.4, 1.4, 18], alpha: 0.85, softNear: 1.4,
   },
 };

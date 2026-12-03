@@ -540,6 +540,19 @@ export class Road {
         M.compose(v.set(p.x, p.y, p.z), q, s1); im.setMatrixAt(k++, M);
       }
       im.count = k; im.castShadow = true; im.frustumCulled = false; im.userData.railPosts = true; this.group.add(im);   // [coll] railPosts: they lean back where the rail is dented
+      // [coll] where the ground under a post lies below the rail's base line (a dip, the fall-away of the verge) the post carries
+      // on down into it: an extension of the same steel section from 35 cm under the ground up to the post's foot (no posts
+      // standing on air)
+      if (this.terrain) {
+        const eg = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), ext = new THREE.InstancedMesh(eg, pm, cnt); let ke = 0; const sc = new THREE.Vector3();
+        for (let i = loop ? a0 : a0 + 2; loop ? i < a1 : i <= a1 - 2; i += postEvery) for (let sd = 0; sd < 2; sd++) {
+          if (!vis(sd, i)) continue;
+          const p = lines[sd][i], fx = p.x + p.ox * 0.2, fz = p.z + p.oz * 0.2, g = this.terrain.height(fx, fz), foot = p.y - 0.07;
+          if (!(g < foot - 0.01) || foot - g > 6) continue;
+          q.setFromAxisAngle(up, Math.atan2(p.ox, p.oz)); M.compose(v.set(fx, g - 0.35, fz), q, sc.set(0.09, foot - g + 0.37, 0.14)); ext.setMatrixAt(ke++, M);
+        }
+        ext.count = ke; ext.castShadow = true; ext.receiveShadow = true; ext.frustumCulled = false; ext.userData.railPosts = true; if (ke) this.group.add(ext);
+      }
       // reflectors
       const rg = new THREE.PlaneGeometry(0.1, 0.07), rm = new THREE.MeshBasicMaterial({ color: this.opts.reflector ?? 0xffb030, toneMapped: false, side: THREE.DoubleSide });
       const ri = new THREE.InstancedMesh(rg, rm, cnt); k = 0;

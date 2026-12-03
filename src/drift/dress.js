@@ -312,6 +312,14 @@ export async function dressRoadside(level, A, progress) {
   };
   const at = (s, t) => { const h = tr.heading(s); return { x: tr.x(s) - Math.cos(h) * t, z: tr.z(s) + Math.sin(h) * t, h }; };
   const solids = level.solids;
+  // [coll] a plant on a convex lip (the ground falls away on both sides of it within r: a cliff edge, a ridge crest, the rim
+  // of a cut) would hang over the drop: it is not planted (Sakura's bushes sat on the mountain's rim). Plain slopes keep theirs.
+  let perchedN = 0;
+  const perched = (x, z, y, r) => {   // convex lip: across some line through the spot, both sides fall away (a slope alone does not count)
+    for (let k = 0; k < 4; k++) { const a = k * Math.PI / 4, c = Math.cos(a) * r, d = Math.sin(a) * r, h1 = terrain.height(x + c, z + d), h2 = terrain.height(x - c, z - d);
+      if (y - (h1 + h2) / 2 > Math.max(0.3, r * 0.35) && Math.min(h1, h2) < y - Math.max(0.45, r * 0.6)) { level.perchedCulled = ++perchedN; return true; } }
+    return false;
+  };
 
   // ================================================================ [nat] planting for the nature maps
   const N = NATURE[id], simplex = new Simplex(id.length * 17 + 3), noise = (x, z) => simplex.noise2(x, z);
@@ -352,6 +360,7 @@ export async function dressRoadside(level, A, progress) {
       if (_n.y < (far ? F.steepNy : F.minNy) || (far && _n.y < F.minNy && rng.next() > (_n.y - F.steepNy) / (F.minNy - F.steepNy) * 0.8 + 0.1)) return;   // cliffs stay bare; steep slopes carry a few clinging trees
       if (far) { terrain.normal(p.x, p.z, _n, 18); if (_n.y < 0.62 && rng.next() > 0.22) return; }   // a ledge on a rock wall carries the odd tree, not a hedge
       const y = terrain.height(p.x, p.z);
+      if (perched(p.x, p.z, y, 1.1)) return;                          // [coll] no trunk on a cliff lip
       if (N.treeTop && y > N.treeTop + noise(p.x * 0.006, p.z * 0.006) * 45) return;   // [isl] the forest stops below the bare ash slopes
       if (level.waterY && y < level.waterY(p.x, p.z, ss) + 0.4) return;
       const name = pick(standOf(p.x, p.z), rng.next()), sc = 0.62 + rng.next() * 0.52, tv = 0.82 + rng.next() * 0.3, yaw = rng.next() * 6.283, sy = 0.92 + rng.next() * 0.18;
@@ -400,12 +409,12 @@ export async function dressRoadside(level, A, progress) {
       terrain.normal(p.x, p.z, _n, 2.5); if (_n.y < 0.68) continue; if (N.treeTop && terrain.height(p.x, p.z) > N.treeTop + 25) continue;
       const r = rng.next(), tv = 0.82 + rng.next() * 0.32;
       if (B && r < 0.6) {
-        const sc = 0.5 + rng.next() * rng.next() * 1.5;
+        const sc = 0.5 + rng.next() * rng.next() * 1.5; if (perched(p.x, p.z, terrain.height(p.x, p.z), 0.95 * sc)) continue;   // [coll]
         await put(B.dry && rng.next() < B.dry ? 'bush_dry' : 'bush', ss, p.x, p.z, rng.next() * 6.283, sc, { sink: 0.14 * sc, rgb: B.tints[Math.floor(rng.next() * B.tints.length)], tint: tv, sy: 0.8 + rng.next() * 0.4, ...o, fx: fxB, clear: N.bushClear });
       } else if (B && B.fern && r < 0.6 + 0.22 * B.fern && off < 24 && q >= 0.9) {
         await put(rng.next() < 0.5 ? 'fern' : 'fern_b', ss, p.x, p.z, rng.next() * 6.283, 1.3 + rng.next() * 1.1, { sink: 0.02, tint: tv, rgb: [0.8, 0.9, 0.6], range: 480, back: 480, dist: [0, 77], maxInst: 600, cast: false, fx: fxFern });
       } else if (N.saplings) {
-        const name = pick(N.saplings, rng.next()), sc = 0.15 + rng.next() * 0.22;
+        const name = pick(N.saplings, rng.next()), sc = 0.15 + rng.next() * 0.22; if (perched(p.x, p.z, terrain.height(p.x, p.z), 0.7)) continue;   // [coll]
         await put(name, ss, p.x, p.z, rng.next() * 6.283, sc, { sink: (name.startsWith('pine') ? 1.0 : 0.2) * sc, tint: tv, sy: 0.85 + rng.next() * 0.3, tag: 'sap', range: 600, back: 600, maxInst: 600, dist: [0, Math.min(lod, 170)], fx: treeFx });
       }
     }
@@ -528,7 +537,7 @@ export async function dressRoadside(level, A, progress) {
       const yw = p.h + (typeof yaw === 'function' ? yaw(s) : yaw);
       if (!(await put(name, s, p.x, p.z, yw, scale, { sink, range: rangeM, clear: railOff + clearM }))) continue;
       if (rec) rec.push({ x: p.x, y: terrain.height(p.x, p.z) - sink, z: p.z, yaw: yw });
-      if (solid) solids.push({ x: p.x, z: p.z, r: solid });
+      if (solid) solids.push({ x: p.x, z: p.z, r: solid, pole: /^lamp/.test(name) || undefined });   // [coll] light poles on slip bases: knocked down, not a wall
     }
   };
   const straight = (s) => Math.abs(tr.curvature(s)) < 0.004, poles = [];

@@ -98,6 +98,10 @@ export class Sky {
             float sw = smoothstep(0.96, 1.0, puv.x); puv.x = clamp(puv.x, 0.0012, 0.9988);
             vec3 pc = texture2D(uPano, puv).rgb;
             if (sw > 0.0) pc = mix(pc, texture2D(uPano, vec2(1.0 - puv.x, puv.y)).rgb, sw);
+            // [coll] the photo's top rows all converge on the zenith (a pinch of radial streaks, a visible ring where the image ends):
+            // from ~55 degrees up it dissolves into the mean colour of its own upper rows, so the dome has no seam or point anywhere
+            float zk = smoothstep(0.80, 0.985, d.y);
+            if (zk > 0.0) { vec3 zc = vec3(0.0); for (int i = 0; i < 12; i++) { float u = (float(i) + 0.5) / 12.0; zc += texture2D(uPano, vec2(u, min(puv.y, 0.9))).rgb + texture2D(uPano, vec2(u, min(puv.y, 0.9) - 0.03)).rgb; } pc = mix(pc, zc / 24.0, zk * zk * (3.0 - 2.0 * zk)); }
             pc = pow(pc, vec3(2.2)) * 1.6 * uPanoGrade.x; // sRGB → linear, lifted for HDR
             pc = max(mix(vec3(dot(pc, vec3(0.2126, 0.7152, 0.0722))), pc, uPanoGrade.y), vec3(0.0));   // [atmo] per-map gain / saturation of the photo
             col = mix(col, pc + uSunColor * pow(sd, 400.0) * 3.0, uPanoMix * smoothstep(-0.25, 0.02, h));

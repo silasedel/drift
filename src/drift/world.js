@@ -9,6 +9,7 @@ import { RNG } from '../core/noise.js';
 import { dressRoadside } from './dress.js';
 import { loadBackdrop } from './backdrop.js';
 import { impactsFor } from './impacts.js';   // [coll] breakaway posts, guardrail dents, water barriers
+import { setupCurveMirrors } from './curvemirror.js';   // [coll]
 import { LAYERS, REAL_PAL, REAL_BIOME, prepareGround } from './ground.js';   // [tg] prepareGround
 
 let assets = null;
@@ -69,6 +70,7 @@ export async function buildDriftContent(level, progress) {
   const backdrop = await loadBackdrop(def.backdrop || def.like || def.id, env);   // [td] def.backdrop: a map can name its own horizon
   if (backdrop) { level.root.add(backdrop); level.updaters.push((dt, t, cam) => { if (cam) backdrop.position.copy(cam.position); }); }
   if (A) { try { await dressRoadside(level, A, progress); } catch (e) { console.warn('[drift] roadside dressing failed', e); } }
+  if ((level.instSets || []).some((q) => /^sak_mirror/.test(q.name))) { try { setupCurveMirrors(level); } catch (e) { console.warn('[drift] curve mirrors failed', e); } }   // [coll] live convex reflections
   scatter.finalize();
   if (A && level.softPosts.length) { try { await buildPosts(level, A); } catch (e) { console.warn('[drift] marker posts failed', e); } }
   level.trees = null;                                   // cars collide with barriers and level.solids, not with the scatter grid

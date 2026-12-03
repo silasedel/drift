@@ -240,7 +240,7 @@ async function buildTunnels(level, A) {
       const cg = geo(pos, uv, idx); const cm = add(cg, capMat, true, 'sakura:cap');
       // trees and shrubs on the mound and along its lips (the map's own scatter keeps clear of the tunnels)
       capList.forEach((s, r) => { if (r % 3) return; const pr = capRows[r];
-        for (let k = 2; k < NC - 2; k++) { const hsh = hash(s * 0.37 + k * 1.91 + ri); if (hsh > 0.36) continue; const t = pr[k][0] + (hash(s + k) - 0.5) * 2, p = P(s, t); trees.push([p.x, tr.y(s) + pr[k][1] - 0.25, p.z, hash(k * 3.1 + s) * 6.28, 0.75 + hash(s * 1.3 + k) * 0.5, null, s, hsh]); } });
+        for (let k = 3; k < NC - 3; k++) { const hsh = hash(s * 0.37 + k * 1.91 + ri); if (hsh > 0.36) continue; if (Math.abs(pr[k + 1][1] - pr[k - 1][1]) > 0.8 * Math.abs(pr[k + 1][0] - pr[k - 1][0])) continue; /* [coll] not on the mound's lip or its steep flanks */ const t = pr[k][0] + (hash(s + k) - 0.5) * 2, p = P(s, t); trees.push([p.x, tr.y(s) + pr[k][1] - 0.25, p.z, hash(k * 3.1 + s) * 6.28, 0.75 + hash(s * 1.3 + k) * 0.5, null, s, hsh]); } });
     }
     for (const [s, dir] of [[s0, -1], [s1, 1]]) {
       const pr = capProfile(s), h = tr.heading(s), p = P(s, 0), y0 = tr.y(s), sgn = dir;   // local x = dir * t (see below)
@@ -398,7 +398,7 @@ async function buildMirrorsAndSigns(level, A) {
   const { tr, P, E, ground } = frame(level), road = level.road, ds = tr.ds, out = {}, add = (k, l) => (out[k] || (out[k] = [])).push(l), used = [];
   const free = (s, side, gap = 18) => !used.some((u) => u.side === side && Math.abs(u.s - s) < gap);
   // a foot on firm ground near road level at the edge: the first of these offsets past the paved edge that is within 0.9 m
-  const foot = (s, side, offs, lo = 1.5, hi = 2.5) => { for (const o of offs) { const p = P(s, side * o), g = ground(p.x, p.z, p.y), dy = g - tr.y(s); if (dy > -lo && dy < hi) return { x: p.x, y: Math.min(g, tr.y(s) + 0.1) - 0.02, z: p.z, h: p.h }; } return null; };
+  const foot = (s, side, offs, lo = 1.5, hi = 2.5) => { for (const o of offs) { const p = P(s, side * o), g = ground(p.x, p.z, p.y), dy = g - tr.y(s); if (dy > -lo && dy < hi) return { x: p.x, y: Math.min(g, tr.y(s) + 0.1) - 0.14, z: p.z, h: p.h }; } return null; };   // [coll] 14 cm into the ground: no pole stands on air where the slope falls away under it
   const sign = (name, s, side = -1, offs = null) => {
     if (s < road.sStart - 30 || s > road.sFinish + 30 || !free(s, side)) return false;
     if ((tr.tags || []).some((g) => (g.tag === 'tunnel' || g.tag === 'bridge') && s > g.s0 - 12 && s < g.s1 + 12)) return false;
@@ -414,7 +414,11 @@ async function buildMirrorsAndSigns(level, A) {
     const s = c.sApex, o = c.dir === 'L' ? 1 : -1, entry = P(c.i0 * ds - 12, 0), exit = P(c.i1 * ds + 12, 0);
     for (const side of [o, -o]) {
       const fa = foot(s - 0.9, side, [E(s) + 0.9, E(s) + 0.5], 0.9, 1.2), fb = foot(s + 0.9, side, [E(s) + 0.9, E(s) + 0.5], 0.9, 1.2); if (!fa || !fb) continue;
-      add('sak_mirror', [fa.x, fa.y, fa.z, Math.atan2(entry.x - fa.x, entry.z - fa.z), 1, null, s]); add('sak_mirror_b', [fb.x, fb.y, fb.z, Math.atan2(exit.x - fb.x, exit.z - fb.z), 1, null, s]);
+      // [coll] each glass faces the bisector of the driver it serves (40 m before the bend, in the lane) and the hidden road
+      // beyond the apex, so the approaching driver sees round the corner instead of their own car
+      const face = (f, eye, tgt) => { const ax = eye.x - f.x, az = eye.z - f.z, bx = tgt.x - f.x, bz = tgt.z - f.z, la = Math.hypot(ax, az) || 1, lb = Math.hypot(bx, bz) || 1; return Math.atan2(ax / la + bx / lb, az / la + bz / lb); };   // (the glass stands on the pole's +Z side)
+      const eyeA = P(c.i0 * ds - 40, -2), eyeB = P(c.i1 * ds + 40, 2), hidA = P(c.sApex + 22, 0), hidB = P(c.sApex - 22, 0);
+      add('sak_mirror', [fa.x, fa.y, fa.z, face(fa, eyeA, hidA), 1, null, s]); add('sak_mirror_b', [fb.x, fb.y, fb.z, face(fb, eyeB, hidB), 1, null, s]);
       level.solids.push({ x: fa.x, z: fa.z, r: 0.1 }, { x: fb.x, z: fb.z, r: 0.1 }); used.push({ s, side }); nm += 2; break;
     }
   }
@@ -454,13 +458,14 @@ async function buildBridge(level, A) {
   const mCurb = await texMat(A, 'concrete', 2.5, { color: 0xbdb9b0, side: THREE.DoubleSide }), mPier = await texMat(A, 'concrete_streak', 5, { color: 0xb6b2a8 });
   const red = new THREE.MeshStandardMaterial({ color: 0xb8321e, roughness: 0.42, metalness: 0.15, side: THREE.DoubleSide }), boxes = [], piers = [];
   for (const R of runs) {
-    const list = []; for (let s = R.s0 - 3; s < R.s1 + 3; s += 1) list.push(s); list.push(R.s1 + 3);
+    const AP = 16;   // [coll] the parapet runs 16 m onto each approach (overlapping its end by a metre) to meet the guardrail (maps.js sakuraRail): no gap at the ends
+    const list = []; for (let s = R.s0 - AP; s < R.s1 + AP; s += 1) list.push(s); list.push(R.s1 + AP);
     for (const sd of [-1, 1]) {
       const e = E((R.s0 + R.s1) / 2) + 0.2, c = [[sd * (e - 0.3), 0.0], [sd * (e - 0.3), 0.55], [sd * (e + 0.3), 0.55], [sd * (e + 0.3), -0.9], [sd * (e + 0.6), -0.9], [sd * (e + 0.6), -1.4]];
       const m = new THREE.Mesh(sweep(tr, list, sd < 0 ? c : c.slice().reverse()), mCurb); m.castShadow = m.receiveShadow = true; m.name = 'sakura:bridge-curb'; level.root.add(m);
       for (const [y, r] of [[1.32, 0.06], [0.95, 0.04]]) { const ring = []; for (let k = 0; k <= 8; k++) { const a = Math.PI * 2 * k / 8; ring.push([sd * e + Math.cos(a) * r, y + Math.sin(a) * r]); } const rm = new THREE.Mesh(sweep(tr, list, ring), red); rm.castShadow = true; rm.receiveShadow = true; level.root.add(rm); }
       if (sd > 0) { const dk = new THREE.Mesh(sweep(tr, list, [[-(e + 0.6), -1.4], [-(e - 0.8), -1.75], [e - 0.8, -1.75], [e + 0.6, -1.4]]), mPier); dk.castShadow = dk.receiveShadow = true; level.root.add(dk); }
-      for (let s = R.s0 - 2; s <= R.s1 + 2; s += 2) { const p = P(s, sd * e); boxes.push([p.x, tr.y(s) + 0.97, p.z, 0.11, 0.84, 0.11, p.h, 0xffffff]); if (Math.round((s - R.s0) / 2) % 5 === 0) boxes.push([p.x, tr.y(s) + 1.4, p.z, 0.16, 0.1, 0.16, p.h, 0xffffff]); }
+      for (let s = R.s0 - AP + 1; s <= R.s1 + AP - 1; s += 2) { const p = P(s, sd * e); boxes.push([p.x, tr.y(s) + 0.97, p.z, 0.11, 0.84, 0.11, p.h, 0xffffff]); if (Math.round((s - R.s0) / 2) % 5 === 0) boxes.push([p.x, tr.y(s) + 1.4, p.z, 0.16, 0.1, 0.16, p.h, 0xffffff]); }
     }
     for (let s = R.s0 + 10; s < R.s1 - 5; s += 20) for (const sd of [-1, 1]) { const p = P(s, sd * (E(s) - 1.5)), gy = Math.min(tr.y(s) - 8, ground(p.x, p.z, tr.y(s)) - 1.5); piers.push([p.x, (tr.y(s) - 1.4 + gy) / 2, p.z, 1.8, tr.y(s) - 1.4 - gy, 2.4, p.h, 0xffffff]); }
   }
