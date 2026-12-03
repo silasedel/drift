@@ -14,20 +14,28 @@ function stdMat(tex, opts = {}) {
 // sweep a 2D profile [[offset from the line (+ = away from the road), height]...] along a polyline.
 // [td] colorFn(k, color) paints segment k (between points k and k+1): each segment then gets its own vertices, so
 // precast barrier sections are flat-shaded and take one colour each.
-function sweep(line, profile, uvScale = 1, colorFn = null) {
+// colorFn returning false leaves that segment out; shade[k] darkens profile point k; gapFn(k) = [metres trimmed off the
+// start, off the end] of segment k, which opens a joint between blocks.
+function sweep(line, profile, uvScale = 1, colorFn = null, shade = null, gapFn = null) {
   const n = line.length, P = profile.length, pos = [], uv = [], idx = [], col = colorFn ? [] : null, c = new THREE.Color(1, 1, 1);
   const dist = [0]; for (let i = 1; i < n; i++) dist.push(dist[i - 1] + Math.hypot(line[i].x - line[i - 1].x, line[i].z - line[i - 1].z));
-  const ring = (i) => {
+  const ring = (i, sx = 0, sz = 0) => {
     const p = line[i]; let run = 0;
     for (let k = 0; k < P; k++) {
       if (k > 0) run += Math.hypot(profile[k][0] - profile[k - 1][0], profile[k][1] - profile[k - 1][1]);
-      pos.push(p.x + p.ox * profile[k][0], p.y + profile[k][1], p.z + p.oz * profile[k][0]);
-      uv.push(dist[i] * uvScale, run * uvScale); if (col) col.push(c.r, c.g, c.b);
+      pos.push(p.x + sx + p.ox * profile[k][0], p.y + profile[k][1], p.z + sz + p.oz * profile[k][0]);
+      const sh = shade ? shade[k] : 1;
+      uv.push(dist[i] * uvScale, run * uvScale); if (col) col.push(c.r * sh, c.g * sh, c.b * sh);
     }
   };
   const quads = (a) => { for (let k = 0; k < P - 1; k++) { const v = a + k, b = v + 1, d = v + P, e = d + 1; idx.push(v, d, b, b, d, e); } };
   if (!colorFn) { for (let i = 0; i < n; i++) { ring(i); if (i < n - 1) quads(i * P); } }
-  else for (let i = 0; i < n - 1; i++) { colorFn(i, c); const a = pos.length / 3; ring(i); ring(i + 1); quads(a); }
+  else for (let i = 0; i < n - 1; i++) {
+    if (colorFn(i, c) === false) continue;
+    const a = pos.length / 3, gp = gapFn ? gapFn(i) : null, l = (dist[i + 1] - dist[i]) || 1, tx = (line[i + 1].x - line[i].x) / l, tz = (line[i + 1].z - line[i].z) / l;
+    if (gp) { ring(i, tx * gp[0], tz * gp[0]); ring(i + 1, -tx * gp[1], -tz * gp[1]); } else { ring(i); ring(i + 1); }
+    quads(a);
+  }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   if (col) g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
@@ -356,7 +364,7 @@ export class Road {
     const i0 = loop ? 0 : clamp(O.backRoom != null ? Math.round((this.sStart - O.backRoom) / tr.ds) : Math.floor((tr.s0 - 6) / tr.ds), 0, n - 1);
     const i1 = loop ? n - 1 : clamp(O.runOff != null ? Math.round((this.sFinish + O.runOff) / tr.ds) : Math.ceil((tr.s1 + 30) / tr.ds), 0, n - 1);
     this.iMin = i0; this.iMax = i1;
-    let profile, mat, postEvery = 0, paint = null;
+    let profile, mat, postEvery = 0, paint = null, layers = null;
     const HZ = (this.opts.hazardColors || [0xb3261e, 0xd9d6ce]).map((c) => new THREE.Color(c));
     if (kind === 'guardrail') {
       profile = [[0.02, 0.44], [0.07, 0.5], [0.0, 0.56], [0.07, 0.63], [0.0, 0.69], [0.07, 0.75], [0.02, 0.81], [0.1, 0.81], [0.1, 0.44], [0.02, 0.44]];
@@ -368,6 +376,22 @@ export class Road {
       mat = stdMat(T.concrete, { color: T.concrete ? 0xdddddd : 0x9a9a96, roughness: T.concrete ? 1 : 0.85 });
       // precast sections 4 m long, a shade apart; red and white blocks on the outside of the hard corners
       paint = (sd, i, c) => { if (this.hazard[sd][i]) c.copy(HZ[i % 2]); else c.setScalar((i >> 1) % 2 ? 0.9 : 1.0); };
+    } else if (kind === 'circuit') {
+      // race-track barriers: precast concrete blocks 4 m long with open joints and chamfered tops, weathered a shade apart and
+      // darker at the foot; on the outside of the hard corners a belted tire wall stands in front of them
+      const J = [[0, 0], [0, 0.07], [0.05, 0.1], [0.17, 0.32], [0.2, 0.78], [0.23, 0.81], [0.41, 0.81], [0.44, 0.78], [0.47, 0.32], [0.59, 0.1], [0.64, 0.07], [0.64, 0]];
+      const jShade = [0.62, 0.7, 0.8, 0.94, 1, 1.04, 1.04, 1, 0.94, 0.8, 0.7, 0.62], hash = (k) => { const x = Math.sin(k * 127.1 + 31.7) * 43758.5453; return x - Math.floor(x); };
+      const cm = stdMat(T.concrete, { color: T.concrete ? 0xe2e0da : 0xa3a19b, roughness: T.concrete ? 1 : 0.86 });
+      const rubber = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.94, metalness: 0 }), belt = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7, metalness: 0 });
+      const near = (sd, i) => { for (let d = -14; d <= 14; d += 2) if (this.hazard[sd][Math.min(n - 1, Math.max(0, i + d))]) return true; return false; };
+      const joint = (i) => (i % 2 ? [0, 0.035] : [0.035, 0]);
+      layers = [
+        { profile: J, mat: cm, shade: jShade, gap: joint, paint: (sd, i, c) => { if (this.hazard[sd][i]) return false; const b = i >> 1; if (near(sd, i)) c.copy(HZ[b % 2]).multiplyScalar(0.9 + 0.1 * hash(b)); else c.setScalar(0.8 + 0.2 * hash(b + sd * 911)); } },
+        { profile: J.map(([o, h]) => [o + 0.68, h]), mat: cm, shade: jShade, gap: joint, paint: (sd, i, c) => { if (!this.hazard[sd][i]) return false; c.setScalar(0.8 + 0.2 * hash((i >> 1) + sd * 911)); } },
+        { profile: [[0.07, 0], [0, 0.06], [0, 0.17], [0.07, 0.23], [0, 0.29], [0, 0.4], [0.07, 0.46], [0, 0.52], [0, 0.63], [0.07, 0.69], [0, 0.75], [0, 0.86], [0.08, 0.93], [0.58, 0.93], [0.66, 0.86], [0.66, 0]], mat: rubber, paint: (sd, i, c) => { if (!this.hazard[sd][i]) return false; c.setScalar(0.02 + 0.014 * hash(i * 3 + sd)); } },
+        { profile: [[-0.015, 0.1], [-0.035, 0.14], [-0.035, 0.8], [-0.015, 0.84]], mat: belt, paint: (sd, i, c) => { if (!this.hazard[sd][i]) return false; c.copy(HZ[(i >> 1) % 2]).multiplyScalar(0.82 + 0.14 * hash(i)); } },
+      ];
+      profile = J; mat = cm; paint = layers[0].paint;
     } else if (kind === 'tires') {
       // tire wall: four courses of tires, strapped; painted red and white on the outside of the hard corners
       profile = [[0.07, 0], [0, 0.06], [0, 0.17], [0.07, 0.23], [0, 0.29], [0, 0.4], [0.07, 0.46], [0, 0.52], [0, 0.63], [0.07, 0.69], [0, 0.75], [0, 0.86], [0.08, 0.93], [0.56, 0.93], [0.64, 0.86], [0.64, 0]];
@@ -378,15 +402,19 @@ export class Road {
       mat = stdMat(T.metal, { color: T.metal ? 0xbfc4cc : 0x565b64, roughness: T.metal ? 1 : 0.5, metalness: 0.8, env: 1.1 });
       paint = (sd, i, c) => { if (this.hazard[sd][i]) c.copy(HZ[i % 2]); else c.setScalar((i >> 1) % 2 ? 0.88 : 1.0); };
     }
-    mat.side = THREE.DoubleSide; if (paint) mat.vertexColors = true;
+    if (!layers) layers = [{ profile, mat, paint }];
+    for (const Ly of layers) { Ly.mat.side = THREE.DoubleSide; if (Ly.paint) Ly.mat.vertexColors = true; }
     const a0 = loop ? this.ia : 0, a1 = loop ? this.ib : n - 1;
     for (let sd = 0; sd < 2; sd++) {
       // break the sweep into chunks so frustum culling works
       for (let a = a0; a < a1; a += 60) {
         const b = Math.min(a1, a + 60), seg = lines[sd].slice(a, b + 1);
-        const g = sweep(seg, profile, 0.5, paint ? (k, c) => paint(sd, a + k, c) : null);
-        const mesh = new THREE.Mesh(g, mat); mesh.castShadow = true; mesh.receiveShadow = true;
-        this.group.add(mesh);
+        for (const Ly of layers) {
+          const g = sweep(seg, Ly.profile, 0.5, Ly.paint ? (k, c) => Ly.paint(sd, a + k, c) : null, Ly.shade || null, Ly.gap ? (k) => Ly.gap(a + k) : null);
+          if (!g.index.count) continue;
+          const mesh = new THREE.Mesh(g, Ly.mat); mesh.castShadow = true; mesh.receiveShadow = true;
+          this.group.add(mesh);
+        }
       }
     }
     if (postEvery) {
@@ -485,6 +513,17 @@ export class Road {
       this.pt(i, side * (this.rw[i] - 0.74), 0, p); const roll = -this.bank[i], pitch = -Math.atan(tr.grade(i * ds));
       B.box(p.x, p.y - 0.02, p.z, 0.26, 0.026, 0.5, tr.head[i], cCon, pitch, -roll); B.box(p.x, p.y - 0.018, p.z, 0.2, 0.026, 0.44, tr.head[i], cIron, pitch, -roll);
       for (let b = -3; b <= 3; b++) B.box(p.x + Math.sin(tr.head[i]) * b * 0.12, p.y - 0.014 + tr.grade(i * ds) * b * 0.12, p.z + Math.cos(tr.head[i]) * b * 0.12, 0.2, 0.026, 0.022, tr.head[i], [0.16, 0.16, 0.17], pitch, -roll);
+    }
+    // --- observation tower on the outside of the first corner (opts.tower): lattice shaft, stair core, a deck and a canopy
+    if (this.opts.tower && this.corners.length) {
+      const c = this.corners[0], i = c.apex, out = c.dir === 'L' ? 1 : -1, t = out * (this.rw[i] + this.railOff + 34), h = tr.head[i], H = 54;
+      this.pt(i, t, 0, p); const x = p.x, z = p.z, y = tr.py[i] - 0.5, red = [0.5, 0.07, 0.05], wht = [0.78, 0.78, 0.76];
+      for (const dx of [-3.2, 3.2]) for (const dz of [-3.2, 3.2]) B.box(x + dx, y + H / 2, z + dz, 0.22, H / 2, 0.22, 0, red);
+      B.box(x, y + H / 2, z, 1.1, H / 2, 1.1, 0, wht);
+      for (let u = 4; u < H; u += 5) { for (const d of [-3.2, 3.2]) { B.box(x, y + u, z + d, 3.2, 0.09, 0.09, 0, red); B.box(x + d, y + u, z, 0.09, 0.09, 3.2, 0, red); B.box(x, y + u + 2.5, z + d, 4.05, 0.07, 0.07, 0, red, 0, (Math.round(u / 5) % 2 ? 1 : -1) * 0.66); } }
+      B.box(x, y + H + 0.2, z, 6.5, 0.2, 6.5, 0, wht); B.box(x, y + H + 1.0, z, 6.4, 0.6, 0.06, 0, cFrame); B.box(x, y + H + 3.4, z, 7.2, 0.12, 7.2, 0, red);
+      for (const dx of [-6.3, 6.3]) for (const dz of [-6.3, 6.3]) B.box(x + dx, y + H + 1.8, z + dz, 0.08, 1.6, 0.08, 0, cFrame);
+      this.tower = { x, z, h };
     }
     const mesh = B.mesh(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: steel ? 0.5 : 0.25 }));
     mesh.castShadow = true; mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.name = 'road_furniture'; this.group.add(mesh);

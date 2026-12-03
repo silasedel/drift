@@ -50,6 +50,8 @@ const NATURE = {
 // the circuit is a mown venue: forest and scrub start well outside the debris fence, long grass only beyond the tire walls
 NATURE.circuit = { ...NATURE.valley, forest: { base: 0.45, mask: 0.4, near: 0, farT: 420, minNy: 0.6, steepNy: 0.5 }, keepOut: 46, bushClear: 42, saplings: null, noInfield: true, lodK: 0.6,   // clear of the grandstands, boards and camera towers behind the fence
   bush: { ...NATURE.valley.bush, rate: 0.6, fern: 0 }, grass: { ...NATURE.valley.grass, verge: 0, field: 0.45, band: 30, minClear: 8.4 }, rocks: 0, logs: 0 };
+// [td] Lone Star: dry grassland with scattered trees (sparse forest mask, no undergrowth), straw-coloured long grass
+NATURE.cota = { ...NATURE.circuit, forest: { ...NATURE.circuit.forest, base: 0.12, mask: 0.75 }, bush: { ...NATURE.circuit.bush, rate: 0.25 }, grass: { ...NATURE.circuit.grass, tint: [1.3, 1.08, 0.55], dry: [1.35, 1.12, 0.6] } };
 const xBand = (L) => Math.max(10, Math.min(36, L * 0.3));   // [fx] metres over which a tree mesh dissolves into its impostor (was 6: a visible pop at speed)
 const FXDEF = {
   leaf: (lod, snow) => ({ wind: [0.2, 12, 0.03], transl: 0.8, snow: snow || 0, fade: [-2, -1, lod - xBand(lod), lod] }),   // [fx] long hand-over to the impostor
@@ -457,6 +459,6 @@ export async function dressRoadside(level, A, progress) {
   // ---------------------------------------------------------------- the practice lot: a yard to slide around
   if (id === 'lot') await dressLot(level, A, put, at, rng);
   if (id === 'ring') await dressRing(level, A, put, at, rng);
-  if (id === 'circuit') await dressCircuit(level, A, put, at, rng, { clearance, railOff });   // [nat]
+  if (id === 'circuit' || id === 'cota') await dressCircuit(level, A, put, at, rng, { clearance, railOff });   // [nat]
 }
 const _n = new THREE.Vector3();

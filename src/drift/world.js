@@ -62,7 +62,7 @@ export async function buildDriftContent(level, progress) {
   if (def.biome.flora) scatter.buildFlora(def.biome.flora);
   level.cones = []; level.solids = []; level.softPosts = []; level.farPlane = 0; level.lampHeads = []; level.lamps = [];   // [hd] softPosts
   // far scenery wrapped around the horizon
-  const backdrop = await loadBackdrop(def.like || def.id, env);
+  const backdrop = await loadBackdrop(def.backdrop || def.like || def.id, env);   // [td] def.backdrop: a map can name its own horizon
   if (backdrop) { level.root.add(backdrop); level.updaters.push((dt, t, cam) => { if (cam) backdrop.position.copy(cam.position); }); }
   if (A) { try { await dressRoadside(level, A, progress); } catch (e) { console.warn('[drift] roadside dressing failed', e); } }
   scatter.finalize();

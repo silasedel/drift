@@ -12,6 +12,16 @@ import { resultsBoard, boardsPage } from './lbui.js';   // [lb]
 const DIRS = { ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1], ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0] };
 const TIERS = ['bronze', 'silver', 'gold'];
 const DIFFS = ['PRACTICE', 'EASY', 'MEDIUM', 'HARD', 'EXTREME'];
+// [lead] map select: one column per group, two maps stacked in each. Built maps go by id; planned ones show greyed IN PROGRESS.
+const MAP_GROUPS = [
+  { k: 'PRACTICE', maps: ['lot', { id: 'airfield', name: 'AIRFIELD', sub: 'Abandoned runway and hangars at golden hour' }] },
+  { k: 'EASY', maps: [{ id: 'harbor', name: 'HARBOR YARD', sub: 'Container port in the dawn sea fog' }, 'valley'] },
+  { k: 'MEDIUM', maps: ['heights', { id: 'coast', name: 'COASTAL CLIFFS', sub: 'California cliff road over the Pacific, high noon' }] },
+  { k: 'HARD', maps: ['redrock', { id: 'city', name: 'NIGHT CITY', sub: 'Downtown after midnight, rain on the streets' }] },
+  { k: 'EXTREME', maps: [{ id: 'sakura', name: 'SAKURA PASS', sub: 'Japanese mountain descent at sunset' }, { id: 'island', name: 'VOLCANO ISLAND', sub: 'Jungle switchbacks up a tropical volcano' }] },
+  { k: 'CIRCUIT', maps: ['circuit', { id: 'cota', name: 'LONE STAR CIRCUIT', sub: 'Texas Grand Prix track in the late sun' }] },
+  { k: 'BONUS', maps: ['ring'] },
+];
 // what each difficulty means, in one line (map select)
 const DIFF_TEXT = {
   PRACTICE: 'Open pad, no clock and no points: just practice. Learn the handbrake here.',
@@ -19,6 +29,7 @@ const DIFF_TEXT = {
   MEDIUM: 'Real hairpins and elevation. Link the corners or the chain runs out between them.',
   HARD: 'Tight, blind and lined with concrete. A wall tap scores, a crash ends the chain.',
   EXTREME: 'Steel on both sides and no runoff. One mistake and the whole chain is gone.',
+  CIRCUIT: 'A closed race track: curbs, run-off and no finish line. Lap it as long as you like.',
 };
 const STAT_ROWS = [['speed', 'SPEED'], ['accel', 'ACCELERATION'], ['control', 'CONTROL'], ['drift', 'DRIFT'], ['braking', 'BRAKING']];
 const TIPS = [
@@ -393,16 +404,22 @@ export class Menus {
     this.btn(list, 'DRIVE', maps.length ? `<i class="s1">${ICON.star}</i>${earned}/${maps.length * 3}` : '', () => this.push(() => this.mapsPage()), 'go').dataset.autofocus = '';
     this.btn(list, 'GARAGE', car ? esc(car.name) : '', () => this.push(() => this.garagePage()));
     this.btn(list, 'LEADERBOARDS', '', () => this.push(() => boardsPage(this)));   // [lb]
-    let cb;
-    if (!g.isTouch) cb = this.btn(list, 'CONNECT PHONE', '', () => this.push(() => this.connectPage()));
-    else this.btn(list, 'USE AS CONTROLLER', '', () => this.controllerModeModal());
+    if (g.isTouch) this.btn(list, 'USE AS CONTROLLER', '', () => this.controllerModeModal());
     this.btn(list, 'SETTINGS', '', () => this.push(() => this.settingsPage()));
-    this.btn(list, 'CREDITS', '', () => this.push(() => this.creditsPage()));
-    this.refreshMain = () => {
-      if (!cb || !cb.isConnected) return;
-      const on = !!(g.remote && g.remote.connected), sub = cb.querySelector('.sub');
-      sub.textContent = on ? '● CONNECTED' : 'AS CONTROLLER'; sub.classList.toggle('live', on);
+    // [lead] phone pairing lives in a small QR card in the bottom-right corner of the main menu (no menu entry, no credits page)
+    const qrBox = !g.isTouch ? h('div', 'fm-pairqr', s, '<div class="q"></div><div class="t">SCAN TO PAIR PHONE</div><div class="c"></div>') : null;
+    let qrUrl = null;
+    this.refreshMain = async () => {
+      if (!qrBox || !qrBox.isConnected) return;
+      const R = g.remote; if (!R || !R.available) { qrBox.classList.add('off'); return; }
+      if (!R.code) { try { R.connect && R.connect(); } catch (e) { /* retried on the next room event */ } return; }
+      const on = !!R.connected; qrBox.classList.toggle('live', on);
+      qrBox.querySelector('.t').textContent = on ? '● PHONE CONNECTED' : 'SCAN TO PAIR PHONE';
+      qrBox.querySelector('.c').textContent = on ? '' : 'CODE ' + R.code;
+      let url = null; try { url = R.padUrl && R.padUrl(); } catch (e) { url = null; }
+      if (url && url !== qrUrl) { qrUrl = url; const c = document.createElement('canvas'); try { await QRCode.toCanvas(c, url, { margin: 1, width: 220, color: { dark: '#0b0b0d', light: '#ffffff' } }); const q = qrBox.querySelector('.q'); q.innerHTML = ''; q.appendChild(c); } catch (e) { /* no code */ } }
     };
+    if (qrBox) { if (g.remote && g.remote.probe && !g.remote.available) g.remote.probe().then(() => this.refreshMain && this.refreshMain()); setTimeout(() => this.refreshMain && this.refreshMain(), 0); clearInterval(this._qrPoll); this._qrPoll = setInterval(() => { if (!qrBox.isConnected) { clearInterval(this._qrPoll); return; } if (g.remote && g.remote.refreshInfo) g.remote.refreshInfo().then((ch) => { if (ch) { qrUrl = null; this.refreshMain && this.refreshMain(); } }); }, 4000); }
     this.refreshMain();
   }
 
@@ -536,6 +553,7 @@ export class Menus {
   }
   diffBadge(d) {
     const i = Math.max(0, DIFFS.indexOf(String(d || '').toUpperCase()));
+    if (String(d || '').toUpperCase() === 'CIRCUIT') return `<span class="fm-diff d-circuit">CIRCUIT</span>`;   // [td] circuits carry no difficulty pips
     return `<span class="fm-diff d-${String(d || '').toLowerCase()}">${esc(d || '')}<em>${[0, 1, 2, 3, 4].map((k) => `<i class="${k <= i ? 'on' : ''}"></i>`).join('')}</em></span>`;
   }
   targetsHtml(t, score) {
@@ -547,7 +565,11 @@ export class Menus {
     const g = this.g, maps = this.maps(), car = this.car();
     const { p, head, body, foot } = this.pageShell('SELECT MAP', { foot: true });
     p.classList.add('fm-maps');
-    const row = h('div', 'mp-row', body);
+    const row = h('div', 'mp-row stacked', body);
+    const byId = new Map(maps.map((m) => [m.id, m])), cols = [];
+    for (const G of MAP_GROUPS) { const list = G.maps.map((x) => (typeof x === 'string' ? byId.get(x) : byId.get(x.id) || { ...x, wip: true })).filter(Boolean); if (list.length) cols.push({ k: G.k, list }); }
+    for (const m of maps) if (!cols.some((c) => c.list.includes(m))) cols.push({ k: String(m.difficulty || 'MORE').toUpperCase(), list: [m] });   // anything new not placed yet
+    const colEl = {}; for (const c of cols) { const el = h('div', 'mp-col', row, `<div class="mp-col-h">${esc(c.k)}</div>`); colEl[c.k] = el; for (const m of c.list) m._col = el; }
     let sel = maps.find((m) => m.id === g.save.map) || maps[0];
     const startBtn = this.b(foot, 'START' + ICON.right, () => sel && this.launch(sel.id), 'primary big');
     const garageBtn = this.b(foot, `<b>GARAGE</b><small>${car ? esc(car.name) : ''}</small>`, () => this.push(() => this.garagePage()), 'big two');
@@ -556,10 +578,11 @@ export class Menus {
       const d = String(m.difficulty || '').toUpperCase();
       explain.innerHTML = `${this.diffBadge(m.difficulty)}<span>${DIFF_TEXT[d] || ''}</span>`;
     };
-    maps.forEach((m) => {
+    cols.flatMap((c) => c.list).forEach((m) => {
+      if (m.wip) { const w = h('button', 'mp-card wip', m._col, `<div class="mp-thumb art-${esc(m.id)}"><span class="mp-wip">IN PROGRESS</span></div><div class="mp-in"><div class="mp-name">${esc(m.name)}</div><div class="mp-sub">${esc(m.sub || '')}</div></div>`); artBg(w.querySelector('.mp-thumb'), `load_${m.id}.jpg`); w.dataset.nav = ''; w._onFocus = () => { row.querySelectorAll('.mp-card').forEach((x) => x.classList.toggle('sel', x === w)); explain.innerHTML = '<span>This map is being built. It will unlock in an update.</span>'; }; w.onclick = (e) => { e.stopPropagation(); this.setFocus(w, true, true); }; return; }
       const [len, lu] = this.dist(m.lengthKm);
       const mine = car ? store.carBest(m.id, car.id) : null;
-      const c = h('button', 'mp-card', row, `
+      const c = h('button', 'mp-card', m._col || row, `
         <div class="mp-thumb art-${esc(m.id)}">${this.mapCardArt(m)}${this.diffBadge(m.difficulty)}${m.loop ? '<span class="mp-loop">CIRCUIT</span>' : ''}</div>
         <div class="mp-in">
           <div class="mp-name">${esc(m.name)}</div>

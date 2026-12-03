@@ -6,38 +6,38 @@ computing gzip size...
 dist_next/flight.html                            0.79 kB │ gzip:   0.41 kB
 dist_next/index.html                             1.03 kB │ gzip:   0.51 kB
 dist_next/assets/menus-E1qEELBT.css              2.36 kB │ gzip:   0.81 kB
-dist_next/assets/pedals-kKFHUdEo.css           191.47 kB │ gzip: 100.88 kB
+dist_next/assets/pedals-CveE-vaR.css           193.07 kB │ gzip: 101.20 kB
 dist_next/assets/flight-NQCgcZSV.css           238.20 kB │ gzip: 142.63 kB
-dist_next/assets/dress_lot-XmvX--8l.js           0.04 kB │ gzip:   0.06 kB
+dist_next/assets/dress_lot-C-nNBMxR.js           0.04 kB │ gzip:   0.06 kB
 dist_next/assets/store-C_pQ7TWN.js               0.77 kB │ gzip:   0.45 kB
 dist_next/assets/rolldown-runtime-BLXQ4ufn.js    0.77 kB │ gzip:   0.44 kB
-dist_next/assets/index-C-m3dHUC.js               1.13 kB │ gzip:   0.67 kB
+dist_next/assets/index-DxVbjKKZ.js               1.13 kB │ gzip:   0.67 kB
 dist_next/assets/flight-DwSpZ_7q.js              1.28 kB │ gzip:   0.76 kB
-dist_next/assets/touch-DZ9s3FBA.js               2.09 kB │ gzip:   0.89 kB
+dist_next/assets/touch-lo3VTguc.js               2.09 kB │ gzip:   0.89 kB
 dist_next/assets/preload-helper-DRvfxHwN.js      2.40 kB │ gzip:   1.15 kB
-dist_next/assets/looks-D8caJ4Zf.js               3.10 kB │ gzip:   1.24 kB
-dist_next/assets/pedals-p4eEDnNT.js              5.08 kB │ gzip:   2.25 kB
+dist_next/assets/looks-tfasasOg.js               3.38 kB │ gzip:   1.34 kB
+dist_next/assets/pedals-BIGeZIrJ.js              5.08 kB │ gzip:   2.25 kB
 dist_next/assets/link-m02Wk1lr.js                5.69 kB │ gzip:   2.49 kB
 dist_next/assets/skid-Bf_1WuB1.js                6.57 kB │ gzip:   2.99 kB
 dist_next/assets/input-BmX0CCu-.js               7.95 kB │ gzip:   2.76 kB
 dist_next/assets/stage-QDjx28NY.js               8.10 kB │ gzip:   3.15 kB
 dist_next/assets/pad-CsTg5c-l.js                10.04 kB │ gzip:   3.78 kB
-dist_next/assets/pad-CK9q5g9Y.js                15.84 kB │ gzip:   6.65 kB
+dist_next/assets/pad-Bq6jeJv9.js                15.84 kB │ gzip:   6.65 kB
 dist_next/assets/exhaust-o-DEzewG.js            17.21 kB │ gzip:   6.84 kB
 dist_next/assets/assets-BhgoKXRP.js             23.15 kB │ gzip:   5.86 kB
 dist_next/assets/browser-Bh8J7Qmf.js            23.47 kB │ gzip:   8.86 kB
-dist_next/assets/hud-BCba7jRr.js                25.35 kB │ gzip:   9.87 kB
+dist_next/assets/hud-CYBXqYiL.js                25.33 kB │ gzip:   9.86 kB
 dist_next/assets/driftfx-C7G51w-c.js            27.28 kB │ gzip:  11.13 kB
 dist_next/assets/carmodel-NyUMxArI.js           34.85 kB │ gzip:  12.92 kB
 dist_next/assets/smoke-SzrxTHqJ.js              38.66 kB │ gzip:  15.64 kB
 dist_next/assets/GLTFLoader-B72LfHML.js         45.49 kB │ gzip:  13.33 kB
-dist_next/assets/menus-CKJXzLET.js              57.51 kB │ gzip:  21.70 kB
 dist_next/assets/audio-DmIIugEQ.js              58.86 kB │ gzip:  20.81 kB
+dist_next/assets/menus-BFjZ_IMI.js              60.27 kB │ gzip:  22.75 kB
 dist_next/assets/game-CU03oE9V.js              136.64 kB │ gzip:  48.19 kB
-dist_next/assets/game-DEI2f2RL.js              268.38 kB │ gzip: 104.87 kB
 dist_next/assets/noise-Q_IAvfor.js             271.92 kB │ gzip:  73.28 kB
+dist_next/assets/game-YNiGIAzd.js              273.47 kB │ gzip: 106.66 kB
 dist_next/assets/remote-D9pArLnc.js            823.83 kB │ gzip: 251.31 kB
 
 [INEFFECTIVE_DYNAMIC_IMPORT] src/drift/dress_lot.js is dynamically imported by src/drift/world.js but also statically imported by src/drift/dress.js, dynamic import will not move module into another chunk.
 
-✓ built in 392ms
+✓ built in 295ms

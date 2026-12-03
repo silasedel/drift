@@ -236,7 +236,7 @@ export class DriftHUD {
     if (lsc !== c.lsc) { c.lsc = lsc; n.lapsc.classList.toggle('off', lsc < 0); if (lsc >= 0) n.lapscV.textContent = num(lsc); }
 
     // ---- warnings (explicit setWarning wins, then WRONG WAY, then OFF ROAD)
-    const w = this.warnText || (d.wrongWay ? 'WRONG WAY' : d.offRoad ? 'OFF ROAD' : '');
+    const w = this.warnText || (d.wrongWay ? 'WRONG WAY' : '');   // [lead] no OFF ROAD banner: the grass and the shake already say so
     if (w !== c.warn) { c.warn = w; if (w) n.warnT.textContent = w; n.warn.classList.toggle('off', !w); n.warn.classList.toggle('soft', w === 'OFF ROAD'); }
 
     // ---- transient lifetimes

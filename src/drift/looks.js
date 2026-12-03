@@ -49,4 +49,6 @@ export const LOOKS = legacy ? {} : {
     fogColor: 0xbfd2ea, fogSun: 0xfff0d8, fogDensity: 0.00014, fogFalloff: 0.01, fogUniform: 0.00003, fogSunAmt: 1.05, fogSunPow: 8, fogMax: 0.75, haze: 1.9, hazeIso: 0.14,
     bloom: [0.08, 0.6, 1.2], exposure: 0.74, ae: 0.5, aeRef: 0.2, aeMin: 0.6, aeMax: 1.7, flare: 0.8, saturation: 1.14, contrast: 1.1 },
 };
+// [td] Lone Star: the circuit's race-day look moved to a golden late afternoon (low warm sun, long shadows, amber haze)
+if (LOOKS.circuit) LOOKS.cota = { ...LOOKS.circuit, sunDir: sun(-70, 17), sunIntensity: 5.4, sunColor: 0xffc98a, ambient: 1.0, hemiSky: 0xcdbba6, hemiGround: 0x7a6a48, skyTop: 0x4676bc, skyHorizon: 0xf6d2a0, skyBottom: 0xb09a7c, skyCloudLit: 0xffe2b8, skyCloudDark: 0xa08a86, fogColor: 0xe6cfa8, fogSun: 0xffd6a0, haze: 2.2, exposure: 0.8 };
 export { sun as sunDirection };

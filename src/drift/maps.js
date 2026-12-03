@@ -172,38 +172,68 @@ export const MAPS = {
 };
 // ---------------------------------------------------------------- [td] closed circuit: a purpose-built drift / race track
 // It borrows the valley's sky and ground until it has its own set (looks.js, ground.js LAYERS, dress.js and backdrop.js key on the id).
+// Lone Star sits on open, gently rolling ground: a low rise (rim) a long way out (run), almost no mountain beyond it.
+// Skyreach uses the same shelf but in foothills (its own rim, run and biome below).
+const CIRCUIT_GROUND = { w: 46, rw: 6.5, rim: 14, run: 110, river: 0, mamp: 0, rough: 0, meander: 0, terrace: 0 };
+const CIRCUIT_BIOME = { warp: 0, floorBump: 0, wallRough: 1.5, mtnAmp: 0, rimFar: 0, terraceH: 0 };   // the rise falls back to nothing before the baked terrain ends, so its edge never shows as a cliff
 MAPS.circuit = {
-  id: 'circuit', name: 'SKYREACH CIRCUIT', sub: 'Grand Prix circuit: long straights, fast esses, a hairpin and no finish line', difficulty: 'MEDIUM', song: 'hub', loop: true, like: 'valley', audioLike: 'valley',
-  env: { ...MAPS.valley.env }, biome: { ...MAPS.valley.biome, warp: 0, floorBump: 0 },
+  id: 'circuit', name: 'SKYREACH CIRCUIT', sub: 'Grand Prix circuit: a long straight, fast esses, one hairpin and no finish line', difficulty: 'CIRCUIT', song: 'hub', loop: true, like: 'valley', audioLike: 'valley', backdrop: 'circuit',
+  env: { ...MAPS.valley.env }, biome: { ...MAPS.valley.biome, warp: 0.05, floorBump: 0, wallRough: 3, mtnAmp: 0, rimFar: 0, terraceH: 0 },   // forested foothills: soft slopes, no cliffs or terraces
   terrain, shadowExtent: 75,
-  // [td] wide flat race curbs, a 20-slot grid; sweepers up to 200 m radius count as corners
-  road: { barrier: 'tires', railOffset: 6, shoulder: 'grass', centre: 'none', kerbs: true, startOffset: 60, kerbWidth: [1.6, 2.1], gridSlots: 20, cornerMaxR: 200, tex: { asphalt: 'asphalt', concrete: 'concrete' } },
-  track: { stats: { km: 4.52, corners: 27 }, loop: true, ds: 2, smooth: 14, overlap: 160, start: { x: 0, z: 0, y: 60, heading: 90 }, defaults: { w: 46, rw: 6.5, rim: 8, run: 160, river: 0, mamp: 0.5, rough: 0, meander: 0, terrace: 0 },
-    // A closed 4.5 km Grand Prix lap, clockwise, 27 corners, 13-15 m of road. An 850 m main straight into a three-part first
-    // corner, six downhill esses, a triple-apex sweeper, a back straight broken by a chicane, the hairpin, then a climbing
-    // technical infield. The two straights marked fit are sized by the engine.
+  // [td] concrete blocks with tire walls on the outside of the corners, wide flat race curbs, a 20-slot grid
+  road: { barrier: 'circuit', railOffset: 6, shoulder: 'grass', centre: 'none', kerbs: true, startOffset: 60, kerbWidth: [1.6, 2.1], gridSlots: 20, cornerMaxR: 200, tex: { asphalt: 'asphalt', concrete: 'concrete' } },
+  track: { stats: { km: 3.35, corners: 15 }, loop: true, ds: 2, smooth: 14, overlap: 160, start: { x: 0, z: 0, y: 90, heading: 90 }, defaults: { ...CIRCUIT_GROUND, rim: 42, run: 90 },
+    // The mountain circuit, the easier of the two: a closed 3.35 km lap in the foothills, clockwise, 15 corners, flowing, with
+    // grades up to 4 % and crests in the esses, on the back straight and in the Brickyard. The two straights marked fit are sized by the engine.
     segs: course([
-      S(420, { rw: 7, g: 0 }),                                                        // main straight (start/finish line 63 m in)
-      A(28, 110, { rw: 7.5 }), A(55, -70, { rw: 6.5 }), A(70, 40),                    // Turn One complex: heavy stop, tight right, left, right
-      S(120, { g: -2.5 }),
-      A(110, 45), A(95, -70), A(85, 75), A(75, -70), A(70, 60), A(60, -40),           // THE SNAKE: six linked esses, each tighter than the last, downhill
+      S(400, { g: 0 }),                                                               // main straight (start/finish line 63 m in)
+      A(40, 100, { g: -3 }), A(65, -50),                                              // 1-2 Gatehouse and Lookout: heavy stop into a right that opens left
+      S(150),
+      A(170, 60, { bank: 0.03, g: -4 }),                                            // 3 Long Meadow: fast cambered sweeper
+      S(90, { bank: 0 }),
+      A(90, -55, { g: 3 }), A(85, 70), A(80, -60, { g: -2 }), A(95, 45),                                   // 4-7 the Ribbons: four linked esses
       S(110, { g: 0 }),
-      A(170, 40, { bank: 0.03 }), A(120, 35), A(190, 25),                             // Horizon: one long right with three apexes
-      S(400, { bank: 0, g: 0.5 }), A(28, -55), A(28, 110), A(28, -55), S(380),        // back straight with the Bus Stop chicane half way
-      A(24, 150, { rw: 7.5, g: 0 }),                                                  // THE HAIRPIN: the heaviest stop of the lap
-      S(140, { rw: 6.5, g: 2 }), A(35, -60), A(45, 50), S(60), A(30, -95), A(60, 40), // the Maze: slow left, right, tight left, right, uphill
-      S(160, { g: 0.5 }),
-      A(50, 90), S(60), A(40, -45), A(40, 90), A(40, -45), S(60),                     // Stadium: right, then a left-right-left wiggle in front of the stands
-      A(45, -100), S(30), A(55, -80),                                                 // the Bowl: double-apex 180 left
-      S(80), A(35, 50), A(35, -50), S(60),                                            // Flick: right-left
-      A(22, 95, { rw: 7.2 }),                                                         // Second Hairpin: tight right
-      S(150, { fit: true, rw: 6.5, g: 1 }),
-      A(60, 90, { rw: 7, g: 0 }),                                                     // Paddock Bend: onto the main straight
+      A(60, 85),                                                                      // 8 Southgate: right onto the back straight
+      S(380, { g: 2.5 }), A(300, 14, { g: 0 }), S(380, { g: -2.5 }),                                         // back straight with a flat-out kink
+      A(26, 141, { g: 0 }),                                                           // 9 Mill Hairpin: the heaviest stop of the lap
+      S(120, { g: 4 }),
+      A(55, -100), A(70, 40, { g: 1 }), A(50, -45, { g: -1.5 }),                                 // 10-12 Brickyard: medium-speed left, right, left
+      S(90), A(85, 42), A(75, -42),                                                   // 13-14 Orchard: right-left flick
+      S(120, { fit: true, g: 1 }),
+      A(65, 115, { g: 0 }),                                                           // 15 Clubhouse: long right onto the main straight
       S(430, { fit: true }),                                                          // main straight, first part
     ]) },
   targets: { bronze: 2500, silver: 5000, gold: 10500 },   // [hd] per lap
 };
-export const MAP_ORDER = ['lot', 'valley', 'heights', 'redrock', 'ring', 'circuit'];
+// ---------------------------------------------------------------- [td] the harder circuit: hill-country Grand Prix track
+// A simplified take on a well-known Texas layout, run anticlockwise: a steep climb to a blind hairpin, downhill esses,
+// a long back straight, a stadium section and a triple-apex right. Borrows the circuit's look, ground and dressing.
+MAPS.cota = {
+  id: 'cota', name: 'LONE STAR CIRCUIT', sub: 'Hill-country Grand Prix track: the climb to Turn 1, downhill esses, the stadium', difficulty: 'CIRCUIT', song: 'hub', loop: true, like: 'circuit', audioLike: 'valley', backdrop: 'cota',
+  env: { ...MAPS.valley.env }, biome: { ...MAPS.valley.biome, ...CIRCUIT_BIOME },
+  terrain, shadowExtent: 75,
+  road: { barrier: 'circuit', railOffset: 6, shoulder: 'grass', centre: 'none', kerbs: true, startOffset: 60, kerbWidth: [1.6, 2.1], gridSlots: 20, cornerMaxR: 200, tower: 1, tex: { asphalt: 'asphalt', concrete: 'concrete' } },
+  track: { stats: { km: 3.80, corners: 17 }, loop: true, ds: 2, smooth: 14, overlap: 160, start: { x: 0, z: 0, y: 60, heading: 90 }, defaults: { ...CIRCUIT_GROUND },
+    segs: course([
+      S(170, { g: 1 }), S(250, { g: 5.5 }),                                           // main straight, then the hill: 14 m of climb to the first corner
+      A(30, -135, { g: 0 }),                                                   // 1 Summit: tight, wide left hairpin on the crest
+      S(150, { g: -4.5 }),
+      A(120, 50, { g: -3 }),                                                          // 2 Plunge: fast downhill right
+      A(90, -55), A(85, 60), A(75, -60), A(70, 55, { g: -1 }),                        // 3-6 the Rattlesnake: esses that tighten as they go
+      A(60, -45), A(55, 55), A(50, -40, { g: 0 }),                                    // 7-9 Sidewinder: three shorter flicks
+      S(200), A(150, -30),                                                            // 10 Mesquite: flat-out left kink
+      S(350), A(27, -130),                                                            // 11 Far Turn: hairpin onto the back straight
+      S(900, { fit: true, g: -0.3 }),                                                 // back straight
+      A(28, -95, { g: 0 }),                                                           // 12 Stockyard: heavy stop, tight left
+      S(200), A(45, 85), A(40, 70), S(40), A(28, -150),                               // 13-14 the Stadium: long right, then a left hairpin under the stands
+      S(40), A(85, 60), A(70, 60), A(90, 60),                                         // 15 the Carousel: one right with three apexes
+      S(150), A(70, -85),                                                             // 16 Live Oak: fast left
+      S(150), A(40, -90, { g: 0.5 }),                                                 // 17 Paddock: left onto the main straight
+      S(400, { fit: true }),                                                          // main straight, first part
+    ]) },
+  targets: { bronze: 2500, silver: 5000, gold: 10500 },
+};
+export const MAP_ORDER = ['lot', 'valley', 'heights', 'redrock', 'ring', 'circuit', 'cota'];
 
 // [lead] wider roads everywhere but the open lot: every paved half-width (rw) and the shelf cut for it (w) × ROAD_WIDEN.
 // Done once here so per-corner widening keeps its proportions; shared option objects are scaled only once.

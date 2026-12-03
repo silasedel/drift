@@ -40,6 +40,9 @@ function loadSave() {
   return d;
 }
 
+// [lead] how each barrier gives the car back: [restitution, sliding friction]. Concrete barely bounces and scrapes hard,
+// W-beam steel flexes a little, tire walls spring, station steel plate is stiff and slick
+const WALL_BOUNCE = { circuit: [0.12, 0.45], concrete: [0.1, 0.45], guardrail: [0.16, 0.3], tire: [0.3, 0.5], tirewall: [0.3, 0.5], metal: [0.2, 0.26] };
 export class Game {
   constructor() {
     this.save = loadSave(); this.settings = this.save.settings;
@@ -367,7 +370,7 @@ export class Game {
           if (d > 1.6 || d < -1.8) continue;
           const al = ((px - ax) * ex + (pz - az) * ez) / l2; if (al < -0.06 || al > 1.06) continue;
           if (k >= 2 && d < wallDist) wallDist = d;
-          if (d < 0) { v.contact(px, pz, nx2, nz2, -d); this._hitX = px; this._hitZ = pz; }
+          if (d < 0) { const wb = WALL_BOUNCE[(MAPS[this.mapId].road || {}).barrier] || WALL_BOUNCE.guardrail; v.contact(px, pz, nx2, nz2, -d, wb[0], wb[1]); this._hitX = px; this._hitZ = pz; }
         }
       });
       if (this.level.solids && this.level.solids.length) { collideSolids(this.level, v, _c8); }

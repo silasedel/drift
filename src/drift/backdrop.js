@@ -11,13 +11,27 @@ const SETUP = {
   redrock: { repeats: 5, base: 0.85, gain: 1.0, haze: 0.2, lift: 0.3 },
   // [ring] no photo strip on the station: the horizon there is 3D megastructure and the ring band from dress_ring.js, lit by
   // the map's own sun. To bring the strip back: ring: { repeats: 6, crop: [0.145, 0.855], base: 0.9, gain: 1.5, haze: 0.0, lift: 0.0 },
+  // [td] circuits have no photo strip: `hills` draws one, as soft ridge lines one behind another, each paler than the one in front.
+  // Each entry: [height of the ridge as a fraction of the strip, colour, how far it has faded into the haze 0..1]
+  circuit: { repeats: 4, base: 0.9, gain: 1.0, haze: 0.18, lift: 0.0, hills: [[0.78, 0x5f6f86, 0.8], [0.58, 0x4c6170, 0.62], [0.4, 0x3f5a4a, 0.42], [0.26, 0x38523a, 0.22]] },
+  cota: { repeats: 4, base: 0.9, gain: 1.0, haze: 0.2, lift: 0.0, hills: [[0.2, 0x8a8468, 0.75], [0.14, 0x7d7650, 0.55], [0.09, 0x6f6a3e, 0.32]] },
 };
 const R = 5200;
+function hillStrip(S, env) {
+  const W = 2048, H = 320, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), y0 = H * S.base;
+  const haze = new THREE.Color(env && env.fogColor !== undefined ? env.fogColor : 0xc0c8d8), col = new THREE.Color();
+  S.hills.forEach(([amp, hex, fade], j) => {
+    col.set(hex).lerp(haze, fade); g.fillStyle = '#' + col.getHexString(THREE.SRGBColorSpace);
+    const ph = j * 2.4 + 0.7, ridge = (x) => { const a = x / W * Math.PI * 2; return 0.62 + 0.2 * Math.sin(a * 2 + ph) + 0.11 * Math.sin(a * 5 + ph * 2.1) + 0.05 * Math.sin(a * 11 + ph * 3.3) + 0.02 * Math.sin(a * 23 + ph * 1.7); };
+    g.beginPath(); g.moveTo(0, H); for (let x = 0; x <= W; x += 4) g.lineTo(x, y0 - H * amp * ridge(x)); g.lineTo(W, H); g.closePath(); g.fill();
+  });
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
 
 export function loadBackdrop(id, env) {
   const S = SETUP[id]; if (!S) return Promise.resolve(null);
   const root = (import.meta.env && import.meta.env.DEV) ? '/' : './';
-  return new Promise((res) => new THREE.TextureLoader().load(root + 'drift/art/backdrop_' + id + '.png', (tex) => {
+  return new Promise((res) => { const build = (tex) => {
     tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping; tex.generateMipmaps = true; tex.minFilter = THREE.LinearMipmapLinearFilter;
     const [u0, u1] = S.crop || [0, 1], aspect = (tex.image.width / tex.image.height) * (u1 - u0);
     const N = S.repeats, arc = (Math.PI * 2 * R) / N, H = arc / aspect, seg = 24, lift = Math.tan((S.lift || 0) * Math.PI / 180) * R;
@@ -48,5 +62,5 @@ export function loadBackdrop(id, env) {
     const mesh = new THREE.Mesh(geo, mat); mesh.name = 'Backdrop'; mesh.frustumCulled = false; mesh.renderOrder = -8; mesh.castShadow = false; mesh.receiveShadow = false;
     mesh.rotation.y = S.turn ?? 0.41;   // [lot] optional per-map turn                                           // keeps the mirror seams off the straight-ahead view
     res(mesh);
-  }, undefined, () => res(null)));
+  }; if (S.hills) build(hillStrip(S, env)); else new THREE.TextureLoader().load(root + 'drift/art/backdrop_' + id + '.png', build, undefined, () => res(null)); });
 }

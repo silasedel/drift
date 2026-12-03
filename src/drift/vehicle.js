@@ -205,26 +205,28 @@ export class Vehicle {
     // rather than sitting on the limiter. It lets go the moment the car is sideways, or you pull the handbrake, kick the
     // clutch or brake: wheelspin on purpose is always yours. (With assist low, flooring it in a corner is a power-over.)
     if (inp.clutch || this.handbrake > 0.3) this.tcOff = 1.2; else if (this.tcOff > 0) this.tcOff -= dt;
+    if (this.tcOff > 0 && Math.abs(this.beta) > 0.12) this.tcOff = Math.max(this.tcOff, 0.3);   // [lead] a drift you started stays yours until the car is straight again
+    const tcL = Math.max(clamp(a / 0.5, 0, 1), S.tcBase ?? 0.6);   // [lead] every car has traction control (S.tcBase), as real ones do; the assist setting can only add
     let tc = 1;
     {
       // "sliding" = the rear axle is moving sideways well past its grip angle (judged by speed at donut pace, where angles mean little)
       const vRl = Math.abs(vl + this.r * this.lr), aR = vRl / Math.max(Math.abs(u), 3) / S.slipPeakA;
       const slidingK = speed > 5 ? clamp((aR - 1.35) / 0.8, 0, 1) : clamp((vRl - 0.9) / 1.0, 0, 1);
       // (asking for turn AND power at speed is asking for the tail: the help backs off with steering input, above walking pace)
-      const want = clamp(a / 0.5, 0, 1) * (1 - slidingK) * (1 - (S.tcSteer ?? 0.3) * aIn * clamp((speed - 7) / 6, 0, 1)) * (this.tcOff > 0 || this.brake > 0.15 || reverse || u < -0.5 ? 0 : 1);
+      const want = tcL * (1 - slidingK * (1 - 0.85 * (S.tcBase ?? 0.6))) * (1 - (S.tcSteer ?? 0.3) * aIn * clamp((speed - 7) / 6, 0, 1)) * (this.tcOff > 0 || this.brake > 0.15 || reverse || u < -0.5 ? 0 : 1);
       // (measured against the OUTSIDE rear wheel: with a locked diff the inside one always scrubs in a tight turn, and
       // judging by the axle's middle would stall the car at full lock)
       const uOut = u + Math.abs(this.r) * S.track * 0.5;
       const sx = (this.wRear * wR - uOut) / Math.max(Math.abs(uOut), 2.2) / S.slipPeakK;      // rear slip against its peak
       // cornering already uses part of the tire: the drive gets what is left of the circle
       const room = speed > 8 ? Math.sqrt(Math.max(0.05, 1.08 - Math.min(aR, 1.02) ** 2)) : 1.05;   // (walking pace: full drive, or full lock would stall it)
-      const hold = clamp(1 - (sx - room) / 0.9, 0.04, 1);
+      const hold = clamp(1 - (sx - room) / ((S.tcBase ?? 0.6) >= 1 ? 0.45 : 0.9), 0.04, 1);   // [lead] strong systems cut sooner
       this.tcW = (this.tcW ?? 0) + (want - (this.tcW ?? 0)) * Math.min(1, dt * 10);
       tc = 1 - this.tcW * (1 - hold);
       // mid-slide the same foot keeps the wheelspin useful (a few m/s over road speed, more as speed rises) instead of
       // pinning the engine on the limiter; a clutch kick or a handbrake release gets its burst first
       // (a donut or a slow power turn gets more spin to work with, but still short of the limiter in first)
-      const spinCap = 3 + 0.2 * Math.max(u, 0) + 4.5 * clamp(1 - (speed - 4) / 6, 0, 1), wS = clamp(a / 0.5, 0, 1) * (this.tcOff > 0.7 || reverse ? 0 : 1);
+      const spinCap = 3 + 0.2 * Math.max(u, 0) + 4.5 * clamp(1 - (speed - 4) / 6, 0, 1), wS = tcL * (this.tcOff > 0.7 || reverse ? 0 : 1);
       tc = Math.min(tc, 1 - wS * (1 - clamp(1 - (this.wRear * wR - uOut - spinCap) / 2, 0.08, 1)));
       this.tcCut = (this.tcCut ?? 1) + (tc - (this.tcCut ?? 1)) * Math.min(1, dt * (tc < (this.tcCut ?? 1) ? 60 : 12)); tc = this.tcCut;
     }
@@ -386,6 +388,7 @@ export class Vehicle {
     const vn = vpx * nx + vpz * nz;
     this.x += nx * pen * 0.9; this.z += nz * pen * 0.9;
     if (vn >= 0) return 0;
+    restitution *= clamp(1 - Math.abs(vn) / 25, 0.35, 1);   // [lead] hard hits crumple: the faster the impact, the less comes back
     const rn = rzp * nx - rxp * nz;                                  // (ρ × n)·y
     const j = -(1 + restitution) * vn / (1 / m + rn * rn / this.Iz);
     this.vx += j * nx / m; this.vz += j * nz / m; this.r += rn * j / this.Iz;

@@ -86,6 +86,9 @@ GROUND.circuit = { ...GROUND.valley, tile: [7.5, 3.2, 2.2, 3.4, 2.2, 3.0],
   tint: [[1.02, 0.98, 0.93], [0.96, 0.93, 0.88], [0.8, 1.0, 0.62], [0.86, 0.9, 0.84], [0.92, 0.9, 0.86], [1.3, 1.25, 1.0]],
   varA: [1.04, 1.02, 0.9], varB: [0.94, 1.0, 0.92], alt: 0.45, shoulder: [0.9, 1.2], litter: 0, water: undefined };
 LAYERS.circuit = LAYERS.valley; REAL_PAL.circuit = REAL_PAL.valley;
+// [td] Lone Star: the same venue ground, sun-dried (straw-coloured turf, paler earth)
+GROUND.cota = { ...GROUND.circuit, tint: [[1.06, 1.0, 0.9], [1.02, 0.96, 0.84], [1.12, 1.0, 0.52], [1.0, 0.94, 0.74], [0.98, 0.93, 0.84], [1.35, 1.22, 0.9]] };
+LAYERS.cota = LAYERS.valley; REAL_PAL.cota = REAL_PAL.valley;
 
 const loadImg = (src) => new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
 
