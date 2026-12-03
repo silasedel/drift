@@ -14,7 +14,14 @@ import { chainCompile } from '../run/atmos.js';
 
 const SODIUM = 0xffa040, RED = 0xff2a18, COOL = 0xcfe2ff, WHITE_LED = 0xe8eeff;
 // which of the two real boxes: owners' boxes cluster, so each block leans red or blue and single boxes still mix in
-const boxOf = (h, blk) => (h < 0.3 + 0.4 * hash(blk * 0.73 + 5) ? 1 : 0);                 // 0 = Container_01 (red), 1 = Container_02 (blue)
+// [assets] six real liveries on two meshes: 0 / 1 = container_20 (Industrial Props Pack red / blue), 2..5 = container_q (the
+// shipping-containers pack: red, green, white, blue). A block leans to one livery (one owner's boxes), the rest mix in.
+const LIV = [0.2, 0.2, 0.15, 0.17, 0.1, 0.18];
+const boxOf = (h, blk) => {
+  const lean = Math.floor(hash(blk * 0.73 + 5) * 6);
+  if (h < 0.42) return lean;
+  let u = (h - 0.42) / 0.58; for (let k = 0; k < 6; k++) { if (u < LIV[k]) return k; u -= LIV[k]; } return 5;
+};
 const Lc = 6.05, Wc = 2.44, Hc = 2.578;                                                    // container_20.glb (a real 20 ft box)
 
 // points every `pitch` metres along a polyline of [x, z, s, heading] samples → chords [A, B] of length `len` (A at each
@@ -52,6 +59,7 @@ export async function dressHarbor(level, A) {
   const waterSide = (def.riverSide ?? -1) < 0 ? 0 : 1;                                   // rail index (0 = left) on the water
   let sQa = 1e9, sQb = -1e9; for (let i = 0; i < n; i++) if (tr.ch.river[i] > 40) { sQa = Math.min(sQa, i * ds); sQb = Math.max(sQb, i * ds); }
   const quayZone = (s) => s > sQa - 46 && s < sQb + 46;
+  const edgeG = (tr.tags || []).find((g) => g.tag === 'quayedge'), openEdge = (s, pad = 0) => !!edgeG && s > edgeG.s0 - pad && s < edgeG.s1 + pad;   // [assets] nothing between road and water
   const stack = (tr.tags || []).find((g) => g.tag === 'stack'), big = road.corners.reduce((m, c) => (c.angle > m.angle ? c : m), road.corners[0]);
   const stackSide = big.dir === 'R' ? 1 : 0, inStack = (s, pad = 0) => stack && s > stack.s0 - pad && s < stack.s1 + pad;
 
@@ -115,12 +123,20 @@ export async function dressHarbor(level, A) {
     // barriers: one continuous line of red and white water-filled blocks, set 0.3 m behind the wall line
     const pts = []; for (let i = Math.floor(qa / ds); i <= Math.ceil(qb / ds); i++) { const h = tr.head[i], t = wS * (road.rw[i] + road.railOff + 0.28); pts.push([tr.px[i] - Math.cos(h) * t, tr.pz[i] + Math.sin(h) * t, i * ds]); }
     let cnt = 0;
-    for (const [a, b] of walk(pts.map((p) => [p[0], p[1], p[2], tr.heading(p[2])]), 2.04, 2.0)) waterB.push([(a[0] + b[0]) / 2, tr.py[Math.round(b[2] / ds)] - 0.01, (a[1] + b[1]) / 2, Math.atan2(b[0] - a[0], b[1] - a[1]) + Math.PI / 2, 1, cnt++ % 2, b[2]]);
+    for (const [a, b] of walk(pts.map((p) => [p[0], p[1], p[2], tr.heading(p[2])]), 2.04, 2.0)) if (!openEdge(b[2], 14)) waterB.push([(a[0] + b[0]) / 2, tr.py[Math.round(b[2] / ds)] - 0.01, (a[1] + b[1]) / 2, Math.atan2(b[0] - a[0], b[1] - a[1]) + Math.PI / 2, 1, cnt++ % 2, b[2]]);
   }
   const sM = (sQa + sQb) / 2, Wq = (s) => tr.val('w', s);
   // quay edge: a concrete cope beam with yellow-black paint, rubber fenders down the face, iron bollards every 16 m
   for (let s = sQa - 20; s <= sQb + 20; s += 4) {
-    const o = P(s, 0), tq = wS * (Wq(s) - 0.9), y = o.y;
+    const o = P(s, 0), y = o.y;
+    if (openEdge(s, 4)) {   // [assets] the open edge: a narrow concrete cope flush with the road (the road's own yellow edge line), fenders down the face, no bollards
+      const tc = wS * (E(s) + 0.42);
+      lbox(o, tc, -3.0, 0, 0.84, 6.0, 4.02, 0x86827a, 0.85);                                // cope and quay wall face (top 1 cm below the road)
+      if (Math.round(s / 4) % 3 === 0) lbox(o, wS * (E(s) + 0.98), -0.9, 0, 0.3, 1.5, 1.2, 0x111113, 1);   // rubber fender
+      lbox(o, wS * (E(s) + 0.86), -1.32, 0, 0.06, 0.5, 4.02, 0x2c3a2a, 0.8);                  // weed and slime at the waterline
+      continue;
+    }
+    const tq = wS * (Wq(s) - 0.9);
     lbox(o, tq, -4.0, 0, 1.8, 8.2, 4.05, 0x7c7a74, 0.85);                                  // quay wall down into the water
     lbox(o, tq - wS * 0.55, 0.12, 0, 0.7, 0.26, 4.0, Math.round(s / 4) % 2 ? 0xc7a21e : 0x1c1c1e);
     if (Math.round(s / 4) % 3 === 0) lbox(o, tq + wS * 0.98, -1.4, 0, 0.45, 2.4, 1.5, 0x111113, 1);   // fender
@@ -145,8 +161,21 @@ export async function dressHarbor(level, A) {
     for (const [t, up] of [[tS, H + 33.6], [b1, H + 6], [b0, H + 6]]) { const q = P(s, t); lamp(q.x, o.y + up, q.z, RED, 6, 0.3, 'lamp'); }
     { const q = P(s, wS * (e + 12)); glows.push([q.x, o.y + H - 2.6, q.z, 0.9, COOL, 0.6]); }
   };
-  const CR = [0x2f5f8a, 0xa83224, 0x2f5f8a, 0xd0cfc8, 0xa83224], nCr = Math.max(2, Math.round((sQb - sQa - 60) / 85));
-  for (let k = 0; k < nCr; k++) crane(sQa + 30 + k * ((sQb - sQa - 60) / Math.max(1, nCr - 1)), CR[k % CR.length]);
+  // [assets] the cranes are the user's mobile harbour crane model (crane_mhc: 49 m tower and lattice boom, wheeled portal base),
+  // standing on the apron between the barriers and the quay edge, booms slewed out over the ship at slightly different angles.
+  // The procedural ship-to-shore boxes stay only as a fallback when the model is missing.
+  const cranes = [], useMhc = !!(A && A.propInfo && A.propInfo('crane_mhc')), cEnd = edgeG ? edgeG.s0 - 26 : sQb - 30;
+  const CR = [0x2f5f8a, 0xa83224, 0x2f5f8a, 0xd0cfc8, 0xa83224], nCr = Math.max(2, Math.round((cEnd - sQa - 30) / 70));
+  for (let k = 0; k < nCr; k++) {
+    const s = sQa + 30 + k * ((cEnd - sQa - 30) / Math.max(1, nCr - 1));
+    if (!useMhc) { crane(s, CR[k % CR.length]); continue; }
+    const e = E(s), t = wS * (e + Math.max(9.5, (Wq(s) - e) * 0.5)), o = P(s, t), yaw = Math.atan2(-wS * Math.cos(o.h), wS * Math.sin(o.h)) + (hash(k * 3.7) - 0.5) * 0.55;
+    cranes.push([o.x, o.y - 0.02, o.z, yaw, 1, null, s]);
+    // aviation and work lights: red on the tower top and the boom head, white floods under the boom (night only: lamp() no-ops by day)
+    const fx = Math.sin(yaw), fz = Math.cos(yaw);
+    lamp(o.x, o.y + 48.6, o.z, RED, 6, 0.3, 'lamp'); lamp(o.x + fx * 52, o.y + 47.5, o.z + fz * 52, RED, 6, 0.3, 'lamp');
+    lamp(o.x + fx * 30, o.y + 36, o.z + fz * 30, SODIUM, 26, 0.6, 'flood'); masts.push(new THREE.Vector3(o.x + fx * 6, o.y + 30, o.z + fz * 6));
+  }
   // the moored ship: dark hull with a red boot-top, white accommodation aft, deck cargo of real containers in 40 ft bays
   {
     const LEN = Math.min(280, sQb - sQa + 30), o = P(sM, 0), beam = 36, tC = wS * (Wq(sM) + 3 + beam / 2), y = o.y;
@@ -164,6 +193,7 @@ export async function dressHarbor(level, A) {
     for (const [up, hh, hex, k] of [[12.2, 0.12, 0x0c1016, 1], [8.0, 0.08, 0x0c1016, 1], [3.2, 0.08, 0x0c1016, 1], [0.35, 0.16, 0xd8d8d0, 0.6]]) lbox(o, tF, up, 0, 0.05, hh, LEN - 2, hex, k);
     for (let a = -LEN / 2 + 12; a < LEN / 2; a += 12) lbox(o, tF, 6.5, a, 0.05, 11, 0.06, 0x0c1016);
     for (const a of [-LEN / 2 + 10, -LEN / 2 + 26, LEN / 2 - 10, LEN / 2 - 30, -20, 24]) {
+      if (openEdge(sM + a, 12)) continue;   // [assets] no bollards on the open edge
       const b = P(sM + a, wS * (Wq(sM + a) - 0.9 - 0.2)), d = P(sM + a + (a < 0 ? -9 : 9), tF), dx = d.x - b.x, dz = d.z - b.z, hz = Math.hypot(dx, dz), dy = 12.6;
       box((b.x + d.x) / 2, y + 0.6 + dy / 2, (b.z + d.z) / 2, 0.07, 0.07, Math.hypot(hz, dy), Math.atan2(dx, dz), 0x8a8270, 0.8, -Math.atan2(dy, hz));
     }
@@ -185,22 +215,30 @@ export async function dressHarbor(level, A) {
   {
     let parts = A ? await A.loadPropMeshes('container_20').catch(() => []) : [];
     if (!parts.length) parts = [{ geometry: new THREE.BoxGeometry(Wc, Hc, Lc).translate(0, Hc / 2, 0), material: new THREE.MeshStandardMaterial({ color: 0xbcbcbc, roughness: 0.6, metalness: 0.2 }) }];
-    // the variant: aCv (0 | 1) moves every map lookup to the atlas half of that box (+0.5 on v)
-    const mats = parts.map((p) => chainCompile(Object.assign(p.material.clone(), { envMapIntensity: 0.55 }), (sh) => {
+    const partsQ = A ? await A.loadPropMeshes('container_q').catch(() => []) : [];
+    // the variant: aCv moves every map lookup to that box's part of the atlas (container_20: +0.5 on v per livery;
+    // container_q: a 2 x 2 atlas, aCv = 0..3 -> +0.5 on u for odd, +0.5 on v for 2 and 3)
+    const UVS = ['Map', 'NormalMap', 'RoughnessMap', 'MetalnessMap', 'AoMap', 'EmissiveMap'], KEYS = ['MAP', 'NORMALMAP', 'ROUGHNESSMAP', 'METALNESSMAP', 'AOMAP', 'EMISSIVEMAP'];
+    const variantMat = (m, quad) => chainCompile(Object.assign(m.clone(), { envMapIntensity: 0.55 }), (sh) => {
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aCv;').replace('#include <uv_vertex>', '#include <uv_vertex>\n' +
-        ['MAP', 'NORMALMAP', 'ROUGHNESSMAP', 'METALNESSMAP', 'AOMAP', 'EMISSIVEMAP'].map((k) => `#ifdef USE_${k}\n v${{ MAP: 'Map', NORMALMAP: 'NormalMap', ROUGHNESSMAP: 'RoughnessMap', METALNESSMAP: 'MetalnessMap', AOMAP: 'AoMap', EMISSIVEMAP: 'EmissiveMap' }[k]}Uv.y += aCv * 0.5;\n#endif`).join('\n'));
-    }, 'container2v'));
+        KEYS.map((k, i) => `#ifdef USE_${k}\n v${UVS[i]}Uv${quad ? ' += vec2(mod(aCv, 2.0), floor(aCv * 0.5 + 0.01)) * 0.5' : '.y += aCv * 0.5'};\n#endif`).join('\n'));
+    }, quad ? 'container4q' : 'container2v');
+    const sets = [{ parts, mats: parts.map((p) => variantMat(p.material, false)), pick: (c) => c[4] < 2 || !partsQ.length, cv: (c) => (c[4] < 2 ? c[4] : c[4] === 5 ? 1 : 0) }];
+    if (partsQ.length) sets.push({ parts: partsQ, mats: partsQ.map((p) => variantMat(p.material, true)), pick: (c) => c[4] >= 2, cv: (c) => c[4] - 2 });
     const groups = new Map(), CH = 140;
     for (const c of conts) { const key = Math.floor(c[0] / CH) + ',' + Math.floor(c[2] / CH); if (!groups.has(key)) groups.set(key, []); groups.get(key).push(c); }
-    for (const [, list] of groups) {
-      let cx = 0, cz = 0; for (const c of list) { cx += c[0]; cz += c[2]; } cx /= list.length; cz /= list.length;
+    for (const [, all] of groups) {
+      let cx = 0, cz = 0; for (const c of all) { cx += c[0]; cz += c[2]; } cx /= all.length; cz /= all.length;
       const grp = new THREE.Group(); grp.name = 'harbor:containers';
-      parts.forEach((part, pi) => {
-        const geo = part.geometry.clone(); geo.setAttribute('aCv', new THREE.InstancedBufferAttribute(Float32Array.from(list, (c) => c[4]), 1));
-        const im = new THREE.InstancedMesh(geo, mats[pi], list.length);
-        list.forEach((c, i) => { M.compose(v.set(c[0], c[1], c[2]), q.setFromAxisAngle(up, c[3]), sc.set(1, 1, 1)); im.setMatrixAt(i, M); im.setColorAt(i, col.setScalar(c[5])); });   // brightness only: no hue
-        im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere(); im.frustumCulled = true; grp.add(im);
-      });
+      for (const set of sets) {
+        const list = all.filter(set.pick); if (!list.length) continue;
+        set.parts.forEach((part, pi) => {
+          const geo = part.geometry.clone(); geo.setAttribute('aCv', new THREE.InstancedBufferAttribute(Float32Array.from(list, set.cv), 1));
+          const im = new THREE.InstancedMesh(geo, set.mats[pi], list.length);
+          list.forEach((c, i) => { M.compose(v.set(c[0], c[1], c[2]), q.setFromAxisAngle(up, c[3]), sc.set(1, 1, 1)); im.setMatrixAt(i, M); im.setColorAt(i, col.setScalar(c[5])); });   // brightness only: no hue
+          im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere(); im.frustumCulled = true; grp.add(im);
+        });
+      }
       level.root.add(grp); chunks.push({ grp, x: cx, z: cz });
     }
   }
@@ -225,7 +263,7 @@ export async function dressHarbor(level, A) {
     return list.length;
   };
   await inst('jersey_striped', waterB);                                                   // red-and-white striped barriers along the quay (Fence 1)
-  await inst('st_dockbollard', bollards); await inst('lamp_arm', poles);
+  await inst('st_dockbollard', bollards); await inst('lamp_arm', poles); await inst('crane_mhc', cranes);
   for (const k of Object.keys(clutter)) await inst(k, clutter[k]);
   for (const [k, l] of Object.entries(closureProps(level))) await inst(k, l);   // the two ends of the course
 
@@ -247,5 +285,33 @@ export async function dressHarbor(level, A) {
     for (const Lt of pool) { const u = Lt.userData; if (u.to) { u.k -= dt / 0.7; if (u.k <= 0) { u.k = 0; u.at = u.to; u.to = null; Lt.position.copy(u.at); } } else if (u.k < 1) u.k = Math.min(1, u.k + dt / 0.7); Lt.intensity = FULL * u.k * u.k * (3 - 2 * u.k); }
     for (const e of heads) { const d = e.h.position.distanceTo(cp), f = 1 - Math.min(1, Math.max(0, (d - 120) / 80)); e.h.color.copy(e.base).multiplyScalar(f * f * (3 - 2 * f)); }
   });
-  level.harborStats = { containers: conts.length, chunks: chunks.length, boxes: boxes.length, lamps: level.lampHeads.length, masts: masts.length, waterBarriers: waterB.length };
+  // ---- [assets] navigation buoys (the user's lateral buoy model) out in the channel and off the open quay edge: they heave,
+  // pitch and roll on the swell (one InstancedMesh, matrices updated a few times a second near the camera is not enough for a
+  // smooth bob, so every frame: 10-odd instances) and their lanterns flash (Fl R 4 s), day and night
+  let nB = 0;
+  if (A && A.propInfo && A.propInfo('nav_buoy') && level.waterY) {
+    const spots = [];
+    for (let s = sQa - 30, k = 0; s < sQb + 40; s += 62, k++) { const t = wS * (Wq(s) + 70 + hash(k * 2.3) * 40); spots.push([s, t]); }
+    if (edgeG) for (const f of [0.3, 0.75]) spots.push([edgeG.s0 + (edgeG.s1 - edgeG.s0) * f, wS * (E(edgeG.s0) + 22 + f * 14)]);
+    const B = spots.map(([s0, t], k) => { const p = P(s0, t); return { x: p.x, z: p.z, y: level.waterY(p.x, p.z, s0), ph: hash(k * 5.1) * 6.28, yaw: hash(k * 7.7) * 6.28, k }; }).filter((b) => b.y > -1e8);
+    const parts = await A.loadPropMeshes('nav_buoy').catch(() => []);
+    if (parts.length && B.length) {
+      const ims = parts.map((part) => { const im = new THREE.InstancedMesh(part.geometry, part.material, B.length); im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false; im.name = 'harbor:buoy'; level.root.add(im); return im; });
+      const lantern = new THREE.InstancedMesh(new THREE.SphereGeometry(0.13, 10, 6), new THREE.MeshBasicMaterial({ color: 0xff2010, toneMapped: false, fog: true }), B.length);
+      lantern.frustumCulled = false; lantern.name = 'harbor:buoyLights'; level.root.add(lantern);
+      const eu = new THREE.Euler(), off = new THREE.Vector3(), cB = new THREE.Color();
+      const pose = (t) => {
+        B.forEach((b, i) => {
+          const w = t * 0.9 + b.ph, heave = Math.sin(w) * 0.16 + Math.sin(w * 1.7 + 1.3) * 0.06;
+          eu.set(Math.sin(w + 0.9) * 0.07, b.yaw + Math.sin(t * 0.05 + b.ph) * 0.3, Math.sin(w * 0.8 + 2.1) * 0.06, 'YXZ'); q.setFromEuler(eu);
+          M.compose(v.set(b.x, b.y - 1.1 + heave, b.z), q, sc.set(1, 1, 1)); for (const im of ims) im.setMatrixAt(i, M);
+          off.set(0, 4.42, 0).applyQuaternion(q); const on = ((t + b.k * 0.37) % 4) < 0.5;   // flashing red, every 4 s
+          M.compose(v.set(b.x + off.x, b.y - 1.1 + heave + off.y, b.z + off.z), q, sc.setScalar(on ? 1 : 0.4)); lantern.setMatrixAt(i, M); lantern.setColorAt(i, cB.set(0xff2010).multiplyScalar(on ? (night ? 14 : 5) : 0.15));
+        });
+        for (const im of ims) im.instanceMatrix.needsUpdate = true; lantern.instanceMatrix.needsUpdate = true; if (lantern.instanceColor) lantern.instanceColor.needsUpdate = true;
+      };
+      pose(0); level.updaters.push((dt, t) => pose(t || 0)); nB = B.length;
+    }
+  }
+  level.harborStats = { buoys: nB, cranes: cranes.length, containers: conts.length, chunks: chunks.length, boxes: boxes.length, lamps: level.lampHeads.length, masts: masts.length, waterBarriers: waterB.length };
 }

@@ -150,6 +150,43 @@ SPECS += [
       mergemat={'(?i)leaf 0[23]': 'Wash leaf 01', '(?i)leaf stalk 0[36]': 'Wash leaf stalk 01', '(?i)cut stalk|crownshaft': 'Wash cut stalk 01'}, tags=['coast', 'tree'], credit='Fan Palm 7 - Mexican Fan Palm HD (Washingtonia robusta, LOD3) - ' + UNK),
  dict(name='house_coast', src=M + "Buildings/Building 26 - Blue Two-Story Gabled House With Porch/Building 26.blend", tris=7000, maxtex=1024, mergemat={'(?i)glass': 'Misc'}, hue={'(?i)siding': [0.47, 0.3, 1.35]}, tags=['coast', 'building'], credit='Building 26 - Blue Two-Story Gabled House With Porch (siding recoloured cream) - ' + UNK),
 ]
+# [assets] Sakura Pass: the three cherry trees of CherryBlossoms.blend (cherry-blossom-trees.zip, user download), prepped by
+# prep_cherry.py (blossom cards rebuilt as 4-triangle bent cards and grown 1.3x, bark decimated) into source-models/_prep/
+CHP = "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/_prep/"
+CHT = {'(?i)bark': {'rough_v': 0.85, 'metal_v': 0.0}, '(?i)foliage': {'rough_v': 0.7, 'metal_v': 0.0}}
+CHC = 'cherry-blossom-trees.zip (user download, licensed by the user)'
+SPECS += [
+ dict(name='cherry_a', src=CHP + 'cherry_a.blend', height=8.5, weld=0, maxtex=1024, alpha='(?i)foliage', ds='(?i)foliage', texmat=CHT, tags=['sakura', 'tree'], credit=CHC, meta={'alphaTest': 0.3}),
+ dict(name='cherry_b', src=CHP + 'cherry_b.blend', height=8.0, weld=0, maxtex=1024, alpha='(?i)foliage', ds='(?i)foliage', texmat=CHT, tags=['sakura', 'tree'], credit=CHC, meta={'alphaTest': 0.3}),
+ dict(name='cherry_big', src=CHP + 'cherry_big.blend', height=11.5, weld=0, maxtex=1024, alpha='(?i)foliage', ds='(?i)foliage', texmat=CHT, tags=['sakura', 'tree'], credit=CHC, meta={'alphaTest': 0.3}),
+]
+# [assets] California / Mexican fan palms (user downloads, DriftWorld_Incoming/realistic-hd-*): the HD models at their LOD3, leaves
+# and stalk materials merged so one instance is 3-4 draws; full crowns and skirts kept (decimated only where the LOD3 is heavy)
+IN = "/Users/silasedel/Downloads/DriftWorld_Incoming/"
+FIL = IN + "realistic-hd-california-fan-palm-2025/source/Washingtonia filifera HD_Urban 2 mat 100/zzz_LODs/LOD3/"
+FIC = IN + "realistic-hd-california-fan-palm-2525/source/Washingtonia filifera HD_Urban 2 curved mat 100/zzz_LODs/LOD3/"
+R81 = IN + "realistic-hd-mexican-fan-palm-810/source/Washingtonia robusta HD V2_Malibu style mat 50/zzz_LODs/LOD3/"
+R10 = IN + "realistic-hd-mexican-fan-palm-1010/source/Washingtonia robusta HD V2_Malibu style mat 100/zzz_LODs/LOD3/"
+PMM = {'(?i)leaf 0[23]': 'Wash leaf 01', '(?i)leaf stalk 0[2-9]': 'Wash leaf stalk 01', '(?i)cut stalk 0[2-9]|crownshaft': 'Wash cut stalk 01'}
+PLC = '(user download, licensed by the user)'
+SPECS += [
+ dict(name='palm_cal', src=FIL + "Washingtonia filifera HD_Urban 2 mat 100_LOD3.fbx", texdir=FIL, height=14.5, tris=7500, weld=0, maxtex=1024, webp=False, mergemat=PMM, tags=['coast', 'island', 'city', 'tree'], credit='realistic-hd-california-fan-palm-2025 (Washingtonia filifera HD, LOD3) ' + PLC),
+ dict(name='palm_cal_b', src=FIC + "Washingtonia filifera HD_Urban 2 curved mat 100_LOD3.fbx", texdir=FIC, height=14.0, tris=7500, weld=0, maxtex=1024, webp=False, mergemat=PMM, tags=['coast', 'island', 'city', 'tree'], credit='realistic-hd-california-fan-palm-2525 (Washingtonia filifera HD, curved, LOD3) ' + PLC),
+ dict(name='palm_mex', src=R81 + "Washingtonia robusta HD V2_Malibu style mat 50_LOD3.fbx", texdir=R81, height=14.0, tris=9000, weld=0, maxtex=1024, webp=False, dropmat='(?i)spines', mergemat=PMM, tags=['coast', 'island', 'city', 'tree'], credit='realistic-hd-mexican-fan-palm-810 (Washingtonia robusta HD V2, LOD3) ' + PLC),
+ dict(name='palm_mex_tall', src=R10 + "Washingtonia robusta HD V2_Malibu style mat 100_LOD3.fbx", texdir=R10, height=19.5, tris=9000, weld=0, maxtex=1024, webp=False, dropmat='(?i)spines', mergemat=PMM, tags=['coast', 'island', 'city', 'tree'], credit='realistic-hd-mexican-fan-palm-1010 (Washingtonia robusta HD V2, LOD3) ' + PLC),
+]
+# [assets] far versions of the fan palms (dress_kit.instProp opts.lod: chunks past lodDist swap to these)
+for _n in ('palm_cal', 'palm_cal_b', 'palm_mex', 'palm_mex_tall'):
+    _b = next(x for x in SPECS if x['name'] == _n); SPECS.append(dict(_b, name=_n + '_lod', tris=1600, maxtex=512, tags=[t for t in _b['tags'] if t != 'tree'] + ['lod']))
+# [assets] Harbor Yard: the user's mobile harbour crane (harbor-crane.zip; fictional "MRHTECH" livery), per-part decimated by
+# prep_decimate.py (wheel sets 93k -> 3.5k, lattice boom planar-dissolved first) into source-models/_prep/crane_mhc.blend
+SPECS += [
+ dict(name='crane_mhc', src="/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/_prep/crane_mhc.blend", pivot=[-0.49, 2.55], weld=0, maxtex=1024, alpha='$^', ds='(?i)base_mat|installations|platform|mast', clear_sockets=['Transmission Weight', 'Emission Color'], tags=['harbor'], credit='harbor-crane.zip (user download, licensed by the user)'),
+]
+# [assets] navigation buoy (harbor-navigation-buoy.zip, user download): the buoy only (its baked sea patch dropped), 11k -> 3.5k
+SPECS += [
+ dict(name='nav_buoy', src="/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/_prep/buoy.blend", keep=r'^Navigation_Buoy$', weld=0, maxtex=1024, alpha='$^', clear_sockets=['Transmission Weight', 'Emission Color'], tags=['harbor', 'coast'], credit='harbor-navigation-buoy.zip (user download, licensed by the user)', meta={'waterline': 1.03}),
+]
 _last = {}
 for _s in SPECS:
     if not _s['name'].startswith(('kit_', 'car_')): _last[_s['name']] = _s   # car_*: Southline web cars need its runtime wheel assembly + vertex-colour shader; dropped

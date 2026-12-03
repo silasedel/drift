@@ -86,7 +86,10 @@ export async function dressCoast(level, A) {
     + await instProp(level, A, 'boulder_moss', stacks, { chunk: 400, far: 1600 });
   const nH = await instProp(level, A, 'house_coast', houses, { chunk: 500, far: 1400 });
   const nS = await instProp(level, A, 'bush', shrubs, { chunk: 90, far: 300 });
-  const nP = await instProp(level, A, 'palm_fan', palms, { chunk: 300, far: 1200 });
+  // [assets] the fan palms are the HD Mexican fan palms (user downloads) at fuller crowns: tall Malibu robusta and the shorter one,
+  // mixed per palm (same layout and heights as the old palm_fan: 19.5 m and 14 m models scaled to its 17 m)
+  const pT = [], pS = []; palms.forEach((r, i) => { if (hash(i * 3.17 + 0.5) < 0.62) { r[4] *= 0.87; pT.push(r); } else { r[4] *= 1.2; pS.push(r); } });
+  const nP = await instProp(level, A, 'palm_mex_tall', pT, { chunk: 300, far: 1200 }) + await instProp(level, A, 'palm_mex', pS, { chunk: 300, far: 1200 });
   headlands(level, seaY);
   level.coastStats = { rocks: n3, houses: nH, palms: nP, shrubs: nS, boxes: boxes.length };
 }

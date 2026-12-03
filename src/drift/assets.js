@@ -61,6 +61,13 @@ export const TEX_SETS = {
   sidewalk: { tile: 2.4, px: 1024 },   // [city] scored concrete sidewalk slabs (Poly Haven concrete_pavement, CC0)
   /*TEX-END*/
 };
+// [rr] Red Rock layer sets (tools/env/scripts/build_redrock_tex.py, Poly Haven scans, CC0). Kept out of the generated block above.
+Object.assign(TEX_SETS, {
+  navajo_cliff: { tile: 8, px: 1024, h: true },   // layered sandstone cliff, beds along U (Poly Haven cliff_side, recoloured)
+  desert_pave: { tile: 3, px: 1024, h: true },   // desert pavement: pebbles in packed red fines (dry_ground_rocks)
+  mud_cracked: { tile: 3.5, px: 1024, h: true },   // cracked clay of the wash floors (mud_cracked_dry_03)
+  desert_gravel: { tile: 2.4, px: 1024, h: true },   // coarse grey-tan grit, road shoulders (rock_04)
+});
 
 const texLoader = new THREE.TextureLoader();
 const baseTex = new Map();   // url → Promise<Texture | null>
@@ -317,6 +324,23 @@ export const PROPS = [
   {"name": "st_barricade", "size": [1.04, 1.55, 1.85], "tris": 2500, "tags": ["city", "barrier"], "kb": 518, "credit": "Sign Set 7 - Southline Models library (user-licensed)"},
   {"name": "palm_fan", "size": [3.15, 16.98, 3.31], "tris": 4802, "tags": ["coast", "tree"], "kb": 400, "credit": "Fan Palm 7 - Mexican Fan Palm HD (Washingtonia robusta, LOD3) - Southline Models library (source/licence not recorded: check before shipping)"},
   {"name": "house_coast", "size": [9.84, 7.06, 8.06], "tris": 6999, "tags": ["coast", "building"], "kb": 1400, "credit": "Building 26 - Blue Two-Story Gabled House With Porch (siding recoloured cream) - Southline Models library (source/licence not recorded: check before shipping)"},
+  {"name": "cherry_a", "size": [10.12, 8.5, 10.05], "tris": 9067, "tags": ["sakura", "tree"], "alpha": "test", "alphaTest": 0.3, "kb": 1415, "credit": "cherry-blossom-trees.zip (user download, licensed by the user)"},
+  {"name": "cherry_b", "size": [9.15, 8.0, 8.73], "tris": 10804, "tags": ["sakura", "tree"], "alpha": "test", "alphaTest": 0.3, "kb": 1514, "credit": "cherry-blossom-trees.zip (user download, licensed by the user)"},
+  {"name": "cherry_big", "size": [15.97, 11.5, 13.51], "tris": 18815, "tags": ["sakura", "tree"], "alpha": "test", "alphaTest": 0.3, "kb": 2023, "credit": "cherry-blossom-trees.zip (user download, licensed by the user)"},
+  {"name": "palm_cal", "size": [5.31, 14.5, 5.29], "tris": 7499, "tags": ["coast", "island", "city", "tree"], "kb": 433, "credit": "realistic-hd-california-fan-palm-2025 (Washingtonia filifera HD, LOD3) (user download, licensed by the user)"},
+  {"name": "palm_cal_b", "size": [5.35, 14.0, 5.29], "tris": 7499, "tags": ["coast", "island", "city", "tree"], "kb": 435, "credit": "realistic-hd-california-fan-palm-2525 (Washingtonia filifera HD, curved, LOD3) (user download, licensed by the user)"},
+  {"name": "palm_mex", "size": [3.91, 13.99, 3.88], "tris": 8776, "tags": ["coast", "island", "city", "tree"], "kb": 541, "credit": "realistic-hd-mexican-fan-palm-810 (Washingtonia robusta HD V2, LOD3) (user download, licensed by the user)"},
+  {"name": "palm_mex_tall", "size": [3.65, 19.47, 3.85], "tris": 8804, "tags": ["coast", "island", "city", "tree"], "kb": 562, "credit": "realistic-hd-mexican-fan-palm-1010 (Washingtonia robusta HD V2, LOD3) (user download, licensed by the user)"},
+  {"name": "palm_cal_lod", "size": [5.33, 14.52, 5.28], "tris": 1600, "tags": ["coast", "island", "city", "lod"], "lodOf": "palm_cal", "kb": 145, "credit": "realistic-hd-california-fan-palm-2025 (Washingtonia filifera HD, LOD3) (user download, licensed by the user)"},
+  {"name": "palm_cal_b_lod", "size": [5.35, 14.03, 5.29], "tris": 1600, "tags": ["coast", "island", "city", "lod"], "lodOf": "palm_cal_b", "kb": 143, "credit": "realistic-hd-california-fan-palm-2525 (Washingtonia filifera HD, curved, LOD3) (user download, licensed by the user)"},
+  {"name": "palm_mex_lod", "size": [3.8, 13.92, 3.71], "tris": 1367, "tags": ["coast", "island", "city", "lod"], "lodOf": "palm_mex", "kb": 169, "credit": "realistic-hd-mexican-fan-palm-810 (Washingtonia robusta HD V2, LOD3) (user download, licensed by the user)"},
+  {"name": "palm_mex_tall_lod", "size": [3.51, 19.44, 3.62], "tris": 1403, "tags": ["coast", "island", "city", "lod"], "lodOf": "palm_mex_tall", "kb": 172, "credit": "realistic-hd-mexican-fan-palm-1010 (Washingtonia robusta HD V2, LOD3) (user download, licensed by the user)"},
+  {"name": "crane_mhc", "size": [12.3, 48.82, 56.38], "tris": 53095, "origin": "base-centre", "tags": ["harbor"], "kb": 6185, "note": "origin at the centre of the portal base; boom toward +Z (reach ~58 m, tower top 48.8 m)", "credit": "harbor-crane.zip (user download, licensed by the user)"},
+  {"name": "container_q", "size": [2.43, 2.59, 6.02], "tris": 12, "tags": ["harbor", "lot", "ring"], "kb": 3289, "note": "red livery; its UVs use the top-left quadrant of the atlas: +0.5 on u = green (container_qg), +0.5 on v = white (container_qw), both = blue (container_qb)", "credit": "shipping-containers.zip (user download, licensed by the user): one 12-triangle 20 ft box with Red / Green / White / Blue PBR sets, shipping-line names painted out (clean_container_tex.py), baked to a 2x2 livery atlas (build_container_quad.py)"},
+  {"name": "container_qg", "size": [2.43, 2.59, 6.02], "tris": 12, "tags": ["harbor", "lot", "ring"], "kb": 0, "of": "container_q", "uvShift": [0.5, 0.0], "credit": "shipping-containers.zip (user download, licensed by the user): one 12-triangle 20 ft box with Red / Green / White / Blue PBR sets, shipping-line names painted out (clean_container_tex.py), baked to a 2x2 livery atlas (build_container_quad.py)", "note": "derived: container_q with u + 0.5 (green livery), same material"},
+  {"name": "container_qw", "size": [2.43, 2.59, 6.02], "tris": 12, "tags": ["harbor", "lot", "ring"], "kb": 0, "of": "container_q", "uvShift": [0.0, 0.5], "credit": "shipping-containers.zip (user download, licensed by the user): one 12-triangle 20 ft box with Red / Green / White / Blue PBR sets, shipping-line names painted out (clean_container_tex.py), baked to a 2x2 livery atlas (build_container_quad.py)", "note": "derived: container_q with v + 0.5 (white livery)"},
+  {"name": "container_qb", "size": [2.43, 2.59, 6.02], "tris": 12, "tags": ["harbor", "lot", "ring"], "kb": 0, "of": "container_q", "uvShift": [0.5, 0.5], "credit": "shipping-containers.zip (user download, licensed by the user): one 12-triangle 20 ft box with Red / Green / White / Blue PBR sets, shipping-line names painted out (clean_container_tex.py), baked to a 2x2 livery atlas (build_container_quad.py)", "note": "derived: container_q with u and v + 0.5 (blue livery)"},
+  {"name": "nav_buoy", "size": [2.0, 5.34, 2.0], "tris": 3500, "tags": ["harbor", "coast"], "kb": 912, "note": "origin = keel bottom; waterline ~1.1 m up (sink it by that)", "credit": "harbor-navigation-buoy.zip (user download, licensed by the user)"},
   /*PROPS-END*/
 ];
 const propIndex = new Map(PROPS.map((p) => [p.name, p]));

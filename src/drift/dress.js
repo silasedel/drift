@@ -68,13 +68,13 @@ NATURE.airfield = { ...NATURE.cota, stands: NATURE.circuit.stands, leafTint: nul
 // in the gullies; rock shows through on the steep cut (the terrain's slope mask)
 NATURE.coast = {
   stands: [
-    [-0.32, [['palm_fan', 2.2], ['oak_big', 1.0]]],
+    [-0.32, [['palm_mex_tall', 1.4], ['palm_mex', 0.8], ['oak_big', 1.0]]],   // [assets] HD Mexican fan palms (were palm_fan)
     [0.28, [['oak_big', 1.6], ['oak', 1.0]]],
-    [9, [['oak_big', 1.2], ['oak', 1.0], ['palm_fan', 0.6]]],
+    [9, [['oak_big', 1.2], ['oak', 1.0], ['palm_mex_tall', 0.4], ['palm_mex', 0.2]]],
   ],
-  standJitter: 0.2, spacing: { palm_fan: 2.2, oak_big: 6, oak: 5 },
+  standJitter: 0.2, spacing: { palm_mex_tall: 2.2, palm_mex: 2.2, oak_big: 6, oak: 5 },
   forest: { base: 0.012, mask: 0.08, near: 0.1, farT: 440, minNy: 0.72, steepNy: 0.62 }, lodK: 0.9,
-  leafTint: { oak_big: [0.36, 0.46, 0.27], oak: [0.42, 0.5, 0.3], palm_fan: [0.78, 0.8, 0.58] },
+  leafTint: { oak_big: [0.36, 0.46, 0.27], oak: [0.42, 0.5, 0.3], palm_mex_tall: [0.78, 0.8, 0.58], palm_mex: [0.78, 0.8, 0.58] },
   bush: { rate: 2.6, tints: [[0.5, 0.62, 0.34], [0.42, 0.54, 0.3], [0.6, 0.68, 0.4], [0.38, 0.48, 0.28], [0.7, 0.68, 0.42]], dry: 0.08, fern: 0 },
   grass: { tint: [1.1, 1.0, 0.6], dry: [1.3, 1.1, 0.64], vary: 0.22, verge: 1.6, field: 0.55, band: 40, kinds: [['seed', 4], ['tuft', 3.5], ['tall', 0.9], ['weed', 0.8]] },
   rocks: 0.16, rockSet: ['boulder_moss', 'basalt_a', 'boulder_moss'], rockRgb: [1.5, 1.38, 1.18], logs: 0,   // [cc] sandstone-pale, fewer
@@ -84,15 +84,15 @@ NATURE.sakura = {
   // [sak] pure stands (cedar-dark pines, cherry groves, mixed broadleaf), crisp edges between them, and no tree of one kind
   // inside the crown of another (spacing); nothing over or beside the tunnels (avoid)
   stands: [
-    [-0.12, [['pine_a', 3], ['pine_b', 3], ['pine_c', 2]]],
-    [0.22, [['sakura_tree', 1]]],
+    [-0.16, [['pine_a', 3], ['pine_b', 3], ['pine_c', 2]]],
+    [0.3, [['cherry_a', 1.3], ['cherry_b', 1.3], ['cherry_big', 0.4]]],   // [assets] the three cherries of CherryBlossoms.blend (was the low-poly sakura_tree)
     [9, [['oak_big', 1.0], ['pine_a', 1.6], ['pine_b', 1]]],
   ],
-  standJitter: 0.06, spacing: { sakura_tree: 3.6, pine_a: 3.2, pine_b: 4.2, pine_c: 2.8, oak_big: 5 },
+  standJitter: 0.06, spacing: { cherry_a: 4.0, cherry_b: 3.8, cherry_big: 6.2, pine_a: 3.2, pine_b: 4.2, pine_c: 2.8, oak_big: 5 },
   avoid: (level, x, z) => { const tr = level.track, q = tr.project(x, z, -1, _pq); return (tr.tags || []).some((g) => g.tag === 'tunnel' && q.s > g.s0 - 16 && q.s < g.s1 + 16 && q.d < 30); },
   forest: { base: 0.42, mask: 0.4, near: 0.5, farT: 560, minNy: 0.6, steepNy: 0.5 }, lodK: 0.7,
   leafTint: { oak_big: [0.48, 0.66, 0.34] },
-  saplings: [['pine_c', 2], ['sakura_tree', 1]],
+  saplings: [['pine_c', 2], ['sakura_tree', 1]],   // [assets] small low-poly cherries stay as saplings (cheap)
   bush: { rate: 0.9, tints: [[0.6, 0.74, 0.4], [0.5, 0.66, 0.34], [0.72, 0.78, 0.44]], dry: 0.1, fern: 0.8 },
   grass: { tint: [0.74, 0.9, 0.5], dry: [1.02, 0.96, 0.6], vary: 0.2, verge: 2.0, field: 0.5, band: 30, kinds: [['tuft', 5], ['tall', 2.4], ['weed', 1.4], ['seed', 1.6]] },
   rocks: 0.34, rockSet: ['boulder_moss', 'boulder_a', 'boulder_b'], logs: 0.4,

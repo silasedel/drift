@@ -238,13 +238,15 @@ MAPS.cota = {
 // barrierShow: [] draws no concrete anywhere). Water-filled barriers close off the quay. Turn 3 is THE STACK: a wide
 // half-circle drifted round a container pyramid. Look in looks.js, dressing in dress_harbor.js.
 const HARBOR_PRE = [S(50), A(150, 25), S(36)], HARBOR_POST = [S(130), A(140, -30), S(70)];
+// [assets] the open quay edge (track tag 'quayedge', water side = left): no wall at all, the car can go into the water
+const harborRail = (side, s, fall, tr) => (side < 0 && tr && tr.tags.some((g) => g.tag === 'quayedge' && s > g.s0 + 6 && s < g.s1 - 6) ? 'open' : 'hide');
 MAPS.harbor = {
   id: 'harbor', name: 'HARBOR YARD', sub: 'Container port on a grey sea-fog day: drift the stacks', difficulty: 'EASY', song: 'quarter', like: 'lot', audioLike: 'lot', backdrop: 'harbor', night: 0,
   env: { ...MAPS.lot.env }, biome: { ...MAPS.lot.biome, riverDepth: 7, water: { shallow: 0x1d3a42, deep: 0x061218, foam: 0x8fa0a4, flow: 0.25, bed: 0x1a2226 } },   // dark harbor water below the quay
-  terrain, shadowExtent: 80, riverSide: -1,
+  terrain, shadowExtent: 80, riverSide: -1, waterFall: { below: 1.0 },   // [assets] water 1.3 m below the road (WATER_DROP): splash 1.0 m down
   // the whole width between the stacks is paved (no shoulder to drop onto: the old 6.5 m concrete apron counted as off-road
   // and buzzed the camera every time a slide ran wide); 'metal' = the containers' bounce
-  road: { barrier: 'metal', barrierShow: [], closureProps: false, railOffset: 0.35, shoulder: 'road', surface: 'road', wet: 0, centre: 'dash', lineColor: 0xe0b420, kerbs: false, cornerMaxR: 90, gridSlots: 4, ...ends(HARBOR_PRE, HARBOR_POST), tex: { asphalt: 'asphalt_worn', concrete: 'concrete' } },
+  road: { barrier: 'metal', barrierShow: [], railMode: harborRail, fallOff: true, closureProps: false, railOffset: 0.35, shoulder: 'road', surface: 'road', wet: 0, centre: 'dash', lineColor: 0xe0b420, kerbs: false, cornerMaxR: 90, gridSlots: 4, ...ends(HARBOR_PRE, HARBOR_POST), tex: { asphalt: 'asphalt_worn', concrete: 'concrete' } },
   track: { stats: { km: 2.2, corners: 5 }, ds: 2, smooth: 14, lead: 40, tail: 60, start: { x: 0, z: 0, y: 6, heading: 0 }, riverSide: -1, defaults: { w: 70, rw: 11.5, rim: 1, run: 200, river: 0, mamp: 0, rough: 0, meander: 0, terrace: 0 },
     // EASY, flat, about 31 m of asphalt between the container walls. Straight lanes between the stacks, square corners at
     // their ends, the quay straight with the cranes and the ship, then THE STACK.
@@ -253,7 +255,9 @@ MAPS.harbor = {
       A(52, 90, { rw: 13.5 }),                                                        // 1 Stack End: square right, widened through the bend
       S(200, { rw: 11.5 }),
       A(52, -90, { rw: 13.5 }),                                                       // 2 Quayside: square left onto the quay
-      S(40, { rw: 11.5 }), S(400, { w: 38, river: 170 }), S(40, { w: 70, river: 0 }),   // the quay straight: cranes, the ship, water beyond the barriers
+      S(40, { rw: 11.5 }), S(250, { w: 38, river: 170 }),                            // the quay straight: cranes, the ship, water beyond the barriers
+      S(150, { w: 12.4, river: 170, dropL: 6, gap: 1, tag: 'quayedge' }),               // [assets] the open quay edge: nothing between the road and the water (the braking zone into THE STACK)
+      S(40, { w: 70, river: 0, dropL: 0, gap: 0 }),
       A(54, 180, { rw: 13.5, tag: 'stack' }),                                         // 3 THE STACK: a half-circle round the container pyramid
       S(320, { rw: 11.5 }),                                                           // Reefer Row: the return lane between the refrigerated stacks
       A(52, -90, { rw: 13.5 }),                                                       // 4 Cold Store: square left

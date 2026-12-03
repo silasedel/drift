@@ -1,0 +1,1 @@
+{"name": "nav_buoy", "size": [2.0, 5.336, 2.0], "tris": 3500, "tris0": 3500, "scale": 1.0, "alpha": false, "mats": ["Navigation_Buoy_4k"], "bytes": 934140, "tags": ["harbor", "coast"], "credit": "harbor-navigation-buoy.zip (user download, licensed by the user)", "note": "origin = keel bottom; waterline ~1.1 m up (sink it by that)", "waterline": 1.03}

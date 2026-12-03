@@ -13,7 +13,7 @@ def run(sp):
     out = f'{O}/{name}.glb'; info = f'{O}/{name}.json'
     spec = {k: v for k, v in sp.items() if k not in ('tags', 'credit', 'meta')}; spec['out'] = out
     script = W + '/scripts/' + sp.get('script', 'conv.py')
-    r = subprocess.run([B, '-b', '--factory-startup', '--disable-autoexec', '-P', script, '--', json.dumps(spec)], capture_output=True, text=True)
+    r = subprocess.run(['nice', '-n', '15', B, '-b', '-t', '2', '--factory-startup', '--disable-autoexec', '-P', script, '--', json.dumps(spec)], capture_output=True, text=True)
     res = [l for l in r.stdout.splitlines() if l.startswith('RESULT ')]
     notes = [l for l in r.stdout.splitlines() if re.match(r'(MATINFO|TEX-MISSING|ARRANGE-MISS|CONVERT-ERROR|note)', l)]
     if not res:
@@ -24,6 +24,6 @@ def run(sp):
     json.dump(d, open(info, 'w'))
     v = '--v' in sys.argv
     return f"ok {name:22s} size {d['size']} tris {d['tris0']}->{d['tris']} {d['bytes']/1e6:.2f}MB alpha={d['alpha']}" + ('\n   ' + '\n   '.join(n[:300] for n in notes) if v else '')
-with ThreadPoolExecutor(4) as ex:
+with ThreadPoolExecutor(1) as ex:   # [assets] one quiet Blender job at a time
     for r in ex.map(run, SPECS):
         if r: print(r, flush=True)

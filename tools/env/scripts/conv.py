@@ -133,6 +133,10 @@ for m in me.materials:
             for l in list(b.inputs['Base Color'].links): nt.links.remove(l)
             b.inputs['Base Color'].default_value = (*tf['color_v'], 1)
         break
+    for sk in S.get('clear_sockets', []):   # [assets] e.g. 'Transmission Weight' / 'Emission Color': drop baked glass / glow maps the game should not see
+        if sk in b.inputs:
+            for l in list(b.inputs[sk].links): nt.links.remove(l)
+            if sk.startswith('Transmission'): b.inputs[sk].default_value = 0.0
     if 'rough' in S and not b.inputs['Roughness'].links: b.inputs['Roughness'].default_value = S['rough']
     if 'metal' in S and not b.inputs['Metallic'].links: b.inputs['Metallic'].default_value = S['metal']
     for rx, t in (S.get('tintmat') or ({'.': S['tint']} if 'tint' in S else {})).items():
