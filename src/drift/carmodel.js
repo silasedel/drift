@@ -536,7 +536,7 @@ const idle = () => new Promise((r) => (typeof requestIdleCallback === 'function'
 const warming = new Map();
 let warmRT = null, warmScene = null;
 export function preloadCar(id, ctx = {}) {
-  const key = id + (ctx.renderer ? ':gpu' : '');
+  const key = id + (ctx.renderer ? ':gpu' + (ctx.sceneKey ? ':' + ctx.sceneKey : '') : '');   // [lead] shaders depend on the scene's lights: warm once per scene (map, garage)
   if (warming.has(key)) return warming.get(key);
   const p = (async () => {
     const cars = await listCars(); const entry = cars.find((c) => c.id === id); if (!entry) return false;
@@ -544,10 +544,21 @@ export function preloadCar(id, ctx = {}) {
     let sp = gltfCache.get(url);
     if (!sp) { await idle(); sp = loader.loadAsync(url).then((g) => ({ scene: g.scene, mats: new Map(), fx: newFx(), spots: null })); gltfCache.set(url, sp); sp.catch(() => gltfCache.delete(url)); }
     const src = await sp; src.used = performance.now();
-    const r = ctx.renderer; if (!r || src.warm) return true;
+    const r = ctx.renderer; if (!r) return true;
+    if (src.warm && ctx.sceneKey && !(src.warmKeys || (src.warmKeys = new Set())).has(ctx.sceneKey) && ctx.camera && r.compileAsync) {
+      // [lead] already parsed and uploaded for another scene: only its shader variants for this scene's lights are missing
+      src.warmKeys.add(ctx.sceneKey); await idle();
+      const inst = src.warm, hidden = [];
+      inst.root.traverse((o) => { if (o.isMesh) { o.receiveShadow = true; o.castShadow = !o.userData.noShadow; if (!o.visible) { hidden.push(o); o.visible = true; } } });
+      const prev = r.getRenderTarget(), rt = warmRT || (warmRT = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType }));
+      try { r.setRenderTarget(ctx.target || rt); const done = r.compileAsync(inst.root, ctx.camera, ctx.scene || inst.root); r.setRenderTarget(prev); for (const o of hidden) o.visible = false; await done; }
+      catch (e) { r.setRenderTarget(prev); for (const o of hidden) o.visible = false; }
+      return true;
+    }
+    if (src.warm) return true;
     await idle();
     const inst = instantiate(src, entry); inst.root.userData.gone = true; src.live = Math.max(0, src.live - 1);      // hidden: never in a scene
-    src.warm = inst;
+    src.warm = inst; if (ctx.sceneKey) (src.warmKeys || (src.warmKeys = new Set())).add(ctx.sceneKey);
     try { src.warmFx = new CarFX(inst); } catch (e) { console.warn('[cars] warm fx', e); }       // its materials and wheel measurements too (no lights: the shown car's are already in the scene)
     // the game wraps car materials (probe parallax, alpha-to-coverage): ctx.prepare(inst) must apply the same to this hidden copy
     if (ctx.prepare) { try { ctx.prepare(inst); } catch (e) { console.warn('[cars] warm prepare', e); } }
@@ -589,6 +600,12 @@ export function preloadCar(id, ctx = {}) {
   })().catch((e) => { warming.delete(key); console.warn('[cars] preload failed', id, e); return false; });
   warming.set(key, p);
   return p;
+}
+/** [lead] the garage: every car parsed, uploaded and compiled for the garage's lights, the neighbours of `id` first */
+export async function preloadAll(id, ctx = {}) {
+  const cars = await listCars(), i = Math.max(0, cars.findIndex((c) => c.id === id)), n = cars.length, order = [];
+  for (let d = 1; d <= n; d++) { const a = cars[(i + d) % n].id, b = cars[(i - d + n) % n].id; if (!order.includes(a)) order.push(a); if (!order.includes(b)) order.push(b); }
+  for (const c of order) { if (ctx.stop && ctx.stop()) return; await preloadCar(c, ctx); }
 }
 export async function preloadNeighbors(id, ctx = {}, keep = 4) {
   const cars = await listCars(), i = cars.findIndex((c) => c.id === id); if (i < 0) return;

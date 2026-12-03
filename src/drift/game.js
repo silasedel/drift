@@ -232,12 +232,17 @@ export class Game {
     const want = this.state === 'menu' && !!this.showroomOn, G = this.garage;
     if (want && !G) this.loadGarage();
     const on = want && !!G && G.ready;
-    if (on !== !!this.garageOn) { this.garageOn = on; if (on) G.enter(this); else G.leave(this); this.cam.init = false; if (this.renderer.pipe) this.renderer.pipe.resetHistory(); }
+    if (on !== !!this.garageOn) { this.garageOn = on; if (on) G.enter(this); else G.leave(this); this.cam.init = false; if (this.renderer.pipe) this.renderer.pipe.resetHistory(); if (on) this.warmCars(); }
     if (on && this.model) G.attach(this.model);
   }
   syncShowroomRes() { const want = this.state === 'menu' && !!this.showroomOn; if (want !== this._srRes) { this._srRes = want; this.renderer.setShowroom && this.renderer.setShowroom(want); } }   // [lead] full-res garage
   // [car] parse, upload and compile the previous / next car in idle time so swapping in the garage does not hitch
-  warmCars() { const m = this.mCar; if (!m || !m.preloadNeighbors || !this.showroomOn) return; m.preloadNeighbors(this.save.car, this.warmCtx()); }
+  warmCars() {
+    const m = this.mCar; if (!m || !m.preloadNeighbors || !this.showroomOn) return;
+    // [lead] in the garage every car is warmed against the garage's own lights (that compile was the 1.5-2 s swap stall)
+    if (this.garageOn && m.preloadAll) { const ctx = this.warmCtx(); ctx.sceneKey = 'garage'; ctx.stop = () => !this.garageOn; m.preloadAll(this.save.car, ctx); }
+    else m.preloadNeighbors(this.save.car, this.warmCtx());
+  }
   // [car] ctx.prepare runs the hidden copy through the same material wrapping as a shown car (reflect.setCar + level.polish), then hands the probe back
   warmCtx() { return { renderer: this.renderer.gl, scene: this.garageOn && this.garage ? this.garage.scene : this.scene, camera: this.camera, envMap: this.reflect && this.reflect.probe ? this.reflect.probe.env : null,
     prepare: (inst) => { const cur = this.model; if (!this.reflect || !cur) return; inst.root.visible = false; this.scene.add(inst.root); try { this.reflect.setCar(inst); } finally { this.scene.remove(inst.root); inst.root.visible = true; this.reflect.setCar(cur); } } }; }
