@@ -226,3 +226,32 @@ Frame cost is one physics step plus one render, averaged over 120 frames in a hi
 - Side streets: more of them (9), each with its own sidewalks, a wooden utility-pole line (Utility Pole 1) and cars parked at the curb behind the closure. Intersection stubs have sidewalks. Inside-corner plazas get a street clock or kiosk, planters, a bench, and on some corners a Metro entrance (Pack 2 subway).
 - Not in the library, so not placed: newspaper boxes and phone booths. Dropped as unusable: Hotel 1 (does not decimate below 120k tris), Parking Deck 1 (single open level), Storefronts 2/3/4/5 (too many materials or broken when reduced), the USPS-branded post box and the WM-branded wheeled bin (real brands).
 - Measured (same method as above): 418-469 draw calls, 2.4-2.7 M tris. Centre-line bot start to results, 0 hits; no 404s.
+
+## Cinematic look pass (all maps) [cine]
+
+**Pipeline** (`src/core/photoreal.js`, `src/core/renderer.js`)
+- New tone curve `tone: 'cine'` (now the default for every map through `NEUTRAL` in looks.js): AgX with a look (Wrensch's minimal AgX, `lookPower` deepens the midtones, `lookSat` restores the colour the base curve drains), then `vibrance` (dull colours gain, saturated ones stay) and a soft shadow `toe`. The plain AgX base curve was the main reason the maps read flat and grey. looks.js scales each map's exposure by `cineGain` (default 1.18) so the tuned brightness holds.
+- Sun shafts: the volumetric march (`SHAFTS`, sun shadow maps) now spends its steps on the first `shaftFar` metres (default 320) plus two coarse far steps, instead of spreading them over 2.6 km; it now also runs on medium (haze 6 -> 3 near + 2 far steps, same cost). New screen-space crepuscular rays in the same half-res pass (`RAY_N`, high 14 / ultra 20 taps, medium 0): march toward the sun on screen counting open sky in the depth buffer, distance-weighted, only while the sun is on or near the screen. Strength per map `sunRays`, air `rayAir`.
+- Ambient grading: `envTint` [r,g,b] / `envSat` grade the environment map (the sky captured for image-based fill) apart from the visible sky (`sky.js` uGrade, set only during `level.buildEnvironmentMap`). The sunset photos had been lighting every shadow magenta; now the shade is a cool skylight and the sun stays warm (the teal/orange split).
+- Sky: the panorama's left/right seam is crossfaded (a hard vertical seam showed on Lone Star and others) and its dirty edge columns are not read.
+- Fixed a long-standing `GL_INVALID_OPERATION: Feedback loop` (src/drift/fx/stage.js): the car-glass pass of the soft-particle stage read the texture it was blending into, so the draw was dropped every frame (smoke was never dimmed behind the car glass). It now reads the main depth buffer. The "feedback loop" warnings noted earlier in this log are gone.
+
+**Per map** (`src/drift/looks.js`)
+- Valley, Coastal Cliffs, Sakura Pass, Lone Star, Airfield (low sun): cool desaturated skylight fill, blue-grey air away from the sun, gold toward it, sun rays 1.2-1.5, teal shadow / warm highlight split, a touch of road sheen. Airfield: much less dust veil, more contrast.
+- Glacier Pass, Red Rock, Circuit, Volcano Island (high sun): lighter versions of the same; Red Rock and Circuit get the drifting cloud layer and panorama drift.
+- Harbor Yard: the fog is layered (denser at the quay, thinning with height: `fogFalloff` 0.004 -> 0.03), brighter and slightly warm toward the veiled sun, cool away; the scene light was lowered and the exposure raised so the fog glows against a darker, crisper foreground; containers keep their colour (vibrance). Lamp glow on.
+- Night City: deep blue night air and shade (`hemiSky`, fog, white balance, shadow tint), warm sodium highlights, neon kept saturated; lamp halos tightened to a glow round each head (the old setting veiled the whole frame orange on the viaduct).
+- The Lot: panorama drift, vibrance, blue shadows.
+- Clouds: every daytime map now has a moving cloud layer and/or panorama drift (`cloudOver`, `panoDrift`).
+
+**Library props on the older maps**
+- Valley, Glacier Pass, Red Rock (and Volcano Island, Coastal Cliffs, Sakura Pass): bend chevrons are the library's Sign Set 6 chevron (`sg_chevron`, mirrored geometry for left bends) one per post, instead of the generated three-chevron boards; SLOW warnings are `sg_slow`; on the open roads (not the island) both road closures stand the real striped Jersey row, Type III ROAD CLOSED barricades and cones (`road.closureProps: false` + `dress_kit.closureProps`).
+- The Lot: the container yard and loose containers are the full-detail `container_20` (as Harbor Yard); the pit wall water barriers (generated) are the striped Jersey barrier (Fence 1).
+- Skyreach Circuit / Lone Star paddock: `container_20` instead of the decimated `container_a/b`.
+- Not replaced (no library equivalent): flood masts at the Lot (`light_mast`), reflector posts / snow poles, curve-warning signs, guardrails, tire stacks, the circuit's modelled venue.
+
+**Measured** (`dev/rp_bench.js`, GPU ms per frame, median of 3 chase points, 1024x768 window at DPR 2, A/B back to back): Valley medium 2.20 -> 2.15, high 2.94 -> 2.90; Night City low 1.67 -> 1.67, medium 2.92 -> 2.89, high 3.59 -> 3.61, ultra 5.20 -> 5.36; Harbor low 0.59 -> 0.61, medium 1.42 -> 1.43, high 2.08 -> 2.09, ultra 3.51 -> 3.58. Looking into the sun on Valley (free camera, `dev/cine_shots.js` sunStages, 4 runs each): medium 3.79 -> 3.82 ms whole frame; high adds about 0.1-0.15 ms in the haze pass for the screen-space rays (only with the sun in view). All 12 maps compile at low / medium / high / ultra with no console errors and no GL errors; `npx vite build` passes.
+
+**Tools**: `dev/cine_shots.js` (chase stills at fixed points, sun-facing stills, per-stage GPU timing, tier compile check, prop close-ups; saves through this server's `/__shot`).
+
+**Known / not done**: the chase camera rarely faces a low sun, so the rays are mostly seen on bends toward it. Medium has the volumetric shafts but not the screen-space rays (cost). Night City's lamps read as glows round the heads rather than visible cones in the air (the beam term was the orange veil). Valley's shaded road is slightly cool-violet (the asphalt texture). The chevron model's back face is the plain sign back; flying the camera behind a bend shows it.

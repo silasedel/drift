@@ -14,7 +14,7 @@ import { dressCity } from './dress_city.js';
 import { dressIsland } from './dress_island.js';
 import { dressCoast } from './dress_coast.js';
 import { dressSakura } from './dress_sakura.js';
-import { scatterTrees } from './dress_kit.js';
+import { scatterTrees, closureProps } from './dress_kit.js';
 
 const _c = new THREE.Color();
 const BLED = new Map();
@@ -107,6 +107,17 @@ const FXDEF = {
 
 // Prop parts for instancing. Materials are cloned per level load: the foliage effects (snow amount, LOD fade distances) are
 // compiled into the material and differ per map and quality, while the prop cache in assets.js lives for the whole session.
+// [cine] the library chevron (sg_chevron) and its mirror image for left-hand bends: null if the model is missing
+async function chevronVariants(A, cache) {
+  const parts = await source(A, 'sg_chevron', cache); if (!parts.length) return null;
+  if (!cache.has('sg_chevron_m')) cache.set('sg_chevron_m', Promise.resolve(parts.map((p) => {
+    const g = p.lods[0].geometry.clone(); g.applyMatrix4(new THREE.Matrix4().makeScale(-1, 1, 1));
+    if (g.index) { const ix = g.index.array; for (let i = 0; i < ix.length; i += 3) { const t = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = t; } g.index.needsUpdate = true; }
+    else for (const key of Object.keys(g.attributes)) { const a = g.attributes[key], n = a.itemSize; for (let i = 0; i < a.count; i += 3) for (let c = 0; c < n; c++) { const t = a.array[(i + 1) * n + c]; a.array[(i + 1) * n + c] = a.array[(i + 2) * n + c]; a.array[(i + 2) * n + c] = t; } a.needsUpdate = true; }
+    return { lods: [{ geometry: g }], material: p.material };
+  })));
+  return { right: 'sg_chevron', left: 'sg_chevron_m' };   // which way the model points is checked in-game: swap here if it reads backwards
+}
 async function source(A, name, cache) {
   if (!cache.has(name)) cache.set(name, A.loadPropMeshes(name).then((parts) => parts.map((p) => {
     const m = p.material.clone(); m.userData = {}; m.name = p.material.name;
@@ -484,15 +495,27 @@ export async function dressRoadside(level, A, progress) {
       const tt = side * (tr.val('rw', s) + 0.55); if (inRiver(s, tt)) continue;
       const p = at(s, tt), yaw = p.h + Math.PI + (side > 0 ? -0.25 : 0.25), y = road.surface(p.x, p.z, s).y; if (await put(post, s, p.x, p.z, yaw, 1, { y, clear: 0.3, dry: true })) (level.softPosts || (level.softPosts = [])).push({ x: p.x, z: p.z, y, yaw, name: post, t: 0 });   // [hd] flexible delineators: soft contact in world.js updateCones, not rigid solids   // [nat] reflector toward the approaching driver
     }
+    // [cine] chevrons are the library's own (Sign Set 6 W1-8 on its post), one per sign along the outside of the bend instead of the
+    // generated three-chevron boards; the left-hand version is the same model mirrored (geometry flipped, winding restored)
+    const chevL = await chevronVariants(A, SRC);
     for (const c of road.corners) {
       if (c.angle < 0.75) continue;
-      const out = c.dir === 'L' ? 1 : -1, board = c.dir === 'L' ? 'chevron_board_left' : 'chevron_board_right', n = c.angle > 1.6 ? 5 : 3;
-      const sA = c.i0 * tr.ds, sB = c.i1 * tr.ds, span = Math.max(8, (sB - sA) * 0.7), mid = c.sApex;
+      const out = c.dir === 'L' ? 1 : -1, n = c.angle > 1.6 ? 8 : 5, sign = chevL ? (c.dir === 'L' ? chevL.left : chevL.right) : (c.dir === 'L' ? 'chevron_board_left' : 'chevron_board_right');
+      const sA = c.i0 * tr.ds, sB = c.i1 * tr.ds, span = Math.max(8, (sB - sA) * 0.75), mid = c.sApex;
       for (let k = 0; k < n; k++) {
         const s = mid + (k / (n - 1) - 0.42) * span, p = at(s, out * (railT(s) + 0.9)), ah = tr.heading(Math.max(0, s - 22));
-        if (await put(board, s, p.x, p.z, ah + Math.PI, 1, { range: 420 })) solids.push({ x: p.x, z: p.z, r: 0.12 });
+        if (await put(sign, s, p.x, p.z, ah + Math.PI, 1, { range: 420 })) solids.push({ x: p.x, z: p.z, r: 0.08 });
       }
-      const sW = sA - 55; if (sW > s0 + 20) { const p = at(sW, railT(sW) + 1.1); if (await put(c.angle > 1.9 ? 'sign_slow' : c.dir === 'L' ? 'sign_curve_left' : 'sign_curve_right', sW, p.x, p.z, p.h + Math.PI, 1, { range: 320 })) solids.push({ x: p.x, z: p.z, r: 0.1 }); }
+      const sW = sA - 55; if (sW > s0 + 20) { const p = at(sW, railT(sW) + 1.1); if (await put(c.angle > 1.9 ? 'sg_slow' : c.dir === 'L' ? 'sign_curve_left' : 'sign_curve_right', sW, p.x, p.z, p.h + Math.PI, 1, { range: 320 })) solids.push({ x: p.x, z: p.z, r: 0.1 }); }   // [cine] SLOW: the library sign
+    }
+  }
+
+  // [cine] the two road closures stand the library's real barriers (striped Jersey row, Type III ROAD CLOSED barricades, cones)
+  // instead of the generated red and white blocks (maps set road.closureProps: false)
+  if (def.road.closureProps === false && ['valley', 'heights', 'redrock', 'coast', 'sakura'].includes(id)) {
+    for (const [k, l] of Object.entries(closureProps(level))) for (const c of l) {
+      const sc = road.caps.reduce((b, cp) => (Math.hypot(cp.ax - c[0], cp.az - c[2]) < Math.hypot(b.ax - c[0], b.az - c[2]) ? cp : b), road.caps[0]);
+      await put(k, sc.i * tr.ds, c[0], c[2], c[3], c[4], { y: c[1], clear: -1e4, range: 600 });
     }
   }
 

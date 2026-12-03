@@ -122,18 +122,20 @@ const GradeShader = {
 //   taa: temporal AA (jittered projection + reprojected history; replaces MSAA). After a camera cut the history refills over a few
 //        frames; under ?dev (stills for review) it is refilled at once with a burst of 6 jittered sub-frames (taaBurst)
 //   msaa: samples of the HDR scene target when taa is off, fxaa: post AA when taa is off
-//   ao / haze: sample counts of the half-res passes (0 = off), mb: motion blur taps (0 = off), dof: depth-of-field taps (0 = off)
+//   rays: screen-space sun ray taps in the haze pass, high / ultra only (only while the sun is on or near the screen; env.sunRays sets the strength, env.rayAir the metres of air for full effect)
+//   ao / haze: sample counts of the half-res passes (0 = off; haze >= 3 marches sun shafts through the shadow maps over the
+//        first shaftFar metres, plus 2 coarse far steps), mb: motion blur taps (0 = off), dof: depth-of-field taps (0 = off)
 //   probe: car reflection cube faces refreshed per frame (0 = static sky reflections), probeSize, planar: wet-road mirror scale (0 = off)
 //   farShadow: size of the second, wide sun shadow map (0 = off), lampShadow: size of the floodlight shadow map (0 = off)
 export const QUALITY = {
   low:    { pixelRatio: 0.75, bloom: false, antialias: false, bloomScale: 0.25, drawDistance: 0.6, particles: 0.4, shadows: false, rays: 0,
             photo: { taa: false, msaa: 0, fxaa: true, ao: 0, haze: 0, mb: 0, dof: 0, bloomMips: 4, probe: 0, probeSize: 64, planar: 0, farShadow: 0, lampShadow: 0 } },
   medium: { pixelRatio: 1.25,  bloom: true,  antialias: false, bloomScale: 0.35, drawDistance: 0.8, particles: 0.7, shadows: true, shadowSize: 1024, shadowExtent: 380, rays: 12,
-            photo: { taa: false, msaa: 0, fxaa: true, ao: 5, haze: 6, mb: 6, dof: 16, bloomMips: 5, probe: 1, probeSize: 128, planar: 0.35, farShadow: 1024, lampShadow: 512 } },
+            photo: { taa: false, msaa: 0, fxaa: true, ao: 5, haze: 3, rays: 0, mb: 6, dof: 16, bloomMips: 5, probe: 1, probeSize: 128, planar: 0.35, farShadow: 1024, lampShadow: 512 } },
   high:   { pixelRatio: 1.5,  bloom: true,  antialias: true,  bloomScale: 0.5,  drawDistance: 1.0, particles: 1.0, shadows: true, shadowSize: 2048, shadowExtent: 520, rays: 24,
-            photo: { taa: true, msaa: 4, fxaa: true, ao: 8, haze: 10, mb: 8, dof: 24, bloomMips: 6, probe: 2, probeSize: 256, planar: 0.5, farShadow: 2048, lampShadow: 1024 } },
+            photo: { taa: true, msaa: 4, fxaa: true, ao: 8, haze: 10, rays: 14, mb: 8, dof: 24, bloomMips: 6, probe: 2, probeSize: 256, planar: 0.5, farShadow: 2048, lampShadow: 1024 } },
   ultra:  { pixelRatio: 2.0,  bloom: true,  antialias: true,  bloomScale: 0.5,  drawDistance: 1.0, particles: 1.0, shadows: true, shadowSize: 4096, shadowExtent: 700, rays: 32,
-            photo: { taa: true, msaa: 4, fxaa: true, ao: 12, haze: 16, mb: 12, dof: 40, bloomMips: 7, probe: 3, probeSize: 512, planar: 0.6, farShadow: 2048, lampShadow: 1024 } },
+            photo: { taa: true, msaa: 4, fxaa: true, ao: 12, haze: 16, rays: 20, mb: 12, dof: 40, bloomMips: 7, probe: 3, probeSize: 512, planar: 0.6, farShadow: 2048, lampShadow: 1024 } },
 };
 // dev overrides: ?aa=taa|msaa|fxaa|none picks the anti-aliasing path whatever the tier (comparisons), ?drs=1 forces dynamic resolution on
 const URLQ = typeof location !== 'undefined' ? new URLSearchParams(location.search) : new Map();
@@ -254,12 +256,13 @@ export class Renderer {
   //           bloomClamp, bloomKnee, grain, vignette, sharpen,
   //           ae (auto-exposure strength 0..1), aeRef (scene luminance the tuned `exposure` was set for), aeMin / aeMax (multiplier limits), aeUp / aeDown (1/s),
   //           flare (sun glare), flareStreak, flareGhosts, flareLamps, shutter (s, motion blur; 0 = off)
+  //           [cine] lookPower / lookSat (tone 'cine' only), vibrance (0..1), toe (shadow toe, ~0.01..0.04)
   setLook(env) {
     if (!this.photoreal) return;
     const L = this.pipe.look, fx = this.fx;
     L.exposure = env.exposure ?? 1; L.tone = TONE[env.tone] ?? TONE.agx;
     L.ao = env.ao ?? 1; L.aoPower = env.aoPower ?? 1.6; L.aoRadius = env.aoRadius ?? 1.1; L.aoDist = env.aoDist ?? 70;
-    L.haze = env.haze ?? 1; L.hazeIso = env.hazeIso ?? 0.12; L.hazeFar = env.hazeFar ?? 2600; L.halo = env.halo ?? 0; L.haloFall = env.haloFall ?? 0.06; L.haloBeam = env.haloBeam ?? 0;
+    L.haze = env.haze ?? 1; L.hazeIso = env.hazeIso ?? 0.12; L.hazeFar = env.hazeFar ?? 2600; L.shaftFar = env.shaftFar ?? 320; L.rays = env.sunRays ?? 0; L.rayAir = env.rayAir ?? 120; L.halo = env.halo ?? 0; L.haloFall = env.haloFall ?? 0.06; L.haloBeam = env.haloBeam ?? 0;
     L.bloomClamp = env.bloomClamp ?? 12; L.bloomKnee = env.bloomKnee ?? 0.5;
     L.ae = env.ae ?? 0; L.aeRef = env.aeRef ?? 0.2; L.aeMin = env.aeMin ?? 0.6; L.aeMax = env.aeMax ?? 2.2; L.aeUp = env.aeUp ?? 2.2; L.aeDown = env.aeDown ?? 1.0;
     L.flare = env.flare ?? 0.6; L.flareStreak = env.flareStreak ?? 0.6; L.flareGhosts = env.flareGhosts ?? 1; L.flareLamps = env.flareLamps ?? 0.5;
@@ -267,6 +270,7 @@ export class Renderer {
     this.pipe.resetHistory();
     const wb = env.whiteBalance || [1, 1, 1]; fx.uWhite.value.setRGB(wb[0], wb[1], wb[2]);
     fx.uGrain.value = env.grain ?? 0.022;
+    fx.uLook.value.set(env.lookPower ?? 1.0, env.lookSat ?? 1.0, env.vibrance ?? 0, env.toe ?? 0);   // [cine] tone 'cine': AgX look power / saturation; vibrance and toe apply to every curve
     if (env.vignette !== undefined) fx.uVignette.value = env.vignette;
   }
   setAtmosphere(atmos, glsl) { if (this.photoreal) this.pipe.setAtmosphere(atmos, glsl); }

@@ -39,10 +39,12 @@ const DEPTH_FS = /* glsl */`
 // car glass: its view depth goes into the G channel (MIN blend keeps the nearest pane and leaves R alone), only where
 // the glass is not hidden behind something opaque. Particles behind it are then dimmed by the glass's transmittance.
 const GLASS_VS = /* glsl */`varying float vZ; void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); vZ = -mv.z; gl_Position = projectionMatrix * mv; }`;
+// [cine] the occlusion test reads the main scene depth, not the reduced target this pass blends into: reading the texture
+// being drawn to was a framebuffer feedback loop (GL_INVALID_OPERATION, the draw was dropped and the glass never registered)
 const GLASS_FS = /* glsl */`
-  varying float vZ; uniform sampler2D tLoDepth; uniform vec2 uLoRes;
+  varying float vZ; uniform vec2 uLoRes; ${LIN}
   void main(){
-    if (vZ > texture2D(tLoDepth, gl_FragCoord.xy / uLoRes).x + 0.08) discard;
+    if (vZ > linD(texture2D(tDepth, gl_FragCoord.xy / uLoRes).x) + 0.08) discard;
     gl_FragColor = vec4(6.0e4, vZ, 6.0e4, 6.0e4);
   }
 `;
@@ -104,7 +106,7 @@ export class FxStage {
   setGlass(meshes, transmittance = 0.42) {
     const sc = this.glassScene || (this.glassScene = new THREE.Scene());
     sc.clear(); this.glass = [];
-    if (!this.mGlass) this.mGlass = new THREE.ShaderMaterial({ vertexShader: GLASS_VS, fragmentShader: GLASS_FS, uniforms: { tLoDepth: { value: null }, uLoRes: { value: new THREE.Vector2(1, 1) } }, side: THREE.DoubleSide, depthTest: false, depthWrite: false, toneMapped: false, transparent: true, blending: THREE.CustomBlending, blendEquation: THREE.MinEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor });
+    if (!this.mGlass) this.mGlass = new THREE.ShaderMaterial({ vertexShader: GLASS_VS, fragmentShader: GLASS_FS, uniforms: { tLoDepth: { value: null }, uLoRes: { value: new THREE.Vector2(1, 1) }, tDepth: { value: null }, uProj: { value: new THREE.Vector4(1, 1, 0.1, 1000) } }, side: THREE.DoubleSide, depthTest: false, depthWrite: false, toneMapped: false, transparent: true, blending: THREE.CustomBlending, blendEquation: THREE.MinEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor });
     for (const m of meshes || []) { const p = new THREE.Mesh(m.geometry, this.mGlass); p.matrixAutoUpdate = false; p.matrixWorldAutoUpdate = false; p.frustumCulled = false; sc.add(p); this.glass.push([m, p]); }
     this.uniforms.uFxGlass.value = transmittance;
   }
@@ -163,6 +165,7 @@ export class FxStage {
     this.quad.material = this.mDepth; gl.setRenderTarget(T.depth); this.quad.render(gl);
     if (this.glass.length) {
       if (this.mGlass.uniforms.tLoDepth.value !== T.depth.texture) { this.mGlass.uniforms.tLoDepth.value = T.depth.texture; this.mGlass.uniforms.uLoRes.value.set(T.lw, T.lh); }
+      this.mGlass.uniforms.tDepth.value = pipe.uDepth.value; this.mGlass.uniforms.uProj.value.copy(pipe.uProj.value);   // [cine]
       let any = false;
       for (const [m, p] of this.glass) { p.visible = m.visible && !!m.parent; if (p.visible) { p.matrixWorld.copy(m.matrixWorld); any = true; } }
       if (any) gl.render(this.glassScene, cam);

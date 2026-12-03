@@ -27,7 +27,7 @@ const mk = (fs, uniforms, defines = {}) => new THREE.ShaderMaterial({ vertexShad
 
 export const MAX_LAMPS = 8;
 const FX_NONE = new THREE.DataTexture(new Uint8Array(4), 1, 1); FX_NONE.needsUpdate = true;   // [fx] empty particle layer
-export const TONE = { aces: 0, agx: 1, neutral: 2, filmic: 3 };
+export const TONE = { aces: 0, agx: 1, neutral: 2, filmic: 3, cine: 4 };   // [cine] AgX + look (uLook)
 
 const DEPTH_GLSL = /* glsl */`
   uniform sampler2D tDepth; uniform vec4 uProj;              // tan(fovX/2), tan(fovY/2), near, far
@@ -47,9 +47,10 @@ const AOHAZE_FS = (atmosGlsl) => /* glsl */`
   uniform vec2 uTexel; uniform mat4 uCamWorld; uniform vec3 uCamPos;
   uniform vec4 uAo;                                           // radius m, intensity, max distance m, frame index (0 = fixed pattern)
   uniform vec3 uHazeCol; uniform vec4 uHaze;                  // sun shaft strength, isotropic phase, far m, halo strength
-  uniform vec4 uHalo;                                         // halo falloff 1/m, beam shaping 0..1 (downward floodlight cone)
+  uniform vec4 uHalo;                                         // halo falloff 1/m, beam shaping 0..1 (downward floodlight cone), shaft range m (fine steps), -
   uniform vec4 uLamp[${MAX_LAMPS}]; uniform vec3 uLampCol[${MAX_LAMPS}];
   ${atmosGlsl || 'uniform vec3 uAtSunDir; uniform vec4 uAtFog; uniform vec4 uAtFog2; float atSunVis(vec3 p){ return 1.0; }'}
+  uniform vec4 uRay;                                          // [cine] screen-space sun rays: sun uv, strength (0 = off), metres of air for full effect
   #ifdef SHAFTS
     // god rays through trees, barriers and props: the march also looks into the sun's shadow maps (the sharp one around
     // the car, then the wide one), not only into the baked terrain shadow
@@ -91,7 +92,7 @@ const AOHAZE_FS = (atmosGlsl) => /* glsl */`
     }
     #endif
     vec3 haze = vec3(0.0);
-    #if HZ_N > 0 || defined(HALOS)
+    #if HZ_N > 0 || defined(HALOS) || RAY_N > 0
       vec3 rv = normalize(vPos(vUv, 1.0)); vec3 rd = normalize(mat3(uCamWorld) * rv);
       float dist = sky ? uHaze.z : min(z / max(-rv.z, 1e-3), uHaze.z);
       float jit = fract(bayer4(gl_FragCoord.xy + 2.0) + uAo.w * 0.754878);
@@ -99,17 +100,51 @@ const AOHAZE_FS = (atmosGlsl) => /* glsl */`
     #if HZ_N > 0
     if (uHaze.x > 0.0) {
       float T = 1.0, S = 0.0;
+      // [cine] the steps go where shafts can be seen: the first uHalo.z metres (trees, ridges, containers, buildings near the
+      // road); the rest of the ray is two coarse samples lit through the baked terrain shadow only
+      #ifdef SHAFTS
+        float dn = min(dist, uHalo.z);
+      #else
+        float dn = dist;
+      #endif
       for (int i = 0; i < HZ_N; i++) {
         float a0 = float(i) / float(HZ_N), a1 = float(i + 1) / float(HZ_N);
-        float ta = dist * a0 * a0, tb = dist * a1 * a1;       // denser steps near the camera
+        float ta = dn * a0 * a0, tb = dn * a1 * a1;           // denser steps near the camera
         vec3 p = uCamPos + rd * mix(ta, tb, jit);
         float sig = uAtFog.x * exp(-max(p.y - uAtFog.z, -40.0) * uAtFog.y) + uAtFog2.x;
         float att = exp(-sig * (tb - ta));
         S += T * (1.0 - att) * atSunVis(p) * shaftVis(p);
         T *= att;
       }
+      if (dist > dn) for (int i = 0; i < 2; i++) {
+        float ta = mix(dn, dist, float(i) * 0.5), tb = mix(dn, dist, float(i + 1) * 0.5);
+        vec3 p = uCamPos + rd * mix(ta, tb, 0.5);
+        float sig = uAtFog.x * exp(-max(p.y - uAtFog.z, -40.0) * uAtFog.y) + uAtFog2.x;
+        float att = exp(-sig * (tb - ta));
+        S += T * (1.0 - att) * atSunVis(p);
+        T *= att;
+      }
       float cs = max(dot(rd, uAtSunDir), 0.0);
       haze += uHazeCol * S * uHaze.x * (uHaze.y + (1.0 - uHaze.y) * pow(cs, uAtFog2.y));
+    }
+    #endif
+    #if RAY_N > 0
+    // [cine] crepuscular rays in screen space: march toward the sun on screen counting open sky in the depth buffer. Ridges, trees,
+    // containers and buildings break the light into streaks over everything behind and around them; distance-weighted
+    // (near objects have little air in front of them), faded away from the sun. The volumetric march above stays the
+    // physically based part; this is what makes the shafts read at the size the eye notices them.
+    if (uRay.z > 0.0) {
+      vec2 dl = (uRay.xy - vUv) / float(RAY_N), sp = vUv + dl * (jit - 0.5);
+      float open = 0.0, wsum = 0.0;
+      for (int i = 0; i < RAY_N; i++) {
+        sp += dl; float w = 1.0 - float(i) / float(RAY_N) * 0.5;
+        vec2 q = clamp(sp, vec2(0.002), vec2(0.998));
+        open += step(0.999999, rawD(q)) * w; wsum += w;
+      }
+      float fall = exp(-length((vUv - uRay.xy) * vec2(uProj.x / uProj.y, 1.0)) * 2.8);
+      float air = sky ? 1.0 : 1.0 - exp(-dist / uRay.w);
+      float o = open / wsum; o *= o;                          // clean lines to the sun carry the light; half-blocked ones fall off fast (streaks, not a veil)
+      haze += uHazeCol * o * fall * air * uRay.z;
     }
     #endif
     #ifdef HALOS
@@ -371,6 +406,7 @@ const COMPOSITE_FS = /* glsl */`
   uniform vec2 uSunPos; uniform float uSunVis; uniform vec3 uRayColor; uniform vec4 uFlare;   // flare: sun strength, streak, ghosts, lamp strength
   uniform vec4 uLampF[2]; uniform vec3 uLampFC[2];             // lamp uv (xy), on (w); colour
   uniform int uDebug;                                         // dev: 1 AO, 2 haze, 3 bloom, 4 exposure meter
+  uniform vec4 uLook;                                         // [cine] AgX look power, look saturation, vibrance, shadow toe
   float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
   vec3 sceneAt(vec2 uv){
     vec3 c = texture2D(tScene, uv).rgb;
@@ -417,6 +453,18 @@ const COMPOSITE_FS = /* glsl */`
     }
     return f;
   }
+  // [cine] AgX with a look (Wrensch's minimal AgX, linear sRGB in / out): the base curve is flat and grey on its own; the look's
+  // power deepens the midtones and its saturation brings back the colour the base curve drains (uLook.x power, uLook.y saturation)
+  vec3 agxCurve(vec3 x){ vec3 x2 = x * x, x4 = x2 * x2; return 15.5 * x4 * x2 - 40.14 * x4 * x + 31.96 * x4 - 6.868 * x2 * x + 0.4298 * x2 + 0.1191 * x - 0.00232; }
+  vec3 agxCine(vec3 v){
+    const mat3 M = mat3(0.842479062253094, 0.0423282422610123, 0.0423756549057051, 0.0784335999999992, 0.878468636469772, 0.0784336, 0.0792237451477643, 0.0791661274605434, 0.879142973793104);
+    const mat3 MI = mat3(1.19687900512017, -0.0528968517574562, -0.0529716355144438, -0.0980208811401368, 1.15190312990417, -0.0980434501171241, -0.0990297440797205, -0.0989611768448433, 1.15107367264116);
+    v = clamp(log2(max(M * v, vec3(1e-10))), -12.47393, 4.026069);
+    v = clamp(agxCurve((v + 12.47393) / 16.500999), 0.0, 1.0);
+    v = pow(v, vec3(uLook.x)); float lp = dot(v, vec3(0.2126, 0.7152, 0.0722));
+    v = max(lp + uLook.y * (v - lp), vec3(0.0));
+    return pow(max(MI * v, vec3(0.0)), vec3(2.2));
+  }
   // Hable / Uncharted 2 curve (kept as a reference operator)
   vec3 hable(vec3 x){ const float A = 0.22, B = 0.30, C = 0.10, D = 0.20, E = 0.01, F = 0.30; return ((x * (A * x + C * B) + D * E) / (x * (A * x + B) + D * F)) - E / F; }
   void main(){
@@ -438,10 +486,15 @@ const COMPOSITE_FS = /* glsl */`
     if (uTone == 0) col = ACESFilmicToneMapping(col);
     else if (uTone == 1) col = AgXToneMapping(col);
     else if (uTone == 2) col = NeutralToneMapping(col);
+    else if (uTone == 4) col = agxCine(col);
     else col = clamp(hable(col * 2.2) / hable(vec3(11.2)), 0.0, 1.0);
     // restrained grade, display-referred
     float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
     col = mix(vec3(l), col, uSaturation);
+    // [cine] vibrance: dull colours gain, already saturated ones (tail lights, neon, autumn leaves) stay put
+    { float mx = max(col.r, max(col.g, col.b)), mn = min(col.r, min(col.g, col.b)); col = max(mix(vec3(l), col, 1.0 + uLook.z * (1.0 - (mx - mn) / max(mx, 1e-4))), vec3(0.0)); }
+    // [cine] soft toe: the deepest shadows sink a little (rich, not milky); uLift below keeps them off pure black
+    col = col * col / (col + uLook.w) * (1.0 + uLook.w);
     col = 0.18 * pow(max(col, vec3(0.0)) / 0.18, vec3(uContrast));
     col += uShadowTint * (1.0 - smoothstep(0.0, 0.35, l)) + uHighTint * smoothstep(0.4, 1.0, l);
     col = col * (1.0 - uLift) + uLift;
@@ -494,7 +547,7 @@ export class PhotoPipeline {
     this.quad = new FullScreenQuad(null);
     this.frame = 0; this.lamps = []; this.atmos = null;
     this.scale = 1; this.cw = 1; this.ch = 1;                    // resolution scale (dynamic resolution) and canvas size
-    this.look = { exposure: 1, tone: TONE.agx, ao: 1, aoPower: 1.6, aoRadius: 1.1, aoDist: 70, haze: 1, hazeIso: 0.12, hazeFar: 2600, halo: 0, haloFall: 0.06, haloBeam: 0,
+    this.look = { exposure: 1, tone: TONE.agx, ao: 1, aoPower: 1.6, aoRadius: 1.1, aoDist: 70, haze: 1, hazeIso: 0.12, hazeFar: 2600, shaftFar: 320, rays: 0, rayAir: 120, halo: 0, haloFall: 0.06, haloBeam: 0,
       bloom: [0.1, 0.6, 1.0], bloomClamp: 12, bloomKnee: 0.5,
       ae: 0, aeRef: 0.2, aeMin: 0.6, aeMax: 2.2, aeUp: 2.2, aeDown: 1.0,        // auto exposure: strength 0..1, reference luminance, multiplier limits, speeds (1/s)
       flare: 0.6, flareStreak: 0.6, flareGhosts: 1.0, flareLamps: 0.5, shutter: 1 / 90, sharpen: 0.22 };
@@ -512,7 +565,7 @@ export class PhotoPipeline {
       uSunPos: { value: new THREE.Vector2(0.5, 0.5) }, uSunVis: { value: 0 }, uRayColor: { value: new THREE.Color(1, 0.85, 0.6) }, uRayStr: { value: 0 }, uRayThr: { value: 3 },
       uExposure: { value: 1 }, uAe: { value: new THREE.Vector4(0.2, 0, 1, 1) }, uBloomStr: { value: 0.1 }, uAoStr: { value: 1 }, uTone: { value: TONE.agx }, uWhite: { value: new THREE.Color(1, 1, 1) },
       uFlare: { value: new THREE.Vector4(0.6, 0.6, 1, 0.5) }, uLampF: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uLampFC: { value: [new THREE.Color(0, 0, 0), new THREE.Color(0, 0, 0)] },
-      uDebug: { value: 0 }, uContrast: { value: 1 }, uSaturation: { value: 1 }, uLift: { value: 0 }, uShadowTint: { value: new THREE.Color(0, 0, 0) }, uHighTint: { value: new THREE.Color(0, 0, 0) },
+      uDebug: { value: 0 }, uLook: { value: new THREE.Vector4(1, 1, 0, 0) }, uContrast: { value: 1 }, uSaturation: { value: 1 }, uLift: { value: 0 }, uShadowTint: { value: new THREE.Color(0, 0, 0) }, uHighTint: { value: new THREE.Color(0, 0, 0) },
     };
     this.grade = this.fx;
     const proj = { value: new THREE.Vector4(1, 1, 0.1, 1000) };
@@ -526,6 +579,7 @@ export class PhotoPipeline {
       uLamp: { value: Array.from({ length: MAX_LAMPS }, () => new THREE.Vector4()) }, uLampCol: { value: Array.from({ length: MAX_LAMPS }, () => new THREE.Color(0, 0, 0)) },
       uAtSunDir: { value: new THREE.Vector3(0, 1, 0) }, uAtFog: { value: new THREE.Vector4() }, uAtFog2: { value: new THREE.Vector4() },
       tSunSh: { value: null }, uSunShMat: { value: new THREE.Matrix4() }, uSunShOn: { value: 0 },
+      uRay: { value: new THREE.Vector4(0.5, 0.5, 0, 80) },
     };
     this.sun = null;                                            // the level's shadow-casting sun light (setSun)
     this.blurU = { tDepth: tex, uProj: proj, tSrc: { value: null }, uDir: { value: new THREE.Vector2() } };
@@ -603,15 +657,15 @@ export class PhotoPipeline {
   configure() {
     const q = this.r.q, P = q.photo || {};
     const taa = !!P.taa, msaa = taa ? 0 : P.msaa | 0;
-    const key = [msaa, P.ao | 0, P.haze | 0, !!P.fxaa, taa, P.mb | 0, P.dof | 0, !!q.bloom, P.bloomMips | 0, !!this.atmos, P.packed !== false].join();
+    const key = [msaa, P.ao | 0, P.haze | 0, P.rays | 0, !!P.fxaa, taa, P.mb | 0, P.dof | 0, !!q.bloom, P.bloomMips | 0, !!this.atmos, P.packed !== false].join();
     if (this.cfg === key) return false;
     this.cfg = key; this.P = P; this.taaOn = taa; this.msaa = msaa;
     const A = this.atmos;
     if (A) for (const k of ['uAtSunDir', 'uAtSunCol', 'uAtFogCol', 'uAtFog', 'uAtFog2', 'tAtShadow', 'uAtMap', 'uAtShadow']) this.ahU[k] = A.uniforms[k];
     if (this.mAH) this.mAH.dispose();
     this.useAH = (P.ao | 0) > 0 || (P.haze | 0) > 0;
-    const def = { AO_N: P.ao | 0, HZ_N: A ? P.haze | 0 : 0 }; if (A && (P.haze | 0) > 0) def.HALOS = 1;
-    if (A && (P.haze | 0) >= 8 && A.uniforms.tAtFar) { def.SHAFTS = 1; for (const k of ['tAtFar', 'uAtFarMat', 'uAtFar']) this.ahU[k] = A.uniforms[k]; }
+    const def = { AO_N: P.ao | 0, HZ_N: A ? P.haze | 0 : 0, RAY_N: A && (P.haze | 0) > 0 ? P.rays | 0 : 0 }; if (A && (P.haze | 0) > 0) def.HALOS = 1;
+    if (A && (P.haze | 0) >= 3 && A.uniforms.tAtFar) { def.SHAFTS = 1; for (const k of ['tAtFar', 'uAtFarMat', 'uAtFar']) this.ahU[k] = A.uniforms[k]; }
     this.mAH = mk(AOHAZE_FS(A ? this.atmosGlsl : null), this.ahU, def);
     const d = {}; if (this.useAH && !taa) d.USE_AH = 1; if (q.bloom) d.USE_BLOOM = 1; if (!P.fxaa && !taa) d.FINAL = 1;
     this.mComp.defines = d; this.mComp.needsUpdate = true;
@@ -785,7 +839,16 @@ export class PhotoPipeline {
         const hazeOn = !!A && (P.haze | 0) > 0;
         if (hazeOn) U.uHazeCol.value.copy(A.uniforms.uAtSunCol.value).multiplyScalar(A.uniforms.uAtFog2.value.z);
         U.uHaze.value.set(hazeOn ? L.haze : 0, L.hazeIso, L.hazeFar, hazeOn ? L.halo : 0);
-        U.uHalo.value.x = L.haloFall; U.uHalo.value.y = L.haloBeam;
+        U.uHalo.value.x = L.haloFall; U.uHalo.value.y = L.haloBeam; U.uHalo.value.z = L.shaftFar;
+        // [cine] sun on screen for the screen-space rays: full strength with the sun in frame, fading out as it leaves
+        { const R = U.uRay.value; R.z = 0;
+          if (hazeOn && L.rays > 0 && (P.rays | 0) > 0) {
+            const sd = A.uniforms.uAtSunDir.value; _v4.set(pos.x + sd.x * 5000, pos.y + sd.y * 5000, pos.z + sd.z * 5000, 1).applyMatrix4(_m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+            if (_v4.w > 0 && sd.y > -0.02) {
+              const u = _v4.x / _v4.w * 0.5 + 0.5, v = _v4.y / _v4.w * 0.5 + 0.5, off = Math.max(0, Math.abs(u - 0.5) - 0.5, Math.abs(v - 0.5) - 0.5);
+              R.set(u, v, L.rays * Math.max(0, 1 - off / 0.6) * Math.min(1, (sd.y + 0.02) / 0.06), L.rayAir);
+            }
+          } }
         this.pickLamps(pos);
         { const S = this.sun && this.sun.castShadow && this.sun.shadow.map ? this.sun.shadow : null; U.tSunSh.value = S ? S.map.depthTexture : null; U.uSunShOn.value = S ? 1 : 0; if (S) U.uSunShMat.value.copy(S.matrix); }
         this.pass(this.mAH, T.ah);

@@ -40,7 +40,7 @@ export const MAPS = {
     env: { ...LEVELS.gorge.env, weather: 'none', sunDir: sun(-8, 31), sunIntensity: 4.4, ambient: 2.9, hemiSky: 0xcdd3e4, hemiGround: 0x9c8e7c, envIntensity: 0.34, sunColor: 0xffcf9e, rays: 0.3, sunGlow: 0.4, bloom: [0.14, 0.5, 1.05], contrast: 1.06 },
     biome: { ...LEVELS.gorge.biome, ...common, warp: 0.14, wallRough: 9, terraceH: 16, mtnAmp: 420, rimFar: 120, tree: { thresh: 0.3, slopeMax: 0.5, line: 220 } },
     terrain, shadowExtent: 75, riverSide: 1,
-    road: { barrier: 'guardrail', railOffset: 2.5, shoulder: 'grass', centre: 'dash', ...ends(PRE.valley, POST.valley), tex: { asphalt: 'asphalt', rail: 'metal_rail', concrete: 'concrete' } },
+    road: { closureProps: false, barrier: 'guardrail', railOffset: 2.5, shoulder: 'grass', centre: 'dash', ...ends(PRE.valley, POST.valley), tex: { asphalt: 'asphalt', rail: 'metal_rail', concrete: 'concrete' } },
     track: { stats: { km: 3.29, corners: 17 }, ds: 2, smooth: 16, lead: 40, tail: 60, start: { x: 0, z: 0, y: 130, heading: 0 }, riverSide: 1, defaults: { w: 13, rw: 6.5, rim: 70, run: 110, river: 10, mamp: 0.5, rough: 0.8, meander: 0.05, terrace: 0.3 },
       // [td] EASY, 3.3 km, 18 corners. Every corner is long, constant-radius and readable from its entry; nothing under 60 m
       // radius, 13-15 m of road, 2.5 m of grass before the rail. Gently downhill all the way (46 m).
@@ -71,7 +71,7 @@ export const MAPS = {
     env: { ...LEVELS.heights.env, weather: 'none', sunDir: sun(40, 46), ambient: 2.2 },
     biome: { ...LEVELS.heights.biome, ...common, warp: 0.12, wallRough: 10, terraceH: 18, mtnAmp: 620, rimFar: 160, coverAlt: 250, coverSoft: 30, tree: { thresh: 0.34, slopeMax: 0.5, line: 160 }, flora: { ...LEVELS.heights.biome.flora, snowAbove: 250 } },
     terrain, shadowExtent: 70,
-    road: { barrier: 'guardrail', railOffset: 1.1, shoulder: 'snow', centre: 'double', lineColor: 0xe8c860, ...ends(PRE.heights, POST.heights), tex: { asphalt: 'asphalt_worn', rail: 'metal_rail', concrete: 'concrete' } },
+    road: { closureProps: false, barrier: 'guardrail', railOffset: 1.1, shoulder: 'snow', centre: 'double', lineColor: 0xe8c860, ...ends(PRE.heights, POST.heights), tex: { asphalt: 'asphalt_worn', rail: 'metal_rail', concrete: 'concrete' } },
     track: { stats: { km: 2.93, corners: 18 }, ds: 2, smooth: 12, lead: 40, tail: 60, start: { x: 0, z: 0, y: 480, heading: 20 }, defaults: { w: 11, rw: 5.2, rim: 64, run: 140, river: 0, mamp: 0.7, rough: 0.6, terrace: 0 },
       // [td] MEDIUM, 2.9 km, 18 corners, 187 m of descent at up to 10 %. Fast esses off the summit, a ladder of three hairpins
       // (25 m radius, widened to 14 m, flatter than the legs between them), a cambered balcony sweeper; then the lower half:
@@ -104,7 +104,7 @@ export const MAPS = {
     env: { ...LEVELS.wastes.env, weather: 'none', sunDir: sun(-60, 58), ambient: 2.4 },
     biome: { ...LEVELS.wastes.biome, ...common, warp: 0.1, wallRough: 7, terraceH: 9, mtnAmp: 180, rimFar: 110, tree: { thresh: 0.5, slopeMax: 0.3, line: 30 } },
     terrain, shadowExtent: 65,
-    road: { barrier: 'concrete', railOffset: 0.7, shoulder: 'sand', centre: 'double', lineColor: 0xe8c860, ...ends(PRE.redrock, POST.redrock), tex: { asphalt: 'asphalt_worn', concrete: 'concrete' } },
+    road: { closureProps: false, barrier: 'concrete', railOffset: 0.7, shoulder: 'sand', centre: 'double', lineColor: 0xe8c860, ...ends(PRE.redrock, POST.redrock), tex: { asphalt: 'asphalt_worn', concrete: 'concrete' } },
     track: { stats: { km: 3.67, corners: 29 }, ds: 2, smooth: 10, lead: 40, tail: 60, start: { x: 0, z: 0, y: 150, heading: -40 }, defaults: { w: 15, rw: 4.7, rim: 50, run: 92, river: 0, mamp: 1, rough: 0.45, terrace: 0.12 },
       // [td] HARD, 3.7 km, 29 corners. Rolling ground (+8 .. -7 %), 9.4 m of road, concrete at the edge. Corners tighten (2, 27),
       // hide behind crests (3, 23-25) or sit between slot-canyon walls (4-7, 12-13, 26); the banked Mesa Bowl and the Wash
@@ -324,7 +324,7 @@ MAPS.coast = {
  
   env: { ...MAPS.valley.env }, biome: { ...MAPS.valley.biome, warp: 0.03, wallRough: 2, terraceH: 0, mtnAmp: 80, rimFar: 20, riverDepth: 5, sea: { level: -20.6 }, water: { shallow: 0x4a8fa0, deep: 0x123a58, foam: 0xfff0dc, flow: 0.4, bed: 0x3a3630, surf: 1 } },
   terrain: { ...terrain, fieldR: 800 }, shadowExtent: 75, riverSide: -1,   // a wide path field: the drop to the sea carries on to the edge of the map
-  road: { barrier: 'guardrail', railOffset: 1.1, shoulder: 'grass', centre: 'double', lineColor: 0xe8c860, kerbs: true, cornerMaxR: 130, ...ends(COAST_PRE, COAST_POST), tex: { asphalt: 'asphalt_worn', rail: 'metal_rail', concrete: 'concrete' } },
+  road: { closureProps: false, barrier: 'guardrail', railOffset: 1.1, shoulder: 'grass', centre: 'double', lineColor: 0xe8c860, kerbs: true, cornerMaxR: 130, ...ends(COAST_PRE, COAST_POST), tex: { asphalt: 'asphalt_worn', rail: 'metal_rail', concrete: 'concrete' } },
   track: { stats: { km: 2.27, corners: 13 }, ds: 2, smooth: 13, lead: 40, tail: 60, start: { x: 0, z: 0, y: 9, heading: 0 }, riverSide: -1, defaults: { w: 16, rw: 5.2, rim: 46, run: 240, river: 0, mamp: 0.25, rough: 0.3, meander: 0, terrace: 0, dropL: 31, cliffW: 24 },   // [isl] grassy hills roll up on the land side
     // MEDIUM, 2.3 km, flat, on a cliff top 30 m above the sea (dropL), the bridge over a flooded canyon (gap), 14 m of road. Medium-radius corners that link in pairs, no hairpins.
     segs: course([...COAST_PRE,
@@ -347,7 +347,7 @@ MAPS.sakura = {
  
   env: { ...MAPS.valley.env }, biome: { ...MAPS.valley.biome, warp: 0.1, wallRough: 8, terraceH: 14, mtnAmp: 560, rimFar: 150 },
   terrain, shadowExtent: 70,
-  road: { barrier: 'guardrail', railOffset: 1.1, shoulder: 'grass', centre: 'double', lineColor: 0xe8e8e2, kerbs: true, ...ends(SAKURA_PRE, SAKURA_POST), tex: { asphalt: 'asphalt_worn', rail: 'metal_rail', concrete: 'concrete' } },
+  road: { closureProps: false, barrier: 'guardrail', railOffset: 1.1, shoulder: 'grass', centre: 'double', lineColor: 0xe8e8e2, kerbs: true, ...ends(SAKURA_PRE, SAKURA_POST), tex: { asphalt: 'asphalt_worn', rail: 'metal_rail', concrete: 'concrete' } },
   track: { stats: { km: 4.29, corners: 25 }, ds: 2, smooth: 12, lead: 40, tail: 60, start: { x: 0, z: 0, y: 560, heading: 20 }, defaults: { w: 11, rw: 5.0, rim: 64, run: 140, river: 0, mamp: 0.7, rough: 0.6, terrace: 0, cliffW: 18 },
     // EXTREME: the longest map. A descent at up to 10 %: summit esses, a ladder of three hairpins, the balcony, a gallery
     // tunnel, more hairpins, the torii straight, a second curving tunnel that opens toward the sun, a last ladder, the bridge.

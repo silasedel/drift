@@ -184,7 +184,9 @@ export async function dressCircuit(level, A, put, at, rng, ctx = {}) {
     }
     const props = [['container_a', 6.2], ['container_b', 6.2], ['container_a', 6.2], ['crate_stack', 2], ['tyre_stack', 1.2], ['container_b', 6.2], ['barrel', 1], ['pallet_stack', 1.6], ['container_a', 6.2], ['tyre_stack_tall', 1.2], ['generator', 4.6], ['container_b', 6.2]];
     let px = -Lb / 2 + 4;
-    for (let pi = 0; px < Lb / 2 - 8 && pi < 40; pi++) { const [name, len] = props[pi % props.length]; const p = at(wrap(sPit + px + len / 2), side * (zg + gd + 16 + rng.next() * 3)); await put(name, wrap(sPit), p.x, p.z, hP + Math.PI / 2 + (rng.next() - 0.5) * 0.08, 1, { range: 700, clear: railOff + 6 }); px += len + 1.5 + rng.next() * 4; }
+    // [cine] paddock containers: the library's full-detail 20 ft box (container_20), painted per box
+    const C20 = A && A.propInfo && A.propInfo('container_20'), PAINT = [[0.6, 0.25, 0.17], [0.2, 0.38, 0.58], [0.22, 0.48, 0.34], [0.6, 0.62, 0.64], [0.74, 0.46, 0.2]];
+    for (let pi = 0; px < Lb / 2 - 8 && pi < 40; pi++) { const [name0, len] = props[pi % props.length], box = name0.startsWith('container') && C20, name = box ? 'container_20' : name0; const p = at(wrap(sPit + px + len / 2), side * (zg + gd + 16 + rng.next() * 3)); await put(name, wrap(sPit), p.x, p.z, hP + Math.PI / 2 + (rng.next() - 0.5) * 0.08, 1, { range: 700, clear: railOff + 6, rgb: box ? PAINT[pi % PAINT.length] : undefined }); px += len + 1.5 + rng.next() * 4; }
     built.pit = 1;
   }
 

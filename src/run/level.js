@@ -139,7 +139,12 @@ export class Level {
     envScene.add(new THREE.Mesh(this.sky.mesh.geometry, this.sky.mesh.material));
     const prevTM = gl.toneMapping;
     if (this.envRT) this.envRT.dispose();
+    // [cine] the ambient fill can be graded apart from the visible sky: a sunset photo's pink lights the shade magenta,
+    // envTint [r,g,b] / envSat (0..1) push it toward a cool skylight while the sun stays warm
+    const G = this.sky.uniforms.uGrade && this.sky.uniforms.uGrade.value, et = this.env.envTint || [1, 1, 1];
+    if (G) G.set(et[0], et[1], et[2], this.env.envSat ?? 1);
     this.envRT = this.pmrem.fromScene(envScene, 0.03, 0.1, 5000);
+    if (G) G.set(1, 1, 1, 1);
     gl.toneMapping = prevTM;
     this.scene.environment = this.envRT.texture;
     this.scene.environmentIntensity = this.env.envIntensity ?? 0.5;

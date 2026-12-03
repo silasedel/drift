@@ -31,6 +31,7 @@ export class Sky {
       uPanoRot: { value: 0 },
       uPanoLift: { value: 0 },   // radians: lowers (+) or raises (-) the panorama so its sun meets the light direction
       uOver: { value: new THREE.Vector4(0, 1, 0.02, 0) },   // moving cloud layer over the panorama: amount, scale, speed, -
+      uGrade: { value: new THREE.Vector4(1, 1, 1, 1) },   // [cine] tint rgb + saturation; only set while the environment map is captured (level.buildEnvironmentMap)
     };
     const mat = new THREE.ShaderMaterial({
       uniforms: this.uniforms,
@@ -43,7 +44,7 @@ export class Sky {
         uniform vec3 uTop, uHorizon, uBottom, uSunDir, uSunColor, uNebulaA, uNebulaB;
         uniform float uSunSize, uSunDisc, uSunGlow, uStars, uNebula, uHorizonSharp, uTime, uBands;
         uniform sampler2D uNoise; uniform float uCloud, uCloudScale; uniform vec3 uCloudLit, uCloudDark;
-        uniform sampler2D uPano; uniform float uPanoMix, uPanoRot, uPanoLift; uniform vec4 uOver;
+        uniform sampler2D uPano; uniform float uPanoMix, uPanoRot, uPanoLift; uniform vec4 uOver; uniform vec4 uGrade;
         float cn(vec2 p){ return texture2D(uNoise, p).r; }
         float cfbm(vec2 p){ float s = 0.0, a = 0.55; for (int i = 0; i < 5; i++){ s += a * cn(p); p = p * 2.03 + vec2(0.31, 0.17); a *= 0.42; } return s / 0.93; }
         varying vec3 vDir;
@@ -89,7 +90,11 @@ export class Sky {
           if (uPanoMix > 0.0) {
             float az = atan(d.x, -d.z) - uPanoRot;
             vec2 puv = vec2(fract(az / 6.2831853 + 0.5), clamp(0.5 + (asin(clamp(d.y, -1.0, 1.0)) + uPanoLift) / 3.14159265, 0.002, 0.998));
+            // [cine] the photos are not seamless left to right: the last 4% crossfade into a mirrored copy of the first edge (no hard
+            // seam), and the edge columns themselves are never read (they are not clean). The panorama has no mipmaps.
+            float sw = smoothstep(0.96, 1.0, puv.x); puv.x = clamp(puv.x, 0.0012, 0.9988);
             vec3 pc = texture2D(uPano, puv).rgb;
+            if (sw > 0.0) pc = mix(pc, texture2D(uPano, vec2(1.0 - puv.x, puv.y)).rgb, sw);
             pc = pow(pc, vec3(2.2)) * 1.6; // sRGB → linear, lifted for HDR
             col = mix(col, pc + uSunColor * pow(sd, 400.0) * 3.0, uPanoMix * smoothstep(-0.25, 0.02, h));
           }
@@ -117,6 +122,7 @@ export class Sky {
             float tw = 0.6 + 0.4*sin(uTime*2.0 + r*40.0);
             col += vec3(0.8,0.9,1.0) * star * uStars * tw * 2.5 * smoothstep(-0.1, 0.1, h + uStars*0.5);
           }
+          col = mix(vec3(dot(col, vec3(0.2126, 0.7152, 0.0722))), col, uGrade.w) * uGrade.rgb;   // [cine] identity except during the env capture
           gl_FragColor = vec4(col, 1.0);
         }
       `,
