@@ -78,7 +78,7 @@ const AOHAZE_FS = (atmosGlsl) => /* glsl */`
       vec3 dy = abs(zu - z) < abs(z - zd) ? vPos(uv0 + ey, zu) - P : P - vPos(uv0 - ey, zd);
       vec3 N = normalize(cross(dx, dy));
       vec2 rUV = min(uAo.x * 0.5 / (z * uProj.xy), vec2(0.1 * uProj.y / uProj.x, 0.1));
-      float phi = fract(bayer4(gl_FragCoord.xy) + uAo.w * 0.618034) * 6.2831853, R2 = uAo.x * uAo.x, sum = 0.0;
+      float phi = fract(ign(gl_FragCoord.xy) + uAo.w * 0.618034) * 6.2831853, R2 = uAo.x * uAo.x, sum = 0.0;
       for (int i = 0; i < AO_N; i++) {
         float a = (float(i) + 0.5) / float(AO_N), ang = a * 43.9822971 + phi;       // 7 turns
         vec2 suv = (floor((uv0 + vec2(cos(ang), sin(ang)) * a * rUV) / uTexel) + 0.5) * uTexel;
@@ -95,7 +95,7 @@ const AOHAZE_FS = (atmosGlsl) => /* glsl */`
     #if HZ_N > 0 || defined(HALOS) || RAY_N > 0
       vec3 rv = normalize(vPos(vUv, 1.0)); vec3 rd = normalize(mat3(uCamWorld) * rv);
       float dist = sky ? uHaze.z : min(z / max(-rv.z, 1e-3), uHaze.z);
-      float jit = fract(bayer4(gl_FragCoord.xy + 2.0) + uAo.w * 0.754878);
+      float jit = fract(ign(gl_FragCoord.xy) + uAo.w * 0.754878);   // [aa] gradient noise, not a 4x4 Bayer grid: TAA resolves it without a layered pattern
     #endif
     #if HZ_N > 0
     if (uHaze.x > 0.0) {
@@ -345,7 +345,7 @@ const TAA_FS = /* glsl */`
     // variance clip: history that left the local colour distribution is pulled back (disocclusion, lighting change, smoke)
     vec3 ext = sig * 1.25 + 1.0e-4, dv = (h - m1) / ext; float ma = max(abs(dv.x), max(abs(dv.y), abs(dv.z)));
     if (ma > 1.0) h = m1 + (h - m1) / ma;
-    float w = uTaa.y * (1.0 + 0.8 * clamp(length(mv / uTexel) / 24.0, 0.0, 1.0)) + 0.12 * clamp(ma - 1.0, 0.0, 1.0);
+    float w = uTaa.y * (1.0 + 0.45 * clamp(length(mv / uTexel) / 24.0, 0.0, 1.0)) + 0.08 * clamp(ma - 1.0, 0.0, 1.0);   // [aa] keep more history in motion: less shimmer at speed
     gl_FragColor = vec4(itm(max(fromY(mix(h, y0, min(w, 0.5))), vec3(0.0))), 1.0);
   }
 `;
