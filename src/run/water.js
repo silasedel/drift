@@ -9,6 +9,7 @@ export const WATER_DROP = 1.3;   // water level below the nominal valley floor
 export function waterLevel(track, s) { return track.y(s) - WATER_DROP; }
 
 export function createWater(track, terrain, env, biome) {
+  if (!terrain) return null;   // maps without a heightfield (the Lot) have no river bed or sea floor to fill
   const W = { shallow: 0x3fa7a0, deep: 0x0f3a4a, foam: 0xffffff, flow: 1, bed: 0x6b6250, ...(biome.water || {}), ...((biome.ground && biome.ground.water) || {}) };
   // stations: the track samples plus, where the terrain continues its valley past the ends of an open course, the same continuation
   const step = 2, last = track.n - 1, stn = [], cols = [-1, -0.6, -0.25, 0, 0.25, 0.6, 1], C = cols.length;
