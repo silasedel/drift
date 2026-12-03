@@ -917,7 +917,7 @@ export class Terrain {
     const city = !!B.city;
     if (pbr) {
       const G = B.ground, tier = this.tier, pad6 = (a, f) => Array.from({ length: 6 }, (_, i) => f(a[Math.min(i, a.length - 1)]));
-      const arr = this.layerArr = packLayers(G.layers, tier === 0 ? 512 : 1024, !!G.metalInH, tier === 0 ? 2 : tier === 1 ? 4 : 8);
+      const arr = this.layerArr = packLayers(G.layers, tier === 0 ? 512 : 1024, !!G.metalInH, tier === 0 ? 2 : tier === 1 ? 8 : 16);   // [atmo] sharper ground at grazing angles (16x on high / ultra)
       const v3 = (a) => ({ value: new THREE.Vector3(a[0], a[1], a[2]) });
       Object.assign(U, {
         tLA: { value: arr.col }, tLN: { value: arr.nrm }, tGM: { value: this.gRT.texture },
@@ -929,6 +929,7 @@ export class Terrain {
         uGD: { value: new THREE.Vector4(G.sparkle ?? 1, G.wet ?? 0, G.litter ?? 1, G.normal ?? 1.2) },
         uVarA: v3(G.varA || [1, 1, 1]), uVarB: v3(G.varB || [1, 1, 1]), uStrA: v3(G.strA || [1, 1, 1]), uStrB: v3(G.strB || [1, 1, 1]),
       });
+      if (G.dust) U.uGDu = { value: new THREE.Vector4(G.dust.amount ?? 0.6, G.dust.alt ?? 0, G.dust.soft ?? 40, G.dust.sparkle ?? 1) };   // [atmo] a dusting of fresh snow (TG_DUST)
       if (G.beach) Object.assign(U, { uGE: { value: new THREE.Vector4(B.sea ? B.sea.level : 0, G.beach.h ?? 3, G.beach.ash ? G.beach.ash[0] : 1e6, G.beach.ash ? G.beach.ash[1] : 30) },
         uGF: { value: new THREE.Vector4(G.beach.black ?? 0, G.beach.wet ?? 0.9, this.volcano ? this.volcano.x : 0, this.volcano ? this.volcano.z : 0) } });   // [isl]
     }
@@ -955,7 +956,6 @@ export class Terrain {
         .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += cityEm;')
         .replace('#include <normal_fragment_maps>', 'normal = normalize(mat3(viewMatrix) * tNf);')
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = tRough;')
-      if (G.dust) U.uGDu = { value: new THREE.Vector4(G.dust.amount ?? 0.6, G.dust.alt ?? 0, G.dust.soft ?? 40, G.dust.sparkle ?? 1) };   // [atmo] a dusting of fresh snow (TG_DUST)
         .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= tAO; reflectedLight.indirectSpecular *= tAO * tAO; reflectedLight.directDiffuse *= mix(1.0, tAO, 0.4);');
     };
     mat.customProgramCacheKey = () => 'terrain-v5' + (city ? '-city' : '') + (real ? '-real' : '') + (pbr ? `-pbr${B.ground.kind}q${this.tier}` + (B.ground.beach ? '-beach' : '') : '');
@@ -1150,6 +1150,9 @@ const TERRAIN_PBR_PARS = /* glsl */`
   uniform vec4 uMap; uniform float uLS[6]; uniform vec3 uLT[6]; uniform float uLM[6]; uniform vec3 uLC[6];
   float tgFar;                                    // 0 near .. ~0.8 far: photos settle toward their mean colour so no repeat shows from the air
   uniform vec4 uGA, uGB, uGC, uGD; uniform vec3 uVarA, uVarB, uStrA, uStrB; uniform float uTime;
+  #ifdef TG_DUST
+  uniform vec4 uGDu;       // [atmo] snow dusting: amount, altitude where it starts, its softness (m), sparkle
+  #endif
   #ifdef TG_BEACH
   uniform vec4 uGE, uGF;   // [isl] sea level, beach height, bare-ash altitude, its softness | black-sand share, wet-sand band (m), -, -
   #endif
@@ -1176,9 +1179,6 @@ const TERRAIN_PBR_PARS = /* glsl */`
     A.rgb = mix(A.rgb, uLC[li], tgFar);
   }
   // one side (or top) projection of the rock layer: mid scale + a 4.8x larger copy that carries the big crags
-  #ifdef TG_DUST
-  uniform vec4 uGDu;       // [atmo] snow dusting: amount, altitude where it starts, its softness (m), sparkle
-  #endif
   void tgSide(vec2 p, vec2 dpx, vec2 dpy, float nearW, out vec4 A, out vec4 N){
     float s = uLS[0], s2 = s * 0.21;
     vec3 uf = vec3(p * s2 + 0.19, 0.0);
@@ -1352,6 +1352,27 @@ const TERRAIN_PBR_COLOR = /* glsl */`
     col *= mix(1.0, 0.52, wetS); rgh = mix(rgh, 0.16, wetS * 0.9); dN *= 1.0 - wetS * 0.55; aoD = mix(aoD, 1.0, wetS * 0.3);
   }
   #endif
+  #if defined(TG_DUST) && TG_KIND == 0
+  {
+    // [atmo] a dusting of fresh snow (Sakura Pass): it settles on the gentler, up-facing ground above a soft altitude line,
+    // fills the hollows first while tufts, stones and the steep rock poke through dark, thins under the trees' litter, and
+    // up close single crystals glint in the low sun
+    float up = smoothstep(0.62, 0.92, tNw.y), alt = smoothstep(uGDu.y - uGDu.z, uGDu.y + uGDu.z, vAtW.y + (nzA - 0.5) * 50.0 + (macro - 0.5) * 40.0);
+    float th = up * alt * uGDu.x * (1.0 - wRock * 0.8) * (1.0 - wCover * 0.5);
+    float dust = smoothstep(0.42, 0.78, th + (nzC - 0.5) * 0.45 + (nzB - 0.5) * 0.35 + (0.5 - hAcc) * 0.55) * smoothstep(0.05, 0.25, th);
+    col = mix(col, vec3(0.82, 0.85, 0.9) * (0.92 + 0.12 * nzC), dust * 0.9); rgh = mix(rgh, 0.8, dust); dN *= 1.0 - dust * 0.65; aoD = mix(aoD, 1.0, dust * 0.45);
+    #if TG_Q >= 1
+    if (dust > 0.3 && camD < 32.0) {
+      vec3 gp = floor(vAtW * 140.0); float gh = tgHash(gp.xz + gp.y * 7.31);
+      if (gh > 0.988) {
+        vec3 gn = normalize(tNw + (vec3(tgHash(gp.xz + 3.1), tgHash(gp.zx + 5.7), tgHash(gp.xz + 9.2)) - 0.5) * 1.7);
+        float sp = pow(max(dot(gn, normalize(normalize(cameraPosition - vAtW) + uAtSunDir)), 0.0), 160.0);
+        cityEm += vec3(1.0, 0.97, 0.92) * sp * 4.0 * uGDu.w * dust * (1.0 - smoothstep(14.0, 32.0, camD)) * atSunVis(vAtW + tNw * 0.3);
+      }
+    }
+    #endif
+  }
+  #endif
   #if TG_KIND == 1
   // snow stays bright in the hollows, and up close single crystals catch the sun
   tAO = mix(tAO, 1.0, covAmt * 0.35); aoD = mix(aoD, 1.0, covAmt * 0.4);
@@ -1409,27 +1430,6 @@ const TERRAIN_PBR_COLOR = /* glsl */`
   col *= 1.0 - 0.2 * smoothstep(0.58, 0.8, scorch) - 0.1 * smoothstep(0.6, 0.85, nzC);
   rgh = clamp(rgh + (nzC - 0.5) * 0.22 + (nzB - 0.5) * 0.12, 0.12, 1.0);
   dN = vec3(nT.x, 0.0, nT.y);
-  #if defined(TG_DUST) && TG_KIND == 0
-  {
-    // [atmo] a dusting of fresh snow (Sakura Pass): it settles on the gentler, up-facing ground above a soft altitude line,
-    // fills the hollows first while tufts, stones and the steep rock poke through dark, thins under the trees' litter, and
-    // up close single crystals glint in the low sun
-    float up = smoothstep(0.62, 0.92, tNw.y), alt = smoothstep(uGDu.y - uGDu.z, uGDu.y + uGDu.z, vAtW.y + (nzA - 0.5) * 50.0 + (macro - 0.5) * 40.0);
-    float th = up * alt * uGDu.x * (1.0 - wRock * 0.8) * (1.0 - wCover * 0.5);
-    float dust = smoothstep(0.42, 0.78, th + (nzC - 0.5) * 0.45 + (nzB - 0.5) * 0.35 + (0.5 - hAcc) * 0.55) * smoothstep(0.05, 0.25, th);
-    col = mix(col, vec3(0.82, 0.85, 0.9) * (0.92 + 0.12 * nzC), dust * 0.9); rgh = mix(rgh, 0.8, dust); dN *= 1.0 - dust * 0.65; aoD = mix(aoD, 1.0, dust * 0.45);
-    #if TG_Q >= 1
-    if (dust > 0.3 && camD < 32.0) {
-      vec3 gp = floor(vAtW * 140.0); float gh = tgHash(gp.xz + gp.y * 7.31);
-      if (gh > 0.988) {
-        vec3 gn = normalize(tNw + (vec3(tgHash(gp.xz + 3.1), tgHash(gp.zx + 5.7), tgHash(gp.xz + 9.2)) - 0.5) * 1.7);
-        float sp = pow(max(dot(gn, normalize(normalize(cameraPosition - vAtW) + uAtSunDir)), 0.0), 160.0);
-        cityEm += vec3(1.0, 0.97, 0.92) * sp * 4.0 * uGDu.w * dust * (1.0 - smoothstep(14.0, 32.0, camD)) * atSunVis(vAtW + tNw * 0.3);
-      }
-    }
-    #endif
-  }
-  #endif
 #endif
   diffuseColor.rgb = min(col, vec3(0.93));
   vec3 tNf = normalize(tNw + dN * uGD.w);
