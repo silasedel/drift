@@ -132,7 +132,7 @@ export class Game {
       opt(() => import('./audio.js')), opt(() => import('./ui/hud.js')), opt(() => import('./ui/menus.js')), opt(() => import('./ui/touch.js')),
     ]);
     this.mCar = mCar;
-    if (mAudio) { this.audioCredits = (mAudio.AUDIO_CREDITS || []).map(String); this.audio = new mAudio.DriftAudio(); if (this.muted) this.audio.setMuted(true); }
+    if (mAudio) { this.audioCredits = (mAudio.AUDIO_CREDITS || []).map(String); this.audio = new mAudio.DriftAudio(); if (this.muted) this.audio.setMuted(true); this.audio.prepare && this.audio.prepare(); }   // [init] context + graph built during loading: the first key press only resumes it
     if (mHud) this.hud = new mHud.DriftHUD(ui);
     if (mTouch) this.touch = new mTouch.TouchDrive(ui, this.input);
     if (mMenus) this.menus = new mMenus.Menus(ui, this);

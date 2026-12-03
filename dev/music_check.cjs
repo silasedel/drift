@@ -13,13 +13,13 @@ let pw; try { pw = require('playwright'); } catch (e) { pw = require('/opt/homeb
     const { DriftAudio } = await import('/src/drift/audio.js?v=' + Date.now()), sleep = (ms) => new Promise((r) => setTimeout(r, ms)), out = {};
     const frames = async (a, slot, n = 30) => { for (let i = 0; i < n; i++) { a.setMusic(slot); await sleep(16); } };
     // ?mute
-    let a = new DriftAudio(); a.setMuted(true); a.init(); a.setVolumes({ master: 0, music: 0.7 }); await frames(a, 'menu'); out.mute = { voices: a._mv ? a._mv.length : 0 }; a.dispose();
+    let a = new DriftAudio(); a.setMuted(true); a.init(); await a.whenReady(); a.setVolumes({ master: 0, music: 0.7 }); await frames(a, 'menu'); out.mute = { voices: a._mv ? a._mv.length : 0 }; a.dispose();
     // Music 0
-    a = new DriftAudio(); a.init(); a.setVolumes({ master: 0.8, music: 0 }); await frames(a, 'menu'); await frames(a, 'garage'); out.music0 = { voices: a._mv ? a._mv.length : 0 };
+    a = new DriftAudio(); a.init(); await a.whenReady(); a.setVolumes({ master: 0.8, music: 0 }); await frames(a, 'menu'); await frames(a, 'garage'); out.music0 = { voices: a._mv ? a._mv.length : 0 };
     out.music0.sync = await a.startMenuMusic({ lead: 0.4 }); a.dispose();
     out.reqAfterOffTests = performance.getEntriesByType('resource').filter((e) => /music_/.test(e.name)).length;
     // music on
-    a = new DriftAudio(); a.init(); a.setVolumes({ music: 0.7 });
+    a = new DriftAudio(); a.init(); await a.whenReady(); a.setVolumes({ music: 0.7 });
     const r = await a.startMenuMusic({ lead: 0.4 }), now = a.ctx.currentTime, v = a._mCur, s = v.song;
     let p = r.hitAt - v.t0; if (p >= s.loopEnd) p = s.loopStart + ((p - s.loopStart) % (s.loopEnd - s.loopStart));
     out.sync = { synced: r.synced, aheadS: +(r.hitAt - now).toFixed(3), songPosAtHit: +p.toFixed(4), hitOffset: s.hitOffset, musicHitAt: a.musicHitAt() === r.hitAt };

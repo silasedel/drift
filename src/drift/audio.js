@@ -655,30 +655,59 @@ export class DriftAudio {
   /** Combustion events per second at `rpm` for the current car (piston: rpm/60 × cylinders/2; rotary: rpm/60 × rotors). */
   firingHz(rpm) { return rpm / 60 / this.def.revs * this.def.fire.length; }
 
+  /**
+   * [init] Create the AudioContext and build the graph ahead of time, during loading (no user gesture needed: before
+   * one the context is simply suspended). Creating a context costs ~0.5-0.9 s of main thread in some browsers, so it
+   * must not happen inside the first key press. The graph is built over several frames. Returns a promise.
+   */
+  prepare() {
+    if (this.ready) return Promise.resolve(this);
+    if (!this.ctx) {
+      const AC = globalThis.AudioContext || globalThis.webkitAudioContext;
+      if (!AC) return Promise.resolve(this);
+      try { this.ctx = new AC({ latencyHint: 'interactive' }); } catch (e) { return Promise.resolve(this); }
+    }
+    return this._building || (this._building = this._build(true));
+  }
+  /**
+   * After a user gesture: unlock audio. Cheap when prepare() ran during loading (just resume()); otherwise it creates
+   * the context now and builds the graph over the next frames. An OfflineAudioContext (tests) is built at once.
+   */
   init() {
-    if (this.ready) { this._wake(); return this; }
     if (!this.ctx) {
       const AC = globalThis.AudioContext || globalThis.webkitAudioContext;
       if (!AC) return this;
       this.ctx = new AC({ latencyHint: 'interactive' });
     }
-    const ctx = this.ctx;
-    this.offline = typeof OfflineAudioContext !== 'undefined' && ctx instanceof OfflineAudioContext;
-    this._buildBuffers();
-    this._buildMaster();
-    this._buildEngine();
-    this._buildTires();
-    this.ready = true;
-    this._applyVolumes(0);
-    this._applyCar(true);
-    this._applyEnv();
-    if (this.samples && typeof fetch === 'function') {
-      this._load(SMP_CORE).then(() => { if (this.ready && SMP_CORE.every((n) => this.buf[n])) { this.smpCore = true; this._attachTires(); } });
-      this._loadCar(); this._loadBeds();
-    }
-    if (!this.offline) this._wdT = setInterval(() => this._watch(), 250);
-    this._wake();
+    const off = typeof OfflineAudioContext !== 'undefined' && this.ctx instanceof OfflineAudioContext;
+    if (!off && this.ctx.state === 'suspended') { const p = this.ctx.resume(); if (p && p.catch) p.catch(() => {}); }   // inside the gesture: this is the unlock
+    if (this.ready) { this._wake(); return this; }
+    if (off) { this._build(false); return this; }
+    if (!this._building) this._building = this._build(true);
     return this;
+  }
+  /** Promise that resolves once the graph exists (after prepare() or init()). */
+  whenReady() { return this.ready ? Promise.resolve(this) : this._building || Promise.resolve(this); }
+  // build the graph; async = one stage per frame so no single task blocks the page for long
+  _build(async) {
+    const ctx = this.ctx, step = async ? () => new Promise((r) => setTimeout(r, 0)) : null;
+    this.offline = typeof OfflineAudioContext !== 'undefined' && ctx instanceof OfflineAudioContext;
+    const stages = [() => this._buildBuffers(), () => this._buildMaster(), () => { this._buildEngine(); this._buildTires(); }, () => {
+      this.ready = true;
+      this._applyVolumes(0);
+      this._applyCar(true);
+    }, () => {
+      this._applyEnv();
+      if (this.samples && typeof fetch === 'function') {
+        this._load(SMP_CORE).then(() => { if (this.ready && SMP_CORE.every((n) => this.buf[n])) { this.smpCore = true; this._attachTires(); } });
+        this._loadCar(); this._loadBeds();
+      }
+      if (!this.offline) this._wdT = setInterval(() => this._watch(), 250);
+      if (this.muted) this.mute.gain.value = 0;
+      this._wake();
+    }];
+    if (!async) { for (const f of stages) f(); return Promise.resolve(this); }
+    return (async () => { for (const f of stages) { await step(); if (!this.ctx) return this; f(); } return this; })();
   }
 
   // ---------------------------------------------------------------- public controls
@@ -758,7 +787,7 @@ export class DriftAudio {
       // the title intro: start so the first downbeat lands `lead` s from now (or, after a first click, start right on it)
       const hit = cur.slot === 'menu' ? cur.song.hitOffset : undefined; let when = ctx.currentTime, off = 0, fast = false;
       if (hit != null && this._mHit) { const L = this._mHit.lead; when += Math.max(0, L - hit); off = Math.max(0, hit - L); fast = true; }
-      else if (hit != null && this._mFromHit) { off = hit; fast = true; }
+      else if (hit != null && (this._mFromHit || (!this.offline && ctx.state !== 'running'))) { off = hit; fast = true; }   // not unlocked yet: it will start on the click, right on the downbeat
       if (cur.slot === 'menu') this._mFromHit = false;
       src.start(when, off); cur.src = src; cur.buf = r.buf; cur.t0 = when - off;
       fadeIn(fast ? 0.03 : xf, when);
