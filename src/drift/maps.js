@@ -309,7 +309,8 @@ const islandRail = (side, s, fall, tr) => {
 };
 const islandInTag = (tag, pad = 0) => (s, tr) => { const w = tr.wrap(s); return tr.tags.some((g) => g.tag === tag && w > g.s0 - pad && w < g.s1 + pad); };
 MAPS.island = {
-  id: 'island', name: 'VOLCANO ISLAND', sub: 'One lap of the island: lava-field chicanes, the jetty over the sea, a climb round the inlet to the cliff top, hairpins', difficulty: 'EXTREME', song: 'hub', loop: true, like: 'valley', audioLike: 'valley', backdrop: 'none',   // [isl] no painted strip: the real sea runs to the horizon
+  laps: 2,   // [ui] a closed loop that is not a circuit: two laps, then the results (like the Ring)
+  id: 'island', name: 'VOLCANO ISLAND', sub: 'Two laps of the island: lava-field chicanes, the jetty over the sea, a climb round the inlet to the cliff top, hairpins', difficulty: 'EXTREME', song: 'hub', loop: true, like: 'valley', audioLike: 'valley', backdrop: 'none',   // [isl] no painted strip: the real sea runs to the horizon
   respawnOff: { far: 16, time: 1.4 },   // [isl2] off the cliff-top run: fade and back on the course (game.js watchOffTrack)
   waterFall: { below: 3.2, where: islandInTag('bridge', 30) },   // [isl2] off the jetty deck (3.4 m above the sea): splash, sink, back where you fell
   env: { ...MAPS.valley.env }, biome: { ...MAPS.valley.biome, warp: 0.03, wallRough: 2, terraceH: 0, mtnAmp: 80, rimFar: 20, riverDepth: 5, sea: { level: 0.9 }, water: { shallow: 0x2fb8b0, deep: 0x0a4f78, foam: 0xf4f8f8, flow: 0.4, bed: 0x6a6052, surf: 0.85 },

@@ -2,7 +2,7 @@
 // top 10). Built with the menus' own helpers so keyboard / gamepad / touch focus works the same as everywhere else.
 // Network trouble never blocks anything: the board just reads "Leaderboard offline".
 import './leaderboard.css';
-import { h, esc, num } from './pedals.js';
+import { h, esc, num, artImg } from './pedals.js';
 import { leaderboard as lb } from '../leaderboard.js';
 import { cleanName, NAME_MAX } from '../namefilter.js';
 
@@ -22,6 +22,7 @@ export function resultsBoard(M, panel, r, before) {
   const board = (list, mine = -1) => {
     if (!box.isConnected) return;
     box.innerHTML = head('TOP 5') + (list.length ? list.map((row, i) => `<div class="${i === mine ? 'me' : ''}" title="${esc(row.car)}"><em>${i + 1}</em><span>${esc(row.name)}</span><b>${num(row.score)}</b></div>`).join('') : '<span class="lb-note">No scores yet</span>');
+    goldMedal(mine === 0);
     refocus(M);
   };
   // [lead] a known driver never sees a form: the run is submitted on its own and the box shows where it ranks, with a
@@ -32,9 +33,19 @@ export function resultsBoard(M, panel, r, before) {
     const top = list.slice(0, TOP_RESULTS);
     const rows = top.map((row, i) => `<div class="${i === mine ? 'me' : ''}" title="${esc(row.car)}"><em>${i + 1}</em><span>${esc(row.name)}</span><b>${num(row.score)}</b></div>`).join('');
     const you = rank > TOP_RESULTS ? `<div class="me"><em>${rank > RANKED ? '—' : rank}</em><span>${esc(lb.lastName() || 'YOU')}</span><b>${num(Math.round(r.score))}</b></div>` : '';
-    const badge = achieved ? `<span class="lb-ach">${esc(achieved)}</span>` : '';
+    const badge = achieved ? `<span class="lb-ach${rank === 1 ? ' gold' : ''}">${esc(achieved)}</span>` : '';
     box.innerHTML = head(rank <= RANKED ? `YOU RANK #${rank}` : 'LEADERBOARD') + badge + (list.length ? rows + you : '<span class="lb-note">No scores yet</span>');
+    goldMedal(rank === 1);
     refocus(M);
+  };
+  // [ui] #1 on the map's board: a gold medal hangs at the left of the box (drops in on its ribbon, settles, a slow shine)
+  const goldMedal = (on) => {
+    box.classList.toggle('gold', !!on);
+    if (!on) return;
+    const m = h('div', 'lb-medal', null, '<div class="lb-medal-in"><div class="lb-disc"><b>1</b></div><i class="lb-shine"></i></div>');
+    m.title = 'Gold medal: #1 on this map'; m.setAttribute('role', 'img'); m.setAttribute('aria-label', m.title);
+    box.insertBefore(m, box.firstChild);
+    artImg(m.firstChild, 'medal_gold.png', 'lb-medal-img').then((url) => { if (url) m.firstChild.style.setProperty('--medal', `url("${url}")`); });
   };
   const auto = async () => {
     if (r._lb) { ranked(r._lb.list, r._lb.rank, r._lb.mine, r._lb.achieved); return; }
@@ -116,7 +127,7 @@ export function boardsPage(M) {
   const show = (id) => {
     cur = id; const t = ++token, m = maps.find((x) => x.id === id);
     tabs.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.m === id));
-    card.innerHTML = `<div class="fm-card-h"><b>${esc(m.name)}</b><span>${esc(m.difficulty || '')}${m.loop ? ' · BEST LAP' : ''}</span></div><div class="lb-note">LOADING…</div>`;
+    card.innerHTML = `<div class="fm-card-h"><b>${esc(m.name)}</b><span>${esc(m.difficulty || '')}${m.loop ? (m.laps ? ` · ${m.laps} LAPS` : ' · BEST LAP') : ''}</span></div><div class="lb-note">LOADING…</div>`;
     lb.top(id, TOP_PAGE).then((list) => {
       if (t !== token || !card.isConnected) return;
       const rows = list.map((row, i) => `<div class="lb-row${me && row.name === me ? ' me' : ''}"><em>${i + 1}</em><span class="n">${esc(row.name)}</span><span class="c">${esc(row.car || '–')}</span><b>${num(row.score)}</b></div>`).join('');

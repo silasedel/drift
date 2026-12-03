@@ -1,6 +1,7 @@
 // Driving input: keyboard, gamepad, on-screen touch pedals, tilt steering and the phone controller, merged into
 // one state { steer (-1..1, + right), throttle, brake, handbrake (0..1), clutch, shiftUp, shiftDown, camera, pause, reset }.
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+import { MouseSteer } from './mousesteer.js';   // [ui] Settings → Steering: MOUSE / TRACKPAD
 export const isTouchDevice = () => ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
 
 // ---- input shaping (pure functions: dev/driftrig.mjs drives the physics through the same code)
@@ -100,7 +101,11 @@ export class DriveInput {
       for (const e of R.take()) { if (e === 'up') this.trig.shiftUp = true; else if (e === 'down') this.trig.shiftDown = true; else if (e === 'cam') this.trig.camera = true; else if (e === 'pause') this.trig.pause = true; else if (e === 'reset') this.trig.reset = true; }
       this.mode = 'remote';
     } else if (this.mode === 'remote') this.mode = isTouchDevice() ? 'touch' : 'keys';
-    if (T.active || (this.gyroActive && this.mode === 'gyro') || (R && R.active)) digital = digital && Math.abs(steer - this.keySteer) < 0.02;
+    // [ui] mouse / trackpad steering (a setting): only while no phone controller or touch layer is driving
+    const MS = typeof window !== 'undefined' ? (this.mouse || (this.mouse = new MouseSteer())) : null;
+    const ms = MS && MS.update(dt, this.settings, !(R && R.active) && !T.active && !this.gyroActive);
+    if (ms) { steer += ms.steer; throttle = Math.max(throttle, ms.throttle); brake = Math.max(brake, ms.brake); }
+    if (T.active || (this.gyroActive && this.mode === 'gyro') || (R && R.active) || ms) digital = digital && Math.abs(steer - this.keySteer) < 0.02;
     s.digital = digital;                                             // [hd] steering is coming from keys (read by Vehicle.step)
     s.steer = clamp(steer, -1, 1); s.throttle = clamp(throttle, 0, 1); s.brake = clamp(brake, 0, 1); s.handbrake = clamp(hb, 0, 1); s.clutch = clutch;
     for (const k of ['shiftUp', 'shiftDown', 'camera', 'pause', 'reset']) { s[k] = !!this.trig[k]; this.trig[k] = false; }

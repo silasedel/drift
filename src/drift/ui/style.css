@@ -1278,3 +1278,40 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
 .mp-foot .fm-b > span { font-size: 0.95rem; line-height: 1; white-space: nowrap; }
 .fm-panel:has(.mp-panel) { width: min(42rem, calc(100% - 3rem)); }
 .mp-panel { min-width: 0; }
+/* [ui] results layout: the medal column is gone, so score + stats are two columns (the score no longer sits in a 12rem
+   slot and spills over the stat rows); the score shrinks with its column, italic stat values keep their right edge, and a
+   short window scrolls the panel instead of cutting it off */
+.fm-results { align-items: safe center; overflow-x: hidden; overflow-y: auto; scrollbar-width: thin; }
+.rs-panel { flex: none; margin: auto 0; }
+.rs-main { grid-template-columns: minmax(0, 1fr) minmax(15rem, 21rem); }
+.rs-main:has(> .rs-award) { grid-template-columns: 12rem minmax(0, 1fr) 17.5rem; }
+.rs-score { min-width: 0; container-type: inline-size; }
+.rs-score .v { font-size: min(5.6rem, 19cqi); padding-right: 0.08em; }
+.rs-break { min-width: 0; }
+.rs-break > div { min-width: 0; }
+.rs-break span { overflow: hidden; text-overflow: ellipsis; }
+.rs-break b { flex: none; padding-right: 0.1em; }
+.rs-head { min-width: 0; }
+.rs-head span { font-size: min(2.3rem, 7vw); }
+.rs-actions { flex-wrap: wrap; row-gap: 0.6rem; }
+@media (max-height: 520px) {
+  .rs-score .v { font-size: min(4.6rem, 19cqi); }
+  .rs-head span { font-size: 1.9rem; }
+  .rs-break b { font-size: 1.2rem; }
+}
+@media (max-width: 620px) { .rs-main { grid-template-columns: minmax(0, 1fr); gap: 0.8rem; } }
+.rs-score .v { margin: 0.12em 0 0.1em; }
+.rs-score .rs-sub { margin-top: 0.15rem; }
+/* [ui] the paused run's HUD fades out under the pause menu (its timer and score no longer peek out beside PAUSED) */
+.dh { transition: opacity 0.2s ease; }
+body:has(.fm-pause) .dh { opacity: 0; }
+/* [ui] short landscape windows (phones, small laptops at large zoom): the map cards' text block is laid over the card
+   bottom-up, so it ran out of the top of a short card; drop the one-line blurb and tighten the stack */
+@media (max-height: 520px) {
+  .mp-col .mp-sub { display: none; }
+  .mp-col .mp-in { gap: 0.2rem; padding: 0.4rem 0.55rem 0.45rem; }
+  .mp-col .mp-play { margin-top: 0.25rem; padding: 0.28rem 0; font-size: 0.85rem; }
+  .mp-col .mp-best { padding-top: 0.2rem; }
+  .mp-col .mp-name { height: auto; font-size: 1.05rem; }
+  .mp-col .mp-meta { row-gap: 0; line-height: 1.1; }
+}

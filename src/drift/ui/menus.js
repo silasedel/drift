@@ -21,7 +21,7 @@ const MAP_GROUPS = [
   { k: 'EASY', maps: [{ id: 'harbor', name: 'HARBOR YARD', sub: 'Container port in the dawn sea fog' }, 'valley'] },
   { k: 'MEDIUM', maps: ['heights', { id: 'coast', name: 'COASTAL CLIFFS', sub: 'California cliff road over the Pacific at sunset' }] },
   { k: 'HARD', maps: ['redrock', { id: 'city', name: 'NIGHT CITY', sub: 'Downtown after midnight, rain on the streets' }] },
-  { k: 'EXTREME', maps: [{ id: 'sakura', name: 'SAKURA PASS', sub: 'Japanese mountain descent at sunset' }, { id: 'island', name: 'VOLCANO ISLAND', sub: 'A lap of a Hawaiian island around its smoking volcano' }] },
+  { k: 'EXTREME', maps: [{ id: 'sakura', name: 'SAKURA PASS', sub: 'Japanese mountain descent at sunset' }, { id: 'island', name: 'VOLCANO ISLAND', sub: 'Two laps of a Hawaiian island around its smoking volcano' }] },
   { k: 'CIRCUIT', maps: ['circuit', { id: 'cota', name: 'LONE STAR CIRCUIT', sub: 'Texas Grand Prix track in the late sun' }] },
 ];
 // what each difficulty means, in one line (map select)
@@ -410,13 +410,61 @@ export class Menus {
       if (p !== el._p) {
         el._p = p;
         el._bar.classList.toggle('ind', p === null);
-        el._fill.style.transform = p === null ? '' : `scaleX(${p.toFixed(3)})`;
-        el._pct.textContent = p === null ? '' : Math.round(p * 100) + '%';
+        if (p === null) { if (el._anim) el._anim.cancel(); el._anim = null; el._goal = 0; el._fill.style.transform = ''; el._pct.textContent = ''; } else this.loadingGoal(el, p);
       }
     } else if (this.loadingEl) {
       const el = this.loadingEl; this.loadingEl = null;
-      el.classList.add('out'); setTimeout(() => el.remove(), 500);
+      el.classList.add('out'); setTimeout(() => { if (el._anim) el._anim.cancel(); el.remove(); }, 500);
+      if (el._settle) el._settle();
     }
+  }
+  // [ui] the loading bar never jumps, stalls or goes back. Real progress is a goal: the bar catches up to it quickly, then
+  // keeps creeping toward a soft ceiling a little past it (exponential approach: always moving, slower and slower, never
+  // reaching the ceiling), so a long step reads as work going on. It reaches 100% only when the game says ready. The bar
+  // is a Web Animation on transform, so it keeps moving on the compositor even while a heavy step blocks the main thread.
+  loadingShown(el) {   // where the bar is now, from the segment's own curve and the wall clock (true even right after a long blocking step)
+    const g = el._seg;
+    if (!g) return el._shown || 0;
+    const t = performance.now() - g.t0;
+    if (t < g.catchMs) { const k = t / g.catchMs; return g.cur + (g.goal - g.cur) * (1 - Math.pow(1 - k, 3)); }
+    return g.done ? 1 : g.goal + (g.ceil - g.goal) * (1 - Math.exp(-(t - g.catchMs) / g.tau));
+  }
+  loadingGoal(el, p) {
+    const fill = el._fill, done = p >= 1;
+    el._goal = Math.max(el._goal || 0, p);
+    if (document.documentElement.classList.contains('ui-static') || typeof fill.animate !== 'function') {
+      el._shown = el._goal; fill.style.transform = `scaleX(${el._goal.toFixed(3)})`; el._pct.textContent = Math.round(el._goal * 100) + '%';
+      if (done && el._settle) el._settle();
+      return;
+    }
+    const cur = Math.max(el._shown || 0, this.loadingShown(el)), goal = Math.max(el._goal, cur);
+    const ceil = done ? 1 : Math.max(goal, Math.min(0.995, el._goal + Math.min(0.12, (1 - el._goal) * 0.6)));
+    const catchMs = done ? 160 + 260 * (1 - cur) : goal > cur + 0.001 ? 140 + 520 * Math.min(1, goal - cur) : 0;
+    const creepMs = done ? 0 : 60000, tau = 4500, total = catchMs + creepMs, kf = [{ transform: `scaleX(${cur.toFixed(4)})`, offset: 0, easing: 'cubic-bezier(0.2, 0.7, 0.3, 1)' }];
+    if (catchMs) kf.push({ transform: `scaleX(${goal.toFixed(4)})`, offset: catchMs / total });
+    for (let i = 1; !done && i <= 24; i++) {   // the creep: goal → ceiling, 1 - e^(-t/tau), sampled (linear between samples)
+      const t = creepMs * Math.pow(i / 24, 1.6);
+      kf.push({ transform: `scaleX(${(goal + (ceil - goal) * (1 - Math.exp(-t / tau))).toFixed(4)})`, offset: Math.min(1, (catchMs + t) / total) });
+    }
+    if (el._anim) el._anim.cancel();
+    const a = el._anim = fill.animate(kf, { duration: total, fill: 'forwards' });
+    el._seg = { t0: performance.now(), cur, goal, ceil, catchMs, tau, done }; el._shown = cur;
+    if (done) a.finished.then(() => { el._shown = 1; el._pct.textContent = '100%'; if (el._settle) el._settle(); }).catch(() => {});
+    if (!el._raf) {   // the % readout follows the bar (floored: it shows 100 only when the bar is full)
+      const tick = () => {
+        if (!el.isConnected || el._p === null) { el._raf = 0; return; }
+        const v = this.loadingShown(el); el._shown = Math.max(el._shown || 0, v);
+        const txt = Math.floor(el._shown * 100 + 1e-6) + '%'; if (el._pct.textContent !== txt) el._pct.textContent = txt;
+        el._raf = requestAnimationFrame(tick);
+      };
+      el._raf = requestAnimationFrame(tick);
+    }
+  }
+  /** resolves once the loading bar has filled to 100% (start() waits for it before the run begins); never waits long */
+  loadingSettled() {
+    const el = this.loadingEl;
+    if (!el || el._shown >= 1 || !el._anim) return new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    return new Promise((r) => { const t = setTimeout(r, 700); el._settle = () => { clearTimeout(t); el._settle = null; requestAnimationFrame(() => r()); }; if (el._shown >= 1) el._settle(); });
   }
 
   // ---------------------------------------------------------------- title
@@ -773,7 +821,7 @@ export class Menus {
       const [len, lu] = this.dist(m.lengthKm * (m.loop && m.laps ? m.laps : 1));   // [lead] the whole run's distance (laps included)
       const mine = car ? store.carBest(m.id, car.id) : null;
       const c = h('button', 'mp-card', m._col || row, `
-        <div class="mp-thumb art-${esc(m.id)}">${this.mapCardArt(m)}${this.diffBadge(m.difficulty)}${m.loop ? '<span class="mp-loop">CIRCUIT</span>' : ''}</div>
+        <div class="mp-thumb art-${esc(m.id)}">${this.mapCardArt(m)}${this.diffBadge(m.difficulty)}${m.loop ? `<span class="mp-loop">${m.laps ? m.laps + ' LAPS' : 'CIRCUIT'}</span>` : ''}</div>
         <div class="mp-in">
           <div class="mp-name">${esc(m.name)}</div>
           <div class="mp-sub">${esc(m.sub || '')}</div>
@@ -1062,6 +1110,11 @@ export class Menus {
       b2.onclick = (e) => { e.stopPropagation(); S.touchSteer = 'touch'; if (g.input) { g.input.disableGyro && g.input.disableGyro(); g.input.mode = 'touch'; } b2.classList.add('on'); b1.classList.remove('on'); apply(); this.sfx('ui'); };
       row('Steering on this device', 'Tilt the device like a wheel, or drag a slider', d);
       seg('Pedal layout', '', 'touchLayout', [['right', 'GAS RIGHT', 'Throttle under your right thumb, brake and handbrake under your left.'], ['left', 'GAS LEFT', 'Mirrored: throttle under your left thumb, brake and handbrake under your right.']], 'right');
+    }
+    if (!g.isTouch) {   // [ui] steering from the mouse or trackpad when no phone is connected (input.js / mousesteer.js)
+      seg('Steering', '', 'steerInput', [['keys', 'KEYBOARD', 'Arrow keys or A / D. A gamepad stick always works too.'], ['mouse', 'MOUSE / TRACKPAD', 'Move the pointer left or right like turning a wheel: the middle of the screen is straight ahead. A phone controller takes over while connected.']], 'keys');
+      seg('Mouse pedals', '', 'mousePedals', [['keys', 'KEYBOARD', 'Gas and brake stay on W / S or the arrow keys.'], ['buttons', 'MOUSE BUTTONS', 'Left button is gas, right button is brake (with mouse steering on).']], 'keys');
+      slider('Mouse steering sensitivity', 'Higher = less pointer travel for full lock', 'mouseSens', 0.5, 2, 0.05, (v) => v.toFixed(2) + '×', 1);
     }
     slider('Tilt sensitivity', 'Higher = less turning of the device for full lock', 'gyroSens', 0.5, 2, 0.05, (v) => v.toFixed(2) + '×', 1);
     slider('Tilt dead zone', 'How far you can wobble around center before the car steers', 'gyroDead', 0, 0.15, 0.01, (v) => Math.round(v * 100) + '%', 0.03);

@@ -322,7 +322,7 @@ export class Game {
     try { await this.warmShaders((f) => this.menus.loading(true, 'PREPARING GRAPHICS', this.tip, 0.82 + 0.17 * f)); } catch (e) { /* first frames compile instead */ }
     // leave the garage view and settle the render size behind the card too, then show one finished frame at 100%
     this.syncGarage && this.syncGarage(); this.syncShowroomRes && this.syncShowroomRes();
-    this.menus.loading(true, 'READY', this.tip, 1); await painted();
+    this.menus.loading(true, 'READY', this.tip, 1); await painted(); if (this.menus.loadingSettled) await this.menus.loadingSettled();   // [ui] the bar eases to 100%, then the run starts
     this.menus.loading(false);
     this.save.map = mapId; this.saveSoon();
     this.begin();
