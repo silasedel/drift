@@ -113,12 +113,12 @@ export class Vehicle {
     // allow at this speed: the geometric angle for that radius plus the fronts' peak slip angle. More than that only
     // scrubs the fronts and opens the line. Full lock below ~25 km/h; opposite lock (catching a slide) is never limited.
     const geo = Math.atan(S.wheelbase * S.muF * G * 1.05 / Math.max(speed * speed, 9));
-    const lockPk = Math.min(S.steerLock, geo + S.slipPeakA * 1.35 + 0.02);                 // the angle that corners hardest
+    const lockPk = Math.min(S.steerLock, geo + S.slipPeakA * 1.0 + 0.01);   // [lead] was ×1.35: the fronts sat past their peak and washed out on a held key at speed                 // the angle that corners hardest
     const lockFull = Math.min(S.steerLock, geo + S.slipPeakA * (S.steerOver ?? 2.4) + 0.07); // all the rack gives at this speed: past the peak, so it CAN be overdone (scrub, then slide)
     const sAbs = Math.abs(clamp(inp.steer || 0, -1, 1)), sSg = Math.sign(inp.steer || 0);
     // the peak sits at 60% of an analog input's travel; a key reaches the peak at once and winds on the rest while it stays down
     if (inp.digital) { this.holdT = sAbs > 0.9 && sSg === this.holdSg ? (this.holdT || 0) + dt : sAbs > 0.9 ? 0 : Math.max(0, (this.holdT || 0) - dt * 4); if (sAbs > 0.9) this.holdSg = sSg; }
-    const lockGeo = inp.digital ? lerp(lockPk, lockFull, clamp(0.2 + (this.holdT - 0.12) / 0.33, 0, 1)) : lockFull;   // [lead] analog (phone, pad): straight proportional, input × all the rack gives at this speed
+    const lockGeo = inp.digital ? lockPk * lerp(0.95, 1.05, clamp((this.holdT - 0.1) / 0.5, 0, 1)) : lockPk * 1.15;   // [lead] the fronts' best-grip angle: a held key settles just past it, full tilt a little beyond (straight proportional)
     const counter = sSg * this.beta > 0.05 ? clamp((Math.abs(this.beta) - 0.05) / 0.12, 0, 1) : 0;
     const lockRaw = lerp(Math.min(S.steerLock, lockGeo), S.steerLock, counter);
     const vFrontR = vl - this.r * this.lf;
@@ -147,7 +147,10 @@ export class Vehicle {
     const cut = 1 - clamp(over / 0.35, 0, 1) * 0.92 * Math.min(1, a * 1.4);
     this.powerCut += (cut - this.powerCut) * Math.min(1, dt * (cut < this.powerCut ? 30 : 6));
     target = clamp(target, -S.steerLock, S.steerLock);
-    const rate = (opt.steerRate || S.steerRate || 5.5) * 1.6 * (1 + a * 0.8);
+    // [lead] a key winds lock on like hands on a wheel at speed (~0.25 s) instead of snapping it: no yaw overshoot, no twitch;
+    // unwinding and opposite lock stay quick
+    const keyEase = inp.digital && Math.abs(target) > Math.abs(this.steer) && Math.sign(target || 1) === Math.sign(this.steer || target) ? clamp(4 / Math.max(speed, 1), 0.1, 1) : 1;
+    const rate = (opt.steerRate || S.steerRate || 5.5) * 1.6 * (1 + a * 0.8) * keyEase;
     this.steer += clamp(target - this.steer, -rate * dt, rate * dt);
     const cd = Math.cos(this.steer), sd = Math.sin(this.steer);
 
@@ -227,7 +230,7 @@ export class Vehicle {
     }
     const engT = this.torqueAt(engRpm) * (S.driveK ?? 1) * (S.gearCap && this.gear >= 1 ? S.gearCap[this.gear - 1] : 1) * this.throttle * boostMul * this.powerCut * limK * tc;
     const engBrake = engRpm > S.idle + 250 ? (0.06 + 0.1 * engRpm / S.redline) * S.torqueNm * (S.engBrakeK ?? 1) * (1 - this.throttle) : 0;
-    if (!kicking) driveT = (engT - engBrake + this.kick * S.torqueNm * (S.kickGain ?? 2.2) * this.clutch) * ratio * 0.9;
+    if (!kicking) driveT = (engT - engBrake + this.kick * S.torqueNm * (S.kickGain ?? 4) * this.clutch) * ratio * 0.9;
     this.rpm += (clamp(engRpm, S.idle * 0.9, S.redline * 1.02) - this.rpm) * Math.min(1, dt * 30);
     // ---- gearbox. Decisions use the shaft speed a real box sees: the faster of the wheels and the road (so wheelspin
     // shifts up instead of sitting on the limiter, and a locked handbrake axle never asks for first at 100 km/h),
@@ -307,13 +310,13 @@ export class Vehicle {
     {
       const I = 2 * this.Iw + (kicking ? 0 : this.Ieng * ratio * ratio);
       const Tb = brakeF * (1 - S.brakeBias) * wR + this.handbrake * S.handbrakeT;
-      const Tdrive = driveT * rearSplit, slR = S.slideR ?? slideK;
+      const Tdrive = driveT * rearSplit, slR = S.slideR ?? slideK;   // [lead] rear tires are stiffer than the fronts (rearPeakK): they peak at a smaller slip angle, so turn-in does not swing the tail out and steal the turn
       let w = this.wRear;
       const N = 3, hdt = dt / N;
       for (let k = 0; k < N; k++) {
         let Fx = 0, stiff = 0;
         for (let j = 0; j < 2; j++) {
-          const q = rk[j], sxn = ((w * wR - q[0]) / q[3]) / S.slipPeakK, syn = (q[1] / q[3]) / S.slipPeakA, sl = Math.hypot(sxn, syn);
+          const q = rk[j], sxn = ((w * wR - q[0]) / q[3]) / S.slipPeakK, syn = (q[1] / q[3]) / (S.slipPeakA * (S.rearPeakK ?? 0.72)), sl = Math.hypot(sxn, syn);
           if (sl > 1e-6) Fx += q[2] * muX * tyreCurve(sl, slR, fall) * sxn / sl;
           stiff += q[2] * muX * 1.6 * wR / (q[3] * S.slipPeakK) / Math.max(1, sl);
         }
@@ -326,7 +329,7 @@ export class Vehicle {
       this.wRear = ratio !== 0 && !kicking ? clamp(w, -wMax, wMax) : w;
       for (let j = 0; j < 2; j++) {
         const i = j + 2, q = rk[j], pf = this.wp[i][0], pr = this.wp[i][1];
-        const sxn = ((this.wRear * wR - q[0]) / q[3]) / S.slipPeakK, syn = (q[1] / q[3]) / S.slipPeakA, sl = Math.hypot(sxn, syn);
+        const sxn = ((this.wRear * wR - q[0]) / q[3]) / S.slipPeakK, syn = (q[1] / q[3]) / (S.slipPeakA * (S.rearPeakK ?? 0.72)), sl = Math.hypot(sxn, syn);
         const F = q[2] * tyreCurve(sl, slR, fall);
         let Fxw = 0, Fyw = 0;
         if (sl > 1e-6) { Fxw = F * muX * sxn / sl; Fyw = -F * syn / sl; }

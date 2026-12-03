@@ -248,6 +248,8 @@ export class Game {
   step(dt) {
     this.time += dt; const t = this.time;
     this.remote.poll();
+    // [lead] outside a race, keep the phone's dash alive (twice a second) so a paired phone reads CONNECTED in the menus too
+    if (this.state !== 'play' && this.state !== 'countdown' && this.remote.connected && (this._idleHud = (this._idleHud || 0) - dt) <= 0) { this._idleHud = 0.5; this.remote.hudT = 0; this.remote.hud(0, { spd: 0, gear: 0, rpm01: 0, score: 0, mult: 1, slip: 0, ang: 0, drift: 0, grade: '', unit: this.settings.units === 'mph' ? 'mph' : 'kmh' }); }
     const inp = this.input.update(dt), R = this.run, v = this.veh;
     if (this.input.trig && this.input.trig.transmission) { this.input.trig.transmission = false; this.saveSoon(); }   // touch layer flipped auto/manual
     // the engine is heard only while the car is on screen: driving, or idling in the garage
@@ -384,10 +386,10 @@ export class Game {
     v.y = damp(v.y ?? v.groundY, v.groundY ?? 0, 30, dt);
     // feedback
     if (impactMax > 0.5) { this.shake = Math.max(this.shake, clamp(impactMax / 6, 0.15, 1)); this.audio.play(impactMax > 3 ? 'crash' : 'scrape', { intensity: clamp(impactMax / 8, 0.1, 1), wall: (MAPS[this.mapId].road || {}).barrier, pos: { x: this._hitX ?? v.x, y: (v.y || 0) + 0.4, z: this._hitZ ?? v.z } }); this._hitX = this._hitZ = undefined; this.remote.haptic(impactMax > 3 ? 200 : 40); this._woke && navigator.vibrate && navigator.vibrate(impactMax > 3 ? 80 : 20); }
-    for (const e of sc.events) { this.hud.popup(e.text, e.kind); this.audio.play(e.kind === 'bank' ? 'bank' : e.kind === 'fail' ? 'fail' : 'combo', { intensity: clamp(sc.mult / 8, 0.1, 1) }); }
+    for (const e of sc.events) { if (!this.run.free) this.hud.popup(e.text, e.kind); this.audio.play(e.kind === 'bank' ? 'bank' : e.kind === 'fail' ? 'fail' : 'combo', { intensity: clamp(sc.mult / 8, 0.1, 1) }); }
     sc.events.length = 0;
     this.level.onSoftHit = (k, broke) => this.audio.play('cone', { intensity: broke ? 0.75 : 0.22 + 0.3 * k, pos: { x: v.x, y: (v.y || 0) + 0.3, z: v.z } });
-    updateCones(this.level, dt, v, () => { this.audio.play('cone', { intensity: 0.7 }); if (scoring && sc.drifting) { sc.chain += 150 * sc.mult; this.hud.popup('CONE +' + 150 * sc.mult, 'clip'); } });
+    updateCones(this.level, dt, v, () => { this.audio.play('cone', { intensity: 0.7 }); if (scoring && sc.drifting && !this.run.free) { sc.chain += 150 * sc.mult; this.hud.popup('CONE +' + 150 * sc.mult, 'clip'); } });
     this.syncCar(dt);
     // exhaust + audio
     const rpm01 = v.rpm / v.S.redline, load = v.throttle * (v.limiter ? 0.3 : 1);
@@ -486,7 +488,7 @@ export class Game {
     d.angle = sc.angle; d.drifting = sc.drifting; d.grade = sc.grade; d.score = sc.score; d.chain = Math.round(sc.chain); d.mult = sc.mult; d.chainT = sc.chainT;
     d.progress = R.loop ? clamp(road.lapS(v.hintS) / road.lapLength, 0, 1) : R.free ? (R.limit ? clamp(R.time / R.limit, 0, 1) : null) : clamp((v.hintS - road.sStart) / (road.sFinish - road.sStart), 0, 1);
     if (R.loop) { d.lap = R.lap; d.laps = 0; d.lapScore = sc.score + Math.round(sc.chain) - R.lapScore0; }
-    d.time = R.limit ? Math.max(0, R.limit - R.time) : R.time; d.best = (this.save.bests[this.mapId] || {}).score ?? null; d.targets = def.targets;
+    d.practice = R.free; d.time = R.limit ? Math.max(0, R.limit - R.time) : R.time; d.best = (this.save.bests[this.mapId] || {}).score ?? null; d.targets = def.targets;
     d.offRoad = v.surf[0] !== 'road' && v.surf[1] !== 'road' && v.surf[2] !== 'road' && v.surf[3] !== 'road' && v.surf[2] !== 'kerb'; d.wrongWay = R.wrongT > 1.2; d.touch = this.isTouch && !this.remote.active;
     this.hud.update(d, dt);
   }

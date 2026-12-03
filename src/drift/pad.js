@@ -342,7 +342,7 @@ export function startPad(code, opts = {}) {
         link.setState(o);
       }
       if (link.poll) link.poll();
-      if (joined && !hostGone) setStatus(now - lastHud > 3000 ? 'WAITING FOR THE GAME…' : 'CONNECTED', now - lastHud > 3000 ? 'bad' : 'ok');
+      if (joined && !hostGone) setStatus(now - lastHud > 6000 ? 'GAME NOT RESPONDING…' : 'CONNECTED', now - lastHud > 6000 ? 'bad' : 'ok');
     }
     // tire-slip rumble: short pulses, longer and closer together the more the tires slide
     if (slip > 0.12 && now - lastHud < 600) {

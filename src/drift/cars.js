@@ -50,7 +50,10 @@ export function buildSpec(car) {
   // GRIP: every tire grips 30% harder than the wave-2 tuning (20% on the two bias-ply classics). This is the steering
   // fix: the driver could not get round corners, and the rig showed the limit was tire grip, not steering angle
   // (kite at 80 km/h on a held key: 0.98 g and a 39 m radius before, 1.2 g and 25 m now).
-  const gk = S.gripK ?? 1.3; S.muF *= gk; S.muR *= gk;
+  // [lead] raised again to 1.5 (front a touch more than the rear, so a held corner turns in hard); the sliding share comes
+  // down to match, so once the rear is loose a drift carries the same force as before: grip driving gets better,
+  // drifting does not get harder, and breaking traction is a clearer step (easier to commit to a slide)
+  const gk = S.gripK ?? 1.5; S.muF *= gk; S.muR *= gk; S.tireSlide = (S.tireSlide ?? 0.87) * 0.9;
   S.steerLock = Math.min(1.02, S.steerLock * 1.14);                   // more lock at parking-lot speed (tighter turning circle)
   S.tyreSlide = S.tireSlide; if (S.tireFall) S.tyreFall = S.tireFall;   // the vehicle model's own names
   S.muR *= 1.04;                                                    // planted rear: it lets go when provoked, not on a normal corner exit                 // the rears give up a little more once they are sliding: easier to get sideways and to stay there

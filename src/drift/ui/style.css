@@ -1078,3 +1078,6 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
 .fm-foot .fm-b { flex: none; }
 .st-links { display: flex; align-items: center; flex-wrap: wrap; gap: 0.9rem; padding: 0.2rem 0.6rem 0.5rem; }
 .st-linknote { font-weight: 500; font-size: 0.86rem; color: var(--mute); }
+
+/* [lead] practice lot: no clock, no score, no points; the drift angle gauge stays to learn with */
+.dh.practice .dh-tl, .dh.practice .dh-tr, .dh.practice .dh-chain { display: none !important; }

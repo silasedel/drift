@@ -122,6 +122,7 @@ export class DriftHUD {
   setRedline(rpm) { this.dash.setRedline(rpm); }
 
   update(d, dt = 1 / 60) {
+    if (!!d.practice !== this._practice) { this._practice = !!d.practice; this.el.classList.toggle('practice', this._practice); }   // [lead] the lot: angle gauge only
     if (!d) return;
     const n = this.n, c = this.c;
     dt = dt > 0 ? dt : 0;

@@ -31,7 +31,8 @@ export const MAPS = {
     terrain, shadowExtent: 80, night: 1,
     road: { style: 'lot', barrier: 'concrete', railOffset: 1.2, shoulder: 'concrete', surface: 'road', wet: 0.55, centre: 'none', kerbs: false, startOffset: 150, finishOffset: -80, tex: { asphalt: 'asphalt', concrete: 'concrete' } },
     track: { ds: 2, smooth: 10, lead: 30, tail: 30, start: { x: 0, z: 0, y: 20, heading: 0 }, defaults: { w: 150, rw: 88, rim: 1, run: 200, river: 0, mamp: 0, rough: 0, meander: 0, terrace: 0 }, segs: segs([[420, 0]]) },
-    targets: { bronze: 5000, silver: 11000, gold: 25000 }, timeLimit: 120,   // [hd] calibrated (wave 3): node dev/driftrig.mjs targets
+    targets: { bronze: 5000, silver: 11000, gold: 25000 }, timeLimit: 0,   // [lead] practice: no clock, no points, it never ends (pause → quit)
+      // [hd] calibrated (wave 3): node dev/driftrig.mjs targets
   },
   // ---------------------------------------------------------------- easy: sunset river valley
   valley: {
@@ -202,3 +203,16 @@ MAPS.circuit = {
   targets: { bronze: 2500, silver: 5000, gold: 10500 },   // [hd] per lap
 };
 export const MAP_ORDER = ['lot', 'valley', 'heights', 'redrock', 'ring', 'circuit'];
+
+// [lead] wider roads everywhere but the open lot: every paved half-width (rw) and the shelf cut for it (w) × ROAD_WIDEN.
+// Done once here so per-corner widening keeps its proportions; shared option objects are scaled only once.
+export const ROAD_WIDEN = 1.2;
+{
+  const seen = new WeakSet();
+  const widen = (o) => { if (!o || typeof o !== 'object' || seen.has(o)) return; seen.add(o); if (typeof o.rw === 'number') o.rw = +(o.rw * ROAD_WIDEN).toFixed(2); if (typeof o.w === 'number') o.w = +(o.w * ROAD_WIDEN).toFixed(2); };
+  for (const id of MAP_ORDER) {
+    if (id === 'lot' || !MAPS[id] || !MAPS[id].track) continue;
+    const tr = MAPS[id].track; widen(tr.defaults);
+    for (const sg of tr.segs || []) widen(Array.isArray(sg) ? sg[2] : sg && (sg.o || sg));
+  }
+}

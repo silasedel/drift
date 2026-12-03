@@ -13,7 +13,7 @@ const TIERS = ['bronze', 'silver', 'gold'];
 const DIFFS = ['PRACTICE', 'EASY', 'MEDIUM', 'HARD', 'EXTREME'];
 // what each difficulty means, in one line (map select)
 const DIFF_TEXT = {
-  PRACTICE: 'Open pad, nothing to hit, two minutes on the clock. Learn the handbrake here.',
+  PRACTICE: 'Open pad, no clock and no points: just practice. Learn the handbrake here.',
   EASY: 'Wide road and long sweepers with room to recover. Hold one slide through each corner.',
   MEDIUM: 'Real hairpins and elevation. Link the corners or the chain runs out between them.',
   HARD: 'Tight, blind and lined with concrete. A wall tap scores, a crash ends the chain.',
