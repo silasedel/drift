@@ -48,6 +48,8 @@ export function resultsBoard(M, panel, r, before) {
     input.addEventListener('keydown', (e) => {
       if (e.code === 'Enter' || e.code === 'NumpadEnter') { e.preventDefault(); e.stopPropagation(); go(); } else if (e.code === 'Escape') { e.preventDefault(); e.stopPropagation(); skip.click(); }
     });
+    // [lead] a known driver name submits on its own: no SUBMIT click (the name was asked for once, on first launch)
+    if (cleanName(lb.lastName()).ok) { form.style.display = 'none'; go(); return; }
     if (!M.g.isTouch) { M.setFocus(input, false); input.focus(); input.select(); }   // desktop: type straight away (touch would pop the keyboard)
 
     async function go() {
