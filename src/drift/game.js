@@ -168,7 +168,7 @@ export class Game {
 
   carOf(id) { return this.carList.find((c) => c.id === id) || this.carList[0]; }
   cars() { return this.carList.map((c) => ({ id: c.id, name: c.name, class: c.class, resembles: '', blurb: c.blurb || '', drivetrain: c._spec.drivetrain, stats: c._rate.stats, real: c._rate.real, paints: c.paints || [], paintInfo: c.paintInfo || [] })); }
-  maps() { return MAP_ORDER.map((id) => { const m = MAPS[id], st = m.track.stats; let L = 0; for (const s of m.track.segs) L += s.len || 0; return { id, name: m.name, sub: m.sub, difficulty: m.difficulty, like: m.like || null, loop: !!m.track.loop, laps: m.laps || 0, lengthKm: st ? +(+st.km).toFixed(2) : +(L / 1000).toFixed(2), corners: st ? st.corners : m.track.segs.filter((s) => Math.abs(s.turn) > 30).length, best: this.save.bests[id] || null, targets: m.targets }; }); }
+  maps() { return MAP_ORDER.map((id) => { const m = MAPS[id], st = m.track.stats; let L = 0; for (const s of m.track.segs) L += s.len || 0; return { id, name: m.name, sub: m.sub, difficulty: m.difficulty, like: m.like || null, loop: !!m.track.loop, laps: m.laps || 0, lengthKm: st ? +(+st.km).toFixed(2) : +(L / 1000).toFixed(2), corners: st ? st.corners : m.track.segs.filter((s) => Math.abs(s.turn) > 30).length, best: this.save.bests[id] || null, targets: null }; }); }
   credits() { return this.carList.filter((c) => c.credit).map((c) => `${c.name}: ${c.credit}`).concat(this.audioCredits || []); }
   saveSoon() { clearTimeout(this._st); this._st = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(this.save)); } catch (e) { /* ignore */ } }, 500); }
   applySettings() {
@@ -685,7 +685,7 @@ export class Game {
     d.angle = sc.angle; d.drifting = sc.drifting; d.grade = sc.grade; d.score = sc.score; d.chain = Math.round(sc.chain); d.mult = sc.mult; d.chainT = sc.chainT;
     d.progress = R.loop ? clamp(road.lapS(v.hintS) / road.lapLength, 0, 1) : R.free ? (R.limit ? clamp(R.time / R.limit, 0, 1) : null) : clamp((v.hintS - road.sStart) / (road.sFinish - road.sStart), 0, 1);
     if (R.loop) { d.lap = Math.min(R.lap, def.laps || R.lap); d.laps = def.laps || 0; d.lapScore = sc.score + Math.round(sc.chain) - R.lapScore0; }
-    d.practice = R.free; d.time = R.limit ? Math.max(0, R.limit - R.time) : R.time; d.best = (this.save.bests[this.mapId] || {}).score ?? null; d.targets = def.targets;
+    d.practice = R.free; d.time = R.limit ? Math.max(0, R.limit - R.time) : R.time; d.best = (this.save.bests[this.mapId] || {}).score ?? null; d.targets = null;   // [lead] no bronze / silver / gold on the HUD
     d.offRoad = v.surf[0] !== 'road' && v.surf[1] !== 'road' && v.surf[2] !== 'road' && v.surf[3] !== 'road' && v.surf[2] !== 'kerb'; d.wrongWay = R.wrongT > 1.2; d.touch = this.isTouch && !this.remote.active;
     this.hud.update(d, dt);
   }

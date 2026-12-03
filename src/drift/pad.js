@@ -319,7 +319,10 @@ export function startPad(code, opts = {}) {
       phi += (target - phi) * (1 - Math.exp(-dt / 0.02));   // light smoothing only: sensor jitter out, little lag
       // dead zone around center, then rescale so full lock is still reached at P.lock degrees
       const a = Math.abs(phi), dz = Math.min(P.dead, P.lock - 5);
-      st = clamp(a <= dz ? 0 : Math.sign(phi) * (a - dz) / (P.lock - dz), -1, 1);
+      // [lead] progressive: gentler for small tilts, steeper toward full lock (same full-lock angle). u*(0.6+0.4u):
+      // 10 deg tilt -> 0.21 (was 0.30), 15 -> 0.37 (0.47), 22 -> 0.64 (0.72), 30 -> 1
+      const u = clamp(a <= dz ? 0 : (a - dz) / (P.lock - dz), 0, 1);
+      st = Math.sign(phi) * u * (0.6 + 0.4 * u);
       if (tipT > 0) tipT -= dt;
       setHint(flat ? 'TIP THE PHONE UP TO STEER' : tipT > 0 ? tipText : '');
     } else { st = dragSteer; phi = st * P.lock; if (tipT > 0) tipT -= dt; setHint(tipT > 0 ? tipText : ''); }

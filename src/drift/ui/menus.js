@@ -784,7 +784,7 @@ export class Menus {
     const g = this.g, r = results || g.results || {};
     const maps = this.maps(), cars = this.cars(), mi = maps.findIndex((m) => m.id === r.map), next = mi >= 0 && maps[mi + 1] && maps[mi + 1].id !== 'ring' ? maps[mi + 1] : null;
     const st = clamp(Math.round(r.stars || 0), 0, 3), medal = st > 0 ? TIERS[st - 1] : null;
-    const t = r.targets || (maps[mi] && maps[mi].targets) || null;
+    const t = null;   // [lead] medals removed (scores and bests only)
     const [top, tu] = this.speed(r.topSpeedKmh);
     const nextT = t && st < 3 ? [TIERS[st], t[TIERS[st]]] : null;
     // per-car bests are kept by the UI (store.js) until the game tracks them; record each results object once
@@ -796,11 +796,12 @@ export class Menus {
     const P = h('div', 'rs-panel', s);
     h('div', 'rs-head', P, `<span>RUN COMPLETE</span><b>${esc(r.mapName || (maps[mi] && maps[mi].name) || '')}</b>${r.isBest ? '<em>NEW BEST</em>' : rec.isBest && rec.best ? '<em class="car">BEST IN THIS CAR</em>' : ''}`);
     const main = h('div', 'rs-main', P);
-    const A = h('div', 'rs-award', main, `
+    // [lead] no medal targets any more: the results lead with the score and your best (no medal disc, no stars)
+    const A = t ? h('div', 'rs-award', main, `
       <div class="rs-medal ${medal || 'none'}"><div class="disc"><i></i>${ICON.star}</div></div>
       <div class="rs-mname ${medal || 'none'}">${medal ? medal.toUpperCase() : 'NO MEDAL'}</div>
-      ${stars(st, 'big')}`);
-    if (medal) {
+      ${stars(st, 'big')}`) : null;
+    if (medal && A) {
       const box = A.querySelector('.rs-medal');
       artImg(box, `medal_${medal}.png`, 'rs-medal-img').then((url) => {
         if (url || medal === 'gold' || !box.isConnected) return;
