@@ -1,0 +1,107 @@
+
+## Harbor Yard: fix pass (track design)
+
+**Changed**
+- **Containers** are now the library's scanned 20 ft containers (`container_a`, `container_b`, already in `public/drift/props/`), instanced with a per-instance paint tint; 2,186 of them in 34 chunks of 160 m. Chunks further than 330 m from the camera are hidden. Collision boxes kept (one per ground-level stack). The ship's deck cargo stays as plain boxes.
+- **The flat surface.** Two candidates, both changed: the water was a flat plane level with the quay, and the wet road showed large hard-edged dark puddle mirrors.
+  - Water is now the engine's real water in a channel cut beside the quay straight (1.3 m below the edge, dark, with the existing swell), with the fender beam and bollards on the edge.
+  - Puddles are smaller (`roadWet` 0.9 to 0.5).
+- **Layout** is simpler: grid, square right, 200 m lane, square left, 480 m quay straight, one wide 180 degree sweep (R78) round the pedestal crane, 320 m return lane (Reefer Row), square left, lane, square right, finish. 2.16 km, 5 corners. The 240 degree circle and the S are gone.
+- **Lights.** The six real lights no longer jump: each fades out over 0.7 s, moves, fades in (largest change seen in a full run: 3.6 % of full brightness per physics step). Every lamp's halo strength now follows its distance (full inside 110 m, zero at 180 m), so lamps enter and leave the halo pass at zero. Cranes carry two halo lamps each instead of four.
+
+**Checked**
+- `dev/trackcheck.js harbor` passes (min leg separation 111 m).
+- In-game centre-line drive of the whole course: 0 wall hits, finished, no console errors.
+- Shots after the container and water change: `td_harbor2_lane.jpg`, `td_harbor2_water.jpg`, `td_harbor2_quay.jpg`, `td_harbor2_cont.jpg`.
+
+**Not done / not checked**
+- `load_harbor.jpg`, `sky_harbor.jpg`, `backdrop_harbor.png` were still missing, so the look is not matched to them.
+- No frames after the last tweak (puddles smaller, more teal ambient, lights at 3,000 instead of 3,800): the shot endpoint stopped answering.
+- The Lot was not checked for light pops; its lamps do not move, but it has more than eight halo lamps and they are not distance-faded.
+- No cargo ship or quay model exists in the library (`Boats` has yachts, trawlers and navy ships; `Docks` is wooden piers), so the ship and quay stay procedural.
+- Frame cost not measured.
+
+## Night City (`city`, HARD) (track design)
+
+**Layout:** point-to-point, 2.69 km, 10 corners, about 16 m of road (20 m in the square corners), concrete blocks 1.4 m off the edge, curbs on the corners.
+- Grid on Main Street, then four square corners through the downtown grid (right, left, right, left).
+- On-Ramp: a climbing 240 degree loop (R48, +8 m).
+- The river viaduct: 520 m straight with lamp standards on the parapets.
+- Embankment: fast left off the bridge, into the tunnel (280 m, curving right, orange lamps).
+- Portal: square left out of the tunnel onto Palm Boulevard (370 m with a kink), then right, left, finish.
+
+**Assets**
+- New props from the library: `tower_dark` (Building 14), `tower_ribbed` (22), `tower_slim` (10), `tower_glass` (24), `tower_blue` (25), `palm_coconut` (Palm Tree 2). Six towers stand 95 m+ behind the street; 110 palms are instanced.
+- Street walls are 124 instanced boxes with a lit-window texture (procedural), not library buildings.
+- 144 lamps feed the halo / wet-mirror system; six real lights fade from lamp to lamp. Rain is 1,600 instanced streaks that follow the camera.
+- New shared file `src/drift/dress_kit.js` (instancing, lamp pool, particles) used by this and the later maps.
+
+**Checked:** `trackcheck` passes (min leg separation 74 m); a braking centre-line drive finished the course in-game with 0 wall hits; no console errors, no bad shaders. Shots: `td_city_start.jpg`, `td_city_tunnel.jpg`, `td_city_palms.jpg`, `td_city_viaduct.jpg`, plan `td_plan_city.png`.
+
+**Not done**
+- No fan palms (the HD ones are 100+ textures each): the coconut palm stands in. No traffic lights, bus shelters, hydrants, storefront or parking-deck models, no manhole steam.
+- The "viaduct" is a straight on raised ground with parapet lamps and pier blocks; there are no real arches or river under it (the terrain cannot be cut away under the road).
+- The towers are unlit silhouettes; only the procedural street walls have lit windows.
+- Medal targets are red rock's scaled by length, not calibrated. Frame cost not measured.
+
+## Volcano Island (`island`, EXTREME) (track design)
+
+**Layout:** closed lap, clockwise, 3.90 km, 11 corners, 12.4 m of road between guardrails, flat at sea level.
+- Harbor straight, Windward (long R220 right), Lava Field (left, long right, left), Black Sand sweeper onto the beach straight.
+- Reef, then the Jungle Switchbacks: four R24 hairpins 90 m apart.
+- The lee shore straight with a flat-out wiggle, Leeward (R180), a 490 m straight, Home Bay (R150) back onto the harbor straight.
+
+**Assets:** new props `palm_green` (Palm Tree 9) and `banyan` (Banyan Tree 1), plus `palm_coconut`, `fern` and `boulder_a`: 876 palms, 14 banyans, 494 ferns, 63 dark boulders, instanced in distance-culled chunks. The volcano is a procedural cone (180 m high) with a steam plume of 14 sprites. The sea is the engine's water in a channel on the outside of the lap, turquoise, with the existing surf line.
+
+**Checked:** `trackcheck` passes (join error 1.0 m, min leg separation 55 m); a full lap in-game with 0 wall hits; no console errors, no bad shaders. Shots: `td_island_coast.jpg`, `td_island_switch.jpg`, `td_island_over.jpg`, `td_island_start.jpg`.
+
+**Not done**
+- The island is flat. The terrain cannot be lower on one side of the road than the other, so there are no sea cliffs and the switchbacks do not climb; the volcano is a separate mesh in the middle, smaller than the concept (it has to fit inside the switchbacks).
+- The sea channel is about 100 m wide with a sand bar beyond it, then the photo backdrop's ocean. From the car it reads as a lagoon.
+- The volcano is plain dark rock (the green lower slopes did not come through) and the interior ground is bare grass.
+- No Jungle Tree, Foliage Set, Hibiscus or Fan Palm props; no black-sand texture (the shoulder is the valley sand tinted dark).
+- The 490 m straight before Home Bay is longer than it should be: it is one of the two straights the engine sizes to close the lap.
+- Targets are the ring's, not calibrated. Frame cost not measured.
+
+## Coastal Cliffs (`coast`, MEDIUM) (track design)
+
+**Layout:** point-to-point, 2.27 km, 13 corners, 14 m of road, guardrails, flat. Medium-radius corners (R45 to R120) that link in pairs, no hairpins: Tide Line, Cypress Point, Sea Lion Cove, the bridge (160 m), Whale Rock, Golden Hour, Lighthouse Bend.
+
+**Assets:** no new models. 173 oaks (`oak_big`, which is the library's Oak Tree 3, tinted darker) all turned the same way, 629 dry tufts (`bush_dry`), 160 boulders, instanced. The bridge parapets and piers and the lighthouse (white tower, red band, lit lantern, keeper's house) are procedural boxes. Sea is the engine's water on the left.
+
+**Checked:** `trackcheck` passes (min leg separation 109 m); a full in-game run with 0 wall hits; no console errors, no bad shaders. Shots: `td_coast_start.jpg`, `td_coast_bridge.jpg`, `td_coast_light.jpg`, plan `td_plan_coast.png`.
+
+**Not done**
+- No cliffs and no height above the sea: the road runs along the shore at water level, for the same terrain reason as the island. The name fits the art better than the map.
+- The bridge is a straight with parapets and piers; there is no canyon or arch under it.
+- No Grass Clump model (dry bushes instead); the oaks are tinted, not re-shaped, so "wind-bent" is only their shared facing.
+- Shorter than planned (2.3 km). Targets are the heights' scaled by length, not calibrated. Frame cost not measured.
+
+## Sakura Pass (`sakura`, EXTREME) (track design)
+
+**Layout:** point-to-point, 4.29 km (the longest map), 25 corners, 10 of them hairpins, 261 m of descent at up to 10 %, 13.5 m of road, guardrails.
+- Summit Esses, the First Ladder (three hairpins) with the torii straight between the second and third.
+- Balcony (long cambered left), Cornice flick, the first gallery tunnel (110 m, steep), Halfway hairpin.
+- Petal Esses, the Twins (two hairpins), Lake Bend (150 degree cambered right).
+- The second tunnel (200 m, curving left), the Last Ladder (three hairpins), Valley Esses, the gorge bridge (140 m, vermilion rails), Riverside, finish.
+
+**Assets (the user's downloads, extracted to `source-models/`, zips moved there too)**
+- `sakura_tree` from `sakura-tree-01-low-poly-model.zip` (6,000 triangles): 383 instanced, in distance-culled chunks.
+- `torii` from `japanese-torii-gate.zip` (1,252 triangles), scaled to span the road; its posts are solid.
+- `stone_lantern` from `japanese-stone-lantern.zip` (1,500 triangles): ten along the torii straight, lit.
+- 842 pines (`pine_a`) up the slopes. Tunnels and bridge rails are procedural boxes. Petals are 900 drifting points that follow the camera.
+
+**Checked:** `trackcheck` passes (min leg separation 51 m); a full in-game run with 0 wall hits; no console errors, no bad shaders. Shots: `td_sakura_torii.jpg`, `td_sakura_start.jpg`, `td_sakura_tunnel.jpg`, `td_sakura_bridge.jpg`, plan `td_plan_sakura.png`.
+
+**Not done**
+- `cherry-blossom-trees.zip` was not usable: its blossom is not real mesh in the .blend, so the export is bare branches. Dropped.
+- `japanese-torii-gate-game-asset.zip` (77 MB) was extracted but not converted; the smaller torii is in use.
+- The two "tunnels" are open-air concrete galleries (roof and walls over the road), not bores through rock. The bridge has no gorge under it. No stone retaining walls.
+- The run with 0 hits was before the cherry trees were swapped in; they are not solid, so the result stands, but it was not re-run.
+- Tunnel and bridge frames were captured but not looked at. Targets are the heights' scaled by length, not calibrated. Frame cost not measured.
+
+## Lone Star oaks and Harbor Yard look (track design)
+
+- **Lone Star Circuit:** the valley's conifers and autumn trees are off (`NATURE.cota` forest set to zero). 88 live oaks stand outside the venue instead: `oak_big` (the library's Oak Tree 3) and `oak` (Oak Tree 4), tinted olive, 46 to 170 m from the road. Oak Tree 1 is not converted, so it is not used. One frame checked (`td_cota_oaks.jpg`): the oaks are sparse and far; the infield has none.
+- **Harbor Yard look** matched to `load_harbor.jpg`: the fog is now cool blue-grey instead of sepia, orange stays near the lamps, the centre line is yellow, the real lights are dimmer (2,200). Frame: `td_harbor3_quay.jpg`. `sky_harbor.jpg` and `backdrop_harbor.png` were still absent.
+- **All 13 maps** were loaded in one session at the end with no console errors and no unrunnable shaders (the seven older maps after the last change; city, island, coast, sakura, harbor and cota when each was finished).

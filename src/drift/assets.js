@@ -243,6 +243,18 @@ export const PROPS = [
   {"name": "fern_b", "size": [0.57, 0.21, 0.59], "tris": 816, "tags": ["valley", "plant"], "alpha": "test", "alphaTest": 0.4, "kb": 106, "credit": "fern_02 - Poly Haven (CC0)"},
   {"name": "hangar_barrel", "size": [19.22, 8.27, 27.44], "tris": 9648, "tags": ["airfield", "building"], "kb": 2286, "credit": "Hangar 2 - Southline Models library (user-verified free for any use, Sketchfab download)"},
   {"name": "hangar_arched", "size": [35.1, 10.06, 54.64], "tris": 5928, "tags": ["airfield", "building"], "kb": 2885, "credit": "Hangar 1 - Southline Models library (user-verified free for any use, Sketchfab download)"},
+  {"name": "tower_dark", "size": [68.35, 105.03, 59.04], "tris": 11276, "tags": ["city"], "kb": 1078, "credit": "Building 14 - Southline Models library (source/licence not recorded: check before shipping)", "alpha": "test"},
+  {"name": "tower_ribbed", "size": [69.56, 104.99, 42.81], "tris": 5999, "tags": ["city"], "kb": 293, "credit": "Building 22 - Southline Models library (source/licence not recorded: check before shipping)"},
+  {"name": "tower_slim", "size": [66.66, 162.49, 51.3], "tris": 5999, "tags": ["city"], "kb": 714, "credit": "Building 10 - Southline Models library (source/licence not recorded: check before shipping)"},
+  {"name": "tower_glass", "size": [60.99, 138.0, 44.28], "tris": 6000, "tags": ["city"], "kb": 399, "credit": "Building 24 - Southline Models library (source/licence not recorded: check before shipping)"},
+  {"name": "tower_blue", "size": [59.91, 54.57, 50.77], "tris": 6887, "tags": ["city"], "kb": 2530, "credit": "Building 25 - Southline Models library (source/licence not recorded: check before shipping)"},
+  {"name": "palm_coconut", "size": [4.68, 15.61, 4.88], "tris": 3444, "tags": ["island"], "kb": 424, "credit": "Palm Tree 2 - Southline Models library (source/licence not recorded: check before shipping)"},
+  {"name": "palm_green", "size": [11.89, 22.8, 11.63], "tris": 2499, "tags": ["island"], "kb": 306, "credit": "Palm Tree 9 - Southline Models library (source/licence not recorded: check before shipping)"},
+  {"name": "banyan", "size": [12.25, 14.0, 11.26], "tris": 21428, "tags": ["island"], "kb": 1582, "credit": "Banyan Tree 1 - Southline Models library (source/licence not recorded: check before shipping)", "alpha": "test"},
+  {"name": "tree_fluffy", "size": [26.83, 32.21, 30.7], "tris": 5000, "tags": ["sakura"], "kb": 1029, "credit": "Tree 1 - Southline Models library (source/licence not recorded: check before shipping)", "alpha": "test"},
+  {"name": "torii", "size": [0.88, 8.5, 11.71], "tris": 1252, "tags": ["sakura"], "kb": 314, "credit": "japanese-torii-gate.zip (user download, Sketchfab)"},
+  {"name": "stone_lantern", "size": [0.83, 1.9, 0.83], "tris": 1500, "tags": ["sakura"], "kb": 518, "credit": "japanese-stone-lantern.zip (user download, Sketchfab)"},
+  {"name": "sakura_tree", "size": [7.74, 8.0, 7.7], "tris": 6000, "tags": ["sakura", "tree"], "alpha": "test", "kb": 508, "credit": "sakura-tree-01-low-poly-model.zip (user download, Sketchfab)"},
   /*PROPS-END*/
 ];
 const propIndex = new Map(PROPS.map((p) => [p.name, p]));

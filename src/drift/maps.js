@@ -238,28 +238,136 @@ MAPS.cota = {
 const HARBOR_PRE = [S(50), A(150, 25), S(36)], HARBOR_POST = [S(130), A(140, -30), S(70)];
 MAPS.harbor = {
   id: 'harbor', name: 'HARBOR YARD', sub: 'Container port in the dawn sea fog', difficulty: 'EASY', song: 'quarter', like: 'lot', audioLike: 'lot', backdrop: 'harbor', night: 1,
-  env: { ...MAPS.lot.env }, biome: { ...MAPS.lot.biome },
-  terrain, shadowExtent: 80,
-  road: { barrier: 'circuit', railOffset: 6.5, shoulder: 'concrete', surface: 'road', wet: 0.6, centre: 'dash', kerbs: false, cornerMaxR: 90, ...ends(HARBOR_PRE, HARBOR_POST), tex: { asphalt: 'asphalt', concrete: 'concrete' } },
-  track: { stats: { km: 2.40, corners: 7 }, ds: 2, smooth: 14, lead: 40, tail: 60, start: { x: 0, z: 0, y: 6, heading: 0 }, defaults: { w: 70, rw: 9.5, rim: 1, run: 200, river: 0, mamp: 0, rough: 0, meander: 0, terrace: 0 },
-    // EASY, 2.5 km, flat, 26 m of road between the barriers and 6.5 m of concrete apron each side. Square corners at the ends
-    // of the stacks, the quay straight under the cranes, one long roundabout, an S through the reefer row.
+  env: { ...MAPS.lot.env }, biome: { ...MAPS.lot.biome, riverDepth: 7, water: { shallow: 0x16323a, deep: 0x040b10, foam: 0x8fa0a4, flow: 0.25, bed: 0x1a2226 } },   // dark harbor water below the quay
+  terrain, shadowExtent: 80, riverSide: -1,
+  road: { barrier: 'circuit', railOffset: 6.5, shoulder: 'concrete', surface: 'road', wet: 0.6, centre: 'dash', lineColor: 0xe0b420, kerbs: false, cornerMaxR: 90, ...ends(HARBOR_PRE, HARBOR_POST), tex: { asphalt: 'asphalt', concrete: 'concrete' } },
+  track: { stats: { km: 2.16, corners: 5 }, ds: 2, smooth: 14, lead: 40, tail: 60, start: { x: 0, z: 0, y: 6, heading: 0 }, riverSide: -1, defaults: { w: 70, rw: 9.5, rim: 1, run: 200, river: 0, mamp: 0, rough: 0, meander: 0, terrace: 0 },
+    // EASY, 2.5 km, flat, 26 m of road between the barriers and 6.5 m of concrete apron each side. Straight lanes between the
+    // stacks, square corners at their ends, the quay straight with open water beside it, one wide sweep round the crane.
     segs: course([...HARBOR_PRE,
       S(70, { rw: 11 }), S(150, { rw: 9.5 }),                                         // gate apron and grid
       A(50, 90),                                                                      // 1 Stack End: square right
       S(200),
       A(50, -90),                                                                     // 2 Quayside: square left onto the quay
-      S(480),                                                                         // the quay straight, under the cranes, ship alongside
-      A(55, -30), A(62, 240, { rw: 10.5 }), A(55, -30, { rw: 9.5 }),                  // 3-5 CRANE CIRCLE: 240 deg round the crane base
-      S(240),
-      A(75, -50), A(75, 50),                                                          // 6-7 Reefer Row: wide S between the refrigerated stacks
-      S(120),
-      A(50, -90),                                                                     // 8 Cold Store: square left
+      S(40), S(400, { w: 38, river: 170 }), S(40, { w: 70, river: 0 }),               // the quay straight: cranes, the ship, water below the edge
+      A(78, 180, { rw: 10.5 }),                                                       // 3 CRANE SWEEP: one wide half-circle round the pedestal crane
+      S(320, { rw: 9.5 }),                                                            // Reefer Row: the return lane between the refrigerated stacks
+      A(50, -90),                                                                     // 4 Cold Store: square left
       S(220),
-      A(50, 90),                                                                      // 9 Gatehouse: square right to the line
+      A(50, 90),                                                                      // 5 Gatehouse: square right to the line
       S(170),
       ...HARBOR_POST]) },
   targets: { bronze: 2500, silver: 6000, gold: 14500 },   // [td] the valley's targets scaled by length: not yet calibrated with dev/driftrig.mjs targets
+};
+// ---------------------------------------------------------------- [td] hard 2: downtown after midnight, in rain
+const CITY_PRE = [S(50), A(120, -30), S(36)], CITY_POST = [S(130), A(120, 30), S(70)];
+MAPS.city = {
+  id: 'city', name: 'NIGHT CITY', sub: 'Downtown after midnight: wet streets, an on-ramp loop, the viaduct and a tunnel', difficulty: 'HARD', song: 'quarter', like: 'lot', audioLike: 'lot', backdrop: 'city', night: 1,
+  env: { ...MAPS.lot.env }, biome: { ...MAPS.lot.biome },
+  terrain, shadowExtent: 70,
+  road: { barrier: 'circuit', railOffset: 1.4, shoulder: 'concrete', surface: 'road', wet: 0.7, centre: 'double', lineColor: 0xe8c860, kerbs: true, kerbColors: [0x8a2a22, 0x77756f], cornerMaxR: 90, ...ends(CITY_PRE, CITY_POST), tex: { asphalt: 'asphalt', concrete: 'concrete' } },
+  track: { stats: { km: 2.69, corners: 10 }, ds: 2, smooth: 10, lead: 40, tail: 60, start: { x: 0, z: 0, y: 12, heading: 90 }, defaults: { w: 60, rw: 6, rim: 1, run: 200, river: 0, mamp: 0, rough: 0, meander: 0, terrace: 0 },
+    // HARD, 2.7 km. Square downtown corners, an on-ramp loop that climbs 8 m to the viaduct, a curving tunnel, a palm boulevard.
+    segs: course([...CITY_PRE,
+      S(150, { rw: 7 }),                                                              // grid on Main Street
+      A(28, 90, { rw: 6 }), S(140), A(28, -90), S(120), A(28, 90), S(160), A(30, -90),   // 1-4 The Grid: right, left, right, left through four intersections
+      S(100),
+      A(40, -30, { g: 4 }), A(48, 240), A(40, -30),                                   // 5-7 On-Ramp: a climbing 240 deg loop
+      S(520, { g: 0, tag: 'viaduct' }),                                               // the river viaduct
+      A(60, -80, { g: -2 }),                                                          // 8 Embankment: fast left off the bridge
+      S(120, { tag: 'tunnel' }), A(90, 60, { tag: 'tunnel' }), S(80, { tag: 'tunnel', g: -1.5 }),   // 9 the tunnel, curving right under orange lamps
+      A(28, -90, { g: 0 }),                                                           // 10 Portal: square left out of the tunnel
+      S(130, { tag: 'palms' }), A(160, 20, { tag: 'palms' }), S(120, { tag: 'palms' }),   // Palm Boulevard, with a kink
+      A(35, 90), S(120), A(28, -90),                                                  // 11-12 right, left
+      S(150),
+      ...CITY_POST]) },
+  targets: { bronze: 4000, silver: 8500, gold: 17000 },   // [td] red rock's targets scaled by length: not calibrated
+};
+// ---------------------------------------------------------------- [td] extreme 2: a lap of a volcanic island
+// The sea is the terrain's water channel, 340 m wide, on the outside (left) of the clockwise lap. The ground is nearly flat
+// (a long run-out keeps the channel open); the volcano in the middle is a mesh built in dress_island.js.
+MAPS.island = {
+  id: 'island', name: 'VOLCANO ISLAND', sub: 'One lap of the island: coast road, lava fields, black sand and jungle switchbacks', difficulty: 'EXTREME', song: 'hub', loop: true, like: 'valley', audioLike: 'valley', backdrop: 'island',
+  env: { ...MAPS.valley.env }, biome: { ...MAPS.valley.biome, warp: 0.03, wallRough: 2, terraceH: 0, mtnAmp: 80, rimFar: 20, riverDepth: 5, water: { shallow: 0x38c8c0, deep: 0x0c5f8c, foam: 0xffffff, flow: 0.4, bed: 0x2a2826 } },
+  terrain, shadowExtent: 75, riverSide: -1,
+  road: { barrier: 'guardrail', railOffset: 1.0, shoulder: 'sand', centre: 'double', lineColor: 0xe8c860, kerbs: true, startOffset: 60, cornerMaxR: 230, tex: { asphalt: 'asphalt_worn', rail: 'metal_rail', concrete: 'concrete' } },
+  track: { stats: { km: 3.9, corners: 11 }, loop: true, ds: 2, smooth: 11, overlap: 160, start: { x: 0, z: 0, y: 9, heading: 90 }, riverSide: -1, defaults: { w: 16, rw: 4.6, rim: 22, run: 1500, river: 170, mamp: 0.15, rough: 0.2, meander: 0, terrace: 0 },
+    // EXTREME: a closed lap at sea level, clockwise, 12.4 m of road between guardrails. Long coast sweepers, lava-field esses,
+    // the beach straight, then four hairpins cut into the volcano's flank. The two straights marked fit are sized by the engine.
+    segs: course([
+      S(200),                                                                         // harbor straight (start/finish line 63 m in)
+      A(220, 60), S(120),                                                             // 1 Windward: long right along the cliffs
+      A(70, -40), A(60, 80), A(70, -40),                                              // 2-4 Lava Field: left, long right, left between the flows
+      S(150), A(200, 70),                                                             // 5 Black Sand: sweeper onto the beach
+      S(130), A(300, -15), A(300, 15), S(130),                                        // the beach straight, with a flat-out wiggle
+      A(120, 50),                                                                     // 6 Reef: right, braking for the climb
+      A(24, 150), S(90), A(24, -150), S(90), A(24, 150), S(90), A(24, -150),          // 7-10 JUNGLE SWITCHBACKS: four hairpins into the flank and back
+      S(180), A(260, -12), A(260, 12), S(180), A(180, 90),                            // the lee shore straight, then 11 Leeward: long right
+      S(200, { fit: true }),
+      A(150, 90),                                                                     // 12 Home Bay: right onto the harbor straight
+      S(200, { fit: true }),
+    ]) },
+  targets: { bronze: 4000, silver: 8000, gold: 17000 },   // [td] the ring's per-lap targets: not calibrated
+};
+// ---------------------------------------------------------------- [td] medium 2: a shore road at sunset
+const COAST_PRE = [S(50), A(140, 28), S(36)], COAST_POST = [S(130), A(140, -30), S(70)];
+MAPS.coast = {
+  id: 'coast', name: 'COASTAL CLIFFS', sub: 'A shore road at sunset: sweeping corners with the sea beside you', difficulty: 'MEDIUM', song: 'hub', like: 'cota', audioLike: 'valley', backdrop: 'coast',
+  env: { ...MAPS.valley.env }, biome: { ...MAPS.valley.biome, warp: 0.03, wallRough: 2, terraceH: 0, mtnAmp: 80, rimFar: 20, riverDepth: 5, water: { shallow: 0x4a8fa0, deep: 0x123a58, foam: 0xfff0dc, flow: 0.4, bed: 0x3a3630 } },
+  terrain, shadowExtent: 75, riverSide: -1,
+  road: { barrier: 'guardrail', railOffset: 1.1, shoulder: 'grass', centre: 'double', lineColor: 0xe8c860, kerbs: true, cornerMaxR: 130, ...ends(COAST_PRE, COAST_POST), tex: { asphalt: 'asphalt_worn', rail: 'metal_rail', concrete: 'concrete' } },
+  track: { stats: { km: 2.27, corners: 13 }, ds: 2, smooth: 13, lead: 40, tail: 60, start: { x: 0, z: 0, y: 9, heading: 0 }, riverSide: -1, defaults: { w: 16, rw: 5.2, rim: 40, run: 1500, river: 170, mamp: 0.15, rough: 0.2, meander: 0, terrace: 0 },
+    // MEDIUM, 2.3 km, flat (the sea is level with the road's shoulder), 14 m of road. Medium-radius corners that link in pairs, no hairpins.
+    segs: course([...COAST_PRE,
+      S(60, { rw: 6.5 }), S(120, { rw: 5.2 }),                                        // lay-by and grid
+      A(110, 45), A(90, -60),                                                         // 1-2 Tide Line: easy right into left
+      S(120), A(70, 80),                                                              // 3 Cypress Point: long right round the headland
+      S(100), A(60, -95), A(80, 50),                                                  // 4-5 Sea Lion Cove: tight left that opens right
+      S(160, { tag: 'bridge' }),                                                      // the bridge
+      A(55, -70), S(90), A(45, 100), A(60, -60),                                      // 6-8 Whale Rock: left, tight right, left
+      S(140), A(95, 70), A(75, -85),                                                  // 9-10 Golden Hour: fast right, long left
+      S(110), A(50, 90), S(80), A(65, -75), A(120, 40),                               // 11-13 Lighthouse Bend: right, left, and out
+      S(170),
+      ...COAST_POST]) },
+  targets: { bronze: 4000, silver: 9000, gold: 21000 },   // [td] the heights' targets scaled by length: not calibrated
+};
+// ---------------------------------------------------------------- [td] extreme 3: the long Japanese mountain descent
+const SAKURA_PRE = [S(50, { g: -3 }), A(120, 30), S(36)], SAKURA_POST = [S(130, { g: -2 }), A(120, -35), S(70)];
+MAPS.sakura = {
+  id: 'sakura', name: 'SAKURA PASS', sub: 'The long way down: hairpins, two tunnels and a torii in the cherry blossom', difficulty: 'EXTREME', song: 'heights', like: 'valley', audioLike: 'heights', backdrop: 'sakura',
+  env: { ...MAPS.valley.env }, biome: { ...MAPS.valley.biome, warp: 0.1, wallRough: 8, terraceH: 14, mtnAmp: 560, rimFar: 150 },
+  terrain, shadowExtent: 70,
+  road: { barrier: 'guardrail', railOffset: 1.1, shoulder: 'grass', centre: 'double', lineColor: 0xe8e8e2, kerbs: true, ...ends(SAKURA_PRE, SAKURA_POST), tex: { asphalt: 'asphalt_worn', rail: 'metal_rail', concrete: 'concrete' } },
+  track: { stats: { km: 4.29, corners: 25 }, ds: 2, smooth: 12, lead: 40, tail: 60, start: { x: 0, z: 0, y: 560, heading: 20 }, defaults: { w: 11, rw: 5.0, rim: 64, run: 140, river: 0, mamp: 0.7, rough: 0.6, terrace: 0 },
+    // EXTREME: the longest map. A descent at up to 10 %: summit esses, a ladder of three hairpins, the balcony, a gallery
+    // tunnel, more hairpins, the torii straight, a second curving tunnel that opens toward the sun, a last ladder, the bridge.
+    segs: course([...SAKURA_PRE,
+      S(60, { g: -6, rw: 6.5 }), S(90, { rw: 5.0 }),                                  // summit lay-by and grid
+      A(65, 60, { g: -8 }), A(58, -82), A(70, 56, { g: -3 }),                         // 1-3 Summit Esses
+      S(100, { g: -10 }),
+      A(27, 174, { g: -6 }), S(45, { g: -10 }), A(220, -10), S(32),                   // 4 First Ladder I
+      A(24, -176, { g: -6 }), S(112, { g: -10, tag: 'torii' }),                       // 5 First Ladder II, then the torii straight
+      A(26, 172, { g: -6 }), S(100, { g: -8 }),                                       // 6 First Ladder III
+      A(85, -100, { g: -6, bank: -0.035 }), S(40, { bank: 0 }),                       // 7 Balcony: long cambered left
+      A(50, 80), A(38, -80),                                                          // 8-9 Cornice flick
+      S(110, { g: -10, tag: 'tunnel' }),                                              // the first gallery tunnel, steep
+      A(28, -160, { g: -6 }), A(90, 40),                                              // 10-11 Halfway hairpin, then right
+      S(120, { g: -7 }),
+      A(80, 50), A(60, -78), A(72, 68),                                               // 12-14 Petal Esses
+      S(90, { g: -9 }),
+      A(24, 168, { g: -5 }), S(80, { g: -9 }), A(27, -168, { g: -5 }),                // 15-16 The Twins
+      S(100, { g: -8 }),
+      A(110, 150, { bank: 0.03, g: -3 }),                                             // 17 Lake Bend: 150 deg cambered right
+      S(60, { bank: 0 }), A(60, -70, { g: -4 }),                                      // 18 left
+      S(140, { tag: 'tunnel', g: -5 }), A(120, -60, { tag: 'tunnel' }), S(60, { g: -6 }),   // 19 the second tunnel, curving left and out into the sunset
+      A(26, 170, { g: -5 }), S(95, { g: -9 }), A(26, -172, { g: -5 }), S(95, { g: -9 }), A(26, 170, { g: -5 }),   // 20-22 Last Ladder
+      S(110, { g: -7 }),
+      A(90, -60), A(80, 60),                                                          // 23-24 Valley Esses
+      S(140, { g: -2, tag: 'bridge' }),                                               // the gorge bridge
+      A(100, -90, { g: -3 }),                                                         // 25 Riverside: long left to the line
+      S(180, { g: -1.5 }),
+      ...SAKURA_POST]) },
+  targets: { bronze: 5500, silver: 12000, gold: 28000 },   // [td] the heights' targets scaled by length: not calibrated
 };
 // ---------------------------------------------------------------- [td] practice 2: abandoned airfield at golden hour
 // One straight 'track' whose paved half-width is the whole pad (see dress_airfield.js for what is painted and parked on it).
@@ -271,7 +379,7 @@ MAPS.airfield = {
   track: { stats: { km: 1.7, corners: 0 }, ds: 2, smooth: 10, lead: 30, tail: 30, start: { x: 0, z: 0, y: 40, heading: 0 }, defaults: { w: 150, rw: 80, rim: 5, run: 260, river: 0, mamp: 0, rough: 0, meander: 0, terrace: 0 }, segs: segs([[1700, 0]]) },
   targets: { bronze: 5000, silver: 11000, gold: 25000 }, timeLimit: 0,
 };
-export const MAP_ORDER = ['lot', 'airfield', 'valley', 'heights', 'redrock', 'ring', 'circuit', 'cota', 'harbor'];
+export const MAP_ORDER = ['lot', 'airfield', 'valley', 'heights', 'redrock', 'ring', 'circuit', 'cota', 'harbor', 'city', 'island', 'coast', 'sakura'];
 
 // [lead] wider roads everywhere but the open lot: every paved half-width (rw) and the shelf cut for it (w) × ROAD_WIDEN.
 // Done once here so per-corner widening keeps its proportions; shared option objects are scaled only once.

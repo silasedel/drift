@@ -10,6 +10,11 @@ import { dressRing } from './dress_ring.js';
 import { dressCircuit } from './dress_circuit.js';
 import { dressHarbor } from './dress_harbor.js';
 import { dressAirfield } from './dress_airfield.js';
+import { dressCity } from './dress_city.js';
+import { dressIsland } from './dress_island.js';
+import { dressCoast } from './dress_coast.js';
+import { dressSakura } from './dress_sakura.js';
+import { scatterTrees } from './dress_kit.js';
 
 const _c = new THREE.Color();
 const BLED = new Map();
@@ -53,7 +58,7 @@ const NATURE = {
 NATURE.circuit = { ...NATURE.valley, forest: { base: 0.45, mask: 0.4, near: 0, farT: 420, minNy: 0.6, steepNy: 0.5 }, keepOut: 46, bushClear: 42, saplings: null, noInfield: true, lodK: 0.6,   // clear of the grandstands, boards and camera towers behind the fence
   bush: { ...NATURE.valley.bush, rate: 0.6, fern: 0 }, grass: { ...NATURE.valley.grass, verge: 0, field: 0.45, band: 30, minClear: 8.4 }, rocks: 0, logs: 0 };
 // [td] Lone Star: dry grassland with scattered trees (sparse forest mask, no undergrowth), straw-coloured long grass
-NATURE.cota = { ...NATURE.circuit, forest: { ...NATURE.circuit.forest, base: 0.12, mask: 0.75 }, bush: { ...NATURE.circuit.bush, rate: 0.25 }, grass: { ...NATURE.circuit.grass, tint: [1.3, 1.08, 0.55], dry: [1.35, 1.12, 0.6] } };
+NATURE.cota = { ...NATURE.circuit, forest: { ...NATURE.circuit.forest, base: 0, mask: 0 }, bush: { ...NATURE.circuit.bush, rate: 0.25 }, grass: { ...NATURE.circuit.grass, tint: [1.3, 1.08, 0.55], dry: [1.35, 1.12, 0.6] } };
 // [td] Airfield: dry grass all round the pad, nothing on it (the pad is 108 m either side of the centre line), almost no trees
 NATURE.airfield = { ...NATURE.cota, forest: { ...NATURE.circuit.forest, base: 0.04, mask: 0.85 }, keepOut: 178, bushClear: 172, noInfield: false, bush: { ...NATURE.circuit.bush, rate: 0.2 }, grass: { ...NATURE.circuit.grass, tint: [1.3, 1.08, 0.55], dry: [1.35, 1.12, 0.6], field: 0.6, band: 60, minClear: 112 } };
 const xBand = (L) => Math.max(10, Math.min(36, L * 0.3));   // [fx] metres over which a tree mesh dissolves into its impostor (was 6: a visible pop at speed)
@@ -463,8 +468,13 @@ export async function dressRoadside(level, A, progress) {
   // ---------------------------------------------------------------- the practice lot: a yard to slide around
   if (id === 'lot') await dressLot(level, A, put, at, rng);
   if (id === 'ring') await dressRing(level, A, put, at, rng);
-  if (id === 'harbor') await dressHarbor(level);   // [td]
+  if (id === 'harbor') await dressHarbor(level, A);   // [td]
   if (id === 'airfield') await dressAirfield(level, A);   // [td]
+  if (id === 'city') await dressCity(level, A);   // [td]
+  if (id === 'island') await dressIsland(level, A);   // [td]
+  if (id === 'coast') await dressCoast(level, A);   // [td]
+  if (id === 'sakura') await dressSakura(level, A);   // [td]
+  if (id === 'cota') await scatterTrees(level, A, [['oak_big', 0.8, 1.3, 0x8fa07a], ['oak', 0.9, 1.5, 0x9aa878], ['oak_big', 0.5, 0.8, 0x7f9068]], { step: 26, chance: 0.5, tMin: 46, tMax: 170 });   // [td] live oaks (Oak Tree 3 and 4) in place of the valley's trees
   if (id === 'circuit' || id === 'cota') await dressCircuit(level, A, put, at, rng, { clearance, railOff });   // [nat]
 }
 const _n = new THREE.Vector3();

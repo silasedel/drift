@@ -1,0 +1,97 @@
+// Shared building blocks for the procedural map sets (city, island, coast, sakura). [td]
+// Everything goes into instanced meshes; lights are a small pool that fades from lamp to lamp with the camera.
+import * as THREE from 'three';
+
+export const hash = (k) => { const x = Math.sin(k * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), SC = new THREE.Vector3(), COL = new THREE.Color(), UP = new THREE.Vector3(0, 1, 0);
+
+/** Road frame helpers: P(s, t) world point (t = metres right of the centre line), E(s) centre line to barrier, other() = nearer to another leg. */
+export function frame(level) {
+  const tr = level.track, def = level.def, pr = {};
+  const P = (s, t) => { const h = tr.heading(s); return { x: tr.x(s) - Math.cos(h) * t, z: tr.z(s) + Math.sin(h) * t, h, y: tr.y(s) }; };
+  const E = (s) => tr.val('rw', s) + (def.road.railOffset ?? 1);
+  const other = (x, z, t, slack = 2.5) => tr.project(x, z, -1, pr).d < Math.abs(t) - slack;
+  const ground = (x, z, y) => (level.terrain ? level.terrain.height(x, z) : y);
+  const tag = (name) => (tr.tags || []).filter((g) => g.tag === name);
+  return { tr, P, E, other, ground, tag };
+}
+/** boxes: [x, y, z, sx, sy, sz, yaw, hex, k?] with (x, y, z) the centre. One instanced mesh. */
+export function boxesMesh(level, boxes, opts = {}) {
+  if (!boxes.length) return null;
+  const im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), opts.material || new THREE.MeshStandardMaterial({ roughness: opts.roughness ?? 0.8, metalness: opts.metalness ?? 0.1 }), boxes.length);
+  boxes.forEach((b, i) => { M.compose(V.set(b[0], b[1], b[2]), Q.setFromAxisAngle(UP, b[6] || 0), SC.set(b[3], b[4], b[5])); im.setMatrixAt(i, M); im.setColorAt(i, COL.set(b[7] ?? 0xffffff).multiplyScalar(b[8] ?? 1)); });
+  im.castShadow = opts.cast !== false; im.receiveShadow = true; im.frustumCulled = false; im.name = opts.name || 'kit:boxes'; level.root.add(im); return im;
+}
+/** A library prop instanced many times. list: [x, y, z, yaw, scale, hex?, s?]. With opts.chunk (metres along s) the instances are split
+ *  into groups that hide beyond opts.far metres from the camera. Returns the number placed. */
+export async function instProp(level, A, name, list, opts = {}) {
+  if (!A || !list.length) return 0;
+  const parts = await A.loadPropMeshes(name).catch(() => []); if (!parts.length) return 0;
+  const groups = new Map();
+  for (const c of list) { const key = opts.chunk ? Math.floor((c[6] || 0) / opts.chunk) : 0; if (!groups.has(key)) groups.set(key, []); groups.get(key).push(c); }
+  const chunks = [];
+  for (const [, L] of groups) {
+    const grp = new THREE.Group(); let cx = 0, cz = 0; for (const c of L) { cx += c[0]; cz += c[2]; }
+    for (const part of parts) {
+      let mat = opts.tintAll ? Object.assign(part.material.clone(), { color: new THREE.Color(opts.tintAll) }) : part.material;
+      if (opts.matte) mat = Object.assign(mat.clone(), { metalness: 0, roughness: 0.8 });
+      if (opts.solid) mat = Object.assign(mat.clone(), { alphaTest: 0, opacity: 1, transparent: false });   // some FBX exports carry a junk alpha that would cut the whole mesh away
+      const im = new THREE.InstancedMesh(part.geometry, mat, L.length);
+      L.forEach((c, i) => { M.compose(V.set(c[0], c[1], c[2]), Q.setFromAxisAngle(UP, c[3] || 0), SC.setScalar(c[4] || 1)); im.setMatrixAt(i, M); if (c[5] != null) im.setColorAt(i, COL.set(c[5])); });
+      im.castShadow = opts.cast !== false; im.receiveShadow = true; im.frustumCulled = false; grp.add(im);
+    }
+    grp.name = 'kit:' + name; level.root.add(grp); chunks.push({ grp, x: cx / L.length, z: cz / L.length });
+  }
+  if (opts.chunk) { const far2 = (opts.far || 400) ** 2; let acc = 1; level.updaters.push((dt, t, cam) => { if (!cam || (acc += dt || 0.016) < 0.3) return; acc = 0; for (const c of chunks) c.grp.visible = (c.x - cam.position.x) ** 2 + (c.z - cam.position.z) ** 2 < far2; }); }
+  return list.length;
+}
+/** Scattered trees beyond the venue: every `step` metres, either side, between tMin and tMax past the barrier. kinds: [[prop, scale lo, scale hi, tint?]]. */
+export async function scatterTrees(level, A, kinds, o = {}) {
+  const { tr, P, E, other, ground } = frame(level), a = tr.loop ? tr.s0 : 4, b = tr.loop ? tr.s1 : tr.length - 4, lists = kinds.map(() => []);
+  for (let s = a, n = 0; s < b; s += o.step || 30, n++) for (const side of [-1, 1]) {
+    if (hash(n * 3.3 + side) > (o.chance ?? 0.4)) continue;
+    const t = side * (E(s) + (o.tMin ?? 40) + hash(n * 7.1 + side) * ((o.tMax ?? 150) - (o.tMin ?? 40))), p = P(s, t); if (other(p.x, p.z, t, (o.tMin ?? 40) - 4)) continue;
+    const k = Math.floor(hash(n * 1.9 + side) * kinds.length); lists[k].push([p.x, ground(p.x, p.z, p.y) - 0.3, p.z, hash(n + side) * 6.28, kinds[k][1] + hash(n * 5 + side) * (kinds[k][2] - kinds[k][1]), null, s]);
+  }
+  let n = 0; for (let k = 0; k < kinds.length; k++) n += await instProp(level, A, kinds[k][0], lists[k], { chunk: 300, far: o.far || 700, tintAll: kinds[k][3] });
+  return n;
+}
+/** Unlit lamp faces. glows: [x, y, z, radius, hex, gain?] */
+export function glowMesh(level, glows) {
+  if (!glows.length) return null;
+  const im = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 5), new THREE.MeshBasicMaterial({ toneMapped: false, fog: false }), glows.length);
+  glows.forEach((g, i) => { M.compose(V.set(g[0], g[1], g[2]), Q.identity(), SC.set(g[3], g[3] * 0.5, g[3])); im.setMatrixAt(i, M); im.setColorAt(i, COL.set(g[4]).multiplyScalar(g[5] ?? 6)); });
+  im.frustumCulled = false; im.name = 'kit:lamps'; level.root.add(im); return im;
+}
+/** Registers a lamp with the halo / wet-mirror system. */
+export function lampHead(level, x, y, z, hex, k, radius = 0.5, kind = 'flood') { level.lampHeads.push({ position: new THREE.Vector3(x, y, z), color: new THREE.Color(hex).multiplyScalar(k), radius, kind, dir: new THREE.Vector3(0, -1, 0) }); }
+/** n real point lights that follow the camera from lamp to lamp. A light fades out, moves, fades in (never jumps while lit);
+ *  every registered lamp's halo strength follows its distance so lamps join and leave the halo pass at zero. */
+export function lampPool(level, spots, hex, full, n = 6, reach = 120, near = 110, far = 180) {
+  if (!spots.length) return;
+  const pool = []; for (let k = 0; k < Math.min(n, spots.length); k++) { const L = new THREE.PointLight(hex, 0, reach, 1.8); L.position.copy(spots[k]); L.userData = { at: spots[k], to: null, k: 0 }; level.root.add(L); level.lamps.push(L); pool.push(L); }
+  const heads = level.lampHeads.map((h) => ({ h, base: h.color.clone() })); let acc = 1;
+  level.updaters.push((dt, t, cam) => {
+    if (!cam) return; const cp = cam.position; dt = Math.min(dt || 0.016, 0.1);
+    if ((acc += dt) > 0.3) {
+      acc = 0; for (const m of spots) m._d = m.distanceToSquared(cp);
+      const nearest = spots.slice().sort((a, b) => a._d - b._d).slice(0, pool.length), used = new Set(pool.map((L) => L.userData.to || L.userData.at));
+      for (const L of pool) { const u = L.userData; if (u.to || nearest.includes(u.at)) continue; const want = nearest.find((m) => !used.has(m)); if (want) { u.to = want; used.add(want); } }
+    }
+    for (const L of pool) { const u = L.userData; if (u.to) { u.k -= dt / 0.7; if (u.k <= 0) { u.k = 0; u.at = u.to; u.to = null; L.position.copy(u.at); } } else if (u.k < 1) u.k = Math.min(1, u.k + dt / 0.7); L.intensity = full * u.k * u.k * (3 - 2 * u.k); }
+    for (const e of heads) { const d = e.h.position.distanceTo(cp), f = 1 - Math.min(1, Math.max(0, (d - near) / (far - near))); e.h.color.copy(e.base).multiplyScalar(f * f * (3 - 2 * f)); }
+  });
+}
+/** Falling streaks or drifting flecks in a box that follows the camera: rain (fall 22 m/s, long streaks) or petals (slow, short). */
+export function particles(level, o = {}) {
+  const n = o.count || 1400, box = o.box || [44, 22, 44], pos = new Float32Array(n * 6), seed = new Float32Array(n * 2);
+  for (let i = 0; i < n; i++) { const x = hash(i * 1.3) * box[0], y = hash(i * 2.7 + 5) * box[1], z = hash(i * 3.9 + 9) * box[2]; pos.set([x, y, z, x, y, z], i * 6); seed[i * 2] = 0; seed[i * 2 + 1] = 1; }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aEnd', new THREE.BufferAttribute(seed, 1));
+  const U = { uT: { value: 0 }, uCam: { value: new THREE.Vector3() }, uBox: { value: new THREE.Vector3(...box) }, uVel: { value: new THREE.Vector3(...(o.vel || [1.5, -22, 0.5])) }, uLen: { value: o.len ?? 0.03 }, uCol: { value: new THREE.Color(o.color ?? 0xaab4c8) }, uA: { value: o.alpha ?? 0.35 } };
+  const m = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, fog: false,
+    vertexShader: 'attribute float aEnd; uniform float uT, uLen; uniform vec3 uCam, uBox, uVel; void main(){ vec3 p = position + uVel * (uT + aEnd * uLen) + vec3(sin(uT * 0.7 + position.y) * 0.4, 0.0, cos(uT * 0.5 + position.x) * 0.4) * step(uLen, 0.011); p = mod(p - uCam, uBox) - uBox * 0.5 + uCam; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); gl_PointSize = 3.0; }',
+    fragmentShader: 'uniform vec3 uCol; uniform float uA; void main(){ gl_FragColor = vec4(uCol, uA); }' });
+  const mesh = o.points ? new THREE.Points(g, m) : new THREE.LineSegments(g, m); mesh.frustumCulled = false; mesh.renderOrder = 5; mesh.name = 'kit:particles'; level.root.add(mesh);
+  level.updaters.push((dt, t, cam) => { U.uT.value = t || 0; if (cam) U.uCam.value.copy(cam.position); });
+  return mesh;
+}

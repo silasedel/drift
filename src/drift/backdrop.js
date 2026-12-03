@@ -11,6 +11,10 @@ const SETUP = {
   redrock: { repeats: 5, base: 0.85, gain: 1.0, haze: 0.2, lift: 0.3 },
   // [ring] no photo strip on the station: the horizon there is 3D megastructure and the ring band from dress_ring.js, lit by
   // the map's own sun. To bring the strip back: ring: { repeats: 6, crop: [0.145, 0.855], base: 0.9, gain: 1.5, haze: 0.0, lift: 0.0 },
+  sakura: { repeats: 4, base: 0.88, gain: 1.0, haze: 0.3, lift: 0.5 },   // [td] backdrop_sakura.png: forested ridges, blossom, mist, a bay
+  coast: { repeats: 4, base: 0.9, gain: 1.0, haze: 0.25, lift: 0.0 },   // [td] backdrop_coast.png: headlands and sea at sunset
+  island: { repeats: 4, base: 0.9, gain: 1.0, haze: 0.2, lift: 0.0 },   // [td] backdrop_island.png: open ocean and far islands
+  city: { repeats: 4, base: 0.9, gain: 1.1, haze: 0.15, lift: 0.4 },   // [td] backdrop_city.png: the skyline
   harbor: { repeats: 4, base: 0.88, gain: 0.9, haze: 0.55, lift: 0.5 },   // [td] public/drift/art/backdrop_harbor.png when it exists; no strip (just fog) until then
   // [td] circuits have no photo strip: `hills` draws one, as soft ridge lines one behind another, each paler than the one in front.
   // Each entry: [height of the ridge as a fraction of the strip, colour, how far it has faded into the haze 0..1]

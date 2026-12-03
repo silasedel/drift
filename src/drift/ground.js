@@ -93,6 +93,11 @@ LAYERS.cota = LAYERS.valley; REAL_PAL.cota = REAL_PAL.valley;
 // separate layer textures, and with the headlight cookies of a night map that is more than 16 samplers in one shader.
 // [td] Airfield: the Lone Star's dried turf, a shade paler. Needs its own entry (see the harbor note about the sampler limit).
 GROUND.airfield = { ...GROUND.cota, tint: [[1.06, 1.0, 0.9], [1.04, 0.98, 0.84], [1.2, 1.04, 0.56], [1.04, 0.96, 0.74], [1.0, 0.94, 0.84], [1.38, 1.24, 0.9]] }; LAYERS.airfield = LAYERS.valley; REAL_PAL.airfield = REAL_PAL.valley;
+// [td] island: dark volcanic rock and scree, black-brown sand, deep green cover
+GROUND.island = { ...GROUND.valley, tint: [[0.42, 0.4, 0.4], [0.4, 0.38, 0.37], [0.62, 1.05, 0.5], [0.5, 0.46, 0.4], [0.45, 0.43, 0.42], [0.7, 0.95, 0.5]] }; LAYERS.island = LAYERS.valley; REAL_PAL.island = REAL_PAL.valley;
+GROUND.coast = { ...GROUND.cota }; LAYERS.coast = LAYERS.valley; REAL_PAL.coast = REAL_PAL.valley;   // [td] coast: golden dry grass
+GROUND.sakura = { ...GROUND.valley }; LAYERS.sakura = LAYERS.valley; REAL_PAL.sakura = REAL_PAL.valley;   // [td] sakura pass: the valley's green slopes
+GROUND.city = GROUND.lot; LAYERS.city = LAYERS.lot; REAL_PAL.city = REAL_PAL.lot;   // [td] night city: wet concrete
 GROUND.harbor = GROUND.lot; LAYERS.harbor = LAYERS.lot; REAL_PAL.harbor = REAL_PAL.lot;
 
 const loadImg = (src) => new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
