@@ -55,7 +55,8 @@ export async function buildDriftContent(level, progress) {
   // water (river beside the road)
   const water = createWater(track, terrain, env, def.biome);
   if (water) { level.root.add(water); level.updaters.push((dt, t) => water.userData.update(t)); }
-  level.waterY = (x, z, s) => (track.val('river', s) > 0.5 ? track.y(s) - WATER_DROP : -1e9);
+  const seaY = def.biome && def.biome.sea ? def.biome.sea.level : -1e9;      // [td] maps with a flat sea sheet (biome.sea)
+  level.waterY = (x, z, s) => Math.max(track.val('river', s) > 0.5 ? track.y(s) - WATER_DROP : -1e9, seaY);
   // plants
   progress(0.7, 'Dressing the roadside'); await tick();
   const scatter = level.scatter = new Scatter(level, level.q);

@@ -133,3 +133,43 @@ Frame cost is one physics step plus one render, averaged over 120 frames in a hi
 - Not done: the terrain is flat and symmetric about the road, so there is no drop to the sea: the water is still 1.3 m below the road, and the bridge piers and arches are buried in flat ground with nothing to span. The lighthouse and dry-grass colors are unchanged.
 
 **Checked:** `node --check` on every file touched; `trackcheck` passes on all 11 non-free maps; each of the four maps loaded with no console errors after its last change; city, island (esses) and coast driven with 0 hits. Nothing measured was heavy. Shots: `td_coast2_road.jpg`, `td_coast2_bridge.jpg`, `td_island2_over.jpg` and the `td_city2_*` / `td_sakura2_*` frames in `dev/shots/`.
+
+## One-sided terrain: cliffs, canyons and an open sea (track design)
+
+**Engine (opt-in per segment, default off)**
+- `src/run/track.js`: four new channels, smoothed along the track like the others. `dropL` / `dropR` (m the ground falls beyond the left / right shoulder), `cliffW` (width of the face, default 24 m), `gap` (0..1: the ground under the road drops too, for a bridge).
+- `src/run/terrain.js`: the channels ride in a fourth row of the parameter texture. In `heightOf`, when the drop on a texel's side is above 0.01 m, the ground stays flat to 4.5 m past the road edge, then falls by the drop over `cliffW` with a wandering edge and crags, and the sea bed shelves a further 6 m. The existing slope-based cliff mask puts rock on the face with no shader change.
+- `src/run/water.js`: `biome.sea = { level }` swaps the river ribbon for one flat sheet over the whole map and 6 km beyond. `biome.water.surf` adds wide rolling foam where the water is shallow. The sea sheet skips the valley-wall reflection march.
+- `src/drift/world.js`: `level.waterY` knows the sea level, so ground scatter stays out of the water.
+- `src/drift/dress_kit.js`: `mist(level, opts)` lays soft sheets part-way down every drop.
+
+**Other maps are bit-identical.** A hash of the full terrain height grid was taken before the change and compared after it on valley, heights, redrock, circuit, cota, lot, airfield, ring, harbor and city: all ten match. Valley's river shader still compiles (234 programs, none unrunnable).
+
+**Coastal Cliffs**
+- The whole sea side drops 31 m to the water (`dropL: 31`, `cliffW: 24`): a rock face with surf at its foot and sea stacks standing off it.
+- The bridge now spans a flooded canyon 120 m wide (`gap: 1`, both sides dropped), with a deck slab, cross beams and piers down to the canyon floor. 20 m abutments at each end stay on solid ground.
+- The lighthouse stands on a rock islet. The path field is widened (`fieldR: 800`) so the sea runs to the map edge.
+
+**Sakura Pass**
+- The outside of five corners now falls away 30 to 45 m with mist below: First Ladder I and III, the end of the Balcony through the Cornice flick, the Halfway hairpin, Lake Bend, and Last Ladder II. Sides were chosen from the track data: only where no other leg lies within about 100 m.
+- The bridge crosses a real gorge 36 m deep with piers to the floor and mist in it.
+- Cherry trees and pines are kept off the faces.
+
+**Volcano Island**
+- The seaward side drops 9.5 m to sea level round the whole lap except the jungle switchbacks and the straight after them, where other legs lie to the left. The beach section uses a 42 m slope instead of a bank.
+- The sea is one open sheet to the horizon. The channel and sand bar are gone.
+
+**Checked**
+- `node --check` on all nine files; `trackcheck` passes on all 11 non-free maps; all 13 maps load with no console errors.
+- Centre-line bot, 0 hits, no stalls: coast start to results, sakura start to results, island a full lap plus 490 m.
+- Frame cost (step plus render, best of three, 1920x1080, car parked 300 m in, same session): coast 7.5 ms, island 7.7, sakura 9.8, against valley 9.0 and city 11.3 unchanged. These are not comparable with the earlier numbers in this log (different canvas size). Hiding the sea sheet on island changed nothing measurable.
+- Shots in `dev/shots/`: `td_cliff_coast_a/b/c.jpg`, `td_cliff_sak_bridge.jpg`, `td_cliff_sak_bridge2.jpg`, `td_cliff_sak_h4.jpg`, `td_cliff_isl_over.jpg`, `td_cliff_isl_sw.jpg`, `td_cliff_isl_car.jpg`.
+
+**Not done / known limits**
+- A drop only reaches as far as the nearest other leg of the track. Where one is close, the result is a slot rather than a view, so Sakura's drops are limited to the open sides. From the Balcony the far side of the hollow rises again after about 90 m.
+- The mist is flat translucent sheets: where they meet the rock the edge is visible, and from inside the gorge the view goes milky.
+- Volcano Island: the bank is grass down to the water, not black sand. The switchback headland runs out to the map edge as flat land. The sea sheet meets the painted backdrop sea at a visible seam from high up.
+- Coastal Cliffs: the concrete parapet sits outside the standard guardrail on the bridge, so there are two rails. The land side is still flat.
+- Sea sheet reflections show sky only, not the cliffs.
+- Run targets on the three maps are still uncalibrated.
+

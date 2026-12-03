@@ -1,5 +1,5 @@
 // VOLCANO ISLAND: a lap of a small tropical island. [td]
-// The sea is the engine's water in a wide channel on the outside of the lap; the volcano is the terrain rising on the inside.
+// The sea is the engine's flat sea sheet: the ground drops to it on the outside of the lap (dropL); the volcano is the terrain rising on the inside.
 // Palms, banyans, ferns and lava boulders are library props, instanced; a steam plume stands over the summit.
 import * as THREE from 'three';
 import { frame, hash, instProp, litBoxes, steam } from './dress_kit.js';
@@ -9,7 +9,7 @@ export async function dressIsland(level, A) {
   const palmsA = [], palmsB = [], banyans = [], ferns = [], rocks = [];
   for (let s = a, n = 0; s < b; s += 9, n++) {
     // shore side: a thin line of leaning coconut palms between the rail and the water
-    if (hash(n * 1.9) < 0.75) { const t = sea * (E(s) + 2 + hash(n * 3.1) * 7), p = P(s, t); if (!other(p.x, p.z, t)) palmsA.push([p.x, ground(p.x, p.z, p.y) - 0.15, p.z, hash(n) * 6.28, 0.8 + hash(n * 7) * 0.5, null, s]); }
+    if (hash(n * 1.9) < 0.75) { const t = sea * (E(s) + 2 + hash(n * 3.1) * 7), p = P(s, t); if (!other(p.x, p.z, t) && ground(p.x, p.z, p.y) > p.y - 5.5) palmsA.push([p.x, ground(p.x, p.z, p.y) - 0.15, p.z, hash(n) * 6.28, 0.8 + hash(n * 7) * 0.5, null, s]); }
     // mountain side: jungle edge
     for (let k = 0; k < 5; k++) {
       const t = -sea * (E(s) + 2.5 + Math.pow(hash(n * 5.3 + k), 1.5) * 60), p = P(s + hash(n + k * 9) * 9, t); if (other(p.x, p.z, t)) continue;

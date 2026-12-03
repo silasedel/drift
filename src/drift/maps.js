@@ -288,21 +288,21 @@ MAPS.city = {
 // (a long run-out keeps the channel open); the volcano in the middle is a mesh built in dress_island.js.
 MAPS.island = {
   id: 'island', name: 'VOLCANO ISLAND', sub: 'One lap of the island: coast road, lava fields, black sand and jungle switchbacks', difficulty: 'EXTREME', song: 'hub', loop: true, like: 'valley', audioLike: 'valley', backdrop: 'island',
-  env: { ...MAPS.valley.env }, biome: { ...MAPS.valley.biome, warp: 0.03, wallRough: 2, terraceH: 0, mtnAmp: 80, rimFar: 20, riverDepth: 5, water: { shallow: 0x38c8c0, deep: 0x0c5f8c, foam: 0xffffff, flow: 0.4, bed: 0x2a2826 } },
-  terrain, shadowExtent: 75, riverSide: -1,
+  env: { ...MAPS.valley.env }, biome: { ...MAPS.valley.biome, warp: 0.03, wallRough: 2, terraceH: 0, mtnAmp: 80, rimFar: 20, riverDepth: 5, sea: { level: 0.9 }, water: { shallow: 0x38c8c0, deep: 0x0c5f8c, foam: 0xffffff, flow: 0.4, bed: 0x2a2826, surf: 0.7 } },
+  terrain: { ...terrain, fieldR: 800 }, shadowExtent: 75, riverSide: -1,   // a wide path field: the drop to the sea carries on to the edge of the map
   road: { barrier: 'guardrail', railOffset: 1.0, shoulder: 'sand', centre: 'double', lineColor: 0xe8c860, kerbs: true, startOffset: 60, cornerMaxR: 230, tex: { asphalt: 'asphalt_worn', rail: 'metal_rail', concrete: 'concrete' } },
-  track: { stats: { km: 3.91, corners: 14 }, loop: true, ds: 2, smooth: 11, overlap: 160, start: { x: 0, z: 0, y: 9, heading: 90 }, riverSide: -1, defaults: { w: 16, rw: 4.6, rim: 22, run: 6000, river: 170, mamp: 0.15, rough: 0.2, meander: 0, terrace: 0 },
+  track: { stats: { km: 3.91, corners: 14 }, loop: true, ds: 2, smooth: 11, overlap: 160, start: { x: 0, z: 0, y: 9, heading: 90 }, riverSide: -1, defaults: { w: 16, rw: 4.6, rim: 22, run: 6000, river: 0, mamp: 0.15, rough: 0.2, meander: 0, terrace: 0, dropL: 9.5, cliffW: 14 },
     // EXTREME: a closed lap at sea level, clockwise, 12.4 m of road between guardrails. Long coast sweepers, lava-field esses,
     // the beach straight, then four hairpins cut into the volcano's flank. The two straights marked fit are sized by the engine.
     segs: course([
       S(200),                                                                         // harbor straight (start/finish line 63 m in)
       A(220, 60), S(120),                                                             // 1 Windward: long right along the cliffs
       A(70, -40), A(60, 80), A(70, -40),                                              // 2-4 Lava Field: left, long right, left between the flows
-      S(150), A(200, 70),                                                             // 5 Black Sand: sweeper onto the beach
-      S(130), A(300, -15), A(300, 15), S(130),                                        // the beach straight, with a flat-out wiggle
+      S(150), A(200, 70, { cliffW: 42 }),                                             // 5 Black Sand: sweeper onto the beach (a long sand slope, not a bank)
+      S(130), A(300, -15), A(300, 15), S(130, { cliffW: 14 }),                                       // the beach straight, with a flat-out wiggle
       A(120, 50),                                                                     // 6 Reef: right, braking for the climb
-      A(24, 150), S(90), A(24, -150), S(90), A(24, 150), S(90), A(24, -150),          // 7-10 JUNGLE SWITCHBACKS: four hairpins into the flank and back
-      S(180), A(260, -12), A(260, 12), S(180), A(180, 90),                            // the lee shore straight, then 11 Leeward: long right
+      A(24, 150), S(90, { dropL: 0 }), A(24, -150), S(90), A(24, 150), S(90), A(24, -150),   // 7-10 JUNGLE SWITCHBACKS: four hairpins into the flank and back (no drop: other legs lie to the left)
+      S(180), A(260, -12, { dropL: 9.5 }), A(260, 12), S(180), A(180, 90),                            // the lee shore straight, then 11 Leeward: long right
       S(150, { fit: true }), A(110, -32), A(110, 64), A(110, -32), S(110),            // Mangrove: a fast left-right-left in place of one long straight
       A(150, 90),                                                                     // 12 Home Bay: right onto the harbor straight
       S(200, { fit: true }),
@@ -313,17 +313,17 @@ MAPS.island = {
 const COAST_PRE = [S(50), A(140, 28), S(36)], COAST_POST = [S(130), A(140, -30), S(70)];
 MAPS.coast = {
   id: 'coast', name: 'COASTAL CLIFFS', sub: 'A shore road at sunset: sweeping corners with the sea beside you', difficulty: 'MEDIUM', song: 'hub', like: 'cota', audioLike: 'valley', backdrop: 'coast',
-  env: { ...MAPS.valley.env }, biome: { ...MAPS.valley.biome, warp: 0.03, wallRough: 2, terraceH: 0, mtnAmp: 80, rimFar: 20, riverDepth: 5, water: { shallow: 0x4a8fa0, deep: 0x123a58, foam: 0xfff0dc, flow: 0.4, bed: 0x3a3630 } },
-  terrain, shadowExtent: 75, riverSide: -1,
+  env: { ...MAPS.valley.env }, biome: { ...MAPS.valley.biome, warp: 0.03, wallRough: 2, terraceH: 0, mtnAmp: 80, rimFar: 20, riverDepth: 5, sea: { level: -20.6 }, water: { shallow: 0x4a8fa0, deep: 0x123a58, foam: 0xfff0dc, flow: 0.4, bed: 0x3a3630, surf: 1 } },
+  terrain: { ...terrain, fieldR: 800 }, shadowExtent: 75, riverSide: -1,   // a wide path field: the drop to the sea carries on to the edge of the map
   road: { barrier: 'guardrail', railOffset: 1.1, shoulder: 'grass', centre: 'double', lineColor: 0xe8c860, kerbs: true, cornerMaxR: 130, ...ends(COAST_PRE, COAST_POST), tex: { asphalt: 'asphalt_worn', rail: 'metal_rail', concrete: 'concrete' } },
-  track: { stats: { km: 2.27, corners: 13 }, ds: 2, smooth: 13, lead: 40, tail: 60, start: { x: 0, z: 0, y: 9, heading: 0 }, riverSide: -1, defaults: { w: 16, rw: 5.2, rim: 40, run: 6000, river: 170, mamp: 0.15, rough: 0.2, meander: 0, terrace: 0 },
-    // MEDIUM, 2.3 km, flat (the sea is level with the road's shoulder), 14 m of road. Medium-radius corners that link in pairs, no hairpins.
+  track: { stats: { km: 2.27, corners: 13 }, ds: 2, smooth: 13, lead: 40, tail: 60, start: { x: 0, z: 0, y: 9, heading: 0 }, riverSide: -1, defaults: { w: 16, rw: 5.2, rim: 40, run: 6000, river: 0, mamp: 0.15, rough: 0.2, meander: 0, terrace: 0, dropL: 31, cliffW: 24 },
+    // MEDIUM, 2.3 km, flat, on a cliff top 30 m above the sea (dropL), the bridge over a flooded canyon (gap), 14 m of road. Medium-radius corners that link in pairs, no hairpins.
     segs: course([...COAST_PRE,
       S(60, { rw: 6.5 }), S(120, { rw: 5.2 }),                                        // lay-by and grid
       A(110, 45), A(90, -60),                                                         // 1-2 Tide Line: easy right into left
       S(120), A(70, 80),                                                              // 3 Cypress Point: long right round the headland
       S(100), A(60, -95), A(80, 50),                                                  // 4-5 Sea Lion Cove: tight left that opens right
-      S(160, { tag: 'bridge' }),                                                      // the bridge
+      S(20, { tag: 'bridge' }), S(120, { tag: 'bridge', gap: 1, dropR: 31 }), S(20, { tag: 'bridge', gap: 0, dropR: 0 }),   // the bridge: abutments, then the span over the canyon
       A(55, -70), S(90), A(45, 100), A(60, -60),                                      // 6-8 Whale Rock: left, tight right, left
       S(140), A(95, 70), A(75, -85),                                                  // 9-10 Golden Hour: fast right, long left
       S(110), A(50, 90), S(80), A(65, -75), A(120, 40),                               // 11-13 Lighthouse Bend: right, left, and out
@@ -338,33 +338,33 @@ MAPS.sakura = {
   env: { ...MAPS.valley.env }, biome: { ...MAPS.valley.biome, warp: 0.1, wallRough: 8, terraceH: 14, mtnAmp: 560, rimFar: 150 },
   terrain, shadowExtent: 70,
   road: { barrier: 'guardrail', railOffset: 1.1, shoulder: 'grass', centre: 'double', lineColor: 0xe8e8e2, kerbs: true, ...ends(SAKURA_PRE, SAKURA_POST), tex: { asphalt: 'asphalt_worn', rail: 'metal_rail', concrete: 'concrete' } },
-  track: { stats: { km: 4.29, corners: 25 }, ds: 2, smooth: 12, lead: 40, tail: 60, start: { x: 0, z: 0, y: 560, heading: 20 }, defaults: { w: 11, rw: 5.0, rim: 64, run: 140, river: 0, mamp: 0.7, rough: 0.6, terrace: 0 },
+  track: { stats: { km: 4.29, corners: 25 }, ds: 2, smooth: 12, lead: 40, tail: 60, start: { x: 0, z: 0, y: 560, heading: 20 }, defaults: { w: 11, rw: 5.0, rim: 64, run: 140, river: 0, mamp: 0.7, rough: 0.6, terrace: 0, cliffW: 18 },
     // EXTREME: the longest map. A descent at up to 10 %: summit esses, a ladder of three hairpins, the balcony, a gallery
     // tunnel, more hairpins, the torii straight, a second curving tunnel that opens toward the sun, a last ladder, the bridge.
     segs: course([...SAKURA_PRE,
       S(60, { g: -6, rw: 6.5 }), S(90, { rw: 5.0 }),                                  // summit lay-by and grid
       A(65, 60, { g: -8 }), A(58, -82), A(70, 56, { g: -3 }),                         // 1-3 Summit Esses
       S(100, { g: -10 }),
-      A(27, 174, { g: -6 }), S(45, { g: -10 }), A(220, -10), S(32),                   // 4 First Ladder I
+      A(27, 174, { g: -6, dropL: 30 }), S(45, { g: -10, dropL: 0 }), A(220, -10), S(32),                   // 4 First Ladder I
       A(24, -176, { g: -6 }), S(112, { g: -10, tag: 'torii' }),                       // 5 First Ladder II, then the torii straight
-      A(26, 172, { g: -6 }), S(100, { g: -8 }),                                       // 6 First Ladder III
-      A(85, -100, { g: -6, bank: -0.035 }), S(40, { bank: 0 }),                       // 7 Balcony: long cambered left
-      A(50, 80), A(38, -80),                                                          // 8-9 Cornice flick
+      A(26, 172, { g: -6, dropL: 30 }), S(100, { g: -8, dropL: 0 }),                                     // 6 First Ladder III
+      A(85, -75, { g: -6, bank: -0.035 }), A(85, -25, { dropR: 45 }), S(40, { bank: 0 }),                 // 7 Balcony: long cambered left, out over the drop
+      A(50, 80), A(38, -80, { dropR: 0 }),                                                         // 8-9 Cornice flick
       S(110, { g: -10, tag: 'tunnel' }),                                              // the first gallery tunnel, steep
-      A(28, -160, { g: -6 }), A(90, 40),                                              // 10-11 Halfway hairpin, then right
+      A(28, -160, { g: -6, dropR: 35 }), A(90, 40, { dropR: 0 }),                                              // 10-11 Halfway hairpin, then right
       S(120, { g: -7 }),
       A(80, 50), A(60, -78), A(72, 68),                                               // 12-14 Petal Esses
       S(90, { g: -9 }),
       A(24, 168, { g: -5 }), S(80, { g: -9 }), A(27, -168, { g: -5 }),                // 15-16 The Twins
       S(100, { g: -8 }),
-      A(110, 150, { bank: 0.03, g: -3 }),                                             // 17 Lake Bend: 150 deg cambered right
-      S(60, { bank: 0 }), A(60, -70, { g: -4 }),                                      // 18 left
+      A(110, 150, { bank: 0.03, g: -3, dropL: 40 }),                                           // 17 Lake Bend: 150 deg cambered right
+      S(60, { bank: 0, dropL: 0 }), A(60, -70, { g: -4 }),                                      // 18 left
       S(140, { tag: 'tunnel', g: -5 }), A(120, -60, { tag: 'tunnel' }), S(60, { g: -6 }),   // 19 the second tunnel, curving left and out into the sunset
-      A(26, 170, { g: -5 }), S(95, { g: -9 }), A(26, -172, { g: -5 }), S(95, { g: -9 }), A(26, 170, { g: -5 }),   // 20-22 Last Ladder
+      A(26, 170, { g: -5 }), S(95, { g: -9 }), A(26, -172, { g: -5, dropR: 30 }), S(95, { g: -9, dropR: 0 }), A(26, 170, { g: -5 }),   // 20-22 Last Ladder
       S(110, { g: -7 }),
       A(90, -60), A(80, 60),                                                          // 23-24 Valley Esses
-      S(140, { g: -2, tag: 'bridge' }),                                               // the gorge bridge
-      A(100, -90, { g: -3 }),                                                         // 25 Riverside: long left to the line
+      S(20, { g: -2, tag: 'bridge' }), S(100, { g: -2, tag: 'bridge', gap: 1, dropL: 36, dropR: 36 }), S(20, { g: -2, tag: 'bridge', gap: 0, dropL: 0, dropR: 0 }),                                             // the gorge bridge
+      A(100, -90, { g: -3 }),                                                       // 25 Riverside: long left to the line
       S(180, { g: -1.5 }),
       ...SAKURA_POST]) },
   targets: { bronze: 5500, silver: 12000, gold: 28000 },   // [td] the heights' targets scaled by length: not calibrated

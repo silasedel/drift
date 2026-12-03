@@ -16,6 +16,10 @@ export const CHANNELS = {
   rough: 1,     // wall roughness multiplier
   rw: 0,        // paved road half-width (0 = no road; drift maps)
   bank: 0,      // road camber, radians (+ = right side lower)
+  dropL: 0,     // [td] metres the ground falls away beyond the left shoulder (0 = off: the terrain is untouched)
+  dropR: 0,     // [td] the same on the right
+  cliffW: 24,   // [td] horizontal width of that face (m)
+  gap: 0,       // [td] 0..1: the ground under the road drops too (a bridge over a canyon)
 };
 const CH_NAMES = Object.keys(CHANNELS);
 const DEG = Math.PI / 180;

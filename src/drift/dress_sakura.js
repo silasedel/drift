@@ -2,7 +2,7 @@
 // Cherry trees beside the road and pines up the slopes (instanced library props), a vermilion torii over one switchback,
 // stone lanterns, two concrete gallery tunnels with warm lamps, a bridge with parapets, petals drifting across the road.
 import * as THREE from 'three';
-import { frame, hash, boxesMesh, instProp, glowMesh, lampHead, lampPool, particles } from './dress_kit.js';
+import { frame, hash, boxesMesh, instProp, glowMesh, lampHead, lampPool, particles, mist } from './dress_kit.js';
 
 export async function dressSakura(level, A) {
   const { tr, P, E, other, ground, tag } = frame(level), road = level.road, a = Math.max(4, road.sStart - 140), b = Math.min(tr.length - 4, road.sFinish + 230);
@@ -12,10 +12,12 @@ export async function dressSakura(level, A) {
     if (inTag('tunnel', s, 14) || inTag('bridge', s, 6) || hash(n * 3.1 + side) < 0.3) continue;
     const k = tr.curvature(s); if ((k > 0 ? -1 : 1) === side && Math.abs(k) > 1 / 60) continue;
     const t = side * (E(s) + 3 + hash(n * 9 + side) * 9), p = P(s, t); if (other(p.x, p.z, t, 5)) continue;
+    if (ground(p.x, p.z, p.y) < p.y - 2.5) continue;                                                            // not on a cliff face
     groves.push([p.x, ground(p.x, p.z, p.y) - 0.25, p.z, hash(n * 4 + side) * 6.28, 0.8 + hash(n * 7 + side) * 0.6, null, s]);
   }
   for (let s = a, n = 0; s < b; s += 7, n++) for (let k = 0; k < 2; k++) {
     const side = hash(n * 2.3 + k) < 0.5 ? -1 : 1, t = side * (E(s) + 16 + Math.pow(hash(n * 5.3 + k), 1.3) * 80), p = P(s, t); if (inTag('tunnel', s, 6) || other(p.x, p.z, t, 4)) continue;
+    const q = P(s, t + 3); if (Math.abs(ground(q.x, q.z, q.y) - ground(p.x, p.z, p.y)) > 3.5) continue;         // nor a pine on one
     pines.push([p.x, ground(p.x, p.z, p.y) - 0.4, p.z, hash(n + k) * 6.28, 0.7 + hash(n * 4 + k) * 0.7, null, s]);
   }
   for (const g of tag('torii')) { const s = (g.s0 + g.s1) / 2, p = P(s, 0); gates.push([p.x, p.y - 0.1, p.z, p.h - Math.PI / 2, (E(s) * 2 + 2.6) / 7.0, null, s]);
@@ -34,8 +36,10 @@ export async function dressSakura(level, A) {
   }
   for (const g of tag('bridge')) for (let s = g.s0; s <= g.s1; s += 4) for (const sd of [-1, 1]) {
     const p = P(s, sd * (E(s) + 0.45)); boxes.push([p.x, p.y + 0.55, p.z, 0.4, 1.1, 4.1, p.h, 0xa03a2c]);          // vermilion rail
-    if (Math.round((s - g.s0) / 4) % 5 === 0) boxes.push([p.x, p.y + 1.1, p.z, 0.7, 2.2, 0.7, p.h, 0x8a2a20], [p.x, p.y - 6, p.z, 2.2, 12, 2.8, p.h, 0x8a857a]);
+    if (Math.round((s - g.s0) / 4) % 5 === 0) boxes.push([p.x, p.y + 1.1, p.z, 0.7, 2.2, 0.7, p.h, 0x8a2a20]);
+    if (Math.round((s - g.s0) / 4) % 5 === 2) { const gy = Math.min(p.y - 8, ground(p.x, p.z, p.y) - 1.5); boxes.push([p.x, (p.y + gy) / 2 - 0.6, p.z, 2.2, p.y - gy, 2.8, p.h, 0x8a857a]); if (sd > 0) { const c = P(s, 0); boxes.push([c.x, p.y - 1.05, c.z, (E(s) + 1.2) * 2, 1.1, 20.2, p.h, 0x8a857a], [c.x, p.y - 2.4, c.z, (E(s) + 0.6) * 2, 1.6, 2.4, p.h, 0x7d786e]); } }   // piers down into the gorge, deck slab and cross beam
   }
+  mist(level, { color: 0xd9c0a4, alpha: 0.24 });                                                                 // mist below the cliffs and in the gorge
   boxesMesh(level, boxes, { name: 'sakura:concrete', roughness: 0.9 }); boxesMesh(level, earth, { name: 'sakura:earth', roughness: 1 }); glowMesh(level, glows);
   lampPool(level, spots, 0xffa040, 900, 4, 40, 200, 320);                                                      // real light inside the tunnels
   const n1 = await instProp(level, A, 'sakura_tree', groves, { chunk: 150, far: 330, matte: true }), n2 = await instProp(level, A, 'pine_a', pines, { chunk: 200, far: 520 });

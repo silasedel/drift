@@ -37,11 +37,19 @@ export function createWater(track, terrain, env, biome) {
     }
     if (r < rows - 1 && hw > 0) for (let c = 0; c < C - 1; c++) { const a = r * C + c, b = a + 1, d = a + C, e = d + 1; ind.push(a, b, d, d, b, e); }
   }
-  if (!any) return null;
+  const sea = biome.sea;                                       // [td] { level, reach }: one flat sheet at a fixed height over the whole map instead of the river ribbon
+  if (!any && !sea) return null;
   const geo = new THREE.BufferGeometry();
+  if (sea) {
+    const r = sea.reach ?? 6000, x0 = terrain.ox - r, x1 = terrain.ox + terrain.sx + r, z0 = terrain.oz - r, z1 = terrain.oz + terrain.sz + r, y = sea.level;
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([x0, y, z0, x1, y, z0, x0, y, z1, x1, y, z1]), 3));
+    geo.setAttribute('aST', new THREE.BufferAttribute(new Float32Array([z0, x0, 0, z0, x1, 0, z1, x0, 0, z1, x1, 0]), 3));
+    ind.length = 0; ind.push(0, 2, 1, 1, 2, 3);
+  } else {
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geo.setAttribute('aST', new THREE.BufferAttribute(st, 3));
-  const nrm = new Float32Array(pos.length); for (let i = 1; i < nrm.length; i += 3) nrm[i] = 1;
+  }
+  const nrm = new Float32Array(geo.attributes.position.count * 3); for (let i = 1; i < nrm.length; i += 3) nrm[i] = 1;
   geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
   geo.setIndex(ind);
   geo.computeBoundingSphere();
@@ -51,7 +59,7 @@ export function createWater(track, terrain, env, biome) {
     uMapV: { value: new THREE.Vector4(terrain.ox, terrain.oz, 1 / terrain.cell, 0) },
     uShallow: col(W.shallow), uDeep: col(W.deep), uFoam: col(W.foam), uBed: col(W.bed),
     uSunCol: col(env.sunColor), uWallCol: col(W.wall ?? (biome.pal ? biome.pal.rock2 : 0x555555)),
-    uAmb: col(env.hemiSky), uWallGlow: col(W.glow || 0x000000), uFlow: { value: W.flow }, uSunI: { value: (env.sunIntensity ?? 3) / 3 },
+    uAmb: col(env.hemiSky), uWallGlow: col(W.glow || 0x000000), uFlow: { value: W.flow }, uSurf: { value: W.surf ?? 0 }, uSunI: { value: (env.sunIntensity ?? 3) / 3 },
   };
   // A physically lit surface: the sky and sun come from the scene's own environment and lights, so the river always
   // matches the hour. On top of that: flow-advected ripples, depth colour over the baked river bed, bank foam, and the
@@ -66,7 +74,7 @@ export function createWater(track, terrain, env, biome) {
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', /* glsl */`#include <common>
         varying vec3 vST;
-        uniform float uTime, uFlow, uSunI; uniform sampler2D tNoise, tTH; uniform vec4 uMapV;
+        uniform float uTime, uFlow, uSunI, uSurf; uniform sampler2D tNoise, tTH; uniform vec4 uMapV;
         uniform vec3 uShallow, uDeep, uFoam, uBed, uSunCol, uWallCol, uAmb, uWallGlow;
         float wTerrH(vec2 w){ vec2 fp = (w - uMapV.xy) * uMapV.z - 0.5; vec2 fl = floor(fp); vec2 f = fp - fl; ivec2 i0 = ivec2(fl); ivec2 mx = textureSize(tTH, 0) - 1;
           float a = texelFetch(tTH, clamp(i0, ivec2(0), mx), 0).r, b = texelFetch(tTH, clamp(i0+ivec2(1,0), ivec2(0), mx), 0).r;
@@ -101,6 +109,7 @@ export function createWater(track, terrain, env, biome) {
         // foam: laps along the bank, streaks where the bed steepens, and specks carried on the current
         float lap = sin(wDz * 9.0 - uTime * 1.6 + h3 * 6.0) * 0.5 + 0.5;
         float shore = (1.0 - smoothstep(0.0, 0.35, wDz)) * (0.25 + 0.75 * lap) * smoothstep(0.42, 0.7, h3 * 0.6 + h2 * 0.5);
+        shore = max(shore, uSurf * (1.0 - smoothstep(0.2, 2.4, wDz)) * smoothstep(0.25, 0.75, sin(wDz * 3.2 - uTime * 1.1 + h3 * 7.0) * 0.5 + 0.5 + h2 * 0.3 - 0.15));   // [td] surf: wide rolling bands against a sea cliff (0 on rivers)
         float rap = smoothstep(0.02, 0.09, vST.z) * smoothstep(0.6, 0.82, wHgt(fuv * vec2(0.13, 0.035) + vec2(0.0, -uTime * 0.25 * wSpeed)) * 0.7 + h3 * 0.45) * 0.8;
         float fleck = smoothstep(0.7, 0.86, h4 * 0.6 + h2 * 0.5) * 0.25 * (1.0 - smoothstep(0.4, 2.5, wDz));
         float wFoam = clamp(shore + rap + fleck, 0.0, 1.0);
@@ -110,6 +119,7 @@ export function createWater(track, terrain, env, biome) {
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = wRough;')
       .replace('#include <normal_fragment_maps>', 'normal = normalize(mat3(viewMatrix) * wN);')
       .replace('#include <lights_fragment_end>', /* glsl */`#include <lights_fragment_end>
+        #ifndef TD_SEA
         {
           // the valley walls and banks in the mirror: march the reflected ray over the baked height field
           vec3 wV = normalize(cameraPosition - vAtW); vec3 wR = reflect(-wV, wN); wR.y = abs(wR.y);
@@ -127,9 +137,11 @@ export function createWater(track, terrain, env, biome) {
             vec4 wf = atFog(wq, vAtW); wc = mix(wc, wf.rgb, wf.a);
             reflectedLight.indirectSpecular = mix(reflectedLight.indirectSpecular, wc * wF, (1.0 - wFoam) * 0.92);
           }
-        }`);
+        }
+        #endif`);
   };
-  mat.customProgramCacheKey = () => 'tg-water-v2';
+  if (sea) mat.defines = { ...mat.defines, TD_SEA: 1 };            // [td] the open sea skips the march for valley walls in the mirror: it fills the view and has none
+  mat.customProgramCacheKey = () => (sea ? 'tg-water-v2-sea' : 'tg-water-v2');
   const mesh = new THREE.Mesh(geo, mat);
   mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.castShadow = false;
   mesh.userData.update = (t) => { uniforms.uTime.value = t; };

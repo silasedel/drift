@@ -75,7 +75,7 @@ const VALLEY = /* glsl */`
     if (uLoop > 0.0) { float a = s / uLoop * 6.2831853, r = uLoop * k / 6.2831853; return vec2(cos(a) * r + ox, sin(a) * r + oy); }
     return vec2(s * k + ox, oy);
   }
-  struct Valley { float d; float t; float s; float x; float floorY; float w; float rim; float run; float rv; float dRiver; float ch; float far; vec4 P1; vec4 P2; };
+  struct Valley { float d; float t; float s; float x; float floorY; float w; float rim; float run; float rv; float dRiver; float ch; float far; vec4 P1; vec4 P2; vec4 P3; };
   vec4 fieldAt(vec2 wp){
     vec2 fp = (wp - uOrigin) / uFieldCell - 0.5;
     vec2 fl = floor(fp); vec2 f = fp - fl; ivec2 i0 = ivec2(fl); ivec2 mx = textureSize(tField, 0) - 1;
@@ -93,11 +93,12 @@ const VALLEY = /* glsl */`
     P1 = mix(texelFetch(tParam, ivec2(i,1), 0), texelFetch(tParam, ivec2(i+1,1), 0), fr);
     P2 = mix(texelFetch(tParam, ivec2(i,2), 0), texelFetch(tParam, ivec2(i+1,2), 0), fr);
   }
+  vec4 param3(float s){ float f = clamp(s / uParam.x, 0.0, uParam.y - 1.001); int i = int(f); return mix(texelFetch(tParam, ivec2(i,3), 0), texelFetch(tParam, ivec2(i+1,3), 0), f - float(i)); }   // [td] dropL, dropR, cliffW, gap
   Valley valley(vec2 wp){
     Valley v; vec4 f = fieldAt(wp); vec4 P0, P1, P2; params(f.g, P0, P1, P2);
     v.t = f.r; v.s = f.g; v.d = abs(f.r);
     if (uEnds.y > 0.5) P2.z *= 1.0 - smoothstep(6.0, 50.0, max(-f.g, f.g - uEnds.x));      // no road bed past the ends of the course
-    v.P1 = P1; v.P2 = P2;
+    v.P1 = P1; v.P2 = P2; v.P3 = param3(f.g);
     v.far = smoothstep(uFieldR*0.6, uFieldR*0.97, v.d);
     v.floorY = mix(f.b, uBaseY, v.far);
     v.w = P0.x; v.rim = P0.y; v.run = P0.z; v.rv = P0.w;
@@ -182,6 +183,14 @@ const HEIGHT_FN = CITY_GLSL + /* glsl */`
         float ch = cityHeightRel(Lt, r3, smoothstep(Q0.x, Q0.x + Q0.z, dc));
         if (ch > 0.0) h = max(h, base + 2.0 + ch);
       }
+    }
+    float dr = v.t < 0.0 ? v.P3.x : v.P3.y;                                    // [td] one-sided drop: flat to the shoulder, then a steep face down
+    if (dr > 0.01) {
+      float e0 = v.P2.z + 4.5, cw = max(v.P3.z, 4.0);
+      float d2 = v.d + (fbm(wp*0.021 + 61.0, 3) - 0.5) * cw * 0.5;             // the cliff edge wanders, never inside the shoulder
+      float k = max(smoothstep(e0 + cw*0.25, e0 + cw*1.25, d2), v.P3.w * smoothstep(0.0, 2.0, dr));
+      float crag = (ridged(wp*0.045 + 7.0) - 0.5) * min(dr*0.12, 5.0) * k * (1.0 - k) * 4.0;
+      h = mix(h, min(h, v.floorY), k) - dr*k + crag - min(max(v.d - e0 - cw*1.25, 0.0) * 0.08, 6.0) * k;
     }
     return h;
   }
@@ -430,14 +439,15 @@ export class Terrain {
 
     // --- per-sample parameter texture
     const pN = Math.min(tr.n, 4096), pDs = tr.length / (pN - 1);
-    const pData = new Float32Array(pN * 3 * 4);
+    const pData = new Float32Array(pN * 4 * 4);
     for (let i = 0; i < pN; i++) {
       const s = i * pDs, v = (k) => tr.val(k, s);
       pData.set([v('w'), v('rim'), v('run'), v('river')], i * 4);
       pData.set([v('spires'), v('terrace'), v('mamp'), tr.val('riverT', s)], (pN + i) * 4);
       pData.set([v('rough'), v('fly'), v('rw'), 0], (2 * pN + i) * 4);
+      pData.set([v('dropL'), v('dropR'), v('cliffW'), v('gap')], (3 * pN + i) * 4);   // [td]
     }
-    const pTex = new THREE.DataTexture(pData, pN, 3, THREE.RGBAFormat, THREE.FloatType); pTex.needsUpdate = true;
+    const pTex = new THREE.DataTexture(pData, pN, 4, THREE.RGBAFormat, THREE.FloatType); pTex.needsUpdate = true;
 
     const U = {
       tField: { value: fieldRT.texture }, tParam: { value: pTex }, uOrigin: { value: new THREE.Vector2(ox, oz) },

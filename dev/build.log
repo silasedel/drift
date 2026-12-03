@@ -8,39 +8,39 @@ dist_next/index.html                             1.03 kB │ gzip:   0.51 kB
 dist_next/assets/menus-E1qEELBT.css              2.36 kB │ gzip:   0.81 kB
 dist_next/assets/pedals-CwVbwong.css           195.02 kB │ gzip: 101.65 kB
 dist_next/assets/flight-NQCgcZSV.css           238.20 kB │ gzip: 142.63 kB
-dist_next/assets/dress_lot-DzoKA4M1.js           0.04 kB │ gzip:   0.06 kB
-dist_next/assets/dress_airfield-CppLf_2X.js      0.05 kB │ gzip:   0.07 kB
+dist_next/assets/dress_lot-Ck5uAL7L.js           0.04 kB │ gzip:   0.06 kB
+dist_next/assets/dress_airfield-xZn-M1MJ.js      0.05 kB │ gzip:   0.07 kB
 dist_next/assets/store-C_pQ7TWN.js               0.77 kB │ gzip:   0.45 kB
 dist_next/assets/rolldown-runtime-BLXQ4ufn.js    0.77 kB │ gzip:   0.44 kB
-dist_next/assets/index-D3DM1OdA.js               1.13 kB │ gzip:   0.67 kB
-dist_next/assets/flight-DwSpZ_7q.js              1.28 kB │ gzip:   0.76 kB
+dist_next/assets/index-D4B_4yCa.js               1.13 kB │ gzip:   0.67 kB
+dist_next/assets/flight-C5yrC2eE.js              1.28 kB │ gzip:   0.76 kB
 dist_next/assets/touch-DAfzwSHa.js               2.09 kB │ gzip:   0.89 kB
 dist_next/assets/preload-helper-DRvfxHwN.js      2.40 kB │ gzip:   1.15 kB
 dist_next/assets/pedals-Bq7qeMKv.js              5.08 kB │ gzip:   2.25 kB
 dist_next/assets/link-m02Wk1lr.js                5.69 kB │ gzip:   2.49 kB
 dist_next/assets/looks-B1DjKcWH.js               6.02 kB │ gzip:   2.00 kB
-dist_next/assets/skid-Bf_1WuB1.js                6.57 kB │ gzip:   2.99 kB
+dist_next/assets/skid-BvIRNxew.js                6.57 kB │ gzip:   2.99 kB
 dist_next/assets/input-BmX0CCu-.js               7.95 kB │ gzip:   2.76 kB
-dist_next/assets/stage-QDjx28NY.js               8.10 kB │ gzip:   3.15 kB
+dist_next/assets/stage-CBfnxj3l.js               8.10 kB │ gzip:   3.15 kB
 dist_next/assets/pad-CsTg5c-l.js                10.04 kB │ gzip:   3.78 kB
 dist_next/assets/pad-9y6Q-Cut.js                15.84 kB │ gzip:   6.65 kB
-dist_next/assets/exhaust-o-DEzewG.js            17.21 kB │ gzip:   6.84 kB
+dist_next/assets/exhaust-BGGOSG3I.js            17.21 kB │ gzip:   6.84 kB
 dist_next/assets/browser-Bh8J7Qmf.js            23.47 kB │ gzip:   8.86 kB
 dist_next/assets/hud-Csz290qn.js                25.33 kB │ gzip:   9.86 kB
-dist_next/assets/assets-DSgJQ9XD.js             25.86 kB │ gzip:   6.40 kB
-dist_next/assets/driftfx-IYYqQKEx.js            27.82 kB │ gzip:  11.30 kB
-dist_next/assets/carmodel-CX31M1ji.js           34.93 kB │ gzip:  12.94 kB
-dist_next/assets/smoke-SzrxTHqJ.js              38.66 kB │ gzip:  15.64 kB
-dist_next/assets/GLTFLoader-B72LfHML.js         45.49 kB │ gzip:  13.33 kB
+dist_next/assets/assets-CfuUcD1g.js             25.86 kB │ gzip:   6.40 kB
+dist_next/assets/driftfx-D5y0a3p2.js            27.82 kB │ gzip:  11.30 kB
+dist_next/assets/carmodel-C9dL7jZZ.js           34.93 kB │ gzip:  12.94 kB
+dist_next/assets/smoke-BjCns_Tn.js              38.66 kB │ gzip:  15.64 kB
+dist_next/assets/GLTFLoader-BWf9MuBD.js         45.49 kB │ gzip:  13.33 kB
 dist_next/assets/audio-DmIIugEQ.js              58.86 kB │ gzip:  20.81 kB
 dist_next/assets/menus-CNvAPvI_.js              60.15 kB │ gzip:  22.73 kB
-dist_next/assets/game-CU03oE9V.js              136.64 kB │ gzip:  48.19 kB
+dist_next/assets/game-D50EWefs.js              136.64 kB │ gzip:  48.19 kB
 dist_next/assets/noise-Q_IAvfor.js             271.92 kB │ gzip:  73.28 kB
-dist_next/assets/game-XQ2SF_f5.js              316.68 kB │ gzip: 122.01 kB
-dist_next/assets/remote-D9pArLnc.js            823.83 kB │ gzip: 251.31 kB
+dist_next/assets/game-ChPlfWTC.js              319.46 kB │ gzip: 123.01 kB
+dist_next/assets/remote-C3ZSDe_p.js            825.52 kB │ gzip: 251.90 kB
 
 [INEFFECTIVE_DYNAMIC_IMPORT] src/drift/dress_airfield.js is dynamically imported by src/drift/world.js but also statically imported by src/drift/dress.js, dynamic import will not move module into another chunk.
 
 [INEFFECTIVE_DYNAMIC_IMPORT] src/drift/dress_lot.js is dynamically imported by src/drift/world.js but also statically imported by src/drift/dress.js, dynamic import will not move module into another chunk.
 
-✓ built in 296ms
+✓ built in 328ms

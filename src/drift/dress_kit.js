@@ -73,6 +73,26 @@ export function steam(level, points, o = {}) {
   level.updaters.push((dt, t) => { for (const sp of puffs) { const p = sp.userData.p, u = ((t || 0) * (o.speed || 0.25) + sp.userData.k) % 1, r = p[3] * (0.5 + u * 1.6); sp.position.set(p[0] + u * p[4] * (o.drift ?? 0.25), p[1] + u * p[4], p[2] + Math.sin(sp.userData.k * 9) * p[3] * 0.3); sp.scale.set(r, r, 1); sp.material.opacity = (o.alpha ?? 0.35) * Math.sin(Math.min(1, u * 4) * Math.PI / 2) * (1 - u); } });
 }
 /** Unlit lamp faces. glows: [x, y, z, radius, hex, gain?] */
+/** Mist lying in the low ground beside the road wherever the track's dropL / dropR channel is on: soft sheets part-way down the drop. [td] */
+export function mist(level, o = {}) {
+  const { tr, P, E } = frame(level), pos = [], al = [], ind = [], reach = o.reach ?? 170;
+  for (const side of [-1, 1]) for (const lay of (o.layers || [0.82, 0.58])) {
+    let run = 0;
+    for (let s = 4; s < tr.length - 4; s += 8) {
+      const d = tr.val(side < 0 ? 'dropL' : 'dropR', s); if (d < 4) { run = 0; continue; }
+      const t0 = tr.val('gap', s) > 0.5 ? 0 : E(s) + 3, cw = tr.val('cliffW', s), k = Math.min(1, Math.max(0, (d - 4) / 18)), y = tr.y(s) - Math.max(d, tr.val(side < 0 ? 'dropL' : 'dropR', s - 36), tr.val(side < 0 ? 'dropL' : 'dropR', s + 36)) * lay, base = pos.length / 3;
+      for (const [t, av] of [[t0, t0 ? 0 : k], [t0 + cw * 0.8, k], [reach * 0.55, k], [reach + 70, 0]]) { const p = P(s, side * t); pos.push(p.x, y, p.z); al.push(av); }
+      if (run++) for (let c = 0; c < 3; c++) { const q = base - 4 + c; ind.push(q, q + 1, q + 4, q + 1, q + 5, q + 4); }
+    }
+  }
+  if (!ind.length) return null;
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aA', new THREE.Float32BufferAttribute(al, 1)); g.setIndex(ind);
+  const U = { uC: { value: new THREE.Color(o.color ?? 0xffffff) }, uO: { value: o.alpha ?? 0.4 }, uT: { value: 0 } };
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    vertexShader: 'attribute float aA; varying float vA; varying vec2 vW; void main(){ vA = aA; vW = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'uniform vec3 uC; uniform float uO, uT; varying float vA; varying vec2 vW; void main(){ float n = 0.7 + 0.3 * sin(vW.x * 0.045 + uT * 0.2) * sin(vW.y * 0.038 - uT * 0.15); gl_FragColor = vec4(uC, smoothstep(0.0, 1.0, vA) * uO * n); }' }));
+  m.frustumCulled = false; m.renderOrder = 3; m.name = 'kit:mist'; level.root.add(m); level.updaters.push((dt, t) => { U.uT.value = t || 0; }); return m;
+}
 export function glowMesh(level, glows) {
   if (!glows.length) return null;
   const im = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 5), new THREE.MeshBasicMaterial({ toneMapped: false, fog: false }), glows.length);
