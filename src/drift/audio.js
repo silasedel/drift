@@ -467,16 +467,28 @@ const BED_REC = { rain: ['bed_rain_01', 0.080, 1, 0], port: ['bed_port_02', 0.07
   breeze: ['bed_wind_coast_01', 0.032, 0.9, 2500], gale: ['bed_wind_coast_01', 0.120, 1.15, 0], drywind: ['bed_wind_coast_01', 0.064, 0.8, 1600], river: ['fountain_01', 0.112, 1, 0],
   birds: ['bed_park_day_01', 0.035, 1, 0], station: ['bed_industrial_01', 0.080, 1, 0], hum: ['ac_hum_02', 0.048, 1, 0], crowd: ['bed_crowd_01', 0.072, 1, 0] };
 // [music] playlists: 'menu' (title, map select), 'garage' (car select) and one per map id for the drive slot (a run, its
-// finish and results). Each song is one file in public/drift/audio/ (Ogg Opus ~128 kbps, every track normalized to the
-// same loudness by tools/audio/music_prep.py) with its loop: the intro plays once, then loopStart → loopEnd (seconds,
-// whole bars, found offline by matching the waveform at the seam) repeats seamlessly. gain = per-song trim (1 = as
-// normalized). A song is fetched only when its slot or map actually starts, never up front. A map without its own
-// list uses 'default'. Until the chosen songs arrive every list holds the original garage track (32 bars at 128 BPM).
-const PLACEHOLDER = { file: 'garage_music', loopStart: 37, loopEnd: 97, gain: 1 };
+// finish and results). Each song is one file in public/drift/audio/ (Ogg Opus 128 kbps, every track normalized to
+// -16 LUFS by tools/audio/music_prep.py) with its loop: the intro plays once, then loopStart → loopEnd (seconds, whole
+// bars, matched at the seam) repeats. loopEnd 0 = the whole song repeats (where no seam inside it was clean enough).
+// gain = per-song trim. hitOffset/bpm (menu): the first strong downbeat and the tempo, for startMenuMusic(). A song is
+// fetched only when its slot or map starts, never up front. An empty list is silence (the circuits: engine and ambience
+// only); a map id not listed here is silent too.
+const song = (file, loopStart, loopEnd, extra) => ({ file, loopStart, loopEnd, gain: 1, ...extra });
 const MUSIC_LISTS = {
-  menu: [PLACEHOLDER], garage: [PLACEHOLDER], default: [PLACEHOLDER],
-  lot: [PLACEHOLDER], airfield: [PLACEHOLDER], harbor: [PLACEHOLDER], valley: [PLACEHOLDER], heights: [PLACEHOLDER], coast: [PLACEHOLDER],
-  redrock: [PLACEHOLDER], city: [PLACEHOLDER], sakura: [PLACEHOLDER], island: [PLACEHOLDER], circuit: [PLACEHOLDER], cota: [PLACEHOLDER], ring: [PLACEHOLDER],
+  menu: [song('music_menu', 10.1998, 47.1229, { hitOffset: 0.9691, bpm: 130 })],   // Future Chillout Beat: 20 bars on the downbeat grid
+  garage: [song('music_garage', 11.2967, 160.63)],      // Let It Flow - Scientific
+  lot: [song('music_lot', 65.73, 146.37)],              // Neon Raceway - ELFL
+  airfield: [song('music_airfield', 42.2241, 200.8328)], // Erupt - AGST
+  harbor: [song('music_harbor', 70.17, 178.1703)],      // Dark Tech Beat
+  valley: [song('music_valley', 14.7457, 49.0316)],     // Ardie Son - The New World (12 bars)
+  heights: [song('music_heights', 0, 0)],               // Danny Shields - Tethered to the Sky (free tempo: whole song)
+  coast: [song('music_coast', 29.3883, 123.0468)],      // Igor Vitte - Malibu
+  redrock: [song('music_redrock', 0, 0)],               // Sunset Rider - Speedy The Spider (whole song)
+  city: [song('music_city', 19.5304, 103.0087)],        // Matrix - BLUE STEEL
+  sakura: [song('music_sakura', 37.3309, 127.6838)],    // ZISO - Thank God You Left
+  island: [song('music_island', 25.2076, 114.5869)],    // Takiti - Lawd Ito
+  ring: [song('music_ring', 0, 0)],                     // Ben Elson - Callisto 8 (whole song)
+  circuit: [], cota: [],                                // no music: lap times, engine and ambience
 };
 // slot level before the Music volume: driving sits lower so the engine stays on top
 const MUSIC_LEVEL = { menu: 0.40, garage: 0.42, drive: 0.26 };
@@ -696,10 +708,11 @@ export class DriftAudio {
     this._musicSync(prev === 'drive' && slot === 'menu' ? 2.6 : 1.6);
   }
   _musicOn() { return !!(this._mSlot && this.vol.music > 0 && !this.muted); }
-  _musicList(slot) { const k = slot === 'drive' ? (MUSIC_LISTS[this.map] ? this.map : 'default') : slot; return [k, MUSIC_LISTS[k] || MUSIC_LISTS.default]; }
+  _musicList(slot) { const k = slot === 'drive' ? this.map : slot; return [k, MUSIC_LISTS[k] || []]; }
   // next song of a playlist: a random start, then round the list (never the same song twice running)
   _nextSong(slot) {
     const [k, list] = this._musicList(slot), rot = this._mRot || (this._mRot = {});
+    if (!list.length) return null;
     rot[k] = rot[k] === undefined ? (this._rand() * list.length) | 0 : (rot[k] + 1) % list.length;
     return list[rot[k]];
   }
@@ -716,8 +729,9 @@ export class DriftAudio {
     if (want && (this._mEnter || !cur || cur.slot !== want)) {
       this._mEnter = false;
       const back = want !== 'drive' && mv.find((v) => v.slot === want && v.src && !v.dead);   // menu/garage resume
-      cur = back || { slot: want, song: this._nextSong(want), g: this._gain(0, this.musicDrive), src: null, buf: null, stopT: 0, dead: false };
-      if (!back) mv.push(cur);
+      const sg = back ? null : this._nextSong(want);
+      cur = back || (sg ? { slot: want, song: sg, g: this._gain(0, this.musicDrive), src: null, buf: null, stopT: 0, dead: false, t0: 0 } : null);   // no song: silence
+      if (cur && !back) mv.push(cur);
     } else if (!want) cur = null;
     this._mCur = cur;
     const kill = (v) => { v.dead = true; if (v.src) { try { v.src.stop(); } catch (e) { /* stopped */ } v.src.disconnect(); v.src = null; } v.g.disconnect(); const i = mv.indexOf(v); if (i >= 0) mv.splice(i, 1); };
@@ -731,22 +745,67 @@ export class DriftAudio {
     if (!cur) return;
     clearTimeout(cur.stopT);
     if (!this.offline && ctx.state === 'suspended') { const p = ctx.resume(); if (p && p.catch) p.catch(() => {}); }   // a sleeping context (paused menus) wakes for its music
-    const fadeIn = () => {
+    const fadeIn = (dur = xf, at = ctx.currentTime) => {
       const t = ctx.currentTime, g = cur.g.gain, n = 32, from = g.value, to = MUSIC_LEVEL[cur.slot] * (cur.song.gain ?? 1), curve = new Float32Array(n);
       for (let i = 0; i < n; i++) curve[i] = from + (to - from) * Math.sin(i / (n - 1) * Math.PI / 2);
-      g.cancelScheduledValues(t); try { g.setValueCurveAtTime(curve, t, xf); } catch (e) { g.setTargetAtTime(to, t, xf / 3); }
+      g.cancelScheduledValues(t); try { g.setValueCurveAtTime(curve, Math.max(t, at), dur); } catch (e) { g.setTargetAtTime(to, t, dur / 3); }
     };
     if (cur.src) { fadeIn(); return; }
     this._musicBuf(cur.song).then((r) => {
-      if (!r || cur.dead || this._mCur !== cur || cur.src) return;
-      const src = ctx.createBufferSource(); src.buffer = r.buf; src.loop = true; src.loopStart = r.song.loopStart; src.loopEnd = r.song.loopEnd;
-      src.connect(cur.g); cur.g.gain.setValueAtTime(0, ctx.currentTime); src.start(); cur.src = src; cur.buf = r.buf;
-      fadeIn();
+      if (!r || cur.dead || this._mCur !== cur || cur.src) { if (this._mHit && this._mCur === cur && !cur.src) this._hitDone(null); return; }
+      const src = ctx.createBufferSource(); src.buffer = r.buf; src.loop = true; src.loopStart = r.song.loopStart || 0; src.loopEnd = r.song.loopEnd || 0;
+      src.connect(cur.g); cur.g.gain.setValueAtTime(0, ctx.currentTime);
+      // the title intro: start so the first downbeat lands `lead` s from now (or, after a first click, start right on it)
+      const hit = cur.slot === 'menu' ? cur.song.hitOffset : undefined; let when = ctx.currentTime, off = 0, fast = false;
+      if (hit != null && this._mHit) { const L = this._mHit.lead; when += Math.max(0, L - hit); off = Math.max(0, hit - L); fast = true; }
+      else if (hit != null && this._mFromHit) { off = hit; fast = true; }
+      if (cur.slot === 'menu') this._mFromHit = false;
+      src.start(when, off); cur.src = src; cur.buf = r.buf; cur.t0 = when - off;
+      fadeIn(fast ? 0.03 : xf, when);
+      if (this._mHit) this._hitDone(cur);
     });
   }
-  // the song's own file, or the placeholder track if that file is missing
-  _musicBuf(song) {
-    return this._load([song.file]).then(([b]) => (b ? { buf: b, song } : song === PLACEHOLDER ? null : this._load([PLACEHOLDER.file]).then(([f]) => (f ? { buf: f, song: PLACEHOLDER } : null))));
+  _musicBuf(song) { return this._load([song.file]).then(([b]) => (b ? { buf: b, song } : null)); }
+
+  /**
+   * [music] Title intro sync. Starts (or joins) the menu song so its first strong downbeat (song.hitOffset) plays `lead`
+   * seconds from now, scheduled on the AudioContext clock.
+   * Resolves { synced: true, hitAt (AudioContext time of the hit), hitPerf (performance.now() ms when it is heard,
+   * output latency included), bar (seconds per bar) } and calls onHit(hitAt) at that moment. If the menu song is already
+   * playing, the hit is its next downbeat at least `lead` away.
+   * Not possible yet (no user gesture so far, music OFF, ?mute, or the file failed): resolves { synced: false } at once.
+   * Run the intro unsynced then; the menu song starts on the first click right on its downbeat (unless music is off).
+   */
+  startMenuMusic({ onHit = null, lead = 0.35 } = {}) {
+    return new Promise((resolve) => {
+      const H = { onHit, lead: Math.max(0.05, +lead || 0.35), resolve };
+      if (this._mHit) this._mHit.resolve({ synced: false, hitAt: null });
+      this._mHit = null; this._mHitAt = null;
+      if (!this.ready || this.muted || !(this.vol.music > 0) || (!this.offline && this.ctx.state !== 'running')) { this._mFromHit = true; resolve({ synced: false, hitAt: null }); return; }
+      this._mHit = H;
+      const v = this._mCur;
+      if (v && v.slot === 'menu' && v.src && !v.dead) { this._hitDone(v); return; }
+      if (this._mSlot === 'menu') { this._mEnter = true; this._musicSync(0.3); } else this.setMusic('menu');
+      setTimeout(() => { if (this._mHit === H) this._hitDone(null); }, 8000);   // never left hanging (file failed to load)
+    });
+  }
+  /** AudioContext time of the last synced menu hit (startMenuMusic), or null. */
+  musicHitAt() { return this._mHitAt ?? null; }
+  /** Fetch the menu song early (during loading) so startMenuMusic() can start at once. Does nothing with music off / muted. */
+  preloadMenuMusic() { const s = (MUSIC_LISTS.menu || [])[0]; if (s && this.ready && !this.muted && this.vol.music > 0) this._musicBuf(s); }
+  _hitDone(v) {
+    const H = this._mHit; this._mHit = null; if (!H) return;
+    const s = v && v.song;
+    if (!v || !v.src || !s || s.hitOffset == null) { H.resolve({ synced: false, hitAt: null }); return; }
+    const ctx = this.ctx, now = ctx.currentTime, bar = s.bpm ? 240 / s.bpm : 0;
+    let pos = now - v.t0; const ls = s.loopStart || 0, le = s.loopEnd || v.buf.duration;
+    if (pos >= le) pos = ls + ((pos - ls) % (le - ls));
+    // first downbeat (hitOffset + n bars) at least `lead` ahead of the play position
+    const n = bar ? Math.max(0, Math.ceil((pos + H.lead - s.hitOffset - 1e-4) / bar)) : 0;
+    const hitAt = now + (s.hitOffset + n * bar - pos), lat = ctx.outputLatency || ctx.baseLatency || 0, ms = (hitAt - now + lat) * 1000;
+    this._mHitAt = hitAt;
+    if (H.onHit) setTimeout(() => { try { H.onHit(hitAt); } catch (e) { console.warn('[audio] onHit', e); } }, Math.max(0, ms));
+    H.resolve({ synced: true, hitAt, hitPerf: (typeof performance !== 'undefined' ? performance.now() : 0) + ms, bar });
   }
   // a hard hit pushes the music down a little for a moment (only in the drive slot, never more than ~3 dB)
   _musicHit(k) {
@@ -1915,5 +1974,6 @@ export const AUDIO_CREDITS = [
   'Engine and exhaust recordings: "Oldsmobile 442 - engine and exhaust sound" by Luciano\'s Classics, "BMW M5 E60 - engine and exhaust sound" by asTUBE, "Peugeot 406 Turbo (HKS blow-off valve) - engine and exhaust sound" by nick7100, via Wikimedia Commons, CC BY 3.0 (edited: trimmed, looped, pitch-shifted).',
   'Engine recordings (CC BY 3.0, via Wikimedia Commons, edited): "Porsche 911 GT3 RS (991)" by Automotion Media, "Porsche 911 GT3 RS" by Supercars67, "Ferrari F40" by Car Trends, "Shelby GT350" by Triple A Dogs, "Ford Mustang GT (S550)" by Cestni dirkač, "Hyundai i30 N" by DL Automotive Experience (each titled "… - engine and exhaust sound").',
   'Car-specific engine loops (CC BY 3.0, via Wikimedia Commons, edited: pitch-tracked, pitch-flattened, looped): "Honda S2000" by Y Racing, "Nissan 350Z" by KG\'s Garage, "Nissan Skyline GT-R R34" by Matteo Torrisi Officina Del Pilota, "Nissan Skyline" by D9 x (each titled "… - engine and exhaust sound").',
+  'Music: Future Chillout Beat and Dark Tech Beat (Envato Elements); Let It Flow by Scientific, Neon Raceway by ELFL, Erupt by AGST, Sunset Rider by Speedy The Spider, Matrix by BLUE STEEL, Takiti by Lawd Ito, Callisto 8 by Ben Elson (Epidemic Sound); The New World by Ardie Son, Tethered to the Sky by Danny Shields, Malibu by Igor Vitte, Thank God You Left by ZISO (Artlist). Used under license.',
   'All other sound effects and ambiences: freesound.org contributors (CC0) and Pixabay Content License; full list in drift/audio/CREDITS.md.',
 ];

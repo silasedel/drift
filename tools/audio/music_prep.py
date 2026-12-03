@@ -25,7 +25,7 @@ def encode(inp, out, lufs):
     j = json.loads(m[m.rindex('{'):m.rindex('}') + 1])
     af = (f"loudnorm=I={lufs}:TP=-1.5:LRA=11:measured_I={j['input_i']}:measured_TP={j['input_tp']}:measured_LRA={j['input_lra']}"
           f":measured_thresh={j['input_thresh']}:offset={j['target_offset']}:linear=true")
-    run(['ffmpeg', '-v', 'error', '-y', '-i', inp, '-af', af, '-ar', str(SR), '-ac', '2', '-c:a', 'libopus', '-b:a', '128k', '-vbr', 'on', out])
+    run(['ffmpeg', '-v', 'error', '-y', '-i', inp, '-vn', '-af', af, '-ar', str(SR), '-ac', '2', '-c:a', 'libopus', '-b:a', '128k', '-vbr', 'on', out])
     return j
 
 def tempo(x):

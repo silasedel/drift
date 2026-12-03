@@ -75,3 +75,21 @@ a synthesized firing-pulse voice.
 - e_z33_on_2600/3400.ogg, e_z33_off_3400.ogg — "Nissan 350Z - engine and exhaust sound (YouTube zNpHriHrNl0).opus", KG's Garage (YouTube), CC BY 3.0 — https://commons.wikimedia.org/wiki/File:Nissan_350Z_-_engine_and_exhaust_sound_(YouTube_zNpHriHrNl0).opus
 - e_r34_on_2100/2900/3800.ogg, e_r34_off_2100.ogg — "Nissan Skyline GT-R R34 - engine and exhaust sound (YouTube GWgYGT9IM4E).opus", Matteo Torrisi Officina Del Pilota (YouTube), CC BY 3.0 — https://commons.wikimedia.org/wiki/File:Nissan_Skyline_GT-R_R34_-_engine_and_exhaust_sound_(YouTube_GWgYGT9IM4E).opus
 - e_skyline_on_3800.ogg — "Nissan Skyline - engine and exhaust sound (YouTube 96H5NNx74rQ).opus", D9 x (YouTube), CC BY 3.0 — https://commons.wikimedia.org/wiki/File:Nissan_Skyline_-_engine_and_exhaust_sound_(YouTube_96H5NNx74rQ).opus
+
+## Music (licensed from the owner's Artlist, Epidemic Sound and Envato Elements subscriptions; Dec 2026)
+Each track was normalized to -16 LUFS (true peak -1.5 dBTP) and encoded as Ogg Opus at 128 kbps with
+tools/audio/music_prep.py; loop points are whole bars found by matching the waveform at the seam.
+- music_menu.ogg — "Future Chillout Beat", Envato Elements (artist not recorded in the downloaded file) — title screen and map select
+- music_garage.ogg — Scientific, "Let It Flow", Epidemic Sound — garage
+- music_lot.ogg — ELFL, "Neon Raceway", Epidemic Sound — the lot
+- music_airfield.ogg — AGST, "Erupt", Epidemic Sound — airfield
+- music_harbor.ogg — "Dark Tech Beat", Envato Elements (artist not recorded in the downloaded file) — harbor
+- music_valley.ogg — Ardie Son, "The New World", Artlist — valley
+- music_heights.ogg — Danny Shields, "Tethered to the Sky", Artlist — Glacier Pass
+- music_coast.ogg — Igor Vitte, "Malibu", Artlist — coast
+- music_redrock.ogg — Speedy The Spider, "Sunset Rider", Epidemic Sound — Red Rock
+- music_city.ogg — BLUE STEEL, "Matrix", Epidemic Sound — Night City
+- music_sakura.ogg — ZISO, "Thank God You Left", Artlist — Sakura Pass
+- music_island.ogg — Lawd Ito, "Takiti", Epidemic Sound — Volcano Island
+- music_ring.ogg — Ben Elson, "Callisto 8", Epidemic Sound — the Ring
+- The circuits (circuit, cota) have no music.
