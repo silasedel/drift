@@ -53,6 +53,7 @@ const BARRIER = {
   metal:     { sparks: 1.5, tint: C(1.0, 0.93, 0.78), h: [0.15, 0.85], life: 1.15, speed: 1.1, bounce: 0.46, chunks: 0.05, dust: 0.0, flecks: 0.3 },
 };
 
+const clamp01 = (x) => Math.max(0.4, Math.min(1, x));
 export class DriftFX {
   constructor(game) {
     this.game = game;
@@ -112,11 +113,15 @@ export class DriftFX {
   // budget = full-resolution screens' worth of smoke fragments per frame; scale² of it is what the stage really shades.
   _tierApply() {
     const r = this.game.renderer, tier = (r && r.qualityName) || 'high';
-    if (tier === this._tier) return; this._tier = tier;
+    // [lead] load (0.4..1, from game.frameLoad): heavy moments (crash, long drift, big smoke) shrink the smoke fill budget
+    // for a moment so the frame rate holds; it recovers as soon as frames are back on time
+    const load = Math.round(clamp01(this.game.frameLoad ?? 1) * 10) / 10;
+    if (tier === this._tier && load === this._load) return; const tierChanged = tier !== this._tier; this._tier = tier; this._load = load;
     const T = TIERS[tier] || TIERS.high, g = this.game;
-    if (this.stage) { this.stage.scale = T.scale; this.stage.probe = tier === 'ultra'; }
-    if (g.smoke) g.smoke.params.fillBudget = this.low ? Math.min(T.budget, 3) : T.budget;
-    this.plume.params.fillBudget = T.budget * 0.5;
+    if (this.stage && tierChanged) { this.stage.scale = T.scale; this.stage.probe = tier === 'ultra'; }
+    if (g.smoke) g.smoke.params.fillBudget = (this.low ? Math.min(T.budget, 3) : T.budget) * load;
+    this.plume.params.fillBudget = T.budget * 0.5 * load;
+    if (!tierChanged) return;
     if (this.mapId && this.M) this.air.setDensity((this.low ? 0.45 : 1) * T.air);
   }
 

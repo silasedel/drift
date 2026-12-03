@@ -99,7 +99,7 @@ export class Game {
     await this.loadCarModel(this.save.car);
     // [rp] 'auto' quality: a ~0.2 s GPU benchmark of the loaded scene picks the tier (null when it cannot measure, e.g. a hidden tab); dynamic resolution covers the rest
     // [lead] auto quality keeps 60 FPS: when the lowest render scale still misses it, drop one tier (never below medium)
-    this.renderer.onSlow = () => { if (this.settings.quality !== 'auto') return false; const n = ['ultra', 'high', 'medium'], k = n.indexOf(this.renderer.qualityName); if (k < 0 || k >= n.length - 1) return false; this.renderer.applyQuality(n[k + 1]); this.level && this.level.setupShadows(this.renderer.q); return true; };
+    this.renderer.onSlow = (last) => { if (this.settings.quality !== 'auto') return false; const n = last ? ['ultra', 'high', 'medium', 'low'] : ['ultra', 'high', 'medium'], k = n.indexOf(this.renderer.qualityName); if (k < 0 || k >= n.length - 1) return false; this.renderer.applyQuality(n[k + 1]); this.level && this.level.setupShadows(this.renderer.q); return true; };
     if (this.settings.quality === 'auto' && !P.has('dev')) { try { const b = this.autoTier = await this.renderer.benchmarkTier(); if (b && b.tier !== this.renderer.qualityName) { this.renderer.applyQuality(b.tier); this.level.setupShadows(this.renderer.q); } } catch (e) { /* keep the default tier */ } }
     this.booting = false; this.menus.loading(false);
     if (devMap) { this.boot_.el && this.boot_.el.remove(); this.boot_.el = null; } else await this.boot_.finish();
@@ -114,7 +114,7 @@ export class Game {
 
   carOf(id) { return this.carList.find((c) => c.id === id) || this.carList[0]; }
   cars() { return this.carList.map((c) => ({ id: c.id, name: c.name, class: c.class, resembles: '', blurb: c.blurb || '', drivetrain: c._spec.drivetrain, stats: c._rate.stats, real: c._rate.real, paints: c.paints || [], paintInfo: c.paintInfo || [] })); }
-  maps() { return MAP_ORDER.map((id) => { const m = MAPS[id], st = m.track.stats; let L = 0; for (const s of m.track.segs) L += s.len || 0; return { id, name: m.name, sub: m.sub, difficulty: m.difficulty, like: m.like || null, loop: !!m.track.loop, laps: 0, lengthKm: st ? +(+st.km).toFixed(2) : +(L / 1000).toFixed(2), corners: st ? st.corners : m.track.segs.filter((s) => Math.abs(s.turn) > 30).length, best: this.save.bests[id] || null, targets: m.targets }; }); }
+  maps() { return MAP_ORDER.map((id) => { const m = MAPS[id], st = m.track.stats; let L = 0; for (const s of m.track.segs) L += s.len || 0; return { id, name: m.name, sub: m.sub, difficulty: m.difficulty, like: m.like || null, loop: !!m.track.loop, laps: m.laps || 0, lengthKm: st ? +(+st.km).toFixed(2) : +(L / 1000).toFixed(2), corners: st ? st.corners : m.track.segs.filter((s) => Math.abs(s.turn) > 30).length, best: this.save.bests[id] || null, targets: m.targets }; }); }
   credits() { return this.carList.filter((c) => c.credit).map((c) => `${c.name}: ${c.credit}`).concat(this.audioCredits || []); }
   saveSoon() { clearTimeout(this._st); this._st = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(this.save)); } catch (e) { /* ignore */ } }, 500); }
   applySettings() {
@@ -207,7 +207,7 @@ export class Game {
     const def = MAPS[this.mapId];
     this.parkCar();
     this.scoring.reset(); this.skids && this.skids.clear(); this.smoke && this.smoke.clear(); resetCones(this.level);
-    this.run = { countdown: 3.4, last: 4, time: 0, finished: false, finishT: 0, wrongT: 0, limit: def.timeLimit || 0, free: !!def.free, loop: !!(this.level.road && this.level.road.loop), lap: 1, laps: [], cross: 0, lapScore0: 0, lapTime0: 0 };
+    this.run = { countdown: 3.4, last: 4, time: 0, finished: false, finishT: 0, wrongT: 0, limit: def.timeLimit || 0, free: !!def.free, loop: !!(this.level.road && this.level.road.loop), lap: 1, laps: [], cross: 0, lapScore0: 0, lapTime0: 0, best0: this.save.bests[this.mapId] || null };   // [lb] best0: the best before this run (loop maps update bests lap by lap)
     this.state = 'countdown'; this.fade = 1; this.cam.init = false; this.acc = 0;
     document.body.classList.add('ingame');
     this.hud.reset(); this.hud.show(true); this.hud.banner(def.name, def.sub);
@@ -226,12 +226,13 @@ export class Game {
   finish() {
     const def = MAPS[this.mapId], sc = this.scoring, R = this.run; if (R.finished) return;
     R.finished = true; sc.finish();
-    const stars = sc.stars(def.targets), prev = this.save.bests[this.mapId], isBest = !prev || sc.score > prev.score;
-    if (isBest) this.save.bests[this.mapId] = { score: sc.score, stars, time: +sc.stats.time.toFixed(2) };
+    const lapBest = R.loop && !def.laps && R.laps.length ? Math.max(...R.laps.map((l) => l.score)) : null, score = lapBest ?? sc.score, t = def.targets || {};   // [lb] loop maps (ended from pause) score their best lap, like bests and the per-lap targets
+    const stars = lapBest !== null ? (score >= t.gold ? 3 : score >= t.silver ? 2 : score >= t.bronze ? 1 : 0) : sc.stars(def.targets), prev = R.loop ? R.best0 : this.save.bests[this.mapId], isBest = !prev || score > prev.score;   // [lb]
+    if (isBest && (!R.loop || def.laps)) this.save.bests[this.mapId] = { score: sc.score, stars, time: +sc.stats.time.toFixed(2) };   // [lb] loop bests are saved in lapDone()
     this.saveSoon();
     const i = MAP_ORDER.indexOf(this.mapId);
-    this.results = { map: this.mapId, mapName: def.name, car: this.save.car, score: sc.score, best: prev ? prev.score : null, isBest, stars, targets: def.targets, time: sc.stats.time, longestChain: sc.stats.longestChain, bestAngle: Math.round(sc.stats.bestAngle), topSpeedKmh: Math.round(sc.stats.topSpeed), hits: sc.stats.hits, drifts: sc.stats.drifts, wallTaps: sc.stats.wallTaps, links: sc.stats.links, next: MAP_ORDER[i + 1] || null };
-    this.audio.play('bank', { intensity: 1 }); this.hud.toast('RUN COMPLETE', sc.score.toLocaleString('en-US') + ' PTS', 2.2);
+    this.results = { map: this.mapId, mapName: def.name, car: this.save.car, score, laps: R.loop ? R.laps.slice() : undefined, best: prev ? prev.score : null, isBest, stars, targets: def.targets, time: sc.stats.time, longestChain: sc.stats.longestChain, bestAngle: Math.round(sc.stats.bestAngle), topSpeedKmh: Math.round(sc.stats.topSpeed), hits: sc.stats.hits, drifts: sc.stats.drifts, wallTaps: sc.stats.wallTaps, links: sc.stats.links, next: MAP_ORDER[i + 1] || null };   // [lb] score + laps
+    this.audio.play('bank', { intensity: 1 }); this.hud.toast('RUN COMPLETE', score.toLocaleString('en-US') + ' PTS', 2.2);   // [lb] score
   }
 
   // a lap of a closed circuit: there is no finish, every lap is scored on its own and the best one is kept
@@ -239,14 +240,18 @@ export class Game {
     const R = this.run, sc = this.scoring, def = MAPS[this.mapId], total = sc.score + Math.round(sc.chain);
     const lap = { score: total - R.lapScore0, time: +(R.time - R.lapTime0).toFixed(2) }; R.laps.push(lap); R.lap = R.laps.length + 1; R.lapScore0 = total; R.lapTime0 = R.time;
     const t = def.targets || {}, stars = lap.score >= t.gold ? 3 : lap.score >= t.silver ? 2 : lap.score >= t.bronze ? 1 : 0, prev = this.save.bests[this.mapId];
-    const best = !prev || lap.score > prev.score; if (best) { this.save.bests[this.mapId] = { score: lap.score, stars, time: lap.time }; this.saveSoon(); }
-    this.hud.toast('LAP ' + R.laps.length + (best ? ' · NEW BEST' : ''), lap.score.toLocaleString('en-US') + ' PTS', 2.4); this.audio.play('bank', { intensity: best ? 1 : 0.6 });
+    const best = !def.laps && (!prev || lap.score > prev.score); if (best) { this.save.bests[this.mapId] = { score: lap.score, stars, time: lap.time }; this.saveSoon(); }
+    this.hud.toast('LAP ' + R.laps.length + (def.laps ? ' / ' + def.laps : '') + (best ? ' · NEW BEST' : ''), lap.score.toLocaleString('en-US') + ' PTS', 2.4); this.audio.play('bank', { intensity: best ? 1 : 0.6 });
+    if (def.laps && R.laps.length >= def.laps && !R.finished) this.finish();   // [lead] fixed-lap race: done after the last lap
   }
 
   // ------------------------------------------------------------------ loop
   // [rp] the frame-rate governor now lives in the renderer (Renderer.autoScale: dynamic resolution from the frame interval and
   // GPU timer queries, no target reallocation hitch); it gets the true frame interval here, the physics step stays clamped.
-  loop(now) { if (this.halted) return; requestAnimationFrame((t) => this.loop(t)); let dt = (now - this.last) / 1000; this.last = now; if (!(dt > 0)) dt = 0.016; this.renderer.frameDt = dt; this.step(Math.min(dt, 0.05)); }
+  loop(now) { if (this.halted) return; requestAnimationFrame((t) => this.loop(t)); let dt = (now - this.last) / 1000; this.last = now; if (!(dt > 0)) dt = 0.016; this.renderer.frameDt = dt; this.trackLoad(dt); this.step(Math.min(dt, 0.05)); }
+  // [lead] fast frame-time watch (~0.25 s): frameLoad drops toward 0.4 when frames run long (a crash, a big smoke cloud) and
+  // climbs back to 1 once they are on time; the effects scale their smoke budget by it, so spikes do not cost the 60
+  trackLoad(dt) { if (!(dt > 0) || dt > 0.25) return; const hz = (this.renderer.drs && this.renderer.drs.hz) || 60, fm = 1 / hz; this._ema = this._ema ? this._ema + (dt - this._ema) * Math.min(1, dt / 0.25) : dt; const want = this._ema > fm * 1.08 ? Math.max(0.4, (this.frameLoad ?? 1) - dt * 2.5) : Math.min(1, (this.frameLoad ?? 1) + dt * 0.4); this.frameLoad = want; }
   step(dt) {
     this.time += dt; const t = this.time;
     this.remote.poll();
@@ -489,7 +494,7 @@ export class Game {
     d.throttle = v.throttle; d.brake = v.brake; d.handbrake = v.handbrake; d.steer = this.input.state.steer;
     d.angle = sc.angle; d.drifting = sc.drifting; d.grade = sc.grade; d.score = sc.score; d.chain = Math.round(sc.chain); d.mult = sc.mult; d.chainT = sc.chainT;
     d.progress = R.loop ? clamp(road.lapS(v.hintS) / road.lapLength, 0, 1) : R.free ? (R.limit ? clamp(R.time / R.limit, 0, 1) : null) : clamp((v.hintS - road.sStart) / (road.sFinish - road.sStart), 0, 1);
-    if (R.loop) { d.lap = R.lap; d.laps = 0; d.lapScore = sc.score + Math.round(sc.chain) - R.lapScore0; }
+    if (R.loop) { d.lap = Math.min(R.lap, def.laps || R.lap); d.laps = def.laps || 0; d.lapScore = sc.score + Math.round(sc.chain) - R.lapScore0; }
     d.practice = R.free; d.time = R.limit ? Math.max(0, R.limit - R.time) : R.time; d.best = (this.save.bests[this.mapId] || {}).score ?? null; d.targets = def.targets;
     d.offRoad = v.surf[0] !== 'road' && v.surf[1] !== 'road' && v.surf[2] !== 'road' && v.surf[3] !== 'road' && v.surf[2] !== 'kerb'; d.wrongWay = R.wrongT > 1.2; d.touch = this.isTouch && !this.remote.active;
     this.hud.update(d, dt);

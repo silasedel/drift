@@ -135,6 +135,7 @@ export const MAPS = {
   },
   // ---------------------------------------------------------------- extreme: orbital station trench
   ring: {
+    laps: 2,   // [lead] a race: two laps, then the results show the total time and score
     id: 'ring', name: 'THE RING', sub: 'Hairpins across a station hull: steel on both sides, no runoff', difficulty: 'EXTREME', song: 'ring',
     env: { ...LEVELS.ring.env, weather: 'none', sunDir: sun(52, 34), sunColor: 0xfff4e6, sunIntensity: 5.2, ambient: 0.9, hemiSky: 0x8c9cc8, hemiGround: 0x3c4250, fogDensity: 0.00004, fogUniform: 0, rays: 0.15, bloom: [0.3, 0.5, 1.0] },
     biome: { ...LEVELS.ring.biome, ...common, city: null, warp: 0, micro: 0, floorBump: 0, terraceH: 6, wallK: 2, mtnAmp: 0, tree: { thresh: 2, slopeMax: 0, line: 0 } },
@@ -206,7 +207,7 @@ export const MAP_ORDER = ['lot', 'valley', 'heights', 'redrock', 'ring', 'circui
 
 // [lead] wider roads everywhere but the open lot: every paved half-width (rw) and the shelf cut for it (w) × ROAD_WIDEN.
 // Done once here so per-corner widening keeps its proportions; shared option objects are scaled only once.
-export const ROAD_WIDEN = 1.2;
+export const ROAD_WIDEN = 1.35;
 {
   const seen = new WeakSet();
   const widen = (o) => { if (!o || typeof o !== 'object' || seen.has(o)) return; seen.add(o); if (typeof o.rw === 'number') o.rw = +(o.rw * ROAD_WIDEN).toFixed(2); if (typeof o.w === 'number') o.w = +(o.w * ROAD_WIDEN).toFixed(2); };
@@ -214,5 +215,18 @@ export const ROAD_WIDEN = 1.2;
     if (id === 'lot' || !MAPS[id] || !MAPS[id].track) continue;
     const tr = MAPS[id].track; widen(tr.defaults);
     for (const sg of tr.segs || []) widen(Array.isArray(sg) ? sg[2] : sg && (sg.o || sg));
+    // tight corners (radius under 45 m, 60 degrees or more) get another 25% on top, then the road returns to its width
+    let cur = tr.defaults.rw, curW = tr.defaults.w; const segs = tr.segs || [];
+    for (let k = 0; k < segs.length; k++) {
+      const sg = segs[k]; if (!sg || typeof sg !== 'object' || Array.isArray(sg)) continue;
+      if (typeof sg.rw === 'number' && !sg._wide) cur = sg.rw;
+      if (typeof sg.w === 'number') curW = sg.w;
+      const deg = Math.abs(sg.turn || 0), R = deg > 0 ? sg.len / (deg * Math.PI / 180) : 1e9;
+      if (deg >= 60 && R < 45) {
+        const base = cur; sg.rw = +(Math.max(sg.rw || 0, base) * 1.25).toFixed(2); sg._wide = true;
+        if (curW < sg.rw + 2) { sg.w = +(sg.rw + 2).toFixed(2); const nw = curW; const nx2 = segs[k + 1]; if (nx2 && typeof nx2 === 'object' && typeof nx2.w !== 'number') nx2.w = nw; }   // keep cut walls clear of the wider road
+        const nx = segs[k + 1]; if (nx && typeof nx === 'object' && typeof nx.rw !== 'number') nx.rw = base;
+      }
+    }
   }
 }

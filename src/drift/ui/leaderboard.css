@@ -1,0 +1,28 @@
+/* DRIFT WORLD — leaderboard (results box + LEADERBOARDS page). Uses the menu variables from style.css. */
+.lb-res { min-height: 2.4rem; }
+.lb-res > div em { font-family: var(--disp); font-style: italic; font-weight: 800; font-size: 0.85rem; color: var(--mute); }
+.lb-res > div.me em { color: var(--acc-hi); }
+.lb-res > div.me { padding: 0 0.45rem; background: var(--acc-dim); }
+.lb-res .k { color: var(--acc-hi); }
+.lb-note { font-weight: 700; font-size: 0.72rem; letter-spacing: 0.2em; text-transform: uppercase; color: var(--mute); }
+.lb-form { display: inline-flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
+.lb-in { width: 11.5rem; height: 2.5rem; padding: 0 0.8rem; border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 0; outline: none; color: #fff; background: rgba(22, 22, 26, 0.9);
+  font-family: var(--disp); font-style: italic; font-weight: 800; font-size: 1.15rem; letter-spacing: 0.08em; text-transform: uppercase; pointer-events: auto; user-select: text; -webkit-user-select: text; }
+.lb-in::placeholder { color: var(--mute); opacity: 0.7; }
+.lb-in:focus, .lb-in.focus { border-color: var(--acc); box-shadow: 0 0 0 1px var(--acc); }
+.lb-in:disabled { opacity: 0.5; }
+.rs-cars .lb-err { min-width: 6rem; color: var(--amber); }
+.lb-page { max-width: 46rem; margin: 0 auto; display: flex; flex-direction: column; gap: 0.9rem; padding-bottom: 1.5rem; }
+.lb-card { min-height: 12rem; }
+.lb-card .lb-note { padding: 1.4rem 0; text-align: center; }
+.lb-table { display: flex; flex-direction: column; }
+.lb-row { display: grid; grid-template-columns: 2.6rem minmax(0, 1fr) minmax(0, 1fr) 7rem; align-items: baseline; gap: 0.8rem; padding: 0.38rem 0.5rem; border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
+.lb-row em { font-family: var(--disp); font-style: italic; font-weight: 800; font-size: 1.15rem; color: var(--mute); }
+.lb-row:nth-child(2) em { color: var(--gold); } .lb-row:nth-child(3) em { color: var(--silver); } .lb-row:nth-child(4) em { color: var(--bronze); }
+.lb-row .n { font-family: var(--disp); font-style: italic; font-weight: 800; font-size: 1.2rem; letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lb-row .c { font-weight: 700; font-size: 0.72rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lb-row b { font-family: var(--disp); font-style: italic; font-weight: 800; font-size: 1.3rem; text-align: right; font-variant-numeric: tabular-nums; }
+.lb-row.hd { border-bottom-color: var(--line); }
+.lb-row.hd em, .lb-row.hd .n, .lb-row.hd b { font-family: var(--body); font-style: normal; font-weight: 700; font-size: 0.66rem; letter-spacing: 0.24em; color: var(--mute); }
+.lb-row.me { background: var(--acc-dim); }
+.lb-row.me b { color: var(--acc-hi); }

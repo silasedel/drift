@@ -332,7 +332,7 @@ export class Renderer {
     const D = this.drs, pipe = this.pipe, L = D.ladder || (D.ladder = [1, 0.9, 0.8, 0.7, 0.6]);
     if ((typeof document !== 'undefined' && document.hidden) || !(dt > 0) || dt > 0.2) { D.n = 0; D.acc = 0; return; }
     D.n = (D.n || 0) + 1; D.acc = (D.acc || 0) + dt; D.cool = Math.max(0, (D.cool || 0) - dt);
-    if (D.acc < 0.75 || D.n < 12) return;
+    if (D.acc < 0.5 || D.n < 12) return;
     const avg = D.acc / D.n * 1000, gpu = pipe.gpuMs || 0; D.n = 0; D.acc = 0; D.avg = avg;
     if (!D.hz) D.hz = 60;
     if (avg < 10.4 && D.hz !== 120 && !D.no120) D.hz = 120;                          // frames this short: a high-refresh display
@@ -341,7 +341,7 @@ export class Renderer {
     const fm = 1000 / D.hz, budget = fm * 0.82, soft = D.hz === 120 ? 0.9 : 0.8;
     const floor = D.hz === 120 ? 0.9 : (D.tierFloor ? Math.max(D.min, 0.6) : soft);
     let i = L.indexOf(pipe.scale); if (i < 0) i = 0;
-    const slow = avg > fm * 1.15 || gpu > budget * 1.12;
+    const slow = avg > fm * 1.1 || gpu > budget * 1.1;
     if (slow && i < L.length - 1 && L[i + 1] >= floor) {
       i += 1; D.cool = 4; D.stuck = 0;
     } else if (slow) {                                                                  // at the floor for now
@@ -349,7 +349,7 @@ export class Renderer {
       if (D.hz === 120) { D.hz = 60; D.no120 = true; i = 0; D.cool = 4; }              // settle for 60, full sharpness
       else if (!D.tierFloor && this.onSlow && this.onSlow()) { i = 0; D.cool = 6; }     // cheaper effects, full sharpness
       else if (!D.tierFloor) { D.tierFloor = true; return; }                          // at medium: now resolution may go lower
-      else return;
+      else if (this.onSlow && this.onSlow(true)) { i = 0; D.cool = 6; }               // last resort on a very weak machine: low
     } else if (i > 0 && D.cool <= 0 && avg < fm * 1.04 && (!gpu || gpu * (L[i - 1] / L[i]) ** 2 < budget * 0.85)) { i--; D.cool = gpu ? 2.5 : 8; D.stuck = 0; }
     else { D.stuck = 0; return; }
     pipe.setScale(L[i]); pipe.gpuMs = 0;

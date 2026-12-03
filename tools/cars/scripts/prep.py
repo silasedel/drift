@@ -652,7 +652,7 @@ def retex_sidewall(wme, Rw):
         _swap_image(imr, pr, 'swr')
     log('sidewall retextured', im.name, W_, H_, 'texels', int(cov.sum()), 'tris', ntri, 'r', round(rmin, 3), round(rmax, 3))
 
-wheel_tris = 0; wheel_info = {}
+wheel_tris = 0; wheel_info = {}; axleQ = {}
 if have_wheels:
     for w in WID:
         c = Vector([float(v) for v in wc[w]])
@@ -662,6 +662,62 @@ if have_wheels:
         wn = empty('wheel_' + w, (0, 0, 0), par)        # the node the game spins; its meshes hang below it
         wo = join(wheels[w], 'wheelmesh_' + w)
         wo.data.transform(Matrix.Translation(-c)); wo.parent = wn
+        # the source wheel may carry camber / toe: spinning it about X would then sweep a cone (visible wobble). Find the true axle
+        # (the odd eigenvector of the area-weighted normal covariance of a body of revolution), lay the mesh onto X, and put the
+        # tilt on the non-spinning hub node instead, so the stance is kept and the wheel spins true.
+        if not CFG.get('noAxleFix'):
+            m_ = wo.data; n_ = len(m_.polygons)
+            pn_ = np.empty(n_ * 3, dtype=np.float32); m_.polygons.foreach_get('normal', pn_); pn_ = pn_.reshape(-1, 3).astype(np.float64)
+            pa_ = np.empty(n_, dtype=np.float32); m_.polygons.foreach_get('area', pa_)
+            pc_ = np.empty(n_ * 3, dtype=np.float32); m_.polygons.foreach_get('center', pc_); pc_ = pc_.reshape(-1, 3)
+            if n_ > 50:
+                # candidates: the axle as modeled (X) and normal-covariance fits over several radial bands; the judge is the measured
+                # runout of the tire over a full turn (outer radius and both side faces per 10-degree sector). Then a bounded polish.
+                cov_ = me_co(m_).astype(np.float64); rpc_ = np.hypot(pc_[:, 1], pc_[:, 2])
+                def nfit_(k0):
+                    sl = rpc_ > k0 * float(wr[w])
+                    if sl.sum() < 50: return None
+                    val_, vec_ = np.linalg.eigh((pn_[sl] * pa_[sl, None]).T @ pn_[sl])
+                    kk = int(np.argmax([abs(val_[i] - (val_.sum() - val_[i]) / 2) for i in range(3)])); a = vec_[:, kk]; a = a if a[0] > 0 else -a
+                    return a if a[0] > math.cos(math.radians(16)) else None
+                def runout_(ax):
+                    ax = ax / np.linalg.norm(ax); u = np.cross(ax, [0.0, 0.0, 1.0]); u /= np.linalg.norm(u); v = np.cross(ax, u)
+                    X = cov_ @ ax; Y = cov_ @ u; Z = cov_ @ v
+                    r0 = np.hypot(Y, Z); ring = r0 > 0.8 * r0.max()
+                    Y = Y - 0.5 * (Y[ring].min() + Y[ring].max()); Z = Z - 0.5 * (Z[ring].min() + Z[ring].max())
+                    r = np.hypot(Y, Z); R_ = r.max(); sec = (np.floor((np.arctan2(Z, Y) + math.pi) / (2 * math.pi) * 36).astype(int)) % 36
+                    rm = np.zeros(36); np.maximum.at(rm, sec, r)
+                    o = r > 0.88 * R_; xm = np.full(36, -9.0); xn = np.full(36, 9.0); np.maximum.at(xm, sec[o], X[o]); np.minimum.at(xn, sec[o], X[o])
+                    full = (xm > -8).sum() >= 34
+                    rad = float(rm.max() - rm[rm > 0].min()); axl = float(max(xm[xm > -8].max() - xm[xm > -8].min(), xn[xn < 8].max() - xn[xn < 8].min())) if full else 0.0
+                    return rad + 0.35 * axl
+                X0 = np.array([1.0, 0.0, 0.0]); base_ = runout_(X0); best_ = (X0, base_)
+                for k0 in (0.3, 0.55, 0.7, 0.8):
+                    a = nfit_(k0)
+                    if a is not None:
+                        ro = runout_(a)
+                        if ro < best_[1] - 0.0004: best_ = (a, ro)
+                if best_[0] is not X0:
+                    cur, cur_s = best_
+                    for step in (0.4, 0.15, 0.05):
+                        for _ in range(4):
+                            moved = False
+                            for dy_, dz_ in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                                cand = cur + np.array([0.0, dy_, dz_]) * math.tan(math.radians(step)); cand /= np.linalg.norm(cand)
+                                ro = runout_(cand)
+                                if ro < cur_s - 1e-5: cur, cur_s, moved = cand, ro, True
+                            if not moved: break
+                    best_ = (cur, cur_s)
+                a_ = best_[0]; ang_ = math.degrees(math.acos(max(-1.0, min(1.0, float(a_[0])))))
+                log('wheel', w, 'runout mm as modeled', round(base_ * 1000, 1), '-> fitted', round(best_[1] * 1000, 1))
+                if 0.1 < ang_ < 16:
+                    q_ = Vector([float(v) for v in a_]).rotation_difference(Vector((1, 0, 0)))
+                    Q_ = q_.to_matrix().to_4x4(); m_.transform(Q_)
+                    co_ = me_co(m_); rr_ = np.hypot(co_[:, 1], co_[:, 2]); ring_ = co_[rr_ > 0.8 * rr_.max()]
+                    dy_ = 0.5 * float(ring_[:, 1].min() + ring_[:, 1].max()); dz_ = 0.5 * float(ring_[:, 2].min() + ring_[:, 2].max())
+                    m_.transform(Matrix.Translation((0, -dy_, -dz_)))
+                    hub.rotation_mode = 'QUATERNION'; hub.rotation_quaternion = q_.inverted(); axleQ[w] = Q_
+                    log('wheel', w, 'axle tilt', round(ang_, 2), 'deg moved to the hub node; recentered', round(dy_ * 1000, 1), round(dz_ * 1000, 1), 'mm')
         # tyre / rim split by islands for materials that do not say which they are
         wme = wo.data; wn = [m.name for m in wme.materials]
         gen = [i for i, n in enumerate(wn) if n.split(':', 1)[0] == 'wheel']
@@ -704,7 +760,9 @@ if have_wheels:
         wheel_info[w] = {'c': [float(c[0]), float(c[1]), float(c[2])], 'r': Rw, 'rBox': float(wr[w]), 'w': tw, 'tyreX': tx, 'tris': tris(wo)}
         wheel_tris += tris(wo)
         if hubs[w]:
-            ho = join(hubs[w], 'caliper_' + w); ho.data.transform(Matrix.Translation(-c)); ho.parent = par; wheel_tris += tris(ho)   # front: under steer_XX (yaws, does not spin)
+            ho = join(hubs[w], 'caliper_' + w); ho.data.transform(Matrix.Translation(-c)); 
+            if w in axleQ: ho.data.transform(axleQ[w])                  # keep the caliper where it was once the hub node carries the tilt
+            ho.parent = par; wheel_tris += tris(ho)   # front: under steer_XX (yaws, does not spin)
             hc = me_co(ho.data); wheel_info[w]['hubBox'] = [np.round(hc.min(0), 3).tolist(), np.round(hc.max(0), 3).tolist()]
 
 # drop empty material slots on every mesh

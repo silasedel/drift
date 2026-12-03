@@ -7,6 +7,7 @@ import QRCode from 'qrcode';
 import { h, esc, num, clamp, ICON, ART_BASE, art, artImg, artBg } from './pedals.js';
 import { store } from './store.js';
 import { fmtTime } from './hud.js';
+import { resultsBoard, boardsPage } from './lbui.js';   // [lb]
 
 const DIRS = { ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1], ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0] };
 const TIERS = ['bronze', 'silver', 'gold'];
@@ -391,6 +392,7 @@ export class Menus {
     const earned = maps.reduce((a, m) => a + ((m.best && m.best.stars) || 0), 0);
     this.btn(list, 'DRIVE', maps.length ? `<i class="s1">${ICON.star}</i>${earned}/${maps.length * 3}` : '', () => this.push(() => this.mapsPage()), 'go').dataset.autofocus = '';
     this.btn(list, 'GARAGE', car ? esc(car.name) : '', () => this.push(() => this.garagePage()));
+    this.btn(list, 'LEADERBOARDS', '', () => this.push(() => boardsPage(this)));   // [lb]
     let cb;
     if (!g.isTouch) cb = this.btn(list, 'CONNECT PHONE', '', () => this.push(() => this.connectPage()));
     else this.btn(list, 'USE AS CONTROLLER', '', () => this.controllerModeModal());
@@ -635,6 +637,7 @@ export class Menus {
     const list = h('div', 'fm-list', L);
     this.btn(list, 'RESUME', '', () => g.resume(), 'go').dataset.autofocus = '';
     this.btn(list, 'RESTART', '', () => g.restart());
+    if (g.run && g.run.loop && g.run.laps.length && !g.run.finished && !(g.maps().find((m) => m.id === g.mapId) || {}).laps) this.btn(list, 'END SESSION', 'SCORE YOUR BEST LAP', () => { g.resume(); g.finish(); });   // [lb] loop maps have no finish line
     const coach = g.hud && g.hud.coach;
     if (coach && coach.active) this.btn(list, 'SKIP THE LESSON', '', () => { coach.skip(); g.resume(); });
     if (!g.isTouch) this.btn(list, 'CONNECT PHONE', g.remote && g.remote.connected ? '● CONNECTED' : 'SHOW QR CODE', () => this.push(() => this.connectPage()));
@@ -745,6 +748,7 @@ export class Menus {
     pick.classList.add('primary'); pick.dataset.autofocus = '';
     this.stack = [{ fn: () => {}, focus: -1 }];
     this.focusAuto();
+    resultsBoard(this, P, r, acts);   // [lb] top 5 + name entry, async (never blocks the results)
     // score count-up (the final value is already in the DOM; if frames are not running it simply stays)
     const vEl = C.querySelector('.v'), total = Math.round(r.score || 0);
     if (total > 0 && !document.documentElement.classList.contains('ui-static') && typeof requestAnimationFrame === 'function') {

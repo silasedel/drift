@@ -1,0 +1,107 @@
+// DRIFT WORLD — leaderboard store: top(mapId, n) and submit({ map, name, score, car }).
+// With leaderboard.config.js filled in it talks to Supabase's REST API (PostgREST) with plain fetch; otherwise it keeps
+// a per-device board in localStorage. Both return rows { name, score, car, created_at } sorted best first, and both
+// reject on failure so the UI can show "Leaderboard offline". Names are re-checked on the way out (bad ones read PLAYER).
+import config from './leaderboard.config.js';
+import { cleanName, displayName } from './namefilter.js';
+
+export const SCORE_MAX = 1000000;   // must match the check constraint in docs/LEADERBOARD_SETUP.md
+const LOCAL_KEY = 'driftworld.lb.v1', NAME_KEY = 'driftworld.lb.name', KEEP = 50, TIMEOUT = 6000, MIN_GAP = 5000;
+
+const url = String((config && config.supabaseUrl) || '').trim().replace(/\/+$/, '');
+const key = String((config && config.supabaseAnonKey) || '').trim();
+
+const tidy = (rows, n) => (Array.isArray(rows) ? rows : [])
+  .filter((r) => r && Number.isFinite(Number(r.score)))
+  .map((r) => ({ name: displayName(r.name), score: Math.round(Number(r.score)), car: String(r.car || '').slice(0, 40), created_at: r.created_at || '' }))
+  .sort((a, b) => b.score - a.score || String(a.created_at).localeCompare(String(b.created_at)))
+  .slice(0, n);
+
+// ---------------------------------------------------------------- local (this device only)
+const local = {
+  kind: 'local',
+  read() { try { const o = JSON.parse(localStorage.getItem(LOCAL_KEY) || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } },
+  async top(map, n) { return tidy(this.read()[map], n); },
+  async submit(row) {
+    const all = this.read(), list = Array.isArray(all[row.map]) ? all[row.map] : [];
+    list.push({ ...row, created_at: new Date().toISOString() });
+    list.sort((a, b) => b.score - a.score); all[row.map] = list.slice(0, KEEP);
+    try { localStorage.setItem(LOCAL_KEY, JSON.stringify(all)); } catch (e) { throw new Error('storage unavailable'); }
+    return true;
+  },
+};
+
+// ---------------------------------------------------------------- Supabase (PostgREST, no SDK)
+async function req(path, opts = {}) {
+  const ctl = typeof AbortController === 'function' ? new AbortController() : null, t = ctl && setTimeout(() => ctl.abort(), TIMEOUT);
+  try {
+    const res = await fetch(url + '/rest/v1/' + path, { ...opts, signal: ctl && ctl.signal, headers: { apikey: key, Authorization: 'Bearer ' + key, ...(opts.headers || {}) } });
+    if (!res.ok) throw new Error('leaderboard HTTP ' + res.status);
+    return res;
+  } finally { if (t) clearTimeout(t); }
+}
+const remote = {
+  kind: 'supabase',
+  async top(map, n) {
+    const q = `scores?select=name,score,car,created_at&map=eq.${encodeURIComponent(map)}&order=score.desc,created_at.asc&limit=${n}`;
+    return tidy(await (await req(q)).json(), n);
+  },
+  async submit(row) {
+    await req('scores', { method: 'POST', headers: { 'Content-Type': 'application/json', Prefer: 'return=minimal' }, body: JSON.stringify(row) });
+    return true;
+  },
+};
+
+// ---------------------------------------------------------------- [lead] shared board on a free no-account JSON store
+// One record holds every map's top KEEP rows ({ v, maps: { valley: [...] } }); submit reads it, merges, writes it back.
+// It needs no sign-up, keeps working without anything running here, and rate-limits each player to 50 requests a day,
+// far more than a session uses. It is a free public test service: if it ever resets, the board starts empty again.
+const shared = String((config && config.sharedObjectId) || '').trim(), SHARED_API = 'https://api.restful-api.dev/objects/';
+let cache = null, cacheT = 0;
+async function sreq(opts = {}) {
+  const ctl = typeof AbortController === 'function' ? new AbortController() : null, t = ctl && setTimeout(() => ctl.abort(), TIMEOUT);
+  try {
+    const res = await fetch(SHARED_API + shared, { ...opts, signal: ctl && ctl.signal, headers: { 'Content-Type': 'application/json', ...(opts.headers || {}) } });
+    if (!res.ok) throw new Error('leaderboard HTTP ' + res.status);
+    return res.json();
+  } finally { if (t) clearTimeout(t); }
+}
+const sharedStore = {
+  kind: 'shared',
+  async load(fresh) { if (!fresh && cache && Date.now() - cacheT < 20000) return cache; const o = await sreq(); cache = (o && o.data && typeof o.data.maps === 'object') ? o.data : { v: 1, maps: {} }; cacheT = Date.now(); return cache; },
+  async top(map, n) { return tidy((await this.load()).maps[map], n); },
+  async submit(row) {
+    const d = await this.load(true), list = Array.isArray(d.maps[row.map]) ? d.maps[row.map] : [];
+    list.push({ name: row.name, score: row.score, car: row.car, created_at: new Date().toISOString() });
+    list.sort((a, b) => b.score - a.score); d.maps[row.map] = list.filter((r) => r && Number(r.score) > 0 && Number(r.score) <= SCORE_MAX).slice(0, KEEP);
+    await sreq({ method: 'PUT', body: JSON.stringify({ name: 'driftworld-leaderboard-v1', data: d }) });
+    cache = d; cacheT = Date.now(); local.submit(row).catch(() => {});   // a copy on this device too
+    return true;
+  },
+};
+
+const backend = url && key ? remote : shared ? sharedStore : local;
+let lastSubmit = 0;
+
+export const leaderboard = {
+  get kind() { return backend.kind; },
+  get online() { return backend.kind !== 'local'; },
+  /** best n rows for a map, best first */
+  top(mapId, n = 5) { return backend.top(String(mapId), Math.max(1, Math.min(100, n | 0))); },
+  /** would this score make the top n of the given list? */
+  places(list, score, n = 5) { return score > 0 && (list.length < n || score > list[n - 1].score); },
+  /** add a score; rejects with a readable message when the name or score is not accepted */
+  async submit({ map, name, score, car }) {
+    const c = cleanName(name);
+    if (!c.ok) throw new Error(c.reason);
+    score = Math.round(Number(score));
+    if (!(score > 0 && score <= SCORE_MAX)) throw new Error('Score out of range.');
+    if (!map || map === 'lot') throw new Error('This map has no leaderboard.');
+    const now = Date.now(); if (now - lastSubmit < MIN_GAP) throw new Error('Please wait a moment.');
+    lastSubmit = now;
+    return backend.submit({ map: String(map), name: c.name, score, car: String(car || '').slice(0, 40) });
+  },
+  lastName() { try { return localStorage.getItem(NAME_KEY) || ''; } catch (e) { return ''; } },
+  rememberName(n) { try { localStorage.setItem(NAME_KEY, n); } catch (e) { /* private mode */ } },
+};
+export default leaderboard;

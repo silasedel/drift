@@ -1,42 +1,43 @@
 vite v8.4.0 building client environment for production...
 transforming...
-✓ 187 modules transformed.
+✓ 192 modules transformed.
 rendering chunks...
 computing gzip size...
 dist_next/flight.html                            0.79 kB │ gzip:   0.41 kB
 dist_next/index.html                             1.03 kB │ gzip:   0.51 kB
+dist_next/assets/menus-E1qEELBT.css              2.36 kB │ gzip:   0.81 kB
 dist_next/assets/pedals-kKFHUdEo.css           191.47 kB │ gzip: 100.88 kB
 dist_next/assets/flight-NQCgcZSV.css           238.20 kB │ gzip: 142.63 kB
-dist_next/assets/dress_lot-DU1VBobU.js           0.04 kB │ gzip:   0.06 kB
+dist_next/assets/dress_lot-cf5t34f8.js           0.04 kB │ gzip:   0.06 kB
 dist_next/assets/store-C_pQ7TWN.js               0.77 kB │ gzip:   0.45 kB
 dist_next/assets/rolldown-runtime-BLXQ4ufn.js    0.77 kB │ gzip:   0.44 kB
-dist_next/assets/index-Br1V7SNL.js               1.13 kB │ gzip:   0.68 kB
-dist_next/assets/flight-Cpxe0f6V.js              1.28 kB │ gzip:   0.76 kB
+dist_next/assets/index-CkUINK3l.js               1.13 kB │ gzip:   0.67 kB
+dist_next/assets/flight-DwSpZ_7q.js              1.28 kB │ gzip:   0.76 kB
 dist_next/assets/touch-DZ9s3FBA.js               2.09 kB │ gzip:   0.89 kB
 dist_next/assets/preload-helper-DRvfxHwN.js      2.40 kB │ gzip:   1.15 kB
 dist_next/assets/looks-D8caJ4Zf.js               3.10 kB │ gzip:   1.24 kB
 dist_next/assets/pedals-p4eEDnNT.js              5.08 kB │ gzip:   2.25 kB
 dist_next/assets/link-m02Wk1lr.js                5.69 kB │ gzip:   2.49 kB
-dist_next/assets/skid-C5dmzlIT.js                6.57 kB │ gzip:   3.00 kB
+dist_next/assets/skid-Bf_1WuB1.js                6.57 kB │ gzip:   2.99 kB
 dist_next/assets/input-BmX0CCu-.js               7.95 kB │ gzip:   2.76 kB
-dist_next/assets/stage-BNAfBZ-U.js               8.10 kB │ gzip:   3.15 kB
+dist_next/assets/stage-QDjx28NY.js               8.10 kB │ gzip:   3.15 kB
 dist_next/assets/pad-CsTg5c-l.js                10.04 kB │ gzip:   3.78 kB
 dist_next/assets/pad-CK9q5g9Y.js                15.84 kB │ gzip:   6.65 kB
-dist_next/assets/exhaust-DjOq0gam.js            17.21 kB │ gzip:   6.84 kB
-dist_next/assets/assets-CjN18U3R.js             23.15 kB │ gzip:   5.86 kB
+dist_next/assets/exhaust-o-DEzewG.js            17.21 kB │ gzip:   6.84 kB
+dist_next/assets/assets-BhgoKXRP.js             23.15 kB │ gzip:   5.86 kB
 dist_next/assets/browser-Bh8J7Qmf.js            23.47 kB │ gzip:   8.86 kB
 dist_next/assets/hud-BCba7jRr.js                25.35 kB │ gzip:   9.87 kB
-dist_next/assets/driftfx-BSzFf1LY.js            27.14 kB │ gzip:  11.07 kB
-dist_next/assets/carmodel-ddVllQFJ.js           34.85 kB │ gzip:  12.92 kB
-dist_next/assets/smoke-BkzZG3Oz.js              38.66 kB │ gzip:  15.64 kB
-dist_next/assets/GLTFLoader-Dv58qYbf.js         45.49 kB │ gzip:  13.33 kB
-dist_next/assets/menus-EM_HK7aY.js              47.32 kB │ gzip:  17.55 kB
+dist_next/assets/driftfx-C7G51w-c.js            27.28 kB │ gzip:  11.13 kB
+dist_next/assets/carmodel-NyUMxArI.js           34.85 kB │ gzip:  12.92 kB
+dist_next/assets/smoke-SzrxTHqJ.js              38.66 kB │ gzip:  15.64 kB
+dist_next/assets/GLTFLoader-B72LfHML.js         45.49 kB │ gzip:  13.33 kB
+dist_next/assets/menus-CKJXzLET.js              57.51 kB │ gzip:  21.70 kB
 dist_next/assets/audio-DmIIugEQ.js              58.86 kB │ gzip:  20.81 kB
-dist_next/assets/game-CxHXR3r5.js              136.64 kB │ gzip:  48.19 kB
-dist_next/assets/game-6MGjDcAv.js              267.04 kB │ gzip: 104.35 kB
+dist_next/assets/game-CU03oE9V.js              136.64 kB │ gzip:  48.19 kB
+dist_next/assets/game-CLz7JlB5.js              268.34 kB │ gzip: 104.85 kB
 dist_next/assets/noise-Q_IAvfor.js             271.92 kB │ gzip:  73.28 kB
-dist_next/assets/remote-_qCTEO42.js            823.80 kB │ gzip: 251.31 kB
+dist_next/assets/remote-D9pArLnc.js            823.83 kB │ gzip: 251.31 kB
 
 [INEFFECTIVE_DYNAMIC_IMPORT] src/drift/dress_lot.js is dynamically imported by src/drift/world.js but also statically imported by src/drift/dress.js, dynamic import will not move module into another chunk.
 
-✓ built in 319ms
+✓ built in 288ms
