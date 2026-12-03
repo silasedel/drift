@@ -54,6 +54,10 @@ export class Impacts {
       const A = src.A, st = src.stride, n = src.n();
       for (let i = 0; i < n; i++) { const b = i * st, dx = A[b + 12] - o.x, dz = A[b + 14] - o.z; if (dx * dx + dz * dz < R * R) { targets.push({ src, b, base: A.slice(b, b + 16) }); minY = Math.min(minY, A[b + 13]); } }
     }
+    for (const e of L.bendRanges || []) {   // boards merged into a map's kit mesh (dress_circuit): their own vertex ranges turn
+      if ((e.x - o.x) ** 2 + (e.z - o.z) ** 2 > R * R) continue; minY = Math.min(minY, e.y);
+      for (const q of e.ranges) { const m = q.kit.meshOf && q.kit.meshOf[q.k]; if (!m) continue; const P = m.geometry.attributes.position, N = m.geometry.attributes.normal; targets.push({ range: true, m, a: q.a, b: q.b, P0: P.array.slice(q.a * 3, q.b * 3), N0: N.array.slice(q.a * 3, q.b * 3) }); }
+    }
     if (!targets.length) return;
     let py = minY; if (L.terrain) { const g = L.terrain.height(o.x, o.z); if (g > minY && g < minY + 1.2) py = g; }
     const bend = { o, targets, ax: tz, az: -tx, px: o.x, py, pz: o.z, th: 0, w: pole ? 0.5 + sp * 0.04 : 7 + sp * 0.45, to: pole ? 1.5 + Math.random() * 0.05 : clamp(0.85 + sp * 0.028, 0.85, 1.4) * (0.9 + Math.random() * 0.15), pole, live: true };
@@ -63,7 +67,15 @@ export class Impacts {
     _ax.set(B.ax, 0, B.az).normalize(); _r.makeRotationAxis(_ax, B.th);
     _t.makeTranslation(B.px, B.py, B.pz); _r.premultiply(_t); _t.makeTranslation(-B.px, -B.py, -B.pz); _r.multiply(_t);
     const seen = new Set();
-    for (const T of B.targets) { _m.fromArray(T.base).premultiply(_r); _m.toArray(T.src.A, T.b); seen.add(T.src); }
+    for (const T of B.targets) {
+      if (T.range) {
+        const P = T.m.geometry.attributes.position, N = T.m.geometry.attributes.normal;
+        for (let i = 0, n = T.b - T.a; i < n; i++) { _p.fromArray(T.P0, i * 3).applyMatrix4(_r).toArray(P.array, (T.a + i) * 3); _s.fromArray(T.N0, i * 3).transformDirection(_r).toArray(N.array, (T.a + i) * 3); }
+        for (const A of [P, N]) { A.clearUpdateRanges(); A.addUpdateRange(T.a * 3, (T.b - T.a) * 3); A.needsUpdate = true; }
+        continue;
+      }
+      _m.fromArray(T.base).premultiply(_r); _m.toArray(T.src.A, T.b); seen.add(T.src);
+    }
     for (const s of seen) s.done();
   }
 
@@ -230,8 +242,13 @@ export class Impacts {
     this.time += dt; if (!(dt > 0)) return;
     for (let i = this.bends.length - 1; i >= 0; i--) {
       const B = this.bends[i];
-      if (B.pole) { B.w += 1.84 * Math.sin(Math.max(0.05, B.th)) * dt; B.th += B.w * dt; if (B.th >= B.to) { B.th = B.to; B.w = -B.w * 0.18; if (Math.abs(B.w) < 0.12) B.live = false; } }
-      else { B.th += B.w * dt; B.w *= Math.exp(-dt * 2); if (B.th >= B.to) { B.th = B.to; B.w = -B.w * 0.22; if (Math.abs(B.w) < 0.25) B.live = false; } }
+      if (B.set) {                                         // folded: a small rebound that settles at the bent angle (bent steel stays bent)
+        B.w += ((B.to - B.th) * (B.pole ? 30 : 60) - B.w * (B.pole ? 5 : 9)) * dt; B.th = Math.min(B.to, B.th + B.w * dt);
+        if (Math.abs(B.w) < 0.04 && B.to - B.th < 0.01) { B.th = B.to; B.live = false; }
+      } else {
+        if (B.pole) B.w += 1.84 * Math.sin(Math.max(0.05, B.th)) * dt; else B.w *= Math.exp(-dt * 2);   // a pole falls under its own weight
+        B.th += B.w * dt; if (B.th >= B.to) { B.th = B.to; B.w = -B.w * (B.pole ? 0.18 : 0.22); B.set = true; }
+      }
       this._applyBend(B); if (!B.live) this.bends.splice(i, 1);
     }
     if (this.scatDirty && this.level.scatter) { if (++this.scatDirty > 2 || !this.bends.length) { this.level.scatter.update(this.level.focusS || 0, true); this.scatDirty = 0; } }

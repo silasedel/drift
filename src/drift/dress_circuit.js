@@ -21,6 +21,9 @@ class Kit {
   at(x, y, z, h) { this.ox = x; this.oy = y; this.oz = z; this.fx = Math.sin(h); this.fz = Math.cos(h); return this; }
   world() { this.ox = this.oy = this.oz = 0; this.fx = 1; this.fz = 0; return this; }          // points given directly in world coordinates
   buf(k) { let b = this.m.get(k); if (!b) this.m.set(k, b = { p: [], n: [], u: [], i: [] }); return b; }
+  // [coll] vertex ranges emitted since mark(): a board that can be bent over in place (impacts.js, level.bendRanges)
+  mark() { const o = {}; for (const [k, B] of this.m) o[k] = B.p.length / 3; return o; }
+  since(mk) { const r = []; for (const [k, B] of this.m) { const a = mk[k] || 0, b = B.p.length / 3; if (b > a) r.push({ kit: this, k, a, b }); } return r; }
   quad(k, a, b, c, d, uv) {            // corners counter-clockwise seen from the front, a -> b is left to right, a -> d is up
     const B = this.buf(k), o = B.p.length / 3, rx = -this.fz, rz = this.fx;
     const e1 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], e2 = [d[0] - a[0], d[1] - a[1], d[2] - a[2]];
@@ -53,7 +56,7 @@ class Kit {
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(B.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(B.n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(B.u, 2));
       g.setIndex(B.i); g.computeBoundingSphere();
-      const mat = mats[k] || mats.conc, m = new THREE.Mesh(g, mat); m.name = 'circuit:' + k;
+      const mat = mats[k] || mats.conc, m = new THREE.Mesh(g, mat); m.name = 'circuit:' + k; (this.meshOf || (this.meshOf = {}))[k] = m;   // [coll]
       m.castShadow = !mat.transparent && !mat.userData.flat; m.receiveShadow = true; group.add(m); tris += B.i.length / 3;
     }
     return tris;
@@ -291,8 +294,8 @@ export async function dressCircuit(level, A, put, at, rng, ctx = {}) {
     if (c.angle > 1.2) for (const d of runIn > 420 ? [300, 200, 100] : [150, 100, 50]) {
       const s = sA - d; if (Math.abs(tr.curvature(wrap(s))) > 0.004) continue;
       const p = RS(s, out * (rw(s) + 3.4)); if (clearance(p.x, p.z, 20) < 2.5) continue;
-      K.at(p.x, p.y, p.z, tr.heading(wrap(s))); K.box('steel', -0.03, 0, -0.03, 0.06, 1.3, 0.06, 1); K.box('white', -0.03, 0.75, -0.4, 0.05, 0.75, 0.8, 1); K.panel('b' + d, '-x', -0.04, 0.78, 0, 0.74, 0.7);
-      solids.push({ x: p.x, z: p.z, r: 0.08 }); boards++;
+      const mk = K.mark(); K.at(p.x, p.y, p.z, tr.heading(wrap(s))); K.box('steel', -0.03, 0, -0.03, 0.06, 1.3, 0.06, 1); K.box('white', -0.03, 0.75, -0.4, 0.05, 0.75, 0.8, 1); K.panel('b' + d, '-x', -0.04, 0.78, 0, 0.74, 0.7);
+      solids.push({ x: p.x, z: p.z, r: 0.08, breakaway: true }); (level.bendRanges || (level.bendRanges = [])).push({ x: p.x, y: p.y, z: p.z, ranges: K.since(mk) }); boards++;   // [coll] folds over when hit
     }
     // [sign] turn number on the outside at the turn-in point, square to the approach, in front of the barrier
     const turnNo = road.sLine != null ? lapCorners.filter((o) => (((o.sApex - road.sLine) % LAP) + LAP) % LAP <= (((c.sApex - road.sLine) % LAP) + LAP) % LAP).length - 1 : ci;   // Turn 1 = first corner past the start line
@@ -300,9 +303,9 @@ export async function dressCircuit(level, A, put, at, rng, ctx = {}) {
       for (const sN of [sA - 4, sA - 12, sA + 4]) {
         const tN = out * (rw(sN) + railOff - 0.9), p = RS(sN, tN); if (clearance(p.x, p.z, 20) < railOff - 1.6) continue;
         const k = turnNo, u0 = (k % 8) / 8, u1 = u0 + 1 / 8, v1 = 1 - Math.floor(k / 8) * 170 / 512, v0 = v1 - 170 / 512;
-        K.at(p.x, p.y, p.z, tr.heading(wrap(sN))); K.box('steel', -0.03, 0, -0.03, 0.06, 2.1, 0.06, 1); K.box('dark', -0.025, 1.17, -0.36, 0.05, 0.96, 0.72, 1);   // over the top of the barrier blocks
+        const mk = K.mark(); K.at(p.x, p.y, p.z, tr.heading(wrap(sN))); K.box('steel', -0.03, 0, -0.03, 0.06, 2.1, 0.06, 1); K.box('dark', -0.025, 1.17, -0.36, 0.05, 0.96, 0.72, 1);   // over the top of the barrier blocks
         K.quad('turnNo', [-0.055, 1.2, -0.33], [-0.055, 1.2, 0.33], [-0.055, 2.1, 0.33], [-0.055, 2.1, -0.33], [[u0, v0], [u1, v0], [u1, v1], [u0, v1]]);
-        solids.push({ x: p.x, z: p.z, r: 0.08 }); turnBoards++; break;
+        solids.push({ x: p.x, z: p.z, r: 0.08, breakaway: true }); (level.bendRanges || (level.bendRanges = [])).push({ x: p.x, y: p.y, z: p.z, ranges: K.since(mk) }); turnBoards++; break;   // [coll]
       }
     }
   }

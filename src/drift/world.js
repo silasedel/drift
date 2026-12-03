@@ -65,7 +65,7 @@ export async function buildDriftContent(level, progress) {
   progress(0.7, 'Dressing the roadside'); await tick();
   const scatter = level.scatter = new Scatter(level, level.q);
   if (def.biome.flora) scatter.buildFlora(def.biome.flora);
-  level.cones = []; level.solids = []; level.softPosts = []; level.instSets = []; level.impacts = null; level.farPlane = 0; level.lampHeads = []; level.lamps = [];   // [hd] softPosts
+  level.cones = []; level.solids = []; level.softPosts = []; level.instSets = []; level.bendRanges = []; level.impacts = null; level.farPlane = 0; level.lampHeads = []; level.lamps = [];   // [hd] softPosts
   // far scenery wrapped around the horizon
   const backdrop = await loadBackdrop(def.backdrop || def.like || def.id, env);   // [td] def.backdrop: a map can name its own horizon
   if (backdrop) { level.root.add(backdrop); level.updaters.push((dt, t, cam) => { if (cam) backdrop.position.copy(cam.position); }); }
