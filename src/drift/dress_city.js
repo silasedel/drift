@@ -24,6 +24,15 @@ const STREET = [
   { name: 'bld_b23', w: 19.2, d: 21.9, yaw: 0, glass: 0.2, k: 2 },
   { name: 'bld_off4', w: 32.0, d: 31.4, yaw: 0, glass: 0.16, k: 3 },
   { name: 'SHOPS' },                                                                       // a run of small shopfronts
+  // [assets] more of the other game's library (pages-gta6 web set, converted): an old brick mid-rise pair, a strip diner, a gas
+  // station on its forecourt, a two-storey motel round its parking lot
+  { name: 'bld_oldbrick', w: 24.7, d: 40.0, yaw: 0, glass: 0.18, k: 2 },
+  { name: 'bld_diner', w: 31.5, d: 11.2, yaw: 0, glass: 0.2, k: 1 },
+  { name: 'bld_gas', w: 48.4, d: 24.5, yaw: 0, glass: 0.2, k: 1 },
+  { name: 'bld_motel', w: 50.3, d: 42.6, yaw: 0, glass: 0.18, k: 1 },
+  { name: 'bld_oldbrick', w: 24.7, d: 40.0, yaw: 0, glass: 0.18, k: 2 },
+  { name: 'PARKING', w: 40, d: 32, yaw: 0 },                                                // [assets] a multi-storey parking deck (built here: there is no deck model in the library)
+  { name: 'SHOPS' },
 ];
 // small shops for the SHOPS runs: shallow fronts get a plain back building so the row reads solid from an angle
 const SHOPS = [
@@ -33,6 +42,7 @@ const SHOPS = [
 const SKY = [
   { name: 'tower_dark', r: 40, glass: 0.16 }, { name: 'tower_glass', r: 38, glass: 0.22 }, { name: 'tower_slim', r: 38, glass: 0.18 },
   { name: 'tower_ribbed', r: 40, glass: 0.18 }, { name: 'tower_blue', r: 36, glass: 0.22 }, { name: 'bld_off11', r: 36, glass: 0.16 }, { name: 'bld_b18', r: 48, glass: 0.16 },
+  { name: 'bld_gridtower', r: 56, glass: 0.2 }, { name: 'bld_redband', r: 42, glass: 0.18 }, { name: 'bld_podium', r: 66, glass: 0.18 }, { name: 'bld_concrete', r: 34, glass: 0.2 }, { name: 'bld_hotel', r: 42, glass: 0.18 },   // [assets]
 ];
 
 // Night facade: lit rooms behind the glass. World-space grid (3.4 m bays, 3.6 m floors) so every building gets its own
@@ -94,7 +104,11 @@ export async function dressCity(level, A) {
   const raised = (s, pad = 0) => inTag('ramp', s, pad) || inTag('viaduct', s, pad) || inTag('tunnel', s, pad);
   const _pr = {}; const clearOf = (x, z, need) => { tr.project(x, z, -1, _pr); return _pr.d - E(_pr.s) >= need; };
   const yAt = (s) => tr.y(Math.max(0, Math.min(tr.length, s)));
-  const lists = {}; const put = (name, x, y, z, yaw, sc = 1, hex = null) => (lists[name] || (lists[name] = [])).push([x, y, z, yaw, sc, hex]);
+  const lists = {};
+  // [assets] poles, signs and street furniture never stand where the car drives (the route cuts the inside corner of every square
+  // turn, so corner-based placements could land on the asphalt): anything of these kinds closer than 0.15 m to the wall is dropped
+  const POLE = /^(st_signal|st_lamp|lamp_arm|sg_|fu_(?!stormdrain)|st_hydrant|st_meter|st_shelter|palm_)/;
+  let dropped = 0; const put = (name, x, y, z, yaw, sc = 1, hex = null) => { if (POLE.test(name) && !clearOf(x, z, 0.15)) { dropped++; return; } (lists[name] || (lists[name] = [])).push([x, y, z, yaw, sc, hex]); };
   const boxes = [], glows = [], spots = [], decals = [], asphalt = [], walks = [], backs = [];
   const box = (x, y, z, sx, sy, sz, yaw, hex, k = 1) => boxes.push([x, y, z, sx, sy, sz, yaw, hex, k]);
   const sA = road.iMin * ds - 120, sB = road.iMax * ds + 160;
@@ -145,6 +159,22 @@ export async function dressCity(level, A) {
     const mesh = new THREE.Mesh(g, m); mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.name = 'city:sidewalks'; level.root.add(mesh);
   }
 
+  // [assets] multi-storey parking deck: five open levels of post-tensioned slabs on a column grid, spandrel walls round each
+  // level, a ramp, cars parked inside, cool fluorescent tubes under every slab; ground floor entrance on the street side
+  const deckCars = [];
+  const parkingDeck = (cx, y0, cz, yaw, w, d, seed) => {
+    const fx = Math.sin(yaw), fz = Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw), at = (u, v) => [cx + rx * u + fx * v, cz + rz * u + fz * v];
+    const LV = 5, FH = 3.1, CON = [0xa29e96, 0x9a968e, 0xaaa69e][seed % 3];
+    for (let L = 0; L <= LV; L++) {
+      const y = y0 + L * FH;
+      if (L > 0) { const [x, z] = at(0, 0); backs.push([x, y - 0.18, z, w, 0.36, d, yaw, CON, 0.95]); }                       // slab
+      if (L > 0) for (const [u, v, sw, sd] of [[0, d / 2 - 0.12, w, 0.24], [0, -d / 2 + 0.12, w, 0.24], [w / 2 - 0.12, 0, 0.24, d], [-w / 2 + 0.12, 0, 0.24, d]]) { const [x, z] = at(u, v); backs.push([x, y + 0.55, z, sw, 1.1, sd, yaw, 0xb4b0a8, 0.95]); }   // spandrel walls
+      if (L < LV) for (let u = -w / 2 + 0.4; u <= w / 2 - 0.3; u += (w - 0.8) / 5) for (let v = -d / 2 + 0.4; v <= d / 2 - 0.3; v += (d - 0.8) / 3) { const [x, z] = at(u, v); backs.push([x, y + FH / 2, z, 0.55, FH, 0.55, yaw, 0x8e8a84, 0.9]); }   // columns
+      if (L < LV) for (let u = -w / 2 + 4; u < w / 2 - 3; u += 7) { const [x, z] = at(u, d / 2 - 3); glows.push([x, y + FH - 0.25, z, 0.25, 0xdfeaff, 1.6]); }   // fluorescent tubes
+      if (L > 0 && L < LV + 1) for (let k = 0; k < 6; k++) if (hash(seed * 7 + L * 13 + k) < 0.55) { const [x, z] = at(-w / 2 + 3.5 + k * 5.6, -d / 2 + 4.2); deckCars.push([x, y + 0.02, z, yaw + (hash(k + L) < 0.5 ? 0 : Math.PI), hash(seed + L * 3 + k)]); }
+    }
+    { const [x, z] = at(w / 2 - 4, 0); for (let L = 0; L < LV; L++) backs.push([x, y0 + L * FH + FH / 2, z, 6, 0.3, d * 0.6, yaw, 0x8a867e, 0.9]); }   // ramp slabs (simplified)
+  };
   // ---- street walls: buildings at the back of the sidewalk, fronts to the street
   const mats = new Map();
   const bl = { }; for (const b of STREET) bl[b.name] = b;
@@ -168,6 +198,7 @@ export async function dressCity(level, A) {
       const ux = Math.cos(yaw), uz = -Math.sin(yaw); let ok = true;
       for (const [fa, fb] of [[-0.5, 0], [0.5, 0], [0, 0], [-0.5, 0.5], [0.5, 0.5], [-0.5, 1], [0.5, 1], [0, 1]]) { const x = cx + ux * w * fa - nx * dd * (fb - 0.5), z = cz + uz * w * fa - nz * dd * (fb - 0.5); if (!clearOf(x, z, SW + 0.2)) { ok = false; break; } }
       if (!ok) { d += 6; continue; }
+      if (pick.name === 'PARKING') { parkingDeck(cx, yAt(sMid) + CURB - 0.05, cz, yaw, w, dd, lot); d += w + 0.6; continue; }
       put(pick.name, cx, yAt(sMid) + CURB - 0.05, cz, yaw + pick.yaw, sc);
       if (pick.back) { const [bh, bd] = pick.back, bx = cx - nx * (dd / 2 + bd / 2), bz = cz - nz * (dd / 2 + bd / 2); backs.push([bx, yAt(sMid) + CURB + bh / 2 - 0.1, bz, w + 0.02, bh, bd, yaw, [0x4e3e36, 0x5c5048, 0x3e3a38][lot % 3], 0.9]); }
       const alley = !pick.back && hash(lot * 4.1) < 0.25;
@@ -263,19 +294,27 @@ export async function dressCity(level, A) {
     put('sg_oneway', V[0] - f0[0] * (rw + 1.5) + f0[1] * out * (rw + 1.0), y + CURB, V[1] - f0[1] * (rw + 1.5) - f0[0] * out * (rw + 1.0), Math.atan2(-f0[0], -f0[1]));
   }
 
-  // ---- along the sidewalks: lamps, hydrants, meters, bus shelters, palms; in the road: manholes
-  for (let s = sA + 10, m = 0; s < sB; s += 30, m++) for (const side of [-1, 1]) {
-    if (raised(s, 6) || outsideX(s, side) || inSide(s, side, 3) || (m + (side > 0 ? 1 : 0)) % 2) continue;
-    const i = Math.round(s / ds), h = tr.head[i], y = tr.py[i] + CURB, t = side * (road.rw[i] + road.railOff + 0.75), p = P(s, t);
-    put(hash(s * 0.37) < 0.7 ? 'st_lamp' : 'st_lamp2', p.x, y, p.z, h + (side < 0 ? Math.PI / 2 : -Math.PI / 2));
-    const hx = p.x - Math.cos(h) * -side * 0.7, hz = p.z + Math.sin(h) * -side * 0.7;
-    glows.push([hx, y + 5.5, hz, 0.24, LAMP, 2.2]); lampHead(level, hx, y + 5.5, hz, LAMP, 3, 0.35, 'lamp');
-    if (m % 2 === 0) spots.push(new THREE.Vector3(P(s, side * (road.rw[i] - 1.5)).x, y + 6.5, P(s, side * (road.rw[i] - 1.5)).z));
+  // ---- along the sidewalks: [assets] LA street lights: the library's cobra-head (lamp_arm, Street Lamp Set 1) on both curbs,
+  // staggered 17 m apart (34 m per side), arm out over the lanes, warm-white LED heads; each throws a soft pool of light on the
+  // asphalt (pools: additive decals, no extra lights) and registers with the halo pass. The ornamental lamps stay on the palm
+  // boulevard. A few real point lights follow the camera from head to head (lampPool below).
+  const pools = [];
+  for (let s = sA + 10, m = 0; s < sB; s += 17, m++) {
+    const side = m % 2 ? 1 : -1;
+    if (raised(s, 6) || outsideX(s, side) || inSide(s, side, 3) || nearX(s, -2)) continue;
+    const i = Math.round(s / ds), h = tr.head[i], y = tr.py[i] + CURB, t = side * (road.rw[i] + road.railOff + 0.55), p = P(s, t);
+    const orn = inTag('palms', s, 0);
+    if (orn) put(hash(s * 0.37) < 0.7 ? 'st_lamp' : 'st_lamp2', p.x, y, p.z, h + (side < 0 ? Math.PI / 2 : -Math.PI / 2));
+    else put('lamp_arm', p.x, y, p.z, Math.atan2(side * Math.cos(h), -side * Math.sin(h)), 1.1);
+    const reach = orn ? 0.7 : 3.4, hy = orn ? 5.5 : 8.3, hp = P(s, side * (road.rw[i] + road.railOff + 0.55 - reach));
+    glows.push([hp.x, y + hy, hp.z, orn ? 0.24 : 0.3, LAMP, orn ? 2.2 : 3.2]); lampHead(level, hp.x, y + hy, hp.z, LAMP, orn ? 3 : 4.5, 0.35, 'lamp');
+    const pp = P(s, side * (road.rw[i] * 0.55)); pools.push([pp.x, tr.py[i] + road.lift[i] + 0.03, pp.z, orn ? 9 : 13, h, 0.5 + hash(s) * 0.15]);
+    if (m % 3 === 0) spots.push(new THREE.Vector3(hp.x, y + hy - 0.6, hp.z));
   }
   for (let s = sA + 25, m = 0; s < sB; s += 14, m++) for (const side of [-1, 1]) {
     if (raised(s, 6) || outsideX(s, side) || inSide(s, side, 4)) continue;
     const i = Math.round(s / ds), h = tr.head[i], y = tr.py[i] + CURB, e = road.rw[i] + road.railOff, r = hash(m * 1.37 + side * 9);
-    if ((inTag('palms', s, 0) && m % 2 === 0) || r < 0.06) { const p = P(s + 3, side * (e + 1.5)); put('palm_coconut', p.x, y - 0.1, p.z, hash(m + side) * 6.28, 0.8 + hash(m * 3 + side) * 0.35); continue; }
+    if ((inTag('palms', s, 0) && m % 2 === 0) || r < 0.06) { const p = P(s + 3, side * (e + 1.5)); put(hash(m * 1.9 + side) < 0.8 ? 'palm_mex_tall' : 'palm_cal', p.x, y - 0.1, p.z, hash(m + side) * 6.28, 0.85 + hash(m * 3 + side) * 0.3); continue; }   // [assets] LA street palms (were coconut palms)
     const face = h + (side < 0 ? -Math.PI / 2 : Math.PI / 2);                                // +Z toward the street
     if (r < 0.16) { const p = P(s, side * (e + 0.55)); put('st_hydrant', p.x, y, p.z, h + hash(m) * 6.28); continue; }
     if (r < 0.3 && hash(Math.floor(s / 90) + side * 5) < 0.45) { for (let k = 0; k < 2; k++) { const p = P(s + k * 6.5, side * (e + 0.5)); put('st_meter', p.x, y, p.z, face); } continue; }
@@ -291,20 +330,59 @@ export async function dressCity(level, A) {
     if (inTag('viaduct', s, 0)) continue;
     const i = Math.round(s / ds), t = (hash(m * 7.7) - 0.5) * road.rw[i] * 1.4, p = P(s, t); put('st_manhole', p.x, tr.py[i] + road.lift[i] - 0.06, p.z, hash(m) * 6.28);
   }
-  // stop lines and crosswalks on the route itself at every intersection approach
-  for (const x of X) for (const [s, dir] of [[x.c.i0 * ds - x.rw - 6, 1], [x.c.i1 * ds + x.rw + 6, -1]]) {
-    const i = Math.round(s / ds), h = tr.head[i], y = tr.py[i] + road.lift[i];
-    for (let k = -Math.floor(road.rw[i]) + 1; k <= Math.floor(road.rw[i]) - 1; k++) { const p = P(s, k); decals.push([p.x, y + 0.012, p.z, 0.5, 3.0, h + Math.PI / 2, 1]); }
-    const ps = P(s - dir * 3.2, -dir * road.rw[i] / 2); decals.push([ps.x, y + 0.012, ps.z, road.rw[i] - 0.4, 0.45, h + Math.PI / 2, 1]);   // stop line across the lanes coming in
+  // [assets] intersection lighting: a cobra head on three corners of every intersection, arm toward the middle, and a pool of
+  // light over the crossing (the corner where the route turns in keeps its plaza, lit by the pole beside it)
+  for (const x of X) {
+    for (const [a2, b2] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+      const d = x.rw + 1.2, px = x.V[0] + x.f0[0] * a2 * d + x.f1[0] * b2 * d, pz = x.V[1] + x.f0[1] * a2 * d + x.f1[1] * b2 * d;
+      if (!clearOf(px, pz, 0.4)) continue;                                                   // the inside corner lies on the route's arc
+      const yaw = Math.atan2(x.V[0] - px, x.V[1] - pz) - Math.PI / 2 * 0;   // lamp_arm: arm along +Z
+      put('lamp_arm', px, x.y + CURB, pz, yaw, 1.1);
+      const hx = px + (x.V[0] - px) * 0.22, hz = pz + (x.V[1] - pz) * 0.22;
+      glows.push([hx, x.y + CURB + 8.3, hz, 0.3, LAMP, 3.2]); lampHead(level, hx, x.y + CURB + 8.3, hz, LAMP, 4.5, 0.35, 'lamp');
+    }
+    pools.push([x.V[0], x.y + 0.03, x.V[1], 2 * x.rw + 6, Math.atan2(x.f0[0], x.f0[1]), 0.55]);
+    spots.push(new THREE.Vector3(x.V[0], x.y + 7.5, x.V[1]));
   }
-
-  // ---- the tunnel: walls, ceiling, portal headwalls; sodium lamps in pairs
-  for (const g of tag('tunnel')) for (let s = g.s0; s < g.s1; s += 4) {
-    const p = P(s, 0), e = E(s) + 0.5, yaw = p.h;
-    box(p.x, p.y + 6.6, p.z, e * 2 + 1.6, 0.9, 4.2, yaw, 0x55585c);
-    for (const sd of [-1, 1]) { const q = P(s, sd * (e + 0.3)); box(q.x, p.y + 3.1, q.z, 0.8, 6.4, 4.2, yaw, 0x6a6c6e); const w = P(s, sd * (e - 0.25)); box(w.x, p.y + 0.45, w.z, 0.5, 0.9, 4.2, yaw, 0x8a8a86); }
-    if (Math.round((s - g.s0) / 4) % 4 === 0) for (const sd of [-1, 1]) { const q = P(s, sd * (e - 1.2)); glows.push([q.x, p.y + 5.9, q.z, 0.4, SODIUM, 3]); lampHead(level, q.x, p.y + 5.8, q.z, SODIUM, 3, 0.4, 'lamp'); if (sd > 0) spots.push(new THREE.Vector3(p.x, p.y + 5.4, p.z)); }
-    if (s === g.s0 || s + 4 >= g.s1) box(p.x, p.y + 8.6, p.z, e * 2 + 4, 3.2, 1.2, yaw, 0x5f6266);
+  // [assets] stop lines on the route, just before each intersection's own crosswalk (the crosswalks are drawn with the
+  // intersection, on the curb lines); the old route crosswalk 45 m before the corner (mid-block) is gone
+  for (const x of X) for (const [vx, vz, dir] of [[x.V[0] - x.f0[0] * (x.rw + 7.2), x.V[1] - x.f0[1] * (x.rw + 7.2), 1], [x.V[0] + x.f1[0] * (x.rw + 7.2), x.V[1] + x.f1[1] * (x.rw + 7.2), -1]]) {
+    const q = tr.project(vx, vz, x.c.sApex, {}); if (!q || Math.abs(q.t) > 4) continue;
+    const s = q.s, i = Math.round(s / ds), h = tr.head[i], y = tr.py[i] + road.lift[i];
+    const ps = P(s, -dir * road.rw[i] / 2); decals.push([ps.x, y + 0.012, ps.z, road.rw[i] - 0.4, 0.45, h + Math.PI / 2, 1]);
+  }
+  // ---- the tunnel [assets]: a downtown LA underpass (2nd / 3rd Street tunnel): cream glazed-tile walls with grime rising from
+  // the gutter and streaks under the haunch, a concrete ceiling with continuous LED strip lights along both haunches, raised
+  // service walkways with a pipe railing, gutters, red fire-hose cabinets and green emergency signs, concrete portal headwalls
+  // with the cross street running over each portal. Pools of light on the road every 8 m (decals) and halo heads.
+  const tunnelParts = [];
+  for (const g of tag('tunnel')) tunnelParts.push(g);
+  const tun = tunnelParts.length ? { s0: Math.min(...tunnelParts.map((g) => g.s0)), s1: Math.max(...tunnelParts.map((g) => g.s1)) } : null;
+  if (tun) {
+    const H = 5.9, WK = 1.15, strips = [];
+    for (let s = tun.s0; s < tun.s1; s += 4) {
+      const p = P(s, 0), e = E(s), k = Math.round((s - tun.s0) / 4);
+      for (const sd of [-1, 1]) {
+        const rl = P(s, sd * (e + WK - 0.12)); box(rl.x, p.y + 0.25 + 0.55, rl.z, 0.05, 1.1, 4.0, p.h, 0x9aa0a4, 0.9);                 // railing posts and rail (pipe, galvanised)
+        if (k % 2 === 0) { const rp = P(s, sd * (e + WK - 0.12)); box(rp.x, p.y + 0.25 + 1.12, rp.z, 0.07, 0.07, 4.0, p.h, 0xb4b8bc, 1); }
+        if (k % 12 === 3) { const fc = P(s, sd * (e + WK + 0.02)); box(fc.x, p.y + 1.45, fc.z, 0.12, 1.0, 0.8, p.h, 0xb3241c, 1); glows.push([P(s, sd * (e + WK - 0.04)).x, p.y + 1.45, P(s, sd * (e + WK - 0.04)).z, 0.06, 0xff6040, 2]); }   // fire-hose cabinet
+        if (k % 12 === 9) { const es = P(s, sd * (e + WK - 0.02)); box(es.x, p.y + 2.6, es.z, 0.06, 0.32, 0.9, p.h, 0x0e7a3a, 1); glows.push([es.x, p.y + 2.6, es.z, 0.14, 0x30ff80, 3]); }   // emergency exit sign
+        const ls = P(s, sd * (e + WK - 0.55)); strips.push([ls.x, p.y + H - 0.06, ls.z, p.h]);                                       // LED strip (continuous, 4 m pieces)
+      }
+      { const pp = P(s, 0); pools.push([pp.x, p.y + 0.03, pp.z, e * 1.5, p.h, 0.3, 1]); }                                           // overlapping: an even wash down the tube
+      if (k % 4 === 0) for (const sd of [-1, 1]) { const q = P(s, sd * (e + WK - 0.55)); lampHead(level, q.x, p.y + H - 0.2, q.z, LED, 2.2, 0.35, 'lamp'); if (sd > 0 && k % 8 === 0) spots.push(new THREE.Vector3(p.x, p.y + H - 0.8, p.z)); }
+    }
+    // portals: headwall with a cornice, the cross street's deck and its parapet on top, wing walls
+    for (const [s, dir] of [[tun.s0, -1], [tun.s1, 1]]) {
+      const p = P(s, 0), e = E(s) + WK, w = 2 * e + 2.4;
+      box(p.x, p.y + H + 1.5, p.z, w + 6, 3.0, 1.4, p.h, 0xa8a49a, 0.95);                                                      // headwall
+      box(P(s + dir * 0.75, 0).x, p.y + H + 3.1, P(s + dir * 0.75, 0).z, w + 6.4, 0.3, 0.5, p.h, 0xb8b4aa, 1);                    // cornice
+      const dk = P(s - dir * 9, 0); box(dk.x, p.y + H + 2.7, dk.z, w + 40, 0.5, 20, p.h, 0x5a5a5c, 0.9);                          // the street above (deck)
+      for (const sd of [-1, 1]) { const wq = P(s + dir * 6, sd * (e + 1.4)); box(wq.x, p.y + (H + 1) / 2, wq.z, 0.9, H + 1, 12, p.h, 0xa09c92, 0.95); }   // wing walls
+      for (let u = -w / 2 - 3; u <= w / 2 + 3; u += 2.5) { const q = P(s + dir * 0.4, u); box(q.x, p.y + H + 3.9, q.z, 0.08, 1.1, 0.08, p.h, 0x7a7e82, 1); }
+      { const q = P(s + dir * 0.4, 0); box(q.x, p.y + H + 4.4, q.z, w + 6, 0.08, 0.08, p.h, 0x8a8e92, 1); }
+    }
+    if (typeof document !== 'undefined') await tunnelShell(level, A, tun, P, E, H, WK, strips);
   }
   // viaduct and ramp: lamp standards on the parapets, piers below the deck
   for (const g of tag('viaduct').concat(tag('ramp'))) for (let s = g.s0 + 15; s < g.s1; s += 30) for (const sd of [-1, 1]) {
@@ -338,6 +416,7 @@ export async function dressCity(level, A) {
   for (const [k, l] of Object.entries(closureProps(level))) for (const c of l) put(k, ...c);   // the two ends of the route
   const TINT = { fu_pole: 0x5a4838, fu_mailbox: 0x39424e };   // these two came without their textures: weathered wood, painted steel
   for (const [name, list] of Object.entries(lists)) await instance(name, list, { tint: TINT[name] });
+  for (const c of deckCars) parked.push([CARS[Math.floor(c[4] * CARS.length)], c[0], c[1], c[2], c[3], PAINT[Math.floor(hash(c[4] * 9.1) * PAINT.length)]]);
   { const byCar = {}; for (const p of parked) (byCar[p[0]] || (byCar[p[0]] = [])).push([p[1], p[2], p[3], p[4], 1, p[5]]); for (const [k, l] of Object.entries(byCar)) await instance(k, l, { paint: true, cast: true }); }
   // side-street asphalt (under the road surface where they overlap) and painted decals
   if (asphalt.length) {
@@ -365,7 +444,72 @@ export async function dressCity(level, A) {
     decals.forEach((d, i) => { M4.compose(V3.set(d[0], d[1], d[2]), Q.setFromAxisAngle(UP, d[5]), S3.set(d[3], 1, d[4])); im.setMatrixAt(i, M4); im.setColorAt(i, COL.set(d[6] === 2 ? 0xc8a038 : 0xd0d0cc).multiplyScalar(0.62 + hash(d[0] + d[2]) * 0.2)); });
     im.receiveShadow = true; im.frustumCulled = false; im.name = 'city:paint'; level.root.add(im);
   }
+  if (pools.length && typeof document !== 'undefined') {
+    // [assets] light pools under the street lights: a soft warm ellipse on the asphalt per head (additive, unlit, fogged)
+    const c = document.createElement('canvas'); c.width = c.height = 128; const g2 = c.getContext('2d'), gr = g2.createRadialGradient(64, 64, 0, 64, 64, 64);
+    gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.35, 'rgba(255,255,255,0.55)'); gr.addColorStop(0.7, 'rgba(255,255,255,0.15)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g2.fillStyle = gr; g2.fillRect(0, 0, 128, 128);
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+    const m = new THREE.MeshBasicMaterial({ map: tex, color: 0xffd9a8, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: true, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, toneMapped: true });
+    const im = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), m, pools.length);
+    pools.forEach((q, i) => { M4.compose(V3.set(q[0], q[1], q[2]), Q.setFromAxisAngle(UP, q[4]), S3.set(q[3] * 1.25, 1, q[3])); im.setMatrixAt(i, M4); im.setColorAt(i, q[6] ? COL.setRGB(q[5] * 0.92, q[5] * 1.12, q[5] * 1.5) : COL.setRGB(q[5], q[5] * 0.86, q[5] * 0.66)); });   // q[6]: the tunnel's cool LED light
+    im.frustumCulled = false; im.renderOrder = 2; im.name = 'city:lightpools'; level.root.add(im);
+  }
   boxesMesh(level, boxes, { name: 'city:steel', roughness: 0.6, metalness: 0.4, cast: false }); boxesMesh(level, backs, { name: 'city:backs', roughness: 0.92, metalness: 0, cast: false }); glowMesh(level, glows);
   lampPool(level, spots, 0xffe6c8, 1500, 6, 40, 80, 150);
-  level.cityStats = { objects: nObj, buildings: Object.entries(lists).filter(([k]) => /^bld_|^tower_/.test(k)).reduce((a, [, l]) => a + l.length, 0), sideStreets: SIDE.length, intersections: X.length, boxes: boxes.length, decals: decals.length, lamps: level.lampHeads.length };
+  level.cityStats = { droppedOnRoad: dropped, objects: nObj, buildings: Object.entries(lists).filter(([k]) => /^bld_|^tower_/.test(k)).reduce((a, [, l]) => a + l.length, 0), sideStreets: SIDE.length, intersections: X.length, boxes: boxes.length, decals: decals.length, lamps: level.lampHeads.length };
+}
+
+// [assets] the LA underpass shell: swept along the course so it follows the curve. Glazed cream tiles (a drawn texture, 15 x 7.5 cm
+// running bond, glossy) with grime from the gutter and streaks under the haunch (vertex colours), walkway slabs, concrete ceiling
+// and outer shell (the library's concrete scans), LED strips as one emissive instanced mesh.
+async function tunnelShell(level, A, tun, P, E, H, WK, strips) {
+  const tileTex = (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d');
+    g.fillStyle = '#8e8a80'; g.fillRect(0, 0, 512, 512);                                   // grout
+    const tw = 64, th = 32;
+    for (let r = 0; r < 512 / th; r++) for (let q = -1; q < 512 / tw + 1; q++) {
+      const x = q * tw + (r % 2 ? tw / 2 : 0), v = 228 + Math.floor(Math.random() * 14), y = r * th;
+      g.fillStyle = `rgb(${v},${v - 6},${v - 22})`; g.fillRect(x + 2, y + 2, tw - 4, th - 4);
+      g.fillStyle = 'rgba(255,255,255,0.18)'; g.fillRect(x + 4, y + 3, tw - 10, 3);          // glaze highlight
+    }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t;
+  })();
+  const conc = A ? await A.loadTexSet('concrete_streak', { repeat: 1 / 4 }).catch(() => null) : null;
+  const strip = (prof, mat, name, uvScale = 1, shade = null) => {
+    const pos = [], uv = [], col = [], idx = []; let row = 0;
+    for (let s = tun.s0 - 0.5; s <= tun.s1 + 0.5; s += 2, row++) {
+      const p = P(s, 0), e = E(s);
+      for (let j = 0; j < prof.length; j++) {
+        const [t, y] = prof[j](e), q = P(s, t); pos.push(q.x, p.y + y, q.z); uv.push((s - tun.s0) / uvScale, j === 0 ? 0 : prof.slice(0, j + 1).reduce((a2, f, jj) => a2 + (jj ? Math.hypot(f(e)[0] - prof[jj - 1](e)[0], f(e)[1] - prof[jj - 1](e)[1]) : 0), 0) / uvScale);
+        const c = shade ? shade(s, y, j) : 1; col.push(c, c, c);
+      }
+      if (row) for (let j = 0; j < prof.length - 1; j++) { const a2 = (row - 1) * prof.length + j, b2 = a2 + 1, c2 = row * prof.length + j, d2 = c2 + 1; idx.push(a2, c2, b2, b2, c2, d2); }
+    }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+    const m = new THREE.Mesh(geo, mat); m.receiveShadow = true; m.castShadow = false; m.frustumCulled = true; m.name = 'city:tunnel-' + name; level.root.add(m); return m;
+  };
+  const grime = (s, y) => { const h = Math.sin(s * 0.37) * 0.5 + Math.sin(s * 1.13 + 2) * 0.3; return Math.min(1, 0.55 + 0.45 * Math.min(1, (y - 0.25) / 1.4)) * (y > H - 1.2 ? 0.86 + 0.08 * h : 1) * (0.95 + 0.05 * h); };
+  const tileM = new THREE.MeshStandardMaterial({ map: tileTex, emissiveMap: tileTex, emissive: 0xfff4e4, emissiveIntensity: 0.32, vertexColors: true, roughness: 0.22, metalness: 0, envMapIntensity: 0.9, side: THREE.DoubleSide });   // emissive = the strips' light on the tiles (no real lights per strip)
+  const concM = new THREE.MeshStandardMaterial({ color: 0xa8a49c, emissive: 0x9a968e, emissiveIntensity: 0.05, roughness: 0.9, metalness: 0, vertexColors: true, side: THREE.DoubleSide });
+  if (conc) { concM.map = conc.map; concM.normalMap = conc.normalMap; concM.normalScale = new THREE.Vector2(0.35, 0.35); concM.roughnessMap = conc.armMap; }
+  const walkM = new THREE.MeshStandardMaterial({ color: 0x8e8b86, roughness: 0.95, metalness: 0, vertexColors: true, side: THREE.DoubleSide });
+  if (conc) walkM.map = conc.map;
+  for (const sd of [-1, 1]) {
+    const S = (t) => sd * t;
+    // tiled wall: from the walkway up to the haunch (UV in metres: one canvas repeat = 1.2 m)
+    strip([(e) => [S(e + WK), 0.25], (e) => [S(e + WK), H - 0.7]], tileM, 'tiles' + sd, 1.2, grime);
+    // walkway slab and curb face, the gutter
+    strip([(e) => [S(e), -0.02], (e) => [S(e), 0.25], (e) => [S(e + WK), 0.25]], walkM, 'walk' + sd, 2, (s, y, j) => (j === 0 ? 0.45 : 0.8));
+    // haunch: a 45 deg chamfer from the wall to the ceiling (concrete)
+    strip([(e) => [S(e + WK), H - 0.7], (e) => [S(e + WK - 0.7), H]], concM, 'haunch' + sd, 4, () => 0.75);
+    // outer shell wall
+    strip([(e) => [S(e + WK + 0.9), -0.3], (e) => [S(e + WK + 0.9), H + 1.3]], concM, 'outer' + sd, 4, () => 0.7);
+  }
+  strip([(e) => [-(e + WK - 0.7), H], (e) => [e + WK - 0.7, H]], concM, 'ceiling', 4, () => 0.62);
+  strip([(e) => [-(e + WK + 0.9), H + 1.3], (e) => [e + WK + 0.9, H + 1.3]], concM, 'roof', 4, () => 0.6);
+  // LED strips
+  const im = new THREE.InstancedMesh(new THREE.BoxGeometry(0.22, 0.05, 3.7), new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, fog: true }), strips.length);
+  const M = new THREE.Matrix4(), Qn = new THREE.Quaternion(), V = new THREE.Vector3(), Sc = new THREE.Vector3(1, 1, 1), C = new THREE.Color(0xe8f0ff).multiplyScalar(5);
+  strips.forEach((q, i) => { M.compose(V.set(q[0], q[1], q[2]), Qn.setFromAxisAngle(new THREE.Vector3(0, 1, 0), q[3]), Sc); im.setMatrixAt(i, M); im.setColorAt(i, C); });
+  im.frustumCulled = false; im.name = 'city:tunnel-leds'; level.root.add(im);
 }
