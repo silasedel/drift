@@ -20,6 +20,7 @@ export const CHANNELS = {
   dropR: 0,     // [td] the same on the right
   cliffW: 24,   // [td] horizontal width of that face (m)
   gap: 0,       // [td] 0..1: the ground under the road drops too (a bridge over a canyon)
+  bore: 0,      // [sak] 0..1: a tunnel (biome.side maps only: vertical trench walls the width of the shell)
 };
 const CH_NAMES = Object.keys(CHANNELS);
 const DEG = Math.PI / 180;

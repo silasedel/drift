@@ -73,11 +73,15 @@ NATURE.coast = {
 };
 // [isl] Sakura Pass: cedar-dark pine forest up the slopes, cherry trees in bloom in stands along the road, mossy boulders.
 NATURE.sakura = {
+  // [sak] pure stands (cedar-dark pines, cherry groves, mixed broadleaf), crisp edges between them, and no tree of one kind
+  // inside the crown of another (spacing); nothing over or beside the tunnels (avoid)
   stands: [
-    [-0.15, [['pine_a', 3], ['pine_b', 3], ['pine_c', 2]]],
-    [0.25, [['sakura_tree', 3.2], ['pine_c', 1.4], ['pine_b', 1]]],
-    [9, [['sakura_tree', 2], ['oak_big', 1.0], ['pine_a', 1.6], ['pine_b', 1]]],
+    [-0.12, [['pine_a', 3], ['pine_b', 3], ['pine_c', 2]]],
+    [0.22, [['sakura_tree', 1]]],
+    [9, [['oak_big', 1.0], ['pine_a', 1.6], ['pine_b', 1]]],
   ],
+  standJitter: 0.06, spacing: { sakura_tree: 3.6, pine_a: 3.2, pine_b: 4.2, pine_c: 2.8, oak_big: 5 },
+  avoid: (level, x, z) => { const tr = level.track, q = tr.project(x, z, -1, _pq); return (tr.tags || []).some((g) => g.tag === 'tunnel' && q.s > g.s0 - 16 && q.s < g.s1 + 16 && q.d < 30); },
   forest: { base: 0.42, mask: 0.4, near: 0.5, farT: 560, minNy: 0.6, steepNy: 0.5 }, lodK: 0.7,
   leafTint: { oak_big: [0.48, 0.66, 0.34] },
   saplings: [['pine_c', 2], ['sakura_tree', 1]],
@@ -183,6 +187,7 @@ async function buildGrass(level, A, rng, N, noise, rockSpots) {
   const col = new THREE.Color(), nrm = new THREE.Vector3(), rw0 = (s) => tr.val('rw', s);
   const one = (s, x, z, kind, scale, dryness) => {
     const cK = clearance(x, z, 18); if (cK < (G.minClear ?? 0.4)) return;   // never on the tarmac or the curbs of any leg of the course
+    if (N.avoid && N.avoid(level, x, z)) return;   // [sak]
     if (cK < railOff + 0.5) { if (kind === 'tall' || kind === 'seed') kind = 'tuft'; scale = Math.min(scale, 0.8); }   // mown short between the road edge and the barrier
     const y = terrain.height(x, z); terrain.normal(x, z, nrm, 1.5); if (nrm.y < 0.7) return;
     if (G.below && y > G.below + (rng.next() - 0.5) * 16 && rng.next() > (G.above || 0)) return;
@@ -312,8 +317,8 @@ export async function dressRoadside(level, A, progress) {
     if (imp) for (const n of Object.keys(imp.cells)) impGeo[n] = { lods: [{ geometry: crossGeo(imp.cells[n]) }] };
     const F = N.forest, treeRange = level.q.treeDist, nearT = 105, dens = Math.min(1.25, 0.55 + 0.45 * q), IMPK = 1.25, IMPK_PINE = 1.15;   // [fx] was 0.62 with flat up-facing card normals
     const fxImp = (L) => ({ wind: [0.2, 12, 0], transl: 0.8, round: true, solid: 0.06, fade: [L - xBand(L) - 9, L - xBand(L) - 4, treeRange * 0.86, treeRange] });   // the impostor is already solid behind the mesh while the mesh dissolves (L-10..L)
-    const recs = [];
-    const standOf = (x, z) => { const v = noise(x * 0.0045 + 9, z * 0.0045) + (rng.next() - 0.5) * 0.3; for (const [th, list] of N.stands) if (v < th) return list; return N.stands[N.stands.length - 1][1]; };
+    const recs = [], spGrid = new Map();
+    const standOf = (x, z) => { const v = noise(x * 0.0045 + 9, z * 0.0045) + (rng.next() - 0.5) * (N.standJitter ?? 0.3); for (const [th, list] of N.stands) if (v < th) return list; return N.stands[N.stands.length - 1][1]; };
     const tree = async (ss, tt, far) => {
       const a = Math.abs(tt), rt = railT(ss);
       if (a < rt + 3.5 || inRiver(ss, tt)) return;
@@ -329,6 +334,12 @@ export async function dressRoadside(level, A, progress) {
       if (N.treeTop && y > N.treeTop + noise(p.x * 0.006, p.z * 0.006) * 45) return;   // [isl] the forest stops below the bare ash slopes
       if (level.waterY && y < level.waterY(p.x, p.z, ss) + 0.4) return;
       const name = pick(standOf(p.x, p.z), rng.next()), sc = 0.62 + rng.next() * 0.52, tv = 0.82 + rng.next() * 0.3, yaw = rng.next() * 6.283, sy = 0.92 + rng.next() * 0.18;
+      if (N.avoid && N.avoid(level, p.x, p.z)) return;                                                      // [sak]
+      if (N.spacing) {                                                                                        // [sak] crowns of different kinds never interpenetrate
+        const r = (N.spacing[name] || 3.5) * sc, gx = Math.floor(p.x / 10), gz = Math.floor(p.z / 10);
+        for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) for (const o of spGrid.get((gx + i) + ',' + (gz + j)) || []) { const d = Math.hypot(o.x - p.x, o.z - p.z), need = (o.r + r) * (o.name === name ? 0.55 : 1.0); if (d < need) return; }
+        const key = gx + ',' + gz; if (!spGrid.has(key)) spGrid.set(key, []); spGrid.get(key).push({ x: p.x, z: p.z, r, name });
+      }
       recs.push({ name, ss, x: p.x, y, z: p.z, yaw, sc, tv, sy });
       if (cr < railOff + 8) solids.push({ x: p.x, z: p.z, r: 0.35 * sc });
     };
@@ -363,6 +374,7 @@ export async function dressRoadside(level, A, progress) {
       if (inRiver(ss, tt)) continue;
       const p = at(ss, tt), cl = noise(p.x * 0.03 + 77, p.z * 0.03), f = terrain.mask(p.x, p.z, 1);
       if (N.noInfield && inside(p.x, p.z)) continue;
+      if (N.avoid && N.avoid(level, p.x, p.z)) continue;   // [sak]
       if (rng.next() > (0.2 + 0.5 * Math.max(0, cl) + 0.3 * f) * q * (B ? B.rate : 0.5)) continue;
       terrain.normal(p.x, p.z, _n, 2.5); if (_n.y < 0.68) continue; if (N.treeTop && terrain.height(p.x, p.z) > N.treeTop + 25) continue;
       const r = rng.next(), tv = 0.82 + rng.next() * 0.32;
@@ -490,15 +502,17 @@ export async function dressRoadside(level, A, progress) {
 
   // ---------------------------------------------------------------- road furniture: marker posts, chevrons and warning signs
   if (id === 'valley' || id === 'heights' || id === 'redrock' || id === 'island' || id === 'coast' || id === 'sakura') {   // [isl] real posts, chevrons and warning signs on the newer road maps too
+    const usSigns = id !== 'sakura';   // [sak] Japan: no US chevrons, curve diamonds or SLOW signs (dress_sakura.js stands curve mirrors instead)
     const post = id === 'heights' ? 'snow_pole' : 'reflector_post', gap = id === 'heights' ? 18 : 24;
     for (let s = s0 - 10; s < s1 + 30; s += gap) for (const side of [-1, 1]) {
       const tt = side * (tr.val('rw', s) + 0.55); if (inRiver(s, tt)) continue;
+      if (N && N.avoid && N.avoid(level, at(s, tt).x, at(s, tt).z)) continue;   // [sak] none inside the tunnels
       const p = at(s, tt), yaw = p.h + Math.PI + (side > 0 ? -0.25 : 0.25), y = road.surface(p.x, p.z, s).y; if (await put(post, s, p.x, p.z, yaw, 1, { y, clear: 0.3, dry: true })) (level.softPosts || (level.softPosts = [])).push({ x: p.x, z: p.z, y, yaw, name: post, t: 0 });   // [hd] flexible delineators: soft contact in world.js updateCones, not rigid solids   // [nat] reflector toward the approaching driver
     }
     // [cine] chevrons are the library's own (Sign Set 6 W1-8 on its post), one per sign along the outside of the bend instead of the
     // generated three-chevron boards; the left-hand version is the same model mirrored (geometry flipped, winding restored)
-    const chevL = await chevronVariants(A, SRC);
-    for (const c of road.corners) {
+    const chevL = usSigns ? await chevronVariants(A, SRC) : null;
+    for (const c of usSigns ? road.corners : []) {
       if (c.angle < 0.75) continue;
       const out = c.dir === 'L' ? 1 : -1, n = c.angle > 1.6 ? 8 : 5, sign = chevL ? (c.dir === 'L' ? chevL.left : chevL.right) : (c.dir === 'L' ? 'chevron_board_left' : 'chevron_board_right');
       const sA = c.i0 * tr.ds, sB = c.i1 * tr.ds, span = Math.max(8, (sB - sA) * 0.75), mid = c.sApex;
@@ -545,4 +559,4 @@ export async function dressRoadside(level, A, progress) {
   if (id === 'sakura') await dressSakura(level, A);   // [td]
   if (id === 'circuit' || id === 'cota') await dressCircuit(level, A, put, at, rng, { clearance, railOff });   // [nat]
 }
-const _n = new THREE.Vector3();
+const _n = new THREE.Vector3(), _pq = {};

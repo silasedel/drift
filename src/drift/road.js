@@ -373,6 +373,7 @@ export class Road {
     if (kind === 'guardrail') {
       profile = [[0.02, 0.44], [0.07, 0.5], [0.0, 0.56], [0.07, 0.63], [0.0, 0.69], [0.07, 0.75], [0.02, 0.81], [0.1, 0.81], [0.1, 0.44], [0.02, 0.44]];
       mat = stdMat(T.rail, { color: T.rail ? 0xffffff : 0xb8bcc0, roughness: T.rail ? 1 : 0.42, metalness: 0.85, env: 1.2 }); postEvery = 2;
+      if (this.opts.railPaint != null) { mat = new THREE.MeshStandardMaterial({ color: this.opts.railPaint, roughness: 0.42, metalness: 0.12, normalMap: T.rail ? T.rail.normalMap : null }); }   // [sak] painted (Japanese white) beam
       // turned-down terminals: the beam dives into the ground over the last 8 m at each end of the road
       if (!loop) for (const L of lines) for (let k = 0; k < 5; k++) { const d = 0.86 * (1 - k / 4) ** 1.5; L[k].y -= d; L[n - 1 - k].y -= d; }
     } else if (kind === 'concrete') {
@@ -413,11 +414,23 @@ export class Road {
     // 8 m); everywhere else it is an invisible wall and the map's dressing (container rows, building lines) is the edge.
     const show = Array.isArray(O.barrierShow) ? new Uint8Array(n) : null;
     if (show) for (const g of tr.tags || []) if (O.barrierShow.includes(g.tag)) for (let i = Math.max(0, Math.floor((g.s0 - 8) / tr.ds)); i <= Math.min(n - 1, Math.ceil((g.s1 + 8) / tr.ds)); i++) show[i] = 1;
+    // [sak] opts.railMode(side -1|+1, s, fall) -> 'open' (no barrier at all: drive off the edge), 'hide' (an invisible wall)
+    // or anything else (a barrier). fall: metres the ground 3 m beyond the barrier line lies below the road edge.
+    this.railOpen = null; const hide = typeof O.railMode === 'function' ? [new Uint8Array(n), new Uint8Array(n)] : null;
+    if (hide) {
+      this.railOpen = [new Uint8Array(n), new Uint8Array(n)]; const q = {};
+      for (let i = 0; i < n; i++) for (let sd = 0; sd < 2; sd++) {
+        const side = sd ? 1 : -1; this.pt(i, side * (this.rw[i] + this.railOff + 3), 0, q);
+        const m = O.railMode(side, i * tr.ds, this.terrain ? lines[sd][i].y - this.terrain.height(q.x, q.z) : 0, tr);
+        if (m === 'open') this.railOpen[sd][i] = 1; if (m === 'open' || m === 'hide') hide[sd][i] = 1;
+      }
+    }
+    const vis = (sd, i) => (!show || show[i]) && !(hide && hide[sd][i]);
     for (let sd = 0; sd < 2; sd++) {
       // break the sweep into chunks so frustum culling works (and into the visible runs when only some of it is drawn)
       for (let a = a0; a < a1; a += 60) {
         const b = Math.min(a1, a + 60), runs = [];
-        if (!show) runs.push([a, b]); else { let r0 = -1; for (let i = a; i <= b; i++) { if (show[i] && r0 < 0) r0 = i; if ((!show[i] || i === b) && r0 >= 0) { const r1 = show[i] ? i : i - 1; if (r1 > r0) runs.push([r0, r1]); r0 = -1; } } }
+        if (!show && !hide) runs.push([a, b]); else { let r0 = -1; for (let i = a; i <= b; i++) { const on = vis(sd, i); if (on && r0 < 0) r0 = i; if ((!on || i === b) && r0 >= 0) { const r1 = on ? i : i - 1; if (r1 > r0) runs.push([r0, r1]); r0 = -1; } } }
         for (const [ra, rb] of runs) {
           const seg = lines[sd].slice(ra, rb + 1);
           for (const Ly of layers) {
@@ -435,9 +448,10 @@ export class Road {
       B.box(0, 0.4, 0.2, 0.045, 0.475, 0.07, 0, grey); B.box(0, 0.62, 0.115, 0.05, 0.15, 0.045, 0, grey);
       const pg = B.geometry(); pg.deleteAttribute('color');
       const cnt = Math.floor(n / postEvery) * 2;
-      const pm = new THREE.MeshStandardMaterial({ color: 0x8a8d90, roughness: 0.55, metalness: 0.8 });
+      const pm = this.opts.railPaint != null ? new THREE.MeshStandardMaterial({ color: this.opts.railPaint, roughness: 0.5, metalness: 0.1 }) : new THREE.MeshStandardMaterial({ color: 0x8a8d90, roughness: 0.55, metalness: 0.8 });
       const im = new THREE.InstancedMesh(pg, pm, cnt); let k = 0; const M = new THREE.Matrix4(), q = new THREE.Quaternion(), s1 = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
       for (let i = loop ? a0 : a0 + 2; loop ? i < a1 : i <= a1 - 2; i += postEvery) for (let sd = 0; sd < 2; sd++) {
+        if (!vis(sd, i)) continue;   // [sak]
         const p = lines[sd][i]; q.setFromAxisAngle(up, Math.atan2(p.ox, p.oz));      // local +Z points away from the road
         M.compose(v.set(p.x, p.y, p.z), q, s1); im.setMatrixAt(k++, M);
       }
@@ -446,6 +460,7 @@ export class Road {
       const rg = new THREE.PlaneGeometry(0.1, 0.07), rm = new THREE.MeshBasicMaterial({ color: this.opts.reflector ?? 0xffb030, toneMapped: false, side: THREE.DoubleSide });
       const ri = new THREE.InstancedMesh(rg, rm, cnt); k = 0;
       for (let i = loop ? a0 : a0 + 2; loop ? i < a1 : i <= a1 - 2; i += postEvery * 3) for (let sd = 0; sd < 2; sd++) {
+        if (!vis(sd, i)) continue;   // [sak]
         const p = lines[sd][i]; q.setFromAxisAngle(up, tr.head[i]);
         M.compose(v.set(p.x - p.ox * 0.02, p.y + 0.62, p.z - p.oz * 0.02), q, s1); ri.setMatrixAt(k++, M);
       }
@@ -587,7 +602,7 @@ export class Road {
     if (hasK && d <= kw) { out.y = yRoad + this.kerbY(d, kw); out.kind = 'kerb'; out.grip = GRIP.kerb * this.roadGrip; out.onRoad = true; return out; }
     // shoulder: falls away to the ground over 1.6 m; on the high side of a cambered section it is the embankment top, in the plane of the road
     const top = hasK ? this.kerbY(kw, kw) : 0, k = clamp((hasK ? d - kw : d) / 1.6, 0, 1);
-    const yT = this.terrain ? this.terrain.height(x, z) : yRoad, low = Math.max(yT, yRoad - 0.35), high = clamp((out.t * tb < 0 ? lift : 0) / 0.12, 0, 1);
+    const yT = this.terrain ? this.terrain.height(x, z) : yRoad, low = this.opts.fallOff && d > 2.2 ? yT : Math.max(yT, yRoad - 0.35), high = clamp((out.t * tb < 0 ? lift : 0) / 0.12, 0, 1);
     out.y = yRoad + top * (1 - k) + (low + (yRoad - low) * high - yRoad) * k; out.kind = this.shoulderKind; out.grip = this.shoulderGrip; out.onRoad = false;
     return out;
   }
@@ -596,8 +611,9 @@ export class Road {
     if (!this.rails[0]) return;
     const tr = this.track, a0 = Math.max(this.iMin ?? 0, i - span), a1 = Math.min((this.iMax ?? this.n - 1) - 1, i + span);
     for (let sd = 0; sd < 2; sd++) {
-      const R = this.rails[sd], sgn = sd ? -1 : 1;                  // left rail's inward normal is +right
+      const R = this.rails[sd], sgn = sd ? -1 : 1, open = this.railOpen && this.railOpen[sd];                  // left rail's inward normal is +right
       for (let k = a0; k <= a1; k++) {
+        if (open && (open[k] || open[k + 1])) continue;            // [sak] an open edge: nothing to hit
         const ax = R[k * 2], az = R[k * 2 + 1], bx = R[k * 2 + 2], bz = R[k * 2 + 3];
         const dx = bx - ax, dz = bz - az, l = Math.hypot(dx, dz) || 1;
         cb(ax, az, bx, bz, sgn * -dz / l, sgn * dx / l);

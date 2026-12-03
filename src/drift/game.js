@@ -322,6 +322,7 @@ export class Game {
         const along = v.vx * Math.sin(tr.heading(v.hintS)) + v.vz * Math.cos(tr.heading(v.hintS));
         R.wrongT = !R.free && along < -4 ? R.wrongT + dt : 0;
         this.hud.setWarning(R.wrongT > 1.2 ? 'WRONG WAY' : null);
+        this.watchOffTrack(dt);   // [sak] off-track respawn
       } else { R.finishT += dt; if (R.finishT > 2.2) { this.state = 'results'; this.hud.show(false); this.touch.show(false); document.body.classList.remove('ingame'); this.menus.showResults(this.results); } }
     } else if (this.state !== 'paused' && this.state !== 'loading') {
       this.simulate(dt, { steer: 0, throttle: 0, brake: 0, handbrake: 1, clutch: false }, false);
@@ -346,6 +347,29 @@ export class Game {
     const road = this.level.road, v = this.veh, s = clamp(v.hintS - 8, road.sStart, road.sFinish);
     const p = road.pose(s, 0, _S); v.reset(p.x, p.z, p.h, 0); v.hintS = s; this.scoring.lose('RESET'); this.cam.init = false; this.fade = 0.6;
     this.skids && [0, 1, 2, 3].forEach((i) => this.skids.lift(i));
+  }
+
+  // [sak] Off-track respawn. Any map: the car more than 8 m below the road (fell off a drop). Maps with `respawnOff`
+  // (open edges, e.g. Sakura Pass): also 2.5 m below the road past the edge, or more than respawnOff.far metres (default 14)
+  // beyond it, for respawnOff.time seconds (default 1.5). The screen fades out while it counts, then the car is put back on
+  // the nearest point of the course, facing along it, stopped. respawnToTrack() is public (multiplayer reuses it).
+  watchOffTrack(dt) {
+    const R = this.run, road = this.level.road, v = this.veh; if (!R || !road || R.finished || R.free) return;
+    const def = MAPS[this.mapId] || {}, O = def.respawnOff || null, i = Math.max(0, Math.min(road.n - 1, Math.round(v.hintS / road.ds)));
+    const below = (this.level.track.y(v.hintS) + (road.lift ? road.lift[i] : 0)) - (v.y ?? 0), beyond = Math.abs(v.t || 0) - (road.rw[i] + road.railOff);
+    const falling = below > 8 || (!!O && beyond > 0 && below > 2.5), off = falling || (!!O && beyond > (O.far ?? 14));
+    R.offT = off ? (R.offT || 0) + dt : 0;
+    const wait = falling ? 0.45 : (O && O.time) ?? 1.5;                                  // over the edge: black within half a second
+    if (R.offT > 0) this.fade = Math.max(this.fade, Math.min(1, R.offT / Math.min(wait, 0.35)) + dt * 1.4);
+    if (R.offT > wait) { R.offT = 0; this.respawnToTrack(); }
+  }
+  respawnToTrack(s) {
+    const road = this.level.road, v = this.veh, tr = this.level.track; if (!road) return;
+    const q = road.project(v.x, v.z, v.hintS, {}), S = clamp(s ?? q.s, road.sStart - (road.opts.backRoom ?? 0) + 4, road.loop ? Infinity : road.sFinish + 2);
+    const p = road.pose(S, 0, {}); v.reset(p.x, p.z, p.h, 0); v.hintS = S; v.y = road.surface(p.x, p.z, S, {}).y; v.t = 0;
+    if (this.scoring && this.run && !this.run.free) this.scoring.lose('OFF TRACK');
+    this.skids && [0, 1, 2, 3].forEach((k) => this.skids.lift(k)); this.cam.init = false; this.fade = 1; this.syncCar(0);
+    return tr ? S : 0;
   }
 
   // fixed-step physics + everything that hangs off it

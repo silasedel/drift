@@ -342,12 +342,27 @@ MAPS.coast = {
 };
 // ---------------------------------------------------------------- [td] extreme 3: the long Japanese mountain descent
 const SAKURA_PRE = [S(50, { g: -3 }), A(120, 30), S(36)], SAKURA_POST = [S(130, { g: -2 }), A(120, -35), S(70)];
+// [sak] a touge cut into the side of a mountain: the slope rises to the north-east (biome.side.up), the road is benched into
+// it, and on the other side the ground falls away to forested ridges, a valley and the sea far below. dropL / dropR force a
+// sheer rock face where the outside of a bend hangs over the drop. Guardrails (white, Japanese style) only where the ground
+// falls away and only on some of it; open edges elsewhere (SAKURA_OPEN, track metres). Off the edge = respawn.
+const SAKURA_OPEN = [[1215, 1530, -1], [1712, 1905, 1], [2140, 2232, 1], [2460, 2560, -1], [4300, 4760, -1], [905, 935, 1], [3555, 3650, 1]];
+const sakuraRail = (side, s, fall, tr) => {
+  if (tr && tr.tags.some((g) => g.tag === 'tunnel' && s > g.s0 - 2 && s < g.s1 + 2)) return 'hide';   // tunnel: the lining is the wall
+  if (tr && tr.tags.some((g) => g.tag === 'bridge' && s > g.s0 - 4 && s < g.s1 + 4)) return 'hide';                              // bridge: its own parapet
+  if (SAKURA_OPEN.some(([a, b, sd]) => sd === side && s > a && s < b)) return 'open';
+  if (fall < 2.2) return 'open';                                    // the hill side and level verges: a ditch or the cut bank, no rail
+  return 'rail';
+};
 MAPS.sakura = {
-  id: 'sakura', name: 'SAKURA PASS', sub: 'The long way down: hairpins, two tunnels and a torii in the cherry blossom', difficulty: 'EXTREME', song: 'heights', like: 'valley', audioLike: 'heights', backdrop: 'none',   // [isl] no painted strip: its foreground trees stood in front of the real slopes
- 
-  env: { ...MAPS.valley.env }, biome: { ...MAPS.valley.biome, warp: 0.1, wallRough: 8, terraceH: 14, mtnAmp: 560, rimFar: 150 },
-  terrain, shadowExtent: 70,
-  road: { closureProps: false, barrier: 'guardrail', railOffset: 1.1, shoulder: 'grass', centre: 'double', lineColor: 0xe8e8e2, kerbs: true, ...ends(SAKURA_PRE, SAKURA_POST), tex: { asphalt: 'asphalt_worn', rail: 'metal_rail', concrete: 'concrete' } },
+  id: 'sakura', name: 'SAKURA PASS', sub: 'A touge on the edge of the mountain: hairpins, two tunnels, the sea far below', difficulty: 'EXTREME', song: 'heights', like: 'valley', audioLike: 'heights', backdrop: 'none',   // [isl] no painted strip: its foreground trees stood in front of the real slopes
+  respawnOff: { far: 16, time: 1.4 },   // [sak] off the edge or far off the road: fade and back on the course (game.js watchOffTrack)
+  env: { ...MAPS.valley.env }, biome: { ...MAPS.valley.biome, warp: 0.1, wallRough: 8, terraceH: 14, mtnAmp: 0, rimFar: 150,
+    side: { up: [0.3, -1], rise: 0.5, fall: 0.85, crest: 170, floor: 115, cut: 1.15, fill: 0.95, shoulder: 2.2, detail: 16, spur: 16, edge: 420 },   // [sak] terrain.js TG_SIDE
+    sea: { level: 112, reach: 9000 } },
+  terrain: { ...terrain, margin: 560 }, shadowExtent: 70,
+  road: { closureProps: false, barrier: 'guardrail', railOffset: 1.1, shoulder: 'grass', centre: 'double', lineColor: 0xe8e8e2, kerbs: false, ...ends(SAKURA_PRE, SAKURA_POST), tex: { asphalt: 'asphalt_worn', rail: 'metal_rail', concrete: 'concrete' },
+    railMode: sakuraRail, railPaint: 0xe9e9e4, fallOff: true },
   track: { stats: { km: 4.29, corners: 25 }, ds: 2, smooth: 12, lead: 40, tail: 60, start: { x: 0, z: 0, y: 560, heading: 20 }, defaults: { w: 11, rw: 5.0, rim: 64, run: 140, river: 0, mamp: 0.7, rough: 0.6, terrace: 0, cliffW: 18 },
     // EXTREME: the longest map. A descent at up to 10 %: summit esses, a ladder of three hairpins, the balcony, a gallery
     // tunnel, more hairpins, the torii straight, a second curving tunnel that opens toward the sun, a last ladder, the bridge.
@@ -357,25 +372,25 @@ MAPS.sakura = {
       S(100, { g: -10 }),
       A(27, 174, { g: -6, dropL: 30 }), S(45, { g: -10, dropL: 0 }), A(220, -10), S(32),                   // 4 First Ladder I
       A(24, -176, { g: -6 }), S(112, { g: -10, tag: 'torii' }),                       // 5 First Ladder II, then the torii straight
-      A(26, 172, { g: -6, dropL: 30 }), S(100, { g: -8, dropL: 0 }),                                     // 6 First Ladder III
-      A(85, -75, { g: -6, bank: -0.035 }), A(85, -25, { dropR: 45 }), S(40, { bank: 0 }),                 // 7 Balcony: long cambered left, out over the drop
-      A(50, 80), A(38, -80, { dropR: 0 }),                                                         // 8-9 Cornice flick
-      S(110, { g: -10, tag: 'tunnel' }),                                              // the first gallery tunnel, steep
-      A(28, -160, { g: -6, dropR: 35 }), A(90, 40, { dropR: 0 }),                                              // 10-11 Halfway hairpin, then right
+      A(26, 172, { g: -6, dropL: 26 }), S(100, { g: -8, dropL: 0 }),                                     // 6 First Ladder III
+      A(85, -75, { g: -6, bank: -0.035, dropL: 30 }), A(85, -25, { dropL: 45 }), S(40, { bank: 0 }),                 // 7 Balcony: long cambered left, the valley open on the left
+      A(50, 80), A(38, -80, { dropL: 0 }),                                                         // 8-9 Cornice flick
+      S(110, { g: -10, tag: 'tunnel', bore: 1 }),                                              // the first tunnel, steep
+      A(28, -160, { g: -6, bore: 0 }), A(90, 40, { dropR: 30 }),                                              // 10-11 Halfway hairpin, then right along the edge
       S(120, { g: -7 }),
-      A(80, 50), A(60, -78), A(72, 68),                                               // 12-14 Petal Esses
+      A(80, 50, { dropR: 0 }), A(60, -78), A(72, 68),                                               // 12-14 Petal Esses
       S(90, { g: -9 }),
-      A(24, 168, { g: -5 }), S(80, { g: -9 }), A(27, -168, { g: -5 }),                // 15-16 The Twins
+      A(24, 168, { g: -5, dropL: 24 }), S(80, { g: -9, dropL: 0 }), A(27, -168, { g: -5 }),                // 15-16 The Twins
       S(100, { g: -8 }),
-      A(110, 150, { bank: 0.03, g: -3, dropL: 40 }),                                           // 17 Lake Bend: 150 deg cambered right
-      S(60, { bank: 0, dropL: 0 }), A(60, -70, { g: -4 }),                                      // 18 left
-      S(140, { tag: 'tunnel', g: -5 }), A(120, -60, { tag: 'tunnel' }), S(60, { g: -6 }),   // 19 the second tunnel, curving left and out into the sunset
-      A(26, 170, { g: -5 }), S(95, { g: -9 }), A(26, -172, { g: -5, dropR: 30 }), S(95, { g: -9, dropR: 0 }), A(26, 170, { g: -5 }),   // 20-22 Last Ladder
-      S(110, { g: -7 }),
+      A(110, 150, { bank: 0.03, g: -3, dropL: 40 }),                                           // 17 Lake Bend: 150 deg cambered right over the drop
+      S(60, { bank: 0 }), A(60, -70, { g: -4, dropL: 0 }),                                      // 18 left
+      S(140, { tag: 'tunnel', g: -5, bore: 1 }), A(120, -60, { tag: 'tunnel' }), S(60, { g: -6, bore: 0 }),   // 19 the second tunnel, curving left and out into the sunset
+      A(26, 170, { g: -5, dropL: 28 }), S(95, { g: -9, dropL: 0 }), A(26, -172, { g: -5 }), S(95, { g: -9 }), A(26, 170, { g: -5, dropL: 22 }),   // 20-22 Last Ladder
+      S(110, { g: -7, dropL: 0 }),
       A(90, -60), A(80, 60),                                                          // 23-24 Valley Esses
       S(20, { g: -2, tag: 'bridge' }), S(100, { g: -2, tag: 'bridge', gap: 1, dropL: 36, dropR: 36 }), S(20, { g: -2, tag: 'bridge', gap: 0, dropL: 0, dropR: 0 }),                                             // the gorge bridge
       A(100, -90, { g: -3 }),                                                       // 25 Riverside: long left to the line
-      S(180, { g: -1.5 }),
+      S(180, { g: -1.5, dropL: 38 }),
       ...SAKURA_POST]) },
   targets: { bronze: 5500, silver: 12000, gold: 28000 },   // [td] the heights' targets scaled by length: not calibrated
 };

@@ -174,6 +174,45 @@ const VOLC_FN = /* glsl */`
   }
 #endif
 `;
+// [sak] optional mountainside (biome.side, compiled in only with TG_SIDE): the ground is a smooth slope surface solved on the
+// CPU (Terrain._sideSurface: rises on the uphill side of every leg, falls away on the other, valleys and a coastal plain below)
+// and the road is benched into it: a flat shoulder, a cut bank up to the slope, a fill bank or a rock face down to it. Track
+// channels: dropL / dropR force a sheer face of at least that many metres on that side, bore (0..1) is a tunnel: vertical
+// trench walls the width of the shell (the tunnel lining and the cap over it are drawn by the map's dressing).
+const SIDE_FN = /* glsl */`
+#ifdef TG_SIDE
+  uniform sampler2D tSide; uniform vec4 uSideMap;   // origin x, z, cell (m), -
+  uniform vec4 uSide2;   // cut bank slope (rise per m), fill bank slope, shoulder (m beyond the paved edge), slope detail (m)
+  float sideM(vec2 wp){
+    vec2 fp = (wp - uSideMap.xy) / uSideMap.z; ivec2 sz = textureSize(tSide, 0); fp = clamp(fp, vec2(0.0), vec2(sz) - 1.001);
+    vec2 fl = floor(fp), f = fp - fl; ivec2 i0 = ivec2(fl);
+    float a = texelFetch(tSide, i0, 0).r, b = texelFetch(tSide, i0 + ivec2(1, 0), 0).r, c = texelFetch(tSide, i0 + ivec2(0, 1), 0).r, d = texelFetch(tSide, i0 + ivec2(1, 1), 0).r;
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+  }
+  float heightSide(vec2 wp, Valley v){
+    float M = sideM(wp);
+    float open = smoothstep(v.P2.z + 6.0, v.P2.z + 60.0, v.d);
+    // spurs and gullies running down the slope, lumps, and a fine break-up nearer the road
+    M += (ridged(wp * 0.0042 + 3.0) - 0.45) * uSide2.w * open + (fbm(wp * 0.013 + 7.0, 4) - 0.5) * uSide2.w * 0.55 * open + (fbm(wp * 0.06 + 2.0, 3) - 0.5) * 1.6 * smoothstep(v.P2.z + 3.0, v.P2.z + 14.0, v.d);
+    float bore = v.P2.w, e0 = v.P2.z + mix(uSide2.z, 6.0, bore), x = max(v.d - e0, 0.0);   // the trench stands well clear of the tunnel shell (coarse clipmap rings must not poke through the lining)
+    float dr = v.t < 0.0 ? v.P3.x : v.P3.y, cliff = smoothstep(0.5, 6.0, dr) * (1.0 - v.far);
+    float kUp = mix(uSide2.x * (0.85 + 0.5 * fbm(wp * 0.02 + 5.0, 2)), 60.0, bore), kDn = mix(mix(uSide2.y, 4.5, cliff), 60.0, bore);
+    float h = v.floorY + clamp(M - v.floorY, -x * kDn, x * kUp);
+    if (cliff > 0.0) {                                                         // a sheer face of at least dr metres, then the slope below
+      float cw = max(v.P3.z, 4.0), d2 = x + (fbm(wp * 0.05 + 61.0, 3) - 0.5) * 2.4;
+      float k = smoothstep(0.3, 0.3 + dr / 4.5, d2) * (1.0 - smoothstep(cw + dr * 1.5, cw + dr * 3.0, x));
+      float crag = (ridged(wp * 0.07 + 7.0) - 0.5) * min(dr * 0.1, 3.0) * k * (1.0 - k) * 4.0;
+      h = min(h, v.floorY - dr * k * cliff + crag);
+    }
+    if (v.P3.w > 0.01) { float gd = max(v.P3.x, v.P3.y) + (fbm(wp * 0.03 + 9.0, 3) - 0.5) * 8.0; h = mix(h, min(h, v.floorY - gd), v.P3.w * (1.0 - smoothstep(30.0, 90.0, v.d)) * (1.0 - v.far)); }   // a gorge under a bridge
+    if (uEnds.y > 0.5) h = mix(h, M, smoothstep(60.0, 300.0, max(-v.s, v.s - uEnds.x)));   // no bench along the path field's run-out past the ends
+    h += (fbm(wp * 0.11 + 40.0, 3) - 0.5) * uWall.z * smoothstep(0.0, 4.0, x);
+    if (v.P2.z > 0.1) h -= 0.3 * (1.0 - smoothstep(v.P2.z + 0.2, v.P2.z + 1.6, v.d));
+    return h;
+  }
+#endif
+`;
 const HEIGHT_FN = CITY_GLSL + VOLC_FN + /* glsl */`
   uniform vec4 uWall;    // k, roughness, micro, floor bump
   uniform vec4 uTerr;    // terrace height, ledge fraction, river depth, rim far
@@ -181,7 +220,11 @@ const HEIGHT_FN = CITY_GLSL + VOLC_FN + /* glsl */`
   uniform vec4 uSpire;   // cell, hmin, hmax, rmin
   uniform float uSpireR; // rmax
   uniform vec2 uMtnRamp; // valley coordinate where the mountains start to rise, and where they are at full height
+  ${SIDE_FN}
   float heightOf(vec2 wp, Valley v){
+    #ifdef TG_SIDE
+    return heightSide(wp, v);
+    #endif
     float xc = clamp(v.x, 0.0, 1.0);
     float xt = xc*xc/(xc+0.05);                          // soft toe where wall meets floor
     float prof = 1.0 - pow(1.0 - min(xt, 1.0), uWall.x);
@@ -504,7 +547,7 @@ export class Terrain {
       const s = i * pDs, v = (k) => tr.val(k, s);
       pData.set([v('w'), v('rim'), v('run'), v('river')], i * 4);
       pData.set([v('spires'), v('terrace'), v('mamp'), tr.val('riverT', s)], (pN + i) * 4);
-      pData.set([v('rough'), v('fly'), v('rw'), 0], (2 * pN + i) * 4);
+      pData.set([v('rough'), v('fly'), v('rw'), v('bore')], (2 * pN + i) * 4);   // [sak] bore: tunnel trench (TG_SIDE only)
       pData.set([v('dropL'), v('dropR'), v('cliffW'), v('gap')], (3 * pN + i) * 4);   // [td]
     }
     const pTex = new THREE.DataTexture(pData, pN, 4, THREE.RGBAFormat, THREE.FloatType); pTex.needsUpdate = true;
@@ -551,6 +594,14 @@ export class Terrain {
           const ux = (c0 * qx + s0 * qz) / k, uz = (c0 * qz - s0 * qx) / k, br = Math.atan2(uz, ux), bi = (br / (Math.PI * 2) + 0.5) * N, i0 = Math.floor(bi) % N, Rb = R[i0] + (R[(i0 + 1) % N] - R[i0]) * (bi - Math.floor(bi));
           this.volcano.crater = { x: cx + ux * Rb, z: cz + uz * Rb }; }
       }
+    }
+    // --- [sak] mountainside: the slope surface the road is benched into (see SIDE_FN)
+    if (B.side) {
+      const S = this._sideSurface(B.side);
+      const st = new THREE.DataTexture(S.data, S.w, S.h, THREE.RedFormat, THREE.FloatType); st.needsUpdate = true;
+      U.tSide = { value: st }; U.uSideMap = { value: new THREE.Vector4(S.ox, S.oz, S.cell, 0) };
+      U.uSide2 = { value: new THREE.Vector4(B.side.cut ?? 1.1, B.side.fill ?? 0.9, B.side.shoulder ?? 2.2, B.side.detail ?? 14) };
+      hDef = { ...(hDef || {}), TG_SIDE: 1 }; this._sideTex = st; this.side = S;
     }
     // --- 2. height (R32F)
     let hRT = floatRT(nx, nz, { format: THREE.RedFormat });
@@ -708,7 +759,7 @@ export class Terrain {
     }
 
     gl.setRenderTarget(prevRT); gl.toneMapping = prevTM; gl.autoClear = prevAuto; gl.setClearColor(prevClear, prevAlpha);
-    fieldRT.dispose(); pTex.dispose();
+    fieldRT.dispose(); pTex.dispose(); if (this._sideTex) { this._sideTex.dispose(); this._sideTex = null; }   // [sak]
     this.hRT = hRT; this.sRT = sRT; this.nRT = nRT; this.mRT = mRT; this.gRT = gRT;
 
     // global shadow uniforms
@@ -717,6 +768,66 @@ export class Terrain {
     A.uAtShadow.value.set(1, this.baseY, this.biome.shadowSoft ?? 5, 0);
     this.buildMesh();
     return this;
+  }
+
+  // ---------------------------------------------------------------- [sak] mountainside slope surface (biome.side)
+  // Every cell takes the height of its nearest station on the course and adds the regional slope across it: up toward
+  // side.up (saturating at side.crest metres above the road, a ridge line rather than a wall), down the other way (to the
+  // valley floor side.floor). That is exact beside each leg but steps where the nearest leg changes, so the field is blurred
+  // away from the road and kept as it is near it. Tunnels (track tag 'tunnel') get a spur over them, ramped in before
+  // the portals so the road enters a cut and then the hillside.
+  _sideSurface(o) {
+    const tr = this.track, cell = o.cell || 8, w = Math.ceil(this.sx / cell) + 1, h = Math.ceil(this.sz / cell) + 1, ox = this.ox, oz = this.oz;
+    const ul = Math.hypot(o.up[0], o.up[1]) || 1, ux = o.up[0] / ul, uz = o.up[1] / ul, rise = o.rise ?? 0.45, fall = o.fall ?? 0.6, crest = o.crest ?? 160, floor = o.floor ?? (tr.bounds.minY - 200);
+    const stx = [], stz = [], sty = [], sts = []; for (let i = 0; i < tr.n; i += 2) { stx.push(tr.px[i]); stz.push(tr.pz[i]); sty.push(tr.py[i]); sts.push(i * tr.ds); }
+    // the straight continuation past both ends (the path field does the same), so the slope carries on off the map
+    const last = tr.n - 1; for (let d = 8; d < 1600; d += 8) for (const [i, sg] of [[0, -1], [last, 1]]) { const hd = tr.head[i]; stx.push(tr.px[i] + Math.sin(hd) * d * sg); stz.push(tr.pz[i] + Math.cos(hd) * d * sg); sty.push(tr.py[i]); sts.push(i * tr.ds + d * sg); }
+    const N = stx.length, B = 48, bw = Math.ceil(this.sx / B) + 1, bh = Math.ceil(this.sz / B) + 1, bins = Array.from({ length: bw * bh }, () => []);
+    for (let k = 0; k < N; k++) { const bi = Math.floor((stx[k] - ox) / B), bj = Math.floor((stz[k] - oz) / B); if (bi >= 0 && bj >= 0 && bi < bw && bj < bh) bins[bj * bw + bi].push(k); }
+    const near = (x, z) => {                                     // nearest station: rings of bins until the ring is further than the best
+      const ci = Math.floor((x - ox) / B), cj = Math.floor((z - oz) / B); let best = 1e18, bk = -1;
+      for (let r = 0; r < Math.max(bw, bh); r++) {
+        if (bk >= 0 && (r - 1) * B > Math.sqrt(best)) break;
+        for (let j = cj - r; j <= cj + r; j++) for (let i = ci - r; i <= ci + r; i++) {
+          if (Math.max(Math.abs(i - ci), Math.abs(j - cj)) !== r || i < 0 || j < 0 || i >= bw || j >= bh) continue;
+          for (const k of bins[j * bw + i]) { const dx = x - stx[k], dz = z - stz[k], d = dx * dx + dz * dz; if (d < best) { best = d; bk = k; } }
+        }
+      }
+      if (bk < 0) for (let k = 0; k < N; k++) { const dx = x - stx[k], dz = z - stz[k], d = dx * dx + dz * dz; if (d < best) { best = d; bk = k; } }
+      return bk;
+    };
+    const M0 = new Float32Array(w * h), D = new Float32Array(w * h), SN = new Float32Array(w * h), soft = (a, b, k) => -Math.log(Math.exp(-a / k) + Math.exp(-b / k)) * k;
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+      const x = ox + i * cell, z = oz + j * cell, k = near(x, z), dx = x - stx[k], dz = z - stz[k], u = dx * ux + dz * uz, c = j * w + i;
+      let y = sty[k] + (u > 0 ? crest * Math.tanh(u * rise / crest) : u * fall);
+      y = -soft(-y, -floor, 25);                                   // smooth maximum with the valley floor
+      M0[c] = y; D[c] = Math.hypot(dx, dz); SN[c] = sts[k];
+    }
+    // blur (separable, two passes) and keep the exact field beside the road
+    const blur = (src, r) => { const g = []; let t = 0; for (let q = -r; q <= r; q++) { const v = Math.exp(-q * q / (r * r * 0.5)); g.push(v); t += v; } const tmp = new Float32Array(w * h), out = new Float32Array(w * h);
+      for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { let a = 0; for (let q = -r; q <= r; q++) a += src[j * w + Math.min(w - 1, Math.max(0, i + q))] * g[q + r]; tmp[j * w + i] = a / t; }
+      for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { let a = 0; for (let q = -r; q <= r; q++) a += tmp[Math.min(h - 1, Math.max(0, j + q)) * w + i] * g[q + r]; out[j * w + i] = a / t; }
+      return out; };
+    // three scales: exact beside the road, lightly smoothed past the cut banks, broad landforms far out (no facets or creases)
+    const r = Math.max(2, Math.round((o.blur ?? 36) / cell)), MB = blur(M0, r), MB2 = blur(MB, r * 3), MB3 = blur(MB2, r * 7), M = new Float32Array(w * h);
+    const ss = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
+    for (let c = 0; c < w * h; c++) { const d = D[c]; let y = M0[c] + (MB[c] - M0[c]) * ss(10, 28, d); y += (MB2[c] - y) * ss(36, 130, d); y += (MB3[c] - y) * ss(150, 420, d); M[c] = y; }
+    // the baked area ends under the sea (the clipmap clamps at its edge): the far side of every ridge falls away to the water
+    if (o.edge) for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const c = j * w + i, k = ss(o.edge, 24, Math.min(i, j, w - 1 - i, h - 1 - j) * cell); if (k > 0) M[c] += (floor - 40 - M[c]) * k; }
+    // spurs over the tunnels
+    const tun = (tr.tags || []).filter((g) => g.tag === 'tunnel'), runs = [];
+    for (const g of tun) { const p = runs[runs.length - 1]; if (p && g.s0 <= p.s1 + 1) p.s1 = g.s1; else runs.push({ s0: g.s0, s1: g.s1 }); }
+    if (runs.length) {
+      const HB = o.spur ?? 15, ramp = 34, bump = new Float32Array(w * h);
+      for (let c = 0; c < w * h; c++) for (const R of runs) {
+        const s = SN[c], a = Math.min(1, Math.max(0, (s - (R.s0 - ramp)) / ramp)), b = Math.min(1, Math.max(0, ((R.s1 + ramp) - s) / ramp)), along = Math.min(a, b);
+        if (along <= 0) continue;
+        const across = 1 - Math.min(1, Math.max(0, (D[c] - 30) / 70)), y = tr.y(s) + HB * along * along * (3 - 2 * along) * (across * across * (3 - 2 * across));
+        if (y > bump[c]) bump[c] = y;
+      }
+      const BB = blur(bump, 2); for (let c = 0; c < w * h; c++) if (BB[c] > M[c]) M[c] = BB[c];
+    }
+    return { data: M, w, h, ox, oz, cell };
   }
 
   // ---------------------------------------------------------------- CPU queries
