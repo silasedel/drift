@@ -1123,7 +1123,7 @@ export class Menus {
     if (!g.isTouch) {   // [ui] steering from the mouse or trackpad when no phone is connected (input.js / mousesteer.js)
       seg('Steering', '', 'steerInput', [['keys', 'KEYBOARD', 'Arrow keys or A / D. A gamepad stick always works too.'], ['mouse', 'MOUSE / TRACKPAD', 'Move the pointer left or right like turning a wheel: the middle of the screen is straight ahead. A phone controller takes over while connected.']], 'keys');
       seg('Mouse pedals', '', 'mousePedals', [['keys', 'KEYBOARD', 'Gas and brake stay on W / S or the arrow keys.'], ['buttons', 'MOUSE BUTTONS', 'Left button is gas, right button is brake (with mouse steering on).']], 'keys');
-      slider('Mouse steering sensitivity', 'Higher = less pointer travel for full lock', 'mouseSens', 0.5, 2, 0.05, (v) => v.toFixed(2) + '×', 1);
+      slider('Mouse steering sensitivity', 'Higher = less pointer travel for full lock', 'mouseSens', 0.5, 2, 0.05, (v) => v.toFixed(2) + '×', 1.25);
     }
     slider('Tilt sensitivity', 'Higher = less turning of the device for full lock', 'gyroSens', 0.5, 2, 0.05, (v) => v.toFixed(2) + '×', 1);
     slider('Tilt dead zone', 'How far you can wobble around center before the car steers', 'gyroDead', 0, 0.15, 0.01, (v) => Math.round(v * 100) + '%', 0.03);
