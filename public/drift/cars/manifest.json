@@ -2427,6 +2427,14 @@
      "^misc:h$",
      "paint:hood",
      {}
+    ],
+    [
+     "^carbon:cf$",
+     "paint:aero",
+     {
+      "yMax": 0.6,
+      "zMax": -1.45
+     }
     ]
    ],
    "materials": [
@@ -2434,6 +2442,13 @@
      "^carbon:cf$",
      {
       "color": "#2c2d30"
+     }
+    ],
+    [
+     "^chrome:side_metal$",
+     {
+      "color": "#2e3033",
+      "roughness": 0.3
      }
     ]
    ],
