@@ -92,6 +92,7 @@
       "steeringRatio": 15.0,
       "lockToLockTurns": 3.1,
       "steerLockDeg": 42.8,
+      "angleKitDeg": 52,
       "sources": [
         "https://www.nissan-global.com/EN/HERITAGE_COLLECTION/laurel_rb20.html",
         "https://www.goo-net.com/catalog/NISSAN/LAUREL/1501255/",
@@ -652,6 +653,7 @@
       "steeringRatio": 15.0,
       "lockToLockTurns": 3.15,
       "steerLockDeg": 44.1,
+      "angleKitDeg": 52,
       "sources": [
         "https://en.wikipedia.org/wiki/Nissan_Silvia",
         "https://www.nissan-global.com/EN/HERITAGE/silvia_ks_s14.html",
@@ -697,6 +699,7 @@
         "final": 4.3
       },
       "steerLockDeg": 40.6,
+      "angleKitDeg": 52,
       "steerLockOuterDeg": 30.0,
       "steeringRatio": 16.0,
       "lockToLockTurns": 3.1,
@@ -744,6 +747,7 @@
         "note": "final est"
       },
       "steerLockDeg": 44.4,
+      "angleKitDeg": 52,
       "steerLockOuterDeg": 31.8,
       "steeringRatio": 15.0,
       "lockToLockTurns": 3.15,
@@ -848,6 +852,7 @@
         "final": 4.1
       },
       "steerLockDeg": 40.9,
+      "angleKitDeg": 52,
       "steerLockOuterDeg": 29.7,
       "steeringRatio": 15.0,
       "lockToLockTurns": 2.95,
@@ -896,6 +901,7 @@
         "note": "MT final 4.10 (AT 3.909); manifest uses 4.3"
       },
       "steerLockDeg": 38.6,
+      "angleKitDeg": 52,
       "steerLockOuterDeg": 28.5,
       "steeringRatio": 13.5,
       "lockToLockTurns": 2.5,
@@ -991,6 +997,7 @@
       "steeringRatio": 15.0,
       "lockToLockTurns": 3.15,
       "steerLockDeg": 44.1,
+      "angleKitDeg": 52,
       "sources": [
         "https://en.wikipedia.org/wiki/Nissan_Silvia",
         "https://www.nissan-global.com/EN/HERITAGE/silvia_ks_s14.html",
@@ -1037,6 +1044,7 @@
         "note": "ratios/final est"
       },
       "steerLockDeg": 42.9,
+      "angleKitDeg": 52,
       "steerLockOuterDeg": 31.0,
       "steeringRatio": 15.0,
       "lockToLockTurns": 3.1,
@@ -1130,6 +1138,7 @@
         "final": 4.3
       },
       "steerLockDeg": 38.7,
+      "angleKitDeg": 52,
       "steerLockOuterDeg": 28.4,
       "steeringRatio": 15.0,
       "lockToLockTurns": 2.8,
@@ -2113,6 +2122,7 @@
         "final": 4.1
       },
       "steerLockDeg": 45.0,
+      "angleKitDeg": 52,
       "steeringRatio": 15.0,
       "turningRadius": "stock 10.4 m diameter (angle kit on the build)",
       "steeringNote": "inner road-wheel lock derived from the kerb-to-kerb turning circle, wheelbase and track",

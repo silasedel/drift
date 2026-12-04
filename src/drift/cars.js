@@ -17,7 +17,12 @@ const DIFF = { open: [1, 0, 0], visc: [3, 0.2, 100], torsen: [3, 0.2, 100], clut
 // [phys] tire compound -> [rear sliding share of peak, fall-off rate past the peak]: bias-ply and period radials let go slowly
 // and keep more in a slide, track tires (Cup / Corsa / Trofeo / R888) and slicks peak hard and drop away (snappy). Street
 // radials ('old', 'summer') are the base every drift car was tuned on.
-const TIRES = { bias: [0.75, 0.6], old: [0.71, 0.9], summer: [0.71, 0.9], uhp: [0.7, 1.05], track: [0.67, 1.35], slick: [0.66, 1.5] };
+const TIRES = { bias: [0.75, 0.6], old: [0.71, 0.9], summer: [0.71, 0.9], uhp: [0.7, 1.05], track: [0.67, 1.35], slick: [0.6, 2.4] };   // (slicks: a narrow peak and a cliff past it: they grip, then let go all at once)
+// [phys] the slide damper (vehicle.js [hold]) stands for the tires' aligning torque and relaxation, which a planar model
+// leaves out: tall soft sidewalls (bias-ply, period and street radials) steady a slide, stiff low-profile max-performance
+// tires less, track tires and slicks hardly (they grip, then let go). As a torque it acts against the car's own yaw inertia
+// (/ yawInertia). A drift build runs street radials whatever the car left the factory on (kit cars count as 'summer').
+const SLIDE_DAMP = { bias: 1.15, old: 1, summer: 1, uhp: 0.75, track: 0.55, slick: 0.4 };
 // [phys] yaw inertia from how the mass is laid out, relative to the plain wheelbase / track formula of vehicle.js setSpec:
 // body shell over its real length (overhangs), the engine lump where it sits (ahead of / behind the axles), the battery
 // spread through the wheelbase on an EV, unsprung mass at the axles. Normalized so the drift chassis (S13, S14, S15, AE86,
@@ -77,11 +82,12 @@ export const TUNE = {
   r35: { muF: 1.14, muR: 1.12, slipPeakA: 0.14, steerLock: 0.82, yawInertia: 1.05, cgH: 0.46, rearSplit: 0.85, awd: 'attesa', awdSlip0: 0.03, awdRate: 16 },                          // heavy, grippy, rear-biased AWD
   tesla: { midGripR: 0.3, rearSplit: 0.5, muF: 1.1, muR: 1.14, slipPeakA: 0.145, steerLock: 0.82, steerRate: 5.8, yawInertia: 1.15, cgH: 0.42, gearGrip: 1.9 },       // 2.2 t, low CG, tri-motor AWD, no traction control
   // ---- [b2] end
-  // ---- [f1] the 2011 Formula 1 car: slicks (~1.5x a road tire's grip), 4.5 m2 of downforce area (clA: ~1.3 t at 250 km/h,
+  // ---- [f1] the 2011 Formula 1 car (and the two LMP1s): no handbrake at all (handbrakeT 0: the lever does nothing but open
+  // the clutch), a stiff car (loadRate 30: the load moves at once), slicks (~1.5x a road tire's grip), 4.5 m2 of downforce area (clA: ~1.3 t at 250 km/h,
   // through the same load path as every car's aero), 5 g of brake, a 10:1 rack, a 0.28 m center of gravity, seamless shifts
   // and a light 18,000 rpm V8. The rears hold: more rear grip than any car (rearGripK), a short slip peak and a slide that
   // keeps little of it (tireSlide), so it grips, it does not drift. Measured with dev/driftrig.mjs bench and a lap of circuit.
-  f1: { muF: 1.6, muR: 1.7, rearGripK: 1.7, slipPeakA: 0.11, tireSlide: 0.75, steerLock: 0.5, steerRate: 8, steerHigh: 0.5, yawInertia: 0.85, cgH: 0.28,
+  f1: { handbrakeT: 0, loadRate: 30, muF: 1.6, muR: 1.7, rearGripK: 1.7, slipPeakA: 0.11, tireSlide: 0.75, steerLock: 0.5, steerRate: 8, steerHigh: 0.5, yawInertia: 0.85, cgH: 0.28,
     clA: 4.5, aeroBal: 0.45, brakeForceK: 4.5, brakeBias: 0.58, gearGrip: 0.55, shiftTime: 0.03, launchRpm: 11000, engineInertia: 0.05, reverse: 7, pitchGain: 0.0015, rollGain: 0.0015 },
   // ---- [f1] end
   // ---- [evrace] EVs, the LC 500, rally / one-off cars, GT race cars and Le Mans prototypes (Dec 3; real specs in the manifest via
@@ -100,9 +106,9 @@ export const TUNE = {
   zgt4: { midGripR: 0.4, muF: 1.32, muR: 1.38, rearGripK: 1.32, slipPeakA: 0.12, tireSlide: 0.8, steerRate: 7.0, steerHigh: 0.55, yawInertia: 1.0, cgH: 0.38, clA: 1.0, aeroBal: 0.42, brakeForceK: 1.3, brakeBias: 0.58, gearGrip: 0.62, shiftTime: 0.07, launchRpm: 5500 },
   m4gt3: { midGripR: 0.45, muF: 1.42, muR: 1.48, rearGripK: 1.45, slipPeakA: 0.115, tireSlide: 0.78, steerRate: 7.2, steerHigh: 0.55, yawInertia: 1.04, cgH: 0.34, clA: 2.6, aeroBal: 0.42, brakeForceK: 1.5, brakeBias: 0.58, gearGrip: 0.5, shiftTime: 0.05, launchRpm: 6000 },
   amggt3: { midGripR: 0.45, muF: 1.42, muR: 1.48, rearGripK: 1.42, slipPeakA: 0.115, tireSlide: 0.78, steerRate: 7.4, steerHigh: 0.55, yawInertia: 0.98, cgH: 0.35, clA: 2.6, aeroBal: 0.43, brakeForceK: 1.5, brakeBias: 0.57, gearGrip: 0.5, shiftTime: 0.05, launchRpm: 6000 },
-  lc70: { muF: 1.45, muR: 1.5, rearGripK: 1.5, slipPeakA: 0.11, tireSlide: 0.76, steerLock: 0.52, steerRate: 7.6, steerHigh: 0.5, yawInertia: 0.92, cgH: 0.3, clA: 4.0, aeroBal: 0.43, brakeForceK: 2.6, brakeBias: 0.57, noAbs: true,
+  lc70: { handbrakeT: 0, muF: 1.45, muR: 1.5, rearGripK: 1.5, slipPeakA: 0.11, tireSlide: 0.76, steerLock: 0.52, steerRate: 7.6, steerHigh: 0.5, yawInertia: 0.92, cgH: 0.3, clA: 4.0, aeroBal: 0.43, brakeForceK: 2.6, brakeBias: 0.57, noAbs: true,
     gearGrip: 0.43, shiftTime: 0.04, launchRpm: 7000, engineInertia: 0.08, pitchGain: 0.002, rollGain: 0.002 },
-  r18: { muF: 1.48, muR: 1.54, rearGripK: 1.55, slipPeakA: 0.11, tireSlide: 0.75, steerLock: 0.52, steerRate: 7.6, steerHigh: 0.5, yawInertia: 0.98, cgH: 0.3, clA: 4.3, aeroBal: 0.44, brakeForceK: 2.7, brakeBias: 0.56, noAbs: true,
+  r18: { handbrakeT: 0, muF: 1.48, muR: 1.54, rearGripK: 1.55, slipPeakA: 0.11, tireSlide: 0.75, steerLock: 0.52, steerRate: 7.6, steerHigh: 0.5, yawInertia: 0.98, cgH: 0.3, clA: 4.3, aeroBal: 0.44, brakeForceK: 2.7, brakeBias: 0.56, noAbs: true,
     gearGrip: 0.39, shiftTime: 0.04, launchRpm: 3000, engineInertia: 0.12, pitchGain: 0.002, rollGain: 0.002, noPops: true },   // diesel: no overrun pops or flames
   // ---- [evrace] end
   // ---- [cA] car batch A (Dec 3; real specs in the manifest via tools/cars/scripts/roster_ca.py; character here; measured with dev/b2rig.mjs)
@@ -203,7 +209,9 @@ export function buildSpec(car) {
   // keyPeakHeld), a stick, mouse or tilt at the end of its travel 1.35x (padOver / padPeak; was 1.15 / 1.2). The fronts scrub
   // a little: the steady radius is the same within ~0.5 m (grip sets it), the wheels show the lock you ask for.
   S.keyOver = S.keyOver ?? 1.3; S.keyPeakHeld = S.keyPeakHeld ?? 1.3; S.padOver = S.padOver ?? 1.35; S.padPeak = S.padPeak ?? 1.35;
-  S.cntLock = S.cntLock ?? 0.9;
+  // [phys] opposite lock is the car's real rack: a stock road car countersteers only as far as it turns (~33-44 deg at the
+  // wheel), so a big slide runs out of countersteer and gets away; the drift builds carry an angle kit (carspecs kit, ~52 deg)
+  S.cntLock = S.cntLock ?? (RL && RL.kit ? RL.kit * Math.PI / 180 : S.steerLock);
   S.slideR = (S.rearSlide ?? 0.71) * (S.slideR ? S.slideR / S.tireSlide : 1);   // (a car with its own rear slide keeps its character relative to the rest)
   // [hold] holding a drift: the slide angle's rate of change is damped past ~20 deg of rear slip (slideDamp, see vehicle.js;
   // not during the entry), and countersteer sets the front wheels against the front axle's real path (vehicle.js [cnt]).
@@ -214,7 +222,7 @@ export function buildSpec(car) {
   // [exit] slideDamp 16 -> 7 and a held countersteer key 0.75 -> 0.6 of the range ("drift lock": at 16 the damping held the
   // angle so hard that full countersteer took 1.5-3 s to end a drift; dev/exitrig.mjs). Full countersteer now ends a
   // 35 deg drift in ~0.7 s on a stick and ~1.3 s on a held key; letting go settles straight with no swing the other way.
-  S.cntKeyMax = S.cntKeyMax ?? 0.6; S.slideDamp = S.slideDamp ?? 4.5; S.slideDampW = S.slideDampW ?? 0.3; S.muLongSlide = S.muLongSlide ?? 0.9; S.slideDampGrow = S.slideDampGrow ?? 1.15;   // (while the angle grows it keeps its old 8: a handbrake tap swings out as before) S.slideDampA = S.slideDampA ?? 0.35;   // (half of it while the angle grows: a handbrake tap still swings the car out)
+  S.cntKeyMax = S.cntKeyMax ?? 0.6; S.slideDamp = S.slideDamp ?? 4.5 * SLIDE_DAMP[RL && RL.kit && /uhp|track/.test(RL.cmp) ? 'summer' : (RL && RL.cmp) || 'summer'] * 0.92 / S.yawInertia;   // [phys] see SLIDE_DAMP S.slideDampW = S.slideDampW ?? 0.3; S.muLongSlide = S.muLongSlide ?? 0.9; S.slideDampGrow = S.slideDampGrow ?? 1.15;   // (while the angle grows it keeps its old 8: a handbrake tap swings out as before) S.slideDampA = S.slideDampA ?? 0.35;   // (half of it while the angle grows: a handbrake tap still swings the car out)
   // [lock] the drift answers a LIGHT countersteer (vehicle.js [lock] and [cnt]): ~15-20% opposite input holds the angle on
   // the gas, ~30% straightens it over a few seconds, 40%+ ends it in ~1 s; less than the hold (or the wheel straight)
   // keeps it rotating (~5 deg/s), the turn-in held spins it in ~2-3 s. cntIn 1.5 -> 1.0 (the countersteer that held it
@@ -255,7 +263,7 @@ export function buildSpec(car) {
   // ~10 deg in 1 s, 70% adds ~9 deg, a full pedal ~20 deg. Grip braking (rears not sliding) unchanged. dev/feelrig.mjs brakeD / brake.
   S.slideBrakeRear = S.slideBrakeRear ?? 0.8; S.brakeSideCap = S.brakeSideCap ?? 1; S.rearSlideBrake = S.rearSlideBrake ?? 1; S.rearSlideThr = S.rearSlideThr ?? 0.6; S.diveK = S.diveK ?? 1; S.diveSlideK = S.diveSlideK ?? 1;   // [drift] full weight transfer on the brakes in a grip corner again: braking into the turn is how a drift starts (the countersteer key now holds what comes)
   // the handbrake must lock the rear axle on any surface, at any speed (downforce included)
-  S.handbrakeT = S.handbrakeT || 1.9 * S.muR * (S.muLong || 1.08) * S.mass * G * (1 - S.frontBias) * S.wheelR;
+  S.handbrakeT = S.handbrakeT ?? 1.9 * S.muR * (S.muLong || 1.08) * S.mass * G * (1 - S.frontBias) * S.wheelR;
   // gearbox: six ratios spread geometrically from a first gear good for ~0.2 of top speed up to top speed at the redline
   S.topSpeed = sp.topKmh ? sp.topKmh / 3.6 : topSpeed(S);
   if (sp.topKmh) S.cdA = dragFor(S, S.topSpeed);                      // drag sized so the car really tops out where its spec says
