@@ -9,13 +9,14 @@
 // mountain passes in Gunma. road.opts.edgeY gives the wheels its real section, so an inside wheel drops into it; while it
 // runs in the channel the channel's walls hold it sideways (up to a limit), so the car pivots round the inside wheels and
 // comes round tighter and faster. A wheel that arrives with too much sideways speed is thrown out (a bump and a hop).
-// The Staircase (tag 'stair'): five switchbacks; drifting through all five apexes in one unbroken chain pays a combo.
+// The Staircase (tag 'stair'): five switchbacks; consecutive ones drifted in one chain pay DOUBLE / TRIPLE / QUAD SWITCHBACK, STAIRCASE MASTER.
 // The dam (tags 'damdrop', 'dam'): the car drops a metre onto the crest (the vertical model in game.js flies it), drifting
 // most of the way across pays DAM DRIFT.
 import * as THREE from 'three';
 import { buildJapaneseClosures } from './closure_jp.js';
 import { instProp } from './dress_kit.js';
 
+const STAIR_TIERS = { 2: ['DOUBLE SWITCHBACK', 300], 3: ['TRIPLE SWITCHBACK', 600], 4: ['QUAD SWITCHBACK', 1000], 5: ['STAIRCASE MASTER', 1600] };   // consecutive drifted switchbacks
 const DROP = 1.0;   // m, the step down onto the dam
 
 export function sculptDam(tr) {
@@ -132,12 +133,12 @@ export async function dressExtras(level, A) {
   stats.petals = await cherryZones(level, A);
   // ---- the step hook: gutter rail, bonuses
   const stairApex = (road.corners || []).filter((c) => tags.some((g) => g.tag === 'stair' && c.sApex > g.s0 - 2 && c.sApex < g.s1 + 2)).map((c) => c.sApex).sort((a, b) => a - b);
-  const st = { run: null, inG: [0, 0, 0, 0], pop: [0, 0, 0, 0], stairN: 0, stairNext: 0, damIn: 0, damDrift: 0, damDone: false };
+  const st = { run: null, inG: [0, 0, 0, 0], pop: [0, 0, 0, 0], stairN: 0, stairNext: 0, stairDone: 0, damIn: 0, damDrift: 0, damDone: false };
   const _S = {}; road.opts.extrasState = st;   // (dev rigs read it)
   road.opts.stepHook = (game, v, rd, AIR) => {
     level.game = game; if (AIR && AIR.on) st.airSteps = (st.airSteps || 0) + 1;   // (dev rigs read it)
     const H = 1 / 240, sc = game.scoring, R = game.run;
-    if (st.run !== R) { Object.assign(st, { run: R, stairN: 0, stairNext: 0, damIn: 0, damDrift: 0, damDone: false }); st.inG.fill(0); st.pop.fill(0); }
+    if (st.run !== R) { Object.assign(st, { run: R, stairN: 0, stairNext: 0, stairDone: 0, damIn: 0, damDrift: 0, damDone: false }); st.inG.fill(0); st.pop.fill(0); }
     // gutter rail
     if (pins.length) {
       const sh = Math.sin(v.h), ch = Math.cos(v.h), wp = v.wp, m = v.S.mass;
@@ -168,15 +169,16 @@ export async function dressExtras(level, A) {
     }
     if (!sc || !R || R.free) return;
     const s = v.hintS;
-    // the Staircase: every apex passed in a drift, one chain
-    if (stairApex.length >= 5) {
-      if (st.stairNext < stairApex.length && s > stairApex[st.stairNext]) {
-        if (sc.drifting && sc.chain > 0) { st.stairN++; } else st.stairN = 0;
-        st.stairNext++;
-        if (st.stairNext === stairApex.length) { if (st.stairN >= 5) { sc.score += 3000; sc.push('STAIRCASE x5 +3,000', 'bank'); } }
+    // the Staircase: consecutive switchbacks drifted through their apex in one unbroken chain pay a rising combo, each tier as
+    // it is reached; an apex counts once per run (new ground only: backing up or a reset never pays it again)
+    if (stairApex.length >= 2) {
+      while (st.stairNext < stairApex.length && s > stairApex[st.stairNext]) {
+        const k = st.stairNext++; if (k < st.stairDone) continue; st.stairDone = k + 1;
+        if (sc.drifting && sc.chain > 0) st.stairN++; else st.stairN = 0;
+        const T = STAIR_TIERS[st.stairN]; if (T) { sc.score += T[1]; sc.push(`${T[0]} +${T[1].toLocaleString('en-US')}`, 'bank'); }
       }
-      if (st.stairN > 0 && sc.chain === 0 && !sc.drifting) st.stairN = 0;
-      if (s < stairApex[0] - 60) { st.stairNext = 0; st.stairN = 0; }
+      if (st.stairN > 0 && sc.chain === 0 && !sc.drifting) st.stairN = 0;   // the chain broke between hairpins
+      if (s < stairApex[0] - 60) st.stairNext = 0;
     }
     // DAM DRIFT: most of the crest in a drift
     if (dam) {
@@ -279,36 +281,40 @@ async function cherryZones(level, A) {
     trees[Math.floor(hsh(s * 3.1 + sd) * 3) % 3].push([p.x, y - 0.1, p.z, hsh(s) * 6.28, 0.85 + hsh(s * 2) * 0.35, null, s]);
   }
   let nT = 0; for (let k = 0; k < 3; k++) if (trees[k].length) nT += await instProp(level, A, names[k], trees[k], { chunk: 200, far: 600, cast: true });
-  // fallen petals: a ribbon over each zone from shoulder to shoulder, the texture dense at the edges, sparse in the lanes
-  const tex = canvasTex(256, 256, (x, w, h) => {
-    x.clearRect(0, 0, w, h);
-    for (let k = 0; k < 700; k++) {
-      const px = hsh(k * 1.3) * w, py = hsh(k * 2.9) * h, r = 2.2 + hsh(k * 4.1) * 2.4, a = hsh(k * 5.7) * 6.28, c = 236 + hsh(k * 7) * 19;
-      x.save(); x.translate(px, py); x.rotate(a); x.fillStyle = `rgba(${c | 0},${(c - 28 - hsh(k * 8) * 30) | 0},${(c - 18) | 0},${0.75 + hsh(k) * 0.25})`;
-      x.beginPath(); x.ellipse(0, 0, r * 1.5, r, 0, 0, 6.283); x.fill(); x.fillStyle = 'rgba(255,255,255,0.25)'; x.beginPath(); x.ellipse(-r * 0.3, -r * 0.2, r * 0.6, r * 0.35, 0, 0, 6.283); x.fill(); x.restore();
-    }
-  }, true);
-  const m = new THREE.MeshStandardMaterial({ map: tex, transparent: true, alphaTest: 0.35, roughness: 0.8, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, depthWrite: false, side: THREE.DoubleSide });   // (the ribbon winds face-down)
-  m.onBeforeCompile = (sh) => {   // density across the road: thick on the shoulders and along the edges, a few in the wheel tracks
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aEdge; varying float vEdge;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvEdge = aEdge;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vEdge;').replace('#include <alphatest_fragment>', `
-      { float keep = mix(0.22, 0.95, smoothstep(0.4, 0.68, vEdge));   // soft drifts: two octaves of value noise against the edge density
-        vec2 q = vMapUv * 2.3, i = floor(q), f = fract(q); f = f * f * (3.0 - 2.0 * f);
-        #define PH(c) fract(sin(dot(c, vec2(12.9898, 78.233))) * 43758.5453)
-        float n = mix(mix(PH(i), PH(i + vec2(1.0, 0.0)), f.x), mix(PH(i + vec2(0.0, 1.0)), PH(i + vec2(1.0)), f.x), f.y);
-        q = vMapUv * 7.1; i = floor(q); f = fract(q); f = f * f * (3.0 - 2.0 * f);
-        n = n * 0.65 + 0.35 * mix(mix(PH(i), PH(i + vec2(1.0, 0.0)), f.x), mix(PH(i + vec2(0.0, 1.0)), PH(i + vec2(1.0)), f.x), f.y);
-        if (n > keep) diffuseColor.a = 0.0; }
-      #include <alphatest_fragment>`);
-  };
-  let nP = 0;
+  // fallen petals: single petals (a notched oval, slightly cupped, 4-6 cm), instanced, matte: scattered thinly over the
+  // lanes, more along the edges and the shoulders where the wind leaves them, now and then a few together; one draw a zone
+  const pg0 = (() => {
+    const sh = new THREE.Shape(), N = 14;
+    for (let k = 0; k <= N; k++) { const a = (k / N) * Math.PI * 2, notch = 1 - 0.28 * Math.exp(-((Math.atan2(Math.sin(a), Math.cos(a))) ** 2) / 0.03);
+      const x = Math.cos(a) * 0.5 * notch, z = Math.sin(a) * 0.32 * (0.75 + 0.25 * Math.cos(a)); k ? sh.lineTo(x, z) : sh.moveTo(x, z); }
+    const g = new THREE.ShapeGeometry(sh, 2); g.rotateX(Math.PI / 2); const P = g.attributes.position;
+    for (let k = 0; k < P.count; k++) P.setY(k, 0.06 * P.getZ(k) ** 2 * 10 + 0.02 * P.getX(k) ** 2 * 10);   // cupped, the tip lifted
+    g.computeVertexNormals(); return g;
+  })();
+  const pmat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, envMapIntensity: 0.1, side: THREE.DoubleSide }); pmat.name = 'gapB:petal';
+  const M4 = new THREE.Matrix4(), Q4 = new THREE.Quaternion(), E4 = new THREE.Euler(), V4 = new THREE.Vector3(), S4 = new THREE.Vector3(), C4 = new THREE.Color(), sf = {};
+  let nP = 0, nI = 0;
   for (const Z of zones) {
-    const list = []; for (let s = Z.s0; s < Z.s1; s += 2) if (free(s)) list.push(s);
-    if (list.length < 4) continue;
-    const rw = tr.val('rw', (Z.s0 + Z.s1) / 2), W = rw + 2.2, cols = [-W, -rw - 0.3, -rw + 0.6, 0, rw - 0.6, rw + 0.3, W];
-    const g = ribbon(level, list, cols.map((t) => [t, 0.015]), 1.6, (s, t, yy) => (Math.abs(t) > rw + 0.2 && level.terrain ? Math.max(yy - 0.5, level.terrain.height(road.pose(s, t, {}).x, road.pose(s, t, {}).z)) : yy));
-    const n = g.attributes.position.count, ed = new Float32Array(n); for (let k = 0; k < n; k++) ed[k] = Math.abs(cols[k % cols.length]) / W; g.setAttribute('aEdge', new THREE.BufferAttribute(ed, 1));
-    mesh(level, g, m, 'gapB:petals-ground', false); nP++;
+    const rw = tr.val('rw', (Z.s0 + Z.s1) / 2), W = rw + 2.0, pts = [];
+    for (let s = Z.s0, k = 0; s < Z.s1; s += 0.5, k++) {
+      if (!free(s)) continue;
+      for (let j = 0; j < 20; j++) {
+        const q = k * 7.31 + j * 1.913, t = (hsh(q) * 2 - 1) * W;   // evenly over lanes, paint, edges, kerbs and shoulders
+        if (hsh(q * 3.7) > 0.36) continue;
+        const n = hsh(q * 5.1) < 0.12 ? 2 + Math.floor(hsh(q * 6.3) * 3) : 1;   // now and then a few together
+        for (let c = 0; c < n; c++) pts.push([s + (hsh(q * 9 + c) - 0.5) * 0.3, t + (hsh(q * 11 + c) - 0.5) * 0.3, q + c]);
+      }
+    }
+    if (!pts.length) continue;
+    const im = new THREE.InstancedMesh(pg0, pmat, pts.length); let bx0 = 1e9, bx1 = -1e9, by0 = 1e9, by1 = -1e9, bz0 = 1e9, bz1 = -1e9;
+    pts.forEach(([s, t, q], i) => {
+      const p = road.pose(s, t, {}); road.surface(p.x, p.z, s, sf); const y = sf.y + 0.014, sc = 0.042 + hsh(q * 13) * 0.02;   // (over the lane paint)
+      Q4.setFromEuler(E4.set((hsh(q * 17) - 0.5) * 0.3, hsh(q * 19) * 6.283, (hsh(q * 23) - 0.5) * 0.3)); M4.compose(V4.set(p.x, y, p.z), Q4, S4.set(sc, sc, sc)); im.setMatrixAt(i, M4);
+      const w = hsh(q * 29); im.setColorAt(i, C4.setRGB(0.98, 0.70 + w * 0.16, 0.80 + w * 0.1).multiplyScalar(0.9 + hsh(q * 31) * 0.1));   // pale pink to almost white, an old one browner
+      bx0 = Math.min(bx0, p.x); bx1 = Math.max(bx1, p.x); by0 = Math.min(by0, y); by1 = Math.max(by1, y); bz0 = Math.min(bz0, p.z); bz1 = Math.max(bz1, p.z);
+    });
+    im.boundingSphere = new THREE.Sphere(new THREE.Vector3((bx0 + bx1) / 2, (by0 + by1) / 2, (bz0 + bz1) / 2), Math.hypot(bx1 - bx0, by1 - by0, bz1 - bz0) / 2 + 1);
+    im.castShadow = false; im.receiveShadow = true; im.name = 'gapB:petals-ground'; level.root.add(im); nP++; nI += pts.length;
   }
   // kicked-up petals: a pool of points with a petal sprite, spawned at the rear wheels inside a zone (more in a drift)
   const NP = 360, pp = new Float32Array(NP * 3), pv = new Float32Array(NP * 3), life = new Float32Array(NP), age = new Float32Array(NP).fill(1e9), sz = new Float32Array(NP);
@@ -344,5 +350,5 @@ async function cherryZones(level, A) {
     }
     pg.attributes.position.needsUpdate = true; pg.attributes.aSize.needsUpdate = true;
   });
-  return { zones: zones.length, trees: nT, ribbons: nP, pool: NP };
+  return { zones: zones.length, trees: nT, petalSets: nP, petals: nI, pool: NP };
 }

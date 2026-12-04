@@ -44,7 +44,7 @@ export class Impacts {
     if (o.down) return; o.down = true;
     const L = this.level, sp = Math.hypot(v.vx, v.vz), pole = !!o.pole;
     // the car: momentum to the post and the energy to bend it (a steel sign post ~3 %, a slip-base light pole ~12 %)
-    const dv = Math.min(sp, sp * (pole ? 0.1 : 0.03) + (pole ? 1.0 : 0.25)), f = sp > 0.01 ? (sp - dv) / sp : 1;
+    const dv = Math.min(sp, o.loss ? o.loss[0] + (o.loss[1] - o.loss[0]) * clamp(sp / 30, 0, 1) : sp * (pole ? 0.1 : 0.03) + (pole ? 1.0 : 0.25)), f = sp > 0.01 ? (sp - dv) / sp : 1;   // [gapB] o.loss: [slow, fast] m/s a map sets
     v.vx *= f; v.vz *= f; v.r += -lr * (pole ? 0.35 : 0.12) * Math.min(1, sp / 20);
     v.lastImpact = Math.max(v.lastImpact || 0, pole ? 2.2 + sp * 0.05 : 0.7 + sp * 0.03);   // the game's thud and a little shake
     L.onSoftHit && L.onSoftHit(Math.min(1, 0.4 + sp / 30), true);

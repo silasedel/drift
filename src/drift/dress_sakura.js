@@ -496,6 +496,7 @@ async function buildEdges(level, A) {
 // right, つづら折り winding road ahead of a hairpin ladder), 徐行 before the three tightest hairpins, 40 / 50 limits at the
 // start, the torii straight and after each tunnel, no-entry signs at the closure past the finish; curve arrow boards (矢印板)
 // along the outside of the bends. No US signs on this map.
+const SIGN_LOSS = [1.4, 4.2];   // [gapB] m/s the car loses knocking a sign, mirror or arrow board down: ~5 km/h slow, ~15 km/h at 110 km/h
 async function buildMirrorsAndSigns(level, A) {
   const { tr, P, E, ground } = frame(level), road = level.road, ds = tr.ds, out = {}, add = (k, l) => (out[k] || (out[k] = [])).push(l), used = [];
   const free = (s, side, gap = 18) => !used.some((u) => u.side === side && Math.abs(u.s - s) < gap);
@@ -505,7 +506,7 @@ async function buildMirrorsAndSigns(level, A) {
     if (s < road.sStart - 30 || s > road.sFinish + 30 || !free(s, side)) return false;
     if ((tr.tags || []).some((g) => (g.tag === 'tunnel' || g.tag === 'bridge') && s > g.s0 - 12 && s < g.s1 + 12)) return false;
     const f = foot(s, side, offs || [E(s) + 0.9, E(s) + 0.4, tr.val('rw', s) + 0.9]); if (!f) return false;
-    add(name, [f.x, f.y, f.z, f.h + Math.PI, 1, null, s]); used.push({ s, side }); level.solids.push({ x: f.x, z: f.z, r: 0.09, rigid: true }); return true;   // [gapB] a steel post in a footing: a collider
+    add(name, [f.x, f.y, f.z, f.h + Math.PI, 1, null, s]); used.push({ s, side }); level.solids.push({ x: f.x, z: f.z, r: 0.09, breakaway: true, loss: SIGN_LOSS }); return true;   // [gapB] a sign post: breaks away (impacts.js), the car loses 5-15 km/h
   };
   const signL = (name, s) => [0, 12, 24, 36].some((d) => sign(name, s + d, -1) || sign(name, s + d, 1));   // left first (Japan drives on the left), the right if the left is a drop
   const corners = (road.corners || []).slice().sort((a, b) => a.sApex - b.sApex);
@@ -521,7 +522,7 @@ async function buildMirrorsAndSigns(level, A) {
       const face = (f, eye, tgt) => { const ax = eye.x - f.x, az = eye.z - f.z, bx = tgt.x - f.x, bz = tgt.z - f.z, la = Math.hypot(ax, az) || 1, lb = Math.hypot(bx, bz) || 1; return Math.atan2(ax / la + bx / lb, az / la + bz / lb); };   // (the glass stands on the pole's +Z side)
       const eyeA = P(c.i0 * ds - 40, -2), eyeB = P(c.i1 * ds + 40, 2), hidA = P(c.sApex + 22, 0), hidB = P(c.sApex - 22, 0);
       add('sak_mirror', [fa.x, fa.y, fa.z, face(fa, eyeA, hidA), 1, null, s]); add('sak_mirror_b', [fb.x, fb.y, fb.z, face(fb, eyeB, hidB), 1, null, s]);
-      level.solids.push({ x: fa.x, z: fa.z, r: 0.1, rigid: true }, { x: fb.x, z: fb.z, r: 0.1, rigid: true }); used.push({ s, side }); nm += 2; break;
+      level.solids.push({ x: fa.x, z: fa.z, r: 0.1, breakaway: true, loss: SIGN_LOSS }, { x: fb.x, z: fb.z, r: 0.1, breakaway: true, loss: SIGN_LOSS }); used.push({ s, side }); nm += 2; break;
     }
   }
   // warning diamonds: a ladder of hairpins (2+ bends over 2 rad within 260 m) gets one winding-road sign ahead of it
@@ -536,7 +537,7 @@ async function buildMirrorsAndSigns(level, A) {
   for (const g of (tr.tags || []).filter((g) => g.tag === 'torii')) signL('jp_speed50', g.s0 + 4);
   for (const R of merge((tr.tags || []).filter((g) => g.tag === 'tunnel'))) signL('jp_speed40', R.s1 + 40);
   const endCap = (road.caps || []).reduce((b, c) => (!b || c.i > b.i ? c : b), null);
-  if (endCap) for (const side of [-1, 1]) { const s = endCap.i * ds - 7, f = foot(s, side, [tr.val('rw', s) + 0.9, E(s) + 0.6], 3, 3); if (f) { add('jp_noentry', [f.x, f.y, f.z, f.h + Math.PI, 1, null, s]); level.solids.push({ x: f.x, z: f.z, r: 0.09, rigid: true }); } }
+  if (endCap) for (const side of [-1, 1]) { const s = endCap.i * ds - 7, f = foot(s, side, [tr.val('rw', s) + 0.9, E(s) + 0.6], 3, 3); if (f) { add('jp_noentry', [f.x, f.y, f.z, f.h + Math.PI, 1, null, s]); level.solids.push({ x: f.x, z: f.z, r: 0.09, breakaway: true, loss: SIGN_LOSS }); } }
   // curve arrow boards on the outside of the bends
   let nb = 0;
   for (const c of corners) {
@@ -545,7 +546,7 @@ async function buildMirrorsAndSigns(level, A) {
     for (let k = 0; k < n; k++) {
       const s = c.sApex + (k / (n - 1) - 0.45) * span; if ((tr.tags || []).some((g) => (g.tag === 'tunnel' || g.tag === 'bridge') && s > g.s0 - 6 && s < g.s1 + 6)) continue;
       const f = foot(s, o, [E(s) + 0.55, E(s) + 0.9], 0.9, 1.6); if (!f) continue;
-      add(name, [f.x, f.y, f.z, tr.heading(Math.max(0, s - 22)) + Math.PI, 1.35, null, s]); level.solids.push({ x: f.x, z: f.z, r: 0.07, rigid: true }); nb++;
+      add(name, [f.x, f.y, f.z, tr.heading(Math.max(0, s - 22)) + Math.PI, 1.35, null, s]); level.solids.push({ x: f.x, z: f.z, r: 0.07, breakaway: true, loss: SIGN_LOSS }); nb++;
     }
   }
   level.sakuraSigns = Object.fromEntries(Object.entries(out).map(([k, l]) => [k, l.map((c) => Math.round(c[6] - road.sStart))]));   // for the dev shots
