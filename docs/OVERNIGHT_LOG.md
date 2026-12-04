@@ -919,3 +919,43 @@ User: "The city map is still terrible. Lots of generic places and lots of flat a
 - **Badges**: `tools/cars/cfg/badges.json` + `glbtexedit.py` (23 cars' textures), `glbkill.py` emblem geometry on 12 cars. Interior / engine-bay labels (gauges, under-hood stickers) left.
 - **Ratings** for all 29 on the full 1-10 range (see cars.js STATS). Rating vs in-game feel, for the physics agent: Tesla (drift 1.5) and C6 drift a lot with the Lot bot (51% / 52% of the lap sideways); R35 (2.5) 29%; F40 rated control 3.5 but has no ABS model and handles like the others.
 - **UI**: RATING / SPECS card fixed at 380 x 512 in both states, quiet tabs, specs sheet without the basics, electric drivetrain text, class tabs not clipped, grid cards picture + name only at half saturation. Shots `dev/shots/ui_toggle_rating.jpg`, `ui_toggle_specs_nohover.jpg`, `ui_grid_all.jpg`, `ui_grid_hyper.jpg`.
+
+## Lamps on the walls and facades, sprite halos, the car's lamp flicker, garage floor `vAtW`, shadow-sampler GL error [lights] [dmg] [shader]
+
+**Walls, ceilings, facades and rails: an analytic stand-in for every fixture (dress_kit.js `lampPool` / `poolStandIns`)**
+- The ground splats of 60dbfa7 are replaced by a term in the map's own lit materials:
+  - It is patched into every MeshStandard material under `level.root` when `reflect.setLevel` runs, before the shader warm-up.
+  - It adds the diffuse of a physical point light (inverse power 1.8, smooth cut at `reach`, the material's albedo and normal) from each fixture whose reach covers the fragment.
+  - The fixtures come from a grid texture: cell = half the reach, up to 6 fixtures per cell, nearest first, plus a row of fixture positions and colours. One float texture, at most 2048 px wide.
+  - It applies to the road, walls, ceilings, facades and rails at any distance: nothing in a fixture's light on the static world depends on the camera.
+- The few real PointLights of a pool carry a marker decay (`POOL_DECAY`). The patched materials ignore them, so they light only the car and particles. Their rank-weighted fade stays, so the car sees no pop.
+- `poolCheck`: a material the extra sampler would push past the GPU's texture units goes without the stand-in. None did: the most is 15 of 16 on Sakura.
+- Sprite halos (reflect.js `MainHaloSprites`): every lamp gets the reflections' halo sprite in the main view, weighted 1 - its weight in the post halo pass (`pipe.pickLamps` sets `l._hw`), so a lamp's glow is the same whichever draws it.
+- Wall / facade check: anchors are world points picked from the depth buffer every 120 frames and tracked while the camera flies at 25 m/s, frame pairs with all lamp extras on / off. Median added light far (> 60 m) vs near (< 30 m):
+  - Sakura tunnel: 11.7 / 14.8, 8.2 / 9.9, 15.4 / 16.1.
+  - Night City: 18 anchors with lamp light, 2 still brighter near: lamp heads, 44 vs 73. The post halo is still a little stronger than its sprite.
+
+**Car lamp flicker**
+- An undamaged car at night (Night City), dusk (Sakura) and day (Red Rock), chase camera at 45-60 km/h, 240 frames. Frame-to-frame jitter of the tail lamps and the beam on the road (median / 95th percentile, 8-bit):
+  - city 0.2 / 2.1
+  - Red Rock 0.1 / 0.5
+  - Sakura 0.2 / 3-5 (single spikes at tunnel-light changes)
+- So no flicker without damage.
+- The flicker the user saw was lamp damage. cardamage.js added a crack for every front / rear contact over 3.2 m/s (11.5 km/h), so a few wall kisses in a drift summed to a loose-contact flicker.
+  - Now a lens cracks only in a hit of at least 6.9 m/s (25 km/h) on that corner, and takes the worst hit so far, not a sum.
+  - Measured: twenty 16 km/h and five 23 km/h hits leave it whole; one 31 km/h hit makes it flicker; 54 km/h puts it out. The reset clears it as before.
+
+**Garage floor `vAtW` [shader]**
+- The garage's floor / wall / turntable patches read `vAtW` from the atmosphere injection. The garage loads its materials through a second copy of three.js (the 'Multiple instances' warning), which the prototype hook does not reach.
+- The three patches now call `atmosInject(sh)` themselves (a no-op when it already ran). The garage renders: `fix_garage_floor.jpg`.
+
+**`GL_INVALID_OPERATION: Two textures of different types use the same sampler location` (Sakura)**
+- The atmosphere's `tAtFar` / `tAtLamp` are `sampler2DShadow`. Until the first far / lamp shadow map existed they were null, and three bound its plain 2D placeholder to them, so the draw was dropped.
+- level.js now binds a 1x1 depth texture with a compare function (`Level.shadowPlaceholder`).
+
+**Console scan (dev, high)**
+- lot, airfield, harbor, valley, heights, coast, redrock, city, island, circuit, cota, ring and the garage: no shader errors.
+- Remaining warnings, not from this work:
+  - `Image in DataTexture is too big (2107-2413 x 4)` on redrock / sakura / island / cota: terrain.js' track texture against the new 2048-px upload cap in renderer.js [stab].
+  - `Texture has been resized` on lot / harbor / circuit / cota: the same cap.
+  - The `Multiple instances of Three.js` warning.

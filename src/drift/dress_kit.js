@@ -2,6 +2,7 @@
 // Everything goes into instanced meshes; lights are a small pool that fades from lamp to lamp with the camera.
 import * as THREE from 'three';
 import { clusterLod, triCount } from '../core/lod.js';
+import { chainCompile } from '../run/atmos.js';
 
 export const hash = (k) => { const x = Math.sin(k * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), SC = new THREE.Vector3(), COL = new THREE.Color(), UP = new THREE.Vector3(0, 1, 0);
@@ -151,16 +152,24 @@ export function glowMesh(level, glows) {
 }
 /** Registers a lamp with the halo / wet-mirror system. */
 export function lampHead(level, x, y, z, hex, k, radius = 0.5, kind = 'flood') { level.lampHeads.push({ position: new THREE.Vector3(x, y, z), color: new THREE.Color(hex).multiplyScalar(k), radius, kind, dir: new THREE.Vector3(0, -1, 0) }); }
-// [lights] A few real PointLights shared out over many fixtures (the nearest `n`). Each light's intensity follows how far inside
-// the nearest n its fixture is: zero at the edge (the distance of the (n+1)-th), full a little inside. A fixture leaves the set
-// exactly when it reaches the edge, so a light is only ever moved while it is dark: no blink while it travels (it used to fade
-// out and back in over 0.7 s, every 0.3 s check), no pop as the set changes. The fixtures' glow is always on (emissive bulbs,
-// far glow sprites in reflect.js); `near` / `far` are kept for the callers and no longer dim the lamp heads.
+// [lights] Street / tunnel fixtures that are far too many for real lights. Two parts:
+//  - every fixture lights the static world all the time through an analytic stand-in (`poolStandIns`, patched into the map's
+//    lit materials when reflect.setLevel runs): the diffuse of a physical point light (inverse power 1.8, smooth cut at `reach`,
+//    the material's own albedo and normal) from each fixture whose reach covers the fragment, looked up in a grid texture.
+//    Nothing about a lamp's light on the road, the walls, the facades or the rails depends on where the camera is: a lamp
+//    looks the same lit-on from 300 m as from under it.
+//  - a few real PointLights (the nearest `n`) light what moves: the car and the particles. The static materials ignore them
+//    (they carry POOL_DECAY, the stand-in already has their light), so their hand-off is invisible on the world. Each light's
+//    intensity still follows how far inside the nearest n its fixture is (zero at the (n+1)-th), so the car never sees a pop.
+// `near` / `far` are kept for the callers.
+const POOL_DECAY = 1.7734375;                                     // exact in float32: the shader recognises pooled lights by it
+const POOL_MAXP = 6;                                              // fixtures per grid cell (nearest first)
+export const POOL = { on: { value: 0 }, tPool: { value: null }, grid: { value: new THREE.Vector4() }, gz: { value: 1 }, patched: [] };   // one texture: a material may already use 15 samplers
 export function lampPool(level, spots, hex, full, n = 6, reach = 120, near = 110, far = 180) {   // eslint-disable-line no-unused-vars
   if (!spots.length) return;
-  const pool = []; for (let k = 0; k < Math.min(n, spots.length); k++) { const L = new THREE.PointLight(hex, 0, reach, 1.8); L.position.copy(spots[k]); L.userData = { at: null, k: 0 }; level.root.add(L); level.lamps.push(L); pool.push(L); }
+  const reg = level.lampPools || (level.lampPools = []); reg.push({ spots, color: new THREE.Color(hex).multiplyScalar(full), reach });
+  const pool = []; for (let k = 0; k < Math.min(n, spots.length); k++) { const L = new THREE.PointLight(hex, 0, reach, POOL_DECAY); L.position.copy(spots[k]); L.userData = { at: null, k: 0 }; level.root.add(L); level.lamps.push(L); pool.push(L); }
   const N = pool.length, best = [], bd = [], weight = new Map();
-  const splat = lampSplats(level, spots, hex, full, reach, 1.8), lit = new Map();   // [lights] what each real light adds to the ground, while it does not
   level.updaters.push((dt, t, cam) => {
     if (!cam) return; const cp = cam.position; dt = Math.min(dt || 0.016, 0.1);
     best.length = 0; bd.length = 0;                                 // the N + 1 nearest fixtures (insertion into a short list)
@@ -178,47 +187,88 @@ export function lampPool(level, spots, hex, full, n = 6, reach = 120, near = 110
       const w = u.at ? weight.get(u.at) : 0; u.k += (w - u.k) * Math.min(1, dt * 10);   // a short low-pass: smooth, never late enough to blink
       L.intensity = full * u.k;
     }
-    if (splat) { lit.clear(); for (const L of pool) if (L.userData.at) lit.set(L.userData.at, L.userData.k); splat.set(lit); }
   });
 }
-// [lights] Always-on ground light of every fixture in a pool: one additive splat per fixture on the ground under it, shaded with the
-// same falloff as three's physical point light (inverse power `decay`, smooth cut at `reach`, cosine on a level floor) on a
-// mid-grey ground. Its weight is 1 - the real light's share at that fixture, so as a real light fades in the splat fades out by
-// the same amount: the pool of light on the road looks the same from 300 m as from under the lamp.
-const SPLAT_VS = /* glsl */`
-  attribute vec3 aSp;                                            // fixture height above the floor, pool radius (m), weight
-  varying vec2 vP; varying float vH, vW, vR;
-  void main(){ vP = position.xz * 2.0 * aSp.y; vH = aSp.x; vW = aSp.z; vR = aSp.y; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }`;
-const SPLAT_FS = /* glsl */`
-  uniform vec3 uCol; uniform vec2 uRD;                           // light colour x intensity x albedo / pi; reach, decay
-  varying vec2 vP; varying float vH, vW, vR;
-  void main(){
-    if (vW < 0.002) discard;
-    float d = length(vec3(vP, vH)), c = vH / max(d, 1e-3), x = d / uRD.x, win = clamp(1.0 - x * x * x * x, 0.0, 1.0);
-    vec3 L = uCol * c / max(pow(d, uRD.y), 0.01) * win * win * vW * (1.0 - smoothstep(0.7, 1.0, length(vP) / vR));   // round, soft edge inside the quad
-    gl_FragColor = vec4(L, 1.0);
-  }`;
-function lampSplats(level, spots, hex, full, reach, decay) {
-  const road = level.road, terrain = level.terrain, n = spots.length, S = {};
-  const geo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), sp = new Float32Array(n * 3);
-  const im = new THREE.InstancedMesh(geo, new THREE.ShaderMaterial({ vertexShader: SPLAT_VS, fragmentShader: SPLAT_FS,
-    uniforms: { uCol: { value: new THREE.Color(hex).multiplyScalar(full * 0.2 / Math.PI) }, uRD: { value: new THREE.Vector2(reach, decay) } },
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, fog: false, toneMapped: false }), n);
-  const tr = level.track;
-  spots.forEach((p, i) => {
-    let gy = terrain ? terrain.height(p.x, p.z) : p.y - 6;
-    try { road.surface(p.x, p.z, undefined, S); if (Number.isFinite(S.y) && S.y < p.y && p.y - S.y < 15) gy = S.y; } catch (e) { /* terrain height */ }
-    if (tr) {                                                    // over the road (tunnels: the terrain there is the hill above): the road's height
-      let bs = 0, bd = 1e18; for (let q = tr.s0; q <= tr.s1; q += 2) { const dx = tr.x(q) - p.x, dz = tr.z(q) - p.z, dd = dx * dx + dz * dz; if (dd < bd) { bd = dd; bs = q; } }
-      const ry = tr.y(bs); if (bd < 16 * 16 && ry < p.y && p.y - ry < 15) gy = ry;
+// The grid of the stand-in: cells of the largest reach over the fixtures' extent; each cell lists (in a float texture row) the
+// POOL_MAXP nearest fixtures whose reach touches it; its last row holds two texels per fixture (position + reach, colour x intensity).
+function buildPoolGrid(level) {
+  const all = []; for (const P of level.lampPools || []) for (const p of P.spots) all.push({ p, c: P.color, r: P.reach });
+  if (!all.length) return false;
+  let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity, cell = 0;
+  for (const a of all) { x0 = Math.min(x0, a.p.x - a.r); z0 = Math.min(z0, a.p.z - a.r); x1 = Math.max(x1, a.p.x + a.r); z1 = Math.max(z1, a.p.z + a.r); cell = Math.max(cell, a.r); }
+  cell = Math.max(cell * 0.5, (x1 - x0) * POOL_MAXP / 2040, (z1 - z0) / 1500);   // the texture stays within 2048 px (renderer caps uploads there)
+  const gx = Math.max(1, Math.ceil((x1 - x0) / cell)), gz = Math.max(1, Math.ceil((z1 - z0) / cell));
+  const sp = new Float32Array(all.length * 2 * 4);
+  all.forEach((a, i) => { sp.set([a.p.x, a.p.y, a.p.z, a.r], i * 8); sp.set([a.c.r, a.c.g, a.c.b, 1], i * 8 + 4); });
+  const cl = new Float32Array(gx * POOL_MAXP * gz * 4).fill(-1);
+  for (let j = 0; j < gz; j++) for (let i = 0; i < gx; i++) {
+    const cx0 = x0 + i * cell, cz0 = z0 + j * cell, cx = cx0 + cell / 2, cz = cz0 + cell / 2, near = [];
+    all.forEach((a, k) => { const dx = Math.max(cx0 - a.p.x, 0, a.p.x - cx0 - cell), dz = Math.max(cz0 - a.p.z, 0, a.p.z - cz0 - cell); if (dx * dx + dz * dz < a.r * a.r) near.push([k, (a.p.x - cx) ** 2 + (a.p.z - cz) ** 2]); });
+    near.sort((u, v) => u[1] - v[1]); for (let k = 0; k < Math.min(POOL_MAXP, near.length); k++) cl[((j * gx * POOL_MAXP) + i * POOL_MAXP + k) * 4] = near[k][0];
+  }
+  if (POOL.tPool.value) POOL.tPool.value.dispose();
+  const TW = 2048, SR = Math.ceil(all.length * 2 / TW), T = new Float32Array(TW * (gz + SR) * 4).fill(-1);   // rows 0..gz-1: cells, then the fixtures, TW texels a row
+  for (let j = 0; j < gz; j++) T.set(cl.subarray(j * gx * POOL_MAXP * 4, (j + 1) * gx * POOL_MAXP * 4), j * TW * 4);
+  T.set(sp, gz * TW * 4);
+  const t = new THREE.DataTexture(T, TW, gz + SR, THREE.RGBAFormat, THREE.FloatType); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; POOL.tPool.value = t;
+  POOL.grid.value.set(x0, z0, cell, gx); POOL.gz.value = gz;
+  return true;
+}
+const POOL_GLSL = /* glsl */`
+  uniform float uPoolOn, uPoolGz; uniform sampler2D tPool; uniform vec4 uPoolGrid;`;
+const POOL_ADD = /* glsl */`
+  if (uPoolOn > 0.5) {                                          // [lights] every fixture's diffuse, wherever the camera is
+    vec3 pw = cameraPosition - vViewPosition * mat3(viewMatrix);
+    ivec2 pc = ivec2(floor((pw.xz - uPoolGrid.xy) / uPoolGrid.z));
+    if (pc.x >= 0 && pc.y >= 0 && pc.x < int(uPoolGrid.w) && pc.y < int(uPoolGz)) {
+      for (int k = 0; k < ${POOL_MAXP}; k++) {
+        float id = texelFetch(tPool, ivec2(pc.x * ${POOL_MAXP} + k, pc.y), 0).r; if (id < 0.0) break;
+        int si = int(id) * 2, sr = int(uPoolGz) + si / 2048, sx = si - (si / 2048) * 2048;
+        vec4 sp = texelFetch(tPool, ivec2(sx, sr), 0), sc = texelFetch(tPool, ivec2(sx + 1, sr), 0);
+        vec3 lv = (viewMatrix * vec4(sp.xyz, 1.0)).xyz - geometryPosition; float d = length(lv), x = d / sp.w, win = clamp(1.0 - x * x * x * x, 0.0, 1.0);
+        reflectedLight.directDiffuse += sc.rgb * (win * win / max(pow(d, 1.8), 0.01) * max(dot(geometryNormal, lv / max(d, 1e-3)), 0.0)) * BRDF_Lambert(material.diffuseColor);
+      }
     }
-    const h = Math.max(0.5, p.y - gy), r = Math.min(3.5 * h, Math.sqrt(Math.max(1, reach * reach - h * h)));   // past 3.5 h it adds under 3 % of the centre: not worth the fill
-    M.compose(V.set(p.x, gy + 0.04, p.z), Q.identity(), SC.set(2 * r, 1, 2 * r)); im.setMatrixAt(i, M); sp.set([h, r, 1], i * 3);
+  }`;
+const _poolDone = new WeakSet();
+/** After a material has been compiled with the stand-in: if its program now needs more texture units than the GPU has (a few
+ *  heavily patched materials sit at the limit already), drop the stand-in for it. Returns how many were dropped. */
+const SAMPLERS = new Set([0x8B5E, 0x8B5F, 0x8B60, 0x8B62, 0x8DC1, 0x8DC4, 0x8DC5, 0x8DCA, 0x8DCB, 0x8DCC, 0x8DCF, 0x8DD2, 0x8DD3, 0x8DD4, 0x8DD7]);
+export function poolCheck(renderer) {
+  const max = renderer.capabilities.maxTextures || 16, P = POOL.patched; let n = 0;
+  for (let i = P.length - 1; i >= 0; i--) {
+    const m = P[i], pr = renderer.properties.get(m), prog = pr && pr.currentProgram; if (!prog || m.userData.poolSkip) { if (m.userData.poolSkip) P.splice(i, 1); continue; }
+    let k = 0; const walk = (seq) => { for (const u of seq) { if (u.seq) walk(u.seq); else if (SAMPLERS.has(u.type)) k += u.size || 1; } }; walk(prog.getUniforms().seq);
+    if (k > max) { m.userData.poolSkip = true; m.needsUpdate = true; n++; }
+    P.splice(i, 1);
+  }
+  return n;
+}
+/** Patch the lit materials under `root` with the fixtures' stand-in (reflect.setLevel calls it; a no-op on maps without a pool). */
+export function poolStandIns(level, root) {
+  const on = !!(level && level.lampPools && level.lampPools.length) && (level._poolGrid || (level._poolGrid = buildPoolGrid(level)));
+  POOL.on.value = on ? 1 : 0;
+  if (!on || !root) return 0;
+  let n = 0;
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+      if (!m || !m.isMeshStandardMaterial || _poolDone.has(m)) continue; _poolDone.add(m); n++;
+      POOL.patched.push(m);
+      chainCompile(m, function (sh) {
+        if (this.userData.poolSkip) return;                     // see poolCheck: would run out of texture units
+        let fs = sh.fragmentShader.replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin);   // (atmos.js usually expanded it already)
+        const GP = 'getPointLightInfo( pointLight, geometryPosition, directLight );';
+        if (!fs.includes(GP) || !fs.includes('#include <lights_fragment_end>')) return;
+        Object.assign(sh.uniforms, { uPoolOn: POOL.on, uPoolGz: POOL.gz, tPool: POOL.tPool, uPoolGrid: POOL.grid });
+        sh.fragmentShader = fs.replace('#include <common>', '#include <common>\n' + POOL_GLSL)
+          .replace(GP, `${GP}\n\t\tif ( uPoolOn > 0.5 && abs( pointLight.decay - ${POOL_DECAY} ) < 1e-5 ) directLight.color = vec3( 0.0 );`)
+          .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + POOL_ADD);
+      }, 'poolLit');
+      const key = m.customProgramCacheKey; m.customProgramCacheKey = function () { return key.call(this) + (this.userData.poolSkip ? '|poolSkip' : ''); };
+    }
   });
-  const attr = new THREE.InstancedBufferAttribute(sp, 3); attr.setUsage(THREE.DynamicDrawUsage); geo.setAttribute('aSp', attr);
-  im.frustumCulled = false; im.renderOrder = 2; im.name = 'kit:lampsplats'; im.castShadow = im.receiveShadow = false; im.userData.noProbe = true; level.root.add(im);
-  let last = null;
-  return { set(lit) { let ch = false; spots.forEach((p, i) => { const w = 1 - (lit.get(p) || 0); if (Math.abs(sp[i * 3 + 2] - w) > 1e-3) { sp[i * 3 + 2] = w; ch = true; } }); if (ch || !last) { attr.needsUpdate = true; last = 1; } } };
+  return n;
 }
 /** Falling streaks or drifting flecks in a box that follows the camera: rain (fall 22 m/s, long streaks) or petals (slow, short). */
 export function particles(level, o = {}) {

@@ -177,10 +177,21 @@ export class Level {
   //  - far: a wide box of the sun (env.farShadowExtent, default 400 m half size) so trees and props beyond the sharp map still
   //    cast; re-rendered only when the car has moved ~16 m, so it costs nothing on most frames
   //  - lamp: the nearest floodlight (level.lamps PointLights) as a tight spot on the car, every frame
+  // a 1x1 depth texture with a compare function (a shadow sampler's type), drawn once so it exists on the GPU
+  shadowPlaceholder() {
+    if (Level._shPh) return Level._shPh.depthTexture;
+    const dt = new THREE.DepthTexture(1, 1); dt.compareFunction = THREE.LessEqualCompare;
+    const rt = Level._shPh = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: true, depthTexture: dt });
+    const gl = this.renderer && this.renderer.gl; if (gl) { const prev = gl.getRenderTarget(); gl.setRenderTarget(rt); gl.clear(true, true, false); gl.setRenderTarget(prev); }
+    return dt;
+  }
   setupExtraShadows(q, nearExtent) {
     const A = ATMOS.uniforms, P = (q && q.photo) || {};
     for (const k of ['farSun', 'lampSpot']) { const L = this[k]; if (L && L.shadow.map) { L.shadow.map.depthTexture && L.shadow.map.depthTexture.dispose(); L.shadow.map.dispose(); L.shadow.map = null; } }
-    A.uAtFar.value.x = 0; A.tAtFar.value = null; A.uAtLamp.value.w = 0; A.tAtLamp.value = null;
+    // [shader] the two shadow samplers are sampler2DShadow: left null, three binds its plain 2D placeholder to them and ANGLE drops the
+    // draw (GL_INVALID_OPERATION 'two textures of different types use the same sampler location') until the first lamp / far map exists
+    const ph = this.shadowPlaceholder();
+    A.uAtFar.value.x = 0; A.tAtFar.value = ph; A.uAtLamp.value.w = 0; A.tAtLamp.value = ph;
     this.farOn = false; this.lampOn = false;
     if (!q || !this.renderer.photoreal || !(this.def && this.def.shadowExtent)) return;
     if ((P.farShadow | 0) > 0 && (this.env.farShadow ?? 1) > 0 && (this.env.sunIntensity ?? 3) > 1) {
@@ -211,7 +222,7 @@ export class Level {
         S.needsUpdate = true; gl.shadowMap.needsUpdate = true;      // (reflection passes switch the global auto update off)
         gl.shadowMap.render([L], this.scene, camera);
         S.needsUpdate = false;
-        A.tAtFar.value = S.map ? S.map.depthTexture : null; A.uAtFarMat.value.copy(S.matrix); A.uAtFar.value.x = S.map ? 1 : 0;
+        A.tAtFar.value = S.map ? S.map.depthTexture : this.shadowPlaceholder(); A.uAtFarMat.value.copy(S.matrix); A.uAtFar.value.x = S.map ? 1 : 0;
         this.farRenders = (this.farRenders || 0) + 1;
       }
       // where the sharp map sits inside the wide one
@@ -230,7 +241,7 @@ export class Level {
         L.angle = Math.atan(8 / Math.max(da, 9)); L.distance = da + 30; S.camera.near = Math.max(0.5, da - 30);
         S.camera.updateProjectionMatrix(); L.updateMatrixWorld(); L.target.updateMatrixWorld();
         gl.shadowMap.needsUpdate = true; gl.shadowMap.render([L], this.scene, camera);
-        A.tAtLamp.value = S.map ? S.map.depthTexture : null; A.uAtLampMat.value.copy(S.matrix);
+        A.tAtLamp.value = S.map ? S.map.depthTexture : this.shadowPlaceholder(); A.uAtLampMat.value.copy(S.matrix);
         A.uAtLamp.value.set(a.position.x, a.position.y, a.position.z, S.map ? k * (this.env.lampShadow ?? 1) : 0);
       } else A.uAtLamp.value.w = 0;
     }

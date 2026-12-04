@@ -146,9 +146,12 @@ export class CarDamage {
     if (h.dv > 0.9) this.dent(h.x, y, h.z, ux, uz, h.dv);
     // nose or tail: lamps and the bumper
     const atFront = h.z < this.front * 0.55, atRear = h.z > this.rear * 0.55, side = Math.abs(h.x) < this.width * 0.14 ? 0 : Math.sign(h.x);
-    if ((atFront || atRear) && h.dv > 3.2) {
-      const c = atFront ? this.crack.head : this.crack.tail, k = (h.dv - 2.6) / 7;
-      if (side <= 0) c[0] = Math.min(1.2, c[0] + k * (side ? 1 : 0.6)); if (side >= 0) c[1] = Math.min(1.2, c[1] + k * (side ? 1 : 0.6));
+    // [lights] a lens cracks only in a hard hit on that corner (>= ~25 km/h of impact): 7 m/s starts the loose-contact flicker
+    // (0.4), ~13 m/s puts it out (0.9). Taken as the worst hit so far, not a sum: scrapes and taps never add up to a crack
+    // (they did at 3.2 m/s each, so a few wall kisses in a drift left the lamps flickering).
+    if ((atFront || atRear) && h.dv > 6.9) {
+      const c = atFront ? this.crack.head : this.crack.tail, k = Math.min(1.2, 0.4 + (h.dv - 6.9) / 12);
+      if (side <= 0) c[0] = Math.max(c[0], k * (side ? 1 : 0.85)); if (side >= 0) c[1] = Math.max(c[1], k * (side ? 1 : 0.85));
     }
     if ((atFront || atRear) && h.dv > 4.5) {
       const e = atFront ? 0 : 1, was = this.sag[e];

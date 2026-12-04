@@ -975,7 +975,7 @@ export class PhotoPipeline {
               R.set(u, v, L.rays * Math.max(0, 1 - off / 0.6) * Math.min(1, (sd.y + 0.02) / 0.06), L.rayAir);
             }
           } }
-        this.pickLamps(pos);
+        this.pickLamps(pos, hazeOn);
         { const S = this.sun && this.sun.castShadow && this.sun.shadow.map ? this.sun.shadow : null; U.tSunSh.value = S ? S.map.depthTexture : null; U.uSunShOn.value = S ? 1 : 0; if (S) U.uSunShMat.value.copy(S.matrix); }
         this.pass(this.mAH, T.ah);
         const B = this.blurU;
@@ -1078,14 +1078,17 @@ export class PhotoPipeline {
   // [lights] with more lamps than slots, each halo is weighted by how far inside the nearest MAX_LAMPS it is: the one about to
   // leave the set (and the one entering it) sits at the edge at zero, so the set can change every frame without a halo popping
   // on or off. Lamps beyond the set are drawn by the far glow sprites (reflect.js).
-  pickLamps(camPos) {
+  pickLamps(camPos, halosOn = true) {
     const U = this.ahU, list = this.lamps, n = list.length;
     if (n > MAX_LAMPS) { for (const l of list) l._d = l.position.distanceToSquared(camPos); list.sort((a, b) => a._d - b._d); }
     const cut = n > MAX_LAMPS ? Math.sqrt(list[MAX_LAMPS]._d) : Infinity;
+    for (const l of this._hwSet || []) l._hw = 0;               // [lights] l._hw: this lamp's halo weight here (reflect.js draws 1 - it as a sprite halo)
+    const hw = this._hwSet || (this._hwSet = []); hw.length = 0;
     for (let i = 0; i < MAX_LAMPS; i++) {
       const l = list[i];
       if (l) {
         let w = 1; if (cut !== Infinity) { const r = Math.min(1, Math.max(0, (cut - Math.sqrt(l._d)) / (0.3 * cut + 2))); w = r * r * (3 - 2 * r); }
+        l._hw = halosOn && (this.look.halo || 0) > 0 ? w : 0; hw.push(l);
         U.uLamp.value[i].set(l.position.x, l.position.y, l.position.z, l.radius || 0.35); U.uLampCol.value[i].copy(l.color).multiplyScalar(w);
       }
       else U.uLamp.value[i].set(0, 0, 0, 0);

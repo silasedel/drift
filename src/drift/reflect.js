@@ -13,6 +13,7 @@
 // Quality comes from renderer.q.photo: { probe: faces per frame (0 = off), probeSize, planar: scale (0 = off) }.
 import * as THREE from 'three';
 import { chainCompile } from '../run/atmos.js';
+import { poolStandIns, poolCheck, POOL } from './dress_kit.js';
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 
 const _p = new THREE.Vector3(), _view = new THREE.Vector3(), _target = new THREE.Vector3(), _look = new THREE.Vector3();
@@ -217,6 +218,7 @@ export class Reflections {
     this.applyGain();
     this.buildHalos(env);
     this.normalsFixed = repairNormals(this.scene);                // [nan] before anything is lit with them
+    poolStandIns(level, level.root);                               // [lights] every street / tunnel fixture lights the world, near or far (dress_kit.js)
     this.classified = 0; this.classify(); this.reclass = [120, 360]; this.frame0 = undefined;   // and again for meshes that arrive a little later
     this.dirty = true;
   }
@@ -225,8 +227,8 @@ export class Reflections {
   buildHalos(env) {
     for (const h of this.halos) { h.removeFromParent(); h.material.dispose(); h.geometry && h.geometry.dispose(); } this.halos = [];
     const lamps = (this.renderer.pipe && this.renderer.pipe.lamps) || [], k = (env.halo ?? 0) * (env.haloMirror ?? 1);
-    this.buildFarGlow(lamps, env);
-    if (!lamps.length || k <= 0 || typeof document === 'undefined') return;
+    this.buildFarGlow(lamps, env); this.mainHalo = null;
+    if (!lamps.length || (env.halo ?? 0) <= 0 || typeof document === 'undefined') return;
     if (!Reflections.haloTex) {
       const S = 128, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d'), img = g.createImageData(S, S), R = 20, fall = env.haloFall ?? 0.07;
       for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
@@ -242,7 +244,20 @@ export class Reflections {
     lamps.forEach((l, i) => { M.makeTranslation(l.position.x, l.position.y, l.position.z); im.setMatrixAt(i, M); im.setColorAt(i, c.copy(l.color).multiplyScalar(2.2 * k)); });
     im.computeBoundingSphere(); if (im.boundingSphere) im.boundingSphere.radius += 30;
     im.layers.set(HALO_LAYER); im.raycast = () => {}; im.name = 'ReflectHalos';
-    this.level.root.add(im); this.halos.push(im);
+    if (k > 0) { this.level.root.add(im); this.halos.push(im); }
+    // [lights] the main view's halo for every lamp the post halo pass does not cover: the same sprite as the reflections', weighted
+    // 1 - the lamp's halo weight in the pass (pipe.pickLamps sets l._hw), so a lamp's halo looks the same whichever draws it
+    { const kh = env.halo ?? 0, mh = new THREE.InstancedMesh(geo, mat.clone(), lamps.length), base = [];
+      lamps.forEach((l, i) => { M.makeTranslation(l.position.x, l.position.y, l.position.z); mh.setMatrixAt(i, M); base.push(c.copy(l.color).multiplyScalar(2.2 * kh).clone()); mh.setColorAt(i, base[i]); });
+      mh.computeBoundingSphere(); if (mh.boundingSphere) mh.boundingSphere.radius += 30;
+      mh.layers.set(FOLIAGE_LAYER); mh.raycast = () => {}; mh.name = 'MainHaloSprites'; mh.castShadow = mh.receiveShadow = false; mh.renderOrder = 5;   // (FOLIAGE_LAYER: main view only; never cast)
+      this.level.root.add(mh); this.halos.push(mh); this.mainHalo = { mesh: mh, lamps: lamps.slice(), base, w: new Float32Array(lamps.length).fill(-1) }; }
+  }
+  // [lights] per frame: sprite halo = 1 - the post pass's weight for that lamp
+  updateMainHalo() {
+    const H = this.mainHalo; if (!H) return; let ch = false; const C = H.mesh.instanceColor;
+    H.lamps.forEach((l, i) => { const w = 1 - (l._hw || 0); if (Math.abs(H.w[i] - w) > 0.002) { H.w[i] = w; C.setXYZ(i, H.base[i].r * w, H.base[i].g * w, H.base[i].b * w); ch = true; } });
+    if (ch) C.needsUpdate = true;
   }
   // [lights] see GLOW_VS. env.farGlow scales it (0 = off), env.farGlowNear the distance it is fully in (m)
   buildFarGlow(lamps, env) {
@@ -354,7 +369,7 @@ export class Reflections {
     this.frame++;
     // [perf] layers: the main view and the shadow maps see everything (the shadow maps also the car's merged caster, the main
     // view not); the reflections skip foliage cards, and small props too below high
-    if (this.reclass && this.reclass.length && this.frame >= this.reclass[0] + (this.frame0 ?? (this.frame0 = this.frame))) { this.reclass.shift(); this.classify(); this.normalsFixed += repairNormals(this.scene); }
+    if (this.reclass && this.reclass.length && this.frame >= this.reclass[0] + (this.frame0 ?? (this.frame0 = this.frame))) { this.reclass.shift(); this.classify(); this.normalsFixed += repairNormals(this.scene); poolStandIns(this.level, this.level.root); }
     if (camera) camera.layers.mask = MAIN_MASK | (camera.layers.mask & ~SHADOW_MASK & ~(1 << HALO_LAYER) & ~(1 << PROBE_ONLY_LAYER));
     const reflMask = (1 << 0) | (1 << HALO_LAYER) | (P.reflectSmall === false ? 0 : 1 << SMALL_LAYER);
     this.planarCam.layers.mask = reflMask | (1 << SMALL_LAYER) | (1 << NOPROBE_LAYER);    // the mirror keeps the barriers and posts that line the road at every tier
@@ -362,6 +377,8 @@ export class Reflections {
     // menus / garage: nothing that casts moves, so the sun shadow map is drawn once and kept
     if (sunL && sunL.shadow) { const freeze = !!(view && view.menu) && (this.stillN || 0) > 8 && !!sunL.shadow.map; if (sunL.shadow.autoUpdate === freeze) { sunL.shadow.autoUpdate = !freeze; sunL.shadow.needsUpdate = true; } }
     if (r.pipe) r.pipe.frameTimer(true);                         // GPU frame time (dynamic resolution) includes the reflection passes
+    this.updateMainHalo();                                       // [lights] (uses last frame's halo weights: one frame behind, smooth anyway)
+    if (POOL.patched.length && this.frame % 15 === 0) poolCheck(this.gl);   // [lights] a material the stand-in pushed past the texture units goes without it
     if (view && view.menu) { if (!this._menuFix) { this._menuFix = true; this.normalsFixed = (this.normalsFixed || 0) + repairNormals(this.scene); } } else this._menuFix = false;   // [nan] the garage's own models, once per visit
     if (r.pipe) {                                                // the post pipeline needs the car's rigid motion (TAA, motion blur) and where to focus
       if (this.model) { this.model.root.updateMatrixWorld(true); r.pipe.setCar(this.model.root.matrixWorld, this.model.dims); } else r.pipe.setCar(null);

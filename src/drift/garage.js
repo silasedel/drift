@@ -21,7 +21,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
 import { loadTexSet } from './assets.js';
-import { ATMOS, chainCompile } from '../run/atmos.js';
+import { ATMOS, chainCompile, atmosInject } from '../run/atmos.js';
 
 const RX = 12, RZ = 10, RH = 5.6;                                   // half width (x), half depth (z), height
 const SPOT = { x: 0, y: 0.055, z: 0, h: 2.45 };                    // turntable centre, car heading (physics convention)
@@ -269,6 +269,7 @@ export class Garage {
     M.floor.normalScale.set(0.35, 0.35); M.floor.name = 'garage:floor';
     const U = this.uPlanar; U.tGrime = { value: grime }; U.uRoom = { value: new THREE.Vector4(-RX, -RZ, 1 / (2 * RX), 1 / (2 * RZ)) };
     chainCompile(M.floor, (sh) => {
+      atmosInject(sh);                                          // [shader] declares vAtW: the prototype hook can miss these materials (a no-op when it ran)
       Object.assign(sh.uniforms, U);
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', `#include <common>
@@ -291,7 +292,7 @@ export class Garage {
     // walls: painted board-formed concrete, a little dirtier toward the floor; lower band: diamond tread plate
     M.wall = std({ map: wall.map, normalMap: wall.normalMap, roughnessMap: wall.armMap, color: new THREE.Color(0.36, 0.37, 0.385), roughness: 1, metalness: 0 });
     M.wall.normalScale.set(0.5, 0.5);
-    chainCompile(M.wall, (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+    chainCompile(M.wall, (sh) => { atmosInject(sh); sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
       diffuseColor.rgb *= mix(0.72, 1.0, smoothstep(1.2, 2.6, vAtW.y)) * mix(0.9, 1.0, smoothstep(5.4, 4.2, vAtW.y));`); }, 'garage-wall');
     M.wainscot = std({ map: deck.map, normalMap: deck.normalMap, roughnessMap: deck.armMap, metalnessMap: deck.armMap, color: new THREE.Color(0.34, 0.35, 0.36), roughness: 1, metalness: 1 });
     // roller door: light grey painted corrugated slats (the container sheet turned on its side)
@@ -312,7 +313,7 @@ export class Garage {
     for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap']) { const t = M.turntable[k]; t.repeat.set(5.7 / 1.4, 5.7 / 1.4); t.needsUpdate = true; }
     M.turntable.normalScale.set(0.7, 0.7);
     { const uS = { value: new THREE.Vector2(SPOT.x, SPOT.z) };
-      chainCompile(M.turntable, (sh) => { sh.uniforms.uSpot = uS; sh.fragmentShader = sh.fragmentShader
+      chainCompile(M.turntable, (sh) => { atmosInject(sh); sh.uniforms.uSpot = uS; sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', '#include <common>\nuniform vec2 uSpot;\nfloat tth(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }')
         .replace('#include <map_fragment>', `#include <map_fragment>
           vec2 tq = vAtW.xz - uSpot; float tr = length(tq), ta = atan(tq.y, tq.x);
