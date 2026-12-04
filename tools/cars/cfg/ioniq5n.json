@@ -1,0 +1,22 @@
+{
+ "src": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/2024-hyundai-ioniq-5-n/source/unz/FINAL_MODEL.fbx",
+ "texdir": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/2024-hyundai-ioniq-5-n/textures",
+ "L": 4.715,
+ "id": "ioniq5n",
+ "fwd": "-y",
+ "findMissing": true,
+ "texStem": true,
+ "maxTex": 2048,
+ "roles": [
+  [
+   "Badge|LicensePlate|ManufacturerPlate|swatch|swaatch",
+   "drop"
+  ]
+ ],
+ "decimate": [
+  [
+   "Interior_Geo|InteriorTilling|Engine_Geo",
+   0.6
+  ]
+ ]
+}

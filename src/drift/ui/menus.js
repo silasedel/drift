@@ -35,7 +35,7 @@ const DIFF_TEXT = {
   CIRCUIT: 'A closed race track: curbs, run-off and no finish line. Lap it as long as you like.',
 };
 // [cargrid] car classes: tab order (new classes sort last)
-const CLASS_ORDER = ['street', 'sports', 'drift', 'tuner', 'muscle', 'super', 'hyper', 'ev', 'formula', 'classic'];   // [f1] formula: the open-wheel class
+const CLASS_ORDER = ['street', 'sports', 'drift', 'tuner', 'muscle', 'super', 'hyper', 'ev', 'rally', 'gt', 'prototype', 'formula', 'classic'];   // [f1] formula: the open-wheel class; [evrace] rally / gt / prototype
 const CLASS_TEXT = {};   // [roster] plain class names only (no flavour lines)
 const GRID_ICON = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="7.5" height="7.5"/><rect x="13.5" y="3" width="7.5" height="7.5"/><rect x="3" y="13.5" width="7.5" height="7.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5"/></svg>';
 const LOCK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><rect x="5" y="11" width="14" height="10" rx="1.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';

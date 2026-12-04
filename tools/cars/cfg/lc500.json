@@ -1,0 +1,30 @@
+{
+ "src": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/2017-lexus-lc-500-artisan-spirits-black-label-gt/source/unz/FINAL_MODEL_5.fbx",
+ "texdir": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/2017-lexus-lc-500-artisan-spirits-black-label-gt/textures",
+ "L": 4.8,
+ "id": "lc500",
+ "fwd": "-y",
+ "findMissing": true,
+ "texStem": true,
+ "maxTex": 2048,
+ "roles": [
+  [
+   "Badge|LicensePlate|ManufacturerPlate|swatch|setka",
+   "drop"
+  ]
+ ],
+ "decimate": [
+  [
+   "Interior_Geo|InteriorTilling|Engine_Geo",
+   0.35
+  ],
+  [
+   "Mesh_5777",
+   0.4
+  ],
+  [
+   "Kit5_Coloured",
+   0.6
+  ]
+ ]
+}

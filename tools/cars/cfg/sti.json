@@ -1,0 +1,36 @@
+{
+ "src": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/2006-subaru-impreza-wrx-sti-nfs-mobile-widebody/source/unz/FINAL_NFM.fbx",
+ "texdir": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/2006-subaru-impreza-wrx-sti-nfs-mobile-widebody/textures",
+ "L": 4.5,
+ "id": "sti",
+ "fwd": "-y",
+ "findMissing": true,
+ "texStem": true,
+ "maxTex": 2048,
+ "roles": [
+  [
+   "Badge|LicensePlate|ManufacturerPlate|swatch",
+   "drop"
+  ],
+  [
+   "Tire_Brake",
+   "caliper"
+  ],
+  [
+   "Tire_Disk",
+   "disc"
+  ],
+  [
+   "Tire_Hub",
+   "wheel"
+  ],
+  [
+   "Impreza_WRX_Base",
+   "paint"
+  ],
+  [
+   "MAT_Details_EXT",
+   "misc"
+  ]
+ ]
+}

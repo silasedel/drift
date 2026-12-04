@@ -1,0 +1,22 @@
+{
+ "src": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/2025-porsche-taycan-turbo-gt-weissach-package/source/unz/FINAL_MODEL_25W.fbx",
+ "texdir": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/2025-porsche-taycan-turbo-gt-weissach-package/textures",
+ "L": 4.963,
+ "id": "taycan",
+ "fwd": "-y",
+ "findMissing": true,
+ "texStem": true,
+ "maxTex": 2048,
+ "roles": [
+  [
+   "Badge|LicensePlate|ManufacturerPlate|swatch|swaatch",
+   "drop"
+  ]
+ ],
+ "decimate": [
+  [
+   "Interior_Geo",
+   0.6
+  ]
+ ]
+}

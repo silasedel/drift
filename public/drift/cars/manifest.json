@@ -6650,6 +6650,2516 @@
      -0.747
     ]
    }
+  },
+  {
+   "id": "ioniq5n",
+   "name": "Hyundai Ioniq 5 N",
+   "class": "ev",
+   "blurb": "Two motors, 609 hp on N Grin Boost and 2.2 t, with tricks no other EV has: N e-shift acts out an eight-speed box with real shift jolts, N Active Sound+ plays a turbo four through the speakers, and N Drift Optimizer sends most of the torque rearward and kicks it like a dropped clutch. A heavy car that genuinely wants to slide.",
+   "source": "User download, source-models/incoming/2024-hyundai-ioniq-5-n/source/FINAL_MODEL.zip -> FINAL_MODEL.fbx",
+   "credit": null,
+   "resembles": "2024 Hyundai Ioniq 5 N (dual-motor all-wheel drive, 448 kW with N Grin Boost, N e-shift, N Active Sound+, N Drift Optimizer)",
+   "tris": 247656,
+   "bytes": 9774584,
+   "dims": {
+    "length": 4.715,
+    "width": 1.944,
+    "height": 1.583,
+    "wheelbase": 3.0,
+    "trackF": 1.634,
+    "trackR": 1.666,
+    "wheelRadius": 0.363,
+    "wheelWidth": 0.288,
+    "wheelRadiusF": 0.363,
+    "wheelRadiusR": 0.363,
+    "wheelWidthF": 0.288,
+    "wheelWidthR": 0.288,
+    "front": -2.369,
+    "rear": 2.346,
+    "widthMirrors": 2.177,
+    "groundClearance": 0.145,
+    "noseClearance": 0.144,
+    "tailClearance": 0.19
+   },
+   "wheels": [
+    [
+     -0.817,
+     0.364,
+     -1.5
+    ],
+    [
+     0.817,
+     0.364,
+     -1.5
+    ],
+    [
+     -0.833,
+     0.363,
+     1.5
+    ],
+    [
+     0.833,
+     0.363,
+     1.5
+    ]
+   ],
+   "exhausts": [],
+   "headlights": [
+    [
+     -0.649,
+     0.705,
+     -2.077
+    ],
+    [
+     0.649,
+     0.705,
+     -2.077
+    ]
+   ],
+   "taillights": [
+    [
+     -0.495,
+     0.837,
+     2.179
+    ],
+    [
+     0.495,
+     0.837,
+     2.179
+    ]
+   ],
+   "lampGlow": {
+    "head": [
+     [
+      -0.649,
+      0.705,
+      -2.244
+     ],
+     [
+      0.649,
+      0.705,
+      -2.244
+     ]
+    ],
+    "tail": [
+     [
+      -0.495,
+      0.837,
+      2.208
+     ],
+     [
+      0.495,
+      0.837,
+      2.208
+     ]
+    ],
+    "headColor": "#eef4ff",
+    "size": 0.42
+   },
+   "spec": {
+    "drivetrain": "AWD",
+    "electric": true,
+    "powerKW": 448,
+    "torqueNm": 770,
+    "massKg": 2200,
+    "redline": 21000,
+    "idle": 0,
+    "cylinders": 0,
+    "turbo": false,
+    "engine": "electric",
+    "layout": "front",
+    "weightFront": 0.53,
+    "gears": 1,
+    "topKmh": 260,
+    "zeroTo100": 3.4,
+    "tireF": "275/35 R21 (Pirelli P Zero)",
+    "tireR": "275/35 R21 (Pirelli P Zero)",
+    "tune": {
+     "gears": [
+      1.0
+     ],
+     "final": 10.65,
+     "reverse": 4,
+     "rearSplit": 0.78,
+     "shiftTime": 0
+    }
+   },
+   "paints": [
+    "#5f7f9e",
+    "#4f7598",
+    "#c9581f",
+    "#e9eae6",
+    "#101215",
+    "#5d6266"
+   ],
+   "paintInfo": [
+    {
+     "name": "Performance Blue Matte",
+     "hex": "#5f7f9e",
+     "finish": "matte"
+    },
+    {
+     "name": "Performance Blue",
+     "hex": "#4f7598",
+     "finish": "solid"
+    },
+    {
+     "name": "Soultronic Orange Pearl",
+     "hex": "#c9581f",
+     "finish": "pearl"
+    },
+    {
+     "name": "Atlas White",
+     "hex": "#e9eae6",
+     "finish": "solid"
+    },
+    {
+     "name": "Abyss Black Pearl",
+     "hex": "#101215",
+     "finish": "pearl"
+    },
+    {
+     "name": "Ecotronic Gray Pearl",
+     "hex": "#5d6266",
+     "finish": "pearl"
+    }
+   ],
+   "plate": "8NKT214",
+   "info": {
+    "engine": "Two electric motors (front 166 kW, rear 282 kW)",
+    "gearbox": "Single-speed reduction; N e-shift acts out an 8-speed DCT",
+    "years": "2024-",
+    "powerRpm": null,
+    "torqueRpm": 0,
+    "fact": "N Active Sound+ plays a synthetic engine through the speakers, and N e-shift times its fake gear changes to it."
+   },
+   "driver": {
+    "hip": [
+     -0.37,
+     0.579,
+     -0.345
+    ],
+    "wheel": [
+     -0.37,
+     0.979,
+     -0.795
+    ]
+   },
+   "plates": {
+    "front": [
+     0,
+     0.5,
+     -2.375,
+     0.022
+    ],
+    "rear": [
+     0,
+     0.74,
+     2.296,
+     -0.012
+    ]
+   }
+  },
+  {
+   "id": "taycan",
+   "name": "Porsche Taycan Turbo GT (Weissach package)",
+   "class": "ev",
+   "blurb": "The fastest Taycan, stripped of its rear seats and given a fixed wing: 1034 hp in launch overboost, a two-speed gearbox on the rear motor and rear-axle steering. Planted, precise and enormously quick; heavy, so it slides only when you mean it.",
+   "source": "User download, source-models/incoming/2025-porsche-taycan-turbo-gt-weissach-package/source/FINAL_MODEL_25W.zip -> FINAL_MODEL_25W.fbx",
+   "credit": null,
+   "resembles": "2025 Porsche Taycan Turbo GT with Weissach package (dual-motor all-wheel drive, two-speed rear transmission, 760 kW overboost)",
+   "tris": 258435,
+   "bytes": 8197712,
+   "dims": {
+    "length": 4.963,
+    "width": 1.996,
+    "height": 1.353,
+    "wheelbase": 2.899,
+    "trackF": 1.691,
+    "trackR": 1.644,
+    "wheelRadius": 0.359,
+    "wheelWidth": 0.297,
+    "wheelRadiusF": 0.359,
+    "wheelRadiusR": 0.358,
+    "wheelWidthF": 0.277,
+    "wheelWidthR": 0.317,
+    "front": -2.451,
+    "rear": 2.512,
+    "widthMirrors": 2.143,
+    "groundClearance": 0.107,
+    "noseClearance": 0.106,
+    "tailClearance": 0.112
+   },
+   "wheels": [
+    [
+     -0.846,
+     0.359,
+     -1.449
+    ],
+    [
+     0.846,
+     0.359,
+     -1.449
+    ],
+    [
+     -0.822,
+     0.359,
+     1.449
+    ],
+    [
+     0.822,
+     0.359,
+     1.449
+    ]
+   ],
+   "exhausts": [],
+   "headlights": [
+    [
+     -0.747,
+     0.662,
+     -1.957
+    ],
+    [
+     0.747,
+     0.662,
+     -1.957
+    ]
+   ],
+   "taillights": [
+    [
+     -0.528,
+     0.802,
+     2.174
+    ],
+    [
+     0.528,
+     0.802,
+     2.174
+    ]
+   ],
+   "lampGlow": {
+    "head": [
+     [
+      -0.747,
+      0.662,
+      -2.104
+     ],
+     [
+      0.747,
+      0.662,
+      -2.104
+     ]
+    ],
+    "tail": [
+     [
+      -0.528,
+      0.802,
+      2.302
+     ],
+     [
+      0.528,
+      0.802,
+      2.302
+     ]
+    ],
+    "headColor": "#eef4ff",
+    "size": 0.42
+   },
+   "spec": {
+    "drivetrain": "AWD",
+    "electric": true,
+    "powerKW": 760,
+    "torqueNm": 1340,
+    "massKg": 2220,
+    "redline": 19000,
+    "idle": 0,
+    "cylinders": 0,
+    "turbo": false,
+    "engine": "electric",
+    "layout": "front",
+    "weightFront": 0.48,
+    "gears": 2,
+    "topKmh": 305,
+    "zeroTo100": 2.2,
+    "tireF": "265/35 R21 (Pirelli P Zero Trofeo RS)",
+    "tireR": "305/30 R21 (Pirelli P Zero Trofeo RS)",
+    "tune": {
+     "gears": [
+      1.933,
+      1.0
+     ],
+     "final": 8.05,
+     "reverse": 4,
+     "rearSplit": 0.65,
+     "shiftTime": 0.12
+    }
+   },
+   "paints": [
+    "#4b2f7a",
+    "#a9acaf",
+    "#8f969b",
+    "#e8e8e4",
+    "#111214",
+    "#9c1020"
+   ],
+   "paintInfo": [
+    {
+     "name": "Purple Sky Metallic",
+     "hex": "#4b2f7a",
+     "finish": "metallic"
+    },
+    {
+     "name": "GT Silver Metallic",
+     "hex": "#a9acaf",
+     "finish": "metallic"
+    },
+    {
+     "name": "Ice Grey Metallic",
+     "hex": "#8f969b",
+     "finish": "metallic"
+    },
+    {
+     "name": "Carrara White Metallic",
+     "hex": "#e8e8e4",
+     "finish": "metallic"
+    },
+    {
+     "name": "Jet Black Metallic",
+     "hex": "#111214",
+     "finish": "metallic"
+    },
+    {
+     "name": "Carmine Red",
+     "hex": "#9c1020",
+     "finish": "solid"
+    }
+   ],
+   "plate": "7PWG508",
+   "info": {
+    "engine": "Two electric motors (front and rear)",
+    "gearbox": "2-speed rear transmission, single-speed front",
+    "years": "2024-",
+    "powerRpm": null,
+    "torqueRpm": 0,
+    "fact": "A Turbo GT with the Weissach package lapped the Nurburgring in 7:07.55, the fastest production EV there in 2024."
+   },
+   "driver": {
+    "hip": [
+     -0.37,
+     0.467,
+     -0.136
+    ],
+    "wheel": [
+     -0.37,
+     0.867,
+     -0.586
+    ]
+   },
+   "plates": {
+    "front": [
+     0,
+     0.44,
+     -2.451,
+     0.036
+    ],
+    "rear": [
+     0,
+     0.72,
+     2.438,
+     -0.093
+    ]
+   }
+  },
+  {
+   "id": "nevera",
+   "name": "Rimac Nevera R",
+   "class": "ev",
+   "blurb": "Four motors, one per wheel, and 2107 hp: the quickest-accelerating road car there is, 0-100 km/h in 1.81 s. The R adds a fixed wing and Cup 2R tires. Torque vectoring makes 2.2 t feel light, but there is no hiding that much power at the rear on a lift.",
+   "source": "User download, source-models/incoming/rimac-nevera-r-2025-wwwvecarzcom/source/2025_rimac_nevera_r.glb",
+   "credit": null,
+   "resembles": "2025 Rimac Nevera R (four-motor all-wheel drive with torque vectoring, 1571 kW)",
+   "tris": 248277,
+   "bytes": 7749808,
+   "dims": {
+    "length": 4.75,
+    "width": 2.025,
+    "height": 1.211,
+    "wheelbase": 2.707,
+    "trackF": 1.694,
+    "trackR": 1.689,
+    "wheelRadius": 0.354,
+    "wheelWidth": 0.309,
+    "wheelRadiusF": 0.346,
+    "wheelRadiusR": 0.362,
+    "wheelWidthF": 0.283,
+    "wheelWidthR": 0.335,
+    "front": -2.484,
+    "rear": 2.266,
+    "widthMirrors": 2.181,
+    "groundClearance": 0.095,
+    "noseClearance": 0.094,
+    "tailClearance": 0.133
+   },
+   "wheels": [
+    [
+     -0.847,
+     0.348,
+     -1.353
+    ],
+    [
+     0.847,
+     0.348,
+     -1.353
+    ],
+    [
+     -0.844,
+     0.361,
+     1.353
+    ],
+    [
+     0.844,
+     0.361,
+     1.353
+    ]
+   ],
+   "exhausts": [],
+   "headlights": [
+    [
+     -0.739,
+     0.629,
+     -1.925
+    ],
+    [
+     0.739,
+     0.629,
+     -1.925
+    ]
+   ],
+   "taillights": [
+    [
+     -0.64,
+     0.751,
+     1.902
+    ],
+    [
+     0.64,
+     0.751,
+     1.902
+    ]
+   ],
+   "lampGlow": {
+    "head": [
+     [
+      -0.739,
+      0.629,
+      -2.112
+     ],
+     [
+      0.739,
+      0.629,
+      -2.112
+     ]
+    ],
+    "tail": [
+     [
+      -0.64,
+      0.751,
+      1.996
+     ],
+     [
+      0.64,
+      0.751,
+      1.996
+     ]
+    ],
+    "headColor": "#eef4ff",
+    "size": 0.42
+   },
+   "spec": {
+    "drivetrain": "AWD",
+    "electric": true,
+    "powerKW": 1571,
+    "torqueNm": 2340,
+    "massKg": 2200,
+    "redline": 21000,
+    "idle": 0,
+    "cylinders": 0,
+    "turbo": false,
+    "engine": "electric",
+    "layout": "mid",
+    "weightFront": 0.47,
+    "gears": 1,
+    "topKmh": 412,
+    "zeroTo100": 1.8,
+    "tireF": "275/35 R20 (Michelin Pilot Sport Cup 2 R)",
+    "tireR": "315/30 R21 (Michelin Pilot Sport Cup 2 R)",
+    "tune": {
+     "gears": [
+      1.0
+     ],
+     "final": 6.4,
+     "reverse": 4,
+     "rearSplit": 0.6,
+     "shiftTime": 0
+    }
+   },
+   "paints": [
+    "#2b4234",
+    "#a8acb0",
+    "#ebebe8",
+    "#0d0e10",
+    "#1b2f5c",
+    "#d4561b"
+   ],
+   "paintInfo": [
+    {
+     "name": "Forest Green Matte",
+     "hex": "#2b4234",
+     "finish": "matte"
+    },
+    {
+     "name": "Silver Metallic",
+     "hex": "#a8acb0",
+     "finish": "metallic"
+    },
+    {
+     "name": "Gloss White",
+     "hex": "#ebebe8",
+     "finish": "solid"
+    },
+    {
+     "name": "Carbon Black",
+     "hex": "#0d0e10",
+     "finish": "metallic"
+    },
+    {
+     "name": "Deep Blue Metallic",
+     "hex": "#1b2f5c",
+     "finish": "metallic"
+    },
+    {
+     "name": "Signal Orange",
+     "hex": "#d4561b",
+     "finish": "pearl"
+    }
+   ],
+   "plate": "3RMV771",
+   "info": {
+    "engine": "Four electric motors (one per wheel)",
+    "gearbox": "Single-speed reductions, one per motor",
+    "years": "2025-",
+    "powerRpm": null,
+    "torqueRpm": 0,
+    "fact": "Each wheel has its own motor, so the car can steer itself with torque, re-balancing the four wheels' drive 100 times a second."
+   },
+   "driver": {
+    "hip": [
+     -0.37,
+     0.365,
+     -0.099
+    ],
+    "wheel": [
+     -0.37,
+     0.765,
+     -0.549
+    ]
+   },
+   "plates": {
+    "front": [
+     0,
+     0.42,
+     -2.488,
+     0.045
+    ],
+    "rear": [
+     0,
+     0.38,
+     2.22,
+     0.024
+    ]
+   }
+  },
+  {
+   "id": "lc500",
+   "name": "Lexus LC 500 (Artisan Spirits Black Label GT)",
+   "class": "sports",
+   "blurb": "Lexus's grand tourer with the free-revving 5.0 V8 and a ten-speed automatic, here in the Artisan Spirits Black Label GT aero kit: splitter, side blades and a swan-neck wing. Heavy and long, a Torsen rear and a lovely engine: it slides wide, slow and smooth.",
+   "source": "User download, source-models/incoming/2017-lexus-lc-500-artisan-spirits-black-label-gt/source/FINAL_MODEL_5.zip -> FINAL_MODEL_5.fbx",
+   "credit": null,
+   "resembles": "2017-2020 Lexus LC 500 (2UR-GSE 5.0 V8) with the Artisan Spirits Black Label GT body kit (a road-car tuner kit, not the Super GT race car)",
+   "tris": 257984,
+   "bytes": 8612296,
+   "dims": {
+    "length": 4.8,
+    "width": 2.029,
+    "height": 1.303,
+    "wheelbase": 2.868,
+    "trackF": 1.645,
+    "trackR": 1.669,
+    "wheelRadius": 0.356,
+    "wheelWidth": 0.297,
+    "wheelRadiusF": 0.356,
+    "wheelRadiusR": 0.356,
+    "wheelWidthF": 0.297,
+    "wheelWidthR": 0.297,
+    "front": -2.384,
+    "rear": 2.416,
+    "widthMirrors": 2.199,
+    "groundClearance": 0.121,
+    "noseClearance": 0.073,
+    "tailClearance": 0.112
+   },
+   "wheels": [
+    [
+     -0.823,
+     0.355,
+     -1.434
+    ],
+    [
+     0.823,
+     0.355,
+     -1.434
+    ],
+    [
+     -0.835,
+     0.357,
+     1.434
+    ],
+    [
+     0.835,
+     0.357,
+     1.434
+    ]
+   ],
+   "exhausts": [
+    [
+     -0.606,
+     0.241,
+     2.273
+    ],
+    [
+     -0.504,
+     0.241,
+     2.286
+    ],
+    [
+     0.504,
+     0.241,
+     2.286
+    ],
+    [
+     0.606,
+     0.24,
+     2.273
+    ]
+   ],
+   "headlights": [
+    [
+     -0.749,
+     0.621,
+     -1.915
+    ],
+    [
+     0.749,
+     0.621,
+     -1.915
+    ]
+   ],
+   "taillights": [
+    [
+     -0.573,
+     0.794,
+     2.109
+    ],
+    [
+     0.573,
+     0.794,
+     2.109
+    ]
+   ],
+   "lampGlow": {
+    "head": [
+     [
+      -0.749,
+      0.621,
+      -2.1
+     ],
+     [
+      0.749,
+      0.621,
+      -2.1
+     ]
+    ],
+    "tail": [
+     [
+      -0.573,
+      0.794,
+      2.217
+     ],
+     [
+      0.573,
+      0.794,
+      2.217
+     ]
+    ],
+    "headColor": "#eef4ff",
+    "size": 0.42
+   },
+   "spec": {
+    "drivetrain": "RWD",
+    "powerKW": 351,
+    "torqueNm": 540,
+    "massKg": 1935,
+    "redline": 7300,
+    "idle": 650,
+    "cylinders": 8,
+    "turbo": false,
+    "engine": "v8",
+    "layout": "front",
+    "weightFront": 0.52,
+    "gears": 10,
+    "topKmh": 270,
+    "zeroTo100": 4.7,
+    "tireF": "245/40RF21",
+    "tireR": "275/35RF21",
+    "tune": {
+     "gears": [
+      4.923,
+      3.153,
+      2.349,
+      1.879,
+      1.462,
+      1.193,
+      1.0,
+      0.792,
+      0.64,
+      0.598
+     ],
+     "final": 2.937,
+     "torquePeak": 0.66,
+     "powerPeak": 0.97,
+     "torqueLow": 0.72
+    }
+   },
+   "paints": [
+    "#1c3f8f",
+    "#ecece8",
+    "#0c0d0f",
+    "#9e1018",
+    "#6e7276",
+    "#e4b51c"
+   ],
+   "paintInfo": [
+    {
+     "name": "Structural Blue",
+     "hex": "#1c3f8f",
+     "finish": "pearl"
+    },
+    {
+     "name": "Ultra White",
+     "hex": "#ecece8",
+     "finish": "solid"
+    },
+    {
+     "name": "Caviar",
+     "hex": "#0c0d0f",
+     "finish": "metallic"
+    },
+    {
+     "name": "Radiant Red Contrast Layering",
+     "hex": "#9e1018",
+     "finish": "candy"
+    },
+    {
+     "name": "Nebula Gray Pearl",
+     "hex": "#6e7276",
+     "finish": "pearl"
+    },
+    {
+     "name": "Flare Yellow",
+     "hex": "#e4b51c",
+     "finish": "pearl"
+    }
+   ],
+   "plate": "6LXA932",
+   "info": {
+    "engine": "5.0 L V8 (2UR-GSE, naturally aspirated)",
+    "gearbox": "10-speed automatic",
+    "years": "2017-",
+    "powerRpm": 7100,
+    "torqueRpm": 4800,
+    "fact": "It was the first luxury car sold with a ten-speed automatic."
+   },
+   "driver": {
+    "hip": [
+     -0.37,
+     0.4,
+     0.1
+    ],
+    "wheel": [
+     -0.37,
+     0.8,
+     -0.35
+    ]
+   },
+   "plates": {
+    "front": [
+     0,
+     0.46,
+     -2.366,
+     0.0
+    ],
+    "rear": [
+     0,
+     0.68,
+     2.407,
+     -0.044
+    ]
+   }
+  },
+  {
+   "id": "delta",
+   "name": "Lancia Delta HF Integrale Evoluzione II",
+   "class": "rally",
+   "blurb": "The last of the six-time world rally champions: a boxy five-door with a 2.0 turbo four, permanent all-wheel drive split 47:53 and a Torsen rear. Short, nose-heavy and alive on a lift: flick it, catch it, keep the turbo spinning.",
+   "source": "User download, source-models/incoming/free-lancia-delta-hf-integrale-evo-2/source/Integrale HF.zip -> Integrale HF.fbx",
+   "credit": null,
+   "resembles": "1993-94 Lancia Delta HF Integrale Evoluzione II (2.0 16v turbo, permanent four-wheel drive)",
+   "tris": 147436,
+   "bytes": 4944096,
+   "dims": {
+    "length": 3.9,
+    "width": 1.7,
+    "height": 1.712,
+    "wheelbase": 2.46,
+    "trackF": 1.409,
+    "trackR": 1.391,
+    "wheelRadius": 0.295,
+    "wheelWidth": 0.24,
+    "wheelRadiusF": 0.295,
+    "wheelRadiusR": 0.295,
+    "wheelWidthF": 0.24,
+    "wheelWidthR": 0.24,
+    "front": -2.032,
+    "rear": 1.868,
+    "widthMirrors": 1.7,
+    "groundClearance": 0.141,
+    "noseClearance": 0.216,
+    "tailClearance": 0.234
+   },
+   "wheels": [
+    [
+     -0.705,
+     0.295,
+     -1.229
+    ],
+    [
+     0.705,
+     0.295,
+     -1.23
+    ],
+    [
+     -0.695,
+     0.295,
+     1.23
+    ],
+    [
+     0.695,
+     0.295,
+     1.23
+    ]
+   ],
+   "exhausts": [
+    [
+     -0.513,
+     0.307,
+     1.704
+    ]
+   ],
+   "headlights": [],
+   "taillights": [
+    [
+     -0.645,
+     0.698,
+     1.786
+    ],
+    [
+     0.645,
+     0.698,
+     1.786
+    ]
+   ],
+   "lampGlow": {
+    "head": [],
+    "tail": [
+     [
+      -0.645,
+      0.698,
+      1.813
+     ],
+     [
+      0.645,
+      0.698,
+      1.813
+     ]
+    ],
+    "headColor": "#fff3e0",
+    "size": 0.42
+   },
+   "spec": {
+    "drivetrain": "AWD",
+    "powerKW": 158,
+    "torqueNm": 314,
+    "massKg": 1340,
+    "redline": 6500,
+    "idle": 850,
+    "cylinders": 4,
+    "turbo": true,
+    "engine": "i4",
+    "layout": "front",
+    "weightFront": 0.6,
+    "gears": 5,
+    "topKmh": 220,
+    "zeroTo100": 5.7,
+    "tireF": "205/45 R16",
+    "tireR": "205/45 R16",
+    "tune": {
+     "gears": [
+      3.5,
+      2.176,
+      1.519,
+      1.132,
+      0.929
+     ],
+     "final": 3.111,
+     "torquePeak": 0.4,
+     "powerPeak": 0.88,
+     "torqueLow": 0.55,
+     "boostAt": 0.3,
+     "boostBand": 0.18,
+     "boostLow": 0.55,
+     "spool": 2.2,
+     "rearSplit": 0.53
+    }
+   },
+   "paints": [
+    "#b3141b",
+    "#ecece6",
+    "#e8bb12",
+    "#1f3b2c",
+    "#1c2f5a",
+    "#0b0b0c"
+   ],
+   "paintInfo": [
+    {
+     "name": "Rosso Monza",
+     "hex": "#b3141b",
+     "finish": "solid"
+    },
+    {
+     "name": "Bianco",
+     "hex": "#ecece6",
+     "finish": "solid"
+    },
+    {
+     "name": "Giallo Ginestra",
+     "hex": "#e8bb12",
+     "finish": "solid"
+    },
+    {
+     "name": "Verde York",
+     "hex": "#1f3b2c",
+     "finish": "metallic"
+    },
+    {
+     "name": "Blu Lancia",
+     "hex": "#1c2f5a",
+     "finish": "metallic"
+    },
+    {
+     "name": "Nero",
+     "hex": "#0b0b0c",
+     "finish": "solid"
+    }
+   ],
+   "plate": "4DTA582",
+   "info": {
+    "engine": "2.0 L turbo inline-4 (16v)",
+    "gearbox": "5-speed manual",
+    "years": "1993-1994",
+    "powerRpm": 5750,
+    "torqueRpm": 2500,
+    "fact": "Lancia won six World Rally manufacturers' titles in a row with the Delta, 1987 to 1992."
+   },
+   "driver": {
+    "hip": [
+     -0.37,
+     0.418,
+     0.019
+    ],
+    "wheel": [
+     -0.37,
+     0.818,
+     -0.431
+    ]
+   },
+   "plates": {
+    "front": [
+     0,
+     0.52,
+     -1.994,
+     0.034
+    ],
+    "rear": [
+     0,
+     0.52,
+     1.874,
+     -0.015
+    ]
+   }
+  },
+  {
+   "id": "sti",
+   "name": "Subaru Impreza WRX STI (GD, widebody)",
+   "class": "rally",
+   "blurb": "The hawk-eye STI with the EJ257 boxer's off-beat rumble, a driver-controlled centre diff split 41:59 and a rally-style wide-body, lamp pod and wing. Grippy and forgiving; a lift or a handbrake swings it, the turbo pulls it straight.",
+   "source": "User download, source-models/incoming/2006-subaru-impreza-wrx-sti-nfs-mobile-widebody/source/FINAL_NFM.zip -> FINAL_NFM.fbx",
+   "credit": null,
+   "resembles": "2006-07 Subaru Impreza WRX STI (GD, EJ257 2.5 turbo boxer four, DCCD all-wheel drive) with a rally-style wide-body kit",
+   "tris": 109946,
+   "bytes": 3778816,
+   "dims": {
+    "length": 4.5,
+    "width": 2.023,
+    "height": 1.438,
+    "wheelbase": 2.514,
+    "trackF": 1.688,
+    "trackR": 1.756,
+    "wheelRadius": 0.328,
+    "wheelWidth": 0.267,
+    "wheelRadiusF": 0.328,
+    "wheelRadiusR": 0.328,
+    "wheelWidthF": 0.267,
+    "wheelWidthR": 0.267,
+    "front": -2.263,
+    "rear": 2.237,
+    "widthMirrors": 2.032,
+    "groundClearance": 0.196,
+    "noseClearance": 0.166,
+    "tailClearance": 0.183
+   },
+   "wheels": [
+    [
+     -0.844,
+     0.329,
+     -1.257
+    ],
+    [
+     0.844,
+     0.329,
+     -1.257
+    ],
+    [
+     -0.878,
+     0.329,
+     1.257
+    ],
+    [
+     0.878,
+     0.329,
+     1.257
+    ]
+   ],
+   "exhausts": [
+    [
+     -0.518,
+     0.273,
+     2.19
+    ],
+    [
+     0.518,
+     0.273,
+     2.19
+    ]
+   ],
+   "headlights": [
+    [
+     -0.589,
+     0.624,
+     -1.943
+    ],
+    [
+     0.589,
+     0.624,
+     -1.943
+    ]
+   ],
+   "taillights": [
+    [
+     -0.628,
+     0.816,
+     1.998
+    ],
+    [
+     0.628,
+     0.816,
+     1.998
+    ]
+   ],
+   "lampGlow": {
+    "head": [
+     [
+      -0.589,
+      0.624,
+      -2.08
+     ],
+     [
+      0.589,
+      0.624,
+      -2.08
+     ]
+    ],
+    "tail": [
+     [
+      -0.628,
+      0.816,
+      2.087
+     ],
+     [
+      0.628,
+      0.816,
+      2.087
+     ]
+    ],
+    "headColor": "#eef4ff",
+    "size": 0.42
+   },
+   "spec": {
+    "drivetrain": "AWD",
+    "powerKW": 224,
+    "torqueNm": 407,
+    "massKg": 1495,
+    "redline": 7000,
+    "idle": 800,
+    "cylinders": 4,
+    "turbo": true,
+    "engine": "flat4",
+    "layout": "front",
+    "weightFront": 0.59,
+    "gears": 6,
+    "topKmh": 255,
+    "zeroTo100": 5.0,
+    "tireF": "225/45 R17",
+    "tireR": "225/45 R17",
+    "tune": {
+     "gears": [
+      3.636,
+      2.375,
+      1.761,
+      1.346,
+      0.971,
+      0.756
+     ],
+     "final": 3.9,
+     "torquePeak": 0.57,
+     "powerPeak": 0.86,
+     "torqueLow": 0.55,
+     "boostAt": 0.38,
+     "boostBand": 0.18,
+     "boostLow": 0.5,
+     "spool": 2.4,
+     "rearSplit": 0.59
+    }
+   },
+   "paints": [
+    "#1f4ea6",
+    "#5a5f65",
+    "#e9eae5",
+    "#0c0d10",
+    "#7c1219",
+    "#8a8e92"
+   ],
+   "paintInfo": [
+    {
+     "name": "WR Blue Pearl",
+     "hex": "#1f4ea6",
+     "finish": "pearl"
+    },
+    {
+     "name": "Crystal Gray Metallic",
+     "hex": "#5a5f65",
+     "finish": "metallic"
+    },
+    {
+     "name": "Satin White Pearl",
+     "hex": "#e9eae5",
+     "finish": "pearl"
+    },
+    {
+     "name": "Obsidian Black Pearl",
+     "hex": "#0c0d10",
+     "finish": "pearl"
+    },
+    {
+     "name": "Garnet Red Pearl",
+     "hex": "#7c1219",
+     "finish": "pearl"
+    },
+    {
+     "name": "Urban Gray Metallic",
+     "hex": "#8a8e92",
+     "finish": "metallic"
+    }
+   ],
+   "plate": "5SBR306",
+   "info": {
+    "engine": "2.5 L turbo flat-4 (EJ257)",
+    "gearbox": "6-speed manual",
+    "years": "2006-2007",
+    "powerRpm": 6000,
+    "torqueRpm": 4000,
+    "fact": "The driver-controlled centre diff (DCCD) lets the driver lock it up on a dial for loose surfaces."
+   },
+   "driver": {
+    "hip": [
+     -0.37,
+     0.448,
+     -0.126
+    ],
+    "wheel": [
+     -0.37,
+     0.848,
+     -0.576
+    ]
+   },
+   "plates": {
+    "front": [
+     0,
+     0.38,
+     -2.21,
+     0.001
+    ],
+    "rear": [
+     0,
+     0.74,
+     2.092,
+     0.033
+    ]
+   }
+  },
+  {
+   "id": "hoonicorn",
+   "name": "Ford Mustang \"Hoonicorn\" (1965, V2)",
+   "class": "rally",
+   "blurb": "A 1965 Mustang coupe rebuilt as an all-wheel-drive gymkhana weapon: a 6.7 L V8 on two turbos and methanol, 1400 hp, a six-speed sequential and a hydraulic handbrake. All-wheel drive, but built to slide: it goes sideways on the throttle at any speed and keeps going.",
+   "source": "User download, source-models/incoming/hoonicorn-ken-block/source/hoonicorn-_a_tribute_to_ken_block_updated.glb",
+   "credit": null,
+   "resembles": "The 1965 Ford Mustang \"Hoonicorn\" V2 gymkhana car (410 cu in / 6.7 L twin-turbo methanol V8, all-wheel drive), here in a plain livery",
+   "tris": 274364,
+   "bytes": 7444960,
+   "dims": {
+    "length": 4.7,
+    "width": 1.986,
+    "height": 1.702,
+    "wheelbase": 2.724,
+    "trackF": 1.656,
+    "trackR": 1.656,
+    "wheelRadius": 0.338,
+    "wheelWidth": 0.314,
+    "wheelRadiusF": 0.338,
+    "wheelRadiusR": 0.338,
+    "wheelWidthF": 0.314,
+    "wheelWidthR": 0.314,
+    "front": -2.326,
+    "rear": 2.374,
+    "widthMirrors": 1.986,
+    "groundClearance": 0.132,
+    "noseClearance": 0.117,
+    "tailClearance": 0.169
+   },
+   "wheels": [
+    [
+     -0.828,
+     0.338,
+     -1.362
+    ],
+    [
+     0.828,
+     0.338,
+     -1.362
+    ],
+    [
+     -0.828,
+     0.338,
+     1.362
+    ],
+    [
+     0.828,
+     0.338,
+     1.362
+    ]
+   ],
+   "exhausts": [
+    [
+     -0.4,
+     0.87,
+     -1.5
+    ],
+    [
+     0.4,
+     0.87,
+     -1.5
+    ]
+   ],
+   "headlights": [
+    [
+     -0.71,
+     0.603,
+     -1.894
+    ],
+    [
+     0.71,
+     0.603,
+     -1.894
+    ]
+   ],
+   "taillights": [
+    [
+     -0.581,
+     0.675,
+     2.07
+    ],
+    [
+     0.581,
+     0.675,
+     2.07
+    ]
+   ],
+   "lampGlow": {
+    "head": [
+     [
+      -0.71,
+      0.603,
+      -1.946
+     ],
+     [
+      0.71,
+      0.603,
+      -1.946
+     ]
+    ],
+    "tail": [
+     [
+      -0.581,
+      0.675,
+      2.342
+     ],
+     [
+      0.581,
+      0.675,
+      2.342
+     ]
+    ],
+    "headColor": "#fff3e0",
+    "size": 0.42
+   },
+   "spec": {
+    "drivetrain": "AWD",
+    "powerKW": 1044,
+    "torqueNm": 1695,
+    "massKg": 1360,
+    "redline": 7800,
+    "idle": 1200,
+    "cylinders": 8,
+    "turbo": true,
+    "engine": "v8",
+    "layout": "front",
+    "weightFront": 0.52,
+    "gears": 6,
+    "topKmh": 270,
+    "zeroTo100": 2.0,
+    "tireF": "295/35 R18 (Toyo Proxes R888R)",
+    "tireR": "295/35 R18 (Toyo Proxes R888R)",
+    "tune": {
+     "torquePeak": 0.6,
+     "powerPeak": 0.9,
+     "torqueLow": 0.6,
+     "boostAt": 0.3,
+     "boostBand": 0.2,
+     "boostLow": 0.45,
+     "spool": 2.6,
+     "rearSplit": 0.65,
+     "shiftTime": 0.06
+    }
+   },
+   "paints": [
+    "#8b8f93",
+    "#0b0b0c",
+    "#e6e3d8",
+    "#9a9fa3",
+    "#a3141b",
+    "#0e0f11"
+   ],
+   "paintInfo": [
+    {
+     "name": "Primer Gray",
+     "hex": "#8b8f93",
+     "finish": "matte"
+    },
+    {
+     "name": "Raven Black",
+     "hex": "#0b0b0c",
+     "finish": "solid"
+    },
+    {
+     "name": "Wimbledon White",
+     "hex": "#e6e3d8",
+     "finish": "solid"
+    },
+    {
+     "name": "Silver Smoke Gray",
+     "hex": "#9a9fa3",
+     "finish": "metallic"
+    },
+    {
+     "name": "Rangoon Red",
+     "hex": "#a3141b",
+     "finish": "solid"
+    },
+    {
+     "name": "Gloss Black",
+     "hex": "#0e0f11",
+     "finish": "metallic"
+    }
+   ],
+   "plate": null,
+   "info": {
+    "engine": "6.7 L twin-turbo V8 (410 cu in, methanol)",
+    "gearbox": "6-speed sequential",
+    "years": "2016 (V2)",
+    "powerRpm": 7000,
+    "torqueRpm": 5200,
+    "fact": "The two turbos sit on top of the bonnet, their intakes and dumps sticking straight out of the hood."
+   },
+   "driver": {
+    "hip": [
+     -0.37,
+     0.389,
+     0.3
+    ],
+    "wheel": [
+     -0.37,
+     0.789,
+     -0.15
+    ]
+   }
+  },
+  {
+   "id": "zgt4",
+   "name": "Nissan Z GT4",
+   "class": "gt",
+   "blurb": "Nismo's customer GT4 racer built on the new Z: the 3.0 twin-turbo V6 at 450 hp, 1410 kg, slicks, a wing and race ABS. Less downforce than a GT3, so it slides a little before it lets go, but it is a grip car.",
+   "source": "User download, source-models/incoming/2023-nissan-z-gt4/source/FINAL_MODEL_GT4.zip -> FINAL_MODEL_GT4.fbx",
+   "credit": null,
+   "resembles": "2023 Nissan Z GT4 (VR30DDTT 3.0 twin-turbo V6), in a plain livery",
+   "tris": 83430,
+   "bytes": 3685372,
+   "dims": {
+    "length": 4.45,
+    "width": 1.877,
+    "height": 1.313,
+    "wheelbase": 2.562,
+    "trackF": 1.595,
+    "trackR": 1.595,
+    "wheelRadius": 0.346,
+    "wheelWidth": 0.273,
+    "wheelRadiusF": 0.346,
+    "wheelRadiusR": 0.346,
+    "wheelWidthF": 0.273,
+    "wheelWidthR": 0.273,
+    "front": -2.282,
+    "rear": 2.168,
+    "widthMirrors": 2.036,
+    "groundClearance": 0.133,
+    "noseClearance": 0.133,
+    "tailClearance": 0.147
+   },
+   "wheels": [
+    [
+     -0.797,
+     0.346,
+     -1.281
+    ],
+    [
+     0.797,
+     0.346,
+     -1.281
+    ],
+    [
+     -0.797,
+     0.346,
+     1.281
+    ],
+    [
+     0.797,
+     0.346,
+     1.281
+    ]
+   ],
+   "exhausts": [
+    [
+     0.399,
+     0.27,
+     2.11
+    ]
+   ],
+   "headlights": [
+    [
+     -0.593,
+     0.692,
+     -0.999
+    ],
+    [
+     0.593,
+     0.692,
+     -0.999
+    ]
+   ],
+   "taillights": [
+    [
+     -0.6,
+     0.787,
+     1.031
+    ],
+    [
+     0.6,
+     0.787,
+     1.031
+    ]
+   ],
+   "lampGlow": {
+    "head": [
+     [
+      -0.593,
+      0.692,
+      -2.024
+     ],
+     [
+      0.593,
+      0.692,
+      -2.024
+     ]
+    ],
+    "tail": [
+     [
+      -0.6,
+      0.787,
+      2.052
+     ],
+     [
+      0.6,
+      0.787,
+      2.052
+     ]
+    ],
+    "headColor": "#eef4ff",
+    "size": 0.42
+   },
+   "spec": {
+    "drivetrain": "RWD",
+    "powerKW": 336,
+    "torqueNm": 600,
+    "massKg": 1410,
+    "redline": 7000,
+    "idle": 1000,
+    "cylinders": 6,
+    "turbo": true,
+    "engine": "v6",
+    "layout": "front",
+    "weightFront": 0.53,
+    "gears": 6,
+    "topKmh": 260,
+    "zeroTo100": 3.9,
+    "tireF": "racing slick (GT4, 18 in)",
+    "tireR": "racing slick (GT4, 18 in)",
+    "tune": {
+     "torquePeak": 0.5,
+     "powerPeak": 0.93,
+     "torqueLow": 0.7,
+     "boostAt": 0.25,
+     "boostBand": 0.2,
+     "boostLow": 0.6,
+     "spool": 3.2
+    }
+   },
+   "paints": [
+    "#ececea",
+    "#4a4e54",
+    "#a1131b",
+    "#1e3e7a",
+    "#8d8f8c",
+    "#e9c01c"
+   ],
+   "paintInfo": [
+    {
+     "name": "Everest White",
+     "hex": "#ececea",
+     "finish": "solid"
+    },
+    {
+     "name": "Gun Metallic",
+     "hex": "#4a4e54",
+     "finish": "metallic"
+    },
+    {
+     "name": "Passion Red Tri-coat",
+     "hex": "#a1131b",
+     "finish": "candy"
+    },
+    {
+     "name": "Seiran Blue",
+     "hex": "#1e3e7a",
+     "finish": "metallic"
+    },
+    {
+     "name": "Boulder Gray",
+     "hex": "#8d8f8c",
+     "finish": "pearl"
+    },
+    {
+     "name": "Ikazuchi Yellow",
+     "hex": "#e9c01c",
+     "finish": "pearl"
+    }
+   ],
+   "plate": null,
+   "info": {
+    "engine": "3.0 L twin-turbo V6 (VR30DDTT)",
+    "gearbox": "6-speed sequential",
+    "years": "2023-",
+    "powerRpm": 6400,
+    "torqueRpm": 3500,
+    "fact": "Nismo developed it alongside the road Z; customer cars sold for about $230,000."
+   },
+   "driver": {
+    "hip": [
+     -0.37,
+     0.3,
+     0.4
+    ],
+    "wheel": [
+     -0.37,
+     0.7,
+     -0.05
+    ]
+   }
+  },
+  {
+   "id": "m4gt3",
+   "name": "BMW M4 GT3 EVO",
+   "class": "gt",
+   "blurb": "BMW's 2025 GT3 car: the M4 coupe on a 2.9 m wheelbase with the P58 twin-turbo straight six (up to 590 hp before balance-of-performance), a six-speed sequential, slicks and a big swan-neck wing. Long, stable and huge on the brakes; it does not want to drift.",
+   "source": "User download, source-models/incoming/2025-bmw-m4-gt3-evo-g82/source/FINAL_MODEL_GT325.zip -> FINAL_MODEL_GT325.fbx",
+   "credit": null,
+   "resembles": "2025 BMW M4 GT3 EVO (G82, P58 3.0 twin-turbo straight six), in a plain livery",
+   "tris": 107943,
+   "bytes": 4322920,
+   "dims": {
+    "length": 5.02,
+    "width": 2.048,
+    "height": 1.384,
+    "wheelbase": 2.915,
+    "trackF": 1.712,
+    "trackR": 1.688,
+    "wheelRadius": 0.348,
+    "wheelWidth": 0.344,
+    "wheelRadiusF": 0.341,
+    "wheelRadiusR": 0.356,
+    "wheelWidthF": 0.333,
+    "wheelWidthR": 0.354,
+    "front": -2.399,
+    "rear": 2.621,
+    "widthMirrors": 2.06,
+    "groundClearance": 0.042,
+    "noseClearance": 0.035,
+    "tailClearance": 0.068
+   },
+   "wheels": [
+    [
+     -0.856,
+     0.34,
+     -1.458
+    ],
+    [
+     0.856,
+     0.34,
+     -1.458
+    ],
+    [
+     -0.844,
+     0.358,
+     1.458
+    ],
+    [
+     0.844,
+     0.358,
+     1.458
+    ]
+   ],
+   "exhausts": [
+    [
+     -1.0,
+     0.19,
+     0.965
+    ],
+    [
+     1.0,
+     0.19,
+     0.965
+    ]
+   ],
+   "headlights": [
+    [
+     -0.702,
+     0.482,
+     -2.014
+    ],
+    [
+     0.702,
+     0.482,
+     -2.014
+    ]
+   ],
+   "taillights": [
+    [
+     -0.627,
+     0.751,
+     2.273
+    ],
+    [
+     0.627,
+     0.751,
+     2.273
+    ]
+   ],
+   "lampGlow": {
+    "head": [
+     [
+      -0.702,
+      0.482,
+      -2.199
+     ],
+     [
+      0.702,
+      0.482,
+      -2.199
+     ]
+    ],
+    "tail": [
+     [
+      -0.627,
+      0.751,
+      2.381
+     ],
+     [
+      0.627,
+      0.751,
+      2.381
+     ]
+    ],
+    "headColor": "#eef4ff",
+    "size": 0.42
+   },
+   "spec": {
+    "drivetrain": "RWD",
+    "powerKW": 434,
+    "torqueNm": 700,
+    "massKg": 1300,
+    "redline": 7500,
+    "idle": 1100,
+    "cylinders": 6,
+    "turbo": true,
+    "engine": "i6",
+    "layout": "front",
+    "weightFront": 0.48,
+    "gears": 6,
+    "topKmh": 290,
+    "zeroTo100": 3.2,
+    "tireF": "racing slick 30/68-18",
+    "tireR": "racing slick 31/71-18",
+    "tune": {
+     "torquePeak": 0.55,
+     "powerPeak": 0.92,
+     "torqueLow": 0.72,
+     "boostAt": 0.22,
+     "boostBand": 0.2,
+     "boostLow": 0.6,
+     "spool": 3.4
+    }
+   },
+   "paints": [
+    "#ecedea",
+    "#101215",
+    "#8c9092",
+    "#1d4c9c",
+    "#a5141c",
+    "#14453a"
+   ],
+   "paintInfo": [
+    {
+     "name": "Alpine White",
+     "hex": "#ecedea",
+     "finish": "solid"
+    },
+    {
+     "name": "Black Sapphire Metallic",
+     "hex": "#101215",
+     "finish": "metallic"
+    },
+    {
+     "name": "Brooklyn Grey",
+     "hex": "#8c9092",
+     "finish": "metallic"
+    },
+    {
+     "name": "Portimao Blue",
+     "hex": "#1d4c9c",
+     "finish": "metallic"
+    },
+    {
+     "name": "Toronto Red",
+     "hex": "#a5141c",
+     "finish": "metallic"
+    },
+    {
+     "name": "Isle of Man Green",
+     "hex": "#14453a",
+     "finish": "metallic"
+    }
+   ],
+   "plate": null,
+   "info": {
+    "engine": "3.0 L twin-turbo inline-6 (P58)",
+    "gearbox": "6-speed sequential",
+    "years": "2025-",
+    "powerRpm": 6500,
+    "torqueRpm": 4000,
+    "fact": "Its P58 race engine is derived from the road M3 and M4's S58 straight six."
+   },
+   "driver": {
+    "hip": [
+     -0.37,
+     0.399,
+     0.022
+    ],
+    "wheel": [
+     -0.37,
+     0.799,
+     -0.428
+    ]
+   }
+  },
+  {
+   "id": "amggt3",
+   "name": "Mercedes-AMG GT3 (2020 Evo)",
+   "class": "gt",
+   "blurb": "A front-mid 6.2 V8 without turbos, a rear transaxle, 1285 kg, slicks and a wing the width of the car: the GT3 that won at the Nurburgring 24 h. Short wheelbase and a lot of torque, so it turns in sharply and needs a careful right foot on the way out.",
+   "source": "User download, source-models/incoming/2020-mercedes-benz-amg-gt3/source/FNIAL_MODEL_GT3.zip -> FNIAL_MODEL_GT3.fbx",
+   "credit": null,
+   "resembles": "2020 Mercedes-AMG GT3 Evo (M159 6.2 naturally aspirated V8, transaxle), in a plain livery",
+   "tris": 201927,
+   "bytes": 7471264,
+   "dims": {
+    "length": 4.746,
+    "width": 2.054,
+    "height": 1.272,
+    "wheelbase": 2.634,
+    "trackF": 1.731,
+    "trackR": 1.735,
+    "wheelRadius": 0.347,
+    "wheelWidth": 0.327,
+    "wheelRadiusF": 0.341,
+    "wheelRadiusR": 0.354,
+    "wheelWidthF": 0.328,
+    "wheelWidthR": 0.326,
+    "front": -2.291,
+    "rear": 2.455,
+    "widthMirrors": 2.076,
+    "groundClearance": 0.076,
+    "noseClearance": 0.073,
+    "tailClearance": 0.101
+   },
+   "wheels": [
+    [
+     -0.865,
+     0.341,
+     -1.317
+    ],
+    [
+     0.865,
+     0.341,
+     -1.317
+    ],
+    [
+     -0.868,
+     0.355,
+     1.317
+    ],
+    [
+     0.868,
+     0.355,
+     1.317
+    ]
+   ],
+   "exhausts": [
+    [
+     -0.97,
+     0.24,
+     0.76
+    ],
+    [
+     0.97,
+     0.24,
+     0.76
+    ]
+   ],
+   "headlights": [
+    [
+     -0.747,
+     0.467,
+     -1.863
+    ],
+    [
+     0.747,
+     0.467,
+     -1.863
+    ]
+   ],
+   "taillights": [
+    [
+     -0.611,
+     0.731,
+     2.077
+    ],
+    [
+     0.611,
+     0.731,
+     2.077
+    ]
+   ],
+   "lampGlow": {
+    "head": [
+     [
+      -0.747,
+      0.467,
+      -2.011
+     ],
+     [
+      0.747,
+      0.467,
+      -2.011
+     ]
+    ],
+    "tail": [
+     [
+      -0.611,
+      0.731,
+      2.193
+     ],
+     [
+      0.611,
+      0.731,
+      2.193
+     ]
+    ],
+    "headColor": "#eef4ff",
+    "size": 0.42
+   },
+   "spec": {
+    "drivetrain": "RWD",
+    "powerKW": 404,
+    "torqueNm": 600,
+    "massKg": 1285,
+    "redline": 7500,
+    "idle": 1100,
+    "cylinders": 8,
+    "turbo": false,
+    "engine": "v8",
+    "layout": "front",
+    "weightFront": 0.47,
+    "gears": 6,
+    "topKmh": 285,
+    "zeroTo100": 3.4,
+    "tireF": "racing slick 30/68-18",
+    "tireR": "racing slick 31/71-18",
+    "tune": {
+     "torquePeak": 0.66,
+     "powerPeak": 0.93,
+     "torqueLow": 0.78
+    }
+   },
+   "paints": [
+    "#ebebe7",
+    "#0c0d0f",
+    "#5f6366",
+    "#3d6b2e",
+    "#e8b81a",
+    "#b5121b"
+   ],
+   "paintInfo": [
+    {
+     "name": "Polar White",
+     "hex": "#ebebe7",
+     "finish": "solid"
+    },
+    {
+     "name": "Obsidian Black",
+     "hex": "#0c0d0f",
+     "finish": "metallic"
+    },
+    {
+     "name": "Magno Selenite Grey",
+     "hex": "#5f6366",
+     "finish": "matte"
+    },
+    {
+     "name": "AMG Green Hell Magno",
+     "hex": "#3d6b2e",
+     "finish": "matte"
+    },
+    {
+     "name": "Solarbeam Yellow",
+     "hex": "#e8b81a",
+     "finish": "solid"
+    },
+    {
+     "name": "Jupiter Red",
+     "hex": "#b5121b",
+     "finish": "solid"
+    }
+   ],
+   "plate": null,
+   "info": {
+    "engine": "6.2 L V8 (M159, naturally aspirated)",
+    "gearbox": "6-speed sequential transaxle",
+    "years": "2019-2023 (Evo)",
+    "powerRpm": 7000,
+    "torqueRpm": 5000,
+    "fact": "The engine sits behind the front axle and the gearbox at the rear, for near 50:50 balance."
+   },
+   "driver": {
+    "hip": [
+     -0.37,
+     0.398,
+     0.45
+    ],
+    "wheel": [
+     -0.37,
+     0.798,
+     0.0
+    ]
+   }
+  },
+  {
+   "id": "lc70",
+   "name": "Courage LC70 (2006)",
+   "class": "prototype",
+   "blurb": "An open-cockpit Le Mans prototype from the small French constructor Courage, with a Mugen-built naturally aspirated V8 screaming behind the driver. Light, low and all downforce at speed; twitchy over kerbs and fragile, and it will not drift.",
+   "source": "User download, source-models/incoming/2006-courage-lc70/source/courage_ic70_2006__www_vecarz_com.glb",
+   "credit": null,
+   "resembles": "2006 Courage LC70 LMP1 (Mugen V8, naturally aspirated), in a plain livery",
+   "tris": 37837,
+   "bytes": 1913492,
+   "dims": {
+    "length": 4.65,
+    "width": 2.069,
+    "height": 1.118,
+    "wheelbase": 2.973,
+    "trackF": 1.759,
+    "trackR": 1.65,
+    "wheelRadius": 0.354,
+    "wheelWidth": 0.347,
+    "wheelRadiusF": 0.339,
+    "wheelRadiusR": 0.368,
+    "wheelWidthF": 0.287,
+    "wheelWidthR": 0.408,
+    "front": -2.388,
+    "rear": 2.262,
+    "widthMirrors": 2.069,
+    "groundClearance": 0.047,
+    "noseClearance": 0.014,
+    "tailClearance": 0.067
+   },
+   "wheels": [
+    [
+     -0.879,
+     0.337,
+     -1.487
+    ],
+    [
+     0.88,
+     0.337,
+     -1.487
+    ],
+    [
+     -0.826,
+     0.371,
+     1.487
+    ],
+    [
+     0.824,
+     0.371,
+     1.487
+    ]
+   ],
+   "exhausts": [
+    [
+     -0.414,
+     0.341,
+     2.212
+    ],
+    [
+     0.41,
+     0.341,
+     2.212
+    ]
+   ],
+   "headlights": [
+    [
+     -0.703,
+     0.23,
+     -1.99
+    ],
+    [
+     0.703,
+     0.23,
+     -1.99
+    ]
+   ],
+   "taillights": [
+    [
+     -1.014,
+     0.48,
+     2.212
+    ],
+    [
+     1.014,
+     0.48,
+     2.212
+    ]
+   ],
+   "lampGlow": {
+    "head": [
+     [
+      -0.703,
+      0.23,
+      -2.122
+     ],
+     [
+      0.703,
+      0.23,
+      -2.122
+     ]
+    ],
+    "tail": [
+     [
+      -1.014,
+      0.48,
+      2.224
+     ],
+     [
+      1.014,
+      0.48,
+      2.224
+     ]
+    ],
+    "headColor": "#eef4ff",
+    "size": 0.42
+   },
+   "spec": {
+    "drivetrain": "RWD",
+    "powerKW": 450,
+    "torqueNm": 520,
+    "massKg": 900,
+    "redline": 9500,
+    "idle": 2500,
+    "cylinders": 8,
+    "turbo": false,
+    "engine": "v8",
+    "layout": "mid",
+    "weightFront": 0.44,
+    "gears": 6,
+    "topKmh": 320,
+    "zeroTo100": 3.0,
+    "tireF": "racing slick (LMP1, 18 in)",
+    "tireR": "racing slick (LMP1, 18 in)",
+    "tune": {
+     "torquePeak": 0.75,
+     "powerPeak": 0.95,
+     "torqueLow": 0.7
+    }
+   },
+   "paints": [
+    "#1d3f9e",
+    "#ebebe8",
+    "#0d0e10",
+    "#b3121a",
+    "#a9adb0",
+    "#173f2b"
+   ],
+   "paintInfo": [
+    {
+     "name": "French Racing Blue",
+     "hex": "#1d3f9e",
+     "finish": "metallic"
+    },
+    {
+     "name": "Race White",
+     "hex": "#ebebe8",
+     "finish": "solid"
+    },
+    {
+     "name": "Carbon Black",
+     "hex": "#0d0e10",
+     "finish": "metallic"
+    },
+    {
+     "name": "Signal Red",
+     "hex": "#b3121a",
+     "finish": "solid"
+    },
+    {
+     "name": "Silver",
+     "hex": "#a9adb0",
+     "finish": "metallic"
+    },
+    {
+     "name": "Racing Green",
+     "hex": "#173f2b",
+     "finish": "metallic"
+    }
+   ],
+   "plate": null,
+   "info": {
+    "engine": "Mugen V8 (naturally aspirated)",
+    "gearbox": "6-speed sequential",
+    "years": "2006-2007",
+    "powerRpm": 9000,
+    "torqueRpm": 7000,
+    "fact": "Courage built its own chassis in Le Mans itself, a short drive from the circuit."
+   },
+   "driver": {
+    "hip": [
+     0.3,
+     0.221,
+     0.098
+    ],
+    "wheel": [
+     0.3,
+     0.621,
+     -0.352
+    ]
+   }
+  },
+  {
+   "id": "r18",
+   "name": "Audi R18 TDI (2011)",
+   "class": "prototype",
+   "blurb": "The closed-cockpit diesel that won Le Mans in 2011: a 3.7 V6 TDI with one big variable-geometry turbo, 900 Nm, 900 kg and more downforce than anything but the Formula 1 car. Eerily quiet, a turbine whoosh instead of a roar; it brakes and corners like it is on rails.",
+   "source": "User download, source-models/incoming/2011-audi-r18-ultra/source/ts_audi_r18_2011.glb",
+   "credit": null,
+   "resembles": "2011 Audi R18 TDI LMP1 (3.7 L 120-degree V6 TDI, single VTG turbo); the 2012 R18 ultra is its lighter evolution. Plain livery",
+   "tris": 304863,
+   "bytes": 13674916,
+   "dims": {
+    "length": 4.65,
+    "width": 2.006,
+    "height": 1.219,
+    "wheelbase": 2.951,
+    "trackF": 1.605,
+    "trackR": 1.605,
+    "wheelRadius": 0.343,
+    "wheelWidth": 0.374,
+    "wheelRadiusF": 0.343,
+    "wheelRadiusR": 0.343,
+    "wheelWidthF": 0.374,
+    "wheelWidthR": 0.374,
+    "front": -2.425,
+    "rear": 2.225,
+    "widthMirrors": 2.006,
+    "groundClearance": 0.031,
+    "noseClearance": 0.054,
+    "tailClearance": 0.053
+   },
+   "wheels": [
+    [
+     -0.802,
+     0.343,
+     -1.476
+    ],
+    [
+     0.802,
+     0.343,
+     -1.475
+    ],
+    [
+     -0.802,
+     0.343,
+     1.475
+    ],
+    [
+     0.802,
+     0.343,
+     1.476
+    ]
+   ],
+   "exhausts": [
+    [
+     0.0,
+     0.36,
+     2.081
+    ]
+   ],
+   "headlights": [
+    [
+     -0.781,
+     0.491,
+     -1.918
+    ],
+    [
+     0.781,
+     0.491,
+     -1.918
+    ]
+   ],
+   "taillights": [
+    [
+     -0.999,
+     0.299,
+     0.955
+    ],
+    [
+     0.999,
+     0.299,
+     0.955
+    ]
+   ],
+   "lampGlow": {
+    "head": [
+     [
+      -0.781,
+      0.491,
+      -2.207
+     ],
+     [
+      0.781,
+      0.491,
+      -2.207
+     ]
+    ],
+    "tail": [
+     [
+      -0.999,
+      0.299,
+      0.964
+     ],
+     [
+      0.999,
+      0.299,
+      0.964
+     ]
+    ],
+    "headColor": "#eef4ff",
+    "size": 0.42
+   },
+   "spec": {
+    "drivetrain": "RWD",
+    "powerKW": 397,
+    "torqueNm": 900,
+    "massKg": 900,
+    "redline": 5000,
+    "idle": 1200,
+    "cylinders": 6,
+    "turbo": true,
+    "engine": "v6",
+    "layout": "mid",
+    "weightFront": 0.45,
+    "gears": 6,
+    "topKmh": 330,
+    "zeroTo100": 2.9,
+    "tireF": "racing slick (Michelin, LMP1, 18 in)",
+    "tireR": "racing slick (Michelin, LMP1, 18 in)",
+    "tune": {
+     "torquePeak": 0.5,
+     "powerPeak": 0.88,
+     "torqueLow": 0.75,
+     "boostAt": 0.2,
+     "boostBand": 0.25,
+     "boostLow": 0.65,
+     "spool": 2.8
+    }
+   },
+   "paints": [
+    "#b4b8bc",
+    "#151618",
+    "#b5121b",
+    "#ececea",
+    "#3e4246",
+    "#7d8083"
+   ],
+   "paintInfo": [
+    {
+     "name": "Ice Silver Metallic",
+     "hex": "#b4b8bc",
+     "finish": "metallic"
+    },
+    {
+     "name": "Matte Black",
+     "hex": "#151618",
+     "finish": "matte"
+    },
+    {
+     "name": "Brilliant Red",
+     "hex": "#b5121b",
+     "finish": "solid"
+    },
+    {
+     "name": "Arctic White",
+     "hex": "#ececea",
+     "finish": "solid"
+    },
+    {
+     "name": "Daytona Gray Pearl",
+     "hex": "#3e4246",
+     "finish": "pearl"
+    },
+    {
+     "name": "Nardo Gray",
+     "hex": "#7d8083",
+     "finish": "solid"
+    }
+   ],
+   "plate": null,
+   "info": {
+    "engine": "3.7 L V6 TDI (120 deg, single turbo)",
+    "gearbox": "6-speed sequential",
+    "years": "2011",
+    "powerRpm": 4500,
+    "torqueRpm": 3000,
+    "fact": "It won the 2011 Le Mans 24 Hours by 13.8 seconds, the second-closest finish in the race's history."
+   },
+   "driver": {
+    "hip": [
+     0.3,
+     0.18,
+     -0.389
+    ],
+    "wheel": [
+     0.3,
+     0.58,
+     -0.839
+    ]
+   }
   }
  ]
 }

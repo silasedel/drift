@@ -1,0 +1,25 @@
+{
+ "src": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/2006-courage-lc70/source/courage_ic70_2006__www_vecarz_com.glb",
+ "texdir": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/2006-courage-lc70/textures",
+ "L": 4.65,
+ "id": "lc70",
+ "fwd": "-y",
+ "findMissing": true,
+ "texStem": true,
+ "maxTex": 2048,
+ "roles": [
+  [
+   "Car_Body_Paint",
+   "paint"
+  ],
+  [
+   "Tyre",
+   "tire"
+  ],
+  [
+   "Discs",
+   "disc"
+  ]
+ ],
+ "smooth": true
+}

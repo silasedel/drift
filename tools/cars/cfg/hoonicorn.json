@@ -1,0 +1,62 @@
+{
+ "src": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/hoonicorn-ken-block/source/hoonicorn-_a_tribute_to_ken_block_updated.glb",
+ "texdir": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/hoonicorn-ken-block/textures",
+ "L": 4.7,
+ "id": "hoonicorn",
+ "fwd": "-y",
+ "findMissing": true,
+ "texStem": true,
+ "maxTex": 2048,
+ "roles": [
+  [
+   "Sticker|Back_Logo|Tire_Logo|Window_Sticker",
+   "drop"
+  ],
+  [
+   "/Object_(84|100|116|132)\\|",
+   "caliper"
+  ],
+  [
+   "Body_Paint",
+   "paint"
+  ],
+  [
+   "Carbon",
+   "carbon"
+  ],
+  [
+   "Glass",
+   "glass"
+  ],
+  [
+   "Tail_Lights",
+   "lamp_tail"
+  ],
+  [
+   "^.*\\|Lights$|Light_2",
+   "lamp"
+  ],
+  [
+   "Leather",
+   "interior"
+  ],
+  [
+   "Under_Shell|Chassis",
+   "under"
+  ],
+  [
+   "Inner_Rim|\\|material$|Tire_Bolts",
+   "wheel"
+  ],
+  [
+   "Tire",
+   "tire"
+  ]
+ ],
+ "decimate": [
+  [
+   "Glossy_Black",
+   0.6
+  ]
+ ]
+}

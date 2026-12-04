@@ -1,0 +1,26 @@
+{
+ "src": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/2020-mercedes-benz-amg-gt3/source/unz/FNIAL_MODEL_GT3.fbx",
+ "texdir": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/2020-mercedes-benz-amg-gt3/textures",
+ "L": 4.746,
+ "id": "amggt3",
+ "fwd": "-y",
+ "findMissing": true,
+ "texStem": true,
+ "maxTex": 2048,
+ "roles": [
+  [
+   "Badge|LicensePlate|ManufacturerPlate|swatch|CalliperBadge|^uv2:|\\|uv2:",
+   "drop"
+  ]
+ ],
+ "decimate": [
+  [
+   "Interior_Geo",
+   0.55
+  ],
+  [
+   "Coloured_Geo",
+   0.7
+  ]
+ ]
+}

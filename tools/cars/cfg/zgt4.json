@@ -1,0 +1,20 @@
+{
+ "src": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/2023-nissan-z-gt4/source/unz/FINAL_MODEL_GT4.fbx",
+ "texdir": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/2023-nissan-z-gt4/textures",
+ "L": 4.45,
+ "id": "zgt4",
+ "fwd": "-y",
+ "findMissing": true,
+ "texStem": true,
+ "maxTex": 2048,
+ "roles": [
+  [
+   "mm_badges|LicensePlate|swatch",
+   "drop"
+  ],
+  [
+   "mm_ext",
+   "paint"
+  ]
+ ]
+}

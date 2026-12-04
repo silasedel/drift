@@ -1,0 +1,73 @@
+{
+ "src": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/rimac-nevera-r-2025-wwwvecarzcom/source/2025_rimac_nevera_r.glb",
+ "texdir": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/rimac-nevera-r-2025-wwwvecarzcom/textures",
+ "L": 4.75,
+ "id": "nevera",
+ "fwd": "-y",
+ "findMissing": true,
+ "texStem": true,
+ "maxTex": 2048,
+ "roles": [
+  [
+   "Badge|ManufacturerPlate|swaatch|swatch",
+   "drop"
+  ],
+  [
+   "red_glass",
+   "glass_red"
+  ],
+  [
+   "light_glass",
+   "lens"
+  ],
+  [
+   "WindowInside|Window_",
+   "glass"
+  ],
+  [
+   "Callipers",
+   "caliper"
+  ],
+  [
+   "Wheel1A",
+   "wheel"
+  ],
+  [
+   "Carbon1",
+   "carbon"
+  ],
+  [
+   "Paint_Mat",
+   "paint"
+  ],
+  [
+   "Coloured",
+   "coloured"
+  ],
+  [
+   "emiss_int|Interior|motteed|Mot_Int|SeatBelt",
+   "interior"
+  ],
+  [
+   "Light",
+   "lamp"
+  ],
+  [
+   "Grille",
+   "grille"
+  ],
+  [
+   "Base_Mat",
+   "under"
+  ]
+ ],
+ "noDefaultRoles": true,
+ "wheelObj": "Wheel1A",
+ "hubObj": "Callipers",
+ "decimate": [
+  [
+   "motteed_int|grey_Mot_Int",
+   0.5
+  ]
+ ]
+}

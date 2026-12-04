@@ -200,3 +200,11 @@ try:
 except ImportError:
     pass
 # ---- [f1] end
+# ---- [evrace] EVs, rally / one-off cars, GT race cars and Le Mans prototypes (roster_evrace.py): classes 'ev', 'rally',
+# 'gt' and 'prototype' (the Lexus is 'sports'); race cars carry no plates
+try:
+    import roster_evrace as _er, sys as _sys
+    _er.merge(_sys.modules[__name__])
+except ImportError:
+    pass
+# ---- [evrace] end
