@@ -9,12 +9,15 @@ import * as THREE from 'three';
 import { Simplex } from '../core/noise.js';
 import { frame, hash, boxesMesh, instProp, glowMesh, lampHead } from './dress_kit.js';
 import { rockGeo, coastRockMaterial, tideLine, surfFoam, cypressGeo, foliageMaterial, iceplantGeo } from './coast_rocks.js';   // [cc2]
+import { coastVista, COAST_VISTA } from './maps.js';   // [gapE] the vista turnouts
 
 export async function dressCoast(level, A) {
   const { tr, P, E, other, ground, tag } = frame(level), road = level.road, a = road.sStart - 140, b = road.sFinish + 230, sea = -1;
   const seaY = level.def.biome.sea ? level.def.biome.sea.level : -20.6;
   const rocks = [], stacks = [], boxes = [], glows = [], houses = [], palms = [], offshore = [], foam = [];
   const onBridge = (s, pad = 20) => tag('bridge').some((g) => s > g.s0 - pad && s < g.s1 + pad);
+  // [gapE] the vista turnouts: nothing planted on the pad or its wall (sea side, out to the wall + 1.5 m)
+  const onVista = (x, z) => { const q = tr.project(x, z, -1, {}); if (!(q.t < 0)) return false; const W = coastVista(q.s, tr); return W > 0 && -q.t < tr.val('rw', q.s) + W + 1.5; };
   for (const g of tag('bridge')) for (let s = g.s0; s <= g.s1; s += 4) for (const sd of [-1, 1]) {
     const p = P(s, sd * (E(s) + 0.45)); boxes.push([p.x, p.y + 0.55, p.z, 0.4, 1.1, 4.1, p.h, 0xb8b0a2]);
     if (Math.round((s - g.s0) / 4) % 6 === 0) { boxes.push([p.x, p.y + 1.0, p.z, 0.9, 2.0, 0.9, p.h, 0xa8a092]); }
@@ -71,6 +74,7 @@ export async function dressCoast(level, A) {
       const ss = s + j * (5 + hash(n * 7 + j) * 6), t = side * (E(ss) + (side === sea ? 1.9 + hash(n + j * 3) * 1.4 : 4.5 + hash(n + j * 5) * 9)), p = P(ss, t);
       if (other(p.x, p.z, t)) continue;
       const gy = ground(p.x, p.z, p.y); if (gy < p.y - 3) continue;   // the cliff edge has crumbled here: no palm
+      if (onVista(p.x, p.z)) continue;   // [gapE]
       palms.push([p.x, gy - 0.3, p.z, hash(n * 11 + j) * 6.28, 0.72 + hash(n * 13 + j) * 0.42, null, ss]);
     }
   }
@@ -92,11 +96,13 @@ export async function dressCoast(level, A) {
       const ss = s + (hash(n + k * 13) - 0.5) * 3.2, t = (land ? -sea : sea) * (E(ss) + off), p = P(ss, t);
       if (other(p.x, p.z, t)) continue;
       const gy = ground(p.x, p.z, p.y); if (gy < p.y - 2.5 && !land) continue; if (gy < seaY + 1) continue;
+      if (!land && onVista(p.x, p.z)) continue;   // [gapE]
       const sc = land ? 0.9 + hash(n * 11 + k) * 1.4 : 0.8 + hash(n * 11 + k) * 0.7;
       shrubs.push([p.x, gy - 0.18 * sc, p.z, hash(n * 17 + k) * 6.28, sc, SH[Math.floor(hash(n * 19 + k) * SH.length)], ss]);
     }
   }
-  await coastSetPieces(level, A, { tr, P, E, other, ground, a, b, sea, seaY, offshore, foam, rocks, onBridge, lhS: tag('lighthouse')[0] });
+  await coastSetPieces(level, A, { tr, P, E, other, ground, a, b, sea, seaY, offshore, foam, rocks, onBridge, onVista, lhS: tag('lighthouse')[0] });
+  vistas(level, A, rocks, onVista);   // [gapE]
   boxesMesh(level, boxes, { name: 'coast:concrete', roughness: 0.85 }); glowMesh(level, glows);
   const n3 = await instProp(level, A, 'boulder_moss', rocks, { chunk: 260, far: 700 })
     + await instProp(level, A, 'boulder_moss', stacks, { chunk: 400, far: 1600 });
@@ -167,7 +173,7 @@ function chunked(level, geo, mat, rows, name, { cast = false, sy = 1 } = {}) {
 }
 async function coastSetPieces(level, A, C) {
   if (typeof document === 'undefined' || !A || !A.loadTexSet) return;
-  const { P, E, other, ground, a, b, sea, seaY, offshore, foam, rocks, onBridge } = C, tr = level.track, road = level.road, L = road.sFinish - road.sStart;
+  const { P, E, other, ground, a, b, sea, seaY, offshore, foam, rocks, onBridge, onVista } = C, tr = level.track, road = level.road, L = road.sFinish - road.sStart;
   const set = await A.loadTexSet('navajo_cliff').catch(() => null);
   // ---- the rocks offshore
   if (set && !set.missing) {
@@ -204,6 +210,7 @@ async function coastSetPieces(level, A, C) {
       const ss = s + j * (8 + hash(n * 7 + j) * 5), t = side * (E(ss) + (seaSide ? 4.5 + hash(n + j) * 3 : 9 + hash(n * 5 + j) * 28)), p = P(ss, t);
       if (other(p.x, p.z, t, 6)) continue;
       const gy = ground(p.x, p.z, p.y); if (Math.abs(gy - p.y) > (seaSide ? 1.4 : 9) || gy < seaY + 4) continue;
+      if (seaSide && onVista(p.x, p.z)) continue;   // [gapE]
       const v = Math.floor(hash(n * 11 + j) * 3), yaw = Math.PI + p.h + (hash(n * 13 + j) - 0.5) * 0.7;
       cRows[v].push([p.x, gy - 0.25, p.z, yaw, 0.85 + hash(n * 17 + j) * 0.45]);
     }
@@ -222,6 +229,7 @@ async function coastSetPieces(level, A, C) {
       const ss = s + (hash(n + k * 7) - 0.5) * 2.8, t = (seaSide ? sea : -sea) * (E(ss) + (seaSide ? 0.6 + u * (k ? 13 : 5) : 1.4 + u * 6)), p = P(ss, t);
       if (other(p.x, p.z, t, 2)) continue;
       const gy = ground(p.x, p.z, p.y); if (gy < p.y - 4 || gy < seaY + 6 || gy > p.y + 6) continue;   // on the shelf and over the lip, not hung on the face
+      if (seaSide && onVista(p.x, p.z)) continue;   // [gapE]
       const nn = nrm(p.x, p.z, p.y), sc = 1.6 + hash(n * 9 + k) * 2.4; if (nn[1] / Math.hypot(nn[0], 1, nn[2]) < 0.7) continue;
       iRows[(n + k) & 1].push([p.x, gy - 0.06, p.z, hash(n * 3 + k) * 6.283, sc, nn[0], nn[1], nn[2], IC[Math.floor(hash(n * 5.3 + k) * IC.length)]]);
     }
@@ -341,4 +349,135 @@ function beam(level, x, y, z) {
     }
     coreU.uF.value.set((2.5 + 14 * dark), flash * 34 * (0.3 + 0.7 * dark), flash * 0.5 * (0.3 + 0.7 * dark));
   });
+}
+
+// [gapE] Vista points (maps.js coastVista): where the guardrail stops on the sea side, a paved turnout widens out to 4.8 m
+// past the edge of the road over 16 m tapers, its outer edge a low dry-laid stone wall (a retaining wall down to the ground
+// on the sea face, a lighter cap stone on top), the Big Sur kind. The car drives on the pad (road.opts.edgeY) and the wall
+// holds it (boxes in level.solids, 1.1 m deep, so nothing slips over the drop). A bench facing the sea, an interpretive panel
+// (plain drawing and lettering, no logos), a brown VISTA POINT sign at the entrance, and a few fallen boulders below the wall.
+function stoneTex() {
+  const W = 512, H = 256, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+  g.fillStyle = '#5d564c'; g.fillRect(0, 0, W, H);                                     // mortar / shadowed joints
+  const R = (k) => hash(k * 1.731 + 0.37);
+  let y = 0, row = 0;
+  while (y < H) {
+    const h = 26 + R(row) * 22; let x = -R(row + 50) * 60, k = 0;
+    while (x < W) {
+      const w = 40 + R(row * 31 + k) * 70, t = R(row * 17 + k * 3);
+      const base = [[168, 156, 138], [150, 142, 128], [182, 170, 150], [138, 128, 114], [160, 150, 140]][Math.floor(t * 5)];
+      const v = 0.86 + R(row * 7 + k * 11) * 0.22;
+      g.fillStyle = `rgb(${base.map((q) => Math.round(q * v)).join(',')})`;
+      const r = 5 + R(k + row * 3) * 7; g.beginPath(); g.roundRect(x + 2, y + 2, w - 4, h - 4, r); g.fill();
+      for (let d = 0; d < 26; d++) { const px = x + 3 + R(d + k * 7 + row * 13) * (w - 6), py = y + 3 + R(d * 3 + k + row) * (h - 6); g.fillStyle = `rgba(${R(d) < 0.5 ? '60,55,48' : '220,212,196'},${0.10 + R(d * 5 + k) * 0.18})`; g.fillRect(px, py, 2 + R(d * 9) * 5, 1 + R(d * 2) * 3); }   // grain, lichen flecks
+      x += w; k++;
+    }
+    y += h; row++;
+  }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+}
+function panelTex(kind) {
+  const c = document.createElement('canvas'); c.width = 512; c.height = kind === 'vista' ? 256 : 320; const g = c.getContext('2d');
+  if (kind === 'vista') {                                                               // brown recreational guide sign (MUTCD D-series style)
+    g.fillStyle = '#5a3b22'; g.fillRect(0, 0, 512, 256); g.strokeStyle = '#efe9dc'; g.lineWidth = 10; g.beginPath(); g.roundRect(14, 14, 484, 228, 18); g.stroke();
+    g.fillStyle = '#efe9dc'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'bold 92px "Arial Narrow", Arial, sans-serif'; g.fillText('VISTA', 256, 86); g.fillText('POINT', 256, 180);
+  } else {                                                                              // interpretive panel: a drawn coastline, headings, body lines
+    g.fillStyle = '#3d3326'; g.fillRect(0, 0, 512, 320); g.fillStyle = '#e9e1cf'; g.fillRect(10, 10, 492, 300);
+    g.fillStyle = '#2d4a5a'; g.font = 'bold 30px Georgia, serif'; g.textBaseline = 'top'; g.fillText('THE SUNSET COAST', 28, 24);
+    g.fillStyle = '#9fc0cc'; g.fillRect(28, 70, 236, 210);                                 // the sea, the headlands, a lighthouse dot, a whale
+    g.fillStyle = '#c9b48a'; g.beginPath(); g.moveTo(264, 70); g.lineTo(200, 70); g.bezierCurveTo(170, 110, 220, 130, 180, 170); g.bezierCurveTo(150, 210, 210, 240, 190, 280); g.lineTo(264, 280); g.fill();
+    g.fillStyle = '#a03a2c'; g.beginPath(); g.arc(176, 168, 5, 0, 6.283); g.fill();
+    g.fillStyle = '#3e5866'; g.beginPath(); g.ellipse(90, 200, 26, 9, -0.2, 0, 6.283); g.fill(); g.beginPath(); g.moveTo(64, 204); g.lineTo(50, 194); g.lineTo(52, 212); g.fill();
+    g.fillStyle = '#4a4034'; for (let i = 0; i < 11; i++) g.fillRect(284, 76 + i * 19, 196 - (i % 4 === 3 ? 70 : (i * 37) % 30), 6);   // the text, too small to read from the road
+    g.font = 'bold 15px Georgia, serif'; g.fillStyle = '#2d4a5a'; g.fillText('Gray whales pass here', 284, 290 - 2);
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+}
+function vistas(level, A, rocks, onVista) {
+  const tr = level.track, road = level.road, T = level.terrain; if (typeof document === 'undefined' || !road) return;
+  const list = (tr.tags || []).filter((g) => g.tag === 'vista'); if (!list.length) return;
+  const V = COAST_VISTA, P = (s, t) => { const h = tr.heading(s); return { x: tr.x(s) - Math.cos(h) * t, z: tr.z(s) + Math.sin(h) * t, h }; };
+  const ground = (x, z) => (T ? T.height(x, z) : -1e3), sf = {};
+  const edgeY = (s) => { const rw = tr.val('rw', s), p = P(s, -(rw - 0.05)); return road.surface(p.x, p.z, s, sf).y; };
+  const padY = (s, d) => edgeY(s) - 0.012 * d + 0.03;                                    // a 1.2 % cross fall to the wall (drainage)
+  // the car's ground on the pad (road.surface asks for anything past the paved edge); the land side and elsewhere: as before
+  const prevEdge = road.opts.edgeY;
+  road.opts.edgeY = (s, d, yRoad, trk, Tr, x, z) => {
+    const W = coastVista(s, trk);
+    if (W > 0) { const h = trk.heading(s), t = -(x - trk.x(s)) * Math.cos(h) + (z - trk.z(s)) * Math.sin(h); if (t < 0 && d < W + 0.7) return yRoad - 0.012 * d + 0.03; }
+    return prevEdge ? prevEdge(s, d, yRoad, trk, Tr, x, z) : null;
+  };
+  const pad = { pos: [], uv: [], col: [], idx: [] }, wall = { pos: [], uv: [], col: [], idx: [] }, boxes = [], props = [];
+  const CAP = [1.08, 1.05, 1.0], BODY = [1, 1, 1], WH = 0.62, TH = 0.5;
+  const quadStrip = (M, a, b, n) => { for (let k = 0; k < n; k++) { const i0 = a + k, j0 = b + k; M.idx.push(i0, j0, i0 + 1, i0 + 1, j0, j0 + 1); } };
+  for (const g of list) {
+    const c = (g.s0 + g.s1) / 2, half = Math.min(V.half, (g.s1 - g.s0) / 2 - 4), sA = c - half, sB = c + half, n = Math.ceil((sB - sA) / 1.0);
+    let prevPad = -1, prevWall = -1, run = 0;
+    for (let k = 0; k <= n; k++) {
+      const s = sA + (sB - sA) * k / n, W = Math.max(V.rail, coastVista(s, tr) || V.rail), rw = tr.val('rw', s);
+      // pad: paved edge to under the wall, 3 points across
+      const pb = pad.pos.length / 3;
+      for (const d of [-0.04, W * 0.5, W + 0.12]) { const p = P(s, -(rw + d)), y = padY(s, Math.max(d, 0)); pad.pos.push(p.x, y, p.z); pad.uv.push(d / 3.2, s / 3.2); const dusty = d > W - 0.9 ? 1.08 : 1; pad.col.push(0.96 * dusty, 0.95 * dusty, 0.93 * dusty); }
+      if (prevPad >= 0) for (let q = 0; q < 2; q++) { const a0 = prevPad + q, b0 = pb + q; pad.idx.push(a0, a0 + 1, b0, b0, a0 + 1, b0 + 1); }
+      prevPad = pb;
+      // wall: inner face (foot, cap line, top), top, outer face (top, cap line, foot under the ground), each its own vertices
+      const pi = P(s, -(rw + W)), po = P(s, -(rw + W + TH)), y0 = padY(s, W), yt = y0 + WH, yg = Math.min(ground(po.x, po.z), y0) - 0.6, wb = wall.pos.length / 3;
+      const vtx = (p, y, u, v, cc) => { wall.pos.push(p.x, y, p.z); wall.uv.push(u, v); wall.col.push(...cc); };
+      vtx(pi, y0 - 0.06, run, 0, BODY); vtx(pi, yt - 0.1, run, WH - 0.1, BODY); vtx(pi, yt - 0.1, run, 0, CAP); vtx(pi, yt, run, 0.1, CAP);
+      vtx(pi, yt, run, 0, CAP); vtx(po, yt, run, TH, CAP);
+      vtx(po, yt, run, 0.1, CAP); vtx(po, yt - 0.1, run, 0, CAP); vtx(po, yt - 0.1, run, WH - 0.1, BODY); vtx(po, yg, run, yt - yg, BODY);
+      if (prevWall >= 0) { quadStrip(wall, prevWall, wb, 1); quadStrip(wall, prevWall + 2, wb + 2, 1); quadStrip(wall, prevWall + 4, wb + 4, 1); quadStrip(wall, prevWall + 6, wb + 6, 1); quadStrip(wall, prevWall + 8, wb + 8, 1); }
+      if (k === 0 || k === n) {                                                          // end of the wall: a face across it
+        const e = wall.pos.length / 3; vtx(pi, y0 - 0.06, 0, 0, BODY); vtx(pi, yt, 0, WH, CAP); vtx(po, yg, TH, 0, BODY); vtx(po, yt, TH, WH, CAP);
+        if (k === 0) wall.idx.push(e, e + 2, e + 1, e + 1, e + 2, e + 3); else wall.idx.push(e, e + 1, e + 2, e + 1, e + 3, e + 2);
+      }
+      prevWall = wb;
+      if (k < n) { const s2 = sA + (sB - sA) * (k + 1) / n, W2 = Math.max(V.rail, coastVista(s2, tr) || V.rail), q2 = P(s2, -(tr.val('rw', s2) + W2)); run += Math.hypot(q2.x - pi.x, q2.z - pi.z); }
+    }
+    // collision: the wall as boxes every ~2 m, 1.1 m deep from its inner face (the drop is behind it)
+    for (let s = sA; s < sB - 0.5; s += 2) {
+      const s2 = Math.min(sB, s + 2), W1 = Math.max(V.rail, coastVista(s, tr) || V.rail), W2 = Math.max(V.rail, coastVista(s2, tr) || V.rail);
+      const a = P(s, -(tr.val('rw', s) + W1)), b = P(s2, -(tr.val('rw', s2) + W2)), dx = b.x - a.x, dz = b.z - a.z, L = Math.hypot(dx, dz) || 1;
+      const ox = -dz / L, oz = dx / L, mid = P((s + s2) / 2, -(tr.val('rw', (s + s2) / 2) + 1)), out = (mid.x - (a.x + b.x) / 2) * ox + (mid.z - (a.z + b.z) / 2) * oz > 0 ? -1 : 1;   // outward = away from the road
+      level.solids.push({ x: (a.x + b.x) / 2 + ox * out * 0.55, z: (a.z + b.z) / 2 + oz * out * 0.55, hx: L / 2 + 0.12, hz: 0.55, yaw: Math.atan2(-dz, dx), vista: true });
+    }
+    // bench (concrete feet, timber seat and back) facing the sea, near the middle, its back to the road
+    { const s = c - 5, W = coastVista(s, tr), rw = tr.val('rw', s), p = P(s, -(rw + W - 0.85)), y = padY(s, W - 0.85), h = p.h, rx = -Math.cos(h), rz = Math.sin(h);   // rx, rz: toward the road
+      for (const dz of [-0.75, 0.75]) { const q = { x: p.x + Math.sin(h) * dz, z: p.z + Math.cos(h) * dz }; boxes.push([q.x, y + 0.22, q.z, 0.42, 0.44, 0.12, h, 0x9a958c]); }
+      boxes.push([p.x, y + 0.46, p.z, 0.44, 0.05, 1.9, h, 0x7a5c40]);
+      boxes.push([p.x + rx * 0.22, y + 0.78, p.z + rz * 0.22, 0.05, 0.3, 1.9, h, 0x6f5238]);
+      for (const dz of [-0.75, 0.75]) { const q = { x: p.x + Math.sin(h) * dz + rx * 0.22, z: p.z + Math.cos(h) * dz + rz * 0.22 }; boxes.push([q.x, y + 0.6, q.z, 0.06, 0.32, 0.08, h, 0x5a4a3a]); }
+      level.solids.push({ x: p.x, z: p.z, hx: 0.26, hz: 1.0, yaw: h, vista: true });
+    }
+    // interpretive panel on two posts, tilted toward a reader standing on the pad, and the VISTA POINT sign at the entrance
+    { const s = c + 9, W = coastVista(s, tr), rw = tr.val('rw', s), p = P(s, -(rw + W - 0.55)), y = padY(s, W - 0.55), h = p.h;
+      for (const dz of [-0.55, 0.55]) { const q = { x: p.x + Math.sin(h) * dz, z: p.z + Math.cos(h) * dz }; boxes.push([q.x, y + 0.45, q.z, 0.09, 0.9, 0.09, h, 0x4a3a2a]); }
+      props.push({ kind: 'panel', x: p.x, y: y + 0.98, z: p.z, yaw: h - Math.PI / 2, w: 1.4, ht: 0.875, tilt: 0.6 });   // faces the road side, leaning back
+      level.solids.push({ x: p.x, z: p.z, hx: 0.12, hz: 0.65, yaw: h, vista: true }); }
+    { const s = sA + V.taper * 0.75, W = coastVista(s, tr), rw = tr.val('rw', s), p = P(s, -(rw + W - 0.45)), y = padY(s, W - 0.45), h = p.h;
+      boxes.push([p.x, y + 1.0, p.z, 0.09, 2.0, 0.09, h, 0x7a6a58]);
+      props.push({ kind: 'vista', x: p.x - Math.sin(h) * 0.05, y: y + 1.72, z: p.z - Math.cos(h) * 0.05, yaw: h + Math.PI, w: 0.9, ht: 0.45, tilt: 0 });   // faces the oncoming car
+      level.solids.push({ x: p.x, z: p.z, r: 0.07, breakaway: true, sign: true }); }
+    // fallen blocks below the wall on the bluff (they take the tide-line rock material, dry up here)
+    for (let k = 0; k < 4; k++) { const s = c + (k - 1.5) * 15 + (hash(k + c) - 0.5) * 6, W = coastVista(s, tr), p = P(s, -(tr.val('rw', s) + W + TH + 0.9 + hash(k * 3 + c) * 1.6)); const gy = ground(p.x, p.z); if (gy > padY(s, W) - 0.3) continue; rocks.push([p.x, gy - 0.25, p.z, hash(k * 7) * 6.28, 0.45 + hash(k * 5 + c) * 0.5, null, s]); }
+  }
+  // meshes
+  const mk = (M, mat, name) => {
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(M.pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(M.uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(M.col, 3)); g.setIndex(M.idx); g.computeVertexNormals();
+    const m = new THREE.Mesh(g, mat); m.name = name; m.castShadow = name !== 'coast:vistaPad'; m.receiveShadow = true; level.root.add(m); return m;
+  };
+  const at = road.opts.tex && road.opts.tex.asphalt;
+  const padMat = new THREE.MeshStandardMaterial({ color: 0xc9c4bb, roughness: 1, metalness: 0, vertexColors: true, map: at ? at.map : null, normalMap: at ? at.normalMap : null, roughnessMap: at && at.armMap ? at.armMap : null, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, side: THREE.DoubleSide });
+  mk(pad, padMat, 'coast:vistaPad');
+  const st = stoneTex(), stoneMat = new THREE.MeshStandardMaterial({ map: st, bumpMap: st, bumpScale: 2.2, roughness: 0.92, metalness: 0, vertexColors: true, side: THREE.DoubleSide });
+  st.repeat.set(0.5, 1);   // the canvas is 2 m x 1 m of wall
+  mk(wall, stoneMat, 'coast:vistaWall');
+  boxesMesh(level, boxes, { name: 'coast:vistaKit', roughness: 0.8, metalness: 0 });
+  for (const q of props) {
+    const tex = panelTex(q.kind), m = new THREE.Mesh(new THREE.PlaneGeometry(q.w, q.ht), new THREE.MeshStandardMaterial({ map: tex, roughness: q.kind === 'vista' ? 0.55 : 0.7, metalness: 0, side: THREE.DoubleSide }));
+    m.position.set(q.x, q.y, q.z); m.rotateY(q.yaw); m.rotateX(-q.tilt); m.castShadow = true; m.receiveShadow = true; m.name = 'coast:vistaPanel'; level.root.add(m);
+  }
+  // and the planting from the roadside pass that stood where the pad is now
+  if (level.scatter && level.scatter.cull) level.vistaCulled = level.scatter.cull(/^(grass|cut|prop:(?!utility|lamp))/, onVista);
+  level.vistas = list.length;
 }

@@ -395,6 +395,31 @@ MAPS.coast = {
   id: 'coast', name: 'COASTAL CLIFFS', sub: 'Sunset coast road', difficulty: 'MEDIUM', song: 'hub', like: 'cota', audioLike: 'valley', backdrop: 'none',   // [isl] no painted strip in front of the real sea
  
   env: { ...MAPS.valley.env }, biome: { ...MAPS.valley.biome, warp: 0.03, wallRough: 2, terraceH: 0, mtnAmp: 80, rimFar: 20, riverDepth: 5, sea: { level: -20.6, glitter: { amp: 1, spark: 1, rough: 0.16 } }, water: { shallow: 0x4a8fa0, deep: 0x123a58, foam: 0xfff0dc, flow: 0.4, bed: 0x3a3630, surf: 1 },
+// [gapE] Vista points: on the straights tagged 'vista' a paved turnout opens on the sea side (left), up to 4.8 m deep, with
+// 16 m tapers at each end; the guardrail stops where it opens and a low stone wall runs round its outer edge (dress_coast.js
+// builds it, its collision and the pad the car drives on). coastVista(s, tr) -> metres from the paved edge to the turnout's
+// wall at s (0 outside one).
+export const COAST_VISTA = { depth: 4.8, taper: 16, half: 34, rail: 1.25 };
+export const coastVista = (s, tr) => {
+  if (!tr || !tr.tags) return 0;
+  for (const g of tr.tags) {
+    if (g.tag !== 'vista') continue;
+    const V = COAST_VISTA, c = (g.s0 + g.s1) / 2, half = Math.min(V.half, (g.s1 - g.s0) / 2 - 4), u = Math.abs(s - c);
+    if (u >= half) continue;
+    const k = Math.min(1, (half - u) / V.taper), e = k * k * (3 - 2 * k);
+    return V.rail + (V.depth - V.rail) * e;
+  }
+  return 0;
+};
+// the guardrail: open across a vista (its wall takes over), and [gapE] none on the land side of the long straights where the
+// verge is level ground or rises into the hillside (no drop to guard: PCH has a dirt verge and the bank there, no rail)
+const coastStraight = (s, tr) => { for (let d = -50; d <= 50; d += 10) if (Math.abs(tr.curvature(s + d)) > 1 / 700) return false; return true; };
+const coastRail = (side, s, fall, tr) => {
+  if (!tr) return 'rail';
+  if (side < 0 && coastVista(s, tr) > COAST_VISTA.rail + 0.05) return 'open';
+  if (side > 0 && fall < 0.6 && coastStraight(s, tr) && !tr.tags.some((g) => g.tag === 'bridge' && s > g.s0 - 40 && s < g.s1 + 40)) return 'open';
+  return 'rail';
+};
     // [cc] a road benched into the coastal hills (terrain.js TG_SIDE): the slope climbs inland (north-west, right of the road) to
     // ridges ~150 m up, and on the sea side drops past the 31 m cliff to the sea bed, so the Pacific is open to the horizon
     side: { up: [-0.83, -0.55], rise: 0.38, fall: 1.3, crest: 160, floor: -70, cut: 0.62, fill: 0.9, shoulder: 3.0, detail: 12, spur: 0, edge: 700, crumble: [2.2, 38, 2.5, 2.6] } },   // [cc2] crumble: slumps bite 2.2 m into the brow every ~38 m, a 2.5 m apron of fallen rock at the foot; [gapE] never within 2.6 m of the paved edge (the guardrail posts stand there)
@@ -404,6 +429,7 @@ MAPS.coast = {
   track: { stats: { km: 3.02, corners: 17 }, ds: 2, smooth: 13, lead: 40, tail: 60, start: { x: 0, z: 0, y: 9, heading: 0 }, riverSide: -1, defaults: { w: 16, rw: 5.2, rim: 46, run: 240, river: 0, mamp: 0.25, rough: 0.3, meander: 0, terrace: 0, dropL: 31, cliffW: 24 },   // [isl] grassy hills roll up on the land side
     // MEDIUM, 3.0 km, on a cliff top 30 m above the sea (dropL), the bridge over a flooded canyon (gap), 14 m of road. Medium-radius
     // corners that link in pairs, then [cc2] the run down to the beach: Devil's Slide (a tightening left over a 46 m drop), the
+    railMode: coastRail, railTidy: { minRun: 36, fillGap: 22, end: 7 },   // [gapE] gaps at the vistas and along the cut bank; free ends turn down into the ground
     // crest kink at Hurricane Point, the Bixby Switchback (two hairpins down the bluff, ~22 m lower) and Cove Bend to the line.
     segs: course([...COAST_PRE,
       S(60, { rw: 6.5 }), S(120, { rw: 5.2 }),                                        // lay-by and grid
@@ -412,9 +438,9 @@ MAPS.coast = {
       S(100), A(60, -95), A(80, 50),                                                  // 4-5 Sea Lion Cove: tight left that opens right
       S(20, { tag: 'bridge' }), S(120, { tag: 'bridge', gap: 1, dropR: 31 }), S(20, { tag: 'bridge', gap: 0, dropR: 0 }),   // the bridge: abutments, then the span over the canyon
       A(55, -70), S(90), A(45, 100), A(60, -60),                                      // 6-8 Whale Rock: left, tight right, left
-      S(140), A(95, 70), A(75, -85),                                                  // 9-10 Golden Hour: fast right, long left
+      S(28), S(84, { tag: 'vista', dropL: 0 }), S(28), A(95, 70), A(75, -85),         // 9-10 Golden Hour: fast right, long left ([gapE] a vista point on the straight before it: the bluff below it a steep slope, not a sheer face, so the turnout stands on ground)
       S(110), A(50, 90), S(80), A(65, -75), A(120, 40, { tag: 'lighthouse' }),        // 11-13 Lighthouse Bend: right, left, and out
-      S(90, { g: 1.5 }),
+      S(8, { g: 1.5 }), S(82, { g: 1.5, tag: 'vista', dropL: 0 }),                    // [gapE] Lighthouse vista: a turnout looking back at the light
       A(115, -28, { dropL: 46, cliffW: 16, bank: -0.025 }), A(72, -26), A(40, -34, { rw: 5.8 }),   // 14 DEVIL'S SLIDE: a left that keeps tightening, hung on a 46 m cliff, cambered toward the sea
       S(55, { g: 6, bank: 0, rw: 5.2, dropL: 31, cliffW: 24 }),                       // up the rise
       A(170, 26, { g: -6 }),                                                          // 15 Hurricane Point: flat-out right kink over a blind crest
@@ -428,6 +454,7 @@ MAPS.coast = {
 };
 // ---------------------------------------------------------------- [td] extreme 3: the long Japanese mountain descent
 const SAKURA_PRE = [S(50, { g: -3 }), A(120, 30), S(36)], SAKURA_POST = [S(130, { g: -2 }), A(120, -35), S(70)];
+  signKeepOut: (s, side, tr) => side < 0 && (coastVista(s - 12, tr) > 0 || coastVista(s, tr) > 0 || coastVista(s + 12, tr) > 0),   // [gapE] no sign posts on a vista pad (dress_signs.js)
 // [sak] a touge cut into the side of a mountain: the slope rises to the north-east (biome.side.up), the road is benched into
 // it, and on the other side the ground falls away to forested ridges, a valley and the sea far below. dropL / dropR force a
 // sheer rock face where the outside of a bend hangs over the drop. Guardrails (white, Japanese style) only where the ground
