@@ -624,7 +624,7 @@ const MUSIC_LISTS = {
 const INTRO_STING = ['intro_whoosh', 'intro_boom'], INTRO_PEAK = 0.455;
 // slot level before the Music volume: driving sits lower so the engine stays on top
 // [music] +3 dB on all three (Dec 3: the music sat too low); the Music slider still scales these
-const MUSIC_LEVEL = { menu: 0.565, garage: 0.593, drive: 0.436 };   // [mix] drive +1.5 dB (was 0.367)
+const MUSIC_LEVEL = { menu: 0.565, garage: 0.593, drive: 0.78 };   // [mix] drive +6.5 dB over 0.367 (measured: the songs sat ~7 dB under the engine on throttle)
 
 // indices into the parameter cache (update() only schedules automation for values that actually moved)
 const FREQ = 0, LOAD = 1, DRIVE = 2, LPF = 3, LEVEL = 4, INT_F = 5, INT_G = 6, HISS = 7, CRK = 8, CRK_R = 9, CHOP = 10,
@@ -1837,7 +1837,7 @@ export class DriftAudio {
     }
     this._set(BED_LIVE, this.bedLive.gain, this._garage ? 0 : K.ambience, 0.25);
     // [music] drive slot: the music gives the engine ~2 dB on throttle at high revs, back up on lift
-    if (this.musicDrive) this._set(MUS_DRV, this.musicDrive.gain, this._mSlot === 'drive' ? 1 - 0.2 * thr * (0.4 + 0.6 * Math.min(1, r01)) : 1, 0.35);
+    if (this.musicDrive) this._set(MUS_DRV, this.musicDrive.gain, this._mSlot === 'drive' ? 1 - 0.1 * thr * (0.4 + 0.6 * Math.min(1, r01)) : 1, 0.35);   // [mix] at most -0.9 dB (was -2)
 
     // ---- camera
     this._set(IN_LP, this.insideLP.frequency, inside ? Math.min(3400, env.lp) : env.lp, 0.09);
