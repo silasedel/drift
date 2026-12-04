@@ -1,107 +1,78 @@
-# plates.py <project_root> [ids...]: render the license plate texture of every car in the manifest
-#   -> public/drift/cars/<id>/plate.jpg (1024 x 512, a 12 x 6 in / 2:1 plate: the game's plate quad is 0.31 x 0.155 m)
-# A realistic plate: plain reflective white sheeting with a faint pattern, the DRIFT WORLD logo (public/drift/art/logo.png,
-# lettering in plate navy) centred along the top, the car's plate number (manifest `plate`, 7 characters) stamped and embossed, a
-# registration sticker, four mounting bolts, rolled edges and a little road grime. Same image front and rear.
+# plates.py <project_root>: render the shared license plate textures (every car carries the same blank DRIFT WORLD plate)
+#   -> public/drift/art/plate_<fmt>.jpg     colour: reflective white sheeting, the DRIFT WORLD logo (public/drift/art/logo.png)
+#                                            big and centered; no numbers, no state text, no header strip, no stickers
+#   -> public/drift/art/plate_<fmt>_n.jpg   tangent-space normal map: the stamped aluminum blank (rolled edge, embossed border
+#                                            bead, a faint sheeting grain and rolling marks)
+# Formats (the plate quad sizes in src/drift/carmodel.js PLATE_SIZE):
+#   w2  2:1     US 12 x 6 in (305 x 152 mm) and JP 330 x 165 mm
+#   eu  4.73:1  EU 520 x 110 mm
 # Run with python3 -P (this folder has an inspect.py that shadows the stdlib module).
-import json, os, sys, hashlib, random
-from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageChops
+import os, sys
+from PIL import Image
 import numpy as np
 
-ROOT = sys.argv[1]; ONLY = sys.argv[2:]
-CARS = os.path.join(ROOT, 'public', 'drift', 'cars')
-FONT = '/System/Library/Fonts/Supplemental/DIN Condensed Bold.ttf'
-FONT2 = '/System/Library/Fonts/Supplemental/Arial Narrow Bold.ttf'
-W, H = 1024, 512
-logo = Image.open(os.path.join(ROOT, 'public', 'drift', 'art', 'logo.png')).convert('RGBA')
+ROOT = sys.argv[1]
+ART = os.path.join(ROOT, 'public', 'drift', 'art')
+logo = Image.open(os.path.join(ART, 'logo.png')).convert('RGBA')
+SS = 2                                                    # supersampling for the height field edges
 
 def blur(a, r):
     a = np.asarray(a, np.float32); n = max(1, int(r * 3)); k = np.exp(-0.5 * (np.arange(-n, n + 1) / max(r, 1e-3)) ** 2); k /= k.sum()
     p = np.pad(a, ((n, n), (0, 0)), mode='edge'); a = sum(k[i] * p[i:i + a.shape[0]] for i in range(2 * n + 1))
     p = np.pad(a, ((0, 0), (n, n)), mode='edge'); return sum(k[i] * p[:, i:i + a.shape[1]] for i in range(2 * n + 1))
 
-def plate(number, seed):
-    rnd = random.Random(seed); npr = np.random.default_rng(seed)
-    # ---- height field: plate rim, the stamped characters, bolt holes
-    hgt = Image.new('F', (W, H), 0.0); d = ImageDraw.Draw(hgt)
-    d.rounded_rectangle((6, 6, W - 7, H - 7), 34, fill=1.0)                         # the blank
-    d.rounded_rectangle((26, 26, W - 27, H - 27), 22, fill=0.55)                    # the raised rim around the face
-    d.rounded_rectangle((34, 34, W - 35, H - 35), 18, fill=0.35)                    # the face
-    txt = number.upper()
-    f = ImageFont.truetype(FONT, 262)
-    bb = d.textbbox((0, 0), txt, font=f); tw, th = bb[2] - bb[0], bb[3] - bb[1]
-    sx = min(1.0, 740 / tw)
-    tl = Image.new('F', (int(tw + 40), int(th + 80)), 0.0); ImageDraw.Draw(tl).text((20 - bb[0], 40 - bb[1]), txt, font=f, fill=1.0)
-    tl = tl.resize((int(tl.width * sx), tl.height), Image.LANCZOS)
-    ty = 168
-    hgt_a = np.asarray(hgt).copy(); ta = np.asarray(tl)
-    x0 = (W - tl.width) // 2; y0 = ty - 40 + 18
-    hgt_a[y0:y0 + ta.shape[0], x0:x0 + ta.shape[1]] += 0.55 * ta
-    hgt_a = blur(hgt_a, 2.2)
-    bolts = [(162, 84), (W - 162, 84), (162, H - 62), (W - 162, H - 62)]
-    # ---- colour
-    yy, xx = np.mgrid[0:H, 0:W]
-    base = np.zeros((H, W, 3), np.float32)
-    sheet = np.array([0.95, 0.95, 0.93]) * (1 - 0.06 * (yy / H))[..., None]          # slightly darker toward the bottom
-    pat = 0.012 * np.sin((xx + yy * 0.6) / 9.0) * np.sin((xx * 0.4 - yy) / 13.0)      # retro-reflective bead pattern
-    base[:] = sheet + pat[..., None]
-    # header band
-    # characters: dark navy ink on the raised strokes
-    ink = np.zeros((H, W), np.float32); ink[y0:y0 + ta.shape[0], x0:x0 + ta.shape[1]] = ta
-    ink = blur(ink, 0.8)
-    base = base * (1 - ink[..., None]) + np.array([0.08, 0.1, 0.17]) * ink[..., None]
-    # rim: painted the band colour
-    rim = (np.asarray(blur((np.asarray(hgt) > 0.5).astype(np.float32) - (np.asarray(hgt) > 0.9).astype(np.float32), 0.6)) > 0.5)
-    base[rim] = base[rim] * 0.35 + np.array([0.07, 0.11, 0.2]) * 0.65
-    # ---- emboss shading from the height field (light from the upper left)
-    gy, gx = np.gradient(hgt_a)
-    shade = 1.0 + (-gx * 0.9 - gy * 1.4) * 6.0
-    img = np.clip(base * shade[..., None], 0, 1)
-    out = Image.fromarray((img * 255).astype(np.uint8), 'RGB')
-    # logo in the header band
-    lg = logo.copy(); k = min(520 / lg.width, 66 / lg.height); lg = lg.resize((int(lg.width * k), int(lg.height * k)), Image.LANCZOS)
-    la = np.asarray(lg).astype(np.float32); rgb = la[..., :3]; mx = rgb.max(-1); mn = rgb.min(-1); sat = (mx - mn) / np.maximum(mx, 1)
-    grey = sat < 0.25                                   # the white lettering and the grey smoke -> plate navy (the red stripe stays red)
-    rgb[grey] = np.array([24, 34, 64], np.float32) * (0.75 + 0.25 * (255 - mx[grey, None]) / 255)
-    lg = Image.fromarray(np.concatenate([rgb, la[..., 3:]], -1).clip(0, 255).astype(np.uint8), 'RGBA')
-    out.paste(lg, ((W - lg.width) // 2, 92 - lg.height // 2), lg)
-    dr = ImageDraw.Draw(out)
-    # registration sticker (top right) and the small print along the bottom
-    sc = rnd.choice([(196, 34, 44), (232, 182, 28), (40, 120, 200), (40, 150, 80)])
-    dr.rounded_rectangle((W - 142, 142, W - 58, 192), 6, fill=sc)
-    f3 = ImageFont.truetype(FONT2, 34); dr.text((W - 100, 167), '%02d' % rnd.randint(24, 27), font=f3, fill=(250, 250, 248), anchor='mm')
-    f4 = ImageFont.truetype(FONT2, 30); dr.text((W // 2, H - 64), 'SIDEWAYS SINCE 1983', font=f4, fill=(30, 42, 70), anchor='mm')
-    # bolts: chrome heads with a cross slot and a dark ring
-    for bx, by in bolts:
-        dr.ellipse((bx - 21, by - 21, bx + 21, by + 21), fill=(40, 42, 46))
-        for r, c in ((17, (150, 154, 160)), (13, (196, 200, 206)), (8, (226, 228, 232))): dr.ellipse((bx - r - 2, by - r - 2, bx + r - 2, by + r - 2), fill=c)
-        dr.line((bx - 11, by, bx + 9, by), fill=(70, 72, 78), width=4); dr.line((bx - 1, by - 10, bx - 1, by + 10), fill=(70, 72, 78), width=4)
-    # ---- wear: road grime from the edges and the bottom, a few scuffs, rust bleed under the bolts
-    a = np.asarray(out).astype(np.float32) / 255
-    noise = blur(npr.random((H, W)).astype(np.float32), 6); noise = (noise - noise.min()) / (noise.max() - noise.min() + 1e-6)
-    edge = np.minimum.reduce([xx, W - xx, yy, H - yy]).astype(np.float32)
-    grime = np.clip(1 - edge / 70, 0, 1) * 0.35 + np.clip((yy - H * 0.55) / H, 0, 1) * 0.35
-    grime = grime * (0.5 + noise)
-    for bx, by in bolts:
-        rust = np.exp(-(((xx - bx) / 10) ** 2 + ((yy - by - 22) / 26) ** 2)) * (yy > by)
-        grime = grime + rust * 0.5
-    dirt = np.array([0.32, 0.27, 0.2])
-    a = a * (1 - grime[..., None] * 0.45) + dirt * grime[..., None] * 0.45
-    for _ in range(rnd.randint(4, 9)):
-        x1, y1 = rnd.randint(60, W - 60), rnd.randint(140, H - 60); L = rnd.randint(20, 90); ang = rnd.uniform(-0.4, 0.4)
-        n = np.clip(1 - np.abs((yy - y1) - np.tan(ang) * (xx - x1)) / 1.5, 0, 1) * ((xx > x1) & (xx < x1 + L))
-        a = a * (1 - n[..., None] * 0.25) + n[..., None] * 0.25 * 0.85
-    # outside the blank: transparent in spirit, a dark frame here (the plate quad is the plate)
-    blank = np.asarray(blur((np.asarray(hgt) > 0.1).astype(np.float32), 1.0))
-    a = a * blank[..., None] + np.array([0.06, 0.06, 0.07]) * (1 - blank[..., None])
-    return Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8), 'RGB')
+def rrect_sdf(W, H, inset, rad):
+    # signed distance (px, negative inside) to a rounded rectangle inset from the image edge
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32); cx, cy = (W - 1) / 2, (H - 1) / 2
+    hx, hy = W / 2 - inset - rad, H / 2 - inset - rad
+    qx = np.abs(xx - cx) - hx; qy = np.abs(yy - cy) - hy
+    return np.hypot(np.maximum(qx, 0), np.maximum(qy, 0)) + np.minimum(np.maximum(qx, qy), 0) - rad
 
-man = json.load(open(os.path.join(CARS, 'manifest.json')))
-for c in man['cars']:
-    if ONLY and c['id'] not in ONLY: continue
-    num = c.get('plate')
-    if not num: print('no plate number:', c['id']); continue
-    seed = int(hashlib.sha1(c['id'].encode()).hexdigest()[:8], 16)
-    p = os.path.join(CARS, c['id'], 'plate.jpg')
-    plate(num, seed).save(p, quality=88, optimize=True)
-    print('plate', c['id'], num, os.path.getsize(p))
+def plate(W, H, mm_w, seed):
+    npr = np.random.default_rng(seed); px = W / mm_w                 # pixels per millimeter
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    # ---- height field (mm): a rolled outer edge and a raised bead 6 mm in from it
+    e = rrect_sdf(W, H, 0, 9 * px)                                     # outer edge (the geometry carries the real outline)
+    hgt = np.clip(-e / (2.2 * px), 0, 1) * 0.35                          # the rolled edge falls away over ~2 mm
+    b = rrect_sdf(W, H, 6.5 * px, 6 * px)
+    bead = np.exp(-0.5 * (b / (1.25 * px)) ** 2) * 0.55                  # embossed border bead, ~3 mm wide
+    hgt = hgt + bead
+    grain = blur(npr.standard_normal((H, W)).astype(np.float32), 0.7) * 0.012    # sheeting grain
+    roll = blur(npr.standard_normal((H, 1)).astype(np.float32).repeat(W, 1), 0.6) * 0.010 + blur(npr.standard_normal((H, W)).astype(np.float32), 3.0) * 0.004
+    hgt = hgt + grain + roll
+    wave = blur(npr.standard_normal((H // 8 + 2, W // 8 + 2)).astype(np.float32), 3.0)    # a very slight oil-canning of the blank
+    wave = np.asarray(Image.fromarray(wave).resize((W, H), Image.BICUBIC)) * 0.05
+    hgt = hgt + wave
+    gy, gx = np.gradient(hgt)                                            # mm of height per pixel
+    nx, ny = -gx * px, gy * px                                           # slope (mm / mm); image rows run down, tangent +Y up
+    n = np.stack([nx, ny, np.ones_like(nx)], -1); n /= np.linalg.norm(n, axis=-1, keepdims=True)
+    nrm = Image.fromarray(((n * 0.5 + 0.5) * 255).clip(0, 255).astype(np.uint8), 'RGB')
+    # ---- colour: white retro-reflective sheeting, a touch warm, faint bead pattern, slight road film toward the edges
+    base = np.zeros((H, W, 3), np.float32) + np.array([0.925, 0.928, 0.915])
+    base *= (1 - 0.035 * (yy / H))[..., None]
+    pat = 0.006 * np.sin((xx + yy * 0.6) / (2.2 * px)) * np.sin((xx * 0.4 - yy) / (3.1 * px))
+    base += pat[..., None]
+    base *= (1 - 0.12 * bead / 0.55)[..., None]                          # the bead catches a little grime
+    noise = blur(npr.random((H, W)).astype(np.float32), 5 * px); noise = (noise - noise.min()) / (np.ptp(noise) + 1e-6)
+    edge = np.clip(1 + e / (14 * px), 0, 1) * 0.5 + np.clip((yy - H * 0.7) / H, 0, 1) * 0.35
+    film = edge * (0.4 + 0.6 * noise) * 0.16
+    base = base * (1 - film[..., None]) + np.array([0.42, 0.38, 0.32]) * film[..., None]
+    # logo: big and centered (the white lettering and the grey smoke in plate navy, the red stripe stays red)
+    lg = logo.copy(); k = min(W * 0.84 / lg.width, H * 0.62 / lg.height); lg = lg.resize((int(lg.width * k), int(lg.height * k)), Image.LANCZOS)
+    la = np.asarray(lg).astype(np.float32) / 255; rgb = la[..., :3].copy(); a = la[..., 3:]
+    mx = rgb.max(-1); mn = rgb.min(-1); sat = (mx - mn) / np.maximum(mx, 1e-3); grey = sat < 0.25
+    t = np.clip((mx[grey, None] - 0.972) / 0.012, 0, 1)                  # lettering (near white) -> navy, the smoke (grey) -> a soft grey
+    rgb[grey] = np.array([0.07, 0.10, 0.19]) * t + np.array([0.52, 0.55, 0.61]) * (1 - t)
+    rgb[~grey] = rgb[~grey] * np.array([0.86, 0.80, 0.84])                # the red, printed: slightly deeper than the screen logo
+    x0 = (W - lg.width) // 2; y0 = (H - lg.height) // 2
+    reg = base[y0:y0 + lg.height, x0:x0 + lg.width]
+    base[y0:y0 + lg.height, x0:x0 + lg.width] = reg * (1 - a) + rgb * a
+    img = Image.fromarray((base.clip(0, 1) * 255).astype(np.uint8), 'RGB')
+    return img, nrm
+
+for fmt, (W, H, mm) in {'w2': (1024, 512, 305), 'eu': (2048, 434, 520)}.items():
+    col, nrm = plate(W, H, mm, 11 if fmt == 'w2' else 12)
+    pc = os.path.join(ART, 'plate_%s.jpg' % fmt); pn = os.path.join(ART, 'plate_%s_n.png' % fmt)
+    pn = pn[:-4] + '.jpg'
+    col.save(pc, quality=90, optimize=True); nrm.save(pn, quality=93, optimize=True)
+    print('plate', fmt, os.path.getsize(pc), os.path.getsize(pn))

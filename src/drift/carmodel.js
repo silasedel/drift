@@ -227,6 +227,34 @@ function patchPaint(mat, fx) {
   mat.customProgramCacheKey = () => 'fl-paint4';
   return mat;
 }
+// [wheels] an untextured tire (a model that came with bare rubber): black sidewall rubber with a molded bead ring and fine
+// radial ribbing, and a tread with circumferential grooves and cross sipes, all procedural in the wheel's own frame (axle
+// along X, the mesh origin on the wheel center), so it needs no UVs. No lettering or branding.
+function patchTire(mat) {
+  mat.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vTyP; varying vec3 vTyN;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTyP = position; vTyN = normal;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vTyP; varying vec3 vTyN;')
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        {
+          vec3 tn = normalize(vTyN); float rad = length(vTyP.yz), side = abs(tn.x), ang = atan(vTyP.z, vTyP.y);
+          float tread = smoothstep(0.55, 0.3, side);                            // faces looking out radially
+          // tread: four circumferential grooves and cross sipes between them
+          float gx = abs(fract(vTyP.x / 0.052 + 0.5) - 0.5) * 2.0;
+          float groove = (1.0 - smoothstep(0.12, 0.2, gx)) * tread;
+          float sp = abs(fract(ang * 34.0 / 3.14159265 + vTyP.x * 7.0) - 0.5) * 2.0;
+          float sipe = (1.0 - smoothstep(0.05, 0.1, sp)) * tread * (1.0 - groove);
+          // sidewall: fine radial ribbing and a molded ring near the bead
+          float rib = 0.5 + 0.5 * sin(ang * 260.0);
+          float ring = smoothstep(0.012, 0.0, abs(fract(rad / 0.034) - 0.5) - 0.44);
+          float wall = 1.0 - tread;
+          diffuseColor.rgb *= 1.0 - 0.55 * groove - 0.35 * sipe + wall * (0.1 * rib * 0.3 + 0.18 * ring);
+          roughnessFactor = clamp(mix(0.78 + 0.04 * rib, 0.9, tread) + 0.06 * groove - 0.12 * wall * ring, 0.0, 1.0);
+        }`);
+  };
+  mat.customProgramCacheKey = () => 'fl-tire';
+  return mat;
+}
 // the same dust on the other painted / plastic / carbon parts of the body
 function patchGrime(mat, fx) {
   fx = fx || FX0;
@@ -353,49 +381,46 @@ function glowSprite(pos, color, size, axisZ) {
   return sp;
 }
 
-// License plates: one DRIFT WORLD plate per car with its own plate number (front where the car has a mount, and rear).
-// manifest `plates`: { front: [x, y, z, slope] | null, rear: [x, y, z, slope] } on the bumper surface (slope = dz/dy there).
-const plateTex = new Map(), plateLoader = new THREE.TextureLoader();
-function plateTexture(tag) {
-  if (plateTex.has(tag)) return plateTex.get(tag);
-  const c = document.createElement('canvas'); c.width = 512; c.height = 256; const g = c.getContext('2d');
-  const rr = (x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); };
-  const bg = g.createLinearGradient(0, 0, 0, 256); bg.addColorStop(0, '#f6f4ec'); bg.addColorStop(0.55, '#eeece2'); bg.addColorStop(1, '#e2dfd3');
-  g.fillStyle = '#1a1c20'; g.fillRect(0, 0, 512, 256);
-  rr(4, 4, 504, 248, 18); g.fillStyle = bg; g.fill();
-  rr(13, 13, 486, 230, 12); g.lineWidth = 3; g.strokeStyle = '#1b2433'; g.stroke();
-  const emboss = (txt, x, y, font, fill, sp = 0) => {
-    g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle'; try { g.letterSpacing = sp + 'px'; } catch { /* older canvas */ }
-    g.fillStyle = 'rgba(255,255,255,0.9)'; g.fillText(txt, x + 1.5, y + 2.5); g.fillStyle = 'rgba(0,0,0,0.28)'; g.fillText(txt, x - 1, y - 1.5); g.fillStyle = fill; g.fillText(txt, x, y);
-  };
-  g.fillStyle = '#121c33'; g.fillRect(14, 14, 484, 50);
-  g.font = '800 italic 34px "Arial Narrow", "Helvetica Neue", Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#f4f4f2'; g.fillText('DRIFT WORLD', 256, 40);
-  const big = String(tag).toUpperCase().replace(/\s+/g, '').slice(0, 8);
-  emboss(big, 256, 134, `900 ${big.length > 7 ? 92 : 112}px Impact, "Arial Black", "Helvetica Neue", Arial, sans-serif`, '#141a26', 6);
-  emboss('SIDEWAYS SINCE 1983', 256, 219, '700 21px "Helvetica Neue", Arial, sans-serif', '#1b2433', 4);
-  for (const [x, y] of [[34, 34], [478, 34], [34, 222], [478, 222]]) { g.beginPath(); g.arc(x, y, 6, 0, 7); g.fillStyle = '#8f9299'; g.fill(); g.beginPath(); g.arc(x - 1, y - 1, 3, 0, 7); g.fillStyle = '#c9ccd2'; g.fill(); }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
-  plateTex.set(tag, t); return t;
+// License plates: the same blank DRIFT WORLD plate on every road car (no numbers, no state text), on the real car's front
+// mount (where it has one) and rear mount. manifest `plates` (tools/cars/scripts/platefit.py, fitted flush on the GLB):
+//   { size: [w, h] (US 0.305 x 0.152, JP 0.33 x 0.165, EU 0.52 x 0.11 m), front: [x, y, z, pitch dz/dy, yaw dz/dx] | null, rear: [...] }
+// The textures (tools/cars/scripts/plates.py -> public/drift/art/plate_<w2|eu>[_n].jpg): reflective white sheeting with the
+// logo big and centered, and a normal map of the stamped aluminum blank (embossed border bead, grain). The plate is a 1.2 mm
+// rounded blank under a light clear coat. Shared by every car (never disposed with one).
+const PLATE_DEFAULT = [0.305, 0.152];
+const plateMats = new Map(), plateGeos = new Map(), plateLoader = new THREE.TextureLoader();
+function plateMaterial(w, h) {
+  const fmt = w / h > 3 ? 'eu' : 'w2';
+  if (plateMats.has(fmt)) return plateMats.get(fmt);
+  const base = CARS_BASE.replace(/cars\/$/, 'art/');
+  const tex = (f, srgb) => { const t = plateLoader.load(base + f); t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
+  const mat = new THREE.MeshPhysicalMaterial({ name: 'plate:' + fmt, color: 0xffffff, map: tex(`plate_${fmt}.jpg`, true), normalMap: tex(`plate_${fmt}_n.jpg`, false),
+    normalScale: new THREE.Vector2(1, 1), roughness: 0.35, metalness: 0.3, clearcoat: 0.45, clearcoatRoughness: 0.18, envMapIntensity: 0.9 });
+  mat.userData.role = 'plate'; mat.userData.shared = true;
+  plateMats.set(fmt, mat); return mat;
 }
-let plateGeo = null;
-function addPlates(body, entry, src) {
+function plateGeometry(w, h) {
+  const key = w + 'x' + h; if (plateGeos.has(key)) return plateGeos.get(key);
+  const r = Math.min(w, h) * 0.07, s = new THREE.Shape(), x0 = -w / 2, y0 = -h / 2;
+  s.moveTo(x0 + r, y0); s.lineTo(-x0 - r, y0); s.quadraticCurveTo(-x0, y0, -x0, y0 + r); s.lineTo(-x0, -y0 - r); s.quadraticCurveTo(-x0, -y0, -x0 - r, -y0);
+  s.lineTo(x0 + r, -y0); s.quadraticCurveTo(x0, -y0, x0, -y0 - r); s.lineTo(x0, y0 + r); s.quadraticCurveTo(x0, y0, x0 + r, y0);
+  const g = new THREE.ExtrudeGeometry(s, { depth: 0.0012, bevelEnabled: false, curveSegments: 4 });
+  const p = g.attributes.position, uv = g.attributes.uv;
+  for (let i = 0; i < p.count; i++) uv.setXY(i, (p.getX(i) + w / 2) / w, (p.getY(i) + h / 2) / h);   // the face maps the whole texture; the rim takes its edge
+  g.computeVertexNormals();
+  plateGeos.set(key, g); return g;
+}
+const _pn = new THREE.Vector3(), _pu = new THREE.Vector3(), _pr = new THREE.Vector3(), _pm = new THREE.Matrix4();
+function addPlates(body, entry) {
   const P = entry.plates; if (!P || typeof document === 'undefined') return [];
-  // [roster] a realistic plate rendered offline (tools/cars/scripts/plates.py -> <id>/plate.jpg: DRIFT WORLD logo header and
-  // the car's plate number, manifest `plate`); until it loads (or if it is missing) a generated stand-in with the same number
-  let mat = src.plateMat;
-  if (!mat) {
-    mat = src.plateMat = new THREE.MeshStandardMaterial({ name: 'plate:' + entry.id, map: plateTexture(entry.plate || 'DW 0000'), roughness: 0.42, metalness: 0.08, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-    if (entry.id && entry.plate) plateLoader.load(CARS_BASE + entry.id + '/plate.jpg', (t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; mat.map = t; mat.needsUpdate = true; }, undefined, () => {});
-  }
-  mat.userData.role = 'plate';
-  plateGeo = plateGeo || new THREE.PlaneGeometry(0.31, 0.155);
-  const out = [];
+  const [w, h] = P.size || PLATE_DEFAULT, mat = plateMaterial(w, h), geo = plateGeometry(w, h), out = [];
   for (const end of ['front', 'rear']) {
     const p = P[end]; if (!p) continue;
-    const m = new THREE.Mesh(plateGeo, mat); m.name = 'plate_' + end; m.userData.role = 'plate'; m.userData.noShadow = true; m.castShadow = false; m.receiveShadow = true;
-    const tilt = Math.max(-0.6, Math.min(0.6, Math.atan(p[3] || 0)));
-    m.rotation.order = 'YXZ';
-    if (end === 'rear') { m.rotation.x = tilt; m.position.set(p[0], p[1], p[2] + 0.007); } else { m.rotation.y = Math.PI; m.rotation.x = -tilt; m.position.set(p[0], p[1], p[2] - 0.007); }
+    const pitch = p[3] || 0, yaw = p[4] || 0, s = end === 'rear' ? 1 : -1;
+    _pn.set(-yaw, -pitch, 1).multiplyScalar(s).normalize();                          // outward normal of the fitted bumper plane
+    _pu.set(0, 1, 0).addScaledVector(_pn, -_pn.y).normalize(); _pr.crossVectors(_pu, _pn);
+    const m = new THREE.Mesh(geo, mat); m.name = 'plate_' + end; m.userData.role = 'plate'; m.userData.noShadow = true; m.castShadow = false; m.receiveShadow = true;
+    m.quaternion.setFromRotationMatrix(_pm.makeBasis(_pr, _pu, _pn)); m.position.set(p[0], p[1], p[2]);
     body.add(m); out.push(m);
   }
   return out;
@@ -427,8 +452,15 @@ function make(role, m, entry, fx) {
       const sw = m.roughnessMap ? null : swatchORM(P.map);
       return cut(std(sw ? { metalness: 1, roughness: 1, metalnessMap: sw, roughnessMap: sw } : { metalness: 0.15, roughness: 0.45 }), 0.35);
     }
-    case 'tire': { const t = std({ metalness: 0, roughness: 0.9, envMapIntensity: 0.45 }); if (!m.roughnessMap) { t.roughnessMap = null; t.roughness = 0.9; } t.color.multiplyScalar(P.map ? 0.8 : 1); if (!P.map) t.color.set(0x0c0c0d); return t; }
-    case 'rim': return std({ metalness: 0.9, roughness: 0.28 });
+    case 'tire': { const t = std({ metalness: 0, roughness: 0.9, envMapIntensity: 0.45 }); if (!m.roughnessMap) { t.roughnessMap = null; t.roughness = 0.9; } t.color.multiplyScalar(P.map ? 0.8 : 1); if (!P.map) { t.color.set(0x111113); patchTire(t); } return t; }
+    case 'rim': {
+      if (P.map) return std({ metalness: 0.9, roughness: 0.28 });
+      // [wheels] an untextured rim: painted alloy under a clear coat (a dark finish is less metallic), not a flat grey metal
+      const dark = col.r * 0.3 + col.g * 0.59 + col.b * 0.11 < 0.15;
+      const r = phys({ metalness: dark ? 0.35 : 0.85, roughness: dark ? 0.38 : 0.3, clearcoat: 0.7, clearcoatRoughness: 0.08 });
+      if (!dark) r.color.multiplyScalar(0.72);   // a silver paint, not a white one
+      return r;
+    }
     case 'wheel': return std({ metalness: 0.55, roughness: 0.42 });
     case 'disc': return std({ metalness: 1, roughness: 0.38 });
     case 'caliper': return cut(phys({ metalness: 0.2, roughness: 0.4, clearcoat: 0.6, clearcoatRoughness: 0.15 }), 0.35);
@@ -610,7 +642,7 @@ function instantiate(src, entry, paint) {
   const lampGain = (d, x) => (x < 0 ? d.x : d.y);       // [dmg] a broken lamp's glow goes with it
   const setGlow = (list, level, d) => { for (const sp of list) { if (d) level = sp.userData.l0 * lampGain(d.value, sp.position.x); sp.userData.level = level; sp.visible = level > 0.01; sp.scale.setScalar(sp.userData.size * (0.75 + 0.25 * Math.min(1, level))); } };
 
-  addPlates(body, entry, src);
+  addPlates(body, entry);
   const paintInfo = entry.paintInfo || [];
   const state = { paint: null, finish: null, head: 0, brake: 0, reverse: 0 };
   const _hsl = { h: 0, s: 0, l: 0 };
