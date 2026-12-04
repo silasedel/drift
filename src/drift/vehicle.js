@@ -196,47 +196,24 @@ export class Vehicle {
     // and a held key was turned into a hold that kept the fronts pulling the nose in, so the countersteer did not countersteer.)
     // A held key builds to cntKeyMax of that range; key or stick at the end of its travel goes to the full catch when the
     // slide is getting away (past cntCatchA of rear slip, or the tail still swinging out fast).
-    let cntSet = 0; this.cntSwing = 0;   // [exit] how much of the countersteer law is in charge (0..1); the grip limiter below gets the rest
+    let cntSet = 0;   // [exit] how much of the countersteer law is in charge (0..1); the grip limiter below gets the rest
     if ((S.cntLaw ?? 1) && sIn * betaR > 0 && Math.abs(betaR) > (S.cntGate ?? 0.14) && sAbs > 0.03 && speed > 4) {
       const sb2 = Math.sign(betaR), ab2 = Math.abs(betaR), pkF = S.slipPeakA * (inp.digital ? (S.keyPeak ?? 1.1) : (S.padPeak ?? 1.2));
       const travA = Math.atan2(vl - this.r * this.lf * (this.r * sb2 < 0 ? (S.cntYawOut ?? 1) : 1), Math.max(Math.abs(u), 1));                // + = front axle moving right ([pend] cntYawOut: how much of the yaw's swing of the front axle the wheels follow while the car rotates OUT of the slide; following all of it, the fronts chased the swing and launched the car into the other way)
       const sMax = inp.digital ? (S.cntKeyMax ?? 0.75) : 1;
       // [cnt2] countersteer that fades in: on a stick the first 30% of the travel is as it was, the next 50% spans the steep middle
       // (where the slide turns from growing to straightening) slowly, the last 20% the catch, so the slide answers evenly along the whole travel instead of all of it in the
-      // first ~40%; a held key winds its countersteer on over ~0.5 s (a short press is a little, a longer hold more)
-      this.cntKeyT = inp.digital && sIn * betaR > 0 ? (this.cntKeyT || 0) + dt : 0;
+      // first ~40% (a fixed curve of the stick's position, nothing else)
       const sStick = Math.min(sAbs, 1), sMap = (S.cntFade ?? 1) ? (sStick < 0.3 ? sStick : sStick < 0.8 ? 0.3 + (sStick - 0.3) * 0.24 : 0.42 + (sStick - 0.8) * 2.9) : sStick;
-      const sEff = inp.digital ? sMax * Math.min(sAbs, 1) * ((S.cntFade ?? 1) ? ss(this.cntKeyT / (S.cntKeyWind ?? 0.5)) : 1) : sMap;
+      const sEff = inp.digital ? sMax * Math.min(sAbs, 1) : sMap;
       // the catch (wheels outside the path) only with the steering assist on, as a beginner's safety net: past ~55 deg of rear
       // slip and still growing, or the car rotating into the slide fast. At OFF the input alone decides (no catch at all).
       const growing = sb2 * this.betaDot, catchK = a > 0 ? Math.max(clamp((ab2 - (S.cntCatchA ?? 0.96)) / 0.15, 0, 1) * clamp(growing / 0.3, 0, 1), clamp((growing - (S.cntCatchRate ?? 1.2)) / 0.8, 0, 1)) : 0
       const span = lerp(S.cntSpan ?? 1.3, S.cntSpanAssist ?? 1.3, Math.min(1, a * 1.5)), inside = pkF * lerp((S.cntIn ?? 1.5) - span * sEff, -1, catchK);   // (with the steering assist on, the input reaches a little further toward the catch)                                     // wheels inside (+) / outside (-) the path
       const cntT = -travA + sb2 * inside, slideW = ss((ab2 - (S.cntFrom ?? 0.26)) / (S.cntFromW ?? 0.12));   // (only in an established slide: a fishtail of a few degrees gets the plain wheel and the grip limit's catch)
-      // [swing] full countersteer held WITH the throttle down is a driver keeping the wheel at opposite lock: the wheels go to
-      // that lock instead of following the slide, so as the car straightens with the rears still spinning its yaw carries it
-      // through into the opposite slide (the pendulum). A light or partial countersteer, or a lift, keeps the smooth exit.
-      const full = inp.digital ? ss(((this.cntKeyT || 0) - (S.cntKeyWind ?? 0.5)) / 0.3) : ss((sAbs - 0.6) / 0.3);
-      this.cntSwing = full * ss((this.throttle - 0.6) / 0.3);
-      const cntT2 = lerp(cntT, target, this.cntSwing);
-      target = lerp(target, clamp(cntT2, -Math.max(S.steerLock, S.cntLock ?? S.steerLock), Math.max(S.steerLock, S.cntLock ?? S.steerLock)), slideW);
+      target = lerp(target, clamp(cntT, -Math.max(S.steerLock, S.cntLock ?? S.steerLock), Math.max(S.steerLock, S.cntLock ?? S.steerLock)), slideW);
       cntSet = slideW;
     }
-    // [exit2] a countersteer KEY still held as the slide dies keeps meaning "countersteer", the way hands unwind the wheel as the
-    // car straightens: the wheels stay aimed just inside the front axle's path until the key is let go. (Before, under ~15 deg
-    // of slip the held key turned back into a plain full-lock steer the other way: the car snapped past straight and rocked.)
-    if (inp.digital && sAbs > 0.03 && speed > 4) {
-      if (cntSet > 0.5) this.cntLatch = sgIn; else if (sgIn !== this.cntLatch) this.cntLatch = 0;
-      if (this.cntLatch && cntSet < 1) {
-        const travL = Math.atan2(vl - this.r * this.lf, Math.max(Math.abs(u), 1)), pkL = S.slipPeakA * (S.keyPeak ?? 1.1);
-        const tL = -travL + this.cntLatch * pkL * ((S.cntIn ?? 1.5) - (S.cntSpan ?? 1.3) * Math.min(sAbs, 1) * (S.cntKeyMax ?? 0.75));
-        // [flick] only while the car is still sliding the original way: the hold fades out between ~6 and ~2 deg of rear slip,
-        // then the key steers plainly again, so a key held through the exit swings the car into the next drift the other way
-        const aL = betaR * this.cntLatch, wL = ss((aL - 0.035) / 0.07);
-        if (aL < 0.035) this.cntLatch = 0;
-        const plainT = target;
-        target = lerp(lerp(plainT, clamp(tL, -S.steerLock, S.steerLock), wL * (1 - (this.cntSwing || 0))), plainT, cntSet); cntSet = Math.max(cntSet, wL);
-      }
-    } else this.cntLatch = 0;
     if (u < -1) target += Math.atan2(vFrontR, Math.abs(u) + 1.5) * a * 0.9;               // rolling backwards: steer the other way
     this.powerCut += (cut - this.powerCut) * Math.min(1, dt * (cut < this.powerCut ? 30 : 6));
     // grip limiter (every input, every assist level): the road wheels go no further than the angle that puts the front
