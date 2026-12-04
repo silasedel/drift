@@ -153,11 +153,15 @@ function facadeMaterial() {
             float W = sx ? vSz.z : vSz.x, fu = (sx ? vL.z : vL.x) * (sx ? sign(vNl.x) : -sign(vNl.z)) + W * 0.5;
             float y = vL.y + vSz.y * 0.5 + vG.w, H = vSz.y + vG.w;
             float face = sx ? (vNl.x > 0.0 ? 1.0 : 2.0) : (vNl.z > 0.0 ? 3.0 : 4.0);
-            float nb = max(1.0, floor(W / BW + 0.5)), bw = W / nb;
+            // [gapC] the window grid is fitted to this face: whole bays between corner piers (no window cut by a corner) and
+            // whole floors under the parapet (no window cut by the roof line); the street floor keeps its own height
+            float PIER = min(0.75, W * 0.08), Wi = W - 2.0 * PIER, fu2 = fu - PIER;
+            float nb = max(1.0, floor(Wi / BW + 0.5)), bw = Wi / nb;
             float gH = vG.y > 0.5 ? max(4.2, FH * 1.25) : 0.0;
             float yy = y - gH, nf = floor(yy / FH);
-            vec2 cell = vec2(floor(fu / bw), nf), f = vec2(fract(fu / bw), fract(yy / FH));
+            vec2 cell = vec2(floor(fu2 / bw), nf), f = vec2(fract(fu2 / bw), fract(yy / FH));
             float top = H - (style > 4.5 && style < 5.5 ? 2.4 : 1.1);
+            float nFull = floor((top - gH) / FH + 0.02);
             float edgeU = min(fu, W - fu);
             // grime: darker toward the street, streaks under the sills, a little noise
             float n1 = vn(vec2(fu * 0.35, y * 0.08) + seed * 7.0), streak = vn(vec2(fu * 1.7 + seed, y * 0.05)) * smoothstep(0.0, 1.0, f.y);
@@ -169,7 +173,7 @@ function facadeMaterial() {
             } else if (style < 1.5) {     // punched concrete grid
               win = box1(f.x, 0.18, 0.82, 0.01) * box1(f.y, 0.26, 0.86, 0.01);
             } else if (style < 2.5) {     // brick / terracotta, paired sash windows with sills and lintels
-              float pair = fract(fu / bw * 2.0);
+              float pair = fract(fu2 / bw * 2.0);
               win = box1(f.x, 0.16, 0.84, 0.01) * box1(f.y, 0.22, 0.8, 0.01) * (1.0 - box1(pair, 0.47, 0.53, 0.005) * 0.85);
               float sill = box1(f.y, 0.17, 0.22, 0.004) * box1(f.x, 0.12, 0.88, 0.01);
               wall = mix(wall, wall * 1.35 + 0.05, sill);
@@ -185,7 +189,7 @@ function facadeMaterial() {
             } else {                      // parking structure: open slots between the deck edges
               win = box1(f.y, 0.38, 0.92, 0.01) * box1(f.x, 0.05, 0.95, 0.01);
             }
-            win *= step(gH + 0.01, y) * (1.0 - step(top, y)) * smoothstep(0.5, 1.2, edgeU);
+            win *= step(gH + 0.01, y) * (1.0 - step(nFull, nf)) * step(0.0, fu2) * step(fu2, Wi);
             wall *= 1.0 - 0.14 * box1(f.y, -0.01, 0.07, 0.005) * step(gH, y) * (1.0 - step(top, y));   // floor slab line
             wall *= 1.0 - 0.18 * smoothstep(0.9, 0.2, edgeU);   // corner shadow (the pier turns the corner)
             // street floor: shopfront glazing with a sign band, or a roll-down shutter, or a lobby
@@ -504,7 +508,7 @@ export async function dressDistrict(level, A, ctx) {
       tree(name).push([x, y - 0.05, z, hash(k + seed) * 6.28, name.startsWith('palm') ? 0.8 + r * 0.4 : 0.8 + r * 0.35]); stats.trees++;
     }
     if (big && dr2(cu, cv) < 120) for (const [p, q] of [[cu - 6, cv - 3], [cu + 6, cv + 3], [cu - 3, cv + 6], [cu + 3, cv - 6]]) { const [x, z] = uv2w(p, q); put('fu_bench', x, G.Uuv(p, q) + CURB, z, hash(p) < 0.5 ? yawA : yawB); }
-    if (big) for (const [p, q] of [[cu - 1.6, v0 + 8], [cu + 1.6, v1 - 8], [u0 + 8, cv + 1.6], [u1 - 8, cv - 1.6]]) { const [x, z] = uv2w(p, q), y = G.Uuv(p, q) + CURB; if (dr2(p, q) < 120) put('st_lamp', x, y, z, yawA); if (ctx.pools) ctx.pools.push([x, y + 0.05, z, 14, yawA, 0.42]); dots.push([x, y + 5.4, z, ctx.LAMP, 2.6, 0]); }
+    if (big) for (const [p, q] of [[cu - 1.6, v0 + 8], [cu + 1.6, v1 - 8], [u0 + 8, cv + 1.6], [u1 - 8, cv - 1.6]]) { const [x, z] = uv2w(p, q), y = G.Uuv(p, q) + CURB; if (dr2(p, q) < 120) put('st_lamp', x, y, z, yawA); if (ctx.pools) ctx.pools.push([x, y + 0.05, z, 14, yawA, 0.42]); dots.push([x, y + 5.4, z, ctx.LAMP, 2.6, 0]); if (ctx.cones && dr2(p, q) < 260) ctx.cones.push([x, y + 5.4, z, 5.4, ctx.LAMP, 1]); }
   }
   function parkingLot(u0, u1, v0, v1, seed, dr) {
     piece(lotsI, u0 + 0.2, u1 - 0.2, v0 + 0.2, v1 - 0.2, CURB + 0.015);
@@ -536,7 +540,7 @@ export async function dressDistrict(level, A, ctx) {
         const [x, z] = uv2w(pu, pv), y = G.Uuv(pu, pv) + CURB, ks = seed + e * 17 + k * 1.3;
         if (k % 5 === 2) {   // cobra-head street light at the curb, arm over the street
           if (near) { put('lamp_arm', x, y, z, yawOut, 1.1); stats.lamps++; }
-          const [hx, hz] = uv2w(pu + out[0] * 3.4, pv + out[1] * 3.4); dots.push([hx, y + 8.3, hz, ctx.LAMP, 3.0, 0]);
+          const [hx, hz] = uv2w(pu + out[0] * 3.4, pv + out[1] * 3.4); dots.push([hx, y + 8.3, hz, ctx.LAMP, 3.0, 0]); if (ctx.cones && dr < 600) ctx.cones.push([hx, y + 8.3, hz, 8.3, ctx.LAMP, 0]);
           if (ctx.pools && dr < 700) { const [qx, qz] = uv2w(pu + out[0] * 4.5, pv + out[1] * 4.5); ctx.pools.push([qx, G.Uuv(pu, pv) + 0.07, qz, 15, yawOut, 0.42 + hash(ks) * 0.12]); }
           if (dr < 160) lampsNear.push([hx, y + 8.3, hz]);
           continue;
@@ -624,7 +628,7 @@ export async function dressDistrict(level, A, ctx) {
         const u0 = R.u0 + I * W4, u1 = R.u0 + (iw + 1) * W4, v0 = R.v0 + J * W4, v1 = R.v0 + (jh + 1) * W4, cu = (u0 + u1) / 2, cv = (v0 + v1) / 2, [x, z] = uv2w(cu, cv), base = G.Uuv(cu, cv) - 1;
         hillI.push([x, h, z, u1 - u0, h - base, v1 - v0, [0, 0]]);
         const r = hash(cu * 0.13 + cv * 0.71);
-        if ((u1 - u0) * (v1 - v0) >= 300 && hash(cv * 1.7) < 0.6) { const [lx, lz] = uv2w(u0 + 2.5, v0 + 2.5); if (G.dist(lx, lz) < 70) put('st_lamp', lx, h, lz, yawA); dots.push([lx, h + 5.5, lz, ctx.LAMP, 2.6, 0]); if (ctx.pools) ctx.pools.push([lx, h + 0.05, lz, 14, GY, 0.45]); }   // plaza lamps on the hill
+        if ((u1 - u0) * (v1 - v0) >= 300 && hash(cv * 1.7) < 0.6) { const [lx, lz] = uv2w(u0 + 2.5, v0 + 2.5); if (G.dist(lx, lz) < 70) put('st_lamp', lx, h, lz, yawA); dots.push([lx, h + 5.5, lz, ctx.LAMP, 2.6, 0]); if (ctx.cones) ctx.cones.push([lx, h + 5.5, lz, 5.5, ctx.LAMP, 1]); if (ctx.pools) ctx.pools.push([lx, h + 0.05, lz, 14, GY, 0.45]); }   // plaza lamps on the hill
         const lawn = r < 0.32 || (u1 - u0) < 16 || (v1 - v0) < 16;
         (lawn ? grassI : padsI).push([x, h + (lawn ? 0.02 : 0.015), z, u1 - u0 - 0.6, lawn ? 0 : 0.2, v1 - v0 - 0.6, [0, 0]]);
         if (lawn) { const n = Math.floor((u1 - u0) * (v1 - v0) / 110); for (let k = 0; k < n; k++) { const pu = u0 + 2 + hash(cu + k) * (u1 - u0 - 4), pv = v0 + 2 + hash(cv + k * 3.1) * (v1 - v0 - 4), [tx, tz] = uv2w(pu, pv), q = hash(k * 7.7 + cu); const nm = q < 0.3 ? 'palm_mex_tall' : ['city_oak', 'city_oak_b', 'city_lime', 'city_lime_b'][Math.floor(hash(k + cv) * 4)]; tree(nm).push([tx, h, tz, q * 6.28, 0.8 + q * 0.4]); stats.trees++; } }

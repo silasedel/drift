@@ -47,46 +47,168 @@ const SKY = [
   { name: 'bld_gridtower', r: 56, glass: 0.2 }, { name: 'bld_redband', r: 42, glass: 0.18 }, { name: 'bld_podium', r: 66, glass: 0.18 }, { name: 'bld_concrete', r: 34, glass: 0.2 }, { name: 'bld_hotel', r: 42, glass: 0.18 },   // [assets]
 ];
 
-// Night facade: lit rooms behind the glass. World-space grid (3.4 m bays, 3.6 m floors) so every building gets its own
-// pattern; about a third of the rooms burn (warm tungsten, some cool LED); the ground floor (shops, lobbies) glows warm.
-function nightFacade(mat, glassLum) {
-  const m = mat.clone();
+// Night facade: lit rooms behind the glass. [gapC] The room grid is the building's own: each model's floor height, bay width and
+// their phases are measured from its facade texture (facadeGrid below), and the grid runs in the model's own frame, so every
+// lit room fills its window exactly (no lit cell crossing a slab, a mullion or a corner, rotated buildings included). About a
+// third of the rooms burn: warm tungsten, cool LED or office fluorescent, a TV's blue in a few; ceiling light falling off
+// toward the sill, blinds half down or slatted, a curtain, a lamp in one corner; the unlit ones show a dim interior (hall
+// light, standby glow). The ground floor (shops, lobbies) glows warm.
+function nightFacade(mat, glassLum, grid) {
+  const m = mat.clone(), G = grid || { fh: 3.6, y0: 0, bx: 3.4, px: 0, bz: 3.4, pz: 0 };
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uGlass = { value: glassLum };
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP; varying vec3 vWN; varying float vBase;')
+    sh.uniforms.uGrid = { value: new THREE.Vector4(G.fh, G.y0, G.bx, G.px) };
+    sh.uniforms.uGridZ = { value: new THREE.Vector2(G.bz, G.pz) };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLP; varying vec3 vLN; varying vec3 vBase;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-        vec4 wpp = vec4(transformed, 1.0); mat3 nm = mat3(modelMatrix); float base = modelMatrix[3].y;
+        vec3 base = modelMatrix[3].xyz;
         #ifdef USE_INSTANCING
-          wpp = instanceMatrix * wpp; nm = nm * mat3(instanceMatrix); base = (modelMatrix * instanceMatrix[3]).y;
+          base = (modelMatrix * instanceMatrix[3]).xyz;
         #endif
-        vWP = (modelMatrix * wpp).xyz; vWN = normalize(nm * objectNormal); vBase = base;`);
+        vLP = transformed; vLN = objectNormal; vBase = base;`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-        varying vec3 vWP; varying vec3 vWN; varying float vBase; uniform float uGlass;
+        varying vec3 vLP; varying vec3 vLN; varying vec3 vBase; uniform float uGlass; uniform vec4 uGrid; uniform vec2 uGridZ;
         float fhash(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         {
           float lum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
-          float wall = 1.0 - smoothstep(0.45, 0.75, abs(vWN.y));
+          vec3 ln = normalize(vLN);
+          float wall = 1.0 - smoothstep(0.45, 0.75, abs(ln.y));
           float rel = 1.0;
           #ifdef USE_MAP
             vec3 avgc = textureLod(map, vMapUv, 5.0).rgb; float avg = dot(avgc, vec3(0.299, 0.587, 0.114)) + 1e-3;
             rel = smoothstep(0.92, 0.6, lum / avg);                                     // texels darker than the wall around them: the panes
           #endif
           float glass = max(rel * (1.0 - smoothstep(uGlass * 0.8, uGlass * 1.6, lum)), (1.0 - smoothstep(uGlass * 0.25, uGlass * 0.5, lum)) * 0.35) * wall;
-          float side = abs(vWN.x) > abs(vWN.z) ? 1.0 : 0.0;
-          float hz = mix(vWP.x, vWP.z, side), up = vWP.y - vBase;
-          vec2 g = vec2(hz / 3.4, up / 3.6), cell = floor(g), f = fract(g);
-          float h = fhash(cell + vec2(side * 71.0 + sign(vWN.x + vWN.z) * 13.0, floor(vBase * 3.1)));
-          float on = step(0.7, h) * step(1.0, cell.y);
-          vec3 room = mix(vec3(1.0, 0.68, 0.36), vec3(0.72, 0.82, 1.0), step(0.86, fhash(cell + 7.3)));
-          float soft = smoothstep(0.0, 0.18, f.x) * smoothstep(1.0, 0.82, f.x) * smoothstep(0.02, 0.22, f.y) * smoothstep(1.0, 0.75, f.y);
+          // the model's own room grid: along the facade (x for the faces looking along z, z for the side faces) and up it
+          bool sx = abs(ln.x) > abs(ln.z);
+          float hz = sx ? (vLP.z - uGridZ.y) / uGridZ.x : (vLP.x - uGrid.w) / uGrid.z, up = vLP.y;
+          vec2 g = vec2(hz, (up - uGrid.y) / uGrid.x), cell = floor(g), f = fract(g);
+          float face = (sx ? 1.0 : 3.0) + (sx ? sign(ln.x) : sign(ln.z));
+          vec2 key = cell + vec2(face * 71.0 + floor(vBase.x * 0.37) * 3.1, floor(vBase.z * 0.53) * 1.7 + floor(vBase.y * 3.1));
+          float h = fhash(key), h2 = fhash(key + 7.3), h3 = fhash(key + 3.1), h4 = fhash(key + 9.7);
+          float floorOn = step(0.93, fhash(vec2(cell.y, face + floor(vBase.x * 0.37) * 3.1)));   // a whole floor still working
+          float on = max(step(0.68, h), floorOn * step(0.25, h)) * step(1.0, cell.y);
+          // the room's light: warm tungsten, office fluorescent, cool LED, a TV
+          vec3 room = h2 < 0.5 ? mix(vec3(1.0, 0.6, 0.3), vec3(1.0, 0.76, 0.5), h3) : h2 < 0.75 ? vec3(0.86, 0.92, 0.88) : h2 < 0.93 ? vec3(0.7, 0.8, 1.0) : vec3(0.35, 0.5, 1.0);
+          float ceil = 0.55 + 0.6 * smoothstep(0.25, 0.95, f.y);                           // ceiling light, darker toward the sill
+          float lampC = h4 < 0.25 ? mix(0.35, 1.25, smoothstep(0.0, 1.0, h3 < 0.5 ? f.x : 1.0 - f.x)) : 1.0;   // a lamp in one corner
+          float blind = h4 > 0.6 ? smoothstep(0.6, 0.55, 1.0 - f.y) * 0.65 * step(0.75, h4) + step(0.88, h4) * (0.45 + 0.55 * step(0.5, fract(f.y * 16.0))) * 0.5 : 0.0;
+          float curtain = step(0.9, h3) * smoothstep(0.3, 0.42, abs(f.x - 0.5));
+          vec3 lit = room * ceil * lampC * (1.0 - blind) * mix(vec3(1.0), vec3(1.0, 0.45, 0.3), curtain * 0.8) * (0.35 + 0.8 * fhash(key + 5.5));
+          float soft = smoothstep(0.0, 0.06, f.x) * smoothstep(1.0, 0.94, f.x) * smoothstep(0.0, 0.06, f.y) * smoothstep(1.0, 0.94, f.y);
+          vec3 dim = vec3(0.05, 0.045, 0.04) * step(0.8, h2) * step(1.0, cell.y);         // unlit: a hall light, a standby glow
           float shop = (1.0 - smoothstep(4.2, 5.0, up)) * step(0.3, up);
-          totalEmissiveRadiance += glass * (on * soft * room * (0.35 + 0.8 * fhash(cell + 3.1)) * 1.15 + shop * vec3(1.0, 0.74, 0.48) * 0.42);
+          totalEmissiveRadiance += glass * ((on * lit * 1.15 + (1.0 - on) * dim) * soft + shop * vec3(1.0, 0.74, 0.48) * 0.42);
         }`);
   };
-  m.customProgramCacheKey = () => 'city-night-facade';
+  m.customProgramCacheKey = () => 'city-night-facade2';
   m.envMapIntensity = 0.5;
   return m;
+}
+
+// [gapC] A model's room grid, measured from its facade: sample the facade texture over every wall triangle (model frame), mark
+// the glass (texels darker than the glass threshold), and find the period and phase of the glass up the wall (floors) and along
+// each facade axis (bays). The cell boundary goes where the glass is least: the slab line, the mullion or pier.
+const _gridCache = new Map();
+function facadeGrid(name, parts, glassLum) {
+  if (_gridCache.has(name)) return _gridCache.get(name);
+  const BIN = 0.1, hy = new Map(), hx = new Map(), hzz = new Map(), cv = document.createElement('canvas'), ctx = cv.getContext('2d', { willReadFrequently: true });
+  const acc = (H, v, gl) => { const k = Math.round(v / BIN); const e = H.get(k) || [0, 0]; e[0] += gl; e[1]++; H.set(k, e); };
+  const SL = [], SY = [], SA = [], SX = [];   // samples: luminance, height, position along the facade, which axis
+  let samples = 0;
+  for (const part of parts) {
+    const g = part.geometry, mp = part.material && part.material.map, img = mp && mp.image; if (!img || !g.attributes.uv) continue;
+    const W = Math.min(512, img.width || 0), Hh = Math.min(512, img.height || 0); if (!W || !Hh) continue;
+    cv.width = W; cv.height = Hh; try { ctx.drawImage(img, 0, 0, W, Hh); } catch (e) { continue; }
+    let px; try { px = ctx.getImageData(0, 0, W, Hh).data; } catch (e) { continue; }
+    const P = g.attributes.position.array, U = g.attributes.uv.array, I = g.index ? g.index.array : null, nT = (I ? I.length : P.length / 3) / 3;
+    const flip = mp.flipY;
+    const vi = (t, k) => (I ? I[t * 3 + k] : t * 3 + k);
+    for (let t = 0; t < nT; t++) {
+      const a = vi(t, 0), b = vi(t, 1), c = vi(t, 2);
+      const ax = P[a * 3], ay = P[a * 3 + 1], az = P[a * 3 + 2], e1 = [P[b * 3] - ax, P[b * 3 + 1] - ay, P[b * 3 + 2] - az], e2 = [P[c * 3] - ax, P[c * 3 + 1] - ay, P[c * 3 + 2] - az];
+      const nx = e1[1] * e2[2] - e1[2] * e2[1], ny = e1[2] * e2[0] - e1[0] * e2[2], nz = e1[0] * e2[1] - e1[1] * e2[0], area = Math.hypot(nx, ny, nz) / 2;
+      if (area < 1e-4 || Math.abs(ny) / (area * 2) > 0.3) continue;
+      const sx = Math.abs(nx) > Math.abs(nz), n = Math.min(400, Math.ceil(area * 3));
+      for (let k = 0; k < n; k++) {
+        let r1 = hash(t * 13.1 + k * 1.7), r2 = hash(t * 7.7 + k * 3.3 + 0.5); if (r1 + r2 > 1) { r1 = 1 - r1; r2 = 1 - r2; }
+        const y = ay + e1[1] * r1 + e2[1] * r2, along = sx ? az + e1[2] * r1 + e2[2] * r2 : ax + e1[0] * r1 + e2[0] * r2;
+        let u = U[a * 2] + (U[b * 2] - U[a * 2]) * r1 + (U[c * 2] - U[a * 2]) * r2, v = U[a * 2 + 1] + (U[b * 2 + 1] - U[a * 2 + 1]) * r1 + (U[c * 2 + 1] - U[a * 2 + 1]) * r2;
+        u -= Math.floor(u); v -= Math.floor(v); if (flip) v = 1 - v;
+        const o = (Math.min(Hh - 1, Math.floor(v * Hh)) * W + Math.min(W - 1, Math.floor(u * W))) * 4;
+        SL.push((0.299 * px[o] + 0.587 * px[o + 1] + 0.114 * px[o + 2]) / 255); SY.push(y); SA.push(along); SX.push(sx ? 1 : 0); samples++;
+      }
+    }
+  }
+  // the glass: the darker part of the facade (below its 38th percentile of brightness), so the mask has contrast on any texture
+  if (samples) {
+    const sorted = Float32Array.from(SL).sort(), thr = sorted[Math.floor(sorted.length * 0.38)];
+    for (let i = 0; i < samples; i++) { const gl = SL[i] <= thr ? 1 : 0; acc(hy, SY[i], gl); acc(SX[i] ? hzz : hx, SA[i], gl); }
+  }
+  // period and phase of a profile: autocorrelation over the lags [lo, hi] m, then the fold's minimum
+  const period = (H, lo, hi, def) => {
+    const keys = [...H.keys()].filter((k) => H.get(k)[1] >= 3).sort((p, q) => p - q); if (keys.length < 30) return { p: def, ph: 0, q: 0 };
+    const k0 = keys[0], k1 = keys[keys.length - 1], N = k1 - k0 + 1, prof = new Float32Array(N), w = new Float32Array(N);
+    let mean = 0, nn = 0; for (const k of keys) { const e = H.get(k); prof[k - k0] = e[0] / e[1]; w[k - k0] = 1; mean += e[0] / e[1]; nn++; } mean /= nn;
+    for (let i = 0; i < N; i++) if (w[i]) prof[i] -= mean;
+    let best = -1, bl = 0; const corr = [];
+    for (let L = Math.round(lo / BIN); L <= Math.round(hi / BIN); L++) { let s = 0, a2 = 0, b2 = 0; for (let i = 0; i + L < N; i++) if (w[i] && w[i + L]) { s += prof[i] * prof[i + L]; a2 += prof[i] * prof[i]; b2 += prof[i + L] * prof[i + L]; } const c = s / Math.sqrt(a2 * b2 + 1e-9); corr.push([L, c]); }
+    // the first strong peak (not a multiple of the true period): the smallest lag within 85 % of the best
+    for (const [, c] of corr) best = Math.max(best, c);
+    for (let i = 1; i < corr.length - 1; i++) { const [L, c] = corr[i]; if (c >= best * 0.85 && c >= corr[i - 1][1] && c >= corr[i + 1][1]) { bl = L; break; } }
+    if (!bl || best < 0.2) return { p: def, ph: 0, q: best };
+    const fold = new Float32Array(bl), fc = new Float32Array(bl); for (let i = 0; i < N; i++) if (w[i]) { const j = (((k0 + i) % bl) + bl) % bl; fold[j] += prof[i]; fc[j]++; }
+    let mi = 0, mv = 1e9; for (let j = 0; j < bl; j++) { const v = fc[j] ? fold[j] / fc[j] : 1e9; let s = 0; for (const d of [-1, 0, 1]) { const jj = (j + d + bl) % bl; s += fc[jj] ? fold[jj] / fc[jj] : 0; } if (v < 1e8 && s < mv) { mv = s; mi = j; } }
+    return { p: bl * BIN, ph: mi * BIN, q: best };
+  };
+  const fy = period(hy, 2.6, 5.2, 3.6), fx = period(hx, 1.1, 4.8, 3.4), fz = period(hzz, 1.1, 4.8, 3.4);
+  const grid = { fh: fy.p, y0: fy.ph, bx: fx.p, px: fx.ph, bz: fz.p, pz: fz.ph, q: [+fy.q.toFixed(2), +fx.q.toFixed(2), +fz.q.toFixed(2)], samples };
+  _gridCache.set(name, grid);
+  return grid;
+}
+
+// [gapC] The light in the air under each street lamp: a soft cone of scattered light hanging from the head to the ground (night
+// air downtown carries a little dust and damp, so every head throws a visible cone). One instanced, additive, open cone mesh:
+// brightest at the head and fading to nothing at the ground (so it never shows a hard edge where it meets the street or a car),
+// soft at its silhouette (the light is in a volume: the path through it is shortest at the rim), faded out near the lens and
+// past ~260 m. Cobra heads throw a wide flattened cone; the ornamental globes a narrower, rounder glow. Matches the lamp-light
+// pass of 6e8f69d: the same heads, the same colors. list: [x, yHead, z, height to the ground, color, ornamental 0/1]
+function lampCones(level, list) {
+  if (!list.length) return null;
+  const geo = new THREE.CylinderGeometry(0.06, 1, 1, 14, 3, true); geo.translate(0, -0.5, 0);   // apex at 0, base at -1
+  const n = list.length, im = new THREE.InstancedMesh(geo, null, n), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), S = new THREE.Vector3(), C = new THREE.Color();
+  list.forEach((c, i) => { const h = c[3] - 0.25, r = c[5] ? h * 0.42 : h * 0.62; M.compose(V.set(c[0], c[1] - 0.25, c[2]), Q.identity(), S.set(r, h, r)); im.setMatrixAt(i, M); im.setColorAt(i, C.set(c[4])); });
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { uGain: { value: 0.22 }, uNear: { value: 3.0 }, uFar: { value: 260 } },
+    vertexShader: /* glsl */`
+      varying float vT; varying vec3 vCol; varying float vRim; varying float vFade;
+      uniform float uNear, uFar;
+      void main(){
+        vT = -position.y;                                                          // 0 at the head, 1 at the ground
+        vec4 wp = modelMatrix * instanceMatrix * vec4(position, 1.0);
+        vec3 wn = normalize(mat3(modelMatrix * instanceMatrix) * vec3(normal.x, 0.0, normal.z));
+        vec3 vd = normalize(cameraPosition - wp.xyz);
+        vRim = abs(dot(wn, vd));                                                   // facing the eye: the long path through the cone
+        vCol = instanceColor;
+        float d = distance(cameraPosition, wp.xyz);
+        vFade = smoothstep(uNear * 0.4, uNear * 2.0, d) * (1.0 - smoothstep(uFar * 0.6, uFar, d));
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }`,
+    fragmentShader: /* glsl */`
+      uniform float uGain; varying float vT; varying vec3 vCol; varying float vRim; varying float vFade;
+      void main(){
+        float along = exp(-vT * 2.6) * (1.0 - smoothstep(0.55, 1.0, vT));             // bright under the head, gone at the ground
+        float soft = smoothstep(0.0, 0.7, vRim); soft *= soft;                         // the cone's rim melts into the dark
+        float a = along * soft * vFade * uGain;
+        if (a < 0.0004) discard;
+        gl_FragColor = vec4(vCol * a, 1.0);
+      }`,
+    transparent: true, depthWrite: false, depthTest: true, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
+  });
+  im.material = mat; im.frustumCulled = false; im.castShadow = false; im.receiveShadow = false; im.renderOrder = 4; im.name = 'city:lampCones';
+  level.root.add(im);
+  return im;
 }
 
 // points every `pitch` metres along a polyline of [x, z, s, heading] samples → chords [A, B] of length len (A at each pitch mark);
@@ -111,7 +233,7 @@ export async function dressCity(level, A) {
   // turn, so corner-based placements could land on the asphalt): anything of these kinds closer than 0.15 m to the wall is dropped
   const POLE = /^(st_signal|st_lamp|lamp_arm|sg_|fu_(?!stormdrain)|st_hydrant|st_meter|st_shelter|palm_|city_)/;   // [new2] + street trees
   let dropped = 0; const put = (name, x, y, z, yaw, sc = 1, hex = null) => { if (POLE.test(name) && !clearOf(x, z, 0.15)) { dropped++; return; } (lists[name] || (lists[name] = [])).push([x, y, z, yaw, sc, hex]); };
-  const boxes = [], glows = [], spots = [], decals = [], asphalt = [], walks = [], backs = [], shopFronts = [], foot = [];   // foot: [city2] footprints of the street wall, for the district
+  const boxes = [], glows = [], cones = [], spots = [], decals = [], asphalt = [], walks = [], backs = [], shopFronts = [], foot = [];   // foot: [city2] footprints of the street wall, for the district
   const box = (x, y, z, sx, sy, sz, yaw, hex, k = 1) => boxes.push([x, y, z, sx, sy, sz, yaw, hex, k]);
   const sA = road.iMin * ds - 120, sB = road.iMax * ds + 160;
 
@@ -308,7 +430,7 @@ export async function dressCity(level, A) {
     if (orn) put(hash(s * 0.37) < 0.7 ? 'st_lamp' : 'st_lamp2', p.x, y, p.z, h + (side < 0 ? Math.PI / 2 : -Math.PI / 2));
     else put('lamp_arm', p.x, y, p.z, Math.atan2(side * Math.cos(h), -side * Math.sin(h)), 1.1);
     const reach = orn ? 0.7 : 3.4, hy = orn ? 5.5 : 8.3, hp = P(s, side * (road.rw[i] + road.railOff + 0.55 - reach));
-    glows.push([hp.x, y + hy, hp.z, orn ? 0.24 : 0.3, LAMP, orn ? 2.2 : 3.2]); lampHead(level, hp.x, y + hy, hp.z, LAMP, orn ? 3 : 4.5, 0.35, 'lamp');
+    glows.push([hp.x, y + hy, hp.z, orn ? 0.24 : 0.3, LAMP, orn ? 2.2 : 3.2]); cones.push([hp.x, y + hy, hp.z, hy, LAMP, orn ? 1 : 0]); lampHead(level, hp.x, y + hy, hp.z, LAMP, orn ? 3 : 4.5, 0.35, 'lamp');
     const pp = P(s, side * (road.rw[i] * 0.55)); pools.push([pp.x, tr.py[i] + road.lift[i] + 0.03, pp.z, orn ? 9 : 13, h, 0.5 + hash(s) * 0.15]);
     if (m % 3 === 0) spots.push(new THREE.Vector3(hp.x, y + hy - 0.6, hp.z));
   }
@@ -345,7 +467,7 @@ export async function dressCity(level, A) {
       const yaw = Math.atan2(x.V[0] - px, x.V[1] - pz) - Math.PI / 2 * 0;   // lamp_arm: arm along +Z
       put('lamp_arm', px, x.y + CURB, pz, yaw, 1.1);
       const hx = px + (x.V[0] - px) * 0.22, hz = pz + (x.V[1] - pz) * 0.22;
-      glows.push([hx, x.y + CURB + 8.3, hz, 0.3, LAMP, 3.2]); lampHead(level, hx, x.y + CURB + 8.3, hz, LAMP, 4.5, 0.35, 'lamp');
+      glows.push([hx, x.y + CURB + 8.3, hz, 0.3, LAMP, 3.2]); cones.push([hx, x.y + CURB + 8.3, hz, 8.3, LAMP, 0]); lampHead(level, hx, x.y + CURB + 8.3, hz, LAMP, 4.5, 0.35, 'lamp');
     }
     pools.push([x.V[0], x.y + 0.03, x.V[1], 2 * x.rw + 6, Math.atan2(x.f0[0], x.f0[1]), 0.55]);
     spots.push(new THREE.Vector3(x.V[0], x.y + 7.5, x.V[1]));
@@ -394,7 +516,7 @@ export async function dressCity(level, A) {
   for (const g of tag('viaduct').concat(tag('ramp'))) for (let s = g.s0 + 15; s < g.s1; s += 30) for (const sd of [-1, 1]) {
     const p = P(s, sd * (E(s) + 0.5)), gy = level.terrain ? level.terrain.height(p.x, p.z) : p.y - 6;
     put('lamp_arm', p.x, p.y + 0.8, p.z, Math.atan2(sd * Math.cos(p.h), -sd * Math.sin(p.h)), 1.15); const hx = P(s, sd * (E(s) + 0.5 - 3.3));
-    glows.push([hx.x, p.y + 9.3, hx.z, 0.3, SODIUM, 4]); lampHead(level, hx.x, p.y + 9.2, hx.z, SODIUM, 5, 0.4, 'lamp'); if (sd > 0 && Math.round(s / 30) % 2) spots.push(new THREE.Vector3(P(s, 0).x, p.y + 7.5, P(s, 0).z));
+    glows.push([hx.x, p.y + 9.3, hx.z, 0.3, SODIUM, 4]); cones.push([hx.x, p.y + 9.2, hx.z, 8.4, SODIUM, 0]); lampHead(level, hx.x, p.y + 9.2, hx.z, SODIUM, 5, 0.4, 'lamp'); if (sd > 0 && Math.round(s / 30) % 2) spots.push(new THREE.Vector3(P(s, 0).x, p.y + 7.5, P(s, 0).z));
     if (p.y - gy > 1.5) { const pc = P(s, sd * (E(s) - 2)); box(pc.x, (p.y + gy) / 2 - 0.4, pc.z, 1.8, p.y - gy, 2.6, p.h, 0x8a8478); }
   }
 
@@ -404,10 +526,11 @@ export async function dressCity(level, A) {
   let nObj = 0;
   const instance = async (name, list, o = {}) => {
     if (!A || !list.length) return 0; const parts = await A.loadPropMeshes(name).catch(() => []); if (!parts.length) return 0;
-    const gl = glassOf(name);
+    const gl = glassOf(name), grid = gl !== undefined ? facadeGrid(name, parts, gl) : null;
+    if (grid) (level.facadeGrids || (level.facadeGrids = {}))[name] = grid;
     for (const part of parts) {
       let mat = part.material;
-      if (gl !== undefined) { if (!mats.has(mat)) mats.set(mat, nightFacade(mat, gl)); mat = mats.get(mat); }
+      if (gl !== undefined) { const key = name + '|' + mat.uuid; if (!mats.has(key)) mats.set(key, nightFacade(mat, gl, grid)); mat = mats.get(key); }
       const paint = o.paint && /paint/i.test(mat.name || '');
       // many small props: split into 520 m cells so frustum culling drops the ones behind and beside the camera
       // [city2] 900 m cells (was 520: the district's extra street furniture would split every list into many more draws); buildings stay one mesh per part
@@ -429,7 +552,7 @@ export async function dressCity(level, A) {
     if (rampArc) { for (const sd of [-1, 1]) { const cs = []; for (let s = rampArc.s0 + 10; s < rampArc.s1 - 10; s += 8) { const p = P(s, sd * 48); cs.push([p.x, p.z]); } const mx = cs.reduce((a, c) => a + c[0], 0) / cs.length, mz = cs.reduce((a, c) => a + c[1], 0) / cs.length, sp = cs.reduce((a, c) => a + Math.hypot(c[0] - mx, c[1] - mz), 0) / cs.length; if (!loop || sp < loop.sp) loop = { x: mx, z: mz, r: 48 - E(rampArc.s0 + 50) - 6.5, sp }; } }
     const vd = tag('viaduct')[0], vm = vd ? P((vd.s0 + vd.s1) / 2, 0) : null, cx = (tr.px[road.iMin] + tr.px[road.iMax]) / 2, cz = (tr.pz[road.iMin] + tr.pz[road.iMax]) / 2;
     const core = [[cx, cz, 380]]; if (vm) { const p = P((vd.s0 + vd.s1) / 2, 300); core.push([p.x, p.z, 300]); const q = P((vd.s0 + vd.s1) / 2, -320); core.push([q.x, q.z, 260]); }
-    await dressDistrict(level, A, { G, put, foot, asph: asphalt, walks, LAMP, lib, towersLib, core, loop, pools });
+    await dressDistrict(level, A, { G, put, foot, asph: asphalt, walks, LAMP, lib, towersLib, core, loop, pools, cones });
     level.citySigns = usSigns(level, { G, P, E, tr, road, X, SIDE, raised, inTag, clearOf });
   }
   for (const [k, l] of Object.entries(closureProps(level))) for (const c of l) put(k, ...c);   // the two ends of the route
@@ -476,7 +599,7 @@ export async function dressCity(level, A) {
     im.frustumCulled = false; im.renderOrder = 2; im.name = 'city:lightpools'; level.root.add(im);
   }
   await neonSigns(level, A, shopFronts, box);   // [new2]
-  boxesMesh(level, boxes, { name: 'city:steel', roughness: 0.6, metalness: 0.4, cast: false }); boxesMesh(level, backs, { name: 'city:backs', roughness: 0.92, metalness: 0, cast: false }); glowMesh(level, glows);
+  boxesMesh(level, boxes, { name: 'city:steel', roughness: 0.6, metalness: 0.4, cast: false }); boxesMesh(level, backs, { name: 'city:backs', roughness: 0.92, metalness: 0, cast: false }); glowMesh(level, glows); lampCones(level, cones);
   lampPool(level, spots, 0xffe6c8, 1500, 6, 40, 80, 150);
   level.cityStats = { droppedOnRoad: dropped, objects: nObj, buildings: Object.entries(lists).filter(([k]) => /^bld_|^tower_/.test(k)).reduce((a, [, l]) => a + l.length, 0), sideStreets: SIDE.length, intersections: X.length, boxes: boxes.length, decals: decals.length, lamps: level.lampHeads.length };
 }
