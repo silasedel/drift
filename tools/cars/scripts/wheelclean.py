@@ -28,6 +28,8 @@ EDITS = {
     'tesla': [(5, 'blur', (124, 66, 156, 132)), (5, 'blur', (196, 222, 214, 240))],
     # BMW M4 GT3: the roundel on the detail sheet (wheel center caps, body badges)
     'm4gt3': [(15, 'fill', (0, 0, 182, 182, (44, 44, 46))), (14, 'fill', (0, 0, 182, 182, FLAT))],
+    # [c3] Nissan Fairlady Z (Z32): the wheel maker's names printed on two spokes of the rim sheet
+    'z32': [(2, 'blur', (50, 78, 84, 104)), (2, 'blur', (170, 150, 202, 177))],
 }
 
 def ring(a, cx, cy, r0, r1):

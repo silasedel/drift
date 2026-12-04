@@ -12,9 +12,18 @@ IN = 'User download, source-models/incoming/'
 def P(*a): return [(n, h, f) for n, h, f in a]
 
 # garage order: each id goes in right after the id named (the manifest itself is ordered by the garage rating, see cars.js STATS)
-AFTER = [('chaser', 'markii')]
+AFTER = [('chaser', 'markii'), ('z32', 'z33')]
 
 R = {
+ 'z32': dict(name='Nissan Fairlady Z / 300ZX Twin Turbo (Z32)', cls='sports', plate=None,
+   blurb='The 1989 Fairlady Z Twin Turbo: a 3.0 VG30DETT V6 with two turbos, 280 PS on the Japanese papers, a viscous LSD and Super HICAS rear steer in a wide, low 1.5 t coupe. Stable and grippy; it slides willingly on a lift or the handbrake, but its weight and long nose make it a moderate drifter, not a natural one.',
+   source=IN + 'nissan-fairlady-z32-yamasita-inital-d-wangan/source/Car537201.zip -> Car537201.fbx', credit=None,
+   resembles='1989-2000 Nissan Fairlady Z Version S Twin Turbo 2-seater (Z32 / 300ZX, VG30DETT 3.0 twin-turbo V6, 5-speed, viscous LSD, Super HICAS)',
+   spec=dict(drivetrain='RWD', powerKW=206, torqueNm=388, massKg=1510, redline=7000, idle=750, cylinders=6, turbo=True, engine='v6', layout='front', weightFront=0.56,
+             gears=5, topKmh=250, zeroTo100=5.6, tireF='225/50R16', tireR='245/45R16',
+             tune=dict(gears=[3.214, 1.925, 1.302, 1.0, 0.752], final=3.692, torquePeak=0.51, powerPeak=0.91, torqueLow=0.55, boostAt=0.3, boostBand=0.18, boostLow=0.6, spool=2.8)),
+   paints=P(('Super Red', '#b0161c', 'solid'), ('Pearl White', '#ecebe4', 'pearl'), ('Black Pearl', '#0c0c0e', 'pearl'), ('Deep Blue Pearl', '#1c2b55', 'pearl'),
+            ('Platinum Silver Metallic', '#a8acb0', 'metallic'), ('Yellow Pearl', '#e0b52a', 'pearl'))),
  'chaser': dict(name='Toyota Chaser Tourer V (JZX100)', cls='street', plate=None,
    blurb='The four-door the Japanese drift scene was built on: the 1JZ-GTE 2.5 turbo six (280 PS, 378 Nm from 2400 rpm), the R154 five-speed, a Torsen LSD and a long 2.73 m wheelbase. Smooth boost and a stable, predictable chassis: easy to throw in and happy to hold a long slide.',
    source=IN + 'toyota-chaser/source/Toyota_Chaser.blend', credit=None,
@@ -28,6 +37,8 @@ R = {
 
 # "car nerd" card (manifest `info`), same keys as roster.INFO
 INFO = {
+ 'z32': dict(engine='3.0 L twin-turbo V6 (VG30DETT)', gearbox='5-speed manual', years='1989-2000', powerRpm=6400, torqueRpm=3600,
+             fact='Its 280 PS set the figure Japanese makers then held to for fifteen years: the "gentlemen\'s agreement" power cap began with this car.'),
  'chaser': dict(engine='2.5 L turbo inline-6 (1JZ-GTE VVT-i)', gearbox='5-speed manual (R154)', years='1996-2001', powerRpm=6200, torqueRpm=2400,
                 fact='It shares its chassis and drivetrain with the Mark II and Cresta Tourer V; the Chaser is the sportier-looking one of the three.'),
 }

@@ -1,0 +1,71 @@
+{
+ "id": "z32",
+ "src": "<prepared source: z32.blend from the pre step>",
+ "texdir": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/nissan-fairlady-z32-yamasita-inital-d-wangan/source/unz",
+ "findMissing": true,
+ "texStem": true,
+ "L": 4.31,
+ "fwd": "-y",
+ "noAutoDrop": true,
+ "roleOn": "mat",
+ "noDefaultRoles": true,
+ "smooth": false,
+ "wheelObj": "wheel_(FL|FR|RL|RR)",
+ "hubObj": "calip_none",
+ "notWheel": null,
+ "tireByRadius": true,
+ "glow": {
+  "lamp": null,
+  "interior": null
+ },
+ "roles": [
+  [
+   "z32paint",
+   "paint"
+  ],
+  [
+   "glass_sub",
+   "glass"
+  ],
+  [
+   "pu_837c4bf",
+   "coloured"
+  ],
+  [
+   "kind=wheel",
+   "wheel"
+  ],
+  [
+   "Gensaku_bo|Gensaku_body",
+   "textured"
+  ]
+ ],
+ "uvRole": [
+  [
+   "^textured:",
+   "lamp",
+   [
+    0.0,
+    0.0,
+    0.53,
+    0.15
+   ]
+  ],
+  [
+   "^textured:",
+   "lamp",
+   [
+    0.53,
+    0.068,
+    0.6,
+    0.15
+   ]
+  ]
+ ],
+ "pre": "blender -b --disable-autoexec --factory-startup -P tools/cars/scripts/pre_z32.py -- \"/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/nissan-fairlady-z32-yamasita-inital-d-wangan/source/unz/Car537201.fbx\" out/src/z32.blend  (wing, driver, plate, glow cards and rear emblems dropped; the painted-in body colour split off as plain paint)",
+ "post": [
+  "python3 -P tools/cars/scripts/glbtexedit.py tools/cars/cfg/texedits_c3.json out  (the 'z32' entry: the body yellow left on trim faces turned dark)",
+  "python3 -P tools/cars/scripts/glbtex.py out/z32/car.glb --max 1024 --max-normal 1024",
+  "after mkmanifest: python3 -P tools/cars/scripts/sidewallclean.py . z32 ; python3 -P tools/cars/scripts/wheelclean.py . z32 (the wheel maker's names on the rim sheet)"
+ ]
+}

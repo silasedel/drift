@@ -2367,6 +2367,64 @@
         "https://en.wikipedia.org/wiki/Toyota_JZ_engine#1JZ-GTE"
       ],
       "confidence": "high for power, torque, gearing, mass, tires; split and lock estimated"
+    },
+    "z32": {
+      "name": "Nissan Fairlady Z Version S Twin Turbo 2-seater (Z32 / 300ZX, JDM)",
+      "power": {
+        "kW": 206,
+        "hp": 276,
+        "PS": 280,
+        "rpm": 6400
+      },
+      "torque": {
+        "Nm": 388,
+        "rpm": 3600
+      },
+      "redline": 7000,
+      "us": {
+        "kW": 224,
+        "hp": 300,
+        "Nm": 383
+      },
+      "massKg": 1510,
+      "weightFront": 0.56,
+      "wheelbaseMm": 2450,
+      "trackFMm": 1495,
+      "trackRMm": 1535,
+      "tireF": "225/50R16",
+      "tireR": "245/45R16",
+      "tireCompound": "street summer radial (period)",
+      "drivetrain": "RWD, front engine",
+      "parkBrake": "mechanical lever",
+      "diff": "viscous limited-slip",
+      "gearbox": {
+        "type": "5-speed manual",
+        "ratios": [
+          3.214,
+          1.925,
+          1.302,
+          1.0,
+          0.752
+        ],
+        "final": 3.692
+      },
+      "rearSteer": {
+        "maxDeg": 1.0,
+        "lowSpeed": "counter-phase (Super HICAS phase reversal)",
+        "highSpeed": "in-phase",
+        "note": "angle est"
+      },
+      "steerLockDeg": 37.4,
+      "steeringRatio": 15.0,
+      "turningRadius": "about 10.6 m diameter",
+      "topKmh": 250,
+      "zeroTo100": 5.6,
+      "steeringNote": "inner road-wheel lock derived from the kerb-to-kerb turning circle, wheelbase and track; ratio estimated",
+      "sources": [
+        "https://en.wikipedia.org/wiki/Nissan_300ZX#Z32",
+        "https://en.wikipedia.org/wiki/Nissan_VG_engine#VG30DETT"
+      ],
+      "confidence": "high for power, torque, gearing, tires; mass is the JDM 2-seater figure; split and lock estimated"
     }
   },
   "steeringMethod": "steerLockDeg = inner road-wheel angle at full lock, derived from published minimum turning radius via Ackermann geometry (outer: asin(L/R)); where turns or ratio was published the derived lock cross-checks within ~5% (S2000, IS300, C6). Ratios marked est assume ~15:1 typical of the era.",

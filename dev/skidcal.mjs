@@ -9,7 +9,7 @@ export const REAL_SKID = { ae86: 0.8, s13: 0.83, laurel: 0.8, e30: 0.86, fc3s: 0
   s2000: 0.94, z33: 0.9, spindle: 0.9, kaiju: 0.9, r32: 0.88, r33: 0.9, ronin: 0.93, a90: 0.99, brawler: 1.02, rtr: 0.95, rival: 1.25, c6: 1.02, r35: 0.99,
   sturm: 1.15, veloce: 0.96, tempesta: 1.1, skoll: 1.2, tesla: 0.98, mx5: 0.84, z432: 0.75, markii: 0.85, e36: 0.88, p930: 0.85, gt500: 1.0, viper: 1.13,
   ioniq5n: 0.93, taycan: 1.1, nevera: 1.15, lc500: 0.9, delta: 0.85, sti: 0.9,
-  chaser: 0.85 };   // [c3] road tests: M4 Competition 1.0 g on Pilot Sport 4S; period tests of the 300ZX TT and the JZX100
+  z32: 0.88, chaser: 0.85 };   // [c3] road tests: M4 Competition 1.0 g on Pilot Sport 4S; period tests of the 300ZX TT and the JZX100
 const KIT = ['ae86', 's13', 's14', 's14rb', 'missile', 'spindle', 'fc3s', 'markii', 'laurel', 'gr86'];
 const g = (id) => +R.skid(id).match(/[0-9.]+/)[0];
 const ratio = Object.fromEntries(Object.keys(REAL_SKID).map((id) => [id, g(id) / REAL_SKID[id]]));

@@ -57,4 +57,5 @@ export const CAR_REAL = {
   gt500: {lock:34.7,ratio:15.5,wf:0.56,wF:305,wR:315,cmp:"uhp",kg:1900,diff:"torsenP",noclutch:1,epb:1},
   viper: {lock:31.1,ratio:16.7,wf:0.5,wF:295,wR:345,cmp:"track",kg:1546,diff:"clutch",eng:"fm"},
   chaser: {lock:43,ratio:15,wf:0.54,wF:225,wR:225,cmp:"old",kg:1470,diff:"torsen"},
+  z32: {lock:37.4,ratio:15,wf:0.56,wF:225,wR:245,cmp:"old",kg:1510,diff:"visc",rs:1},
 };

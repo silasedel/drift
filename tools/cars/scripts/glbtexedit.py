@@ -2,7 +2,8 @@
 #   edits.json: { "<car id>": { "<image index>": [[x0, y0, x1, y1, mode], ...] } }   rect in 0..10 grid units of the
 #   image (x right, y down, as drawn in the texture sheets); mode: "median" = the median colour of a ring around the rect
 #   (default), "col" = every column filled from the pixels just above / below the rect (keeps horizontal gradients),
-#   "#rrggbb" = that colour. A rect covering the whole image takes the median of the whole image.
+#   "#rrggbb" = that colour, "hue:<h0>-<h1>:#rrggbb" = only the texels whose hue lies in h0..h1 degrees (saturation > 0.3)
+#   take that colour (a body colour painted into an atlas: the Z32's yellow left on trim faces). A rect covering the whole image takes the median of the whole image.
 # The GLB is rewritten in place (JPEG for opaque images, PNG for images with alpha); run glbtex.py-style buffer repack.
 import json, struct, sys, io, os
 import numpy as np
@@ -24,6 +25,12 @@ for cid, per in edits.items():
                 top = a[max(0, y0 - 3):y0, x0:x1]; bot = a[y1:min(H, y1 + 3), x0:x1]
                 src = np.concatenate([p for p in (top, bot) if p.size], 0) if (top.size or bot.size) else a[:, x0:x1]
                 a[y0:y1, x0:x1] = np.median(src, 0)[None]
+            elif isinstance(m, str) and m.startswith('hue:'):
+                _, hr, col = m.split(':'); h0, h1 = [float(v) for v in hr.split('-')]; c = [int(col[i:i + 2], 16) for i in (1, 3, 5)]
+                blk = a[y0:y1, x0:x1, :3] / 255.0; mx = blk.max(2); mn = blk.min(2); d = np.maximum(mx - mn, 1e-6); r, g, b_ = blk[..., 0], blk[..., 1], blk[..., 2]
+                h = np.where(mx == r, ((g - b_) / d) % 6, np.where(mx == g, (b_ - r) / d + 2, (r - g) / d + 4)) * 60
+                sel = (h >= h0) & (h <= h1) & ((mx - mn) / np.maximum(mx, 1e-6) > 0.3) & (mx > 0.1)
+                sub = a[y0:y1, x0:x1]; sub[sel, :3] = c
             elif isinstance(m, str) and m.startswith('#'):
                 c = [int(m[i:i + 2], 16) for i in (1, 3, 5)]; a[y0:y1, x0:x1, :3] = c
             else:

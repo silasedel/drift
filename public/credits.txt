@@ -66,6 +66,7 @@ Car models, batch A [cA]
 
 Car models, batch 3 [c3]
 
+- Nissan Fairlady Z / 300ZX Twin Turbo (Z32): download of the Wangan Midnight 'Yamasita' Fairlady Z (nissan-fairlady-z32-yamasita-inital-d-wangan.zip, FBX). Author/license: not stated (game-derived); GT wing, livery colour and emblems removed.
 - Toyota Chaser Tourer V (JZX100): download 'Toyota Chaser' (toyota-chaser.zip, Blender). Author/license: not stated in the archive; its cabin is the Altezza model's interior.
 
 Real-world car specifications: docs/car_specs.json in the project (sources per car).

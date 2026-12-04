@@ -3490,6 +3490,239 @@
    }
   },
   {
+   "id": "z32",
+   "name": "Nissan Fairlady Z / 300ZX Twin Turbo (Z32)",
+   "class": "sports",
+   "blurb": "The 1989 Fairlady Z Twin Turbo: a 3.0 VG30DETT V6 with two turbos, 280 PS on the Japanese papers, a viscous LSD and Super HICAS rear steer in a wide, low 1.5 t coupe. Stable and grippy; it slides willingly on a lift or the handbrake, but its weight and long nose make it a moderate drifter, not a natural one.",
+   "source": "User download, source-models/incoming/nissan-fairlady-z32-yamasita-inital-d-wangan/source/Car537201.zip -> Car537201.fbx",
+   "credit": null,
+   "resembles": "1989-2000 Nissan Fairlady Z Version S Twin Turbo 2-seater (Z32 / 300ZX, VG30DETT 3.0 twin-turbo V6, 5-speed, viscous LSD, Super HICAS)",
+   "tris": 8496,
+   "bytes": 596844,
+   "dims": {
+    "length": 4.31,
+    "width": 1.819,
+    "height": 1.2,
+    "wheelbase": 2.435,
+    "trackF": 1.588,
+    "trackR": 1.594,
+    "wheelRadius": 0.3,
+    "wheelWidth": 0.248,
+    "wheelRadiusF": 0.3,
+    "wheelRadiusR": 0.3,
+    "wheelWidthF": 0.248,
+    "wheelWidthR": 0.248,
+    "front": -2.148,
+    "rear": 2.162,
+    "widthMirrors": 1.931,
+    "groundClearance": 0.138,
+    "noseClearance": 0.076,
+    "tailClearance": 0.125
+   },
+   "wheels": [
+    [
+     -0.794,
+     0.304,
+     -1.218
+    ],
+    [
+     0.794,
+     0.304,
+     -1.218
+    ],
+    [
+     -0.797,
+     0.304,
+     1.218
+    ],
+    [
+     0.797,
+     0.304,
+     1.218
+    ]
+   ],
+   "exhausts": [
+    [
+     -0.52,
+     0.24,
+     2.09
+    ],
+    [
+     0.52,
+     0.24,
+     2.09
+    ]
+   ],
+   "headlights": [
+    [
+     -0.578,
+     0.49,
+     -1.844
+    ],
+    [
+     0.578,
+     0.49,
+     -1.844
+    ]
+   ],
+   "taillights": [
+    [
+     -0.423,
+     0.783,
+     1.988
+    ],
+    [
+     0.423,
+     0.783,
+     1.988
+    ]
+   ],
+   "lampGlow": {
+    "head": [
+     [
+      -0.578,
+      0.49,
+      -1.896
+     ],
+     [
+      0.578,
+      0.49,
+      -1.896
+     ]
+    ],
+    "tail": [
+     [
+      -0.423,
+      0.783,
+      2.018
+     ],
+     [
+      0.423,
+      0.783,
+      2.018
+     ]
+    ],
+    "headColor": "#fff3e0",
+    "size": 0.42
+   },
+   "spec": {
+    "drivetrain": "RWD",
+    "powerKW": 206,
+    "torqueNm": 388,
+    "massKg": 1510,
+    "redline": 7000,
+    "idle": 750,
+    "cylinders": 6,
+    "turbo": true,
+    "engine": "v6",
+    "layout": "front",
+    "weightFront": 0.56,
+    "gears": 5,
+    "topKmh": 250,
+    "zeroTo100": 5.6,
+    "tireF": "225/50R16",
+    "tireR": "245/45R16",
+    "tune": {
+     "gears": [
+      3.214,
+      1.925,
+      1.302,
+      1.0,
+      0.752
+     ],
+     "final": 3.692,
+     "torquePeak": 0.51,
+     "powerPeak": 0.91,
+     "torqueLow": 0.55,
+     "boostAt": 0.3,
+     "boostBand": 0.18,
+     "boostLow": 0.6,
+     "spool": 2.8
+    }
+   },
+   "paints": [
+    "#b0161c",
+    "#ecebe4",
+    "#0c0c0e",
+    "#1c2b55",
+    "#a8acb0",
+    "#e0b52a"
+   ],
+   "paintInfo": [
+    {
+     "name": "Super Red",
+     "hex": "#b0161c",
+     "finish": "solid"
+    },
+    {
+     "name": "Pearl White",
+     "hex": "#ecebe4",
+     "finish": "pearl"
+    },
+    {
+     "name": "Black Pearl",
+     "hex": "#0c0c0e",
+     "finish": "pearl"
+    },
+    {
+     "name": "Deep Blue Pearl",
+     "hex": "#1c2b55",
+     "finish": "pearl"
+    },
+    {
+     "name": "Platinum Silver Metallic",
+     "hex": "#a8acb0",
+     "finish": "metallic"
+    },
+    {
+     "name": "Yellow Pearl",
+     "hex": "#e0b52a",
+     "finish": "pearl"
+    }
+   ],
+   "plate": null,
+   "info": {
+    "engine": "3.0 L twin-turbo V6 (VG30DETT)",
+    "gearbox": "5-speed manual",
+    "years": "1989-2000",
+    "powerRpm": 6400,
+    "torqueRpm": 3600,
+    "fact": "Its 280 PS set the figure Japanese makers then held to for fifteen years: the \"gentlemen's agreement\" power cap began with this car."
+   },
+   "driver": {
+    "hip": [
+     0.36,
+     0.379,
+     0.183
+    ],
+    "wheel": [
+     0.36,
+     0.779,
+     -0.267
+    ]
+   },
+   "plates": {
+    "size": [
+     0.33,
+     0.165
+    ],
+    "front": [
+     0,
+     0.36,
+     -2.1383,
+     0.025,
+     0.0
+    ],
+    "rear": [
+     0,
+     0.4,
+     2.1057,
+     -0.0,
+     0.0
+    ]
+   }
+  },
+  {
    "id": "taycan",
    "name": "Porsche Taycan Turbo GT (Weissach package)",
    "class": "ev",
