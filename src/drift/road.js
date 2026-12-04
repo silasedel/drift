@@ -111,6 +111,7 @@ export class Road {
       uWear: { value: 0 }, uRoadTone: { value: 1 }, uDetail: { value: opts.detail || 0 },   // [gapB] opts.detail: anti-tiled asphalt + macro wear (cracks, wheel paths, resurfaced runs, dust / ash)
       uSnowCov: { value: [new THREE.Vector2(-1e9, -1e9), new THREE.Vector2(-1e9, -1e9), new THREE.Vector2(-1e9, -1e9), new THREE.Vector2(-1e9, -1e9)] }, uSnow: { value: new THREE.Vector4(0, 0, 0, 0) }, uSnowW: { value: new THREE.Vector4(1, 0, 0, 0) },   // [atmo] snow on the tarmac: edge banks, dusting, blowing powder | wind x, z (m/s), speed, metres travelled along it
       uGloss: { value: 0 }, uLap: { value: this.loop ? Math.max(1, Math.round(this.lapLength / 12)) * 12 : 0 } };   // [rp] uLap > 0: closed circuit (the lap in the surface's own `rs` units, see kq in buildSurface): the finish band wraps across the mesh seam   // [rp] 0..1 polish of the dry surface (looks.js roadGloss): worn tarmac sheen toward a low sun, the ring's metal deck
+    Object.assign(this.uniforms, { tWetField: { value: null }, uWetField: { value: new THREE.Vector4(0, 0, 1, 0) }, uWetFieldP: { value: new THREE.Vector4(0, 0, 0, 0) } });   // [pud] water field round the car (fx/puddles.js): centre x z, size, on | texel, ripple gain, track gain
     // [td] a cambered section pivots about its LOW edge (the ground under the road is flat, so the deck is lifted and the
     // high side stands on an embankment): lift = centre-line height above the track line
     this.lift = new Float32Array(this.n);
@@ -329,6 +330,27 @@ export class Road {
         diffuseColor.rgb *= 1.0 - 0.8 * max(uWet * 0.88, wetM);`)   // [rp] wet tarmac is near black: under floodlights it must read as black with highlights, not chalk
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(mix(roughnessFactor * mix(1.0, 0.82, paint), 0.16 + 0.22 * roughnessFactor, uWet * 0.9), 0.045, wetM);\nroughnessFactor *= 1.0 - 0.62 * uGloss;\nroughnessFactor *= 1.0 - dWheel * 0.22;\nroughnessFactor = mix(mix(roughnessFactor, 0.2, rSlush * 0.8), 0.82, rSnow);')
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(mix(normal, nonPerturbedNormal, max(wetM * 0.85, max(rSnow * 0.7, rSlush * 0.5))));')
+        // [pud] the water field (fx/puddles.js): ripples and rings bend the puddles' mirror; a wet tire's track on the damp
+        // tarmac after a puddle is darker and glossier (a film of water) and breaks up as it dries, the high stones first
+        .replace('#include <common>', '#include <common>\nuniform sampler2D tWetField; uniform vec4 uWetField, uWetFieldP;')
+        .replace('#include <color_fragment>', /* glsl */`float wfTrail = 0.0; vec3 wfN = vec3(0.0);
+        if (uWetField.w > 0.5) {
+          vec2 wfUv = (vAtW.xz - uWetField.xy) / uWetField.z + 0.5;
+          float wfE = min(min(wfUv.x, wfUv.y), min(1.0 - wfUv.x, 1.0 - wfUv.y));
+          if (wfE > 0.0) {
+            float wfF = smoothstep(0.0, 0.08, wfE); vec4 wf = texture2D(tWetField, wfUv);
+            float wfDry = rnoise(vAtW.xz * 4.1) * 0.65 + rnoise(vAtW.xz * 13.0) * 0.35;
+            wfTrail = smoothstep(wfDry * 0.45, wfDry * 0.45 + 0.2, wf.b) * (0.7 + 0.3 * rnoise(vAtW.xz * 31.0)) * wfF * (1.0 - wetM) * uWetFieldP.z;
+            if (wetM > 0.01) { float e = uWetFieldP.x;
+              float gx = texture2D(tWetField, wfUv + vec2(e, 0.0)).r - texture2D(tWetField, wfUv - vec2(e, 0.0)).r;
+              float gz = texture2D(tWetField, wfUv + vec2(0.0, e)).r - texture2D(tWetField, wfUv - vec2(0.0, e)).r;
+              wfN = vec3(-gx, 0.0, -gz) * uWetFieldP.y * wetM * wfF; }
+          }
+        }
+        diffuseColor.rgb *= 1.0 - 0.3 * wfTrail;
+        #include <color_fragment>`)
+        .replace('#include <metalnessmap_fragment>', 'roughnessFactor = mix(roughnessFactor, 0.05, wfTrail * 0.8);\n#include <metalnessmap_fragment>')
+        .replace('#include <clearcoat_normal_fragment_begin>', 'normal = normalize(mix(normal, nonPerturbedNormal, wfTrail * 0.6) + mat3(viewMatrix) * wfN);\n#include <clearcoat_normal_fragment_begin>')
         .replace('#include <normal_fragment_maps>', THREE.ShaderChunk.normal_fragment_maps.replace('texture2D( normalMap, vNormalMapUv )', 'atNrm( normalMap, vNormalMapUv )'))   // [gapB] anti-tiled
         .replace('#include <roughnessmap_fragment>', THREE.ShaderChunk.roughnessmap_fragment.replace('texture2D( roughnessMap, vRoughnessMapUv )', 'atTex( roughnessMap, vRoughnessMapUv )'))
         .replace('#include <lights_fragment_maps>', THREE.ShaderChunk.lights_fragment_maps.replace('radiance += iblRadiance;', 'iblRadiance = roadPlanar(iblRadiance, material.roughness, (normal - nonPerturbedNormal).xy, vAtW);\n\tradiance += iblRadiance;'));

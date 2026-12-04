@@ -163,7 +163,9 @@ export async function dressLot(level, A, put, at, rng) {
   // course -> world (also beyond the ends of the track)
   const P = (s, t) => { const sc = Math.max(0, Math.min(tr.length, s)), h = tr.heading(sc), d = s - sc; return { x: tr.x(sc) - Math.cos(h) * t + Math.sin(h) * d, z: tr.z(sc) + Math.sin(h) * t + Math.cos(h) * d, h }; };
   const Y0 = tr.y(MID);
-  const gy = (s, t, p) => (Math.abs(t) <= RW && s >= 0 && s <= tr.length ? road.surface(p.x, p.z, -1).y : terrain.height(p.x, p.z));
+  // [pud] hint = the course s: unhinted, a point far out on the 176 m wide pad projected onto the wrong end of the course
+  // (terrain height, 0.3 m under the asphalt), which put the garages' 0.3 m floor slab exactly in the road plane (z-fighting)
+  const gy = (s, t, p) => (Math.abs(t) <= RW && s >= 0 && s <= tr.length ? road.surface(p.x, p.z, s).y : terrain.height(p.x, p.z));
   const yawTo = (ds, dt) => Math.atan2(-dt, ds);                       // yaw that points a prop's +Z along (ds, dt)
   const lit = (rgb) => rgb || undefined;
   const place = async (name, s, t, yaw = 0, o = {}) => { const p = P(s, t); await put(name, MID, p.x, p.z, p.h + yaw, o.scale || 1, { y: gy(s, t, p) + (o.up || 0), range: 2400, cast: o.cast, rgb: lit(o.rgb), tint: o.tint, sy: o.sy }); return p; };
