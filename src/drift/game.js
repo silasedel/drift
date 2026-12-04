@@ -746,7 +746,8 @@ export class Game {
   }
   // ---------------------------------------------------------------- [isl4] vertical model (maps with `air`: Volcano Island)
   // [edge] Also on every map with terrain: off a mountain road's edge the car leaves the ground and falls, instead of being held
-  // to the cliff face and pushed down and out along its slope.
+  // to the cliff face and pushed down and out along its slope. There only a real drop (6 cm under the ballistic path in one
+  // step) lifts the car, never road or wheel-height noise, and a (re)start begins moving along the ground's slope.
   // The car's height is no longer glued to the ground: it follows the ground while the ground holds it, and is ballistic when
   // the ground falls away faster than gravity can pull it down (off the fissure ramp's lip; a hop off the edge lip at speed).
   // In the air the tires have no grip and the attitude it left with is held, easing toward the flight path; it lands with a
@@ -762,7 +763,7 @@ export class Game {
       v.slopeF = ((wy[0] + wy[1]) - (wy[2] + wy[3])) / 2 / v.S.wheelbase; v.slopeR = ((wy[1] + wy[3]) - (wy[0] + wy[2])) / 2 / v.S.track; v.groundY = (wy[0] + wy[1] + wy[2] + wy[3]) / 4;
     }
     const g = v.groundY, A = this._air || (this._air = {});
-    if (!A.live || Math.hypot(v.x - A.x, v.z - A.z) > 3 || !Number.isFinite(A.y)) Object.assign(A, { live: true, y: g, vy: 0, gv: 0, gPrev: g, on: false, t: 0, sF: v.slopeF, sR: v.slopeR, land: 0 });
+    if (!A.live || Math.hypot(v.x - A.x, v.z - A.z) > 3 || !Number.isFinite(A.y)) Object.assign(A, { live: true, y: g, vy: (v.slopeF || 0) * (v.u || 0), gv: 0, gPrev: g, on: false, t: 0, sF: v.slopeF, sR: v.slopeR, land: 0 });
     A.x = v.x; A.z = v.z;
     // the ground's vertical speed under the car: differenced, except across a step in it (the edge of the crack, a wheel
     // dropping over the slab's end), where it is the slope ahead along the car's path
@@ -774,7 +775,7 @@ export class Game {
       if (A.y <= g && g - A.y < 0.7) { A.gv = Math.min(gvAhead(), 1.0); A.land = Math.max(A.land, A.gv - A.vy); A.on = false; A.y = g; A.vy = A.gv; A.pF = v.slopeF; A.pR = v.slopeR; }   // touchdown (a face higher than that is a wall: airPost); the ground never throws the car up as it lands
     } else {
       const yb = A.y + A.vy * H - 4.905 * H * H;
-      if (g < yb - 0.003) { A.on = true; A.t = 0; A.sF = A.pF ?? v.slopeF; A.sR = A.pR ?? v.slopeR; A.vy = Math.max(A.vy, v.speed * clamp(A.sF, -0.6, 0.6) * Math.cos(v.beta || 0)); A.y = yb; A.vy -= 9.81 * H; }   // the ground fell away: off it, leaving along the line it was on
+      if (g < yb - (def.air ? 0.003 : 0.06)) { A.on = true; A.t = 0; A.sF = A.pF ?? v.slopeF; A.sR = A.pR ?? v.slopeR; A.vy = Math.max(A.vy, v.speed * clamp(A.sF, -0.6, 0.6) * Math.cos(v.beta || 0)); A.y = yb; A.vy -= 9.81 * H; }   // the ground fell away: off it, leaving along the line it was on
       else { A.y = g; A.vy = A.gv; if (!nh) { A.pF = v.slopeF; A.pR = v.slopeR; } }
     }
     if (A.on && A.y > g + 0.05) {
