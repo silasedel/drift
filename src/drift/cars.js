@@ -64,6 +64,27 @@ export const TUNE = {
   f1: { muF: 1.6, muR: 1.7, rearGripK: 1.7, slipPeakA: 0.11, tireSlide: 0.75, steerLock: 0.5, steerRate: 8, steerHigh: 0.5, yawInertia: 0.85, cgH: 0.28,
     clA: 4.5, aeroBal: 0.45, brakeForceK: 4.5, brakeBias: 0.58, gearGrip: 0.55, shiftTime: 0.03, launchRpm: 11000, engineInertia: 0.05, reverse: 7, pitchGain: 0.0015, rollGain: 0.0015 },
   // ---- [f1] end
+  // ---- [evrace] EVs, the LC 500, rally / one-off cars, GT race cars and Le Mans prototypes (Dec 3; real specs in the manifest via
+  // tools/cars/scripts/roster_evrace.py, character here). Their tire sizes are written out in docs/car_specs.json, so they stay out of
+  // the road-car tire mean (TIRE_MEAN) and the tire grip is set here. Race cars use the same aero path as every car (clA, aeroBal;
+  // as TUNE.f1): GT3 ~2.6 m2 (~0.8 t at 250 km/h), GT4 1.0, LMP1 4.3-4.8; slicks (rearGripK, a short slip peak, a slide that keeps
+  // little grip) so they grip and barely drift; GT3 / GT4 brakes 1.5 / 1.3x a road car's with ABS, the prototypes 2.6-2.7x without.
+  // Measured with dev/evrace_rig.mjs (the cars.js test programme next to the real figures).
+  ioniq5n: { rearSplit: 0.78, eShift: { gears: 8, redline: 7000, idle: 1000, v1: 58, shiftTime: 0.14, tkd: 0.45 }, muF: 0.95, muR: 0.95, slipPeakA: 0.15, tireSlide: 0.9, steerRate: 6.2, yawInertia: 1.08, cgH: 0.46, gearGrip: 2.2, driftLimit: 0.7 },   // N Drift Optimizer: rear-biased torque split, e-shift, torque kick
+  taycan: { midGripR: 0.35, rearSplit: 0.65, muF: 1.12, muR: 1.18, slipPeakA: 0.14, steerRate: 6.2, yawInertia: 1.12, cgH: 0.4, gearGrip: 1.3, clA: 0.6, aeroBal: 0.42 },   // planted: low CG, rear steer, Trofeo RS tires
+  nevera: { midGripR: 0.3, rearSplit: 0.6, muF: 1.2, muR: 1.26, slipPeakA: 0.135, steerRate: 6.0, yawInertia: 1.1, cgH: 0.38, gearGrip: 1.8, clA: 1.0, aeroBal: 0.4 },   // four motors, 2107 hp: grip until a lift or a stab
+  lc500: { muF: 0.93, muR: 0.97, slipPeakA: 0.15, steerRate: 6.0, yawInertia: 1.1, cgH: 0.47, shiftTime: 0.12, driveK: 0.95, driftLimit: 0.68 },   // heavy, long, Torsen rear: wide lazy slides
+  delta: { rearSplit: 0.53, muF: 0.92, muR: 0.93, slipPeakA: 0.155, tireSlide: 0.9, steerRate: 6.4, yawInertia: 0.92, cgH: 0.5, shiftTime: 0.18, gearGrip: 1.5, boostLow: 0.72, launchRpm: 5000 },   // short, nose-heavy, lift-off oversteer
+  sti: { rearSplit: 0.59, muF: 0.98, muR: 1.01, slipPeakA: 0.15, steerRate: 6.4, yawInertia: 1.0, cgH: 0.48, shiftTime: 0.2, gearGrip: 1.4 },   // DCCD 41:59: grippy, swings on a lift or a handbrake
+  hoonicorn: { rearSplit: 0.65, muF: 1.28, muR: 1.3, slipPeakA: 0.145, tireSlide: 0.92, steerLock: 0.95, steerRate: 7.0, yawInertia: 0.95, cgH: 0.45, gearGrip: 2.2, clA: 0.4, shiftTime: 0.06, driftLimit: 0.75 },   // 1400 hp on R888R: the power overwhelms the rears in any gear
+  zgt4: { midGripR: 0.4, muF: 1.32, muR: 1.38, rearGripK: 1.32, slipPeakA: 0.12, tireSlide: 0.8, steerRate: 7.0, steerHigh: 0.55, yawInertia: 1.0, cgH: 0.38, clA: 1.0, aeroBal: 0.42, brakeForceK: 1.3, brakeBias: 0.58, gearGrip: 0.62, shiftTime: 0.07, launchRpm: 5500 },
+  m4gt3: { midGripR: 0.45, muF: 1.42, muR: 1.48, rearGripK: 1.45, slipPeakA: 0.115, tireSlide: 0.78, steerRate: 7.2, steerHigh: 0.55, yawInertia: 1.04, cgH: 0.34, clA: 2.6, aeroBal: 0.42, brakeForceK: 1.5, brakeBias: 0.58, gearGrip: 0.5, shiftTime: 0.05, launchRpm: 6000 },
+  amggt3: { midGripR: 0.45, muF: 1.42, muR: 1.48, rearGripK: 1.42, slipPeakA: 0.115, tireSlide: 0.78, steerRate: 7.4, steerHigh: 0.55, yawInertia: 0.98, cgH: 0.35, clA: 2.6, aeroBal: 0.43, brakeForceK: 1.5, brakeBias: 0.57, gearGrip: 0.5, shiftTime: 0.05, launchRpm: 6000 },
+  lc70: { muF: 1.45, muR: 1.5, rearGripK: 1.5, slipPeakA: 0.11, tireSlide: 0.76, steerLock: 0.52, steerRate: 7.6, steerHigh: 0.5, yawInertia: 0.92, cgH: 0.3, clA: 4.0, aeroBal: 0.43, brakeForceK: 2.6, brakeBias: 0.57, noAbs: true,
+    gearGrip: 0.43, shiftTime: 0.04, launchRpm: 7000, engineInertia: 0.08, pitchGain: 0.002, rollGain: 0.002 },
+  r18: { muF: 1.48, muR: 1.54, rearGripK: 1.55, slipPeakA: 0.11, tireSlide: 0.75, steerLock: 0.52, steerRate: 7.6, steerHigh: 0.5, yawInertia: 0.98, cgH: 0.3, clA: 4.3, aeroBal: 0.44, brakeForceK: 2.7, brakeBias: 0.56, noAbs: true,
+    gearGrip: 0.39, shiftTime: 0.04, launchRpm: 3000, engineInertia: 0.12, pitchGain: 0.002, rollGain: 0.002, noPops: true },   // diesel: no overrun pops or flames
+  // ---- [evrace] end
   skoll: { diffTBR: 2.5, gearGrip: 0.8, assistDamp: 0.24, muF: 1.25, muR: 1.35, slipPeakA: 0.125, slideR: 0.84, steerLock: 0.599, spool: 2.4, boostLow: 0.48, boostAt: 0.3, boostBand: 0.22, boostExp: 1.3, cdA: 0.72, clA: 3.0, aeroBal: 0.34, cgH: 0.41, driftLimit: 0.6 },
 };
 
@@ -270,6 +291,12 @@ export const STATS = {
   // [f1] the 2011 Formula 1 car: top of acceleration (0-200 in ~5 s), control (~3.9 g, the rears never let go) and braking
   // (~13 m from 100 km/h against 34-43 m); speed is top speed (330 km/h, below the Jesko's 480); drift 1 (it will not hold a slide)
   f1: [9.0, 10.0, 10.0, 1.0, 10.0],
+  // [evrace] the twelve cars of Dec 3, on the same scales (road cars below the F1 car's acceleration / control / braking, the race
+  // cars between them and it): Nevera R 10 acceleration (1.81 s to 100 km/h, quicker than the F1 car), Hoonicorn 9 drift (all-wheel
+  // drive built to slide), Ioniq 5 N 6 drift (the EV that drifts, N Drift Optimizer), the race cars 1-2.5 drift (slicks and downforce)
+  ioniq5n: [5.5, 8.0, 7.0, 6.0, 6.0], taycan: [6.5, 9.5, 8.5, 2.5, 7.5], nevera: [9.5, 10.0, 7.5, 3.5, 8.0], lc500: [6.5, 5.5, 7.0, 7.0, 6.0],
+  delta: [3.0, 3.5, 7.5, 5.5, 4.0], sti: [4.5, 5.5, 8.0, 5.0, 5.5], hoonicorn: [7.0, 9.5, 4.5, 9.0, 7.0],
+  zgt4: [6.0, 6.5, 8.5, 2.5, 8.0], m4gt3: [7.5, 7.5, 9.0, 1.5, 9.0], amggt3: [7.5, 7.5, 9.0, 2.0, 9.0], lc70: [8.5, 8.5, 9.0, 1.0, 9.5], r18: [9.0, 8.5, 9.5, 1.0, 9.5],
 };
 export function ratings(S) {
   const M = measured(S), r1 = (x) => Math.round(x * 10) / 10;

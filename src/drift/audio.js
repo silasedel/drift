@@ -252,6 +252,47 @@ Object.assign(VOICES, {
   tempesta: { ...ENGINES.v12, on: [2.2, 9.5], formants: [[170, 1.2, 2], [600, 2.2, 5], [1650, 2.8, 7], [3600, 2.5, 6]], lp: [1800, 10500], tilt: 8, drive: 1.0, gain: 0.85, top: 0.7, seed: 421 },
 });
 
+// [evrace] the EVs' sound-generator voice, the rally / one-off cars, the GT race cars and the Le Mans prototypes
+Object.assign(VOICES, {
+  // Ioniq 5 N "N Active Sound+", Ignition mode: a synthesized 2.0 turbo four played through the cabin and exterior speakers
+  // (band-limited: no real low end, a soft top), timed to N e-shift's virtual revs, with pops on the lift
+  ioniq5n: { ...VOICES.kite, formants: [[180, 1.3, 2], [520, 2.0, 5], [1350, 2.6, 6], [3000, 2.2, 3]], lp: [1500, 6000], hp: 70, tilt: 4, drive: 1.2, burble: 1.1, gain: 1.0, top: 0.8, seed: 449,
+    turbo: { ...TURBO, whistle: 0.5, hiss: 0.6, bov: 0.9, flutter: 0.4, f0: 1800, f1: 4800 } },
+  // Ford 410 cu in (6.7 L) cross-plane V8, twin turbos on methanol, open dumps through the bonnet: lumpy race-cam idle, a
+  // huge low burble, screaming wastegates and the turbos' whistle over everything
+  hoonicorn: { ...ENGINES.v8, on: [3.2, 14], off: [5, 19], cylVar: 0.14, offVar: 0.32, bankGain: 0.55, bankDelay: 0.0007, formants: [[85, 1.5, 7], [230, 2.0, 6], [600, 2.2, 5], [1500, 2.0, 4]],
+    lp: [1100, 6200], hp: 26, tilt: 6, drive: 1.5, lope: 0.28, lopeRate: 0.18, jitter: 11, intake: 0.6, hiss: 1.1, burble: 1.1, chop: 14, disp: 0.65, tick: 0.35, gain: 1.0, top: 1.05, seed: 461,
+    turbo: { ...TURBO, whistle: 1.5, hiss: 1.5, bov: 0.4, flutter: 1.0, wg: 1.4, f0: 1500, f1: 4200 } },
+  // EJ257 2.5 turbo boxer: unequal-length headers pair cylinders 1-3 / 2-4 a long way apart, so the pulses arrive bunched:
+  // the off-beat "rumble" under a flat rasp, a soft turbo, a chatty blow-off
+  sti: { ...ENGINES.flat4, on: [2.8, 15], off: [5, 19], bankGain: 0.78, bankDelay: 0.0014, cylVar: 0.16, formants: [[105, 1.4, 7], [330, 2.0, 5], [900, 2.4, 4], [2200, 2.0, 4]], lp: [1300, 6400],
+    lope: 0.17, lopeRate: 0.22, drive: 1.25, burble: 1.0, gain: 1.05, top: 0.82, seed: 467,
+    turbo: { ...TURBO, whistle: 0.9, hiss: 1.0, bov: 1.2, flutter: 0.6, f0: 1700, f1: 4600 } },
+  // Lancia 2.0 16v turbo four in rally trim: a hard, nasal four with a big Garrett whistle and anti-lag bangs on every lift
+  delta: { ...VOICES.kite, formants: [[140, 1.3, 4], [440, 2.0, 5], [1200, 2.8, 6], [2900, 2.4, 5]], drive: 1.4, burble: 1.25, seed: 479,
+    turbo: { ...TURBO, whistle: 1.2, hiss: 1.3, bov: 1.4, flutter: 0.9, wg: 0.6, f0: 1700, f1: 4800 } },
+  // Lexus 2UR-GSE 5.0 V8: cross-plane but free-revving to 7300, a hard metallic top end (the intake sound pipe), refined below
+  lc500: { ...VOICES.brawler, formants: [[115, 1.4, 5], [330, 2.0, 5], [880, 2.4, 6], [2300, 2.2, 5]], lp: [1300, 7200], intake: 0.75, lope: 0.06, burble: 0.75, top: 1.0, seed: 487 },
+  // VR30DDTT 3.0 twin-turbo V6 on a race exhaust: rawer and louder than the road Z, turbo hiss on top
+  zgt4: { ...VOICES.r35, formants: [[120, 1.3, 5], [400, 2.0, 5], [1100, 2.4, 6], [2600, 2.2, 5]], lp: [1400, 7600], drive: 1.15, burble: 0.85, gain: 1.15, top: 0.9, seed: 491,
+    turbo: { ...TURBO, whistle: 0.9, hiss: 1.3, bov: 0.5, flutter: 0.2, wg: 0.6, f0: 1800, f1: 5000 } },
+  // P58 3.0 twin-turbo straight six, race exhaust exiting at the sills: hard, even, metallic, a wastegate chatter on lift
+  m4gt3: { ...ENGINES.i6, on: [2.6, 12], off: [5, 17], cylVar: 0.05, formants: [[160, 1.2, 3], [520, 2.2, 5], [1450, 2.8, 7], [3300, 2.4, 6]], lp: [1700, 9000], tilt: 8,
+    drive: 1.2, lope: 0.03, jitter: 5, intake: 0.7, hiss: 1.0, burble: 0.8, chop: 17, disp: 0.6, tick: 0.4, gain: 1.15, top: 0.75, seed: 499,
+    turbo: { ...TURBO, whistle: 0.8, hiss: 1.3, bov: 0.3, flutter: 0.2, wg: 0.9, f0: 1900, f1: 5200 } },
+  // M159 6.2 naturally aspirated cross-plane V8 with side exits: the thunder of the GT3 field, deep and lumpy on overrun
+  amggt3: { ...ENGINES.v8, on: [2.8, 12], off: [5, 17], cylVar: 0.1, offVar: 0.28, bankGain: 0.6, bankDelay: 0.0006, formants: [[90, 1.5, 6], [250, 2.0, 6], [680, 2.4, 6], [1800, 2.2, 5]],
+    lp: [1300, 7600], hp: 28, tilt: 7, drive: 1.5, lope: 0.12, lopeRate: 0.2, jitter: 8, intake: 0.6, hiss: 0.9, burble: 1.0, chop: 15, disp: 0.6, tick: 0.4, gain: 1.0, top: 1.0, seed: 503 },
+  // Mugen 90-degree racing V8, flat-plane, to 9500: the F1-style shriek an octave lower, almost no lope
+  lc70: { ...ENGINES.v8f, on: [1.9, 9], off: [4, 13], cylVar: 0.05, offVar: 0.18, bankGain: 0.82, bankDelay: 0.0003, formants: [[180, 1.2, 3], [600, 2.2, 5], [1650, 2.8, 7], [3600, 2.5, 6]],
+    lp: [1900, 11000], hp: 36, tilt: 9, drive: 1.3, lope: 0.03, jitter: 5, intake: 0.7, hiss: 1.0, burble: 0.6, chop: 17, disp: 0.55, tick: 0.3, gain: 1.0, top: 0.6, seed: 509 },
+  // Audi 3.7 TDI 120-degree V6 diesel, one big variable-geometry turbo and particulate filters: soft rounded pulses deep in a
+  // muffled band, diesel clatter at idle, no overrun bangs, and the turbo's whoosh and whine carrying the sound
+  r18: { ...ENGINES.v6, fire: even(6, [0, 1]), on: [5, 22], off: [7, 26], cylVar: 0.05, offVar: 0.12, bankGain: 0.7, bankDelay: 0.0004, formants: [[90, 1.4, 5], [260, 2.0, 4], [700, 2.2, 3], [1800, 2.0, 2]],
+    lp: [700, 3200], hp: 30, tilt: 3, drive: 0.7, lope: 0.02, jitter: 4, intake: 0.9, hiss: 1.6, burble: 0.1, chop: 12, disp: 0.8, tick: 0.9, gain: 1.1, top: 0.9, seed: 521,
+    turbo: { ...TURBO, whistle: 1.8, hiss: 2.0, bov: 0, flutter: 0, wg: 0, f0: 900, f1: 3200 } },
+});
+
 // [eng] which roster car a car sounds like: its own id when it has a profile, else the engine named in its description
 // (car.resembles / car.name), so a car added later (another RB26, a second S54, an E46) picks up the right engine
 const SOUND_LIKE = [[/P60|M3 GTR/i, 'rival'], [/Tesla|electric|tri-motor/i, 'tesla'], [/B58|GR Supra|\(A90/i, 'a90'], [/2JZ|Supra/i, 'kaiju'], [/RB26|GT-R \((?:R3[234]|BNR|BCNR)|Skyline GT-R/i, 'ronin'],
@@ -465,6 +506,17 @@ const CAR_SMP = {
 };
 CAR_SMP.s14rb = { ...CAR_SMP.s14, eq: [2, 5, 6], gain: 1.05, pop: [1, 0.9, 0.85, 0.65, 1.0], layer: 0.5 };
 CAR_SMP.e46 = { ...CAR_SMP.ronin, eq: [-1, 3, 3], pop: [0.4, 0.1, 0.4, 0, 1.05], layer: 0.45 };
+// [evrace] recordings under the new cars (layer: the share of each car's own synth voice kept on top)
+CAR_SMP.ioniq5n = { ...CAR_SMP.missile, eq: [-6, 2, -5], gain: 0.9, pop: [0.8, 0.6, 0.7, 0.3, 1.05], layer: 0.5 };   // through speakers: no sub-bass, soft top
+CAR_SMP.hoonicorn = { bands: [['v8_idle'], ['v8_low'], ['v8_mid'], ['v8_high']], eq: [5, 2, 3], gain: 1.18, pop: [1, 0.9, 0.9, 0.7, 0.85], layer: 0.35 };
+CAR_SMP.sti = { ...CAR_SMP.gr86, eq: [6, 2, 1], gain: 1.04, pop: [0.8, 0.5, 0.7, 0.3, 0.92], layer: 0.65 };
+CAR_SMP.delta = { ...CAR_SMP.missile, eq: [1, 2, 2], pop: [1, 0.95, 1, 0.85, 1.0], layer: 0.4 };   // rally anti-lag: dense crackle and bangs
+CAR_SMP.lc500 = { ...CAR_SMP.brawler, eq: [1, 3, 3], gain: 1.12, pop: [0.6, 0.2, 0.6, 0.1, 0.9], layer: 0.3 };
+CAR_SMP.zgt4 = { ...CAR_SMP.r35, eq: [1, 2, 2], gain: 1.08, pop: [0.7, 0.4, 0.6, 0.3, 0.92], layer: 0.5 };
+CAR_SMP.m4gt3 = { ...CAR_SMP.ronin, eq: [0, 3, 4], gain: 1.05, pop: [0.7, 0.4, 0.6, 0.3, 1.0], layer: 0.4 };
+CAR_SMP.amggt3 = { bands: [['v8_idle'], ['v8_low'], ['v8_mid'], ['v8_high']], eq: [3, 3, 3], gain: 1.15, pop: [0.9, 0.6, 0.8, 0.4, 0.9], layer: 0.3 };
+CAR_SMP.lc70 = { bands: [['v8_mid'], ['f40_5900'], ['v10_high']], eq: [-2, 2, 5], gain: 0.95, pop: [0.6, 0.4, 0.5, 0.3, 1.05], layer: 0.4 };
+CAR_SMP.r18 = { bands: [['v6_idle'], ['v6_low']], eq: [2, -6, -12], gain: 0.8, pop: [0, 0, 0, 0, 1], layer: 0.75 };   // diesel: the low loops muffled, the synth's whoosh on top
 const POP0 = [0.6, 0.2, 0.4, 0.1, 1];
 // [loud] Engine loudness per car, in two steps.
 // 1) The loops: integrated loudness of every engine loop (ffmpeg ebur128, the loop played 16x; Dec 3). The car-specific
@@ -480,6 +532,21 @@ const CAR_DB = { tesla: -14, brz: -2.5, gr86: -2, altezza: -1.5, s14: -1, s13: -
   skoll: 2.5, sturm: 3, veloce: 4, rival: 4, tempesta: 4, f1: 4 };   // [f1] a 2011 F1 V8: as loud as the loudest (~130 dB at the car)
 // measured Dec 3 (dev/engine_loud.js; reference = median car, -23.8 dB RMS over both pulls, pre-dynamics)
 const CAR_CAL = { ae86: -2.4, s13: 0.1, laurel: 0, e30: -2.5, fc3s: 0.6, altezza: -0.2, gr86: -4.2, brz: -1.8, s14: 1.3, s14rb: -0.9, missile: 1, s2000: -3.6, z33: 0.3, spindle: 1.4, kaiju: 0.9, r32: -2.1, r33: -1.7, ronin: -1.3, a90: 0, brawler: -0.8, rtr: -1.3, rival: 0.6, c6: -1.1, r35: 0, sturm: 0.6, veloce: 1.6, tempesta: 0.6, skoll: 0.7, tesla: 9.6 };
+// [evrace] loudness: the R18 is famously near-silent (the diesel through two particulate filters: the turbo is what you hear),
+// the EVs as quiet as the Model S, the Ioniq's speakers a little louder, the Hoonicorn and the GT3 / LMP cars at the top of the scale
+Object.assign(CAR_DB, { ioniq5n: -6, taycan: -14, nevera: -12, lc500: 1.5, delta: 1.5, sti: 1, hoonicorn: 4, zgt4: 3, m4gt3: 3.5, amggt3: 4, lc70: 4, r18: -6 });
+Object.assign(CAR_CAL, { ioniq5n: 0, taycan: 9.6, nevera: 9.6, lc500: 0, delta: 0, sti: 0, hoonicorn: 0, zgt4: 0, m4gt3: 0, amggt3: 0, lc70: 0, r18: 0 });   // measured with dev/engine_loud.js like the rest
+// [evrace] per-car electric voices for _evVoice: o = the orders (x motor revolutions per second) of the whine, the reduction-gear
+// hum, the gear mesh and the regen tone; g = their levels and the inverter hiss; top = the motor's top revs; synth = a sound
+// generator layered on top. Model S: the original voice. Nevera R: four motors with straight-cut reduction gears, a higher
+// whine and a loud mesh (the "spaceship" sound). Taycan: lower orders, a stronger hum and the Porsche Electric Sport Sound
+// (a synthesized low tone that rises with speed). Ioniq 5 N: the real motor whine kept low under N Active Sound+.
+const EV_VOICE = {
+  tesla: { o: [6, 1.5, 19, 12.06], g: [1, 1, 1, 1, 1], top: 18000 },
+  nevera: { o: [8, 2, 23, 15.9], g: [1.25, 0.9, 3.2, 1.1, 1.5], top: 21000 },
+  taycan: { o: [4, 1, 14, 9.03], g: [0.85, 1.8, 0.8, 0.9, 0.8], top: 19000, synth: { order: 0.42, base: 38, gain: 0.05, lp: 900 } },
+  ioniq5n: { o: [6, 1.5, 17, 12.06], g: [1, 1, 1.2, 1, 1], top: 21000 },
+};
 const carDb = (car) => { const k = CAR_DB[car.id] !== undefined || CAR_CAL[car.id] !== undefined ? car.id : likeId(car); return (CAR_DB[k] || 0) + (CAR_CAL[k] || 0); };
 const bandFiles = (sd) => [...new Set(sd.bands.flatMap((b) => (Array.isArray(b) ? [b[0]] : [b.on, b.off].filter(Boolean))))];
 const smpDef = (car) => CAR_SMP[likeId(car)] || (car.engine === 'i4' || car.engine === 'i3' || car.engine === 'flat4' ? CAR_SMP.missile : car.engine === 'v8' ? CAR_SMP.brawler
@@ -1029,6 +1096,8 @@ export class DriftAudio {
       c.idle = car.idle > 0 ? +car.idle : Math.max(650, Math.min(1100, c.redline * 0.125));
       if (c.idle > c.redline * 0.5) c.idle = c.redline * 0.5;
       c.turbo = !!car.turbo;
+      c.eShift = car.eShift || null;   // [evrace] N Active Sound+: the synthetic engine follows N e-shift's virtual revs (update's rpm), the motor (motorRpm) whines under it
+      if (c.eShift) { c.engine = 'i4'; c.cylinders = 4; c.turbo = true; c.redline = c.eShift.redline || 7000; c.idle = c.eShift.idle || 1000; }
     }
     this.def = engineDef(c);
     if (!this.ready) return;
@@ -1298,7 +1367,7 @@ export class DriftAudio {
   // [ev] electric motor voice: no samples. A pitch-tracking motor / inverter whine (the motor's electrical order), a
   // lower gear-reduction hum and a faint high gear-mesh order, plus inverter hiss under load. Louder and brighter on
   // power than on regen (lift); silent at standstill. Built the first time an electric car drives.
-  _evVoice(rpm, thr, load, on, K) {
+  _evVoice(rpm, thr, load, on, K, lvl = 1) {
     if (!this.ev) {
       if (!on) return;
       const ctx = this.ctx, V = this.ev = {};
@@ -1311,17 +1380,21 @@ export class DriftAudio {
       V.n = this._loop(this.noiseBuf, 1, null); V.nbp = this._biquad('bandpass', 6500, 2.5, null); V.n.connect(V.nbp); V.ng = this._gain(0, V.lp); V.nbp.connect(V.ng);
     }
     const V = this.ev, t = this._t, set = (p, v, tc) => { if (v - v === 0) p.setTargetAtTime(v, t, tc); };   // [nf] finite only
-    const f = rpm / 60, k = clamp(rpm / 18000, 0, 1.1), live = on ? 1 : 0;
+    const P = EV_VOICE[this.car.id] || EV_VOICE.tesla, O = P.o, Gl = P.g;   // [evrace] the car's own electric voice
+    const f = rpm / 60, k = clamp(rpm / (P.top || 18000), 0, 1.1), live = on ? 1 : 0;
     const fade = sstep(0, 400, rpm) * live, pw = 0.35 + 0.65 * clamp(load, 0, 1), regen = clamp(1 - thr, 0, 1) * sstep(1500, 5000, rpm);
-    set(V.out.gain, (on ? 1 : 0) * K.engine * 0.9, 0.05);
-    set(V.o1.frequency, f * 6, 0.02); set(V.o2.frequency, f * 1.5, 0.02); set(V.o3.frequency, f * 19, 0.02); set(V.o4.frequency, f * 12.06, 0.02);
+    set(V.out.gain, (on ? 1 : 0) * K.engine * 0.9 * lvl, 0.05);
+    set(V.o1.frequency, f * O[0], 0.02); set(V.o2.frequency, f * O[1], 0.02); set(V.o3.frequency, f * O[2], 0.02); set(V.o4.frequency, f * O[3], 0.02);
     set(V.wobG.gain, f * 0.012, 0.1);
-    set(V.g1.gain, fade * (0.045 * pw + 0.018 * regen) * (0.55 + 0.45 * k), 0.04);       // motor / inverter whine
-    set(V.g2.gain, fade * 0.035 * pw * (0.7 + 0.3 * k), 0.05);                           // reduction gear hum
-    set(V.g3.gain, fade * 0.006 * (0.4 + 0.6 * pw) * k, 0.05);                           // gear mesh, high and faint
-    set(V.g4.gain, fade * 0.012 * regen, 0.06);                                          // regen tone (slightly detuned octave)
-    set(V.nbp.frequency, 4500 + 4000 * k, 0.1); set(V.ng.gain, fade * 0.012 * clamp(load, 0, 1) * (0.3 + 0.7 * k), 0.05);
+    set(V.g1.gain, Gl[0] * fade * (0.045 * pw + 0.018 * regen) * (0.55 + 0.45 * k), 0.04);       // motor / inverter whine
+    set(V.g2.gain, Gl[1] * fade * 0.035 * pw * (0.7 + 0.3 * k), 0.05);                           // reduction gear hum
+    set(V.g3.gain, Gl[2] * fade * 0.006 * (0.4 + 0.6 * pw) * k, 0.05);                           // gear mesh, high and faint
+    set(V.g4.gain, Gl[3] * fade * 0.012 * regen, 0.06);                                          // regen tone (slightly detuned octave)
+    set(V.nbp.frequency, 4500 + 4000 * k, 0.1); set(V.ng.gain, Gl[4] * fade * 0.012 * clamp(load, 0, 1) * (0.3 + 0.7 * k), 0.05);
     set(V.lp.frequency, 2600 + 7000 * (0.4 * k + 0.6 * clamp(load, 0, 1)), 0.06);
+    // [evrace] a sound generator on top (Porsche Electric Sport Sound): a filtered saw that rises with the motor, louder on power
+    if (P.synth && !V.syn) { const o = this.ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 40; V.synLp = this._biquad('lowpass', P.synth.lp || 900, 0.9, V.hp); V.synG = this._gain(0, V.synLp); o.connect(V.synG); o.start(); V.syn = o; }
+    if (V.syn) { const Y = P.synth || { order: 0, base: 40, gain: 0 }; set(V.syn.frequency, Y.base + f * Y.order, 0.03); set(V.synG.gain, fade * (Y.gain || 0) * (0.35 + 0.65 * pw) * (0.6 + 0.4 * k), 0.05); }
   }
   _buildEngine() {
     const ctx = this.ctx, E = this.eng = {};
@@ -1561,7 +1634,8 @@ export class DriftAudio {
     // [ev] electric drive (car.engine 'electric'): the engine voice is muted and a motor whine plays instead (_evVoice)
     const isEv = car.engine === 'electric';
     if (isEv !== !!this._evMuted) { const g = E.out.gain; g.cancelScheduledValues(this._t); g.setTargetAtTime(isEv ? 0 : 1, this._t, 0.02); this._evMuted = isEv; }
-    if (isEv || this.ev) this._evVoice(clamp(+s.rpm || 0, 0, car.redline * 1.1), thr, L, isEv, K);
+    if (car.eShift) this._evVoice(clamp(+s.motorRpm || 0, 0, 25000), thr, L, true, K, 0.3);   // [evrace] the Ioniq 5 N's motor under its speakers
+    else if (isEv || this.ev) this._evVoice(clamp(+s.rpm || 0, 0, car.redline * 1.1), thr, L, isEv, K);
 
     // recorded engine: crossfade the two rpm bands around the live revs, each re-pitched to them; the synth steps aside
     // [eng] the synth stays under a recording at the car's `layer` share: its firing-order wave, induction roar and

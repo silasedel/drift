@@ -71,6 +71,41 @@ rims; 1800 mm maximum width); Wikipedia "Red Bull RB7", "2011 Formula One World 
 drag are estimates; docs/car_specs.json (`f1`). Engine loudness: an F1 V8 is among the loudest racing engines (~130 dB at
 the car), so `CAR_DB` puts it with the loudest cars (+4 dB).
 
+## EVs, rally / one-off cars, GT race cars and Le Mans prototypes (Dec 3) — `tools/cars/scripts/roster_evrace.py`
+
+| id | car | model download (source-models/incoming/…) | author / license | changes |
+|---|---|---|---|---|
+| ioniq5n | Hyundai Ioniq 5 N | `2024-hyundai-ioniq-5-n` — Sketchfab download (FBX) | game-derived model (material and texture names follow a racing game's naming); not named; no license file | badges, plates removed; IONIQ 5 lettering, N logos (rims, dash) painted out |
+| taycan | Porsche Taycan Turbo GT (Weissach package) | `2025-porsche-taycan-turbo-gt-weissach-package` — Sketchfab download (FBX) | game-derived model; not named; no license file | badges, plates removed; PORSCHE lettering, crest (wheels), Turbo GT / Weissach lettering (cabin) painted out |
+| nevera | Rimac Nevera R | `rimac-nevera-r-2025-wwwvecarzcom` — Sketchfab "2025 Rimac Nevera R" (GLB) | Ddiaz Design (sketchfab.com/ddiaz-design), CC BY-NC-SA 4.0 (per the GLB's metadata) | badges, maker plate, caliper badges removed; RIMAC / NEVERA lettering (cabin, screens), wheel logo painted out |
+| lc500 | Lexus LC 500 (Artisan Spirits Black Label GT) | `2017-lexus-lc-500-artisan-spirits-black-label-gt` — Sketchfab download (FBX) | game-derived model; not named; no license file | badges, plates, front emblem removed; LEXUS lettering, RAYS / Volk wheel lettering painted out; interior, engine and tires decimated |
+| delta | Lancia Delta HF Integrale Evoluzione II | `free-lancia-delta-hf-integrale-evo-2` — Sketchfab "Free Lancia Delta HF Integrale Evo 2" (FBX, 4K textures) | not named; no license file | shield, logos, plate and club stickers removed; Speedline lettering painted out; 4K textures down to 1K (the 259 MB archive to 4.9 MB) |
+| sti | Subaru Impreza WRX STI (GD, widebody) | `2006-subaru-impreza-wrx-sti-nfs-mobile-widebody` — Sketchfab download (FBX) | game-derived model (Need for Speed mobile naming); not named; no license file | emblems removed; STI, Brembo, BBS lettering and the lamp-cover logos painted out |
+| hoonicorn | Ford Mustang "Hoonicorn" (1965, V2) | `hoonicorn-ken-block` — Sketchfab "Hoonicorn - A tribute to Ken Block (updated)" (GLB) | Chaserfan (sketchfab.com/Chaserfan), CC BY 4.0 (per the GLB's metadata) | every sticker (sponsors, number 43, team names), the rear logo and tire lettering removed; plain paint |
+| zgt4 | Nissan Z GT4 | `2023-nissan-z-gt4` — Sketchfab download (FBX) | game-derived model; not named; no license file | race livery replaced by plain paint; badges, Z emblem and Brembo lettering removed |
+| m4gt3 | BMW M4 GT3 EVO | `2025-bmw-m4-gt3-evo-g82` — Sketchfab download (FBX) | game-derived model; not named; no license file | the decal sheet (M4 GT3 / M / Motorsport / EVO) removed; roundels cut out; AP Racing, alcon and Racelogic lettering painted out |
+| amggt3 | Mercedes-AMG GT3 (2020 Evo) | `2020-mercedes-benz-amg-gt3` — Sketchfab download (FBX) | game-derived model; not named; no license file | windscreen banner, both stars and the decal layer removed; AMG lettering (lamps) painted out |
+| lc70 | Courage LC70 (2006) | `2006-courage-lc70` — Sketchfab "Courage IC70 2006 \| www.vecarz.com" (GLB) | vecarz (sketchfab.com/heynic), CC BY 4.0 (per the GLB's metadata) | race livery, sponsors and race number replaced by plain paint and dark trim; Brembo lettering painted out |
+| r18 | Audi R18 TDI (2011) | `2011-audi-r18-ultra` — Sketchfab download "Audi R18 (2011)" (GLB) | not named; no license file | test-camouflage livery, race numbers and rings removed (plain paint); Michelin lettering painted out; decimated to 217k triangles |
+
+All twelve: no plates on the race cars, the Hoonicorn or the prototypes; plain DRIFT WORLD plates on the road cars.
+The "LC 500 GT" archive is the road car in the Artisan Spirits Black Label GT body kit (a tuner kit), not the Super GT
+GT500 race car, so it is in the sports class.
+
+### Specs, EVs / rally / race cars
+
+Manufacturer figures where published: Hyundai (Ioniq 5 N: 448 kW / 770 Nm with N Grin Boost, 2200 kg, 260 km/h, N e-shift,
+N Active Sound+, N Drift Optimizer), Porsche newsroom (Taycan Turbo GT Weissach: 760 kW overboost, 1340 Nm, 2220 kg, 305 km/h,
+2.2 s, 7:07.55 Nordschleife), Rimac newsroom (Nevera R: 1571 kW, 2340 Nm, 1.81 s, 412 km/h), Lexus pressroom (LC 500), Lancia /
+Wikipedia (Delta Integrale Evo II), Subaru (WRX STI 2006 US: 300 hp, 407 Nm, DCCD 41:59), Speedhunters / Motor1 / Garrett (Hoonicorn
+V2: 410 cu in Roush Yates V8, twin Garrett turbos, methanol, 1400 hp, 1250 lb-ft, Sadev 6-speed sequential), Nissan (Z GT4:
+450 hp, 1410 kg), BMW M (M4 GT3 EVO), Mercedes-AMG (GT3 Evo), Wikipedia and racingsportscars.com (Courage LC70, Audi R18), Audi
+media centre (R18 TDI: more than 397 kW and 900 Nm, single VTG turbo). Estimates are marked in docs/car_specs.json (masses of the
+Nevera R and Hoonicorn, race-car torque, top speeds, 0-100 times and downforce of the race cars). Engine loudness: the Audi R18 is
+famously quiet for a racing car (the diesel exhaust passes through particulate filters; spectators hear the turbo and the tires),
+so `CAR_DB` puts it at -6 dB; GT3 and LMP1 petrol cars at +3.5 to +4 dB; the Hoonicorn with the loudest (+4 dB); the EVs with the
+Model S, the Ioniq 5 N's speakers at -6 dB.
+
 ## Title intro sting [intro]
 
 From the user's own SFX library (`~/Downloads/SFX/03_Other SFX/`), trimmed and encoded to Ogg Opus 96 kbps with ffmpeg:

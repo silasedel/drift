@@ -39,6 +39,21 @@ Formula car [f1]
 
 - Grand Prix Car (2011): Sketchfab, '2011 Red Bull RB7' (2011-redbull-rb7.zip, GLB). Author/license: not stated (material naming follows a racing game); team livery, sponsor logos, names, numbers and tire / wheel lettering painted out, shown in plain paint.
 
+EVs, rally and race cars [evrace]
+
+- Hyundai Ioniq 5 N: Sketchfab, '2024 Hyundai Ioniq 5 N' (2024-hyundai-ioniq-5-n.zip). Author/license: not stated (material naming follows a racing game).
+- Porsche Taycan Turbo GT (Weissach package): Sketchfab, '2025 Porsche Taycan Turbo GT Weissach Package' (2025-porsche-taycan-turbo-gt-weissach-package.zip). Author/license: not stated (material naming follows a racing game).
+- Rimac Nevera R: Sketchfab, '2025 Rimac Nevera R' by Ddiaz Design (sketchfab.com/ddiaz-design). License: CC BY-NC-SA 4.0.
+- Lexus LC 500 (Artisan Spirits Black Label GT): Sketchfab, '2017 Lexus LC 500 Artisan Spirits Black Label GT' (2017-lexus-lc-500-artisan-spirits-black-label-gt.zip). Author/license: not stated (material naming follows a racing game).
+- Lancia Delta HF Integrale Evoluzione II: Sketchfab, 'Free Lancia Delta HF Integrale Evo 2' (free-lancia-delta-hf-integrale-evo-2.zip). Author/license: not stated in the archive.
+- Subaru Impreza WRX STI (GD, widebody): Sketchfab, '2006 Subaru Impreza WRX STI NFS Mobile Widebody' (2006-subaru-impreza-wrx-sti-nfs-mobile-widebody.zip). Author/license: not stated (Need for Speed mobile naming).
+- Ford Mustang "Hoonicorn" (1965, V2): Sketchfab, 'Hoonicorn - A tribute to Ken Block (updated)' by Chaserfan (sketchfab.com/Chaserfan). License: CC BY 4.0. Stickers and logos removed.
+- Nissan Z GT4: Sketchfab, '2023 Nissan Z GT4' (2023-nissan-z-gt4.zip). Author/license: not stated (material naming follows a racing game); livery removed.
+- BMW M4 GT3 EVO: Sketchfab, '2025 BMW M4 GT3 EVO (G82)' (2025-bmw-m4-gt3-evo-g82.zip). Author/license: not stated (material naming follows a racing game); decals removed.
+- Mercedes-AMG GT3 (2020 Evo): Sketchfab, '2020 Mercedes-Benz AMG GT3' (2020-mercedes-benz-amg-gt3.zip). Author/license: not stated (material naming follows a racing game); decals removed.
+- Courage LC70 (2006): Sketchfab, 'Courage IC70 2006 | www.vecarz.com' by vecarz (sketchfab.com/heynic). License: CC BY 4.0. Livery removed.
+- Audi R18 TDI (2011): Sketchfab, '2011 Audi R18 Ultra' (2011-audi-r18-ultra.zip, GLB). Author/license: not stated in the archive; livery removed.
+
 Real-world car specifications: docs/car_specs.json in the project (sources per car).
 
 Driver figure: MPFB2 / MakeHuman human (CC0).

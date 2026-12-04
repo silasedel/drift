@@ -158,7 +158,7 @@ export class Game {
     if (devCar && this.carList.find((c) => c.id === devCar)) this.save.car = devCar;
     this.veh = new Vehicle(this.carOf(this.save.car)._spec);
     { const v = this.veh, c0 = v.contact; v.contact = (px, pz, nx, nz, pen, e, f) => { const h = c0.call(v, px, pz, nx, nz, pen, e, f); if (h > 0.12 && this.damage && this.state === 'play') this.damage.hit(px, pz, nx, nz, h, v); return h; }; }   // [dmg] every wall / prop / bank / car contact can mark the body
-    this.veh.events.shift = (d) => { this.audio.play('shift', { dir: d }); if (this.veh.rpm > this.veh.S.redline * 0.7 && this.exhaust && Math.random() < 0.6) { this.exhaust.pop(0.5); this.audio.play('pop', { intensity: 0.5 }); } };
+    this.veh.events.shift = (d) => { this.audio.play('shift', { dir: d }); if (this.veh.rpm > this.veh.S.redline * 0.7 && !this.veh.S.noPops && this.exhaust && Math.random() < 0.6) { this.exhaust.pop(0.5); this.audio.play('pop', { intensity: 0.5 }); } };
     await this.loadMap(devMap && MAPS[devMap] ? devMap : (MAPS[this.save.map] ? this.save.map : 'lot'));
     this.boot_.set(0.9, 'Rolling the car out');
     await this.loadCarModel(this.save.car);
@@ -274,7 +274,7 @@ export class Game {
     this.model = model; if (!swapG) this.scene.add(model.root);
     this.veh.setSpec(car._spec);
     if (this.exhaust) this.exhaust.attach(model.body || model.root, model.exhausts || []);   // [car] on the sprung body: tips roll / pitch / squat with it
-    this.audio.setCar && this.audio.setCar({ id: car.id, engine: car._spec.engine, cylinders: car._spec.cylinders, idle: car._spec.idle, redline: car._spec.redline, turbo: car._spec.turbo, resembles: car.resembles, name: car.name, sound: car.sound || (car.spec && car.spec.sound) });   // [eng] resembles/name/sound: engine profile for cars without their own
+    this.audio.setCar && this.audio.setCar({ id: car.id, engine: car._spec.engine, cylinders: car._spec.cylinders, idle: car._spec.idle, redline: car._spec.redline, turbo: car._spec.turbo, resembles: car.resembles, name: car.name, sound: car.sound || (car.spec && car.spec.sound), eShift: car._spec.eShift || null });   // [eng] resembles/name/sound: engine profile for cars without their own
     // headlights for night maps (carfx.js replaces them with cookie beams + a tail light on every manifest car)
     for (const l of this.headL) { l.parent && l.parent.remove(l); l.target.parent && l.target.parent.remove(l.target); }
     this.headL = fx ? [] : (model.headlights || []).slice(0, 2).map((p) => { const L = new THREE.SpotLight(0xfff4e0, 0, 110, 0.5, 0.65, 1.6); L.position.copy(p); L.target.position.set(p.x * 0.6, p.y - 0.9, p.z - 30); model.root.add(L); model.root.add(L.target); return L; });
@@ -915,7 +915,7 @@ export class Game {
       }
       if (scoring) sc.update(H, v, { onRoad, impact: v.lastImpact, wallDist, active: true });
       // lift-off overrun pops
-      if (!popped && !v.S.electric && thr0 > 0.75 && inp.throttle < 0.15 && v.rpm > v.S.redline * 0.62 && Math.random() < 0.02) { popped = true; if (this.exhaust) this.exhaust.pop(0.4 + Math.random() * 0.5); this.audio.play('pop', { intensity: 0.7 }); }
+      if (!popped && (!v.S.electric || v.S.eShift) && !v.S.noPops && thr0 > 0.75 && inp.throttle < 0.15 && (v.S.eShift ? (v.vRpm || 0) / (v.S.eShift.redline || 7000) : v.rpm / v.S.redline) > 0.62 && Math.random() < 0.02) { popped = true; if (this.exhaust) this.exhaust.pop(0.4 + Math.random() * 0.5); this.audio.play('pop', { intensity: 0.7 }); }
     }
     v.updateBody(dt);
     if (!(this.run && this.run.fall)) v.y = this._air && this._air.live ? this._air.y : damp(v.y ?? v.groundY, v.groundY ?? 0, 30, dt);   // [coll] (the fall sets its own height); [isl4] the vertical model's height on `air` maps
@@ -937,7 +937,7 @@ export class Game {
     const rpm01 = v.rpm / v.S.redline, load = v.throttle * (v.limiter ? 0.3 : 1);
     if (this.exhaust) this.exhaust.update(dt, { rpm01, throttle: v.throttle, load, speed: v.speed, limiter: v.limiter, cold: this.mapId === 'heights' ? 0.7 : 0 }, this.camera);
     if (this.smoke && this.model.taillights && MAPS[this.mapId].night) { const tl = this.model.taillights; for (let i = 0; i < 2 && i < tl.length; i++) { _v.copy(tl[i]); this.model.root.localToWorld(_v); this.smoke.setLight(i, _v, (this._tlc || (this._tlc = new THREE.Color())).setRGB(1, 0.1, 0.05).multiplyScalar(0.1 + v.brake * 0.45), 3.6); } }
-    this.audio.update && this.audio.update(dt, { rpm: v.rpm, throttle: v.throttle, load, speed: v.speed, slip: this._slipN || (this._slipN = [0, 0, 0, 0]), surface: v.surf[2] === 'road' || v.surf[2] === 'kerb' ? 'road' : v.surf[2] === 'sand' ? 'sand' : 'grass', limiter: v.limiter, boost: v.S.turbo ? v.boost : 0, inside: this.cam.mode === 'hood', surfaces: v.surf, wet: (MAPS[this.mapId].road || {}).wet || 0, handbrake: v.handbrake, clutch: !!inp.clutch, ...this.earProbe(dt, v), water: road.track && road.track.val('river', v.hintS) > 0.5 ? clamp(1 - Math.abs((v.t || 0) - road.track.val('riverT', v.hintS)) / 60, 0, 1) : 0 });
+    this.audio.update && this.audio.update(dt, { rpm: v.S.eShift ? v.vRpm || 0 : v.rpm, motorRpm: v.rpm, throttle: v.throttle, load, speed: v.speed, slip: this._slipN || (this._slipN = [0, 0, 0, 0]), surface: v.surf[2] === 'road' || v.surf[2] === 'kerb' ? 'road' : v.surf[2] === 'sand' ? 'sand' : 'grass', limiter: v.limiter, boost: v.S.turbo ? v.boost : 0, inside: this.cam.mode === 'hood', surfaces: v.surf, wet: (MAPS[this.mapId].road || {}).wet || 0, handbrake: v.handbrake, clutch: !!inp.clutch, ...this.earProbe(dt, v), water: road.track && road.track.val('river', v.hintS) > 0.5 ? clamp(1 - Math.abs((v.t || 0) - road.track.val('riverT', v.hintS)) / 60, 0, 1) : 0 });
     for (let i = 0; i < 4; i++) this._slipN[i] = clamp((v.slipV[i] - 1.5) / 10, 0, 1);
     const kerbN = (v.surf[0] === 'kerb') + (v.surf[1] === 'kerb') + (v.surf[2] === 'kerb') + (v.surf[3] === 'kerb');
     this.remote.hud(dt, { kb: v.speed > 2 ? +(kerbN / 4 * clamp(v.speed / 25, 0.25, 1)).toFixed(2) : 0, wl: +(this._hxW || 0).toFixed(2), spd: Math.round(v.speed * 3.6), gear: v.gear, rpm01: +rpm01.toFixed(2), score: sc.score + Math.round(sc.chain), mult: sc.mult, pr: this.run && (this.run.free || this.run.circuit) ? 1 : 0, slip: +Math.max(this._slipN[2], this._slipN[3]).toFixed(2), ang: Math.round(sc.angle || 0), drift: sc.drifting ? 1 : 0, grade: sc.grade || '', man: this.settings.transmission === 'manual' ? 1 : 0, lim: v.limiter ? 1 : 0, red: v.S.redline, unit: this.settings.units === 'mph' ? 'mph' : 'kmh' });
@@ -1033,7 +1033,9 @@ export class Game {
   pushHUD(dt) {
     const v = this.veh, sc = this.scoring, R = this.run, def = MAPS[this.mapId], road = this.level.road;
     const d = this._hud || (this._hud = {}), mph = this.settings.units === 'mph';
-    d.redline = v.S.redline; d.speed = v.speed * (mph ? 2.237 : 3.6); d.unit = mph ? 'MPH' : 'KM/H'; d.rpm01 = v.rpm / v.S.redline; d.gear = v.gear === -1 ? 'R' : v.gear === 0 ? 'N' : v.S.electric ? 'D' : String(v.gear);   // [ev] electric: D d.limiter = v.limiter;
+    const es = v.S.electric && v.S.eShift;   // [eshift] the Ioniq 5 N: N e-shift's virtual gear and tach on the dash
+    d.redline = es ? es.redline || 7000 : v.S.redline; d.speed = v.speed * (mph ? 2.237 : 3.6); d.unit = mph ? 'MPH' : 'KM/H'; d.rpm01 = es ? (v.vRpm || 0) / d.redline : v.rpm / v.S.redline; d.gear = v.gear === -1 ? 'R' : v.gear === 0 ? 'N' : v.S.electric ? (es ? String(v.vGear || 1) : 'D') : String(v.gear);   // [ev] electric: D
+    d.limiter = v.limiter;
     d.throttle = v.throttle; d.brake = v.brake; d.handbrake = v.handbrake; d.steer = this.input.state.steer;
     d.angle = sc.angle; d.drifting = sc.drifting; d.grade = sc.grade; d.score = sc.score; d.chain = Math.round(sc.chain); d.mult = sc.mult; d.chainT = sc.chainT;
     d.progress = R.loop ? clamp(road.lapS(v.hintS) / road.lapLength, 0, 1) : R.free ? (R.limit ? clamp(R.time / R.limit, 0, 1) : null) : clamp((v.hintS - road.sStart) / (road.sFinish - road.sStart), 0, 1);

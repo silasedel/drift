@@ -1507,6 +1507,479 @@
       ],
       "confidence": "high for mass, rpm limit, engine, gearbox, tire sizes, width; est for power curve, torque, tracks, aero",
       "tireNote": "written out (not as 245/660R13) on purpose: dev/carspecs.mjs then leaves the formula car out of the tire-width grip table, so the road cars' tire mean (cars.js TIRE_MEAN, which every car's grip is normalized to) is unchanged; its slick grip is set in cars.js TUNE.f1"
+    },
+    "ioniq5n": {
+      "name": "Hyundai Ioniq 5 N (2024)",
+      "power": {
+        "kW": 448,
+        "hp": 601,
+        "note": "with N Grin Boost (10 s); 478 kW is not quoted; 448 kW = 609 PS"
+      },
+      "torque": {
+        "Nm": 770,
+        "note": "770 Nm with N Grin Boost, 740 Nm without"
+      },
+      "maxMotorRpm": 21000,
+      "massKg": 2200,
+      "weightFront": 0.53,
+      "wheelbaseMm": 3000,
+      "trackFMm": 1634,
+      "trackRMm": 1647,
+      "tireF": "275 mm wide, 35 series, 21 in (Pirelli P Zero)",
+      "tireR": "275 mm wide, 35 series, 21 in (Pirelli P Zero)",
+      "tireCompound": "summer UHP",
+      "drivetrain": "AWD, front motor 166 kW + rear motor 282 kW; N Torque Distribution (11 front/rear settings), rear e-LSD",
+      "gearbox": {
+        "type": "single-speed reduction; N e-shift simulates an 8-speed DCT (shift jolts, virtual revs)"
+      },
+      "steeringRatio": 12.3,
+      "steerLockDeg": 36.5,
+      "topKmh": 260,
+      "zeroTo100": 3.4,
+      "features": "N e-shift (simulated 8-speed with torque interruptions), N Active Sound+ (synthetic engine through 8 speakers: Ignition / Evolution / Supersonic), N Drift Optimizer (Drift Angle Indicator, Torque Kick Drift), N Grin Boost",
+      "sources": [
+        "https://www.hyundainews.com/en-us/releases/3995",
+        "https://www.caranddriver.com/hyundai/ioniq-5-n-2025",
+        "https://www.hyundai.com/worldwide/en/brand/n/ioniq-5-n"
+      ],
+      "confidence": "high for power, torque, mass, top speed; steering ratio and lock est",
+      "tireNote": "tire sizes written out on purpose ([evrace]): dev/carspecs.mjs leaves these cars out of the road-car tire mean (cars.js TIRE_MEAN), so no other car's grip moves; their tire grip is set in cars.js TUNE"
+    },
+    "taycan": {
+      "name": "Porsche Taycan Turbo GT with Weissach package (2024-)",
+      "power": {
+        "kW": 760,
+        "hp": 1019,
+        "note": "760 kW with launch-control overboost (2 s); 580 kW sustained"
+      },
+      "torque": {
+        "Nm": 1340
+      },
+      "massKg": 2220,
+      "weightFront": 0.48,
+      "wheelbaseMm": 2900,
+      "trackFMm": 1662,
+      "trackRMm": 1650,
+      "tireF": "265 mm wide, 35 series, 21 in (Pirelli P Zero Trofeo RS)",
+      "tireR": "305 mm wide, 30 series, 21 in (Pirelli P Zero Trofeo RS)",
+      "tireCompound": "Trofeo RS (semi-slick, track)",
+      "drivetrain": "AWD, front and rear PSM motors, Porsche Torque Vectoring Plus",
+      "gearbox": {
+        "type": "2-speed rear transmission (1st about 15.5:1, 2nd 8.05:1), single-speed front",
+        "ratioR": [
+          15.56,
+          8.05
+        ]
+      },
+      "steeringRatio": 13.0,
+      "steerLockDeg": 38.0,
+      "rearSteer": {
+        "maxDeg": 2.8
+      },
+      "topKmh": 305,
+      "zeroTo100": 2.2,
+      "sources": [
+        "https://newsroom.porsche.com/en/2024/products/porsche-taycan-turbo-gt-weissach-package-35027.html",
+        "https://www.porsche.com/international/models/taycan/taycan-models/taycan-turbo-gt/"
+      ],
+      "confidence": "high for power, torque, mass, top speed, 0-100; rear ratios, steering ratio and lock est",
+      "tireNote": "tire sizes written out on purpose ([evrace]): dev/carspecs.mjs leaves these cars out of the road-car tire mean (cars.js TIRE_MEAN), so no other car's grip moves; their tire grip is set in cars.js TUNE"
+    },
+    "nevera": {
+      "name": "Rimac Nevera R (2025)",
+      "power": {
+        "kW": 1571,
+        "hp": 2107
+      },
+      "torque": {
+        "Nm": 2340
+      },
+      "massKg": 2200,
+      "massNote": "est: the Nevera is 2150 kg; R figures quoted 2265-2300 kg with options",
+      "weightFront": 0.47,
+      "wheelbaseMm": 2745,
+      "trackFMm": 1690,
+      "trackRMm": 1690,
+      "tireF": "275 mm wide, 35 series, 20 in (Michelin Pilot Sport Cup 2 R)",
+      "tireR": "315 mm wide, 30 series, 21 in (Michelin Pilot Sport Cup 2 R)",
+      "tireCompound": "Cup 2 R (track)",
+      "drivetrain": "AWD, four motors (one per wheel), All-Wheel Torque Vectoring 2",
+      "gearbox": {
+        "type": "single-speed reductions"
+      },
+      "steeringRatio": 12.7,
+      "steerLockDeg": 36.0,
+      "topKmh": 412,
+      "topNote": "412 km/h; 430 km/h with Rimac's oversight",
+      "zeroTo100": 1.81,
+      "sources": [
+        "https://www.rimac-newsroom.com/press-releases/rimac-nevera-r/rimac-introduces-nevera-r-a-new-2107-hp-hypercar",
+        "https://www.motor1.com/news/730067/rimac-nevera-r-revealed/",
+        "https://www.carexpert.com.au/car-news/the-rimac-nevera-r-is-a-1570kw-track-weapon"
+      ],
+      "confidence": "high for power, torque, 0-100; mass, weight split, steering est",
+      "tireNote": "tire sizes written out on purpose ([evrace]): dev/carspecs.mjs leaves these cars out of the road-car tire mean (cars.js TIRE_MEAN), so no other car's grip moves; their tire grip is set in cars.js TUNE"
+    },
+    "lc500": {
+      "name": "Lexus LC 500 (2017-) with the Artisan Spirits Black Label GT kit",
+      "power": {
+        "kW": 351,
+        "hp": 471,
+        "rpm": 7100
+      },
+      "torque": {
+        "Nm": 540,
+        "rpm": 4800
+      },
+      "redline": 7300,
+      "massKg": 1935,
+      "weightFront": 0.52,
+      "wheelbaseMm": 2870,
+      "trackFMm": 1630,
+      "trackRMm": 1635,
+      "tireF": "245 mm wide, 40 series, 21 in run-flat",
+      "tireR": "275 mm wide, 35 series, 21 in run-flat",
+      "tireCompound": "summer",
+      "drivetrain": "RWD, Torsen LSD",
+      "gearbox": {
+        "type": "10-speed automatic (Aisin AWR10L65)",
+        "ratios": [
+          4.923,
+          3.153,
+          2.349,
+          1.879,
+          1.462,
+          1.193,
+          1.0,
+          0.792,
+          0.64,
+          0.598
+        ],
+        "final": 2.937
+      },
+      "steeringRatio": 14.6,
+      "steerLockDeg": 37.0,
+      "topKmh": 270,
+      "zeroTo100": 4.7,
+      "sources": [
+        "https://pressroom.lexus.com/2018-lexus-lc-500-specifications/",
+        "https://www.artisan-spirits.com/"
+      ],
+      "confidence": "high for engine, gearbox, mass; the kit does not change the numbers",
+      "tireNote": "tire sizes written out on purpose ([evrace]): dev/carspecs.mjs leaves these cars out of the road-car tire mean (cars.js TIRE_MEAN), so no other car's grip moves; their tire grip is set in cars.js TUNE"
+    },
+    "delta": {
+      "name": "Lancia Delta HF Integrale Evoluzione II (1993-94)",
+      "power": {
+        "kW": 158,
+        "hp": 212,
+        "rpm": 5750
+      },
+      "torque": {
+        "Nm": 314,
+        "rpm": 2500
+      },
+      "redline": 6500,
+      "massKg": 1340,
+      "weightFront": 0.6,
+      "wheelbaseMm": 2480,
+      "trackFMm": 1500,
+      "trackRMm": 1500,
+      "tireF": "205 mm wide, 45 series, 16 in",
+      "tireR": "205 mm wide, 45 series, 16 in",
+      "tireCompound": "period street radial",
+      "drivetrain": "AWD, epicyclic centre differential 47:53 with a viscous coupling, Torsen rear",
+      "gearbox": {
+        "type": "5-speed manual",
+        "ratios": [
+          3.5,
+          2.176,
+          1.519,
+          1.132,
+          0.929
+        ],
+        "final": 3.111,
+        "note": "ratios est"
+      },
+      "steeringRatio": 15.0,
+      "steerLockDeg": 37.0,
+      "topKmh": 220,
+      "zeroTo100": 5.7,
+      "sources": [
+        "https://en.wikipedia.org/wiki/Lancia_Delta_Integrale",
+        "https://www.lancia.com/"
+      ],
+      "confidence": "high for power, torque, mass, split; gear ratios and steering est",
+      "tireNote": "tire sizes written out on purpose ([evrace]): dev/carspecs.mjs leaves these cars out of the road-car tire mean (cars.js TIRE_MEAN), so no other car's grip moves; their tire grip is set in cars.js TUNE"
+    },
+    "sti": {
+      "name": "Subaru Impreza WRX STI (GD, 2006-07, US)",
+      "power": {
+        "kW": 224,
+        "hp": 300,
+        "rpm": 6000
+      },
+      "torque": {
+        "Nm": 407,
+        "rpm": 4000
+      },
+      "redline": 7000,
+      "massKg": 1495,
+      "weightFront": 0.59,
+      "wheelbaseMm": 2525,
+      "trackFMm": 1495,
+      "trackRMm": 1505,
+      "tireF": "225 mm wide, 45 series, 17 in",
+      "tireR": "225 mm wide, 45 series, 17 in",
+      "tireCompound": "summer",
+      "drivetrain": "AWD, DCCD centre differential 41:59, front helical / rear Torsen LSDs",
+      "gearbox": {
+        "type": "6-speed manual",
+        "ratios": [
+          3.636,
+          2.375,
+          1.761,
+          1.346,
+          0.971,
+          0.756
+        ],
+        "final": 3.9
+      },
+      "steeringRatio": 15.0,
+      "steerLockDeg": 37.0,
+      "topKmh": 255,
+      "zeroTo100": 5.0,
+      "sources": [
+        "https://www.subaru.com/",
+        "https://en.wikipedia.org/wiki/Subaru_Impreza_WRX_STI"
+      ],
+      "confidence": "high for engine, gearbox, mass; steering lock est",
+      "tireNote": "tire sizes written out on purpose ([evrace]): dev/carspecs.mjs leaves these cars out of the road-car tire mean (cars.js TIRE_MEAN), so no other car's grip moves; their tire grip is set in cars.js TUNE"
+    },
+    "hoonicorn": {
+      "name": "Ford Mustang 'Hoonicorn' V2 (1965 Mustang, 2016 build)",
+      "power": {
+        "kW": 1044,
+        "hp": 1400,
+        "note": "quoted as a conservative figure"
+      },
+      "torque": {
+        "Nm": 1695,
+        "note": "1250 lb-ft"
+      },
+      "redline": 7800,
+      "redlineNote": "est",
+      "massKg": 1360,
+      "massNote": "est (not published)",
+      "weightFront": 0.52,
+      "wheelbaseMm": 2743,
+      "tireF": "295 mm wide, 35 series, 18 in (Toyo Proxes R888R)",
+      "tireR": "295 mm wide, 35 series, 18 in (Toyo Proxes R888R)",
+      "tireCompound": "R888R semi-slick (track)",
+      "drivetrain": "AWD, Sadev front and rear differentials, hydraulic handbrake",
+      "gearbox": {
+        "type": "Sadev SC90-24 6-speed sequential"
+      },
+      "engine": "Roush Yates 410 cu in (6.7 L) V8, twin Garrett turbos, methanol, ~21 psi",
+      "steeringRatio": 12.0,
+      "steerLockDeg": 46.0,
+      "steerNote": "gymkhana lock est (carspecs clamps to 46)",
+      "topKmh": 270,
+      "zeroTo100": 2.0,
+      "sources": [
+        "https://www.speedhunters.com/2017/09/hoonicorn-rtr-v2-taking-1400hp-14000ft/",
+        "https://www.motor1.com/news/279067/ken-block-mustang-hoonicorn-v2/",
+        "https://www.garrettmotion.com/news/newsroom/article/ken-blocks-1400-hp-hoonicorn-v2-awd-ford-mustang-is-garrett-boosted"
+      ],
+      "confidence": "high for engine, power, torque, gearbox; mass, top speed, 0-100 est",
+      "tireNote": "tire sizes written out on purpose ([evrace]): dev/carspecs.mjs leaves these cars out of the road-car tire mean (cars.js TIRE_MEAN), so no other car's grip moves; their tire grip is set in cars.js TUNE"
+    },
+    "zgt4": {
+      "name": "Nissan Z GT4 (2023-)",
+      "power": {
+        "kW": 336,
+        "hp": 450
+      },
+      "torque": {
+        "Nm": 600,
+        "note": "443 lb-ft"
+      },
+      "massKg": 1410,
+      "weightFront": 0.53,
+      "lengthMm": 4380,
+      "widthMm": 1870,
+      "wheelbaseMm": 2550,
+      "tireF": "racing slick, 18 in (GT4)",
+      "tireR": "racing slick, 18 in (GT4)",
+      "tireCompound": "race: slicks",
+      "drivetrain": "RWD, LSD",
+      "gearbox": {
+        "type": "6-speed sequential (est)"
+      },
+      "steeringRatio": 12.0,
+      "topKmh": 260,
+      "zeroTo100": 3.9,
+      "aero": {
+        "clA": 1.0,
+        "note": "est"
+      },
+      "sources": [
+        "https://global.nissannews.com/en/releases/nissan-z-gt4-at-the-2022-sema-show",
+        "https://www.thedrive.com/news/the-nissan-z-gt4-race-car-is-here-with-450-hp-and-it-looks-sick"
+      ],
+      "confidence": "high for engine, power, torque, mass; gearbox, top speed, 0-100, aero est; balance of performance changes power and mass by series",
+      "tireNote": "tire sizes written out on purpose ([evrace]): dev/carspecs.mjs leaves these cars out of the road-car tire mean (cars.js TIRE_MEAN), so no other car's grip moves; their tire grip is set in cars.js TUNE"
+    },
+    "m4gt3": {
+      "name": "BMW M4 GT3 EVO (2025)",
+      "power": {
+        "kW": 434,
+        "hp": 582,
+        "note": "up to 590 PS before balance of performance"
+      },
+      "torque": {
+        "Nm": 700,
+        "note": "est"
+      },
+      "massKg": 1300,
+      "massNote": "approx. homologated minimum",
+      "weightFront": 0.48,
+      "lengthMm": 5020,
+      "wheelbaseMm": 2917,
+      "tireF": "racing slick 30/68-18",
+      "tireR": "racing slick 31/71-18",
+      "tireCompound": "race: slicks",
+      "drivetrain": "RWD, mechanical LSD",
+      "gearbox": {
+        "type": "6-speed sequential (Xtrac), paddles"
+      },
+      "steeringRatio": 11.0,
+      "topKmh": 290,
+      "zeroTo100": 3.2,
+      "aero": {
+        "clA": 2.6,
+        "note": "est: ~0.8 t at 250 km/h"
+      },
+      "sources": [
+        "https://www.press.bmwgroup.com/global/article/detail/T0438866EN/",
+        "https://www.bmw-m.com/en/topics/magazine-article-pool/bmw-m4-gt3-evo.html"
+      ],
+      "confidence": "high for engine, gearbox, size; torque, 0-100, aero est",
+      "tireNote": "tire sizes written out on purpose ([evrace]): dev/carspecs.mjs leaves these cars out of the road-car tire mean (cars.js TIRE_MEAN), so no other car's grip moves; their tire grip is set in cars.js TUNE"
+    },
+    "amggt3": {
+      "name": "Mercedes-AMG GT3 Evo (2020)",
+      "power": {
+        "kW": 404,
+        "hp": 542,
+        "note": "about 550 PS before balance of performance"
+      },
+      "torque": {
+        "Nm": 600,
+        "note": "est"
+      },
+      "redline": 7500,
+      "massKg": 1285,
+      "weightFront": 0.47,
+      "lengthMm": 4746,
+      "wheelbaseMm": 2630,
+      "tireF": "racing slick 30/68-18",
+      "tireR": "racing slick 31/71-18",
+      "tireCompound": "race: slicks",
+      "drivetrain": "RWD, transaxle, mechanical LSD",
+      "gearbox": {
+        "type": "6-speed sequential transaxle (Hewland)"
+      },
+      "steeringRatio": 11.0,
+      "topKmh": 285,
+      "zeroTo100": 3.4,
+      "aero": {
+        "clA": 2.6,
+        "note": "est"
+      },
+      "sources": [
+        "https://www.mercedes-amg.com/en/motorsport/customer-racing/gt3.html",
+        "https://en.wikipedia.org/wiki/Mercedes-AMG_GT3"
+      ],
+      "confidence": "high for engine, mass, gearbox; torque, 0-100, aero est",
+      "tireNote": "tire sizes written out on purpose ([evrace]): dev/carspecs.mjs leaves these cars out of the road-car tire mean (cars.js TIRE_MEAN), so no other car's grip moves; their tire grip is set in cars.js TUNE"
+    },
+    "lc70": {
+      "name": "Courage LC70 (2006, LMP1)",
+      "power": {
+        "kW": 450,
+        "hp": 603,
+        "note": "est; restricted Mugen V8 (sources give MF458S 4.5 L for 2006-07)"
+      },
+      "torque": {
+        "Nm": 520,
+        "note": "est"
+      },
+      "redline": 9500,
+      "massKg": 900,
+      "massNote": "2006 LMP1 minimum weight",
+      "weightFront": 0.44,
+      "wheelbaseMm": 2960,
+      "tireF": "racing slick, 18 in (LMP1)",
+      "tireR": "racing slick, 18 in (LMP1)",
+      "tireCompound": "race: slicks",
+      "drivetrain": "RWD, mid engine",
+      "gearbox": {
+        "type": "6-speed sequential, paddles"
+      },
+      "steeringRatio": 10.0,
+      "topKmh": 320,
+      "zeroTo100": 3.0,
+      "aero": {
+        "clA": 4.0,
+        "note": "est"
+      },
+      "sources": [
+        "https://en.wikipedia.org/wiki/Courage_LC70",
+        "https://www.racingsportscars.com/type/archive/Courage/LC70.html"
+      ],
+      "confidence": "high for class, layout, mass; power, torque, aero est",
+      "tireNote": "tire sizes written out on purpose ([evrace]): dev/carspecs.mjs leaves these cars out of the road-car tire mean (cars.js TIRE_MEAN), so no other car's grip moves; their tire grip is set in cars.js TUNE"
+    },
+    "r18": {
+      "name": "Audi R18 TDI (2011, LMP1)",
+      "power": {
+        "kW": 397,
+        "hp": 532,
+        "note": "Audi: more than 397 kW (540 PS)"
+      },
+      "torque": {
+        "Nm": 900,
+        "note": "Audi: more than 900 Nm"
+      },
+      "redline": 5000,
+      "redlineNote": "est",
+      "massKg": 900,
+      "massNote": "2011 LMP1 minimum weight",
+      "weightFront": 0.45,
+      "lengthMm": 4650,
+      "wheelbaseMm": 2950,
+      "tireF": "racing slick, 18 in (Michelin)",
+      "tireR": "racing slick, 18 in (Michelin)",
+      "tireCompound": "race: slicks",
+      "engine": "3.7 L 120-degree V6 TDI, one Garrett variable-geometry turbo, closed-cockpit coupe",
+      "drivetrain": "RWD, mid engine",
+      "gearbox": {
+        "type": "6-speed sequential (est)"
+      },
+      "steeringRatio": 10.0,
+      "topKmh": 330,
+      "zeroTo100": 2.9,
+      "aero": {
+        "clA": 4.3,
+        "note": "est"
+      },
+      "sources": [
+        "https://en.wikipedia.org/wiki/Audi_R18",
+        "https://www.audi-mediacenter.com/en/press-releases/vtg-technology-for-le-mans-success-978"
+      ],
+      "confidence": "high for engine, mass, layout; gearbox, top speed, 0-100, aero est",
+      "tireNote": "tire sizes written out on purpose ([evrace]): dev/carspecs.mjs leaves these cars out of the road-car tire mean (cars.js TIRE_MEAN), so no other car's grip moves; their tire grip is set in cars.js TUNE"
     }
   },
   "steeringMethod": "steerLockDeg = inner road-wheel angle at full lock, derived from published minimum turning radius via Ackermann geometry (outer: asin(L/R)); where turns or ratio was published the derived lock cross-checks within ~5% (S2000, IS300, C6). Ratios marked est assume ~15:1 typical of the era.",
