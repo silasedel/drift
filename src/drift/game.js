@@ -106,7 +106,10 @@ export class Game {
     const q = this.settings.quality === 'auto' ? (this.isTouch ? 'medium' : 'high') : this.settings.quality;
     this.canvas = document.getElementById('game');
     this.renderer = new Renderer(this.canvas, q, { photoreal: true });   // [render] HDR pipeline: see src/core/photoreal.js
-    initTexgen(this.renderer.gl); MAT_QUALITY.normals = q !== 'low';
+    // [tier] 'auto': the GPU's class sets the starting tier before the map loads (Intel / AMD integrated: medium-high, Apple
+    // Silicon: high); the boot benchmark below only moves it within that class's range (renderer.autoTier)
+    if (this.settings.quality === 'auto' && !new URLSearchParams(location.search).has('dev')) { const t0 = this.renderer.autoTier(null, this.isTouch); if (t0 !== q) this.renderer.applyQuality(t0); }
+    initTexgen(this.renderer.gl); MAT_QUALITY.normals = this.renderer.qualityName !== 'low';
     this.level = new Level(this.renderer); this.scene = this.level.scene;
     this.reflect = new Reflections(this.renderer, this.level);                   // [render] car reflection probe + wet-road mirror
     this.camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.12, 9000);
@@ -163,10 +166,10 @@ export class Game {
     // [lead] auto quality keeps 60 FPS: when the lowest render scale still misses it, drop one tier (never below medium)
     // [perf] a tier change rebuilds shaders, shadow maps and render buffers (a freeze of up to seconds, and on some GPUs a
     // driver reset): never while driving. Mid-run it is only noted ('defer') and applied at the next loading screen or menu.
-    this.renderer.onSlow = (last) => { if (this.settings.quality !== 'auto') return false; const n = last ? ['ultra', 'high', 'medium', 'low'] : ['ultra', 'high', 'medium'], k = n.indexOf(this.renderer.qualityName); if (k < 0 || k >= n.length - 1) return false; if (this.state !== 'menu' && this.state !== 'title' && this.state !== 'loading') { this._tierDue = n[k + 1]; return 'defer'; } this.applyTier(n[k + 1]); return true; };
+    this.renderer.onSlow = (last) => { if (this.settings.quality !== 'auto') return false; const n = last ? ['ultra', 'high', 'mhigh', 'medium', 'low'] : ['ultra', 'high', 'mhigh', 'medium'], k = n.indexOf(this.renderer.qualityName); if (k < 0 || k >= n.length - 1) return false; if (this.state !== 'menu' && this.state !== 'title' && this.state !== 'loading') { this._tierDue = n[k + 1]; return 'defer'; } this.applyTier(n[k + 1]); return true; };
     this.renderer.onLost = () => { this.pause(); };
     this.renderer.onRestored = () => { this.level && this.level.setupShadows(this.renderer.q); };
-    if (this.settings.quality === 'auto' && !P.has('dev')) { try { const b = this.autoTier = await this.renderer.benchmarkTier(); if (b && b.tier !== this.renderer.qualityName) { this.renderer.applyQuality(b.tier); this.level.setupShadows(this.renderer.q); } } catch (e) { /* keep the default tier */ } }
+    if (this.settings.quality === 'auto' && !P.has('dev')) { try { const b = await this.renderer.benchmarkTier(), t = this.renderer.autoTier(b, this.isTouch); this.autoTier = { ...(b || {}), bench: b && b.tier, tier: t, gpu: this.renderer.gpuInfo().name }; if (t !== this.renderer.qualityName) { this.renderer.applyQuality(t); this.level.setupShadows(this.renderer.q); } } catch (e) { /* keep the default tier */ } }
     this.booting = false; this.menus.loading(false);
     if (devMap) { this.boot_.el && this.boot_.el.remove(); this.boot_.el = null; }   // [intro] otherwise the title intro ends the boot screen (below)
     // sound needs a first tap or key press; after that the menus and the engine can be heard
@@ -225,7 +228,7 @@ export class Game {
     this.audio.setVolumes({ master: this.muted ? 0 : s.master, engine: s.engine, tires: s.tires, sfx: s.sfx, music: s.music ?? 0.7 });   // [music] music 0 = off (nothing loads)
     this.cam.mode = s.camera || 'chase';
     if (s.quality !== 'auto' && s.quality !== this.renderer.qualityName) { this.renderer.applyQuality(s.quality); this.level.setupShadows(this.renderer.q); }
-    else if (s.quality === 'auto' && this._lastQ && this._lastQ !== 'auto') { const t = (this.autoTier && this.autoTier.tier) || (this.isTouch ? 'medium' : 'high'); if (t !== this.renderer.qualityName) { this.renderer.applyQuality(t); this.level.setupShadows(this.renderer.q); } }   // [qa] back to AUTO from a fixed preset: return to the tier picked for this device
+    else if (s.quality === 'auto' && this._lastQ && this._lastQ !== 'auto') { const t = (this.autoTier && this.autoTier.tier) || this.renderer.autoTier(null, this.isTouch); if (t !== this.renderer.qualityName) { this.renderer.applyQuality(t); this.level.setupShadows(this.renderer.q); } }   // [qa] back to AUTO from a fixed preset: return to the tier picked for this device
     this._lastQ = s.quality;
     // Settings > Graphics rows, on top of the quality tier ('auto' leaves the tier's choice)
     if (this.renderer.setOverrides) { const key = [s.gfxScale, s.gfxAA, s.gfxShadows, s.gfxReflections, s.gfxMotionBlur].join('|'); if (key !== this._gfxKey) { this._gfxKey = key; const sc = s.gfxScale; this.renderer.setOverrides({ scale: sc === undefined || sc === 'auto' ? 'auto' : +sc, aa: s.gfxAA || 'auto', shadows: s.gfxShadows || 'auto', reflections: s.gfxReflections || 'auto', motionBlur: s.gfxMotionBlur || 'auto' }); this.level.setupShadows(this.renderer.q); } }

@@ -133,11 +133,34 @@ export const QUALITY = {
             photo: { taa: false, msaa: 0, fxaa: true, ao: 0, haze: 0, mb: 0, dof: 0, bloomMips: 4, probe: 0, probeSize: 64, planar: 0, farShadow: 0, lampShadow: 0 } },
   medium: { pixelRatio: 1.25,  bloom: true,  antialias: false, bloomScale: 0.35, drawDistance: 0.8, particles: 0.7, shadows: true, shadowSize: 1024, shadowExtent: 380, rays: 12,
             photo: { taa: true, msaa: 0, fxaa: true, ao: 5, haze: 3, rays: 0, mb: 6, dof: 16, bloomMips: 5, probe: 1, probeSize: 128, probeEvery: 2, reflectSmall: false, planar: 0.35, planarEvery: 2, farShadow: 1024, lampShadow: 512 } },
+  // [tier] medium-high: what 'auto' starts laptops with integrated graphics (Intel Iris / UHD, AMD Radeon APUs) on. Medium's
+  // pixel ratio with high's look where it is cheap (2048 shadows, the far shadow map, sun rays, more AO and haze taps, a sharper
+  // car probe), TAA instead of MSAA. Dynamic resolution (down to 0.7) holds 60 fps on top of it. Not in the Settings list: the
+  // presets there stay low / medium / high / ultra; this one is only picked by Auto.
+  mhigh:  { pixelRatio: 1.25, bloom: true,  antialias: false, bloomScale: 0.4,  drawDistance: 0.9, particles: 0.85, shadows: true, shadowSize: 2048, shadowExtent: 450, rays: 16,
+            photo: { taa: true, msaa: 0, fxaa: true, ao: 6, haze: 6, rays: 8, mb: 8, dof: 20, bloomMips: 6, probe: 1, probeSize: 192, probeEvery: 2, reflectSmall: false, planar: 0.4, planarEvery: 2, farShadow: 1024, lampShadow: 512 } },
   high:   { pixelRatio: 1.5,  bloom: true,  antialias: true,  bloomScale: 0.5,  drawDistance: 1.0, particles: 1.0, shadows: true, shadowSize: 2048, shadowExtent: 520, rays: 24,
             photo: { taa: true, msaa: 4, fxaa: true, ao: 8, haze: 10, rays: 14, mb: 10, dof: 24, bloomMips: 6, probe: 1, probeSize: 256, planar: 0.5, farShadow: 2048, lampShadow: 1024 } },
   ultra:  { pixelRatio: 2.0,  bloom: true,  antialias: true,  bloomScale: 0.5,  drawDistance: 1.0, particles: 1.0, shadows: true, shadowSize: 4096, shadowExtent: 700, rays: 32,
             photo: { taa: true, msaa: 4, fxaa: true, ao: 12, haze: 16, rays: 20, mb: 12, dof: 40, bloomMips: 7, probe: 2, probeSize: 512, planar: 0.6, farShadow: 2048, lampShadow: 1024 } },
 };
+// [tier] the tiers from cheapest to richest (onSlow walks down this list; 'auto' clamps within it)
+export const TIERS = ['low', 'medium', 'mhigh', 'high', 'ultra'];
+// [tier] the GPU's class from its WebGL renderer string (WEBGL_debug_renderer_info; Chrome / Edge / Firefox give the real
+// name, e.g. "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics Direct3D11 ...)", "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, ...)"):
+//   soft: a software rasterizer (SwiftShader, llvmpipe, Microsoft Basic Render)   apple: Apple Silicon (M1 and later)
+//   igpu: integrated (Intel UHD / Iris / Xe, AMD "Radeon Graphics" / Vega / 680M / 780M APUs)
+//   dgpu: discrete (NVIDIA, AMD Radeon RX / Pro, Intel Arc)   mobile: phone / tablet GPUs   unknown: masked or unrecognised
+export function gpuClass(name = '') {
+  const n = String(name).toLowerCase();
+  if (/swiftshader|llvmpipe|softpipe|software|basic render/.test(n)) return 'soft';
+  if (/apple m\d|apple gpu/.test(n)) return 'apple';
+  if (/adreno|mali|powervr|apple a\d/.test(n)) return 'mobile';
+  if (/intel/.test(n) && !/\barc\b/.test(n)) return 'igpu';
+  if (/radeon(\(tm\))? graphics|radeon vega|vega \d+ graphics|radeon \d{3}m\b|amd custom gpu/.test(n)) return 'igpu';
+  if (/nvidia|geforce|quadro|rtx|gtx|radeon|firepro|\barc\b/.test(n)) return 'dgpu';
+  return 'unknown';
+}
 // dev overrides: ?aa=taa|msaa|fxaa|none picks the anti-aliasing path whatever the tier (comparisons), ?drs=1 forces dynamic resolution on
 const URLQ = typeof location !== 'undefined' ? new URLSearchParams(location.search) : new Map();
 if (URLQ.has('dev')) for (const k in QUALITY) QUALITY[k].photo.taaBurst = 6;
@@ -327,13 +350,40 @@ export class Renderer {
     // cost scales roughly with pixels: project this tier's time onto the others
     const px = (n) => Math.min(window.devicePixelRatio || 1, QUALITY[n].pixelRatio) ** 2, here = px(this.qualityName) || 1, budget = 1000 / 60 * 0.8;
     const est = (n, k) => ms * px(n) / here * k;                  // k: rough feature cost relative to this tier
-    const rel = { low: 0.45, medium: 0.68, high: 1, ultra: 1.15 }, k0 = rel[this.qualityName] || 1;
+    const rel = { low: 0.45, medium: 0.68, mhigh: 0.82, high: 1, ultra: 1.15 }, k0 = rel[this.qualityName] || 1;
     let tier = 'low';
-    for (const n of ['ultra', 'high', 'medium']) {
-      let e = est(n, rel[n] / k0); if (n === 'medium') e *= 0.72;   // medium at the 0.8 render scale dynamic resolution may use (0.64 of the pixels, some costs fixed)
+    for (const n of ['ultra', 'high', 'mhigh', 'medium']) {
+      let e = est(n, rel[n] / k0); if (n === 'medium' || n === 'mhigh') e *= 0.6;   // at the 0.7 render scale dynamic resolution may use (0.49 of the pixels, some costs fixed)
       if (e <= budget * (n === 'ultra' ? 0.65 : 1)) { tier = n; break; }   // ultra only with real headroom
     }
     return { tier, ms: +ms.toFixed(2), calib, how };
+  }
+  // [tier] the GPU's renderer string and class (gpuClass), read once
+  gpuInfo() {
+    if (this._gpu) return this._gpu;
+    let name = '';
+    try { const c = this.gl.getContext(), e = c.getExtension('WEBGL_debug_renderer_info'); name = String((e && c.getParameter(e.UNMASKED_RENDERER_WEBGL)) || c.getParameter(c.RENDERER) || ''); } catch (er) { name = ''; }
+    return (this._gpu = { name, cls: gpuClass(name) });
+  }
+  // [tier] The 'auto' tier. A one-shot benchmark (benchmarkTier: ~10 frames of the menu scene at boot) is noisy and judged the
+  // whole frame at full resolution, so laptops with Intel graphics landed on LOW. The GPU's class now sets the range and the
+  // benchmark only moves within it; dynamic resolution (autoScale) then holds 60 fps by render scale (1 .. 0.7) and only
+  // when that is not enough does onSlow step down one tier (TIERS), mid-run deferred to the next loading screen.
+  //   apple (M1+)       HIGH at least, ULTRA when the benchmark has the headroom
+  //   igpu (Intel, AMD APU) MEDIUM-HIGH (mhigh); HIGH when the benchmark says it fits
+  //   dgpu              MEDIUM-HIGH at least, else what the benchmark says
+  //   soft              LOW (software rendering)
+  //   touch devices     MEDIUM unless the benchmark says otherwise (as before)
+  //   unknown           the benchmark, never below MEDIUM; HIGH without one
+  // bench: benchmarkTier()'s result or null (hidden tab, no timing).
+  autoTier(bench, touch = false) {
+    const cls = this.gpuInfo().cls, b = bench && bench.tier, at = (n) => TIERS.indexOf(n), clampT = (t, lo, hi) => TIERS[Math.max(at(lo), Math.min(at(hi), at(t) < 0 ? at(lo) : at(t)))];
+    if (cls === 'soft') return 'low';
+    if (touch || cls === 'mobile') return b ? clampT(b, 'low', 'high') : 'medium';
+    if (cls === 'apple') return clampT(b || 'high', 'high', 'ultra');
+    if (cls === 'igpu') return clampT(b || 'mhigh', 'mhigh', 'high');
+    if (cls === 'dgpu') return clampT(b || 'high', 'mhigh', 'ultra');
+    return b ? clampT(b, 'medium', 'ultra') : 'high';
   }
   resize() {
     const w = window.innerWidth, h = window.innerHeight;
@@ -384,9 +434,10 @@ export class Renderer {
     const avg = D.acc / D.n * 1000, gpu = pipe.gpuMs || 0; D.n = 0; D.acc = 0; D.avg = avg;
     if (!D.hz) D.hz = 60;
     if (avg < 10.4 && D.hz !== 120 && !D.no120) D.hz = 120;                          // frames this short: a high-refresh display
-    // [lead] keep it crisp: render scale only goes to 0.8 before effects are traded instead (tier drop, never below medium);
-    // below 0.8 only once medium is reached. At 120 Hz the scale stays >= 0.9: past that, 60 Hz at full sharpness wins.
-    const fm = 1000 / D.hz, budget = fm * 0.82, soft = D.hz === 120 ? 0.9 : 0.8;
+    // [lead] keep it crisp: render scale only goes to 0.7 before effects are traded instead (tier drop, never below medium);
+    // below 0.7 only once medium is reached. At 120 Hz the scale stays >= 0.9: past that, 60 Hz at full sharpness wins.
+    // [tier] (was 0.8) resolution is tried first, a tier only when it cannot hold 60: TAA upsamples 0.7 cleanly
+    const fm = 1000 / D.hz, budget = fm * 0.82, soft = D.hz === 120 ? 0.9 : 0.7;
     const floor = D.hz === 120 ? 0.9 : (D.tierFloor ? Math.max(D.min, 0.6) : soft);
     let i = L.indexOf(pipe.scale); if (i < 0) i = 0;
     const slow = avg > fm * 1.1 || gpu > budget * 1.1;
@@ -396,7 +447,7 @@ export class Renderer {
       D.stuck = (D.stuck || 0) + 1; if (D.stuck < 3) return; D.stuck = 0;
       if (D.hz === 120) { D.hz = 60; D.no120 = true; i = 0; D.cool = 4; }              // settle for 60, full sharpness
       else if (!D.tierFloor && (D.slowR = this.onSlow ? this.onSlow() : false) === true) { i = 0; D.cool = 6; }     // cheaper effects, full sharpness
-      else if (D.slowR === 'defer') { if (i < L.length - 1 && L[i + 1] >= 0.7) { i += 1; D.cool = 4; } else return; }   // mid-run: a little softer until the next menu
+      else if (D.slowR === 'defer') { if (i < L.length - 1 && L[i + 1] >= 0.6) { i += 1; D.cool = 4; } else return; }   // mid-run: a little softer until the next menu
       else if (!D.tierFloor) { D.tierFloor = true; return; }                          // at medium: now resolution may go lower
       else if (this.onSlow && this.onSlow(true) === true) { i = 0; D.cool = 6; }               // last resort on a very weak machine: low
     } else if (i > 0 && D.cool <= 0 && avg < fm * 1.04 && (!gpu || gpu * (L[i - 1] / L[i]) ** 2 < budget * 0.85)) { i--; D.cool = gpu ? 2.5 : 8; D.stuck = 0; }
