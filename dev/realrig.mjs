@@ -101,7 +101,7 @@ const R = {
   turnin(id, dev) { const o = seq(id, dev, { turnin: true, secs: 4 }); return `max ${Math.round(Math.max(o.mx, o.pk))}${sp(o) || ' no spin'}`; },
   // turn in, then countersteer held + gas: the drift should be SUSTAINED (angle range 1.5-6 s, km/h at 6 s)
   cnt(id, dev) { const o = seq(id, dev, { thr: 0.8 }); return `${Math.round(o.mn)}-${Math.round(o.mx)} ${Math.round(o.kmh)}kmh${sp(o)}`; },
-  cntT(id, dev) { const o = seq(id, dev, { thr: -1 }); return `${Math.round(o.mn)}-${Math.round(o.mx)} ${Math.round(o.kmh)}kmh${sp(o)}`; },
+  cntT(id, dev) { const o = seq(id, dev, { thr: -1, t0: +(process.env.T0 || 0.8), kp: +(process.env.KP || 4), kd: +(process.env.KD || 4) }); return `${Math.round(o.mn)}-${Math.round(o.mx)} ${Math.round(o.kmh)}kmh${sp(o)}`; },
   // held drift, then the countersteer let go (gas kept): tightens and spins
   rel(id, dev) { const o = seq(id, dev, { thr: 0.8, relAt: 2, p2: 'rel' }); return `pk ${Math.round(o.pk)}${sp(o) || ' no spin'}`; },
   // held drift, then the steering back into the turn (gas kept): steeper, spins

@@ -125,7 +125,10 @@ export class Vehicle {
     // [cnt] the assist's countersteer scaling (see above): wheel = input x (front axle path + cntMargin x peak slip)
     if (a > 0 && u > 3 && sIn * betaR > 0) {
       const travA = Math.atan2(vFrontR, Math.max(Math.abs(u), 1));                               // + = front axle moving right
-      const sc = sAbs * (Math.abs(travA) + S.slipPeakA * (digital ? (S.cntKeyMargin ?? -0.6) : (S.cntMargin ?? 0.5)));   // (a key is all or nothing: held, it is a modest countersteer, just inside the path)
+      // a held key = the hold point (0.6x the peak slip inside the path); a stick reaches the same hold point at cntHoldIn
+      // (80%) of its travel, less = less countersteer (the angle grows), more = past it up to cntMargin outside (a catch)
+      const pA = Math.abs(travA), hold = Math.max(0, pA + S.slipPeakA * (S.cntKeyMargin ?? -0.6)), hIn = S.cntHoldIn ?? 0.8;
+      const sc = digital ? sAbs * hold : sAbs <= hIn ? sAbs / hIn * hold : lerp(hold, pA + S.slipPeakA * (S.cntMargin ?? 0.5), (sAbs - hIn) / (1 - hIn));
       const w = Math.min(1, a * 1.5) * clamp((Math.abs(betaR) - 0.1) / 0.1, 0, 1);
       target = lerp(target, -sgIn * Math.min(sc, cntLkMax), w);
     }
