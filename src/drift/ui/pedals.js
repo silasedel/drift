@@ -7,6 +7,8 @@
 // `rotated()` → true when the whole UI is CSS-rotated by +90° (the pad page does that in portrait so it works with
 // the OS rotation lock on); widgets then read the pointer along the swapped axis.
 
+import { noZoom } from './nozoom.js';
+
 export const h = (tag, cls, parent, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; if (parent) parent.appendChild(e); return e; };
 export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 export const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -164,6 +166,7 @@ export function makeSteer(parent, { onChange, rotated, label = 'STEER' } = {}) {
 
 /** Stop the browser's pinch / double-tap zoom and rubber-banding while a full-screen control layer is up. */
 export function guardGestures(el) {
+  noZoom();   // the document-wide guard as well (iOS ignores the viewport's user-scalable=no)
   const stop = (e) => { if (e.cancelable) e.preventDefault(); };
   el.addEventListener('gesturestart', stop); el.addEventListener('gesturechange', stop);
   el.addEventListener('dblclick', stop);
