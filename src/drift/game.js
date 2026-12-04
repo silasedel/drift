@@ -693,7 +693,8 @@ export class Game {
     // count their runoff (up to the barrier line) as surface; a map can set respawnOff.edge.
     const N = this.nearRoad(dt), dOff = N ? N.d : 0;
     const gBeyond = N ? N.beyond + this._offEdge - road.railOff : beyond, gBelow = N ? -N.dy : below;   // past the rail line / under the surface
-    const falling = (N && N.beyond > 0.5 && gBelow > 8) || (!!O && gBeyond > 0 && gBelow > 2.5), off = falling || dOff > OFF_DIST;
+    const Air = this._air, aloft = !!(Air && Air.live && Air.on && Air.t < 4 && N && N.dy > 0);   // [isl4] a long flight off a jump, high over a road that drops away under it, is not lost: only once it comes down
+    const falling = (N && N.beyond > 0.5 && gBelow > 8) || (!!O && gBeyond > 0 && gBelow > 2.5), off = falling || (dOff > OFF_DIST && !aloft);
     R.offT = off ? (R.offT || 0) + dt : 0;
     const wait = falling ? 0.45 : OFF_TIME;
     if (R.offT > 0) this.fade = Math.max(this.fade, Math.min(1, (R.offT - (wait - Math.min(wait, 0.35))) / Math.min(wait, 0.35)) + dt * 1.4);   // black over the last 0.35 s only: a wide slide that comes back stays clear
