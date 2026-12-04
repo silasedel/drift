@@ -878,10 +878,10 @@ function buildVista(level) {
   {
     const aDn = aUp + Math.PI; let best = null;
     for (let k = 0; k < 2400; k++) {   // the nearest flat low ground on the far shore of the bay or in a valley mouth
-      const a = aDn + (hash(k * 3.7 + 1) - 0.5) * 2 * Math.PI * 0.75, r = R0 + 200 + hash(k * 5.1 + 2) * 3300, y = H(a, r), rel = y - sea;
+      const a = aDn + (hash(k * 3.7 + 1) - 0.5) * 2 * Math.PI * 0.75, r = R0 + 120 + hash(k * 5.1 + 2) * 3300, y = H(a, r), rel = y - sea;   // [gapB] from nearer in
       if (rel < 2 || rel > 45) continue;
       let lo = 1e9, hi = -1e9; for (let i = 0; i < 8; i++) { const da = Math.cos(i * 0.785) * 130 / r, dr = Math.sin(i * 0.785) * 130, h = H(a + da, r + dr); lo = Math.min(lo, h); hi = Math.max(hi, h); }
-      if (lo - sea < 1) continue; const sc = hi - lo + 0.003 * (r - R0);
+      if (lo - sea < 1) continue; const sc = hi - lo + 0.012 * (r - R0);   // [gapB] nearer weighs more: the town sits in view below the road
       if (!best || sc < best.sc) best = { a, r, sc };
     }
     if (best) {
@@ -904,6 +904,15 @@ function buildVista(level) {
         if (hash(seed * 9.1) < 0.45) lit.push(x, y + 2 + hash(seed) * 3, z);
       }
       if (items.length) instanceTown(level, items, 'sakura:valley-town');
+      // [gapB] a white kei truck (a Japanese mini truck: cab-over, a flat bed with drop sides) parked in front of a house
+      { const hh = items.reduce((b, it) => (!b || Math.hypot(it[0] - ox, it[2] - oz) < Math.hypot(b[0] - ox, b[2] - oz) ? it : b), null);
+        if (hh) { const kg = new THREE.Group(), white = new THREE.MeshStandardMaterial({ color: 0xf2f2ee, roughness: 0.4, metalness: 0.2 }), dark = new THREE.MeshStandardMaterial({ color: 0x1c1d20, roughness: 0.7 }), glass = new THREE.MeshStandardMaterial({ color: 0x223040, roughness: 0.1, metalness: 0.3 });
+          const bx = (w, h, d, x, y, z, m) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = true; kg.add(o); };
+          bx(1.4, 1.25, 1.25, 0, 1.05, 1.05, white); bx(1.3, 0.55, 0.05, 0, 1.35, 1.69, glass); bx(1.4, 0.12, 2.0, 0, 0.62, -0.55, white);
+          for (const [x, z] of [[-0.7, -0.55], [0.7, -0.55]]) bx(0.04, 0.3, 2.0, x, 0.83, z, white); bx(1.4, 0.3, 0.04, 0, 0.83, -1.55, white); bx(1.4, 0.75, 0.04, 0, 1.0, 0.43, white);
+          for (const [x, z] of [[-0.62, 1.05], [0.62, 1.05], [-0.62, -0.95], [0.62, -0.95]]) { const wq = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.18, 12), dark); wq.rotation.z = Math.PI / 2; wq.position.set(x, 0.27, z); kg.add(wq); }
+          const yaw = hh[3], fx = Math.sin(yaw), fz = Math.cos(yaw), px = hh[0] + fx * 7 + Math.cos(yaw) * 2.5, pz = hh[2] + fz * 7 - Math.sin(yaw) * 2.5;
+          kg.position.set(px, Hxy(px, pz) - 0.05, pz); kg.rotation.y = yaw + Math.PI / 2; kg.name = 'sakura:kei-truck'; level.root.add(kg); level.sakuraKei = [Math.round(px), Math.round(pz)]; } }
       const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(spos, 3)); sg.setIndex(sidx); sg.computeVertexNormals();
       const sm = new THREE.MeshStandardMaterial({ color: 0x3b3c3f, roughness: 0.85, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }); const sme = new THREE.Mesh(sg, sm); sme.name = 'sakura:valley-streets'; sme.frustumCulled = false; level.root.add(sme);
       const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(slights, 3));
