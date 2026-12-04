@@ -100,11 +100,19 @@ const backend = url && key ? remote : shared ? sharedStore : local;
 let lastSubmit = 0;
 const NO_BOARD = new Set(['lot', 'airfield']);   // [ui] practice maps (difficulty PRACTICE / free): never posted, whatever the caller does
 
+// [lb] when the online board can't be reached, fall back to this device's board instead of showing "offline";
+// the next successful call switches back to the online board.
+let fellBack = false;
 export const leaderboard = {
-  get kind() { return backend.kind; },
-  get online() { return backend.kind !== 'local'; },
+  get kind() { return fellBack ? 'local' : backend.kind; },
+  get online() { return backend.kind !== 'local' && !fellBack; },
   /** best n rows for a map, best first */
-  top(mapId, n = 5) { return backend.top(String(mapId), Math.max(1, Math.min(100, n | 0))); },
+  async top(mapId, n = 5) {
+    n = Math.max(1, Math.min(100, n | 0));
+    if (backend === local) return local.top(String(mapId), n);
+    try { const r = await backend.top(String(mapId), n); fellBack = false; return r; }
+    catch (e) { fellBack = true; return local.top(String(mapId), n); }
+  },
   /** would this score make the top n of the given list? */
   places(list, score, n = 5) { return score > 0 && (list.length < n || score > list[n - 1].score); },
   /** add a score; rejects with a readable message when the name or score is not accepted */
@@ -116,7 +124,10 @@ export const leaderboard = {
     if (!map || NO_BOARD.has(String(map).replace(/_lap$/, ''))) throw new Error('This map has no leaderboard.');
     const now = Date.now(); if (now - lastSubmit < MIN_GAP) throw new Error('Please wait a moment.');
     lastSubmit = now;
-    return backend.submit({ map: String(map), name: c.name, score, car: String(car || '').slice(0, 40) });
+    const row = { map: String(map), name: c.name, score, car: String(car || '').slice(0, 40) };
+    if (backend === local) return local.submit(row);
+    try { const r = await backend.submit(row); fellBack = false; return r; }
+    catch (e) { fellBack = true; return local.submit(row); }   // kept on this device when the online board is down
   },
   lastName() { try { return localStorage.getItem(NAME_KEY) || ''; } catch (e) { return ''; } },
   rememberName(n) { try { localStorage.setItem(NAME_KEY, n); } catch (e) { /* private mode */ } },
