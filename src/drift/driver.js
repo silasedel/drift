@@ -1,8 +1,10 @@
-// [roster] the driver in every car: a real human model (MPFB2 / MakeHuman, CC0, from the Southline library): a white man,
-// late twenties, light skin (MakeHuman's young caucasian male skin at full 1024 px), short dark brown hair, in street clothes:
-// a black field jacket (MakeHuman male_casualsuit05: collar, flap pockets, seams), an off-white shirt under it, dark rinse
-// slim jeans, black leather shoes and black leather driving gloves, no logos (the suit's stripes, fades and jeans label are
-// recolored out of the texture; the library figure's fedora is cut off), seated and posed per car from the measured cabin (src/drift/driverfit.js: seat crease and backrest angle,
+// [roster] the driver in every car: the user's downloaded racer (source-models/_zips/race-driver.zip: a Ready Player Me
+// figure, rig, racing jacket, trousers, boots and arms) made realistic: its stylized head and helmet are replaced by a real
+// human head (MPFB2 / MakeHuman, CC0, the Southline library's h109: a white man in his late twenties, MakeHuman's young
+// caucasian male skin at its full 1024 px, short dark brown hair; tools/driver/racer_build.py joins it to the racer's
+// Head / Neck bones inside the jacket's collar); every printed graphic of the outfit is gone (plain black leather jacket,
+// charcoal trousers, black boots, black leather driving gloves as material colors; the embossed lettering and badges blurred
+// out of its normal maps, tools/driver/racer_textures.py); seated and posed per car from the measured cabin (src/drift/driverfit.js: seat crease and backrest angle,
 // steering wheel centre / radius / rake, pedal point), then baked to a static mesh (no skinning cost).
 //   - the torso is reclined to the backrest angle and translated until the clothed body touches the cushion and the
 //     backrest (a little foam compression), so he sits IN the seat, back against it, whatever the car
@@ -11,9 +13,9 @@
 //   - the head stays level, looking down the road
 // prepareDriver(entry) loads the figure and bakes the pose ahead of time (the garage awaits it before a car swap, so the
 // car and its driver appear in the same frame); buildDriverMeshes(id) then returns the meshes synchronously.
-//   public/drift/driver/driver.glb (Mixamo-rigged human, Draco: the library's h109), skin.jpg (its skin tile of the library skin
-//   atlas), atlas.webp (2048 x 1024: the recolored suit, hair, shoes, eyes, brows cut from the library clothes atlas; ATLAS below
-//   maps the figure's atlas UVs into it), draco/ (three's Draco decoder)
+//   public/drift/driver/racer.glb (the racer + the head, Draco, ~21k triangles), racer_*_n.jpg (its normal maps), skin.jpg (the
+//   head's skin tile of the library skin atlas), atlas.webp (hair, eyes, brows cut from the library clothes atlas; ATLAS below
+//   maps the head's atlas UVs into it), draco/ (three's Draco decoder)
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
@@ -23,7 +25,8 @@ import { fitOf } from './driverfit.js';
 const BASE = (import.meta.env && import.meta.env.BASE_URL ? import.meta.env.BASE_URL : './') + 'drift/driver/';
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const D2R = Math.PI / 180;
-const SCALE = 0.921;           // the library figure is 1.867 m: a 1.72 m driver
+const ARM_K = 1.07;
+const SCALE = 0.937;           // the racer with its new head is 1.868 m: a 1.75 m driver
 let srcP = null, srcV = null;
 const baked = new Map();        // car id -> [{ geo, mat }]
 const info = new Map();         // car id -> how far each limb had to reach (dev: fit checks)
@@ -43,6 +46,7 @@ const SUIT = [3100, 3332, 3845, 4093], JEANS = [3100, 3740, 3550, 4093];
 // once per source mesh: UVs into the new textures, the hat's triangles dropped
 function retexture(m) {
   const g = m.geometry, uv = g.attributes.uv; if (!uv || g.userData.dwRetex) return; g.userData.dwRetex = true;
+  if (!(Array.isArray(m.material) ? m.material : [m.material]).some((mm) => /^(skinS|atlasC)/.test(mm.name))) return;   // (the head only)
   const skin = (Array.isArray(m.material) ? m.material : [m.material]).some((mm) => /skin/i.test(mm.name)), out = new Float32Array(uv.count * 2), hat = new Uint8Array(uv.count);
   const jacket = g.userData.jacket = new Uint8Array(uv.count);
   for (let i = 0; i < uv.count; i++) {
@@ -65,7 +69,7 @@ function loadSrc() {
   const tl = new THREE.TextureLoader();
   const tex = (f, srgb = true) => new Promise((res, rej) => tl.load(BASE + f, (t) => { t.flipY = false; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; res(t); }, undefined, rej));
   const gl = new GLTFLoader(); gl.setDRACOLoader(new DRACOLoader().setDecoderPath(BASE + 'draco/'));   // the library human is Draco-compressed
-  srcP = Promise.all([gl.loadAsync(BASE + 'driver.glb'), tex('skin.jpg'), tex('atlas.webp')]).then(([g, skin, atlas]) => {
+  srcP = Promise.all([gl.loadAsync(BASE + 'racer.glb'), tex('skin.jpg'), tex('atlas.webp'), ...['top', 'bottom', 'shoe', 'glove'].map((k) => tex('racer_' + k + '_n.jpg', false))]).then(([g, skin, atlas, nTop, nBottom, nShoe, nGlove]) => {
     g.scene.traverse((o) => { if (o.isSkinnedMesh) retexture(o); });
     // skin: light skin with a soft subsurface look (light wrapped round the terminator and a warm scatter at grazing angles,
     // the way a real face never shades to a hard grey edge), fine pore-scale roughness variation; the hands wear black
@@ -103,7 +107,16 @@ function loadSrc() {
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.48, smoothstep(0.3, 0.6, vBoot) * step(gSlot, 0.5));');
     };
     clothM.customProgramCacheKey = () => 'dw-driver-clothes2';
-    return { scene: g.scene, skinM, clothM };
+    // the outfit: plain colors, no prints; the shape (panels, seams' bulges, folds, the boots' soles) from the normal maps
+    // (normalScale y -1: glTF UVs, tangents from derivatives). Smooth black leather jacket and gloves, cotton-twill trousers.
+    const ns = (n, k = 1) => ({ normalMap: n, normalScale: new THREE.Vector2(k, -k) });
+    const outfit = {
+      Wolf3D_Outfit_Top: new THREE.MeshPhysicalMaterial({ name: 'driver:jacket', color: 0x121314, roughness: 0.46, metalness: 0, clearcoat: 0.25, clearcoatRoughness: 0.55, ...ns(nTop) }),
+      Wolf3D_Outfit_Bottom: new THREE.MeshPhysicalMaterial({ name: 'driver:trousers', color: 0x24262a, roughness: 0.88, metalness: 0, sheen: 0.3, sheenRoughness: 0.8, sheenColor: new THREE.Color(0.14, 0.14, 0.15), ...ns(nBottom) }),
+      Wolf3D_Outfit_Footwear: new THREE.MeshStandardMaterial({ name: 'driver:boots', color: 0x0f0f10, roughness: 0.5, metalness: 0, ...ns(nShoe) }),
+      Wolf3D_Body: new THREE.MeshPhysicalMaterial({ name: 'driver:gloves', color: 0x141312, roughness: 0.44, metalness: 0, clearcoat: 0.15, clearcoatRoughness: 0.5, ...ns(nGlove, 0.8) }),
+    };
+    return { scene: g.scene, skinM, clothM, outfit };
   });
   srcP.then((s) => { srcV = s; }, () => { srcP = null; });
   return srcP;
@@ -138,9 +151,12 @@ const slice = () => new Promise((r) => (typeof requestIdleCallback === 'function
 async function pose(src, fit) {
   const root = skClone(src.scene);      // skinned meshes rebound to the cloned bones
   const bones = {}; root.traverse((o) => { if (o.isBone) bones[o.name.replace(/^mixamorig:?/, '')] = o; });
-  const sk = []; root.traverse((o) => { if (o.isSkinnedMesh && (/LOD0/.test(o.name) || /LOD0/.test(o.parent && o.parent.name))) sk.push(o); });
+  const sk = []; root.traverse((o) => { if (o.isSkinnedMesh && !/LOD[12]/.test(o.name + ' ' + (o.parent && o.parent.name))) sk.push(o); });
   const B = (n) => bones[n];
   root.rotation.y = Math.PI; root.scale.setScalar(SCALE);      // the model faces +Z, the car faces -Z
+  // the racer's arms are short for its height (a stylized figure): upper arm and forearm 7 % longer (the hands keep their size),
+  // so he reaches the wheel with his back on the backrest
+  for (const sd of ['Left', 'Right']) { const a = B(sd + 'Arm'), h = B(sd + 'Hand'); if (a && h) { a.scale.setScalar(ARM_K); h.scale.setScalar(1 / ARM_K); } }
   root.updateMatrixWorld(true);
   // rest pose: world quaternions and the rest vectors the targets are expressed against
   for (const b of Object.values(bones)) b.userData.q0 = b.getWorldQuaternion(new THREE.Quaternion());
@@ -244,7 +260,7 @@ async function pose(src, fit) {
   // a far wheel: the shoulders come off the backrest (the upper back leans in, the lower back stays put) until the elbows keep a bend
   const armLen = len('LeftArm', 'LeftForeArm') + len('LeftForeArm', 'LeftHand');
   const reachR = () => Math.max(...grips.map((g) => wp(B(g.s + 'Arm')).distanceTo(g.wrist))) / armLen;
-  for (let i = 0; i < 8 && reachR() > (fit.armReach ?? 0.94); i++) {
+  for (let i = 0; i < 8 && reachR() > (fit.armReach ?? 0.99); i++) {
     for (const n of ['Spine1', 'Spine2']) { const b = B(n); b.quaternion.premultiply(_q.setFromAxisAngle(_v3(b, V(1, 0, 0)), -0.03)); b.updateWorldMatrix(false, true); }
     I.lean = (I.lean || 0) + 3.4;
   }
@@ -297,7 +313,7 @@ async function pose(src, fit) {
     ng.setAttribute('aSuit', new THREE.BufferAttribute(suit, 2)); ng.setAttribute('aBoot', new THREE.BufferAttribute(boot, 1));
     ng.setIndex(g.index); for (const gr of g.groups) ng.addGroup(gr.start, gr.count, gr.materialIndex);
     ng.computeVertexNormals(); ng.computeBoundingSphere();
-    const mats = (Array.isArray(m.material) ? m.material : [m.material]).map((mm) => (/skin/i.test(mm.name) ? src.skinM : src.clothM));
+    const mats = (Array.isArray(m.material) ? m.material : [m.material]).map((mm) => src.outfit[mm.name] || (/skin/i.test(mm.name) ? src.skinM : src.clothM));
     out.push({ geo: ng, mat: mats.length > 1 ? mats : mats[0] });
   }
   if (HC.n) I.head = { c: HC.clone().divideScalar(HC.n).toArray().map((x) => +x.toFixed(3)), back: +HC.back.toFixed(3), top: +HC.top.toFixed(3) };

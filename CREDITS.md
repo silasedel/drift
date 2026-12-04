@@ -156,8 +156,9 @@ first levelled per car by an offline measurement, `CAR_CAL` / `dev/engine_loud.j
 
 ## Driver figure (Dec 3)
 
-The seated driver: an MPFB2 / MakeHuman human (CC0) from the Southline library (`h109`: young caucasian male skin,
-short01 hair, MakeHuman `male_casualsuit05` field jacket, shirt and jeans, `shoes04`), its fedora cut off. The skin is
-its own tile of the library's skin atlas at full size; the clothes atlas is cut down to what the figure uses, the suit
-recolored (black jacket, off-white shirt, dark rinse denim: no stripes, fades or jeans label). Race-driver download
-evaluated and not used: a Ready Player Me avatar (stylized, sponsor graphics baked into the suit, no license file).
+The seated driver is the user's downloaded racer (`source-models/_zips/race-driver.zip`, `source/motoman.zip`): a Ready
+Player Me avatar (rig, racing jacket, trousers, boots, arms; author/license: not stated in the archive). Its stylized
+head, eyes, teeth and helmet are replaced by a realistic MPFB2 / MakeHuman head (CC0, from the Southline library: `h109`,
+young caucasian male skin, short01 hair, eyes, brows). Every printed graphic of the outfit is gone: plain material colors,
+with the embossed lettering and badges blurred out of its normal maps (`tools/driver/racer_build.py`, `racer_textures.py`).
+- `basalt_shore_hd`: coast_rocks_01, Poly Haven (CC0), rebuilt at 24k triangles (was 5k) for the island's shore shelves.

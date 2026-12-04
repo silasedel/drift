@@ -101,7 +101,7 @@ window.F = {
   async entry(id) { return (await listCars()).find((c) => c.id === id); },
   async bones() {
     const gl = new GLTFLoader(); gl.setDRACOLoader(new DRACOLoader().setDecoderPath('/drift/driver/draco/'));
-    const g = await gl.loadAsync('/drift/driver/driver.glb'); g.scene.updateMatrixWorld(true);
+    const g = await gl.loadAsync('/drift/driver/racer.glb'); g.scene.updateMatrixWorld(true);
     const out = {}; g.scene.traverse((o) => { if (o.isBone) { const p = o.getWorldPosition(V()); out[o.name] = [+p.x.toFixed(3), +p.y.toFixed(3), +p.z.toFixed(3), o.parent && o.parent.name]; } });
     const meshes = []; g.scene.traverse((o) => { if (o.isMesh) meshes.push([o.name, o.geometry.attributes.position.count, (Array.isArray(o.material) ? o.material : [o.material]).map((m) => m.name).join(',')]); });
     return { out, meshes };
