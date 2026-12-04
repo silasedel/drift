@@ -1,3 +1,5 @@
+> **Historical.** This is a plan the user marked LATER, and it has not been built. See [ROADMAP.md](ROADMAP.md) for the current state.
+
 # DRIFT WORLD — Cash, Upgrades & Unlocks (plan)
 
 Status: **draft for review**. Nothing here is built yet.

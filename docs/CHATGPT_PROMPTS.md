@@ -1,3 +1,5 @@
+> **Historical.** These image prompts are from the earlier flight game. Current docs start at the [README](../README.md).
+
 # ChatGPT image prompts for DRIFTLINE II
 
 Paste each prompt into ChatGPT (one image per prompt), then drop the resulting images into this chat.

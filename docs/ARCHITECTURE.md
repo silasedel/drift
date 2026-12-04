@@ -1,0 +1,121 @@
+# Architecture
+
+This doc replaces `docs/DRIFT_ARCH.md`. That file is kept as a historical record: its API contracts for the car model,
+FX, HUD and menus are still broadly right, but its maps list and working rules are out of date.
+
+Stack: Three.js r0.187, Vite, ES modules and a plain-DOM UI. There is no framework. The entry point is `index.html`, which loads
+`src/drift/main.js` and then `Game` (`src/drift/game.js`), exposed as `window.__game` for tests. The older flight game is
+`flight.html`, which loads `src/main.js`. It shares `src/core`, `src/run` and `src/game/link.js`.
+
+## Conventions in the code
+
+- Units are meters, kilograms, seconds and radians. Y is up.
+- In the car frame, forward is **-Z**, right is +X and up is +Y. The origin sits on the ground midway between the axles.
+- Wheel order everywhere is `[FL, FR, RL, RR]`.
+- Physics runs at a fixed step of 1/240 s (`H` in `game.js`). The same `Vehicle` code runs headless in Node for the rigs in `dev/`.
+- Comments carry bracketed tags such as `[stab]`, `[isl4]`, `[gapB]` and `[phys]`. Each tag names the work stream that wrote the
+  line, so `grep -rn '\[tag\]' src` finds every piece of one feature.
+
+## Game loop and state: `src/drift/game.js`
+
+`Game` owns everything. `boot()` loads cars and settings, picks the quality tier and shows the title intro. `state` is one of
+`boot | title | menu | loading | countdown | play | paused | results | halted`. `loop()` (rAF) drives `step(dt)`, which
+runs `simulate()` at the fixed 1/240 s step: input, `Vehicle.step`, collisions against road rails and solids, props, and
+scoring. Then come `syncCar`, `updateCamera` and `pushHUD`. `start(mapId)` puts up the loading card, runs `loadMap`, waits for
+assets (`settleLoads`), warms shaders and then runs the countdown. The current run lives in `this.run` (time, laps, falls,
+off-track timers, `finished`). `finish()` and `finishLaps()` end it and show results.
+- `respawnToTrack(s)` is a fair restart. It puts the car a few meters before where it left the tarmac, back on a straighter
+  piece if that point is in a corner, facing along the road and stopped. Off-track, stuck, water, lava and pit falls all
+  use it. It is public because multiplayer reuses it.
+- `airStep(v, road)` is the vertical model for maps with `air` (Volcano Island jumps) and for the edge of any terrain map.
+  The car follows the ground while the ground holds it and goes ballistic when the ground falls away. In the air the tires
+  have no grip. `airPost`, `airFrame` and `landingScore` handle the landing and the jump bonuses.
+- `recoverGPU()` (`[stab]`, **uncommitted, in the working tree**) reloads the scene after a WebGL context loss.
+
+## Physics
+
+- **`vehicle.js`**: the single vehicle model. It is a planar rigid body (x, z, yaw) on the road surface with per-wheel
+  combined-slip tires (a friction ellipse, a round peak and a gradual fall-off), load transfer with suspension lag,
+  load-sensitive grip, an engine torque curve, gearbox and LSD (AWD centers too), turbo lag, clutch kick, ABS, a handbrake that
+  locks the rears, and impulse collisions. There is no traction or stability control. Driver aids only move controls a
+  person has. See [PHYSICS.md](PHYSICS.md).
+- **`cars.js`**: `buildSpec(car)` turns a manifest entry plus `CAR_REAL` into the physics spec. It holds `TUNE` (per-car trims),
+  `DIFF` (diff class to torque bias, floor share and preload), `TIRES` (compound to slide share and fall-off), `measure()` (the
+  test programme), and the `STATS` ratings table (speed, accel, control, drift, braking) read by `ratings()`.
+- **`carspecs.js`**: `CAR_REAL`, the compact real hardware for each car (lock, ratio, weight split, tire widths, compound, diff,
+  AWD center, angle kit, `noclutch`). **Generated** from `docs/car_specs.json` by `node dev/carspecs.mjs`, so don't edit it by hand.
+- **`scoring.js`**: drift scoring. Angle times speed builds a chain, and links, distance and wall taps raise the
+  multiplier. A clean exit banks the chain, while a crash, spin or leaving the road loses it. **New-ground rule** (`[prog]`):
+  a slide only scores while it carries the car past its furthest point along the track this run, so donuts and redone corners pay nothing.
+
+## Maps and scenery
+
+- **`maps.js`**: `MAPS` (13 maps: track geometry, road style, biome or environment, song, targets, flags such as `air`,
+  `loop`, `free`) and `MAP_ORDER` (menu order, also the NEXT MAP order): lot, airfield, circuit, cota, harbor, valley, heights,
+  coast, redrock, city, ring, island, sakura. (Its header comment still says "five drift maps".)
+- **`road.js`**: the paved road along a `Track` (`src/run/track.js`). It builds the surface mesh, markings, kerbs and barriers,
+  plus the exact analytic surface and rail segments the physics drives on.
+- **`world.js`**: `prepareMap` builds a map on top of the shared `Level` (`src/run/level.js`: sky, sun, baked terrain).
+  `looks.js` holds per-map image, exposure and lens settings.
+- **`dress.js`** and the **`dress_*.js`** files: scenery for each map from the prop library, streamed through instanced
+  scatter. There is one file per map set: `dress_lot`, `dress_airfield`, `dress_circuit`, `dress_harbor`, `dress_city`,
+  `dress_coast`, `dress_redrock`, `dress_ring`, `dress_island`, `dress_sakura`. The shared helpers are `dress_kit.js`
+  (procedural sets, lamp pool), `dress_util.js` and `dress_signs.js` (road signs to each country's real standard).
+- **`island_*.js`** (Volcano Island): `island_jump` (Fissure Jump), `island_chasm` (the lava rift on the final straight),
+  `island_trestle` (the timber trestle over the bay), `island_overpass` (decks where the course crosses itself),
+  `island_near` / `island_far` (image impostor islands on the horizon).
+- **`sakura_*.js`** (Sakura Pass): `sakura_extras` (gutter hairpins, the Staircase, the dam crossing, cherry petals,
+  per-step hook) and `sakura_town` (the Japanese coastal town).
+- `assets.js` loads texture sets, props (`public/drift/props/manifest.json`) and skies. Its `PROPS.push` blocks are written
+  by the tools in `tools/env/scripts`.
+
+## Rendering: `src/core/renderer.js`, `src/core/photoreal.js`
+
+- `renderer.js` defines `QUALITY` tiers in the order `TIERS = low, medium, mhigh, high, ultra` (mhigh is picked only by Auto).
+  `autoTier()` sets a range from the GPU class (Apple base M-series and Intel/AMD iGPUs start on mhigh, Pro/Max on high or
+  above), and the boot benchmark (`benchmarkTier`) moves the tier within that range. Dynamic resolution (down to 0.7) holds 60 fps. If
+  that is not enough, `onSlow` drops one tier, and mid-run the drop is deferred to the next loading screen.
+- `photoreal.js` (`PhotoPipeline`) renders the scene to an HDR target. Then come half-res AO and volumetric haze, depth of field
+  (menus, garage), TAA, per-pixel camera **motion blur** while driving (the car masked and sharp), auto exposure, bloom,
+  lens flare, tone mapping (AgX, ACES or Neutral), grade, sharpen or FXAA, and grain.
+- `src/drift/reflect.js` (car probe, planar reflections) and `src/drift/fx/` (smoke, exhaust, skids, dust, weather) plug into it.
+
+## Audio: `src/drift/audio.js`
+
+`DriftAudio` provides:
+- **Engine synthesis.** One cycle oscillator per exhaust bank, with formants and per-car `VOICES`. Recorded loops and samples
+  for some cars come from `CAR_SMP` and `public/drift/audio/`. Tires, wind, road and ambience beds are per map.
+- **Music.** `MUSIC_LISTS` has the playlists for `menu`, `garage` and one per map id; the circuits are silent by design. Each
+  song has its loop points. `SONG_DB` holds per-song dB trims from loudness measurement.
+- **UI sfx.** `play('ui' | 'uiSelect' | 'uiBack' | 'uiTick' | ...)`. `uiTick` is the mechanical tick when changing cars in the garage.
+
+## Garage, menus and the intro
+
+- **`garage.js`**: the 3D showroom with its own scene, swapped into the renderer while the garage page is open. The map stays loaded underneath.
+- **`ui/menus.js`**: title, main menu, garage (car select), car grid with class tabs (`CLASS_ORDER`), map select, pause,
+  results, settings, phone pairing and the loading card. A `[data-nav]` focus model is shared by keyboard, gamepad and touch.
+- **`ui/intro.js`**: the title drop. After PRESS ANY KEY (which also unlocks audio), the first downbeat of the menu song
+  (`hitOffset`/`bpm` in `MUSIC_LISTS.menu`) triggers the punch-in, flash and streak, and the logo and menu swoop in.
+  `syncMusicHit()` is the single place the visual hit is tied to the music.
+
+## Online
+
+- **`leaderboard.js`** + **`leaderboard.config.js`**: `top(mapId, n)` and `submit(...)`. With `supabaseUrl` and
+  `supabaseAnonKey` filled in, it uses Supabase REST. Otherwise it uses the shared object on `api.restful-api.dev` (currently
+  live), and with no config at all it keeps a per-device board. Names pass through `namefilter.js`. See `docs/LEADERBOARD_SETUP.md`.
+- `mp.js` runs lobbies over public MQTT brokers. `remote.js` and `pad.js` are the phone controller; `server/relay.js` is the local relay.
+
+## Cars on screen
+
+- **`carmodel.js`**: loads `public/drift/cars/<id>/car.glb` and upgrades materials for IBL (clear-coat paint, glass,
+  chrome, lamps). It also handles `setPaint`, lights, plates (`addPlates` from manifest `plates`), warm-car caching
+  (`preloadCar`, `trimCars`) and damage (`cardamage.js`, `carbeams.js`).
+- **`driver.js`** + **`driverfit.js`**: the downloaded racer figure, used as is, with its helmet on in every car. It is seated
+  and posed per car from `DRIVER_FIT` (seat crease, backrest angle, wheel center, radius and rake, pedal point) and then baked
+  to a static mesh. (The `driver.js` header still says the helmet is only for the formula car; commit `2cfd587` put it on in every car.)
+
+## Roadside physics
+
+- **`propphys.js`**: movable props as rigid bodies (water barriers, tire stacks, cones, Sakura closure boards). Bodies are
+  planar until hit, then fly and tumble in 3D and settle.
+- **`impacts.js`**: what the car does to the roadside. Breakaway posts fold, light poles fall, and solids resist.

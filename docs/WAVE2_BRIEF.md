@@ -1,3 +1,5 @@
+> **Historical.** This is a record from an earlier work session and may be out of date. Current docs start at the [README](../README.md).
+
 # DRIFT WORLD — shared brief for builders (read this first)
 
 **Wave 3 (current):** the user has now played it by hand on a Mac and on a phone. Their words: "This is actually really good... the graphics are overall good", "this one also looks insanely good". Everything below still applies. Their Mac is the same machine we test on and they may be playing while you work: keep exactly ONE browser tab, stop its game loop whenever you are not capturing (W.ready() does), and close it when done.

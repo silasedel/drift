@@ -1,3 +1,5 @@
+> **Historical.** Superseded by [ARCHITECTURE.md](ARCHITECTURE.md); kept for its original contracts. Start from the [README](../README.md).
+
 # DRIFT WORLD — drift game: shared contracts
 
 A photoreal drifting game (Three.js r0.187, Vite, ES modules, plain DOM UI). Entry: `index.html` → `src/drift/main.js`.

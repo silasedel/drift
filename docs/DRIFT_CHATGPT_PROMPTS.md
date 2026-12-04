@@ -1,3 +1,5 @@
+> **Historical.** These are the image prompts used to make the art in `public/drift/art/`, kept for reference. Current docs start at the [README](../README.md).
+
 # DRIFT WORLD — ChatGPT image prompts
 
 Paste each prompt into ChatGPT (one image per prompt). Save each result with the **file name shown** and drop the

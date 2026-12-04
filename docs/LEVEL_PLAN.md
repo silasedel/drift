@@ -1,3 +1,5 @@
+> **Historical.** This is a record from an earlier work session and may be out of date. Current docs start at the [README](../README.md).
+
 # DRIFT WORLD — level plan (12 maps)
 
 Two practice areas, then two maps at each difficulty, plus two circuits in their own category with no difficulty label. Every map is driven on normal asphalt. What changes between maps is the scenery, the layout, the time of day and the weather.
