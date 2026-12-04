@@ -1038,9 +1038,9 @@ export class PhotoPipeline {
       // [mb] Forza-like strength: the world's streaks grow with the car's speed (about a sixth at 60 km/h, full from ~150 km/h)
       // [mb] x L.mbStrength (default 1.6): the exposure of a fast camera shutter alone left the streaks too short to see at 150 km/h
       // except on the road at the bottom edge; this is a stylised, game-camera amount, still zero at a crawl
-      { const kmh = this.carSpeed * 3.6, x = Math.min(1, Math.max(0, (kmh - 12) / 78)); this.geoU.uMbGain.value = (L.mbSpeedGain === false ? 1 : x * x * (3 - 2 * x)) * (L.mbStrength ?? 4.0) * (P.mbScale ?? 1); }   // [mb2] full from ~90 km/h (drift speeds), x2.6: Forza-strength streaks; Settings low / med / high scale it
+      { const kmh = this.carSpeed * 3.6, ss = (a, b) => { const t = Math.min(1, Math.max(0, (kmh - a) / (b - a))); return t * t * (3 - 2 * t); }; this.geoU.uMbGain.value = (L.mbSpeedGain === false ? 1 : ss(30, 150) + 0.6 * ss(150, 280))   /* [mb3] little at town speeds (~15% of full at 60 km/h), full at 150, and still growing to 1.6x by 280 km/h */ * (L.mbStrength ?? 4.0) * (P.mbScale ?? 1); }   // [mb2] full from ~90 km/h (drift speeds), x2.6: Forza-strength streaks; Settings low / med / high scale it
       this.geoU.uMbShape.value.set(L.mbCentre ?? 0.75, L.mbNear ?? 2.6, L.mbNearM ?? 9, this.w / Math.max(1, this.h));
-      const U = this.mbU; U.tSrc.value = resolved.texture; U.tGeo.value = T.geo.texture; U.uMb.value.set(shutter, L.mbMax ?? 0.2, 2.0 / this.h, this.h);
+      const U = this.mbU; U.tSrc.value = resolved.texture; U.tGeo.value = T.geo.texture; U.uMb.value.set(shutter, L.mbMax ?? 0.28, 2.0 / this.h, this.h);   // [mb3] longer streaks allowed at very high speed
       // [mb2] crash shake smears the whole view (shaken vision): a random shift + roll each frame, by how hard the hit was (pipe.shake 0..1, set by the game)
       { const k = Math.min(1, this.shake || 0), a = Math.random() * 6.2832; U.uShk.value.set(Math.cos(a) * k * 0.028, Math.sin(a) * k * 0.028, (Math.random() - 0.5) * k * 0.08, Math.min(1, k * 2)); }   // [mb] max streak 6 % of the frame height (was 4.5 %): longer road-edge streaks at speed, the far scene still has none
       this.pass(this.mMb, T.lens); src = T.lens;
