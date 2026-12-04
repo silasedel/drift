@@ -1,9 +1,10 @@
 // [isl4] VOLCANO ISLAND: the Fissure Jump in the lava canyon.
 // A fresh fissure has broken the canyon road: the flow heaved the slab up into a ramp and split the road behind it. The road
-// turns (a tight right), rises on the heaved slab (a parabolic ramp: constant vertical curvature, 9.7 degrees at the lip),
-// stops at a broken edge with rebar hanging out, and carries on 8 m further down on the far side of the crack (a landing slope
-// that runs out to level), with lava glowing in the crack below. Off the lip at drift speed (45-70 km/h) the car flies the
-// gap and comes down on the landing slope; too slow and it drops into the crack and is put back on the approach.
+// turns (a tight right), runs 54 m straight, rises on the heaved slab (a parabolic ramp: constant vertical curvature, 9.7
+// degrees at the lip), stops at a broken edge with rebar hanging out, and carries on 24 m further on the far side of the
+// crack (a landing slope that runs out to level), with lava glowing in the crack below. [gapB] Off the lip at 80-100 km/h the
+// car flies the gap (it clears the far edge from ~78 km/h; 100 km/h puts it ~6 m down the landing slope);
+// slower and it drops into the crack and is put back on the approach, far enough back to build the speed again.
 //
 //   sculptJump(track)  before the terrain bake (MAPS.island.track.post): reshapes the road's height profile, opens a gorge in
 //                      the ground under the gap (track channels gap / dropL / dropR) and records track.holes
@@ -12,7 +13,7 @@
 // The car flies with game.js's vertical model (airborne when the ground drops away under its ballistic path).
 import * as THREE from 'three';
 
-const RAMP = 16, LIPA = 0.17, GAP = 8, LAND0 = 0.6, LANDK = 0.3, LANDL = 18, EASE = 12, BACK = 230;
+const RAMP = 16, LIPA = 0.17, GAP = 24, RUNUP = 54, LAND0 = 0.6, LANDK = 0.3, LANDL = 18, EASE = 12, BACK = 230;
 const H = LIPA * RAMP / 2;   // heave at the lip (1.36 m): y = H * x^2 over the ramp, slope LIPA at the lip
 
 // the height added to the road at u metres from the foot of the ramp (u < 0: before it); returns null in the gap
@@ -32,7 +33,7 @@ export function sculptJump(tr) {
   const J = (tr.tags || []).find((g) => g.seg && g.seg.jump); if (!J) return null;
   const ds = tr.ds, n = tr.n;
   // foot of the ramp: a few metres into the tagged straight, snapped so the lip and the far edge fall on samples
-  const iR = Math.ceil((J.s0 + 4) / ds), sR = iR * ds, iT = iR + Math.round(RAMP / ds), iL = iT + Math.round(GAP / ds);
+  const iR = Math.ceil((J.s0 + RUNUP) / ds), sR = iR * ds, iT = iR + Math.round(RAMP / ds), iL = iT + Math.round(GAP / ds);
   const total = RAMP + GAP + LANDL + EASE + BACK, iE = Math.min(n - 1, iR + Math.ceil(total / ds));
   const base = Float32Array.from(tr.py);
   for (let i = iR; i <= iE; i++) {
@@ -43,7 +44,9 @@ export function sculptJump(tr) {
   // the gorge: the ground under the gap falls away (terrain.js carves min(h, floor - drop) where `gap` is set); the channels
   // were smoothed when the track was built, these are written sharp so the crack is no wider than the gap
   for (let i = iT; i <= iL; i++) { const e = i === iT || i === iL ? 0.55 : 1; tr.ch.gap[i] = Math.max(tr.ch.gap[i], e); tr.ch.dropL[i] = Math.max(tr.ch.dropL[i], 7); tr.ch.dropR[i] = Math.max(tr.ch.dropR[i], 7); }
-  tr.holes = [{ s0: iT * ds, s1: iL * ds, i0: iT, i1: iL, sR, back: sR - 40 }];
+  // sR: where a car that fell in is put back (game.js: 14 m before it, rolling at 13 m/s): the start of the run-up straight,
+  // ~80 m before the lip, so the next attempt can reach the speed again
+  tr.holes = [{ s0: iT * ds, s1: iL * ds, i0: iT, i1: iL, sR: Math.max(J.s0 + 14, sR - RUNUP + 14), back: sR - 40 }];
   let b = tr.bounds; for (let i = iR; i <= iE; i++) { b.minY = Math.min(b.minY, tr.py[i]); b.maxY = Math.max(b.maxY, tr.py[i]); }
   tr.jump = { sR, sT: iT * ds, sL: iL * ds, lipY: tr.py[iT], landY: tr.py[iL], angle: LIPA, gap: GAP };
   return tr.jump;
@@ -78,12 +81,15 @@ export function dressJump(level) {
   const conc = { p: [], c: [], i: [] };
   const vtx = (x, y, z, r, g, b) => { conc.p.push(x, y, z); conc.c.push(r, g, b); return conc.p.length / 3 - 1; };
   const edge = (i, dir, seed) => {
-    const rw = road.rw[i] + 0.35, N = 22, h = tr.head[i], fx = Math.sin(h) * dir, fz = Math.cos(h) * dir, y0 = tr.py[i], slope = (tr.py[i + dir] - tr.py[i - dir]) / (2 * ds) * dir;
+    const rw = road.rw[i] + 0.35, N = 44, h = tr.head[i], fx = Math.sin(h) * dir, fz = Math.cos(h) * dir, y0 = tr.py[i], slope = (tr.py[i + dir] - tr.py[i - dir]) / (2 * ds) * dir;
     const top = [], mid = [], bot = [];
     for (let k = 0; k <= N; k++) {
-      const t = -rw + 2 * rw * k / N, bite = (rnd(seed + k * 1.7) - 0.5) * 0.7 + Math.sin(k * 0.9 + seed) * 0.18;   // a ragged line: the slab broke, it was not sawn
+      // [gapB] a torn, jagged line: broad lobes, sawtooth teeth every few decimetres and the odd long tongue of slab (always
+      // out past the road's last sample, where the road mesh ends)
+      const t = -rw + 2 * rw * k / N, tooth = (rnd(seed + k * 2.9) - 0.5) * (rnd(seed + k * 4.3) < 0.4 ? 0.55 : 0.18), tongue = rnd(seed + k * 0.37) < 0.1 ? 0.35 + rnd(seed + k) * 0.5 : 0;
+      const bite = 0.5 + (rnd(seed + k * 1.7) - 0.5) * 0.35 + Math.sin(k * 0.41 + seed) * 0.24 + Math.sin(k * 1.37 + seed * 2.1) * 0.1 + tooth + tongue;
       road.pt(i, t, 0, q); const x = q.x + fx * bite, z = q.z + fz * bite, y = y0 + slope * bite + 0.01;
-      const dk = 0.12 + rnd(seed + k * 3.1) * 0.1, under = 0.45 + rnd(seed + k * 5.3) * 0.35;
+      const dk = 0.12 + rnd(seed + k * 3.1) * 0.12, under = 0.5 + rnd(seed + k * 5.3) * 0.6;
       const sh = 0.8 + 0.4 * rnd(seed + k * 7.7); top.push(vtx(x, y, z, 0.07, 0.07, 0.072)); mid.push(vtx(x - fx * 0.05, y - dk, z - fz * 0.05, 0.1 * sh, 0.095 * sh, 0.09 * sh)); bot.push(vtx(x - fx * (0.1 + rnd(seed + k) * 0.25), y - under, z - fz * (0.1 + rnd(seed + k) * 0.25), 0.2 * sh, 0.17 * sh, 0.14 * sh));   // asphalt over a crushed-rock base, torn
     }
     for (let k = 0; k < N; k++) for (const [A, B] of [[top, mid], [mid, bot]]) { if (dir > 0) conc.i.push(A[k], B[k], A[k + 1], A[k + 1], B[k], B[k + 1]); else conc.i.push(A[k], A[k + 1], B[k], A[k + 1], B[k + 1], B[k]); }
@@ -93,14 +99,21 @@ export function dressJump(level) {
     for (let k = 0; k < N; k++) { if (dir > 0) conc.i.push(lid[k], top[k], lid[k + 1], lid[k + 1], top[k], top[k + 1]); else conc.i.push(lid[k], lid[k + 1], top[k], lid[k + 1], top[k + 1], top[k]); }
     // rebar: the mesh in the base course, snapped and bent at the break
     const bars = [];
-    for (let k = 0; k < 26; k++) {
+    for (let k = 0; k < 54; k++) {
       const t = -rw + 0.3 + (2 * rw - 0.6) * rnd(seed + k * 9.7); road.pt(i, t, 0, q);
-      const len = 0.25 + rnd(seed + k * 2.3) * 0.7, droop = 0.15 + rnd(seed + k * 4.1) * 0.6, yb = y0 - 0.14 - rnd(seed + k) * 0.12;
-      bars.push([q.x, yb, q.z, fx, fz, len, droop, (rnd(seed + k * 6.1) - 0.5) * 0.6]);
+      const len = 0.35 + rnd(seed + k * 2.3) * 1.0, droop = 0.15 + rnd(seed + k * 4.1) * 0.6, yb = y0 - 0.14 - rnd(seed + k) * 0.12;
+      bars.push([q.x + fx * 0.35, yb, q.z + fz * 0.35, fx, fz, len, droop, (rnd(seed + k * 6.1) - 0.5) * 0.6]);
+    }
+    // [gapB] broken slabs still hanging off the edge on their rebar: plates of asphalt and base course tipped down into the crack
+    for (let k = 0; k < 7; k++) {
+      const t = -rw + 0.6 + (2 * rw - 1.2) * (k + rnd(seed + k * 4.7) * 0.7) / 7, w = 0.7 + rnd(seed + k * 3.3) * 1.1, L = 0.6 + rnd(seed + k * 8.1) * 0.9;
+      if (rnd(seed + k * 5.9) < 0.25) continue; road.pt(i, t, 0, q);
+      const pitch = 0.45 + rnd(seed + k * 6.7) * 0.75, reach = 0.55 + rnd(seed + k) * 0.35;
+      plates.push([q.x + fx * (reach + Math.cos(pitch) * L / 2), y0 - 0.12 - Math.sin(pitch) * L / 2, q.z + fz * (reach + Math.cos(pitch) * L / 2), w, 0.24 + rnd(seed + k * 2.1) * 0.1, L, h + (dir > 0 ? 0 : Math.PI), pitch, (rnd(seed + k * 7.3) - 0.5) * 0.5]);
     }
     return bars;
   };
-  const bars = [...edge(hole.i0, 1, 11), ...edge(hole.i1, -1, 37)];
+  const plates = [], bars = [...edge(hole.i0, 1, 11), ...edge(hole.i1, -1, 37)];
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(conc.p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(conc.c, 3)); g.setIndex(conc.i); g.computeVertexNormals();
   const mEdge = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide });
   const me = new THREE.Mesh(g, mEdge); me.castShadow = me.receiveShadow = true; me.name = 'isl4:slab-edges'; grp.add(me);
@@ -113,7 +126,7 @@ export function dressJump(level) {
   im.castShadow = true; im.name = 'isl4:rebar'; grp.add(im);
   // chunks of the broken slab on the gorge walls and in the crack, and a scatter on the ramp's shoulders
   const chunks = [];
-  for (let k = 0; k < 34; k++) {
+  for (let k = 0; k < 80; k++) {
     const i = hole.i0 + Math.floor(rnd(k * 3.3) * (hole.i1 - hole.i0 + 1)), t = (rnd(k * 5.7) - 0.5) * 2 * (road.rw[i] + 1.5); road.pt(i, t, 0, q);
     const y = T ? T.height(q.x, q.z) : tr.py[i] - 5, s = 0.25 + rnd(k * 7.1) * 0.55;
     chunks.push([q.x, y + s * 0.2, q.z, s * (1.4 + rnd(k)), s * 0.35, s, rnd(k * 9.9) * 6.28, (rnd(k * 2.2) - 0.5) * 0.8]);
@@ -121,6 +134,26 @@ export function dressJump(level) {
   const cg = new THREE.BoxGeometry(1, 1, 1), ci = new THREE.InstancedMesh(cg, mEdge.clone(), chunks.length); ci.material.vertexColors = false; ci.material.color.setRGB(0.14, 0.14, 0.145);
   chunks.forEach((c, k) => { Q.setFromEuler(new THREE.Euler(c[7], c[6], c[7] * 0.6)); M.compose(A.set(c[0], c[1], c[2]), Q, S.set(c[3], c[4], c[5])); ci.setMatrixAt(k, M); });
   ci.castShadow = ci.receiveShadow = true; ci.name = 'isl4:slab-chunks'; grp.add(ci);
+  // [gapB] the hanging plates: the asphalt course dark on top, the base course paler (two boxes per plate)
+  const pm = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95 }), pi = new THREE.InstancedMesh(cg, pm, plates.length * 2), E = new THREE.Euler(0, 0, 0, 'YXZ'), O = new THREE.Vector3(), Cc = new THREE.Color();
+  plates.forEach((p, k) => {
+    E.set(p[7], p[6], p[8]); Q.setFromEuler(E);
+    O.set(0, p[4] * 0.3, 0).applyQuaternion(Q); M.compose(A.set(p[0] + O.x, p[1] + O.y, p[2] + O.z), Q, S.set(p[3], p[4] * 0.4, p[5])); pi.setMatrixAt(k * 2, M); pi.setColorAt(k * 2, Cc.setRGB(0.075, 0.075, 0.08));
+    O.set(0, -p[4] * 0.2, 0).applyQuaternion(Q); M.compose(A.set(p[0] + O.x, p[1] + O.y, p[2] + O.z), Q, S.set(p[3] * 0.94, p[4] * 0.6, p[5] * 0.92)); pi.setMatrixAt(k * 2 + 1, M); pi.setColorAt(k * 2 + 1, Cc.setRGB(0.21, 0.19, 0.16));
+  });
+  pi.castShadow = pi.receiveShadow = true; pi.name = 'gapB:hanging-slabs'; grp.add(pi);
+  // [gapB] asphalt rubble on the shoulders either side of both edges (off the wheel paths: the landing stays clean to drive onto)
+  const rub = [];
+  for (const [i, dir] of [[hole.i0, -1], [hole.i1, 1]]) for (let k = 0; k < 26; k++) {
+    const side = k % 2 ? 1 : -1, rw = road.rw[i], t = side * (rw - 0.7 + rnd(k * 3.7 + i) * 1.4), j = Math.max(0, Math.min(road.n - 1, i + dir * Math.floor(rnd(k * 5.1 + i) * 4)));
+    road.pt(j, t, 0, q); const sc = 0.08 + Math.pow(rnd(k * 9.3 + i), 2) * 0.28;
+    rub.push([q.x + (rnd(k * 1.9) - 0.5) * 0.8, tr.py[j] + sc * 0.06, q.z + (rnd(k * 2.7) - 0.5) * 0.8, sc * (1.1 + rnd(k) * 0.6), sc * 0.35, sc * (0.8 + rnd(k * 3.1) * 0.5), rnd(k * 6.1) * 6.28, (rnd(k * 4.4) - 0.5) * 0.3]);
+  }
+  const lump = new THREE.DodecahedronGeometry(0.62, 0); { const a = lump.attributes.position; for (let k = 0; k < a.count; k++) { const x = a.getX(k), y = a.getY(k), z = a.getZ(k), f = 0.75 + 0.5 * rnd(Math.round((x * 7.1 + y * 3.3 + z * 5.9) * 100)); a.setXYZ(k, x * f, y * f, z * f); } lump.computeVertexNormals(); }
+  const lumpM = new THREE.MeshStandardMaterial({ color: 0x1a1a1c, roughness: 0.95, flatShading: true });
+  const ri = new THREE.InstancedMesh(lump, lumpM, rub.length);
+  rub.forEach((c, k) => { Q.setFromEuler(new THREE.Euler(c[7], c[6], c[7] * 0.7)); M.compose(A.set(c[0], c[1], c[2]), Q, S.set(c[3], c[4], c[5])); ri.setMatrixAt(k, M); });
+  ri.castShadow = true; ri.receiveShadow = true; ri.name = 'gapB:edge-rubble'; grp.add(ri);
   // cracks on the heaved ramp: thin dark lines, mostly across it, a few running along (the slab bent up and split)
   const cr = { p: [], i: [] }, iR = Math.round(Jp.sR / ds), iT = hole.i0;
   const crack = (pts, w) => { for (let k = 0; k < pts.length - 1; k++) { const a = pts[k], b = pts[k + 1], dx = b[0] - a[0], dz = b[2] - a[2], l = Math.hypot(dx, dz) || 1, nx = -dz / l * w, nz = dx / l * w, o = cr.p.length / 3; cr.p.push(a[0] - nx, a[1], a[2] - nz, a[0] + nx, a[1], a[2] + nz, b[0] - nx, b[1], b[2] - nz, b[0] + nx, b[1], b[2] + nz); cr.i.push(o, o + 2, o + 1, o + 1, o + 2, o + 3); } };
