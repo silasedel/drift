@@ -127,7 +127,8 @@ NATURE.island = {
   leafTint: { oak_big: [0.42, 0.66, 0.3], oak: [0.5, 0.72, 0.36] },
   bush: { rate: 1.1, tints: [[0.5, 0.74, 0.34], [0.42, 0.66, 0.3], [0.6, 0.8, 0.4], [0.36, 0.58, 0.28]], dry: 0.05, fern: 1 },
   grass: { tint: [0.62, 0.92, 0.42], dry: [0.86, 0.94, 0.5], vary: 0.18, verge: 2.0, field: 0.6, band: 36, below: 160, above: 0.05, kinds: [['tuft', 5], ['tall', 3], ['weed', 1.4], ['seed', 1.2]] },
-  rocks: 0.42, rockSet: ['lavarock', 'basalt_a', 'lavarock'], logs: 0,
+  rocks: 0.42, rockSet: ['lavarock', 'lava_aa2', 'lavarock'], logs: 0,   // [isl4] the HD aa scan for the low-res Poly Haven boulder
+  railClear: 0.75, bushClear: 2.7,   // [isl4] no grass through the guardrail, bushes' crowns behind it
   avoid: islandAvoid,   // [isl2] bare cinder round the climb, nothing on the jetty or on the open cliff-top edge (dress_island.js)
   popFade: true,   // [gapB] the palms and the rainforest hand over to their impostors tree by tree, not through a dithered dissolve (the dotted look)
 };
@@ -217,6 +218,7 @@ async function buildGrass(level, A, rng, N, noise, rockSpots) {
     const cK = clearance(x, z, 18); if (cK < (G.minClear ?? 0.4)) return;   // never on the tarmac or the curbs of any leg of the course
     if (N.avoid && N.avoid(level, x, z)) return;   // [sak]
     if (cK < railOff + 0.5) { if (kind === 'tall' || kind === 'seed') kind = 'tuft'; scale = Math.min(scale, 0.8); }   // mown short between the road edge and the barrier
+    if (N.railClear && road && road.rails && road.rails[0] && cK > railOff - N.railClear && cK < railOff + N.railClear + (kind === 'tall' ? 0.6 : 0)) return;   // [isl4] nothing growing through the guardrail
     const y = terrain.height(x, z); terrain.normal(x, z, nrm, 1.5); if (nrm.y < 0.7) return;
     if (G.below && y > G.below + (rng.next() - 0.5) * 16 && rng.next() > (G.above || 0)) return;
     const v = Math.floor(rng.next() * V), b = 1 - G.vary + rng.next() * G.vary * 2, d = Math.min(1, Math.max(0, dryness));
@@ -409,8 +411,8 @@ export async function dressRoadside(level, A, progress) {
     const fxB = { wind: [0.05, 1.0, 0.012], transl: 0.5, snow: (B && B.snow) || 0, fade: [-2, -1, D * 0.75, D], shrink: true };
     const fxFern = { wind: [0.03, 0.3, 0.008], transl: 0.6, fade: [-2, -1, 55, 75], shrink: true };
     for (let s = sA; s < sB; s += 2.2) for (const side of [-1, 1]) {
-      const u = rng.next(), off = 1.6 + Math.pow(u, 1.5) * 46, ss = s + (rng.next() - 0.5) * 2.2, tt = side * (railT(ss) + off);
-      if (inRiver(ss, tt)) continue;
+      const u = rng.next(), off = (N.bushClear ?? 1.6) + Math.pow(u, 1.5) * 46, ss = s + (rng.next() - 0.5) * 2.2, tt = side * (railT(ss) + off);
+      if (inRiver(ss, tt)) continue;   // [isl4] bushClear: the crowns kept off the rail
       const p = at(ss, tt), cl = noise(p.x * 0.03 + 77, p.z * 0.03), f = terrain.mask(p.x, p.z, 1);
       if (N.noInfield && inside(p.x, p.z)) continue;
       if (N.avoid && N.avoid(level, p.x, p.z)) continue;   // [sak]

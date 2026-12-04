@@ -213,11 +213,11 @@ async function buildJetty(level, A, seaY) {
   // [isl3] the deck edge is finished, not a hard box: a rounded curb drops 12 cm from the road to the timber walkway, and the
   // slab ends in a cast nosing of 25 cm radius that turns down into the fascia (no raised wheel guard to trip on). The same
   // profile is the car's ground (road.opts.edgeY below): off the walkway the car rolls over the nosing and tips into the sea.
-  const WALK = 2.05, NOSE = 0.25, OUT = WALK + NOSE, STEP = 0.12, SLAB = 0.95, CAP = 0.7;
+  const WALK = 2.05, NOSE = 0.25, OUT = WALK + NOSE, STEP = 0.03, SLAB = 0.95, CAP = 0.7, EB = 0.2;   // [isl4] the walkway 3 cm under the road (was a 12 cm step: a gap to the eye), a 20 cm hardwood edge beam against the tarmac
   // [isl4] a low rounded concrete lip along the outer edge of the walkway (the road's own lip: road.lip, 10 cm): at a crawl it
   // holds the wheel short of the edge, at speed the car hops it and goes over the nosing (game.js edgeLip)
   const LIPW = road.lip ? road.lip.w : 0.42, LIP0 = WALK - 0.04 - LIPW, lipJ = (u) => (road.lip ? road.lipY(u) : 0);
-  const geo = { conc: G(), wood: G(), steel: G() };
+  const geo = { conc: G(), wood: G(), steel: G(), beam: G() };
   function G() { return { p: [], n: [], u: [], i: [] }; }
   const q = {};
   // sweep a polyline cross-section along samples ia..ib. Points are [side, offset, up]: t = side * (paved half-width + offset)
@@ -233,9 +233,14 @@ async function buildJetty(level, A, seaY) {
   const arc = (sd, cx, cy, r, a0, a1, n) => Array.from({ length: n + 1 }, (_, k) => { const a = a0 + (a1 - a0) * k / n; return [sd, cx + r * Math.sin(a), cy + r * Math.cos(a)]; });
   for (const sd of [-1, 1]) {
     const f = sd > 0;
-    sweepPoly(geo.conc, [[sd, 0, 0.004], ...arc(sd, 0.0, -0.04, 0.044, 0.2, Math.PI / 2, 3).slice(1), [sd, 0.06, -0.1], [sd, 0.1, -STEP], [sd, 0.16, -STEP]], 2.4, 2.4, f);   // rounded curb
-    sweepPoly(geo.wood, [[sd, 0.16, -STEP], [sd, LIP0, -STEP]], 2.0, 2.0, f);                                                // walkway planks
-    sweepPoly(geo.conc, [[sd, LIP0 - 0.02, -STEP - 0.005], ...Array.from({ length: 9 }, (_, k) => { const u = (k + 0.5) / 9; return [sd, LIP0 + u * LIPW, -STEP + lipJ(u)]; }), [sd, WALK - 0.04, -STEP], ...arc(sd, WALK, -STEP - NOSE, NOSE, 0, Math.PI / 2, 7), [sd, OUT, -SLAB + 0.06], [sd, OUT - 0.06, -SLAB]], 2.4, 2.4, f);   // [isl4] the rounded wheel lip, then the nosing, fascia, chamfer
+    // [isl4] the walkway, built as timber: a hardwood edge beam bolted against the slab flush with the tarmac (no gap), single
+    // boards across the walkway on two joists (instanced below), and a rounded hardwood wheel guard at the outer edge
+    sweepPoly(geo.beam, [[sd, -0.01, -0.006], [sd, 0.012, 0.0], [sd, EB - 0.012, 0.0], [sd, EB, -0.012], [sd, EB, -STEP - 0.06]], 1.6, 0.5, f);   // edge beam
+    sweepPoly(geo.beam, [[sd, 0.55, -STEP - 0.05], [sd, 0.55, -STEP - 0.26], [sd, 0.67, -STEP - 0.26], [sd, 0.67, -STEP - 0.05]], 1.6, 0.5, f);   // joists, dark under the boards
+    sweepPoly(geo.beam, [[sd, LIP0 - 0.22, -STEP - 0.05], [sd, LIP0 - 0.22, -STEP - 0.26], [sd, LIP0 - 0.1, -STEP - 0.26], [sd, LIP0 - 0.1, -STEP - 0.05]], 1.6, 0.5, f);
+    sweepPoly(geo.conc, [[sd, EB - 0.02, -STEP - 0.065], [sd, LIP0 + 0.02, -STEP - 0.065]], 2.4, 2.4, f);   // the slab under the boards
+    sweepPoly(geo.beam, [[sd, LIP0 - 0.01, -STEP - 0.03], ...Array.from({ length: 9 }, (_, k) => { const u = (k + 0.5) / 9; return [sd, LIP0 + u * LIPW, -STEP + lipJ(u)]; }), [sd, LIP0 + LIPW + 0.01, -STEP - 0.03]], 1.6, 0.25, f);   // wheel guard
+    sweepPoly(geo.conc, [[sd, LIP0 + LIPW - 0.02, -STEP - 0.03], [sd, WALK - 0.04, -STEP], ...arc(sd, WALK, -STEP - NOSE, NOSE, 0, Math.PI / 2, 7), [sd, OUT, -SLAB + 0.06], [sd, OUT - 0.06, -SLAB]], 2.4, 2.4, f);   // [isl4] the rounded wheel lip, then the nosing, fascia, chamfer
   }
   sweepPoly(geo.conc, [[-1, OUT - 0.06, -SLAB], [1, OUT - 0.06, -SLAB]], 2.4, 2.4, false);   // soffit
   // the car's ground over the deck edge: the same profile, then straight down to the sea
@@ -243,7 +248,7 @@ async function buildJetty(level, A, seaY) {
   road.opts.edgeY = (s, d, yRoad, trk, Tr, x, z) => {
     if (s < sA || s > sB) return null;
     const yT = Tr ? Tr.height(x, z) : -1e9; if (yT > yRoad - 0.6) return null;   // land under the abutments: the road's own shoulder
-    if (d <= 0.16) return yRoad - STEP * (0.5 - 0.5 * Math.cos(Math.PI * d / 0.16));
+    if (d <= EB) return yRoad - 0.004;   // [isl4] the edge beam, flush
     if (d <= WALK) return yRoad - STEP + (d > LIP0 && d < LIP0 + LIPW ? lipJ((d - LIP0) / LIPW) : 0);
     if (d <= OUT) { const u = d - WALK; return yRoad - STEP - (NOSE - Math.sqrt(Math.max(0, NOSE * NOSE - u * u))); }
     return Math.max(yT, yRoad - STEP - NOSE - (d - OUT) * 12);
@@ -280,15 +285,60 @@ async function buildJetty(level, A, seaY) {
   wetConcrete(mConc, seaY);
   mConc.side = mWood.side = THREE.DoubleSide;
   const mSteel = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.55, metalness: 0.6 });
+  // [isl4] the timber shakes where a car hits the wheel guard: up to four impacts at once, each a damped ~9 Hz bounce of the
+  // boards and beams within ~5 m, fading over a second (road.opts.onEdgeHit, called by game.js airPost)
+  const WU = { uWT: { value: 0 }, uHit: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, -99, 0)) } }; let wT = 0, hk = 0;
+  const shake = (m, inst) => { const prev = m.onBeforeCompile; m.onBeforeCompile = (sh, r) => { if (prev) prev.call(m, sh, r); Object.assign(sh.uniforms, WU);
+    sh.vertexShader = 'uniform float uWT; uniform vec4 uHit[4];\n' + sh.vertexShader.replace('#include <project_vertex>', `{
+      vec3 wo = ${inst ? '(modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz' : '(modelMatrix * vec4(transformed, 1.0)).xyz'}; float dy = 0.0;
+      for (int k = 0; k < 4; k++) { float dt = uWT - uHit[k].z; if (dt > 0.0 && dt < 1.4) dy += uHit[k].w * exp(-dt * 4.5) * sin(dt * 56.0 + length(wo.xz - uHit[k].xy) * 1.3) * (1.0 - smoothstep(0.5, 5.0, length(wo.xz - uHit[k].xy))); }
+      transformed.y += dy${inst ? ' / max(length(instanceMatrix[1].xyz), 1e-3)' : ''}; }
+      #include <project_vertex>`); }; m.customProgramCacheKey = () => 'isl4-wood-' + (inst ? 'i' : 's'); return m; };
+  const mBeam = shake(mWood.clone(), false); mBeam.color = new THREE.Color(0.78, 0.72, 0.66); mBeam.side = THREE.DoubleSide;
+  const mPlank = shake(mWood.clone(), true); mPlank.side = THREE.FrontSide;
+  { const pp = mPlank.onBeforeCompile; mPlank.onBeforeCompile = (sh, r) => { pp.call(mPlank, sh, r);   // one board of the plank texture per board: its own column of the photo, a random stretch along it
+      sh.vertexShader = 'attribute vec3 aPk;\n' + sh.vertexShader.replace('#include <uv_vertex>', `#include <uv_vertex>
+        { vec2 pk = vec2((aPk.x + 0.06 + uv.x * 0.88) / 9.0, aPk.y + uv.y * aPk.z);
+          #ifdef USE_MAP
+          vMapUv = pk;
+          #endif
+          #ifdef USE_NORMALMAP
+          vNormalMapUv = pk;
+          #endif
+          #ifdef USE_ROUGHNESSMAP
+          vRoughnessMapUv = pk;
+          #endif
+          #ifdef USE_AOMAP
+          vAoMapUv = pk;
+          #endif
+          #ifdef USE_METALNESSMAP
+          vMetalnessMapUv = pk;
+          #endif
+        }`); }; }
+  mPlank.customProgramCacheKey = () => 'isl4-plank';
+  level.updaters.push((dt, t) => { wT = t || 0; WU.uWT.value = wT; });
+  road.opts.onEdgeHit = (x, z, k) => { const H = WU.uHit.value[hk++ % 4]; H.set(x, z, wT, Math.min(0.035, 0.008 + k * 0.012)); return 'wood'; };
   const mPile = wetConcrete(new THREE.MeshStandardMaterial({ color: 0x8d8a83, roughness: 0.9, metalness: 0 }), seaY);
   const root = new THREE.Group(); root.name = 'isl2:jetty';
-  for (const [k, m] of [['conc', mConc], ['wood', mWood]]) {
+  for (const [k, m] of [['conc', mConc], ['wood', mWood], ['beam', mBeam]]) {
     const g = geo[k]; if (!g.i.length) continue; const bg = new THREE.BufferGeometry();
     bg.setAttribute('position', new THREE.Float32BufferAttribute(g.p, 3)); bg.setAttribute('normal', new THREE.Float32BufferAttribute(g.n, 3)); bg.setAttribute('uv', new THREE.Float32BufferAttribute(g.u, 2));
     bg.setIndex(g.i); bg.computeVertexNormals(); bg.setAttribute('uv1', bg.attributes.uv);
     const me = new THREE.Mesh(bg, m); me.castShadow = me.receiveShadow = true; root.add(me);
   }
   const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), S = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), C = new THREE.Color();
+  { // [isl4] the boards: 14 cm hardwood planks laid across the walkway with 1 cm gaps, each a little proud or sunk, twisted a hair
+    const PW = 0.14, PG = 0.012, pk = [], mats = [], L = LIP0 - EB - 0.02, pq = {};
+    for (const sd of [-1, 1]) for (let s = sA + 0.2, n = 0; s < sB - 0.2; s += PW + PG, n++) {
+      const i = Math.min(road.n - 2, Math.floor(s / ds)), rw = tr.ch.rw[i] + (tr.ch.rw[i + 1] - tr.ch.rw[i]) * (s / ds - i), P = road.pose(s, sd * (rw + EB + 0.01 + L / 2), pq), y = tr.y(s);
+      const e = (hash(n * 1.7 + sd) - 0.5) * 0.006, tw = (hash(n * 2.3 + sd * 5) - 0.5) * 0.012;
+      Q.setFromEuler(new THREE.Euler(tw, P.h - Math.PI / 2, 0, 'YXZ')); M4.compose(V.set(P.x, y - STEP - 0.022 + e, P.z), Q, S.set(PW, 0.044, L)); mats.push(M4.clone());
+      pk.push(Math.floor(hash(n * 3.9 + sd) * 9), hash(n * 7.1 + sd * 3), L / 1.25);
+    }
+    const pg = new THREE.BoxGeometry(1, 1, 1); pg.setAttribute('uv1', pg.attributes.uv);
+    const im = new THREE.InstancedMesh(pg, mPlank, mats.length); mats.forEach((m, j) => im.setMatrixAt(j, m));
+    pg.setAttribute('aPk', new THREE.InstancedBufferAttribute(new Float32Array(pk), 3)); im.castShadow = im.receiveShadow = true; im.name = 'isl4:boards'; im.computeBoundingSphere(); root.add(im);
+  }
   const inst = (geometry, mat, list, fill, cast = true) => { if (!list.length) return null; const im = new THREE.InstancedMesh(geometry, mat, list.length); list.forEach((b, j) => { fill(b, M4); im.setMatrixAt(j, M4); if (b[7] != null) im.setColorAt(j, C.set(b[7])); }); im.castShadow = cast; im.receiveShadow = true; im.computeBoundingSphere(); root.add(im); return im; };
   const box = (b, m) => m.compose(V.set(b[0], b[1], b[2]), Q.setFromAxisAngle(UP, b[6]), S.set(b[3], b[4], b[5]));
   const bx = new THREE.BoxGeometry(1, 1, 1); bx.setAttribute('uv1', bx.attributes.uv);
@@ -311,7 +361,7 @@ async function buildJetty(level, A, seaY) {
   }
   const nb = await instProp(level, A, 'st_dockbollard', bol, { cast: true });
   const byK = [[], [], []]; for (const r of rocks) byK[r[7]].push(r);
-  for (let k = 0; k < 3; k++) { const nm = ['lava_aa', 'basalt_a', 'basalt_c'][k]; await instProp(level, A, nm, await fitRocks(level, A, nm, byK[k], { margin: OUT + 0.4 }), {}); }
+  for (let k = 0; k < 3; k++) { const nm = ['lava_aa', 'lavarock_hd', 'lava_aa2'][k]; await instProp(level, A, nm, await fitRocks(level, A, nm, byK[k], { margin: OUT + 0.4 }), k ? { lod: nm + '_lod', lodDist: 70 } : {}); }   // [isl4] the HD lava scans (14k triangles, 2k maps) in place of the 900-triangle Poly Haven boulders
   // abutments: a concrete wall where the deck leaves the land at each end, down to the sea bed
   const abut = [];
   for (const i of [ia, ib]) { const rw = tr.ch.rw[i], c = road.pt(i, 0, 0, {}), bed = Math.min(T.height(c.x, c.z), seaY - 1), top = tr.py[i] - SLAB; if (top - bed > 0.4) abut.push([c.x, (top + bed) / 2, c.z, 2 * (rw + OUT), top - bed, 1.6, tr.head[i], 0xffffff]); }
@@ -335,9 +385,12 @@ function jettyMarkings(level, ia, ib) {
   };
   strip(() => -0.14, 0.11); strip(() => 0.14, 0.11);                                     // double yellow centre
   strip((i) => -(road.rw[i] - 0.32), 0.13); strip((i) => road.rw[i] - 0.32, 0.13);          // edge lines
+  // [isl4] wound to face up (they faced down: drawn double-sided, the lit side was the underside, so the paint showed dark
+  // brown-red with only the road shader's own yellow line peeking out at its edges)
+  { const P = pos, f = (a, b, c) => { const ux = P[b * 3] - P[a * 3], uz = P[b * 3 + 2] - P[a * 3 + 2], vx = P[c * 3] - P[a * 3], vz = P[c * 3 + 2] - P[a * 3 + 2]; return uz * vx - ux * vz; };
+    for (let k = 0; k < idx.length; k += 3) if (f(idx[k], idx[k + 1], idx[k + 2]) < 0) { const t = idx[k + 1]; idx[k + 1] = idx[k + 2]; idx[k + 2] = t; } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
-  for (let k = 0; k < g.attributes.normal.count; k++) { if (g.attributes.normal.getY(k) < 0) g.attributes.normal.setXYZ(k, -g.attributes.normal.getX(k), -g.attributes.normal.getY(k), -g.attributes.normal.getZ(k)); }
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0, side: THREE.FrontSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   const me = new THREE.Mesh(g, m); me.name = 'gapB:jetty-lines'; me.receiveShadow = true; level.root.add(me);
   // raised pavement markers between the centre lines, one every 12 m
   const rpm = []; for (let i = ia + 3; i < ib - 2; i += Math.round(12 / ds)) { road.pt(i, 0, 0.012, q); rpm.push([q.x, q.y + 0.012, q.z, tr.head[i]]); }
@@ -420,11 +473,11 @@ async function dressCanyon(level, A, P, ground) {
   steam(level, vents, { per: 4, speed: 0.1, alpha: 0.26, drift: 0.8 });
   const cut = [];
   const nR = (await instProp(level, A, 'lava_aa', await fitRocks(level, A, 'lava_aa', rub[0], { margin: 1.1, sinkMax: 0.5 }), { chunk: 200, far: 420, lodDist: 70 }))
-    + (await instProp(level, A, 'basalt_a', await fitRocks(level, A, 'basalt_a', rub[1], { margin: 1.1, sinkMax: 0.5 }), { chunk: 200, far: 420 }));
-  const nF = (await instProp(level, A, 'basalt_b', await fitRocks(level, A, 'basalt_b', faces, { margin: 1.7, sinkMax: 0.6, settle: { sink: 0.12, wall: 3 } }), { chunk: 200, far: 650 }))   // [isl4] the big blocks stand clear of the paved edge + 1.7 m at any height (no block leaning out over the road)
-    + (await instProp(level, A, 'basalt_c', await fitRocks(level, A, 'basalt_c', faces2, { margin: 1.7, sinkMax: 0.6, settle: { sink: 0.12, wall: 3 } }), { chunk: 200, far: 650 }));
+    + (await instProp(level, A, 'lavarock_hd', await fitRocks(level, A, 'lavarock_hd', rub[1].map((c) => (c[4] *= 0.75, c)), { margin: 1.1, sinkMax: 0.5 }), { chunk: 200, far: 420, lod: 'lavarock_hd_lod', lodDist: 70 }));   // [isl4] HD scan
+  const nF = (await instProp(level, A, 'lavarock_hd', await fitRocks(level, A, 'lavarock_hd', faces.map((c) => (c[4] *= 1.45, c)), { margin: 1.7, sinkMax: 0.6, settle: { sink: 0.12, wall: 3 } }), { chunk: 200, far: 650, lod: 'lavarock_hd_lod', lodDist: 90 }))   // [isl4] the HD vesicular scan as the face blocks; the big blocks stand clear of the paved edge + 1.7 m at any height (no block leaning out over the road)
+    + (await instProp(level, A, 'lava_aa2', await fitRocks(level, A, 'lava_aa2', faces2, { margin: 1.7, sinkMax: 0.6, settle: { sink: 0.12, wall: 3 } }), { chunk: 200, far: 650, lod: 'lava_aa2_lod', lodDist: 90 }));   // [isl4] HD aa scan
   const flat = (c) => { const r = 1.2 + c[4] * 0.8, y0 = ground(c[0], c[2], c[1]); let m = 0; for (let a = 0; a < 6; a++) m = Math.max(m, Math.abs(ground(c[0] + Math.cos(a) * r, c[2] + Math.sin(a) * r, y0) - y0)); return m < r * 0.45; };
-  const nS = await instProp(level, A, 'basalt_a', settleRocks(level, await propVerts(A, 'basalt_a'), top.filter(flat)), { chunk: 220, far: 380 });   // [gapB] grounded   // the light scan (900 triangles): hundreds of them on the rims; [isl4] only where the rim is flat enough to hold one (none perched on the lip of the cut, hanging over the road)
+  const nS = await instProp(level, A, 'lavarock_hd', settleRocks(level, await propVerts(A, 'lavarock_hd'), top.filter(flat).map((c) => (c[4] *= 0.7, c))), { chunk: 220, far: 380, lod: 'lavarock_hd_lod', lodDist: 50 });   // [isl4] HD scan, its far version past 50 m   // [gapB] grounded   // the light scan (900 triangles): hundreds of them on the rims; [isl4] only where the rim is flat enough to hold one (none perched on the lip of the cut, hanging over the road)
   const nCut = await cutSlabs(level, A, 'lavaflow_lod', cut);
   const nFe = (await instProp(level, A, 'fern', ferns[0], { chunk: 150, far: 220, cast: false })) + (await instProp(level, A, 'fern_b', ferns[1], { chunk: 150, far: 220, cast: false }));
   return { from: Math.round(s0 - level.road.sLine), to: Math.round(s1 - level.road.sLine), rubble: nR, faces: nF, clinker: nS, cut: nCut, ferns: nFe, vents: vents.length };
@@ -605,12 +658,12 @@ export async function dressIsland(level, A) {
     roadCut.push([p.x, ground(p.x, p.z, p.y) - 0.55 - hash(n * 4.1) * 0.3, p.z, hash(n * 5.9) * 6.28, 0.7 + hash(n * 6.3) * 0.45, null, s]);
   }
   const nRoadCut = await cutSlabs(level, A, 'lavaflow_lod', roadCut);
-  const n1 = await instProp(level, A, 'basalt_shore', await fitRocks(level, A, 'basalt_shore', shelves, { sinkMax: 1 }), { chunk: 300, far: 900 });
+  const n1 = await instProp(level, A, 'basalt_shore_hd', await fitRocks(level, A, 'basalt_shore_hd', shelves, { sinkMax: 1 }), { chunk: 300, far: 900, lod: 'basalt_shore', lodDist: 160 });   // [isl4] the 24k-triangle shelf near, the 5k one far
   const cuts = [];
   const n3 = await instProp(level, A, 'lavaflow', await fitRocks(level, A, 'lavaflow', flows, { sinkMax: 0.3, cut: cuts }), { chunk: 300, far: 700, lod: 'lavaflow_lod', lodDist: 140 });
   const nCut = await cutSlabs(level, A, 'lavaflow_lod', cuts);
   const byKind = [[], [], []]; for (const r of boulders) byKind[r[7]].push(r);
-  let n2 = 0; for (let k = 0; k < 3; k++) { const nm = ['lava_aa', 'basalt_a', 'basalt_c'][k]; n2 += await instProp(level, A, nm, await fitRocks(level, A, nm, byKind[k]), { chunk: 260, far: 520, lodDist: k ? undefined : 90 }); }
+  let n2 = 0; for (let k = 0; k < 3; k++) { const nm = ['lava_aa', 'lavarock_hd', 'lava_aa2'][k]; n2 += await instProp(level, A, nm, await fitRocks(level, A, nm, byKind[k]), { chunk: 260, far: 520, lodDist: k ? 70 : 90, ...(k ? { lod: nm + '_lod' } : {}) }); }   // [isl4] HD scans
   // [assets] fan palms (California / Mexican, the user's HD palms) planted along the road on the land side, as round a Hawaiian
   // town or resort drive: pairs and short rows every ~130 m. Coconut palms stay on the beaches (the nature planting).
   const fans = [[], [], []], FAN = ['palm_mex_tall', 'palm_cal', 'palm_mex'];
@@ -630,10 +683,10 @@ export async function dressIsland(level, A) {
   for (let s = a + 4, n = 0; s < b - 4; s += 1.0, n++) for (const side of [-1, 1]) for (let row = 0; row < 2; row++) {
     const drift = Math.sin(s * 0.021 + side * 1.7 + Math.sin(s * 0.0063) * 2.5) * 0.5 + 0.5;
     if (hash(n * 3.31 + side + row * 0.71) > (row ? 0.25 + 0.55 * drift : 0.55 + 0.45 * drift)) continue;
-    const ss = s + (hash(n * 5.7 + side) - 0.5) * 1.4, t = side * (E(ss) + 0.8 + row * 1.6 + Math.pow(hash(n * 7.9 + side + row), 1.6) * (row ? 3.5 : 1.4)), p = P(ss, t);
+    const sc = 0.85 + hash(n * 13.1 + side + row) * 0.7 + row * 0.25, ss = s + (hash(n * 5.7 + side) - 0.5) * 1.4, t = side * (E(ss) + 0.35 + 0.92 * sc + row * 1.6 + Math.pow(hash(n * 7.9 + side + row), 1.6) * (row ? 3.5 : 1.4)), p = P(ss, t);   // [isl4] the shrub's crown (0.92 m per unit of scale) clear of the rail
     if (other(p.x, p.z, t, 2) || cinder(p.x, p.z) || islandAvoid(level, p.x, p.z)) continue;   // [isl2] no hibiscus on the cinder, the jetty or the open edge
     const y = ground(p.x, p.z, p.y); if (y < p.y - 1.4 || y > p.y + 2.5) continue;
-    flowers.push([p.x, y - 0.1, p.z, hash(n * 11.3 + side + row) * 6.28, 0.85 + hash(n * 13.1 + side + row) * 0.7 + row * 0.25, null, ss]);
+    flowers.push([p.x, y - 0.1, p.z, hash(n * 11.3 + side + row) * 6.28, sc, null, ss]);
   }
   const nFl = await instProp(level, A, 'flower_bush', flowers, { chunk: 160, far: 520, cast: false });
   // [isl2] the jetty, and on the climb: loose basalt and lava blocks on the cinder, vents steaming beside the hairpin
@@ -655,7 +708,7 @@ export async function dressIsland(level, A) {
     if (other(p.x, p.z, t, 4)) continue; vents.push([p.x, ground(p.x, p.z, p.y) + 0.3, p.z, 3.2 + hash(k) * 2.5, 14 + hash(k * 7) * 10]);
   }
   steam(level, vents, { per: 4, speed: 0.12, alpha: 0.32, drift: 0.6 });
-  const nC = (await instProp(level, A, 'basalt_a', await fitRocks(level, A, 'basalt_a', cl[0]), { chunk: 200, far: 600 })) + (await instProp(level, A, 'basalt_c', await fitRocks(level, A, 'basalt_c', cl[1]), { chunk: 200, far: 600 }));   // the light scans (900 triangles), not the 6k lava block
+  const nC = (await instProp(level, A, 'lavarock_hd', await fitRocks(level, A, 'lavarock_hd', cl[0]), { chunk: 200, far: 600, lod: 'lavarock_hd_lod', lodDist: 70 })) + (await instProp(level, A, 'lava_aa2', await fitRocks(level, A, 'lava_aa2', cl[1]), { chunk: 200, far: 600, lod: 'lava_aa2_lod', lodDist: 70 }));   // [isl4] HD scans   // the light scans (900 triangles), not the 6k lava block
   let canyon = null; try { canyon = await dressCanyon(level, A, P, ground); } catch (e) { console.warn('[isl3] canyon', e); }
   let gutters = 0; try { gutters = await climbGutters(level, A); } catch (e) { console.warn('[isl3] gutters', e); }
   let fissure = null; try { fissure = dressJump(level); } catch (e) { console.warn('[isl4] fissure', e); }

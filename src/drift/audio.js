@@ -635,9 +635,9 @@ const FREQ = 0, LOAD = 1, DRIVE = 2, LPF = 3, LEVEL = 4, INT_F = 5, INT_G = 6, H
 const A_SCR_F = 0, A_SCR_G = 1, A_SQ_F1 = 2, A_SQ_F2 = 3, A_SQ_O = 4, A_SQ_G = 5, A_PAN = 6, A_OSC_G = 7, A_JUD = 8;
 const UNSET = 1e30;
 
-const MIN_GAP = { pop: 0.03, backfire: 0.06, crash: 0.08, tirewall: 0.08, scrape: 0.11, cone: 0.04, shift: 0.05, ui: 0.02, combo: 0.03,
+const MIN_GAP = { wood: 0.06, pop: 0.03, backfire: 0.06, crash: 0.08, tirewall: 0.08, scrape: 0.11, cone: 0.04, shift: 0.05, ui: 0.02, combo: 0.03,
   handbrake: 0.25, handbrakeOff: 0.2, clutch: 0.2 };
-const WORLD_SHOTS = { shift: 1, pop: 1, backfire: 1, crash: 1, tirewall: 1, scrape: 1, cone: 1, handbrake: 1, handbrakeOff: 1, clutch: 1 };
+const WORLD_SHOTS = { wood: 1, shift: 1, pop: 1, backfire: 1, crash: 1, tirewall: 1, scrape: 1, cone: 1, handbrake: 1, handbrakeOff: 1, clutch: 1 };
 const COMBO_SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
 
 export class DriftAudio {
@@ -800,6 +800,7 @@ export class DriftAudio {
         if (k > 0.85 && wall !== 'tire') this._one('glass', b, 0.3 * kk, 0.95 + 0.1 * R(), 0.2, t + 0.04);
         return true; }
       case 'cone': this._one('body', this._group(this.worldSfx, 1, o && o.pan), 0.7 * k * K.impacts, 1.5 + 0.3 * R(), 0.1, t); return true;
+      case 'wood': { const b = this._group(this.worldSfx, 1, o && o.pan); this._one('body', b, 0.6 * k * K.impacts, 0.5 + 0.08 * R(), 0.1, t, 900); this._one('clunk', b, 0.35 * k, 0.55 + 0.1 * R(), 0, t + 0.012); return true; }   // [isl4] a hardwood wheel guard / boardwalk: the body thud pitched down and dulled, a knock under it (no wood sample in the library)
       case 'scrape': this._scrape(wall, k, o && o.pan); return true;
       case 'clutch': this._one('clunk', E.out, 0.35 * k, 1.15 + 0.2 * R(), 0, t); return true;
       case 'handbrake': this._one('shift', this.worldSfx, 0.45, 0.78 + 0.08 * R(), 0, t); return true;

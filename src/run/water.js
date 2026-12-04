@@ -61,7 +61,8 @@ export function createWater(track, terrain, env, biome) {
     uShallow: col(W.shallow), uDeep: col(W.deep), uFoam: col(W.foam), uBed: col(W.bed),
     uSunCol: col(env.sunColor), uWallCol: col(W.wall ?? (biome.pal ? biome.pal.rock2 : 0x555555)),
     uAmb: col(env.hemiSky), uWallGlow: col(W.glow || 0x000000), uFlow: { value: W.flow }, uSurf: { value: W.surf ?? 0 }, uSunI: { value: (env.sunIntensity ?? 3) / 3 },
-    uSunDirW: { value: (env.sunDir ? env.sunDir.clone() : new THREE.Vector3(0, 0.3, -1)).normalize() }, uGlit: { value: new THREE.Vector4(...(sea && sea.glitter ? [sea.glitter.amp ?? 1, sea.glitter.spark ?? 1, sea.glitter.rough ?? 0.16, 0] : [0, 0, 0, 0])) },   // [cc] open-ocean swell and sun glitter (biome.sea.glitter)
+    uSunDirW: { value: (env.sunDir ? env.sunDir.clone() : new THREE.Vector3(0, 0.3, -1)).normalize() }, uRefl: { value: new THREE.Vector4(W.reflSat ?? 0, ...(W.reflTint || [1, 1, 1])) },   // [isl4] the sky in the sea: share pulled to grey-blue (a sunset photo's pink and purple clouds otherwise paint the water purple)
+    uGlit: { value: new THREE.Vector4(...(sea && sea.glitter ? [sea.glitter.amp ?? 1, sea.glitter.spark ?? 1, sea.glitter.rough ?? 0.16, 0] : [0, 0, 0, 0])) },   // [cc] open-ocean swell and sun glitter (biome.sea.glitter)
   };
   // A physically lit surface: the sky and sun come from the scene's own environment and lights, so the river always
   // matches the hour. On top of that: flow-advected ripples, depth colour over the baked river bed, bank foam, and the
@@ -77,7 +78,7 @@ export function createWater(track, terrain, env, biome) {
       .replace('#include <common>', /* glsl */`#include <common>
         varying vec3 vST;
         uniform float uTime, uFlow, uSunI, uSurf; uniform sampler2D tNoise, tTH; uniform vec4 uMapV;
-        uniform vec3 uShallow, uDeep, uFoam, uBed, uSunCol, uWallCol, uAmb, uWallGlow; uniform vec3 uSunDirW; uniform vec4 uGlit;
+        uniform vec3 uShallow, uDeep, uFoam, uBed, uSunCol, uWallCol, uAmb, uWallGlow; uniform vec3 uSunDirW; uniform vec4 uGlit; uniform vec4 uRefl;   // [isl4] uRefl
         float wTerrH(vec2 w){ vec2 fp = (w - uMapV.xy) * uMapV.z - 0.5; vec2 fl = floor(fp); vec2 f = fp - fl; ivec2 i0 = ivec2(fl); ivec2 mx = textureSize(tTH, 0) - 1;
           float a = texelFetch(tTH, clamp(i0, ivec2(0), mx), 0).r, b = texelFetch(tTH, clamp(i0+ivec2(1,0), ivec2(0), mx), 0).r;
           float c = texelFetch(tTH, clamp(i0+ivec2(0,1), ivec2(0), mx), 0).r, d = texelFetch(tTH, clamp(i0+ivec2(1,1), ivec2(0), mx), 0).r;
@@ -138,6 +139,7 @@ export function createWater(track, terrain, env, biome) {
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = wRough;')
       .replace('#include <normal_fragment_maps>', 'normal = normalize(mat3(viewMatrix) * wN);')
       .replace('#include <lights_fragment_end>', /* glsl */`#include <lights_fragment_end>
+        if (uRefl.x > 0.0) { vec3 is = reflectedLight.indirectSpecular; float l = dot(is, vec3(0.2126, 0.7152, 0.0722)); reflectedLight.indirectSpecular = mix(is, l * uRefl.yzw, uRefl.x); }   // [isl4]
         #ifdef TD_GLIT
         {
           // [cc] glitter: hot points where a facet throws the low sun straight at the eye, densest on the sun's path

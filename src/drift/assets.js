@@ -367,6 +367,11 @@ export const PROPS = [
   {"name": "sak_warn_w", "size": [0.85, 2.73, 0.16], "tris": 1780, "origin": "pole-base", "tags": ["sakura", "sign", "warning"], "alpha": "test", "kb": 232, "credit": "Japanese Road Signs Pack (28 road signs and more), user download; warning faces generated (sakura_sign_tex.py)"},
   {"name": "sak_arrow_r", "size": [0.55, 1.42, 0.07], "tris": 68, "origin": "pole-base", "tags": ["sakura", "sign", "arrow"], "alpha": "test", "kb": 173, "credit": "Japanese Road Signs Pack (28 road signs and more), user download; warning faces generated (sakura_sign_tex.py)"},
   {"name": "sak_arrow_l", "size": [0.55, 1.42, 0.07], "tris": 68, "origin": "pole-base", "tags": ["sakura", "sign", "arrow"], "alpha": "test", "kb": 173, "credit": "Japanese Road Signs Pack (28 road signs and more), user download; warning faces generated (sakura_sign_tex.py)"},
+  {"name": "lava_aa2", "size": [4.0, 1.4, 3.96], "tris": 13996, "tags": ["island", "rock"], "kb": 1021, "credit": "aa lava rock photoscan (user download, DriftWorld_Incoming/aa-lava-rock)"},
+  {"name": "lava_aa2_lod", "size": [4.0, 1.39, 3.96], "tris": 2196, "tags": ["island", "rock"], "kb": 285, "credit": "aa lava rock photoscan (user download, DriftWorld_Incoming/aa-lava-rock), far version"},
+  {"name": "lavarock_hd", "size": [1.52, 1.7, 2.79], "tris": 14000, "tags": ["island", "rock"], "kb": 1393, "credit": "vesicular lava rock photoscan (user download, DriftWorld_Incoming/lava-rock)"},
+  {"name": "lavarock_hd_lod", "size": [1.51, 1.71, 2.78], "tris": 2499, "tags": ["island", "rock"], "kb": 402, "credit": "vesicular lava rock photoscan (user download, DriftWorld_Incoming/lava-rock), far version"},
+  {"name": "basalt_shore_hd", "size": [59.5, 3.28, 42.52], "tris": 24000, "tags": ["island", "rock"], "kb": 2233, "credit": "coast_rocks_01 - Poly Haven (CC0), 24k-triangle version"},
   /*PROPS-END*/
 ];
 // [rr] Red Rock scrub, kept out of the generated block above (tools/env/scripts/build_redrock_props.py)

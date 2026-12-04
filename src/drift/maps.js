@@ -323,7 +323,7 @@ MAPS.city = {
 const islandRail = (side, s, fall, tr) => {
   if (!tr) return 'rail'; const w = tr.wrap(s);
   if (tr.tags.some((g) => g.tag === 'bridge' && w > g.s0 - 4 && w < g.s1 + 4)) return 'open';
-  if (side < 0 && tr.tags.some((g) => g.tag === 'rim' && w > g.s0 + 4 && w < g.s1 - 4)) return 'open';
+  // [isl4] the cliff-top run keeps its guardrail all the way (it was open there: a rail that stopped and started again on the way up)
   const cy = tr._cyn || (tr._cyn = ((c) => (c.length ? [Math.min(...c.map((g) => g.s0)), Math.max(...c.map((g) => g.s1))] : [1, 0]))(tr.tags.filter((g) => g.tag === 'canyon')));
   if (w > cy[0] + 14 && w < cy[1] - 8) return 'hide';   // [isl3] the canyon: the cut lava faces are the edge (an invisible wall at the foot of the rubble)
   return 'rail';
@@ -335,7 +335,7 @@ MAPS.island = {
   air: true,   // [isl4] the vertical model (game.js airStep): the fissure jump, the hop over the edge lip
   respawnOff: { far: 16, time: 1.4 },   // [isl2] off the cliff-top run: fade and back on the course (game.js watchOffTrack)
   waterFall: { below: 3.2, where: islandInTag('bridge', 30) },   // [isl2] off the jetty deck (3.4 m above the sea): splash, sink, back where you fell
-  env: { ...MAPS.valley.env }, biome: { ...MAPS.valley.biome, warp: 0.03, wallRough: 2, terraceH: 0, mtnAmp: 80, rimFar: 9, riverDepth: 5, sea: { level: 0.9, glitter: { amp: 0.6, spark: 0.3, rough: 0.3 } }, sinkEdge: { floor: -30, w: 200 }, water: { shallow: 0x22bdb2, deep: 0x0b5288, foam: 0xf4f8f8, flow: 0.4, bed: 0x6a6052, surf: 0.85 },
+  env: { ...MAPS.valley.env }, biome: { ...MAPS.valley.biome, warp: 0.03, wallRough: 2, terraceH: 0, mtnAmp: 80, rimFar: 9, riverDepth: 5, sea: { level: 0.9, glitter: { amp: 0.6, spark: 0.3, rough: 0.3 } }, sinkEdge: { floor: -30, w: 200 }, water: { shallow: 0x22bdb2, deep: 0x0b5288, foam: 0xf4f8f8, flow: 0.4, bed: 0x6a6052, surf: 0.85, reflSat: 0.55, reflTint: [0.78, 0.92, 1.06] },
     volcano: { h: 470, clear: 34, crater: 0.085, craterDepth: 48, gully: 14, profile: 1.8, dem: 'volcano_dem.bin', footM: 4300, turn: 200, craterPx: [8, 60], smoothRoad: 1, shift: [-10, -115] }, tree: { thresh: 0.28, slopeMax: 0.62, line: 150 } },   // [isl] the stratovolcano is part of the baked terrain (src/run/terrain.js); [isl2] smoothRoad: the ground between legs at different heights is one smooth surface
   terrain: { ...terrain, fieldR: 800 }, shadowExtent: 75, riverSide: -1,   // a wide path field: the drop to the sea carries on to the edge of the map
   road: { barrier: 'guardrail', railOffset: 1.0, shoulder: 'sand', centre: 'double', lineColor: 0xe8c860, kerbs: false, startOffset: 60, cornerMaxR: 230, tex: { asphalt: 'asphalt_worn', rail: 'metal_rail', concrete: 'concrete' },

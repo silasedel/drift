@@ -14,7 +14,7 @@ const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 // is the car past a water edge? (centre beyond the paved edge, real drop under it, water between)
 export function overWater(game, WF) {
   const v = game.veh, L = game.level, road = L.road, tr = L.track, i = clamp(Math.round(v.hintS / road.ds), 0, road.n - 1);
-  if (Math.abs(v.t || 0) - road.rw[i] < (road.opts.edgeFallAt ?? 0.35)) return null;   // [isl4] edgeFallAt: a walkway / lip between the road and the drop (the jetty)
+  const efa = road.opts.edgeFallAt; if (Math.abs(v.t || 0) - road.rw[i] < (typeof efa === 'function' ? efa(tr.wrap(v.hintS)) : efa ?? 0.35)) return null;   // [isl4] per place   // [isl4] edgeFallAt: a walkway / lip between the road and the drop (the jetty)
   if (WF.where && !WF.where(v.hintS, tr)) return null;
   const yR = tr.y(v.hintS) + (road.lift ? road.lift[i] : 0), yT = L.terrain ? L.terrain.height(v.x, v.z) : -1e9;
   const wY = L.waterY ? L.waterY(v.x, v.z, v.hintS) : yR - (WF.below ?? 1.3);
@@ -150,26 +150,49 @@ const CROWN_VS = `uniform float uAge, uR0, uR1, uH, uSeed; uniform vec2 uDir; va
     float y = hf * uH * asym * rise * (0.55 + 0.75 * jag);
     vec4 w = modelMatrix * vec4(d.x * r, y, d.y * r, 1.0); vW = w.xyz; vRad = vec3(d.x, 0.0, d.y);
     gl_Position = projectionMatrix * viewMatrix * w; }`;
-const CROWN_FS = `uniform float uAge, uSeed, uOp; uniform vec3 uSun, uAmb; varying float vHf; varying float vAng; varying vec3 vW; varying vec3 vRad;
+const CROWN_FS = `uniform float uAge, uSeed, uOp; uniform vec3 uSun, uAmb, uSunDir; varying float vHf; varying float vAng; varying vec3 vW; varying vec3 vRad;
   float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7)) + uSeed) * 43758.5453); }
   float n2(vec2 x){ vec2 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
   void main(){
     float t = clamp(uAge, 0.0, 1.0);
-    // a thin sheet torn into vertical fingers (streaks stretched up the sheet), holes opening as it climbs and thins
-    float streak = n2(vec2(vAng * 22.0, vHf * 4.5 - t * 2.0)) * 0.55 + n2(vec2(vAng * 60.0, vHf * 9.0 + t)) * 0.3 + n2(vec2(vAng * 8.0, vHf * 2.0)) * 0.15;
-    float a = smoothstep(0.36 + vHf * 0.3 + t * 0.22, 0.6 + vHf * 0.18, streak) * (1.0 - smoothstep(0.55, 1.0, vHf)) * (0.35 + 0.65 * smoothstep(0.0, 0.12, vHf)) * pow(1.0 - t, 1.4) * uOp;
-    vec3 V = normalize(cameraPosition - vW); float face = abs(dot(V, vRad));
-    a *= mix(1.0, 0.45, face);                                                          // seen face-on a sheet of spray is thin; edge-on it reads white
+    // [isl4] a continuous sheet of water low down that thins and tears as it climbs: whole near the base, holes opening in it
+    // higher up, the rim breaking into jets; the sheet is clear water (dim, with the sky in it), white only where it is aerated
+    float body = n2(vec2(vAng * 9.0, vHf * 2.6 - t * 1.5)) * 0.6 + n2(vec2(vAng * 23.0, vHf * 6.0 + t)) * 0.4;
+    float jets = n2(vec2(vAng * 38.0, vHf * 1.4 - t * 2.5));
+    float sheet = smoothstep(0.18 + vHf * 0.55 + t * 0.25, 0.42 + vHf * 0.4, body);
+    float rim = smoothstep(0.55, 0.85, vHf) * smoothstep(0.55, 0.7, jets);
+    float a = max(sheet * (1.0 - smoothstep(0.65, 1.0, vHf)), rim * (1.0 - smoothstep(0.92, 1.0, vHf))) * (0.4 + 0.6 * smoothstep(0.0, 0.1, vHf)) * pow(1.0 - t, 1.25) * uOp;
     if (a < 0.01) discard;
-    vec3 c = uAmb * 1.1 + uSun * (0.3 + 0.35 * vHf);
-    gl_FragColor = vec4(mix(c, vec3(dot(c, vec3(0.333))), 0.6) * vec3(0.92, 0.97, 1.0), a); }`;
+    vec3 V = normalize(cameraPosition - vW); float face = abs(dot(V, vRad)), fres = 0.06 + 0.94 * pow(1.0 - face, 4.0);
+    float foam = clamp(0.35 + vHf * 0.6 + (1.0 - body) * 0.5, 0.0, 1.0);               // aerated (white) higher up and where it tears
+    float back = pow(max(dot(-V, normalize(uSunDir)), 0.0), 6.0);                         // the sun shining through the sheet
+    vec3 clear = uAmb * vec3(0.55, 0.75, 0.8) * (0.4 + 0.8 * fres) + uSun * back * vec3(0.5, 0.75, 0.7);
+    vec3 white = uAmb * 1.05 + uSun * (0.45 + 0.4 * max(dot(vRad, normalize(uSunDir)), 0.0));
+    gl_FragColor = vec4(mix(clear, white, foam), a * mix(0.55 + 0.45 * fres, 1.0, foam)); }`;
 const DROP_VS = `attribute vec3 aV; attribute vec2 aT; uniform float uTime, uSea, uScale; varying float vA;
   void main(){ float t = uTime - aT.x; vec3 p = position + aV * t + vec3(0.0, -4.905, 0.0) * t * t;
     float live = step(0.0, t) * step(t, aT.y) * step(uSea - 0.03, p.y);
     vec4 mv = modelViewMatrix * vec4(p, 1.0); vA = live * (1.0 - smoothstep(aT.y * 0.7, aT.y, t));
-    gl_PointSize = live * min(6.0, uScale * (0.012 + fract(aT.x * 91.7 + position.x * 7.3) * 0.03) / max(0.4, -mv.z));
+    gl_PointSize = live * clamp(uScale * (0.012 + fract(aT.x * 91.7 + position.x * 7.3) * 0.03) / max(0.4, -mv.z), 1.2, 6.0);
     gl_Position = projectionMatrix * mv; }`;
-const DROP_FS = `varying float vA; uniform vec3 uCol; void main(){ vec2 p = gl_PointCoord * 2.0 - 1.0; float r = dot(p, p); if (r > 1.0 || vA < 0.01) discard; gl_FragColor = vec4(uCol, vA * (1.0 - r) * 0.9); }`;
+const DROP_FS = `varying float vA; uniform vec3 uCol; void main(){ vec2 p = gl_PointCoord * 2.0 - 1.0; float r = dot(p, p); if (r > 1.0 || vA < 0.01) discard; float hi = smoothstep(0.5, 0.0, length(p - vec2(-0.3, -0.3))); gl_FragColor = vec4(uCol * (0.75 + 0.6 * hi), vA * (1.0 - r * r) * 0.95); }`;
+// [isl4] spray: soft clouds of fine drops thrown up with the crown, slowed by the air (drag), drifting and spreading as they
+// fall back; analytic on the GPU like the droplets, lit by the scene's sun and sky
+const SPRAY_VS = `attribute vec3 aV; attribute vec3 aT; uniform float uTime, uSea, uScale; varying float vA; varying float vS;
+  void main(){ float t = uTime - aT.x, k = 1.6; float e = (1.0 - exp(-k * t)) / k;
+    vec3 p = position + aV * e + vec3(0.0, -9.81, 0.0) * (t - e) / k;                            // linear drag: x = v(1-e^-kt)/k, gravity's terminal fall
+    float live = step(0.0, t) * step(t, aT.y) * step(uSea - 0.2, p.y);
+    vec4 mv = modelViewMatrix * vec4(p, 1.0); float grow = 1.0 + t * 1.4;
+    vA = live * smoothstep(0.0, 0.08, t) * (1.0 - smoothstep(aT.y * 0.45, aT.y, t)) * aT.z; vS = fract(aT.x * 13.7 + position.z);
+    gl_PointSize = live * min(220.0, uScale * (0.35 + vS * 0.5) * grow / max(0.5, -mv.z));
+    gl_Position = projectionMatrix * mv; }`;
+const SPRAY_FS = `varying float vA; varying float vS; uniform vec3 uCol;
+  float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  float n(vec2 x){ vec2 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+  void main(){ vec2 p = gl_PointCoord * 2.0 - 1.0; float r = length(p); if (r > 1.0 || vA < 0.005) discard;
+    float c = n(gl_PointCoord * 5.0 + vS * 17.0) * 0.6 + n(gl_PointCoord * 13.0 - vS * 9.0) * 0.4;
+    float a = (1.0 - smoothstep(0.25, 1.0, r)) * smoothstep(0.25, 0.75, c + (1.0 - r) * 0.35) * vA;
+    gl_FragColor = vec4(uCol * (0.85 + 0.3 * (1.0 - p.y) * 0.5), a * 0.55); }`;
 const SHADE_FS = `uniform float uDepth, uOp, uT; uniform vec3 uCol; varying vec2 vUv;
   float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   float n(vec2 x){ vec2 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
@@ -186,7 +209,7 @@ class WaterFX {
     // crowns: two sheets (a tall inner one, a low wide outer one); each is one mesh reused per splash
     this.crowns = [0, 1].map(() => { const g = new THREE.CylinderGeometry(1, 1, 1, 72, 10, true); g.translate(0, 0.5, 0);
       const m = new THREE.ShaderMaterial({ vertexShader: CROWN_VS, fragmentShader: CROWN_FS, transparent: true, depthWrite: false, side: THREE.DoubleSide,
-        uniforms: { uAge: { value: 2 }, uR0: { value: 1 }, uR1: { value: 2 }, uH: { value: 2 }, uSeed: { value: 0 }, uDir: { value: new THREE.Vector2() }, uOp: { value: 0.9 }, uSun: { value: new THREE.Color(1, 1, 1) }, uAmb: { value: new THREE.Color(0.6, 0.65, 0.7) } } });
+        uniforms: { uAge: { value: 2 }, uR0: { value: 1 }, uR1: { value: 2 }, uH: { value: 2 }, uSeed: { value: 0 }, uDir: { value: new THREE.Vector2() }, uOp: { value: 0.9 }, uSun: { value: new THREE.Color(1, 1, 1) }, uAmb: { value: new THREE.Color(0.6, 0.65, 0.7) }, uSunDir: { value: new THREE.Vector3(0, 1, 0) } } });
       const me = new THREE.Mesh(g, m); me.frustumCulled = false; me.visible = false; me.renderOrder = 3; this.group.add(me); return { me, m, t: 0, dur: 1 }; });
     // droplets
     const N = this.dN = 1400, dp = new Float32Array(N * 3), dv = new Float32Array(N * 3), dt = new Float32Array(N * 2); for (let i = 0; i < N; i++) dt[i * 2] = -1e6;
@@ -194,6 +217,11 @@ class WaterFX {
     this.drop = { p: dp, v: dv, t: dt, k: 0, g: dg };
     this.dropMat = new THREE.ShaderMaterial({ vertexShader: DROP_VS, fragmentShader: DROP_FS, transparent: true, depthWrite: false, uniforms: { uTime: { value: 0 }, uSea: { value: -1e6 }, uScale: { value: 1000 }, uCol: { value: new THREE.Color(0.86, 0.92, 0.95) } } });
     this.drops = new THREE.Points(dg, this.dropMat); this.drops.frustumCulled = false; this.drops.renderOrder = 4; this.group.add(this.drops);
+    { const N2 = this.sN = 360, sp = new Float32Array(N2 * 3), sv = new Float32Array(N2 * 3), st = new Float32Array(N2 * 3); for (let i = 0; i < N2; i++) st[i * 3] = -1e6;   // [isl4] spray clouds
+      const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(sp, 3)); sg.setAttribute('aV', new THREE.BufferAttribute(sv, 3)); sg.setAttribute('aT', new THREE.BufferAttribute(st, 3));
+      this.spray = { p: sp, v: sv, t: st, k: 0, g: sg };
+      this.sprayMat = new THREE.ShaderMaterial({ vertexShader: SPRAY_VS, fragmentShader: SPRAY_FS, transparent: true, depthWrite: false, uniforms: { uTime: { value: 0 }, uSea: { value: -1e6 }, uScale: { value: 700 }, uCol: { value: new THREE.Color(1, 1, 1) } } });
+      const pts = new THREE.Points(sg, this.sprayMat); pts.frustumCulled = false; pts.renderOrder = 5; this.group.add(pts); }
     // the body seen through the surface, and the foam collar round it at the waterline
     this.shade = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: SHADE_FS,
       transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, uniforms: { uDepth: { value: 0 }, uOp: { value: 0 }, uT: { value: 0 }, uCol: { value: new THREE.Color(0.01, 0.07, 0.08) } } }));
@@ -267,8 +295,20 @@ class WaterFX {
     [[1.2, 2.2 + 1.2 * k, 2.0 + 3.0 * k, 0.8 + 0.25 * k, 0.9], [1.9, 3.4 + 2.2 * k, 0.6 + 0.9 * k, 1.1 + 0.3 * k, 0.45]].forEach(([r0, r1, h, dur, op], j) => {
       const c = C[j]; c.me.position.set(x + dx * 0.6, y - 0.05, z + dz * 0.6); c.t = 0; c.dur = dur; c.me.visible = true;
       Object.assign(c.m.uniforms.uR0, { value: r0 }); c.m.uniforms.uR1.value = r1; c.m.uniforms.uH.value = h; c.m.uniforms.uSeed.value = Math.random() * 10; c.m.uniforms.uDir.value.set(dx, dz); c.m.uniforms.uOp.value = op; c.m.uniforms.uAge.value = 0;
-      c.m.uniforms.uSun.value.copy(sun); c.m.uniforms.uAmb.value.copy(amb);
+      c.m.uniforms.uSun.value.copy(sun); c.m.uniforms.uAmb.value.copy(amb); if (env && env.sunDir) c.m.uniforms.uSunDir.value.copy(env.sunDir);
     });
+    { // [isl4] the spray: clouds of fine drops round the crown, thrown highest on the side the car came in moving
+      const S2 = this.spray, N2 = this.sN, n2 = low ? 70 : 150, lit = this.dropMat.uniforms.uCol.value;
+      lit.copy(amb).multiplyScalar(1.15).add(_c.copy(sun).multiplyScalar(0.55)); lit.r = Math.min(lit.r, 1.4); lit.g = Math.min(lit.g, 1.4); lit.b = Math.min(lit.b, 1.45);
+      this.sprayMat.uniforms.uCol.value.copy(lit); this.sprayMat.uniforms.uSea.value = y;
+      for (let j = 0; j < n2; j++) {
+        const i = S2.k++ % N2, a = Math.random() * 6.2831853, rr = (0.8 + Math.random() * 1.6) * (0.7 + 0.3 * k), fw = Math.max(0, Math.cos(a) * dx + Math.sin(a) * dz);
+        const up = (2.5 + Math.random() * 6.5) * k * (0.8 + 0.6 * fw), out = (1.5 + Math.random() * 3.5) * k;
+        S2.p.set([x + Math.cos(a) * rr, y + 0.2 + Math.random() * 0.6, z + Math.sin(a) * rr], i * 3); S2.v.set([Math.cos(a) * out + vx * 0.3, up, Math.sin(a) * out + vz * 0.3], i * 3);
+        S2.t.set([this.time + Math.random() * 0.12, 1.6 + Math.random() * 1.6 * k, 0.6 + Math.random() * 0.4], i * 3);
+      }
+      S2.g.attributes.position.needsUpdate = S2.g.attributes.aV.needsUpdate = S2.g.attributes.aT.needsUpdate = true;
+    }
     this._drops(x + dx, y, z + dz, low ? 260 : 620, 2.6 + 1.6 * k, 4.5 * k + 1.5, vx * 0.6, vz * 0.6, 2.4, low ? 14 : 8);
     const t = this.time;
     this.foam.add(x, y, z, 1.8, 5 + 3.2 * k, 3.2, 0.95, t);                                  // foam thrown out
@@ -286,7 +326,7 @@ class WaterFX {
   }
   update(dt, camera) {
     this.time += dt; const t = this.time;
-    this.foam.mat.uniforms.uTime.value = this.ripple.mat.uniforms.uTime.value = this.dropMat.uniforms.uTime.value = t;
+    this.foam.mat.uniforms.uTime.value = this.ripple.mat.uniforms.uTime.value = this.dropMat.uniforms.uTime.value = this.sprayMat.uniforms.uTime.value = t;
     for (const c of this.crowns) if (c.me.visible) { c.t += dt; const a = c.t / c.dur; c.m.uniforms.uAge.value = a; if (a >= 1) c.me.visible = false; }
     for (let i = this.sched.length - 1; i >= 0; i--) { const S = this.sched[i]; if (S.t <= t) { this.ripple.add(S.x, S.y, S.z, 0.05, 0.5 + Math.random() * 0.6, 0.9 + Math.random() * 0.5, 0.55, t); this.sched.splice(i, 1); } }
     const B = this.bub; let live = 0;

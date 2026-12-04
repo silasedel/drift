@@ -797,8 +797,10 @@ export class Game {
       if (vn <= 0) continue;
       const rn = rzp * -nx - rxp * -nz, k = 1 / (1 / m + rn * rn / v.Iz);
       let dv = 0;
+      const deck = !!(road.opts.edgeLipU && road.opts.edgeLipU(_S.s, d) !== null);   // [isl4] the jetty's timber wheel guard: it shakes where it is hit
+      if (deck && !st[i] && road.opts.onEdgeHit) { road.opts.onEdgeHit(px, pz, vn); if (v.speed < 3.2 && this.audio.play) this.audio.play('wood', { intensity: clamp(0.15 + vn * 0.15, 0.1, 0.4), pos: { x: px, y: v.y || 0, z: pz } }); }
       if (v.speed < 3.2) dv = vn;                                                  // a crawl: the lip stops the wheel
-      else if (!st[i]) { dv = Math.min(vn, 0.35 + 0.08 * vn); A.on = true; A.t = 0; A.sF = v.slopeF; A.sR = v.slopeR + (sd ? -1 : 1) * 0.04; A.vy = Math.max(A.vy, clamp(0.25 + vn * 0.18, 0, 1.4)); this.shake = Math.max(this.shake || 0, clamp(0.08 + vn * 0.03, 0, 0.35)); this.audio.play && this.audio.play('scrape', { intensity: clamp(0.08 + vn * 0.02, 0.05, 0.3), pos: { x: px, y: v.y || 0, z: pz } }); }   // over it: a jolt, and the lip kicks the car up a little
+      else if (!st[i]) { dv = Math.min(vn, 0.35 + 0.08 * vn); A.on = true; A.t = 0; A.sF = v.slopeF; A.sR = v.slopeR + (sd ? -1 : 1) * 0.04; A.vy = Math.max(A.vy, clamp(0.25 + vn * 0.18, 0, 1.4)); this.shake = Math.max(this.shake || 0, clamp(0.08 + vn * 0.03, 0, 0.35)); this.audio.play && this.audio.play(deck ? 'wood' : 'scrape', { intensity: clamp(0.08 + vn * (deck ? 0.08 : 0.02), 0.05, deck ? 0.9 : 0.3), pos: { x: px, y: v.y || 0, z: pz } }); }   // over it: a jolt, and the lip kicks the car up a little; [isl4] on the jetty a timber thud
       st[i] = 1;
       if (dv > 0) { const J = dv * k; v.vx -= J * nx / m; v.vz -= J * nz / m; v.r += rn * J / v.Iz; }
     }
@@ -814,7 +816,8 @@ export class Game {
       R.holeT = (R.holeT || 0) + dt; this.fade = Math.max(this.fade, Math.min(1, R.holeT / 0.45));
       if (R.holeT > 0.5) {   // into the crack: back on the approach, rolling, for another go
         R.holeT = 0; this.respawnToTrack(hole.sR - 6);
-        const p = road.pose(hole.sR - 14, 0, {}); v.reset(p.x, p.z, p.h, 13); v.hintS = p.s; v.y = road.surface(p.x, p.z, p.s, _S).y; A.live = false; this.cam.init = false;
+        const p = road.pose(hole.sR - 14, 0, {}); v.reset(p.x, p.z, p.h, 20);   // [isl4] rolling at 72 km/h: the run-up to the wider crack must still reach clearing speed
+        v.hintS = p.s; v.y = road.surface(p.x, p.z, p.s, _S).y; A.live = false; this.cam.init = false;
       }
     } else if (R) R.holeT = 0;
   }

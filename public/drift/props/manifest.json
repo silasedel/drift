@@ -3995,6 +3995,86 @@
    "kb": 347,
    "emissive": "T_Overhead_light",
    "credit": "ceiling-light (SM_overhead_light.fbx, linear LED overhead luminaire) (user download, licensed by the user)"
+  },
+  {
+   "name": "lava_aa2",
+   "size": [
+    4.0,
+    1.4,
+    3.96
+   ],
+   "tris": 13996,
+   "origin": "ground-centre",
+   "tags": [
+    "island",
+    "rock"
+   ],
+   "kb": 1021,
+   "credit": "aa lava rock photoscan (user download, DriftWorld_Incoming/aa-lava-rock)"
+  },
+  {
+   "name": "lava_aa2_lod",
+   "size": [
+    4.0,
+    1.39,
+    3.96
+   ],
+   "tris": 2196,
+   "origin": "ground-centre",
+   "tags": [
+    "island",
+    "rock"
+   ],
+   "kb": 285,
+   "credit": "aa lava rock photoscan (user download, DriftWorld_Incoming/aa-lava-rock), far version"
+  },
+  {
+   "name": "lavarock_hd",
+   "size": [
+    1.52,
+    1.7,
+    2.79
+   ],
+   "tris": 14000,
+   "origin": "ground-centre",
+   "tags": [
+    "island",
+    "rock"
+   ],
+   "kb": 1393,
+   "credit": "vesicular lava rock photoscan (user download, DriftWorld_Incoming/lava-rock)"
+  },
+  {
+   "name": "lavarock_hd_lod",
+   "size": [
+    1.51,
+    1.71,
+    2.78
+   ],
+   "tris": 2499,
+   "origin": "ground-centre",
+   "tags": [
+    "island",
+    "rock"
+   ],
+   "kb": 402,
+   "credit": "vesicular lava rock photoscan (user download, DriftWorld_Incoming/lava-rock), far version"
+  },
+  {
+   "name": "basalt_shore_hd",
+   "size": [
+    59.5,
+    3.28,
+    42.52
+   ],
+   "tris": 24000,
+   "origin": "ground-centre",
+   "tags": [
+    "island",
+    "rock"
+   ],
+   "kb": 2233,
+   "credit": "coast_rocks_01 - Poly Haven (CC0), 24k-triangle version"
   }
  ],
  "credits": [
@@ -4200,6 +4280,21 @@
     "lavarock",
     "lavaflow",
     "boulder_moss"
+   ]
+  },
+  {
+   "source": "aa lava rock + vesicular lava rock photoscans, user downloads (source-models/incoming/aa-lava-rock, lava-rock_1); author/license not stated",
+   "props": [
+    "lava_aa2",
+    "lava_aa2_lod",
+    "lavarock_hd",
+    "lavarock_hd_lod"
+   ]
+  },
+  {
+   "source": "coast_rocks_01 - Poly Haven (CC0), 24k-triangle version",
+   "props": [
+    "basalt_shore_hd"
    ]
   }
  ]
