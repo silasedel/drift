@@ -138,7 +138,11 @@ export function buildSpec(car) {
   // [lead] raised again to 1.5 (front a touch more than the rear, so a held corner turns in hard); the sliding share comes
   // down to match, so once the rear is loose a drift carries the same force as before: grip driving gets better,
   // drifting does not get harder, and breaking traction is a clearer step (easier to commit to a slide)
-  const gk = S.gripK ?? 1.7; S.muF *= gk; S.muR *= gk; S.tireSlide = S.tireSlide ?? 0.87;   // [lead] sliding keeps ~87% of peak grip, as real tires do: steerable slides, no runaway rotation after a handbrake pull
+  // [phys] grip base 1.7 -> 1.4 (toward real; still ~2 g on the skidpad, sticky): at 1.7 the sliding drag needed ~1.7x a real
+  // car's power, so the stock-power drift chassis bogged to ~30 km/h in 1st and wobbled, while only the 500+ kW cars could
+  // hold a slide. At 1.4 a lagged human (dev/rate.mjs human) holds the S13 / S14 / S15 / AE86 / FD / GR86 at 0.7-1.1 deg
+  // spread and ~40 km/h; the EVs can no longer keep the angle (their fronts pull them straight: 23-25 deg asked 35)
+  const gk = S.gripK ?? 1.4; S.muF *= gk; S.muR *= gk; S.tireSlide = S.tireSlide ?? 0.87;   // [lead] sliding keeps ~87% of peak grip, as real tires do: steerable slides, no runaway rotation after a handbrake pull
   S.steerLock = Math.min(0.72, S.steerLock * 1.14);   // [lead] about 41 deg at the wheels, like a real car: more is past what the fronts can use and only plows
   // [specs] the real car where it is known (docs/car_specs.json -> carspecs.js): road-wheel lock, steering ratio (how quick
   // the wheels follow the input), weight split, and the tires: width per kilo on each axle and the compound move grip
@@ -324,21 +328,23 @@ export function measured(S) { const k = S.id || S; if (!memo.has(k)) memo.set(k,
 // SPEED: real top speed (180 km/h 1.5 .. 480 km/h 9.8). ACCEL: real 0-100 on a log scale (1.8 s 9.8 .. 10 s 0.8, ^1.75 so
 // the top is spread: Nevera R 9.8, Model S Plaid 9.5, the F1 car 9.2). BRAKING: measured 100-0 (cars.js measure). CONTROL and
 // DRIFT: each car's real-world drift reputation (the scene, reviews: the drift chassis high, AWD / EVs / slicks low, the 930,
-// F40 and Viper hard to keep), 1..10 mapped onto 0.6..9.6. dev/rate.mjs prints the measured side next to them.
+// F40 and Viper hard to keep), 1..10 mapped onto 0.6..9.6, blended with the measured side (dev/rate.mjs at grip 1.4: a lagged
+// human's angle spread and reach, lift-off, raw swing, spins; entry rate, power-over): control 60/40, drift 70/30 on road
+// tires (on slicks and track tires the quick light chassis read as eager on entry, which is not drifting: reputation only).
 export const STATS = {
-  ae86: [1.8, 2.2, 8.1, 9.1, 1.8], mx5: [2.0, 1.9, 8.6, 7.1, 1.8], z432: [2.3, 2.7, 6.1, 7.6, 1.9], s13: [3.0, 4.0, 6.6, 9.1, 2.1],
-  laurel: [2.3, 3.3, 5.6, 8.1, 2.3], markii: [3.2, 6.3, 6.1, 9.1, 2.3], e30: [3.0, 3.9, 8.6, 7.1, 2.3], e36: [3.4, 5.0, 7.6, 7.6, 2.7],
-  fc3s: [3.0, 4.1, 7.1, 8.1, 2.4], altezza: [2.9, 3.5, 7.6, 6.6, 2.1], gr86: [2.8, 4.6, 8.1, 8.6, 2.5], brz: [2.8, 4.6, 8.6, 7.6, 2.4],
-  s14: [3.2, 4.7, 7.1, 9.1, 2.3], s14rb: [3.0, 4.7, 6.6, 9.1, 2.7], missile: [3.3, 5.2, 7.6, 9.6, 2.4], s2000: [3.2, 5.0, 5.6, 7.1, 2.3],
-  z33: [3.4, 5.2, 6.6, 7.6, 2.8], spindle: [3.6, 5.9, 6.1, 8.6, 2.6], kaiju: [3.4, 6.0, 6.1, 7.6, 2.9], r32: [3.4, 5.4, 8.1, 3.6, 2.6],
-  r33: [3.4, 5.7, 8.1, 3.1, 2.6], ronin: [3.9, 6.2, 8.6, 3.6, 2.6], a90: [3.4, 7.1, 6.6, 7.6, 3.0], p930: [3.4, 5.5, 2.6, 5.6, 2.6],
-  brawler: [4.0, 6.9, 5.1, 8.6, 3.1], rtr: [3.4, 6.5, 5.1, 9.1, 3.2], gt500: [4.5, 8.0, 5.1, 8.1, 3.0], rival: [4.4, 8.4, 8.1, 6.6, 3.1],
-  c6: [5.7, 8.0, 4.6, 7.1, 3.4], viper: [5.0, 8.0, 4.1, 5.6, 3.5], r35: [5.2, 8.7, 8.6, 2.1, 3.1], sturm: [4.7, 8.5, 9.1, 3.6, 3.9],
-  veloce: [5.5, 7.3, 3.1, 5.6, 2.7], tempesta: [6.2, 8.8, 8.1, 2.6, 3.6], skoll: [9.8, 9.3, 7.1, 3.1, 4.1], tesla: [5.4, 9.5, 7.6, 1.1, 3.4],
-  f1: [5.7, 9.2, 9.6, 0.6, 9.8], ioniq5n: [3.7, 8.2, 6.6, 5.6, 2.4], taycan: [5.0, 9.6, 8.1, 2.1, 2.7], nevera: [7.9, 9.8, 7.1, 3.1, 4.0],
-  lc500: [4.0, 6.5, 6.6, 6.6, 3.0], delta: [2.6, 5.3, 7.1, 5.1, 2.2], sti: [3.6, 6.2, 7.6, 4.6, 2.5], hoonicorn: [4.0, 9.7, 4.1, 8.6, 3.7],
-  zgt4: [3.7, 7.6, 8.1, 2.1, 5.3], m4gt3: [4.5, 8.5, 8.6, 1.1, 6.6], amggt3: [4.4, 8.2, 8.6, 1.6, 6.5], lc70: [5.4, 8.7, 8.6, 0.6, 8.6],
-  r18: [5.7, 8.8, 9.1, 0.6, 8.9],
+  p930: [3.4, 5.5, 3.0, 5.4, 2.6], z432: [2.3, 2.7, 6.3, 7.3, 1.9], mx5: [2.0, 1.9, 7.8, 7.3, 1.8], laurel: [2.3, 3.3, 6.4, 6.5, 2.3],
+  delta: [2.6, 5.3, 7.1, 5.2, 2.2], altezza: [2.9, 3.5, 7.0, 6.5, 2.1], r33: [3.4, 5.7, 7.5, 2.4, 2.6], ae86: [1.8, 2.2, 7.6, 8.2, 1.8],
+  r32: [3.4, 5.4, 8.3, 3.5, 2.6], s2000: [3.2, 5.0, 5.8, 7.5, 2.3], veloce: [5.5, 7.3, 3.4, 6.0, 2.7], sti: [3.6, 6.2, 7.3, 3.6, 2.5],
+  fc3s: [3.0, 4.1, 7.3, 7.7, 2.4], s13: [3.0, 4.0, 6.8, 8.1, 2.1], ronin: [3.9, 6.2, 8.4, 3.7, 2.6], e30: [3.0, 3.9, 8.4, 6.9, 2.3],
+  z33: [3.4, 5.2, 7.3, 6.6, 2.8], brz: [2.8, 4.6, 8.4, 7.2, 2.4], kaiju: [3.4, 6.0, 7.0, 6.5, 2.9], s14rb: [3.0, 4.7, 7.2, 7.7, 2.7],
+  viper: [5.0, 8.0, 5.4, 5.6, 3.5], e36: [3.4, 5.0, 7.8, 7.0, 2.7], s14: [3.2, 4.7, 7.1, 8.0, 2.3], ioniq5n: [3.7, 8.2, 6.6, 5.7, 2.4],
+  gr86: [2.8, 4.6, 7.2, 8.1, 2.5], lc500: [4.0, 6.5, 6.7, 5.7, 3.0], spindle: [3.6, 5.9, 6.8, 8.2, 2.6], zgt4: [3.7, 7.6, 8.6, 2.1, 5.3],
+  markii: [3.2, 6.3, 6.3, 7.9, 2.3], tesla: [5.4, 9.5, 8.0, 1.7, 3.4], rtr: [3.4, 6.5, 6.2, 7.5, 3.2], taycan: [5.0, 9.6, 6.9, 2.1, 2.7],
+  a90: [3.4, 7.1, 7.0, 7.1, 3.0], r35: [5.2, 8.7, 8.4, 2.7, 3.1], brawler: [4.0, 6.9, 6.4, 7.1, 3.1], missile: [3.3, 5.2, 7.8, 7.9, 2.4],
+  gt500: [4.5, 8.0, 6.5, 6.6, 3.0], c6: [5.7, 8.0, 5.8, 6.8, 3.4], amggt3: [4.4, 8.2, 8.9, 1.6, 6.5], tempesta: [6.2, 8.8, 8.2, 2.6, 3.6],
+  m4gt3: [4.5, 8.5, 9.0, 1.1, 6.6], sturm: [4.7, 8.5, 8.2, 3.6, 3.9], hoonicorn: [4.0, 9.7, 4.8, 8.6, 3.7], rival: [4.4, 8.4, 8.0, 6.2, 3.1],
+  nevera: [7.9, 9.8, 7.7, 3.1, 4.0], lc70: [5.4, 8.7, 8.8, 0.6, 8.6], skoll: [9.8, 9.3, 7.6, 3.1, 4.1], r18: [5.7, 8.8, 7.3, 0.6, 8.9],
+  f1: [5.7, 9.2, 8.8, 0.6, 9.8],
 };
 export function ratings(S) {
   const M = measured(S), r1 = (x) => Math.round(x * 10) / 10;
