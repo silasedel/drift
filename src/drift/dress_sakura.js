@@ -24,13 +24,14 @@ export async function dressSakura(level, A) {
     const legs = [-1, 1].map((sd) => { const q = P(s, sd * TL.mid * k); return { x: q.x, z: q.z, y: ground(q.x, q.z, p.y) }; });
     const base = Math.min(p.y, legs[0].y, legs[1].y) - 0.25;
     gates.push([p.x, base, p.z, p.h - Math.PI / 2, k, null, s]);
-    for (const L of legs) level.solids.push({ x: L.x, z: L.z, r: TL.r * k });
+    for (const L of legs) level.solids.push({ x: L.x, z: L.z, r: TL.r * k, rigid: true });
     for (const [q0, q1, step] of lanternRun) for (let q = q0; q <= q1; q += step) for (const sd of [-1, 1]) { const l = P(q, sd * (E(q) + 1.3)); const gy = ground(l.x, l.z, l.y); lanterns.push([l.x, gy - 0.12, l.z, l.h, 1.4, null, q]); glows.push([l.x, gy + 2.0, l.z, 0.22, 0xffb060, 5]); lampHead(level, l.x, gy + 2.0, l.z, 0xffb060, 4, 0.3, 'lamp'); }
   };
   for (const g of tag('torii')) addGate((g.s0 + g.s1) / 2, [[g.s0 + 10, g.s1 - 5, 22]]);
   for (const s of toriiSpots(level, frame(level), (tag('torii')[0] || {}).s0 ?? -1e9)) addGate(s, [[s - 14, s - 14, 1], [s + 12, s + 12, 1]]);
   glowMesh(level, glows);
   const n3 = await instProp(level, A, 'torii', gates, { solid: true }), n4 = await instProp(level, A, 'stone_lantern', lanterns, { solid: true });
+  for (const l of lanterns) level.solids.push({ x: l[0], z: l[2], r: 0.42, rigid: true });   // [gapB] a stone lantern is a solid block
 
   const bridge = await buildBridge(level, A);
   let shed = null, gutter = null; try { shed = await buildShed(level, A); gutter = await buildGutterWall(level, A); } catch (e) { console.warn('[gapB] shed / gutter', e); }
@@ -502,7 +503,7 @@ async function buildMirrorsAndSigns(level, A) {
     if (s < road.sStart - 30 || s > road.sFinish + 30 || !free(s, side)) return false;
     if ((tr.tags || []).some((g) => (g.tag === 'tunnel' || g.tag === 'bridge') && s > g.s0 - 12 && s < g.s1 + 12)) return false;
     const f = foot(s, side, offs || [E(s) + 0.9, E(s) + 0.4, tr.val('rw', s) + 0.9]); if (!f) return false;
-    add(name, [f.x, f.y, f.z, f.h + Math.PI, 1, null, s]); used.push({ s, side }); level.solids.push({ x: f.x, z: f.z, r: 0.09 }); return true;
+    add(name, [f.x, f.y, f.z, f.h + Math.PI, 1, null, s]); used.push({ s, side }); level.solids.push({ x: f.x, z: f.z, r: 0.09, rigid: true }); return true;   // [gapB] a steel post in a footing: a collider
   };
   const signL = (name, s) => [0, 12, 24, 36].some((d) => sign(name, s + d, -1) || sign(name, s + d, 1));   // left first (Japan drives on the left), the right if the left is a drop
   const corners = (road.corners || []).slice().sort((a, b) => a.sApex - b.sApex);
@@ -518,7 +519,7 @@ async function buildMirrorsAndSigns(level, A) {
       const face = (f, eye, tgt) => { const ax = eye.x - f.x, az = eye.z - f.z, bx = tgt.x - f.x, bz = tgt.z - f.z, la = Math.hypot(ax, az) || 1, lb = Math.hypot(bx, bz) || 1; return Math.atan2(ax / la + bx / lb, az / la + bz / lb); };   // (the glass stands on the pole's +Z side)
       const eyeA = P(c.i0 * ds - 40, -2), eyeB = P(c.i1 * ds + 40, 2), hidA = P(c.sApex + 22, 0), hidB = P(c.sApex - 22, 0);
       add('sak_mirror', [fa.x, fa.y, fa.z, face(fa, eyeA, hidA), 1, null, s]); add('sak_mirror_b', [fb.x, fb.y, fb.z, face(fb, eyeB, hidB), 1, null, s]);
-      level.solids.push({ x: fa.x, z: fa.z, r: 0.1 }, { x: fb.x, z: fb.z, r: 0.1 }); used.push({ s, side }); nm += 2; break;
+      level.solids.push({ x: fa.x, z: fa.z, r: 0.1, rigid: true }, { x: fb.x, z: fb.z, r: 0.1, rigid: true }); used.push({ s, side }); nm += 2; break;
     }
   }
   // warning diamonds: a ladder of hairpins (2+ bends over 2 rad within 260 m) gets one winding-road sign ahead of it
@@ -533,7 +534,7 @@ async function buildMirrorsAndSigns(level, A) {
   for (const g of (tr.tags || []).filter((g) => g.tag === 'torii')) signL('jp_speed50', g.s0 + 4);
   for (const R of merge((tr.tags || []).filter((g) => g.tag === 'tunnel'))) signL('jp_speed40', R.s1 + 40);
   const endCap = (road.caps || []).reduce((b, c) => (!b || c.i > b.i ? c : b), null);
-  if (endCap) for (const side of [-1, 1]) { const s = endCap.i * ds - 7, f = foot(s, side, [tr.val('rw', s) + 0.9, E(s) + 0.6], 3, 3); if (f) { add('jp_noentry', [f.x, f.y, f.z, f.h + Math.PI, 1, null, s]); level.solids.push({ x: f.x, z: f.z, r: 0.09 }); } }
+  if (endCap) for (const side of [-1, 1]) { const s = endCap.i * ds - 7, f = foot(s, side, [tr.val('rw', s) + 0.9, E(s) + 0.6], 3, 3); if (f) { add('jp_noentry', [f.x, f.y, f.z, f.h + Math.PI, 1, null, s]); level.solids.push({ x: f.x, z: f.z, r: 0.09, rigid: true }); } }
   // curve arrow boards on the outside of the bends
   let nb = 0;
   for (const c of corners) {
@@ -542,7 +543,7 @@ async function buildMirrorsAndSigns(level, A) {
     for (let k = 0; k < n; k++) {
       const s = c.sApex + (k / (n - 1) - 0.45) * span; if ((tr.tags || []).some((g) => (g.tag === 'tunnel' || g.tag === 'bridge') && s > g.s0 - 6 && s < g.s1 + 6)) continue;
       const f = foot(s, o, [E(s) + 0.55, E(s) + 0.9], 0.9, 1.6); if (!f) continue;
-      add(name, [f.x, f.y, f.z, tr.heading(Math.max(0, s - 22)) + Math.PI, 1.35, null, s]); level.solids.push({ x: f.x, z: f.z, r: 0.06 }); nb++;
+      add(name, [f.x, f.y, f.z, tr.heading(Math.max(0, s - 22)) + Math.PI, 1.35, null, s]); level.solids.push({ x: f.x, z: f.z, r: 0.07, rigid: true }); nb++;
     }
   }
   level.sakuraSigns = Object.fromEntries(Object.entries(out).map(([k, l]) => [k, l.map((c) => Math.round(c[6] - road.sStart))]));   // for the dev shots
@@ -581,7 +582,7 @@ async function buildBridge(level, A) {
   for (const R of runs) {
     const AP = 16;   // [coll] the parapet runs 16 m onto each approach (overlapping its end by a metre) to meet the guardrail (maps.js sakuraRail): no gap at the ends
     const list = []; for (let s = R.s0 - AP; s < R.s1 + AP; s += 1) list.push(s); list.push(R.s1 + AP);
-    const sm = (R.s0 + R.s1) / 2, e = E(sm) + 0.2, rw = tr.val('rw', sm);
+    const sm = (R.s0 + R.s1) / 2, e = E(sm) + 0.3, rw = tr.val('rw', sm);   // [gapB] the parapet's inner face exactly on the barrier line (E): a wheel stops at the curb face, not 10 cm inside it
     // the span over the gorge (track channel gap): the deck's own ends are the abutments there
     let G0 = R.s1, G1 = R.s0; for (let s = R.s0; s <= R.s1; s += 0.5) if (tr.val('gap', s) > 0.5) { G0 = Math.min(G0, s); G1 = Math.max(G1, s); }
     if (G0 > G1) { G0 = R.s0 + 20; G1 = R.s1 - 20; }

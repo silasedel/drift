@@ -126,7 +126,7 @@ export function resetCones(level) { resetPosts(level); if (level.impacts) level.
 // [coll] Breakaway solids (flagged `breakaway` or `pole`, or any post thinner than 17 cm: sign posts, mirror poles, boards)
 // are never walls: the first touch hands them to impacts.js (a little speed lost, the post folds over and stays bent).
 // The circuits' water-filled barriers, tire stacks and cones are rigid bodies of their own (propphys.js).
-const softSolid = (o) => o.breakaway || o.pole || (o.r !== undefined && o.r <= 0.17);
+const softSolid = (o) => !o.rigid && (o.breakaway || o.pole || (o.r !== undefined && o.r <= 0.17));   // [gapB] o.rigid: a steel pole set in concrete, a wall to the car
 export function collideSolids(level, v, c8) {
   const IM = impactsFor(level); if (level.props) { try { level.props.collideCar(v); } catch (e) { if (!level._propErr) { level._propErr = 1; console.warn('[props] car contact failed', e); } } }   // [props] barriers, tire stacks, cones: momentum exchange by mass
   const list = level.solids; if (!list || !list.length) return;

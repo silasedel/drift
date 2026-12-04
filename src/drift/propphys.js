@@ -83,7 +83,7 @@ export class PropWorld {
     if (this.statics) return this.statics;
     const g = new Map(), L = this.level.solids || [];
     for (const o of L) {
-      if (o.breakaway || o.pole || (o.r !== undefined && o.r <= 0.17)) continue;
+      if (!o.rigid && (o.breakaway || o.pole || (o.r !== undefined && o.r <= 0.17))) continue;   // [gapB] rigid poles stop props too
       const R = o.r !== undefined ? o.r : Math.hypot(o.hx, o.hz);
       const s = { shape: o.r !== undefined ? 'circle' : 'box', x: o.x, z: o.z, r: o.r, hx: o.hx, hz: o.hz, yaw: o.yaw || 0, im: 0, iIy: 0, vx: 0, vz: 0, wy: 0, src: o, stat: true, R };
       for (let i = Math.floor((o.x - R) / CELL); i <= Math.floor((o.x + R) / CELL); i++) for (let j = Math.floor((o.z - R) / CELL); j <= Math.floor((o.z + R) / CELL); j++) {

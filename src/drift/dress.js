@@ -541,7 +541,7 @@ export async function dressRoadside(level, A, progress) {
   // in front of the risers. Their props stay registered in assets.js / manifest.json, unused.
 
   // ---------------------------------------------------------------- lines of things along the road
-  const along = async (name, { from = s0 - 20, to = s1 + 40, step, t, yaw = 0, keep = () => true, solid = 0, sink = 0, scale = 1, rangeM = 520, rec = null, clearM = 0.8, plan = null }) => {
+  const along = async (name, { from = s0 - 20, to = s1 + 40, step, t, yaw = 0, keep = () => true, solid = 0, sink = 0, scale = 1, rangeM = 520, rec = null, clearM = 0.8, plan = null, rigid = false }) => {
     const list = [];
     for (let s = from; s < to; s += step) {
       if (!keep(s)) continue;
@@ -555,7 +555,7 @@ export async function dressRoadside(level, A, progress) {
     for (const o of list) {
       await put(name, o.s, o.x, o.z, o.yaw, scale, { sink, range: rangeM, clear: railOff + clearM, sy: o.sy });
       if (rec) rec.push(o);
-      if (solid) solids.push({ x: o.x, z: o.z, r: solid, pole: /^lamp/.test(name) || undefined });   // [coll] light poles on slip bases: knocked down, not a wall
+      if (solid) solids.push({ x: o.x, z: o.z, r: solid, pole: (!rigid && /^lamp/.test(name)) || undefined, rigid: rigid || undefined });   // [coll] light poles on slip bases: knocked down, not a wall; [gapB] rigid: set in concrete
     }
   };
   // [gapE] Power lines: where a span between two poles passes over the road (the inside of a bend, a hairpin, the leg below)
@@ -615,7 +615,7 @@ export async function dressRoadside(level, A, progress) {
   // [isl] the library's real street furniture on the newer maps: on the coast, timber power poles with their lines on the
   // land side near the houses ([poles] runs above); arm lamps on the mountain bends
   if (id === 'coast') await along('utility_pole', { from: cPoles.from, step: cPoles.step, t: (s) => railT(s) + 3.6 + cPoles.wob(s), yaw: Math.PI / 2, solid: 0.22, rec: poles, rangeM: 700, plan: planPoles, keep: (s) => cPoles.keep(s) && !(tr.tags || []).some((g) => g.tag === 'bridge' && s > g.s0 - 12 && s < g.s1 + 12) });
-  if (id === 'sakura') await along('lamp_arm', { step: 52, t: (s) => (Math.floor(s / 52) % 2 ? 1 : -1) * (railT(s) + 1.6), yaw: (s) => (Math.floor(s / 52) % 2 ? 1 : -1) * Math.PI / 2, keep: (s) => !straight(s) && !(tr.tags || []).some((g) => (g.tag === 'tunnel' || g.tag === 'bridge') && s > g.s0 - 10 && s < g.s1 + 10), solid: 0.16 });
+  if (id === 'sakura') await along('lamp_arm', { step: 52, t: (s) => (Math.floor(s / 52) % 2 ? 1 : -1) * (railT(s) + 1.6), yaw: (s) => (Math.floor(s / 52) % 2 ? 1 : -1) * Math.PI / 2, keep: (s) => !straight(s) && !(tr.tags || []).some((g) => (g.tag === 'tunnel' || g.tag === 'bridge') && s > g.s0 - 10 && s < g.s1 + 10), solid: 0.2, rigid: true, rangeM: 900 });   // [gapB] Sakura's lamps: steel poles in concrete footings (a collider, not a slip base), drawn out to 900 m
   level.utilityPoles = poles.map((o) => Math.round(o.s - (road.sStart ?? sA)));   // [poles] where they stand (m from the start), for audits
   // [nat] power lines strung between the poles (attachment points read from the pole mesh: the ends of its cross-arms)
   if (poles.length > 1) {
