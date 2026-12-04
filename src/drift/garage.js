@@ -255,7 +255,10 @@ export class Garage {
     const f3 = new THREE.PointLight(0xfff4e6, 12, 10, 1.8); f3.position.set(0, FIX_Y - 0.1, -7.6); S.add(f3);
     this.fills = [f1, f2, f3];
     this.hemi = new THREE.HemisphereLight(0xdfe4ea, 0x2a2725, 0.12); S.add(this.hemi);
-    this.proxy = { scene: S, sun: sp, sky: null, env: {}, root: S, _xsHold: false };
+    // [refl] probeRoom: the car probe's reflections are box-projected onto the room itself (walls, floor, and the light level:
+    // the hex grid and the fixtures hang at 3.3-3.6 m), so the lights and doors sit where they are in the paint and the glass
+    // from every orbit angle (reflect.js PARALLAX_CHUNK)
+    this.proxy = { scene: S, sun: sp, sky: null, env: { probeRoom: [[-RX, 0, -RZ], [RX, HEX_Y, RZ]] }, root: S, _xsHold: false };
 
     S.traverse((o) => { if (o.isMesh) o.matrixAutoUpdate = false; o.updateMatrix && o.updateMatrix(); });
     S.updateMatrixWorld(true);

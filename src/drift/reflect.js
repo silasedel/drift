@@ -22,11 +22,13 @@ const _rot = new THREE.Matrix4(), _plane = new THREE.Plane(), _clip = new THREE.
 // the clear coat as a pinpoint that sparkled from frame to frame)
 const PROBE_MAX = 8000;
 // [nan] each probe face is drawn into a 2D scratch target first and copied into the cube through this pass: NaN / Inf become 0,
-// the rest is clamped, so the box-filtered mip chain the paint reads is always finite
+// the rest is clamped, so the box-filtered mip chain the paint reads is always finite.
+// [refl] uA: the new face is blended over the one it replaces (1 = replaced outright: a new map, a jump); with its capture point
+// blended the same way (uRpFace) a redrawn face eases in instead of stepping
 const PROBE_COPY_FS = /* glsl */`
-  varying vec2 vUv; uniform sampler2D tSrc;
+  varying vec2 vUv; uniform sampler2D tSrc; uniform float uA;
   void main(){ vec4 c = texture2D(tSrc, vUv); bool bad = any(isnan(c.rgb)) || any(isinf(c.rgb)) || !(c.r + c.g + c.b < 1.0e30);
-    gl_FragColor = vec4(bad ? vec3(0.0) : clamp(c.rgb, vec3(0.0), vec3(${PROBE_MAX.toFixed(1)})), 1.0); }`;
+    gl_FragColor = vec4(bad ? vec3(0.0) : clamp(c.rgb, vec3(0.0), vec3(${PROBE_MAX.toFixed(1)})), uA); }`;
 const PROBE_COPY_VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 // [nan] Zero-length or non-finite vertex normals (house_coast's foundation, the lighthouse: a few per model) normalize to NaN in
 // every lit shader: a NaN pixel in the main view sticks in the TAA history, one in a probe face poisons the car's reflections.
@@ -55,19 +57,26 @@ export function repairNormals(root) {
   });
   return fixed;
 }
-// Parallax-corrected probe lookup: a reflection ray that goes down hits the road plane under the car, not a point at
-// infinity, so the centre line and kerbs sit where they should in the doors and bumpers (uRpProbe: probe xyz, ground y;
-// uRpOn: 1 while the live probe is bound).
-// [nan] a point below the ground plane (t < 0) or one that lands on the probe itself must never normalize a zero vector, and
-// whatever the probe holds is read back finite and bounded (one NaN texel in a face spreads through its whole mip chain:
-// the car turned black with a green TAA fringe)
+// Parallax-corrected probe lookup. The probe is a picture of the world from one point; a reflection ray leaves the paint or
+// the glass somewhere else on the car, and the probe faces are not all from this frame (a few per frame, round robin). Each
+// ray is followed to a proxy of the surroundings: a box (the garage's own walls, floor and roof; on a map a 40 m box round
+// the car with the road plane under it as its floor), and the probe is read toward that hit point FROM WHERE THE FACE THAT
+// HOLDS IT WAS DRAWN (uRpFace, per face). So the centre line, kerbs, walls and the garage's lights stay put in the doors and
+// windows while the car moves, and a face that is a few frames old is shown where it belongs instead of jumping when it is
+// redrawn (uRpProbe: probe xyz now, ground y; uRpBox0 / uRpBox1: the box; uRpOn: 1 while the live probe is bound).
+// [nan] a hit that lands on the capture point itself never normalizes a zero vector, and whatever the probe holds is read back
+// finite and bounded (one NaN texel in a face spreads through its whole mip chain: the car turned black with a green TAA fringe)
 const PARALLAX_CHUNK = /* glsl */`
-  uniform vec4 uRpProbe; uniform float uRpOn;
+  uniform vec4 uRpProbe; uniform float uRpOn; uniform vec3 uRpFace[6]; uniform vec3 uRpBox0; uniform vec3 uRpBox1;
   vec3 rpParallax(vec3 r){
-    if (uRpOn < 0.5 || r.y > -0.015) return r;
+    if (uRpOn < 0.5) return r;
     vec3 wp = cameraPosition - vViewPosition * mat3(viewMatrix);
-    float t = clamp((uRpProbe.w - wp.y) / r.y, 0.0, 400.0);
-    vec3 d = wp + r * t - uRpProbe.xyz; float d2 = dot(d, d);
+    vec3 rs = mix(vec3(1.0e-5), r, step(vec3(1.0e-5), abs(r)));
+    vec3 tf = max((uRpBox1 - wp) / rs, (uRpBox0 - wp) / rs);
+    float t = clamp(min(min(tf.x, tf.y), tf.z), 0.0, 4000.0);
+    vec3 h = wp + r * t, d0 = h - uRpProbe.xyz, a = abs(d0);
+    int f = (a.x >= a.y && a.x >= a.z) ? (d0.x >= 0.0 ? 0 : 1) : (a.y >= a.z ? (d0.y >= 0.0 ? 2 : 3) : (d0.z >= 0.0 ? 4 : 5));
+    vec3 d = h - uRpFace[f]; float d2 = dot(d, d);
     return d2 > 1.0e-6 && d2 < 1.0e12 ? d * inversesqrt(d2) : r;
   }
   vec3 rpSafe(vec3 c){ return (any(isnan(c)) || any(isinf(c)) || !(c.r + c.g + c.b < 1.0e30)) ? vec3(0.0) : clamp(c, vec3(0.0), vec3(${PROBE_MAX.toFixed(1)})); }
@@ -78,7 +87,7 @@ const HALO_LAYER = 3;                                          // glow sprites o
 // (on Night City at high: 607 draw calls for the probe's two faces against 416 for the main view). Map content is sorted
 // once into layers when a level is set (classify): small alpha-cut foliage (grass, flower and fern cards) is seen by the
 // main view and the shadow maps only; props under ~4 m (barriers, cones, posts, parked cars) by everything but the car
-// probe below high (128 px there, refreshed every other frame).
+// probe below high (128 px there).
 // The car's shadow comes from one merged depth-only copy of its body (CASTER, shadow maps only) instead of ~50 parts per map.
 // Pieces with a far version (dress_kit instProp, scatter auto-LOD) put their near copies on NOPROBE and a far-version copy of
 // the same instances on PROBE_ONLY: the probe sees cheap rocks.
@@ -131,6 +140,11 @@ export class Reflections {
     this.texMat = new THREE.Matrix4();
     this.stats = { probeFaces: 0, planar: 0 };
     this.uProbe = { value: new THREE.Vector4() }; this.uProbeOn = { value: 0 };
+    // [refl] where each probe face was drawn from, and the proxy box the reflection rays are followed to (PARALLAX_CHUNK)
+    this.uFace = { value: Array.from({ length: 6 }, () => new THREE.Vector3()) };
+    this.uBox0 = { value: new THREE.Vector3(-1e4, -1e4, -1e4) }; this.uBox1 = { value: new THREE.Vector3(1e4, 1e4, 1e4) };
+    this.faceAge = new Float32Array(6);                          // frames since each face was drawn (dev: refresh check)
+    this.probeMs = 0;                                            // CPU ms of the last probe pass (dev)
     this.n = new THREE.Vector3(0, 1, 0);                         // road plane normal under the car
     this.halos = []; this.planarCam.layers.enable(HALO_LAYER);
     this.classified = 0;
@@ -290,8 +304,8 @@ export class Reflections {
         seen.add(m); if (m.userData._env0 === undefined) m.userData._env0 = m.envMapIntensity;
         if (!m.userData._rpParallax) {                           // once per material (shared ones outlive the car instance)
           m.userData._rpParallax = true;
-          const uP = this.uProbe, uOn = this.uProbeOn;
-          chainCompile(m, (sh) => { sh.uniforms.uRpProbe = uP; sh.uniforms.uRpOn = uOn; sh.fragmentShader = sh.fragmentShader.replace('#include <envmap_physical_pars_fragment>', PARALLAX_CHUNK); }, 'rp-parallax');
+          const uP = this.uProbe, uOn = this.uProbeOn, uF = this.uFace, uB0 = this.uBox0, uB1 = this.uBox1;
+          chainCompile(m, (sh) => { sh.uniforms.uRpProbe = uP; sh.uniforms.uRpOn = uOn; sh.uniforms.uRpFace = uF; sh.uniforms.uRpBox0 = uB0; sh.uniforms.uRpBox1 = uB1; sh.fragmentShader = sh.fragmentShader.replace('#include <envmap_physical_pars_fragment>', PARALLAX_CHUNK); }, 'rp-parallax');
         }
         this.mats.push(m);
       }
@@ -356,7 +370,8 @@ export class Reflections {
     for (let w = size; w >= 1; w >>= 1) env.mipmaps.push({ width: w, height: w });
     // [nan] the face is drawn here first (same size, its own depth), then copied into the cube through PROBE_COPY_FS
     const scratch = new THREE.WebGLRenderTarget(size, size, { type: THREE.HalfFloatType, depthBuffer: true, stencilBuffer: false, generateMipmaps: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
-    const copy = new FullScreenQuad(new THREE.ShaderMaterial({ vertexShader: PROBE_COPY_VS, fragmentShader: PROBE_COPY_FS, uniforms: { tSrc: { value: scratch.texture } }, depthTest: false, depthWrite: false, toneMapped: false, blending: THREE.NoBlending }));
+    const copy = new FullScreenQuad(new THREE.ShaderMaterial({ vertexShader: PROBE_COPY_VS, fragmentShader: PROBE_COPY_FS, uniforms: { tSrc: { value: scratch.texture }, uA: { value: 1 } }, depthTest: false, depthWrite: false, toneMapped: false,
+      blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }));
     this.probe = { size, rt, cam, env, scratch, copy, filled: false };
     return this.probe;
   }
@@ -403,32 +418,48 @@ export class Reflections {
     // ---- car probe
     if ((P.probe | 0) > 0 && this.model && this.mats.length) {
       const pr = this.ensureProbe(P.probeSize || 256), root = this.model.root; pr.cam.layers.mask = reflMask | (1 << PROBE_ONLY_LAYER);
-      pr.cam.position.copy(root.position); pr.cam.position.y += 0.95; pr.cam.updateMatrixWorld(true);
-      this.uProbe.value.set(pr.cam.position.x, pr.cam.position.y, pr.cam.position.z, root.position.y); this.uProbeOn.value = 1;
+      const t0 = performance.now(), pos = _p.copy(root.position); pos.y += 0.95;
+      const jump = pr.cam.position.distanceToSquared(pos) > 25;            // a reset / teleport: the old faces are of somewhere else
+      pr.cam.position.copy(pos); pr.cam.updateMatrixWorld(true);
+      this.uProbe.value.set(pos.x, pos.y, pos.z, root.position.y); this.uProbeOn.value = 1;
+      // the proxy box: the level's own room if it has one (garage), else a box round the car, floored by the road under it
+      const envL = this.level.env || {}, room = envL.probeRoom;
+      if (room) { this.uBox0.value.fromArray(room[0]); this.uBox1.value.fromArray(room[1]); }
+      else { const R = envL.probeRadius ?? 40; this.uBox0.value.set(pos.x - R, root.position.y, pos.z - R); this.uBox1.value.set(pos.x + R, pos.y + 60, pos.z + R); }
       const hidden = [];
       for (const c of root.children) if (!c.isLight && c.visible) { c.visible = false; hidden.push(c); }
       this.level._xsHold = true;                                               // the level's extra shadow maps must not be drawn while the car is hidden
-      // a parked car in an unchanged spot needs no new faces once all six are fresh (garage, menus, the countdown)
+      // a parked car in an unchanged spot needs no new faces once every face has caught up (garage, menus, the countdown)
       const still = this.lastProbe && this.lastProbe.distanceToSquared(root.position) < 4e-4;
       this.stillN = still ? (this.stillN || 0) + 1 : 0; (this.lastProbe || (this.lastProbe = new THREE.Vector3())).copy(root.position);
-      // [perf] probeEvery: one refresh every N frames (medium / low: a face every other frame, the whole cube in 12 frames)
-      const n = this.dirty || !pr.filled ? 6 : this.stillN > 8 ? 0 : this.frame % Math.max(1, P.probeEvery | 0 || 1) ? 0 : Math.min(6, P.probe | 0);
+      // [refl] faces per frame: the tier's probe count, at least one EVERY frame while the car moves (probeEvery is no longer a
+      // skip: a face every other frame left each face 12 frames old, the reflections stepped at 5 Hz); medium / low draw theirs at
+      // a smaller size instead (probeEvery 2 = half the edge, a quarter of the fill). A redrawn face is blended over the old one
+      // (uA) and its capture point moves the same way, so the reflections glide; a stopped car keeps refreshing until every face
+      // has converged, then stops.
+      const fresh = this.dirty || !pr.filled || jump, per = Math.max(1, P.probe | 0), cycle = Math.ceil(6 / per);
+      const n = fresh ? 6 : this.stillN > cycle * 4 + 2 ? 0 : Math.min(6, per);
+      const alpha = fresh ? 1 : still ? 0.6 : 0.55;
       // [atmo] the sky seen in the paint is graded toward neutral (env.probeSat, default 0.7; probeTint rgb): a saturated
       // sunset photo otherwise turns every car purple / orange; the car keeps its own paint colour
-      const skyG = this.level.sky && this.level.sky.uniforms.uGrade, envL = this.level.env || {}, pt = envL.probeTint || [1, 1, 1];
+      const skyG = this.level.sky && this.level.sky.uniforms.uGrade, pt = envL.probeTint || [1, 1, 1];
       if (skyG && n) skyG.value.set(pt[0], pt[1], pt[2], envL.probeSat ?? 0.7);
+      for (let k = 0; k < 6; k++) this.faceAge[k]++;
+      pr.copy.material.uniforms.uA.value = alpha;
       for (let i = 0; i < n; i++) {
         pr.rt.texture.mipmapsAutoUpdate = i === n - 1;                           // one mip rebuild per frame, after the last face
         gl.setRenderTarget(pr.scratch);                                          // [nan] drawn flat, then copied in finite and clamped
         gl.render(this.scene, pr.cam.children[this.face]);
         { const st = this.renderer.pipe && this.renderer.pipe.fxPass; if (st && st.renderInto) { try { st.renderInto(gl, pr.cam.children[this.face], undefined, pr.rt.width, pr.rt.height); } catch (e) { /* optional */ } } }   // [fx] tire smoke and flames in the paint's reflections (no-op while the stage is empty)
         gl.setRenderTarget(pr.rt, this.face); pr.copy.render(gl);
+        if (alpha >= 1) this.uFace.value[this.face].copy(pos); else this.uFace.value[this.face].lerp(pos, alpha);
+        this.faceAge[this.face] = 0;
         this.face = (this.face + 1) % 6;
       }
       if (skyG) skyG.value.set(1, 1, 1, 1);
       for (const c of hidden) c.visible = true;
       this.level._xsHold = false;
-      this.stats.probeFaces = n;
+      this.stats.probeFaces = n; this.probeMs = performance.now() - t0;
       if (n) gl.properties.get(pr.env).__webglTexture = gl.properties.get(pr.rt.texture).__webglTexture;
       pr.filled = true;
       this.bind(pr.env);

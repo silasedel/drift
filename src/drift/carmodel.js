@@ -81,6 +81,10 @@ const hexOf = (c) => '#' + new THREE.Color(c).getHexString();
 
 // ------------------------------------------------------------------------------------------------ shader patches
 // Glass: tint the background by opacity but keep reflections at full strength (premultiplied output: diffuse * a + specular).
+// [refl] Fresnel from the material's IOR (1.52: 4 % head-on, rising to a mirror only at grazing angles), envMapIntensity 1 (no
+// boost), and a pane has two faces: the back face reflects too, seen through the tint twice (R + (1-R)^2 R T^2 / (1 - R^2 T^2)
+// with T^2 = the background's transmission squared), about +15 % on tinted side glass and windshields, +85 % on a clear
+// lens, nothing extra at grazing angles where the front face already reflects nearly everything.
 function patchGlass(mat) {
   mat.transparent = true; mat.premultipliedAlpha = true; mat.depthWrite = false;
   mat.onBeforeCompile = (sh) => {
@@ -88,6 +92,9 @@ function patchGlass(mat) {
       .replace('#include <opaque_fragment>', `
         vec3 gSpec = reflectedLight.directSpecular + reflectedLight.indirectSpecular;
         vec3 gRest = max(outgoingLight - gSpec, vec3(0.0));
+        { float gF0 = pow2((ior - 1.0) / (ior + 1.0)), gNv = clamp(abs(dot(geometryNormal, geometryViewDir)), 0.0, 1.0);
+          float gC = 1.0 - gNv, gR = gF0 + (1.0 - gF0) * gC * gC * gC * gC * gC, gT2 = pow2(1.0 - clamp(diffuseColor.a, 0.0, 1.0));
+          gSpec *= 1.0 + pow2(1.0 - gR) * gT2 / max(1.0 - gR * gR * gT2, 1.0e-3); }
         float gA = clamp(diffuseColor.a, 0.0, 1.0);
         gl_FragColor = vec4(gRest * gA + gSpec, gA);`)
       .replace('#include <premultiplied_alpha_fragment>', '');
@@ -402,7 +409,7 @@ function make(role, m, entry, fx) {
     case 'grille': { const g = cut(std({ metalness: 0.3, roughness: 0.5, side: THREE.DoubleSide }), 0.5); return g; }
     case 'under': return std({ metalness: 0, roughness: 0.85, envMapIntensity: 0.4 });
     case 'plastic': return std({ metalness: 0, roughness: 0.55 });
-    case 'glass': return patchGlass(phys({ map: null, normalMap: null, color: new THREE.Color(0x05070a), metalness: 0, roughness: 0.02, opacity: 0.58, envMapIntensity: 1.6, ior: 1.52, specularIntensity: 1 }));
+    case 'glass': return patchGlass(phys({ map: null, normalMap: null, color: new THREE.Color(0x05070a), metalness: 0, roughness: 0.02, opacity: 0.58, envMapIntensity: 1.0, ior: 1.52, specularIntensity: 1 }));
     case 'lens': return patchGlass(phys({ map: null, normalMap: null, color: new THREE.Color(0xffffff), metalness: 0, roughness: 0.04, opacity: 0.04, envMapIntensity: 0.45 }));   // lamp covers: nearly invisible, a faint reflection only (a strong one reads as a milky glaze)
     case 'glass_red': return patchGlass(phys({ map: null, normalMap: null, color: new THREE.Color(0xa30a0a), metalness: 0, roughness: 0.1, opacity: 0.55, envMapIntensity: 0.5, emissive: new THREE.Color(0xff1408), emissiveIntensity: 0 }));
     case 'glass_amber': return patchGlass(phys({ map: null, normalMap: null, color: new THREE.Color(0xb55a00), metalness: 0, roughness: 0.08, opacity: 0.7, envMapIntensity: 1.3, emissive: new THREE.Color(0xff7a00), emissiveIntensity: 0 }));
