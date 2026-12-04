@@ -63,6 +63,7 @@ export class Scoring {
       this.prog += (g - this.prog) * Math.min(1, dt * 6);
     }
     const speed = v.speed, beta = v.beta, ab = Math.abs(beta);
+    if (ctx.dock && !this.onDock) this.push('DOCK x2', 'link'); this.onDock = !!ctx.dock;   // [isl5]
     if (speed * 3.6 > S.topSpeed) S.topSpeed = speed * 3.6;
     this.angle = beta / DEG;
     this.wallCd -= dt; this.linkCd -= dt;
@@ -124,12 +125,14 @@ export class Scoring {
       this.turnF = (this.turnF ?? 0) + (clamp(Math.abs(dCourse) / dt / 0.14, 0, 1) - (this.turnF ?? 0)) * Math.min(1, dt * 4); const cornerF = 0.45 + 0.55 * this.turnF;
       let rate = speed * 6.4 * angF * cornerF * this.stale * this.prog;
       if (ctx.wallDist < 1.1 && speed > 11 && ab > 20 * DEG) { rate *= 1.5; this.wallT += dt; if (this.wallT > 0.7 && this.wallCd <= 0) { this.wallCd = 2.5; this.push('WALL RIDE', 'wall'); } } else this.wallT = 0;
+      if (ctx.dock) rate *= 2;   // [isl5] DOCK x2: drifting on a timber deck (Volcano Island's trestles) pays double (rate carries prog: new ground only)
       this.chain += rate * this.mult * dt;
       this.chainT = 1;
       if (ab / DEG > S.bestAngle) S.bestAngle = ab / DEG;
       this.grade = ab > 48 * DEG && speed > 22 ? 'INSANE' : ab > 32 * DEG && speed > 16 ? 'GREAT' : ab > 20 * DEG ? 'GOOD' : '';
+      if (ctx.dock) this.grade = (this.grade ? this.grade + ' · ' : '') + 'DOCK x2';
     } else {
-      this.grade = '';
+      this.grade = ctx.dock ? 'DOCK x2' : '';
       if (this.chain > 0) { this.chainT -= dt / BANK_DELAY; if (this.chainT <= 0) this.bank(); }
     }
     this.drifting = drifting;

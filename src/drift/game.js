@@ -838,9 +838,9 @@ export class Game {
   // [isl5] Volcano Island's fissure jump: a bonus for putting the car down on the landing ramp. Armed when the car leaves the
   // ground at the lip; at first contact the touchdown point along the road, the closing speed and the heading error are
   // read, then 0.15 s later whether it stayed down on all four, and 0.4 s later whether it is still running clean (no
-  // crack, fall, off-track fade or respawn). PERFECT +1100: first contact on the downslope's ideal zone, settled, within
-  // 10 deg of the road, a modest impact (closing speed under 17 m/s: a fast car comes down from higher). CLEAN +550: on the ramp, settled, within 22 deg, under 22 m/s. Overshooting
-  // onto the flat, a hard or crooked landing, or a crash: nothing. Once per jump, and only on new ground (scoring [prog]).
+  // crack, fall, off-track fade or respawn). [isl5] round 5: PERFECT +1100 when first contact is on the top half of the landing
+  // slope (the first 24 m past the crack), CLEAN +550 anywhere else on it; onto the flat beyond: nothing. Once per jump, and
+  // only on new ground (scoring [prog]).
   landingScore(dt, v, A) {
     const D2R = Math.PI / 180;
     const tr = this.level.track, J = tr.jump, sc = this.scoring, R = this.run; if (!J || !sc || !R || R.free) { this._jls = null; return; }
@@ -859,10 +859,10 @@ export class Game {
     if (T.t < 0.4) return;
     this._jls = null;
     const us = sc.lastS != null ? sc.lastS + sc.sOff : null; if (us == null || us < sc.maxS - 3 || (this._jlsAt != null && us < this._jlsAt + 150)) return;   // new ground only, once per jump
-    const sL = J.sL - J.sT, ramp = T.rel > sL - 1 && T.rel < sL + 68, ideal = T.rel > sL + 3 && T.rel < sL + 54;   // the downslope runs ~48 m past the crack's far edge, then the flat
+    const sL = J.sL - J.sT, ramp = T.rel > sL - 1 && T.rel < sL + 52;   // the landing slope runs ~48 m past the crack's far edge, then the flat
     let pts = 0, text = '';
-    if (ideal && T.settled && T.err < 10 * D2R && T.hit < 17) { pts = 1100; text = 'PERFECT LANDING'; }
-    else if (ramp && T.settled && T.err < 22 * D2R && T.hit < 22) { pts = 550; text = 'CLEAN LANDING'; }
+    const top = T.rel > sL - 1 && T.rel < sL + 24;   // [isl5] round 5: PERFECT = first contact on the top half of the landing slope (32 + 16 m), CLEAN = anywhere else on the ramp; no crash or reset either way
+    if (top) { pts = 1100; text = 'PERFECT LANDING'; } else if (ramp) { pts = 550; text = 'CLEAN LANDING'; }
     this.lastLanding = { rel: +T.rel.toFixed(1), hit: +T.hit.toFixed(2), err: +(T.err / D2R).toFixed(1), settled: T.settled, pts };   // (dev rigs read it)
     if (!pts) return;
     this._jlsAt = us; sc.score += pts; sc.push(text + ' +' + pts.toLocaleString('en-US'), 'bank');
@@ -1037,7 +1037,7 @@ export class Game {
           if (this.skids && tar) { _v.set(this._wx[i], wy[i] + 0.012, this._wz[i]); _v2.set(v.normal[0], v.normal[1], v.normal[2]); this.skids.mark(i, _v, _v2, (this.model.dims.wheelWidth || 0.24) * 0.95, clamp(amt * 1.3 + 0.15, 0, 1), Math.atan2(v.vx, v.vz)); }
         } else if (this.skids) this.skids.lift(i);
       }
-      if (scoring) sc.update(H, v, { onRoad, impact: v.lastImpact, wallDist, active: true, s: v.s, lapLen: road.loop ? road.lapLength : 0 });   // [prog] track position: points only on new ground
+      if (scoring) sc.update(H, v, { onRoad, impact: v.lastImpact, wallDist, active: true, s: v.s, lapLen: road.loop ? road.lapLength : 0, dock: this.onDock(v) });   // [prog] track position: points only on new ground
       // lift-off overrun pops
       if (!popped && !v.S.electric && !v.S.noPops && thr0 > 0.75 && inp.throttle < 0.15 && (v.S.eShift ? (v.vRpm || 0) / (v.S.eShift.redline || 7000) : v.rpm / v.S.redline) > 0.62 && Math.random() < 0.02) { popped = true; if (this.exhaust) this.exhaust.pop(0.4 + Math.random() * 0.5); this.audio.play('pop', { intensity: 0.7 }); }
     }
