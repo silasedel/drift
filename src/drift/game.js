@@ -744,12 +744,14 @@ export class Game {
     return N;
   }
   // ---------------------------------------------------------------- [isl4] vertical model (maps with `air`: Volcano Island)
+  // [edge] Also on every map with terrain: off a mountain road's edge the car leaves the ground and falls, instead of being held
+  // to the cliff face and pushed down and out along its slope.
   // The car's height is no longer glued to the ground: it follows the ground while the ground holds it, and is ballistic when
   // the ground falls away faster than gravity can pull it down (off the fissure ramp's lip; a hop off the edge lip at speed).
   // In the air the tires have no grip and the attitude it left with is held, easing toward the flight path; it lands with a
   // thump scaled by the closing speed. Called once per physics step, before v.step; airPost after it.
   airStep(v, road) {
-    const def = MAPS[this.mapId]; if (!def || !def.air || (this.run && (this.run.fall || this.run.sink != null))) { if (this._air) this._air.live = false; return null; }
+    const def = MAPS[this.mapId]; if (!def || !(def.air || (def.air !== false && this.level.terrain)) || (this.run && (this.run.fall || this.run.sink != null))) { if (this._air) this._air.live = false; return null; }
     // a car half over the crack stands on the wheels that are still on the slab (the others hang): the slab's plane, not a
     // nose-dive into the crack, until the last wheel leaves the edge
     const wy = this._wy, wh = this._wh || [0, 0, 0, 0], nh = wh[0] + wh[1] + wh[2] + wh[3], A0 = this._air;
@@ -776,6 +778,7 @@ export class Game {
     }
     if (A.on && A.y > g + 0.05) {
       for (let i = 0; i < 4; i++) { v.wheelGrip[i] = 0.02; v.surf[i] = 'road'; }   // no grip, no rolling drag off a surface that is not there
+      if (v.normal) { v.normal[0] = 0; v.normal[1] = 1; v.normal[2] = 0; }   // [edge] in the air gravity pulls straight down: no slope under it to push the car sideways
       const sp = Math.max(4, v.speed), path = clamp(A.vy / sp, -0.6, 0.6); A.sF += (path * 0.6 - A.sF) * Math.min(1, H * 1.2); A.sR *= 1 - H * 0.8;   // the nose eases down the flight path
       v.slopeF = A.sF; v.slopeR = A.sR;
     }
