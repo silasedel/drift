@@ -29,6 +29,7 @@ export class Scoring {
     this.slideT = 0; this.slidePeak = 0; this.slideTurn = 0; this.prev = null; this.pend = null; this.course = null;
     this.yawAcc = 0; this.ax = 0; this.az = 0; this.anchored = false; this.donuts = 0; this.stale = 1; this.switches = 0;
     this.taps = 0; this.tapX = 0; this.tapZ = 0; this.contactT = 0; this.lapMark = 0;
+    this.maxS = null; this.lastS = null; this.sOff = 0; this.prog = 1;   // [prog] new ground only (see update)
     this.stats = { longestChain: 0, bestAngle: 0, topSpeed: 0, hits: 0, drifts: 0, links: 0, wallTaps: 0, time: 0, driftDist: 0, laps: 0, lapScores: [], bestLap: 0 };
     this.events.length = 0;
   }
@@ -49,6 +50,18 @@ export class Scoring {
   // v: Vehicle, ctx: { onRoad (wheels on tarmac, 0..4), impact (m/s this step), wallDist (m, rear corner to barrier), active }
   update(dt, v, ctx) {
     const S = this.stats; S.time += dt;
+    // [prog] points only for NEW ground: the slide must carry the car further along the track than it has been this run.
+    // Donuts in one spot, going back up the road to redo a corner, or respawning behind: nothing scores until the car is
+    // past its furthest point again. prog 0..1 = how much of this step's travel was new track (smoothed).
+    if (ctx.s != null && isFinite(ctx.s)) {
+      const L = ctx.lapLen || 0;
+      if (this.lastS != null && L > 0) { const d = ctx.s - this.lastS; if (d < -L / 2) this.sOff += L; else if (d > L / 2) this.sOff -= L; }
+      this.lastS = ctx.s; const us = ctx.s + this.sOff;
+      if (this.maxS == null) this.maxS = us;
+      const fresh = Math.max(0, us - this.maxS); if (us > this.maxS) this.maxS = us;
+      const g = clamp(fresh / Math.max(0.02, v.speed * dt * 0.55), 0, 1);
+      this.prog += (g - this.prog) * Math.min(1, dt * 6);
+    }
     const speed = v.speed, beta = v.beta, ab = Math.abs(beta);
     if (speed * 3.6 > S.topSpeed) S.topSpeed = speed * 3.6;
     this.angle = beta / DEG;
@@ -61,7 +74,7 @@ export class Scoring {
     const far = Math.hypot(v.x - this.ax, v.z - this.az);
     if (far > 45) { this.ax = v.x; this.az = v.z; this.yawAcc = 0; this.donuts = 0; this.stale = 1; }
     this.yawAcc += v.r * dt;
-    if (Math.abs(this.yawAcc) > Math.PI * 2) { this.yawAcc = 0; this.donuts++; this.stale = this.donuts > 1 ? Math.max(0.12, Math.pow(0.5, this.donuts - 1)) : 1; if (ctx.active && v.slip[2] > 0.95 && ctx.onRoad >= 2 && this.donuts <= 2) { const b = 250 * (3 - this.donuts); this.score += b; this.push('DONUT +' + b, 'clip'); } }
+    if (Math.abs(this.yawAcc) > Math.PI * 2) { this.yawAcc = 0; this.donuts++; this.stale = this.donuts > 1 ? Math.max(0.12, Math.pow(0.5, this.donuts - 1)) : 1; /* [prog] donuts pay nothing (they never cover new ground) */ }
     // ---- walls
     if (ctx.impact > 0.6) {
       this.contactT += dt * 3;
@@ -71,7 +84,7 @@ export class Scoring {
         const rear = ctx.wallDist < 0.2, fresh = Math.hypot(v.x - this.tapX, v.z - this.tapZ) > 30 || this.taps === 0;
         if (rear && fresh && ab > 20 * DEG && speed > 11) {
           this.taps++; S.wallTaps++; this.tapX = v.x; this.tapZ = v.z;
-          const b = Math.round(350 / this.taps) * Math.min(this.mult, 4); this.chain += b;
+          const b = this.prog > 0.5 ? Math.round(350 / this.taps) * Math.min(this.mult, 4) : 0; this.chain += b;
           this.push('WALL TAP +' + b, 'wall'); if (this.taps === 1) this.addMult();
         }
       }
@@ -96,7 +109,7 @@ export class Scoring {
       if (this.pend && this.slideT > 0.45 && this.slidePeak > 18 * DEG && this.linkCd <= 0 && (turned > 15 * DEG || this.slideT > 1.3 || this.prev.turn < 20 * DEG)) {
         const cornered = this.prev.turn >= 20 * DEG && turned > 15 * DEG;
         if (cornered) { S.links++; this.linkCd = 1.2; this.switches = 0; this.addMult('LINK'); }
-        else { this.switches++; this.linkCd = 1.2; const b = Math.round(120 / this.switches); if (b >= 30) { this.chain += b; this.push('SWITCH +' + b, 'clip'); } }
+        else { this.switches++; this.linkCd = 1.2; const b = this.prog > 0.5 ? Math.round(120 / this.switches) : 0; if (b >= 30) { this.chain += b; this.push('SWITCH +' + b, 'clip'); } }
         this.pend = null; this.prev = null;
       }
       this.driftTime += dt;
@@ -104,12 +117,12 @@ export class Scoring {
       // (a weave never gets past it), so only real corners count, and it cannot be farmed standing still
       S.driftDist += speed * dt;
       const tn = Math.abs(this.slideTurn) - TURN_FREE;
-      if (tn > 0 && Math.abs(dCourse) > 0 && Math.sign(dCourse) === Math.sign(this.slideTurn)) { this.multD += Math.min(Math.abs(dCourse), tn) * this.stale; if (this.multD > MULT_TURN) { this.multD -= MULT_TURN; this.addMult(); } }
+      if (tn > 0 && Math.abs(dCourse) > 0 && Math.sign(dCourse) === Math.sign(this.slideTurn)) { this.multD += Math.min(Math.abs(dCourse), tn) * this.stale * this.prog; if (this.multD > MULT_TURN) { this.multD -= MULT_TURN; this.addMult(); } }
       const a0 = (ab - MIN_ANGLE) / (35 * DEG - MIN_ANGLE);
       const angF = ab < 35 * DEG ? 0.3 + 0.7 * a0 : ab < 62 * DEG ? 1 + 0.3 * (ab - 35 * DEG) / (27 * DEG) : Math.max(0.3, 1.3 - (ab - 62 * DEG) / (40 * DEG));
       // sliding through a corner is the point: a straight-line slide (course not turning) scores 45%
       this.turnF = (this.turnF ?? 0) + (clamp(Math.abs(dCourse) / dt / 0.14, 0, 1) - (this.turnF ?? 0)) * Math.min(1, dt * 4); const cornerF = 0.45 + 0.55 * this.turnF;
-      let rate = speed * 6.4 * angF * cornerF * this.stale;
+      let rate = speed * 6.4 * angF * cornerF * this.stale * this.prog;
       if (ctx.wallDist < 1.1 && speed > 11 && ab > 20 * DEG) { rate *= 1.5; this.wallT += dt; if (this.wallT > 0.7 && this.wallCd <= 0) { this.wallCd = 2.5; this.push('WALL RIDE', 'wall'); } } else this.wallT = 0;
       this.chain += rate * this.mult * dt;
       this.chainT = 1;

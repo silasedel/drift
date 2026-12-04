@@ -967,7 +967,7 @@ export class Game {
           if (this.skids && tar) { _v.set(this._wx[i], wy[i] + 0.012, this._wz[i]); _v2.set(v.normal[0], v.normal[1], v.normal[2]); this.skids.mark(i, _v, _v2, (this.model.dims.wheelWidth || 0.24) * 0.95, clamp(amt * 1.3 + 0.15, 0, 1), Math.atan2(v.vx, v.vz)); }
         } else if (this.skids) this.skids.lift(i);
       }
-      if (scoring) sc.update(H, v, { onRoad, impact: v.lastImpact, wallDist, active: true });
+      if (scoring) sc.update(H, v, { onRoad, impact: v.lastImpact, wallDist, active: true, s: v.s, lapLen: road.loop ? road.lapLength : 0 });   // [prog] track position: points only on new ground
       // lift-off overrun pops
       if (!popped && !v.S.electric && !v.S.noPops && thr0 > 0.75 && inp.throttle < 0.15 && (v.S.eShift ? (v.vRpm || 0) / (v.S.eShift.redline || 7000) : v.rpm / v.S.redline) > 0.62 && Math.random() < 0.02) { popped = true; if (this.exhaust) this.exhaust.pop(0.4 + Math.random() * 0.5); this.audio.play('pop', { intensity: 0.7 }); }
     }
