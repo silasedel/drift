@@ -1408,8 +1408,9 @@ body:has(.fm-pause) .dh { opacity: 0; }
 /* [ui] loading card: the map's art full-bleed behind the bar and tip, on a slow push-in (compositor-only, so it keeps
    moving while the map is built) */
 .fm-loading { overflow: hidden; }
-.fm-loading .ld-art { transform-origin: 58% 46%; will-change: transform; animation: ld-zoom 38s cubic-bezier(0.25, 0.1, 0.3, 1) both; }
-@keyframes ld-zoom { from { transform: scale(1.02); } to { transform: scale(1.14); } }
+.fm-loading .ld-art { transform-origin: 58% 46%; will-change: transform; backface-visibility: hidden; animation: ld-zoom 38s cubic-bezier(0.25, 0.1, 0.3, 1) both; }
+/* [ui] 3D transform: the GPU samples the image at sub-pixel scale every frame (a 2D scale snapped to whole pixels: a slow zoom moved in visible steps) */
+@keyframes ld-zoom { from { transform: translate3d(0, 0, 0) scale3d(1.02, 1.02, 1); } to { transform: translate3d(0, 0, 0) scale3d(1.14, 1.14, 1); } }
 @media (prefers-reduced-motion: reduce) { .fm-loading .ld-art { animation: none; } }
 .ui-static .fm-loading .ld-art { animation: none; }
 /* [ui] practice maps keep no score: results without the score column, the phone controller without score / multiplier */
