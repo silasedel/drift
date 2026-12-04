@@ -160,17 +160,17 @@ const ATMO = {
   airfield: { mist: 0.0014, mistFall: 0.04, mistBase: -4, mistColor: 0xd2bea2, hazeNoise: 0.5, hazeNoiseScale: 30, hazeWind: [1.2, 0.4], sunRays: 1.5, skyAureole: 0.5, skyAureoleW: 8 },
   // Lone Star: late golden afternoon, a little warm haze in the low ground and long shafts through the trees
   cota: { mist: 0.001, mistFall: 0.04, mistBase: -5, mistColor: 0xd0b8a0, hazeNoise: 0.5, hazeNoiseScale: 30, sunRays: 1.4, skyAureole: 0.45, skyAureoleW: 8 },
-  // Volcano Island: a clear tropical morning; sea haze lying low on the water, shafts through the palms and the jungle
-  // Volcano Island, to the user's mockup (12 % of the lap, "FAST LEFT"): golden hour, the sun low ahead behind the palms
-  // (backlit, long dappled shadows striped across the road), a borrowed golden-hour sky photo (cota) toned to cream and peach,
-  // muted olive greens and neutral grey asphalt (no blue cast: neutral skylight), warm glowing haze toward the sun, deep
-  // but open shade, sea haze low on the water, weathered tarmac with a sun sheen
-  island: { sunDir: sun(58, 8), panoYaw: 180, panoLift: 0, panoSat: 0.75, panoGain: 0.74, sunOverPano: 1, sunOverGlow: 1.2, sunOverSize: 0.6, panoDrift: 0.0002, cloudOver: 0.22, cloudOverScale: 1.1, cloudOverSpeed: 0.002, skyCloudLit: 0xffe0b4, skyCloudDark: 0x8a8088,
-    sunIntensity: 6.4, sunColor: 0xffc27e, ambient: 0.75, hemiSky: 0xaab2bc, hemiGround: 0x3e3c2c, envIntensity: 0.45, envTint: [0.97, 0.98, 1.0], envSat: 0.55,
-    fogColor: 0xa8b4c0, fogSun: 0xffc890, fogDensity: 0.00004, fogFalloff: 0.009, fogUniform: 0.00001, fogSunAmt: 0.8, fogSunPow: 8, fogMax: 0.6, haze: 0.9, hazeIso: 0.1, sunRays: 0.9, rayAir: 140,   // [isl4] clearer air: the far islands, the volcano and the boats read at 5-7 km under a gentle blue tint (was 0.00012 / 0.00004 / 0.75 / 1.1)
-    mist: 0.00015, mistFall: 0.05, mistBase: -20, mistColor: 0xc8ccd0, hazeNoise: 0.3, hazeNoiseScale: 28, skyAureole: 0.6, skyAureoleW: 9,   // [isl4] the sea mist a thin layer on the water, not a white wall (was 0.0014, falling 0.03/m)
-    saturation: 0.9, vibrance: 0.06, lookSat: 1.1, contrast: 1.14, shadowTint: [-0.002, 0.0, 0.004], highTint: [0.03, 0.014, -0.016], whiteBalance: [1.02, 1.0, 0.97],
-    bloom: [0.18, 0.7, 0.95], flare: 0.8, flareGhosts: 0, roadGloss: 0.45, roadWear: 1, exposure: 0.64 },
+  // [gapB] Volcano Island: clear late-morning tropical light, so the two EXTREME maps no longer share a low sun (Sakura keeps
+  // its sunset). The sun high (64 deg) in a deep blue sky with fair-weather cumulus (the circuit's summer photo, its own
+  // sun on the light), a hard white key with crisp short shadows under the palms, a blue skylight fill, saturated turquoise
+  // and cobalt sea, clean air: the far islands and the volcano read at 5-12 km under a light blue veil (the lessened haze
+  // of [isl4] kept: fog 0.00004 / 0.00001, a thin sea mist), no golden glow, no low-sun flare or shafts
+  island: { skyPhoto: 'circuit', sunDir: sun(150, 64), panoYaw: 0, panoLift: 0, panoSat: 0.95, panoGain: 0.92, sunOverPano: 0, sunOverGlow: 0, panoDrift: 0.0002, cloudOver: 0.1, cloudOverScale: 1.1, cloudOverSpeed: 0.002, skyCloudLit: 0xffffff, skyCloudDark: 0xa0aec4,
+    sunIntensity: 7.2, sunColor: 0xfff4e4, ambient: 0.82, hemiSky: 0x9cc2ee, hemiGround: 0x56603e, envIntensity: 0.48, envTint: [0.93, 0.99, 1.07], envSat: 0.75,
+    fogColor: 0xb4c8e0, fogSun: 0xeef0ea, fogDensity: 0.00004, fogFalloff: 0.009, fogUniform: 0.00001, fogSunAmt: 0.3, fogSunPow: 8, fogMax: 0.55, haze: 0.75, hazeIso: 0.1, sunRays: 0.25, rayAir: 140,
+    mist: 0.00012, mistFall: 0.05, mistBase: -20, mistColor: 0xd2deea, hazeNoise: 0.3, hazeNoiseScale: 28, skyAureole: 0.25, skyAureoleW: 7,
+    saturation: 1.0, vibrance: 0.1, lookSat: 1.08, contrast: 1.14, shadowTint: [-0.003, 0.0, 0.007], highTint: [0.008, 0.004, -0.004], whiteBalance: [1.0, 1.0, 1.0],
+    bloom: [0.14, 0.75, 0.95], flare: 0.4, flareGhosts: 0, roadGloss: 0.3, roadWear: 1, roadTone: 0.74, ae: 0.3, exposure: 0.52 },
   // light touch: a faint marine layer under the cliffs (Coastal Cliffs keeps its photo look), a little low dust in the
   // desert, a clean summer glow at the circuit, damp ground haze that catches the street lamps downtown
   coast: { mist: 0.0012, mistFall: 0.03, mistBase: -40, mistColor: 0xb89a98, hazeNoise: 0.3, hazeNoiseScale: 30 },
