@@ -707,6 +707,12 @@ function instantiate(src, entry, paint) {
 //   preloadNeighbors('veloce', ctx);                                     // previous and next car in manifest order, one after the other
 // A warmed car keeps one hidden instance alive so its shader programs stay linked. At most `keep` GLBs stay cached.
 const idle = () => new Promise((r) => (typeof requestIdleCallback === 'function' ? requestIdleCallback(() => r(), { timeout: 120 }) : setTimeout(r, 16)));
+// [garage] the car the player picked and is waiting for: its preload runs a few ms after every frame instead of in idle time
+// (with the garage drawing every frame, idle slices often wait for their 120 ms timeout)
+let hurry = null, fastT = 0;
+export function hurryCar(id) { hurry = id || null; }
+const fast = () => new Promise((r) => { if (performance.now() - fastT < 5) { r(); return; } requestAnimationFrame(() => setTimeout(() => { fastT = performance.now(); r(); }, 0)); });
+const idleBg = idle;
 const warming = new Map();
 let warmRT = null, warmScene = null;
 const busy = new Map();   // [stab] id -> preloads in flight (never evicted meanwhile)
@@ -714,6 +720,7 @@ export function preloadCar(id, ctx = {}) {
   const key = id + (ctx.renderer ? ':gpu' + (ctx.sceneKey ? ':' + ctx.sceneKey : '') : '');   // [lead] shaders depend on the scene's lights: warm once per scene (map, garage)
   if (warming.has(key)) return warming.get(key);
   busy.set(id, (busy.get(id) || 0) + 1);
+  const idle = () => (hurry === id ? fast() : idleBg());   // [garage]
   const p = (async () => {
     const cars = await listCars(); const entry = cars.find((c) => c.id === id); if (!entry) return false;
     const url = CARS_BASE + id + '/car.glb';

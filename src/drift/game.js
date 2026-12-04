@@ -236,27 +236,35 @@ export class Game {
     this.saveSoon();
   }
 
-  async loadCarModel(id) {
+  // [garage] resolves true once `id` is the car on show, false when a newer pick superseded it (nothing changed); throws when
+  // the car could not be loaded or built in the garage (the old car stays on show). opts.paint: the paint to load it in.
+  async loadCarModel(id, opts = {}) {
     const car = this.carOf(id), token = (this._carTok = (this._carTok || 0) + 1);
-    let model = null;
+    const paint = 'paint' in opts ? opts.paint : this.save.paint;
+    let model = null, loadErr = null;
     // [roster] in the garage the car on the turntable is swapped only once its GLB is parsed, uploaded and compiled for the
     // garage's lights (in idle slices, the old car stays on show meanwhile): an unwarmed car used to stall one frame 0.3-1.3 s
-    if (this.garageOn && this.mCar && this.mCar.preloadCar && car !== FALLBACK_CAR) { const ctx = this.warmCtx(); ctx.sceneKey = 'garage'; try { await this.mCar.preloadCar(id, ctx); } catch (e) { /* the swap still works, with a hitch */ } if (token !== this._carTok) return; }
-    if (this.mCar && car !== FALLBACK_CAR) { try { model = await this.mCar.loadCar(id, { paint: this.save.paint ?? undefined }); } catch (e) { console.warn('[drift] car model failed', e); } }
-    if (token !== this._carTok) { model && model.dispose && model.dispose(); return; }
+    if (this.garageOn && this.mCar && this.mCar.preloadCar && car !== FALLBACK_CAR) { const ctx = this.warmCtx(); ctx.sceneKey = 'garage'; try { await this.mCar.preloadCar(id, ctx); } catch (e) { /* the swap still works, with a hitch */ } if (token !== this._carTok) return false; }
+    if (this.mCar && car !== FALLBACK_CAR) { try { model = await this.mCar.loadCar(id, { paint: paint ?? undefined }); } catch (e) { loadErr = e; console.warn('[drift] car model failed', e); } }
+    if (token !== this._carTok) { model && model.dispose && model.dispose(); return false; }
+    if (!model && loadErr && this.garageOn) throw loadErr;                       // [garage] a failed pick keeps the shown car (the garage offers a retry); elsewhere the stand-in drives
     if (!model) model = this.protoModel(car);
+    let fx = null, damage = null, beams = null;
+    try {
     // [driver] the driver posed for this car before anything is built: CarFX puts him in the car in the same step as the car
-    if (model.entry && this.mCar && this.mCar.prepareDriver) { try { await this.mCar.prepareDriver(model.entry); } catch (e) { /* the stand-in */ } if (token !== this._carTok) { model.dispose && model.dispose(); return; } }
-    const fx = this.mCar && this.mCar.CarFX && model.entry ? new this.mCar.CarFX(model) : null;   // [car] suspension, beams, driver, brake heat, dust
-    let damage = null, beams = null;
+    if (model.entry && this.mCar && this.mCar.prepareDriver) { try { await this.mCar.prepareDriver(model.entry); } catch (e) { /* the stand-in */ } if (token !== this._carTok) { model.dispose && model.dispose(); return false; } }
+    fx = this.mCar && this.mCar.CarFX && model.entry ? new this.mCar.CarFX(model) : null;   // [car] suspension, beams, driver, brake heat, dust
     if (this.mCar && this.mCar.CarDamage && model.entry) { try { damage = new this.mCar.CarDamage(model); beams = new this.mCar.CarBeams(model); } catch (e) { console.warn('[dmg] off', e); } }   // [dmg] cosmetic damage, [beams] light shafts
     model.root.traverse((o) => { if (o.isMesh) { o.castShadow = !(fx && o.userData.noShadow); o.receiveShadow = true; } });
+    } catch (e) {                                                                 // [garage] never half a car: drop it, keep the shown one
+      fx && fx.dispose(); damage && damage.dispose && damage.dispose(); beams && beams.dispose && beams.dispose(); model.dispose && model.dispose(); throw e;
+    }
     // [driver] garage: the new car (driver and all) is built, wrapped and compiled for the garage's lights while the old one
     // stays on the turntable; then both are swapped in one synchronous step, so no frame ever shows half of either
     const old = this.model, swapG = this.garageOn && this.garage && this.renderer.gl.compileAsync && model.entry && old ? old : null;
     if (swapG) {
       const r = this.renderer.gl, G = this.garage.scene, lay = [], R = this.reflect;
-      R.setCar(model);                                                             // material wrapping + its shadow caster (built once per car)
+      try { R.setCar(model); } catch (e) { R.setCar(swapG); fx && fx.dispose(); damage && damage.dispose && damage.dispose(); beams && beams.dispose && beams.dispose(); model.dispose && model.dispose(); throw e; }                                                             // material wrapping + its shadow caster (built once per car)
       if (R.probe && R.probe.env) R.bind(R.probe.env);                             // compiled with the probe bound, as it will be drawn
       model.root.traverse((o) => { if (o !== R.contact) { lay.push([o, o.layers.mask]); o.layers.set(31); } });   // in the scene (lights, probe) but not drawn yet
       G.add(model.root); this.garage.placeCar(model);
@@ -266,12 +274,13 @@ export class Game {
       for (const [o, m] of lay) o.layers.mask = m;
       if (token !== this._carTok || this.model !== swapG) {                        // a newer pick (or a scene change) got there first
         model.root.removeFromParent(); fx && fx.dispose(); damage && damage.dispose && damage.dispose(); beams && beams.dispose && beams.dispose();
-        model.dispose && model.dispose({ keepPrograms: true }); return;
+        model.dispose && model.dispose({ keepPrograms: true }); return false;
       }
     }
     // ---- commit (synchronous): from here to the end nothing awaits
+    const inG = !!(swapG && this.garageOn && this.garage);                        // [garage] left mid-compile: the car goes to the map scene instead
     if (old) { old.root.removeFromParent(); old.dispose && old.dispose(swapG ? { keepPrograms: true } : undefined); }
-    this.model = model; if (!swapG) this.scene.add(model.root);
+    this.model = model; this.modelId = id; if (!inG) this.scene.add(model.root);
     this.veh.setSpec(car._spec);
     if (this.exhaust) this.exhaust.attach(model.body || model.root, model.exhausts || []);   // [car] on the sprung body: tips roll / pitch / squat with it
     this.audio.setCar && this.audio.setCar({ id: car.id, engine: car._spec.engine, cylinders: car._spec.cylinders, idle: car._spec.idle, redline: car._spec.redline, turbo: car._spec.turbo, resembles: car.resembles, name: car.name, sound: car.sound || (car.spec && car.spec.sound), eShift: car._spec.eShift || null });   // [eng] resembles/name/sound: engine profile for cars without their own
@@ -283,7 +292,8 @@ export class Game {
     if (this.beams) this.beams.dispose(); this.beams = beams;
     this.syncCar(0);
     this.reflect.setCar(model);                                                   // [render]
-    if (swapG) { this.garage.attach(model); this.garage.placeCar(model); }
+    if (inG) { this.garage.attach(model); this.garage.placeCar(model); }
+    return true;
   }
   protoModel(car) {
     const d = car.dims, root = new THREE.Group(), body = new THREE.Group(); root.add(body);
@@ -295,7 +305,29 @@ export class Game {
     const V = (a) => (a || []).map((p) => new THREE.Vector3(p[0], p[1], p[2]));
     return { root, body, wheels, steer, hubs, dims: d, exhausts: V(car.exhausts), headlights: V(car.headlights), taillights: V(car.taillights), setPaint: (h) => shell.material.color.set(h), setLights: noop, dispose: noop };
   }
-  async selectCar(id) { if (id === this.save.car && this.model) return; this.save.car = id; this.save.paint = null; this.saveSoon(); const ld = (this._carLoad = this.loadCarModel(id)); await ld; if (this.state === 'menu' || this.state === 'title') this.parkCar(); this.warmCars(); /* [car] */ }   // [qa] a slow car load must not re-park the car mid-run
+  // [garage] save.car is the car on show, never a pick still loading: it changes in the step that swaps the model, so the
+  // name, the card and the car always agree (and a failed or superseded pick leaves nothing half-changed, saved or shown).
+  // Only the latest pick wins (loadCarModel's token). Resolves true once `id` is on show, false when a newer pick took over;
+  // rejects when it failed (the old car stays; picking it again retries). menus.onCarShown(id) runs after every swap.
+  async selectCar(id) {
+    this._carWant = id;
+    if (this.model && id === this.modelId && (this.model.entry || this.carOf(id) === FALLBACK_CAR)) {                                         // back to the car on show: cancel the pending pick
+      if (this._carPend) this._carTok = (this._carTok || 0) + 1;
+      this._carPend = null; if (this.save.car !== id) { this.save.car = id; this.saveSoon(); }
+      return true;
+    }
+    if (this.mCar && this.mCar.hurryCar) this.mCar.hurryCar(id);                 // the picked car's preload goes first, ahead of the neighbours
+    const ld = (this._carLoad = this._carPend = this.loadCarModel(id, { paint: null }));
+    this.warmCars();                                                              // [car] re-centre the warm window on the pick now (rapid presses)
+    let ok = false;
+    try { ok = await ld; } finally { if (this._carPend === ld) { this._carPend = null; if (this.mCar && this.mCar.hurryCar) this.mCar.hurryCar(null); } }
+    if (!ok) return false;
+    this.save.car = id; this.save.paint = null; this.saveSoon();
+    if (this.state === 'menu' || this.state === 'title') this.parkCar();         // [qa] a slow car load must not re-park the car mid-run
+    this.warmCars();
+    try { this.menus && this.menus.onCarShown && this.menus.onCarShown(id); } catch (e) { console.warn(e); }
+    return true;
+  }
   setPaint(hex) { this.save.paint = hex; this.saveSoon(); this.model && this.model.setPaint && this.model.setPaint(hex); }
   showroom(on) { this.showroomOn = !!on; this.cam.init = false; this.syncGarage(); if (on) this.warmCars(); }
   // [garage] the cars are shown in their own garage scene (src/drift/garage.js), not on the last map. It loads in the
@@ -322,8 +354,8 @@ export class Game {
   warmCars() {
     const m = this.mCar; if (!m || !m.preloadNeighbors || !this.showroomOn) return;
     // [lead] in the garage every car is warmed against the garage's own lights (that compile was the 1.5-2 s swap stall)
-    if (this.garageOn && m.preloadAll) { const ctx = this.warmCtx(); ctx.sceneKey = 'garage'; ctx.stop = () => !this.garageOn; m.preloadAll(this.save.car, ctx); }
-    else m.preloadNeighbors(this.save.car, this.warmCtx());
+    if (this.garageOn && m.preloadAll) { const ctx = this.warmCtx(); ctx.sceneKey = 'garage'; ctx.stop = () => !this.garageOn; m.preloadAll(this._carPend && this._carWant ? this._carWant : this.save.car, ctx); }   // [garage] centred on a pick still loading
+    else m.preloadNeighbors(this._carPend && this._carWant ? this._carWant : this.save.car, this.warmCtx());
   }
   // [car] ctx.prepare runs the hidden copy through the same material wrapping as a shown car (reflect.setCar + level.polish), then hands the probe back
   warmCtx() { return { renderer: this.renderer.gl, scene: this.garageOn && this.garage ? this.garage.scene : this.scene, camera: this.camera, envMap: this.reflect && this.reflect.probe ? this.reflect.probe.env : null,

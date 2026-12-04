@@ -574,7 +574,10 @@ export class Menus {
     const { p, head, body } = this.pageShell('GARAGE', { clear: true });
     p.classList.add('fm-garage');
     if (!cars.length) { h('div', 'fm-empty', body, 'NO CARS AVAILABLE'); return; }
-    let idx = Math.max(0, cars.findIndex((c) => c.id === g.save.car));
+    // [garage] shown = the car on the turntable (its name, card, paint row and number are drawn); idx = the latest pick, which
+    // may still be loading. Everything is redrawn together in onCarShown, in the step the game swaps the model in.
+    const at = (id) => Math.max(0, cars.findIndex((c) => c.id === id));
+    let shown = at(g.save.car), idx = at(g._carPend && g._carWant ? g._carWant : g.save.car);
     const info = h('div', 'fg-info', body);
     const stage = h('div', 'fg-stage', body);
     // [cargrid] the right-hand card: RATING (the bars you choose by) and a separate SPECS sheet behind a tab
@@ -586,6 +589,7 @@ export class Menus {
     const setTab = (i) => { this._garageTab = i; statsEl.classList.toggle('show-specs', i === 1); tabs.forEach((t, k) => t.classList.toggle('on', k === i)); };
     setTab(this._garageTab || 0);
     const aL = h('button', 'fg-arrow l', stage, ICON.left), aR = h('button', 'fg-arrow r', stage, ICON.right);
+    const loadEl = h('div', 'fg-load', stage, '<i></i>'), errEl = h('div', 'fg-err', stage);
     const bottom = h('div', 'fg-bottom', body);
     const left = h('div', 'fg-left', bottom);
     const allBtn = this.b(left, GRID_ICON + 'ALL CARS', () => this.push(() => this.carGridPage()), 'big fg-all');
@@ -612,7 +616,7 @@ export class Menus {
       pFinish.textContent = pi && pi.finish ? String(pi.finish).toUpperCase() : '';
     };
     const paint = () => {
-      const c = cars[idx], f = this.figs(c);
+      const c = cars[shown], f = this.figs(c);
       info.innerHTML = `<div class="fg-id"><div class="fg-class">${esc(String(c.class || '').toUpperCase())}<i></i>${esc(c.drivetrain || '')}</div>
         <div class="fg-name">${esc(c.name)}</div>
         ${c.blurb ? `<div class="fg-res"><small>${esc(c.blurb)}</small></div>` : ''}</div>
@@ -633,7 +637,7 @@ export class Menus {
       }
       statsEl.querySelector('.fg-ovr b').textContent = (n ? sum / n : 0).toFixed(1);
       specsEl.innerHTML = this.specsHtml(c);
-      dots.innerHTML = `<b>${idx + 1}</b><span>/ ${cars.length}</span>`;
+      dots.innerHTML = `<b>${shown + 1}</b><span>/ ${cars.length}</span>`;
       const had = this.focusEl && this.focusEl.classList.contains('fg-sw') ? [...paintsEl.children].indexOf(this.focusEl) : -1;
       paintsEl.innerHTML = '';
       const list = c.paints || [];
@@ -653,12 +657,39 @@ export class Menus {
       paintLabel(c, list[Math.max(0, cur)]);
       if (had >= 0) { this.focusEl = null; const it = paintsEl.children[Math.min(had, paintsEl.children.length - 1)]; if (it) this.setFocus(it, false); }
     };
-    const go = (dir) => {
-      idx = (idx + dir + cars.length) % cars.length;
-      try { g.selectCar(cars[idx].id); } catch (err) { console.warn(err); }
-      this.sfx('ui');
+    // [garage] a pick: the shown car and its card stay until the new car is ready, then all of it changes in one step. The
+    // arrow pressed pulses at once and shows a spinner after 150 ms; a failed load says so, with a retry. Rapid presses: only
+    // the latest pick is loaded to the end (game.selectCar), the earlier ones are dropped without changing anything.
+    let seq = 0, busyT = 0, busyA = null;
+    const busy = (a) => {
+      clearTimeout(busyT); for (const x of [aL, aR]) x.classList.remove('busy'); loadEl.classList.remove('on'); busyA = a;
+      if (a !== null) busyT = setTimeout(() => { if (busyA) busyA.classList.add('busy'); else loadEl.classList.add('on'); }, 150);
+    };
+    const pick = (i, a) => {
+      idx = i; const id = cars[i].id, my = ++seq;
+      errEl.classList.remove('on');
+      let pr; try { pr = g.selectCar(id); } catch (err) { pr = Promise.reject(err); }
+      busy(a || undefined);
+      Promise.resolve(pr).then((ok) => { if (my === seq) { busy(null); if (ok && shown !== at(g.save.car)) this.onCarShown(g.save.car); } }, (err) => {
+        console.warn('[garage] car failed', id, err);
+        if (my !== seq || !p.isConnected) return;
+        busy(null); idx = shown;
+        errEl.innerHTML = `<span>COULDN'T LOAD ${esc(String(cars[i].name || '').toUpperCase())}</span>`;
+        this.b(errEl, 'RETRY', () => pick(i, null), 'fg-retry');
+        errEl.classList.add('on');
+      });
+    };
+    this.onCarShown = (id) => {
+      if (!p.isConnected) { this.onCarShown = null; return; }
+      const i = cars.findIndex((c) => c.id === id); if (i < 0) return;
+      shown = i; if (!g._carPend) idx = i;
       paint();
-      const a = dir < 0 ? aL : aR; a.classList.remove('kick'); void a.offsetWidth; a.classList.add('kick');
+    };
+    const go = (dir) => {
+      const a = dir < 0 ? aL : aR;
+      pick((idx + dir + cars.length) % cars.length, a);
+      this.sfx('ui');
+      a.classList.remove('kick'); void a.offsetWidth; a.classList.add('kick');
     };
     aL.onclick = (e) => { e.stopPropagation(); go(-1); };
     aR.onclick = (e) => { e.stopPropagation(); go(1); };
@@ -668,7 +699,7 @@ export class Menus {
     let sx = 0, sid = null, moved = 0;
     const G = () => (g.garageOn && g.garage && g.garage.spinStart ? g.garage : null);
     stage.addEventListener('pointerdown', (e) => {
-      if (e.target.closest('.fg-arrow') || (e.pointerType === 'mouse' && e.button !== 0) || sid !== null) return;
+      if (e.target.closest('.fg-arrow') || e.target.closest('.fg-err') || (e.pointerType === 'mouse' && e.button !== 0) || sid !== null) return;
       sid = e.pointerId; sx = e.clientX; moved = 0;
       try { stage.setPointerCapture(sid); } catch (err) { /* synthetic */ }
       const gg = G(); if (gg) gg.spinStart();
@@ -709,6 +740,7 @@ export class Menus {
       go(dx); return true;
     };
     paint();
+    if (g._carPend) { const pend = g._carPend; busy(undefined); pend.then(() => { if (!g._carPend) busy(null); }, () => busy(null)); }   // [garage] a pick from the car grid still loading
   }
 
   /** headline figures of a car in the chosen units: { hp, wt, wu, z, zl } */
