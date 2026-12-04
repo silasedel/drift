@@ -829,7 +829,19 @@ export class Game {
     // point of the whole course (not of the window round the last progress, which a fall or a cut across can leave behind).
     const nr = road.nearest(v.x, v.y ?? 0, v.z, 0, {}), q = { s: road.loop && Math.abs(nr.s - v.hintS) > 150 ? road.project(v.x, v.z, v.hintS, {}).s : nr.s }, R0 = this.run;
     let S0 = (s ?? (R0 && R0.lastOnS != null && Math.abs(R0.lastOnS - q.s) < 400 ? R0.lastOnS : q.s)) - 5;
-    for (let k = 0, base = S0; k <= 35; k++) { const c = Math.abs(tr.curvature(base - k * 2)); if (c < 0.012) { S0 = base - k * 2; break; } }
+    if (s != null) { for (let k = 0, base = S0; k <= 35; k++) { const c = Math.abs(tr.curvature(base - k * 2)); if (c < 0.012) { S0 = base - k * 2; break; } } }
+    else {
+      // [respawn] a fall or crash costs ground: back to the START of the nearest straight (>= 14 m long) behind where the car
+      // left the road, searched up to 300 m back; none found -> the old rule (the first straighter piece within 70 m)
+      const straight = (x) => Math.abs(tr.curvature(x)) < 0.012; let found = null;
+      for (let d = 0; d <= 300 && found == null; d += 2) {
+        const x = S0 - d; if (!straight(x)) continue;
+        let len = 0; while (len < 400 && straight(x - len - 2)) len += 2;
+        if (len >= 14) found = x - len; else d += len;
+      }
+      if (found != null) S0 = found + 2;
+      else for (let k = 0, base = S0; k <= 35; k++) { const c = Math.abs(tr.curvature(base - k * 2)); if (c < 0.012) { S0 = base - k * 2; break; } }
+    }
     if (R0) R0.lastOnS = null;
     const S = clamp(S0, road.sStart - (road.opts.backRoom ?? 0) + 4, road.loop ? Infinity : road.sFinish + 2);
     const p = road.pose(S, 0, {}); v.reset(p.x, p.z, p.h, 0); v.hintS = S; v.y = road.surface(p.x, p.z, S, {}).y; v.t = 0;
