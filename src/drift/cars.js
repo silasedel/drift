@@ -23,7 +23,7 @@ const TIRES = { bias: [0.75, 0.6], old: [0.71, 0.9], summer: [0.71, 0.9], uhp: [
 // [phys] the slide damper (vehicle.js [hold]) stands for the tires' aligning torque and relaxation, which a planar model
 // leaves out: tall soft sidewalls (bias-ply, period and street radials) steady a slide, stiff low-profile max-performance
 // tires less, track tires and slicks hardly (they grip, then let go). As a torque it acts against the car's own yaw inertia
-// (/ yawInertia). A drift build runs street radials whatever the car left the factory on (kit cars count as 'summer').
+// (/ yawInertia / wheelbase^2, relative to an S13). A drift build runs street radials whatever the car left the factory on (kit cars count as 'summer').
 const SLIDE_DAMP = { bias: 1.15, old: 1, summer: 1, uhp: 0.75, track: 0.55, slick: 0.4 };
 // [phys] yaw inertia from how the mass is laid out, relative to the plain wheelbase / track formula of vehicle.js setSpec:
 // body shell over its real length (overhangs), the engine lump where it sits (ahead of / behind the axles), the battery
@@ -98,7 +98,7 @@ export const TUNE = {
   // as TUNE.f1): GT3 ~2.6 m2 (~0.8 t at 250 km/h), GT4 1.0, LMP1 4.3-4.8; slicks (rearGripK, a short slip peak, a slide that keeps
   // little grip) so they grip and barely drift; GT3 / GT4 brakes 1.5 / 1.3x a road car's with ABS, the prototypes 2.6-2.7x without.
   // Measured with dev/evrace_rig.mjs (the cars.js test programme next to the real figures).
-  ioniq5n: { rearSplit: 0.78, eShift: { gears: 8, redline: 7000, idle: 1000, v1: 58, shiftTime: 0.14, tkd: 0.45 }, muF: 0.95, muR: 0.95, slipPeakA: 0.15, tireSlide: 0.9, steerRate: 6.2, yawInertia: 1.08, cgH: 0.46, gearGrip: 2.2, driftLimit: 0.7 },   // N Drift Optimizer: rear-biased torque split, e-shift, torque kick
+  ioniq5n: { rearSplit: 0.63, eShift: { gears: 8, redline: 7000, idle: 1000, v1: 58, shiftTime: 0.14, tkd: 0 }, muF: 0.95, muR: 0.95, slipPeakA: 0.15, steerRate: 6.2, yawInertia: 1.08, cgH: 0.56, gearGrip: 2.2 },   // [phys] a 2.2 t crossover: CG ~0.56 m, the motors' real 166 / 282 kW split (0.63 rear), rear e-LSD; no Drift Optimizer torque kick or drift-mode split
   taycan: { midGripR: 0.35, rearSplit: 0.65, muF: 1.12, muR: 1.18, slipPeakA: 0.14, steerRate: 6.2, yawInertia: 1.12, cgH: 0.4, gearGrip: 1.3, clA: 0.6, aeroBal: 0.42 },   // planted: low CG, rear steer, Trofeo RS tires
   nevera: { midGripR: 0.3, rearSplit: 0.6, muF: 1.2, muR: 1.26, slipPeakA: 0.135, steerRate: 6.0, yawInertia: 1.1, cgH: 0.38, gearGrip: 1.8, clA: 1.0, aeroBal: 0.4 },   // four motors, 2107 hp: grip until a lift or a stab
   lc500: { muF: 0.93, muR: 0.97, slipPeakA: 0.15, steerRate: 6.0, yawInertia: 1.1, cgH: 0.47, shiftTime: 0.12, driveK: 0.95, driftLimit: 0.68 },   // heavy, long, Torsen rear: wide lazy slides
@@ -178,6 +178,14 @@ export function buildSpec(car) {
     else if (RL.ctr === 'motors') S.awdMotors = true;                                                                                                    // EV: each axle's motor turns at its own wheels' speed
   }
   S.yawInertia *= Math.pow(izShape(d, sp, RL), 0.6);
+  // [phys] how fast the load moves across (vehicle.js loadRate, the body's roll / pitch response): a taller body rolls more
+  // slowly (roll inertia ~ m h^2 on similar springs), so a crossover's weight arrives late and then all at once
+  if (S.loadRate == null) S.loadRate = 14 * Math.pow(0.47 / S.cgH, 2);
+  // [phys] load sensitivity against the TIRE's own nominal load (vehicle.js: was each car's own static load, so a 2.2 t car
+  // lost nothing for its weight): ~3.07 kN for a 205 section, in proportion to the section width. A heavy car on tires that
+  // are not proportionally wider grips less per kilo, and more so on the loaded outside wheels.
+  { const wOf = (t) => { const q = /(\d{3})\s*(\/|mm)/.exec(String(t || '')); return q ? +q[1] : null; }, wf2 = (RL && RL.wF) || wOf(sp.tireF), wr2 = (RL && RL.wR) || wOf(sp.tireR) || wf2;
+    if (wf2 && S.fz0 == null) S.fz0 = 3065 * ((wf2 + wr2) / 2) / 205; }
   if (T0.rollF == null) S.rollF = clamp(0.57 + (S.frontBias - 0.534), 0.46, 0.64);   // roll stiffness tracks the weight split (front share + a fixed understeer margin, as set on the drift chassis)
   S.tyreSlide = S.tireSlide; if (S.tireFall) S.tyreFall = S.tireFall;   // the vehicle model's own names
   // [hs3] no traction or stability control: the balance comes from the tires. The rears grip 12% more than the fronts
@@ -224,7 +232,7 @@ export function buildSpec(car) {
   // [exit] slideDamp 16 -> 7 and a held countersteer key 0.75 -> 0.6 of the range ("drift lock": at 16 the damping held the
   // angle so hard that full countersteer took 1.5-3 s to end a drift; dev/exitrig.mjs). Full countersteer now ends a
   // 35 deg drift in ~0.7 s on a stick and ~1.3 s on a held key; letting go settles straight with no swing the other way.
-  S.cntKeyMax = S.cntKeyMax ?? 0.6; S.slideDamp = S.slideDamp ?? 4.5 * SLIDE_DAMP[RL && RL.kit && /uhp|track/.test(RL.cmp) ? 'summer' : (RL && RL.cmp) || 'summer'] * 0.92 / S.yawInertia;   // [phys] see SLIDE_DAMP S.slideDampW = S.slideDampW ?? 0.3; S.muLongSlide = S.muLongSlide ?? 0.9; S.slideDampGrow = S.slideDampGrow ?? 1.15;   // (while the angle grows it keeps its old 8: a handbrake tap swings out as before) S.slideDampA = S.slideDampA ?? 0.35;   // (half of it while the angle grows: a handbrake tap still swings the car out)
+  S.cntKeyMax = S.cntKeyMax ?? 0.6; S.slideDamp = S.slideDamp ?? 4.5 * SLIDE_DAMP[RL && RL.kit && /uhp|track/.test(RL.cmp) ? 'summer' : (RL && RL.cmp) || 'summer'] * 0.92 / S.yawInertia * Math.pow(2.46 / S.wheelbase, 2);   // [phys] see SLIDE_DAMP (a torque from the tires: / the car's yaw radius of gyration squared, ~ yawInertia x wheelbase^2) S.slideDampW = S.slideDampW ?? 0.3; S.muLongSlide = S.muLongSlide ?? 0.9; S.slideDampGrow = S.slideDampGrow ?? 1.15;   // (while the angle grows it keeps its old 8: a handbrake tap swings out as before) S.slideDampA = S.slideDampA ?? 0.35;   // (half of it while the angle grows: a handbrake tap still swings the car out)
   // [lock] the drift answers a LIGHT countersteer (vehicle.js [lock] and [cnt]): ~15-20% opposite input holds the angle on
   // the gas, ~30% straightens it over a few seconds, 40%+ ends it in ~1 s; less than the hold (or the wheel straight)
   // keeps it rotating (~5 deg/s), the turn-in held spins it in ~2-3 s. cntIn 1.5 -> 1.0 (the countersteer that held it
