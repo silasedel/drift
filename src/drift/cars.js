@@ -135,6 +135,11 @@ export function buildSpec(car) {
   // angle so hard that full countersteer took 1.5-3 s to end a drift; dev/exitrig.mjs). Full countersteer now ends a
   // 35 deg drift in ~0.7 s on a stick and ~1.3 s on a held key; letting go settles straight with no swing the other way.
   S.cntKeyMax = S.cntKeyMax ?? 0.6; S.slideDamp = S.slideDamp ?? 7; S.slideDampGrow = S.slideDampGrow ?? 1.15;   // (while the angle grows it keeps its old 8: a handbrake tap swings out as before) S.slideDampA = S.slideDampA ?? 0.35;   // (half of it while the angle grows: a handbrake tap still swings the car out)
+  // [lock] the drift answers a LIGHT countersteer (vehicle.js [lock] and [cnt]): ~15-20% opposite input holds the angle on
+  // the gas, ~30% straightens it over a few seconds, 40%+ ends it in ~1 s; less than the hold (or the wheel straight)
+  // keeps it rotating (~5 deg/s), the turn-in held spins it in ~2-3 s. cntIn 1.5 -> 1.0 (the countersteer that held it
+  // was 50-60%), slideBal the input at which the slide damper asks for no change of angle. dev/feelrig.mjs.
+  S.cntIn = S.cntIn ?? 1.0; S.slideBal = S.slideBal ?? 0.1; S.slideTurn = S.slideTurn ?? 0.2;
   // [clutch] the clutch slips while it re-engages (vehicle.js [clutch]): the engine keeps its revs and spins the rears up through
   // a plate good for 1.6x its peak torque, instead of the road having to spin a locked axle and the engine back up (that
   // braked the car ~8 km/h after every handbrake tap and left the revs at ~1300). A locked tire skids on 75% of what a rolling

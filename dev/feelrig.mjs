@@ -1,0 +1,89 @@
+// [feel] Acceptance rig for "planted grip + drift that answers the countersteer" with plain raw inputs (no closed-loop
+// steering in the tests themselves). Node only, flat ground. Angles: REAR axle slip (deg), + = left-hand drift.
+//   grip  : 60 km/h, 50% steer (keys: held), full throttle 3 s          -> peak rear slip, spun?
+//   shift : 25 km/h in 1st, 40% steer, full throttle through the 1-2 upshift -> peak rear slip after the shift
+//   brake : 70 km/h, 60% steer, part throttle, then 30% brake 1 s      -> peak rear slip
+//   into  : 35 deg drift, then the turn-in direction held + throttle   -> angle at 1/2/3 s, spin time
+//   hold  : 35 deg drift, then ~30% countersteer + throttle ~0.75 kept near 65 km/h       -> angle range 1..6 s
+//   exit  : 35 deg drift, then 85% countersteer + throttle 0.4          -> s to under 10 deg
+//   free  : 35 deg drift, then nothing                                   -> s to under 8 deg, opposite peak
+//   node dev/feelrig.mjs [tests] [--cars=..] [--assist=0,0.65] [--dev=pad,keys] [--cnt=0.3] [--set=k:v]
+const _argv = process.argv; process.argv = [_argv[0], _argv[1], 'none'];
+const { Sim, H } = await import('./driftrig.mjs'); process.argv = _argv;
+import { keyRamp } from '../src/drift/input.js';
+const ARG = process.argv.slice(2), F = (k, d) => { const a = ARG.find((x) => x.startsWith('--' + k + '=')); return a ? a.split('=')[1] : d; };
+const SET = Object.fromEntries(F('set', '').split(',').filter(Boolean).map((kv) => { const [k, x] = kv.split(':'); return [k, +x]; }));
+const DEG = 180 / Math.PI, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const cars = F('cars', 'ae86,missile,kaiju,brawler,tesla,ronin').split(','), ASS = F('assist', '0,0.65').split(',').map(Number);
+const devs = F('dev', 'pad,keys').split(','), CNT = +F('cnt', 0.3), EXI = +F('exit', 0.85), THR = +F('thr', 1);
+let tests = ARG.filter((x) => !x.startsWith('--')); if (!tests.length) tests = ['grip', 'power', 'shift', 'brake', 'into', 'hold', 'exit', 'free'];
+const fullA = (v) => Math.atan2(v.vlat, v.u) * DEG, rearA = (v) => (v.speed > 3 ? Math.atan2(v.vlat + v.r * v.lr, Math.max(Math.abs(v.u), 3)) : 0);
+const mk = (id, as) => { const s = new Sim(id, null, { scoring: false, assist: as }); Object.assign(s.v.S, SET); s.v.setSpec && s.v.setSpec(s.v.S); return s; };
+const IN = (o) => ({ steer: 0, digital: false, throttle: 0, brake: 0, handbrake: 0, clutch: false, ...o });
+// input device: analog value straight through; keys = a held key (sign of the wanted input) through the game's keyRamp,
+// or for partial input a skilled tapper (pulse-width ~ fraction at 6 Hz)
+function dev(kind) {
+  let ks = 0, ph = 0;
+  return (want, dt) => {
+    if (kind === 'pad') return { steer: want, digital: false };
+    const a = Math.abs(want); let key = 0;
+    if (a > 0.9) key = Math.sign(want); else if (a > 0.02) { ph = (ph + dt * 6) % 1; key = ph < a ? Math.sign(want) : 0; }
+    ks = keyRamp(ks, key, dt); return { steer: ks, digital: true };
+  };
+}
+const gearFor = (v, sp) => { for (let g = 1; g <= v.S.gears.length; g++) { v.gear = g; if (sp / v.S.wheelR * v.S.gears[g - 1] * v.S.final * 60 / (2 * Math.PI) < v.S.redline * 0.75) break; } };
+function grip(id, as, d) {
+  const s = mk(id, as), v = s.v, D = dev(d); v.reset(0, 0, 0, 60 / 3.6); gearFor(v, 60 / 3.6); let pk = 0, spun = false;
+  s.run(4, (_, t) => IN({ ...D(t < 0.05 ? 0 : -0.5, H), throttle: t < 1 ? 0.3 : 1 }), () => { const a = Math.abs(rearA(v)) * DEG; pk = Math.max(pk, a); if (a > 60) spun = true; });
+  return `${pk.toFixed(1)}${spun ? ' SPUN' : ''}`;
+}
+function shift(id, as, d) {
+  const s = mk(id, as), v = s.v, D = dev(d); v.reset(0, 0, 0, 25 / 3.6); v.gear = 1; let pk = 0, spun = false, shT = null;
+  s.run(4, (_, t) => IN({ ...D(-0.4, H), throttle: t < 0.6 ? 0.3 : 1 }), (_, t) => { if (v.gear >= 2 && shT === null) shT = t; if (shT !== null && t < shT + 1.5) { const a = Math.abs(rearA(v)) * DEG; pk = Math.max(pk, a); if (a > 60) spun = true; } });
+  return shT === null ? 'noshift' : `${pk.toFixed(1)}${spun ? ' SPUN' : ''}`;
+}
+function power(id, as, d) {
+  const s = mk(id, as), v = s.v, D = dev(d); v.reset(0, 0, 0, 35 / 3.6); gearFor(v, 35 / 3.6); let pk = 0, spun = false;
+  s.run(4, (_, t) => IN({ ...D(t < 0.05 ? 0 : -0.7, H), throttle: t < 1 ? 0.3 : 1 }), () => { const a = Math.abs(rearA(v)) * DEG; pk = Math.max(pk, a); if (a > 60) spun = true; });
+  return `${pk.toFixed(1)}${spun ? ' SPUN' : ''}`;
+}
+function brake(id, as, d) {
+  const s = mk(id, as), v = s.v, D = dev(d); v.reset(0, 0, 0, 70 / 3.6); gearFor(v, 70 / 3.6); let pk = 0, spun = false;
+  s.run(3, (_, t) => IN({ ...D(-0.6, H), throttle: t < 1.5 ? 0.35 : 0, brake: t >= 1.5 && t < 2.5 ? 0.3 : 0 }), (_, t) => { if (t > 1.5) { const a = Math.abs(rearA(v)) * DEG; pk = Math.max(pk, a); if (a > 60) spun = true; } });
+  return `${pk.toFixed(1)}${spun ? ' SPUN' : ''}`;
+}
+// drift set-up: 35 deg at 65 km/h, held 1.5 s with an analog angle controller, then act(t) -> {steer, throttle}
+function drift(id, as, d, act, secs, each) {
+  const s = mk(id, as), v = s.v, D = dev(d), sp = +(process.env.KMH || 50) / 3.6, b = +(process.env.ANG || 30) / DEG;
+  v.reset(0, 0, b, sp); v.vx = 0; v.vz = sp; v.r = sp / 25; gearFor(v, sp); v.wRear = sp * 1.3 / v.S.wheelR;
+  s.run(1.5 + secs, (_, t) => {
+    if (t < 1.5) { const e = rearA(v) - b; return IN({ steer: clamp(0.35 + e * 2.5 + v.betaDot * 0.3, -1, 1), throttle: clamp(0.8 - e * 2 + (sp - v.speed) * 0.15, 0.2, 1) }); }
+    const o = act(t - 1.5, v); if (o.throttle < 0) o.throttle = clamp(-o.throttle + (sp - v.speed) * 0.12, 0.2, 1); return IN({ ...D(o.steer, H), throttle: o.throttle });
+  }, (_, t) => { if (process.env.TRACE && Math.round(t / H) % 60 === 0) console.log(t.toFixed(1), 'a', (rearA(v) * DEG).toFixed(1), 'kmh', (v.speed * 3.6).toFixed(0), 'st', (v.steer * DEG).toFixed(1), 'g', v.gear, 'rpm', Math.round(v.rpm), 'r', v.r.toFixed(2), 'thr', v.throttle.toFixed(2), 'wr', (v.wRear * v.S.wheelR * 3.6).toFixed(0)); return t >= 1.5 && each ? each(t - 1.5, Math.abs(fullA(v)) > 70 || (v.speed < 4 && Math.abs(v.r) > 1.2) ? 99 : rearA(v) * DEG, v) : undefined; });
+}
+function into(id, as, d) {
+  const at = [null, null, null]; let spunT = null;
+  drift(id, as, d, () => ({ steer: -1, throttle: THR }), 5, (t, a) => { for (let k = 0; k < 3; k++) if (at[k] === null && t >= k + 1) at[k] = a; if (spunT === null && a > 80) spunT = t; });
+  return `${at.map((x) => (x ?? 0).toFixed(0)).join('/')} spin@${spunT === null ? '-' : spunT.toFixed(1)}`;
+}
+function hold(id, as, d, c = CNT) {
+  const at = []; let spun = false;
+  drift(id, as, d, () => ({ steer: c, throttle: THR }), 6, (t, a) => { if (a > 80) spun = true; const k = Math.floor(t + 1e-9); if (k >= 1 && at[k - 1] === undefined) at[k - 1] = spun ? 'S' : a.toFixed(0); });
+  return at.join('/');
+}
+function exit(id, as, d) {
+  let outT = null, spunT = null;
+  drift(id, as, d, () => ({ steer: EXI, throttle: THR }), 4, (t, a) => { if (outT === null && a < 10) outT = t; if (spunT === null && a > 80) spunT = t; });
+  return outT === null ? (spunT !== null ? 'SPUN' : 'held') : outT.toFixed(2) + 's';
+}
+function free(id, as, d) {
+  let outT = null, opp = 0, spunT = null;
+  drift(id, as, d, () => ({ steer: 0, throttle: 0 }), 4, (t, a) => { if (outT === null && Math.abs(a) < 8) outT = t; opp = Math.min(opp, a); if (spunT === null && a > 80) spunT = t; });
+  return `${outT === null ? '-' : outT.toFixed(1) + 's'} opp${opp.toFixed(0)}${spunT !== null ? ' SPUN' : ''}`;
+}
+const T = { grip, power, shift, brake, into, hold, exit, free };
+for (const as of ASS) for (const d of devs) {
+  console.log(`--- assist ${as} ${d}`);
+  console.log(['car'.padEnd(8), ...tests.map((t) => t.padEnd(t === 'into' ? 16 : 11))].join(' '));
+  for (const id of cars) console.log([id.padEnd(8), ...tests.map((t) => String(T[t](id, as, d)).padEnd(t === 'into' ? 16 : 11))].join(' '));
+}

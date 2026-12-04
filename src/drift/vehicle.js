@@ -515,7 +515,21 @@ export class Vehicle {
     // [hold] in a slide, the angle's rate of change is damped (slideDamp): tire relaxation and the fronts' aligning torque
     // that a planar model leaves out. A drift's angle then answers the throttle and the wheel progressively instead of
     // snapping straight or swinging round the moment the inputs change.
-    if (S.slideDamp) this.r -= this.betaDot * S.slideDamp * clamp((aRear - (S.slideDampA ?? 0.14)) / 0.17, 0, 1) * (this.beta * this.betaDot > 0 ? (S.slideDampGrow ?? 1) : 1) * dt;   // (slideDampGrow: less of it while the angle is growing, so an entry still swings out)
+    // [lock] the damper no longer holds the angle by itself ("drift lock": the turn-in held kept a drift going forever). It
+    // damps the angle's rate toward a rate the INPUT asks for: a light countersteer (~10-20% of the input, cars.js [lock]) holds the
+    // angle, less (none, or the turn-in held) lets it keep rotating, progressively (slideTurn rad/s per unit of input short
+    // of the balance, ~3 deg/s with the wheel straight, ~15 deg/s with the turn-in held: a spin in 2-3 s), and more
+    // countersteer straightens it on top of what the front tires do. Off the gas the into-rotation is mostly gone.
+    if (S.slideDamp) {
+      const dw = clamp((aRear - (S.slideDampA ?? 0.14)) / 0.17, 0, 1);
+      let bdW = 0;
+      if (dw > 0 && u > 0) {
+        const sbD = Math.sign(this.beta) || 1, cIn = clamp(inp.steer || 0, -1, 1) * sbD, bal = S.slideBal ?? 0.3;   // cIn + = countersteer
+        bdW = sbD * (S.slideTurn ?? 0.2) * (bal - cIn) * (cIn < bal ? lerp(S.slideTurnLift ?? 0.25, 1, clamp(this.throttle / 0.5, 0, 1)) * clamp((aRear - (S.slideTurnA ?? 0.3)) / 0.15, 0, 1) : 1);   // (the into-rotation only in an established slide, past ~17 deg: a grip corner's few degrees of rear slip are damped as before)
+      }
+      const bdE = this.betaDot - bdW;
+      this.r -= bdE * S.slideDamp * dw * (this.beta * bdE > 0 ? (S.slideDampGrow ?? 1) : 1) * dt;   // (slideDampGrow: a little more of it while the angle grows faster than asked)
+    }
     this.x += this.vx * dt; this.z += this.vz * dt; this.h += this.r * dt;
     // creep to a halt
     if (speed < 0.35 && this.throttle < 0.05 && Math.abs(driveT) < 30) { const f = 1 - Math.min(1, dt * 6); this.vx *= f; this.vz *= f; this.r *= f; }
