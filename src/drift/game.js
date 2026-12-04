@@ -664,18 +664,37 @@ export class Game {
     const wait = falling ? 0.45 : OFF_TIME;
     if (R.offT > 0) this.fade = Math.max(this.fade, Math.min(1, (R.offT - (wait - Math.min(wait, 0.35))) / Math.min(wait, 0.35)) + dt * 1.4);   // black over the last 0.35 s only: a wide slide that comes back stays clear
     if (R.offT > wait) { R.offT = 0; this.respawnToTrack(); }
-    // [hs] stuck off the road on any map (a ditch, a hollow, the nose in a bank): ~3 s with the pedal down and no
-    // progress → a short fade and back on the course. (The R key does the same at any time: resetCar.)
-    // [off] measured as ground covered, not speed: a car wedged between a rock or a post and the slope rocks back and forth
-    // (its speed flickers over the old 3.5 m/s reset) without getting anywhere. Off the tarmac = any wheel off the road and
-    // kerbs, or the nearest drivable surface not under the car (the verge before the rail line counts too: ditches are there).
+    // [hs] stuck off the road on any map (a ditch, a hollow, the nose in a bank), or [stuck] pinned against a barrier, a post or a
+    // rock anywhere (on the tarmac too: city and harbor walls stand right at the road's edge) → a short fade and back on the
+    // course a few metres behind, facing along it (respawnToTrack). The R key does the same at any time (resetCar).
     const offTar = (N ? N.beyond > 0.05 : beyond > -0.6) || (v.surf && v.surf.some((k) => k !== 'road' && k !== 'kerb'));
-    const K = R.stk || (R.stk = { x: v.x, z: v.z });
-    if (off || !offTar || !(v.throttle > 0.3 || v.brake > 0.3)) { K.x = v.x; K.z = v.z; R.stuckT = 0; }
-    else if (Math.hypot(v.x - K.x, v.z - K.z) > 3) { K.x = v.x; K.z = v.z; R.stuckT = 0; }   // (creeping along a bank at under 1 m/s is stuck too)
-    else R.stuckT = (R.stuckT || 0) + dt;
-    if (R.stuckT > 2.6) this.fade = Math.max(this.fade, Math.min(1, (R.stuckT - 2.6) / 0.4) + dt * 1.4);
-    if (R.stuckT > 3) { R.stuckT = 0; this.respawnToTrack(); }
+    this.watchStuck(dt, off, offTar);
+  }
+  // [stuck] Measured as the car's NET displacement over a window, never as path length or speed: wheels spinning against a
+  // wall, or a car shoved back and forth by the contact solver every step, cover ground on paper but stay where they are.
+  // While a pedal is held in one direction, the position is sampled every 0.25 s; stuck = every sample of the last T seconds
+  // within D metres of where the car is now. Two cases:
+  //   off the tarmac (ditch, bank, rock): throttle or brake held, T 3 s, D 3 m (as before);
+  //   pushing into something (a barrier, wall, post or rock touched in the last 0.5 s) anywhere, with the throttle held and
+  //   under 2 m/s in the direction the gearbox drives: T 2.5 s, D 1.5 m.
+  // The window restarts when the pedal is let go (over 0.6 s) or the drive direction flips (into reverse, back to first), so a player
+  // backing out of a wall is never reset: by the time the new window is full the car has moved away. A deliberate burnout
+  // on the open road touches nothing and stays on the tarmac, so it never counts.
+  watchStuck(dt, off, offTar) {
+    const R = this.run, v = this.veh, K = R.stk || (R.stk = { p: [], acc: 0, dir: 0, idle: 0 });
+    this._wallT = (this._wallT ?? 9) + dt;
+    const dir = v.gear === -1 ? -1 : v.gear >= 1 ? 1 : 0, drive = dir !== 0 && v.throttle > 0.3;
+    const wall = drive && this._wallT < 0.5 && dir * (v.u || 0) < 2, rough = offTar && (drive || v.brake > 0.3);
+    const T = wall ? 2.5 : 3, D = wall ? 1.5 : 3;
+    K.idle = wall || rough ? 0 : K.idle + dt;   // a pedal lifted for a moment (pumping the gas against the wall) keeps the window
+    if (off || K.idle > 0.6 || dir !== K.dir) { K.p.length = 0; K.acc = 0; K.dir = dir; R.stuckT = 0; return; }
+    K.acc -= dt; if (K.acc <= 0 || !K.p.length) { K.acc = 0.25; K.p.push(v.x, v.z); if (K.p.length > 2 * (T / 0.25 + 1)) K.p.splice(0, 2); }
+    let far = 0; for (let i = 0; i < K.p.length; i += 2) far = Math.max(far, Math.hypot(v.x - K.p[i], v.z - K.p[i + 1]));
+    const span = (K.p.length / 2 - 1) * 0.25;
+    if (far > D) { K.p.splice(0, K.p.length - 2); R.stuckT = 0; return; }   // moving: start over from the latest sample
+    R.stuckT = span + (0.25 - K.acc);
+    if (R.stuckT > T - 0.4) this.fade = Math.max(this.fade, Math.min(1, (R.stuckT - (T - 0.4)) / 0.4) + dt * 1.4);
+    if (R.stuckT > T) { R.stuckT = 0; K.p.length = 0; this.respawnToTrack(); }
   }
   // [off] the closest point of the drivable surface (road.nearest over the whole course), refreshed ten times a second (and at
   // once after a respawn). When the physics' local lookup has lost the road (it searches 18 m round v.hintS: a cut across a
@@ -856,6 +875,7 @@ export class Game {
       v.lastImpact = 0;
       if (opt.assist > 0) edgeRisk(v, road, this.level.track, opt); else opt.edgeRisk = 0;   // [hs] the drift assist keeps a wide slide on the road
       v.step(H, inp, null, opt);
+      const cx0 = v.x, cz0 = v.z;   // [stuck] any push-back below = touching a wall, post or rock
       // barriers
       v.corners(_c8); let wallDist = 9;
       road.segments(Math.round(v.hintS / road.ds), (ax, az, bx, bz, nx2, nz2) => {
@@ -878,6 +898,7 @@ export class Game {
       }
       if (AIR) this.airPost(v, road, AIR, x0, z0);   // [isl4] faces of the crack are walls to a car below them; the edge lip
       if (this.mp && this.mp.mode === 'real') this.mp.collide(v, _c8);   // [mp] realistic mode: solid opponents
+      if (v.x !== cx0 || v.z !== cz0) this._wallT = 0;
       if (v.lastImpact > impactMax) impactMax = v.lastImpact;
       // smoke + skid marks
       for (let i = 0; i < 4; i++) {
