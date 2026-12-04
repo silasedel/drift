@@ -254,10 +254,6 @@ Object.assign(VOICES, {
 
 // [evrace] the EVs' sound-generator voice, the rally / one-off cars, the GT race cars and the Le Mans prototypes
 Object.assign(VOICES, {
-  // Ioniq 5 N "N Active Sound+", Ignition mode: a synthesized 2.0 turbo four played through the cabin and exterior speakers
-  // (band-limited: no real low end, a soft top), timed to N e-shift's virtual revs, with pops on the lift
-  ioniq5n: { ...VOICES.kite, formants: [[180, 1.3, 2], [520, 2.0, 5], [1350, 2.6, 6], [3000, 2.2, 3]], lp: [1500, 6000], hp: 70, tilt: 4, drive: 1.2, burble: 1.1, gain: 1.0, top: 0.8, seed: 449,
-    turbo: { ...TURBO, whistle: 0.5, hiss: 0.6, bov: 0.9, flutter: 0.4, f0: 1800, f1: 4800 } },
   // Ford 410 cu in (6.7 L) cross-plane V8, twin turbos on methanol, open dumps through the bonnet: lumpy race-cam idle, a
   // huge low burble, screaming wastegates and the turbos' whistle over everything
   hoonicorn: { ...ENGINES.v8, on: [3.2, 14], off: [5, 19], cylVar: 0.14, offVar: 0.32, bankGain: 0.55, bankDelay: 0.0007, formants: [[85, 1.5, 7], [230, 2.0, 6], [600, 2.2, 5], [1500, 2.0, 4]],
@@ -540,7 +536,6 @@ CAR_SMP.p930 = { bands: [['rs_2200'], ['v6_low'], ['rs_4750', 0.75], ['rs_6250']
 CAR_SMP.gt500 = { bands: [['v8_idle'], ['gt_1950'], ['v8_mid'], ['v8_high']], eq: [4, 2, 1], gain: 1.16, pop: [0.9, 0.45, 0.8, 0.35, 0.85], layer: 0.35 };   // S550 Mustang V8 recordings
 CAR_SMP.viper = { bands: [['v8_idle'], ['v8_low'], ['v10_mid'], ['v10_high', 0.9]], eq: [3, 1, 0], gain: 1.05, pop: [0.7, 0.4, 0.6, 0.3, 0.9], layer: 0.45 };   // V8 below, the V10 loops above, more synth (deeper than the BMW V10)
 // [evrace] recordings under the new cars (layer: the share of each car's own synth voice kept on top)
-CAR_SMP.ioniq5n = { ...CAR_SMP.missile, eq: [-6, 2, -5], gain: 0.9, pop: [0.8, 0.6, 0.7, 0.3, 1.05], layer: 0.5 };   // through speakers: no sub-bass, soft top
 CAR_SMP.hoonicorn = { bands: [['v8_idle'], ['v8_low'], ['v8_mid'], ['v8_high']], eq: [5, 2, 3], gain: 1.18, pop: [1, 0.9, 0.9, 0.7, 0.85], layer: 0.35 };
 CAR_SMP.sti = { ...CAR_SMP.gr86, eq: [6, 2, 1], gain: 1.04, pop: [0.8, 0.5, 0.7, 0.3, 0.92], layer: 0.65 };
 CAR_SMP.delta = { ...CAR_SMP.missile, eq: [1, 2, 2], pop: [1, 0.95, 1, 0.85, 1.0], layer: 0.4 };   // rally anti-lag: dense crackle and bangs
@@ -570,13 +565,13 @@ Object.assign(CAR_DB, { mx5: -1.5, z432: 1, markii: 2.5, e36: 0.5, p930: 1, gt50
 Object.assign(CAR_CAL, { mx5: -2.0, z432: -1.3, markii: -1.3, e36: -1.3, p930: 0.6, gt500: -1.3, viper: 0 });
 // [evrace] loudness: the R18 is famously near-silent (the diesel through two particulate filters: the turbo is what you hear),
 // the EVs as quiet as the Model S, the Ioniq's speakers a little louder, the Hoonicorn and the GT3 / LMP cars at the top of the scale
-Object.assign(CAR_DB, { ioniq5n: -6, taycan: -14, nevera: -12, lc500: 1.5, delta: 1.5, sti: 1, hoonicorn: 4, zgt4: 3, m4gt3: 3.5, amggt3: 4, lc70: 4, r18: -6 });
-Object.assign(CAR_CAL, { ioniq5n: 3.6, taycan: 6.7, nevera: 8.4, lc500: -0.8, delta: 0.8, sti: -3.5, hoonicorn: -2.1, zgt4: -0.6, m4gt3: -2, amggt3: -1.3, lc70: 0.4, r18: -0.9 });   // measured with dev/engine_loud.js like the rest
+Object.assign(CAR_DB, { ioniq5n: -12, taycan: -14, nevera: -12, lc500: 1.5, delta: 1.5, sti: 1, hoonicorn: 4, zgt4: 3, m4gt3: 3.5, amggt3: 4, lc70: 4, r18: -6 });
+Object.assign(CAR_CAL, { ioniq5n: 9.6, taycan: 6.7, nevera: 8.4, lc500: -0.8, delta: 0.8, sti: -3.5, hoonicorn: -2.1, zgt4: -0.6, m4gt3: -2, amggt3: -1.3, lc70: 0.4, r18: -0.9 });   // measured with dev/engine_loud.js like the rest
 // [evrace] per-car electric voices for _evVoice: o = the orders (x motor revolutions per second) of the whine, the reduction-gear
 // hum, the gear mesh and the regen tone; g = their levels and the inverter hiss; top = the motor's top revs; synth = a sound
 // generator layered on top. Model S: the original voice. Nevera R: four motors with straight-cut reduction gears, a higher
 // whine and a loud mesh (the "spaceship" sound). Taycan: lower orders, a stronger hum and the Porsche Electric Sport Sound
-// (a synthesized low tone that rises with speed). Ioniq 5 N: the real motor whine kept low under N Active Sound+.
+// (a synthesized low tone that rises with speed). Ioniq 5 N: its two motors' whine (no N Active Sound+ engine: electric only).
 const EV_VOICE = {
   tesla: { o: [6, 1.5, 19, 12.06], g: [1, 1, 1, 1, 1], top: 18000 },
   nevera: { o: [8, 2, 23, 15.9], g: [1.25, 0.9, 3.2, 1.1, 1.5], top: 21000 },
@@ -585,7 +580,7 @@ const EV_VOICE = {
 };
 const carDb = (car) => { const k = CAR_DB[car.id] !== undefined || CAR_CAL[car.id] !== undefined ? car.id : likeId(car); return (CAR_DB[k] || 0) + (CAR_CAL[k] || 0); };
 const bandFiles = (sd) => [...new Set(sd.bands.flatMap((b) => (Array.isArray(b) ? [b[0]] : [b.on, b.off].filter(Boolean))))];
-const smpDef = (car) => CAR_SMP[likeId(car)] || (car.engine === 'i4' || car.engine === 'i3' || car.engine === 'flat4' ? CAR_SMP.missile : car.engine === 'v8' ? CAR_SMP.brawler
+const smpDef = (car) => car.engine === 'electric' ? null : CAR_SMP[likeId(car)] || (car.engine === 'i4' || car.engine === 'i3' || car.engine === 'flat4' ? CAR_SMP.missile : car.engine === 'v8' ? CAR_SMP.brawler
   : car.engine === 'v12' || car.engine === 'v10' ? CAR_SMP.tempesta : car.engine === 'flat6' || car.engine === 'v6' ? CAR_SMP.sturm : car.engine === 'i6' ? CAR_SMP.ronin : car.engine === 'rotary' ? CAR_SMP.spindle : null);
 // ambience beds: [file, gain, playback rate, low-pass Hz (0 = none)]
 const BED_REC = { rain: ['bed_rain_01', 0.080, 1, 0], port: ['bed_port_02', 0.072, 1, 0], city: ['bed_downtown_01', 0.048, 1, 1400], wind: ['bed_wind_coast_01', 0.056, 1, 0],
@@ -1134,8 +1129,8 @@ export class DriftAudio {
       c.idle = car.idle > 0 ? +car.idle : Math.max(650, Math.min(1100, c.redline * 0.125));
       if (c.idle > c.redline * 0.5) c.idle = c.redline * 0.5;
       c.turbo = !!car.turbo;
-      c.eShift = car.eShift || null;   // [evrace] N Active Sound+: the synthetic engine follows N e-shift's virtual revs (update's rpm), the motor (motorRpm) whines under it
-      if (c.eShift) { c.engine = 'i4'; c.cylinders = 4; c.turbo = true; c.redline = c.eShift.redline || 7000; c.idle = c.eShift.idle || 1000; }
+      c.eShift = car.eShift || null;   // [ev] the Ioniq 5 N's N e-shift: physics only; the car sounds electric (motorRpm drives the motor voice)
+      if (c.engine === 'electric') c.turbo = false;   // [ev] no combustion voice, turbo, pops or blow-off on an electric car
     }
     this.def = engineDef(c);
     if (!this.ready) return;
@@ -1672,8 +1667,8 @@ export class DriftAudio {
     // [ev] electric drive (car.engine 'electric'): the engine voice is muted and a motor whine plays instead (_evVoice)
     const isEv = car.engine === 'electric';
     if (isEv !== !!this._evMuted) { const g = E.out.gain; g.cancelScheduledValues(this._t); g.setTargetAtTime(isEv ? 0 : 1, this._t, 0.02); this._evMuted = isEv; }
-    if (car.eShift) this._evVoice(clamp(+s.motorRpm || 0, 0, 25000), thr, L, true, K, 0.3);   // [evrace] the Ioniq 5 N's motor under its speakers
-    else if (isEv || this.ev) this._evVoice(clamp(+s.rpm || 0, 0, car.redline * 1.1), thr, L, isEv, K);
+    // [ev] with N e-shift the game's rpm is the virtual tach; the motor's own revs (motorRpm) drive the whine
+    if (isEv || this.ev) this._evVoice(clamp(car.eShift ? +s.motorRpm || 0 : +s.rpm || 0, 0, Math.max(car.redline, 21000) * 1.1), thr, L, isEv, K);
 
     // recorded engine: crossfade the two rpm bands around the live revs, each re-pitched to them; the synth steps aside
     // [eng] the synth stays under a recording at the car's `layer` share: its firing-order wave, induction roar and
@@ -2014,6 +2009,7 @@ export class DriftAudio {
     if (name === 'shiftUp') { name = 'shift'; dir = 1; } else if (name === 'shiftDown') { name = 'shift'; dir = -1; }
     const world = WORLD_SHOTS[name] === 1;
     if (world && this._paused) return;
+    if (this.car.engine === 'electric' && (name === 'pop' || name === 'backfire' || name === 'shift' || name === 'clutch')) return;   // [ev] no exhaust, no gearbox: N e-shift's jolts stay silent
     if (!this.offline && ctx.state !== 'running') {
       // a UI sound while the context sleeps: wake it, and put it back to sleep later if the game is still paused
       const p = ctx.resume(); if (p && p.catch) p.catch(() => {});
