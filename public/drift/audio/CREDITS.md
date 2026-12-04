@@ -13,9 +13,8 @@ Everything else is CC0 1.0 (public domain dedication) or under the Pixabay Conte
 - crackle_01.ogg, crackle_02.ogg, crackle_03.ogg, crackle_04.ogg, crackle_05.ogg, crackle_06.ogg, crackle_07.ogg, crackle_08.ogg — "Car Antilag (No cleanup, 32float)", modusmogulus, CC0 1.0 — https://freesound.org/people/modusmogulus/sounds/797835/
 - crash_heavy_01.ogg — "Car Crash_EXT.wav", PauliusI, CC0 1.0 — https://freesound.org/people/PauliusI/sounds/346299/
 - crash_heavy_02.ogg — "Car accident. Real. Interior.", softwalls, CC0 1.0 — https://freesound.org/people/softwalls/sounds/449062/
-- crash_heavy_03.ogg — "S36-22 Car dirt skid; hits metal rail; glass.wav", craigsmith, CC0 1.0 — https://freesound.org/people/craigsmith/sounds/675907/
 - crash_heavy_04.ogg — "crash.wav", moxobna, CC0 1.0 — https://freesound.org/people/moxobna/sounds/40158/
-- crash_heavy_05.ogg, crash_light_06.ogg, crash_medium_03.ogg, crash_medium_04.ogg — "S36-09 Metal foley for car crash; much crunching.wav", craigsmith, CC0 1.0 — https://freesound.org/people/craigsmith/sounds/675475/
+- crash_light_06.ogg, crash_medium_03.ogg, crash_medium_04.ogg — "S36-09 Metal foley for car crash; much crunching.wav", craigsmith, CC0 1.0 — https://freesound.org/people/craigsmith/sounds/675475/
 - crash_light_01.ogg, crash_light_02.ogg, crash_light_03.ogg, crash_light_04.ogg, crash_light_05.ogg — "MTLimpt_Metal Impact Medium Bang Resonate x17", harrisonlace, CC0 1.0 — https://freesound.org/people/harrisonlace/sounds/798843/
 - crash_medium_01.ogg — "S37-14 Two cars crash foley; good metallic bump.wav", craigsmith, CC0 1.0 — https://freesound.org/people/craigsmith/sounds/675466/
 - crash_medium_02.ogg — "Car Crash (with Glass)", magnuswaker, CC0 1.0 — https://freesound.org/people/magnuswaker/sounds/592388/
@@ -54,6 +53,7 @@ Everything else is CC0 1.0 (public domain dedication) or under the Pixabay Conte
 - crash_heavy_06.ogg, crash_medium_06.ogg — "car crash sound effect" (376874), dragon-studio, Pixabay Content License — https://pixabay.com/sound-effects/
 - metal_impact_01.ogg, metal_impact_02.ogg, debris_metal_01.ogg, debris_metal_02.ogg, debris_metal_03.ogg — "Large Metal Hit", Pixabay Content License (from the owner's downloads; uploader not recorded in the source library)
 - body_car_hit_01.ogg, body_car_hit_02.ogg, body_car_hit_03.ogg, body_car_hit_04.ogg — "HARD Impact" / "Hard Punch" (some layered with "Large Metal Hit"), Pixabay Content License (from the owner's downloads; uploader not recorded)
+- crash_heavy_03.ogg, crash_heavy_05.ogg — heavy hits layered for Drift World (body thump + metal crunch, 1.5-1.7 s with a natural tail): "HARD Impact" / "Hard Punch" and "Large Metal Hit" as above, with "Car Hit Stuff" / "Car Hits Thing" from the owner's SFX pack (~/Downloads/SFX, 02_Diegetic Sounds; licensed by the owner). They replace two band-limited (nothing above ~5 kHz), noisy 2.4-3 s takes whose crunch and skid ran on long after the hit.
 - bed_industrial_01.ogg — "Ominus Indrustrial Ambience", Pixabay Content License (from the owner's downloads; uploader not recorded)
 
 ## Car-specific engine loops (cut for Drift World from Wikimedia Commons recordings, all CC BY 3.0)
