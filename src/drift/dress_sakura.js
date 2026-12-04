@@ -478,22 +478,65 @@ async function buildMirrorsAndSigns(level, A) {
 }
 
 // ---------------------------------------------------------------- the gorge bridge: concrete deck edge, vermilion handrail
-// (朱塗りの高欄, posts every 2 m, top and mid rails), piers down to the gorge floor
+// (朱塗りの高欄, posts every 2 m, top and mid rails), piers down to the gorge floor.
+// [brg] One closed concrete section, nothing to see through from any side: the deck slab carries on under the tarmac's edge to
+// the parapet (the road mesh stops ~0.3 m short of it, and over the gorge that slit showed the valley floor), the parapet
+// stands on it, the soffit closes the bottom, both ends are capped; an abutment block at each end of the span stands from the
+// soffit down into the gorge side, and along the approaches a retaining wall carries the fascia down into the ground wherever
+// the bank falls away below the deck.
 async function buildBridge(level, A) {
   const { tr, P, E, ground } = frame(level), runs = merge((tr.tags || []).filter((g) => g.tag === 'bridge')); if (!runs.length) return 0;
-  const mCurb = await texMat(A, 'concrete', 2.5, { color: 0xbdb9b0, side: THREE.DoubleSide }), mPier = await texMat(A, 'concrete_streak', 5, { color: 0xb6b2a8 });
+  const mCurb = await texMat(A, 'concrete', 2.5, { color: 0xbdb9b0, side: THREE.DoubleSide }), mPier = await texMat(A, 'concrete_streak', 5, { color: 0xb6b2a8, side: THREE.DoubleSide });
   const red = new THREE.MeshStandardMaterial({ color: 0xb8321e, roughness: 0.42, metalness: 0.15, side: THREE.DoubleSide }), boxes = [], piers = [];
+  const mesh = (g, m, name) => { const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = true; if (name) o.name = name; level.root.add(o); return o; };
   for (const R of runs) {
     const AP = 16;   // [coll] the parapet runs 16 m onto each approach (overlapping its end by a metre) to meet the guardrail (maps.js sakuraRail): no gap at the ends
     const list = []; for (let s = R.s0 - AP; s < R.s1 + AP; s += 1) list.push(s); list.push(R.s1 + AP);
+    const sm = (R.s0 + R.s1) / 2, e = E(sm) + 0.2, rw = tr.val('rw', sm);
+    // the span over the gorge (track channel gap): the deck's own ends are the abutments there
+    let G0 = R.s1, G1 = R.s0; for (let s = R.s0; s <= R.s1; s += 0.5) if (tr.val('gap', s) > 0.5) { G0 = Math.min(G0, s); G1 = Math.max(G1, s); }
+    if (G0 > G1) { G0 = R.s0 + 20; G1 = R.s1 - 20; }
+    // the whole section, counter-clockwise seen from the start of the bridge (t right of the centre line, y over the road):
+    // parapets (0.6 m wide, 0.55 m up), fascia down to the drip ledge, the soffit; the deck top under the tarmac's edge
+    const half = [[e - 0.3, 0.0], [e - 0.3, 0.55], [e + 0.3, 0.55], [e + 0.3, -0.9], [e + 0.6, -0.9], [e + 0.6, -1.4], [e - 0.8, -1.75]];
     for (const sd of [-1, 1]) {
-      const e = E((R.s0 + R.s1) / 2) + 0.2, c = [[sd * (e - 0.3), 0.0], [sd * (e - 0.3), 0.55], [sd * (e + 0.3), 0.55], [sd * (e + 0.3), -0.9], [sd * (e + 0.6), -0.9], [sd * (e + 0.6), -1.4]];
-      const m = new THREE.Mesh(sweep(tr, list, sd < 0 ? c : c.slice().reverse()), mCurb); m.castShadow = m.receiveShadow = true; m.name = 'sakura:bridge-curb'; level.root.add(m);
-      for (const [y, r] of [[1.32, 0.06], [0.95, 0.04]]) { const ring = []; for (let k = 0; k <= 8; k++) { const a = Math.PI * 2 * k / 8; ring.push([sd * e + Math.cos(a) * r, y + Math.sin(a) * r]); } const rm = new THREE.Mesh(sweep(tr, list, ring), red); rm.castShadow = true; rm.receiveShadow = true; level.root.add(rm); }
-      if (sd > 0) { const dk = new THREE.Mesh(sweep(tr, list, [[-(e + 0.6), -1.4], [-(e - 0.8), -1.75], [e - 0.8, -1.75], [e + 0.6, -1.4]]), mPier); dk.castShadow = dk.receiveShadow = true; level.root.add(dk); }
+      const c = half.slice(0, 6).map(([t, y]) => [sd * t, y]);
+      mesh(sweep(tr, list, sd < 0 ? c : c.slice().reverse()), mCurb, 'sakura:bridge-curb');
+      // deck top from under the tarmac edge (its skirt) to the parapet's foot: closes the slit along both edges
+      const top = [[sd * (rw - 0.2), -0.025], [sd * (rw + 0.08), -0.004], [sd * (e - 0.28), -0.004]];
+      mesh(sweep(tr, list, sd < 0 ? top.slice().reverse() : top), mCurb, 'sakura:bridge-deck');
+      for (const [y, r] of [[1.32, 0.06], [0.95, 0.04]]) { const ring = []; for (let k = 0; k <= 8; k++) { const a = Math.PI * 2 * k / 8; ring.push([sd * e + Math.cos(a) * r, y + Math.sin(a) * r]); } const rm = new THREE.Mesh(sweep(tr, list, ring), red); rm.castShadow = true; rm.receiveShadow = true; rm.name = 'sakura:bridge-handrail'; level.root.add(rm); }
       for (let s = R.s0 - AP + 1; s <= R.s1 + AP - 1; s += 2) { const p = P(s, sd * e); boxes.push([p.x, tr.y(s) + 0.97, p.z, 0.11, 0.84, 0.11, p.h, 0xffffff]); if (Math.round((s - R.s0) / 2) % 5 === 0) boxes.push([p.x, tr.y(s) + 1.4, p.z, 0.16, 0.1, 0.16, p.h, 0xffffff]); }
+      // retaining wall under the fascia along the approaches, down into the bank wherever the ground is below the deck
+      { const pos = [], uv = [], idx = []; let prev = -1;
+        for (const s of list) {
+          if (s > G0 - 0.5 && s < G1 + 0.5) { prev = -1; continue; }
+          const y0 = tr.y(s), po = P(s, sd * (e + 0.6)), pi = P(s, sd * (e - 0.8)), gy = Math.min(ground(po.x, po.z, y0), ground(pi.x, pi.z, y0));
+          const bot = Math.min(y0 - 1.5, gy - 0.6), a = pos.length / 3;
+          pos.push(po.x, y0 - 1.4, po.z, po.x, bot, po.z); uv.push(s / 2.5, 0, s / 2.5, (y0 - 1.4 - bot) / 2.5);
+          if (prev >= 0) { if (sd > 0) idx.push(prev, prev + 1, a, a, prev + 1, a + 1); else idx.push(prev, a, prev + 1, a, a + 1, prev + 1); }
+          prev = a;
+        }
+        if (idx.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); mesh(g, mPier, 'sakura:bridge-wingwall'); } }
     }
-    for (let s = R.s0 + 10; s < R.s1 - 5; s += 20) for (const sd of [-1, 1]) { const p = P(s, sd * (E(s) - 1.5)), gy = Math.min(tr.y(s) - 8, ground(p.x, p.z, tr.y(s)) - 1.5); piers.push([p.x, (tr.y(s) - 1.4 + gy) / 2, p.z, 1.8, tr.y(s) - 1.4 - gy, 2.4, p.h, 0xffffff]); }
+    mesh(sweep(tr, list, [[-(e + 0.6), -1.4], [-(e - 0.8), -1.75], [e - 0.8, -1.75], [e + 0.6, -1.4]]), mPier, 'sakura:bridge-soffit');
+    // end caps: the full section closed at both ends of the parapet run
+    { const sec = [...half.map(([t, y]) => [t, y]), ...half.slice().reverse().map(([t, y]) => [-t, y])], pos = [], uv = [], idx = [];
+      const tri = THREE.ShapeUtils.triangulateShape(sec.map(([t, y]) => new THREE.Vector2(t, y)), []);
+      for (const s of [list[0], list[list.length - 1]]) { const a = pos.length / 3; for (const [t, y] of sec) { const p = P(s, t); pos.push(p.x, tr.y(s) + y, p.z); uv.push(t / 2.5, y / 2.5); } for (const f of tri) idx.push(a + f[0], a + f[1], a + f[2]); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); mesh(g, mCurb, 'sakura:bridge-caps'); }
+    // abutments: a block at each end of the span, from inside the deck (above the soffit's outer edges: no wedge of light under
+    // the drip ledge) down past the lowest ground under it, reaching out over the gorge until the ground is 5 m under the deck
+    // (so the deck never hangs over a wedge of open air at its ends)
+    for (const [Gs, dir] of [[G0, 1], [G1, -1]]) {
+      let a = Gs - dir * 4, b = Gs; const lowAt = (s) => { let m = Infinity; for (const t of [-(e + 0.6), -e * 0.5, 0, e * 0.5, e + 0.6]) { const p = P(s, t); m = Math.min(m, ground(p.x, p.z, tr.y(s))); } return m; };
+      for (let k = 0; k < 40 && lowAt(b) > tr.y(b) - 1.75 - 5; k++) b += dir * 0.5;
+      b += dir * 0.6; const s0 = Math.min(a, b), s1 = Math.max(a, b), sc = (s0 + s1) / 2, pc = P(sc, 0);
+      let low = Infinity; for (let s = s0; s <= s1; s += 0.5) low = Math.min(low, lowAt(s));
+      const yTop = Math.min(tr.y(s0), tr.y(s1)) - 1.38, yBot = Math.min(low, yTop - 3) - 2.5;
+      piers.push([pc.x, (yTop + yBot) / 2, pc.z, 2 * (e + 0.6) - 0.02, yTop - yBot, s1 - s0, pc.h, 0xffffff]);
+    }
+    for (let s = R.s0 + 10; s < R.s1 - 5; s += 20) { if (s < G0 + 4 || s > G1 - 4) continue; for (const sd of [-1, 1]) { const p = P(s, sd * (E(s) - 1.5)), gy = Math.min(tr.y(s) - 8, ground(p.x, p.z, tr.y(s)) - 1.5); piers.push([p.x, (tr.y(s) - 1.6 + gy) / 2, p.z, 1.8, tr.y(s) - 1.6 - gy, 2.4, p.h, 0xffffff]); } }
   }
   boxesMesh(level, boxes, { material: red, name: 'sakura:bridge-rail' }); boxesMesh(level, piers, { material: mPier, name: 'sakura:bridge-piers' });
   return runs.length;
