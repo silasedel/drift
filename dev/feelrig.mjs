@@ -163,7 +163,17 @@ function wiggle(id, as, d) {
   }, 4.5, (t, a) => { if (ph === 1) { if (t < tOut + 1) pkE = Math.max(pkE, Math.abs(a)); else if (t < tOut + 3) pkL = Math.max(pkL, Math.abs(a)); } });
   return `${pkE.toFixed(1)}/${pkL.toFixed(1)}`;
 }
-const T = { kick, wiggle, early, earlyM, regrip, brakeD, carve, grip, power, shift, brake, into, hold, exit, free };
+// slalom: 120 km/h (and 80), left/right flicks of 0.6 s x4 (keys: held keys; stick: full): peak rear slip (deg), SPUN?
+function slalom(id, as, d) {
+  const out = [];
+  for (const kmh of [80, 120]) {
+    const s = mk(id, as), v = s.v, D = dev(d), sp = kmh / 3.6; v.reset(0, 0, 0, sp); gearFor(v, sp); let pk = 0, spun = false;
+    s.run(4, (_, t) => IN({ ...D(t < 2.4 ? (Math.floor(t / 0.6) % 2 ? 1 : -1) : 0, H), throttle: 0.5 }), () => { const a = Math.abs(rearA(v)) * DEG; pk = Math.max(pk, a); if (Math.abs(fullA(v)) > 60) spun = true; });
+    out.push(pk.toFixed(1) + (spun ? 'S' : ''));
+  }
+  return out.join('/');
+}
+const T = { slalom, kick, wiggle, early, earlyM, regrip, brakeD, carve, grip, power, shift, brake, into, hold, exit, free };
 for (const as of ASS) for (const d of devs) {
   console.log(`--- assist ${as} ${d}`);
   console.log(['car'.padEnd(8), ...tests.map((t) => t.padEnd(t === 'into' ? 16 : 11))].join(' '));
