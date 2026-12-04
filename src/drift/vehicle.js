@@ -260,7 +260,11 @@ export class Vehicle {
     // mid-drift brake an angle trim instead of a snap. Accelerating and lifting are unchanged.
     const longT = m * this.axF * hcg / L * (this.axF < 0 ? 1 - (1 - lerp(S.diveK ?? 1, S.diveSlideK ?? 1, rearUse)) * this.brake : 1);
     const latTot = m * this.ayF * hcg / W;                 // + ay (to the right) loads the LEFT wheels
-    const Wf = m * G * S.frontBias + down * S.aeroBal, Wr = m * G * (1 - S.frontBias) + down * (1 - S.aeroBal);
+    // [grav] the ground pushes back with m (g cos(slope) + the ground's own vertical acceleration under the car): on a slope a
+    // little less (cos), over a crest less (the road falls away under the car: at v^2/R = g it carries nothing), in a dip more.
+    // gLoad = 1 on flat ground. groundY is the height under the car (game.js sets it each step; the node rigs leave it unset).
+    const gLoad = this.gLoad = this.groundLoad(dt);
+    const Wf = m * G * gLoad * S.frontBias + down * S.aeroBal, Wr = m * G * gLoad * (1 - S.frontBias) + down * (1 - S.aeroBal);
     const Fz = this.Fz;
     // lateral transfer is split by roll stiffness (rollF), but no axle can move more than its own load: once an inside
     // wheel is light the rest of the roll moment goes to the other axle (a car on three wheels), and the total load stays
@@ -514,9 +518,12 @@ export class Vehicle {
     const roll = rollF * (speed > 0.3 ? 1 : speed / 0.3);
     const dirU = speed > 0.01 ? u / speed : 0, dirV = speed > 0.01 ? vl / speed : 0;
     const aF = (Ff - (drag * speed + roll) * dirU) / m, aR = (Fr - (drag * speed + roll) * dirV) / m;
-    // slope: gravity along the surface
+    // slope: gravity along the surface. [grav] g minus its part into the ground, (0,-g,0) - ((0,-g,0).n) n, whose horizontal part
+    // is +g n_y (n_x, n_z): downhill (the normal leaning the way the road falls) speeds the car up, uphill slows it, a banked or
+    // cambered surface pulls toward its low side. (It was -g (n_x, n_z): the wrong way round, so a climb pushed the car on, a
+    // descent held it back, and a wheel riding up a bank or kerb pushed the car further up it and off the side of the road.)
     const n = this.normal || (this.normal = [0, 1, 0]);
-    const gx = -G * n[0], gz = -G * n[2];
+    const gx = G * n[0] * n[1], gz = G * n[2] * n[1];
     const ax = aF * fx + aR * rx + gx, az = aF * fz + aR * rz + gz;
     this.vx += ax * dt; this.vz += az * dt;
     this.r += tau / this.Iz * dt;
@@ -591,6 +598,20 @@ export class Vehicle {
       if (this.tkdT > 0) k *= 1 + (E.tkd || 0.6) * Math.sin(Math.PI * clamp(1 - this.tkdT / 0.32, 0, 1));
     }
     return k;
+  }
+
+  // [grav] the load factor for the tires: cos(slope) from the surface normal plus the ground's vertical acceleration under the
+  // car (second derivative of groundY along the car's motion, low-passed over ~40 ms so wheel-height noise off the tarmac does
+  // not rattle the grip), held to 0..2.2 g. Exactly 1 on flat ground, and when no height is given (groundY unset).
+  groundLoad(dt) {
+    const n1 = this.normal ? this.normal[1] : 1, gy = this.groundY;
+    if (!Number.isFinite(gy)) { this._gy = null; return n1; }
+    const Q = this._gq || (this._gq = { y: gy, vy: 0, ay: 0 });
+    if (this._gy == null || Math.abs(gy - this._gy) > 1.5) { Q.y = gy; Q.vy = 0; Q.ay = 0; this._gy = gy; return n1; }   // first step, or a reset / respawn
+    const vy = (gy - this._gy) / dt; this._gy = gy;
+    const k = Math.min(1, dt / 0.04), vyF = Q.vy + (vy - Q.vy) * k, ay = (vyF - Q.vy) / dt; Q.vy = vyF;
+    Q.ay += (clamp(ay, -3 * G, 3 * G) - Q.ay) * k;
+    return clamp(n1 + Q.ay / G, 0, 2.2);
   }
 
   shift(d) {

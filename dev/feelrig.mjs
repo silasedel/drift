@@ -173,7 +173,31 @@ function slalom(id, as, d) {
   }
   return out.join('/');
 }
-const T = { slalom, kick, wiggle, early, earlyM, regrip, brakeD, carve, grip, power, shift, brake, into, hold, exit, free };
+// hills: constant grade (+ = uphill) along +z, the surface normal tilted to match and groundY following the slope.
+//   coast: 80 km/h, neutral throttle 0 for 5 s -> km/h at the end; accel: full throttle from 20 km/h for 6 s -> km/h
+//   crest: 70 km/h, 50% steer, over a crest of radius 70 m (v^2/R ~0.55 g) / a dip -> peak rear slip
+function onGrade(v, gr) { const a = Math.atan(gr); v.normal = [0, Math.cos(a), -Math.sin(a)]; }
+function hills(id, as, d) {
+  const out = [];
+  for (const gr of [-0.08, 0, 0.08]) {
+    for (const mode of ['coast', 'accel']) {
+      const s = mk(id, as), v = s.v, sp = (mode === 'coast' ? 80 : 20) / 3.6; v.reset(0, 0, 0, sp); gearFor(v, sp); onGrade(v, gr);
+      s.run(mode === 'coast' ? 5 : 6, () => { v.groundY = v.z * gr; return IN({ throttle: mode === 'coast' ? 0 : 1 }); });
+      out.push(Math.round(v.speed * 3.6));
+    }
+  }
+  return `dn ${out[0]}/${out[1]} flat ${out[2]}/${out[3]} up ${out[4]}/${out[5]}`;
+}
+function crest(id, as, d) {
+  const out = [];
+  for (const R of [0, 70, -70]) {
+    const s = mk(id, as), v = s.v, D = dev(d), sp = 70 / 3.6; v.reset(0, 0, 0, sp); gearFor(v, sp); let pk = 0, t0 = 0, minL = 9;
+    s.run(4, (_, t) => { const x = t * sp - 1.5 * sp; v.groundY = R ? -x * x / (2 * R) : 0; return IN({ ...D(t < 0.05 ? 0 : -0.5, H), throttle: 0.5 }); }, (_, t) => { if (t > 1 && t < 2) { pk = Math.max(pk, Math.abs(rearA(v)) * DEG); minL = Math.min(minL, v.gLoad ?? 1); } });
+    out.push(`${pk.toFixed(1)}@${minL.toFixed(2)}`);
+  }
+  return out.join(' ');
+}
+const T = { hills, crest, slalom, kick, wiggle, early, earlyM, regrip, brakeD, carve, grip, power, shift, brake, into, hold, exit, free };
 for (const as of ASS) for (const d of devs) {
   console.log(`--- assist ${as} ${d}`);
   console.log(['car'.padEnd(8), ...tests.map((t) => t.padEnd(t === 'into' ? 16 : 11))].join(' '));
