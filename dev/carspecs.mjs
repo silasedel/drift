@@ -4,13 +4,14 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 const src = JSON.parse(readFileSync(new URL('../docs/car_specs.json', import.meta.url))).cars;
 const width = (t) => { const m = String(t || '').match(/(\d{3})\s*\/\s*\d{2}/); return m ? +m[1] : null; };
-const compound = (c) => { c = String(c || '').toLowerCase().split('optional')[0]; if (/^race: slicks|racing slicks/.test(c)) return 'slick'; if (/cup|corsa|trofeo|semi-slick|r-compound|r888|slick/.test(c) && !/race: slicks/.test(c)) return 'track'; if (/bias/.test(c)) return 'bias'; if (/period|radial \(est\)|street summer radial/.test(c)) return 'old'; if (/pilot sport [24]|super sport|p zero|pz4|uhp/.test(c)) return 'uhp'; return 'summer'; };
+const compound = (c) => { c = String(c || '').toLowerCase().split('optional')[0]; if (/^race: slicks|racing slicks/.test(c)) return 'slick'; if (/cup|corsa|trofeo|semi-slick|r-compound|r888|slick/.test(c) && !/race: slicks/.test(c)) return 'track'; if (/bias/.test(c)) return 'bias'; if (/period|radial \(est\)|street summer radial/.test(c)) return 'old'; if (/pilot sport [24]|super sport|p zero|pz4|uhp|run-flat|\bzp\b/.test(c)) return 'uhp'; return 'summer'; };
+// (run-flat tires count as 'uhp': stiff sidewalls, as a max-performance tire)
 // [phys] the rear differential's real hardware -> a class the physics maps to a torque-bias ratio and preload (cars.js DIFF).
 // An option the car is known by (the AE86's LSD, the MX-5's viscous) counts as fitted.
 const diffOf = (t) => { t = String(t || '').toLowerCase(); const pct = t.match(/(\d+)\s*%/);
   if (/motor-per-wheel|motor per wheel/.test(t)) return 'motors'; if (/2-way/.test(t)) return '2way';
   if (/active|electronic|ptv|locking|differential lock|hydraulic|e-lsd/.test(t)) return 'active';
-  if (pct) return 'lsd' + pct[1]; if (/viscous/.test(t)) return 'visc'; if (/torsen|helical/.test(t)) return 'torsen';
+  if (pct) return 'lsd' + pct[1]; if (/viscous/.test(t)) return 'visc'; if (/torsen|helical/.test(t)) return /preload|t-2r/.test(t) ? 'torsenP' : 'torsen';
   if (/clutch|plated|mechanical|limited-slip|lsd|self-locking|1\.5-way/.test(t)) return 'clutch'; return 'open'; };
 // [phys] AWD: the centre's hardware and its base split (front share) from the drivetrain text
 const centerOf = (t) => { t = String(t || '').toLowerCase(); if (!/awd/.test(t)) return null; const sp = t.match(/(\d+)\s*:\s*(\d+)/);

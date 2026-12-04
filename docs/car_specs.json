@@ -1659,10 +1659,10 @@
       "trackRMm": 1635,
       "tireF": "245 mm wide, 40 series, 21 in run-flat",
       "tireR": "275 mm wide, 35 series, 21 in run-flat",
-      "tireCompound": "summer",
+      "tireCompound": "Michelin Pilot Super Sport ZP run-flat (summer UHP)",
       "drivetrain": "RWD, Torsen LSD",
       "parkBrake": "electronic (no rear lock on the move)",
-      "diff": "Torsen LSD",
+      "diff": "Torsen LSD (T-2R type, preloaded; est)",
       "gearbox": {
         "type": "10-speed automatic (Aisin AWR10L65)",
         "ratios": [
@@ -2252,7 +2252,7 @@
       "tireCompound": "Michelin Pilot Sport 4S",
       "drivetrain": "RWD, front engine",
       "parkBrake": "electronic (no rear lock on the move)",
-      "diff": "Torsen limited-slip",
+      "diff": "Torsen T-2R limited-slip (preloaded)",
       "gearbox": {
         "type": "7-speed dual-clutch (Tremec TR-9070)",
         "ratios": [
