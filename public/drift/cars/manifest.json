@@ -234,261 +234,6 @@
    }
   },
   {
-   "id": "p930",
-   "name": "Porsche 911 Turbo 3.0 (930)",
-   "class": "sports",
-   "blurb": "The original \"widowmaker\": a 3.0 air-cooled flat-six with one big turbo and no intercooler, 61% of the weight over the rear wheels and a four-speed box. Nothing below 3500 rpm, then everything at once; lift mid-corner and the tail swings like a pendulum.",
-   "source": "User download, source-models/incoming/free-1975-porsche-911-930-turbo/source/911_scene.blend",
-   "credit": null,
-   "resembles": "1975-77 Porsche 911 Turbo 3.0 (930, single KKK turbo, no intercooler, 4-speed 930 gearbox)",
-   "tris": 133892,
-   "bytes": 4412388,
-   "dims": {
-    "length": 4.291,
-    "width": 1.842,
-    "height": 1.262,
-    "wheelbase": 2.272,
-    "trackF": 1.517,
-    "trackR": 1.552,
-    "wheelRadius": 0.315,
-    "wheelWidth": 0.253,
-    "wheelRadiusF": 0.315,
-    "wheelRadiusR": 0.315,
-    "wheelWidthF": 0.236,
-    "wheelWidthR": 0.271,
-    "front": -2.054,
-    "rear": 2.237,
-    "widthMirrors": 1.894,
-    "groundClearance": 0.089,
-    "noseClearance": 0.129,
-    "tailClearance": 0.185
-   },
-   "wheels": [
-    [
-     -0.759,
-     0.314,
-     -1.136
-    ],
-    [
-     0.759,
-     0.314,
-     -1.136
-    ],
-    [
-     -0.776,
-     0.314,
-     1.136
-    ],
-    [
-     0.776,
-     0.314,
-     1.136
-    ]
-   ],
-   "exhausts": [
-    [
-     -0.578,
-     0.256,
-     2.06
-    ]
-   ],
-   "headlights": [
-    [
-     -0.625,
-     0.513,
-     -1.788
-    ],
-    [
-     0.625,
-     0.513,
-     -1.788
-    ]
-   ],
-   "taillights": [
-    [
-     -0.472,
-     0.515,
-     2.014
-    ],
-    [
-     0.472,
-     0.515,
-     2.014
-    ]
-   ],
-   "lampGlow": {
-    "head": [
-     [
-      -0.625,
-      0.513,
-      -1.787
-     ],
-     [
-      0.625,
-      0.513,
-      -1.787
-     ]
-    ],
-    "tail": [
-     [
-      -0.472,
-      0.515,
-      2.05
-     ],
-     [
-      0.472,
-      0.515,
-      2.05
-     ]
-    ],
-    "headColor": "#fff0d2",
-    "size": 0.42
-   },
-   "spec": {
-    "drivetrain": "RWD",
-    "powerKW": 191,
-    "torqueNm": 343,
-    "massKg": 1140,
-    "redline": 6800,
-    "idle": 950,
-    "cylinders": 6,
-    "turbo": true,
-    "engine": "flat6",
-    "layout": "rear",
-    "weightFront": 0.39,
-    "gears": 4,
-    "topKmh": 250,
-    "zeroTo100": 5.5,
-    "tireF": "185/70R15",
-    "tireR": "215/60R15",
-    "tune": {
-     "gears": [
-      2.25,
-      1.304,
-      0.893,
-      0.656
-     ],
-     "final": 4.0,
-     "torquePeak": 0.59,
-     "powerPeak": 0.81,
-     "torqueLow": 0.5,
-     "boostAt": 0.5,
-     "boostBand": 0.15,
-     "boostLow": 0.45,
-     "spool": 1.6
-    }
-   },
-   "paints": [
-    "#c3161c",
-    "#ecece6",
-    "#0b0b0c",
-    "#a8acb0",
-    "#1d2f55",
-    "#6b3a22"
-   ],
-   "paintInfo": [
-    {
-     "name": "Guards Red",
-     "hex": "#c3161c",
-     "finish": "solid"
-    },
-    {
-     "name": "Grand Prix White",
-     "hex": "#ecece6",
-     "finish": "solid"
-    },
-    {
-     "name": "Black",
-     "hex": "#0b0b0c",
-     "finish": "solid"
-    },
-    {
-     "name": "Silver Metallic",
-     "hex": "#a8acb0",
-     "finish": "metallic"
-    },
-    {
-     "name": "Minerva Blue Metallic",
-     "hex": "#1d2f55",
-     "finish": "metallic"
-    },
-    {
-     "name": "Copper Brown Metallic",
-     "hex": "#6b3a22",
-     "finish": "metallic"
-    }
-   ],
-   "plate": "6PTB930",
-   "info": {
-    "engine": "3.0 L air-cooled turbo flat-6",
-    "gearbox": "4-speed manual",
-    "years": "1975-1977",
-    "powerRpm": 5500,
-    "torqueRpm": 4000,
-    "fact": "It has only four gears because the 911 gearbox of the day could not take the turbo's torque with five."
-   },
-   "materials": [
-    [
-     "^chrome:",
-     {
-      "color": "#d9dcdf"
-     }
-    ]
-   ],
-   "driver": {
-    "hip": [
-     -0.37,
-     0.401,
-     0.296
-    ],
-    "wheel": [
-     -0.37,
-     0.801,
-     -0.154
-    ]
-   },
-   "plates": {
-    "size": [
-     0.52,
-     0.11
-    ],
-    "front": [
-     0,
-     0.38,
-     -2.0555,
-     -0.12,
-     0.0
-    ],
-    "rear": [
-     0,
-     0.34,
-     2.152,
-     0.12,
-     0.0
-    ]
-   },
-   "lampSpots": {
-    "head": [
-     [
-      -0.64,
-      0.635,
-      -1.74,
-      0.12
-     ],
-     [
-      0.64,
-      0.635,
-      -1.74,
-      0.12
-     ]
-    ]
-   },
-   "lampGain": {
-    "tail": 6,
-    "brake": 16
-   }
-  },
-  {
    "id": "r33",
    "name": "Nissan Skyline GT-R V-spec (R33, Pandem)",
    "class": "sports",
@@ -941,6 +686,261 @@
    }
   },
   {
+   "id": "p930",
+   "name": "Porsche 911 Turbo 3.0 (930)",
+   "class": "sports",
+   "blurb": "The original \"widowmaker\": a 3.0 air-cooled flat-six with one big turbo and no intercooler, 61% of the weight over the rear wheels and a four-speed box. Nothing below 3500 rpm, then everything at once; lift mid-corner and the tail swings like a pendulum.",
+   "source": "User download, source-models/incoming/free-1975-porsche-911-930-turbo/source/911_scene.blend",
+   "credit": null,
+   "resembles": "1975-77 Porsche 911 Turbo 3.0 (930, single KKK turbo, no intercooler, 4-speed 930 gearbox)",
+   "tris": 133892,
+   "bytes": 4412388,
+   "dims": {
+    "length": 4.291,
+    "width": 1.842,
+    "height": 1.262,
+    "wheelbase": 2.272,
+    "trackF": 1.517,
+    "trackR": 1.552,
+    "wheelRadius": 0.315,
+    "wheelWidth": 0.253,
+    "wheelRadiusF": 0.315,
+    "wheelRadiusR": 0.315,
+    "wheelWidthF": 0.236,
+    "wheelWidthR": 0.271,
+    "front": -2.054,
+    "rear": 2.237,
+    "widthMirrors": 1.894,
+    "groundClearance": 0.089,
+    "noseClearance": 0.129,
+    "tailClearance": 0.185
+   },
+   "wheels": [
+    [
+     -0.759,
+     0.314,
+     -1.136
+    ],
+    [
+     0.759,
+     0.314,
+     -1.136
+    ],
+    [
+     -0.776,
+     0.314,
+     1.136
+    ],
+    [
+     0.776,
+     0.314,
+     1.136
+    ]
+   ],
+   "exhausts": [
+    [
+     -0.578,
+     0.256,
+     2.06
+    ]
+   ],
+   "headlights": [
+    [
+     -0.625,
+     0.513,
+     -1.788
+    ],
+    [
+     0.625,
+     0.513,
+     -1.788
+    ]
+   ],
+   "taillights": [
+    [
+     -0.472,
+     0.515,
+     2.014
+    ],
+    [
+     0.472,
+     0.515,
+     2.014
+    ]
+   ],
+   "lampGlow": {
+    "head": [
+     [
+      -0.625,
+      0.513,
+      -1.787
+     ],
+     [
+      0.625,
+      0.513,
+      -1.787
+     ]
+    ],
+    "tail": [
+     [
+      -0.472,
+      0.515,
+      2.05
+     ],
+     [
+      0.472,
+      0.515,
+      2.05
+     ]
+    ],
+    "headColor": "#fff0d2",
+    "size": 0.42
+   },
+   "spec": {
+    "drivetrain": "RWD",
+    "powerKW": 191,
+    "torqueNm": 343,
+    "massKg": 1140,
+    "redline": 6800,
+    "idle": 950,
+    "cylinders": 6,
+    "turbo": true,
+    "engine": "flat6",
+    "layout": "rear",
+    "weightFront": 0.39,
+    "gears": 4,
+    "topKmh": 250,
+    "zeroTo100": 5.5,
+    "tireF": "185/70R15",
+    "tireR": "215/60R15",
+    "tune": {
+     "gears": [
+      2.25,
+      1.304,
+      0.893,
+      0.656
+     ],
+     "final": 4.0,
+     "torquePeak": 0.59,
+     "powerPeak": 0.81,
+     "torqueLow": 0.5,
+     "boostAt": 0.5,
+     "boostBand": 0.15,
+     "boostLow": 0.45,
+     "spool": 1.6
+    }
+   },
+   "paints": [
+    "#c3161c",
+    "#ecece6",
+    "#0b0b0c",
+    "#a8acb0",
+    "#1d2f55",
+    "#6b3a22"
+   ],
+   "paintInfo": [
+    {
+     "name": "Guards Red",
+     "hex": "#c3161c",
+     "finish": "solid"
+    },
+    {
+     "name": "Grand Prix White",
+     "hex": "#ecece6",
+     "finish": "solid"
+    },
+    {
+     "name": "Black",
+     "hex": "#0b0b0c",
+     "finish": "solid"
+    },
+    {
+     "name": "Silver Metallic",
+     "hex": "#a8acb0",
+     "finish": "metallic"
+    },
+    {
+     "name": "Minerva Blue Metallic",
+     "hex": "#1d2f55",
+     "finish": "metallic"
+    },
+    {
+     "name": "Copper Brown Metallic",
+     "hex": "#6b3a22",
+     "finish": "metallic"
+    }
+   ],
+   "plate": "6PTB930",
+   "info": {
+    "engine": "3.0 L air-cooled turbo flat-6",
+    "gearbox": "4-speed manual",
+    "years": "1975-1977",
+    "powerRpm": 5500,
+    "torqueRpm": 4000,
+    "fact": "It has only four gears because the 911 gearbox of the day could not take the turbo's torque with five."
+   },
+   "materials": [
+    [
+     "^chrome:",
+     {
+      "color": "#d9dcdf"
+     }
+    ]
+   ],
+   "driver": {
+    "hip": [
+     -0.37,
+     0.401,
+     0.296
+    ],
+    "wheel": [
+     -0.37,
+     0.801,
+     -0.154
+    ]
+   },
+   "plates": {
+    "size": [
+     0.52,
+     0.11
+    ],
+    "front": [
+     0,
+     0.38,
+     -2.0555,
+     -0.12,
+     0.0
+    ],
+    "rear": [
+     0,
+     0.34,
+     2.152,
+     0.12,
+     0.0
+    ]
+   },
+   "lampSpots": {
+    "head": [
+     [
+      -0.64,
+      0.635,
+      -1.74,
+      0.12
+     ],
+     [
+      0.64,
+      0.635,
+      -1.74,
+      0.12
+     ]
+    ]
+   },
+   "lampGain": {
+    "tail": 6,
+    "brake": 16
+   }
+  },
+  {
    "id": "altezza",
    "name": "Toyota Altezza RS200 (SXE10, TRD)",
    "class": "street",
@@ -1166,446 +1166,198 @@
    }
   },
   {
-   "id": "sti",
-   "name": "Subaru Impreza WRX STI (GD, widebody)",
-   "class": "rally",
-   "blurb": "The hawk-eye STI with the EJ257 boxer's off-beat rumble, a driver-controlled centre diff split 41:59 and a rally-style wide-body, lamp pod and wing. Grippy and forgiving; a lift or a handbrake swings it, the turbo pulls it straight.",
-   "source": "User download, source-models/incoming/2006-subaru-impreza-wrx-sti-nfs-mobile-widebody/source/FINAL_NFM.zip -> FINAL_NFM.fbx",
-   "credit": null,
-   "resembles": "2006-07 Subaru Impreza WRX STI (GD, EJ257 2.5 turbo boxer four, DCCD all-wheel drive) with a rally-style wide-body kit",
-   "tris": 109946,
-   "bytes": 3778816,
+   "id": "ae86",
+   "name": "Toyota Sprinter Trueno GT-APEX (AE86)",
+   "class": "street",
+   "blurb": "Featherweight 1980s hatchback with a 7600 rpm twin-cam four. Little power and little grip: carry speed, flick it in, keep it singing.",
+   "source": "User download, source-models/incoming/toyota-ae86-sprinter-trueno-zenki/source/AE86.fbx",
+   "credit": "Sketchfab download 'Toyota AE86 Sprinter Trueno (Zenki)' (archive toyota-ae86-sprinter-trueno-zenki.zip); the archive carries no license file or author name",
+   "resembles": "1983-85 Toyota Sprinter Trueno GT-APEX 3-door (AE86, 4A-GE 1.6 twin-cam)",
+   "tris": 284411,
+   "bytes": 9114428,
    "dims": {
-    "length": 4.5,
-    "width": 2.023,
-    "height": 1.438,
-    "wheelbase": 2.514,
-    "trackF": 1.688,
-    "trackR": 1.756,
-    "wheelRadius": 0.328,
-    "wheelWidth": 0.267,
-    "wheelRadiusF": 0.328,
-    "wheelRadiusR": 0.328,
-    "wheelWidthF": 0.267,
-    "wheelWidthR": 0.267,
-    "front": -2.263,
-    "rear": 2.237,
-    "widthMirrors": 2.032,
-    "groundClearance": 0.196,
-    "noseClearance": 0.166,
-    "tailClearance": 0.183
+    "length": 4.205,
+    "width": 1.686,
+    "height": 1.275,
+    "wheelbase": 2.388,
+    "trackF": 1.42,
+    "trackR": 1.42,
+    "wheelRadius": 0.311,
+    "wheelWidth": 0.25,
+    "wheelRadiusF": 0.311,
+    "wheelRadiusR": 0.311,
+    "wheelWidthF": 0.25,
+    "wheelWidthR": 0.25,
+    "front": -2.051,
+    "rear": 2.154,
+    "widthMirrors": 1.921,
+    "groundClearance": 0.158,
+    "noseClearance": 0.214,
+    "tailClearance": 0.139
    },
    "wheels": [
     [
-     -0.844,
-     0.329,
-     -1.257
+     -0.71,
+     0.311,
+     -1.194
     ],
     [
-     0.844,
-     0.329,
-     -1.257
+     0.71,
+     0.311,
+     -1.194
     ],
     [
-     -0.878,
-     0.329,
-     1.257
+     -0.71,
+     0.311,
+     1.194
     ],
     [
-     0.878,
-     0.329,
-     1.257
+     0.71,
+     0.311,
+     1.194
     ]
    ],
    "exhausts": [
     [
-     -0.518,
-     0.273,
-     2.19
-    ],
-    [
-     0.518,
-     0.273,
-     2.19
+     -0.469,
+     0.246,
+     2.09
     ]
    ],
    "headlights": [
     [
-     -0.589,
-     0.624,
-     -1.943
+     -0.548,
+     0.616,
+     -1.945
     ],
     [
-     0.589,
-     0.624,
-     -1.943
+     0.548,
+     0.616,
+     -1.945
     ]
    ],
    "taillights": [
     [
-     -0.628,
-     0.816,
-     1.998
+     -0.518,
+     0.681,
+     2.058
     ],
     [
-     0.628,
-     0.816,
-     1.998
+     0.518,
+     0.681,
+     2.058
     ]
    ],
    "lampGlow": {
     "head": [
      [
-      -0.589,
-      0.624,
-      -2.08
+      -0.548,
+      0.616,
+      -1.948
      ],
      [
-      0.589,
-      0.624,
-      -2.08
+      0.548,
+      0.616,
+      -1.948
      ]
     ],
     "tail": [
      [
-      -0.628,
-      0.816,
-      2.087
+      -0.518,
+      0.681,
+      2.085
      ],
      [
-      0.628,
-      0.816,
-      2.087
+      0.518,
+      0.681,
+      2.085
      ]
     ],
     "headColor": "#eef4ff",
     "size": 0.42
    },
    "spec": {
-    "drivetrain": "AWD",
-    "powerKW": 224,
-    "torqueNm": 407,
-    "massKg": 1495,
-    "redline": 7000,
-    "idle": 800,
-    "cylinders": 4,
-    "turbo": true,
-    "engine": "flat4",
-    "layout": "front",
-    "weightFront": 0.59,
-    "gears": 6,
-    "topKmh": 255,
-    "zeroTo100": 5.0,
-    "tireF": "225/45 R17",
-    "tireR": "225/45 R17",
-    "tune": {
-     "gears": [
-      3.636,
-      2.375,
-      1.761,
-      1.346,
-      0.971,
-      0.756
-     ],
-     "final": 3.9,
-     "torquePeak": 0.57,
-     "powerPeak": 0.86,
-     "torqueLow": 0.55,
-     "boostAt": 0.38,
-     "boostBand": 0.18,
-     "boostLow": 0.5,
-     "spool": 2.4,
-     "rearSplit": 0.59
-    }
-   },
-   "paints": [
-    "#1f4ea6",
-    "#5a5f65",
-    "#e9eae5",
-    "#0c0d10",
-    "#7c1219",
-    "#8a8e92"
-   ],
-   "paintInfo": [
-    {
-     "name": "WR Blue Pearl",
-     "hex": "#1f4ea6",
-     "finish": "pearl"
-    },
-    {
-     "name": "Crystal Gray Metallic",
-     "hex": "#5a5f65",
-     "finish": "metallic"
-    },
-    {
-     "name": "Satin White Pearl",
-     "hex": "#e9eae5",
-     "finish": "pearl"
-    },
-    {
-     "name": "Obsidian Black Pearl",
-     "hex": "#0c0d10",
-     "finish": "pearl"
-    },
-    {
-     "name": "Garnet Red Pearl",
-     "hex": "#7c1219",
-     "finish": "pearl"
-    },
-    {
-     "name": "Urban Gray Metallic",
-     "hex": "#8a8e92",
-     "finish": "metallic"
-    }
-   ],
-   "plate": "5SBR306",
-   "info": {
-    "engine": "2.5 L turbo flat-4 (EJ257)",
-    "gearbox": "6-speed manual",
-    "years": "2006-2007",
-    "powerRpm": 6000,
-    "torqueRpm": 4000,
-    "fact": "The driver-controlled centre diff (DCCD) lets the driver lock it up on a dial for loose surfaces."
-   },
-   "driver": {
-    "hip": [
-     -0.37,
-     0.448,
-     -0.126
-    ],
-    "wheel": [
-     -0.37,
-     0.848,
-     -0.576
-    ]
-   },
-   "plates": {
-    "size": [
-     0.305,
-     0.152
-    ],
-    "front": [
-     0,
-     0.44,
-     -2.265,
-     -0.12,
-     0.0
-    ],
-    "rear": [
-     0,
-     0.475,
-     2.1608,
-     -0.15,
-     0.0
-    ]
-   }
-  },
-  {
-   "id": "r32",
-   "name": "Nissan Skyline GT-R (R32)",
-   "class": "sports",
-   "blurb": "\"Godzilla\": the RB26 twin-turbo six and ATTESA all-wheel drive that sends drive forward only when the rears slip. Rear-driven on the way in, pulled straight on the way out; a big handbrake or a boot of throttle still swings it.",
-   "source": "User download, source-models/incoming/nissan-skyline-r32-gt-r/source/untitled.zip -> r32.obj",
-   "credit": "Sketchfab download 'Nissan Skyline R32 GT-R' (archive untitled.zip, OBJ without textures); no license file or author name. Logos and number plates removed.",
-   "resembles": "1989-94 Nissan Skyline GT-R (BNR32, RB26DETT, ATTESA E-TS)",
-   "tris": 21846,
-   "bytes": 541156,
-   "dims": {
-    "length": 4.545,
-    "width": 1.797,
-    "height": 1.29,
-    "wheelbase": 2.619,
-    "trackF": 1.484,
-    "trackR": 1.484,
-    "wheelRadius": 0.322,
-    "wheelWidth": 0.3,
-    "wheelRadiusF": 0.323,
-    "wheelRadiusR": 0.322,
-    "wheelWidthF": 0.303,
-    "wheelWidthR": 0.297,
-    "front": -2.288,
-    "rear": 2.257,
-    "widthMirrors": 1.914,
-    "groundClearance": 0.305,
-    "noseClearance": 0.143,
-    "tailClearance": 0.234
-   },
-   "wheels": [
-    [
-     -0.742,
-     0.319,
-     -1.31
-    ],
-    [
-     0.742,
-     0.319,
-     -1.31
-    ],
-    [
-     -0.742,
-     0.319,
-     1.31
-    ],
-    [
-     0.742,
-     0.319,
-     1.31
-    ]
-   ],
-   "exhausts": [
-    [
-     -0.504,
-     0.306,
-     2.203
-    ]
-   ],
-   "headlights": [],
-   "taillights": [
-    [
-     -0.424,
-     0.646,
-     2.174
-    ],
-    [
-     0.424,
-     0.646,
-     2.174
-    ]
-   ],
-   "lampGlow": {
-    "head": [],
-    "tail": [
-     [
-      -0.424,
-      0.646,
-      2.17
-     ],
-     [
-      0.424,
-      0.646,
-      2.17
-     ]
-    ],
-    "headColor": "#fff0d2",
-    "size": 0.42
-   },
-   "spec": {
-    "drivetrain": "AWD",
-    "powerKW": 206,
-    "torqueNm": 353,
-    "massKg": 1430,
-    "redline": 8000,
+    "drivetrain": "RWD",
+    "powerKW": 96,
+    "torqueNm": 149,
+    "massKg": 940,
+    "redline": 7600,
     "idle": 900,
-    "cylinders": 6,
-    "turbo": true,
-    "engine": "i6",
+    "cylinders": 4,
+    "turbo": false,
+    "engine": "i4",
     "layout": "front",
-    "weightFront": 0.58,
+    "weightFront": 0.53,
     "gears": 5,
-    "topKmh": 250,
-    "zeroTo100": 5.6,
-    "tireF": "225/50R16",
-    "tireR": "225/50R16",
+    "topKmh": 190,
+    "zeroTo100": 8.5,
+    "tireF": "185/60R14",
+    "tireR": "185/60R14",
     "tune": {
      "gears": [
-      3.214,
-      1.925,
-      1.302,
+      3.587,
+      2.022,
+      1.384,
       1.0,
-      0.752
+      0.861
      ],
-     "final": 4.111,
-     "torquePeak": 0.55,
-     "powerPeak": 0.85,
-     "torqueLow": 0.55,
-     "boostAt": 0.3,
-     "boostBand": 0.2,
-     "boostLow": 0.6,
-     "rearSplit": 0.85
+     "final": 4.3,
+     "torquePeak": 0.68,
+     "powerPeak": 0.87,
+     "torqueLow": 0.5
     }
    },
    "paints": [
-    "#4b4f55",
-    "#ecece6",
-    "#0e0f12",
-    "#8e1520",
-    "#b0b3b6",
-    "#1b2a4d"
+    "#eeeeea",
+    "#a9adb1",
+    "#0b0b0c",
+    "#b5141c",
+    "#6f8fae",
+    "#b7a27a"
    ],
    "paintInfo": [
     {
-     "name": "Gun Grey Metallic",
-     "hex": "#4b4f55",
-     "finish": "metallic"
-    },
-    {
-     "name": "Crystal White",
-     "hex": "#ecece6",
+     "name": "High Tech Two-Tone White",
+     "hex": "#eeeeea",
      "finish": "solid"
     },
     {
-     "name": "Black Pearl Metallic",
-     "hex": "#0e0f12",
-     "finish": "pearl"
-    },
-    {
-     "name": "Red Pearl Metallic",
-     "hex": "#8e1520",
-     "finish": "pearl"
-    },
-    {
-     "name": "Spark Silver Metallic",
-     "hex": "#b0b3b6",
+     "name": "Silver Metallic",
+     "hex": "#a9adb1",
      "finish": "metallic"
     },
     {
-     "name": "Dark Blue Pearl",
-     "hex": "#1b2a4d",
-     "finish": "pearl"
+     "name": "Black",
+     "hex": "#0b0b0c",
+     "finish": "solid"
+    },
+    {
+     "name": "Red",
+     "hex": "#b5141c",
+     "finish": "solid"
+    },
+    {
+     "name": "Light Blue Metallic",
+     "hex": "#6f8fae",
+     "finish": "metallic"
+    },
+    {
+     "name": "Champagne Gold",
+     "hex": "#b7a27a",
+     "finish": "metallic"
     }
    ],
-   "plate": "2SSN953",
-   "info": {
-    "engine": "2.6 L twin-turbo inline-6 (RB26DETT)",
-    "gearbox": "5-speed manual",
-    "years": "1989-1994",
-    "powerRpm": 6800,
-    "torqueRpm": 4400,
-    "fact": "It won every one of the 29 Japanese touring-car races it entered; the press called it \"Godzilla\"."
-   },
-   "materials": [
-    [
-     "^plastic:",
-     {
-      "color": "#141516",
-      "roughness": 0.55
-     }
-    ],
-    [
-     "^chrome:wheel_metal$",
-     {
-      "metalness": 0.75,
-      "roughness": 0.3,
-      "color": "#a9acb1"
-     }
-    ],
-    [
-     "^lamp_tail:backlight$",
-     {
-      "emissive": "#000000"
-     }
-    ]
-   ],
+   "plate": "2XMW089",
    "driver": {
     "hip": [
      0.36,
-     0.412,
-     0.035
+     0.3,
+     0.35
     ],
     "wheel": [
      0.36,
-     0.812,
-     -0.415
+     0.7,
+     -0.08
     ]
    },
    "plates": {
@@ -1615,31 +1367,27 @@
     ],
     "front": [
      0,
-     0.43,
-     -2.2775,
+     0.36,
+     -2.0419,
      -0.12,
      0.0
     ],
     "rear": [
      0,
-     0.47,
-     2.2087,
-     0.002,
+     0.45,
+     2.1657,
+     -0.313,
      0.0
     ]
    },
-   "split": [
-    [
-     "^chrome:chrome$",
-     "lamp_head:R32Reflector",
-     {
-      "zMax": -1.8,
-      "yMin": 0.5,
-      "yMax": 0.7,
-      "xAbsMax": 0.68
-     }
-    ]
-   ]
+   "info": {
+    "engine": "1.6 L twin-cam inline-4 (4A-GE)",
+    "gearbox": "5-speed manual",
+    "years": "1983-1985",
+    "powerRpm": 6600,
+    "torqueRpm": 5200,
+    "fact": "The tofu-delivery hero car: a cheap commuter hatch that became the most famous drift car in the world."
+   }
   },
   {
    "id": "laurel",
@@ -1886,230 +1634,6 @@
    }
   },
   {
-   "id": "ae86",
-   "name": "Toyota Sprinter Trueno GT-APEX (AE86)",
-   "class": "street",
-   "blurb": "Featherweight 1980s hatchback with a 7600 rpm twin-cam four. Little power and little grip: carry speed, flick it in, keep it singing.",
-   "source": "User download, source-models/incoming/toyota-ae86-sprinter-trueno-zenki/source/AE86.fbx",
-   "credit": "Sketchfab download 'Toyota AE86 Sprinter Trueno (Zenki)' (archive toyota-ae86-sprinter-trueno-zenki.zip); the archive carries no license file or author name",
-   "resembles": "1983-85 Toyota Sprinter Trueno GT-APEX 3-door (AE86, 4A-GE 1.6 twin-cam)",
-   "tris": 284411,
-   "bytes": 9114428,
-   "dims": {
-    "length": 4.205,
-    "width": 1.686,
-    "height": 1.275,
-    "wheelbase": 2.388,
-    "trackF": 1.42,
-    "trackR": 1.42,
-    "wheelRadius": 0.311,
-    "wheelWidth": 0.25,
-    "wheelRadiusF": 0.311,
-    "wheelRadiusR": 0.311,
-    "wheelWidthF": 0.25,
-    "wheelWidthR": 0.25,
-    "front": -2.051,
-    "rear": 2.154,
-    "widthMirrors": 1.921,
-    "groundClearance": 0.158,
-    "noseClearance": 0.214,
-    "tailClearance": 0.139
-   },
-   "wheels": [
-    [
-     -0.71,
-     0.311,
-     -1.194
-    ],
-    [
-     0.71,
-     0.311,
-     -1.194
-    ],
-    [
-     -0.71,
-     0.311,
-     1.194
-    ],
-    [
-     0.71,
-     0.311,
-     1.194
-    ]
-   ],
-   "exhausts": [
-    [
-     -0.469,
-     0.246,
-     2.09
-    ]
-   ],
-   "headlights": [
-    [
-     -0.548,
-     0.616,
-     -1.945
-    ],
-    [
-     0.548,
-     0.616,
-     -1.945
-    ]
-   ],
-   "taillights": [
-    [
-     -0.518,
-     0.681,
-     2.058
-    ],
-    [
-     0.518,
-     0.681,
-     2.058
-    ]
-   ],
-   "lampGlow": {
-    "head": [
-     [
-      -0.548,
-      0.616,
-      -1.948
-     ],
-     [
-      0.548,
-      0.616,
-      -1.948
-     ]
-    ],
-    "tail": [
-     [
-      -0.518,
-      0.681,
-      2.085
-     ],
-     [
-      0.518,
-      0.681,
-      2.085
-     ]
-    ],
-    "headColor": "#eef4ff",
-    "size": 0.42
-   },
-   "spec": {
-    "drivetrain": "RWD",
-    "powerKW": 96,
-    "torqueNm": 149,
-    "massKg": 940,
-    "redline": 7600,
-    "idle": 900,
-    "cylinders": 4,
-    "turbo": false,
-    "engine": "i4",
-    "layout": "front",
-    "weightFront": 0.53,
-    "gears": 5,
-    "topKmh": 190,
-    "zeroTo100": 8.5,
-    "tireF": "185/60R14",
-    "tireR": "185/60R14",
-    "tune": {
-     "gears": [
-      3.587,
-      2.022,
-      1.384,
-      1.0,
-      0.861
-     ],
-     "final": 4.3,
-     "torquePeak": 0.68,
-     "powerPeak": 0.87,
-     "torqueLow": 0.5
-    }
-   },
-   "paints": [
-    "#eeeeea",
-    "#a9adb1",
-    "#0b0b0c",
-    "#b5141c",
-    "#6f8fae",
-    "#b7a27a"
-   ],
-   "paintInfo": [
-    {
-     "name": "High Tech Two-Tone White",
-     "hex": "#eeeeea",
-     "finish": "solid"
-    },
-    {
-     "name": "Silver Metallic",
-     "hex": "#a9adb1",
-     "finish": "metallic"
-    },
-    {
-     "name": "Black",
-     "hex": "#0b0b0c",
-     "finish": "solid"
-    },
-    {
-     "name": "Red",
-     "hex": "#b5141c",
-     "finish": "solid"
-    },
-    {
-     "name": "Light Blue Metallic",
-     "hex": "#6f8fae",
-     "finish": "metallic"
-    },
-    {
-     "name": "Champagne Gold",
-     "hex": "#b7a27a",
-     "finish": "metallic"
-    }
-   ],
-   "plate": "2XMW089",
-   "driver": {
-    "hip": [
-     0.36,
-     0.3,
-     0.35
-    ],
-    "wheel": [
-     0.36,
-     0.7,
-     -0.08
-    ]
-   },
-   "plates": {
-    "size": [
-     0.33,
-     0.165
-    ],
-    "front": [
-     0,
-     0.36,
-     -2.0419,
-     -0.12,
-     0.0
-    ],
-    "rear": [
-     0,
-     0.45,
-     2.1657,
-     -0.313,
-     0.0
-    ]
-   },
-   "info": {
-    "engine": "1.6 L twin-cam inline-4 (4A-GE)",
-    "gearbox": "5-speed manual",
-    "years": "1983-1985",
-    "powerRpm": 6600,
-    "torqueRpm": 5200,
-    "fact": "The tofu-delivery hero car: a cheap commuter hatch that became the most famous drift car in the world."
-   }
-  },
-  {
    "id": "s2000",
    "name": "Honda S2000 (AP1, Pandem)",
    "class": "street",
@@ -2335,6 +1859,241 @@
      0.345,
      1.9818,
      -0.149,
+     0.0
+    ]
+   }
+  },
+  {
+   "id": "sti",
+   "name": "Subaru Impreza WRX STI (GD, widebody)",
+   "class": "rally",
+   "blurb": "The hawk-eye STI with the EJ257 boxer's off-beat rumble, a driver-controlled centre diff split 41:59 and a rally-style wide-body, lamp pod and wing. Grippy and forgiving; a lift or a handbrake swings it, the turbo pulls it straight.",
+   "source": "User download, source-models/incoming/2006-subaru-impreza-wrx-sti-nfs-mobile-widebody/source/FINAL_NFM.zip -> FINAL_NFM.fbx",
+   "credit": null,
+   "resembles": "2006-07 Subaru Impreza WRX STI (GD, EJ257 2.5 turbo boxer four, DCCD all-wheel drive) with a rally-style wide-body kit",
+   "tris": 109946,
+   "bytes": 3778816,
+   "dims": {
+    "length": 4.5,
+    "width": 2.023,
+    "height": 1.438,
+    "wheelbase": 2.514,
+    "trackF": 1.688,
+    "trackR": 1.756,
+    "wheelRadius": 0.328,
+    "wheelWidth": 0.267,
+    "wheelRadiusF": 0.328,
+    "wheelRadiusR": 0.328,
+    "wheelWidthF": 0.267,
+    "wheelWidthR": 0.267,
+    "front": -2.263,
+    "rear": 2.237,
+    "widthMirrors": 2.032,
+    "groundClearance": 0.196,
+    "noseClearance": 0.166,
+    "tailClearance": 0.183
+   },
+   "wheels": [
+    [
+     -0.844,
+     0.329,
+     -1.257
+    ],
+    [
+     0.844,
+     0.329,
+     -1.257
+    ],
+    [
+     -0.878,
+     0.329,
+     1.257
+    ],
+    [
+     0.878,
+     0.329,
+     1.257
+    ]
+   ],
+   "exhausts": [
+    [
+     -0.518,
+     0.273,
+     2.19
+    ],
+    [
+     0.518,
+     0.273,
+     2.19
+    ]
+   ],
+   "headlights": [
+    [
+     -0.589,
+     0.624,
+     -1.943
+    ],
+    [
+     0.589,
+     0.624,
+     -1.943
+    ]
+   ],
+   "taillights": [
+    [
+     -0.628,
+     0.816,
+     1.998
+    ],
+    [
+     0.628,
+     0.816,
+     1.998
+    ]
+   ],
+   "lampGlow": {
+    "head": [
+     [
+      -0.589,
+      0.624,
+      -2.08
+     ],
+     [
+      0.589,
+      0.624,
+      -2.08
+     ]
+    ],
+    "tail": [
+     [
+      -0.628,
+      0.816,
+      2.087
+     ],
+     [
+      0.628,
+      0.816,
+      2.087
+     ]
+    ],
+    "headColor": "#eef4ff",
+    "size": 0.42
+   },
+   "spec": {
+    "drivetrain": "AWD",
+    "powerKW": 224,
+    "torqueNm": 407,
+    "massKg": 1495,
+    "redline": 7000,
+    "idle": 800,
+    "cylinders": 4,
+    "turbo": true,
+    "engine": "flat4",
+    "layout": "front",
+    "weightFront": 0.59,
+    "gears": 6,
+    "topKmh": 255,
+    "zeroTo100": 5.0,
+    "tireF": "225/45 R17",
+    "tireR": "225/45 R17",
+    "tune": {
+     "gears": [
+      3.636,
+      2.375,
+      1.761,
+      1.346,
+      0.971,
+      0.756
+     ],
+     "final": 3.9,
+     "torquePeak": 0.57,
+     "powerPeak": 0.86,
+     "torqueLow": 0.55,
+     "boostAt": 0.38,
+     "boostBand": 0.18,
+     "boostLow": 0.5,
+     "spool": 2.4,
+     "rearSplit": 0.59
+    }
+   },
+   "paints": [
+    "#1f4ea6",
+    "#5a5f65",
+    "#e9eae5",
+    "#0c0d10",
+    "#7c1219",
+    "#8a8e92"
+   ],
+   "paintInfo": [
+    {
+     "name": "WR Blue Pearl",
+     "hex": "#1f4ea6",
+     "finish": "pearl"
+    },
+    {
+     "name": "Crystal Gray Metallic",
+     "hex": "#5a5f65",
+     "finish": "metallic"
+    },
+    {
+     "name": "Satin White Pearl",
+     "hex": "#e9eae5",
+     "finish": "pearl"
+    },
+    {
+     "name": "Obsidian Black Pearl",
+     "hex": "#0c0d10",
+     "finish": "pearl"
+    },
+    {
+     "name": "Garnet Red Pearl",
+     "hex": "#7c1219",
+     "finish": "pearl"
+    },
+    {
+     "name": "Urban Gray Metallic",
+     "hex": "#8a8e92",
+     "finish": "metallic"
+    }
+   ],
+   "plate": "5SBR306",
+   "info": {
+    "engine": "2.5 L turbo flat-4 (EJ257)",
+    "gearbox": "6-speed manual",
+    "years": "2006-2007",
+    "powerRpm": 6000,
+    "torqueRpm": 4000,
+    "fact": "The driver-controlled centre diff (DCCD) lets the driver lock it up on a dial for loose surfaces."
+   },
+   "driver": {
+    "hip": [
+     -0.37,
+     0.448,
+     -0.126
+    ],
+    "wheel": [
+     -0.37,
+     0.848,
+     -0.576
+    ]
+   },
+   "plates": {
+    "size": [
+     0.305,
+     0.152
+    ],
+    "front": [
+     0,
+     0.44,
+     -2.265,
+     -0.12,
+     0.0
+    ],
+    "rear": [
+     0,
+     0.475,
+     2.1608,
+     -0.15,
      0.0
     ]
    }
@@ -2574,138 +2333,111 @@
    }
   },
   {
-   "id": "z32",
-   "name": "Nissan Fairlady Z / 300ZX Twin Turbo (Z32)",
+   "id": "r32",
+   "name": "Nissan Skyline GT-R (R32)",
    "class": "sports",
-   "blurb": "The 1989 Fairlady Z Twin Turbo: a 3.0 VG30DETT V6 with two turbos, 280 PS on the Japanese papers, a viscous LSD and Super HICAS rear steer in a wide, low 1.5 t coupe. Stable and grippy; it slides willingly on a lift or the handbrake, but its weight and long nose make it a moderate drifter, not a natural one.",
-   "source": "User download, source-models/incoming/nissan-fairlady-z32-yamasita-inital-d-wangan/source/Car537201.zip -> Car537201.fbx",
-   "credit": null,
-   "resembles": "1989-2000 Nissan Fairlady Z Version S Twin Turbo 2-seater (Z32 / 300ZX, VG30DETT 3.0 twin-turbo V6, 5-speed, viscous LSD, Super HICAS)",
-   "tris": 8496,
-   "bytes": 596844,
+   "blurb": "\"Godzilla\": the RB26 twin-turbo six and ATTESA all-wheel drive that sends drive forward only when the rears slip. Rear-driven on the way in, pulled straight on the way out; a big handbrake or a boot of throttle still swings it.",
+   "source": "User download, source-models/incoming/nissan-skyline-r32-gt-r/source/untitled.zip -> r32.obj",
+   "credit": "Sketchfab download 'Nissan Skyline R32 GT-R' (archive untitled.zip, OBJ without textures); no license file or author name. Logos and number plates removed.",
+   "resembles": "1989-94 Nissan Skyline GT-R (BNR32, RB26DETT, ATTESA E-TS)",
+   "tris": 21846,
+   "bytes": 541156,
    "dims": {
-    "length": 4.31,
-    "width": 1.819,
-    "height": 1.2,
-    "wheelbase": 2.435,
-    "trackF": 1.588,
-    "trackR": 1.594,
-    "wheelRadius": 0.3,
-    "wheelWidth": 0.248,
-    "wheelRadiusF": 0.3,
-    "wheelRadiusR": 0.3,
-    "wheelWidthF": 0.248,
-    "wheelWidthR": 0.248,
-    "front": -2.148,
-    "rear": 2.162,
-    "widthMirrors": 1.931,
-    "groundClearance": 0.138,
-    "noseClearance": 0.076,
-    "tailClearance": 0.125
+    "length": 4.545,
+    "width": 1.797,
+    "height": 1.29,
+    "wheelbase": 2.619,
+    "trackF": 1.484,
+    "trackR": 1.484,
+    "wheelRadius": 0.322,
+    "wheelWidth": 0.3,
+    "wheelRadiusF": 0.323,
+    "wheelRadiusR": 0.322,
+    "wheelWidthF": 0.303,
+    "wheelWidthR": 0.297,
+    "front": -2.288,
+    "rear": 2.257,
+    "widthMirrors": 1.914,
+    "groundClearance": 0.305,
+    "noseClearance": 0.143,
+    "tailClearance": 0.234
    },
    "wheels": [
     [
-     -0.794,
-     0.304,
-     -1.218
+     -0.742,
+     0.319,
+     -1.31
     ],
     [
-     0.794,
-     0.304,
-     -1.218
+     0.742,
+     0.319,
+     -1.31
     ],
     [
-     -0.797,
-     0.304,
-     1.218
+     -0.742,
+     0.319,
+     1.31
     ],
     [
-     0.797,
-     0.304,
-     1.218
+     0.742,
+     0.319,
+     1.31
     ]
    ],
    "exhausts": [
     [
-     -0.52,
-     0.24,
-     2.09
-    ],
-    [
-     0.52,
-     0.24,
-     2.09
+     -0.504,
+     0.306,
+     2.203
     ]
    ],
-   "headlights": [
-    [
-     -0.578,
-     0.49,
-     -1.844
-    ],
-    [
-     0.578,
-     0.49,
-     -1.844
-    ]
-   ],
+   "headlights": [],
    "taillights": [
     [
-     -0.423,
-     0.783,
-     1.988
+     -0.424,
+     0.646,
+     2.174
     ],
     [
-     0.423,
-     0.783,
-     1.988
+     0.424,
+     0.646,
+     2.174
     ]
    ],
    "lampGlow": {
-    "head": [
-     [
-      -0.578,
-      0.49,
-      -1.896
-     ],
-     [
-      0.578,
-      0.49,
-      -1.896
-     ]
-    ],
+    "head": [],
     "tail": [
      [
-      -0.423,
-      0.783,
-      2.018
+      -0.424,
+      0.646,
+      2.17
      ],
      [
-      0.423,
-      0.783,
-      2.018
+      0.424,
+      0.646,
+      2.17
      ]
     ],
-    "headColor": "#fff3e0",
+    "headColor": "#fff0d2",
     "size": 0.42
    },
    "spec": {
-    "drivetrain": "RWD",
+    "drivetrain": "AWD",
     "powerKW": 206,
-    "torqueNm": 388,
-    "massKg": 1510,
-    "redline": 7000,
-    "idle": 750,
+    "torqueNm": 353,
+    "massKg": 1430,
+    "redline": 8000,
+    "idle": 900,
     "cylinders": 6,
     "turbo": true,
-    "engine": "v6",
+    "engine": "i6",
     "layout": "front",
-    "weightFront": 0.56,
+    "weightFront": 0.58,
     "gears": 5,
     "topKmh": 250,
     "zeroTo100": 5.6,
     "tireF": "225/50R16",
-    "tireR": "245/45R16",
+    "tireR": "225/50R16",
     "tune": {
      "gears": [
       3.214,
@@ -2714,75 +2446,98 @@
       1.0,
       0.752
      ],
-     "final": 3.692,
-     "torquePeak": 0.51,
-     "powerPeak": 0.91,
+     "final": 4.111,
+     "torquePeak": 0.55,
+     "powerPeak": 0.85,
      "torqueLow": 0.55,
      "boostAt": 0.3,
-     "boostBand": 0.18,
+     "boostBand": 0.2,
      "boostLow": 0.6,
-     "spool": 2.8
+     "rearSplit": 0.85
     }
    },
    "paints": [
-    "#b0161c",
-    "#ecebe4",
-    "#0c0c0e",
-    "#1c2b55",
-    "#a8acb0",
-    "#e0b52a"
+    "#4b4f55",
+    "#ecece6",
+    "#0e0f12",
+    "#8e1520",
+    "#b0b3b6",
+    "#1b2a4d"
    ],
    "paintInfo": [
     {
-     "name": "Super Red",
-     "hex": "#b0161c",
-     "finish": "solid"
-    },
-    {
-     "name": "Pearl White",
-     "hex": "#ecebe4",
-     "finish": "pearl"
-    },
-    {
-     "name": "Black Pearl",
-     "hex": "#0c0c0e",
-     "finish": "pearl"
-    },
-    {
-     "name": "Deep Blue Pearl",
-     "hex": "#1c2b55",
-     "finish": "pearl"
-    },
-    {
-     "name": "Platinum Silver Metallic",
-     "hex": "#a8acb0",
+     "name": "Gun Grey Metallic",
+     "hex": "#4b4f55",
      "finish": "metallic"
     },
     {
-     "name": "Yellow Pearl",
-     "hex": "#e0b52a",
+     "name": "Crystal White",
+     "hex": "#ecece6",
+     "finish": "solid"
+    },
+    {
+     "name": "Black Pearl Metallic",
+     "hex": "#0e0f12",
+     "finish": "pearl"
+    },
+    {
+     "name": "Red Pearl Metallic",
+     "hex": "#8e1520",
+     "finish": "pearl"
+    },
+    {
+     "name": "Spark Silver Metallic",
+     "hex": "#b0b3b6",
+     "finish": "metallic"
+    },
+    {
+     "name": "Dark Blue Pearl",
+     "hex": "#1b2a4d",
      "finish": "pearl"
     }
    ],
-   "plate": null,
+   "plate": "2SSN953",
    "info": {
-    "engine": "3.0 L twin-turbo V6 (VG30DETT)",
+    "engine": "2.6 L twin-turbo inline-6 (RB26DETT)",
     "gearbox": "5-speed manual",
-    "years": "1989-2000",
-    "powerRpm": 6400,
-    "torqueRpm": 3600,
-    "fact": "Its 280 PS set the figure Japanese makers then held to for fifteen years: the \"gentlemen's agreement\" power cap began with this car."
+    "years": "1989-1994",
+    "powerRpm": 6800,
+    "torqueRpm": 4400,
+    "fact": "It won every one of the 29 Japanese touring-car races it entered; the press called it \"Godzilla\"."
    },
+   "materials": [
+    [
+     "^plastic:",
+     {
+      "color": "#141516",
+      "roughness": 0.55
+     }
+    ],
+    [
+     "^chrome:wheel_metal$",
+     {
+      "metalness": 0.75,
+      "roughness": 0.3,
+      "color": "#a9acb1"
+     }
+    ],
+    [
+     "^lamp_tail:backlight$",
+     {
+      "emissive": "#000000"
+     }
+    ]
+   ],
    "driver": {
     "hip": [
      0.36,
-     0.379,
-     0.183
+     0.412,
+     0.035
     ],
     "wheel": [
      0.36,
-     0.779,
-     -0.267
+     0.812,
+     -0.415
     ]
    },
    "plates": {
@@ -2792,19 +2547,31 @@
     ],
     "front": [
      0,
-     0.36,
-     -2.1383,
-     0.025,
+     0.43,
+     -2.2775,
+     -0.12,
      0.0
     ],
     "rear": [
      0,
-     0.4,
-     2.1057,
-     -0.0,
+     0.47,
+     2.2087,
+     0.002,
      0.0
     ]
-   }
+   },
+   "split": [
+    [
+     "^chrome:chrome$",
+     "lamp_head:R32Reflector",
+     {
+      "zMax": -1.8,
+      "yMin": 0.5,
+      "yMax": 0.7,
+      "xAbsMax": 0.68
+     }
+    ]
+   ]
   },
   {
    "id": "brz",
@@ -3057,691 +2824,6 @@
    ]
   },
   {
-   "id": "fc3s",
-   "name": "Mazda RX-7 GT-X (FC3S)",
-   "class": "street",
-   "blurb": "Second-generation rotary coupe: a turbo twin-rotor that spins smoothly to seven grand, near 50:50 balance and a light, progressive tail.",
-   "source": "User download, source-models/incoming/1992-mazda-rx-7-fc3s/source/1992 Mazda RX-7 FC3S.obj",
-   "credit": "Sketchfab download '1992 Mazda RX-7 FC3S' (archive 1992-mazda-rx-7-fc3s.zip); an older low-poly game-style model (texture names refer to Initial D); no license file or author name. Badges painted out of the texture.",
-   "resembles": "1989-91 Mazda RX-7 GT-X (FC3S series 5, 13B-T twin-rotor turbo)",
-   "tris": 8393,
-   "bytes": 781768,
-   "dims": {
-    "length": 4.335,
-    "width": 1.764,
-    "height": 1.268,
-    "wheelbase": 2.514,
-    "trackF": 1.462,
-    "trackR": 1.462,
-    "wheelRadius": 0.31,
-    "wheelWidth": 0.24,
-    "wheelRadiusF": 0.31,
-    "wheelRadiusR": 0.31,
-    "wheelWidthF": 0.24,
-    "wheelWidthR": 0.24,
-    "front": -2.164,
-    "rear": 2.171,
-    "widthMirrors": 1.764,
-    "groundClearance": 0.173,
-    "noseClearance": 0.154,
-    "tailClearance": 0.206
-   },
-   "wheels": [
-    [
-     -0.731,
-     0.31,
-     -1.257
-    ],
-    [
-     0.731,
-     0.31,
-     -1.257
-    ],
-    [
-     -0.731,
-     0.31,
-     1.257
-    ],
-    [
-     0.731,
-     0.31,
-     1.257
-    ]
-   ],
-   "exhausts": [
-    [
-     -0.42,
-     0.24,
-     2.15
-    ]
-   ],
-   "headlights": [
-    [
-     -0.617,
-     0.579,
-     -1.638
-    ],
-    [
-     0.617,
-     0.579,
-     -1.638
-    ]
-   ],
-   "taillights": [
-    [
-     -0.547,
-     0.754,
-     1.779
-    ],
-    [
-     0.547,
-     0.754,
-     1.779
-    ]
-   ],
-   "lampGlow": {
-    "head": [
-     [
-      -0.617,
-      0.579,
-      -1.994
-     ],
-     [
-      0.617,
-      0.579,
-      -1.994
-     ]
-    ],
-    "tail": [
-     [
-      -0.547,
-      0.754,
-      2.074
-     ],
-     [
-      0.547,
-      0.754,
-      2.074
-     ]
-    ],
-    "headColor": "#eef4ff",
-    "size": 0.42
-   },
-   "spec": {
-    "drivetrain": "RWD",
-    "powerKW": 151,
-    "torqueNm": 270,
-    "massKg": 1290,
-    "redline": 7000,
-    "idle": 850,
-    "cylinders": 2,
-    "turbo": true,
-    "engine": "rotary",
-    "layout": "front",
-    "weightFront": 0.505,
-    "gears": 5,
-    "topKmh": 235,
-    "zeroTo100": 6.7,
-    "tireF": "205/60R15",
-    "tireR": "205/60R15",
-    "tune": {
-     "gears": [
-      3.475,
-      2.002,
-      1.366,
-      1.0,
-      0.756
-     ],
-     "final": 4.1,
-     "torquePeak": 0.5,
-     "powerPeak": 0.93,
-     "torqueLow": 0.55,
-     "boostAt": 0.28,
-     "boostBand": 0.2,
-     "boostLow": 0.6,
-     "spool": 2.6
-    }
-   },
-   "paints": [
-    "#ecedea",
-    "#b3141b",
-    "#0b0b0c",
-    "#a6aaae",
-    "#263b5c",
-    "#2b4a3c"
-   ],
-   "paintInfo": [
-    {
-     "name": "Crystal White",
-     "hex": "#ecedea",
-     "finish": "solid"
-    },
-    {
-     "name": "Blaze Red",
-     "hex": "#b3141b",
-     "finish": "solid"
-    },
-    {
-     "name": "Brilliant Black",
-     "hex": "#0b0b0c",
-     "finish": "solid"
-    },
-    {
-     "name": "Silver Stone",
-     "hex": "#a6aaae",
-     "finish": "metallic"
-    },
-    {
-     "name": "Shadow Blue",
-     "hex": "#263b5c",
-     "finish": "metallic"
-    },
-    {
-     "name": "Sparkle Green",
-     "hex": "#2b4a3c",
-     "finish": "metallic"
-    }
-   ],
-   "plate": "4DDK151",
-   "driver": {
-    "hip": [
-     0.36,
-     0.32,
-     0.2
-    ],
-    "wheel": [
-     0.36,
-     0.72,
-     -0.25
-    ]
-   },
-   "plates": {
-    "size": [
-     0.33,
-     0.165
-    ],
-    "front": [
-     -0.17,
-     0.315,
-     -2.1347,
-     -0.12,
-     -0.062
-    ],
-    "rear": [
-     0,
-     0.645,
-     2.0543,
-     0.013,
-     0.0
-    ]
-   },
-   "info": {
-    "engine": "1.3 L twin-rotor turbo (13B-T)",
-    "gearbox": "5-speed manual",
-    "years": "1985-1992",
-    "powerRpm": 6500,
-    "torqueRpm": 3500,
-    "fact": "Its rear suspension steers the rear wheels a little by itself (DTSS bushes)."
-   }
-  },
-  {
-   "id": "e30",
-   "name": "BMW M3 (E30)",
-   "class": "street",
-   "blurb": "Box-flared homologation special with a 2.3 sixteen-valve four that loves the top end. Light, balanced and talkative: slides gently rather than violently.",
-   "source": "User download, source-models/incoming/free-bmw-m3-e30/source/E30_Final01.blend",
-   "credit": "Sketchfab download 'Free BMW M3 E30' (archive free-bmw-m3-e30.zip); the archive carries no license file or author name. Emblems and caliper logos removed.",
-   "resembles": "1986-91 BMW M3 (E30, S14 2.3 16v four)",
-   "tris": 114455,
-   "bytes": 3735504,
-   "dims": {
-    "length": 4.36,
-    "width": 1.699,
-    "height": 1.351,
-    "wheelbase": 2.59,
-    "trackF": 1.394,
-    "trackR": 1.418,
-    "wheelRadius": 0.311,
-    "wheelWidth": 0.252,
-    "wheelRadiusF": 0.311,
-    "wheelRadiusR": 0.311,
-    "wheelWidthF": 0.25,
-    "wheelWidthR": 0.254,
-    "front": -2.067,
-    "rear": 2.293,
-    "widthMirrors": 1.743,
-    "groundClearance": 0.141,
-    "noseClearance": 0.141,
-    "tailClearance": 0.171
-   },
-   "wheels": [
-    [
-     -0.697,
-     0.311,
-     -1.295
-    ],
-    [
-     0.697,
-     0.311,
-     -1.295
-    ],
-    [
-     -0.709,
-     0.311,
-     1.295
-    ],
-    [
-     0.709,
-     0.311,
-     1.295
-    ]
-   ],
-   "exhausts": [
-    [
-     -0.47,
-     0.223,
-     2.246
-    ],
-    [
-     -0.393,
-     0.223,
-     2.246
-    ]
-   ],
-   "headlights": [
-    [
-     -0.514,
-     0.541,
-     -1.907
-    ],
-    [
-     0.514,
-     0.541,
-     -1.907
-    ]
-   ],
-   "taillights": [
-    [
-     -0.543,
-     0.654,
-     2.171
-    ],
-    [
-     0.543,
-     0.654,
-     2.171
-    ]
-   ],
-   "lampGlow": {
-    "head": [
-     [
-      -0.514,
-      0.541,
-      -1.921
-     ],
-     [
-      0.514,
-      0.541,
-      -1.921
-     ]
-    ],
-    "tail": [
-     [
-      -0.543,
-      0.654,
-      2.2
-     ],
-     [
-      0.543,
-      0.654,
-      2.2
-     ]
-    ],
-    "headColor": "#eef4ff",
-    "size": 0.42
-   },
-   "spec": {
-    "drivetrain": "RWD",
-    "powerKW": 143,
-    "torqueNm": 230,
-    "massKg": 1200,
-    "redline": 7250,
-    "idle": 900,
-    "cylinders": 4,
-    "turbo": false,
-    "engine": "i4",
-    "layout": "front",
-    "weightFront": 0.53,
-    "gears": 5,
-    "topKmh": 235,
-    "zeroTo100": 6.9,
-    "tireF": "205/55R15",
-    "tireR": "205/55R15",
-    "tune": {
-     "gears": [
-      3.72,
-      2.4,
-      1.77,
-      1.26,
-      1.0
-     ],
-     "final": 3.25,
-     "torquePeak": 0.655,
-     "powerPeak": 0.93,
-     "torqueLow": 0.6
-    }
-   },
-   "paints": [
-    "#9b1218",
-    "#ededea",
-    "#121316",
-    "#c01a1c",
-    "#b2aea6",
-    "#24365e"
-   ],
-   "paintInfo": [
-    {
-     "name": "Henna Red",
-     "hex": "#9b1218",
-     "finish": "solid"
-    },
-    {
-     "name": "Alpine White",
-     "hex": "#ededea",
-     "finish": "solid"
-    },
-    {
-     "name": "Diamond Black",
-     "hex": "#121316",
-     "finish": "metallic"
-    },
-    {
-     "name": "Brilliant Red",
-     "hex": "#c01a1c",
-     "finish": "solid"
-    },
-    {
-     "name": "Lachs Silver",
-     "hex": "#b2aea6",
-     "finish": "metallic"
-    },
-    {
-     "name": "Macao Blue",
-     "hex": "#24365e",
-     "finish": "metallic"
-    }
-   ],
-   "plate": "2NTU770",
-   "driver": {
-    "hip": [
-     -0.37,
-     0.42,
-     0.15
-    ],
-    "wheel": [
-     -0.37,
-     0.82,
-     -0.3
-    ]
-   },
-   "plates": {
-    "size": [
-     0.52,
-     0.11
-    ],
-    "front": [
-     0,
-     0.405,
-     -2.0702,
-     -0.102,
-     0.0
-    ],
-    "rear": [
-     0,
-     0.605,
-     2.1743,
-     -0.201,
-     0.0
-    ]
-   },
-   "info": {
-    "engine": "2.3 L 16-valve inline-4 (S14)",
-    "gearbox": "5-speed dogleg manual",
-    "years": "1986-1991",
-    "powerRpm": 6750,
-    "torqueRpm": 4750,
-    "fact": "Built so BMW could go touring-car racing; it became the most successful touring car of all time."
-   }
-  },
-  {
-   "id": "s13",
-   "name": "Nissan 180SX Type X (RPS13)",
-   "class": "street",
-   "blurb": "Pop-up-lamp fastback with the SR20DET turbo four. The benchmark first drift car: neutral, predictable, easy to hold sideways.",
-   "source": "User download, source-models/incoming/nissan-180sx-free/source/180sx.zip -> NISSAN.FBX",
-   "credit": "Sketchfab download 'Nissan 180SX (free)'; readme: converted and edited by AutoNGraphic (vk.com/autongraphic), parts from the LossTunes workshop; it credits GTAinside, ImVehFT, DK22Pac, MadDriver, Firemonkeys Studios and Need for Speed / Electronic Arts (game-derived parts). No license file. Livery removed, brand stickers dropped.",
-   "resembles": "Nissan 180SX Type X (RPS13, SR20DET) with aero and a GT wing",
-   "tris": 229874,
-   "bytes": 9708404,
-   "dims": {
-    "length": 4.54,
-    "width": 1.811,
-    "height": 1.153,
-    "wheelbase": 2.463,
-    "trackF": 1.612,
-    "trackR": 1.548,
-    "wheelRadius": 0.296,
-    "wheelWidth": 0.276,
-    "wheelRadiusF": 0.296,
-    "wheelRadiusR": 0.296,
-    "wheelWidthF": 0.262,
-    "wheelWidthR": 0.29,
-    "front": -2.26,
-    "rear": 2.28,
-    "widthMirrors": 1.956,
-    "groundClearance": 0.052,
-    "noseClearance": 0.043,
-    "tailClearance": 0.052
-   },
-   "wheels": [
-    [
-     -0.806,
-     0.293,
-     -1.232
-    ],
-    [
-     0.806,
-     0.293,
-     -1.232
-    ],
-    [
-     -0.774,
-     0.305,
-     1.232
-    ],
-    [
-     0.774,
-     0.305,
-     1.232
-    ]
-   ],
-   "exhausts": [
-    [
-     -0.45,
-     0.22,
-     2.2
-    ]
-   ],
-   "headlights": [
-    [
-     -0.509,
-     0.515,
-     -1.95
-    ],
-    [
-     0.509,
-     0.515,
-     -1.95
-    ]
-   ],
-   "taillights": [
-    [
-     -0.534,
-     0.609,
-     2.047
-    ],
-    [
-     0.534,
-     0.609,
-     2.047
-    ]
-   ],
-   "lampGlow": {
-    "head": [
-     [
-      -0.509,
-      0.515,
-      -1.988
-     ],
-     [
-      0.509,
-      0.515,
-      -1.988
-     ]
-    ],
-    "tail": [
-     [
-      -0.534,
-      0.609,
-      2.128
-     ],
-     [
-      0.534,
-      0.609,
-      2.128
-     ]
-    ],
-    "headColor": "#eef4ff",
-    "size": 0.42
-   },
-   "spec": {
-    "drivetrain": "RWD",
-    "powerKW": 151,
-    "torqueNm": 274,
-    "massKg": 1240,
-    "redline": 7500,
-    "idle": 850,
-    "cylinders": 4,
-    "turbo": true,
-    "engine": "i4",
-    "layout": "front",
-    "weightFront": 0.55,
-    "gears": 5,
-    "topKmh": 235,
-    "zeroTo100": 6.8,
-    "tireF": "205/60R15",
-    "tireR": "205/60R15",
-    "tune": {
-     "gears": [
-      3.321,
-      1.902,
-      1.308,
-      1.0,
-      0.759
-     ],
-     "final": 4.083,
-     "torquePeak": 0.53,
-     "powerPeak": 0.8,
-     "torqueLow": 0.55,
-     "boostAt": 0.3,
-     "boostBand": 0.2,
-     "boostLow": 0.6,
-     "spool": 2.6
-    }
-   },
-   "paints": [
-    "#b3121a",
-    "#ecedea",
-    "#0a0a0b",
-    "#1f3b33",
-    "#a5a9ad",
-    "#c7c0a6"
-   ],
-   "paintInfo": [
-    {
-     "name": "Super Red",
-     "hex": "#b3121a",
-     "finish": "solid"
-    },
-    {
-     "name": "Crystal White",
-     "hex": "#ecedea",
-     "finish": "solid"
-    },
-    {
-     "name": "Super Black",
-     "hex": "#0a0a0b",
-     "finish": "solid"
-    },
-    {
-     "name": "Dark Green Pearl",
-     "hex": "#1f3b33",
-     "finish": "pearl"
-    },
-    {
-     "name": "Silver",
-     "hex": "#a5a9ad",
-     "finish": "metallic"
-    },
-    {
-     "name": "Yellowish Silver",
-     "hex": "#c7c0a6",
-     "finish": "metallic"
-    }
-   ],
-   "plate": "4TDX867",
-   "driver": {
-    "hip": [
-     0.36,
-     0.22,
-     0.35
-    ],
-    "wheel": [
-     0.36,
-     0.62,
-     -0.08
-    ]
-   },
-   "plates": {
-    "size": [
-     0.33,
-     0.165
-    ],
-    "front": [
-     0,
-     0.415,
-     -2.2442,
-     0.35,
-     0.0
-    ],
-    "rear": [
-     0,
-     0.285,
-     2.2139,
-     0.12,
-     0.0
-    ]
-   },
-   "info": {
-    "engine": "2.0 L turbo inline-4 (SR20DET)",
-    "gearbox": "5-speed manual",
-    "years": "1991-1998",
-    "powerRpm": 6000,
-    "torqueRpm": 4000,
-    "fact": "Sold for eight years with pop-up lamps; the Silvia front swap onto it made the famous \"Sil-Eighty\"."
-   }
-  },
-  {
    "id": "z33",
    "name": "Nissan 350Z (Z33)",
    "class": "street",
@@ -3990,6 +3072,462 @@
      }
     ]
    ]
+  },
+  {
+   "id": "s13",
+   "name": "Nissan 180SX Type X (RPS13)",
+   "class": "street",
+   "blurb": "Pop-up-lamp fastback with the SR20DET turbo four. The benchmark first drift car: neutral, predictable, easy to hold sideways.",
+   "source": "User download, source-models/incoming/nissan-180sx-free/source/180sx.zip -> NISSAN.FBX",
+   "credit": "Sketchfab download 'Nissan 180SX (free)'; readme: converted and edited by AutoNGraphic (vk.com/autongraphic), parts from the LossTunes workshop; it credits GTAinside, ImVehFT, DK22Pac, MadDriver, Firemonkeys Studios and Need for Speed / Electronic Arts (game-derived parts). No license file. Livery removed, brand stickers dropped.",
+   "resembles": "Nissan 180SX Type X (RPS13, SR20DET) with aero and a GT wing",
+   "tris": 229874,
+   "bytes": 9708404,
+   "dims": {
+    "length": 4.54,
+    "width": 1.811,
+    "height": 1.153,
+    "wheelbase": 2.463,
+    "trackF": 1.612,
+    "trackR": 1.548,
+    "wheelRadius": 0.296,
+    "wheelWidth": 0.276,
+    "wheelRadiusF": 0.296,
+    "wheelRadiusR": 0.296,
+    "wheelWidthF": 0.262,
+    "wheelWidthR": 0.29,
+    "front": -2.26,
+    "rear": 2.28,
+    "widthMirrors": 1.956,
+    "groundClearance": 0.052,
+    "noseClearance": 0.043,
+    "tailClearance": 0.052
+   },
+   "wheels": [
+    [
+     -0.806,
+     0.293,
+     -1.232
+    ],
+    [
+     0.806,
+     0.293,
+     -1.232
+    ],
+    [
+     -0.774,
+     0.305,
+     1.232
+    ],
+    [
+     0.774,
+     0.305,
+     1.232
+    ]
+   ],
+   "exhausts": [
+    [
+     -0.45,
+     0.22,
+     2.2
+    ]
+   ],
+   "headlights": [
+    [
+     -0.509,
+     0.515,
+     -1.95
+    ],
+    [
+     0.509,
+     0.515,
+     -1.95
+    ]
+   ],
+   "taillights": [
+    [
+     -0.534,
+     0.609,
+     2.047
+    ],
+    [
+     0.534,
+     0.609,
+     2.047
+    ]
+   ],
+   "lampGlow": {
+    "head": [
+     [
+      -0.509,
+      0.515,
+      -1.988
+     ],
+     [
+      0.509,
+      0.515,
+      -1.988
+     ]
+    ],
+    "tail": [
+     [
+      -0.534,
+      0.609,
+      2.128
+     ],
+     [
+      0.534,
+      0.609,
+      2.128
+     ]
+    ],
+    "headColor": "#eef4ff",
+    "size": 0.42
+   },
+   "spec": {
+    "drivetrain": "RWD",
+    "powerKW": 151,
+    "torqueNm": 274,
+    "massKg": 1240,
+    "redline": 7500,
+    "idle": 850,
+    "cylinders": 4,
+    "turbo": true,
+    "engine": "i4",
+    "layout": "front",
+    "weightFront": 0.55,
+    "gears": 5,
+    "topKmh": 235,
+    "zeroTo100": 6.8,
+    "tireF": "205/60R15",
+    "tireR": "205/60R15",
+    "tune": {
+     "gears": [
+      3.321,
+      1.902,
+      1.308,
+      1.0,
+      0.759
+     ],
+     "final": 4.083,
+     "torquePeak": 0.53,
+     "powerPeak": 0.8,
+     "torqueLow": 0.55,
+     "boostAt": 0.3,
+     "boostBand": 0.2,
+     "boostLow": 0.6,
+     "spool": 2.6
+    }
+   },
+   "paints": [
+    "#b3121a",
+    "#ecedea",
+    "#0a0a0b",
+    "#1f3b33",
+    "#a5a9ad",
+    "#c7c0a6"
+   ],
+   "paintInfo": [
+    {
+     "name": "Super Red",
+     "hex": "#b3121a",
+     "finish": "solid"
+    },
+    {
+     "name": "Crystal White",
+     "hex": "#ecedea",
+     "finish": "solid"
+    },
+    {
+     "name": "Super Black",
+     "hex": "#0a0a0b",
+     "finish": "solid"
+    },
+    {
+     "name": "Dark Green Pearl",
+     "hex": "#1f3b33",
+     "finish": "pearl"
+    },
+    {
+     "name": "Silver",
+     "hex": "#a5a9ad",
+     "finish": "metallic"
+    },
+    {
+     "name": "Yellowish Silver",
+     "hex": "#c7c0a6",
+     "finish": "metallic"
+    }
+   ],
+   "plate": "4TDX867",
+   "driver": {
+    "hip": [
+     0.36,
+     0.22,
+     0.35
+    ],
+    "wheel": [
+     0.36,
+     0.62,
+     -0.08
+    ]
+   },
+   "plates": {
+    "size": [
+     0.33,
+     0.165
+    ],
+    "front": [
+     0,
+     0.415,
+     -2.2442,
+     0.35,
+     0.0
+    ],
+    "rear": [
+     0,
+     0.285,
+     2.2139,
+     0.12,
+     0.0
+    ]
+   },
+   "info": {
+    "engine": "2.0 L turbo inline-4 (SR20DET)",
+    "gearbox": "5-speed manual",
+    "years": "1991-1998",
+    "powerRpm": 6000,
+    "torqueRpm": 4000,
+    "fact": "Sold for eight years with pop-up lamps; the Silvia front swap onto it made the famous \"Sil-Eighty\"."
+   }
+  },
+  {
+   "id": "fc3s",
+   "name": "Mazda RX-7 GT-X (FC3S)",
+   "class": "street",
+   "blurb": "Second-generation rotary coupe: a turbo twin-rotor that spins smoothly to seven grand, near 50:50 balance and a light, progressive tail.",
+   "source": "User download, source-models/incoming/1992-mazda-rx-7-fc3s/source/1992 Mazda RX-7 FC3S.obj",
+   "credit": "Sketchfab download '1992 Mazda RX-7 FC3S' (archive 1992-mazda-rx-7-fc3s.zip); an older low-poly game-style model (texture names refer to Initial D); no license file or author name. Badges painted out of the texture.",
+   "resembles": "1989-91 Mazda RX-7 GT-X (FC3S series 5, 13B-T twin-rotor turbo)",
+   "tris": 8393,
+   "bytes": 781768,
+   "dims": {
+    "length": 4.335,
+    "width": 1.764,
+    "height": 1.268,
+    "wheelbase": 2.514,
+    "trackF": 1.462,
+    "trackR": 1.462,
+    "wheelRadius": 0.31,
+    "wheelWidth": 0.24,
+    "wheelRadiusF": 0.31,
+    "wheelRadiusR": 0.31,
+    "wheelWidthF": 0.24,
+    "wheelWidthR": 0.24,
+    "front": -2.164,
+    "rear": 2.171,
+    "widthMirrors": 1.764,
+    "groundClearance": 0.173,
+    "noseClearance": 0.154,
+    "tailClearance": 0.206
+   },
+   "wheels": [
+    [
+     -0.731,
+     0.31,
+     -1.257
+    ],
+    [
+     0.731,
+     0.31,
+     -1.257
+    ],
+    [
+     -0.731,
+     0.31,
+     1.257
+    ],
+    [
+     0.731,
+     0.31,
+     1.257
+    ]
+   ],
+   "exhausts": [
+    [
+     -0.42,
+     0.24,
+     2.15
+    ]
+   ],
+   "headlights": [
+    [
+     -0.617,
+     0.579,
+     -1.638
+    ],
+    [
+     0.617,
+     0.579,
+     -1.638
+    ]
+   ],
+   "taillights": [
+    [
+     -0.547,
+     0.754,
+     1.779
+    ],
+    [
+     0.547,
+     0.754,
+     1.779
+    ]
+   ],
+   "lampGlow": {
+    "head": [
+     [
+      -0.617,
+      0.579,
+      -1.994
+     ],
+     [
+      0.617,
+      0.579,
+      -1.994
+     ]
+    ],
+    "tail": [
+     [
+      -0.547,
+      0.754,
+      2.074
+     ],
+     [
+      0.547,
+      0.754,
+      2.074
+     ]
+    ],
+    "headColor": "#eef4ff",
+    "size": 0.42
+   },
+   "spec": {
+    "drivetrain": "RWD",
+    "powerKW": 151,
+    "torqueNm": 270,
+    "massKg": 1290,
+    "redline": 7000,
+    "idle": 850,
+    "cylinders": 2,
+    "turbo": true,
+    "engine": "rotary",
+    "layout": "front",
+    "weightFront": 0.505,
+    "gears": 5,
+    "topKmh": 235,
+    "zeroTo100": 6.7,
+    "tireF": "205/60R15",
+    "tireR": "205/60R15",
+    "tune": {
+     "gears": [
+      3.475,
+      2.002,
+      1.366,
+      1.0,
+      0.756
+     ],
+     "final": 4.1,
+     "torquePeak": 0.5,
+     "powerPeak": 0.93,
+     "torqueLow": 0.55,
+     "boostAt": 0.28,
+     "boostBand": 0.2,
+     "boostLow": 0.6,
+     "spool": 2.6
+    }
+   },
+   "paints": [
+    "#ecedea",
+    "#b3141b",
+    "#0b0b0c",
+    "#a6aaae",
+    "#263b5c",
+    "#2b4a3c"
+   ],
+   "paintInfo": [
+    {
+     "name": "Crystal White",
+     "hex": "#ecedea",
+     "finish": "solid"
+    },
+    {
+     "name": "Blaze Red",
+     "hex": "#b3141b",
+     "finish": "solid"
+    },
+    {
+     "name": "Brilliant Black",
+     "hex": "#0b0b0c",
+     "finish": "solid"
+    },
+    {
+     "name": "Silver Stone",
+     "hex": "#a6aaae",
+     "finish": "metallic"
+    },
+    {
+     "name": "Shadow Blue",
+     "hex": "#263b5c",
+     "finish": "metallic"
+    },
+    {
+     "name": "Sparkle Green",
+     "hex": "#2b4a3c",
+     "finish": "metallic"
+    }
+   ],
+   "plate": "4DDK151",
+   "driver": {
+    "hip": [
+     0.36,
+     0.32,
+     0.2
+    ],
+    "wheel": [
+     0.36,
+     0.72,
+     -0.25
+    ]
+   },
+   "plates": {
+    "size": [
+     0.33,
+     0.165
+    ],
+    "front": [
+     -0.17,
+     0.315,
+     -2.1347,
+     -0.12,
+     -0.062
+    ],
+    "rear": [
+     0,
+     0.645,
+     2.0543,
+     0.013,
+     0.0
+    ]
+   },
+   "info": {
+    "engine": "1.3 L twin-rotor turbo (13B-T)",
+    "gearbox": "5-speed manual",
+    "years": "1985-1992",
+    "powerRpm": 6500,
+    "torqueRpm": 3500,
+    "fact": "Its rear suspension steers the rear wheels a little by itself (DTSS bushes)."
+   }
   },
   {
    "id": "taycan",
@@ -4451,6 +3989,235 @@
      -0.0,
      0.0
     ]
+   }
+  },
+  {
+   "id": "e30",
+   "name": "BMW M3 (E30)",
+   "class": "street",
+   "blurb": "Box-flared homologation special with a 2.3 sixteen-valve four that loves the top end. Light, balanced and talkative: slides gently rather than violently.",
+   "source": "User download, source-models/incoming/free-bmw-m3-e30/source/E30_Final01.blend",
+   "credit": "Sketchfab download 'Free BMW M3 E30' (archive free-bmw-m3-e30.zip); the archive carries no license file or author name. Emblems and caliper logos removed.",
+   "resembles": "1986-91 BMW M3 (E30, S14 2.3 16v four)",
+   "tris": 114455,
+   "bytes": 3735504,
+   "dims": {
+    "length": 4.36,
+    "width": 1.699,
+    "height": 1.351,
+    "wheelbase": 2.59,
+    "trackF": 1.394,
+    "trackR": 1.418,
+    "wheelRadius": 0.311,
+    "wheelWidth": 0.252,
+    "wheelRadiusF": 0.311,
+    "wheelRadiusR": 0.311,
+    "wheelWidthF": 0.25,
+    "wheelWidthR": 0.254,
+    "front": -2.067,
+    "rear": 2.293,
+    "widthMirrors": 1.743,
+    "groundClearance": 0.141,
+    "noseClearance": 0.141,
+    "tailClearance": 0.171
+   },
+   "wheels": [
+    [
+     -0.697,
+     0.311,
+     -1.295
+    ],
+    [
+     0.697,
+     0.311,
+     -1.295
+    ],
+    [
+     -0.709,
+     0.311,
+     1.295
+    ],
+    [
+     0.709,
+     0.311,
+     1.295
+    ]
+   ],
+   "exhausts": [
+    [
+     -0.47,
+     0.223,
+     2.246
+    ],
+    [
+     -0.393,
+     0.223,
+     2.246
+    ]
+   ],
+   "headlights": [
+    [
+     -0.514,
+     0.541,
+     -1.907
+    ],
+    [
+     0.514,
+     0.541,
+     -1.907
+    ]
+   ],
+   "taillights": [
+    [
+     -0.543,
+     0.654,
+     2.171
+    ],
+    [
+     0.543,
+     0.654,
+     2.171
+    ]
+   ],
+   "lampGlow": {
+    "head": [
+     [
+      -0.514,
+      0.541,
+      -1.921
+     ],
+     [
+      0.514,
+      0.541,
+      -1.921
+     ]
+    ],
+    "tail": [
+     [
+      -0.543,
+      0.654,
+      2.2
+     ],
+     [
+      0.543,
+      0.654,
+      2.2
+     ]
+    ],
+    "headColor": "#eef4ff",
+    "size": 0.42
+   },
+   "spec": {
+    "drivetrain": "RWD",
+    "powerKW": 143,
+    "torqueNm": 230,
+    "massKg": 1200,
+    "redline": 7250,
+    "idle": 900,
+    "cylinders": 4,
+    "turbo": false,
+    "engine": "i4",
+    "layout": "front",
+    "weightFront": 0.53,
+    "gears": 5,
+    "topKmh": 235,
+    "zeroTo100": 6.9,
+    "tireF": "205/55R15",
+    "tireR": "205/55R15",
+    "tune": {
+     "gears": [
+      3.72,
+      2.4,
+      1.77,
+      1.26,
+      1.0
+     ],
+     "final": 3.25,
+     "torquePeak": 0.655,
+     "powerPeak": 0.93,
+     "torqueLow": 0.6
+    }
+   },
+   "paints": [
+    "#9b1218",
+    "#ededea",
+    "#121316",
+    "#c01a1c",
+    "#b2aea6",
+    "#24365e"
+   ],
+   "paintInfo": [
+    {
+     "name": "Henna Red",
+     "hex": "#9b1218",
+     "finish": "solid"
+    },
+    {
+     "name": "Alpine White",
+     "hex": "#ededea",
+     "finish": "solid"
+    },
+    {
+     "name": "Diamond Black",
+     "hex": "#121316",
+     "finish": "metallic"
+    },
+    {
+     "name": "Brilliant Red",
+     "hex": "#c01a1c",
+     "finish": "solid"
+    },
+    {
+     "name": "Lachs Silver",
+     "hex": "#b2aea6",
+     "finish": "metallic"
+    },
+    {
+     "name": "Macao Blue",
+     "hex": "#24365e",
+     "finish": "metallic"
+    }
+   ],
+   "plate": "2NTU770",
+   "driver": {
+    "hip": [
+     -0.37,
+     0.42,
+     0.15
+    ],
+    "wheel": [
+     -0.37,
+     0.82,
+     -0.3
+    ]
+   },
+   "plates": {
+    "size": [
+     0.52,
+     0.11
+    ],
+    "front": [
+     0,
+     0.405,
+     -2.0702,
+     -0.102,
+     0.0
+    ],
+    "rear": [
+     0,
+     0.605,
+     2.1743,
+     -0.201,
+     0.0
+    ]
+   },
+   "info": {
+    "engine": "2.3 L 16-valve inline-4 (S14)",
+    "gearbox": "5-speed dogleg manual",
+    "years": "1986-1991",
+    "powerRpm": 6750,
+    "torqueRpm": 4750,
+    "fact": "Built so BMW could go touring-car racing; it became the most successful touring car of all time."
    }
   },
   {
@@ -5415,212 +5182,197 @@
    }
   },
   {
-   "id": "rtr",
-   "name": "Ford Mustang RTR (S550)",
-   "class": "sports",
-   "blurb": "Vaughn Gittin Jr.'s RTR take on the 2015 Mustang GT: 5.0 Coyote V8, six-speed, RTR aero and wheels. Heavy nose and big torque: mild push on the way in, long lazy power slides on the way out.",
-   "source": "User download, source-models/incoming/2015-ford-mustang-rtr/source/FINAL_RTR.zip -> FINAL_RTR.fbx",
-   "credit": "Sketchfab download '2015 Ford Mustang RTR' (archive 2015-ford-mustang-rtr.zip); game-derived model (material and texture names follow a racing game's naming); no license file or author name. Badges, plates and caliper badges removed.",
-   "resembles": "2015 Ford Mustang RTR (S550 Mustang GT, 5.0 Coyote V8) with the RTR body kit; stock GT power (the RTR Spec 2 package is chassis and aero)",
-   "tris": 58501,
-   "bytes": 2549164,
+   "id": "ioniq5n",
+   "name": "Hyundai Ioniq 5 N",
+   "class": "ev",
+   "blurb": "Two motors, 609 hp on N Grin Boost and 2.2 t, with tricks no other EV has: N e-shift acts out an eight-speed box with real shift jolts, N Active Sound+ plays a turbo four through the speakers, and N Drift Optimizer sends most of the torque rearward and kicks it like a dropped clutch. A heavy car that genuinely wants to slide.",
+   "source": "User download, source-models/incoming/2024-hyundai-ioniq-5-n/source/FINAL_MODEL.zip -> FINAL_MODEL.fbx",
+   "credit": null,
+   "resembles": "2024 Hyundai Ioniq 5 N (dual-motor all-wheel drive, 448 kW with N Grin Boost, N e-shift, N Active Sound+, N Drift Optimizer)",
+   "tris": 247656,
+   "bytes": 9774584,
    "dims": {
-    "length": 4.8,
-    "width": 1.908,
-    "height": 1.376,
-    "wheelbase": 2.707,
-    "trackF": 1.596,
-    "trackR": 1.614,
-    "wheelRadius": 0.346,
-    "wheelWidth": 0.28,
-    "wheelRadiusF": 0.346,
-    "wheelRadiusR": 0.346,
-    "wheelWidthF": 0.27,
-    "wheelWidthR": 0.291,
-    "front": -2.305,
-    "rear": 2.495,
-    "widthMirrors": 2.07,
-    "groundClearance": 0.183,
-    "noseClearance": 0.139,
-    "tailClearance": 0.193
+    "length": 4.715,
+    "width": 1.944,
+    "height": 1.583,
+    "wheelbase": 3.0,
+    "trackF": 1.634,
+    "trackR": 1.666,
+    "wheelRadius": 0.363,
+    "wheelWidth": 0.288,
+    "wheelRadiusF": 0.363,
+    "wheelRadiusR": 0.363,
+    "wheelWidthF": 0.288,
+    "wheelWidthR": 0.288,
+    "front": -2.369,
+    "rear": 2.346,
+    "widthMirrors": 2.177,
+    "groundClearance": 0.145,
+    "noseClearance": 0.144,
+    "tailClearance": 0.19
    },
    "wheels": [
     [
-     -0.797,
-     0.342,
-     -1.353
+     -0.817,
+     0.364,
+     -1.5
     ],
     [
-     0.799,
-     0.342,
-     -1.353
+     0.817,
+     0.364,
+     -1.5
     ],
     [
-     -0.808,
-     0.351,
-     1.353
+     -0.833,
+     0.363,
+     1.5
     ],
     [
-     0.806,
-     0.351,
-     1.353
+     0.833,
+     0.363,
+     1.5
     ]
    ],
-   "exhausts": [
-    [
-     -0.618,
-     0.308,
-     2.307
-    ],
-    [
-     0.616,
-     0.308,
-     2.307
-    ]
-   ],
+   "exhausts": [],
    "headlights": [
     [
-     -0.707,
-     0.628,
-     -1.907
+     -0.649,
+     0.705,
+     -2.077
     ],
     [
-     0.707,
-     0.628,
-     -1.907
+     0.649,
+     0.705,
+     -2.077
     ]
    ],
    "taillights": [
     [
-     -0.614,
-     0.774,
-     2.23
+     -0.495,
+     0.837,
+     2.179
     ],
     [
-     0.614,
-     0.774,
-     2.23
+     0.495,
+     0.837,
+     2.179
     ]
    ],
    "lampGlow": {
     "head": [
      [
-      -0.707,
-      0.628,
-      -2.048
+      -0.649,
+      0.705,
+      -2.244
      ],
      [
-      0.707,
-      0.628,
-      -2.048
+      0.649,
+      0.705,
+      -2.244
      ]
     ],
     "tail": [
      [
-      -0.614,
-      0.774,
-      2.323
+      -0.495,
+      0.837,
+      2.208
      ],
      [
-      0.614,
-      0.774,
-      2.323
+      0.495,
+      0.837,
+      2.208
      ]
     ],
     "headColor": "#eef4ff",
     "size": 0.42
    },
    "spec": {
-    "drivetrain": "RWD",
-    "powerKW": 324,
-    "torqueNm": 542,
-    "massKg": 1690,
-    "redline": 7000,
-    "idle": 700,
-    "cylinders": 8,
+    "drivetrain": "AWD",
+    "electric": true,
+    "powerKW": 448,
+    "torqueNm": 770,
+    "massKg": 2200,
+    "redline": 21000,
+    "idle": 0,
+    "cylinders": 0,
     "turbo": false,
-    "engine": "v8",
+    "engine": "electric",
     "layout": "front",
     "weightFront": 0.53,
-    "gears": 6,
-    "topKmh": 250,
-    "zeroTo100": 4.7,
-    "tireF": "255/40R19",
-    "tireR": "275/40R19",
+    "gears": 1,
+    "topKmh": 260,
+    "zeroTo100": 3.4,
+    "tireF": "275/35 R21 (Pirelli P Zero)",
+    "tireR": "275/35 R21 (Pirelli P Zero)",
     "tune": {
      "gears": [
-      3.66,
-      2.43,
-      1.69,
-      1.32,
-      1.0,
-      0.65
+      1.0
      ],
-     "final": 3.73,
-     "torquePeak": 0.61,
-     "powerPeak": 0.93,
-     "torqueLow": 0.7
+     "final": 10.65,
+     "reverse": 4,
+     "rearSplit": 0.78,
+     "shiftTime": 0
     }
    },
    "paints": [
-    "#b4141b",
-    "#ecebe6",
-    "#0b0b0c",
-    "#4d5156",
-    "#d8571a",
-    "#1d2d5c"
+    "#5f7f9e",
+    "#4f7598",
+    "#c9581f",
+    "#e9eae6",
+    "#101215",
+    "#5d6266"
    ],
    "paintInfo": [
     {
-     "name": "Race Red",
-     "hex": "#b4141b",
+     "name": "Performance Blue Matte",
+     "hex": "#5f7f9e",
+     "finish": "matte"
+    },
+    {
+     "name": "Performance Blue",
+     "hex": "#4f7598",
      "finish": "solid"
     },
     {
-     "name": "Oxford White",
-     "hex": "#ecebe6",
+     "name": "Soultronic Orange Pearl",
+     "hex": "#c9581f",
+     "finish": "pearl"
+    },
+    {
+     "name": "Atlas White",
+     "hex": "#e9eae6",
      "finish": "solid"
     },
     {
-     "name": "Shadow Black",
-     "hex": "#0b0b0c",
-     "finish": "solid"
+     "name": "Abyss Black Pearl",
+     "hex": "#101215",
+     "finish": "pearl"
     },
     {
-     "name": "Magnetic Metallic",
-     "hex": "#4d5156",
-     "finish": "metallic"
-    },
-    {
-     "name": "Competition Orange",
-     "hex": "#d8571a",
-     "finish": "solid"
-    },
-    {
-     "name": "Deep Impact Blue",
-     "hex": "#1d2d5c",
-     "finish": "metallic"
+     "name": "Ecotronic Gray Pearl",
+     "hex": "#5d6266",
+     "finish": "pearl"
     }
    ],
-   "plate": "5YCC604",
+   "plate": "8NKT214",
    "info": {
-    "engine": "5.0 L V8 (Coyote)",
-    "gearbox": "6-speed manual",
-    "years": "2015-2017",
-    "powerRpm": 6500,
-    "torqueRpm": 4250,
-    "fact": "RTR stands for \"Ready To Rock\", the catch-phrase of drift champion Vaughn Gittin Jr."
+    "engine": "Two electric motors (front 166 kW, rear 282 kW)",
+    "gearbox": "Single-speed reduction; N e-shift acts out an 8-speed DCT",
+    "years": "2024-",
+    "powerRpm": null,
+    "torqueRpm": 0,
+    "fact": "N Active Sound+ plays a synthetic engine through the speakers, and N e-shift times its fake gear changes to it."
    },
    "driver": {
     "hip": [
      -0.37,
-     0.481,
-     0.108
+     0.579,
+     -0.345
     ],
     "wheel": [
      -0.37,
-     0.881,
-     -0.342
+     0.979,
+     -0.795
     ]
    },
    "plates": {
@@ -5630,19 +5382,37 @@
     ],
     "front": [
      0,
-     0.44,
-     -2.2725,
-     -0.12,
+     0.51,
+     -2.3714,
+     0.07,
      0.0
     ],
     "rear": [
      0,
-     0.595,
-     2.4276,
-     -0.309,
+     0.5,
+     2.3249,
+     -0.35,
      0.0
     ]
-   }
+   },
+   "split": [
+    [
+     "^lamp_tail:h:Hyundai_Ioniq5NRewardRecycled_2023LightA_Material1$",
+     "lamp_tail:IoniqRedLens",
+     {
+      "yMin": 0.6
+     }
+    ]
+   ],
+   "materials": [
+    [
+     "^lamp_tail:IoniqRedLens$",
+     {
+      "redLens": true,
+      "color": "#c42a24"
+     }
+    ]
+   ]
   },
   {
    "id": "zgt4",
@@ -5896,234 +5666,6 @@
    ]
   },
   {
-   "id": "markii",
-   "name": "Toyota Mark II Tourer V (JZX100, drift build)",
-   "class": "street",
-   "blurb": "The long-wheelbase four-door that rules Japanese drifting, built the usual way: the 1JZ-GTE on a big single turbo (about 400 PS), a 2-way diff, a stripped shell with a cage and a swan-neck wing. Lag, then a wall of boost; long and stable once it is sideways.",
-   "source": "User download, source-models/incoming/toyota-mark-ii-jzx100-drift/source/1995 Toyota Mark II Drift Custom.zip -> 1995 Toyota Mark II Drift Custom.obj",
-   "credit": null,
-   "resembles": "1996-2000 Toyota Mark II Tourer V (JZX100) as a typical D1-style street drift build: 1JZ-GTE 2.5 on a big single turbo (~294 kW), R154 5-speed, shorter 4.1 final drive, stripped and caged (representative build, not one specific car)",
-   "tris": 14638,
-   "bytes": 1836952,
-   "dims": {
-    "length": 4.76,
-    "width": 1.891,
-    "height": 1.234,
-    "wheelbase": 2.563,
-    "trackF": 1.536,
-    "trackR": 1.593,
-    "wheelRadius": 0.259,
-    "wheelWidth": 0.216,
-    "wheelRadiusF": 0.26,
-    "wheelRadiusR": 0.259,
-    "wheelWidthF": 0.218,
-    "wheelWidthR": 0.213,
-    "front": -2.247,
-    "rear": 2.513,
-    "widthMirrors": 1.891,
-    "groundClearance": 0.076,
-    "noseClearance": 0.057,
-    "tailClearance": 0.083
-   },
-   "wheels": [
-    [
-     -0.768,
-     0.26,
-     -1.281
-    ],
-    [
-     0.768,
-     0.26,
-     -1.281
-    ],
-    [
-     -0.796,
-     0.26,
-     1.281
-    ],
-    [
-     0.796,
-     0.26,
-     1.281
-    ]
-   ],
-   "exhausts": [
-    [
-     0.5,
-     0.26,
-     2.26
-    ]
-   ],
-   "headlights": [
-    [
-     -0.441,
-     0.36,
-     -1.624
-    ],
-    [
-     0.441,
-     0.36,
-     -1.624
-    ]
-   ],
-   "taillights": [
-    [
-     -0.536,
-     0.555,
-     2.104
-    ],
-    [
-     0.536,
-     0.555,
-     2.104
-    ]
-   ],
-   "lampGlow": {
-    "head": [
-     [
-      -0.441,
-      0.36,
-      -1.624
-     ],
-     [
-      0.441,
-      0.36,
-      -1.624
-     ]
-    ],
-    "tail": [
-     [
-      -0.536,
-      0.555,
-      2.21
-     ],
-     [
-      0.536,
-      0.555,
-      2.21
-     ]
-    ],
-    "headColor": "#fff3e0",
-    "size": 0.42
-   },
-   "spec": {
-    "drivetrain": "RWD",
-    "powerKW": 294,
-    "torqueNm": 510,
-    "massKg": 1400,
-    "redline": 7500,
-    "idle": 900,
-    "cylinders": 6,
-    "turbo": true,
-    "engine": "i6",
-    "layout": "front",
-    "weightFront": 0.54,
-    "gears": 5,
-    "topKmh": 240,
-    "zeroTo100": 4.9,
-    "tireF": "235/40R18",
-    "tireR": "265/35R18",
-    "tune": {
-     "gears": [
-      3.251,
-      1.955,
-      1.31,
-      1.0,
-      0.753
-     ],
-     "final": 4.1,
-     "torquePeak": 0.6,
-     "powerPeak": 0.88,
-     "torqueLow": 0.5,
-     "boostAt": 0.42,
-     "boostBand": 0.2,
-     "boostLow": 0.5,
-     "spool": 2.2
-    }
-   },
-   "paints": [
-    "#ecece8",
-    "#a8acb0",
-    "#0b0b0c",
-    "#1c2a4a",
-    "#5a5e63",
-    "#5a1219"
-   ],
-   "paintInfo": [
-    {
-     "name": "Super White II",
-     "hex": "#ecece8",
-     "finish": "solid"
-    },
-    {
-     "name": "Silver Metallic",
-     "hex": "#a8acb0",
-     "finish": "metallic"
-    },
-    {
-     "name": "Black",
-     "hex": "#0b0b0c",
-     "finish": "solid"
-    },
-    {
-     "name": "Dark Blue Mica",
-     "hex": "#1c2a4a",
-     "finish": "pearl"
-    },
-    {
-     "name": "Gray Metallic",
-     "hex": "#5a5e63",
-     "finish": "metallic"
-    },
-    {
-     "name": "Dark Red Mica",
-     "hex": "#5a1219",
-     "finish": "pearl"
-    }
-   ],
-   "plate": "8DRF100",
-   "info": {
-    "engine": "2.5 L turbo inline-6 (1JZ-GTE VVT-i), big single turbo",
-    "gearbox": "5-speed manual (R154)",
-    "years": "1996-2000",
-    "powerRpm": 6600,
-    "torqueRpm": 4500,
-    "fact": "Stock it made 280 PS on a single CT15 turbo; drifters swap in bigger turbos because the iron-block 1JZ shrugs them off."
-   },
-   "driver": {
-    "hip": [
-     0.36,
-     0.368,
-     0.003
-    ],
-    "wheel": [
-     0.36,
-     0.768,
-     -0.447
-    ]
-   },
-   "plates": {
-    "size": [
-     0.33,
-     0.165
-    ],
-    "front": [
-     0,
-     0.4,
-     -2.0794,
-     0.258,
-     0.0
-    ],
-    "rear": [
-     0,
-     0.44,
-     2.2863,
-     -0.35,
-     0.0
-    ]
-   }
-  },
-  {
    "id": "kaiju",
    "name": "Toyota Supra RZ (A80)",
    "class": "sports",
@@ -6367,6 +5909,697 @@
     "powerRpm": 5600,
     "torqueRpm": 3600,
     "fact": "Its iron-block six is famous for holding over 1000 hp on stock internals."
+   }
+  },
+  {
+   "id": "markii",
+   "name": "Toyota Mark II Tourer V (JZX100, drift build)",
+   "class": "street",
+   "blurb": "The long-wheelbase four-door that rules Japanese drifting, built the usual way: the 1JZ-GTE on a big single turbo (about 400 PS), a 2-way diff, a stripped shell with a cage and a swan-neck wing. Lag, then a wall of boost; long and stable once it is sideways.",
+   "source": "User download, source-models/incoming/toyota-mark-ii-jzx100-drift/source/1995 Toyota Mark II Drift Custom.zip -> 1995 Toyota Mark II Drift Custom.obj",
+   "credit": null,
+   "resembles": "1996-2000 Toyota Mark II Tourer V (JZX100) as a typical D1-style street drift build: 1JZ-GTE 2.5 on a big single turbo (~294 kW), R154 5-speed, shorter 4.1 final drive, stripped and caged (representative build, not one specific car)",
+   "tris": 14638,
+   "bytes": 1836952,
+   "dims": {
+    "length": 4.76,
+    "width": 1.891,
+    "height": 1.234,
+    "wheelbase": 2.563,
+    "trackF": 1.536,
+    "trackR": 1.593,
+    "wheelRadius": 0.259,
+    "wheelWidth": 0.216,
+    "wheelRadiusF": 0.26,
+    "wheelRadiusR": 0.259,
+    "wheelWidthF": 0.218,
+    "wheelWidthR": 0.213,
+    "front": -2.247,
+    "rear": 2.513,
+    "widthMirrors": 1.891,
+    "groundClearance": 0.076,
+    "noseClearance": 0.057,
+    "tailClearance": 0.083
+   },
+   "wheels": [
+    [
+     -0.768,
+     0.26,
+     -1.281
+    ],
+    [
+     0.768,
+     0.26,
+     -1.281
+    ],
+    [
+     -0.796,
+     0.26,
+     1.281
+    ],
+    [
+     0.796,
+     0.26,
+     1.281
+    ]
+   ],
+   "exhausts": [
+    [
+     0.5,
+     0.26,
+     2.26
+    ]
+   ],
+   "headlights": [
+    [
+     -0.441,
+     0.36,
+     -1.624
+    ],
+    [
+     0.441,
+     0.36,
+     -1.624
+    ]
+   ],
+   "taillights": [
+    [
+     -0.536,
+     0.555,
+     2.104
+    ],
+    [
+     0.536,
+     0.555,
+     2.104
+    ]
+   ],
+   "lampGlow": {
+    "head": [
+     [
+      -0.441,
+      0.36,
+      -1.624
+     ],
+     [
+      0.441,
+      0.36,
+      -1.624
+     ]
+    ],
+    "tail": [
+     [
+      -0.536,
+      0.555,
+      2.21
+     ],
+     [
+      0.536,
+      0.555,
+      2.21
+     ]
+    ],
+    "headColor": "#fff3e0",
+    "size": 0.42
+   },
+   "spec": {
+    "drivetrain": "RWD",
+    "powerKW": 294,
+    "torqueNm": 510,
+    "massKg": 1400,
+    "redline": 7500,
+    "idle": 900,
+    "cylinders": 6,
+    "turbo": true,
+    "engine": "i6",
+    "layout": "front",
+    "weightFront": 0.54,
+    "gears": 5,
+    "topKmh": 240,
+    "zeroTo100": 4.9,
+    "tireF": "235/40R18",
+    "tireR": "265/35R18",
+    "tune": {
+     "gears": [
+      3.251,
+      1.955,
+      1.31,
+      1.0,
+      0.753
+     ],
+     "final": 4.1,
+     "torquePeak": 0.6,
+     "powerPeak": 0.88,
+     "torqueLow": 0.5,
+     "boostAt": 0.42,
+     "boostBand": 0.2,
+     "boostLow": 0.5,
+     "spool": 2.2
+    }
+   },
+   "paints": [
+    "#ecece8",
+    "#a8acb0",
+    "#0b0b0c",
+    "#1c2a4a",
+    "#5a5e63",
+    "#5a1219"
+   ],
+   "paintInfo": [
+    {
+     "name": "Super White II",
+     "hex": "#ecece8",
+     "finish": "solid"
+    },
+    {
+     "name": "Silver Metallic",
+     "hex": "#a8acb0",
+     "finish": "metallic"
+    },
+    {
+     "name": "Black",
+     "hex": "#0b0b0c",
+     "finish": "solid"
+    },
+    {
+     "name": "Dark Blue Mica",
+     "hex": "#1c2a4a",
+     "finish": "pearl"
+    },
+    {
+     "name": "Gray Metallic",
+     "hex": "#5a5e63",
+     "finish": "metallic"
+    },
+    {
+     "name": "Dark Red Mica",
+     "hex": "#5a1219",
+     "finish": "pearl"
+    }
+   ],
+   "plate": "8DRF100",
+   "info": {
+    "engine": "2.5 L turbo inline-6 (1JZ-GTE VVT-i), big single turbo",
+    "gearbox": "5-speed manual (R154)",
+    "years": "1996-2000",
+    "powerRpm": 6600,
+    "torqueRpm": 4500,
+    "fact": "Stock it made 280 PS on a single CT15 turbo; drifters swap in bigger turbos because the iron-block 1JZ shrugs them off."
+   },
+   "driver": {
+    "hip": [
+     0.36,
+     0.368,
+     0.003
+    ],
+    "wheel": [
+     0.36,
+     0.768,
+     -0.447
+    ]
+   },
+   "plates": {
+    "size": [
+     0.33,
+     0.165
+    ],
+    "front": [
+     0,
+     0.4,
+     -2.0794,
+     0.258,
+     0.0
+    ],
+    "rear": [
+     0,
+     0.44,
+     2.2863,
+     -0.35,
+     0.0
+    ]
+   }
+  },
+  {
+   "id": "z32",
+   "name": "Nissan Fairlady Z / 300ZX Twin Turbo (Z32)",
+   "class": "sports",
+   "blurb": "The 1989 Fairlady Z Twin Turbo: a 3.0 VG30DETT V6 with two turbos, 280 PS on the Japanese papers, a viscous LSD and Super HICAS rear steer in a wide, low 1.5 t coupe. Stable and grippy; it slides willingly on a lift or the handbrake, but its weight and long nose make it a moderate drifter, not a natural one.",
+   "source": "User download, source-models/incoming/nissan-fairlady-z32-yamasita-inital-d-wangan/source/Car537201.zip -> Car537201.fbx",
+   "credit": null,
+   "resembles": "1989-2000 Nissan Fairlady Z Version S Twin Turbo 2-seater (Z32 / 300ZX, VG30DETT 3.0 twin-turbo V6, 5-speed, viscous LSD, Super HICAS)",
+   "tris": 8496,
+   "bytes": 596844,
+   "dims": {
+    "length": 4.31,
+    "width": 1.819,
+    "height": 1.2,
+    "wheelbase": 2.435,
+    "trackF": 1.588,
+    "trackR": 1.594,
+    "wheelRadius": 0.3,
+    "wheelWidth": 0.248,
+    "wheelRadiusF": 0.3,
+    "wheelRadiusR": 0.3,
+    "wheelWidthF": 0.248,
+    "wheelWidthR": 0.248,
+    "front": -2.148,
+    "rear": 2.162,
+    "widthMirrors": 1.931,
+    "groundClearance": 0.138,
+    "noseClearance": 0.076,
+    "tailClearance": 0.125
+   },
+   "wheels": [
+    [
+     -0.794,
+     0.304,
+     -1.218
+    ],
+    [
+     0.794,
+     0.304,
+     -1.218
+    ],
+    [
+     -0.797,
+     0.304,
+     1.218
+    ],
+    [
+     0.797,
+     0.304,
+     1.218
+    ]
+   ],
+   "exhausts": [
+    [
+     -0.52,
+     0.24,
+     2.09
+    ],
+    [
+     0.52,
+     0.24,
+     2.09
+    ]
+   ],
+   "headlights": [
+    [
+     -0.578,
+     0.49,
+     -1.844
+    ],
+    [
+     0.578,
+     0.49,
+     -1.844
+    ]
+   ],
+   "taillights": [
+    [
+     -0.423,
+     0.783,
+     1.988
+    ],
+    [
+     0.423,
+     0.783,
+     1.988
+    ]
+   ],
+   "lampGlow": {
+    "head": [
+     [
+      -0.578,
+      0.49,
+      -1.896
+     ],
+     [
+      0.578,
+      0.49,
+      -1.896
+     ]
+    ],
+    "tail": [
+     [
+      -0.423,
+      0.783,
+      2.018
+     ],
+     [
+      0.423,
+      0.783,
+      2.018
+     ]
+    ],
+    "headColor": "#fff3e0",
+    "size": 0.42
+   },
+   "spec": {
+    "drivetrain": "RWD",
+    "powerKW": 206,
+    "torqueNm": 388,
+    "massKg": 1510,
+    "redline": 7000,
+    "idle": 750,
+    "cylinders": 6,
+    "turbo": true,
+    "engine": "v6",
+    "layout": "front",
+    "weightFront": 0.56,
+    "gears": 5,
+    "topKmh": 250,
+    "zeroTo100": 5.6,
+    "tireF": "225/50R16",
+    "tireR": "245/45R16",
+    "tune": {
+     "gears": [
+      3.214,
+      1.925,
+      1.302,
+      1.0,
+      0.752
+     ],
+     "final": 3.692,
+     "torquePeak": 0.51,
+     "powerPeak": 0.91,
+     "torqueLow": 0.55,
+     "boostAt": 0.3,
+     "boostBand": 0.18,
+     "boostLow": 0.6,
+     "spool": 2.8
+    }
+   },
+   "paints": [
+    "#b0161c",
+    "#ecebe4",
+    "#0c0c0e",
+    "#1c2b55",
+    "#a8acb0",
+    "#e0b52a"
+   ],
+   "paintInfo": [
+    {
+     "name": "Super Red",
+     "hex": "#b0161c",
+     "finish": "solid"
+    },
+    {
+     "name": "Pearl White",
+     "hex": "#ecebe4",
+     "finish": "pearl"
+    },
+    {
+     "name": "Black Pearl",
+     "hex": "#0c0c0e",
+     "finish": "pearl"
+    },
+    {
+     "name": "Deep Blue Pearl",
+     "hex": "#1c2b55",
+     "finish": "pearl"
+    },
+    {
+     "name": "Platinum Silver Metallic",
+     "hex": "#a8acb0",
+     "finish": "metallic"
+    },
+    {
+     "name": "Yellow Pearl",
+     "hex": "#e0b52a",
+     "finish": "pearl"
+    }
+   ],
+   "plate": null,
+   "info": {
+    "engine": "3.0 L twin-turbo V6 (VG30DETT)",
+    "gearbox": "5-speed manual",
+    "years": "1989-2000",
+    "powerRpm": 6400,
+    "torqueRpm": 3600,
+    "fact": "Its 280 PS set the figure Japanese makers then held to for fifteen years: the \"gentlemen's agreement\" power cap began with this car."
+   },
+   "driver": {
+    "hip": [
+     0.36,
+     0.379,
+     0.183
+    ],
+    "wheel": [
+     0.36,
+     0.779,
+     -0.267
+    ]
+   },
+   "plates": {
+    "size": [
+     0.33,
+     0.165
+    ],
+    "front": [
+     0,
+     0.36,
+     -2.1383,
+     0.025,
+     0.0
+    ],
+    "rear": [
+     0,
+     0.4,
+     2.1057,
+     -0.0,
+     0.0
+    ]
+   }
+  },
+  {
+   "id": "rtr",
+   "name": "Ford Mustang RTR (S550)",
+   "class": "sports",
+   "blurb": "Vaughn Gittin Jr.'s RTR take on the 2015 Mustang GT: 5.0 Coyote V8, six-speed, RTR aero and wheels. Heavy nose and big torque: mild push on the way in, long lazy power slides on the way out.",
+   "source": "User download, source-models/incoming/2015-ford-mustang-rtr/source/FINAL_RTR.zip -> FINAL_RTR.fbx",
+   "credit": "Sketchfab download '2015 Ford Mustang RTR' (archive 2015-ford-mustang-rtr.zip); game-derived model (material and texture names follow a racing game's naming); no license file or author name. Badges, plates and caliper badges removed.",
+   "resembles": "2015 Ford Mustang RTR (S550 Mustang GT, 5.0 Coyote V8) with the RTR body kit; stock GT power (the RTR Spec 2 package is chassis and aero)",
+   "tris": 58501,
+   "bytes": 2549164,
+   "dims": {
+    "length": 4.8,
+    "width": 1.908,
+    "height": 1.376,
+    "wheelbase": 2.707,
+    "trackF": 1.596,
+    "trackR": 1.614,
+    "wheelRadius": 0.346,
+    "wheelWidth": 0.28,
+    "wheelRadiusF": 0.346,
+    "wheelRadiusR": 0.346,
+    "wheelWidthF": 0.27,
+    "wheelWidthR": 0.291,
+    "front": -2.305,
+    "rear": 2.495,
+    "widthMirrors": 2.07,
+    "groundClearance": 0.183,
+    "noseClearance": 0.139,
+    "tailClearance": 0.193
+   },
+   "wheels": [
+    [
+     -0.797,
+     0.342,
+     -1.353
+    ],
+    [
+     0.799,
+     0.342,
+     -1.353
+    ],
+    [
+     -0.808,
+     0.351,
+     1.353
+    ],
+    [
+     0.806,
+     0.351,
+     1.353
+    ]
+   ],
+   "exhausts": [
+    [
+     -0.618,
+     0.308,
+     2.307
+    ],
+    [
+     0.616,
+     0.308,
+     2.307
+    ]
+   ],
+   "headlights": [
+    [
+     -0.707,
+     0.628,
+     -1.907
+    ],
+    [
+     0.707,
+     0.628,
+     -1.907
+    ]
+   ],
+   "taillights": [
+    [
+     -0.614,
+     0.774,
+     2.23
+    ],
+    [
+     0.614,
+     0.774,
+     2.23
+    ]
+   ],
+   "lampGlow": {
+    "head": [
+     [
+      -0.707,
+      0.628,
+      -2.048
+     ],
+     [
+      0.707,
+      0.628,
+      -2.048
+     ]
+    ],
+    "tail": [
+     [
+      -0.614,
+      0.774,
+      2.323
+     ],
+     [
+      0.614,
+      0.774,
+      2.323
+     ]
+    ],
+    "headColor": "#eef4ff",
+    "size": 0.42
+   },
+   "spec": {
+    "drivetrain": "RWD",
+    "powerKW": 324,
+    "torqueNm": 542,
+    "massKg": 1690,
+    "redline": 7000,
+    "idle": 700,
+    "cylinders": 8,
+    "turbo": false,
+    "engine": "v8",
+    "layout": "front",
+    "weightFront": 0.53,
+    "gears": 6,
+    "topKmh": 250,
+    "zeroTo100": 4.7,
+    "tireF": "255/40R19",
+    "tireR": "275/40R19",
+    "tune": {
+     "gears": [
+      3.66,
+      2.43,
+      1.69,
+      1.32,
+      1.0,
+      0.65
+     ],
+     "final": 3.73,
+     "torquePeak": 0.61,
+     "powerPeak": 0.93,
+     "torqueLow": 0.7
+    }
+   },
+   "paints": [
+    "#b4141b",
+    "#ecebe6",
+    "#0b0b0c",
+    "#4d5156",
+    "#d8571a",
+    "#1d2d5c"
+   ],
+   "paintInfo": [
+    {
+     "name": "Race Red",
+     "hex": "#b4141b",
+     "finish": "solid"
+    },
+    {
+     "name": "Oxford White",
+     "hex": "#ecebe6",
+     "finish": "solid"
+    },
+    {
+     "name": "Shadow Black",
+     "hex": "#0b0b0c",
+     "finish": "solid"
+    },
+    {
+     "name": "Magnetic Metallic",
+     "hex": "#4d5156",
+     "finish": "metallic"
+    },
+    {
+     "name": "Competition Orange",
+     "hex": "#d8571a",
+     "finish": "solid"
+    },
+    {
+     "name": "Deep Impact Blue",
+     "hex": "#1d2d5c",
+     "finish": "metallic"
+    }
+   ],
+   "plate": "5YCC604",
+   "info": {
+    "engine": "5.0 L V8 (Coyote)",
+    "gearbox": "6-speed manual",
+    "years": "2015-2017",
+    "powerRpm": 6500,
+    "torqueRpm": 4250,
+    "fact": "RTR stands for \"Ready To Rock\", the catch-phrase of drift champion Vaughn Gittin Jr."
+   },
+   "driver": {
+    "hip": [
+     -0.37,
+     0.481,
+     0.108
+    ],
+    "wheel": [
+     -0.37,
+     0.881,
+     -0.342
+    ]
+   },
+   "plates": {
+    "size": [
+     0.305,
+     0.152
+    ],
+    "front": [
+     0,
+     0.44,
+     -2.2725,
+     -0.12,
+     0.0
+    ],
+    "rear": [
+     0,
+     0.595,
+     2.4276,
+     -0.309,
+     0.0
+    ]
    }
   },
   {
@@ -6633,235 +6866,6 @@
    }
   },
   {
-   "id": "ronin",
-   "name": "Nissan Skyline GT-R V-spec II (R34)",
-   "class": "sports",
-   "blurb": "Twin-turbo RB26 and ATTESA all-wheel drive that stays rear-driven until the rears slip. Huge traction; drifts with the fronts pulling it straight.",
-   "source": "User download, source-models/2006-sunline-racing-nissan-skyline-gt-r-r34/source/FINAL_MODEL_R6.fbx",
-   "credit": "User-supplied model download (tuner straight-six coupe, FBX with textures); licensed by the user",
-   "resembles": "Nissan Skyline GT-R V-spec II (R34, RB26DETT, ATTESA E-TS Pro) in a Sunline Racing livery",
-   "tris": 228025,
-   "bytes": 7946452,
-   "dims": {
-    "length": 4.62,
-    "width": 1.84,
-    "height": 1.325,
-    "wheelbase": 2.67,
-    "trackF": 1.536,
-    "trackR": 1.536,
-    "wheelRadius": 0.329,
-    "wheelWidth": 0.292,
-    "wheelRadiusF": 0.33,
-    "wheelRadiusR": 0.329,
-    "wheelWidthF": 0.299,
-    "wheelWidthR": 0.286,
-    "front": -2.317,
-    "rear": 2.303,
-    "widthMirrors": 1.868,
-    "groundClearance": 0.105,
-    "noseClearance": 0.098,
-    "tailClearance": 0.141
-   },
-   "wheels": [
-    [
-     -0.768,
-     0.327,
-     -1.335
-    ],
-    [
-     0.768,
-     0.327,
-     -1.335
-    ],
-    [
-     -0.768,
-     0.329,
-     1.335
-    ],
-    [
-     0.768,
-     0.329,
-     1.335
-    ]
-   ],
-   "exhausts": [
-    [
-     -0.4,
-     0.275,
-     2.21
-    ]
-   ],
-   "headlights": [
-    [
-     -0.582,
-     0.621,
-     -2.03
-    ],
-    [
-     0.582,
-     0.621,
-     -2.03
-    ]
-   ],
-   "taillights": [
-    [
-     -0.552,
-     0.78,
-     2.181
-    ],
-    [
-     0.552,
-     0.78,
-     2.181
-    ]
-   ],
-   "lampGlow": {
-    "head": [
-     [
-      -0.582,
-      0.621,
-      -2.139
-     ],
-     [
-      0.582,
-      0.621,
-      -2.139
-     ]
-    ],
-    "tail": [
-     [
-      -0.552,
-      0.78,
-      2.215
-     ],
-     [
-      0.552,
-      0.78,
-      2.215
-     ]
-    ],
-    "headColor": "#fff3e0",
-    "size": 0.42
-   },
-   "spec": {
-    "drivetrain": "AWD",
-    "powerKW": 206,
-    "torqueNm": 392,
-    "massKg": 1560,
-    "redline": 8000,
-    "idle": 900,
-    "cylinders": 6,
-    "turbo": true,
-    "engine": "i6",
-    "layout": "front",
-    "weightFront": 0.57,
-    "gears": 6,
-    "topKmh": 265,
-    "zeroTo100": 5.0,
-    "tireF": "245/40R18",
-    "tireR": "245/40R18",
-    "tune": {
-     "gears": [
-      3.827,
-      2.36,
-      1.685,
-      1.312,
-      1.0,
-      0.793
-     ],
-     "final": 3.545,
-     "torquePeak": 0.55,
-     "powerPeak": 0.85,
-     "torqueLow": 0.55,
-     "boostAt": 0.3,
-     "boostBand": 0.2,
-     "boostLow": 0.6,
-     "rearSplit": 0.85
-    }
-   },
-   "paints": [
-    "#1f3f9a",
-    "#ededea",
-    "#4a4e54",
-    "#2a1e4a",
-    "#b3121a",
-    "#09090b"
-   ],
-   "paintInfo": [
-    {
-     "name": "Wangan Blue",
-     "hex": "#1f3f9a",
-     "finish": "pearl"
-    },
-    {
-     "name": "Shift Light White",
-     "hex": "#ededea",
-     "finish": "solid"
-    },
-    {
-     "name": "Gunsmoke Gray",
-     "hex": "#4a4e54",
-     "finish": "metallic"
-    },
-    {
-     "name": "Midnight Oil Purple",
-     "hex": "#2a1e4a",
-     "finish": "candy"
-    },
-    {
-     "name": "Tail Light Red",
-     "hex": "#b3121a",
-     "finish": "solid"
-    },
-    {
-     "name": "Ink Black",
-     "hex": "#09090b",
-     "finish": "solid"
-    }
-   ],
-   "driver": {
-    "hip": [
-     0.37,
-     0.42,
-     0.25
-    ],
-    "wheel": [
-     0.37,
-     0.8,
-     -0.2
-    ]
-   },
-   "plates": {
-    "size": [
-     0.33,
-     0.165
-    ],
-    "front": [
-     -0.45,
-     0.3,
-     -2.2108,
-     -0.12,
-     -0.4
-    ],
-    "rear": [
-     0,
-     0.45,
-     2.254,
-     -0.281,
-     0.0
-    ]
-   },
-   "plate": "5XVB352",
-   "info": {
-    "engine": "2.6 L twin-turbo inline-6 (RB26DETT)",
-    "gearbox": "6-speed manual",
-    "years": "1999-2002",
-    "powerRpm": 6800,
-    "torqueRpm": 4400,
-    "fact": "Officially 280 PS under a Japanese gentlemen's agreement; dyno sheets said more."
-   }
-  },
-  {
    "id": "e36",
    "name": "BMW M3 (E36, 3.0)",
    "class": "street",
@@ -7091,237 +7095,449 @@
    }
   },
   {
-   "id": "ioniq5n",
-   "name": "Hyundai Ioniq 5 N",
-   "class": "ev",
-   "blurb": "Two motors, 609 hp on N Grin Boost and 2.2 t, with tricks no other EV has: N e-shift acts out an eight-speed box with real shift jolts, N Active Sound+ plays a turbo four through the speakers, and N Drift Optimizer sends most of the torque rearward and kicks it like a dropped clutch. A heavy car that genuinely wants to slide.",
-   "source": "User download, source-models/incoming/2024-hyundai-ioniq-5-n/source/FINAL_MODEL.zip -> FINAL_MODEL.fbx",
-   "credit": null,
-   "resembles": "2024 Hyundai Ioniq 5 N (dual-motor all-wheel drive, 448 kW with N Grin Boost, N e-shift, N Active Sound+, N Drift Optimizer)",
-   "tris": 247656,
-   "bytes": 9774584,
+   "id": "ronin",
+   "name": "Nissan Skyline GT-R V-spec II (R34)",
+   "class": "sports",
+   "blurb": "Twin-turbo RB26 and ATTESA all-wheel drive that stays rear-driven until the rears slip. Huge traction; drifts with the fronts pulling it straight.",
+   "source": "User download, source-models/2006-sunline-racing-nissan-skyline-gt-r-r34/source/FINAL_MODEL_R6.fbx",
+   "credit": "User-supplied model download (tuner straight-six coupe, FBX with textures); licensed by the user",
+   "resembles": "Nissan Skyline GT-R V-spec II (R34, RB26DETT, ATTESA E-TS Pro) in a Sunline Racing livery",
+   "tris": 228025,
+   "bytes": 7946452,
    "dims": {
-    "length": 4.715,
-    "width": 1.944,
-    "height": 1.583,
-    "wheelbase": 3.0,
-    "trackF": 1.634,
-    "trackR": 1.666,
-    "wheelRadius": 0.363,
-    "wheelWidth": 0.288,
-    "wheelRadiusF": 0.363,
-    "wheelRadiusR": 0.363,
-    "wheelWidthF": 0.288,
-    "wheelWidthR": 0.288,
-    "front": -2.369,
-    "rear": 2.346,
-    "widthMirrors": 2.177,
-    "groundClearance": 0.145,
-    "noseClearance": 0.144,
-    "tailClearance": 0.19
+    "length": 4.62,
+    "width": 1.84,
+    "height": 1.325,
+    "wheelbase": 2.67,
+    "trackF": 1.536,
+    "trackR": 1.536,
+    "wheelRadius": 0.329,
+    "wheelWidth": 0.292,
+    "wheelRadiusF": 0.33,
+    "wheelRadiusR": 0.329,
+    "wheelWidthF": 0.299,
+    "wheelWidthR": 0.286,
+    "front": -2.317,
+    "rear": 2.303,
+    "widthMirrors": 1.868,
+    "groundClearance": 0.105,
+    "noseClearance": 0.098,
+    "tailClearance": 0.141
    },
    "wheels": [
     [
-     -0.817,
-     0.364,
-     -1.5
+     -0.768,
+     0.327,
+     -1.335
     ],
     [
-     0.817,
-     0.364,
-     -1.5
+     0.768,
+     0.327,
+     -1.335
     ],
     [
-     -0.833,
-     0.363,
-     1.5
+     -0.768,
+     0.329,
+     1.335
     ],
     [
-     0.833,
-     0.363,
-     1.5
+     0.768,
+     0.329,
+     1.335
     ]
    ],
-   "exhausts": [],
+   "exhausts": [
+    [
+     -0.4,
+     0.275,
+     2.21
+    ]
+   ],
    "headlights": [
     [
-     -0.649,
-     0.705,
-     -2.077
+     -0.582,
+     0.621,
+     -2.03
     ],
     [
-     0.649,
-     0.705,
-     -2.077
+     0.582,
+     0.621,
+     -2.03
     ]
    ],
    "taillights": [
     [
-     -0.495,
-     0.837,
-     2.179
+     -0.552,
+     0.78,
+     2.181
     ],
     [
-     0.495,
-     0.837,
-     2.179
+     0.552,
+     0.78,
+     2.181
     ]
    ],
    "lampGlow": {
     "head": [
      [
-      -0.649,
-      0.705,
-      -2.244
+      -0.582,
+      0.621,
+      -2.139
      ],
      [
-      0.649,
-      0.705,
-      -2.244
+      0.582,
+      0.621,
+      -2.139
      ]
     ],
     "tail": [
      [
-      -0.495,
-      0.837,
-      2.208
+      -0.552,
+      0.78,
+      2.215
      ],
      [
-      0.495,
-      0.837,
-      2.208
+      0.552,
+      0.78,
+      2.215
+     ]
+    ],
+    "headColor": "#fff3e0",
+    "size": 0.42
+   },
+   "spec": {
+    "drivetrain": "AWD",
+    "powerKW": 206,
+    "torqueNm": 392,
+    "massKg": 1560,
+    "redline": 8000,
+    "idle": 900,
+    "cylinders": 6,
+    "turbo": true,
+    "engine": "i6",
+    "layout": "front",
+    "weightFront": 0.57,
+    "gears": 6,
+    "topKmh": 265,
+    "zeroTo100": 5.0,
+    "tireF": "245/40R18",
+    "tireR": "245/40R18",
+    "tune": {
+     "gears": [
+      3.827,
+      2.36,
+      1.685,
+      1.312,
+      1.0,
+      0.793
+     ],
+     "final": 3.545,
+     "torquePeak": 0.55,
+     "powerPeak": 0.85,
+     "torqueLow": 0.55,
+     "boostAt": 0.3,
+     "boostBand": 0.2,
+     "boostLow": 0.6,
+     "rearSplit": 0.85
+    }
+   },
+   "paints": [
+    "#1f3f9a",
+    "#ededea",
+    "#4a4e54",
+    "#2a1e4a",
+    "#b3121a",
+    "#09090b"
+   ],
+   "paintInfo": [
+    {
+     "name": "Wangan Blue",
+     "hex": "#1f3f9a",
+     "finish": "pearl"
+    },
+    {
+     "name": "Shift Light White",
+     "hex": "#ededea",
+     "finish": "solid"
+    },
+    {
+     "name": "Gunsmoke Gray",
+     "hex": "#4a4e54",
+     "finish": "metallic"
+    },
+    {
+     "name": "Midnight Oil Purple",
+     "hex": "#2a1e4a",
+     "finish": "candy"
+    },
+    {
+     "name": "Tail Light Red",
+     "hex": "#b3121a",
+     "finish": "solid"
+    },
+    {
+     "name": "Ink Black",
+     "hex": "#09090b",
+     "finish": "solid"
+    }
+   ],
+   "driver": {
+    "hip": [
+     0.37,
+     0.42,
+     0.25
+    ],
+    "wheel": [
+     0.37,
+     0.8,
+     -0.2
+    ]
+   },
+   "plates": {
+    "size": [
+     0.33,
+     0.165
+    ],
+    "front": [
+     -0.45,
+     0.3,
+     -2.2108,
+     -0.12,
+     -0.4
+    ],
+    "rear": [
+     0,
+     0.45,
+     2.254,
+     -0.281,
+     0.0
+    ]
+   },
+   "plate": "5XVB352",
+   "info": {
+    "engine": "2.6 L twin-turbo inline-6 (RB26DETT)",
+    "gearbox": "6-speed manual",
+    "years": "1999-2002",
+    "powerRpm": 6800,
+    "torqueRpm": 4400,
+    "fact": "Officially 280 PS under a Japanese gentlemen's agreement; dyno sheets said more."
+   }
+  },
+  {
+   "id": "sturm",
+   "name": "Porsche 911 GT3 RS (992)",
+   "class": "sports",
+   "blurb": "Rear-engined 4.0 flat six to 9000 rpm with a giant wing. Enormous traction and downforce; lift mid-corner and the tail comes round like a pendulum.",
+   "source": "Southline library: Models/Cars/Supercars/Super Car 4 - Rear-Engine Track Coupe/Super Car 4.blend",
+   "credit": "User's Southline model library, 'Super Car 4 - Rear-Engine Track Coupe'; author and license not recorded (Southline Models/catalog.csv: source unknown, license unknown; CREDITS.md has no per-model entry)",
+   "resembles": "2023 Porsche 911 GT3 RS (992, 4.0 flat-six)",
+   "tris": 252830,
+   "bytes": 9864420,
+   "dims": {
+    "length": 4.57,
+    "width": 1.9,
+    "height": 1.363,
+    "wheelbase": 2.453,
+    "trackF": 1.609,
+    "trackR": 1.575,
+    "wheelRadius": 0.361,
+    "wheelWidth": 0.332,
+    "wheelRadiusF": 0.352,
+    "wheelRadiusR": 0.371,
+    "wheelWidthF": 0.295,
+    "wheelWidthR": 0.368,
+    "front": -2.269,
+    "rear": 2.3,
+    "widthMirrors": 2.027,
+    "groundClearance": 0.105,
+    "noseClearance": 0.116,
+    "tailClearance": 0.143
+   },
+   "wheels": [
+    [
+     -0.804,
+     0.35,
+     -1.226
+    ],
+    [
+     0.804,
+     0.35,
+     -1.226
+    ],
+    [
+     -0.787,
+     0.369,
+     1.227
+    ],
+    [
+     0.787,
+     0.369,
+     1.226
+    ]
+   ],
+   "exhausts": [
+    [
+     -0.073,
+     0.318,
+     2.29
+    ],
+    [
+     0.073,
+     0.318,
+     2.29
+    ]
+   ],
+   "headlights": [
+    [
+     -0.688,
+     0.637,
+     -1.73
+    ],
+    [
+     0.688,
+     0.637,
+     -1.73
+    ]
+   ],
+   "taillights": [
+    [
+     -0.549,
+     0.764,
+     2.003
+    ],
+    [
+     0.549,
+     0.764,
+     2.003
+    ]
+   ],
+   "lampGlow": {
+    "head": [
+     [
+      -0.688,
+      0.637,
+      -1.881
+     ],
+     [
+      0.688,
+      0.637,
+      -1.881
+     ]
+    ],
+    "tail": [
+     [
+      -0.549,
+      0.764,
+      2.137
+     ],
+     [
+      0.549,
+      0.764,
+      2.137
      ]
     ],
     "headColor": "#eef4ff",
     "size": 0.42
    },
    "spec": {
-    "drivetrain": "AWD",
-    "electric": true,
-    "powerKW": 448,
-    "torqueNm": 770,
-    "massKg": 2200,
-    "redline": 21000,
-    "idle": 0,
-    "cylinders": 0,
+    "drivetrain": "RWD",
+    "powerKW": 386,
+    "torqueNm": 465,
+    "massKg": 1450,
+    "redline": 9000,
+    "idle": 900,
+    "cylinders": 6,
     "turbo": false,
-    "engine": "electric",
-    "layout": "front",
-    "weightFront": 0.53,
-    "gears": 1,
-    "topKmh": 260,
-    "zeroTo100": 3.4,
-    "tireF": "275/35 R21 (Pirelli P Zero)",
-    "tireR": "275/35 R21 (Pirelli P Zero)",
-    "tune": {
-     "gears": [
-      1.0
-     ],
-     "final": 10.65,
-     "reverse": 4,
-     "rearSplit": 0.78,
-     "shiftTime": 0
-    }
+    "engine": "flat6",
+    "layout": "rear",
+    "weightFront": 0.39,
+    "gears": 7,
+    "topKmh": 296,
+    "zeroTo100": 3.2,
+    "tireF": "275/35R20",
+    "tireR": "335/30R21"
    },
    "paints": [
-    "#5f7f9e",
-    "#4f7598",
-    "#c9581f",
-    "#e9eae6",
-    "#101215",
-    "#5d6266"
+    "#c2141b",
+    "#a4a8ac",
+    "#1c6cc0",
+    "#2c8a3c",
+    "#f0c20c",
+    "#e8e8e3"
    ],
    "paintInfo": [
     {
-     "name": "Performance Blue Matte",
-     "hex": "#5f7f9e",
-     "finish": "matte"
-    },
-    {
-     "name": "Performance Blue",
-     "hex": "#4f7598",
+     "name": "Curbstone Red",
+     "hex": "#c2141b",
      "finish": "solid"
     },
     {
-     "name": "Soultronic Orange Pearl",
-     "hex": "#c9581f",
-     "finish": "pearl"
+     "name": "Switchback Silver",
+     "hex": "#a4a8ac",
+     "finish": "metallic"
     },
     {
-     "name": "Atlas White",
-     "hex": "#e9eae6",
+     "name": "Slipstream Blue",
+     "hex": "#1c6cc0",
      "finish": "solid"
     },
     {
-     "name": "Abyss Black Pearl",
-     "hex": "#101215",
-     "finish": "pearl"
+     "name": "Green Flag",
+     "hex": "#2c8a3c",
+     "finish": "solid"
     },
     {
-     "name": "Ecotronic Gray Pearl",
-     "hex": "#5d6266",
-     "finish": "pearl"
+     "name": "Yellow Flag",
+     "hex": "#f0c20c",
+     "finish": "solid"
+    },
+    {
+     "name": "Guardrail White",
+     "hex": "#e8e8e3",
+     "finish": "solid"
     }
    ],
-   "plate": "8NKT214",
-   "info": {
-    "engine": "Two electric motors (front 166 kW, rear 282 kW)",
-    "gearbox": "Single-speed reduction; N e-shift acts out an 8-speed DCT",
-    "years": "2024-",
-    "powerRpm": null,
-    "torqueRpm": 0,
-    "fact": "N Active Sound+ plays a synthetic engine through the speakers, and N e-shift times its fake gear changes to it."
-   },
    "driver": {
     "hip": [
-     -0.37,
-     0.579,
-     -0.345
+     -0.4,
+     0.351,
+     -0.09
     ],
     "wheel": [
-     -0.37,
-     0.979,
-     -0.795
+     -0.375,
+     0.815,
+     -0.316
     ]
    },
    "plates": {
     "size": [
-     0.305,
-     0.152
+     0.52,
+     0.11
     ],
     "front": [
      0,
-     0.51,
-     -2.3714,
-     0.07,
+     0.385,
+     -2.2586,
+     -0.12,
      0.0
     ],
     "rear": [
      0,
-     0.5,
-     2.3249,
-     -0.35,
+     0.515,
+     2.2517,
+     -0.189,
      0.0
     ]
    },
-   "split": [
-    [
-     "^lamp_tail:h:Hyundai_Ioniq5NRewardRecycled_2023LightA_Material1$",
-     "lamp_tail:IoniqRedLens",
-     {
-      "yMin": 0.6
-     }
-    ]
-   ],
-   "materials": [
-    [
-     "^lamp_tail:IoniqRedLens$",
-     {
-      "redLens": true,
-      "color": "#c42a24"
-     }
-    ]
-   ]
+   "plate": "2YUH923",
+   "info": {
+    "engine": "4.0 L flat-6 (naturally aspirated)",
+    "gearbox": "7-speed dual-clutch (PDK)",
+    "years": "2022-",
+    "powerRpm": 8500,
+    "torqueRpm": 6300,
+    "fact": "The wing tops the roof line and can make 860 kg of downforce."
+   }
   },
   {
    "id": "tesla",
@@ -8584,243 +8800,6 @@
    }
   },
   {
-   "id": "a90",
-   "name": "Toyota GR Supra 3.0 (A90, HKS)",
-   "class": "sports",
-   "blurb": "Short-wheelbase turbo-six coupe with an active rear diff and 50:50 balance, here in an HKS aero kit and wing. Torque from 1600 rpm and quick to rotate: playful, a little snappy, a natural drifter.",
-   "source": "User download, source-models/incoming/2020-hks-gr-toyota-supra-a90/source/FINAL_MODEL_6.zip -> FINAL_MODEL_6.fbx",
-   "credit": "Sketchfab download '2020 HKS GR Toyota Supra A90' (archive 2020-hks-gr-toyota-supra-a90.zip); game-derived model (material and texture names follow a racing game's naming); no license file or author name. Badges, plates and wheel badges removed.",
-   "resembles": "2020 Toyota GR Supra 3.0 (A90, B58 3.0 turbo six, 8-speed automatic) with an HKS body kit",
-   "tris": 215087,
-   "bytes": 7441056,
-   "dims": {
-    "length": 4.42,
-    "width": 1.922,
-    "height": 1.244,
-    "wheelbase": 2.347,
-    "trackF": 1.6,
-    "trackR": 1.634,
-    "wheelRadius": 0.301,
-    "wheelWidth": 0.222,
-    "wheelRadiusF": 0.304,
-    "wheelRadiusR": 0.298,
-    "wheelWidthF": 0.23,
-    "wheelWidthR": 0.214,
-    "front": -2.143,
-    "rear": 2.277,
-    "widthMirrors": 1.934,
-    "groundClearance": 0.078,
-    "noseClearance": 0.058,
-    "tailClearance": 0.136
-   },
-   "wheels": [
-    [
-     -0.8,
-     0.29,
-     -1.173
-    ],
-    [
-     0.8,
-     0.29,
-     -1.173
-    ],
-    [
-     -0.817,
-     0.312,
-     1.173
-    ],
-    [
-     0.817,
-     0.312,
-     1.173
-    ]
-   ],
-   "exhausts": [
-    [
-     -0.497,
-     0.26,
-     1.986
-    ],
-    [
-     0.497,
-     0.26,
-     1.986
-    ]
-   ],
-   "headlights": [
-    [
-     -0.604,
-     0.532,
-     -1.682
-    ],
-    [
-     0.604,
-     0.532,
-     -1.682
-    ]
-   ],
-   "taillights": [
-    [
-     -0.548,
-     0.706,
-     1.87
-    ],
-    [
-     0.548,
-     0.706,
-     1.87
-    ]
-   ],
-   "lampGlow": {
-    "head": [
-     [
-      -0.604,
-      0.532,
-      -1.881
-     ],
-     [
-      0.604,
-      0.532,
-      -1.881
-     ]
-    ],
-    "tail": [
-     [
-      -0.548,
-      0.706,
-      1.917
-     ],
-     [
-      0.548,
-      0.706,
-      1.917
-     ]
-    ],
-    "headColor": "#eef4ff",
-    "size": 0.42
-   },
-   "spec": {
-    "drivetrain": "RWD",
-    "powerKW": 250,
-    "torqueNm": 495,
-    "massKg": 1541,
-    "redline": 7000,
-    "idle": 700,
-    "cylinders": 6,
-    "turbo": true,
-    "engine": "i6",
-    "layout": "front",
-    "weightFront": 0.5,
-    "gears": 8,
-    "topKmh": 250,
-    "zeroTo100": 4.3,
-    "tireF": "255/35R19",
-    "tireR": "275/35R19",
-    "tune": {
-     "gears": [
-      5.0,
-      3.2,
-      2.143,
-      1.72,
-      1.314,
-      1.0,
-      0.822,
-      0.64
-     ],
-     "final": 3.15,
-     "torquePeak": 0.64,
-     "powerPeak": 0.86,
-     "torqueLow": 0.85,
-     "boostAt": 0.14,
-     "boostBand": 0.12,
-     "boostLow": 0.7,
-     "spool": 4,
-     "shiftTime": 0.1
-    }
-   },
-   "paints": [
-    "#b0121c",
-    "#eeefee",
-    "#0c0d0f",
-    "#1f5fb2",
-    "#5a5d62",
-    "#f0c21a"
-   ],
-   "paintInfo": [
-    {
-     "name": "Renaissance Red 2.0",
-     "hex": "#b0121c",
-     "finish": "metallic"
-    },
-    {
-     "name": "Absolute Zero White",
-     "hex": "#eeefee",
-     "finish": "solid"
-    },
-    {
-     "name": "Nocturnal Black",
-     "hex": "#0c0d0f",
-     "finish": "metallic"
-    },
-    {
-     "name": "Downshift Blue",
-     "hex": "#1f5fb2",
-     "finish": "metallic"
-    },
-    {
-     "name": "Phantom Matte Gray",
-     "hex": "#5a5d62",
-     "finish": "matte"
-    },
-    {
-     "name": "Lightning Yellow",
-     "hex": "#f0c21a",
-     "finish": "solid"
-    }
-   ],
-   "plate": "7ZDC578",
-   "info": {
-    "engine": "3.0 L turbo inline-6 (B58)",
-    "gearbox": "8-speed automatic (ZF)",
-    "years": "2019-",
-    "powerRpm": 5000,
-    "torqueRpm": "1600-4500",
-    "fact": "Developed together with the BMW Z4: the engine, gearbox and much of the chassis are shared."
-   },
-   "driver": {
-    "hip": [
-     -0.37,
-     0.346,
-     0.311
-    ],
-    "wheel": [
-     -0.37,
-     0.746,
-     -0.139
-    ]
-   },
-   "plates": {
-    "size": [
-     0.305,
-     0.152
-    ],
-    "front": [
-     0,
-     0.34,
-     -2.0899,
-     -0.12,
-     0.0
-    ],
-    "rear": [
-     0,
-     0.553,
-     1.9575,
-     -0.19,
-     0.0
-    ]
-   }
-  },
-  {
    "id": "brawler",
    "name": "Ford Mustang Dark Horse",
    "class": "sports",
@@ -9055,6 +9034,243 @@
     "powerRpm": 7250,
     "torqueRpm": 4900,
     "fact": "The most powerful naturally aspirated 5.0 Mustang Ford had built."
+   }
+  },
+  {
+   "id": "a90",
+   "name": "Toyota GR Supra 3.0 (A90, HKS)",
+   "class": "sports",
+   "blurb": "Short-wheelbase turbo-six coupe with an active rear diff and 50:50 balance, here in an HKS aero kit and wing. Torque from 1600 rpm and quick to rotate: playful, a little snappy, a natural drifter.",
+   "source": "User download, source-models/incoming/2020-hks-gr-toyota-supra-a90/source/FINAL_MODEL_6.zip -> FINAL_MODEL_6.fbx",
+   "credit": "Sketchfab download '2020 HKS GR Toyota Supra A90' (archive 2020-hks-gr-toyota-supra-a90.zip); game-derived model (material and texture names follow a racing game's naming); no license file or author name. Badges, plates and wheel badges removed.",
+   "resembles": "2020 Toyota GR Supra 3.0 (A90, B58 3.0 turbo six, 8-speed automatic) with an HKS body kit",
+   "tris": 215087,
+   "bytes": 7441056,
+   "dims": {
+    "length": 4.42,
+    "width": 1.922,
+    "height": 1.244,
+    "wheelbase": 2.347,
+    "trackF": 1.6,
+    "trackR": 1.634,
+    "wheelRadius": 0.301,
+    "wheelWidth": 0.222,
+    "wheelRadiusF": 0.304,
+    "wheelRadiusR": 0.298,
+    "wheelWidthF": 0.23,
+    "wheelWidthR": 0.214,
+    "front": -2.143,
+    "rear": 2.277,
+    "widthMirrors": 1.934,
+    "groundClearance": 0.078,
+    "noseClearance": 0.058,
+    "tailClearance": 0.136
+   },
+   "wheels": [
+    [
+     -0.8,
+     0.29,
+     -1.173
+    ],
+    [
+     0.8,
+     0.29,
+     -1.173
+    ],
+    [
+     -0.817,
+     0.312,
+     1.173
+    ],
+    [
+     0.817,
+     0.312,
+     1.173
+    ]
+   ],
+   "exhausts": [
+    [
+     -0.497,
+     0.26,
+     1.986
+    ],
+    [
+     0.497,
+     0.26,
+     1.986
+    ]
+   ],
+   "headlights": [
+    [
+     -0.604,
+     0.532,
+     -1.682
+    ],
+    [
+     0.604,
+     0.532,
+     -1.682
+    ]
+   ],
+   "taillights": [
+    [
+     -0.548,
+     0.706,
+     1.87
+    ],
+    [
+     0.548,
+     0.706,
+     1.87
+    ]
+   ],
+   "lampGlow": {
+    "head": [
+     [
+      -0.604,
+      0.532,
+      -1.881
+     ],
+     [
+      0.604,
+      0.532,
+      -1.881
+     ]
+    ],
+    "tail": [
+     [
+      -0.548,
+      0.706,
+      1.917
+     ],
+     [
+      0.548,
+      0.706,
+      1.917
+     ]
+    ],
+    "headColor": "#eef4ff",
+    "size": 0.42
+   },
+   "spec": {
+    "drivetrain": "RWD",
+    "powerKW": 250,
+    "torqueNm": 495,
+    "massKg": 1541,
+    "redline": 7000,
+    "idle": 700,
+    "cylinders": 6,
+    "turbo": true,
+    "engine": "i6",
+    "layout": "front",
+    "weightFront": 0.5,
+    "gears": 8,
+    "topKmh": 250,
+    "zeroTo100": 4.3,
+    "tireF": "255/35R19",
+    "tireR": "275/35R19",
+    "tune": {
+     "gears": [
+      5.0,
+      3.2,
+      2.143,
+      1.72,
+      1.314,
+      1.0,
+      0.822,
+      0.64
+     ],
+     "final": 3.15,
+     "torquePeak": 0.64,
+     "powerPeak": 0.86,
+     "torqueLow": 0.85,
+     "boostAt": 0.14,
+     "boostBand": 0.12,
+     "boostLow": 0.7,
+     "spool": 4,
+     "shiftTime": 0.1
+    }
+   },
+   "paints": [
+    "#b0121c",
+    "#eeefee",
+    "#0c0d0f",
+    "#1f5fb2",
+    "#5a5d62",
+    "#f0c21a"
+   ],
+   "paintInfo": [
+    {
+     "name": "Renaissance Red 2.0",
+     "hex": "#b0121c",
+     "finish": "metallic"
+    },
+    {
+     "name": "Absolute Zero White",
+     "hex": "#eeefee",
+     "finish": "solid"
+    },
+    {
+     "name": "Nocturnal Black",
+     "hex": "#0c0d0f",
+     "finish": "metallic"
+    },
+    {
+     "name": "Downshift Blue",
+     "hex": "#1f5fb2",
+     "finish": "metallic"
+    },
+    {
+     "name": "Phantom Matte Gray",
+     "hex": "#5a5d62",
+     "finish": "matte"
+    },
+    {
+     "name": "Lightning Yellow",
+     "hex": "#f0c21a",
+     "finish": "solid"
+    }
+   ],
+   "plate": "7ZDC578",
+   "info": {
+    "engine": "3.0 L turbo inline-6 (B58)",
+    "gearbox": "8-speed automatic (ZF)",
+    "years": "2019-",
+    "powerRpm": 5000,
+    "torqueRpm": "1600-4500",
+    "fact": "Developed together with the BMW Z4: the engine, gearbox and much of the chassis are shared."
+   },
+   "driver": {
+    "hip": [
+     -0.37,
+     0.346,
+     0.311
+    ],
+    "wheel": [
+     -0.37,
+     0.746,
+     -0.139
+    ]
+   },
+   "plates": {
+    "size": [
+     0.305,
+     0.152
+    ],
+    "front": [
+     0,
+     0.34,
+     -2.0899,
+     -0.12,
+     0.0
+    ],
+    "rear": [
+     0,
+     0.553,
+     1.9575,
+     -0.19,
+     0.0
+    ]
    }
   },
   {
@@ -9955,222 +10171,6 @@
    }
   },
   {
-   "id": "sturm",
-   "name": "Porsche 911 GT3 RS (992)",
-   "class": "sports",
-   "blurb": "Rear-engined 4.0 flat six to 9000 rpm with a giant wing. Enormous traction and downforce; lift mid-corner and the tail comes round like a pendulum.",
-   "source": "Southline library: Models/Cars/Supercars/Super Car 4 - Rear-Engine Track Coupe/Super Car 4.blend",
-   "credit": "User's Southline model library, 'Super Car 4 - Rear-Engine Track Coupe'; author and license not recorded (Southline Models/catalog.csv: source unknown, license unknown; CREDITS.md has no per-model entry)",
-   "resembles": "2023 Porsche 911 GT3 RS (992, 4.0 flat-six)",
-   "tris": 252830,
-   "bytes": 9864420,
-   "dims": {
-    "length": 4.57,
-    "width": 1.9,
-    "height": 1.363,
-    "wheelbase": 2.453,
-    "trackF": 1.609,
-    "trackR": 1.575,
-    "wheelRadius": 0.361,
-    "wheelWidth": 0.332,
-    "wheelRadiusF": 0.352,
-    "wheelRadiusR": 0.371,
-    "wheelWidthF": 0.295,
-    "wheelWidthR": 0.368,
-    "front": -2.269,
-    "rear": 2.3,
-    "widthMirrors": 2.027,
-    "groundClearance": 0.105,
-    "noseClearance": 0.116,
-    "tailClearance": 0.143
-   },
-   "wheels": [
-    [
-     -0.804,
-     0.35,
-     -1.226
-    ],
-    [
-     0.804,
-     0.35,
-     -1.226
-    ],
-    [
-     -0.787,
-     0.369,
-     1.227
-    ],
-    [
-     0.787,
-     0.369,
-     1.226
-    ]
-   ],
-   "exhausts": [
-    [
-     -0.073,
-     0.318,
-     2.29
-    ],
-    [
-     0.073,
-     0.318,
-     2.29
-    ]
-   ],
-   "headlights": [
-    [
-     -0.688,
-     0.637,
-     -1.73
-    ],
-    [
-     0.688,
-     0.637,
-     -1.73
-    ]
-   ],
-   "taillights": [
-    [
-     -0.549,
-     0.764,
-     2.003
-    ],
-    [
-     0.549,
-     0.764,
-     2.003
-    ]
-   ],
-   "lampGlow": {
-    "head": [
-     [
-      -0.688,
-      0.637,
-      -1.881
-     ],
-     [
-      0.688,
-      0.637,
-      -1.881
-     ]
-    ],
-    "tail": [
-     [
-      -0.549,
-      0.764,
-      2.137
-     ],
-     [
-      0.549,
-      0.764,
-      2.137
-     ]
-    ],
-    "headColor": "#eef4ff",
-    "size": 0.42
-   },
-   "spec": {
-    "drivetrain": "RWD",
-    "powerKW": 386,
-    "torqueNm": 465,
-    "massKg": 1450,
-    "redline": 9000,
-    "idle": 900,
-    "cylinders": 6,
-    "turbo": false,
-    "engine": "flat6",
-    "layout": "rear",
-    "weightFront": 0.39,
-    "gears": 7,
-    "topKmh": 296,
-    "zeroTo100": 3.2,
-    "tireF": "275/35R20",
-    "tireR": "335/30R21"
-   },
-   "paints": [
-    "#c2141b",
-    "#a4a8ac",
-    "#1c6cc0",
-    "#2c8a3c",
-    "#f0c20c",
-    "#e8e8e3"
-   ],
-   "paintInfo": [
-    {
-     "name": "Curbstone Red",
-     "hex": "#c2141b",
-     "finish": "solid"
-    },
-    {
-     "name": "Switchback Silver",
-     "hex": "#a4a8ac",
-     "finish": "metallic"
-    },
-    {
-     "name": "Slipstream Blue",
-     "hex": "#1c6cc0",
-     "finish": "solid"
-    },
-    {
-     "name": "Green Flag",
-     "hex": "#2c8a3c",
-     "finish": "solid"
-    },
-    {
-     "name": "Yellow Flag",
-     "hex": "#f0c20c",
-     "finish": "solid"
-    },
-    {
-     "name": "Guardrail White",
-     "hex": "#e8e8e3",
-     "finish": "solid"
-    }
-   ],
-   "driver": {
-    "hip": [
-     -0.4,
-     0.351,
-     -0.09
-    ],
-    "wheel": [
-     -0.375,
-     0.815,
-     -0.316
-    ]
-   },
-   "plates": {
-    "size": [
-     0.52,
-     0.11
-    ],
-    "front": [
-     0,
-     0.385,
-     -2.2586,
-     -0.12,
-     0.0
-    ],
-    "rear": [
-     0,
-     0.515,
-     2.2517,
-     -0.189,
-     0.0
-    ]
-   },
-   "plate": "2YUH923",
-   "info": {
-    "engine": "4.0 L flat-6 (naturally aspirated)",
-    "gearbox": "7-speed dual-clutch (PDK)",
-    "years": "2022-",
-    "powerRpm": 8500,
-    "torqueRpm": 6300,
-    "fact": "The wing tops the roof line and can make 860 kg of downforce."
-   }
-  },
-  {
    "id": "hoonicorn",
    "name": "Ford Mustang \"Hoonicorn\" (1965, V2)",
    "class": "rally",
@@ -10893,105 +10893,126 @@
    }
   },
   {
-   "id": "nevera",
-   "name": "Rimac Nevera R",
-   "class": "ev",
-   "blurb": "Four motors, one per wheel, and 2107 hp: the quickest-accelerating road car there is, 0-100 km/h in 1.81 s. The R adds a fixed wing and Cup 2R tires. Torque vectoring makes 2.2 t feel light, but there is no hiding that much power at the rear on a lift.",
-   "source": "User download, source-models/incoming/rimac-nevera-r-2025-wwwvecarzcom/source/2025_rimac_nevera_r.glb",
-   "credit": null,
-   "resembles": "2025 Rimac Nevera R (four-motor all-wheel drive with torque vectoring, 1571 kW)",
-   "tris": 248277,
-   "bytes": 7749808,
+   "id": "r35",
+   "name": "Nissan GT-R (R35, LB-Works)",
+   "class": "sports",
+   "blurb": "Twin-turbo VR38 V6, a six-speed dual-clutch transaxle and rear-biased ATTESA all-wheel drive under a Liberty Walk wide-body and wing. Brutal traction and a heavy, grippy chassis; it drifts when you make it, with a handbrake and a lot of throttle.",
+   "source": "User download, source-models/incoming/2015-lb-works-nissan-gt-r-r35-ver1-wing/source/FINAL_MODEL_15LB.zip -> FINAL_MODEL_15LB.fbx",
+   "credit": "Sketchfab download '2015 LB-Works Nissan GT-R R35 Ver.1 Wing' (archive 2015-lb-works-nissan-gt-r-r35-ver1-wing.zip); game-derived model (material and texture names follow a racing game's naming); no license file or author name. Livery decals, badges and plates removed.",
+   "resembles": "2015 Nissan GT-R Premium (R35, VR38DETT 3.8 twin-turbo V6, ATTESA E-TS) with a Liberty Walk LB-Works wide-body kit",
+   "tris": 139475,
+   "bytes": 5545408,
    "dims": {
-    "length": 4.75,
-    "width": 2.025,
-    "height": 1.211,
-    "wheelbase": 2.707,
-    "trackF": 1.694,
-    "trackR": 1.689,
+    "length": 4.76,
+    "width": 2.059,
+    "height": 1.342,
+    "wheelbase": 2.757,
+    "trackF": 1.726,
+    "trackR": 1.74,
     "wheelRadius": 0.354,
-    "wheelWidth": 0.309,
-    "wheelRadiusF": 0.346,
-    "wheelRadiusR": 0.362,
-    "wheelWidthF": 0.283,
-    "wheelWidthR": 0.335,
-    "front": -2.484,
-    "rear": 2.266,
-    "widthMirrors": 2.181,
-    "groundClearance": 0.095,
-    "noseClearance": 0.094,
-    "tailClearance": 0.133
+    "wheelWidth": 0.317,
+    "wheelRadiusF": 0.355,
+    "wheelRadiusR": 0.353,
+    "wheelWidthF": 0.302,
+    "wheelWidthR": 0.332,
+    "front": -2.377,
+    "rear": 2.383,
+    "widthMirrors": 2.122,
+    "groundClearance": -0.059,
+    "noseClearance": 0.105,
+    "tailClearance": 0.09
    },
    "wheels": [
     [
-     -0.847,
-     0.348,
-     -1.353
+     -0.863,
+     0.359,
+     -1.378
     ],
     [
-     0.847,
-     0.348,
-     -1.353
+     0.863,
+     0.359,
+     -1.378
     ],
     [
-     -0.844,
-     0.361,
-     1.353
+     -0.87,
+     0.354,
+     1.379
     ],
     [
-     0.844,
-     0.361,
-     1.353
+     0.87,
+     0.354,
+     1.378
     ]
    ],
-   "exhausts": [],
-   "headlights": [
+   "exhausts": [
     [
-     -0.739,
-     0.629,
-     -1.925
+     -0.699,
+     0.287,
+     2.092
     ],
     [
-     0.739,
-     0.629,
-     -1.925
+     -0.565,
+     0.287,
+     2.14
+    ],
+    [
+     0.564,
+     0.281,
+     2.14
+    ],
+    [
+     0.698,
+     0.286,
+     2.092
+    ]
+   ],
+   "headlights": [
+    [
+     -0.713,
+     0.678,
+     -1.832
+    ],
+    [
+     0.713,
+     0.678,
+     -1.832
     ]
    ],
    "taillights": [
     [
-     -0.64,
-     0.751,
-     1.902
+     -0.598,
+     0.791,
+     2.083
     ],
     [
-     0.64,
-     0.751,
-     1.902
+     0.598,
+     0.791,
+     2.083
     ]
    ],
    "lampGlow": {
     "head": [
      [
-      -0.739,
-      0.629,
-      -2.112
+      -0.713,
+      0.678,
+      -2.039
      ],
      [
-      0.739,
-      0.629,
-      -2.112
+      0.713,
+      0.678,
+      -2.039
      ]
     ],
     "tail": [
      [
-      -0.64,
-      0.751,
-      1.996
+      -0.598,
+      0.791,
+      2.192
      ],
      [
-      0.64,
-      0.751,
-      1.996
+      0.598,
+      0.791,
+      2.192
      ]
     ],
     "headColor": "#eef4ff",
@@ -10999,125 +11020,123 @@
    },
    "spec": {
     "drivetrain": "AWD",
-    "electric": true,
-    "powerKW": 1571,
-    "torqueNm": 2340,
-    "massKg": 2200,
-    "redline": 21000,
-    "idle": 0,
-    "cylinders": 0,
-    "turbo": false,
-    "engine": "electric",
-    "layout": "mid",
-    "weightFront": 0.47,
-    "gears": 1,
-    "topKmh": 412,
-    "zeroTo100": 1.8,
-    "tireF": "275/35 R20 (Michelin Pilot Sport Cup 2 R)",
-    "tireR": "315/30 R21 (Michelin Pilot Sport Cup 2 R)",
+    "powerKW": 406,
+    "torqueNm": 632,
+    "massKg": 1740,
+    "redline": 7000,
+    "idle": 750,
+    "cylinders": 6,
+    "turbo": true,
+    "engine": "v6",
+    "layout": "front",
+    "weightFront": 0.54,
+    "gears": 6,
+    "topKmh": 315,
+    "zeroTo100": 3.0,
+    "tireF": "255/40R20",
+    "tireR": "285/35R20",
     "tune": {
      "gears": [
-      1.0
+      4.056,
+      2.301,
+      1.595,
+      1.248,
+      1.001,
+      0.796
      ],
-     "final": 6.4,
-     "reverse": 4,
-     "rearSplit": 0.6,
-     "shiftTime": 0
+     "final": 3.7,
+     "torquePeak": 0.46,
+     "powerPeak": 0.91,
+     "torqueLow": 0.6,
+     "boostAt": 0.25,
+     "boostBand": 0.15,
+     "boostLow": 0.65,
+     "spool": 3.6,
+     "shiftTime": 0.08,
+     "rearSplit": 0.78
     }
    },
    "paints": [
-    "#2b4234",
-    "#a8acb0",
-    "#ebebe8",
-    "#0d0e10",
-    "#1b2f5c",
-    "#d4561b"
+    "#b3b6b9",
+    "#ecebe5",
+    "#0c0c0e",
+    "#b5121a",
+    "#1e3f8d",
+    "#4a4e54"
    ],
    "paintInfo": [
     {
-     "name": "Forest Green Matte",
-     "hex": "#2b4234",
-     "finish": "matte"
-    },
-    {
-     "name": "Silver Metallic",
-     "hex": "#a8acb0",
+     "name": "Super Silver",
+     "hex": "#b3b6b9",
      "finish": "metallic"
     },
     {
-     "name": "Gloss White",
-     "hex": "#ebebe8",
+     "name": "Pearl White",
+     "hex": "#ecebe5",
+     "finish": "pearl"
+    },
+    {
+     "name": "Jet Black",
+     "hex": "#0c0c0e",
+     "finish": "pearl"
+    },
+    {
+     "name": "Solid Red",
+     "hex": "#b5121a",
      "finish": "solid"
     },
     {
-     "name": "Carbon Black",
-     "hex": "#0d0e10",
+     "name": "Daytona Blue",
+     "hex": "#1e3f8d",
      "finish": "metallic"
     },
     {
-     "name": "Deep Blue Metallic",
-     "hex": "#1b2f5c",
+     "name": "Gun Metallic",
+     "hex": "#4a4e54",
      "finish": "metallic"
-    },
-    {
-     "name": "Signal Orange",
-     "hex": "#d4561b",
-     "finish": "pearl"
     }
    ],
-   "plate": "3RMV771",
+   "plate": "8JVV658",
    "info": {
-    "engine": "Four electric motors (one per wheel)",
-    "gearbox": "Single-speed reductions, one per motor",
-    "years": "2025-",
-    "powerRpm": null,
-    "torqueRpm": 0,
-    "fact": "Each wheel has its own motor, so the car can steer itself with torque, re-balancing the four wheels' drive 100 times a second."
+    "engine": "3.8 L twin-turbo V6 (VR38DETT)",
+    "gearbox": "6-speed dual-clutch transaxle",
+    "years": "2015 (R35 since 2007)",
+    "powerRpm": 6400,
+    "torqueRpm": "3200-5800",
+    "fact": "Each VR38 engine is hand-built by one craftsman, whose name plate is fixed to the engine."
    },
    "driver": {
     "hip": [
      -0.37,
-     0.365,
-     -0.099
+     0.441,
+     0.004
     ],
     "wheel": [
      -0.37,
-     0.765,
-     -0.549
+     0.841,
+     -0.446
     ]
    },
    "plates": {
     "size": [
-     0.52,
-     0.11
+     0.305,
+     0.152
     ],
     "front": [
      0,
-     0.4,
-     -2.4815,
-     -0.12,
+     0.46,
+     -2.2779,
+     0.287,
      0.0
     ],
     "rear": [
      0,
-     0.54,
-     2.1853,
-     -0.209,
+     0.55,
+     2.2912,
+     -0.207,
      0.0
     ]
-   },
-   "split": [
-    [
-     "Carbon1_Material1",
-     "paint:badge_fill",
-     {
-      "xAbsMax": 0.05,
-      "yMin": 0.43,
-      "yMax": 0.53,
-      "zMax": -2.3
-     }
-    ]
-   ]
+   }
   },
   {
    "id": "r18",
@@ -11369,252 +11388,6 @@
    ]
   },
   {
-   "id": "r35",
-   "name": "Nissan GT-R (R35, LB-Works)",
-   "class": "sports",
-   "blurb": "Twin-turbo VR38 V6, a six-speed dual-clutch transaxle and rear-biased ATTESA all-wheel drive under a Liberty Walk wide-body and wing. Brutal traction and a heavy, grippy chassis; it drifts when you make it, with a handbrake and a lot of throttle.",
-   "source": "User download, source-models/incoming/2015-lb-works-nissan-gt-r-r35-ver1-wing/source/FINAL_MODEL_15LB.zip -> FINAL_MODEL_15LB.fbx",
-   "credit": "Sketchfab download '2015 LB-Works Nissan GT-R R35 Ver.1 Wing' (archive 2015-lb-works-nissan-gt-r-r35-ver1-wing.zip); game-derived model (material and texture names follow a racing game's naming); no license file or author name. Livery decals, badges and plates removed.",
-   "resembles": "2015 Nissan GT-R Premium (R35, VR38DETT 3.8 twin-turbo V6, ATTESA E-TS) with a Liberty Walk LB-Works wide-body kit",
-   "tris": 139475,
-   "bytes": 5545408,
-   "dims": {
-    "length": 4.76,
-    "width": 2.059,
-    "height": 1.342,
-    "wheelbase": 2.757,
-    "trackF": 1.726,
-    "trackR": 1.74,
-    "wheelRadius": 0.354,
-    "wheelWidth": 0.317,
-    "wheelRadiusF": 0.355,
-    "wheelRadiusR": 0.353,
-    "wheelWidthF": 0.302,
-    "wheelWidthR": 0.332,
-    "front": -2.377,
-    "rear": 2.383,
-    "widthMirrors": 2.122,
-    "groundClearance": -0.059,
-    "noseClearance": 0.105,
-    "tailClearance": 0.09
-   },
-   "wheels": [
-    [
-     -0.863,
-     0.359,
-     -1.378
-    ],
-    [
-     0.863,
-     0.359,
-     -1.378
-    ],
-    [
-     -0.87,
-     0.354,
-     1.379
-    ],
-    [
-     0.87,
-     0.354,
-     1.378
-    ]
-   ],
-   "exhausts": [
-    [
-     -0.699,
-     0.287,
-     2.092
-    ],
-    [
-     -0.565,
-     0.287,
-     2.14
-    ],
-    [
-     0.564,
-     0.281,
-     2.14
-    ],
-    [
-     0.698,
-     0.286,
-     2.092
-    ]
-   ],
-   "headlights": [
-    [
-     -0.713,
-     0.678,
-     -1.832
-    ],
-    [
-     0.713,
-     0.678,
-     -1.832
-    ]
-   ],
-   "taillights": [
-    [
-     -0.598,
-     0.791,
-     2.083
-    ],
-    [
-     0.598,
-     0.791,
-     2.083
-    ]
-   ],
-   "lampGlow": {
-    "head": [
-     [
-      -0.713,
-      0.678,
-      -2.039
-     ],
-     [
-      0.713,
-      0.678,
-      -2.039
-     ]
-    ],
-    "tail": [
-     [
-      -0.598,
-      0.791,
-      2.192
-     ],
-     [
-      0.598,
-      0.791,
-      2.192
-     ]
-    ],
-    "headColor": "#eef4ff",
-    "size": 0.42
-   },
-   "spec": {
-    "drivetrain": "AWD",
-    "powerKW": 406,
-    "torqueNm": 632,
-    "massKg": 1740,
-    "redline": 7000,
-    "idle": 750,
-    "cylinders": 6,
-    "turbo": true,
-    "engine": "v6",
-    "layout": "front",
-    "weightFront": 0.54,
-    "gears": 6,
-    "topKmh": 315,
-    "zeroTo100": 3.0,
-    "tireF": "255/40R20",
-    "tireR": "285/35R20",
-    "tune": {
-     "gears": [
-      4.056,
-      2.301,
-      1.595,
-      1.248,
-      1.001,
-      0.796
-     ],
-     "final": 3.7,
-     "torquePeak": 0.46,
-     "powerPeak": 0.91,
-     "torqueLow": 0.6,
-     "boostAt": 0.25,
-     "boostBand": 0.15,
-     "boostLow": 0.65,
-     "spool": 3.6,
-     "shiftTime": 0.08,
-     "rearSplit": 0.78
-    }
-   },
-   "paints": [
-    "#b3b6b9",
-    "#ecebe5",
-    "#0c0c0e",
-    "#b5121a",
-    "#1e3f8d",
-    "#4a4e54"
-   ],
-   "paintInfo": [
-    {
-     "name": "Super Silver",
-     "hex": "#b3b6b9",
-     "finish": "metallic"
-    },
-    {
-     "name": "Pearl White",
-     "hex": "#ecebe5",
-     "finish": "pearl"
-    },
-    {
-     "name": "Jet Black",
-     "hex": "#0c0c0e",
-     "finish": "pearl"
-    },
-    {
-     "name": "Solid Red",
-     "hex": "#b5121a",
-     "finish": "solid"
-    },
-    {
-     "name": "Daytona Blue",
-     "hex": "#1e3f8d",
-     "finish": "metallic"
-    },
-    {
-     "name": "Gun Metallic",
-     "hex": "#4a4e54",
-     "finish": "metallic"
-    }
-   ],
-   "plate": "8JVV658",
-   "info": {
-    "engine": "3.8 L twin-turbo V6 (VR38DETT)",
-    "gearbox": "6-speed dual-clutch transaxle",
-    "years": "2015 (R35 since 2007)",
-    "powerRpm": 6400,
-    "torqueRpm": "3200-5800",
-    "fact": "Each VR38 engine is hand-built by one craftsman, whose name plate is fixed to the engine."
-   },
-   "driver": {
-    "hip": [
-     -0.37,
-     0.441,
-     0.004
-    ],
-    "wheel": [
-     -0.37,
-     0.841,
-     -0.446
-    ]
-   },
-   "plates": {
-    "size": [
-     0.305,
-     0.152
-    ],
-    "front": [
-     0,
-     0.46,
-     -2.2779,
-     0.287,
-     0.0
-    ],
-    "rear": [
-     0,
-     0.55,
-     2.2912,
-     -0.207,
-     0.0
-    ]
-   }
-  },
-  {
    "id": "lc70",
    "name": "Courage LC70 (2006)",
    "class": "prototype",
@@ -11821,6 +11594,400 @@
      {
       "redLens": true,
       "color": "#c42a24"
+     }
+    ]
+   ]
+  },
+  {
+   "id": "f1",
+   "name": "Grand Prix Car (2011)",
+   "class": "formula",
+   "blurb": "A 2011 single-seater: 640 kg with its driver, a 2.4 V8 screaming to 18,000 rpm, slicks and enough downforce to out-corner anything else here. It grips, brakes and turns like nothing else, and it will not drift.",
+   "source": "User download, source-models/incoming/2011-redbull-rb7/source/rb7.glb (-> rb7_uv0.blend, tools/cars/scripts/f1_src.py)",
+   "credit": null,
+   "resembles": "2011-season Formula 1 car (2.4 L naturally aspirated V8, 18,000 rpm limit); the model is of that season's championship-winning car, shown without its livery",
+   "tris": 55579,
+   "bytes": 9984720,
+   "dims": {
+    "length": 4.95,
+    "width": 1.788,
+    "height": 1.104,
+    "wheelbase": 3.323,
+    "trackF": 1.445,
+    "trackR": 1.45,
+    "wheelRadius": 0.333,
+    "wheelWidth": 0.344,
+    "wheelRadiusF": 0.333,
+    "wheelRadiusR": 0.333,
+    "wheelWidthF": 0.309,
+    "wheelWidthR": 0.378,
+    "front": -2.675,
+    "rear": 2.275,
+    "widthMirrors": 1.828,
+    "groundClearance": 0.053,
+    "noseClearance": 0.133,
+    "tailClearance": 0.06
+   },
+   "wheels": [
+    [
+     -0.723,
+     0.334,
+     -1.662
+    ],
+    [
+     0.723,
+     0.334,
+     -1.662
+    ],
+    [
+     -0.725,
+     0.333,
+     1.662
+    ],
+    [
+     0.725,
+     0.333,
+     1.662
+    ]
+   ],
+   "exhausts": [
+    [
+     -0.33,
+     0.25,
+     1.22
+    ],
+    [
+     0.33,
+     0.25,
+     1.22
+    ]
+   ],
+   "headlights": [],
+   "taillights": [],
+   "lampGlow": {
+    "head": [],
+    "tail": [],
+    "headColor": "#fff3e0",
+    "size": 0.42
+   },
+   "spec": {
+    "drivetrain": "RWD",
+    "powerKW": 560,
+    "torqueNm": 310,
+    "massKg": 640,
+    "redline": 18000,
+    "idle": 4500,
+    "cylinders": 8,
+    "turbo": false,
+    "engine": "v8",
+    "layout": "mid",
+    "weightFront": 0.46,
+    "gears": 7,
+    "topKmh": 330,
+    "zeroTo100": 2.6,
+    "tireF": "245/660R13",
+    "tireR": "325/660R13",
+    "tune": {
+     "torquePeak": 0.8,
+     "powerPeak": 0.97,
+     "torqueLow": 0.6
+    }
+   },
+   "paints": [
+    "#b3101b",
+    "#aeb3b8",
+    "#18213a",
+    "#0f3d27",
+    "#e5650f",
+    "#3d4249"
+   ],
+   "paintInfo": [
+    {
+     "name": "Racing Red",
+     "hex": "#b3101b",
+     "finish": "metallic"
+    },
+    {
+     "name": "Racing Silver",
+     "hex": "#aeb3b8",
+     "finish": "metallic"
+    },
+    {
+     "name": "Midnight Navy",
+     "hex": "#18213a",
+     "finish": "metallic"
+    },
+    {
+     "name": "Racing Green",
+     "hex": "#0f3d27",
+     "finish": "metallic"
+    },
+    {
+     "name": "Papaya Orange",
+     "hex": "#e5650f",
+     "finish": "metallic"
+    },
+    {
+     "name": "Gunmetal",
+     "hex": "#3d4249",
+     "finish": "metallic"
+    }
+   ],
+   "plate": null,
+   "info": {
+    "engine": "2.4 L V8 (naturally aspirated, 90 deg, 18,000 rpm limit)",
+    "gearbox": "7-speed seamless-shift sequential",
+    "years": "2011",
+    "powerRpm": 17500,
+    "torqueRpm": 14500,
+    "fact": "At racing speed its wings and floor press it onto the track with more than its own weight in downforce."
+   },
+   "driver": {
+    "hip": [
+     0.0,
+     0.24,
+     -0.5
+    ],
+    "wheel": [
+     0.0,
+     0.583,
+     -0.747
+    ]
+   },
+   "plates": null,
+   "materials": [
+    [
+     "^lamp_tail:FER_BLGLOWA$",
+     {
+      "redLens": true,
+      "color": "#c42a24"
+     }
+    ]
+   ]
+  },
+  {
+   "id": "nevera",
+   "name": "Rimac Nevera R",
+   "class": "ev",
+   "blurb": "Four motors, one per wheel, and 2107 hp: the quickest-accelerating road car there is, 0-100 km/h in 1.81 s. The R adds a fixed wing and Cup 2R tires. Torque vectoring makes 2.2 t feel light, but there is no hiding that much power at the rear on a lift.",
+   "source": "User download, source-models/incoming/rimac-nevera-r-2025-wwwvecarzcom/source/2025_rimac_nevera_r.glb",
+   "credit": null,
+   "resembles": "2025 Rimac Nevera R (four-motor all-wheel drive with torque vectoring, 1571 kW)",
+   "tris": 248277,
+   "bytes": 7749808,
+   "dims": {
+    "length": 4.75,
+    "width": 2.025,
+    "height": 1.211,
+    "wheelbase": 2.707,
+    "trackF": 1.694,
+    "trackR": 1.689,
+    "wheelRadius": 0.354,
+    "wheelWidth": 0.309,
+    "wheelRadiusF": 0.346,
+    "wheelRadiusR": 0.362,
+    "wheelWidthF": 0.283,
+    "wheelWidthR": 0.335,
+    "front": -2.484,
+    "rear": 2.266,
+    "widthMirrors": 2.181,
+    "groundClearance": 0.095,
+    "noseClearance": 0.094,
+    "tailClearance": 0.133
+   },
+   "wheels": [
+    [
+     -0.847,
+     0.348,
+     -1.353
+    ],
+    [
+     0.847,
+     0.348,
+     -1.353
+    ],
+    [
+     -0.844,
+     0.361,
+     1.353
+    ],
+    [
+     0.844,
+     0.361,
+     1.353
+    ]
+   ],
+   "exhausts": [],
+   "headlights": [
+    [
+     -0.739,
+     0.629,
+     -1.925
+    ],
+    [
+     0.739,
+     0.629,
+     -1.925
+    ]
+   ],
+   "taillights": [
+    [
+     -0.64,
+     0.751,
+     1.902
+    ],
+    [
+     0.64,
+     0.751,
+     1.902
+    ]
+   ],
+   "lampGlow": {
+    "head": [
+     [
+      -0.739,
+      0.629,
+      -2.112
+     ],
+     [
+      0.739,
+      0.629,
+      -2.112
+     ]
+    ],
+    "tail": [
+     [
+      -0.64,
+      0.751,
+      1.996
+     ],
+     [
+      0.64,
+      0.751,
+      1.996
+     ]
+    ],
+    "headColor": "#eef4ff",
+    "size": 0.42
+   },
+   "spec": {
+    "drivetrain": "AWD",
+    "electric": true,
+    "powerKW": 1571,
+    "torqueNm": 2340,
+    "massKg": 2200,
+    "redline": 21000,
+    "idle": 0,
+    "cylinders": 0,
+    "turbo": false,
+    "engine": "electric",
+    "layout": "mid",
+    "weightFront": 0.47,
+    "gears": 1,
+    "topKmh": 412,
+    "zeroTo100": 1.8,
+    "tireF": "275/35 R20 (Michelin Pilot Sport Cup 2 R)",
+    "tireR": "315/30 R21 (Michelin Pilot Sport Cup 2 R)",
+    "tune": {
+     "gears": [
+      1.0
+     ],
+     "final": 6.4,
+     "reverse": 4,
+     "rearSplit": 0.6,
+     "shiftTime": 0
+    }
+   },
+   "paints": [
+    "#2b4234",
+    "#a8acb0",
+    "#ebebe8",
+    "#0d0e10",
+    "#1b2f5c",
+    "#d4561b"
+   ],
+   "paintInfo": [
+    {
+     "name": "Forest Green Matte",
+     "hex": "#2b4234",
+     "finish": "matte"
+    },
+    {
+     "name": "Silver Metallic",
+     "hex": "#a8acb0",
+     "finish": "metallic"
+    },
+    {
+     "name": "Gloss White",
+     "hex": "#ebebe8",
+     "finish": "solid"
+    },
+    {
+     "name": "Carbon Black",
+     "hex": "#0d0e10",
+     "finish": "metallic"
+    },
+    {
+     "name": "Deep Blue Metallic",
+     "hex": "#1b2f5c",
+     "finish": "metallic"
+    },
+    {
+     "name": "Signal Orange",
+     "hex": "#d4561b",
+     "finish": "pearl"
+    }
+   ],
+   "plate": "3RMV771",
+   "info": {
+    "engine": "Four electric motors (one per wheel)",
+    "gearbox": "Single-speed reductions, one per motor",
+    "years": "2025-",
+    "powerRpm": null,
+    "torqueRpm": 0,
+    "fact": "Each wheel has its own motor, so the car can steer itself with torque, re-balancing the four wheels' drive 100 times a second."
+   },
+   "driver": {
+    "hip": [
+     -0.37,
+     0.365,
+     -0.099
+    ],
+    "wheel": [
+     -0.37,
+     0.765,
+     -0.549
+    ]
+   },
+   "plates": {
+    "size": [
+     0.52,
+     0.11
+    ],
+    "front": [
+     0,
+     0.4,
+     -2.4815,
+     -0.12,
+     0.0
+    ],
+    "rear": [
+     0,
+     0.54,
+     2.1853,
+     -0.209,
+     0.0
+    ]
+   },
+   "split": [
+    [
+     "Carbon1_Material1",
+     "paint:badge_fill",
+     {
+      "xAbsMax": 0.05,
+      "yMin": 0.43,
+      "yMax": 0.53,
+      "zMax": -2.3
      }
     ]
    ]
@@ -12052,173 +12219,6 @@
     "torqueRpm": 5100,
     "fact": "Its gearbox can jump from any gear to any other almost instantly."
    }
-  },
-  {
-   "id": "f1",
-   "name": "Grand Prix Car (2011)",
-   "class": "formula",
-   "blurb": "A 2011 single-seater: 640 kg with its driver, a 2.4 V8 screaming to 18,000 rpm, slicks and enough downforce to out-corner anything else here. It grips, brakes and turns like nothing else, and it will not drift.",
-   "source": "User download, source-models/incoming/2011-redbull-rb7/source/rb7.glb (-> rb7_uv0.blend, tools/cars/scripts/f1_src.py)",
-   "credit": null,
-   "resembles": "2011-season Formula 1 car (2.4 L naturally aspirated V8, 18,000 rpm limit); the model is of that season's championship-winning car, shown without its livery",
-   "tris": 55579,
-   "bytes": 9984720,
-   "dims": {
-    "length": 4.95,
-    "width": 1.788,
-    "height": 1.104,
-    "wheelbase": 3.323,
-    "trackF": 1.445,
-    "trackR": 1.45,
-    "wheelRadius": 0.333,
-    "wheelWidth": 0.344,
-    "wheelRadiusF": 0.333,
-    "wheelRadiusR": 0.333,
-    "wheelWidthF": 0.309,
-    "wheelWidthR": 0.378,
-    "front": -2.675,
-    "rear": 2.275,
-    "widthMirrors": 1.828,
-    "groundClearance": 0.053,
-    "noseClearance": 0.133,
-    "tailClearance": 0.06
-   },
-   "wheels": [
-    [
-     -0.723,
-     0.334,
-     -1.662
-    ],
-    [
-     0.723,
-     0.334,
-     -1.662
-    ],
-    [
-     -0.725,
-     0.333,
-     1.662
-    ],
-    [
-     0.725,
-     0.333,
-     1.662
-    ]
-   ],
-   "exhausts": [
-    [
-     -0.33,
-     0.25,
-     1.22
-    ],
-    [
-     0.33,
-     0.25,
-     1.22
-    ]
-   ],
-   "headlights": [],
-   "taillights": [],
-   "lampGlow": {
-    "head": [],
-    "tail": [],
-    "headColor": "#fff3e0",
-    "size": 0.42
-   },
-   "spec": {
-    "drivetrain": "RWD",
-    "powerKW": 560,
-    "torqueNm": 310,
-    "massKg": 640,
-    "redline": 18000,
-    "idle": 4500,
-    "cylinders": 8,
-    "turbo": false,
-    "engine": "v8",
-    "layout": "mid",
-    "weightFront": 0.46,
-    "gears": 7,
-    "topKmh": 330,
-    "zeroTo100": 2.6,
-    "tireF": "245/660R13",
-    "tireR": "325/660R13",
-    "tune": {
-     "torquePeak": 0.8,
-     "powerPeak": 0.97,
-     "torqueLow": 0.6
-    }
-   },
-   "paints": [
-    "#b3101b",
-    "#aeb3b8",
-    "#18213a",
-    "#0f3d27",
-    "#e5650f",
-    "#3d4249"
-   ],
-   "paintInfo": [
-    {
-     "name": "Racing Red",
-     "hex": "#b3101b",
-     "finish": "metallic"
-    },
-    {
-     "name": "Racing Silver",
-     "hex": "#aeb3b8",
-     "finish": "metallic"
-    },
-    {
-     "name": "Midnight Navy",
-     "hex": "#18213a",
-     "finish": "metallic"
-    },
-    {
-     "name": "Racing Green",
-     "hex": "#0f3d27",
-     "finish": "metallic"
-    },
-    {
-     "name": "Papaya Orange",
-     "hex": "#e5650f",
-     "finish": "metallic"
-    },
-    {
-     "name": "Gunmetal",
-     "hex": "#3d4249",
-     "finish": "metallic"
-    }
-   ],
-   "plate": null,
-   "info": {
-    "engine": "2.4 L V8 (naturally aspirated, 90 deg, 18,000 rpm limit)",
-    "gearbox": "7-speed seamless-shift sequential",
-    "years": "2011",
-    "powerRpm": 17500,
-    "torqueRpm": 14500,
-    "fact": "At racing speed its wings and floor press it onto the track with more than its own weight in downforce."
-   },
-   "driver": {
-    "hip": [
-     0.0,
-     0.24,
-     -0.5
-    ],
-    "wheel": [
-     0.0,
-     0.583,
-     -0.747
-    ]
-   },
-   "plates": null,
-   "materials": [
-    [
-     "^lamp_tail:FER_BLGLOWA$",
-     {
-      "redLens": true,
-      "color": "#c42a24"
-     }
-    ]
-   ]
   }
  ]
 }
