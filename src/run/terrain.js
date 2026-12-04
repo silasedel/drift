@@ -213,6 +213,7 @@ const SIDE_FN = /* glsl */`
     float dr = v.t < 0.0 ? v.P3.x : v.P3.y, cliff = smoothstep(0.5, 6.0, dr) * (1.0 - v.far);
     float kUp = mix(uSide2.x * (0.85 + 0.5 * fbm(wp * 0.02 + 5.0, 2)), 60.0, bore), kDn = mix(mix(uSide2.y, 4.5, cliff), 60.0, bore);
     float h = v.floorY + clamp(M - v.floorY, -x * kDn, x * kUp);
+    float hNat = h;                                                            // [gapB] the ground before the cliff caps it (see below)
     if (cliff > 0.0) {                                                         // a sheer face of at least dr metres, then the slope below
       float cw = max(v.P3.z, 4.0), d2 = x + (fbm(wp * 0.05 + 61.0, 3) - 0.5) * 2.4;
       #ifdef TG_CRUMBLE
@@ -235,6 +236,11 @@ const SIDE_FN = /* glsl */`
       h = min(h, v.floorY - dr * k * cliff + crag);
       #endif
     }
+    // [gapB] the cliff's cap (nothing above the road on the drop side) ends some way out instead of holding the ground at road
+    // level wherever this leg is the nearest: past the foot of the face plus 30-110 m the natural slope comes back, with a
+    // wandering edge. It used to stop only where another leg became the nearest one, so the hill rose there as one vertical
+    // wall along a straight line (Coastal Cliffs: two sheer slabs either side of a flat by the bridge, "a perfect cut").
+    if (cliff > 0.0) { float far0 = max(v.P3.z, 4.0) + dr * 3.0 + 30.0 + (fbm(wp * 0.012 + 44.0, 3) - 0.5) * 40.0; h = mix(h, max(h, hNat), smoothstep(far0, far0 + 80.0, x)); }
     if (v.P3.w > 0.01) { float gd = max(v.P3.x, v.P3.y) + (fbm(wp * 0.03 + 9.0, 3) - 0.5) * 8.0; h = mix(h, min(h, v.floorY - gd), v.P3.w * (1.0 - smoothstep(30.0, 90.0, v.d)) * (1.0 - v.far)); }   // a gorge under a bridge
     if (uEnds.y > 0.5) h = mix(h, M, smoothstep(60.0, 300.0, max(-v.s, v.s - uEnds.x)));   // no bench along the path field's run-out past the ends
     h += (fbm(wp * 0.11 + 40.0, 3) - 0.5) * uWall.z * smoothstep(0.0, 4.0, x);
