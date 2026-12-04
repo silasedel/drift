@@ -23,7 +23,7 @@ create table if not exists public.scores (
   created_at  timestamptz not null default now(),
 
   -- keep these in step with src/drift/namefilter.js and src/drift/leaderboard.js
-  constraint scores_map_check   check (map in ('valley', 'heights', 'redrock', 'ring', 'circuit')),
+  constraint scores_map_check   check (map in ('harbor', 'valley', 'heights', 'coast', 'redrock', 'city', 'sakura', 'island', 'circuit_lap', 'cota_lap')),
   constraint scores_name_check  check (char_length(name) between 2 and 12 and name ~ '^[A-Za-z0-9 _-]+$'),
   constraint scores_score_check check (score between 1 and 1000000),
   constraint scores_car_check   check (char_length(car) <= 40)
@@ -48,7 +48,7 @@ create policy "anon can add scores"
     char_length(name) between 2 and 12
     and name ~ '^[A-Za-z0-9 _-]+$'
     and score between 1 and 1000000
-    and map in ('valley', 'heights', 'redrock', 'ring', 'circuit')
+    and map in ('harbor', 'valley', 'heights', 'coast', 'redrock', 'city', 'sakura', 'island', 'circuit_lap', 'cota_lap')
   );
 
 -- only what the game needs: no update or delete for anon
@@ -60,6 +60,8 @@ Notes:
 - There are no update or delete policies, so with row-level security on, the anon key cannot edit or remove rows.
   To moderate, delete rows yourself in **Table Editor → scores** (you are signed in as the owner there).
 - If you add a map to the game, add its id to both `map in (...)` lists (drop and re-create the constraint and the policy).
+- Circuits (`circuit`, `cota`) rank lap times on boards named `<map>_lap`. The time is stored as a score,
+  `1000000 - milliseconds`, so the usual `score desc` order puts the fastest lap first.
 - The game also re-checks every name it displays, so a name that slips past the database is shown as `PLAYER`.
 
 ## 3. Copy the URL and anon key into the game

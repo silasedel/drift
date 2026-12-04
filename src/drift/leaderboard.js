@@ -80,6 +80,22 @@ const sharedStore = {
   },
 };
 
+// [lap] circuits (difficulty CIRCUIT, open-ended, not practice) are about lap times, not drift points. Their boards live
+// under '<map>_lap' and store the time as a score (SCORE_MAX minus milliseconds), so every backend still sorts highest
+// first and the fastest lap comes out on top. Takes a MAPS def or a Game.maps() row.
+export const isLapMap = (m) => !!m && String(m.difficulty || '').toUpperCase() === 'CIRCUIT' && !m.free && !m.practice && !m.laps;
+export const lapBoard = (map) => String(map) + '_lap';
+export const lapToScore = (sec) => Math.max(1, Math.min(SCORE_MAX, SCORE_MAX - Math.round(Number(sec) * 1000)));
+export const scoreToLap = (score) => (SCORE_MAX - Number(score)) / 1000;
+/** m:ss.cc, or -:--.-- for no time */
+export const fmtLap = (t) => {
+  if (t === null || t === undefined || !isFinite(t)) return '-:--.--';
+  let m = Math.floor(Math.max(0, t) / 60), cs = Math.round((Math.max(0, t) - m * 60) * 100);
+  if (cs >= 6000) { m++; cs -= 6000; }
+  const sec = Math.floor(cs / 100), c = cs - sec * 100;
+  return `${m}:${sec < 10 ? '0' : ''}${sec}.${c < 10 ? '0' : ''}${c}`;
+};
+
 const backend = url && key ? remote : shared ? sharedStore : local;
 let lastSubmit = 0;
 const NO_BOARD = new Set(['lot', 'airfield']);   // [ui] practice maps (difficulty PRACTICE / free): never posted, whatever the caller does
@@ -97,7 +113,7 @@ export const leaderboard = {
     if (!c.ok) throw new Error(c.reason);
     score = Math.round(Number(score));
     if (!(score > 0 && score <= SCORE_MAX)) throw new Error('Score out of range.');
-    if (!map || NO_BOARD.has(String(map))) throw new Error('This map has no leaderboard.');
+    if (!map || NO_BOARD.has(String(map).replace(/_lap$/, ''))) throw new Error('This map has no leaderboard.');
     const now = Date.now(); if (now - lastSubmit < MIN_GAP) throw new Error('Please wait a moment.');
     lastSubmit = now;
     return backend.submit({ map: String(map), name: c.name, score, car: String(car || '').slice(0, 40) });

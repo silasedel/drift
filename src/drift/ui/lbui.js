@@ -3,7 +3,7 @@
 // Network trouble never blocks anything: the board just reads "Leaderboard offline".
 import './leaderboard.css';
 import { h, esc, num, artImg } from './pedals.js';
-import { leaderboard as lb } from '../leaderboard.js';
+import { leaderboard as lb, isLapMap, lapBoard, lapToScore, scoreToLap, fmtLap } from '../leaderboard.js';
 import { cleanName, NAME_MAX } from '../namefilter.js';
 
 const TOP_RESULTS = 5, TOP_PAGE = 10;
@@ -14,14 +14,18 @@ const refocus = (M) => { if (!M.focusEl || !M.focusEl.isConnected) M.focusAuto()
 
 /** results screen: fetch the map's top 5; if the run places, ask for a name, then show the board with the player's row lit */
 export function resultsBoard(M, panel, r, before) {
-  if (!r || !r.map || r.practice || r.map === 'lot' || (M.maps().find((m) => m.id === r.map) || {}).practice || !(r.score > 0)) return;   // practice maps keep no scores
+  if (!r || !r.map || r.practice || r.map === 'lot' || (M.maps().find((m) => m.id === r.map) || {}).practice) return;   // practice maps keep no scores
+  // [lap] circuits post the best lap to their own board ('<map>_lap'): the time rides as a score (higher = faster), shown as a time
+  if (r.lapMode) { if (!(r.bestLap > 0)) return; r = r._lapR || (r._lapR = Object.assign(Object.create(r), { map: lapBoard(r.map), score: lapToScore(r.bestLap) })); }
+  else if (!(r.score > 0)) return;
+  const val = (v) => (r.lapMode ? fmtLap(scoreToLap(v)) : num(v));
   const box = h('div', 'rs-cars lb-res');
   panel.insertBefore(box, before || null);
   const head = (k) => `<span class="k">${k}${where()}</span>`;
   const note = (t) => { box.innerHTML = head('LEADERBOARD') + `<span class="lb-note">${esc(t)}</span>`; refocus(M); };
   const board = (list, mine = -1) => {
     if (!box.isConnected) return;
-    box.innerHTML = head('TOP 5') + (list.length ? list.map((row, i) => `<div class="${i === mine ? 'me' : ''}" title="${esc(row.car)}"><em>${i + 1}</em><span>${esc(row.name)}</span><b>${num(row.score)}</b></div>`).join('') : '<span class="lb-note">No scores yet</span>');
+    box.innerHTML = head('TOP 5') + (list.length ? list.map((row, i) => `<div class="${i === mine ? 'me' : ''}"><em>${i + 1}</em><span>${esc(row.name)}</span><b>${val(row.score)}</b></div>`).join('') : '<span class="lb-note">No scores yet</span>');
     goldMedal(mine === 0);
     refocus(M);
   };
@@ -31,8 +35,8 @@ export function resultsBoard(M, panel, r, before) {
   const ranked = (list, rank, mine, achieved) => {
     if (!box.isConnected) return;
     const top = list.slice(0, TOP_RESULTS);
-    const rows = top.map((row, i) => `<div class="${i === mine ? 'me' : ''}" title="${esc(row.car)}"><em>${i + 1}</em><span>${esc(row.name)}</span><b>${num(row.score)}</b></div>`).join('');
-    const you = rank > TOP_RESULTS ? `<div class="me"><em>${rank > RANKED ? '—' : rank}</em><span>${esc(lb.lastName() || 'YOU')}</span><b>${num(Math.round(r.score))}</b></div>` : '';
+    const rows = top.map((row, i) => `<div class="${i === mine ? 'me' : ''}"><em>${i + 1}</em><span>${esc(row.name)}</span><b>${val(row.score)}</b></div>`).join('');
+    const you = rank > TOP_RESULTS ? `<div class="me"><em>${rank > RANKED ? '—' : rank}</em><span>${esc(lb.lastName() || 'YOU')}</span><b>${val(Math.round(r.score))}</b></div>` : '';
     const badge = achieved ? `<span class="lb-ach${rank === 1 ? ' gold' : ''}">${esc(achieved)}</span>` : '';
     box.innerHTML = head(rank <= RANKED ? `YOU RANK #${rank}` : 'LEADERBOARD') + badge + (list.length ? rows + you : '<span class="lb-note">No scores yet</span>');
     goldMedal(rank === 1);
@@ -114,24 +118,25 @@ export function resultsBoard(M, panel, r, before) {
   }
 }
 
-/** main menu → LEADERBOARDS: a tab per map (not the lot), top 10 with rank, name, score and car */
+/** main menu → LEADERBOARDS: a tab per map (not the lot), top 10 with rank, name and score (lap time on circuits) */
 export function boardsPage(M) {
   M.view = 'leaderboards';
   const { body } = M.pageShell('LEADERBOARDS', { sub: `TOP ${TOP_PAGE}${where()}` });
   const wrap = h('div', 'lb-page', body);
   const tabs = h('div', 'fm-seg wide', wrap), card = h('div', 'fm-card lb-card', wrap);
-  const maps = M.maps().filter((m) => m.id !== 'lot' && !m.practice);   // [ui] practice maps have no board
+  const maps = (M.selectableMaps ? M.selectableMaps() : M.maps()).filter((m) => m.id !== 'lot' && !m.practice);   // [ui] practice maps have no board; [lb] nor do maps players cannot pick (the Ring)
   if (!maps.length) { card.innerHTML = '<div class="lb-note">No maps</div>'; return; }
   const me = lb.lastName();
   let cur = (maps.find((m) => m.id === (M.g.save && M.g.save.map)) || maps[0]).id, token = 0;
   const show = (id) => {
     cur = id; const t = ++token, m = maps.find((x) => x.id === id);
     tabs.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.m === id));
+    const lap = isLapMap(m);   // [lap] circuits: fastest laps, lowest time first
     card.innerHTML = `<div class="fm-card-h"><b>${esc(m.name)}</b><span>${esc(m.difficulty || '')}${m.loop ? (m.laps ? ` · ${m.laps} LAPS` : ' · BEST LAP') : ''}</span></div><div class="lb-note">LOADING…</div>`;
-    lb.top(id, TOP_PAGE).then((list) => {
+    lb.top(lap ? lapBoard(id) : id, TOP_PAGE).then((list) => {
       if (t !== token || !card.isConnected) return;
-      const rows = list.map((row, i) => `<div class="lb-row${me && row.name === me ? ' me' : ''}"><em>${i + 1}</em><span class="n">${esc(row.name)}</span><span class="c">${esc(row.car || '–')}</span><b>${num(row.score)}</b></div>`).join('');
-      card.querySelector('.lb-note').outerHTML = list.length ? `<div class="lb-table"><div class="lb-row hd"><em>#</em><span class="n">NAME</span><span class="c">CAR</span><b>SCORE</b></div>${rows}</div>` : '<div class="lb-note">No scores yet. Be the first.</div>';
+      const rows = list.map((row, i) => `<div class="lb-row${me && row.name === me ? ' me' : ''}"><em>${i + 1}</em><span class="n">${esc(row.name)}</span><b>${lap ? fmtLap(scoreToLap(row.score)) : num(row.score)}</b></div>`).join('');
+      card.querySelector('.lb-note').outerHTML = list.length ? `<div class="lb-table"><div class="lb-row hd"><em>#</em><span class="n">NAME</span><b>${lap ? 'LAP TIME' : 'SCORE'}</b></div>${rows}</div>` : `<div class="lb-note">${lap ? 'No lap times yet. Set the first.' : 'No scores yet. Be the first.'}</div>`;
     }).catch(() => { if (t === token && card.isConnected) card.querySelector('.lb-note').textContent = OFFLINE; });
   };
   for (const m of maps) {

@@ -57,7 +57,7 @@ export class DriftHUD {
         <div class="dh-free">FREE RUN</div>
       </div>
       <div class="dh-tr">
-        <div class="dh-k">SCORE</div>
+        <div class="dh-k dh-sk">SCORE</div>
         <div class="dh-score">0</div>
         <div class="dh-stars">${`<i>${ICON.star}</i>`.repeat(3)}</div>
         <div class="dh-next"><span class="dh-nk"></span><b class="dh-nv"></b></div>
@@ -84,7 +84,7 @@ export class DriftHUD {
     this.n = {
       time: q('.dh-time'), tl: q('.dh-tl'), rfill: q('.dh-rfill'), rmark: q('.dh-rmark'), rp: q('.dh-rp'),
       score: q('.dh-score'), stars: [...el.querySelectorAll('.dh-stars i')], nk: q('.dh-nk'), nv: q('.dh-nv'), nbar: q('.dh-nbar i'), next: q('.dh-tr'),
-      best: q('.dh-best'), bestV: q('.dh-best b'),
+      best: q('.dh-best'), bestV: q('.dh-best b'), bestK: q('.dh-best span'), sk: q('.dh-sk'), lapscK: q('.dh-lapsc span'),
       drift: q('.dh-drift'), gfill: q('.g-fill'), gmark: q('.g-mark'), ang: q('.dh-ang b'), grade: q('.dh-grade'),
       chain: q('.dh-chain'), cv: q('.dh-cv'), mult: q('.dh-mult'), ctime: q('.dh-ctime'), ctimeI: q('.dh-ctime i'),
       pops: q('.dh-pops'), warn: q('.dh-warn'), warnT: q('.dh-warn span'), count: q('.dh-count'), countT: q('.dh-count b'),
@@ -187,12 +187,26 @@ export class DriftHUD {
     const ctLow = chainOn && ct < 30;
     if (ctLow !== c.ctLow) { c.ctLow = ctLow; n.ctime.classList.toggle('low', ctLow); }
 
+    // ---- [lap] circuits: the top right is a lap timer (this lap, best lap, last lap) instead of the score
+    const lapMode = !!d.lapMode;
+    if (lapMode !== c.lapMode) {
+      c.lapMode = lapMode; c.sv = c.best = c.lsc = c.lt = c.bl = c.ll = undefined;
+      n.next.classList.toggle('lapmode', lapMode);
+      n.sk.textContent = lapMode ? 'LAP TIME' : 'SCORE'; n.bestK.textContent = lapMode ? 'BEST LAP' : 'BEST'; n.lapscK.textContent = lapMode ? 'LAST LAP' : 'THIS LAP';
+    }
+    if (lapMode) {
+      const lt = Math.round((d.lapTime || 0) * 100);
+      if (lt !== c.lt) { c.lt = lt; n.score.textContent = fmtTime(lt / 100); }
+      const bl = d.bestLap > 0 ? Math.round(d.bestLap * 100) : -1, ll = d.lastLap > 0 ? Math.round(d.lastLap * 100) : -1;
+      if (bl !== c.bl) { c.bl = bl; n.best.classList.remove('off'); n.bestV.textContent = bl < 0 ? '-:--.--' : fmtTime(bl / 100); }
+      if (ll !== c.ll) { c.ll = ll; n.lapsc.classList.remove('off'); n.lapscV.textContent = ll < 0 ? '-:--.--' : fmtTime(ll / 100); }
+    }
     // ---- banked score, stars, next target
     const score = Math.max(0, Math.round(d.score || 0));
     if (score < this.vScore) this.vScore = score;
     else if (score > this.vScore) this.vScore = Math.min(score, this.vScore + Math.max(1, (score - this.vScore) * Math.min(1, dt * 7)));
     const sv = Math.round(this.vScore);
-    if (sv !== c.sv) { c.sv = sv; n.score.textContent = num(sv); }
+    if (sv !== c.sv && !lapMode) { c.sv = sv; n.score.textContent = num(sv); }
     const tg = d.targets || null, tKey = tg ? `${tg.bronze}|${tg.silver}|${tg.gold}` : '';
     if (tKey !== c.tKey) { c.tKey = tKey; c.stars = -1; c.nb = -1; n.next.classList.toggle('no-targets', !tg); }
     if (tg) {
@@ -209,7 +223,7 @@ export class DriftHUD {
       if (nb !== c.nb) { c.nb = nb; n.nbar.style.transform = `scaleX(${nb / 100})`; }
     }
     const best = d.best === null || d.best === undefined ? -1 : Math.round(d.best);
-    if (best !== c.best) { c.best = best; n.best.classList.toggle('off', best < 0); if (best >= 0) n.bestV.textContent = num(best); }
+    if (best !== c.best && !lapMode) { c.best = best; n.best.classList.toggle('off', best < 0); if (best >= 0) n.bestV.textContent = num(best); }
 
     // ---- time / progress
     const tcs = Math.round((d.time || 0) * 100);
@@ -233,7 +247,7 @@ export class DriftHUD {
       if (was > 0 && lap > was) this.popup(laps && lap === laps ? 'FINAL LAP' : 'LAP ' + lap + (laps ? ' / ' + laps : ''), 'link');
     }
     const lsc = lap > 0 && d.lapScore !== undefined && d.lapScore !== null ? Math.round(d.lapScore) : -1;
-    if (lsc !== c.lsc) { c.lsc = lsc; n.lapsc.classList.toggle('off', lsc < 0); if (lsc >= 0) n.lapscV.textContent = num(lsc); }
+    if (lsc !== c.lsc && !lapMode) { c.lsc = lsc; n.lapsc.classList.toggle('off', lsc < 0); if (lsc >= 0) n.lapscV.textContent = num(lsc); }
 
     // ---- warnings (explicit setWarning wins, then WRONG WAY, then OFF ROAD)
     const w = this.warnText || (d.wrongWay ? 'WRONG WAY' : '');   // [lead] no OFF ROAD banner: the grass and the shake already say so

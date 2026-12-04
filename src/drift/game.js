@@ -18,6 +18,7 @@ const LOADS = { started: 0, done: 0 };
 const painted = () => (typeof document !== 'undefined' && document.hidden ? Promise.resolve() : new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0))));
 import { Multiplayer } from './mp.js';
 import { MAPS, MAP_ORDER } from './maps.js';
+import { isLapMap, fmtLap } from './leaderboard.js';   // [lap] circuits are timed by the lap
 import { prepareMap, updateCones, resetCones, collideSolids } from './world.js';
 import { impactsFor } from './impacts.js';   // [coll]
 import { overWater, startFall, stepFall, syncFall, watchFall, fallCamera } from './waterfall.js';   // [coll] off the quay / jetty into the water
@@ -438,7 +439,7 @@ export class Game {
     this.parkCar();
     this.scoring.reset(); this.skids && this.skids.clear(); this.smoke && this.smoke.clear(); resetCones(this.level);
     this.damage && this.damage.reset();   // [dmg]
-    this.run = { countdown: 3.4, last: 4, time: 0, finished: false, finishT: 0, wrongT: 0, limit: def.timeLimit || 0, free: !!def.free, loop: !!(this.level.road && this.level.road.loop), lap: 1, laps: [], cross: 0, lapScore0: 0, lapTime0: 0, best0: this.save.bests[this.mapId] || null };   // [lb] best0: the best before this run (loop maps update bests lap by lap)
+    this.run = { countdown: 3.4, last: 4, time: 0, finished: false, finishT: 0, wrongT: 0, limit: def.timeLimit || 0, free: !!def.free, loop: !!(this.level.road && this.level.road.loop), lap: 1, laps: [], cross: 0, lapScore0: 0, lapTime0: 0, best0: this.save.bests[this.mapId] || null, circuit: isLapMap(def), lapBest0: (this.save.lapBests || {})[this.mapId] || null };   // [lap] circuit: best lap time instead of score   // [lb] best0: the best before this run (loop maps update bests lap by lap)
     this.state = 'countdown'; this.fade = 1; this.cam.init = false; this.acc = 0;
     if (this.mp && this.mp.holdFor && this.mp.holdFor(this.mapId)) { this.run.hold = true; this.run.holdT = 0; }   // [mp] wait on the grid until everyone has loaded
     document.body.classList.add('ingame');
@@ -461,6 +462,7 @@ export class Game {
   finish() {
     const def = MAPS[this.mapId], sc = this.scoring, R = this.run; if (R.finished) return;
     R.finished = true; sc.finish();
+    if (R.circuit) { this.finishLaps(def, sc, R); return; }   // [lap]
     const lapBest = R.loop && !def.laps && R.laps.length ? Math.max(...R.laps.map((l) => l.score)) : null, score = lapBest ?? sc.score, t = def.targets || {};   // [lb] loop maps (ended from pause) score their best lap, like bests and the per-lap targets
     const stars = lapBest !== null ? (score >= t.gold ? 3 : score >= t.silver ? 2 : score >= t.bronze ? 1 : 0) : sc.stars(def.targets), prev = R.loop ? R.best0 : this.save.bests[this.mapId], isBest = !prev || score > prev.score;   // [lb]
     if (isBest && !R.free && (!R.loop || def.laps)) this.save.bests[this.mapId] = { score: sc.score, stars, time: +sc.stats.time.toFixed(2) };   // [lb] loop bests are saved in lapDone()
@@ -470,10 +472,25 @@ export class Game {
     this.audio.play('bank', { intensity: 1 }); this.hud.toast(R.free ? 'SESSION OVER' : 'RUN COMPLETE', R.free ? '' : score.toLocaleString('en-US') + ' PTS', 2.2);   // [lb] score ([ui] none on practice maps)
   }
 
+  // [lap] a circuit session ends from pause (END SESSION): the results rank its best lap time (lower is better); no drift score
+  finishLaps(def, sc, R) {
+    const times = R.laps.map((l) => l.time).filter((t) => t > 0), best = times.length ? Math.min(...times) : null, prev = R.lapBest0 ? R.lapBest0.time : null;
+    const isBest = best !== null && (prev === null || best < prev), i = MAP_ORDER.indexOf(this.mapId);
+    this.saveSoon();
+    this.results = { lapMode: true, practice: false, map: this.mapId, mapName: def.name, car: this.save.car, score: 0, bestLap: best, lastLap: times.length ? times[times.length - 1] : null, prevBestLap: prev, laps: R.laps.slice(), isBest, stars: 0, time: sc.stats.time, longestChain: sc.stats.longestChain, bestAngle: Math.round(sc.stats.bestAngle), topSpeedKmh: Math.round(sc.stats.topSpeed), hits: sc.stats.hits, drifts: sc.stats.drifts, wallTaps: sc.stats.wallTaps, links: sc.stats.links, next: MAP_ORDER[i + 1] || null };
+    this.audio.play('bank', { intensity: 1 }); this.hud.toast('SESSION OVER', best !== null ? 'BEST LAP ' + fmtLap(best) : '', 2.2);
+  }
+
   // a lap of a closed circuit: there is no finish, every lap is scored on its own and the best one is kept
   lapDone() {
     const R = this.run, sc = this.scoring, def = MAPS[this.mapId], total = sc.score + Math.round(sc.chain);
     const lap = { score: total - R.lapScore0, time: +(R.time - R.lapTime0).toFixed(2) }; R.laps.push(lap); R.lap = R.laps.length + 1; R.lapScore0 = total; R.lapTime0 = R.time;
+    if (R.circuit) {   // [lap] circuits keep the fastest lap per map (save.lapBests) and announce the time
+      const lb = this.save.lapBests || (this.save.lapBests = {}), pb = lb[this.mapId], best = !pb || lap.time < pb.time;
+      if (best) { lb[this.mapId] = { time: lap.time, car: this.save.car }; this.saveSoon(); }
+      this.hud.toast('LAP ' + R.laps.length + (best ? ' · NEW BEST' : ''), fmtLap(lap.time), 2.4); this.audio.play('bank', { intensity: best ? 1 : 0.6 });
+      return;
+    }
     const t = def.targets || {}, stars = lap.score >= t.gold ? 3 : lap.score >= t.silver ? 2 : lap.score >= t.bronze ? 1 : 0, prev = this.save.bests[this.mapId];
     const best = !def.laps && (!prev || lap.score > prev.score); if (best) { this.save.bests[this.mapId] = { score: lap.score, stars, time: lap.time }; this.saveSoon(); }
     this.hud.toast('LAP ' + R.laps.length + (def.laps ? ' / ' + def.laps : '') + (best ? ' · NEW BEST' : ''), lap.score.toLocaleString('en-US') + ' PTS', 2.4); this.audio.play('bank', { intensity: best ? 1 : 0.6 });
@@ -778,7 +795,7 @@ export class Game {
     if (this.smoke && this.model.taillights && MAPS[this.mapId].night) { const tl = this.model.taillights; for (let i = 0; i < 2 && i < tl.length; i++) { _v.copy(tl[i]); this.model.root.localToWorld(_v); this.smoke.setLight(i, _v, (this._tlc || (this._tlc = new THREE.Color())).setRGB(1, 0.1, 0.05).multiplyScalar(0.1 + v.brake * 0.45), 3.6); } }
     this.audio.update && this.audio.update(dt, { rpm: v.rpm, throttle: v.throttle, load, speed: v.speed, slip: this._slipN || (this._slipN = [0, 0, 0, 0]), surface: v.surf[2] === 'road' || v.surf[2] === 'kerb' ? 'road' : v.surf[2] === 'sand' ? 'sand' : 'grass', limiter: v.limiter, boost: v.S.turbo ? v.boost : 0, inside: this.cam.mode === 'hood', surfaces: v.surf, wet: (MAPS[this.mapId].road || {}).wet || 0, handbrake: v.handbrake, clutch: !!inp.clutch, ...this.earProbe(dt, v), water: road.track && road.track.val('river', v.hintS) > 0.5 ? clamp(1 - Math.abs((v.t || 0) - road.track.val('riverT', v.hintS)) / 60, 0, 1) : 0 });
     for (let i = 0; i < 4; i++) this._slipN[i] = clamp((v.slipV[i] - 1.5) / 10, 0, 1);
-    this.remote.hud(dt, { spd: Math.round(v.speed * 3.6), gear: v.gear, rpm01: +rpm01.toFixed(2), score: sc.score + Math.round(sc.chain), mult: sc.mult, pr: this.run && this.run.free ? 1 : 0, slip: +Math.max(this._slipN[2], this._slipN[3]).toFixed(2), ang: Math.round(sc.angle || 0), drift: sc.drifting ? 1 : 0, grade: sc.grade || '', man: this.settings.transmission === 'manual' ? 1 : 0, lim: v.limiter ? 1 : 0, red: v.S.redline, unit: this.settings.units === 'mph' ? 'mph' : 'kmh' });
+    this.remote.hud(dt, { spd: Math.round(v.speed * 3.6), gear: v.gear, rpm01: +rpm01.toFixed(2), score: sc.score + Math.round(sc.chain), mult: sc.mult, pr: this.run && (this.run.free || this.run.circuit) ? 1 : 0, slip: +Math.max(this._slipN[2], this._slipN[3]).toFixed(2), ang: Math.round(sc.angle || 0), drift: sc.drifting ? 1 : 0, grade: sc.grade || '', man: this.settings.transmission === 'manual' ? 1 : 0, lim: v.limiter ? 1 : 0, red: v.S.redline, unit: this.settings.units === 'mph' ? 'mph' : 'kmh' });
   }
 
   // put the 3D model where the physics says
@@ -875,6 +892,8 @@ export class Game {
     d.angle = sc.angle; d.drifting = sc.drifting; d.grade = sc.grade; d.score = sc.score; d.chain = Math.round(sc.chain); d.mult = sc.mult; d.chainT = sc.chainT;
     d.progress = R.loop ? clamp(road.lapS(v.hintS) / road.lapLength, 0, 1) : R.free ? (R.limit ? clamp(R.time / R.limit, 0, 1) : null) : clamp((v.hintS - road.sStart) / (road.sFinish - road.sStart), 0, 1);
     if (R.loop) { d.lap = Math.min(R.lap, def.laps || R.lap); d.laps = def.laps || 0; d.lapScore = sc.score + Math.round(sc.chain) - R.lapScore0; }
+    d.lapMode = !!R.circuit;   // [lap] the top right shows this lap's time, the best lap and the last lap instead of the score
+    if (R.circuit) { const pb = (this.save.lapBests || {})[this.mapId]; d.lapTime = R.time - R.lapTime0; d.bestLap = pb ? pb.time : null; d.lastLap = R.laps.length ? R.laps[R.laps.length - 1].time : null; }
     d.practice = R.free; d.time = R.limit ? Math.max(0, R.limit - R.time) : R.time; d.best = R.free ? null : (this.save.bests[this.mapId] || {}).score ?? null; d.targets = null;   // [lead] no bronze / silver / gold on the HUD
     d.offRoad = v.surf[0] !== 'road' && v.surf[1] !== 'road' && v.surf[2] !== 'road' && v.surf[3] !== 'road' && v.surf[2] !== 'kerb'; d.wrongWay = R.wrongT > 1.2; d.touch = this.isTouch && !this.remote.active;
     this.hud.update(d, dt);

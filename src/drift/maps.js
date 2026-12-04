@@ -25,7 +25,7 @@ const common = { micro: 0.35, floorBump: 1.1, spireH: [0, 0], shadowSoft: 1.4 };
 export const MAPS = {
   // ---------------------------------------------------------------- practice: neon city lot (night)
   lot: {
-    id: 'lot', name: 'THE LOT', sub: 'Open practice pad under the neon skyline', difficulty: 'PRACTICE', song: 'quarter', free: true,
+    id: 'lot', name: 'THE LOT', sub: 'Neon city lot', difficulty: 'PRACTICE', song: 'quarter', free: true,
     env: { ...LEVELS.quarter.env, sunIntensity: 1.5, ambient: 1.25, weather: 'none', fogDensity: 0.00016, bloom: [0.42, 0.6, 0.9] },
     biome: { ...LEVELS.quarter.biome, ...common, city: null, warp: 0, micro: 0, floorBump: 0, mtnAmp: 0, tree: { thresh: 2, slopeMax: 0, line: 0 } },
     terrain, shadowExtent: 80, night: 1,
@@ -36,7 +36,7 @@ export const MAPS = {
   },
   // ---------------------------------------------------------------- easy: sunset river valley
   valley: {
-    id: 'valley', name: 'SKYREACH VALLEY', sub: 'Wide, flowing sweepers along the river', difficulty: 'EASY', song: 'hub',
+    id: 'valley', name: 'SKYREACH VALLEY', sub: 'Riverside sweepers', difficulty: 'EASY', song: 'hub',
     env: { ...LEVELS.gorge.env, weather: 'none', sunDir: sun(-8, 31), sunIntensity: 4.4, ambient: 2.9, hemiSky: 0xcdd3e4, hemiGround: 0x9c8e7c, envIntensity: 0.34, sunColor: 0xffcf9e, rays: 0.3, sunGlow: 0.4, bloom: [0.14, 0.5, 1.05], contrast: 1.06 },
     biome: { ...LEVELS.gorge.biome, ...common, warp: 0.14, wallRough: 9, terraceH: 16, mtnAmp: 420, rimFar: 120, tree: { thresh: 0.3, slopeMax: 0.5, line: 220 } },
     terrain, shadowExtent: 75, riverSide: 1,
@@ -67,7 +67,7 @@ export const MAPS = {
   },
   // ---------------------------------------------------------------- medium: alpine pass
   heights: {
-    id: 'heights', name: 'GLACIER PASS', sub: 'Alpine descent with real hairpins', difficulty: 'MEDIUM', song: 'heights',
+    id: 'heights', name: 'GLACIER PASS', sub: 'Alpine hairpins', difficulty: 'MEDIUM', song: 'heights',
     env: { ...LEVELS.heights.env, weather: 'none', sunDir: sun(40, 46), ambient: 2.2 },
     biome: { ...LEVELS.heights.biome, ...common, warp: 0.12, wallRough: 10, terraceH: 18, mtnAmp: 620, rimFar: 160, coverAlt: 250, coverSoft: 30, tree: { thresh: 0.34, slopeMax: 0.5, line: 160 }, flora: { ...LEVELS.heights.biome.flora, snowAbove: 250 } },
     terrain, shadowExtent: 70,
@@ -100,7 +100,7 @@ export const MAPS = {
   },
   // ---------------------------------------------------------------- hard: red desert canyon
   redrock: {
-    id: 'redrock', name: 'RED ROCK', sub: 'Desert switchbacks and slot canyons lined with concrete', difficulty: 'HARD', song: 'wastes',
+    id: 'redrock', name: 'RED ROCK', sub: 'Utah sandstone desert', difficulty: 'HARD', song: 'wastes',
     env: { ...LEVELS.wastes.env, weather: 'none', sunDir: sun(-60, 58), ambient: 2.4 },
     biome: { ...LEVELS.wastes.biome, ...common, warp: 0.1, wallRough: 7, terraceH: 34, terraceLedge: 0.72, mtnAmp: 180, rimFar: 110, tree: { thresh: 0.5, slopeMax: 0.3, line: 30 } },   // [rr] terraceH / Ledge: mesa steps (flat treads, ~35 m escarpments)
     terrain, shadowExtent: 65,
@@ -136,7 +136,7 @@ export const MAPS = {
   // ---------------------------------------------------------------- extreme: orbital station trench
   ring: {
     laps: 2,   // [lead] a race: two laps, then the results show the total time and score
-    id: 'ring', name: 'THE RING', sub: 'A drift deck in orbit: wide steel lanes, big sweepers, the Earth turning below', difficulty: 'EXTREME', song: 'ring',
+    id: 'ring', name: 'THE RING', sub: 'Orbital drift deck', difficulty: 'EXTREME', song: 'ring',
     env: { ...LEVELS.ring.env, weather: 'none', sunDir: sun(52, 34), sunColor: 0xfff4e6, sunIntensity: 5.2, ambient: 0.9, hemiSky: 0x8c9cc8, hemiGround: 0x3c4250, fogDensity: 0.00004, fogUniform: 0, rays: 0.15, bloom: [0.3, 0.5, 1.0] },
     biome: { ...LEVELS.ring.biome, ...common, city: null, warp: 0, micro: 0, floorBump: 0, terraceH: 6, wallK: 2, mtnAmp: 0, tree: { thresh: 2, slopeMax: 0, line: 0 } },
     terrain, shadowExtent: 60, hull: 1,
@@ -177,7 +177,7 @@ export const MAPS = {
 const CIRCUIT_GROUND = { w: 46, rw: 6.5, rim: 14, run: 110, river: 0, mamp: 0, rough: 0, meander: 0, terrace: 0 };
 const CIRCUIT_BIOME = { warp: 0, floorBump: 0, wallRough: 1.5, mtnAmp: 0, rimFar: 0, terraceH: 0 };   // the rise falls back to nothing before the baked terrain ends, so its edge never shows as a cliff
 MAPS.circuit = {
-  id: 'circuit', name: 'SKYREACH CIRCUIT', sub: 'Grand Prix circuit: a long straight, fast esses, one hairpin and no finish line', difficulty: 'CIRCUIT', song: 'hub', loop: true, like: 'valley', audioLike: 'valley', backdrop: 'circuit',
+  id: 'circuit', name: 'SKYREACH CIRCUIT', sub: 'Mountain GP circuit', difficulty: 'CIRCUIT', song: 'hub', loop: true, like: 'valley', audioLike: 'valley', backdrop: 'circuit',
   env: { ...MAPS.valley.env }, biome: { ...MAPS.valley.biome, warp: 0.05, floorBump: 0, wallRough: 3, mtnAmp: 0, rimFar: 0, terraceH: 0 },   // forested foothills: soft slopes, no cliffs or terraces
   terrain, shadowExtent: 75,
   // [td] concrete blocks with tire walls on the outside of the corners, wide flat race curbs, a 20-slot grid
@@ -209,7 +209,7 @@ MAPS.circuit = {
 // A simplified take on a well-known Texas layout, run anticlockwise: a steep climb to a blind hairpin, downhill esses,
 // a long back straight, a stadium section and a triple-apex right. Borrows the circuit's look, ground and dressing.
 MAPS.cota = {
-  id: 'cota', name: 'LONE STAR CIRCUIT', sub: 'Hill-country Grand Prix track: the climb to Turn 1, downhill esses, the stadium', difficulty: 'CIRCUIT', song: 'hub', loop: true, like: 'circuit', audioLike: 'valley', backdrop: 'cota',
+  id: 'cota', name: 'LONE STAR CIRCUIT', sub: 'Texas GP circuit', difficulty: 'CIRCUIT', song: 'hub', loop: true, like: 'circuit', audioLike: 'valley', backdrop: 'cota',
   env: { ...MAPS.valley.env }, biome: { ...MAPS.valley.biome, ...CIRCUIT_BIOME },
   terrain, shadowExtent: 75,
   road: { barrier: 'circuit', railOffset: 6, shoulder: 'grass', centre: 'none', kerbs: true, startOffset: 60, kerbWidth: [1.6, 2.1], gridSlots: 20, cornerMaxR: 200, tower: 1, tex: { asphalt: 'asphalt', concrete: 'concrete' } },
@@ -242,7 +242,7 @@ MAPS.cota = {
 const HARBOR_PRE = [S(50), A(150, 25), S(36)], HARBOR_POST = [S(130), A(140, -30), S(70)];
 const harborRail = () => 'hide';
 MAPS.harbor = {
-  id: 'harbor', name: 'HARBOR YARD', sub: 'Container port on a grey sea-fog day: drift the stacks', difficulty: 'EASY', song: 'quarter', like: 'lot', audioLike: 'lot', backdrop: 'harbor', night: 0,
+  id: 'harbor', name: 'HARBOR YARD', sub: 'Foggy container port', difficulty: 'EASY', song: 'quarter', like: 'lot', audioLike: 'lot', backdrop: 'harbor', night: 0,
   env: { ...MAPS.lot.env }, biome: { ...MAPS.lot.biome, riverDepth: 0, water: { shallow: 0x1d3a42, deep: 0x061218, foam: 0x8fa0a4, flow: 0.25, bed: 0x1a2226 } },   // dark harbor water below the quay
   terrain, shadowExtent: 80, riverSide: -1, waterFall: { below: 1.0 },   // [assets] water 1.3 m below the road (WATER_DROP): splash 1.0 m down
   // the whole width between the stacks is paved (no shoulder to drop onto: the old 6.5 m concrete apron counted as off-road
@@ -287,7 +287,7 @@ MAPS.harbor = {
 // water-filled barriers, cones and parked cars. Buildings are the library's office blocks and storefronts (dress_city.js).
 const CITY_PRE = [S(50), A(120, -30), S(36)], CITY_POST = [S(130), A(120, 30), S(70)];
 MAPS.city = {
-  id: 'city', name: 'NIGHT CITY', sub: 'Downtown after midnight: a street takeover through the grid, the on-ramp loop, the viaduct and a tunnel', difficulty: 'HARD', song: 'quarter', like: 'lot', audioLike: 'lot', backdrop: 'city', night: 1,
+  id: 'city', name: 'NIGHT CITY', sub: 'Downtown at night', difficulty: 'HARD', song: 'quarter', like: 'lot', audioLike: 'lot', backdrop: 'city', night: 1,
   env: { ...MAPS.lot.env }, biome: { ...MAPS.lot.biome, baseY: 19 },   // [city2] far ground level (the drops below take it ~7.6 m lower, under the city's own streets and lots; was the mid road height)
   terrain, shadowExtent: 70,
   road: { barrier: 'concrete', barrierShow: ['ramp', 'viaduct'], closureProps: false, railOffset: 0.3, shoulder: 'road', surface: 'road', wet: 0, centre: 'double', lanes: 2, edgeLine: false, lineColor: 0xd8b048, kerbs: false, cornerMaxR: 90, patchOpacity: 0.16, ...ends(CITY_PRE, CITY_POST), tex: { asphalt: 'asphalt', concrete: 'concrete' } },
@@ -329,7 +329,7 @@ const islandRail = (side, s, fall, tr) => {
 const islandInTag = (tag, pad = 0) => (s, tr) => { const w = tr.wrap(s); return tr.tags.some((g) => g.tag === tag && w > g.s0 - pad && w < g.s1 + pad); };
 MAPS.island = {
   laps: 2,   // [ui] a closed loop that is not a circuit: two laps, then the results (like the Ring)
-  id: 'island', name: 'VOLCANO ISLAND', sub: 'Two laps of the island: lava-field chicanes, the jetty over the sea, a climb round the inlet to the cliff top, hairpins and the lava canyon', difficulty: 'EXTREME', song: 'hub', loop: true, like: 'valley', audioLike: 'valley', backdrop: 'none',   // [isl] no painted strip: the real sea runs to the horizon
+  id: 'island', name: 'VOLCANO ISLAND', sub: 'Lava fields, sea cliffs', difficulty: 'EXTREME', song: 'hub', loop: true, like: 'valley', audioLike: 'valley', backdrop: 'none',   // [isl] no painted strip: the real sea runs to the horizon
   respawnOff: { far: 16, time: 1.4 },   // [isl2] off the cliff-top run: fade and back on the course (game.js watchOffTrack)
   waterFall: { below: 3.2, where: islandInTag('bridge', 30) },   // [isl2] off the jetty deck (3.4 m above the sea): splash, sink, back where you fell
   env: { ...MAPS.valley.env }, biome: { ...MAPS.valley.biome, warp: 0.03, wallRough: 2, terraceH: 0, mtnAmp: 80, rimFar: 9, riverDepth: 5, sea: { level: 0.9 }, water: { shallow: 0x2fb8b0, deep: 0x0a4f78, foam: 0xf4f8f8, flow: 0.4, bed: 0x6a6052, surf: 0.85 },
@@ -437,7 +437,7 @@ const sakuraRail = (side, s, fall, tr) => {
   return 'rail';
 };
 MAPS.sakura = {
-  id: 'sakura', name: 'SAKURA PASS', sub: 'A touge on the edge of the mountain: hairpins, two tunnels, the sea far below', difficulty: 'EXTREME', song: 'heights', like: 'valley', audioLike: 'heights', backdrop: 'none',   // [isl] no painted strip: its foreground trees stood in front of the real slopes
+  id: 'sakura', name: 'SAKURA PASS', sub: 'Cherry-blossom touge', difficulty: 'EXTREME', song: 'heights', like: 'valley', audioLike: 'heights', backdrop: 'none',   // [isl] no painted strip: its foreground trees stood in front of the real slopes
   respawnOff: { far: 16, time: 1.4 },   // [sak] off the edge or far off the road: fade and back on the course (game.js watchOffTrack)
   env: { ...MAPS.valley.env }, biome: { ...MAPS.valley.biome, warp: 0.1, wallRough: 8, terraceH: 14, mtnAmp: 0, rimFar: 150,
     side: { up: [0.3, -1], rise: 0.5, fall: 0.85, crest: 170, floor: 115, cut: 1.15, fill: 0.95, shoulder: 2.2, detail: 16, spur: 16, edge: 420 },   // [sak] terrain.js TG_SIDE
@@ -479,7 +479,7 @@ MAPS.sakura = {
 // ---------------------------------------------------------------- [td] practice 2: abandoned airfield at golden hour
 // One straight 'track' whose paved half-width is the whole pad (see dress_airfield.js for what is painted and parked on it).
 MAPS.airfield = {
-  id: 'airfield', name: 'AIRFIELD', sub: 'Abandoned runway at golden hour: all the room you want', difficulty: 'PRACTICE', song: 'hub', free: true, like: 'cota', audioLike: 'valley', backdrop: 'none',   // [isl] the real tree line and hangars on the horizon instead of a painted strip
+  id: 'airfield', name: 'AIRFIELD', sub: 'Runway and hangars', difficulty: 'PRACTICE', song: 'hub', free: true, like: 'cota', audioLike: 'valley', backdrop: 'none',   // [isl] the real tree line and hangars on the horizon instead of a painted strip
   env: { ...MAPS.valley.env }, biome: { ...MAPS.valley.biome, ...CIRCUIT_BIOME },
   terrain, shadowExtent: 80,
   road: { style: 'pad', barrier: 'guardrail', railOffset: 55, shoulder: 'grass', surface: 'road', centre: 'none', kerbs: false, startOffset: 200, finishOffset: -80, tex: { asphalt: 'concrete', rail: 'metal_rail', concrete: 'concrete' } },

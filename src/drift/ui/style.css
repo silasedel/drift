@@ -1434,3 +1434,12 @@ body:has(.fm-loading:not(.out)) .mp-tags { visibility: hidden; }
 .st-sl.focus::-webkit-slider-thumb { box-shadow: 0 0 0 2px #fff, 0 0 0.8rem rgba(255, 45, 85, 0.9); }
 .st-sl.focus::-moz-range-thumb { box-shadow: 0 0 0 2px #fff, 0 0 0.8rem rgba(255, 45, 85, 0.9); }
 :is(.fm-layer, .fm-modal) .lb-in.focus { border-color: var(--acc); box-shadow: 0 0 0 1px var(--acc), 0 0 1rem rgba(255, 45, 85, 0.45); }
+
+/* [lap] circuits: the HUD's top right is a lap timer (this lap big, best and last lap under it) */
+.dh-tr.lapmode .dh-score { font-variant-numeric: tabular-nums; letter-spacing: 0.01em; }
+.dh-tr.lapmode .dh-best b, .dh-tr.lapmode .dh-lapsc b { font-variant-numeric: tabular-nums; }
+.dh-tr.lapmode .dh-best b { color: var(--ok); }
+/* [ui] map select's GARAGE button: the whole car name, never cut off with "…" */
+.fm-b.two small { max-width: none; overflow: visible; text-overflow: clip; }
+/* [ui] car cards: room for a third line, so the longest names (Aventador SVJ 63 Roadster) are never cut */
+.cg-name { -webkit-line-clamp: 3; }

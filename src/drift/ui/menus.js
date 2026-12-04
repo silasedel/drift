@@ -5,24 +5,24 @@
 import './style.css';
 import QRCode from 'qrcode';
 import { h, esc, num, clamp, ICON, ART_BASE, art, artImg, artBg } from './pedals.js';
-import { store } from './store.js';
 import { fmtTime } from './hud.js';
 import { resultsBoard, boardsPage } from './lbui.js';   // [lb]
-import { leaderboard as LB } from '../leaderboard.js';
+import { leaderboard as LB, isLapMap } from '../leaderboard.js';
 import { cleanName, NAME_MAX } from '../namefilter.js';
 import { normCode } from '../mp.js';
 
 const DIRS = { ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1], ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0] };
 const TIERS = ['bronze', 'silver', 'gold'];
+const HIDDEN_MAPS = new Set(['ring']);   // [lb] in the game files but not offered to players (map select, NEXT MAP, leaderboards)
 const DIFFS = ['PRACTICE', 'EASY', 'MEDIUM', 'HARD', 'EXTREME'];
 // [lead] map select: one column per group, two maps stacked in each. Built maps go by id; planned ones show greyed IN PROGRESS.
 const MAP_GROUPS = [
-  { k: 'PRACTICE', maps: ['lot', { id: 'airfield', name: 'AIRFIELD', sub: 'Abandoned runway and hangars at golden hour' }] },
-  { k: 'EASY', maps: [{ id: 'harbor', name: 'HARBOR YARD', sub: 'Container port in the dawn sea fog' }, 'valley'] },
-  { k: 'MEDIUM', maps: ['heights', { id: 'coast', name: 'COASTAL CLIFFS', sub: 'California cliff road over the Pacific at sunset' }] },
-  { k: 'HARD', maps: ['redrock', { id: 'city', name: 'NIGHT CITY', sub: 'Downtown after midnight, rain on the streets' }] },
-  { k: 'EXTREME', maps: [{ id: 'sakura', name: 'SAKURA PASS', sub: 'Japanese mountain descent at sunset' }, { id: 'island', name: 'VOLCANO ISLAND', sub: 'Two laps of a Hawaiian island around its smoking volcano' }] },
-  { k: 'CIRCUIT', maps: ['circuit', { id: 'cota', name: 'LONE STAR CIRCUIT', sub: 'Texas Grand Prix track in the late sun' }] },
+  { k: 'PRACTICE', maps: ['lot', { id: 'airfield', name: 'AIRFIELD', sub: 'Runway and hangars' }] },
+  { k: 'EASY', maps: [{ id: 'harbor', name: 'HARBOR YARD', sub: 'Foggy container port' }, 'valley'] },
+  { k: 'MEDIUM', maps: ['heights', { id: 'coast', name: 'COASTAL CLIFFS', sub: 'Sunset coast road' }] },
+  { k: 'HARD', maps: ['redrock', { id: 'city', name: 'NIGHT CITY', sub: 'Downtown at night' }] },
+  { k: 'EXTREME', maps: [{ id: 'sakura', name: 'SAKURA PASS', sub: 'Cherry-blossom touge' }, { id: 'island', name: 'VOLCANO ISLAND', sub: 'Lava fields, sea cliffs' }] },
+  { k: 'CIRCUIT', maps: ['circuit', { id: 'cota', name: 'LONE STAR CIRCUIT', sub: 'Texas GP circuit' }] },
 ];
 // what each difficulty means, in one line (map select)
 const DIFF_TEXT = {
@@ -858,7 +858,7 @@ export class Menus {
     const row = h('div', 'mp-row stacked', body);
     const byId = new Map(maps.map((m) => [m.id, m])), cols = [];
     for (const G of MAP_GROUPS) { const list = G.maps.map((x) => (typeof x === 'string' ? byId.get(x) : byId.get(x.id) || { ...x, wip: true })).filter(Boolean); if (list.length) cols.push({ k: G.k, list }); }
-    for (const m of maps) if (m.id !== 'ring' && !cols.some((c) => c.list.includes(m))) cols.push({ k: String(m.difficulty || 'MORE').toUpperCase(), list: [m] });   // anything new not placed yet
+    for (const m of maps) if (!HIDDEN_MAPS.has(m.id) && !cols.some((c) => c.list.includes(m))) cols.push({ k: String(m.difficulty || 'MORE').toUpperCase(), list: [m] });   // anything new not placed yet
     const colEl = {}; for (const c of cols) { const el = h('div', 'mp-col', row); colEl[c.k] = el; for (const m of c.list) m._col = el; }
     let sel = maps.find((m) => m.id === g.save.map) || maps[0];
     const startBtn = null;   // [lead] each card has its own PLAY button
@@ -871,15 +871,13 @@ export class Menus {
     cols.flatMap((c) => c.list).forEach((m) => {
       if (m.wip) { const w = h('button', 'mp-card wip', m._col, `<div class="mp-thumb art-${esc(m.id)}"><span class="mp-wip">IN PROGRESS</span></div><div class="mp-in"><div class="mp-name">${esc(m.name)}</div><div class="mp-sub">${esc(m.sub || '')}</div></div>`); artBg(w.querySelector('.mp-thumb'), `load_${m.id}.jpg`); w.dataset.nav = ''; w._onFocus = () => { row.querySelectorAll('.mp-card').forEach((x) => x.classList.toggle('sel', x === w)); explain.innerHTML = '<span>This map is being built. It will unlock in an update.</span>'; }; w.onclick = (e) => { e.stopPropagation(); this.setFocus(w, true, true); }; return; }
       const [len, lu] = this.dist(m.lengthKm * (m.loop && m.laps ? m.laps : 1));   // [lead] the whole run's distance (laps included)
-      const mine = car ? store.carBest(m.id, car.id) : null;
       const c = h('button', 'mp-card', m._col || row, `
         <div class="mp-thumb art-${esc(m.id)}">${this.mapCardArt(m)}${this.diffBadge(m.difficulty)}${m.loop ? `<span class="mp-loop">${m.laps ? m.laps + ' LAPS' : 'CIRCUIT'}</span>` : ''}</div>
         <div class="mp-in">
           <div class="mp-name">${esc(m.name)}</div>
           <div class="mp-sub">${esc(m.sub || '')}</div>
           <div class="mp-meta"><span><b>${len}</b>${lu}</span>${m.corners ? `<span><b>${num(m.corners * (m.loop && m.laps ? m.laps : 1))}</b>CORNERS</span>` : `<span><b>OPEN</b>PAD</span>`}</div>
-          ${m.practice ? '' : `<div class="mp-best"><span class="k">BEST</span>${m.best ? `<b>${num(m.best.score)}</b>` : `<span>NO SCORE YET</span>`}</div>
-          <div class="mp-best car"><span class="k">THIS CAR</span>${mine ? `<b>${num(mine.score)}</b>` : `<span>–</span>`}</div>
+          ${m.practice ? '' : isLapMap(m) ? `<div class="mp-best"><span class="k">BEST LAP</span>${this.lapBest(m.id) ? `<b>${fmtTime(this.lapBest(m.id).time)}</b>` : `<span>NO LAP YET</span>`}</div>` : `<div class="mp-best"><span class="k">BEST</span>${m.best ? `<b>${num(m.best.score)}</b>` : `<span>NO SCORE YET</span>`}</div>
           ${this.targetsHtml(m.targets, m.best ? m.best.score : null)}`}
           <div class="mp-play">PLAY${ICON.right}</div>
         </div>`);
@@ -900,6 +898,10 @@ export class Menus {
     };
   }
 
+  /** [lb] the maps a player can pick (map select shows every map but the hidden ones) */
+  selectableMaps() { return this.maps().filter((m) => !HIDDEN_MAPS.has(m.id)); }
+  /** [lap] the fastest lap on a circuit ({ time, car }) or null */
+  lapBest(id) { const b = this.g.save && this.g.save.lapBests; return (b && b[id]) || null; }
   launch(id) { this.preflight(() => this.start(id)); }
   start(id) {
     let pr;
@@ -949,7 +951,7 @@ export class Menus {
     const list = h('div', 'fm-list', L);
     this.btn(list, 'RESUME', '', () => g.resume(), 'go').dataset.autofocus = '';
     this.btn(list, 'RESTART', '', () => g.restart());
-    if (g.run && g.run.loop && g.run.laps.length && !g.run.finished && !(g.maps().find((m) => m.id === g.mapId) || {}).laps) this.btn(list, 'END SESSION', 'SCORE YOUR BEST LAP', () => { g.resume(); g.finish(); });   // [lb] loop maps have no finish line
+    if (g.run && g.run.loop && g.run.laps.length && !g.run.finished && !(g.maps().find((m) => m.id === g.mapId) || {}).laps) this.btn(list, 'END SESSION', isLapMap(g.maps().find((m) => m.id === g.mapId)) ? 'KEEP YOUR BEST LAP TIME' : 'SCORE YOUR BEST LAP', () => { g.resume(); g.finish(); });   // [lb] loop maps have no finish line
     const coach = g.hud && g.hud.coach;
     if (coach && coach.active) this.btn(list, 'SKIP THE LESSON', '', () => { coach.skip(); g.resume(); });
     if (!g.isTouch) this.btn(list, 'CONNECT PHONE', g.remote && g.remote.connected ? '● CONNECTED' : 'SHOW QR CODE', () => this.push(() => this.connectPage()));
@@ -961,7 +963,7 @@ export class Menus {
     if (m) {
       h('div', 'fm-card', R, `<div class="fm-card-h">${this.diffBadge(m.difficulty)}<b>${esc(m.name)}</b></div>
         <div class="fm-kv"><span>CAR</span><b>${esc(car ? car.name : '–')}</b></div>
-        ${m.practice ? '<div class="fm-kv"><span>MODE</span><b>FREE PRACTICE</b></div>' : `<div class="fm-kv"><span>YOUR BEST</span><b>${m.best ? num(m.best.score) : '–'}</b></div>
+        ${m.practice ? '<div class="fm-kv"><span>MODE</span><b>FREE PRACTICE</b></div>' : isLapMap(m) ? `<div class="fm-kv"><span>BEST LAP</span><b>${this.lapBest(m.id) ? fmtTime(this.lapBest(m.id).time) : '–'}</b></div>` : `<div class="fm-kv"><span>YOUR BEST</span><b>${m.best ? num(m.best.score) : '–'}</b></div>
         ${this.targetsHtml(m.targets, m.best ? m.best.score : null)}`}`);
     }
   }
@@ -1011,19 +1013,15 @@ export class Menus {
     this.hideAll();
     this.view = 'results';
     const g = this.g, r = results || g.results || {};
-    const maps = this.maps(), cars = this.cars(), mi = maps.findIndex((m) => m.id === r.map), next = mi >= 0 && maps[mi + 1] && maps[mi + 1].id !== 'ring' ? maps[mi + 1] : null;
+    const maps = this.maps(), cars = this.cars(), mi = maps.findIndex((m) => m.id === r.map), next = mi >= 0 && maps[mi + 1] && !HIDDEN_MAPS.has(maps[mi + 1].id) ? maps[mi + 1] : null;
     const st = clamp(Math.round(r.stars || 0), 0, 3), medal = st > 0 ? TIERS[st - 1] : null;
     const t = null;   // [lead] medals removed (scores and bests only)
     const [top, tu] = this.speed(r.topSpeedKmh);
     const nextT = t && st < 3 ? [TIERS[st], t[TIERS[st]]] : null;
-    // per-car bests are kept by the UI (store.js) until the game tracks them; record each results object once
-    const carName = (id) => { const c = cars.find((x) => x.id === id); return c ? c.name : String(id || ''); };
-    let rec = { best: null, isBest: false };
-    if (r && r.map && !r.practice && r._uiRecorded === undefined) { rec = store.recordRun(r.map, r.car, r.score || 0, st); try { r._uiRecorded = rec; } catch (e) { /* frozen */ } } else if (r && r._uiRecorded) rec = r._uiRecorded;
-    const carBests = r.practice ? [] : Object.entries(store.carBests(r.map)).map(([id, b]) => ({ id, ...b })).sort((a, b) => b.score - a.score).slice(0, 6);
+    const lapMode = !!r.lapMode;   // [lap] a circuit session: ranked by the best lap time, no drift score
     const s = h('div', 'fm-screen fm-results', this.layer);
     const P = h('div', 'rs-panel', s);
-    h('div', 'rs-head', P, `<span>${r.practice ? 'SESSION OVER' : 'RUN COMPLETE'}</span><b>${esc(r.mapName || (maps[mi] && maps[mi].name) || '')}</b>${r.practice ? '' : r.isBest ? '<em>NEW BEST</em>' : rec.isBest && rec.best ? '<em class="car">BEST IN THIS CAR</em>' : ''}`);
+    h('div', 'rs-head', P, `<span>${r.practice ? 'SESSION OVER' : 'RUN COMPLETE'}</span><b>${esc(r.mapName || (maps[mi] && maps[mi].name) || '')}</b>${r.practice ? '' : r.isBest ? '<em>NEW BEST</em>' : ''}`);   // [ui] no per-car bests: your score, your best, the board
     const main = h('div', 'rs-main', P);
     // [lead] no medal targets any more: the results lead with the score and your best (no medal disc, no stars)
     const A = t ? h('div', 'rs-award', main, `
@@ -1037,21 +1035,26 @@ export class Menus {
         artImg(box, 'medal_gold.png', 'rs-medal-img tint-' + medal);   // file missing: derive it from the gold one
       });
     }
-    const C = h('div', 'rs-score' + (r.practice ? ' off' : ''), main, r.practice ? '<div class="v"></div>' : `
+    const C = lapMode ? h('div', 'rs-score lap', main, `
+      <div class="k">BEST LAP</div><div class="v">${fmtTime(r.bestLap)}</div>
+      <div class="rs-sub">${r.isBest && r.prevBestLap ? `<span>PREVIOUS BEST</span><b>${fmtTime(r.prevBestLap)}</b>` : r.isBest ? '<span>YOUR FIRST TIMED LAP HERE</span>' : `<span>YOUR BEST</span><b>${fmtTime(r.prevBestLap)}</b>`}</div>`)
+      : h('div', 'rs-score' + (r.practice ? ' off' : ''), main, r.practice ? '<div class="v"></div>' : `
       <div class="k">SCORE</div><div class="v">${num(r.score)}</div>
       <div class="rs-sub">${r.isBest ? `<span>PREVIOUS BEST</span><b>${r.best !== null && r.best !== undefined && r.best !== r.score ? num(r.best) : '–'}</b>` : `<span>YOUR BEST</span><b>${r.best !== null && r.best !== undefined ? num(r.best) : '–'}</b>`}</div>
       ${nextT ? `<div class="rs-next ${nextT[0]}"><i></i>${nextT[0].toUpperCase()} AT <b>${num(nextT[1])}</b><span>${num(Math.max(0, nextT[1] - (r.score || 0)))} TO GO</span></div>` : t ? `<div class="rs-next gold"><i></i>ALL TARGETS CLEARED</div>` : ''}
       ${this.targetsHtml(t, r.score)}`);
-    h('div', 'rs-break', main, [
+    if (lapMode) h('div', 'rs-break', main, [['LAST LAP', fmtTime(r.lastLap), ''], ['LAPS', num((r.laps || []).length), ''], ['TOP SPEED', num(top), tu], ['BEST ANGLE', Math.round(r.bestAngle || 0) + '°', ''], ['CRASHES', num(r.hits), r.hits ? '' : 'CLEAN'], ['TIME', fmtTime(r.time), '']]
+      .map(([k, v, u]) => `<div><span>${k}</span><b>${v}${u ? `<u>${u}</u>` : ''}</b></div>`).join(''));
+    else h('div', 'rs-break', main, [
       ...(r.practice ? [] : [['LONGEST CHAIN', num(r.longestChain), '']]), ['BEST ANGLE', Math.round(r.bestAngle || 0) + '°', ''], ['TOP SPEED', num(top), tu],
       ['DRIFTS', num(r.drifts), r.links ? num(r.links) + (r.links === 1 ? ' LINK' : ' LINKS') : ''], ['WALL TAPS', num(r.wallTaps), ''], ['CRASHES', num(r.hits), r.hits ? '' : 'CLEAN'], ['TIME', fmtTime(r.time), ''],
     ].map(([k, v, u]) => `<div><span>${k}</span><b>${v}${u ? `<u>${u}</u>` : ''}</b></div>`).join(''));
-    if (Array.isArray(r.laps) && r.laps.length) {
+    if (lapMode && Array.isArray(r.laps) && r.laps.length) {
+      const bi = r.laps.reduce((a, b, i) => (b.time > 0 && b.time < r.laps[a].time ? i : a), 0);
+      h('div', 'rs-cars laps', P, `<span class="k">LAPS</span>` + r.laps.map((lp, i) => `<div class="${i === bi && r.laps.length > 1 ? 'me' : ''}"><span>LAP ${i + 1}</span><b>${fmtTime(lp.time)}</b></div>`).join(''));
+    } else if (Array.isArray(r.laps) && r.laps.length) {
       const bestLap = r.laps.reduce((a, b, i) => ((b.score || 0) > (r.laps[a].score || 0) ? i : a), 0);
       h('div', 'rs-cars laps', P, `<span class="k">LAPS</span>` + r.laps.map((lp, i) => `<div class="${i === bestLap && r.laps.length > 1 ? 'me' : ''}"><span>LAP ${i + 1}</span><b>${num(lp.score)}</b>${lp.time ? `<span>${fmtTime(lp.time)}</span>` : ''}</div>`).join(''));
-    }
-    if (carBests.length) {
-      h('div', 'rs-cars', P, `<span class="k">BEST PER CAR</span>` + carBests.map((b) => `<div class="${b.id === r.car ? 'me' : ''}"><i class="${b.stars ? TIERS[b.stars - 1] : 'none'}"></i><span>${esc(carName(b.id))}</span><b>${num(b.score)}</b></div>`).join(''));
     }
     const acts = h('div', 'rs-actions', P);
     const retry = this.b(acts, 'RETRY', () => g.restart(), 'big');
