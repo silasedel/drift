@@ -99,7 +99,7 @@ function seq(id, dev, o = {}) {
   return { mn, mx, spunT: spunT != null && relAt < 99 ? spunT - relAt : spunT, tOut, opp, pk, kmh, relAt };
 }
 const sp = (o) => (o.spunT != null ? ` SPIN@${o.spunT.toFixed(1)}s` : '');
-const R = {
+export const R = {
   // turn in hard, no countersteer: should rotate on round and spin
   turnin(id, dev) { const o = seq(id, dev, { turnin: true, secs: 4 }); return `max ${Math.round(Math.max(o.mx, o.pk))}${sp(o) || ' no spin'}`; },
   // turn in, then countersteer held + gas: the drift should be SUSTAINED (angle range 1.5-6 s, km/h at 6 s)
@@ -182,12 +182,15 @@ const R = {
     return `pk rear slip ${pk.toFixed(1)}${pk > 30 ? ' SPUN' : ''}`;
   },
 };
-const list = tests[0] === 'model' ? ['turnin', 'cnt', 'cntT', 'rel', 'in2', 'clift', 'fade'] : tests.length && tests[0] !== 'all' ? tests : ['skid', 'into', 'hold', 'exit', 'lift', 'switch', 'entry', 'hbtap', 'slalom'];
-console.log(`assist ${AS}${Object.keys(SET).length ? ' set ' + JSON.stringify(SET) : ''}`);
-for (const tn of list) {
-  for (const dev of tn === 'skid' || tn === 'slalom' || tn === 'khold' ? ['-'] : devs) {
-    const row = [];
-    for (const id of cars) row.push(`${id}: ${await R[tn](id, dev)}`.padEnd(40));
-    console.log(`${tn.padEnd(6)} ${dev.padEnd(4)} ${row.join(' ')}`);
+// (imported by dev/rate.mjs: the tests only, no run)
+if (process.argv[1] && process.argv[1].endsWith('realrig.mjs')) {
+  const list = tests[0] === 'model' ? ['turnin', 'cnt', 'cntT', 'rel', 'in2', 'clift', 'fade'] : tests.length && tests[0] !== 'all' ? tests : ['skid', 'into', 'hold', 'exit', 'lift', 'switch', 'entry', 'hbtap', 'slalom'];
+  console.log(`assist ${AS}${Object.keys(SET).length ? ' set ' + JSON.stringify(SET) : ''}`);
+  for (const tn of list) {
+    for (const dev of tn === 'skid' || tn === 'slalom' || tn === 'khold' ? ['-'] : devs) {
+      const row = [];
+      for (const id of cars) row.push(`${id}: ${await R[tn](id, dev)}`.padEnd(40));
+      console.log(`${tn.padEnd(6)} ${dev.padEnd(4)} ${row.join(' ')}`);
+    }
   }
 }

@@ -320,30 +320,25 @@ export function measured(S) { const k = S.id || S; if (!memo.has(k)) memo.set(k,
 // 0..10 garage bars from the measurements. The scales are absolute (not relative to the current car list), so a new
 // car slots in without moving the others.
 // [lead] garage ratings as set by the designer (0-10), shown as-is; the measured numbers stay in .real / .measured
+// [rate] speed, acceleration, control, drift, braking on decimals, 0.5 .. 9.8 (no perfect 0 or 10: headroom both ends).
+// SPEED: real top speed (180 km/h 1.5 .. 480 km/h 9.8). ACCEL: real 0-100 on a log scale (1.8 s 9.8 .. 10 s 0.8, ^1.75 so
+// the top is spread: Nevera R 9.8, Model S Plaid 9.5, the F1 car 9.2). BRAKING: measured 100-0 (cars.js measure). CONTROL and
+// DRIFT: each car's real-world drift reputation (the scene, reviews: the drift chassis high, AWD / EVs / slicks low, the 930,
+// F40 and Viper hard to keep), 1..10 mapped onto 0.6..9.6. dev/rate.mjs prints the measured side next to them.
 export const STATS = {
-  // [roster] speed, acceleration, control, drift, braking (1-10, the full range, deliberately exaggerated so each car reads
-  // differently): from the real top speed, 0-100, braking, grip, power-to-weight and drivetrain, and each car's reputation
-  // (reviews and the drift scene). AWD cars rate low on drift (they are harder to slide in the game too); the F40 has no
-  // ABS and a snappy chassis; the old low-power cars are slow but the best to learn drifting in. Overall = the average.
-  ae86: [1.5, 1.5, 8.5, 9.5, 4.0], s13: [4.0, 4.0, 7.0, 9.5, 4.5], laurel: [3.5, 3.0, 6.0, 8.5, 3.5], e30: [3.5, 3.0, 9.0, 7.5, 5.0],
-  fc3s: [4.0, 4.0, 7.5, 8.5, 4.5], altezza: [3.5, 3.5, 8.0, 7.0, 5.5], gr86: [4.0, 4.5, 8.5, 9.0, 6.5], brz: [4.0, 4.5, 9.0, 8.0, 7.5],
-  s14: [4.5, 5.0, 7.5, 9.5, 5.0], s14rb: [4.5, 5.0, 7.0, 9.5, 5.0], missile: [5.0, 5.5, 8.0, 10.0, 5.5], s2000: [5.0, 5.0, 6.0, 7.5, 6.5],
-  z33: [5.0, 5.5, 7.0, 8.0, 6.0], spindle: [5.5, 6.0, 6.5, 9.0, 6.5], kaiju: [6.0, 6.5, 6.5, 8.0, 6.5], r32: [5.5, 6.0, 8.5, 4.0, 6.0],
-  r33: [6.0, 6.0, 8.5, 3.5, 6.0], ronin: [6.0, 6.5, 9.0, 4.0, 7.0], a90: [6.5, 7.5, 7.0, 8.0, 7.5], brawler: [6.5, 7.5, 5.5, 9.0, 6.5],
-  rtr: [6.0, 7.0, 5.5, 9.5, 5.5], rival: [7.0, 7.5, 8.5, 7.0, 8.0], sturm: [7.5, 8.5, 9.5, 4.0, 9.5], veloce: [8.5, 8.0, 3.5, 6.0, 3.0],
-  c6: [8.5, 8.5, 5.0, 7.5, 7.5], r35: [8.0, 9.5, 9.0, 2.5, 8.5], tesla: [7.0, 10.0, 8.0, 1.5, 7.5], tempesta: [9.0, 9.5, 8.5, 3.0, 9.0],
-  skoll: [10.0, 10.0, 7.5, 3.5, 9.5],
-  // [f1] the 2011 Formula 1 car: top of acceleration (0-200 in ~5 s), control (~3.9 g, the rears never let go) and braking
-  // (~13 m from 100 km/h against 34-43 m); speed is top speed (330 km/h, below the Jesko's 480); drift 1 (it will not hold a slide)
-  f1: [9.0, 10.0, 10.0, 1.0, 10.0],
-  // [evrace] the twelve cars of Dec 3, on the same scales (road cars below the F1 car's acceleration / control / braking, the race
-  // cars between them and it): Nevera R 10 acceleration (1.81 s to 100 km/h, quicker than the F1 car), Hoonicorn 9 drift (all-wheel
-  // drive built to slide), Ioniq 5 N 6 drift (the EV that drifts, N Drift Optimizer), the race cars 1-2.5 drift (slicks and downforce)
-  ioniq5n: [5.5, 8.0, 7.0, 6.0, 6.0], taycan: [6.5, 9.5, 8.5, 2.5, 7.5], nevera: [9.5, 10.0, 7.5, 3.5, 8.0], lc500: [6.5, 5.5, 7.0, 7.0, 6.0],
-  delta: [3.0, 3.5, 7.5, 5.5, 4.0], sti: [4.5, 5.5, 8.0, 5.0, 5.5], hoonicorn: [7.0, 9.5, 4.5, 9.0, 7.0],
-  zgt4: [6.0, 6.5, 8.5, 2.5, 8.0], m4gt3: [7.5, 7.5, 9.0, 1.5, 9.0], amggt3: [7.5, 7.5, 9.0, 2.0, 9.0], lc70: [8.5, 8.5, 9.0, 1.0, 9.5], r18: [9.0, 8.5, 9.5, 1.0, 9.5],
-  // [cA] batch A (1-10, same scales): mx5 slow and forgiving; z432 a period classic on bias-ply tires with weak brakes; markii a built drift sedan; e36 balanced and progressive; p930 lag and lift-off oversteer; gt500 traction-limited heavy torque; viper huge grip, raw at the limit
-  mx5: [1.5, 1.5, 9.0, 7.5, 4.0], z432: [3.0, 2.5, 6.5, 8.0, 3.0], markii: [5.5, 6.5, 6.5, 9.5, 5.5], e36: [5.0, 5.5, 8.0, 8.0, 6.0], p930: [6.0, 6.0, 3.0, 6.0, 4.0], gt500: [7.5, 8.5, 5.5, 8.5, 7.5], viper: [8.0, 8.5, 4.5, 6.0, 8.5],
+  ae86: [1.8, 2.2, 8.1, 9.1, 1.8], mx5: [2.0, 1.9, 8.6, 7.1, 1.8], z432: [2.3, 2.7, 6.1, 7.6, 1.9], s13: [3.0, 4.0, 6.6, 9.1, 2.1],
+  laurel: [2.3, 3.3, 5.6, 8.1, 2.3], markii: [3.2, 6.3, 6.1, 9.1, 2.3], e30: [3.0, 3.9, 8.6, 7.1, 2.3], e36: [3.4, 5.0, 7.6, 7.6, 2.7],
+  fc3s: [3.0, 4.1, 7.1, 8.1, 2.4], altezza: [2.9, 3.5, 7.6, 6.6, 2.1], gr86: [2.8, 4.6, 8.1, 8.6, 2.5], brz: [2.8, 4.6, 8.6, 7.6, 2.4],
+  s14: [3.2, 4.7, 7.1, 9.1, 2.3], s14rb: [3.0, 4.7, 6.6, 9.1, 2.7], missile: [3.3, 5.2, 7.6, 9.6, 2.4], s2000: [3.2, 5.0, 5.6, 7.1, 2.3],
+  z33: [3.4, 5.2, 6.6, 7.6, 2.8], spindle: [3.6, 5.9, 6.1, 8.6, 2.6], kaiju: [3.4, 6.0, 6.1, 7.6, 2.9], r32: [3.4, 5.4, 8.1, 3.6, 2.6],
+  r33: [3.4, 5.7, 8.1, 3.1, 2.6], ronin: [3.9, 6.2, 8.6, 3.6, 2.6], a90: [3.4, 7.1, 6.6, 7.6, 3.0], p930: [3.4, 5.5, 2.6, 5.6, 2.6],
+  brawler: [4.0, 6.9, 5.1, 8.6, 3.1], rtr: [3.4, 6.5, 5.1, 9.1, 3.2], gt500: [4.5, 8.0, 5.1, 8.1, 3.0], rival: [4.4, 8.4, 8.1, 6.6, 3.1],
+  c6: [5.7, 8.0, 4.6, 7.1, 3.4], viper: [5.0, 8.0, 4.1, 5.6, 3.5], r35: [5.2, 8.7, 8.6, 2.1, 3.1], sturm: [4.7, 8.5, 9.1, 3.6, 3.9],
+  veloce: [5.5, 7.3, 3.1, 5.6, 2.7], tempesta: [6.2, 8.8, 8.1, 2.6, 3.6], skoll: [9.8, 9.3, 7.1, 3.1, 4.1], tesla: [5.4, 9.5, 7.6, 1.1, 3.4],
+  f1: [5.7, 9.2, 9.6, 0.6, 9.8], ioniq5n: [3.7, 8.2, 6.6, 5.6, 2.4], taycan: [5.0, 9.6, 8.1, 2.1, 2.7], nevera: [7.9, 9.8, 7.1, 3.1, 4.0],
+  lc500: [4.0, 6.5, 6.6, 6.6, 3.0], delta: [2.6, 5.3, 7.1, 5.1, 2.2], sti: [3.6, 6.2, 7.6, 4.6, 2.5], hoonicorn: [4.0, 9.7, 4.1, 8.6, 3.7],
+  zgt4: [3.7, 7.6, 8.1, 2.1, 5.3], m4gt3: [4.5, 8.5, 8.6, 1.1, 6.6], amggt3: [4.4, 8.2, 8.6, 1.6, 6.5], lc70: [5.4, 8.7, 8.6, 0.6, 8.6],
+  r18: [5.7, 8.8, 9.1, 0.6, 8.9],
 };
 export function ratings(S) {
   const M = measured(S), r1 = (x) => Math.round(x * 10) / 10;
