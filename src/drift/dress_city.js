@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { frame, hash, boxesMesh, glowMesh, lampHead, lampPool, closureProps, instProp } from './dress_kit.js';
 import { cityGrid, dressDistrict } from './city_district.js';   // [city2] the city round the route
 import { usSigns } from './city_signs.js';   // [city2] MUTCD curve warnings, chevrons, street name blades
+import { tunnelBars, tunnelLight } from './tunnel_lights.js';   // [tunlights]
 
 const SODIUM = 0xffb060, LED = 0xe4ecff, LAMP = 0xffe2bc;   // street lamps: warm-white LED retrofits (LA), sodium left on the viaduct and in the tunnel
 const SW = 4.6, CURB = 0.15;                                                              // sidewalk width, curb height
@@ -404,7 +405,7 @@ export async function dressCity(level, A) {
     // closure on the outside of the turn: water barriers along the curb line arc, barricades at each stub mouth
     const rail = road.rails[out > 0 ? 1 : 0];
     { const pts = []; for (let i = c.i0 - 6; i <= c.i1 + 6; i++) pts.push([rail[i * 2] - (out > 0 ? 1 : -1) * 0, rail[i * 2 + 1], i * ds, tr.head[i]]);
-      for (let d = 0, k = 0; ; d += 2.04, k++) { const ch = walk(pts, d, 2.0); if (!ch) break; const [a, b] = ch; put('jersey_striped', (a[0] + b[0]) / 2, y, (a[1] + b[1]) / 2, Math.atan2(b[0] - a[0], b[1] - a[1]) + Math.PI / 2); } }
+      for (let d = 0, k = 0; ; d += 2.04, k++) { const ch = walk(pts, d, 2.0); if (!ch) break; const [a, b] = ch; if (inTag('tunnel', b[2], 1.2)) continue; /* [tunlights] the tunnel's walkway is the edge in there */ put('jersey_striped', (a[0] + b[0]) / 2, y, (a[1] + b[1]) / 2, Math.atan2(b[0] - a[0], b[1] - a[1]) + Math.PI / 2); } }
     put('st_barricade', V[0] + f0[0] * (rw + 3), y, V[1] + f0[1] * (rw + 3), Math.atan2(f0[0], f0[1]));
     put('st_barricade', V[0] - f1[0] * (rw + 3), y, V[1] - f1[1] * (rw + 3), Math.atan2(f1[0], f1[1]));
     parked.push([CARS[Math.floor(hash(V[0]) * CARS.length)], V[0] + f0[0] * (rw + 10), y, V[1] + f0[1] * (rw + 10), Math.atan2(f0[1], -f0[0]), PAINT[Math.floor(hash(V[1]) * PAINT.length)]]);
@@ -497,8 +498,6 @@ export async function dressCity(level, A) {
         if (k % 12 === 9) { const es = P(s, sd * (e + WK - 0.02)); box(es.x, p.y + 2.6, es.z, 0.06, 0.32, 0.9, p.h, 0x0e7a3a, 1); glows.push([es.x, p.y + 2.6, es.z, 0.14, 0x30ff80, 3]); }   // emergency exit sign
         const ls = P(s, sd * (e + WK - 0.95)); strips.push([ls.x, p.y + H - 0.03, ls.z, p.h]);                                       // [city2] luminaire row (conduit every 4 m, a fitting every 12 m)
       }
-      { const pp = P(s, 0); pools.push([pp.x, p.y + 0.03, pp.z, e * 1.5, p.h, 0.3, 1]); }                                           // overlapping: an even wash down the tube
-      if (k % 4 === 0) for (const sd of [-1, 1]) { const q = P(s, sd * (e + WK - 0.55)); lampHead(level, q.x, p.y + H - 0.2, q.z, LED, 2.2, 0.35, 'lamp'); if (sd > 0 && k % 8 === 0) spots.push(new THREE.Vector3(p.x, p.y + H - 0.8, p.z)); }
     }
     // portals: headwall with a cornice, the cross street's deck and its parapet on top, wing walls
     for (const [s, dir] of [[tun.s0, -1], [tun.s1, 1]]) {
@@ -510,7 +509,10 @@ export async function dressCity(level, A) {
       for (let u = -w / 2 - 3; u <= w / 2 + 3; u += 2.5) { const q = P(s + dir * 0.4, u); box(q.x, p.y + H + 3.9, q.z, 0.08, 1.1, 0.08, p.h, 0x7a7e82, 1); }
       { const q = P(s + dir * 0.4, 0); box(q.x, p.y + H + 4.4, q.z, w + 6, 0.08, 0.08, p.h, 0x8a8e92, 1); }
     }
-    if (typeof document !== 'undefined') await tunnelShell(level, A, tun, P, E, H, WK, strips);
+    // [tunlights] where the walkway's kerb goes past each portal: on into the sidewalk's curb where one starts within 12 m of the exit
+    // (same line, its height eased down to the curb's), else a sloped nose just outside the mouth
+    const walkTo = {}; for (const sd of [-1, 1]) for (let i = Math.ceil(tun.s1 / ds) + 1; i * ds < tun.s1 + 12; i++) if (!raised(i * ds, 6) && !outsideX(i * ds, sd) && !inSide(i * ds, sd)) { walkTo[sd] = { s: i * ds, h: CURB }; break; }
+    if (typeof document !== 'undefined') await tunnelShell(level, A, tun, P, E, H, WK, strips, walkTo);
   }
   // viaduct and ramp: lamp standards on the parapets, piers below the deck
   for (const g of tag('viaduct').concat(tag('ramp'))) for (let s = g.s0 + 15; s < g.s1; s += 30) for (const sd of [-1, 1]) {
@@ -607,7 +609,7 @@ export async function dressCity(level, A) {
 // [assets] the LA underpass shell: swept along the course so it follows the curve. Glazed cream tiles (a drawn texture, 15 x 7.5 cm
 // running bond, glossy) with grime from the gutter and streaks under the haunch (vertex colours), walkway slabs, concrete ceiling
 // and outer shell (the library's concrete scans), rows of linear LED luminaires [city2].
-async function tunnelShell(level, A, tun, P, E, H, WK, strips) {
+async function tunnelShell(level, A, tun, P, E, H, WK, strips, walkTo = {}) {
   const tileTex = (() => {
     const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d');
     g.fillStyle = '#8e8a80'; g.fillRect(0, 0, 512, 512);                                   // grout
@@ -634,7 +636,7 @@ async function tunnelShell(level, A, tun, P, E, H, WK, strips) {
     const m = new THREE.Mesh(geo, mat); m.receiveShadow = true; m.castShadow = false; m.frustumCulled = true; m.name = 'city:tunnel-' + name; level.root.add(m); return m;
   };
   const grime = (s, y) => { const h = Math.sin(s * 0.37) * 0.5 + Math.sin(s * 1.13 + 2) * 0.3; return Math.min(1, 0.55 + 0.45 * Math.min(1, (y - 0.25) / 1.4)) * (y > H - 1.2 ? 0.86 + 0.08 * h : 1) * (0.95 + 0.05 * h); };
-  const tileM = new THREE.MeshStandardMaterial({ map: tileTex, emissiveMap: tileTex, emissive: 0xfff4e4, emissiveIntensity: 0.32, vertexColors: true, roughness: 0.22, metalness: 0, envMapIntensity: 0.9, side: THREE.DoubleSide });   // emissive = the strips' light on the tiles (no real lights per strip)
+  const tileM = new THREE.MeshStandardMaterial({ map: tileTex, emissiveMap: tileTex, emissive: 0xfff4e4, emissiveIntensity: 0.04, vertexColors: true, roughness: 0.22, metalness: 0, envMapIntensity: 0.9, side: THREE.DoubleSide });   // [tunlights] a faint glaze glow only: the fittings' light on the tiles is the lamp stand-in
   const concM = new THREE.MeshStandardMaterial({ color: 0xa8a49c, emissive: 0x9a968e, emissiveIntensity: 0.05, roughness: 0.9, metalness: 0, vertexColors: true, side: THREE.DoubleSide });
   if (conc) { concM.map = conc.map; concM.normalMap = conc.normalMap; concM.normalScale = new THREE.Vector2(0.35, 0.35); concM.roughnessMap = conc.armMap; }
   const walkM = new THREE.MeshStandardMaterial({ color: 0x8e8b86, roughness: 0.95, metalness: 0, vertexColors: true, side: THREE.DoubleSide });
@@ -643,8 +645,16 @@ async function tunnelShell(level, A, tun, P, E, H, WK, strips) {
     const S = (t) => sd * t;
     // tiled wall: from the walkway up to the haunch (UV in metres: one canvas repeat = 1.2 m)
     strip([(e) => [S(e + WK), 0.25], (e) => [S(e + WK), H - 0.7]], tileM, 'tiles' + sd, 1.2, grime);
-    // walkway slab and curb face, the gutter
-    strip([(e) => [S(e), -0.02], (e) => [S(e), 0.25], (e) => [S(e + WK), 0.25]], walkM, 'walk' + sd, 2, (s, y, j) => (j === 0 ? 0.45 : 0.8));
+    // walkway slab and curb face [tunlights]: one kerb line from under the end of the road barrier 2.3 m before the entrance (the
+    // barrier stops at the portal) to past the exit, where it runs on into the sidewalk's curb or ends in a sloped nose
+    { const wt = walkTo[sd], sA = tun.s0 - 2.3, sB = wt ? wt.s : tun.s1 + 1.6, rows = [], pos = [], uv = [], col = [], idx = [];
+      const hAt = (s) => { if (s <= tun.s1) return 0.25; const f = Math.min(1, (s - tun.s1) / Math.max(0.1, sB - tun.s1)), k = f * f * (3 - 2 * f); return wt ? 0.25 + (wt.h - 0.25) * k : 0.25 * (1 - k); };
+      for (let s = sA; s < sB - 0.01; s += 1) rows.push(s); rows.push(sB);
+      rows.forEach((s, r) => { const p = P(s, 0), e = E(s), h = Math.max(0.004, hAt(s));
+        for (const [t, y, c] of [[S(e), -0.02, 0.45], [S(e), h, 0.45], [S(e + 0.04), h + 0.004, 0.8], [S(e + WK), h + 0.004, 0.8]]) { const q = P(s, t); pos.push(q.x, p.y + y, q.z); uv.push((s - tun.s0) / 2, Math.abs(t) / 2); col.push(c, c, c); }
+        if (r) for (let j = 0; j < 3; j++) { const a2 = (r - 1) * 4 + j, b2 = a2 + 1, c2 = r * 4 + j, d2 = c2 + 1; idx.push(a2, c2, b2, b2, c2, d2); } });
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+      const m = new THREE.Mesh(geo, walkM); m.receiveShadow = true; m.name = 'city:tunnel-walk' + sd; level.root.add(m); }
     // haunch: a 45 deg chamfer from the wall to the ceiling (concrete)
     strip([(e) => [S(e + WK), H - 0.7], (e) => [S(e + WK - 0.7), H]], concM, 'haunch' + sd, 4, () => 0.75);
     // outer shell wall
@@ -652,38 +662,21 @@ async function tunnelShell(level, A, tun, P, E, H, WK, strips) {
   }
   strip([(e) => [-(e + WK - 0.7), H], (e) => [e + WK - 0.7, H]], concM, 'ceiling', 4, () => 0.62);
   strip([(e) => [-(e + WK + 0.9), H + 1.3], (e) => [e + WK + 0.9, H + 1.3]], concM, 'roof', 4, () => 0.6);
-  // [city2] the luminaires: the user's linear LED overhead fittings (city_tunlum, 2 m, heat-sink fins) in a row along each haunch,
-  // one every 12 m, hung 0.3 m below the soffit on two drop rods from a galvanised conduit that runs the length of the tunnel; the
-  // diffuser lit (emission map). Groups of three per side are one instanced mesh each (culled as a group), with a clustered far copy
-  // beyond 40 m (THREE.LOD). Was: continuous emissive LED strips.
-  const fixtures = strips.filter((q, k) => (k >> 1) % 3 === 0), rods = [], conduit = [], diffusers = [];
+  // [tunlights] the luminaires: the shared linear LED fitting (tunnel_lights.js) in a row along each haunch, a facing pair every
+  // ~6 m from portal to portal, hung 0.25 m below the soffit on two drop rods from a galvanised conduit that runs the length of the
+  // tunnel; every one lit alike. Their light on the tiles, the walkways and the road is the lamp stand-in (one source on the axis
+  // under every other pair), the car's from a few real lights.
+  const conduit = [];
   for (const q of strips) conduit.push([q[0], q[1] - 0.02, q[2], 0.05, 0.05, 4.02, q[3], 0x9aa0a4, 1]);
-  const parts = A && A.propInfo && A.propInfo('city_tunlum') ? await A.loadPropMeshes('city_tunlum').catch(() => []) : [];
-  const M = new THREE.Matrix4(), Qn = new THREE.Quaternion(), V = new THREE.Vector3(), Sc = new THREE.Vector3(1, 1, 1), UP = new THREE.Vector3(0, 1, 0);
-  if (parts.length) {
-    const { clusterLod } = await import('../core/lod.js');
-    const flip = (g) => { const c = g.clone(); c.rotateZ(Math.PI); c.computeBoundingBox(); c.translate(0, -c.boundingBox.max.y, 0); return c; };   // diffuser down, mounting face at y = 0
-    const near = parts.map((p) => { const m = p.material.clone(); m.emissive = new THREE.Color(0xeef4ff); m.emissiveIntensity = m.emissiveMap ? 2.6 : 0; return { geo: flip(p.geometry), mat: m }; });
-    const far = near.map((p) => ({ geo: clusterLod(p.geo, 600), mat: p.mat }));
-    for (let g0 = 0; g0 < fixtures.length; g0 += 6) {
-      const grp = fixtures.slice(g0, g0 + 6), lod = new THREE.LOD(), cx = grp.reduce((a, q) => a + q[0], 0) / grp.length, cy = grp[0][1], cz = grp.reduce((a, q) => a + q[2], 0) / grp.length;
-      lod.position.set(cx, cy, cz);
-      for (const [set, dist] of [[near, 0], [far, 40]]) {
-        const holder = new THREE.Group();
-        for (const p of set) { const im = new THREE.InstancedMesh(p.geo, p.mat, grp.length); im.name = 'city:tunnel-lum'; grp.forEach((q, i) => { M.compose(V.set(q[0] - cx, -0.28, q[2] - cz), Qn.setFromAxisAngle(UP, q[3]), Sc); im.setMatrixAt(i, M); }); im.computeBoundingSphere(); im.castShadow = false; holder.add(im); }
-        lod.addLevel(holder, dist);
-      }
-      lod.addLevel(new THREE.Group(), 320);   // nothing at all from far off
-      lod.name = 'city:tunnel-lums'; level.root.add(lod);
-      for (const q of grp) diffusers.push(q);
-      for (const q of grp) for (const o of [-0.7, 0.7]) rods.push([q[0] + Math.sin(q[3]) * o, q[1] - 0.15, q[2] + Math.cos(q[3]) * o, 0.02, 0.28, 0.02, q[3], 0x8a9094, 1]);
-    }
+  boxesMesh(level, conduit, { name: 'city:tunnel-conduit', roughness: 0.5, metalness: 0.6, cast: false });
+  const lums = [], tunSpots = [], len = tun.s1 - tun.s0, nP = Math.max(1, Math.round((len - 4) / 6)), DOWN = new THREE.Vector3(0, -1, 0);
+  for (let k = 0; k <= nP; k++) {
+    const s = tun.s0 + 2 + (len - 4) * k / nP, p = P(s, 0), e = E(s), fwd = new THREE.Vector3(Math.sin(p.h), 0, Math.cos(p.h));
+    for (const sd of [-1, 1]) { const q = P(s, sd * (e + WK - 0.95)); lums.push({ p: new THREE.Vector3(q.x, p.y + H - 0.03, q.z), fwd, down: DOWN, drop: 0.25 }); }
+    if (k % 2 === 0) tunSpots.push(new THREE.Vector3(p.x, p.y + H - 0.9, p.z));
   }
-  boxesMesh(level, conduit.concat(rods), { name: 'city:tunnel-conduit', roughness: 0.5, metalness: 0.6, cast: false });
-  if (diffusers.length) {   // the lit opal diffuser under each fitting (one unlit instanced draw, above tone mapping so it blooms)
-    const dm = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.24, 1.86).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xeef4ff).multiplyScalar(3.2), toneMapped: false, fog: true }), diffusers.length);
-    diffusers.forEach((q, i) => { M.compose(V.set(q[0], q[1] - 0.28 - 0.145, q[2]), Qn.setFromAxisAngle(UP, q[3]), Sc); dm.setMatrixAt(i, M); }); dm.frustumCulled = false; dm.name = 'city:tunnel-diffusers'; level.root.add(dm);
-  }
+  await tunnelBars(level, A, lums, { name: 'city:tunnel' });
+  tunnelLight(level, tunSpots, 60, 18);
 }
 
 // [new2] Neon on the shopfronts: a few of the SHOPS runs get a made-up name in glass tubes over the door (one canvas atlas,

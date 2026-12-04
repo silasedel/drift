@@ -594,6 +594,9 @@ export class Road {
     // 8 m); everywhere else it is an invisible wall and the map's dressing (container rows, building lines) is the edge.
     const show = Array.isArray(O.barrierShow) ? new Uint8Array(n) : null;
     if (show) for (const g of tr.tags || []) if (O.barrierShow.includes(g.tag)) for (let i = Math.max(0, Math.floor((g.s0 - 8) / tr.ds)); i <= Math.min(n - 1, Math.ceil((g.s1 + 8) / tr.ds)); i++) show[i] = 1;
+    // [tunlights] never drawn into a tunnel (its walkway kerb is the edge in there): the run stops at the portal, capped (below)
+    const inTun = (i) => (tr.tags || []).some((g) => g.tag === 'tunnel' && i * tr.ds >= g.s0 && i * tr.ds <= g.s1);
+    if (show) for (let i = 0; i < n; i++) if (inTun(i)) show[i] = 0;
     // [sak] opts.railMode(side -1|+1, s, fall) -> 'open' (no barrier at all: drive off the edge), 'hide' (an invisible wall)
     // or anything else (a barrier). fall: metres the ground 3 m beyond the barrier line lies below the road edge.
     this.railOpen = null; const hide = typeof O.railMode === 'function' ? [new Uint8Array(n), new Uint8Array(n)] : null;
@@ -642,6 +645,16 @@ export class Road {
             if (!g.index.count) continue;
             const mesh = new THREE.Mesh(g, Ly.mat); mesh.castShadow = true; mesh.receiveShadow = true; mesh.userData.rail = { kind, P: Ly.paint ? 0 : Ly.profile.length };   // [coll] impacts.js dents / scuffs it
             this.group.add(mesh);
+          }
+          // [tunlights] a run that stops at a tunnel portal is closed off with an end face (no hollow section at the mouth)
+          if (show && (kind === 'concrete' || kind === 'circuit')) for (const [e, nb] of [[ra, ra - 1], [rb, rb + 1]]) {
+            if (nb < 0 || nb >= n || !inTun(nb)) continue;
+            const pr = layers[0].profile, q = lines[sd][e], cp = [], cu = []; let cx = 0, cy = 0; for (const [t, y] of pr) { cx += t / pr.length; cy += y / pr.length; }
+            for (const [t, y] of [[cx, cy], ...pr]) { cp.push(q.x + q.ox * t, q.y + y, q.z + q.oz * t); cu.push(t, y); }
+            const ci = []; for (let k = 1; k < pr.length; k++) ci.push(0, k, k + 1);
+            const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.Float32BufferAttribute(cp, 3)); cg.setAttribute('uv', new THREE.Float32BufferAttribute(cu, 2));
+            if (layers[0].paint) cg.setAttribute('color', new THREE.Float32BufferAttribute(new Array(cp.length).fill(0.92), 3));
+            cg.setIndex(ci); cg.computeVertexNormals(); const cm = new THREE.Mesh(cg, layers[0].mat); cm.receiveShadow = true; this.group.add(cm);
           }
         }
       }

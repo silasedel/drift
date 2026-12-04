@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { frame, hash, boxesMesh, instProp, glowMesh, lampHead, lampPool, litBoxes } from './dress_kit.js';
 import { chainCompile } from '../run/atmos.js';
 import { buildTownJP, instanceTown } from './sakura_town.js';   // [gapB]
+import { tunnelBars, TUN_COL } from './tunnel_lights.js';   // [tunlights]
 
 const UP = new THREE.Vector3(0, 1, 0);
 
@@ -98,8 +99,9 @@ const merge = (runs) => { const out = []; for (const g of runs) { const p = out[
 // no-overtaking centre lines, emergency phones, extinguisher / hydrant cabinets with push buttons. Portals: a headwall of
 // weathered, rain-streaked concrete with a projecting arch ring and a carved granite name plate, the hillside mound behind it.
 const TUN_ATLAS = { name: [[0, 0.75, 0.5, 1], [0, 0.5, 0.5, 0.75]], phone: [0.5, 0.75, 0.75, 1], fire: [0.75, 0.75, 1, 1], btn: [0.5, 0.5, 0.75, 0.75], phonebox: [0.75, 0.5, 1, 0.75], cab: [0, 0, 0.5, 0.5], info: [0.5, 0, 1, 0.5] };
-const LAMP_COL = new THREE.Color(0xfff0d6);
+const LAMP_COL = new THREE.Color(TUN_COL);   // [tunlights] the one tunnel LED colour
 const WALKH = 0.25, SPRING = 2.4, RV = 4.6;     // walkway height, springline, arch rise: crown at 7.0 m
+const APRON = 9;                                 // [tunlights] m the tunnel's edge profile carries on out of each portal
 // lining cross-section [t, y] from the left foot over the crown to the right foot; slightly battered lower walls
 function liningProfile(half) {
   const p = [];
@@ -203,21 +205,19 @@ async function buildTunnels(level, A) {
     const list = []; for (let s = s0 - 0.4; s < s1 + 0.4; s += 1.5) list.push(s); list.push(s1 + 0.4);
     const rw = tr.val('rw', (s0 + s1) / 2), half = E((s0 + s1) / 2) + 0.6, prof = liningProfile(half);
     let arc = 0; for (let k = 1; k < prof.length; k++) arc += Math.hypot(prof[k][0] - prof[k - 1][0], prof[k][1] - prof[k - 1][1]);
-    // ---- fittings: both shoulders at ~5.2 m; every 8 m staggered inside, every 3 m over the first and last 20 m
+    // ---- fittings [tunlights]: the linear LED luminaire (tunnel_lights.js) on both shoulders at ~5.2 m, a facing pair every
+    // ~6 m from portal to portal: all on, all alike, evenly spaced
     const lamps = [], aL = Math.asin((5.2 - SPRING) / RV);
     const lampAt = (s, side) => {
       const p = P(s, side * half * Math.cos(aL) * 0.995), h = tr.heading(s), rx = -Math.cos(h), rz = Math.sin(h);
       const nt = side * Math.cos(aL) / half, ny = Math.sin(aL) / RV, nl = Math.hypot(nt, ny), out = new THREE.Vector3(rx * nt / nl, ny / nl, rz * nt / nl);
       const pos = new THREE.Vector3(p.x, tr.y(s) + SPRING + RV * Math.sin(aL) * 0.995, p.z), fwd = new THREE.Vector3(Math.sin(h), 0, Math.cos(h));
-      lamps.push({ s, p: pos.clone().addScaledVector(out, -0.12), n: out.clone().negate(), pos, out, fwd });
+      lamps.push({ s, p: pos.clone().addScaledVector(out, -0.2), n: out.clone().negate(), pos, out, fwd });
     };
-    for (let s = s0 + 1.5; s < s1 - 1; s += 0) {
-      const ent = s - s0 < 20 || s1 - s < 20, step = ent ? 3 : 4;
-      if (ent) { lampAt(s, -1); lampAt(s, 1); } else lampAt(s, Math.round((s - s0) / 4) % 2 ? 1 : -1);
-      s += step;
-    }
+    { const nP = Math.max(1, Math.round((len - 4) / 6)); for (let k = 0; k <= nP; k++) { const s = s0 + 2 + (len - 4) * k / nP; lampAt(s, -1); lampAt(s, 1); } }
     lampsAll.push(...lamps); lampsPer.push(lamps); lampCount += lamps.length;
-    for (let k = 0; k < lamps.length; k += 3) { const L = lamps[k]; spots.push(L.p.clone().addScaledVector(L.n, 0.4)); lampHead(level, L.p.x, L.p.y, L.p.z, 0xfff0d6, 1.6, 0.22, 'lamp'); }
+    // the stand-in's sources (and the car's real lights): one on the axis under every other pair, 12 m apart
+    for (let k = 0; k < lamps.length; k += 4) { const s = lamps[k].s, c = P(s, 0); spots.push(new THREE.Vector3(c.x, tr.y(s) + 4.6, c.z)); }
     // ---- lining, walkway, kerb, drain, grate
     const lg = sweep(tr, list, prof); bakeLit(lg, lamps, (i) => list[Math.floor(i / prof.length)], sky); add(lg, linMat(arc, 2.2), true, 'sakura:lining');
     for (const sd of [-1, 1]) {
@@ -227,6 +227,33 @@ async function buildTunnels(level, A) {
       const cg = sweep(tr, list, sd < 0 ? ch : ch.slice().reverse()); bakeLit(cg, lamps, (i) => list[Math.floor(i / 4)], sky); add(cg, walkMat, false);
       const gg = sweep(tr, list, sd < 0 ? [[sd * (rw + 0.48), 0.012], [sd * (rw + 0.0), 0.012]] : [[sd * (rw + 0.0), 0.012], [sd * (rw + 0.48), 0.012]]);
       bakeLit(gg, lamps, (i) => list[Math.floor(i / 2)], sky); add(gg, grateMat, false, 'sakura:grate');
+    }
+    // ---- [tunlights] portal aprons: the drain, its grate, the kerb and the walkway carried APRON m out of each mouth, so one edge
+    // profile runs from the open road into the bore. Outside, the walkway eases down to the road in a long sloped nose (its back
+    // face skirted into the ground: nothing floats), the drain closes in a concrete end wall; the open-edge curb and the
+    // guardrail's ground line start where the nose ends.
+    for (const [sp, dir] of [[s0 - 0.4, -1], [s1 + 0.4, 1]]) {
+      const us = []; for (let u = 0; u < APRON - 0.01; u += 0.5) us.push(u); us.push(APRON);
+      const ss = us.map((u) => sp + dir * u), q = {}, ease = (u) => { const f = Math.min(1, u / APRON); return f * f * (3 - 2 * f); };
+      for (const sd of [-1, 1]) {
+        const yE = (s, u) => { const p = P(s, sd * rw), k = Math.min(1, u / 3); return tr.y(s) + (road.surface(p.x, p.z, s, q).y - tr.y(s)) * k; };   // follow the road's edge
+        const rows = (prof, uEnd = APRON) => { const L = us.filter((u) => u <= uEnd + 1e-6), pos = [], uv = [], idx = [], np = prof(0).length;
+          L.forEach((u, r) => { const s = sp + dir * u, y0 = yE(s, u), pr = prof(u); let run = 0; pr.forEach(([t, y], k) => { if (k) run += Math.hypot(t - pr[k - 1][0], y - pr[k - 1][1]); const p = P(s, t); pos.push(p.x, y0 + y, p.z); uv.push(s, run); });
+            if (r) for (let k = 0; k < np - 1; k++) { const a = (r - 1) * np + k, b = a + 1, c = a + np, d = c + 1; if ((sd < 0) === (dir > 0)) idx.push(a, c, b, b, c, d); else idx.push(a, b, c, b, d, c); } });
+          const g = geo(pos, uv, idx); bakeLit(g, lamps, (i) => sp + dir * L[Math.floor(i / np)], () => 1); return g; };
+        const o = (t) => sd * t, back = half - 0.16;
+        // walkway + kerb: height WALKH -> 0 along the apron; a skirt down the back face into the ground
+        add(rows((u) => { const h = WALKH * (1 - ease(u)) + 0.006; return [[o(rw + 0.5), -0.3], [o(rw + 0.5), h], [o(rw + 0.56), h + 0.01 * (1 - ease(u))], [o(back), h + 0.01 * (1 - ease(u))], [o(back), -0.6]]; }), walkMat, false, 'sakura:apron-walk');
+        // the drain channel and grate (a closed end at APRON - 1.5 m, then the kerb's foot meets the road)
+        const uD = APRON - 1.5;
+        add(rows(() => [[o(rw - 0.02), 0.005], [o(rw + 0.02), -0.18], [o(rw + 0.46), -0.18], [o(rw + 0.5), 0.02]], uD), walkMat, false, 'sakura:apron-drain');
+        add(rows(() => [[o(rw + 0.0), 0.012], [o(rw + 0.48), 0.012]], uD), grateMat, false, 'sakura:apron-grate');
+        { const s = sp + dir * uD, y0 = yE(s, uD), C = [[rw - 0.02, 0.012], [rw + 0.5, 0.012], [rw + 0.5, -0.18], [rw - 0.02, -0.18]].map(([t, y]) => { const p = P(s, o(t)); return [p.x, y0 + y, p.z]; });
+          const g = geo([...C[0], ...C[1], ...C[2], ...C[3]], [0, 0, 0.5, 0, 0.5, 0.2, 0, 0.2], [0, 1, 2, 0, 2, 3]); bakeLit(g, lamps, () => s, () => 1); add(g, walkMat, false, 'sakura:apron-drain-end'); }
+        // the slab's end face at the tip of the nose
+        { const s = sp + dir * APRON, y0 = yE(s, APRON), C = [[rw + 0.5, 0.006], [back, 0.006], [back, -0.6], [rw + 0.5, -0.6]].map(([t, y]) => { const p = P(s, o(t)); return [p.x, y0 + y, p.z]; });
+          const g = geo([...C[0], ...C[1], ...C[2], ...C[3]], [0, 0, 1, 0, 1, 0.6, 0, 0.6], [0, 1, 2, 0, 2, 3]); bakeLit(g, lamps, () => s, () => 1); add(g, walkMat, false, 'sakura:apron-end'); }
+      }
     }
     // the outer shell behind the lining (closes the trench round it; casts the shadow that keeps the low sun out)
     add(sweep(tr, list, [[-half - 1.4, -0.3], [-half - 1.4, SPRING + RV + 1.0], [half + 1.4, SPRING + RV + 1.0], [half + 1.4, -0.3]]), shellMat, true);
@@ -312,18 +339,9 @@ async function buildTunnels(level, A) {
     // the blue entry board 45 m before the entrance on the left, on two galvanized posts
     { const s = s0 - 45, p = P(s, -(E(s) + 1.4)), y = ground(p.x, p.z, tr.y(s)); decals.push({ board: true, x: p.x, z: p.z, y: y + 2.1, yaw: tr.heading(s) + Math.PI, w: 2.0, h: 1.0, rect: TUN_ATLAS.info, s }); }
   }
-  // ---- fittings: the library's caged fluorescent light, its tube lit; one instanced set per part
-  const parts = await A.loadPropMeshes('sak_cagelamp').catch(() => []);
-  if (parts.length && lampsAll.length) for (const lampSet of lampsPer) {
-    const M4 = new THREE.Matrix4(), X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), lampsAll = lampSet;   // one instanced set per tunnel (culled apart)
-    for (const part of parts) {
-      const m = part.material.clone(); if (m.emissiveMap) { m.emissive = LAMP_COL.clone(); m.emissiveIntensity = 7; } m.envMapIntensity = 0.5;
-      const im = new THREE.InstancedMesh(part.geometry, m, lampsAll.length);
-      lampsAll.forEach((L, i) => { X.copy(L.fwd); Y.copy(L.out); Z.crossVectors(X, Y).normalize(); X.crossVectors(Y, Z); M4.makeBasis(X, Y, Z); M4.setPosition(L.pos); im.setMatrixAt(i, M4); });
-      im.computeBoundingSphere(); im.frustumCulled = true; im.castShadow = false; im.receiveShadow = false; im.name = 'sakura:cagelamps'; root.add(im);
-    }
-  }
-  lampPool(level, spots, 0xfff0d6, 26, 4, 22, 40, 70);
+  // ---- fittings [tunlights]: the shared linear LED luminaire, surface mounted on short brackets, its diffuser facing the road
+  for (const lampSet of lampsPer) await tunnelBars(level, A, lampSet.map((L) => ({ p: L.pos, fwd: L.fwd, down: L.n, drop: 0.06 })), { root, name: 'sakura:tunnel' });
+  lampPool(level, spots, TUN_COL, 26, 4, 22, 40, 70);
   // ---- emergency boxes, cabinets, plates, boards: painted boxes with an atlas face
   const half0 = (s) => E(s) + 0.6;
   const faceMat = atlas ? tunnelSurface(new THREE.MeshStandardMaterial({ map: atlas, roughness: 0.55, metalness: 0, envMapIntensity: 0.5 })) : null;
@@ -422,7 +440,7 @@ async function buildEdges(level, A) {
     const side = sd ? 1 : -1, open = road.railOpen[sd]; let prev = -1;
     for (let i = road.iMin + 1; i < road.iMax - 1; i++) {
       const s = i * tr.ds, fall = (() => { const h = tr.heading(s), t = side * (road.rw[i] + 3.5); return tr.y(s) - level.terrain.height(tr.x(s) - Math.cos(h) * t, tr.z(s) + Math.sin(h) * t); })();
-      if (!open[i] || fall < 1.2) { prev = -1; continue; }
+      if (!open[i] || fall < 1.2 || (tr.tags || []).some((g) => g.tag === 'tunnel' && s > g.s0 - APRON - 1 && s < g.s1 + APRON + 1)) { prev = -1; continue; }   // [tunlights] the portal aprons are the edge there
       const h = tr.heading(s), cx = tr.x(s), cz = tr.z(s), y0 = tr.y(s) + road.lift[i] - 0.02, rx = -Math.cos(h), rz = Math.sin(h), base = pos.length / 3, P = prof(road.rw[i], side);
       let run = 0; P.forEach(([t, y], k) => { if (k) run += Math.hypot(t - P[k - 1][0], y - P[k - 1][1]); pos.push(cx + rx * t, y0 + y - t * Math.tan(road.bank[i]), cz + rz * t); uv.push(s / 2.5, run / 2.5); });
       if (prev >= 0) for (let k = 0; k < 3; k++) { const a = prev + k, b = a + 1, c = base + k, d = c + 1; if (side > 0) idx.push(a, c, b, b, c, d); else idx.push(a, b, c, b, d, c); }
