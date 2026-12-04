@@ -649,6 +649,12 @@ export class Road {
         const H = hide[sd], OP = this.railOpen[sd], on = (k) => { OP[k] = 0; H[k] = 0; };
         for (let i = i0, g0 = -1; i <= i1; i++) { if (OP[i]) { if (g0 < 0) g0 = i; } else { if (g0 > i0 && i - g0 <= fg) for (let k = g0; k < i; k++) on(k); g0 = -1; } }
         const runs = []; for (let i = i0, r0 = -1; i <= i1 + 1; i++) { const v = i <= i1 && !H[i]; if (v && r0 < 0) r0 = i; if (!v && r0 >= 0) { runs.push([r0, i - 1]); r0 = -1; } }
+        if (O.railTidy.drop) for (let q = runs.length - 1; q >= 0; q--) {   // [isl5] drop: a short run goes (an invisible wall where it meets one, open where it meets the open edge)
+          const [a, b] = runs[q]; if (b - a + 1 >= mr) continue;
+          const wall = (a - 1 >= i0 && H[a - 1] && !OP[a - 1]) || (b + 1 <= i1 && H[b + 1] && !OP[b + 1]);
+          for (let k = a; k <= b; k++) { H[k] = 1; if (!wall) OP[k] = 1; }
+          runs.splice(q, 1);
+        }
         for (const r of runs) for (let k = 0; r[1] - r[0] + 1 < mr && k < mr * 2; k++) {
           const lo = r[0] - 1, hi = r[1] + 1, canLo = lo >= i0 && OP[lo], canHi = hi <= i1 && OP[hi];
           if (!canLo && !canHi) break;

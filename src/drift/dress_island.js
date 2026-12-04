@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { frame, hash, instProp as instKit, steam } from './dress_kit.js';
 import { dressJump } from './island_jump.js';   // [isl4]
 import { dressTrestle } from './island_trestle.js';   // [isl4] the Old Trestle
+import { buildOverpasses, underDeck } from './island_overpass.js';   // [isl5] the Spiral's and the Corkscrew's overpasses
 let REC = null;   // [isl3] what dressIsland placed (name, [x, y, z, yaw, scale, ...]): dev/island_check.js tests it against the road
 const instProp = (level, A, name, list, o) => { if (REC) REC.push({ name, list }); return instKit(level, A, name, list, o); };
 
@@ -140,6 +141,8 @@ export function islandAvoid(level, x, z) {
   const C = level._islAv || (level._islAv = { bridge: tr.tags.filter((g) => g.tag === 'bridge' || g.tag === 'bridge2'),   // [isl4] bridge2: the trestle
     rim: tr.tags.filter((g) => g.tag === 'rim'), canyon: tr.tags.filter((g) => g.tag === 'canyon') });
   const q = tr.project(x, z, -1, _pq), s = tr.wrap(q.s), rw = tr.val('rw', q.s);
+  if (q.d < rw + 1.6) return true;   // [isl5] nothing on the tarmac or the shoulders of any leg (the nearest leg is the one that matters)
+  if (level.road && level.terrain && underDeck(level, x, z) < rw + 7) return true;   // [isl5] nor under or through an overpass deck
   if (C.canyon.some((g) => s > g.s0 - 25 && s < g.s1 + 10) && q.d < rw + 70) return true;   // [isl3] the lava canyon is bare rock (dressCanyon plants its own)
   if (C.bridge.some((g) => s > g.s0 - 16 && s < g.s1 + 16) && q.d < rw + 30) return true;
   if (q.t < 0 && C.rim.some((g) => s > g.s0 - 2 && s < g.s1 + 2) && q.d < rw + 8) return true;
@@ -718,9 +721,10 @@ export async function dressIsland(level, A) {
   let gutters = 0; try { gutters = await climbGutters(level, A); } catch (e) { console.warn('[isl3] gutters', e); }
   let fissure = null; try { fissure = dressJump(level); } catch (e) { console.warn('[isl4] fissure', e); }
   let trestle = null; try { trestle = await dressTrestle(level, A, seaY); } catch (e) { console.warn('[isl4] trestle', e); }
+  let overpass = null; try { overpass = await buildOverpasses(level, A); } catch (e) { console.warn('[isl5] overpass', e); }
   let farIslands = 0, nBoats = 0; try { farIslands = distantIslands(level, seaY); farIslands += farIslandCards(level, seaY); nBoats = await boats(level, A, seaY); } catch (e) { console.warn('[isl3] sea', e); }   // [gapB] + image cards further out (island_far.js)
   // steam from the crater: a broad slow column leaning downwind, a thinner wisp from the breach
   const V = level.terrain && level.terrain.volcano; let top = 0;
   if (V) { top = V.top; const c = V.crater || V; plume(level, c.x, level.terrain.height(c.x, c.z), c.z); }
-  level.islandStats = { trestle, fissure, canyon, gutters, farIslands, boats: nBoats, flowers: nFl, fanPalms: nF, shelves: n1, boulders: n2, flows: n3, cutSlabs: nCut + nRoadCut, summit: Math.round(top - tr.py[Math.round(a / tr.ds)]), jetty, climbRocks: nC, vents: vents.length };
+  level.islandStats = { trestle, overpass, fissure, canyon, gutters, farIslands, boats: nBoats, flowers: nFl, fanPalms: nF, shelves: n1, boulders: n2, flows: n3, cutSlabs: nCut + nRoadCut, summit: Math.round(top - tr.py[Math.round(a / tr.ds)]), jetty, climbRocks: nC, vents: vents.length };
 }

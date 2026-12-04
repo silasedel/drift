@@ -747,6 +747,34 @@ export class Terrain {
       hRT.dispose(); h3.dispose(); hbB.dispose(); hRT = hbA; U.tH.value = hRT.texture;
     }
 
+    // --- 2c'. [isl5] biome.roadCap { slope, shoulder, reach }: the ground never stands above the road. Every leg of the course
+    //         caps the ground round it: 0.3 m under the tarmac across the road, rising 0.2 m per metre over the shoulder and
+    //         `slope` m per metre beyond it (a cut face). Where a leg passes over another (a spiral's overpass) the lower one
+    //         cuts its way through under the deck, and no hillside pokes up through a road or z-fights with it anywhere.
+    if (B.roadCap) {
+      const C = B.roadCap, slope = C.slope ?? 4, sh = C.shoulder ?? 1.6, reach = C.reach ?? 40, cap = new Float32Array(nx * nz).fill(1e9);
+      const rwA = tr.ch.rw, bkA = tr.ch.bank, step = cell * 0.5;
+      for (let i = 0; i < tr.n - 1; i++) {
+        const rw = rwA[i]; if (!(rw > 0)) continue;
+        const sub = Math.max(1, Math.ceil(tr.ds / step)), bk = Math.abs(Math.tan(bkA ? bkA[i] : 0));
+        for (let u = 0; u < sub; u++) {
+          const f = u / sub, x0 = tr.px[i] + (tr.px[i + 1] - tr.px[i]) * f, z0 = tr.pz[i] + (tr.pz[i + 1] - tr.pz[i]) * f, y0 = tr.py[i] + (tr.py[i + 1] - tr.py[i]) * f, h = tr.head[i];
+          const nxv = Math.cos(h), nzv = -Math.sin(h), T = rw + sh + reach;
+          for (let t = -T; t <= T; t += step) {
+            const a = Math.abs(t), y = y0 - 0.3 - a * bk + (a <= rw ? 0 : a <= rw + sh ? (a - rw) * 0.2 : sh * 0.2 + (a - rw - sh) * slope);
+            const gi = Math.round((x0 + nxv * t - ox) / cell - 0.5), gj = Math.round((z0 + nzv * t - oz) / cell - 0.5);
+            if (gi < 0 || gj < 0 || gi >= nx || gj >= nz) continue;
+            const k = gj * nx + gi; if (y < cap[k]) cap[k] = y;
+          }
+        }
+      }
+      const ct = new THREE.DataTexture(cap, nx, nz, THREE.RedFormat, THREE.FloatType); ct.needsUpdate = true;
+      const hc = floatRT(nx, nz, { format: THREE.RedFormat });
+      pass(hc, 'uniform sampler2D tH, tC; void main(){ ivec2 p = ivec2(gl_FragCoord.xy); gl_FragColor = vec4(min(texelFetch(tH, p, 0).r, texelFetch(tC, p, 0).r), 0.0, 0.0, 1.0); }', { tH: U.tH, tC: { value: ct } });
+      hRT.dispose(); hRT = hc; U.tH.value = hRT.texture; ct.dispose();
+      this.roadCapped = true;
+    }
+
     // --- 2d. [tg] mip chain of the heights: far clipmap rings read an area average instead of point samples, so ledges
     //         soften with distance rather than turning into zig-zags (needs filterable float textures; skipped without)
     this.hMips = 0;
