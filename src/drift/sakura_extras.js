@@ -106,6 +106,7 @@ export async function dressExtras(level, A) {
     stats.damStep = { s: Math.round(sB - road.sStart), drop: D };
   }
   // ---- denser cherry sections with fallen petals
+  stats.petals = await cherryZones(level, A);
   // ---- the step hook: gutter rail, bonuses
   const stairApex = (road.corners || []).filter((c) => tags.some((g) => g.tag === 'stair' && c.sApex > g.s0 - 2 && c.sApex < g.s1 + 2)).map((c) => c.sApex).sort((a, b) => a - b);
   const st = { run: null, inG: [0, 0, 0, 0], pop: [0, 0, 0, 0], stairN: 0, stairNext: 0, damIn: 0, damDrift: 0, damDone: false };
