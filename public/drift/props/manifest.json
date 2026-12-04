@@ -4075,6 +4075,72 @@
    ],
    "kb": 2233,
    "credit": "coast_rocks_01 - Poly Haven (CC0), 24k-triangle version"
+  },
+  {
+   "name": "harbor_rtg",
+   "size": [
+    27.27,
+    21.87,
+    12.4
+   ],
+   "tris": 4234,
+   "tags": [
+    "harbor",
+    "crane"
+   ],
+   "kb": 1520,
+   "credit": "periphery pack (periphery_sketchfab.glb, c_rtg) (user download, licensed by the user)",
+   "origin": "ground-centre",
+   "note": "[harb3] rubber-tyred gantry, real size: 27.3 m across the legs (local X), 12.4 m wheelbase (Z)"
+  },
+  {
+   "name": "harbor_reach",
+   "size": [
+    12.4,
+    8.0,
+    11.32
+   ],
+   "tris": 2176,
+   "tags": [
+    "harbor",
+    "vehicle"
+   ],
+   "kb": 1383,
+   "credit": "periphery pack (periphery_sketchfab.glb, c_reach) (user download, licensed by the user)",
+   "origin": "ground-centre",
+   "note": "[harb3] reach stacker, real size"
+  },
+  {
+   "name": "cont_tank20",
+   "size": [
+    2.438,
+    2.591,
+    6.058
+   ],
+   "tris": 356,
+   "tags": [
+    "harbor",
+    "container"
+   ],
+   "kb": 1173,
+   "credit": "periphery pack (periphery_sketchfab.glb, c20tank; owner names and emblems painted out) (user download, licensed by the user)",
+   "origin": "ground-centre"
+  },
+  {
+   "name": "cont_ot20",
+   "size": [
+    2.438,
+    2.591,
+    6.058
+   ],
+   "tris": 358,
+   "tags": [
+    "harbor",
+    "container"
+   ],
+   "kb": 1172,
+   "credit": "periphery pack (periphery_sketchfab.glb, c20ot; owner names and emblems painted out) (user download, licensed by the user)",
+   "origin": "ground-centre"
   }
  ],
  "credits": [

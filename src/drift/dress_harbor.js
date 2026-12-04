@@ -61,6 +61,7 @@ export async function dressHarbor(level, A) {
   const { track: tr, road, def } = level, ds = tr.ds, n = tr.n, terr = level.terrain;
   const E = (s) => tr.val('rw', s) + road.railOff;                                        // centre line to the (invisible) wall
   const P = (s, t) => { const h = tr.heading(s); return { x: tr.x(s) - Math.cos(h) * t, z: tr.z(s) + Math.sin(h) * t, h, y: tr.y(s) }; };
+  const extra = { cont_tank20: [], cont_ot20: [] }, reach = [];   // [harb3]
   const boxes = [], conts = [], glows = [], masts = [], jerseys = [], bollards = [], clutter = { pallet_stack: [], crate_stack: [], barrel: [] };
   const box = (x, y, z, sx, sy, sz, yaw, hex, k = 1, pitch = 0) => boxes.push([x, y, z, sx, sy, sz, yaw, hex, k, pitch]);
   const lbox = (o, dt, up, al, sx, sy, sz, hex, k = 1, pitch = 0) => box(o.x - Math.cos(o.h) * dt + Math.sin(o.h) * al, o.y + up, o.z + Math.sin(o.h) * dt + Math.cos(o.h) * al, sx, sy, sz, o.h, hex, k, pitch);   // road frame: dt across (+ right), al along
@@ -109,6 +110,9 @@ export async function dressHarbor(level, A) {
   if (canyon) { const L = canyon.s1 - canyon.s0; for (const f of [0.12, 0.5, 0.86]) rtgAt.push(canyon.s0 + L * f); }
   const stsAt = [];
   if (hasQuay && bB - bA > 120) for (const f of [-1, 0, 1]) stsAt.push(sShip + f * 50);
+  // [harb3] the user's RTG model (periphery pack, real size: 27.3 m over the legs) when present: legs at +-12.9 m from the lane's
+  // centre, scaled up only where the lane is so wide its legs would come within 3 m of the wall; the rows its legs stand in are cleared
+  const RTGM = !!(A && A.propInfo && A.propInfo('harbor_rtg')), rtgSc = (s) => Math.max(1, (E(s) + 3) / 12.9), rtgLeg = (s) => 12.9 * rtgSc(s);
   const nearRtg = (s, d) => rtgAt.some((r) => Math.abs(r - s) < d), nearSts = (s, d) => stsAt.some((r) => Math.abs(r - s) < d);
   // ---- [harb2] THE OPEN QUAY: past the ship's stern to the end of the dock nothing stands between the lane and the water, and
   // the landside is an open apron (no containers): a steel guardrail on the wall line, a chain-link fence far back. A floating
@@ -157,7 +161,7 @@ export async function dressHarbor(level, A) {
           if (r === 0) { const dx = -Math.cos(yaw) * side * (R0 - 0.22), dz = Math.sin(yaw) * side * (R0 - 0.22); for (const u of [-1.6, 1.6]) rails.push([cx - dx + Math.sin(yaw) * u, tr.py[Math.min(n - 1, Math.round(s / ds))] - 0.01, cz - dz + Math.cos(yaw) * u, yaw + (side > 0 ? -Math.PI / 2 : Math.PI / 2), 1, null, s]); }
           continue;
         }
-        if (r <= 1 && nearRtg(s, 7)) continue;                                               // the RTGs' legs and wheels stand in the first row
+        if (RTGM ? nearRtg(s, 8.6) && Math.abs(E(s) + off - rtgLeg(s)) < Wc / 2 + 1.3 : r <= 1 && nearRtg(s, 7)) continue;   // the RTGs' legs and wheels
         if (r <= 1 && sd !== waterSide && nearSts(s, 13)) continue;                          // the STS cranes' landside legs
         if (r > 0 && !isStack && (bay % (isCanyon ? 13 : 8) === 0 || nearMast(s, sd, 5))) continue;   // aisles between blocks, and round the masts
         if (!clearOf(cx, cz, Wc / 2 + 0.02)) continue;                                       // never into another leg's road
@@ -172,7 +176,13 @@ export async function dressHarbor(level, A) {
         if (tiers < 1) tiers = 1;
         const ax = Math.sin(yaw), az = Math.cos(yaw), rx = -az * side, rz = ax * side;          // along the bay / away from the lane
         for (let j = 0; j < tiers; j++) {
-          const q = bay * 17 + j * 7 + r * 131 + sd * 977, [ja, jc0, jy] = jitter(q), jc = r === 0 ? Math.abs(jc0) : jc0;   // the front row only ever leans back from the lane
+          const q = bay * 17 + j * 7 + r * 131 + sd * 977;
+          if (j === tiers - 1 && !isTunnel && hash(q + 21) < 0.1) {   // [harb3] the odd tank or open-top box (they only ever ride on top)
+            const [ja, jc0, jy] = jitter(q), jc = r === 0 ? Math.abs(jc0) : jc0;
+            extra[hash(q + 22) < 0.5 ? 'cont_tank20' : 'cont_ot20'].push([cx + ax * ja + rx * jc, y0 + j * Hc + hash(q + 9) * 0.012, cz + az * ja + rz * jc, yaw + (hash(q + 5) < 0.5 ? Math.PI : 0) + jy, 1, null, s]);
+            continue;
+          }
+          const [ja, jc0, jy] = jitter(q), jc = r === 0 ? Math.abs(jc0) : jc0;   // the front row only ever leans back from the lane
           conts.push([cx + ax * ja + rx * jc, y0 + j * Hc + hash(q + 9) * 0.012, cz + az * ja + rz * jc, yaw + (hash(q + 5) < 0.5 ? Math.PI : 0) + jy, boxOf(hash(q + 2), blk), 0.82 + hash(q + 3) * 0.22, s]);
         }
         if (r === 1 && !isStack && !isCanyon && hash(bay * 9.1 + sd) < 0.09) {               // pallets and drums in the aisle mouths
@@ -196,7 +206,13 @@ export async function dressHarbor(level, A) {
   // ---- THE CANYON's rubber-tyred gantry cranes: two leg frames on tyres just behind the walls, two box girders across the
   // road 19.5 m up, the trolley with its cab, hoist ropes, the spreader and (on one) a box lifted over the lane
   const RTG_PAINT = [0xd6a21c, 0xd8d8d2, 0xd6a21c];
+  const rtgI = [];
   rtgAt.forEach((s, k) => {
+    if (RTGM) {   // [harb3] the model, across the lane; its floods and beacon stay
+      const o = P(s, 0), scl = rtgSc(s), H = 20.6 * scl; rtgI.push([o.x, o.y - 0.02, o.z, o.h + Math.PI + (hash(s) - 0.5) * 0.02, scl]);
+      for (const sd of [-1, 1]) { const qq = P(s, sd * rtgLeg(s)); lamp(qq.x, o.y + H, qq.z, SODIUM, 16, 0.5, 'flood'); masts.push(new THREE.Vector3(qq.x, o.y + H, qq.z)); }
+      return;
+    }
     const o = P(s, 0), tA = E(s) + 1.5, H = 19.5, paint = RTG_PAINT[k % RTG_PAINT.length], grey = 0x55585c;
     for (const sd of [-1, 1]) {
       const t = sd * tA;
@@ -567,6 +583,19 @@ export async function dressHarbor(level, A) {
   if (bolls.length) { await inst('bollard_steel', bolls); level.harborBollards = bolls.length; }
   if (cafe) { const side = cafe.sd ? 1 : -1, o = P(cafe.s, side * (E(cafe.s) + 0.4 + 14.5)), fx = Math.cos(o.h) * side, fz = -Math.sin(o.h) * side; await inst('bld_cafe', [[o.x, o.y - 0.02, o.z, Math.atan2(fx, fz) + Math.PI / 2, 1, null, cafe.s]]); }   // front (model -X) toward the road
   for (const k of Object.keys(clutter)) await inst(k, clutter[k]);
+  // [harb3] the user's RTGs, the extra box types, and reach stackers parked on the open quay's apron (off the lane, out of the
+  // way of each other: 14 m apart, 9-12 m behind the landside guardrail, turned a little; each a solid the car can hit)
+  if (rtgI.length) await inst('harbor_rtg', rtgI);
+  for (const [k, l] of Object.entries(extra)) if (l.length && A && A.propInfo && A.propInfo(k)) await inst(k, l);
+  if (open && A && A.propInfo && A.propInfo('harbor_reach')) {
+    const side = waterSide ? -1 : 1;
+    for (let s = open.s0 + 30, k = 0; s < open.s1 - 30 && k < 3; s += 46, k++) {
+      const t = side * (E(s) + 9.5 + hash(s) * 2.5), p = P(s, t); if (!clearOf(p.x, p.z, 7.5)) continue;
+      const yaw = p.h + (k % 2 ? Math.PI : 0) + (hash(s * 1.7) - 0.5) * 0.5;
+      reach.push([p.x, p.y - 0.02, p.z, yaw, 1]); level.solids.push({ x: p.x, z: p.z, hx: 2.2, hz: 4.4, yaw: yaw + Math.PI / 2, harbor: 'reach' });
+    }
+    if (reach.length) await inst('harbor_reach', reach);
+  }
   for (const [k, l] of Object.entries(closureProps(level))) await inst(k, l);   // the two ends of the course
 
   // ---- six real lights follow the camera from mast to mast. A light never jumps while lit: it fades out over 0.7 s, moves,
