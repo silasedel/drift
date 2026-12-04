@@ -20,7 +20,7 @@ export async function dressCoast(level, A) {
   const onVista = (x, z) => { const q = tr.project(x, z, -1, {}); if (!(q.t < 0)) return false; const W = coastVista(q.s, tr); return W > 0 && -q.t < tr.val('rw', q.s) + W + 1.5; };
   for (const g of tag('bridge')) for (let s = g.s0; s <= g.s1; s += 4) for (const sd of [-1, 1]) {
     const p = P(s, sd * (E(s) + 0.45)); boxes.push([p.x, p.y + 0.55, p.z, 0.4, 1.1, 4.1, p.h, 0xb8b0a2]);
-    if (Math.round((s - g.s0) / 4) % 6 === 0) { boxes.push([p.x, p.y + 1.0, p.z, 0.9, 2.0, 0.9, p.h, 0xa8a092]); }
+    // [gapE] (the 2 m pillar blocks every 24 m stood at the rail like stray grey boxes over the edge: gone; the parapet stays behind the guardrail)
   }
   // lighthouse on a rock islet off the point, three quarters of the way along. [assets] The user's lighthouse model (red and white
   // tower on its own rock, 40 m) when present, with a working light: a lamp glow and a slow rotating beam pair (subtle, fogged)
@@ -103,7 +103,9 @@ export async function dressCoast(level, A) {
   }
   await coastSetPieces(level, A, { tr, P, E, other, ground, a, b, sea, seaY, offshore, foam, rocks, onBridge, onVista, lhS: tag('lighthouse')[0] });
   vistas(level, A, rocks, onVista);   // [gapE]
-  boxesMesh(level, boxes, { name: 'coast:concrete', roughness: 0.85 }); glowMesh(level, glows);
+  { const ct = level.road && level.road.opts.tex && level.road.opts.tex.concrete;   // [gapE] cast concrete, not flat grey boxes
+    boxesMesh(level, boxes, { name: 'coast:concrete', material: new THREE.MeshStandardMaterial({ map: ct ? ct.map : null, normalMap: ct ? ct.normalMap : null, roughness: 0.9, metalness: 0 }) }); }
+  glowMesh(level, glows);
   const n3 = await instProp(level, A, 'boulder_moss', rocks, { chunk: 260, far: 700 })
     + await instProp(level, A, 'boulder_moss', stacks, { chunk: 400, far: 1600 });
   { const grp = level.root.children.filter((o) => o.name === 'kit:boulder_moss'); for (const gq of grp) gq.traverse((o) => { if (o.isMesh) o.material = tideLine(o.material, seaY); }); }   // [cc2] wet and barnacled at the water
