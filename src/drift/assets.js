@@ -427,6 +427,12 @@ PROPS.push(
 // [city2]-END
 // [gapB] a fishing boat for Volcano Island (fishing-boat (1).zip: fishboat.FBX from the 7z inside, decimated 14.3k -> 6k)
 PROPS.push({"name": "boat_fishing", "size": [13.1, 6.75, 4.8], "tris": 5999, "tags": ["island", "boat"], "kb": 1451, "credit": "fishing-boat (fishboat.FBX) (user download, licensed by the user)"});
+// [gapB]-BEGIN old Japanese houses for Sakura Pass (Blender: tools/env/scripts/conv.py; see the commit for the specs)
+PROPS.push(
+  {"name": "jp_minka", "size": [11.18, 8.17, 9.08], "tris": 6999, "tags": ["sakura", "building"], "kb": 1028, "credit": "japanese-house (HousComplete.fbx, trim-sheet minka; decimated 15.4k -> 7k) (user download, licensed by the user)"},
+  {"name": "jp_oldhouse", "size": [15.2, 8.29, 10.71], "tris": 4499, "tags": ["sakura", "building"], "alpha": "test", "kb": 693, "credit": "dae-final-assignment-milestone-house (MainHouse_01_geo.fbx, weathered two-storey house; materials sharing a texture merged) (user download, licensed by the user)"},
+);
+// [gapB]-END
 const propIndex = new Map(PROPS.map((p) => [p.name, p]));
 
 /** → [{ name, size:[x,y,z] (m), tris, tags, kb, credit, and when relevant: lod (name of the cheap far version),

@@ -37,8 +37,9 @@ export async function dressSakura(level, A) {
   const furniture = await buildMirrorsAndSigns(level, A);
   const town = buildTownJP(level);   // [gapB] Japanese coastal houses, shops, sheds, poles and wires (sakura_town.js)
   const vista = buildVista(level);
+  let oldHouses = null; try { oldHouses = await buildOldHouses(level, A); } catch (e) { console.warn('[gapB] old houses', e); }
   // [atmo] the falling snow is now src/drift/fx/snowfall.js (driftfx MAPFX.sakura 'light'); buildSnow is kept for reference
-  level.sakuraStats = { torii: n3, lanterns: n4, tunnels, lamps: level.sakuraTunnel && level.sakuraTunnel.lamps, edges, ...furniture, bridge, town, vista };
+  level.sakuraStats = { torii: n3, lanterns: n4, tunnels, lamps: level.sakuraTunnel && level.sakuraTunnel.lamps, edges, ...furniture, bridge, town, vista, oldHouses };
 }
 
 // [arch] where the two extra torii stand: the straightest, most level piece (curvature under 0.007 1/m for 60 m, the ground at
@@ -578,6 +579,96 @@ async function buildBridge(level, A) {
   }
   boxesMesh(level, boxes, { material: red, name: 'sakura:bridge-rail' }); boxesMesh(level, piers, { material: mPier, name: 'sakura:bridge-piers' });
   return runs.length;
+}
+
+// ---------------------------------------------------------------- [gapB] old houses along the pass
+// A few old Japanese houses from the user's downloads (jp_minka: a tiled-roof minka with a white plaster band and dark
+// timber; jp_oldhouse: a weathered two-storey house with onigawara ridge ends, timber and glass sliding doors), set where a
+// mountain road really has them: a farmhouse beside its vegetable field, a house by the torii, and a hamlet of three on a
+// terrace. Each stands on a flat bench of ground 24-70 m off the road and within a few metres of its level (seen from the
+// road, never in the way of it), front to the road, its foundations bedded into the slope; the trees and grass on its
+// footprint are cleared. Instanced (one draw per material), clustered far versions past 260 m: ~6 houses, ~40 k triangles.
+async function buildOldHouses(level, A) {
+  const { tr, P, ground } = frame(level), road = level.road, T = level.terrain; if (!T) return null;
+  const tags = tr.tags || [], pr = {};
+  const nearTag = (s, pad) => tags.some((g) => (g.tag === 'tunnel' || g.tag === 'bridge') && s > g.s0 - pad && s < g.s1 + pad);
+  const placed = [];
+  // a flat bench for a footprint of radius r at (s, side, off): returns { x, y, z, yaw } or null
+  const bench = (s, side, off, r) => {
+    const p = P(s, side * (tr.val('rw', s) + off)), yR = tr.y(s);
+    let lo = 1e9, hi = -1e9; for (let a = 0; a < 10; a++) for (const f of [0.45, 1]) { const h = T.height(p.x + Math.cos(a * 0.628) * r * f, p.z + Math.sin(a * 0.628) * r * f); lo = Math.min(lo, h); hi = Math.max(hi, h); }
+    if (hi - lo > Math.max(4.5, r * 0.5)) return null;                           // a cliff, not a slope a terrace can be cut into
+    if (hi < yR - 9 || lo > yR + 6) return null;                                 // near the road's level: seen from it
+    if (tr.project(p.x, p.z, -1, pr).d < tr.val('rw', s) + 20) return null;     // clear of every leg of the road
+    if (placed.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < q.r + r + 3)) return null;
+    const c = P(s, 0); return { x: p.x, y: hi - 0.15, lo, z: p.z, yaw: Math.atan2(c.x - p.x, c.z - p.z), r };   // on the level of the uphill side: a terrace
+  };
+  const find = (s0, s1, r, offs = [24, 30, 38, 48, 60]) => { for (let s = s0; s < s1; s += 6) { if (nearTag(s, 40)) continue; for (const off of offs) for (const side of [-1, 1]) { const b = bench(s, side, off, r); if (b) return { ...b, s, side }; } } return null; };
+  const len = road.sFinish - road.sStart, out = { jp_minka: [], jp_oldhouse: [] }, put = (name, b, dyaw = 0) => { out[name].push([b.x, b.y, b.z, b.yaw + dyaw, 1, null, b.s]); placed.push(b); };
+  // 1. a farmhouse with its field (early in the run, where the slope eases)
+  const farm = find(road.sStart + len * 0.12, road.sStart + len * 0.45, 9);
+  let field = null;
+  if (farm) {
+    put('jp_minka', farm);
+    // the field beside it, along the road: 26 x 16 m of furrowed soil and young greens, following the ground
+    const ax = Math.cos(farm.yaw), az = -Math.sin(farm.yaw), fx = farm.x + ax * 22, fz = farm.z + az * 22;
+    if (Math.abs(T.height(fx, fz) - farm.y) < 3) field = { x: fx, z: fz, yaw: farm.yaw };
+  }
+  // 2. a small house by the torii (the shrine's caretaker)
+  const tor = tags.find((g) => g.tag === 'torii');
+  if (tor) { const b = find(tor.s0 - 60, tor.s1 + 80, 8, [22, 28, 34, 42]); if (b) put('jp_oldhouse', b, 0.2); }
+  // 3. a hamlet of three on a terrace further down
+  for (let s = road.sStart + len * 0.55; s < road.sStart + len * 0.95; s += 12) {
+    const a = find(s, s + 12, 10, [30, 40, 52]); if (!a) continue;
+    const ux = Math.cos(a.yaw), uz = -Math.sin(a.yaw), mates = [];
+    for (const [d, back, name] of [[17, 3, 'jp_oldhouse'], [-16, 4, 'jp_minka']]) {
+      const x = a.x + ux * d - Math.sin(a.yaw) * back, z = a.z + uz * d - Math.cos(a.yaw) * back, pr2 = tr.project(x, z, -1, {});
+      if (pr2.d < tr.val('rw', pr2.s) + 20) continue;
+      let lo = 1e9, hi = -1e9; for (let k = 0; k < 10; k++) { const h = T.height(x + Math.cos(k * 0.628) * 8, z + Math.sin(k * 0.628) * 8); lo = Math.min(lo, h); hi = Math.max(hi, h); }
+      if (hi - lo < 4.5 && Math.abs(hi - 0.15 - a.y) < 2.5) mates.push([name, { x, y: a.y, lo, z, yaw: a.yaw + (d > 0 ? -0.12 : 0.15), r: 8, s: a.s }]);
+    }
+    if (mates.length < 1) continue;
+    put('jp_minka', a, 0.05); for (const [n, b] of mates) put(n, b); break;
+  }
+  // clear the trees, grass and bushes off the footprints (and the field)
+  const clear = placed.map((b) => [b.x, b.z, b.r + 2]); if (field) clear.push([field.x, field.z, 15]);
+  if (level.scatter && level.scatter.cull) level.scatter.cull(/^(grass|cut|imp:|prop:(pine|oak|birch|cherry|sakura|bush|fern|spruce|snowpine|cedar|maple)|pine|spruce|log|deadtree)/, (x, z) => clear.some((c) => Math.hypot(x - c[0], z - c[1]) < c[2]));
+  let n = 0; for (const [k, l] of Object.entries(out)) if (l.length) n += await instProp(level, A, k, l, { chunk: 300, far: 1400, lodDist: 260, cast: true });
+  if (field) oldField(level, field);
+  terraces(level, placed);
+  return { houses: n, field: !!field, at: placed.map((b) => [Math.round(b.s - road.sStart), Math.round(b.x), +b.y.toFixed(1), Math.round(b.z), +b.yaw.toFixed(2)]) };
+}
+// [gapB] each house stands on a terrace cut into the slope: a dry-stone retaining wall (ishigaki) from its floor down to
+// the ground on the downhill side, a gravel top round the house. One instanced box set, a stone-block canvas texture.
+function terraces(level, placed) {
+  const list = placed.filter((b) => b.lo !== undefined && b.y - b.lo > 0.4); if (!list.length) return;
+  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 256; const x = cv.getContext('2d');
+  x.fillStyle = '#4c4840'; x.fillRect(0, 0, 256, 256);
+  for (let r = 0, y = 0; y < 256; r++) { const h = 18 + (r * 7) % 13; for (let px = -((r * 37) % 40); px < 256;) { const w = 26 + (((px * 13 + r * 7) % 30) + 30) % 30; const g = 92 + (((px + r * 31) % 40) + 40) % 40; x.fillStyle = `rgb(${g},${g - 4},${g - 12})`; x.fillRect(px + 2, y + 2, w - 3, h - 3); px += w; } y += h; }
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
+  const g = new THREE.BoxGeometry(1, 1, 1), uv = g.attributes.uv, p = g.attributes.position;
+  for (let k = 0; k < uv.count; k++) { const nx = Math.abs(g.attributes.normal.getX(k)), ny = Math.abs(g.attributes.normal.getY(k)); uv.setXY(k, (ny > 0.5 ? p.getX(k) : nx > 0.5 ? p.getZ(k) : p.getX(k)) * 4, (ny > 0.5 ? p.getZ(k) : p.getY(k)) * 2); }
+  const im = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ map: t, roughness: 0.95, metalness: 0 }), list.length), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), S = new THREE.Vector3(), UPv = new THREE.Vector3(0, 1, 0);
+  list.forEach((b, k) => { const h = b.y - b.lo + 1.2, side = b.r * 1.5 + 2; M.compose(V.set(b.x, b.y - h / 2 + 0.02, b.z), Q.setFromAxisAngle(UPv, b.yaw), S.set(side, h, side * 0.85)); im.setMatrixAt(k, M); });
+  im.castShadow = true; im.receiveShadow = true; im.name = 'gapB:terraces'; level.root.add(im);
+}
+// a vegetable field: furrows of dark soil with rows of young greens, 26 x 16 m, draped on the ground (8 x 6 grid)
+function oldField(level, f) {
+  const T = level.terrain, W = 26, D = 16, NX = 12, NZ = 8, pos = [], uv = [], idx = [], ca = Math.cos(f.yaw), sa = Math.sin(f.yaw);
+  for (let j = 0; j <= NZ; j++) for (let i = 0; i <= NX; i++) {
+    const lx = (i / NX - 0.5) * W, lz = (j / NZ - 0.5) * D, x = f.x + lx * ca + lz * sa, z = f.z - lx * sa + lz * ca;
+    pos.push(x, T.height(x, z) + 0.06, z); uv.push(i / NX, j / NZ);
+  }
+  for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const a = j * (NX + 1) + i, b = a + 1, c = a + NX + 1, d = c + 1; idx.push(a, c, b, b, c, d); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 256; const x = cv.getContext('2d');
+  x.fillStyle = '#4a3a2a'; x.fillRect(0, 0, 512, 256);
+  for (let r = 0; r < 26; r++) { const y = r * 256 / 26; x.fillStyle = 'rgba(30,22,14,0.55)'; x.fillRect(0, y, 512, 3); x.fillStyle = 'rgba(110,90,66,0.35)'; x.fillRect(0, y + 4, 512, 2);
+    if (r % 2 === 0) for (let k = 0; k < 120; k++) { const px = (k * 4.27 + r * 13) % 512; x.fillStyle = `rgba(${70 + (k % 5) * 8},${110 + (k % 7) * 9},${40 + (k % 3) * 6},0.9)`; x.beginPath(); x.arc(px, y + 6, 1.6 + (k % 3) * 0.5, 0, 6.28); x.fill(); } }
+  x.strokeStyle = 'rgba(40,30,20,0.6)'; x.lineWidth = 6; x.strokeRect(0, 0, 512, 256);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: t, roughness: 0.95, metalness: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }));
+  m.name = 'gapB:field'; m.receiveShadow = true; level.root.add(m);
 }
 
 // ---------------------------------------------------------------- [vista] the far view off the ledges
