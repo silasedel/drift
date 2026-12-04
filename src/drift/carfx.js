@@ -9,7 +9,7 @@
 // vehicle = src/drift/vehicle.js state (pitch, roll, spin[], Fz[], brake, speed, surf[], gear, steer, throttle).
 // ctx.wy = world height of the road under each wheel (FL, FR, RL, RR) or null; ctx.map = map id (dust color).
 import * as THREE from 'three';
-import { dressDriver } from './driver.js';
+import { dressDriver, driverMeshes, fitOf, editCabin } from './driver.js';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
@@ -66,15 +66,14 @@ function smearTexture() {    // spinning spokes: soft concentric streaks, clear 
 }
 
 // ---------------------------------------------------------------------------------------------------- driver
-// A seated figure built from a few primitives: helmet with a dark visor, shoulders, arms to the wheel. Enough to read as a
-// person through tinted glass from the chase camera and the garage orbit; it is not a character model.
-function buildDriver(d) {
-  const g = new THREE.Group(); g.name = 'driver';
-  const suit = new THREE.MeshStandardMaterial({ color: 0x14161a, roughness: 0.85, metalness: 0 });
+// A seated figure built from a few primitives: helmet with a dark visor, shoulders, arms to the wheel. Only a stand-in for
+// the first moments of a session (driver.js poses the real human; once it is ready every new car gets it straight away).
+function buildDriver(fit, g) {
+  const suit = new THREE.MeshStandardMaterial({ color: 0xdcdcd8, roughness: 0.85, metalness: 0 });
   const shell = new THREE.MeshPhysicalMaterial({ color: 0xe8e8e4, roughness: 0.25, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.05 });
   const visor = new THREE.MeshStandardMaterial({ color: 0x050608, roughness: 0.08, metalness: 0.9 });
-  const glove = new THREE.MeshStandardMaterial({ color: 0x0b0b0c, roughness: 0.7 });
-  const hip = new THREE.Vector3().fromArray(d.hip), wheel = new THREE.Vector3().fromArray(d.wheel);
+  const glove = new THREE.MeshStandardMaterial({ color: 0xe0e0dc, roughness: 0.6 });
+  const hip = new THREE.Vector3(fit.seat[0], fit.seat[1] + 0.09, fit.seat[2] - 0.12), wheel = new THREE.Vector3().fromArray(fit.wheel);
   const lean = 0.36;                                                   // seat back angle from vertical (rad)
   const sh = new THREE.Vector3(hip.x, hip.y + 0.46 * Math.cos(lean), hip.z + 0.46 * Math.sin(lean));   // shoulder line
   const head = new THREE.Vector3(sh.x, sh.y + 0.21, sh.z - 0.02);
@@ -104,6 +103,42 @@ function buildDriver(d) {
 
 // ---------------------------------------------------------------------------------------------------- CarFX
 const METRICS = new Map();      // car id -> per-wheel { side, rimR, xOut, xDisc } (ray-measured once per car)
+// per wheel: rim radius, outer face and disc plane, measured from the meshes in the non-spinning wheel carrier frame (rays
+// along the axle find the brake disc). [driver] split out so a car being warmed can measure one wheel per idle slice
+const _inv = new THREE.Matrix4();
+function measureWheel(model, i) {
+  const wheel = model.wheels[i], carrier = wheel && wheel.parent, root = model.root; if (!carrier) return null;
+  root.updateMatrixWorld(true);
+  const inv = _inv; let side, rimR, xOut, xDisc;
+  inv.copy(carrier.matrixWorld).invert();
+  const box = new THREE.Box3(), rimBox = new THREE.Box3(), tmp = new THREE.Box3(); let rimColor = null; const meshes = [];
+  wheel.traverse((o) => {
+    if (!o.isMesh) return; meshes.push(o);
+    o.geometry.computeBoundingBox(); tmp.copy(o.geometry.boundingBox).applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
+    box.union(tmp); const role = o.material.userData.role;
+    if (role !== 'tire') { rimBox.union(tmp); if (role === 'rim' || role === 'carbon') rimColor = rimColor || o.material.color; }
+  });
+  if (rimBox.isEmpty()) return null;
+  side = Math.sign(carrier.getWorldPosition(new THREE.Vector3()).applyMatrix4(new THREE.Matrix4().copy(root.matrixWorld).invert()).x) || (i % 2 ? 1 : -1);
+  rimR = Math.max(rimBox.max.y - rimBox.min.y, rimBox.max.z - rimBox.min.z) / 2;
+  xOut = side > 0 ? rimBox.max.x : rimBox.min.x;
+  // brake disc plane: rays along the axle at mid-disc radius; the most inboard consistent first hit is the friction face
+  const rc = new THREE.Raycaster(), o = new THREE.Vector3(), dir = new THREE.Vector3(-side, 0, 0), hits = [];
+  const cw = new THREE.Matrix4().copy(carrier.matrixWorld);
+  for (let k = 0; k < 20; k++) {
+    const a = (k / 20) * Math.PI * 2 + 0.13, r = rimR * 0.66;
+    o.set(xOut + side * 0.3, Math.sin(a) * r, Math.cos(a) * r).applyMatrix4(cw); rc.set(o, dir.clone().transformDirection(cw));
+    const h = rc.intersectObjects(meshes, false)[0]; if (h) hits.push(side * h.point.applyMatrix4(inv).x);      // outboard positive
+  }
+  hits.sort((p, q) => p - q);
+  xDisc = hits.length ? side * hits[Math.floor(hits.length * 0.2)] : side * 0.02;                           // the inboard cluster
+  return { side, rimR, xOut, xDisc };
+}
+/** [driver] measure one wheel of a car ahead of time (cached per car id for every later CarFX of it) */
+export function premeasureWheel(model, i) {
+  const id = model.entry && model.entry.id; if (!id) return;
+  const c = METRICS.get(id) || []; if (c[i]) return; c[i] = measureWheel(model, i) || undefined; METRICS.set(id, c);
+}
 export class CarFX {
   constructor(model, opts = {}) {
     this.model = model; this.entry = model.entry || {}; this.id = this.entry.id;
@@ -118,31 +153,8 @@ export class CarFX {
     const cached = METRICS.get(this.id), measured = [];
     model.wheels.forEach((wheel, i) => {
       const carrier = wheel.parent; if (!carrier) return;
-      let side, rimR, xOut, xDisc;
-      if (cached && cached[i]) ({ side, rimR, xOut, xDisc } = cached[i]); else {
-      inv.copy(carrier.matrixWorld).invert();
-      const box = new THREE.Box3(), rimBox = new THREE.Box3(), tmp = new THREE.Box3(); let rimColor = null; const meshes = [];
-      wheel.traverse((o) => {
-        if (!o.isMesh) return; meshes.push(o);
-        o.geometry.computeBoundingBox(); tmp.copy(o.geometry.boundingBox).applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
-        box.union(tmp); const role = o.material.userData.role;
-        if (role !== 'tire') { rimBox.union(tmp); if (role === 'rim' || role === 'carbon') rimColor = rimColor || o.material.color; }
-      });
-      if (rimBox.isEmpty()) return;
-      side = Math.sign(carrier.getWorldPosition(new THREE.Vector3()).applyMatrix4(new THREE.Matrix4().copy(root.matrixWorld).invert()).x) || (i % 2 ? 1 : -1);
-      rimR = Math.max(rimBox.max.y - rimBox.min.y, rimBox.max.z - rimBox.min.z) / 2;
-      xOut = side > 0 ? rimBox.max.x : rimBox.min.x;
-      // brake disc plane: rays along the axle at mid-disc radius; the most inboard consistent first hit is the friction face
-      const rc = new THREE.Raycaster(), o = new THREE.Vector3(), dir = new THREE.Vector3(-side, 0, 0), hits = [];
-      const cw = new THREE.Matrix4().copy(carrier.matrixWorld);
-      for (let k = 0; k < 20; k++) {
-        const a = (k / 20) * Math.PI * 2 + 0.13, r = rimR * 0.66;
-        o.set(xOut + side * 0.3, Math.sin(a) * r, Math.cos(a) * r).applyMatrix4(cw); rc.set(o, dir.clone().transformDirection(cw));
-        const h = rc.intersectObjects(meshes, false)[0]; if (h) hits.push(side * h.point.applyMatrix4(inv).x);      // outboard positive
-      }
-      hits.sort((p, q) => p - q);
-      xDisc = hits.length ? side * hits[Math.floor(hits.length * 0.2)] : side * 0.02;                           // the inboard cluster
-      }
+      const m = (cached && cached[i]) || measureWheel(model, i); if (!m) return;
+      const { side, rimR, xOut, xDisc } = m;
       measured[i] = { side, rimR, xOut, xDisc };
       // glow ring just outboard of the friction face (additive: invisible when cold; spokes and caliper hide it by depth)
       const rm = new THREE.MeshBasicMaterial({ map: ringTexture(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0, side: THREE.DoubleSide, toneMapped: true, fog: false });
@@ -154,13 +166,23 @@ export class CarFX {
       const smear = new THREE.Mesh(new THREE.CircleGeometry(rimR * 0.985, 40), sm); smear.rotation.y = side > 0 ? Math.PI / 2 : -Math.PI / 2; smear.position.set(xOut - side * 0.012, 0, 0);
       smear.visible = false; smear.raycast = () => {}; smear.renderOrder = 4; carrier.add(smear); this.smears[i] = smear; this.own.push(sm); this.geos.push(smear.geometry);
     });
-    if (!cached && this.id) METRICS.set(this.id, measured);
+    if (!(cached && cached.length === 4 && cached.every(Boolean)) && this.id) METRICS.set(this.id, measured);
     // driver
-    if (this.entry.driver && opts.driver !== false) {
-      this.driver = buildDriver(this.entry.driver); model.body.add(this.driver);
-      this.driver.traverse((o) => { if (o.isMesh) o.userData.standIn = true; }); dressDriver(this.driver, this.entry.driver, this.id);   // [roster] the human driver replaces the stand-in once loaded
-      for (const m of this.driver.userData.mats) this.own.push(m);
-      this.driver.traverse((o) => { if (o.isMesh) { this.geos.push(o.geometry); o.raycast = () => {}; o.userData.noShadow = true; } });
+    // [driver] the posed human (driver.js) when it is ready for this car (the garage awaits prepareDriver before a swap, so the
+    // car never shows up without him or he without it); otherwise a primitive stand-in that the human replaces once posed
+    const fit = opts.driver !== false && this.entry.driver ? fitOf(this.entry) : null;
+    if (fit) {
+      editCabin(model, fit);                                          // a modeled-in mannequin goes, a seat on its last notch comes forward
+      this.driver = new THREE.Group(); this.driver.name = 'driver'; this.driver.userData.fit = fit;
+      const human = driverMeshes(this.id);
+      if (human) { for (const m of human) this.driver.add(m); this.driver.userData.dressed = true; }
+      else {
+        buildDriver(fit, this.driver);
+        this.driver.traverse((o) => { if (o.isMesh) { o.userData.standIn = true; this.geos.push(o.geometry); o.raycast = () => {}; o.userData.noShadow = true; } });
+        for (const m of this.driver.userData.mats) this.own.push(m);
+        dressDriver(this.driver, this.entry);
+      }
+      model.body.add(this.driver);
     }
     // meshes that never need to cast shadows (inside the shell, or flat helpers): the game may honor userData.noShadow
     root.traverse((o) => { if (o.isMesh && ['interior', 'engine', 'glass', 'lens', 'glass_red', 'glass_amber'].includes(o.userData.role)) o.userData.noShadow = true; });
@@ -269,7 +291,7 @@ export class CarFX {
   dispose() {
     this.setNight(false);
     for (const r of [...this.rings, ...this.smears]) r && r.removeFromParent();
-    if (this.driver) this.driver.removeFromParent();
+    if (this.driver) { this.driver.userData.gone = true; this.driver.removeFromParent(); }
     for (const m of this.own) m.dispose(); for (const g of this.geos) g.dispose();
     if (this.model && this.model.fx) this.model.fx.uGrime.value.x = 0;
     this.model = null;

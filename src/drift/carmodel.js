@@ -11,7 +11,8 @@
 // the hub. Material names are "<role>:<source name>"; the role picks the runtime material (see ROLE below).
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { CarFX } from './carfx.js';
+import { CarFX, premeasureWheel } from './carfx.js';
+import { prepareDriver } from './driver.js';
 
 const WHEEL_IDS = ['FL', 'FR', 'RL', 'RR'];
 const parked = [];   // [roster] per-instance materials of cars swapped out in the garage (programs kept linked)
@@ -647,9 +648,16 @@ export function preloadCar(id, ctx = {}) {
     }
     if (src.warm) return true;
     await idle();
+    try { await prepareDriver(entry); } catch (e) { /* the stand-in */ }                                     // [driver] his pose for this car, baked in the background
+    await idle();
     const inst = instantiate(src, entry); inst.root.userData.gone = true; src.live = Math.max(0, src.live - 1);      // hidden: never in a scene
     src.warm = inst; if (ctx.sceneKey) (src.warmKeys || (src.warmKeys = new Set())).add(ctx.sceneKey);
+    // [driver] the wheel measurements, the cabin edits + driver and the probe wrapping below each get their own idle slice (one
+    // long task here was the 50-90 ms frame a few hundred ms after every garage pick, while the next neighbour warmed)
+    for (let i = 0; i < 4; i++) { await idle(); try { premeasureWheel(inst, i); } catch (e) { /* CarFX measures it */ } }
+    await idle();
     try { src.warmFx = new CarFX(inst); } catch (e) { console.warn('[cars] warm fx', e); }       // its materials and wheel measurements too (no lights: the shown car's are already in the scene)
+    await idle();
     // the game wraps car materials (probe parallax, alpha-to-coverage): ctx.prepare(inst) must apply the same to this hidden copy
     if (ctx.prepare) { try { ctx.prepare(inst); } catch (e) { console.warn('[cars] warm prepare', e); } }
     const mats = new Set(), tex = new Set();
@@ -755,5 +763,6 @@ export async function unloadCar(id) {
 }
 
 export { CarFX };
+export { prepareDriver };      // [driver]
 export { CarDamage } from './cardamage.js';   // [dmg]
 export { CarBeams } from './carbeams.js';     // [beams]

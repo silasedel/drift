@@ -242,32 +242,45 @@ export class Game {
     if (this.mCar && car !== FALLBACK_CAR) { try { model = await this.mCar.loadCar(id, { paint: this.save.paint ?? undefined }); } catch (e) { console.warn('[drift] car model failed', e); } }
     if (token !== this._carTok) { model && model.dispose && model.dispose(); return; }
     if (!model) model = this.protoModel(car);
-    // [roster] garage: the old car stays on the turntable until the new one's shader variants (paint, lamps, damage, probe
-    // wrapping: only known once it is set up below) are compiled off the frame; its programs are kept for the next visit
-    const swapG = this.garageOn && this.garage && this.renderer.gl.compileAsync && model.entry ? this.model : null;
-    if (this.model && !swapG) { this.scene.remove(this.model.root); this.model.dispose && this.model.dispose(); }
-    this.model = model; this.scene.add(model.root);
-    model.root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    // [driver] the driver posed for this car before anything is built: CarFX puts him in the car in the same step as the car
+    if (model.entry && this.mCar && this.mCar.prepareDriver) { try { await this.mCar.prepareDriver(model.entry); } catch (e) { /* the stand-in */ } if (token !== this._carTok) { model.dispose && model.dispose(); return; } }
+    const fx = this.mCar && this.mCar.CarFX && model.entry ? new this.mCar.CarFX(model) : null;   // [car] suspension, beams, driver, brake heat, dust
+    let damage = null, beams = null;
+    if (this.mCar && this.mCar.CarDamage && model.entry) { try { damage = new this.mCar.CarDamage(model); beams = new this.mCar.CarBeams(model); } catch (e) { console.warn('[dmg] off', e); } }   // [dmg] cosmetic damage, [beams] light shafts
+    model.root.traverse((o) => { if (o.isMesh) { o.castShadow = !(fx && o.userData.noShadow); o.receiveShadow = true; } });
+    // [driver] garage: the new car (driver and all) is built, wrapped and compiled for the garage's lights while the old one
+    // stays on the turntable; then both are swapped in one synchronous step, so no frame ever shows half of either
+    const old = this.model, swapG = this.garageOn && this.garage && this.renderer.gl.compileAsync && model.entry && old ? old : null;
+    if (swapG) {
+      const r = this.renderer.gl, G = this.garage.scene, lay = [], R = this.reflect;
+      R.setCar(model);                                                             // material wrapping + its shadow caster (built once per car)
+      if (R.probe && R.probe.env) R.bind(R.probe.env);                             // compiled with the probe bound, as it will be drawn
+      model.root.traverse((o) => { if (o !== R.contact) { lay.push([o, o.layers.mask]); o.layers.set(31); } });   // in the scene (lights, probe) but not drawn yet
+      G.add(model.root); this.garage.placeCar(model);
+      let done = null; try { done = r.compileAsync(model.root, this.camera, G); } catch (e) { /* shown anyway */ }
+      R.setCar(swapG);                                                             // the shown car keeps its contact shadow and mask meanwhile
+      try { await done; } catch (e) { /* shown anyway */ }
+      for (const [o, m] of lay) o.layers.mask = m;
+      if (token !== this._carTok || this.model !== swapG) {                        // a newer pick (or a scene change) got there first
+        model.root.removeFromParent(); fx && fx.dispose(); damage && damage.dispose && damage.dispose(); beams && beams.dispose && beams.dispose();
+        model.dispose && model.dispose({ keepPrograms: true }); return;
+      }
+    }
+    // ---- commit (synchronous): from here to the end nothing awaits
+    if (old) { old.root.removeFromParent(); old.dispose && old.dispose(swapG ? { keepPrograms: true } : undefined); }
+    this.model = model; if (!swapG) this.scene.add(model.root);
     this.veh.setSpec(car._spec);
     if (this.exhaust) this.exhaust.attach(model.body || model.root, model.exhausts || []);   // [car] on the sprung body: tips roll / pitch / squat with it
     this.audio.setCar && this.audio.setCar({ id: car.id, engine: car._spec.engine, cylinders: car._spec.cylinders, idle: car._spec.idle, redline: car._spec.redline, turbo: car._spec.turbo, resembles: car.resembles, name: car.name, sound: car.sound || (car.spec && car.spec.sound) });   // [eng] resembles/name/sound: engine profile for cars without their own
-    // headlights for night maps
-    for (const l of this.headL) l.parent && l.parent.remove(l);
-    this.headL = (model.headlights || []).slice(0, 2).map((p) => { const L = new THREE.SpotLight(0xfff4e0, 0, 110, 0.5, 0.65, 1.6); L.position.copy(p); L.target.position.set(p.x * 0.6, p.y - 0.9, p.z - 30); model.root.add(L); model.root.add(L.target); return L; });
-    // [car] dynamic car effects (carfx.js): cookie beams + tail light that replace headL, suspension, driver, brake heat, dust
-    if (this.carfx) { this.carfx.dispose(); this.carfx = null; }
-    if (this.mCar && this.mCar.CarFX && model.entry) { this.carfx = new this.mCar.CarFX(model); for (const l of this.headL) { l.parent && l.parent.remove(l); l.target.parent && l.target.parent.remove(l.target); } this.headL = []; model.root.traverse((o) => { if (o.userData.noShadow) o.castShadow = false; }); }   // [car]
-    if (this.damage) { this.damage.dispose(); this.damage = null; } if (this.beams) { this.beams.dispose(); this.beams = null; }
-    if (this.mCar && this.mCar.CarDamage && model.entry) { try { this.damage = new this.mCar.CarDamage(model); this.beams = new this.mCar.CarBeams(model); } catch (e) { console.warn('[dmg] off', e); } }   // [dmg] cosmetic damage, [beams] light shafts
+    // headlights for night maps (carfx.js replaces them with cookie beams + a tail light on every manifest car)
+    for (const l of this.headL) { l.parent && l.parent.remove(l); l.target.parent && l.target.parent.remove(l.target); }
+    this.headL = fx ? [] : (model.headlights || []).slice(0, 2).map((p) => { const L = new THREE.SpotLight(0xfff4e0, 0, 110, 0.5, 0.65, 1.6); L.position.copy(p); L.target.position.set(p.x * 0.6, p.y - 0.9, p.z - 30); model.root.add(L); model.root.add(L.target); return L; });
+    if (this.carfx) this.carfx.dispose(); this.carfx = fx;
+    if (this.damage) this.damage.dispose(); this.damage = damage;
+    if (this.beams) this.beams.dispose(); this.beams = beams;
     this.syncCar(0);
     this.reflect.setCar(model);                                                   // [render]
-    if (swapG) {
-      const r = this.renderer.gl, G = this.garage.scene, lay = [];
-      model.root.traverse((o) => { lay.push([o, o.layers.mask]); o.layers.set(31); });   // in the scene (lights, probe) but not drawn yet
-      try { if (model.root.parent !== G) G.add(model.root); await r.compileAsync(model.root, this.camera, G); } catch (e) { /* shown anyway */ }
-      for (const [o, m] of lay) o.layers.mask = m;
-      if (swapG !== this.model) { swapG.root.removeFromParent(); swapG.dispose && swapG.dispose({ keepPrograms: true }); }
-    }
+    if (swapG) { this.garage.attach(model); this.garage.placeCar(model); }
   }
   protoModel(car) {
     const d = car.dims, root = new THREE.Group(), body = new THREE.Group(); root.add(body);

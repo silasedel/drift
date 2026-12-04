@@ -189,13 +189,18 @@ export class Reflections {
     const m = new THREE.Matrix4(), inv = new THREE.Matrix4(), v = new THREE.Vector3();
     for (const [node, parts] of groups) {
       if (parts.length < 2) continue;
-      inv.copy(node.matrixWorld).invert(); const pos = [], idx = [];
+      // [driver] typed arrays and the matrix inline: this merge ran 15-35 ms per car in one task (a garage pick hitched on it)
+      inv.copy(node.matrixWorld).invert();
+      let nv = 0, ni = 0; for (const o of parts) { const g = o.geometry; nv += g.attributes.position.count; ni += g.index ? g.index.count : g.attributes.position.count; }
+      const pos = new Float32Array(nv * 3), idx = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni); let pv = 0, pi = 0;
       for (const o of parts) {
-        const g = o.geometry, P = g.attributes.position, base = pos.length / 3; m.multiplyMatrices(inv, o.matrixWorld);
-        for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(m); pos.push(v.x, v.y, v.z); }
-        if (g.index) { const I = g.index.array; for (let i = 0; i < g.index.count; i++) idx.push(base + I[i]); } else for (let i = 0; i < P.count; i++) idx.push(base + i);
+        const g = o.geometry, P = g.attributes.position, base = pv; m.multiplyMatrices(inv, o.matrixWorld); const e = m.elements;
+        if (P.isInterleavedBufferAttribute || P.normalized) { for (let i = 0; i < P.count; i++, pv++) { v.fromBufferAttribute(P, i).applyMatrix4(m); pos[pv * 3] = v.x; pos[pv * 3 + 1] = v.y; pos[pv * 3 + 2] = v.z; } }
+        else { const A = P.array; for (let i = 0; i < P.count; i++, pv++) { const x = A[i * 3], y = A[i * 3 + 1], z = A[i * 3 + 2], w = 1 / (e[3] * x + e[7] * y + e[11] * z + e[15]);
+          pos[pv * 3] = (e[0] * x + e[4] * y + e[8] * z + e[12]) * w; pos[pv * 3 + 1] = (e[1] * x + e[5] * y + e[9] * z + e[13]) * w; pos[pv * 3 + 2] = (e[2] * x + e[6] * y + e[10] * z + e[14]) * w; } }
+        if (g.index) { const I = g.index.array; for (let i = 0; i < g.index.count; i++) idx[pi++] = base + I[i]; } else for (let i = 0; i < P.count; i++) idx[pi++] = base + i;
       }
-      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeBoundingSphere();
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setIndex(new THREE.BufferAttribute(idx, 1)); geo.computeBoundingSphere();
       const mesh = new THREE.Mesh(geo, Reflections.casterMat || (Reflections.casterMat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, shadowSide: THREE.BackSide })));   // [shadow] the far side of the body goes into the map: the lit panels never shadow themselves (the cross-hatched acne on doors grazing the sun)
       mesh.name = 'CarShadowCaster'; mesh.castShadow = true; mesh.receiveShadow = false; mesh.layers.set(CASTER_LAYER); mesh.raycast = () => {};
       for (const o of parts) o.castShadow = false;
@@ -295,7 +300,8 @@ export class Reflections {
     const P = (this.renderer.q && this.renderer.q.photo) || {}, a2c = !!(P.msaa && !P.taa);
     for (const m of seen) if (m.alphaTest > 0 && !m.transparent && m.alphaToCoverage !== a2c) { m.alphaToCoverage = a2c; m.needsUpdate = true; }
     this.addContact(model);
-    try { this.buildCaster(model); } catch (e) { /* keep the per-part shadows */ }
+    // [driver] once per car instance: a second setCar (the garage hands the probe back and forth while it compiles the next car) keeps it
+    if (!(model.userData && model.userData._casters && model.userData._casters.length)) { try { this.buildCaster(model); } catch (e) { /* keep the per-part shadows */ } }
     if (this.renderer.pipe && this.renderer.pipe.setCarMask) this.renderer.pipe.setCarMask((model.userData && model.userData._casters) || []);   // [mb] the car's silhouette for TAA / blur / AO
     // a swap does not touch the probe: the car is hidden in it anyway, so nothing has to be re-rendered or re-filtered
   }

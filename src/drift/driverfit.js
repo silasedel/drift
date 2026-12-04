@@ -1,0 +1,49 @@
+// [driver] per-car driver fit, measured from each car's own cabin mesh (dev/driverfit.html: true cross-sections through
+// the seat, the steering wheel and the footwell, then close-up stills of the posed driver in every car). Car body frame:
+// metres, +X right, +Y up, -Z forward. RHD cars have the wheel at +X.
+//   seat:     [x, y, z] of the crease where the backrest meets the cushion (x = the seat's centre line)
+//   back:     backrest angle from vertical (deg) ; cush: cushion rise toward its front edge (deg)
+//   wheel:    [x, y, z] steering wheel centre ; r: rim radius to the middle of the grip (m) ; tilt: rake of the wheel face from vertical (deg, top away from the driver)
+//   pedal:    [y, z] where the ball of the right foot meets the accelerator face (left foot on the clutch / rest at the same depth unless pedalL)
+//   pedalAng: pedal face angle from horizontal (deg) ; footR / footL: lateral offset of each foot from the seat centre
+//   optional: sinkC / sinkB (cushion / backrest compression), grip (deg above nine and three), neck, look, armReach,
+//             hide (bounds of a mannequin modeled into the car, cut out), slide (the seat moved along its rails): driver.js editCabin
+export const DRIVER_FIT = {
+  ae86: { seat: [0.36, 0.35, 0.16], back: 31, cush: 3, wheel: [0.36, 0.757, -0.277], r: 0.152, tilt: 18, pedal: [0.33, -0.79], pedalAng: 55 },
+  s13: { seat: [-0.37, 0.23, 0.246], back: 30, cush: 14, wheel: [-0.345, 0.647, -0.123], r: 0.152, tilt: 18, pedal: [0.22, -0.63], pedalAng: 55 },
+  laurel: { seat: [0.38, 0.33, 0.3], back: 15, cush: 4, wheel: [0.38, 0.77, -0.19], r: 0.15, tilt: 15, pedal: [0.3, -0.62], pedalAng: 55, hide: [[[0.09, 0.44, -0.26], [0.69, 1.13, 0.36]]] },
+  e30: { seat: [-0.315, 0.43, 0.21], back: 22, cush: 5, wheel: [-0.315, 0.819, -0.261], r: 0.165, tilt: 28, pedal: [0.33, -0.68], pedalAng: 55 },
+  fc3s: { seat: [0.34, 0.35, 0.37], back: 18, cush: 5, wheel: [0.34, 0.735, -0.14], r: 0.15, tilt: 8, pedal: [0.3, -0.6], pedalAng: 55, hide: [[[0.07, 0.52, -0.2], [0.61, 1.09, 0.56]]] },
+  altezza: { seat: [0.33, 0.354, 0.21], back: 26, cush: 7, wheel: [0.33, 0.787, -0.241], r: 0.152, tilt: 20, pedal: [0.3, -0.8], pedalAng: 60 },
+  gr86: { seat: [-0.357, 0.28, 0.215], back: 24, cush: 15, wheel: [-0.357, 0.749, -0.202], r: 0.168, tilt: 14, pedal: [0.3, -0.76], pedalAng: 60 },
+  brz: { seat: [-0.357, 0.28, 0.23], back: 26, cush: 15, wheel: [-0.357, 0.762, -0.2], r: 0.168, tilt: 15, pedal: [0.31, -0.77], pedalAng: 60 },
+  s14: { seat: [0.335, 0.36, 0.33], back: 14, cush: 5, wheel: [0.335, 0.756, -0.207], r: 0.175, tilt: 17, pedal: [0.36, -0.69], pedalAng: 65 },
+  s14rb: { seat: [0.356, 0.3, 0.38], back: 16, cush: 6, wheel: [0.356, 0.714, -0.184], r: 0.18, tilt: 17, pedal: [0.32, -0.69], pedalAng: 65 },
+  missile: { seat: [0.358, 0.25, 0.296], back: 24, cush: 4, wheel: [0.358, 0.679, -0.144], r: 0.152, tilt: 19, pedal: [0.28, -0.78], pedalAng: 65 },
+  s2000: { seat: [-0.363, 0.28, 0.54], back: 15, cush: 4, wheel: [-0.363, 0.69, 0.04], r: 0.15, tilt: 18, pedal: [0.25, -0.55], pedalAng: 50 },
+  z33: { seat: [-0.405, 0.41, 0.21], back: 27, cush: 3, wheel: [-0.405, 0.844, -0.214], r: 0.168, tilt: 17, pedal: [0.38, -0.52], pedalAng: 60, slide: { dz: -0.2, box: [[-0.66, 0.28, -0.12], [-0.05, 1.2, 0.72]] } },
+  spindle: { seat: [-0.388, 0.33, 0.35], back: 21, cush: 4, wheel: [-0.388, 0.732, -0.109], r: 0.155, tilt: 22, pedal: [0.32, -0.66], pedalAng: 65 },
+  kaiju: { seat: [0.375, 0.428, 0.37], back: 21, cush: 3, wheel: [0.375, 0.792, -0.115], r: 0.162, tilt: 16, pedal: [0.4, -0.48], pedalAng: 47 },
+  r32: { seat: [0.344, 0.414, 0.294], back: 19, cush: 2, wheel: [0.344, 0.811, -0.266], r: 0.164, tilt: 21, pedal: [0.42, -0.72], pedalAng: 60 },
+  r33: { seat: [0.38, 0.25, 0.16], back: 25, cush: 5, wheel: [0.38, 0.736, -0.278], r: 0.172, tilt: 18, pedal: [0.36, -0.82], pedalAng: 55 },
+  ronin: { seat: [0.352, 0.374, 0.26], back: 15, cush: 6, wheel: [0.352, 0.829, -0.288], r: 0.162, tilt: 22, pedal: [0.5, -0.74], pedalAng: 65 },
+  a90: { seat: [-0.357, 0.284, 0.39], back: 25, cush: 13, wheel: [-0.357, 0.721, -0.012], r: 0.165, tilt: 18, pedal: [0.3, -0.55], pedalAng: 55 },
+  brawler: { seat: [-0.375, 0.414, 0.344], back: 20, cush: 11, wheel: [-0.375, 0.888, -0.158], r: 0.17, tilt: 22, pedal: [0.46, -0.72], pedalAng: 60 },
+  rtr: { seat: [-0.38, 0.4, 0.38], back: 22, cush: 15, wheel: [-0.38, 0.874, -0.14], r: 0.175, tilt: 22, pedal: [0.31, -0.66], pedalAng: 50 },
+  rival: { seat: [-0.328, 0.3, 0.314], back: 15, cush: 6, wheel: [-0.328, 0.76, -0.28], r: 0.185, tilt: 10, pedal: [0.28, -0.67], pedalAng: 65 },
+  c6: { seat: [-0.384, 0.27, 0.48], back: 22, cush: 9, wheel: [-0.384, 0.729, -0.056], r: 0.17, tilt: 17, pedal: [0.3, -0.6], pedalAng: 60 },
+  r35: { seat: [-0.36, 0.374, 0.266], back: 24, cush: 8, wheel: [-0.36, 0.83, -0.18], r: 0.172, tilt: 18, pedal: [0.34, -0.77], pedalAng: 60 },
+  sturm: { seat: [-0.35, 0.3, 0.214], back: 24, cush: 13, wheel: [-0.35, 0.79, -0.241], r: 0.16, tilt: 16, pedal: [0.38, -0.8], pedalAng: 55 },
+  veloce: { seat: [-0.323, 0.18, 0.02], back: 20, cush: 10, wheel: [-0.323, 0.627, -0.46], r: 0.165, tilt: 29, pedal: [0.22, -0.92], pedalAng: 70 },
+  tempesta: { seat: [-0.381, 0.13, -0.02], back: 22, cush: 19, wheel: [-0.381, 0.7, -0.475], r: 0.17, tilt: 16, pedal: [0.32, -1.04], pedalAng: 60 },
+  skoll: { seat: [-0.334, 0.19, 0.02], back: 22, cush: 17, wheel: [-0.334, 0.69, -0.5], r: 0.15, tilt: 25, pedal: [0.28, -1.08], pedalAng: 70 },
+  tesla: { seat: [-0.395, 0.43, 0.194], back: 19, cush: 15, wheel: [-0.395, 0.85, -0.29], r: 0.17, tilt: 20, pedal: [0.42, -0.84], pedalAng: 60 },
+};
+
+/** the fit for a manifest entry: the measured table, else a rough one from the manifest's driver points */
+export function fitOf(entry) {
+  if (!entry) return null;
+  const f = DRIVER_FIT[entry.id]; if (f) return f;
+  const d = entry.driver; if (!d || !d.hip || !d.wheel) return null;
+  return { seat: [d.hip[0], d.hip[1] - 0.06, d.hip[2] + 0.12], back: 24, cush: 6, wheel: d.wheel, r: 0.17, tilt: 20, pedal: [d.hip[1] - 0.05, d.wheel[2] - 0.5], pedalAng: 55 };
+}
