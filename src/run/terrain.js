@@ -220,6 +220,9 @@ const SIDE_FN = /* glsl */`
       // two is soft terrace sand rounded over the rock (a convex lip, then the sheer bedded face)
       float slump = pow(1.0 - abs(noised(wp / uSide3.y + 31.0).x * 2.0 - 1.0), 3.0), rill = pow(1.0 - abs(fbm(wp * 0.21 + 5.0, 2) * 2.0 - 1.0), 6.0);
       d2 += slump * uSide3.x + rill * 0.9 + (fbm(wp * 0.33 + 17.0, 2) - 0.5) * 0.8;
+      // [gapE] uSide3.w: metres beyond the paved edge that stay solid ground (the guardrail's posts stand in it): the brow
+      // and its slumps begin past it, easing in over 2.5 m
+      if (uSide3.w > 0.0) d2 = min(d2, 0.3 + 40.0 * smoothstep(uSide3.w, uSide3.w + 2.5, v.d - v.P2.z));
       #endif
       float k = smoothstep(0.3, 0.3 + dr / 4.5, d2) * (1.0 - smoothstep(cw + dr * 1.5, cw + dr * 3.0, x));
       float crag = (ridged(wp * 0.07 + 7.0) - 0.5) * min(dr * 0.1, 3.0) * k * (1.0 - k) * 4.0;

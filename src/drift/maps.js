@@ -397,7 +397,7 @@ MAPS.coast = {
   env: { ...MAPS.valley.env }, biome: { ...MAPS.valley.biome, warp: 0.03, wallRough: 2, terraceH: 0, mtnAmp: 80, rimFar: 20, riverDepth: 5, sea: { level: -20.6, glitter: { amp: 1, spark: 1, rough: 0.16 } }, water: { shallow: 0x4a8fa0, deep: 0x123a58, foam: 0xfff0dc, flow: 0.4, bed: 0x3a3630, surf: 1 },
     // [cc] a road benched into the coastal hills (terrain.js TG_SIDE): the slope climbs inland (north-west, right of the road) to
     // ridges ~150 m up, and on the sea side drops past the 31 m cliff to the sea bed, so the Pacific is open to the horizon
-    side: { up: [-0.83, -0.55], rise: 0.38, fall: 1.3, crest: 160, floor: -70, cut: 0.62, fill: 0.9, shoulder: 3.0, detail: 12, spur: 0, edge: 700, crumble: [2.2, 38, 2.5, 0] } },   // [cc2] crumble: slumps bite 2.2 m into the brow every ~38 m, a 2.5 m apron of fallen rock at the foot
+    side: { up: [-0.83, -0.55], rise: 0.38, fall: 1.3, crest: 160, floor: -70, cut: 0.62, fill: 0.9, shoulder: 3.0, detail: 12, spur: 0, edge: 700, crumble: [2.2, 38, 2.5, 2.6] } },   // [cc2] crumble: slumps bite 2.2 m into the brow every ~38 m, a 2.5 m apron of fallen rock at the foot; [gapE] never within 2.6 m of the paved edge (the guardrail posts stand there)
   terrain: { ...terrain, fieldR: 800, margin: 520 }, shadowExtent: 75, riverSide: -1,   // a wide path field: the drop to the sea carries on to the edge of the map
   road: { closureProps: false, barrier: 'guardrail', railOffset: 1.1, shoulder: 'grass', centre: 'double', lineColor: 0xe8c860, kerbs: false, cornerMaxR: 130,   // [cc] no circuit kerbs on a highway
     ...ends(COAST_PRE, COAST_POST), tex: { asphalt: 'asphalt_worn', rail: 'metal_rail', concrete: 'concrete' } },
