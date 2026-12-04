@@ -475,7 +475,7 @@ async function buildEdges(level, A) {
     const side = sd ? 1 : -1, open = road.railOpen[sd]; let prev = -1;
     for (let i = road.iMin + 1; i < road.iMax - 1; i++) {
       const s = i * tr.ds, fall = (() => { const h = tr.heading(s), t = side * (road.rw[i] + 3.5); return tr.y(s) - level.terrain.height(tr.x(s) - Math.cos(h) * t, tr.z(s) + Math.sin(h) * t); })();
-      if (!open[i] || fall < 1.2 || (tr.tags || []).some((g) => g.tag === 'tunnel' && s > g.s0 - APRON - 1 && s < g.s1 + APRON + 1)) { prev = -1; continue; }   // [tunlights] the portal aprons are the edge there
+      if (!open[i] || fall < 1.2 || (tr.tags || []).some((g) => (g.tag === 'tunnel' && s > g.s0 - APRON - 1 && s < g.s1 + APRON + 1) || (g.tag === 'dam' && s > g.s0 - 1 && s < g.s1 + 1))) { prev = -1; continue; }   // [gapB] the dam's crest has no curb   // [tunlights] the portal aprons are the edge there
       const h = tr.heading(s), cx = tr.x(s), cz = tr.z(s), y0 = tr.y(s) + road.lift[i] - 0.02, rx = -Math.cos(h), rz = Math.sin(h), base = pos.length / 3, P = prof(road.rw[i], side);
       let run = 0; P.forEach(([t, y], k) => { if (k) run += Math.hypot(t - P[k - 1][0], y - P[k - 1][1]); pos.push(cx + rx * t, y0 + y - t * Math.tan(road.bank[i]), cz + rz * t); uv.push(s / 2.5, run / 2.5); });
       if (prev >= 0) for (let k = 0; k < 3; k++) { const a = prev + k, b = a + 1, c = base + k, d = c + 1; if (side > 0) idx.push(a, c, b, b, c, d); else idx.push(a, b, c, b, d, c); }
