@@ -95,7 +95,7 @@ export const TUNE = {
   // and a light 18,000 rpm V8. The rears hold: more rear grip than any car (rearGripK), a short slip peak and a slide that
   // keeps little of it (tireSlide), so it grips, it does not drift. Measured with dev/driftrig.mjs bench and a lap of circuit.
   f1: { handbrakeT: 0, loadRate: 30, muF: 1.6, muR: 1.7, rearGripK: 1.3,   /* [f1] 1.7 -> 1.3: the rears worked at ~45% of their grip while the fronts were saturated (heavy understeer at 90-130 km/h); a real F1 car is close to neutral */ slipPeakA: 0.11, tireSlide: 0.75, steerLock: 0.5, steerRate: 8, steerHigh: 0.5, yawInertia: 0.85, cgH: 0.28,
-    clA: 4.5, aeroBal: 0.45, brakeForceK: 4.5, brakeBias: 0.58, gearGrip: 0.55, shiftTime: 0.03, launchRpm: 11000, engineInertia: 0.05, reverse: 7, pitchGain: 0.0015, rollGain: 0.0015 },
+    clA: 4.5, aeroBal: 0.45, brakeForceK: 4.5, brakeBias: 0.58, gearGrip: 0.85, shiftTime: 0.03, launchRpm: 11000, engineInertia: 0.05, reverse: 7, pitchGain: 0.0015, rollGain: 0.0015 },
   // ---- [f1] end
   // ---- [evrace] EVs, the LC 500, rally / one-off cars, GT race cars and Le Mans prototypes (Dec 3; real specs in the manifest via
   // tools/cars/scripts/roster_evrace.py, character here). Their tire sizes are written out in docs/car_specs.json, so they stay out of
