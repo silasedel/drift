@@ -438,7 +438,8 @@ export class Reflections {
       // (uA) and its capture point moves the same way, so the reflections glide; a stopped car keeps refreshing until every face
       // has converged, then stops.
       const fresh = this.dirty || !pr.filled || jump, per = Math.max(1, P.probe | 0), cycle = Math.ceil(6 / per);
-      const n = fresh ? 6 : this.stillN > cycle * 4 + 2 ? 0 : Math.min(6, per);
+      const every = Math.max(1, P.probeEvery | 0 || 1);   // [gapE] laptop tiers (medium / mhigh: 2): a face every other frame while moving
+      const n = fresh ? 6 : this.stillN > cycle * 4 + 2 ? 0 : every > 1 && this.frame % every !== 0 ? 0 : Math.min(6, per);
       const alpha = fresh ? 1 : still ? 0.6 : 0.55;
       // [atmo] the sky seen in the paint is graded toward neutral (env.probeSat, default 0.7; probeTint rgb): a saturated
       // sunset photo otherwise turns every car purple / orange; the car keeps its own paint colour
