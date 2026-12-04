@@ -850,8 +850,8 @@ function buildVista(level) {
       // the map's haze (its colour, toward the sun and the sky photo's horizon), but its own amount: the course's valley mist and
       // the opaque far band would swallow the ranges whole. Aerial perspective over ~7 km, and the feet of the ridges in the mist.
       .replace('gl_FragColor.rgb = mix(gl_FragColor.rgb, atF.rgb, atF.a);', `{ float vd = length(vAtW - cameraPosition);
-          float va = (1.0 - exp(-vd / 6500.0)) * 0.8, vm = 1.0 - smoothstep(${(sea + 15).toFixed(1)}, ${(sea + 170).toFixed(1)}, vAtW.y);
-          gl_FragColor.rgb = mix(gl_FragColor.rgb, atF.rgb, clamp(max(va, vm * 0.92), 0.0, 0.95)); }`);
+          float va = (1.0 - exp(-vd / 7500.0)) * 0.72, vm = 1.0 - smoothstep(${(sea + 15).toFixed(1)}, ${(sea + 170).toFixed(1)}, vAtW.y);
+          gl_FragColor.rgb = mix(gl_FragColor.rgb, atF.rgb, clamp(max(va, vm * 0.4), 0.0, 0.85)); }`);   // [gapB] clearer down into the valley: a thin mist on the valley floor (was 0.92), the distance haze kept
   }, 'sak-vista');
   const mesh = new THREE.Mesh(g, m); mesh.name = 'sakura:vista'; mesh.castShadow = false; mesh.receiveShadow = false; mesh.frustumCulled = false; level.root.add(mesh);
   // villages along the far shore and in the lower valleys: a few clusters of houses, some windows lit
@@ -869,6 +869,45 @@ function buildVista(level) {
   if (houses.length) {   // [gapB] the same Japanese houses as the plain below the road (sakura_town.js); the big ones are shops
     const items = houses.map((h, i) => { const k = i % 4, kind = h[7] ? 'shop' : 'h' + k, nw = h[7] ? 8 : [8, 8, 10.5, 7.4][k], nd = h[7] ? 10 : [6.6, 9.8, 7.6, 6.2][k]; return [h[0], h[1] - 0.3, h[2], h[6], kind, h[3] / nw, 1, h[5] / nd, i * 0.617 + 0.3]; });
     instanceTown(level, items, 'sakura:vista-town');
+  }
+  // [gapB] the valley town at the foot of the mountain: on the flattest low ground toward the valley, a grid of streets
+  // (asphalt ribbons on the ground), ~300 houses and shops along them (the same instanced Japanese houses), street lights
+  // and lit windows: one ribbon mesh, the shared house geometry, one point cloud
+  {
+    const aDn = aUp + Math.PI; let best = null;
+    for (let k = 0; k < 2400; k++) {   // the nearest flat low ground on the far shore of the bay or in a valley mouth
+      const a = aDn + (hash(k * 3.7 + 1) - 0.5) * 2 * Math.PI * 0.75, r = R0 + 200 + hash(k * 5.1 + 2) * 3300, y = H(a, r), rel = y - sea;
+      if (rel < 2 || rel > 45) continue;
+      let lo = 1e9, hi = -1e9; for (let i = 0; i < 8; i++) { const da = Math.cos(i * 0.785) * 130 / r, dr = Math.sin(i * 0.785) * 130, h = H(a + da, r + dr); lo = Math.min(lo, h); hi = Math.max(hi, h); }
+      if (lo - sea < 1) continue; const sc = hi - lo + 0.003 * (r - R0);
+      if (!best || sc < best.sc) best = { a, r, sc };
+    }
+    if (best) {
+      const tx = -Math.sin(best.a), tz = Math.cos(best.a), rx = Math.cos(best.a), rz = Math.sin(best.a), ox = cx + rx * best.r, oz = cz + rz * best.r;
+      const Hxy = (x, z) => { const dx = x - cx, dz = z - cz; return H(Math.atan2(dz, dx), Math.hypot(dx, dz)); };
+      const items = [], spos = [], sidx = [], slights = []; let seed = 7;
+      const street = (x0, z0, x1, z1, w) => { const L = Math.hypot(x1 - x0, z1 - z0), n = Math.max(2, Math.round(L / 12)), nx = -(z1 - z0) / L * w / 2, nz = (x1 - x0) / L * w / 2, b = spos.length / 3;
+        for (let i = 0; i <= n; i++) { const f = i / n, x = x0 + (x1 - x0) * f, z = z0 + (z1 - z0) * f; for (const sd of [-1, 1]) { const px = x + nx * sd, pz = z + nz * sd; spos.push(px, Hxy(px, pz) + 0.25, pz); } if (i % 3 === 1) { const lx = x + nx * 1.3, lz = z + nz * 1.3; slights.push(lx, Hxy(lx, lz) + 6, lz); } }
+        for (let i = 0; i < n; i++) { const q = b + i * 2; sidx.push(q, q + 2, q + 1, q + 1, q + 2, q + 3); } };
+      const U = 260, V = 200;   // the town's extent along (u) and across (v) the valley side
+      for (let v = -V; v <= V; v += 50) street(ox + tx * -U + rx * v, oz + tz * -U + rz * v, ox + tx * U + rx * v, oz + tz * U + rz * v, v === 0 ? 9 : 6);
+      for (let u = -U; u <= U; u += 65) street(ox + tx * u + rx * -V, oz + tz * u + rz * -V, ox + tx * u + rx * V, oz + tz * u + rz * V, 6);
+      for (let v = -V + 25; v < V; v += 50) for (const sd of [-1, 1]) for (let u = -U + 6; u < U - 6;) {
+        const w = 7 + hash(seed * 1.3) * 5, cu = u + w / 2; u += w + 1 + hash(seed * 2.1) * 2; seed++;
+        if (Math.abs(((cu + U) % 65) - 0) < 5 || Math.abs(((cu + U) % 65) - 65) < 5) continue;   // the cross streets
+        const cv = v + sd * (6 + hash(seed * 3.3) * 4), x = ox + tx * cu + rx * cv, z = oz + tz * cu + rz * cv, y = Hxy(x, z);
+        if (y - sea < 1.2 || Math.hypot(cu, cv) > U * (0.85 + 0.3 * hash(seed * 5.7))) continue;
+        const kind = Math.abs(v) < 30 && hash(seed * 4.1) < 0.35 ? 'shop' : 'h' + Math.floor(hash(seed * 6.7) * 4);
+        items.push([x, y - 0.2, z, best.a + (sd > 0 ? Math.PI / 2 : -Math.PI / 2), kind, w / (kind === 'shop' ? 8 : 8.5), 1, 0.9 + hash(seed) * 0.2, seed * 0.37]);
+        if (hash(seed * 9.1) < 0.45) lit.push(x, y + 2 + hash(seed) * 3, z);
+      }
+      if (items.length) instanceTown(level, items, 'sakura:valley-town');
+      const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(spos, 3)); sg.setIndex(sidx); sg.computeVertexNormals();
+      const sm = new THREE.MeshStandardMaterial({ color: 0x3b3c3f, roughness: 0.85, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }); const sme = new THREE.Mesh(sg, sm); sme.name = 'sakura:valley-streets'; sme.frustumCulled = false; level.root.add(sme);
+      const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(slights, 3));
+      const lp = new THREE.Points(lg, new THREE.PointsMaterial({ color: new THREE.Color(0xffd29a).multiplyScalar(4), size: 3, sizeAttenuation: true, toneMapped: false, transparent: true, opacity: 0.9, depthWrite: false })); lp.frustumCulled = false; lp.name = 'sakura:valley-lights'; level.root.add(lp);
+      level.sakuraValleyTown = { houses: items.length, streetLights: slights.length / 3, at: [Math.round(ox), Math.round(oz)] };
+    }
   }
   if (lit.length) {
     const gp = new THREE.BufferGeometry(); gp.setAttribute('position', new THREE.Float32BufferAttribute(lit, 3));
