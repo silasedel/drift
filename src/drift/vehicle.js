@@ -197,7 +197,7 @@ export class Vehicle {
     // A held key builds to cntKeyMax of that range; key or stick at the end of its travel goes to the full catch when the
     // slide is getting away (past cntCatchA of rear slip, or the tail still swinging out fast).
     let cntSet = 0;   // [exit] how much of the countersteer law is in charge (0..1); the grip limiter below gets the rest
-    if (a > 0 && (S.cntLaw ?? 1) && sIn * betaR > 0 && Math.abs(betaR) > (S.cntGate ?? 0.14) && sAbs > 0.03 && speed > 4) {
+    if ((S.cntLaw ?? 1) && sIn * betaR > 0 && Math.abs(betaR) > (S.cntGate ?? 0.14) && sAbs > 0.03 && speed > 4) {
       const sb2 = Math.sign(betaR), ab2 = Math.abs(betaR), pkF = S.slipPeakA * (inp.digital ? (S.keyPeak ?? 1.1) : (S.padPeak ?? 1.2));
       const travA = Math.atan2(vl - this.r * this.lf * (this.r * sb2 < 0 ? (S.cntYawOut ?? 1) : 1), Math.max(Math.abs(u), 1));                // + = front axle moving right ([pend] cntYawOut: how much of the yaw's swing of the front axle the wheels follow while the car rotates OUT of the slide; following all of it, the fronts chased the swing and launched the car into the other way)
       const sMax = inp.digital ? (S.cntKeyMax ?? 0.75) : 1;
@@ -226,7 +226,7 @@ export class Vehicle {
     // 100 km/h: they scrubbed, the drag asked for full throttle and the rears let go. And (dev/swing.mjs) the old rule
     // "opposite lock is never limited" also fired on every quick left-right: the second key read as countersteer and
     // got up to 41 deg at 120 km/h, a yaw kick that swung the tail past the turn (the fishtail in a slalom).
-    if (a > 0 && u > 3 && cntSet < 1) {
+    if (u > 3 && cntSet < 1) {
       const tFree = target;   // [exit] (was: limiter off past half of the slide blend, a step in the wheel angle at ~18 deg)
       // toward the turn the axle's path is taken from the yaw the tires are actually carrying, |ay|/u: if the car is
       // rotating faster than its grip turns it (a swing, the start of a spin) the extra rotation must not wind on more lock
@@ -248,13 +248,7 @@ export class Vehicle {
     // wheels could not point down the slide at 41 deg, so the fronts still pulled the nose in and a big slide could not
     // be caught however fast the countersteer came
     const cntLkW = Math.max(cntKeyW, !inp.digital && target * betaR < 0 ? ss((sIn * betaR - 0.03) / 0.04) : 0, a > 0 && target * betaR < 0 ? ss((Math.abs(betaR) - 0.1) / 0.07) : 0);   // [exit] faded, was a switch
-    let cntLk = lerp(S.steerLock, Math.max(S.steerLock, S.cntLock ?? S.steerLock), cntLkW);
-    // [raw] steering assist OFF: the input is the steering wheel and nothing else. A stick sets the road wheels against the car's
-    // body in proportion, up to the rack's lock; a key starts at the speed's usable angle and winds on toward full lock while it
-    // is held (the hold-to-tighten). No countersteer law, no grip limiter, nothing measured against the car's path.
-    if (a === 0) { const lockR = Math.max(S.steerLock, S.cntLock ?? S.steerLock);   // (a drift build's angle kit is its rack)
-      target = inp.digital ? -sIn * lerp(Math.min(S.steerLock, lockPk), S.steerLock, holdK) : -sIn * S.steerLock;
-      cntLk = lockR; }
+    const cntLk = lerp(S.steerLock, Math.max(S.steerLock, S.cntLock ?? S.steerLock), cntLkW);
     target = clamp(target, -cntLk, cntLk);
     // [lead] a key winds lock on like hands on a wheel at speed (~0.25 s) instead of snapping it: no yaw overshoot, no twitch;
     // unwinding and opposite lock stay quick
