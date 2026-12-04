@@ -209,6 +209,17 @@ export class Vehicle {
       target = lerp(target, clamp(cntT, -Math.max(S.steerLock, S.cntLock ?? S.steerLock), Math.max(S.steerLock, S.cntLock ?? S.steerLock)), slideW);
       cntSet = slideW;
     }
+    // [exit2] a countersteer KEY still held as the slide dies keeps meaning "countersteer", the way hands unwind the wheel as the
+    // car straightens: the wheels stay aimed just inside the front axle's path until the key is let go. (Before, under ~15 deg
+    // of slip the held key turned back into a plain full-lock steer the other way: the car snapped past straight and rocked.)
+    if (inp.digital && sAbs > 0.03 && speed > 4) {
+      if (cntSet > 0.5) this.cntLatch = sgIn; else if (sgIn !== this.cntLatch) this.cntLatch = 0;
+      if (this.cntLatch && cntSet < 1) {
+        const travL = Math.atan2(vl - this.r * this.lf, Math.max(Math.abs(u), 1)), pkL = S.slipPeakA * (S.keyPeak ?? 1.1);
+        const tL = -travL + this.cntLatch * pkL * ((S.cntIn ?? 1.5) - (S.cntSpan ?? 1.3) * Math.min(sAbs, 1) * (S.cntKeyMax ?? 0.75));
+        target = lerp(clamp(tL, -S.steerLock, S.steerLock), target, cntSet); cntSet = 1;
+      }
+    } else this.cntLatch = 0;
     if (u < -1) target += Math.atan2(vFrontR, Math.abs(u) + 1.5) * a * 0.9;               // rolling backwards: steer the other way
     this.powerCut += (cut - this.powerCut) * Math.min(1, dt * (cut < this.powerCut ? 30 : 6));
     // grip limiter (every input, every assist level): the road wheels go no further than the angle that puts the front
