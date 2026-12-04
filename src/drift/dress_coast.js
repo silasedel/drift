@@ -291,17 +291,17 @@ const BEAM_FS = /* glsl */`
       dSurf = zs / max(dot(rd, fwd), 1e-3); tB = min(tB, dSurf + 2.0); }
     #endif
     if (tB <= tA) discard;
-    float N = 10.0, dt = (tB - tA) / N, j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + uH.x * 7.13);
+    float N = 16.0, dt = (tB - tA) / N,   /* [gapE] 16 jittered steps (was 10): no step bands at the ends */ j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + uH.x * 7.13);
     float g = uH.w, ct = dot(uD, -rd);
     float phase = mix(0.0796, (1.0 - g * g) / (12.566 * pow(1.0 + g * g - 2.0 * g * ct, 1.5)), 0.85);
     float acc = 0.0;
-    for (int i = 0; i < 10; i++) {
+    for (int i = 0; i < 16; i++) {
       float t = tA + (float(i) + j) * dt; vec3 p = ro + rd * t, q3 = p - V;
       float ax = dot(q3, uD), R = ax * tn, r = length(q3 - uD * ax) / R;
       float prof = exp(-2.4 * r * r) * (1.0 - smoothstep(0.7, 1.0, r)) * (1.0 - smoothstep(dSurf - 5.0 - dSurf * 0.03, dSurf + 2.0, t));   // soft core, feathered rim; [gapE] faded into the surface
       float along = ax - x0;
       float I = (uB.y * uB.y + 2.0) / (R * R + 2.0) * 0.55 + 0.45 / (1.0 + along / 55.0);   // spreading + the narrow hot core near the lens
-      I *= exp(-along * uH.z) * (1.0 - smoothstep(uB.z * 0.6, uB.z, along)) * (1.0 - smoothstep(uBlk - 14.0, uBlk, along));   // [gapE] shadowed past what it hits
+      I *= exp(-along * uH.z) * (1.0 - smoothstep(uB.z * 0.6, uB.z, along)) * (1.0 - smoothstep(uBlk - 20.0 - uBlk * 0.25, uBlk, along));   /* [gapE] dissolves over the last quarter before the hill / canopy it meets: no flat sheet laid across the hillside */   // [gapE] shadowed past what it hits
       vec3 w = p * 0.045 + vec3(uH.x * 0.35, 0.0, uH.x * 0.12);
       float n = vn(w) * 0.62 + vn(w * 2.7 + 3.1) * 0.38;
       float dens = (0.18 + 1.7 * n * n) * (0.55 + 0.9 * exp(-max(p.y - uH.y, 0.0) / 45.0));   // marine haze: patchy, thicker near the water
@@ -340,7 +340,7 @@ function beam(level, x, y, z) {
   const T = level.terrain, NB = 360, blk = new Float32Array(NB);
   for (let k = 0; k < NB; k++) {
     const th = k / NB * Math.PI * 2, dx = Math.cos(th), dz = -Math.sin(th); let d = L;
-    if (T) for (let r = 6; r < L; r += 3) { const px = x + dx * r, pz = z + dz * r, gh = T.height(px, pz), top = gh + (gh > seaY + 2.5 ? 11 : 0); if (top > y - 0.6 - r * TAN * 0.6) { d = r; break; } }
+    if (T) for (let r = 6; r < L; r += 3) { const px = x + dx * r, pz = z + dz * r, gh = T.height(px, pz), top = gh + (gh > seaY + 2.5 ? 11 : 0); if (top > y - R0 - r * TAN) { d = r; break; }   /* [gapE] the beam's whole lower half: a hill or canopy that reaches into it stops it (was its core only, so a sheet of it slid on over the hillside) */ }
     blk[k] = d;
   }
   const blkAt = (th) => { const f = ((th / (Math.PI * 2)) % 1 + 1) % 1 * NB, i = Math.floor(f) % NB, j = (i + 1) % NB, u = f - Math.floor(f); return blk[i] + (blk[j] - blk[i]) * u; };
@@ -384,7 +384,7 @@ function beam(level, x, y, z) {
       if (bl > dC * 0.97) flash += Math.pow(Math.max(ax, 0), 1400) * 1.0 + Math.pow(Math.max(ax, 0), 90) * 0.12;   // no flash from a beam the hill stops short of the eye
       // camera inside this cone: draw its far side, unoccluded, and integrate from the eye
       const along = ax * dC, inside = along > R0 / TAN && along < L && Math.sqrt(Math.max(dC * dC - along * along, 0)) < along * TAN;
-      b.m.material.side = inside ? THREE.BackSide : THREE.FrontSide; if (!staged) b.m.material.depthTest = !inside; b.u.uB.value.w = K * (inside ? 0.12 : 1);   // inside the beam: the air round the eye glows, it does not white out
+      b.m.material.side = inside ? THREE.BackSide : THREE.FrontSide; if (!staged) b.m.material.depthTest = !inside; b.u.uB.value.w = K * (inside ? 0.12 : 1) * (level.beamGain ?? 1);   // [gapE] beamGain: a debug gain (stills of the beam's edges)   // inside the beam: the air round the eye glows, it does not white out
     }
     coreU.uF.value.set(0.6 + 3.4 * d2, flash * 6 * (0.15 + 0.85 * d2), flash * 0.12 * (0.15 + 0.85 * d2));
   });
