@@ -114,7 +114,17 @@ GROUND.island = { ...GROUND.valley,
   // the volcano's flanks: stacked lava-flow ledges broken by chutes, rubble at their feet, all wandering and dipping
   shape: { band: 20, benchGrade: 0.75, benchShare: 0.3, banded: 0.0, warp: 46, tilt: 0.06, flute: 1.4, fluteGap: 9, gully: 7, steepLo: 0.5, steepHi: 0.95, rough: 0.55 } };
 LAYERS.island = LAYERS.valley; REAL_PAL.island = REAL_PAL.valley;
-GROUND.coast = { ...GROUND.cota }; LAYERS.coast = LAYERS.valley; REAL_PAL.coast = REAL_PAL.valley;   // [td] coast: golden dry grass
+// [td] coast: golden dry grass. [cc2] The bluffs are bedded sandstone and shale (the layered cliff photo, graded to buff and grey
+// in terrain.js TG_COAST), a crumbly terrace cap under the brow, cobbles and pocket beaches of pale sand at the foot, a wet tide
+// band; the sea cliffs and road cuts are shaped into thin dipping beds (ledges a few metres apart, gullies, slumps).
+GROUND.coast = { ...GROUND.cota,
+  sets: ['navajo_cliff', 'scree', 'grass', 'verge', 'sand', 'forest_floor'],
+  tile: [7, 3.2, 2.2, 3.4, 3.2, 3.0],
+  tint: [[1.0, 1.0, 1.0], [0.92, 0.88, 0.82], ...GROUND.cota.tint.slice(2, 4), [1.06, 1.02, 0.96], GROUND.cota.tint[5]],
+  rockLo: 0.34, rockHi: 0.48, normal: 1.2,
+  coast: { beach: 2.6, terrace: 1, dip: 0.06 },
+  shape: { band: 7, benchGrade: 1.1, benchShare: 0.28, banded: 0.55, warp: 16, tilt: 0.06, flute: 0.9, fluteGap: 6, gully: 4.5, steepLo: 0.6, steepHi: 1.15, rough: 0.45 } };
+LAYERS.coast = LAYERS.valley; REAL_PAL.coast = REAL_PAL.valley;
 GROUND.sakura = { ...GROUND.valley, dust: { amount: 0.75, alt: 300, soft: 60, sparkle: 1 }, water: { shallow: 0x2e5a60, deep: 0x0c2634, bed: 0x3a3a34, foam: 0xdfe4e4, wall: 0x3a3c3a, flow: 0 } }; LAYERS.sakura = LAYERS.valley; REAL_PAL.sakura = REAL_PAL.valley;   // [td] sakura pass: the valley's green slopes
 // [city2] night city: what little terrain still shows near the road at street level (inside corners, under the closures) is
 // plain cast concrete in the pads' tone, not the stained / cracked apron of the lot

@@ -78,15 +78,18 @@ NATURE.airfield = { ...NATURE.cota, stands: NATURE.circuit.stands, leafTint: nul
 // grass), Mexican fan palms in loose groves (dress_coast.js adds the roadside ones and those round the houses), a few dark live oaks
 // in the gullies; rock shows through on the steep cut (the terrain's slope mask)
 NATURE.coast = {
+  // [cc2] Big Sur / Malibu bluffs: dark Monterey pines in groves on the upper slopes, coast live oaks down the gullies (no palms
+  // on the wild hillside: those stay round the houses, dress_coast.js), Monterey cypress, ice plant and coyote brush on the
+  // headlands come from dress_coast.js; coastal sage scrub (grey-green sage, dark coyote brush, rusty buckwheat) over golden grass
   stands: [
-    [-0.32, [['palm_mex_tall', 1.4], ['palm_mex', 0.8], ['oak_big', 1.0]]],   // [assets] HD Mexican fan palms (were palm_fan)
+    [-0.3, [['pine_b', 1.3], ['pine_a', 0.9], ['oak_big', 0.5]]],
     [0.28, [['oak_big', 1.6], ['oak', 1.0]]],
-    [9, [['oak_big', 1.2], ['oak', 1.0], ['palm_mex_tall', 0.4], ['palm_mex', 0.2]]],
+    [9, [['oak_big', 1.2], ['oak', 1.0], ['pine_b', 0.45]]],
   ],
-  standJitter: 0.2, spacing: { palm_mex_tall: 2.2, palm_mex: 2.2, oak_big: 6, oak: 5 },
+  standJitter: 0.2, spacing: { pine_a: 3.4, pine_b: 4.4, oak_big: 6, oak: 5 },
   forest: { base: 0.012, mask: 0.08, near: 0.1, farT: 440, minNy: 0.72, steepNy: 0.62 }, lodK: 0.9,
-  leafTint: { oak_big: [0.36, 0.46, 0.27], oak: [0.42, 0.5, 0.3], palm_mex_tall: [0.78, 0.8, 0.58], palm_mex: [0.78, 0.8, 0.58] },
-  bush: { rate: 2.6, tints: [[0.5, 0.62, 0.34], [0.42, 0.54, 0.3], [0.6, 0.68, 0.4], [0.38, 0.48, 0.28], [0.7, 0.68, 0.42]], dry: 0.08, fern: 0 },
+  leafTint: { oak_big: [0.36, 0.46, 0.27], oak: [0.42, 0.5, 0.3], pine_a: [0.4, 0.5, 0.34], pine_b: [0.38, 0.48, 0.32] },
+  bush: { rate: 2.6, tints: [[0.55, 0.62, 0.44], [0.28, 0.4, 0.2], [0.62, 0.66, 0.48], [0.32, 0.44, 0.22], [0.66, 0.52, 0.34], [0.5, 0.58, 0.4]], dry: 0.1, fern: 0 },
   grass: { tint: [1.1, 1.0, 0.6], dry: [1.3, 1.1, 0.64], vary: 0.22, verge: 1.6, field: 0.55, band: 40, kinds: [['seed', 4], ['tuft', 3.5], ['tall', 0.9], ['weed', 0.8]] },
   rocks: 0.16, rockSet: ['boulder_moss', 'basalt_a', 'boulder_moss'], rockRgb: [1.5, 1.38, 1.18], logs: 0,   // [cc] sandstone-pale, fewer
 };

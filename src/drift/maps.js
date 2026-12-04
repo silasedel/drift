@@ -387,17 +387,19 @@ MAPS.island = {
 // ---------------------------------------------------------------- [td] medium 2: a shore road at sunset
 const COAST_PRE = [S(50), A(140, 28), S(36)], COAST_POST = [S(130), A(140, -30), S(70)];
 MAPS.coast = {
-  id: 'coast', name: 'COASTAL CLIFFS', sub: 'A shore road at sunset: sweeping corners with the sea beside you', difficulty: 'MEDIUM', song: 'hub', like: 'cota', audioLike: 'valley', backdrop: 'none',   // [isl] no painted strip in front of the real sea
+  id: 'coast', name: 'COASTAL CLIFFS', sub: 'Sunset coast road', difficulty: 'MEDIUM', song: 'hub', like: 'cota', audioLike: 'valley', backdrop: 'none',   // [isl] no painted strip in front of the real sea
  
   env: { ...MAPS.valley.env }, biome: { ...MAPS.valley.biome, warp: 0.03, wallRough: 2, terraceH: 0, mtnAmp: 80, rimFar: 20, riverDepth: 5, sea: { level: -20.6, glitter: { amp: 1, spark: 1, rough: 0.16 } }, water: { shallow: 0x4a8fa0, deep: 0x123a58, foam: 0xfff0dc, flow: 0.4, bed: 0x3a3630, surf: 1 },
     // [cc] a road benched into the coastal hills (terrain.js TG_SIDE): the slope climbs inland (north-west, right of the road) to
     // ridges ~150 m up, and on the sea side drops past the 31 m cliff to the sea bed, so the Pacific is open to the horizon
-    side: { up: [-0.83, -0.55], rise: 0.38, fall: 1.3, crest: 160, floor: -70, cut: 0.62, fill: 0.9, shoulder: 3.0, detail: 12, spur: 0, edge: 700 } },
+    side: { up: [-0.83, -0.55], rise: 0.38, fall: 1.3, crest: 160, floor: -70, cut: 0.62, fill: 0.9, shoulder: 3.0, detail: 12, spur: 0, edge: 700, crumble: [2.2, 38, 2.5, 0] } },   // [cc2] crumble: slumps bite 2.2 m into the brow every ~38 m, a 2.5 m apron of fallen rock at the foot
   terrain: { ...terrain, fieldR: 800, margin: 520 }, shadowExtent: 75, riverSide: -1,   // a wide path field: the drop to the sea carries on to the edge of the map
   road: { closureProps: false, barrier: 'guardrail', railOffset: 1.1, shoulder: 'grass', centre: 'double', lineColor: 0xe8c860, kerbs: false, cornerMaxR: 130,   // [cc] no circuit kerbs on a highway
     ...ends(COAST_PRE, COAST_POST), tex: { asphalt: 'asphalt_worn', rail: 'metal_rail', concrete: 'concrete' } },
-  track: { stats: { km: 2.27, corners: 13 }, ds: 2, smooth: 13, lead: 40, tail: 60, start: { x: 0, z: 0, y: 9, heading: 0 }, riverSide: -1, defaults: { w: 16, rw: 5.2, rim: 46, run: 240, river: 0, mamp: 0.25, rough: 0.3, meander: 0, terrace: 0, dropL: 31, cliffW: 24 },   // [isl] grassy hills roll up on the land side
-    // MEDIUM, 2.3 km, flat, on a cliff top 30 m above the sea (dropL), the bridge over a flooded canyon (gap), 14 m of road. Medium-radius corners that link in pairs, no hairpins.
+  track: { stats: { km: 3.02, corners: 17 }, ds: 2, smooth: 13, lead: 40, tail: 60, start: { x: 0, z: 0, y: 9, heading: 0 }, riverSide: -1, defaults: { w: 16, rw: 5.2, rim: 46, run: 240, river: 0, mamp: 0.25, rough: 0.3, meander: 0, terrace: 0, dropL: 31, cliffW: 24 },   // [isl] grassy hills roll up on the land side
+    // MEDIUM, 3.0 km, on a cliff top 30 m above the sea (dropL), the bridge over a flooded canyon (gap), 14 m of road. Medium-radius
+    // corners that link in pairs, then [cc2] the run down to the beach: Devil's Slide (a tightening left over a 46 m drop), the
+    // crest kink at Hurricane Point, the Bixby Switchback (two hairpins down the bluff, ~22 m lower) and Cove Bend to the line.
     segs: course([...COAST_PRE,
       S(60, { rw: 6.5 }), S(120, { rw: 5.2 }),                                        // lay-by and grid
       A(110, 45), A(90, -60),                                                         // 1-2 Tide Line: easy right into left
@@ -406,10 +408,18 @@ MAPS.coast = {
       S(20, { tag: 'bridge' }), S(120, { tag: 'bridge', gap: 1, dropR: 31 }), S(20, { tag: 'bridge', gap: 0, dropR: 0 }),   // the bridge: abutments, then the span over the canyon
       A(55, -70), S(90), A(45, 100), A(60, -60),                                      // 6-8 Whale Rock: left, tight right, left
       S(140), A(95, 70), A(75, -85),                                                  // 9-10 Golden Hour: fast right, long left
-      S(110), A(50, 90), S(80), A(65, -75), A(120, 40),                               // 11-13 Lighthouse Bend: right, left, and out
-      S(170),
+      S(110), A(50, 90), S(80), A(65, -75), A(120, 40, { tag: 'lighthouse' }),        // 11-13 Lighthouse Bend: right, left, and out
+      S(90, { g: 1.5 }),
+      A(115, -28, { dropL: 46, cliffW: 16, bank: -0.025 }), A(72, -26), A(40, -34, { rw: 5.8 }),   // 14 DEVIL'S SLIDE: a left that keeps tightening, hung on a 46 m cliff, cambered toward the sea
+      S(55, { g: 6, bank: 0, rw: 5.2, dropL: 31, cliffW: 24 }),                       // up the rise
+      A(170, 26, { g: -6 }),                                                          // 15 Hurricane Point: flat-out right kink over a blind crest
+      S(70, { g: -8, dropL: 0 }),
+      A(24, -172, { g: -5, rw: 6.2 }), S(85, { g: -9, rw: 5.2 }), A(26, 170, { g: -5, rw: 6.2 }),   // 16-17 BIXBY SWITCHBACK: hairpin left, hairpin right, down the bluff toward the beach
+      S(60, { g: -3, rw: 5.2, dropL: 7, cliffW: 12 }),
+      A(75, 58, { g: -1 }),                                                           // 18 Cove Bend: a long right along the beach
+      S(150, { g: 0 }),
       ...COAST_POST]) },
-  targets: { bronze: 4000, silver: 9000, gold: 21000 },   // [td] the heights' targets scaled by length: not calibrated
+  targets: { bronze: 5300, silver: 12000, gold: 28000 },   // [td] the heights' targets scaled by length: not calibrated ([cc2] x1.33 for the 3.0 km route)
 };
 // ---------------------------------------------------------------- [td] extreme 3: the long Japanese mountain descent
 const SAKURA_PRE = [S(50, { g: -3 }), A(120, 30), S(36)], SAKURA_POST = [S(130, { g: -2 }), A(120, -35), S(70)];

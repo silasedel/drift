@@ -1,16 +1,19 @@
 // COASTAL CLIFFS: a shore road at sunset. [td]
 // [cc] Big Sur / PCH: the road is benched into the coastal hills (maps.js biome.side), the Pacific 30 m below on the left.
-// The trees, scrub and grass come from the nature planting (dress.js NATURE.coast: fan and date palms, live oaks, sage scrub);
+// The trees, scrub and grass come from the nature planting (dress.js NATURE.coast: Monterey pines, live oaks, sage scrub);
 // here: the bridge, the lighthouse, rocks and sea stacks in the surf at the cliff foot, houses with palms up on the hillside,
 // and the headlands of the coast further south, receding into the haze across the bay (far meshes beyond the terrain).
+// [cc2] Big Sur / Malibu: bedded sandstone sea stacks, reefs and an arch offshore (coast_rocks.js), surf foam round every
+// rock in the water, a wet tide line on the shore boulders, Monterey cypress on the headlands, ice plant pouring over the brow.
 import * as THREE from 'three';
 import { Simplex } from '../core/noise.js';
 import { frame, hash, boxesMesh, instProp, glowMesh, lampHead } from './dress_kit.js';
+import { rockGeo, coastRockMaterial, tideLine, surfFoam, cypressGeo, foliageMaterial, iceplantGeo } from './coast_rocks.js';   // [cc2]
 
 export async function dressCoast(level, A) {
   const { tr, P, E, other, ground, tag } = frame(level), road = level.road, a = road.sStart - 140, b = road.sFinish + 230, sea = -1;
   const seaY = level.def.biome.sea ? level.def.biome.sea.level : -20.6;
-  const rocks = [], stacks = [], boxes = [], glows = [], houses = [], palms = [];
+  const rocks = [], stacks = [], boxes = [], glows = [], houses = [], palms = [], offshore = [], foam = [];
   const onBridge = (s, pad = 20) => tag('bridge').some((g) => s > g.s0 - pad && s < g.s1 + pad);
   for (const g of tag('bridge')) for (let s = g.s0; s <= g.s1; s += 4) for (const sd of [-1, 1]) {
     const p = P(s, sd * (E(s) + 0.45)); boxes.push([p.x, p.y + 0.55, p.z, 0.4, 1.1, 4.1, p.h, 0xb8b0a2]);
@@ -19,12 +22,13 @@ export async function dressCoast(level, A) {
   // lighthouse on a rock islet off the point, three quarters of the way along. [assets] The user's lighthouse model (red and white
   // tower on its own rock, 40 m) when present, with a working light: a lamp glow and a slow rotating beam pair (subtle, fogged)
   const LH = A && A.propInfo && A.propInfo('lighthouse'), lighthouses = [];
-  { const s = a + (b - a) * 0.72, p = P(s, sea * (E(s) + 120)), gy = Math.max(ground(p.x, p.z, p.y), seaY - 7), y = seaY + 9;
+  { const lt = tag('lighthouse')[0], s = lt ? lt.s0 - 280 : a + (b - a) * 0.72, p = P(s, sea * (E(s) + 120)), gy = Math.max(ground(p.x, p.z, p.y), seaY - 7), y = seaY + 9;
     if (LH) {
       const yaw = p.h + Math.PI / 2, base = seaY - 2.2, lp = (LH.lights && LH.lights.positions[0]) || [0, 35.7, 0], cy = Math.cos(yaw), sy = Math.sin(yaw);
       const lx = p.x + lp[0] * cy + lp[2] * sy, lz = p.z - lp[0] * sy + lp[2] * cy, ly = base + lp[1];
       lighthouses.push([p.x, base, p.z, yaw, 1, null, s]);
-      glows.push([lx, ly, lz, 0.9, 0xfff0c0, 10]); lampHead(level, lx, ly, lz, 0xfff0c0, 30, 1.2, 'lamp');
+      foam.push([p.x, p.z, 21]);   // [cc2] surf round the islet
+      lampHead(level, lx, ly, lz, 0xfff0c0, 30, 1.2, 'lamp');
       beam(level, lx, ly, lz);
     } else {
       boxes.push([p.x + 1, (y + gy) / 2, p.z, 9, y - gy + 0.6, 8, 0.4, 0x5a5048]);
@@ -39,7 +43,7 @@ export async function dressCoast(level, A) {
     if (onBridge(s, 6)) continue;
     const t1 = sea * (E(s) + 30 + hash(n * 4.1) * 10), p1 = P(s, t1);
     if (!other(p1.x, p1.z, t1) && ground(p1.x, p1.z, p1.y) < seaY + 1 && hash(n * 1.9) < 0.75) rocks.push([p1.x, seaY - 0.8 + hash(n * 2.2) * 0.8, p1.z, hash(n) * 6.28, 0.9 + hash(n * 6.3) * 1.6, null, s]);
-    if (hash(n * 2.7) < 0.28) { const t = sea * (E(s) + 50 + hash(n * 3.3) * 150), p = P(s + hash(n * 7) * 10, t); if (!other(p.x, p.z, t) && ground(p.x, p.z, p.y) < seaY - 1) stacks.push([p.x, seaY - 3 + hash(n * 5.5) * 2, p.z, hash(n * 9) * 6.28, 1.8 + hash(n * 6.1) * 2.6, null, s]); }
+    if (hash(n * 2.7) < 0.3) { const t = sea * (E(s) + 55 + hash(n * 3.3) * 170), p = P(s + hash(n * 7) * 10, t); if (!other(p.x, p.z, t, 40) && ground(p.x, p.z, p.y) < seaY - 3) offshore.push({ x: p.x, z: p.z, n, s, d: Math.abs(t) }); }   // [cc2] built below
   }
   // bridge: piers down into the water and stepped arch ribs between them, both sides
   for (const g of tag('bridge')) for (let s = g.s0 + 12; s < g.s1 - 6; s += 24) for (const sd of [-1, 1]) {
@@ -61,8 +65,8 @@ export async function dressCoast(level, A) {
   // palms along the road: Mexican fan palms in ones, twos and threes on the shelf at the cliff edge and up
   // the cut bank, the PCH look; never on the bridge or over another leg
   for (let s = Math.max(30, a + 40), n = 0; s < Math.min(tr.length - 30, b - 40); s += 46 + hash(n * 3.1) * 70, n++) {
-    if (onBridge(s, 14) || hash(n * 1.37) < 0.18) continue;
-    const side = hash(n * 2.71) < 0.45 ? sea : -sea, k = 1 + Math.floor(hash(n * 5.9) * 2.6);
+    if (onBridge(s, 14) || hash(n * 1.37) < 0.7) continue;   // [cc2] a Malibu touch only: most of the coast is wild scrub and cypress
+    const side = -sea, k = 1 + Math.floor(hash(n * 5.9) * 2.6);
     for (let j = 0; j < k; j++) {
       const ss = s + j * (5 + hash(n * 7 + j) * 6), t = side * (E(ss) + (side === sea ? 1.9 + hash(n + j * 3) * 1.4 : 4.5 + hash(n + j * 5) * 9)), p = P(ss, t);
       if (other(p.x, p.z, t)) continue;
@@ -77,7 +81,7 @@ export async function dressCoast(level, A) {
   }
   // coastal sage scrub: drifts of grey-green and olive mounds up the bank above the road (thinning with height), a low hedge
   // of it along the cliff edge on the sea side (its tops show over the rail, as on Highway 1)
-  const shrubs = [], SH = [0xc0d088, 0xa8bc74, 0xd4d090, 0x9cb06c, 0xdcc890, 0xb4c47c];
+  const shrubs = [], SH = [0xb8c098, 0x7c8c58, 0xc8cc9c, 0x6c7c4c, 0xc0a070, 0x98a870];   // [cc2] grey sage, dark coyote brush, pale sage, coyote brush, rusty buckwheat, lemonade berry
   for (let s = Math.max(10, a + 20), n = 0; s < Math.min(tr.length - 10, b - 20); s += 3.2, n++) {
     if (onBridge(s, 4)) continue;
     for (let k = 0; k < 7; k++) {
@@ -92,9 +96,11 @@ export async function dressCoast(level, A) {
       shrubs.push([p.x, gy - 0.18 * sc, p.z, hash(n * 17 + k) * 6.28, sc, SH[Math.floor(hash(n * 19 + k) * SH.length)], ss]);
     }
   }
+  await coastSetPieces(level, A, { tr, P, E, other, ground, a, b, sea, seaY, offshore, foam, rocks, onBridge, lhS: tag('lighthouse')[0] });
   boxesMesh(level, boxes, { name: 'coast:concrete', roughness: 0.85 }); glowMesh(level, glows);
   const n3 = await instProp(level, A, 'boulder_moss', rocks, { chunk: 260, far: 700 })
     + await instProp(level, A, 'boulder_moss', stacks, { chunk: 400, far: 1600 });
+  { const grp = level.root.children.filter((o) => o.name === 'kit:boulder_moss'); for (const gq of grp) gq.traverse((o) => { if (o.isMesh) o.material = tideLine(o.material, seaY); }); }   // [cc2] wet and barnacled at the water
   const nH = await instProp(level, A, 'house_coast', houses, { chunk: 500, far: 1400 });
   await instProp(level, A, 'lighthouse', lighthouses, { chunk: 5000, far: 6000 });
   const nS = await instProp(level, A, 'bush', shrubs, { chunk: 90, far: 300 });
@@ -142,21 +148,197 @@ function headlands(level, seaY) {
   m.name = 'coast:headlands'; m.castShadow = false; m.receiveShadow = false; m.frustumCulled = false; level.root.add(m);
 }
 
-// [assets] the lighthouse's working light: two opposed, slowly sweeping beams (additive cones fading along their length, fogged),
-// one turn every ~10 s. Subtle at golden hour: they show against the darker sea and sky away from the sun.
+// [cc2] The set pieces of the Big Sur rework: offshore rocks (procedural bedded sandstone: stacks, a needle, reefs, the arch),
+// surf foam round every rock in the sea, Monterey cypress on the headlands and ice plant pouring over the cliff brow.
+const _M = new THREE.Matrix4(), _Q = new THREE.Quaternion(), _Q2 = new THREE.Quaternion(), _S = new THREE.Vector3(), _P = new THREE.Vector3(), _N = new THREE.Vector3(), _UP = new THREE.Vector3(0, 1, 0);
+// rows: [x, y, z, yaw, scale, nx, ny, nz, colour?]; split into ~260 m chunks so each one frustum-culls on its own
+function chunked(level, geo, mat, rows, name, { cast = false, sy = 1 } = {}) {
+  const cells = new Map();
+  for (const r of rows) { const k = Math.floor(r[0] / 260) + ',' + Math.floor(r[2] / 260); if (!cells.has(k)) cells.set(k, []); cells.get(k).push(r); }
+  for (const list of cells.values()) {
+    const im = new THREE.InstancedMesh(geo, mat, list.length);
+    list.forEach((r, i) => {
+      _Q.setFromAxisAngle(_UP, r[3]); if (r[5] !== undefined) { _Q2.setFromUnitVectors(_UP, _N.set(r[5], r[6], r[7]).normalize()); _Q.premultiply(_Q2); }
+      _M.compose(_P.set(r[0], r[1], r[2]), _Q, _S.set(r[4], r[4] * sy, r[4])); im.setMatrixAt(i, _M);
+      if (r[8] != null) im.setColorAt(i, new THREE.Color(r[8]));
+    });
+    im.computeBoundingSphere(); im.frustumCulled = true; im.castShadow = cast; im.receiveShadow = true; im.name = name; level.root.add(im);
+  }
+}
+async function coastSetPieces(level, A, C) {
+  if (typeof document === 'undefined' || !A || !A.loadTexSet) return;
+  const { P, E, other, ground, a, b, sea, seaY, offshore, foam, rocks, onBridge } = C, tr = level.track, road = level.road, L = road.sFinish - road.sStart;
+  const set = await A.loadTexSet('navajo_cliff').catch(() => null);
+  // ---- the rocks offshore
+  if (set && !set.missing) {
+    const mat = coastRockMaterial(set, seaY, { tile: 7.5, guano: 1, dip: 0.07 });
+    const G = { stack: [rockGeo('stack', 1), rockGeo('stack', 2, 1.15)], needle: [rockGeo('needle', 3)], reef: [rockGeo('reef', 4), rockGeo('reef', 5, 1.2)], arch: [rockGeo('arch', 6)] };
+    const foot = (g) => { const bb = g.boundingBox; return 0.42 * Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z); };
+    const rows = new Map(), placed = [];
+    const put = (g, x, z, yaw, sc) => { if (!rows.has(g)) rows.set(g, []); rows.get(g).push([x, seaY, z, yaw, sc]); placed.push([x, z, foot(g) * sc]); foam.push([x, z, foot(g) * sc * 0.75]); };
+    const free = (x, z, r) => placed.every(([px, pz, pr]) => Math.hypot(x - px, z - pz) > r + pr + 12);
+    // the arch: abreast of the 38 % mark, well out, its hole facing the road; a second, older one far down the coast
+    for (const [f, d, sc] of [[0.38, 150, 1], [0.86, 260, 1.3]]) {
+      const s = road.sStart + L * f, t = sea * (E(s) + d), p = P(s, t);
+      if (!other(p.x, p.z, t, 60) && ground(p.x, p.z, p.y) < seaY - 4) put(G.arch[0], p.x, p.z, p.h - Math.PI / 2 + (f - 0.5) * 0.5, sc);
+    }
+    for (const o of offshore) {
+      const h = hash(o.n * 5.17), sc = 0.75 + hash(o.n * 8.3) * 0.55, yaw = hash(o.n * 9.1) * 6.283;
+      const kind = o.d < 100 ? (h < 0.55 ? 'reef' : 'stack') : (h < 0.5 ? 'stack' : h < 0.72 ? 'needle' : 'reef');
+      const list = G[kind], g = list[o.n % list.length];
+      if (!free(o.x, o.z, foot(g) * sc)) continue;
+      put(g, o.x, o.z, yaw, sc);
+    }
+    for (const [g, list] of rows) chunked(level, g, mat, list, 'coast:stacks', { cast: true });   // culled per chunk, in the view and in the shadow pass
+    level.coastRocks = placed.length;
+  }
+  for (const r of rocks) foam.push([r[0], r[2], 2.1 * r[4]]);
+  surfFoam(level, foam, seaY);
+  // ---- Monterey cypress: alone or in twos and threes on the headland shelves and the gentle ground inland, leaning inland
+  const cyp = [1, 2, 3].map((k) => cypressGeo(k)), woodM = new THREE.MeshStandardMaterial({ color: 0x5c5046, roughness: 0.92, metalness: 0 }), crownM = foliageMaterial(0x34452a, { spray: 1.7 });
+  const cRows = cyp.map(() => []);
+  for (let s = Math.max(40, a + 60), n = 0; s < Math.min(tr.length - 40, b - 60); s += 11, n++) {
+    if (onBridge(s, 30) || hash(n * 3.71) > 0.16) continue;
+    const seaSide = hash(n * 1.13) < 0.55, side = seaSide ? sea : -sea;
+    for (let j = 0, k = 1 + Math.floor(hash(n * 2.9) * 2.6); j < k; j++) {
+      const ss = s + j * (8 + hash(n * 7 + j) * 5), t = side * (E(ss) + (seaSide ? 4.5 + hash(n + j) * 3 : 9 + hash(n * 5 + j) * 28)), p = P(ss, t);
+      if (other(p.x, p.z, t, 6)) continue;
+      const gy = ground(p.x, p.z, p.y); if (Math.abs(gy - p.y) > (seaSide ? 1.4 : 9) || gy < seaY + 4) continue;
+      const v = Math.floor(hash(n * 11 + j) * 3), yaw = Math.PI + p.h + (hash(n * 13 + j) - 0.5) * 0.7;
+      cRows[v].push([p.x, gy - 0.25, p.z, yaw, 0.85 + hash(n * 17 + j) * 0.45]);
+    }
+  }
+  cyp.forEach((g, i) => { chunked(level, g.wood, woodM, cRows[i], 'coast:cypress', { cast: true }); chunked(level, g.crown, crownM, cRows[i], 'coast:cypress', { cast: true }); });
+  // ---- ice plant: mats along the seaward shelf, pouring over the brow and down the top of the bluff, patches on the cut banks
+  const ice = [iceplantGeo(1), iceplantGeo(2)], iceM = foliageMaterial(0xffffff, { spray: 3.2, flowers: 0.6 }), iRows = [[], []];
+  const IC = [0x6e9040, 0x62843a, 0x7c9a46, 0x70903e, 0x8a8a44, 0x8c6c48];   // greens, a yellow-green, the odd sun-bronzed or drought-reddened mat
+  const nrm = (x, z, y0) => { const e = 1.2, hx = ground(x + e, z, y0) - ground(x - e, z, y0), hz = ground(x, z + e, y0) - ground(x, z - e, y0); return [-hx / (2 * e), 1, -hz / (2 * e)]; };
+  for (let s = Math.max(10, a + 20), n = 0; s < Math.min(tr.length - 10, b - 20); s += 2.8, n++) {
+    if (onBridge(s, 8)) continue;
+    const drift = Math.sin(s * 0.021 + Math.sin(s * 0.007) * 4) * 0.5 + 0.5;
+    for (let k = 0; k < 3; k++) {
+      const seaSide = k < 2, u = hash(n * 4.3 + k * 1.7);
+      if (hash(n * 6.1 + k * 3.3) > (seaSide ? 0.25 + 0.55 * drift : 0.12 * drift)) continue;
+      const ss = s + (hash(n + k * 7) - 0.5) * 2.8, t = (seaSide ? sea : -sea) * (E(ss) + (seaSide ? 0.6 + u * (k ? 13 : 5) : 1.4 + u * 6)), p = P(ss, t);
+      if (other(p.x, p.z, t, 2)) continue;
+      const gy = ground(p.x, p.z, p.y); if (gy < p.y - 4 || gy < seaY + 6 || gy > p.y + 6) continue;   // on the shelf and over the lip, not hung on the face
+      const nn = nrm(p.x, p.z, p.y), sc = 1.6 + hash(n * 9 + k) * 2.4; if (nn[1] / Math.hypot(nn[0], 1, nn[2]) < 0.7) continue;
+      iRows[(n + k) & 1].push([p.x, gy - 0.06, p.z, hash(n * 3 + k) * 6.283, sc, nn[0], nn[1], nn[2], IC[Math.floor(hash(n * 5.3 + k) * IC.length)]]);
+    }
+  }
+  ice.forEach((g, i) => chunked(level, g, iceM, iRows[i], 'coast:iceplant', { sy: 0.5 }));
+  level.coastFlora = { cypress: cRows.reduce((m, r) => m + r.length, 0), iceplant: iRows[0].length + iRows[1].length, foam: foam.length };
+}
+
+// [cc2] The lighthouse's working light: a rotating first-order Fresnel lens (two bull's-eye panels) throwing two opposed beams.
+// Each beam is a truncated cone volume ray-marched in its own fragment shader: the view ray's chord through the cone is solved
+// analytically, then 10 jittered samples (TAA smooths them) integrate in-scattered light through the sea haze: a soft radial
+// profile (no hard edge), spreading and extinction along the beam, density from drifting 3D noise thickening toward the
+// water, and a Henyey-Greenstein phase (forward scattering), so a beam is faint side-on and blazes as it swings toward you.
+// The lamp is a camera-facing core glare (bloom does the halo) that flashes when a beam points at the camera. Strength follows
+// the map's light: barely there at noon, strong at dusk, full at night. 2 cone draws + 2 small ones; ~10 noise taps a pixel.
+const BEAM_VS = /* glsl */`varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
+const BEAM_FS = /* glsl */`
+  uniform vec3 uA, uD, uCol; uniform vec4 uB;   // lamp, beam axis (unit), colour | tan(half angle), lens radius, length, strength
+  uniform vec4 uH;                               // time, sea level, haze extinction (1/m), phase g
+  varying vec3 vW;
+  float h3(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+  float vn(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y),
+               mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y), f.z); }
+  void main(){
+    vec3 ro = cameraPosition, rd = normalize(vW - ro);
+    float tn = uB.x, x0 = uB.y / tn, c2 = 1.0 / (1.0 + tn * tn);
+    vec3 V = uA - uD * x0, co = ro - V;
+    float dd = dot(rd, uD), cd = dot(co, uD);
+    float a = dd * dd - c2, b = 2.0 * (dd * cd - dot(rd, co) * c2), c = cd * cd - dot(co, co) * c2;
+    // the slab between the lens and the far end
+    float s0 = -1e6, s1 = 1e6;
+    if (abs(dd) > 1e-5) { float u0 = (x0 - cd) / dd, u1 = (x0 + uB.z - cd) / dd; s0 = min(u0, u1); s1 = max(u0, u1); }
+    else if (cd < x0 || cd > x0 + uB.z) discard;
+    // inside the cone: f(t) = a t^2 + b t + c >= 0
+    float tA, tB, disc = b * b - 4.0 * a * c;
+    if (abs(a) < 1e-6) { float tr = -c / b; if (b > 0.0) { tA = max(s0, tr); tB = s1; } else { tA = s0; tB = min(s1, tr); } }
+    else {
+      if (disc < 0.0) discard;
+      float q = sqrt(disc), t1 = (-b - q) / (2.0 * a), t2 = (-b + q) / (2.0 * a); if (t1 > t2) { float tt = t1; t1 = t2; t2 = tt; }
+      if (a < 0.0) { tA = max(s0, t1); tB = min(s1, t2); }
+      else { float lA = max(s0, t2), lB = s1, kA = s0, kB = min(s1, t1);   // two rays: keep the one inside the slab
+        if (lB - lA > kB - kA) { tA = lA; tB = lB; } else { tA = kA; tB = kB; } }
+    }
+    tA = max(tA, 0.0); tB = min(tB, 3000.0);
+    if (tB <= tA) discard;
+    float N = 10.0, dt = (tB - tA) / N, j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + uH.x * 7.13);
+    float g = uH.w, ct = dot(uD, -rd);
+    float phase = mix(0.0796, (1.0 - g * g) / (12.566 * pow(1.0 + g * g - 2.0 * g * ct, 1.5)), 0.85);
+    float acc = 0.0;
+    for (int i = 0; i < 10; i++) {
+      float t = tA + (float(i) + j) * dt; vec3 p = ro + rd * t, q3 = p - V;
+      float ax = dot(q3, uD), R = ax * tn, r = length(q3 - uD * ax) / R;
+      float prof = exp(-2.4 * r * r) * (1.0 - smoothstep(0.7, 1.0, r));         // soft core, feathered rim
+      float along = ax - x0;
+      float I = (uB.y * uB.y + 2.0) / (R * R + 2.0) * 0.55 + 0.45 / (1.0 + along / 55.0);   // spreading + the narrow hot core near the lens
+      I *= exp(-along * uH.z) * (1.0 - smoothstep(uB.z * 0.6, uB.z, along));
+      vec3 w = p * 0.045 + vec3(uH.x * 0.35, 0.0, uH.x * 0.12);
+      float n = vn(w) * 0.62 + vn(w * 2.7 + 3.1) * 0.38;
+      float dens = (0.18 + 1.7 * n * n) * (0.55 + 0.9 * exp(-max(p.y - uH.y, 0.0) / 45.0));   // marine haze: patchy, thicker near the water
+      acc += dens * prof * I;
+    }
+    float att = exp(-0.00022 * 0.5 * (tA + tB));                                // the haze between the beam and the eye
+    float v = uB.w * acc * dt * phase * att;
+    gl_FragColor = vec4(uCol * 5.0 * (1.0 - exp(-v / 5.0)), 1.0);   // in-scatter saturates like optical depth: a glow, never a white-out
+  }`;
+const CORE_VS = /* glsl */`uniform vec3 uA; uniform float uS; varying vec2 vUv;
+  void main(){ vUv = uv * 2.0 - 1.0; vec3 toC = normalize(cameraPosition - uA); vec4 vp = viewMatrix * vec4(uA + toC * 2.6, 1.0);   // in front of the lantern glass
+    vp.xy += position.xy * uS; gl_Position = projectionMatrix * vp; }`;
+const CORE_FS = /* glsl */`uniform vec3 uCol; uniform vec3 uF; varying vec2 vUv;   // base, flash, flash halo
+  void main(){ float r2 = dot(vUv, vUv); if (r2 > 1.0) discard;
+    float core = exp(-r2 * 90.0), glow = exp(-r2 * 14.0) * (1.0 - r2), wide = exp(-r2 * 4.0) * (1.0 - r2);
+    gl_FragColor = vec4(uCol * (core * (uF.x + uF.y) + glow * (uF.x * 0.12 + uF.y * 0.25) + wide * uF.z), 1.0); }`;
+const LENS_FS = /* glsl */`uniform vec3 uCol; uniform vec3 uL; varying vec3 vN; varying vec3 vP; varying vec3 vWN; varying vec3 vWP;   // brightness, panel azimuth, -
+  void main(){ float az = atan(vP.z, vP.x), d = min(abs(az), abs(abs(az) - 3.14159));   // the two bull's-eye panels face +-x
+    float bull = exp(-pow(d / 0.42, 2.0)) * exp(-pow(vP.y / 0.55, 2.0));
+    float rings = 0.55 + 0.45 * sin(sqrt(d * d * 0.7 + vP.y * vP.y) * 46.0);          // concentric prisms on the panels
+    float prism = 0.7 + 0.3 * sin(vP.y * 38.0);                                        // horizontal refracting belts round the rest
+    vec3 toC = normalize(cameraPosition - vWP);
+    float face = pow(max(dot(normalize(vWN), toC), 0.0), 3.0);
+    gl_FragColor = vec4(uCol * uL.x * (prism * 0.35 + bull * rings * (0.8 + 4.0 * face)), 1.0); }`;
 function beam(level, x, y, z) {
   if (typeof document === 'undefined') return;
-  const L = 260, g = new THREE.ConeGeometry(9, L, 20, 1, true).translate(0, -L / 2, 0).rotateZ(Math.PI / 2);   // apex at the lamp, opening along +x
-  const pos = g.attributes.position, fade = new Float32Array(pos.count);
-  for (let i = 0; i < pos.count; i++) fade[i] = 1 - Math.min(1, pos.getX(i) / L);
-  g.setAttribute('aFade', new THREE.BufferAttribute(fade, 1));
-  const mat = new THREE.ShaderMaterial({
-    uniforms: { uCol: { value: new THREE.Color(1.0, 0.93, 0.75) }, uK: { value: 0.11 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
-    vertexShader: 'attribute float aFade; varying float vF; void main(){ vF = aFade; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: 'uniform vec3 uCol; uniform float uK; varying float vF; void main(){ gl_FragColor = vec4(uCol * uK * vF * vF, 1.0); }',
+  const env = level.def.env || {}, sd = env.sunDir, sEl = sd ? Math.asin(THREE.MathUtils.clamp(sd.y / (sd.length() || 1), -1, 1)) * 180 / Math.PI : 30;
+  const dark = level.def.night ? 1 : THREE.MathUtils.smoothstep(25 - sEl, 0, 29);   // 0 by day, ~0.9 at the coast's 1.8 deg sunset, 1 at night
+  const seaY = level.def.biome.sea ? level.def.biome.sea.level : -20.6, col = new THREE.Color(1.0, 0.9, 0.72);
+  const TAN = Math.tan(2.3 * Math.PI / 180), R0 = 0.85, L = 520, K = 22 * (0.08 + 0.92 * dark);
+  const lamp = new THREE.Vector3(x, y, z);
+  const geo = new THREE.CylinderGeometry((R0) * 1.1, (R0 + L * TAN) * 1.1, L, 28, 1, false).translate(0, -L / 2, 0).rotateZ(Math.PI / 2);   // along +x from the lens, slightly outside the analytic cone
+  const H = new THREE.Vector4(0, seaY, 0.0016, 0.5), beams = [];
+  for (const sgn of [1, -1]) {
+    const u = { uA: { value: lamp }, uD: { value: new THREE.Vector3(sgn, 0, 0) }, uCol: { value: col }, uB: { value: new THREE.Vector4(TAN, R0, L, K) }, uH: { value: H } };
+    const mat = new THREE.ShaderMaterial({ uniforms: u, vertexShader: BEAM_VS, fragmentShader: BEAM_FS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.FrontSide, fog: false });
+    const m = new THREE.Mesh(geo, mat); m.position.copy(lamp); m.rotation.y = sgn > 0 ? 0 : Math.PI; m.frustumCulled = false; m.renderOrder = 6; m.name = 'coast:beam';
+    level.root.add(m); beams.push({ m, u, sgn });
+  }
+  // the lamp: core glare + flash, and the lens itself (a 1.7 m drum of prisms with the two bull's-eyes, turning with the beams)
+  const coreU = { uA: { value: lamp }, uS: { value: 7.5 }, uCol: { value: col }, uF: { value: new THREE.Vector3() } };
+  const core = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: coreU, vertexShader: CORE_VS, fragmentShader: CORE_FS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+  core.frustumCulled = false; core.renderOrder = 7; core.name = 'coast:lampcore'; level.root.add(core);
+  const lensU = { uCol: { value: col }, uL: { value: new THREE.Vector3(6 + 24 * dark, 0, 0) } };
+  const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 1.7, 32, 8, true), new THREE.ShaderMaterial({ uniforms: lensU, fog: false,
+    vertexShader: 'varying vec3 vN; varying vec3 vP; varying vec3 vWN; varying vec3 vWP; void main(){ vP = position; vN = normal; vWN = mat3(modelMatrix) * normal; vWP = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: LENS_FS }));
+  lens.position.copy(lamp); lens.name = 'coast:lens'; level.root.add(lens);
+  const W = 2 * Math.PI / 15, toC = new THREE.Vector3(), cp = new THREE.Vector3();   // one turn in 15 s: a flash every 7.5 s
+  level.updaters.push((dt, t, cam) => {
+    const a = (t || 0) * W, ca = Math.cos(a), sa = Math.sin(a); H.x = t || 0; lens.rotation.y = a;
+    if (cam) cp.copy(cam.position); toC.copy(cp).sub(lamp); const dC = toC.length(); toC.divideScalar(dC || 1);
+    let flash = 0;
+    for (const b of beams) {
+      b.m.rotation.y = a + (b.sgn > 0 ? 0 : Math.PI); b.u.uD.value.set(b.sgn * ca, 0, -b.sgn * sa);   // Object3D yaw a turns +x to (cos a, 0, -sin a)
+      const ax = toC.dot(b.u.uD.value);
+      flash += Math.pow(Math.max(ax, 0), 1400) * 1.0 + Math.pow(Math.max(ax, 0), 90) * 0.12;
+      // camera inside this cone: draw its far side, unoccluded, and integrate from the eye
+      const along = ax * dC, inside = along > R0 / TAN && along < L && Math.sqrt(Math.max(dC * dC - along * along, 0)) < along * TAN;
+      b.m.material.side = inside ? THREE.BackSide : THREE.FrontSide; b.m.material.depthTest = !inside; b.u.uB.value.w = K * (inside ? 0.12 : 1);   // inside the beam: the air round the eye glows, it does not white out
+    }
+    coreU.uF.value.set((2.5 + 14 * dark), flash * 34 * (0.3 + 0.7 * dark), flash * 0.5 * (0.3 + 0.7 * dark));
   });
-  const grp = new THREE.Group(); grp.position.set(x, y, z); grp.name = 'coast:beam';
-  for (const r of [0, Math.PI]) { const m = new THREE.Mesh(g, mat); m.rotation.y = r; m.frustumCulled = false; m.renderOrder = 5; grp.add(m); }
-  level.root.add(grp);
-  level.updaters.push((dt, t) => { grp.rotation.y = (t || 0) * 0.63; });
 }

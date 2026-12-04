@@ -191,6 +191,9 @@ const SIDE_FN = /* glsl */`
 #ifdef TG_SIDE
   uniform sampler2D tSide; uniform vec4 uSideMap;   // origin x, z, cell (m), -
   uniform vec4 uSide2;   // cut bank slope (rise per m), fill bank slope, shoulder (m beyond the paved edge), slope detail (m)
+  #ifdef TG_CRUMBLE
+  uniform vec4 uSide3;   // [cc2] crumbling sea bluff: how far slumps bite into the brow (m), their spacing (m), talus apron (m), -
+  #endif
   float sideM(vec2 wp){
     vec2 fp = (wp - uSideMap.xy) / uSideMap.z; ivec2 sz = textureSize(tSide, 0); fp = clamp(fp, vec2(0.0), vec2(sz) - 1.001);
     vec2 fl = floor(fp), f = fp - fl; ivec2 i0 = ivec2(fl);
@@ -209,9 +212,22 @@ const SIDE_FN = /* glsl */`
     float h = v.floorY + clamp(M - v.floorY, -x * kDn, x * kUp);
     if (cliff > 0.0) {                                                         // a sheer face of at least dr metres, then the slope below
       float cw = max(v.P3.z, 4.0), d2 = x + (fbm(wp * 0.05 + 61.0, 3) - 0.5) * 2.4;
+      #ifdef TG_CRUMBLE
+      // [cc2] a sea bluff never has a clean edge: slump scars bite back into the brow, rills notch it, and the top metre or
+      // two is soft terrace sand rounded over the rock (a convex lip, then the sheer bedded face)
+      float slump = pow(1.0 - abs(noised(wp / uSide3.y + 31.0).x * 2.0 - 1.0), 3.0), rill = pow(1.0 - abs(fbm(wp * 0.21 + 5.0, 2) * 2.0 - 1.0), 6.0);
+      d2 += slump * uSide3.x + rill * 0.9 + (fbm(wp * 0.33 + 17.0, 2) - 0.5) * 0.8;
+      #endif
       float k = smoothstep(0.3, 0.3 + dr / 4.5, d2) * (1.0 - smoothstep(cw + dr * 1.5, cw + dr * 3.0, x));
       float crag = (ridged(wp * 0.07 + 7.0) - 0.5) * min(dr * 0.1, 3.0) * k * (1.0 - k) * 4.0;
+      #ifdef TG_CRUMBLE
+      k = mix(k, sqrt(k), 0.35 * smoothstep(0.0, 0.25, k) * (1.0 - smoothstep(0.25, 0.6, k)));          // rounded soft lip over the rock
+      crag += (fbm(wp * 0.16 + 3.0, 3) - 0.5) * 2.2 * k * (1.0 - k) * 4.0;                                // blocky bedded face
+      float apron = uSide3.z * smoothstep(0.85, 1.0, k) * (0.6 + 0.8 * fbm(wp * 0.09 + 2.0, 2));            // fallen blocks and sand at the foot
+      h = min(h, v.floorY - dr * k * cliff + crag + apron * cliff);
+      #else
       h = min(h, v.floorY - dr * k * cliff + crag);
+      #endif
     }
     if (v.P3.w > 0.01) { float gd = max(v.P3.x, v.P3.y) + (fbm(wp * 0.03 + 9.0, 3) - 0.5) * 8.0; h = mix(h, min(h, v.floorY - gd), v.P3.w * (1.0 - smoothstep(30.0, 90.0, v.d)) * (1.0 - v.far)); }   // a gorge under a bridge
     if (uEnds.y > 0.5) h = mix(h, M, smoothstep(60.0, 300.0, max(-v.s, v.s - uEnds.x)));   // no bench along the path field's run-out past the ends
@@ -669,6 +685,7 @@ export class Terrain {
       U.tSide = { value: st }; U.uSideMap = { value: new THREE.Vector4(S.ox, S.oz, S.cell, 0) };
       U.uSide2 = { value: new THREE.Vector4(B.side.cut ?? 1.1, B.side.fill ?? 0.9, B.side.shoulder ?? 2.2, B.side.detail ?? 14) };
       hDef = { ...(hDef || {}), TG_SIDE: 1 }; this._sideTex = st; this.side = S;
+      if (B.side.crumble) { U.uSide3 = { value: new THREE.Vector4(...B.side.crumble) }; hDef.TG_CRUMBLE = 1; }   // [cc2] coastal bluff brow
     }
     // --- 2. height (R32F)
     let hRT = floatRT(nx, nz, { format: THREE.RedFormat });
@@ -995,6 +1012,7 @@ export class Terrain {
         uGD: { value: new THREE.Vector4(G.sparkle ?? 1, G.wet ?? 0, G.litter ?? 1, G.normal ?? 1.2) },
         uVarA: v3(G.varA || [1, 1, 1]), uVarB: v3(G.varB || [1, 1, 1]), uStrA: v3(G.strA || [1, 1, 1]), uStrB: v3(G.strB || [1, 1, 1]),
       });
+      if (G.coast) U.uGJ = { value: new THREE.Vector4(B.sea ? B.sea.level : 0, G.coast.beach ?? 2.5, G.coast.terrace ?? 1, G.coast.dip ?? 0.05) };   // [cc2] sea level, beach height, terrace cap, bed dip
       if (G.dust) U.uGDu = { value: new THREE.Vector4(G.dust.amount ?? 0.6, G.dust.alt ?? 0, G.dust.soft ?? 40, G.dust.sparkle ?? 1) };   // [atmo] a dusting of fresh snow (TG_DUST)
       if (G.beach) Object.assign(U, { uGE: { value: new THREE.Vector4(B.sea ? B.sea.level : 0, G.beach.h ?? 3, G.beach.ash ? G.beach.ash[0] : 1e6, G.beach.ash ? G.beach.ash[1] : 30) },
         uGF: { value: new THREE.Vector4(G.beach.black ?? 0, G.beach.wet ?? 0.9, this.volcano ? this.volcano.x : 0, this.volcano ? this.volcano.z : 0) },   // [isl]
@@ -1019,7 +1037,7 @@ export class Terrain {
             return mix(mix(a,b,f.x), mix(c,d,f.x), f.y); }`)
         .replace('#include <begin_vertex>', 'vec3 transformed = vec3(position.x, terrH(position.xz + modelMatrix[3].xz) - position.y, position.z);');
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\n' + (pbr ? `#define TG_KIND ${B.ground.kind | 0}\n#define TG_Q ${this.tier}\n` + (B.ground.beach ? '#define TG_BEACH\n' : '') + (B.ground.dust ? '#define TG_DUST\n' : '') + TERRAIN_PBR_PARS : (real ? '#define TERRAIN_REAL\n' : '') + TERRAIN_FRAG_PARS + (city ? TERRAIN_CITY_PARS : '')))
+        .replace('#include <common>', '#include <common>\n' + (pbr ? `#define TG_KIND ${B.ground.kind | 0}\n#define TG_Q ${this.tier}\n` + (B.ground.beach ? '#define TG_BEACH\n' : '') + (B.ground.dust ? '#define TG_DUST\n' : '') + (B.ground.coast ? '#define TG_COAST\n' : '') + TERRAIN_PBR_PARS : (real ? '#define TERRAIN_REAL\n' : '') + TERRAIN_FRAG_PARS + (city ? TERRAIN_CITY_PARS : '')))
         .replace('#include <map_fragment>', pbr ? TERRAIN_PBR_COLOR : TERRAIN_FRAG_COLOR + (city ? TERRAIN_CITY_COLOR : 'vec3 cityEm = vec3(0.0); float tMetal = 0.0;'))
         .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = tMetal;')
         .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += cityEm;')
@@ -1027,7 +1045,7 @@ export class Terrain {
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = tRough;')
         .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= tAO; reflectedLight.indirectSpecular *= tAO * tAO; reflectedLight.directDiffuse *= mix(1.0, tAO, 0.4);');
     };
-    mat.customProgramCacheKey = () => 'terrain-v5' + (city ? '-city' : '') + (real ? '-real' : '') + (pbr ? `-pbr${B.ground.kind}q${this.tier}` + (B.ground.beach ? '-beach' : '') : '');
+    mat.customProgramCacheKey = () => 'terrain-v5' + (city ? '-city' : '') + (real ? '-real' : '') + (pbr ? `-pbr${B.ground.kind}q${this.tier}` + (B.ground.beach ? '-beach' : '') + (B.ground.coast ? '-coast' : '') : '');
     const geo = buildClipGeometry(this.cell, this.clipN, this.clipLevels);
     this.mesh = new THREE.Mesh(geo, mat);
     this.mesh.frustumCulled = false; this.mesh.receiveShadow = true; this.mesh.castShadow = false;
@@ -1219,6 +1237,9 @@ const TERRAIN_PBR_PARS = /* glsl */`
   uniform vec4 uMap; uniform float uLS[6]; uniform vec3 uLT[6]; uniform float uLM[6]; uniform vec3 uLC[6];
   float tgFar;                                    // 0 near .. ~0.8 far: photos settle toward their mean colour so no repeat shows from the air
   uniform vec4 uGA, uGB, uGC, uGD; uniform vec3 uVarA, uVarB, uStrA, uStrB; uniform float uTime;
+  #ifdef TG_COAST
+  uniform vec4 uGJ;        // [cc2] sea level, beach height, terrace cap, bed dip
+  #endif
   #ifdef TG_DUST
   uniform vec4 uGDu;       // [atmo] snow dusting: amount, altitude where it starts, its softness (m), sparkle
   #endif
@@ -1320,6 +1341,13 @@ const TERRAIN_PBR_COLOR = /* glsl */`
     wRock = max(wRock, wLava * smoothstep(0.16, 0.4, slope + brk + (nzC - 0.5) * 0.12));
     wScree = max(wScree * mix(0.3, 1.0, wAsh), max(wAsh, wLava)); wAlt *= 1.0 - max(wAsh, wLava); wCover *= 1.0 - max(wAsh, wLava * 0.92);   // below the ash line steep jungle slopes stay green
     #endif
+    #ifdef TG_COAST
+    // [cc2] pocket beaches and cobble at the foot of the bluffs: sand from the tide line up the gentle ground, cobbles where it steepens
+    float ySeaC = vAtW.y - uGJ.x, cNz = (nzA - 0.5) * 1.4 + (nzB - 0.5) * 0.8 + (macro - 0.5) * 1.0;
+    float wBeachC = (1.0 - smoothstep(uGJ.y * 0.55, uGJ.y, ySeaC + cNz)) * (1.0 - smoothstep(0.3, 0.55, slope));
+    wScree = max(wScree, (1.0 - smoothstep(uGJ.y * 0.8, uGJ.y * 1.8, ySeaC + cNz)) * smoothstep(0.2, 0.42, slope) * 0.9);
+    wAlt *= 1.0 - wBeachC; wCover *= 1.0 - wBeachC;
+    #endif
   #elif TG_KIND == 1
     wAlt = smoothstep(0.6, 0.74, patchN) * uGA.w;
     float snowLine = smoothstep(uGB.z - uGB.w, uGB.z + uGB.w, vAtW.y + (macro - 0.5) * 60.0 + (nzA - 0.5) * 30.0);
@@ -1414,6 +1442,34 @@ const TERRAIN_PBR_COLOR = /* glsl */`
       rN.z *= 1.0 - 0.3 * clink;
     }
     #endif
+    #if defined(TG_COAST) && TG_KIND == 0
+    {
+      // [cc2] California sea bluffs (Big Sur, Malibu): the photo is orange Navajo sandstone, graded here to buff sandstone and
+      // grey Monterey shale in dipping beds; a crumbly orange-brown cap of marine-terrace sand and cobbles under the brow;
+      // dark seep streaks and green algae where water runs down; tafoni hollows; wet rock, black barnacles and weed at the tide line
+      float lum = tgLum(rc);
+      float bedK = vAtW.y * 0.34 + dot(vAtW.xz, vec2(0.6, 0.35)) * uGJ.w + (nzA - 0.5) * 1.3 + (macro - 0.5) * 1.6;
+      float bed = texture2D(tNoise, vec2(bedK * 0.37, 0.29)).r, bedF = texture2D(tNoise, vec2(bedK * 2.3, 0.61)).g;
+      vec3 sandC = mix(vec3(lum), rc, 0.28) * vec3(1.12, 1.01, 0.86), shaleC = vec3(lum) * vec3(0.8, 0.78, 0.76);
+      vec3 cc = mix(sandC, shaleC, smoothstep(0.5, 0.66, bed) * 0.85) * (0.86 + 0.28 * bedF);
+      float m1 = texture2D(tNoise, vAtW.xz * 0.0016 + 0.41).r;
+      cc *= mix(vec3(1.06, 1.0, 0.92), vec3(0.9, 0.92, 0.96), smoothstep(0.35, 0.65, m1));                   // warm sandstone headlands, greyer shale ones
+      float hx = (vAtW.x * tw.z + vAtW.z * tw.x) / max(tw.x + tw.z, 1e-3);
+      float cap = uGJ.z * (1.0 - smoothstep(5.0, 9.5, roadD + (nzB - 0.5) * 3.0)) * smoothstep(0.3, 0.55, slope);   // under the brow, beside the road
+      vec3 terr = vec3(lum) * vec3(1.32, 0.98, 0.7) * (0.8 + 0.4 * texture2D(tNoise, vAtW.xz * 0.37 + vAtW.y * 0.21).g);
+      cc = mix(cc, terr, cap * 0.85);
+      float seep = smoothstep(0.6, 0.74, texture2D(tNoise, vec2(hx * 0.11, vAtW.y * 0.006 + 0.2)).r * 0.75 + texture2D(tNoise, vec2(hx * 0.5, vAtW.y * 0.02)).g * 0.25) * smoothstep(0.4, 0.7, slope);
+      cc = mix(cc, cc * vec3(0.55, 0.6, 0.5), seep * 0.6);
+      float taf = smoothstep(0.66, 0.8, texture2D(tNoise, vAtW.xz * 0.21 + vAtW.y * 0.17).r) * smoothstep(0.45, 0.7, slope) * (1.0 - tgFar);
+      cc *= 1.0 - 0.3 * taf;
+      float yS = vAtW.y - uGJ.x, sw = 0.25 * sin(uTime * 0.55 + dot(vAtW.xz, vec2(0.031, 0.022)) + nzA * 6.0) + (nzC - 0.5) * 0.6;
+      float wetR = 1.0 - smoothstep(0.6, 4.5, yS - sw);
+      cc *= mix(1.0, 0.5, wetR);
+      cc = mix(cc, vec3(0.05, 0.048, 0.044) * (0.8 + 0.4 * nzC), (1.0 - smoothstep(0.1, 1.5, yS - sw * 0.5)) * 0.8);
+      cc = mix(cc, vec3(0.07, 0.1, 0.045), (1.0 - smoothstep(-0.8, 0.2, yS)) * 0.6);
+      rc = mix(rc, cc * uLT[0], 1.0); rA.a = mix(rA.a, 0.18, wetR * 0.85);
+    }
+    #endif
     rc *= mix(0.8, 1.0, rN.z) * (0.9 + 0.2 * nzB) * (0.8 + 0.4 * macro);         // grime in the cracks, tone drifting across a face and across the range                              // grime in the cracks, broad tone drift
     bl = TG_BLEND(wRock, rN.w); col = mix(col, rc, bl); rgh = mix(rgh, rA.a, bl); dN = mix(dN, rD, bl); aoD = mix(aoD, rN.z, bl); hAcc = mix(hAcc, rN.w, bl);
   }
@@ -1497,6 +1553,9 @@ const TERRAIN_PBR_COLOR = /* glsl */`
   #if defined(TG_BEACH) && TG_KIND == 0
   wShould = max(wShould, wBeach);
   #endif
+  #ifdef TG_COAST
+  wShould = max(wShould, wBeachC);
+  #endif
   if (wShould > 0.004) {
     tgTop(4.0, vAtW.xz, dPx.xz, dPy.xz, nearG, cA, cN);
     bl = TG_BLEND(wShould, cN.w); nc = cN.xy * 2.0 - 1.0;
@@ -1514,6 +1573,13 @@ const TERRAIN_PBR_COLOR = /* glsl */`
     float swash = 0.18 * sin(uTime * 0.55 + dot(vAtW.xz, vec2(0.031, 0.022)) + nzA * 6.0) + 0.1 * sin(uTime * 0.23 + vAtW.x * 0.013);   // [isl] the wet band breathes with the swash
     float wetS = 1.0 - smoothstep(uGF.y * 0.35, uGF.y, ySea - swash + (nzC - 0.5) * 0.25);
     col *= mix(1.0, 0.52, wetS); rgh = mix(rgh, 0.16, wetS * 0.9); dN *= 1.0 - wetS * 0.55; aoD = mix(aoD, 1.0, wetS * 0.3);
+  }
+  #endif
+  #ifdef TG_COAST
+  {
+    float swC = 0.2 * sin(uTime * 0.55 + dot(vAtW.xz, vec2(0.031, 0.022)) + nzA * 6.0) + 0.1 * sin(uTime * 0.23 + vAtW.x * 0.013);   // [cc2] the wet band breathes with the swash
+    float wetS = 1.0 - smoothstep(0.35, 1.4, ySeaC - swC + (nzC - 0.5) * 0.25);
+    col *= mix(1.0, 0.55, wetS); rgh = mix(rgh, 0.14, wetS * 0.9); dN *= 1.0 - wetS * 0.5;
   }
   #endif
   #if defined(TG_DUST) && TG_KIND == 0
