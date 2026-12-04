@@ -979,9 +979,15 @@ export class Game {
       v.corners(_c8); let wallDist = 9;
       road.segments(Math.round(v.hintS / road.ds), (ax, az, bx, bz, nx2, nz2) => {
         const ex = bx - ax, ez = bz - az, l2 = ex * ex + ez * ez;
+        // [rail] swept and deep: the car's middle on the road side (now, or a step ago when it has just crossed) means any corner
+        // past the rail is pushed back however deep it went (it used to be ignored past 1.8 m: a fast or dropping car's tail went
+        // through and wedged); a middle that crossed in this step is put back on the road side first
+        const dc = (v.x - ax) * nx2 + (v.z - az) * nz2, dc0 = (x0 - ax) * nx2 + (z0 - az) * nz2, ac = ((v.x - ax) * ex + (v.z - az) * ez) / l2;
+        if (dc < 0.3 && dc0 >= 0.3 && ac > -0.02 && ac < 1.02) { const back = 0.3 - dc; v.x += nx2 * back; v.z += nz2 * back; v.corners(_c8); const vn = v.vx * nx2 + v.vz * nz2; if (vn < 0) { v.vx -= vn * nx2 * 1.2; v.vz -= vn * nz2 * 1.2; } v.lastImpact = Math.max(v.lastImpact || 0, Math.abs(vn) * 0.5); }
+        const deep = (v.x - ax) * nx2 + (v.z - az) * nz2 > 0 ? -6 : -1.8;
         for (let k = 0; k < 4; k++) {
           const px = _c8[k * 2], pz = _c8[k * 2 + 1], d = (px - ax) * nx2 + (pz - az) * nz2;
-          if (d > 1.6 || d < -1.8) continue;
+          if (d > 1.6 || d < deep) continue;
           const al = ((px - ax) * ex + (pz - az) * ez) / l2; if (al < -0.06 || al > 1.06) continue;
           if (k >= 2 && d < wallDist) wallDist = d;
           if (d < 0) { const bk = (MAPS[this.mapId].road || {}).barrier, wb = WALL_BOUNCE[bk] || WALL_BOUNCE.guardrail, dvW = v.contact(px, pz, nx2, nz2, -d, wb[0], wb[1]); this._hitX = px; this._hitZ = pz; if (this.level.impacts || bk) impactsFor(this.level).wall(px, pz, nx2, nz2, dvW, v, bk, this.model); }   // [coll] dents and scrape marks
