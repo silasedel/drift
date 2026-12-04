@@ -136,8 +136,14 @@ export class DriftBot {
     // of travel and the input is an offset from that (same formulas as Vehicle.step); raw, the input is the wheel angle itself.
     const A = clamp(env.assist ?? K.assist ?? 0.65, 0, 1);
     // the game's own input -> wheel mapping (Vehicle.steerTarget), inverted: the input that asks for the wheel angle wanted
-    let lo = -1, hi = 1; for (let i = 0; i < 16; i++) { const m = (lo + hi) / 2; if (v.steerTarget(m, false, A) > delta) lo = m; else hi = m; }
-    const cWant = (lo + hi) / 2;
+    let cWant;
+    if (v.steerTarget) { let lo = -1, hi = 1; for (let i = 0; i < 16; i++) { const m = (lo + hi) / 2; if (v.steerTarget(m, false, A) > delta) lo = m; else hi = m; } cWant = (lo + hi) / 2; }
+    else {   // (a Vehicle without steerTarget: the older mapping, wheels trailing the travel with the assist on, plain lock without)
+      const cG = Math.min(1, A * 1.8), fwd = u > 0 ? 1 : 0, pkA = v.S.slipPeakA * 1.3 + 0.025, bigA = Math.max(pkA, Math.min(lock, v.S.slipPeakA * (v.S.steerBig ?? 1.5) + 0.03)), wA = Math.min(1, A * 1.6) * clamp((speed - 3) / 6, 0, 1) * fwd;
+      const casterNow = fwd ? align * clamp((speed - 3) / 5, 0, 1) : 0, need = -(clamp(delta, -v.S.steerLock, v.S.steerLock) + casterNow * cG), nd = Math.abs(need);
+      const give = (x) => (x * lock) * (1 - wA) + (x < 0.6 ? pkA * Math.pow(x / 0.6, 1.4) : pkA + (x - 0.6) * 2.5 * (bigA - pkA)) * wA;
+      let lo = 0, hi = 1; for (let i = 0; i < 12; i++) { const m = (lo + hi) / 2; if (give(m) < nd) lo = m; else hi = m; } cWant = Math.sign(need) * hi;
+    }
     const hand = K.hand ?? clamp(0.9 / Math.max(K.delay, 0.05), 4, 14);      // how fast the hands move (full scale per second)
     this.c += clamp(cWant - this.c, -hand * dt, hand * dt);
     this.wob += (-this.wob * 4 + (this.rand() - 0.5) * 2 * K.noise * 28) * dt;
