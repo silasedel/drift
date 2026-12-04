@@ -146,16 +146,7 @@ export function buildSpec(car) {
   // damper 7 -> 4.5 and its fade-in widened (slideDampW 0.17 -> 0.3 rad, so it lets go progressively as the slide ends), the
   // rears' drive grip in a slide 1.08 -> 0.9 (muLongSlide: the gas spins them a little more, so the throttle carves),
   // cntIn 1.0 -> 0.85 (~15% countersteer holds on the gas; none and it keeps rotating from the start).
-  // [snap] the end of a drift: a full countersteer used to throw the car ~5 deg the other way after a 0.25 s reaction. The
-  // countersteer law now carries on down to ~3 deg of rear slip (cntGate / cntFrom / cntFromW, was a hand-over to the plain
-  // rack at ~15-22 deg, where a held countersteer became a full grip-limited opposite lock), points the wheels down the slide
-  // without chasing the yaw of the car swinging back (cntYawOut 0), a full countersteer is a little gentler (cntSpan 1.3 ->
-  // 1.0, cntIn 0.85 -> 0.79: the hold point stays at ~20%), and the slide damper reaches down to 3 deg (slideDampA 0.14 ->
-  // 0.05). Overshoot 5.3 -> 4.2 deg (stick) / 4.8 -> 3.7 (keys); quick 120 km/h flicks at full stick no longer swing the
-  // tail out (AE86 46 -> 11 deg, S2000 spun -> 35 deg). dev/feelrig.mjs regrip / slalom.
-  S.cntGate = S.cntGate ?? 0.05; S.cntFrom = S.cntFrom ?? 0.05; S.cntFromW = S.cntFromW ?? 0.15; S.cntYawOut = S.cntYawOut ?? 0;
-  S.cntSpan = S.cntSpan ?? 1.0; S.cntSpanAssist = S.cntSpanAssist ?? 1.0; S.slideDampA = S.slideDampA ?? 0.05;
-  S.cntIn = S.cntIn ?? 0.79; S.slideBal = S.slideBal ?? 0.1; S.slideTurn = S.slideTurn ?? 0.25;
+  S.cntIn = S.cntIn ?? 0.85; S.slideBal = S.slideBal ?? 0.1; S.slideTurn = S.slideTurn ?? 0.25;
   // [feel3] the rears slide on 74% of their peak (rearSlide, was 78%) and a tail still swinging out is only damped once you
   // countersteer (slideGrowFree 0.4 of the damping, vehicle.js [swing]): right after an entry the car keeps rotating until
   // it is caught, further for a harder entry. MEDIUM's angle hold fades in from ~9 deg over 20 deg instead of from 15 deg

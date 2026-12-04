@@ -196,7 +196,7 @@ export class Vehicle {
       // the catch (wheels outside the path) only with the steering assist on, as a beginner's safety net: past ~55 deg of rear
       // slip and still growing, or the car rotating into the slide fast. At OFF the input alone decides (no catch at all).
       const growing = sb2 * this.betaDot, catchK = a > 0 ? Math.max(clamp((ab2 - (S.cntCatchA ?? 0.96)) / 0.15, 0, 1) * clamp(growing / 0.3, 0, 1), clamp((growing - (S.cntCatchRate ?? 1.2)) / 0.8, 0, 1)) : 0
-      const span = lerp(S.cntSpan ?? 1.3, S.cntSpanAssist ?? 1.3, Math.min(1, a * 1.5)), inside = pkF * lerp(((iR) => iR < 0 ? iR * clamp((ab2 - (S.cntOutA ?? 0)) / (S.cntOutW ?? 1e-6), 0, 1) : iR)((S.cntIn ?? 1.5) - span * sEff), -1, catchK);   // [snap] cntOutA/W: the wheels go outside the path (a hard catch) only in a big slide; as it ends they come back to it, so a full countersteer does not throw the car the other way   // (with the steering assist on, the input reaches a little further toward the catch)                                     // wheels inside (+) / outside (-) the path
+      const span = lerp(S.cntSpan ?? 1.3, S.cntSpanAssist ?? 1.3, Math.min(1, a * 1.5)), inside = pkF * lerp((S.cntIn ?? 1.5) - span * sEff, -1, catchK);   // (with the steering assist on, the input reaches a little further toward the catch)                                     // wheels inside (+) / outside (-) the path
       const cntT = -travA + sb2 * inside, slideW = clamp((ab2 - (S.cntFrom ?? 0.26)) / (S.cntFromW ?? 0.12), 0, 1);   // (only in an established slide: a fishtail of a few degrees gets the plain wheel and the grip limit's catch)
       target = lerp(target, clamp(cntT, -Math.max(S.steerLock, S.cntLock ?? S.steerLock), Math.max(S.steerLock, S.cntLock ?? S.steerLock)), slideW);
       cntSet = slideW > 0.5;
@@ -352,7 +352,6 @@ export class Vehicle {
       if (this.clutch >= 1 && Math.abs(Tsync) <= cap) { this.cSlip = false; this.engineFree = Math.max(wheelRpm, S.idle); }
     } else if (!kicking) driveT = (engT - engBrake + this.kick * S.torqueNm * kickK * this.clutch) * ratio * 0.9;
     if (elec && (this.handbrake > 0.45 || reverse)) driveT *= this.handbrake > 0.45 ? 0 : 0.25;   // [ev] handbrake cuts the motors; reverse is torque-limited
-    if (elec && S.eShift) driveT *= this.eShift(dt, inp, opt, u, reverse);   // [eshift] Hyundai N e-shift / torque kick (only cars with spec.eShift)
     this.rpm += (clamp(engRpm, S.idle * 0.9, S.redline * 1.02) - this.rpm) * Math.min(1, dt * 30);
     // ---- gearbox. Decisions use the shaft speed a real box sees: the faster of the wheels and the road (so wheelspin
     // shifts up instead of sitting on the limiter, and a locked handbrake axle never asks for first at 100 km/h),
@@ -541,7 +540,7 @@ export class Vehicle {
         growK = lerp(growK, lerp(S.slideGrowFree ?? 1, growK, clamp((cIn - bal) / 0.15, 0, 1)), est);
       }
       const bdE = this.betaDot - bdW;
-      this.r -= bdE * S.slideDamp * dw * (this.beta * bdE > 0 ? growK : (S.slideDampOut ?? 1)) * dt;   // (slideDampOut: while the angle falls faster than asked, the slide's end)   // (growK: how much of it acts while the angle grows faster than asked)
+      this.r -= bdE * S.slideDamp * dw * (this.beta * bdE > 0 ? growK : 1) * dt;   // (growK: how much of it acts while the angle grows faster than asked)
     }
     this.x += this.vx * dt; this.z += this.vz * dt; this.h += this.r * dt;
     // creep to a halt
@@ -551,46 +550,6 @@ export class Vehicle {
     const beta = speed > 3 ? Math.atan2(vl, Math.abs(u)) : 0;        // body slip angle: + = sliding to the right
     this.betaDot += (clamp((beta - this.beta) / dt, -6, 6) - this.betaDot) * Math.min(1, dt * 25);
     this.beta = beta;
-  }
-
-  // [eshift] S.eShift (Hyundai Ioniq 5 N "N e-shift"): a single-speed EV that acts out an eight-speed dual-clutch box.
-  // Virtual gears from the shaft speed (road or wheelspin, whichever is faster), a virtual tach this.vRpm / this.vGear for
-  // the dash and the synthetic engine sound (N Active Sound+), a torque cut and then a small shove at every virtual
-  // up-shift, and a limiter bounce at the virtual redline when shifting by hand. S.eShift.tkd ("N Torque Kick Drift",
-  // part of N Drift Optimizer): a quick lift-and-stab of the throttle, or the clutch key, sends a short torque spike that
-  // breaks the rears loose the way a clutch kick does. Returns the multiplier on this step's drive torque; nothing else changes.
-  eShift(dt, inp, opt, u, reverse) {
-    const S = this.S, E = S.eShift, n = E.gears || 8, vr = E.redline || 7000, idle = E.idle || 1000;
-    const v1 = (E.v1 || 60) / 3.6, kg = Math.pow(S.topSpeed * 1.03 / v1, 1 / (n - 1)), vmax = (g) => v1 * Math.pow(kg, g - 1);
-    const v = Math.max(0, u, this.wRear * S.wheelR);
-    if (!this.vGear) this.vGear = 1;
-    let g = this.vGear; this.vShT = (this.vShT ?? 0) - dt; this.tkdT = (this.tkdT ?? 0) - dt;
-    if (reverse || this.gear < 1) g = 1;
-    else if (opt.auto) {
-      const x = v / vmax(g), up = lerp(0.5, 0.96, clamp((this.throttle - 0.2) / 0.6, 0, 1));
-      if (g < n && x > up && this.vShT < -0.3 && !(this.handbrake > 0.45)) g++;
-      else if (g > 1 && v / vmax(g - 1) < lerp(0.42, 0.72, this.throttle) && this.vShT < -0.45) g--;
-    } else {
-      if (inp.shiftUp && g < n) g++;
-      if (inp.shiftDown && g > 1 && v / vmax(g - 1) < 1.0) g--;
-    }
-    let k = 1;
-    if (g !== this.vGear) { const d = g > this.vGear ? 1 : -1; this.vGear = g; this.vShT = E.shiftTime ?? 0.14; this.vShD = d; this.events.shift && this.events.shift(d); }
-    if (this.vShT > 0 && this.vShD > 0) { const p = 1 - this.vShT / (E.shiftTime ?? 0.14); k = p < 0.55 ? 0.35 : 1.18; }   // up-shift: the cut, then the shove of the next gear
-    const x = v / vmax(this.vGear), lim = x > 1.0 && this.throttle > 0.2;
-    if (lim) { this.limBl = ((this.limBl ?? 0) + dt) % 0.09; k *= this.limBl < 0.04 ? 0.15 : 1; this.limiter = true; this.limT = 0.05; }
-    const tgt = v < 0.4 ? idle + (vr * 0.55 - idle) * this.throttle : Math.max(idle, Math.min(vr * 1.01, x * vr));
-    this.vRpm = (this.vRpm ?? idle) + (tgt - (this.vRpm ?? idle)) * Math.min(1, dt * (this.vShT > 0 ? 18 : 12));
-    if (E.tkd) {
-      const off = this.throttle < 0.15;
-      if (off) { this.offDur = (this.wasOff ? this.offDur ?? 0 : 0) + dt; this.sinceOff = 0; } else this.sinceOff = (this.sinceOff ?? 9) + dt;
-      if (this.throttle < 0.5) this.stabbed = false;
-      const stab = !off && this.throttle > 0.8 && !this.stabbed && this.sinceOff < 0.25 && (this.offDur ?? 9) < 0.5;
-      if ((stab || (inp.clutch && !this.tkdHeld)) && v > 5) { this.tkdT = 0.32; this.stabbed = true; }
-      this.wasOff = off; this.tkdHeld = !!inp.clutch;
-      if (this.tkdT > 0) k *= 1 + (E.tkd || 0.6) * Math.sin(Math.PI * clamp(1 - this.tkdT / 0.32, 0, 1));
-    }
-    return k;
   }
 
   shift(d) {
