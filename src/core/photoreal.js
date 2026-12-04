@@ -424,7 +424,8 @@ const TAA_FS = /* glsl */`
 const DOF_FS = /* glsl */`
   varying vec2 vUv; ${DEPTH_GLSL}
   uniform sampler2D tSrc; uniform vec4 uDof; uniform float uAspect, uPxH, uDofN;     // focus m, CoC scale, max CoC (uv height), pattern seed; taps used (<= DOF_N)
-  float cocOf(float z){ return min(abs(1.0 / uDof.x - 1.0 / z) * uDof.y, uDof.z); }
+  uniform vec2 uDofBand;                                       // [garage] 1/near, 1/far of the in-focus depth band (both 1/focus: a plane)
+  float cocOf(float z){ float iz = 1.0 / z; return min(max(max(iz - uDofBand.x, uDofBand.y - iz), 0.0) * uDof.y, uDof.z); }
   void main(){
     float z0 = linD(rawD(vUv)), c0 = cocOf(z0);
     vec3 s0 = texture2D(tSrc, vUv).rgb, acc = s0; float ws = 1.0;
@@ -687,7 +688,7 @@ export class PhotoPipeline {
     this.mGeo = mk(GEO_FS, this.geoU);
     this.taaU = { tDepth: tex, uProj: proj, uTexel: texel, tCur: { value: null }, tHist: { value: null }, tAH: this.fx.tAH, uTaa: { value: new THREE.Vector4(0, 0.1, 1, 1) }, ...carU };
     this.mTaa = mk(TAA_FS, this.taaU);
-    this.dofU = { tDepth: tex, uProj: proj, tSrc: { value: null }, uDof: { value: new THREE.Vector4(8, 0, 0.02, 0) }, uAspect: this.fx.uAspect, uPxH: { value: 1080 }, uDofN: { value: 16 } };
+    this.dofU = { tDepth: tex, uProj: proj, tSrc: { value: null }, uDof: { value: new THREE.Vector4(8, 0, 0.02, 0) }, uAspect: this.fx.uAspect, uPxH: { value: 1080 }, uDofN: { value: 16 }, uDofBand: { value: new THREE.Vector2(1 / 8, 1 / 8) } };
     this.mDof = mk(DOF_FS, this.dofU, { DOF_N: 24 });
     this.mbU = { tDepth: tex, uProj: proj, tSrc: { value: null }, tGeo: { value: null }, uMb: { value: new THREE.Vector4(0.6, 0.04, 0.001, 0) } };
     this.mMb = mk(MOTION_FS, this.mbU, { MB_N: 8 });
@@ -943,6 +944,9 @@ export class PhotoPipeline {
     if (dof) {
       const focus = (V.photo && V.photo.focus) || Math.max(1.5, pos.distanceTo(_v4.set(C.pos.x, C.pos.y + 0.6, C.pos.z, 0)));
       this.dofU.uDof.value.set(focus, this.dofA / (2 * ty), 0.028, taa ? (this.frame % 16) / 16 : 0);
+      // [garage] the showroom keeps the whole car in focus (a 2.8 m band either side of its middle covers nose to tail of the
+      // longest car); only the room behind and the floor in front soften. Menus and photo mode keep a focus plane.
+      { const band = V.showroom && !V.photo ? 2.8 : 0; this.dofU.uDofBand.value.set(1 / Math.max(0.3, focus - band), 1 / (focus + band)); }
       // [lead] garage: the full-resolution showroom only needs a soft background; 16 taps at most (photo mode keeps the tier's count)
       this.dofU.uDofN.value = Math.max(8, Math.min(P.dof | 0, V.photo ? 64 : 16));
     }
@@ -1049,7 +1053,7 @@ export class PhotoPipeline {
     fx.tScene.value = src.texture; fx.uTime.value = t; fx.uTone.value = L.tone;
     if (T.ldr) {
       this.pass(this.mComp, T.ldr); this.mark('final');
-      this.fxaaU.tDiffuse.value = T.ldr.texture; this.fxaaU.uSharp.value = L.sharpen * (1 + (1 - this.scale) * 1.2);   // [aa] grows smoothly with the upscale (was a 1.5x jump below scale 1: every resolution step showed)
+      this.fxaaU.tDiffuse.value = T.ldr.texture; this.fxaaU.uSharp.value = (V.showroom && !V.photo ? Math.max(L.sharpen, 0.16) : L.sharpen) * (1 + (1 - this.scale) * 1.2);   // [aa] grows smoothly with the upscale (was a 1.5x jump below scale 1: every resolution step showed)
       this.pass(taa ? this.mSharp : this.mFxaa, null);
     } else this.pass(this.mComp, null);
     this.mark(null);

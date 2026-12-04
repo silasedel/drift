@@ -39,11 +39,26 @@ export async function loadCar(id, { paint } = {}) {
   return loadCarFromUrl(CARS_BASE + id + '/car.glb', entry, { paint });
 }
 
+// [garage] a parsed GLB as the cache holds it. Its textures get anisotropic filtering before their first upload (three.js
+// clamps to the GPU's limit): the default (1) smeared paint liveries, badges, tread and rim textures to mush wherever a
+// surface is seen at an angle, which in the garage is most of the car. Costs sampling only, no memory.
+function srcOf(g) {
+  const seen = new Set();
+  g.scene.traverse((o) => {
+    if (!o.isMesh) return;
+    for (const m of Array.isArray(o.material) ? o.material : [o.material]) for (const k in m) {
+      const t = m[k]; if (!t || !t.isTexture || seen.has(t)) continue;
+      seen.add(t); t.anisotropy = k === 'map' || k === 'emissiveMap' ? 16 : 8;
+    }
+  });
+  return { scene: g.scene, mats: new Map(), fx: newFx(), spots: null };
+}
+
 /** Low-level: any prepared GLB + a manifest-like entry (dev preview uses it for candidates). */
 export async function loadCarFromUrl(url, entry = {}, { paint } = {}) {
   let p = gltfCache.get(url);
   if (!p) {
-    p = loader.loadAsync(url).then((g) => ({ scene: g.scene, mats: new Map(), fx: newFx(), spots: null }));
+    p = loader.loadAsync(url).then(srcOf);
     gltfCache.set(url, p); p.catch(() => gltfCache.delete(url));
   }
   const src = await p;
@@ -632,7 +647,7 @@ export function preloadCar(id, ctx = {}) {
     const cars = await listCars(); const entry = cars.find((c) => c.id === id); if (!entry) return false;
     const url = CARS_BASE + id + '/car.glb';
     let sp = gltfCache.get(url);
-    if (!sp) { await idle(); sp = loader.loadAsync(url).then((g) => ({ scene: g.scene, mats: new Map(), fx: newFx(), spots: null })); gltfCache.set(url, sp); sp.catch(() => gltfCache.delete(url)); }
+    if (!sp) { await idle(); sp = loader.loadAsync(url).then(srcOf); gltfCache.set(url, sp); sp.catch(() => gltfCache.delete(url)); }
     const src = await sp; src.used = performance.now();
     if (src.gone) { warming.delete(key); busy.set(id, busy.get(id) - 1); return preloadCar(id, ctx).finally(() => busy.set(id, (busy.get(id) || 0) + 1)); }   // [stab] evicted meanwhile: start over
     const r = ctx.renderer; if (!r) return true;
