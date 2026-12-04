@@ -35,9 +35,9 @@ export async function dressSakura(level, A) {
   const edges = await buildEdges(level, A);
   const furniture = await buildMirrorsAndSigns(level, A);
   const town = buildTown(level);
-  buildRanges(level);
+  const vista = buildVista(level);
   // [atmo] the falling snow is now src/drift/fx/snowfall.js (driftfx MAPFX.sakura 'light'); buildSnow is kept for reference
-  level.sakuraStats = { torii: n3, lanterns: n4, tunnels, lamps: level.sakuraTunnel && level.sakuraTunnel.lamps, edges, ...furniture, bridge, town };
+  level.sakuraStats = { torii: n3, lanterns: n4, tunnels, lamps: level.sakuraTunnel && level.sakuraTunnel.lamps, edges, ...furniture, bridge, town, vista };
 }
 
 // [arch] where the two extra torii stand: the straightest, most level piece (curvature under 0.007 1/m for 60 m, the ground at
@@ -615,37 +615,95 @@ function buildTown(level) {
   return houses.length;
 }
 
-// ---------------------------------------------------------------- distant ranges
-// A ring of land beyond the baked terrain: across the bay low wooded hills and headlands 6-14 km out, inland (up the slope's
-// side) the main range 12-26 km away with snow on the peaks above ~1500 m. Real scale; the haze does the layering.
-function buildRanges(level) {
+// ---------------------------------------------------------------- [vista] the far view off the ledges
+// What you see over a drop: the bay at the foot of the mountain closed in by wooded headlands 2.5-3.5 km out, then ridge after
+// ridge behind them, each a little higher and further, to ~8 km. The near ridges crest at ~350-450 m, the far ones at 500-700 m
+// (under the mountain the pass climbs), and a lone snow-capped volcano across the bay. They take the map's haze colour but their own amount of it (aerial perspective over ~7 km: the near
+// ridges dark and green, the far ones pale), and their feet sink into the valley mist, so the crests stand out of it in rows.
+// Terraced fields on the gentle lower slopes, cherry blossom and snow mottling the forest, fishing villages along the far
+// shore with some windows lit. One mesh (~100 k triangles), one instanced set of houses, one point cloud of windows.
+// (Before: real-scale ranges 9-34 km out, inside the fog that is opaque past 8.6 km: the ledges looked out on a blank haze.)
+function buildVista(level) {
   const T = level.terrain, tr = level.track, def = level.def, sea = (def.biome.sea || {}).level ?? (tr.bounds.minY - 200), up = (def.biome.side || {}).up || [0, -1];
-  const cx = T.ox + T.sx / 2, cz = T.oz + T.sz / 2, aUp = Math.atan2(up[1], up[0]);
-  const NA = 480, radii = []; for (let r = 4200; r < 34000; r *= 1.05) radii.push(r); radii.push(34000);
+  const cx = T.ox + T.sx / 2, cz = T.oz + T.sz / 2, aUp = Math.atan2(up[1], up[0]), aF = aUp + Math.PI * 0.78;
+  const R0 = Math.hypot(T.sx, T.sz) / 2 + 60, R1 = 8300;
+  const NA = 900, radii = []; for (let r = R0; r < R1; r *= 1.028) radii.push(r); radii.push(R1);
   const NR = radii.length, pos = new Float32Array(NA * NR * 3), col = new Float32Array(NA * NR * 3), idx = [];
   const n2 = (x, z) => Math.sin(x * 1.7 + Math.sin(z * 1.3)) * 0.5 + Math.sin(z * 2.3 - x * 0.7 + 1.1) * 0.3 + Math.sin(x * 4.1 + z * 3.7) * 0.15 + Math.sin(x * 8.3 - z * 7.9 + 2.0) * 0.07;
-  const ridge = (x, z) => { let a = 0, b = 1, f = 1; for (let o = 0; o < 4; o++) { const v = 1 - Math.abs(Math.sin(x * f * 1.13 + Math.sin(z * f * 0.71 + o)) * Math.cos(z * f * 0.97 - o * 1.7)); a += b * v * v; b *= 0.5; f *= 2.05; } return a / 1.97; };
-  const forest = new THREE.Color(0x2f3c2c), forest2 = new THREE.Color(0x3d4632), rock = new THREE.Color(0x6a6660), snow = new THREE.Color(0xe8ecf2), shore = new THREE.Color(0x5a5844), c = new THREE.Color();
+  const ridge = (x, z) => { let a = 0, b = 1, f = 1; for (let o = 0; o < 5; o++) { const v = 1 - Math.abs(Math.sin(x * f * 1.13 + Math.sin(z * f * 0.71 + o)) * Math.cos(z * f * 0.97 - o * 1.7)); a += b * v * v; b *= 0.5; f *= 2.03; } return a / 1.94; };
+  const sm = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
+  const H = (a, r) => {
+    const x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r, kx = x / 2600, kz = z / 2600;
+    const dA = Math.abs(((a - aUp + Math.PI * 3) % (Math.PI * 2)) - Math.PI), inland = Math.max(0, Math.cos(dA));
+    const coast = 2300 + 600 * n2(kx * 0.7 + 3.1, kz * 0.7) + 450 * Math.sin(a * 3 + 1.2) - inland * 600;   // headlands and coves
+    const land = sm(coast - 150, coast + 650, r);
+    // ridges in rows: the envelope climbs with the distance, a slow ripple across it separates the rows (valleys between)
+    const row = 0.72 + 0.28 * Math.cos((r - coast) / 1100 * Math.PI * 2 + n2(kx * 0.5, kz * 0.5) * 2.2);
+    const amp = (330 + 300 * sm(coast, coast + 4500, r)) * (1 + 0.35 * inland) * (0.82 + 0.18 * n2(kx * 0.4 + 9, kz * 0.4));
+    let rel = 52 + amp * row * (0.3 + 0.85 * Math.pow(ridge(kx * 1.5, kz * 1.5), 1.8)) + 22 * n2(kx * 6, kz * 6);
+    if (rel > 470) rel = 470 + (rel - 470) * 0.45;   // the highest summits rounded off (~600-700 m)
+    // a lone volcano across the bay (a Fuji-like cone, snow on its upper third), a little under the pass's own mountain
+    const fx = x - (cx + Math.cos(aF) * 6600), fz = z - (cz + Math.sin(aF) * 6600), fd = Math.hypot(fx, fz) / 2700;
+    if (fd < 1) rel = Math.max(rel, 30 + 590 * Math.pow(1 - fd, 1.55) * (1 - 0.06 * Math.max(0, 1 - fd * 9)));
+    return sea - 45 + land * rel;
+  };
+  const forest = new THREE.Color(0x26331f), forest2 = new THREE.Color(0x34412a), pinkish = new THREE.Color(0x8a6a72), rock = new THREE.Color(0x5e5a54), field = new THREE.Color(0x6f7444), shore = new THREE.Color(0x5b5646), snow = new THREE.Color(0xd8dde6), c = new THREE.Color();
+  const hs = new Float32Array(NA * NR);
+  for (let j = 0; j < NR; j++) for (let i = 0; i < NA; i++) hs[j * NA + i] = H(i / NA * Math.PI * 2, radii[j]);
   for (let j = 0; j < NR; j++) for (let i = 0; i < NA; i++) {
-    const a = i / NA * Math.PI * 2, r = radii[j], x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r;
-    let dA = Math.abs(((a - aUp + Math.PI * 3) % (Math.PI * 2)) - Math.PI);   // 0 = inland, pi = out across the bay
-    const kx = x / 9000, kz = z / 9000, inland = Math.max(0, Math.cos(dA)), bay = Math.max(0, -Math.cos(dA));
-    // where there is land: inland beyond ~6 km everywhere; across the bay only from ~9 km, broken into headlands
-    const landAt = 8500 + bay * 1500 + n2(kx * 2, kz * 2) * 1500;
-    const k = Math.min(1, Math.max(0, (r - landAt) / 3500));
-    const amp = (300 + inland * 1500 * Math.min(1, Math.max(0, (r - 14000) / 10000)) + 220 * n2(kx * 1.3 + 5, kz * 1.3)) * Math.min(1, Math.max(0.25, (r - landAt) / 7000));
-    let h = sea - 60 + (k * k * (3 - 2 * k)) * (70 + amp * ridge(kx * 1.6, kz * 1.6) + 90 * n2(kx * 4, kz * 4));
-    const y = h;
+    const a = i / NA * Math.PI * 2, r = radii[j], x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r, y = hs[j * NA + i], rel = y - sea, kx = x / 2600, kz = z / 2600;
+    const jn = Math.min(NR - 1, j + 1), slope = Math.abs(hs[jn * NA + i] - y) / Math.max(1, radii[jn] - r);
     pos.set([x, y, z], (j * NA + i) * 3);
-    const rel = y - sea, sn = Math.min(1, Math.max(0, (rel - 1450 - n2(kx * 20, kz * 20) * 260) / 180));
-    c.copy(rel < 25 ? shore : forest).lerp(forest2, Math.max(0, n2(kx * 9, kz * 9)) * 0.6).lerp(rock, Math.min(1, Math.max(0, (rel - 1100) / 400))).lerp(snow, sn);
+    c.copy(rel < 12 ? shore : forest).lerp(forest2, Math.max(0, n2(kx * 11, kz * 11)) * 0.7);
+    c.lerp(pinkish, Math.max(0, n2(kx * 23 + 4, kz * 23) - 0.35) * 0.55 * (1 - sm(250, 420, rel)));          // cherry blossom on the lower slopes
+    c.lerp(field, sm(0.16, 0.06, slope) * sm(10, 25, rel) * (1 - sm(110, 170, rel)) * 0.85);                     // fields on the gentle foothills
+    c.lerp(rock, sm(0.5, 0.9, slope) * 0.7);
+    c.lerp(snow, sm(360, 470, rel + n2(kx * 17, kz * 17) * 60) * 0.75);
     col.set([c.r, c.g, c.b], (j * NA + i) * 3);
-    if (j) { const i1 = (i + 1) % NA, A0 = (j - 1) * NA + i, B0 = (j - 1) * NA + i1, C0 = j * NA + i, D0 = j * NA + i1; idx.push(A0, C0, B0, B0, C0, D0); }
+    if (j) { const i1 = (i + 1) % NA, A0 = (j - 1) * NA + i, B0 = (j - 1) * NA + i1, C0 = j * NA + i, D0 = j * NA + i1; idx.push(A0, B0, C0, B0, D0, C0); }   // counter-clockwise seen from above (x = cos a, z = sin a)
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, side: THREE.FrontSide });
-  const mesh = new THREE.Mesh(g, m); mesh.name = 'sakura:ranges'; mesh.castShadow = false; mesh.receiveShadow = false; mesh.frustumCulled = false; level.root.add(mesh);
-  return mesh;
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, envMapIntensity: 0.6 });
+  chainCompile(m, (sh) => {   // terraces: contour bands every ~3.5 m on the gentle fields band (world height), a darker bank between
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vVW;').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvVW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vVW;').replace('#include <color_fragment>', `#include <color_fragment>
+      { float rel = vVW.y - ${sea.toFixed(1)}; float band = smoothstep(14.0, 24.0, rel) * (1.0 - smoothstep(120.0, 170.0, rel));
+        float tq = fract(rel / 3.6 + sin(vVW.x * 0.013 + vVW.z * 0.011) * 0.6); float bank = smoothstep(0.82, 0.95, tq);
+        float fl = band;
+        diffuseColor.rgb *= 1.0 - fl * bank * 0.28; diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.08, 1.1, 0.9), fl * (1.0 - bank) * 0.5); }`)
+      // the map's haze (its colour, toward the sun and the sky photo's horizon), but its own amount: the course's valley mist and
+      // the opaque far band would swallow the ranges whole. Aerial perspective over ~7 km, and the feet of the ridges in the mist.
+      .replace('gl_FragColor.rgb = mix(gl_FragColor.rgb, atF.rgb, atF.a);', `{ float vd = length(vAtW - cameraPosition);
+          float va = (1.0 - exp(-vd / 6500.0)) * 0.8, vm = 1.0 - smoothstep(${(sea + 15).toFixed(1)}, ${(sea + 170).toFixed(1)}, vAtW.y);
+          gl_FragColor.rgb = mix(gl_FragColor.rgb, atF.rgb, clamp(max(va, vm * 0.92), 0.0, 0.95)); }`);
+  }, 'sak-vista');
+  const mesh = new THREE.Mesh(g, m); mesh.name = 'sakura:vista'; mesh.castShadow = false; mesh.receiveShadow = false; mesh.frustumCulled = false; level.root.add(mesh);
+  // villages along the far shore and in the lower valleys: a few clusters of houses, some windows lit
+  const houses = [], lit = [];
+  for (let k = 0; k < 24000 && houses.length < 900; k++) {
+    const a = hash(k * 1.31 + 0.7) * Math.PI * 2, r = R0 + 300 + hash(k * 2.17 + 3.3) * 3600, y = H(a, r), rel = y - sea;
+    if (rel < 2 || rel > 60) continue;
+    const x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r, kx = x / 2600, kz = z / 2600;
+    if (Math.abs(H(a, r + 30) - H(a, r - 30)) + Math.abs(H(a + 30 / r, r) - H(a - 30 / r, r)) > 9) continue;
+    const cl = n2(kx * 3.1 + 1.7, kz * 3.1 - 0.4); if (cl < 0.35 && hash(k * 7.7) > 0.04) continue;
+    const big = hash(k * 4.3) < 0.06, w = big ? 16 + hash(k) * 12 : 8 + hash(k * 3) * 5, d = big ? 12 + hash(k * 5) * 6 : 7 + hash(k * 7) * 3;
+    houses.push([x, y, z, w, big ? 10 + hash(k * 11) * 6 : 6, d, hash(k * 13) * Math.PI, big]);
+    if (hash(k * 17) < 0.5) lit.push(x, y + 2 + hash(k * 19) * 3, z);
+  }
+  if (houses.length) {
+    const body = new THREE.BoxGeometry(1, 1, 1); body.translate(0, 0.5, 0); const roof = new THREE.ConeGeometry(0.72, 0.5, 4, 1); roof.rotateY(Math.PI / 4); roof.translate(0, 0.25, 0);
+    const bi = new THREE.InstancedMesh(body, new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0 }), houses.length), ri = new THREE.InstancedMesh(roof, new THREE.MeshStandardMaterial({ roughness: 0.7, metalness: 0.15 }), houses.length);
+    const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), S = new THREE.Vector3(), wc = [0xe8e2d6, 0xd9d2c2, 0xcfc8ba, 0xbfb6a6, 0xe2ddd4], rc = [0x3a3e46, 0x2e3238, 0x4a4e56, 0x5c4438];
+    houses.forEach((h, i) => { Q.setFromAxisAngle(UP, h[6]); M.compose(V.set(h[0], h[1] - 1.5, h[2]), Q, S.set(h[3], h[4] + 1.5, h[5])); bi.setMatrixAt(i, M); bi.setColorAt(i, c.set(wc[i % wc.length]));
+      M.compose(V.set(h[0], h[1] + h[4], h[2]), Q, S.set(h[3] * 1.12, h[7] ? 2.4 : 2.8, h[5] * 1.12)); ri.setMatrixAt(i, M); ri.setColorAt(i, c.set(rc[(i * 7) % rc.length])); });
+    for (const im of [bi, ri]) { im.castShadow = false; im.receiveShadow = false; im.frustumCulled = false; im.name = 'sakura:vista-town'; level.root.add(im); }
+  }
+  if (lit.length) {
+    const gp = new THREE.BufferGeometry(); gp.setAttribute('position', new THREE.Float32BufferAttribute(lit, 3));
+    const pts = new THREE.Points(gp, new THREE.PointsMaterial({ color: new THREE.Color(0xffc070).multiplyScalar(3), size: 2.2, sizeAttenuation: true, toneMapped: false, transparent: true, opacity: 0.85, depthWrite: false }));
+    pts.frustumCulled = false; pts.name = 'sakura:vista-lights'; level.root.add(pts);
+  }
+  return { tris: idx.length / 3, houses: houses.length };
 }
 
 // ---------------------------------------------------------------- falling snow
