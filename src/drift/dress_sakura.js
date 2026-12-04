@@ -2,10 +2,11 @@
 // The terrain (terrain.js TG_SIDE) benches the road into the slope; this file dresses it: two NATM mountain tunnels (cast
 // concrete lining, caged fluorescent fittings, drains, walkways, emergency equipment, headwall portals under the hillside), the
 // torii and stone lanterns, the gorge bridge (vermilion handrail), low curbs where the edge is open, curve mirrors and Japanese
-// road signs, a fishing town on the coastal plain far below, the distant ranges across the bay and inland, and falling snow.
+// road signs, a fishing town on the coastal plain far below (sakura_town.js), the distant ranges across the bay and inland, and falling snow.
 import * as THREE from 'three';
 import { frame, hash, boxesMesh, instProp, glowMesh, lampHead, lampPool, litBoxes } from './dress_kit.js';
 import { chainCompile } from '../run/atmos.js';
+import { buildTownJP, instanceTown } from './sakura_town.js';   // [gapB]
 
 const UP = new THREE.Vector3(0, 1, 0);
 
@@ -34,7 +35,7 @@ export async function dressSakura(level, A) {
   const tunnels = await buildTunnels(level, A);
   const edges = await buildEdges(level, A);
   const furniture = await buildMirrorsAndSigns(level, A);
-  const town = buildTown(level);
+  const town = buildTownJP(level);   // [gapB] Japanese coastal houses, shops, sheds, poles and wires (sakura_town.js)
   const vista = buildVista(level);
   // [atmo] the falling snow is now src/drift/fx/snowfall.js (driftfx MAPFX.sakura 'light'); buildSnow is kept for reference
   level.sakuraStats = { torii: n3, lanterns: n4, tunnels, lamps: level.sakuraTunnel && level.sakuraTunnel.lamps, edges, ...furniture, bridge, town, vista };
@@ -579,42 +580,6 @@ async function buildBridge(level, A) {
   return runs.length;
 }
 
-// ---------------------------------------------------------------- the town on the coastal plain far below
-// Two-storey houses with dark tiled hip roofs, a few larger blocks, scattered where the ground is the flat plain just above
-// the sea and well away from the road; some windows lit (it is dusk).
-function buildTown(level) {
-  const T = level.terrain, tr = level.track, sea = (level.def.biome.sea || {}).level ?? -1e9; if (!T || sea < -1e8) return 0;
-  const pr = {}, houses = [], lit = [];
-  for (let k = 0; k < 9000 && houses.length < 700; k++) {
-    const x = T.ox + 60 + hash(k * 1.7 + 0.3) * (T.sx - 120), z = T.oz + 60 + hash(k * 2.9 + 7.1) * (T.sz - 120), y = T.height(x, z);
-    if (y < sea + 0.6 || y > sea + 9) continue;
-    const g = Math.abs(T.height(x + 6, z) - T.height(x - 6, z)) + Math.abs(T.height(x, z + 6) - T.height(x, z - 6)); if (g > 1.6) continue;
-    const cl = Math.sin(x * 0.004 + 1.3) * Math.sin(z * 0.0047 + 0.4) + Math.sin(x * 0.011 - z * 0.009) * 0.4; if (cl < 0.15 && hash(k * 9.1) > 0.12) continue;   // clustered villages, a few farmhouses between
-    if (tr.project(x, z, -1, pr).d < 160) continue;
-    const big = hash(k * 4.3) < 0.08, w = big ? 14 + hash(k) * 10 : 7 + hash(k * 3) * 4, d = big ? 10 + hash(k * 5) * 6 : 6 + hash(k * 7) * 3, hgt = big ? 9 + hash(k * 11) * 8 : 5.6, yaw = Math.round(hash(k * 13) * 4) * Math.PI / 2 + Math.sin(x * 0.003) * 0.4;
-    houses.push([x, y, z, w, hgt, d, yaw, big]);
-    if (hash(k * 17) < 0.45) lit.push([x + Math.cos(yaw) * (w * 0.3), y + 1.6 + hash(k * 19) * 2, z - Math.sin(yaw) * (w * 0.3)]);
-  }
-  if (!houses.length) return 0;
-  const walls = new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0 }), roofs = new THREE.MeshStandardMaterial({ roughness: 0.7, metalness: 0.15 });
-  const body = new THREE.BoxGeometry(1, 1, 1); body.translate(0, 0.5, 0);
-  const roof = new THREE.ConeGeometry(0.72, 0.5, 4, 1); roof.rotateY(Math.PI / 4); roof.translate(0, 0.25, 0);
-  const bi = new THREE.InstancedMesh(body, walls, houses.length), ri = new THREE.InstancedMesh(roof, roofs, houses.length), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), C = new THREE.Color(), V = new THREE.Vector3(), S = new THREE.Vector3();
-  const wallCols = [0xe8e2d6, 0xd9d2c2, 0xcfc8ba, 0xbfb6a6, 0x9c948a, 0xe2ddd4], roofCols = [0x3a3e46, 0x2e3238, 0x4a4e56, 0x5c4438, 0x34414e];
-  houses.forEach((h, i) => {
-    Q.setFromAxisAngle(UP, h[6]);
-    M.compose(V.set(h[0], h[1] - 0.6, h[2]), Q, S.set(h[3], h[4] + 0.6, h[5])); bi.setMatrixAt(i, M); bi.setColorAt(i, C.set(wallCols[i % wallCols.length]));
-    M.compose(V.set(h[0], h[1] + h[4], h[2]), Q, S.set(h[3] * 1.12, h[7] ? 2.2 : 2.6, h[5] * 1.12)); ri.setMatrixAt(i, M); ri.setColorAt(i, C.set(roofCols[(i * 7) % roofCols.length]));
-  });
-  for (const im of [bi, ri]) { im.castShadow = false; im.receiveShadow = true; im.frustumCulled = false; im.name = 'sakura:town'; level.root.add(im); }
-  if (lit.length) {
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(lit.flat(), 3));
-    const m = new THREE.PointsMaterial({ color: new THREE.Color(0xffc070).multiplyScalar(3), size: 1.6, sizeAttenuation: true, toneMapped: false, transparent: true, opacity: 0.9, depthWrite: false });
-    const pts = new THREE.Points(g, m); pts.frustumCulled = false; pts.name = 'sakura:town-lights'; level.root.add(pts);
-  }
-  return houses.length;
-}
-
 // ---------------------------------------------------------------- [vista] the far view off the ledges
 // What you see over a drop: the bay at the foot of the mountain closed in by wooded headlands 2.5-3.5 km out, then ridge after
 // ridge behind them, each a little higher and further, to ~8 km. The near ridges crest at ~350-450 m, the far ones at 500-700 m
@@ -690,13 +655,9 @@ function buildVista(level) {
     houses.push([x, y, z, w, big ? 10 + hash(k * 11) * 6 : 6, d, hash(k * 13) * Math.PI, big]);
     if (hash(k * 17) < 0.5) lit.push(x, y + 2 + hash(k * 19) * 3, z);
   }
-  if (houses.length) {
-    const body = new THREE.BoxGeometry(1, 1, 1); body.translate(0, 0.5, 0); const roof = new THREE.ConeGeometry(0.72, 0.5, 4, 1); roof.rotateY(Math.PI / 4); roof.translate(0, 0.25, 0);
-    const bi = new THREE.InstancedMesh(body, new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0 }), houses.length), ri = new THREE.InstancedMesh(roof, new THREE.MeshStandardMaterial({ roughness: 0.7, metalness: 0.15 }), houses.length);
-    const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), S = new THREE.Vector3(), wc = [0xe8e2d6, 0xd9d2c2, 0xcfc8ba, 0xbfb6a6, 0xe2ddd4], rc = [0x3a3e46, 0x2e3238, 0x4a4e56, 0x5c4438];
-    houses.forEach((h, i) => { Q.setFromAxisAngle(UP, h[6]); M.compose(V.set(h[0], h[1] - 1.5, h[2]), Q, S.set(h[3], h[4] + 1.5, h[5])); bi.setMatrixAt(i, M); bi.setColorAt(i, c.set(wc[i % wc.length]));
-      M.compose(V.set(h[0], h[1] + h[4], h[2]), Q, S.set(h[3] * 1.12, h[7] ? 2.4 : 2.8, h[5] * 1.12)); ri.setMatrixAt(i, M); ri.setColorAt(i, c.set(rc[(i * 7) % rc.length])); });
-    for (const im of [bi, ri]) { im.castShadow = false; im.receiveShadow = false; im.frustumCulled = false; im.name = 'sakura:vista-town'; level.root.add(im); }
+  if (houses.length) {   // [gapB] the same Japanese houses as the plain below the road (sakura_town.js); the big ones are shops
+    const items = houses.map((h, i) => { const k = i % 4, kind = h[7] ? 'shop' : 'h' + k, nw = h[7] ? 8 : [8, 8, 10.5, 7.4][k], nd = h[7] ? 10 : [6.6, 9.8, 7.6, 6.2][k]; return [h[0], h[1] - 0.3, h[2], h[6], kind, h[3] / nw, 1, h[5] / nd, i * 0.617 + 0.3]; });
+    instanceTown(level, items, 'sakura:vista-town');
   }
   if (lit.length) {
     const gp = new THREE.BufferGeometry(); gp.setAttribute('position', new THREE.Float32BufferAttribute(lit, 3));
