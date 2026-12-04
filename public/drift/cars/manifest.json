@@ -242,6 +242,22 @@
      0.12,
      0.0
     ]
+   },
+   "lampSpots": {
+    "head": [
+     [
+      -0.64,
+      0.635,
+      -1.74,
+      0.12
+     ],
+     [
+      0.64,
+      0.635,
+      -1.74,
+      0.12
+     ]
+    ]
    }
   },
   {
@@ -917,6 +933,22 @@
      2.3693,
      0.005,
      0.0
+    ]
+   },
+   "lampSpots": {
+    "head": [
+     [
+      -0.56,
+      0.635,
+      -2.05,
+      0.13
+     ],
+     [
+      0.56,
+      0.635,
+      -2.05,
+      0.13
+     ]
     ]
    }
   },
@@ -1802,6 +1834,33 @@
      -0.141,
      0.0
     ]
+   },
+   "split": [
+    [
+     "^chrome:Chrome Detail$",
+     "lamp_head:DeltaReflector",
+     {
+      "zMax": -1.8,
+      "yMin": 0.55,
+      "yMax": 0.8
+     }
+    ]
+   ],
+   "lampSpots": {
+    "head": [
+     [
+      -0.52,
+      0.65,
+      -1.88,
+      0.15
+     ],
+     [
+      0.52,
+      0.65,
+      -1.88,
+      0.15
+     ]
+    ]
    }
   },
   {
@@ -1991,6 +2050,12 @@
       "metalness": 0.75,
       "roughness": 0.3,
       "color": "#a9acb1"
+     }
+    ],
+    [
+     "^lamp_tail:backlight$",
+     {
+      "emissive": "#000000"
      }
     ]
    ],
@@ -4323,7 +4388,26 @@
      0.049,
      0.0
     ]
-   }
+   },
+   "split": [
+    [
+     "^misc:RB:phong16SG1$",
+     "lamp_tail:S14RBTail",
+     {
+      "xAbsMin": 0.31,
+      "yMax": 0.8
+     }
+    ]
+   ],
+   "materials": [
+    [
+     "^lamp_tail:S14RBTail$",
+     {
+      "redLens": true,
+      "color": "#c42a24"
+     }
+    ]
+   ]
   },
   {
    "id": "s14",
@@ -5505,7 +5589,25 @@
      -0.221,
      0.0
     ]
-   }
+   },
+   "split": [
+    [
+     "^lamp_tail:Lexus_LC500TNR5_2018LightF_Material$",
+     "lamp_tail:LC500RedLens",
+     {
+      "yMin": 0.45
+     }
+    ]
+   ],
+   "materials": [
+    [
+     "^lamp_tail:LC500RedLens$",
+     {
+      "redLens": true,
+      "color": "#c42a24"
+     }
+    ]
+   ]
   },
   {
    "id": "markii",
@@ -5949,7 +6051,25 @@
      -0.004,
      0.0
     ]
-   }
+   },
+   "split": [
+    [
+     "^lamp_tail:porsche:Porsche_TaycanTurboGTReward_2025LightA_Material1$",
+     "lamp_tail:TaycanRedLens",
+     {
+      "yMin": 0.6
+     }
+    ]
+   ],
+   "materials": [
+    [
+     "^lamp_tail:TaycanRedLens$",
+     {
+      "redLens": true,
+      "color": "#c42a24"
+     }
+    ]
+   ]
   },
   {
    "id": "ioniq5n",
@@ -6164,7 +6284,25 @@
      -0.35,
      0.0
     ]
-   }
+   },
+   "split": [
+    [
+     "^lamp_tail:h:Hyundai_Ioniq5NRewardRecycled_2023LightA_Material1$",
+     "lamp_tail:IoniqRedLens",
+     {
+      "yMin": 0.6
+     }
+    ]
+   ],
+   "materials": [
+    [
+     "^lamp_tail:IoniqRedLens$",
+     {
+      "redLens": true,
+      "color": "#c42a24"
+     }
+    ]
+   ]
   },
   {
    "id": "missile",
@@ -7090,7 +7228,37 @@
      -0.05
     ]
    },
-   "plates": null
+   "plates": null,
+   "lampSpots": {
+    "head": [
+     [
+      -0.71,
+      0.67,
+      -1.8,
+      0.13
+     ],
+     [
+      0.71,
+      0.67,
+      -1.8,
+      0.13
+     ]
+    ],
+    "reverse": [
+     [
+      -0.47,
+      0.75,
+      2.05,
+      0.06
+     ],
+     [
+      0.47,
+      0.75,
+      2.05,
+      0.06
+     ]
+    ]
+   }
   },
   {
    "id": "viper",
@@ -9138,7 +9306,31 @@
      0.0
     ]
    },
-   "plates": null
+   "plates": null,
+   "split": [
+    [
+     "^lamp_tail:amg:MercedesAMG_GT3_2020LightA_Material1$",
+     "lamp_tail:AMGRedLens",
+     {
+      "xAbsMin": 0.3,
+      "yMin": 0.6
+     }
+    ],
+    [
+     "^glass:red_glaaass$",
+     "glass_red:AMGBrakeLight",
+     {}
+    ]
+   ],
+   "materials": [
+    [
+     "^lamp_tail:AMGRedLens$",
+     {
+      "redLens": true,
+      "color": "#c42a24"
+     }
+    ]
+   ]
   },
   {
    "id": "c6",
@@ -9354,6 +9546,13 @@
       "color": "#1a1b1e",
       "roughness": 0.3
      }
+    ],
+    [
+     "^lamp_tail:C6RedLens$",
+     {
+      "redLens": true,
+      "color": "#c42a24"
+     }
     ]
    ],
    "driver": {
@@ -9386,6 +9585,42 @@
      2.1796,
      -0.252,
      0.0
+    ]
+   },
+   "split": [
+    [
+     "GrilleNoAlpha6A",
+     "paint:badge_fill",
+     {
+      "xAbsMin": 0.18,
+      "xAbsMax": 0.68,
+      "yMin": 0.4,
+      "yMax": 0.53,
+      "zMin": 2.0
+     }
+    ],
+    [
+     "^lamp_tail:Chevrolet_CorvetteC6ZR1_2012LightA_Material$",
+     "lamp_tail:C6RedLens",
+     {
+      "yMin": 0.7
+     }
+    ]
+   ],
+   "lampSpots": {
+    "head": [
+     [
+      -0.62,
+      0.62,
+      -1.82,
+      0.11
+     ],
+     [
+      0.62,
+      0.62,
+      -1.82,
+      0.11
+     ]
     ]
    }
   },
@@ -10015,7 +10250,15 @@
      -0.15
     ]
    },
-   "plates": null
+   "plates": null,
+   "materials": [
+    [
+     "^lamp_tail:Light_2$",
+     {
+      "emissive": "#000000"
+     }
+    ]
+   ]
   },
   {
    "id": "r18",
@@ -10216,7 +10459,25 @@
      -0.839
     ]
    },
-   "plates": null
+   "plates": null,
+   "split": [
+    [
+     "^misc:HGLOB\\.003$",
+     "lamp_tail:R18Tail",
+     {
+      "zMin": 1.5
+     }
+    ]
+   ],
+   "materials": [
+    [
+     "^lamp_tail:R18Tail$",
+     {
+      "redLens": true,
+      "color": "#c42a24"
+     }
+    ]
+   ]
   },
   {
    "id": "lc70",
@@ -10418,7 +10679,16 @@
      -0.352
     ]
    },
-   "plates": null
+   "plates": null,
+   "materials": [
+    [
+     "^lamp_tail:Head_Lights_Pod$",
+     {
+      "redLens": true,
+      "color": "#c42a24"
+     }
+    ]
+   ]
   },
   {
    "id": "nevera",
@@ -11019,7 +11289,16 @@
      -0.747
     ]
    },
-   "plates": null
+   "plates": null,
+   "materials": [
+    [
+     "^lamp_tail:FER_BLGLOWA$",
+     {
+      "redLens": true,
+      "color": "#c42a24"
+     }
+    ]
+   ]
   }
  ]
 }

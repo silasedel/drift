@@ -283,6 +283,7 @@ function patchLamp(mat, uLamp, uSpot, uSpotCol, uLampDmg) {
   if (!uLampDmg) uLampDmg = { value: new THREE.Vector4(1, 1, 0, 0) };
   const albedoGlow = !!mat.userData.glowFromAlbedo;
   mat.onBeforeCompile = (sh) => {
+    const redLens = !!mat.userData.redLens;
     sh.uniforms.uLamp = uLamp; sh.uniforms.uSpot = uSpot; sh.uniforms.uSpotCol = uSpotCol; sh.uniforms.uLampDmg = uLampDmg;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vFlPos;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFlPos = position;');
     sh.fragmentShader = sh.fragmentShader
@@ -295,6 +296,7 @@ function patchLamp(mat, uLamp, uSpot, uSpotCol, uLampDmg) {
           float lampG = lampE.g / lampM, lampB = lampE.b / lampM;
           float wWhite = smoothstep(0.5, 0.78, min(lampG, lampB));
           float wRed = (1.0 - smoothstep(0.42, 0.62, lampG)) * (1.0 - wWhite);
+          ${redLens ? 'wRed = 1.0; wWhite = 0.0; lampM = 0.45 + 0.55 * lampM;' : ''}   // [lamps] a clear reflector atlas behind a red lens (manifest redLens): all of it lights red, dark texels too
           float wAmber = clamp(1.0 - wWhite - wRed, 0.0, 1.0);
           vec3 lampRed = vec3(lampM, lampM * 0.012, 0.0);
           totalEmissiveRadiance = emissive * (lampE * (uLamp.x * wWhite * ${albedoGlow ? '0.12' : '1.0'} + uLamp.z * wAmber) + lampRed * uLamp.y * wRed);
@@ -321,7 +323,7 @@ function patchLamp(mat, uLamp, uSpot, uSpotCol, uLampDmg) {
           }
         }`);
   };
-  mat.customProgramCacheKey = () => 'fl-lamp3' + (albedoGlow ? 'a' : '');
+  mat.customProgramCacheKey = () => 'fl-lamp3' + (albedoGlow ? 'a' : '') + (mat.userData.redLens ? 'r' : '');
   return mat;
 }
 
@@ -500,6 +502,7 @@ function applyOverrides(mat, role, entry) {
       else if (k === 'doubleSide') mat.side = v ? THREE.DoubleSide : THREE.FrontSide;
       else if (k === 'noMap') { if (v) mat.map = null; }
       else if (k === 'noNormal') { if (v) mat.normalMap = null; }
+      else if (k === 'redLens') mat.userData.redLens = !!v;      // [lamps] see patchLamp
       else if (k === 'noGlow') { if (v) { mat.emissiveMap = null; mat.emissiveIntensity = 0; } }
       else mat[k] = v;
     }
@@ -660,7 +663,8 @@ function instantiate(src, entry, paint) {
     }
     state.paint = key; state.finish = name;
   }
-  const K = { head: 9, core: 22, drl: 3, tail: 2.4, brake: 11, reverse: 7, ...(entry.lampGain || {}) };   // HDR: the game's bloom takes it from here
+  // [lamps] tail 3.6: running tail lamps lit like a real car's with its lights on (clearly red, not a faint glow); the brake is ~3x that
+  const K = { head: 9, core: 22, drl: 3, tail: 3.6, brake: 11, reverse: 7, ...(entry.lampGain || {}) };   // HDR: the game's bloom takes it from here
   function setLights({ head = state.head, brake = state.brake, reverse = state.reverse } = {}) {
     const h = head === true ? 1 : +head || 0, b = THREE.MathUtils.clamp(+brake || 0, 0, 1), r = reverse === true ? 1 : +reverse || 0;
     state.head = h; state.brake = b; state.reverse = r;
@@ -671,7 +675,7 @@ function instantiate(src, entry, paint) {
     const tg = (uDmgT.value.x + uDmgT.value.y) / 2;
     for (const m of lampHead) if (!m.emissiveMap) m.emissiveIntensity = h * 0.5;          // untextured lamp housings: a modest even glow
     for (const m of lampTail) if (!m.emissiveMap) m.emissiveIntensity = Math.max(run, b * K.brake) * 0.8;
-    for (const m of redGlass) m.emissiveIntensity = Math.max(1.1, b * 6.5) * (K.tail / 2.4) * tg;   // per-car lampGain reaches the red lenses too
+    for (const m of redGlass) m.emissiveIntensity = Math.max(1.1 * (K.tail / 2.4), b * 6.5 * (K.brake / 11)) * tg;   // per-car lampGain reaches the red lenses too
     for (const m of amberGlass) m.emissiveIntensity = h * 0.25;
     for (const [list, l0] of [[glow.head, h * 0.5], [glow.tail, Math.max(0.24, b * 0.8)], [glow.reverse, r * 0.35]]) for (const sp of list) sp.userData.l0 = l0;
     setGlow(glow.head, 0, uDmgH); setGlow(glow.tail, 0, uDmgT); setGlow(glow.reverse, 0, uDmgT);
