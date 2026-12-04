@@ -68,7 +68,7 @@ async function sreq(opts = {}) {
 }
 const sharedStore = {
   kind: 'shared',
-  async load(fresh) { if (!fresh && cache && Date.now() - cacheT < 20000) return cache; const o = await sreq(); cache = (o && o.data && typeof o.data.maps === 'object') ? o.data : { v: 1, maps: {} }; cacheT = Date.now(); return cache; },
+  async load(fresh) { if (!fresh && cache && Date.now() - cacheT < 120000) return cache; const o = await sreq(); cache = (o && o.data && typeof o.data.maps === 'object') ? o.data : { v: 1, maps: {} }; cacheT = Date.now(); return cache; },
   async top(map, n) { return tidy((await this.load()).maps[map], n); },
   async submit(row) {
     const d = await this.load(true), list = Array.isArray(d.maps[row.map]) ? d.maps[row.map] : [];
@@ -96,7 +96,10 @@ export const fmtLap = (t) => {
   return `${m}:${sec < 10 ? '0' : ''}${sec}.${c < 10 ? '0' : ''}${c}`;
 };
 
-const backend = url && key ? remote : shared ? sharedStore : local;
+// [lead] automated browsers (the headless test runs: navigator.webdriver) never touch the shared board: the free store allows
+// 50 requests a day per internet address, and test runs on the same machine used up the player's own allowance
+const automated = typeof navigator !== 'undefined' && !!navigator.webdriver;
+const backend = url && key ? remote : shared && !automated ? sharedStore : local;
 let lastSubmit = 0;
 const NO_BOARD = new Set(['lot', 'airfield']);   // [ui] practice maps (difficulty PRACTICE / free): never posted, whatever the caller does
 
