@@ -188,7 +188,10 @@ const AOHAZE_FS = (atmosGlsl) => /* glsl */`
       float h = sqrt(max(dot(q, q) - b * b, uLamp[k].w * uLamp[k].w));
       // damp air also absorbs: the glow dies off with the miss distance, leaving a halo instead of a veil
       float beam = uHalo.y > 0.0 ? mix(1.0, smoothstep(-0.25, 0.75, normalize(uCamPos + rd * clamp(b, 0.0, dist) - uLamp[k].xyz + vec3(0.0, -0.001, 0.0)).y * -1.0), uHalo.y) : 1.0;   // floodlights throw their light down: a cone, not a ball
-      haze += uLampCol[k] * ((atan((dist - b) / h) - atan(-b / h)) / h) * exp(-h * uHalo.x) * uHaze.w * beam;
+      // [gapE] the ray's end is softened by a few metres: where a hillside or cliff passes through a lamp's glow, the hard cut
+      // at the surface depth traced the terrain's contours through the halo as banded layers
+      float dS = dist + 1.5 + 0.5 * h;
+      haze += uLampCol[k] * ((atan((dS - b) / h) - atan(-b / h)) / h) * exp(-h * uHalo.x) * uHaze.w * beam;
     }
     #endif
     gl_FragColor = vec4(haze, ao);
