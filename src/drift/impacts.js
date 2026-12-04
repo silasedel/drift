@@ -106,7 +106,8 @@ export class Impacts {
     G.dispose(); R.mesh.geometry = g2; R.fine = true; R.orig = np.slice(); return true;
   }
   // a barrier contact from the game's physics: (px, pz) on the barrier line, (nx, nz) toward the road, dv = the impulse's speed change
-  wall(px, pz, nx, nz, dv, v, kind) {
+  wall(px, pz, nx, nz, dv, v, kind, model) {
+    this._model = model || this._model;   // (its paint colours the marks)
     const rails = this._railIndex(); if (!rails.length) return;
     const vt = Math.abs((v.vx * -nz + v.vz * nx)), now = this.time;
     const dentable = kind === 'guardrail';
@@ -114,10 +115,8 @@ export class Impacts {
       this.lastDent.x = px; this.lastDent.z = pz; this.lastDent.t = now;
       this._dent(px, pz, nx, nz, dv, v);
     }
-    // scrape marks: one decal every ~0.7 m of sliding contact, one at every real hit
-    const S = this._scuffs(), y = (v.y ?? 0);
-    const far = Math.hypot(px - S.lx, pz - S.lz) > 0.7;
-    if ((dv > 1.3 || (vt > 3 && far)) && (far || dv > 3)) { S.lx = px; S.lz = pz; this._scuff(px, pz, nx, nz, y, kind, Math.min(1.8, 0.5 + vt * 0.04 + dv * 0.08), dv); }
+    // scrape marks: a streak that follows the contact point along the wall for as long as the touch lasts (see _scrape)
+    this._scrape(px, pz, nx, nz, dv, vt, v, kind);
   }
   _dent(px, pz, nx, nz, dv, v) {
     const Rd = 0.7 + Math.min(1.4, dv * 0.12), D = Math.min(0.2, 0.03 + dv * 0.016), yc = (v.y ?? 0) + 0.55;
@@ -150,29 +149,84 @@ export class Impacts {
       if (any) im.instanceMatrix.needsUpdate = true;
     }
   }
+  // [coll] Scrape marks. One instanced quad set over a 4-row atlas: 0 paint smear (white, tinted per instance with the car's
+  // paint), 1 tire rubber, 2 bare galvanised scratches, 3 gouge (black core, torn bright edges). Every contact lays a paint
+  // layer and a second layer chosen by the kind of touch; while the touch lasts the pair is stretched along the path the
+  // contact point actually took, at the height of the part of the car that touched (bumper on a head-on hit, door sill on a
+  // slide). Marks stay for the run (a ring of 480 quads, the oldest go first).
   _scuffs() {
     if (this.scuffs) return this.scuffs;
-    const N = 160, c = document.createElement('canvas'); c.width = 256; c.height = 64; const g = c.getContext('2d');
-    g.clearRect(0, 0, 256, 64);
-    for (let k = 0; k < 70; k++) {   // long horizontal scratches (bright, raw metal / chalky concrete) and black rubber streaks
-      const y = 8 + Math.random() * 48, x0 = Math.random() * 60, x1 = 196 + Math.random() * 60, bright = Math.random() < 0.45;
-      g.strokeStyle = bright ? `rgba(235,235,230,${0.35 + Math.random() * 0.4})` : `rgba(18,16,14,${0.25 + Math.random() * 0.5})`; g.lineWidth = bright ? 0.6 + Math.random() : 1 + Math.random() * 3.5;
-      g.beginPath(); g.moveTo(x0, y); g.bezierCurveTo(x0 + 60, y + (Math.random() - 0.5) * 6, x1 - 60, y + (Math.random() - 0.5) * 6, x1, y + (Math.random() - 0.5) * 4); g.stroke();
+    const N = 480, W = 512, Hc = 64, c = document.createElement('canvas'); c.width = W; c.height = Hc * 4; const g = c.getContext('2d');
+    const R = Math.random, stroke = (row, n, col, wMin, wMax, spread = 0.36) => {
+      for (let k = 0; k < n; k++) {
+        const y = row * Hc + Hc * (0.5 + (R() - 0.5) * 2 * spread), x0 = R() * W * 0.18, x1 = W * (0.82 + R() * 0.18);
+        g.strokeStyle = col(); g.lineWidth = wMin + R() * (wMax - wMin);
+        g.beginPath(); g.moveTo(x0, y); g.bezierCurveTo(x0 + W * 0.3, y + (R() - 0.5) * 7, x1 - W * 0.3, y + (R() - 0.5) * 7, x1, y + (R() - 0.5) * 5); g.stroke();
+      }
+    };
+    g.clearRect(0, 0, W, Hc * 4);
+    stroke(0, 110, () => `rgba(255,255,255,${0.3 + R() * 0.6})`, 1.5, 8, 0.3);              // paint transfer: soft streaks (tinted)
+    stroke(1, 80, () => `rgba(14,13,12,${0.3 + R() * 0.6})`, 1.5, 8, 0.34);             // rubber
+    stroke(2, 55, () => (R() < 0.7 ? `rgba(225,228,230,${0.25 + R() * 0.55})` : `rgba(40,40,42,${0.3 + R() * 0.4})`), 0.4, 1.4, 0.4);   // bare metal scratches
+    stroke(3, 26, () => `rgba(8,8,9,${0.6 + R() * 0.35})`, 5, 16, 0.12);                  // gouge: black torn core
+    stroke(3, 60, () => `rgba(235,236,238,${0.4 + R() * 0.5})`, 0.6, 2, 0.32);             //        with bright torn metal round it
+    // every cell feathers out at its ends and edges
+    g.globalCompositeOperation = 'destination-out';
+    for (let row = 0; row < 4; row++) {
+      const gx = g.createLinearGradient(0, 0, W, 0); gx.addColorStop(0, 'rgba(0,0,0,1)'); gx.addColorStop(0.1, 'rgba(0,0,0,0)'); gx.addColorStop(0.85, 'rgba(0,0,0,0)'); gx.addColorStop(1, 'rgba(0,0,0,1)'); g.fillStyle = gx; g.fillRect(0, row * Hc, W, Hc);
+      const gy = g.createLinearGradient(0, row * Hc, 0, (row + 1) * Hc); gy.addColorStop(0, 'rgba(0,0,0,1)'); gy.addColorStop(0.18, 'rgba(0,0,0,0)'); gy.addColorStop(0.82, 'rgba(0,0,0,0)'); gy.addColorStop(1, 'rgba(0,0,0,1)'); g.fillStyle = gy; g.fillRect(0, row * Hc, W, Hc);
     }
-    const gr = g.createLinearGradient(0, 0, 256, 0); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(0.12, 'rgba(0,0,0,0)'); gr.addColorStop(0.88, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,1)');
-    g.globalCompositeOperation = 'destination-out'; g.fillStyle = gr; g.fillRect(0, 0, 256, 64);
-    const gv = g.createLinearGradient(0, 0, 0, 64); gv.addColorStop(0, 'rgba(0,0,0,1)'); gv.addColorStop(0.15, 'rgba(0,0,0,0)'); gv.addColorStop(0.85, 'rgba(0,0,0,0)'); gv.addColorStop(1, 'rgba(0,0,0,1)'); g.fillStyle = gv; g.fillRect(0, 0, 256, 64);
     const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-    const mat = new THREE.MeshStandardMaterial({ map: tex, transparent: true, depthWrite: false, roughness: 0.45, metalness: 0.35, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, side: THREE.DoubleSide });
-    const im = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), mat, N); im.count = 0; im.frustumCulled = false; im.receiveShadow = true; im.castShadow = false; im.name = 'impacts:scuffs';
+    const geo = new THREE.PlaneGeometry(1, 1), cell = new THREE.InstancedBufferAttribute(new Float32Array(N), 1); geo.setAttribute('aCell', cell);
+    const mat = new THREE.MeshStandardMaterial({ map: tex, transparent: true, depthWrite: false, roughness: 0.4, metalness: 0.45, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, side: THREE.DoubleSide });
+    mat.onBeforeCompile = (sh) => { sh.vertexShader = 'attribute float aCell;\n' + sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n#ifdef USE_MAP\n vMapUv.y = (vMapUv.y + aCell) * 0.25;\n#endif'); };
+    mat.customProgramCacheKey = () => 'scuffAtlas';
+    const im = new THREE.InstancedMesh(geo, mat, N); im.count = 0; im.frustumCulled = false; im.receiveShadow = true; im.castShadow = false; im.name = 'impacts:scuffs';
+    im.setColorAt(0, new THREE.Color(1, 1, 1));
     this.level.root.add(im);
-    return (this.scuffs = { im, N, k: 0, lx: 1e9, lz: 1e9 });
+    return (this.scuffs = { im, cell, N, k: 0, cur: null });
   }
-  _scuff(px, pz, nx, nz, y, kind, len, dv) {
-    const S = this._scuffs(), dent = kind === 'guardrail' ? Math.min(0.2, 0.03 + dv * 0.016) * (dv > 1.3 ? 1 : 0) : 0;
-    const h = kind === 'guardrail' ? 0.26 : 0.34, yc = y + (kind === 'guardrail' ? 0.6 : 0.3 + Math.random() * 0.2);
-    _q.setFromAxisAngle(UP, Math.atan2(nx, nz)); _p.set(px - nx * dent + nx * 0.03, yc, pz - nz * dent + nz * 0.03); _s.set(len, h * (0.8 + Math.random() * 0.4), 1);
-    _m.compose(_p, _q, _s); S.im.setMatrixAt(S.k % S.N, _m); S.k++; S.im.count = Math.min(S.N, S.k); S.im.instanceMatrix.needsUpdate = true;
+  // the car's paint (linear), mixed toward a dull grey as it smears thin
+  _paint(model) {
+    const key = model && model.paint; if (this._pk === key && this._pc) return this._pc;
+    this._pk = key; try { this._pc = new THREE.Color(key || '#8a9099'); } catch (e) { this._pc = new THREE.Color(0.5, 0.5, 0.52); }
+    return this._pc;
+  }
+  _scrape(px, pz, nx, nz, dv, vt, v, kind) {
+    if (!(dv > 0.25 || vt > 2.5)) return;
+    const S = this._scuffs(), now = this.time, L = this.level, ri = L.road ? Math.max(0, Math.min(L.road.n - 1, Math.round(v.hintS / L.road.ds))) : 0;
+    let y0 = v.y ?? 0;   // the barrier's base: its own line (cambered roads put it above or below the centre), not the car
+    if (L.road && L.road.pt) { const q = L.road.project(px, pz, v.hintS, this._pq || (this._pq = {})), i = Math.max(0, Math.min(L.road.n - 1, q.i ?? ri)); y0 = L.road.pt(i, Math.sign(q.t || 1) * (L.road.rw[i] + L.road.railOff), 0, this._po || (this._po = {})).y; }
+    // only on a barrier that is drawn here (barrierShow / hidden walls get nothing)
+    if (!this.rails.some((R) => px >= R.box.min.x && px <= R.box.max.x && pz >= R.box.min.z && pz <= R.box.max.z)) return;
+    const hard = dv > 1.6, dent = kind === 'guardrail' && hard ? Math.min(0.2, 0.03 + dv * 0.016) : 0;
+    // what touched: a hard hit is the bumper (low, tall mark), a slide is the flank (door / sill height, a thin long line)
+    let yc = y0 + (hard ? 0.42 + Math.random() * 0.08 : 0.36 + Math.random() * 0.22), h = hard ? 0.12 + Math.min(0.2, dv * 0.022) : 0.035 + Math.min(0.09, vt * 0.004) + Math.random() * 0.03;
+    { const band = kind === 'guardrail' ? [0.46, 0.79] : kind === 'metal' ? [0.08, 1.15] : [0.06, 0.8], hh = Math.min(h, band[1] - band[0]) / 2;   // on the face of the barrier: a W-beam is 0.44-0.81 m up
+      h = hh * 2; yc = Math.min(Math.max(yc, y0 + band[0] + hh), y0 + band[1] - hh); }
+    const C = S.cur, ex = (C && now - C.t < 0.2 && C.nx * nx + C.nz * nz > 0.9) ? Math.hypot(px - C.ex, pz - C.ez) : 1e9;
+    if (ex < 1.2 && C.len < 6) {                                   // the same touch, carried on: stretch the streak to the new point
+      C.ex = px; C.ez = pz; C.t = now; C.h = Math.max(C.h, h * 0.9); C.len = Math.hypot(px - C.sx, pz - C.sz); if (hard) C.hard = true;
+      this._place(C); return;
+    }
+    const base = this._paint(this._model), tint = base.clone().lerp(new THREE.Color(0.35, 0.36, 0.38), hard ? 0.12 : 0.22).multiplyScalar(hard ? 0.8 : 1.05);
+    const second = hard ? (dv > 4 ? 3 : 2) : (Math.random() < 0.55 ? 1 : 2);
+    const ids = [S.k % S.N, (S.k + 1) % S.N]; S.k += 2; S.im.count = Math.min(S.N, S.k);
+    S.im.setColorAt(ids[0], tint); S.cell.setX(ids[0], 0);
+    S.im.setColorAt(ids[1], new THREE.Color(1, 1, 1)); S.cell.setX(ids[1], second);
+    S.cell.needsUpdate = true; S.im.instanceColor.needsUpdate = true;
+    S.cur = { ids, sx: px, sz: pz, ex: px, ez: pz, nx, nz, y: yc, h, len: 0, t: now, dent, hard, jy: (Math.random() - 0.5) * 0.02 };
+    this._place(S.cur);
+  }
+  _place(C) {
+    const S = this.scuffs, len = Math.max(C.hard ? 0.35 : 0.25, C.len + (C.hard ? 0.25 : 0.15)), cx = (C.sx + C.ex) / 2, cz = (C.sz + C.ez) / 2;
+    _q.setFromAxisAngle(UP, Math.atan2(C.nx, C.nz));
+    for (let j = 0; j < 2; j++) {
+      const off = 0.025 + j * 0.004, hj = C.h * (j ? (C.hard ? 0.55 : 0.6) : 1);
+      _p.set(cx - C.nx * C.dent + C.nx * off, C.y + (j ? C.jy : 0), cz - C.nz * C.dent + C.nz * off); _s.set(len, hj, 1);
+      _m.compose(_p, _q, _s); S.im.setMatrixAt(C.ids[j], _m);
+    }
+    S.im.instanceMatrix.needsUpdate = true;
   }
 
   // ------------------------------------------------------------------ water-filled plastic barriers (circuits)

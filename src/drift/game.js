@@ -706,7 +706,7 @@ export class Game {
           if (d > 1.6 || d < -1.8) continue;
           const al = ((px - ax) * ex + (pz - az) * ez) / l2; if (al < -0.06 || al > 1.06) continue;
           if (k >= 2 && d < wallDist) wallDist = d;
-          if (d < 0) { const bk = (MAPS[this.mapId].road || {}).barrier, wb = WALL_BOUNCE[bk] || WALL_BOUNCE.guardrail, dvW = v.contact(px, pz, nx2, nz2, -d, wb[0], wb[1]); this._hitX = px; this._hitZ = pz; if (this.level.impacts || bk) impactsFor(this.level).wall(px, pz, nx2, nz2, dvW, v, bk); }   // [coll] dents and scrape marks
+          if (d < 0) { const bk = (MAPS[this.mapId].road || {}).barrier, wb = WALL_BOUNCE[bk] || WALL_BOUNCE.guardrail, dvW = v.contact(px, pz, nx2, nz2, -d, wb[0], wb[1]); this._hitX = px; this._hitZ = pz; if (this.level.impacts || bk) impactsFor(this.level).wall(px, pz, nx2, nz2, dvW, v, bk, this.model); }   // [coll] dents and scrape marks
         }
       });
       if (onRoad < 4 && this.level.terrain && !this.noSlopeWalls) terrainContact(road, v, _c8);   // [hs] banks and rock cuts are walls (noSlopeWalls: A/B testing from the console)
