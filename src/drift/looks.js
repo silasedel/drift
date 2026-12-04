@@ -215,6 +215,17 @@ const PHOTO = {
   city: { roadWear: 0.5, mist: 0.0006, halo: 0.32 },
 };
 for (const k in PHOTO) if (LOOKS[k]) Object.assign(LOOKS[k], PHOTO[k]);
+// [gapC] shade that keeps its color. Skyreach Valley: the canyon shade went flat gray (sky fill desaturated, gray mist, weak
+// ground term): a warm bounce off the sunlit rock walls (hemiGround, the light coming up and across from the lit canyon side),
+// blue skylight from above (hemiSky, envTint), the sky's color kept in the fill (envSat) and the mist a touch warmer, so the
+// shaded walls read ochre and gray-blue with their detail, not one gray. Glacier Pass: the shaded asphalt went saturated blue
+// (a strongly blue sky fill on a dark, low-albedo surface, then a blue shadow grade on top): the skylight keeps its cool
+// direction but much less of its saturation, the shadow grade nearly neutral, so wet shaded tarmac reads neutral-cool gray.
+const SHADE = {
+  valley: { hemiSky: 0x9cb2cf, hemiGround: 0x8c7454, ambient: 1.0, envIntensity: 0.52, envSat: 0.62, envTint: [0.93, 0.98, 1.05], mistColor: 0xbab4ac, shadowTint: [-0.002, 0.0, 0.004], aoPower: 1.7 },
+  heights: { hemiSky: 0xa8b2c2, hemiGround: 0x8e8c8a, envSat: 0.42, envTint: [0.97, 0.99, 1.02], shadowTint: [-0.001, 0.0, 0.003] },
+};
+for (const k in SHADE) if (LOOKS[k]) Object.assign(LOOKS[k], SHADE[k]);
 export { sun as sunDirection };
 // [cine] the look curve darkens the midtones: lift each map's exposure so its tuned brightness holds
 for (const k in LOOKS) if (LOOKS[k].tone === 'cine') LOOKS[k].exposure = (LOOKS[k].exposure ?? 1) * (LOOKS[k].cineGain ?? 1.18);
