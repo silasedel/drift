@@ -297,7 +297,8 @@ export function buildSpec(car) {
   S.absLatR = S.absLatR ?? 0.9;
   S.slideBrakeRear = S.slideBrakeRear ?? 0.8; S.brakeSideCap = S.brakeSideCap ?? 1; S.rearSlideBrake = S.rearSlideBrake ?? 1; S.rearSlideThr = S.rearSlideThr ?? 0.6; S.diveK = S.diveK ?? 1; S.diveSlideK = S.diveSlideK ?? 1;   // [drift] full weight transfer on the brakes in a grip corner again: braking into the turn is how a drift starts (the countersteer key now holds what comes)
   // the handbrake must lock the rear axle on any surface, at any speed (downforce included)
-  S.handbrakeT = S.handbrakeT ?? 1.9 * S.muR * (S.muLong || 1.08) * S.mass * G * (1 - S.frontBias) * S.wheelR;
+  S.handbrakeT = S.handbrakeT ?? 1.0 *   // [hb2] 1.9 -> 1.0x the rears' grip: still locks them, ~10% less yaw kick on the pull (user: the e-brake throws it too loose)
+    S.muR * (S.muLong || 1.08) * S.mass * G * (1 - S.frontBias) * S.wheelR;
   // gearbox: six ratios spread geometrically from a first gear good for ~0.2 of top speed up to top speed at the redline
   S.topSpeed = sp.topKmh ? sp.topKmh / 3.6 : topSpeed(S);
   if (sp.topKmh) S.cdA = dragFor(S, S.topSpeed);                      // drag sized so the car really tops out where its spec says
