@@ -571,7 +571,7 @@ Object.assign(CAR_CAL, { mx5: -2.0, z432: -1.3, markii: -1.3, e36: -1.3, p930: 0
 // [evrace] loudness: the R18 is famously near-silent (the diesel through two particulate filters: the turbo is what you hear),
 // the EVs as quiet as the Model S, the Ioniq's speakers a little louder, the Hoonicorn and the GT3 / LMP cars at the top of the scale
 Object.assign(CAR_DB, { ioniq5n: -6, taycan: -14, nevera: -12, lc500: 1.5, delta: 1.5, sti: 1, hoonicorn: 4, zgt4: 3, m4gt3: 3.5, amggt3: 4, lc70: 4, r18: -6 });
-Object.assign(CAR_CAL, { ioniq5n: 0, taycan: 9.6, nevera: 9.6, lc500: 0, delta: 0, sti: 0, hoonicorn: 0, zgt4: 0, m4gt3: 0, amggt3: 0, lc70: 0, r18: 0 });   // measured with dev/engine_loud.js like the rest
+Object.assign(CAR_CAL, { ioniq5n: 3.6, taycan: 6.7, nevera: 8.4, lc500: -0.8, delta: 0.8, sti: -3.5, hoonicorn: -2.1, zgt4: -0.6, m4gt3: -2, amggt3: -1.3, lc70: 0.4, r18: -0.9 });   // measured with dev/engine_loud.js like the rest
 // [evrace] per-car electric voices for _evVoice: o = the orders (x motor revolutions per second) of the whine, the reduction-gear
 // hum, the gear mesh and the regen tone; g = their levels and the inverter hiss; top = the motor's top revs; synth = a sound
 // generator layered on top. Model S: the original voice. Nevera R: four motors with straight-cut reduction gears, a higher

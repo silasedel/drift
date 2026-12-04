@@ -52,6 +52,20 @@ export const DRIVER_FIT = {
   p930: { seat: [-0.37, 0.28, 0.36], back: 22, cush: 6, wheel: [-0.37, 0.78, -0.2], r: 0.19, tilt: 18, pedal: [0.25, -0.75], pedalAng: 60 },
   gt500: { seat: [-0.37, 0.32, 0.34], back: 16, cush: 14, wheel: [-0.37, 0.7, -0.21], r: 0.18, tilt: 22, pedal: [0.36, -0.78], pedalAng: 60 },
   viper: { seat: [-0.37, 0.22, 0.57], back: 23, cush: 9, wheel: [-0.37, 0.6, 0.08], r: 0.17, tilt: 21, pedal: [0.3, -0.5], pedalAng: 60 },
+  // [evrace] measured from each car's sections (dev/driverfit.html F.sheet 'A' side slab at the driver's x, 'D' from behind);
+  // race cars and the Hoonicorn get the helmet; the prototypes lie back with the feet up in the nose (RHD, seat inboard)
+  ioniq5n: { seat: [-0.36, 0.47, 0.05], back: 18, cush: 12, wheel: [-0.36, 0.87, -0.58], r: 0.17, tilt: 22, pedal: [0.47, -1.08], pedalAng: 55 },
+  taycan: { seat: [-0.375, 0.33, 0.05], back: 26, cush: 14, wheel: [-0.375, 0.84, -0.45], r: 0.155, tilt: 22, pedal: [0.4, -0.9], pedalAng: 60 },
+  nevera: { seat: [-0.395, 0.22, 0.17], back: 22, cush: 12, wheel: [-0.395, 0.75, -0.43], r: 0.16, tilt: 20, pedal: [0.36, -0.95], pedalAng: 55 },
+  lc500: { seat: [-0.415, 0.33, 0.15], back: 21, cush: 14, wheel: [-0.415, 0.81, -0.18], r: 0.165, tilt: 20, pedal: [0.42, -0.8], pedalAng: 55 },
+  delta: { seat: [-0.34, 0.52, 0.12], back: 14, cush: 4, wheel: [-0.34, 0.79, -0.56], r: 0.17, tilt: 30, pedal: [0.4, -0.85], pedalAng: 55 },
+  sti: { seat: [-0.38, 0.47, 0.13], back: 21, cush: 4, wheel: [-0.38, 0.82, -0.42], r: 0.17, tilt: 22, pedal: [0.42, -0.83], pedalAng: 60 },
+  hoonicorn: { seat: [-0.415, 0.23, 0.27], back: 21, cush: 16, wheel: [-0.415, 0.745, -0.04], r: 0.15, tilt: 25, pedal: [0.38, -0.46], pedalAng: 70, helmet: true },
+  zgt4: { seat: [-0.395, 0.34, 0.39], back: 24, cush: 20, wheel: [-0.395, 0.795, -0.27], r: 0.15, tilt: 18, pedal: [0.47, -0.72], pedalAng: 60, helmet: true },
+  m4gt3: { seat: [-0.35, 0.27, 0.42], back: 24, cush: 10, wheel: [-0.35, 0.73, 0.06], r: 0.15, tilt: 12, pedal: [0.36, -0.46], pedalAng: 70, helmet: true },
+  amggt3: { seat: [-0.415, 0.22, 0.78], back: 22, cush: 8, wheel: [-0.415, 0.7, 0.27], r: 0.15, tilt: 15, pedal: [0.36, -0.58], pedalAng: 70, helmet: true },
+  lc70: { seat: [0.21, 0.21, -0.36], back: 38, cush: 14, wheel: [0.21, 0.58, -0.67], r: 0.13, tilt: 25, pedal: [0.38, -1.2], pedalAng: 70, footR: 0.09, footL: 0.09, helmet: true },
+  r18: { seat: [0.23, 0.12, -0.47], back: 42, cush: 22, wheel: [0.23, 0.58, -0.77], r: 0.13, tilt: 25, pedal: [0.4, -1.42], pedalAng: 70, footR: 0.09, footL: 0.09, helmet: true },
 };
 
 /** the fit for a manifest entry: the measured table, else a rough one from the manifest's driver points */
