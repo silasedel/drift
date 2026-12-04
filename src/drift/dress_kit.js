@@ -165,7 +165,7 @@ export function lampHead(level, x, y, z, hex, k, radius = 0.5, kind = 'flood') {
 const POOL_DECAY = 1.7734375;                                     // exact in float32: the shader recognises pooled lights by it
 const POOL_MAXP = 6;                                              // fixtures per grid cell (nearest first)
 export const POOL = { on: { value: 0 }, tPool: { value: null }, grid: { value: new THREE.Vector4() }, gz: { value: 1 }, patched: [] };   // one texture: a material may already use 15 samplers
-export function lampPool(level, spots, hex, full, n = 6, reach = 120, near = 110, far = 180) {   // eslint-disable-line no-unused-vars
+export function lampPool(level, spots, hex, full, n = 6, reach = 120, near = 110, far = 180) {   // [gapB] near / far: the distance fade of the real lights
   if (!spots.length) return;
   const reg = level.lampPools || (level.lampPools = []); reg.push({ spots, color: new THREE.Color(hex).multiplyScalar(full), reach });
   const pool = []; for (let k = 0; k < Math.min(n, spots.length); k++) { const L = new THREE.PointLight(hex, 0, reach, POOL_DECAY); L.position.copy(spots[k]); L.userData = { at: null, k: 0 }; level.root.add(L); level.lamps.push(L); pool.push(L); }
@@ -179,12 +179,16 @@ export function lampPool(level, spots, hex, full, n = 6, reach = 120, near = 110
       if (best.length > N + 1) { best.length = N + 1; bd.length = N + 1; }
     }
     const cut = best.length > N ? Math.sqrt(bd[N]) : Infinity; weight.clear();
-    for (let i = 0; i < Math.min(N, best.length); i++) { let w = 1; if (cut !== Infinity) { const r = Math.min(1, Math.max(0, (cut - Math.sqrt(bd[i])) / (0.25 * cut + 2))); w = r * r * (3 - 2 * r); } weight.set(best[i], w); }
+    for (let i = 0; i < Math.min(N, best.length); i++) {
+      let w = 1; if (cut !== Infinity) { const r = Math.min(1, Math.max(0, (cut - Math.sqrt(bd[i])) / (0.5 * cut + 4))); w = r * r * (3 - 2 * r); }   // [gapB] a wider hand-over band (was 0.25 cut + 2)
+      const dd = Math.sqrt(bd[i]), fd = Math.min(1, Math.max(0, (far - dd) / Math.max(1, far - near))); w *= fd * fd * (3 - 2 * fd);   // [gapB] and a distance fade (near..far m): a light comes up gradually as the car nears it, never in a step
+      weight.set(best[i], w);
+    }
     const taken = new Set(); for (const L of pool) if (L.userData.at && weight.has(L.userData.at)) taken.add(L.userData.at);
     for (const L of pool) {
       const u = L.userData;
       if (!u.at || !weight.has(u.at)) { u.at = null; if (u.k < 0.02) { const want = best.find((m, i) => i < N && !taken.has(m)); if (want) { u.at = want; taken.add(want); L.position.copy(want); } } }
-      const w = u.at ? weight.get(u.at) : 0; u.k += (w - u.k) * Math.min(1, dt * 10);   // a short low-pass: smooth, never late enough to blink
+      const w = u.at ? weight.get(u.at) : 0; u.k += (w - u.k) * Math.min(1, dt * 5);   // a short low-pass: smooth, never late enough to blink ([gapB] 5/s, was 10/s)
       L.intensity = full * u.k;
     }
   });
