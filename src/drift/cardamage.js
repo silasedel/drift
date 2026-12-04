@@ -11,7 +11,10 @@
 // of position / normal the first time it is dented (the GLB's buffers are shared between instances) and only the changed
 // range is uploaded. Displacement is capped per vertex so a wreck still reads as the car. Vertices are found through a
 // coarse grid in body space built in idle time after the car loads, so a hit touches only the bodywork near it.
-// Scrapes: up to DMG_N (carmodel.js) streaky patches in the paint shader (carmodel.js) that grow along the wall while the car slides on it.
+// Scrapes: up to DMG_N (carmodel.js) patches in the paint shader (carmodel.js) that grow along the wall while the car slides on it.
+// [gapE] Two measures per patch: `k`, how scuffed the clear coat is (taps and light rubs only haze it and leave fine scratches),
+// and `hard`, the worst blow it took (plus long hard slides): only that cuts through the color to primer and, on the hardest
+// hits, bare metal. The paint shader's body frame is taken from this frame's pose (it lagged a frame and swam at speed).
 // Bumper: after big front / rear hits the lower nose / tail sags and pulls out on the side that was hit.
 // Lamps: hard front / rear hits crack the lens on that side; the lamp dims and flickers, then goes out (carmodel.js
 // setLampDamage: emission, glow sprites; carfx.js: the night beams; carbeams.js: the light shafts).
@@ -133,7 +136,7 @@ export class CarDamage {
     }
     if (this.jobs.length) this.pump(2.5);
     if (this.damaged) {
-      if (this.paint.length) { _m.copy(this.body.matrixWorld).invert(); for (const D of this.paint) D.uDmgInv.value.copy(_m); }
+      if (this.paint.length) { this.body.updateWorldMatrix(true, false); _m.copy(this.body.matrixWorld).invert(); for (const D of this.paint) D.uDmgInv.value.copy(_m); }   // [gapE] this frame's pose, not last frame's
       this.lamps(dt);
     }
   }
@@ -143,7 +146,7 @@ export class CarDamage {
     this.damaged = true;
     this.snap(h, y);
     this.scrape(h, y, ux, uz);
-    if (h.dv > 0.9) this.dent(h.x, y, h.z, ux, uz, h.dv);
+    if (h.dv > 1.8) this.dent(h.x, y, h.z, ux, uz, h.dv);   // [gapE] a tap leaves the panel straight (was 0.9: 3 mm ripples from kisses)
     // nose or tail: lamps and the bumper
     const atFront = h.z < this.front * 0.55, atRear = h.z > this.rear * 0.55, side = Math.abs(h.x) < this.width * 0.14 ? 0 : Math.sign(h.x);
     // [lights] a lens cracks only in a hard hit on that corner (>= ~25 km/h of impact): 7 m/s starts the loose-contact flicker
@@ -182,14 +185,15 @@ export class CarDamage {
   scrape(h, y, ux, uz) {
     // the wall's direction in the body frame, pointing from the contact back along the body
     let tx = -uz, tz = ux; if (tx * -h.x + tz * -h.z < 0) { tx = -tx; tz = -tz; }
-    const S = this.spots, grow = 0.04 + h.dv * 0.045;
+    const S = this.spots, grow = 0.012 + 0.03 * Math.max(0, h.dv - 0.4), sev = smooth(3.5, 11, h.dv);   // [gapE] scuff per contact; severity of this blow
     let s = S.find((p) => Math.hypot(p.cx - h.x, p.cz - h.z) < 0.45 && p.ux * ux + p.uz * uz > 0.7);
     if (!s) {
       if (S.length >= this.maxSpots) s = S.reduce((a, b) => (a.k < b.k ? a : b));
       else { s = {}; S.push(s); }
-      Object.assign(s, { cx: h.x, cz: h.z, ux, uz, tx, tz, len: 0.12, k: 0, r: 0.07 });
+      Object.assign(s, { cx: h.x, cz: h.z, ux, uz, tx, tz, len: 0.12, k: 0, r: 0.07, hard: 0 });
     }
-    s.k = Math.min(1, s.k + grow * (h.n || 1) * 0.6);
+    s.k = Math.min(1, s.k + grow * Math.min(h.n || 1, 3) * 0.6);
+    s.hard = Math.min(1, Math.max(s.hard, sev) + (h.slide > 9 && h.dv > 0.6 ? 0.004 * Math.min(h.n || 1, 3) : 0));   // a long hard slide wears through too
     s.len = Math.min(this.len * 0.42, s.len + h.slide * (1 / 120) * (h.n || 1) * 0.8 + h.dv * 0.02);
     s.r = Math.min(0.24, 0.09 + s.k * 0.1 + h.dv * 0.008);
     this.pushSpots();
@@ -200,7 +204,7 @@ export class CarDamage {
       D.uDmgN.value = S.length;
       S.forEach((s, i) => {
         D.uDmgA.value[i].set(s.cx + s.tx * s.len * 0.5, this.y0 + 0.02, s.cz + s.tz * s.len * 0.5, s.r);
-        D.uDmgB.value[i].set(s.tx, 0, s.tz, s.len * 0.5 + 0.06);
+        D.uDmgB.value[i].set(s.tx, s.hard, s.tz, s.len * 0.5 + 0.06);   // [gapE] y: hardness (carmodel.js DMG_FRAG)
         D.uDmgC.value[i].set(s.ux, 0, s.uz, s.k);
       });
     }
@@ -209,7 +213,7 @@ export class CarDamage {
   // push the bodywork in around (cx, cy, cz) along (ux, 0, uz)
   dent(cx, cy, cz, ux, uz, dv) {
     if (!this.ready) this.prepare(false);
-    const A = Math.min(0.1, 0.011 * (dv - 0.6)), R = Math.min(0.5, 0.2 + 0.03 * dv), R2 = R * R, iy = 1 / 0.72;
+    const A = Math.min(0.1, 0.011 * (dv - 1.4)), R = Math.min(0.5, 0.2 + 0.03 * dv), R2 = R * R, iy = 1 / 0.72;
     const ph = (cx * 3.1 + cz * 1.7) % 6.283;                               // every dent creases differently
     const s = (x, y, z) => {
       const dx = x - cx, dy = (y - cy) * iy, dz = z - cz, r2 = (dx * dx + dy * dy + dz * dz) / R2;

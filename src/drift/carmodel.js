@@ -122,41 +122,73 @@ const GRIME_BODY = `
 const newFx = () => ({ uGrime: { value: new THREE.Vector4(0, 0.55, 0, 0) }, uDust: { value: new THREE.Color(0x6b5a48) } });
 const FX0 = newFx();                                  // fallback so a patched shader always finds its uniforms
 const spot4 = () => ({ pos: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, -99, 0, 0.01)) }, col: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) } });
-// [dmg] scrapes in the paint (cardamage.js fills the spots): up to DMG_N streaky patches in body space that wear through the
-// clear coat, then the color to grey primer, then to bare metal at the core. uDmgN = 0 (every clean car) skips the loop.
+// [dmg] scrapes in the paint (cardamage.js fills the spots): up to DMG_N patches in body space. [gapE] Built like a real
+// scrape on clear-coated paint: a hazy scuff where the clear coat was rubbed, fine parallel scratches running along the
+// direction the car slid (whitish cuts in the clear coat, broken along their length, a few deeper ones), and only on hard
+// hits (cardamage.js `hard`) the deeper scratches cut through the color to grey primer, the hardest to bare steel at the
+// core. Scratch lines are anti-aliased against their own analytic pixel footprint (derivatives taken once, outside the
+// loop: no derivatives in non-uniform flow, no sparkle) and fade to their average coverage when finer than a pixel, so
+// nothing strobes or moires as the car moves. uDmgN = 0 (every clean car) skips the loop.
 export const DMG_N = 12;
 const newDmg = () => ({ uDmgN: { value: 0 }, uDmgInv: { value: new THREE.Matrix4() }, uDmgA: { value: Array.from({ length: DMG_N }, () => new THREE.Vector4()) },
   uDmgB: { value: Array.from({ length: DMG_N }, () => new THREE.Vector4()) }, uDmgC: { value: Array.from({ length: DMG_N }, () => new THREE.Vector4()) } });
 const DMG_VERT = ['#include <project_vertex>', '#include <project_vertex>\nvDmgPos = (uDmgInv * modelMatrix * vec4(transformed, 1.0)).xyz;'];
-const DMG_HEAD = `uniform float uDmgN; uniform vec4 uDmgA[${DMG_N}]; uniform vec4 uDmgB[${DMG_N}]; uniform vec4 uDmgC[${DMG_N}]; varying vec3 vDmgPos;`;
-// a = (center, cross radius), b = (scrape direction, half length), c = (push direction into the car, strength 0..1)
+const DMG_HEAD = `uniform float uDmgN; uniform vec4 uDmgA[${DMG_N}]; uniform vec4 uDmgB[${DMG_N}]; uniform vec4 uDmgC[${DMG_N}]; varying vec3 vDmgPos;
+float dmN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(flHash(vec3(i, 1.0)), flHash(vec3(i + vec2(1.0, 0.0), 1.0)), f.x), mix(flHash(vec3(i + vec2(0.0, 1.0), 1.0)), flHash(vec3(i + vec2(1.0, 1.0), 1.0)), f.x), f.y); }
+// one family of parallel scratches: v counts lines across the scrape, fw = v's footprint per pixel, dens = share of lines cut,
+// seed per family. x = coverage 0..1, y = how deep the line under this pixel is (0..1, its hash)
+vec2 dmLines(float v, float al, float fw, float dens, float seed){
+  float c = floor(v), f = abs(fract(v) - 0.5) * 2.0, h = flHash(vec3(c, seed, 3.7)), h2 = flHash(vec3(c, seed, 9.1));
+  float w = 0.1 + 0.3 * h * h;                                                     // line width, a share of its cell
+  float aa = max(fw * 2.0, 1e-4), l = 1.0 - smoothstep(w - aa, w + aa, f);
+  float seg = smoothstep(0.32, 0.4, flHash(vec3(c, floor(al * (2.5 + 7.0 * h2) + h * 13.0), seed)));   // broken along the length
+  float on = step(1.0 - dens, h2);
+  float avg = w * 0.62 * dens;                                                      // what a pixel-wide bundle averages to
+  float k = smoothstep(0.3, 1.1, fw);
+  return vec2(mix(l * seg * on, avg, k), h);
+}`;
+// a = (center, cross radius), b = (scrape direction x, hardness 0..1, scrape direction z, half length), c = (push direction into the car, scuff 0..1)
 const DMG_FRAG = `
-  float dmScuff = 0.0, dmPrimer = 0.0, dmMetal = 0.0;
+  float dmScuff = 0.0, dmLine = 0.0, dmPrimer = 0.0, dmMetal = 0.0;
+  vec3 dmDx = dFdx(vDmgPos), dmDy = dFdy(vDmgPos);
   for (int i = 0; i < ${DMG_N}; i++) {
     if (float(i) >= uDmgN) break;
-    vec3 q = vDmgPos - uDmgA[i].xyz; vec3 t = uDmgB[i].xyz;
+    vec3 q = vDmgPos - uDmgA[i].xyz, t = vec3(uDmgB[i].x, 0.0, uDmgB[i].z);
+    float fi = float(i), hl = max(uDmgB[i].w, 0.05), rr = max(uDmgA[i].w, 0.04), k = uDmgC[i].w, hard = uDmgB[i].y;
     float al = dot(q, t), dn = abs(dot(q, uDmgC[i].xyz)), dy = q.y;
-    float dmE = length(vec2(al / max(uDmgB[i].w, 0.05), dy / uDmgA[i].w));
-    float fall = (1.0 - smoothstep(0.45, 1.0, dmE)) * (1.0 - smoothstep(0.35, 0.6, dn));
+    float rag = dmN(vec2(al * 6.0, dy * 11.0) + fi * 7.3) - 0.5;                  // ragged outline, never an ellipse
+    float dmE = length(vec2(al / hl, dy / rr)) + rag * 0.3;
+    float fall = (1.0 - smoothstep(0.55, 1.0, dmE)) * (1.0 - smoothstep(0.3, 0.55, dn));
     if (fall <= 0.0) continue;
-    float k = fall * uDmgC[i].w;
-    // streaks along the scrape: thin random lines across its height, broken up along its length
-    float sc = dy * 140.0 + dot(q, cross(t, vec3(0.0, 1.0, 0.0))) * 40.0, fw = fwidth(sc);
-    float ln = flHash(vec3(floor(sc), float(i), 3.0)), seg = flHash(vec3(floor(sc), floor(al * 9.0 + ln * 7.0), float(i)));
-    float aa = 1.0 - smoothstep(0.6, 2.0, fw);                                  // finer than a pixel: an even scuff instead
-    float st = mix(0.45, step(0.3, seg) * ln, aa);
-    float blot = 0.5 + 0.5 * sin(al * 23.0 + dy * 41.0 + float(i)) * sin(al * 9.0 - dy * 67.0);   // where the paint flaked off in patches
-    float wear = k * (0.5 + 0.5 * st) + 0.3 * (blot - 0.5) * k;
-    dmScuff = max(dmScuff, smoothstep(0.0, 0.2, k));
-    dmPrimer = max(dmPrimer, smoothstep(0.3, 0.42, wear));
-    dmMetal = max(dmMetal, smoothstep(0.62, 0.72, wear) * step(0.5, st + 0.3 * (1.0 - aa)));
+    float core = 1.0 - smoothstep(0.0, 0.75, dmE);
+    // scratches follow the slide: v runs across them (height), with a slight per-scrape tilt and a slow wander
+    float tilt = (flHash(vec3(fi, 2.0, 5.0)) - 0.5) * 0.12;
+    vec3 gv = vec3(0.0, 1.0, 0.0) + t * tilt;
+    float y0 = dy + al * tilt + 0.003 * sin(al * 4.0 + fi);
+    float pf = abs(dot(dmDx, gv)) + abs(dot(dmDy, gv));                            // metres across the lines per pixel
+    float dens = clamp(0.2 + 0.75 * k, 0.0, 0.95) * fall;
+    vec2 L1 = dmLines(y0 * 260.0, al, pf * 260.0, dens, fi + 0.5);                  // hairlines
+    vec2 L2 = dmLines(y0 * 110.0 + 0.37, al, pf * 110.0, dens * 0.8, fi + 1.5);     // scratches
+    vec2 L3 = dmLines(y0 * 38.0 + 0.71, al * 0.6, pf * 38.0, dens * 0.55 * core, fi + 2.5);   // a few deep gouges
+    float scuff = fall * k * (0.4 + 0.6 * core);
+    float line = max(max(L1.x * 0.55, L2.x * 0.85), L3.x) * fall;
+    // through the color only on a hard hit: the deepest lines first, then a torn patch at the core of the hardest
+    float pr = smoothstep(0.22, 0.45, hard), mt = smoothstep(0.55, 0.85, hard);
+    float tear = smoothstep(0.58, 0.72, dmN(vec2(al * 14.0, dy * 30.0) + fi * 3.1) + core * 0.25) * core * mt;
+    float primer = max(L3.x * step(1.0 - 0.9 * pr, L3.y), L2.x * step(1.0 - 0.35 * pr, L2.y)) * pr * fall;
+    primer = max(primer, tear);
+    float metal = max(L3.x * step(1.0 - 0.55 * mt, L3.y) * core, tear * smoothstep(0.65, 0.8, dmN(vec2(al * 31.0, dy * 70.0) + fi))) * mt * fall;
+    dmScuff = max(dmScuff, scuff); dmLine = max(dmLine, line); dmPrimer = max(dmPrimer, primer); dmMetal = max(dmMetal, metal);
   }
   if (uDmgN > 0.0) {
-    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.75 + 0.07, dmScuff * 0.6);
-    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.36, 0.37, 0.36), dmPrimer);
-    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.58, 0.58, 0.6), dmMetal);
-    roughnessFactor = mix(mix(roughnessFactor, 0.55, dmScuff * 0.6), 0.72, dmPrimer); roughnessFactor = mix(roughnessFactor, 0.32, dmMetal);
-    metalnessFactor = mix(metalnessFactor * (1.0 - dmPrimer), 1.0, dmMetal);
+    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.82 + 0.05, dmScuff * 0.55);          // scuffed clear coat: a dull grey haze
+    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.55 + 0.3, dmLine * 0.75);            // cut clear coat scatters white
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.4, 0.41, 0.4), dmPrimer);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.6, 0.6, 0.62), dmMetal);
+    roughnessFactor = mix(roughnessFactor, 0.48, dmScuff * 0.7); roughnessFactor = mix(roughnessFactor, 0.62, dmLine * 0.8);
+    roughnessFactor = mix(roughnessFactor, 0.78, dmPrimer); roughnessFactor = mix(roughnessFactor, 0.3, dmMetal);
+    metalnessFactor = mix(metalnessFactor * (1.0 - 0.5 * dmLine) * (1.0 - dmPrimer), 1.0, dmMetal);
   }`;
 function patchPaint(mat, fx) {
   fx = fx || FX0;
@@ -189,10 +221,10 @@ function patchPaint(mat, fx) {
         #endif`)
       .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
         #ifdef USE_CLEARCOAT
-          material.clearcoat *= (1.0 - flG) * (1.0 - max(dmPrimer, dmScuff * 0.7)); material.clearcoatRoughness = mix(material.clearcoatRoughness, 0.85, max(flG, dmScuff * 0.5));
+          material.clearcoat *= (1.0 - flG) * (1.0 - max(max(dmPrimer, dmMetal), dmLine * 0.6)) * (1.0 - dmScuff * 0.35); material.clearcoatRoughness = mix(material.clearcoatRoughness, 0.7, max(flG, dmScuff * 0.75));   // [gapE]
         #endif`);
   };
-  mat.customProgramCacheKey = () => 'fl-paint3';
+  mat.customProgramCacheKey = () => 'fl-paint4';
   return mat;
 }
 // the same dust on the other painted / plastic / carbon parts of the body
