@@ -13,6 +13,7 @@ const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vecto
 export const LEVEL_QUALITY = {
   low:    { maxTexels: 3.0e6, clipN: 80,  clipLevels: 6, scatter: 0.35, treeDist: 900, lodK: 0.6 },
   medium: { maxTexels: 6.0e6, clipN: 104, clipLevels: 6, scatter: 0.65, treeDist: 1300, lodK: 0.7 },   // [gapE] lodK: full-detail meshes (trees, LOD props) out to 0.7x the distance
+  mhigh:  { maxTexels: 1.0e7, clipN: 128, clipLevels: 6, scatter: 1.0,  treeDist: 1800, lodK: 0.8 },   // [gapE] high's level with mhigh's laptop LOD (the renderer's mhigh tier)
   high:   { maxTexels: 1.0e7, clipN: 128, clipLevels: 6, scatter: 1.0,  treeDist: 1800 },
   ultra:  { maxTexels: 1.3e7, clipN: 160, clipLevels: 6, scatter: 1.3,  treeDist: 2400 },
 };
@@ -73,7 +74,7 @@ export class Level {
   async load(def, qualityName, renderQuality, progress = () => {}) {
     this.dispose();
     this.def = def;
-    const Q = this.q = LEVEL_QUALITY[qualityName] || LEVEL_QUALITY.high;
+    const Q = this.q = (this.renderer && this.renderer.qualityName === 'mhigh' && qualityName === 'high' ? LEVEL_QUALITY.mhigh : LEVEL_QUALITY[qualityName]) || LEVEL_QUALITY.high;   // [gapE] the game loads mhigh as 'high'
     this.root = new THREE.Group(); this.scene.add(this.root);
     progress(0.05, 'Charting the line'); await tick();
     this.track = new Track(def.track);
@@ -211,7 +212,7 @@ export class Level {
     const gl = this.renderer.gl, A = ATMOS.uniforms;
     if (!gl.shadowMap.enabled || !(this.sun.shadow && this.sun.shadow.map)) return;   // after the main view's first frame
     if (this.farOn) {
-      const L = this.farSun, S = L.shadow, E = this.farExtent, dir = this.env.sunDir, step = (2 * E / S.mapSize.x) * 41;   // re-centre in whole texels (~16 m)
+      const L = this.farSun, S = L.shadow, E = this.farExtent, dir = this.env.sunDir, step = (2 * E / S.mapSize.x) * (this.renderer.q.photo && this.renderer.q.photo.farStep || 41);   // re-centre in whole texels (~16 m; [gapE] photo.farStep: laptop tiers ~25 m)
       const rot = _m1.lookAt(_v.set(0, 0, 0), _v2.copy(dir).negate(), _up), inv = _m2.copy(rot).invert();
       // look ahead: most of the box lies in front of the camera
       const c = _v3.copy(focus); camera.getWorldDirection(_v2); _v2.y = 0; if (_v2.lengthSq() > 1e-4) c.addScaledVector(_v2.normalize(), E * 0.45);

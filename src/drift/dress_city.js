@@ -563,7 +563,8 @@ export async function dressCity(level, A) {
   const TINT = { fu_pole: 0x5a4838, fu_mailbox: 0x39424e };   // these two came without their textures: weathered wood, painted steel
   // [city2] the palms go through near / far bands with their own far versions (were full detail everywhere: 8.8k triangles each)
   const PALM_LOD = { palm_mex_tall: 'palm_mex_tall_lod', palm_cal: 'palm_cal_lod' };
-  for (const [name, list] of Object.entries(lists)) { if (PALM_LOD[name] && A) { await instProp(level, A, name, list, { chunk: 300, far: 700, lod: PALM_LOD[name], lodDist: 90, cast: false }); nObj += list.length; continue; } await instance(name, list, { tint: TINT[name] }); }
+  for (const [name, list] of Object.entries(lists)) { if (name === 'lamp_arm' && A && level.q && level.q.lodK) { await instProp(level, A, name, list, { chunk: 300, far: 900, lodDist: 70 }); nObj += list.length; continue; }   // [gapE] laptop tiers: the street lights get a clustered far version past ~50 m
+    if (PALM_LOD[name] && A) { await instProp(level, A, name, list, { chunk: 300, far: 700, lod: PALM_LOD[name], lodDist: 90, cast: false }); nObj += list.length; continue; } await instance(name, list, { tint: TINT[name] }); }
   for (const c of deckCars) parked.push([CARS[Math.floor(c[4] * CARS.length)], c[0], c[1], c[2], c[3], PAINT[Math.floor(hash(c[4] * 9.1) * PAINT.length)]]);
   { const byCar = {}; for (const p of parked) (byCar[p[0]] || (byCar[p[0]] = [])).push([p[1], p[2], p[3], p[4], 1, p[5]]); for (const [k, l] of Object.entries(byCar)) { if (A) await instProp(level, A, k, l, { chunk: 300, far: 360, cast: false, paintOnly: /paint/i, lodDist: 50 }); nObj += l.length; } }   // [city2] near / far bands (a clustered far copy past 50 m)
   // side-street asphalt (under the road surface where they overlap) and painted decals
