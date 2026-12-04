@@ -99,6 +99,7 @@ NATURE.coast = {
 };
 // [isl] Sakura Pass: cedar-dark pine forest up the slopes, cherry trees in bloom in stands along the road, mossy boulders.
 NATURE.sakura = {
+  snow: 0.2,   // [gapB] a light dusting on the boughs' upper edges (and their impostors): a late-season morning, not a snow map
   // [sak] pure stands (cedar-dark pines, cherry groves, mixed broadleaf), crisp edges between them, and no tree of one kind
   // inside the crown of another (spacing); nothing over or beside the tunnels (avoid)
   stands: [
@@ -111,7 +112,7 @@ NATURE.sakura = {
   forest: { base: 0.42, mask: 0.4, near: 0.5, farT: 560, minNy: 0.6, steepNy: 0.5 }, lodK: 0.7, heavyAt: 1e9, treeBudget: 900000,   // [atmo] the cherries (9-19k tris) keep their real mesh out to the full range: they showed flat impostors from 30 m
   leafTint: { oak_big: [0.48, 0.66, 0.34] },
   saplings: [['pine_c', 2], ['sakura_tree', 1]],   // [assets] small low-poly cherries stay as saplings (cheap)
-  bush: { rate: 0.9, tints: [[0.6, 0.74, 0.4], [0.5, 0.66, 0.34], [0.72, 0.78, 0.44]], dry: 0.1, fern: 0.8 },
+  bush: { rate: 0.9, tints: [[0.6, 0.74, 0.4], [0.5, 0.66, 0.34], [0.72, 0.78, 0.44]], dry: 0.1, fern: 0.8, snow: 0.12 },
   grass: { tint: [0.74, 0.9, 0.5], dry: [1.02, 0.96, 0.6], vary: 0.2, verge: 2.0, field: 0.5, band: 30, kinds: [['tuft', 5], ['tall', 2.4], ['weed', 1.4], ['seed', 1.6]] },
   rocks: 0.34, rockSet: ['boulder_moss', 'boulder_a', 'boulder_b'], logs: 0.4,
 };
@@ -432,7 +433,7 @@ export async function dressRoadside(level, A, progress) {
   }
   // ---- boulders, half buried, each with a couple of chips beside it (grass is planted around them in buildGrass)
   if (N && N.rocks) {
-    const names = N.rockSet || ['boulder_a', 'boulder_b', 'boulder_c'], fxR = N.snow ? { snow: 0.75 } : null;
+    const names = N.rockSet || ['boulder_a', 'boulder_b', 'boulder_c'], fxR = N.snow ? { snow: Math.min(0.75, N.snow * 1.5) } : null;   // [gapB] as much as the trees carry (Sakura's light dusting)
     for (let s = s0 - 30; s < s1 + 60; s += 6) {
       if (rng.next() > N.rocks) continue;
       const side = rng.next() < 0.5 ? -1 : 1, tt = side * (railT(s) + 2.2 + rng.next() * rng.next() * 30);

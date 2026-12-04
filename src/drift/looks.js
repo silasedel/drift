@@ -184,7 +184,7 @@ const ATMO = {
   circuit: { hazeNoise: 0.3, hazeNoiseScale: 30, skyAureole: 0.3, skyAureoleW: 6, sunRays: 0.9 },
   city: { mist: 0.0012, mistFall: 0.06, mistBase: 0, mistColor: 0x141c30, halo: 0.38 },
   sakura: { mist: 0.004, mistFall: 0.022, mistBase: -55, mistColor: 0xd4c6cc, haze: 2.0, hazeIso: 0.18, hazeNoise: 0.5, hazeNoiseScale: 26, hazeWind: [1.1, 0.45],
-    skyAureole: 0.35, skyAureoleW: 8, roadSnow: [0.6, 0.1, 0.12] },
+    skyAureole: 0.35, skyAureoleW: 8, roadSnow: [0, 0, 0] },   // [gapB] no snow banks or dusting on the tarmac: bare edges, gravel shoulders
 };
 for (const k in ATMO) if (LOOKS[k]) Object.assign(LOOKS[k], ATMO[k]);
 // [atmo] photographic pass (the mockups as the bar for every map): weathered tarmac with a grazing sheen, no blue cast in the

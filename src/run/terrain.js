@@ -1602,6 +1602,7 @@ const TERRAIN_PBR_COLOR = /* glsl */`
     // up close single crystals glint in the low sun
     float up = smoothstep(0.62, 0.92, tNw.y), alt = smoothstep(uGDu.y - uGDu.z, uGDu.y + uGDu.z, vAtW.y + (nzA - 0.5) * 50.0 + (macro - 0.5) * 40.0);
     float th = up * alt * uGDu.x * (1.0 - wRock * 0.8) * (1.0 - wCover * 0.5);
+    th *= smoothstep(uGB.x + 1.5, uGB.x + 9.0, roadD + (nzC - 0.5) * 3.0);   // [gapB] none on the road's flat shoulder and verge (it read as white strips along the edges): it starts in the land beyond
     float dust = smoothstep(0.42, 0.78, th + (nzC - 0.5) * 0.45 + (nzB - 0.5) * 0.35 + (0.5 - hAcc) * 0.55) * smoothstep(0.05, 0.25, th);
     col = mix(col, vec3(0.82, 0.85, 0.9) * (0.92 + 0.12 * nzC), dust * 0.9); rgh = mix(rgh, 0.8, dust); dN *= 1.0 - dust * 0.65; aoD = mix(aoD, 1.0, dust * 0.45);
     #if TG_Q >= 1
