@@ -293,10 +293,39 @@ async function buildJetty(level, A, seaY) {
   const abut = [];
   for (const i of [ia, ib]) { const rw = tr.ch.rw[i], c = road.pt(i, 0, 0, {}), bed = Math.min(T.height(c.x, c.z), seaY - 1), top = tr.py[i] - SLAB; if (top - bed > 0.4) abut.push([c.x, (top + bed) / 2, c.z, 2 * (rw + OUT), top - bed, 1.6, tr.head[i], 0xffffff]); }
   inst(bx, mConc, abut, box);
-  return { from: Math.round(ia * ds - road.sStart), to: Math.round(ib * ds - road.sStart), deckY: +tr.py[Math.round((ia + ib) / 2)].toFixed(2), piles: piles.length, foam: foam.length, bollards: nb };
+  const marks = jettyMarkings(level, ia, ib);
+  return { marks, from: Math.round(ia * ds - road.sStart), to: Math.round(ib * ds - road.sStart), deckY: +tr.py[Math.round((ia + ib) / 2)].toFixed(2), piles: piles.length, foam: foam.length, bollards: nb };
 }
 
 
+
+// [gapB] the jetty's lane markings, laid as fresh thermoplastic over the deck (the island's own: a double yellow centre line
+// and yellow edge lines, 10-15 cm, crisp, a little raised and glossier than the worn paint the road shader draws on the
+// coast road), with raised pavement markers (yellow, two-way) between the centre lines every 12 m. One mesh for the
+// lines, one instanced mesh for the markers.
+function jettyMarkings(level, ia, ib) {
+  const tr = level.track, road = level.road, ds = tr.ds, q = {}, pos = [], col = [], idx = [], Y = new THREE.Color(0xe8c860).convertSRGBToLinear();
+  const strip = (tOf, w) => {
+    const base = pos.length / 3;
+    for (let i = ia; i <= ib; i++) for (const e of [-w / 2, w / 2]) { const t = tOf(i) + e; road.pt(i, t, 0.012, q); pos.push(q.x, q.y, q.z); const k = 0.86 + 0.14 * Math.sin(i * 1.7 + t * 9.1); col.push(Y.r * k, Y.g * k, Y.b * k); }
+    for (let i = 0; i < ib - ia; i++) { const a = base + i * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+  };
+  strip(() => -0.14, 0.11); strip(() => 0.14, 0.11);                                     // double yellow centre
+  strip((i) => -(road.rw[i] - 0.32), 0.13); strip((i) => road.rw[i] - 0.32, 0.13);          // edge lines
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
+  for (let k = 0; k < g.attributes.normal.count; k++) { if (g.attributes.normal.getY(k) < 0) g.attributes.normal.setXYZ(k, -g.attributes.normal.getX(k), -g.attributes.normal.getY(k), -g.attributes.normal.getZ(k)); }
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+  const me = new THREE.Mesh(g, m); me.name = 'gapB:jetty-lines'; me.receiveShadow = true; level.root.add(me);
+  // raised pavement markers between the centre lines, one every 12 m
+  const rpm = []; for (let i = ia + 3; i < ib - 2; i += Math.round(12 / ds)) { road.pt(i, 0, 0.012, q); rpm.push([q.x, q.y + 0.012, q.z, tr.head[i]]); }
+  if (rpm.length) {
+    const rg = new THREE.BoxGeometry(0.1, 0.022, 0.1), rm = new THREE.MeshStandardMaterial({ color: 0xf0c020, roughness: 0.3, emissive: new THREE.Color(0x3a2a00), emissiveIntensity: 0.4 });
+    const im = new THREE.InstancedMesh(rg, rm, rpm.length), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), S = new THREE.Vector3(1, 1, 1), UPv = new THREE.Vector3(0, 1, 0);
+    rpm.forEach((r, k) => { M.compose(V.set(r[0], r[1], r[2]), Q.setFromAxisAngle(UPv, r[3]), S); im.setMatrixAt(k, M); });
+    im.name = 'gapB:jetty-rpm'; im.castShadow = false; im.receiveShadow = true; level.root.add(im);
+  }
+  return { lines: 4, markers: rpm.length };
+}
 
 // ---------------------------------------------------------------- [isl3] the climb is an engineered road
 // A cast concrete V-gutter runs along the uphill side of the climb wherever the road is benched into the slope (the cut
