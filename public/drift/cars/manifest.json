@@ -6370,7 +6370,27 @@
      -0.0,
      0.0
     ]
-   }
+   },
+   "split": [
+    [
+     "_(bo_6817307|body_n)$",
+     "paint:arch_lip",
+     {
+      "xAbsMin": 0.78,
+      "yMin": 0.42,
+      "yMax": 0.78
+     }
+    ]
+   ],
+   "materials": [
+    [
+     "^paint:arch_lip$",
+     {
+      "noMap": true,
+      "noNormal": true
+     }
+    ]
+   ]
   },
   {
    "id": "rtr",
