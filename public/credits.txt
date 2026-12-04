@@ -64,6 +64,10 @@ Car models, batch A [cA]
 - Ford Mustang Shelby GT500 (2020): Sketchfab, '2020 Ford Mustang Shelby GT500' (2020-ford-mustang-shelby-gt500.zip). Author/license: not stated (material naming follows a racing game).
 - Dodge Viper SRT-10 ACR (2009): Sketchfab, '2009 Dodge Viper ACR' (GLB). Author/license: not stated (material naming follows a racing game).
 
+Car models, batch 3 [c3]
+
+- Toyota Chaser Tourer V (JZX100): download 'Toyota Chaser' (toyota-chaser.zip, Blender). Author/license: not stated in the archive; its cabin is the Altezza model's interior.
+
 Real-world car specifications: docs/car_specs.json in the project (sources per car).
 
 Driver figure: MPFB2 / MakeHuman human (CC0).

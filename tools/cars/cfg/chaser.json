@@ -1,0 +1,76 @@
+{
+ "id": "chaser",
+ "src": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/toyota-chaser/source/Toyota_Chaser.blend",
+ "texdir": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/toyota-chaser/textures",
+ "L": 4.715,
+ "fwd": "-y",
+ "drop": "/logos$|Plane\\.01[12]$",
+ "roleOn": "mat",
+ "noDefaultRoles": true,
+ "wheelObj": "Circle\\.00[123]|Circle\\.014",
+ "hubObj": "calip_none",
+ "notWheel": null,
+ "glow": {
+  "lamp": null,
+  "interior": null
+ },
+ "roles": [
+  [
+   "plate|Dots",
+   "drop"
+  ],
+  [
+   "\\|paint",
+   "paint"
+  ],
+  [
+   "chrome|exhaust",
+   "chrome"
+  ],
+  [
+   "black|plastic matte|body2",
+   "plastic"
+  ],
+  [
+   "headligh",
+   "lamp"
+  ],
+  [
+   "orange",
+   "glass_amber"
+  ],
+  [
+   "\\|red",
+   "glass_red"
+  ],
+  [
+   "lights covers",
+   "lens"
+  ],
+  [
+   "windows",
+   "glass"
+  ],
+  [
+   "tyre",
+   "tire"
+  ],
+  [
+   "rims",
+   "rim"
+  ],
+  [
+   "brake caliper",
+   "caliper"
+  ],
+  [
+   "\\|brake",
+   "disc"
+  ]
+ ],
+ "post": [
+  "python3 -P tools/cars/scripts/glbgraft.py out/chaser/car.glb public/drift/cars/altezza/car.glb --mat '^interior:' --skip 'TRD' --box -0.66,0.2,-0.95,0.66,1.12,1.5 --offset 0,-0.03,-0.06 --name cabin  (the source has no cabin: the Altezza's interior, moved to the Chaser's B-pillar)",
+  "python3 -P tools/cars/scripts/glbtexedit.py tools/cars/cfg/texedits_c3.json out  (the 'chaser' entry: the ALTEZZA gauge lettering and the steering-wheel maker's logo; image indices of the grafted GLB)",
+  "python3 -P tools/cars/scripts/glbtex.py out/chaser/car.glb --max 1024 --max-normal 1024"
+ ]
+}

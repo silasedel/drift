@@ -126,6 +126,21 @@ Sources per car in docs/car_specs.json (Wikipedia model pages; manufacturer data
 TR-9070 ratios and weight split; its 4th-6th ratios are estimates). Steering lock is derived from each car's turning
 circle, wheelbase and track.
 
+## Cars, batch 3 (Dec 4) — `tools/cars/scripts/roster_c3.py` [c3]
+
+| id | car | model download (source-models/incoming/…) | author / license | changes |
+|---|---|---|---|---|
+| chaser | Toyota Chaser Tourer V (JZX100) | `toyota-chaser` — download "Toyota Chaser" (Blender scene) | not named in the archive; no license file | logos and plates removed; the model has no cabin, so it takes the Altezza's (same maker and era, right-hand drive; `tools/cars/scripts/glbgraft.py`) with the "ALTEZZA" gauge lettering and the steering-wheel maker's logo painted out |
+
+### Specs, batch 3
+
+Stock road cars. Sources per car in docs/car_specs.json (Wikipedia model and engine pages; BMW press release for the
+M4 Competition). The Z32 uses the Japanese-market Twin Turbo 2-seater figures (280 PS, about 1510 kg); the US car made
+300 hp. Steering lock is derived from each car's turning circle, wheelbase and track; weight splits from road tests
+(M4) or estimated. Engine loudness (CAR_DB): the M4 Competition's valved M sport exhaust is loud for a road car (louder
+than the B58 A90, quieter than the GT500); the stock Z32 Twin Turbo and the stock Chaser on their factory exhausts are
+average to quiet (the Mark II drift build in the roster is the loud JZX100).
+
 ## Title intro sting [intro]
 
 From the user's own SFX library (`~/Downloads/SFX/03_Other SFX/`), trimmed and encoded to Ogg Opus 96 kbps with ffmpeg:

@@ -2320,6 +2320,53 @@
         "https://en.wikipedia.org/wiki/Dodge_Viper#ACR"
       ],
       "confidence": "high for power/torque/mass/gearing; lock derived"
+    },
+    "chaser": {
+      "name": "Toyota Chaser Tourer V (JZX100, 1996-2001, 5MT)",
+      "power": {
+        "kW": 206,
+        "hp": 276,
+        "PS": 280,
+        "rpm": 6200
+      },
+      "torque": {
+        "Nm": 378,
+        "rpm": 2400
+      },
+      "redline": 7000,
+      "massKg": 1470,
+      "weightFront": 0.54,
+      "wheelbaseMm": 2730,
+      "trackFMm": 1500,
+      "trackRMm": 1500,
+      "tireF": "225/50R16",
+      "tireR": "225/50R16",
+      "tireCompound": "street summer radial (period)",
+      "drivetrain": "RWD, front engine",
+      "parkBrake": "mechanical lever",
+      "diff": "Torsen limited-slip",
+      "gearbox": {
+        "type": "5-speed manual (R154)",
+        "ratios": [
+          3.251,
+          1.955,
+          1.31,
+          1.0,
+          0.753
+        ],
+        "final": 3.909
+      },
+      "steerLockDeg": 43.0,
+      "steeringRatio": 15.0,
+      "turningRadius": "about 10.4 m diameter",
+      "topKmh": 245,
+      "zeroTo100": 6.2,
+      "steeringNote": "inner road-wheel lock derived from the kerb-to-kerb turning circle, wheelbase and track",
+      "sources": [
+        "https://en.wikipedia.org/wiki/Toyota_Chaser#X100",
+        "https://en.wikipedia.org/wiki/Toyota_JZ_engine#1JZ-GTE"
+      ],
+      "confidence": "high for power, torque, gearing, mass, tires; split and lock estimated"
     }
   },
   "steeringMethod": "steerLockDeg = inner road-wheel angle at full lock, derived from published minimum turning radius via Ackermann geometry (outer: asin(L/R)); where turns or ratio was published the derived lock cross-checks within ~5% (S2000, IS300, C6). Ratios marked est assume ~15:1 typical of the era.",

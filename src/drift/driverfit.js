@@ -66,6 +66,8 @@ export const DRIVER_FIT = {
   amggt3: { seat: [-0.415, 0.22, 0.78], back: 22, cush: 8, wheel: [-0.415, 0.7, 0.27], r: 0.15, tilt: 15, pedal: [0.36, -0.58], pedalAng: 70, helmet: true },
   lc70: { seat: [0.21, 0.21, -0.36], back: 38, cush: 14, wheel: [0.21, 0.58, -0.67], r: 0.13, tilt: 25, pedal: [0.38, -1.2], pedalAng: 70, footR: 0.09, footL: 0.09, helmet: true },
   r18: { seat: [0.192, 0.12, -0.47], back: 42, cush: 22, wheel: [0.23, 0.58, -0.77], r: 0.13, tilt: 25, pedal: [0.4, -1.42], pedalAng: 70, footR: 0.09, footL: 0.09, helmet: true },
+  // [c3] car batch 3, measured the same way (dev/driverfit.html sections + stills); the Chaser sits in the cabin grafted from the Altezza
+  chaser: { seat: [0.33, 0.324, 0.15], back: 26, cush: 7, wheel: [0.33, 0.757, -0.301], r: 0.152, tilt: 20, pedal: [0.32, -0.82], pedalAng: 60, neck: -0.15 },
 };
 
 /** the fit for a manifest entry: the measured table, else a rough one from the manifest's driver points */

@@ -575,6 +575,16 @@ Object.assign(CAR_CAL, { mx5: -2.0, z432: -1.3, markii: -1.3, e36: -1.3, p930: 0
 // the EVs as quiet as the Model S, the Ioniq's speakers a little louder, the Hoonicorn and the GT3 / LMP cars at the top of the scale
 Object.assign(CAR_DB, { ioniq5n: -12, taycan: -14, nevera: -12, lc500: 1.5, delta: 1.5, sti: 1, hoonicorn: 4, zgt4: 3, m4gt3: 3.5, amggt3: 4, lc70: 4, r18: -6 });
 Object.assign(CAR_CAL, { ioniq5n: 9.6, taycan: 6.7, nevera: 8.4, lc500: -0.8, delta: 0.8, sti: -3.5, hoonicorn: -2.1, zgt4: -0.6, m4gt3: -2, amggt3: -1.3, lc70: 0.4, r18: -0.9 });   // measured with dev/engine_loud.js like the rest
+// [c3] car batch 3 voices, loops and loudness (BMW M4 Competition G82, Fairlady Z / 300ZX Twin Turbo Z32, Chaser Tourer V JZX100)
+Object.assign(VOICES, {
+  // 1JZ-GTE VVT-i on its stock CT15B single turbo and exhaust: the Mark II's smooth six, quieter, a stock whoosh and flutter
+  chaser: { ...VOICES.markii, drive: 1.0, burble: 0.7, gain: 1.15, top: 0.9, seed: 557,
+    turbo: { ...TURBO, whistle: 1.1, hiss: 1.0, bov: 1.2, flutter: 0.7, wg: 0, f0: 1800, f1: 5000 } },
+});
+CAR_SMP.chaser = { ...CAR_SMP.markii, eq: [2, 0, -1], gain: 1.04, pop: [0.7, 0.4, 0.6, 0.35, 0.95], layer: 0.5 };   // 1JZ: the Mark II's Skyline loops
+// loudness: CAR_DB from the real cars (CREDITS.md "Engine loudness"), CAR_CAL measured with dev/engine_loud.js like the rest
+Object.assign(CAR_DB, { chaser: -0.5 });
+Object.assign(CAR_CAL, { chaser: -1.2 });   // measured Dec 4 against e36, markii, z33, a90, r35 (their base + CAR_CAL, mean -25.9 dB)
 // [evrace] per-car electric voices for _evVoice: o = the orders (x motor revolutions per second) of the whine, the reduction-gear
 // hum, the gear mesh and the regen tone; g = their levels and the inverter hiss; top = the motor's top revs; synth = a sound
 // generator layered on top. Model S: the original voice. Nevera R: four motors with straight-cut reduction gears, a higher

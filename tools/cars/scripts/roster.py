@@ -216,3 +216,11 @@ try:
 except ImportError:
     pass
 # ---- [cA] end
+# ---- [c3] car batch 3 (roster_c3.py: BMW M4 Competition G82, Fairlady Z / 300ZX Twin Turbo Z32, Chaser Tourer V JZX100):
+# merged into R / INFO / ORDER here so every mkmanifest run keeps them
+try:
+    import roster_c3 as _c3, sys as _sys
+    _c3.merge(_sys.modules[__name__])
+except ImportError:
+    pass
+# ---- [c3] end
