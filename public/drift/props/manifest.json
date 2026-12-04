@@ -3280,6 +3280,23 @@
    "origin": "keel-centre"
   },
   {
+   "name": "boat_fishing_hy",
+   "size": [
+    4.8,
+    6.75,
+    13.1
+   ],
+   "tris": 9000,
+   "tags": [
+    "harbor",
+    "boat"
+   ],
+   "kb": 1735,
+   "credit": "fishing-boat (1) (fishboat.FBX, a weathered trawler; maker placard painted out) (user download, licensed by the user)",
+   "origin": "keel-centre",
+   "note": "[harb2] bow +Z, keel at y 0, ~1.7 m draft"
+  },
+  {
    "name": "bollard_steel",
    "size": [
     0.34,
