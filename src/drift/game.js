@@ -29,6 +29,7 @@ import { DriftRemote } from './remote.js';
 import { Reflections } from './reflect.js';
 
 const H = 1 / 240;                                  // physics step
+const OFF_DIST = 8, OFF_TIME = 1.0;                  // [off] metres from the drivable surface, seconds sustained: back on the road
 const KEY = 'driftworld.save.v1';
 const DEFAULT_SETTINGS = { quality: 'auto', transmission: 'auto', steerAssist: 0.65, camera: 'chase', units: 'mph', master: 0.8, engine: 0.8, tires: 0.8, sfx: 0.9, gyroSens: 1, shake: 1, smoke: 'high' };
 const TIPS = [
@@ -564,9 +565,9 @@ export class Game {
   }
 
   resetCar() {
-    const road = this.level.road, v = this.veh, s = clamp(v.hintS - 8, road.sStart, road.sFinish);
+    const road = this.level.road, v = this.veh, nr = road.nearest(v.x, v.y ?? 0, v.z, 0, {}), s0 = road.loop && Math.abs(nr.s - v.hintS) > 150 ? v.hintS : nr.s, s = clamp(s0 - 8, road.sStart, road.sFinish);   // [off] from the true nearest point of the course
     const p = road.pose(s, 0, _S); v.reset(p.x, p.z, p.h, 0); v.hintS = s; v.y = road.surface(p.x, p.z, s, _S).y; v.t = 0; this.scoring.lose('RESET'); this.cam.init = false; this.fade = 0.6;
-    const R = this.run; if (R) { R.sink = null; R.fall = null; R.offT = 0; R.stuckT = 0; }   // [qa] R while sinking / fading off the edge: the pending respawn must not drag the car back down
+    const R = this.run; if (R) { R.sink = null; R.fall = null; R.offT = 0; R.stuckT = 0; R.near = null; }   // [qa] R while sinking / fading off the edge: the pending respawn must not drag the car back down
     this.skids && [0, 1, 2, 3].forEach((i) => this.skids.lift(i));
     this.damage && this.damage.reset();   // [dmg] R: a fresh car
   }
@@ -576,7 +577,7 @@ export class Game {
   // beyond it, for respawnOff.time seconds (default 1.5). The screen fades out while it counts, then the car is put back on
   // the nearest point of the course, facing along it, stopped. respawnToTrack() is public (multiplayer reuses it).
   watchOffTrack(dt) {
-    const R = this.run, road = this.level.road, v = this.veh; if (!R || !road || R.finished || R.free) return;
+    const R = this.run, road = this.level.road, v = this.veh; if (!R || !road || R.finished) return;   // [off] practice maps too (no points to lose)
     const def = MAPS[this.mapId] || {}, O = def.respawnOff || null, i = Math.max(0, Math.min(road.n - 1, Math.round(v.hintS / road.ds)));
     const below = (this.level.track.y(v.hintS) + (road.lift ? road.lift[i] : 0)) - (v.y ?? 0), beyond = Math.abs(v.t || 0) - (road.rw[i] + road.railOff);
     if (Math.abs(v.t || 0) < road.rw[i] + 0.3 && below < 1.5 && !R.fall) R.lastOnS = v.hintS;   // [coll] the last point the car was on the tarmac
@@ -598,25 +599,50 @@ export class Game {
       if (R.sink > 2.0) { R.sink = null; this.respawnToTrack(R.sinkS); }
       return;
     }
-    // [coll] any map: more than 25 m past the edge of the course, or 4 m under it, for 1.5 s = lost: back on the road
-    const far = Math.abs(v.t || 0) > road.rw[i] + road.railOff + 25 || below > 4;
-    const falling = below > 8 || (!!O && beyond > 0 && below > 2.5), off = falling || far || (!!O && beyond > (O.far ?? 14));
+    // [off] any map: the car's real 3D distance to the drivable surface (road.nearest: the whole course, so it cannot lose the
+    // car after a jump, a fall or a cut across a hairpin), ten times a second. More than OFF_DIST metres from it for ~1 s = lost:
+    // back on the road. Falling (far under the surface past its edge) fades within half a second. Circuits and the airfield
+    // count their runoff (up to the barrier line) as surface; a map can set respawnOff.edge.
+    const N = this.nearRoad(dt), dOff = N ? N.d : 0;
+    const gBeyond = N ? N.beyond + this._offEdge - road.railOff : beyond, gBelow = N ? -N.dy : below;   // past the rail line / under the surface
+    const falling = (N && N.beyond > 0.5 && gBelow > 8) || (!!O && gBeyond > 0 && gBelow > 2.5), off = falling || dOff > OFF_DIST;
     R.offT = off ? (R.offT || 0) + dt : 0;
-    const wait = falling ? 0.45 : (O && O.time) ?? 1.5;                                  // over the edge: black within half a second
-    if (R.offT > 0) this.fade = Math.max(this.fade, Math.min(1, R.offT / Math.min(wait, 0.35)) + dt * 1.4);
+    const wait = falling ? 0.45 : OFF_TIME;
+    if (R.offT > 0) this.fade = Math.max(this.fade, Math.min(1, (R.offT - (wait - Math.min(wait, 0.35))) / Math.min(wait, 0.35)) + dt * 1.4);   // black over the last 0.35 s only: a wide slide that comes back stays clear
     if (R.offT > wait) { R.offT = 0; this.respawnToTrack(); }
     // [hs] stuck off the road on any map (a ditch, a hollow, the nose in a bank): ~3 s with the pedal down and no
     // progress → a short fade and back on the course. (The R key does the same at any time: resetCar.)
-    if (!off && beyond > -0.6 && v.speed < 2 && (v.throttle > 0.3 || v.brake > 0.3)) R.stuckT = (R.stuckT || 0) + dt; else if (v.speed > 3.5 || beyond < -1.5) R.stuckT = 0;
+    // [off] measured as ground covered, not speed: a car wedged between a rock or a post and the slope rocks back and forth
+    // (its speed flickers over the old 3.5 m/s reset) without getting anywhere. Off the tarmac = any wheel off the road and
+    // kerbs, or the nearest drivable surface not under the car (the verge before the rail line counts too: ditches are there).
+    const offTar = (N ? N.beyond > 0.05 : beyond > -0.6) || (v.surf && v.surf.some((k) => k !== 'road' && k !== 'kerb'));
+    const K = R.stk || (R.stk = { x: v.x, z: v.z });
+    if (off || !offTar || !(v.throttle > 0.3 || v.brake > 0.3)) { K.x = v.x; K.z = v.z; R.stuckT = 0; }
+    else if (Math.hypot(v.x - K.x, v.z - K.z) > 3) { K.x = v.x; K.z = v.z; R.stuckT = 0; }   // (creeping along a bank at under 1 m/s is stuck too)
+    else R.stuckT = (R.stuckT || 0) + dt;
     if (R.stuckT > 2.6) this.fade = Math.max(this.fade, Math.min(1, (R.stuckT - 2.6) / 0.4) + dt * 1.4);
     if (R.stuckT > 3) { R.stuckT = 0; this.respawnToTrack(); }
   }
+  // [off] the closest point of the drivable surface (road.nearest over the whole course), refreshed ten times a second (and at
+  // once after a respawn). When the physics' local lookup has lost the road (it searches 18 m round v.hintS: a cut across a
+  // hairpin, a jump, a fall onto the leg below), v.hintS is moved to the true nearest point so grip and height follow again.
+  nearRoad(dt) {
+    const road = this.level.road, v = this.veh, R = this.run; if (!road || !R) return null;
+    if (this._offRoad !== road) { const def = MAPS[this.mapId] || {}, o = road.opts || {}; this._offRoad = road; this._offEdge = (def.respawnOff && def.respawnOff.edge) ?? (o.barrier === 'circuit' || o.style === 'pad' ? road.railOff : 0); R.near = null; }
+    R.nearT = (R.nearT ?? 0) - (dt || 0);
+    if (R.near && R.nearT > 0) return R.near;
+    R.nearT = 0.1; const N = R.near || (R.near = {}); road.nearest(v.x, v.y ?? 0, v.z, this._offEdge, N);
+    const local = Math.abs(v.t || 0) - (road.rw[Math.max(0, Math.min(road.n - 1, Math.round(v.hintS / road.ds)))] + this._offEdge), dS = Math.abs(N.s - v.hintS);
+    if (dS > 12 && local > N.beyond + 3 && (!road.loop || dS < 150) && Math.abs(N.dy) < 6) { v.hintS = N.s; road.surface(v.x, v.z, v.hintS, _S); v.s = _S.s; v.t = _S.t; }
+    return N;
+  }
   respawnToTrack(s) {
     const road = this.level.road, v = this.veh, tr = this.level.track; if (!road) return;
-    if (this.run) this.run.fall = null;   // [coll]
+    if (this.run) { this.run.fall = null; this.run.near = null; }   // [coll] [off]
     // [coll] a fair restart: a few metres before where the car left the tarmac (or went in), and if that is in a corner, back to
-    // the nearest straighter piece before it (up to 70 m), facing along the road, stopped
-    const q = road.project(v.x, v.z, v.hintS, {}), R0 = this.run;
+    // the nearest straighter piece before it (up to 70 m), facing along the road, stopped. [off] Without that point, the nearest
+    // point of the whole course (not of the window round the last progress, which a fall or a cut across can leave behind).
+    const nr = road.nearest(v.x, v.y ?? 0, v.z, 0, {}), q = { s: road.loop && Math.abs(nr.s - v.hintS) > 150 ? road.project(v.x, v.z, v.hintS, {}).s : nr.s }, R0 = this.run;
     let S0 = (s ?? (R0 && R0.lastOnS != null && Math.abs(R0.lastOnS - q.s) < 400 ? R0.lastOnS : q.s)) - 5;
     for (let k = 0, base = S0; k <= 35; k++) { const c = Math.abs(tr.curvature(base - k * 2)); if (c < 0.012) { S0 = base - k * 2; break; } }
     if (R0) R0.lastOnS = null;

@@ -687,6 +687,31 @@ export class Road {
     out.s = bs; out.t = bt; out.i = bj; out.f = bf;
     return out;
   }
+  // [off] The closest point of the drivable surface to (x, y, z), searched over the WHOLE course (not a window round a hint, so
+  // it cannot lose the car after a jump, a fall or a cut across a hairpin). Per segment: the lateral distance past the edge
+  // (half-width rw + `extra`, e.g. a circuit's runoff) and the height off the road plane at that edge (beyond 1 m of play),
+  // combined in 3D. out { d, s, t, i, beyond, dy }: d = metres from the drivable surface (0 on it), dy = car above (+) / below
+  // (-) the surface. ~2 k segments: a few hundred microseconds, so it is called a few times a second, not per physics step.
+  nearest(x, y, z, extra = 0, out = {}) {
+    const tr = this.track, px = tr.px, pz = tr.pz, py = tr.py, n = this.n, rwA = this.rw;
+    const i0 = this.iMin ?? 0, i1 = Math.min((this.iMax ?? n - 1), n - 1) - 1;
+    let bestD = Infinity, bi = i0, bf = 0, bt = 0, bb = 0, bdy = 0;
+    for (let i = i0; i <= i1; i++) {
+      const ax = px[i], az = pz[i], bx = px[i + 1] - ax, bz = pz[i + 1] - az, L2 = bx * bx + bz * bz || 1e-6;
+      // cheap reject: the segment's start further away in plan than the best 3D distance + the edge + the segment's length
+      const qx = x - ax, qz = z - az, q2 = qx * qx + qz * qz, lim = bestD + Math.max(rwA[i], rwA[i + 1]) + extra + tr.ds * 1.5 + 0.5;
+      if (q2 > lim * lim) continue;
+      let f = (qx * bx + qz * bz) / L2; f = f < 0 ? 0 : f > 1 ? 1 : f;
+      const dx = qx - bx * f, dz = qz - bz * f, lat = Math.sqrt(dx * dx + dz * dz), sgn = (dx * -bz + dz * bx) > 0 ? 1 : -1;
+      const rw = rwA[i] + (rwA[i + 1] - rwA[i]) * f, edge = rw + extra, beyond = lat > edge ? lat - edge : 0;
+      const tc = Math.min(lat, rw) * sgn, lift = this.lift[i] + (this.lift[i + 1] - this.lift[i]) * f, tb = Math.tan(this.bank[i] + (this.bank[i + 1] - this.bank[i]) * f);
+      const yR = py[i] + (py[i + 1] - py[i]) * f + lift - tc * tb, dy = y - yR, v = Math.max(0, Math.abs(dy) - 1.0);
+      const d = Math.sqrt(beyond * beyond + v * v);
+      if (d < bestD - 1e-3) { bestD = d; bi = i; bf = f; bt = lat * sgn; bb = beyond; bdy = dy; }
+    }
+    out.d = bestD; out.i = bi; out.s = (bi + bf) * tr.ds; out.t = bt; out.beyond = bb; out.dy = bdy;
+    return out;
+  }
   // surface under (x,z): out { y, grip, kind, s, t, onRoad }
   surface(x, z, hint, out = {}) {
     const tr = this.track; this.project(x, z, hint, out);
