@@ -69,7 +69,7 @@ export async function instProp(level, A, name, list, opts = {}) {
   // the car's reflection probe sees the near ones through the far version too (reflect.js layers: probeOnly / noProbe)
   const probeM = lodParts.length ? band(lodParts, true) : [];
   for (const im of probeM) { im.castShadow = false; im.userData.probeOnly = true; } if (probeM.length) for (const im of nearM) im.userData.noProbe = true;
-  const far2 = (opts.far || 400) ** 2, lod2 = lodParts.length ? (opts.lodDist || (autoLod ? 130 : 260)) ** 2 : Infinity;
+  const far2 = (opts.far || 400) ** 2, lod2 = lodParts.length ? ((opts.lodDist || (autoLod ? 130 : 260)) * ((level.q && level.q.lodK) || 1)) ** 2 : Infinity;   // [gapE] level.q.lodK: laptop tiers switch to the far version sooner
   const fill = (meshes, idx, k, bb) => {
     for (const im of meshes) {
       const A1 = im.instanceMatrix.array, C1 = CS && im.instanceColor ? im.instanceColor.array : null;

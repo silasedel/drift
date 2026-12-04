@@ -134,7 +134,7 @@ const GradeShader = {
 export const QUALITY = {
   low:    { pixelRatio: 0.75, bloom: false, antialias: false, bloomScale: 0.25, drawDistance: 0.6, particles: 0.4, shadows: false, rays: 0,
             photo: { taa: false, msaa: 0, fxaa: true, ao: 0, haze: 0, mb: 6, dof: 0, bloomMips: 4, probe: 0, probeSize: 64, planar: 0, farShadow: 0, lampShadow: 0 } },
-  medium: { pixelRatio: 1.1,   bloom: true,  antialias: false, bloomScale: 0.35, drawDistance: 0.8, particles: 0.7, shadows: true, shadowSize: 1024, shadowExtent: 380, rays: 12,
+  medium: { pixelRatio: 1.1,   bloom: true,  antialias: false, bloomScale: 0.35, drawDistance: 0.8, particles: 0.7, shadows: true, shadowSize: 1024, shadowExtent: 300, rays: 12,
             photo: { taa: true, msaa: 0, fxaa: true, ao: 4, haze: 3, rays: 0, mb: 14, dof: 16, bloomMips: 4, probe: 1, probeSize: 128, probeEvery: 2, reflectSmall: false, planar: 0.35, planarEvery: 2, farShadow: 1024, lampShadow: 512 } },
   // [tier] medium-high: what 'auto' starts laptops with integrated graphics (Intel Iris / UHD, AMD Radeon APUs) on. Medium's
   // pixel ratio with high's look where it is cheap (2048 shadows, the far shadow map, sun rays, more AO and haze taps, a sharper

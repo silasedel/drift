@@ -334,7 +334,7 @@ export async function dressRoadside(level, A, progress) {
 
   // ================================================================ [nat] planting for the nature maps
   const N = NATURE[id], simplex = new Simplex(id.length * 17 + 3), noise = (x, z) => simplex.noise2(x, z);
-  const q = level.q.scatter, lod = Math.round(Math.max(70, Math.min(240, 60 + 110 * q)) * ((N && N.lodK) || 1)), rockSpots = [];
+  const q = level.q.scatter, lod = Math.round(Math.max(70, Math.min(240, 60 + 110 * q)) * ((N && N.lodK) || 1) * (level.q.lodK || 1)),   /* [gapE] level.q.lodK: laptop tiers */ rockSpots = [];
   const inside = makeInside(tr);                                     // closed circuits keep their infield open
   const lodH = Math.round(Math.max(50, lod * 0.5));                  // heavy scans (the broadleaf oaks, 1.9-2.9k triangles) hand over to their impostor earlier
   const heavy = (name) => { const i = A.propInfo && A.propInfo(name); return !!i && i.tris > ((N && N.heavyAt) || 1800); };   // [assets] N.heavyAt: maps whose main trees should keep the full mesh range

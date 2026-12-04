@@ -177,7 +177,7 @@ function facadeGrid(name, parts, glassLum) {
 // pass of 6e8f69d: the same heads, the same colors. list: [x, yHead, z, height to the ground, color, ornamental 0/1]
 function lampCones(level, list) {
   if (!list.length) return null;
-  const geo = new THREE.CylinderGeometry(0.06, 1, 1, 14, 3, true); geo.translate(0, -0.5, 0);   // apex at 0, base at -1
+  const lite = !!(level.q && level.q.lodK), geo = new THREE.CylinderGeometry(0.06, 1, 1, lite ? 10 : 14, lite ? 1 : 3, true); geo.translate(0, -0.5, 0);   // apex at 0, base at -1; [gapE] laptop tiers: 20 triangles a cone (was 84)
   const n = list.length, im = new THREE.InstancedMesh(geo, null, n), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), S = new THREE.Vector3(), C = new THREE.Color();
   list.forEach((c, i) => { const h = c[3] - 0.25, r = c[5] ? h * 0.42 : h * 0.62; M.compose(V.set(c[0], c[1] - 0.25, c[2]), Q.identity(), S.set(r, h, r)); im.setMatrixAt(i, M); im.setColorAt(i, C.set(c[4])); });
   const mat = new THREE.ShaderMaterial({

@@ -11,8 +11,8 @@ import { buildContent } from './content.js';
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _v4 = new THREE.Vector4(), _up = new THREE.Vector3(0, 1, 0), _m1 = new THREE.Matrix4(), _m2 = new THREE.Matrix4();
 
 export const LEVEL_QUALITY = {
-  low:    { maxTexels: 3.0e6, clipN: 80,  clipLevels: 6, scatter: 0.35, treeDist: 900 },
-  medium: { maxTexels: 6.0e6, clipN: 104, clipLevels: 6, scatter: 0.65, treeDist: 1300 },
+  low:    { maxTexels: 3.0e6, clipN: 80,  clipLevels: 6, scatter: 0.35, treeDist: 900, lodK: 0.6 },
+  medium: { maxTexels: 6.0e6, clipN: 104, clipLevels: 6, scatter: 0.65, treeDist: 1300, lodK: 0.7 },   // [gapE] lodK: full-detail meshes (trees, LOD props) out to 0.7x the distance
   high:   { maxTexels: 1.0e7, clipN: 128, clipLevels: 6, scatter: 1.0,  treeDist: 1800 },
   ultra:  { maxTexels: 1.3e7, clipN: 160, clipLevels: 6, scatter: 1.3,  treeDist: 2400 },
 };
