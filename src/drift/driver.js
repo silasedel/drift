@@ -259,7 +259,27 @@ async function pose(src, fit) {
     const mats = (Array.isArray(m.material) ? m.material : [m.material]).map((mm) => (/skin/i.test(mm.name) ? src.skinM : src.clothM));
     out.push({ geo: ng, mat: mats.length > 1 ? mats : mats[0] });
   }
+  if (fit.helmet) out.push(...helmet(B('Head'), B('HeadTop_End')));
   return out;
+}
+// [f1] fit.helmet (the open-cockpit formula car): a plain full-face helmet, no markings: a white shell open at the neck and a
+// dark visor band, over the posed head (level, facing the car's nose), in the same car body frame as the baked figure
+let helmetMats = null;
+function helmet(head, top) {
+  if (!head) return [];
+  helmetMats = helmetMats || [
+    new THREE.MeshPhysicalMaterial({ name: 'driver:helmet', color: 0xe6e7e4, roughness: 0.32, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.08 }),
+    new THREE.MeshPhysicalMaterial({ name: 'driver:visor', color: 0x07090c, roughness: 0.06, metalness: 0.5, clearcoat: 1, clearcoatRoughness: 0.03 }),
+  ];
+  const h = wp(head), up = top ? wp(top).sub(h).normalize() : V(0, 1, 0);
+  const back = V(0, 0, 1).addScaledVector(up, -up.z).normalize(), right = up.clone().cross(back).normalize();
+  const c = h.clone().addScaledVector(up, top ? wp(top).distanceTo(h) * 0.45 : 0.09).addScaledVector(back, -0.04);   // (the face is ahead of the head bones' axis)
+  const M = new THREE.Matrix4().makeBasis(right, up, back).setPosition(c), R0 = 0.136;   // (a real helmet: ~0.27 m wide, 0.29 tall, 0.31 long)
+  const shell = new THREE.SphereGeometry(R0, 36, 24, 0, Math.PI * 2, 0, Math.PI * 0.86);
+  shell.scale(1, 1.05, 1.13);
+  const visor = new THREE.SphereGeometry(R0 * 1.012, 28, 8, Math.PI * 1.5 - 0.62, 1.24, Math.PI * 0.37, Math.PI * 0.17);
+  visor.scale(1, 1.05, 1.13);
+  return [[shell, 0], [visor, 1]].map(([g, k]) => { g.applyMatrix4(M); g.computeBoundingSphere(); return { geo: g, mat: helmetMats[k] }; });
 }
 // a world-space axis in a bone's parent frame is what premultiply needs on its local quaternion
 function _v3(bone, axisW) {

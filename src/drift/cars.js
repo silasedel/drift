@@ -57,6 +57,13 @@ export const TUNE = {
   r35: { muF: 1.14, muR: 1.12, slipPeakA: 0.14, steerLock: 0.82, yawInertia: 1.05, cgH: 0.46, rearSplit: 0.85, awd: 'attesa', awdSlip0: 0.03, awdRate: 16 },                          // heavy, grippy, rear-biased AWD
   tesla: { midGripR: 0.3, rearSplit: 0.5, muF: 1.1, muR: 1.14, slipPeakA: 0.145, steerLock: 0.82, steerRate: 5.8, yawInertia: 1.15, cgH: 0.42, gearGrip: 1.9 },       // 2.2 t, low CG, tri-motor AWD, no traction control
   // ---- [b2] end
+  // ---- [f1] the 2011 Formula 1 car: slicks (~1.5x a road tire's grip), 4.5 m2 of downforce area (clA: ~1.3 t at 250 km/h,
+  // through the same load path as every car's aero), 5 g of brake, a 10:1 rack, a 0.28 m center of gravity, seamless shifts
+  // and a light 18,000 rpm V8. The rears hold: more rear grip than any car (rearGripK), a short slip peak and a slide that
+  // keeps little of it (tireSlide), so it grips, it does not drift. Measured with dev/driftrig.mjs bench and a lap of circuit.
+  f1: { muF: 1.6, muR: 1.7, rearGripK: 1.7, slipPeakA: 0.11, tireSlide: 0.75, steerLock: 0.5, steerRate: 8, steerHigh: 0.5, yawInertia: 0.85, cgH: 0.28,
+    clA: 4.5, aeroBal: 0.45, brakeForceK: 4.5, brakeBias: 0.58, gearGrip: 0.55, shiftTime: 0.03, launchRpm: 11000, engineInertia: 0.05, reverse: 7, pitchGain: 0.0015, rollGain: 0.0015 },
+  // ---- [f1] end
   skoll: { diffTBR: 2.5, gearGrip: 0.8, assistDamp: 0.24, muF: 1.25, muR: 1.35, slipPeakA: 0.125, slideR: 0.84, steerLock: 0.599, spool: 2.4, boostLow: 0.48, boostAt: 0.3, boostBand: 0.22, boostExp: 1.3, cdA: 0.72, clA: 3.0, aeroBal: 0.34, cgH: 0.41, driftLimit: 0.6 },
 };
 
@@ -257,6 +264,9 @@ export const STATS = {
   rtr: [6.0, 7.0, 5.5, 9.5, 5.5], rival: [7.0, 7.5, 8.5, 7.0, 8.0], sturm: [7.5, 8.5, 9.5, 4.0, 9.5], veloce: [8.5, 8.0, 3.5, 6.0, 3.0],
   c6: [8.5, 8.5, 5.0, 7.5, 7.5], r35: [8.0, 9.5, 9.0, 2.5, 8.5], tesla: [7.0, 10.0, 8.0, 1.5, 7.5], tempesta: [9.0, 9.5, 8.5, 3.0, 9.0],
   skoll: [10.0, 10.0, 7.5, 3.5, 9.5],
+  // [f1] the 2011 Formula 1 car: top of acceleration (0-200 in ~5 s), control (~3.9 g, the rears never let go) and braking
+  // (~13 m from 100 km/h against 34-43 m); speed is top speed (330 km/h, below the Jesko's 480); drift 1 (it will not hold a slide)
+  f1: [9.0, 10.0, 10.0, 1.0, 10.0],
 };
 export function ratings(S) {
   const M = measured(S), r1 = (x) => Math.round(x * 10) / 10;

@@ -1,0 +1,37 @@
+{
+ "id": "f1",
+ "src": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/2011-redbull-rb7/source/rb7_uv0.blend",
+ "texdir": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/2011-redbull-rb7/clean",
+ "_notes": "rb7_uv0.blend = tools/cars/scripts/f1_src.py on the archive's rb7.glb (first UV set only); clean/ = tools/cars/scripts/f1_livery.py run on the archive's textures/ (every logo, name and number painted out)",
+ "L": 4.95,
+ "fwd": "-y",
+ "noDefaultRoles": true,
+ "wheelObj": "RIM_|GEO_TYRE|DISK_",
+ "hubObj": "CALIPER_",
+ "notWheel": "steering|suspension",
+ "sidewall": false,
+ "maxTex": 2048,
+ "glow": {"lamp": null, "interior": null},
+ "roles": [
+  ["CALIPER_", "caliper"],
+  ["DISK_|\\|BRAKE$", "disc"],
+  ["Tyre_thread|tyre_side", "tire"],
+  ["rb_rims", "wheel"],
+  ["RAINLIGHT|FER_BLGLOWA", "lamp_tail"],
+  ["\\|mirrors$", "mirror"],
+  ["\\|glass$", "glass"],
+  ["carbon_fiber|cockpit_cf|steering_carbon", "carbon"],
+  ["CLEARLED|sw_decals|digi_speed|generic_lcd|int_digi_inds|int_infopod|steeringwheel|\\|cockpit$", "interior"],
+  ["\\|body(_0)?$", "paint"],
+  ["\\|Metal$", "chrome"],
+  ["generic_main", "textured"]
+ ],
+ "tex": {
+  "^paint:body": {"base": "f1_body_mask"},
+  "^tire:": {"base": "f1_tire"},
+  "^(wheel|rim):rb_rims": {"base": "f1_rims"},
+  "^textured:generic_main": {"base": "f1_generic"},
+  "^disc:BRAKE": {"base": "f1_generic"},
+  "^interior:cockpit$": {"base": "f1_cockpit"}
+ }
+}

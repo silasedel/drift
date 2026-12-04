@@ -193,3 +193,10 @@ try:
 except ImportError:
     pass
 # ---- [b2] end
+# ---- [f1] the 2011 Formula 1 car (roster_f1.py): its own 'formula' class, last in the garage, no plates
+try:
+    import roster_f1 as _f1, sys as _sys
+    _f1.merge(_sys.modules[__name__])
+except ImportError:
+    pass
+# ---- [f1] end

@@ -1458,6 +1458,55 @@
         "lowSpeed": "counter-phase",
         "highSpeed": "in-phase"
       }
+    },
+    "f1": {
+      "name": "Grand Prix Car (2011) - 2011-season Formula 1 car (model: the 2011 championship-winning car)",
+      "power": {
+        "kW": 560,
+        "hp": 750,
+        "rpm": 17500,
+        "note": "2011 2.4 V8s were quoted at 740-760 hp; est 560 kW"
+      },
+      "torque": {
+        "Nm": 310,
+        "rpm": 14500,
+        "note": "est; not published"
+      },
+      "redline": 18000,
+      "massKg": 640,
+      "massNote": "the 2011 regulations' minimum weight with the driver (Article 4.1)",
+      "weightFront": 0.46,
+      "weightNote": "2011 regulations: at least 291 kg of the 640 kg on the front axle (0.455)",
+      "wheelbaseMm": 3320,
+      "trackFMm": 1445,
+      "trackRMm": 1450,
+      "widthMm": 1800,
+      "tireF": "245 mm wide, 660 mm diameter, 13 in rim (front)",
+      "tireR": "325 mm wide, 660 mm diameter, 13 in rim (rear)",
+      "tireCompound": "dry racing slicks (2011 single-supplier tire, front 245 mm / rear 325 mm wide, 660 mm diameter, 13 in rims)",
+      "drivetrain": "RWD, mid engine",
+      "diff": "electronically controlled hydraulic limited-slip",
+      "gearbox": {
+        "type": "7-speed seamless-shift sequential (semi-automatic, paddles)",
+        "note": "team ratios not published; cars.js spreads seven ratios from the top speed"
+      },
+      "steeringRatio": 10,
+      "steeringNote": "about one turn lock to lock; road-wheel lock not published (tight: hairpins are taken near full lock), set in the game by cars.js TUNE.f1 (carspecs clamps lock to 31.5-46 deg)",
+      "aero": {
+        "clA": 4.5,
+        "cdA": 1.05,
+        "note": "est: downforce ~1.3 t at 250 km/h, about twice the car's weight near its top speed; drag sized to a 330 km/h top speed in Monza-like trim"
+      },
+      "topKmh": 330,
+      "zeroTo100": 2.6,
+      "sources": [
+        "https://en.wikipedia.org/wiki/Red_Bull_RB7",
+        "https://en.wikipedia.org/wiki/2011_Formula_One_World_Championship",
+        "https://en.wikipedia.org/wiki/Renault_RS27",
+        "FIA 2011 Formula One Technical Regulations (Art. 4.1 weight, 5.1 engine 2.4 L V8, 5.1.4 18,000 rpm limit, 9.1 gearbox 7 speeds, 12 tires)"
+      ],
+      "confidence": "high for mass, rpm limit, engine, gearbox, tire sizes, width; est for power curve, torque, tracks, aero",
+      "tireNote": "written out (not as 245/660R13) on purpose: dev/carspecs.mjs then leaves the formula car out of the tire-width grip table, so the road cars' tire mean (cars.js TIRE_MEAN, which every car's grip is normalized to) is unchanged; its slick grip is set in cars.js TUNE.f1"
     }
   },
   "steeringMethod": "steerLockDeg = inner road-wheel angle at full lock, derived from published minimum turning radius via Ackermann geometry (outer: asin(L/R)); where turns or ratio was published the derived lock cross-checks within ~5% (S2000, IS300, C6). Ratios marked est assume ~15:1 typical of the era.",

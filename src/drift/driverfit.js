@@ -38,6 +38,8 @@ export const DRIVER_FIT = {
   tempesta: { seat: [-0.381, 0.13, -0.02], back: 22, cush: 19, wheel: [-0.381, 0.7, -0.475], r: 0.17, tilt: 16, pedal: [0.32, -1.04], pedalAng: 60 },
   skoll: { seat: [-0.334, 0.19, 0.02], back: 22, cush: 17, wheel: [-0.334, 0.69, -0.5], r: 0.15, tilt: 25, pedal: [0.28, -1.08], pedalAng: 70 },
   tesla: { seat: [-0.395, 0.43, 0.194], back: 19, cush: 15, wheel: [-0.395, 0.85, -0.29], r: 0.17, tilt: 20, pedal: [0.42, -0.84], pedalAng: 60 },
+  // [f1] the formula car: center seat, lying back with the feet up in the nose, a small wheel close to the chest, a helmet
+  f1: { seat: [0, 0.1, -0.33], back: 40, cush: 20, wheel: [0, 0.583, -0.747], r: 0.12, tilt: 30, pedal: [0.33, -1.3], pedalAng: 70, footR: 0.09, footL: 0.09, helmet: true },
 };
 
 /** the fit for a manifest entry: the measured table, else a rough one from the manifest's driver points */

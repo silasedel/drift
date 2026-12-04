@@ -244,6 +244,10 @@ Object.assign(VOICES, {
   // S14 Rocket Bunny drift build: front-mount, straight-through exhaust, loud anti-lag-ish crackle
   s14rb: { ...VOICES.kite, formants: [[160, 1.3, 5], [500, 2.2, 6], [1350, 2.8, 7], [3300, 2.4, 6]], drive: 1.5, intake: 0.75, burble: 1.1, seed: 439,
     turbo: { ...TURBO, whistle: 1.3, hiss: 1.2, bov: 1.5, flutter: 0.9, f0: 2100, f1: 5800 } },
+  // [f1] 2011 Formula 1 2.4 V8 to 18,000 rpm: a flat-plane, naturally aspirated V8 (the Jesko's flat-plane recipe without
+  // its turbos), needle-sharp even pulses, higher formants and a hard top; the revs themselves carry the pitch (1200 Hz firing at the limit)
+  f1: { ...VOICES.skoll, on: [1.6, 8], off: [3.5, 12], cylVar: 0.04, offVar: 0.16, bankGain: 0.85, formants: [[220, 1.2, 3], [700, 2.2, 5], [1900, 2.8, 7], [4200, 2.6, 6]],
+    lp: [2200, 12000], hp: 40, tilt: 10, lope: 0.02, jitter: 5, intake: 0.7, hiss: 0.9, burble: 0.5, tick: 0.3, top: 0.5, seed: 443 },
   // Aventador 6.5 V12 to 8700: dense 6th order, a scream on top, single-clutch shift bark
   tempesta: { ...ENGINES.v12, on: [2.2, 9.5], formants: [[170, 1.2, 2], [600, 2.2, 5], [1650, 2.8, 7], [3600, 2.5, 6]], lp: [1800, 10500], tilt: 8, drive: 1.0, gain: 0.85, top: 0.7, seed: 421 },
 });
@@ -455,6 +459,9 @@ const CAR_SMP = {
   skoll: { bands: [['v8_idle'], ['v8_low'], ['f40_2800'], ['f40_5900'], ['v10_high']], eq: [0, 3, 5], gain: 0.95, pop: [1, 0.8, 0.7, 0.8, 1], layer: 0.3 },
   sturm: { bands: [['rs_2200'], ['v6_low'], ['rs_4750', 0.75], ['rs_6250'], ['rs_7200'], ['rs_8750']], eq: [0, 2, 2], gain: 1.05, pop: [0.4, 0.1, 0.4, 0, 1.15], layer: 0.15 },
   tempesta: { bands: [['v12_idle'], ['v12_mid'], ['v12_high'], ['v10_high']], eq: [0, 2, 3], gain: 1.08, pop: [0.6, 0.35, 0.6, 0.3, 1], layer: 0.2 },
+  // [f1] the 2.4 V8 at 4500-18,000 rpm: the road V8's mid loop at idle, the flat-plane F40 loop through the middle and the V10's
+  // top loop above, each re-pitched to the live revs (the top one ~2x at the limit: the scream), the synth voice carries more of it
+  f1: { bands: [['v8_mid'], ['f40_5900'], ['v10_high']], eq: [-4, 2, 6], gain: 0.95, pop: [0.5, 0.3, 0.5, 0.2, 1.1], layer: 0.45 },
 };
 CAR_SMP.s14rb = { ...CAR_SMP.s14, eq: [2, 5, 6], gain: 1.05, pop: [1, 0.9, 0.85, 0.65, 1.0], layer: 0.5 };
 CAR_SMP.e46 = { ...CAR_SMP.ronin, eq: [-1, 3, 3], pop: [0.4, 0.1, 0.4, 0, 1.05], layer: 0.45 };
@@ -470,7 +477,7 @@ const LOOP_LUFS = { e_r34_off_2100: -16.5, e_r34_on_2100: -15.8, e_r34_on_2900: 
 //    (the EV at -14 dB, nothing above +4). Missing ids: 0.
 const CAR_DB = { tesla: -14, brz: -2.5, gr86: -2, altezza: -1.5, s14: -1, s13: -0.5, laurel: 0, missile: 0, ae86: 0, fc3s: -0.5, spindle: 0,
   kaiju: -0.5, r35: -0.5, r32: -0.5, ronin: 0, r33: 0.5, a90: 0, z33: 0.5, s2000: 1, e30: 1.5, s14rb: 1.5, rtr: 1, brawler: 1.5, c6: 1.5,
-  skoll: 2.5, sturm: 3, veloce: 4, rival: 4, tempesta: 4 };
+  skoll: 2.5, sturm: 3, veloce: 4, rival: 4, tempesta: 4, f1: 4 };   // [f1] a 2011 F1 V8: as loud as the loudest (~130 dB at the car)
 // measured Dec 3 (dev/engine_loud.js; reference = median car, -23.8 dB RMS over both pulls, pre-dynamics)
 const CAR_CAL = { ae86: -2.4, s13: 0.1, laurel: 0, e30: -2.5, fc3s: 0.6, altezza: -0.2, gr86: -4.2, brz: -1.8, s14: 1.3, s14rb: -0.9, missile: 1, s2000: -3.6, z33: 0.3, spindle: 1.4, kaiju: 0.9, r32: -2.1, r33: -1.7, ronin: -1.3, a90: 0, brawler: -0.8, rtr: -1.3, rival: 0.6, c6: -1.1, r35: 0, sturm: 0.6, veloce: 1.6, tempesta: 0.6, skoll: 0.7, tesla: 9.6 };
 const carDb = (car) => { const k = CAR_DB[car.id] !== undefined || CAR_CAL[car.id] !== undefined ? car.id : likeId(car); return (CAR_DB[k] || 0) + (CAR_CAL[k] || 0); };

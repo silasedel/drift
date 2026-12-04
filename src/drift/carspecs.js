@@ -33,4 +33,5 @@ export const CAR_REAL = {
   veloce: {lock:34.8,ratio:16,wf:0.42,wF:245,wR:335,cmp:"summer",kg:1235},
   tempesta: {lock:36.7,ratio:13,wf:0.43,wF:255,wR:355,cmp:"track",kg:1575,rs:3},
   skoll: {lock:39.1,ratio:15.6,wf:0.42,wF:265,wR:325,cmp:"track",kg:1420,rs:3},
+  f1: {ratio:10,wf:0.46,cmp:"track",kg:640},
 };

@@ -1,0 +1,8 @@
+{
+ "f1": {
+  "exhausts": [[-0.33, 0.25, 1.22], [0.33, 0.25, 1.22]],
+  "driver": {"hip": [0.0, 0.24, -0.5], "wheel": [0.0, 0.583, -0.747]},
+  "headColor": "#fff3e0",
+  "_notes": "no plates (single-seater); exhausts: the low blown-diffuser exits ahead of the rear wheels; driver: the measured fit is DRIVER_FIT.f1 in src/drift/driverfit.js"
+ }
+}

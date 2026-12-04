@@ -56,6 +56,21 @@ reduction 7.56:1) and Car and Driver test (Plaid); Nissan Heritage Collection an
 Center (C6 ZR1 specifications); Toyota pressroom (GR Supra); gtspirit / RTR Vehicles (Mustang RTR); docs/car_specs.json.
 R32/R33 gearbox: the 5-speed FS5R30A (3.214 / 1.925 / 1.302 / 1.000 / 0.752, final 4.111).
 
+## Formula car (Dec 3) — `tools/cars/scripts/roster_f1.py`
+
+| id | car | model download (source-models/incoming/…) | author / license | changes |
+|---|---|---|---|---|
+| f1 | Grand Prix Car (2011) | `2011-redbull-rb7` — Sketchfab "2011 Red Bull RB7" (GLB with textures) | game-derived model (material and texture names follow a racing game's naming); not named; no license file | the team livery and every sponsor logo, driver name and race number painted out of the body atlas (painted panels become a plain paint mask, logos printed on bare carbon become carbon), tire-maker and tread-pattern lettering out of the sidewalls, wheel-maker lettering out of the rims, sponsor lettering out of the floor atlas, the homologation sticker out of the cockpit (`f1_livery.py`); first UV set only (`f1_src.py`); no plates (a single-seater has none); the in-game credits list does not name it (credited here and in `public/credits.txt` only) |
+
+### Specs, Formula 1 car
+
+The 2011 season: FIA 2011 Formula One Technical Regulations (640 kg minimum with the driver, at least 291 kg on the front
+axle; 2.4 L 90° V8 limited to 18,000 rpm; 7 forward gears; 245 mm front / 325 mm rear dry tires, 660 mm diameter, 13 in
+rims; 1800 mm maximum width); Wikipedia "Red Bull RB7", "2011 Formula One World Championship", "Renault RS27" (about
+750 hp at ~17,500 rpm; seamless-shift 7-speed). Torque (~310 Nm), tracks, downforce (clA 4.5 m², ~1.3 t at 250 km/h) and
+drag are estimates; docs/car_specs.json (`f1`). Engine loudness: an F1 V8 is among the loudest racing engines (~130 dB at
+the car), so `CAR_DB` puts it with the loudest cars (+4 dB).
+
 ## Title intro sting [intro]
 
 From the user's own SFX library (`~/Downloads/SFX/03_Other SFX/`), trimmed and encoded to Ogg Opus 96 kbps with ffmpeg:

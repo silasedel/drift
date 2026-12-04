@@ -35,6 +35,10 @@ Car models, second batch [b2]
 - Nissan GT-R (R35, LB-Works): Sketchfab, '2015 LB-Works Nissan GT-R R35 Ver.1 Wing' (2015-lb-works-nissan-gt-r-r35-ver1-wing.zip). Author/license: not stated (material naming follows a racing game).
 - Tesla Model S Plaid: Sketchfab, '2023 Tesla Model S Plaid' (GLB). Author/license: not stated.
 
+Formula car [f1]
+
+- Grand Prix Car (2011): Sketchfab, '2011 Red Bull RB7' (2011-redbull-rb7.zip, GLB). Author/license: not stated (material naming follows a racing game); team livery, sponsor logos, names, numbers and tire / wheel lettering painted out, shown in plain paint.
+
 Real-world car specifications: docs/car_specs.json in the project (sources per car).
 
 Driver figure: MPFB2 / MakeHuman human (CC0).
