@@ -47,9 +47,11 @@ export function analyse(id, def = MAPS[id]) {
   let far = { d: 1e9 }, throat = { d: 1e9, need: 0 }, dy = { v: 0 };
   const railOff = road.railOff;
   const a0 = loop ? Math.round(tr.s0 / ds) : 0, a1 = loop ? a0 + N : tr.n;            // a closed circuit is scanned over one lap, distances along it both ways round
+  const inLoop = (s) => (tr.tags || []).some((g) => g.tag === 'loop' && s > g.s0 - 100 && s < g.s1 + 100);   // (its approach and exit pass under and over it too)
   for (let i = a0; i < a1; i += 2) for (let j = i + Math.ceil(40 / ds); j < a1; j += 2) {
     const d = Math.hypot(tr.px[i] - tr.px[j], tr.pz[i] - tr.pz[j]), arc = (loop ? Math.min(j - i, N - (j - i)) : j - i) * ds;
     if (arc < 40) continue;
+    if (arc > FAR_ARC && inLoop(i * ds) && inLoop(j * ds) && Math.abs(tr.py[i] - tr.py[j]) > 7) continue;   // [gapB] a loop bridge: its turns stack over each other, far enough apart in height
     if (arc > FAR_ARC) {
       if (d < far.d) far = { d, a: i * ds - road.sStart, b: j * ds - road.sStart };
       if (d < 90) { const h = Math.abs(tr.py[i] - tr.py[j]) / d; if (h > dy.v) dy = { v: h, a: i * ds - road.sStart, b: j * ds - road.sStart, d, h: Math.abs(tr.py[i] - tr.py[j]) }; }

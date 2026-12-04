@@ -501,7 +501,7 @@ MAPS.sakura = {
   terrain: { ...terrain, margin: 560 }, shadowExtent: 70,
   road: { closureProps: false, barrier: 'guardrail', railOffset: 1.1, shoulder: 'grass', centre: 'double', lineColor: 0xe8e8e2, kerbs: false, ...ends(SAKURA_PRE, SAKURA_POST), tex: { asphalt: 'asphalt', rail: 'metal_rail', concrete: 'concrete' },   // [gapB] smooth, fresh, fast mountain tarmac (was the cracked asphalt_worn)
     railMode: sakuraRail, railPaint: 0xe9e9e4, fallOff: true, railTidy: { minRun: 32, fillGap: 26, end: 6 } },   // [sak] no rail stubs; free ends flare and turn down (road.js)
-  track: { stats: { km: 8.5, corners: 60 }, ds: 2, smooth: 12, lead: 40, tail: 60, start: { x: 0, z: 0, y: 600, heading: 20 }, defaults: { w: 9, rw: 3.4, rim: 64, run: 140, river: 0, mamp: 0.7, rough: 0.6, terrace: 0, cliffW: 18 },   // [gapB] narrow like a real touge (was w 11, rw 5.0)
+  track: { stats: { km: 8.5, corners: 60 }, ds: 2, smooth: 12, lead: 40, tail: 60, start: { x: 0, z: 0, y: 630, heading: 20 }, defaults: { w: 9, rw: 3.4, rim: 64, run: 140, river: 0, mamp: 0.7, rough: 0.6, terrace: 0, cliffW: 18 },   // [gapB] narrow like a real touge (was w 11, rw 5.0)
     // EXTREME: the longest map (7.4 km, narrow like a real pass). A descent at up to 12 %: summit esses, [gapB] a climb over the Kannon spur along a
     // stone-walled gutter, the crest and the Kamikaze Drop (12 %, a compression halfway), a ladder of three hairpins, the
     // balcony, [gapB] the Ridge Esses (climbing), a gallery tunnel, more hairpins, the Twins, [gapB] the Stacked Ladder (four hairpins
@@ -562,6 +562,10 @@ MAPS.sakura = {
       S(14, { g: -3, tag: 'bridge', rw: 2.7 }), S(60, { g: -3, tag: 'bridge', gap: 1, dropL: 40, dropR: 40, rw: 2.7 }), S(14, { g: -3, tag: 'bridge', gap: 0, dropL: 0, dropR: 0, rw: 2.7 }), S(30, { g: -4, rw: 3.4 }),   // [gapB] the narrow old bridge over the side gorge (one and a half lanes)
       A(90, -60, { g: -1 }), A(80, 60),                                               // 23-24 Valley Esses
       S(20, { g: -2, tag: 'bridge' }), S(100, { g: -2, tag: 'bridge', gap: 1, dropL: 36, dropR: 36 }), S(20, { g: -2, tag: 'bridge', gap: 0, dropL: 0, dropR: 0 }),                                             // the gorge bridge
+      // [gapB] the Loop Bridge (after Kawazu-Nanadaru): a concrete viaduct winding down two full turns stacked over each other,
+      // R36 at 6 %, guardrails, the deck above or below in view the whole way round; LOOP BRIDGE for a clean pass (sakura_extras.js)
+      S(30, { g: -2, rw: 3.0, tag: 'loop', gap: 1, dropL: 30, dropR: 30 }), A(36, -360, { g: -6, tag: 'loop' }), S(24, { g: -6, tag: 'loop' }), A(36, -360, { g: -6, tag: 'loop' }),
+      S(30, { g: -2, tag: 'loop', gap: 0, dropL: 0, dropR: 0, rw: 3.4 }), A(70, 40, { g: -1 }), S(30, { g: -1 }), A(70, -40, { g: -1 }),
       A(100, -90, { g: -1, tag: 'riverside' }),                                     // 25 Riverside: long left to the line
       S(180, { g: -0.5, dropL: 38, tag: 'riverside' }),
       ...SAKURA_POST]) },

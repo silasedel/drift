@@ -109,7 +109,7 @@ NATURE.sakura = {
     [9, [['oak_big', 1.0], ['pine_a', 1.6], ['pine_b', 1]]],
   ],
   standJitter: 0.06, spacing: { cherry_a: 4.0, cherry_b: 3.8, cherry_big: 6.2, pine_a: 3.2, pine_b: 4.2, pine_c: 2.8, oak_big: 5 },
-  avoid: (level, x, z) => { const tr = level.track, q = tr.project(x, z, -1, _pq); return (tr.tags || []).some((g) => (g.tag === 'tunnel' && q.s > g.s0 - 16 && q.s < g.s1 + 16 && q.d < 30) || (g.tag === 'stair' && q.s > g.s0 - 12 && q.s < g.s1 + 12 && q.d < 80)); },   // [gapB] the Staircase face stays bare
+  avoid: (level, x, z) => { const tr = level.track, q = tr.project(x, z, -1, _pq); return (tr.tags || []).some((g) => (g.tag === 'tunnel' && q.s > g.s0 - 16 && q.s < g.s1 + 16 && q.d < 30) || (g.tag === 'stair' && q.s > g.s0 - 12 && q.s < g.s1 + 12 && q.d < 80) || (g.tag === 'loop' && q.s > g.s0 - 6 && q.s < g.s1 + 6 && q.d < 14)); },   // [gapB] the Staircase face stays bare
   forest: { base: 0.42, mask: 0.4, near: 0.5, farT: 560, minNy: 0.6, steepNy: 0.5 }, lodK: 0.7, heavyAt: 1e9, treeBudget: 900000,   // [atmo] the cherries (9-19k tris) keep their real mesh out to the full range: they showed flat impostors from 30 m
   leafTint: { oak_big: [0.48, 0.66, 0.34] },
   saplings: [['pine_c', 2], ['sakura_tree', 1]],   // [assets] small low-poly cherries stay as saplings (cheap)
@@ -616,7 +616,7 @@ export async function dressRoadside(level, A, progress) {
   // [isl] the library's real street furniture on the newer maps: on the coast, timber power poles with their lines on the
   // land side near the houses ([poles] runs above); arm lamps on the mountain bends
   if (id === 'coast') await along('utility_pole', { from: cPoles.from, step: cPoles.step, t: (s) => railT(s) + 3.6 + cPoles.wob(s), yaw: Math.PI / 2, solid: 0.22, rec: poles, rangeM: 700, plan: planPoles, keep: (s) => cPoles.keep(s) && !(tr.tags || []).some((g) => g.tag === 'bridge' && s > g.s0 - 12 && s < g.s1 + 12) });
-  if (id === 'sakura') await along('lamp_arm', { step: 52, t: (s) => (Math.floor(s / 52) % 2 ? 1 : -1) * (railT(s) + 1.6), yaw: (s) => (Math.floor(s / 52) % 2 ? 1 : -1) * Math.PI / 2, keep: (s) => !straight(s) && !(tr.tags || []).some((g) => (g.tag === 'tunnel' || g.tag === 'bridge') && s > g.s0 - 10 && s < g.s1 + 10), solid: 0.2, rigid: true, rangeM: 900 });   // [gapB] Sakura's lamps: steel poles in concrete footings (a collider, not a slip base), drawn out to 900 m
+  if (id === 'sakura') await along('lamp_arm', { step: 52, t: (s) => (Math.floor(s / 52) % 2 ? 1 : -1) * (railT(s) + 1.6), yaw: (s) => (Math.floor(s / 52) % 2 ? 1 : -1) * Math.PI / 2, keep: (s) => !straight(s) && !(tr.tags || []).some((g) => (g.tag === 'tunnel' || g.tag === 'bridge' || g.tag === 'loop' || g.tag === 'dam') && s > g.s0 - 10 && s < g.s1 + 10), solid: 0.2, rigid: true, rangeM: 900 });   // [gapB] Sakura's lamps: steel poles in concrete footings (a collider, not a slip base), drawn out to 900 m
   level.utilityPoles = poles.map((o) => Math.round(o.s - (road.sStart ?? sA)));   // [poles] where they stand (m from the start), for audits
   // [nat] power lines strung between the poles (attachment points read from the pole mesh: the ends of its cross-arms)
   if (poles.length > 1) {

@@ -504,7 +504,7 @@ async function buildMirrorsAndSigns(level, A) {
   const foot = (s, side, offs, lo = 1.5, hi = 2.5) => { for (const o of offs) { const p = P(s, side * o), g = ground(p.x, p.z, p.y), dy = g - tr.y(s); if (dy > -lo && dy < hi) return { x: p.x, y: Math.min(g, tr.y(s) + 0.1) - 0.14, z: p.z, h: p.h }; } return null; };   // [coll] 14 cm into the ground: no pole stands on air where the slope falls away under it
   const sign = (name, s, side = -1, offs = null) => {
     if (s < road.sStart - 30 || s > road.sFinish + 30 || !free(s, side)) return false;
-    if ((tr.tags || []).some((g) => (g.tag === 'tunnel' || g.tag === 'bridge') && s > g.s0 - 12 && s < g.s1 + 12)) return false;
+    if ((tr.tags || []).some((g) => (g.tag === 'tunnel' || g.tag === 'bridge' || g.tag === 'loop' || g.tag === 'dam') && s > g.s0 - 12 && s < g.s1 + 12)) return false;
     const f = foot(s, side, offs || [E(s) + 0.9, E(s) + 0.4, tr.val('rw', s) + 0.9]); if (!f) return false;
     add(name, [f.x, f.y, f.z, f.h + Math.PI, 1, null, s]); used.push({ s, side }); level.solids.push({ x: f.x, z: f.z, r: 0.09, breakaway: true, loss: SIGN_LOSS }); return true;   // [gapB] a sign post: breaks away (impacts.js), the car loses 5-15 km/h
   };
@@ -544,7 +544,7 @@ async function buildMirrorsAndSigns(level, A) {
     if (c.angle < 0.9) continue;
     const o = c.dir === 'L' ? 1 : -1, n = c.angle > 2 ? 6 : c.angle > 1.4 ? 5 : 4, sA = c.i0 * ds, sB = c.i1 * ds, span = Math.max(10, (sB - sA) * 0.8), name = c.dir === 'L' ? 'sak_arrow_l' : 'sak_arrow_r';
     for (let k = 0; k < n; k++) {
-      const s = c.sApex + (k / (n - 1) - 0.45) * span; if ((tr.tags || []).some((g) => (g.tag === 'tunnel' || g.tag === 'bridge') && s > g.s0 - 6 && s < g.s1 + 6)) continue;
+      const s = c.sApex + (k / (n - 1) - 0.45) * span; if ((tr.tags || []).some((g) => (g.tag === 'tunnel' || g.tag === 'bridge' || g.tag === 'loop' || g.tag === 'dam') && s > g.s0 - 6 && s < g.s1 + 6)) continue;
       const f = foot(s, o, [E(s) + 0.55, E(s) + 0.9], 0.9, 1.6); if (!f) continue;
       add(name, [f.x, f.y, f.z, tr.heading(Math.max(0, s - 22)) + Math.PI, 1.35, null, s]); level.solids.push({ x: f.x, z: f.z, r: 0.07, breakaway: true, loss: SIGN_LOSS }); nb++;
     }

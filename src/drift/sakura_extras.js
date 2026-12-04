@@ -107,16 +107,18 @@ export async function dressExtras(level, A) {
   // ---- the dam
   const dam = tag('dam')[0];
   if (dam) Object.assign(stats, await buildDam(level, A, dam));
+  const loopR = tag('loop')[0];
+  if (loopR) stats.loop = buildLoop(level, loopR);
   // ---- denser cherry sections with fallen petals
   stats.petals = await cherryZones(level, A);
   // ---- the step hook: gutter rail, bonuses
   const stairApex = (road.corners || []).filter((c) => c.angle > 2 && tags.some((g) => g.tag === 'stair' && c.sApex > g.s0 - 10 && c.sApex < g.s1 + 10)).map((c) => c.sApex).sort((a, b) => a - b);
-  const st = { run: null, inG: [0, 0, 0, 0], pop: [0, 0, 0, 0], stairN: 0, stairNext: 0, stairDone: 0, damIn: 0, damDrift: 0, damDone: false };
+  const st = { run: null, inG: [0, 0, 0, 0], pop: [0, 0, 0, 0], stairN: 0, stairNext: 0, stairDone: 0, damIn: 0, damDrift: 0, damDone: false, loopIn: 0, loopDrift: 0, loopHit: false, loopDone: false, imp: 0 };
   const _S = {}; road.opts.extrasState = st;   // (dev rigs read it)
   road.opts.stepHook = (game, v, rd, AIR) => {
     level.game = game; if (AIR && AIR.on) st.airSteps = (st.airSteps || 0) + 1;   // (dev rigs read it)
     const H = 1 / 240, sc = game.scoring, R = game.run;
-    if (st.run !== R) { Object.assign(st, { run: R, stairN: 0, stairNext: 0, stairDone: 0, damIn: 0, damDrift: 0, damDone: false }); st.inG.fill(0); st.pop.fill(0); }
+    if (st.run !== R) { Object.assign(st, { run: R, stairN: 0, stairNext: 0, stairDone: 0, damIn: 0, damDrift: 0, damDone: false, loopIn: 0, loopDrift: 0, loopHit: false, loopDone: false }); st.inG.fill(0); st.pop.fill(0); }
     // gutter rail
     if (pins.length) {
       const sh = Math.sin(v.h), ch = Math.cos(v.h), wp = v.wp, m = v.S.mass;
@@ -152,6 +154,7 @@ export async function dressExtras(level, A) {
     if (stairApex.length >= 2) {
       while (st.stairNext < stairApex.length && s > stairApex[st.stairNext]) {
         const k = st.stairNext++; if (k < st.stairDone) continue; st.stairDone = k + 1;
+        if (s - stairApex[k] > 30) { st.stairN = 0; continue; }   // (a jump past it, a respawn ahead: not driven)
         if (sc.drifting && sc.chain > 0) st.stairN++; else st.stairN = 0;
         const T = STAIR_TIERS[st.stairN]; if (T) { sc.score += T[1]; sc.push(`${T[0]} +${T[1].toLocaleString('en-US')}`, 'bank'); }
       }
@@ -163,6 +166,14 @@ export async function dressExtras(level, A) {
       if (s > dam.s0 && s < dam.s1) { st.damIn += H; if (sc.drifting) st.damDrift += H; }
       else if (s >= dam.s1 && !st.damDone && st.damIn > 1.5) { st.damDone = true; if (st.damDrift / st.damIn > 0.7) { sc.score += 1500; sc.push('DAM DRIFT +1,500', 'bank'); } }
       else if (s < dam.s0 - 20) { st.damIn = 0; st.damDrift = 0; st.damDone = false; }
+    }
+    // LOOP BRIDGE: both turns of the loop in a drift (most of the way), without touching the rails
+    if (loopR) {
+      const imp = v.lastImpact || 0;
+      if (s > loopR.s0 && s < loopR.s1) { st.loopIn += H; if (sc.drifting) st.loopDrift += H; if (imp > st.imp + 0.2) st.loopHit = true; }
+      else if (s >= loopR.s1 && !st.loopDone && st.loopIn > 3) { st.loopDone = true; if (!st.loopHit && st.loopDrift / st.loopIn > 0.6) { sc.score += 2500; sc.push('LOOP BRIDGE +2,500', 'bank'); } }
+      else if (s < loopR.s0 - 20) { st.loopIn = 0; st.loopDrift = 0; st.loopHit = false; st.loopDone = false; }
+      st.imp = imp;
     }
   };
   level.sakuraExtras = stats;
@@ -250,6 +261,40 @@ async function buildDam(level, A, dam) {
   out.dam = { s0: Math.round(dam.s0 - road.sStart), s1: Math.round(dam.s1 - road.sStart), crest: +(2 * e).toFixed(2), face: Math.round(H), waterY: +waterY.toFixed(1) };
   return out;
 }
+// ---- the Loop Bridge: a concrete viaduct under the road the whole way round (a box girder: the deck's edge beams, the soffit,
+// a walkway strip outside the guardrail), round piers down to the ground every ~22 m, but never one through the deck below
+function buildLoop(level, R) {
+  const tr = level.track, road = level.road, T = level.terrain, ds = tr.ds;
+  const rwAt = (s) => road.rw[Math.max(0, Math.min(road.n - 1, Math.round(s / ds)))];
+  const list = []; for (let s = R.s0 - 2; s <= R.s1 + 2; s += 1) list.push(s);
+  const e = rwAt((R.s0 + R.s1) / 2) + 1.6, r0 = rwAt((R.s0 + R.s1) / 2);
+  const mC = new THREE.MeshStandardMaterial({ map: concreteTex(10), roughness: 0.9, metalness: 0, side: THREE.DoubleSide }); mC.name = 'gapB:loop-concrete';
+  const prof = [[-r0 - 0.02, -0.03], [-e, -0.03], [-e, -1.0], [-e + 1.0, -1.9], [e - 1.0, -1.9], [e, -1.0], [e, -0.03], [r0 + 0.02, -0.03]];
+  mesh(level, ribbon(level, list, prof, 4), mC, 'gapB:loop-deck');
+  // piers
+  const piers = []; const lower = [];
+  for (let s = R.s0 + 10; s < R.s1 - 4; s += 22) {
+    const p = road.pose(s, 0, {}), yb = tr.y(s) - 1.9, g = T ? T.height(p.x, p.z) : yb - 30;
+    if (g > yb - 2.5) continue;
+    let blocked = false;   // another part of the road under this spot (the turn below): no pier through it
+    for (let s2 = R.s0 - 60; s2 < R.s1 + 100 && !blocked; s2 += 2) { if (Math.abs(s2 - s) < 40) continue; if (tr.y(s2) > tr.y(s) - 2) continue; if (Math.hypot(tr.x(s2) - p.x, tr.z(s2) - p.z) < rwAt(s2) + 3.5) blocked = true; }
+    if (blocked) continue;
+    piers.push([p.x, g - 1, p.z, yb - g + 1]);
+  }
+  if (piers.length) {
+    const geo = new THREE.CylinderGeometry(1.15, 1.35, 1, 18, 1); geo.translate(0, 0.5, 0);
+    const im = new THREE.InstancedMesh(geo, mC, piers.length), M = new THREE.Matrix4(), Q = new THREE.Quaternion();
+    piers.forEach(([x, y, z, h], i) => im.setMatrixAt(i, M.compose(new THREE.Vector3(x, y, z), Q, new THREE.Vector3(1, h, 1))));
+    im.castShadow = true; im.receiveShadow = true; im.name = 'gapB:loop-piers'; level.root.add(im);
+    // (no colliders: level.solids are 2D, and the piers stand right under the deck the car drives on)
+  }
+  // the water under it: the gorge floor lies under the sea's level, so the sea fills it as shallows (bright foam and glare);
+  // a calm pool over them, like the reservoir's water, fading into the sea at its edges
+  let wet = null; const sea = level.def.biome && level.def.biome.sea ? level.def.biome.sea.level : null;
+  if (sea != null) { let cx = 0, cz = 0, n = 0; for (let s = R.s0; s <= R.s1; s += 8) { cx += tr.x(s); cz += tr.z(s); n++; }
+    wet = reservoir(level, { sm: (R.s0 + R.s1) / 2, h: tr.heading(R.s0), e: 0, up: 1, waterY: sea + 0.3, c: { x: cx / n, z: cz / n }, Lx: 560, Lz: 560, name: 'gapB:loop-water' }); }
+  return { s0: Math.round(R.s0 - road.sStart), s1: Math.round(R.s1 - road.sStart), piers: piers.length, water: wet };
+}
 // the crest slabs: broom-finished concrete, a sawn joint at u = 0 (every 10 m), tyre polish in the wheel paths, a crack or two
 function crestTex() {
   return canvasTex(512, 256, (x, w, h) => {
@@ -287,8 +332,8 @@ function chuteTex() {
 // the reservoir: one quad over the basin; a baked depth map (water level minus the ground) gives the colour (shallow green to
 // deep blue-black), the shore (a fade and a thin line of foam where it laps), and the waves are a normal perturbation (four
 // travelling ripples, world space) so it reflects the sky and the sun like real water
-function reservoir(level, { sm, h, e, up, waterY }) {
-  const road = level.road, T = level.terrain, c = road.pose(sm, up * (e + 80), {}), Lx = 360, Lz = 170, NX = 128, NZ = 64;
+function reservoir(level, { sm, h, e, up, waterY, c: c0 = null, Lx = 360, Lz = 170, name = 'gapB:reservoir' }) {
+  const road = level.road, T = level.terrain, c = c0 || road.pose(sm, up * (e + 80), {}), NX = 128, NZ = 64;
   const fx = Math.sin(h), fz = Math.cos(h), rx = -Math.cos(h) * up, rz = Math.sin(h) * up;   // along the dam, away from it
   const dat = new Uint8Array(NX * NZ * 4); let wet = 0;
   for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
@@ -309,7 +354,7 @@ function reservoir(level, { sm, h, e, up, waterY }) {
         float lap = 0.5 + 0.5 * sin(uTime * 1.3 + vWW.x * 0.9 + vWW.z * 0.7);
         float foam = (1.0 - smoothstep(0.04, 0.22 + 0.08 * lap, dW)) * smoothstep(0.0, 0.03, dW);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.78, 0.8, 0.78), foam * 0.6);
-        diffuseColor.a = smoothstep(0.0, 0.6, dW) * mix(0.55, 1.0, smoothstep(0.6, 3.0, dW));`)
+        diffuseColor.a = smoothstep(0.0, 0.6, dW) * mix(0.55, 1.0, smoothstep(0.6, 3.0, dW)) * smoothstep(0.0, 0.08, min(min(vDU.x, 1.0 - vDU.x), min(vDU.y, 1.0 - vDU.y)));`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         { vec2 p = vWW.xz; float t = uTime; vec2 gd = vec2(0.0);
           #define WV(dx, dz, k, w, a) { vec2 d = normalize(vec2(dx, dz)); gd += d * cos(dot(p, d) * k + t * w + sin(dot(p, vec2(d.y, -d.x)) * k * 0.31)) * k * a; }
@@ -319,7 +364,7 @@ function reservoir(level, { sm, h, e, up, waterY }) {
           vec3 nW = normalize(vec3(-gd.x, 1.0, -gd.y)); normal = normalize((viewMatrix * vec4(nW, 0.0)).xyz); }`);
   }, 'gapB-reservoir');
   // (after rotateX the plane's local x is uv.u and local -z is uv.v: the yaw puts local x along the dam (f), local -z away from it (r))
-  const o = new THREE.Mesh(g, m); o.position.set(c.x, waterY, c.z); o.rotation.y = Math.atan2(-fz, fx); o.name = 'gapB:reservoir'; o.receiveShadow = true; level.root.add(o);
+  const o = new THREE.Mesh(g, m); o.position.set(c.x, waterY, c.z); o.rotation.y = Math.atan2(-fz, fx); o.name = name; o.receiveShadow = true; level.root.add(o);
   level.updaters.push((dt) => { U.uTime.value += dt || 0.016; });
   return { wet: Math.round(wet / (NX * NZ) * 100), y: +waterY.toFixed(1) };
 }
