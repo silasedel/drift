@@ -11,6 +11,7 @@
 const _argv = process.argv; process.argv = [_argv[0], _argv[1], 'none'];
 const { R, Hands, holdCtl, rearA } = await import('./realrig.mjs'); const CH = await import('./character.mjs'); const { specOf, Sim, H } = await import('./driftrig.mjs'); process.argv = _argv;
 import { measured } from '../src/drift/cars.js';
+import { keyRamp } from '../src/drift/input.js';
 import { readFileSync, writeFileSync } from 'node:fs';
 const ARG = process.argv.slice(2), F = (k, d) => { const a = ARG.find((x) => x.startsWith('--' + k + '=')); return a ? a.split('=')[1] : d; };
 const man = JSON.parse(readFileSync(new URL('../public/drift/cars/manifest.json', import.meta.url))).cars;
@@ -35,6 +36,25 @@ export function human(id, lag = 0.2, kmh = 70) {
     return { steer: st, digital: false, throttle: thr, brake: 0, handbrake: 0 };
   }, (s, t) => { const a = rearA(v) * DEG; if (Math.abs(a) > 100 || v.u < -0.5) spun = true; if (t > 2 && !spun) { n++; sum += a; sq += a * a; spd += v.speed * 3.6; } });
   const m = n ? sum / n : 0; return { sd: n ? Math.sqrt(Math.max(0, sq / n - m * m)) : 40, mean: m, kmh: n ? spd / n : 0, spun };
+}
+// [feel] how a drift actually goes for a human (reacting `lag` s late, stick and foot rate-limited as in human()), by three
+// ways in: 'hb' a handbrake entry at 70 km/h; 'power' 40 km/h, turn in and floor it (power-over); 'lift' 110 km/h, turn in
+// hard, lift for 0.4 s, then back on the gas (lift-off oversteer); 'kick' 70 km/h, turn in, clutch kick on full throttle. Then the same hands try to hold 35 deg for 6 s.
+// held = seconds within 20-55 deg; sd = spread while held; spun; peak angle.
+export function feel(id, tech = 'hb', lag = 0.22, keys = false) {
+  const kmh = tech === 'hb' || tech === 'kick' ? 70 : tech === 'power' ? 40 : 110, sim = new Sim(id, null, { scoring: false, assist: 0 }), v = sim.v, q = [], nLag = Math.round(lag / H), DEG = 180 / Math.PI;
+  v.reset(0, 0, 0, kmh / 3.6); if (tech === 'power') { for (let g = 1; g <= v.S.gears.length; g++) { v.gear = g; if (kmh / 3.6 / v.S.wheelR * v.S.gears[g - 1] * v.S.final * 60 / (2 * Math.PI) < v.S.redline * 0.55) break; } }
+  const tIn = tech === 'lift' ? 0.9 : tech === 'power' ? 1.2 : tech === 'kick' ? 0.6 : 0.4;
+  let thr = tech === 'lift' ? 0.5 : 0.8, st = 0, held = 0, n = 0, sum = 0, sq = 0, spun = false, pk = 0, entered = false;
+  sim.run(tIn + 6, (s, t) => {
+    if (t < tIn) { st = Math.max(-1, st - 6 * H); const th = tech === 'power' || tech === 'kick' ? 1 : tech === 'lift' ? (t > 0.4 ? 0 : 0.5) : 0.8; return { steer: st, digital: false, throttle: th, brake: 0, handbrake: tech === 'hb' && t > 0.05 && t < 0.35 ? 1 : 0, clutch: tech === 'kick' && t > 0.1 && t < 0.35 }; }
+    q.push({ a: rearA(v), bd: v.betaDot }); const o = q.length > nLag ? q.shift() : q[0], e = 35 / DEG - o.a;
+    const want = clamp(0.2 - e * 1.2 + o.bd * 0.25, -0.4, 1), thrW = clamp(0.6 + e * 1.6 - o.bd * 0.25, 0, 1);
+    if (keys) { const kk = want > 0.35 ? 1 : want < -0.2 ? -1 : 0; st = keyRamp(st, kk, H); return { steer: st, digital: true, throttle: thrW > 0.5 ? 1 : 0, brake: 0, handbrake: 0 }; }   // a keyboard player: keys on / off
+    st += clamp(want - st, -4 * H, 4 * H); thr += clamp(thrW - thr, -3 * H, 3 * H);
+    return { steer: st, digital: false, throttle: thr, brake: 0, handbrake: 0 };
+  }, (s, t) => { const a = rearA(v) * DEG; pk = Math.max(pk, Math.abs(a)); if (Math.abs(a) > 100 || v.u < -0.5) spun = true; if (spun) return; if (a > 20 && a < 55) { held += H; n++; sum += a; sq += a * a; } });
+  const m = n ? sum / n : 0; return { held, sd: n ? Math.sqrt(Math.max(0, sq / n - m * m)) : 0, spun, pk };
 }
 export function metrics(id) {
   const S = specOf(id), car = man.find((c) => c.id === id), M = measured(S), o = { id };

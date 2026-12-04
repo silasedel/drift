@@ -25,6 +25,8 @@ for (const [id, c] of Object.entries(src)) {
   o.diff = diffOf(c.diff); const C = centerOf(c.drivetrain); if (C) { o.ctr = C.c; if (C.f) o.ctrF = +C.f.toFixed(3); }
   if (/front-mid/.test(String(c.drivetrain).toLowerCase())) o.eng = 'fm';
   if (c.angleKitDeg) { o.kit = +c.angleKitDeg; o.diff = '2way'; }   // [phys] a drift build: an angle kit and the scene's clutch-type 2-way LSD (not the stock viscous / Torsen)
+  { const gb = String((c.gearbox && (c.gearbox.type || c.gearbox)) || ''); if (gb && !/manual|\dMT|MT\d|sequential(?!.*paddles)/i.test(gb.split(' or ')[0]) || /automated|DCT|dual-clutch|PDK/i.test(gb) || /paddles|race: slicks/i.test(gb + (/^race/.test(c.tireCompound || '') ? ' race: slicks' : ''))) o.noclutch = 1; }   // [phys] no clutch pedal to kick
+  if (/^electronic/.test(c.parkBrake || '')) o.epb = 1; if (/^none/.test(c.parkBrake || '')) o.nohb = 1;   // [phys] the parking brake: electronic (no rear lock on the move) / none
   if (c.rearSteer && c.rearSteer.maxDeg) o.rs = +c.rearSteer.maxDeg;
   out[id] = o;
 }
@@ -34,7 +36,7 @@ writeFileSync(new URL('../src/drift/carspecs.js', import.meta.url), `// [specs] 
 // cmp: compound class (slick, track = Cup / Corsa / Trofeo / R888 class, uhp = modern max-performance street, summer,
 // old = period or est street radial, bias = bias-ply); kg: curb mass; diff: rear differential class (open, visc, torsen,
 // clutch, lsdNN = NN% lock, 2way, active, motors = one motor per wheel); ctr: AWD centre (attesa, coupled = viscous / DCCD,
-// haldex, motors = one motor per axle or wheel) and ctrF its base front share; eng: fm = front-mid engine; kit: angle-kit lock (deg), the drift builds only;
+// haldex, motors = one motor per axle or wheel) and ctrF its base front share; eng: fm = front-mid engine; kit: angle-kit lock (deg), the drift builds only; epb: electronic parking brake; nohb: no handbrake (race car); noclutch: no clutch pedal (automatic, DCT, paddle sequential, EV);
 // rs: active rear-wheel steer, max deg (counter-phase at low speed, in-phase at high speed).
 export const CAR_REAL = {
 ${body}

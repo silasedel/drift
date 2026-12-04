@@ -26,6 +26,7 @@
       "tireR": "295/30R21 or 285/40R19",
       "tireCompound": "summer UHP (Michelin Pilot Sport 4S or Goodyear Eagle F1 Supercar 3R on 21in); all-season on 19in",
       "drivetrain": "AWD tri-motor: 1 front PM motor, 2 independent rear PM motors (true torque vectoring)",
+      "parkBrake": "electronic (no rear lock on the move)",
       "diff": "front open + rear motor-per-wheel torque vectoring",
       "gearbox": {
         "type": "single-speed fixed reduction",
@@ -320,6 +321,7 @@
       "tireR": "275/35ZR19",
       "tireCompound": "Michelin Pilot Super Sport",
       "drivetrain": "RWD",
+      "parkBrake": "electronic (no rear lock on the move)",
       "diff": "active electronic LSD",
       "gearbox": {
         "type": "ZF 8HP51 8AT",
@@ -1305,6 +1307,7 @@
       "tireR": "335/30ZR21",
       "tireCompound": "Michelin Pilot Sport Cup 2 (Cup 2 R optional)",
       "drivetrain": "RWD, rear engine",
+      "parkBrake": "electronic (no rear lock on the move)",
       "diff": "electronically controlled locking diff (PTV Plus)",
       "gearbox": {
         "type": "7-speed PDK",
@@ -1396,6 +1399,7 @@
       "tireR": "355/25ZR21",
       "tireCompound": "Pirelli P Zero Corsa",
       "drivetrain": "AWD: Haldex IV electronically controlled center coupling, rear-biased (est up to ~70% rear normally, can send more front on slip)",
+      "parkBrake": "electronic (no rear lock on the move)",
       "diff": "rear mechanical self-locking diff; front open",
       "gearbox": {
         "type": "ISR 7-speed single-clutch automated manual",
@@ -1446,6 +1450,7 @@
       "tireR": "325/30ZR21",
       "tireCompound": "Michelin Pilot Sport Cup 2 R",
       "drivetrain": "RWD, mid engine",
+      "parkBrake": "electronic (no rear lock on the move)",
       "diff": "electronic differential",
       "gearbox": {
         "type": "Koenigsegg LST 9-speed multi-clutch",
@@ -1538,6 +1543,7 @@
       "tireR": "275 mm wide, 35 series, 21 in (Pirelli P Zero)",
       "tireCompound": "summer UHP",
       "drivetrain": "AWD, front motor 166 kW + rear motor 282 kW; N Torque Distribution (11 front/rear settings), rear e-LSD",
+      "parkBrake": "electronic (no rear lock on the move)",
       "diff": "rear e-LSD (electronically controlled clutch LSD); front open",
       "gearbox": {
         "type": "single-speed reduction; N e-shift simulates an 8-speed DCT (shift jolts, virtual revs)"
@@ -1574,6 +1580,7 @@
       "tireR": "305 mm wide, 30 series, 21 in (Pirelli P Zero Trofeo RS)",
       "tireCompound": "Trofeo RS (semi-slick, track)",
       "drivetrain": "AWD, front and rear PSM motors, Porsche Torque Vectoring Plus",
+      "parkBrake": "electronic (no rear lock on the move)",
       "diff": "rear PTV Plus electronically controlled locking differential; front open",
       "gearbox": {
         "type": "2-speed rear transmission (1st about 15.5:1, 2nd 8.05:1), single-speed front",
@@ -1615,6 +1622,7 @@
       "tireR": "315 mm wide, 30 series, 21 in (Michelin Pilot Sport Cup 2 R)",
       "tireCompound": "Cup 2 R (track)",
       "drivetrain": "AWD, four motors (one per wheel), All-Wheel Torque Vectoring 2",
+      "parkBrake": "electronic (no rear lock on the move)",
       "diff": "one motor per wheel (no mechanical differentials)",
       "gearbox": {
         "type": "single-speed reductions"
@@ -1653,6 +1661,7 @@
       "tireR": "275 mm wide, 35 series, 21 in run-flat",
       "tireCompound": "summer",
       "drivetrain": "RWD, Torsen LSD",
+      "parkBrake": "electronic (no rear lock on the move)",
       "diff": "Torsen LSD",
       "gearbox": {
         "type": "10-speed automatic (Aisin AWR10L65)",
@@ -1829,6 +1838,7 @@
       "tireR": "racing slick, 18 in (GT4)",
       "tireCompound": "race: slicks",
       "drivetrain": "RWD, LSD",
+      "parkBrake": "none (race car)",
       "diff": "clutch-type LSD (est)",
       "gearbox": {
         "type": "6-speed sequential (est)"
@@ -1867,6 +1877,7 @@
       "tireR": "racing slick 31/71-18",
       "tireCompound": "race: slicks",
       "drivetrain": "RWD, mechanical LSD",
+      "parkBrake": "none (race car)",
       "diff": "mechanical plated LSD",
       "gearbox": {
         "type": "6-speed sequential (Xtrac), paddles"
@@ -1905,6 +1916,7 @@
       "tireR": "racing slick 31/71-18",
       "tireCompound": "race: slicks",
       "drivetrain": "RWD, transaxle, mechanical LSD",
+      "parkBrake": "none (race car)",
       "diff": "mechanical plated LSD",
       "gearbox": {
         "type": "6-speed sequential transaxle (Hewland)"
@@ -2239,6 +2251,7 @@
       "tireR": "315/30R20",
       "tireCompound": "Michelin Pilot Sport 4S",
       "drivetrain": "RWD, front engine",
+      "parkBrake": "electronic (no rear lock on the move)",
       "diff": "Torsen limited-slip",
       "gearbox": {
         "type": "7-speed dual-clutch (Tremec TR-9070)",

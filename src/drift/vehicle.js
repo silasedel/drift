@@ -113,6 +113,7 @@ export class Vehicle {
 
     // ---- controls
     const thrIn = clamp(inp.throttle, 0, 1), brkIn = clamp(inp.brake, 0, 1);
+    const clutchIn = !!inp.clutch && !S.noClutch;   // [phys] no clutch pedal (automatic, DCT, PDK, paddle sequential, EV): no clutch kick
     let reverse = this.gear === -1;
     if (opt.auto) {
       // reverse only once the car has actually stopped and the brake is still held (never mid-slide, when u passes through zero)
@@ -123,8 +124,13 @@ export class Vehicle {
     this.throttle += (throttle - this.throttle) * Math.min(1, dt * 22);
     // [hs] the brake comes on over ~0.25 s (a foot squeezing the pedal, not a switch: a tap on the key is a light brake),
     // and lets go at once
-    this.brake = brake > this.brake ? Math.min(brake, this.brake + dt / (S.brakeRamp ?? 0.25)) : this.brake + (brake - this.brake) * Math.min(1, dt * 24);
-    this.handbrake += (clamp(inp.handbrake, 0, 1) - this.handbrake) * Math.min(1, dt * 30);
+    // [phys] an electronic parking brake (S.epb: the Model S, Taycan, Nevera, Ioniq 5 N, LC 500, A90, GT500, GT3 RS, SVJ,
+    // Jesko) does not lock the rears on the move: above walking pace pulling it is an emergency stop through the ABS (~0.6 of
+    // the pedal, all four wheels). No handbrake turn in those cars.
+    let brakeW = brake, hbW = clamp(inp.handbrake, 0, 1);
+    if (S.epb && speed > 2) { brakeW = Math.max(brakeW, 0.6 * hbW); hbW = 0; }
+    this.brake = brakeW > this.brake ? Math.min(brakeW, this.brake + dt / (S.brakeRamp ?? 0.25)) : this.brake + (brakeW - this.brake) * Math.min(1, dt * 24);
+    this.handbrake += (hbW - this.handbrake) * Math.min(1, dt * 30);
 
     // ---- steering
     // The input sets the road-wheel angle (the rack): full input is the lock that corners the car as hard as the tires
@@ -293,7 +299,7 @@ export class Vehicle {
     // [ev] S.electric: single-speed motor drive, no clutch (no kick, no launch slip, no free revs), no rev limiter; the
     // handbrake lever cuts the motor torque so the rear axle can lock
     const elec = !!S.electric;
-    const kicking = !elec && (!!inp.clutch || this.handbrake > 0.45 || this.shiftT > 0 || ratio === 0);
+    const kicking = !elec && (!!clutchIn || this.handbrake > 0.45 || this.shiftT > 0 || ratio === 0);
     const wheelRpm = Math.max(0, this.wRear * ratio) * 60 / TAU;     // zero while the wheels turn against the gear (rolling back in first)
     let engRpm, driveT = 0;
     if (elec) { engRpm = Math.abs(this.wRear * ratio) * 60 / TAU; this.clutch = 1; this.kick = 0; this.engineFree = engRpm; }
@@ -317,7 +323,7 @@ export class Vehicle {
         // gear as a driver's lift / an ignition cut does: the free-revving engine (up near the redline during the shift) was
         // dumped through the plate at 1.6x peak torque and broke the rears loose on a 1-2 shift mid-corner (A90, GT3 RS:
         // 3 -> 25-55 deg of rear slip at 35 km/h)
-        if (this.lastShift > 0 && this.shiftT > -0.05 && !inp.clutch && !(this.handbrake > 0.1)) this.engineFree = Math.min(this.engineFree, Math.max(wheelRpm, S.idle));
+        if (this.lastShift > 0 && this.shiftT > -0.05 && !clutchIn && !(this.handbrake > 0.1)) this.engineFree = Math.min(this.engineFree, Math.max(wheelRpm, S.idle));
       }
       this.clutch = Math.min(1, this.clutch + dt * 7);
       engRpm = Math.max(this.engineFree, S.idle * 0.7);
@@ -352,7 +358,7 @@ export class Vehicle {
     const engT = this.torqueAt(engRpm) * (S.driveK ?? 1) * (S.gearCap && this.gear >= 1 ? S.gearCap[this.gear - 1] : 1) * this.throttle * boostMul * this.powerCut * limK * tc;
     const engBrake = engRpm > S.idle + 250 ? (0.04 + 0.06 * engRpm / S.redline) * S.torqueNm * (S.engBrakeK ?? 1) * (1 - this.throttle) : 0;
     // [drift] a deliberate clutch kick (the clutch key, not a gear change) dumps harder: kickGain, and kickGripK below
-    if (inp.clutch) this.userKick = 1; else if (this.clutch >= 1 && this.kick < 0.01) this.userKick = 0;
+    if (clutchIn) this.userKick = 1; else if (this.clutch >= 1 && this.kick < 0.01) this.userKick = 0;
     const kickK = this.userKick ? (S.kickGain ?? 4) : (S.shiftKickGain ?? 7);
     if (this.cSlip && !kicking) {
       // [clutch] slipping plate (see the driveline above): the torque that would bring engine and shaft together this step,
@@ -390,7 +396,7 @@ export class Vehicle {
       const up = this.gear < S.gears.length, dn = this.gear > 1;
       const xDn = dn ? x * S.gears[this.gear - 2] / S.gears[this.gear - 1] : 9;             // where the revs would land one gear down
       if (opt.auto) {
-        if (this.shiftT <= 0 && !(this.handbrake > 0.45) && !inp.clutch) {
+        if (this.shiftT <= 0 && !(this.handbrake > 0.45) && !clutchIn) {
           // up at the top of the gear: at once when driving straight, after a moment on the limiter mid-slide (a slide wants the revs)
           if (up && this.limHold > (sliding ? 0.4 : lerp(0.9, 0.04, clamp((this.throttle - 0.3) / 0.5, 0, 1))) && this.sinceShift > 0.3 && (sliding ? xSpeedUp > 0.5 : xRoadUp > 0.33)) { this.shift(1); this.limHold = 0; }
           // down when the revs have fallen out of the power (sooner with the throttle down), never onto the lower gear's limiter,
