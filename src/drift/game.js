@@ -814,6 +814,7 @@ export class Game {
   // per frame, after the physics: the landing thump and the fall into the crack
   airFrame(dt, v) {
     const A = this._air, road = this.level.road;
+    this.landingScore(dt, v, A);   // [isl5] PERFECT / CLEAN LANDING off the fissure jump
     if (A.land > 0.8) { this.shake = Math.max(this.shake || 0, clamp(A.land / 9, 0.1, 0.8)); this.audio.play && this.audio.play(A.land > 4 ? 'crash' : 'scrape', { intensity: clamp(A.land / 10, 0.15, 0.85), pos: { x: v.x, y: A.y, z: v.z } }); this.remote && this.remote.haptic && this.remote.haptic(A.land > 4 ? 160 : 50); }
     A.land = 0;
     const w = this.level.track.wrap(v.hintS), hole = road.holes && road.holes.find((h) => w > h.s0 - 3 && w < h.s1 + 14), R = this.run;
@@ -826,6 +827,38 @@ export class Game {
         v.hintS = p.s; v.y = road.surface(p.x, p.z, p.s, _S).y; A.live = false; this.cam.init = false;
       }
     } else if (R) R.holeT = 0;
+  }
+  // [isl5] Volcano Island's fissure jump: a bonus for putting the car down on the landing ramp. Armed when the car leaves the
+  // ground at the lip; at first contact the touchdown point along the road, the closing speed and the heading error are
+  // read, then 0.15 s later whether it stayed down on all four, and 0.4 s later whether it is still running clean (no
+  // crack, fall, off-track fade or respawn). PERFECT +1100: first contact on the downslope's ideal zone, settled, within
+  // 10 deg of the road, a modest impact (closing speed under 17 m/s: a fast car comes down from higher). CLEAN +550: on the ramp, settled, within 22 deg, under 22 m/s. Overshooting
+  // onto the flat, a hard or crooked landing, or a crash: nothing. Once per jump, and only on new ground (scoring [prog]).
+  landingScore(dt, v, A) {
+    const D2R = Math.PI / 180;
+    const tr = this.level.track, J = tr.jump, sc = this.scoring, R = this.run; if (!J || !sc || !R || R.free) { this._jls = null; return; }
+    const rel = tr.wrap(v.hintS) - tr.wrap(J.sT), L = this._jls;
+    if (!L) { if (A.on && A.t < 0.25 && rel > -6 && rel < 5) this._jls = { air: 0, td: null }; return; }
+    if (R.holeT > 0 || R.fall || R.sink != null || R.offT > 0.2 || this.fade > 0.6 || rel < -20) { this._jls = null; return; }   // in the crack, off the edge, fading or put back: no bonus
+    if (!L.td) {
+      if (A.on) { L.air += dt; if (L.air > 6) this._jls = null; return; }
+      const err = Math.abs(Math.atan2(Math.sin(v.h - tr.heading(v.hintS)), Math.cos(v.h - tr.heading(v.hintS))));
+      L.td = { rel, hit: A.land, err, t: 0, settled: null };
+      return;
+    }
+    const T = L.td; T.t += dt; T.hit = Math.max(T.hit, A.land);
+    if (A.on && A.y > v.groundY + 0.15) T.bounce = true;
+    if (T.settled === null && T.t >= 0.15) { const wh = this._wh || [0, 0, 0, 0]; T.settled = !T.bounce && !(wh[0] || wh[1] || wh[2] || wh[3]); }
+    if (T.t < 0.4) return;
+    this._jls = null;
+    const us = sc.lastS != null ? sc.lastS + sc.sOff : null; if (us == null || us < sc.maxS - 3 || (this._jlsAt != null && us < this._jlsAt + 150)) return;   // new ground only, once per jump
+    const sL = J.sL - J.sT, ramp = T.rel > sL - 1 && T.rel < sL + 66, ideal = T.rel > sL + 3 && T.rel < sL + 52;   // the downslope runs ~46 m past the crack's far edge, then the flat
+    let pts = 0, text = '';
+    if (ideal && T.settled && T.err < 10 * D2R && T.hit < 17) { pts = 1100; text = 'PERFECT LANDING'; }
+    else if (ramp && T.settled && T.err < 22 * D2R && T.hit < 22) { pts = 550; text = 'CLEAN LANDING'; }
+    this.lastLanding = { rel: +T.rel.toFixed(1), hit: +T.hit.toFixed(2), err: +(T.err / D2R).toFixed(1), settled: T.settled, pts };   // (dev rigs read it)
+    if (!pts) return;
+    this._jlsAt = us; sc.score += pts; sc.push(text + ' +' + pts.toLocaleString('en-US'), 'bank');
   }
   respawnToTrack(s) {
     const road = this.level.road, v = this.veh, tr = this.level.track; if (!road) return;
