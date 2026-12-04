@@ -1,6 +1,6 @@
 // [real] Acceptance rig for the real-grip drift physics (no slide damper, no angle-holding assist). Flat ground, Node only.
-// Drivers think in road-wheel angles and turn them into the input through Vehicle.steerTarget (the game's own mapping),
-// on a stick (analog, hands ~6/s) or on the keys (the game's keyRamp, a skilled tapper: press, release, at most ~12 Hz).
+// Drivers think in road-wheel angles and turn the wheel until the road wheels point there (closed loop on Vehicle.steer, as
+// hands do: the game's input mapping lives inside Vehicle.step, there is no separate steerTarget any more), on a stick (analog, hands ~6/s) or on the keys (the game's keyRamp, a skilled tapper: press, release, at most ~12 Hz).
 // Angles are the REAR axle's slip angle (deg), + = a left-hand drift (the car slides to its right).
 //   skid   : steady skidpad g on a 40 m circle (raw), vs the car's real figure
 //   into   : a held 35 deg drift, then the wheel turned fully into the turn with the gas: the angle should grow and spin
@@ -15,7 +15,10 @@
 const _argv = process.argv; process.argv = [_argv[0], _argv[1], 'none'];
 const { Sim, H, skidpad } = await import('./driftrig.mjs'); process.argv = _argv;
 import { keyRamp } from '../src/drift/input.js';
-import { SKID } from '../src/drift/cars.js';
+// real steady-state skidpad (g) on the stock tire, from period road tests (the table cars.js carried in d149a28; rig only)
+const SKID = { ae86: 0.8, s13: 0.83, laurel: 0.8, e30: 0.86, fc3s: 0.84, altezza: 0.86, gr86: 0.98, brz: 1.0, s14: 0.85, s14rb: 0.88, missile: 0.9,
+  s2000: 0.94, z33: 0.9, spindle: 0.9, kaiju: 0.9, r32: 0.88, r33: 0.9, ronin: 0.93, a90: 0.99, brawler: 1.02, rtr: 0.95, rival: 1.25,
+  c6: 1.02, r35: 0.99, sturm: 1.15, veloce: 0.96, tempesta: 1.1, skoll: 1.2, tesla: 0.98 };
 const ARG = process.argv.slice(2), F = (k, d) => { const a = ARG.find((x) => x.startsWith('--' + k + '=')); return a ? a.split('=')[1] : d; };
 const SET = Object.fromEntries(F('set', '').split(',').filter(Boolean).map((kv) => { const [k, x] = kv.split(':'); return [k, +x]; }));
 const DEG = 180 / Math.PI, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -31,9 +34,9 @@ const frontPath = (v) => Math.atan2(v.vlat - v.r * v.lf, Math.max(Math.abs(v.u),
 export class Hands {
   constructor(dev) { this.dev = dev; this.c = 0; this.ks = 0; this.key = 0; this.keyT = 0; }
   input(v, delta, dt) {
-    let lo = -1, hi = 1;                                     // steerTarget falls as the input rises (right = negative delta)
-    for (let i = 0; i < 18; i++) { const m = (lo + hi) / 2; if (v.steerTarget(m, this.dev === 'keys', AS) > delta) lo = m; else hi = m; }
-    const want = (lo + hi) / 2;
+    // closed loop on the road wheels: wheels left of where the hands want them (v.steer > delta) -> more right input (+)
+    const e = clamp((v.steer - delta) / Math.max(v.S.steerLock, 0.3), -1, 1);
+    this.w = clamp((this.w ?? 0) + e * 9 * dt, -1, 1); const want = clamp(this.w + e * 0.6, -1, 1);
     if (this.dev !== 'keys') { this.c += clamp(want - this.c, -6 * dt, 6 * dt); return { steer: this.c, digital: false }; }
     this.keyT -= dt;
     if (this.keyT <= 0) {
