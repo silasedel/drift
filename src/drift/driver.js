@@ -1,10 +1,6 @@
 // [roster] the driver in every car: the user's downloaded racer (source-models/_zips/race-driver.zip: a Ready Player Me
-// figure, rig, racing jacket, trousers, boots and arms) made realistic: its stylized head and helmet are replaced by a real
-// human head (MPFB2 / MakeHuman, CC0, the Southline library's h109: a white man in his late twenties, MakeHuman's young
-// caucasian male skin at its full 1024 px, short dark brown hair; tools/driver/racer_build.py joins it to the racer's
-// Head / Neck bones inside the jacket's collar); every printed graphic of the outfit is gone (plain black leather jacket,
-// charcoal trousers, black boots, black leather driving gloves as material colors; the embossed lettering and badges blurred
-// out of its normal maps, tools/driver/racer_textures.py); seated and posed per car from the measured cabin (src/drift/driverfit.js: seat crease and backrest angle,
+// figure) exactly as it came: its own head, racing suit, colors, markings and textures (tools/driver/racer_build.py leaves out
+// only the helmet, which the formula car's driver wears: racer_helmet.py); seated and posed per car from the measured cabin (src/drift/driverfit.js: seat crease and backrest angle,
 // steering wheel centre / radius / rake, pedal point), then baked to a static mesh (no skinning cost).
 //   - the torso is reclined to the backrest angle and translated until the clothed body touches the cushion and the
 //     backrest (a little foam compression), so he sits IN the seat, back against it, whatever the car
@@ -13,9 +9,7 @@
 //   - the head stays level, looking down the road
 // prepareDriver(entry) loads the figure and bakes the pose ahead of time (the garage awaits it before a car swap, so the
 // car and its driver appear in the same frame); buildDriverMeshes(id) then returns the meshes synchronously.
-//   public/drift/driver/racer.glb (the racer + the head, Draco, ~21k triangles), racer_*_n.jpg (its normal maps), skin.jpg (the
-//   head's skin tile of the library skin atlas), atlas.webp (hair, eyes, brows cut from the library clothes atlas; ATLAS below
-//   maps the head's atlas UVs into it), draco/ (three's Draco decoder)
+//   public/drift/driver/racer.glb (the racer with its own textures, Draco), racer_helmet.glb, draco/ (three's Draco decoder)
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
@@ -26,97 +20,18 @@ const BASE = (import.meta.env && import.meta.env.BASE_URL ? import.meta.env.BASE
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const D2R = Math.PI / 180;
 const ARM_K = 1.07;
-const SCALE = 0.937;           // the racer with its new head is 1.868 m: a 1.75 m driver
+const SCALE = 0.937;           // the racer is 1.83 m: a 1.72 m driver
 let srcP = null, srcV = null;
 const baked = new Map();        // car id -> [{ geo, mat }]
 const info = new Map();         // car id -> how far each limb had to reach (dev: fit checks)
 const posing = new Map();       // car id -> pose in progress
-// the outfit: the clothes are in the atlas texture; the hair is palette slot 2 (dark brown), the driving gloves are painted on
-// the hands (black leather)
-const GLOVE = 0x141312;
-const PAL = { 2: 0x2b1d13 };
-// the library atlases -> this figure's textures: the body's skin tile of the 5 x 4 skin atlas (young caucasian male), and the
-// boxes of the 4096 clothes atlas kept in atlas.webp ([src x0, y0, x1, y1] px -> [dst x, y] px); FEDORA: the hat, cut off
-const SKIN_TILE = [0.6, 0.0, 0.8, 0.25];
-const ATLAS = [[[3100, 3332, 3845, 4093], [0, 0]], [[1934, 1906, 2582, 2552], [760, 0]], [[1810, 1511, 2207, 1898], [1420, 0]], [[3227, 798, 3623, 999], [1420, 400]], [[1054, 862, 1247, 975], [1420, 620]]];
-const FEDORA = [0.29, 0.162, 0.306, 0.18];
-// the jacket and shirt panels of the suit (its texels outside the jeans): loose cloth that bunches up on the cushion, so the
-// seat contact below goes by the jeans and the body, not the jacket's hem
-const SUIT = [3100, 3332, 3845, 4093], JEANS = [3100, 3740, 3550, 4093];
-// once per source mesh: UVs into the new textures, the hat's triangles dropped
-function retexture(m) {
-  const g = m.geometry, uv = g.attributes.uv; if (!uv || g.userData.dwRetex) return; g.userData.dwRetex = true;
-  if (!(Array.isArray(m.material) ? m.material : [m.material]).some((mm) => /^(skinS|atlasC)/.test(mm.name))) return;   // (the head only)
-  const skin = (Array.isArray(m.material) ? m.material : [m.material]).some((mm) => /skin/i.test(mm.name)), out = new Float32Array(uv.count * 2), hat = new Uint8Array(uv.count);
-  const jacket = g.userData.jacket = new Uint8Array(uv.count);
-  for (let i = 0; i < uv.count; i++) {
-    let u = uv.getX(i), v = uv.getY(i);
-    if (skin) { u = (u - SKIN_TILE[0]) / (SKIN_TILE[2] - SKIN_TILE[0]); v = (v - SKIN_TILE[1]) / (SKIN_TILE[3] - SKIN_TILE[1]); }
-    else {
-      if (u > FEDORA[0] && u < FEDORA[2] && v > FEDORA[1] && v < FEDORA[3]) hat[i] = 1;
-      const x = u * 4096, y = v * 4096, b = ATLAS.find(([r]) => x >= r[0] && x <= r[2] && y >= r[1] && y <= r[3]);
-      const inR = (r) => x >= r[0] && x <= r[2] && y >= r[1] && y <= r[3]; if (inR(SUIT) && !inR(JEANS)) jacket[i] = 1;
-      if (b) { u = (x - b[0][0] + b[1][0]) / 2048; v = (y - b[0][1] + b[1][1]) / 1024; } else { u = 2047.5 / 2048; v = 1023.5 / 1024; }   // (a transparent corner)
-    }
-    out[i * 2] = u; out[i * 2 + 1] = v;
-  }
-  g.setAttribute('uv', new THREE.BufferAttribute(out, 2));
-  if (!skin && g.index && hat.some((h) => h)) { const I = g.index.array, keep = []; for (let t = 0; t < I.length; t += 3) if (!(hat[I[t]] || hat[I[t + 1]] || hat[I[t + 2]])) keep.push(I[t], I[t + 1], I[t + 2]); g.setIndex(keep); }
-}
-
 function loadSrc() {
   if (srcP) return srcP;
-  const tl = new THREE.TextureLoader();
-  const tex = (f, srgb = true) => new Promise((res, rej) => tl.load(BASE + f, (t) => { t.flipY = false; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; res(t); }, undefined, rej));
-  const gl = new GLTFLoader(); gl.setDRACOLoader(new DRACOLoader().setDecoderPath(BASE + 'draco/'));   // the library human is Draco-compressed
-  srcP = Promise.all([gl.loadAsync(BASE + 'racer.glb'), tex('skin.jpg'), tex('atlas.webp'), ...['top', 'bottom', 'shoe', 'glove'].map((k) => tex('racer_' + k + '_n.jpg', false))]).then(([g, skin, atlas, nTop, nBottom, nShoe, nGlove]) => {
-    g.scene.traverse((o) => { if (o.isSkinnedMesh) retexture(o); });
-    // skin: light skin with a soft subsurface look (light wrapped round the terminator and a warm scatter at grazing angles,
-    // the way a real face never shades to a hard grey edge), fine pore-scale roughness variation; the hands wear black
-    // leather driving gloves (aSuit.x: the hand bones' weight), a little glossier, with the leather's own grain
-    const skinM = new THREE.MeshPhysicalMaterial({ name: 'driver:skin', map: skin, roughness: 0.52, metalness: 0, ior: 1.4, specularIntensity: 0.7, sheen: 0.25, sheenRoughness: 0.6, sheenColor: new THREE.Color(0.32, 0.2, 0.16) });
-    const uGlove = { value: new THREE.Color(GLOVE) };
-    skinM.onBeforeCompile = (sh) => {
-      sh.uniforms.uGlove = uGlove;
-      sh.vertexShader = 'attribute vec2 aSuit;\nvarying vec2 vSuit;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvSuit = aSuit;');
-      sh.fragmentShader = 'uniform vec3 uGlove; varying vec2 vSuit;\nfloat dkHash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }\n' + sh.fragmentShader
-        .replace('#include <map_fragment>', `#include <map_fragment>
-          float dkGl = smoothstep(0.35, 0.75, vSuit.x);
-          { float lum = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = mix(diffuseColor.rgb, uGlove * (0.85 + 0.5 * (lum - 0.45)), dkGl); }`)
-        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(clamp(roughnessFactor + (dkHash(vMapUv * 1400.0) - 0.5) * 0.1, 0.38, 0.7), 0.42, dkGl);')
-        .replace('#include <opaque_fragment>', `{ float dkNv = clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0);
-            vec3 dkScat = diffuseColor.rgb * vec3(1.0, 0.45, 0.32) * (1.0 - dkGl);
-            outgoingLight += dkScat * (0.06 + 0.16 * pow(1.0 - dkNv, 2.0)) * (reflectedLight.indirectDiffuse * 2.0 + reflectedLight.directDiffuse * 0.3); }
-          #include <opaque_fragment>`);
-    };
-    skinM.customProgramCacheKey = () => 'dw-driver-skin2';
-    // clothes, hair, shoes, eyes: the atlas as it is (the outfit is recolored in the texture, its seams, pockets and folds kept);
-    // matte cotton / denim with a faint dark sheen (no glow), the shoes' leather glossier (aBoot: the foot bones' weight), the
-    // hair tinted by its palette slot
-    const clothM = new THREE.MeshPhysicalMaterial({ name: 'driver:atlas', map: atlas, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.86, metalness: 0,
-      sheen: 0.3, sheenRoughness: 0.8, sheenColor: new THREE.Color(0.16, 0.16, 0.17) });
-    const pal = []; for (let i = 0; i < 12; i++) pal.push(new THREE.Color(PAL[i] ?? 0xffffff));
-    clothM.onBeforeCompile = (sh) => {
-      sh.uniforms.uPal = { value: pal };
-      sh.vertexShader = '#if !defined(USE_COLOR) && !defined(USE_COLOR_ALPHA)\nattribute vec4 color;\n#endif\nattribute float aBoot;\nvarying vec4 vG;\nvarying float vBoot;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvG = vec4(color); vBoot = aBoot;');
-      sh.fragmentShader = 'uniform vec3 uPal[12]; varying vec4 vG; varying float vBoot;\n' + sh.fragmentShader
-        .replace('#include <map_fragment>', `#include <map_fragment>
-        float gSlot = floor(vG.r * 16.0 + 0.5);
-        float gLum = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
-        if (gSlot > 1.5 && gSlot < 2.5) diffuseColor.rgb = uPal[2] * (0.55 + gLum * 2.2);`)
-        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.48, smoothstep(0.3, 0.6, vBoot) * step(gSlot, 0.5));');
-    };
-    clothM.customProgramCacheKey = () => 'dw-driver-clothes2';
-    // the outfit: plain colors, no prints; the shape (panels, seams' bulges, folds, the boots' soles) from the normal maps
-    // (normalScale y -1: glTF UVs, tangents from derivatives). Smooth black leather jacket and gloves, cotton-twill trousers.
-    const ns = (n, k = 1) => ({ normalMap: n, normalScale: new THREE.Vector2(k, -k) });
-    const outfit = {
-      Wolf3D_Outfit_Top: new THREE.MeshPhysicalMaterial({ name: 'driver:jacket', color: 0x121314, roughness: 0.46, metalness: 0, clearcoat: 0.25, clearcoatRoughness: 0.55, ...ns(nTop) }),
-      Wolf3D_Outfit_Bottom: new THREE.MeshPhysicalMaterial({ name: 'driver:trousers', color: 0x24262a, roughness: 0.88, metalness: 0, sheen: 0.3, sheenRoughness: 0.8, sheenColor: new THREE.Color(0.14, 0.14, 0.15), ...ns(nBottom) }),
-      Wolf3D_Outfit_Footwear: new THREE.MeshStandardMaterial({ name: 'driver:boots', color: 0x0f0f10, roughness: 0.5, metalness: 0, ...ns(nShoe) }),
-      Wolf3D_Body: new THREE.MeshPhysicalMaterial({ name: 'driver:gloves', color: 0x141312, roughness: 0.44, metalness: 0, clearcoat: 0.15, clearcoatRoughness: 0.5, ...ns(nGlove, 0.8) }),
-    };
-    return { scene: g.scene, skinM, clothM, outfit };
+  const gl = new GLTFLoader(); gl.setDRACOLoader(new DRACOLoader().setDecoderPath(BASE + 'draco/'));   // the racer is Draco-compressed
+  // the racer exactly as downloaded: its own head, suit, colors, markings and textures (the GLB's materials, used as they are)
+  srcP = gl.loadAsync(BASE + 'racer.glb').then((g) => {
+    g.scene.traverse((o) => { if (o.isMesh) for (const m of Array.isArray(o.material) ? o.material : [o.material]) { for (const k of ['map', 'normalMap']) if (m[k]) m[k].anisotropy = 4; } });
+    return { scene: g.scene };
   });
   srcP.then((s) => { srcV = s; }, () => { srcP = null; });
   return srcP;
@@ -314,7 +229,7 @@ async function pose(src, fit) {
     ng.setAttribute('aSuit', new THREE.BufferAttribute(suit, 2)); ng.setAttribute('aBoot', new THREE.BufferAttribute(boot, 1));
     ng.setIndex(g.index); for (const gr of g.groups) ng.addGroup(gr.start, gr.count, gr.materialIndex);
     ng.computeVertexNormals(); ng.computeBoundingSphere();
-    const mats = (Array.isArray(m.material) ? m.material : [m.material]).map((mm) => src.outfit[mm.name] || (/skin/i.test(mm.name) ? src.skinM : src.clothM));
+    const mats = Array.isArray(m.material) ? m.material : [m.material];
     out.push({ geo: ng, mat: mats.length > 1 ? mats : mats[0] });
   }
   if (HC.n) I.head = { c: HC.clone().divideScalar(HC.n).toArray().map((x) => +x.toFixed(3)), back: +HC.back.toFixed(3), top: +HC.top.toFixed(3) };

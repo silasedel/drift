@@ -60,7 +60,7 @@ R32/R33 gearbox: the 5-speed FS5R30A (3.214 / 1.925 / 1.302 / 1.000 / 0.752, fin
 
 | id | car | model download (source-models/incoming/…) | author / license | changes |
 |---|---|---|---|---|
-| f1 | Grand Prix Car (2011) | `2011-redbull-rb7` — Sketchfab "2011 Red Bull RB7" (GLB with textures) | game-derived model (material and texture names follow a racing game's naming); not named; no license file | the team livery and every sponsor logo, driver name and race number painted out of the body atlas (painted panels become a plain paint mask, logos printed on bare carbon become carbon), tire-maker and tread-pattern lettering out of the sidewalls, wheel-maker lettering out of the rims, sponsor lettering out of the floor atlas, the homologation sticker out of the cockpit (`f1_livery.py`); first UV set only (`f1_src.py`); no plates (a single-seater has none); the in-game credits list does not name it (credited here and in `public/credits.txt` only). Dec 4: the paint mask keeps the source's seams, fasteners and shading (its luminance high-passed over the plain panels, logos inpainted), bare-carbon and metal faces get their own clear-coated materials (`f1_src.py`), metallic paints only; the driver wears the racer download's own helmet, recolored plain (`tools/driver/racer_helmet.py`) |
+| f1 | Grand Prix Car (2011) | `2011-redbull-rb7` — Sketchfab "2011 Red Bull RB7" (GLB with textures) | game-derived model (material and texture names follow a racing game's naming); not named; no license file | the team livery and every sponsor logo, driver name and race number painted out of the body atlas (painted panels become a plain paint mask, logos printed on bare carbon become carbon), tire-maker and tread-pattern lettering out of the sidewalls, wheel-maker lettering out of the rims, sponsor lettering out of the floor atlas, the homologation sticker out of the cockpit (`f1_livery.py`); first UV set only (`f1_src.py`); no plates (a single-seater has none); the in-game credits list does not name it (credited here and in `public/credits.txt` only). Dec 4: the paint mask keeps the source's seams, fasteners and shading (its luminance high-passed over the plain panels, logos inpainted), bare-carbon and metal faces get their own clear-coated materials (`f1_src.py`), metallic paints only; the driver wears the racer download's own helmet, as downloaded (`tools/driver/racer_helmet.py`) |
 
 ### Specs, Formula 1 car
 
@@ -157,11 +157,8 @@ first levelled per car by an offline measurement, `CAR_CAL` / `dev/engine_loud.j
 ## Driver figure (Dec 3)
 
 The seated driver is the user's downloaded racer (`source-models/_zips/race-driver.zip`, `source/motoman.zip`): a Ready
-Player Me avatar (rig, racing jacket, trousers, boots, arms; author/license: not stated in the archive). Its stylized
-head, eyes, teeth and helmet are replaced by a realistic MPFB2 / MakeHuman head (CC0, from the Southline library: `h109`,
-young caucasian male skin, short01 hair, eyes, brows). Every printed graphic of the outfit is gone: plain material colors,
-with the embossed lettering and badges blurred out of its normal maps (`tools/driver/racer_build.py`, `racer_textures.py`).
-- `basalt_shore_hd`: coast_rocks_01, Poly Haven (CC0), rebuilt at 24k triangles (was 5k) for the island's shore shelves.
+Player Me avatar (author/license: not stated in the archive), used exactly as downloaded: its own head, racing suit, colors,
+markings and textures (`tools/driver/racer_build.py`); the formula car's driver wears its own helmet (`racer_helmet.py`).
 
 ## Volcano Island rocks, HD (Dec 3) — `tools/env/scripts/build_island4.py` [isl4]
 
