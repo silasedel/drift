@@ -579,8 +579,9 @@ export class Game {
     if (this.state !== 'play' && this.state !== 'countdown' && this.remote.connected && (this._idleHud = (this._idleHud || 0) - dt) <= 0) { this._idleHud = 0.5; this.remote.hudT = 0; this.remote.hud(0, { spd: 0, gear: 0, rpm01: 0, score: 0, mult: 1, slip: 0, ang: 0, drift: 0, grade: '', unit: this.settings.units === 'mph' ? 'mph' : 'kmh' }); }
     const inp = this.input.update(dt), R = this.run, v = this.veh;
     if (this.input.trig && this.input.trig.transmission) { this.input.trig.transmission = false; this.saveSoon(); }   // touch layer flipped auto/manual
-    // the engine is heard only while the car is on screen: driving, or idling in the garage
-    const aud = this.state === 'play' || this.state === 'countdown' || (this.state === 'menu' && !!this.showroomOn);
+    // the engine is heard only while driving. [garage] the garage is silent but for the menu song and the UI ticks (the
+    // world gate stays shut: no idle, no revs, no engine start on a car swap)
+    const aud = this.state === 'play' || this.state === 'countdown';
     if (aud !== this._aud) { this._aud = aud; this.audio.suspend && this.audio.suspend(!aud); }
     // [intro] nothing while the title waits for PRESS ANY KEY: the intro starts the menu song itself, on the press
     // [music] three slots: menu (title, map select), garage (car select), drive (countdown → the finish; the results fade it out); loading keeps what plays

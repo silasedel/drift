@@ -777,7 +777,9 @@ canvas#game { position: fixed; inset: 0; width: 100vw; height: 100vh; display: b
 .cg-tab:hover > span, .cg-tab.focus > span { color: #e4e4ea; }
 .cg-tab.on, .cg-tab.on.focus, .cg-tab.on:hover { background: var(--acc); border-color: var(--acc); }
 .cg-tab.on > span, .cg-tab.on.focus > span { color: #fff; }
-.cg-thumb img { filter: saturate(0.5); transition: opacity 0.35s ease, transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1), filter 0.25s ease; }
+/* [cargrid] every car is unlocked until there is a shop: full color on every card (was saturate(0.5) unless selected or hovered,
+   which read as grayed out / not owned). The .locked rules stay for when cars can be locked again. */
+.cg-thumb img { filter: none; transition: opacity 0.35s ease, transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1), filter 0.25s ease; }
 .cg-card.sel .cg-thumb img, .cg-card:hover .cg-thumb img, .cg-card.focus .cg-thumb img { filter: none; }
 .cg-card.locked .cg-thumb img, .cg-card.locked:hover .cg-thumb img { filter: saturate(0.5) brightness(0.6); }
 .cg-in { padding: 0.55rem 0.75rem 0.65rem; }
