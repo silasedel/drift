@@ -148,7 +148,7 @@ window.F = {
       planes = [new THREE.Plane(V(0, 0, 1), -(wheel.z - 0.25))];
       cam = new THREE.PerspectiveCamera(30, W / H, 0.05, 50); cam.position.set(hip.x * 0.7, 0.95, wheel.z - 3.2); cam.lookAt(hip.x * 0.7, 0.62, wheel.z);
     } else {
-      planes = [new THREE.Plane(V(0, -1, 0), opts.cut ?? wheel.y + 0.16)];
+      planes = [new THREE.Plane(V(0, -1, 0), opts.cut ?? (d.helmet ? 5 : wheel.y + 0.16))];   // (an open cockpit: no roof to cut, and the cut took the helmet off)
       cam = new THREE.PerspectiveCamera(32, W / H, 0.05, 50); cam.position.set(hip.x + side * 1.6, 2.4, hip.z + 1.9); cam.lookAt(hip.x, 0.55, cx);
     }
     R.clippingPlanes = planes; if (s.fx && s.fx.driver) s.fx.driver.visible = !opts.noDriver;
