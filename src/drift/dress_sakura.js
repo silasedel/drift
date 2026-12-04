@@ -105,7 +105,11 @@ function tunnelSurface(m, opts = {}) {
       float paint = 1.0 - smoothstep(uPaintH - 0.01, uPaintH + 0.01, foot);
       float tl = dot(diffuseColor.rgb, vec3(0.333)) / 0.3;
       vec3 pc = vec3(0.6, 0.595, 0.56) * (0.7 + 0.3 * tl) * (0.9 + 0.2 * tnF(vec2(tS * 0.9, foot * 0.7)));
-      float grime = (1.0 - smoothstep(0.0, 1.1 + 0.5 * tnF(vec2(tS * 0.25, 1.0)), foot)) * 0.6 + tnF(vec2(tS * 0.6, foot * 2.0)) * 0.12 + smoothstep(0.55, 0.9, tnF(vec2(tS * 2.3, foot * 0.25))) * 0.18 * (1.0 - smoothstep(0.0, uPaintH, foot));
+      // [tun] road spray: a soft horizontal band of grime at the foot whose top wanders slowly along the wall, and faint blotches.
+      // (The old tall thin streaks, noise stretched up the wall, read as smoke rising off the floor.)
+      float sprayH = 0.55 + 0.35 * tnF(vec2(tS * 0.045, 3.0)) + 0.12 * tnF(vec2(tS * 0.3, 5.0));
+      float spray = 1.0 - smoothstep(0.0, 1.0, foot / sprayH);
+      float grime = spray * spray * 0.42 + (tnF(vec2(tS * 0.35, foot * 0.5)) - 0.5) * 0.08 + smoothstep(0.62, 0.85, tnF(vec2(tS * 0.5, foot * 0.6) + 11.0)) * 0.06;
       pc *= 1.0 - grime; pc *= 1.0 - joint * 0.4;
       dC = mix(dC, pc, paint);
       dC *= 1.0 - (1.0 - smoothstep(0.0, 0.025, abs(foot - uPaintH))) * 0.35;
@@ -325,11 +329,17 @@ async function buildTunnels(level, A) {
   const lists = [[], [], []]; for (const t of trees) lists[t[7] < 0.035 ? 0 : t[7] < 0.2 ? 1 : 2].push(t.slice(0, 7));
   await instProp(level, A, 'cherry_a', lists[0], { chunk: 60, far: 380, cast: false }); await instProp(level, A, 'pine_c', lists[1], { chunk: 60, far: 600, lod: 'pine_c_lod', lodDist: 110 }); await instProp(level, A, 'bush', lists[2].map((t) => [...t.slice(0, 4), t[4] * 1.4, null, t[6]]), { chunk: 60, far: 300 });
   // ---- inside: the sky light on the car and everything else fades with the depth into the tunnel
-  const hemi = level.hemi, scn = level.scene, h0 = hemi ? hemi.intensity : 1, e0 = scn ? scn.environmentIntensity : 1; let kNow = 1, tint0 = null;
+  const hemi = level.hemi, scn = level.scene, h0 = hemi ? hemi.intensity : 1, e0 = scn ? scn.environmentIntensity : 1; let kNow = 1, tint0 = null, air0 = null;
   level.updaters.push((dt) => {
     const s = level.focusS ?? -1e9, R = skyRuns.find((r) => s > r.s0 - 2 && s < r.s1 + 2), want = R ? R.sky(s) : 1;
     kNow += (want - kNow) * Math.min(1, (dt || 0.016) * 3);
     if (hemi) hemi.intensity = h0 * (0.25 + 0.75 * kNow); if (scn) scn.environmentIntensity = e0 * (0.3 + 0.7 * kNow);
+    // [tun] the head-lamp shafts (carbeams.js) scatter in the open air's snow and haze; inside the bore the air is clear, and a
+    // shaft that runs into the lining drew a hard-edged pale cone on the wall and floor: fade it out with the sky light
+    const env = level.env; if (env) {
+      if (air0 === null) air0 = env.beamAir !== undefined ? env.beamAir : Math.min(2.5, (env.fogUniform || 0) * 1500 + (env.fogDensity || 0) * 90 + (env.mist || 0) * 35 + (env.halo || 0) * 0.55 + (env.roadSnow ? 0.25 : 0) + (env.haze || 0) * 0.02);
+      if (kNow > 0.995) { if (env.beamAir !== air0) env.beamAir = air0; } else env.beamAir = air0 * kNow * kNow;
+    }
     // the look's cool shadow tint is for open-air shade: under the lamps it would turn the whole tunnel blue-black
     const gu = level.renderer && level.renderer.grade && level.renderer.grade.uShadowTint; if (gu) { if (!tint0) tint0 = gu.value.clone(); gu.value.copy(tint0).multiplyScalar(kNow); }
   });
