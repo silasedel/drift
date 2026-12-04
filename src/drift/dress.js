@@ -109,7 +109,7 @@ NATURE.sakura = {
     [9, [['oak_big', 1.0], ['pine_a', 1.6], ['pine_b', 1]]],
   ],
   standJitter: 0.06, spacing: { cherry_a: 4.0, cherry_b: 3.8, cherry_big: 6.2, pine_a: 3.2, pine_b: 4.2, pine_c: 2.8, oak_big: 5 },
-  avoid: (level, x, z) => { const tr = level.track, q = tr.project(x, z, -1, _pq); return (tr.tags || []).some((g) => g.tag === 'tunnel' && q.s > g.s0 - 16 && q.s < g.s1 + 16 && q.d < 30); },
+  avoid: (level, x, z) => { const tr = level.track, q = tr.project(x, z, -1, _pq); return (tr.tags || []).some((g) => (g.tag === 'tunnel' && q.s > g.s0 - 16 && q.s < g.s1 + 16 && q.d < 30) || (g.tag === 'stair' && q.s > g.s0 - 12 && q.s < g.s1 + 12 && q.d < 80)); },   // [gapB] the Staircase face stays bare
   forest: { base: 0.42, mask: 0.4, near: 0.5, farT: 560, minNy: 0.6, steepNy: 0.5 }, lodK: 0.7, heavyAt: 1e9, treeBudget: 900000,   // [atmo] the cherries (9-19k tris) keep their real mesh out to the full range: they showed flat impostors from 30 m
   leafTint: { oak_big: [0.48, 0.66, 0.34] },
   saplings: [['pine_c', 2], ['sakura_tree', 1]],   // [assets] small low-poly cherries stay as saplings (cheap)

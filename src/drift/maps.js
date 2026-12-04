@@ -475,7 +475,7 @@ const SAKURA_PRE = [S(50, { g: -3 }), A(120, 30), S(36)], SAKURA_POST = [S(130, 
 // falls away and only on some of it; open edges elsewhere (SAKURA_OPEN, track metres). Off the edge = respawn.
 // [gapB] (track metres, after the longer route: the old ranges moved by what was inserted before them, plus the Panorama
 // Sweep's outside edge over the valley)
-const SAKURA_OPEN = [[1843, 2158, -1], [2766, 2959, 1], [3194, 3286, 1], [3514, 3611, -1], [8515, 8975, -1], [1533, 1563, 1], [6551, 6646, 1], [5537, 5647, 1]];   // [gapB] the riverside range moved with the Staircase and the dam
+const SAKURA_OPEN = [[1843, 2158, -1], [2766, 2959, 1], [3194, 3286, 1], [3514, 3611, -1], [1533, 1563, 1], [6551, 6646, 1], [5537, 5647, 1]];   // [gapB] the riverside range moved with the Staircase and the dam
 const sakuraRail = (side, s, fall, tr) => {
   if (tr && tr.tags.some((g) => g.tag === 'tunnel' && s > g.s0 - 2 && s < g.s1 + 2)) return 'hide';   // tunnel: the lining is the wall
   if (tr && tr.tags.some((g) => g.tag === 'bridge' && s > g.s0 - 15 && s < g.s1 + 15)) return 'hide';                            // bridge: its own parapet, carried 16 m onto each approach [coll]
@@ -485,6 +485,8 @@ const sakuraRail = (side, s, fall, tr) => {
   // only faces the cut where the bank is high, so the gutter keeps the open verge like the rest.)
   if (tr && fall < 2.2 && tr.tags.some((g) => g.tag === 'shed' && s > g.s0 - 1 && s < g.s1 + 1)) return 'hide';
   if (tr && tr.tags.some((g) => g.tag === 'shed' && s > g.s0 - 20 && s < g.s1 + 20)) return 'rail';                              // the valley side of the shed: a rail inside its columns
+  if (tr && tr.tags.some((g) => g.tag === 'stair' && s > g.s0 - 2 && s < g.s1 + 2)) return 'open';                              // [gapB] the Staircase face: open edges, the view down
+  if (tr && side < 0 && tr.tags.some((g) => g.tag === 'riverside' && s > g.s0 + 2 && s < g.s1 + 2)) return 'open';                // [gapB] the riverside's open edge (was a fixed range)
   if (SAKURA_OPEN.some(([a, b, sd]) => sd === side && s > a && s < b)) return 'open';
   if (fall < 2.2) return 'open';                                    // the hill side and level verges: a ditch or the cut bank, no rail
   return 'rail';
@@ -542,20 +544,22 @@ MAPS.sakura = {
       A(22, 172, { g: -6, rw: 3.0, dropR: 22 }), S(55, { g: -9, dropR: 0 }), A(21, -174, { g: -6 }), S(55, { g: -9 }), A(22, 172, { g: -6, dropR: 20 }), S(55, { g: -9, dropR: 0 }), A(21, -170, { g: -6, rw: 3.4 }),   // [gapB] the Iroha Ladder (いろは坂): four more hairpins under the sweep   // [gapB] the Panorama Sweep: a long downhill left then right, the valley and the sea below
       A(26, 170, { g: -5, dropL: 28 }), S(95, { g: -9, dropL: 0 }), A(26, -172, { g: -5 }), S(95, { g: -9 }), A(26, 170, { g: -5, dropL: 22 }),   // 20-22 Last Ladder
       S(110, { g: -7, dropL: 0 }),
-      // [gapB] the Staircase: a steep 12 % drop, then five tight switchbacks (R18-19) stacked down the face, each one in
-      // view from the one above it (a combo for drifting all five in one chain: sakura_extras.js); sweepers in and out
-      S(120, { g: -12 }), A(90, -76, { g: -8 }),
-      A(19, 152, { g: -7, rw: 3.0, dropL: 22, tag: 'stair' }), S(50, { g: -10, dropL: 0, tag: 'stair' }), A(18, -152, { g: -7, tag: 'stair' }), S(50, { g: -10, tag: 'stair' }),
-      A(19, 152, { g: -7, dropL: 20, tag: 'stair' }), S(50, { g: -10, dropL: 0, tag: 'stair' }), A(18, -152, { g: -7, tag: 'stair' }), S(50, { g: -10, tag: 'stair' }),
-      A(19, 152, { g: -7, dropL: 20, tag: 'stair' }), S(40, { g: -6, dropL: 0, rw: 3.4 }), A(90, -76, { g: -3 }),
+      // [gapB] the Staircase: a steep 12 % drop, then five tight switchbacks (R18, a full 180 each, cambered into the turn)
+      // stacked straight down one bare, steep face (Colorado style: ~20 deg, no trees, open edges), 30 m legs at 13.9 %, so from
+      // each hairpin the ones below are in view under the car (the stack steps down toward the valley, a long right out of it); a combo for consecutive drifted ones (sakura_extras.js);
+      // spires: 1 = a 'face' to the side terrain (run/terrain.js): even ramps between the legs instead of benches and cut walls
+      S(120, { g: -12 }), A(90, -76, { g: -8 }), S(40, { g: -12 }),
+      A(18, -180, { g: -12, rw: 3.0, bank: -0.08, spires: 1, tag: 'stair' }), S(30, { g: -13.9, bank: 0, tag: 'stair' }), A(18, 180, { g: -12, bank: 0.08, tag: 'stair' }), S(30, { g: -13.9, bank: 0, tag: 'stair' }),
+      A(18, -180, { g: -12, bank: -0.08, tag: 'stair' }), S(30, { g: -13.9, bank: 0, tag: 'stair' }), A(18, 180, { g: -12, bank: 0.08, tag: 'stair' }), S(30, { g: -13.9, bank: 0, tag: 'stair' }),
+      A(18, -180, { g: -12, bank: -0.08, tag: 'stair' }), S(14, { g: -6, bank: 0, rw: 3.4, spires: 0 }), A(55, 128, { g: -3 }), S(40, { g: -3 }), A(60, 128, { g: -2 }), S(20, { g: -2 }),
       // [gapB] the dam: the road narrows and runs straight onto the crest, 3.8 m of concrete with nothing at its edges (the
       // sheer downstream face on one side, the reservoir on the other: off it is into the water), then bends on at the far end
       S(30, { g: -1, rw: 2.4 }), S(14, { g: 0, rw: 1.45 }), S(170, { tag: 'dam', rw: 1.45, gap: 1, dropL: 34, dropR: 34 }), S(16, { tag: 'dam', rw: 1.45, gap: 0, dropL: 0, dropR: 0 }), S(14, { rw: 2.4 }), A(120, 14, { rw: 3.4 }),
       S(14, { g: -3, tag: 'bridge', rw: 2.7 }), S(60, { g: -3, tag: 'bridge', gap: 1, dropL: 40, dropR: 40, rw: 2.7 }), S(14, { g: -3, tag: 'bridge', gap: 0, dropL: 0, dropR: 0, rw: 2.7 }), S(30, { g: -4, rw: 3.4 }),   // [gapB] the narrow old bridge over the side gorge (one and a half lanes)
       A(90, -60, { g: -1 }), A(80, 60),                                               // 23-24 Valley Esses
       S(20, { g: -2, tag: 'bridge' }), S(100, { g: -2, tag: 'bridge', gap: 1, dropL: 36, dropR: 36 }), S(20, { g: -2, tag: 'bridge', gap: 0, dropL: 0, dropR: 0 }),                                             // the gorge bridge
-      A(100, -90, { g: -1 }),                                                       // 25 Riverside: long left to the line
-      S(180, { g: -0.5, dropL: 38 }),
+      A(100, -90, { g: -1, tag: 'riverside' }),                                     // 25 Riverside: long left to the line
+      S(180, { g: -0.5, dropL: 38, tag: 'riverside' }),
       ...SAKURA_POST]) },
   targets: { bronze: 11000, silver: 24500, gold: 57000 },   // [td] the heights' targets scaled by length: not calibrated; [gapB] x1.73 with the longer route
 };
