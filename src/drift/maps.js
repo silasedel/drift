@@ -377,10 +377,11 @@ MAPS.island = {
       A(60, -76, { g: -6, bank: 0.035, dropL: 46 }),                                  // 14 Crater Drop: off-camber descending left over the inlet
       S(30, { g: -10, bank: 0, dropL: 36 }), A(14, 172, { g: -7, rw: 4.0, tag: 'ledge', dropL: 30, cliffW: 6 }), S(40, { g: -10, rw: 3.6, tag: 'ledge' }), A(14, -172, { g: -7, rw: 4.0, tag: 'ledge' }), S(26, { g: -10, rw: 4.6, dropL: 36, cliffW: 14 }),   // [isl4] THE CLIFF HAIRPINS: two R14 hairpins on 7-8 m of road over the inlet, no rail on the drop
       A(18, 90, { g: -8, dropL: 26, cliffW: 16, rw: 5.6 }),                          // 15 Lava Foot: [isl4] a hard right at the foot of the 10 % descent, back on the coast (was R40)
-      S(100, { g: -10, dropL: 18, rw: 3.6, tag: 'ledge', cliffW: 5 }), S(60, { g: -10, dropL: 13, cliffW: 5, tag: 'ledge' }), S(10, { g: 0, dropL: 9.5, rw: 4.6, cliffW: 14 }),   // [isl4] THE LAVA LEDGE: narrow, no rail, an 18 m drop to the sea   // [isl4] rw back to 4.6 after the wider hairpin
-      A(150, 34, { g: 0 }), A(48, 56),                                                // 16-17 Leeward: fast right that closes into a hard one
+      S(100, { g: -4, dropL: 18, rw: 3.6, tag: 'ledge', cliffW: 5 }), S(60, { g: -4, dropL: 13, cliffW: 5, tag: 'ledge' }),   // [isl5] -4 % (was -10): the lap keeps 15 m for the Corkscrew
+      S(10, { g: 0, dropL: 9.5, rw: 4.6, cliffW: 14 }),   // [isl4] THE LAVA LEDGE: narrow, no rail, an 18 m drop to the sea   // [isl4] rw back to 4.6 after the wider hairpin
+      A(150, 34, { g: 4 }), A(48, 56, { g: 0 }),                                      // 16-17 Leeward: fast right that closes into a hard one (climbing)
       S(150, { fit: true }),
-      A(26, 180, { dropL: 0 }), S(60), A(26, -180),                                   // 18-19 BANYAN HAIRPINS: right, then left, linked by a short chute (inland, no drop)
+      A(34, -90, { dropL: 0, g: -5.4 }), S(20), A(44, -270),                          // 18-19 [isl5] THE CORKSCREW: a left, then a 270 deg left loop that drops 15 m and passes under its own entry (overpass)
       // --- [isl3] the LAVA CANYON: off the hairpins, up onto a young aa flow and through the road cut blasted into it; walls of
       // black lava two to three storeys high, a linked chain of esses with no room to straighten the car, out onto the north shore
       S(60, { g: 2.5 }),
