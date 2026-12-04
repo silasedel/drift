@@ -1185,7 +1185,7 @@ export class Menus {
     seg('Shadows', '', 'gfxShadows', [['auto', 'AUTO', 'Follows the quality preset.'], ['off', 'OFF', 'No sun shadows.'], ['low', 'LOW', 'Soft, short-range shadows.'], ['medium', 'MED', 'Sharper shadows with some reach down the road.'], ['high', 'HIGH', 'Sharp shadows that reach far down the road.']], 'auto');
     seg('Reflections', '', 'gfxReflections', [['auto', 'AUTO', 'Follows the quality preset.'], ['off', 'OFF', 'Paint and wet road reflect the sky only.'], ['low', 'LOW', 'The car reflects its surroundings, refreshed slowly.'], ['medium', 'MED', 'Sharper car reflections and a wet-road mirror.'], ['high', 'HIGH', 'Live reflections on the paint and a mirror on wet asphalt.']], 'auto');
     seg('Motion blur', '', 'gfxMotionBlur', [['auto', 'AUTO', 'Follows the quality preset.'], ['off', 'OFF', 'Every frame is crisp.'], ['low', 'LOW', 'A touch of blur at speed.'], ['medium', 'MED', 'Noticeable blur at speed.'], ['high', 'HIGH', 'Strong streaking at speed, like a long camera exposure.']], 'auto');
-    seg('Tire smoke', '', 'smoke', [['low', 'LOW', 'Fewer, simpler puffs.'], ['high', 'HIGH', 'Dense smoke that catches the sun and the car’s lights.']], 'high');
+    seg('Tire smoke', '', 'smoke', [['low', 'LOW', 'Fewer, simpler puffs.'], ['medium', 'MED', 'Fully lit smoke, a little less dense. A good trade on laptops.'], ['high', 'HIGH', 'Dense smoke that catches the sun and the car’s lights.']], 'high');
 
     sec('AUDIO');
     slider('Master volume', '', 'master', 0, 1, 0.01, pct, 0.8, vol);

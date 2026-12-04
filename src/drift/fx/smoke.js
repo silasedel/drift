@@ -6,7 +6,7 @@
 //   smoke.setLight(i, pos, color, range);         // up to 4 lamps that light nearby smoke (range 0 = off)
 //   smoke.update(dt, camera); smoke.clear();
 //
-// Extras beyond the contract: constructor { quality: 'low'|'high', stepDt, renderer, fillBudget }, emit(..., { dt }),
+// Extras beyond the contract: constructor { quality: 'low'|'medium'|'high', stepDt, renderer, fillBudget }, emit(..., { dt }),
 // setEnvironment({ ground }), prewarm(renderer), dispose(), `params` (tunables), stats `live / drawn / overdraw / stolen`.
 //
 // Simulation (CPU, struct-of-arrays pool with a free-slot stack, no per-frame allocation). A puff
@@ -471,14 +471,15 @@ void main(){
 export class TireSmoke {
   /**
    * @param {THREE.Scene} scene
-   * @param {{ max?: number, quality?: 'low'|'high', stepDt?: number, renderer?: THREE.WebGLRenderer, fillBudget?: number }} opts
+   * @param {{ max?: number, quality?: 'low'|'medium'|'high', stepDt?: number, renderer?: THREE.WebGLRenderer, fillBudget?: number }} opts
    */
   constructor(scene, opts = {}) {
     this.scene = scene;
-    this.quality = opts.quality === 'low' ? 'low' : 'high';
-    const low = this.quality === 'low';
+    this.quality = opts.quality === 'low' || opts.quality === 'medium' ? opts.quality : 'high';
+    // medium: the full lit, depth-sorted shader of high on a 65 % pool with slightly larger puffs, sun shading every other frame
+    const low = this.quality === 'low', mid = this.quality === 'medium';
     const reqMax = Math.max(64, opts.max ?? 5000);
-    const N = this.max = low ? Math.max(64, Math.round(reqMax * 0.4)) : reqMax;
+    const N = this.max = low ? Math.max(64, Math.round(reqMax * 0.4)) : mid ? Math.max(64, Math.round(reqMax * 0.65)) : reqMax;
     /** physics step assumed by emit() when no dt is passed */
     this.stepDt = opts.stepDt ?? 1 / 120;
     /** Tunables. Safe to change at any time. */
@@ -486,8 +487,8 @@ export class TireSmoke {
       minPerMeter: 3.2,         // fewest puffs laid per meter of emitter travel (thin smoke stays a ribbon, not dots)
       rate: N * 0.04,           // particles / s per emitter at amount 1 (two wheels at full life ≈ 85 % of the pool)
       lifeMin: 3.5, lifeMax: 6.5,   // s
-      sizeStart: low ? 0.5 : 0.36, sizeEndMin: low ? 3.0 : 2.2, sizeEndMax: low ? 5.2 : 4.2,   // m
-      opacity: low ? 0.27 : 0.22,   // per-puff opacity at birth (wave 3: well under half of before; the plume is a haze you see the road through)
+      sizeStart: low ? 0.5 : mid ? 0.42 : 0.36, sizeEndMin: low ? 3.0 : mid ? 2.55 : 2.2, sizeEndMax: low ? 5.2 : mid ? 4.6 : 4.2,   // m
+      opacity: low ? 0.27 : mid ? 0.24 : 0.22,   // per-puff opacity at birth (wave 3: well under half of before; the plume is a haze you see the road through)
       maxAlpha: 0.6,            // no single puff is ever more opaque than this
       thinning: 0.95,           // opacity ∝ (wake size / size)^thinning as a puff expands
       inherit: 0.5,             // fraction of emitter velocity the smoke starts with
@@ -505,7 +506,7 @@ export class TireSmoke {
       cameraClear: 11.0,         // m: smoke nearer the lens than this thins out (to 15 %), so a chase camera keeps the car in view (0 = no veil: smoke around the lens just fades)
       erosion: 0.58,            // how far the shared noise eats into each puff (wispier ↔ fuller)
       scatter: 3.0,             // forward-scatter rim when looking toward the sun
-      fillBudget: opts.fillBudget ?? (low ? 9 : 20),   // max overdraw (screens) before near, huge puffs are thinned
+      fillBudget: opts.fillBudget ?? (low ? 9 : mid ? 14 : 20),   // max overdraw (screens) before near, huge puffs are thinned
     };
     this.env = {
       sunDir: new THREE.Vector3(0.4, 0.6, 0.3).normalize(), sunColor: new THREE.Color(3, 2.8, 2.5), ambient: new THREE.Color(0.7, 0.85, 1.1),
@@ -1087,7 +1088,7 @@ export class TireSmoke {
     this._keep += (keepT - this._keep) * 0.15;
     const keep = this._keep, clearK = P.cameraClear > 0.9 ? 1 / (P.cameraClear - 0.8) : 0;
     let src = idx;
-    if (this.quality === 'high' && n > 1) {
+    if (this.quality !== 'low' && n > 1) {
       const B = SORT_BUCKETS, sc = (B - 1) / Math.max(1e-3, dmax - dmin);
       counts.fill(0, 0, B + 1);
       for (let j = 0; j < n; j++) counts[(((dmax - depth[j]) * sc) | 0) + 1]++;

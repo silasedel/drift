@@ -142,7 +142,7 @@ export class Game {
     if (mMenus) this.menus = new mMenus.Menus(ui, this);
     try { this.mp = new Multiplayer(this); } catch (e) { console.warn('[mp] off', e); this.mp = null; }   // online lobbies + ghost cars
     this.boot_ = new BootScreen(ui); this.booting = true; this.boot_.set(0.04, 'Starting engines', TIPS[Math.floor(Math.random() * TIPS.length)]);
-    if (mSmoke) this.smoke = new mSmoke.TireSmoke(this.scene, { max: this.isTouch ? 2200 : 5000, quality: this.settings.smoke === 'low' || this.isTouch ? 'low' : 'high', renderer: this.renderer.gl });
+    if (mSmoke) this.smoke = new mSmoke.TireSmoke(this.scene, { max: this.isTouch ? 2200 : 5000, quality: this.settings.smoke === 'low' || this.isTouch ? 'low' : this.settings.smoke === 'medium' ? 'medium' : 'high', renderer: this.renderer.gl });
     if (mSkid) this.skids = new mSkid.SkidMarks(this.scene, { max: 6000 });
     if (mEx) { this.exhaust = new mEx.ExhaustFX(this.scene); if (this.exhaust.light) this.scene.add(this.exhaust.light); }
     { const mFx = await opt(() => import('./fx/driftfx.js')); if (mFx) this.fxw = new mFx.DriftFX(this); }   // [fx] effects director: soft-particle stage, surface plumes, sparks, weather

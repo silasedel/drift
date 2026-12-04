@@ -64,7 +64,7 @@ export class DriftFX {
   constructor(game) {
     this.game = game;
     const r = game.renderer, low = game.smoke ? game.smoke.quality === 'low' : !!game.isTouch;
-    this.low = low; this.mapId = null; this.time = 0;
+    this.low = low; this.mid = !!(game.smoke && game.smoke.quality === 'medium'); this.mapId = null; this.time = 0;
     if (r && r.gl && r.gl.getContext) setFxContext(r.gl.getContext());     // dynamic buffers are streamed by us, not rewritten mid-pass by three
     this.stage = r && r.photoreal && r.pipe ? new FxStage({ scale: 0.4 }).attach(r.pipe) : null;
     const scene = game.scene, st = this.stage;
@@ -141,7 +141,7 @@ export class DriftFX {
     if (tier === this._tier && load === this._load) return; const tierChanged = tier !== this._tier; this._tier = tier; this._load = load;
     const T = TIERS[tier] || TIERS.high, g = this.game;
     if (this.stage && tierChanged) { this.stage.scale = T.scale; this.stage.probe = tier === 'ultra'; }
-    if (g.smoke) g.smoke.params.fillBudget = (this.low ? Math.min(T.budget, 3) : T.budget) * load;
+    if (g.smoke) g.smoke.params.fillBudget = (this.low ? Math.min(T.budget, 3) : this.mid ? Math.min(T.budget, 4) : T.budget) * load;
     this.plume.params.fillBudget = T.budget * 0.5 * load;
     if (!tierChanged) return;
     if (this.mapId && this.M) this.air.setDensity((this.low ? 0.45 : 1) * T.air);
