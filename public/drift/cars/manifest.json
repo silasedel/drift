@@ -5824,6 +5824,29 @@
     ]
    },
    "plate": "7XLN032",
+   "materials": [
+    [
+     "^lens:RearLightsGlass$",
+     {
+      "doubleSide": false,
+      "roughness": 0,
+      "opacity": 0,
+      "envMapIntensity": 0.4
+     }
+    ],
+    [
+     "^lamp_tail:RearLights$",
+     {
+      "color": "#8a8a8a",
+      "metalness": 0.2,
+      "roughness": 0.3
+     }
+    ]
+   ],
+   "lampGain": {
+    "tail": 1.8,
+    "brake": 8
+   },
    "info": {
     "engine": "2.9 L twin-turbo V8",
     "gearbox": "5-speed manual",
