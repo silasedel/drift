@@ -139,9 +139,14 @@ class WetField {
 }
 
 // ---------------------------------------------------------------------------------------------- spray (GPU particles)
-export const DROP = 0, SHEET = 1, MIST = 2;
+export const DROP = 0, SHEET = 1, MIST = 2, SPRAY = 3;
 const STRIDE = 12;   // x y z birth | vx vy vz life | size kind drag groundY
 const LAMPS = 4, SPOTS = 4;
+// kinds: DROP  a drop a few mm across: a short, round, slightly blurred bead (one fraction of a shutter long)
+//        SHEET a torn fragment of the water sheet, translucent
+//        MIST  the finest spray: big faint puffs that hang in the wake
+//        SPRAY the body of the spray: soft, semi-opaque white puffs, fewer and larger than drops, that together read as a
+//              volume (the rooster tail, the fan off the tire, the wall a sliding tire throws)
 const SP_VERT = /* glsl */`
   attribute vec4 a0; attribute vec4 a1; attribute vec4 a2;
   uniform float uTime, uShutter, uGain; uniform vec2 uPx; uniform vec3 uWind;
@@ -157,51 +162,66 @@ const SP_VERT = /* glsl */`
     vUv = uv * 2.0 - 1.0; vKind = kind; vZ = 1.0; vSoft = 0.1;
     if (age < 0.0 || age >= life) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vCol = vec4(0.0); return; }
     float seed = hsh(dot(a0.xyz, vec3(12.9898, 78.233, 37.719)) + a0.w * 91.31);
-    float mist = step(1.5, kind), sheet = step(0.5, kind) * (1.0 - mist);
-    float k = a2.z, gm = mix(1.0, 0.035, mist);
-    vec3 vt = uWind * mix(0.3, 1.0, mist) + vec3(0.0, -9.81 * gm, 0.0) / k;          // terminal velocity
+    float spray = step(2.5, kind), mist = step(1.5, kind) * (1.0 - spray), soft = mist + spray, sheet = step(0.5, kind) * (1.0 - soft);
+    float k = a2.z, gm = mix(mix(1.0, 0.035, mist), 0.3, spray);
+    vec3 vt = uWind * mix(0.3, 1.0, soft) + vec3(0.0, -9.81 * gm, 0.0) / k;           // terminal velocity
     float e = exp(-k * age);
     vec3 p = a0.xyz + vt * age + (a1.xyz - vt) * (1.0 - e) / k;
     vec3 vel = vt + (a1.xyz - vt) * e;
-    float size = a2.x * (1.0 + age * mix(mix(0.0, 1.0, sheet), 2.6, mist));
-    if (mist > 0.5) p.y = max(p.y, a2.w + size * 0.3);
+    float size = a2.x * (1.0 + age * (sheet * 1.0 + mist * 2.6 + spray * 1.8));
+    if (soft > 0.5) p.y = max(p.y, a2.w + size * 0.3);
     else if (p.y < a2.w) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vCol = vec4(0.0); return; }   // landed
     vec3 a = (viewMatrix * vec4(p, 1.0)).xyz;
     float z = max(-a.z, 0.05);
-    float w = max(size, uPx.x * z);
+    float w = max(size * (kind < 0.5 ? 2.2 : 1.0), uPx.x * z);                     // a drop's quad holds its soft rim
+    // [perf] soft puffs are fill: none right against the lens, faded in from 2 m, and never more than ~1/10 of the view tall
+    if (soft > 0.5 && z < 0.8) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vCol = vec4(0.0); return; }
+    if (soft > 0.5) w = min(w, 0.07 * z);
     vec2 q = position.xy;                                                              // -0.5..0.5
     vec3 pos;
-    if (mist > 0.5) pos = a + vec3(q * w * 2.0, 0.0);
-    else {
-      vec3 b = (viewMatrix * vec4(p - vel * uShutter * (sheet > 0.5 ? 3.0 : 1.2), 1.0)).xyz;   // a torn sheet reads as ligaments: a longer streak
+    if (soft > 0.5) {
+      // round, a little drawn out along the motion while the puff is fast (spray), turned at random
+      vec3 b = (viewMatrix * vec4(p - vel * 0.05 * spray, 1.0)).xyz; vec2 m = b.xy - a.xy; float l = length(m);
+      float ang = seed * 6.2831; vec2 dir = l > 1e-4 ? m / l : vec2(cos(ang), sin(ang));
+      vec2 qq = vec2(q.x * (1.0 + min(l / max(w, 1e-3), 1.5)), q.y) * w * 2.0;
+      pos = a + vec3(dir * qq.x + vec2(-dir.y, dir.x) * qq.y, 0.0) - vec3(m * 0.5, 0.0);
+    } else {
+      vec3 b = (viewMatrix * vec4(p - vel * uShutter * (sheet > 0.5 ? 1.6 : 0.45), 1.0)).xyz;   // a short blur, not a spark's streak
       vec3 ax = b - a; float l = length(ax.xy); vec2 dir = l > 1e-5 ? ax.xy / l : vec2(1.0, 0.0);
       pos = a + ax * (q.x + 0.5) + vec3(dir * (q.x * w), 0.0) + vec3(vec2(-dir.y, dir.x) * (q.y * w), 0.0);
     }
     gl_Position = projectionMatrix * vec4(pos, 1.0);
-    vZ = -pos.z; vSoft = mix(mix(0.03, 0.09, sheet), 0.7, mist);
-    // light: sky / ground fill, the sun, the nearest lamps, the car's own lamps; all through the water's phase function
+    vZ = -pos.z; vSoft = 0.04 + 0.06 * sheet + 0.66 * mist + 0.35 * spray;
+    // light: sky / ground fill, the sun, the nearest lamps, the head lamps; all through the water's phase function.
+    // A drop is a lens: it shows the bright sky and surroundings refracted, so it reads clear-white even in shade.
     vec3 V = normalize(cameraPosition - p);
-    float g = mix(0.72, 0.6, mist), iso = mix(0.35, 0.45, mist);
-    vec3 L = uAmb * (0.9 + 0.3 * mist);
+    float g = mix(0.72, 0.6, soft), iso = mix(0.35, 0.5, soft);
+    vec3 L = uAmb * (1.6 + 0.4 * soft);
     L += uSunCol * (iso + (1.0 - iso) * ph(dot(-uSunDir, V), g));
     for (int i = 0; i < ${LAMPS}; i++) {
       if (i >= uLampN) break;
       vec3 dl = uLampPos[i].xyz - p; float d2 = dot(dl, dl), f = clamp(1.0 - d2 * uLampPos[i].w, 0.0, 1.0);
       L += uLampCol[i] * (f * f / (1.0 + d2)) * (iso + (1.0 - iso) * ph(dot(-dl * inversesqrt(d2 + 1e-4), V), g));
     }
+    vec3 Lt = vec3(0.0);
     for (int i = 0; i < ${SPOTS}; i++) {
       if (uSpotPos[i].w <= 0.0) continue;
       vec3 dl = p - uSpotPos[i].xyz; float d2 = dot(dl, dl), d = sqrt(d2 + 1e-4);
       float cone = smoothstep(uSpotDir[i].w, mix(uSpotDir[i].w, 1.0, 0.45), dot(dl / d, uSpotDir[i].xyz));
       float f = clamp(1.0 - d2 / (uSpotPos[i].w * uSpotPos[i].w), 0.0, 1.0);
-      L += uSpotCol[i] * cone * (f * f / (0.3 + d2)) * (iso + (1.0 - iso) * ph(dot(dl / d, V), g));
+      vec3 c = uSpotCol[i] * cone * (f * f / (0.3 + d2)) * (iso + (1.0 - iso) * ph(dot(dl / d, V), g));
+      if (i < 2) L += c; else Lt += c;
     }
-    vec3 alb = mix(vec3(0.92, 0.96, 1.0), vec3(0.86, 0.9, 0.95), mist);
-    // alpha: a drop is nearly opaque (a lens), sheet fragments thin, mist faint; all fade in fast and out at the end
-    float a0v = mix(mix(0.9, 0.2, sheet), 0.05, mist) * (0.65 + 0.7 * seed);
-    float fade = smoothstep(0.0, mix(0.02, 0.18, mist), age) * (mist > 0.5 ? pow(1.0 - age / life, 1.4) : 1.0 - smoothstep(0.6, 1.0, age / life));
-    if (mist < 0.5) a0v *= min(1.0, size / (uPx.x * z));                                // thinner than a pixel and a bit: dimmed, not widened
-    float glint = kind < 0.5 ? 1.0 + 3.0 * pow(hsh(seed * 71.3 + floor(uTime * 20.0 + seed * 7.0)), 10.0) : 1.0;   // a drop catches the light as it tumbles
+    // the tail lamps only tint: a red rim at most a fifth as bright as everything else lighting the water
+    float lum = dot(L, vec3(0.3, 0.5, 0.2)), lt = dot(Lt, vec3(0.3, 0.5, 0.2));
+    L += Lt * min(1.0, 0.2 * lum / max(lt, 1e-4));
+    vec3 alb = mix(vec3(0.95, 0.97, 1.0), vec3(0.88, 0.91, 0.95), mist);
+    // alpha: a drop is nearly opaque (a lens), sheet fragments thin, mist faint, spray semi-opaque; fade in fast, out at the end
+    float a0v = (0.85 * (1.0 - sheet - soft) + 0.2 * sheet + 0.05 * mist + 0.36 * spray) * (0.65 + 0.7 * seed);
+    float fade = smoothstep(0.0, 0.02 + 0.16 * mist + 0.05 * spray, age) * (soft > 0.5 ? pow(1.0 - age / life, mix(1.4, 1.1, spray)) : 1.0 - smoothstep(0.6, 1.0, age / life));
+    if (soft < 0.5) a0v *= min(1.0, w / (uPx.x * z) * (kind < 0.5 ? 0.6 : 1.0));         // thinner than a pixel and a bit: dimmed, not widened
+    float glint = kind < 0.5 ? 1.0 + 2.0 * pow(hsh(seed * 71.3 + floor(uTime * 20.0 + seed * 7.0)), 10.0) : 1.0;   // a drop catches the light as it tumbles
+    if (soft > 0.5) a0v *= smoothstep(0.8, 2.2, z);
     vCol = vec4(L * alb * glint * uGain, a0v * fade);
   }`;
 const SP_FRAG = /* glsl */`
@@ -211,9 +231,10 @@ const SP_FRAG = /* glsl */`
     float r2 = dot(vUv, vUv);
     if (r2 > 1.0 || vCol.a <= 0.0) discard;
     float sh;
-    if (vKind < 0.5) sh = exp(-vUv.y * vUv.y * 4.0) * (1.0 - smoothstep(0.55, 1.0, abs(vUv.x)));
+    if (vKind < 0.5) sh = exp(-(vUv.x * vUv.x * 2.2 + vUv.y * vUv.y) * 3.2) * (1.0 - r2);           // a soft round bead
     else if (vKind < 1.5) sh = exp(-vUv.y * vUv.y * 2.2) * (1.0 - smoothstep(0.15, 1.0, abs(vUv.x)));
-    else sh = exp(-r2 * 3.0) * (1.0 - r2);
+    else if (vKind < 2.5) sh = exp(-r2 * 3.0) * (1.0 - r2);
+    else { float n = fract(sin(dot(floor((vUv + 1.0) * 3.0), vec2(12.9898, 78.233))) * 43758.5453); sh = exp(-r2 * 2.4) * (1.0 - r2) * (0.8 + 0.2 * n); }   // spray: denser core, broken edge
     float a = vCol.a * sh * fxSoft(vZ, vSoft);
     if (a < 0.002) discard;
     gl_FragColor = vec4(vCol.rgb * a, a);
@@ -278,10 +299,10 @@ class Spray {
 // ---------------------------------------------------------------------------------------------- the director
 // per renderer tier: particle pool, new particles per frame at most, emission scale, field resolution and size (m)
 const TIER = {
-  low: { max: 2500, cap: 120, q: 0.35, res: 512, size: 64 },
-  medium: { max: 5000, cap: 260, q: 0.6, res: 768, size: 80 },
-  high: { max: 8000, cap: 420, q: 0.85, res: 1024, size: 96 },
-  ultra: { max: 10000, cap: 520, q: 1.0, res: 1024, size: 96 },
+  low: { max: 3000, cap: 140, q: 0.4, res: 512, size: 64 },
+  medium: { max: 6000, cap: 300, q: 0.65, res: 768, size: 80 },
+  high: { max: 9000, cap: 460, q: 0.85, res: 1024, size: 96 },
+  ultra: { max: 11000, cap: 560, q: 1.0, res: 1024, size: 96 },
 };
 const _P = {}, _P2 = {}, _v = new THREE.Vector3(), _c = new THREE.Color();
 
@@ -299,7 +320,7 @@ export class Puddles {
     // per wheel: last contact point, wetness of the tread, water under it last frame, emission remainders
     this.px = new Float32Array(4); this.pz = new Float32Array(4); this.has = false;
     this.wet = new Float32Array(4); this.water = new Float32Array(4); this.grip = new Float32Array(4).fill(1);
-    this.acc = new Float32Array(4 * 6);
+    this.acc = new Float32Array(4 * 8);
     this.stats = { spray: 0, water: [0, 0, 0, 0], grip: [1, 1, 1, 1], wet: [0, 0, 0, 0] };
     let s = 0x2c1b3c6d;
     this.rnd = () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -371,7 +392,7 @@ export class Puddles {
     if (dt > 0) this._lights(v, dt);
     const R = v.S.wheelR || 0.32, tw = (g.model && g.model.dims && g.model.dims.wheelWidth) || 0.24;
     const speed = v.speed;
-    let budget = live ? T.cap : 0;
+    let budget = live ? T.cap : 0, sprayBudget = live ? Math.ceil(T.cap * 0.35) : 0;
     for (let i = 0; i < 4; i++) {
       const px = g._wx[i], pz = g._wz[i], py = g._wy ? g._wy[i] : v.y;
       // the contact patch's own velocity over the ground (a teleport or reset: the car's)
@@ -407,18 +428,45 @@ export class Puddles {
       if (W < 0.02 || !live || jump) continue;
 
       // ---- the water: bow wave and the drops that fall back
-      if (F && wsp > 0.5) F.impulse(px + fx * 0.15, pz + fz * 0.15, 0.32 + 0.004 * wsp, -W * Math.min(1, wsp / 9) * 0.05);
+      if (F && wsp > 0.5) F.impulse(px + fx * 0.15, pz + fz * 0.15, 0.32 + 0.004 * wsp, -W * Math.min(1, wsp / 7) * 0.085);   // the tire's bow wave
       if (wsp < 1.2 && Math.abs(spin) < 2) continue;
       const k = W * T.q, slide = Math.abs(vlat), sideDir = Math.sign(vlat) || out;
-      const A = this.acc, o = i * 6;
+      const A = this.acc, o = i * 8;
       // emission rates (per second) for each part of the spray
-      const rSheet = 1100 * k * clamp(wsp / 14, 0.12, 1.7);
-      const rRoost = (i >= 2 ? 900 : 300) * k * clamp((wsp - 5) / 22, 0, 1.4) + 600 * k * clamp((spin - 2) / 10, 0, 1.2);
+      const rSheet = 800 * k * clamp(wsp / 14, 0.12, 1.7);
+      const rRoost = (i >= 2 ? 600 : 200) * k * clamp((wsp - 5) / 22, 0, 1.4) + 400 * k * clamp((spin - 2) / 10, 0, 1.2);
       const rSlide = 1900 * k * clamp((slide - 1.2) / 7, 0, 1.6);
       const rMist = 55 * k * clamp((wsp - 12) / 18, 0, 1.6) + 35 * k * clamp((slide - 4) / 8, 0, 1);
       const take = (j, rate) => { let n = ((A[o + j] += rate * dt) | 0); A[o + j] -= n; if (n > budget) n = budget; budget -= n; return n; };
+      // ---- the body of the spray: fewer, larger soft puffs (SPRAY) that together read as a volume of white water. Their
+      // own budget (a quarter of the frame's), so the drops never starve them.
+      const sp3 = (j, rate) => { let n = ((A[o + j] += rate * dt) | 0); A[o + j] -= n; if (n > sprayBudget) n = sprayBudget; sprayBudget -= n; return n; };
+      // the splash at the contact patch, any speed: a small white fan out of both sides of the tire (30 km/h: knee high)
+      let n = sp3(4, 45 * k * clamp(wsp / 4, 0, 1) + 25 * k * clamp((wsp - 10) / 15, 0, 1));
+      for (let j = 0; j < n; j++) {
+        const s = rnd() < 0.75 ? out : -out, lat = s * (0.6 + 0.12 * wsp) * (0.5 + 0.7 * rnd()), up = (0.7 + 0.06 * wsp) * (0.6 + 0.8 * rnd()), carry = 0.35 + 0.35 * rnd();
+        sp.add(t - rnd() * dt, SPRAY, px + rx * s * tw * 0.55 + fx * (rnd() - 0.6) * 0.3, py + 0.05, pz + rz * s * tw * 0.55 + fz * (rnd() - 0.6) * 0.3,
+          wvx * carry + rx * lat, up, wvz * carry + rz * lat, 0.08 + 0.07 * rnd() + 0.003 * wsp, 0.35 + 0.3 * rnd(), 3.0 + 1.5 * rnd(), py);
+      }
+      // the rooster tail: a fan of white spray off the back of each rear tire at speed (mostly), higher with wheelspin
+      n = sp3(5, (i >= 2 ? 1 : 0.3) * (115 * k * clamp((wsp - 7) / 16, 0, 1.5) + 55 * k * clamp((spin - 2) / 8, 0, 1)));
+      for (let j = 0; j < n; j++) {
+        const lift = (1.4 + 0.11 * wsp) * (0.45 + 0.75 * rnd()) + Math.max(0, spin) * 0.08, carry = 0.5 + 0.35 * rnd(), back = Math.max(0, spin) * 0.25 * rnd();
+        const lat = out * (0.2 + 0.9 * rnd()) * (0.6 + 0.03 * wsp);
+        sp.add(t - rnd() * dt, SPRAY, px - fx * R * (0.5 + 0.4 * rnd()) + rx * out * tw * 0.3, py + R * (0.2 + 0.5 * rnd()), pz - fz * R * (0.5 + 0.4 * rnd()) + rz * out * tw * 0.3,
+          wvx * carry - fx * back + rx * lat + (rnd() - 0.5) * 0.8, lift, wvz * carry - fz * back + rz * lat + (rnd() - 0.5) * 0.8,
+          0.16 + 0.14 * rnd() + 0.003 * wsp, 0.55 + 0.45 * rnd(), 2.0 + 1.2 * rnd(), py);
+      }
+      // sliding through: the tire bulldozes a wall of water out in the slide direction, chest high in a full drift
+      n = sp3(6, 460 * k * clamp((slide - 1.5) / 5, 0, 1.6));
+      for (let j = 0; j < n; j++) {
+        const push = slide * (0.7 + 0.7 * rnd()), up = (1.6 + 0.3 * slide) * (0.45 + 0.8 * rnd()), carry = 0.35 + 0.4 * rnd();
+        sp.add(t - rnd() * dt, SPRAY, px + rx * sideDir * tw * 0.6 + fx * (rnd() - 0.5) * 0.5, py + 0.08, pz + rz * sideDir * tw * 0.6 + fz * (rnd() - 0.5) * 0.5,
+          rx * sideDir * push + fx * vlong * carry + (rnd() - 0.5) * 1.2, up, rz * sideDir * push + fz * vlong * carry + (rnd() - 0.5) * 1.2,
+          0.2 + 0.22 * rnd(), 0.7 + 0.6 * rnd(), 1.4 + 0.8 * rnd(), py);
+      }
       // sheet out of the contact patch: fanned sideways and back, mostly outboard (the inboard half goes under the car)
-      let n = take(0, rSheet);
+      n = take(0, rSheet);
       for (let j = 0; j < n; j++) {
         const s = rnd() < 0.72 ? out : -out, lat = s * (0.7 + 0.2 * wsp) * (0.45 + 0.8 * rnd()), up = (0.6 + 0.11 * wsp) * (0.3 + 0.95 * rnd()), carry = 0.3 + 0.45 * rnd();
         const fwd = (rnd() - 0.65) * 0.25;
@@ -470,7 +518,7 @@ export class Puddles {
     this.has = true;
     if (F && dt > 0) {
       F.step(dt);
-      if (U.tWetField) { U.tWetField.value = F.texture; U.uWetField.value.set(F.cx, F.cz, F.size, 1); U.uWetFieldP.value.set(1 / F.res, 9.0, 1.0, 0); }
+      if (U.tWetField) { U.tWetField.value = F.texture; U.uWetField.value.set(F.cx, F.cz, F.size, 1); U.uWetFieldP.value.set(1 / F.res, 12.0, 1.0, 0); }
     }
     sp.update(t);
     const st = this.stats; st.spray = sp.live; for (let i = 0; i < 4; i++) { st.water[i] = +this.water[i].toFixed(2); st.grip[i] = +this.grip[i].toFixed(3); st.wet[i] = +this.wet[i].toFixed(2); }
