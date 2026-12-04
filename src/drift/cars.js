@@ -138,11 +138,11 @@ export function buildSpec(car) {
   // [lead] raised again to 1.5 (front a touch more than the rear, so a held corner turns in hard); the sliding share comes
   // down to match, so once the rear is loose a drift carries the same force as before: grip driving gets better,
   // drifting does not get harder, and breaking traction is a clearer step (easier to commit to a slide)
-  // [phys] grip base 1.7 -> 1.4 (toward real; still ~2 g on the skidpad, sticky): at 1.7 the sliding drag needed ~1.7x a real
+  // [phys] grip base 1.7 -> 1.5 (1.4 played "a bit icy": hard to change the car's momentum; still ~2.0-2.4 g, sticky): at 1.7 the sliding drag needed ~1.7x a real
   // car's power, so the stock-power drift chassis bogged to ~30 km/h in 1st and wobbled, while only the 500+ kW cars could
   // hold a slide. At 1.4 a lagged human (dev/rate.mjs human) holds the S13 / S14 / S15 / AE86 / FD / GR86 at 0.7-1.1 deg
   // spread and ~40 km/h; the EVs can no longer keep the angle (their fronts pull them straight: 23-25 deg asked 35)
-  const gk = S.gripK ?? 1.4; S.muF *= gk; S.muR *= gk; S.tireSlide = S.tireSlide ?? 0.87;   // [lead] sliding keeps ~87% of peak grip, as real tires do: steerable slides, no runaway rotation after a handbrake pull
+  const gk = S.gripK ?? 1.5; S.muF *= gk; S.muR *= gk; S.tireSlide = S.tireSlide ?? 0.87;   // [lead] sliding keeps ~87% of peak grip, as real tires do: steerable slides, no runaway rotation after a handbrake pull
   S.steerLock = Math.min(0.72, S.steerLock * 1.14);   // [lead] about 41 deg at the wheels, like a real car: more is past what the fronts can use and only plows
   // [specs] the real car where it is known (docs/car_specs.json -> carspecs.js): road-wheel lock, steering ratio (how quick
   // the wheels follow the input), weight split, and the tires: width per kilo on each axle and the compound move grip

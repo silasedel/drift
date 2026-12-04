@@ -76,7 +76,7 @@ export class Vehicle {
   reset(x, z, h, speed = 0) {
     this.x = x; this.z = z; this.h = h; this.r = 0;
     this.vx = Math.sin(h) * speed; this.vz = Math.cos(h) * speed;
-    this.wRear = speed / this.S.wheelR; this.wFront[0] = this.wFront[1] = this.wRear; this._rl = null;
+    this.wRear = speed / this.S.wheelR; this.wFront[0] = this.wFront[1] = this.wRear; this._rl = null; this._gE = null;
     this.steer = 0; this.axF = this.ayF = 0; this.pitch = this.roll = this.pitchV = this.rollV = 0;
     this.rpm = this.S.idle; this.clutch = 1; this.limiter = false; this.boost = 0; this.kick = 0; this.shiftT = 0; this.revT = 0; this.limHold = 0;
     this.beta = 0; this.betaDot = 0; this.powerCut = 1; this.tcW = 0; this.tcCut = 1; this.tcOff = 0; this.cSlip = false; this.lastShift = 0; this.holdT = 0; this.holdSg = 0; this.sinceShift = 9; this.u = speed; this.vlat = 0; this.speed = speed;
@@ -447,18 +447,23 @@ export class Vehicle {
     // and on a clutch kick (the flywheel's energy dumped into the axle) the rears let go for a moment (kickGripK)
     const muXR = lerp(S.muLongR ?? muX, S.muLongSlide ?? S.muLongR ?? muX, sideK) * (this.userKick ? 1 - (1 - (S.kickGripK ?? 1)) * clamp(this.kick * 5, 0, 1) : 1);
     // front pair, and the rear pair's kinematics
+    // [vib] a tire's grip changes over its contact patch as it rolls onto another surface (road edge, kerb, grass), not in one
+    // frame: the surface grip the tire works with follows the sampled one over ~0.2 m of travel. (A wheel riding the edge
+    // line in a turn flipped 1.0 <-> 0.6 from frame to frame: a buzz in the yaw.)
+    const gE = this._gE || (this._gE = this.wheelGrip.slice()), kG = Math.min(1, (speed * dt + 0.002) / (S.patchLen ?? 0.2));
+    for (let i = 0; i < 4; i++) gE[i] += (this.wheelGrip[i] - gE[i]) * kG;
     for (let i = 0; i < 4; i++) {
       const pf = this.wp[i][0], pr = this.wp[i][1], front = i < 2;
       const uw = u + this.r * pr, vw = vl - this.r * pf;           // contact velocity (forward, right) in car frame
       const c = front ? cd : cdR, s = front ? sd : sdR;
       const vxw = uw * c - vw * s, vyw0 = uw * s + vw * c;          // in the wheel's own frame
       // [exit] relaxation length: a tire's sideways deflection (and so its force) builds up over ~relaxLen of rolling, not at
-      // once: the slip velocity the tire works from follows the contact patch's with a time constant relaxLen / speed (0.2 m: at
+      // once: the slip velocity the tire works from follows the contact patch's with a time constant relaxLen / speed (0.15 m: at
       // 0.35 the extra lag let a keyboard exit overshoot ~2 deg more the other way)
-      const rl = this._rl || (this._rl = [0, 0, 0, 0]), kR = Math.min(1, dt * Math.max(Math.abs(vxw), 4) / (S.relaxLen ?? 0.2));
+      const rl = this._rl || (this._rl = [0, 0, 0, 0]), kR = Math.min(1, dt * Math.max(Math.abs(vxw), 4) / (S.relaxLen ?? 0.15));
       const vyw = rl[i] += (vyw0 - rl[i]) * kR;
       // [lead] grip rises a little with speed (≈ downforce on a performance car): +12% from 60 to 150 km/h, so fast corners are not a hard wall
-      const mu = (front ? S.muF : S.muR) * this.wheelGrip[i] * (this.wetGrip ? this.wetGrip[i] : 1) * (1 - S.loadSens * (Fz[i] / (m * G * 0.25) - 1)) * (1 + (front ? (S.frontAero ?? 0.28) : (S.rearAero ?? 0.34)) * clamp((speed - 11) / 25, 0, 1) * clamp(1 - (S.clA || 0), 0, 1)) * (front ? 1 + (S.lowFront ?? 0) * clamp((22 - speed) / 14, 0, 1) : 1) * (1 + (front ? (S.midGrip ?? 0) : (S.midGripR ?? S.midGrip ?? 0)) * lerp(S.midGripHi ?? 0, 1, clamp(((S.midGripTo ?? 28) - speed) / 10, 0, 1)) * (1 - (front ? (S.midGripSlide ?? 0) : (S.midGripSlideR ?? S.midGripSlide ?? 0)) * sideK));   // [tt] midGrip / midGripR: more grip up to ~65 km/h, fading out by 100 and as the rears slide (midGripSlide x sideK): tighter low-medium speed grip turns, drift balance unchanged   // [lead] lowFront: extra front bite at city speed only (a tail-heavy car that would otherwise plow), gone by ~80 km/h   /* cars with real downforce (clA) already have it */   // [lead] the fronts gain more than the rears at speed: the nose follows the turn
+      const mu = (front ? S.muF : S.muR) * gE[i] * (this.wetGrip ? this.wetGrip[i] : 1) * (1 - S.loadSens * (Fz[i] / (m * G * 0.25) - 1)) * (1 + (front ? (S.frontAero ?? 0.28) : (S.rearAero ?? 0.34)) * clamp((speed - 11) / 25, 0, 1) * clamp(1 - (S.clA || 0), 0, 1)) * (front ? 1 + (S.lowFront ?? 0) * clamp((22 - speed) / 14, 0, 1) : 1) * (1 + (front ? (S.midGrip ?? 0) : (S.midGripR ?? S.midGrip ?? 0)) * lerp(S.midGripHi ?? 0, 1, clamp(((S.midGripTo ?? 28) - speed) / 10, 0, 1)) * (1 - (front ? (S.midGripSlide ?? 0) : (S.midGripSlideR ?? S.midGripSlide ?? 0)) * sideK));   // [tt] midGrip / midGripR: more grip up to ~65 km/h, fading out by 100 and as the rears slide (midGripSlide x sideK): tighter low-medium speed grip turns, drift balance unchanged   // [lead] lowFront: extra front bite at city speed only (a tail-heavy car that would otherwise plow), gone by ~80 km/h   /* cars with real downforce (clA) already have it */   // [lead] the fronts gain more than the rears at speed: the nose follows the turn
       const cap = Math.max(0, mu * Fz[i]);
       const den = Math.max(Math.abs(vxw), 2.2);
       rollF += (SURF_DRAG[this.surf[i]] ?? 0.014) * Fz[i];
