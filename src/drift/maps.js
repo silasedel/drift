@@ -3,6 +3,7 @@
 import { LEVELS } from '../run/levels.js';
 import * as THREE from 'three';
 import { sculptJump } from './island_jump.js';   // [isl4] Volcano Island's fissure jump
+import { sculptBridgeJump, bridgeJumpRail } from './city_jump.js';   // [cjump] Night City's broken joint on the viaduct
 const sun = (az, el) => { const a = az * Math.PI / 180, e = el * Math.PI / 180; return new THREE.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)); };
 
 // [length m, turn deg (+ right), options]
@@ -290,25 +291,30 @@ MAPS.harbor = {
 const CITY_PRE = [S(50), A(120, -30), S(36)], CITY_POST = [S(130), A(120, 30), S(70)];
 MAPS.city = {
   id: 'city', name: 'NIGHT CITY', sub: 'Downtown at night', difficulty: 'HARD', song: 'quarter', like: 'lot', audioLike: 'lot', backdrop: 'city', night: 1,
+  air: true,   // [cjump] the vertical model (game.js airStep): the Broken Joint jump on the viaduct
   env: { ...MAPS.lot.env }, biome: { ...MAPS.lot.biome, baseY: 19 },   // [city2] far ground level (the drops below take it ~7.6 m lower, under the city's own streets and lots; was the mid road height)
   terrain, shadowExtent: 70,
-  road: { barrier: 'concrete', barrierShow: ['ramp', 'viaduct'], closureProps: false, railOffset: 0.3, shoulder: 'road', surface: 'road', wet: 0, centre: 'double', lanes: 2, edgeLine: false, lineColor: 0xd8b048, kerbs: false, cornerMaxR: 90, patchOpacity: 0.16, ...ends(CITY_PRE, CITY_POST), tex: { asphalt: 'asphalt', concrete: 'concrete' } },
-  track: { stats: { km: 2.69, corners: 10 }, ds: 2, smooth: 10, lead: 40, tail: 60, start: { x: 0, z: 0, y: 12, heading: 90 }, defaults: { w: 60, rw: 6, rim: 0, run: 200, river: 0, mamp: 0, rough: 0, meander: 0, terrace: 0, dropL: 1.6, dropR: 1.6, cliffW: 4 },
+  road: { barrier: 'concrete', barrierShow: ['ramp', 'viaduct'], closureProps: false, railOffset: 0.3, shoulder: 'road', surface: 'road', wet: 0, centre: 'double', lanes: 2, edgeLine: false, lineColor: 0xd8b048, kerbs: false, cornerMaxR: 90, patchOpacity: 0.16, ...ends(CITY_PRE, CITY_POST), tex: { asphalt: 'asphalt', concrete: 'concrete' },
+    railMode: (side, s, fall, tr) => (tr && bridgeJumpRail(s, tr) ? 'hide' : 'rail'),   // [cjump] no parapet drawn across the gap (its collision stays)
+    edgeY: (s, d, yRoad, tr) => (d < 1.0 && tr.tags.some((g) => (g.tag === 'ramp' || g.tag === 'viaduct') && s > g.s0 - 2 && s < g.s1 + 2) ? yRoad : null) },   // [cjump] on the ramp and the viaduct the deck runs flat to the parapet (city_district.js deck-edge strips), not down the road mesh's skirt
+  track: { post: sculptBridgeJump, stats: { km: 2.61, corners: 14 }, ds: 2, smooth: 10, lead: 40, tail: 60, start: { x: 0, z: 0, y: 12, heading: 90 }, defaults: { w: 60, rw: 6, rim: 0, run: 200, river: 0, mamp: 0, rough: 0, meander: 0, terrace: 0, dropL: 1.6, dropR: 1.6, cliffW: 4 },
     // [city2] the terrain is pushed under the city: beyond the sidewalks it falls away (dropL / dropR), and on the elevated parts by
     // more than the road's height above the streets (the ramp on retained fill, the viaduct and the embankment curve as bridges: gap),
     // so dress_city's flat streets, sidewalks, lots, parks and building pads are the ground everywhere (no terrain shows in town)
-    // HARD, 2.7 km. Square downtown corners, an on-ramp loop that climbs 8 m to the viaduct, a curving tunnel, a palm boulevard.
+    // HARD, 2.6 km. Square downtown corners, an on-ramp loop that climbs 8 m to the viaduct, the Broken Joint jump in the middle of the viaduct
+    // (a broken overpass span), a curving tunnel, a palm boulevard with a tight chicane, a 160 deg hairpin and a decreasing-radius left.
     segs: course([...CITY_PRE,
       S(150, { rw: 7 }),                                                              // grid on Main Street
       A(28, 90, { rw: 6 }), S(140), A(28, -90), S(120), A(28, 90), S(160), A(30, -90),   // 1-4 The Grid: right, left, right, left through four intersections
       S(100),
       A(40, -30, { g: 4, tag: 'ramp', dropL: 11, dropR: 11 }), A(48, 240, { tag: 'ramp' }), A(40, -30, { tag: 'ramp' }),   // 5-7 On-Ramp: a climbing 240 deg loop
-      S(520, { g: 0, tag: 'viaduct', gap: 1 }),                                       // the river viaduct
+      S(520, { g: 0, tag: 'viaduct', gap: 1, jump: true }),                           // the river viaduct; [cjump] THE BROKEN JOINT in the middle of it: a heaved kicker, a 14 m gap, a sagged landing (city_jump.js)
       A(60, -80, { g: -2, tag: 'viaduct' }),                                          // 8 Embankment: fast left off the bridge [city2] (on the bridge too: parapets, lamps, deck)
       S(120, { tag: 'tunnel', gap: 0 }), A(90, 60, { tag: 'tunnel' }), S(80, { tag: 'tunnel', g: -1.5 }),   // 9 the tunnel, curving right under orange lamps
       A(28, -90, { g: 0, dropL: 1.6, dropR: 1.6 }),                                   // 10 Portal: square left out of the tunnel
-      S(130, { tag: 'palms' }), A(160, 20, { tag: 'palms' }), S(120, { tag: 'palms' }),   // Palm Boulevard, with a kink
-      A(35, 90), S(120), A(28, -90),                                                  // 11-12 right, left
+      S(95, { tag: 'palms' }), A(20, -50), S(6), A(17, 70), S(105, { tag: 'palms' }),   // Palm Boulevard; [cjump] THE DOGLEG: a tight left-right chicane halfway down (was a 20 deg kink)
+      A(16, 160, { rw: 6.6 }), A(30, -70, { rw: 6 }),                                // 11 [cjump] THE U-TURN: a 160 deg right hairpin that spits you out into a left (was a plain R35 right)
+      S(70), A(48, -40), A(16, -50),                                                  // 12 [cjump] a left that tightens from R48 to R16 (decreasing radius; was a plain R28 square left)
       S(150),
       ...CITY_POST]) },
   targets: { bronze: 4000, silver: 8500, gold: 17000 },   // [td] red rock's targets scaled by length: not calibrated

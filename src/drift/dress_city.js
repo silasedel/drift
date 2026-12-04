@@ -516,6 +516,7 @@ export async function dressCity(level, A) {
   }
   // viaduct and ramp: lamp standards on the parapets, piers below the deck
   for (const g of tag('viaduct').concat(tag('ramp'))) for (let s = g.s0 + 15; s < g.s1; s += 30) for (const sd of [-1, 1]) {
+    if (road.inHole(s - 4) || road.inHole(s) || road.inHole(s + 4)) continue;   // [cjump] no lamp standard over the Broken Joint's gap
     const p = P(s, sd * (E(s) + 0.5)), gy = level.terrain ? level.terrain.height(p.x, p.z) : p.y - 6;
     put('lamp_arm', p.x, p.y + 0.8, p.z, Math.atan2(sd * Math.cos(p.h), -sd * Math.sin(p.h)), 1.15); const hx = P(s, sd * (E(s) + 0.5 - 3.3));
     glows.push([hx.x, p.y + 9.3, hx.z, 0.3, SODIUM, 4]); cones.push([hx.x, p.y + 9.2, hx.z, 8.4, SODIUM, 0]); lampHead(level, hx.x, p.y + 9.2, hx.z, SODIUM, 5, 0.4, 'lamp'); if (sd > 0 && Math.round(s / 30) % 2) spots.push(new THREE.Vector3(P(s, 0).x, p.y + 7.5, P(s, 0).z));

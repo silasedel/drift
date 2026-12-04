@@ -790,6 +790,7 @@ export class Road {
     for (let s = s0 + 30; s < s1; s += 45 + rnd() * 60) {
       const i = Math.round(s / ds), len = 2 + Math.floor(rnd() * 4), rw = this.rw[i]; if (rw < 3 || i + len >= this.n - 2) continue;
       const wid = 1.2 + rnd() * 1.8, tc = (rnd() * 2 - 1) * Math.max(0, rw - wid / 2 - 0.7);
+      if (this.holes) { let o = false; for (let k = -1; k <= len + 1; k++) o = o || this.holeAt(i + k); if (o) continue; }   // [cjump] no patch film over a break in the road
       for (let k = 0; k <= len; k++) {
         const a = pos.length / 3;
         for (const t of [tc - wid / 2, tc + wid / 2]) { this.pt(i + k, t, 0.006, p); pos.push(p.x, p.y, p.z); }

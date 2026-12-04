@@ -17,6 +17,7 @@
 // the shader, so the far blocks are nearly free.
 import * as THREE from 'three';
 import { hash, instProp } from './dress_kit.js';
+import { dressBridgeJump } from './city_jump.js';   // [cjump]
 
 const SW = 4.6, CURB = 0.15;
 // bits of the planning raster (2 m cells in grid coordinates)
@@ -232,7 +233,13 @@ function facadeMaterial() {
         totalEmissiveRadiance += fGlass * (1.0 - step(0.001, dot(litCol, vec3(1.0)))) * vec3(0.05, 0.038, 0.045) * (0.6 + 0.8 * fract(vL.y * 0.013 + vB.y));   // dark glass mirroring the orange sky glow
         if (abs(vNl.y) < 0.5) {   // street lamps washing the lower floors (warm, fading up the wall), light pollution on the rest
           float yb = vL.y + vSz.y * 0.5 + vG.w;
-          totalEmissiveRadiance += diffuseColor.rgb * (1.0 - fLit) * (vec3(1.0, 0.72, 0.45) * 0.7 * exp(-yb * 0.12) * step(vG.w, 0.5) + vec3(0.22, 0.21, 0.27));
+          // [cjump] the sky glow is not the same on every face (it was one flat term: in the shade every wall of a block came out
+          // the same, a flat cut-out): faces turned toward the bright side of the dome get more, the street's warm bounce lifts
+          // the lower floors, so the corners and the setbacks read
+          vec3 nW = inverseTransformDirection(normal, viewMatrix);
+          float ori = 0.5 + 0.5 * dot(normalize(nW.xz + vec2(1e-4)), vec2(0.55, -0.835));
+          vec3 glow = mix(vec3(0.2, 0.19, 0.25), vec3(0.27, 0.22, 0.2), exp(-yb * 0.03)) * (0.5 + 0.75 * ori);
+          totalEmissiveRadiance += diffuseColor.rgb * (1.0 - fLit) * (vec3(1.0, 0.72, 0.45) * 0.7 * exp(-yb * 0.12) * step(vG.w, 0.5) + glow);
         }`);
   };
   m.customProgramCacheKey = () => 'city2-facade';
@@ -778,37 +785,48 @@ export async function dressDistrict(level, A, ctx) {
     const rows = []; for (const i of lid) { const e = road.rw[i] + 0.3 + WK + 3.6, y = tr.py[i] + H_T + 1.3 + 0.32, s = i * ds; rows.push([-e, -e * 0.5, 0, e * 0.5, e].map((t) => { const [x, z] = Pt(i, t); return [x, y, z, t / 3, s / 3]; })); }
     sweep(rows, plainUV(Tgr, { color: 0x7e9068 }), 'tunnel-lid');
   }
-  // the on-ramp on retained fill: concrete walls down both sides from the parapet to the street, a planted verge on top
+  // the on-ramp on retained fill: concrete walls down both sides from the parapet to the street, a paved apron at their foot.
+  // [cjump] The wall stands right under the parapet (road.js's concrete barrier at rw + 0.3, 0.64 m deep), so the barrier is
+  // its coping: one clean edge. (It was 4.4 m out behind a grass verge and rose 1.05 m above the road: from the car its top ran
+  // as a second wall line just over the barrier's.) The deck edge between the asphalt and the barrier is a flat concrete strip
+  // (the road mesh's skirt dropped 0.45 m there: a dark slot under the barrier's foot).
+  const BW = 0.62;   // barrier depth at its foot, less 2 cm: the wall face sits just inside the barrier's outer face
   {
-    const walls = [], verge = [], foot = [];
+    const walls = [], edge = [], foot = [];
     for (let i = road.iMin; i <= road.iMax; i++) {
-      if (G.kind(i * ds) !== 'ramp') { walls.push(null, null); verge.push(null, null); foot.push(null, null); continue; }
-      const s = i * ds, e = road.rw[i] + 0.3, y = tr.py[i] + road.lift[i];
+      if (G.kind(i * ds) !== 'ramp') { walls.push(null, null); edge.push(null, null); foot.push(null, null); continue; }
+      const s = i * ds, rw = road.rw[i], e = rw + 0.3, y = tr.py[i] + road.lift[i];
       for (const sd of [-1, 1]) {
-        const [wx, wz] = Pt(i, sd * (e + 4.4)), [fx, fz] = Pt(i, sd * (e + 7.6)), gy = G.ground(wx, wz);
-        walls.push([[wx, y + 1.05, wz, s / 3, (y + 1.05) / 3], [wx, gy - 0.5, wz, s / 3, (gy - 0.5) / 3]]);
-        const [vx, vz] = Pt(i, sd * (e + 0.35)); verge.push([[vx, y + 0.03, vz, s / 3, 0], [wx, y + 0.03, wz, s / 3, 4.05 / 3]]);
-        foot.push([[wx, gy + CURB - 0.01, wz, s / 2.4, 0], [fx, gy + CURB - 0.01, fz, s / 2.4, 3.2 / 2.4]]);
+        const [wx, wz] = Pt(i, sd * (e + BW)), [fx, fz] = Pt(i, sd * (e + 7.6)), gy = G.ground(wx, wz);
+        walls.push([[wx, y + 0.004, wz, s / 3, (y + 0.004) / 3], [wx, gy - 0.5, wz, s / 3, (gy - 0.5) / 3]]);
+        const [vx, vz] = Pt(i, sd * rw); edge.push([[vx, y + 0.004, vz, s / 3, 0], [wx, y + 0.004, wz, s / 3, (0.3 + BW) / 3]]);
+        foot.push([[wx, gy + CURB - 0.01, wz, s / 2.4, 0], [fx, gy + CURB - 0.01, fz, s / 2.4, (7.6 - BW) / 2.4]]);
       }
     }
     const both = (list) => [...list.filter((_, j) => j % 2 === 0), null, ...list.filter((_, j) => j % 2 === 1)];   // both sides in one mesh
-    sweep(both(walls), plainUV(Tcw, { color: 0xa8a49a }), 'ramp-wall'); sweep(both(verge), plainUV(Tgr, { color: 0x6a7a52 }), 'ramp-verge'); sweep(both(foot), plainUV(Tsw, { color: 0xb2aea6 }), 'ramp-foot');
+    sweep(both(walls), plainUV(Tcw, { color: 0xa8a49a }), 'ramp-wall'); sweep(both(edge), plainUV(Tcw, { color: 0x86827a }), 'ramp-deck-edge'); sweep(both(foot), plainUV(Tsw, { color: 0xb2aea6 }), 'ramp-foot');
   }
   // the viaduct and the curve off it: a concrete deck with fascia beams under the road, bents (columns and a cap) every 30 m
   {
-    const soffit = [], fascia = [[], []], bents = [];
+    const soffit = [], fascia = [[], []], bents = [], edge = [[], []];
     for (let i = road.iMin; i <= road.iMax; i++) {
-      const s = i * ds; if (G.kind(s) !== 'bridge') { soffit.push(null); fascia[0].push(null); fascia[1].push(null); continue; }
+      const s = i * ds; if (G.kind(s) !== 'bridge' || road.inHole(s)) { soffit.push(null); fascia[0].push(null); fascia[1].push(null); edge[0].push(null); edge[1].push(null); continue; }   // [cjump] no deck across the Broken Joint's gap
       const e = road.rw[i] + 0.3 + 0.7, y = tr.py[i] + road.lift[i];
+      // [cjump] the deck between the asphalt and the parapet: a flat concrete strip out to the fascia (no slot under the barrier)
+      for (const [k, sd] of [[0, -1], [1, 1]]) { const [x0, z0] = Pt(i, sd * road.rw[i]), [x1, z1] = Pt(i, sd * (e - 0.28)); edge[k].push([[x0, y + 0.004, z0, s / 3, 0], [x1, y + 0.004, z1, s / 3, 0.72 / 3]]); }
       soffit.push([-e, e].map((t) => { const [x, z] = Pt(i, t); return [x, y - 1.7, z, t / 3, s / 3]; }));
       for (const [k, sd] of [[0, -1], [1, 1]]) { const [x, z] = Pt(i, sd * e), [x2, z2] = Pt(i, sd * (e - 0.3)); fascia[k].push([[x2, y + 0.06, z2, s / 3, 0], [x, y + 0.06, z, s / 3, 0.1], [x, y - 1.7, z, s / 3, 0.7]]); }
-      if (Math.round(s) % 30 === 0) { const [cx, cz] = Pt(i, 0), gy = G.ground(cx, cz); bents.push([cx, y - 2.3, cz, 2 * e - 1, 1.2, 1.8, tr.head[i]]); for (const sd of [-1, 1]) { const [px, pz] = Pt(i, sd * (e - 2.2)); bents.push([px, (y - 2.3 + gy) / 2, pz, 1.4, y - 2.3 - gy, 1.4, tr.head[i]]); } }
+      if (Math.round(s) % 30 === 0 && !road.inHole(s)) { const [cx, cz] = Pt(i, 0), gy = G.ground(cx, cz); bents.push([cx, y - 2.3, cz, 2 * e - 1, 1.2, 1.8, tr.head[i]]); for (const sd of [-1, 1]) { const [px, pz] = Pt(i, sd * (e - 2.2)); bents.push([px, (y - 2.3 + gy) / 2, pz, 1.4, y - 2.3 - gy, 1.4, tr.head[i]]); } }
     }
-    const cm = plainUV(Tcw, { color: 0x9a968e }); sweep(soffit, cm, 'viaduct-soffit'); sweep([...fascia[0], null, ...fascia[1]], cm, 'viaduct-fascia');
+    const cm = plainUV(Tcw, { color: 0x9a968e }); sweep(soffit, cm, 'viaduct-soffit'); sweep([...fascia[0], null, ...fascia[1]], cm, 'viaduct-fascia'); sweep([...edge[0], null, ...edge[1]], plainUV(Tcw, { color: 0x86827a }), 'viaduct-deck-edge');
+    if (tr.jump) { try { stats.jump = dressBridgeJump(level, { concrete: Tcw, rail: level.def.road.railOffset ?? 0.3, ground: G.ground }); } catch (e) { console.warn('[cjump] broken joint', e); } }   // [cjump] the torn deck faces, rebar, debris (city_jump.js)
     if (bents.length) { const im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), cm, bents.length); bents.forEach((b, i) => { M4.compose(V3.set(b[0], b[1], b[2]), Q.setFromAxisAngle(UP, b[6]), S3.set(b[3], b[4], b[5])); im.setMatrixAt(i, M4); }); im.frustumCulled = false; im.name = 'city2:viaduct-bents'; level.root.add(im); }
   }
   // trees and parked cars: near / far bands round the camera (dress_kit.instProp), no shadows (night)
   const LODS = { palm_mex_tall: 'palm_mex_tall_lod', palm_cal: 'palm_cal_lod' };
+  // [cjump] no tree on the route's own pavement: a district tree (a median palm where a boulevard meets the route, a park tree)
+  // that lands within the paved width and its curb at the road's level is dropped (one palm stood in the middle of the road)
+  { const q = {}; stats.treesOnRoad = []; for (const [k, l] of Object.entries(trees)) trees[k] = l.filter((t) => { tr.project(t[0], t[2], -1, q); const i = Math.max(0, Math.min(road.n - 1, Math.round(q.s / ds))); const on = q.d < road.rw[i] + 1.2 && Math.abs(t[1] - (tr.py[i] + road.lift[i])) < 5; if (on) stats.treesOnRoad.push([k, Math.round(q.s - road.sStart), +q.d.toFixed(1)]); return !on; }); }
   for (const [k, l] of Object.entries(trees)) if (l.length) await instProp(level, A, k, l, { chunk: 300, far: 280, lod: LODS[k], lodDist: LODS[k] ? 90 : 70, cast: false });
   for (const [k, l] of Object.entries(cars)) if (l.length) await instProp(level, A, k, l, { chunk: 300, far: 130, cast: false, paintOnly: /paint/i, lodDist: 40 });
   ctx.lampsNear = lampsNear;

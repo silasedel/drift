@@ -105,12 +105,18 @@ if (LOOKS.sakura) Object.assign(LOOKS.sakura, { fogColor: 0x98a4b6, fogSun: 0xf4
 // streets lit by the lamps, the shop windows and the office floors still burning. Dry tarmac with a faint sheen, no mirror.
 // [cine] deep blue night air and shade, warm sodium / LED pools under the lamps with a soft glow in the air around each head,
 // neon and windows kept saturated (vibrance), crisp contrast with a toe that holds the blacks just off black
-if (LOOKS.lot) LOOKS.city = { ...LOOKS.lot, sunDir: sun(140, 34), sunIntensity: 0.14, sunColor: 0x7890c8, sunDisc: 0, ambient: 0.5, hemiSky: 0x1e2e5c, hemiGround: 0x16120e, envIntensity: 0.6, exposure: 1.12,
+// [cjump] Detail in the dark: the shade was a flat navy silhouette (on a shaded street the red channel was ~0 and the asphalt's
+// texture all but gone). The fill was a deep blue hemisphere at half strength, and then the grade pushed it further: a shadow
+// tint that subtracted red and added blue at the toe, a cool white balance, a hard toe. Now the fill is the city's own sky glow,
+// a dim warm grey dome (sodium / LED light pollution), with a warm bounce up off the lit streets, the IBL at full strength and
+// near neutral, a cool but gentle shadow tint and a softer toe: walls, roofs and props in the shade keep their albedo, their
+// normal maps and their edges, still dark and still night (the lamp pools stay several stops brighter than the shade).
+if (LOOKS.lot) LOOKS.city = { ...LOOKS.lot, sunDir: sun(140, 34), sunIntensity: 0.14, sunColor: 0x7890c8, sunDisc: 0, ambient: 1.1, hemiSky: 0x403c4c, hemiGround: 0x3a2c1e, envIntensity: 1.0, exposure: 1.12,
   skyTop: 0x03050c, skyHorizon: 0x2a2430, skyBottom: 0x0e0c10, skyClouds: 0, stars: 0, cloudOver: 0, sunGlow: 0, panoDrift: 0,
-  fogColor: 0x0c1426, fogSun: 0x0c1426, fogDensity: 0.00016, fogFalloff: 0.006, fogUniform: 0.00012, fogSunAmt: 0.0, fogMax: 0.7, haze: 0.2, hazeIso: 0.2,
-  halo: 0.32, haloFall: 0.38, haloBeam: 0.55, bloom: [0.24, 0.7, 0.9], bloomClamp: 22, saturation: 1.06, contrast: 1.16, roadWet: 0, wetReflect: 0, roadGloss: 0.22,
-  shadowTint: [-0.006, 0.004, 0.03], highTint: [0.03, 0.01, -0.016], vibrance: 0.35, lookSat: 1.28, toe: 0.018, envTint: [0.8, 0.9, 1.2],
-  ae: 0.5, aeRef: 0.04, aeMin: 0.5, aeMax: 1.5, flare: 0, flareLamps: 0.35, lampShadow: 0, whiteBalance: [0.88, 0.97, 1.16] };
+  fogColor: 0x141a28, fogSun: 0x141a28, fogDensity: 0.00016, fogFalloff: 0.006, fogUniform: 0.00012, fogSunAmt: 0.0, fogMax: 0.7, haze: 0.2, hazeIso: 0.2,
+  halo: 0.32, haloFall: 0.38, haloBeam: 0.55, bloom: [0.24, 0.7, 0.9], bloomClamp: 22, saturation: 1.06, contrast: 1.1, roadWet: 0, wetReflect: 0, roadGloss: 0.22,
+  shadowTint: [0.0, 0.002, 0.008], highTint: [0.03, 0.01, -0.016], vibrance: 0.35, lookSat: 1.28, toe: 0.01, envTint: [1.0, 0.97, 1.0],
+  ae: 0.5, aeRef: 0.04, aeMin: 0.5, aeMax: 1.5, flare: 0, flareLamps: 0.35, lampShadow: 0, whiteBalance: [0.95, 0.99, 1.05] };
 // [td] Harbor Yard: a hazy marine morning. A low sun veiled in high overcast, the air full of sea moisture: a cinematic marine
 // haze instead of a grey wall. [fog] Physically: a height fog with a ~22 m scale height (dense along the quay and the water,
 // thin at crane-top height, so the booms and the far cranes stand out against a bright sky while the stacks fade from the
