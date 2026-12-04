@@ -17,6 +17,8 @@ import { dressCoast } from './dress_coast.js';
 import { dressRedrock } from './dress_redrock.js';   // [rr2]
 import { dressSakura } from './dress_sakura.js';
 import { scatterTrees, closureProps } from './dress_kit.js';
+import { buildJapaneseClosures } from './closure_jp.js';   // [gapB]
+const JAPAN_MAPS = ['sakura'];   // [gapB] the maps set in Japan
 import { dressSigns, SIGN_STYLE } from './dress_signs.js';   // [sign]
 
 const _c = new THREE.Color();
@@ -591,7 +593,10 @@ export async function dressRoadside(level, A, progress) {
 
   // [cine] the two road closures stand the library's real barriers (striped Jersey row, Type III ROAD CLOSED barricades, cones)
   // instead of the generated red and white blocks (maps set road.closureProps: false)
-  if (def.road.closureProps === false && ['valley', 'heights', 'redrock', 'coast', 'sakura'].includes(id)) {
+  // [gapB] maps in Japan close their road ends the Japanese way (closure_jp.js: striped A-frame barricades with flashing
+  // lamps, red cones and cone bars, the 通行止 board, an LED arrow board) instead of the US Type III ROAD CLOSED set
+  if (def.road.closureProps === false && JAPAN_MAPS.includes(id)) level.closureJP = buildJapaneseClosures(level);
+  else if (def.road.closureProps === false && ['valley', 'heights', 'redrock', 'coast', 'sakura'].includes(id)) {
     for (const [k, l] of Object.entries(closureProps(level))) for (const c of l) {
       const sc = road.caps.reduce((b, cp) => (Math.hypot(cp.ax - c[0], cp.az - c[2]) < Math.hypot(b.ax - c[0], b.az - c[2]) ? cp : b), road.caps[0]);
       await put(k, sc.i * tr.ds, c[0], c[2], c[3], c[4], { y: c[1], clear: -1e4, range: 600 });
