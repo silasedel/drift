@@ -608,8 +608,9 @@ export class Vehicle {
       this.r -= bdE * S.slideDamp * dw * (this.beta * bdE > 0 ? growK : 1) * dt;   // (growK: how much of it acts while the angle grows faster than asked)
     }
     this.x += this.vx * dt; this.z += this.vz * dt; this.h += this.r * dt;
-    // creep to a halt
-    if (speed < 0.35 && this.throttle < 0.05 && Math.abs(driveT) < 30) { const f = 1 - Math.min(1, dt * 6); this.vx *= f; this.vz *= f; this.r *= f; }
+    // creep to a halt ([slope] not where the ground's slope pulls harder than the wheels roll against it, unless braked: a car
+    // left on a steep bank rolls / slides down instead of being held there)
+    if (speed < 0.35 && this.throttle < 0.05 && Math.abs(driveT) < 30 && G * Math.hypot(n[0], n[2]) * n[1] < 2.5 * (SURF_DRAG[this.surf[0]] ?? 0.014) * G + (this.brake + this.handbrake > 0.2 ? 9 : 0)) { const f = 1 - Math.min(1, dt * 6); this.vx *= f; this.vz *= f; this.r *= f; }
     const k = Math.min(1, dt * (S.loadRate ?? 14));
     this.axF += (aF - this.axF) * k; this.ayF += (aR - this.ayF) * k;
     const beta = speed > 3 ? Math.atan2(vl, Math.abs(u)) : 0;        // body slip angle: + = sliding to the right
