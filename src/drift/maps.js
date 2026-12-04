@@ -475,7 +475,7 @@ const SAKURA_PRE = [S(50, { g: -3 }), A(120, 30), S(36)], SAKURA_POST = [S(130, 
 // falls away and only on some of it; open edges elsewhere (SAKURA_OPEN, track metres). Off the edge = respawn.
 // [gapB] (track metres, after the longer route: the old ranges moved by what was inserted before them, plus the Panorama
 // Sweep's outside edge over the valley)
-const SAKURA_OPEN = [[1843, 2158, -1], [2766, 2959, 1], [3194, 3286, 1], [3514, 3611, -1], [1533, 1563, 1], [6551, 6646, 1], [5537, 5647, 1]];   // [gapB] the riverside range moved with the Staircase and the dam
+const SAKURA_OPEN = [[1843, 2158, -1], [2766, 2959, 1], [3194, 3286, 1], [3514, 3611, -1], [1533, 1563, 1], [6685, 6780, 1], [5671, 5781, 1]];   // [gapB] the riverside range moved with the Staircase and the dam
 const sakuraRail = (side, s, fall, tr) => {
   if (tr && tr.tags.some((g) => g.tag === 'tunnel' && s > g.s0 - 2 && s < g.s1 + 2)) return 'hide';   // tunnel: the lining is the wall
   if (tr && tr.tags.some((g) => g.tag === 'bridge' && s > g.s0 - 15 && s < g.s1 + 15)) return 'hide';                            // bridge: its own parapet, carried 16 m onto each approach [coll]
@@ -533,10 +533,14 @@ MAPS.sakura = {
       A(25, 170, { g: -6, dropL: 26, rw: 3.1, tag: 'gpin' }), S(60, { g: -9, dropL: 0 }), A(24, -172, { g: -6, tag: 'gpin' }), S(60, { g: -9 }),   // [gapB] gpin: a U-gutter on the inside (sakura_extras.js)
       A(25, 170, { g: -6, dropL: 24, tag: 'gpin' }), S(60, { g: -9, dropL: 0 }), A(24, -168, { g: -6, tag: 'gpin' }),
       S(90, { g: -6, tag: 'shed', dropL: 30, rw: 3.4 }), S(20, { g: -6, dropL: 0 }),
-      // [gapB] the Devil's Ladder: six really tight hairpins (R16-17) zigzagging down a 10 % face, 50 m between them, the road at its narrowest
-      A(17, 152, { g: -7, rw: 2.9, dropL: 22 }), S(50, { g: -10, dropL: 0 }), A(16, -152, { g: -7 }), S(50, { g: -10 }),   //   (zigzag legs, Irohazaka style:
-      A(17, 152, { g: -7, dropL: 20 }), S(50, { g: -10, dropL: 0 }), A(16, -152, { g: -7 }), S(50, { g: -10 }),           //   each pair fans out 28 deg)
-      A(17, 152, { g: -7, dropL: 20 }), S(50, { g: -10, dropL: 0 }), A(16, -152, { g: -7 }), S(60, { g: -8, rw: 3.4 }),                                         // the rockfall shed (落石覆工): a covered gallery open to the valley
+      // [gapB] the Devil's Ladder, varied: a wide fast hairpin, a short tight one, a right that keeps tightening (R60, 35, 18),
+      // a double-apex left (two R22 bites with a short straight between), an off-camber hairpin, then a long sweeping left out
+      A(30, 150, { g: -6, rw: 2.9, dropL: 22 }), S(70, { g: -10, dropL: 0 }),                                   // a: wide and fast
+      A(13, -150, { g: -7 }), S(40, { g: -9 }),                                                                 // b: short and tight
+      A(60, 40, { g: -6 }), A(35, 50, { g: -6 }), A(18, 50, { g: -6, dropL: 20 }), S(45, { g: -10, dropL: 0 }),   // c: decreasing radius
+      A(22, -80, { g: -6 }), S(18, { g: -7 }), A(22, -80, { g: -6 }), S(55, { g: -9 }),                          // d: double apex
+      A(20, 140, { g: -6, bank: -0.03 }), S(40, { g: -8, bank: 0 }),                                             // e: off-camber hairpin
+      A(40, -120, { g: -6 }), S(40, { g: -8, rw: 3.4 }),                                                         // f: a long sweeping left
       A(110, 150, { bank: 0.03, g: -3, dropL: 40 }),                                           // 17 Lake Bend: 150 deg cambered right over the drop
       S(60, { bank: 0 }), A(60, -70, { g: -4, dropL: 0 }),                                      // 18 left
       S(140, { tag: 'tunnel', g: -5, bore: 1 }), A(120, -60, { tag: 'tunnel' }), S(60, { g: -6, bore: 0 }),   // 19 the second tunnel, curving left and out into the sunset
