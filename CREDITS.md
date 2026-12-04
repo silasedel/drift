@@ -130,6 +130,7 @@ circle, wheelbase and track.
 
 | id | car | model download (source-models/incoming/…) | author / license | changes |
 |---|---|---|---|---|
+| m4 | BMW M4 Competition (G82) | `2021-bmw-m4-competition` — download "BMW M4 2021 v1" (FBX with textures) | not named in the archive; no license file | front wheels straightened (modelled steered 20 deg), roundels, M badges and plate removed, the roundel taken off the wheel caps and steering wheel, the instrument and centre screens (maker logo, album art) made plain |
 | z32 | Nissan Fairlady Z / 300ZX Twin Turbo (Z32) | `nissan-fairlady-z32-yamasita-inital-d-wangan` — download of the Wangan Midnight arcade "Yamasita" car (FBX) | game-derived model (Wangan Midnight Maximum Tune); not named; no license file | the GT wing, modelled driver, plate, lamp-glow cards and rear emblems removed; the yellow body painted into the texture made plain paint (the vented carbon bonnet too, as on the stock car); the wheel maker's names painted out of the rims |
 | chaser | Toyota Chaser Tourer V (JZX100) | `toyota-chaser` — download "Toyota Chaser" (Blender scene) | not named in the archive; no license file | logos and plates removed; the model has no cabin, so it takes the Altezza's (same maker and era, right-hand drive; `tools/cars/scripts/glbgraft.py`) with the "ALTEZZA" gauge lettering and the steering-wheel maker's logo painted out |
 

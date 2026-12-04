@@ -12,9 +12,18 @@ IN = 'User download, source-models/incoming/'
 def P(*a): return [(n, h, f) for n, h, f in a]
 
 # garage order: each id goes in right after the id named (the manifest itself is ordered by the garage rating, see cars.js STATS)
-AFTER = [('chaser', 'markii'), ('z32', 'z33')]
+AFTER = [('chaser', 'markii'), ('z32', 'z33'), ('m4', 'gt500')]
 
 R = {
+ 'm4': dict(name='BMW M4 Competition (G82)', cls='sports', plate=None,
+   blurb='The S58 3.0 twin-turbo six makes 510 PS and 650 Nm from 2750 rpm, through an eight-speed automatic and an Active M Differential, in a 1.7 t coupe. Huge grip and traction until the rears go, and then the torque keeps pushing: easy to start sliding, hard to hold steady.',
+   source=IN + '2021-bmw-m4-competition/source/BMW M4 2021 v1.fbx', credit=None,
+   resembles='2021 BMW M4 Competition coupe (G82, S58 3.0 twin-turbo inline-6, ZF 8HP 8-speed M Steptronic, Active M Differential, rear-wheel drive)',
+   spec=dict(drivetrain='RWD', powerKW=375, torqueNm=650, massKg=1725, redline=7200, idle=750, cylinders=6, turbo=True, engine='i6', layout='front', weightFront=0.53,
+             gears=8, topKmh=250, zeroTo100=3.9, tireF='275/35R19', tireR='285/30R20',
+             tune=dict(gears=[5.0, 3.2, 2.143, 1.72, 1.313, 1.0, 0.823, 0.64], final=3.154, torquePeak=0.38, powerPeak=0.87, torqueLow=0.85, boostAt=0.15, boostBand=0.12, boostLow=0.7, spool=3.8, shiftTime=0.12)),
+   paints=P(('Isle of Man Green Metallic', '#1d4a3b', 'metallic'), ('Sao Paulo Yellow', '#e9bd12', 'solid'), ('Toronto Red Metallic', '#8c141b', 'metallic'),
+            ('Brooklyn Grey Metallic', '#8b9092', 'metallic'), ('Portimao Blue Metallic', '#1c4b9a', 'metallic'), ('Black Sapphire Metallic', '#0c0d10', 'metallic'))),
  'z32': dict(name='Nissan Fairlady Z / 300ZX Twin Turbo (Z32)', cls='sports', plate=None,
    blurb='The 1989 Fairlady Z Twin Turbo: a 3.0 VG30DETT V6 with two turbos, 280 PS on the Japanese papers, a viscous LSD and Super HICAS rear steer in a wide, low 1.5 t coupe. Stable and grippy; it slides willingly on a lift or the handbrake, but its weight and long nose make it a moderate drifter, not a natural one.',
    source=IN + 'nissan-fairlady-z32-yamasita-inital-d-wangan/source/Car537201.zip -> Car537201.fbx', credit=None,
@@ -37,6 +46,8 @@ R = {
 
 # "car nerd" card (manifest `info`), same keys as roster.INFO
 INFO = {
+ 'm4': dict(engine='3.0 L twin-turbo inline-6 (S58)', gearbox='8-speed automatic (ZF 8HP, M Steptronic)', years='2021-', powerRpm=6250, torqueRpm=2750,
+            fact='The S58 shares its bore, stroke and forged crank with the race engine of the M4 GT3; its two mono-scroll turbos run up to 1.7 bar.'),
  'z32': dict(engine='3.0 L twin-turbo V6 (VG30DETT)', gearbox='5-speed manual', years='1989-2000', powerRpm=6400, torqueRpm=3600,
              fact='Its 280 PS set the figure Japanese makers then held to for fifteen years: the "gentlemen\'s agreement" power cap began with this car.'),
  'chaser': dict(engine='2.5 L turbo inline-6 (1JZ-GTE VVT-i)', gearbox='5-speed manual (R154)', years='1996-2001', powerRpm=6200, torqueRpm=2400,

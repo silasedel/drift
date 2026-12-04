@@ -1,0 +1,114 @@
+{
+ "id": "m4",
+ "src": "<prepared source: m4.blend from the pre step>",
+ "texdir": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/2021-bmw-m4-competition/textures",
+ "findMissing": true,
+ "texStem": true,
+ "L": 4.794,
+ "fwd": "-y",
+ "noAutoDrop": true,
+ "noDefaultRoles": true,
+ "wheelObj": "/(tire0\\d+|Rim\\d*|brake disc\\d*)\\|",
+ "hubObj": "/Brake\\d*\\|",
+ "notWheel": null,
+ "glow": {
+  "lamp": null,
+  "interior": null
+ },
+ "roles": [
+  [
+   "/(Frontlogo|rear_logo|sidelogos|Plate|platebolts|Cylinder001|Cylinder002)\\|",
+   "drop"
+  ],
+  [
+   "/tire0(7|09|11|13)\\|",
+   "tire"
+  ],
+  [
+   "/tire0(6|08|10|12)\\|",
+   "rim"
+  ],
+  [
+   "/Rim\\d*\\|",
+   "rim"
+  ],
+  [
+   "/brake disc\\d*\\|",
+   "disc"
+  ],
+  [
+   "/Brake\\d*\\|.*(#773|#774)$",
+   "caliper"
+  ],
+  [
+   "/Brake\\d*\\|",
+   "caliper"
+  ],
+  [
+   "/(headglass|tailglass)\\|",
+   "lens"
+  ],
+  [
+   "/(headlight|glsslight|glsslight001|laseralumobj|tail|tailpiece)\\|",
+   "lamp"
+  ],
+  [
+   "/exhausts\\|",
+   "chrome"
+  ],
+  [
+   "/(exhaust muffler|bottom)\\|",
+   "under"
+  ],
+  [
+   "/(diffuser details|spoiler)\\|",
+   "carbon"
+  ],
+  [
+   "/(Steering Wheel|Dashboard|seats|InteriorAlcntr|Box003|rearseats|Plane003|rear_seatbackrest|seatbelt|interior_mirror|sunvisors|plds)\\|",
+   "interior"
+  ],
+  [
+   "#692$",
+   "paint"
+  ],
+  [
+   "#694$",
+   "plastic"
+  ],
+  [
+   "#698$",
+   "carbon"
+  ],
+  [
+   "#699$|#932$|#999$",
+   "glass"
+  ],
+  [
+   "#696$|#725$|#697$|#701$|#707$|#717$",
+   "plastic"
+  ],
+  [
+   "/(Driver_Door|Passenger_Door|Object002)\\|",
+   "interior"
+  ],
+  [
+   "#695$",
+   "misc"
+  ],
+  [
+   "#700$",
+   "misc"
+  ],
+  [
+   "#738$",
+   "misc"
+  ]
+ ],
+ "pre": "blender -b --disable-autoexec --factory-startup -P tools/cars/scripts/pre_m4.py -- \"/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/2021-bmw-m4-competition/source/BMW M4 2021 v1.fbx\" out/src/m4.blend  (the front wheels straightened); prep.py then reads that .blend",
+ "post": [
+  "python3 -P tools/cars/scripts/glbtexedit.py tools/cars/cfg/texedits_c3.json out  (the 'm4' entry: the roundel sheet on the wheel caps / steering wheel, the instrument and centre screens made plain)",
+  "python3 -P tools/cars/scripts/glbtex.py out/m4/car.glb --max 1024 --max-normal 1024",
+  "after mkmanifest: manifest `materials` (tools/cars/cfg/extra_c3.json) for the black trim, the carbon roof and the dark cabin (the source's materials are white placeholders)"
+ ]
+}

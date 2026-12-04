@@ -66,6 +66,7 @@ Car models, batch A [cA]
 
 Car models, batch 3 [c3]
 
+- BMW M4 Competition (G82): download 'BMW M4 2021 v1' (2021-bmw-m4-competition.zip, FBX). Author/license: not stated in the archive.
 - Nissan Fairlady Z / 300ZX Twin Turbo (Z32): download of the Wangan Midnight 'Yamasita' Fairlady Z (nissan-fairlady-z32-yamasita-inital-d-wangan.zip, FBX). Author/license: not stated (game-derived); GT wing, livery colour and emblems removed.
 - Toyota Chaser Tourer V (JZX100): download 'Toyota Chaser' (toyota-chaser.zip, Blender). Author/license: not stated in the archive; its cabin is the Altezza model's interior.
 

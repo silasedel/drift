@@ -2425,6 +2425,57 @@
         "https://en.wikipedia.org/wiki/Nissan_VG_engine#VG30DETT"
       ],
       "confidence": "high for power, torque, gearing, tires; mass is the JDM 2-seater figure; split and lock estimated"
+    },
+    "m4": {
+      "name": "BMW M4 Competition (G82, 2021-)",
+      "power": {
+        "kW": 375,
+        "hp": 503,
+        "PS": 510,
+        "rpm": 6250
+      },
+      "torque": {
+        "Nm": 650,
+        "rpm": "2750-5500"
+      },
+      "redline": 7200,
+      "massKg": 1725,
+      "weightFront": 0.53,
+      "wheelbaseMm": 2857,
+      "trackFMm": 1617,
+      "trackRMm": 1605,
+      "tireF": "275/35ZR19",
+      "tireR": "285/30ZR20",
+      "tireCompound": "Michelin Pilot Sport 4S",
+      "drivetrain": "RWD, front engine",
+      "parkBrake": "electronic (no rear lock on the move)",
+      "diff": "Active M Differential (electronically controlled multi-plate)",
+      "gearbox": {
+        "type": "8-speed automatic (ZF 8HP, M Steptronic)",
+        "ratios": [
+          5.0,
+          3.2,
+          2.143,
+          1.72,
+          1.313,
+          1.0,
+          0.823,
+          0.64
+        ],
+        "final": 3.154
+      },
+      "steerLockDeg": 37.1,
+      "steeringRatio": 15.0,
+      "turningRadius": "about 12.2 m diameter",
+      "topKmh": 250,
+      "zeroTo100": 3.9,
+      "steeringNote": "inner road-wheel lock derived from the kerb-to-kerb turning circle, wheelbase and track; variable-ratio M Servotronic, mid ratio",
+      "sources": [
+        "https://en.wikipedia.org/wiki/BMW_M4",
+        "https://en.wikipedia.org/wiki/BMW_S58",
+        "https://www.press.bmwgroup.com/global/article/detail/T0315483EN/the-new-bmw-m3-competition-sedan-and-the-new-bmw-m4-competition-coupe"
+      ],
+      "confidence": "high for power, torque, mass, gearing, tires; weight split from road tests (about 53.5% front); lock estimated"
     }
   },
   "steeringMethod": "steerLockDeg = inner road-wheel angle at full lock, derived from published minimum turning radius via Ackermann geometry (outer: asin(L/R)); where turns or ratio was published the derived lock cross-checks within ~5% (S2000, IS300, C6). Ratios marked est assume ~15:1 typical of the era.",

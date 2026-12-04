@@ -14,7 +14,7 @@ const G = 9.81, TAU = Math.PI * 2;
 // every other car grips the same multiple of its real figure (the modern UHP / Cup / Trofeo cars and the heavy EVs on wide
 // tires up to +25% (the LC 500 at its real figure: its skidpad test is limited by its understeer, not its tires); the F40 / 930 / Z432 on period tires a little less). Race cars on slicks keep their own (TUNE).
 export const GRIP_CAL = { e30: 1.00, altezza: 1.24, brz: 1.25, s2000: 1.23, z33: 1.21, kaiju: 1.13, r32: 1.15, r33: 1.08, ronin: 1.09, a90: 1.04, brawler: 1.25, rtr: 1.17, rival: 1.25, c6: 0.99, r35: 1.08, sturm: 1.06, veloce: 0.91, tempesta: 1.14, skoll: 1.10, tesla: 1.25, mx5: 1.22, z432: 0.94, e36: 1.04, p930: 0.94, gt500: 1.13, viper: 1.15, ioniq5n: 1.25, taycan: 1.25, nevera: 1.25, lc500: 1.00, delta: 1.25, sti: 1.25 };
-Object.assign(GRIP_CAL, { z32: 1.12, chaser: 1.06 });   // [c3] batch 3, dev/skidcal.mjs (the M4 and Z32 at the +12% cap)
+Object.assign(GRIP_CAL, { m4: 1.12, z32: 1.12, chaser: 1.06 });   // [c3] batch 3, dev/skidcal.mjs (the M4 and Z32 at the +12% cap)
 // [phys] the rear differential's real hardware (carspecs diff) -> [torque-bias ratio, the light wheel's floor share (clutch
 // preload / viscous hump), preload Nm] for the LSD in vehicle.js. Lock % (lsdNN) -> TBR = (1 + L) / (1 - L). 'motors': one
 // motor per wheel, no differential: each wheel gets half the axle's torque whatever the other does (vehicle.js diffMotors).
@@ -129,6 +129,7 @@ export const TUNE = {
   viper: { midGripR: 0.3, muF: 1.14, muR: 1.16, slipPeakA: 0.13, tireSlide: 0.84, steerRate: 6.0, yawInertia: 1.0, cgH: 0.43, clA: 1.2, aeroBal: 0.4, shiftTime: 0.3, gearGrip: 0.95, driveK: 0.93 },   // Cup tires and downforce, no ESC: grips hard, lets go suddenly
   // ---- [cA] end
   // ---- [c3] car batch 3 (Dec 4; real specs in the manifest via tools/cars/scripts/roster_c3.py; only the CG height here, no grip or torque fudges)
+  m4: { cgH: 0.48 },      // 1.7 t coupe on 275 / 285 Pilot Sport 4S, Active M Differential; no handbrake lock (EPB), no clutch: the power is the way in
   z32: { cgH: 0.46 },     // low, wide 2-seater; viscous LSD; Super HICAS from carspecs (rs)
   chaser: { cgH: 0.5 },   // tall four-door sedan, long wheelbase, Torsen
   // ---- [c3] end
@@ -384,7 +385,7 @@ export const STATS = {
   amggt3: [4.4, 8.2, 8.9, 1.1, 6.5], m4gt3: [4.5, 8.5, 9.0, 0.8, 6.6], r18: [5.7, 8.8, 7.3, 0.6, 8.9], lc70: [5.4, 8.7, 8.8, 0.6, 8.6],
   f1: [5.7, 9.2, 8.8, 0.6, 9.8],
   // [c3] batch 3 (same scales): m4 traction-limited, hard to hold once loose; z32 a heavy GT, a moderate drifter; chaser an easy, stable drift sedan
-  z32: [3.4, 5.4, 7.2, 6.8, 2.6], chaser: [3.3, 4.7, 7.6, 8.5, 2.8],
+  m4: [3.4, 7.6, 6.0, 6.5, 3.2], z32: [3.4, 5.4, 7.2, 6.8, 2.6], chaser: [3.3, 4.7, 7.6, 8.5, 2.8],
 };
 export function ratings(S) {
   const M = measured(S), r1 = (x) => Math.round(x * 10) / 10;

@@ -67,6 +67,7 @@ export const DRIVER_FIT = {
   lc70: { seat: [0.21, 0.21, -0.36], back: 38, cush: 14, wheel: [0.21, 0.58, -0.67], r: 0.13, tilt: 25, pedal: [0.38, -1.2], pedalAng: 70, footR: 0.09, footL: 0.09, helmet: true },
   r18: { seat: [0.192, 0.12, -0.47], back: 42, cush: 22, wheel: [0.23, 0.58, -0.77], r: 0.13, tilt: 25, pedal: [0.4, -1.42], pedalAng: 70, footR: 0.09, footL: 0.09, helmet: true },
   // [c3] car batch 3, measured the same way (dev/driverfit.html sections + stills); the Chaser sits in the cabin grafted from the Altezza
+  m4: { seat: [-0.4, 0.46, 0.3], back: 22, cush: 10, wheel: [-0.4, 0.9, -0.25], r: 0.17, tilt: 17, pedal: [0.4, -0.84], pedalAng: 60 },
   z32: { seat: [0.34, 0.27, 0.52], back: 18, cush: 8, wheel: [0.33, 0.74, -0.08], r: 0.14, tilt: 12, pedal: [0.2, -0.68], pedalAng: 55 },
   chaser: { seat: [0.33, 0.324, 0.15], back: 26, cush: 7, wheel: [0.33, 0.757, -0.301], r: 0.152, tilt: 20, pedal: [0.32, -0.82], pedalAng: 60, neck: -0.15 },
 };

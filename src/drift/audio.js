@@ -577,6 +577,10 @@ Object.assign(CAR_DB, { ioniq5n: -12, taycan: -14, nevera: -12, lc500: 1.5, delt
 Object.assign(CAR_CAL, { ioniq5n: 9.6, taycan: 6.7, nevera: 8.4, lc500: -0.8, delta: 0.8, sti: -3.5, hoonicorn: -2.1, zgt4: -0.6, m4gt3: -2, amggt3: -1.3, lc70: 0.4, r18: -0.9 });   // measured with dev/engine_loud.js like the rest
 // [c3] car batch 3 voices, loops and loudness (BMW M4 Competition G82, Fairlady Z / 300ZX Twin Turbo Z32, Chaser Tourer V JZX100)
 Object.assign(VOICES, {
+  // crackle on lift in Sport+; the 8-speed automatic's soft shifts (SHIFT_KIND)
+  m4: { ...ENGINES.i6, on: [3.0, 14], off: [5.5, 19], cylVar: 0.04, formants: [[150, 1.2, 4], [480, 2.1, 5], [1300, 2.6, 6], [3000, 2.2, 4]], lp: [1500, 7800], tilt: 6,
+    drive: 1.0, lope: 0.03, jitter: 5, intake: 0.55, hiss: 0.9, burble: 0.95, chop: 15, disp: 0.65, tick: 0.35, gain: 1.15, top: 0.85, seed: 541,
+    turbo: { ...TURBO, whistle: 0.5, hiss: 1.2, bov: 0.3, flutter: 0.15, wg: 0.6, f0: 1700, f1: 4600 } },
   // VG30DETT 60-degree V6 with two small Garretts: a hollow, slightly gruff V6 drone, rising to a rasp at 7000, a soft whistle and a stock blow-off
   z32: { ...ENGINES.v6, on: [3.0, 14], off: [5.5, 19], formants: [[115, 1.3, 5], [380, 2.0, 5], [1050, 2.4, 6], [2400, 2.2, 4]], lp: [1300, 7000], tilt: 6,
     drive: 1.05, lope: 0.05, jitter: 7, intake: 0.55, hiss: 0.9, burble: 0.7, chop: 15, disp: 0.65, tick: 0.45, gain: 1.2, top: 0.9, seed: 547,
@@ -585,11 +589,13 @@ Object.assign(VOICES, {
   chaser: { ...VOICES.markii, drive: 1.0, burble: 0.7, gain: 1.15, top: 0.9, seed: 557,
     turbo: { ...TURBO, whistle: 1.1, hiss: 1.0, bov: 1.2, flutter: 0.7, wg: 0, f0: 1800, f1: 5000 } },
 });
+CAR_SMP.m4 = { ...CAR_SMP.m4gt3, eq: [2, 1, 0], gain: 1.05, pop: [0.85, 0.4, 0.75, 0.3, 0.92], layer: 0.5 };   // BMW straight six (the M4 GT3 set: RB26 / six loops), road exhaust
 CAR_SMP.z32 = { ...CAR_SMP.z33, eq: [1, 0, -2], pop: [0.6, 0.3, 0.55, 0.2, 0.92], layer: 0.45 };            // Nissan V6: the VQ loops, darker
 CAR_SMP.chaser = { ...CAR_SMP.markii, eq: [2, 0, -1], gain: 1.04, pop: [0.7, 0.4, 0.6, 0.35, 0.95], layer: 0.5 };   // 1JZ: the Mark II's Skyline loops
+Object.assign(SHIFT_KIND, { m4: 'auto' });   // ZF 8HP torque-converter automatic
 // loudness: CAR_DB from the real cars (CREDITS.md "Engine loudness"), CAR_CAL measured with dev/engine_loud.js like the rest
-Object.assign(CAR_DB, { z32: 0, chaser: -0.5 });
-Object.assign(CAR_CAL, { z32: 0.6, chaser: -1.2 });   // measured Dec 4 against e36, markii, z33, a90, r35 (their base + CAR_CAL, mean -25.9 dB)
+Object.assign(CAR_DB, { m4: 1.5, z32: 0, chaser: -0.5 });
+Object.assign(CAR_CAL, { m4: -1.2, z32: 0.6, chaser: -1.2 });   // measured Dec 4 against e36, markii, z33, a90, r35 (their base + CAR_CAL, mean -25.9 dB)
 // [evrace] per-car electric voices for _evVoice: o = the orders (x motor revolutions per second) of the whine, the reduction-gear
 // hum, the gear mesh and the regen tone; g = their levels and the inverter hiss; top = the motor's top revs; synth = a sound
 // generator layered on top. Model S: the original voice. Nevera R: four motors with straight-cut reduction gears, a higher

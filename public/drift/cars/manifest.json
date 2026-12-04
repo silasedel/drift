@@ -6065,6 +6065,296 @@
    }
   },
   {
+   "id": "m4",
+   "name": "BMW M4 Competition (G82)",
+   "class": "sports",
+   "blurb": "The S58 3.0 twin-turbo six makes 510 PS and 650 Nm from 2750 rpm, through an eight-speed automatic and an Active M Differential, in a 1.7 t coupe. Huge grip and traction until the rears go, and then the torque keeps pushing: easy to start sliding, hard to hold steady.",
+   "source": "User download, source-models/incoming/2021-bmw-m4-competition/source/BMW M4 2021 v1.fbx",
+   "credit": null,
+   "resembles": "2021 BMW M4 Competition coupe (G82, S58 3.0 twin-turbo inline-6, ZF 8HP 8-speed M Steptronic, Active M Differential, rear-wheel drive)",
+   "tris": 111343,
+   "bytes": 7980540,
+   "dims": {
+    "length": 4.794,
+    "width": 1.962,
+    "height": 1.411,
+    "wheelbase": 2.855,
+    "trackF": 1.62,
+    "trackR": 1.62,
+    "wheelRadius": 0.344,
+    "wheelWidth": 0.294,
+    "wheelRadiusF": 0.344,
+    "wheelRadiusR": 0.344,
+    "wheelWidthF": 0.294,
+    "wheelWidthR": 0.294,
+    "front": -2.282,
+    "rear": 2.512,
+    "widthMirrors": 2.085,
+    "groundClearance": 0.145,
+    "noseClearance": 0.164,
+    "tailClearance": 0.177
+   },
+   "wheels": [
+    [
+     -0.804,
+     0.344,
+     -1.417
+    ],
+    [
+     0.816,
+     0.344,
+     -1.439
+    ],
+    [
+     -0.816,
+     0.344,
+     1.429
+    ],
+    [
+     0.805,
+     0.344,
+     1.427
+    ]
+   ],
+   "exhausts": [
+    [
+     -0.398,
+     0.325,
+     2.482
+    ],
+    [
+     -0.281,
+     0.325,
+     2.482
+    ],
+    [
+     0.268,
+     0.325,
+     2.482
+    ],
+    [
+     0.385,
+     0.325,
+     2.482
+    ]
+   ],
+   "headlights": [
+    [
+     -0.668,
+     0.67,
+     -1.939
+    ],
+    [
+     0.668,
+     0.67,
+     -1.939
+    ]
+   ],
+   "taillights": [
+    [
+     -0.678,
+     0.868,
+     2.191
+    ],
+    [
+     0.678,
+     0.868,
+     2.191
+    ]
+   ],
+   "lampGlow": {
+    "head": [
+     [
+      -0.668,
+      0.67,
+      -2.086
+     ],
+     [
+      0.668,
+      0.67,
+      -2.086
+     ]
+    ],
+    "tail": [
+     [
+      -0.678,
+      0.868,
+      2.34
+     ],
+     [
+      0.678,
+      0.868,
+      2.34
+     ]
+    ],
+    "headColor": "#f4f7ff",
+    "size": 0.42
+   },
+   "spec": {
+    "drivetrain": "RWD",
+    "powerKW": 375,
+    "torqueNm": 650,
+    "massKg": 1725,
+    "redline": 7200,
+    "idle": 750,
+    "cylinders": 6,
+    "turbo": true,
+    "engine": "i6",
+    "layout": "front",
+    "weightFront": 0.53,
+    "gears": 8,
+    "topKmh": 250,
+    "zeroTo100": 3.9,
+    "tireF": "275/35R19",
+    "tireR": "285/30R20",
+    "tune": {
+     "gears": [
+      5.0,
+      3.2,
+      2.143,
+      1.72,
+      1.313,
+      1.0,
+      0.823,
+      0.64
+     ],
+     "final": 3.154,
+     "torquePeak": 0.38,
+     "powerPeak": 0.87,
+     "torqueLow": 0.85,
+     "boostAt": 0.15,
+     "boostBand": 0.12,
+     "boostLow": 0.7,
+     "spool": 3.8,
+     "shiftTime": 0.12
+    }
+   },
+   "paints": [
+    "#1d4a3b",
+    "#e9bd12",
+    "#8c141b",
+    "#8b9092",
+    "#1c4b9a",
+    "#0c0d10"
+   ],
+   "paintInfo": [
+    {
+     "name": "Isle of Man Green Metallic",
+     "hex": "#1d4a3b",
+     "finish": "metallic"
+    },
+    {
+     "name": "Sao Paulo Yellow",
+     "hex": "#e9bd12",
+     "finish": "solid"
+    },
+    {
+     "name": "Toronto Red Metallic",
+     "hex": "#8c141b",
+     "finish": "metallic"
+    },
+    {
+     "name": "Brooklyn Grey Metallic",
+     "hex": "#8b9092",
+     "finish": "metallic"
+    },
+    {
+     "name": "Portimao Blue Metallic",
+     "hex": "#1c4b9a",
+     "finish": "metallic"
+    },
+    {
+     "name": "Black Sapphire Metallic",
+     "hex": "#0c0d10",
+     "finish": "metallic"
+    }
+   ],
+   "plate": null,
+   "info": {
+    "engine": "3.0 L twin-turbo inline-6 (S58)",
+    "gearbox": "8-speed automatic (ZF 8HP, M Steptronic)",
+    "years": "2021-",
+    "powerRpm": 6250,
+    "torqueRpm": 2750,
+    "fact": "The S58 shares its bore, stroke and forged crank with the race engine of the M4 GT3; its two mono-scroll turbos run up to 1.7 bar."
+   },
+   "materials": [
+    [
+     "^plastic:Material #(694|696|697|701|707|717|725)$",
+     {
+      "color": "#0e0f11",
+      "roughness": 0.3
+     }
+    ],
+    [
+     "^carbon:",
+     {
+      "color": "#1c1d20",
+      "roughness": 0.4,
+      "clearcoat": 0.4
+     }
+    ],
+    [
+     "^misc:",
+     {
+      "color": "#111214",
+      "roughness": 0.35
+     }
+    ],
+    [
+     "^interior:Material #(694|695|698|700|803|804|805|848|849)$",
+     {
+      "color": "#26272a"
+     }
+    ],
+    [
+     "^chrome:Material #698$",
+     {
+      "color": "#3a3c40",
+      "roughness": 0.15
+     }
+    ],
+    [
+     "^caliper:Material #774$",
+     {
+      "color": "#800000"
+     }
+    ]
+   ],
+   "driver": {
+    "hip": [
+     -0.37,
+     0.538,
+     0.113
+    ],
+    "wheel": [
+     -0.37,
+     0.938,
+     -0.337
+    ]
+   },
+   "plates": {
+    "size": [
+     0.52,
+     0.11
+    ],
+    "front": [
+     0,
+     0.37,
+     -2.2685,
+     -0.036,
+     0.0
+    ],
+    "rear": [
+     0,
+     0.8,
+     2.3759,
+     -0.065,
+     0.0
+    ]
+   }
+  },
+  {
    "id": "rtr",
    "name": "Ford Mustang RTR (S550)",
    "class": "sports",
