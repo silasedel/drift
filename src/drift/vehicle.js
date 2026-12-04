@@ -458,6 +458,9 @@ export class Vehicle {
     // and with the cars on their real (stock) power the engine could no longer spin the rears: no clutch kick, no power-over
     // and on a clutch kick (the flywheel's energy dumped into the axle) the rears let go for a moment (kickGripK)
     const muXR = lerp(S.muLongR ?? muX, S.muLongSlide ?? S.muLongR ?? muX, sideK) * (this.userKick ? 1 - (1 - (S.kickGripK ?? 1)) * clamp(this.kick * 5, 0, 1) : 1);
+    // [hs5] the extra bite at speed only once the steering is held on (a key held past ~0.5 s, a stick past ~60% of its travel):
+    // a tap or a small input turns as it always did
+    const hsHold = inp.digital ? holdK : ss((sAbs - 0.6) / 0.4);
     // front pair, and the rear pair's kinematics
     // [vib] a tire's grip changes over its contact patch as it rolls onto another surface (road edge, kerb, grass), not in one
     // frame: the surface grip the tire works with follows the sampled one over ~0.2 m of travel. (A wheel riding the edge
@@ -480,7 +483,7 @@ export class Vehicle {
       // by ~125 km/h: the held-key radius at 120-160 km/h comes in ~33% for most cars; a light car on narrow or period tires
       // (S13, AE86) runs out of rear first and slides out on a hard high-speed turn-in, grippier cars carve. 0 below 80 km/h:
       // drift speeds and the drift builds' feel are untouched.
-      const hsF = 1 + (front ? (S.hsFront ?? 0.5) : (S.hsRear ?? 0.4)) * ss((speed - 22.2) / (S.hsRamp ?? 12));
+      const hsF = 1 + (front ? (S.hsFront ?? 0.5) : (S.hsRear ?? 0.4)) * ss((speed - 22.2) / (S.hsRamp ?? 12)) * hsHold;
       const cap = Math.max(0, mu * hsF * Fz[i]);
       const den = Math.max(Math.abs(vxw), 2.2);
       rollF += (SURF_DRAG[this.surf[i]] ?? 0.014) * Fz[i];
