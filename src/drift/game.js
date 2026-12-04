@@ -32,7 +32,7 @@ import { Reflections } from './reflect.js';
 const H = 1 / 240;                                  // physics step
 const OFF_DIST = 8, OFF_TIME = 1.0;                  // [off] metres from the drivable surface, seconds sustained: back on the road
 const KEY = 'driftworld.save.v1';
-const DEFAULT_SETTINGS = { quality: 'auto', transmission: 'auto', steerAssist: 0.65, camera: 'chase', units: 'mph', master: 0.8, engine: 0.8, tires: 0.8, sfx: 0.9, gyroSens: 1, shake: 1, smoke: 'high' };
+const DEFAULT_SETTINGS = { quality: 'auto', transmission: 'auto', steerAssist: 0, camera: 'chase', units: 'mph', master: 0.8, engine: 0.8, tires: 0.8, sfx: 0.9, gyroSens: 1, shake: 1, smoke: 'high' };
 const TIPS = [
   'Flick the car in, then hold the slide on the throttle — steering sets the angle, throttle holds it.',
   'Tap the handbrake to start a drift or to tighten the line mid-corner.',
@@ -49,7 +49,7 @@ const stubHud = new Proxy({}, { get: () => noop });
 // steering assist is off by default; older saves are reset to off once (assistV2)
 function loadSave() {
   const d = { car: null, paint: null, map: 'lot', bests: {}, settings: { ...DEFAULT_SETTINGS } };
-  try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s) { const st = { ...d.settings, ...(s.settings || {}) }; if (!s.assistV2) { st.steerAssist = 0; s.assistV2 = 1; } return { ...d, ...s, settings: st }; } } catch (e) { /* private mode */ }
+  try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s) { const st = { ...d.settings, ...(s.settings || {}) }; if (!s.assistV3) { st.steerAssist = 0; s.assistV2 = s.assistV3 = 1; }   // [assist] OFF by default (the user's call); one-time reset of the old MEDIUM default return { ...d, ...s, settings: st }; } } catch (e) { /* private mode */ }
   return d;
 }
 
