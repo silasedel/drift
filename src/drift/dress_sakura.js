@@ -802,12 +802,21 @@ function oldField(level, f) {
 // Terraced fields on the gentle lower slopes, cherry blossom and snow mottling the forest, fishing villages along the far
 // shore with some windows lit. One mesh (~100 k triangles), one instanced set of houses, one point cloud of windows.
 // (Before: real-scale ranges 9-34 km out, inside the fog that is opaque past 8.6 km: the ledges looked out on a blank haze.)
+// [gapB] stone footings under the far houses: the ground mesh between its vertices can sit a metre or two under a house's
+// corner; a 4 m plinth under each one (one instanced draw) keeps them standing on the ground, never floating
+function townFootings(level, items, name) {
+  const FP = { h0: [8, 6.6], h1: [8, 9.8], h2: [10.5, 7.6], h3: [7.4, 6.2], shop: [8, 10] }, geo = new THREE.BoxGeometry(1, 1, 1); geo.translate(0, -0.5, 0);
+  const m = new THREE.MeshStandardMaterial({ color: 0x77736a, roughness: 0.95, metalness: 0 }); m.name = 'sakura:footing';
+  const im = new THREE.InstancedMesh(geo, m, items.length), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), S = new THREE.Vector3();
+  items.forEach((it, i) => { const f = FP[it[4]] || [8, 7]; Q.setFromAxisAngle(UP, it[3]); im.setMatrixAt(i, M.compose(V.set(it[0], it[1] - 0.05, it[2]), Q, S.set(f[0] * it[5] * 0.97, 4.5, f[1] * it[7] * 0.97))); });
+  im.frustumCulled = false; im.castShadow = false; im.receiveShadow = false; im.name = name; level.root.add(im); return im;
+}
 function buildVista(level) {
   const T = level.terrain, tr = level.track, def = level.def, sea = (def.biome.sea || {}).level ?? (tr.bounds.minY - 200), up = (def.biome.side || {}).up || [0, -1];
   const cx = T.ox + T.sx / 2, cz = T.oz + T.sz / 2, aUp = Math.atan2(up[1], up[0]), aF = aUp + Math.PI * 0.78;
   const R0 = Math.hypot(T.sx, T.sz) / 2 + 60, R1 = 8300;
-  const NA = 900, radii = []; for (let r = R0; r < R1; r *= 1.028) radii.push(r); radii.push(R1);
-  const NR = radii.length, pos = new Float32Array(NA * NR * 3), col = new Float32Array(NA * NR * 3), idx = [];
+  const NA = 1600, radii = []; for (let r = R0; r < R1; r *= r < R0 + 3600 ? 1.012 : 1.03) radii.push(r); radii.push(R1);   // [gapB] finer where it is seen close (was 900 x 1.028)
+  const NR = radii.length, pos = new Float32Array(NA * NR * 3), col = new Float32Array(NA * NR * 3), kin = new Float32Array(NA * NR * 3), idx = [];
   const n2 = (x, z) => Math.sin(x * 1.7 + Math.sin(z * 1.3)) * 0.5 + Math.sin(z * 2.3 - x * 0.7 + 1.1) * 0.3 + Math.sin(x * 4.1 + z * 3.7) * 0.15 + Math.sin(x * 8.3 - z * 7.9 + 2.0) * 0.07;
   const ridge = (x, z) => { let a = 0, b = 1, f = 1; for (let o = 0; o < 5; o++) { const v = 1 - Math.abs(Math.sin(x * f * 1.13 + Math.sin(z * f * 0.71 + o)) * Math.cos(z * f * 0.97 - o * 1.7)); a += b * v * v; b *= 0.5; f *= 2.03; } return a / 1.94; };
   const sm = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
@@ -821,6 +830,7 @@ function buildVista(level) {
     const amp = (330 + 300 * sm(coast, coast + 4500, r)) * (1 + 0.35 * inland) * (0.82 + 0.18 * n2(kx * 0.4 + 9, kz * 0.4));
     let rel = 52 + amp * row * (0.3 + 0.85 * Math.pow(ridge(kx * 1.5, kz * 1.5), 1.8)) + 22 * n2(kx * 6, kz * 6);
     if (rel > 470) rel = 470 + (rel - 470) * 0.45;   // the highest summits rounded off (~600-700 m)
+    rel += land * sm(30, 120, rel) * (14 * (ridge(kx * 9, kz * 9) - 0.45) + 5 * n2(kx * 30, kz * 30));   // [gapB] spurs and gullies down the slopes, not smooth blobs (the flats by the shore stay flat)
     // a lone volcano across the bay (a Fuji-like cone, snow on its upper third), a little under the pass's own mountain
     const fx = x - (cx + Math.cos(aF) * 6600), fz = z - (cz + Math.sin(aF) * 6600), fd = Math.hypot(fx, fz) / 2700;
     if (fd < 1) rel = Math.max(rel, 30 + 590 * Math.pow(1 - fd, 1.55) * (1 - 0.06 * Math.max(0, 1 - fd * 9)));
@@ -831,7 +841,7 @@ function buildVista(level) {
   for (let j = 0; j < NR; j++) for (let i = 0; i < NA; i++) hs[j * NA + i] = H(i / NA * Math.PI * 2, radii[j]);
   for (let j = 0; j < NR; j++) for (let i = 0; i < NA; i++) {
     const a = i / NA * Math.PI * 2, r = radii[j], x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r, y = hs[j * NA + i], rel = y - sea, kx = x / 2600, kz = z / 2600;
-    const jn = Math.min(NR - 1, j + 1), slope = Math.abs(hs[jn * NA + i] - y) / Math.max(1, radii[jn] - r);
+    const jn = Math.min(NR - 1, j + 1), i2 = (i + 1) % NA, slope = Math.max(Math.abs(hs[jn * NA + i] - y) / Math.max(1, radii[jn] - r), Math.abs(hs[j * NA + i2] - y) / Math.max(1, r * 2 * Math.PI / NA));
     pos.set([x, y, z], (j * NA + i) * 3);
     c.copy(rel < 12 ? shore : forest).lerp(forest2, Math.max(0, n2(kx * 11, kz * 11)) * 0.7);
     c.lerp(pinkish, Math.max(0, n2(kx * 23 + 4, kz * 23) - 0.35) * 0.55 * (1 - sm(250, 420, rel)));          // cherry blossom on the lower slopes
@@ -839,23 +849,51 @@ function buildVista(level) {
     c.lerp(rock, sm(0.5, 0.9, slope) * 0.7);
     c.lerp(snow, sm(360, 470, rel + n2(kx * 17, kz * 17) * 60) * 0.75);
     col.set([c.r, c.g, c.b], (j * NA + i) * 3);
+    kin.set([(rel < 12 ? 0 : 1) * (1 - sm(0.16, 0.06, slope) * sm(10, 25, rel) * (1 - sm(110, 170, rel))) * (1 - sm(0.5, 0.9, slope)) * (1 - sm(360, 470, rel)), sm(0.16, 0.06, slope) * sm(10, 25, rel) * (1 - sm(110, 170, rel)), sm(0.45, 0.85, slope)], (j * NA + i) * 3);   // [gapB] forest, fields, rock: the shader's own detail
     if (j) { const i1 = (i + 1) % NA, A0 = (j - 1) * NA + i, B0 = (j - 1) * NA + i1, C0 = j * NA + i, D0 = j * NA + i1; idx.push(A0, B0, C0, B0, D0, C0); }   // counter-clockwise seen from above (x = cos a, z = sin a)
   }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('aK', new THREE.BufferAttribute(kin, 3)); g.setIndex(idx); g.computeVertexNormals();
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, envMapIntensity: 0.6 });
-  chainCompile(m, (sh) => {   // terraces: contour bands every ~3.5 m on the gentle fields band (world height), a darker bank between
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vVW;').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvVW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vVW;').replace('#include <color_fragment>', `#include <color_fragment>
+  const VU = { uTown: { value: new THREE.Vector4(0, 0, 0, 0) } };   // [gapB] the valley town (x, z, radius): its ground and the fields round it
+  chainCompile(m, (sh) => {   // [gapB] the far ground's own detail: forest canopy (crowns and gaps, lit through a bump), rock on the steep faces, field
+    // patchwork on the gentle low slopes and round the town, the old terrace bands; a crisper haze
+    Object.assign(sh.uniforms, VU);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aK; varying vec3 vVW; varying vec3 vK;').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvVW = (modelMatrix * vec4(transformed, 1.0)).xyz; vK = aK;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+      varying vec3 vVW; varying vec3 vK; uniform vec4 uTown;
+      float vh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(vh(i), vh(i + vec2(1.0, 0.0)), f.x), mix(vh(i + vec2(0.0, 1.0)), vh(i + vec2(1.0)), f.x), f.y); }
+      float crowns(vec2 p) { vec2 q = p / 7.0, i = floor(q), f = fract(q); float d = 9.0; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 o = vec2(float(x), float(y)); vec2 c = o + vec2(vh(i + o), vh(i + o + 7.3)) * 0.8 + 0.1; d = min(d, length(f - c)); } return 1.0 - smoothstep(0.15, 0.62, d); }
+      float vHt(vec2 p, vec3 k) { return k.x * crowns(p) * 2.6 + k.z * (vn(p * 0.09) * 6.0 + vn(p * 0.31) * 1.6) + (vn(p * 0.016) - 0.5) * 9.0; }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
       { float rel = vVW.y - ${sea.toFixed(1)}; float band = smoothstep(14.0, 24.0, rel) * (1.0 - smoothstep(120.0, 170.0, rel));
         float tq = fract(rel / 3.6 + sin(vVW.x * 0.013 + vVW.z * 0.011) * 0.6); float bank = smoothstep(0.82, 0.95, tq);
-        float fl = band;
-        diffuseColor.rgb *= 1.0 - fl * bank * 0.28; diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.08, 1.1, 0.9), fl * (1.0 - bank) * 0.5); }`)
-      // the map's haze (its colour, toward the sun and the sky photo's horizon), but its own amount: the course's valley mist and
-      // the opaque far band would swallow the ranges whole. Aerial perspective over ~7 km, and the feet of the ridges in the mist.
+        float fl = band * (1.0 - vK.x);
+        diffuseColor.rgb *= 1.0 - fl * bank * 0.28; diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.08, 1.1, 0.9), fl * (1.0 - bank) * 0.5);
+        vec2 p = vVW.xz; float px = length(fwidth(p)), aa = 1.0 - smoothstep(1.5, 5.0, px), cr = mix(0.55, crowns(p), aa), big = vn(p * 0.004);
+        diffuseColor.rgb *= mix(1.0, mix(0.62, 1.04, cr) * (0.88 + 0.22 * vn(p * 0.05)), vK.x);   // crowns, dark gaps between them (fading to their average where a crown is under ~2 px)
+        // fields: a patchwork of plots (rotated grid, each its own crop), a darker line at each edge
+        float tw = uTown.w > 0.0 ? 1.0 - smoothstep(uTown.w * 0.7, uTown.w * 2.6, length(p - uTown.xy)) : 0.0;
+        float fw = clamp(vK.y + tw * 0.8 * (1.0 - vK.z), 0.0, 1.0);
+        vec2 g = mat2(0.83, -0.56, 0.56, 0.83) * p / vec2(34.0, 22.0); vec2 gi = floor(g), gf = fract(g); float plot = vh(gi);
+        vec3 crop = plot < 0.3 ? vec3(0.17, 0.23, 0.1) : plot < 0.55 ? vec3(0.26, 0.27, 0.13) : plot < 0.75 ? vec3(0.13, 0.19, 0.09) : vec3(0.24, 0.2, 0.14);   // rice and vegetable plots, a fallow one
+        float edge = 1.0 - smoothstep(0.0, 0.05, min(min(gf.x, 1.0 - gf.x), min(gf.y, 1.0 - gf.y)));
+        diffuseColor.rgb = mix(diffuseColor.rgb, crop * (0.85 + 0.3 * vn(p * 0.2)) * (1.0 - edge * 0.35 * aa), fw * 0.6 * (1.0 - smoothstep(80.0, 120.0, rel)));
+        float inTown = uTown.w > 0.0 ? 1.0 - smoothstep(uTown.w * 0.55, uTown.w * 0.95, length(p - uTown.xy)) : 0.0;   // the town's own ground: gardens, yards, packed earth
+        diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.2, 0.19, 0.16), vec3(0.15, 0.19, 0.1), vn(p * 0.12)), inTown * 0.8);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.3, 0.29, 0.27) * (0.7 + 0.5 * vn(p * 0.12) + 0.2 * vn(p * 0.5)), vK.z * 0.75 * (1.0 - inTown));   // rock on the steep faces
+        diffuseColor.rgb *= 0.9 + 0.2 * big; }`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      { vec2 p = vVW.xz; float e = 1.2, h0 = vHt(p, vK), hx = vHt(p + vec2(e, 0.0), vK), hz = vHt(p + vec2(0.0, e), vK);
+        float fade = 1.0 - smoothstep(1500.0, 5500.0, length(vVW - cameraPosition));
+        vec3 bw = vec3(-(hx - h0) / e, 0.0, -(hz - h0) / e) * fade * 0.4 * (1.0 - smoothstep(1.5, 5.0, length(fwidth(p))));
+        normal = normalize(normal + (viewMatrix * vec4(bw, 0.0)).xyz); }`)
+      // the map's haze (its colour, toward the sun and the sky photo's horizon), but its own amount: aerial perspective over
+      // ~9 km and only a thin mist on the valley floor, so the town and the near ridges stay crisp
       .replace('gl_FragColor.rgb = mix(gl_FragColor.rgb, atF.rgb, atF.a);', `{ float vd = length(vAtW - cameraPosition);
-          float va = (1.0 - exp(-vd / 7500.0)) * 0.72, vm = 1.0 - smoothstep(${(sea + 15).toFixed(1)}, ${(sea + 170).toFixed(1)}, vAtW.y);
-          gl_FragColor.rgb = mix(gl_FragColor.rgb, atF.rgb, clamp(max(va, vm * 0.4), 0.0, 0.85)); }`);   // [gapB] clearer down into the valley: a thin mist on the valley floor (was 0.92), the distance haze kept
-  }, 'sak-vista');
+          float va = (1.0 - exp(-vd / 9000.0)) * 0.7, vm = 1.0 - smoothstep(${(sea + 8).toFixed(1)}, ${(sea + 90).toFixed(1)}, vAtW.y);
+          gl_FragColor.rgb = mix(gl_FragColor.rgb, atF.rgb, clamp(max(va, vm * 0.16), 0.0, 0.8)); }`);
+  }, 'sak-vista2');
   const mesh = new THREE.Mesh(g, m); mesh.name = 'sakura:vista'; mesh.castShadow = false; mesh.receiveShadow = false; mesh.frustumCulled = false; level.root.add(mesh);
   // villages along the far shore and in the lower valleys: a few clusters of houses, some windows lit
   const houses = [], lit = [];
@@ -872,6 +910,7 @@ function buildVista(level) {
   if (houses.length) {   // [gapB] the same Japanese houses as the plain below the road (sakura_town.js); the big ones are shops
     const items = houses.map((h, i) => { const k = i % 4, kind = h[7] ? 'shop' : 'h' + k, nw = h[7] ? 8 : [8, 8, 10.5, 7.4][k], nd = h[7] ? 10 : [6.6, 9.8, 7.6, 6.2][k]; return [h[0], h[1] - 0.3, h[2], h[6], kind, h[3] / nw, 1, h[5] / nd, i * 0.617 + 0.3]; });
     instanceTown(level, items, 'sakura:vista-town');
+    townFootings(level, items, 'sakura:vista-town-footings');
   }
   // [gapB] the valley town at the foot of the mountain: on the flattest low ground toward the valley, a grid of streets
   // (asphalt ribbons on the ground), ~300 houses and shops along them (the same instanced Japanese houses), street lights
@@ -904,7 +943,7 @@ function buildVista(level) {
         items.push([x, y - 0.2, z, best.a + (sd > 0 ? Math.PI / 2 : -Math.PI / 2), kind, w / (kind === 'shop' ? 8 : 8.5), 1, 0.9 + hash(seed) * 0.2, seed * 0.37]);
         if (hash(seed * 9.1) < 0.45) lit.push(x, y + 2 + hash(seed) * 3, z);
       }
-      if (items.length) instanceTown(level, items, 'sakura:valley-town');
+      if (items.length) { instanceTown(level, items, 'sakura:valley-town'); townFootings(level, items, 'sakura:valley-town-footings'); VU.uTown.value.set(ox, oz, 0, 330); }
       // [gapB] a white kei truck (a Japanese mini truck: cab-over, a flat bed with drop sides) parked in front of a house
       { const hh = items.reduce((b, it) => (!b || Math.hypot(it[0] - ox, it[2] - oz) < Math.hypot(b[0] - ox, b[2] - oz) ? it : b), null);
         if (hh) { const kg = new THREE.Group(), white = new THREE.MeshStandardMaterial({ color: 0xf2f2ee, roughness: 0.4, metalness: 0.2 }), dark = new THREE.MeshStandardMaterial({ color: 0x1c1d20, roughness: 0.7 }), glass = new THREE.MeshStandardMaterial({ color: 0x223040, roughness: 0.1, metalness: 0.3 });
