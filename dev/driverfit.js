@@ -7,7 +7,8 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { listCars, loadCar, setCarsBase, CarFX } from '../src/drift/carmodel.js';
-import { prepareDriver, fitOf, driverInfo } from '../src/drift/driver.js';
+import { prepareDriver, fitOf, driverInfo, editCabin } from '../src/drift/driver.js';
+import { computeBoundsTree, acceleratedRaycast } from 'three-mesh-bvh';
 
 setCarsBase('/drift/cars/');
 const W = 1100, H = 800;
@@ -183,6 +184,98 @@ window.F = {
       ctx.drawImage(img, 0, H * 0.12, W, H * 0.76, 0, k * H / 2, W, H / 2);
     }
     ctx.font = 'bold 16px sans-serif'; ctx.fillStyle = '#fff'; ctx.fillText(id + '  ' + JSON.stringify(driverInfo(id) || {}).slice(0, 140), 10, 20);
+    return c.toDataURL('image/jpeg', 0.88);
+  },
+  // [driver] the headrest of the driver's seat, from a grid of rays shot rearward at the seat back (no driver): its top, the
+  // middle of its cushion, its lateral centre and the front face of the cushion; with the posed driver's head (driverInfo
+  // head: centre, back of the skull, crown) and the differences the fit is judged by
+  async headrest(id) {
+    const s = await show(id, false), f = fitOf(s.entry), rc = new THREE.Raycaster(), meshes = [];
+    s.model.root.updateMatrixWorld(true); editCabin(s.model, f);                  // the cabin as the driver sees it (a seat moved along its rails)
+    s.model.root.traverse((o) => { if (o.isMesh && !/^wheel/.test(o.name) && !['glass', 'lens'].includes(o.userData.role)) { if (!o.geometry.boundsTree) o.geometry.computeBoundsTree = computeBoundsTree, o.geometry.computeBoundsTree(); o.raycast = acceleratedRaycast; meshes.push(o); } });
+    const sx = f.seat[0], sy = f.seat[1], sz = f.seat[2], bk = f.back * Math.PI / 180, rows = [];
+    // only connected pieces of seat size count (the headliner, the rear bench or shelf and the trim span the car)
+    const comps = new Map(), box = new THREE.Box3(), va = V();
+    const compOf = (o) => {
+      if (comps.has(o)) return comps.get(o);
+      const g = o.geometry, P = g.attributes.position, idx = g.index ? g.index.array : null, n = idx ? idx.length : P.count;
+      const key = new Map(), par = [], find = (a) => { while (par[a] !== a) a = par[a] = par[par[a]]; return a; };
+      const vid = (i) => { const k = Math.round(P.getX(i) * 1e4) + ',' + Math.round(P.getY(i) * 1e4) + ',' + Math.round(P.getZ(i) * 1e4); let w = key.get(k); if (w === undefined) { w = key.size; key.set(k, w); par[w] = w; } return w; };
+      const tv = new Int32Array(n); for (let t = 0; t < n; t += 3) { for (let k = 0; k < 3; k++) tv[t + k] = vid(idx ? idx[t + k] : t + k); par[find(tv[t])] = find(tv[t + 1]); par[find(tv[t + 1])] = find(tv[t + 2]); }
+      const bx = new Map(); for (let t = 0; t < n; t++) { const r = find(tv[t]); let b = bx.get(r); if (!b) bx.set(r, (b = new THREE.Box3())); b.expandByPoint(va.fromBufferAttribute(P, idx ? idx[t] : t).applyMatrix4(o.matrixWorld)); }
+      const tri = new Int32Array(n / 3); for (let t = 0; t < n; t += 3) tri[t / 3] = find(tv[t]);
+      const c = { tri, bx }; comps.set(o, c); return c;
+    };
+    const seatPiece = (q) => { const c = compOf(q.object), b = c.bx.get(c.tri[q.faceIndex]); return b && b.max.x - b.min.x < 0.75 && b.max.z - b.min.z < 1.3; };
+    for (let y = sy + 0.4; y <= sy + 1.1; y += 0.01) {
+      const zb = sz + (y - sy) * Math.tan(bk);                       // the backrest line at this height
+      const hits = [];
+      for (let x = sx - 0.3; x <= sx + 0.3; x += 0.01) {
+        rc.set(V(x, y, zb - 0.45), V(0, 0, 1)); rc.far = 0.75;
+        const h = rc.intersectObjects(meshes, false).sort((a, b) => a.distance - b.distance).find((q) => q.point.z > zb - 0.12 && seatPiece(q));
+        if (h) hits.push([x, h.point.z]);
+      }
+      // the run of hits through the seat's centre line (a headrest cushion, not the B pillar or the rear seats)
+      const ci = hits.findIndex(([x]) => Math.abs(x - sx) < 0.006);
+      if (ci < 0) { rows.push({ y, w: 0 }); continue; }
+      let a = ci, b = ci; while (a > 0 && Math.abs(hits[a - 1][0] - hits[a][0]) < 0.015 && Math.abs(hits[a - 1][1] - hits[a][1]) < 0.06) a--; while (b < hits.length - 1 && Math.abs(hits[b + 1][0] - hits[b][0]) < 0.015 && Math.abs(hits[b + 1][1] - hits[b][1]) < 0.06) b++;
+      const run = hits.slice(a, b + 1), zc = Math.min(...run.filter(([x]) => Math.abs(x - (run[0][0] + run[run.length - 1][0]) / 2) < 0.05).map(([, z]) => z));
+      rows.push({ y, w: +(run[run.length - 1][0] - run[0][0]).toFixed(3), cx: +((run[0][0] + run[run.length - 1][0]) / 2).toFixed(3), z: +zc.toFixed(3), zb: +zb.toFixed(3) });
+    }
+    const on = rows.filter((r) => r.w > 0.08 && r.z - r.zb < 0.2);
+    const top = on.length ? Math.max(...on.map((r) => r.y)) : null;
+    let band = on.filter((r) => r.y > top - 0.2 && r.y < top - 0.02); if (!band.length) band = on.filter((r) => r.y > top - 0.25);
+    const mean = (a) => a.length ? a.reduce((x, y) => x + y, 0) / a.length : NaN;
+    const hr = top === null || !band.length ? null : { top: +top.toFixed(3), cy: +(top - 0.11).toFixed(3), cx: +mean(band.map((r) => r.cx)).toFixed(3), front: +Math.min(...band.map((r) => r.z)).toFixed(3), w: +mean(band.map((r) => r.w)).toFixed(3) };
+    // the piece the headrest's middle belongs to: a separate cushion on posts (small) can be raised like the real one (fit.headrest)
+    let piece = null;
+    if (hr) {
+      rc.set(V(hr.cx, hr.top - 0.05, sz + (hr.top - 0.05 - sy) * Math.tan(bk) - 0.45), V(0, 0, 1)); rc.far = 0.75;
+      const h = rc.intersectObjects(meshes, false).sort((a, b) => a.distance - b.distance).find((q) => seatPiece(q));
+      if (h) { const c = compOf(h.object), b = c.bx.get(c.tri[h.faceIndex]); piece = { mesh: h.object.name, min: b.min.toArray().map((x) => +x.toFixed(3)), max: b.max.toArray().map((x) => +x.toFixed(3)) }; piece.separate = b.max.y - b.min.y < 0.36 && b.max.x - b.min.x < 0.42; }
+    }
+    let head = null, roof = null;
+    try { await prepareDriver(s.entry); const I = driverInfo(id); head = I && I.head; } catch (e) { /* no driver */ }
+    if (head) {   // the headliner over the crown: the lowest hit of five rays straight up round the top of the head
+      const ys = [];
+      for (const [ox, oz] of [[0, 0], [0.05, 0], [-0.05, 0], [0, 0.05], [0, -0.05]]) { rc.set(V(head.c[0] + ox, head.c[1], head.c[2] + oz), V(0, 1, 0)); rc.far = 1; const h = rc.intersectObjects(meshes, false).sort((a, b) => a.distance - b.distance)[0]; if (h) ys.push(h.point.y); }
+      roof = ys.length ? +Math.min(...ys).toFixed(3) : null;
+    }
+    const d = hr && head ? { dx: +(head.c[0] - hr.cx).toFixed(3), dy: +(head.c[1] - hr.cy).toFixed(3), gap: +(hr.front - head.back).toFixed(3), crown: +(head.top - hr.top).toFixed(3), room: roof === null ? null : +(roof - head.top).toFixed(3) } : null;
+    return { id, seatX: sx, hr, piece, head, roof, d, rows: rows.filter((r, i) => i % 5 === 0) };
+  },
+  // close-up checks of the head against the headrest: 'hside' = the near side cut away just outboard of the driver, framed on
+  // the seat back and the head; 'htop' = the roof cut away just above the crown, from above; 'hfront' = through the windshield
+  async headStill(id, view = 'hside', opts = {}) {
+    const s = await show(id, true); s.model.root.updateMatrixWorld(true);
+    const f = fitOf(s.entry), I = driverInfo(id) || {}, hd = I.head || { c: [f.seat[0], f.seat[1] + 0.75, f.seat[2] + 0.1], top: f.seat[1] + 0.9 };
+    const side = Math.sign(f.seat[0]) || 1, c = V(...hd.c);
+    let cam, planes = [];
+    if (view === 'hside') {
+      planes = [new THREE.Plane(V(-side, 0, 0), side * f.seat[0] + (opts.cutX ?? 0.3))];
+      cam = new THREE.PerspectiveCamera(30, W / H, 0.05, 50); cam.position.set(c.x + side * 2.0, c.y - 0.1, c.z + 0.05); cam.lookAt(c.x, c.y - 0.22, c.z + 0.05);
+    } else if (view === 'htop') {
+      planes = [new THREE.Plane(V(0, -1, 0), hd.c[1] + (opts.cut ?? 0.03))];
+      cam = new THREE.PerspectiveCamera(30, W / H, 0.05, 50); cam.position.set(c.x * 0.5, hd.top + 2.4, c.z + 0.25); cam.up.set(0, 0, -1); cam.lookAt(c.x * 0.5, 0.5, c.z + 0.25);
+    } else {
+      planes = [new THREE.Plane(V(0, 0, 1), -(f.wheel[2] - 0.05))];
+      cam = new THREE.PerspectiveCamera(28, W / H, 0.05, 50); cam.position.set(c.x * 0.5, c.y + 0.05, f.wheel[2] - 2.4); cam.lookAt(c.x * 0.5, c.y - 0.12, c.z);
+    }
+    R.clippingPlanes = planes; if (s.fx && s.fx.driver) s.fx.driver.visible = !opts.noDriver;
+    const url = snap(cam, opts.marks ? (ctx, cm) => marks(ctx, cm, opts.marks.map(([p, col]) => [V(...p), col])) : null, `${id} ${view}`);
+    R.clippingPlanes = [];
+    return url;
+  },
+  // all three head checks of one car in one sheet (side above, top and front below)
+  async headSheet(id, opts = {}) {
+    const c = document.createElement('canvas'); c.width = W; c.height = H; const ctx = c.getContext('2d');
+    const views = [['hside', 0, 0, W, H / 2], ['htop', 0, H / 2, W / 2, H / 2], ['hfront', W / 2, H / 2, W / 2, H / 2]];
+    for (const [v, x, y, w, h] of views) {
+      const img = new Image(); img.src = await this.headStill(id, v, opts); await img.decode();
+      if (w === W) ctx.drawImage(img, 0, H * 0.25, W, H * 0.5, x, y, w, h); else ctx.drawImage(img, W * 0.2, H * 0.1, W * 0.6, H * 0.8, x, y, w, h);
+    }
+    const r = opts.hr || null;
+    ctx.font = 'bold 15px sans-serif'; ctx.fillStyle = '#ff0'; ctx.fillText(id + (r && r.d ? '  dx ' + r.d.dx + '  dy ' + r.d.dy + '  gap ' + r.d.gap + '  crown-top ' + r.d.crown + '  headroom ' + r.d.room : ''), 10, 40);
     return c.toDataURL('image/jpeg', 0.88);
   },
   async info(ids) { const out = {}; for (const id of ids) { const e = (await listCars()).find((c) => c.id === id); const t0 = performance.now(); await prepareDriver(e); out[id] = Object.assign({ ms: Math.round(performance.now() - t0) }, driverInfo(id)); } return out; },

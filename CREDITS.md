@@ -98,3 +98,11 @@ first levelled per car by an offline measurement, `CAR_CAL` / `dev/engine_loud.j
   (autoevolution, "Lamborghini, Ferrari, Porsche Drag Race Sounds As Fun as It Looks"); Top Gear's 2018 "Noise of the Year".
 - Game builds count too: the M3 GTR is a race car on straight pipes, the S14 Rocket Bunny a straight-through drift build,
   the R33 on a big-bore cat-back, the RTR on an aftermarket cat-back.
+
+## Driver figure (Dec 3)
+
+The seated driver: an MPFB2 / MakeHuman human (CC0) from the Southline library (`h109`: young caucasian male skin,
+short01 hair, MakeHuman `male_casualsuit05` field jacket, shirt and jeans, `shoes04`), its fedora cut off. The skin is
+its own tile of the library's skin atlas at full size; the clothes atlas is cut down to what the figure uses, the suit
+recolored (black jacket, off-white shirt, dark rinse denim: no stripes, fades or jeans label). Race-driver download
+evaluated and not used: a Ready Player Me avatar (stylized, sponsor graphics baked into the suit, no license file).

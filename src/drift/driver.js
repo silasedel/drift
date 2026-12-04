@@ -1,5 +1,8 @@
-// [roster] the driver in every car: a real human model (MPFB2 / MakeHuman, CC0, from the Southline library) in a white
-// racing suit, seated and posed per car from the measured cabin (src/drift/driverfit.js: seat crease and backrest angle,
+// [roster] the driver in every car: a real human model (MPFB2 / MakeHuman, CC0, from the Southline library): a white man,
+// late twenties, light skin (MakeHuman's young caucasian male skin at full 1024 px), short dark brown hair, in street clothes:
+// a black field jacket (MakeHuman male_casualsuit05: collar, flap pockets, seams), an off-white shirt under it, dark rinse
+// slim jeans, black leather shoes and black leather driving gloves, no logos (the suit's stripes, fades and jeans label are
+// recolored out of the texture; the library figure's fedora is cut off), seated and posed per car from the measured cabin (src/drift/driverfit.js: seat crease and backrest angle,
 // steering wheel centre / radius / rake, pedal point), then baked to a static mesh (no skinning cost).
 //   - the torso is reclined to the backrest angle and translated until the clothed body touches the cushion and the
 //     backrest (a little foam compression), so he sits IN the seat, back against it, whatever the car
@@ -8,8 +11,9 @@
 //   - the head stays level, looking down the road
 // prepareDriver(entry) loads the figure and bakes the pose ahead of time (the garage awaits it before a car swap, so the
 // car and its driver appear in the same frame); buildDriverMeshes(id) then returns the meshes synchronously.
-//   public/drift/driver/driver.glb (Mixamo-rigged human, Draco), skin.jpg (body skin atlas), atlas.webp (clothes / hair / eyes),
-//   draco/ (three's Draco decoder)
+//   public/drift/driver/driver.glb (Mixamo-rigged human, Draco: the library's h109), skin.jpg (its skin tile of the library skin
+//   atlas), atlas.webp (2048 x 1024: the recolored suit, hair, shoes, eyes, brows cut from the library clothes atlas; ATLAS below
+//   maps the figure's atlas UVs into it), draco/ (three's Draco decoder)
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
@@ -19,14 +23,42 @@ import { fitOf } from './driverfit.js';
 const BASE = (import.meta.env && import.meta.env.BASE_URL ? import.meta.env.BASE_URL : './') + 'drift/driver/';
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const D2R = Math.PI / 180;
-const SCALE = 1.05;            // the library figure is ~1.66 m: a 1.75 m driver
+const SCALE = 0.921;           // the library figure is 1.867 m: a 1.72 m driver
 let srcP = null, srcV = null;
 const baked = new Map();        // car id -> [{ geo, mat }]
 const info = new Map();         // car id -> how far each limb had to reach (dev: fit checks)
 const posing = new Map();       // car id -> pose in progress
-// the outfit (palette slots of the atlas material): a white racing suit (top and trousers), white boots, near-black hair
-const SUIT = 0xe4e4e0, BOOT = 0xdedcd8, GLOVE = 0xe8e8e4;
-const PAL = { 2: 0x1b1410, 3: SUIT, 4: SUIT };
+// the outfit: the clothes are in the atlas texture; the hair is palette slot 2 (dark brown), the driving gloves are painted on
+// the hands (black leather)
+const GLOVE = 0x141312;
+const PAL = { 2: 0x2b1d13 };
+// the library atlases -> this figure's textures: the body's skin tile of the 5 x 4 skin atlas (young caucasian male), and the
+// boxes of the 4096 clothes atlas kept in atlas.webp ([src x0, y0, x1, y1] px -> [dst x, y] px); FEDORA: the hat, cut off
+const SKIN_TILE = [0.6, 0.0, 0.8, 0.25];
+const ATLAS = [[[3100, 3332, 3845, 4093], [0, 0]], [[1934, 1906, 2582, 2552], [760, 0]], [[1810, 1511, 2207, 1898], [1420, 0]], [[3227, 798, 3623, 999], [1420, 400]], [[1054, 862, 1247, 975], [1420, 620]]];
+const FEDORA = [0.29, 0.162, 0.306, 0.18];
+// the jacket and shirt panels of the suit (its texels outside the jeans): loose cloth that bunches up on the cushion, so the
+// seat contact below goes by the jeans and the body, not the jacket's hem
+const SUIT = [3100, 3332, 3845, 4093], JEANS = [3100, 3740, 3550, 4093];
+// once per source mesh: UVs into the new textures, the hat's triangles dropped
+function retexture(m) {
+  const g = m.geometry, uv = g.attributes.uv; if (!uv || g.userData.dwRetex) return; g.userData.dwRetex = true;
+  const skin = (Array.isArray(m.material) ? m.material : [m.material]).some((mm) => /skin/i.test(mm.name)), out = new Float32Array(uv.count * 2), hat = new Uint8Array(uv.count);
+  const jacket = g.userData.jacket = new Uint8Array(uv.count);
+  for (let i = 0; i < uv.count; i++) {
+    let u = uv.getX(i), v = uv.getY(i);
+    if (skin) { u = (u - SKIN_TILE[0]) / (SKIN_TILE[2] - SKIN_TILE[0]); v = (v - SKIN_TILE[1]) / (SKIN_TILE[3] - SKIN_TILE[1]); }
+    else {
+      if (u > FEDORA[0] && u < FEDORA[2] && v > FEDORA[1] && v < FEDORA[3]) hat[i] = 1;
+      const x = u * 4096, y = v * 4096, b = ATLAS.find(([r]) => x >= r[0] && x <= r[2] && y >= r[1] && y <= r[3]);
+      const inR = (r) => x >= r[0] && x <= r[2] && y >= r[1] && y <= r[3]; if (inR(SUIT) && !inR(JEANS)) jacket[i] = 1;
+      if (b) { u = (x - b[0][0] + b[1][0]) / 2048; v = (y - b[0][1] + b[1][1]) / 1024; } else { u = 2047.5 / 2048; v = 1023.5 / 1024; }   // (a transparent corner)
+    }
+    out[i * 2] = u; out[i * 2 + 1] = v;
+  }
+  g.setAttribute('uv', new THREE.BufferAttribute(out, 2));
+  if (!skin && g.index && hat.some((h) => h)) { const I = g.index.array, keep = []; for (let t = 0; t < I.length; t += 3) if (!(hat[I[t]] || hat[I[t + 1]] || hat[I[t + 2]])) keep.push(I[t], I[t + 1], I[t + 2]); g.setIndex(keep); }
+}
 
 function loadSrc() {
   if (srcP) return srcP;
@@ -34,41 +66,43 @@ function loadSrc() {
   const tex = (f, srgb = true) => new Promise((res, rej) => tl.load(BASE + f, (t) => { t.flipY = false; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; res(t); }, undefined, rej));
   const gl = new GLTFLoader(); gl.setDRACOLoader(new DRACOLoader().setDecoderPath(BASE + 'draco/'));   // the library human is Draco-compressed
   srcP = Promise.all([gl.loadAsync(BASE + 'driver.glb'), tex('skin.jpg'), tex('atlas.webp')]).then(([g, skin, atlas]) => {
-    // skin: the suit's long sleeves (aSuit.y, from the arm bone weights) and white leather racing gloves (aSuit.x, the hand bones)
-    const skinM = new THREE.MeshStandardMaterial({ name: 'driver:skin', map: skin, roughness: 0.58, metalness: 0 });
-    const uGlove = { value: new THREE.Color(GLOVE) }, uSuit = { value: new THREE.Color(SUIT) };
+    g.scene.traverse((o) => { if (o.isSkinnedMesh) retexture(o); });
+    // skin: light skin with a soft subsurface look (light wrapped round the terminator and a warm scatter at grazing angles,
+    // the way a real face never shades to a hard grey edge), fine pore-scale roughness variation; the hands wear black
+    // leather driving gloves (aSuit.x: the hand bones' weight), a little glossier, with the leather's own grain
+    const skinM = new THREE.MeshPhysicalMaterial({ name: 'driver:skin', map: skin, roughness: 0.52, metalness: 0, ior: 1.4, specularIntensity: 0.7, sheen: 0.25, sheenRoughness: 0.6, sheenColor: new THREE.Color(0.32, 0.2, 0.16) });
+    const uGlove = { value: new THREE.Color(GLOVE) };
     skinM.onBeforeCompile = (sh) => {
       sh.uniforms.uGlove = uGlove;
-      sh.uniforms.uSuit = uSuit;
       sh.vertexShader = 'attribute vec2 aSuit;\nvarying vec2 vSuit;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvSuit = aSuit;');
-      sh.fragmentShader = 'uniform vec3 uGlove; uniform vec3 uSuit; varying vec2 vSuit;\n' + sh.fragmentShader
+      sh.fragmentShader = 'uniform vec3 uGlove; varying vec2 vSuit;\nfloat dkHash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }\n' + sh.fragmentShader
         .replace('#include <map_fragment>', `#include <map_fragment>
-          { float gl = smoothstep(0.35, 0.75, vSuit.x), sl = smoothstep(0.45, 0.8, vSuit.y) * (1.0 - gl);
-            float lum = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
-            diffuseColor.rgb = mix(diffuseColor.rgb, uSuit * (0.94 + 0.12 * (lum - 0.35)), sl);
-            diffuseColor.rgb = mix(diffuseColor.rgb, uGlove * (0.9 + 0.25 * (lum - 0.35)), gl); }`)
-        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(mix(roughnessFactor, 0.85, smoothstep(0.45, 0.8, vSuit.y)), 0.5, smoothstep(0.35, 0.75, vSuit.x));');
+          float dkGl = smoothstep(0.35, 0.75, vSuit.x);
+          { float lum = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = mix(diffuseColor.rgb, uGlove * (0.85 + 0.5 * (lum - 0.45)), dkGl); }`)
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(clamp(roughnessFactor + (dkHash(vMapUv * 1400.0) - 0.5) * 0.1, 0.38, 0.7), 0.42, dkGl);')
+        .replace('#include <opaque_fragment>', `{ float dkNv = clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0);
+            vec3 dkScat = diffuseColor.rgb * vec3(1.0, 0.45, 0.32) * (1.0 - dkGl);
+            outgoingLight += dkScat * (0.06 + 0.16 * pow(1.0 - dkNv, 2.0)) * (reflectedLight.indirectDiffuse * 2.0 + reflectedLight.directDiffuse * 0.3); }
+          #include <opaque_fragment>`);
     };
-    skinM.customProgramCacheKey = () => 'dw-driver-skin';
-    // clothes: palette slots recolor the library atlas; the atlas' own weave, seams and folds stay as relative detail
-    // (texel luminance over its local mean from a coarser mip), and a little sheen for the fabric
-    const clothM = new THREE.MeshPhysicalMaterial({ name: 'driver:atlas', map: atlas, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.82, metalness: 0,
-      sheen: 0.35, sheenRoughness: 0.75, sheenColor: new THREE.Color(0.55, 0.55, 0.55) });
+    skinM.customProgramCacheKey = () => 'dw-driver-skin2';
+    // clothes, hair, shoes, eyes: the atlas as it is (the outfit is recolored in the texture, its seams, pockets and folds kept);
+    // matte cotton / denim with a faint dark sheen (no glow), the shoes' leather glossier (aBoot: the foot bones' weight), the
+    // hair tinted by its palette slot
+    const clothM = new THREE.MeshPhysicalMaterial({ name: 'driver:atlas', map: atlas, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.86, metalness: 0,
+      sheen: 0.3, sheenRoughness: 0.8, sheenColor: new THREE.Color(0.16, 0.16, 0.17) });
     const pal = []; for (let i = 0; i < 12; i++) pal.push(new THREE.Color(PAL[i] ?? 0xffffff));
-    const uBoot = { value: new THREE.Color(BOOT) };
     clothM.onBeforeCompile = (sh) => {
-      sh.uniforms.uPal = { value: pal }; sh.uniforms.uBoot = uBoot;
+      sh.uniforms.uPal = { value: pal };
       sh.vertexShader = '#if !defined(USE_COLOR) && !defined(USE_COLOR_ALPHA)\nattribute vec4 color;\n#endif\nattribute float aBoot;\nvarying vec4 vG;\nvarying float vBoot;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvG = vec4(color); vBoot = aBoot;');
-      sh.fragmentShader = 'uniform vec3 uPal[12]; uniform vec3 uBoot; varying vec4 vG; varying float vBoot;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      sh.fragmentShader = 'uniform vec3 uPal[12]; varying vec4 vG; varying float vBoot;\n' + sh.fragmentShader
+        .replace('#include <map_fragment>', `#include <map_fragment>
         float gSlot = floor(vG.r * 16.0 + 0.5);
         float gLum = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
-        float gAvg = max(dot(textureLod(map, vMapUv, 3.0).rgb, vec3(0.3, 0.59, 0.11)), 0.03);
-        float gDet = clamp(pow(gLum / gAvg, 0.6), 0.72, 1.12);
-        if (gSlot > 2.5) diffuseColor.rgb = uPal[int(min(gSlot, 11.0))] * (0.97 - 0.18 * vG.g) * gDet;
-        else if (gSlot > 1.5) diffuseColor.rgb = uPal[2] * (0.55 + gLum * 2.2);
-        else diffuseColor.rgb = mix(diffuseColor.rgb, uBoot * mix(0.72, 1.0, smoothstep(0.05, 0.4, gLum)) * gDet, smoothstep(0.15, 0.45, vBoot));`);
+        if (gSlot > 1.5 && gSlot < 2.5) diffuseColor.rgb = uPal[2] * (0.55 + gLum * 2.2);`)
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.48, smoothstep(0.3, 0.6, vBoot) * step(gSlot, 0.5));');
     };
-    clothM.customProgramCacheKey = () => 'dw-driver-suit';
+    clothM.customProgramCacheKey = () => 'dw-driver-clothes2';
     return { scene: g.scene, skinM, clothM };
   });
   srcP.then((s) => { srcV = s; }, () => { srcP = null; });
@@ -140,7 +174,7 @@ async function pose(src, fit) {
     let mC = Infinity, mB = Infinity; const v = V();
     for (const m of sk) {
       m.skeleton.update();
-      const pos = m.geometry.attributes.position, si = m.geometry.attributes.skinIndex, sw = m.geometry.attributes.skinWeight, bl = m.skeleton.bones;
+      const pos = m.geometry.attributes.position, si = m.geometry.attributes.skinIndex, sw = m.geometry.attributes.skinWeight, bl = m.skeleton.bones, jk = m.geometry.userData.jacket;
       for (let i = 0; i < pos.count; i++) {
         let best = 0, bw = 0; for (let k = 0; k < 4; k++) { const w = sw.getComponent(i, k); if (w > bw) { bw = w; best = si.getComponent(i, k); } }
         const bone = bl[best]; if (!torsoIdx.has(bone)) continue;
@@ -148,7 +182,7 @@ async function pose(src, fit) {
         // the upper leg counts for the cushion only near the hip (the seat of the trousers), not along the thigh
         const up = bone === B('LeftUpLeg') || bone === B('RightUpLeg');
         if (up && v.distanceTo(wp(bone)) > 0.2) continue;
-        v.sub(Q); mC = Math.min(mC, v.dot(nC)); if (!up) mB = Math.min(mB, v.dot(nB));
+        v.sub(Q); if (!(jk && jk[i])) mC = Math.min(mC, v.dot(nC)); if (!up) mB = Math.min(mB, v.dot(nB));
       }
     }
     return [mC, mB];
@@ -164,6 +198,9 @@ async function pose(src, fit) {
     root.position.x += Q.x - wp(B('Hips')).x;
     root.updateMatrixWorld(true);
   }
+  // fit.drop: sunk deeper into the seat along the backrest (m), for a seat modeled high under a low roof: the head comes down to
+  // the headrest and clear of the headliner, the back stays on the backrest (the cushion's foam takes it)
+  if (fit.drop) { root.position.addScaledVector(V(0, Math.cos(bk), Math.sin(bk)), -fit.drop); root.updateMatrixWorld(true); }
 
   await slice();
   // ---- legs: balls of the feet on the pedal face, soles along it, heels toward the floor; knees up and a little apart
@@ -207,7 +244,7 @@ async function pose(src, fit) {
   // a far wheel: the shoulders come off the backrest (the upper back leans in, the lower back stays put) until the elbows keep a bend
   const armLen = len('LeftArm', 'LeftForeArm') + len('LeftForeArm', 'LeftHand');
   const reachR = () => Math.max(...grips.map((g) => wp(B(g.s + 'Arm')).distanceTo(g.wrist))) / armLen;
-  for (let i = 0; i < 8 && reachR() > (fit.armReach ?? 0.9); i++) {
+  for (let i = 0; i < 8 && reachR() > (fit.armReach ?? 0.94); i++) {
     for (const n of ['Spine1', 'Spine2']) { const b = B(n); b.quaternion.premultiply(_q.setFromAxisAngle(_v3(b, V(1, 0, 0)), -0.03)); b.updateWorldMatrix(false, true); }
     I.lean = (I.lean || 0) + 3.4;
   }
@@ -240,15 +277,19 @@ async function pose(src, fit) {
   const handBones = new Set(Object.entries(bones).filter(([k]) => /Hand/.test(k)).map(([, b]) => b));
   const footBones = new Set(Object.entries(bones).filter(([k]) => /Foot|ToeBase/.test(k)).map(([, b]) => b));
   const armBones = new Set(Object.entries(bones).filter(([k]) => /^(Left|Right)(Arm|ForeArm)$/.test(k)).map(([, b]) => b));
+  // the head (skull, face, hair) after posing: centre, the back of the skull and the crown (dev: the fit against the headrest)
+  const headBones = new Set([B('Head'), B('HeadTop_End')].filter(Boolean)), HC = Object.assign(V(), { n: 0, back: -Infinity, top: -Infinity });
   for (const m of sk) {
     await slice();
     m.skeleton.update();
     const g = m.geometry, pos = g.attributes.position, n = pos.count, P = new Float32Array(n * 3), v = V();
     const si = g.attributes.skinIndex, sw = g.attributes.skinWeight, bl = m.skeleton.bones, suit = new Float32Array(n * 2), boot = new Float32Array(n);
+    const used = new Uint8Array(n); if (g.index) for (const k of g.index.array) used[k] = 1; else used.fill(1);
     for (let i = 0; i < n; i++) {
       v.fromBufferAttribute(pos, i); m.applyBoneTransform(i, v); v.applyMatrix4(m.matrixWorld); P[i * 3] = v.x; P[i * 3 + 1] = v.y; P[i * 3 + 2] = v.z;
-      let hw = 0, fw = 0, aw = 0; for (let k = 0; k < 4; k++) { const bo = bl[si.getComponent(i, k)], w = sw.getComponent(i, k); if (handBones.has(bo)) hw += w; if (footBones.has(bo)) fw += w; if (armBones.has(bo)) aw += w; }
+      let hw = 0, fw = 0, aw = 0, headW = 0; for (let k = 0; k < 4; k++) { const bo = bl[si.getComponent(i, k)], w = sw.getComponent(i, k); if (handBones.has(bo)) hw += w; if (footBones.has(bo)) fw += w; if (armBones.has(bo)) aw += w; if (headBones.has(bo)) headW += w; }
       suit[i * 2] = hw; suit[i * 2 + 1] = aw + hw; boot[i] = fw;
+      if (headW > 0.5 && used[i]) { HC.add(v); HC.n++; HC.back = Math.max(HC.back, v.z); HC.top = Math.max(HC.top, v.y); }
     }
     const ng = new THREE.BufferGeometry();
     ng.setAttribute('position', new THREE.BufferAttribute(P, 3));
@@ -259,6 +300,7 @@ async function pose(src, fit) {
     const mats = (Array.isArray(m.material) ? m.material : [m.material]).map((mm) => (/skin/i.test(mm.name) ? src.skinM : src.clothM));
     out.push({ geo: ng, mat: mats.length > 1 ? mats : mats[0] });
   }
+  if (HC.n) I.head = { c: HC.clone().divideScalar(HC.n).toArray().map((x) => +x.toFixed(3)), back: +HC.back.toFixed(3), top: +HC.top.toFixed(3) };
   if (fit.helmet) out.push(...helmet(B('Head'), B('HeadTop_End')));
   return out;
 }
@@ -291,11 +333,14 @@ function _v3(bone, axisW) {
  *  - fit.hide: two of the old low-poly cars (laurel, fc3s) came with a mannequin modeled into the body; the connected pieces
  *    whose bounds match ([[min], [max]] in the car's body frame, 2 cm tolerance) are cut out
  *  - fit.slide = { dz, box: [min, max] }: a seat modeled on the last notch of its rails comes forward like the real one would;
- *    every connected piece lying wholly inside the box moves dz along the car (fit.seat is already where it ends up) */
+ *    every connected piece lying wholly inside the box moves dz along the car (fit.seat is already where it ends up)
+ *  - fit.raise = { dy, box: [min, max] }: a headrest on posts left at its lowest notch is pulled up like a driver would set it
+ *    (the cushion, a piece wholly inside the box, moves dy up its posts; the posts stay) */
 export function editCabin(model, fit) {
-  if (!fit || !(fit.hide || fit.slide) || !model || !model.body) return;
+  if (!fit || !(fit.hide || fit.slide || fit.raise) || !model || !model.body) return;
   const v = V(), hits = (fit.hide || []).map(([a, b]) => new THREE.Box3(V(...a), V(...b)));
   const sb = fit.slide ? new THREE.Box3(V(...fit.slide.box[0]), V(...fit.slide.box[1])) : null;
+  const rb = fit.raise ? new THREE.Box3(V(...fit.raise.box[0]), V(...fit.raise.box[1])) : null;
   model.body.updateWorldMatrix(true, true);
   const inv = new THREE.Matrix4().copy(model.body.matrixWorld).invert(), M = new THREE.Matrix4(), Mi = new THREE.Matrix4();
   model.body.traverse((o) => {
@@ -308,21 +353,22 @@ export function editCabin(model, fit) {
     for (let t = 0; t < n; t += 3) { for (let k = 0; k < 3; k++) tv[t + k] = vid(idx ? idx[t + k] : t + k); par[find(tv[t])] = find(tv[t + 1]); par[find(tv[t + 1])] = find(tv[t + 2]); }
     const boxes = new Map();
     for (let t = 0; t < n; t++) { const r = find(tv[t]); let b = boxes.get(r); if (!b) boxes.set(r, (b = new THREE.Box3())); b.expandByPoint(v.fromBufferAttribute(P, idx ? idx[t] : t).applyMatrix4(M)); }
-    const kill = new Set(), move = new Set();
+    const kill = new Set(), move = new Set(), lift = new Set();
     for (const [r, b] of boxes) {
       if (hits.some((h) => h.min.distanceTo(b.min) < 0.02 && h.max.distanceTo(b.max) < 0.02)) kill.add(r);
       else if (sb && sb.containsBox(b)) move.add(r);
+      if (rb && rb.containsBox(b)) lift.add(r);
     }
-    if (move.size) {
+    if (move.size || lift.size) {
       const done = new Uint8Array(P.count), a = V(), d = V();
       for (let t = 0; t < n; t++) {
-        const i = idx ? idx[t] : t; if (done[i] || !move.has(find(tv[t]))) continue; done[i] = 1;
-        a.fromBufferAttribute(P, i).applyMatrix4(M); a.z += fit.slide.dz; d.copy(a).applyMatrix4(Mi); P.setXYZ(i, d.x, d.y, d.z);
+        const i = idx ? idx[t] : t, r = find(tv[t]); if (done[i] || !(move.has(r) || lift.has(r))) continue; done[i] = 1;
+        a.fromBufferAttribute(P, i).applyMatrix4(M); if (move.has(r)) a.z += fit.slide.dz; if (lift.has(r)) a.y += fit.raise.dy; d.copy(a).applyMatrix4(Mi); P.setXYZ(i, d.x, d.y, d.z);
       }
       P.needsUpdate = true;
     }
     if (kill.size) { const keep = []; for (let t = 0; t < n; t += 3) if (!kill.has(find(tv[t]))) keep.push(idx ? idx[t] : t, idx ? idx[t + 1] : t + 1, idx ? idx[t + 2] : t + 2); g.setIndex(keep); g.clearGroups(); }
-    if (kill.size || move.size) { g.computeBoundingSphere(); g.computeBoundingBox(); }
+    if (kill.size || move.size || lift.size) { g.computeBoundingSphere(); g.computeBoundingBox(); }
   });
 }
 
