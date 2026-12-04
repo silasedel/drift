@@ -532,7 +532,8 @@ function distantIslands(level, seaY) {
 let GLASS = null;
 async function boats(level, A, seaY) {
   const tr = level.track, T = level.terrain; if (!T) return 0;
-  const want = [{ name: 'boat_trawler', at: 0.93, off: 420, scale: 1.0, draft: 2.2 }, { name: 'boat_yacht', at: 0.17, off: 640, scale: 0.62, draft: 3.0 }, { name: 'boat_trawler', at: 0.36, off: 900, scale: 0.92, draft: 2.2 }];
+  const want = [{ name: 'boat_trawler', at: 0.93, off: 420, scale: 1.0, draft: 2.2 }, { name: 'boat_yacht', at: 0.17, off: 640, scale: 0.62, draft: 3.0 }, { name: 'boat_trawler', at: 0.36, off: 900, scale: 0.92, draft: 2.2 },
+    { name: 'boat_fishing', at: 0.64, off: 520, scale: 1.0, draft: 1.3 }, { name: 'boat_fishing', at: 0.06, off: 1150, scale: 1.0, draft: 1.3 }];   // [gapB] two small fishing boats working offshore
   const live = [];
   for (const [k, b] of want.entries()) {
     const p = await A.loadProp(b.name).catch(() => null); if (!p) continue;

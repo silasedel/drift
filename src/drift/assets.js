@@ -424,6 +424,8 @@ PROPS.push(
   {"name": "city_tunlum", "size": [0.324, 0.142, 2.007], "tris": 9000, "tags": ["city", "lamp"], "kb": 347, "emissive": "T_Overhead_light", "credit": "ceiling-light (SM_overhead_light.fbx, linear LED overhead luminaire) (user download, licensed by the user)", "note": "2 m linear LED luminaire with heat-sink fins; the diffuser faces +Y in the file: hang it upside down (rotate 180 deg about Z)"},
 );
 // [city2]-END
+// [gapB] a fishing boat for Volcano Island (fishing-boat (1).zip: fishboat.FBX from the 7z inside, decimated 14.3k -> 6k)
+PROPS.push({"name": "boat_fishing", "size": [13.1, 6.75, 4.8], "tris": 5999, "tags": ["island", "boat"], "kb": 1451, "credit": "fishing-boat (fishboat.FBX) (user download, licensed by the user)"});
 const propIndex = new Map(PROPS.map((p) => [p.name, p]));
 
 /** → [{ name, size:[x,y,z] (m), tris, tags, kb, credit, and when relevant: lod (name of the cheap far version),
