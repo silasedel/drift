@@ -225,7 +225,10 @@ export function buildSpec(car) {
   // [steer] full input may turn the wheels past the fronts' peak slip: a held key winds to 1.3x after ~0.3 s (keyOver /
   // keyPeakHeld), a stick, mouse or tilt at the end of its travel 1.35x (padOver / padPeak; was 1.15 / 1.2). The fronts scrub
   // a little: the steady radius is the same within ~0.5 m (grip sets it), the wheels show the lock you ask for.
-  S.keyOver = S.keyOver ?? 1.3; S.keyPeakHeld = S.keyPeakHeld ?? 1.3; S.padOver = S.padOver ?? 1.35; S.padPeak = S.padPeak ?? 1.35;
+  // [steer2] a held key winds on, after ~0.5 s (keyHoldT), to where the front tires make the most turning force: past their
+  // slip peak as far as the tire keeps its grip there (street radials, slow fall-off: ~1.5-1.6x the peak slip), only to the
+  // peak on a peaky tire (slicks: 1.0x). Was a flat 1.3x after 0.3 s: short of the best on street tires, past it on slicks.
+  { const kh = clamp(1 + ((S.tyreSlide ?? 0.87) - 0.75) * 3.5, 1, 1.6); S.keyOver = S.keyOver ?? kh; S.keyPeakHeld = S.keyPeakHeld ?? kh; S.keyHoldT = S.keyHoldT ?? 0.5; } S.padOver = S.padOver ?? 1.35; S.padPeak = S.padPeak ?? 1.35;
   // [phys] opposite lock is the car's real rack: a stock road car countersteers only as far as it turns (~33-44 deg at the
   // wheel), so a big slide runs out of countersteer and gets away; the drift builds carry an angle kit (carspecs kit, ~52 deg)
   S.cntLock = S.cntLock ?? (RL && RL.kit ? RL.kit * Math.PI / 180 : S.steerLock);
