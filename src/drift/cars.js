@@ -24,6 +24,12 @@ const TIRES = { bias: [0.75, 0.6], old: [0.71, 0.9], summer: [0.71, 0.9], uhp: [
 // leaves out: tall soft sidewalls (bias-ply, period and street radials) steady a slide, stiff low-profile max-performance
 // tires less, track tires and slicks hardly (they grip, then let go). As a torque it acts against the car's own yaw inertia
 // (/ yawInertia / wheelbase^2, relative to an S13). A drift build runs street radials whatever the car left the factory on (kit cars count as 'summer').
+// [char] the steering geometry's share of that steadying moment: a drift build (angle kit, high caster, drift-spec Ackermann:
+// carspecs kit, or TUNE driftGeo) self-steers into the slide and keeps all of it; a stock road car (~4-6 deg of caster, its
+// stock rack) about three quarters; with driven front wheels (AWD, an EV's front motor) the drive torque cancels part of the
+// fronts' aligning moment again: about half. So a stock car is held only by its own chassis, diff and power, and each one lets
+// go in its own way.
+const GEO_DAMP = (S, RL) => (S.driftGeo || (RL && RL.kit) ? 1 : S.drivetrain === 'AWD' || S.electric ? 0.5 : 0.75);
 const SLIDE_DAMP = { bias: 1.15, old: 1, summer: 1, uhp: 0.75, track: 0.55, slick: 0.4 };
 // [phys] yaw inertia from how the mass is laid out, relative to the plain wheelbase / track formula of vehicle.js setSpec:
 // body shell over its real length (overhangs), the engine lump where it sits (ahead of / behind the axles), the battery
@@ -45,7 +51,7 @@ export const TUNE = {
   // [car] drift icons added Dec 3 (starting points: tune by feel)
   missile: { rearGripK: 1.21, muF: 1.06, muR: 1.1, slipPeakA: 0.155, tireSlide: 0.9, steerLock: 0.657, steerRate: 6.6, driftLimit: 0.7, driveK: 0.95 },   // light wide-body turbo four: big lock, eager
   spindle: { muF: 1.1, muR: 1.14, slipPeakA: 0.14, steerLock: 0.592, steerRate: 6.4, yawInertia: 0.9, spool: 1.2 },          // rotary: featherweight, rotates fast, peaky
-  ronin: { awd: 'attesa', awdRate: 9, awdMaxFront: 0.35, muF: 1.08, muR: 1.1, slipPeakA: 0.15, steerLock: 0.577, yawInertia: 1.05, spool: 1.4, tireSlide: 0.9 },                          // twin-turbo six: stable, torquey
+  ronin: { awd: 'attesa', awdRate: 9, awdMaxFront: 0.5,   /* [char] ATTESA E-TS Pro: up to 50:50, as on the R32 / R33 (was 0.35) */ muF: 1.08, muR: 1.1, slipPeakA: 0.15, steerLock: 0.577, yawInertia: 1.05, spool: 1.4, tireSlide: 0.9 },                          // twin-turbo six: stable, torquey
   kaiju: { muF: 1.06, muR: 1.15, slipPeakA: 0.15, steerLock: 0.585, yawInertia: 1.08, spool: 1.9 },                          // big single turbo: lazy, then a lot
   rival: { midGripR: 0.35, muF: 1.16, muR: 1.22, slipPeakA: 0.13, steerLock: 0.614, steerRate: 6, cdA: 0.74, clA: 0.8 },                     // race V8 coupe: sharp, grippy, linear
   // forgiving: progressive tires that break away early and gently, quick steering
@@ -104,10 +110,11 @@ export const TUNE = {
   lc500: { muF: 0.93, muR: 0.97, slipPeakA: 0.15, steerRate: 6.0, yawInertia: 1.1, cgH: 0.47, shiftTime: 0.12, driveK: 0.95, driftLimit: 0.68 },   // heavy, long, Torsen rear: wide lazy slides
   delta: { rearSplit: 0.53, muF: 0.92, muR: 0.93, slipPeakA: 0.155, tireSlide: 0.9, steerRate: 6.4, yawInertia: 0.92, cgH: 0.5, shiftTime: 0.18, gearGrip: 1.5, boostLow: 0.72, launchRpm: 5000 },   // short, nose-heavy, lift-off oversteer
   sti: { rearSplit: 0.59, muF: 0.98, muR: 1.01, slipPeakA: 0.15, steerRate: 6.4, yawInertia: 1.0, cgH: 0.48, shiftTime: 0.2, gearGrip: 1.4 },   // DCCD 41:59: grippy, swings on a lift or a handbrake
-  hoonicorn: { rearSplit: 0.65, muF: 1.28, muR: 1.3, slipPeakA: 0.145, tireSlide: 0.92, steerLock: 0.95, steerRate: 7.0, yawInertia: 0.95, cgH: 0.45, gearGrip: 2.2, clA: 0.4, shiftTime: 0.06, driftLimit: 0.75 },   // 1400 hp on R888R: the power overwhelms the rears in any gear
-  zgt4: { midGripR: 0.4, muF: 1.32, muR: 1.38, rearGripK: 1.32, slipPeakA: 0.12, tireSlide: 0.8, steerRate: 7.0, steerHigh: 0.55, yawInertia: 1.0, cgH: 0.38, clA: 1.0, aeroBal: 0.42, brakeForceK: 1.3, brakeBias: 0.58, gearGrip: 0.62, shiftTime: 0.07, launchRpm: 5500 },
-  m4gt3: { midGripR: 0.45, muF: 1.42, muR: 1.48, rearGripK: 1.45, slipPeakA: 0.115, tireSlide: 0.78, steerRate: 7.2, steerHigh: 0.55, yawInertia: 1.04, cgH: 0.34, clA: 2.6, aeroBal: 0.42, brakeForceK: 1.5, brakeBias: 0.58, gearGrip: 0.5, shiftTime: 0.05, launchRpm: 6000 },
-  amggt3: { midGripR: 0.45, muF: 1.42, muR: 1.48, rearGripK: 1.42, slipPeakA: 0.115, tireSlide: 0.78, steerRate: 7.4, steerHigh: 0.55, yawInertia: 0.98, cgH: 0.35, clA: 2.6, aeroBal: 0.43, brakeForceK: 1.5, brakeBias: 0.57, gearGrip: 0.5, shiftTime: 0.05, launchRpm: 6000 },
+  hoonicorn: { driftGeo: true, rearSplit: 0.65, muF: 1.28, muR: 1.3, slipPeakA: 0.145, tireSlide: 0.92, steerLock: 0.95, steerRate: 7.0, yawInertia: 0.95, cgH: 0.45, gearGrip: 2.2, clA: 0.4, shiftTime: 0.06, driftLimit: 0.75 },   // 1400 hp on R888R: the power overwhelms the rears in any gear
+  // [char] GT3 / GT4 race cars have no handbrake (handbrakeT 0): no handbrake turn
+  zgt4: { handbrakeT: 0, midGripR: 0.4, muF: 1.32, muR: 1.38, rearGripK: 1.32, slipPeakA: 0.12, tireSlide: 0.8, steerRate: 7.0, steerHigh: 0.55, yawInertia: 1.0, cgH: 0.38, clA: 1.0, aeroBal: 0.42, brakeForceK: 1.3, brakeBias: 0.58, gearGrip: 0.62, shiftTime: 0.07, launchRpm: 5500 },
+  m4gt3: { handbrakeT: 0, midGripR: 0.45, muF: 1.42, muR: 1.48, rearGripK: 1.45, slipPeakA: 0.115, tireSlide: 0.78, steerRate: 7.2, steerHigh: 0.55, yawInertia: 1.04, cgH: 0.34, clA: 2.6, aeroBal: 0.42, brakeForceK: 1.5, brakeBias: 0.58, gearGrip: 0.5, shiftTime: 0.05, launchRpm: 6000 },
+  amggt3: { handbrakeT: 0, midGripR: 0.45, muF: 1.42, muR: 1.48, rearGripK: 1.42, slipPeakA: 0.115, tireSlide: 0.78, steerRate: 7.4, steerHigh: 0.55, yawInertia: 0.98, cgH: 0.35, clA: 2.6, aeroBal: 0.43, brakeForceK: 1.5, brakeBias: 0.57, gearGrip: 0.5, shiftTime: 0.05, launchRpm: 6000 },
   lc70: { handbrakeT: 0, muF: 1.45, muR: 1.5, rearGripK: 1.5, slipPeakA: 0.11, tireSlide: 0.76, steerLock: 0.52, steerRate: 7.6, steerHigh: 0.5, yawInertia: 0.92, cgH: 0.3, clA: 4.0, aeroBal: 0.43, brakeForceK: 2.6, brakeBias: 0.57, noAbs: true,
     gearGrip: 0.43, shiftTime: 0.04, launchRpm: 7000, engineInertia: 0.08, pitchGain: 0.002, rollGain: 0.002 },
   r18: { handbrakeT: 0, muF: 1.48, muR: 1.54, rearGripK: 1.55, slipPeakA: 0.11, tireSlide: 0.75, steerLock: 0.52, steerRate: 7.6, steerHigh: 0.5, yawInertia: 0.98, cgH: 0.3, clA: 4.3, aeroBal: 0.44, brakeForceK: 2.7, brakeBias: 0.56, noAbs: true,
@@ -125,7 +132,7 @@ export const TUNE = {
   // ---- [c3] car batch 3 (Dec 4; real specs in the manifest via tools/cars/scripts/roster_c3.py; only the CG height here)
   m4: { cgH: 0.48 },      // 1.7 t coupe on 275 / 285 Pilot Sport 4S, Active M Differential
   z32: { cgH: 0.46 },     // low, wide 2-seater; viscous LSD; Super HICAS from carspecs (rs)
-  chaser: { cgH: 0.5 },   // tall four-door sedan, long wheelbase, Torsen
+  chaser: { cgH: 0.5, driftGeo: true },   // tall four-door sedan, long wheelbase, Torsen
   // ---- [c3] end
   skoll: { gearGrip: 0.8, assistDamp: 0.24, muF: 1.25, muR: 1.35, slipPeakA: 0.125, slideR: 0.84, steerLock: 0.599, spool: 2.4, boostLow: 0.48, boostAt: 0.3, boostBand: 0.22, boostExp: 1.3, cdA: 0.72, clA: 3.0, aeroBal: 0.34, cgH: 0.41, driftLimit: 0.6 },
 };
@@ -242,7 +249,7 @@ export function buildSpec(car) {
   // [exit] slideDamp 16 -> 7 and a held countersteer key 0.75 -> 0.6 of the range ("drift lock": at 16 the damping held the
   // angle so hard that full countersteer took 1.5-3 s to end a drift; dev/exitrig.mjs). Full countersteer now ends a
   // 35 deg drift in ~0.7 s on a stick and ~1.3 s on a held key; letting go settles straight with no swing the other way.
-  S.cntKeyMax = S.cntKeyMax ?? 0.6; S.slideDamp = S.slideDamp ?? 4.5 * SLIDE_DAMP[RL && RL.kit && /uhp|track/.test(RL.cmp) ? 'summer' : (RL && RL.cmp) || 'summer'] * 0.92 / S.yawInertia * Math.pow(2.46 / S.wheelbase, 2);   // [phys] see SLIDE_DAMP (a torque from the tires: / the car's yaw radius of gyration squared, ~ yawInertia x wheelbase^2) S.slideDampW = S.slideDampW ?? 0.3; S.muLongSlide = S.muLongSlide ?? 0.9; S.slideDampGrow = S.slideDampGrow ?? 1.15;   // (while the angle grows it keeps its old 8: a handbrake tap swings out as before) S.slideDampA = S.slideDampA ?? 0.35;   // (half of it while the angle grows: a handbrake tap still swings the car out)
+  S.cntKeyMax = S.cntKeyMax ?? 0.6; S.slideDamp = S.slideDamp ?? GEO_DAMP(S, RL) * 4.5 * SLIDE_DAMP[RL && RL.kit && /uhp|track/.test(RL.cmp) ? 'summer' : (RL && RL.cmp) || 'summer'] * 0.92 / S.yawInertia * Math.pow(2.46 / S.wheelbase, 2);   // [phys] see SLIDE_DAMP (a torque from the tires: / the car's yaw radius of gyration squared, ~ yawInertia x wheelbase^2) S.slideDampW = S.slideDampW ?? 0.3; S.muLongSlide = S.muLongSlide ?? 0.9; S.slideDampGrow = S.slideDampGrow ?? 1.15;   // (while the angle grows it keeps its old 8: a handbrake tap swings out as before) S.slideDampA = S.slideDampA ?? 0.35;   // (half of it while the angle grows: a handbrake tap still swings the car out)
   // [lock] the drift answers a LIGHT countersteer (vehicle.js [lock] and [cnt]): ~15-20% opposite input holds the angle on
   // the gas, ~30% straightens it over a few seconds, 40%+ ends it in ~1 s; less than the hold (or the wheel straight)
   // keeps it rotating (~5 deg/s), the turn-in held spins it in ~2-3 s. cntIn 1.5 -> 1.0 (the countersteer that held it
