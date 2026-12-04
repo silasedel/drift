@@ -383,8 +383,9 @@ MAPS.island = {
       S(128, { tag: 'canyon', w: 7.4, rw: 5.6, g: 0, jump: true }),                   //   THE FISSURE: [gapB] a 54 m run-up, the heaved slab, a 24 m crack with lava in it (80-100 km/h to clear), the landing (island_jump.js)
       A(76, -24, { g: -1.5, tag: 'canyon', w: 6.4, rw: 4.6 }), A(20, -36, { tag: 'canyon', w: 6.8, rw: 5.4 }), S(12, { tag: 'canyon', w: 5.8, rw: 4.6 }), A(52, 60, { tag: 'canyon', w: 6.2 }),   //   [isl4] Fissure Exit: a left that tightens hard (was one R56), then right again
       A(130, -22, { g: -2.5, tag: 'canyon', w: 6.0, rim: 6 }), S(60, { tag: 'canyon' }),       // 25 Flow Front: a flat-out flick as the cut opens
-      A(90, 26, { g: -1, w: 16, rim: 22, run: 6000, mamp: 0.15, dropL: 9.5 }), A(24, 42, { rw: 5.4 }),   // 26 Black Rock Bay: [isl4] a right off the flow that closes up hard onto the north shore (was one R58)
-      S(200, { g: 0, fit: true, rw: 4.6 }),   // [isl4] rw back to 4.6
+      A(90, 26, { g: -1, w: 16, rim: 22, run: 6000, mamp: 0.15, dropL: 9.5 }), A(20, 58, { rw: 5.6 }),   // 26 Black Rock Bay: [isl4] a right off the flow that closes up hard onto the north shore; [gapB] tighter (R20, was R24) and 16 deg further round
+      S(36, { g: 0, rw: 4.6 }), A(170, -16),   // [gapB] so the run home starts pointing in and kinks back left: an S you have to correct out of
+      S(200, { fit: true }),
     ]) },
   targets: { bronze: 5000, silver: 10500, gold: 22000 },   // [isl2] per lap: the old lap's targets x1.3, the ratio of `driftrig.mjs targets` new/old (rig suggests 2000/3000/6000 vs 1500/2500/4500 before; 14/20 rig runs finish, 18/20 before)
 };
