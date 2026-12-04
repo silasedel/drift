@@ -252,8 +252,9 @@ MAPS.harbor = {
   track: { stats: { km: 2.45, corners: 13 }, ds: 2, smooth: 14, lead: 40, tail: 60, start: { x: 0, z: 0, y: 6, heading: 0 }, riverSide: -1, defaults: { w: 70, rw: 11.5, rim: 1, run: 200, river: 0, mamp: 0, rough: 0, meander: 0, terrace: 0 },
     // EASY, flat, 2.45 km, 13 corners, no two alike. A clockwise run round the terminal: out of the gate through a fast
     // kink and a firmer left, right onto the quay (water on the left 1.3 m below the deck, behind a line of precast
-    // barriers; the ship and three gantry cranes over the lane, then the open basin), the Bollard Chicane off the quay,
-    // THE CANYON (an S between container walls six high, RTG cranes spanning it), a double-apex right, THE BOX TUNNEL
+    // barriers; the ship and three gantry cranes over the lane, then THE OPEN QUAY: no containers either side, a pontoon
+    // and a trawler off the edge, ships at anchor), the Bollard Chicane off the quay, THE CANYON (an S between container
+    // walls three and four high, RTG cranes spanning it), a double-apex right, THE BOX TUNNEL
     // (a covered run under a steel deck stacked with containers, kinked in the dark), a tightening left and THE STACK,
     // a right hairpin round the container pyramid, onto the run to the line.
     segs: course([...HARBOR_PRE,
@@ -268,7 +269,7 @@ MAPS.harbor = {
       S(55, { rw: 9.5 }),
       A(75, 62),                                                                      // 6 Lashing Bridge: open right into the yard
       S(40, { rw: 8, tag: 'canyon' }),
-      A(60, -46, { tag: 'canyon' }), S(24, { tag: 'canyon' }), A(38, 112, { rw: 8.5, tag: 'canyon' }), S(20, { rw: 8, tag: 'canyon' }), A(72, -50, { tag: 'canyon' }),   // 7-9 THE CANYON: left, a long tight right, a fast left, between container walls six high
+      A(60, -46, { tag: 'canyon' }), S(24, { tag: 'canyon' }), A(38, 112, { rw: 8.5, tag: 'canyon' }), S(20, { rw: 8, tag: 'canyon' }), A(72, -50, { tag: 'canyon' }),   // 7-9 THE CANYON: left, a long tight right, a fast left, between container walls
       S(50, { tag: 'canyon' }),
       S(40, { rw: 9.5 }),
       A(85, 42), S(28), A(44, 58),                                                    // 10 Reefer Corner: a double-apex right
