@@ -24,7 +24,7 @@ for (const [id, c] of Object.entries(src)) {
   if (c.massKg) o.kg = +c.massKg;
   o.diff = diffOf(c.diff); const C = centerOf(c.drivetrain); if (C) { o.ctr = C.c; if (C.f) o.ctrF = +C.f.toFixed(3); }
   if (/front-mid/.test(String(c.drivetrain).toLowerCase())) o.eng = 'fm';
-  if (c.angleKitDeg) o.kit = +c.angleKitDeg;   // [phys] a drift build's angle kit: opposite lock past the stock rack
+  if (c.angleKitDeg) { o.kit = +c.angleKitDeg; o.diff = '2way'; }   // [phys] a drift build: an angle kit and the scene's clutch-type 2-way LSD (not the stock viscous / Torsen)
   if (c.rearSteer && c.rearSteer.maxDeg) o.rs = +c.rearSteer.maxDeg;
   out[id] = o;
 }

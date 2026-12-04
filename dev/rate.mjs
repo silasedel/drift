@@ -65,12 +65,16 @@ export function score(o) {
   const accel = clamp(0.6 * a100 + 0.4 * a200, 0.5, 9.8);
   const braking = clamp(map(o.brake, 44, 13, 1.5, 9.8), 0.5, 9.8);
   const style = o.rate >= 68 ? 'quick, twitchy' : o.rate >= 52 ? 'balanced' : o.rate >= 42 ? 'progressive' : 'lazy, slow to rotate';
-  return { speed: r1(speed), accel: r1(accel), control: r1(control), drift: r1(drift), braking: r1(braking), style };
+  // [rate] how it drifts, or fails to, for a delayed human: entry (handbrake yaw rate; no handbrake = none) and the hold
+  const entry = o.rate < 15 ? 'no way in' : o.rate >= 60 ? 'easy in' : o.rate >= 45 ? 'medium in' : 'hard in';
+  const hold = o.hSpins ? 'spins' : o.hSd > 8 ? 'over-rotates, snaps' : o.hMean < 15 ? 'snaps back to grip' : o.hMean < 28 ? 'fades, cannot keep the angle' : o.hSd > 2 ? 'uneven hold' : 'holds smoothly';
+  const mode = entry + ', ' + hold;
+  return { speed: r1(speed), accel: r1(accel), control: r1(control), drift: r1(drift), braking: r1(braking), style, mode };
 }
 if (process.argv[1].endsWith('rate.mjs')) {
   const rows = [];
   for (const id of cars) { const o = metrics(id), sc = score(o); rows.push({ o, sc }); console.error(id, JSON.stringify(o)); }
   if (F('json', null)) writeFileSync(F('json'), JSON.stringify(rows.map((r) => r.o)));
   console.log('car        speed accel control drift braking  overall  style');
-  for (const { o, sc } of rows) console.log(`${o.id.padEnd(10)} ${String(sc.speed).padStart(5)} ${String(sc.accel).padStart(5)} ${String(sc.control).padStart(7)} ${String(sc.drift).padStart(5)} ${String(sc.braking).padStart(7)}  ${r1((sc.speed + sc.accel + sc.control + sc.drift + sc.braking) / 5).toFixed(1).padStart(7)}  ${sc.style}`);
+  for (const { o, sc } of rows) console.log(`${o.id.padEnd(10)} ${String(sc.speed).padStart(5)} ${String(sc.accel).padStart(5)} ${String(sc.control).padStart(7)} ${String(sc.drift).padStart(5)} ${String(sc.braking).padStart(7)}  ${r1((sc.speed + sc.accel + sc.control + sc.drift + sc.braking) / 5).toFixed(1).padStart(7)}  ${sc.style}; ${sc.mode}`);
 }
