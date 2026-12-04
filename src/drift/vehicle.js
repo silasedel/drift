@@ -223,7 +223,12 @@ export class Vehicle {
       if (this.cntLatch && cntSet < 1) {
         const travL = Math.atan2(vl - this.r * this.lf, Math.max(Math.abs(u), 1)), pkL = S.slipPeakA * (S.keyPeak ?? 1.1);
         const tL = -travL + this.cntLatch * pkL * ((S.cntIn ?? 1.5) - (S.cntSpan ?? 1.3) * Math.min(sAbs, 1) * (S.cntKeyMax ?? 0.75));
-        target = lerp(clamp(tL, -S.steerLock, S.steerLock), target, cntSet); cntSet = 1;
+        // [flick] only while the car is still sliding the original way: the hold fades out between ~6 and ~2 deg of rear slip,
+        // then the key steers plainly again, so a key held through the exit swings the car into the next drift the other way
+        const aL = betaR * this.cntLatch, wL = ss((aL - 0.035) / 0.07);
+        if (aL < 0.035) this.cntLatch = 0;
+        const plainT = target;
+        target = lerp(lerp(plainT, clamp(tL, -S.steerLock, S.steerLock), wL), plainT, cntSet); cntSet = Math.max(cntSet, wL);
       }
     } else this.cntLatch = 0;
     if (u < -1) target += Math.atan2(vFrontR, Math.abs(u) + 1.5) * a * 0.9;               // rolling backwards: steer the other way
