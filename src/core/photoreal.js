@@ -328,7 +328,7 @@ const CAR_PARS = /* glsl */`
 // (uWh centre + radius, uWa axle + this frame's turn in rad) are not masked with the car: their pixels move by the wheel's
 // own rotation, so rims and tread blur by their spin (radial blur from the real per-pixel arc)
 const GEO_FS = /* glsl */`
-  varying vec2 vUv; ${DEPTH_GLSL} ${CAR_PARS} uniform vec2 uTexel; uniform vec4 uWh[4], uWa[4]; uniform float uMbGain;
+  varying vec2 vUv; ${DEPTH_GLSL} ${CAR_PARS} uniform vec2 uTexel; uniform vec4 uWh[4], uWa[4]; uniform float uMbGain; uniform vec4 uMbShape;
   void main(){
     vec2 uv0 = (floor(vUv / uTexel) + 0.5) * uTexel;
     float z = linD(rawD(uv0)); vec2 uvu = uv0 + uJitter;
@@ -336,7 +336,14 @@ const GEO_FS = /* glsl */`
     float car = carAt(vUv, wp);                                   // half-res texel = 2x2 mask pixels: a soft 1-2 px edge
     vec4 pc = uPrevVP * vec4(wp, 1.0);
     vec2 vel = pc.w > 0.0 ? (uvu - (pc.xy / pc.w * 0.5 + 0.5)) * uMbGain : vec2(0.0);
-    vel *= 1.0 - car;
+    // [mb] speed blur where the eye feels it: the frame's edges and whatever passes close. uMbShape = (centre weight, near boost,
+    // near distance m, aspect): the middle of the frame (the road ahead, where the driver looks) keeps uMbShape.x of its motion,
+    // the edges and corners all of it; a surface within a few metres (rails, posts, walls, trees, parked cars) gets up to
+    // 1 + uMbShape.y times its own motion, fading out by 4x that distance
+    vec2 pe = (uv0 - 0.5) * vec2(uMbShape.w, 1.0); float rr = length(pe) / length(vec2(0.5 * uMbShape.w, 0.5));
+    float peri = mix(uMbShape.x, 1.0, smoothstep(0.12, 0.8, rr));
+    float nearB = 1.0 + uMbShape.y * (1.0 - smoothstep(uMbShape.z, uMbShape.z * 4.0, z));
+    vel *= (1.0 - car) * peri * nearB;
     for (int k = 0; k < 4; k++) {
       if (uWh[k].w <= 0.0) continue;
       vec3 a = uWa[k].xyz, d = wp - uWh[k].xyz; float al = dot(d, a); vec3 rd = d - a * al; float r = length(rd);
@@ -454,7 +461,7 @@ const MOTION_FS = /* glsl */`
     if (g0.b > 0.3 || len < uMb.z) { gl_FragColor = vec4(c0, 1.0); return; }   // slow parts of the frame stay crisp
     v *= min(1.0, uMb.y / len); len = min(len, uMb.y);
     float fade = smoothstep(uMb.z, uMb.z * 3.0, len);
-    float n = clamp(ceil(len * uMb.w / 4.0), 3.0, float(MB_N));
+    float n = clamp(ceil(len * uMb.w / 3.0), 3.0, float(MB_N));
     float j = ign(gl_FragCoord.xy) - 0.5, z0 = g0.a;
     vec3 acc = c0; float ws = 1.0;
     for (int i = 0; i < MB_N; i++) {
@@ -675,7 +682,7 @@ export class PhotoPipeline {
     this.mComp = mkAE(COMPOSITE_FS, this.fx);
     this.prevVPmb = new THREE.Matrix4(); this.prevQ = new THREE.Quaternion(); this.prevProj = new THREE.Matrix4();
     this.geoU = { tDepth: tex, uProj: proj, uTexel: texel, ...carU, uPrevVP: { value: this.prevVPmb },
-      uWh: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, uWa: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, uMbGain: { value: 1 } };
+      uWh: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, uWa: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, uMbGain: { value: 1 }, uMbShape: { value: new THREE.Vector4(0.3, 0.6, 4, 16 / 9) } };
     this.carSpeed = 0;   // [mb] its own previous view: the camera's turning partly stabilised
     this.mGeo = mk(GEO_FS, this.geoU);
     this.taaU = { tDepth: tex, uProj: proj, uTexel: texel, tCur: { value: null }, tHist: { value: null }, tAH: this.fx.tAH, uTaa: { value: new THREE.Vector4(0, 0.1, 1, 1) }, ...carU };
@@ -1018,8 +1025,11 @@ export class PhotoPipeline {
       { const k = L.mbRot ?? 0.25; cam.matrixWorld.decompose(_v1c, _q2, _v1d); _q.copy(this.prevQ).slerp(_q2, 1 - k); _m.compose(this.prevPos, _q, _v1d.set(1, 1, 1)); _m.invert(); this.prevVPmb.multiplyMatrices(this.prevProj, _m); }
       this.pass(this.mGeo, T.geo);
       // [mb] Forza-like strength: the world's streaks grow with the car's speed (about a sixth at 60 km/h, full from ~150 km/h)
-      { const kmh = this.carSpeed * 3.6, x = Math.min(1, Math.max(0, (kmh - 25) / 125)); this.geoU.uMbGain.value = L.mbSpeedGain === false ? 1 : x * x * (3 - 2 * x); }
-      const U = this.mbU; U.tSrc.value = resolved.texture; U.tGeo.value = T.geo.texture; U.uMb.value.set(shutter, 0.06, 2.0 / this.h, this.h);   // [mb] max streak 6 % of the frame height (was 4.5 %): longer road-edge streaks at speed, the far scene still has none
+      // [mb] x L.mbStrength (default 1.6): the exposure of a fast camera shutter alone left the streaks too short to see at 150 km/h
+      // except on the road at the bottom edge; this is a stylised, game-camera amount, still zero at a crawl
+      { const kmh = this.carSpeed * 3.6, x = Math.min(1, Math.max(0, (kmh - 25) / 125)); this.geoU.uMbGain.value = (L.mbSpeedGain === false ? 1 : x * x * (3 - 2 * x)) * (L.mbStrength ?? 1.6); }
+      this.geoU.uMbShape.value.set(L.mbCentre ?? 0.3, L.mbNear ?? 0.6, L.mbNearM ?? 4, this.w / Math.max(1, this.h));
+      const U = this.mbU; U.tSrc.value = resolved.texture; U.tGeo.value = T.geo.texture; U.uMb.value.set(shutter, L.mbMax ?? 0.085, 2.0 / this.h, this.h);   // [mb] max streak 6 % of the frame height (was 4.5 %): longer road-edge streaks at speed, the far scene still has none
       this.pass(this.mMb, T.lens); src = T.lens;
     }
     this.mark('bloom');
