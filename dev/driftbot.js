@@ -24,7 +24,7 @@ export const SKILLS = {
   naive: { naive: true, assist: 0.65, pace: 0.72 },        // NaiveKeys below: arrow keys, no technique
   beginner: { angle: 24, pace: 0.8, delay: 0.22, noise: 0.07, look: 0.75, tech: 'handbrake', assist: 0.9, feather: 0.6, link: false },
   decent: { angle: 35, pace: 0.92, delay: 0.13, noise: 0.035, look: 0.95, tech: 'handbrake', assist: 0.65, feather: 0.85, link: true },
-  expert: { angle: 46, pace: 1.0, delay: 0.06, noise: 0.012, look: 1.1, tech: 'handbrake', assist: 0.3, feather: 1, link: true },
+  expert: { angle: 38, pace: 1.0, delay: 0.06, noise: 0.012, look: 1.1, tech: 'handbrake', assist: 0.3, feather: 1, link: true },
 };
 
 export class DriftBot {
@@ -93,6 +93,7 @@ export class DriftBot {
       delta = -align + clamp(aimErr * 0.9 - this.dBeta * 0.1, -1.1 * v.S.slipPeakA, 1.1 * v.S.slipPeakA);
       const vIn = vTar * 1.12;                                          // carry a little extra: starting the slide costs speed
       thr = speed < vIn - 1 ? 1 : speed < vIn + 1 ? 0.4 : 0.05; brk = speed > vIn + 3 ? clamp((speed - vIn - 3) / 6, 0.2, 1) : 0;
+      if (ab > 6 * DEG) thr = Math.min(thr, clamp(1 - (ab - 6 * DEG) * 5, 0.1, 1));   // [real] the tail steps out while gripping: ease off (real grip, real power)
     } else if (this.mode === 'init') {
       const d = this.dir, tech = K.tech, bIn = d * (beta + this.dBeta * 0.25), tgt = this.targetAngle(v, env, s, tLat, half, speed, vTar);
       delta = -align + d * v.S.slipPeakA * K.turnIn;                   // turn in near the front tires' peak, not past it
@@ -107,24 +108,21 @@ export class DriftBot {
       // "point the front wheels where you want to go": the fronts aim at a point down the road (in a slide that IS the
       // countersteer), which holds the line; the throttle sets the angle through rear wheelspin (heard as revs against
       // road speed): more spin lets the tail out, less lets it bite.
+      // [real] a drift is held by a modest countersteer: the fronts a little inside the direction the front axle is sliding
+      // (they carry the front's share of the cornering force), trimmed on the angle and its rate; the throttle keeps the
+      // rears spinning and sets the angle; the line is steered with a little of the aim on top.
       const lineE = clamp(d * aimErr, -0.6, 0.6);                      // + = running wide of the line
-      const bPred = beta + this.dBeta * K.pred, eA = Math.abs(tgt) - d * bPred;      // + = want more angle
-      let trim = aimErr * K.kA - this.dBeta * K.kDd;
-      if (eA < -K.over * DEG) trim -= d * (-eA - K.over * DEG) * 0.9;   // well past the target: extra opposite lock
-      if (eA > 0.2 && d * v.r < speed * Math.abs(env.curv(s + 4)) + 0.25) trim += d * Math.min(0.12, (eA - 0.2) * 0.4);   // lazy: turn in a little
-      delta = -align + clamp(trim, -0.55, 0.55);
-      // throttle from the angle: floor it when the slide is shallow, breathe off as it runs past the target (never a full
-      // lift: that snaps the car straight), a touch more when slow for the corner
+      const eA = Math.abs(tgt) - d * beta, bd = d * this.dBeta;      // + = want more angle
+      delta = -align + d * (v.S.slipPeakA * 0.5 + clamp(eA * 0.6 - bd * 0.12, -0.25, 0.25)) + clamp(aimErr * K.kA * 0.4, -0.1, 0.1);
       const slipNow = v.wRear * v.S.wheelR - u, rDes = 0, sDes = 0;
-      thr = K.thr0 + eA * K.kT - d * this.dBeta * K.kTd + clamp((vTar - speed) * 0.03, -0.15, 0.15);
-      thr = Math.max(thr, K.thrMin * clamp(1 - (-eA - 0.3) / 0.35, 0.3, 1));
+      thr = 0.55 + eA * 2.2 - bd * 0.35 + clamp((vTar - speed) * 0.03, -0.15, 0.15);
       if (Math.sign(beta) !== d && ab > 10 * DEG) { thr = 0.12; delta += d * 0.12; }      // direction change: off the gas, let the tail swing through, help it with the wheel
       if (ab > 75 * DEG) thr = 0;
       this.dbg = { tgt: tgt / DEG, wC: lineE, rDes, sDes, slipNow, aim: aimErr, vTar };
       thr = clamp(thr, 0, 1); thr = thr * K.feather + (1 - K.feather) * (thr > 0.5 ? 1 : 0.25);
       if (speed > vTar + 5) brk = 0.3;
     } else if (this.mode === 'exit') {
-      delta = -align + clamp(aimErr * 0.9 - this.dBeta * 0.12, -1.1 * v.S.slipPeakA, 1.1 * v.S.slipPeakA); thr = ab > 20 * DEG ? 0.45 : 0.8;
+      delta = -align + clamp(aimErr * 0.9 - this.dBeta * 0.12, -1.1 * v.S.slipPeakA, 1.1 * v.S.slipPeakA); thr = ab > 20 * DEG ? 0.3 : ab > 8 * DEG ? 0.5 : 0.8;
       if (speed > vTar + 3) { thr = 0; }
     } else if (this.mode === 'spin') {
       // spun: stop it, then point it down the road again
@@ -135,13 +133,10 @@ export class DriftBot {
     if (this.revT > 0) { this.revT -= dt; thr = 0; brk = 1; hb = 0; delta = this.revT > 1.4 ? 0 : clamp(-wrap(hPath - v.h) * 1.2, -lock, lock); }   // back straight out first, then swing the nose round
     // ---- hands. The driver has learned what the game's steering does: with assist on, the wheels already trail the direction
     // of travel and the input is an offset from that (same formulas as Vehicle.step); raw, the input is the wheel angle itself.
-    const A = clamp(env.assist ?? K.assist ?? 0.65, 0, 1), cG = Math.min(1, A * 1.8), fwd = u > 0 ? 1 : 0;
-    const pkA = v.S.slipPeakA * 1.3 + 0.025, bigA = Math.max(pkA, Math.min(lock, v.S.slipPeakA * (v.S.steerBig ?? 1.5) + 0.03)), wA = Math.min(1, A * 1.6) * clamp((speed - 3) / 6, 0, 1) * fwd;
-    const casterNow = fwd ? align * clamp((speed - 3) / 5, 0, 1) : 0;
-    const need = -(clamp(delta, -v.S.steerLock, v.S.steerLock) + casterNow * cG), nd = Math.abs(need);      // wheel angle wanted off the trail direction (+ = right)
-    const give = (x) => (x * lock) * (1 - wA) + (x < 0.6 ? pkA * Math.pow(x / 0.6, 1.4) : pkA + (x - 0.6) * 2.5 * (bigA - pkA)) * wA;   // what an input of x produces (Vehicle.step, analog path)
-    let lo = 0, hi = 1; for (let i = 0; i < 12; i++) { const m = (lo + hi) / 2; if (give(m) < nd) lo = m; else hi = m; }
-    const cWant = Math.sign(need) * hi;
+    const A = clamp(env.assist ?? K.assist ?? 0.65, 0, 1);
+    // the game's own input -> wheel mapping (Vehicle.steerTarget), inverted: the input that asks for the wheel angle wanted
+    let lo = -1, hi = 1; for (let i = 0; i < 16; i++) { const m = (lo + hi) / 2; if (v.steerTarget(m, false, A) > delta) lo = m; else hi = m; }
+    const cWant = (lo + hi) / 2;
     const hand = K.hand ?? clamp(0.9 / Math.max(K.delay, 0.05), 4, 14);      // how fast the hands move (full scale per second)
     this.c += clamp(cWant - this.c, -hand * dt, hand * dt);
     this.wob += (-this.wob * 4 + (this.rand() - 0.5) * 2 * K.noise * 28) * dt;

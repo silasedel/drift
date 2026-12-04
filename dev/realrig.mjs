@@ -72,7 +72,44 @@ function scenario(id, dev, act, secs = 4, each) {
   }, (s, t) => { if (process.env.TRACE && Math.round(t / H) % 30 === 0) console.log(t.toFixed(2), 'a', (rearA(v) * DEG).toFixed(1), 'kmh', (v.speed * 3.6).toFixed(0), 'st', (v.steer * DEG).toFixed(1), 'path', (frontPath(v) * DEG).toFixed(1), 'in', hd.ks.toFixed(2), hd.c.toFixed(2), 'thr', v.throttle.toFixed(2), 'g', v.gear, 'rpm', Math.round(v.rpm), 'wr', (v.wRear * v.S.wheelR * 3.6).toFixed(0)); if (t >= 1.5 && each) return each(t - 1.5, v); });
   return sim;
 }
+// [model] the user's drift model, with plain inputs (no closed-loop steering): from 70 km/h turn in hard to the left with
+// a 0.3 s handbrake tap, then from `cAt` s the countersteer held fully (a held key / a full stick), the gas at `thr`
+// (or a driver's angle feedback when thr < 0); at `relAt` s phase 2: 'rel' = let go of the steering, 'lift' = keep the
+// countersteer and lift, 'into' = steer fully back into the turn. Without countersteer ('turnin') the turn-in is held.
+function seq(id, dev, o = {}) {
+  const sim = mk(id), v = sim.v; v.reset(0, 0, 0, 70 / 3.6); let ks = 0, mn = 99, mx = -99, spunT = null, tOut = null, opp = 0, pk = 0, kmh = 0;
+  const cAt = o.cAt ?? 0.45; let relAt = 99;   // phase 2 starts at the first moment after o.relAt with the drift at 28-48 deg
+  sim.run(o.secs ?? 6, (s, t) => {
+    const cs = dev === 'keys' ? 1 : AS > 0 ? 0.8 : 0.5;   // countersteer: a held key; on a stick a modest one (full stick is an over-correction)
+    let want = t < cAt || o.turnin ? -1 : cs, thr = o.thr ?? 0.8;
+    if (o.relAt != null && relAt === 99 && t >= o.relAt) { const a0 = rearA(v) * DEG; if (a0 > 28 && a0 < 48) relAt = t; }
+    if (thr < 0) { const e = 35 / DEG - rearA(v); thr = clamp((o.t0 ?? 0.6) + e * (o.kp ?? 4) - v.betaDot * (o.kd ?? 0.8), 0, 1); }
+    if (t >= relAt) { if (o.p2 === 'rel') want = 0; if (o.p2 === 'lift') thr = 0; if (o.p2 === 'into') want = -1; }
+    ks = dev === 'keys' ? keyRamp(ks, want, H) : ks + clamp(want - ks, -6 * H, 6 * H);
+    return IN({ steer: ks, digital: dev === 'keys', throttle: thr, handbrake: t > 0.05 && t < 0.35 ? 1 : 0 });
+  }, (s, t) => {
+    const a = rearA(v) * DEG; if (spunT == null && (a > 95 || v.u < 0)) spunT = t; kmh = v.speed * 3.6;
+    if (process.env.TRACE && Math.round(t / H) % 24 === 0) console.log(t.toFixed(2), 'a', a.toFixed(1), 'kmh', kmh.toFixed(0), 'st', (v.steer * DEG).toFixed(1), 'path', (frontPath(v) * DEG).toFixed(1), 'in', ks.toFixed(2), 'r', (v.r * DEG).toFixed(0), 'thr', v.throttle.toFixed(2), 'wr', (v.wRear * v.S.wheelR * 3.6).toFixed(0), 'g', v.gear);
+    if (t > 1.5 && t < relAt) { mn = Math.min(mn, a); mx = Math.max(mx, a); }
+    if (t >= relAt) { pk = Math.max(pk, a); opp = Math.max(opp, -a); if (tOut == null && a < 8) tOut = t - relAt; }
+  });
+  return { mn, mx, spunT: spunT != null && relAt < 99 ? spunT - relAt : spunT, tOut, opp, pk, kmh, relAt };
+}
+const sp = (o) => (o.spunT != null ? ` SPIN@${o.spunT.toFixed(1)}s` : '');
 const R = {
+  // turn in hard, no countersteer: should rotate on round and spin
+  turnin(id, dev) { const o = seq(id, dev, { turnin: true, secs: 4 }); return `max ${Math.round(Math.max(o.mx, o.pk))}${sp(o) || ' no spin'}`; },
+  // turn in, then countersteer held + gas: the drift should be SUSTAINED (angle range 1.5-6 s, km/h at 6 s)
+  cnt(id, dev) { const o = seq(id, dev, { thr: 0.8 }); return `${Math.round(o.mn)}-${Math.round(o.mx)} ${Math.round(o.kmh)}kmh${sp(o)}`; },
+  cntT(id, dev) { const o = seq(id, dev, { thr: -1 }); return `${Math.round(o.mn)}-${Math.round(o.mx)} ${Math.round(o.kmh)}kmh${sp(o)}`; },
+  // held drift, then the countersteer let go (gas kept): tightens and spins
+  rel(id, dev) { const o = seq(id, dev, { thr: 0.8, relAt: 2, p2: 'rel' }); return `pk ${Math.round(o.pk)}${sp(o) || ' no spin'}`; },
+  // held drift, then the steering back into the turn (gas kept): steeper, spins
+  in2(id, dev) { const o = seq(id, dev, { thr: 0.8, relAt: 2, p2: 'into' }); return `pk ${Math.round(o.pk)}${sp(o) || ' no spin'}`; },
+  // held drift, countersteer kept, gas lifted: the rears regrip and it exits (s to under 8 deg, overshoot the other way)
+  clift(id, dev) { const o = seq(id, dev, { thr: 0.8, relAt: 2, p2: 'lift' }); return `${o.tOut == null ? '-' : o.tOut.toFixed(2)}s opp ${Math.round(o.opp)}${sp(o)}`; },
+  // countersteer held on a light steady gas: the speed dies and the drift ends by itself
+  fade(id, dev) { const o = seq(id, dev, { thr: 0.35, secs: 8, relAt: 1.5 }); return `${o.tOut == null ? '-' : (o.tOut + 1.5).toFixed(1)}s opp ${Math.round(o.opp)} ${Math.round(o.kmh)}kmh${sp(o)}`; },
   skid(id) {
     const sim = mk(id), v = sim.v, Rr = 40, hd = new Hands('pad'); v.reset(Rr, 0, Math.PI, 8); let best = 0, target = 8, lost = 0, under = 0;
     sim.run(60, () => { target += H * 0.4; const rad = Math.hypot(v.x, v.z), wantH = Math.atan2(v.z, -v.x), he = Math.atan2(Math.sin(wantH - v.h), Math.cos(wantH - v.h));
@@ -142,7 +179,7 @@ const R = {
     return `pk rear slip ${pk.toFixed(1)}${pk > 30 ? ' SPUN' : ''}`;
   },
 };
-const list = tests.length && tests[0] !== 'all' ? tests : ['skid', 'into', 'hold', 'exit', 'lift', 'switch', 'entry', 'hbtap', 'slalom'];
+const list = tests[0] === 'model' ? ['turnin', 'cnt', 'cntT', 'rel', 'in2', 'clift', 'fade'] : tests.length && tests[0] !== 'all' ? tests : ['skid', 'into', 'hold', 'exit', 'lift', 'switch', 'entry', 'hbtap', 'slalom'];
 console.log(`assist ${AS}${Object.keys(SET).length ? ' set ' + JSON.stringify(SET) : ''}`);
 for (const tn of list) {
   for (const dev of tn === 'skid' || tn === 'slalom' || tn === 'khold' ? ['-'] : devs) {

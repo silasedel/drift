@@ -125,7 +125,7 @@ export class Vehicle {
     // [cnt] the assist's countersteer scaling (see above): wheel = input x (front axle path + cntMargin x peak slip)
     if (a > 0 && u > 3 && sIn * betaR > 0) {
       const travA = Math.atan2(vFrontR, Math.max(Math.abs(u), 1));                               // + = front axle moving right
-      const sc = sAbs * (Math.abs(travA) + S.slipPeakA * (digital ? (S.cntKeyMargin ?? -0.6) : (S.cntMargin ?? 0.6)));   // (a key is all or nothing: held, it is a modest countersteer, just inside the path)
+      const sc = sAbs * (Math.abs(travA) + S.slipPeakA * (digital ? (S.cntKeyMargin ?? -0.6) : (S.cntMargin ?? 0.5)));   // (a key is all or nothing: held, it is a modest countersteer, just inside the path)
       const w = Math.min(1, a * 1.5) * clamp((Math.abs(betaR) - 0.1) / 0.1, 0, 1);
       target = lerp(target, -sgIn * Math.min(sc, cntLkMax), w);
     }
@@ -140,7 +140,15 @@ export class Vehicle {
       const against = target * this.r < 0;
       const rSS = -this.ayF / Math.max(Math.abs(u), 3), rEff = against ? this.r : Math.sign(this.r) * Math.min(Math.abs(this.r), Math.max(0, Math.sign(this.r) * rSS) + (S.capYawSlack ?? 1) / Math.max(Math.abs(u), 3));
       const fw = clamp((speed - 2.5) / 3, 0, 1), trav = Math.atan2(vl - rEff * this.lf, Math.abs(u));    // + = front axle moving right
-      const pkC = S.slipPeakA * (target * this.beta < 0 ? kLo : kPk);   // (countersteer: the full peak)
+      // [sat] countersteer: the front tires' self-aligning torque (pneumatic trail + caster) turns the wheels toward the
+      // direction the front axle is really travelling, and in a slide it is strong: a driver holding opposite lock is
+      // holding the wheel against it and lets it carry the wheel down the slide. So opposite lock can point the wheels the
+      // way the car is sliding plus a little (cntOver x the peak slip; a key 0.1, a stick 0.3), and no further: that is
+      // what HOLDS a drift on the throttle. As the slide straightens the wheels unwind with it (they cannot stay at
+      // yesterday's opposite lock and throw the car the other way), so countersteer + a lift, or a slide running out of
+      // speed, ends in a straight car with at most a small swing the other way.
+      const cnt = target * betaR < 0 && Math.abs(betaR) > 0.03;
+      const pkC = S.slipPeakA * (cnt ? (digital ? (S.cntOverKey ?? -0.6) : (S.cntOver ?? 0.5)) : kPk);
       if (target > 0) target = Math.min(target, lerp(S.steerLock, Math.max(pkC - trav, 0.02), fw));   // (the lerp's first term only matters below walking pace)
       else if (target < 0) target = Math.max(target, -lerp(S.steerLock, Math.max(pkC + trav, 0.02), fw));
     }
