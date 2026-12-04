@@ -435,6 +435,16 @@ const PER_INSTANCE = new Set(['paint', 'lamp_head', 'lamp_tail', 'lamp', 'glass_
 function baseProps(m) {
   return { name: m.name, map: m.map || null, normalMap: m.normalMap || null, normalScale: m.normalScale ? m.normalScale.clone() : undefined, side: m.side };
 }
+// [trim] unpainted trim reads as real plastic: an untextured, colourless source colour brighter than dark plastic (several
+// sources leave bumper inserts, diffusers and under-trays at a 0.5-0.8 placeholder gray, which lit up like primer) is
+// pulled down to a dark plastic albedo (linear `lin`); a tinted or textured source keeps its own colour
+const lum = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+function darkTrim(mat, lin) {
+  if (mat.map) return mat;
+  const c = mat.color, l = lum(c), mx = Math.max(c.r, c.g, c.b), mn = Math.min(c.r, c.g, c.b);
+  if (l > lin && mx - mn < 0.25 * mx + 0.02) c.multiplyScalar(lin / l);
+  return mat;
+}
 function make(role, m, entry, fx) {
   const P = baseProps(m); if (!P.normalMap) delete P.normalScale;
   const col = m.color ? m.color.clone() : new THREE.Color(0xffffff);
@@ -473,8 +483,8 @@ function make(role, m, entry, fx) {
     }
     case 'engine': return cut(std({ metalness: 0.35, roughness: 0.55, envMapIntensity: 0.7 }), 0.35);
     case 'grille': { const g = cut(std({ metalness: 0.3, roughness: 0.5, side: THREE.DoubleSide }), 0.5); return g; }
-    case 'under': return std({ metalness: 0, roughness: 0.85, envMapIntensity: 0.4 });
-    case 'plastic': return std({ metalness: 0, roughness: 0.55 });
+    case 'under': return darkTrim(std({ metalness: 0, roughness: 0.85, envMapIntensity: 0.4 }), 0.03);
+    case 'plastic': { const pl = darkTrim(std({ metalness: 0, roughness: 0.6, envMapIntensity: 0.8 }), 0.04); if (/exhaust_surround$/.test(m.name)) { pl.map = null; pl.color.setScalar(0.03); } return pl; }
     case 'glass': return patchGlass(phys({ map: null, normalMap: null, color: new THREE.Color(0x05070a), metalness: 0, roughness: 0.02, opacity: 0.58, envMapIntensity: 1.0, ior: 1.52, specularIntensity: 1 }));
     case 'lens': return patchGlass(phys({ map: null, normalMap: null, color: new THREE.Color(0xffffff), metalness: 0, roughness: 0.04, opacity: 0.04, envMapIntensity: 0.45 }));   // lamp covers: nearly invisible, a faint reflection only (a strong one reads as a milky glaze)
     case 'glass_red': return patchGlass(phys({ map: null, normalMap: null, color: new THREE.Color(0xa30a0a), metalness: 0, roughness: 0.1, opacity: 0.55, envMapIntensity: 0.5, emissive: new THREE.Color(0xff1408), emissiveIntensity: 0 }));
@@ -488,7 +498,14 @@ function make(role, m, entry, fx) {
       return l;
     }
     case 'textured': return cut(std({ metalness: 0.1, roughness: 0.55 }), 0.35);
-    default: return cut(std({ metalness: m.metalness ?? 0.1, roughness: m.roughness ?? 0.55 }), 0.35);
+    // [trim] exhaust tips (see splitParts): brushed steel gone a little warm with heat, never mirror chrome or body paint
+    case 'tip': return std({ map: null, normalMap: null, color: new THREE.Color(0.5, 0.47, 0.44), metalness: 1, roughness: 0.38, envMapIntensity: 0.9 });
+    default: {
+      // [trim] a near-black source part marked metallic (the F40's "Black": metal 0.8, rough 0.2) mirrors the room and reads
+      // light gray; dark trim is plastic or paint, not polished metal
+      const dark = !P.map && lum(col) < 0.05 && (m.metalness ?? 0) > 0.5;
+      return cut(std(dark ? { metalness: 0, roughness: 0.45 } : { metalness: m.metalness ?? 0.1, roughness: m.roughness ?? 0.55 }), 0.35);
+    }
   }
 }
 const roleOf = (name) => { const i = (name || '').indexOf(':'); return i > 0 ? name.slice(0, i) : 'misc'; };
@@ -519,23 +536,48 @@ function applyOverrides(mat, role, entry) {
 // follow the chosen paint). Once per loaded GLB; the geometry keeps one buffer, the mesh gets two groups.
 function splitParts(src, entry) {
   if (src.splitDone) return; src.splitDone = true;
-  const rules = entry.split; if (!Array.isArray(rules) || !rules.length) return;
+  const rules = Array.isArray(entry.split) ? entry.split.slice() : [];
+  // [trim] the exhaust tips and the pipe ends never take the body paint: around each exhaust (manifest `exhausts`) metal and
+  // trim faces become brushed tip metal, paint faces inside the cut-out dark plastic (`exhaustTrim: false` turns it off)
+  if (entry.exhaustTrim !== false) for (const e of entry.exhausts || []) {
+    const ax = Math.abs(e[0]), rz = e[2] > 0;
+    const box = (r, back) => ({ xAbsMin: ax - r, xAbsMax: ax + r, yMin: e[1] - r, yMax: e[1] + r, ...(rz ? { zMin: e[2] - back, zMax: e[2] + 0.06 } : { zMin: e[2] - 0.06, zMax: e[2] + back }), xSign: Math.sign(e[0]) || 0 });
+    rules.push(['^(chrome|misc|coloured|textured|mirror|engine|carbon):', 'tip:exhaust', box(0.075, 0.3)]);
+    rules.push(['^paint:', 'plastic:exhaust_surround', box(0.06, 0.25)]);
+  }
+  if (!rules.length) return;
   src.scene.updateMatrixWorld(true);
   const v = new THREE.Vector3(), inBox = (p, b) => (b.yMin === undefined || p.y >= b.yMin) && (b.yMax === undefined || p.y <= b.yMax) && (b.zMin === undefined || p.z >= b.zMin) && (b.zMax === undefined || p.z <= b.zMax)
-    && (b.xAbsMin === undefined || Math.abs(p.x) >= b.xAbsMin) && (b.xAbsMax === undefined || Math.abs(p.x) <= b.xAbsMax);
+    && (b.xAbsMin === undefined || Math.abs(p.x) >= b.xAbsMin) && (b.xAbsMax === undefined || Math.abs(p.x) <= b.xAbsMax) && (!b.xSign || Math.sign(p.x) === b.xSign);
   src.scene.traverse((o) => {
-    if (!o.isMesh || Array.isArray(o.material) || !o.geometry.index) return;
-    const rule = rules.find(([re]) => new RegExp(re, 'i').test(o.material.name || '')); if (!rule) return;
-    const [, name, box = {}] = rule, g = o.geometry, pos = g.attributes.position, idx = g.index.array, keep = [], move = [];
-    for (let t = 0; t < idx.length; t += 3) {
-      v.set(0, 0, 0); for (let k = 0; k < 3; k++) { v.x += pos.getX(idx[t + k]); v.y += pos.getY(idx[t + k]); v.z += pos.getZ(idx[t + k]); }
-      v.multiplyScalar(1 / 3).applyMatrix4(o.matrixWorld);
-      (inBox(v, box) ? move : keep).push(idx[t], idx[t + 1], idx[t + 2]);
+    if (!o.isMesh || !o.geometry.index) return;
+    const mats = Array.isArray(o.material) ? o.material.slice() : [o.material];
+    if (!rules.some(([re]) => mats.some((m) => new RegExp(re, 'i').test(m.name || '')))) return;
+    const g = o.geometry, pos = g.attributes.position, idx = g.index.array, nf = idx.length / 3, slot = new Int32Array(nf);
+    if (g.groups.length) for (const gr of g.groups) for (let f = gr.start / 3; f < (gr.start + gr.count) / 3; f++) slot[f] = gr.materialIndex || 0;
+    const cent = new Float32Array(nf * 3);
+    for (let f = 0; f < nf; f++) {
+      v.set(0, 0, 0); for (let k = 0; k < 3; k++) { const i = idx[f * 3 + k]; v.x += pos.getX(i); v.y += pos.getY(i); v.z += pos.getZ(i); }
+      v.multiplyScalar(1 / 3).applyMatrix4(o.matrixWorld); cent[f * 3] = v.x; cent[f * 3 + 1] = v.y; cent[f * 3 + 2] = v.z;
     }
-    if (!move.length) return;
-    const out = new idx.constructor(idx.length); out.set(keep, 0); out.set(move, keep.length);
-    g.setIndex(new THREE.BufferAttribute(out, 1)); g.clearGroups(); g.addGroup(0, keep.length, 0); g.addGroup(keep.length, move.length, 1);
-    const m2 = o.material.clone(); m2.name = name; o.material = [o.material, m2];
+    let moved = false; const made = new Map();
+    for (const [re, name, box = {}] of rules) {
+      const rx = new RegExp(re, 'i');
+      for (let f = 0; f < nf; f++) {
+        const m = mats[slot[f]]; if (!rx.test(m.name || '')) continue;
+        v.set(cent[f * 3], cent[f * 3 + 1], cent[f * 3 + 2]); if (!inBox(v, box)) continue;
+        const key = slot[f] + '>' + name; let si = made.get(key);
+        if (si === undefined) { const m2 = m.clone(); m2.name = name; si = mats.push(m2) - 1; made.set(key, si); }
+        slot[f] = si; moved = true;
+      }
+    }
+    if (!moved) return;
+    const out = new idx.constructor(idx.length); let n = 0; g.clearGroups();
+    for (let s = 0; s < mats.length; s++) {
+      const st = n; for (let f = 0; f < nf; f++) if (slot[f] === s) { out[n++] = idx[f * 3]; out[n++] = idx[f * 3 + 1]; out[n++] = idx[f * 3 + 2]; }
+      if (n > st) g.addGroup(st, n - st, s);
+    }
+    g.setIndex(new THREE.BufferAttribute(out, 1)); o.material = mats;
   });
 }
 
