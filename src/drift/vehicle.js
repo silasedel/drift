@@ -200,7 +200,13 @@ export class Vehicle {
     if ((S.cntLaw ?? 1) && sIn * betaR > 0 && Math.abs(betaR) > (S.cntGate ?? 0.14) && sAbs > 0.03 && speed > 4) {
       const sb2 = Math.sign(betaR), ab2 = Math.abs(betaR), pkF = S.slipPeakA * (inp.digital ? (S.keyPeak ?? 1.1) : (S.padPeak ?? 1.2));
       const travA = Math.atan2(vl - this.r * this.lf * (this.r * sb2 < 0 ? (S.cntYawOut ?? 1) : 1), Math.max(Math.abs(u), 1));                // + = front axle moving right ([pend] cntYawOut: how much of the yaw's swing of the front axle the wheels follow while the car rotates OUT of the slide; following all of it, the fronts chased the swing and launched the car into the other way)
-      const sMax = inp.digital ? (S.cntKeyMax ?? 0.75) : 1, sEff = Math.min(sAbs, 1) * sMax;
+      const sMax = inp.digital ? (S.cntKeyMax ?? 0.75) : 1;
+      // [cnt2] countersteer that fades in: on a stick the first 30% of the travel is as it was, the next 50% spans the steep middle
+      // (where the slide turns from growing to straightening) slowly, the last 20% the catch, so the slide answers evenly along the whole travel instead of all of it in the
+      // first ~40%; a held key winds its countersteer on over ~0.25 s (a short press is a little, a longer hold more)
+      this.cntKeyT = inp.digital && sIn * betaR > 0 ? (this.cntKeyT || 0) + dt : 0;
+      const sStick = Math.min(sAbs, 1), sMap = (S.cntFade ?? 1) ? (sStick < 0.3 ? sStick : sStick < 0.8 ? 0.3 + (sStick - 0.3) * 0.24 : 0.42 + (sStick - 0.8) * 2.9) : sStick;
+      const sEff = inp.digital ? sMax * Math.min(sAbs, 1) * ((S.cntFade ?? 1) ? ss(this.cntKeyT / (S.cntKeyWind ?? 0.25)) : 1) : sMap;
       // the catch (wheels outside the path) only with the steering assist on, as a beginner's safety net: past ~55 deg of rear
       // slip and still growing, or the car rotating into the slide fast. At OFF the input alone decides (no catch at all).
       const growing = sb2 * this.betaDot, catchK = a > 0 ? Math.max(clamp((ab2 - (S.cntCatchA ?? 0.96)) / 0.15, 0, 1) * clamp(growing / 0.3, 0, 1), clamp((growing - (S.cntCatchRate ?? 1.2)) / 0.8, 0, 1)) : 0
