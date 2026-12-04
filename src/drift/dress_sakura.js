@@ -12,12 +12,23 @@ const UP = new THREE.Vector3(0, 1, 0);
 export async function dressSakura(level, A) {
   const { tr, P, E, ground, tag } = frame(level), road = level.road;
   const lanterns = [], boxes = [], glows = [], gates = [];
-  // ---------------------------------------------------------------- torii straight: the gate and stone lanterns
-  for (const g of tag('torii')) { const s = (g.s0 + g.s1) / 2, p = P(s, 0); gates.push([p.x, p.y - 0.1, p.z, p.h - Math.PI / 2, (E(s) * 2 + 2.6) / 7.0, null, s]);
-    for (let q = g.s0 + 10; q < g.s1 - 5; q += 22) for (const sd of [-1, 1]) { const l = P(q, sd * (E(q) + 1.3)); lanterns.push([l.x, ground(l.x, l.z, l.y), l.z, l.h, 1.4, null, q]); glows.push([l.x, l.y + 2.0, l.z, 0.22, 0xffb060, 5]); lampHead(level, l.x, l.y + 2.0, l.z, 0xffb060, 4, 0.3, 'lamp'); } }
+  // ---------------------------------------------------------------- torii: the gate on the torii straight and stone lanterns
+  // [arch] and two more great torii over the road further down the run (toriiSpots: straight, level with the ground on both
+  // sides, clear of tunnels, the bridge and corners). The model's legs stand 2.5-3.3 m either side of its axis: it is scaled so
+  // their inner faces are 0.7 m clear of the tarmac, set on the lower leg's ground, and each leg is a solid post of its own size.
+  const TL = { inner: 2.5, mid: 2.9, r: 0.42 };
+  const addGate = (s, lanternRun) => {
+    const p = P(s, 0), rw = tr.val('rw', s), k = (rw + 0.7) / TL.inner;
+    const legs = [-1, 1].map((sd) => { const q = P(s, sd * TL.mid * k); return { x: q.x, z: q.z, y: ground(q.x, q.z, p.y) }; });
+    const base = Math.min(p.y, legs[0].y, legs[1].y) - 0.25;
+    gates.push([p.x, base, p.z, p.h - Math.PI / 2, k, null, s]);
+    for (const L of legs) level.solids.push({ x: L.x, z: L.z, r: TL.r * k });
+    for (const [q0, q1, step] of lanternRun) for (let q = q0; q <= q1; q += step) for (const sd of [-1, 1]) { const l = P(q, sd * (E(q) + 1.3)); const gy = ground(l.x, l.z, l.y); lanterns.push([l.x, gy - 0.12, l.z, l.h, 1.4, null, q]); glows.push([l.x, gy + 2.0, l.z, 0.22, 0xffb060, 5]); lampHead(level, l.x, gy + 2.0, l.z, 0xffb060, 4, 0.3, 'lamp'); }
+  };
+  for (const g of tag('torii')) addGate((g.s0 + g.s1) / 2, [[g.s0 + 10, g.s1 - 5, 22]]);
+  for (const s of toriiSpots(level, frame(level), (tag('torii')[0] || {}).s0 ?? -1e9)) addGate(s, [[s - 14, s - 14, 1], [s + 12, s + 12, 1]]);
   glowMesh(level, glows);
   const n3 = await instProp(level, A, 'torii', gates, { solid: true }), n4 = await instProp(level, A, 'stone_lantern', lanterns, { solid: true });
-  for (const g of gates) { const half = g[4] * 3.6; for (const sd of [-1, 1]) level.solids.push({ x: g[0] - Math.cos(g[3] + Math.PI / 2) * sd * half, z: g[2] + Math.sin(g[3] + Math.PI / 2) * sd * half, r: 0.6 }); }
 
   const bridge = await buildBridge(level, A);
   const tunnels = await buildTunnels(level, A);
@@ -27,6 +38,32 @@ export async function dressSakura(level, A) {
   buildRanges(level);
   // [atmo] the falling snow is now src/drift/fx/snowfall.js (driftfx MAPFX.sakura 'light'); buildSnow is kept for reference
   level.sakuraStats = { torii: n3, lanterns: n4, tunnels, lamps: level.sakuraTunnel && level.sakuraTunnel.lamps, edges, ...furniture, bridge, town };
+}
+
+// [arch] where the two extra torii stand: the straightest, most level piece (curvature under 0.007 1/m for 60 m, the ground at
+// and beyond both legs within 2.6 m of the road) at least 80 m from a tunnel mouth, the bridge or the torii straight; one in the
+// middle of the run and one in its last third (the first third has the torii straight already)
+function toriiSpots(level, F, tor0) {
+  const { tr, P, ground } = F, road = level.road, tags = tr.tags || [], out = [];
+  const near = (s) => tags.some((g) => (g.tag === 'tunnel' || g.tag === 'bridge' || g.tag === 'torii') && s > g.s0 - 80 && s < g.s1 + 80) || Math.abs(s - tor0) < 150;
+  // a spot's cost (lower is better; Infinity = unusable): bend over +-30 m, and how far the ground at the legs and just
+  // outside them sits off the road (a leg on a bank or over a drop)
+  const cost = (s) => {
+    if (near(s)) return Infinity;
+    let c = 0; for (let q = s - 30; q <= s + 30; q += 5) c = Math.max(c, Math.abs(tr.curvature(q)));
+    if (c > 0.007) return Infinity;
+    const y = tr.y(s), rw = tr.val('rw', s); let gmax = 0;
+    for (const sd of [-1, 1]) for (const d of [rw + 1, rw + 3, rw + 5]) { const p = P(s, sd * d); gmax = Math.max(gmax, Math.abs(ground(p.x, p.z, y) - y)); }
+    if (gmax > 2.6) return Infinity;
+    return c * 300 + gmax;
+  };
+  const len = road.sFinish - road.sStart;
+  for (const [f0, f1] of [[0.36, 0.62], [0.64, 0.97]]) {
+    let best = null, bc = Infinity;
+    for (let s = road.sStart + len * f0; s < road.sStart + len * f1; s += 4) { const c = cost(s); if (c < bc) { bc = c; best = s; } }
+    if (best !== null) out.push(best);
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------- helpers
