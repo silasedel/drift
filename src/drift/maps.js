@@ -233,39 +233,53 @@ MAPS.cota = {
     ]) },
   targets: { bronze: 2500, silver: 5000, gold: 10500 },
 };
-// ---------------------------------------------------------------- [td] easy 2: container port on a foggy overcast day
+// ---------------------------------------------------------------- [td] easy 2: container terminal on a hazy marine morning
 // The lanes run between real container stacks: the stacks ARE the edge of the road (an invisible wall at the paved edge,
-// barrierShow: [] draws no concrete anywhere). Water-filled barriers close off the quay. Turn 3 is THE STACK: a wide
-// half-circle drifted round a container pyramid. Look in looks.js, dressing in dress_harbor.js.
+// barrierShow: [] draws no concrete anywhere). Along the quay ('dock': dropL sinks the ground beyond the left shoulder into
+// the basin, river fills it to WATER_DROP below the deck) the same wall stands behind a line of precast barriers, so the car
+// stays on the quay; waterFall still sends a car that ends up over the water in with a splash. Look in looks.js, dressing
+// in dress_harbor.js.
 const HARBOR_PRE = [S(50), A(150, 25), S(36)], HARBOR_POST = [S(130), A(140, -30), S(70)];
-// [assets] the open quay edge (track tag 'quayedge', water side = left): no wall at all, the car can go into the water
-const harborRail = (side, s, fall, tr) => (side < 0 && tr && tr.tags.some((g) => g.tag === 'quayedge' && s > g.s0 + 6 && s < g.s1 - 6) ? 'open' : 'hide');
+const harborRail = () => 'hide';
 MAPS.harbor = {
   id: 'harbor', name: 'HARBOR YARD', sub: 'Container port on a grey sea-fog day: drift the stacks', difficulty: 'EASY', song: 'quarter', like: 'lot', audioLike: 'lot', backdrop: 'harbor', night: 0,
-  env: { ...MAPS.lot.env }, biome: { ...MAPS.lot.biome, riverDepth: 7, water: { shallow: 0x1d3a42, deep: 0x061218, foam: 0x8fa0a4, flow: 0.25, bed: 0x1a2226 } },   // dark harbor water below the quay
+  env: { ...MAPS.lot.env }, biome: { ...MAPS.lot.biome, riverDepth: 0, water: { shallow: 0x1d3a42, deep: 0x061218, foam: 0x8fa0a4, flow: 0.25, bed: 0x1a2226 } },   // dark harbor water below the quay
   terrain, shadowExtent: 80, riverSide: -1, waterFall: { below: 1.0 },   // [assets] water 1.3 m below the road (WATER_DROP): splash 1.0 m down
   // the whole width between the stacks is paved (no shoulder to drop onto: the old 6.5 m concrete apron counted as off-road
   // and buzzed the camera every time a slide ran wide); 'metal' = the containers' bounce
   road: { barrier: 'metal', barrierShow: [], railMode: harborRail, fallOff: true, closureProps: false, railOffset: 0.35, shoulder: 'road', surface: 'road', wet: 0, centre: 'dash', lineColor: 0xe0b420, kerbs: false, cornerMaxR: 90, gridSlots: 4, ...ends(HARBOR_PRE, HARBOR_POST), tex: { asphalt: 'asphalt_worn', concrete: 'concrete' } },
-  track: { stats: { km: 2.2, corners: 5 }, ds: 2, smooth: 14, lead: 40, tail: 60, start: { x: 0, z: 0, y: 6, heading: 0 }, riverSide: -1, defaults: { w: 70, rw: 11.5, rim: 1, run: 200, river: 0, mamp: 0, rough: 0, meander: 0, terrace: 0 },
-    // EASY, flat, about 31 m of asphalt between the container walls. Straight lanes between the stacks, square corners at
-    // their ends, the quay straight with the cranes and the ship, then THE STACK.
+  track: { stats: { km: 2.45, corners: 13 }, ds: 2, smooth: 14, lead: 40, tail: 60, start: { x: 0, z: 0, y: 6, heading: 0 }, riverSide: -1, defaults: { w: 70, rw: 11.5, rim: 1, run: 200, river: 0, mamp: 0, rough: 0, meander: 0, terrace: 0 },
+    // EASY, flat, 2.45 km, 13 corners, no two alike. A clockwise run round the terminal: out of the gate through a fast
+    // kink and a firmer left, right onto the quay (water on the left 1.3 m below the deck, behind a line of precast
+    // barriers; the ship and three gantry cranes over the lane, then the open basin), the Bollard Chicane off the quay,
+    // THE CANYON (an S between container walls six high, RTG cranes spanning it), a double-apex right, THE BOX TUNNEL
+    // (a covered run under a steel deck stacked with containers, kinked in the dark), a tightening left and THE STACK,
+    // a right hairpin round the container pyramid, onto the run to the line.
     segs: course([...HARBOR_PRE,
-      S(70, { rw: 12.5 }), S(150, { rw: 11.5 }),                                      // gate apron and grid
-      A(52, 90, { rw: 13.5 }),                                                        // 1 Stack End: square right, widened through the bend
-      S(200, { rw: 11.5 }),
-      A(52, -90, { rw: 13.5 }),                                                       // 2 Quayside: square left onto the quay
-      S(40, { rw: 11.5 }), S(250, { w: 38, river: 170 }),                            // the quay straight: cranes, the ship, water beyond the barriers
-      S(150, { w: 12.4, river: 170, dropL: 6, gap: 1, tag: 'quayedge' }),               // [assets] the open quay edge: nothing between the road and the water (the braking zone into THE STACK)
-      S(40, { w: 70, river: 0, dropL: 0, gap: 0 }),
-      A(54, 180, { rw: 13.5, tag: 'stack' }),                                         // 3 THE STACK: a half-circle round the container pyramid
-      S(320, { rw: 11.5 }),                                                           // Reefer Row: the return lane between the refrigerated stacks
-      A(52, -90, { rw: 13.5 }),                                                       // 4 Cold Store: square left
-      S(220, { rw: 11.5 }),
-      A(52, 90, { rw: 13.5 }),                                                        // 5 Gatehouse: square right to the line
-      S(170, { rw: 11.5 }),
+      S(70, { rw: 12 }), S(110, { rw: 9.5 }),                                         // gate apron and grid
+      A(125, 38), S(45), A(62, -64),                                                  // 1-2 Gatehouse: a flat-out right kink, then a firmer left
+      S(90),
+      A(40, 98, { rw: 10.5, w: 16, river: 260 }),                                     // 3 Quay Turn: right onto the quay
+      S(130, { rw: 9.5, dropL: 9, cliffW: 4, tag: 'dock' }),                          // the quay: water on the left, the ship alongside
+      A(330, 22, { tag: 'dock' }), S(110, { tag: 'dock' }),                           // a fast curving wharf under the gantry cranes
+      S(30, { dropL: 0 }),
+      A(34, 54, { rw: 10.5, w: 70, river: 0, tag: 'chicane' }), S(10, { tag: 'chicane' }), A(52, -70, { tag: 'chicane' }),   // 4-5 Bollard Chicane: a tight right flicked into a longer left
+      S(55, { rw: 9.5 }),
+      A(75, 62),                                                                      // 6 Lashing Bridge: open right into the yard
+      S(40, { rw: 8, tag: 'canyon' }),
+      A(60, -46, { tag: 'canyon' }), S(24, { tag: 'canyon' }), A(38, 112, { rw: 8.5, tag: 'canyon' }), S(20, { rw: 8, tag: 'canyon' }), A(72, -50, { tag: 'canyon' }),   // 7-9 THE CANYON: left, a long tight right, a fast left, between container walls six high
+      S(50, { tag: 'canyon' }),
+      S(40, { rw: 9.5 }),
+      A(85, 42), S(28), A(44, 58),                                                    // 10 Reefer Corner: a double-apex right
+      S(40),
+      S(36, { rw: 8.5, tag: 'tunnel' }), A(170, -16, { tag: 'tunnel' }), S(36, { tag: 'tunnel' }),   // THE BOX TUNNEL: under a steel deck stacked with containers, a kink in the dark
+      S(60, { rw: 9.5 }),
+      A(95, -38), A(42, -54),                                                         // 11 Lashing Yard: a left that tightens
+      S(80),
+      A(27, 172, { rw: 11.5, tag: 'stack' }),                                         // 12 THE STACK: right hairpin round the container pyramid
+      S(60, { rw: 9.5 }), A(110, 55), S(150),                                         // 13 Gate Kink and the run to the line
       ...HARBOR_POST]) },
-  targets: { bronze: 2500, silver: 6000, gold: 14500 },   // [td] the valley's targets scaled by length: not yet calibrated with dev/driftrig.mjs targets
+  targets: { bronze: 2900, silver: 7000, gold: 17000 },   // [td] scaled with the route (2.09 -> 2.45 km): not yet calibrated with dev/driftrig.mjs targets
 };
 // ---------------------------------------------------------------- [td] hard 2: downtown after midnight, a street takeover
 // Dry, clear night. The route runs through real streets: curbs and sidewalks are the edge (an invisible wall at the curb,
