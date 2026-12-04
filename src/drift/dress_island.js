@@ -7,6 +7,7 @@ import { farIslandCards } from './island_far.js';   // [gapB]
 import * as THREE from 'three';
 import { frame, hash, instProp as instKit, steam } from './dress_kit.js';
 import { dressJump } from './island_jump.js';   // [isl4]
+import { dressTrestle } from './island_trestle.js';   // [isl4] the Old Trestle
 let REC = null;   // [isl3] what dressIsland placed (name, [x, y, z, yaw, scale, ...]): dev/island_check.js tests it against the road
 const instProp = (level, A, name, list, o) => { if (REC) REC.push({ name, list }); return instKit(level, A, name, list, o); };
 
@@ -136,11 +137,13 @@ async function cutSlabs(level, A, name, list) {
 const _pq = {};
 export function islandAvoid(level, x, z) {
   const tr = level.track; if (!tr || !tr.tags) return false;
-  const C = level._islAv || (level._islAv = { bridge: tr.tags.filter((g) => g.tag === 'bridge'), rim: tr.tags.filter((g) => g.tag === 'rim'), canyon: tr.tags.filter((g) => g.tag === 'canyon') });
+  const C = level._islAv || (level._islAv = { bridge: tr.tags.filter((g) => g.tag === 'bridge' || g.tag === 'bridge2'),   // [isl4] bridge2: the trestle
+    rim: tr.tags.filter((g) => g.tag === 'rim'), canyon: tr.tags.filter((g) => g.tag === 'canyon') });
   const q = tr.project(x, z, -1, _pq), s = tr.wrap(q.s), rw = tr.val('rw', q.s);
   if (C.canyon.some((g) => s > g.s0 - 25 && s < g.s1 + 10) && q.d < rw + 70) return true;   // [isl3] the lava canyon is bare rock (dressCanyon plants its own)
   if (C.bridge.some((g) => s > g.s0 - 16 && s < g.s1 + 16) && q.d < rw + 30) return true;
   if (q.t < 0 && C.rim.some((g) => s > g.s0 - 2 && s < g.s1 + 2) && q.d < rw + 8) return true;
+  if (q.t < 0 && (C.ledge || (C.ledge = tr.tags.filter((g) => g.tag === 'ledge'))).some((g) => s > g.s0 - 2 && s < g.s1 + 2) && q.d < rw + 14) return true;   // [isl4] the ledges: bare to the drop
   const V = level.terrain && level.terrain.volcano, cl = V && V.climb;
   if (cl && q.d > rw + 3.2 && (x - cl.x) ** 2 + (z - cl.z) ** 2 < (cl.r * 0.85) ** 2) { const y = level.terrain.height(x, z); if (y > cl.y + 4 && y < cl.y + 62) return true; }
   return false;
@@ -254,7 +257,7 @@ async function buildJetty(level, A, seaY) {
     if (d <= OUT) { const u = d - WALK; return yRoad - STEP - (NOSE - Math.sqrt(Math.max(0, NOSE * NOSE - u * u))); }
     return Math.max(yT, yRoad - STEP - NOSE - (d - OUT) * 12);
   };
-  road.opts.edgeFallAt = WALK - 0.4;   // [isl4] waterfall.js overWater: the car's middle past the lip before it tips into the sea
+  road.opts.edgeFallAt = (s) => (s >= sA && s <= sB ? WALK - 0.4 : 0.35);   // [isl4] only on the jetty (the trestle and the ledges have no walkway)   // [isl4] waterfall.js overWater: the car's middle past the lip before it tips into the sea
   road.opts.edgeLipU = (s, d) => { if (s < sA || s > sB) return null; const u = (d - LIP0) / LIPW; return u > 0 && u < 1 ? u : -1; };   // [isl4]
   // steel finger joints across the deck over every second bent; bolt heads along the wheel guards
   const BENT = 9, boxes = { cap: [], girder: [], steel: [] }, piles = [], foam = [], ladders = [];
@@ -714,9 +717,10 @@ export async function dressIsland(level, A) {
   let canyon = null; try { canyon = await dressCanyon(level, A, P, ground); } catch (e) { console.warn('[isl3] canyon', e); }
   let gutters = 0; try { gutters = await climbGutters(level, A); } catch (e) { console.warn('[isl3] gutters', e); }
   let fissure = null; try { fissure = dressJump(level); } catch (e) { console.warn('[isl4] fissure', e); }
+  let trestle = null; try { trestle = await dressTrestle(level, A, seaY); } catch (e) { console.warn('[isl4] trestle', e); }
   let farIslands = 0, nBoats = 0; try { farIslands = distantIslands(level, seaY); farIslands += farIslandCards(level, seaY); nBoats = await boats(level, A, seaY); } catch (e) { console.warn('[isl3] sea', e); }   // [gapB] + image cards further out (island_far.js)
   // steam from the crater: a broad slow column leaning downwind, a thinner wisp from the breach
   const V = level.terrain && level.terrain.volcano; let top = 0;
   if (V) { top = V.top; const c = V.crater || V; plume(level, c.x, level.terrain.height(c.x, c.z), c.z); }
-  level.islandStats = { fissure, canyon, gutters, farIslands, boats: nBoats, flowers: nFl, fanPalms: nF, shelves: n1, boulders: n2, flows: n3, cutSlabs: nCut + nRoadCut, summit: Math.round(top - tr.py[Math.round(a / tr.ds)]), jetty, climbRocks: nC, vents: vents.length };
+  level.islandStats = { trestle, fissure, canyon, gutters, farIslands, boats: nBoats, flowers: nFl, fanPalms: nF, shelves: n1, boulders: n2, flows: n3, cutSlabs: nCut + nRoadCut, summit: Math.round(top - tr.py[Math.round(a / tr.ds)]), jetty, climbRocks: nC, vents: vents.length };
 }

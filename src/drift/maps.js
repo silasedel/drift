@@ -328,19 +328,20 @@ MAPS.city = {
 // [isl2] the open edges: both sides of the pier deck ('bridge' tag) and the sea side of the cliff-top run ('rim'); rails elsewhere
 const islandRail = (side, s, fall, tr) => {
   if (!tr) return 'rail'; const w = tr.wrap(s);
-  if (tr.tags.some((g) => g.tag === 'bridge' && w > g.s0 - 4 && w < g.s1 + 4)) return 'open';
+  if (tr.tags.some((g) => (g.tag === 'bridge' || g.tag === 'bridge2') && w > g.s0 - 4 && w < g.s1 + 4)) return 'open';   // [isl4] bridge2: the Old Trestle
+  if (side < 0 && tr.tags.some((g) => g.tag === 'ledge' && w > g.s0 + 3 && w < g.s1 - 3)) return 'open';   // [isl4] the narrow ledges: nothing between the road and the drop to the sea
   // [isl4] the cliff-top run keeps its guardrail all the way (it was open there: a rail that stopped and started again on the way up)
   const cy = tr._cyn || (tr._cyn = ((c) => (c.length ? [Math.min(...c.map((g) => g.s0)), Math.max(...c.map((g) => g.s1))] : [1, 0]))(tr.tags.filter((g) => g.tag === 'canyon')));
   if (w > cy[0] + 14 && w < cy[1] - 8) return 'hide';   // [isl3] the canyon: the cut lava faces are the edge (an invisible wall at the foot of the rubble)
   return 'rail';
 };
-const islandInTag = (tag, pad = 0) => (s, tr) => { const w = tr.wrap(s); return tr.tags.some((g) => g.tag === tag && w > g.s0 - pad && w < g.s1 + pad); };
+const islandInTag = (tag, pad = 0) => (s, tr) => { const w = tr.wrap(s), T = Array.isArray(tag) ? tag : [tag]; return tr.tags.some((g) => T.includes(g.tag) && w > g.s0 - pad && w < g.s1 + pad); };   // [isl4] one tag or a list
 MAPS.island = {
   laps: 2,   // [ui] a closed loop that is not a circuit: two laps, then the results (like the Ring)
   id: 'island', name: 'VOLCANO ISLAND', sub: 'Lava fields, sea cliffs', difficulty: 'EXTREME', song: 'hub', loop: true, like: 'valley', audioLike: 'valley', backdrop: 'none',   // [isl] no painted strip: the real sea runs to the horizon
   air: true,   // [isl4] the vertical model (game.js airStep): the fissure jump, the hop over the edge lip
   respawnOff: { far: 16, time: 1.4 },   // [isl2] off the cliff-top run: fade and back on the course (game.js watchOffTrack)
-  waterFall: { below: 3.2, where: islandInTag('bridge', 30) },   // [isl2] off the jetty deck (3.4 m above the sea): splash, sink, back where you fell
+  waterFall: { below: 3.2, where: islandInTag(['bridge', 'bridge2', 'ledge'], 30) },   // [isl4] off the trestle and the ledges too   // [isl2] off the jetty deck (3.4 m above the sea): splash, sink, back where you fell
   env: { ...MAPS.valley.env }, biome: { ...MAPS.valley.biome, warp: 0.03, wallRough: 2, terraceH: 0, mtnAmp: 80, rimFar: 9, riverDepth: 5, sea: { level: 0.9, glitter: { amp: 0.6, spark: 0.3, rough: 0.3 } }, sinkEdge: { floor: -30, w: 200 }, water: { shallow: 0x22bdb2, deep: 0x0b5288, foam: 0xf4f8f8, flow: 0.4, bed: 0x6a6052, surf: 0.85, reflSat: 0.55, reflTint: [0.78, 0.92, 1.06] },
     volcano: { h: 470, clear: 34, crater: 0.085, craterDepth: 48, gully: 14, profile: 1.8, dem: 'volcano_dem.bin', footM: 4300, turn: 200, craterPx: [8, 60], smoothRoad: 1, shift: [-10, -115] }, tree: { thresh: 0.28, slopeMax: 0.62, line: 150 } },   // [isl] the stratovolcano is part of the baked terrain (src/run/terrain.js); [isl2] smoothRoad: the ground between legs at different heights is one smooth surface
   terrain: { ...terrain, fieldR: 800 }, shadowExtent: 75, riverSide: -1,   // a wide path field: the drop to the sea carries on to the edge of the map
@@ -361,21 +362,22 @@ MAPS.island = {
       A(36, 180, { tag: 'bridge' }),                                                  // 7 PIER HEAD: a 180 on the deck, no rails
       S(100, { tag: 'bridge' }),
       A(40, -90, { g: 3, gap: 0, dropR: 0, dropL: 9.5 }),                             // 8 Quay: left back onto the coast road
-      S(70, { g: 4 }),
-      A(150, 45, { g: 0, cliffW: 36, dropL: 7 }),                                           // 9 Black Sand: sweeper onto the beach
-      S(30), A(300, -12), A(300, 12), S(30, { cliffW: 14, dropL: 9.5 }),                // the beach, with a flat-out wiggle
+      S(70, { g: 4, rw: 3.5, tag: 'ledge', dropL: 11, cliffW: 5 }),                                              // [isl4] THE QUAY LEDGE: 7 m of road on the cliff edge, no rail
+      A(150, 45, { g: 0, cliffW: 36, dropL: 7, rw: 4.6 }),                                           // 9 Black Sand: sweeper onto the beach
+      S(20), A(70, -40, { tag: 'bridge2', gap: 1, dropL: 12, dropR: 12, cliffW: 14 }), A(60, 80, { tag: 'bridge2' }), A(70, -40, { tag: 'bridge2' }),   // [isl4] THE OLD TRESTLE: off the beach, an S out across the bay on timber, no rails (island_trestle.js)
+      S(20, { gap: 0, dropR: 0, cliffW: 14, dropL: 9.5 }),
       A(110, 45),                                                                     // 10 Reef: right along the south shore
       S(40),
       // --- the Fumarole Climb: up the flank round a sea inlet (on the left), along its cliff top, back down
       A(34, 90, { g: 4, dropL: 14 }), S(60, { g: 10 }), A(34, 90, { g: 8, dropL: 22 }),   // 11-12 Ascent: two rights up the flank
-      S(110, { g: 10, dropL: 0 }),
+      S(36, { g: 10, dropL: 0 }), A(16, 180, { g: 6, rw: 5.6 }), S(44, { g: 9, rw: 4.6 }), A(16, -180, { g: 6, rw: 5.6 }), S(30, { g: 10, rw: 4.6 }),   // [isl4] THE SWITCHBACKS: a right and a left hairpin stacked up the flank
       A(25, -180, { g: 6 }),                                                          // 13 Fumarole: left hairpin on the cinder slope
       S(170, { g: 7 }),
       S(60, { g: 1, dropL: 50, cliffW: 12, tag: 'rim' }), A(220, -14, { g: 0, tag: 'rim' }), S(90, { g: -1, tag: 'rim' }),   // the cliff top: nothing between the road and a 50 m drop to the inlet
       A(60, -76, { g: -6, bank: 0.035, dropL: 46 }),                                  // 14 Crater Drop: off-camber descending left over the inlet
       S(140, { g: -10, bank: 0, dropL: 36 }),
       A(18, 90, { g: -8, dropL: 26, cliffW: 16, rw: 5.6 }),                          // 15 Lava Foot: [isl4] a hard right at the foot of the 10 % descent, back on the coast (was R40)
-      S(100, { g: -10, dropL: 18, rw: 4.6 }), S(60, { g: -10, dropL: 11, cliffW: 14 }), S(10, { g: 0, dropL: 9.5 }),   // [isl4] rw back to 4.6 after the wider hairpin
+      S(100, { g: -10, dropL: 18, rw: 3.6, tag: 'ledge', cliffW: 5 }), S(60, { g: -10, dropL: 13, cliffW: 5, tag: 'ledge' }), S(10, { g: 0, dropL: 9.5, rw: 4.6, cliffW: 14 }),   // [isl4] THE LAVA LEDGE: narrow, no rail, an 18 m drop to the sea   // [isl4] rw back to 4.6 after the wider hairpin
       A(150, 34, { g: 0 }), A(48, 56),                                                // 16-17 Leeward: fast right that closes into a hard one
       S(150, { fit: true }),
       A(26, 180, { dropL: 0 }), S(60), A(26, -180),                                   // 18-19 BANYAN HAIRPINS: right, then left, linked by a short chute (inland, no drop)
