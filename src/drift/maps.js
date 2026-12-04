@@ -364,8 +364,8 @@ MAPS.island = {
       A(40, -90, { g: 3, gap: 0, dropR: 0, dropL: 9.5 }),                             // 8 Quay: left back onto the coast road
       S(70, { g: 4, rw: 3.5, tag: 'ledge', dropL: 11, cliffW: 5 }),                                              // [isl4] THE QUAY LEDGE: 7 m of road on the cliff edge, no rail
       A(150, 45, { g: 0, cliffW: 36, dropL: 7, rw: 4.6 }),                                           // 9 Black Sand: sweeper onto the beach
-      S(20), A(70, -40, { tag: 'bridge2', gap: 1, dropL: 12, dropR: 12, cliffW: 14 }), A(60, 80, { tag: 'bridge2' }), A(70, -40, { tag: 'bridge2' }),   // [isl4] THE OLD TRESTLE: off the beach, an S out across the bay on timber, no rails (island_trestle.js)
-      S(20, { gap: 0, dropR: 0, cliffW: 14, dropL: 9.5 }),
+      S(20), A(70, -40, { tag: 'bridge2', gap: 1, dropL: 12, dropR: 12, cliffW: 14, rw: 3.0 }), A(60, 80, { tag: 'bridge2' }), A(70, -40, { tag: 'bridge2' }),   // [isl4] round 3: 6 m between the curbs   // [isl4] THE OLD TRESTLE: off the beach, an S out across the bay on timber, no rails (island_trestle.js)
+      S(20, { gap: 0, dropR: 0, cliffW: 14, dropL: 9.5, rw: 4.6 }),
       A(110, 45),                                                                     // 10 Reef: right along the south shore
       S(40),
       // --- the Fumarole Climb: up the flank round a sea inlet (on the left), along its cliff top, back down

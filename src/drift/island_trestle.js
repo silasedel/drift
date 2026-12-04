@@ -43,7 +43,9 @@ export async function dressTrestle(level, A, seaY) {
   const sweep = (pts) => { const m = pts.length, base = p.length / 3;
     for (let i = ia; i <= ib; i++) { let acc = 0; for (let k = 0; k < m; k++) { const [t, y] = pts[k](i); if (k) acc += 0.3; road.pt(i, t, 0, q); p.push(q.x, tr.py[i] + road.lift[i] - t * Math.tan(road.bank[i]) + y, q.z); u.push(i * ds / 1.25, acc); } }
     for (let i = 0; i < ib - ia; i++) for (let k = 0; k < m - 1; k++) { const v = base + i * m + k, w = v + m; idx.push(v, w, v + 1, v + 1, w, w + 1); } };
-  for (const sd of [-1, 1]) sweep([(i) => [sd * (road.rw[i] + 0.04), 0.02], (i) => [sd * (road.rw[i] + 0.16), 0.02], (i) => [sd * (road.rw[i] + 0.16), -DEP], (i) => [sd * (road.rw[i] - 0.1), -DEP]]);
+  // [isl4] round 3: the deck ends in a low rounded timber curb, about a foot high, and nothing else: no walkway, no rail
+  const CW = 0.3, CH = 0.28, curbY = (d) => (d <= 0 || d >= CW ? 0 : CH * Math.pow(Math.sin(Math.PI * Math.min(1, d / CW * 1.15)), 0.6));
+  for (const sd of [-1, 1]) sweep([(i) => [sd * (road.rw[i] - 0.02), 0.0], ...[0.04, 0.08, 0.12, 0.16, 0.2, 0.24].map((d) => (i) => [sd * (road.rw[i] + d), curbY(d)]), (i) => [sd * (road.rw[i] + CW), 0.03], (i) => [sd * (road.rw[i] + CW), -DEP], (i) => [sd * (road.rw[i] - 0.1), -DEP]]);
   sweep([(i) => [-(road.rw[i] - 0.1), -DEP + 0.02], (i) => [road.rw[i] - 0.1, -DEP + 0.02]]);
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setIndex(idx); g.computeVertexNormals(); g.setAttribute('uv1', g.attributes.uv);
   const fm = new THREE.Mesh(g, mFascia); fm.castShadow = fm.receiveShadow = true; grp.add(fm);
@@ -73,6 +75,11 @@ export async function dressTrestle(level, A, seaY) {
   const bi = new THREE.InstancedMesh(bx, tidal(mDeck, seaY), beams.length);
   beams.forEach((b, j) => { E.set(0, b[6], b[8]); Q.setFromEuler(E); M.compose(V.set(b[0], b[1], b[2]), Q, S.set(b[3], b[4], b[5])); bi.setMatrixAt(j, M); });
   bi.castShadow = bi.receiveShadow = true; bi.name = 'isl4:trestle-beams'; grp.add(bi);
+  // the curb is the car's ground at the deck edge (a wheel rides up it; at a crawl it holds the wheel, faster the car hops it:
+  // game.js airPost via edgeLipU), past it the sea
+  const sA = ia * ds, sB = ib * ds, prevY = road.opts.edgeY, prevU = road.opts.edgeLipU;
+  road.opts.edgeY = (s, d, yRoad, trk, Tr, x, z) => { if (s >= sA && s <= sB) { if (d < CW) return yRoad + curbY(d); const yT = Tr ? Tr.height(x, z) : -1e9; return Math.max(yT, yRoad - DEP - (d - CW) * 12); } return prevY ? prevY(s, d, yRoad, trk, Tr, x, z) : null; };
+  road.opts.edgeLipU = (s, d) => { if (s >= sA && s <= sB) { const u = d / CW; return u > 0 && u < 0.55 ? u : -1; } return prevU ? prevU(s, d) : null; };
   level.root.add(grp);
   level.updaters.push((dt, t) => { if (mPile.userData.tidal) mPile.userData.tidal.uT.value = t || 0; });
   return { from: Math.round(ia * ds - road.sStart), to: Math.round(ib * ds - road.sStart), piles: piles.length, beams: beams.length };
