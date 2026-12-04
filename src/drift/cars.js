@@ -10,6 +10,26 @@ import { CAR_REAL } from './carspecs.js';
 const tireK = (R, wf) => { const kg = R.kg || 1400, perF = 2 * R.wF / (kg * wf), perR = 2 * R.wR / (kg * (1 - wf)); return (R.cmp === 'track' ? 1.05 : R.cmp === 'old' ? 0.95 : 1) * Math.pow(Math.sqrt(perF * perR), 0.15); };
 const TIRE_MEAN = (() => { const v = Object.values(CAR_REAL).filter((R) => R.wF && R.wR && R.wf).map((R) => tireK(R, R.wf)); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : 1; })();
 const G = 9.81, TAU = Math.PI * 2;
+// [phys] the rear differential's real hardware (carspecs diff) -> [torque-bias ratio, the light wheel's floor share (clutch
+// preload / viscous hump), preload Nm] for the LSD in vehicle.js. Lock % (lsdNN) -> TBR = (1 + L) / (1 - L). 'motors': one
+// motor per wheel, no differential: each wheel gets half the axle's torque whatever the other does (vehicle.js diffMotors).
+const DIFF = { open: [1, 0, 0], visc: [3, 0.2, 100], torsen: [3, 0.2, 100], clutch: [3.5, 0.25, 150], '2way': [5, 0.3, 200], active: [4, 0.25, 150] };
+// [phys] tire compound -> [rear sliding share of peak, fall-off rate past the peak]: bias-ply and period radials let go slowly
+// and keep more in a slide, track tires (Cup / Corsa / Trofeo / R888) and slicks peak hard and drop away (snappy). Street
+// radials ('old', 'summer') are the base every drift car was tuned on.
+const TIRES = { bias: [0.75, 0.6], old: [0.71, 0.9], summer: [0.71, 0.9], uhp: [0.7, 1.05], track: [0.67, 1.35], slick: [0.66, 1.5] };
+// [phys] yaw inertia from how the mass is laid out, relative to the plain wheelbase / track formula of vehicle.js setSpec:
+// body shell over its real length (overhangs), the engine lump where it sits (ahead of / behind the axles), the battery
+// spread through the wheelbase on an EV, unsprung mass at the axles. Normalized so the drift chassis (S13, S14, S15, AE86,
+// FC, FD) average 1; applied as ^0.6 on top of each car's TUNE yawInertia (a body kit's length is light, so not all of it).
+function izShape(d, sp, R) {
+  const wb = d.wheelbase || 2.6, tr = ((d.trackF || 1.55) + (d.trackR || 1.55)) / 2, wid = d.width || 1.8, xf = Math.min(wb / 2 + 1.0, d.front != null ? -d.front : (d.length || 4.5) / 2), xr = Math.max(-wb / 2 - 1.05, d.rear != null ? -d.rear : -(d.length || 4.5) / 2);   // (the shell's mass to ~1 m past each axle: a wide-body kit's long bumpers are light)
+  const L0 = String(sp.layout || '').toLowerCase(), ev = !!sp.electric;
+  const xe = ev ? 0 : R && R.eng === 'fm' ? wb / 2 - 0.55 : L0 === 'rear' ? -wb / 2 - 0.35 : L0 === 'mid' ? -wb / 2 + 0.65 : wb / 2 - 0.2;
+  const parts = [[0.5, (xf + xr) / 2, xf - xr, wid], [ev ? 0 : 0.2, xe, 0.6, 0.6], [ev ? 0.25 : 0.05, 0, wb * 0.8, tr], [0.075, wb / 2, 0.3, tr], [0.075, -wb / 2, 0.3, tr], [0.1, 0, 0.8, 1]];
+  const M = parts.reduce((a, q) => a + q[0], 0), xc = parts.reduce((a, q) => a + q[0] * q[1], 0) / M;
+  return parts.reduce((a, q) => a + q[0] * ((q[2] ** 2 + q[3] ** 2) / 12 + (q[1] - xc) ** 2), 0) / M / (wb * wb * 0.3 + tr * tr * 0.12) / 0.6898;
+}
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const map = (v, a, b, c, d) => c + (d - c) * clamp((v - a) / (b - a), 0, 1);
 
@@ -30,9 +50,9 @@ export const TUNE = {
   // 1980s twin-turbo: light, quick to rotate, nothing below the boost threshold and then all of it
   // [f40] no ABS (vehicle.js [abs]: brake hard while turning and the fronts lock and plow; the rears' brake keeps no share for the turn), strong engine braking, quick load
   // transfer and 3% less rear grip than the rest: a lift or a brake at the limit steps the tail out
-  veloce: { noAbs: true, brakeForceK: 0.9, engBrakeK: 2.5, loadRate: 22, rearGripK: 1.13, diffTBR: 2.5, muF: 1.08, muR: 1.17, slipPeakA: 0.135, steerLock: 0.533, steerRate: 6, spool: 1.5, boostLow: 0.4, boostAt: 0.4, boostBand: 0.18, boostExp: 1.7, cdA: 0.62, clA: 0.5, cgH: 0.4, yawInertia: 0.9, driftLimit: 0.6 },
+  veloce: { noAbs: true, brakeForceK: 0.9, engBrakeK: 2.5, loadRate: 22, rearGripK: 1.13, muF: 1.08, muR: 1.17, slipPeakA: 0.135, steerLock: 0.533, steerRate: 6, spool: 1.5, boostLow: 0.4, boostAt: 0.4, boostBand: 0.18, boostExp: 1.7, cdA: 0.62, clA: 0.5, cgH: 0.4, yawInertia: 0.9, driftLimit: 0.6 },
   // modern V12 flagship: wide, heavy, sticky, and the power keeps building all the way to 8700
-  tempesta: { diffTBR: 2.5, assistDamp: 0.24, muF: 1.2, muR: 1.3, slipPeakA: 0.13, slideR: 0.85, steerLock: 0.562, yawInertia: 1.06, cdA: 0.74, clA: 2.1, aeroBal: 0.34, cgH: 0.42, torqueLow: 0.55, torquePeak: 0.66, powerPeak: 0.92, driftLimit: 0.62, driveK: 0.84 },
+  tempesta: { assistDamp: 0.24, muF: 1.2, muR: 1.3, slipPeakA: 0.13, slideR: 0.85, steerLock: 0.562, yawInertia: 1.06, cdA: 0.74, clA: 2.1, aeroBal: 0.34, cgH: 0.42, torqueLow: 0.55, torquePeak: 0.66, powerPeak: 0.92, driftLimit: 0.62, driveK: 0.84 },
   // 1600 hp: downforce and sticky tires hide it until the turbos wake up
   // ---- [roster] the street cars added Dec 3 (real specs in the manifest; character here; checked with dev/driftrig.mjs + gripturn/swing/driftspeed/turnin)
   ae86: { muF: 1.0, muR: 1.07, slipPeakA: 0.16, tireSlide: 0.9, steerLock: 0.622, steerRate: 6.6, yawInertia: 0.95, cgH: 0.5, driveK: 0.96 },       // 940 kg on 185/60R14: little grip, nimble, a momentum car
@@ -94,7 +114,7 @@ export const TUNE = {
   gt500: { midGripR: 0.3, muF: 1.08, muR: 1.12, slipPeakA: 0.145, yawInertia: 1.1, cgH: 0.47, clA: 0.35, driftLimit: 0.68, gearGrip: 0.75, driveK: 0.85 },   // 1.9 t, 847 Nm: traction-limited, pushes in, smokes out
   viper: { midGripR: 0.3, muF: 1.14, muR: 1.16, slipPeakA: 0.13, tireSlide: 0.84, steerRate: 6.0, yawInertia: 1.0, cgH: 0.43, clA: 1.2, aeroBal: 0.4, shiftTime: 0.3, gearGrip: 0.95, driveK: 0.93 },   // Cup tires and downforce, no ESC: grips hard, lets go suddenly
   // ---- [cA] end
-  skoll: { diffTBR: 2.5, gearGrip: 0.8, assistDamp: 0.24, muF: 1.25, muR: 1.35, slipPeakA: 0.125, slideR: 0.84, steerLock: 0.599, spool: 2.4, boostLow: 0.48, boostAt: 0.3, boostBand: 0.22, boostExp: 1.3, cdA: 0.72, clA: 3.0, aeroBal: 0.34, cgH: 0.41, driftLimit: 0.6 },
+  skoll: { gearGrip: 0.8, assistDamp: 0.24, muF: 1.25, muR: 1.35, slipPeakA: 0.125, slideR: 0.84, steerLock: 0.599, spool: 2.4, boostLow: 0.48, boostAt: 0.3, boostBand: 0.22, boostExp: 1.3, cdA: 0.72, clA: 3.0, aeroBal: 0.34, cgH: 0.41, driftLimit: 0.6 },
 };
 
 export function buildSpec(car) {
@@ -131,6 +151,22 @@ export function buildSpec(car) {
     if (RL.wf && !S.noRealBias) S.frontBias = RL.wf;
     if (RL.rs && S.rearSteer == null) S.rearSteer = RL.rs * Math.PI / 180;
   }
+  // [phys] each car's real hardware (carspecs.js): compound, differential, AWD centre, mass layout, roll stiffness split
+  const T0 = TUNE[car.id] || {}, cmp = TIRES[(RL && RL.cmp) || 'summer'] || TIRES.summer;
+  if (S.rearSlide == null) S.rearSlide = cmp[0];
+  if (S.tireFall == null) S.tireFall = cmp[1];
+  if (T0.tireSlide == null && !(sp.tune && sp.tune.tireSlide != null)) S.tireSlide *= cmp[0] / 0.71;
+  if (RL && RL.diff && T0.diffTBR == null) {
+    const L = /^lsd(\d+)/.exec(RL.diff), q = L ? [(1 + L[1] / 100) / (1 - L[1] / 100), 0.2, 120] : DIFF[RL.diff];
+    if (RL.diff === 'motors') S.diffMotors = true; else if (q) { S.diffTBR = q[0]; S.diffMinShare = S.diffMinShare ?? q[1]; S.diffPreload = S.diffPreload ?? q[2]; }
+  }
+  if (RL && RL.ctr && S.drivetrain === 'AWD' && T0.awd == null) {
+    if (RL.ctr === 'coupled') Object.assign(S, { awd: 'coupled', awdBase: RL.ctrF ?? 0.4, awdMaxFront: 0.6, awdRate: 4, awdSlip0: 0.02, awdSlipK: 0.15 });   // viscous / DCCD centre: the base split, then the coupling locks toward the axle that grips
+    else if (RL.ctr === 'haldex') Object.assign(S, { awd: 'coupled', awdBase: 0.3, awdMaxFront: 0.6, awdRate: 8 });                                     // Haldex: rear-biased, clutches the fronts in on slip
+    else if (RL.ctr === 'motors') S.awdMotors = true;                                                                                                    // EV: each axle's motor turns at its own wheels' speed
+  }
+  S.yawInertia *= Math.pow(izShape(d, sp, RL), 0.6);
+  if (T0.rollF == null) S.rollF = clamp(0.57 + (S.frontBias - 0.534), 0.46, 0.64);   // roll stiffness tracks the weight split (front share + a fixed understeer margin, as set on the drift chassis)
   S.tyreSlide = S.tireSlide; if (S.tireFall) S.tyreFall = S.tireFall;   // the vehicle model's own names
   // [hs3] no traction or stability control: the balance comes from the tires. The rears grip 12% more than the fronts
   // relative to their load (x1.04 x1.12), so at the limit of a normal corner the nose runs wide first (understeer) and the

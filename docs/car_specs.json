@@ -1529,6 +1529,7 @@
       "tireR": "275 mm wide, 35 series, 21 in (Pirelli P Zero)",
       "tireCompound": "summer UHP",
       "drivetrain": "AWD, front motor 166 kW + rear motor 282 kW; N Torque Distribution (11 front/rear settings), rear e-LSD",
+      "diff": "rear e-LSD (electronically controlled clutch LSD); front open",
       "gearbox": {
         "type": "single-speed reduction; N e-shift simulates an 8-speed DCT (shift jolts, virtual revs)"
       },
@@ -1564,6 +1565,7 @@
       "tireR": "305 mm wide, 30 series, 21 in (Pirelli P Zero Trofeo RS)",
       "tireCompound": "Trofeo RS (semi-slick, track)",
       "drivetrain": "AWD, front and rear PSM motors, Porsche Torque Vectoring Plus",
+      "diff": "rear PTV Plus electronically controlled locking differential; front open",
       "gearbox": {
         "type": "2-speed rear transmission (1st about 15.5:1, 2nd 8.05:1), single-speed front",
         "ratioR": [
@@ -1604,6 +1606,7 @@
       "tireR": "315 mm wide, 30 series, 21 in (Michelin Pilot Sport Cup 2 R)",
       "tireCompound": "Cup 2 R (track)",
       "drivetrain": "AWD, four motors (one per wheel), All-Wheel Torque Vectoring 2",
+      "diff": "one motor per wheel (no mechanical differentials)",
       "gearbox": {
         "type": "single-speed reductions"
       },
@@ -1641,6 +1644,7 @@
       "tireR": "275 mm wide, 35 series, 21 in run-flat",
       "tireCompound": "summer",
       "drivetrain": "RWD, Torsen LSD",
+      "diff": "Torsen LSD",
       "gearbox": {
         "type": "10-speed automatic (Aisin AWR10L65)",
         "ratios": [
@@ -1689,6 +1693,7 @@
       "tireR": "205 mm wide, 45 series, 16 in",
       "tireCompound": "period street radial",
       "drivetrain": "AWD, epicyclic centre differential 47:53 with a viscous coupling, Torsen rear",
+      "diff": "front open, Torsen rear; viscous-coupled centre 47:53",
       "gearbox": {
         "type": "5-speed manual",
         "ratios": [
@@ -1733,6 +1738,7 @@
       "tireR": "225 mm wide, 45 series, 17 in",
       "tireCompound": "summer",
       "drivetrain": "AWD, DCCD centre differential 41:59, front helical / rear Torsen LSDs",
+      "diff": "front helical LSD, rear Torsen; DCCD centre 41:59",
       "gearbox": {
         "type": "6-speed manual",
         "ratios": [
@@ -1777,6 +1783,7 @@
       "tireR": "295 mm wide, 35 series, 18 in (Toyo Proxes R888R)",
       "tireCompound": "R888R semi-slick (track)",
       "drivetrain": "AWD, Sadev front and rear differentials, hydraulic handbrake",
+      "diff": "Sadev plated clutch LSDs front and rear (est)",
       "gearbox": {
         "type": "Sadev SC90-24 6-speed sequential"
       },
@@ -1813,6 +1820,7 @@
       "tireR": "racing slick, 18 in (GT4)",
       "tireCompound": "race: slicks",
       "drivetrain": "RWD, LSD",
+      "diff": "clutch-type LSD (est)",
       "gearbox": {
         "type": "6-speed sequential (est)"
       },
@@ -1850,6 +1858,7 @@
       "tireR": "racing slick 31/71-18",
       "tireCompound": "race: slicks",
       "drivetrain": "RWD, mechanical LSD",
+      "diff": "mechanical plated LSD",
       "gearbox": {
         "type": "6-speed sequential (Xtrac), paddles"
       },
@@ -1887,6 +1896,7 @@
       "tireR": "racing slick 31/71-18",
       "tireCompound": "race: slicks",
       "drivetrain": "RWD, transaxle, mechanical LSD",
+      "diff": "mechanical plated LSD",
       "gearbox": {
         "type": "6-speed sequential transaxle (Hewland)"
       },
@@ -1924,6 +1934,7 @@
       "tireR": "racing slick, 18 in (LMP1)",
       "tireCompound": "race: slicks",
       "drivetrain": "RWD, mid engine",
+      "diff": "plated clutch LSD (est)",
       "gearbox": {
         "type": "6-speed sequential, paddles"
       },
@@ -1964,6 +1975,7 @@
       "tireCompound": "race: slicks",
       "engine": "3.7 L 120-degree V6 TDI, one Garrett variable-geometry turbo, closed-cockpit coupe",
       "drivetrain": "RWD, mid engine",
+      "diff": "plated clutch LSD (est)",
       "gearbox": {
         "type": "6-speed sequential (est)"
       },

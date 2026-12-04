@@ -415,10 +415,18 @@ export class Vehicle {
     // ~0.1 s, which pull the nose straight and take the slide's power away. Otherwise a fixed split (S.rearSplit; the Model S
     // Plaid's front motor). No traction control on any of them.
     let rearSplit = 1;
+    // [phys] an EV's front motor turns with the FRONT wheels (S.awdMotors): while the rears spin up in a slide its torque stays
+    // at what the road speed gives (the rear motor's falls into its power limit), so the front axle keeps pulling the car
+    // straight along the way the front wheels point
+    this.frontMotorK = 1;
+    if (S.awdMotors && elec && ratio > 0) { const rpmF = Math.max(0, u) / wR * ratio * 60 / TAU, tR = this.torqueAt(Math.max(1, engRpm)); this.frontMotorK = tR > 1 ? clamp(this.torqueAt(Math.max(1, rpmF)) / tR, 0, 3) : 1; }
     if (S.drivetrain === 'AWD') {
-      if (S.awd === 'attesa') {
-        const srR = (this.wRear * wR - u) / Math.max(Math.abs(u), 3);
-        const want = clamp((srR - (S.awdSlip0 ?? 0.04)) / (S.awdSlipK ?? 0.1), 0, 1) * (S.awdMaxFront ?? 0.5);
+      // [phys] 'coupled' (a viscous / DCCD / Haldex centre: the Delta, the STI, the Aventador) is the same idea from a base
+      // split (awdBase, the front share with no slip): the faster the rears turn than the fronts, the more goes forward
+      if (S.awd === 'attesa' || S.awd === 'coupled') {
+        const srR = (this.wRear * wR - u) / Math.max(Math.abs(u), 3), base = S.awdBase ?? 0;
+        const want = base + clamp((srR - (S.awdSlip0 ?? 0.04)) / (S.awdSlipK ?? 0.1), 0, 1) * ((S.awdMaxFront ?? 0.5) - base);
+        if (this.awdF == null) this.awdF = base;
         this.awdF = (this.awdF || 0) + (want - (this.awdF || 0)) * Math.min(1, dt * (want > (this.awdF || 0) ? (S.awdRate ?? 10) : 3));
         rearSplit = 1 - this.awdF;
       } else rearSplit = S.rearSplit;
@@ -458,7 +466,7 @@ export class Vehicle {
       const syn = (vyw / den) / S.slipPeakA;
       // non-driven (or part-driven) front: longitudinal force is commanded, lateral takes what is left of the ellipse
       let cmd = -Math.sign(vxw) * brakeF * biasF * 0.5 * (Math.abs(vxw) < 0.4 ? Math.abs(vxw) / 0.4 : 1);
-      if (rearSplit < 1) cmd += driveT * (1 - rearSplit) * 0.5 / wR;
+      if (rearSplit < 1) cmd += driveT * (1 - rearSplit) * 0.5 / wR * (S.awdMotors && driveT > 0 ? this.frontMotorK : 1);
       // ABS: braking while the tire is also cornering keeps a share of the circle for the turn (slip held near its peak
       // instead of locking), so a keyboard brake mid-corner still steers
       const capX = cap * muX, absK = cmd * vxw < 0 ? 1 - (S.absLat ?? 0.4) * Math.min(1, Math.abs(syn)) : 1;
@@ -498,6 +506,9 @@ export class Vehicle {
       // the lighter-loaded wheel can react, times the bias ratio. Hard cornering unloads the inside rear, so floored power
       // spins it up instead of overpowering the loaded outside tire. A mechanical part, not an aid.
       const TBR = S.diffTBR;   // [tt] diffMinShare: a floor on the light wheel's share (clutch-type preload), see cars.js
+      // [phys] one motor per wheel (S.diffMotors, no differential): each wheel gets half the axle's torque; the light wheel
+      // can react only its own grip, the rest of its half spins it up and is lost, the loaded wheel still gets its half
+      if (S.diffMotors && Tdrive > 0) Tdrive = Math.min(Tdrive, Tdrive * 0.5 + Math.min(rk[0][2], rk[1][2]) * muX * wR);
       if (TBR && Tdrive > 0) { const cMin = Math.max(Math.min(rk[0][2], rk[1][2]), (S.diffMinShare ?? 0) * (rk[0][2] + rk[1][2]) * 0.5) * muX * wR; Tdrive = Math.min(Tdrive, cMin * (1 + TBR) + (S.diffPreload ?? 150)); }
       let w = this.wRear;
       const N = 3, hdt = dt / N;
