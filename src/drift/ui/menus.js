@@ -739,17 +739,20 @@ export class Menus {
     const lay = ev ? (/three|tri/i.test(inf.engine || '') ? 'Tri-motor electric' : /two|dual/i.test(inf.engine || '') ? 'Dual-motor electric' : 'Electric') : ({ FR: 'Front-engine', MR: 'Mid-engine', RR: 'Rear-engine' }[c.layout] || '');
     const dt = `${lay ? lay + ', ' : ''}${c.drivetrain === 'AWD' ? 'all-wheel drive' : 'rear-wheel drive'}`;
     const [top, tu] = this.speed(r.topKmh || sp.topKmh);
-    const row = (k, v) => (v ? `<div class="fs-row"><span>${k}</span><b>${v}</b></div>` : '');
+    // [garage] the same eight rows for every car (a dash where a figure is unknown) and every value held to its row's height
+    // (one line; the engine, drivetrain and gearbox two), so the card never changes size from car to car; the full text is the tooltip
+    const tip = (t) => esc(String(t || '').replace(/<[^>]*>/g, '').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim());
+    const row = (k, v, two) => `<div class="fs-row${two ? ' two' : ''}"><span>${k}</span><b title="${tip(v)}">${v || '<i>–</i>'}</b></div>`;
     return `<div class="fs-grid">
       ${row('TORQUE', tq + (inf.torqueRpm ? ` <small>@ ${rpm(inf.torqueRpm)}</small>` : ''))}
       ${row('PEAK POWER', ev ? '' : rpm(inf.powerRpm))}
       ${row('BALANCE', wf)}
-      ${row('ENGINE', inf.engine ? `<i>${esc(inf.engine)}</i>` : '')}
-      ${row('DRIVETRAIN', `<i>${esc(dt)}</i>`)}
-      ${row('GEARBOX', `<i>${esc(inf.gearbox || (c.gears ? c.gears + '-speed' : ''))}</i>`)}
+      ${row('ENGINE', inf.engine ? `<i>${esc(inf.engine)}</i>` : '', true)}
+      ${row('DRIVETRAIN', `<i>${esc(dt)}</i>`, true)}
+      ${row('GEARBOX', inf.gearbox || c.gears ? `<i>${esc(inf.gearbox || c.gears + '-speed')}</i>` : '', true)}
       ${row('TOP SPEED', top ? `${num(top)} <u>${tu}</u>` : '')}
       ${row('YEARS', inf.years ? `<i>${esc(inf.years)}</i>` : '')}
-    </div>${inf.fact ? `<div class="fs-fact">${esc(inf.fact)}</div>` : ''}`;
+    </div>`;
   }
 
 

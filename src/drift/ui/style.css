@@ -765,6 +765,38 @@ canvas#game { position: fixed; inset: 0; width: 100vw; height: 100vh; display: b
   .fg-stats { display: grid; }
   .fg-stats > .fg-rating { display: grid; }
 }
+/* [garage] one card size for every car, rating and specs alike: the specs sheet always has the same eight rows, each a
+   fixed height (the engine, drivetrain and gearbox two lines, the rest one); longer values end in an ellipsis (full text on hover) */
+.fs-row { height: 1.72rem; padding: 0; align-items: center; overflow: hidden; }
+.fs-row:first-child { padding-top: 0; }
+.fs-row b { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.2; }
+.fs-row.two { height: 2.55rem; }
+.fs-row.two b { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.1; }
+.fs-row.two b i { font-size: 0.78rem; }
+.fs-row b i, .fs-row b small { white-space: inherit; }
+.fg-stats.show-specs > .fg-rating { display: block; }             /* the hidden pane keeps its space in both tabs */
+@media (max-height: 520px) {
+  .fs-row { height: 1.38rem; padding: 0; }
+  .fs-row.two { height: 2.15rem; }
+}
+@media (max-aspect-ratio: 3/2) {
+  .fg-stats.show-specs > .fg-rating { display: grid; }
+  .fs-grid { grid-auto-rows: auto; }
+  .fs-row, .fs-row:first-child { height: 1.72rem; padding: 0; }
+  .fs-row.two { height: 2.55rem; }
+}
+@media (max-aspect-ratio: 3/2) and (max-width: 520px) {
+  /* a phone held upright: two columns of specs (three left every value a few letters long) */
+  .fs-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 0.8rem; }
+  .fs-row { grid-template-columns: 4.4rem minmax(0, 1fr); gap: 0.4rem; }
+  .fs-row span { font-size: 0.54rem; letter-spacing: 0.12em; }
+  .fs-row b { font-size: 0.98rem; }
+  .fs-row b i { font-size: 0.74rem; }
+  /* the bottom bar in two rows (paints on top), so nothing runs off the right edge and the page never scrolls sideways */
+  .fm-garage { overflow-x: hidden; }
+  .fg-bottom { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "paint paint" "left acts"; row-gap: 0.45rem; padding: 0; }
+  .fg-paintbox { grid-area: paint; } .fg-left { grid-area: left; } .fg-acts { grid-area: acts; gap: 0.6rem; }
+}
 
 /* map select */
 .fm-maps .fm-body { display: flex; align-items: center; overflow: hidden; }
