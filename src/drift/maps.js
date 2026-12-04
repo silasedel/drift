@@ -475,8 +475,9 @@ const sakuraRail = (side, s, fall, tr) => {
   if (tr && tr.tags.some((g) => g.tag === 'tunnel' && s > g.s0 - 2 && s < g.s1 + 2)) return 'hide';   // tunnel: the lining is the wall
   if (tr && tr.tags.some((g) => g.tag === 'bridge' && s > g.s0 - 15 && s < g.s1 + 15)) return 'hide';                            // bridge: its own parapet, carried 16 m onto each approach [coll]
   if (tr && tr.tags.some((g) => g.tag === 'bridge' && s > g.s0 - 48 && s < g.s1 + 48)) return 'rail';                            // [coll] and a guardrail on from there: no open gap at either end
-  // [gapB] the rockfall shed and the stone-walled gutter: the hill side is their wall (drawn by dress_sakura.js), a barrier
-  if (tr && fall < 2.2 && tr.tags.some((g) => (g.tag === 'shed' || g.tag === 'gutter') && s > g.s0 - 1 && s < g.s1 + 1)) return 'hide';
+  // [gapB] the rockfall shed: the hill side is its back wall (drawn by dress_sakura.js), a barrier. (The gutter's stone wall
+  // only faces the cut where the bank is high, so the gutter keeps the open verge like the rest.)
+  if (tr && fall < 2.2 && tr.tags.some((g) => g.tag === 'shed' && s > g.s0 - 1 && s < g.s1 + 1)) return 'hide';
   if (tr && tr.tags.some((g) => g.tag === 'shed' && s > g.s0 - 20 && s < g.s1 + 20)) return 'rail';                              // the valley side of the shed: a rail inside its columns
   if (SAKURA_OPEN.some(([a, b, sd]) => sd === side && s > a && s < b)) return 'open';
   if (fall < 2.2) return 'open';                                    // the hill side and level verges: a ditch or the cut bank, no rail

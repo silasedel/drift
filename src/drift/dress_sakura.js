@@ -680,8 +680,22 @@ async function buildGutterWall(level, A) {
     const h = hillSide(level, R), list = []; for (let q = R.s0; q <= R.s1; q += 1) list.push(q);
     const rw = tr.val('rw', (R.s0 + R.s1) / 2), side = (pts) => (h > 0 ? pts : pts.map(([t, y]) => [-t, y]).reverse());
     const gut = side([[rw + 0.05, -0.01], [rw + 0.18, -0.42], [rw + 0.7, -0.42], [rw + 0.82, 0.12], [rw + 1.0, 0.12]]);
-    const wall = side([[rw + 1.0, 0.05], [rw + 2.3, 4.6], [rw + 4.2, 4.9]]);
-    for (const [g, m, n] of [[sweep(tr, list, gut), mG, 'gapB:gutter'], [sweep(tr, list, wall), mS, 'gapB:ishigaki']]) { const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = true; o.name = n; level.root.add(o); }
+    // [gapB] the wall faces the cut bank only: at every metre it rises (battered) to where the bank's ground is and its top
+    // tucks 0.6 m into the slope, so it never stands up out of the hillside as a free wall (the user's "mountain edge
+    // glitch"); where the bank is lower than 0.7 m there is no wall at all, only the gutter
+    const T = level.terrain, pos = [], uv = [], idx = []; let prev = -1;
+    for (const q of list) {
+      const hd = tr.heading(q), rx = -Math.cos(hd) * h, rz = Math.sin(hd) * h, cx = tr.x(q), cz = tr.z(q), y0 = tr.y(q);
+      let top = 0; for (const d of [1.6, 2.4, 3.2]) top = Math.max(top, T.height(cx + rx * (rw + d), cz + rz * (rw + d)) - y0);
+      top = Math.min(4.6, top);
+      if (top < 0.7) { prev = -1; continue; }
+      const k = pos.length / 3, foot = rw + 1.0, run = Math.min(1.3, top * 0.28);
+      for (const [t, y, v] of [[foot, 0.05, 0], [foot + run, top, top], [foot + run + 1.6, top - 0.6, top + 1.6]]) { pos.push(cx + rx * t, y0 + y, cz + rz * t); uv.push(q, v); }
+      if (prev >= 0) for (let j = 0; j < 2; j++) idx.push(prev + j, k + j, prev + j + 1, prev + j + 1, k + j, k + j + 1);
+      prev = k;
+    }
+    const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); wg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); wg.setIndex(idx); wg.computeVertexNormals();
+    for (const [g, m, n] of [[sweep(tr, list, gut), mG, 'gapB:gutter'], [wg, mS, 'gapB:ishigaki']]) { const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = true; o.name = n; level.root.add(o); }
   }
   return { runs: runs.length };
 }
