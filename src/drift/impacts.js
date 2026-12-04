@@ -9,8 +9,9 @@
 //     the vertices round the hit are pushed back from the road (deeper and wider the harder the hit, capped), the nearest
 //     posts lean back, and a scrape decal is left on the face. Concrete and circuit walls take the scrape marks only.
 //   Water-filled barriers (circuits): addBlocks(list) builds the molded plastic barriers as one instanced mesh; each one is
-//     a 450 kg body the car shoves, turns and squashes a little (and scuffs): they slow the car, never stop it like a wall.
+//     a 600 kg rigid body (propphys.js) the car shoves, turns and squashes a little (and scuffs): they slow the car, never stop it like a wall.
 import * as THREE from 'three';
+import { propsFor } from './propphys.js';   // [props] the barriers are rigid bodies there
 
 const _m = new THREE.Matrix4(), _r = new THREE.Matrix4(), _t = new THREE.Matrix4(), _ax = new THREE.Vector3(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color(), UP = new THREE.Vector3(0, 1, 0);
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
@@ -231,64 +232,32 @@ export class Impacts {
 
   // ------------------------------------------------------------------ water-filled plastic barriers (circuits)
   // list: [{ x, y, z, yaw, red }] centres of the barriers' feet; yaw turns local x (the length) onto the row: heading - PI/2
+  // [props] Each barrier is a 600 kg rigid body in propphys.js (box 1.48 x 0.6 m, the molded shell's footprint without the
+  // interlock knuckles): it slides on its base against the ground's friction, turns, and is stopped by its neighbours (box
+  // contacts, never passing through) and the tire wall behind. Here: the look (rocking on its base, squash, scuffs).
   addBlocks(list) {
     if (!list.length) return;
     const geo = waterBarrierGeometry(), tex = barrierTexture();
     const mat = new THREE.MeshStandardMaterial({ map: tex, vertexColors: true, roughness: 0.55, metalness: 0, envMapIntensity: 0.8, side: THREE.DoubleSide });   // (double-sided: the hand-built parts light right whichever way they wind)
     const im = new THREE.InstancedMesh(geo, mat, list.length); im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false; im.name = 'impacts:water-barriers';
-    const RED = new THREE.Color(0xb8231b), WHITE = new THREE.Color(0xe9e6de);
-    const items = list.map((b, i) => ({ i, x: b.x, y: b.y, z: b.z, yaw: b.yaw, x0: b.x, y0: b.y, z0: b.z, yaw0: b.yaw, vx: 0, vz: 0, w: 0, tilt: 0, tw: 0, sq: 0, dirt: 0, col: (b.red ? RED : WHITE).clone().multiplyScalar(0.92 + Math.random() * 0.1), awake: false }));
+    const RED = new THREE.Color(0xb8231b), WHITE = new THREE.Color(0xe9e6de), W = propsFor(this.level);
+    const sync = (b) => { this._blockMatrix(im, b); im.userData.dirty = true; };
+    const tick = (h, b) => { b.tw += (-60 * b.tilt - 7 * b.tw) * h; b.tilt += b.tw * h; if (Math.abs(b.tilt) < 0.003 && Math.abs(b.tw) < 0.02) { b.tilt = 0; b.tw = 0; return false; } return true; };   // rocks on its base and settles
+    const onCarHit = (dv, b) => { if (dv > 1.5) { b.sq = Math.min(0.16, b.sq + dv * 0.012); b.tw += (dv * 0.25) * (Math.random() < 0.5 ? 1 : -1); b.dirt = Math.min(0.35, b.dirt + 0.08); this._blockColor(b); } };
+    const onReset = (b) => { b.tilt = b.tw = 0; };
+    const items = list.map((o, i) => W.add({ kind: 'block', shape: 'box', hx: 0.74, hz: 0.3, hh: 0.5, i, x: o.x, y: o.y, z: o.z, yaw: o.yaw, tilt: 0, tw: 0, sq: 0, dirt: 0, col: (o.red ? RED : WHITE).clone().multiplyScalar(0.92 + Math.random() * 0.1), clampRoad: true, mesh: im, sync, tick, onCarHit, onReset }));
     for (const it of items) { this._blockMatrix(im, it); im.setColorAt(it.i, it.col); }
     im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true;
     this.level.root.add(im);
-    this.blocks = { mesh: im, items, awake: new Set() };
+    this.blocks = { mesh: im, items };
   }
   _blockMatrix(im, it) {
+    const y = it.cy !== undefined ? it.cy - it.hh : it.y;
     _q.setFromAxisAngle(UP, it.yaw); if (it.tilt) { _ax.set(Math.cos(it.yaw), 0, -Math.sin(it.yaw)); const q2 = new THREE.Quaternion().setFromAxisAngle(_ax, it.tilt); _q.premultiply(q2); }
-    _m.compose(_p.set(it.x, it.y, it.z), _q, _s.set(1, 1 - it.sq * 0.25, 1 - it.sq)); im.setMatrixAt(it.i, _m);
+    _m.compose(_p.set(it.x, y, it.z), _q, _s.set(1, 1 - it.sq * 0.25, 1 - it.sq)); im.setMatrixAt(it.i, _m);
   }
-  // car outline vs every barrier near it: an impulse between two masses (the car ~1300 kg, a filled barrier ~450 kg)
-  collideBlocks(v, c8) {
-    const B = this.blocks; if (!B) return;
-    const sh = Math.sin(v.h), ch = Math.cos(v.h), S = v.S, hl = S.length / 2, hw = S.width / 2, c0 = (v.lf - v.lr) / 2, cx = v.x + sh * c0, cz = v.z + ch * c0, mc = S.mass, mb = 450;
-    const HX = 0.78, HZ = 0.3;   // barrier half length (local x, along the row), half depth (local z)
-    for (const it of B.items) {
-      const dx0 = it.x - cx, dz0 = it.z - cz; if (dx0 * dx0 + dz0 * dz0 > (hl + 1.2) ** 2) continue;
-      // barrier frame: local u along the row (sin yaw, cos yaw), w across it
-      const ux = Math.cos(it.yaw), uz = -Math.sin(it.yaw), wx = -uz, wz = ux;   // local x (the barrier's length) and local z in the world
-      let best = null;
-      for (let k = 0; k < 4; k++) {   // car corners inside the barrier
-        const px = c8[k * 2] - it.x, pz = c8[k * 2 + 1] - it.z, lu = px * ux + pz * uz, lw = px * wx + pz * wz;
-        const eu = HX - Math.abs(lu), ew = HZ - Math.abs(lw); if (eu <= 0 || ew <= 0) continue;
-        const pen = Math.min(eu, ew), n = ew < eu ? [wx * Math.sign(lw || 1), wz * Math.sign(lw || 1)] : [ux * Math.sign(lu || 1), uz * Math.sign(lu || 1)];
-        if (!best || pen > best.pen) best = { pen, nx: n[0], nz: n[1], px: c8[k * 2], pz: c8[k * 2 + 1] };
-      }
-      for (let k = 0; k < 4; k++) {   // barrier corners inside the car
-        const lx = (k & 1 ? HX : -HX), lz = (k & 2 ? HZ : -HZ), qx = it.x + ux * lx + wx * lz, qz = it.z + uz * lx + wz * lz;
-        const dx = qx - cx, dz = qz - cz, lf = dx * sh + dz * ch, lr = dx * -ch + dz * sh, ef = hl - Math.abs(lf), er = hw - Math.abs(lr); if (ef <= 0 || er <= 0) continue;
-        const pen = Math.min(ef, er); let nx, nz; if (ef < er) { const s = lf > 0 ? 1 : -1; nx = -sh * s; nz = -ch * s; } else { const s = lr > 0 ? 1 : -1; nx = ch * s; nz = -sh * s; }
-        if (!best || pen > best.pen) best = { pen, nx, nz, px: qx, pz: qz };   // n: from the barrier toward the car
-      }
-      if (!best) continue;
-      const { nx, nz, px, pz } = best, pen = Math.min(best.pen, 0.5);
-      const rxp = px - v.x, rzp = pz - v.z, rbx = px - it.x, rbz = pz - it.z;
-      const vcx = v.vx + v.r * rzp, vcz = v.vz - v.r * rxp, vbx = it.vx + it.w * rbz, vbz = it.vz - it.w * rbx;
-      const vn = (vcx - vbx) * nx + (vcz - vbz) * nz;
-      // positions: most of the overlap goes to the light one
-      const kc = mb / (mc + mb); v.x += nx * pen * kc; v.z += nz * pen * kc; it.x -= nx * pen * (1 - kc); it.z -= nz * pen * (1 - kc);
-      if (vn < 0) {
-        const Ib = mb * (HX * HX * 4 + HZ * HZ * 4) / 12, rn = rzp * nx - rxp * nz, rnb = rbz * nx - rbx * nz;
-        const j = -(1 + 0.12) * vn / (1 / mc + 1 / mb + rn * rn / v.Iz + rnb * rnb / Ib);
-        v.vx += j * nx / mc; v.vz += j * nz / mc; v.r += rn * j / v.Iz;
-        it.vx -= j * nx / mb; it.vz -= j * nz / mb; it.w -= rnb * j / Ib;
-        const hit = j / mc; if (hit > (v.lastImpact || 0) * 0.6) v.lastImpact = Math.max(v.lastImpact || 0, Math.min(hit, 2.5));   // a dull thump, never the wall's crash
-        const dvB = j / mb; if (dvB > 2) { it.sq = Math.min(0.16, it.sq + dvB * 0.012); it.tw += (dvB * 0.25) * (Math.random() < 0.5 ? 1 : -1); it.dirt = Math.min(0.35, it.dirt + 0.08); this._blockColor(it); }
-        // interlocked neighbours take some of it
-        for (const d of [-1, 1]) { const nb = B.items[it.i + d]; if (nb && Math.hypot(nb.x - it.x, nb.z - it.z) < 2.2) { nb.vx += it.vx * 0.3; nb.vz += it.vz * 0.3; nb.w += it.w * 0.2; B.awake.add(nb); } }
-      }
-      B.awake.add(it);
-    }
-  }
+  // [props] the car against the barriers, tire stacks and cones: propphys.js (an impulse between the two masses)
+  collideBlocks(v) { if (this.level.props) this.level.props.collideCar(v); }
   _blockColor(it) { const im = this.blocks.mesh; _c.copy(it.col).multiplyScalar(1 - it.dirt); im.setColorAt(it.i, _c); im.instanceColor.needsUpdate = true; }
 
   // ------------------------------------------------------------------ per frame
@@ -306,31 +275,11 @@ export class Impacts {
       this._applyBend(B); if (!B.live) this.bends.splice(i, 1);
     }
     if (this.scatDirty && this.level.scatter) { if (++this.scatDirty > 2 || !this.bends.length) { this.level.scatter.update(this.level.focusS || 0, true); this.scatDirty = 0; } }
-    const B = this.blocks;
-    if (B && B.awake.size) {
-      const road = this.level.road, S = this._sS || (this._sS = {});
-      for (const it of B.awake) {
-        const sp = Math.hypot(it.vx, it.vz), dec = 6 * dt;   // sliding on its base and dragging its neighbours: ~0.6 g
-        if (sp > dec) { it.vx -= it.vx / sp * dec; it.vz -= it.vz / sp * dec; } else { it.vx = it.vz = 0; }
-        it.w *= Math.exp(-dt * 4); it.x += it.vx * dt; it.z += it.vz * dt; it.yaw += it.w * dt;
-        it.tw += (-60 * it.tilt - 7 * it.tw) * dt; it.tilt += it.tw * dt;   // rocks on its base and settles
-        if (road) {
-          if (it.s == null) it.s = this.level.track.project(it.x, it.z, -1, {}).s;
-          const q = road.project(it.x, it.z, it.s, S), i = Math.max(0, Math.min(road.n - 1, Math.round(q.s / road.ds))), lim = road.rw[i] + road.railOff - 0.32; it.s = q.s;
-          if (Math.abs(q.t) > lim) { const P = road.pose(q.s, 0, this._sP || (this._sP = {})), dx = it.x - P.x, dz = it.z - P.z, l = Math.hypot(dx, dz) || 1; it.x = P.x + dx / l * lim; it.z = P.z + dz / l * lim; it.vx *= 0.3; it.vz *= 0.3; it.w *= 0.5; }   // stopped by the wall behind
-          road.surface(it.x, it.z, q.s, S); if (Number.isFinite(S.y)) it.y = S.y;
-        }
-        this._blockMatrix(B.mesh, it);
-        if (!it.vx && !it.vz && Math.abs(it.w) < 0.01 && Math.abs(it.tilt) < 0.003 && Math.abs(it.tw) < 0.02) { it.tilt = 0; this._blockMatrix(B.mesh, it); B.awake.delete(it); }
-      }
-      B.mesh.instanceMatrix.needsUpdate = true;
-    }
   }
   // restart: posts stand again, barriers go home (dents and scrape marks stay: the rail is the same rail)
   reset() {
     for (const B of this._bent) { B.th = 0; this._applyBend(B); B.o.down = false; } this._bent.length = 0; this.bends.length = 0;
     if (this.scatDirty && this.level.scatter) { this.level.scatter.update(this.level.focusS || 0, true); this.scatDirty = 0; }
-    const K = this.blocks; if (K) { for (const it of K.items) { it.x = it.x0; it.y = it.y0; it.z = it.z0; it.yaw = it.yaw0; it.vx = it.vz = it.w = it.tilt = it.tw = 0; this._blockMatrix(K.mesh, it); } K.awake.clear(); K.mesh.instanceMatrix.needsUpdate = true; }
   }
 }
 

@@ -9,6 +9,7 @@ import { RNG } from '../core/noise.js';
 import { dressRoadside } from './dress.js';
 import { loadBackdrop } from './backdrop.js';
 import { impactsFor } from './impacts.js';   // [coll] breakaway posts, guardrail dents, water barriers
+import { propsFor, buildTires } from './propphys.js';   // [props] barriers, tire stacks and cones as rigid bodies
 import { setupCurveMirrors } from './curvemirror.js';   // [coll]
 import { LAYERS, REAL_PAL, REAL_BIOME, prepareGround } from './ground.js';   // [tg] prepareGround
 
@@ -65,7 +66,7 @@ export async function buildDriftContent(level, progress) {
   progress(0.7, 'Dressing the roadside'); await tick();
   const scatter = level.scatter = new Scatter(level, level.q);
   if (def.biome.flora) scatter.buildFlora(def.biome.flora);
-  level.cones = []; level.solids = []; level.softPosts = []; level.instSets = []; level.bendRanges = []; level.impacts = null; level.farPlane = 0; level.lampHeads = []; level.lamps = [];   // [hd] softPosts
+  level.cones = []; level.solids = []; level.softPosts = []; level.instSets = []; level.bendRanges = []; level.impacts = null; level.props = null; level.farPlane = 0; level.lampHeads = []; level.lamps = [];   // [hd] softPosts
   // far scenery wrapped around the horizon
   const backdrop = await loadBackdrop(def.backdrop || def.like || def.id, env);   // [td] def.backdrop: a map can name its own horizon
   if (backdrop) { level.root.add(backdrop); level.updaters.push((dt, t, cam) => { if (cam) backdrop.position.copy(cam.position); }); }
@@ -87,7 +88,8 @@ export async function buildDriftContent(level, progress) {
     const p = road.pose(s, t), m = src ? src.scene.clone() : coneMesh(); m.rotation.y = rng.next() * 6.283;
     const y = road.surface(p.x, p.z, s).y;
     m.position.set(p.x, y, p.z); level.root.add(m);
-    level.cones.push({ mesh: m, x: p.x, z: p.z, y, y0: y, vx: 0, vy: 0, vz: 0, rx: 0, rz: 0, wx: 0, wz: 0, hit: false, home: [p.x, y, p.z] });
+    // [props] a 3.2 kg rigid body: a 0.4 m square base under a 0.7 m cone (a cylinder of the base's size to the solver)
+    level.cones.push(propsFor(level).add({ kind: 'cone', shape: 'circle', r: 0.2, cr: 0.17, hh: 0.36, chh: 0.36, cyl: true, x: p.x, y, z: p.z, yaw: m.rotation.y, canFly: true, cone: m, sync: syncCone }));
   };
   const s0 = track.s0;
   const lotCones = def.id === 'lot' ? await import('./dress_lot.js').then((m) => m.LOT_CONES, () => null) : null;   // [lot] practice layout: [s, t] list
@@ -103,8 +105,11 @@ export async function buildDriftContent(level, progress) {
     // apex cones on the inside of each corner (only maps listed in CONE_SET)
     for (const c of road.corners) { const side = c.dir === 'L' ? -1 : 1, i = c.apex; addCone(i * track.ds, side * (road.rw[i] - 0.35)); }
   }
+  if (level.props) { buildTires(level); level.props.finalize(); }   // [props] tire stacks from the dressing; settle the bodies
   progress(0.9, 'Warming tires');
 }
+const _cp = new THREE.Vector3();
+function syncCone(b) { _cp.set(0, -b.chh, 0).applyQuaternion(b.q); b.cone.position.set(b.x + _cp.x, b.cy + _cp.y, b.z + _cp.z); b.cone.quaternion.copy(b.q); }
 
 // knock-about cone physics (visual): call each frame
 export function updateCones(level, dt, veh, onHit) {
@@ -112,38 +117,18 @@ export function updateCones(level, dt, veh, onHit) {
   // and the squarer the hit, and nudges the yaw a touch when clipped with a corner. level.onSoftHit(strength 0..1) is the sound hook.
   if (level.softPosts && level.softPosts.length) updatePosts(level, dt, veh);
   if (level.impacts) level.impacts.update(dt);                       // [coll] bending posts, shoved barriers
-  const cones = level.cones; if (!cones) return;
-  const road = level.road, c8 = updateCones._c || (updateCones._c = new Float32Array(8));
-  veh.corners(c8);
-  const sh = Math.sin(veh.h), ch = Math.cos(veh.h), S = veh.S, hl = S.length / 2 + 0.2, hw = S.width / 2 + 0.2, c0 = (veh.lf - veh.lr) / 2;
-  for (const c of cones) {
-    // car footprint test in the car frame
-    const dx = c.x - veh.x, dz = c.z - veh.z, lf = dx * sh + dz * ch - c0, lr = dx * -ch + dz * sh;
-    if (c.y - c.y0 < 0.5 && Math.abs(lf) < hl && Math.abs(lr) < hw && veh.speed > 0.6) {
-      const k = 0.75 + Math.random() * 0.5;
-      c.vx = veh.vx * k + (Math.random() - 0.5) * 3 - veh.r * dz * 0.5; c.vz = veh.vz * k + (Math.random() - 0.5) * 3 + veh.r * dx * 0.5; c.vy = 1.5 + veh.speed * 0.12;
-      c.wx = (Math.random() - 0.5) * 14; c.wz = (Math.random() - 0.5) * 14;
-      if (!c.hit) { c.hit = true; onHit && onHit(c); }
-      c.x += c.vx * dt * 2; c.z += c.vz * dt * 2;
-    }
-    if (!c.hit) continue;
-    const moving = Math.abs(c.vx) + Math.abs(c.vz) + Math.abs(c.vy) > 0.05 || c.y > c.y0 + 0.01;
-    if (!moving) continue;
-    c.vy -= 9.81 * dt; c.x += c.vx * dt; c.y += c.vy * dt; c.z += c.vz * dt; c.rx += c.wx * dt; c.rz += c.wz * dt;
-    const gy = road.surface(c.x, c.z, road.project(c.x, c.z, veh.hintS).s).y; c.y0 = gy;
-    if (c.y < gy) { c.y = gy; c.vy = c.vy < -1.5 ? -c.vy * 0.35 : 0; const f = Math.exp(-dt * 3.2); c.vx *= f; c.vz *= f; c.wx *= f; c.wz *= f; if (Math.abs(c.vy) < 0.1) { c.rx += (Math.PI / 2 - (c.rx % Math.PI)) * 0; } }
-    c.mesh.position.set(c.x, c.y + (Math.abs(Math.sin(c.rx)) + Math.abs(Math.sin(c.rz))) * 0.12, c.z); c.mesh.rotation.set(c.rx, 0, c.rz);
-  }
+  // [props] cones, tire stacks and the circuits' barriers: rigid bodies (propphys.js), stepped here once a frame
+  if (level.props) { level._coneHit = onHit; level.onConeHit = (b) => level._coneHit && level._coneHit(b); try { level.props.update(dt); } catch (e) { if (!level._propErr) { level._propErr = 1; console.warn('[props] step failed', e); } } }
 }
-export function resetCones(level) { resetPosts(level); if (level.impacts) level.impacts.reset(); for (const c of level.cones || []) { c.hit = false; c.vx = c.vy = c.vz = c.wx = c.wz = c.rx = c.rz = 0; c.x = c.home[0]; c.y = c.y0 = c.home[1]; c.z = c.home[2]; c.mesh.position.set(c.x, c.y, c.z); c.mesh.rotation.set(0, 0, 0); } }
+export function resetCones(level) { resetPosts(level); if (level.impacts) level.impacts.reset(); if (level.props) level.props.reset(); }
 
 // posts ({x,z,r}) and boxes ({x,z,hx,hz,yaw}) against the car's outline: c8 = vehicle.corners()
 // [coll] Breakaway solids (flagged `breakaway` or `pole`, or any post thinner than 17 cm: sign posts, mirror poles, boards)
 // are never walls: the first touch hands them to impacts.js (a little speed lost, the post folds over and stays bent).
-// The circuits' water-filled barriers are bodies of their own there too (impacts.collideBlocks).
+// The circuits' water-filled barriers, tire stacks and cones are rigid bodies of their own (propphys.js).
 const softSolid = (o) => o.breakaway || o.pole || (o.r !== undefined && o.r <= 0.17);
 export function collideSolids(level, v, c8) {
-  const IM = impactsFor(level); IM.collideBlocks(v, c8);
+  const IM = impactsFor(level); if (level.props) { try { level.props.collideCar(v); } catch (e) { if (!level._propErr) { level._propErr = 1; console.warn('[props] car contact failed', e); } } }   // [props] barriers, tire stacks, cones: momentum exchange by mass
   const list = level.solids; if (!list || !list.length) return;
   const sh = Math.sin(v.h), ch = Math.cos(v.h), S = v.S, hl = S.length / 2, hw = S.width / 2, c0 = (v.lf - v.lr) / 2;
   const cx = v.x + sh * c0, cz = v.z + ch * c0, reach = hl + 0.5;

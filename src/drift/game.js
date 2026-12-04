@@ -967,6 +967,7 @@ export class Game {
     for (const e of sc.events) { if (!this.run.free) this.hud.popup(e.text, e.kind); this.audio.play(e.kind === 'bank' ? 'bank' : e.kind === 'fail' ? 'fail' : 'combo', { intensity: clamp(sc.mult / 8, 0.1, 1) }); }
     sc.events.length = 0;
     this.level.onSoftHit = (k, broke) => this.audio.play('cone', { intensity: broke ? 0.75 : 0.22 + 0.3 * k, pos: { x: v.x, y: (v.y || 0) + 0.3, z: v.z } });
+    this.level.onPropHit = (kind, k, b) => { if (kind === 'stack' || kind === 'tire') this.audio.play('tirewall', { intensity: 0.15 + 0.5 * k, pos: { x: b.x, y: b.cy, z: b.z } }); };   // [props] a tire stack's rubbery thump (cones: the cone callback below; barriers: the car's impact thud)
     updateCones(this.level, dt, v, () => { this.audio.play('cone', { intensity: 0.7 }); if (scoring && sc.drifting && !this.run.free) { sc.chain += 150 * sc.mult; this.hud.popup('CONE +' + 150 * sc.mult, 'clip'); } });
     this.syncCar(dt);
     // exhaust + audio

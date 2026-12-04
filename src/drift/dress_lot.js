@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { farSkyline } from './far_scenery.js';   // [gapC]
+import { addTireStack } from './propphys.js';   // [props] tire stacks are rigid bodies: knocked over, sent flying
 
 const D2R = Math.PI / 180, HALF = Math.PI / 2, TAU = Math.PI * 2;
 
@@ -233,8 +234,9 @@ export async function dressLot(level, A, put, at, rng) {
   const washMat = (hex, k, linear) => { const key = hex + ':' + k + ':' + linear; if (!washMats.has(key)) washMats.set(key, new THREE.MeshBasicMaterial({ map: linear ? washT : poolT, color: hdr(hex, k), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, toneMapped: false, fog: false })); return washMats.get(key); };
 
   // ---- tire bundles, barrier rows
-  const tires = async (s, t, r, n, tall = 0, solid = true) => { for (let k = 0; k < n; k++) { const a = (k / n) * 360 + rng.next() * 20, q2 = polar([s, t], r, a); await tyres(q2[0], q2[1], k < tall); } if (solid) sPost(s, t, r + 0.4); };
-  const stack = async (s, t, tall = false) => { await tyres(s, t, tall); sPost(s, t, 0.37); };
+  // [props] the stacks are movable bodies (propphys.js); only the light pole or mast in the middle of a bundle (core: its radius) is solid
+  const tires = async (s, t, r, n, tall = 0, core = 0.3) => { for (let k = 0; k < n; k++) { const a = (k / n) * 360 + rng.next() * 20, q2 = polar([s, t], r, a); await tyres(q2[0], q2[1], k < tall); } if (core) sPost(s, t, core); };
+  const stack = async (s, t, tall = false) => { await tyres(s, t, tall); };
   // a straight row of barriers along (sa,ta)-(sb,tb): one long collision box
   const row = async (names, sa, ta, sb, tb, pitch, hz = 0.5) => {
     const l = Math.hypot(sb - sa, tb - ta), n = Math.max(1, Math.round(l / pitch)), yaw = yawTo(sb - sa, tb - ta) + HALF;
@@ -257,9 +259,10 @@ export async function dressLot(level, A, put, at, rng) {
       for (let k = 0; k < M; k++) { const a = k, b = N * M + k, n = _v.set(na.getX(a) + na.getX(b), na.getY(a) + na.getY(b), na.getZ(a) + na.getZ(b)).normalize(); g.attributes.normal.setXYZ(a, n.x, n.y, n.z); g.attributes.normal.setXYZ(b, n.x, n.y, n.z); }
       return g; };
     const r = prng(91), H = 0.2165, pile = (n) => ({ lods: [{ geometry: merge(Array.from({ length: n }, (_, k) => one(k * H, (r() - 0.5) * 0.035, (r() - 0.5) * 0.035, r() * TAU))) }], material: src.material });
-    return { 4: [pile(4)], 6: [pile(6)], 1: [pile(1)] };
+    return { 4: [pile(4)], 6: [pile(6)], 1: [pile(1)], H };
   })();
-  const tyres = async (s, t, tall = false, yaw = rng.next() * TAU) => { if (TYRES) inst('tyres' + (tall ? 6 : 4), TYRES[tall ? 6 : 4], s, t, yaw); else await place(tall ? 'tyre_stack_tall' : 'tyre_stack', s, t, yaw); };
+  const tyres = async (s, t, tall = false, yaw = rng.next() * TAU) => { if (TYRES) { const p = P(s, t); addTireStack(level, { x: p.x, y: gy(s, t, p), z: p.z, yaw: p.h + yaw, n: tall ? 6 : 4, H: TYRES.H, part: { geometry: TYRES[1][0].lods[0].geometry, material: TYRES[1][0].material } }); return; } if (TYRES) inst('tyres' + (tall ? 6 : 4), TYRES[tall ? 6 : 4], s, t, yaw); else await place(tall ? 'tyre_stack_tall' : 'tyre_stack', s, t, yaw); };
+  const loose = async (s, t, yaw = rng.next() * TAU) => { if (!TYRES) return place('tyre', s, t, yaw, { up: 0 }); const p = P(s, t); addTireStack(level, { x: p.x, y: gy(s, t, p), z: p.z, yaw: p.h + yaw, n: 1, H: TYRES.H, part: { geometry: TYRES[1][0].lods[0].geometry, material: TYRES[1][0].material } }); };   // [props] a single loose tire
   const LIVERY = [[1, 1, 1], [0.72, 0.86, 1.05], [1.05, 0.8, 0.62], [0.74, 1, 0.82], [1.0, 0.95, 0.6], [0.8, 0.8, 0.86]];
   // the yard's loose containers are the library's two real 20 ft boxes (as at Harbor Yard): container_20 (red, rust-streaked)
   // and container_20b (blue), in their own paint; only a subtle brightness per box, no tints
@@ -322,7 +325,7 @@ export async function dressLot(level, A, put, at, rng) {
   dashed(100, -30, 172, -30, 0.14, 3, 6, PW); dashed(100, 30, 172, 30, 0.14, 3, 6, PW);
 
   // ---- figure-eight: two tire bundles 36 m apart, painted rings and a waist box
-  for (const c of EIGHT) { await tires(c[0], c[1], 0.7, 4, 1); ring(c, 9, 0.14, PC); decal(rubberD, c[0], c[1], 30, 30, c[0], 0.9); }
+  for (const c of EIGHT) { await tires(c[0], c[1], 0.7, 4, 1, 0); ring(c, 9, 0.14, PC); decal(rubberD, c[0], c[1], 30, 30, c[0], 0.9); }
   { const m = (EIGHT[0][0] + EIGHT[1][0]) / 2, t = EIGHT[0][1]; dashed(m - 6, t - 6, m + 6, t + 6, 0.14, 1.2, 1.2, PC); dashed(m - 6, t + 6, m + 6, t - 6, 0.14, 1.2, 1.2, PC); decal(rubberS, m, t, 7, 30, 38, 0.9); decal(rubberS, m, t, 7, 30, -38, 0.9); }
 
   // ---- slalom: start and finish boxes, a dashed guide down the cones
@@ -386,7 +389,7 @@ export async function dressLot(level, A, put, at, rng) {
   {
     const { s0: a, s1: b, t: T, gate } = PADDOCK, back = yawTo(0, 1);          // garage mouths (-Z) face the pad
     for (const s of [220.2, 231.8]) { await place('garage', s, 82.3, back); sBox(s, 82.3, back, 5.15, 4.64); }
-    for (const [s, t, n] of [[217, 84.4, 4], [218, 84.6, 6], [222.6, 84.2, 'barrel'], [223.3, 84.5, 'barrel'], [229, 84.4, 'crate_stack'], [233.4, 84.3, 4], [234.4, 84.5, 4], [235, 83.6, 'tyre']]) { if (typeof n === 'number') await tyres(s, t, n === 6); else await place(n, s, t, rng.next() * TAU); }
+    for (const [s, t, n] of [[217, 84.4, 4], [218, 84.6, 6], [222.6, 84.2, 'barrel'], [223.3, 84.5, 'barrel'], [229, 84.4, 'crate_stack'], [233.4, 84.3, 4], [234.4, 84.5, 4], [235, 83.6, 'tyre']]) { if (typeof n === 'number') await tyres(s, t, n === 6); else if (n === 'tyre') await loose(s, t); else await place(n, s, t, rng.next() * TAU); }
     for (const s of [217.6, 222.8, 229.2, 234.4]) strip(WARM, 7, s, 80.2, s, 84.2, 3.25, 0.09);
     for (const s of [220.2, 231.8]) { const p = P(s, 80); lamp(p.x, Y0 + 3.2, p.z, WARM, 0.35, 0.7); }
     if (tier > 0) light(226, 74.5, 5.0, WARM, 430, 64, 1.8);                                                               // real light: garages and pit apron
@@ -406,7 +409,7 @@ export async function dressLot(level, A, put, at, rng) {
     await cont(257, 85.4, 0, 0, { rgb: LIVERY[5] }); await cont(257, 85.4, 0, 1, { rgb: LIVERY[3] }); sBox(257, 85.4, 0, 1.24, 3.05);
     for (const [s, t] of [[206.5, 80.5], [241, 79.5]]) { await place('pallet_stack', s, t, rng.next() * 0.5); sBox(s, t, 0, 0.62, 0.62); await place('crate_stack', s + 1.9, t + 1.4, rng.next()); sBox(s + 1.9, t + 1.4, 0, 0.74, 0.6); await place('crate', s - 1.4, t + 1.3, rng.next()); sBox(s - 1.4, t + 1.3, 0, 0.47, 0.47); for (let k = 0; k < 2; k++) { await place('barrel', s + 0.4 + k * 0.62, t - 1.4, 0); sPost(s + 0.4 + k * 0.62, t - 1.4, 0.27); } }
     for (let k = 0; k < 5; k++) await stack(238.2 + k * 0.78, 76.2 + (k % 2) * 0.12, k === 2);                               // fresh tires by garage two
-    for (const [s, t] of [[242.6, 76.4], [243.2, 77.1], [236.9, 77.3]]) await place('tyre', s, t, rng.next() * TAU, { up: 0 });
+    for (const [s, t] of [[242.6, 76.4], [243.2, 77.1], [236.9, 77.3]]) await loose(s, t);
     for (const [s, t, yaw] of [[210, 69.5, yawTo(0.5, -1)], [242, 69.5, yawTo(-0.5, -1)]]) { const p = await place('work_light', s, t, yaw); sPost(s, t, 0.3); tube(WARM, 12, box(0.36, 0.16, 0.05, p.x, Y0 + 1.6, p.z, 0, p.h + yaw)); lamp(p.x, Y0 + 1.6, p.z, WARM, 0.3, 0.3); pool(p.x, Y0 + 0.02, p.z, 5, WARM, 0.05); }
     tower(194, 74, yawTo(0.5, -0.4)); tower(258.5, 73, yawTo(-0.5, -0.5));
   }
@@ -549,7 +552,7 @@ export async function dressLot(level, A, put, at, rng) {
     await mast(60, edge, -1, 24); await mast(150, edge, -1, 24); await mast(250, edge, -1, 24); await mast(340, edge, -1, 24, [28, 3200, 150]); await mast(440, edge, -1, 24);
     // the loop's infield mast: two banks back to back, 28 m up, one real light for hub, alley, hairpin and the east straight
     await mast(INFIELD[0], INFIELD[1] - 0.25, -1, 28); await mast(INFIELD[0], INFIELD[1] + 0.25, 1, 28); light(INFIELD[0], INFIELD[1], 27, WHITE, 4600, 230);
-    await tires(INFIELD[0], INFIELD[1], 1.15, 7, 2);
+    await tires(INFIELD[0], INFIELD[1], 1.15, 7, 2, 0.4);
     const m = new THREE.Mesh(merge(cap), beacon); m.frustumCulled = false; set.add(m);
     level.updaters.push((dt, t) => { const k = (t % 1.6) < 0.8 ? 1 : 0.12; beacon.color.setRGB(8 * k, 0.8 * k, 0.4 * k); });
   }

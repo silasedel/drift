@@ -419,41 +419,72 @@ export class Road {
     return d <= 0 ? 0 : d < 0.14 ? 0.457 * hk * (d / 0.14) : d < w - 0.1 ? hk * (0.457 + 0.543 * (d - 0.14) / Math.max(0.01, w - 0.24)) : hk;
   }
 
+  // [curb] Race curbs: the cross-section is kerbY's (the physics drives on the same shape). Inside the apex a raised curb
+  // with sawtooth ridges across it (in the normal map, 31 cm pitch: the rumble you feel); on the track-out a flat painted
+  // curb. Paint in 1.25 m blocks, laid by texture along the arc length (u = s / 10 m: four red-white pairs per tile, each
+  // block worn differently): worn, chipped paint over an exposed asphalt aggregate, tire rubber streaked along the line
+  // cars take, grass stains and dust toward the outer edge. Two soft blend strips hide the seams: a band of dark rubber and
+  // dust on the asphalt in front of the curb, and dirt over the grass behind it (both alpha-faded decals, no hard line).
   buildKerbs() {
     if (!this.kerbW || this.opts.style === 'lot' || this.opts.style === 'pad' || this.opts.kerbs === false) return;
-    const tr = this.track, n = this.n, pos = [], col = [], idx = [], p = {}, q = {};
+    const tr = this.track, n = this.n, p = {}, q = {};
     const KC = this.opts.kerbColors || [0xa3221c, 0xc2c0b8];              // weathered paint (~0.55 albedo): pure white clips in full sun
-    const cA = new THREE.Color(KC[0]), cB = new THREE.Color(KC[1]);
-    const sub = Math.max(1, Math.round(tr.ds / 1.0));                     // 1 m paint blocks
-    const ring = (i, f, side, w, c) => {                                   // one cross-section of the kerb at sample i + f
+    const TX = kerbTextures(KC), sub = Math.max(1, Math.round(tr.ds / 0.5));   // rings every ~0.5 m: smooth on the bends (paint edges come from the texture)
+    // which side is the inside of the bend at sample i: the sign the curvature has in a left-hand corner
+    const cL = this.corners.find((c) => c.dir === 'L'), cR = this.corners.find((c) => c.dir === 'R');
+    const sgnL = cL ? Math.sign(this.curvAt(cL.apex)) || 1 : cR ? -(Math.sign(this.curvAt(cR.apex)) || 1) : 1;
+    const G = [[], []].map(() => ({ pos: [], uv: [], idx: [] })), S = { pos: [], col: [], idx: [] };   // G[0] flat, G[1] ridged; S the blend strips
+    const ring = (B, i, f, side, w) => {                                   // one cross-section of the curb at sample i + f
       this.pt(i, 0, 0, p); this.pt(i + 1, 0, 0, q);
-      const rw = this.rw[i] + (this.rw[i + 1] - this.rw[i]) * f, tb = Math.tan(this.bank[i] + (this.bank[i + 1] - this.bank[i]) * f);
+      const rw = this.rw[i] + (this.rw[i + 1] - this.rw[i]) * f, tb = Math.tan(this.bank[i] + (this.bank[i + 1] - this.bank[i]) * f), s = (i + f) * tr.ds;
       const cx = p.x + (q.x - p.x) * f, cy = p.y + (q.y - p.y) * f, cz = p.z + (q.z - p.z) * f, ox = p.ox + (q.ox - p.ox) * f, oz = p.oz + (q.oz - p.oz) * f;
-      const d1 = Math.min(0.14, w * 0.4), d2 = Math.max(d1 + 0.02, w - 0.1), prof = [[-0.04, 0.004], [d1, this.kerbY(d1, w)], [d2, this.kerbY(w, w)], [w, this.kerbY(w, w)], [w + 0.06, -0.14]];
-      for (const [d, hgt] of prof) { const t = side * (rw + d); pos.push(cx + ox * t, cy - t * tb + hgt + 0.004, cz + oz * t); col.push(c.r, c.g, c.b); }
-      return prof.length;
+      // the leading edge sits flush on the tarmac (a 2 mm feather, nothing to z-fight), the back edge turns down into the ground
+      const d1 = Math.min(0.14, w * 0.4), d2 = Math.max(d1 + 0.02, w - 0.1), prof = [[-0.02, 0.0015], [0.03, this.kerbY(0.03, w)], [d1, this.kerbY(d1, w)], [(d1 + d2) / 2, this.kerbY((d1 + d2) / 2, w)], [d2, this.kerbY(w, w)], [w, this.kerbY(w, w)], [w + 0.05, -0.03], [w + 0.1, -0.16]];
+      for (const [d, hgt] of prof) { const t = side * (rw + d); B.pos.push(cx + ox * t, cy - t * tb + hgt + 0.002, cz + oz * t); B.uv.push(s / 10, clamp(d / (w + 0.1), 0, 1)); }
+      // blend strips: rubber and dust on the tarmac from 0.55 m in front of the curb to its foot; dirt on the ground behind it
+      const a = S.pos.length / 3, fade = clamp(w / 0.6, 0, 1), soil = /grass|dirt|sand/.test(this.opts.shoulder || 'grass') ? 1 : 0;   // (a deck or a wall behind: no dirt)
+      for (const [d, al, r0, g0, b0, up] of [[-0.55, 0, 0.05, 0.045, 0.04, 0.003], [-0.12, 0.3, 0.05, 0.045, 0.04, 0.003], [-0.01, 0.42, 0.06, 0.05, 0.045, 0.003], [w + 0.06, 0.42, 0.3, 0.25, 0.17, 0], [w + 0.35, 0.26, 0.32, 0.27, 0.18, 0], [w + 0.8, 0, 0.32, 0.27, 0.18, 0]]) {
+        const t = side * (rw + d), x = cx + ox * t, z = cz + oz * t;
+        let y = cy - t * tb + up;
+        if (d > w) { const h = this.terrain ? this.terrain.height(x, z) : y - 0.1; y = Math.max(h, cy - t * tb - 0.35) + 0.025; }
+        S.pos.push(x, y, z); S.col.push(r0, g0, b0, al * fade * (d > w ? soil : 1));
+      }
+      return { n: prof.length, a };
     };
+    const stitch = (B, a, P, side) => { for (let k = 0; k < P - 1; k++) { const v0 = a + k, v1 = v0 + 1, v2 = a + P + k, v3 = v2 + 1; if (side < 0) B.idx.push(v0, v2, v1, v1, v2, v3); else B.idx.push(v0, v1, v2, v1, v3, v2); } };
     for (let sd = 0; sd < 2; sd++) {
       const side = sd ? 1 : -1, W = this.kerbW[sd];
       for (let i = Math.max(2, this.ia); i < Math.min(n - 3, this.ib); i++) {
         if (W[i] <= 0.05 && W[i + 1] <= 0.05) continue;
+        const inside = (Math.sign(this.curvAt(i)) === sgnL) === (sd === 0) && Math.abs(this.curvAt(i)) > 0.004, B = G[inside ? 1 : 0];
         for (let j = 0; j < sub; j++) {
           const f0 = j / sub, f1 = (j + 1) / sub, w0 = W[i] + (W[i + 1] - W[i]) * f0, w1 = W[i] + (W[i + 1] - W[i]) * f1;
           if (w0 < 0.12 && w1 < 0.12) continue;
-          const c = (i * sub + j) % 2 ? cA : cB, a = pos.length / 3;
-          const P = ring(i, f0, side, Math.max(w0, 0.2), c); ring(i, f1, side, Math.max(w1, 0.2), c);
-          for (let k = 0; k < P - 1; k++) { const v0 = a + k, v1 = v0 + 1, v2 = a + P + k, v3 = v2 + 1; if (side < 0) idx.push(v0, v2, v1, v1, v2, v3); else idx.push(v0, v1, v2, v1, v3, v2); }
+          const a = B.pos.length / 3, R0 = ring(B, i, f0, side, Math.max(w0, 0.2)), R1 = ring(B, i, f1, side, Math.max(w1, 0.2));
+          stitch(B, a, R0.n, side);
+          for (let k = 0; k < 6 - 1; k++) { if (k === 2) continue; const v0 = R0.a + k, v1 = v0 + 1, v2 = R1.a + k, v3 = v2 + 1; S.idx.push(v0, v2, v1, v1, v2, v3); }
         }
       }
     }
-    if (!pos.length) return;
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-    g.setIndex(idx); g.computeVertexNormals();
-    const tex = this.opts.tex && this.opts.tex.concrete;
-    const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, normalMap: tex ? tex.normalMap : null, side: THREE.DoubleSide });
-    const mesh = new THREE.Mesh(g, m); mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.name = 'kerbs';
-    this.kerbMesh = mesh; this.group.add(mesh);
+    this.kerbMeshes = [];
+    G.forEach((B, ridged) => {
+      if (!B.pos.length) return;
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(B.pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(B.uv, 2));
+      g.setIndex(B.idx); g.computeVertexNormals();
+      const m = new THREE.MeshStandardMaterial({ map: TX.map, normalMap: ridged ? TX.nRidge : TX.nFlat, normalScale: new THREE.Vector2(ridged ? 1.0 : 0.7, ridged ? 1.0 : 0.7), roughnessMap: TX.rough, roughness: 1, side: THREE.DoubleSide });
+      const mesh = new THREE.Mesh(g, m); mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.name = ridged ? 'kerbs:ridged' : 'kerbs';
+      this.kerbMeshes.push(mesh); this.group.add(mesh);
+    });
+    this.kerbMesh = this.kerbMeshes[0] || null;
+    if (S.idx.length) {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(S.pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(S.col, 4)); g.setIndex(S.idx);
+      g.computeVertexNormals();
+      const m = new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, depthWrite: false, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, side: THREE.DoubleSide });
+      const mesh = new THREE.Mesh(g, m); mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.renderOrder = 1; mesh.name = 'kerbs:blend';
+      this.group.add(mesh);
+    }
   }
 
   // ---------------------------------------------------------------- [isl4] the edge lip
@@ -889,4 +920,56 @@ export class Road {
   startPose(out = {}) { const tr = this.track, s = this.sStart; out.x = tr.x(s); out.z = tr.z(s); out.h = tr.heading(s); out.s = s; return out; }
   pose(s, t = 0, out = {}) { const tr = this.track, h = tr.heading(s); out.x = tr.x(s) - Math.cos(h) * t; out.z = tr.z(s) + Math.sin(h) * t; out.h = h; out.s = s; return out; }
   dispose() { this.group.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); if (this.group.parent) this.group.parent.remove(this.group); }
+}
+
+// [curb] the curb's paint, normal and roughness maps: 10 m of curb across the tile (u), the curb's width (v: 0 at the tarmac,
+// 1 at the back edge). Canvas-built once per colour pair.
+const _kerbTex = new Map();
+function kerbTextures(KC) {
+  const k = KC.join(','); if (_kerbTex.has(k)) return _kerbTex.get(k);
+  const Wd = 2048, Hd = 256, N = Wd * Hd, PX = Wd / 10;                    // 204.8 px per metre along, ~1 cm across
+  let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  // value noise (tileable along u)
+  const vnoise = (cellU, cellV) => { const gu = Math.ceil(Wd / cellU), gv = Math.ceil(Hd / cellV) + 1, gr = new Float32Array(gu * gv).map(rnd); return (x, y) => { const fx = x / cellU, fy = y / cellV, x0 = Math.floor(fx), y0 = Math.floor(fy), tx = fx - x0, ty = fy - y0, sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty), a = (i, j) => gr[(((i % gu) + gu) % gu) + Math.min(gv - 1, j) * gu]; return (a(x0, y0) * (1 - sx) + a(x0 + 1, y0) * sx) * (1 - sy) + (a(x0, y0 + 1) * (1 - sx) + a(x0 + 1, y0 + 1) * sx) * sy; }; };
+  const n1 = vnoise(64, 32), n2 = vnoise(16, 10), n3 = vnoise(6, 5), nR = vnoise(256, 30), nD = vnoise(40, 30), nG = vnoise(128, 64);
+  const cA = new THREE.Color(KC[0]), cB = new THREE.Color(KC[1]); cA.convertLinearToSRGB(); cB.convertLinearToSRGB();
+  const col = new Uint8ClampedArray(N * 4), hgt = new Float32Array(N), rough = new Uint8ClampedArray(N * 4);
+  const blockW = 1.25 * PX, wearOf = Array.from({ length: 8 }, () => 0.25 + rnd() * 0.5);   // each 1.25 m block its own wear
+  for (let y = 0; y < Hd; y++) {
+    const v = y / (Hd - 1);
+    for (let x = 0; x < Wd; x++) {
+      const o = y * Wd + x, blk = Math.floor(x / blockW), inB = x - blk * blockW, red = blk % 2 === 0, base = red ? cA : cB;
+      // paint wear: chips where the noise is low, worse along the racing line (v ~0.1-0.5) and at the block's leading edge
+      const line = Math.exp(-((v - 0.3) * (v - 0.3)) / 0.04), edge = Math.max(0, 1 - inB / (0.08 * PX)) * 0.25;
+      const wn = 0.5 * n1(x, y) + 0.35 * n2(x, y) + 0.15 * n3(x, y), thr = 0.785 - 0.16 * wearOf[blk % 8] * (0.4 + line) - edge;
+      const chip = clamp((wn - thr) / 0.025, 0, 1);
+      // aggregate: grey-brown stones with dark binder, showing through the chips (and as grain under the paint)
+      const g3 = n3(x, y), grain = (rnd() - 0.5) * 0.12, stone = 0.23 + 0.17 * g3 + grain;
+      const grime = 0.86 + 0.14 * nG(x, y), sc = grime * (0.95 + grain * 0.5); let r = base.r * sc, gg = base.g * sc, b = base.b * sc;
+      r += (stone - r) * chip; gg += (stone * 0.98 - gg) * chip; b += (stone * 0.95 - b) * chip;
+      // tire rubber streaked along u on the inner part, dust and grass stains toward the back edge, grime at the foot
+      const rub = clamp((nR(x, y) - 0.45) * 1.4, 0, 1) * clamp(nD(x, y) * 1.8 - 0.4, 0, 1) * (0.2 + 0.8 * line) * 0.3, dust = clamp((v - 0.7) / 0.3, 0, 1) * (0.35 + 0.4 * nD(x, y)), foot = clamp((0.06 - v) / 0.06, 0, 1) * 0.5;
+      r = r * (1 - rub) + 0.04 * rub; gg = gg * (1 - rub) + 0.035 * rub; b = b * (1 - rub) + 0.03 * rub;
+      r += (0.36 - r) * dust; gg += (0.33 - gg) * dust; b += (0.22 - b) * dust;
+      r *= 1 - foot; gg *= 1 - foot; b *= 1 - foot;
+      col[o * 4] = r * 255; col[o * 4 + 1] = gg * 255; col[o * 4 + 2] = b * 255; col[o * 4 + 3] = 255;
+      // height: aggregate relief (more where the paint is gone), a raised paint film
+      hgt[o] = 0.55 * g3 + 0.2 * grain - 0.35 * chip + (1 - chip) * 0.15;
+      const ro = clamp(0.55 + 0.25 * chip + 0.15 * rub - 0.1 * (1 - chip), 0, 1) * 255; rough[o * 4] = 255; rough[o * 4 + 1] = ro; rough[o * 4 + 2] = 0; rough[o * 4 + 3] = 255;
+    }
+  }
+  const tex = (data, srgb) => { const t = new THREE.DataTexture(data, Wd, Hd, THREE.RGBAFormat); t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping; t.anisotropy = 8; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; };
+  // normal maps from the height field: flat (paint over aggregate) and ridged (31 cm sawtooth ridges across the curb: a slow
+  // ramp up, a steep face down, as on a rumble curb)
+  const normals = (ridge) => {
+    const out = new Uint8ClampedArray(N * 4), P = 1.25 * PX / 4;
+    const H = (x, y) => { x = (x + Wd) % Wd; y = clamp(y, 0, Hd - 1); let h = hgt[y * Wd + x] * 0.9; if (ridge) { const f = (x % P) / P; h += (f < 0.8 ? f / 0.8 : (1 - f) / 0.2) * 7 * clamp(y / 12, 0, 1); } return h; };
+    for (let y = 0; y < Hd; y++) for (let x = 0; x < Wd; x++) {
+      const dx = (H(x + 1, y) - H(x - 1, y)) * 0.5, dy = (H(x, y + 1) - H(x, y - 1)) * 0.5, l = Math.hypot(dx, dy, 1), o = (y * Wd + x) * 4;
+      out[o] = (-dx / l * 0.5 + 0.5) * 255; out[o + 1] = (-dy / l * 0.5 + 0.5) * 255; out[o + 2] = (1 / l * 0.5 + 0.5) * 255; out[o + 3] = 255;
+    }
+    return tex(out, false);
+  };
+  const res = { map: tex(col, true), nFlat: normals(false), nRidge: normals(true), rough: tex(rough, false) };
+  _kerbTex.set(k, res); return res;
 }
