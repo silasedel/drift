@@ -1101,7 +1101,7 @@ export class Menus {
     const apply = () => { try { g.applySettings && g.applySettings(); } catch (e) { console.warn(e); } this.persist(); };
     const sec = (t) => h('div', 'st-sec', box, t);
     const row = (label, hint, ctl, val) => {
-      const r = h('div', 'st-row', box, `<label>${label}<span class="hint">${hint || ''}</span></label>`);
+      const r = h('div', 'st-row', box, `<label>${label}</label>`);   // [ui] no hint lines: the setting names and LOW/MED/HIGH speak for themselves
       if (val) r.appendChild(val);
       r.appendChild(ctl); return r;
     };
@@ -1121,8 +1121,8 @@ export class Menus {
     const seg = (label, hint, key, opts, def, onSet) => {
       const d = h('div', 'fm-seg');
       if (S[key] === undefined || S[key] === null) S[key] = def;
-      const r = row(label, hint, d), hintEl = r.querySelector('.hint');
-      const describe = () => { const o = opts.find((x) => x[0] === S[key]); if (o && o[2]) hintEl.textContent = o[2]; };
+      const r = row(label, hint, d);
+      const describe = () => {};   // [ui] option descriptions are no longer shown
       for (const [v, l] of opts) {
         const b = h('button', S[key] === v ? 'on' : '', d, l); b.dataset.nav = '';
         b.onclick = (e) => { e.stopPropagation(); S[key] = v; d.querySelectorAll('button').forEach((x) => x.classList.remove('on')); b.classList.add('on'); describe(); onSet && onSet(v, d); apply(); this.sfx('ui'); };
@@ -1141,7 +1141,6 @@ export class Menus {
     const links = h('div', 'st-links', box);
     const bCtl = this.b(links, 'CONTROLS', () => this.push(() => this.controlsPage()), 'big');
     const bLes = this.b(links, 'HOW TO DRIFT', () => this.startLesson(), 'big');
-    h('span', 'st-linknote', links, 'Every control for every device, and a short hands-on drift lesson.');
     sec('DRIVING');
     seg('Transmission', '', 'transmission', [['auto', 'AUTOMATIC', 'Shifts for you and holds a gear while you are sliding. Start here.'], ['manual', 'MANUAL', 'You shift. Hold a low gear to keep the rear tires spinning through a corner.']], 'auto');
     seg('Steering assist', '', 'steerAssist', ASSIST, 0.65);
@@ -1175,7 +1174,6 @@ export class Menus {
     }
     slider('Tilt sensitivity', 'Higher = less turning of the device for full lock', 'gyroSens', 0.5, 2, 0.05, (v) => v.toFixed(2) + '×', 1);
     slider('Tilt dead zone', 'How far you can wobble around center before the car steers', 'gyroDead', 0, 0.15, 0.01, (v) => Math.round(v * 100) + '%', 0.03);
-    h('div', 'st-note', box, `${ICON.phone}<span>Using a phone as the controller? Its own options (left- or right-handed layout, tilt range, vibration) are on the phone: tap <b>SETUP</b> on the controller.</span>`);
 
     sec('GRAPHICS');
     seg('Quality preset', '', 'quality', [['auto', 'AUTO', 'Picks a preset for this device.'], ['low', 'LOW', 'Fastest. No shadows, reflections or haze.'], ['medium', 'MED', 'Shadows, soft haze and simple reflections.'],
