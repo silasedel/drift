@@ -1108,11 +1108,11 @@ export class Game {
     const sp = v.speed, velYaw = sp > 4 ? Math.atan2(v.vx, v.vz) : v.h;
     const slip = clamp(angDiff(velYaw, v.h), -1.1, 1.1) * clamp((sp - 4) / 6, 0, 1);      // + = travelling to the left of the nose
     const want = v.h + slip * 0.62;
-    if (!C.init) { C.yaw = want; C.init = true; C.pull = 0; C.roll = 0; C.hy = v.y; C.side = 0; C.lift = 0; }
+    if (!C.init) { C.yaw = want; C.init = true; C.pull = 0; C.roll = 0; C.hy = v.y; C.side = 0; C.lift = 0; C.cy = null; }
     C.yaw += angDiff(want, C.yaw) * (1 - Math.exp(-dt * (5 + Math.min(sp, 30) * 0.12)));
     C.pull = damp(C.pull || 0, clamp(v.axF * 0.045, -0.55, 0.6), 3, dt);
     C.roll = damp(C.roll || 0, clamp(v.ayF * 0.0032, -0.045, 0.045), 4, dt);
-    C.hy = damp(C.hy ?? v.y, v.y, 12, dt);
+    C.hy = damp(C.hy ?? v.y, v.y, 7, dt);   // [isl5] softer (was 12): a bump, the edge lip or rough dirt no longer jerks the view
     // shake: impacts (this.shake decays in step()), plus a faint buzz off the tarmac and at very high speed
     const offRoad = v.surf[2] !== 'road' && v.surf[2] !== 'kerb' && v.surf[3] !== 'road' && v.surf[3] !== 'kerb';
     const sk = (this.shake * 0.11 + (offRoad ? 0.018 : 0) * clamp(sp / 15, 0, 1) + clamp((sp - 55) / 60, 0, 1) * 0.006) * (this.settings.shake ?? 1);
@@ -1125,7 +1125,7 @@ export class Game {
       const far = C.mode === 'far', dist = (far ? 9.5 : 5.7) + sp * 0.022 + C.pull, hgt = (far ? 4.1 : 2.05) + Math.abs(slip) * (far ? 0.3 : 0.22);   // [lead] a little higher on both chase views
       _v.set(v.x - Math.sin(C.yaw) * dist, 0, v.z - Math.cos(C.yaw) * dist);
       const ex = fence(_v, 0.6); C.lift = damp(C.lift || 0, Math.min(1.1, ex * 0.45), 6, dt);       // squeezed against a barrier: rise a little instead
-      _v.y = ground(_v.x, _v.z, C.hy + hgt + C.lift, 0.5);
+      { const gy = terrain ? terrain.height(_v.x, _v.z) : -1e9, want = Math.max(C.hy + hgt + C.lift, gy + 0.5); C.cy = C.cy == null || !Number.isFinite(C.cy) ? want : damp(C.cy, want, 6, dt); _v.y = Math.max(C.cy, gy + 0.2); }   // [isl5] the camera's clearance over the ground eases instead of stepping with every bump under it
       cam.position.set(_v.x + sx, _v.y + sy, _v.z);
       const cr = Math.cos(C.yaw), sn = Math.sin(C.yaw); cam.up.set(-cr * Math.sin(C.roll + sr), Math.cos(C.roll + sr), sn * Math.sin(C.roll + sr));
       // look just ahead of the car along the camera line, leaning toward where the nose points as the angle grows

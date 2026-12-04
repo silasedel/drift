@@ -18,6 +18,7 @@ import * as THREE from 'three';
 const RAMP = 18, LIPA = 0.268, GAP = 40, RUNUP = 80,   // [isl5] a 15 deg kicker (was 14): a slightly higher launch
     // [isl4] round 3: a shorter run-up off a tighter corner, a steeper kicker (14 deg); [isl5] round 4: the crack 40 m (was 36)
   LAND0 = 1.6, LANDK = 0.34, LANDL = 32, EASE = 16, BACK = 280;   // [isl5] the landing 1.6 m under the lip (was 1.4), its slope 32 m (was 30)
+const FLOOR = 4.6;   // [isl5] m: the lowest the road after the jump may go (the sea is at 0.9 with its swell on top)
 const H = LIPA * RAMP / 2;   // heave at the lip (1.98 m): y = H * x^2 over the ramp, slope LIPA at the lip
 
 // the height added to the road at u metres from the foot of the ramp (u < 0: before it); returns null in the gap
@@ -44,6 +45,7 @@ export function sculptJump(tr) {
     const u = (i - iR) * ds; let d = jumpProfile(u);
     if (d === null) { const a = jumpProfile(RAMP), b = jumpProfile(RAMP + GAP), f = (u - RAMP) / GAP; d = a + (b - a) * f; }   // (the line across the gap: only for lookups)
     tr.py[i] = base[i] + d;
+    if (u > RAMP + GAP) { const fl = FLOOR, a = tr.py[i]; tr.py[i] = (a + fl + Math.sqrt((a - fl) * (a - fl) + 4)) / 2; }   // [isl5] the landing's run-out never dips toward the sea (it held water: the 'puddles' after the jump)
   }
   // the gorge: the ground under the gap falls away (terrain.js carves min(h, floor - drop) where `gap` is set); the channels
   // were smoothed when the track was built, these are written sharp so the crack is no wider than the gap

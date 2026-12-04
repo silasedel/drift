@@ -59,6 +59,10 @@ export function stepFall(game, h) {
     F.w.multiplyScalar(Math.exp(-1.4 * h));
   }
   F.com.addScaledVector(F.vel, h);
+  if (F.tw >= 0 && game.level && game.level.terrain) {   // [isl5] it settles on the seabed, never through it
+    const bed = game.level.terrain.height(F.com.x, F.com.z) + COM * 0.85;
+    if (F.com.y < bed) { F.com.y = bed; if (F.vel.y < 0) F.vel.y = 0; F.vel.x *= 0.9; F.vel.z *= 0.9; F.w.multiplyScalar(0.85); }
+  }
   const a = F.w.length(); if (a > 1e-6) { _q.setFromAxisAngle(_v.copy(F.w).divideScalar(a), a * h); F.q.premultiply(_q).normalize(); }
   v.x = F.com.x; v.z = F.com.z; v.y = F.com.y - COM; v.vx = F.vel.x; v.vz = F.vel.z; v.r = 0;
   v.speed = Math.hypot(F.vel.x, F.vel.z); v.throttle = 0; v.brake = 0; v.rpm = v.S.idle;
