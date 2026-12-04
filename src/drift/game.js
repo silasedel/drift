@@ -49,7 +49,7 @@ const stubHud = new Proxy({}, { get: () => noop });
 // steering assist is off by default; older saves are reset to off once (assistV2)
 function loadSave() {
   const d = { car: null, paint: null, map: 'lot', bests: {}, settings: { ...DEFAULT_SETTINGS } };
-  try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s) { const st = { ...d.settings, ...(s.settings || {}) }; if (!s.assistV3) { st.steerAssist = 0; s.assistV2 = s.assistV3 = 1; }   // [assist] OFF by default (the user's call); one-time reset of the old MEDIUM default return { ...d, ...s, settings: st }; } } catch (e) { /* private mode */ }
+  try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s) { const st = { ...d.settings, ...(s.settings || {}) }; if (!s.assistV3) { st.steerAssist = 0; s.assistV2 = s.assistV3 = 1; } return { ...d, ...s, settings: st }; } } catch (e) { /* private mode */ }   // [assist] OFF by default (the user's call); one-time reset of the old MEDIUM default
   return d;
 }
 
