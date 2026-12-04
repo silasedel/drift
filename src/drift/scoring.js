@@ -19,7 +19,7 @@
 const DEG = Math.PI / 180;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-const MIN_ANGLE = 14 * DEG, MIN_SPEED = 7, MAX_MULT = 10, MULT_TURN = 50 * DEG, TURN_FREE = 12 * DEG, BANK_DELAY = 1.9;
+const MIN_ANGLE = 14 * DEG, MIN_SPEED = 7, MAX_MULT = 10, MULT_TURN = 50 * DEG, TURN_FREE = 12 * DEG, BANK_DELAY = 1.1;   // [bank] a clean exit banks after 1.1 s (was 1.9), closer to other drift games
 
 export class Scoring {
   constructor() { this.events = []; this.reset(); }
