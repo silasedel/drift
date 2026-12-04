@@ -130,19 +130,19 @@ const GradeShader = {
 //   farShadow: size of the second, wide sun shadow map (0 = off), lampShadow: size of the floodlight shadow map (0 = off)
 export const QUALITY = {
   low:    { pixelRatio: 0.75, bloom: false, antialias: false, bloomScale: 0.25, drawDistance: 0.6, particles: 0.4, shadows: false, rays: 0,
-            photo: { taa: false, msaa: 0, fxaa: true, ao: 0, haze: 0, mb: 0, dof: 0, bloomMips: 4, probe: 0, probeSize: 64, planar: 0, farShadow: 0, lampShadow: 0 } },
+            photo: { taa: false, msaa: 0, fxaa: true, ao: 0, haze: 0, mb: 6, dof: 0, bloomMips: 4, probe: 0, probeSize: 64, planar: 0, farShadow: 0, lampShadow: 0 } },
   medium: { pixelRatio: 1.25,  bloom: true,  antialias: false, bloomScale: 0.35, drawDistance: 0.8, particles: 0.7, shadows: true, shadowSize: 1024, shadowExtent: 380, rays: 12,
-            photo: { taa: true, msaa: 0, fxaa: true, ao: 5, haze: 3, rays: 0, mb: 8, dof: 16, bloomMips: 5, probe: 1, probeSize: 128, probeEvery: 2, reflectSmall: false, planar: 0.35, planarEvery: 2, farShadow: 1024, lampShadow: 512 } },
+            photo: { taa: true, msaa: 0, fxaa: true, ao: 5, haze: 3, rays: 0, mb: 10, dof: 16, bloomMips: 5, probe: 1, probeSize: 128, probeEvery: 2, reflectSmall: false, planar: 0.35, planarEvery: 2, farShadow: 1024, lampShadow: 512 } },
   // [tier] medium-high: what 'auto' starts laptops with integrated graphics (Intel Iris / UHD, AMD Radeon APUs) on. Medium's
   // pixel ratio with high's look where it is cheap (2048 shadows, the far shadow map, sun rays, more AO and haze taps, a sharper
   // car probe), TAA instead of MSAA. Dynamic resolution (down to 0.7) holds 60 fps on top of it. Not in the Settings list: the
   // presets there stay low / medium / high / ultra; this one is only picked by Auto.
   mhigh:  { pixelRatio: 1.25, bloom: true,  antialias: false, bloomScale: 0.4,  drawDistance: 0.9, particles: 0.85, shadows: true, shadowSize: 2048, shadowExtent: 450, rays: 16,
-            photo: { taa: true, msaa: 0, fxaa: true, ao: 6, haze: 6, rays: 8, mb: 10, dof: 20, bloomMips: 6, probe: 1, probeSize: 192, probeEvery: 2, reflectSmall: false, planar: 0.4, planarEvery: 2, farShadow: 1024, lampShadow: 512 } },
+            photo: { taa: true, msaa: 0, fxaa: true, ao: 6, haze: 6, rays: 8, mb: 12, dof: 20, bloomMips: 6, probe: 1, probeSize: 192, probeEvery: 2, reflectSmall: false, planar: 0.4, planarEvery: 2, farShadow: 1024, lampShadow: 512 } },
   high:   { pixelRatio: 1.5,  bloom: true,  antialias: true,  bloomScale: 0.5,  drawDistance: 1.0, particles: 1.0, shadows: true, shadowSize: 2048, shadowExtent: 520, rays: 24,
-            photo: { taa: true, msaa: 4, fxaa: true, ao: 8, haze: 10, rays: 14, mb: 12, dof: 24, bloomMips: 6, probe: 1, probeSize: 256, planar: 0.5, farShadow: 2048, lampShadow: 1024 } },
+            photo: { taa: true, msaa: 4, fxaa: true, ao: 8, haze: 10, rays: 14, mb: 16, dof: 24, bloomMips: 6, probe: 1, probeSize: 256, planar: 0.5, farShadow: 2048, lampShadow: 1024 } },
   ultra:  { pixelRatio: 2.0,  bloom: true,  antialias: true,  bloomScale: 0.5,  drawDistance: 1.0, particles: 1.0, shadows: true, shadowSize: 4096, shadowExtent: 700, rays: 32,
-            photo: { taa: true, msaa: 4, fxaa: true, ao: 12, haze: 16, rays: 20, mb: 16, dof: 40, bloomMips: 7, probe: 2, probeSize: 512, planar: 0.6, farShadow: 2048, lampShadow: 1024 } },
+            photo: { taa: true, msaa: 4, fxaa: true, ao: 12, haze: 16, rays: 20, mb: 20, dof: 40, bloomMips: 7, probe: 2, probeSize: 512, planar: 0.6, farShadow: 2048, lampShadow: 1024 } },
 };
 // [tier] the tiers from cheapest to richest (onSlow walks down this list; 'auto' clamps within it)
 export const TIERS = ['low', 'medium', 'mhigh', 'high', 'ultra'];
@@ -267,7 +267,8 @@ export class Renderer {
       else if (o.reflections === 'medium') { P.probe = 1; P.probeSize = 256; P.planar = 0.5; P.probeEvery = 1; P.reflectSmall = true; }
       else { P.probeEvery = 1; P.reflectSmall = true; P.probe = Math.max(2, P.probe | 0); P.probeSize = Math.max(256, P.probeSize | 0); P.planar = Math.max(0.5, P.planar || 0); }
     }
-    if (on(o.motionBlur)) P.mb = o.motionBlur === 'off' ? 0 : o.motionBlur === 'low' ? 5 : o.motionBlur === 'medium' ? 8 : 12;
+    if (on(o.motionBlur)) P.mb = o.motionBlur === 'off' ? 0 : o.motionBlur === 'low' ? 6 : o.motionBlur === 'medium' ? 10 : 16;
+    P.mbScale = o.motionBlur === 'low' ? 0.5 : o.motionBlur === 'medium' ? 0.8 : o.motionBlur === 'high' ? 1.3 : 1;   // [mb2] strength too, not only taps
   }
   setWorld(scene, camera) {
     this.worldScene = scene; this.worldCamera = camera;
@@ -298,7 +299,7 @@ export class Renderer {
     L.bloomClamp = env.bloomClamp ?? 12; L.bloomKnee = env.bloomKnee ?? 0.5;
     L.ae = env.ae ?? 0; L.aeRef = env.aeRef ?? 0.2; L.aeMin = env.aeMin ?? 0.6; L.aeMax = env.aeMax ?? 2.2; L.aeUp = env.aeUp ?? 2.2; L.aeDown = env.aeDown ?? 1.0;
     L.flare = env.flare ?? 0.6; L.flareStreak = env.flareStreak ?? 0.6; L.flareGhosts = env.flareGhosts ?? 1; L.flareLamps = env.flareLamps ?? 0.5;
-    L.shutter = env.shutter ?? 1 / 120; L.mbRot = env.mbRot ?? 0.25; L.sharpen = Math.min(env.sharpen ?? 0.06, 0.08);   // [aa] 0.12-0.14 gave the image a crisp, crawling edge (with the Catmull-Rom history it was sharpened twice)   // [mb] 180 deg shutter at 60 fps; mbRot: share of the camera's own turning that blurs   // [aa] strong sharpening brought the noise back
+    L.shutter = env.shutter ?? 1 / 120; L.mbRot = env.mbRot ?? 0.45; L.sharpen = Math.min(env.sharpen ?? 0.06, 0.08);   // [aa] 0.12-0.14 gave the image a crisp, crawling edge (with the Catmull-Rom history it was sharpened twice)   // [mb] 180 deg shutter at 60 fps; mbRot: share of the camera's own turning that blurs   // [aa] strong sharpening brought the noise back
     this.pipe.resetHistory();
     const wb = env.whiteBalance || [1, 1, 1]; fx.uWhite.value.setRGB(wb[0], wb[1], wb[2]);
     fx.uGrain.value = Math.min(env.grain ?? 0.007, 0.01);   // [aa] film grain is added after TAA, so it read as live noise: keep it a whisper

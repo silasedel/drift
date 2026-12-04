@@ -614,6 +614,7 @@ export class Game {
     if (this.garageOn) this.garage.update(dt, t, this.camera, this.renderer.q);   // [garage] floor mirror, no sun / fog
     this.reflect.update(dt, this.camera, { menu: this.state === 'title' || this.state === 'menu' || this.state === 'results' || this.state === 'boot', showroom: !!this.showroomOn, photo: this.photo || null });   // [rp] before the main render; menus get depth of field, driving gets motion blur (this.photo = { aperture, focus } is the photo-mode hook)
     if (this.renderer.pipe && this.renderer.pipe.setWheels) this.renderer.pipe.setWheels(this.model && this.model.wheels, this.veh && this.veh.spin, this.state === 'paused' ? 0 : dt);   // [mb] rim blur by the wheels' spin
+    if (this.renderer.pipe) this.renderer.pipe.shake = this.state === 'play' ? this.shake * (this.settings.shake ?? 1) : 0;   // [mb2] crash shake blurs the whole view
     this.renderer.render(dt, t);
     if (this.state === 'play' || this.state === 'countdown') this.pushHUD(dt);
   }

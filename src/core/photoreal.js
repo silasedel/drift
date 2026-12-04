@@ -341,9 +341,11 @@ const GEO_FS = /* glsl */`
     // the edges and corners all of it; a surface within a few metres (rails, posts, walls, trees, parked cars) gets up to
     // 1 + uMbShape.y times its own motion, fading out by 4x that distance
     vec2 pe = (uv0 - 0.5) * vec2(uMbShape.w, 1.0); float rr = length(pe) / length(vec2(0.5 * uMbShape.w, 0.5));
-    float peri = mix(uMbShape.x, 1.0, smoothstep(0.12, 0.8, rr));
+    float peri = mix(uMbShape.x, 1.0, smoothstep(0.05, 0.55, rr));
     float nearB = 1.0 + uMbShape.y * (1.0 - smoothstep(uMbShape.z, uMbShape.z * 4.0, z));
-    vel *= (1.0 - car) * peri * nearB;
+    // [mb2] the sky and far hills only move by the camera's turn: keep them to a third so a drift swing never smears the sky to mush
+    float farK = mix(1.0, 0.35, smoothstep(400.0, 2500.0, z));
+    vel *= (1.0 - car) * peri * nearB * farK;
     for (int k = 0; k < 4; k++) {
       if (uWh[k].w <= 0.0) continue;
       vec3 a = uWa[k].xyz, d = wp - uWh[k].xyz; float al = dot(d, a); vec3 rd = d - a * al; float r = length(rd);
@@ -455,11 +457,13 @@ const DOF_FS = /* glsl */`
 const MOTION_FS = /* glsl */`
   varying vec2 vUv; ${DEPTH_GLSL} ${SAN_GLSL}
   uniform sampler2D tSrc, tGeo; uniform vec4 uMb;               // shutter (fraction of the frame), max length (uv), min length (uv), px per uv (height)
+  uniform vec4 uShk;                                            // [mb2] crash shake: screen shift (uv), roll (rad), strength 0..1 (the whole view, car included)
   void main(){
     vec4 g0 = texture2D(tGeo, vUv); vec3 c0 = texture2D(tSrc, vUv).rgb;
-    vec2 v = g0.rg * uMb.x; float len = length(v);
+    vec2 sv = uShk.xy + uShk.z * vec2(-(vUv.y - 0.5), vUv.x - 0.5);
+    vec2 v = (g0.b > 0.3 ? vec2(0.0) : g0.rg * uMb.x) + sv; float len = length(v);
     if (!(len < 10.0)) len = 0.0;                                              // [nan] a broken velocity is no motion
-    if (g0.b > 0.3 || len < uMb.z) { gl_FragColor = vec4(c0, 1.0); return; }   // slow parts of the frame stay crisp
+    if (len < uMb.z) { gl_FragColor = vec4(c0, 1.0); return; }                 // slow parts of the frame (and the car, unless shaken) stay crisp
     v *= min(1.0, uMb.y / len); len = min(len, uMb.y);
     float fade = smoothstep(uMb.z, uMb.z * 3.0, len);
     float n = clamp(ceil(len * uMb.w / 3.0), 3.0, float(MB_N));
@@ -469,7 +473,7 @@ const MOTION_FS = /* glsl */`
       if (float(i) >= n) break;
       float t = (float(i) + 0.5 + j) / n - 0.5; vec2 uv = vUv + v * t;
       vec4 g = texture2D(tGeo, uv);
-      float w = (1.0 - smoothstep(0.1, 0.5, g.b)) * (1.0 - 0.5 * abs(t) * 2.0 * 0.5);   // never drag the car in; a soft tent (the shutter opens and closes)
+      float w = mix(1.0 - smoothstep(0.1, 0.5, g.b), 1.0, uShk.w) * (1.0 - 0.5 * abs(t) * 2.0 * 0.5);   // never drag the car in; a soft tent (the shutter opens and closes)
       w *= g.a > z0 * 0.7 - 0.3 ? 1.0 : smoothstep(0.0, 0.5, length(g.rg * uMb.x) / max(len, 1e-5));   // a near, slower surface does not smear over a far one
       acc += texture2D(tSrc, uv).rgb * w; ws += w;
     }
@@ -684,13 +688,13 @@ export class PhotoPipeline {
     this.prevVPmb = new THREE.Matrix4(); this.prevQ = new THREE.Quaternion(); this.prevProj = new THREE.Matrix4();
     this.geoU = { tDepth: tex, uProj: proj, uTexel: texel, ...carU, uPrevVP: { value: this.prevVPmb },
       uWh: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, uWa: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, uMbGain: { value: 1 }, uMbShape: { value: new THREE.Vector4(0.3, 0.6, 4, 16 / 9) } };
-    this.carSpeed = 0;   // [mb] its own previous view: the camera's turning partly stabilised
+    this.carSpeed = 0; this.shake = 0;   // [mb] its own previous view: the camera's turning partly stabilised
     this.mGeo = mk(GEO_FS, this.geoU);
     this.taaU = { tDepth: tex, uProj: proj, uTexel: texel, tCur: { value: null }, tHist: { value: null }, tAH: this.fx.tAH, uTaa: { value: new THREE.Vector4(0, 0.1, 1, 1) }, ...carU };
     this.mTaa = mk(TAA_FS, this.taaU);
     this.dofU = { tDepth: tex, uProj: proj, tSrc: { value: null }, uDof: { value: new THREE.Vector4(8, 0, 0.02, 0) }, uAspect: this.fx.uAspect, uPxH: { value: 1080 }, uDofN: { value: 16 }, uDofBand: { value: new THREE.Vector2(1 / 8, 1 / 8) } };
     this.mDof = mk(DOF_FS, this.dofU, { DOF_N: 24 });
-    this.mbU = { tDepth: tex, uProj: proj, tSrc: { value: null }, tGeo: { value: null }, uMb: { value: new THREE.Vector4(0.6, 0.04, 0.001, 0) } };
+    this.mbU = { tDepth: tex, uProj: proj, tSrc: { value: null }, tGeo: { value: null }, uShk: { value: new THREE.Vector4() }, uMb: { value: new THREE.Vector4(0.6, 0.04, 0.001, 0) } };
     this.mMb = mk(MOTION_FS, this.mbU, { MB_N: 8 });
     this.lumU = { tSrc: { value: null }, uStep: { value: new THREE.Vector2(1 / 128, 1 / 72) } };
     this.mLum = mk(LUM_FS, this.lumU);
@@ -753,7 +757,7 @@ export class PhotoPipeline {
       if (!w.userData.mbR) { _box.setFromObject(w).getSize(_sz); w.userData.mbR = Math.max(0.2, _sz.y / 2) * 1.02; }
       w.getWorldPosition(_v1b); H[i].set(_v1b.x, _v1b.y, _v1b.z, w.userData.mbR);
       _v1b.setFromMatrixColumn(w.parent.matrixWorld, 0).normalize();
-      const th = Math.max(-0.7, Math.min(0.7, (spin[i] || 0) * dt));
+      const th = Math.max(-1.15, Math.min(1.15, (spin[i] || 0) * dt * 1.6));   // [mb2] game-camera spin blur: x1.6 the true arc (spokes smear into a disc from ~80 km/h)
       A[i].set(_v1b.x, _v1b.y, _v1b.z, th);
     }
   }
@@ -1026,14 +1030,16 @@ export class PhotoPipeline {
       this.mark('lens');
       // [mb] previous view for the blur: the true previous position (translation streaks in full) with the orientation moved most
       // of the way to this frame's: a chase camera swinging through a drift would otherwise smear the whole frame, sky included
-      { const k = L.mbRot ?? 0.25; cam.matrixWorld.decompose(_v1c, _q2, _v1d); _q.copy(this.prevQ).slerp(_q2, 1 - k); _m.compose(this.prevPos, _q, _v1d.set(1, 1, 1)); _m.invert(); this.prevVPmb.multiplyMatrices(this.prevProj, _m); }
+      { const k = L.mbRot ?? 0.45; cam.matrixWorld.decompose(_v1c, _q2, _v1d); _q.copy(this.prevQ).slerp(_q2, 1 - k); _m.compose(this.prevPos, _q, _v1d.set(1, 1, 1)); _m.invert(); this.prevVPmb.multiplyMatrices(this.prevProj, _m); }
       this.pass(this.mGeo, T.geo);
       // [mb] Forza-like strength: the world's streaks grow with the car's speed (about a sixth at 60 km/h, full from ~150 km/h)
       // [mb] x L.mbStrength (default 1.6): the exposure of a fast camera shutter alone left the streaks too short to see at 150 km/h
       // except on the road at the bottom edge; this is a stylised, game-camera amount, still zero at a crawl
-      { const kmh = this.carSpeed * 3.6, x = Math.min(1, Math.max(0, (kmh - 25) / 125)); this.geoU.uMbGain.value = (L.mbSpeedGain === false ? 1 : x * x * (3 - 2 * x)) * (L.mbStrength ?? 1.6); }
-      this.geoU.uMbShape.value.set(L.mbCentre ?? 0.3, L.mbNear ?? 0.6, L.mbNearM ?? 4, this.w / Math.max(1, this.h));
-      const U = this.mbU; U.tSrc.value = resolved.texture; U.tGeo.value = T.geo.texture; U.uMb.value.set(shutter, L.mbMax ?? 0.085, 2.0 / this.h, this.h);   // [mb] max streak 6 % of the frame height (was 4.5 %): longer road-edge streaks at speed, the far scene still has none
+      { const kmh = this.carSpeed * 3.6, x = Math.min(1, Math.max(0, (kmh - 12) / 78)); this.geoU.uMbGain.value = (L.mbSpeedGain === false ? 1 : x * x * (3 - 2 * x)) * (L.mbStrength ?? 2.6) * (P.mbScale ?? 1); }   // [mb2] full from ~90 km/h (drift speeds), x2.6: Forza-strength streaks; Settings low / med / high scale it
+      this.geoU.uMbShape.value.set(L.mbCentre ?? 0.75, L.mbNear ?? 1.0, L.mbNearM ?? 6, this.w / Math.max(1, this.h));
+      const U = this.mbU; U.tSrc.value = resolved.texture; U.tGeo.value = T.geo.texture; U.uMb.value.set(shutter, L.mbMax ?? 0.13, 2.0 / this.h, this.h);
+      // [mb2] crash shake smears the whole view (shaken vision): a random shift + roll each frame, by how hard the hit was (pipe.shake 0..1, set by the game)
+      { const k = Math.min(1, this.shake || 0), a = Math.random() * 6.2832; U.uShk.value.set(Math.cos(a) * k * 0.028, Math.sin(a) * k * 0.028, (Math.random() - 0.5) * k * 0.08, Math.min(1, k * 2)); }   // [mb] max streak 6 % of the frame height (was 4.5 %): longer road-edge streaks at speed, the far scene still has none
       this.pass(this.mMb, T.lens); src = T.lens;
     }
     this.mark('bloom');
