@@ -359,10 +359,10 @@ export async function dressCity(level, A) {
     const L = 46, cx = tr.px[i] + nx * (e + L / 2), cz = tr.pz[i] + nz * (e + L / 2);
     if (!clearOf(cx + nx * L / 2, cz + nz * L / 2, 6)) continue;
     asphalt.push([cx, y - 0.02, cz, q.w + 0.6, L, Math.atan2(nx, nz)]);
-    for (const o of [-1, 1]) {                                                              // the side street's own sidewalks, a utility pole line, cars at the curb
+    for (const o of [-1, 1]) {                                                              // the side street's own sidewalks, trash cans, cars at the curb
       const lx = fx * o * (q.w / 2 + 0.3 + SW / 2), lz = fz * o * (q.w / 2 + 0.3 + SW / 2), L2 = L - SW - 0.3;
       walks.push([cx + nx * (SW + 0.3) / 2 + lx, y, cz + nz * (SW + 0.3) / 2 + lz, SW, L2, Math.atan2(nx, nz)]);
-      for (let u = SW + 6; u < L; u += 26) { const px = tr.px[i] + nx * (e + u) + fx * o * (q.w / 2 + 0.3 + SW - 0.6), pz = tr.pz[i] + nz * (e + u) + fz * o * (q.w / 2 + 0.3 + SW - 0.6); put(o > 0 ? 'fu_pole' : 'fu_trashcan', px, y + CURB, pz, Math.atan2(fx, fz)); }
+      for (let u = SW + 6; u < L; u += 26) { const px = tr.px[i] + nx * (e + u) + fx * o * (q.w / 2 + 0.3 + SW - 0.6), pz = tr.pz[i] + nz * (e + u) + fz * o * (q.w / 2 + 0.3 + SW - 0.6); if (o < 0) put('fu_trashcan', px, y + CURB, pz, Math.atan2(fx, fz)); }   // [poles] no utility poles: downtown's lines run underground
       if (hash(s * 5.1 + o) < 0.7) parked.push([CARS[Math.floor(hash(s * 0.31 + o) * CARS.length)], tr.px[i] + nx * (e + 20 + o * 6) + fx * o * (q.w / 2 - 1.3), y, tr.pz[i] + nz * (e + 20 + o * 6) + fz * o * (q.w / 2 - 1.3), Math.atan2(nx, nz) + (o > 0 ? Math.PI : 0), PAINT[Math.floor(hash(s * 2.3 + o) * PAINT.length)]]);
     }
     // crosswalk across the side street just in from the main road; centre lines down it

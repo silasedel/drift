@@ -501,7 +501,7 @@ export async function dressLot(level, A, put, at, rng) {
   await place('garage', 128, OUT + 8, yawTo(0, 1)); for (const s of [125.4, 130.6]) { strip(WARM, 7, s, OUT + 6, s, OUT + 10, 3.25, 0.09); } { const p = P(128, OUT + 7); lamp(p.x, Y0 + 3.2, p.z, WARM, 0.6, 0.6); pool(p.x - 0, Y0 + 0.03, p.z, 7, WARM, 0.06); }
   for (const [s, t] of [[352, OUT + 6], [358.5, OUT + 6]]) await place('fuel_tank', s, t, HALF, { cast: false });
   await place('generator', 372, OUT + 7, HALF, { cast: false });
-  for (let s = 52; s < 470; s += 96) await place('utility_pole', s, FENCE_T - 4.5, 0, { cast: false });
+  // [poles] no utility poles along the fence: a row of bare poles with no wires strung between them read as set dressing
   for (const [s, n] of [[28, 4], [420, 5], [262, 3]]) for (let k = 0; k < n; k++) { const h = 1 + Math.floor(rng.next() * 2.4); for (let lv = 0; lv < h; lv++) yard(s + k * 6.3, OUT + 5.6, 0, lv); }
   for (const [i, s, t, ds, dt] of [[0, 176, OUT + 13, -0.15, -1], [5, 404, OUT + 13, 0.25, -1], [2, 96, -(OUT + 14), 0.2, 1]]) {
     const B = await A.loadProp('billboard'); if (!B || B.missing) break;

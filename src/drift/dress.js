@@ -586,18 +586,34 @@ export async function dressRoadside(level, A, progress) {
     level.poleLift = list.filter((o) => o.sy > 1).length;
   };
   const straight = (s) => Math.abs(tr.curvature(s)) < 0.004, poles = [];
+  // [poles] Utility poles only where a real road has them, and only in runs, never the whole way: a rural line along part of
+  // the valley road; on the Big Sur coast short service runs to the hillside houses (dress_coast.js puts them at these same
+  // fractions of the course). Everywhere else none: circuits, the airfield, the alpine pass, Red Rock's canyon, the island,
+  // the harbor and the lot; downtown Night City is undergrounded; Sakura's poles and wires stand in its villages (sakura_town.js).
+  // Within a run the spacing wanders (38-64 m, real spans) and each pole stands a little in or out; the gap between two runs is
+  // far longer than any span, so no wire is ever strung across it. along() walks a 4 m grid and keeps only the planned poles.
+  const POLE_RUNS = { valley: [[0.07, 0.31], [0.56, 0.71]], coast: [[0.215, 0.335], [0.495, 0.545], [0.635, 0.685], [0.835, 0.885]] };
+  const ph = (k) => { const x = Math.sin(k * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+  const poleRun = (key) => {
+    const G = 4, rs = road.sStart ?? sA, rL = (road.sFinish ?? sB) - rs, want = new Set();
+    for (const [f0, f1] of POLE_RUNS[key] || []) { let k = 0; for (let s = rs + rL * f0; s < rs + rL * f1; s += 38 + ph(s * 0.013 + k++) * 26) want.add(Math.round(s / G)); }
+    const inRun = (s) => (POLE_RUNS[key] || []).some(([f0, f1]) => s > rs + rL * f0 - 20 && s < rs + rL * f1 + 20);
+    return { from: G * Math.floor((s0 - 20) / G), step: G, keep: (s) => want.has(Math.round(s / G)), wob: (s) => (ph(Math.round(s / G) * 0.71) - 0.5) * 1.4, inRun };
+  };
+  const vPoles = poleRun('valley'), cPoles = poleRun('coast');
   if (id === 'valley') {
-    // timber fence on the hill side of the straights, wooden lamp poles on the river side
+    // timber fence on the hill side of the straights; wooden lamp poles on the river side only where the power line runs
+    // ([poles]: they read as a second pole line, so not the whole road)
     await along('fence_timber', { clearM: 2.2, step: 5, t: (s) => -(railT(s) + 5.5), yaw: Math.PI / 2, keep: (s) => straight(s) && Math.sin(s * 0.011) > -0.2, sink: 0.05 });
-    await along('lamp_wood', { step: 64, t: (s) => railT(s) + 2.4, yaw: Math.PI / 2, solid: 0.22 });
-    await along('utility_pole', { from: s0 - 20, step: 52, t: (s) => -(railT(s) + 3.4), yaw: Math.PI / 2, solid: 0.22, rec: poles, rangeM: 700, plan: planPoles });
+    await along('lamp_wood', { step: 64, t: (s) => railT(s) + 2.4, yaw: Math.PI / 2, solid: 0.22, keep: vPoles.inRun });
+    await along('utility_pole', { from: vPoles.from, step: vPoles.step, keep: vPoles.keep, t: (s) => -(railT(s) + 3.4 + vPoles.wob(s)), yaw: Math.PI / 2, solid: 0.22, rec: poles, rangeM: 700, plan: planPoles });
   }
   if (id === 'heights') await along('lamp_arm', { step: 46, t: (s) => (Math.floor(s / 46) % 2 ? 1 : -1) * (railT(s) + 1.6), yaw: (s) => (Math.floor(s / 46) % 2 ? 1 : -1) * Math.PI / 2, keep: (s) => !straight(s), solid: 0.16 });
-  if (id === 'redrock') await along('utility_pole', { step: 58, t: (s) => railT(s) + 3.4, yaw: Math.PI / 2, solid: 0.22, rec: poles, rangeM: 700, plan: planPoles });
-  // [isl] the library's real street furniture on the newer maps: timber power poles with their lines on the land side,
-  // arm lamps on the mountain bends
-  if (id === 'coast' || id === 'island') await along('utility_pole', { step: 56, t: (s) => railT(s) + 3.6, yaw: Math.PI / 2, solid: 0.22, rec: poles, rangeM: 700, plan: planPoles, keep: (s) => !(tr.tags || []).some((g) => g.tag === 'bridge' && s > g.s0 - 12 && s < g.s1 + 12) });
+  // [isl] the library's real street furniture on the newer maps: on the coast, timber power poles with their lines on the
+  // land side near the houses ([poles] runs above); arm lamps on the mountain bends
+  if (id === 'coast') await along('utility_pole', { from: cPoles.from, step: cPoles.step, t: (s) => railT(s) + 3.6 + cPoles.wob(s), yaw: Math.PI / 2, solid: 0.22, rec: poles, rangeM: 700, plan: planPoles, keep: (s) => cPoles.keep(s) && !(tr.tags || []).some((g) => g.tag === 'bridge' && s > g.s0 - 12 && s < g.s1 + 12) });
   if (id === 'sakura') await along('lamp_arm', { step: 52, t: (s) => (Math.floor(s / 52) % 2 ? 1 : -1) * (railT(s) + 1.6), yaw: (s) => (Math.floor(s / 52) % 2 ? 1 : -1) * Math.PI / 2, keep: (s) => !straight(s) && !(tr.tags || []).some((g) => (g.tag === 'tunnel' || g.tag === 'bridge') && s > g.s0 - 10 && s < g.s1 + 10), solid: 0.16 });
+  level.utilityPoles = poles.map((o) => Math.round(o.s - (road.sStart ?? sA)));   // [poles] where they stand (m from the start), for audits
   // [nat] power lines strung between the poles (attachment points read from the pole mesh: the ends of its cross-arms)
   if (poles.length > 1) {
     const arms = await poleArms();
