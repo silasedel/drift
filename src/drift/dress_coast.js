@@ -281,9 +281,14 @@ const BEAM_FS = /* glsl */`
         if (lB - lA > kB - kA) { tA = lA; tB = lB; } else { tA = kA; tB = kB; } }
     }
     tA = max(tA, 0.0); tB = min(tB, 3000.0);
+    float dSurf = 1e6;
     #ifdef FX_STAGE
-    { vec3 fwd = -vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]);
-      float zs = texture2D(tFxDepth, gl_FragCoord.xy / uFxRes).x; tB = min(tB, zs / max(dot(rd, fwd), 1e-3)); }   // never through terrain, the cliff or trees
+    // [gapE] never through terrain, the cliff or trees: the ray ends at the scene depth, read as the mean of the stage depth's
+    // 2x2 checkerboard (its texels alternate nearest / farthest), and the light fades out over the last metres before the
+    // surface instead of stopping dead there (the hard stop banded where the beam met a hillside)
+    { vec3 fwd = -vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]); vec2 px = 1.0 / uFxRes, uv = gl_FragCoord.xy * px;
+      float zs = 0.25 * (texture2D(tFxDepth, uv + px * vec2(-0.5, -0.5)).x + texture2D(tFxDepth, uv + px * vec2(0.5, -0.5)).x + texture2D(tFxDepth, uv + px * vec2(-0.5, 0.5)).x + texture2D(tFxDepth, uv + px * vec2(0.5, 0.5)).x);
+      dSurf = zs / max(dot(rd, fwd), 1e-3); tB = min(tB, dSurf + 2.0); }
     #endif
     if (tB <= tA) discard;
     float N = 10.0, dt = (tB - tA) / N, j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + uH.x * 7.13);
@@ -293,7 +298,7 @@ const BEAM_FS = /* glsl */`
     for (int i = 0; i < 10; i++) {
       float t = tA + (float(i) + j) * dt; vec3 p = ro + rd * t, q3 = p - V;
       float ax = dot(q3, uD), R = ax * tn, r = length(q3 - uD * ax) / R;
-      float prof = exp(-2.4 * r * r) * (1.0 - smoothstep(0.7, 1.0, r));         // soft core, feathered rim
+      float prof = exp(-2.4 * r * r) * (1.0 - smoothstep(0.7, 1.0, r)) * (1.0 - smoothstep(dSurf - 5.0 - dSurf * 0.03, dSurf + 2.0, t));   // soft core, feathered rim; [gapE] faded into the surface
       float along = ax - x0;
       float I = (uB.y * uB.y + 2.0) / (R * R + 2.0) * 0.55 + 0.45 / (1.0 + along / 55.0);   // spreading + the narrow hot core near the lens
       I *= exp(-along * uH.z) * (1.0 - smoothstep(uB.z * 0.6, uB.z, along)) * (1.0 - smoothstep(uBlk - 14.0, uBlk, along));   // [gapE] shadowed past what it hits
