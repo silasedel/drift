@@ -375,7 +375,7 @@ MAPS.island = {
       S(170, { g: 7 }),
       S(60, { g: 1, dropL: 50, cliffW: 12, tag: 'rim' }), A(220, -14, { g: 0, tag: 'rim' }), S(90, { g: -1, tag: 'rim' }),   // the cliff top: nothing between the road and a 50 m drop to the inlet
       A(60, -76, { g: -6, bank: 0.035, dropL: 46 }),                                  // 14 Crater Drop: off-camber descending left over the inlet
-      S(140, { g: -10, bank: 0, dropL: 36 }),
+      S(30, { g: -10, bank: 0, dropL: 36 }), A(14, 172, { g: -7, rw: 4.0, tag: 'ledge', dropL: 30, cliffW: 6 }), S(40, { g: -10, rw: 3.6, tag: 'ledge' }), A(14, -172, { g: -7, rw: 4.0, tag: 'ledge' }), S(26, { g: -10, rw: 4.6, dropL: 36, cliffW: 14 }),   // [isl4] THE CLIFF HAIRPINS: two R14 hairpins on 7-8 m of road over the inlet, no rail on the drop
       A(18, 90, { g: -8, dropL: 26, cliffW: 16, rw: 5.6 }),                          // 15 Lava Foot: [isl4] a hard right at the foot of the 10 % descent, back on the coast (was R40)
       S(100, { g: -10, dropL: 18, rw: 3.6, tag: 'ledge', cliffW: 5 }), S(60, { g: -10, dropL: 13, cliffW: 5, tag: 'ledge' }), S(10, { g: 0, dropL: 9.5, rw: 4.6, cliffW: 14 }),   // [isl4] THE LAVA LEDGE: narrow, no rail, an 18 m drop to the sea   // [isl4] rw back to 4.6 after the wider hairpin
       A(150, 34, { g: 0 }), A(48, 56),                                                // 16-17 Leeward: fast right that closes into a hard one
