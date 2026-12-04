@@ -124,13 +124,8 @@ export class Vehicle {
     this.throttle += (throttle - this.throttle) * Math.min(1, dt * 22);
     // [hs] the brake comes on over ~0.25 s (a foot squeezing the pedal, not a switch: a tap on the key is a light brake),
     // and lets go at once
-    // [phys] an electronic parking brake (S.epb: the Model S, Taycan, Nevera, Ioniq 5 N, LC 500, A90, GT500, GT3 RS, SVJ,
-    // Jesko) does not lock the rears on the move: above walking pace pulling it is an emergency stop through the ABS (~0.6 of
-    // the pedal, all four wheels). No handbrake turn in those cars.
-    let brakeW = brake, hbW = clamp(inp.handbrake, 0, 1);
-    if (S.epb && speed > 2) { brakeW = Math.max(brakeW, 0.6 * hbW); hbW = 0; }
-    this.brake = brakeW > this.brake ? Math.min(brakeW, this.brake + dt / (S.brakeRamp ?? 0.25)) : this.brake + (brakeW - this.brake) * Math.min(1, dt * 24);
-    this.handbrake += (hbW - this.handbrake) * Math.min(1, dt * 30);
+    this.brake = brake > this.brake ? Math.min(brake, this.brake + dt / (S.brakeRamp ?? 0.25)) : this.brake + (brake - this.brake) * Math.min(1, dt * 24);
+    this.handbrake += (clamp(inp.handbrake, 0, 1) - this.handbrake) * Math.min(1, dt * 30);
 
     // ---- steering
     // The input sets the road-wheel angle (the rack): full input is the lock that corners the car as hard as the tires
