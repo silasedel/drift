@@ -310,7 +310,7 @@ Object.assign(VOICES, {
   // Predator 5.2 cross-plane V8 with a 2.65 L Eaton TVS blower: deep burble, the blower's whine on top, active-exhaust crackle
   gt500: { ...VOICES.brawler, lope: 0.12, burble: 1.0, formants: [[95, 1.5, 6], [260, 2.0, 5], [700, 2.3, 5], [1800, 2.1, 4]], top: 1.1, sc: [8.0, 0.06], seed: 491 },
   // bank arrives late and weaker, deep and raspy rather than the high BMW V10 scream
-  viper: { ...ENGINES.v10, on: [3, 13], off: [5, 18], cylVar: 0.1, offVar: 0.28, bankGain: 0.85, bankDelay: 0.0012, formants: [[110, 1.4, 6], [330, 2.0, 5], [850, 2.4, 5], [2100, 2.2, 4]],
+  viper: { ...ENGINES.v10, fire: [0, 90, 144, 234, 288, 378, 432, 522, 576, 666].map((d, i) => [d / 720, i % 2]), on: [3, 13], off: [5, 18], cylVar: 0.1, offVar: 0.28, bankGain: 0.85, bankDelay: 0.0012, formants: [[110, 1.4, 6], [330, 2.0, 5], [850, 2.4, 5], [2100, 2.2, 4]],
     lp: [1200, 6200], hp: 28, tilt: 6, drive: 1.3, lope: 0.08, jitter: 8, intake: 0.5, hiss: 0.8, burble: 0.9, chop: 13, disp: 0.6, tick: 0.4, gain: 0.85, top: 0.95, seed: 499 },
 });
 
@@ -529,7 +529,7 @@ CAR_SMP.s14rb = { ...CAR_SMP.s14, eq: [2, 5, 6], gain: 1.05, pop: [1, 0.9, 0.85,
 CAR_SMP.e46 = { ...CAR_SMP.ronin, eq: [-1, 3, 3], pop: [0.4, 0.1, 0.4, 0, 1.05], layer: 0.45 };
 // [cA] car batch A loops: the closest recordings in the set, each car's own synth voice layered on top
 CAR_SMP.mx5 = { bands: I4, eq: [-2, 2, 2], gain: 1.0, pop: [0.35, 0.05, 0.35, 0, 1.12], layer: 0.5 };   // NA four on the generic four loops
-CAR_SMP.z432 = { ...CAR_SMP.ronin, eq: [-1, 3, 4], pop: [0.5, 0.1, 0.5, 0.05, 1.08], layer: 0.55 };      // twin-cam six: the RB26 / flat-six loops, brighter
+CAR_SMP.z432 = { ...CAR_SMP.ronin, eq: [-1, 3, 4], pop: [0.3, 0.05, 0.35, 0, 1.08], layer: 0.55 };   // [audit] stock carbs: little overrun crackle      // twin-cam six: the RB26 / flat-six loops, brighter
 CAR_SMP.markii = { bands: [['v6_idle'], cut('r34', 3, 2100, 1), cut('r34', 3, 2900), cut('skyline', 3, 3800), ['rs_6250', 0.85], ['rs_7200']], eq: [4, 1, 0], gain: 1.06, pop: [1, 0.85, 0.85, 0.6, 0.95], layer: 0.5 };   // turbo six: Skyline recordings
 CAR_SMP.e36 = { ...CAR_SMP.e46, eq: [0, 2, 2], layer: 0.45 };                                             // BMW straight six (the E46 set)
 CAR_SMP.p930 = { bands: [['rs_2200'], ['v6_low'], ['rs_4750', 0.75], ['rs_6250']], eq: [2, 0, -3], gain: 1.0, pop: [0.35, 0.15, 0.35, 0.1, 0.95], layer: 0.35 };   // Porsche flat-six recordings, darkened by the turbo
@@ -539,13 +539,21 @@ CAR_SMP.viper = { bands: [['v8_idle'], ['v8_low'], ['v10_mid'], ['v10_high', 0.9
 CAR_SMP.hoonicorn = { bands: [['v8_idle'], ['v8_low'], ['v8_mid'], ['v8_high']], eq: [5, 2, 3], gain: 1.18, pop: [1, 0.9, 0.9, 0.7, 0.85], layer: 0.35 };
 CAR_SMP.sti = { ...CAR_SMP.gr86, eq: [6, 2, 1], gain: 1.04, pop: [0.8, 0.5, 0.7, 0.3, 0.92], layer: 0.65 };
 CAR_SMP.delta = { ...CAR_SMP.missile, eq: [1, 2, 2], pop: [1, 0.95, 1, 0.85, 1.0], layer: 0.4 };   // rally anti-lag: dense crackle and bangs
-CAR_SMP.lc500 = { ...CAR_SMP.brawler, eq: [1, 3, 3], gain: 1.12, pop: [0.6, 0.2, 0.6, 0.1, 0.9], layer: 0.3 };
+CAR_SMP.lc500 = { ...CAR_SMP.brawler, eq: [1, 3, 3], gain: 1.12, pop: [0.3, 0.05, 0.35, 0.05, 0.9], layer: 0.3 };   // [audit] factory valved exhaust: a light burble on lift, no bangs
 CAR_SMP.zgt4 = { ...CAR_SMP.r35, eq: [1, 2, 2], gain: 1.08, pop: [0.7, 0.4, 0.6, 0.3, 0.92], layer: 0.5 };
 CAR_SMP.m4gt3 = { ...CAR_SMP.ronin, eq: [0, 3, 4], gain: 1.05, pop: [0.7, 0.4, 0.6, 0.3, 1.0], layer: 0.4 };
 CAR_SMP.amggt3 = { bands: [['v8_idle'], ['v8_low'], ['v8_mid'], ['v8_high']], eq: [3, 3, 3], gain: 1.15, pop: [0.9, 0.6, 0.8, 0.4, 0.9], layer: 0.3 };
 CAR_SMP.lc70 = { bands: [['v8_mid'], ['f40_5900'], ['v10_high']], eq: [-2, 2, 5], gain: 0.95, pop: [0.6, 0.4, 0.5, 0.3, 1.05], layer: 0.4 };
 CAR_SMP.r18 = { bands: [['v6_idle'], ['v6_low']], eq: [2, -6, -12], gain: 0.8, pop: [0, 0, 0, 0, 1], layer: 0.75 };   // diesel: the low loops muffled, the synth's whoosh on top
 const POP0 = [0.6, 0.2, 0.4, 0.1, 1];
+// [audit] how each car changes gear (the rest: H-pattern manual, a lever, the clutch and a 0.12 s torque gap):
+//   seq       dog-ring sequential: a short hard cut (ignition cut), a sharp dog click, no lever or clutch clunk
+//   seamless  the F1 seamless-shift box: next to no gap, no mechanical sound
+//   dct       dual-clutch / multi-clutch: a ~50 ms torque handover, no mechanical sound (the upshift bark is the engine's)
+//   auto      torque-converter automatic: a soft, longer dip, nothing mechanical
+const SHIFT_KIND = { rival: 'seq', hoonicorn: 'seq', amggt3: 'seq', m4gt3: 'seq', zgt4: 'seq', lc70: 'seq', r18: 'seq', tempesta: 'seq',
+  f1: 'seamless', sturm: 'dct', r35: 'dct', gt500: 'dct', skoll: 'dct', a90: 'auto', lc500: 'auto' };
+const SHIFT_FEEL = { h: [0.12, 0.13, 0.008], seq: [0.07, 0.06, 0.004], seamless: [0.03, 0.7, 0.005], dct: [0.05, 0.35, 0.006], auto: [0.18, 0.55, 0.03] };   // [gap s, depth, attack tc]
 // [loud] Engine loudness per car, in two steps.
 // 1) The loops: integrated loudness of every engine loop (ffmpeg ebur128, the loop played 16x; Dec 3). The car-specific
 //    e_* cuts sit near -15.5 LUFS, the library loops near -21, so a car's bands jumped by up to ~9 dB as the revs crossed
@@ -2053,10 +2061,17 @@ export class DriftAudio {
     switch (name) {
       case 'shift': {   // torque gap, selector, dogs — then _shiftTail() brings the power back (up) or blips (down)
         const ks = k * K.shift / 0.75; if (!(ks > 0)) break;
-        const g = E.shiftCut.gain, ga = E.auxCut.gain, cut = 0.12;
-        g.cancelScheduledValues(t); g.setTargetAtTime(0.13, t, 0.008); g.setTargetAtTime(1, t + cut, 0.025);
-        ga.cancelScheduledValues(t); ga.setTargetAtTime(0.3, t, 0.01); ga.setTargetAtTime(1, t + cut, 0.04);
-        if (E.smp) { const gs = E.smp.cut.gain; gs.cancelScheduledValues(t); gs.setTargetAtTime(0.13, t, 0.008); gs.setTargetAtTime(1, t + cut, 0.025); }
+        const kind = SHIFT_KIND[likeId(this.car)] || 'h', [cut, dep, atk] = SHIFT_FEEL[kind];   // [audit] the car's own gearbox
+        const g = E.shiftCut.gain, ga = E.auxCut.gain;
+        g.cancelScheduledValues(t); g.setTargetAtTime(dep, t, atk); g.setTargetAtTime(1, t + cut, 0.025);
+        ga.cancelScheduledValues(t); ga.setTargetAtTime(Math.max(0.3, dep), t, 0.01); ga.setTargetAtTime(1, t + cut, 0.04);
+        if (E.smp) { const gs = E.smp.cut.gain; gs.cancelScheduledValues(t); gs.setTargetAtTime(dep, t, atk); gs.setTargetAtTime(1, t + cut, 0.025); }
+        if (kind !== 'h') {   // no lever, no clutch: a sequential's dogs click; the clutch boxes are silent
+          if (kind === 'seq' && this.smpCore) this._one('shift', E.out, 0.28 * Math.min(1.4, ks), 1.35 + 0.15 * R(), 0.02, t);
+          this._shEnd = t + cut;
+          if (dir) this._shiftTail(dir); else { this._shT = t; this._shRpm = this._rpm || this.car.idle; }
+          break;
+        }
         if (this.smpCore) {   // recorded lever and driveline
           this._one('shift', E.out, 0.5 * Math.min(1.4, ks), 0.92 + 0.16 * R(), 0.03, t);
           this._one('clunk', E.out, 0.22 * Math.min(1.4, ks), 1.1 + 0.2 * R(), 0.03, t + 0.06);
