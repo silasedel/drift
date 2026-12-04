@@ -11,6 +11,7 @@
 const _argv = process.argv; process.argv = [_argv[0], _argv[1], 'none'];
 const { Sim, H } = await import('./driftrig.mjs'); process.argv = _argv;
 import { keyRamp } from '../src/drift/input.js';
+import { TUNE } from '../src/drift/cars.js';
 const ARG = process.argv.slice(2), F = (k, d) => { const a = ARG.find((x) => x.startsWith('--' + k + '=')); return a ? a.split('=')[1] : d; };
 const SET = Object.fromEntries(F('set', '').split(',').filter(Boolean).map((kv) => { const [k, x] = kv.split(':'); return [k, +x]; }));
 const DEG = 180 / Math.PI, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -18,7 +19,8 @@ const cars = F('cars', 'ae86,missile,kaiju,brawler,tesla,ronin').split(','), ASS
 const devs = F('dev', 'pad,keys').split(','), CNT = +F('cnt', 0.3), EXI = +F('exit', 0.85), THR = +F('thr', 1);
 let tests = ARG.filter((x) => !x.startsWith('--')); if (!tests.length) tests = ['grip', 'power', 'shift', 'brake', 'into', 'hold', 'exit', 'free'];
 const fullA = (v) => Math.atan2(v.vlat, v.u) * DEG, rearA = (v) => (v.speed > 3 ? Math.atan2(v.vlat + v.r * v.lr, Math.max(Math.abs(v.u), 3)) : 0);
-const mk = (id, as) => { const s = new Sim(id, null, { scoring: false, assist: as }); Object.assign(s.v.S, SET); s.v.setSpec && s.v.setSpec(s.v.S); return s; };
+const TUN = Object.fromEntries(F('tune', '').split(',').filter(Boolean).map((kv) => { const [k, x] = kv.split(':'); return [k, +x]; }));   // --tune=k:v: into the car's TUNE before the spec is built
+const mk = (id, as) => { if (Object.keys(TUN).length) TUNE[id] = { ...(TUNE[id] || {}), ...TUN }; const s = new Sim(id, null, { scoring: false, assist: as }); Object.assign(s.v.S, SET); s.v.setSpec && s.v.setSpec(s.v.S); return s; };
 const IN = (o) => ({ steer: 0, digital: false, throttle: 0, brake: 0, handbrake: 0, clutch: false, ...o });
 // input device: analog value straight through; keys = a held key (sign of the wanted input) through the game's keyRamp,
 // or for partial input a skilled tapper (pulse-width ~ fraction at 6 Hz)
@@ -43,8 +45,8 @@ function shift(id, as, d) {
   return shT === null ? 'noshift' : `${pk.toFixed(1)}${spun ? ' SPUN' : ''}`;
 }
 function power(id, as, d) {
-  const s = mk(id, as), v = s.v, D = dev(d); v.reset(0, 0, 0, 35 / 3.6); gearFor(v, 35 / 3.6); let pk = 0, spun = false;
-  s.run(4, (_, t) => IN({ ...D(t < 0.05 ? 0 : -0.7, H), throttle: t < 1 ? 0.3 : 1 }), () => { const a = Math.abs(rearA(v)) * DEG; pk = Math.max(pk, a); if (a > 60) spun = true; });
+  const s = mk(id, as), v = s.v, D = dev(d); const pk0 = +(process.env.PK || 35) / 3.6; v.reset(0, 0, 0, pk0); gearFor(v, pk0); let pk = 0, spun = false;
+  s.run(4, (_, t) => IN({ ...D(t < 0.05 ? 0 : -(+(process.env.PS || 0.7)), H), throttle: t < 1 ? 0.3 : 1 }), (_, t) => { const a = Math.abs(rearA(v)) * DEG; pk = Math.max(pk, a); if (a > 60) spun = true; if (process.env.TRACE && Math.round(t / H) % 48 === 0) console.log(t.toFixed(1), 'a', (rearA(v) * DEG).toFixed(1), 'kmh', (v.speed * 3.6).toFixed(0), 'st', (v.steer * DEG).toFixed(1), 'g', v.gear, 'rpm', Math.round(v.rpm), 'wr', (v.wRear * v.S.wheelR * 3.6).toFixed(0)); });
   return `${pk.toFixed(1)}${spun ? ' SPUN' : ''}`;
 }
 function brake(id, as, d) {

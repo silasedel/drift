@@ -20,13 +20,13 @@ export const TUNE = {
   spindle: { muF: 1.1, muR: 1.14, slipPeakA: 0.14, steerLock: 0.592, steerRate: 6.4, yawInertia: 0.9, spool: 1.2 },          // rotary: featherweight, rotates fast, peaky
   ronin: { awd: 'attesa', awdRate: 9, awdMaxFront: 0.35, muF: 1.08, muR: 1.1, slipPeakA: 0.15, steerLock: 0.577, yawInertia: 1.05, spool: 1.4, tireSlide: 0.9 },                          // twin-turbo six: stable, torquey
   kaiju: { muF: 1.06, muR: 1.15, slipPeakA: 0.15, steerLock: 0.585, yawInertia: 1.08, spool: 1.9 },                          // big single turbo: lazy, then a lot
-  rival: { muF: 1.16, muR: 1.22, slipPeakA: 0.13, steerLock: 0.614, steerRate: 6, cdA: 0.74, clA: 0.8 },                     // race V8 coupe: sharp, grippy, linear
+  rival: { midGripR: 0.35, muF: 1.16, muR: 1.22, slipPeakA: 0.13, steerLock: 0.614, steerRate: 6, cdA: 0.74, clA: 0.8 },                     // race V8 coupe: sharp, grippy, linear
   // forgiving: progressive tires that break away early and gently, quick steering
   // 1980s flat-twelve wedge: long, wide-tailed and mid-engined, smooth power. Slow to rotate, slow to stop rotating: big stable arcs
   // modern muscle: torque everywhere, long wheelbase feel, heavy nose
   brawler: { muF: 1.05, muR: 1.14, slipPeakA: 0.15, steerLock: 0.599, yawInertia: 1.06, cdA: 0.74, clA: 0.18, torqueLow: 0.74, driftLimit: 0.68, driveK: 0.86 },
   // rear engine, big wing, track tires: huge grip and traction, a sharp peak, and a tail that keeps swinging once it goes
-  sturm: { absLatR: 0.8, lowFront: 0.35, assistDamp: 0.24, muF: 1.35, muR: 1.55, slipPeakA: 0.12, slideR: 0.8, tireFall: 1.5, brakeBias: 0.54, engBrakeK: 1.4, steerLock: 0.591, steerRate: 6.5, loadRate: 18, yawInertia: 1.08, cdA: 0.78, clA: 1.3, aeroBal: 0.22, cgH: 0.44, driftLimit: 0.6 },
+  sturm: { midGripR: 0.45, absLatR: 0.8, lowFront: 0.35, assistDamp: 0.24, muF: 1.35, muR: 1.55, slipPeakA: 0.12, slideR: 0.8, tireFall: 1.5, brakeBias: 0.54, engBrakeK: 1.4, steerLock: 0.591, steerRate: 6.5, loadRate: 18, yawInertia: 1.08, cdA: 0.78, clA: 1.3, aeroBal: 0.22, cgH: 0.44, driftLimit: 0.6 },
   // 1980s twin-turbo: light, quick to rotate, nothing below the boost threshold and then all of it
   // [f40] no ABS (vehicle.js [abs]: brake hard while turning and the fronts lock and plow; the rears' brake keeps no share for the turn), strong engine braking, quick load
   // transfer and 3% less rear grip than the rest: a lift or a brake at the limit steps the tail out
@@ -51,11 +51,11 @@ export const TUNE = {
   s2000: { muF: 1.08, muR: 1.08, slipPeakA: 0.14, tireSlide: 0.86, steerLock: 0.88, steerRate: 7.0, yawInertia: 0.85, cgH: 0.44, launchRpm: 6500 },   // short, quick steering, snappy tail
   r32: { awd: 'attesa', awdRate: 8, muF: 1.08, muR: 1.14, slipPeakA: 0.15, steerLock: 0.86, yawInertia: 1.02, spool: 1.6, shiftTime: 0.28 },                                     // ATTESA: rear-driven until the rears slip
   r33: { awd: 'attesa', awdRate: 8, muF: 1.08, muR: 1.16, slipPeakA: 0.15, steerLock: 0.85, yawInertia: 1.08, spool: 1.5 },                                       // longer, heavier, more stable than the R32
-  a90: { muF: 1.08, muR: 1.08, slipPeakA: 0.145, steerLock: 0.88, steerRate: 6.6, yawInertia: 0.92, gearGrip: 0.9 },                  // short wheelbase, active diff, torque everywhere: playful
-  rtr: { muF: 1.05, muR: 1.12, slipPeakA: 0.15, steerLock: 0.88, yawInertia: 1.06, driftLimit: 0.68, shiftTime: 0.3, driveK: 0.95 },                    // heavy nose, big torque: lazy power slides
-  c6: { muF: 1.12, muR: 1.12, slipPeakA: 0.135, steerLock: 0.84, steerRate: 6.2, yawInertia: 0.98, cgH: 0.44, clA: 0.4, shiftTime: 0.3, driveK: 0.93 }, // 819 Nm: traction-limited, steps out on demand
+  a90: { midGripR: 0.45, muF: 1.08, muR: 1.08, slipPeakA: 0.145, steerLock: 0.88, steerRate: 6.6, yawInertia: 0.92, gearGrip: 0.9 },                  // short wheelbase, active diff, torque everywhere: playful
+  rtr: { midGripR: 0.3, muF: 1.05, muR: 1.12, slipPeakA: 0.15, steerLock: 0.88, yawInertia: 1.06, driftLimit: 0.68, shiftTime: 0.3, driveK: 0.95 },                    // heavy nose, big torque: lazy power slides
+  c6: { midGripR: 0.3, muF: 1.12, muR: 1.12, slipPeakA: 0.135, steerLock: 0.84, steerRate: 6.2, yawInertia: 0.98, cgH: 0.44, clA: 0.4, shiftTime: 0.3, driveK: 0.93 }, // 819 Nm: traction-limited, steps out on demand
   r35: { muF: 1.14, muR: 1.12, slipPeakA: 0.14, steerLock: 0.82, yawInertia: 1.05, cgH: 0.46, rearSplit: 0.85, awd: 'attesa', awdSlip0: 0.03, awdRate: 16 },                          // heavy, grippy, rear-biased AWD
-  tesla: { rearSplit: 0.5, muF: 1.1, muR: 1.14, slipPeakA: 0.145, steerLock: 0.82, steerRate: 5.8, yawInertia: 1.15, cgH: 0.42, gearGrip: 1.9 },       // 2.2 t, low CG, tri-motor AWD, no traction control
+  tesla: { midGripR: 0.3, rearSplit: 0.5, muF: 1.1, muR: 1.14, slipPeakA: 0.145, steerLock: 0.82, steerRate: 5.8, yawInertia: 1.15, cgH: 0.42, gearGrip: 1.9 },       // 2.2 t, low CG, tri-motor AWD, no traction control
   // ---- [b2] end
   skoll: { diffTBR: 2.5, gearGrip: 0.8, assistDamp: 0.24, muF: 1.25, muR: 1.35, slipPeakA: 0.125, slideR: 0.84, steerLock: 0.599, spool: 2.4, boostLow: 0.48, boostAt: 0.3, boostBand: 0.22, boostExp: 1.3, cdA: 0.72, clA: 3.0, aeroBal: 0.34, cgH: 0.41, driftLimit: 0.6 },
 };
@@ -114,6 +114,9 @@ export function buildSpec(car) {
   // rears get less so a low-gear power-over still breaks them loose at 40 km/h (+18% stopped it on six cars). The LSD cars
   // (diffTBR) keep 8% of the axle's drive when the inside rear goes light (diffMinShare): with the extra grip the inside
   // wheel unloaded at ~2 g and the diff cut the drive, so a held corner bogged from 60 to 40 km/h. dev/tightturn.mjs.
+  // [plant] six cars whose rears stepped out on full throttle in a 50-70% corner at 35-60 km/h (1-2 shift included) keep
+  // more of their rear grip while gripping (TUNE midGripR: a90/sturm 0.45, rival 0.35, c6/tesla/rtr 0.3): peak rear slip
+  // 10-57 deg -> 3-9 deg, 0-100 unchanged, the slide's grip (and so the drift) unchanged. dev/feelrig.mjs power.
   S.midGrip = S.midGrip ?? 0.25; S.midGripR = S.midGripR ?? 0.2; S.midGripSlide = S.midGripSlide ?? 1; S.diffMinShare = S.diffMinShare ?? 0.08;
   S.midGripHi = S.midGripHi ?? 0.8;   // [steer] 60% of that boost stays above 100 km/h ("can't steer the Jesko on the circuit"): skoll 120 km/h 48.7 -> 43.7 m
   // [cnt] countersteer in a slide sets the front wheels against the front axle's real path (vehicle.js [cnt]: more input =

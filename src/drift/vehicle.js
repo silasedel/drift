@@ -299,6 +299,11 @@ export class Vehicle {
         this.cSlip = true;
         // an automatic box blips the throttle on a down-shift (rev-matched, no lurch); a manual driver may dump it
         if (opt.auto && this.lastShift < 0 && this.shiftT > -0.05) this.engineFree = Math.max(this.engineFree, wheelRpm);
+        // [shift] an up-shift (auto or paddle, clutch key and handbrake not held) goes in clean, the revs matched to the new
+        // gear as a driver's lift / an ignition cut does: the free-revving engine (up near the redline during the shift) was
+        // dumped through the plate at 1.6x peak torque and broke the rears loose on a 1-2 shift mid-corner (A90, GT3 RS:
+        // 3 -> 25-55 deg of rear slip at 35 km/h)
+        if (this.lastShift > 0 && this.shiftT > -0.05 && !inp.clutch && !(this.handbrake > 0.1)) this.engineFree = Math.min(this.engineFree, Math.max(wheelRpm, S.idle));
       }
       this.clutch = Math.min(1, this.clutch + dt * 7);
       engRpm = Math.max(this.engineFree, S.idle * 0.7);
