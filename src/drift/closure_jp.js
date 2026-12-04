@@ -8,7 +8,10 @@
 //  - a battery LED arrow board (LED矢印板) on its stand in the left lane: amber dot-matrix arrow, flashing
 // Everything is a handful of small procedural parts drawn as instanced meshes with canvas textures: ~12 draw calls for both
 // ends of the road, a few thousand triangles. The lamps and the arrow board blink from one updater.
+// [gapB] Every piece is a rigid body in propphys.js (12 kg barricades carrying their lamps, 3.2 kg cones, the 18 kg sign
+// stand, the 35 kg arrow board): the car hits and shoves them, light ones fly; a cone bar drops out once its cones move.
 import * as THREE from 'three';
+import { propsFor } from './propphys.js';   // [gapB] the barricades, cones and boards are rigid bodies
 
 const JP_FONT = '"Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Noto Sans JP", "Meiryo", sans-serif';
 const UP = new THREE.Vector3(0, 1, 0);
@@ -160,16 +163,40 @@ export function buildJapaneseClosures(level) {
 
   const root = new THREE.Group(); root.name = 'jp:closure'; let tris = 0;
   const inst = (geo, mat, list, cast = true) => {
-    if (!list.length) return; const im = new THREE.InstancedMesh(geo, mat, list.length); list.forEach((m, k) => im.setMatrixAt(k, m));
-    im.castShadow = cast; im.receiveShadow = true; im.computeBoundingSphere(); root.add(im); tris += (geo.index ? geo.index.count / 3 : geo.attributes.position.count / 3) * list.length;
+    if (!list.length) return null; const im = new THREE.InstancedMesh(geo, mat, list.length); list.forEach((m, k) => im.setMatrixAt(k, m));
+    im.castShadow = cast; im.receiveShadow = true; im.frustumCulled = false; root.add(im); tris += (geo.index ? geo.index.count / 3 : geo.attributes.position.count / 3) * list.length;
+    return im;
   };
-  inst(barLegs, white, sets.bar); inst(barBoards, stripe, sets.bar);
-  inst(lampBody, baseM, sets.lamp); inst(merge([lampLens, lampLens2]), lensM, sets.lamp, false);
-  inst(coneG, coneM, sets.cone); inst(coneBase, baseM, sets.cone);
-  inst(cbarG, barM, sets.cbar);
-  inst(standG, white, sets.board); inst(boardG, boardM, sets.board); inst(boardBack, grey, sets.board);
-  inst(arrowFrame, grey, sets.arrow); inst(arrowFace, ledM, sets.arrow, false);
+  const P = {
+    bar: [inst(barLegs, white, sets.bar), inst(barBoards, stripe, sets.bar)], lamp: [inst(lampBody, baseM, sets.lamp), inst(merge([lampLens, lampLens2]), lensM, sets.lamp, false)],
+    cone: [inst(coneG, coneM, sets.cone), inst(coneBase, baseM, sets.cone)], cbar: [inst(cbarG, barM, sets.cbar)],
+    board: [inst(standG, white, sets.board), inst(boardG, boardM, sets.board), inst(boardBack, grey, sets.board)], arrow: [inst(arrowFrame, grey, sets.arrow), inst(arrowFace, ledM, sets.arrow, false)],
+  };
   level.root.add(root);
+  // [gapB] rigid bodies: each body drives the instances of its own parts (and a barricade the lamp clipped on it)
+  const W = propsFor(level), Mb = new THREE.Matrix4(), Mt = new THREE.Matrix4(), _o = new THREE.Vector3(), ZERO = new THREE.Matrix4().makeScale(0, 0, 0), one = new THREE.Vector3(1, 1, 1);
+  for (const l of Object.values(P)) for (const im of l) if (im) W.meshes.add(im);
+  const lampOf = sets.lamp.map((m) => { const lp = new THREE.Vector3().setFromMatrixPosition(m); let best = -1, bd = 1; sets.bar.forEach((b, k) => { const d = lp.distanceTo(new THREE.Vector3().setFromMatrixPosition(b)); if (d < bd) { bd = d; best = k; } }); return best; });
+  const lampRel = sets.lamp.map((m, i) => lampOf[i] < 0 ? null : new THREE.Matrix4().copy(sets.bar[lampOf[i]]).invert().multiply(m));
+  const barsOfCone = sets.cone.map(() => []); sets.cbar.forEach((m, j) => { const cp = new THREE.Vector3().setFromMatrixPosition(m); sets.cone.forEach((c, k) => { const q = new THREE.Vector3().setFromMatrixPosition(c); if (Math.hypot(q.x - cp.x, q.z - cp.z) < 1.3) barsOfCone[k].push(j); }); });
+  const coneBodies = [];
+  const pose = (b) => { _o.set(0, -b.hh, 0).applyQuaternion(b.q); return Mb.compose(_o.set(b.x + _o.x, b.cy + _o.y, b.z + _o.z), b.q, one); };
+  const put = (ims, k, m) => { for (const im of ims) if (im) { im.setMatrixAt(k, m); im.userData.dirty = true; } };
+  const body = (kind, m, list, k, o, parts, extra) => {
+    const e = list[k], p = new THREE.Vector3().setFromMatrixPosition(e), yaw = Math.atan2(e.elements[8], e.elements[10]);
+    const b = W.add({ kind, shape: o.shape, r: o.r, cr: o.r, hx: o.hx, hz: o.hz, hh: o.hh, chh: o.hh, cyl: o.shape === 'circle', x: p.x, y: p.y, z: p.z, yaw, m, canFly: o.fly, mesh: parts[0],
+      sync: (bb) => { const M = pose(bb); put(parts, k, M); if (extra) extra(bb, M); } });
+    return b;
+  };
+  sets.bar.forEach((_, k) => body('block', 12, sets.bar, k, { shape: 'box', hx: 0.66, hz: 0.3, hh: 0.45, fly: true }, P.bar, (bb, M) => {
+    sets.lamp.forEach((m, i) => { if (lampOf[i] === k) put(P.lamp, i, Mt.copy(M).multiply(lampRel[i])); });
+  }));
+  sets.cone.forEach((_, k) => coneBodies.push(body('cone', 3.2, sets.cone, k, { shape: 'circle', r: 0.19, hh: 0.36, fly: true }, P.cone, (bb) => {
+    const moved = Math.hypot(bb.x - bb.home.x, bb.z - bb.home.z) > 0.04 || bb.fly;
+    for (const j of barsOfCone[k]) { const other = coneBodies.find((c, i) => i !== k && barsOfCone[i].includes(j)); const om = other && (Math.hypot(other.x - other.home.x, other.z - other.home.z) > 0.04 || other.fly); put(P.cbar, j, moved || om ? ZERO : sets.cbar[j]); }
+  })));
+  sets.board.forEach((_, k) => body('block', 18, sets.board, k, { shape: 'box', hx: 0.36, hz: 0.38, hh: 1.0, fly: false }, P.board));
+  sets.arrow.forEach((_, k) => body('block', 35, sets.arrow, k, { shape: 'box', hx: 0.55, hz: 0.45, hh: 0.9, fly: false }, P.arrow));
   // the lamps flash 1 Hz (a short bright pulse), the arrow board 0.6 s on / 0.4 s off
   level.updaters.push((dt, t) => {
     t = t || 0; const ph = t % 1;
