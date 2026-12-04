@@ -3,6 +3,7 @@
 // (biome.volcano, GROUND.island). Palms, rainforest, scrub, ferns, turf and boulders come from the nature planting in
 // dress.js (NATURE.island). This file adds what belongs to the shore and the summit: basalt shelves and boulders along the
 // waterline, and the steam plume over the crater. [isl]
+import { farIslandCards } from './island_far.js';   // [gapB]
 import * as THREE from 'three';
 import { frame, hash, instProp as instKit, steam } from './dress_kit.js';
 import { dressJump } from './island_jump.js';   // [isl4]
@@ -657,7 +658,7 @@ export async function dressIsland(level, A) {
   let canyon = null; try { canyon = await dressCanyon(level, A, P, ground); } catch (e) { console.warn('[isl3] canyon', e); }
   let gutters = 0; try { gutters = await climbGutters(level, A); } catch (e) { console.warn('[isl3] gutters', e); }
   let fissure = null; try { fissure = dressJump(level); } catch (e) { console.warn('[isl4] fissure', e); }
-  let farIslands = 0, nBoats = 0; try { farIslands = distantIslands(level, seaY); nBoats = await boats(level, A, seaY); } catch (e) { console.warn('[isl3] sea', e); }
+  let farIslands = 0, nBoats = 0; try { farIslands = distantIslands(level, seaY); farIslands += farIslandCards(level, seaY); nBoats = await boats(level, A, seaY); } catch (e) { console.warn('[isl3] sea', e); }   // [gapB] + image cards further out (island_far.js)
   // steam from the crater: a broad slow column leaning downwind, a thinner wisp from the breach
   const V = level.terrain && level.terrain.volcano; let top = 0;
   if (V) { top = V.top; const c = V.crater || V; plume(level, c.x, level.terrain.height(c.x, c.z), c.z); }
