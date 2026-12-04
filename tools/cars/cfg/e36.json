@@ -1,0 +1,95 @@
+{
+ "id": "e36",
+ "src": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/1993-bmw-m3-coupe-e36/source/unz/FINAL_MODEL_e36.fbx",
+ "texdir": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/1993-bmw-m3-coupe-e36/source/unz",
+ "findMissing": true,
+ "texStem": true,
+ "L": 4.433,
+ "fwd": "-y",
+ "noAutoDrop": true,
+ "roleOn": "mat",
+ "noDefaultRoles": true,
+ "splitQuad": "bmw:lod(1|5|6|12)$",
+ "wheelObj": "bmw:lod(1|5|12)\\|",
+ "hubObj": "bmw:lod6\\|",
+ "notWheel": null,
+ "glow": {
+  "lamp": null,
+  "interior": null
+ },
+ "roles": [
+  [
+   "badges|plate",
+   "drop"
+  ],
+  [
+   "carpainbt",
+   "paint"
+  ],
+  [
+   "rims",
+   "rim"
+  ],
+  [
+   "tire",
+   "tire"
+  ],
+  [
+   "disk",
+   "disc"
+  ],
+  [
+   "calipers|phong22",
+   "caliper"
+  ],
+  [
+   "roange_glass",
+   "glass_amber"
+  ],
+  [
+   "red_glass",
+   "glass_red"
+  ],
+  [
+   "light_glass",
+   "lens"
+  ],
+  [
+   "windows|glass_N",
+   "glass"
+  ],
+  [
+   "light_map|lights",
+   "lamp"
+  ],
+  [
+   "glass_surr|black_plas",
+   "plastic"
+  ],
+  [
+   "mirror",
+   "mirror"
+  ],
+  [
+   "chassis",
+   "under"
+  ],
+  [
+   "chrome",
+   "chrome"
+  ],
+  [
+   "grille",
+   "grille"
+  ],
+  [
+   "phong13",
+   "interior"
+  ]
+ ],
+ "drop": "bmw:lod1[37]$",
+ "post": [
+  "python3 -P tools/cars/scripts/glbtexedit.py tools/cars/cfg/texedits_ca.json out  (the 'e36' entry; image indices of the prepared GLB)",
+  "python3 -P tools/cars/scripts/glbtex.py out/e36/car.glb --max 1024 --max-normal 1024"
+ ]
+}

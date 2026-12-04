@@ -1,0 +1,78 @@
+{
+ "id": "z432",
+ "src": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/1972-nissan-fairlady-z-432-datsun-z432/source/unz/FINAL_MODEL_432.fbx",
+ "texdir": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/1972-nissan-fairlady-z-432-datsun-z432/source/unz",
+ "findMissing": true,
+ "texStem": true,
+ "L": 4.115,
+ "fwd": "-y",
+ "noDefaultRoles": true,
+ "wheelObj": "WHEEL_mm|TYRE_mm|ROTOR_mm",
+ "hubObj": "CALIPER",
+ "glow": {
+  "lamp": null,
+  "interior": null
+ },
+ "roles": [
+  [
+   "badges",
+   "drop"
+  ],
+  [
+   "MIRROR_GLASS",
+   "mirror"
+  ],
+  [
+   "CarPaint",
+   "paint"
+  ],
+  [
+   "\\|t_light",
+   "glass_red"
+  ],
+  [
+   "light_glass",
+   "lens"
+  ],
+  [
+   "windows",
+   "glass"
+  ],
+  [
+   "\\|(lights|emiss)",
+   "lamp"
+  ],
+  [
+   "\\|tire",
+   "tire"
+  ],
+  [
+   "\\|wheel",
+   "rim"
+  ],
+  [
+   "\\|rotor",
+   "disc"
+  ],
+  [
+   "CALIPER",
+   "caliper"
+  ],
+  [
+   "\\|chassis",
+   "under"
+  ],
+  [
+   "\\|(cab|int1|mat\\d*|sw)$",
+   "interior"
+  ],
+  [
+   "\\|(misc|ext)",
+   "textured"
+  ]
+ ],
+ "post": [
+  "python3 -P tools/cars/scripts/glbtexedit.py tools/cars/cfg/texedits_ca.json out  (the 'z432' entry; image indices of the prepared GLB)",
+  "python3 -P tools/cars/scripts/glbtex.py out/z432/car.glb --max 1024 --max-normal 1024"
+ ]
+}

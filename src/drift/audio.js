@@ -293,6 +293,31 @@ Object.assign(VOICES, {
     turbo: { ...TURBO, whistle: 1.8, hiss: 2.0, bov: 0, flutter: 0, wg: 0, f0: 900, f1: 3200 } },
 });
 
+// [cA] car batch A voices (firing geometry from the ENGINES recipes; manners per engine)
+Object.assign(VOICES, {
+  // B6-ZE 1.6 twin-cam four, one throttle body, a free-revving stock exhaust: light, thin, eager, a soft crackle on lift
+  mx5: { ...ENGINES.i4, on: [2.2, 13], off: [4.5, 17], cylVar: 0.14, formants: [[160, 1.2, 3], [520, 2.2, 5], [1350, 2.6, 6], [3100, 2.4, 5]], lp: [1600, 7800], tilt: 7,
+    drive: 1.2, lope: 0.04, jitter: 7, intake: 0.6, hiss: 0.9, burble: 0.55, chop: 16, disp: 0.5, tick: 0.7, gain: 1.0, top: 0.72, seed: 461 },
+  // S20 2.0 DOHC 24-valve six on three twin-choke carburetors to ~8000: a hard, hollow intake howl over an even 120 deg six
+  z432: { ...ENGINES.i6, on: [2.6, 12], off: [5, 17], cylVar: 0.07, offVar: 0.22, formants: [[180, 1.2, 3], [580, 2.2, 5], [1500, 2.8, 7], [3400, 2.4, 5]], lp: [1600, 8800], tilt: 8,
+    drive: 1.1, lope: 0.06, jitter: 7, intake: 0.95, hiss: 0.9, burble: 0.6, chop: 16, disp: 0.6, tick: 0.6, gain: 1.15, top: 0.78, seed: 463 },
+  // 1JZ-GTE on a big single turbo and a straight-through drift exhaust: smooth six, loud, a big whoosh, flutter and crackle on lift
+  markii: { ...ENGINES.i6, on: [3.0, 14], off: [5.5, 19], cylVar: 0.06, formants: [[150, 1.3, 5], [470, 2.0, 5], [1250, 2.5, 5], [2900, 2.2, 4]], lp: [1400, 7600], tilt: 6,
+    drive: 1.1, lope: 0.05, jitter: 6, intake: 0.55, hiss: 0.9, burble: 0.95, chop: 15, disp: 0.7, tick: 0.4, gain: 1.15, top: 0.88, seed: 467,
+    turbo: { ...TURBO, whistle: 1.4, hiss: 1.3, bov: 1.8, flutter: 1.0, wg: 0.8, f0: 1600, f1: 4600 } },
+  // S50B30 3.0 with six individual throttles and VANOS: smooth, metallic, a rising howl to 7200
+  e36: { ...VOICES.e46, on: [2.8, 13], formants: [[160, 1.2, 3], [520, 2.2, 5], [1400, 2.8, 6], [3200, 2.4, 4]], lp: [1600, 8200], intake: 0.75, gain: 1.15, top: 0.8, seed: 479 },
+  // clatter at idle, the cooling fan's whine (~20 blade passes per crank rev), a wastegate chuff instead of a blow-off valve
+  p930: { ...ENGINES.flat6, on: [2.8, 12], off: [4.5, 17], cylVar: 0.09, formants: [[140, 1.3, 4], [440, 2.1, 5], [1150, 2.8, 5], [2700, 2.6, 4]], lp: [1300, 6800], tilt: 6,
+    drive: 1.2, lope: 0.06, jitter: 8, intake: 0.5, hiss: 1.0, burble: 0.55, chop: 14, disp: 0.55, tick: 0.9, gain: 1.0, top: 0.85, sc: [19.8, 0.02], seed: 487,
+    turbo: { ...TURBO, whistle: 0.7, hiss: 1.4, bov: 0.4, flutter: 0.7, wg: 1.2, f0: 1300, f1: 3800 } },
+  // Predator 5.2 cross-plane V8 with a 2.65 L Eaton TVS blower: deep burble, the blower's whine on top, active-exhaust crackle
+  gt500: { ...VOICES.brawler, lope: 0.12, burble: 1.0, formants: [[95, 1.5, 6], [260, 2.0, 5], [700, 2.3, 5], [1800, 2.1, 4]], top: 1.1, sc: [8.0, 0.06], seed: 491 },
+  // bank arrives late and weaker, deep and raspy rather than the high BMW V10 scream
+  viper: { ...ENGINES.v10, on: [3, 13], off: [5, 18], cylVar: 0.1, offVar: 0.28, bankGain: 0.85, bankDelay: 0.0012, formants: [[110, 1.4, 6], [330, 2.0, 5], [850, 2.4, 5], [2100, 2.2, 4]],
+    lp: [1200, 6200], hp: 28, tilt: 6, drive: 1.3, lope: 0.08, jitter: 8, intake: 0.5, hiss: 0.8, burble: 0.9, chop: 13, disp: 0.6, tick: 0.4, gain: 0.85, top: 0.95, seed: 499 },
+});
+
 // [eng] which roster car a car sounds like: its own id when it has a profile, else the engine named in its description
 // (car.resembles / car.name), so a car added later (another RB26, a second S54, an E46) picks up the right engine
 const SOUND_LIKE = [[/P60|M3 GTR/i, 'rival'], [/Tesla|electric|tri-motor/i, 'tesla'], [/B58|GR Supra|\(A90/i, 'a90'], [/2JZ|Supra/i, 'kaiju'], [/RB26|GT-R \((?:R3[234]|BNR|BCNR)|Skyline GT-R/i, 'ronin'],
@@ -506,6 +531,14 @@ const CAR_SMP = {
 };
 CAR_SMP.s14rb = { ...CAR_SMP.s14, eq: [2, 5, 6], gain: 1.05, pop: [1, 0.9, 0.85, 0.65, 1.0], layer: 0.5 };
 CAR_SMP.e46 = { ...CAR_SMP.ronin, eq: [-1, 3, 3], pop: [0.4, 0.1, 0.4, 0, 1.05], layer: 0.45 };
+// [cA] car batch A loops: the closest recordings in the set, each car's own synth voice layered on top
+CAR_SMP.mx5 = { bands: I4, eq: [-2, 2, 2], gain: 1.0, pop: [0.35, 0.05, 0.35, 0, 1.12], layer: 0.5 };   // NA four on the generic four loops
+CAR_SMP.z432 = { ...CAR_SMP.ronin, eq: [-1, 3, 4], pop: [0.5, 0.1, 0.5, 0.05, 1.08], layer: 0.55 };      // twin-cam six: the RB26 / flat-six loops, brighter
+CAR_SMP.markii = { bands: [['v6_idle'], cut('r34', 3, 2100, 1), cut('r34', 3, 2900), cut('skyline', 3, 3800), ['rs_6250', 0.85], ['rs_7200']], eq: [4, 1, 0], gain: 1.06, pop: [1, 0.85, 0.85, 0.6, 0.95], layer: 0.5 };   // turbo six: Skyline recordings
+CAR_SMP.e36 = { ...CAR_SMP.e46, eq: [0, 2, 2], layer: 0.45 };                                             // BMW straight six (the E46 set)
+CAR_SMP.p930 = { bands: [['rs_2200'], ['v6_low'], ['rs_4750', 0.75], ['rs_6250']], eq: [2, 0, -3], gain: 1.0, pop: [0.35, 0.15, 0.35, 0.1, 0.95], layer: 0.35 };   // Porsche flat-six recordings, darkened by the turbo
+CAR_SMP.gt500 = { bands: [['v8_idle'], ['gt_1950'], ['v8_mid'], ['v8_high']], eq: [4, 2, 1], gain: 1.16, pop: [0.9, 0.45, 0.8, 0.35, 0.85], layer: 0.35 };   // S550 Mustang V8 recordings
+CAR_SMP.viper = { bands: [['v8_idle'], ['v8_low'], ['v10_mid'], ['v10_high', 0.9]], eq: [3, 1, 0], gain: 1.05, pop: [0.7, 0.4, 0.6, 0.3, 0.9], layer: 0.45 };   // V8 below, the V10 loops above, more synth (deeper than the BMW V10)
 // [evrace] recordings under the new cars (layer: the share of each car's own synth voice kept on top)
 CAR_SMP.ioniq5n = { ...CAR_SMP.missile, eq: [-6, 2, -5], gain: 0.9, pop: [0.8, 0.6, 0.7, 0.3, 1.05], layer: 0.5 };   // through speakers: no sub-bass, soft top
 CAR_SMP.hoonicorn = { bands: [['v8_idle'], ['v8_low'], ['v8_mid'], ['v8_high']], eq: [5, 2, 3], gain: 1.18, pop: [1, 0.9, 0.9, 0.7, 0.85], layer: 0.35 };
@@ -532,6 +565,9 @@ const CAR_DB = { tesla: -14, brz: -2.5, gr86: -2, altezza: -1.5, s14: -1, s13: -
   skoll: 2.5, sturm: 3, veloce: 4, rival: 4, tempesta: 4, f1: 4 };   // [f1] a 2011 F1 V8: as loud as the loudest (~130 dB at the car)
 // measured Dec 3 (dev/engine_loud.js; reference = median car, -23.8 dB RMS over both pulls, pre-dynamics)
 const CAR_CAL = { ae86: -2.4, s13: 0.1, laurel: 0, e30: -2.5, fc3s: 0.6, altezza: -0.2, gr86: -4.2, brz: -1.8, s14: 1.3, s14rb: -0.9, missile: 1, s2000: -3.6, z33: 0.3, spindle: 1.4, kaiju: 0.9, r32: -2.1, r33: -1.7, ronin: -1.3, a90: 0, brawler: -0.8, rtr: -1.3, rival: 0.6, c6: -1.1, r35: 0, sturm: 0.6, veloce: 1.6, tempesta: 0.6, skoll: 0.7, tesla: 9.6, f1: -0.3 };   // [f1] measured Dec 3 against r35 (the calibrated median), dev/engine_loud.js
+// [cA] batch A loudness: CAR_DB from the real cars (CREDITS.md "Engine loudness"), CAR_CAL measured with dev/engine_loud.js
+Object.assign(CAR_DB, { mx5: -1.5, z432: 1, markii: 2.5, e36: 0.5, p930: 1, gt500: 2.5, viper: 3.5 });
+Object.assign(CAR_CAL, { mx5: -2.0, z432: -1.3, markii: -1.3, e36: -1.3, p930: 0.6, gt500: -1.3, viper: 0 });
 // [evrace] loudness: the R18 is famously near-silent (the diesel through two particulate filters: the turbo is what you hear),
 // the EVs as quiet as the Model S, the Ioniq's speakers a little louder, the Hoonicorn and the GT3 / LMP cars at the top of the scale
 Object.assign(CAR_DB, { ioniq5n: -6, taycan: -14, nevera: -12, lc500: 1.5, delta: 1.5, sti: 1, hoonicorn: 4, zgt4: 3, m4gt3: 3.5, amggt3: 4, lc70: 4, r18: -6 });

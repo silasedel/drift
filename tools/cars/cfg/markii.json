@@ -1,0 +1,99 @@
+{
+ "id": "markii",
+ "src": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/toyota-mark-ii-jzx100-drift/source/unz/1995 Toyota Mark II Drift Custom.obj",
+ "texdir": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/toyota-mark-ii-jzx100-drift/source/unz",
+ "L": 4.76,
+ "fwd": "+y",
+ "roleOn": "mat",
+ "noDefaultRoles": true,
+ "islandWheels": ".",
+ "smooth": false,
+ "wheelObj": "wheel_(FL|FR|RL|RR)",
+ "hubObj": "calip_none",
+ "notWheel": null,
+ "glow": {
+  "lamp": null,
+  "interior": null
+ },
+ "roles": [
+  [
+   "0041Mtl",
+   "glass"
+  ],
+  [
+   "0031Mtl",
+   "paint"
+  ],
+  [
+   "0021Mtl",
+   "coloured"
+  ],
+  [
+   "0051Mtl|0061Mtl",
+   "textured"
+  ],
+  [
+   "monster1Mtl",
+   "wheel"
+  ]
+ ],
+ "uvRole": [
+  [
+   "^coloured:.*0021",
+   "lamp",
+   [
+    0.28,
+    0.07,
+    0.6,
+    0.225
+   ]
+  ],
+  [
+   "^coloured:.*0021",
+   "lamp",
+   [
+    0.26,
+    0.0,
+    0.6,
+    0.075
+   ]
+  ],
+  [
+   "^coloured:.*0021",
+   "lamp",
+   [
+    0.18,
+    0.14,
+    0.26,
+    0.22
+   ]
+  ],
+  [
+   "^textured:.*00[56]1",
+   "lamp",
+   [
+    0.24,
+    0.02,
+    0.49,
+    0.25
+   ]
+  ],
+  [
+   "^coloured:",
+   "paint",
+   [
+    -9,
+    -9,
+    9,
+    9
+   ]
+  ]
+ ],
+ "note": "Livery: after prep, glbkill drops every remaining textured: (decal sheet) face and glbstrip '^paint:' gives solid paint (post/markii.sh)",
+ "post": [
+  "python3 -P tools/cars/scripts/glbkill.py out/markii/car.glb --kill -5,-5,-5,5,5,5 --max 20 --mat \"^textured:\"",
+  "python3 -P tools/cars/scripts/glbstrip.py out/markii/car.glb '^paint:'",
+  "python3 -P tools/cars/scripts/glbtexedit.py tools/cars/cfg/texedits_ca.json out  (the 'markii' entry; image indices of the prepared GLB)",
+  "python3 -P tools/cars/scripts/glbtex.py out/markii/car.glb --max 1024 --max-normal 1024"
+ ]
+}

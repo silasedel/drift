@@ -1,0 +1,60 @@
+{
+ "id": "mx5",
+ "src": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/mazda-miata-mx-5-na/source/miata.fbx",
+ "texdir": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/mazda-miata-mx-5-na/textures",
+ "findMissing": true,
+ "texStem": true,
+ "L": 3.97,
+ "fwd": "-y",
+ "roleOn": "mat",
+ "noDefaultRoles": true,
+ "wheelObj": "Circle\\.00[2-5]",
+ "hubObj": "calip_none",
+ "notWheel": null,
+ "glow": {
+  "lamp": null,
+  "interior": null
+ },
+ "roles": [
+  [
+   "Material\\.002",
+   "paint"
+  ],
+  [
+   "Material\\.00[15]",
+   "plastic"
+  ],
+  [
+   "Material\\.0(04|10)",
+   "glass"
+  ],
+  [
+   "Material\\.008",
+   "lens"
+  ],
+  [
+   "Material\\.0(09|12)",
+   "lamp"
+  ],
+  [
+   "Material\\.013",
+   "chrome"
+  ],
+  [
+   "Material\\.015",
+   "rim"
+  ],
+  [
+   "Material\\.014",
+   "tire"
+  ],
+  [
+   "Material\\.017",
+   "drop"
+  ]
+ ],
+ "post": [
+  "python3 -P tools/cars/scripts/glbtexedit.py tools/cars/cfg/texedits_ca.json out  (the 'mx5' entry; image indices of the prepared GLB)",
+  "python3 -P tools/cars/scripts/glbtex.py out/mx5/car.glb --max 1024 --max-normal 1024"
+ ]
+}

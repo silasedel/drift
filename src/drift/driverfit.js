@@ -44,6 +44,14 @@ export const DRIVER_FIT = {
   tesla: { seat: [-0.395, 0.43, 0.194], back: 19, cush: 15, wheel: [-0.395, 0.85, -0.29], r: 0.17, tilt: 20, pedal: [0.42, -0.84], pedalAng: 60, neck: -0.13 },
   // [f1] the formula car: center seat, lying back with the feet up in the nose, a small wheel close to the chest, a helmet
   f1: { seat: [0, 0.1, -0.33], back: 40, cush: 20, wheel: [0, 0.583, -0.747], r: 0.12, tilt: 30, pedal: [0.33, -1.3], pedalAng: 70, footR: 0.09, footL: 0.09, helmet: true },
+  // [cA] car batch A, measured the same way (dev/driverfit.html sections + stills)
+  mx5: { seat: [-0.37, 0.31, 0.42], back: 24, cush: 8, wheel: [-0.37, 0.71, -0.1], r: 0.18, tilt: 15, pedal: [0.3, -0.72], pedalAng: 55 },
+  z432: { seat: [0.36, 0.34, 0.66], back: 16, cush: 5, wheel: [0.36, 0.74, 0.16], r: 0.19, tilt: 28, pedal: [0.36, -0.38], pedalAng: 70 },
+  markii: { seat: [0.36, 0.32, 0.38], back: 20, cush: 6, wheel: [0.36, 0.8, -0.12], r: 0.175, tilt: 20, pedal: [0.3, -0.65], pedalAng: 60, hide: [[[0.08, 0.25, 0.0], [0.66, 1.15, 0.75]]] },
+  e36: { seat: [-0.37, 0.36, 0.28], back: 25, cush: 6, wheel: [-0.37, 0.83, -0.2], r: 0.18, tilt: 18, pedal: [0.36, -0.72], pedalAng: 60 },
+  p930: { seat: [-0.37, 0.28, 0.36], back: 22, cush: 6, wheel: [-0.37, 0.78, -0.2], r: 0.19, tilt: 18, pedal: [0.25, -0.75], pedalAng: 60 },
+  gt500: { seat: [-0.37, 0.32, 0.34], back: 16, cush: 14, wheel: [-0.37, 0.7, -0.21], r: 0.18, tilt: 22, pedal: [0.36, -0.78], pedalAng: 60 },
+  viper: { seat: [-0.37, 0.22, 0.57], back: 23, cush: 9, wheel: [-0.37, 0.6, 0.08], r: 0.17, tilt: 21, pedal: [0.3, -0.5], pedalAng: 60 },
 };
 
 /** the fit for a manifest entry: the measured table, else a rough one from the manifest's driver points */

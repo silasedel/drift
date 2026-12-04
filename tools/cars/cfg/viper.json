@@ -1,0 +1,43 @@
+{
+ "id": "viper",
+ "src": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/2009-dodge-viper-acr/source/2009 Dodge Viper ACR.glb",
+ "texdir": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/2009-dodge-viper-acr/textures",
+ "findMissing": true,
+ "texStem": true,
+ "L": 4.46,
+ "fwd": "-y",
+ "roles": [
+  [
+   "Badge|ManufacturerPlate|LicensePlate|GlassLivery",
+   "drop"
+  ],
+  [
+   "OEMPaint",
+   "paint"
+  ]
+ ],
+ "decimate": [
+  [
+   "Engine",
+   0.2
+  ],
+  [
+   "Interior",
+   0.35
+  ],
+  [
+   "Wheel1A",
+   0.5
+  ],
+  [
+   "/Coloured|Coloured$",
+   0.6
+  ]
+ ],
+ "post": [
+  "python3 -P tools/cars/scripts/glbkill.py out/viper/car.glb --kill -0.06,0.85,2.15,0.06,0.97,2.23 --max 0.15 --mat \"glass_red|lamp_tail\"",
+  "python3 -P tools/cars/scripts/glbkill.py out/viper/car.glb --kill -0.01,0.5,-1.92,0.01,0.57,-1.8 --max 0.11 --mat coloured",
+  "python3 -P tools/cars/scripts/glbtexedit.py tools/cars/cfg/texedits_ca.json out  (the 'viper' entry; image indices of the prepared GLB)",
+  "python3 -P tools/cars/scripts/glbtex.py out/viper/car.glb --max 1024 --max-normal 1024"
+ ]
+}

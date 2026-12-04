@@ -1,0 +1,78 @@
+{
+ "id": "p930",
+ "src": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/free-1975-porsche-911-930-turbo/source/911_scene.blend",
+ "texdir": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/free-1975-porsche-911-930-turbo/textures",
+ "L": 4.291,
+ "fwd": "-y",
+ "drop": "Plane\\.015|Cylinder\\.00[26]",
+ "roleOn": "mat",
+ "noDefaultRoles": true,
+ "wheelObj": "Circle\\.0(37|38|50|51)",
+ "hubObj": "calip_none",
+ "notWheel": null,
+ "glow": {
+  "lamp": null,
+  "interior": null
+ },
+ "roles": [
+  [
+   "930_stickers|plate|coat|wunderbaum",
+   "drop"
+  ],
+  [
+   "kind=\\w+\\|paint",
+   "paint"
+  ],
+  [
+   "930_chromes",
+   "chrome"
+  ],
+  [
+   "930_plastics|_black",
+   "plastic"
+  ],
+  [
+   "930_lights_refraction",
+   "lens"
+  ],
+  [
+   "930_lights",
+   "lamp"
+  ],
+  [
+   "glass",
+   "glass"
+  ],
+  [
+   "930_rim",
+   "rim"
+  ],
+  [
+   "930_tire",
+   "tire"
+  ]
+ ],
+ "tex": {
+  "^rim:": {
+   "base": "911_22_930_rim_BaseColor",
+   "normal": "911_22_930_rim_Normal"
+  },
+  "^tire:": {
+   "base": "911_22_930_tire_BaseColor",
+   "normal": "911_22_930_tire_Normal"
+  },
+  "^plastic:930_plastics": {
+   "base": "911_22_930_plastics_BaseColor"
+  },
+  "^lamp": {
+   "base": "^930_lights\\.png",
+   "normal": "930_lights_nrm"
+  }
+ },
+ "zeroRotZ": "Circle\\.0(37|38|50|51)",
+ "post": [
+  "python3 -P tools/cars/scripts/glbkill.py out/p930/car.glb --kill -0.1,0.55,1.95,0.1,0.7,2.12 --max 0.2 --mat \"^plastic:\"",
+  "python3 -P tools/cars/scripts/glbtexedit.py tools/cars/cfg/texedits_ca.json out  (the 'p930' entry; image indices of the prepared GLB)",
+  "python3 -P tools/cars/scripts/glbtex.py out/p930/car.glb --max 1024 --max-normal 1024"
+ ]
+}

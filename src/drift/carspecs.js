@@ -46,4 +46,11 @@ export const CAR_REAL = {
   amggt3: {ratio:11,wf:0.47,cmp:"summer",kg:1285},
   lc70: {ratio:10,wf:0.44,cmp:"summer",kg:900},
   r18: {ratio:10,wf:0.45,cmp:"summer",kg:900},
+  mx5: {lock:39.8,ratio:15,wf:0.52,wF:185,wR:185,cmp:"old",kg:960},
+  z432: {lock:38.9,ratio:17,wf:0.53,cmp:"old",kg:1040},
+  markii: {lock:45,ratio:15,wf:0.54,wF:235,wR:265,cmp:"old",kg:1400},
+  e36: {lock:41.4,ratio:15.4,wf:0.51,wF:225,wR:245,cmp:"old",kg:1460},
+  p930: {lock:32.6,ratio:17.8,wf:0.39,wF:185,wR:215,cmp:"old",kg:1140},
+  gt500: {lock:34.7,ratio:15.5,wf:0.56,wF:305,wR:315,cmp:"summer",kg:1900},
+  viper: {lock:31.1,ratio:16.7,wf:0.5,wF:295,wR:345,cmp:"summer",kg:1546},
 };

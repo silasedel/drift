@@ -85,6 +85,15 @@ export const TUNE = {
   r18: { muF: 1.48, muR: 1.54, rearGripK: 1.55, slipPeakA: 0.11, tireSlide: 0.75, steerLock: 0.52, steerRate: 7.6, steerHigh: 0.5, yawInertia: 0.98, cgH: 0.3, clA: 4.3, aeroBal: 0.44, brakeForceK: 2.7, brakeBias: 0.56, noAbs: true,
     gearGrip: 0.39, shiftTime: 0.04, launchRpm: 3000, engineInertia: 0.12, pitchGain: 0.002, rollGain: 0.002, noPops: true },   // diesel: no overrun pops or flames
   // ---- [evrace] end
+  // ---- [cA] car batch A (Dec 3; real specs in the manifest via tools/cars/scripts/roster_ca.py; character here; measured with dev/b2rig.mjs)
+  mx5: { muF: 1.0, muR: 1.05, slipPeakA: 0.155, tireSlide: 0.9, steerRate: 6.8, yawInertia: 0.86, cgH: 0.46, driveK: 1.0 },                          // 960 kg, little power: a momentum car, gentle on a lift
+  z432: { muF: 0.97, muR: 1.06, slipPeakA: 0.17, tireSlide: 0.9, steerRate: 6.0, yawInertia: 0.9, cgH: 0.5, driveK: 0.95 },                           // bias-ply tires and an LSD: floats out early, easy to catch
+  markii: { muF: 1.04, muR: 1.03, slipPeakA: 0.15, tireSlide: 0.92, steerRate: 6.3, yawInertia: 1.1, cgH: 0.5, spool: 2.2, boostLow: 0.5, driveK: 0.82 },   // long sedan, big single turbo, 2-way diff
+  e36: { muF: 1.06, muR: 1.12, slipPeakA: 0.145, steerRate: 6.2, yawInertia: 1.0, cgH: 0.48, driveK: 0.95 },                                          // balanced, grippy, a long progressive slide
+  p930: { muF: 1.0, muR: 1.12, slipPeakA: 0.15, tireSlide: 0.85, tireFall: 1.4, lowFront: 0.3, noAbs: true, engBrakeK: 1.3, loadRate: 20, yawInertia: 1.08, cgH: 0.5, spool: 2.2, launchRpm: 5000, driftLimit: 0.6 },   // rear engine, lag, lift-off oversteer
+  gt500: { midGripR: 0.3, muF: 1.08, muR: 1.12, slipPeakA: 0.145, yawInertia: 1.1, cgH: 0.47, clA: 0.35, driftLimit: 0.68, gearGrip: 0.75, driveK: 0.85 },   // 1.9 t, 847 Nm: traction-limited, pushes in, smokes out
+  viper: { midGripR: 0.3, muF: 1.14, muR: 1.16, slipPeakA: 0.13, tireSlide: 0.84, steerRate: 6.0, yawInertia: 1.0, cgH: 0.43, clA: 1.2, aeroBal: 0.4, shiftTime: 0.3, gearGrip: 0.95, driveK: 0.93 },   // Cup tires and downforce, no ESC: grips hard, lets go suddenly
+  // ---- [cA] end
   skoll: { diffTBR: 2.5, gearGrip: 0.8, assistDamp: 0.24, muF: 1.25, muR: 1.35, slipPeakA: 0.125, slideR: 0.84, steerLock: 0.599, spool: 2.4, boostLow: 0.48, boostAt: 0.3, boostBand: 0.22, boostExp: 1.3, cdA: 0.72, clA: 3.0, aeroBal: 0.34, cgH: 0.41, driftLimit: 0.6 },
 };
 
@@ -297,6 +306,8 @@ export const STATS = {
   ioniq5n: [5.5, 8.0, 7.0, 6.0, 6.0], taycan: [6.5, 9.5, 8.5, 2.5, 7.5], nevera: [9.5, 10.0, 7.5, 3.5, 8.0], lc500: [6.5, 5.5, 7.0, 7.0, 6.0],
   delta: [3.0, 3.5, 7.5, 5.5, 4.0], sti: [4.5, 5.5, 8.0, 5.0, 5.5], hoonicorn: [7.0, 9.5, 4.5, 9.0, 7.0],
   zgt4: [6.0, 6.5, 8.5, 2.5, 8.0], m4gt3: [7.5, 7.5, 9.0, 1.5, 9.0], amggt3: [7.5, 7.5, 9.0, 2.0, 9.0], lc70: [8.5, 8.5, 9.0, 1.0, 9.5], r18: [9.0, 8.5, 9.5, 1.0, 9.5],
+  // [cA] batch A (1-10, same scales): mx5 slow and forgiving; z432 a period classic on bias-ply tires with weak brakes; markii a built drift sedan; e36 balanced and progressive; p930 lag and lift-off oversteer; gt500 traction-limited heavy torque; viper huge grip, raw at the limit
+  mx5: [1.5, 1.5, 9.0, 7.5, 4.0], z432: [3.0, 2.5, 6.5, 8.0, 3.0], markii: [5.5, 6.5, 6.5, 9.5, 5.5], e36: [5.0, 5.5, 8.0, 8.0, 6.0], p930: [6.0, 6.0, 3.0, 6.0, 4.0], gt500: [7.5, 8.5, 5.5, 8.5, 7.5], viper: [8.0, 8.5, 4.5, 6.0, 8.5],
 };
 export function ratings(S) {
   const M = measured(S), r1 = (x) => Math.round(x * 10) / 10;

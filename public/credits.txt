@@ -54,6 +54,16 @@ EVs, rally and race cars [evrace]
 - Courage LC70 (2006): Sketchfab, 'Courage IC70 2006 | www.vecarz.com' by vecarz (sketchfab.com/heynic). License: CC BY 4.0. Livery removed.
 - Audi R18 TDI (2011): Sketchfab, '2011 Audi R18 Ultra' (2011-audi-r18-ultra.zip, GLB). Author/license: not stated in the archive; livery removed.
 
+Car models, batch A [cA]
+
+- Mazda MX-5 Miata (NA, 1.6): Sketchfab download (mazda-miata-mx-5-na.zip, FBX). Author/license: not stated in the archive.
+- Nissan Fairlady Z432 (PS30): Sketchfab, '1972 Nissan Fairlady Z 432 (Datsun Z432)' (1972-nissan-fairlady-z-432-datsun-z432.zip). Author/license: not stated (material naming follows a racing game).
+- Toyota Mark II Tourer V (JZX100, drift build): Sketchfab, '1995 Toyota Mark II Drift Custom' (toyota-mark-ii-jzx100-drift.zip). Author/license: not stated (game-derived); drift livery and sponsor decals replaced by solid paint.
+- BMW M3 (E36, 3.0): Sketchfab, '1993 BMW M3 Coupe (E36)' (1993-bmw-m3-coupe-e36.zip). Author/license: not stated (material naming follows a racing game).
+- Porsche 911 Turbo 3.0 (930): Sketchfab, 'Free 1975 Porsche 911 930 Turbo' (free-1975-porsche-911-930-turbo.zip). Author/license: not stated in the archive.
+- Ford Mustang Shelby GT500 (2020): Sketchfab, '2020 Ford Mustang Shelby GT500' (2020-ford-mustang-shelby-gt500.zip). Author/license: not stated (material naming follows a racing game).
+- Dodge Viper SRT-10 ACR (2009): Sketchfab, '2009 Dodge Viper ACR' (GLB). Author/license: not stated (material naming follows a racing game).
+
 Real-world car specifications: docs/car_specs.json in the project (sources per car).
 
 Driver figure: MPFB2 / MakeHuman human (CC0).

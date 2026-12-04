@@ -106,6 +106,26 @@ famously quiet for a racing car (the diesel exhaust passes through particulate f
 so `CAR_DB` puts it at -6 dB; GT3 and LMP1 petrol cars at +3.5 to +4 dB; the Hoonicorn with the loudest (+4 dB); the EVs with the
 Model S, the Ioniq 5 N's speakers at -6 dB.
 
+## Cars, batch A (Dec 3) — `tools/cars/scripts/roster_ca.py` [cA]
+
+| id | car | model download (source-models/incoming/…) | author / license | changes |
+|---|---|---|---|---|
+| mx5 | Mazda MX-5 Miata (NA, 1.6) | `mazda-miata-mx-5-na` — Sketchfab download (FBX) | not named in the archive; no license file | role materials assigned (the source has numbered placeholder materials) |
+| z432 | Nissan Fairlady Z432 (PS30) | `1972-nissan-fairlady-z-432-datsun-z432` — Sketchfab download (FBX) | game-derived model; not named; no license file | badge meshes removed; "Fairlady Z", "432" and Z emblems painted out of the exterior, steering-wheel and cabin textures |
+| markii | Toyota Mark II Tourer V (JZX100, drift build) | `toyota-mark-ii-jzx100-drift` — Sketchfab "1995 Toyota Mark II Drift Custom" (OBJ) | game-derived model; not named; no license file | the drift livery, sponsor stickers, windshield banner and race number removed (decal faces dropped, painted panels in solid paint, `glbstrip.py`); wheel-maker lettering painted out of the rims |
+| e36 | BMW M3 (E36, 3.0) | `1993-bmw-m3-coupe-e36` — Sketchfab download (FBX) | game-derived model; not named; no license file | badges and plate removed, the roundel painted out of the cabin texture, tire lettering out of the tire normal map |
+| p930 | Porsche 911 Turbo 3.0 (930) | `free-1975-porsche-911-930-turbo` — Sketchfab "Free 1975 Porsche 911 930 Turbo" (Blender scene) | not named in the archive; no license file | stickers, plates, clear-coat shell, antenna and air freshener removed; "PORSCHE" and "turbo" lettering and the wheel crest painted out |
+| gt500 | Ford Mustang Shelby GT500 (2020) | `2020-ford-mustang-shelby-gt500` — Sketchfab download (FBX) | game-derived model; not named; no license file | badges, plates, caliper badges and the fender cobras removed; grille cobra, engine-bay and steering-wheel logos painted out |
+| viper | Dodge Viper SRT-10 ACR (2009) | `2009-dodge-viper-acr` — Sketchfab download (GLB) | game-derived model; not named; no license file | badges, plates, livery glass and the nose / tail emblems removed; "VIPER", fangs and oil-brand logos painted out of the engine, cabin and wheel textures |
+
+### Specs, batch A
+
+Stock road-car figures except the Mark II, which is a representative D1-style street build of the JZX100 Tourer V
+(1JZ-GTE on a big single turbo, about 400 PS, 2-way diff, stripped and caged; stock: 280 PS / 378 Nm, about 1480 kg).
+Sources per car in docs/car_specs.json (Wikipedia model pages; manufacturer data; TrueCar and The Drive for the GT500's
+TR-9070 ratios and weight split; its 4th-6th ratios are estimates). Steering lock is derived from each car's turning
+circle, wheelbase and track.
+
 ## Title intro sting [intro]
 
 From the user's own SFX library (`~/Downloads/SFX/03_Other SFX/`), trimmed and encoded to Ogg Opus 96 kbps with ffmpeg:

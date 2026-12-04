@@ -208,3 +208,11 @@ try:
 except ImportError:
     pass
 # ---- [evrace] end
+# ---- [cA] car batch A (roster_ca.py: MX-5 NA, Fairlady Z432, Mark II JZX100 drift build, M3 E36, 911 Turbo 930,
+# Shelby GT500, Viper ACR): merged into R / INFO / ORDER here so every mkmanifest run keeps them
+try:
+    import roster_ca as _ca, sys as _sys
+    _ca.merge(_sys.modules[__name__])
+except ImportError:
+    pass
+# ---- [cA] end

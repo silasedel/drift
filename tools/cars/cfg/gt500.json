@@ -1,0 +1,26 @@
+{
+ "id": "gt500",
+ "src": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/2020-ford-mustang-shelby-gt500/source/unz/Final_Model.fbx",
+ "texdir": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/2020-ford-mustang-shelby-gt500/source/unz",
+ "findMissing": true,
+ "texStem": true,
+ "L": 4.818,
+ "fwd": "-y",
+ "roles": [
+  [
+   "Badge|RimBadge|LicensePlate|ManufacturerPlate|CalliperBadge",
+   "drop"
+  ]
+ ],
+ "decimate": [
+  [
+   "Engine",
+   0.3
+  ]
+ ],
+ "post": [
+  "python3 -P tools/cars/scripts/glbkill.py out/gt500/car.glb --kill 0.88,0.6,-0.85,0.96,0.76,-0.7 --max 0.12 --mat coloured --mirror",
+  "python3 -P tools/cars/scripts/glbtexedit.py tools/cars/cfg/texedits_ca.json out  (the 'gt500' entry; image indices of the prepared GLB)",
+  "python3 -P tools/cars/scripts/glbtex.py out/gt500/car.glb --max 1024 --max-normal 1024"
+ ]
+}

@@ -1980,6 +1980,311 @@
       ],
       "confidence": "high for engine, mass, layout; gearbox, top speed, 0-100, aero est",
       "tireNote": "tire sizes written out on purpose ([evrace]): dev/carspecs.mjs leaves these cars out of the road-car tire mean (cars.js TIRE_MEAN), so no other car's grip moves; their tire grip is set in cars.js TUNE"
+    },
+    "mx5": {
+      "name": "Mazda MX-5 Miata (NA, 1.6)",
+      "power": {
+        "kW": 85,
+        "hp": 116,
+        "rpm": 6500
+      },
+      "torque": {
+        "Nm": 136,
+        "rpm": 5500
+      },
+      "redline": 7200,
+      "massKg": 960,
+      "weightFront": 0.52,
+      "wheelbaseMm": 2265,
+      "trackFMm": 1410,
+      "trackRMm": 1430,
+      "tireF": "185/60R14",
+      "tireR": "185/60R14",
+      "tireCompound": "period street summer radial",
+      "drivetrain": "RWD, front engine",
+      "diff": "open (viscous LSD optional)",
+      "gearbox": {
+        "type": "5-speed manual",
+        "ratios": [
+          3.136,
+          1.888,
+          1.33,
+          1.0,
+          0.814
+        ],
+        "final": 4.3
+      },
+      "steerLockDeg": 39.8,
+      "steeringRatio": 15.0,
+      "turningRadius": "9.4 m diameter",
+      "steeringNote": "inner road-wheel lock derived from the kerb-to-kerb turning circle, wheelbase and track",
+      "sources": [
+        "https://en.wikipedia.org/wiki/Mazda_MX-5_(NA)",
+        "https://www.automobile-catalog.com/car/1990/1176635/mazda_mx-5_miata.html"
+      ],
+      "confidence": "high for engine/gearing/mass; lock derived"
+    },
+    "z432": {
+      "name": "Nissan Fairlady Z432 (PS30)",
+      "power": {
+        "kW": 118,
+        "hp": 160,
+        "rpm": 7000
+      },
+      "torque": {
+        "Nm": 177,
+        "rpm": 5600
+      },
+      "redline": 7800,
+      "massKg": 1040,
+      "weightFront": 0.53,
+      "wheelbaseMm": 2305,
+      "trackFMm": 1355,
+      "trackRMm": 1345,
+      "tireF": "6.95H14",
+      "tireR": "6.95H14",
+      "tireCompound": "period bias-ply",
+      "drivetrain": "RWD, front engine",
+      "diff": "limited-slip (R192)",
+      "gearbox": {
+        "type": "5-speed manual (F5C71A)",
+        "ratios": [
+          2.957,
+          1.858,
+          1.311,
+          1.0,
+          0.852
+        ],
+        "final": 4.444
+      },
+      "steerLockDeg": 38.9,
+      "steeringRatio": 17.0,
+      "turningRadius": "9.6 m diameter",
+      "steeringNote": "inner road-wheel lock derived from the kerb-to-kerb turning circle, wheelbase and track",
+      "sources": [
+        "https://en.wikipedia.org/wiki/Nissan_S30#Fairlady_Z432",
+        "https://en.wikipedia.org/wiki/Nissan_S20_engine"
+      ],
+      "confidence": "high for engine/mass; ratios from period Nissan data; lock derived"
+    },
+    "markii": {
+      "name": "Toyota Mark II Tourer V (JZX100) drift build",
+      "power": {
+        "kW": 294,
+        "hp": 400,
+        "rpm": 6600
+      },
+      "torque": {
+        "Nm": 510,
+        "rpm": 4500
+      },
+      "redline": 7500,
+      "massKg": 1400,
+      "weightFront": 0.54,
+      "wheelbaseMm": 2730,
+      "trackFMm": 1500,
+      "trackRMm": 1500,
+      "tireF": "235/40R18",
+      "tireR": "265/35R18",
+      "tireCompound": "street summer radial (drift spec)",
+      "drivetrain": "RWD, front engine",
+      "diff": "2-way mechanical LSD (build)",
+      "gearbox": {
+        "type": "5-speed manual (R154)",
+        "ratios": [
+          3.251,
+          1.955,
+          1.31,
+          1.0,
+          0.753
+        ],
+        "final": 4.1
+      },
+      "steerLockDeg": 45.0,
+      "steeringRatio": 15.0,
+      "turningRadius": "stock 10.4 m diameter (angle kit on the build)",
+      "steeringNote": "inner road-wheel lock derived from the kerb-to-kerb turning circle, wheelbase and track",
+      "sources": [
+        "https://en.wikipedia.org/wiki/Toyota_Mark_II#X100",
+        "https://en.wikipedia.org/wiki/Toyota_JZ_engine#1JZ-GTE"
+      ],
+      "confidence": "stock car high; the build figures (power, mass, tires, final drive) are representative of D1-style JZX100 street builds, not one specific car",
+      "note": "Stock Tourer V: 206 kW / 378 Nm, about 1480 kg, final drive 3.909"
+    },
+    "e36": {
+      "name": "BMW M3 (E36, 3.0, Euro)",
+      "power": {
+        "kW": 210,
+        "hp": 286,
+        "rpm": 7000
+      },
+      "torque": {
+        "Nm": 320,
+        "rpm": 3600
+      },
+      "redline": 7280,
+      "massKg": 1460,
+      "weightFront": 0.51,
+      "wheelbaseMm": 2710,
+      "trackFMm": 1422,
+      "trackRMm": 1444,
+      "tireF": "225/45R17",
+      "tireR": "245/40R17",
+      "tireCompound": "street summer radial",
+      "drivetrain": "RWD, front engine",
+      "diff": "25% limited-slip",
+      "gearbox": {
+        "type": "5-speed manual (ZF)",
+        "ratios": [
+          4.2,
+          2.49,
+          1.66,
+          1.24,
+          1.0
+        ],
+        "final": 3.15
+      },
+      "steerLockDeg": 41.4,
+      "steeringRatio": 15.4,
+      "turningRadius": "10.5 m diameter",
+      "steeringNote": "inner road-wheel lock derived from the kerb-to-kerb turning circle, wheelbase and track",
+      "sources": [
+        "https://en.wikipedia.org/wiki/BMW_M3_(E36)",
+        "https://en.wikipedia.org/wiki/BMW_S50"
+      ],
+      "confidence": "high"
+    },
+    "p930": {
+      "name": "Porsche 911 Turbo 3.0 (930)",
+      "power": {
+        "kW": 191,
+        "hp": 260,
+        "rpm": 5500
+      },
+      "torque": {
+        "Nm": 343,
+        "rpm": 4000
+      },
+      "redline": 6800,
+      "massKg": 1140,
+      "weightFront": 0.39,
+      "wheelbaseMm": 2272,
+      "trackFMm": 1438,
+      "trackRMm": 1511,
+      "tireF": "185/70R15",
+      "tireR": "215/60R15",
+      "tireCompound": "period street radial",
+      "drivetrain": "RWD, rear engine",
+      "diff": "limited-slip (40%)",
+      "gearbox": {
+        "type": "4-speed manual (930)",
+        "ratios": [
+          2.25,
+          1.304,
+          0.893,
+          0.656
+        ],
+        "final": 4.0
+      },
+      "steerLockDeg": 32.6,
+      "steeringRatio": 17.8,
+      "turningRadius": "10.95 m diameter",
+      "steeringNote": "inner road-wheel lock derived from the kerb-to-kerb turning circle, wheelbase and track",
+      "sources": [
+        "https://en.wikipedia.org/wiki/Porsche_930",
+        "https://www.porsche.com/international/models/911/911-classic/"
+      ],
+      "confidence": "high for engine/gearbox; lock derived"
+    },
+    "gt500": {
+      "name": "Ford Mustang Shelby GT500 (2020)",
+      "power": {
+        "kW": 567,
+        "hp": 760,
+        "rpm": 7300
+      },
+      "torque": {
+        "Nm": 847,
+        "rpm": 5000
+      },
+      "redline": 7500,
+      "massKg": 1900,
+      "weightFront": 0.56,
+      "wheelbaseMm": 2720,
+      "trackFMm": 1640,
+      "trackRMm": 1650,
+      "tireF": "305/30R20",
+      "tireR": "315/30R20",
+      "tireCompound": "Michelin Pilot Sport 4S",
+      "drivetrain": "RWD, front engine",
+      "diff": "Torsen limited-slip",
+      "gearbox": {
+        "type": "7-speed dual-clutch (Tremec TR-9070)",
+        "ratios": [
+          3.14,
+          2.05,
+          1.43,
+          1.06,
+          0.84,
+          0.69,
+          0.56
+        ],
+        "final": 3.73
+      },
+      "steerLockDeg": 34.7,
+      "steeringRatio": 15.5,
+      "turningRadius": "about 12.4 m diameter",
+      "steeringNote": "inner road-wheel lock derived from the kerb-to-kerb turning circle, wheelbase and track",
+      "sources": [
+        "https://en.wikipedia.org/wiki/Ford_Mustang_(sixth_generation)#Shelby_GT500",
+        "https://www.truecar.com/ford/mustang/2020/shelby-gt500-fastback/specs/",
+        "https://www.thedrive.com/news/29420/2020-ford-mustang-shelby-gt500-weighs-223-pounds-less-than-challenger-hellcat-leak-claims"
+      ],
+      "confidence": "high for power/torque/mass/1st-3rd and 7th gear; 4th-6th ratios and lock estimated"
+    },
+    "viper": {
+      "name": "Dodge Viper SRT-10 ACR (2009)",
+      "power": {
+        "kW": 447,
+        "hp": 600,
+        "rpm": 6100
+      },
+      "torque": {
+        "Nm": 760,
+        "rpm": 5000
+      },
+      "redline": 6250,
+      "massKg": 1546,
+      "weightFront": 0.5,
+      "wheelbaseMm": 2510,
+      "trackFMm": 1511,
+      "trackRMm": 1557,
+      "tireF": "295/30R18",
+      "tireR": "345/30R19",
+      "tireCompound": "Michelin Pilot Sport Cup",
+      "drivetrain": "RWD, front-mid engine",
+      "diff": "limited-slip",
+      "gearbox": {
+        "type": "6-speed manual (Tremec TR6060)",
+        "ratios": [
+          2.26,
+          1.58,
+          1.19,
+          1.0,
+          0.77,
+          0.63
+        ],
+        "final": 3.07
+      },
+      "steerLockDeg": 31.1,
+      "steeringRatio": 16.7,
+      "turningRadius": "12.4 m diameter",
+      "steeringNote": "inner road-wheel lock derived from the kerb-to-kerb turning circle, wheelbase and track",
+      "sources": [
+        "https://en.wikipedia.org/wiki/Dodge_Viper_(ZB_II)",
+        "https://en.wikipedia.org/wiki/Dodge_Viper#ACR"
+      ],
+      "confidence": "high for power/torque/mass/gearing; lock derived"
     }
   },
   "steeringMethod": "steerLockDeg = inner road-wheel angle at full lock, derived from published minimum turning radius via Ackermann geometry (outer: asin(L/R)); where turns or ratio was published the derived lock cross-checks within ~5% (S2000, IS300, C6). Ratios marked est assume ~15:1 typical of the era.",
