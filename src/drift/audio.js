@@ -31,7 +31,7 @@
  * driving, e.g. `__game.audio.tune.crackle = 0.5`. Everything is read every frame, nothing needs a restart.
  */
 export const TUNE = {
-  engine: 1,      // whole engine voice
+  engine: 0.84,   // whole engine voice ([mix] -1.5 dB under the drive music)
   intake: 1,      // pulse-gated induction/combustion roar (raise if the engine sounds like a synth, lower if hissy)
   tick: 1,        // valve-train tick at idle (lower if idle sounds diesel-like)
   crackle: 1,     // overrun burble bed
@@ -39,7 +39,7 @@ export const TUNE = {
   whistle: 1,     // turbo compressor whistle
   blowoff: 1,     // blow-off / flutter on lift
   wastegate: 1,   // wastegate roar at full boost
-  pops: 1,        // 'pop' / 'backfire' one-shots
+  pops: 0.84,     // 'pop' / 'backfire' one-shots and the recorded overrun crackle ([mix] -1.5 dB)
   limiter: 1,     // depth of the rev-limiter stutter (0 = just holds at the limit, 1.6 = hard cut)
   shift: 1,       // gearbox sounds and the size of the torque gap / kick around a shift
   squeal: 1,      // pitched tire howl
@@ -514,7 +514,7 @@ const MUSIC_LISTS = {
 const INTRO_STING = ['intro_whoosh', 'intro_boom'], INTRO_PEAK = 0.455;
 // slot level before the Music volume: driving sits lower so the engine stays on top
 // [music] +3 dB on all three (Dec 3: the music sat too low); the Music slider still scales these
-const MUSIC_LEVEL = { menu: 0.565, garage: 0.593, drive: 0.367 };
+const MUSIC_LEVEL = { menu: 0.565, garage: 0.593, drive: 0.436 };   // [mix] drive +1.5 dB (was 0.367)
 
 // indices into the parameter cache (update() only schedules automation for values that actually moved)
 const FREQ = 0, LOAD = 1, DRIVE = 2, LPF = 3, LEVEL = 4, INT_F = 5, INT_G = 6, HISS = 7, CRK = 8, CRK_R = 9, CHOP = 10,
