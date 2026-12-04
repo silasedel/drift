@@ -428,7 +428,8 @@ export class Game {
   }
   // [perf] a tier change held over from the last run lands here: its new shader variants are compiled behind the loading card
   // (as start() does), not on the first frames of the run
-  async restart() { this.menus.hideAll(); if (this.applyDueTier()) { this.state = 'loading'; this.menus.loading(true, 'LOADING', this.tip || TIPS[0], 0.9); try { await this.warmShaders(); } catch (e) { /* first frames compile instead */ } try { await this.firstFrames(); } catch (e) { /* settles in play */ } if (this.mp && this.mp.host) this.mp.hostGroup(this.mapId); await this.menus.loadingCut(() => this.begin(), () => !this.covered); return; } if (this.mp && this.mp.host) this.mp.hostGroup(this.mapId); this.begin(); }   // [ui] a tier change: the same cut as start()
+  async restart() { this.menus.hideAll(); this.audio.pauseMusic && this.audio.pauseMusic(false);   // [pause] a retry keeps the song going
+    if (this.applyDueTier()) { this.state = 'loading'; this.menus.loading(true, 'LOADING', this.tip || TIPS[0], 0.9); try { await this.warmShaders(); } catch (e) { /* first frames compile instead */ } try { await this.firstFrames(); } catch (e) { /* settles in play */ } if (this.mp && this.mp.host) this.mp.hostGroup(this.mapId); await this.menus.loadingCut(() => this.begin(), () => !this.covered); return; } if (this.mp && this.mp.host) this.mp.hostGroup(this.mapId); this.begin(); }   // [ui] a tier change: the same cut as start()
   applyTier(name) { this.renderer.applyQuality(name); this.level && this.level.setupShadows(this.renderer.q); const D = this.renderer.drs; if (D) { D.tierFloor = false; D.stuck = 0; } this.renderer.pipe && this.renderer.pipe.setScale(1); }
   applyDueTier() { const t = this._tierDue; this._tierDue = null; if (t && this.settings.quality === 'auto' && t !== this.renderer.qualityName) { this.applyTier(t); return true; } return false; }
   begin() {
@@ -452,9 +453,9 @@ export class Game {
     this.veh.reset(p.x, p.z, p.h, 0); this.veh.hintS = p.s; this.veh.y = road.surface(p.x, p.z, p.s, _S).y; this.syncCar(0);
   }
   updateTouch() { const on = (this.state === 'play' || this.state === 'countdown') && this.isTouch && !this.remote.active; this.touch.show(on, { gyro: this.input.mode === 'gyro' }); if (this.input.touch) this.input.touch.active = on; }
-  pause() { if (this.state !== 'play' && this.state !== 'countdown') return; this.pausedFrom = this.state; this.state = 'paused'; this.touch.show(false); this.audio.suspend && this.audio.suspend(true); this.menus.showPause(); }
-  resume() { this.menus.hideAll(); this.input.trig && Object.keys(this.input.trig).forEach((k) => { this.input.trig[k] = false; }); this.state = this.pausedFrom || 'play'; this.audio.suspend && this.audio.suspend(false); if (this.input.gyroActive) this.input.calibrate(); this.updateTouch(); this.last = performance.now(); }
-  toMenu() { this.applyDueTier(); this.state = 'menu'; this.run = null; this.hud.show(false); this.touch.show(false); document.body.classList.remove('ingame'); this.audio.suspend && this.audio.suspend(false); this.parkCar(); this.cam.init = false; this.saveSoon(); this.menus.showMain(); this.intro && this.intro.play('light'); }   // [intro] the light version
+  pause() { if (this.state !== 'play' && this.state !== 'countdown') return; this.pausedFrom = this.state; this.state = 'paused'; this.touch.show(false); this.audio.suspend && this.audio.suspend(true); this.audio.pauseMusic && this.audio.pauseMusic(true); this.menus.showPause(); }   // [pause] the song holds its spot
+  resume() { this.menus.hideAll(); this.input.trig && Object.keys(this.input.trig).forEach((k) => { this.input.trig[k] = false; }); this.state = this.pausedFrom || 'play'; this.audio.suspend && this.audio.suspend(false); this.audio.pauseMusic && this.audio.pauseMusic(false); if (this.input.gyroActive) this.input.calibrate(); this.updateTouch(); this.last = performance.now(); }
+  toMenu() { this.applyDueTier(); this.state = 'menu'; this.run = null; this.hud.show(false); this.touch.show(false); document.body.classList.remove('ingame'); this.audio.suspend && this.audio.suspend(false); this.audio.pauseMusic && this.audio.pauseMusic(false); this.parkCar(); this.cam.init = false; this.saveSoon(); this.menus.showMain(); this.intro && this.intro.play('light'); }   // [intro] the light version
   halt() { this.halted = true; this.state = 'halted'; this.audio.suspend && this.audio.suspend(true); this.hud.show(false); this.touch.show(false); this.canvas.style.display = 'none'; }
   finish() {
     const def = MAPS[this.mapId], sc = this.scoring, R = this.run; if (R.finished) return;
@@ -496,8 +497,8 @@ export class Game {
     const aud = this.state === 'play' || this.state === 'countdown' || (this.state === 'menu' && !!this.showroomOn);
     if (aud !== this._aud) { this._aud = aud; this.audio.suspend && this.audio.suspend(!aud); }
     // [intro] nothing while the title waits for PRESS ANY KEY: the intro starts the menu song itself, on the press
-    // [music] three slots: menu (title, map select), garage (car select), drive (countdown → results, until back to the menu); loading keeps what plays
-    if (this.audio.setMusic) { const st = this.state; if (st !== 'loading' && st !== 'title') this.audio.setMusic(st === 'menu' && this.showroomOn ? 'garage' : st === 'countdown' || st === 'play' || st === 'paused' || st === 'results' ? 'drive' : st === 'halted' ? null : 'menu'); }
+    // [music] three slots: menu (title, map select), garage (car select), drive (countdown → the finish; the results fade it out); loading keeps what plays
+    if (this.audio.setMusic) { const st = this.state; if (st !== 'loading' && st !== 'title') this.audio.setMusic(st === 'menu' && this.showroomOn ? 'garage' : st === 'countdown' || st === 'play' || st === 'paused' ? 'drive' : st === 'results' || st === 'halted' ? null : 'menu'); }   // [music] a finished run's song fades out over the results
     else if (this.audio.setGarage) this.audio.setGarage(this.state === 'menu' && !!this.showroomOn);
     this.syncShowroomRes();   // full-resolution garage
     this.syncGarage();        // [garage] the garage scene while the garage page is open

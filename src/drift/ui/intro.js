@@ -39,12 +39,18 @@ export class TitleIntro {
     this.g = game; this.ui = document.getElementById('ui');
     if (!document.getElementById('dwi-css')) { const st = document.createElement('style'); st.id = 'dwi-css'; st.textContent = css; document.head.appendChild(st); }
   }
-  // gate only when there is sound to unlock: muted (?mute), music or master off, or a page already clicked → straight in
+  // gate whenever there is sound to unlock; muted (?mute) or music / master off → straight in
   gateWanted() {
     const P = new URLSearchParams(location.search), g = this.g, s = g.settings || {};
     if (P.has('gate')) return true; if (P.has('nogate')) return false;
-    if (g.muted || !(s.master ?? 1) || !(s.music ?? 0.7) || !g.audio || !g.audio.init) return false;
-    return !(navigator.userActivation && navigator.userActivation.hasBeenActive);
+    // always when there is something to hear: whether the browser would already let audio play depends on load timing,
+    // autoplay policy and (in automation) evaluated scripts counting as gestures, so it does not decide this
+    return !(g.muted || P.has('mute') || !(s.master ?? 1) || !(s.music ?? 0.7));
+  }
+  // audio counts as unlocked after a gesture on this page with the context actually running (?nogate path only)
+  unlocked() {
+    const a = this.g.audio, ua = navigator.userActivation;
+    return !!(ua && ua.hasBeenActive && a && a.ctx && a.ctx.state === 'running');
   }
 
   // first load: boot screen → (gate) → hit → main menu with the full intro. showMenu() builds the main menu.
@@ -53,7 +59,7 @@ export class TitleIntro {
     // the song and the whoosh are fetched and decoded while the prompt waits (the graph is built during loading); nothing plays
     try { const a = g.audio; if (a && a.preloadMenuMusic) (a.whenReady ? a.whenReady() : Promise.resolve()).then(() => a.preloadMenuMusic()); } catch (e) { /* fetched on the press instead */ }
     // no prompt but audio already unlocked (the page was clicked during loading): same synced drop, straight from loading
-    const live = !gate && g.audio && g.audio.init && !g.muted && navigator.userActivation && navigator.userActivation.hasBeenActive;
+    const live = !gate && !g.muted && this.unlocked();
     if (live) { try { g.audio.init(); g.applySettings(); } catch (e) { /* later */ } }
     let hit = false;
     const go = () => {

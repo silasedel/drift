@@ -64,3 +64,22 @@ From the user's own SFX library (`~/Downloads/SFX/03_Other SFX/`), trimmed and e
   at 0.455 s (`INTRO_PEAK` in `src/drift/audio.js`), which is placed on the menu song's first downbeat.
 - `public/drift/audio/intro_boom.ogg` — "Cinematic-Boom.mp3", from its transient (0.495 s) for 2.7 s, −4.4 dB, 1.3 s fade-out;
   lands on the same downbeat, mixed low.
+
+## Engine loudness [loud]
+
+How loud each car is next to an average one (`CAR_DB` in `src/drift/audio.js`; the engine recordings and synth are
+first levelled per car by an offline measurement, `CAR_CAL` / `dev/engine_loud.js`). Real-world references, Dec 3:
+
+- RDW Open Data (Dutch vehicle registry, opendata.rdw.nl, datasets `m9d7-ebf2` and `8ys7-d773`): the type-approval
+  stationary noise level (`geluidsniveau_stationair`, dB(A) at the listed rpm) and drive-by level (`geluidsniveau_rijdend`),
+  median of up to 80 registered cars per model. Stationary medians: Ferrari F40 105 @ 5250 · 911 GT3 RS (992) 97 @ 3658 ·
+  BMW M3 E30 95 @ 5062 · M3 E46 93 @ 5925 · Honda S2000 93 @ 6225 · Mustang (2024) 93 @ 3750 (2 cars) · 350Z 92 @ 4650 ·
+  Corolla AE86 92 @ 4200 · GR Supra A90 90 @ 3750 · Corvette C6 90 @ 3750 · Koenigsegg 90 @ 3750 (2 cars) · Aventador 88 @
+  3000 · RX-7 87 @ 4875 · GT-R R35 85 @ 3750 · Supra A80 85 @ 4200 · Skyline 85 @ 4800 · 200SX / Silvia 84 @ 4800 ·
+  Mustang (2015-17) 80 @ 3750 · BRZ 79 @ 3750 · Lexus IS 200 78 @ 4650 (1 car) · Tesla Model S (2021+): no stationary value
+  (no combustion), drive-by 72 (tires and wind).
+- The stationary test runs at 3/4 of peak-power rpm (often less with active exhaust valves closed), so for the
+  Aventador SVJ it understates the car: Carwow's exhaust-tip test, 106.3 dB for the SVJ and 106.9 dB for a 911 GT3
+  (autoevolution, "Lamborghini, Ferrari, Porsche Drag Race Sounds As Fun as It Looks"); Top Gear's 2018 "Noise of the Year".
+- Game builds count too: the M3 GTR is a race car on straight pipes, the S14 Rocket Bunny a straight-through drift build,
+  the R33 on a big-bore cat-back, the RTR on an aftermarket cat-back.

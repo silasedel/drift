@@ -459,6 +459,21 @@ const CAR_SMP = {
 CAR_SMP.s14rb = { ...CAR_SMP.s14, eq: [2, 5, 6], gain: 1.05, pop: [1, 0.9, 0.85, 0.65, 1.0], layer: 0.5 };
 CAR_SMP.e46 = { ...CAR_SMP.ronin, eq: [-1, 3, 3], pop: [0.4, 0.1, 0.4, 0, 1.05], layer: 0.45 };
 const POP0 = [0.6, 0.2, 0.4, 0.1, 1];
+// [loud] Engine loudness per car, in two steps.
+// 1) The loops: integrated loudness of every engine loop (ffmpeg ebur128, the loop played 16x; Dec 3). The car-specific
+//    e_* cuts sit near -15.5 LUFS, the library loops near -21, so a car's bands jumped by up to ~9 dB as the revs crossed
+//    from one file to the next. Each band is now levelled to the mean of its car's bands (at most ±6 dB).
+const LOOP_LUFS = { e_r34_off_2100: -16.5, e_r34_on_2100: -15.8, e_r34_on_2900: -15.5, e_r34_on_3800: -15.5, e_s2000_off_2600: -16.6, e_s2000_off_3600: -16.4, e_s2000_off_4800: -16.0, e_s2000_off_6200: -15.6, e_s2000_on_1800: -15.4, e_s2000_on_2600: -16.1, e_s2000_on_3600: -16.2, e_s2000_on_4800: -16.0, e_s2000_on_6200: -15.6, e_skyline_on_3800: -14.9, e_z33_off_3400: -15.1, e_z33_on_2600: -15.2, e_z33_on_3400: -15.0, n_2750: -20.9, i4_high: -21.6, i4_low: -21.3, i4_mid: -21.4, i4turbo_idle: -22.6, v6_idle: -24.9, v6_low: -21.4, v8_high: -20.8, v8_idle: -21.4, v8_low: -21.0, v8_mid: -21.4, v10_high: -17.9, v10_mid: -21.5, v12_high: -19.6, v12_idle: -20.3, v12_mid: -19.7, rs_2200: -18.4, rs_4750: -19.2, rs_6250: -20.6, rs_7200: -20.0, rs_8750: -19.9, f40_2800: -20.7, f40_5900: -19.8, gt350_1900: -22.2, gt350_850: -21.9, gt_1950: -20.2 };
+// 2) The car: CAR_CAL (dB) levels every car's rendered engine to the same loudness (dev/engine_loud.js: an offline
+//    render of the same full-load pull for each car, before the master dynamics), then CAR_DB sets how loud the real
+//    car is next to an average one. Sources per car in CREDITS.md → "Engine loudness"; spread kept playable
+//    (the EV at -14 dB, nothing above +4). Missing ids: 0.
+const CAR_DB = { tesla: -14, brz: -2.5, gr86: -2, altezza: -1.5, s14: -1, s13: -0.5, laurel: 0, missile: 0, ae86: 0, fc3s: -0.5, spindle: 0,
+  kaiju: -0.5, r35: -0.5, r32: -0.5, ronin: 0, r33: 0.5, a90: 0, z33: 0.5, s2000: 1, e30: 1.5, s14rb: 1.5, rtr: 1, brawler: 1.5, c6: 1.5,
+  skoll: 2.5, sturm: 3, veloce: 4, rival: 4, tempesta: 4 };
+// measured Dec 3 (dev/engine_loud.js; reference = median car, -23.8 dB RMS over both pulls, pre-dynamics)
+const CAR_CAL = { ae86: -2.4, s13: 0.1, laurel: 0, e30: -2.5, fc3s: 0.6, altezza: -0.2, gr86: -4.2, brz: -1.8, s14: 1.3, s14rb: -0.9, missile: 1, s2000: -3.6, z33: 0.3, spindle: 1.4, kaiju: 0.9, r32: -2.1, r33: -1.7, ronin: -1.3, a90: 0, brawler: -0.8, rtr: -1.3, rival: 0.6, c6: -1.1, r35: 0, sturm: 0.6, veloce: 1.6, tempesta: 0.6, skoll: 0.7, tesla: 9.6 };
+const carDb = (car) => { const k = CAR_DB[car.id] !== undefined || CAR_CAL[car.id] !== undefined ? car.id : likeId(car); return (CAR_DB[k] || 0) + (CAR_CAL[k] || 0); };
 const bandFiles = (sd) => [...new Set(sd.bands.flatMap((b) => (Array.isArray(b) ? [b[0]] : [b.on, b.off].filter(Boolean))))];
 const smpDef = (car) => CAR_SMP[likeId(car)] || (car.engine === 'i4' || car.engine === 'i3' || car.engine === 'flat4' ? CAR_SMP.missile : car.engine === 'v8' ? CAR_SMP.brawler
   : car.engine === 'v12' || car.engine === 'v10' ? CAR_SMP.tempesta : car.engine === 'flat6' || car.engine === 'v6' ? CAR_SMP.sturm : car.engine === 'i6' ? CAR_SMP.ronin : car.engine === 'rotary' ? CAR_SMP.spindle : null);
@@ -473,7 +488,12 @@ const BED_REC = { rain: ['bed_rain_01', 0.080, 1, 0], port: ['bed_port_02', 0.07
 // gain = per-song trim. hitOffset/bpm (menu): the first strong downbeat and the tempo, for startMenuMusic(). A song is
 // fetched only when its slot or map starts, never up front. An empty list is silence (the circuits: engine and ambience
 // only); a map id not listed here is silent too.
-const song = (file, loopStart, loopEnd, extra) => ({ file, loopStart, loopEnd, gain: 1, ...extra });
+const song = (file, loopStart, loopEnd, extra) => ({ file, loopStart, loopEnd, gain: 10 ** ((SONG_DB[file.slice(6)] || 0) / 20), ...extra });
+// [music] loudness match: what each song's loop (whole song where there is none) measures, integrated, with ffmpeg ebur128
+// (Dec 3): the files are all -16 LUFS overall, but their loops run -17.6 to -15.3. dB trim per song = -16 - loop LUFS.
+//   menu -16.5 · garage -15.7 · lot -16.0 · airfield -16.7 · harbor -15.8 · valley -17.6 · heights -15.9 · coast -15.6
+//   redrock -16.0 · city -15.3 · sakura -15.3 · island -15.8 · ring -16.0   (true peaks -1.2 to -6.1 dBTP: headroom kept)
+const SONG_DB = { menu: 0.5, garage: -0.3, lot: 0, airfield: 0.7, harbor: -0.2, valley: 1.6, heights: -0.1, coast: -0.4, redrock: 0, city: -0.7, sakura: -0.7, island: -0.2, ring: 0 };
 const MUSIC_LISTS = {
   menu: [song('music_menu', 10.1998, 47.1229, { hitOffset: 0.9691, bpm: 130 })],   // Future Chillout Beat: 20 bars on the downbeat grid
   garage: [song('music_garage', 11.2967, 160.63)],      // Let It Flow - Scientific
@@ -493,7 +513,8 @@ const MUSIC_LISTS = {
 // [intro] title-drop sting (startMenuMusic sting: true): intro_whoosh is loudest INTRO_PEAK s in, intro_boom hits at once
 const INTRO_STING = ['intro_whoosh', 'intro_boom'], INTRO_PEAK = 0.455;
 // slot level before the Music volume: driving sits lower so the engine stays on top
-const MUSIC_LEVEL = { menu: 0.40, garage: 0.42, drive: 0.26 };
+// [music] +3 dB on all three (Dec 3: the music sat too low); the Music slider still scales these
+const MUSIC_LEVEL = { menu: 0.565, garage: 0.593, drive: 0.367 };
 
 // indices into the parameter cache (update() only schedules automation for values that actually moved)
 const FREQ = 0, LOAD = 1, DRIVE = 2, LPF = 3, LEVEL = 4, INT_F = 5, INT_G = 6, HISS = 7, CRK = 8, CRK_R = 9, CHOP = 10,
@@ -583,10 +604,12 @@ export class DriftAudio {
     const mid = this._biquad('peaking', 1200, 0.9, hi); mid.gain.value = sd.eq[1];
     const lo = this._biquad('lowshelf', 150, 0.7, mid); lo.gain.value = sd.eq[0];
     const P = pulses(this.car);
+    // [loud] level each band to the mean loudness of this car's loops
+    const lu = (n) => LOOP_LUFS[n] ?? -20, onF = sd.bands.map((b) => (Array.isArray(b) ? b[0] : b.on)), mean = onF.reduce((a, n) => a + lu(n), 0) / onF.length;
     // each band: the on-throttle loop and, where the car has one, the overrun loop cut at the same revs (crossfaded by load)
     for (const bd of sd.bands) {
       const B = Array.isArray(bd) ? { on: bd[0], lvl: bd[1], hz: LOOP_HZ[bd[0]] } : bd;
-      const g = this._gain(0, lo), b = this.buf[B.on], X = { g, rpm: B.hz * 60 / P, lvl: B.lvl || 1, src: this._loop(b, 1, g, this._rand() * b.duration * 0.8), gOff: null, srcOff: null };
+      const g = this._gain(0, lo), b = this.buf[B.on], X = { g, rpm: B.hz * 60 / P, lvl: (B.lvl || 1) * 10 ** (clamp(mean - lu(B.on), -6, 6) / 20), src: this._loop(b, 1, g, this._rand() * b.duration * 0.8), gOff: null, srcOff: null };
       if (B.off && this.buf[B.off]) { const bo = this.buf[B.off]; X.gOff = this._gain(0, lo); X.srcOff = this._loop(bo, 1, X.gOff, this._rand() * bo.duration * 0.8); }
       S.bands.push(X);
     }
@@ -736,7 +759,7 @@ export class DriftAudio {
     this._garage = slot === 'menu' || slot === 'garage';   // map ambience bed off outside a run
     if (!this.ready) return;
     const bed = this.bedLive && this.bedLive.gain; if (bed) { const t = this.ctx.currentTime; bed.cancelScheduledValues(t); bed.setTargetAtTime(this._garage ? 0 : this.tune.ambience, t, 0.3); }
-    this._musicSync(prev === 'drive' && slot === 'menu' ? 2.6 : 1.6);
+    this._musicSync(prev === 'drive' && slot === 'menu' ? 2.6 : prev === 'drive' && !slot ? 3 : 1.6);   // [music] a run's end: a 3 s fade over the results
   }
   _musicOn() { return !!(this._mSlot && this.vol.music > 0 && !this.muted); }
   _musicList(slot) { const k = slot === 'drive' ? this.map : slot; return [k, MUSIC_LISTS[k] || []]; }
@@ -781,6 +804,7 @@ export class DriftAudio {
       for (let i = 0; i < n; i++) curve[i] = from + (to - from) * Math.sin(i / (n - 1) * Math.PI / 2);
       g.cancelScheduledValues(t); try { g.setValueCurveAtTime(curve, Math.max(t, at), dur); } catch (e) { g.setTargetAtTime(to, t, dur / 3); }
     };
+    if (cur.paused != null) return;   // [pause] held at its spot until pauseMusic(false)
     if (cur.src) { fadeIn(); return; }
     this._musicBuf(cur.song).then((r) => {
       if (!r || cur.dead || this._mCur !== cur || cur.src) { if (this._mHit && this._mCur === cur && !cur.src) this._hitDone(null); return; }
@@ -843,6 +867,42 @@ export class DriftAudio {
     };
     play(this.buf.intro_whoosh, at - INTRO_PEAK, 0.75); play(this.buf.intro_boom, at - 0.01, 0.45);
     setTimeout(() => out.disconnect(), (at - now + 4) * 1000);
+  }
+  /**
+   * [pause] The run's song pauses with the pause menu: a 0.25 s fade, then it stops and remembers its exact spot;
+   * pauseMusic(false) starts it again from there with a 0.4 s fade-in. Only the drive slot (menus keep their music).
+   * Leaving the run while paused just lets the held song go with the slot change.
+   */
+  pauseMusic(on) {
+    on = !!on; this._mPaused = on;
+    if (!this.ready || this.offline) return;
+    const ctx = this.ctx;
+    if (on) {
+      if (this._mPv) return;   // already held
+      const v = this._mCur;
+      if (!v || v.dead || !v.src || v.slot !== 'drive') return;
+      const t = ctx.currentTime, F = 0.25, g = v.g.gain, src = v.src;
+      g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(0, t + F);
+      try { src.stop(t + F + 0.02); } catch (e) { /* stopped */ }
+      src.onended = () => src.disconnect();
+      v.src = null; v.paused = this._songPos(v, t + F + 0.02); this._mPv = v;
+      return;
+    }
+    const v = this._mPv; this._mPv = null; if (!v) return;
+    // a beat later, so quitting to the menu from the pause screen (resume, then the slot change) does not restart it
+    setTimeout(() => {
+      if (v.dead || this._mCur !== v || v.src || this._mPaused || v.paused == null) { v.paused = null; return; }
+      const src = ctx.createBufferSource(), s = v.song, t = ctx.currentTime + 0.02, pos = v.paused;
+      src.buffer = v.buf; src.loop = true; src.loopStart = s.loopStart || 0; src.loopEnd = s.loopEnd || 0; src.connect(v.g);
+      src.start(t, pos); v.src = src; v.t0 = t - pos; v.paused = null;
+      const g = v.g.gain; g.cancelScheduledValues(t); g.setValueAtTime(0, t); g.linearRampToValueAtTime(MUSIC_LEVEL[v.slot] * (s.gain ?? 1), t + 0.4);
+    }, 80);
+  }
+  // play position (s into the file) of a music voice at AudioContext time `at`, loop-aware
+  _songPos(v, at) {
+    let pos = Math.max(0, at - v.t0); const s = v.song, ls = s.loopStart || 0, le = s.loopEnd || (v.buf ? v.buf.duration : 0);
+    if (le > ls && pos >= le) pos = ls + ((pos - ls) % (le - ls));
+    return pos;
   }
   /** AudioContext time of the last synced menu hit (startMenuMusic), or null. */
   musicHitAt() { return this._mHitAt ?? null; }
@@ -958,7 +1018,9 @@ export class DriftAudio {
    */
   setMap(id, o) {
     const base = ENVS[id] || (o && ENVS[o.like]) || (id ? ENVS.open : ENVS.none);
-    this.map = id || 'none';
+    const was = this.map; this.map = id || 'none';
+    // [music] a new map while its slot is still up (next level straight from a run): the old map's song goes, the new one's starts
+    if (was !== this.map && this._mSlot === 'drive') { this._mEnter = true; this._mPv = null; this._mPaused = false; if (this.ready) this._musicSync(1.2); }
     if (o) {
       const env = { ...base, ...o };
       if (o.enclosure != null) env.enc = o.enclosure;
@@ -1203,7 +1265,8 @@ export class DriftAudio {
 
   _buildEngine() {
     const ctx = this.ctx, E = this.eng = {};
-    E.out = this._gain(1, this.engineBus);
+    E.carLvl = this._gain(1, this.engineBus);   // [loud] the car's own loudness (CAR_DB + CAR_CAL), engine and EV voice
+    E.out = this._gain(1, E.carLvl);
     E.level = this._gain(0, E.out);
     E.shiftCut = this._gain(1, E.level);
     E.limCut = this._gain(1, E.shiftCut);
@@ -1335,6 +1398,7 @@ export class DriftAudio {
       // squeal/howl: two narrow resonances excited by noise (naturally wavering) + a pitched stick-slip tone
       X.sqG = this._gain(0, X.pan);
       X.sqAm = this._gain(1, X.sqG);
+    set(E.carLvl.gain, 10 ** (clamp(carDb(this.car), -24, 10) / 20));   // [loud]
       X.judG = this._gain(0, X.sqAm.gain); T.jud.connect(X.judG);
       X.bp1 = this._biquad('bandpass', 700, 22, null, true); T.noise.connect(X.bp1); X.bp1.connect(this._gain(11, X.sqAm));
       X.bp2 = this._biquad('bandpass', 1040, 16, null, true); T.noise.connect(X.bp2); X.bp2.connect(this._gain(5, X.sqAm));
