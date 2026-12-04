@@ -59,6 +59,29 @@ function concreteTex(dark = 0) {
   }, true);
 }
 
+// the dam's downstream face, its full height on one texture (v: 0 at the foot, 1 at the crest), 9.6 m of it across
+function damFaceTex(H) {
+  return canvasTex(512, 1024, (x, w, h) => {
+    const pxm = h / H, lift = 1.2 * pxm, panel = 2.4 * w / 9.6;
+    x.fillStyle = 'rgb(146,143,135)'; x.fillRect(0, 0, w, h);
+    for (let y = 0, k = 0; y < h; y += lift, k++) { const t = (hsh(k * 3.3) - 0.5) * 14; x.fillStyle = `rgba(${t > 0 ? 255 : 0},${t > 0 ? 250 : 0},${t > 0 ? 240 : 0},${Math.abs(t) / 160})`; x.fillRect(0, y, w, lift); }   // each pour a shade apart
+    for (let k = 0; k < 5000; k++) { const g = 105 + hsh(k) * 70; x.fillStyle = `rgba(${g | 0},${g - 3 | 0},${g - 9 | 0},0.22)`; x.fillRect(hsh(k * 2.1) * w, hsh(k * 3.7) * h, 1 + hsh(k * 5) * 3, 1 + hsh(k * 7) * 3); }   // aggregate
+    for (let y = lift, k = 0; y < h; y += lift, k++) { x.fillStyle = 'rgba(40,38,34,0.3)'; x.fillRect(0, y - 1, w, 2); x.fillStyle = 'rgba(255,255,250,0.10)'; x.fillRect(0, y + 1, w, 1);   // lift joints
+      for (let xx = panel / 4; xx < w; xx += panel / 2) { x.fillStyle = 'rgba(30,30,28,0.55)'; x.beginPath(); x.arc(xx + (k & 1) * panel / 4, y - lift / 2, 1.6, 0, 6.283); x.fill(); } }   // form tie holes
+    for (let xx = 0; xx < w; xx += panel) { x.fillStyle = 'rgba(40,38,34,0.16)'; x.fillRect(xx, 0, 1, h); }   // panel joints, faint
+    for (let k = 0; k < 70; k++) {   // streaks: rain and leached lime from the crest, efflorescence at the lift joints, rust under the tie holes
+      const xx = hsh(k * 9.1) * w, len = h * (0.08 + hsh(k * 4.4) * hsh(k * 2.2) * 0.85), wd = 2 + hsh(k * 6.1) * 9, dark = hsh(k * 1.9) < 0.75;
+      const gr = x.createLinearGradient(0, 0, 0, len); gr.addColorStop(0, dark ? 'rgba(38,36,30,0.30)' : 'rgba(235,232,220,0.22)'); gr.addColorStop(1, 'rgba(38,36,30,0)');
+      x.fillStyle = gr; x.fillRect(xx, 0, wd, len); }
+    for (let k = 0; k < 40; k++) { const xx = hsh(k * 5.3) * w, y0 = hsh(k * 8.7) * h * 0.8, len = 30 + hsh(k * 2.9) * 160, gr = x.createLinearGradient(0, y0, 0, y0 + len);
+      gr.addColorStop(0, 'rgba(110,64,30,0.22)'); gr.addColorStop(1, 'rgba(110,64,30,0)'); x.fillStyle = gr; x.fillRect(xx, y0, 2, len); }
+    const wet = x.createLinearGradient(0, h, 0, h * 0.8); wet.addColorStop(0, 'rgba(26,30,22,0.75)'); wet.addColorStop(1, 'rgba(26,30,22,0)'); x.fillStyle = wet; x.fillRect(0, h * 0.8, w, h * 0.2);   // the wet foot
+    for (let k = 0; k < 260; k++) {   // moss: clumps thick at the foot, climbing the joints a little
+      const cx = hsh(k * 6.6) * w, cy = h - Math.pow(hsh(k * 8.8), 2.2) * h * 0.22, rr = 4 + hsh(k * 2.2) * 22, gr = x.createRadialGradient(cx, cy, 0, cx, cy, rr);
+      gr.addColorStop(0, `rgba(${52 + hsh(k) * 30 | 0},${74 + hsh(k * 3) * 30 | 0},${30 + hsh(k * 5) * 12 | 0},${0.35 + hsh(k * 4) * 0.4})`); gr.addColorStop(1, 'rgba(50,70,30,0)'); x.fillStyle = gr; x.fillRect(cx - rr, cy - rr, rr * 2, rr * 2); }
+  }, true);
+}
+
 // ---------------------------------------------------------------------------------------------------------------- dressing
 export async function dressExtras(level, A) {
   const tr = level.track, road = level.road, tags = tr.tags || [], ds = tr.ds; if (!road) return null;
@@ -183,7 +206,38 @@ async function buildDam(level, A, dam, dd) {
   const floorAt = (s) => { const p = road.pose(s, dn * (e + 8), {}); return T ? T.height(p.x, p.z) : tr.y(s) - 40; };
   let lowest = 1e9; for (const s of list) lowest = Math.min(lowest, floorAt(s) - tr.y(s));
   const H = Math.max(20, -lowest + 4);
-  mesh(level, ribbon(level, list, (() => { const P = [[dn * (e + 0.55), 0.6], [dn * (e + 0.7), -0.6], [dn * (e + 0.7 + H * 0.06), -H]]; return dn > 0 ? P : P.slice().reverse(); })(), 7), mC, 'gapB:dam-face');
+  { // the downstream face: one texture over its whole height (formwork lifts, tie holes, rain and lime streaks from the crest,
+    // a wet dark band and moss at the base), u repeats every 9.6 m along the crest
+    const P = [[dn * (e + 0.55), 0.6], [dn * (e + 0.7), -0.6], [dn * (e + 0.7 + H * 0.06), -H]], g = ribbon(level, list, dn > 0 ? P : P.slice().reverse(), 9.6);
+    const run = [0]; for (let k = 1; k < 3; k++) run.push(run[k - 1] + Math.hypot(P[k][0] - P[k - 1][0], P[k][1] - P[k - 1][1]));
+    const uvA = g.attributes.uv; for (let k = 0; k < uvA.count; k++) { const j = dn > 0 ? k % 3 : 2 - (k % 3); uvA.setY(k, 1 - run[j] / run[2]); }
+    const mF = new THREE.MeshStandardMaterial({ map: damFaceTex(H), roughness: 0.93, metalness: 0, side: THREE.DoubleSide }); mF.name = 'gapB:dam-face';
+    mesh(level, g, mF, 'gapB:dam-face');
+  }
+  { // below the dam: the river (a calm dark pool over the sea's shallows, its edges fading into them) and the bottom outlet,
+    // a concrete portal near the foot letting a sheet of water down into a patch of foam
+    const sm = (dam.s0 + dam.s1) / 2, ym = tr.y(sm), h = tr.heading(sm), ox = dn * -Math.cos(h), oz = dn * Math.sin(h);
+    const sea = level.def.biome && level.def.biome.sea ? level.def.biome.sea.level : -1e9, riverY = Math.max(sea, ym + lowest) + 0.35;
+    const fade = canvasTex(128, 128, (x, w, hh) => { const gr = x.createRadialGradient(w / 2, hh / 2, 0, w / 2, hh / 2, w / 2); gr.addColorStop(0, '#fff'); gr.addColorStop(0.78, '#fff'); gr.addColorStop(1, '#000'); x.fillStyle = gr; x.fillRect(0, 0, w, hh); });
+    const c = road.pose(sm, dn * (e + 45), {}), gR = new THREE.PlaneGeometry(dam.s1 - dam.s0 + 160, 190, 1, 1); gR.rotateX(-Math.PI / 2);
+    const mR = new THREE.MeshStandardMaterial({ color: 0x1f3d38, roughness: 0.1, metalness: 0, transparent: true, opacity: 0.97, alphaMap: fade, depthWrite: false }); mR.name = 'gapB:river';
+    const oR = new THREE.Mesh(gR, mR); oR.position.set(c.x, riverY, c.z); oR.rotation.y = h + Math.PI / 2; oR.name = 'gapB:river'; oR.receiveShadow = true; level.root.add(oR);
+    const yc = riverY + 2.4, dy = yc - ym, tF = e + 0.7 + Math.max(0, -dy - 0.6) / (H - 0.6) * H * 0.06, b = road.pose(sm, dn * tF, {});
+    const G = new THREE.Group(); G.position.set(b.x, yc, b.z); G.rotation.y = Math.atan2(ox, oz); G.name = 'gapB:dam-outlet'; level.root.add(G);
+    const bx = (w, hh, d, z, y, m) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, hh, d), m); o.position.set(0, y, z); o.castShadow = true; o.receiveShadow = true; G.add(o); return o; };
+    bx(4.4, 3.8, 2.2, 0.3, 0, mC); bx(5.4, 0.35, 2.4, 0.4, 2.05, mC);   // the portal and its lintel
+    bx(2.6, 2.2, 0.3, 1.3, -0.2, new THREE.MeshStandardMaterial({ color: 0x0b0c0c, roughness: 1 }));   // the bore
+    const sheetTex = canvasTex(64, 256, (x, w, hh) => { x.fillStyle = 'rgba(230,238,240,0.55)'; x.fillRect(0, 0, w, hh); for (let k = 0; k < 160; k++) { x.fillStyle = `rgba(255,255,255,${0.3 + hsh(k) * 0.6})`; x.fillRect(hsh(k * 2.3) * w, hsh(k * 4.1) * hh, 1 + hsh(k * 3) * 3, 10 + hsh(k * 5) * 40); } }, true);
+    const sp = [], si = [], su = []; const N = 10, drop = yc - 1.2 - riverY;
+    for (let k = 0; k <= N; k++) { const f = k / N, z = 1.45 + f * 3.2, y = -1.25 - drop * f * f; for (const xx of [-1.15 - f * 0.5, 1.15 + f * 0.5]) { sp.push(xx, y, z); su.push(xx > 0 ? 1 : 0, f * 2); } if (k) { const q = (k - 1) * 2; si.push(q, q + 2, q + 1, q + 1, q + 2, q + 3); } }
+    const gS = new THREE.BufferGeometry(); gS.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3)); gS.setAttribute('uv', new THREE.Float32BufferAttribute(su, 2)); gS.setIndex(si); gS.computeVertexNormals();
+    const mS = new THREE.MeshStandardMaterial({ map: sheetTex, transparent: true, depthWrite: false, roughness: 0.3, side: THREE.DoubleSide, emissive: 0x5a6266 }); mS.name = 'gapB:outlet-water';
+    const oS = new THREE.Mesh(gS, mS); oS.name = 'gapB:outlet-water'; G.add(oS);
+    const foamTex = canvasTex(128, 128, (x, w, hh) => { x.clearRect(0, 0, w, hh); for (let k = 0; k < 500; k++) { const r = hsh(k * 1.7) * w * 0.5 * Math.sqrt(hsh(k * 2.9)), a = hsh(k * 3.3) * 6.283; x.fillStyle = `rgba(245,248,248,${(1 - r / (w * 0.5)) * 0.6})`; x.beginPath(); x.arc(w / 2 + Math.cos(a) * r, hh / 2 + Math.sin(a) * r, 1 + hsh(k) * 4, 0, 6.283); x.fill(); } });
+    const oF = new THREE.Mesh(new THREE.CircleGeometry(4.5, 24), new THREE.MeshStandardMaterial({ map: foamTex, transparent: true, depthWrite: false, roughness: 0.6 })); oF.rotation.x = -Math.PI / 2; oF.position.set(0, riverY - yc + 0.05, 5.2); oF.name = 'gapB:outlet-foam'; G.add(oF);
+    level.updaters.push((dt) => { sheetTex.offset.y -= (dt || 0.016) * 1.6; oF.rotation.z += (dt || 0.016) * 0.15; });
+    out.river = { y: +riverY.toFixed(1) };
+  }
   const waterY = tr.y((dam.s0 + dam.s1) / 2) - 3.5;
   mesh(level, ribbon(level, list, (() => { const P = [[up * (e + 0.55), 0.6], [up * (e + 0.6), waterY - tr.y((dam.s0 + dam.s1) / 2) - 6]]; return up > 0 ? P : P.slice().reverse(); })(), 3), mC, 'gapB:dam-upface');
   // the reservoir: a still, dark green plane on the upstream side (the hillsides of the carved gorge are its shores)
