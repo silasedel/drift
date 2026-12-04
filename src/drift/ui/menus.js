@@ -104,8 +104,6 @@ export class Menus {
     try { if (game.hud && game.hud.setGame) game.hud.setGame(game); } catch (e) { /* HUD without minimap / lesson */ }
     const R = game.remote;
     if (R && R.on) { try { R.on(() => { if (this.refreshConnect) this.refreshConnect(); if (this.refreshMain) this.refreshMain(); }); } catch (e) { /* no events */ } }
-    // [padnav] the phone controller drives the same focus model: it shows its D-pad layout whenever a menu is up
-    if (R) { R.onNav = (c) => this.remoteNav(c); R.uiMode = () => this.padMode(); }
   }
   get g() { return this.game; }
   get S() { return this.game.settings || (this.game.save && this.game.save.settings) || {}; }
@@ -126,7 +124,7 @@ export class Menus {
     this.focusEl = null; this.view = null;
     this.root.querySelectorAll('.fm-modal').forEach((m) => m.remove());
     if (this.titleGo) { window.removeEventListener('keydown', this.titleGo); this.titleGo = null; }
-    this.setShowroom(false); this.padSync();
+    this.setShowroom(false);
   }
   push(fn) {
     const top = this.stack[this.stack.length - 1];
@@ -145,7 +143,6 @@ export class Menus {
     this.layer.innerHTML = ''; this.focusEl = null; this.refreshConnect = null; this.refreshMain = null; this.pageKey = null; this.pageAlt = null; this.pageGrid = null; this.photoOff = null;
     if (!top) { this.setShowroom(false); return; }
     top.fn();
-    this.padSync();
     this.setShowroom(this.view === 'garage' || this.view === 'cargrid');
     if (top.focus >= 0) { const it = this.navItems()[top.focus]; if (it) { this.setFocus(it, true); return; } }
     this.focusAuto();
@@ -244,33 +241,6 @@ export class Menus {
     if (k === 'Tab') { e.preventDefault(); const it = this.navItems(); if (it.length) this.setFocus(it[(it.indexOf(this.focusEl) + (e.shiftKey ? -1 : 1) + it.length) % it.length], true, true); return; }
     if (k === 'Enter' || k === 'NumpadEnter' || k === 'Space') { e.preventDefault(); if (!e.repeat) this.activate(); }
   }
-  // [padnav] phone controller (pad.js menu layout): up / down / left / right, a = SELECT, b = BACK, lb / rb = page tabs.
-  // Same moves as the keyboard and gamepad; any button starts from the title, like PRESS ANY KEY.
-  remoteNav(c) {
-    if (document.querySelector('.dw-boot.gate:not(.go)')) { dispatchEvent(new Event('dw-press')); return; }   // the boot screen's PRESS ANY KEY
-    if (this.titleGo) { this.titleGo(); return; }
-    if (!this.isOpen()) { if (c === 'b' && this.g.pause && (this.g.state === 'play' || this.g.state === 'countdown')) this.g.pause(); return; }
-    const ae = document.activeElement, typing = ae && ae.tagName === 'INPUT' && ae.type !== 'range' && this.root.contains(ae);
-    if (this.photoOff && (c === 'a' || c === 'b')) { this.photoOff(); return; }
-    const d = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[c];
-    if (d) { if (typing) ae.blur(); this.move(d[0], d[1]); return; }
-    if (c === 'lb' || c === 'rb') { if (this.pageKey) this.pageKey(c === 'lb' ? -1 : 1, 0, true); return; }
-    if (c === 'a') {
-      const f = this.focusEl;
-      // a text field cannot be typed from the phone: SELECT confirms the form it sits in (SAVE / JOIN)
-      if (f && f.tagName === 'INPUT' && f.type !== 'range') { const p = (f.closest('.lb-form') && f.closest('.lb-form').querySelector('button')) || this.scope().querySelector('.fm-b.primary'); if (p) p.click(); return; }
-      this.activate(); return;
-    }
-    if (c === 'b') { if (typing) ae.blur(); if (this.view !== 'title') this.cancel(); }
-  }
-  /** what the phone should show: { ui: 'menu' | 'drive', scr: the menu screen } (read by DriftRemote.hud) */
-  padMode() {
-    const st = this.g.state, open = this.isOpen();
-    const drive = st === 'loading' || ((st === 'play' || st === 'countdown') && !open);
-    return { ui: drive ? 'drive' : 'menu', scr: drive ? '' : (this.root.querySelector('.fm-modal') ? 'modal' : this.view || '') };
-  }
-  /** tell the phone about a screen change on the next frame instead of the next idle tick */
-  padSync() { if (this.g && this.g.remote && this.g.remote.connected) this.g._idleHud = 0; }
   pollPad() {
     if (!this.isOpen() || !navigator.getGamepads) { this._pad = null; return; }
     let p = null; for (const x of navigator.getGamepads()) if (x && x.connected) { p = x; break; }
@@ -723,7 +693,7 @@ export class Menus {
     this.pageKey = (dx, dy, force) => {
       if (this.photoOff) { this.photoOff(); return true; }
       const f = this.focusEl, onSw = !!(f && f.classList.contains('fg-sw')), onAct = f === primary || f === photoBtn, onTab = tabs.includes(f);
-      // [padnav] every control is reachable with the arrows / D-pad alone: BACK ↕ RATING|SPECS ↕ paint row ↕ PHOTO|DONE,
+      // every control is reachable with the arrows / gamepad D-pad alone: BACK ↕ RATING|SPECS ↕ paint row ↕ PHOTO|DONE,
       // ALL CARS ↑ BACK, and the paint row's ends step out to ALL CARS / PHOTO. ← → elsewhere still change the car.
       const sw = paintsEl.querySelector('.fg-sw.on') || paintsEl.firstElementChild, tabOn = tabs.find((t) => t.classList.contains('on')) || tabs[0];
       if (dy) {

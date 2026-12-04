@@ -63,14 +63,13 @@ export class BootScreen {
         let raf = 0;
         const go = (e) => {
           if (e && e.type === 'keydown' && (e.repeat || e.metaKey || e.ctrlKey || e.altKey || ['Shift', 'Control', 'Alt', 'Meta', 'Tab', 'CapsLock'].includes(e.key))) return;
-          removeEventListener('keydown', go, true); removeEventListener('pointerdown', go, true); removeEventListener('dw-press', go); cancelAnimationFrame(raf);
+          removeEventListener('keydown', go, true); removeEventListener('pointerdown', go, true); cancelAnimationFrame(raf);
           try { o.onPress && o.onPress(); } catch (err) { console.warn(err); }
           done();
         };
         // a pad button too (polled only while the prompt is up)
         const pad = () => { const ps = navigator.getGamepads ? navigator.getGamepads() : []; for (const p of ps) if (p && p.buttons.some((b) => b.pressed)) { go(); return; } raf = requestAnimationFrame(pad); };
         addEventListener('keydown', go, true); addEventListener('pointerdown', go, true); raf = requestAnimationFrame(pad);
-        addEventListener('dw-press', go);   // [padnav] the phone controller's SELECT (Menus.remoteNav)
       });
       el.classList.add('go'); await wait(200);
     } else {

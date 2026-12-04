@@ -3,8 +3,7 @@
 //
 // Protocol (docs/DRIFT_ARCH.md): link.setState({ st, th, br, hb, seq }) streamed every frame,
 // link.send({ t: 'ev', e: 'up' | 'down' | 'cam' | 'pause' | 'reset' }) for buttons; the game streams back
-// { spd, gear, rpm01, score, mult, slip } (slip drives the haptic rumble), plus { ui: 'menu' | 'drive', scr } which
-// switches this page to the menu D-pad layout ({ t: 'ev', e: 'nav', d: 'up' | 'down' | 'left' | 'right' | 'a' | 'b' }).
+// { spd, gear, rpm01, score, mult, slip } (slip drives the haptic rumble).
 //
 // Steering: the wheel angle is the direction of gravity inside the screen plane, computed from the fused
 // deviceorientation angles (identical on iOS and Android, unlike accelerationIncludingGravity whose sign
@@ -147,54 +146,6 @@ export function startPad(code, opts = {}) {
   artImg(wheel, 'wheel.png', 'pd-wheel-img');
   const drag = makeSteer(ctl, { rotated, label: 'STEER', onChange: (v) => { dragSteer = v; } });
 
-  // ---- [padnav] menu controller: while the game shows a menu (title, garage, maps, settings, pause, results) the game's
-  // stream carries ui: 'menu' and the pedals give way to a D-pad + A / SELECT under the right thumb and BACK under the
-  // left. Sends { t: 'ev', e: 'nav', d: 'up' | 'down' | 'left' | 'right' | 'a' | 'b' }. Tilt keeps streaming (the garage
-  // turns the show car's front wheels with it); the pedals and handbrake are released.
-  const SCR = { title: 'TITLE', main: 'MAIN MENU', garage: 'GARAGE', cargrid: 'ALL CARS', maps: 'CHOOSE A MAP', settings: 'SETTINGS', controls: 'CONTROLS', connect: 'PHONE CONTROLLER', credits: 'CREDITS', pause: 'PAUSED', results: 'RESULTS', leaderboards: 'LEADERBOARDS', modal: 'MENU' };
-  const menuEl = h('div', 'pd-menu', ctl, `
-    <div class="pm-side pm-l"></div>
-    <div class="pm-mid"><div class="fm-logo mid"><span class="w"><span class="a">DRIFT</span><span class="b">WORLD</span></span><i class="sl"></i></div>
-      <div class="pm-scr">MENU</div>
-      <div class="pm-help"><span><i class="pm-k dp"></i>MOVE</span><span><i class="pm-k ka">A</i>SELECT</span><span><i class="pm-k kb">${ICON.left}</i>BACK</span></div></div>
-    <div class="pm-side pm-r"></div>`);
-  artImg(menuEl.querySelector('.fm-logo'), 'logo.png', 'fm-logo-img');
-  const scrEl = menuEl.querySelector('.pm-scr');
-  const nav = (d) => send({ t: 'ev', e: 'nav', d });
-  makeButton(menuEl.querySelector('.pm-l'), 'pm-back', `<i>${ICON.left}</i><b>BACK</b>`, () => { nav('b'); buzz(14); });
-  // D-pad: one pad, read by where the thumb is (like a rocker): sliding from one arm to the next presses the next,
-  // a held arm repeats after 0.4 s. Each new press gets a click of vibration.
-  const dpad = h('div', 'pm-dpad', menuEl.querySelector('.pm-r'), `<i class="pm-arm u">${ICON.up}</i><i class="pm-arm d">${ICON.down}</i><i class="pm-arm l">${ICON.left}</i><i class="pm-arm r">${ICON.right}</i><i class="pm-hub"></i>`);
-  makeButton(menuEl.querySelector('.pm-r'), 'pm-a', '<b>A</b><small>SELECT</small>', () => { nav('a'); buzz(18); });
-  const DIRN = { u: 'up', d: 'down', l: 'left', r: 'right' };
-  let dpId = null, dpDir = '', dpRep = 0;
-  const dpSet = (k) => {
-    if (k === dpDir) return;
-    dpad.classList.remove('u', 'd', 'l', 'r'); dpDir = k; clearTimeout(dpRep);
-    if (!k) return;
-    dpad.classList.add(k); nav(DIRN[k]); buzz(12);
-    const rep = (ms) => { dpRep = setTimeout(() => { if (dpDir !== k) return; nav(DIRN[k]); buzz(5); rep(110); }, ms); };
-    rep(400);
-  };
-  const dpRead = (e) => {
-    const r = dpad.getBoundingClientRect(), sx = e.clientX - (r.left + r.width / 2), sy = e.clientY - (r.top + r.height / 2);
-    const x = rotated() ? sy : sx, y = rotated() ? -sx : sy, R = Math.max(r.width, r.height) / 2;   // into the stage's (landscape) axes
-    if (Math.hypot(x, y) < R * 0.16) return dpDir;                    // the hub: keep whatever is pressed
-    return Math.abs(x) > Math.abs(y) ? (x > 0 ? 'r' : 'l') : (y > 0 ? 'd' : 'u');
-  };
-  dpad.addEventListener('pointerdown', (e) => { if (dpId !== null) return; e.preventDefault(); e.stopPropagation(); dpId = e.pointerId; try { dpad.setPointerCapture(e.pointerId); } catch (err) { /* old browser */ } dpSet(dpRead(e)); });
-  dpad.addEventListener('pointermove', (e) => { if (e.pointerId === dpId) dpSet(dpRead(e)); });
-  const dpUp = (e) => { if (e.pointerId !== dpId) return; dpId = null; dpSet(''); };
-  dpad.addEventListener('pointerup', dpUp); dpad.addEventListener('pointercancel', dpUp); dpad.addEventListener('lostpointercapture', dpUp);
-  let menuOn = false;
-  function setMenu(on, scr) {
-    if (scr !== undefined && scr !== shown.scr) { shown.scr = scr; scrEl.textContent = SCR[scr] || 'MENU'; }
-    on = !!on; if (on === menuOn) return;
-    menuOn = on; ctl.classList.toggle('menu', on);
-    gas.reset(); brake.reset(); hb.reset(); S.th = 0; S.br = 0; S.hb = 0; S.ck = 0; dpSet(''); dpId = null;
-    buzz(on ? 8 : [0, 12, 50, 12], on ? 1 : 2);
-  }
-
   const rd = { gear: read.querySelector('.r-gear'), spd: read.querySelector('.r-spd b'), unit: read.querySelector('.r-spd span'), rpm: read.querySelector('.r-rpm i'), rpmBox: read.querySelector('.r-rpm'), score: read.querySelector('.r-score b'), mult: read.querySelector('.r-mult'), ang: read.querySelector('.r-ang'), angV: read.querySelector('.r-ang b') };
   const DD = { rpm01: 0, gear: 'N', speed: 0, unit: 'KM/H', throttle: 0, brake: 0, handbrake: 0, slip: 0, angle: 0 };   // what the dash shows
   const shown = {};
@@ -311,7 +262,6 @@ export function startPad(code, opts = {}) {
   }
   function onHud(d) {
     lastHud = performance.now(); hostGone = false;
-    if (d.ui !== undefined) setMenu(d.ui === 'menu', d.scr);   // [padnav] the game says which layout
     const mph = String(d.unit || '').toLowerCase() === 'mph', spd = Math.round((Number(d.spd) || 0) * (mph ? 0.621371 : 1));
     if (spd !== shown.spd) { shown.spd = spd; rd.spd.textContent = spd; }
     const un = mph ? 'MPH' : 'KM/H'; if (un !== shown.unit) { shown.unit = un; rd.unit.textContent = un; }
@@ -428,7 +378,6 @@ export function startPad(code, opts = {}) {
     openSetup, prefs: P, hapticKind, canFullscreen,
     feed: onMsg,
     get mode() { return mode; },
-    get menu() { return menuOn; },
     dispose() {
       disposed = true; cancelAnimationFrame(raf); clearTimeout(retryT);
       window.removeEventListener('deviceorientation', onOri); document.removeEventListener('visibilitychange', onVis);
