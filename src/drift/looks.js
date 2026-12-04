@@ -111,17 +111,19 @@ if (LOOKS.lot) LOOKS.city = { ...LOOKS.lot, sunDir: sun(140, 34), sunIntensity: 
   halo: 0.32, haloFall: 0.38, haloBeam: 0.55, bloom: [0.24, 0.7, 0.9], bloomClamp: 22, saturation: 1.06, contrast: 1.16, roadWet: 0, wetReflect: 0, roadGloss: 0.22,
   shadowTint: [-0.006, 0.004, 0.03], highTint: [0.03, 0.01, -0.016], vibrance: 0.35, lookSat: 1.28, toe: 0.018, envTint: [0.8, 0.9, 1.2],
   ae: 0.5, aeRef: 0.04, aeMin: 0.5, aeMax: 1.5, flare: 0, flareLamps: 0.35, lampShadow: 0, whiteBalance: [0.88, 0.97, 1.16] };
-// [td] Harbor Yard: a grey sea-fog day. Overcast: soft, nearly shadowless daylight from a bright white sky, the fog
-// thick enough that the far stacks, cranes and the ship fade to pale silhouettes past ~200 m. No sun disc, no moon.
-// [cine] the fog is layered now: thick and cool-grey on the quay, thinning with height so the stacks fade from the ground up
-// and the crane tops stand out against a bright sky; the veiled sun lights a broad luminous patch of the fog (warm-white
-// toward it, cool away), soft directional light models the containers, and the grade keeps their colour and contact shade
-if (LOOKS.lot) LOOKS.harbor = { ...NEUTRAL, sunDir: sun(150, 32), sunIntensity: 2.4, sunColor: 0xfff2e2, sunDisc: 0, sunGlow: 0.35, ambient: 1.2, hemiSky: 0xbcc8d4, hemiGround: 0x5c5a54, envIntensity: 0.75,
-  skyTop: 0x9aa6b0, skyHorizon: 0xe0e2e0, skyBottom: 0xb6babb, skyClouds: 0.9, skyCloudScale: 0.7, skyCloudLit: 0xeeeeea, skyCloudDark: 0x939ba2, skyBands: 0.0, stars: 0, cloudOver: 0.7, cloudOverScale: 0.9, cloudOverSpeed: 0.003, horizonSharp: 1.6,
-  fogColor: 0xb4bec6, fogSun: 0xfff0dc, fogDensity: 0.0052, fogFalloff: 0.03, fogUniform: 0.0011, fogSunAmt: 0.7, fogSunPow: 2.0, fogMax: 0.94, haze: 1.1, hazeIso: 0.45,
-  halo: 0.25, haloFall: 0.09, haloBeam: 0.4, bloom: [0.1, 0.68, 1.05], bloomClamp: 14, exposure: 0.92, saturation: 1.04, contrast: 1.16, toe: 0.02, roadWet: 0, wetReflect: 0, roadGloss: 0.3,
-  shadowTint: [-0.004, 0.003, 0.01], highTint: [0.008, 0.004, -0.004], whiteBalance: [0.99, 1.0, 1.02], vibrance: 0.32, envTint: [0.92, 0.98, 1.06], aoPower: 2.0,
-  ae: 0.5, aeRef: 0.16, aeMin: 0.6, aeMax: 1.6, flare: 0, flareLamps: 0, lampShadow: 0, farShadowExtent: 300 };
+// [td] Harbor Yard: a hazy marine morning. A low sun veiled in high overcast, the air full of sea moisture: a cinematic marine
+// haze instead of a grey wall. [fog] Physically: a height fog with a ~22 m scale height (dense along the quay and the water,
+// thin at crane-top height, so the booms and the far cranes stand out against a bright sky while the stacks fade from the
+// ground up), a thin wet layer lying on the water (mist, base at the water level, ~2 m thick: the far basin melts into it),
+// and very little uniform extinction. Near field crisp (~14 % at 100 m, ~37 % at 300 m, ~70 % at 800 m, the horizon fully in
+// it). Aerial perspective tints with the light: warm toward the sun (broad forward scattering), cool blue-grey away from it.
+// Sun shafts break between the cranes and the container walls (sunRays), and the haze pass scatters the veiled sun.
+if (LOOKS.lot) LOOKS.harbor = { ...NEUTRAL, sunDir: sun(150, 15), sunIntensity: 4.0, sunColor: 0xffd8ae, sunDisc: 0, sunGlow: 0.75, ambient: 1.0, hemiSky: 0xb6c4d2, hemiGround: 0x5e5a52, envIntensity: 0.7,
+  skyTop: 0x8a9fb4, skyHorizon: 0xdcdad4, skyBottom: 0xb8bcbe, skyClouds: 0.75, skyCloudScale: 0.7, skyCloudLit: 0xf4ece0, skyCloudDark: 0x8e98a2, skyBands: 0.0, stars: 0, cloudOver: 0.55, cloudOverScale: 0.9, cloudOverSpeed: 0.003, horizonSharp: 1.2,
+  fogColor: 0xa6b3c0, fogSun: 0xffd6a6, fogDensity: 0.00085, fogFalloff: 0.045, fogUniform: 0.0002, fogSunAmt: 1.15, fogSunPow: 3.0, fogMax: 0.97, haze: 1.2, hazeIso: 0.35,
+  halo: 0.25, haloFall: 0.09, haloBeam: 0.4, bloom: [0.12, 0.68, 1.0], bloomClamp: 14, exposure: 0.9, saturation: 1.04, contrast: 1.14, toe: 0.018, roadWet: 0, wetReflect: 0, roadGloss: 0.32,
+  shadowTint: [-0.004, 0.002, 0.012], highTint: [0.022, 0.01, -0.008], whiteBalance: [1.0, 1.0, 1.0], vibrance: 0.28, envTint: [0.92, 0.98, 1.06], aoPower: 2.0,
+  ae: 0.5, aeRef: 0.16, aeMin: 0.6, aeMax: 1.6, flare: 0.3, flareLamps: 0, lampShadow: 0, farShadowExtent: 320 };
 // [td] Lone Star: the circuit's race-day look moved to a golden late afternoon (low warm sun, long shadows, amber haze)
 if (LOOKS.circuit) LOOKS.circuit.sunDisc = 0;   // [lead] the user's circuit sky photo has its own sun (centred on the light's azimuth): no second, drawn sun
 if (LOOKS.circuit) LOOKS.cota = { ...LOOKS.circuit, sunDir: sun(-70, 17), cloudOver: 0.25, cloudOverSpeed: 0.0022, panoDrift: 0.0003,   // [isl] clouds drift slowly over the photo
@@ -149,9 +151,9 @@ const ATMO = {
   // blue-grey away from it, drifting banks in the shafts through the trees, a wide warm glow round the sun
   valley: { mist: 0.0018, mistFall: 0.035, mistBase: -12, mistColor: 0xb4b2b8, hazeNoise: 0.7, hazeNoiseScale: 24, hazeWind: [0.8, 0.3], sunRays: 1.6,
     skyAureole: 0.5, skyAureoleW: 7, bloom: [0.22, 0.72, 0.92] },
-  // Harbor Yard: sea fog rolling through the stacks: banks drift in off the water (patchy density in the shaft march),
-  // densest on the quay and the water, the veiled sun lighting them from above
-  harbor: { mist: 0.002, mistFall: 0.05, mistBase: -3, mistColor: 0xc2cad0, hazeNoise: 0.9, hazeNoiseScale: 34, hazeWind: [2.2, 0.9], haze: 1.35, hazeIso: 0.5 },
+  // Harbor Yard: marine haze. A thin wet layer on the water, patchy banks in the shaft march, shafts between the
+  // cranes and the container walls, a wide glow round the veiled sun
+  harbor: { mist: 0.0025, mistFall: 0.45, mistBase: -1.3, mistMax: 0.9, mistColor: 0xc6ced4, hazeNoise: 0.6, hazeNoiseScale: 40, hazeWind: [1.6, 0.6], sunRays: 1.0, rayAir: 150, skyAureole: 0.55, skyAureoleW: 9 },   // [fog] a thin wet layer on the water (base at the water level, ~2 m thick), banks drifting in the shaft march
   // The Lot: a wet night. A thin layer of damp air over the tarmac picks up the floodlights and neon (halos and cones)
   lot: { mist: 0.003, mistFall: 0.08, mistBase: -2, mistColor: 0x1e1a2e, halo: 0.6, haloBeam: 0.75, bloom: [0.26, 0.72, 0.88] },
   // Airfield: golden hour. Warm dust low over the apron, shafts between the hangars, the sun's glow wide in the sky
