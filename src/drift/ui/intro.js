@@ -115,10 +115,11 @@ export class TitleIntro {
       // the hit: flash, an anamorphic streak through the logo line, a short kick of the whole frame
       fx = document.createElement('div'); fx.className = 'dwi-fx'; fx.innerHTML = '<div class="dwi-flash"></div><div class="dwi-streak"></div>'; this.ui.appendChild(fx);
       const lr = logo && logo.getBoundingClientRect(); if (lr && lr.height) fx.style.setProperty('--y', ((lr.top + lr.height * 0.55) / H * 100).toFixed(1) + '%');
-      anims.push(fx.firstChild.animate([{ opacity: 0.85 }, { opacity: 0.35, offset: 0.25 }, { opacity: 0 }], { duration: 420, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'both' }));
-      anims.push(fx.lastChild.animate([{ opacity: 0, scale: '0.05 1' }, { opacity: 1, scale: '1 1', offset: 0.18 }, { opacity: 0, scale: '1.25 0.3' }], { duration: 650, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'both' }));
+      const D = LAND * 1000;   // [land] the flash, streak and kick fire on the beat, as the logo lands
+      anims.push(fx.firstChild.animate([{ opacity: 0.85 }, { opacity: 0.35, offset: 0.25 }, { opacity: 0 }], { duration: 420, delay: D, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'both' }));
+      anims.push(fx.lastChild.animate([{ opacity: 0, scale: '0.05 1' }, { opacity: 1, scale: '1 1', offset: 0.18 }, { opacity: 0, scale: '1.25 0.3' }], { duration: 650, delay: D, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'both' }));
       anims.push(screen.animate([{ translate: '0 0' }, { translate: '-9px 5px', offset: 0.12 }, { translate: '7px -4px', offset: 0.3 }, { translate: '-4px 2px', offset: 0.5 }, { translate: '2px -1px', offset: 0.72 }, { translate: '0 0' }],
-        { duration: 340, easing: 'ease-out' }));
+        { duration: 340, delay: D, easing: 'ease-out' }));
     }
     // logo: slams in from the left on the hit (huge, stretched and blurred), overshoots, locks
     if (logo) {
@@ -147,7 +148,10 @@ export class TitleIntro {
 }
 
 // lead: the press → hit gap. The whoosh needs ~0.46 s to build to its peak; the rest covers fetching / scheduling.
-const LEAD = 0.6;
+const LEAD = 0.9;
+// [land] the fly-in starts LAND s before the downbeat, so the logo slams home (and the flash, streak, kick and the boom land)
+// on the hit instead of the music starting as everything is still flying in
+export const LAND = 0.4;
 // THE AUDIO HOOK. hit() fires once, on the menu song's first downbeat:
 //   audio.startMenuMusic({ onHit, lead, sting }) (audio.js) starts the song right on that downbeat `lead` s or more from now
 //   (the whoosh peaking and a low boom landing on it, all on the audio clock),
@@ -160,7 +164,7 @@ export function syncMusicHit(audio, hit, { fallbackMs = 180, cap = 2600, onPlan 
     const r = audio && typeof audio.startMenuMusic === 'function' ? audio.startMenuMusic({ onHit: fire, lead: LEAD, sting: true }) : null;
     if (r && typeof r.then === 'function') {
       r.then((res) => {
-        if (res && res.synced && isFinite(res.hitPerf)) { const ms = res.hitPerf - performance.now(); if (onPlan && !fired) onPlan(ms); at(ms + 250); }   // onHit should come first
+        if (res && res.synced && isFinite(res.hitPerf)) { const ms = res.hitPerf - performance.now() - LAND * 1000; if (onPlan && !fired) onPlan(ms); at(ms); }   // [land] the visuals go LAND early so they land on the beat
         else at(fallbackMs - (performance.now() - t0));
       }, () => at(0));
       at(cap); return;
