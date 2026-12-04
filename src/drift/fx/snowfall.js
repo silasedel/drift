@@ -119,16 +119,17 @@ const KINDS = {
     far:  { box: [46, 24, 52], count: 30000, size: [0.006, 0.016], fall: [0.8, 1.35], sway: [0.16, 0.5, 1.5, 0.5], fade: [7, 10, 22, 28] },
     wind: [3.4, 0, 1.4], gust: 0.55, gustT: 9, look: [0.7, 1.0, 1.6, 24], alpha: 0.9, softNear: 1.6,
   },
-  // Glacier Pass after the squall: a few big flakes still drifting in a breeze off the ridges, sunlit
+  // Glacier Pass after the squall: a few big flakes still drifting in a breeze off the ridges, sunlit. [gapC] ~30 % smaller
+  // flakes and ~1.7x as many on both layers (the user's call: the same fall, finer and fuller); motion and fades unchanged
   flurry: {
-    near: { box: [14, 10, 17], count: 5600, size: [0.004, 0.017], fall: [0.6, 1.1], sway: [0.24, 0.42, 2.0, 0.3], fade: [0.2, 0.7, 8, 10.5] },   // [coll] finer and denser:
-    far:  { box: [46, 24, 52], count: 13000, size: [0.003, 0.008], fall: [0.7, 1.15], sway: [0.16, 0.5, 1.5, 0.4], fade: [7, 10, 22, 28] },     // half the size, ~2x the flakes (less fill)
+    near: { box: [14, 10, 17], count: 9500, size: [0.0028, 0.012], fall: [0.6, 1.1], sway: [0.24, 0.42, 2.0, 0.3], fade: [0.2, 0.7, 8, 10.5] },   // [coll] finer and denser:
+    far:  { box: [46, 24, 52], count: 22000, size: [0.0021, 0.0056], fall: [0.7, 1.15], sway: [0.16, 0.5, 1.5, 0.4], fade: [7, 10, 22, 28] },     // half the size, ~2x the flakes (less fill)
     wind: [2.2, 0, 0.9], gust: 0.5, gustT: 10, look: [0.45, 1.1, 0.9, 18], alpha: 0.75, softNear: 1.5,
   },
-  // Sakura Pass: light snow in still air at sunset; soft flakes drifting down, a thin distant fall
+  // Sakura Pass: light snow in still air at sunset; soft flakes drifting down, a thin distant fall. [gapC] ~30 % smaller, ~1.7x as many
   light: {
-    near: { box: [14, 10, 17], count: 9000, size: [0.005, 0.02], fall: [0.5, 0.95], sway: [0.28, 0.35, 1.6, 0.25], fade: [0.2, 0.7, 8, 10.5] },    // [coll] finer and denser
-    far:  { box: [44, 22, 50], count: 18000, size: [0.003, 0.008], fall: [0.6, 1.0], sway: [0.18, 0.45, 1.2, 0.35], fade: [7, 10, 20, 26] },
+    near: { box: [14, 10, 17], count: 15000, size: [0.0035, 0.014], fall: [0.5, 0.95], sway: [0.28, 0.35, 1.6, 0.25], fade: [0.2, 0.7, 8, 10.5] },    // [coll] finer and denser
+    far:  { box: [44, 22, 50], count: 30000, size: [0.0021, 0.0056], fall: [0.6, 1.0], sway: [0.18, 0.45, 1.2, 0.35], fade: [7, 10, 20, 26] },
     wind: [1.1, 0, 0.45], gust: 0.4, gustT: 12, look: [0.5, 1.4, 1.4, 18], alpha: 0.85, softNear: 1.4,
   },
 };
@@ -152,7 +153,7 @@ export class Snowfall {
     this.off = new THREE.Vector3(); this.wind = new THREE.Vector3(); this.camVel = new THREE.Vector3(); this._camPrev = new THREE.Vector3(); this._camHave = false;
     this.cover = []; this.tier = 'high'; this.inside = 0;
     this.layers = ['near', 'far'].map((name, li) => {
-      const max = li === 0 ? 12000 : 30000, geo = layer(max, li ? 0x51ed270b : 0x2c1b3c6d);
+      const max = li === 0 ? 15000 : 30000, geo = layer(max, li ? 0x51ed270b : 0x2c1b3c6d);
       const U = {
         uBox: { value: new THREE.Vector3(30, 16, 30) }, uCenter: { value: new THREE.Vector3() }, uOff: this.uOff || (this.uOff = { value: this.off }), uWind: this.uWind || (this.uWind = { value: this.wind }), uCamVel: this.uCamVel || (this.uCamVel = { value: this.camVel }),
         uSize: { value: new THREE.Vector4() }, uSway: { value: new THREE.Vector4() }, uFade: { value: new THREE.Vector4() }, uLook: { value: new THREE.Vector4() },
