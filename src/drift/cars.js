@@ -131,7 +131,10 @@ export function buildSpec(car) {
   // (was 0/5 and 1/5); dev/countersteer.mjs: more countersteer = less angle over the whole input range.
   // (muLongSlide, the rears' drive grip in a slide, stays available but is off: with the countersteer fixed it was not needed
   // and it cost the catch on the gas.)
-  S.slideDamp = S.slideDamp ?? 16; S.slideDampA = S.slideDampA ?? 0.35; S.slideDampGrow = S.slideDampGrow ?? 0.5;   // (half of it while the angle grows: a handbrake tap still swings the car out)
+  // [exit] slideDamp 16 -> 7 and a held countersteer key 0.75 -> 0.6 of the range ("drift lock": at 16 the damping held the
+  // angle so hard that full countersteer took 1.5-3 s to end a drift; dev/exitrig.mjs). Full countersteer now ends a
+  // 35 deg drift in ~0.7 s on a stick and ~1.3 s on a held key; letting go settles straight with no swing the other way.
+  S.cntKeyMax = S.cntKeyMax ?? 0.6; S.slideDamp = S.slideDamp ?? 7; S.slideDampGrow = S.slideDampGrow ?? 1.15;   // (while the angle grows it keeps its old 8: a handbrake tap swings out as before) S.slideDampA = S.slideDampA ?? 0.35;   // (half of it while the angle grows: a handbrake tap still swings the car out)
   // [clutch] the clutch slips while it re-engages (vehicle.js [clutch]): the engine keeps its revs and spins the rears up through
   // a plate good for 1.6x its peak torque, instead of the road having to spin a locked axle and the engine back up (that
   // braked the car ~8 km/h after every handbrake tap and left the revs at ~1300). A locked tire skids on 75% of what a rolling

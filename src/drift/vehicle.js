@@ -189,13 +189,13 @@ export class Vehicle {
     // A held key builds to cntKeyMax of that range; key or stick at the end of its travel goes to the full catch when the
     // slide is getting away (past cntCatchA of rear slip, or the tail still swinging out fast).
     let cntSet = false;
-    if (sIn * betaR > 0 && Math.abs(betaR) > 0.14 && sAbs > 0.03 && speed > 4) {
+    if ((S.cntLaw ?? 1) && sIn * betaR > 0 && Math.abs(betaR) > 0.14 && sAbs > 0.03 && speed > 4) {
       const sb2 = Math.sign(betaR), ab2 = Math.abs(betaR), pkF = S.slipPeakA * (inp.digital ? (S.keyPeak ?? 1.1) : (S.padPeak ?? 1.2));
       const travA = Math.atan2(vl - this.r * this.lf, Math.max(Math.abs(u), 1));                // + = front axle moving right
       const sMax = inp.digital ? (S.cntKeyMax ?? 0.75) : 1, sEff = Math.min(sAbs, 1) * sMax;
       // the catch (wheels outside the path) only with the steering assist on, as a beginner's safety net: past ~55 deg of rear
       // slip and still growing, or the car rotating into the slide fast. At OFF the input alone decides (no catch at all).
-      const growing = sb2 * this.betaDot, catchK = a > 0 ? Math.max(clamp((ab2 - (S.cntCatchA ?? 0.96)) / 0.15, 0, 1) * clamp(growing / 0.3, 0, 1), clamp((growing - (S.cntCatchRate ?? 1.2)) / 0.8, 0, 1)) : 0;
+      const growing = sb2 * this.betaDot, catchK = a > 0 ? Math.max(clamp((ab2 - (S.cntCatchA ?? 0.96)) / 0.15, 0, 1) * clamp(growing / 0.3, 0, 1), clamp((growing - (S.cntCatchRate ?? 1.2)) / 0.8, 0, 1)) : 0
       const span = lerp(S.cntSpan ?? 1.3, S.cntSpanAssist ?? 1.3, Math.min(1, a * 1.5)), inside = pkF * lerp((S.cntIn ?? 1.5) - span * sEff, -1, catchK);   // (with the steering assist on, the input reaches a little further toward the catch)                                     // wheels inside (+) / outside (-) the path
       const cntT = -travA + sb2 * inside, slideW = clamp((ab2 - (S.cntFrom ?? 0.26)) / 0.12, 0, 1);   // (only in an established slide: a fishtail of a few degrees gets the plain wheel and the grip limit's catch)
       target = lerp(target, clamp(cntT, -Math.max(S.steerLock, S.cntLock ?? S.steerLock), Math.max(S.steerLock, S.cntLock ?? S.steerLock)), slideW);
