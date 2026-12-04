@@ -56,7 +56,7 @@ export function sculptJump(tr) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------- dressing
-function lavaMaterial() {
+export function lavaMaterial() {   // [isl5] also the chasm's pool (island_chasm.js)
   // [isl4] molten lava: an incandescent melt (white-yellow in the widest cracks, orange-red where it cools) under plates of
   // black-red crust that drift slowly along the crack, split, and glow at their edges; the melt itself boils and churns
   // (domain-warped noise at five scales, so it holds up close), emissive well over 1 so the bloom takes it

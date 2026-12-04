@@ -3,6 +3,7 @@
 import { LEVELS } from '../run/levels.js';
 import * as THREE from 'three';
 import { sculptJump } from './island_jump.js';   // [isl4] Volcano Island's fissure jump
+import { sculptChasm } from './island_chasm.js';   // [isl5] and the chasm on the final straight
 import { sculptBridgeJump, bridgeJumpRail } from './city_jump.js';   // [cjump] Night City's broken joint on the viaduct
 const sun = (az, el) => { const a = az * Math.PI / 180, e = el * Math.PI / 180; return new THREE.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)); };
 
@@ -328,7 +329,7 @@ MAPS.city = {
 // [isl2] the open edges: both sides of the pier deck ('bridge' tag) and the sea side of the cliff-top run ('rim'); rails elsewhere
 const islandRail = (side, s, fall, tr) => {
   if (!tr) return 'rail'; const w = tr.wrap(s);
-  if (tr.tags.some((g) => (g.tag === 'bridge' || g.tag === 'bridge2') && w > g.s0 - 4 && w < g.s1 + 4)) return 'open';   // [isl4] bridge2: the Old Trestle
+  if (tr.tags.some((g) => (g.tag === 'bridge' || g.tag === 'bridge2' || g.tag === 'chasm') && w > g.s0 - 4 && w < g.s1 + 4)) return 'open';   // [isl5] chasm: no rails either side of the split   // [isl4] bridge2: the Old Trestle
   if (side < 0 && tr.tags.some((g) => g.tag === 'ledge' && w > g.s0 + 3 && w < g.s1 - 3)) return 'open';   // [isl4] the narrow ledges: nothing between the road and the drop to the sea
   // [isl4] the cliff-top run keeps its guardrail all the way (it was open there: a rail that stopped and started again on the way up)
   const cy = tr._cyn || (tr._cyn = ((c) => (c.length ? [Math.min(...c.map((g) => g.s0)), Math.max(...c.map((g) => g.s1))] : [1, 0]))(tr.tags.filter((g) => g.tag === 'canyon')));
@@ -341,7 +342,7 @@ MAPS.island = {
   id: 'island', name: 'VOLCANO ISLAND', sub: 'Lava fields, sea cliffs', difficulty: 'EXTREME', song: 'hub', loop: true, like: 'valley', audioLike: 'valley', backdrop: 'none',   // [isl] no painted strip: the real sea runs to the horizon
   air: true,   // [isl4] the vertical model (game.js airStep): the fissure jump, the hop over the edge lip
   respawnOff: { far: 16, time: 1.4 },   // [isl2] off the cliff-top run: fade and back on the course (game.js watchOffTrack)
-  waterFall: { below: 3.2, where: islandInTag(['bridge', 'bridge2', 'ledge'], 30) },   // [isl4] off the trestle and the ledges too   // [isl2] off the jetty deck (3.4 m above the sea): splash, sink, back where you fell
+  waterFall: { below: 3.2, where: islandInTag(['bridge', 'bridge2', 'ledge', 'chasm'], 30) },   // [isl4] off the trestle and the ledges too   // [isl2] off the jetty deck (3.4 m above the sea): splash, sink, back where you fell
   env: { ...MAPS.valley.env }, biome: { ...MAPS.valley.biome, warp: 0.03, wallRough: 2, terraceH: 0, mtnAmp: 80, rimFar: 9, riverDepth: 5, sea: { level: 0.9, glitter: { amp: 0.6, spark: 0.3, rough: 0.3 } }, sinkEdge: { floor: -30, w: 200 }, water: { shallow: 0x22bdb2, deep: 0x0b5288, foam: 0xf4f8f8, flow: 0.4, bed: 0x6a6052, surf: 0.85, reflSat: 0.55, reflTint: [0.78, 0.92, 1.06] },
     volcano: { h: 470, clear: 34, crater: 0.085, craterDepth: 48, gully: 14, profile: 1.8, dem: 'volcano_dem.bin', footM: 4300, turn: 200, craterPx: [8, 60], smoothRoad: 1, shift: [-10, -115] }, tree: { thresh: 0.28, slopeMax: 0.62, line: 150 }, roadCap: { slope: 4, shoulder: 1.6, reach: 40 } },   // [isl5] roadCap: no ground above any leg of the road (terrain.js)   // [isl] the stratovolcano is part of the baked terrain (src/run/terrain.js); [isl2] smoothRoad: the ground between legs at different heights is one smooth surface
   terrain: { ...terrain, fieldR: 800 }, shadowExtent: 75, riverSide: -1,   // a wide path field: the drop to the sea carries on to the edge of the map
@@ -349,7 +350,7 @@ MAPS.island = {
     detail: 1,   // [gapB] anti-tiled asphalt with macro wear: resurfaced runs, wheel paths, cracks, dust and ash on the climb (road.js)
     railMode: islandRail, railTidy: { minRun: 30, fillGap: 14, end: 6, drop: true }, fallOff: true,   // [isl5] railTidy.drop: no rail stubs (runs under 30 m go), short gaps closed
     lip: { h: 0.1, w: 0.42, at: 0.1 } },   // [isl4] lip: a 10 cm rounded concrete lip along the paved edges (road.js buildLip, game.js edgeLip)
-  track: { post: sculptJump, stats: { km: 4.65, corners: 30 }, loop: true, ds: 2, smooth: 11, overlap: 160, start: { x: 0, z: 0, y: 9, heading: 90 }, riverSide: -1, defaults: { w: 16, rw: 4.6, rim: 22, run: 6000, river: 0, mamp: 0.15, rough: 0.2, meander: 0, terrace: 0, dropL: 9.5, cliffW: 14 },
+  track: { post: (tr) => { sculptJump(tr); sculptChasm(tr); }, stats: { km: 4.9, corners: 30 }, loop: true, ds: 2, smooth: 11, overlap: 160, start: { x: 0, z: 0, y: 9, heading: 90 }, riverSide: -1, defaults: { w: 16, rw: 4.6, rim: 22, run: 6000, river: 0, mamp: 0.15, rough: 0.2, meander: 0, terrace: 0, dropL: 9.5, cliffW: 14 },
     // EXTREME: a closed lap, clockwise, 12.4 m of road between guardrails (15.5 m through the hairpins). The two straights marked
     // fit are sized by the engine.
     segs: course([
@@ -397,6 +398,7 @@ MAPS.island = {
       S(36, { g: 0, rw: 4.6 }), A(170, -16),   // [gapB] so the run home starts pointing in and kinks back left: an S you have to correct out of
       S(60), A(50, -45, { tag: 'bridge2', gap: 1, dropL: 12, dropR: 12, cliffW: 14, rw: 3.0 }), S(24, { tag: 'bridge2' }), A(15, 135, { tag: 'bridge2' }), S(16, { tag: 'bridge2' }), A(50, -90, { tag: 'bridge2' }),   // 27 [isl5] THE NEEDLE: a second skinny timber trestle out over the bay, a tight right on the deck to drift round, a timber curb and the sea
       S(20, { gap: 0, dropR: 0, dropL: 9.5, cliffW: 14, rw: 4.6 }),
+      S(30), S(96, { tag: 'chasm', rw: 5.9 }), S(10, { rw: 4.6 }),   // 28 [isl5] THE CHASM: the road torn open down the middle over a pool of lava, two 4-5 m lanes either side, no rails (island_chasm.js)
       S(200, { fit: true }),
     ]) },
   targets: { bronze: 5000, silver: 10500, gold: 22000 },   // [isl2] per lap: the old lap's targets x1.3, the ratio of `driftrig.mjs targets` new/old (rig suggests 2000/3000/6000 vs 1500/2500/4500 before; 14/20 rig runs finish, 18/20 before)

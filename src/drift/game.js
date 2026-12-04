@@ -817,7 +817,8 @@ export class Game {
     this.landingScore(dt, v, A);   // [isl5] PERFECT / CLEAN LANDING off the fissure jump
     if (A.land > 0.8) { this.shake = Math.max(this.shake || 0, clamp(A.land / 9, 0.1, 0.8)); this.audio.play && this.audio.play(A.land > 4 ? 'crash' : 'scrape', { intensity: clamp(A.land / 10, 0.15, 0.85), pos: { x: v.x, y: A.y, z: v.z } }); this.remote && this.remote.haptic && this.remote.haptic(A.land > 4 ? 160 : 50); }
     A.land = 0;
-    const w = this.level.track.wrap(v.hintS), hole = road.holes && road.holes.find((h) => w > h.s0 - 3 && w < h.s1 + 14), R = this.run;
+    const w = this.level.track.wrap(v.hintS), hole = road.holes && road.holes.find((h) => !h.pit && w > h.s0 - 3 && w < h.s1 + 14), R = this.run;   // [isl5] (the chasm: pitFall)
+    this.pitFall(v);
     if (!hole && A.on && A.y < v.groundY - 0.7) { A.on = false; A.y = v.groundY; A.vy = 0; }   // never inside the ground: anywhere else it is put back on it
     if (hole && R && (A.y < this.level.track.y(v.hintS) - 1.6 || A.y < v.groundY - 0.7)) {   // in the crack, or into its far face
       R.holeT = (R.holeT || 0) + dt; this.fade = Math.max(this.fade, Math.min(1, R.holeT / 0.45));
@@ -859,6 +860,17 @@ export class Game {
     this.lastLanding = { rel: +T.rel.toFixed(1), hit: +T.hit.toFixed(2), err: +(T.err / D2R).toFixed(1), settled: T.settled, pts };   // (dev rigs read it)
     if (!pts) return;
     this._jlsAt = us; sc.score += pts; sc.push(text + ' +' + pts.toLocaleString('en-US'), 'bank');
+  }
+  // [isl5] the chasm on Volcano Island's final straight: in the pit between the lanes and a metre under the road (or down in
+  // the melt) counts like going into the sea: the chain is lost, the screen fades while it sinks, and the car is put back
+  // on the road before the split (the same R.sink path as waterFall in watchOffTrack).
+  pitFall(v) {
+    const road = this.level.road, R = this.run; if (!R || R.sink != null || R.fall || !road.holes) return;
+    const H = road.inHole(v.hintS, v.t || 0); if (!H || !H.pit) return;
+    if ((v.y ?? 0) > this.level.track.y(v.hintS) - 1.0) return;
+    R.sink = 0; R.sinkS = H.back; R.sinkY = v.y ?? 0; R.offT = 0;
+    this.audio && this.audio.play && this.audio.play('crash', { intensity: 0.6 });
+    if (this.scoring && !R.free) this.scoring.lose('LAVA');
   }
   respawnToTrack(s) {
     const road = this.level.road, v = this.veh, tr = this.level.track; if (!road) return;

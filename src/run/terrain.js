@@ -774,6 +774,10 @@ export class Terrain {
           }
         }
       }
+      for (const H of tr.holes || []) if (H.t0 != null && H.depth) for (let i = H.i0 - 1; i <= H.i1 + 1; i++) for (let u = 0; u < 4; u++) {   // [isl5] a pit between the lanes (the chasm): the ground falls away under it
+        const f = u / 4, x0 = tr.px[i] + (tr.px[i + 1] - tr.px[i]) * f, z0 = tr.pz[i] + (tr.pz[i + 1] - tr.pz[i]) * f, h = tr.head[i], nxv = Math.cos(h), nzv = -Math.sin(h);
+        for (let t = H.t0 - 0.6; t <= H.t1 + 0.6; t += step) { const gi = Math.round((x0 + nxv * t - ox) / cell - 0.5), gj = Math.round((z0 + nzv * t - oz) / cell - 0.5); if (gi < 0 || gj < 0 || gi >= nx || gj >= nz) continue; const k = gj * nx + gi, y = tr.py[i] - H.depth; if (y < cap[k]) cap[k] = y; }
+      }
       const ct = new THREE.DataTexture(cap, nx, nz, THREE.RedFormat, THREE.FloatType); ct.needsUpdate = true;
       const hc = floatRT(nx, nz, { format: THREE.RedFormat });
       pass(hc, 'uniform sampler2D tH, tC; void main(){ ivec2 p = ivec2(gl_FragCoord.xy); gl_FragColor = vec4(min(texelFetch(tH, p, 0).r, texelFetch(tC, p, 0).r), 0.0, 0.0, 1.0); }', { tH: U.tH, tC: { value: ct } });

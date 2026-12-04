@@ -495,7 +495,7 @@ export class Road {
   lipSlope(u) { if (u <= 0.002 || u >= 0.998) return 0; const sn = Math.sin(Math.PI * u); return this.lip.h * 0.7 * Math.pow(sn, -0.3) * Math.cos(Math.PI * u) * Math.PI / this.lip.w; }
   // [isl4] is sample i (the strip from i to i + 1) inside a break in the road? inHole(s): is the distance s?
   holeAt(i) { if (!this.holes) return false; const s = this.track.wrap((i + 0.5) * this.ds); return this.holes.some((h) => s > h.s0 && s < h.s1); }
-  inHole(s) { if (!this.holes) return null; const w = this.track.wrap(s); return this.holes.find((h) => w > h.s0 && w < h.s1) || null; }
+  inHole(s, t) { if (!this.holes) return null; const w = this.track.wrap(s); return this.holes.find((h) => w > h.s0 && w < h.s1 && (h.t0 == null || (t != null && (h.half ? Math.abs(t) < h.half(w) : t > h.t0 && t < h.t1)))) || null; }   // [isl5] t0 / t1: a break across only part of the road (the chasm between two lanes)
   // where across the lip a point d metres past the paved edge is (0..1, or -1 off it): the map's own edge first (the jetty)
   lipU(s, i, sd, d) { if (!this.lip) return -1; if (this.opts.edgeLipU) { const r = this.opts.edgeLipU(s, d); if (r !== null) return r; } if (!this.lipOn(i, sd)) return -1; const u = (d - this.lip.at) / this.lip.w; return u > 0 && u < 1 ? u : -1; }
   lipOn(i, sd) { return !!this.lipNo && this.rw[i] > 0.5 && this.kerbW[sd][i] <= 0.05 && !this.lipNo[i]; }
@@ -889,7 +889,7 @@ export class Road {
     const i = out.i, f = out.f, rw = this.rw[i] + (this.rw[i + 1] - this.rw[i]) * f, at = Math.abs(out.t), sd = out.t < 0 ? 0 : 1;
     const lift = this.lift[i] + (this.lift[i + 1] - this.lift[i]) * f, tb = Math.tan(this.bank[i] + (this.bank[i + 1] - this.bank[i]) * f);
     const yRoad = tr.py[i] + (tr.py[i + 1] - tr.py[i]) * f + lift - out.t * tb;          // the plane of the road, carried past its edge
-    if (this.holes && this.inHole(out.s)) { out.y = this.terrain ? this.terrain.height(x, z) : yRoad - 8; out.kind = 'dirt'; out.grip = 0.5; out.onRoad = false; out.hole = true; return out; }   // [isl4] the gap: nothing but the crack below
+    if (this.holes && this.inHole(out.s, out.t)) { out.y = this.terrain ? this.terrain.height(x, z) : yRoad - 8; out.kind = 'dirt'; out.grip = 0.5; out.onRoad = false; out.hole = true; return out; }   // [isl4] the gap: nothing but the crack below
     out.hole = false;
     if (at <= rw) { out.y = yRoad; out.kind = 'road'; out.grip = this.roadGrip; out.onRoad = true; return out; }
     // [td] kerb: same cross-section as the mesh (ramps up from the tarmac, no step to trip on)
