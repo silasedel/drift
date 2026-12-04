@@ -15,7 +15,7 @@ import * as THREE from 'three';
 
 // [isl4] the crack 50 % wider (24 -> 36 m): a steeper, higher kicker (12.4 deg, 2 m), a longer run-up and a landing slope that
 // starts 1.4 m under the lip and runs 30 m down before it eases out, so a slow car clears it at ~95 km/h and a fast one lands on it
-const RAMP = 18, LIPA = 0.25, GAP = 36, RUNUP = 80,   // [isl4] round 3: a shorter run-up off a tighter corner, a steeper kicker (14 deg)
+const RAMP = 18, LIPA = 0.25, GAP = 40, RUNUP = 80,   // [isl4] round 3: a shorter run-up off a tighter corner, a steeper kicker (14 deg); [isl5] round 4: the crack 40 m (was 36)
   LAND0 = 1.4, LANDK = 0.34, LANDL = 30, EASE = 16, BACK = 280;
 const H = LIPA * RAMP / 2;   // heave at the lip (1.98 m): y = H * x^2 over the ramp, slope LIPA at the lip
 
@@ -203,7 +203,7 @@ export function dressJump(level) {
   // [isl4] the melt's level: over most of the crack's floor (the ground there is uneven: the 70th percentile of it across the
   // road and its shoulders, plus 0.4 m), never closer than 1.6 m under the lower edge
   const fl = []; for (let i = hole.i0 + 1; i < hole.i1; i++) for (let t = -road.rw[i] - 2; t <= road.rw[i] + 2; t += 1.5) { road.pt(i, t, 0, q); fl.push(T ? T.height(q.x, q.z) : tr.py[i] - 7); }
-  fl.sort((a, b) => a - b); const lavaY = Math.min(Jp.lipY, Jp.landY) - 2.4;   // the melt brimming up the crack, 2.4 m under the lower edge (the floor of the gorge, whatever its shape, is under it)
+  fl.sort((a, b) => a - b); const lavaY = Math.min(Jp.lipY, Jp.landY) - 1.6;   // [isl5] raised again (was 2.4 m): the melt brimming up the crack, 1.6 m under the lower edge (the floor of the gorge, whatever its shape, is under it)
   const lm = lavaMaterial(), lava = new THREE.Mesh(new THREE.PlaneGeometry(70, GAP + 8, 1, 1).rotateX(-Math.PI / 2), lm);   // 70 m across the canyon, the crack's width along the road
   lava.position.set(c.x, lavaY, c.z); lava.rotation.y = tr.head[iM]; lm.uniforms.uDir.value.set(Math.cos(tr.head[iM]), -Math.sin(tr.head[iM])); lava.name = 'isl4:lava'; lava.frustumCulled = true; grp.add(lava);   // [isl4] raised: the melt sits high in the crack, in view from the lip
   level.updaters.push((dt, t) => { lm.uniforms.uT.value = t || 0; });
