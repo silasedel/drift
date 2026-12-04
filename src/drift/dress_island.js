@@ -70,9 +70,31 @@ function sinkNeeded(level, V, c, margin = 0.6) {
   }
   return need;
 }
+// [gapB] every rock sits on the ground: the vertices of its lower third are compared with the terrain under each of them and
+// the rock is lowered (or raised) until 70 % of them are at or under the ground, then bedded a little deeper (sink x its
+// height), so no edge of it hangs in the air on a slope. A rock whose footprint spans a wall (the ground under it varies by
+// more than wall x its height: half of it would hang off a cut face or a road bank) is left out.
+function settleRocks(level, V, list, { sink = 0.08, wall = 1.1 } = {}) {
+  const T = level.terrain; if (!T || !V) return list;
+  if (!V.bot) { const b = []; for (let k = 0; k < V.p.length; k += 3) if (V.p[k + 1] < V.h * 0.33) b.push(V.p[k], V.p[k + 1], V.p[k + 2]); V.bot = new Float32Array(b); V.y0 = Math.min(...Array.from({ length: V.p.length / 3 }, (_, k) => V.p[k * 3 + 1])); }
+  const out = [], d = [];
+  for (const c of list) {
+    const sc = c[4] || 1, co = Math.cos(c[3] || 0), si = Math.sin(c[3] || 0), H = (V.h - V.y0) * sc; let gMin = 1e9, gMax = -1e9; d.length = 0;
+    for (let k = 0; k < V.bot.length; k += 3) {
+      const lx = V.bot[k] * sc, lz = V.bot[k + 2] * sc, x = c[0] + lx * co + lz * si, z = c[2] - lx * si + lz * co, g = T.height(x, z);
+      d.push(c[1] + V.bot[k + 1] * sc - g); gMin = Math.min(gMin, g); gMax = Math.max(gMax, g);
+    }
+    if (!d.length) { out.push(c); continue; }
+    if (gMax - gMin > Math.max(0.6, H * wall)) continue;
+    d.sort((a, b) => a - b);
+    const e = c.slice(); e[1] -= d[Math.floor(d.length * 0.7)] + sink * H; out.push(e);
+  }
+  return out;
+}
 // keep / sink / drop (or hand to `cut`) every instance of a list; returns the instances to place
-async function fitRocks(level, A, name, list, { sinkMax = 0.4, margin = 0.6, cut = null } = {}) {
+async function fitRocks(level, A, name, list, { sinkMax = 0.4, margin = 0.6, cut = null, settle = {} } = {}) {
   const V = await propVerts(A, name); if (!V) return list;
+  if (settle) list = settleRocks(level, V, list, settle);   // [gapB] on the ground first, then clear of the road
   const out = [];
   for (const c of list) {
     const need = sinkNeeded(level, V, c, margin);
@@ -398,10 +420,10 @@ async function dressCanyon(level, A, P, ground) {
   const cut = [];
   const nR = (await instProp(level, A, 'lava_aa', await fitRocks(level, A, 'lava_aa', rub[0], { margin: 1.1, sinkMax: 0.5 }), { chunk: 200, far: 420, lodDist: 70 }))
     + (await instProp(level, A, 'basalt_a', await fitRocks(level, A, 'basalt_a', rub[1], { margin: 1.1, sinkMax: 0.5 }), { chunk: 200, far: 420 }));
-  const nF = (await instProp(level, A, 'basalt_b', await fitRocks(level, A, 'basalt_b', faces, { margin: 1.7, sinkMax: 0.6 }), { chunk: 200, far: 650 }))   // [isl4] the big blocks stand clear of the paved edge + 1.7 m at any height (no block leaning out over the road)
-    + (await instProp(level, A, 'basalt_c', await fitRocks(level, A, 'basalt_c', faces2, { margin: 1.7, sinkMax: 0.6 }), { chunk: 200, far: 650 }));
+  const nF = (await instProp(level, A, 'basalt_b', await fitRocks(level, A, 'basalt_b', faces, { margin: 1.7, sinkMax: 0.6, settle: { sink: 0.12, wall: 3 } }), { chunk: 200, far: 650 }))   // [isl4] the big blocks stand clear of the paved edge + 1.7 m at any height (no block leaning out over the road)
+    + (await instProp(level, A, 'basalt_c', await fitRocks(level, A, 'basalt_c', faces2, { margin: 1.7, sinkMax: 0.6, settle: { sink: 0.12, wall: 3 } }), { chunk: 200, far: 650 }));
   const flat = (c) => { const r = 1.2 + c[4] * 0.8, y0 = ground(c[0], c[2], c[1]); let m = 0; for (let a = 0; a < 6; a++) m = Math.max(m, Math.abs(ground(c[0] + Math.cos(a) * r, c[2] + Math.sin(a) * r, y0) - y0)); return m < r * 0.45; };
-  const nS = await instProp(level, A, 'basalt_a', top.filter(flat), { chunk: 220, far: 380 });   // the light scan (900 triangles): hundreds of them on the rims; [isl4] only where the rim is flat enough to hold one (none perched on the lip of the cut, hanging over the road)
+  const nS = await instProp(level, A, 'basalt_a', settleRocks(level, await propVerts(A, 'basalt_a'), top.filter(flat)), { chunk: 220, far: 380 });   // [gapB] grounded   // the light scan (900 triangles): hundreds of them on the rims; [isl4] only where the rim is flat enough to hold one (none perched on the lip of the cut, hanging over the road)
   const nCut = await cutSlabs(level, A, 'lavaflow_lod', cut);
   const nFe = (await instProp(level, A, 'fern', ferns[0], { chunk: 150, far: 220, cast: false })) + (await instProp(level, A, 'fern_b', ferns[1], { chunk: 150, far: 220, cast: false }));
   return { from: Math.round(s0 - level.road.sLine), to: Math.round(s1 - level.road.sLine), rubble: nR, faces: nF, clinker: nS, cut: nCut, ferns: nFe, vents: vents.length };
