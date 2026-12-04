@@ -6,6 +6,7 @@
 // the centre line (the side walls stand at +-89). Yaw 0 = a prop's +Z points along +s; +90 deg turns it toward -t.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { farSkyline } from './far_scenery.js';   // [gapC]
 
 const D2R = Math.PI / 180, HALF = Math.PI / 2, TAU = Math.PI * 2;
 
@@ -549,6 +550,15 @@ export async function dressLot(level, A, put, at, rng) {
     await tires(INFIELD[0], INFIELD[1], 1.15, 7, 2);
     const m = new THREE.Mesh(merge(cap), beacon); m.frustumCulled = false; set.add(m);
     level.updaters.push((dt, t) => { const k = (t % 1.6) < 0.8 ? 1 : 0.12; beacon.color.setRGB(8 * k, 0.8 * k, 0.4 * k); });
+  }
+
+  // ---- [gapC] the city across the harbor, in 3D (was a painted strip): downtown towers on the far shore to the west (beyond
+  // the container yard), a second cluster up the coast, low-rise sprawl all round; lit floors, neon crowns, red beacons
+  {
+    const c = P(MID, 0), w = P(MID, -100), n = P(MID + 100, 0), aW = Math.atan2(w.z - c.z, w.x - c.x), aN = Math.atan2(n.z - c.z, n.x - c.x);
+    level.lotSkyline = farSkyline(level, { cx: c.x, cz: c.z, y: Y0 - 1,
+      clusters: [{ a: aW, d: 1350, spread: 560, n: 150, hMax: 330, yaw: aW }, { a: aW + 0.75, d: 2300, spread: 380, n: 60, hMax: 190, yaw: aW }, { a: aN + 0.2, d: 2600, spread: 300, n: 40, hMax: 150 }],
+      ring: { n: 240, r0: 750, r1: 2800 }, neon: 0.45 });
   }
 
   // ---- ground layers and strip lights go in last (one mesh each)

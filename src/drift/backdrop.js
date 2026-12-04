@@ -5,7 +5,7 @@ import * as THREE from 'three';
 // repeats: copies around the full circle. crop: horizontal part of the image used. base: where the ground line
 // sits in the image (0 = top, 1 = bottom); that row is drawn at eye level. lift: degrees to raise the strip.
 const SETUP = {
-  lot: { repeats: 4, crop: [0.075, 1], base: 0.872, gain: 1.35, haze: 0.0, lift: 2.2, turn: Math.PI / 4 },   // [lot] towers ~13 deg tall; lifted so the water shows above the fence line; the four mirror seams sit on the pad's diagonals
+  // [gapC] The Lot: no painted skyline; a 3D city of lit towers across the harbor (far_scenery.js farSkyline, from dress_lot.js)   // [lot] towers ~13 deg tall; lifted so the water shows above the fence line; the four mirror seams sit on the pad's diagonals
   valley: { repeats: 5, base: 0.9, gain: 1.0, haze: 0.3, lift: 0.5 },
   heights: { repeats: 4, base: 0.86, gain: 1.05, haze: 0.22, lift: 1.5 },
   redrock: { repeats: 5, base: 0.85, gain: 1.0, haze: 0.2, lift: 0.3 },
@@ -18,7 +18,7 @@ const SETUP = {
   harbor: { repeats: 4, base: 0.9, gain: 1.0, haze: 0.0, lift: 0.0, hills: [[0.09, 0x7a8489, 0.78], [0.055, 0x6a7479, 0.62], [0.03, 0x5c656a, 0.46]] },   // [td] the far shore of the bay, low ridges lost in the sea fog (drawn: no photo strip)
   // [td] circuits have no photo strip: `hills` draws one, as soft ridge lines one behind another, each paler than the one in front.
   // Each entry: [height of the ridge as a fraction of the strip, colour, how far it has faded into the haze 0..1]
-  circuit: { repeats: 4, base: 0.9, gain: 1.0, haze: 0.18, lift: 0.0, hills: [[0.78, 0x5f6f86, 0.8], [0.58, 0x4c6170, 0.62], [0.4, 0x3f5a4a, 0.42], [0.26, 0x38523a, 0.22]] },
+  // [gapC] Skyreach Circuit: no strip; real 3D ranges (far_scenery.js farMountains, built by dress_circuit.js)
   airfield: { repeats: 4, base: 0.9, gain: 1.0, haze: 0.25, lift: 0.0, file: true, hills: [[0.16, 0x9a8c6c, 0.75], [0.11, 0x8a7a52, 0.55], [0.07, 0x786a40, 0.32]] },   // backdrop_airfield.png when it exists, drawn ridges until then
   cota: { repeats: 4, base: 0.9, gain: 1.0, haze: 0.2, lift: 0.0, hills: [[0.2, 0x8a8468, 0.75], [0.14, 0x7d7650, 0.55], [0.09, 0x6f6a3e, 0.32]] },
 };

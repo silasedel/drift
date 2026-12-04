@@ -10,6 +10,7 @@
 import * as THREE from 'three';
 import { makeInside } from './dress_util.js';
 import { impactsFor } from './impacts.js';   // [coll]
+import { farMountains } from './far_scenery.js';   // [gapC] real 3D ranges instead of the painted strip
 
 const ART = (import.meta.env && import.meta.env.DEV ? '/' : './') + 'drift/art/';
 const cv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; };
@@ -355,6 +356,9 @@ export async function dressCircuit(level, A, put, at, rng, ctx = {}) {
 
   const group = new THREE.Group(); group.name = 'circuit:set';
   const tris = K.meshes(M, group); level.root.add(group);
-  level.natCircuit = { ...built, straight: Math.round(Lst), pitLen: LbP, fences, hoard, marshals, traps, tecpro, boards, turnBoards, bridges, towers, giants, tris, draws: group.children.length };
+  // [gapC] Skyreach: the Alps round the foothills in 3D (backdrop.js no longer paints a strip here): forested foothills out
+  // of the map's own rim, rock and snow on the high ranges 4-8 km out, each row paler with distance
+  const mountains = def.id === 'circuit' ? farMountains(level, { r1: 8600, foot: 240, peak: 1850, tree: 760, snow: 980, air: 10000, airMax: 0.62, mistTop: 120, seed: 2.3 }) : null;
+  level.natCircuit = { ...built, mountains, straight: Math.round(Lst), pitLen: LbP, fences, hoard, marshals, traps, tecpro, boards, turnBoards, bridges, towers, giants, tris, draws: group.children.length };
   return level.natCircuit;
 }
