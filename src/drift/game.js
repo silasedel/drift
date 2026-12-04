@@ -526,7 +526,17 @@ export class Game {
   // ------------------------------------------------------------------ loop
   // [rp] the frame-rate governor now lives in the renderer (Renderer.autoScale: dynamic resolution from the frame interval and
   // GPU timer queries, no target reallocation hitch); it gets the true frame interval here, the physics step stays clamped.
-  loop(now) { if (this.halted) return; requestAnimationFrame((t) => this.loop(t)); let dt = (now - this.last) / 1000; this.last = now; if (!(dt > 0)) dt = 0.016; this.renderer.frameDt = dt; this.trackLoad(dt); this.step(Math.min(dt, 0.05)); if (this.mp) { try { this.mp.update(Math.min(dt, 0.1)); } catch (e) { /* never stop the game for the lobby */ } } }
+  // [prio] Screen Wake Lock while a run is on (countdown, driving): the display never dims or sleeps mid-run, and so the OS
+  // never hides the page (a hidden page has its frames throttled and the game pauses). Released in menus, pause and results;
+  // the browser drops it by itself when the tab is hidden, and it is asked for again once the run is on screen. A refusal
+  // (no user gesture yet, battery saver) is retried after 5 s. Unsupported browsers: nothing happens.
+  keepAwake() {
+    const want = (this.state === 'play' || this.state === 'countdown') && !document.hidden, wl = navigator.wakeLock;
+    if (want && wl && !this._wl && !this._wlP && performance.now() > (this._wlNo || 0)) {
+      try { this._wlP = wl.request('screen').then((w) => { this._wl = w; w.addEventListener('release', () => { if (this._wl === w) this._wl = null; }); }, () => { this._wlNo = performance.now() + 5000; }).finally(() => { this._wlP = null; }); } catch (e) { this._wlNo = performance.now() + 5000; }
+    } else if (!want && this._wl) { const w = this._wl; this._wl = null; w.release().catch(() => {}); }
+  }
+  loop(now) { if (this.halted) return; requestAnimationFrame((t) => this.loop(t)); let dt = (now - this.last) / 1000; this.last = now; if (!(dt > 0)) dt = 0.016; this.renderer.frameDt = dt; this.trackLoad(dt); this.keepAwake(); this.step(Math.min(dt, 0.05)); if (this.mp) { try { this.mp.update(Math.min(dt, 0.1)); } catch (e) { /* never stop the game for the lobby */ } } }
   // [lead] fast frame-time watch (~0.25 s): frameLoad drops toward 0.4 when frames run long (a crash, a big smoke cloud) and
   // climbs back to 1 once they are on time; the effects scale their smoke budget by it, so spikes do not cost the 60
   trackLoad(dt) { if (!(dt > 0) || dt > 0.25) return; const hz = (this.renderer.drs && this.renderer.drs.hz) || 60, fm = 1 / hz; this._ema = this._ema ? this._ema + (dt - this._ema) * Math.min(1, dt / 0.25) : dt; const want = this._ema > fm * 1.08 ? Math.max(0.4, (this.frameLoad ?? 1) - dt * 2.5) : Math.min(1, (this.frameLoad ?? 1) + dt * 0.4); this.frameLoad = want; }
