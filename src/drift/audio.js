@@ -247,7 +247,7 @@ Object.assign(VOICES, {
   // [f1] 2011 Formula 1 2.4 V8 to 18,000 rpm: a flat-plane, naturally aspirated V8 (the Jesko's flat-plane recipe without
   // its turbos), needle-sharp even pulses, higher formants and a hard top; the revs themselves carry the pitch (1200 Hz firing at the limit)
   f1: { ...VOICES.skoll, on: [1.6, 8], off: [3.5, 12], cylVar: 0.04, offVar: 0.16, bankGain: 0.85, formants: [[220, 1.2, 3], [700, 2.2, 5], [1900, 2.8, 7], [4200, 2.6, 6]],
-    lp: [2200, 12000], hp: 40, tilt: 10, lope: 0.02, jitter: 5, intake: 0.7, hiss: 0.9, burble: 0.5, tick: 0.3, top: 0.5, seed: 443 },
+    lp: [2200, 11000], hp: 40, tilt: 10, lope: 0.02, jitter: 5, intake: 0.7, hiss: 0.9, burble: 0.5, tick: 0.3, top: 0.5, seed: 443 },
   // Aventador 6.5 V12 to 8700: dense 6th order, a scream on top, single-clutch shift bark
   tempesta: { ...ENGINES.v12, on: [2.2, 9.5], formants: [[170, 1.2, 2], [600, 2.2, 5], [1650, 2.8, 7], [3600, 2.5, 6]], lp: [1800, 10500], tilt: 8, drive: 1.0, gain: 0.85, top: 0.7, seed: 421 },
 });
@@ -531,7 +531,7 @@ const CAR_DB = { tesla: -14, brz: -2.5, gr86: -2, altezza: -1.5, s14: -1, s13: -
   kaiju: -0.5, r35: -0.5, r32: -0.5, ronin: 0, r33: 0.5, a90: 0, z33: 0.5, s2000: 1, e30: 1.5, s14rb: 1.5, rtr: 1, brawler: 1.5, c6: 1.5,
   skoll: 2.5, sturm: 3, veloce: 4, rival: 4, tempesta: 4, f1: 4 };   // [f1] a 2011 F1 V8: as loud as the loudest (~130 dB at the car)
 // measured Dec 3 (dev/engine_loud.js; reference = median car, -23.8 dB RMS over both pulls, pre-dynamics)
-const CAR_CAL = { ae86: -2.4, s13: 0.1, laurel: 0, e30: -2.5, fc3s: 0.6, altezza: -0.2, gr86: -4.2, brz: -1.8, s14: 1.3, s14rb: -0.9, missile: 1, s2000: -3.6, z33: 0.3, spindle: 1.4, kaiju: 0.9, r32: -2.1, r33: -1.7, ronin: -1.3, a90: 0, brawler: -0.8, rtr: -1.3, rival: 0.6, c6: -1.1, r35: 0, sturm: 0.6, veloce: 1.6, tempesta: 0.6, skoll: 0.7, tesla: 9.6 };
+const CAR_CAL = { ae86: -2.4, s13: 0.1, laurel: 0, e30: -2.5, fc3s: 0.6, altezza: -0.2, gr86: -4.2, brz: -1.8, s14: 1.3, s14rb: -0.9, missile: 1, s2000: -3.6, z33: 0.3, spindle: 1.4, kaiju: 0.9, r32: -2.1, r33: -1.7, ronin: -1.3, a90: 0, brawler: -0.8, rtr: -1.3, rival: 0.6, c6: -1.1, r35: 0, sturm: 0.6, veloce: 1.6, tempesta: 0.6, skoll: 0.7, tesla: 9.6, f1: -0.3 };   // [f1] measured Dec 3 against r35 (the calibrated median), dev/engine_loud.js
 // [evrace] loudness: the R18 is famously near-silent (the diesel through two particulate filters: the turbo is what you hear),
 // the EVs as quiet as the Model S, the Ioniq's speakers a little louder, the Hoonicorn and the GT3 / LMP cars at the top of the scale
 Object.assign(CAR_DB, { ioniq5n: -6, taycan: -14, nevera: -12, lc500: 1.5, delta: 1.5, sti: 1, hoonicorn: 4, zgt4: 3, m4gt3: 3.5, amggt3: 4, lc70: 4, r18: -6 });

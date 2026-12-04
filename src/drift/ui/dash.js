@@ -21,8 +21,9 @@ const A_MAX = 90;                                                    // angle ba
 function face(redline, dialMax) {
   const f = (rpm) => -HALF + 2 * HALF * rpm / dialMax;
   let s = `<path class="k-track" d="${arc(R, -HALF, HALF)}"/><path class="k-redglow" d="${arc(R, f(redline), HALF)}"/><path class="k-red" d="${arc(R, f(redline), HALF)}"/>`;
-  for (let rpm = 0; rpm <= dialMax; rpm += 500) {
-    const major = rpm % 1000 === 0, a = f(rpm), hot = rpm >= redline;
+  const big = dialMax > 14000, step = big ? 1000 : 500, every = big ? 2000 : 1000;   // [f1] an 18,000 rpm dial: numerals every 2000
+  for (let rpm = 0; rpm <= dialMax; rpm += step) {
+    const major = rpm % every === 0, a = f(rpm), hot = rpm >= redline;
     const [x0, y0] = pol(major ? R - 19 : R - 14, a), [x1, y1] = pol(R - 9, a);
     s += `<path class="k-tick${major ? ' maj' : ''}${hot ? ' hot' : ''}" d="M${x0.toFixed(1)} ${y0.toFixed(1)}L${x1.toFixed(1)} ${y1.toFixed(1)}"/>`;
     if (major) { const [tx, ty] = pol(R - 29, a); s += `<text class="k-num${hot ? ' hot' : ''}" x="${tx.toFixed(1)}" y="${(ty + 4.5).toFixed(1)}">${rpm / 1000}</text>`; }
@@ -61,7 +62,7 @@ export function createDash(parent, { cls = '' } = {}) {
   const c = {};
   let redline = 0, dialMax = 0;
   const setRedline = (rpm) => {
-    rpm = clamp(Math.round(Number(rpm) || 8000), 3000, 13000);
+    rpm = clamp(Math.round(Number(rpm) || 8000), 3000, 20000);   // [f1] up to the formula car's 18,000
     if (rpm === redline) return;
     redline = rpm; dialMax = (Math.floor(rpm / 1000) + 1) * 1000;
     n.face.innerHTML = face(redline, dialMax); c.rf = -1;
