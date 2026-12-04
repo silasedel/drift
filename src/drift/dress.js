@@ -538,41 +538,74 @@ export async function dressRoadside(level, A, progress) {
   // in front of the risers. Their props stay registered in assets.js / manifest.json, unused.
 
   // ---------------------------------------------------------------- lines of things along the road
-  const along = async (name, { from = s0 - 20, to = s1 + 40, step, t, yaw = 0, keep = () => true, solid = 0, sink = 0, scale = 1, rangeM = 520, rec = null, clearM = 0.8 }) => {
+  const along = async (name, { from = s0 - 20, to = s1 + 40, step, t, yaw = 0, keep = () => true, solid = 0, sink = 0, scale = 1, rangeM = 520, rec = null, clearM = 0.8, plan = null }) => {
+    const list = [];
     for (let s = from; s < to; s += step) {
       if (!keep(s)) continue;
       const tt = typeof t === 'function' ? t(s) : t; if (inRiver(s, tt)) continue;
       const p = at(s, tt);
       const yw = p.h + (typeof yaw === 'function' ? yaw(s) : yaw);
-      if (!(await put(name, s, p.x, p.z, yw, scale, { sink, range: rangeM, clear: railOff + clearM }))) continue;
-      if (rec) rec.push({ x: p.x, y: terrain.height(p.x, p.z) - sink, z: p.z, yaw: yw });
-      if (solid) solids.push({ x: p.x, z: p.z, r: solid, pole: /^lamp/.test(name) || undefined });   // [coll] light poles on slip bases: knocked down, not a wall
+      if (!(await put(name, s, p.x, p.z, yw, scale, { sink, range: rangeM, clear: railOff + clearM, dry: true }))) continue;
+      list.push({ s, x: p.x, y: terrain.height(p.x, p.z) - sink, z: p.z, yaw: yw, sy: 1 });
     }
+    if (plan) await plan(list);   // [gapE] e.g. taller poles where the line crosses the road
+    for (const o of list) {
+      await put(name, o.s, o.x, o.z, o.yaw, scale, { sink, range: rangeM, clear: railOff + clearM, sy: o.sy });
+      if (rec) rec.push(o);
+      if (solid) solids.push({ x: o.x, z: o.z, r: solid, pole: /^lamp/.test(name) || undefined });   // [coll] light poles on slip bases: knocked down, not a wall
+    }
+  };
+  // [gapE] Power lines: where a span between two poles passes over the road (the inside of a bend, a hairpin, the leg below)
+  // its lowest wire must clear the tarmac by 6 m at the sag point, as a real crossing span does; both poles of such a span are
+  // taller ones (up to 1.9x, about 13 m). A span that would need more than that is not strung (the line goes under the road).
+  const poleArms = async () => {
+    const parts = await source(A, 'utility_pole', SRC), ys = [];
+    for (const p of parts) { const P = p.lods[0].geometry.attributes.position; for (let i = 0; i < P.count; i++) if (Math.abs(P.getZ(i)) > 0.72) ys.push(P.getY(i)); }
+    ys.sort((a, b) => a - b);
+    const arms = []; for (let i = 0; i < ys.length; i++) if (i === ys.length - 1 || ys[i + 1] - ys[i] > 0.3) arms.push(ys[i]);   // top of each cross-arm cluster
+    return arms;
+  };
+  const CABLE_SAG = 1.1, CROSS_CLEAR = 6.2, POLE_SY_MAX = 1.9;
+  const span = (a, b) => Math.hypot(a.x - b.x, a.z - b.z) <= 110;
+  const planPoles = async (list) => {
+    const arms = await poleArms(); if (!arms.length || !road || !road.nearest) return;
+    const lo = arms.slice(-2)[0], N = {};
+    for (let i = 0; i + 1 < list.length; i++) {
+      const a = list[i], b = list[i + 1]; if (!span(a, b)) continue;
+      const len = Math.hypot(a.x - b.x, a.z - b.z), drop = CABLE_SAG * (len / 60) ** 2, n = Math.max(8, Math.ceil(len));
+      let need = 1;
+      for (let k = 1; k < n; k++) {
+        const u = k / n, x = a.x + (b.x - a.x) * u, z = a.z + (b.z - a.z) * u, base = a.y + (b.y - a.y) * u, sag = drop * 4 * u * (1 - u);
+        road.nearest(x, base + lo - sag, z, 0.6, N); if (N.beyond > 0) continue;   // not over the tarmac (or within 0.6 m of its edge)
+        const yR = base + lo - sag - N.dy; need = Math.max(need, (yR + CROSS_CLEAR + sag - base) / lo);
+      }
+      if (need <= 1) continue;
+      if (need > POLE_SY_MAX) { a.cut = b; continue; }
+      a.sy = Math.max(a.sy, need); b.sy = Math.max(b.sy, need);
+    }
+    level.poleLift = list.filter((o) => o.sy > 1).length;
   };
   const straight = (s) => Math.abs(tr.curvature(s)) < 0.004, poles = [];
   if (id === 'valley') {
     // timber fence on the hill side of the straights, wooden lamp poles on the river side
     await along('fence_timber', { clearM: 2.2, step: 5, t: (s) => -(railT(s) + 5.5), yaw: Math.PI / 2, keep: (s) => straight(s) && Math.sin(s * 0.011) > -0.2, sink: 0.05 });
     await along('lamp_wood', { step: 64, t: (s) => railT(s) + 2.4, yaw: Math.PI / 2, solid: 0.22 });
-    await along('utility_pole', { from: s0 - 20, step: 52, t: (s) => -(railT(s) + 3.4), yaw: Math.PI / 2, solid: 0.22, rec: poles, rangeM: 700 });
+    await along('utility_pole', { from: s0 - 20, step: 52, t: (s) => -(railT(s) + 3.4), yaw: Math.PI / 2, solid: 0.22, rec: poles, rangeM: 700, plan: planPoles });
   }
   if (id === 'heights') await along('lamp_arm', { step: 46, t: (s) => (Math.floor(s / 46) % 2 ? 1 : -1) * (railT(s) + 1.6), yaw: (s) => (Math.floor(s / 46) % 2 ? 1 : -1) * Math.PI / 2, keep: (s) => !straight(s), solid: 0.16 });
-  if (id === 'redrock') await along('utility_pole', { step: 58, t: (s) => railT(s) + 3.4, yaw: Math.PI / 2, solid: 0.22, rec: poles, rangeM: 700 });
+  if (id === 'redrock') await along('utility_pole', { step: 58, t: (s) => railT(s) + 3.4, yaw: Math.PI / 2, solid: 0.22, rec: poles, rangeM: 700, plan: planPoles });
   // [isl] the library's real street furniture on the newer maps: timber power poles with their lines on the land side,
   // arm lamps on the mountain bends
-  if (id === 'coast' || id === 'island') await along('utility_pole', { step: 56, t: (s) => railT(s) + 3.6, yaw: Math.PI / 2, solid: 0.22, rec: poles, rangeM: 700, keep: (s) => !(tr.tags || []).some((g) => g.tag === 'bridge' && s > g.s0 - 12 && s < g.s1 + 12) });
+  if (id === 'coast' || id === 'island') await along('utility_pole', { step: 56, t: (s) => railT(s) + 3.6, yaw: Math.PI / 2, solid: 0.22, rec: poles, rangeM: 700, plan: planPoles, keep: (s) => !(tr.tags || []).some((g) => g.tag === 'bridge' && s > g.s0 - 12 && s < g.s1 + 12) });
   if (id === 'sakura') await along('lamp_arm', { step: 52, t: (s) => (Math.floor(s / 52) % 2 ? 1 : -1) * (railT(s) + 1.6), yaw: (s) => (Math.floor(s / 52) % 2 ? 1 : -1) * Math.PI / 2, keep: (s) => !straight(s) && !(tr.tags || []).some((g) => (g.tag === 'tunnel' || g.tag === 'bridge') && s > g.s0 - 10 && s < g.s1 + 10), solid: 0.16 });
   // [nat] power lines strung between the poles (attachment points read from the pole mesh: the ends of its cross-arms)
   if (poles.length > 1) {
-    const parts = await source(A, 'utility_pole', SRC), ys = [];
-    for (const p of parts) { const P = p.lods[0].geometry.attributes.position; for (let i = 0; i < P.count; i++) if (Math.abs(P.getZ(i)) > 0.72) ys.push(P.getY(i)); }
-    ys.sort((a, b) => a - b);
-    const arms = []; for (let i = 0; i < ys.length; i++) if (i === ys.length - 1 || ys[i + 1] - ys[i] > 0.3) arms.push(ys[i]);   // top of each cross-arm cluster
-    const pts = (o) => arms.slice(-2).flatMap((y) => [-0.84, 0.84].map((zl) => new THREE.Vector3(o.x + Math.sin(o.yaw) * zl, o.y + y + 0.02, o.z + Math.cos(o.yaw) * zl)));
+    const arms = await poleArms();
+    const pts = (o) => arms.slice(-2).flatMap((y) => [-0.84, 0.84].map((zl) => new THREE.Vector3(o.x + Math.sin(o.yaw) * zl, o.y + y * (o.sy || 1) + 0.02, o.z + Math.cos(o.yaw) * zl)));   // [gapE] sy: a taller crossing pole
     const spans = [];
-    for (let i = 0; i + 1 < poles.length; i++) { const a = poles[i], b = poles[i + 1]; if (Math.hypot(a.x - b.x, a.z - b.z) > 110) continue; const A2 = pts(a), B2 = pts(b); A2.forEach((v, k) => spans.push([v, B2[k]])); }
+    for (let i = 0; i + 1 < poles.length; i++) { const a = poles[i], b = poles[i + 1]; if (!span(a, b) || a.cut === b) continue; const A2 = pts(a), B2 = pts(b); A2.forEach((v, k) => spans.push([v, B2[k]])); }
     if (spans.length && arms.length) {
-      const m = new THREE.Mesh(cableGeo(spans, { sag: 1.1 }), new THREE.MeshStandardMaterial({ color: 0x15161a, roughness: 0.6, metalness: 0.2 })); m.name = 'nat:cables'; m.castShadow = false; m.receiveShadow = false;
+      const m = new THREE.Mesh(cableGeo(spans, { sag: CABLE_SAG }), new THREE.MeshStandardMaterial({ color: 0x15161a, roughness: 0.6, metalness: 0.2 })); m.name = 'nat:cables'; m.castShadow = false; m.receiveShadow = false;
       level.root.add(m);
     }
   }
