@@ -127,7 +127,7 @@ export function buildSpec(car) {
   // a little: the steady radius is the same within ~0.5 m (grip sets it), the wheels show the lock you ask for.
   S.keyOver = S.keyOver ?? 1.3; S.keyPeakHeld = S.keyPeakHeld ?? 1.3; S.padOver = S.padOver ?? 1.35; S.padPeak = S.padPeak ?? 1.35;
   S.cntLock = S.cntLock ?? 0.9;
-  S.slideR = (S.rearSlide ?? 0.78) * (S.slideR ? S.slideR / S.tireSlide : 1);   // (a car with its own rear slide keeps its character relative to the rest)
+  S.slideR = (S.rearSlide ?? 0.74) * (S.slideR ? S.slideR / S.tireSlide : 1);   // (a car with its own rear slide keeps its character relative to the rest)
   // [hold] holding a drift: the slide angle's rate of change is damped past ~20 deg of rear slip (slideDamp, see vehicle.js;
   // not during the entry), and countersteer sets the front wheels against the front axle's real path (vehicle.js [cnt]).
   // dev/drifthold.mjs (30 deg / 70 km/h, asks 30-45-20-35 deg): held 5 s+ on 5/5 cars, analog and keys, OFF and MEDIUM
@@ -146,7 +146,13 @@ export function buildSpec(car) {
   // damper 7 -> 4.5 and its fade-in widened (slideDampW 0.17 -> 0.3 rad, so it lets go progressively as the slide ends), the
   // rears' drive grip in a slide 1.08 -> 0.9 (muLongSlide: the gas spins them a little more, so the throttle carves),
   // cntIn 1.0 -> 0.85 (~15% countersteer holds on the gas; none and it keeps rotating from the start).
-  S.cntIn = S.cntIn ?? 0.85; S.slideBal = S.slideBal ?? 0.1; S.slideTurn = S.slideTurn ?? 0.2;
+  S.cntIn = S.cntIn ?? 0.85; S.slideBal = S.slideBal ?? 0.1; S.slideTurn = S.slideTurn ?? 0.25;
+  // [feel3] the rears slide on 74% of their peak (rearSlide, was 78%) and a tail still swinging out is only damped once you
+  // countersteer (slideGrowFree 0.4 of the damping, vehicle.js [swing]): right after an entry the car keeps rotating until
+  // it is caught, further for a harder entry. MEDIUM's angle hold fades in from ~9 deg over 20 deg instead of from 15 deg
+  // over 11 (assistHoldA / assistHoldW) and holds the angle where it is (no 26 deg floor, assistHoldFloor), so it lets go
+  // smoothly. dev/feelrig.mjs kick / into / hold / regrip / wiggle.
+  S.slideGrowFree = S.slideGrowFree ?? 0.4; S.assistHoldFloor = S.assistHoldFloor ?? 0.2; S.assistHoldA = S.assistHoldA ?? 0.15; S.assistHoldW = S.assistHoldW ?? 0.35;
   // [clutch] the clutch slips while it re-engages (vehicle.js [clutch]): the engine keeps its revs and spins the rears up through
   // a plate good for 1.6x its peak torque, instead of the road having to spin a locked axle and the engine back up (that
   // braked the car ~8 km/h after every handbrake tap and left the revs at ~1300). A locked tire skids on 75% of what a rolling
@@ -163,7 +169,11 @@ export function buildSpec(car) {
   // anti-dive geometry): a brake tap trims speed and adds a few degrees, a held brake slows the slide without spinning it,
   // and a brake at turn-in loads the nose without snapping the tail. Straight-line stops unchanged (36-42 m from 100 km/h).
   // Measured with dev/brakedrift.mjs (held / entry / mid; --nobrk = without these).
-  S.brakeSideCap = S.brakeSideCap ?? 0.7; S.rearSlideBrake = S.rearSlideBrake ?? 0.1; S.rearSlideThr = S.rearSlideThr ?? 0.6; S.diveK = S.diveK ?? 1; S.diveSlideK = S.diveSlideK ?? 0.6;   // [drift] full weight transfer on the brakes in a grip corner again: braking into the turn is how a drift starts (the countersteer key now holds what comes)
+  // [brk2] and now the other way ("braking in a drift should rotate it"): with the rears sliding the full pedal reaches the
+  // tires (brakeSideCap 1), the sliding rears keep their brake (rearSlideBrake 1), 80% of it goes to the rear (slideBrakeRear,
+  // vehicle.js [brk2]) and all of the pitch reaches the axles (diveSlideK 1): a 40% brake holds the angle where a lift loses
+  // ~10 deg in 1 s, 70% adds ~9 deg, a full pedal ~20 deg. Grip braking (rears not sliding) unchanged. dev/feelrig.mjs brakeD / brake.
+  S.slideBrakeRear = S.slideBrakeRear ?? 0.8; S.brakeSideCap = S.brakeSideCap ?? 1; S.rearSlideBrake = S.rearSlideBrake ?? 1; S.rearSlideThr = S.rearSlideThr ?? 0.6; S.diveK = S.diveK ?? 1; S.diveSlideK = S.diveSlideK ?? 1;   // [drift] full weight transfer on the brakes in a grip corner again: braking into the turn is how a drift starts (the countersteer key now holds what comes)
   // the handbrake must lock the rear axle on any surface, at any speed (downforce included)
   S.handbrakeT = S.handbrakeT || 1.9 * S.muR * (S.muLong || 1.08) * S.mass * G * (1 - S.frontBias) * S.wheelR;
   // gearbox: six ratios spread geometrically from a first gear good for ~0.2 of top speed up to top speed at the redline

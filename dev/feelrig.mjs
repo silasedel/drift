@@ -139,7 +139,31 @@ function carve(id, as, d) {
   }
   return `${res[0]} ${res[1]}`;
 }
-const T = { early, earlyM, regrip, brakeD, carve, grip, power, shift, brake, into, hold, exit, free };
+// kick: a fresh entry - 30 deg at 50 km/h with the tail still swinging out (yaw rate 2x the path's = mild, 3x = overdone), no
+// set-up hold; hands off (0) with the gas: angle at 0.3 / 0.6 / 1.0 s (should keep growing, more for the harder kick);
+// then with a quick 25% countersteer: angle at 1 / 2 s (should be saved)
+function kick(id, as, d) {
+  const out = [];
+  for (const k of [2, 3]) for (const c of [0, 0.25]) {
+    const s = mk(id, as), v = s.v, D = dev(d), sp = 50 / 3.6, b = 30 / DEG; v.reset(0, 0, b, sp); v.vx = 0; v.vz = sp; v.r = sp / 25 * k; gearFor(v, sp); v.wRear = sp * 1.3 / v.S.wheelR;
+    const at = [], T0 = c ? [1, 2] : [0.3, 0.6, 1.0]; let spun = false;
+    s.run(2.1, (_, t) => IN({ ...D(c, H), throttle: 1 }), (_, t) => { const a = Math.abs(fullA(v)) > 70 || (v.speed < 4 && Math.abs(v.r) > 1.2) ? 99 : rearA(v) * DEG; if (a > 80) spun = true; for (let i = 0; i < T0.length; i++) if (at[i] === undefined && t >= T0[i]) at[i] = spun ? 'S' : a.toFixed(0); });
+    out.push(at.join('/'));
+  }
+  return `m${out[0]}|${out[1]} h${out[2]}|${out[3]}`;
+}
+// wiggle: the drift, ended with full countersteer + a lift; under 8 deg the driver makes small alternating corrections
+// (+-15% at 1.2 Hz) for 3 s with the gas at 0.4: peak rear angle either way (deg) in the last 2 s, and the peak in the first 1 s
+function wiggle(id, as, d) {
+  let ph = 0, tOut = 0, pkE = 0, pkL = 0;
+  drift(id, as, d, (t, v) => {
+    if (ph === 0 && rearA(v) * DEG < 8) { ph = 1; tOut = t; }
+    if (ph === 0) return { steer: 1, throttle: 0.4 };
+    return { steer: 0.15 * Math.sin((t - tOut) * 2 * Math.PI * 1.2), throttle: 0.4 };
+  }, 4.5, (t, a) => { if (ph === 1) { if (t < tOut + 1) pkE = Math.max(pkE, Math.abs(a)); else if (t < tOut + 3) pkL = Math.max(pkL, Math.abs(a)); } });
+  return `${pkE.toFixed(1)}/${pkL.toFixed(1)}`;
+}
+const T = { kick, wiggle, early, earlyM, regrip, brakeD, carve, grip, power, shift, brake, into, hold, exit, free };
 for (const as of ASS) for (const d of devs) {
   console.log(`--- assist ${as} ${d}`);
   console.log(['car'.padEnd(8), ...tests.map((t) => t.padEnd(t === 'into' ? 16 : 11))].join(' '));
