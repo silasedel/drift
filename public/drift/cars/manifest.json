@@ -10872,7 +10872,7 @@
    "credit": null,
    "resembles": "2011-season Formula 1 car (2.4 L naturally aspirated V8, 18,000 rpm limit); the model is of that season's championship-winning car, shown without its livery",
    "tris": 55579,
-   "bytes": 6376800,
+   "bytes": 9984720,
    "dims": {
     "length": 4.95,
     "width": 1.788,
@@ -10959,42 +10959,42 @@
     }
    },
    "paints": [
-    "#161c2e",
-    "#2b2e33",
-    "#3d4249",
-    "#e9eae6",
-    "#b3121a",
-    "#0f4a50"
+    "#b3101b",
+    "#aeb3b8",
+    "#18213a",
+    "#0f3d27",
+    "#e5650f",
+    "#3d4249"
    ],
    "paintInfo": [
     {
-     "name": "Midnight Navy Matte",
-     "hex": "#161c2e",
-     "finish": "matte"
+     "name": "Racing Red",
+     "hex": "#b3101b",
+     "finish": "metallic"
     },
     {
-     "name": "Graphite Matte",
-     "hex": "#2b2e33",
-     "finish": "matte"
+     "name": "Racing Silver",
+     "hex": "#aeb3b8",
+     "finish": "metallic"
+    },
+    {
+     "name": "Midnight Navy",
+     "hex": "#18213a",
+     "finish": "metallic"
+    },
+    {
+     "name": "Racing Green",
+     "hex": "#0f3d27",
+     "finish": "metallic"
+    },
+    {
+     "name": "Papaya Orange",
+     "hex": "#e5650f",
+     "finish": "metallic"
     },
     {
      "name": "Gunmetal",
      "hex": "#3d4249",
-     "finish": "metallic"
-    },
-    {
-     "name": "Race White",
-     "hex": "#e9eae6",
-     "finish": "solid"
-    },
-    {
-     "name": "Signal Red",
-     "hex": "#b3121a",
-     "finish": "solid"
-    },
-    {
-     "name": "Deep Teal",
-     "hex": "#0f4a50",
      "finish": "metallic"
     }
    ],

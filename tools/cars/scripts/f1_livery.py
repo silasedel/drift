@@ -2,9 +2,13 @@
 # driver name, number and maker lettering is painted out of the textures the model ships with.
 #   python3 -P -E f1_livery.py <source textures dir> <out dir>
 # Writes into <out dir> (prep.py's texdir for tools/cars/cfg/f1.json, via its `tex` overrides):
-#   f1_body_mask.png  - the body atlas as a paint mask: every painted panel (the team livery, its logos and numbers) flat
-#                       white, so the runtime paint color shows plain; bare carbon keeps its weave; metal parts keep their gray.
-#                       Logos that sat on bare carbon (enclosed by it) become carbon.
+#   f1_body_mask.png  - the body atlas as a paint mask for the painted panels: the paint itself is plain (the garage paint
+#                       color), but every fastener, seam, panel gap, vent edge and the baked shading of the source stay: the
+#                       atlas' luminance high-passed (over the logo-free panel only) and multiplied back. Logos, lettering and
+#                       numbers are taken out of that detail (inpainted from the panel around them), so nothing of them shows.
+#   f1_body_carbon.png- the same atlas for the bare carbon and the metal parts (their own weave and gray, logos printed on the
+#                       carbon replaced by weave); f1_src.py gives those faces their own carbon / metal materials.
+#   f1_body_class.png - per texel: 0 painted panel, 1 bare carbon, 2 metal part (f1_src.py reads it to split the faces).
 #   f1_tire.png       - tire tread / sidewall without the tire maker's name or the tread-pattern name (plain rubber bands)
 #   f1_rims.png       - wheel rims without the wheel maker's lettering
 #   f1_generic.png    - mechanical atlas without the sponsor lettering on the floor / diffuser panels
@@ -73,23 +77,43 @@ for i, sl in enumerate(nd.find_objects(mlab)):
     box = (sl[0].stop - sl[0].start) * (sl[1].stop - sl[1].start)
     solid[i + 1] = msz[i + 1] / box > 0.55                            # a speckled picture (the drink cans) is not a part
 keep_metal = solid[mlab] & (mlab > 0)
-mask = np.empty_like(a)
-cw = a.mean(2, keepdims=True) * 0.9                                  # carbon: its own weave, a touch darker
-mask[:] = cw
-mask[cls_panel] = 236.0                                               # flat paint (the color comes from the garage paint)
-mask[keep_metal | cls_part] = a[keep_metal | cls_part]
-# no weave under a logo printed on carbon: copy the weave from along its own stripes (the 45 deg weave repeats along
-# x + y = const), from the nearest offset that lands on carbon
+# ---- the bare carbon / metal atlas: the source, logos printed on the carbon replaced by weave copied from along its own
+# stripes (the 45 deg weave repeats along x + y = const), from the nearest offset that lands on carbon
+carb = a.copy()
 hole = nd.binary_dilation(cls_logo, iterations=2) & ~cls_panel & ~cls_part
 ys, xs = np.nonzero(hole); done = np.zeros(len(ys), bool)
 for d in (120, -120, 240, -240, 360, -360, 480, -480, 720, -720):
     y2, x2 = ys - d, xs + d
     ok = ~done & (y2 >= 0) & (y2 < a.shape[0]) & (x2 >= 0) & (x2 < a.shape[1])
     ok[ok] &= ~hole[y2[ok], x2[ok]] & ~cls_panel[y2[ok], x2[ok]] & ~cls_part[y2[ok], x2[ok]]
-    mask[ys[ok], xs[ok]] = mask[y2[ok], x2[ok]]; done |= ok
-if (~done).any(): mask[ys[~done], xs[~done]] = np.median(mask[~cls_panel & ~hole], axis=0)
+    carb[ys[ok], xs[ok]] = carb[y2[ok], x2[ok]]; done |= ok
+if (~done).any(): carb[ys[~done], xs[~done]] = np.median(carb[~cls_panel & ~hole], axis=0)
+carb[cls_panel] = np.median(carb[~cls_panel & ~hole & ~cls_part], axis=0)   # no livery color bleeds into a carbon face's edge
+# ---- the paint mask: detail = luminance / its local mean, measured over the plain panel only (logos and their outlines
+# masked out of both, so they leave no halo), the logo areas filled from the detail around them
+L = a.mean(2)
+logo = cls_panel & ~navy & (mx > 45)                                   # colored or light texels on a panel: logos, text, numbers
+logo = nd.binary_dilation(logo, iterations=6) & cls_panel              # with their dark outlines and anti-aliasing
+valid = cls_panel & ~logo
+w = valid.astype(np.float32)
+base = nd.gaussian_filter(L * w, 18) / np.maximum(nd.gaussian_filter(w, 18), 1e-6)
+det = np.clip((L + 3) / (base + 3), 0.3, 1.6)
+# inside a logo: no detail of its own (flat), and the panel's level from the nearest plain texel (no halo, no ghost)
+_, (iy, ix) = nd.distance_transform_edt(~valid, return_indices=True)
+base = np.where(valid, base, base[iy, ix])
+det = np.where(logo, 1.0, det)
+det = np.where(cls_panel, det, 1.0)
+# the panel's large-scale shading (the source's own baked light, relative to the panel's mean) stays too
+shade = np.clip((base + 3) / (np.median(L[valid]) + 3), 0.6, 1.25)
+mask = np.empty_like(a)
+mask[:] = carb * 0.9
+mask[cls_panel] = (228.0 * det * shade)[cls_panel][:, None]
 save(mask, 'f1_body_mask.png', 2048)
-print('body mask: panels', int(cls_panel.sum()), 'logos on carbon', int(cls_logo.sum()), 'gray parts', int((keep_metal | cls_part).sum()))
+save(carb, 'f1_body_carbon.png', 2048)
+cls = np.where(cls_panel, 0, np.where(cls_part | keep_metal, 2, 1)).astype(np.uint8)
+cls[keep_metal] = 2
+Image.fromarray(cls[::-1] * 100).resize((1024, 1024), Image.NEAREST).save(os.path.join(OUT, 'f1_body_class.png'))
+print('body: panels', int(cls_panel.sum()), 'logo texels on panels', int(logo.sum()), 'logos on carbon', int(cls_logo.sum()), 'gray parts', int((keep_metal | cls_part).sum()))
 
 # ---------------------------------------------------------------- tires: maker / tread name out of the sidewall bands
 t = load('3')

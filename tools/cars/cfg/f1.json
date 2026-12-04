@@ -20,7 +20,8 @@
   ["RAINLIGHT|FER_BLGLOWA", "lamp_tail"],
   ["\\|mirrors$", "mirror"],
   ["\\|glass$", "glass"],
-  ["carbon_fiber|cockpit_cf|steering_carbon", "carbon"],
+  ["carbon_fiber|cockpit_cf|steering_carbon|carbon_body", "carbon"],
+  ["\\|metal_body", "textured"],
   ["CLEARLED|sw_decals|digi_speed|generic_lcd|int_digi_inds|int_infopod|steeringwheel|\\|cockpit$", "interior"],
   ["\\|body(_0)?$", "paint"],
   ["\\|Metal$", "chrome"],
@@ -31,6 +32,8 @@
   "^tire:": {"base": "f1_tire"},
   "^(wheel|rim):rb_rims": {"base": "f1_rims"},
   "^textured:generic_main": {"base": "f1_generic"},
+  "^carbon:carbon_body": {"base": "f1_body_carbon"},
+  "^textured:metal_body": {"base": "f1_body_carbon"},
   "^disc:BRAKE": {"base": "f1_generic"},
   "^interior:cockpit$": {"base": "f1_cockpit"}
  }

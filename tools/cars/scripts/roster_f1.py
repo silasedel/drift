@@ -19,8 +19,8 @@ R = {
    spec=dict(drivetrain='RWD', powerKW=560, torqueNm=310, massKg=640, redline=18000, idle=4500, cylinders=8, turbo=False, engine='v8', layout='mid', weightFront=0.46,
              gears=7, topKmh=330, zeroTo100=2.6, tireF='245/660R13', tireR='325/660R13',
              tune=dict(torquePeak=0.8, powerPeak=0.97, torqueLow=0.6)),
-   paints=P(('Midnight Navy Matte', '#161c2e', 'matte'), ('Graphite Matte', '#2b2e33', 'matte'), ('Gunmetal', '#3d4249', 'metallic'),
-            ('Race White', '#e9eae6', 'solid'), ('Signal Red', '#b3121a', 'solid'), ('Deep Teal', '#0f4a50', 'metallic'))),
+   paints=P(('Racing Red', '#b3101b', 'metallic'), ('Racing Silver', '#aeb3b8', 'metallic'), ('Midnight Navy', '#18213a', 'metallic'),
+            ('Racing Green', '#0f3d27', 'metallic'), ('Papaya Orange', '#e5650f', 'metallic'), ('Gunmetal', '#3d4249', 'metallic'))),
 }
 
 INFO = {

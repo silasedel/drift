@@ -160,6 +160,7 @@ async function pose(src, fit) {
   root.updateMatrixWorld(true);
   // rest pose: world quaternions and the rest vectors the targets are expressed against
   for (const b of Object.values(bones)) b.userData.q0 = b.getWorldQuaternion(new THREE.Quaternion());
+  const helmetRest = fit.helmet && B('Head') ? B('Head').matrixWorld.clone().invert().multiply(root.matrixWorld) : null;   // [f1] scene -> Head bone (rest)
   const rest = {}; for (const [k, b] of Object.entries(bones)) rest[k] = wp(b);
   const UP = V(0, 1, 0), FWD = V(0, 0, -1), BACK = V(0, 0, 1);
   const len = (a, b) => rest[a].distanceTo(rest[b]);
@@ -317,27 +318,25 @@ async function pose(src, fit) {
     out.push({ geo: ng, mat: mats.length > 1 ? mats : mats[0] });
   }
   if (HC.n) I.head = { c: HC.clone().divideScalar(HC.n).toArray().map((x) => +x.toFixed(3)), back: +HC.back.toFixed(3), top: +HC.top.toFixed(3) };
-  if (fit.helmet) out.push(...helmet(B('Head'), B('HeadTop_End')));
+  if (helmetRest) { B('Head').updateWorldMatrix(true, false); out.push(...(await helmetParts(B('Head').matrixWorld.clone().multiply(helmetRest)))); }
   return out;
 }
-// [f1] fit.helmet (the open-cockpit formula car): a plain full-face helmet, no markings: a white shell open at the neck and a
-// dark visor band, over the posed head (level, facing the car's nose), in the same car body frame as the baked figure
-let helmetMats = null;
-function helmet(head, top) {
-  if (!head) return [];
-  helmetMats = helmetMats || [
-    new THREE.MeshPhysicalMaterial({ name: 'driver:helmet', color: 0xe6e7e4, roughness: 0.32, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.08 }),
-    new THREE.MeshPhysicalMaterial({ name: 'driver:visor', color: 0x07090c, roughness: 0.06, metalness: 0.5, clearcoat: 1, clearcoatRoughness: 0.03 }),
-  ];
-  const h = wp(head), up = top ? wp(top).sub(h).normalize() : V(0, 1, 0);
-  const back = V(0, 0, 1).addScaledVector(up, -up.z).normalize(), right = up.clone().cross(back).normalize();
-  const c = h.clone().addScaledVector(up, top ? wp(top).distanceTo(h) * 0.45 : 0.09).addScaledVector(back, -0.04);   // (the face is ahead of the head bones' axis)
-  const M = new THREE.Matrix4().makeBasis(right, up, back).setPosition(c), R0 = 0.136;   // (a real helmet: ~0.27 m wide, 0.29 tall, 0.31 long)
-  const shell = new THREE.SphereGeometry(R0, 36, 24, 0, Math.PI * 2, 0, Math.PI * 0.86);
-  shell.scale(1, 1.05, 1.13);
-  const visor = new THREE.SphereGeometry(R0 * 1.012, 28, 8, Math.PI * 1.5 - 0.62, 1.24, Math.PI * 0.37, Math.PI * 0.17);
-  visor.scale(1, 1.05, 1.13);
-  return [[shell, 0], [visor, 1]].map(([g, k]) => { g.applyMatrix4(M); g.computeBoundingSphere(); return { geo: g, mat: helmetMats[k] }; });
+// [f1] fit.helmet (the open-cockpit formula car): the racer's own full-face helmet (public/drift/driver/racer_helmet.glb, built
+// by tools/driver/racer_helmet.py from the same download: plain charcoal and white, no logos, the visor black), carried rigidly
+// by the posed Head bone, in the same car body frame as the baked figure. Loaded only for a car that asks for it.
+let helmetP = null;
+function helmetParts(M) {
+  helmetP = helmetP || new GLTFLoader().loadAsync(BASE + 'racer_helmet.glb').then((g) => {
+    g.scene.updateMatrixWorld(true); const parts = [];
+    g.scene.traverse((o) => {
+      if (!o.isMesh) return;
+      const m0 = o.material, mat = new THREE.MeshPhysicalMaterial({ name: 'driver:helmet', map: m0.map || null, normalMap: m0.normalMap || null, roughness: 0.3, metalness: 0.05, clearcoat: 1, clearcoatRoughness: 0.05 });
+      if (mat.map) mat.map.colorSpace = THREE.SRGBColorSpace;
+      parts.push({ geo: o.geometry.clone().applyMatrix4(o.matrixWorld), mat });
+    });
+    return parts;
+  }).catch((e) => { console.warn('[driver] no helmet', e); return []; });
+  return helmetP.then((parts) => parts.map((p) => { const g = p.geo.clone().applyMatrix4(M); g.computeBoundingSphere(); return { geo: g, mat: p.mat }; }));
 }
 // a world-space axis in a bone's parent frame is what premultiply needs on its local quaternion
 function _v3(bone, axisW) {
