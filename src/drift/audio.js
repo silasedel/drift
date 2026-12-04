@@ -31,7 +31,7 @@
  * driving, e.g. `__game.audio.tune.crackle = 0.5`. Everything is read every frame, nothing needs a restart.
  */
 export const TUNE = {
-  engine: 0.84,   // whole engine voice ([mix] -1.5 dB under the drive music)
+  engine: 0.71,   // whole engine voice ([mix] -1.5 dB under the drive music)
   intake: 1,      // pulse-gated induction/combustion roar (raise if the engine sounds like a synth, lower if hissy)
   tick: 1,        // valve-train tick at idle (lower if idle sounds diesel-like)
   crackle: 1,     // overrun burble bed
@@ -39,7 +39,7 @@ export const TUNE = {
   whistle: 1,     // turbo compressor whistle
   blowoff: 1,     // blow-off / flutter on lift
   wastegate: 1,   // wastegate roar at full boost
-  pops: 0.84,     // 'pop' / 'backfire' one-shots and the recorded overrun crackle ([mix] -1.5 dB)
+  pops: 0.71,     // 'pop' / 'backfire' one-shots and the recorded overrun crackle ([mix] -1.5 dB)
   limiter: 1,     // depth of the rev-limiter stutter (0 = just holds at the limit, 1.6 = hard cut)
   shift: 1,       // gearbox sounds and the size of the torque gap / kick around a shift
   squeal: 1,      // pitched tire howl
