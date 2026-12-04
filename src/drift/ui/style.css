@@ -304,6 +304,9 @@ canvas#game { position: fixed; inset: 0; width: 100vw; height: 100vh; display: b
 /* [ui] nothing on the controller selects, magnifies or pops a callout under a thumb (the code box excepted) */
 .pd-root, .pd-root * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 .pd-root .fm-codein { -webkit-user-select: text; user-select: text; }
+/* [hx] iPhone haptics (ui/haptics.js): a transparent real switch over each button; lifting the finger off it ticks */
+.hx-sw { position: absolute; inset: 0; z-index: 3; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; opacity: 0; cursor: pointer; touch-action: none; -webkit-tap-highlight-color: transparent; }
+.pd-root.nohx .hx-sw { display: none; }
 .pd-root.rot { --st: var(--safe-r); --sb: var(--safe-l); --sl: var(--safe-t); --sr: var(--safe-b); }
 .pd-root.rot .pd-stage { inset: auto; left: 50%; top: 50%; width: 100vh; height: 100vw; transform: translate(-50%, -50%) rotate(90deg); }
 .pd-connect { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.8rem; padding: 1rem calc(var(--sr) + 1.5rem) 1rem calc(var(--sl) + 1.5rem); text-align: center; }

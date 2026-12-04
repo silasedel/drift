@@ -71,8 +71,11 @@ export function artBg(el, file) {
 }
 
 // ------------------------------------------------------------------------------------------------ widgets
+// [hx] a touch on an iPhone haptic switch laid over a control (ui/haptics.js) keeps its default: WebKit's switch takes the
+// touch on touchstart and ticks on touchend. Scrolling and zoom stay off through touch-action and noZoom().
+const onSwitch = (e) => !!(e.target && e.target.classList && e.target.classList.contains('hx-sw'));
 const noTouchDefault = (el) => {
-  el.addEventListener('touchstart', (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false });
+  el.addEventListener('touchstart', (e) => { if (e.cancelable && !onSwitch(e)) e.preventDefault(); }, { passive: false });
   el.addEventListener('contextmenu', (e) => e.preventDefault());
 };
 const release = (el, fn) => { el.addEventListener('pointerup', fn); el.addEventListener('pointercancel', fn); el.addEventListener('lostpointercapture', fn); };
@@ -118,7 +121,7 @@ export function makeHandbrake(parent, { onChange, artFile } = {}) {
   const H = { el, on: false, id: null };
   const set = (b) => { if (b === H.on) return; H.on = b; el.classList.toggle('on', b); onChange && onChange(b); };
   noTouchDefault(el);
-  el.addEventListener('pointerdown', (e) => { if (H.id !== null) return; e.preventDefault(); e.stopPropagation(); H.id = e.pointerId; capture(el, e); set(true); });
+  el.addEventListener('pointerdown', (e) => { if (H.id !== null) return; if (!onSwitch(e)) e.preventDefault(); e.stopPropagation(); H.id = e.pointerId; capture(el, e); set(true); });
   release(el, (e) => { if (e.pointerId !== H.id) return; H.id = null; set(false); });
   H.reset = () => { H.id = null; set(false); };
   return H;
@@ -129,7 +132,7 @@ export function makeButton(parent, cls, html, down, up) {
   const el = h('div', 'tb ' + cls, parent, html);
   let id = null;
   noTouchDefault(el);
-  el.addEventListener('pointerdown', (e) => { if (id !== null) return; e.preventDefault(); e.stopPropagation(); id = e.pointerId; capture(el, e); el.classList.add('on'); down && down(e); });
+  el.addEventListener('pointerdown', (e) => { if (id !== null) return; if (!onSwitch(e)) e.preventDefault(); e.stopPropagation(); id = e.pointerId; capture(el, e); el.classList.add('on'); down && down(e); });
   release(el, (e) => { if (e.pointerId !== id) return; id = null; el.classList.remove('on'); up && up(e); });
   return el;
 }

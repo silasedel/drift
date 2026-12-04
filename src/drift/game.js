@@ -887,7 +887,13 @@ export class Game {
     if (!(this.run && this.run.fall)) v.y = this._air && this._air.live ? this._air.y : damp(v.y ?? v.groundY, v.groundY ?? 0, 30, dt);   // [coll] (the fall sets its own height); [isl4] the vertical model's height on `air` maps
     if (this._air && this._air.live) this.airFrame(dt, v);
     // feedback
-    if (impactMax > 0.5) { this.shake = Math.max(this.shake, clamp(impactMax / 6, 0.15, 1)); this.audio.play(impactMax > 3 ? 'crash' : 'scrape', { intensity: clamp(impactMax / 8, 0.1, 1), wall: (MAPS[this.mapId].road || {}).barrier, pos: { x: this._hitX ?? v.x, y: (v.y || 0) + 0.4, z: this._hitZ ?? v.z } }); this._hitX = this._hitZ = undefined; this.remote.haptic(impactMax > 3 ? 200 : 40); this._woke && navigator.vibrate && navigator.vibrate(impactMax > 3 ? 80 : 20); }
+    if (impactMax > 0.5) { this.shake = Math.max(this.shake, clamp(impactMax / 6, 0.15, 1)); this.audio.play(impactMax > 3 ? 'crash' : 'scrape', { intensity: clamp(impactMax / 8, 0.1, 1), wall: (MAPS[this.mapId].road || {}).barrier, pos: { x: this._hitX ?? v.x, y: (v.y || 0) + 0.4, z: this._hitZ ?? v.z } }); this._hitX = this._hitZ = undefined; this._woke && navigator.vibrate && navigator.vibrate(impactMax > 3 ? 80 : 20); }
+    { // [hx] the phone controller: a hit is one jolt sized by the impact (at most 4 a second unless a harder one comes); a wall
+      // scrape is a grind (wl) and wheels on a kerb a patter (kb), both streamed with the dash below
+      const now = performance.now();
+      if (impactMax > 1.2 && (now - (this._hxT || 0) > 250 || impactMax > (this._hxI || 0) * 1.6)) { this._hxT = now; this._hxI = impactMax; this.remote.haptic(Math.round(clamp(30 + impactMax * 30, 30, 220))); }
+      this._hxW = Math.max((this._hxW || 0) - dt * 4, clamp((impactMax - 0.4) / 2.6, 0, 1));
+    }
     for (const e of sc.events) { if (!this.run.free) this.hud.popup(e.text, e.kind); this.audio.play(e.kind === 'bank' ? 'bank' : e.kind === 'fail' ? 'fail' : 'combo', { intensity: clamp(sc.mult / 8, 0.1, 1) }); }
     sc.events.length = 0;
     this.level.onSoftHit = (k, broke) => this.audio.play('cone', { intensity: broke ? 0.75 : 0.22 + 0.3 * k, pos: { x: v.x, y: (v.y || 0) + 0.3, z: v.z } });
@@ -899,7 +905,8 @@ export class Game {
     if (this.smoke && this.model.taillights && MAPS[this.mapId].night) { const tl = this.model.taillights; for (let i = 0; i < 2 && i < tl.length; i++) { _v.copy(tl[i]); this.model.root.localToWorld(_v); this.smoke.setLight(i, _v, (this._tlc || (this._tlc = new THREE.Color())).setRGB(1, 0.1, 0.05).multiplyScalar(0.1 + v.brake * 0.45), 3.6); } }
     this.audio.update && this.audio.update(dt, { rpm: v.rpm, throttle: v.throttle, load, speed: v.speed, slip: this._slipN || (this._slipN = [0, 0, 0, 0]), surface: v.surf[2] === 'road' || v.surf[2] === 'kerb' ? 'road' : v.surf[2] === 'sand' ? 'sand' : 'grass', limiter: v.limiter, boost: v.S.turbo ? v.boost : 0, inside: this.cam.mode === 'hood', surfaces: v.surf, wet: (MAPS[this.mapId].road || {}).wet || 0, handbrake: v.handbrake, clutch: !!inp.clutch, ...this.earProbe(dt, v), water: road.track && road.track.val('river', v.hintS) > 0.5 ? clamp(1 - Math.abs((v.t || 0) - road.track.val('riverT', v.hintS)) / 60, 0, 1) : 0 });
     for (let i = 0; i < 4; i++) this._slipN[i] = clamp((v.slipV[i] - 1.5) / 10, 0, 1);
-    this.remote.hud(dt, { spd: Math.round(v.speed * 3.6), gear: v.gear, rpm01: +rpm01.toFixed(2), score: sc.score + Math.round(sc.chain), mult: sc.mult, pr: this.run && (this.run.free || this.run.circuit) ? 1 : 0, slip: +Math.max(this._slipN[2], this._slipN[3]).toFixed(2), ang: Math.round(sc.angle || 0), drift: sc.drifting ? 1 : 0, grade: sc.grade || '', man: this.settings.transmission === 'manual' ? 1 : 0, lim: v.limiter ? 1 : 0, red: v.S.redline, unit: this.settings.units === 'mph' ? 'mph' : 'kmh' });
+    const kerbN = (v.surf[0] === 'kerb') + (v.surf[1] === 'kerb') + (v.surf[2] === 'kerb') + (v.surf[3] === 'kerb');
+    this.remote.hud(dt, { kb: v.speed > 2 ? +(kerbN / 4 * clamp(v.speed / 25, 0.25, 1)).toFixed(2) : 0, wl: +(this._hxW || 0).toFixed(2), spd: Math.round(v.speed * 3.6), gear: v.gear, rpm01: +rpm01.toFixed(2), score: sc.score + Math.round(sc.chain), mult: sc.mult, pr: this.run && (this.run.free || this.run.circuit) ? 1 : 0, slip: +Math.max(this._slipN[2], this._slipN[3]).toFixed(2), ang: Math.round(sc.angle || 0), drift: sc.drifting ? 1 : 0, grade: sc.grade || '', man: this.settings.transmission === 'manual' ? 1 : 0, lim: v.limiter ? 1 : 0, red: v.S.redline, unit: this.settings.units === 'mph' ? 'mph' : 'kmh' });
   }
 
   // put the 3D model where the physics says
