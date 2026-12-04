@@ -401,6 +401,37 @@ async function buildTunnels(level, A) {
     // the look's cool shadow tint is for open-air shade: under the lamps it would turn the whole tunnel blue-black
     const gu = level.renderer && level.renderer.grade && level.renderer.grade.uShadowTint; if (gu) { if (!tint0) tint0 = gu.value.clone(); gu.value.copy(tint0).multiplyScalar(kNow); }
   });
+  // ---- [tunlights] the ground's height map is coarser than the trench round each shell: sampled between the trench floor and the
+  // hillside above it, the terrain drew slabs of snowy slope across the walkways, the road and the lining (stacked layers at the
+  // portals). Inside each bore, below its crown, the terrain is cut away; the lining, the shell and the cap are the ground there.
+  if (level.terrain && level.terrain.material) {
+    const MAXS = 48, segs = [], ys = [], boxes = [];
+    for (const R of runs) {
+      const n = Math.min(MAXS - segs.length, Math.max(1, Math.ceil((R.s1 - R.s0 + 1) / 10))), pts = [];
+      for (let k = 0; k <= n; k++) { const s = R.s0 - 0.5 + (R.s1 - R.s0 + 1) * k / n; pts.push([tr.x(s), tr.z(s), tr.y(s)]); }
+      const bx = [Infinity, Infinity, -Infinity, -Infinity];
+      for (let k = 0; k < n; k++) { const a = pts[k], b = pts[k + 1]; segs.push(new THREE.Vector4(a[0], a[1], b[0], b[1])); ys.push(new THREE.Vector4(a[2], b[2], k === 0 ? 1 : 0, k === n - 1 ? 1 : 0)); /* z, w: the run's open ends (no round cap past the portals) */ for (const p of [a, b]) { bx[0] = Math.min(bx[0], p[0]); bx[1] = Math.min(bx[1], p[1]); bx[2] = Math.max(bx[2], p[0]); bx[3] = Math.max(bx[3], p[1]); } }
+      boxes.push(new THREE.Vector4(bx[0] - 14, bx[1] - 14, bx[2] + 14, bx[3] + 14));
+    }
+    while (segs.length < MAXS) { segs.push(new THREE.Vector4(1e7, 1e7, 1e7, 1e7)); ys.push(new THREE.Vector4()); }
+    while (boxes.length < 4) boxes.push(new THREE.Vector4(1e7, 1e7, -1e7, -1e7));
+    const rCut = Math.max(...runs.map((R) => E((R.s0 + R.s1) / 2) + 0.6)) + 1.45;   // the shell's outer face
+    const TU = { uTnSeg: { value: segs }, uTnY: { value: ys }, uTnBox: { value: boxes.slice(0, 4) }, uTnR: { value: rCut } };
+    chainCompile(level.terrain.material, (sh) => {
+      if (!sh.fragmentShader.includes('varying vec3 vAtW')) return;
+      Object.assign(sh.uniforms, TU);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nuniform vec4 uTnSeg[${MAXS}]; uniform vec4 uTnY[${MAXS}]; uniform vec4 uTnBox[4]; uniform float uTnR;`)
+        .replace('#include <clipping_planes_fragment>', /* glsl */`#include <clipping_planes_fragment>
+          { vec2 q = vAtW.xz; bool inB = false;
+            for (int b = 0; b < 4; b++) { vec4 B = uTnBox[b]; if (q.x > B.x && q.y > B.y && q.x < B.z && q.y < B.w) inB = true; }
+            if (inB) for (int k = 0; k < ${MAXS}; k++) {
+              vec4 S = uTnSeg[k], Y = uTnY[k]; vec2 ab = S.zw - S.xy; float hu = dot(q - S.xy, ab) / max(dot(ab, ab), 1e-4), h = clamp(hu, 0.0, 1.0);
+              if ((Y.z > 0.5 && hu < 0.0) || (Y.w > 0.5 && hu > 1.0)) continue;
+              float yr = mix(Y.x, Y.y, h);
+              if (distance(q, S.xy + ab * h) < uTnR && vAtW.y < yr + ${(SPRING + RV + 0.4).toFixed(2)} && vAtW.y > yr - 3.0) discard;
+            } }`);
+    }, 'sakTunCut');
+  }
   level.sakuraTunnel = { lamps: lampCount, runs: runs.length };
   return runs.length;
 }

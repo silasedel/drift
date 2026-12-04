@@ -540,8 +540,8 @@ export async function dressHarbor(level, A) {
   }
   if (strips.length) {   // [tunlights] the luminaires and their light (the stand-in: one source on the axis under every other pair)
     await tunnelBars(level, A, strips, { name: 'harbor:tunnel' });
-    const spots = []; for (let k = 0; k < strips.length; k += 4) { const q = strips[k], c = P(q.s + 3.25, 0); spots.push(new THREE.Vector3(c.x, q.p.y - 1.6, c.z)); }
-    tunnelLight(level, spots, 60, 18);
+    const spots = []; for (let k = 0; k < strips.length; k += 4) { const q = strips[k], c = P(q.s + 3.25, 0); spots.push(new THREE.Vector3(c.x, q.p.y - 2.8, c.z)); }
+    tunnelLight(level, spots, night ? 40 : 14, 18);
   }
   const inst = async (name, list, o = {}) => {
     if (!A || !list.length) return 0; const parts = await A.loadPropMeshes(name).catch(() => []); if (!parts.length) return 0;

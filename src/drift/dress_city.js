@@ -492,8 +492,9 @@ export async function dressCity(level, A) {
     for (let s = tun.s0; s < tun.s1; s += 4) {
       const p = P(s, 0), e = E(s), k = Math.round((s - tun.s0) / 4);
       for (const sd of [-1, 1]) {
-        const rl = P(s, sd * (e + WK - 0.12)); box(rl.x, p.y + 0.25 + 0.55, rl.z, 0.05, 1.1, 4.0, p.h, 0x9aa0a4, 0.9);                 // railing posts and rail (pipe, galvanised)
-        if (k % 2 === 0) { const rp = P(s, sd * (e + WK - 0.12)); box(rp.x, p.y + 0.25 + 1.12, rp.z, 0.07, 0.07, 4.0, p.h, 0xb4b8bc, 1); }
+        // [tunlights] the walkway's handrail: a galvanised post every 4 m, a top and a knee rail running through (was a solid 4 m panel)
+        const rl = P(s, sd * (e + WK - 0.12)); box(rl.x, p.y + 0.25 + 0.55, rl.z, 0.05, 1.1, 0.05, p.h, 0x9aa0a4, 0.9);
+        for (const [hy, th] of [[1.12, 0.06], [0.6, 0.045]]) box(rl.x, p.y + 0.25 + hy, rl.z, th, th, 4.02, p.h, 0xb4b8bc, 1);
         if (k % 12 === 3) { const fc = P(s, sd * (e + WK + 0.02)); box(fc.x, p.y + 1.45, fc.z, 0.12, 1.0, 0.8, p.h, 0xb3241c, 1); glows.push([P(s, sd * (e + WK - 0.04)).x, p.y + 1.45, P(s, sd * (e + WK - 0.04)).z, 0.06, 0xff6040, 2]); }   // fire-hose cabinet
         if (k % 12 === 9) { const es = P(s, sd * (e + WK - 0.02)); box(es.x, p.y + 2.6, es.z, 0.06, 0.32, 0.9, p.h, 0x0e7a3a, 1); glows.push([es.x, p.y + 2.6, es.z, 0.14, 0x30ff80, 3]); }   // emergency exit sign
         const ls = P(s, sd * (e + WK - 0.95)); strips.push([ls.x, p.y + H - 0.03, ls.z, p.h]);                                       // [city2] luminaire row (conduit every 4 m, a fitting every 12 m)
@@ -637,7 +638,7 @@ async function tunnelShell(level, A, tun, P, E, H, WK, strips, walkTo = {}) {
     const m = new THREE.Mesh(geo, mat); m.receiveShadow = true; m.castShadow = false; m.frustumCulled = true; m.name = 'city:tunnel-' + name; level.root.add(m); return m;
   };
   const grime = (s, y) => { const h = Math.sin(s * 0.37) * 0.5 + Math.sin(s * 1.13 + 2) * 0.3; return Math.min(1, 0.55 + 0.45 * Math.min(1, (y - 0.25) / 1.4)) * (y > H - 1.2 ? 0.86 + 0.08 * h : 1) * (0.95 + 0.05 * h); };
-  const tileM = new THREE.MeshStandardMaterial({ map: tileTex, emissiveMap: tileTex, emissive: 0xfff4e4, emissiveIntensity: 0.04, vertexColors: true, roughness: 0.22, metalness: 0, envMapIntensity: 0.9, side: THREE.DoubleSide });   // [tunlights] a faint glaze glow only: the fittings' light on the tiles is the lamp stand-in
+  const tileM = new THREE.MeshStandardMaterial({ map: tileTex, emissiveMap: tileTex, emissive: 0xfff4e4, emissiveIntensity: 0.1, vertexColors: true, roughness: 0.22, metalness: 0, envMapIntensity: 0.9, side: THREE.DoubleSide });   // [tunlights] a faint glaze glow only: the fittings' light on the tiles is the lamp stand-in
   const concM = new THREE.MeshStandardMaterial({ color: 0xa8a49c, emissive: 0x9a968e, emissiveIntensity: 0.05, roughness: 0.9, metalness: 0, vertexColors: true, side: THREE.DoubleSide });
   if (conc) { concM.map = conc.map; concM.normalMap = conc.normalMap; concM.normalScale = new THREE.Vector2(0.35, 0.35); concM.roughnessMap = conc.armMap; }
   const walkM = new THREE.MeshStandardMaterial({ color: 0x8e8b86, roughness: 0.95, metalness: 0, vertexColors: true, side: THREE.DoubleSide });
@@ -674,10 +675,10 @@ async function tunnelShell(level, A, tun, P, E, H, WK, strips, walkTo = {}) {
   for (let k = 0; k <= nP; k++) {
     const s = tun.s0 + 2 + (len - 4) * k / nP, p = P(s, 0), e = E(s), fwd = new THREE.Vector3(Math.sin(p.h), 0, Math.cos(p.h));
     for (const sd of [-1, 1]) { const q = P(s, sd * (e + WK - 0.95)); lums.push({ p: new THREE.Vector3(q.x, p.y + H - 0.03, q.z), fwd, down: DOWN, drop: 0.25 }); }
-    if (k % 2 === 0) tunSpots.push(new THREE.Vector3(p.x, p.y + H - 0.9, p.z));
+    if (k % 2 === 0) tunSpots.push(new THREE.Vector3(p.x, p.y + H - 3.0, p.z));   // well under the soffit: no hot spots on it
   }
   await tunnelBars(level, A, lums, { name: 'city:tunnel' });
-  tunnelLight(level, tunSpots, 60, 18);
+  tunnelLight(level, tunSpots, 230, 18);
 }
 
 // [new2] Neon on the shopfronts: a few of the SHOPS runs get a made-up name in glass tubes over the door (one canvas atlas,

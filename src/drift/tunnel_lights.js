@@ -70,8 +70,10 @@ export async function tunnelBars(level, A, list, o = {}) {
   return centres;
 }
 
-/** The fittings' light on the world: one stand-in source per `every` fittings (the stand-in grid keeps <= 6 sources per cell), placed
- *  `below` m under them, plus `n` real lights for the car. full = intensity of one source. */
+/** The fittings' light on the world: the stand-in sources at `spots` (keep them >= 12 m apart: the stand-in grid holds <= 6 sources
+ *  per cell), plus `n` real lights for the car. full = intensity of one source. */
 export function tunnelLight(level, spots, full, reach, n = 4) {
-  if (spots.length) lampPool(level, spots, TUN_COL, full, n, reach);
+  if (!spots.length) return;
+  const n0 = level.lamps ? level.lamps.length : 0; lampPool(level, spots, TUN_COL, full, n, reach);
+  if (level.lamps) level.lamps.splice(n0);   // the car's lights are not halo sources (a map without lamp heads would glow them in its fog)
 }
