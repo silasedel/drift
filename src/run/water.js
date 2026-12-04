@@ -167,7 +167,7 @@ export function createWater(track, terrain, env, biome) {
         }
         #endif`);
   };
-  if (sea) mat.defines = { ...mat.defines, TD_SEA: 1 };            // [td] the open sea skips the march for valley walls in the mirror: it fills the view and has none
+  if (sea) { mat.defines = { ...mat.defines, TD_SEA: 1 }; mat.polygonOffset = true; mat.polygonOffsetFactor = -1; mat.polygonOffsetUnits = -4; }   // [isl4] where the shore sinks under the sea the water wins the depth test outright (no shimmering beach line far off)            // [td] the open sea skips the march for valley walls in the mirror: it fills the view and has none
   if (sea && sea.glitter) mat.defines = { ...mat.defines, TD_GLIT: 1 };   // [cc] open-ocean swell and sun glitter
   mat.customProgramCacheKey = () => (sea ? (sea.glitter ? 'tg-water-v2-sea-glit' : 'tg-water-v2-sea') : 'tg-water-v2');
   const mesh = new THREE.Mesh(geo, mat);

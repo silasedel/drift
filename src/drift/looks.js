@@ -167,8 +167,8 @@ const ATMO = {
   // but open shade, sea haze low on the water, weathered tarmac with a sun sheen
   island: { sunDir: sun(58, 8), panoYaw: 180, panoLift: 0, panoSat: 0.75, panoGain: 0.74, sunOverPano: 1, sunOverGlow: 1.2, sunOverSize: 0.6, panoDrift: 0.0002, cloudOver: 0.22, cloudOverScale: 1.1, cloudOverSpeed: 0.002, skyCloudLit: 0xffe0b4, skyCloudDark: 0x8a8088,
     sunIntensity: 6.4, sunColor: 0xffc27e, ambient: 0.75, hemiSky: 0xaab2bc, hemiGround: 0x3e3c2c, envIntensity: 0.45, envTint: [0.97, 0.98, 1.0], envSat: 0.55,
-    fogColor: 0xa8b0b6, fogSun: 0xffc890, fogDensity: 0.00012, fogFalloff: 0.009, fogUniform: 0.00004, fogSunAmt: 0.8, fogSunPow: 8, fogMax: 0.75, haze: 1.1, hazeIso: 0.1, sunRays: 0.9, rayAir: 140,
-    mist: 0.0014, mistFall: 0.03, mistBase: -20, mistColor: 0xd0ccc4, hazeNoise: 0.45, hazeNoiseScale: 28, skyAureole: 0.6, skyAureoleW: 9,
+    fogColor: 0xa8b4c0, fogSun: 0xffc890, fogDensity: 0.00004, fogFalloff: 0.009, fogUniform: 0.00001, fogSunAmt: 0.8, fogSunPow: 8, fogMax: 0.6, haze: 0.9, hazeIso: 0.1, sunRays: 0.9, rayAir: 140,   // [isl4] clearer air: the far islands, the volcano and the boats read at 5-7 km under a gentle blue tint (was 0.00012 / 0.00004 / 0.75 / 1.1)
+    mist: 0.00015, mistFall: 0.05, mistBase: -20, mistColor: 0xc8ccd0, hazeNoise: 0.3, hazeNoiseScale: 28, skyAureole: 0.6, skyAureoleW: 9,   // [isl4] the sea mist a thin layer on the water, not a white wall (was 0.0014, falling 0.03/m)
     saturation: 0.9, vibrance: 0.06, lookSat: 1.1, contrast: 1.14, shadowTint: [-0.002, 0.0, 0.004], highTint: [0.03, 0.014, -0.016], whiteBalance: [1.02, 1.0, 0.97],
     bloom: [0.18, 0.7, 0.95], flare: 0.8, flareGhosts: 0, roadGloss: 0.45, roadWear: 1, exposure: 0.64 },
   // light touch: a faint marine layer under the cliffs (Coastal Cliffs keeps its photo look), a little low dust in the

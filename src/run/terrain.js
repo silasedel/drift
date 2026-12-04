@@ -121,6 +121,9 @@ const VALLEY = /* glsl */`
 // all round (uVolR: radius of the foot per bearing), radial erosion gullies that branch on the way down, a crater with a
 // breached rim, and a few parasitic cinder cones on the lower flanks.
 const VOLC_FN = /* glsl */`
+#ifdef TG_SINK
+  uniform vec4 uSink, uSink2;   // [isl4] the baked field's bounds (x0, z0, x1, z1); the sea floor it sinks to, the width of the fall (m)
+#endif
 #ifdef TG_VOLC
   uniform vec4 uVolc;    // centre x, z, summit height above the foot (m), -
   uniform vec4 uVolc2;   // crater radius (share of the foot radius), crater depth (m), gully depth (m), profile exponent
@@ -327,6 +330,12 @@ const HEIGHT_FN = CITY_GLSL + VOLC_FN + /* glsl */`
       h = mix(h, min(h, v.floorY), k) - dr*k + crag - min(max(v.d - e0 - cw*1.25, 0.0) * 0.08, 6.0) * k;
       #endif
     }
+    #ifdef TG_SINK
+    // [isl4] an island: whatever the field holds at its edge goes down under the sea before it gets there (the clipmap
+    // repeats the edge out to the horizon: land at the edge became endless flats awash at sea level, fighting the water)
+    { vec2 e2 = min(wp - uSink.xy, uSink.zw - wp); float de = min(e2.x, e2.y) + (fbm(wp * 0.006 + 13.0, 3) - 0.5) * uSink2.y * 0.6;
+      h = mix(uSink2.x, h, smoothstep(uSink2.y * 0.15, uSink2.y, de)); }
+    #endif
     return h;
   }
 `;
@@ -658,6 +667,7 @@ export class Terrain {
       if (V.smoothRoad) { const E = this._roadSurface(tr, iA, iB, ox, oz, nx * cell, nz * cell); const et = new THREE.DataTexture(E.data, E.w, E.h, THREE.RedFormat, THREE.FloatType); et.needsUpdate = true;
         U.tVolE = { value: et }; U.uVolE = { value: new THREE.Vector4(ox, oz, E.cell, 0) }; hDef.TG_VOLC_E = 1; this._volETex = et; U.uKeepCliff = { value: 1 }; }   // [isl2]
       this.volcano = { x: cx, z: cz, R };
+      if (B.sea && B.sinkEdge) { hDef.TG_SINK = 1; U.uSink = { value: new THREE.Vector4(ox, oz, ox + nx * cell, oz + nz * cell) }; U.uSink2 = { value: new THREE.Vector4(B.sinkEdge.floor ?? -30, B.sinkEdge.w ?? 180, 0, 0) }; }   // [isl4]
       { let ym = 0, k = 0; for (let i = iA; i < iB; i++) { ym += tr.py[i]; k++; } ym /= k; let qx = 0, qz = 0, qn = 0; const hi = [];   // [isl2] the climb: the stretch of lap well above the coast road
         for (let i = iA; i < iB; i += 2) if (tr.py[i] > ym + 7) { qx += tr.px[i]; qz += tr.pz[i]; qn++; hi.push(i); }
         if (qn) { qx /= qn; qz /= qn; let r = 0; for (const i of hi) r = Math.max(r, Math.hypot(tr.px[i] - qx, tr.pz[i] - qz)); this.volcano.climb = { x: qx, z: qz, r: r + 40, y: ym + 5 }; } }
