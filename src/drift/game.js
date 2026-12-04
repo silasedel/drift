@@ -567,7 +567,8 @@ export class Game {
       // [roster] garage: the phone (tilt), keys or mouse steer the turntable car's front wheels live, to the car's real lock
       // (carspecs via buildSpec), damped, back to centre on release
       if (this.garageOn && this.model && this.model.steer && this.model.steer.length) {
-        const sp = this.carOf(this.save.car)._spec || {}, tgt = -clamp(inp.steer || 0, -1, 1) * (sp.steerLock || 0.6);
+        const sp = this.carOf(this.save.car)._spec || {}, tgt0 = -clamp(inp.steer || 0, -1, 1) * (sp.steerLock || 0.6);
+        const tgt = this.garage.spin && this.garage.spin.drag ? (this._gSteer || 0) : tgt0;   // [garage] spinning the car by mouse does not steer it
         this._gSteer = (this._gSteer || 0) + (tgt - (this._gSteer || 0)) * Math.min(1, dt * 7);
         for (const s of this.model.steer) s.rotation.y = this._gSteer;
       } else this._gSteer = 0;

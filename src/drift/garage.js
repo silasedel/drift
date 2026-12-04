@@ -29,6 +29,7 @@ const ROOT = (import.meta.env && import.meta.env.DEV) ? '/' : ((import.meta.env 
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _s = new THREE.Vector3(1, 1, 1), _p = new THREE.Vector3();
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _look = new THREE.Vector3(), _rot = new THREE.Matrix4(), _plane = new THREE.Plane(), _clip = new THREE.Vector4(), _q4 = new THREE.Vector4();
 const HEX_Y = 3.6, FIX_Y = 3.3;                                       // light heights (tube / diffuser level, m)
+const AUTO_SPIN = 0.16, SPIN_DECAY = 1.6;                            // [garage] auto orbit (rad/s), how fast a flick dies away (1/s)
 const SMALL = 6;                                                     // layer of small props: in the main view, left out of the floor mirror
 const SMALL_KEYS = new Set(['wire', 'cord', 'chrome', 'jug', 'jug2', 'wood', 'signal', 'cable', 'galv', 'cardboard', 'extRed', 'hoseYellow', 'rubber', 'kick']);
 const SMALL_PROPS = new Set(['turbo', 'battery_charger', 'air_compressor', 'gas_can', 'gas_bottle', 'jack_stand', 'trash_can', 'top_chest', 'wall_vent', 'hand_truck', 'step_ladder', 'drum']);
@@ -143,6 +144,7 @@ export class Garage {
     this.scene.fog = new THREE.FogExp2(0x000000, 0);      // same program variants as the map scene (car shaders are shared); ATMOS fog is zeroed while inside
     this.scene.background = new THREE.Color(0x000000);
     this.ready = false; this.on = false; this.car = null; this.spot = SPOT;
+    this.spin = { off: 0, v: 0, drag: false, samples: [] };     // [garage] drag to spin (see spinStart)
     this.planarCam = new THREE.PerspectiveCamera(); this.texMat = new THREE.Matrix4();
     this.stats = { calls: 0 };
     this.uPlanar = { tPlanar: { value: null }, uPlanarMat: { value: new THREE.Matrix4() }, uPlanarOn: { value: 0 } };
@@ -629,16 +631,41 @@ export class Garage {
       const ph = angDiff(a + Math.PI, SPOT.h), sp = Math.abs(Math.sin(ph)), cp = Math.abs(Math.cos(ph)), half = (hl * sp + hw * cp) * (P.fill || 1) + 0.25;
       const dEff = Math.max(1.6, r - (hl * cp + hw * sp) * 0.5), aspect = cam.aspect || 1.78;
       cam.fov = clamp(Math.max(2 * Math.atan(Math.tan(Math.atan(half / dEff)) / Math.min(aspect, 1.6)), 2 * Math.atan(hh * 0.9 / dEff)) * 180 / Math.PI, 18, 74); cam.updateProjectionMatrix();
-      C.init = true; return;
+      C.init = true; C.fromPose = true; return;
     }
-    const a = t * 0.16 + 0.9, r = 6.3 + Math.sin(t * 0.07) * 0.4, y = 1.2 + Math.sin(t * 0.11 + 1) * 0.25;
+    // [garage] the slow orbit plus whatever the drag added (spinStart): the angle eases after the pointer; the camera rides the
+    // circle (no chord through the car on a fast flick), except while it comes back from a fixed pose
+    const S = this.spin;
+    if (S.drag) S.off -= AUTO_SPIN * dt;                                 // held: the car stays under the finger
+    else if (S.v) { S.off += S.v * dt; S.v *= Math.exp(-SPIN_DECAY * dt); if (Math.abs(S.v) < 1e-3) S.v = 0; }   // the flick dies away into the auto orbit
+    const aT = t * AUTO_SPIN + 0.9 + S.off, r = 6.3 + Math.sin(t * 0.07) * 0.4, y = 1.2 + Math.sin(t * 0.11 + 1) * 0.25;
+    C.a = C.init && C.a !== undefined && !C.fromPose ? damp(C.a, aT, 22, dt) : aT;
+    const a = C.a;
     _v.set(SPOT.x + Math.sin(a) * r, y, SPOT.z + Math.cos(a) * r);
     if (!C.init) { cam.position.copy(_v); C.init = true; }
-    cam.position.lerp(_v, 1 - Math.exp(-dt * 4)); cam.up.set(0, 1, 0); cam.lookAt(_v2.set(SPOT.x, SPOT.y + 0.58, SPOT.z));
+    if (C.fromPose) { cam.position.lerp(_v, 1 - Math.exp(-dt * 4)); if (cam.position.distanceToSquared(_v) < 0.003) C.fromPose = false; } else cam.position.copy(_v);
+    cam.up.set(0, 1, 0); cam.lookAt(_v2.set(SPOT.x, SPOT.y + 0.58, SPOT.z));
     const dx = SPOT.x - cam.position.x, dz = SPOT.z - cam.position.z, d = Math.hypot(dx, dz), ph = angDiff(Math.atan2(dx, dz), SPOT.h), sp = Math.abs(Math.sin(ph)), cp = Math.abs(Math.cos(ph));
     const dEff = Math.max(1.6, d - (hl * cp + hw * sp) * 0.55), aspect = cam.aspect || 1.78;
     const needH = 2 * Math.atan(Math.tan(Math.atan((hl * sp + hw * cp) * 1.22 / dEff)) / aspect), needV = 2 * Math.atan(hh * 0.95 / dEff);
     cam.fov = damp(cam.fov, clamp(Math.max(needH, needV) * 180 / Math.PI, 36, 74), 4, dt); cam.updateProjectionMatrix();
+  }
+
+  // [garage] drag to spin the car (garage page: mouse or touch across the stage). Horizontal motion turns the orbit under
+  // the pointer (a full turn per ~1.3 window widths, the car follows the finger); on release the last ~0.1 s of motion carries
+  // on as a flick that dies away, and the slow auto orbit takes over again on its own (no snap back)
+  spinStart() { const S = this.spin; S.drag = true; S.v = 0; S.samples.length = 0; }
+  spinMove(dxPx, widthPx) {
+    const S = this.spin; if (!S.drag) return;
+    const d = -dxPx * Math.PI * 2 / (1.3 * Math.max(320, widthPx || 1280)), now = performance.now();
+    S.off += d; S.samples.push([now, d]); while (S.samples.length && now - S.samples[0][0] > 140) S.samples.shift();
+  }
+  spinEnd() {
+    const S = this.spin; if (!S.drag) return; S.drag = false;
+    const now = performance.now(), recent = S.samples.filter(([t0]) => now - t0 < 100);
+    const span = recent.length ? Math.max(0.03, (now - recent[0][0]) / 1000) : 1, sum = recent.reduce((a, [, d]) => a + d, 0);
+    S.v = clamp(sum / span, -9, 9) - AUTO_SPIN;                           // relative to the auto orbit: a still release eases back into it
+    S.samples.length = 0;
   }
 
   drawCalls() { let n = 0; this.scene.traverseVisible((o) => { if (o.isMesh) n += Array.isArray(o.material) ? o.material.length : 1; }); return n; }

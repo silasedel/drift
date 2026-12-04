@@ -634,7 +634,7 @@ export class Menus {
       this.photoOff = on ? () => photo(false) : null;
       if (!on) this.setFocus(photoBtn, false);
     };
-    p.addEventListener('pointerdown', (e) => { if (this.photoOff && !e.target.closest('.fm-b')) { e.stopPropagation(); this.photoOff(); } }, true);
+    p.addEventListener('pointerdown', (e) => { if (this.photoOff && !e.target.closest('.fm-b') && !e.target.closest('.fg-stage')) { e.stopPropagation(); this.photoOff(); } }, true);   // [garage] on the stage: drag to spin, tap to come back
     photoHint.onclick = () => this.photoOff && this.photoOff();
     const paintLabel = (c, hex) => {
       const pi = this.paintInfoOf(c).find((x) => sameHex(x.hex, hex));
@@ -692,11 +692,29 @@ export class Menus {
     };
     aL.onclick = (e) => { e.stopPropagation(); go(-1); };
     aR.onclick = (e) => { e.stopPropagation(); go(1); };
-    // swipe across the car
-    let sx = null, sid = null;
-    stage.addEventListener('pointerdown', (e) => { if (e.target.closest('.fg-arrow')) return; sx = e.clientX; sid = e.pointerId; });
-    stage.addEventListener('pointerup', (e) => { if (e.pointerId !== sid || sx === null) return; const dx = e.clientX - sx; sx = null; if (Math.abs(dx) > 44) go(dx < 0 ? 1 : -1); });
-    stage.addEventListener('pointercancel', () => { sx = null; });
+    // [garage] drag across the car to spin it (mouse or touch): it follows the pointer, a flick keeps it turning, then the slow
+    // orbit takes over again (garage.js spinStart). The arrows change the car. Pointer capture: a drag that ends over a button
+    // never clicks it. In photo mode a tap (no drag) still brings the garage back.
+    let sx = 0, sid = null, moved = 0;
+    const G = () => (g.garageOn && g.garage && g.garage.spinStart ? g.garage : null);
+    stage.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('.fg-arrow') || (e.pointerType === 'mouse' && e.button !== 0) || sid !== null) return;
+      sid = e.pointerId; sx = e.clientX; moved = 0;
+      try { stage.setPointerCapture(sid); } catch (err) { /* synthetic */ }
+      const gg = G(); if (gg) gg.spinStart();
+      stage.classList.add('drag'); e.preventDefault();
+    });
+    stage.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== sid) return;
+      const dx = e.clientX - sx; sx = e.clientX; moved += Math.abs(dx);
+      const gg = G(); if (gg) gg.spinMove(dx, innerWidth);
+    });
+    const endDrag = (e) => {
+      if (e.pointerId !== sid) return; sid = null; stage.classList.remove('drag');
+      const gg = G(); if (gg) gg.spinEnd();
+      if (e.type === 'pointerup' && moved < 6 && this.photoOff) this.photoOff();
+    };
+    stage.addEventListener('pointerup', endDrag); stage.addEventListener('pointercancel', endDrag); stage.addEventListener('lostpointercapture', endDrag);
     // ← → change car unless a paint swatch or a tab has focus; Q/E, [ ], LB/RB always do. H / gamepad Y = photo mode,
     // G / gamepad X = the car grid. Up / down: see below.
     const backBtn = head.querySelector('.back');
