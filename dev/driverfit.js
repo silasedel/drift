@@ -235,12 +235,13 @@ window.F = {
       if (h) { const c = compOf(h.object), b = c.bx.get(c.tri[h.faceIndex]); piece = { mesh: h.object.name, min: b.min.toArray().map((x) => +x.toFixed(3)), max: b.max.toArray().map((x) => +x.toFixed(3)) }; piece.separate = b.max.y - b.min.y < 0.36 && b.max.x - b.min.x < 0.42; }
     }
     let head = null, roof = null;
-    try { await prepareDriver(s.entry); const I = driverInfo(id); head = I && I.head; } catch (e) { /* no driver */ }
+    try { await prepareDriver(s.entry); const I = driverInfo(id); head = I && I.head; if (head && I.helmet) head = { c: I.helmet.c, back: I.helmet.back, top: I.helmet.top, helmet: true }; } catch (e) { /* no driver */ }   // (with a helmet on, the helmet is what must clear the roof and the headrest)
     if (head) {   // the headliner over the crown: the lowest hit of five rays straight up round the top of the head
       const ys = [];
-      // (a roll cage's tubes do not count: pieces thinner than 8 cm in two directions)
-      const tube = (q) => { const c = compOf(q.object), b = c.bx.get(c.tri[q.faceIndex]); if (!b) return false; const e = [b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z].filter((x) => x < 0.08).length; return e >= 2; };
-      for (const [ox, oz] of [[0, 0], [0.05, 0], [-0.05, 0], [0, 0.05], [0, -0.05]]) { rc.set(V(head.c[0] + ox, head.c[1], head.c[2] + oz), V(0, 1, 0)); rc.far = 1; const h = rc.intersectObjects(meshes, false).sort((a, b) => a.distance - b.distance).find((q) => !tube(q)); if (h) ys.push(h.point.y); }
+      // (a roll cage's tubes do not count: pieces thinner than 8 cm in two directions; nor sun visors, the mirror, grab handles
+      // and dome lights: pieces under 45 cm every way)
+      const tube = (q) => { const c = compOf(q.object), b = c.bx.get(c.tri[q.faceIndex]); if (!b) return false; const d = [b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z]; return d.filter((x) => x < 0.08).length >= 2 || Math.max(...d) < 0.45; };
+      for (const [ox, oz] of [[0, 0], [0.05, 0], [-0.05, 0], [0, 0.05], [0, -0.05], [0.08, 0], [-0.08, 0], [0, 0.09], [0, -0.09]]) { rc.set(V(head.c[0] + ox, head.c[1], head.c[2] + oz), V(0, 1, 0)); rc.far = 1; const h = rc.intersectObjects(meshes, false).sort((a, b) => a.distance - b.distance).find((q) => !tube(q)); if (h) ys.push(h.point.y); }
       roof = ys.length ? +Math.min(...ys).toFixed(3) : null;
     }
     const d = hr && head ? { dx: +(head.c[0] - hr.cx).toFixed(3), dy: +(head.c[1] - hr.cy).toFixed(3), gap: +(hr.front - head.back).toFixed(3), crown: +(head.top - hr.top).toFixed(3), room: roof === null ? null : +(roof - head.top).toFixed(3) } : null;

@@ -233,7 +233,12 @@ async function pose(src, fit) {
     out.push({ geo: ng, mat: mats.length > 1 ? mats : mats[0] });
   }
   if (HC.n) I.head = { c: HC.clone().divideScalar(HC.n).toArray().map((x) => +x.toFixed(3)), back: +HC.back.toFixed(3), top: +HC.top.toFixed(3) };
-  if (helmetRest) { B('Head').updateWorldMatrix(true, false); out.push(...(await helmetParts(B('Head').matrixWorld.clone().multiply(helmetRest)))); }
+  if (helmetRest) {
+    B('Head').updateWorldMatrix(true, false);
+    const hp = await helmetParts(B('Head').matrixWorld.clone().multiply(helmetRest)); out.push(...hp);
+    const hb = new THREE.Box3(); for (const p of hp) { p.geo.computeBoundingBox(); hb.union(p.geo.boundingBox); }   // (dev: the helmet against the roof)
+    if (!hb.isEmpty()) I.helmet = { c: hb.getCenter(V()).toArray().map((x) => +x.toFixed(3)), top: +hb.max.y.toFixed(3), back: +hb.max.z.toFixed(3), min: hb.min.toArray().map((x) => +x.toFixed(3)), max: hb.max.toArray().map((x) => +x.toFixed(3)) };
+  }
   return out;
 }
 // [f1] fit.helmet (the open-cockpit formula car): the racer's own full-face helmet (public/drift/driver/racer_helmet.glb, built
