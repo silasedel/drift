@@ -466,7 +466,7 @@ const MOTION_FS = /* glsl */`
     if (len < uMb.z) { gl_FragColor = vec4(c0, 1.0); return; }                 // slow parts of the frame (and the car, unless shaken) stay crisp
     v *= min(1.0, uMb.y / len); len = min(len, uMb.y);
     float fade = smoothstep(uMb.z, uMb.z * 3.0, len);
-    float n = clamp(ceil(len * uMb.w / 3.0), 3.0, float(MB_N));
+    float n = clamp(ceil(len * uMb.w / 2.0), 3.0, float(MB_N));   // [mb2] a tap every ~2 px: long streaks stay smooth
     float j = ign(gl_FragCoord.xy) - 0.5, z0 = g0.a;
     vec3 acc = c0; float ws = 1.0;
     for (int i = 0; i < MB_N; i++) {
@@ -1035,9 +1035,9 @@ export class PhotoPipeline {
       // [mb] Forza-like strength: the world's streaks grow with the car's speed (about a sixth at 60 km/h, full from ~150 km/h)
       // [mb] x L.mbStrength (default 1.6): the exposure of a fast camera shutter alone left the streaks too short to see at 150 km/h
       // except on the road at the bottom edge; this is a stylised, game-camera amount, still zero at a crawl
-      { const kmh = this.carSpeed * 3.6, x = Math.min(1, Math.max(0, (kmh - 12) / 78)); this.geoU.uMbGain.value = (L.mbSpeedGain === false ? 1 : x * x * (3 - 2 * x)) * (L.mbStrength ?? 2.6) * (P.mbScale ?? 1); }   // [mb2] full from ~90 km/h (drift speeds), x2.6: Forza-strength streaks; Settings low / med / high scale it
-      this.geoU.uMbShape.value.set(L.mbCentre ?? 0.75, L.mbNear ?? 1.0, L.mbNearM ?? 6, this.w / Math.max(1, this.h));
-      const U = this.mbU; U.tSrc.value = resolved.texture; U.tGeo.value = T.geo.texture; U.uMb.value.set(shutter, L.mbMax ?? 0.13, 2.0 / this.h, this.h);
+      { const kmh = this.carSpeed * 3.6, x = Math.min(1, Math.max(0, (kmh - 12) / 78)); this.geoU.uMbGain.value = (L.mbSpeedGain === false ? 1 : x * x * (3 - 2 * x)) * (L.mbStrength ?? 3.5) * (P.mbScale ?? 1); }   // [mb2] full from ~90 km/h (drift speeds), x2.6: Forza-strength streaks; Settings low / med / high scale it
+      this.geoU.uMbShape.value.set(L.mbCentre ?? 0.75, L.mbNear ?? 1.6, L.mbNearM ?? 8, this.w / Math.max(1, this.h));
+      const U = this.mbU; U.tSrc.value = resolved.texture; U.tGeo.value = T.geo.texture; U.uMb.value.set(shutter, L.mbMax ?? 0.16, 2.0 / this.h, this.h);
       // [mb2] crash shake smears the whole view (shaken vision): a random shift + roll each frame, by how hard the hit was (pipe.shake 0..1, set by the game)
       { const k = Math.min(1, this.shake || 0), a = Math.random() * 6.2832; U.uShk.value.set(Math.cos(a) * k * 0.028, Math.sin(a) * k * 0.028, (Math.random() - 0.5) * k * 0.08, Math.min(1, k * 2)); }   // [mb] max streak 6 % of the frame height (was 4.5 %): longer road-edge streaks at speed, the far scene still has none
       this.pass(this.mMb, T.lens); src = T.lens;
