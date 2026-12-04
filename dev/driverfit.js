@@ -238,7 +238,9 @@ window.F = {
     try { await prepareDriver(s.entry); const I = driverInfo(id); head = I && I.head; } catch (e) { /* no driver */ }
     if (head) {   // the headliner over the crown: the lowest hit of five rays straight up round the top of the head
       const ys = [];
-      for (const [ox, oz] of [[0, 0], [0.05, 0], [-0.05, 0], [0, 0.05], [0, -0.05]]) { rc.set(V(head.c[0] + ox, head.c[1], head.c[2] + oz), V(0, 1, 0)); rc.far = 1; const h = rc.intersectObjects(meshes, false).sort((a, b) => a.distance - b.distance)[0]; if (h) ys.push(h.point.y); }
+      // (a roll cage's tubes do not count: pieces thinner than 8 cm in two directions)
+      const tube = (q) => { const c = compOf(q.object), b = c.bx.get(c.tri[q.faceIndex]); if (!b) return false; const e = [b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z].filter((x) => x < 0.08).length; return e >= 2; };
+      for (const [ox, oz] of [[0, 0], [0.05, 0], [-0.05, 0], [0, 0.05], [0, -0.05]]) { rc.set(V(head.c[0] + ox, head.c[1], head.c[2] + oz), V(0, 1, 0)); rc.far = 1; const h = rc.intersectObjects(meshes, false).sort((a, b) => a.distance - b.distance).find((q) => !tube(q)); if (h) ys.push(h.point.y); }
       roof = ys.length ? +Math.min(...ys).toFixed(3) : null;
     }
     const d = hr && head ? { dx: +(head.c[0] - hr.cx).toFixed(3), dy: +(head.c[1] - hr.cy).toFixed(3), gap: +(hr.front - head.back).toFixed(3), crown: +(head.top - hr.top).toFixed(3), room: roof === null ? null : +(roof - head.top).toFixed(3) } : null;
