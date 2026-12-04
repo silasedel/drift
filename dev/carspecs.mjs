@@ -10,6 +10,7 @@ const compound = (c) => { c = String(c || '').toLowerCase().split('optional')[0]
 // An option the car is known by (the AE86's LSD, the MX-5's viscous) counts as fitted.
 const diffOf = (t) => { t = String(t || '').toLowerCase(); const pct = t.match(/(\d+)\s*%/);
   if (/motor-per-wheel|motor per wheel/.test(t)) return 'motors'; if (/2-way/.test(t)) return '2way';
+  if (/active m diff/.test(t)) return 'activeLock';   // BMW's Active M Differential: a multi-plate clutch that locks 0-100%
   if (/active|electronic|ptv|locking|differential lock|hydraulic|e-lsd/.test(t)) return 'active';
   if (pct) return 'lsd' + pct[1]; if (/viscous/.test(t)) return 'visc'; if (/torsen|helical/.test(t)) return /preload|t-2r/.test(t) ? 'torsenP' : 'torsen';
   if (/clutch|plated|mechanical|limited-slip|lsd|self-locking|1\.5-way/.test(t)) return 'clutch'; return 'open'; };

@@ -21,7 +21,7 @@ Object.assign(GRIP_CAL, { m4: 1.13, z32: 1.25, chaser: 1.25 });   // [c3] batch 
 // A stock viscous (little lock until it heats) or Torsen (no preload) lets an unloaded inside wheel spin up and loses the
 // drive in a slide (a preloaded Torsen, T-2R type: torsenP, keeps some on it: the GT500, the LC 500). Older note:
 // drive in a slide; the drift builds (carspecs kit) run the scene's clutch-type 2-way instead.
-const DIFF = { open: [1, 0, 0], visc: [1.6, 0.05, 20], torsen: [2.5, 0.04, 0], torsenP: [2.5, 0.4, 150], clutch: [3.5, 0.25, 150], '2way': [5, 0.3, 200], active: [4, 0.25, 150] };
+const DIFF = { open: [1, 0, 0], visc: [1.6, 0.05, 20], torsen: [2.5, 0.04, 0], torsenP: [2.5, 0.4, 150], clutch: [3.5, 0.25, 150], '2way': [5, 0.3, 200], active: [4, 0.25, 150], activeLock: [8, 0.35, 250] };   // (activeLock: BMW's Active M Differential, a clutch pack that locks 0-100%)
 // [phys] tire compound -> [rear sliding share of peak, fall-off rate past the peak]: bias-ply and period radials let go slowly
 // and keep more in a slide, track tires (Cup / Corsa / Trofeo / R888) and slicks peak hard and drop away (snappy). Street
 // radials ('old', 'summer') are the base every drift car was tuned on.
@@ -384,8 +384,9 @@ export const STATS = {
   zgt4: [3.7, 7.6, 8.6, 1.3, 5.3], tesla: [5.4, 9.5, 8.0, 1.1, 3.4], sturm: [4.7, 8.5, 8.2, 2.0, 3.9], tempesta: [6.2, 8.8, 8.2, 1.6, 3.6],
   amggt3: [4.4, 8.2, 8.9, 1.1, 6.5], m4gt3: [4.5, 8.5, 9.0, 0.8, 6.6], r18: [5.7, 8.8, 7.3, 0.6, 8.9], lc70: [5.4, 8.7, 8.8, 0.6, 8.6],
   f1: [5.7, 9.2, 8.8, 0.6, 9.8],
-  // [c3] batch 3 (same scales): m4 traction-limited, hard to hold once loose; z32 a heavy GT, a moderate drifter; chaser an easy, stable drift sedan
-  m4: [3.4, 7.6, 6.0, 6.5, 3.2], z32: [3.4, 5.4, 7.2, 6.8, 2.6], chaser: [3.3, 4.7, 7.0, 8.5, 2.8],
+  // [c3] batch 3 (same scales; drift half reputation, half measured: M4 power-over 5.6 s held at a 5.3 deg spread, Z32 5.9 s / 3.0,
+  // Chaser 3.7 s / 4.2 on its plain Torsen): m4 traction-limited, hard to hold once loose; z32 a heavy GT, a moderate drifter; chaser an easy, stable drift sedan
+  m4: [3.4, 7.6, 6.0, 7.3, 3.2], z32: [3.4, 5.4, 7.2, 8.1, 2.6], chaser: [3.3, 4.7, 7.0, 7.7, 2.8],
 };
 export function ratings(S) {
   const M = measured(S), r1 = (x) => Math.round(x * 10) / 10;

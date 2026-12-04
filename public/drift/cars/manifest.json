@@ -3530,239 +3530,6 @@
    }
   },
   {
-   "id": "z32",
-   "name": "Nissan Fairlady Z / 300ZX Twin Turbo (Z32)",
-   "class": "sports",
-   "blurb": "The 1989 Fairlady Z Twin Turbo: a 3.0 VG30DETT V6 with two turbos, 280 PS on the Japanese papers, a viscous LSD and Super HICAS rear steer in a wide, low 1.5 t coupe. Stable and grippy; it slides willingly on a lift or the handbrake, but its weight and long nose make it a moderate drifter, not a natural one.",
-   "source": "User download, source-models/incoming/nissan-fairlady-z32-yamasita-inital-d-wangan/source/Car537201.zip -> Car537201.fbx",
-   "credit": null,
-   "resembles": "1989-2000 Nissan Fairlady Z Version S Twin Turbo 2-seater (Z32 / 300ZX, VG30DETT 3.0 twin-turbo V6, 5-speed, viscous LSD, Super HICAS)",
-   "tris": 8496,
-   "bytes": 596844,
-   "dims": {
-    "length": 4.31,
-    "width": 1.819,
-    "height": 1.2,
-    "wheelbase": 2.435,
-    "trackF": 1.588,
-    "trackR": 1.594,
-    "wheelRadius": 0.3,
-    "wheelWidth": 0.248,
-    "wheelRadiusF": 0.3,
-    "wheelRadiusR": 0.3,
-    "wheelWidthF": 0.248,
-    "wheelWidthR": 0.248,
-    "front": -2.148,
-    "rear": 2.162,
-    "widthMirrors": 1.931,
-    "groundClearance": 0.138,
-    "noseClearance": 0.076,
-    "tailClearance": 0.125
-   },
-   "wheels": [
-    [
-     -0.794,
-     0.304,
-     -1.218
-    ],
-    [
-     0.794,
-     0.304,
-     -1.218
-    ],
-    [
-     -0.797,
-     0.304,
-     1.218
-    ],
-    [
-     0.797,
-     0.304,
-     1.218
-    ]
-   ],
-   "exhausts": [
-    [
-     -0.52,
-     0.24,
-     2.09
-    ],
-    [
-     0.52,
-     0.24,
-     2.09
-    ]
-   ],
-   "headlights": [
-    [
-     -0.578,
-     0.49,
-     -1.844
-    ],
-    [
-     0.578,
-     0.49,
-     -1.844
-    ]
-   ],
-   "taillights": [
-    [
-     -0.423,
-     0.783,
-     1.988
-    ],
-    [
-     0.423,
-     0.783,
-     1.988
-    ]
-   ],
-   "lampGlow": {
-    "head": [
-     [
-      -0.578,
-      0.49,
-      -1.896
-     ],
-     [
-      0.578,
-      0.49,
-      -1.896
-     ]
-    ],
-    "tail": [
-     [
-      -0.423,
-      0.783,
-      2.018
-     ],
-     [
-      0.423,
-      0.783,
-      2.018
-     ]
-    ],
-    "headColor": "#fff3e0",
-    "size": 0.42
-   },
-   "spec": {
-    "drivetrain": "RWD",
-    "powerKW": 206,
-    "torqueNm": 388,
-    "massKg": 1510,
-    "redline": 7000,
-    "idle": 750,
-    "cylinders": 6,
-    "turbo": true,
-    "engine": "v6",
-    "layout": "front",
-    "weightFront": 0.56,
-    "gears": 5,
-    "topKmh": 250,
-    "zeroTo100": 5.6,
-    "tireF": "225/50R16",
-    "tireR": "245/45R16",
-    "tune": {
-     "gears": [
-      3.214,
-      1.925,
-      1.302,
-      1.0,
-      0.752
-     ],
-     "final": 3.692,
-     "torquePeak": 0.51,
-     "powerPeak": 0.91,
-     "torqueLow": 0.55,
-     "boostAt": 0.3,
-     "boostBand": 0.18,
-     "boostLow": 0.6,
-     "spool": 2.8
-    }
-   },
-   "paints": [
-    "#b0161c",
-    "#ecebe4",
-    "#0c0c0e",
-    "#1c2b55",
-    "#a8acb0",
-    "#e0b52a"
-   ],
-   "paintInfo": [
-    {
-     "name": "Super Red",
-     "hex": "#b0161c",
-     "finish": "solid"
-    },
-    {
-     "name": "Pearl White",
-     "hex": "#ecebe4",
-     "finish": "pearl"
-    },
-    {
-     "name": "Black Pearl",
-     "hex": "#0c0c0e",
-     "finish": "pearl"
-    },
-    {
-     "name": "Deep Blue Pearl",
-     "hex": "#1c2b55",
-     "finish": "pearl"
-    },
-    {
-     "name": "Platinum Silver Metallic",
-     "hex": "#a8acb0",
-     "finish": "metallic"
-    },
-    {
-     "name": "Yellow Pearl",
-     "hex": "#e0b52a",
-     "finish": "pearl"
-    }
-   ],
-   "plate": null,
-   "info": {
-    "engine": "3.0 L twin-turbo V6 (VG30DETT)",
-    "gearbox": "5-speed manual",
-    "years": "1989-2000",
-    "powerRpm": 6400,
-    "torqueRpm": 3600,
-    "fact": "Its 280 PS set the figure Japanese makers then held to for fifteen years: the \"gentlemen's agreement\" power cap began with this car."
-   },
-   "driver": {
-    "hip": [
-     0.36,
-     0.379,
-     0.183
-    ],
-    "wheel": [
-     0.36,
-     0.779,
-     -0.267
-    ]
-   },
-   "plates": {
-    "size": [
-     0.33,
-     0.165
-    ],
-    "front": [
-     0,
-     0.36,
-     -2.1383,
-     0.025,
-     0.0
-    ],
-    "rear": [
-     0,
-     0.4,
-     2.1057,
-     -0.0,
-     0.0
-    ]
-   }
-  },
-  {
    "id": "taycan",
    "name": "Porsche Taycan Turbo GT (Weissach package)",
    "class": "ev",
@@ -3995,6 +3762,234 @@
      }
     ]
    ]
+  },
+  {
+   "id": "chaser",
+   "name": "Toyota Chaser Tourer V (JZX100)",
+   "class": "street",
+   "blurb": "The four-door the Japanese drift scene was built on: the 1JZ-GTE 2.5 turbo six (280 PS, 378 Nm from 2400 rpm), the R154 five-speed, a Torsen LSD and a long 2.73 m wheelbase. Smooth boost and a stable, predictable chassis: easy to throw in and happy to hold a long slide.",
+   "source": "User download, source-models/incoming/toyota-chaser/source/Toyota_Chaser.blend",
+   "credit": null,
+   "resembles": "1996-2001 Toyota Chaser Tourer V (JZX100, 1JZ-GTE VVT-i 2.5 single-turbo inline-6, R154 5-speed, Torsen LSD, rear-wheel drive)",
+   "tris": 28050,
+   "bytes": 2365748,
+   "dims": {
+    "length": 4.715,
+    "width": 1.774,
+    "height": 1.309,
+    "wheelbase": 2.767,
+    "trackF": 1.54,
+    "trackR": 1.54,
+    "wheelRadius": 0.317,
+    "wheelWidth": 0.233,
+    "wheelRadiusF": 0.317,
+    "wheelRadiusR": 0.317,
+    "wheelWidthF": 0.233,
+    "wheelWidthR": 0.233,
+    "front": -2.191,
+    "rear": 2.524,
+    "widthMirrors": 1.952,
+    "groundClearance": 0.18,
+    "noseClearance": 0.144,
+    "tailClearance": 0.155
+   },
+   "wheels": [
+    [
+     -0.766,
+     0.317,
+     -1.383
+    ],
+    [
+     0.773,
+     0.317,
+     -1.383
+    ],
+    [
+     -0.773,
+     0.317,
+     1.383
+    ],
+    [
+     0.766,
+     0.317,
+     1.383
+    ]
+   ],
+   "exhausts": [
+    [
+     0.466,
+     0.252,
+     2.49
+    ]
+   ],
+   "headlights": [
+    [
+     -0.53,
+     0.563,
+     -1.989
+    ],
+    [
+     0.53,
+     0.563,
+     -1.989
+    ]
+   ],
+   "taillights": [
+    [
+     -0.625,
+     0.713,
+     2.389
+    ],
+    [
+     0.625,
+     0.713,
+     2.389
+    ]
+   ],
+   "lampGlow": {
+    "head": [
+     [
+      -0.53,
+      0.563,
+      -2.068
+     ],
+     [
+      0.53,
+      0.563,
+      -2.068
+     ]
+    ],
+    "tail": [
+     [
+      -0.625,
+      0.713,
+      2.434
+     ],
+     [
+      0.625,
+      0.713,
+      2.434
+     ]
+    ],
+    "headColor": "#fff3e0",
+    "size": 0.42
+   },
+   "spec": {
+    "drivetrain": "RWD",
+    "powerKW": 206,
+    "torqueNm": 378,
+    "massKg": 1470,
+    "redline": 7000,
+    "idle": 800,
+    "cylinders": 6,
+    "turbo": true,
+    "engine": "i6",
+    "layout": "front",
+    "weightFront": 0.54,
+    "gears": 5,
+    "topKmh": 245,
+    "zeroTo100": 6.2,
+    "tireF": "225/50R16",
+    "tireR": "225/50R16",
+    "tune": {
+     "gears": [
+      3.251,
+      1.955,
+      1.31,
+      1.0,
+      0.753
+     ],
+     "final": 3.909,
+     "torquePeak": 0.34,
+     "powerPeak": 0.89,
+     "torqueLow": 0.6,
+     "boostAt": 0.28,
+     "boostBand": 0.18,
+     "boostLow": 0.6,
+     "spool": 2.6
+    }
+   },
+   "paints": [
+    "#ecece8",
+    "#a8acb0",
+    "#0b0b0c",
+    "#1c2a4a",
+    "#5a5e63",
+    "#5a1219"
+   ],
+   "paintInfo": [
+    {
+     "name": "Super White II",
+     "hex": "#ecece8",
+     "finish": "solid"
+    },
+    {
+     "name": "Silver Metallic",
+     "hex": "#a8acb0",
+     "finish": "metallic"
+    },
+    {
+     "name": "Black",
+     "hex": "#0b0b0c",
+     "finish": "solid"
+    },
+    {
+     "name": "Dark Blue Mica",
+     "hex": "#1c2a4a",
+     "finish": "pearl"
+    },
+    {
+     "name": "Gray Metallic",
+     "hex": "#5a5e63",
+     "finish": "metallic"
+    },
+    {
+     "name": "Dark Red Mica",
+     "hex": "#5a1219",
+     "finish": "pearl"
+    }
+   ],
+   "plate": null,
+   "info": {
+    "engine": "2.5 L turbo inline-6 (1JZ-GTE VVT-i)",
+    "gearbox": "5-speed manual (R154)",
+    "years": "1996-2001",
+    "powerRpm": 6200,
+    "torqueRpm": 2400,
+    "fact": "It shares its chassis and drivetrain with the Mark II and Cresta Tourer V; the Chaser is the sportier-looking one of the three."
+   },
+   "driver": {
+    "hip": [
+     0.33,
+     0.384,
+     0.03
+    ],
+    "wheel": [
+     0.33,
+     0.757,
+     -0.301
+    ]
+   },
+   "plates": {
+    "size": [
+     0.33,
+     0.165
+    ],
+    "front": [
+     0,
+     0.39,
+     -2.1926,
+     -0.023,
+     0.0
+    ],
+    "rear": [
+     0,
+     0.677,
+     2.4189,
+     -0.0,
+     0.0
+    ]
+   }
   },
   {
    "id": "e30",
@@ -5187,234 +5182,6 @@
    }
   },
   {
-   "id": "chaser",
-   "name": "Toyota Chaser Tourer V (JZX100)",
-   "class": "street",
-   "blurb": "The four-door the Japanese drift scene was built on: the 1JZ-GTE 2.5 turbo six (280 PS, 378 Nm from 2400 rpm), the R154 five-speed, a Torsen LSD and a long 2.73 m wheelbase. Smooth boost and a stable, predictable chassis: easy to throw in and happy to hold a long slide.",
-   "source": "User download, source-models/incoming/toyota-chaser/source/Toyota_Chaser.blend",
-   "credit": null,
-   "resembles": "1996-2001 Toyota Chaser Tourer V (JZX100, 1JZ-GTE VVT-i 2.5 single-turbo inline-6, R154 5-speed, Torsen LSD, rear-wheel drive)",
-   "tris": 28050,
-   "bytes": 2365748,
-   "dims": {
-    "length": 4.715,
-    "width": 1.774,
-    "height": 1.309,
-    "wheelbase": 2.767,
-    "trackF": 1.54,
-    "trackR": 1.54,
-    "wheelRadius": 0.317,
-    "wheelWidth": 0.233,
-    "wheelRadiusF": 0.317,
-    "wheelRadiusR": 0.317,
-    "wheelWidthF": 0.233,
-    "wheelWidthR": 0.233,
-    "front": -2.191,
-    "rear": 2.524,
-    "widthMirrors": 1.952,
-    "groundClearance": 0.18,
-    "noseClearance": 0.144,
-    "tailClearance": 0.155
-   },
-   "wheels": [
-    [
-     -0.766,
-     0.317,
-     -1.383
-    ],
-    [
-     0.773,
-     0.317,
-     -1.383
-    ],
-    [
-     -0.773,
-     0.317,
-     1.383
-    ],
-    [
-     0.766,
-     0.317,
-     1.383
-    ]
-   ],
-   "exhausts": [
-    [
-     0.466,
-     0.252,
-     2.49
-    ]
-   ],
-   "headlights": [
-    [
-     -0.53,
-     0.563,
-     -1.989
-    ],
-    [
-     0.53,
-     0.563,
-     -1.989
-    ]
-   ],
-   "taillights": [
-    [
-     -0.625,
-     0.713,
-     2.389
-    ],
-    [
-     0.625,
-     0.713,
-     2.389
-    ]
-   ],
-   "lampGlow": {
-    "head": [
-     [
-      -0.53,
-      0.563,
-      -2.068
-     ],
-     [
-      0.53,
-      0.563,
-      -2.068
-     ]
-    ],
-    "tail": [
-     [
-      -0.625,
-      0.713,
-      2.434
-     ],
-     [
-      0.625,
-      0.713,
-      2.434
-     ]
-    ],
-    "headColor": "#fff3e0",
-    "size": 0.42
-   },
-   "spec": {
-    "drivetrain": "RWD",
-    "powerKW": 206,
-    "torqueNm": 378,
-    "massKg": 1470,
-    "redline": 7000,
-    "idle": 800,
-    "cylinders": 6,
-    "turbo": true,
-    "engine": "i6",
-    "layout": "front",
-    "weightFront": 0.54,
-    "gears": 5,
-    "topKmh": 245,
-    "zeroTo100": 6.2,
-    "tireF": "225/50R16",
-    "tireR": "225/50R16",
-    "tune": {
-     "gears": [
-      3.251,
-      1.955,
-      1.31,
-      1.0,
-      0.753
-     ],
-     "final": 3.909,
-     "torquePeak": 0.34,
-     "powerPeak": 0.89,
-     "torqueLow": 0.6,
-     "boostAt": 0.28,
-     "boostBand": 0.18,
-     "boostLow": 0.6,
-     "spool": 2.6
-    }
-   },
-   "paints": [
-    "#ecece8",
-    "#a8acb0",
-    "#0b0b0c",
-    "#1c2a4a",
-    "#5a5e63",
-    "#5a1219"
-   ],
-   "paintInfo": [
-    {
-     "name": "Super White II",
-     "hex": "#ecece8",
-     "finish": "solid"
-    },
-    {
-     "name": "Silver Metallic",
-     "hex": "#a8acb0",
-     "finish": "metallic"
-    },
-    {
-     "name": "Black",
-     "hex": "#0b0b0c",
-     "finish": "solid"
-    },
-    {
-     "name": "Dark Blue Mica",
-     "hex": "#1c2a4a",
-     "finish": "pearl"
-    },
-    {
-     "name": "Gray Metallic",
-     "hex": "#5a5e63",
-     "finish": "metallic"
-    },
-    {
-     "name": "Dark Red Mica",
-     "hex": "#5a1219",
-     "finish": "pearl"
-    }
-   ],
-   "plate": null,
-   "info": {
-    "engine": "2.5 L turbo inline-6 (1JZ-GTE VVT-i)",
-    "gearbox": "5-speed manual (R154)",
-    "years": "1996-2001",
-    "powerRpm": 6200,
-    "torqueRpm": 2400,
-    "fact": "It shares its chassis and drivetrain with the Mark II and Cresta Tourer V; the Chaser is the sportier-looking one of the three."
-   },
-   "driver": {
-    "hip": [
-     0.33,
-     0.384,
-     0.03
-    ],
-    "wheel": [
-     0.33,
-     0.757,
-     -0.301
-    ]
-   },
-   "plates": {
-    "size": [
-     0.33,
-     0.165
-    ],
-    "front": [
-     0,
-     0.39,
-     -2.1926,
-     -0.023,
-     0.0
-    ],
-    "rear": [
-     0,
-     0.677,
-     2.4189,
-     -0.0,
-     0.0
-    ]
-   }
-  },
-  {
    "id": "ioniq5n",
    "name": "Hyundai Ioniq 5 N",
    "class": "ev",
@@ -6373,291 +6140,234 @@
    }
   },
   {
-   "id": "m4",
-   "name": "BMW M4 Competition (G82)",
+   "id": "z32",
+   "name": "Nissan Fairlady Z / 300ZX Twin Turbo (Z32)",
    "class": "sports",
-   "blurb": "The S58 3.0 twin-turbo six makes 510 PS and 650 Nm from 2750 rpm, through an eight-speed automatic and an Active M Differential, in a 1.7 t coupe. Huge grip and traction until the rears go, and then the torque keeps pushing: easy to start sliding, hard to hold steady.",
-   "source": "User download, source-models/incoming/2021-bmw-m4-competition/source/BMW M4 2021 v1.fbx",
+   "blurb": "The 1989 Fairlady Z Twin Turbo: a 3.0 VG30DETT V6 with two turbos, 280 PS on the Japanese papers, a viscous LSD and Super HICAS rear steer in a wide, low 1.5 t coupe. Stable and grippy; it slides willingly on a lift or the handbrake, but its weight and long nose make it a moderate drifter, not a natural one.",
+   "source": "User download, source-models/incoming/nissan-fairlady-z32-yamasita-inital-d-wangan/source/Car537201.zip -> Car537201.fbx",
    "credit": null,
-   "resembles": "2021 BMW M4 Competition coupe (G82, S58 3.0 twin-turbo inline-6, ZF 8HP 8-speed M Steptronic, Active M Differential, rear-wheel drive)",
-   "tris": 111343,
-   "bytes": 7980540,
+   "resembles": "1989-2000 Nissan Fairlady Z Version S Twin Turbo 2-seater (Z32 / 300ZX, VG30DETT 3.0 twin-turbo V6, 5-speed, viscous LSD, Super HICAS)",
+   "tris": 8496,
+   "bytes": 596844,
    "dims": {
-    "length": 4.794,
-    "width": 1.962,
-    "height": 1.411,
-    "wheelbase": 2.855,
-    "trackF": 1.62,
-    "trackR": 1.62,
-    "wheelRadius": 0.344,
-    "wheelWidth": 0.294,
-    "wheelRadiusF": 0.344,
-    "wheelRadiusR": 0.344,
-    "wheelWidthF": 0.294,
-    "wheelWidthR": 0.294,
-    "front": -2.282,
-    "rear": 2.512,
-    "widthMirrors": 2.085,
-    "groundClearance": 0.145,
-    "noseClearance": 0.164,
-    "tailClearance": 0.177
+    "length": 4.31,
+    "width": 1.819,
+    "height": 1.2,
+    "wheelbase": 2.435,
+    "trackF": 1.588,
+    "trackR": 1.594,
+    "wheelRadius": 0.3,
+    "wheelWidth": 0.248,
+    "wheelRadiusF": 0.3,
+    "wheelRadiusR": 0.3,
+    "wheelWidthF": 0.248,
+    "wheelWidthR": 0.248,
+    "front": -2.148,
+    "rear": 2.162,
+    "widthMirrors": 1.931,
+    "groundClearance": 0.138,
+    "noseClearance": 0.076,
+    "tailClearance": 0.125
    },
    "wheels": [
     [
-     -0.804,
-     0.344,
-     -1.417
+     -0.794,
+     0.304,
+     -1.218
     ],
     [
-     0.816,
-     0.344,
-     -1.439
+     0.794,
+     0.304,
+     -1.218
     ],
     [
-     -0.816,
-     0.344,
-     1.429
+     -0.797,
+     0.304,
+     1.218
     ],
     [
-     0.805,
-     0.344,
-     1.427
+     0.797,
+     0.304,
+     1.218
     ]
    ],
    "exhausts": [
     [
-     -0.398,
-     0.325,
-     2.482
+     -0.52,
+     0.24,
+     2.09
     ],
     [
-     -0.281,
-     0.325,
-     2.482
-    ],
-    [
-     0.268,
-     0.325,
-     2.482
-    ],
-    [
-     0.385,
-     0.325,
-     2.482
+     0.52,
+     0.24,
+     2.09
     ]
    ],
    "headlights": [
     [
-     -0.668,
-     0.67,
-     -1.939
+     -0.578,
+     0.49,
+     -1.844
     ],
     [
-     0.668,
-     0.67,
-     -1.939
+     0.578,
+     0.49,
+     -1.844
     ]
    ],
    "taillights": [
     [
-     -0.678,
-     0.868,
-     2.191
+     -0.423,
+     0.783,
+     1.988
     ],
     [
-     0.678,
-     0.868,
-     2.191
+     0.423,
+     0.783,
+     1.988
     ]
    ],
    "lampGlow": {
     "head": [
      [
-      -0.668,
-      0.67,
-      -2.086
+      -0.578,
+      0.49,
+      -1.896
      ],
      [
-      0.668,
-      0.67,
-      -2.086
+      0.578,
+      0.49,
+      -1.896
      ]
     ],
     "tail": [
      [
-      -0.678,
-      0.868,
-      2.34
+      -0.423,
+      0.783,
+      2.018
      ],
      [
-      0.678,
-      0.868,
-      2.34
+      0.423,
+      0.783,
+      2.018
      ]
     ],
-    "headColor": "#f4f7ff",
+    "headColor": "#fff3e0",
     "size": 0.42
    },
    "spec": {
     "drivetrain": "RWD",
-    "powerKW": 375,
-    "torqueNm": 650,
-    "massKg": 1725,
-    "redline": 7200,
+    "powerKW": 206,
+    "torqueNm": 388,
+    "massKg": 1510,
+    "redline": 7000,
     "idle": 750,
     "cylinders": 6,
     "turbo": true,
-    "engine": "i6",
+    "engine": "v6",
     "layout": "front",
-    "weightFront": 0.53,
-    "gears": 8,
+    "weightFront": 0.56,
+    "gears": 5,
     "topKmh": 250,
-    "zeroTo100": 3.9,
-    "tireF": "275/35R19",
-    "tireR": "285/30R20",
+    "zeroTo100": 5.6,
+    "tireF": "225/50R16",
+    "tireR": "245/45R16",
     "tune": {
      "gears": [
-      5.0,
-      3.2,
-      2.143,
-      1.72,
-      1.313,
+      3.214,
+      1.925,
+      1.302,
       1.0,
-      0.823,
-      0.64
+      0.752
      ],
-     "final": 3.154,
-     "torquePeak": 0.38,
-     "powerPeak": 0.87,
-     "torqueLow": 0.85,
-     "boostAt": 0.15,
-     "boostBand": 0.12,
-     "boostLow": 0.7,
-     "spool": 3.8,
-     "shiftTime": 0.12
+     "final": 3.692,
+     "torquePeak": 0.51,
+     "powerPeak": 0.91,
+     "torqueLow": 0.55,
+     "boostAt": 0.3,
+     "boostBand": 0.18,
+     "boostLow": 0.6,
+     "spool": 2.8
     }
    },
    "paints": [
-    "#1d4a3b",
-    "#e9bd12",
-    "#8c141b",
-    "#8b9092",
-    "#1c4b9a",
-    "#0c0d10"
+    "#b0161c",
+    "#ecebe4",
+    "#0c0c0e",
+    "#1c2b55",
+    "#a8acb0",
+    "#e0b52a"
    ],
    "paintInfo": [
     {
-     "name": "Isle of Man Green Metallic",
-     "hex": "#1d4a3b",
-     "finish": "metallic"
-    },
-    {
-     "name": "Sao Paulo Yellow",
-     "hex": "#e9bd12",
+     "name": "Super Red",
+     "hex": "#b0161c",
      "finish": "solid"
     },
     {
-     "name": "Toronto Red Metallic",
-     "hex": "#8c141b",
+     "name": "Pearl White",
+     "hex": "#ecebe4",
+     "finish": "pearl"
+    },
+    {
+     "name": "Black Pearl",
+     "hex": "#0c0c0e",
+     "finish": "pearl"
+    },
+    {
+     "name": "Deep Blue Pearl",
+     "hex": "#1c2b55",
+     "finish": "pearl"
+    },
+    {
+     "name": "Platinum Silver Metallic",
+     "hex": "#a8acb0",
      "finish": "metallic"
     },
     {
-     "name": "Brooklyn Grey Metallic",
-     "hex": "#8b9092",
-     "finish": "metallic"
-    },
-    {
-     "name": "Portimao Blue Metallic",
-     "hex": "#1c4b9a",
-     "finish": "metallic"
-    },
-    {
-     "name": "Black Sapphire Metallic",
-     "hex": "#0c0d10",
-     "finish": "metallic"
+     "name": "Yellow Pearl",
+     "hex": "#e0b52a",
+     "finish": "pearl"
     }
    ],
    "plate": null,
    "info": {
-    "engine": "3.0 L twin-turbo inline-6 (S58)",
-    "gearbox": "8-speed automatic (ZF 8HP, M Steptronic)",
-    "years": "2021-",
-    "powerRpm": 6250,
-    "torqueRpm": 2750,
-    "fact": "The S58 shares its bore, stroke and forged crank with the race engine of the M4 GT3; its two mono-scroll turbos run up to 1.7 bar."
+    "engine": "3.0 L twin-turbo V6 (VG30DETT)",
+    "gearbox": "5-speed manual",
+    "years": "1989-2000",
+    "powerRpm": 6400,
+    "torqueRpm": 3600,
+    "fact": "Its 280 PS set the figure Japanese makers then held to for fifteen years: the \"gentlemen's agreement\" power cap began with this car."
    },
-   "materials": [
-    [
-     "^plastic:Material #(694|696|697|701|707|717|725)$",
-     {
-      "color": "#0e0f11",
-      "roughness": 0.3
-     }
-    ],
-    [
-     "^carbon:",
-     {
-      "color": "#1c1d20",
-      "roughness": 0.4,
-      "clearcoat": 0.4
-     }
-    ],
-    [
-     "^misc:",
-     {
-      "color": "#111214",
-      "roughness": 0.35
-     }
-    ],
-    [
-     "^interior:Material #(694|695|698|700|803|804|805|848|849)$",
-     {
-      "color": "#26272a"
-     }
-    ],
-    [
-     "^chrome:Material #698$",
-     {
-      "color": "#3a3c40",
-      "roughness": 0.15
-     }
-    ],
-    [
-     "^caliper:Material #774$",
-     {
-      "color": "#800000"
-     }
-    ]
-   ],
    "driver": {
     "hip": [
-     -0.37,
-     0.538,
-     0.113
+     0.36,
+     0.379,
+     0.183
     ],
     "wheel": [
-     -0.37,
-     0.938,
-     -0.337
+     0.36,
+     0.779,
+     -0.267
     ]
    },
    "plates": {
     "size": [
-     0.52,
-     0.11
+     0.33,
+     0.165
     ],
     "front": [
      0,
-     0.37,
-     -2.2685,
-     -0.036,
+     0.36,
+     -2.1383,
+     0.025,
      0.0
     ],
     "rear": [
      0,
-     0.8,
-     2.3759,
-     -0.065,
+     0.4,
+     2.1057,
+     -0.0,
      0.0
     ]
    }
@@ -8040,6 +7750,296 @@
      0.775,
      2.467,
      -0.245,
+     0.0
+    ]
+   }
+  },
+  {
+   "id": "m4",
+   "name": "BMW M4 Competition (G82)",
+   "class": "sports",
+   "blurb": "The S58 3.0 twin-turbo six makes 510 PS and 650 Nm from 2750 rpm, through an eight-speed automatic and an Active M Differential, in a 1.7 t coupe. Huge grip and traction until the rears go, and then the torque keeps pushing: easy to start sliding, hard to hold steady.",
+   "source": "User download, source-models/incoming/2021-bmw-m4-competition/source/BMW M4 2021 v1.fbx",
+   "credit": null,
+   "resembles": "2021 BMW M4 Competition coupe (G82, S58 3.0 twin-turbo inline-6, ZF 8HP 8-speed M Steptronic, Active M Differential, rear-wheel drive)",
+   "tris": 111343,
+   "bytes": 7980540,
+   "dims": {
+    "length": 4.794,
+    "width": 1.962,
+    "height": 1.411,
+    "wheelbase": 2.855,
+    "trackF": 1.62,
+    "trackR": 1.62,
+    "wheelRadius": 0.344,
+    "wheelWidth": 0.294,
+    "wheelRadiusF": 0.344,
+    "wheelRadiusR": 0.344,
+    "wheelWidthF": 0.294,
+    "wheelWidthR": 0.294,
+    "front": -2.282,
+    "rear": 2.512,
+    "widthMirrors": 2.085,
+    "groundClearance": 0.145,
+    "noseClearance": 0.164,
+    "tailClearance": 0.177
+   },
+   "wheels": [
+    [
+     -0.804,
+     0.344,
+     -1.417
+    ],
+    [
+     0.816,
+     0.344,
+     -1.439
+    ],
+    [
+     -0.816,
+     0.344,
+     1.429
+    ],
+    [
+     0.805,
+     0.344,
+     1.427
+    ]
+   ],
+   "exhausts": [
+    [
+     -0.398,
+     0.325,
+     2.482
+    ],
+    [
+     -0.281,
+     0.325,
+     2.482
+    ],
+    [
+     0.268,
+     0.325,
+     2.482
+    ],
+    [
+     0.385,
+     0.325,
+     2.482
+    ]
+   ],
+   "headlights": [
+    [
+     -0.668,
+     0.67,
+     -1.939
+    ],
+    [
+     0.668,
+     0.67,
+     -1.939
+    ]
+   ],
+   "taillights": [
+    [
+     -0.678,
+     0.868,
+     2.191
+    ],
+    [
+     0.678,
+     0.868,
+     2.191
+    ]
+   ],
+   "lampGlow": {
+    "head": [
+     [
+      -0.668,
+      0.67,
+      -2.086
+     ],
+     [
+      0.668,
+      0.67,
+      -2.086
+     ]
+    ],
+    "tail": [
+     [
+      -0.678,
+      0.868,
+      2.34
+     ],
+     [
+      0.678,
+      0.868,
+      2.34
+     ]
+    ],
+    "headColor": "#f4f7ff",
+    "size": 0.42
+   },
+   "spec": {
+    "drivetrain": "RWD",
+    "powerKW": 375,
+    "torqueNm": 650,
+    "massKg": 1725,
+    "redline": 7200,
+    "idle": 750,
+    "cylinders": 6,
+    "turbo": true,
+    "engine": "i6",
+    "layout": "front",
+    "weightFront": 0.53,
+    "gears": 8,
+    "topKmh": 250,
+    "zeroTo100": 3.9,
+    "tireF": "275/35R19",
+    "tireR": "285/30R20",
+    "tune": {
+     "gears": [
+      5.0,
+      3.2,
+      2.143,
+      1.72,
+      1.313,
+      1.0,
+      0.823,
+      0.64
+     ],
+     "final": 3.154,
+     "torquePeak": 0.38,
+     "powerPeak": 0.87,
+     "torqueLow": 0.85,
+     "boostAt": 0.15,
+     "boostBand": 0.12,
+     "boostLow": 0.7,
+     "spool": 3.8,
+     "shiftTime": 0.12
+    }
+   },
+   "paints": [
+    "#1d4a3b",
+    "#e9bd12",
+    "#8c141b",
+    "#8b9092",
+    "#1c4b9a",
+    "#0c0d10"
+   ],
+   "paintInfo": [
+    {
+     "name": "Isle of Man Green Metallic",
+     "hex": "#1d4a3b",
+     "finish": "metallic"
+    },
+    {
+     "name": "Sao Paulo Yellow",
+     "hex": "#e9bd12",
+     "finish": "solid"
+    },
+    {
+     "name": "Toronto Red Metallic",
+     "hex": "#8c141b",
+     "finish": "metallic"
+    },
+    {
+     "name": "Brooklyn Grey Metallic",
+     "hex": "#8b9092",
+     "finish": "metallic"
+    },
+    {
+     "name": "Portimao Blue Metallic",
+     "hex": "#1c4b9a",
+     "finish": "metallic"
+    },
+    {
+     "name": "Black Sapphire Metallic",
+     "hex": "#0c0d10",
+     "finish": "metallic"
+    }
+   ],
+   "plate": null,
+   "info": {
+    "engine": "3.0 L twin-turbo inline-6 (S58)",
+    "gearbox": "8-speed automatic (ZF 8HP, M Steptronic)",
+    "years": "2021-",
+    "powerRpm": 6250,
+    "torqueRpm": 2750,
+    "fact": "The S58 shares its bore, stroke and forged crank with the race engine of the M4 GT3; its two mono-scroll turbos run up to 1.7 bar."
+   },
+   "materials": [
+    [
+     "^plastic:Material #(694|696|697|701|707|717|725)$",
+     {
+      "color": "#0e0f11",
+      "roughness": 0.3
+     }
+    ],
+    [
+     "^carbon:",
+     {
+      "color": "#1c1d20",
+      "roughness": 0.4,
+      "clearcoat": 0.4
+     }
+    ],
+    [
+     "^misc:",
+     {
+      "color": "#111214",
+      "roughness": 0.35
+     }
+    ],
+    [
+     "^interior:Material #(694|695|698|700|803|804|805|848|849)$",
+     {
+      "color": "#26272a"
+     }
+    ],
+    [
+     "^chrome:Material #698$",
+     {
+      "color": "#3a3c40",
+      "roughness": 0.15
+     }
+    ],
+    [
+     "^caliper:Material #774$",
+     {
+      "color": "#800000"
+     }
+    ]
+   ],
+   "driver": {
+    "hip": [
+     -0.37,
+     0.538,
+     0.113
+    ],
+    "wheel": [
+     -0.37,
+     0.938,
+     -0.337
+    ]
+   },
+   "plates": {
+    "size": [
+     0.52,
+     0.11
+    ],
+    "front": [
+     0,
+     0.37,
+     -2.2685,
+     -0.036,
+     0.0
+    ],
+    "rear": [
+     0,
+     0.8,
+     2.3759,
+     -0.065,
      0.0
     ]
    }
