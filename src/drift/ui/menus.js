@@ -10,6 +10,7 @@ import { resultsBoard, boardsPage } from './lbui.js';   // [lb]
 import { leaderboard as LB, isLapMap } from '../leaderboard.js';
 import { cleanName, NAME_MAX } from '../namefilter.js';
 import { normCode } from '../mp.js';
+import { setDevicePref } from '../input.js';   // [device]
 
 const DIRS = { ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1], ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0] };
 const TIERS = ['bronze', 'silver', 'gold'];
@@ -898,6 +899,13 @@ export class Menus {
     };
   }
 
+  /** [device] the touch / computer decision changed: rebuild what is on screen for the other kind of device */
+  deviceRefresh() {
+    if (!this.isOpen() || this.view === 'title' || this.root.querySelector('.fm-modal')) return;
+    if (this.view === 'results') { this.showResults(this.g.results); return; }
+    if (this.view === 'pause') { this.showPause(); return; }
+    if (this.stack.length) this.render();
+  }
   /** [lb] the maps a player can pick (map select shows every map but the hidden ones) */
   selectableMaps() { return this.maps().filter((m) => !HIDDEN_MAPS.has(m.id)); }
   /** [lap] the fastest lap on a circuit ({ time, car }) or null */
@@ -1151,6 +1159,9 @@ export class Menus {
     seg('Units', '', 'units', [['kmh', 'KM/H'], ['mph', 'MPH']], 'kmh');
 
     sec('CONTROLS');
+    // [device] which UI this machine gets; Auto decides from the pointer / screen and switches on a real key or mouse
+    seg('Device', '', 'device', [['auto', 'AUTO', 'Picks for you: a touchscreen with a keyboard, trackpad or mouse counts as a computer.'], ['computer', 'COMPUTER', 'Keyboard, mouse, gamepad, and your phone as the controller (QR code).'], ['touch', 'PHONE / TABLET', 'On-screen pedals and tilt or touch steering.']], 'auto',
+      (v) => { setDevicePref(v); const b = this.layer.querySelector(`.st-row button[data-dev="${v}"]`); if (b) this.setFocus(b, true); }).querySelectorAll('button').forEach((b, i) => { b.dataset.dev = ['auto', 'computer', 'touch'][i]; });
     if (g.isTouch) {
       const d = h('div', 'fm-seg');
       const cur = g.input && g.input.mode === 'gyro' ? 'tilt' : S.touchSteer === 'tilt' ? 'tilt' : 'touch';

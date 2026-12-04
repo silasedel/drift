@@ -463,7 +463,7 @@ canvas#game { position: fixed; inset: 0; width: 100vw; height: 100vh; display: b
 .fm-keys span { display: inline-flex; align-items: center; gap: 0.3rem; white-space: nowrap; }
 .fm-keys b, .fm-ctl .keys b { display: inline-flex; align-items: center; justify-content: center; min-width: 1.6rem; height: 1.45rem; padding: 0 0.4rem; border: 1px solid rgba(255, 255, 255, 0.4); border-bottom-width: 2px; border-radius: 0.25rem; font-weight: 700; font-size: 0.7rem; letter-spacing: 0.06em; color: #fff; background: rgba(255, 255, 255, 0.06); white-space: nowrap; }
 .fm-head .fm-keys, .fm-foot .fm-keys { position: static; }
-@media (pointer: coarse) { .fm-keys { display: none; } }
+.dw-touch .fm-keys { display: none; }   /* [device] key hints follow Settings → Device (input.js), not the pointer alone */
 
 .fm-card { padding: 0.9rem 1.1rem 1rem; background: var(--glass); border: 1px solid var(--line); }
 .fm-card p { margin: 0.4rem 0 0; font-size: 1rem; line-height: 1.35; color: #d4d4dc; }
@@ -502,7 +502,7 @@ canvas#game { position: fixed; inset: 0; width: 100vw; height: 100vh; display: b
 .fm-rotate { position: absolute; inset: 0; z-index: 60; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 1.2rem; pointer-events: auto; background: var(--ink); font-weight: 700; font-size: 0.9rem; letter-spacing: 0.3em; color: #fff; text-align: center; }
 .fm-rotate .ph { width: 3rem; height: 5.2rem; border: 3px solid var(--acc); border-radius: 0.5rem; animation: fm-rot 2s ease-in-out infinite; }
 @keyframes fm-rot { 0%, 20% { transform: none; } 60%, 100% { transform: rotate(-90deg); } }
-@media (orientation: portrait) and (pointer: coarse) { .fm-rotate { display: flex; } }
+@media (orientation: portrait) { .dw-touch .fm-rotate { display: flex; } }
 
 /* map art (card thumbs + loading screen) — drawn fallbacks, replaced by load_<mapId>.jpg when present */
 .art-lot { background: radial-gradient(40% 30% at 22% 58%, rgba(255, 45, 140, 0.55), transparent), radial-gradient(40% 30% at 78% 55%, rgba(60, 200, 255, 0.45), transparent), linear-gradient(180deg, #06071a 0, #1b1242 46%, #3a1c5e 60%, #17171d 61%, #0b0b0f 100%); }

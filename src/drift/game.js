@@ -25,7 +25,7 @@ import { overWater, startFall, stepFall, syncFall, watchFall, fallCamera } from 
 import { Vehicle, edgeRisk } from './vehicle.js';
 import { buildSpec, ratings, FALLBACK_CAR } from './cars.js';
 import { Scoring } from './scoring.js';
-import { DriveInput, isTouchDevice } from './input.js';
+import { DriveInput, isTouchDevice, setDevicePref, onDeviceChange } from './input.js';
 import { DriftRemote } from './remote.js';
 import { Reflections } from './reflect.js';
 
@@ -100,7 +100,9 @@ const WALL_BOUNCE = { circuit: [0.12, 0.45], concrete: [0.1, 0.45], guardrail: [
 export class Game {
   constructor() {
     this.save = loadSave(); this.settings = this.save.settings;
-    this.isTouch = isTouchDevice();
+    setDevicePref(this.settings.device);   // [device] Settings → Device (auto / computer / phone-tablet): g.isTouch always reads the live decision
+    Object.defineProperty(this, 'isTouch', { get: () => isTouchDevice(), configurable: true });
+    onDeviceChange((touch) => this.deviceChanged(touch));
     const q = this.settings.quality === 'auto' ? (this.isTouch ? 'medium' : 'high') : this.settings.quality;
     this.canvas = document.getElementById('game');
     this.renderer = new Renderer(this.canvas, q, { photoreal: true });   // [render] HDR pipeline: see src/core/photoreal.js
@@ -453,6 +455,14 @@ export class Game {
     const slot = this.mp && this.state !== 'menu' && this.mp.gridSlot ? this.mp.gridSlot(this.mapId) : null;   // [mp] realistic mode: side by side on the grid
     if (slot) { const fx = Math.sin(p.h), fz = Math.cos(p.h), rx = -Math.cos(p.h), rz = Math.sin(p.h); p.x += rx * slot.side - fx * slot.back; p.z += rz * slot.side - fz * slot.back; }
     this.veh.reset(p.x, p.z, p.h, 0); this.veh.hintS = p.s; this.veh.y = road.surface(p.x, p.z, p.s, _S).y; this.syncCar(0);
+  }
+  // [device] touch UI <-> computer UI without a reload: input mode, on-screen pedals, and the menu on screen rebuilt
+  deviceChanged(touch) {
+    const inp = this.input;
+    if (inp && !touch && (inp.mode === 'touch' || inp.mode === 'gyro')) { if (inp.gyroActive && inp.disableGyro) inp.disableGyro(); inp.mode = 'keys'; }
+    else if (inp && touch && inp.mode === 'keys') inp.mode = 'touch';
+    if (this.touch && this.updateTouch) this.updateTouch();
+    if (this.menus && this.menus.deviceRefresh) this.menus.deviceRefresh();
   }
   updateTouch() { const on = (this.state === 'play' || this.state === 'countdown') && this.isTouch && !this.remote.active; this.touch.show(on, { gyro: this.input.mode === 'gyro' }); if (this.input.touch) this.input.touch.active = on; }
   pause() { if (this.state !== 'play' && this.state !== 'countdown') return; this.pausedFrom = this.state; this.state = 'paused'; this.touch.show(false); this.audio.suspend && this.audio.suspend(true); this.audio.pauseMusic && this.audio.pauseMusic(true); this.menus.showPause(); }   // [pause] the song holds its spot

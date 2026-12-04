@@ -2,7 +2,50 @@
 // one state { steer (-1..1, + right), throttle, brake, handbrake (0..1), clutch, shiftUp, shiftDown, camera, pause, reset }.
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 import { MouseSteer } from './mousesteer.js';   // [ui] Settings → Steering: MOUSE / TRACKPAD
-export const isTouchDevice = () => ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
+// [device] the one answer to "phone / tablet (touch UI) or computer (keyboard, mouse, gamepad, phone-as-controller)?"
+// Settings → Device: 'auto' | 'computer' | 'touch'. Auto calls it a phone / tablet only when the screen is touch, the
+// browser says mobile or the only pointer is coarse with no fine pointer and no hover anywhere (a touchscreen laptop
+// with a trackpad, mouse or keyboard dock is a computer). In Auto a real key press or mouse move flips it to computer.
+let devicePref = 'auto', autoTouch = null;
+const devListeners = new Set();
+const mq = (q) => { try { return typeof matchMedia === 'function' && matchMedia(q).matches; } catch (e) { return false; } };
+export function detectTouchDevice() {
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') return false;
+  if (!(('ontouchstart' in window) || navigator.maxTouchPoints > 0)) return false;   // no touch screen at all
+  const uad = navigator.userAgentData;
+  if (uad && uad.mobile === true) return true;                                      // Chromium on a phone / Android tablet
+  if (mq('(any-pointer: fine)') || mq('(any-hover: hover)')) return false;            // a trackpad or mouse is there: computer
+  if (mq('(pointer: coarse)')) return true;                                          // touch is the only way in
+  return /Android|iPhone|iPad|iPod|Mobi/i.test(navigator.userAgent || '') || Math.min(screen.width || 0, screen.height || 0) < 600;
+}
+export const isTouchDevice = () => (devicePref === 'computer' ? false : devicePref === 'touch' ? true : (autoTouch ?? (autoTouch = detectTouchDevice())));
+export const devicePreference = () => devicePref;
+/** fn(isTouch) runs whenever the decision changes (the setting, or Auto noticing a keyboard / mouse) */
+export function onDeviceChange(fn) { devListeners.add(fn); return () => devListeners.delete(fn); }
+function devNotify(was) {
+  const now = isTouchDevice();
+  if (typeof document !== 'undefined') document.documentElement.classList.toggle('dw-touch', now);
+  if (now !== was) for (const fn of devListeners) { try { fn(now); } catch (e) { console.warn(e); } }
+}
+export function setDevicePref(p) {
+  const was = autoTouch === null && devicePref === 'auto' ? null : isTouchDevice();
+  devicePref = p === 'computer' || p === 'touch' ? p : 'auto';
+  if (devicePref === 'auto') autoTouch = detectTouchDevice();
+  devNotify(was === null ? isTouchDevice() : was);
+}
+if (typeof window !== 'undefined' && typeof addEventListener === 'function') {
+  const toComputer = () => { if (devicePref !== 'auto' || !isTouchDevice()) return; autoTouch = false; devNotify(true); };
+  addEventListener('keydown', (e) => {
+    const t = e.target, tag = t && t.tagName;
+    if (!e.isTrusted || tag === 'INPUT' || tag === 'TEXTAREA' || (t && t.isContentEditable) || e.key === 'Unidentified' || e.key === 'Process') return;   // on-screen keyboards type into fields
+    toComputer();
+  }, true);
+  addEventListener('pointermove', (e) => { if (e.isTrusted && e.pointerType === 'mouse' && (e.movementX || e.movementY)) toComputer(); }, true);
+  // a keyboard dock / trackpad attached or detached: Auto looks again
+  for (const q of ['(any-pointer: fine)', '(any-hover: hover)']) {
+    try { const m = matchMedia(q); const f = () => { if (devicePref !== 'auto') return; const was = isTouchDevice(); autoTouch = detectTouchDevice(); devNotify(was); }; if (m.addEventListener) m.addEventListener('change', f); else if (m.addListener) m.addListener(f); } catch (e) { /* old browser */ }
+  }
+}
 
 // ---- input shaping (pure functions: dev/driftrig.mjs drives the physics through the same code)
 // keyboard steering ramp: cur → toward key (-1 | 0 | 1)
