@@ -11,7 +11,7 @@
 import * as THREE from 'three';
 import { lavaMaterial } from './island_jump.js';
 
-const HALF = 3.6, DEPTH = 9, LAVA = 5.0;
+const HALF = 4.4, DEPTH = 9, LAVA = 5.0;   // [isl5] round 5: wider (was 3.6)
 const rnd = (k) => { const x = Math.sin(k * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 
 export function sculptChasm(tr) {
@@ -19,7 +19,7 @@ export function sculptChasm(tr) {
   const s0 = g.s0 + 8, s1 = g.s1 - 8, mid = (s0 + s1) / 2, hl = (s1 - s0) / 2;
   const half = (s) => { const u = (tr.wrap(s) - mid) / hl; return Math.abs(u) >= 1 ? 0 : HALF * Math.pow(1 - u * u, 0.55); };
   tr.holes = tr.holes || [];
-  tr.holes.push({ s0, s1, i0: Math.ceil(s0 / tr.ds), i1: Math.floor(s1 / tr.ds), t0: -HALF, t1: HALF, half, depth: DEPTH, pit: true, back: s0 - 34, sR: s0 - 34 });
+  tr.holes.push({ s0, s1, i0: Math.ceil(s0 / tr.ds), i1: Math.floor(s1 / tr.ds), t0: -HALF, t1: HALF, half, depth: DEPTH, pit: true, lavaDepth: LAVA, back: s0 - 34, sR: s0 - 34 });
   tr.chasm = { s0, s1, half, mid };
 }
 
@@ -35,7 +35,7 @@ export async function dressChasm(level, A) {
   const rwAt = (s) => { const f = s / tr.ds, i = Math.floor(f), u = f - i; return road.rw[i] + (road.rw[i + 1] - road.rw[i]) * u; };
   // ---- the two lanes: the road's own surface material over the rows the road leaves out (holeAt), with the broken inner edge
   let iA = 1e9, iB = -1; for (let i = road.ia; i <= road.ib; i++) if (road.holeAt(i) && road.inHole((i + 0.5) * tr.ds, 0) === H) { iA = Math.min(iA, i); iB = Math.max(iB, i); }
-  const sA = iA * tr.ds, sB = (iB + 1) * tr.ds, DS = 0.5, rows = Math.round((sB - sA) / DS);
+  const sA = iA * tr.ds, sB = (iB + 1) * tr.ds, DS = 0.25, rows = Math.round((sB - sA) / DS);   // [isl5] 25 cm rows: a finer torn edge
   const lp = [], ln = [], luv = [], lrd = [], li = [];
   for (const sd of [-1, 1]) {
     const base = lp.length / 3, cols = [0, 0.33, 0.66, 1, 1.04];
@@ -55,14 +55,14 @@ export async function dressChasm(level, A) {
   // ---- the fracture faces: from the torn edge down to the melt; asphalt, base course and gravel, then basalt, darkened
   // and glowing toward the bottom (vertex colours; the lights below do the rest)
   const fp = [], fc = [], fi = [], col = new THREE.Color();
-  const DEP = [0, 0.1, 0.16, 0.45, 0.6, 1.1, 1.9, 2.8, 3.8, LAVA + 0.4];
+  const DEP = [0, 0.025, 0.06, 0.1, 0.16, 0.3, 0.45, 0.6, 0.85, 1.1, 1.5, 1.9, 2.4, 2.8, 3.3, 3.8, 4.4, LAVA + 0.4];   // [isl5] more rows: the asphalt's rounded, crumbled lip, the strata, the basalt below
   for (const sd of [-1, 1]) {
     const base = fp.length / 3, m = DEP.length;
     for (let r = 0; r <= rows; r++) {
       const s = sA + r * DS, h = C.half(s), tin = h > 0 ? jag(C, s, sd) : 0;
       for (let k = 0; k < m; k++) {
-        const d = DEP[k], back = k === 0 ? 0 : (k < 3 ? 0.05 : -0.05 * k) + (rnd(r * 3.1 + k * 7.7 + sd) - 0.5) * (k < 4 ? 0.08 : 0.5);   // the asphalt overhangs, the rock below bellies out and in
-        const t = sd * Math.max(0, tin - back * (h > 0 ? 1 : 0) - (k >= 6 ? (k - 5) * 0.25 * Math.min(1, h / HALF) : 0)), p = P(s, t, -d);
+        const d = DEP[k], back = k === 0 ? 0 : k < 4 ? [0, 0.05, 0.1, 0.12][k] + (rnd(r * 3.1 + k * 7.7 + sd) - 0.5) * 0.04 : (k < 8 ? 0.16 : -0.04 * k) + (rnd(Math.floor(r / 2) * 3.1 + k * 7.7 + sd) - 0.5) * (k < 9 ? 0.12 : 0.6);   // [isl5] the lip rounded back, the base course undercut, the rock bellying   // the asphalt overhangs, the rock below bellies out and in
+        const t = sd * Math.max(0, tin - back * (h > 0 ? 1 : 0) - (k >= 10 ? (k - 9) * 0.14 * Math.min(1, h / HALF) : 0)), p = P(s, t, -d);
         fp.push(p.x, p.y, p.z);
         const n = rnd(r * 1.3 + k * 5.1 + sd * 2.2) * 0.25;
         if (d < 0.11) col.setRGB(0.07 + n * 0.1, 0.07 + n * 0.1, 0.075 + n * 0.1); else if (d < 0.5) col.setRGB(0.34 + n * 0.4, 0.32 + n * 0.4, 0.29 + n * 0.4); else if (d < 1.2) col.setRGB(0.3 + n * 0.3, 0.24 + n * 0.25, 0.18 + n * 0.2);
@@ -78,7 +78,7 @@ export async function dressChasm(level, A) {
   // ---- slabs broken off the edge and tilted down into the gap, and rubble on the lanes' edges and down on the crust
   const box = new THREE.BoxGeometry(1, 1, 1); let slabM; try { slabM = await A.texMaterial('asphalt_worn', { repeat: 1, color: new THREE.Color(0.8, 0.8, 0.8) }); } catch (e) { slabM = new THREE.MeshStandardMaterial({ color: 0x2a2a2c, roughness: 0.92 }); }   // the slabs' tops are the road's own worn asphalt
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ'), V = new THREE.Vector3(), S = new THREE.Vector3(), slabs = [];
-  for (let k = 0; k < 34; k++) {
+  for (let k = 0; k < 64; k++) {
     const sd = k % 2 ? 1 : -1, s = C.mid + (rnd(k * 3.7) - 0.5) * (H.s1 - H.s0) * 0.85, h = C.half(s); if (h < 1.0) continue;
     const w = 0.9 + rnd(k * 5.1) * 1.4, tilt = 0.25 + rnd(k * 7.3) * 0.5, tin = jag(C, s, sd), p = P(s, sd * (tin - 0.35 * w), -0.1 - Math.sin(tilt) * w * 0.45);
     E.set(0, tr.heading(s) + (rnd(k * 2.2) - 0.5) * 0.4, sd * tilt + (rnd(k * 9.1) - 0.5) * 0.15); Q.setFromEuler(E);
@@ -86,8 +86,8 @@ export async function dressChasm(level, A) {
   }
   const si = new THREE.InstancedMesh(box, slabM, slabs.length); slabs.forEach((m, k) => si.setMatrixAt(k, m)); si.castShadow = si.receiveShadow = true; si.name = 'isl5:chasm-slabs'; grp.add(si);
   const lump = new THREE.IcosahedronGeometry(0.5, 1); const rub = [];
-  for (let k = 0; k < 90; k++) {
-    const s = H.s0 + rnd(k * 1.9) * (H.s1 - H.s0), sd = rnd(k * 4.1) < 0.5 ? -1 : 1, h = C.half(s), deep = k < 50, sc = deep ? 0.4 + rnd(k * 6.6) * 1.1 : 0.08 + rnd(k * 6.6) * 0.22;
+  for (let k = 0; k < 170; k++) {
+    const s = H.s0 + rnd(k * 1.9) * (H.s1 - H.s0), sd = rnd(k * 4.1) < 0.5 ? -1 : 1, h = C.half(s), deep = k < 80, sc = deep ? 0.4 + rnd(k * 6.6) * 1.1 : 0.08 + rnd(k * 6.6) * 0.22;
     if (deep && h < 0.8) continue;
     const t = deep ? (rnd(k * 3.3) - 0.5) * 2 * h * 0.8 : sd * (jag(C, s, sd) + 0.2 + rnd(k * 2.7) * 0.9), p = P(s, t, deep ? -LAVA + 0.1 : sc * 0.25);
     E.set(rnd(k) * 3, rnd(k * 2) * 6.28, rnd(k * 3) * 3); Q.setFromEuler(E); M.compose(V.set(p.x, p.y, p.z), Q, S.set(sc * 1.3, sc * 0.6, sc)); rub.push(M.clone());
@@ -144,11 +144,36 @@ export async function dressChasm(level, A) {
         gl_FragColor = vec4(vec3(1.0, 0.32, 0.06) * a * 0.045, 1.0); }` });
   const veil = new THREE.Mesh(new THREE.PlaneGeometry(H.s1 - H.s0 - 6, LAVA + 4), hzM); const vm = P(C.mid, 0, -LAVA / 2 + 1.2);
   veil.position.set(vm.x, vm.y, vm.z); veil.rotation.y = hd + Math.PI / 2; veil.name = 'isl5:chasm-haze'; grp.add(veil);
+  // ---- rebar: the mesh in the base course, snapped and bent where the slab tore, sticking out over the gap
+  const rodG = new THREE.CylinderGeometry(0.011, 0.011, 1, 5, 1, true); rodG.translate(0, 0.5, 0); rodG.rotateX(Math.PI / 2);
+  const rods = [], A3 = new THREE.Vector3(), B3 = new THREE.Vector3(), Z = new THREE.Vector3(0, 0, 1);
+  for (let k = 0; k < 220; k++) {
+    const sd = k % 2 ? 1 : -1, s = H.s0 + 2 + rnd(k * 2.9) * (H.s1 - H.s0 - 4), h = C.half(s); if (h < 0.5) continue;
+    const tin = jag(C, s, sd), y0 = -0.2 - rnd(k * 1.3) * 0.25, len = 0.3 + rnd(k * 4.7) * 0.9, droop = 0.1 + rnd(k * 6.1) * 0.6, yaw = (rnd(k * 8.3) - 0.5) * 0.8;
+    let p0 = P(s, sd * (tin + 0.25), y0); const steps = 3;
+    for (let j = 0; j < steps; j++) { const f = (j + 1) / steps, p1 = P(s + yaw * len * f, sd * (tin + 0.25 - len * f), y0 - droop * f * f); rods.push([p0.x, p0.y, p0.z, p1.x, p1.y, p1.z]); p0 = p1; }
+  }
+  const rodI = new THREE.InstancedMesh(rodG, new THREE.MeshStandardMaterial({ color: 0x4a2c1c, roughness: 0.7, metalness: 0.5 }), rods.length);
+  rods.forEach((r, k) => { A3.set(r[0], r[1], r[2]); B3.set(r[3], r[4], r[5]); const d = B3.clone().sub(A3), Ln = d.length(); Q.setFromUnitVectors(Z, d.normalize()); M.compose(A3, Q, S.set(1, 1, Ln)); rodI.setMatrixAt(k, M); });
+  rodI.castShadow = true; rodI.name = 'isl5:chasm-rebar'; grp.add(rodI);
+  // ---- a car going into the melt: a burst of molten spatter and a flash (level._chasmFx.splash, from game.js)
+  const NB = 160, bp = new Float32Array(NB * 3), bv = new Float32Array(NB * 3);
+  for (let k = 0; k < NB; k++) { const a = rnd(k * 3.3) * 6.283, r = 1.5 + rnd(k * 5.1) * 4.5; bv.set([Math.cos(a) * r * 0.5, 4 + rnd(k * 7.7) * 7, Math.sin(a) * r * 0.5], k * 3); }
+  const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.BufferAttribute(bp, 3)); bg.setAttribute('aV', new THREE.BufferAttribute(bv, 3));
+  const bM = new THREE.ShaderMaterial({ uniforms: { uT: { value: 99 }, uO: { value: new THREE.Vector3() } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
+    vertexShader: `attribute vec3 aV; uniform float uT; uniform vec3 uO; varying float vA;
+      void main(){ vec3 p = uO + aV * uT + vec3(0.0, -4.9 * uT * uT, 0.0); vA = clamp(1.0 - uT / 1.6, 0.0, 1.0) * step(uO.y - 0.3, p.y);
+        vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = max(2.0, 0.22 * 300.0 / -mv.z); }`,
+    fragmentShader: `varying float vA; void main(){ vec2 d = gl_PointCoord - 0.5; if (dot(d, d) > 0.25 || vA <= 0.0) discard; gl_FragColor = vec4(vec3(1.0, 0.4, 0.05) * 3.0 * vA, 1.0); }` });
+  const burst = new THREE.Points(bg, bM); burst.frustumCulled = false; burst.visible = false; burst.name = 'isl5:chasm-splash'; grp.add(burst);
+  const flash = new THREE.PointLight(0xff5a14, 0, 22, 1.4); flash.castShadow = false; grp.add(flash);
+  let bt = 99; level._chasmFx = { splash: (x, y, z) => { bt = 0; burst.visible = true; bM.uniforms.uO.value.set(x, y, z); flash.position.set(x, y + 1.5, z); } };
+  level.updaters.push((dt) => { if (bt < 3) { bt += dt || 0.016; bM.uniforms.uT.value = bt; flash.intensity = 160 * Math.max(0, 1 - bt / 1.2); if (bt >= 3) burst.visible = false; } });
   // ---- the glow: warm lights down in the rift light its torn edges, the slabs and the side of a passing car
   const lights = [];
   for (const f of [-0.28, 0.05, 0.32]) { const p = P(C.mid + f * (H.s1 - H.s0), 0, -1.6), L = new THREE.PointLight(0xff3a0c, 26, 16, 1.5); L.position.set(p.x, p.y, p.z); L.castShadow = false; grp.add(L); lights.push(L); }
   level.updaters.push((dt, t) => { t = t || 0; lm.uniforms.uT.value = t; fallM.uniforms.uT.value = t; emM.uniforms.uT.value = t; hzM.uniforms.uT.value = t;
     lights.forEach((L, k) => { L.intensity = 26 * (0.85 + 0.1 * Math.sin(t * 2.1 + k * 1.7) + 0.05 * Math.sin(t * 5.3 + k)); }); });
   level.root.add(grp);
-  return { from: Math.round(H.s0 - road.sStart), to: Math.round(H.s1 - road.sStart), slabs: slabs.length, rubble: rub.length, embers: NE };
+  return { from: Math.round(H.s0 - road.sStart), to: Math.round(H.s1 - road.sStart), slabs: slabs.length, rubble: rub.length, rebar: rods.length, embers: NE };
 }

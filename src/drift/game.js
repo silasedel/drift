@@ -765,6 +765,8 @@ export class Game {
     const g = v.groundY, A = this._air || (this._air = {});
     if (!A.live || Math.hypot(v.x - A.x, v.z - A.z) > 3 || !Number.isFinite(A.y)) Object.assign(A, { live: true, y: g, vy: (v.slopeF || 0) * (v.u || 0), gv: 0, gPrev: g, on: false, t: 0, sF: v.slopeF, sR: v.slopeR, land: 0 });
     A.x = v.x; A.z = v.z;
+    const PIT = road.holes ? road.inHole(v.hintS, v.t || 0) : null; A.pit = !!(PIT && PIT.pit); A.pitNear = A.pit || this.inPit(v.hintS, v.t || 0, 1.8);   // [isl5] over the chasm: nothing holds the car up (no hanging wheels, no touchdown on the lanes' plane)
+    if (A.pit && !A.on) { A.on = true; A.t = 0; A.sF = v.slopeF; A.sR = v.slopeR; A.vy = Math.min(A.vy, 0); }
     // the ground's vertical speed under the car: differenced, except across a step in it (the edge of the crack, a wheel
     // dropping over the slab's end), where it is the slope ahead along the car's path
     const gvRaw = (g - A.gPrev) / H; A.gPrev = g;
@@ -772,7 +774,7 @@ export class Game {
     if (Math.abs(gvRaw) < 12) A.gv += (gvRaw - A.gv) * 0.3; else A.gv = A.on ? 0 : gvAhead();
     if (A.on) {
       A.vy -= 9.81 * H; A.y += A.vy * H; A.t += H;
-      if (A.y <= g && g - A.y < 0.7) { A.gv = Math.min(gvAhead(), 1.0); A.land = Math.max(A.land, A.gv - A.vy); A.on = false; A.y = g; A.vy = A.gv; A.pF = v.slopeF; A.pR = v.slopeR; }   // touchdown (a face higher than that is a wall: airPost); the ground never throws the car up as it lands
+      if (!A.pit && A.y <= g && g - A.y < 0.7) { A.gv = Math.min(gvAhead(), 1.0); A.land = Math.max(A.land, A.gv - A.vy); A.on = false; A.y = g; A.vy = A.gv; A.pF = v.slopeF; A.pR = v.slopeR; }   // touchdown (a face higher than that is a wall: airPost); the ground never throws the car up as it lands
     } else {
       const yb = A.y + A.vy * H - 4.905 * H * H;
       if (g < yb - (def.air ? 0.003 : 0.06)) { A.on = true; A.t = 0; A.sF = A.pF ?? v.slopeF; A.sR = A.pR ?? v.slopeR; A.vy = Math.max(A.vy, v.speed * clamp(A.sF, -0.6, 0.6) * Math.cos(v.beta || 0)); A.y = yb; A.vy -= 9.81 * H; }   // the ground fell away: off it, leaving along the line it was on
@@ -790,6 +792,10 @@ export class Game {
     // under the edge of the crack (fell short): its face is a wall, not a step to be lifted onto
     road.surface(v.x, v.z, v.hintS, _S);
     if (_S.y > A.y + 0.7 && A.y < this.level.track.y(v.hintS) - 1.0) { v.x = x0; v.z = z0; v.vx *= -0.1; v.vz *= -0.1; v.r *= 0.5; v.lastImpact = Math.max(v.lastImpact || 0, 2); }
+    else if (A.pit && A.on) {   // [isl5] the chasm's far wall: the car's leading edge (half a length ahead along its path) meets the lane's broken edge above it: it stops dead and drops
+      const sp = Math.hypot(v.vx, v.vz) || 1, hl = (v.S.wheelbase || 2.5) * 0.5 + 0.8, fx = v.x + v.vx / sp * hl, fz = v.z + v.vz / sp * hl; road.surface(fx, fz, v.hintS, _S);
+      if (!_S.hole && _S.y > A.y + 0.12) { v.x = x0; v.z = z0; v.vx *= -0.12; v.vz *= -0.12; v.r *= 0.4; v.lastImpact = Math.max(v.lastImpact || 0, clamp(sp * 0.25, 2, 8)); this.shake = Math.max(this.shake || 0, 0.5); this.audio.play && this.audio.play('crash', { intensity: clamp(sp / 25, 0.3, 0.9), pos: { x: fx, y: A.y, z: fz } }); }
+    }
     // the edge lip: a wheel on its rising face. At a crawl it holds the wheel (the car cannot creep over it); faster, the car
     // rides up it with a jolt (a share of the wheel's outward speed lost once per crossing) and the vertical model hops it.
     const L = road.lip; if (!L || A.on) return;
@@ -819,7 +825,7 @@ export class Game {
     A.land = 0;
     const w = this.level.track.wrap(v.hintS), hole = road.holes && road.holes.find((h) => !h.pit && w > h.s0 - 3 && w < h.s1 + 14), R = this.run;   // [isl5] (the chasm: pitFall)
     this.pitFall(v);
-    if (!hole && A.on && A.y < v.groundY - 0.7) { A.on = false; A.y = v.groundY; A.vy = 0; }   // never inside the ground: anywhere else it is put back on it
+    if (!hole && !A.pitNear && A.on && A.y < v.groundY - 0.7) { A.on = false; A.y = v.groundY; A.vy = 0; }   // never inside the ground: anywhere else it is put back on it
     if (hole && R && (A.y < this.level.track.y(v.hintS) - 1.6 || A.y < v.groundY - 0.7)) {   // in the crack, or into its far face
       R.holeT = (R.holeT || 0) + dt; this.fade = Math.max(this.fade, Math.min(1, R.holeT / 0.45));
       if (R.holeT > 0.5) {   // into the crack: back on the approach, rolling, for another go
@@ -861,20 +867,32 @@ export class Game {
     if (!pts) return;
     this._jlsAt = us; sc.score += pts; sc.push(text + ' +' + pts.toLocaleString('en-US'), 'bank');
   }
+  // [isl5] the chasm's hole at (s, t), its band widened by pad metres; null elsewhere
+  inPit(s, t, pad = 0) {
+    const road = this.level.road; if (!road || !road.holes) return null; const w = this.level.track.wrap(s);
+    for (const h of road.holes) if (h.pit && w > h.s0 - pad && w < h.s1 + pad && Math.abs(t) < (h.half ? h.half(Math.min(h.s1 - 0.5, Math.max(h.s0 + 0.5, w))) : h.t1) + pad) return h;
+    return null;
+  }
+  // [isl5] DOCK x2: on a timber deck (the track's 'bridge2' runs: the Old Trestle and the Needle) with a wheel on the boards
+  onDock(v) {
+    const tr = this.level.track; if (!tr || !tr.tags || this.mapId !== 'island') return false;
+    const D = this._docks || (this._docks = tr.tags.filter((g) => g.tag === 'bridge2')), w = tr.wrap(v.hintS);
+    return D.some((g) => w > g.s0 - 2 && w < g.s1 + 2) && Math.abs(v.t || 0) < this.level.road.rw[Math.max(0, Math.min(this.level.road.n - 1, Math.round(v.hintS / this.level.road.ds)))] + 0.4;
+  }
   // [isl5] the chasm on Volcano Island's final straight: in the pit between the lanes and a metre under the road (or down in
   // the melt) counts like going into the sea: the chain is lost, the screen fades while it sinks, and the car is put back
   // on the road before the split (the same R.sink path as waterFall in watchOffTrack).
   pitFall(v) {
     const road = this.level.road, R = this.run; if (!R || R.sink != null || R.fall || !road.holes) return;
-    const H = road.inHole(v.hintS, v.t || 0); if (!H || !H.pit) return;
+    const H = this.inPit(v.hintS, v.t || 0, 1.8); if (!H) return;   // the pit, or down against its walls (the torn edge is wider than the smooth lens)
     if ((v.y ?? 0) > this.level.track.y(v.hintS) - 1.0) return;
-    R.sink = 0; R.sinkS = H.back; R.sinkY = v.y ?? 0; R.offT = 0;
+    R.sink = 0; R.sinkS = H.back; R.sinkY = v.y ?? 0; R.offT = 0; R.lava = { y: v.y ?? 0, vy: this._air ? Math.min(0, this._air.vy) : 0, top: this.level.track.y(v.hintS) - (H.lavaDepth || 5), hit: false };
     this.audio && this.audio.play && this.audio.play('crash', { intensity: 0.6 });
     if (this.scoring && !R.free) this.scoring.lose('LAVA');
   }
   respawnToTrack(s) {
     const road = this.level.road, v = this.veh, tr = this.level.track; if (!road) return;
-    if (this.run) { this.run.fall = null; this.run.near = null; }   // [coll] [off]
+    if (this.run) { this.run.fall = null; this.run.near = null; this.run.lava = null; }   // [coll] [off]; [isl5] out of the chasm's melt
     // [coll] a fair restart: a few metres before where the car left the tarmac (or went in), and if that is in a corner, back to
     // the nearest straighter piece before it (up to 70 m), facing along the road, stopped. [off] Without that point, the nearest
     // point of the whole course (not of the window round the last progress, which a fall or a cut across can leave behind).
@@ -1024,7 +1042,9 @@ export class Game {
       if (!popped && !v.S.electric && !v.S.noPops && thr0 > 0.75 && inp.throttle < 0.15 && (v.S.eShift ? (v.vRpm || 0) / (v.S.eShift.redline || 7000) : v.rpm / v.S.redline) > 0.62 && Math.random() < 0.02) { popped = true; if (this.exhaust) this.exhaust.pop(0.4 + Math.random() * 0.5); this.audio.play('pop', { intensity: 0.7 }); }
     }
     v.updateBody(dt);
-    if (!(this.run && this.run.fall)) v.y = this._air && this._air.live ? this._air.y : damp(v.y ?? v.groundY, v.groundY ?? 0, 30, dt);   // [coll] (the fall sets its own height); [isl4] the vertical model's height on `air` maps
+    const LP = this.run && this.run.lava;   // [isl5] into the chasm: it drops to the melt, splashes, and sinks slowly into it glowing
+    if (LP && this.run.sink != null) { LP.vy = LP.y > LP.top ? LP.vy - 9.81 * dt : -0.45; LP.y += LP.vy * dt; if (!LP.hit && LP.y <= LP.top) { LP.hit = true; this.level._chasmFx && this.level._chasmFx.splash(v.x, LP.top, v.z); this.audio.play && this.audio.play('crash', { intensity: 0.7 }); } v.y = LP.y; v.vx *= Math.exp(-3 * dt); v.vz *= Math.exp(-3 * dt); }
+    else if (!(this.run && this.run.fall)) v.y = this._air && this._air.live ? this._air.y : damp(v.y ?? v.groundY, v.groundY ?? 0, 30, dt);   // [coll] (the fall sets its own height); [isl4] the vertical model's height on `air` maps
     if (this._air && this._air.live) this.airFrame(dt, v);
     // feedback
     if (impactMax > 0.5) { this.shake = Math.max(this.shake, clamp(impactMax / 6, 0.15, 1)); this.audio.play(impactMax > 3 ? 'crash' : 'scrape', { intensity: clamp(impactMax / 8, 0.1, 1), wall: (MAPS[this.mapId].road || {}).barrier, pos: { x: this._hitX ?? v.x, y: (v.y || 0) + 0.4, z: this._hitZ ?? v.z } }); this._hitX = this._hitZ = undefined; this._woke && navigator.vibrate && navigator.vibrate(impactMax > 3 ? 80 : 20); }

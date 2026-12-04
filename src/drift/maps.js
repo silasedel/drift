@@ -398,7 +398,7 @@ MAPS.island = {
       S(36, { g: 0, rw: 4.6 }), A(170, -16),   // [gapB] so the run home starts pointing in and kinks back left: an S you have to correct out of
       S(60), A(50, -45, { tag: 'bridge2', gap: 1, dropL: 12, dropR: 12, cliffW: 14, rw: 3.0 }), S(24, { tag: 'bridge2' }), A(15, 135, { tag: 'bridge2' }), S(16, { tag: 'bridge2' }), A(50, -90, { tag: 'bridge2' }),   // 27 [isl5] THE NEEDLE: a second skinny timber trestle out over the bay, a tight right on the deck to drift round, a timber curb and the sea
       S(20, { gap: 0, dropR: 0, dropL: 9.5, cliffW: 14, rw: 4.6 }),
-      S(30), S(96, { tag: 'chasm', rw: 5.9 }), S(10, { rw: 4.6 }),   // 28 [isl5] THE CHASM: the road torn open down the middle over a pool of lava, two 4-5 m lanes either side, no rails (island_chasm.js)
+      S(30), S(96, { tag: 'chasm', rw: 6.6 }), S(10, { rw: 4.6 }), A(320, -8, { bank: 0.025 }), A(320, 8, { bank: 0 }),   // [isl5] round 5: wider, the lanes shoved outward; then a last gentle, banked S before the line   // 28 [isl5] THE CHASM: the road torn open down the middle over a pool of lava, two 4-5 m lanes either side, no rails (island_chasm.js)
       S(200, { fit: true }),
     ]) },
   targets: { bronze: 5000, silver: 10500, gold: 22000 },   // [isl2] per lap: the old lap's targets x1.3, the ratio of `driftrig.mjs targets` new/old (rig suggests 2000/3000/6000 vs 1500/2500/4500 before; 14/20 rig runs finish, 18/20 before)
