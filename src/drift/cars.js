@@ -14,14 +14,6 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const map = (v, a, b, c, d) => c + (d - c) * clamp((v - a) / (b - a), 0, 1);
 
 // per-car character overrides (keyed by manifest id); anything here wins over the derived defaults
-// real steady-state skidpad (g) on the stock tire, from period road tests (Car and Driver / Motor Trend / Best Motoring class
-// figures; wide-body kits a little more for the wider tires); sets each car's tire friction (buildSpec)
-export const SKID = {
-  ae86: 0.8, s13: 0.83, laurel: 0.8, e30: 0.86, fc3s: 0.84, altezza: 0.86, gr86: 0.98, brz: 1.0, s14: 0.85, s14rb: 0.88, missile: 0.9,
-  s2000: 0.94, z33: 0.9, spindle: 0.9, kaiju: 0.9, r32: 0.88, r33: 0.9, ronin: 0.93, a90: 0.99, brawler: 1.02, rtr: 0.95, rival: 1.25,
-  c6: 1.02, r35: 0.99, sturm: 1.15, veloce: 0.96, tempesta: 1.1, skoll: 1.2, tesla: 0.98,
-};
-
 export const TUNE = {
   // [car] drift icons added Dec 3 (starting points: tune by feel)
   missile: { rearGripK: 1.21, muF: 1.06, muR: 1.1, slipPeakA: 0.155, tireSlide: 0.9, steerLock: 0.657, steerRate: 6.6, driftLimit: 0.7, driveK: 0.95 },   // light wide-body turbo four: big lock, eager
@@ -34,13 +26,13 @@ export const TUNE = {
   // modern muscle: torque everywhere, long wheelbase feel, heavy nose
   brawler: { muF: 1.05, muR: 1.14, slipPeakA: 0.15, steerLock: 0.599, yawInertia: 1.06, cdA: 0.74, clA: 0.18, torqueLow: 0.74, driftLimit: 0.68, driveK: 0.86 },
   // rear engine, big wing, track tires: huge grip and traction, a sharp peak, and a tail that keeps swinging once it goes
-  sturm: { rearBal: 0.88, absLatR: 0.8, lowFront: 0.35, assistDamp: 0.24, muF: 1.35, muR: 1.55, slipPeakA: 0.12, slideR: 0.8, tireFall: 1.5, brakeBias: 0.54, engBrakeK: 1.4, steerLock: 0.591, steerRate: 6.5, loadRate: 18, yawInertia: 1.08, cdA: 0.78, clA: 1.3, aeroBal: 0.22, cgH: 0.44, driftLimit: 0.6 },
+  sturm: { absLatR: 0.8, lowFront: 0.35, assistDamp: 0.24, muF: 1.35, muR: 1.55, slipPeakA: 0.12, slideR: 0.8, tireFall: 1.5, brakeBias: 0.54, engBrakeK: 1.4, steerLock: 0.591, steerRate: 6.5, loadRate: 18, yawInertia: 1.08, cdA: 0.78, clA: 1.3, aeroBal: 0.22, cgH: 0.44, driftLimit: 0.6 },
   // 1980s twin-turbo: light, quick to rotate, nothing below the boost threshold and then all of it
   // [f40] no ABS (vehicle.js [abs]: brake hard while turning and the fronts lock and plow; the rears' brake keeps no share for the turn), strong engine braking, quick load
   // transfer and 3% less rear grip than the rest: a lift or a brake at the limit steps the tail out
-  veloce: { rearBal: 1.0, noAbs: true, brakeForceK: 0.9, engBrakeK: 2.5, loadRate: 22, rearGripK: 1.13, diffTBR: 2.5, muF: 1.08, muR: 1.17, slipPeakA: 0.135, steerLock: 0.533, steerRate: 6, spool: 1.5, boostLow: 0.4, boostAt: 0.4, boostBand: 0.18, boostExp: 1.7, cdA: 0.62, clA: 0.5, cgH: 0.4, yawInertia: 0.9, driftLimit: 0.6 },
+  veloce: { noAbs: true, brakeForceK: 0.9, engBrakeK: 2.5, loadRate: 22, rearGripK: 1.13, diffTBR: 2.5, muF: 1.08, muR: 1.17, slipPeakA: 0.135, steerLock: 0.533, steerRate: 6, spool: 1.5, boostLow: 0.4, boostAt: 0.4, boostBand: 0.18, boostExp: 1.7, cdA: 0.62, clA: 0.5, cgH: 0.4, yawInertia: 0.9, driftLimit: 0.6 },
   // modern V12 flagship: wide, heavy, sticky, and the power keeps building all the way to 8700
-  tempesta: { rearBal: 1.0, diffTBR: 2.5, assistDamp: 0.24, muF: 1.2, muR: 1.3, slipPeakA: 0.13, slideR: 0.85, steerLock: 0.562, yawInertia: 1.06, cdA: 0.74, clA: 2.1, aeroBal: 0.34, cgH: 0.42, torqueLow: 0.55, torquePeak: 0.66, powerPeak: 0.92, driftLimit: 0.62, driveK: 0.84 },
+  tempesta: { diffTBR: 2.5, assistDamp: 0.24, muF: 1.2, muR: 1.3, slipPeakA: 0.13, slideR: 0.85, steerLock: 0.562, yawInertia: 1.06, cdA: 0.74, clA: 2.1, aeroBal: 0.34, cgH: 0.42, torqueLow: 0.55, torquePeak: 0.66, powerPeak: 0.92, driftLimit: 0.62, driveK: 0.84 },
   // 1600 hp: downforce and sticky tires hide it until the turbos wake up
   // ---- [roster] the street cars added Dec 3 (real specs in the manifest; character here; checked with dev/driftrig.mjs + gripturn/swing/driftspeed/turnin)
   ae86: { muF: 1.0, muR: 1.07, slipPeakA: 0.16, tireSlide: 0.9, steerLock: 0.622, steerRate: 6.6, yawInertia: 0.95, cgH: 0.5, driveK: 0.96 },       // 940 kg on 185/60R14: little grip, nimble, a momentum car
@@ -65,7 +57,7 @@ export const TUNE = {
   r35: { muF: 1.14, muR: 1.12, slipPeakA: 0.14, steerLock: 0.82, yawInertia: 1.05, cgH: 0.46, rearSplit: 0.85, awd: 'attesa', awdSlip0: 0.03, awdRate: 16 },                          // heavy, grippy, rear-biased AWD
   tesla: { rearSplit: 0.5, muF: 1.1, muR: 1.14, slipPeakA: 0.145, steerLock: 0.82, steerRate: 5.8, yawInertia: 1.15, cgH: 0.42, gearGrip: 1.9 },       // 2.2 t, low CG, tri-motor AWD, no traction control
   // ---- [b2] end
-  skoll: { rearBal: 1.0, diffTBR: 2.5, gearGrip: 0.8, assistDamp: 0.24, muF: 1.25, muR: 1.35, slipPeakA: 0.125, slideR: 0.84, steerLock: 0.599, spool: 2.4, boostLow: 0.48, boostAt: 0.3, boostBand: 0.22, boostExp: 1.3, cdA: 0.72, clA: 3.0, aeroBal: 0.34, cgH: 0.41, driftLimit: 0.6 },
+  skoll: { diffTBR: 2.5, gearGrip: 0.8, assistDamp: 0.24, muF: 1.25, muR: 1.35, slipPeakA: 0.125, slideR: 0.84, steerLock: 0.599, spool: 2.4, boostLow: 0.48, boostAt: 0.3, boostBand: 0.22, boostExp: 1.3, cdA: 0.72, clA: 3.0, aeroBal: 0.34, cgH: 0.41, driftLimit: 0.6 },
 };
 
 export function buildSpec(car) {
@@ -76,7 +68,7 @@ export function buildSpec(car) {
     drivetrain: sp.drivetrain === 'AWD' ? 'AWD' : 'RWD', rearSplit: 0.72, turbo: !!sp.turbo, engine: sp.engine || 'i4', cylinders: sp.cylinders || 4,
     wheelbase: d.wheelbase || 2.6, track: ((d.trackF || 1.55) + (d.trackR || 1.55)) / 2, wheelR: d.wheelRadius || 0.33, length: d.length || 4.5, width: Math.min(d.width || 1.8, ((d.trackF || 1.55) + (d.trackR || 1.55)) / 2 + 0.34),
     frontBias: sp.weightFront || (layout === 'MR' ? 0.43 : layout === 'RR' ? 0.39 : 0.53), cgH: 0.47, layout,
-    muF: 1.06, muR: 1.14, muLong: 1.08, tireSlide: 0.87, slipPeakA: 0.145, slipPeakK: 0.115, loadSens: 0.1,
+    muF: 1.06, muR: 1.14, muLong: 1.08, tireSlide: 0.87, slipPeakA: 0.145, slipPeakK: 0.115, loadSens: 0.07,
     steerLock: 0.84, steerHigh: 0.6, brakeBias: 0.62, driveK: 1.0,   // driveK: every car pulls 10% harder than its book figures (asked for by the driver; the order between cars is unchanged)
     cdA: 0.66, clA: 0.25, aeroBal: 0.42, rollF: 0.57, crr: 0.014,
     torquePeak: 0.58, powerPeak: 0.87, launchRpm: 4300, spool: 3.4, shiftTime: 0.13, reverse: 3.3, final: 3.9,
@@ -89,12 +81,7 @@ export function buildSpec(car) {
   // [lead] raised again to 1.5 (front a touch more than the rear, so a held corner turns in hard); the sliding share comes
   // down to match, so once the rear is loose a drift carries the same force as before: grip driving gets better,
   // drifting does not get harder, and breaking traction is a clearer step (easier to commit to a slide)
-  // GRIP: real tires. Each car's nominal tire friction comes from its real steady-state skidpad figure (SKID below, road
-  // tests on the stock tire), so a street car corners at ~0.8-1.0 g and a semi-slick supercar at ~1.1-1.2 g (plus its
-  // downforce through the load). The front/rear split keeps each car's character from TUNE (muR/muF) times rearBal.
-  // (It used to be scaled up 1.7x, ~2 g: no engine could keep the rears sliding against that, so an artificial yaw
-  // damper held drifts alive. With real grip the engines spin the rears and the drift lives on the tire forces.)
-  S.tireSlide = S.tireSlide ?? 0.87;
+  const gk = S.gripK ?? 1.7; S.muF *= gk; S.muR *= gk; S.tireSlide = S.tireSlide ?? 0.87;   // [lead] sliding keeps ~87% of peak grip, as real tires do: steerable slides, no runaway rotation after a handbrake pull
   S.steerLock = Math.min(0.72, S.steerLock * 1.14);   // [lead] about 41 deg at the wheels, like a real car: more is past what the fronts can use and only plows
   // [specs] the real car where it is known (docs/car_specs.json -> carspecs.js): road-wheel lock, steering ratio (how quick
   // the wheels follow the input), weight split, and the tires: width per kilo on each axle and the compound move grip
@@ -113,9 +100,9 @@ export function buildSpec(car) {
   // tail stays behind the car through a slalom; once they ARE sliding (handbrake, clutch kick, power in a low gear) they
   // keep 78% of their peak (was 87%; 72% let a held drift spin out), so a slide does not scrub the speed away and the gas keeps driving it.
   // Measured (dev/gripturn.mjs, dev/swing.mjs, dev/driftspeed.mjs) against the old electronic aids, see OVERNIGHT_LOG [hs3].
-  { const sk = S.skid ?? SKID[car.id] ?? 0.92, rb = (S.muR / S.muF) * (S.rearBal ?? 1.06) * ((S.rearGripK ?? 1.165) / 1.165), nom = sk * (S.skidK ?? 1.12);
-    S.muF = nom * 2 / (1 + rb); S.muR = S.muF * rb; }
-  if (false && RL && !S.noReal && !S.noRealTire && RL.wF && RL.wR) {
+  S.muR *= 1.04 * (S.rearGripK ?? 1.165);
+  S.muF *= S.frontGripK ?? 1.07;   // [hs] fronts 7% grippier (and the rears 4% to keep the balance): the front axle set the limit of every normal turn
+  if (RL && !S.noReal && !S.noRealTire && RL.wF && RL.wR) {
     const kT = clamp(tireK(RL, S.frontBias) / TIRE_MEAN, 0.94, 1.06), kg = RL.kg || S.mass, perF = 2 * RL.wF / (kg * S.frontBias), perR = 2 * RL.wR / (kg * (1 - S.frontBias)), kB = clamp(Math.pow(perR / perF, 0.05), 0.98, 1.02);   // grip from the tires; the balance moves at most 2% (the TUNE balance is kept)
     S.muF *= kT / kB; S.muR *= kT * kB;
   }
@@ -127,6 +114,8 @@ export function buildSpec(car) {
   // rears get less so a low-gear power-over still breaks them loose at 40 km/h (+18% stopped it on six cars). The LSD cars
   // (diffTBR) keep 8% of the axle's drive when the inside rear goes light (diffMinShare): with the extra grip the inside
   // wheel unloaded at ~2 g and the diff cut the drive, so a held corner bogged from 60 to 40 km/h. dev/tightturn.mjs.
+  S.midGrip = S.midGrip ?? 0.25; S.midGripR = S.midGripR ?? 0.2; S.midGripSlide = S.midGripSlide ?? 1; S.diffMinShare = S.diffMinShare ?? 0.08;
+  S.midGripHi = S.midGripHi ?? 0.8;   // [steer] 60% of that boost stays above 100 km/h ("can't steer the Jesko on the circuit"): skoll 120 km/h 48.7 -> 43.7 m
   // [cnt] countersteer in a slide sets the front wheels against the front axle's real path (vehicle.js [cnt]: more input =
   // less angle; with the assist on, a catch blends in past ~55 deg of rear slip and still growing, or a runaway yaw); opposite lock reaches 52 deg (cntLock, a drift car's angle kit; turning lock stays at the car's own).
   // Measured with dev/countersteer.mjs, dev/drifthold.mjs, dev/feel.mjs.
@@ -145,6 +134,7 @@ export function buildSpec(car) {
   // [exit] slideDamp 16 -> 7 and a held countersteer key 0.75 -> 0.6 of the range ("drift lock": at 16 the damping held the
   // angle so hard that full countersteer took 1.5-3 s to end a drift; dev/exitrig.mjs). Full countersteer now ends a
   // 35 deg drift in ~0.7 s on a stick and ~1.3 s on a held key; letting go settles straight with no swing the other way.
+  S.cntKeyMax = S.cntKeyMax ?? 0.6; S.slideDamp = S.slideDamp ?? 7; S.slideDampGrow = S.slideDampGrow ?? 1.15;   // (while the angle grows it keeps its old 8: a handbrake tap swings out as before) S.slideDampA = S.slideDampA ?? 0.35;   // (half of it while the angle grows: a handbrake tap still swings the car out)
   // [clutch] the clutch slips while it re-engages (vehicle.js [clutch]): the engine keeps its revs and spins the rears up through
   // a plate good for 1.6x its peak torque, instead of the road having to spin a locked axle and the engine back up (that
   // braked the car ~8 km/h after every handbrake tap and left the revs at ~1300). A locked tire skids on 75% of what a rolling
