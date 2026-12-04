@@ -887,6 +887,7 @@ export class DriftAudio {
   setGarage(on) { this.setMusic(on ? 'garage' : null); }
   /** @param {'menu'|'garage'|'drive'|null} slot  'drive' plays the playlist of the map last given to setMap() */
   setMusic(slot) {
+    if (slot === 'garage') slot = 'menu';   // [music] the garage keeps the menu song playing: one continuous song outside a run
     slot = slot && MUSIC_LEVEL[slot] ? slot : null;
     if (slot === this._mSlot && this._mReady === !!this.ready) return;
     const prev = this._mSlot;
