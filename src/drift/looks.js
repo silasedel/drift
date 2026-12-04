@@ -215,7 +215,12 @@ const PHOTO = {
   circuit: { sunIntensity: 7.4, ambient: 0.72, envIntensity: 0.36, hemiSky: 0xa8b6cc, ae: 0.3, roadTone: 0.74, fogDensity: 0.0001, roadWear: 0.25, vibrance: 0.06, saturation: 0.92, shadowTint: [-0.002, 0.001, 0.005], envTint: [0.95, 0.99, 1.03] },
   cota: { sunIntensity: 6.2, ambient: 0.74, envIntensity: 0.4, ae: 0.3, roadTone: 0.8, roadWear: 0.35, vibrance: 0.12, saturation: 1.0, shadowTint: [-0.003, 0.001, 0.006], envTint: [0.92, 0.98, 1.05] },
   airfield: { sunIntensity: 6.2, ambient: 0.72, envIntensity: 0.4, ae: 0.3, roadTone: 0.85, roadWear: 0.5, shadowTint: [-0.004, 0.001, 0.006], envTint: [0.92, 0.98, 1.06] },
-  sakura: { roadWear: 0.18, fogFromSky: 1.0, probeSat: 0.4, probeGain: 0.8, fogMax: 0.82,
+  // [gapB] crisp and cinematic like Glacier Pass: a stronger key and less sky fill (harder, sharper tree shadows on the road),
+  // less soft haze and a tighter bloom (it read smoothed over), shafts through the pines, auto-exposure that holds the
+  // contrast, clearer air down into the valley (thinner valley mist, a lower far-fog cap); the sunset and the sky photo stay
+  sakura: { sunIntensity: 6.4, ambient: 0.8, envIntensity: 0.42, envSat: 0.42, haze: 1.0, hazeIso: 0.12, hazeNoise: 0.35, sunRays: 1.7, rayAir: 120,
+    bloom: [0.08, 0.7, 1.0], ae: 0.3, aeRef: 0.14, contrast: 1.16, saturation: 1.02, mist: 0.0018, roadGloss: 0.4, sharpen: 0.16, flare: 0.45,
+    roadWear: 0.18, fogFromSky: 1.0, probeSat: 0.4, probeGain: 0.8, fogMax: 0.72,
     fogStrip: true, fogSkyFar: [4200, 8600], skyHazeBand: 2.4 },   // [sak] far fog and the sky's horizon from one blurred strip of the photo's horizon; full haze at the far clip   // the far plain and sea fade into the photo's own horizon colours; car paint keeps its colour
   harbor: { roadWear: 0.6 },
   city: { roadWear: 0.5, mist: 0.0006, halo: 0.32 },
