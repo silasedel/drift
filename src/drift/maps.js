@@ -348,7 +348,7 @@ MAPS.island = {
   road: { barrier: 'guardrail', railOffset: 1.0, shoulder: 'sand', centre: 'double', lineColor: 0xe8c860, kerbs: false, startOffset: 60, cornerMaxR: 230, tex: { asphalt: 'asphalt_worn', rail: 'metal_rail', concrete: 'concrete' },
     detail: 1,   // [gapB] anti-tiled asphalt with macro wear: resurfaced runs, wheel paths, cracks, dust and ash on the climb (road.js)
     railMode: islandRail, fallOff: true, lip: { h: 0.1, w: 0.42, at: 0.1 } },   // [isl4] lip: a 10 cm rounded concrete lip along the paved edges (road.js buildLip, game.js edgeLip)
-  track: { post: sculptJump, stats: { km: 4.34, corners: 28 }, loop: true, ds: 2, smooth: 11, overlap: 160, start: { x: 0, z: 0, y: 9, heading: 90 }, riverSide: -1, defaults: { w: 16, rw: 4.6, rim: 22, run: 6000, river: 0, mamp: 0.15, rough: 0.2, meander: 0, terrace: 0, dropL: 9.5, cliffW: 14 },
+  track: { post: sculptJump, stats: { km: 4.65, corners: 30 }, loop: true, ds: 2, smooth: 11, overlap: 160, start: { x: 0, z: 0, y: 9, heading: 90 }, riverSide: -1, defaults: { w: 16, rw: 4.6, rim: 22, run: 6000, river: 0, mamp: 0.15, rough: 0.2, meander: 0, terrace: 0, dropL: 9.5, cliffW: 14 },
     // EXTREME: a closed lap, clockwise, 12.4 m of road between guardrails (15.5 m through the hairpins). The two straights marked
     // fit are sized by the engine.
     segs: course([
