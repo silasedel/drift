@@ -113,6 +113,7 @@ async function cutSlabs(level, A, name, list) {
   const tr = level.track, road = level.road, T = level.terrain, CUT = (level.def.road.railOffset ?? 1) + 0.9, grp = new THREE.Group(); grp.name = 'isl3:cut-' + name;
   for (const c of list) {
     const sc = c[4] || 1, co = Math.cos(c[3] || 0), si = Math.sin(c[3] || 0), hint = tr.project(c[0], c[2], -1, _pq2).s;
+    if (road.holes && road.holes.some((h) => { const w = tr.wrap(hint); return w > h.s0 - 10 * sc - 4 && w < h.s1 + 10 * sc + 4; })) continue;   // [isl4] no slab of the old flow bridging the fissure (it filled the crack: a floor over the lava)
     for (const part of parts) {
       const g = part.geometry.clone(), a = g.attributes.position, nrm = g.attributes.normal;
       for (let k = 0; k < a.count; k++) {
@@ -660,7 +661,8 @@ export async function dressIsland(level, A) {
   const nRoadCut = await cutSlabs(level, A, 'lavaflow_lod', roadCut);
   const n1 = await instProp(level, A, 'basalt_shore_hd', await fitRocks(level, A, 'basalt_shore_hd', shelves, { sinkMax: 1 }), { chunk: 300, far: 900, lod: 'basalt_shore', lodDist: 160 });   // [isl4] the 24k-triangle shelf near, the 5k one far
   const cuts = [];
-  const n3 = await instProp(level, A, 'lavaflow', await fitRocks(level, A, 'lavaflow', flows, { sinkMax: 0.3, cut: cuts }), { chunk: 300, far: 700, lod: 'lavaflow_lod', lodDist: 140 });
+  const offCrack = (c) => !(level.road.holes && level.road.holes.some((h) => { const w = tr.wrap(tr.project(c[0], c[2], -1, _pq2).s); return w > h.s0 - 10 * (c[4] || 1) - 4 && w < h.s1 + 10 * (c[4] || 1) + 4; }));   // [isl4] no flow slab over the fissure
+  const n3 = await instProp(level, A, 'lavaflow', await fitRocks(level, A, 'lavaflow', flows.filter(offCrack), { sinkMax: 0.3, cut: cuts }), { chunk: 300, far: 700, lod: 'lavaflow_lod', lodDist: 140 });
   const nCut = await cutSlabs(level, A, 'lavaflow_lod', cuts);
   const byKind = [[], [], []]; for (const r of boulders) byKind[r[7]].push(r);
   let n2 = 0; for (let k = 0; k < 3; k++) { const nm = ['lava_aa', 'lavarock_hd', 'lava_aa2'][k]; n2 += await instProp(level, A, nm, await fitRocks(level, A, nm, byKind[k]), { chunk: 260, far: 520, lodDist: k ? 70 : 90, ...(k ? { lod: nm + '_lod' } : {}) }); }   // [isl4] HD scans
