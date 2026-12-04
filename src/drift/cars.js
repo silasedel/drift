@@ -134,7 +134,7 @@ export function buildSpec(car) {
   // a little: the steady radius is the same within ~0.5 m (grip sets it), the wheels show the lock you ask for.
   S.keyOver = S.keyOver ?? 1.3; S.keyPeakHeld = S.keyPeakHeld ?? 1.3; S.padOver = S.padOver ?? 1.35; S.padPeak = S.padPeak ?? 1.35;
   S.cntLock = S.cntLock ?? 0.9;
-  S.slideR = (S.rearSlide ?? 0.74) * (S.slideR ? S.slideR / S.tireSlide : 1);   // (a car with its own rear slide keeps its character relative to the rest)
+  S.slideR = (S.rearSlide ?? 0.71) * (S.slideR ? S.slideR / S.tireSlide : 1);   // (a car with its own rear slide keeps its character relative to the rest)
   // [hold] holding a drift: the slide angle's rate of change is damped past ~20 deg of rear slip (slideDamp, see vehicle.js;
   // not during the entry), and countersteer sets the front wheels against the front axle's real path (vehicle.js [cnt]).
   // dev/drifthold.mjs (30 deg / 70 km/h, asks 30-45-20-35 deg): held 5 s+ on 5/5 cars, analog and keys, OFF and MEDIUM
@@ -153,7 +153,10 @@ export function buildSpec(car) {
   // damper 7 -> 4.5 and its fade-in widened (slideDampW 0.17 -> 0.3 rad, so it lets go progressively as the slide ends), the
   // rears' drive grip in a slide 1.08 -> 0.9 (muLongSlide: the gas spins them a little more, so the throttle carves),
   // cntIn 1.0 -> 0.85 (~15% countersteer holds on the gas; none and it keeps rotating from the start).
-  S.cntIn = S.cntIn ?? 0.85; S.slideBal = S.slideBal ?? 0.1; S.slideTurn = S.slideTurn ?? 0.25;
+  S.cntIn = S.cntIn ?? 0.85; S.slideBal = S.slideBal ?? 0.1; S.slideTurn = S.slideTurn ?? 0.18;
+  // [feel4] mid-drift on part throttle a held ~20% countersteer let go (the S15 at 60-80% gas: 25 -> 0 deg in ~1 s, the
+  // jolt back to the middle): the rears slide on 71% of their peak (was 74%), and the into-rotation of the slide damper is
+  // trimmed to keep the turn-in-held spin where it was (slideTurn 0.25 -> 0.18). dev/feelrig.mjs hold --thr=0.6/0.8.
   // [feel3] the rears slide on 74% of their peak (rearSlide, was 78%) and a tail still swinging out is only damped once you
   // countersteer (slideGrowFree 0.4 of the damping, vehicle.js [swing]): right after an entry the car keeps rotating until
   // it is caught, further for a harder entry. MEDIUM's angle hold fades in from ~9 deg over 20 deg instead of from 15 deg
