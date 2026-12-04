@@ -16,7 +16,7 @@ const ARG = process.argv.slice(2), F = (k, d) => { const a = ARG.find((x) => x.s
 const SET = Object.fromEntries(F('set', '').split(',').filter(Boolean).map((kv) => { const [k, x] = kv.split(':'); return [k, +x]; }));
 const DEG = 180 / Math.PI, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const cars = F('cars', 'ae86,missile,kaiju,brawler,tesla,ronin').split(','), ASS = F('assist', '0,0.65').split(',').map(Number);
-const devs = F('dev', 'pad,keys').split(','), CNT = +F('cnt', 0.3), EXI = +F('exit', 0.85), THR = +F('thr', 1);
+const devs = F('dev', 'pad,keys').split(','), CNT = +F('cnt', 0.3), EXI = +F('exit', 0.85), THR = +F('thr', 1), K0 = +F('k0', 0.35), RD = +F('rd', 0.25);   // rd: the driver's reaction time before centering the wheel
 let tests = ARG.filter((x) => !x.startsWith('--')); if (!tests.length) tests = ['grip', 'power', 'shift', 'brake', 'into', 'hold', 'exit', 'free'];
 const fullA = (v) => Math.atan2(v.vlat, v.u) * DEG, rearA = (v) => (v.speed > 3 ? Math.atan2(v.vlat + v.r * v.lr, Math.max(Math.abs(v.u), 3)) : 0);
 const TUN = Object.fromEntries(F('tune', '').split(',').filter(Boolean).map((kv) => { const [k, x] = kv.split(':'); return [k, +x]; }));   // --tune=k:v: into the car's TUNE before the spec is built
@@ -59,8 +59,8 @@ function drift(id, as, d, act, secs, each) {
   const s = mk(id, as), v = s.v, D = dev(d), sp = +(process.env.KMH || 50) / 3.6, b = +(process.env.ANG || 30) / DEG;
   v.reset(0, 0, b, sp); v.vx = 0; v.vz = sp; v.r = sp / 25; gearFor(v, sp); v.wRear = sp * 1.3 / v.S.wheelR;
   s.run(1.5 + secs, (_, t) => {
-    if (t < 1.5) { const e = rearA(v) - b; return IN({ steer: clamp(0.35 + e * 2.5 + v.betaDot * 0.3, -1, 1), throttle: clamp(0.8 - e * 2 + (sp - v.speed) * 0.15, 0.2, 1) }); }
-    const o = act(t - 1.5, v); if (o.throttle < 0) o.throttle = clamp(-o.throttle + (sp - v.speed) * 0.12, 0.2, 1); return IN({ ...D(o.steer, H), throttle: o.throttle });
+    if (t < 1.5) { const e = rearA(v) - b; lastSet = clamp(K0 + e * 2.5 + v.betaDot * 0.3, -1, 1); return IN({ steer: lastSet, throttle: clamp(0.8 - e * 2 + (sp - v.speed) * 0.15, 0.2, 1) }); }
+    const o = act(t - 1.5, v); if (o.throttle < 0) o.throttle = clamp(-o.throttle + (sp - v.speed) * 0.12, 0.2, 1); return IN({ ...D(o.steer, H), throttle: o.throttle, brake: o.brake || 0 });
   }, (_, t) => { if (process.env.TRACE && Math.round(t / H) % 60 === 0) console.log(t.toFixed(1), 'a', (rearA(v) * DEG).toFixed(1), 'kmh', (v.speed * 3.6).toFixed(0), 'st', (v.steer * DEG).toFixed(1), 'g', v.gear, 'rpm', Math.round(v.rpm), 'r', v.r.toFixed(2), 'thr', v.throttle.toFixed(2), 'wr', (v.wRear * v.S.wheelR * 3.6).toFixed(0)); return t >= 1.5 && each ? each(t - 1.5, Math.abs(fullA(v)) > 70 || (v.speed < 4 && Math.abs(v.r) > 1.2) ? 99 : rearA(v) * DEG, v) : undefined; });
 }
 function into(id, as, d) {
@@ -83,7 +83,63 @@ function free(id, as, d) {
   drift(id, as, d, () => ({ steer: 0, throttle: 0 }), 4, (t, a) => { if (outT === null && Math.abs(a) < 8) outT = t; opp = Math.min(opp, a); if (spunT === null && a > 80) spunT = t; });
   return `${outT === null ? '-' : outT.toFixed(1) + 's'} opp${opp.toFixed(0)}${spunT !== null ? ' SPUN' : ''}`;
 }
-const T = { grip, power, shift, brake, into, hold, exit, free };
+
+// ---- real entries: 60 km/h straight, turn in fully with a handbrake tap and the gas (entry 'hard': 0.5 s of lock, 0.4 s
+// handbrake; 'mild': 0.3 s / 0.2 s), then act(t, v, st) -> { steer, throttle, brake } from the end of the entry
+const ENT = { hard: [0.5, 0.4], mild: [0.3, 0.2] };
+function entry(id, as, d, kind, act, secs, each) {
+  const s = mk(id, as), v = s.v, D = dev(d), sp = 60 / 3.6, [tl, th] = ENT[kind]; v.reset(0, 0, 0, sp); gearFor(v, sp);
+  const st = { prevA: 0 };
+  s.run(tl + secs, (_, t) => {
+    if (t < tl) return IN({ ...D(-1, H), throttle: 1, handbrake: t < th ? 1 : 0 });
+    const o = act(t - tl, v, st); return IN({ ...D(o.steer, H), throttle: o.throttle ?? 1, brake: o.brake ?? 0 });
+  }, (_, t) => { const a = Math.abs(fullA(v)) > 70 || (v.speed < 4 && Math.abs(v.r) > 1.2) ? 99 : rearA(v) * DEG; if (process.env.TRACE && Math.round(t / H) % 24 === 0) console.log(t.toFixed(2), 'a', a.toFixed(1), 'kmh', (v.speed * 3.6).toFixed(0), 'st', (v.steer * DEG).toFixed(1), 'r', v.r.toFixed(2), 'g', v.gear, 'wr', (v.wRear * v.S.wheelR * 3.6).toFixed(0), 'rpm', Math.round(v.rpm), 'cl', v.clutch.toFixed(2)); return t >= tl && each ? each(t - tl, a, v) : undefined; });
+}
+// skilled analog driver holding `tgt` deg: countersteer around a nominal 0.2, PD on the rear angle
+const pdHold = (v, tgt, k0 = 0.2) => { const a = rearA(v), e = a - tgt / DEG; return { steer: clamp(k0 + e * 3 + v.betaDot * 0.4, -1, 1), throttle: clamp(0.85 - e * 2, 0.3, 1) }; };
+// early: entry, then hands off the wheel (0) with the gas: angle at 0.3 / 0.6 / 1.0 / 1.5 s (should keep growing)
+function early(id, as, d, kind = 'hard') {
+  const at = [], T0 = [0, 0.3, 0.6, 1.0, 1.5];
+  entry(id, as, d, kind, () => ({ steer: 0, throttle: 1 }), 1.6, (t, a) => { for (let k = 0; k < T0.length; k++) if (at[k] === undefined && t >= T0[k]) at[k] = a > 90 ? 'S' : a.toFixed(0); });
+  return at.join('/');
+}
+const earlyM = (id, as, d) => early(id, as, d, 'mild');
+// regrip: a 30 deg drift (drift() set-up), then countersteer 0.7 with the gas at 0.4 until under 8 deg, then the wheel back
+// to center: time to under 8 deg and the peak angle the other way over the next 2.5 s (deg)
+function regrip(id, as, d) {
+  let ph = 0, tOut = null, opp = 0;
+  drift(id, as, d, (t, v) => {
+    if (ph === 0 && rearA(v) * DEG < 8) { ph = 1; tOut = t; }
+    return ph === 0 || t < tOut + RD ? { steer: +(process.env.RG || 0.7), throttle: 0.4 } : { steer: 0, throttle: 0.4 };
+  }, 4, (t, a) => { if (ph === 1 && t < tOut + 2.5) opp = Math.min(opp, a); });
+  return tOut === null ? 'noexit' : `${tOut.toFixed(2)}s opp${opp.toFixed(1)}`;
+}
+// the set-up driver's last input (the wheel the drift was held with)
+let lastSet = 0;
+function driftF(id, as, d, act, secs, each) { return drift(id, as, d, act, secs, each); }
+// brakeD: the drift, then the wheel frozen at the set-up's input and a lift (throttle 0) or a lift + 40% brake for 1 s:
+// angle change over 0.5 s (deg). Real: the brake throws the weight forward and the rears let go, so it rotates more than a lift.
+function brakeD(id, as, d) {
+  const res = [];
+  for (const br of [0, 0.4]) {
+    let a0 = null, a1 = null;
+    drift(id, as, d, () => ({ steer: lastSet, throttle: 0, brake: br }), 1.1, (t, a) => { if (a0 === null) a0 = a; if (t >= 0.5 && a1 === null) a1 = a; });
+    res.push(a1 === 99 ? 'S' : (a1 - a0).toFixed(0));
+  }
+  return `lift${res[0]} brk${res[1]}`;
+}
+// carve: the drift, then the wheel frozen at the set-up's input (base) or 0.3 more into the turn, gas held: course rate
+// (deg/s, the velocity's direction) and angle change over 1 s
+function carve(id, as, d) {
+  const res = [];
+  for (const dv of [0, -0.3]) {
+    let c0 = null, c1 = null, a0 = null, a1 = null;
+    drift(id, as, d, () => ({ steer: lastSet + dv, throttle: 1 }), 1.1, (t, a, v) => { const c = Math.atan2(v.vx, v.vz) * DEG; if (c0 === null) { c0 = c; a0 = a; } if (t >= 1 && c1 === null) { c1 = c; a1 = a; } });
+    res.push(`${Math.abs(((c1 - c0 + 540) % 360) - 180).toFixed(0)}/${a1 === 99 ? 'S' : (a1 - a0).toFixed(0)}`);
+  }
+  return `${res[0]} ${res[1]}`;
+}
+const T = { early, earlyM, regrip, brakeD, carve, grip, power, shift, brake, into, hold, exit, free };
 for (const as of ASS) for (const d of devs) {
   console.log(`--- assist ${as} ${d}`);
   console.log(['car'.padEnd(8), ...tests.map((t) => t.padEnd(t === 'into' ? 16 : 11))].join(' '));

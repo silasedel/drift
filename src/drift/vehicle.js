@@ -526,7 +526,7 @@ export class Vehicle {
     // of the balance, ~3 deg/s with the wheel straight, ~15 deg/s with the turn-in held: a spin in 2-3 s), and more
     // countersteer straightens it on top of what the front tires do. Off the gas the into-rotation is mostly gone.
     if (S.slideDamp) {
-      const dw = clamp((aRear - (S.slideDampA ?? 0.14)) / 0.17, 0, 1);
+      const dw = clamp((aRear - (S.slideDampA ?? 0.14)) / (S.slideDampW ?? 0.17), 0, 1);
       let bdW = 0;
       if (dw > 0 && u > 0) {
         const sbD = Math.sign(this.beta) || 1, cIn = clamp(inp.steer || 0, -1, 1) * sbD, bal = S.slideBal ?? 0.3;   // cIn + = countersteer

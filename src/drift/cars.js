@@ -137,12 +137,16 @@ export function buildSpec(car) {
   // [exit] slideDamp 16 -> 7 and a held countersteer key 0.75 -> 0.6 of the range ("drift lock": at 16 the damping held the
   // angle so hard that full countersteer took 1.5-3 s to end a drift; dev/exitrig.mjs). Full countersteer now ends a
   // 35 deg drift in ~0.7 s on a stick and ~1.3 s on a held key; letting go settles straight with no swing the other way.
-  S.cntKeyMax = S.cntKeyMax ?? 0.6; S.slideDamp = S.slideDamp ?? 7; S.slideDampGrow = S.slideDampGrow ?? 1.15;   // (while the angle grows it keeps its old 8: a handbrake tap swings out as before) S.slideDampA = S.slideDampA ?? 0.35;   // (half of it while the angle grows: a handbrake tap still swings the car out)
+  S.cntKeyMax = S.cntKeyMax ?? 0.6; S.slideDamp = S.slideDamp ?? 4.5; S.slideDampW = S.slideDampW ?? 0.3; S.muLongSlide = S.muLongSlide ?? 0.9; S.slideDampGrow = S.slideDampGrow ?? 1.15;   // (while the angle grows it keeps its old 8: a handbrake tap swings out as before) S.slideDampA = S.slideDampA ?? 0.35;   // (half of it while the angle grows: a handbrake tap still swings the car out)
   // [lock] the drift answers a LIGHT countersteer (vehicle.js [lock] and [cnt]): ~15-20% opposite input holds the angle on
   // the gas, ~30% straightens it over a few seconds, 40%+ ends it in ~1 s; less than the hold (or the wheel straight)
   // keeps it rotating (~5 deg/s), the turn-in held spins it in ~2-3 s. cntIn 1.5 -> 1.0 (the countersteer that held it
   // was 50-60%), slideBal the input at which the slide damper asks for no change of angle. dev/feelrig.mjs.
-  S.cntIn = S.cntIn ?? 1.0; S.slideBal = S.slideBal ?? 0.1; S.slideTurn = S.slideTurn ?? 0.2;
+  // [feel2] small trims after a play test ("comes out by itself early, needs too much countersteer late, snaps"): slide
+  // damper 7 -> 4.5 and its fade-in widened (slideDampW 0.17 -> 0.3 rad, so it lets go progressively as the slide ends), the
+  // rears' drive grip in a slide 1.08 -> 0.9 (muLongSlide: the gas spins them a little more, so the throttle carves),
+  // cntIn 1.0 -> 0.85 (~15% countersteer holds on the gas; none and it keeps rotating from the start).
+  S.cntIn = S.cntIn ?? 0.85; S.slideBal = S.slideBal ?? 0.1; S.slideTurn = S.slideTurn ?? 0.2;
   // [clutch] the clutch slips while it re-engages (vehicle.js [clutch]): the engine keeps its revs and spins the rears up through
   // a plate good for 1.6x its peak torque, instead of the road having to spin a locked axle and the engine back up (that
   // braked the car ~8 km/h after every handbrake tap and left the revs at ~1300). A locked tire skids on 75% of what a rolling
