@@ -580,8 +580,33 @@ export class DriftAudio {
     const b = this._pick(pool); if (!b || !(gain > 0) || !(gain - gain === 0) || !(rate > 0) || !(rate - rate === 0)) return;   // [nf]
     const ctx = this.ctx, src = ctx.createBufferSource(), g = ctx.createGain(); src.buffer = b; src.playbackRate.value = rate; g.gain.value = gain;
     if (lp) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lp; src.connect(f); f.connect(g); } else src.connect(g);
-    g.connect(bus); if (rev) this._send(g, rev);
+    g.connect(bus); if (rev) this._send(g, rev, bus);
     src.start(when || ctx.currentTime);
+    if (bus._srcs) bus._srcs.push(src);   // an impact: _impacts() may cut it short
+  }
+  // [hit] one crash event's bus: dry and reverb send both pass a fader, so the whole hit (recorded takes, synth
+  // voices, their reverb sends) can be faded out together the moment the crash is over (see _impacts)
+  _impact(pan, k) {
+    const b = this._group(this.worldSfx, 1, pan), t = this.ctx.currentTime;
+    b._rv = this._gain(1, this.reverb); b._srcs = [];
+    (this._imp || (this._imp = [])).push({ b, t0: t, hold: 0.14 + 0.4 * clamp(k, 0, 1) });
+    if (this._imp.length > 8) this._cutImpact(this._imp.shift(), t);
+    return b;
+  }
+  _cutImpact(I, t) {
+    const end = t + 0.12;
+    for (const p of [I.b.gain, I.b._rv.gain]) { p.cancelScheduledValues(t); p.setValueAtTime(p.value, t); p.linearRampToValueAtTime(0, end); }
+    for (const src of I.b._srcs) try { src.stop(end + 0.02); } catch (e) { /* */ }
+  }
+  // [hit] crash sounds last only while the crash does: a hit rings for its hold (longer the harder it was) and on while
+  // the car keeps sliding along the wall; once the contact reports stop or the car is at rest, a 120 ms fade ends it
+  _impacts() {
+    const A = this._imp; if (!A || !A.length) return;
+    const t = this._t, C = this._hit, sp = this._spd || 0, touching = C && t - C.last < 0.1 && sp >= 1.5;
+    for (let i = A.length - 1; i >= 0; i--) {
+      const I = A[i], age = t - I.t0;
+      if (age > 6 || (sp < 0.8 && age > Math.min(I.hold, 0.2)) || (age > I.hold && !touching)) { this._cutImpact(I, t); A.splice(i, 1); }
+    }
   }
   _loadCar() {
     const sd = this.samples && smpDef(this.car); this._killSmpEngine();
@@ -657,7 +682,7 @@ export class DriftAudio {
       case 'backfire': { const kk = Math.max(k, 0.8) * K.pops;
         this._one('backfire', E.out, kk * 0.45, 0.78 + 0.22 * R(), 0.2, t); this._one('crackle', E.out, kk * 0.9, 0.7 + 0.2 * R(), 0.2, t); this._one('crackle', E.out, kk * 0.8, 0.9 + 0.3 * R(), 0.2, t + 0.08 + 0.05 * R());
         return true; }
-      case 'crash': { const kk = k * K.impacts, b = this._group(this.worldSfx, 1, o && o.pan);
+      case 'crash': { const kk = k * K.impacts, b = this._impact(o && o.pan, k);
         if (wall === 'tire') { this._one('body', b, 1.0 * kk, 0.72 + 0.15 * R(), 0.1, t, 1500); if (k > 0.6) this._one('body', b, 0.45 * kk, 0.5 + 0.1 * R(), 0.1, t + 0.1, 700); }
         else if (wall === 'concrete') { this._one('body', b, 1.0 * kk, 0.82 + 0.2 * R(), 0.2, t, 3200); this._one(k > 0.7 ? 'crashM' : 'crashL', b, 0.4 * kk, 0.72 + 0.1 * R(), 0.2, t, 1900); }
         else if (wall === 'steel') { this._one('metal', b, 0.85 * kk, 0.88 + 0.22 * R(), 0.3, t); this._one('crashL', b, 0.5 * kk, 0.78 + 0.1 * R(), 0.2, t); }
@@ -1576,11 +1601,12 @@ export class DriftAudio {
     this._set(CRK, E.crkG.gain, this.smpCore ? 0 : this._crk * 1.5 * K.crackle, 0.03);
     // recorded overrun crackle: single anti-lag reports fired at random, denser and louder the harder the overrun
     if (this.smpCore && this._crk > 0.04) { const P = (S && S.def.pop) || POP0; if (this._rand() < dt * (1 + 8 * this._crk) * P[0]) this._one('crackle', E.out, (0.15 + 0.35 * this._rand()) * this._crk * (0.5 + 0.5 * P[0]) * K.crackle * K.pops, (0.8 + 0.4 * this._rand()) * P[4], 0.15); }
-    // [hit] grind loops: follow the sliding speed while the contact is reported; when it stops (no report for 0.15 s,
-    // or the car below walking pace) a 0.18 s linear fade from wherever the level is — no click, nothing left looping
+    // [hit] grind loops: follow the sliding speed while the contact is reported; when it stops (no report for 0.1 s,
+    // or the car below walking pace) a 0.12 s linear fade from wherever the level is — no click, nothing left looping
+    this._impacts();
     if (this._scrOn) { let on = false; const sp = this._spd || 0, sk = clamp((sp - 1.5) / 14, 0, 1);
       for (const key in this._scr) { const sv = this._scr[key]; if (sv.t < 0) continue; const g = sv.g.gain;
-        if (this._t - sv.t > 0.15 || sp < 1.5) { g.cancelScheduledValues(this._t); g.setValueAtTime(g.value, this._t); g.linearRampToValueAtTime(0, this._t + 0.18); sv.t = -1; }
+        if (this._t - sv.t > 0.1 || sp < 1.5) { g.cancelScheduledValues(this._t); g.setValueAtTime(g.value, this._t); g.linearRampToValueAtTime(0, this._t + 0.12); sv.t = -1; }
         else { g.setTargetAtTime(sv.k * (0.35 + 0.65 * sk), this._t, 0.05); on = true; } }
       this._scrOn = on; }
     this._set(CRK_R, E.crk.playbackRate, 0.75 + 0.7 * r01, 0.1);
@@ -1759,7 +1785,7 @@ export class DriftAudio {
     g.gain.exponentialRampToValueAtTime(peak * 0.001, t + a + d);
     g.gain.linearRampToValueAtTime(0, t + a + d + 0.012);
   }
-  _send(node, amt, bus) { if (amt > 0) { const s = this._gain(amt, bus && bus._ui ? this.uiFx : this.reverb); node.connect(s); } }
+  _send(node, amt, bus) { if (amt > 0) { const s = this._gain(amt, bus && bus._ui ? this.uiFx : bus && bus._rv ? bus._rv : this.reverb); node.connect(s); } }
   // a bus for one event: level trim and, for things that happen on one side of the car, a pan
   _group(to, level, pan) {
     const g = this._gain(level, null);
@@ -1975,7 +2001,7 @@ export class DriftAudio {
       }
       case 'crash': {
         const kk = k * K.impacts; if (!(kk > 0)) break;
-        const b = this._group(this.worldSfx, 1, o && o.pan);
+        const b = this._impact(o && o.pan, k);
         if (wall === 'tire') {            // tire wall: a deep rubbery thump, the stack shuffling, no metal at all
           this._tone(b, t, 78, 40, 'sine', 0.008, 0.3, 0.8 * kk, 0.05);
           this._noise(b, t, 'lowpass', 520, 110, 0.7, 0.006, 0.22, 0.8 * kk, 0.15);
@@ -1996,7 +2022,7 @@ export class DriftAudio {
           this._noise(b, t, 'bandpass', 1500, 600, 0.6, 0.002, 0.3, (steel ? 0.5 : 1.0) * kk, 0.3, this.grainBuf);
           if (steel) this._modes(b, t, [142, 371, 683, 1102, 1670, 2390], 60, 0.9, 9 * kk, 0.4);
           else {
-            const rattle = this._gain(0.55, b), lfo = ctx.createOscillator(); lfo.type = 'triangle'; lfo.frequency.setValueAtTime(34 + 10 * R(), t); lfo.frequency.exponentialRampToValueAtTime(15, t + 0.6);
+            const rattle = this._gain(0.55, b); rattle._rv = b._rv; const lfo = ctx.createOscillator(); lfo.type = 'triangle'; lfo.frequency.setValueAtTime(34 + 10 * R(), t); lfo.frequency.exponentialRampToValueAtTime(15, t + 0.6);
             lfo.connect(this._gain(0.45, rattle.gain)); lfo.start(t); lfo.stop(t + 0.75);
             this._modes(rattle, t, [287, 643, 1132, 1748, 2590], 34, 0.36, 7 * kk, 0.3);
           }
