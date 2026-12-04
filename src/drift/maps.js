@@ -460,11 +460,16 @@ const SAKURA_PRE = [S(50, { g: -3 }), A(120, 30), S(36)], SAKURA_POST = [S(130, 
 // it, and on the other side the ground falls away to forested ridges, a valley and the sea far below. dropL / dropR force a
 // sheer rock face where the outside of a bend hangs over the drop. Guardrails (white, Japanese style) only where the ground
 // falls away and only on some of it; open edges elsewhere (SAKURA_OPEN, track metres). Off the edge = respawn.
-const SAKURA_OPEN = [[1215, 1530, -1], [1712, 1905, 1], [2140, 2232, 1], [2460, 2560, -1], [4300, 4760, -1], [905, 935, 1], [3555, 3650, 1]];
+// [gapB] (track metres, after the longer route: the old ranges moved by what was inserted before them, plus the Panorama
+// Sweep's outside edge over the valley)
+const SAKURA_OPEN = [[1843, 2158, -1], [2766, 2959, 1], [3194, 3286, 1], [3514, 3611, -1], [7414, 7874, -1], [1533, 1563, 1], [6551, 6646, 1], [5537, 5647, 1]];
 const sakuraRail = (side, s, fall, tr) => {
   if (tr && tr.tags.some((g) => g.tag === 'tunnel' && s > g.s0 - 2 && s < g.s1 + 2)) return 'hide';   // tunnel: the lining is the wall
   if (tr && tr.tags.some((g) => g.tag === 'bridge' && s > g.s0 - 15 && s < g.s1 + 15)) return 'hide';                            // bridge: its own parapet, carried 16 m onto each approach [coll]
   if (tr && tr.tags.some((g) => g.tag === 'bridge' && s > g.s0 - 48 && s < g.s1 + 48)) return 'rail';                            // [coll] and a guardrail on from there: no open gap at either end
+  // [gapB] the rockfall shed and the stone-walled gutter: the hill side is their wall (drawn by dress_sakura.js), a barrier
+  if (tr && fall < 2.2 && tr.tags.some((g) => (g.tag === 'shed' || g.tag === 'gutter') && s > g.s0 - 1 && s < g.s1 + 1)) return 'hide';
+  if (tr && tr.tags.some((g) => g.tag === 'shed' && s > g.s0 - 20 && s < g.s1 + 20)) return 'rail';                              // the valley side of the shed: a rail inside its columns
   if (SAKURA_OPEN.some(([a, b, sd]) => sd === side && s > a && s < b)) return 'open';
   if (fall < 2.2) return 'open';                                    // the hill side and level verges: a ditch or the cut bank, no rail
   return 'rail';
@@ -476,20 +481,29 @@ MAPS.sakura = {
     side: { up: [0.3, -1], rise: 0.5, fall: 0.85, crest: 170, floor: 115, cut: 1.15, fill: 0.95, shoulder: 2.2, detail: 16, spur: 16, edge: 420 },   // [sak] terrain.js TG_SIDE
     sea: { level: 112, reach: 9000, glitter: { amp: 0.9, spark: 0.35, rough: 0.34 } } },   // [sak] swell and a broad sun path instead of a mirror line (the 'pillar' under the sun)
   terrain: { ...terrain, margin: 560 }, shadowExtent: 70,
-  road: { closureProps: false, barrier: 'guardrail', railOffset: 1.1, shoulder: 'grass', centre: 'double', lineColor: 0xe8e8e2, kerbs: false, ...ends(SAKURA_PRE, SAKURA_POST), tex: { asphalt: 'asphalt_worn', rail: 'metal_rail', concrete: 'concrete' },
+  road: { closureProps: false, barrier: 'guardrail', railOffset: 1.1, shoulder: 'grass', centre: 'double', lineColor: 0xe8e8e2, kerbs: false, ...ends(SAKURA_PRE, SAKURA_POST), tex: { asphalt: 'asphalt', rail: 'metal_rail', concrete: 'concrete' },   // [gapB] smooth, fresh, fast mountain tarmac (was the cracked asphalt_worn)
     railMode: sakuraRail, railPaint: 0xe9e9e4, fallOff: true, railTidy: { minRun: 32, fillGap: 26, end: 6 } },   // [sak] no rail stubs; free ends flare and turn down (road.js)
-  track: { stats: { km: 4.29, corners: 25 }, ds: 2, smooth: 12, lead: 40, tail: 60, start: { x: 0, z: 0, y: 560, heading: 20 }, defaults: { w: 11, rw: 5.0, rim: 64, run: 140, river: 0, mamp: 0.7, rough: 0.6, terrace: 0, cliffW: 18 },
-    // EXTREME: the longest map. A descent at up to 10 %: summit esses, a ladder of three hairpins, the balcony, a gallery
-    // tunnel, more hairpins, the torii straight, a second curving tunnel that opens toward the sun, a last ladder, the bridge.
+  track: { stats: { km: 7.4, corners: 52 }, ds: 2, smooth: 12, lead: 40, tail: 60, start: { x: 0, z: 0, y: 560, heading: 20 }, defaults: { w: 9, rw: 3.4, rim: 64, run: 140, river: 0, mamp: 0.7, rough: 0.6, terrace: 0, cliffW: 18 },   // [gapB] narrow like a real touge (was w 11, rw 5.0)
+    // EXTREME: the longest map (7.4 km, narrow like a real pass). A descent at up to 12 %: summit esses, [gapB] a climb over the Kannon spur along a
+    // stone-walled gutter, the crest and the Kamikaze Drop (12 %, a compression halfway), a ladder of three hairpins, the
+    // balcony, [gapB] the Ridge Esses (climbing), a gallery tunnel, more hairpins, the Twins, [gapB] the Stacked Ladder (four hairpins
+    // stacked down the hillside, seen from the one above), the rockfall shed and the Devil's Ladder (six R16-17 hairpins), the torii straight, the Lake Bend, a second curving tunnel
+    // that opens toward the sun, [gapB] the Panorama Sweep (a long downhill left-right over the valley), the Iroha Ladder, a last ladder, [gapB]
+    // the narrow old bridge over the side gorge, the valley esses, the main bridge.
     segs: course([...SAKURA_PRE,
-      S(60, { g: -6, rw: 6.5 }), S(90, { rw: 5.0 }),                                  // summit lay-by and grid
+      S(60, { g: -6, rw: 4.8 }), S(90, { rw: 3.4 }),                                  // summit lay-by and grid
       A(65, 60, { g: -8 }), A(58, -82), A(70, 56, { g: -3 }),                         // 1-3 Summit Esses
       S(100, { g: -10 }),
+      // [gapB] the Kannon spur: the road climbs over a shoulder of the mountain along a stone-walled gutter, crests, then
+      // drops at 12 % with a compression halfway (the grade eases for 40 m and steepens again)
+      A(120, -30, { g: 2 }), S(110, { g: 8, tag: 'gutter' }), A(140, 25, { g: 7, tag: 'gutter' }), S(60, { g: 2 }), S(50, { g: -3 }),   // 1a-1b Kannon Climb, a rounded crest
+      S(60, { g: -8 }), S(80, { g: -12 }), S(40, { g: -5 }), S(90, { g: -12 }), A(160, 5, { g: -9 }),                 // the Kamikaze Drop
       A(27, 174, { g: -6, dropL: 30 }), S(45, { g: -10, dropL: 0 }), A(220, -10), S(32),                   // 4 First Ladder I
       A(24, -176, { g: -6 }), S(112, { g: -10, tag: 'torii' }),                       // 5 First Ladder II, then the torii straight
       A(26, 172, { g: -6, dropL: 26 }), S(100, { g: -8, dropL: 0 }),                                     // 6 First Ladder III
       A(85, -75, { g: -6, bank: -0.035, dropL: 30 }), A(85, -25, { dropL: 45 }), S(40, { bank: 0 }),                 // 7 Balcony: long cambered left, the valley open on the left
       A(50, 80), A(38, -80, { dropL: 0 }),                                                         // 8-9 Cornice flick
+      A(55, 70, { g: 5, rw: 3.1 }), S(30), A(50, -95, { g: 6, dropL: 25 }), S(40, { dropL: 0 }), A(60, 85, { g: 5 }), S(70, { g: 2, rw: 3.4 }), A(45, -60, { g: -4 }),   // [gapB] the Ridge Esses: up through linked bends along the ridge, narrow
       S(110, { g: -10, tag: 'tunnel', bore: 1 }),                                              // the first tunnel, steep
       A(28, -160, { g: -6, bore: 0 }), A(90, 40, { dropR: 30 }),                                              // 10-11 Halfway hairpin, then right along the edge
       S(120, { g: -7 }),
@@ -497,17 +511,28 @@ MAPS.sakura = {
       S(90, { g: -9 }),
       A(24, 168, { g: -5, dropL: 24 }), S(80, { g: -9, dropL: 0 }), A(27, -168, { g: -5 }),                // 15-16 The Twins
       S(100, { g: -8 }),
+      // [gapB] the Stacked Ladder: four tight hairpins stacked down the hillside, 60 m apart, each one looking down on the next
+      A(25, 170, { g: -6, dropL: 26, rw: 3.1 }), S(60, { g: -9, dropL: 0 }), A(24, -172, { g: -6 }), S(60, { g: -9 }),
+      A(25, 170, { g: -6, dropL: 24 }), S(60, { g: -9, dropL: 0 }), A(24, -168, { g: -6 }),
+      S(90, { g: -6, tag: 'shed', dropL: 30, rw: 3.4 }), S(20, { g: -6, dropL: 0 }),
+      // [gapB] the Devil's Ladder: six really tight hairpins (R16-17) zigzagging down a 10 % face, 50 m between them, the road at its narrowest
+      A(17, 152, { g: -7, rw: 2.9, dropL: 22 }), S(50, { g: -10, dropL: 0 }), A(16, -152, { g: -7 }), S(50, { g: -10 }),   //   (zigzag legs, Irohazaka style:
+      A(17, 152, { g: -7, dropL: 20 }), S(50, { g: -10, dropL: 0 }), A(16, -152, { g: -7 }), S(50, { g: -10 }),           //   each pair fans out 28 deg)
+      A(17, 152, { g: -7, dropL: 20 }), S(50, { g: -10, dropL: 0 }), A(16, -152, { g: -7 }), S(60, { g: -8, rw: 3.4 }),                                         // the rockfall shed (落石覆工): a covered gallery open to the valley
       A(110, 150, { bank: 0.03, g: -3, dropL: 40 }),                                           // 17 Lake Bend: 150 deg cambered right over the drop
       S(60, { bank: 0 }), A(60, -70, { g: -4, dropL: 0 }),                                      // 18 left
       S(140, { tag: 'tunnel', g: -5, bore: 1 }), A(120, -60, { tag: 'tunnel' }), S(60, { g: -6, bore: 0 }),   // 19 the second tunnel, curving left and out into the sunset
+      A(160, -55, { g: -7, dropR: 40 }), S(40, { g: -7, dropR: 0 }), A(160, 55, { g: -7, dropL: 40 }), S(20, { g: -6, dropL: 0 }),
+      A(22, 172, { g: -6, rw: 3.0, dropR: 22 }), S(55, { g: -9, dropR: 0 }), A(21, -174, { g: -6 }), S(55, { g: -9 }), A(22, 172, { g: -6, dropR: 20 }), S(55, { g: -9, dropR: 0 }), A(21, -170, { g: -6, rw: 3.4 }),   // [gapB] the Iroha Ladder (いろは坂): four more hairpins under the sweep   // [gapB] the Panorama Sweep: a long downhill left then right, the valley and the sea below
       A(26, 170, { g: -5, dropL: 28 }), S(95, { g: -9, dropL: 0 }), A(26, -172, { g: -5 }), S(95, { g: -9 }), A(26, 170, { g: -5, dropL: 22 }),   // 20-22 Last Ladder
       S(110, { g: -7, dropL: 0 }),
+      S(14, { g: -3, tag: 'bridge', rw: 2.7 }), S(60, { g: -3, tag: 'bridge', gap: 1, dropL: 40, dropR: 40, rw: 2.7 }), S(14, { g: -3, tag: 'bridge', gap: 0, dropL: 0, dropR: 0, rw: 2.7 }), S(30, { g: -4, rw: 3.4 }),   // [gapB] the narrow old bridge over the side gorge (one and a half lanes)
       A(90, -60), A(80, 60),                                                          // 23-24 Valley Esses
       S(20, { g: -2, tag: 'bridge' }), S(100, { g: -2, tag: 'bridge', gap: 1, dropL: 36, dropR: 36 }), S(20, { g: -2, tag: 'bridge', gap: 0, dropL: 0, dropR: 0 }),                                             // the gorge bridge
       A(100, -90, { g: -3 }),                                                       // 25 Riverside: long left to the line
       S(180, { g: -1.5, dropL: 38 }),
       ...SAKURA_POST]) },
-  targets: { bronze: 5500, silver: 12000, gold: 28000 },   // [td] the heights' targets scaled by length: not calibrated
+  targets: { bronze: 9500, silver: 21000, gold: 49000 },   // [td] the heights' targets scaled by length: not calibrated; [gapB] x1.73 with the longer route
 };
 // ---------------------------------------------------------------- [td] practice 2: abandoned airfield at golden hour
 // One straight 'track' whose paved half-width is the whole pad (see dress_airfield.js for what is painted and parked on it).

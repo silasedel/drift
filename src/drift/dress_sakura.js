@@ -33,6 +33,7 @@ export async function dressSakura(level, A) {
   const n3 = await instProp(level, A, 'torii', gates, { solid: true }), n4 = await instProp(level, A, 'stone_lantern', lanterns, { solid: true });
 
   const bridge = await buildBridge(level, A);
+  let shed = null, gutter = null; try { shed = await buildShed(level, A); gutter = await buildGutterWall(level, A); } catch (e) { console.warn('[gapB] shed / gutter', e); }
   const tunnels = await buildTunnels(level, A);
   const edges = await buildEdges(level, A);
   const furniture = await buildMirrorsAndSigns(level, A);
@@ -40,7 +41,7 @@ export async function dressSakura(level, A) {
   const vista = buildVista(level);
   let oldHouses = null; try { oldHouses = await buildOldHouses(level, A); } catch (e) { console.warn('[gapB] old houses', e); }
   // [atmo] the falling snow is now src/drift/fx/snowfall.js (driftfx MAPFX.sakura 'light'); buildSnow is kept for reference
-  level.sakuraStats = { torii: n3, lanterns: n4, tunnels, lamps: level.sakuraTunnel && level.sakuraTunnel.lamps, edges, ...furniture, bridge, town, vista, oldHouses };
+  level.sakuraStats = { torii: n3, lanterns: n4, tunnels, lamps: level.sakuraTunnel && level.sakuraTunnel.lamps, edges, ...furniture, bridge, town, vista, oldHouses, shed, gutter };
 }
 
 // [arch] where the two extra torii stand: the straightest, most level piece (curvature under 0.007 1/m for 60 m, the ground at
@@ -597,6 +598,61 @@ async function buildBridge(level, A) {
   }
   boxesMesh(level, boxes, { material: red, name: 'sakura:bridge-rail' }); boxesMesh(level, piers, { material: mPier, name: 'sakura:bridge-piers' });
   return runs.length;
+}
+
+// ---------------------------------------------------------------- [gapB] the rockfall shed and the stone-walled gutter
+// which side of the run the hill is on (the ground higher 8 m beyond the edge): +1 right, -1 left
+function hillSide(level, R) {
+  const { tr, P } = frame(level), T = level.terrain, sm = (R.s0 + R.s1) / 2, rw = tr.val('rw', sm);
+  let d = 0; for (const s of [R.s0 + 5, sm, R.s1 - 5]) { const a = P(s, rw + 8), b = P(s, -(rw + 8)); d += T.height(a.x, a.z) - T.height(b.x, b.z); }
+  return d >= 0 ? 1 : -1;
+}
+// 落石覆工: a reinforced-concrete gallery over the road where the slope above sheds rock. A battered back wall against the
+// hill, a roof slab falling gently toward the valley (rock and soil slide off it), square columns on the valley side every
+// 5 m on a sill beam, with the valley seen between them; the guardrail runs inside the columns (maps.js sakuraRail).
+async function buildShed(level, A) {
+  const { tr, E } = frame(level), runs = merge((tr.tags || []).filter((g) => g.tag === 'shed')); if (!runs.length) return null;
+  const mC = await texMat(A, 'concrete_streak', 5, { color: 0xb4b0a6, side: THREE.DoubleSide }), cols = [];
+  for (const R of runs) {
+    const h = hillSide(level, R), list = []; for (let q = R.s0 - 1; q <= R.s1 + 1; q += 1) list.push(q);
+    const e = E((R.s0 + R.s1) / 2), H = 6.2;
+    const prof = (pts) => (h > 0 ? pts : pts.map(([t, y]) => [-t, y]).reverse());
+    const wall = prof([[e, -0.3], [e, H], [e + 0.9, H + 0.4], [e + 1.6, -0.3]]);                                   // back wall, battered behind
+    const roof = prof([[-(e + 2.0), H + 0.15], [-(e + 2.0), H - 0.55], [e + 0.2, H - 0.25], [e + 1.0, H + 0.55], [-(e + 2.0), H + 0.15]]);   // slab, its valley edge a beam
+    const sill = prof([[-(e + 2.0), -0.3], [-(e + 2.0), 0.45], [-(e + 0.7), 0.45], [-(e + 0.7), -0.3]]);
+    for (const [g, n] of [[sweep(tr, list, wall), 'gapB:shed-wall'], [sweep(tr, list, roof), 'gapB:shed-roof'], [sweep(tr, list, sill), 'gapB:shed-sill']]) { const o = new THREE.Mesh(g, mC); o.castShadow = o.receiveShadow = true; o.name = n; level.root.add(o); }
+    for (let q = R.s0 + 1; q <= R.s1 - 1; q += 5) { const hd = tr.heading(q), t = -h * (e + 1.35), x = tr.x(q) - Math.cos(hd) * t, z = tr.z(q) + Math.sin(hd) * t, y = tr.y(q); cols.push([x, y + (H - 0.1) / 2, z, 0.6, H + 0.1, 0.6, hd, 0xd8d4cc]); }
+  }
+  boxesMesh(level, cols, { material: mC, name: 'gapB:shed-columns' });
+  return { runs: runs.length, columns: cols.length };
+}
+// 石積み: the cut bank faced with a dry-stone wall (battered, ~4.5 m) over a concrete U-gutter along the hill side
+async function buildGutterWall(level, A) {
+  const { tr } = frame(level), runs = merge((tr.tags || []).filter((g) => g.tag === 'gutter')); if (!runs.length) return null;
+  const mG = await texMat(A, 'concrete', 2.4, { color: 0xa8a49c, side: THREE.DoubleSide });
+  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 512; const x = cv.getContext('2d');
+  // irregular dry-stone (野面積み): rough polygons of varied size and tone, dark gaps between them, no courses
+  x.fillStyle = '#26241f'; x.fillRect(0, 0, 512, 512);
+  const rn = (k) => { const v = Math.sin(k * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
+  for (let k = 0; k < 260; k++) {
+    const cx = rn(k * 1.3) * 512, cy = rn(k * 2.7 + 1) * 512, R = 16 + rn(k * 3.1) * 26, n = 6 + Math.floor(rn(k * 4.9) * 3), g = 78 + rn(k * 5.3) * 60, tint = rn(k * 6.1) * 12;
+    for (const [ox, oy] of [[0, 0], [512, 0], [-512, 0], [0, 512], [0, -512]]) {
+      x.beginPath(); for (let i = 0; i < n; i++) { const a = i / n * 6.283 + rn(k + i) * 0.6, rr = R * (0.7 + 0.35 * rn(k * 7 + i)); x.lineTo(ox + cx + Math.cos(a) * rr * 1.25, oy + cy + Math.sin(a) * rr * 0.85); } x.closePath();
+      x.fillStyle = `rgb(${g + tint | 0},${g + tint * 0.6 | 0},${g - 6 | 0})`; x.fill(); x.lineWidth = 3; x.strokeStyle = 'rgba(20,18,14,0.9)'; x.stroke();
+      x.fillStyle = 'rgba(255,255,240,0.07)'; x.beginPath(); x.ellipse(ox + cx - R * 0.2, oy + cy - R * 0.25, R * 0.5, R * 0.3, 0, 0, 6.283); x.fill();
+    }
+  }
+  for (let k = 0; k < 90; k++) { x.fillStyle = `rgba(${60 + rn(k) * 40 | 0},${80 + rn(k * 2) * 40 | 0},40,0.35)`; x.fillRect(rn(k * 8.1) * 512, rn(k * 9.7) * 512, 3 + rn(k) * 10, 2 + rn(k * 3) * 5); }   // moss in the joints
+  const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.anisotropy = 8; tx.repeat.set(1 / 3, 1 / 3);
+  const mS = new THREE.MeshStandardMaterial({ map: tx, roughness: 0.92, metalness: 0, side: THREE.DoubleSide }); mS.name = 'gapB:ishigaki';
+  for (const R of runs) {
+    const h = hillSide(level, R), list = []; for (let q = R.s0; q <= R.s1; q += 1) list.push(q);
+    const rw = tr.val('rw', (R.s0 + R.s1) / 2), side = (pts) => (h > 0 ? pts : pts.map(([t, y]) => [-t, y]).reverse());
+    const gut = side([[rw + 0.05, -0.01], [rw + 0.18, -0.42], [rw + 0.7, -0.42], [rw + 0.82, 0.12], [rw + 1.0, 0.12]]);
+    const wall = side([[rw + 1.0, 0.05], [rw + 2.3, 4.6], [rw + 4.2, 4.9]]);
+    for (const [g, m, n] of [[sweep(tr, list, gut), mG, 'gapB:gutter'], [sweep(tr, list, wall), mS, 'gapB:ishigaki']]) { const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = true; o.name = n; level.root.add(o); }
+  }
+  return { runs: runs.length };
 }
 
 // ---------------------------------------------------------------- [gapB] old houses along the pass
