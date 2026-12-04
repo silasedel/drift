@@ -691,7 +691,7 @@ export class Menus {
     const go = (dir) => {
       const a = dir < 0 ? aL : aR;
       pick((idx + dir + cars.length) % cars.length, a);
-      this.sfx('ui');
+      this.sfx('uiTick');
       a.classList.remove('kick'); void a.offsetWidth; a.classList.add('kick');
     };
     aL.onclick = (e) => { e.stopPropagation(); go(-1); };
@@ -813,7 +813,7 @@ export class Menus {
         card.dataset.nav = ''; card.dataset.k = k; card._car = c;
         if (sel) card.dataset.autofocus = '';
         card._onFocus = () => { this._gridFocus = c.id; };
-        card.onclick = (e) => { e.stopPropagation(); this.setFocus(card, false); this.sfx('ui'); pick(c); };
+        card.onclick = (e) => { e.stopPropagation(); this.setFocus(card, false); this.sfx('uiTick'); pick(c); };
         this.cardThumb(card.querySelector('img'), c);
         cards.push(card);
       }

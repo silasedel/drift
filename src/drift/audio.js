@@ -2233,6 +2233,10 @@ export class DriftAudio {
             this._tone(ui, t, 2100, 1750, 'sine', 0.001, 0.035, 0.11, 0);
             this._tone(ui, t, 4200, 3900, 'sine', 0.001, 0.014, 0.03, 0);
             break;
+          case 'uiTick':   // [garage] changing cars: a crisp, clearly audible mechanical tick
+            this._tone(ui, t, 3400, 2600, 'square', 0.0005, 0.016, 0.07, 0);
+            this._tone(ui, t, 1700, 1250, 'sine', 0.001, 0.035, 0.24, 0);
+            break;
           case 'uiSelect':
             this._tone(ui, t, 1318.5, 0, 'sine', 0.002, 0.06, 0.13, 0.08);
             this._tone(ui, t + 0.055, 1975.5, 0, 'sine', 0.002, 0.11, 0.14, 0.12);
