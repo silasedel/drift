@@ -436,9 +436,11 @@ export class Garage {
     // the user's garage set: two-post lifts (one in the lift bay, a free one in the back bay), roll cabs and a top chest,
     // a rusty tire rack and a worn tire pile, the covered cars
     put('lift_2post', -9.6, -4.2, 0); put('lift_2post', 8.6, 7.8, Math.PI / 2);
-    // the scanned car cover: dark charcoal fabric with a sheen (folds catch the light), holes closed from inside
+    // the scanned car cover: dark charcoal fabric with a sheen (folds catch the light). The mesh is the scan's good side
+    // mirrored (tools/env/scripts/garage_cover_fix.py: the side facing the turntable was a hole), closed, normals outward.
+    // One flat color: the scan's photo texture was a patchwork of lit and shaded atlas islands, so the folds carry the look.
     { const c = put('covered_scan', -6.0, 8.1, Math.PI / 2 + 0.04);
-      if (c) c.traverse((m) => { if (!m.isMesh) return; const o = m.material; m.material = new THREE.MeshPhysicalMaterial({ map: o.map, normalMap: o.normalMap, color: new THREE.Color(0.3, 0.31, 0.33), roughness: 0.92, metalness: 0, sheen: 1, sheenColor: new THREE.Color(0.55, 0.57, 0.6), sheenRoughness: 0.55, side: THREE.DoubleSide }); }); }
+      if (c) c.traverse((m) => { if (!m.isMesh) return; const o = m.material; o.map && o.map.dispose(); m.material = new THREE.MeshPhysicalMaterial({ color: new THREE.Color(0.075, 0.08, 0.088), roughness: 0.9, metalness: 0, sheen: 1, sheenColor: new THREE.Color(0.42, 0.44, 0.47), sheenRoughness: 0.5 }); o.dispose(); }); }
     put('covered_car', 1.6, 8.35, -Math.PI / 2 - 0.03);
     put('tool_cabinet', -0.55, -RZ + 0.3, 0); put('top_chest', -0.55, -RZ + 0.33, 0.04, 1.05);
     put('top_chest', 1.6, -RZ + 0.55, -0.12, 0.94);

@@ -44,6 +44,7 @@ SPECS = [
       texmat={'.': {'color': 'Tire01_Low_Tire01_BaseColor.png', 'normal': 'Tire01_Low_Tire01_Normal.png', 'rough': 'Tire01_Low_Tire01_Roughness.png', 'metal_v': 0.0}}, credit=UD + ' (dirty-old-tires)'),
  dict(name='fluor_lamp', src=INC + "fluorescent-light-fixtures-4x-4096px2/source/Fluorescent Lamps.fbx", texdir=INC + "fluorescent-light-fixtures-4x-4096px2/textures", keep=r'^Fluorescent Lamp 02$', tris=2400, maxtex=1024,
       texmat={'Lamp 02': {'color': 'Fluorescent_Lamp_02_BaseColor.png', 'normal': 'Fluorescent_Lamp_02_Normal.png', 'rough': 'Fluorescent_Lamp_02_Roughness.png', 'metal': 'Fluorescent_Lamp_02_Metallic.png'}}, credit=UD + ' (fluorescent-light-fixtures)'),
+ # then: garage_cover_fix.py (the scan's +x side was a hole: it is rebuilt as the mirror of the good side)
  dict(name='covered_scan', src=INC + "sedan-car-covered-with-a-gray-car-cloth-3d-scan/source/Car covered with cloth.glb", tris=12000, maxtex=2048, clip={"axis": 2, "min": -0.72, "max": 9},
       texmat={'.': {'color': '/private/tmp/claude-501/-Users-silasedel-Library-Application-Support-Claude-scratch-workspaces-a2432c3f-704a-48a2-8201-54e53d82f100-f0a1068f-9464-4c58-b7e3-43eb8e799611-scratch-2026-12-01-8f04da/1ef082b9-bdab-4045-ac87-7d1af7d6f60a/scratchpad/scan_cloth.jpg', 'rough_v': 0.85, 'metal_v': 0.0}}, credit=UD + ' (sedan car covered with a gray car cloth, 3D scan)'),
  # [garage] round 2 downloads
