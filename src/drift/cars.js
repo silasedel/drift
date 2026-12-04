@@ -15,8 +15,8 @@ const G = 9.81, TAU = Math.PI * 2;
 // motor per wheel, no differential: each wheel gets half the axle's torque whatever the other does (vehicle.js diffMotors).
 // A stock viscous (little lock until it heats) or Torsen (no preload) lets an unloaded inside wheel spin up and loses the
 // drive in a slide; the drift builds (carspecs kit) run the scene's clutch-type 2-way instead.
-// [pw] the 500 hp+ RWD cars (GT500, A90, C6 ZR1, Viper) keep no extra low-speed rear grip (TUNE midGripR 0): floored they
-// break loose, as without traction control
+// [pw] the 500 hp+ RWD cars (GT500, A90, C6 ZR1, Viper) keep only a little extra low-speed rear grip (TUNE midGripR 0.1, the
+// rest 0.2): floored they break loose, as without traction control, but not at the first touch of throttle
 const DIFF = { open: [1, 0, 0], visc: [1.6, 0.05, 20], torsen: [2.5, 0.04, 0], clutch: [3.5, 0.25, 150], '2way': [5, 0.3, 200], active: [4, 0.25, 150], activeLock: [8, 0.35, 250], torsenP: [2.5, 0.4, 150] };   // (torsenP: a preloaded Torsen, T-2R type: GT500, LC 500)   // (activeLock: BMW's Active M Differential, a clutch pack that locks 0-100%)
 // [phys] tire compound -> [rear sliding share of peak, fall-off rate past the peak]: bias-ply and period radials let go slowly
 // and keep more in a slide, track tires (Cup / Corsa / Trofeo / R888) and slicks peak hard and drop away (snappy). Street
@@ -86,9 +86,9 @@ export const TUNE = {
   s2000: { muF: 1.08, muR: 1.08, slipPeakA: 0.14, tireSlide: 0.86, steerLock: 0.88, steerRate: 7.0, yawInertia: 0.85, cgH: 0.44, launchRpm: 6500 },   // short, quick steering, snappy tail
   r32: { awd: 'attesa', awdRate: 8, muF: 1.08, muR: 1.14, slipPeakA: 0.15, steerLock: 0.86, yawInertia: 1.02, spool: 1.6, shiftTime: 0.28 },                                     // ATTESA: rear-driven until the rears slip
   r33: { awd: 'attesa', awdRate: 8, muF: 1.08, muR: 1.16, slipPeakA: 0.15, steerLock: 0.85, yawInertia: 1.08, spool: 1.5 },                                       // longer, heavier, more stable than the R32
-  a90: { midGripR: 0, muF: 1.08, muR: 1.08, slipPeakA: 0.145, steerLock: 0.88, steerRate: 6.6, yawInertia: 0.92, gearGrip: 0.9 },                  // short wheelbase, active diff, torque everywhere: playful
+  a90: { midGripR: 0.1, muF: 1.08, muR: 1.08, slipPeakA: 0.145, steerLock: 0.88, steerRate: 6.6, yawInertia: 0.92, gearGrip: 0.9 },                  // short wheelbase, active diff, torque everywhere: playful
   rtr: { midGripR: 0.3, muF: 1.05, muR: 1.12, slipPeakA: 0.15, steerLock: 0.88, yawInertia: 1.06, driftLimit: 0.68, shiftTime: 0.3, driveK: 0.95 },                    // heavy nose, big torque: lazy power slides
-  c6: { midGripR: 0, muF: 1.12, muR: 1.12, slipPeakA: 0.135, steerLock: 0.84, steerRate: 6.2, yawInertia: 0.98, cgH: 0.44, clA: 0.4, shiftTime: 0.3, driveK: 0.93 }, // 819 Nm: traction-limited, steps out on demand
+  c6: { midGripR: 0.1, muF: 1.12, muR: 1.12, slipPeakA: 0.135, steerLock: 0.84, steerRate: 6.2, yawInertia: 0.98, cgH: 0.44, clA: 0.4, shiftTime: 0.3, driveK: 0.93 }, // 819 Nm: traction-limited, steps out on demand
   r35: { muF: 1.14, muR: 1.12, slipPeakA: 0.14, steerLock: 0.82, yawInertia: 1.05, cgH: 0.46, rearSplit: 0.85, awd: 'attesa', awdSlip0: 0.03, awdRate: 16 },                          // heavy, grippy, rear-biased AWD
   tesla: { midGripR: 0.3, rearSplit: 0.5, muF: 1.1, muR: 1.14, slipPeakA: 0.145, steerLock: 0.82, steerRate: 5.8, yawInertia: 1.15, cgH: 0.42, gearGrip: 1.9 },       // 2.2 t, low CG, tri-motor AWD, no traction control
   // ---- [b2] end
@@ -128,8 +128,8 @@ export const TUNE = {
   markii: { muF: 1.04, muR: 1.03, slipPeakA: 0.15, tireSlide: 0.92, steerRate: 6.3, yawInertia: 1.1, cgH: 0.5, spool: 2.2, boostLow: 0.5, driveK: 0.82 },   // long sedan, big single turbo, 2-way diff
   e36: { muF: 1.06, muR: 1.12, slipPeakA: 0.145, steerRate: 6.2, yawInertia: 1.0, cgH: 0.48, driveK: 0.95 },                                          // balanced, grippy, a long progressive slide
   p930: { muF: 1.0, muR: 1.12, slipPeakA: 0.15, tireSlide: 0.85, tireFall: 1.4, lowFront: 0.3, noAbs: true, engBrakeK: 1.3, loadRate: 20, yawInertia: 1.08, cgH: 0.5, spool: 2.2, launchRpm: 5000, driftLimit: 0.6 },   // rear engine, lag, lift-off oversteer
-  gt500: { midGripR: 0, muF: 1.08, muR: 1.12, slipPeakA: 0.145, yawInertia: 1.1, cgH: 0.47, clA: 0.35, driftLimit: 0.68, gearGrip: 0.75, driveK: 0.85 },   // 1.9 t, 847 Nm: traction-limited, pushes in, smokes out
-  viper: { midGripR: 0, muF: 1.14, muR: 1.16, slipPeakA: 0.13, tireSlide: 0.84, steerRate: 6.0, yawInertia: 1.0, cgH: 0.43, clA: 1.2, aeroBal: 0.4, shiftTime: 0.3, gearGrip: 0.95, driveK: 0.93 },   // Cup tires and downforce, no ESC: grips hard, lets go suddenly
+  gt500: { midGripR: 0.1, muF: 1.08, muR: 1.12, slipPeakA: 0.145, yawInertia: 1.1, cgH: 0.47, clA: 0.35, driftLimit: 0.68, gearGrip: 0.75, driveK: 0.85 },   // 1.9 t, 847 Nm: traction-limited, pushes in, smokes out
+  viper: { midGripR: 0.1, muF: 1.14, muR: 1.16, slipPeakA: 0.13, tireSlide: 0.84, steerRate: 6.0, yawInertia: 1.0, cgH: 0.43, clA: 1.2, aeroBal: 0.4, shiftTime: 0.3, gearGrip: 0.95, driveK: 0.93 },   // Cup tires and downforce, no ESC: grips hard, lets go suddenly
   // ---- [cA] end
   // ---- [c3] car batch 3 (Dec 4; real specs in the manifest via tools/cars/scripts/roster_c3.py; only the CG height here)
   m4: { cgH: 0.48 },      // 1.7 t coupe on 275 / 285 Pilot Sport 4S, Active M Differential
@@ -297,6 +297,7 @@ export function buildSpec(car) {
   // was 0.6): a full pedal in a fast held corner loaded the nose and the rears let go (S13 at 150 km/h: 40 deg of rear slip).
   // Cars without ABS (noAbs) keep locking as before.
   S.absLatR = S.absLatR ?? 0.9;
+  S.muLongR = S.muLongR ?? (S.muLong ?? 1.08) * 1.05;   // [trac] the rears' drive grip 5% above the fronts' (user: the rears let go a touch too easily on the gas)
   S.slideBrakeRear = S.slideBrakeRear ?? 0.8; S.brakeSideCap = S.brakeSideCap ?? 1; S.rearSlideBrake = S.rearSlideBrake ?? 1; S.rearSlideThr = S.rearSlideThr ?? 0.6; S.diveK = S.diveK ?? 1; S.diveSlideK = S.diveSlideK ?? 1;   // [drift] full weight transfer on the brakes in a grip corner again: braking into the turn is how a drift starts (the countersteer key now holds what comes)
   // the handbrake must lock the rear axle on any surface, at any speed (downforce included)
   S.handbrakeT = S.handbrakeT ?? 1.0 *   // [hb2] 1.9 -> 1.0x the rears' grip: still locks them, ~10% less yaw kick on the pull (user: the e-brake throws it too loose)
