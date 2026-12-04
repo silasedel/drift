@@ -8,7 +8,8 @@ import * as THREE from 'three';
 import { frame, hash, instProp as instKit, steam } from './dress_kit.js';
 import { dressJump } from './island_jump.js';   // [isl4]
 import { dressTrestle } from './island_trestle.js';   // [isl4] the Old Trestle
-import { buildOverpasses, underDeck } from './island_overpass.js';   // [isl5] the Spiral's and the Corkscrew's overpasses
+import { buildOverpasses, underDeck } from './island_overpass.js';
+import { nearIslandCards } from './island_near.js';   // [isl5] the near-horizon islands as image impostors   // [isl5] the Spiral's and the Corkscrew's overpasses
 let REC = null;   // [isl3] what dressIsland placed (name, [x, y, z, yaw, scale, ...]): dev/island_check.js tests it against the road
 const instProp = (level, A, name, list, o) => { if (REC) REC.push({ name, list }); return instKit(level, A, name, list, o); };
 
@@ -490,102 +491,6 @@ async function dressCanyon(level, A, P, ground) {
   return { from: Math.round(s0 - level.road.sLine), to: Math.round(s1 - level.road.sLine), rubble: nR, faces: nF, clinker: nS, cut: nCut, ferns: nFe, vents: vents.length };
 }
 
-// ---------------------------------------------------------------- [isl3] the islands on the horizon
-// [isl4] Real silhouettes, not cards: each is a polar mesh whose coastline wanders (periodic noise round the bearing), with
-// coves cut in and headlands thrown out. Beaches shelve gently through the waterline; on the headlands the land ends in a
-// cliff on a rocky point. Inland: a volcanic cone with gullies, a long eroded ridge, a low wooded island with a knoll or a
-// sea stack, all with their own relief noise. Coloured by height, slope and coast kind (wet sand, pale or black sand,
-// jungle, scrub, bare rock), shaded with a little world-space breakup, a band of surf and wet sand at the waterline.
-// Nothing under the sea is drawn (discard below the waterline, so the sea and the shore can never fight over depth at 5 km)
-// and what is above it is pulled a few depth steps toward the camera (polygonOffset), so the beach line is stable.
-function distantIslands(level, seaY) {
-  const V = level.terrain && level.terrain.volcano, cx = V ? V.x : 0, cz = V ? V.z : 0, T = level.terrain;
-  const KINDS = [
-    { az: 0.35, d: 4600, R: 1500, H: 620, kind: 'cone', sd: 1 }, { az: 1.55, d: 6200, R: 2600, H: 380, kind: 'ridge', stretch: 2.4, yaw: 0.6, sd: 2 },
-    { az: 2.6, d: 4300, R: 700, H: 90, kind: 'low', sd: 3 }, { az: 3.6, d: 5800, R: 1900, H: 820, kind: 'cone', sd: 4 },
-    { az: 4.7, d: 5600, R: 1200, H: 260, kind: 'ridge', stretch: 2.0, yaw: -0.4, sd: 5 }, { az: 5.6, d: 7000, R: 2300, H: 520, kind: 'ridge', stretch: 1.6, yaw: 1.2, sd: 6 },
-    { az: 2.15, d: 2900, R: 160, H: 46, kind: 'stack', sd: 7 }, { az: 5.05, d: 3300, R: 240, H: 70, kind: 'stack', sd: 8 },   // rocky islets nearer in
-  ];
-  const fr = (x) => x - Math.floor(x), hs = (k) => fr(Math.sin(k * 127.1 + 311.7) * 43758.5453);
-  // periodic noise round the bearing (no seam at 2 pi): a sum of harmonics with random phases, amplitude ~ 1/m
-  const ring = (ang, sd, m0, m1, p = 1.15) => { let a = 0, w = 0; for (let m = m0; m <= m1; m++) { const amp = 1 / Math.pow(m, p); a += amp * Math.sin(ang * m + hs(sd * 17 + m) * 6.283); w += amp; } return a / w; };
-  const nz2 = (x, z, sd) => { let a = 0, amp = 1, w = 0, f = 1; for (let o = 0; o < 3; o++) { a += amp * Math.sin(x * f * 1.7 + sd + Math.sin(z * f * 1.3 + o * 1.9)) * Math.cos(z * f * 1.9 - sd * 0.7 + Math.cos(x * f * 1.1 + o)); w += amp; amp *= 0.5; f *= 2.03; } return a / w; };
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0, envMapIntensity: 0.25, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });
-  const U = { uSea: { value: seaY }, uT: { value: 0 } };
-  mat.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, U);
-    sh.vertexShader = 'varying vec3 vFW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vFW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-    sh.fragmentShader = 'varying vec3 vFW; uniform float uSea, uT;\nfloat fh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat fn(vec2 x){ vec2 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(mix(fh(i), fh(i + vec2(1, 0)), f.x), mix(fh(i + vec2(0, 1)), fh(i + vec2(1, 1)), f.x), f.y); }\n' + sh.fragmentShader
-      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n if (vFW.y < uSea - 0.02) discard;')
-      .replace('#include <color_fragment>', `#include <color_fragment>
-        { float n1 = fn(vFW.xz / 60.0), n2 = fn(vFW.xz / 14.0 + 3.1), n3 = fn(vFW.xz / 260.0 + 7.7);
-          diffuseColor.rgb *= 0.7 + 0.45 * n1 + 0.2 * (n2 - 0.5) + 0.3 * (n3 - 0.5);                      // canopy and rock breakup: clumps of forest, clearings, scree
-          float y = vFW.y - uSea, sw = 0.25 * sin(uT * 0.7 + vFW.x * 0.013 + vFW.z * 0.011) + 0.12 * sin(uT * 1.3 + vFW.z * 0.03);
-          float wet = 1.0 - smoothstep(0.3, 2.2 + n2, y - sw);
-          diffuseColor.rgb *= mix(1.0, 0.62, wet);                                                       // wet sand and rock at the waterline
-          float foam = (1.0 - smoothstep(0.0, 0.35 + 0.3 * n2, y - sw * 0.6)) * smoothstep(0.45, 0.75, fn(vFW.xz / 45.0) * 0.6 + fn(vFW.xz / 6.0 + uT * 0.1) * 0.5);
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.8, 0.84, 0.84), foam * 0.6); }`);
-  };
-  const grp = new THREE.Group(); grp.name = 'isl3:far-islands';
-  const C = new THREE.Color(), SAND = new THREE.Color(0.66, 0.6, 0.49), BLACK = new THREE.Color(0.17, 0.16, 0.15), WET = new THREE.Color(0.36, 0.32, 0.26),
-    JUNGLE = new THREE.Color(0.08, 0.25, 0.06), JUNGLE2 = new THREE.Color(0.15, 0.34, 0.08), SCRUB = new THREE.Color(0.36, 0.37, 0.2), ROCK = new THREE.Color(0.3, 0.27, 0.24), CLIFF = new THREE.Color(0.24, 0.21, 0.19);
-  let made = 0;
-  KINDS.forEach((I, k) => {
-    const ox = cx + Math.cos(I.az) * I.d, oz = cz + Math.sin(I.az) * I.d;
-    if (T && ox > T.ox && ox < T.ox + T.sx && oz > T.oz && oz < T.oz + T.sz && T.height(ox, oz) > seaY - 4) return;   // never on top of the main island's own ground (outside the baked field it is open sea)
-    const SEG = I.R > 1000 ? 260 : 140, US = [], sd = I.sd * 13.7;
-    for (let j = 0; j <= 30; j++) US.push(0.82 * Math.pow(j / 30, 0.8)); for (let j = 1; j <= 22; j++) US.push(0.82 + 0.26 * j / 22);   // rings: dense across the shore
-    const RING = US.length, pos = [], col = [], idx = [], hgt = [];
-    // the coast: wandering radius, coves and headlands; hf = how much of a headland (cliff and rocky point) this bearing is
-    const coast = [], head = [];
-    for (let a = 0; a < SEG; a++) {
-      const ang = a / SEG * Math.PI * 2; let r = 1 + 0.2 * ring(ang, sd, 1, 4) + 0.08 * ring(ang, sd + 5, 5, 16, 0.9), h = 0;
-      const nC = I.kind === 'stack' ? 1 : 3 + (I.sd % 3), nH = I.kind === 'stack' ? 2 : 3 + ((I.sd + 1) % 3);
-      for (let c = 0; c < nC; c++) { const a0 = hs(sd + c * 3.3) * 6.283, w = 0.1 + 0.12 * hs(sd + c * 5.1), dd = Math.atan2(Math.sin(ang - a0), Math.cos(ang - a0)); r -= (0.16 + 0.14 * hs(sd + c)) * Math.exp(-((dd / w) ** 2)); }   // coves
-      for (let c = 0; c < nH; c++) { const a0 = hs(sd + 40 + c * 2.7) * 6.283, w = 0.05 + 0.07 * hs(sd + 50 + c), dd = Math.atan2(Math.sin(ang - a0), Math.cos(ang - a0)), e = Math.exp(-((dd / w) ** 2)); r += (0.1 + 0.12 * hs(sd + 60 + c)) * e; h = Math.max(h, e); }   // headlands
-      coast.push(Math.max(0.45, r)); head.push(Math.min(1, h * 1.3 + Math.max(0, ring(ang, sd + 9, 2, 9)) * 0.6 + (I.kind === 'stack' ? 0.7 : 0)));
-    }
-    for (let r = 0; r < RING; r++) for (let a = 0; a < SEG; a++) {
-      const u = US[r], ang = a / SEG * Math.PI * 2, rc = coast[a], hf = head[a];
-      let x = Math.cos(ang) * u * I.R * rc, z = Math.sin(ang) * u * I.R * rc; if (I.stretch) x *= I.stretch;
-      const n = nz2(x * 0.0011, z * 0.0011, sd), nf = nz2(x * 0.0024, z * 0.0024, sd + 2), ua = Math.sqrt(u * u + 0.012);   // ua: no cusp at the summit
-      let inl;
-      if (I.kind === 'cone') { inl = Math.pow(Math.max(0, 1 - ua), 1.55) * (1 + 0.22 * n * Math.min(1, u * 4)) * (1 - 0.1 * Math.pow(Math.abs(Math.sin(ang * 7 + sd + n * 2)), 3) * Math.min(1, u * 3)); }   // an old cone: eroded, rounded at the top
-      else if (I.kind === 'ridge') inl = Math.pow(Math.max(0, 1 - ua), 1.0) * (0.72 + 0.45 * n) * (1 - 0.3 * Math.abs(Math.sin(ang * 3 + I.sd))) * (0.85 + 0.15 * nf);
-      else if (I.kind === 'low') inl = (0.18 + 0.1 * n) * Math.min(1, (1 - u) * 6) + Math.max(0, 0.32 - u) * 2.2 * (1 + 0.3 * nf);
-      else inl = (0.55 + 0.35 * n + 0.2 * nf) * Math.min(1, (1 - u) * 5);   // stack: a steep rocky block
-      inl = Math.max(0, inl) * I.H;
-      const t = (1 - u) / 0.09;                                                   // 0 at the waterline, 1 a little way inland
-      const beach = u <= 1 ? 4.5 * Math.pow(Math.min(t, 1.4), 1.25) : -9 * (u - 1) / 0.08;   // a shelving beach through the waterline
-      const cliffH = Math.min(inl * 0.6 + 6, 26 + 30 * hf) * (0.7 + 0.3 * (nf * 0.5 + 0.5));
-      const cliff = u <= 1 ? cliffH * Math.min(1, Math.max(0, t * 3.2)) + (t < 0.08 ? -2 : 0) : -12 * (u - 1) / 0.05;   // cliffs drop into deep water off the points
-      const coastH = beach + (cliff - beach) * hf, w = Math.min(1, Math.max(0, (t - 0.7) / 1.6));
-      const h = coastH * (1 - w) + Math.max(inl, coastH) * w;
-      const yaw = I.yaw || 0, wx = x * Math.cos(yaw) - z * Math.sin(yaw), wz = x * Math.sin(yaw) + z * Math.cos(yaw);
-      pos.push(wx, seaY + h, wz); hgt.push(h);
-      // colour: coast kind, height, slope (from the profile) and breakup
-      const hh = h / I.H, black = I.sd % 3 === 0 ? 1 : 0;
-      if (h < 0.7) C.copy(WET);
-      else if (h < 5.5 && hf < 0.45) C.copy(black ? BLACK : SAND).lerp(JUNGLE2, Math.max(0, (h - 3.5) / 2));
-      else if (hf > 0.5 && h < cliffH + 4 && t < 2.2) C.copy(CLIFF).lerp(ROCK, nf * 0.5 + 0.5);
-      else C.copy(JUNGLE).lerp(JUNGLE2, 0.5 + 0.5 * nf).lerp(SCRUB, Math.min(1, Math.max(0, hh * 1.4 - 0.25 + 0.25 * n))).lerp(ROCK, Math.min(1, Math.max(0, (hh - 0.62) * 2.4 + (I.kind === 'stack' ? 0.5 : 0))));
-      col.push(C.r, C.g, C.b);
-    }
-    for (let r = 0; r < RING - 1; r++) for (let a = 0; a < SEG; a++) {
-      const i0 = r * SEG + a, i1 = r * SEG + (a + 1) % SEG, j0 = i0 + SEG, j1 = i1 + SEG;
-      if (hgt[i0] < -0.5 && hgt[i1] < -0.5 && hgt[j0] < -0.5 && hgt[j1] < -0.5) continue;   // wholly under the sea: never seen
-      idx.push(i0, i1, j0, i1, j1, j0);   // [isl4] wound counter-clockwise seen from above (the old islands were inside out: lit from within, flaps of back faces)
-    }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
-    { const N = g.attributes.normal.array; let ax = 0, ay = 0, az = 0; for (let a = 0; a < SEG; a++) { ax += N[a * 3]; ay += N[a * 3 + 1]; az += N[a * 3 + 2]; } const l = Math.hypot(ax, ay, az) || 1; for (let a = 0; a < SEG; a++) { N[a * 3] = ax / l; N[a * 3 + 1] = ay / l; N[a * 3 + 2] = az / l; } }   // the summit: one point, one normal (no lit flap fanning out of it)
-    const m = new THREE.Mesh(g, mat); m.position.set(ox, 0, oz); m.castShadow = false; m.receiveShadow = false; m.name = 'isl3:far-' + I.kind;
-    grp.add(m); made++;
-  });
-  level.updaters.push((dt, t) => { U.uT.value = t || 0; });
-  level.root.add(grp); level.farPlane = Math.max(level.farPlane || 0, 12000);
-  return made;
-}
-
 // ---------------------------------------------------------------- [isl3] boats on the sea
 // A wooden fishing trawler working off the north shore and a motor yacht at anchor off the jetty (the user's Southline
 // library models), each riding the swell: a slow heave, pitch and roll from three out-of-phase waves.
@@ -722,7 +627,8 @@ export async function dressIsland(level, A) {
   let fissure = null; try { fissure = dressJump(level); } catch (e) { console.warn('[isl4] fissure', e); }
   let trestle = null; try { trestle = await dressTrestle(level, A, seaY); } catch (e) { console.warn('[isl4] trestle', e); }
   let overpass = null; try { overpass = await buildOverpasses(level, A); } catch (e) { console.warn('[isl5] overpass', e); }
-  let farIslands = 0, nBoats = 0; try { farIslands = distantIslands(level, seaY); farIslands += farIslandCards(level, seaY); nBoats = await boats(level, A, seaY); } catch (e) { console.warn('[isl3] sea', e); }   // [gapB] + image cards further out (island_far.js)
+  let farIslands = 0, nBoats = 0; try { farIslands = nearIslandCards(level, seaY); farIslands += farIslandCards(level, seaY);   // [isl5] image impostors (island_near.js) instead of the modelled shapes
+  nBoats = await boats(level, A, seaY); } catch (e) { console.warn('[isl3] sea', e); }   // [gapB] + image cards further out (island_far.js)
   // steam from the crater: a broad slow column leaning downwind, a thinner wisp from the breach
   const V = level.terrain && level.terrain.volcano; let top = 0;
   if (V) { top = V.top; const c = V.crater || V; plume(level, c.x, level.terrain.height(c.x, c.z), c.z); }

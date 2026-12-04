@@ -182,3 +182,7 @@ markings and textures (`tools/driver/racer_build.py`); the formula car's driver 
 - `lava_aa2`, `lava_aa2_lod`: aa lava rock photoscan, user download (`source-models/incoming/aa-lava-rock`, 776k-triangle OBJ, 4k colour), reduced to 14k / 2.2k triangles, 2k / 1k texture. Author/license: not stated in the archive.
 - `lavarock_hd`, `lavarock_hd_lod`: vesicular lava rock photoscan, user download (`source-models/incoming/lava-rock_1`, 430k-triangle OBJ, 8k colour + normal), reduced to 14k / 2.5k triangles, 2k / 1k textures. Author/license: not stated in the archive.
 - `basalt_shore_hd`: coast_rocks_01, Poly Haven (CC0), rebuilt at 24k triangles (was 5k) for the island's shore shelves.
+
+## Volcano Island near-horizon islands (Dec 4) — `tools/env/scripts/build_near_islands.py` [isl5]
+
+- `public/drift/art/near_islands.webp`: cut-outs of the user's own generated island images (`source-models/incoming/islands_gpt`: `island_jungle.webp`, `islets_rocky.webp`), packed as image impostors for the islands 3-7 km out (`src/drift/island_near.js`).
