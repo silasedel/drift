@@ -138,6 +138,77 @@ void main(){
   #include <colorspace_fragment>
 }`;
 
+// ---------------------------------------------------------------------------------------------- [aero] the body as air sees it
+// A hood stack (the Hoonicorn's) blows its gas straight at the windshield. The gas must ride up the glass, over the roof
+// and off the tail into the wake, never through the cabin. Proxy: the car's own mesh, binned once per car into a
+// top-down grid of the highest and lowest point in each cell (body frame, 1 cell of dilation so nothing grazes through).
+// keepOut: a puff inside a column is put back on the nearer face (the upper half of the column: on top; the lower half:
+// under it) and loses the part of its velocity relative to the car that points into the surface, so it slides along
+// the windshield and roof. flowAround: the air it is dragged toward: still air (plus wind) far away; behind the car the
+// wake, which travels with the car and rolls up into two counter-rotating trailing vortices off the tail.
+const _air = { on: false, x: 0, y: 0, z: 0 }, _bv = new THREE.Vector3(), _bm = new THREE.Matrix4();
+function buildBodyProxy(root) {
+  root.updateWorldMatrix(true, true);
+  _bm.copy(root.matrixWorld).invert();
+  const pts = []; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+  root.traverse((o) => {
+    if (!o.isMesh || !o.geometry || !o.geometry.attributes.position || o.isInstancedMesh || (o.material && o.material.transparent && !/glass/i.test(o.material.name || o.userData.role || ''))) return;
+    const pa = o.geometry.attributes.position, n = pa.count, step = Math.max(1, Math.floor(n / 6000)), mm = new THREE.Matrix4().multiplyMatrices(_bm, o.matrixWorld);
+    for (let k = 0; k < n; k += step) { _bv.fromBufferAttribute(pa, k).applyMatrix4(mm); pts.push(_bv.x, _bv.y, _bv.z); if (_bv.x < x0) x0 = _bv.x; if (_bv.x > x1) x1 = _bv.x; if (_bv.z < z0) z0 = _bv.z; if (_bv.z > z1) z1 = _bv.z; }
+  });
+  if (pts.length < 30 || x1 - x0 < 0.5 || z1 - z0 < 1) return null;
+  const NX = 12, NZ = 36, top = new Float32Array(NX * NZ).fill(-1e9), bot = new Float32Array(NX * NZ).fill(1e9);
+  const sx = NX / (x1 - x0), sz = NZ / (z1 - z0);
+  for (let k = 0; k < pts.length; k += 3) {
+    const ix = Math.min(NX - 1, ((pts[k] - x0) * sx) | 0), iz = Math.min(NZ - 1, ((pts[k + 2] - z0) * sz) | 0), c = iz * NX + ix;
+    if (pts[k + 1] > top[c]) top[c] = pts[k + 1]; if (pts[k + 1] < bot[c]) bot[c] = pts[k + 1];
+  }
+  const T = new Float32Array(NX * NZ).fill(-1e9), B = new Float32Array(NX * NZ).fill(1e9);
+  for (let iz = 0; iz < NZ; iz++) for (let ix = 0; ix < NX; ix++) for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+    const jx = ix + dx, jz = iz + dz; if (jx < 0 || jz < 0 || jx >= NX || jz >= NZ) continue; const c = jz * NX + jx, o = iz * NX + ix;
+    if (top[c] > T[o]) T[o] = top[c]; if (bot[c] < B[o]) B[o] = bot[c];
+  }
+  let H = 0; for (let c = 0; c < T.length; c++) if (T[c] > H) H = T[c];
+  return { NX, NZ, x0, x1, z0, z1, sx, sz, T, B, H, cx: (x0 + x1) / 2, w: x1 - x0, len: z1 - z0 };
+}
+// world -> body frame with the inverse matrix elements (no allocation)
+function toLocal(inv, x, y, z, out) { out.x = inv[0] * x + inv[4] * y + inv[8] * z + inv[12]; out.y = inv[1] * x + inv[5] * y + inv[9] * z + inv[13]; out.z = inv[2] * x + inv[6] * y + inv[10] * z + inv[14]; return out; }
+const _lp = { x: 0, y: 0, z: 0 };
+function keepOut(BP, G, i, me, inv, cvx, cvy, cvz) {
+  const p = toLocal(inv, G.x[i], G.y[i], G.z[i], _lp);
+  if (p.x <= BP.x0 || p.x >= BP.x1 || p.z <= BP.z0 || p.z >= BP.z1) return;
+  const ix = Math.min(BP.NX - 1, ((p.x - BP.x0) * BP.sx) | 0), iz = Math.min(BP.NZ - 1, ((p.z - BP.z0) * BP.sz) | 0), c = iz * BP.NX + ix;
+  const top = BP.T[c], bot = BP.B[c]; if (!(top > -1e8) || p.y >= top + 0.06 || p.y <= bot - 0.04) return;
+  const up = p.y > (top + bot) * 0.5, ny0 = up ? top + 0.06 : bot - 0.04;
+  // surface normal (body frame) from the height grid; underneath it is simply down
+  let nx = 0, ny = up ? 1 : -1, nz = 0;
+  if (up) { const g = (jx, jz) => { jx = Math.max(0, Math.min(BP.NX - 1, jx)); jz = Math.max(0, Math.min(BP.NZ - 1, jz)); const t = BP.T[jz * BP.NX + jx]; return t > -1e8 ? t : top; };
+    nx = -(g(ix + 1, iz) - g(ix - 1, iz)) * BP.sx * 0.5; nz = -(g(ix, iz + 1) - g(ix, iz - 1)) * BP.sz * 0.5; const l = Math.hypot(nx, 1, nz); nx /= l; ny = 1 / l; nz /= l; }
+  // back to world: the new height, the normal in world axes
+  const dy = ny0 - p.y; G.x[i] += me[4] * dy; G.y[i] += me[5] * dy; G.z[i] += me[6] * dy;
+  const wnx = me[0] * nx + me[4] * ny + me[8] * nz, wny = me[1] * nx + me[5] * ny + me[9] * nz, wnz = me[2] * nx + me[6] * ny + me[10] * nz, wl = Math.hypot(wnx, wny, wnz) || 1;
+  // velocity relative to the car: drop what points into the surface (it slides along the glass and the roof)
+  const rx = G.vx[i] - cvx, ry = G.vy[i] - cvy, rz = G.vz[i] - cvz, d = (rx * wnx + ry * wny + rz * wnz) / wl;
+  if (d < 0) { G.vx[i] -= d * wnx / wl; G.vy[i] -= d * wny / wl; G.vz[i] -= d * wnz / wl; }
+}
+function flowAround(BP, G, i, me, inv, cvx, cvy, cvz, cSpd, time, out) {
+  if (cSpd < 1.5) return;                                    // at a crawl the gas just rises and drifts in the wind
+  const p = toLocal(inv, G.x[i], G.y[i], G.z[i], _lp), L = BP.len, W = BP.w;
+  const behind = p.z - BP.z1, ax = Math.abs(p.x - BP.cx);
+  if (behind < -0.3 || behind > L * 2.5 || ax > W * 1.1 || p.y > BP.H * 1.8) return;
+  // the wake: air dragged along with the car, strongest right behind the tail, dying away over ~2 car lengths
+  const k = 0.62 * Math.exp(-Math.max(0, behind) / (0.9 * L)) * (1 - Math.min(1, Math.max(0, (ax - W * 0.45) / (W * 0.65)))) * (1 - Math.min(1, Math.max(0, (p.y - BP.H) / (BP.H * 0.8))));
+  if (k <= 0.01) return;
+  // two trailing vortices off the tail corners: they roll the gas down in the middle and up and out at the sides
+  const side = p.x > BP.cx ? 1 : -1, vxC = BP.cx + side * W * 0.32, vyC = BP.H * 0.55, ox = p.x - vxC, oy = p.y - vyC, r2 = ox * ox + oy * oy + 0.15;
+  const sw = 0.35 * cSpd * k / r2 * side, lx = -oy * sw, ly = ox * sw;          // tangential (body frame x / y)
+  const tu = Math.sin(time * 2.3 + G.seed[i] * 31) * 0.25 * cSpd * k;          // turbulence: the wake is never steady
+  out.on = true;
+  out.x = out.x * (1 - k) + cvx * k + me[0] * lx + me[4] * ly + me[8] * tu * 0.3;   // (out holds the wind on entry)
+  out.y = out.y * (1 - k) + cvy * k + me[1] * lx + me[5] * ly + tu * 0.4;
+  out.z = out.z * (1 - k) + cvz * k + me[2] * lx + me[6] * ly + me[10] * tu * 0.3;
+}
+
 export class ExhaustFX {
   /** @param {THREE.Scene} scene  @param {{ lightPower?: number }} opts */
   constructor(scene, opts = {}) {
@@ -215,7 +286,7 @@ export class ExhaustFX {
     for (let i = 0; i < 8; i++) this._soot.push({ t: -1, tip: 0, I: 0 });
 
     this._tipW = []; this._tipPrev = []; this._tipVel = []; this._hasPrev = false;
-    this._dir = new THREE.Vector3(0, 0, 1); this._up = new THREE.Vector3(0, 1, 0);
+    this._dir = new THREE.Vector3(0, 0, 1); this._up = new THREE.Vector3(0, 1, 0); this._inv = new THREE.Matrix4(); this._body = null;
     this._groundY = 0; this._phase = 0; this._pulse = 0; this._rich = 0; this._prevThr = 0; this._flash = 0; this._limT = 0; this._popTip = 0;
     this._v = new THREE.Vector3();
   }
@@ -226,6 +297,7 @@ export class ExhaustFX {
     this.tips = (tipsLocal || []).map((t) => t.clone());
     this._tipW = this.tips.map(() => new THREE.Vector3()); this._tipPrev = this.tips.map(() => new THREE.Vector3()); this._tipVel = this.tips.map(() => new THREE.Vector3());
     this._hasPrev = false;
+    this._body = carRoot ? buildBodyProxy(carRoot) : null;   // [aero] the gas flows round the car, never through it
   }
 
   /** Optional (not in the base contract): match the gas to the scene light. Same meaning as TireSmoke.setEnvironment. */
@@ -398,12 +470,20 @@ export class ExhaustFX {
     }
 
     // --- simulate gas
-    const G = this.g, wx = env.wind.x, wy = env.wind.y, wz = env.wind.z, gY = this._groundY;
+    const G = this.g, gY = this._groundY, BP = this._body;
+    let wx = env.wind.x, wy = env.wind.y, wz = env.wind.z;
+    // [aero] the car's own velocity (mean of the tips) and its frame, for the flow round the body and the wake behind it
+    let cvx = 0, cvy = 0, cvz = 0; for (let k = 0; k < nT; k++) { cvx += this._tipVel[k].x / nT; cvy += this._tipVel[k].y / nT; cvz += this._tipVel[k].z / nT; }
+    const cSpd = Math.hypot(cvx, cvz), inv = BP ? this._inv.copy(m).invert().elements : null;
     for (let i = 0; i < GAS_MAX; i++) {
       if (G.life[i] <= 0) continue;
       const a = G.age[i] + dt;
       if (a >= G.life[i]) { G.life[i] = 0; continue; }
       G.age[i] = a;
+      wx = env.wind.x; wy = env.wind.y; wz = env.wind.z;
+      _air.on = false; _air.x = wx; _air.y = wy; _air.z = wz;
+      if (BP) flowAround(BP, G, i, me, inv, cvx, cvy, cvz, cSpd, this.time, _air);
+      if (BP && _air.on) { wx = _air.x; wy = _air.y; wz = _air.z; }
       const rx = G.vx[i] - wx, ry = G.vy[i] - wy, rz = G.vz[i] - wz;
       const spd = Math.sqrt(rx * rx + ry * ry + rz * rz);
       const f = 1 / (1 + (2.8 + 0.5 * spd) * dt);
@@ -411,6 +491,7 @@ export class ExhaustFX {
       const ph = this.time * 3.7 + G.seed[i] * 40, wob = 1.1 * dt * Math.min(1, a * 4);
       G.vx[i] = wx + rx * f + Math.sin(ph) * wob; G.vy[i] = wy + ry * f + (G.lift[i] * (1 - a / G.life[i]) + Math.sin(ph * 1.3 + 2) * 0.5 * Math.min(1, a * 4)) * dt; G.vz[i] = wz + rz * f + Math.cos(ph * 0.83) * wob;
       G.x[i] += G.vx[i] * dt; G.y[i] += G.vy[i] * dt; G.z[i] += G.vz[i] * dt;
+      if (BP) keepOut(BP, G, i, me, inv, cvx, cvy, cvz);                     // [aero] slide along the body, never into it
       if (G.y[i] < gY + 0.04) { G.y[i] = gY + 0.04; if (G.vy[i] < 0) G.vy[i] = 0; }
       G.rot[i] += G.rv[i] * dt;
     }
