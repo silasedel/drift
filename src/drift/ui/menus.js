@@ -810,7 +810,7 @@ export class Menus {
         card.dataset.nav = ''; card.dataset.k = k; card._car = c;
         if (sel) card.dataset.autofocus = '';
         card._onFocus = () => { this._gridFocus = c.id; };
-        card.onclick = (e) => { e.stopPropagation(); this.setFocus(card, false); this.sfx('uiSelect'); pick(c); };
+        card.onclick = (e) => { e.stopPropagation(); this.setFocus(card, false); this.sfx('ui'); pick(c); };
         this.cardThumb(card.querySelector('img'), c);
         cards.push(card);
       }
