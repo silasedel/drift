@@ -663,6 +663,82 @@ export class Game {
     if (dS > 12 && local > N.beyond + 3 && (!road.loop || dS < 150) && Math.abs(N.dy) < 6) { v.hintS = N.s; road.surface(v.x, v.z, v.hintS, _S); v.s = _S.s; v.t = _S.t; }
     return N;
   }
+  // ---------------------------------------------------------------- [isl4] vertical model (maps with `air`: Volcano Island)
+  // The car's height is no longer glued to the ground: it follows the ground while the ground holds it, and is ballistic when
+  // the ground falls away faster than gravity can pull it down (off the fissure ramp's lip; a hop off the edge lip at speed).
+  // In the air the tires have no grip and the attitude it left with is held, easing toward the flight path; it lands with a
+  // thump scaled by the closing speed. Called once per physics step, before v.step; airPost after it.
+  airStep(v, road) {
+    const def = MAPS[this.mapId]; if (!def || !def.air || (this.run && (this.run.fall || this.run.sink != null))) { if (this._air) this._air.live = false; return null; }
+    // a car half over the crack stands on the wheels that are still on the slab (the others hang): the slab's plane, not a
+    // nose-dive into the crack, until the last wheel leaves the edge
+    const wy = this._wy, wh = this._wh || [0, 0, 0, 0], nh = wh[0] + wh[1] + wh[2] + wh[3], A0 = this._air;
+    if (nh > 0 && nh < 4) {   // a hanging wheel sits where the car's own attitude puts it (its partner on the other axle, along the pitch it had)
+      let a = 0; for (let i = 0; i < 4; i++) if (!wh[i]) a += wy[i]; a /= 4 - nh; const pF = A0 && A0.live && A0.pF != null ? clamp(A0.pF, -0.25, 0.25) : 0;
+      for (let i = 0; i < 4; i++) if (wh[i]) { const o = i < 2 ? i + 2 : i - 2; wy[i] = wh[o] ? a : wy[o] + (i < 2 && pF > 0 ? pF * v.S.wheelbase : 0); }   // front wheels over the lip carry on up the ramp's line; a hanging rear sits level with its front
+      v.slopeF = ((wy[0] + wy[1]) - (wy[2] + wy[3])) / 2 / v.S.wheelbase; v.slopeR = ((wy[1] + wy[3]) - (wy[0] + wy[2])) / 2 / v.S.track; v.groundY = (wy[0] + wy[1] + wy[2] + wy[3]) / 4;
+    }
+    const g = v.groundY, A = this._air || (this._air = {});
+    if (!A.live || Math.hypot(v.x - A.x, v.z - A.z) > 3 || !Number.isFinite(A.y)) Object.assign(A, { live: true, y: g, vy: 0, gv: 0, gPrev: g, on: false, t: 0, sF: v.slopeF, sR: v.slopeR, land: 0 });
+    A.x = v.x; A.z = v.z;
+    // the ground's vertical speed under the car: differenced, except across a step in it (the edge of the crack, a wheel
+    // dropping over the slab's end), where it is the slope ahead along the car's path
+    const gvRaw = (g - A.gPrev) / H; A.gPrev = g;
+    const gvAhead = () => { const y0 = road.surface(v.x, v.z, v.hintS, _S).y, y1 = road.surface(v.x + v.vx * 0.06, v.z + v.vz * 0.06, v.hintS, _S).y; return Math.abs(y1 - y0) < 2 ? (y1 - y0) / 0.06 : 0; };
+    if (Math.abs(gvRaw) < 12) A.gv += (gvRaw - A.gv) * 0.3; else A.gv = A.on ? 0 : gvAhead();
+    if (A.on) {
+      A.vy -= 9.81 * H; A.y += A.vy * H; A.t += H;
+      if (A.y <= g && g - A.y < 0.7) { A.gv = Math.min(gvAhead(), 1.0); A.land = Math.max(A.land, A.gv - A.vy); A.on = false; A.y = g; A.vy = A.gv; A.pF = v.slopeF; A.pR = v.slopeR; }   // touchdown (a face higher than that is a wall: airPost); the ground never throws the car up as it lands
+    } else {
+      const yb = A.y + A.vy * H - 4.905 * H * H;
+      if (g < yb - 0.003) { A.on = true; A.t = 0; A.sF = A.pF ?? v.slopeF; A.sR = A.pR ?? v.slopeR; A.vy = Math.max(A.vy, v.speed * clamp(A.sF, -0.6, 0.6) * Math.cos(v.beta || 0)); A.y = yb; A.vy -= 9.81 * H; }   // the ground fell away: off it, leaving along the line it was on
+      else { A.y = g; A.vy = A.gv; if (!nh) { A.pF = v.slopeF; A.pR = v.slopeR; } }
+    }
+    if (A.on && A.y > g + 0.05) {
+      for (let i = 0; i < 4; i++) { v.wheelGrip[i] = 0.02; v.surf[i] = 'road'; }   // no grip, no rolling drag off a surface that is not there
+      const sp = Math.max(4, v.speed), path = clamp(A.vy / sp, -0.6, 0.6); A.sF += (path * 0.6 - A.sF) * Math.min(1, H * 1.2); A.sR *= 1 - H * 0.8;   // the nose eases down the flight path
+      v.slopeF = A.sF; v.slopeR = A.sR;
+    }
+    return A;
+  }
+  airPost(v, road, A, x0, z0) {
+    // under the edge of the crack (fell short): its face is a wall, not a step to be lifted onto
+    road.surface(v.x, v.z, v.hintS, _S);
+    if (_S.y > A.y + 0.7 && A.y < this.level.track.y(v.hintS) - 1.0) { v.x = x0; v.z = z0; v.vx *= -0.1; v.vz *= -0.1; v.r *= 0.5; v.lastImpact = Math.max(v.lastImpact || 0, 2); }
+    // the edge lip: a wheel on its rising face. At a crawl it holds the wheel (the car cannot creep over it); faster, the car
+    // rides up it with a jolt (a share of the wheel's outward speed lost once per crossing) and the vertical model hops it.
+    const L = road.lip; if (!L || A.on) return;
+    const sh = Math.sin(v.h), ch = Math.cos(v.h), wp = v.wp, m = v.S.mass, st = this._lipSt || (this._lipSt = [0, 0, 0, 0]);
+    for (let i = 0; i < 4; i++) {
+      const px = v.x + wp[i][0] * sh - wp[i][1] * ch, pz = v.z + wp[i][0] * ch + wp[i][1] * sh;
+      road.project(px, pz, v.hintS, _S); const j = _S.i, sd = _S.t < 0 ? 0 : 1, d = Math.abs(_S.t) - road.rw[j], u = road.lipU(_S.s, j, sd, d);
+      if (!(u > 0 && u < 0.55)) { st[i] = 0; continue; }
+      const hh = this.level.track.head[j], sg = sd ? 1 : -1, nx = -Math.cos(hh) * sg, nz = Math.sin(hh) * sg;   // outward
+      const rxp = px - v.x, rzp = pz - v.z, vpx = v.vx + v.r * rzp, vpz = v.vz - v.r * rxp, vn = vpx * nx + vpz * nz;
+      if (vn <= 0) continue;
+      const rn = rzp * -nx - rxp * -nz, k = 1 / (1 / m + rn * rn / v.Iz);
+      let dv = 0;
+      if (v.speed < 3.2) dv = vn;                                                  // a crawl: the lip stops the wheel
+      else if (!st[i]) { dv = Math.min(vn, 0.35 + 0.08 * vn); A.on = true; A.t = 0; A.sF = v.slopeF; A.sR = v.slopeR + (sd ? -1 : 1) * 0.04; A.vy = Math.max(A.vy, clamp(0.25 + vn * 0.18, 0, 1.4)); this.shake = Math.max(this.shake || 0, clamp(0.08 + vn * 0.03, 0, 0.35)); this.audio.play && this.audio.play('scrape', { intensity: clamp(0.08 + vn * 0.02, 0.05, 0.3), pos: { x: px, y: v.y || 0, z: pz } }); }   // over it: a jolt, and the lip kicks the car up a little
+      st[i] = 1;
+      if (dv > 0) { const J = dv * k; v.vx -= J * nx / m; v.vz -= J * nz / m; v.r += rn * J / v.Iz; }
+    }
+  }
+  // per frame, after the physics: the landing thump and the fall into the crack
+  airFrame(dt, v) {
+    const A = this._air, road = this.level.road;
+    if (A.land > 0.8) { this.shake = Math.max(this.shake || 0, clamp(A.land / 9, 0.1, 0.8)); this.audio.play && this.audio.play(A.land > 4 ? 'crash' : 'scrape', { intensity: clamp(A.land / 10, 0.15, 0.85), pos: { x: v.x, y: A.y, z: v.z } }); this.remote && this.remote.haptic && this.remote.haptic(A.land > 4 ? 160 : 50); }
+    A.land = 0;
+    const w = this.level.track.wrap(v.hintS), hole = road.holes && road.holes.find((h) => w > h.s0 - 3 && w < h.s1 + 14), R = this.run;
+    if (!hole && A.on && A.y < v.groundY - 0.7) { A.on = false; A.y = v.groundY; A.vy = 0; }   // never inside the ground: anywhere else it is put back on it
+    if (hole && R && (A.y < this.level.track.y(v.hintS) - 1.6 || A.y < v.groundY - 0.7)) {   // in the crack, or into its far face
+      R.holeT = (R.holeT || 0) + dt; this.fade = Math.max(this.fade, Math.min(1, R.holeT / 0.45));
+      if (R.holeT > 0.5) {   // into the crack: back on the approach, rolling, for another go
+        R.holeT = 0; this.respawnToTrack(hole.sR - 6);
+        const p = road.pose(hole.sR - 14, 0, {}); v.reset(p.x, p.z, p.h, 13); v.hintS = p.s; v.y = road.surface(p.x, p.z, p.s, _S).y; A.live = false; this.cam.init = false;
+      }
+    } else if (R) R.holeT = 0;
+  }
   respawnToTrack(s) {
     const road = this.level.road, v = this.veh, tr = this.level.track; if (!road) return;
     if (this.run) { this.run.fall = null; this.run.near = null; }   // [coll] [off]
@@ -740,6 +816,7 @@ export class Game {
       for (let i = 0; i < 4; i++) {
         const px = v.x + wp[i][0] * sh - wp[i][1] * ch, pz = v.z + wp[i][0] * ch + wp[i][1] * sh;
         road.surface(px, pz, v.hintS, _S); wy[i] = _S.y; v.wheelGrip[i] = _S.grip; v.surf[i] = _S.kind; if (_S.onRoad) onRoad++;
+        (this._wh || (this._wh = [0, 0, 0, 0]))[i] = _S.hole ? 1 : 0;   // [isl4] over a break in the road
         wy[i] = this.wheelRide(i, wy[i], _S.onRoad, road, px, pz, v, sh, ch);   // [coll] tire footprint + suspension off the tarmac
         this._wx = this._wx || []; this._wx[i] = px; this._wz = this._wz || []; this._wz[i] = pz;
       }
@@ -747,6 +824,7 @@ export class Game {
       const nx = -(sF * sh + sR * -ch), nz = -(sF * ch + sR * sh), nl = 1 / Math.hypot(nx, 1, nz);
       v.normal = v.normal || [0, 1, 0]; v.normal[0] = nx * nl; v.normal[1] = nl; v.normal[2] = nz * nl;
       v.slopeF = sF; v.slopeR = sR; v.groundY = (wy[0] + wy[1] + wy[2] + wy[3]) / 4;
+      const AIR = this.airStep ? this.airStep(v, road) : null, x0 = v.x, z0 = v.z;   // [isl4] maps with `air`: the body can leave the ground (jumps, the edge lip)
       const thr0 = v.throttle;
       v.lastImpact = 0;
       if (opt.assist > 0) edgeRisk(v, road, this.level.track, opt); else opt.edgeRisk = 0;   // [hs] the drift assist keeps a wide slide on the road
@@ -763,14 +841,15 @@ export class Game {
           if (d < 0) { const bk = (MAPS[this.mapId].road || {}).barrier, wb = WALL_BOUNCE[bk] || WALL_BOUNCE.guardrail, dvW = v.contact(px, pz, nx2, nz2, -d, wb[0], wb[1]); this._hitX = px; this._hitZ = pz; if (this.level.impacts || bk) impactsFor(this.level).wall(px, pz, nx2, nz2, dvW, v, bk, this.model); }   // [coll] dents and scrape marks
         }
       });
-      if (onRoad < 4 && this.level.terrain && !this.noSlopeWalls) terrainContact(road, v, _c8);   // [hs] banks and rock cuts are walls (noSlopeWalls: A/B testing from the console)
+      if (onRoad < 4 && this.level.terrain && !this.noSlopeWalls && !(AIR && AIR.on)) terrainContact(road, v, _c8);   // [hs] banks and rock cuts are walls (noSlopeWalls: A/B testing from the console)
       collideSolids(this.level, v, _c8);                                                 // [coll] posts break away, barriers shove (impacts.js)
       { // [coll] swept guard: off the tarmac the ground under the car's middle cannot rise more than 0.9 m in one 4 ms step (a rock
         // face or cut the outline checks missed at speed, a gap in the height lookup): the step is undone and the car stopped there
         const W = this._sw || (this._sw = { x: v.x, z: v.z, y: 0, ok: false }); road.surface(v.x, v.z, v.hintS, _S);
-        if (W.ok && !_S.onRoad && _S.y - W.y > 0.9 && Math.hypot(v.x - W.x, v.z - W.z) < 2) { v.x = W.x; v.z = W.z; v.vx *= -0.15; v.vz *= -0.15; v.r *= 0.5; v.lastImpact = Math.max(v.lastImpact || 0, 2); }
+        if (W.ok && !_S.onRoad && _S.y - W.y > 0.9 && Math.hypot(v.x - W.x, v.z - W.z) < 2 && !(AIR && AIR.y > _S.y - 0.3)) { v.x = W.x; v.z = W.z; v.vx *= -0.15; v.vz *= -0.15; v.r *= 0.5; v.lastImpact = Math.max(v.lastImpact || 0, 2); }
         else { W.x = v.x; W.z = v.z; W.y = _S.y; W.ok = true; }
       }
+      if (AIR) this.airPost(v, road, AIR, x0, z0);   // [isl4] faces of the crack are walls to a car below them; the edge lip
       if (this.mp && this.mp.mode === 'real') this.mp.collide(v, _c8);   // [mp] realistic mode: solid opponents
       if (v.lastImpact > impactMax) impactMax = v.lastImpact;
       // smoke + skid marks
@@ -791,7 +870,8 @@ export class Game {
       if (!popped && !v.S.electric && thr0 > 0.75 && inp.throttle < 0.15 && v.rpm > v.S.redline * 0.62 && Math.random() < 0.02) { popped = true; if (this.exhaust) this.exhaust.pop(0.4 + Math.random() * 0.5); this.audio.play('pop', { intensity: 0.7 }); }
     }
     v.updateBody(dt);
-    if (!(this.run && this.run.fall)) v.y = damp(v.y ?? v.groundY, v.groundY ?? 0, 30, dt);   // [coll] (the fall sets its own height)
+    if (!(this.run && this.run.fall)) v.y = this._air && this._air.live ? this._air.y : damp(v.y ?? v.groundY, v.groundY ?? 0, 30, dt);   // [coll] (the fall sets its own height); [isl4] the vertical model's height on `air` maps
+    if (this._air && this._air.live) this.airFrame(dt, v);
     // feedback
     if (impactMax > 0.5) { this.shake = Math.max(this.shake, clamp(impactMax / 6, 0.15, 1)); this.audio.play(impactMax > 3 ? 'crash' : 'scrape', { intensity: clamp(impactMax / 8, 0.1, 1), wall: (MAPS[this.mapId].road || {}).barrier, pos: { x: this._hitX ?? v.x, y: (v.y || 0) + 0.4, z: this._hitZ ?? v.z } }); this._hitX = this._hitZ = undefined; this.remote.haptic(impactMax > 3 ? 200 : 40); this._woke && navigator.vibrate && navigator.vibrate(impactMax > 3 ? 80 : 20); }
     for (const e of sc.events) { if (!this.run.free) this.hud.popup(e.text, e.kind); this.audio.play(e.kind === 'bank' ? 'bank' : e.kind === 'fail' ? 'fail' : 'combo', { intensity: clamp(sc.mult / 8, 0.1, 1) }); }
@@ -891,6 +971,7 @@ export class Game {
       cam.lookAt(_v2.set(v.x + sn * 2.3 + Math.sin(v.h) * ns, C.hy + 1.05, v.z + cr * 2.3 + Math.cos(v.h) * ns));
       cam.fov = damp(cam.fov, (far ? 52 : 56) + clamp(sp * 0.24, 0, 17) + Math.abs(slip) * 3, 4, dt);
     }
+    cam.near = C.mode === 'hood' ? 0.12 : 0.3;   // [isl4] the chase views are metres from anything: a 0.3 m near plane gives the depth buffer 2.5x the precision far out (shorelines, far islands)
     cam.updateProjectionMatrix();
   }
 

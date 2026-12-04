@@ -115,7 +115,9 @@ export class Road {
     this.lift = new Float32Array(this.n);
     for (let i = 0; i < this.n; i++) this.lift[i] = this.rw[i] * Math.abs(Math.tan(this.bank[i]));
     this.findCorners(); this.planKerbs();
-    this.buildSurface(); this.buildVerge(); this.buildKerbs(); this.buildBarriers(); this.buildFurniture();
+    this.holes = tr.holes || null;   // [isl4] breaks in the road (island_jump.js): no tarmac between s0 and s1, the ground there is whatever is under it
+    this.lip = opts.lip || null;   // [isl4] { h, w, at }: a low rounded lip along the paved edges (the shoulder, not the kerbs)
+    this.buildSurface(); this.buildVerge(); this.buildKerbs(); this.buildBarriers(); this.buildFurniture(); this.buildLip();
     level.root.add(this.group);
   }
 
@@ -144,7 +146,7 @@ export class Road {
         uv[(r * C + c) * 2] = t / 4; uv[(r * C + c) * 2 + 1] = s / 4;
         road[o] = t; road[o + 1] = s; road[o + 2] = rw;
       }
-      if (i < ib && this.rw[i] > 0.1 && this.rw[i + 1] > 0.1) for (let c = 0; c < C - 1; c++) { const a = r * C + c, b = a + 1, d = a + C, e = d + 1; idx.push(a, b, d, d, b, e); }
+      if (i < ib && this.rw[i] > 0.1 && this.rw[i + 1] > 0.1 && !this.holeAt(i)) for (let c = 0; c < C - 1; c++) { const a = r * C + c, b = a + 1, d = a + C, e = d + 1; idx.push(a, b, d, d, b, e); }   // [isl4] no tarmac over a break in the road (holeAt)
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
@@ -200,8 +202,12 @@ export class Road {
           float stain = smoothstep(0.55, 0.85, rnoise(vec2(rt * 1.6, rs * 0.35)) * 0.7 + rnoise(wq * 2.2) * 0.3) * (1.0 - smoothstep(0.3, 0.9, laneC));
           diffuseColor.rgb *= 1.0 - stain * 0.32 * uWear;
         }
-        float seam = lineAA(fract(rs / 37.0 + big * 0.02) - 0.5, 0.0009) * step(0.4, rnoise(vec2(floor(rs / 37.0), 3.0)));
-        diffuseColor.rgb *= 1.0 - seam * 0.45;
+        // [isl4] crack sealant, not a ruled line across the road: each one wanders (up to ~0.8 m along the road), runs only
+        // part of the way across and fades in and out, a thin tar line darker on the fresh stretches
+        float sk = floor(rs / 37.0), wob = (rnoise(vec2(rt * 0.35, sk * 7.1)) - 0.5) * 1.5 + (rnoise(vec2(rt * 2.3, sk + 0.5)) - 0.5) * 0.22;
+        float seamD = (fract(rs / 37.0) - 0.5) * 37.0 - wob;
+        float seam = lineAA(seamD, 0.012 + 0.012 * rnoise(vec2(rt * 1.7, sk))) * smoothstep(0.38, 0.6, rnoise(vec2(rt * 0.21 + sk * 3.3, sk))) * step(0.55, rnoise(vec2(sk, 3.0)));
+        diffuseColor.rgb *= 1.0 - seam * 0.32;
         // paint
         float wear = smoothstep(0.18, 0.62, fine * 0.6 + big * 0.5);
         float paint = 0.0; vec3 pc = uLine;
@@ -377,6 +383,49 @@ export class Road {
     const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, normalMap: tex ? tex.normalMap : null, side: THREE.DoubleSide });
     const mesh = new THREE.Mesh(g, m); mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.name = 'kerbs';
     this.kerbMesh = mesh; this.group.add(mesh);
+  }
+
+  // ---------------------------------------------------------------- [isl4] the edge lip
+  // A low rounded concrete lip (an asphalt dike / edge berm) a hand's width outside the paved edge wherever there is no kerb:
+  // h tall, w wide, its crown a half-sine. It is in the car's ground (surface below), so the wheels ride it: at a crawl the
+  // rising face holds the tire (game.js edgeLip), at speed the car hops over it with a jolt. lipY(u): height at u = 0..1.
+  lipY(u) { return u <= 0 || u >= 1 ? 0 : this.lip.h * Math.pow(Math.sin(Math.PI * u), 0.7); }
+  lipSlope(u) { if (u <= 0.002 || u >= 0.998) return 0; const sn = Math.sin(Math.PI * u); return this.lip.h * 0.7 * Math.pow(sn, -0.3) * Math.cos(Math.PI * u) * Math.PI / this.lip.w; }
+  // [isl4] is sample i (the strip from i to i + 1) inside a break in the road? inHole(s): is the distance s?
+  holeAt(i) { if (!this.holes) return false; const s = this.track.wrap((i + 0.5) * this.ds); return this.holes.some((h) => s > h.s0 && s < h.s1); }
+  inHole(s) { if (!this.holes) return null; const w = this.track.wrap(s); return this.holes.find((h) => w > h.s0 && w < h.s1) || null; }
+  // where across the lip a point d metres past the paved edge is (0..1, or -1 off it): the map's own edge first (the jetty)
+  lipU(s, i, sd, d) { if (!this.lip) return -1; if (this.opts.edgeLipU) { const r = this.opts.edgeLipU(s, d); if (r !== null) return r; } if (!this.lipOn(i, sd)) return -1; const u = (d - this.lip.at) / this.lip.w; return u > 0 && u < 1 ? u : -1; }
+  lipOn(i, sd) { return !!this.lipNo && this.rw[i] > 0.5 && this.kerbW[sd][i] <= 0.05 && !this.lipNo[i]; }
+  buildLip() {
+    const L = this.lip; if (!L || this.opts.style === 'lot' || this.opts.style === 'pad') return;
+    const tr = this.track, n = this.n, pos = [], uv = [], idx = [], sf = {}, U = [0, 0.08, 0.2, 0.35, 0.5, 0.65, 0.8, 0.92, 1], P = U.length + 2;
+    const T = this.terrain, q = {}; this.lipNo = new Uint8Array(n);
+    for (let i = 0; i < n; i++) { this.pt(i, 0, 0, q); if (T && T.height(q.x, q.z) < q.y - 0.8) for (let j = Math.max(0, i - 3); j <= Math.min(n - 1, i + 3); j++) this.lipNo[j] = 1; }   // decks (the jetty) carry their own edge
+    for (let sd = 0; sd < 2; sd++) {
+      const side = sd ? 1 : -1; let prev = -1;
+      for (let i = Math.max(1, this.ia); i <= Math.min(n - 2, this.ib); i++) {
+        if (!this.lipOn(i, sd)) { prev = -1; continue; }
+        const a = pos.length / 3, rw = this.rw[i], s = i * tr.ds;
+        const ds = [L.at - 0.04, ...U.map((u) => L.at + u * L.w), L.at + L.w + 0.05];
+        let run = 0, lx = 0, ly = 0;
+        ds.forEach((d, k) => {
+          const p = this.pt(i, side * (rw + d), 0, {}); this.surface(p.x, p.z, s, sf);
+          const y = sf.y + (k === 0 || k === P - 1 ? -0.02 : 0.004);
+          if (k) run += Math.hypot(d - lx, y - ly); lx = d; ly = y;
+          pos.push(p.x, y, p.z); uv.push(s / 1.6, run / 0.5);
+        });
+        if (prev >= 0) for (let k = 0; k < P - 1; k++) { const v0 = prev + k, v1 = v0 + 1, v2 = a + k, v3 = v2 + 1; if (side < 0) idx.push(v0, v2, v1, v1, v2, v3); else idx.push(v0, v1, v2, v1, v3, v2); }
+        prev = a;
+      }
+    }
+    if (!idx.length) return;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setIndex(idx); g.computeVertexNormals();
+    const T2 = this.opts.tex || {}, m = stdMat(T2.concrete, { color: T2.concrete ? 0xe2ddd4 : 0x9a968e, roughness: T2.concrete ? 1 : 0.9 });
+    const mesh = new THREE.Mesh(g, m); mesh.receiveShadow = true; mesh.castShadow = false; mesh.frustumCulled = false; mesh.name = 'isl4:lip';
+    this.lipMesh = mesh; this.group.add(mesh);
   }
 
   // ---------------------------------------------------------------- [td] embankment under the high side of cambered sections
@@ -718,6 +767,8 @@ export class Road {
     const i = out.i, f = out.f, rw = this.rw[i] + (this.rw[i + 1] - this.rw[i]) * f, at = Math.abs(out.t), sd = out.t < 0 ? 0 : 1;
     const lift = this.lift[i] + (this.lift[i + 1] - this.lift[i]) * f, tb = Math.tan(this.bank[i] + (this.bank[i + 1] - this.bank[i]) * f);
     const yRoad = tr.py[i] + (tr.py[i + 1] - tr.py[i]) * f + lift - out.t * tb;          // the plane of the road, carried past its edge
+    if (this.holes && this.inHole(out.s)) { out.y = this.terrain ? this.terrain.height(x, z) : yRoad - 8; out.kind = 'dirt'; out.grip = 0.5; out.onRoad = false; out.hole = true; return out; }   // [isl4] the gap: nothing but the crack below
+    out.hole = false;
     if (at <= rw) { out.y = yRoad; out.kind = 'road'; out.grip = this.roadGrip; out.onRoad = true; return out; }
     // [td] kerb: same cross-section as the mesh (ramps up from the tarmac, no step to trip on)
     const kw = this.kerbW[sd][i] + (this.kerbW[sd][i + 1] - this.kerbW[sd][i]) * f, d = at - rw, hasK = kw > 0.12;
@@ -727,6 +778,7 @@ export class Road {
     if (this.opts.edgeY) { const e = this.opts.edgeY(out.s, d, yRoad, this.track, this.terrain, x, z); if (e !== null) { out.y = e; out.kind = 'concrete'; out.grip = GRIP.concrete * this.roadGrip; out.onRoad = false; return out; } }   // [isl3] a map's own edge profile (the jetty's rounded deck edge)
     const yT = this.terrain ? this.terrain.height(x, z) : yRoad, low = this.opts.fallOff && d > 2.2 ? yT : Math.max(yT, yRoad - 0.35), high = clamp((out.t * tb < 0 ? lift : 0) / 0.12, 0, 1);
     out.y = yRoad + top * (1 - k) + (low + (yRoad - low) * high - yRoad) * k; out.kind = this.shoulderKind; out.grip = this.shoulderGrip; out.onRoad = false;
+    if (this.lip && !hasK) { const u = (d - this.lip.at) / this.lip.w; if (u > 0 && u < 1 && this.lipOn(i, sd)) { out.y += this.lipY(u); out.kind = 'concrete'; out.grip = GRIP.concrete * this.roadGrip; } }   // [isl4] the edge lip
     return out;
   }
   // calls cb(ax, az, bx, bz, nx, nz) for barrier segments near sample i (normal points to the road)

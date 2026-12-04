@@ -2,6 +2,7 @@
 // car scale: a paved road laid along the track, 1 m terrain cells, barriers, kerbs.
 import { LEVELS } from '../run/levels.js';
 import * as THREE from 'three';
+import { sculptJump } from './island_jump.js';   // [isl4] Volcano Island's fissure jump
 const sun = (az, el) => { const a = az * Math.PI / 180, e = el * Math.PI / 180; return new THREE.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)); };
 
 // [length m, turn deg (+ right), options]
@@ -330,14 +331,15 @@ const islandInTag = (tag, pad = 0) => (s, tr) => { const w = tr.wrap(s); return 
 MAPS.island = {
   laps: 2,   // [ui] a closed loop that is not a circuit: two laps, then the results (like the Ring)
   id: 'island', name: 'VOLCANO ISLAND', sub: 'Lava fields, sea cliffs', difficulty: 'EXTREME', song: 'hub', loop: true, like: 'valley', audioLike: 'valley', backdrop: 'none',   // [isl] no painted strip: the real sea runs to the horizon
+  air: true,   // [isl4] the vertical model (game.js airStep): the fissure jump, the hop over the edge lip
   respawnOff: { far: 16, time: 1.4 },   // [isl2] off the cliff-top run: fade and back on the course (game.js watchOffTrack)
   waterFall: { below: 3.2, where: islandInTag('bridge', 30) },   // [isl2] off the jetty deck (3.4 m above the sea): splash, sink, back where you fell
-  env: { ...MAPS.valley.env }, biome: { ...MAPS.valley.biome, warp: 0.03, wallRough: 2, terraceH: 0, mtnAmp: 80, rimFar: 9, riverDepth: 5, sea: { level: 0.9 }, water: { shallow: 0x2fb8b0, deep: 0x0a4f78, foam: 0xf4f8f8, flow: 0.4, bed: 0x6a6052, surf: 0.85 },
+  env: { ...MAPS.valley.env }, biome: { ...MAPS.valley.biome, warp: 0.03, wallRough: 2, terraceH: 0, mtnAmp: 80, rimFar: 9, riverDepth: 5, sea: { level: 0.9 }, sinkEdge: { floor: -30, w: 200 }, water: { shallow: 0x2fb8b0, deep: 0x0a4f78, foam: 0xf4f8f8, flow: 0.4, bed: 0x6a6052, surf: 0.85 },
     volcano: { h: 470, clear: 34, crater: 0.085, craterDepth: 48, gully: 14, profile: 1.8, dem: 'volcano_dem.bin', footM: 4300, turn: 200, craterPx: [8, 60], smoothRoad: 1, shift: [-10, -115] }, tree: { thresh: 0.28, slopeMax: 0.62, line: 150 } },   // [isl] the stratovolcano is part of the baked terrain (src/run/terrain.js); [isl2] smoothRoad: the ground between legs at different heights is one smooth surface
   terrain: { ...terrain, fieldR: 800 }, shadowExtent: 75, riverSide: -1,   // a wide path field: the drop to the sea carries on to the edge of the map
   road: { barrier: 'guardrail', railOffset: 1.0, shoulder: 'sand', centre: 'double', lineColor: 0xe8c860, kerbs: false, startOffset: 60, cornerMaxR: 230, tex: { asphalt: 'asphalt_worn', rail: 'metal_rail', concrete: 'concrete' },
-    railMode: islandRail, fallOff: true },
-  track: { stats: { km: 4.43, corners: 25 }, loop: true, ds: 2, smooth: 11, overlap: 160, start: { x: 0, z: 0, y: 9, heading: 90 }, riverSide: -1, defaults: { w: 16, rw: 4.6, rim: 22, run: 6000, river: 0, mamp: 0.15, rough: 0.2, meander: 0, terrace: 0, dropL: 9.5, cliffW: 14 },
+    railMode: islandRail, fallOff: true, lip: { h: 0.1, w: 0.42, at: 0.1 } },   // [isl4] lip: a 10 cm rounded concrete lip along the paved edges (road.js buildLip, game.js edgeLip)
+  track: { post: sculptJump, stats: { km: 4.34, corners: 28 }, loop: true, ds: 2, smooth: 11, overlap: 160, start: { x: 0, z: 0, y: 9, heading: 90 }, riverSide: -1, defaults: { w: 16, rw: 4.6, rim: 22, run: 6000, river: 0, mamp: 0.15, rough: 0.2, meander: 0, terrace: 0, dropL: 9.5, cliffW: 14 },
     // EXTREME: a closed lap, clockwise, 12.4 m of road between guardrails (15.5 m through the hairpins). The two straights marked
     // fit are sized by the engine.
     segs: course([
@@ -364,8 +366,8 @@ MAPS.island = {
       S(60, { g: 1, dropL: 50, cliffW: 12, tag: 'rim' }), A(220, -14, { g: 0, tag: 'rim' }), S(90, { g: -1, tag: 'rim' }),   // the cliff top: nothing between the road and a 50 m drop to the inlet
       A(60, -76, { g: -6, bank: 0.035, dropL: 46 }),                                  // 14 Crater Drop: off-camber descending left over the inlet
       S(140, { g: -10, bank: 0, dropL: 36 }),
-      A(40, 90, { g: -8, dropL: 26, cliffW: 16 }),                                   // 15 Lava Foot: right at the bottom, back on the coast
-      S(100, { g: -10, dropL: 18 }), S(60, { g: -10, dropL: 11, cliffW: 14 }), S(10, { g: 0, dropL: 9.5 }),
+      A(18, 90, { g: -8, dropL: 26, cliffW: 16, rw: 5.6 }),                          // 15 Lava Foot: [isl4] a hard right at the foot of the 10 % descent, back on the coast (was R40)
+      S(100, { g: -10, dropL: 18, rw: 4.6 }), S(60, { g: -10, dropL: 11, cliffW: 14 }), S(10, { g: 0, dropL: 9.5 }),   // [isl4] rw back to 4.6 after the wider hairpin
       A(150, 34, { g: 0 }), A(48, 56),                                                // 16-17 Leeward: fast right that closes into a hard one
       S(150, { fit: true }),
       A(26, 180, { dropL: 0 }), S(60), A(26, -180),                                   // 18-19 BANYAN HAIRPINS: right, then left, linked by a short chute (inland, no drop)
@@ -376,11 +378,12 @@ MAPS.island = {
       A(50, -64, { g: -1, tag: 'canyon', w: 6.2 }), S(14, { tag: 'canyon', w: 5.8 }),   // 21-24 the Canyon esses: left,
       A(42, 84, { tag: 'canyon', w: 7.0 }), S(10, { tag: 'canyon', w: 5.8 }),            //   right,
       A(46, -78, { g: -2, tag: 'canyon', w: 6.6 }), S(18, { tag: 'canyon', w: 5.8 }),    //   left,
-      A(64, 52, { tag: 'canyon', w: 6.2 }), S(40, { tag: 'canyon', w: 5.8, g: 1 }),     //   right, a breath over a rise,
-      A(56, -60, { g: -1.5, tag: 'canyon', w: 6.2 }), S(12, { tag: 'canyon', w: 5.8 }), A(52, 60, { tag: 'canyon', w: 6.2 }),   //   then left-right again
+      A(30, 52, { tag: 'canyon', w: 6.8, rw: 5.4 }),                                   //   [isl4] a tight right (was R64) onto
+      S(72, { tag: 'canyon', w: 7.4, rw: 5.6, g: 0, jump: true }),                    //   THE FISSURE: the heaved slab, an 8 m crack with lava in it, the landing (island_jump.js)
+      A(76, -24, { g: -1.5, tag: 'canyon', w: 6.4, rw: 4.6 }), A(20, -36, { tag: 'canyon', w: 6.8, rw: 5.4 }), S(12, { tag: 'canyon', w: 5.8, rw: 4.6 }), A(52, 60, { tag: 'canyon', w: 6.2 }),   //   [isl4] Fissure Exit: a left that tightens hard (was one R56), then right again
       A(130, -22, { g: -2.5, tag: 'canyon', w: 6.0, rim: 6 }), S(60, { tag: 'canyon' }),       // 25 Flow Front: a flat-out flick as the cut opens
-      A(58, 68, { g: -1, w: 16, rim: 22, run: 6000, mamp: 0.15, dropL: 9.5 }),                    // 26 Black Rock Bay: a long right off the flow onto the north shore
-      S(200, { g: 0, fit: true }),
+      A(90, 26, { g: -1, w: 16, rim: 22, run: 6000, mamp: 0.15, dropL: 9.5 }), A(24, 42, { rw: 5.4 }),   // 26 Black Rock Bay: [isl4] a right off the flow that closes up hard onto the north shore (was one R58)
+      S(200, { g: 0, fit: true, rw: 4.6 }),   // [isl4] rw back to 4.6
     ]) },
   targets: { bronze: 5000, silver: 10500, gold: 22000 },   // [isl2] per lap: the old lap's targets x1.3, the ratio of `driftrig.mjs targets` new/old (rig suggests 2000/3000/6000 vs 1500/2500/4500 before; 14/20 rig runs finish, 18/20 before)
 };

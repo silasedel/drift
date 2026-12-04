@@ -77,6 +77,7 @@ export class Level {
     this.root = new THREE.Group(); this.scene.add(this.root);
     progress(0.05, 'Charting the line'); await tick();
     this.track = new Track(def.track);
+    if (def.track.post) def.track.post(this.track);   // [isl4] a map's own reshaping of the line before the terrain is baked from it (Volcano Island's fissure jump)
     this.setEnvironment(def.env);
     progress(0.15, 'Raising the mountains'); await tick();
     this.terrain = new Terrain(this.renderer.gl, this.track, def.biome, { sunDir: this.env.sunDir, maxTexels: Q.maxTexels, clipN: Q.clipN, clipLevels: Q.clipLevels, ...(def.terrain || {}) }).bake();
