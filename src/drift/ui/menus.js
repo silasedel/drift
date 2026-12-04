@@ -35,7 +35,7 @@ const DIFF_TEXT = {
   CIRCUIT: 'A closed race track: curbs, run-off and no finish line. Lap it as long as you like.',
 };
 // [cargrid] car classes: tab order (new classes sort last)
-const CLASS_ORDER = ['street', 'sports', 'drift', 'tuner', 'muscle', 'super', 'hyper', 'ev', 'rally', 'gt', 'prototype', 'formula', 'classic'];   // [f1] formula: the open-wheel class; [evrace] rally / gt / prototype
+const CLASS_ORDER = ['street', 'drift', 'tuner', 'sports', 'rally', 'muscle', 'super', 'hyper', 'ev', 'gt', 'prototype', 'formula', 'classic'];   // [garage] cheap street cars first, race cars last   // [f1] formula: the open-wheel class; [evrace] rally / gt / prototype
 const CLASS_TEXT = {};   // [roster] plain class names only (no flavour lines)
 const GRID_ICON = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="7.5" height="7.5"/><rect x="13.5" y="3" width="7.5" height="7.5"/><rect x="3" y="13.5" width="7.5" height="7.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5"/></svg>';
 const LOCK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><rect x="5" y="11" width="14" height="10" rx="1.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
@@ -641,8 +641,11 @@ export class Menus {
       const had = this.focusEl && this.focusEl.classList.contains('fg-sw') ? [...paintsEl.children].indexOf(this.focusEl) : -1;
       paintsEl.innerHTML = '';
       const list = c.paints || [];
-      let cur = list.findIndex((x) => sameHex(x, g.save.paint));
-      if (cur < 0 && (g.save.paint === null || g.save.paint === undefined)) cur = 0;   // no paint chosen yet = the car's first (factory) color
+      // [garage] the swatch marked is the paint this car actually wears: the saved paint only counts once this car is the
+      // selected one (while a pick loads, the save still holds the previous car's paint, which could match a swatch here)
+      const pv = c.id === (g.save && g.save.car) ? g.save.paint : null;
+      let cur = list.findIndex((x) => sameHex(x, pv));
+      if (cur < 0 && (pv === null || pv === undefined)) cur = 0;   // no paint chosen = the car's first (factory) color, what the model wears (a custom color from ALL marks none)
       list.forEach((hex, i) => {
         const sw = h('button', 'fg-sw' + (i === cur ? ' on' : ''), paintsEl, '<i></i>');
         sw.style.setProperty('--c', cssHex(hex)); sw.dataset.nav = '';
@@ -655,7 +658,7 @@ export class Menus {
         };
       });
       paintLabel(c, list[Math.max(0, cur)]);
-      if (had >= 0) { this.focusEl = null; const it = paintsEl.children[Math.min(had, paintsEl.children.length - 1)]; if (it) this.setFocus(it, false); }
+      if (had >= 0) { this.focusEl = null; const it = paintsEl.querySelector('.fg-sw.on') || paintsEl.children[Math.min(had, paintsEl.children.length - 1)]; if (it) this.setFocus(it, false); }   // [garage] focus lands on the worn color, not the old car's index
     };
     // [garage] a pick: the shown car and its card stay until the new car is ready, then all of it changes in one step. The
     // arrow pressed pulses at once and shows a spinner after 150 ms; a failed load says so, with a retry. Rapid presses: only

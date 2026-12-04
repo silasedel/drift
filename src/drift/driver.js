@@ -75,7 +75,7 @@ async function pose(src, fit) {
   root.updateMatrixWorld(true);
   // rest pose: world quaternions and the rest vectors the targets are expressed against
   for (const b of Object.values(bones)) b.userData.q0 = b.getWorldQuaternion(new THREE.Quaternion());
-  const helmetRest = fit.helmet && B('Head') ? B('Head').matrixWorld.clone().invert().multiply(root.matrixWorld) : null;   // [f1] scene -> Head bone (rest)
+  const helmetRest = fit.helmet !== false && B('Head') ? B('Head').matrixWorld.clone().invert().multiply(root.matrixWorld) : null;   // [f1] scene -> Head bone (rest)
   const rest = {}; for (const [k, b] of Object.entries(bones)) rest[k] = wp(b);
   const UP = V(0, 1, 0), FWD = V(0, 0, -1), BACK = V(0, 0, 1);
   const len = (a, b) => rest[a].distanceTo(rest[b]);
