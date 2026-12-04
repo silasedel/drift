@@ -476,7 +476,12 @@ export class Vehicle {
       const vyw = rl[i] += (vyw0 - rl[i]) * kR;
       // [lead] grip rises a little with speed (≈ downforce on a performance car): +12% from 60 to 150 km/h, so fast corners are not a hard wall
       const mu = (front ? S.muF : S.muR) * gE[i] * (this.wetGrip ? this.wetGrip[i] : 1) * (1 - S.loadSens * (Fz[i] / (S.fz0 || m * G * 0.25) - 1)) * (1 + (front ? (S.frontAero ?? 0.28) : (S.rearAero ?? 0.34)) * clamp((speed - 11) / 25, 0, 1) * clamp(1 - (S.clA || 0), 0, 1)) * (front ? 1 + (S.lowFront ?? 0) * clamp((22 - speed) / 14, 0, 1) : 1) * (1 + (front ? (S.midGrip ?? 0) : (S.midGripR ?? S.midGrip ?? 0)) * lerp(S.midGripHi ?? 0, 1, clamp(((S.midGripTo ?? 28) - speed) / 10, 0, 1)) * (1 - (front ? (S.midGripSlide ?? 0) : (S.midGripSlideR ?? S.midGripSlide ?? 0)) * sideK));   // [tt] midGrip / midGripR: more grip up to ~65 km/h, fading out by 100 and as the rears slide (midGripSlide x sideK): tighter low-medium speed grip turns, drift balance unchanged   // [lead] lowFront: extra front bite at city speed only (a tail-heavy car that would otherwise plow), gone by ~80 km/h   /* cars with real downforce (clA) already have it */   // [lead] the fronts gain more than the rears at speed: the nose follows the turn
-      const cap = Math.max(0, mu * Fz[i]);
+      // [hs4] above ~80 km/h the tires bite harder (as the user asked: sharp turns at speed), the fronts +50% and the rears +40%
+      // by ~125 km/h: the held-key radius at 120-160 km/h comes in ~33% for most cars; a light car on narrow or period tires
+      // (S13, AE86) runs out of rear first and slides out on a hard high-speed turn-in, grippier cars carve. 0 below 80 km/h:
+      // drift speeds and the drift builds' feel are untouched.
+      const hsF = 1 + (front ? (S.hsFront ?? 0.5) : (S.hsRear ?? 0.4)) * ss((speed - 22.2) / (S.hsRamp ?? 12));
+      const cap = Math.max(0, mu * hsF * Fz[i]);
       const den = Math.max(Math.abs(vxw), 2.2);
       rollF += (SURF_DRAG[this.surf[i]] ?? 0.014) * Fz[i];
       if (!front) { const k = rk[i - 2]; k[0] = vxw; k[1] = vyw; k[2] = cap * (1 - (1 - (S.hbGripK ?? 1)) * clamp(this.handbrake, 0, 1)) * (1 - (1 - (S.lockMu ?? 1)) * clamp(1 - Math.abs(this.wRear * wR) / Math.max(Math.abs(vxw) * 0.3, 0.5), 0, 1)); k[3] = den; continue; }   // [hb] a locked rear slides on less (hbGripK): a tap starts the slide without bleeding the speed away
