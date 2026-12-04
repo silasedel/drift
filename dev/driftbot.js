@@ -117,12 +117,13 @@ export class DriftBot {
       const slipNow = v.wRear * v.S.wheelR - u, rDes = 0, sDes = 0;
       thr = 0.55 + eA * 2.2 - bd * 0.35 + clamp((vTar - speed) * 0.03, -0.15, 0.15);
       if (Math.sign(beta) !== d && ab > 10 * DEG) { thr = 0.12; delta += d * 0.12; }      // direction change: off the gas, let the tail swing through, help it with the wheel
-      if (ab > 75 * DEG) thr = 0;
+      if (ab > 75 * DEG || (ab > 55 * DEG && Math.sign(beta) * this.dBeta > 0.3)) thr = 0;
       this.dbg = { tgt: tgt / DEG, wC: lineE, rDes, sDes, slipNow, aim: aimErr, vTar };
       thr = clamp(thr, 0, 1); thr = thr * K.feather + (1 - K.feather) * (thr > 0.5 ? 1 : 0.25);
       if (speed > vTar + 5) brk = 0.3;
     } else if (this.mode === 'exit') {
       delta = -align + clamp(aimErr * 0.9 - this.dBeta * 0.12, -1.1 * v.S.slipPeakA, 1.1 * v.S.slipPeakA); thr = ab > 20 * DEG ? 0.3 : ab > 8 * DEG ? 0.5 : 0.8;
+      if (ab > 12 * DEG && Math.sign(beta) * this.dBeta > 0.2) thr = 0;   // [real] the slide is still growing: lift, so the rears bite
       if (speed > vTar + 3) { thr = 0; }
     } else if (this.mode === 'spin') {
       // spun: stop it, then point it down the road again
