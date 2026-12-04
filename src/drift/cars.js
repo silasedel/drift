@@ -177,7 +177,9 @@ export function buildSpec(car) {
     else if (RL.ctr === 'haldex') Object.assign(S, { awd: 'coupled', awdBase: 0.3, awdMaxFront: 0.6, awdRate: 8 });                                     // Haldex: rear-biased, clutches the fronts in on slip
     else if (RL.ctr === 'motors') S.awdMotors = true;                                                                                                    // EV: each axle's motor turns at its own wheels' speed
   }
-  S.yawInertia *= Math.pow(izShape(d, sp, RL), 0.6);
+  // [phys] x0.73: Iz / (m a b) (the dynamic index) came out ~1.3 on the drift chassis against ~0.9-1.0 measured on real
+  // front-engine cars (1.5-1.8 on the 930 / GT3 RS): every car was ~25% too slow to rotate and to stop rotating ("heavy")
+  S.yawInertia *= 0.73 * Math.pow(izShape(d, sp, RL), 0.6);
   // [phys] how fast the load moves across (vehicle.js loadRate, the body's roll / pitch response): a taller body rolls more
   // slowly (roll inertia ~ m h^2 on similar springs), so a crossover's weight arrives late and then all at once
   if (S.loadRate == null) S.loadRate = 14 * Math.pow(0.47 / S.cgH, 2);
