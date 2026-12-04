@@ -331,7 +331,7 @@ const CAR_PARS = /* glsl */`
 // (uWh centre + radius, uWa axle + this frame's turn in rad) are not masked with the car: their pixels move by the wheel's
 // own rotation, so rims and tread blur by their spin (radial blur from the real per-pixel arc)
 const GEO_FS = /* glsl */`
-  varying vec2 vUv; ${DEPTH_GLSL} ${CAR_PARS} uniform vec2 uTexel; uniform vec4 uWh[4], uWa[4]; uniform float uMbGain; uniform vec4 uMbShape;
+  varying vec2 vUv; ${DEPTH_GLSL} ${CAR_PARS} uniform vec2 uTexel; uniform vec4 uWh[4], uWa[4]; uniform float uMbGain; uniform vec4 uMbShape; uniform vec3 uMbFoe;
   void main(){
     vec2 uv0 = (floor(vUv / uTexel) + 0.5) * uTexel;
     float z = linD(rawD(uv0)); vec2 uvu = uv0 + uJitter;
@@ -343,7 +343,10 @@ const GEO_FS = /* glsl */`
     // near distance m, aspect): the middle of the frame (the road ahead, where the driver looks) keeps uMbShape.x of its motion,
     // the edges and corners all of it; a surface within a few metres (rails, posts, walls, trees, parked cars) gets up to
     // 1 + uMbShape.y times its own motion, fading out by 4x that distance
-    vec2 pe = (uv0 - 0.5) * vec2(uMbShape.w, 1.0); float rr = length(pe) / length(vec2(0.5 * uMbShape.w, 0.5));
+    // [gapE] centred on the focus of expansion (where the camera is travelling toward on screen, uMbFoe), not the screen's
+    // middle: in a drift the chase camera looks across the car's path, and a screen-centred zone left one side crisp and the
+    // other smeared. With no forward travel (uMbFoe.z = 0) the zone sits back in the middle.
+    vec2 pe = (uv0 - mix(vec2(0.5), uMbFoe.xy, uMbFoe.z)) * vec2(uMbShape.w, 1.0); float rr = length(pe) / length(vec2(0.5 * uMbShape.w, 0.5));
     float peri = mix(uMbShape.x, 1.0, smoothstep(0.05, 0.55, rr));
     float nearB = 1.0 + uMbShape.y * (1.0 - smoothstep(uMbShape.z, uMbShape.z * 4.0, z));
     // [mb2] the sky and far hills only move by the camera's turn: keep them to a third so a drift swing never smears the sky to mush
@@ -690,7 +693,7 @@ export class PhotoPipeline {
     this.mComp = mkAE(COMPOSITE_FS, this.fx);
     this.prevVPmb = new THREE.Matrix4(); this.prevQ = new THREE.Quaternion(); this.prevProj = new THREE.Matrix4();
     this.geoU = { tDepth: tex, uProj: proj, uTexel: texel, ...carU, uPrevVP: { value: this.prevVPmb },
-      uWh: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, uWa: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, uMbGain: { value: 1 }, uMbShape: { value: new THREE.Vector4(0.3, 0.6, 4, 16 / 9) } };
+      uWh: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, uWa: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, uMbGain: { value: 1 }, uMbShape: { value: new THREE.Vector4(0.3, 0.6, 4, 16 / 9) }, uMbFoe: { value: new THREE.Vector3(0.5, 0.5, 0) } };
     this.carSpeed = 0; this.shake = 0;   // [mb] its own previous view: the camera's turning partly stabilised
     this.mGeo = mk(GEO_FS, this.geoU);
     this.taaU = { tDepth: tex, uProj: proj, uTexel: texel, tCur: { value: null }, tHist: { value: null }, tAH: this.fx.tAH, uTaa: { value: new THREE.Vector4(0, 0.1, 1, 1) }, ...carU };
@@ -1029,7 +1032,8 @@ export class PhotoPipeline {
     // ---- motion blur (driving): camera motion per pixel from depth, the car masked
     let src = resolved;
     const shutter = Math.min(1, (L.shutter || 0) / Math.max(dt || 0.016, 1e-3));
-    if (T.geo && !dof && !cut && !V.menu && !V.showroom && !V.photo && shutter > 0.01 && this.havePrev) {
+    const mbOn = this.carSpeed * 3.6 > (L.mbMinKmh ?? 30) || (this.shake || 0) > 0.01;   // [gapE] below ~30 km/h the speed gain is zero: skip both passes
+    if (T.geo && mbOn && !dof && !cut && !V.menu && !V.showroom && !V.photo && shutter > 0.01 && this.havePrev) {
       this.mark('lens');
       // [mb] previous view for the blur: the true previous position (translation streaks in full) with the orientation moved most
       // of the way to this frame's: a chase camera swinging through a drift would otherwise smear the whole frame, sky included
@@ -1039,6 +1043,9 @@ export class PhotoPipeline {
       // [mb] x L.mbStrength (default 1.6): the exposure of a fast camera shutter alone left the streaks too short to see at 150 km/h
       // except on the road at the bottom edge; this is a stylised, game-camera amount, still zero at a crawl
       { const kmh = this.carSpeed * 3.6, ss = (a, b) => { const t = Math.min(1, Math.max(0, (kmh - a) / (b - a))); return t * t * (3 - 2 * t); }; this.geoU.uMbGain.value = (L.mbSpeedGain === false ? 1 : ss(30, 150) + 0.6 * ss(150, 280))   /* [mb3] little at town speeds (~15% of full at 60 km/h), full at 150, and still growing to 1.6x by 280 km/h */ * (L.mbStrength ?? 4.0) * (P.mbScale ?? 1); }   // [mb2] full from ~90 km/h (drift speeds), x2.6: Forza-strength streaks; Settings low / med / high scale it
+      { const F = this.geoU.uMbFoe.value; _v1c.setFromMatrixPosition(cam.matrixWorld); const dx = _v1c.x - this.prevPos.x, dy = _v1c.y - this.prevPos.y, dz = _v1c.z - this.prevPos.z, dl = Math.hypot(dx, dy, dz);   // [gapE] the focus of expansion on screen
+        let k = 0; if (dl > 1e-3) { _v1d.set(_v1c.x + dx / dl * 200, _v1c.y + dy / dl * 200, _v1c.z + dz / dl * 200).project(cam); const ahead = _v1d.z < 1; if (ahead) { F.x += (Math.min(1.3, Math.max(-0.3, _v1d.x * 0.5 + 0.5)) - F.x) * 0.25; F.y += (Math.min(1.3, Math.max(-0.3, _v1d.y * 0.5 + 0.5)) - F.y) * 0.25; k = 1; } }
+        F.z += (k - F.z) * 0.15; }
       this.geoU.uMbShape.value.set(L.mbCentre ?? 0.75, L.mbNear ?? 2.6, L.mbNearM ?? 9, this.w / Math.max(1, this.h));
       const U = this.mbU; U.tSrc.value = resolved.texture; U.tGeo.value = T.geo.texture; U.uMb.value.set(shutter, L.mbMax ?? 0.28, 2.0 / this.h, this.h);   // [mb3] longer streaks allowed at very high speed
       // [mb2] crash shake smears the whole view (shaken vision): a random shift + roll each frame, by how hard the hit was (pipe.shake 0..1, set by the game)
