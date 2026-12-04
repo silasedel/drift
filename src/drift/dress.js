@@ -82,6 +82,7 @@ NATURE.airfield = { ...NATURE.cota, stands: NATURE.circuit.stands, leafTint: nul
 // grass), Mexican fan palms in loose groves (dress_coast.js adds the roadside ones and those round the houses), a few dark live oaks
 // in the gullies; rock shows through on the steep cut (the terrain's slope mask)
 NATURE.coast = {
+  railClear: 0.75, bushClear: 2.7,   // [gapE] Volcano Island's rule: no grass or scrub through the guardrail, bush crowns behind it
   // [cc2] Big Sur / Malibu bluffs: dark Monterey pines in groves on the upper slopes, coast live oaks down the gullies (no palms
   // on the wild hillside: those stay round the houses, dress_coast.js), Monterey cypress, ice plant and coyote brush on the
   // headlands come from dress_coast.js; coastal sage scrub (grey-green sage, dark coyote brush, rusty buckwheat) over golden grass

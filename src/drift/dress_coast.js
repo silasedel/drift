@@ -89,7 +89,7 @@ export async function dressCoast(level, A) {
   for (let s = Math.max(10, a + 20), n = 0; s < Math.min(tr.length - 10, b - 20); s += 3.2, n++) {
     if (onBridge(s, 4)) continue;
     for (let k = 0; k < 7; k++) {
-      const land = k > 0, u = hash(n * 7.3 + k * 1.9), off = land ? 2.2 + Math.pow(u, 1.35) * 55 : 0.4 + u * 2.4;
+      const land = k > 0, u = hash(n * 7.3 + k * 1.9), off = land ? 2.2 + Math.pow(u, 1.35) * 55 : 1.3 + u * 2.0;   // [gapE] the cliff-edge hedge keeps 0.6 m clear of the rail (a bush's own ~0.7 m radius beyond that)
       const drift = Math.sin(s * 0.045 + k * 1.3 + Math.sin(s * 0.013) * 3) * 0.5 + 0.5;   // drifts and gaps, not an even carpet
       if (land && hash(n * 3.1 + k * 7.7) > 0.25 + 0.65 * drift) continue;
       if (!land && hash(n * 5.3) > 0.55) continue;
@@ -233,6 +233,7 @@ async function coastSetPieces(level, A, C) {
       const gy = ground(p.x, p.z, p.y); if (gy < p.y - 4 || gy < seaY + 6 || gy > p.y + 6) continue;   // on the shelf and over the lip, not hung on the face
       if (seaSide && onVista(p.x, p.z)) continue;   // [gapE]
       const nn = nrm(p.x, p.z, p.y), sc = 1.6 + hash(n * 9 + k) * 2.4; if (nn[1] / Math.hypot(nn[0], 1, nn[2]) < 0.7) continue;
+      if (Math.abs(Math.abs(t) - E(ss)) < 0.6 + sc * 0.45) continue;   // [gapE] no mat spreading through a guardrail: 0.6 m clear of the rail line past its own radius
       iRows[(n + k) & 1].push([p.x, gy - 0.06, p.z, hash(n * 3 + k) * 6.283, sc, nn[0], nn[1], nn[2], IC[Math.floor(hash(n * 5.3 + k) * IC.length)]]);
     }
   }
