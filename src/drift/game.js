@@ -758,7 +758,7 @@ export class Game {
     // nose-dive into the crack, until the last wheel leaves the edge
     const wy = this._wy, wh = this._wh || [0, 0, 0, 0], nh = wh[0] + wh[1] + wh[2] + wh[3], A0 = this._air;
     if (nh > 0 && nh < 4) {   // a hanging wheel sits where the car's own attitude puts it (its partner on the other axle, along the pitch it had)
-      let a = 0; for (let i = 0; i < 4; i++) if (!wh[i]) a += wy[i]; a /= 4 - nh; const pF = A0 && A0.live && A0.pF != null ? clamp(A0.pF, -0.25, 0.25) : 0;
+      let a = 0; for (let i = 0; i < 4; i++) if (!wh[i]) a += wy[i]; a /= 4 - nh; const pF = A0 && A0.live && A0.pF != null ? clamp(A0.pF, -0.3, 0.3) : 0;   // [isl5] up to the 15 deg kicker's slope (0.27)
       for (let i = 0; i < 4; i++) if (wh[i]) { const o = i < 2 ? i + 2 : i - 2; wy[i] = wh[o] ? a : wy[o] + (i < 2 && pF > 0 ? pF * v.S.wheelbase : 0); }   // front wheels over the lip carry on up the ramp's line; a hanging rear sits level with its front
       v.slopeF = ((wy[0] + wy[1]) - (wy[2] + wy[3])) / 2 / v.S.wheelbase; v.slopeR = ((wy[1] + wy[3]) - (wy[0] + wy[2])) / 2 / v.S.track; v.groundY = (wy[0] + wy[1] + wy[2] + wy[3]) / 4;
     }
@@ -853,7 +853,7 @@ export class Game {
     if (T.t < 0.4) return;
     this._jls = null;
     const us = sc.lastS != null ? sc.lastS + sc.sOff : null; if (us == null || us < sc.maxS - 3 || (this._jlsAt != null && us < this._jlsAt + 150)) return;   // new ground only, once per jump
-    const sL = J.sL - J.sT, ramp = T.rel > sL - 1 && T.rel < sL + 66, ideal = T.rel > sL + 3 && T.rel < sL + 52;   // the downslope runs ~46 m past the crack's far edge, then the flat
+    const sL = J.sL - J.sT, ramp = T.rel > sL - 1 && T.rel < sL + 68, ideal = T.rel > sL + 3 && T.rel < sL + 54;   // the downslope runs ~48 m past the crack's far edge, then the flat
     let pts = 0, text = '';
     if (ideal && T.settled && T.err < 10 * D2R && T.hit < 17) { pts = 1100; text = 'PERFECT LANDING'; }
     else if (ramp && T.settled && T.err < 22 * D2R && T.hit < 22) { pts = 550; text = 'CLEAN LANDING'; }

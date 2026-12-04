@@ -15,8 +15,9 @@ import * as THREE from 'three';
 
 // [isl4] the crack 50 % wider (24 -> 36 m): a steeper, higher kicker (12.4 deg, 2 m), a longer run-up and a landing slope that
 // starts 1.4 m under the lip and runs 30 m down before it eases out, so a slow car clears it at ~95 km/h and a fast one lands on it
-const RAMP = 18, LIPA = 0.25, GAP = 40, RUNUP = 80,   // [isl4] round 3: a shorter run-up off a tighter corner, a steeper kicker (14 deg); [isl5] round 4: the crack 40 m (was 36)
-  LAND0 = 1.4, LANDK = 0.34, LANDL = 30, EASE = 16, BACK = 280;
+const RAMP = 18, LIPA = 0.268, GAP = 40, RUNUP = 80,   // [isl5] a 15 deg kicker (was 14): a slightly higher launch
+    // [isl4] round 3: a shorter run-up off a tighter corner, a steeper kicker (14 deg); [isl5] round 4: the crack 40 m (was 36)
+  LAND0 = 1.6, LANDK = 0.34, LANDL = 32, EASE = 16, BACK = 280;   // [isl5] the landing 1.6 m under the lip (was 1.4), its slope 32 m (was 30)
 const H = LIPA * RAMP / 2;   // heave at the lip (1.98 m): y = H * x^2 over the ramp, slope LIPA at the lip
 
 // the height added to the road at u metres from the foot of the ramp (u < 0: before it); returns null in the gap
