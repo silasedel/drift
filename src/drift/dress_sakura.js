@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { frame, hash, boxesMesh, instProp, glowMesh, lampHead, lampPool, litBoxes } from './dress_kit.js';
 import { chainCompile } from '../run/atmos.js';
 import { buildTownJP, instanceTown } from './sakura_town.js';   // [gapB]
+import { dressExtras } from './sakura_extras.js';   // [gapB] gutter hairpins, the dam, petals, the bonuses
 import { tunnelBars, TUN_COL } from './tunnel_lights.js';   // [tunlights]
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -34,6 +35,7 @@ export async function dressSakura(level, A) {
   for (const l of lanterns) level.solids.push({ x: l[0], z: l[2], r: 0.42, rigid: true });   // [gapB] a stone lantern is a solid block
 
   const bridge = await buildBridge(level, A);
+  let extras = null; try { extras = await dressExtras(level, A); } catch (e) { console.warn('[gapB] extras', e); }
   let shed = null, gutter = null; try { shed = await buildShed(level, A); gutter = await buildGutterWall(level, A); } catch (e) { console.warn('[gapB] shed / gutter', e); }
   const tunnels = await buildTunnels(level, A);
   const edges = await buildEdges(level, A);
@@ -42,7 +44,7 @@ export async function dressSakura(level, A) {
   const vista = buildVista(level);
   let oldHouses = null; try { oldHouses = await buildOldHouses(level, A); } catch (e) { console.warn('[gapB] old houses', e); }
   // [atmo] the falling snow is now src/drift/fx/snowfall.js (driftfx MAPFX.sakura 'light'); buildSnow is kept for reference
-  level.sakuraStats = { torii: n3, lanterns: n4, tunnels, lamps: level.sakuraTunnel && level.sakuraTunnel.lamps, edges, ...furniture, bridge, town, vista, oldHouses, shed, gutter };
+  level.sakuraStats = { torii: n3, lanterns: n4, tunnels, lamps: level.sakuraTunnel && level.sakuraTunnel.lamps, edges, ...furniture, bridge, town, vista, oldHouses, shed, gutter, extras };
 }
 
 // [arch] where the two extra torii stand: the straightest, most level piece (curvature under 0.007 1/m for 60 m, the ground at

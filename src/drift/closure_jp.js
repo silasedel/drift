@@ -99,13 +99,13 @@ function merge(geos) {
 }
 
 /** Build the closures at every cap of the road. Returns the counts. */
-export function buildJapaneseClosures(level) {
-  const road = level.road; if (!road || !road.caps || !road.caps.length) return null;
+export function buildJapaneseClosures(level, capList = null) {   // [gapB] capList: other closure lines (cap-like { ax, az, bx, bz, nx, nz, y, i }), default the road's ends
+  const road = level.road, caps = capList || (road && road.caps); if (!road || !caps || !caps.length) return null;
   const sets = { bar: [], cone: [], cbar: [], lamp: [], board: [], arrow: [] };
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), S = new THREE.Vector3(1, 1, 1);
   const place = (list, x, y, z, yaw, sx = 1) => { Q.setFromAxisAngle(UP, yaw); list.push(new THREE.Matrix4().compose(V.set(x, y, z), Q, S.set(sx, 1, 1))); };
   const T = level.terrain, gy = (x, z, y) => { if (!T) return y; const h = T.height(x, z); return Math.abs(h - y) < 0.6 ? Math.max(h, y - 0.1) : y; };
-  for (const c of road.caps) {
+  for (const c of caps) {
     const w = Math.hypot(c.bx - c.ax, c.bz - c.az), ux = (c.bx - c.ax) / w, uz = (c.bz - c.az) / w, yaw = Math.atan2(c.nx, c.nz);   // local +Z faces the driver coming up to it
     const at = (f, dn) => ({ x: c.ax + (c.bx - c.ax) * f + c.nx * dn, z: c.az + (c.bz - c.az) * f + c.nz * dn });
     // barricades shoulder to shoulder across the whole width, 1.32 m apart, a little irregular (set down by hand)

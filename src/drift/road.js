@@ -888,7 +888,8 @@ export class Road {
     const tr = this.track; this.project(x, z, hint, out);
     const i = out.i, f = out.f, rw = this.rw[i] + (this.rw[i + 1] - this.rw[i]) * f, at = Math.abs(out.t), sd = out.t < 0 ? 0 : 1;
     const lift = this.lift[i] + (this.lift[i + 1] - this.lift[i]) * f, tb = Math.tan(this.bank[i] + (this.bank[i + 1] - this.bank[i]) * f);
-    const yRoad = tr.py[i] + (tr.py[i + 1] - tr.py[i]) * f + lift - out.t * tb;          // the plane of the road, carried past its edge
+    let yRoad = tr.py[i] + (tr.py[i + 1] - tr.py[i]) * f + lift - out.t * tb;          // the plane of the road, carried past its edge
+    if (this.opts.yRoadAt) { const y2 = this.opts.yRoadAt(out.s, yRoad); if (y2 !== null) yRoad = y2; }   // a map's own step in the road (Sakura's drop onto the dam)
     if (this.holes && this.inHole(out.s, out.t)) { out.y = this.terrain ? this.terrain.height(x, z) : yRoad - 8; out.kind = 'dirt'; out.grip = 0.5; out.onRoad = false; out.hole = true; return out; }   // [isl4] the gap: nothing but the crack below
     out.hole = false;
     if (at <= rw) { out.y = yRoad; out.kind = 'road'; out.grip = this.roadGrip; out.onRoad = true; return out; }
