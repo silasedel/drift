@@ -20,6 +20,8 @@
 #   ('rowmed', image, box, span)   printed logo on a texture with a horizontal grain (fins, a reflector band): each row of box
 #                                  [x0, y0, x1, y1] (texels) takes the median of that row over span [xa, xb]
 #   ('shift', image, box)          small print on an even texture: box takes the texels right above it
+#   ('flatn', image, box)          an embossed logo on a normal map: box goes flat
+#   ('fillmed', image, box)        a printed logo on a plain area: box takes the median of the texels just around it
 # Re-running is harmless (dropped islands are already gone, flattened panels stay flat).
 # Run with python3 -P (this folder has an inspect.py that shadows the stdlib module).
 import io, os, sys
@@ -33,12 +35,21 @@ OPS = {
                 ('isl', ['body_grille_3', 'body_coloured'], [-0.1, 0.1, 0.8, 0.86, 2.33, 2.39])],          # "GT" on the trunk
     'taycan': [('isl', ['body_grille'], [-0.45, 0.45, 0.81, 0.88, 2.26, 2.36]),           # PORSCHE in the rear light bar,
                ('uvmove', ['body_lamp_tail'], [-0.45, 0.45, 0.82, 0.875, 2.25, 2.37], [0.05, 0.33, 0.115, 0.4], [0.016, 0.484]),   # the letters in the light bar: the bar's dark
-               ('flat', 'body_lamp_tail', '+z', [-0.45, 0.45, 0.83, 0.862], 0.02)],       # and level with it
+               ('flat', 'body_lamp_tail', '+z', [-0.45, 0.45, 0.83, 0.862], 0.02),        # and level with it,
+               ('uvmove', ['body_lamp_tail'], [-0.45, 0.45, 0.825, 0.87, 2.25, 2.37], [-9, -9, 9, 9], [0.016, 0.484]),    # the lettering's backing too: one even bar, lit or not,
+               ('tri', ['body_glass'], [-0.45, 0.45, 0.825, 0.87, 2.25, 2.37]),           # and the tinted cover cut to the letters,
+               ('patch', 'body_lamp_tail', '+z', [-0.45, 0.45, 0.825, 0.87, 2.25, 2.37], [0.016, 0.484])],   # and the letter holes capped
     'nevera': [('isl', ['body_coloured'], [-0.17, 0.17, 0.70, 0.725, 2.13, 2.17]),         # RIMAC on the tail
                ('isl', ['body_coloured', 'body_paint'], [-0.04, 0.04, 0.45, 0.51, -2.45, -2.37]),   # the R badge on the nose
                ('tri', ['body_paint'], [-0.04, 0.04, 0.45, 0.51, -2.45, -2.37], 0.05e-4),           # and its moulded frame
                ('fill', 'body_paint', [-0.045, 0.045, 0.43, 0.53, -2.5, -2.3])],                      # and the hole it left
-    'skoll': [('isl', ['body_carbon'], [-0.17, 0.17, 0.955, 0.985, 2.06, 2.115])],         # the maker's name on the wing
+    'skoll': [('isl', ['body_carbon'], [-0.17, 0.17, 0.955, 0.985, 2.06, 2.115]),          # the maker's name on the wing
+              ('flatn', 2, [0, 84, 245, 140]), ('flatn', 2, [0, 140, 200, 228]),          # the engine sheet's normal map: name, crests,
+              ('flatn', 2, [0, 225, 100, 320]), ('flatn', 2, [100, 228, 185, 330]),       # the ghost emblem on the engine cover,
+              ('flatn', 2, [270, 180, 395, 335]), ('flatn', 2, [380, 140, 512, 310]),     # the big crests
+              ('fillmed', 3, [325, 320, 395, 470]),                                        # and the crest printed on the sheet
+              ('tri', ['body_textured'], [-0.07, 0.07, 0.6, 1.1, 1.72, 1.88])],             # the ghost emblem on the engine cover
+    'veloce': [('tri', ['caliper_%s_caliper' % w for w in ('FL', 'FR', 'RL', 'RR')], [-99, 99, -99, 99, -99, 99])],   # the maker's name on the calipers (the whole part)
     'viper': [('isl', ['body_paint'], [-0.7, -0.45, 0.52, 0.57, 2.18, 2.26]),              # the maker's name on the bumper
               ('isl', ['body_paint'], [0.45, 0.7, 0.52, 0.57, 2.18, 2.26]),                # VIPER on the bumper
               ('tri', ['body_paint'], [-0.08, 0.08, 0.82, 0.95, 2.16, 2.2], 0.05e-4),     # the shield on the tail
@@ -184,7 +195,7 @@ def op_fill(j, binc, name, box):
         mesh['primitives'].append(prim)
     return extra, capped
 
-def op_patch(j, binc, name, axis, box):
+def op_patch(j, binc, name, axis, box, uvfix=None):
     extra = bytearray(); done = 0
     a = 'xyz'.index(axis[1]); sg = 1 if axis[0] == '+' else -1; u, v = {2: (0, 1), 0: (2, 1), 1: (0, 2)}[a]
     for nd in nodes(j, [name]):
@@ -231,7 +242,12 @@ def op_patch(j, binc, name, axis, box):
             acc = {'bufferView': len(j['bufferViews']) - 1, 'componentType': 5125 if arr.dtype == np.uint32 else 5126, 'count': int(arr.size if typ == 'SCALAR' else len(arr)), 'type': typ}
             if typ == 'VEC3': acc['min'] = arr.min(0).tolist(); acc['max'] = arr.max(0).tolist()
             j['accessors'].append(acc); return len(j['accessors']) - 1
-        mesh['primitives'].append({'attributes': {'POSITION': add(P, 'VEC3', 34962), 'NORMAL': add(N, 'VEC3', 34962)}, 'indices': add(I.reshape(-1), 'SCALAR', 34963), 'material': base['material'], 'extras': {'badgeFill': True}})
+        attrs = {'POSITION': add(P, 'VEC3', 34962), 'NORMAL': add(N, 'VEC3', 34962)}
+        if 'TEXCOORD_0' in base['attributes']:                 # a textured panel: the cap takes one texel of its colour
+            T = np.tile(np.array(uvfix or [0.5, 0.5], np.float32), (len(P), 1)); extra += b'\0' * (-len(extra) % 4)
+            j['bufferViews'].append({'buffer': 0, 'byteOffset': len(binc) + (-len(binc) % 4) + len(extra), 'byteLength': T.nbytes, 'target': 34962}); extra += T.tobytes()
+            j['accessors'].append({'bufferView': len(j['bufferViews']) - 1, 'componentType': 5126, 'count': len(T), 'type': 'VEC2'}); attrs['TEXCOORD_0'] = len(j['accessors']) - 1
+        mesh['primitives'].append({'attributes': attrs, 'indices': add(I.reshape(-1), 'SCALAR', 34963), 'material': base['material'], 'extras': {'badgeFill': True}})
         done += 1
     return extra, done
 
@@ -265,6 +281,14 @@ def rowmed(px, box, span):
     x0, y0, x1, y1 = box
     for y in range(y0, y1): px[y, x0:x1] = np.median(px[y, span[0]:span[1]], axis=0)
 
+def flatn(px, box):
+    x0, y0, x1, y1 = box; px[y0:y1, x0:x1, 0] = 128; px[y0:y1, x0:x1, 1] = 128; px[y0:y1, x0:x1, 2] = 255
+
+def fillmed(px, box):
+    x0, y0, x1, y1 = box; ring = np.concatenate([px[max(0, y0 - 4):y0, x0:x1].reshape(-1, px.shape[2]), px[y1:y1 + 4, x0:x1].reshape(-1, px.shape[2]),
+                                                 px[y0:y1, max(0, x0 - 4):x0].reshape(-1, px.shape[2]), px[y0:y1, x1:x1 + 4].reshape(-1, px.shape[2])])
+    px[y0:y1, x0:x1] = np.median(ring, axis=0)
+
 def shift(px, box):
     x0, y0, x1, y1 = box; h = y1 - y0; px[y0:y1, x0:x1] = px[y0 - h:y0, x0:x1]
 
@@ -278,7 +302,7 @@ for cid, ops in OPS.items():
         for o in geo:
             if o[0] == 'isl': print(cid, 'isl', o[1], 'tris dropped', op_isl(j, binc, o[1], o[2]))
             elif o[0] == 'patch':
-                ex, n = op_patch(j, binc, o[1], o[2], o[3]); print(cid, 'patch', o[1], 'caps', n)
+                ex, n = op_patch(j, binc, *o[1:]); print(cid, 'patch', o[1], 'caps', n)
                 if n: binc += b'\0' * (-len(binc) % 4) + ex; j['buffers'][0]['byteLength'] = len(binc)
             elif o[0] == 'fill':
                 ex, n = op_fill(j, binc, o[1], o[2]); print(cid, 'fill', o[1], 'holes capped', n)
@@ -291,3 +315,5 @@ for cid, ops in OPS.items():
     for o in ops:
         if o[0] == 'rowmed': tex(path, o[1], lambda px: rowmed(px, o[2], o[3])); print(cid, 'rowmed image', o[1])
         if o[0] == 'shift': tex(path, o[1], lambda px: shift(px, o[2])); print(cid, 'shift image', o[1])
+        if o[0] == 'flatn': tex(path, o[1], lambda px: flatn(px, o[2])); print(cid, 'flatn image', o[1])
+        if o[0] == 'fillmed': tex(path, o[1], lambda px: fillmed(px, o[2])); print(cid, 'fillmed image', o[1])
