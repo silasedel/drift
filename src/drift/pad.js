@@ -18,12 +18,13 @@ import { h, clamp, num, ICON, artImg, artBg, makePedal, makeHandbrake, makeButto
 const D2R = Math.PI / 180, R2D = 180 / Math.PI;
 // the controller's own preferences live on the phone (store key "pad")
 // lock = degrees of phone turn for full input (±1, used by the game as sent); tiltCurve() shapes everything in between
-const PREFS = { lefty: false, lock: 41, dead: 1.5, haptics: true };
+const PREFS = { lefty: false, lock: 30, dead: 1.2, haptics: true };
 // [ui] tilt response, u = 0..1 from the dead zone to full lock: linear and gentle to halfway (0.85u), then a cubic Hermite
-// that meets it with the same slope (no kink) and climbs steeply to exactly 1.0 at full lock. With the 41° default:
-// 10° 0.18, 20° 0.40, 25° 0.52, 30° 0.69, 35° 0.86, 40° 0.99, 41°+ 1.00
+// that meets it with the same slope (no kink) and climbs to exactly 1.0 at full lock. [sens] Quicker: slope 1.0 to halfway
+// (was 0.85) and full lock at 30° (was 41°): 5° 0.13, 10° 0.30, 15° 0.48, 20° 0.68, 25° 0.88, 30°+ 1.00
+// (the 41° default gave 10° 0.18, 20° 0.40, 30° 0.69)
 export function tiltCurve(u) {
-  const K = 0.5, S1 = 0.85, S2 = 0.5;
+  const K = 0.5, S1 = 1.0, S2 = 0.5;
   if (u <= 0) return 0; if (u >= 1) return 1; if (u <= K) return S1 * u;
   const D = 1 - K, t = (u - K) / D, t2 = t * t, t3 = t2 * t;
   return (2 * t3 - 3 * t2 + 1) * S1 * K + (t3 - 2 * t2 + t) * S1 * D + (-2 * t3 + 3 * t2) + (t3 - t2) * S2 * D;
@@ -70,7 +71,7 @@ export function startPad(code, opts = {}) {
   let lastHud = 0, slip = 0, rumbleT = 0, sendT = 0, lastSent = '', keepT = 0, hostGone = false;
   const active = () => !!(navigator.userActivation ? navigator.userActivation.hasBeenActive : true);
   const P = Object.assign({}, PREFS, store.get('pad', {}));
-  if (P.lockV !== 4) { P.lock = PREFS.lock; P.dead = PREFS.dead; P.lockV = 4; }   // [ui] v4: the new tilt curve, full lock at 41° (everyone moves to it once)
+  if (P.lockV !== 5) { P.lock = PREFS.lock; P.dead = PREFS.dead; P.lockV = 5; }   // [sens] v5: the quicker tilt curve, full lock at 30° (everyone moves to it once)
   // ---- haptics. Android: navigator.vibrate. iOS Safari has no vibrate(): toggling a hidden <input type="checkbox" switch>
   //      through its label plays one light system tick (Safari 17.4+), so patterns there are short runs of ticks.
   const canVibrate = typeof navigator.vibrate === 'function';
@@ -215,7 +216,7 @@ export function startPad(code, opts = {}) {
     <div class="ps-h"><b>CONTROLLER SETUP</b><button class="fm-b primary ps-close" type="button"><span>DONE</span></button></div>
     <div class="ps-row" data-k="lefty"><label>LAYOUT<small>Which thumb gets the throttle</small></label><div class="fm-seg"><button data-v="0" type="button">GAS RIGHT</button><button data-v="1" type="button">GAS LEFT</button></div></div>
     <div class="ps-row" data-k="mode"><label>STEERING<small>Turn the phone like a wheel, or drag</small></label><div class="fm-seg"><button data-v="tilt" type="button">TILT</button><button data-v="drag" type="button">DRAG</button></div></div>
-    <div class="ps-row" data-k="lock"><label>TILT FOR FULL LOCK<small>Smaller = quicker steering</small></label><div class="fm-seg"><button data-v="30" type="button">30°</button><button data-v="41" type="button">41°</button><button data-v="50" type="button">50°</button></div></div>
+    <div class="ps-row" data-k="lock"><label>TILT FOR FULL LOCK<small>Smaller = quicker steering</small></label><div class="fm-seg"><button data-v="24" type="button">24°</button><button data-v="30" type="button">30°</button><button data-v="38" type="button">38°</button></div></div>
     <div class="ps-row" data-k="dead"><label>DEAD ZONE<small>Ignore small wobbles around center</small></label><div class="fm-seg"><button data-v="0" type="button">OFF</button><button data-v="2" type="button">SMALL</button><button data-v="5" type="button">LARGE</button></div></div>
     <div class="ps-row" data-k="haptics"><label>VIBRATION<small>${hapticKind === 'vibrate' ? 'Rumble for tire slip, handbrake, shifts and hits' : hapticKind === 'tick' ? 'Light taps for handbrake, shifts, limiter and hits' : 'Not supported by this browser'}</small></label><div class="fm-seg"><button data-v="1" type="button">ON</button><button data-v="0" type="button">OFF</button></div></div>
     <div class="ps-row" data-k="fs"><label>FULL SCREEN<small>${canFullscreen ? 'Hide the browser bars' : standalone ? 'Running as an app' : 'On iPhone: Share > Add to Home Screen'}</small></label><div class="fm-seg">${canFullscreen ? '<button data-v="1" type="button">GO FULL SCREEN</button>' : ''}</div></div>

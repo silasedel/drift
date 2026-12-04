@@ -2,17 +2,17 @@
 // The pointer's horizontal position across the window is the wheel: the middle of the window is straight ahead, a small
 // dead zone sits around it, and full lock is reached MOUSE_SPAN of the window width either side of the middle (divided by
 // the sensitivity setting, never further out than the window edge, so full lock is always reachable). In between the
-// curve is 0.55u + 0.45u³: gentle and precise around the center, steep toward full lock. An absolute position (not pointer lock) means the
+// curve is 0.7u + 0.3u³ ([sens] was 0.55u + 0.45u³): gentle and precise around the center, steep toward full lock. An absolute position (not pointer lock) means the
 // wheel stays where you leave it, holding a slide needs no constant motion, and a trackpad works the same as a mouse.
 // Gas and brake stay on the keyboard, or on the mouse buttons when chosen (left = gas, right = brake).
 // While it drives, the cursor is hidden over the game and a thin steering bar sits low in the middle of the screen.
 // No DOM access at import time: the physics rig (dev/driftrig.mjs) imports input.js, and with it this file, under node.
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-export const MOUSE_DEAD = 0.035, MOUSE_SPAN = 0.34, MOUSE_SENS = 1.25;   // span at sensitivity 1; the default sensitivity puts full lock 27% of the width out
-/** -1..1 pointer offset (1 = full-lock distance) → steering: a small dead zone, then 0.55u + 0.45u³ (reaches exactly 1) */
+export const MOUSE_DEAD = 0.03, MOUSE_SPAN = 0.29, MOUSE_SENS = 1.25;   // [sens] quicker: span 0.34 -> 0.29 (full lock 23% of the width out), dead 0.035 -> 0.03;   // span at sensitivity 1; the default sensitivity puts full lock 27% of the width out
+/** -1..1 pointer offset (1 = full-lock distance) → steering: a small dead zone, then 0.7u + 0.3u³ (reaches exactly 1) */
 export function mouseCurve(x, dead = MOUSE_DEAD) {
   const a = Math.abs(x), u = clamp(a <= dead ? 0 : (a - dead) / (1 - dead), 0, 1);
-  return Math.sign(x) * (0.55 * u + 0.45 * u * u * u);
+  return Math.sign(x) * (0.7 * u + 0.3 * u * u * u);
 }
 
 const CSS = `

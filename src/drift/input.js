@@ -57,10 +57,11 @@ export function keyRamp(cur, key, dt) {
   const a = Math.abs(cur), rate = a < (KEY_TAP ?? 0.3) ? 9 : (KEY_BUILD ?? 2.2);
   return cur + clamp(key - cur, -rate * dt, rate * dt);
 }
-export let KEY_TAP = 0.3, KEY_BUILD = 3.0;
+export let KEY_TAP = 0.35, KEY_BUILD = 3.6;   // [sens] a little quicker to lock (was 0.3 / 3.0)
 export function setKeyRamp(tap, build) { KEY_TAP = tap; KEY_BUILD = build; }
 // gamepad stick: small dead zone, then a curve that keeps the center fine and still reaches full lock
-export function padCurve(ax) { const a = Math.abs(ax); if (a < 0.08) return 0; const x = (a - 0.08) / 0.92; return Math.sign(ax) * (0.7 * x + 0.3 * x * x * x); }
+// [sens] more steering per stick travel: dead zone 0.08 -> 0.06, 0.7x + 0.3x^3 -> 0.85x + 0.15x^3 (half stick 0.33 -> 0.42)
+export function padCurve(ax) { const a = Math.abs(ax); if (a < 0.06) return 0; const x = (a - 0.06) / 0.94; return Math.sign(ax) * (0.85 * x + 0.15 * x * x * x); }
 // tilt / phone steering: a One-Euro filter. Still hands → heavy smoothing (sensor noise never reaches the front
 // wheels); a quick flick → almost none (no added lag when you countersteer). st = { x, dx }.
 export function tiltFilter(st, raw, dt, minCut = 4, beta = 14) {
@@ -73,7 +74,7 @@ export function tiltFilter(st, raw, dt, minCut = 4, beta = 14) {
 export function tiltCurve(x) { const a = Math.abs(x); if (a < 0.012) return 0; return Math.sign(x) * Math.min(1, (a - 0.012) / 0.988); }
 // degrees of tilt for full lock on the device's own sensor (was 34), and the gain on the phone controller's steering:
 // the pad sends -1..1 over ITS "tilt for full lock" (40/60/80 degrees), so x3 makes those about 13/20/27 degrees.
-export const TILT_FULL_DEG = 17, PHONE_GAIN = 3, TOUCH_GAIN = 1.7;
+export const TILT_FULL_DEG = 13, PHONE_GAIN = 3, TOUCH_GAIN = 2.0;   // [sens] quicker: 17 -> 13 deg, touch 1.7 -> 2.0
 // used by the rig's keyboard model
 export function shapeKeys(ks, key, thr, brk, dt) { ks.steer = keyRamp(ks.steer, key, dt); ks.throttle = thr; ks.brake = brk; ks.digital = true; return ks; }
 
