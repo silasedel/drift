@@ -129,6 +129,7 @@ NATURE.island = {
   grass: { tint: [0.62, 0.92, 0.42], dry: [0.86, 0.94, 0.5], vary: 0.18, verge: 2.0, field: 0.6, band: 36, below: 160, above: 0.05, kinds: [['tuft', 5], ['tall', 3], ['weed', 1.4], ['seed', 1.2]] },
   rocks: 0.42, rockSet: ['lavarock', 'basalt_a', 'lavarock'], logs: 0,
   avoid: islandAvoid,   // [isl2] bare cinder round the climb, nothing on the jetty or on the open cliff-top edge (dress_island.js)
+  popFade: true,   // [gapB] the palms and the rainforest hand over to their impostors tree by tree, not through a dithered dissolve (the dotted look)
 };
 const xBand = (L) => Math.max(10, Math.min(36, L * 0.3));   // [fx] metres over which a tree mesh dissolves into its impostor (was 6: a visible pop at speed)
 const FXDEF = {
@@ -334,7 +335,8 @@ export async function dressRoadside(level, A, progress) {
   const inside = makeInside(tr);                                     // closed circuits keep their infield open
   const lodH = Math.round(Math.max(50, lod * 0.5));                  // heavy scans (the broadleaf oaks, 1.9-2.9k triangles) hand over to their impostor earlier
   const heavy = (name) => { const i = A.propInfo && A.propInfo(name); return !!i && i.tris > ((N && N.heavyAt) || 1800); };   // [assets] N.heavyAt: maps whose main trees should keep the full mesh range
-  const treeFxFor = (L) => (leaf) => (leaf ? FXDEF.leaf(L, N && N.snow) : FXDEF.bark(L, N && N.snow));
+  const popFx = (fx) => (N && N.popFade ? { ...fx, pop: true } : fx);   // [gapB] whole-tree hand-over to the impostor, no dither (NATURE[id].popFade)
+  const treeFxFor = (L) => (leaf) => popFx(leaf ? FXDEF.leaf(L, N && N.snow) : FXDEF.bark(L, N && N.snow));
   const treeFx = treeFxFor(lod), treeFxH = treeFxFor(lodH);
   const wide = { range: 1e7, back: 1e7, maxInst: 900 };             // tree meshes: picked by true camera distance from the whole map
   if (N && N.stands) {
@@ -398,7 +400,7 @@ export async function dressRoadside(level, A, progress) {
       const hv = heavy(r.name), L = hv ? lodHT : lodT, sink = (r.name.startsWith('pine') ? 1.0 : 0.25) * r.sc;   // the scanned pines flare out at the root: bury the flare
       await put(r.name, r.ss, r.x, r.z, r.yaw, r.sc, { y: r.y, sink, tint: r.tv, sy: r.sy, ...wide, dist: [0, L + 26], fx: hv ? fxTH : fxT, clear: railOff + 3.3 });
       if (imp && impGeo[r.name]) scatter.addRock('imp:' + r.name, { ...impGeo[r.name], material: hv ? impH : impM }, r.ss, r.x, r.y - sink, r.z, r.yaw, r.sc, white(r.tv * IMPK * (r.name.startsWith('pine') ? IMPK_PINE : r.name.startsWith('cherry') ? IMPK_BLOSSOM : 1)), null, 0,
-        { range: 1e7, back: 1e7, cast: false, sy: r.sy, fx: fxImp(L), dist: [L - 62, treeRange + 10] });
+        { range: 1e7, back: 1e7, cast: false, sy: r.sy, fx: popFx(fxImp(L)), dist: [L - 62, treeRange + 10] });
     }
   }
   if (N && (N.bush || N.saplings)) {

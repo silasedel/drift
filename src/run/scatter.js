@@ -108,6 +108,10 @@ function natInject(sh, fx, mat) {
     float natF = sin(uNatTime * 5.3 + dot(transformed, vec3(1.7, 2.3, 1.1)) + natPh) * ${f1(wind[2] || 0)};
     transformed.xz += vec2(0.82, 0.48) * (natG * ${f1(wind[0])} * min(natH * natH, 2.5)) + vec2(natF, natF * 0.7) * min(natH, 1.0); }\n`;
   if (fade) body += `  { float natD = distance(cameraPosition.xz, natO.xz); vNatFade = smoothstep(uNatFade.x, uNatFade.y, natD) * (1.0 - smoothstep(uNatFade.z, uNatFade.w, natD));${fx.shrink ? ' transformed *= vNatFade;' : ''} }\n`;
+  // [gapB] fx.pop: no stipple at all. Each instance switches whole at its own point inside the band (a per-instance threshold
+  // from its position), so a mesh / impostor hand-over is spread over the band tree by tree instead of dissolving every
+  // tree into a screen-door pattern (which reads as dots wherever TAA cannot hide it: in motion, on the tiers without TAA)
+  if (fade && fx.pop && !fx.shrink) body += `  { float natSeed = 0.02 + 0.96 * fract(sin(dot(floor(natO.xz * 4.0), vec2(12.9898, 78.233))) * 43758.5453); vNatFade = step(natSeed, vNatFade); }\n`;
   vs = vs.replace('#include <begin_vertex>', body);
   // [atmo] tree crowns (leaf materials of trees, see Scatter.key): the leaf normals lean toward a spherized crown normal so
   // the crown has a lit side and a shaded side instead of every card shading alone (done per pixel, after the double-sided
@@ -232,7 +236,7 @@ export class Scatter {
         if (fx && fx.fade) mat.userData.natFade = new THREE.Vector4(...fx.fade);
         // [atmo] a tree's leaf material (translucent, not a card impostor, crown wider than 1.5 m) gets crown shading
         if (fx && fx.transl && !fx.nmap && src.lods && src.lods[0] && src.lods[0].geometry) { const cr = crownOf(src.lods[0].geometry); if (cr) mat.userData.natCrown = cr; }
-        chainCompile(mat, (sh) => { atmosInject(sh); if (isFlora) sh.fragmentShader = sh.fragmentShader.replace('float atVis = atSunVis(vAtW);', 'float atVis = atSunVis(vAtW); floraShade *= atVis;'); if (fx) natInject(sh, fx, mat); }, (isFlora ? 'atmosF' : 'atmos') + (fx ? '|nat2' + JSON.stringify([fx.wind || 0, fx.transl || 0, fx.snow || 0, !!fx.fade, fx.solid ?? 0.32, !!fx.shrink, !!fx.nmap, !!mat.userData.natCrown]) : ''));
+        chainCompile(mat, (sh) => { atmosInject(sh); if (isFlora) sh.fragmentShader = sh.fragmentShader.replace('float atVis = atSunVis(vAtW);', 'float atVis = atSunVis(vAtW); floraShade *= atVis;'); if (fx) natInject(sh, fx, mat); }, (isFlora ? 'atmosF' : 'atmos') + (fx ? '|nat2' + JSON.stringify([fx.wind || 0, fx.transl || 0, fx.snow || 0, !!fx.fade, fx.solid ?? 0.32, !!fx.shrink, !!fx.pop, !!fx.nmap, !!mat.userData.natCrown]) : ''));
         mat.userData.atmosChained = true;
       }
       // [perf] a heavy single-LOD piece placed by chunk (the roadside boulder scans: 6k triangles each on Volcano Island) gets a
