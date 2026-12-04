@@ -291,6 +291,10 @@ export function buildSpec(car) {
   // tires (brakeSideCap 1), the sliding rears keep their brake (rearSlideBrake 1), 80% of it goes to the rear (slideBrakeRear,
   // vehicle.js [brk2]) and all of the pitch reaches the axles (diveSlideK 1): a 40% brake holds the angle where a lift loses
   // ~10 deg in 1 s, 70% adds ~9 deg, a full pedal ~20 deg. Grip braking (rears not sliding) unchanged. dev/feelrig.mjs brakeD / brake.
+  // [brk3] ABS / EBD: a rear tire already at its cornering limit gets almost no brake (absLatR 0.9 of its share kept for the turn,
+  // was 0.6): a full pedal in a fast held corner loaded the nose and the rears let go (S13 at 150 km/h: 40 deg of rear slip).
+  // Cars without ABS (noAbs) keep locking as before.
+  S.absLatR = S.absLatR ?? 0.9;
   S.slideBrakeRear = S.slideBrakeRear ?? 0.8; S.brakeSideCap = S.brakeSideCap ?? 1; S.rearSlideBrake = S.rearSlideBrake ?? 1; S.rearSlideThr = S.rearSlideThr ?? 0.6; S.diveK = S.diveK ?? 1; S.diveSlideK = S.diveSlideK ?? 1;   // [drift] full weight transfer on the brakes in a grip corner again: braking into the turn is how a drift starts (the countersteer key now holds what comes)
   // the handbrake must lock the rear axle on any surface, at any speed (downforce included)
   S.handbrakeT = S.handbrakeT ?? 1.9 * S.muR * (S.muLong || 1.08) * S.mass * G * (1 - S.frontBias) * S.wheelR;
