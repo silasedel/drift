@@ -394,6 +394,8 @@ MAPS.island = {
       A(130, -22, { g: -2.5, tag: 'canyon', w: 6.0, rim: 6 }), S(60, { tag: 'canyon' }),       // 25 Flow Front: a flat-out flick as the cut opens
       A(90, 26, { g: -1, w: 16, rim: 22, run: 6000, mamp: 0.15, dropL: 9.5 }), A(20, 58, { rw: 5.6 }),   // 26 Black Rock Bay: [isl4] a right off the flow that closes up hard onto the north shore; [gapB] tighter (R20, was R24) and 16 deg further round
       S(36, { g: 0, rw: 4.6 }), A(170, -16),   // [gapB] so the run home starts pointing in and kinks back left: an S you have to correct out of
+      S(60), A(50, -45, { tag: 'bridge2', gap: 1, dropL: 12, dropR: 12, cliffW: 14, rw: 3.0 }), S(24, { tag: 'bridge2' }), A(15, 135, { tag: 'bridge2' }), S(16, { tag: 'bridge2' }), A(50, -90, { tag: 'bridge2' }),   // 27 [isl5] THE NEEDLE: a second skinny timber trestle out over the bay, a tight right on the deck to drift round, a timber curb and the sea
+      S(20, { gap: 0, dropR: 0, dropL: 9.5, cliffW: 14, rw: 4.6 }),
       S(200, { fit: true }),
     ]) },
   targets: { bronze: 5000, silver: 10500, gold: 22000 },   // [isl2] per lap: the old lap's targets x1.3, the ratio of `driftrig.mjs targets` new/old (rig suggests 2000/3000/6000 vs 1500/2500/4500 before; 14/20 rig runs finish, 18/20 before)

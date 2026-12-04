@@ -29,9 +29,15 @@ function tidal(m, seaY) {
   return m;
 }
 
+// [isl5] every run of 'bridge2' sections is a trestle of its own (the Old Trestle, and the Needle on the run home)
 export async function dressTrestle(level, A, seaY) {
-  const tr = level.track, road = level.road, T = level.terrain, ds = tr.ds, tags = (tr.tags || []).filter((g) => g.tag === 'bridge2'); if (!tags.length || !road) return null;
-  const s0 = Math.min(...tags.map((g) => g.s0)), s1 = Math.max(...tags.map((g) => g.s1));
+  const tr = level.track, road = level.road, tags = (tr.tags || []).filter((g) => g.tag === 'bridge2').sort((a, b) => a.s0 - b.s0); if (!tags.length || !road) return null;
+  const runs = []; for (const g of tags) { const r = runs[runs.length - 1]; if (r && g.s0 - r.s1 < 10) r.s1 = Math.max(r.s1, g.s1); else runs.push({ s0: g.s0, s1: g.s1 }); }
+  const out = []; for (const r of runs) out.push(await trestleRun(level, A, seaY, r.s0, r.s1));
+  return out.length === 1 ? out[0] : out;
+}
+async function trestleRun(level, A, seaY, s0, s1) {
+  const tr = level.track, road = level.road, T = level.terrain, ds = tr.ds;
   let ia = Math.round(s0 / ds), ib = Math.round(s1 / ds);
   const open = (i) => { const q = road.pt(i, 0, 0, {}); return T.height(q.x, q.z) < q.y - 0.8; };
   while (ia > 2 && open(ia - 1)) ia--; while (ib < road.n - 3 && open(ib + 1)) ib++;
