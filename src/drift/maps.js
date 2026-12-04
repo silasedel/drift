@@ -569,7 +569,7 @@ MAPS.sakura = {
       A(100, -90, { g: -1, tag: 'riverside' }),                                     // 25 Riverside: long left to the line
       S(180, { g: -0.5, dropL: 38, tag: 'riverside' }),
       ...SAKURA_POST]) },
-  targets: { bronze: 11000, silver: 24500, gold: 57000 },   // [td] the heights' targets scaled by length: not calibrated; [gapB] x1.73 with the longer route
+  targets: { bronze: 12300, silver: 27500, gold: 64000 },   // [td] the heights' targets scaled by length: not calibrated; [gapB] x1.73 with the longer route, x1.12 for 9.49 km (the loop bridge, the switchback tiers)
 };
 // ---------------------------------------------------------------- [td] practice 2: abandoned airfield at golden hour
 // One straight 'track' whose paved half-width is the whole pad (see dress_airfield.js for what is painted and parked on it).
