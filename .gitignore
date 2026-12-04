@@ -12,3 +12,5 @@ dev/hd_base/
 source-models/
 dev/hd_base2/
 dev/vite.log
+dev/smoke/*.jpg
+dev/smoke/*.png
