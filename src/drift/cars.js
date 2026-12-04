@@ -15,7 +15,9 @@ const G = 9.81, TAU = Math.PI * 2;
 // motor per wheel, no differential: each wheel gets half the axle's torque whatever the other does (vehicle.js diffMotors).
 // A stock viscous (little lock until it heats) or Torsen (no preload) lets an unloaded inside wheel spin up and loses the
 // drive in a slide; the drift builds (carspecs kit) run the scene's clutch-type 2-way instead.
-const DIFF = { open: [1, 0, 0], visc: [1.6, 0.05, 20], torsen: [2.5, 0.04, 0], clutch: [3.5, 0.25, 150], '2way': [5, 0.3, 200], active: [4, 0.25, 150], activeLock: [8, 0.35, 250] };   // (activeLock: BMW's Active M Differential, a clutch pack that locks 0-100%)
+// [pw] the 500 hp+ RWD cars (GT500, A90, C6 ZR1, Viper) keep no extra low-speed rear grip (TUNE midGripR 0): floored they
+// break loose, as without traction control
+const DIFF = { open: [1, 0, 0], visc: [1.6, 0.05, 20], torsen: [2.5, 0.04, 0], clutch: [3.5, 0.25, 150], '2way': [5, 0.3, 200], active: [4, 0.25, 150], activeLock: [8, 0.35, 250], torsenP: [2.5, 0.4, 150] };   // (torsenP: a preloaded Torsen, T-2R type: GT500, LC 500)   // (activeLock: BMW's Active M Differential, a clutch pack that locks 0-100%)
 // [phys] tire compound -> [rear sliding share of peak, fall-off rate past the peak]: bias-ply and period radials let go slowly
 // and keep more in a slide, track tires (Cup / Corsa / Trofeo / R888) and slicks peak hard and drop away (snappy). Street
 // radials ('old', 'summer') are the base every drift car was tuned on.
@@ -84,9 +86,9 @@ export const TUNE = {
   s2000: { muF: 1.08, muR: 1.08, slipPeakA: 0.14, tireSlide: 0.86, steerLock: 0.88, steerRate: 7.0, yawInertia: 0.85, cgH: 0.44, launchRpm: 6500 },   // short, quick steering, snappy tail
   r32: { awd: 'attesa', awdRate: 8, muF: 1.08, muR: 1.14, slipPeakA: 0.15, steerLock: 0.86, yawInertia: 1.02, spool: 1.6, shiftTime: 0.28 },                                     // ATTESA: rear-driven until the rears slip
   r33: { awd: 'attesa', awdRate: 8, muF: 1.08, muR: 1.16, slipPeakA: 0.15, steerLock: 0.85, yawInertia: 1.08, spool: 1.5 },                                       // longer, heavier, more stable than the R32
-  a90: { midGripR: 0.45, muF: 1.08, muR: 1.08, slipPeakA: 0.145, steerLock: 0.88, steerRate: 6.6, yawInertia: 0.92, gearGrip: 0.9 },                  // short wheelbase, active diff, torque everywhere: playful
+  a90: { midGripR: 0, muF: 1.08, muR: 1.08, slipPeakA: 0.145, steerLock: 0.88, steerRate: 6.6, yawInertia: 0.92, gearGrip: 0.9 },                  // short wheelbase, active diff, torque everywhere: playful
   rtr: { midGripR: 0.3, muF: 1.05, muR: 1.12, slipPeakA: 0.15, steerLock: 0.88, yawInertia: 1.06, driftLimit: 0.68, shiftTime: 0.3, driveK: 0.95 },                    // heavy nose, big torque: lazy power slides
-  c6: { midGripR: 0.3, muF: 1.12, muR: 1.12, slipPeakA: 0.135, steerLock: 0.84, steerRate: 6.2, yawInertia: 0.98, cgH: 0.44, clA: 0.4, shiftTime: 0.3, driveK: 0.93 }, // 819 Nm: traction-limited, steps out on demand
+  c6: { midGripR: 0, muF: 1.12, muR: 1.12, slipPeakA: 0.135, steerLock: 0.84, steerRate: 6.2, yawInertia: 0.98, cgH: 0.44, clA: 0.4, shiftTime: 0.3, driveK: 0.93 }, // 819 Nm: traction-limited, steps out on demand
   r35: { muF: 1.14, muR: 1.12, slipPeakA: 0.14, steerLock: 0.82, yawInertia: 1.05, cgH: 0.46, rearSplit: 0.85, awd: 'attesa', awdSlip0: 0.03, awdRate: 16 },                          // heavy, grippy, rear-biased AWD
   tesla: { midGripR: 0.3, rearSplit: 0.5, muF: 1.1, muR: 1.14, slipPeakA: 0.145, steerLock: 0.82, steerRate: 5.8, yawInertia: 1.15, cgH: 0.42, gearGrip: 1.9 },       // 2.2 t, low CG, tri-motor AWD, no traction control
   // ---- [b2] end
@@ -126,8 +128,8 @@ export const TUNE = {
   markii: { muF: 1.04, muR: 1.03, slipPeakA: 0.15, tireSlide: 0.92, steerRate: 6.3, yawInertia: 1.1, cgH: 0.5, spool: 2.2, boostLow: 0.5, driveK: 0.82 },   // long sedan, big single turbo, 2-way diff
   e36: { muF: 1.06, muR: 1.12, slipPeakA: 0.145, steerRate: 6.2, yawInertia: 1.0, cgH: 0.48, driveK: 0.95 },                                          // balanced, grippy, a long progressive slide
   p930: { muF: 1.0, muR: 1.12, slipPeakA: 0.15, tireSlide: 0.85, tireFall: 1.4, lowFront: 0.3, noAbs: true, engBrakeK: 1.3, loadRate: 20, yawInertia: 1.08, cgH: 0.5, spool: 2.2, launchRpm: 5000, driftLimit: 0.6 },   // rear engine, lag, lift-off oversteer
-  gt500: { midGripR: 0.3, muF: 1.08, muR: 1.12, slipPeakA: 0.145, yawInertia: 1.1, cgH: 0.47, clA: 0.35, driftLimit: 0.68, gearGrip: 0.75, driveK: 0.85 },   // 1.9 t, 847 Nm: traction-limited, pushes in, smokes out
-  viper: { midGripR: 0.3, muF: 1.14, muR: 1.16, slipPeakA: 0.13, tireSlide: 0.84, steerRate: 6.0, yawInertia: 1.0, cgH: 0.43, clA: 1.2, aeroBal: 0.4, shiftTime: 0.3, gearGrip: 0.95, driveK: 0.93 },   // Cup tires and downforce, no ESC: grips hard, lets go suddenly
+  gt500: { midGripR: 0, muF: 1.08, muR: 1.12, slipPeakA: 0.145, yawInertia: 1.1, cgH: 0.47, clA: 0.35, driftLimit: 0.68, gearGrip: 0.75, driveK: 0.85 },   // 1.9 t, 847 Nm: traction-limited, pushes in, smokes out
+  viper: { midGripR: 0, muF: 1.14, muR: 1.16, slipPeakA: 0.13, tireSlide: 0.84, steerRate: 6.0, yawInertia: 1.0, cgH: 0.43, clA: 1.2, aeroBal: 0.4, shiftTime: 0.3, gearGrip: 0.95, driveK: 0.93 },   // Cup tires and downforce, no ESC: grips hard, lets go suddenly
   // ---- [cA] end
   // ---- [c3] car batch 3 (Dec 4; real specs in the manifest via tools/cars/scripts/roster_c3.py; only the CG height here)
   m4: { cgH: 0.48 },      // 1.7 t coupe on 275 / 285 Pilot Sport 4S, Active M Differential
@@ -377,21 +379,21 @@ export function measured(S) { const k = S.id || S; if (!memo.has(k)) memo.set(k,
 export const STATS = {
   // [char] DRIFT (4th) = 3/4 measured, 1/4 reputation: dev/rate.mjs feel (best of handbrake / clutch kick / power / lift entry, a
   // driver reacting 0.15-0.25 s late on stick and keys: seconds held at 20-55 deg of 6, the spread, spins, the angle reached)
-  p930: [3.4, 5.5, 3.0, 6.0, 2.6], z432: [2.3, 2.7, 6.3, 8.5, 1.9], mx5: [2.0, 1.9, 7.8, 7.9, 1.8], laurel: [2.3, 3.3, 6.4, 7.8, 2.3],
-  delta: [2.6, 5.3, 7.1, 6.2, 2.2], altezza: [2.9, 3.5, 7.0, 6.9, 2.1], r33: [3.4, 5.7, 7.5, 1.0, 2.6], ae86: [1.8, 2.2, 7.6, 9.0, 1.8],
-  r32: [3.4, 5.4, 8.3, 7.4, 2.6], s2000: [3.2, 5.0, 5.8, 8.7, 2.3], veloce: [5.5, 7.3, 3.4, 7.2, 2.7], sti: [3.6, 6.2, 7.3, 4.0, 2.5],
-  fc3s: [3.0, 4.1, 7.3, 7.9, 2.4], s13: [3.0, 4.0, 6.8, 9.0, 2.1], ronin: [3.9, 6.2, 8.4, 7.0, 2.6], e30: [3.0, 3.9, 8.4, 7.3, 2.3],
-  z33: [3.4, 5.2, 7.3, 6.5, 2.8], brz: [2.8, 4.6, 8.4, 7.1, 2.4], kaiju: [3.4, 6.0, 7.0, 8.3, 2.9], s14rb: [3.0, 4.7, 7.2, 8.6, 2.7],
-  viper: [5.0, 8.0, 5.4, 5.7, 3.5], e36: [3.4, 5.0, 7.8, 7.3, 2.7], s14: [3.2, 4.7, 7.1, 8.8, 2.3], ioniq5n: [3.7, 8.2, 6.6, 6.7, 2.4],
-  gr86: [2.8, 4.6, 7.2, 9.0, 2.5], lc500: [4.0, 6.5, 6.7, 7.9, 3.0], spindle: [3.6, 5.9, 6.8, 9.0, 2.6], zgt4: [3.7, 7.6, 8.6, 0.9, 5.3],
-  markii: [3.2, 6.3, 6.3, 8.7, 2.3], tesla: [5.4, 9.5, 8.0, 5.6, 3.4], rtr: [3.4, 6.5, 6.2, 7.4, 3.2], taycan: [5.0, 9.6, 6.9, 3.8, 2.7],
-  a90: [3.4, 7.1, 7.0, 7.5, 3.0], r35: [5.2, 8.7, 8.4, 6.0, 3.1], brawler: [4.0, 6.9, 6.4, 7.4, 3.1], missile: [3.3, 5.2, 7.8, 8.9, 2.4],
-  gt500: [4.5, 8.0, 6.5, 7.6, 3.0], c6: [5.7, 8.0, 5.8, 7.8, 3.4], amggt3: [4.4, 8.2, 8.9, 0.8, 6.5], tempesta: [6.2, 8.8, 8.2, 4.1, 3.6],
-  m4gt3: [4.5, 8.5, 9.0, 0.7, 6.6], sturm: [4.7, 8.5, 8.2, 4.3, 3.9], hoonicorn: [4.0, 9.7, 4.8, 7.3, 3.7], rival: [4.4, 8.4, 8.0, 6.8, 3.1],
-  nevera: [7.9, 9.8, 7.7, 6.3, 4.0], lc70: [5.4, 8.7, 8.8, 0.5, 8.6], skoll: [9.8, 9.3, 7.6, 5.2, 4.1], r18: [5.7, 8.8, 7.3, 0.5, 8.9],
+  p930: [3.4, 5.5, 3.0, 6.0, 2.6], z432: [2.3, 2.7, 6.3, 8.1, 1.9], mx5: [2.0, 1.9, 7.8, 8.0, 1.8], laurel: [2.3, 3.3, 6.4, 8.0, 2.3],
+  delta: [2.6, 5.3, 7.1, 7.3, 2.2], altezza: [2.9, 3.5, 7.0, 6.8, 2.1], r33: [3.4, 5.7, 7.5, 1.0, 2.6], ae86: [1.8, 2.2, 7.6, 8.7, 1.8],
+  r32: [3.4, 5.4, 8.3, 3.8, 2.6], s2000: [3.2, 5.0, 5.8, 8.7, 2.3], veloce: [5.5, 7.3, 3.4, 7.0, 2.7], sti: [3.6, 6.2, 7.3, 3.6, 2.5],
+  fc3s: [3.0, 4.1, 7.3, 7.9, 2.4], s13: [3.0, 4.0, 6.8, 8.9, 2.1], ronin: [3.9, 6.2, 8.4, 7.1, 2.6], e30: [3.0, 3.9, 8.4, 8.1, 2.3],
+  z33: [3.4, 5.2, 7.3, 5.7, 2.8], brz: [2.8, 4.6, 8.4, 7.5, 2.4], kaiju: [3.4, 6.0, 7.0, 5.9, 2.9], s14rb: [3.0, 4.7, 7.2, 8.6, 2.7],
+  viper: [5.0, 8.0, 5.4, 6.0, 3.5], e36: [3.4, 5.0, 7.8, 7.6, 2.7], s14: [3.2, 4.7, 7.1, 8.8, 2.3], ioniq5n: [3.7, 8.2, 6.6, 5.9, 2.4],
+  gr86: [2.8, 4.6, 7.2, 8.9, 2.5], lc500: [4.0, 6.5, 6.7, 7.9, 3.0], spindle: [3.6, 5.9, 6.8, 9.0, 2.6], zgt4: [3.7, 7.6, 8.6, 0.9, 5.3],
+  markii: [3.2, 6.3, 6.3, 8.6, 2.3], tesla: [5.4, 9.5, 8.0, 4.3, 3.4], rtr: [3.4, 6.5, 6.2, 7.8, 3.2], taycan: [5.0, 9.6, 6.9, 0.9, 2.7],
+  a90: [3.4, 7.1, 7.0, 8.2, 3.0], r35: [5.2, 8.7, 8.4, 6.7, 3.1], brawler: [4.0, 6.9, 6.4, 7.7, 3.1], missile: [3.3, 5.2, 7.8, 8.5, 2.4],
+  gt500: [4.5, 8.0, 6.5, 7.6, 3.0], c6: [5.7, 8.0, 5.8, 7.9, 3.4], amggt3: [4.4, 8.2, 8.9, 0.8, 6.5], tempesta: [6.2, 8.8, 8.2, 4.2, 3.6],
+  m4gt3: [4.5, 8.5, 9.0, 0.7, 6.6], sturm: [4.7, 8.5, 8.2, 4.6, 3.9], hoonicorn: [4.0, 9.7, 4.8, 7.6, 3.7], rival: [4.4, 8.4, 8.0, 6.8, 3.1],
+  nevera: [7.9, 9.8, 7.7, 6.0, 4.0], lc70: [5.4, 8.7, 8.8, 0.5, 8.6], skoll: [9.8, 9.3, 7.6, 5.3, 4.1], r18: [5.7, 8.8, 7.3, 0.5, 8.9],
   f1: [5.7, 9.2, 8.8, 0.5, 9.8],
   // [c3] batch 3 (same scales): m4 traction-limited, hard to hold once loose; z32 a heavy GT, a moderate drifter; chaser an easy, stable drift sedan
-  m4: [3.4, 7.6, 6.0, 7.6, 3.2], z32: [3.4, 5.4, 7.2, 8.6, 2.6], chaser: [3.3, 4.7, 7.6, 8.5, 2.8],
+  m4: [3.4, 7.6, 6.0, 7.3, 3.2], z32: [3.4, 5.4, 7.2, 8.4, 2.6], chaser: [3.3, 4.7, 7.6, 8.4, 2.8],
 };
 export function ratings(S) {
   const M = measured(S), r1 = (x) => Math.round(x * 10) / 10;
