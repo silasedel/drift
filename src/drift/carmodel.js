@@ -483,7 +483,7 @@ function make(role, m, entry, fx) {
       const l = cut(std({ metalness: 0.55, roughness: 0.22 }), 0.35);
       const atlas = entry.lampAtlas === false ? null : m.emissiveMap;
       l.emissiveMap = atlas || P.map || null; l.emissive.set(0xffffff); l.emissiveIntensity = 1;
-      if (!l.emissiveMap) { l.emissive.set(role === 'lamp_tail' ? 0xff1408 : 0xfff2dc); l.emissiveIntensity = 0; }
+      if (!l.emissiveMap) { l.emissive.set(role === 'lamp_tail' ? 0xff0800 : 0xfff2dc); l.emissiveIntensity = 0; }   // [lamps] a deep red: any green in it turns pink once lit
       l.userData.glowFromAlbedo = !atlas;
       return l;
     }
@@ -674,7 +674,7 @@ function instantiate(src, entry, paint) {
     for (let i = 0; i < 4; i++) { uSpotHC.value[i].set(1, 0.96, 0.88).multiplyScalar(h * K.core); uSpotTC.value[i].set(1, 1, 1).multiplyScalar(r * K.reverse * 1.6); }
     const tg = (uDmgT.value.x + uDmgT.value.y) / 2;
     for (const m of lampHead) if (!m.emissiveMap) m.emissiveIntensity = h * 0.5;          // untextured lamp housings: a modest even glow
-    for (const m of lampTail) if (!m.emissiveMap) m.emissiveIntensity = Math.max(run, b * K.brake) * 0.8;
+    for (const m of lampTail) if (!m.emissiveMap) m.emissiveIntensity = Math.max(run * 0.6, b * K.brake * 0.8);   // [lamps] untextured lamps: running lit red, not burnt out to pink
     for (const m of redGlass) m.emissiveIntensity = Math.max(1.1 * (K.tail / 2.4), b * 6.5 * (K.brake / 11)) * tg;   // per-car lampGain reaches the red lenses too
     for (const m of amberGlass) m.emissiveIntensity = h * 0.25;
     for (const [list, l0] of [[glow.head, h * 0.5], [glow.tail, Math.max(0.24, b * 0.8)], [glow.reverse, r * 0.35]]) for (const sp of list) sp.userData.l0 = l0;

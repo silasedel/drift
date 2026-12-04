@@ -710,6 +710,10 @@
       0.12
      ]
     ]
+   },
+   "lampGain": {
+    "tail": 6,
+    "brake": 16
    }
   },
   {
@@ -2091,7 +2095,19 @@
      0.002,
      0.0
     ]
-   }
+   },
+   "split": [
+    [
+     "^chrome:chrome$",
+     "lamp_head:R32Reflector",
+     {
+      "zMax": -1.8,
+      "yMin": 0.5,
+      "yMax": 0.7,
+      "xAbsMax": 0.68
+     }
+    ]
+   ]
   },
   {
    "id": "delta",
@@ -10371,14 +10387,14 @@
     ],
     "tail": [
      [
-      -0.999,
-      0.299,
-      0.964
+      -0.8,
+      0.91,
+      2.17
      ],
      [
-      0.999,
-      0.299,
-      0.964
+      0.8,
+      0.91,
+      2.17
      ]
     ],
     "headColor": "#eef4ff",
@@ -10480,11 +10496,25 @@
      {
       "zMin": 1.5
      }
+    ],
+    [
+     "^misc:GLOW\\.003$",
+     "lamp_tail:R18TailLow",
+     {
+      "zMin": 1.5
+     }
     ]
    ],
    "materials": [
     [
      "^lamp_tail:R18Tail$",
+     {
+      "redLens": true,
+      "color": "#c42a24"
+     }
+    ],
+    [
+     "^lamp_tail:R18Tail(Low)?$",
      {
       "redLens": true,
       "color": "#c42a24"
