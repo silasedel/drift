@@ -286,8 +286,9 @@ class SignBatch {
   // A sign assembly on one post: items bottom-up [{ name, h, mirror }], their lower edges `bottom[i]` m over `roadY`.
   stack(post, x, gy, z, roadY, yaw, items, tint = 1) {
     const P = POST[post], fwd = (P ? P.d / 2 : 0.03) + 0.004, fx = Math.sin(yaw) * fwd, fz = Math.cos(yaw) * fwd;
-    let top = 0;
+    let top = -Infinity;   // [gapE] was 0: on a road below sea level (the coast's switchback, ~-12 m) every post ran up to y = 0
     for (const it of items) { const c = this.A.cells[it.name]; if (!c) continue; const yc = roadY + it.bottom + c.h / 2; this.face(it.name, x + fx, yc, z + fz, yaw, it.mirror, tint); top = Math.max(top, roadY + it.bottom + c.h * (it.postTop ?? 0.82)); }
+    if (!Number.isFinite(top)) return;
     this.post(post, x, gy - 0.35, z, yaw, top - (gy - 0.35));
     this.spots.push({ x, z }); this.list.push({ x, y: top, z, names: items.map((i) => i.name) });
   }
@@ -358,14 +359,22 @@ export async function dressSigns(level, opts = {}) {
   const posts = level.softPosts || [], rail = def.road.barrier === 'guardrail';
   const foot = (s, side, offs, lo = 3.2, hi = 1.6) => {
     if (s < sMin || s > sMax || tagged(s)) return null;
+    if (def.signKeepOut && def.signKeepOut(s, side, tr)) return null;   // [gapE] a map's own keep-outs (the coast's vista turnouts)
     for (const o of offs) {
       const t = side * (railT(s) + o), p = P(s, t), need = railOff + o - 0.25;
       if (clearance(p.x, p.z, need + 16) < need) continue;
       if (posts.some((q) => (q.x - p.x) ** 2 + (q.z - p.z) ** 2 < 4)) continue;   // not straight behind a delineator / snow pole
-      const g = ground(p.x, p.z, p.y), dy = g - p.y; if (dy < -lo || dy > hi) { if (dy < -lo && o === offs[offs.length - 1] && rail) return { x: p.x, z: p.z, g: p.y - 0.45, y: p.y, s, rail: true }; continue; }
+      const g = ground(p.x, p.z, p.y), dy = g - p.y; if (dy < -lo || dy > hi) { if (dy < -lo && o === offs[offs.length - 1] && rail) return railFoot(s, side); continue; }
       return { x: p.x, z: p.z, g, y: p.y, s };
     }
     return null;
+  };
+  // [gapE] bolted to the back of a guardrail post (the rail's posts stand every 2 samples, 0.2 m out from the rail line, and
+  // reach the ground: road.js): the sign's post overlaps the rail post down to its foot instead of standing on air (it hung
+  // 3-9 m over the bluff with its foot at road level before)
+  const railFoot = (s, side) => {
+    const st = 2 * ds, ss = Math.round(s / st) * st, t = side * (railT(ss) + 0.33), p = P(ss, t), g = ground(p.x, p.z, p.y);
+    return { x: p.x, z: p.z, g: g > p.y - 3.2 ? Math.min(g, p.y) : p.y - 0.55, y: p.y, s: ss, rail: true };
   };
   const stats = { warn: 0, plaques: 0, chevrons: 0, reverseSide: 0 };
 
