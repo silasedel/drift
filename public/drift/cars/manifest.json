@@ -2476,14 +2476,19 @@
     }
    },
    "paints": [
+    "#c0141c",
     "#0b0b0c",
     "#efeee8",
-    "#c0141c",
     "#a9acaf",
     "#1c2f6b",
     "#e9c21a"
    ],
    "paintInfo": [
+    {
+     "name": "New Formula Red",
+     "hex": "#c0141c",
+     "finish": "solid"
+    },
     {
      "name": "Berlina Black",
      "hex": "#0b0b0c",
@@ -2492,11 +2497,6 @@
     {
      "name": "Grand Prix White",
      "hex": "#efeee8",
-     "finish": "solid"
-    },
-    {
-     "name": "New Formula Red",
-     "hex": "#c0141c",
      "finish": "solid"
     },
     {
@@ -6948,14 +6948,19 @@
     }
    },
    "paints": [
+    "#f0c419",
     "#0b0c0e",
     "#b5121b",
-    "#f0c419",
     "#e06a12",
     "#eeeeea",
     "#1a4f9c"
    ],
    "paintInfo": [
+    {
+     "name": "Brap Yellow",
+     "hex": "#f0c419",
+     "finish": "solid"
+    },
     {
      "name": "Apex Seal Black",
      "hex": "#0b0c0e",
@@ -6964,11 +6969,6 @@
     {
      "name": "Rotor Red",
      "hex": "#b5121b",
-     "finish": "solid"
-    },
-    {
-     "name": "Brap Yellow",
-     "hex": "#f0c419",
      "finish": "solid"
     },
     {
@@ -7488,7 +7488,20 @@
      -0.07,
      0.0
     ]
-   }
+   },
+   "split": [
+    [
+     "^interior:InteriorA$",
+     "paint:badge_fill",
+     {
+      "xAbsMin": 0.44,
+      "xAbsMax": 0.64,
+      "yMin": 0.49,
+      "yMax": 0.59,
+      "zMin": 2.1
+     }
+    ]
+   ]
   },
   {
    "id": "brawler",
@@ -7646,8 +7659,8 @@
     }
    },
    "paints": [
-    "#22344f",
     "#b8141a",
+    "#22344f",
     "#1b76d0",
     "#0a0b0d",
     "#eceeed",
@@ -7655,14 +7668,14 @@
    ],
    "paintInfo": [
     {
-     "name": "Stormfront Blue",
-     "hex": "#22344f",
-     "finish": "metallic"
-    },
-    {
      "name": "Stoplight Red",
      "hex": "#b8141a",
      "finish": "solid"
+    },
+    {
+     "name": "Stormfront Blue",
+     "hex": "#22344f",
+     "finish": "metallic"
     },
     {
      "name": "Loud Blue",
@@ -8165,16 +8178,16 @@
     ],
     "front": [
      0,
-     0.44,
-     -2.4155,
-     0.248,
+     0.3,
+     -2.4238,
+     -0.12,
      0.0
     ],
     "rear": [
      0,
-     0.53,
-     2.5736,
-     -0.148,
+     0.775,
+     2.467,
+     -0.245,
      0.0
     ]
    }
@@ -8586,8 +8599,8 @@
     }
    },
    "paints": [
-    "#1d4f9c",
     "#b3121a",
+    "#1d4f9c",
     "#ecebe6",
     "#0b0b0c",
     "#d65a1a",
@@ -8595,14 +8608,14 @@
    ],
    "paintInfo": [
     {
-     "name": "Velocity Blue",
-     "hex": "#1d4f9c",
-     "finish": "metallic"
-    },
-    {
      "name": "Race Red",
      "hex": "#b3121a",
      "finish": "solid"
+    },
+    {
+     "name": "Velocity Blue",
+     "hex": "#1d4f9c",
+     "finish": "metallic"
     },
     {
      "name": "Oxford White",
@@ -9491,14 +9504,19 @@
     }
    },
    "paints": [
+    "#255d9c",
     "#c3161d",
     "#eeeeea",
     "#0b0b0c",
     "#a9adb1",
-    "#255d9c",
     "#6b0f17"
    ],
    "paintInfo": [
+    {
+     "name": "Jetstream Blue Metallic",
+     "hex": "#255d9c",
+     "finish": "metallic"
+    },
     {
      "name": "Torch Red",
      "hex": "#c3161d",
@@ -9517,11 +9535,6 @@
     {
      "name": "Blade Silver Metallic",
      "hex": "#a9adb1",
-     "finish": "metallic"
-    },
-    {
-     "name": "Jetstream Blue Metallic",
-     "hex": "#255d9c",
      "finish": "metallic"
     },
     {
@@ -10190,14 +10203,19 @@
     }
    },
    "paints": [
+    "#e6e3d8",
     "#8b8f93",
     "#0b0b0c",
-    "#e6e3d8",
     "#9a9fa3",
     "#a3141b",
     "#0e0f11"
    ],
    "paintInfo": [
+    {
+     "name": "Wimbledon White",
+     "hex": "#e6e3d8",
+     "finish": "solid"
+    },
     {
      "name": "Primer Gray",
      "hex": "#8b8f93",
@@ -10206,11 +10224,6 @@
     {
      "name": "Raven Black",
      "hex": "#0b0b0c",
-     "finish": "solid"
-    },
-    {
-     "name": "Wimbledon White",
-     "hex": "#e6e3d8",
      "finish": "solid"
     },
     {
@@ -10903,7 +10916,19 @@
      -0.209,
      0.0
     ]
-   }
+   },
+   "split": [
+    [
+     "Carbon1_Material1",
+     "paint:badge_fill",
+     {
+      "xAbsMax": 0.05,
+      "yMin": 0.43,
+      "yMax": 0.53,
+      "zMax": -2.3
+     }
+    ]
+   ]
   },
   {
    "id": "skoll",
