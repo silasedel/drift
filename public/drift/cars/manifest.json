@@ -5127,6 +5127,234 @@
    }
   },
   {
+   "id": "chaser",
+   "name": "Toyota Chaser Tourer V (JZX100)",
+   "class": "street",
+   "blurb": "The four-door the Japanese drift scene was built on: the 1JZ-GTE 2.5 turbo six (280 PS, 378 Nm from 2400 rpm), the R154 five-speed, a Torsen LSD and a long 2.73 m wheelbase. Smooth boost and a stable, predictable chassis: easy to throw in and happy to hold a long slide.",
+   "source": "User download, source-models/incoming/toyota-chaser/source/Toyota_Chaser.blend",
+   "credit": null,
+   "resembles": "1996-2001 Toyota Chaser Tourer V (JZX100, 1JZ-GTE VVT-i 2.5 single-turbo inline-6, R154 5-speed, Torsen LSD, rear-wheel drive)",
+   "tris": 28050,
+   "bytes": 2365748,
+   "dims": {
+    "length": 4.715,
+    "width": 1.774,
+    "height": 1.309,
+    "wheelbase": 2.767,
+    "trackF": 1.54,
+    "trackR": 1.54,
+    "wheelRadius": 0.317,
+    "wheelWidth": 0.233,
+    "wheelRadiusF": 0.317,
+    "wheelRadiusR": 0.317,
+    "wheelWidthF": 0.233,
+    "wheelWidthR": 0.233,
+    "front": -2.191,
+    "rear": 2.524,
+    "widthMirrors": 1.952,
+    "groundClearance": 0.18,
+    "noseClearance": 0.144,
+    "tailClearance": 0.155
+   },
+   "wheels": [
+    [
+     -0.766,
+     0.317,
+     -1.383
+    ],
+    [
+     0.773,
+     0.317,
+     -1.383
+    ],
+    [
+     -0.773,
+     0.317,
+     1.383
+    ],
+    [
+     0.766,
+     0.317,
+     1.383
+    ]
+   ],
+   "exhausts": [
+    [
+     0.466,
+     0.252,
+     2.49
+    ]
+   ],
+   "headlights": [
+    [
+     -0.53,
+     0.563,
+     -1.989
+    ],
+    [
+     0.53,
+     0.563,
+     -1.989
+    ]
+   ],
+   "taillights": [
+    [
+     -0.625,
+     0.713,
+     2.389
+    ],
+    [
+     0.625,
+     0.713,
+     2.389
+    ]
+   ],
+   "lampGlow": {
+    "head": [
+     [
+      -0.53,
+      0.563,
+      -2.068
+     ],
+     [
+      0.53,
+      0.563,
+      -2.068
+     ]
+    ],
+    "tail": [
+     [
+      -0.625,
+      0.713,
+      2.434
+     ],
+     [
+      0.625,
+      0.713,
+      2.434
+     ]
+    ],
+    "headColor": "#fff3e0",
+    "size": 0.42
+   },
+   "spec": {
+    "drivetrain": "RWD",
+    "powerKW": 206,
+    "torqueNm": 378,
+    "massKg": 1470,
+    "redline": 7000,
+    "idle": 800,
+    "cylinders": 6,
+    "turbo": true,
+    "engine": "i6",
+    "layout": "front",
+    "weightFront": 0.54,
+    "gears": 5,
+    "topKmh": 245,
+    "zeroTo100": 6.2,
+    "tireF": "225/50R16",
+    "tireR": "225/50R16",
+    "tune": {
+     "gears": [
+      3.251,
+      1.955,
+      1.31,
+      1.0,
+      0.753
+     ],
+     "final": 3.909,
+     "torquePeak": 0.34,
+     "powerPeak": 0.89,
+     "torqueLow": 0.6,
+     "boostAt": 0.28,
+     "boostBand": 0.18,
+     "boostLow": 0.6,
+     "spool": 2.6
+    }
+   },
+   "paints": [
+    "#ecece8",
+    "#a8acb0",
+    "#0b0b0c",
+    "#1c2a4a",
+    "#5a5e63",
+    "#5a1219"
+   ],
+   "paintInfo": [
+    {
+     "name": "Super White II",
+     "hex": "#ecece8",
+     "finish": "solid"
+    },
+    {
+     "name": "Silver Metallic",
+     "hex": "#a8acb0",
+     "finish": "metallic"
+    },
+    {
+     "name": "Black",
+     "hex": "#0b0b0c",
+     "finish": "solid"
+    },
+    {
+     "name": "Dark Blue Mica",
+     "hex": "#1c2a4a",
+     "finish": "pearl"
+    },
+    {
+     "name": "Gray Metallic",
+     "hex": "#5a5e63",
+     "finish": "metallic"
+    },
+    {
+     "name": "Dark Red Mica",
+     "hex": "#5a1219",
+     "finish": "pearl"
+    }
+   ],
+   "plate": null,
+   "info": {
+    "engine": "2.5 L turbo inline-6 (1JZ-GTE VVT-i)",
+    "gearbox": "5-speed manual (R154)",
+    "years": "1996-2001",
+    "powerRpm": 6200,
+    "torqueRpm": 2400,
+    "fact": "It shares its chassis and drivetrain with the Mark II and Cresta Tourer V; the Chaser is the sportier-looking one of the three."
+   },
+   "driver": {
+    "hip": [
+     0.33,
+     0.384,
+     0.03
+    ],
+    "wheel": [
+     0.33,
+     0.757,
+     -0.301
+    ]
+   },
+   "plates": {
+    "size": [
+     0.33,
+     0.165
+    ],
+    "front": [
+     0,
+     0.39,
+     -2.1926,
+     -0.023,
+     0.0
+    ],
+    "rear": [
+     0,
+     0.677,
+     2.4189,
+     -0.0,
+     0.0
+    ]
+   }
+  },
+  {
    "id": "ioniq5n",
    "name": "Hyundai Ioniq 5 N",
    "class": "ev",
@@ -6845,234 +7073,6 @@
     "powerRpm": 6400,
     "torqueRpm": 4800,
     "fact": "The last Silvia ever made; it was never officially sold in America."
-   }
-  },
-  {
-   "id": "chaser",
-   "name": "Toyota Chaser Tourer V (JZX100)",
-   "class": "street",
-   "blurb": "The four-door the Japanese drift scene was built on: the 1JZ-GTE 2.5 turbo six (280 PS, 378 Nm from 2400 rpm), the R154 five-speed, a Torsen LSD and a long 2.73 m wheelbase. Smooth boost and a stable, predictable chassis: easy to throw in and happy to hold a long slide.",
-   "source": "User download, source-models/incoming/toyota-chaser/source/Toyota_Chaser.blend",
-   "credit": null,
-   "resembles": "1996-2001 Toyota Chaser Tourer V (JZX100, 1JZ-GTE VVT-i 2.5 single-turbo inline-6, R154 5-speed, Torsen LSD, rear-wheel drive)",
-   "tris": 28050,
-   "bytes": 2365748,
-   "dims": {
-    "length": 4.715,
-    "width": 1.774,
-    "height": 1.309,
-    "wheelbase": 2.767,
-    "trackF": 1.54,
-    "trackR": 1.54,
-    "wheelRadius": 0.317,
-    "wheelWidth": 0.233,
-    "wheelRadiusF": 0.317,
-    "wheelRadiusR": 0.317,
-    "wheelWidthF": 0.233,
-    "wheelWidthR": 0.233,
-    "front": -2.191,
-    "rear": 2.524,
-    "widthMirrors": 1.952,
-    "groundClearance": 0.18,
-    "noseClearance": 0.144,
-    "tailClearance": 0.155
-   },
-   "wheels": [
-    [
-     -0.766,
-     0.317,
-     -1.383
-    ],
-    [
-     0.773,
-     0.317,
-     -1.383
-    ],
-    [
-     -0.773,
-     0.317,
-     1.383
-    ],
-    [
-     0.766,
-     0.317,
-     1.383
-    ]
-   ],
-   "exhausts": [
-    [
-     0.466,
-     0.252,
-     2.49
-    ]
-   ],
-   "headlights": [
-    [
-     -0.53,
-     0.563,
-     -1.989
-    ],
-    [
-     0.53,
-     0.563,
-     -1.989
-    ]
-   ],
-   "taillights": [
-    [
-     -0.625,
-     0.713,
-     2.389
-    ],
-    [
-     0.625,
-     0.713,
-     2.389
-    ]
-   ],
-   "lampGlow": {
-    "head": [
-     [
-      -0.53,
-      0.563,
-      -2.068
-     ],
-     [
-      0.53,
-      0.563,
-      -2.068
-     ]
-    ],
-    "tail": [
-     [
-      -0.625,
-      0.713,
-      2.434
-     ],
-     [
-      0.625,
-      0.713,
-      2.434
-     ]
-    ],
-    "headColor": "#fff3e0",
-    "size": 0.42
-   },
-   "spec": {
-    "drivetrain": "RWD",
-    "powerKW": 206,
-    "torqueNm": 378,
-    "massKg": 1470,
-    "redline": 7000,
-    "idle": 800,
-    "cylinders": 6,
-    "turbo": true,
-    "engine": "i6",
-    "layout": "front",
-    "weightFront": 0.54,
-    "gears": 5,
-    "topKmh": 245,
-    "zeroTo100": 6.2,
-    "tireF": "225/50R16",
-    "tireR": "225/50R16",
-    "tune": {
-     "gears": [
-      3.251,
-      1.955,
-      1.31,
-      1.0,
-      0.753
-     ],
-     "final": 3.909,
-     "torquePeak": 0.34,
-     "powerPeak": 0.89,
-     "torqueLow": 0.6,
-     "boostAt": 0.28,
-     "boostBand": 0.18,
-     "boostLow": 0.6,
-     "spool": 2.6
-    }
-   },
-   "paints": [
-    "#ecece8",
-    "#a8acb0",
-    "#0b0b0c",
-    "#1c2a4a",
-    "#5a5e63",
-    "#5a1219"
-   ],
-   "paintInfo": [
-    {
-     "name": "Super White II",
-     "hex": "#ecece8",
-     "finish": "solid"
-    },
-    {
-     "name": "Silver Metallic",
-     "hex": "#a8acb0",
-     "finish": "metallic"
-    },
-    {
-     "name": "Black",
-     "hex": "#0b0b0c",
-     "finish": "solid"
-    },
-    {
-     "name": "Dark Blue Mica",
-     "hex": "#1c2a4a",
-     "finish": "pearl"
-    },
-    {
-     "name": "Gray Metallic",
-     "hex": "#5a5e63",
-     "finish": "metallic"
-    },
-    {
-     "name": "Dark Red Mica",
-     "hex": "#5a1219",
-     "finish": "pearl"
-    }
-   ],
-   "plate": null,
-   "info": {
-    "engine": "2.5 L turbo inline-6 (1JZ-GTE VVT-i)",
-    "gearbox": "5-speed manual (R154)",
-    "years": "1996-2001",
-    "powerRpm": 6200,
-    "torqueRpm": 2400,
-    "fact": "It shares its chassis and drivetrain with the Mark II and Cresta Tourer V; the Chaser is the sportier-looking one of the three."
-   },
-   "driver": {
-    "hip": [
-     0.33,
-     0.384,
-     0.03
-    ],
-    "wheel": [
-     0.33,
-     0.757,
-     -0.301
-    ]
-   },
-   "plates": {
-    "size": [
-     0.33,
-     0.165
-    ],
-    "front": [
-     0,
-     0.39,
-     -2.1926,
-     -0.023,
-     0.0
-    ],
-    "rear": [
-     0,
-     0.677,
-     2.4189,
-     -0.0,
-     0.0
-    ]
    }
   },
   {
