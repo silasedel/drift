@@ -14,6 +14,7 @@ import { dressAirfield } from './dress_airfield.js';
 import { dressCity } from './dress_city.js';
 import { dressIsland, islandAvoid } from './dress_island.js';
 import { dressCoast } from './dress_coast.js';
+import { dressRedrock } from './dress_redrock.js';   // [rr2]
 import { dressSakura } from './dress_sakura.js';
 import { scatterTrees, closureProps } from './dress_kit.js';
 import { dressSigns, SIGN_STYLE } from './dress_signs.js';   // [sign]
@@ -50,15 +51,16 @@ const NATURE = {
     rocks: 0.4, logs: 0.25,
   },
   redrock: {
-    // [imp] the user's saguaros (seven HD scans, 2.4-8 m, young spears to many-armed giants) standing alone on the desert
-    // floor and the gentle lower slopes, never on the sandstone risers (minNy / steepNy: level ground only); Utah junipers
-    // (the user's juniper, dark olive) in loose patches where the stand noise is low. Real meshes near, lit impostors far.
+    // [rr2] southern Utah: Utah junipers (the user's juniper, dusty olive) scattered over the benches and the gentle lower
+    // slopes, denser in loose patches where the stand noise is low, never on the sandstone risers (minNy / steepNy: level
+    // ground only). No saguaros: they are Sonoran (Arizona) and do not grow in Utah. Pinyons, sagebrush, yucca, prickly pear
+    // and cholla come from the scrub pass below and dress_redrock.js. Real meshes near, lit impostors far.
     stands: [
-      [-0.2, [['juniper', 3], ['sag_f', 0.5], ['sag_g', 0.4], ['sag_c', 0.3]]],
-      [9, [['sag_a', 0.8], ['sag_b', 1.1], ['sag_c', 1.3], ['sag_d', 1.1], ['sag_e', 1.4], ['sag_f', 1.2], ['sag_g', 0.9], ['juniper', 0.35]]],
+      [-0.2, [['juniper', 3]]],
+      [9, [['juniper', 1]]],
     ],
-    standJitter: 0.3, spacing: { juniper: 3.2, sag_a: 4.5, sag_b: 4.5, sag_c: 3.5, sag_d: 4, sag_e: 3.5, sag_f: 2.5, sag_g: 2.5 },
-    forest: { base: 0.05, mask: 0.04, near: 0.06, farT: 460, minNy: 0.9, steepNy: 0.88 }, heavyAt: 4000, lodK: 1.0,
+    standJitter: 0.3, spacing: { juniper: 3.4 },
+    forest: { base: 0.05, mask: 0.05, near: 0.06, farT: 460, minNy: 0.9, steepNy: 0.88 }, heavyAt: 4000, lodK: 1.0,
     leafTint: { juniper: [0.5, 0.56, 0.4] },
     bush: null,
     grass: { tint: [0.98, 0.86, 0.7], dry: [1.08, 0.94, 0.76], vary: 0.18, verge: 0.3, field: 0.1, band: 30, kinds: [['seed', 4], ['tuft', 0.8]] },   // [rr] sparse sun-bleached bunchgrass
@@ -457,7 +459,7 @@ export async function dressRoadside(level, A, progress) {
   if (id === 'redrock') {
     const D = 250, o = { range: D + 400, back: D + 400, dist: [0, D + 2], maxInst: 3000 }, fxS = { wind: [0.03, 1.0, 0.01], transl: 0.2, fade: [-2, -1, D * 0.75, D], shrink: true }, fxC = { fade: [-2, -1, D * 0.75, D], shrink: true };
     const oS = { ...o, dist: [0, 150], maxInst: 2500 }, fxSS = { ...fxS, fade: [-2, -1, 115, 150] };   // [imp] the sagebrush clumps (1.1k tris) only out to 150 m
-    const plants = [['sage', 5], ['ephedra', 3], ['ephedra_lo', 2.4], ['black', 2.2], ['dead', 1.6], ['yucca', 1.1], ['cyoung', 0.22], ['corgan', 0.12]];   // [imp] + young cacti
+    const plants = [['sage', 5], ['ephedra', 3], ['ephedra_lo', 2.4], ['black', 2.2], ['dead', 1.6], ['yucca', 0.5]];   // [rr2] Utah agave only now and then; the cacti (prickly pear, cholla) and banana yucca are dress_redrock.js (no saguaro look-alikes)
     for (let s = sA; s < sB; s += 2.0) for (const side of [-1, 1]) for (let rep2 = 0; rep2 < 2; rep2++) {
       const u = rng.next(), kind = pick(plants, rng.next());
       const ss = s + (rng.next() - 0.5) * 2, tt = side * (railT(ss) + 1.2 + Math.pow(u, 1.4) * 64), p = at(ss, tt);
@@ -476,7 +478,7 @@ export async function dressRoadside(level, A, progress) {
     }
     // pinyon / juniper: small dark conifers (pine_c at a third of its size) alone or in twos on the flat treads
     for (let s = sA; s < sB; s += 9) for (const side of [-1, 1]) {
-      if (rng.next() > 0.12 * Math.min(1.2, q)) continue;   // [imp] fewer: the junipers are real now (NATURE.redrock.stands), these are the pinyons among them
+      if (rng.next() > 0.17 * Math.min(1.2, q)) continue;   // [imp] fewer: the junipers are real now (NATURE.redrock.stands), these are the pinyons among them; [rr2] a few more (pinyon-juniper woodland)
       const tt = side * (railT(s) + 6 + Math.pow(rng.next(), 0.8) * 150), p = at(s, tt);
       terrain.normal(p.x, p.z, _n, 3); if (_n.y < 0.93) continue;
       for (let k = 0, n = rng.next() < 0.3 ? 2 : 1; k < n; k++) {
@@ -639,6 +641,7 @@ export async function dressRoadside(level, A, progress) {
   if (id === 'city') await dressCity(level, A);   // [td]
   if (id === 'island') await dressIsland(level, A);   // [td]
   if (id === 'coast') await dressCoast(level, A);   // [td]
+  if (id === 'redrock') { try { await dressRedrock(level, A); } catch (e) { console.warn('[rr2] Utah dressing failed', e); } }
   if (id === 'sakura') await dressSakura(level, A);   // [td]
   if (id === 'circuit' || id === 'cota') await dressCircuit(level, A, put, at, rng, { clearance, railOff });   // [nat]
 }
