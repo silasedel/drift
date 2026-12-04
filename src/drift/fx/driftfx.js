@@ -39,7 +39,13 @@ const MAPFX = {
   lot:     { air: 'rain', wet: 0.85, plume: { buoyancy: 0.25, lifeMin: 1.2, lifeMax: 3.0 } },
   valley:  { air: 'motes', plume: { buoyancy: 0.5, lifeMin: 2.5, lifeMax: 5.0 }, edge: 'grass' },
   heights: { air: null, snow: 'flurry', spindrift: 16, plume: { buoyancy: -0.25, lifeMin: 2.2, lifeMax: 4.5 }, edge: 'snow', cold: 1 },
-  redrock: { air: null, dust: { tint: [1.0, 0.52, 0.26], count: 110 }, plume: { buoyancy: 0.3, lifeMin: 3.5, lifeMax: 7.0 }, edge: 'sand' },
+  // [gapE] Red Rock: the user saw the dust as strong dirt smudges. Fine desert dust is a big, thin, soft veil: the wheels' plume
+  // puffs grow two to three times larger at about half the opacity (capped lower), round and smooth (less noise erosion),
+  // live twice as long and lift slowly, with a pale self-shadow, a faint ground shadow and a strong forward-scatter glow toward
+  // the sun; the ambient wisps (dust.js) are large faint drifting sheets. `surf` overrides the shoulder's emission per map.
+  redrock: { air: null, dust: { tint: [0.92, 0.6, 0.42], count: 46, alpha: 0.16, speed: 3.2 },
+    plume: { buoyancy: 0.18, lifeMin: 6.0, lifeMax: 11.0, sizeStart: 0.7, sizeEndMin: 4.6, sizeEndMax: 9.0, opacity: 0.085, maxAlpha: 0.22, thinning: 1.15, erosion: 0.36, shadow: 0.7, groundShadow: 0.18, scatter: 4.5, turbulence: 0.7, spread: 1.7, inherit: 0.3 },
+    surf: { sand: { tint: C(0.92, 0.62, 0.43), op: 0.6, life: 1.9, size: 1.7 } }, edge: 'sand' },
   ring:    { air: null, plume: { buoyancy: 0.6, lifeMin: 3, lifeMax: 6 } },             // vacuum: nothing hangs in it
   harbor:  { air: null, wet: 0, plume: { buoyancy: 0.2, lifeMin: 1.6, lifeMax: 3.6 } },   // damp sea fog: smoke hangs, no rain, no spray
   city:    { air: null, wet: 0, plume: { buoyancy: 0.35, lifeMin: 1.8, lifeMax: 4.0 } },  // dry night downtown
@@ -88,13 +94,16 @@ export class DriftFX {
     this._wall = [0, 0, 0, 0]; this._acc = new Float32Array(16); this._cone = 0; this.lamps = [];
     this._paint = new THREE.Color(0.5, 0.5, 0.55);
     this.stats = { plume: 0, bits: 0 };
+    this._plume0 = { ...this.plume.params };                  // [gapE] each map starts from these (a map's own keys must not leak into the next)
   }
 
   setMap(id) {
     const g = this.game, L = g.level, env = L.env || {}, like = g.level.def && g.level.def.like;
     const M = this.M = { ...(MAPFX[id] || MAPFX[like] || {}) };   // [car] a map without its own entry takes its parent's (harbor -> lot)
+    M.S = {}; for (const k in SURF) M.S[k] = SURF[k] && M.surf && M.surf[k] ? { ...SURF[k], ...M.surf[k] } : SURF[k];   // [gapE] the map's own emission per surface
     { const uw = L.road && L.road.uniforms && L.road.uniforms.uWet ? L.road.uniforms.uWet.value : 0; if (M.wet === undefined && uw > 0.05) M.wet = uw; }   // [car] any wet road sprays
     this.mapId = id;
+    L.fxStage = this.stage;   // [gapE] map effects that need the scene depth (the coast lighthouse beams) draw on the stage
     const road = L.road, night = !!(g.level.def && g.level.def.night) || id === 'lot';
     if (!road) return;   // a scene with no road (nothing to dress with spray, snow or ruts)
     this.night = night;
@@ -105,7 +114,7 @@ export class DriftFX {
     const ground = new THREE.Color(env.hemiGround ?? 0x443322).multiplyScalar((env.ambient ?? 1) * 0.9);
     this.plume.setEnvironment({ sunDir: env.sunDir, sunColor, ambient, ground, wind, groundY, night: night ? 1 : 0 });
     g.smoke && g.smoke.setEnvironment({ ground });               // undersides take the map's ground bounce, like every lit surface
-    Object.assign(this.plume.params, M.plume || {});
+    Object.assign(this.plume.params, this._plume0, M.plume || {});
     this.bits.setEnvironment({ sunColor, ambient, groundY });
     // the map's lamps light the smoke, the plumes and the rain (the lot's floodlights)
     const lamps = this.lamps = (L.lamps || []).filter((l) => l && l.isPointLight).map((l) => ({ position: l.getWorldPosition(new THREE.Vector3()), color: l.color, intensity: l.intensity, distance: l.distance }));
@@ -203,7 +212,7 @@ export class DriftFX {
             smoke.emit(_v, _v2, a2, { dt, size: 0.8 });
           }
         }
-        const S = SURF[kind];
+        const S = (M.S || SURF)[kind];   // [gapE] the map's own emission (setMap)
         if (S && speed > 1.5 && live) {
           // ---- off the tar: dust / sand / snow, clods, a rut
           const amt = clamp(speed / 26, 0, 1) * S.roll + slipAmt * 0.9;
@@ -245,7 +254,7 @@ export class DriftFX {
                 _v.set(px, py + 0.05, pz); _v2.set(v.vx * 0.4 - sh * spin * 0.3, 0.9, v.vz * 0.4 - ch * spin * 0.3);
                 this.bits.spawn(CHIP, _v, _v2, { n, spread: 2.6, up: 1.3, color: _c.setRGB(0.02, 0.02, 0.022), size: 0.011, life: 3.2 });
               }
-              const E = M.edge && SURF[M.edge];
+              const E = M.edge && (M.S || SURF)[M.edge];
               if (E && slipAmt > 0.15 && speed > 5) {
                 road.surface(px, pz, v.hintS, _S);
                 const rw = L.track.val ? L.track.val('rw', _S.s) : 5, edge = clamp(1 - (rw - Math.abs(_S.t)) / 0.9, 0, 1);
