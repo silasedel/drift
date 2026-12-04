@@ -627,7 +627,8 @@ const song = (file, loopStart, loopEnd, extra) => ({ file, loopStart, loopEnd, g
 // (Dec 3): the files are all -16 LUFS overall, but their loops run -17.6 to -15.3. dB trim per song = -16 - loop LUFS.
 //   menu -16.5 · garage -15.7 · lot -16.0 · airfield -16.7 · harbor -15.8 · valley -17.6 · heights -15.9 · coast -15.6
 //   redrock -16.0 · city -15.3 · sakura -15.3 · island -15.8 · ring -16.0   (true peaks -1.2 to -6.1 dBTP: headroom kept)
-const SONG_DB = { menu: 0.5, garage: -0.3, lot: 0, airfield: 0.7, harbor: -0.2, valley: 1.6, heights: -0.1, coast: -0.4, redrock: 0, city: -0.7, sakura: -0.7, island: -0.2, ring: 0 };
+// [music] heights (Glacier Pass) -4 dB under its loudness match: the user found it too loud
+const SONG_DB = { menu: 0.5, garage: -0.3, lot: 0, airfield: 0.7, harbor: -0.2, valley: 1.6, heights: -4.1, coast: -0.4, redrock: 0, city: -0.7, sakura: -0.7, island: -0.2, ring: 0 };
 const MUSIC_LISTS = {
   menu: [song('music_menu', 10.1998, 47.1229, { hitOffset: 0.9691, bpm: 130 })],   // Future Chillout Beat: 20 bars on the downbeat grid
   garage: [song('music_garage', 11.2967, 160.63)],      // Let It Flow - Scientific
