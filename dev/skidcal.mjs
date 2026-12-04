@@ -13,5 +13,5 @@ const KIT = ['ae86', 's13', 's14', 's14rb', 'missile', 'spindle', 'fc3s', 'marki
 const g = (id) => +R.skid(id).match(/[0-9.]+/)[0];
 const ratio = Object.fromEntries(Object.keys(REAL_SKID).map((id) => [id, g(id) / REAL_SKID[id]]));
 const ref = KIT.reduce((a, id) => a + ratio[id], 0) / KIT.length, cal = {};
-for (const id in REAL_SKID) if (!KIT.includes(id)) { const cur = (C.TUNE[id] && C.TUNE[id].gripCal) || C.GRIP_CAL[id] || 1; cal[id] = +Math.min(1.25, Math.max(0.9, cur * ref / ratio[id])).toFixed(3); }
+for (const id in REAL_SKID) if (!KIT.includes(id)) { const cur = (C.TUNE[id] && C.TUNE[id].gripCal) || C.GRIP_CAL[id] || 1; cal[id] = +Math.min(1.12, Math.max(0.9, cur * ref / ratio[id])).toFixed(3); }
 console.log('drift-build scale', ref.toFixed(2)); console.log('GRIP_CAL = ' + JSON.stringify(cal).replace(/"(\w+)":/g, '$1: '));
