@@ -31,7 +31,7 @@ export async function dressCoast(level, A) {
       const lx = p.x + lp[0] * cy + lp[2] * sy, lz = p.z - lp[0] * sy + lp[2] * cy, ly = base + lp[1];
       lighthouses.push([p.x, base, p.z, yaw, 1, null, s]);
       foam.push([p.x, p.z, 21]);   // [cc2] surf round the islet
-      lampHead(level, lx, ly, lz, 0xfff0c0, 30, 1.2, 'lamp');
+      lampHead(level, lx, ly, lz, 0xfff0c0, 12, 1.2, 'lamp');   // [gapE] was 30
       beam(level, lx, ly, lz);
     } else {
       boxes.push([p.x + 1, (y + gy) / 2, p.z, 9, y - gy + 0.6, 8, 0.4, 0x5a5048]);
@@ -249,6 +249,10 @@ const BEAM_VS = /* glsl */`varying vec3 vW; void main(){ vec4 w = modelMatrix * 
 const BEAM_FS = /* glsl */`
   uniform vec3 uA, uD, uCol; uniform vec4 uB;   // lamp, beam axis (unit), colour | tan(half angle), lens radius, length, strength
   uniform vec4 uH;                               // time, sea level, haze extinction (1/m), phase g
+  uniform float uBlk;                            // [gapE] metres along this beam to the first hill / cliff / tree canopy it hits
+  #ifdef FX_STAGE
+  uniform sampler2D tFxDepth; uniform vec2 uFxRes;   // [gapE] the scene's linear depth (fx/stage.js): the ray stops at the first surface
+  #endif
   varying vec3 vW;
   float h3(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
   float vn(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
@@ -275,6 +279,10 @@ const BEAM_FS = /* glsl */`
         if (lB - lA > kB - kA) { tA = lA; tB = lB; } else { tA = kA; tB = kB; } }
     }
     tA = max(tA, 0.0); tB = min(tB, 3000.0);
+    #ifdef FX_STAGE
+    { vec3 fwd = -vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]);
+      float zs = texture2D(tFxDepth, gl_FragCoord.xy / uFxRes).x; tB = min(tB, zs / max(dot(rd, fwd), 1e-3)); }   // never through terrain, the cliff or trees
+    #endif
     if (tB <= tA) discard;
     float N = 10.0, dt = (tB - tA) / N, j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + uH.x * 7.13);
     float g = uH.w, ct = dot(uD, -rd);
@@ -286,7 +294,7 @@ const BEAM_FS = /* glsl */`
       float prof = exp(-2.4 * r * r) * (1.0 - smoothstep(0.7, 1.0, r));         // soft core, feathered rim
       float along = ax - x0;
       float I = (uB.y * uB.y + 2.0) / (R * R + 2.0) * 0.55 + 0.45 / (1.0 + along / 55.0);   // spreading + the narrow hot core near the lens
-      I *= exp(-along * uH.z) * (1.0 - smoothstep(uB.z * 0.6, uB.z, along));
+      I *= exp(-along * uH.z) * (1.0 - smoothstep(uB.z * 0.6, uB.z, along)) * (1.0 - smoothstep(uBlk - 14.0, uBlk, along));   // [gapE] shadowed past what it hits
       vec3 w = p * 0.045 + vec3(uH.x * 0.35, 0.0, uH.x * 0.12);
       float n = vn(w) * 0.62 + vn(w * 2.7 + 3.1) * 0.38;
       float dens = (0.18 + 1.7 * n * n) * (0.55 + 0.9 * exp(-max(p.y - uH.y, 0.0) / 45.0));   // marine haze: patchy, thicker near the water
@@ -316,12 +324,24 @@ function beam(level, x, y, z) {
   const env = level.def.env || {}, sd = env.sunDir, sEl = sd ? Math.asin(THREE.MathUtils.clamp(sd.y / (sd.length() || 1), -1, 1)) * 180 / Math.PI : 30;
   const dark = level.def.night ? 1 : THREE.MathUtils.smoothstep(25 - sEl, 0, 29);   // 0 by day, ~0.9 at the coast's 1.8 deg sunset, 1 at night
   const seaY = level.def.biome.sea ? level.def.biome.sea.level : -20.6, col = new THREE.Color(1.0, 0.9, 0.72);
-  const TAN = Math.tan(2.3 * Math.PI / 180), R0 = 0.85, L = 520, K = 22 * (0.08 + 0.92 * dark);
+  // [gapE] toned down: a lighthouse beam is a faint shaft in the sea haze at dusk, not a searchlight; the lamp a hard bright point
+  // that swells when a beam sweeps past the eye, without blowing the bloom out. dark^2: almost nothing by day.
+  // [gapE] The user: still too strong on this bright evening map, and it showed through the hill and the trees. Now a vague haze
+  // shaft (K 22 -> 1.5), cut off where the scene's depth is (on the FX stage: fx/stage.js), and shadowed beyond the first hill,
+  // cliff or tree canopy along its azimuth (a table marched once over the terrain from the lantern, 1 deg steps).
+  const d2 = dark * dark, TAN = Math.tan(2.3 * Math.PI / 180), R0 = 0.85, L = 520, K = 1.5 * (0.03 + 0.97 * d2);
+  const T = level.terrain, NB = 360, blk = new Float32Array(NB);
+  for (let k = 0; k < NB; k++) {
+    const th = k / NB * Math.PI * 2, dx = Math.cos(th), dz = -Math.sin(th); let d = L;
+    if (T) for (let r = 6; r < L; r += 3) { const px = x + dx * r, pz = z + dz * r, gh = T.height(px, pz), top = gh + (gh > seaY + 2.5 ? 11 : 0); if (top > y - 0.6 - r * TAN * 0.6) { d = r; break; } }
+    blk[k] = d;
+  }
+  const blkAt = (th) => { const f = ((th / (Math.PI * 2)) % 1 + 1) % 1 * NB, i = Math.floor(f) % NB, j = (i + 1) % NB, u = f - Math.floor(f); return blk[i] + (blk[j] - blk[i]) * u; };
   const lamp = new THREE.Vector3(x, y, z);
   const geo = new THREE.CylinderGeometry((R0) * 1.1, (R0 + L * TAN) * 1.1, L, 28, 1, false).translate(0, -L / 2, 0).rotateZ(Math.PI / 2);   // along +x from the lens, slightly outside the analytic cone
-  const H = new THREE.Vector4(0, seaY, 0.0016, 0.5), beams = [];
+  const H = new THREE.Vector4(0, seaY, 0.0016, 0.3), beams = [];   // [gapE] phase g 0.5 -> 0.3: little blaze down the beam
   for (const sgn of [1, -1]) {
-    const u = { uA: { value: lamp }, uD: { value: new THREE.Vector3(sgn, 0, 0) }, uCol: { value: col }, uB: { value: new THREE.Vector4(TAN, R0, L, K) }, uH: { value: H } };
+    const u = { uA: { value: lamp }, uD: { value: new THREE.Vector3(sgn, 0, 0) }, uCol: { value: col }, uB: { value: new THREE.Vector4(TAN, R0, L, K) }, uH: { value: H }, uBlk: { value: L } };
     const mat = new THREE.ShaderMaterial({ uniforms: u, vertexShader: BEAM_VS, fragmentShader: BEAM_FS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.FrontSide, fog: false });
     const m = new THREE.Mesh(geo, mat); m.position.copy(lamp); m.rotation.y = sgn > 0 ? 0 : Math.PI; m.frustumCulled = false; m.renderOrder = 6; m.name = 'coast:beam';
     level.root.add(m); beams.push({ m, u, sgn });
@@ -330,24 +350,36 @@ function beam(level, x, y, z) {
   const coreU = { uA: { value: lamp }, uS: { value: 7.5 }, uCol: { value: col }, uF: { value: new THREE.Vector3() } };
   const core = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: coreU, vertexShader: CORE_VS, fragmentShader: CORE_FS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
   core.frustumCulled = false; core.renderOrder = 7; core.name = 'coast:lampcore'; level.root.add(core);
-  const lensU = { uCol: { value: col }, uL: { value: new THREE.Vector3(6 + 24 * dark, 0, 0) } };
+  const lensU = { uCol: { value: col }, uL: { value: new THREE.Vector3(2 + 7 * d2, 0, 0) } };
   const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 1.7, 32, 8, true), new THREE.ShaderMaterial({ uniforms: lensU, fog: false,
     vertexShader: 'varying vec3 vN; varying vec3 vP; varying vec3 vWN; varying vec3 vWP; void main(){ vP = position; vN = normal; vWN = mat3(modelMatrix) * normal; vWP = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: LENS_FS }));
   lens.position.copy(lamp); lens.name = 'coast:lens'; level.root.add(lens);
   const W = 2 * Math.PI / 15, toC = new THREE.Vector3(), cp = new THREE.Vector3();   // one turn in 15 s: a flash every 7.5 s
+  // [gapE] on the FX stage (when the pipeline has one) so the rays can read the scene depth; the meshes take themselves off it
+  // once the map is unloaded (level.root gone)
+  let staged = false;
+  const stageUp = () => {
+    const st = level.fxStage; if (staged || !st) return; staged = true;
+    for (const b of beams) {
+      level.root.remove(b.m); st.add(b.m); st.adopt(b.m.material);
+      Object.assign(b.m.material, { blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
+      b.m.onBeforeRender = () => { if (!level.root) { b.m.visible = false; queueMicrotask(() => { b.m.removeFromParent(); b.m.material.dispose(); }); } };
+    }
+  };
   level.updaters.push((dt, t, cam) => {
+    stageUp();
     const a = (t || 0) * W, ca = Math.cos(a), sa = Math.sin(a); H.x = t || 0; lens.rotation.y = a;
     if (cam) cp.copy(cam.position); toC.copy(cp).sub(lamp); const dC = toC.length(); toC.divideScalar(dC || 1);
     let flash = 0;
     for (const b of beams) {
       b.m.rotation.y = a + (b.sgn > 0 ? 0 : Math.PI); b.u.uD.value.set(b.sgn * ca, 0, -b.sgn * sa);   // Object3D yaw a turns +x to (cos a, 0, -sin a)
-      const ax = toC.dot(b.u.uD.value);
-      flash += Math.pow(Math.max(ax, 0), 1400) * 1.0 + Math.pow(Math.max(ax, 0), 90) * 0.12;
+      const ax = toC.dot(b.u.uD.value), bl = blkAt(b.sgn > 0 ? a : a + Math.PI); b.u.uBlk.value = bl;
+      if (bl > dC * 0.97) flash += Math.pow(Math.max(ax, 0), 1400) * 1.0 + Math.pow(Math.max(ax, 0), 90) * 0.12;   // no flash from a beam the hill stops short of the eye
       // camera inside this cone: draw its far side, unoccluded, and integrate from the eye
       const along = ax * dC, inside = along > R0 / TAN && along < L && Math.sqrt(Math.max(dC * dC - along * along, 0)) < along * TAN;
-      b.m.material.side = inside ? THREE.BackSide : THREE.FrontSide; b.m.material.depthTest = !inside; b.u.uB.value.w = K * (inside ? 0.12 : 1);   // inside the beam: the air round the eye glows, it does not white out
+      b.m.material.side = inside ? THREE.BackSide : THREE.FrontSide; if (!staged) b.m.material.depthTest = !inside; b.u.uB.value.w = K * (inside ? 0.12 : 1);   // inside the beam: the air round the eye glows, it does not white out
     }
-    coreU.uF.value.set((2.5 + 14 * dark), flash * 34 * (0.3 + 0.7 * dark), flash * 0.5 * (0.3 + 0.7 * dark));
+    coreU.uF.value.set(0.6 + 3.4 * d2, flash * 6 * (0.15 + 0.85 * d2), flash * 0.12 * (0.15 + 0.85 * d2));
   });
 }
 
