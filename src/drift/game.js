@@ -1249,6 +1249,7 @@ export class Game {
     else if (!(this.run && this.run.fall)) v.y = this._air && this._air.live ? this._air.y : damp(v.y ?? v.groundY, v.groundY ?? 0, 30, dt);   // [coll] (the fall sets its own height); [isl4] the vertical model's height on `air` maps
     if (this._air && this._air.live) this.airFrame(dt, v);
     // feedback
+    if (v.propJolt) { this.shake = Math.max(this.shake, v.propJolt); if (v.propJolt > 0.2 && this.remote && this.remote.haptic) this.remote.haptic(Math.round(30 + v.propJolt * 160)); v.propJolt = 0; }   // [pg2] a heavy tire stack hit (propphys.js _carHit): a short jolt
     if (impactMax > 0.5) { this.shake = Math.max(this.shake, clamp(impactMax / 6, 0.15, 1)); this.audio.play(impactMax > 3 ? 'crash' : 'scrape', { intensity: clamp(impactMax / 8, 0.1, 1), wall: (MAPS[this.mapId].road || {}).barrier, pos: { x: this._hitX ?? v.x, y: (v.y || 0) + 0.4, z: this._hitZ ?? v.z } }); this._hitX = this._hitZ = undefined; this._woke && navigator.vibrate && navigator.vibrate(impactMax > 3 ? 80 : 20); }
     { // [hx] the phone controller: a hit is one jolt sized by the impact (at most 4 a second unless a harder one comes); a wall
       // scrape is a grind (wl) and wheels on a kerb a patter (kb), both streamed with the dash below
@@ -1259,7 +1260,7 @@ export class Game {
     for (const e of sc.events) { if (!this.run.free) this.hud.popup(e.text, e.kind); this.audio.play(e.kind === 'bank' || e.kind === 'bonus' ? 'bank' : e.kind === 'fail' ? 'fail' : 'combo', { intensity: clamp(sc.mult / 4, 0.25, 1) }); }
     sc.events.length = 0;
     this.level.onSoftHit = (k, broke) => this.audio.play('cone', { intensity: broke ? 0.75 : 0.22 + 0.3 * k, pos: { x: v.x, y: (v.y || 0) + 0.3, z: v.z } });
-    this.level.onPropHit = (kind, k, b) => { if (kind === 'stack' || kind === 'tire') this.audio.play('tirewall', { intensity: 0.15 + 0.5 * k, pos: { x: b.x, y: b.cy, z: b.z } }); };   // [props] a tire stack's rubbery thump (cones: the cone callback below; barriers: the car's impact thud)
+    this.level.onPropHit = (kind, k, b) => { if (kind === 'stack' || kind === 'tire') this.audio.play('tirewall', { intensity: kind === 'stack' ? 0.22 + 0.78 * k : 0.12 + 0.55 * k, pos: { x: b.x, y: b.cy, z: b.z } }); };   // [pg2] heavier for a stack; [props] a tire stack's rubbery thump (cones: the cone callback below; barriers: the car's impact thud)
     updateCones(this.level, dt, v, () => { this.audio.play('cone', { intensity: 0.7 }); });   // [score2] no CONE bonus popup: only named bonuses and multipliers pop up
     this.syncCar(dt);
     // exhaust + audio

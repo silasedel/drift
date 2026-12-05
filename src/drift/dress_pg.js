@@ -6,10 +6,15 @@
 import * as THREE from 'three';
 import { frame, hash, boxesMesh, instProp, scatterTrees } from './dress_kit.js';
 import { addTireStack } from './propphys.js';
-import { PG, LANE_SECTIONS } from './maps_pg.js';
+import { PG, LANE_SECTIONS, zigPath, zigCones } from './maps_pg.js';
 import { roadWear } from './road_decals.js';
+import { Kit, placeKit, kitMaterials, signTex, floodMast, raceControl, gantry, garages, canopy, marshalHut, lightbar } from './pg_kit.js';   // [pg2]
 
 const D2R = Math.PI / 180, TAU = Math.PI * 2;
+// [pg2] every decal on the pad draws BEFORE the tire marks (fx/skid.js, renderOrder -5): the marks multiply over paint, the sealed
+// skidpad discs and the wear like rubber over a painted surface. At renderOrder 1 the near-opaque sealed discs were drawn over
+// the marks, so donuts on the skidpads left nothing visible.
+const DECAL_ORDER = -9;
 
 export async function dressPG(level, A) {
   const { tr, P } = frame(level), road = level.road, y0 = tr.y(tr.s0 + 100), stats = level.pgStats = {};
@@ -49,6 +54,28 @@ export async function dressPG(level, A) {
     rect(white, sl.s0 - 30, sl.t - 9, sl.s0 - 22, sl.t + 9, 0.3);
     for (let k = 0; k < 3; k++) { const pts = []; for (let s = sl.s0 - 10; s <= s1 + 10; s += 1.5) pts.push([s, sl.t + Math.sin((s - sl.s0) / sl.step * Math.PI + k * 0.3) * (sl.step * 0.17 + k * 0.4)]); ribbon(rubber, pts, 0.3, 0.016); }
   }
+  // ---- [pg2] the drift slaloms: start box, guide line (blue dashes, the drift line's style), the corridor's rough outline
+  // (hand-painted white dashes that wander a little), a clipping box under each apex cone, red hatching on the outside of
+  // each apex, a finish box with a chequered band, and the rubber of the cars that ran it
+  const zigTexts = [];
+  for (const [zi, z] of PG.zig.entries()) {
+    const path = zigPath(z, 1), end = path[path.length - 1].d, hw = z.hw, at = (d) => path[Math.max(0, Math.min(path.length - 1, Math.round(d)))];
+    const offPts = (d0, d1, o, wob = 0) => { const out = []; for (let d = d0; d <= d1; d++) { const q = at(d), w = wob ? (hash(d * 0.37 + zi * 9 + o) - 0.5) * wob : 0; out.push([q.s + q.ns * (o + w), q.t + q.nt * (o + w)]); } return out; };
+    const quadD = (M, d, o0, o1, l0, l1, up = 0.012) => { const q = at(d), c = (a, b) => [q.s + q.ds * a + q.ns * b, q.t + q.dt * a + q.nt * b]; quadST(M, c(l0, o0), c(l1, o0), c(l1, o1), c(l0, o1), [0, 0, 1, 0, 1, 1, 0, 1], up); };
+    dashed(blue, offPts(10, end - 10, 0), 0.35, 4, 2);
+    for (const e of [-1, 1]) dashed(white, offPts(8, end - 8, e * hw, 0.35), 0.22, 2.6, 1.8);
+    for (const [d0, d1] of [[0, 7], [end - 7, end]]) { const a = offPts(d0, d1, -hw), b = offPts(d0, d1, hw); ribbon(white, a, 0.3); ribbon(white, b, 0.3); ribbon(white, [a[0], b[0]], 0.4); ribbon(white, [a[a.length - 1], b[b.length - 1]], 0.4); }   // start and finish boxes
+    for (let k = 0; k < Math.round(2 * hw / 0.75); k++) for (const r of [0, 1]) quadD((k + r) % 2 ? black : white, end - 7, -hw + k * 0.75, -hw + (k + 1) * 0.75, r * 0.75 - 1.5, r * 0.75 - 0.75, 0.013);   // chequered band on the finish line
+    for (const [s, t, role] of zigCones(z)) if (role === 'apex') fill(white, s - 1.4, t - 1.4, s + 1.4, t + 1.4, 0.013);   // clipping boxes
+    for (let i = 1; i < z.pts.length - 1; i++) {   // the outside of each apex: a red hatched zone
+      let best = 0, bd = 1e9; path.forEach((q, j) => { const dd = Math.hypot(q.s - z.pts[i][0], q.t - z.pts[i][1]); if (dd < bd) { bd = dd; best = j; } });
+      const side = -(Math.sign(path[best].k) || 1), inner = offPts(best - 9, best + 9, side * (hw + 0.9)), outer = offPts(best - 9, best + 9, side * (hw + 3.6));
+      ribbon(red, inner, 0.25); ribbon(red, outer, 0.25); ribbon(red, [inner[0], outer[0]], 0.25); ribbon(red, [inner[inner.length - 1], outer[outer.length - 1]], 0.25);
+      for (let k = 1; k < inner.length - 2; k += 2) ribbon(red, [inner[k], outer[Math.min(outer.length - 1, k + 2)]], 0.2);
+    }
+    for (let k = 0; k < 5; k++) { const sw = (hash(k + zi * 7) - 0.5) * 1.6, lane = (k % 2 ? 1 : -1) * 0.78, pts = []; for (let d = 4; d <= end - 4; d += 1.5) { const q = at(d), o = lane + sw - Math.sign(q.k) * Math.min(2.2, Math.abs(q.k) * 22); pts.push([q.s + q.ns * o, q.t + q.nt * o]); } ribbon(rubber, pts, 0.28 + hash(k * 3.1) * 0.12, 0.016); }   // rubber: the rears swing wide through each apex
+    const p0 = at(3.5), p1 = at(end - 3.5); zigTexts.push([z.name, z.label, z.pts[0][1]], ['START', p0.s, p0.t, 0.72, Math.atan2(p0.dt, p0.ds)], ['FINISH', p1.s, p1.t, 0.66, Math.atan2(p1.dt, p1.ds)]);
+  }
   // ---- gymkhana box: its outline, a stop box, gate marks (the cones are PG_CONES)
   const G = PG.gym; rect(white, G.s0, G.t0, G.s1, G.t1, 0.3); rect(red, G.s1 - 14, G.t1 - 18, G.s1 - 2, G.t1 - 6, 0.25);
   ribbon(white, arc(G.s0 + 40, G.t0 + 36, 7, 0, 360, 2), 0.15);
@@ -74,37 +101,36 @@ export async function dressPG(level, A) {
     const kv = curv(k); if (Math.abs(kv) < 0.018) continue;
     const sd = kv > 0 ? 1 : -1;   // turning toward +t: the inside is +t
     if (k % 2 === 0) { const a = off(k, sd * (half - 0.6)), b = off((k + 2) % N, sd * (half - 0.6)); ribbon((k >> 1) % 2 ? red : white, [a, b], 1.1, 0.014); }   // curb paint on the inside
-    if (tyre && k % 1 === 0) {   // a wall of stacks round the outside, 3 high
+    if (tyre && k % 1 === 0) {   // a wall of stacks round the outside, 5 high (52 kg each, strapped: propphys.js) [pg2]
       const p0 = off(k, -sd * (half + 3.2)), p1 = off((k + 1) % N, -sd * (half + 3.2));
-      for (const f of [0, 0.5]) { const w = P(p0[0] + (p1[0] - p0[0]) * f, p0[1] + (p1[1] - p0[1]) * f); addTireStack(level, { x: w.x, y: y0, z: w.z, yaw: hash(k + f) * TAU, n: 3, H: 0.21, part: { geometry: tyre.geometry, material: tyre.material } }); stacks++; }
+      for (const f of [0, 0.5]) { const w = P(p0[0] + (p1[0] - p0[0]) * f, p0[1] + (p1[1] - p0[1]) * f); addTireStack(level, { x: w.x, y: y0, z: w.z, yaw: hash(k + f) * TAU, n: 5, H: 0.21, part: { geometry: tyre.geometry, material: tyre.material } }); stacks++; }
     }
   }
   // a start box and arrows on the loop's first straight
   { const k = 4, a = off(k, -half), b = off(k, half); ribbon(white, [a, b], 0.6); }
   stats.loopStacks = stacks;
   // ---- painted names in front of each exercise (they read the right way from the start)
-  const texts = [['SKIDPAD  R40', PG.skid[0].s - PG.skid[0].r - 10, PG.skid[0].t], ['SKIDPAD  R25', PG.skid[1].s - PG.skid[1].r - 10, PG.skid[1].t], ['R15', PG.skid[2].s - PG.skid[2].r - 8, PG.skid[2].t],
+  const texts = [['SKIDPAD  R40', PG.skid[0].s - PG.skid[0].r - 10, PG.skid[0].t],
     ['FIGURE  8', PG.eight.s - 2 * PG.eight.r - 9, PG.eight.t], ['SLALOM  18 M', PG.slalom[0].s0 - 40, PG.slalom[0].t], ['SLALOM  12 M', PG.slalom[1].s0 - 40, PG.slalom[1].t],
     ['GYMKHANA', G.s0 - 9, (G.t0 + G.t1) / 2], ['DRIFT LINE', D.s + D.r * Math.cos(D.a0 * D2R) - 16, D.t + D.r * Math.sin(D.a0 * D2R)], ['HANDLING LOOP', PG.loop[0][0] - 14, PG.loop[0][1] + 20],
-    ['CIRCLE  R30', PG.circle.s - PG.circle.r - 10, PG.circle.t], ['LANE CHANGE', PG.lane.s0 - 14, PG.lane.t + 1.8], ['BRAKE', PG.brake.wet[0] - 80, (PG.brake.t0 + PG.brake.t1) / 2]];
+    ...zigTexts, ['LANE CHANGE', PG.lane.s0 - 14, PG.lane.t + 1.8], ['BRAKE', PG.brake.wet[0] - 80, (PG.brake.t0 + PG.brake.t1) / 2]];
   // road-marking lettering: drawn tall (stretched 2.6x along the direction of travel, so it reads from a low driver's eye),
   // worn by traffic: speckled, streaked and chipped where the wheels run
-  if (typeof document !== 'undefined') for (const [txt, s, t] of texts) {
+  if (typeof document !== 'undefined') for (const [txt, s, t, sc = 1, rot = 0] of texts) {   // [pg2] sc: size, rot: turned (radians) to a slalom's direction
     const c = document.createElement('canvas'); c.width = 1024; c.height = 400; const g = c.getContext('2d');
     g.save(); g.scale(1, 2.6); g.fillStyle = '#f2f0e8'; g.font = '900 130px "Arial Narrow", "Helvetica Neue", Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, 512, 77); g.restore();
     g.globalCompositeOperation = 'destination-out';
     for (let k = 0; k < 2600; k++) { const x = hash(k * 1.3 + s) * 1024, y = hash(k * 2.7 + t) * 400, r = 0.6 + hash(k * 5.1) * 2.8; g.globalAlpha = 0.35 + 0.6 * hash(k * 7.7); g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); }
     for (let k = 0; k < 40; k++) { const x = (hash(k * 3.3 + s) < 0.5 ? 300 : 700) + (hash(k * 9.1) - 0.5) * 160; g.globalAlpha = 0.25 + 0.3 * hash(k); g.fillRect(x, 0, 2 + hash(k * 4.4) * 10, 400); }   // wheel-track wear
-    const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 16; const p = P(s, t), len = 2.6 * txt.length / 1.9 + 3;
+    const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 16; const p = P(s, t), len = (2.6 * txt.length / 1.9 + 3) * sc;
     const m = new THREE.Mesh(new THREE.PlaneGeometry(len, len * 400 / 1024), new THREE.MeshStandardMaterial({ map: tx, transparent: true, opacity: 0.92, depthWrite: false, roughness: 0.62, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
-    m.rotation.set(-Math.PI / 2, 0, -p.h + Math.PI); m.position.set(p.x, y0 + 0.014, p.z); m.renderOrder = 1; m.receiveShadow = true; m.name = "pg:text"; level.root.add(m);
+    m.rotation.set(-Math.PI / 2, 0, -p.h + Math.PI + rot); m.position.set(p.x, y0 + 0.014, p.z); m.renderOrder = DECAL_ORDER; m.receiveShadow = true; m.name = "pg:text"; level.root.add(m);
   }
   // pit lane lines
   ribbon(white, [[128, 91.6], [204, 91.6]], 0.2); ribbon(yellow, [[204, 91.6], [222, 72]], 0.3); ribbon(yellow, [[110, 72], [128, 91.6]], 0.3);
   // paving lanes: the pad was laid in 6 m strips along its length, each a slightly different batch (lighter, darker, warmer)
   for (let k = -20; k < 20; k++) fill(hash(k * 3.7) < 0.5 ? laneL : laneD, 30, k * 6, 888, k * 6 + 6, 0.003);
   // ---- [pg] new drills: the constant-radius circle, the lane change, the braking lane with its wetted zone
-  const C = PG.circle; sealed.push([C.s, C.t, C.r + 6]); ribbon(white, arc(C.s, C.t, C.r, 0, 360, 2), 0.45); dashed(yellow, arc(C.s, C.t, C.r - 3, 0, 360, 2), 0.18, 2, 3); rubberRing(C.s, C.t, C.r - 1.2, 211);
   for (const [ls0, ls1, lt, w] of LANE_SECTIONS) { ribbon(white, [[ls0, lt - w / 2 - 0.3], [ls1, lt - w / 2 - 0.3]], 0.15); ribbon(white, [[ls0, lt + w / 2 + 0.3], [ls1, lt + w / 2 + 0.3]], 0.15); }
   ribbon(white, [[PG.lane.s0 - 2, PG.lane.t - 2.5], [PG.lane.s0 - 2, PG.lane.t + 2.5]], 0.5);
   { const pts = []; for (let s = PG.lane.s0 - 10; s <= PG.lane.s0 + 70; s += 1) { const u = s - PG.lane.s0, off = u < 15 ? 0 : u < 28.5 ? 3.6 * (0.5 - 0.5 * Math.cos((u - 15) / 13.5 * Math.PI)) : u < 39.5 ? 3.6 : u < 52 ? 3.6 * (0.5 + 0.5 * Math.cos((u - 39.5) / 12.5 * Math.PI)) : 0; pts.push([s, PG.lane.t + off]); } for (const o of [-0.78, 0.78]) ribbon(rubber, pts.map(([s, t]) => [s, t + o]), 0.26, 0.016); }
@@ -138,17 +164,17 @@ export async function dressPG(level, A) {
   try { stats.wear = await roadWear(level, A, { s0: 40, s1: 880, edge: false, patches: 26, patchScale: 2.6, snakes: 70, snakeLen: [10, 40], tMax: 116, patchSet: 'asphalt_worn', patchColor: 0x84817e, seed: 9 }); } catch (e) { console.warn('[pg] wear failed', e); }   // [artd] patches a shade lighter (they read as a grid of dark slabs)
   // ---- build the decals
   const mask = await A.loadTexSet('paint_line').catch(() => null), am = mask && mask.alphaMap ? mask.alphaMap.clone() : null; if (am) { am.wrapS = am.wrapT = THREE.RepeatWrapping; am.needsUpdate = true; }
-  const build = (M, mat, name) => { if (!M.idx.length) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(M.pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(M.uv, 2)); g.setIndex(M.idx); g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.renderOrder = 1; m.name = name; level.root.add(m); };
+  const build = (M, mat, name) => { if (!M.idx.length) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(M.pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(M.uv, 2)); g.setIndex(M.idx); g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.renderOrder = DECAL_ORDER; m.name = name; level.root.add(m); };
   const paint = (hex, op) => new THREE.MeshStandardMaterial({ color: hex, roughness: 0.62, transparent: true, opacity: op, alphaMap: am, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide });
-  build(white, paint(0xf4f2ea, 0.96), 'pg:white'); build(yellow, paint(0xf0b820, 0.94), 'pg:yellow'); build(red, paint(0xc42a20, 0.94), 'pg:red'); build(blue, paint(0x2a6ad0, 0.95), 'pg:blue');
+  build(black, paint(0x16171a, 0.92), 'pg:black'); build(white, paint(0xf4f2ea, 0.96), 'pg:white'); build(yellow, paint(0xf0b820, 0.94), 'pg:yellow'); build(red, paint(0xc42a20, 0.94), 'pg:red'); build(blue, paint(0x2a6ad0, 0.95), 'pg:blue');
   // [artd] rubber laid in streaks along the track (the tread's ribs, uneven pressure), soft at its sides, not a flat black band
   const rubA = (() => { const c = document.createElement('canvas'); c.width = 256; c.height = 32; const g = c.getContext('2d'), im = g.createImageData(256, 32);
     for (let j = 0; j < 32; j++) { const v = j / 31, side = Math.min(1, Math.sin(v * Math.PI) * 1.6), rib = 0.55 + 0.45 * hash(j * 3.7 + 1); for (let i = 0; i < 256; i++) { const along = 0.6 + 0.4 * Math.sin(i * 0.05 + j * 0.3) * Math.sin(i * 0.013 + 1.3) + (hash(i * 0.71 + j * 13.1) - 0.5) * 0.35, a = Math.max(0, Math.min(1, side * rib * along)), o = (j * 256 + i) * 4; im.data[o] = im.data[o + 1] = im.data[o + 2] = a * 255; im.data[o + 3] = 255; } }
     g.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(0.25, 1); return t; })();
   build(rubber, new THREE.MeshBasicMaterial({ color: 0x050505, transparent: true, opacity: 0.5, alphaMap: rubA, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, side: THREE.DoubleSide }), 'pg:rubber');
   build(gloss, new THREE.MeshStandardMaterial({ color: 0x0a0b0c, roughness: 0.05, metalness: 0, transparent: true, opacity: 0.45, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), 'pg:wet');
-  build(laneL, new THREE.MeshBasicMaterial({ color: 0xfff4e0, transparent: true, opacity: 0.045, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), 'pg:lanesL');
-  build(laneD, new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.05, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), 'pg:lanesD');
+  build(laneL, new THREE.MeshBasicMaterial({ color: 0xfff4e0, transparent: true, opacity: 0.032, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), 'pg:lanesL');
+  build(laneD, new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.035, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), 'pg:lanesD');
   // sealed low-grip skidpad surfaces: polished dark asphalt (the pad's own texture, darker and glossy) with a feathered edge
   if (sealed.length && typeof document !== 'undefined') {
     const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'), gr = g.createRadialGradient(128, 128, 90, 128, 128, 128); gr.addColorStop(0, '#fff'); gr.addColorStop(0.75, '#ddd'); gr.addColorStop(1, '#000'); g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
@@ -159,8 +185,8 @@ export async function dressPG(level, A) {
     for (const [cs, ct, rr] of sealed) { const n = 64, base = pos.length / 3, c0 = W(cs, ct, 0.005); pos.push(...c0); uv.push(c0[0] / 4, c0[2] / 4); uv1.push(0.5, 0.5);
       for (let k = 0; k <= n; k++) { const a = k / n * TAU, p = W(cs + rr * Math.cos(a), ct + rr * Math.sin(a), 0.005); pos.push(...p); uv.push(p[0] / 4, p[2] / 4); uv1.push(0.5 + 0.5 * Math.cos(a), 0.5 + 0.5 * Math.sin(a)); if (k) idx.push(base, base + k + 1, base + k); } }
     const g2 = new THREE.BufferGeometry(); g2.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g2.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g2.setAttribute('uv1', new THREE.Float32BufferAttribute(uv1, 2)); g2.setIndex(idx); g2.computeVertexNormals();
-    const m = new THREE.Mesh(g2, new THREE.MeshStandardMaterial({ map: aset && aset.map, normalMap: aset && aset.normalMap, normalScale: new THREE.Vector2(0.35, 0.35), color: 0x4c4c4e, roughness: 0.14, metalness: 0, alphaMap: fe, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
-    m.receiveShadow = true; m.renderOrder = 1; m.name = 'pg:sealed'; level.root.add(m); stats.sealed = sealed.length;
+    const m = new THREE.Mesh(g2, new THREE.MeshStandardMaterial({ map: aset && aset.map, normalMap: aset && aset.normalMap, normalScale: new THREE.Vector2(0.45, 0.45), color: 0x58585a, roughness: 0.3, metalness: 0, envMapIntensity: 0.6, alphaMap: fe, transparent: true, opacity: 0.85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));   // [pg2] polished, not a blue pond: rougher, less sky in it
+    m.receiveShadow = true; m.renderOrder = DECAL_ORDER; m.name = 'pg:sealed'; level.root.add(m); stats.sealed = sealed.length;
   }
   stats.decals = (white.idx.length + yellow.idx.length + red.idx.length + blue.idx.length + rubber.idx.length + gloss.idx.length) / 3;
 
@@ -170,62 +196,93 @@ export async function dressPG(level, A) {
   const box = (s, t, up, ls, lt, h, hex, yaw = 0) => { const p = P(s, t); boxes.push([p.x, y0 + up + h / 2, p.z, lt, h, ls, p.h + yaw, hex]); };
   const solidBox = (s, t, ls, lt, yaw = 0) => { const p = P(s, t); solids.push({ x: p.x, z: p.z, hx: lt / 2, hz: ls / 2, yaw: p.h + yaw }); };
   const pole = (s, t, r = 0.25) => { const p = P(s, t); solids.push({ x: p.x, z: p.z, r, rigid: true }); };
-  const glass = new THREE.MeshStandardMaterial({ color: 0x1c2630, roughness: 0.06, metalness: 0.9, envMapIntensity: 1.4 }), glassBoxes = [];
-  const gbox = (s, t, up, ls, lt, h) => { const p = P(s, t); glassBoxes.push([p.x, y0 + up + h / 2, p.z, lt, h, ls, p.h, 0xffffff]); };
-  // the driving centre: a glazed ground floor, a white upper floor cantilevered toward the pad with a ribbon window, a thin roof
-  { const s = 80, t = 112;
-    gbox(s, t, 0, 46, 13, 4.2); for (let k = 0; k <= 12; k++) box(s - 23 + k * 46 / 12, t - 6.55, 0, 0.18, 0.18, 4.2, 0x9aa0a6);
-    box(s + 2, t - 1.5, 4.2, 52, 18, 4.0, 0xeceae6); gbox(s + 2, t - 10.55, 5.2, 50, 0.1, 1.9); box(s + 2, t - 2, 8.2, 56, 22, 0.35, 0x8a9096);
-    for (const ds of [-25, -8, 8, 25]) { box(s + ds, t - 10.5, 0, 0.35, 0.35, 8.2, 0x8a9096); pole(s + ds, t - 10.5, 0.25); }
+  // [pg2] the set pieces are pg_kit.js objects built like the real thing (masts, race control, timing gantry, pit garages and
+  // canopy, marshal posts); the buildings that stay simple take its textured materials (board-marked concrete, cladding)
+  const KM = await kitMaterials(A), face = (t) => (t > 0 ? Math.PI / 2 : -Math.PI / 2);   // yaw offset that turns a kit's +z toward the pad
+  const at = (s, t, yawOff = face(t), up = 0) => { const p = P(s, t); return [p.x, y0 + up, p.z, p.h + yawOff]; };
+  const signMesh = (tex, w, h, s, t, up, yawOff, emissive = 0.12) => { if (!tex) return; const p = P(s, t), m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.45, metalness: 0.1, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: emissive })); m.position.set(p.x, y0 + up, p.z); m.rotation.y = p.h + yawOff; m.name = 'pg:sign'; level.root.add(m); };
+  // a point in a kit's own frame (x across, z toward the pad) placed at (s0, t0) facing the pad: back to (s, t)
+  const kitST = (s0, t0, x, z) => (t0 > 0 ? [s0 - x, t0 - z] : [s0 + x, t0 + z]);
+  // the driving centre: a glazed ground floor with a mullion grid, a white upper floor cantilevered toward the pad with a ribbon
+  // window, a thin roof with the centre's name on its fascia, an entrance canopy
+  { const s = 80, t = 112, k = new Kit();
+    k.box(KM.concDark, 0, 0.12, 0, 47, 0.24, 14); k.box(KM.glass, 0, 2.2, 0, 46, 4.2, 13);
+    for (let x = -23; x <= 23.01; x += 1.53) { k.box(KM.trim, x, 2.2, 6.53, 0.09, 4.2, 0.12); } for (let z = -6.5; z <= 6.51; z += 1.63) for (const e of [-1, 1]) k.box(KM.trim, e * 23.03, 2.2, z, 0.12, 4.2, 0.09);
+    k.box(KM.trim, 0, 2.75, 6.55, 46, 0.08, 0.14); k.box(KM.dark, 0, 2.0, -0.5, 45, 3.8, 11);
+    k.box(KM.whiteFlat, -2, 6.2, 1.5, 52, 4.0, 18); k.box(KM.glass, -2, 6.15, 10.55, 50, 1.9, 0.1); for (let x = -27; x <= 23.01; x += 1.25) k.box(KM.trim, x, 6.15, 10.62, 0.07, 1.9, 0.08);
+    k.box(KM.trim, -2, 5.15, 10.62, 50.2, 0.08, 0.14); k.box(KM.trim, -2, 7.15, 10.62, 50.2, 0.08, 0.14);
+    k.box(KM.whiteFlat, -2, 8.375, 2, 56, 0.35, 22); k.box(KM.steel, -2, 8.4, 13.02, 56, 0.6, 0.06);
+    for (const x of [-25, -8, 8, 25]) { k.box(KM.steel, -x, 4.1, 10.5, 0.35, 8.2, 0.35); pole(s + x, t - 10.5, 0.25); }
+    k.box(KM.whiteFlat, -6, 4.3, 8.8, 6, 0.2, 4.2); for (const e of [-1, 1]) k.box(KM.steel, -6 + e * 2.8, 2.1, 10.7, 0.12, 4.2, 0.12);   // entrance canopy
+    stats.centreTris = placeKit(level, k, 'pg:centre', [at(s, t)]);
+    signMesh(signTex('DRIVER  TRAINING  CENTER', { w: 2048, h: 120, bg: '#24282d', stripe: '#c42a20', size: 0.78 }), 34, 0.56, ...kitST(s, t, -2, 13.06), 8.4, face(t));
     solidBox(s, t, 46, 13);
-    // the timing tower: slim concrete shaft, glazed cab, a dark display panel toward the pad
-    box(118, 98, 0, 4, 4, 15, 0xd4d2cc); gbox(118, 98, 15, 5.4, 5.4, 3.0); box(118, 98, 18, 6, 6, 0.4, 0x8a9096); box(118, 95.85, 9, 3.6, 0.15, 4.8, 0x101214); solidBox(118, 98, 4, 4);
   }
-  // the pit lane: a steel roof on columns, eight garages behind, a low pit wall with plain coloured banners (no logos)
-  { const s0 = 130, s1 = 200;
-    box((s0 + s1) / 2, 98, 5.2, s1 - s0, 13, 0.35, 0x9aa2aa); for (let s = s0; s <= s1; s += 11.5) { box(s, 92.3, 0, 0.3, 0.3, 5.2, 0x7a8288); pole(s, 92.3, 0.22); }
-    for (let k = 0; k < 8; k++) { const gs = s0 + 4.4 + k * 8.75; box(gs, 111.5, 0, 8.5, 15, 6, 0xd6d8da); box(gs, 103.95, 0.2, 7, 0.3, 4.4, k % 2 ? 0x5c6872 : 0x46525c); }
-    solidBox((s0 + s1) / 2, 111.5, s1 - s0, 15);
-    for (let k = 0; k < 12; k++) { const s = s0 + 3 + k * 6; box(s, 88, 0, 5.6, 0.3, 1.1, 0xb8bcc0); box(s, 87.8, 0.15, 5.4, 0.06, 0.8, [0x1f4aa0, 0xd02a20, 0xf0f0ec, 0x222428][k % 4]); }
-    solidBox((s0 + s1) / 2 + 0.5, 88, 72, 0.3);
+  // race control: the glass-fronted tower by the pit entry
+  { const s = 118, t = 98; stats.towerTris = placeKit(level, raceControl(KM), 'pg:raceControl', [at(s, t)]);
+    signMesh(signTex('RACE  CONTROL', { w: 1024, h: 110, bg: '#24282d', size: 0.86 }), 9.2, 0.5, ...kitST(s, t, 0, 7.08), 16.7, face(t), 0.25);
+    signMesh(signTex('PROVING GROUND', { w: 1024, h: 512, bg: '#06080a', fg: '#e8f0ff', stripe: '#c42a20', size: 1.15 }), 4.3, 2.2, ...kitST(s, t, 0, 3.13), 6.6, face(t), 0.5);
+    solidBox(s, t, 6.4, 6.4); { const [ss, tt] = kitST(s, t, 4.2, 0); solidBox(ss, tt, 1.6, 6.2); }
   }
-  // the start gantry over the start straight: two lattice legs, a truss, the venue's name both ways
-  { const gs = 118, half = 36, h = 7.2;
-    for (const e of [-1, 1]) { for (const [ds, dt] of [[-0.6, -0.6], [0.6, -0.6], [-0.6, 0.6], [0.6, 0.6]]) box(gs + ds, e * half + dt, 0, 0.16, 0.16, h + 1.6, 0x9aa0a6); for (let y = 0.6; y < h; y += 1.4) box(gs, e * half, y, 1.4, 1.4, 0.08, 0x8a9096); solidBox(gs, e * half, 1.4, 1.4); }
-    for (const dy of [h, h + 1.5]) for (const ds of [-0.6, 0.6]) box(gs + ds, 0, dy, 0.14, 2 * half + 1.2, 0.14, 0x9aa0a6);
-    for (let t = -half; t <= half; t += 2) box(gs, t, h, 1.2, 0.08, 1.5, 0x8a9096);
-    box(gs, 0, h - 1.6, 0.3, 26, 2.6, 0x1a1d22);
-    if (typeof document !== 'undefined') { const c = document.createElement('canvas'); c.width = 1024; c.height = 100; const g = c.getContext('2d'); g.fillStyle = '#1a1d22'; g.fillRect(0, 0, 1024, 100); g.fillStyle = '#f2f0ea'; g.font = '800 70px "Helvetica Neue", Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('PROVING  GROUND', 512, 54); g.fillStyle = '#d02a20'; g.fillRect(0, 92, 1024, 8);
-      const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8;
-      for (const e of [-1, 1]) { const p = P(gs + e * 0.17, 0), m = new THREE.Mesh(new THREE.PlaneGeometry(25.6, 2.5), new THREE.MeshStandardMaterial({ map: tx, roughness: 0.5, emissive: 0xffffff, emissiveMap: tx, emissiveIntensity: 0.15 })); m.position.set(p.x, y0 + h - 1.6 + 1.3, p.z); m.rotation.y = p.h + (e < 0 ? Math.PI : 0); level.root.add(m); } }
+  // the pit lane: steel canopy on I-beams over the lane, eight garages with roller shutters and box numbers, a concrete pit wall
+  // with a debris fence and plain coloured banners (no logos)
+  { const s0 = 130, s1 = 200, sm = (s0 + s1) / 2;
+    stats.pitTris = placeKit(level, canopy(KM, s1 - s0, 13, 5.2, 11.5), 'pg:canopy', [at(sm, 92.3, -Math.PI / 2)]);
+    for (let s = s0; s <= s1; s += 11.5) pole(s, 92.3, 0.22);
+    placeKit(level, garages(KM, 8, 8.75, 15, 6), 'pg:garages', [at(sm, 111.5)]);
+    for (let k = 0; k < 8; k++) { const gs = s0 + 4.4 + k * 8.75; signMesh(signTex(String(k + 1), { w: 128, h: 128, bg: '#24282d', size: 1 }), 0.9, 0.9, gs, 111.5 - 7.6, 5.4, face(111.5), 0.1); }
+    solidBox(sm, 111.5, s1 - s0, 15);
+    const wall = new Kit(), L = s1 - s0 + 2;
+    wall.box(KM.conc, 0, 0.55, 0, L, 1.1, 0.4); for (let x = -L / 2; x < L / 2; x += 2) wall.box((Math.round(x / 2) % 2) ? KM.red : KM.whiteFlat, x + 1, 1.12, 0, 2, 0.04, 0.42);   // painted top edge
+    for (let x = -L / 2; x <= L / 2 + 0.01; x += 3) { wall.box(KM.galv, x, 2.2, -0.1, 0.07, 2.2, 0.07); } wall.box(KM.galv, 0, 3.28, -0.1, L, 0.05, 0.05); wall.panel(KM.fence, 0, 2.2, -0.1, L, 2.1); wall.panel(KM.fence, 0, 2.2, -0.1, L, 2.1, Math.PI);
+    placeKit(level, wall, 'pg:pitwall', [at(sm + 1, 88)]);
+    const ban = new Kit(); for (let k = 0; k < 12; k++) ban.box([KM.blue, KM.red, KM.whiteFlat, KM.steel][k % 4], -L / 2 + 3 + k * 6, 0.6, 0.22, 5.4, 0.7, 0.03);
+    placeKit(level, ban, 'pg:banners', [at(sm + 1, 88)], { cast: false });
+    solidBox(sm + 0.5, 88, 72, 0.4);
   }
-  // the grandstand on the pad's left by the start: eight tiers under a cantilever roof, stairs, a back wall
-  { const s0 = 55, s1 = 165, tb = -104;
-    for (let k = 0; k < 8; k++) { const t = tb - k * 1.1, up = k * 0.55; box((s0 + s1) / 2, t, 0, s1 - s0, 1.1, up + 0.55, 0xb8b8b4); box((s0 + s1) / 2, t + 0.25, up + 0.55, s1 - s0 - 0.4, 0.45, 0.42, k % 3 ? 0x2a5aa8 : 0x1f4a8a); }
-    box((s0 + s1) / 2, tb - 9.5, 0, s1 - s0, 0.4, 7.5, 0xc8c8c4); box((s0 + s1) / 2, tb - 5, 7.5, s1 - s0 + 2, 11, 0.3, 0x9aa2aa);
-    for (let s = s0; s <= s1; s += 20) box(s, tb - 9.2, 0, 0.4, 0.4, 7.5, 0x7a8288);
-    for (const s of [s0 + 37, s0 + 73]) box(s, tb - 4.4, 0, 1.4, 8.8, 0.3, 0x9a9a96);
-    box((s0 + s1) / 2, tb + 0.6, 0, s1 - s0, 0.25, 1.0, 0xd8d8d4); solidBox((s0 + s1) / 2, tb - 4.6, s1 - s0, 10.6);
+  // the start / timing gantry over the start straight: lattice towers, a box truss, the board both ways, timing display, start lights
+  { const gs = 118, span = 74, H = 7.4;
+    stats.gantryTris = placeKit(level, gantry(KM, span, H), 'pg:gantry', [at(gs, 0, Math.PI)]);
+    for (const e of [-1, 1]) solidBox(gs, e * span / 2, 2.2, 2.2);
+    const tx = signTex('PROVING  GROUND', { w: 2048, h: 200, bg: '#15181c', stripe: '#c42a20', size: 1.3 });
+    for (const e of [-1, 1]) { const p = P(gs - e * 0.17, 0); if (tx) { const m = new THREE.Mesh(new THREE.PlaneGeometry(25.6, 2.4), new THREE.MeshStandardMaterial({ map: tx, roughness: 0.45, emissive: 0xffffff, emissiveMap: tx, emissiveIntensity: 0.18 })); m.position.set(p.x, y0 + H - 1.25, p.z); m.rotation.y = p.h + (e > 0 ? Math.PI : 0); level.root.add(m); } }
+    const clock = signTex('00:58.412', { w: 512, h: 128, bg: '#050505', fg: '#ffb020', font: '700 110px "Courier New", monospace', size: 0.9 });
+    signMesh(clock, 4.9, 1.05, gs - 0.19, 17.5, H - 0.75, Math.PI, 0.9);   // (the gantry's own x is +t, its front faces the cars coming from the start)
+  }
+  // the grandstand on the pad's left by the start: eight concrete tiers with blue seats under a cantilever roof, stairs, a back wall
+  { const s0 = 55, s1 = 165, tb = -104, sm = (s0 + s1) / 2, k = new Kit(), L = s1 - s0;
+    for (let i = 0; i < 8; i++) { const z = -i * 1.1, up = i * 0.55; k.box(KM.conc, 0, (up + 0.55) / 2, z, L, up + 0.55, 1.1); for (let x = -L / 2 + 0.6; x < L / 2 - 0.4; x += 0.55) k.box(i % 3 ? KM.blue : KM.steel, x + 0.25, up + 0.55 + 0.2, z + 0.25, 0.46, 0.4, 0.42); }
+    k.box(KM.conc, 0, 3.75, -9.5, L, 7.5, 0.4); k.box(KM.trim, 0, 7.6, -5, L + 2, 0.3, 11); k.box(KM.white, 0, 7.4, 0.55, L + 2, 0.5, 0.08);
+    for (let x = -L / 2; x <= L / 2 + 0.01; x += 20) { k.box(KM.steel, x, 3.75, -9.2, 0.4, 7.5, 0.4); k.beam(KM.steel, [x, 7.2, -9.2], [x, 7.2, 0.5], 0.25, 0.5); }
+    for (const x of [-18, 18]) { k.box(KM.concDark, x, 2.2, -4.4, 1.4, 0.3, 9.8, 0, 0.464); for (const e of [-1, 1]) k.beam(KM.galv, [x + e * 0.7, 1.0, 0.2], [x + e * 0.7, 5.4, -8.6], 0.05, 0.05, 6); }
+    k.box(KM.whiteFlat, 0, 0.5, 0.6, L, 1.0, 0.25);
+    placeKit(level, k, 'pg:grandstand', [at(sm, tb)]);
+    solidBox(sm, tb - 4.6, s1 - s0, 10.6);
   }
   // fuel station beyond the wall (plain, no branding)
   { const s = 285, t = edge + 9; box(s, t, 4.6, 14, 9, 0.6, 0xeeeeee); box(s, t - 4.6, 4.3, 14, 0.12, 0.3, 0xc42a20); for (const [ds, dt] of [[-6, -3.5], [6, -3.5], [-6, 3.5], [6, 3.5]]) box(s + ds, t + dt, 0, 0.35, 0.35, 4.6, 0xd0d0d0);
     for (const ds of [-2.5, 2.5]) { box(s + ds, t, 0, 0.9, 0.6, 1.7, 0xf2f2f0); box(s + ds, t - 0.31, 1.0, 0.6, 0.03, 0.4, 0x101214); box(s + ds, t, 0, 1.8, 1.2, 0.15, 0xa0a0a0); } }
   boxesMesh(level, boxes, { name: 'pg:buildings' });
-  if (glassBoxes.length) boxesMesh(level, glassBoxes, { name: 'pg:glass', material: glass });
-  // staged: support vans and a safety car in the pit lane, cones stacked by the tower, tire piles and water barriers ready
-  const car = (s, t, yaw) => { const p = P(s, t); solids.push({ x: p.x, z: p.z, hx: 1.2, hz: 3.0, yaw: p.h + yaw }); return [p.x, y0, p.z, p.h + yaw, 1]; };
-  stats.vehicles = (await instProp(level, A, 'car_van', [car(143, 98, Math.PI / 2), car(163, 98, Math.PI / 2), car(183, 98, Math.PI / 2)], {})) + (await instProp(level, A, 'car_suv', [car(212, 86, 0.6)], {}));
-  { const lb = []; const p = P(212, 86); lb.push([p.x, y0 + 1.98, p.z, 1.3, 0.12, 0.3, p.h + 0.6 + Math.PI / 2, 0xf0a020]); boxesMesh(level, lb, { name: 'pg:lightbar' }); }
-  const coneStore = []; for (let k = 0; k < 6; k++) { const s = 110 + k * 0.7, t = 84 + (k % 2) * 0.6; pole(s, t, 0.3); for (let j = 0; j < 7; j++) { const p = P(s, t); coneStore.push([p.x, y0 + j * 0.11, p.z, 0, 1]); } }
+  // staged: the support fleet in the pit lane (two cargo vans, the marshal pickup with its light bar), the safety car, an
+  // ambulance by race control and the recovery pickup by the handling loop; cones stacked by the tower, tire piles, water barriers
+  const car = (s, t, yaw, hx = 1.2, hz = 3.0, y = y0) => { const p = P(s, t); solids.push({ x: p.x, z: p.z, hx, hz, yaw: p.h + yaw }); return [p.x, y, p.z, p.h + yaw, 1]; };
+  stats.vehicles = (await instProp(level, A, 'car_van', [car(143, 98, Math.PI / 2), car(183, 98, Math.PI / 2)], {})) + (await instProp(level, A, 'car_suv', [car(212, 86, 0.6)], {}))
+    + (await instProp(level, A, 'pg_pickup', [car(163, 98, Math.PI / 2, 1.2, 2.95), car(846, -96, 2.2, 1.2, 2.95)], {})) + (await instProp(level, A, 'pg_ambulance', [car(122.5, 90, 0, 1.33, 3.2)], {}));
+  { const bars = [], bar = lightbar(KM); for (const [s, t, yaw, up] of [[212, 86, 0.6, 1.9], [163, 98, Math.PI / 2, 1.99], [846, -96, 2.2, 1.99]]) { const p = P(s, t); bars.push([p.x, y0 + up, p.z, p.h + yaw]); }
+    placeKit(level, bar, 'pg:lightbars', bars, { instanced: true }); }
+  const coneStore = []; for (let k = 0; k < 6; k++) { const s = 108.5 + k * 0.7, t = 84 + (k % 2) * 0.6; pole(s, t, 0.3); for (let j = 0; j < 7; j++) { const p = P(s, t); coneStore.push([p.x, y0 + j * 0.11, p.z, 0, 1]); } }
   stats.coneStore = await instProp(level, A, 'cone', coneStore, {});
   const piles = []; for (let k = 0; k < 14; k++) { const s = 206 + (k % 7) * 0.72, t = 80 + Math.floor(k / 7) * 0.72; pole(s, t, 0.36); const p = P(s, t); piles.push([p.x, y0, p.z, hash(k) * 6.28, 1]); }
   stats.tirePiles = await instProp(level, A, 'tyre_stack_tall', piles, {});
   const wb = []; for (let k = 0; k < 10; k++) { const s = 44 + k * 2.15, p = P(s, 80); solidBox(s, 80, 2.12, 0.52, Math.PI / 2); wb.push([p.x, y0, p.z, p.h + Math.PI / 2, 1]); }
   await instProp(level, A, 'barrier_water_red', wb.filter((_, i) => i % 2 === 0), {}); await instProp(level, A, 'barrier_water_white', wb.filter((_, i) => i % 2 === 1), {});
-  // light masts on the paddock and by the grandstand (steel poles: walls), the rest round the pad outside the tire wall
-  const masts = []; for (const [s, t] of [[58, 90], [135, 84], [200, 84], [52, -98], [170, -98]]) { const p = P(s, t); masts.push([p.x, y0, p.z, p.h + (t > 0 ? Math.PI : 0), 1]); pole(s, t, 0.4); }
-  for (let s = 260; s < 830; s += 95) for (const e of [-1, 1]) { const p = P(s, e * (edge + 5)); masts.push([p.x, y0, p.z, p.h + (e > 0 ? Math.PI : 0), 1]); }
-  stats.masts = await instProp(level, A, 'light_mast', masts, { cast: true });
+  // floodlight masts on the paddock and by the grandstand (footings: walls), the rest round the pad outside the tire wall
+  const masts = []; for (const [s, t] of [[58, 90], [135, 84], [200, 84], [52, -98], [170, -98]]) { masts.push(at(s, t)); pole(s, t, 0.8); }
+  for (let s = 260; s < 830; s += 95) for (const e of [-1, 1]) { const p = P(s, e * (edge + 5)); masts.push([p.x, G0(s, e * (edge + 5)), p.z, p.h + face(e)]); }
+  stats.mastTris = placeKit(level, floodMast(KM), 'pg:masts', masts, { instanced: true }); stats.masts = masts.length;
+  // marshal posts on the run-off by the drills, each a solid
+  { const huts = []; for (const [s, e] of [[300, -1], [470, 1], [620, -1], [770, 1]]) { const t = e * (PG.half + 8); huts.push([...at(s, t).slice(0, 1), G0(s, t), ...at(s, t).slice(2)]); solidBox(s, t, 3.0, 2.8); }
+    stats.huts = placeKit(level, marshalHut(KM), 'pg:marshal', huts, { instanced: true }); }
   // the braking lane's sprinkler bars: grey pipes along both edges of the wet zone, a nozzle every 2 m
   { const pipes = []; for (const t of [B.t0 - 0.5, B.t1 + 0.5]) { const pa = P((B.wet[0] + B.wet[1]) / 2, t); pipes.push([pa.x, y0 + 0.06, pa.z, 0.12, 0.12, B.wet[1] - B.wet[0], pa.h, 0x6a6e72]); for (let s = B.wet[0]; s <= B.wet[1]; s += 2) { const q = P(s, t); pipes.push([q.x, y0 + 0.16, q.z, 0.06, 0.12, 0.06, q.h, 0x2a2c2e]); } } boxesMesh(level, pipes, { name: 'pg:sprinklers', cast: false }); }
   // flags in front of the driving centre (poles are walls), animated

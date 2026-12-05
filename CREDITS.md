@@ -294,3 +294,9 @@ The Southline library models of the earlier rebuild (destroyers, office blocks, 
 - Sheep (`hl_sheep.glb`): Sketchfab, 'Sheep' (sheep.zip, rigged). Author/license: not stated in the archive. Static mesh (animated in the shader), textures 2048 -> 1024. (sheep-test-non-commercial.zip was NOT used: non-commercial license.)
 - Moor cover atlas (`public/drift/tex/hl_moor_atlas.png`): the user's ChatGPT-generated heather / bracken / moor-grass atlas, fringe cleaned.
 - [ringv3] `public/drift/tex/ringhull_*`: the user's own generated image `source-models/incoming/ring_gpt/ring_hull_plating.png` (made by the user with ChatGPT from a prompt Claude wrote), upscaled to 2048 px with normal / AO / roughness / metal derived in Blender (headless).
+
+## Proving Ground support fleet (Dec 5) [pg2]
+
+- `public/drift/props/pg_pickup.glb` (the marshal and recovery pickups): Southline model library, "Truck 9 - Off-Road Performance Pickup" (Models/Cars/Trucks/Truck 9; user-provided download, free to use per the user). Maker lettering, badges and logos removed (meshes deleted, lamp texture and tire sidewall lettering painted out), police gear removed, interior and hidden faces culled, simple tires, scaled to 5.88 m; 24k triangles.
+- `public/drift/props/pg_ambulance.glb` (the ambulance by race control): Southline model library, "Van 3 - Boxy Ambulance" (Models/Cars/Vans/Van 3; catalog: source and license unknown, used as part of the user's licensed library). A real fire department seal on the door painted over; generic markings kept. 4k triangles.
+- Masts, race control, timing gantry, pit garages, marshal posts and light bars are built in code (`src/drift/pg_kit.js`); textures are the project's own sets (concrete_wall, metal_rail, container).
