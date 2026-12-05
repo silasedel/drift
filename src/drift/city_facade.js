@@ -283,9 +283,9 @@ export function facadeMaterial2(arr, far = false) {
               // [cityv2] blinds at every height (offices: venetian slats from the head down to a different level in every window;
               // homes: drapes drawn in from the sides by different amounts, a roller shade); they also show on the unlit windows
               float wy = clamp((gf.y - R.z) / max(R.w - R.z, 0.01), 0.0, 1.0), h5 = fh1(key + 11.3), h6 = fh1(key + 17.9);
-              float cover = kind > 0.5 && kind < 2.5 ? step(0.35, h5) * step(1.0 - mix(0.12, 0.95, h6), wy) * (0.75 + 0.25 * step(0.45, fract(gf.y * 30.0)))
+              float cover = kind > 0.5 && kind < 2.5 ? step(st == 0 ? 0.8 : 0.35, h5) * step(1.0 - mix(0.12, 0.95, h6), wy) * (0.75 + 0.25 * step(0.45, fract(gf.y * 30.0)))
                           : kind < 0.5 ? max(step(0.4, h5) * smoothstep(mix(0.42, 0.1, h6), mix(0.42, 0.1, h6) + 0.03, abs(gf.x - 0.5)), step(0.8, h6) * step(1.0 - mix(0.2, 0.7, h5), wy)) : 0.0;
-              vec3 blindC = kind > 0.5 ? vec3(0.42, 0.42, 0.4) : mix(vec3(0.5, 0.38, 0.26), vec3(0.62, 0.6, 0.55), h5);
+              vec3 blindC = kind > 0.5 ? (st == 0 ? vec3(0.16, 0.16, 0.15) : vec3(0.42, 0.42, 0.4)) : mix(vec3(0.5, 0.38, 0.26), vec3(0.62, 0.6, 0.55), h5);
               float board = (st == 2 ? step(0.968, fh1(key + 21.7)) : st == 4 ? step(0.985, fh1(key + 21.7)) : 0.0) * (1.0 - step(nFull - 0.5, cell.y + 0.0) * 0.0);
               if (board > 0.5) on = 0.0;
               vec3 lit = lc * rl * (1.0 - blind * 0.8) * (0.6 + 0.8 * hh.w) * tv;
@@ -337,14 +337,15 @@ export function facadeMaterial2(arr, far = false) {
               // ---- reflections in the glass: the night sky glow above, the lit city below the horizon (specks of other windows
               // and lamps), each pane slightly bowed so a curtain wall's reflection breaks up panel by panel; Fresnel-weighted
               vec3 vdir = normalize(vVL);
-              vec3 nn = vNl + U * (fh1(cell + seed) - 0.5) * 0.06 + vec3(0.0, (fh1(cell + seed + 4.0) - 0.5) * 0.05, 0.0);
+              float bow = st == 0 ? 0.012 : 0.05;   // [cityv2] round 2: the towers' panes barely bowed (0.06 made a checkerboard of pink sky glow)
+              vec3 nn = vNl + U * (fh1(cell + seed) - 0.5) * bow + vec3(0.0, (fh1(cell + seed + 4.0) - 0.5) * bow, 0.0);
               vec3 rr = reflect(vdir, normalize(nn));
               float cosI = clamp(-dot(vdir, vNl), 0.0, 1.0), fres = 0.04 + 0.96 * pow(1.0 - cosI, 5.0);
               vec3 skyR = mix(vec3(0.26, 0.13, 0.07), vec3(0.03, 0.03, 0.05), smoothstep(0.0, 0.5, rr.y));
               float az = atan(rr.x, rr.z);
               float specks = step(0.86, vn(vec2(az * 140.0, rr.y * 260.0) + seed)) * step(rr.y, 0.1) * step(-0.35, rr.y) * (0.3 + 0.7 * vn(vec2(az * 9.0, rr.y * 20.0)));
               vec3 cityR = vec3(0.05, 0.035, 0.03) * (1.0 - smoothstep(-0.4, 0.0, -rr.y) * 0.5) + vec3(1.0, 0.72, 0.42) * specks * 0.9;
-              vec3 refl = (rr.y > 0.02 ? skyR : cityR) * (0.12 + 1.4 * fres) * (st == 0 ? 1.3 : 1.0);
+              vec3 refl = (rr.y > 0.02 ? skyR : cityR) * (0.12 + 1.4 * fres) * (st == 0 ? 0.8 : 1.0);
               // ---- compose
               wall = mix(wall, wall * 0.45, reveal);
               if (st != 0 || gH > 0.0 && y < gH) diffuseColor.rgb = mix(wall, vec3(0.02, 0.022, 0.026), seeGlass);

@@ -587,7 +587,7 @@ export async function dressDistrict(level, A, ctx) {
     // a landmark tower from the library in the middle of some downtown blocks (the parcels fill round it)
     if (ctx.towersLib && ctx.towersLib.length && (stats.towers || 0) < 3 && coreAt(bx, bz) > 0.28 && dr > 30 && hash(seed * 5.1) < 0.55) {   // [cityv2] at most three landmark towers (one model)
       const fw = bu1 - bu0 - 6, fd = bv1 - bv0 - 6, ok = [];
-      for (const t of ctx.towersLib) for (const rot of [0, 1]) { const tw = rot ? t.d : t.w, td = rot ? t.w : t.d; if (tw * 0.8 <= fw && td * 0.8 <= fd) ok.push([t, rot, Math.min(1.05, fw / tw, fd / td)]); }
+      for (const t of ctx.towersLib) for (const rot of [0, 1]) { const tw = rot ? t.d : t.w, td = rot ? t.w : t.d; if (tw * 0.62 <= fw && td * 0.62 <= fd) ok.push([t, rot, Math.min(1.05, fw / tw, fd / td)]); }   // [cityv2] 0.62 (was 0.8: the citadel, 40 m square, fitted no block)
       if (ok.length) {
         const [t, rot, sc] = ok[Math.floor(hash(seed * 7.3) * ok.length)], tw = (rot ? t.d : t.w) * sc, td = (rot ? t.w : t.d) * sc;
         const cu = (bu0 + bu1) / 2 + (hash(seed * 2.2) - 0.5) * (fw - tw) * 0.5, cv = (bv0 + bv1) / 2 + (hash(seed * 3.3) - 0.5) * (fd - td) * 0.5;
