@@ -8,10 +8,11 @@ import { KARST_FLOOR } from './maps_karst.js';
 import { buildKarstBridges } from './karst_bridges.js';
 import { instProp } from './dress_kit.js';
 import { karstMist } from './karst_mist.js';
+import { karstPines } from './karst_pines.js';
 import { clingAnchors, clingPlants, crownTreeItems, crownClingAnchors, interleave, CROWN_KINDS } from './karst_flora.js';
 
 const merge = (list) => { const out = []; for (const g of [...list].sort((a, b) => a.s0 - b.s0)) { const p = out[out.length - 1]; if (p && g.s0 <= p.s1 + 1) p.s1 = Math.max(p.s1, g.s1); else out.push({ s0: g.s0, s1: g.s1, tag: g.tag }); } return out; };
-const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), V3 = new THREE.Vector3(), SC = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), COL = new THREE.Color();
+const EU = new THREE.Euler(), M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), V3 = new THREE.Vector3(), SC = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), COL = new THREE.Color();
 
 export async function dressKarst(level, A) {
   const tr = level.track, road = level.road, T = level.terrain, tags = (n) => merge((tr.tags || []).filter((g) => g.tag === n));
@@ -20,7 +21,7 @@ export async function dressKarst(level, A) {
   const [rock, lichen, moss, det] = await Promise.all(['karst_rock', 'karst_lichen', 'karst_moss', 'karst_rockd'].map((n) => A.loadTexSet(n, { aniso: 12 })));   // [karstv2] + the close-up detail scan
   const tex = { rock, lichen, moss, det };
   const mRock = rockMaterial(tex, { floor }), mCanopy = canopyMaterial(), mCanopyF = canopyMaterial({ comp: true });
-  const hero = [], heroCols = [], heroCrowns = [];   // { x, z, r } footprints the field keeps clear of; [karst4] heroCrowns: { x, z, yT, surf, brow, spots, spill } the forested tops near the road
+  const hero = [], heroCols = [], heroCrowns = [], pineItems = [];   // [karstv3] pineItems: the cliff pines (karst_pines.js)   // { x, z, r } footprints the field keeps clear of; [karst4] heroCrowns: { x, z, yT, surf, brow, spots, spill } the forested tops near the road
   const addMesh = (geo, mat, name, cast = true) => { const m = new THREE.Mesh(geo, mat); m.name = name; m.castShadow = cast; m.receiveShadow = true; level.root.add(m); return m; };
 
   // ---------------------------------------------------------------- the Dragon Coil and the Hanging Ledge
@@ -75,6 +76,7 @@ export async function dressKarst(level, A) {
     const R2 = rng(77), lists = [], M = new THREE.Matrix4(), Q0 = new THREE.Quaternion();
     for (const c of heroCrowns) crownTreeItems(c.spots, M.makeTranslation(c.x, c.yT, c.z), Q0, lists, R2);
     stats.topTrees = 0;
+    for (const k of [0, 1]) if (lists[k]) { pineItems.push(...lists[k]); lists[k] = null; }   // [karstv3] the cliff pines
     for (let k = 0; k < CROWN_KINDS.length; k++) if (lists[k] && lists[k].length) stats.topTrees += await instProp(level, A, CROWN_KINDS[k][0], lists[k], { chunk: true, far: Math.round(1400 * ((level.q && level.q.lodK) || 1)), lod: CROWN_KINDS[k][8] || undefined }).catch(() => 0);
   }
 
@@ -87,10 +89,10 @@ export async function dressKarst(level, A) {
   const S = T && T.side, sideAt = (x, z) => { if (!S) return floor; const fx = (x - S.ox) / S.cell, fz = (z - S.oz) / S.cell; if (fx < 0 || fz < 0 || fx > S.w - 1 || fz > S.h - 1) return null; return S.data[Math.round(fz) * S.w + Math.round(fx)]; };
   const up = level.def.biome.side.up, ul = Math.hypot(up[0], up[1]), ux = up[0] / ul, uz = up[1] / ul;
   const b = tr.bounds, cxm = (b.minX + b.maxX) / 2, czm = (b.minZ + b.maxZ) / 2;
-  const VAR = 8, R0 = 22, H0 = 330, variants = [], LK = (level.q && level.q.lodK) || 1;   // [karst] laptop tiers (medium 0.7, mhigh 0.8): coarser near columns, shorter ranges, fewer plants
+  const VAR = 12, R0 = 22, H0 = 330, variants = [], LK = (level.q && level.q.lodK) || 1;   // [karst] laptop tiers (medium 0.7, mhigh 0.8): coarser near columns, shorter ranges, fewer plants
   const JN = LK < 0.75 ? 56 : LK < 0.9 ? 72 : 96;
   for (let v = 0; v < VAR; v++) {
-    const G = genome(101 + v * 7), near0 = columnGeo(G, R0, 0, H0, JN, 3.0), far0 = columnGeo(G, R0, 0, H0, 14, 12);
+    const G = genome(101 + v * 7, { poly: true }), near0 = columnGeo(G, R0, 0, H0, JN, 3.0), far0 = columnGeo(G, R0, 0, H0, 16, 12);   // [karstv3] joint-set columns (12 shapes), the far version with 16 sides (the polygon's corners)
     // a broken crown: one to three smaller towers standing on the top, each with its own forest
     const RV = rng(700 + v), crowns = [], nc = 0;   // (the extra spires on the crowns read as mushrooms: the crown is a forested dome now)
     for (let c = 0; c < nc; c++) { const a = RV() * TAU0, d = RV() * R0 * 0.4, cr = 6 + RV() * 6, ch = 6 + RV() * 14, Gc = genome(800 + v * 5 + c); crowns.push({ x: Math.cos(a) * d, z: Math.sin(a) * d, cr, ch, Gc }); }
@@ -135,11 +137,13 @@ export async function dressKarst(level, A) {
   // columns, and fused groups of two to five; then a sparse far ring of silhouettes
   for (let gx = b.minX - 1400; gx < b.maxX + 1400; gx += 150) for (let gz = b.minZ - 1400; gz < b.maxZ + 1400; gz += 150) {
     const x = gx + (R() - 0.5) * 130, z = gz + (R() - 0.5) * 130, cl = fbm2(x * 0.0019 + 3, z * 0.0019 - 5, 3);
-    if (R() > 0.08 + 0.92 * Math.min(1, Math.max(0, (cl - 0.42) / 0.2))) continue;
+    // [karstv3] sharper stands and wider gaps between them (an even scatter read as a forest of sticks from above); fewer
+    // needles, more massive blocks, a wider spread of heights, more fused bundles
+    if (R() > 0.03 + 0.97 * Math.min(1, Math.max(0, (cl - 0.45) / 0.14))) continue;
     const t = R();
-    if (t < 0.22) tryPlace(x, z, 0.3 + R() * 0.2, 0.75 + R() * 0.6, { kind: 'needle' });
-    else if (t < 0.45) tryPlace(x, z, 1.0 + R() * 0.6, 0.45 + R() * 0.45, { kind: 'tower' });
-    else if (t < 0.72) tryPlace(x, z, 0.55 + R() * 0.5, 0.45 + R() * 0.75);
+    if (t < 0.1) tryPlace(x, z, 0.32 + R() * 0.2, 0.7 + R() * 0.6, { kind: 'needle' });
+    else if (t < 0.38) tryPlace(x, z, 1.0 + R() * 0.9, 0.35 + R() * 0.55, { kind: 'tower' });
+    else if (t < 0.6) tryPlace(x, z, 0.55 + R() * 0.55, 0.35 + R() * 0.9);
     else {
       const sc = 0.6 + R() * 0.4, q = tryPlace(x, z, sc, 0.6 + R() * 0.6, { kind: 'group' });
       if (q) { const ns = 1 + Math.floor(R() * 4); for (let k = 0; k < ns; k++) { const a = R() * TAU0, s2 = sc * (0.35 + R() * 0.45), d = (q.r + R0 * s2 * 1.45) * (0.45 + R() * 0.15); tryPlace(x + Math.cos(a) * d, z + Math.sin(a) * d, s2, q.ys * (0.45 + R() * 0.7), { sat: true }); } }
@@ -167,12 +171,12 @@ export async function dressKarst(level, A) {
     const mk = (geo, mat, n, cast) => { const im = new THREE.InstancedMesh(geo, mat, Math.max(1, n)); im.count = 0; im.frustumCulled = false; im.castShadow = cast; im.receiveShadow = true; level.root.add(im); return im; };
     return { v, items: [], near: null, far: null, nearCap: null, farCap: null, mk };
   });
-  list.forEach((q, i) => { const g = groups[i % VAR]; q.v = i % VAR; q.yaw = R() * TAU0; q.tint = 0.8 + R() * 0.26; g.items.push(q); });
+  list.forEach((q, i) => { const g = groups[i % VAR]; q.v = i % VAR; q.yaw = R() * TAU0; q.tint = 0.8 + R() * 0.26; q.lean = roadDist(q.x, q.z, 320) >= 320 ? [(R() - 0.5) * 0.06, (R() - 0.5) * 0.06] : [0, 0]; g.items.push(q); });   // [karstv3] columns well off the road lean up to 1.7 deg
   for (const g of groups) {
     const n = g.items.length;
     g.near = g.mk(g.v.near, mRock, n, false); g.far = g.mk(g.v.far, mRock, n, false); g.nearCap = g.mk(g.v.cap, mCanopyF, n, false); g.farCap = g.mk(g.v.capFar, mCanopyF, n, false);
     g.near.name = 'karst:field-near'; g.far.name = 'karst:field-far';
-    g.mats = g.items.map((q) => { M4.compose(V3.set(q.x, q.y, q.z), Q.setFromAxisAngle(UP, q.yaw), SC.set(q.sc, q.ys, q.sc)); return M4.clone(); });
+    g.mats = g.items.map((q) => { Q.setFromEuler(EU.set(q.lean[0], q.yaw, q.lean[1], 'YXZ')); M4.compose(V3.set(q.x, q.y, q.z), Q, SC.set(q.sc, q.ys, q.sc)); return M4.clone(); });
     g.items.forEach((q, i) => { COL.setScalar(q.tint); });
     // [karstv2] the car's reflection probe sees every column through its far version (reflect.js layers): the near
     // columns' full detail cost ~3.8 M triangles in each probe face (docs/PERF.md)
@@ -193,6 +197,8 @@ export async function dressKarst(level, A) {
       crownTreeItems(v.spots, g.mats[i], Qy.setFromAxisAngle(UP, q.yaw), lists, RT, { k: kb, m, yTop: H0, drop: 0.3, ymap: (y) => crownY(y, q.ys) });
     });
     stats.crownTrees = 0;
+    for (const k of [0, 1]) if (lists[k]) { pineItems.push(...lists[k]); lists[k] = null; }
+    stats.pines = karstPines(level, pineItems, mCanopy, { far: Math.round((LK < 0.9 ? 760 : 1100) * LK) });
     for (let k = 0; k < CROWN_KINDS.length; k++) if (lists[k] && lists[k].length) stats.crownTrees += await instProp(level, A, CROWN_KINDS[k][0], lists[k], { chunk: true, far: Math.round((LK < 0.9 ? 820 : 1300) * LK), lodDist: Math.round(150 * LK), cast: false, lod: CROWN_KINDS[k][8] || undefined }).catch(() => 0);
   }
   // ---------------------------------------------------------------- [karstv2] the massif's forest canopy
