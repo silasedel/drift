@@ -7,9 +7,9 @@
 import { chromium } from 'playwright-core';
 import fs from 'node:fs';
 const [PORT = '5312', OUT = '.', CARS = 's13,ae86,mx5,chaser,s14rb,rtr,r35,veloce', MODE = 'all'] = process.argv.slice(2), BASE = `http://127.0.0.1:${PORT}`;
-const PARTS = { gt: { wing: 'gtwing' }, swan: { wing: 'swan' }, street: { wing: 'streetwing' }, roof: { roof: 'roofwing' }, lip: { lip: 'lip' }, skirts: { skirts: 'skirts' }, diffuser: { diffuser: 'diff' }, vent: { hood: 'vent' }, fmic: { fmic: 'fmic' }, tips: { tip: 'tipTi' } };
+const PARTS = { gt: { wing: 'gtwing' }, swan: { wing: 'swan' }, street: { wing: 'streetwing' }, duck: { wing: 'ducktail' }, twin: { wing: 'twinwing' }, roof: { roof: 'roofwing' }, lip: { lip: 'lip' }, skirts: { skirts: 'skirts' }, diffuser: { diffuser: 'diff' }, vent: { hood: 'vent' }, fmic: { fmic: 'fmic' }, tips: { tip: 'tipTi' } };
 // each set: the parts and the MOD SHOP camera preset (garage.js FOCUS) it is seen from
-const SETS = { rear_gt: [{ wing: 'gtwing', diffuser: 'diff', tip: 'tipTi' }, 'rear'], rear_swan: [{ wing: 'swan' }, 'rear'], rear_street: [{ wing: 'streetwing' }, 'rear'], rear_roof: [{ roof: 'roofwing' }, 'rear'], front_kit: [{ lip: 'lip', hood: 'vent', fmic: 'fmic' }, 'front'], front_fmic: [{ fmic: 'fmic' }, 'front'], side_kit: [{ skirts: 'skirts', lip: 'lip', diffuser: 'diff' }, 'side'], wheel_brakes: [{ brakes: 'brk2', rims: 'r5Bronze', susp: 'coilS' }, 'wheel'] };
+const SETS = { rear_gt: [{ wing: 'gtwing', diffuser: 'diff', tip: 'tipTi' }, 'rear'], rear_swan: [{ wing: 'swan' }, 'rear'], rear_street: [{ wing: 'streetwing' }, 'rear'], rear_duck: [{ wing: 'ducktail' }, 'rear'], rear_twin: [{ wing: 'twinwing' }, 'rear'], side_gt: [{ wing: 'gtwing' }, 'side'], side_swan: [{ wing: 'swan' }, 'side'], rear_roof: [{ roof: 'roofwing' }, 'rear'], front_kit: [{ lip: 'lip', hood: 'vent', fmic: 'fmic' }, 'front'], front_fmic: [{ fmic: 'fmic' }, 'front'], side_kit: [{ skirts: 'skirts', lip: 'lip', diffuser: 'diff' }, 'side'], wheel_brakes: [{ brakes: 'brk2', rims: 'r5Bronze', susp: 'coilS' }, 'wheel'] };
 const b = await chromium.launch({ args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] });
 const errs = [];
 try {

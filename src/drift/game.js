@@ -1305,7 +1305,7 @@ export class Game {
     if (M.body) { M.body.rotation.x = -v.pitch; M.body.rotation.z = v.roll; }
     if (this.run && this.run.fall) syncFall(this);   // [coll] tumbling / sinking attitude
     for (let i = 0; i < 4; i++) { this.wheelAng[i] -= v.spin[i] * dt; if (M.wheels[i]) M.wheels[i].rotation.x = this.wheelAng[i]; }
-    if (M.steer) for (const s of M.steer) s.rotation.y = v.steer;
+    if (M.steer) for (const s of M.steer) s.rotation.y = this.garageOn && this._gSteer != null ? this._gSteer : v.steer;   // [modshop] on the turntable the garage's steer (and an angle kit's preview lock) wins
     const night = MAPS[this.mapId] && MAPS[this.mapId].night;
     M.setLights && M.setLights({ head: !!night, brake: clamp(v.brake * 2 + (v.handbrake > 0.5 ? 0.4 : 0), 0, 1), reverse: v.gear === -1 });
     for (const l of this.headL) l.intensity = night ? 900 : 0;

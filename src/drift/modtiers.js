@@ -68,10 +68,12 @@ export const ROWS = {
   // ---- looks
   wing: { name: 'REAR WING', icon: 'wingGT', slots: ['wing', 'roof'], cam: 'rear', look: true,
     opts: (J) => [
+      { id: 'street', name: 'LIP SPOILER', sub: 'A subtle lip on the trunk edge', icon: 'wingStreet', tier: 1, parts: pick(J, ['streetwing']) },
+      { id: 'duck', name: 'DUCKTAIL', sub: 'Body-colored, grown out of the lid', icon: 'wingDuck', tier: 1, parts: pick(J, ['ducktail']) },
       { id: 'roof', name: 'ROOF SPOILER', sub: 'A blade over the rear window', icon: 'wingRoof', tier: 1, parts: pick(J, ['roofwing']) },
-      { id: 'street', name: 'DUCKBILL', sub: 'A low wing on short stands', icon: 'wingStreet', tier: 1, parts: pick(J, ['streetwing']) },
-      { id: 'gt', name: 'GT WING', sub: 'Carbon blade on uprights', icon: 'wingGT', tier: 2, parts: pick(J, ['gtwing']) },
-      { id: 'swan', name: 'SWAN NECK', sub: 'Hung from the top', icon: 'wingSwan', tier: 3, parts: pick(J, ['swan']) }] },
+      { id: 'gt', name: 'GT WING', sub: 'Carbon plane on CNC uprights', icon: 'wingGT', tier: 2, parts: pick(J, ['gtwing']) },
+      { id: 'swan', name: 'SWAN NECK', sub: 'Hung from the top', icon: 'wingSwan', tier: 3, parts: pick(J, ['swan']) },
+      { id: 'twin', name: 'TIME ATTACK', sub: 'Dual element on swan necks', icon: 'wingTwin', tier: 4, parts: pick(J, ['twinwing']) }] },
   kit: { name: 'BODY KIT', icon: 'lip', slots: ['lip', 'skirts', 'diffuser'], cam: 'front', look: true,
     opts: (J) => [
       { id: 'k1', name: 'FRONT LIP', sub: 'A splitter under the bumper', icon: 'lip', tier: 1, parts: pick(J, ['lip']) },

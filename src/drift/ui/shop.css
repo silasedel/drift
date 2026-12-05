@@ -259,6 +259,7 @@
 .ms-opts.swatches .ms-opt .tx span { display: none; }
 .ms-opts.swatches .ms-opt .tx b { font-size: 0.72rem; }
 .ms-opts.swatches .ms-opt .st { grid-column: 1; }
+.ms-novis { grid-column: 1 / -1; padding: 0.3rem 0.6rem; font-weight: 700; font-size: 0.62rem; letter-spacing: 0.16em; text-transform: uppercase; color: var(--gold); background: rgba(255, 207, 74, 0.08); border-left: 0.18rem solid var(--gold); }
 .ms-note { font-weight: 600; font-size: 0.66rem; color: var(--mute); }
 .ms-note:empty { display: none; }
 .ms-note b { margin-right: 0.4rem; letter-spacing: 0.2em; color: var(--gold); }

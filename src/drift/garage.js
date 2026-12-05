@@ -43,7 +43,7 @@ const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 const FOCUS = {
   front: { a: 0.62, r: 3.6, y: 0.85, f: 0.72, s: 0, ly: 0.42, fov: 44 },
   rear: { a: Math.PI - 0.62, r: 3.9, y: 1.55, f: -0.68, s: 0, ly: 0.86, fov: 44 },
-  side: { a: Math.PI / 2 + 0.25, r: 4.9, y: 0.8, f: 0, s: 0, ly: 0.42, fov: 46 },
+  side: { a: Math.PI / 2 + 0.3, r: 5.9, y: 0.95, f: -0.05, s: 0, ly: 0.48, fov: 46 },
   wheel: { a: 1.05, r: 3.1, y: 0.72, f: 'wheel', s: 'wheel', ly: 0.32, fov: 40 },
   top: { a: 0.45, r: 3.4, y: 2.15, f: 0.42, s: 0, ly: 0.75, fov: 44 },
 };
