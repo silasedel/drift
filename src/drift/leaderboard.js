@@ -11,11 +11,11 @@ const LOCAL_KEY = 'driftworld.lb.v1', NAME_KEY = 'driftworld.lb.name', KEEP = 50
 const url = String((config && config.supabaseUrl) || '').trim().replace(/\/+$/, '');
 const key = String((config && config.supabaseAnonKey) || '').trim();
 
-const tidy = (rows, n) => (Array.isArray(rows) ? rows : [])
-  .filter((r) => r && Number.isFinite(Number(r.score)))
+const tidy = (rows, n) => { const seen = new Set(); return (Array.isArray(rows) ? rows : [])
+  .filter((r) => { if (!r || !Number.isFinite(Number(r.score))) return false; const k = String(r.name) + '|' + Math.round(Number(r.score)); if (seen.has(k)) return false; seen.add(k); return true; })   // [lbm] one row per (name, score): a run is never listed twice
   .map((r) => ({ name: displayName(r.name), score: Math.round(Number(r.score)), car: String(r.car || '').slice(0, 40), created_at: r.created_at || '' }))
   .sort((a, b) => b.score - a.score || String(a.created_at).localeCompare(String(b.created_at)))
-  .slice(0, n);
+  .slice(0, n); };
 
 // [lbm] online rows + this device's rows, one entry per (name, score): a run that never reached the shared store (offline,
 // rate-limited, an older build) still shows on the board, and is sent up with the next post
@@ -29,6 +29,7 @@ const local = {
   async top(map, n) { return tidy(this.read()[map], n); },
   async submit(row) {
     const all = this.read(), list = Array.isArray(all[row.map]) ? all[row.map] : [];
+    if (list.some((r) => r && r.name === row.name && Math.round(Number(r.score)) === Math.round(Number(row.score)))) return true;   // [lbm] already here
     list.push({ ...row, created_at: new Date().toISOString() });
     list.sort((a, b) => b.score - a.score); all[row.map] = list.slice(0, KEEP);
     try { localStorage.setItem(LOCAL_KEY, JSON.stringify(all)); } catch (e) { throw new Error('storage unavailable'); }
