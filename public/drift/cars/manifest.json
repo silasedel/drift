@@ -455,7 +455,27 @@
     "powerRpm": 6600,
     "torqueRpm": 5200,
     "fact": "The tofu-delivery hero car: a cheap commuter hatch that became the most famous drift car in the world."
-   }
+   },
+   "split": [
+    [
+     "^lamp_head:LampCovers$",
+     "glass_amber:bumper_turn",
+     {
+      "zMax": -1.96,
+      "yMax": 0.56
+     }
+    ],
+    [
+     "^lamp_head:LampCovers$",
+     "glass_amber:corner_marker",
+     {
+      "xAbsMin": 0.66,
+      "yMax": 0.64,
+      "zMin": -1.93,
+      "zMax": -1.7
+     }
+    ]
+   ]
   },
   {
    "id": "s13",
@@ -8655,7 +8675,8 @@
     "powerRpm": 7000,
     "torqueRpm": 4000,
     "fact": "The last Ferrari approved by Enzo Ferrari himself; the first road car past 200 mph."
-   }
+   },
+   "tailAmber": 0
   },
   {
    "id": "r35",

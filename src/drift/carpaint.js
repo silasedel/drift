@@ -6,6 +6,10 @@
 //   const p = paintParams('#1d4a3b', 'metallic');      // { color, metalness, roughness, clearcoat, clearcoatRoughness, flake, ... }
 //   applyPaint(material, p);                           // onto a paint material made by carmodel.js (any MeshPhysicalMaterial works)
 //   model.setPaint('#1d4a3b', 'metallic');             // what a loaded car does with it (carmodel.js)
+//   model.setPaint({ color: '#5f6366', finish: 'matte', metal: true, second: '#101010' });   // object form; `second` recolors
+//                                                      // the car's paint bands (manifest paintBands: two-tone / stripes)
+//   model.paint, model.finish                          // what it wears now (hex, canonical finish name)
+// Without a finish, setPaint uses the manifest paintInfo finish of that color, else the finish the car already wears.
 //
 // Finishes (PAINT_FINISHES; aliases in finishOf):
 //   solid     gloss solid color (non-metallic pigment) under a deep, glossy clear coat. Aliases: gloss, glossy, standard, plain
@@ -19,7 +23,8 @@
 // The physics behind the numbers: every finish is two layers. The clear coat is a dielectric (F0 0.04, IOR 1.5) whose
 // roughness is the finish's gloss (orange peel is a separate normal ripple in the shader); the base coat under it is either a
 // diffuse pigment (metalness 0) or a flake layer (metalness ~0.5-0.9 here, standing in for oriented aluminum flakes, its
-// roughness the flake orientation spread). Paint albedo is kept inside what real pigments reach: a gloss black's base is
+// roughness the flake orientation spread). A pigment base has no gloss of its own (`specular` 0: pigment in resin under the
+// clear reflects nothing at that interface; only the clear coat does), a flake base keeps some. Paint albedo is kept inside what real pigments reach: a gloss black's base is
 // about 1-2 % reflective, a white's about 85 % (sRGB #0b0b0c would be 0.3 %, which renders as a hole with a reflection in it).
 import * as THREE from 'three';
 
@@ -30,8 +35,8 @@ const FINISH = {
   metallic: { specular: 0.5, metalness: 0.6, roughness: 0.36, clearcoat: 1, clearcoatRoughness: 0.05, peel: 0.012, flake: 0.2, flakeScale: 2200, flop: 0.5, flopTo: 'dark', flopK: 0.4 },
   pearl: { specular: 0.25, metalness: 0.32, roughness: 0.33, clearcoat: 1, clearcoatRoughness: 0.045, peel: 0.012, flake: 0.1, flakeScale: 2600, flop: 0.42, flopTo: 'shift', flopK: 0 },
   candy: { specular: 0.5, metalness: 0.85, roughness: 0.24, clearcoat: 1, clearcoatRoughness: 0.035, peel: 0.01, flake: 0.14, flakeScale: 2600, flop: 0.62, flopTo: 'dark', flopK: 0.3 },
-  satin: { specular: 0, metalness: 0.15, roughness: 0.5, clearcoat: 1, clearcoatRoughness: 0.3, peel: 0.006, flake: 0.06, flakeScale: 2200, flop: 0.2, flopTo: 'dark', flopK: 0.5 },
-  matte: { specular: 0, metalness: 0.0, roughness: 0.66, clearcoat: 0.7, clearcoatRoughness: 0.55, peel: 0, flake: 0.04, flakeScale: 2200, flop: 0.1, flopTo: 'dark', flopK: 0.55 },
+  satin: { specular: 0, metalness: 0.15, roughness: 0.5, clearcoat: 1, clearcoatRoughness: 0.24, peel: 0.006, flake: 0.06, flakeScale: 2200, flop: 0.2, flopTo: 'dark', flopK: 0.5 },
+  matte: { specular: 0, metalness: 0.0, roughness: 0.8, clearcoat: 0.5, clearcoatRoughness: 0.72, peel: 0, flake: 0.04, flakeScale: 2200, flop: 0.1, flopTo: 'dark', flopK: 0.55 },
 };
 // a metallic base under a satin / matte clear (frozen / magno grays)
 const METAL_BASE = { specular: 0.5, metalness: 0.5, roughness: 0.42, flake: 0.12, flop: 0.4, flopTo: 'dark', flopK: 0.45 };

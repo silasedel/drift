@@ -184,16 +184,38 @@ const DMG_FRAG = `
     roughnessFactor = mix(roughnessFactor, 0.78, dmPrimer); roughnessFactor = mix(roughnessFactor, 0.3, dmMetal);
     metalnessFactor = mix(metalnessFactor * (1.0 - 0.5 * dmLine) * (1.0 - dmPrimer), 1.0, dmMetal);
   }`;
+// [carlook] paint bands: a second color by height on the painted body (two-tone, a body-line stripe), drawn by the shader
+// at a clean anti-aliased line instead of along the source's triangle edges (the AE86's High Tech Two-Tone was a ragged
+// sawtooth where the white and the black materials met). Up to BAND_N boxes in car space: a = (yMin, yMax, |x| min, |x| max),
+// b = (zMin, zMax, metalness, 0), c = color (linear). Manifest `paintBands`, setPaint({ second }) recolors them.
+const BAND_N = 4;
+const newBands = () => ({ uBandN: { value: 0 }, uBandA: { value: Array.from({ length: BAND_N }, () => new THREE.Vector4()) },
+  uBandB: { value: Array.from({ length: BAND_N }, () => new THREE.Vector4()) }, uBandC: { value: Array.from({ length: BAND_N }, () => new THREE.Vector3()) } });
+const BAND_HEAD = `
+uniform float uBandN; uniform vec4 uBandA[${BAND_N}]; uniform vec4 uBandB[${BAND_N}]; uniform vec3 uBandC[${BAND_N}];`;
+const BAND_BODY = `
+  if (uBandN > 0.0) {
+    float bfy = max(fwidth(vFlPos.y), 1.0e-4), bm = 0.0, bmet = 0.0; vec3 bc = vec3(0.0); float bax = abs(vFlPos.x);
+    for (int i = 0; i < ${BAND_N}; i++) {
+      if (float(i) >= uBandN) break;
+      vec4 A = uBandA[i], B = uBandB[i];
+      float k = smoothstep(A.x - bfy, A.x + bfy, vFlPos.y) * (1.0 - smoothstep(A.y - bfy, A.y + bfy, vFlPos.y))
+        * step(A.z, bax) * step(bax, A.w) * step(B.x, vFlPos.z) * step(vFlPos.z, B.y);
+      if (k > bm) { bm = k; bc = uBandC[i]; bmet = B.z; }
+    }
+    diffuseColor.rgb = mix(diffuseColor.rgb, bc, bm); metalnessFactor = mix(metalnessFactor, bmet, bm);
+  }`;
 function patchPaint(mat, fx) {
   fx = fx || FX0;
   mat.userData.uFlake = { value: new THREE.Vector2(0.2, 2200) }; mat.userData.uPeel = { value: 0.012 }; mat.userData.uFlop = { value: new THREE.Vector4(0, 0, 0, 0.4) };
   const D = mat.userData.dmg = newDmg();
+  const BD = mat.userData.bands = newBands();
   mat.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, { uGrime: fx.uGrime, uDust: fx.uDust, uFlake: mat.userData.uFlake, uPeel: mat.userData.uPeel, uFlop: mat.userData.uFlop }, D);
+    Object.assign(sh.uniforms, { uGrime: fx.uGrime, uDust: fx.uDust, uFlake: mat.userData.uFlake, uPeel: mat.userData.uPeel, uFlop: mat.userData.uFlop }, D, BD);
     sh.vertexShader = sh.vertexShader.replace(...GRIME_VERT).replace(...GRIME_VERT2)
       .replace('#include <common>', '#include <common>\nuniform mat4 uDmgInv; varying vec3 vDmgPos;').replace(...DMG_VERT);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', GRIME_HEAD + '\nuniform vec2 uFlake; uniform float uPeel; uniform vec4 uFlop;\n' + DMG_HEAD)
+      .replace('#include <common>', GRIME_HEAD + '\nuniform vec2 uFlake; uniform float uPeel; uniform vec4 uFlop;\n' + DMG_HEAD + BAND_HEAD)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         {
           vec3 fp = vFlPos * uFlake.y; float fw = length(fwidth(fp));
@@ -213,7 +235,7 @@ function patchPaint(mat, fx) {
           roughnessFactor = min(1.0, roughnessFactor + uFlake.x * (1.0 - fade) * 0.22);
           float fl = pow(1.0 - clamp(abs(dot(normal, normalize(vViewPosition))), 0.0, 1.0), 2.5);
           diffuseColor.rgb = mix(diffuseColor.rgb, uFlop.rgb, fl * uFlop.a);
-        }` + GRIME_BODY + DMG_FRAG)
+        }` + BAND_BODY + GRIME_BODY + DMG_FRAG)
       .replace('#include <clearcoat_normal_fragment_maps>', `#include <clearcoat_normal_fragment_maps>
         #ifdef USE_CLEARCOAT
         {
@@ -227,7 +249,7 @@ function patchPaint(mat, fx) {
           material.clearcoat *= (1.0 - flG) * (1.0 - max(max(dmPrimer, dmMetal), dmLine * 0.6)) * (1.0 - dmScuff * 0.35); material.clearcoatRoughness = mix(material.clearcoatRoughness, 0.7, max(flG, dmScuff * 0.75));   // [gapE]
         #endif`);
   };
-  mat.customProgramCacheKey = () => 'fl-paint4';
+  mat.customProgramCacheKey = () => 'fl-paint5';
   return mat;
 }
 // [wheels] an untextured tire (a model that came with bare rubber): black sidewall rubber with a molded bead ring and fine
@@ -541,7 +563,10 @@ function make(role, m, entry, fx) {
     case 'caliper': return cut(phys({ metalness: 0.2, roughness: 0.4, clearcoat: 0.6, clearcoatRoughness: 0.15 }), 0.35);
     case 'interior': {
       const i = cut(std({ metalness: 0, roughness: 0.72, envMapIntensity: 0.6 }), 0.35);
-      if (m.emissiveMap) { i.emissiveMap = m.emissiveMap; i.emissive.set(0xffffff); i.emissiveIntensity = 0.9; }
+      // [carlook] only a real glow mask lights the cabin (gauges, screens); a source that reused its color texture as the
+      // emissive map (the Jesko's dashboard) lit the whole dash like a lamp
+      const sameImg = m.emissiveMap && P.map && (m.emissiveMap === P.map || m.emissiveMap.source === P.map.source);
+      if (m.emissiveMap && !sameImg) { i.emissiveMap = m.emissiveMap; i.emissive.set(0xffffff); i.emissiveIntensity = 0.6; }
       return i;
     }
     case 'engine': return cut(std({ metalness: 0.35, roughness: 0.55, envMapIntensity: 0.7 }), 0.35);
@@ -690,6 +715,11 @@ function instantiate(src, entry, paint) {
     o.userData.role = role;
   });
 
+  // [carlook] an untextured, light-colored tail lamp with no red lens over it IS the lens (the AE86, the Supra): white
+  // plastic lit red read as pink panels. It becomes a deep red glossy lens: red by day, glowing red when lit.
+  // Only where nothing else on the car is the red: no red lens, no textured tail atlas, no tail part already colored red.
+  const redTail = (m) => m.map || m.emissiveMap || (m.color.r > 0.15 && m.color.g < m.color.r * 0.4);
+  if (!redGlass.length && entry.tailLens !== false && !lampTail.some(redTail)) for (const m of lampTail) if (lum(m.color) > 0.3) { m.color.setRGB(0.3, 0.012, 0.01); m.roughness = 0.1; m.metalness = 0.15; }
   // lamp cores (once per GLB): where the forward / rearward facing lamp surface sits on each side
   if (!src.spots) {
     const acc = { h: [[0, 0, 0, 0], [0, 0, 0, 0]], t: [[0, 0, 0, 0], [0, 0, 0, 0]] };
@@ -754,16 +784,31 @@ function instantiate(src, entry, paint) {
   const paintInfo = entry.paintInfo || [];
   const state = { paint: null, finish: null, head: 0, brake: 0, reverse: 0 };
   // [carlook] setPaint(color, finish?): finish is any carpaint.js name or alias; without one, the manifest's paintInfo finish
-  // for that color, else the finish the car already wears. Also takes setPaint({ color | hex, finish, metal }).
+  // for that color, else the finish the car already wears. Also takes setPaint({ color | hex, finish, metal, second }):
+  // second recolors the car's paint bands (manifest paintBands: its two-tone / stripe), null puts their own color back.
+  // Manifest paintBands: [{ y: [min, max], xAbs: [min, max], z: [min, max], color, metal }] (car meters; any range may be left out)
+  const bandsDef = (entry.paintBands || []).slice(0, BAND_N);
+  function setBands(second) {
+    for (const m of paintMats) {
+      const B = m.userData.bands; if (!B) continue;
+      B.uBandN.value = bandsDef.length;
+      bandsDef.forEach((b, i) => {
+        const y = b.y || [-9, 9], x = b.xAbs || [0, 9], z = b.z || [-9, 9];
+        B.uBandA.value[i].set(y[0], y[1], x[0], x[1]); B.uBandB.value[i].set(z[0], z[1], b.metal ?? 0, 0);
+        const pc = paintParams(second ?? b.color ?? '#0b0b0c', 'solid').color; B.uBandC.value[i].set(pc.r, pc.g, pc.b);
+      });
+    }
+  }
   function setPaint(hex, finishName) {
-    let metal;
-    if (hex && typeof hex === 'object' && !hex.isColor) { finishName = hex.finish ?? finishName; metal = hex.metal; hex = hex.color ?? hex.hex; }
+    let metal, second;
+    if (hex && typeof hex === 'object' && !hex.isColor) { finishName = hex.finish ?? finishName; metal = hex.metal; second = hex.second; hex = hex.color ?? hex.hex; }
     if (hex == null) return;
     const c = new THREE.Color(hex); const key = hexOf(c);
     const info = paintInfo.find((p) => hexOf(p.hex) === key);
     const want = finishOf(finishName) ? finishName : (finishOf(info?.finish) ? info.finish : (state.finishName || 'metallic'));
     const p = paintParams(c, want, { metal });
     for (const m of paintMats) applyPaint(m, p);
+    if (bandsDef.length) setBands(second);
     state.paint = key; state.finish = p.finish; state.finishName = want; state.metal = p.metal;
   }
   // [lamps] tail 3.6: running tail lamps lit like a real car's with its lights on (clearly red, not a faint glow); the brake is ~3x that
@@ -773,7 +818,10 @@ function instantiate(src, entry, paint) {
     state.head = h; state.brake = b; state.reverse = r;
     uHead.value.set(h * K.head, 0, h * K.drl);
     const run = K.tail * (0.8 + 0.2 * h);                 // running tail lamps are always on, day and night; the brake is several times brighter
-    uTail.value.set(r * K.reverse, Math.max(run, b * K.brake), Math.max(run, b * K.brake) * 0.7);   // orange-red tail strips classify as amber: light them with the reds
+    // [carlook] manifest tailAmber (default 0.7): how much the amber texels of the tail atlas light with the reds. Orange-red tail
+    // strips classify as amber and need it; a car whose atlas holds real amber indicators (the F40: four round lamps, two of
+    // them turn signals) sets 0, or its indicators glowed orange as running lamps (the "glazed" tail lamps)
+    uTail.value.set(r * K.reverse, Math.max(run, b * K.brake), Math.max(run, b * K.brake) * (entry.tailAmber ?? 0.7));
     for (let i = 0; i < 4; i++) { uSpotHC.value[i].set(1, 0.96, 0.88).multiplyScalar(h * K.core); uSpotTC.value[i].set(1, 1, 1).multiplyScalar(r * K.reverse * 1.6); }
     const tg = (uDmgT.value.x + uDmgT.value.y) / 2;
     for (const m of lampHead) if (!m.emissiveMap) m.emissiveIntensity = h * 0.5;          // untextured lamp housings: a modest even glow
