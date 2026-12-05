@@ -328,15 +328,21 @@ export function cutPillar(level, o) {
   const cutAO = { v: 1 };
   const atV = (psi, w) => {
     // rows follow the road's real height: this turn's deck at w = 0, the next turn's deck at w = P
-    const t = w / P, y0 = yaRef + P * psi / TAU + w + lerp(dOf(psi), dOf(psi + TAU), t) - FLOOR, y = Math.min(yTop, Math.max(yBase, y0));
+    // a single ledge (o.P): each turn's rows lie at the road's own height over the bearings it covers, eased back to its start
+    // over the bearings it does not, one P higher a turn (so the turn below's top rows are exactly under the deck)
+    let y0;
+    if (o.P) { const k = Math.floor((psi - psi0) / TAU), q = psi - k * TAU, ya = at(psi0).y, yb = at(psi1).y, gap = TAU - (psi1 - psi0);
+      const base = q <= psi1 ? at(q).y : yb + (ya - yb) * ss(0, 1, (q - psi1) / gap); y0 = base + k * P + w - FLOOR; }
+    else { const t = w / P; y0 = yaRef + P * psi / TAU + w + lerp(dOf(psi), dOf(psi + TAU), t) - FLOOR; }
+    const y = Math.min(yTop, Math.max(yBase, y0));
     let r = nat(psi, y); cutAO.v = AO.v;
     const here = inRoad(psi) ? at(psi) : null, above = inRoad(psi + TAU) ? at(psi + TAU) : null;
     if (here) {   // the gallery: from the deck line up to the ceiling (or the sky) the face stands at the road's inner edge
       const rin = here.d - here.rw - curbW, open = ceil <= 0, hc = open ? 1e9 : ceil;
       const hcv = open ? hc : hc + (fbm2(psi * 3.1, 7.7, 2) - 0.5) * 1.6;   // a ragged ceiling line
-      if (w > 0.02 && w <= hcv + 0.01) {   // (the wall stands at the inner edge even where the face falls back: no invisible wall)
+      if (w > 0.02 && w <= hcv + 0.01 && rin < r + 4) {   // (the wall stands at the inner edge even where the face falls back up to 4 m behind it: no invisible wall; not where the road runs out of the pillar on its tangent)
          r = rin - (w > 0.5 && w < hc - 0.4 ? Math.max(0, (fbm2(psi * 14, w * 0.9, 3) - 0.35)) * 0.9 + (fbm2(psi * 40, w * 2.3, 2) - 0.5) * 0.12 + 0.1 : 0); cutAO.v = 0.45 + 0.3 * Math.min(1, w / hc); }
-      if (w <= 0.02) r = Math.max(Math.min(r, here.d + here.rw + curbW), here.d - here.rw - curbW);   // the floor under the deck
+      if (w <= 0.02 && rin < r + 4) r = Math.max(Math.min(r, here.d + here.rw + curbW), rin);   // the floor under the deck (not where the road has left the pillar on its tangent)
     }
     if (above && w >= P - 6.01) {   // the ledge under the next deck: flush with its outer curb at the top, back to the face below
       const rout = above.d + above.rw + curbW, k = ss(P - 6, P - 0.6, w);
@@ -345,7 +351,7 @@ export function cutPillar(level, o) {
     }
     return { r, y, ao: cutAO.v };
   };
-  const psiLo = (yBase - yaRef) / P * TAU - TAU, psiHi = (yTop - yaRef) / P * TAU + TAU;
+  const psiLo = o.P ? psi0 - TAU * (Math.ceil((at(psi0).y - yBase) / P) + 1) : (yBase - yaRef) / P * TAU - TAU, psiHi = o.P ? psi0 + TAU * (Math.ceil((yTop - at(psi0).y) / P) + 1) : (yTop - yaRef) / P * TAU + TAU;
   const geo = ribbonGeo({ P, W: Wf, J: o.J || 120, psiLo, psiHi, sgn, cx: C.x, cz: C.z, at: atV });
   const rim = rimOf(G, Rn, yBase, yTop, 72).map(([th, r]) => [th, r]);
   return { geo, rim, C, Rc, P, sgn, psi0, psi1, yTop, yBase, Rn, at, G, curbW };

@@ -8,11 +8,11 @@ import { natR, rng } from './karst_pillars.js';
 const TAU = Math.PI * 2;
 // the plants: [prop, share, scale lo, hi, tilt lo, hi (rad), sink (m into the rock)]
 export const CLING = [
-  ['bush', 0.42, 1.4, 3.0, 0.15, 0.6, 0.3],
-  ['fern', 0.18, 3.0, 5.5, 0.3, 0.9, 0.1],
-  ['oak', 0.2, 0.3, 0.6, 0.3, 0.9, 0.6],
+  ['bush', 0.5, 1.4, 3.0, 0.15, 0.6, 0.3],
+  ['fern', 0.2, 3.0, 5.5, 0.3, 0.9, 0.1],
+  ['oak', 0.12, 0.3, 0.6, 0.3, 0.9, 0.6],
   ['pine_c', 0.1, 0.35, 0.65, 0.35, 1.0, 0.6],
-  ['oak_big', 0.1, 0.22, 0.42, 0.25, 0.8, 0.8],
+  ['oak_big', 0.08, 0.22, 0.42, 0.25, 0.8, 0.8],
 ];
 const pickKind = (u) => { let a = 0; for (let k = 0; k < CLING.length; k++) { a += CLING[k][1]; if (u <= a) return k; } return 0; };
 
@@ -32,7 +32,7 @@ export function clingAnchors(G, R, y0, yT, seed, { n = 30, skip = null } = {}) {
 }
 
 // world list per kind -> tilted instanced meshes, distance-culled round the camera
-export async function clingPlants(level, A, items, { far = 650 } = {}) {
+export async function clingPlants(level, A, items, { far = 430 } = {}) {
   const byKind = CLING.map(() => []);
   for (const it of items) byKind[it[4]].push(it);   // it: [x, y, z, bearing, kind, scale, tilt] in world space
   const M = new THREE.Matrix4(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), V = new THREE.Vector3(), S = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), X = new THREE.Vector3(1, 0, 0);
@@ -46,7 +46,7 @@ export async function clingPlants(level, A, items, { far = 650 } = {}) {
       q1.setFromAxisAngle(UP, yaw); q2.setFromAxisAngle(X, it[6]); q1.multiply(q2);
       M.compose(V.set(it[0], it[1], it[2]), q1, S.setScalar(it[5])); M.toArray(MS, i * 16); P.set([it[0], it[1], it[2]], i * 3);
     });
-    const meshes = parts.map((p) => { const im = new THREE.InstancedMesh(p.geometry, p.material, list.length); im.count = 0; im.frustumCulled = false; im.castShadow = k >= 2; im.receiveShadow = true; im.name = 'karst:cling-' + CLING[k][0]; level.root.add(im); return im; });
+    const meshes = parts.map((p) => { const im = new THREE.InstancedMesh(p.geometry, p.material, list.length); im.count = 0; im.frustumCulled = false; im.castShadow = false; im.receiveShadow = true; im.name = 'karst:cling-' + CLING[k][0]; level.root.add(im); return im; });
     sets.push({ list, MS, P, meshes, far2: (k >= 2 ? far : far * 0.7) ** 2 });
     placed += list.length;
   }

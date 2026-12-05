@@ -15,6 +15,7 @@ try {
   const errs = [];
   p.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') errs.push(m.type()[0] + ' ' + m.text().slice(0, 300)); if (m.text().startsWith('[karst]')) console.log(m.text()); });
   p.on('pageerror', (e) => errs.push('PAGEERR ' + String(e.stack || e).slice(0, 600)));
+  if (process.env.KARST_Q) await p.addInitScript((q) => { try { localStorage.setItem('driftworld.save.v1', JSON.stringify({ settings: { quality: q }, assistV3: 1 })); } catch (e) { /* none */ } }, process.env.KARST_Q);   // load the map at this tier (its level detail too)
   await p.goto(`http://127.0.0.1:${port}/?mute&dev`, { waitUntil: 'load' });
   await p.waitForFunction(() => window.__game, null, { timeout: 90000 });
   const t0 = Date.now();

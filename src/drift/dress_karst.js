@@ -27,7 +27,7 @@ export async function dressKarst(level, A) {
   const coil = tags('spiral')[0], wrap = tags('wrap')[0];
   if (coil) {
     const yTop = tr.y(coil.s0) + 26, c0 = { x: tr.x((coil.s0 + coil.s1) / 2), z: tr.z((coil.s0 + coil.s1) / 2) };
-    const P = cutPillar(level, { s0: coil.s0, s1: coil.s1, ext: 34, ceil: 6.2, yTop, yBase: floorAt(c0.x, c0.z) - 20, seed: 11 });
+    const P = cutPillar(level, { s0: coil.s0, s1: coil.s1, ext: 60, ceil: 6.2, yTop, yBase: floorAt(c0.x, c0.z) - 20, seed: 11 });
     addMesh(P.geo, mRock, 'karst:coil');
     const cap = addMesh(mergeGeos([capGeo(P.rim, yTop, 5, { crown: 1.6 }), ledgeGeo(P.G, P.Rn, P.yBase, P.yTop - 40, 6, { rate: 1.6, detail: 1, max: 320 })]), mCanopy, 'karst:coil-cap'); cap.position.set(P.C.x, 0, P.C.z);
     hero.push({ x: P.C.x, z: P.C.z, r: P.Rn * 1.4 + 8 }); tops.push({ x: P.C.x, z: P.C.z, rim: P.rim, y: yTop + 1.2 });
@@ -36,7 +36,7 @@ export async function dressKarst(level, A) {
   }
   if (wrap) {
     const yR = tr.y(wrap.s0), yTop = yR + 34, c0 = { x: tr.x((wrap.s0 + wrap.s1) / 2), z: tr.z((wrap.s0 + wrap.s1) / 2) };
-    const P = cutPillar(level, { s0: wrap.s0, s1: wrap.s1, ext: 26, ceil: 0, P: 60, yTop, yBase: floorAt(c0.x, c0.z) - 20, seed: 23, J: 96 });
+    const P = cutPillar(level, { s0: wrap.s0, s1: wrap.s1, ext: 70, ceil: 0, P: 60, yTop, yBase: floorAt(c0.x, c0.z) - 20, seed: 23, J: 96 });
     addMesh(P.geo, mRock, 'karst:wrap');
     const cap = addMesh(mergeGeos([capGeo(P.rim, yTop, 9, { crown: 1.6 }), ledgeGeo(P.G, P.Rn, P.yBase, P.yTop - 40, 8, { rate: 1.6, detail: 1, max: 320 })]), mCanopy, 'karst:wrap-cap'); cap.position.set(P.C.x, 0, P.C.z);
     hero.push({ x: P.C.x, z: P.C.z, r: P.Rn * 1.4 + 8 }); tops.push({ x: P.C.x, z: P.C.z, rim: P.rim, y: yTop + 1.2 });
@@ -77,17 +77,18 @@ export async function dressKarst(level, A) {
   const S = T && T.side, sideAt = (x, z) => { if (!S) return floor; const fx = (x - S.ox) / S.cell, fz = (z - S.oz) / S.cell; if (fx < 0 || fz < 0 || fx > S.w - 1 || fz > S.h - 1) return null; return S.data[Math.round(fz) * S.w + Math.round(fx)]; };
   const up = level.def.biome.side.up, ul = Math.hypot(up[0], up[1]), ux = up[0] / ul, uz = up[1] / ul;
   const b = tr.bounds, cxm = (b.minX + b.maxX) / 2, czm = (b.minZ + b.maxZ) / 2;
-  const VAR = 8, R0 = 22, H0 = 330, variants = [];
+  const VAR = 8, R0 = 22, H0 = 330, variants = [], LK = (level.q && level.q.lodK) || 1;   // [karst] laptop tiers (medium 0.7, mhigh 0.8): coarser near columns, shorter ranges, fewer plants
+  const JN = LK < 0.75 ? 56 : LK < 0.9 ? 72 : 96;
   for (let v = 0; v < VAR; v++) {
-    const G = genome(101 + v * 7), near0 = columnGeo(G, R0, 0, H0, 96, 3.0), far0 = columnGeo(G, R0, 0, H0, 14, 12);
+    const G = genome(101 + v * 7), near0 = columnGeo(G, R0, 0, H0, JN, 3.0), far0 = columnGeo(G, R0, 0, H0, 14, 12);
     // a broken crown: one to three smaller towers standing on the top, each with its own forest
     const RV = rng(700 + v), crowns = [], nc = RV() < 0.45 ? 0 : 1 + Math.floor(RV() * 2);
     for (let c = 0; c < nc; c++) { const a = RV() * TAU0, d = RV() * R0 * 0.4, cr = 6 + RV() * 6, ch = 6 + RV() * 14, Gc = genome(800 + v * 5 + c); crowns.push({ x: Math.cos(a) * d, z: Math.sin(a) * d, cr, ch, Gc }); }
     const at = (geo, c) => geo.translate(c.x, 0, c.z);
-    const near = { geo: mergeGeos([near0.geo, ...crowns.map((c) => at(columnGeo(c.Gc, c.cr, H0 - 10, H0 + c.ch, 40, 1.6).geo, c))]), rim: near0.rim };
+    const near = { geo: mergeGeos([near0.geo, ...crowns.map((c) => at(columnGeo(c.Gc, c.cr, H0 - 10, H0 + c.ch, Math.round(JN / 2.4), 1.6).geo, c))]), rim: near0.rim };
     const far = { geo: mergeGeos([far0.geo, ...crowns.map((c) => at(columnGeo(c.Gc, c.cr, H0 - 10, H0 + c.ch, 10, 6).geo, c))]), rim: far0.rim };
     const crownCaps = (rings) => crowns.map((c) => at(capGeo(columnGeo(c.Gc, c.cr, H0 - 10, H0 + c.ch, 24, 4).rim, H0 + c.ch, 330 + v, { rings, crown: 3, over: 1.2, drape: 4 }), c));
-    variants.push({ G, near: near.geo, far: far.geo, cap: mergeGeos([capGeo(near.rim, H0, 300 + v, { over: 3.4, crown: 8.5, drape: 9 }), ...crownCaps(4), ledgeGeo(G, R0, 0, H0, 500 + v, { rate: 1.2, max: 240 })]), capFar: mergeGeos([capGeo(far.rim, H0, 300 + v, { rings: 3, over: 4, crown: 9, drape: 11 }), ...crownCaps(2), ledgeGeo(G, R0, 0, H0, 500 + v, { rate: 0.7, max: 90 })]) });
+    variants.push({ G, near: near.geo, far: far.geo, cap: mergeGeos([capGeo(near.rim, H0, 300 + v, { over: 3.4, crown: 8.5, drape: 9 }), ...crownCaps(4), ledgeGeo(G, R0, 0, H0, 500 + v, { rate: 1.2, max: Math.round(240 * LK) })]), capFar: mergeGeos([capGeo(far.rim, H0, 300 + v, { rings: 3, over: 4, crown: 9, drape: 11 }), ...crownCaps(2), ledgeGeo(G, R0, 0, H0, 500 + v, { rate: 0.7, max: 90 })]) });
   }
   const R = rng(4242), list = [];
   // q: { x, z, r (footprint), sc (across), ys (height share of H0), y (base) }
@@ -145,7 +146,7 @@ export async function dressKarst(level, A) {
   // ---------------------------------------------------------------- plants rooted in every ledge and cleft
   {
     const cling = [], tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
-    const local = variants.map((v, k) => clingAnchors(v.G, R0, 0, H0, 900 + k, { n: 26 }));
+    const local = variants.map((v, k) => clingAnchors(v.G, R0, 0, H0, 900 + k, { n: Math.round(26 * Math.min(1, LK + 0.1)) }));
     for (const g of groups) g.items.forEach((q, i) => {
       if (q.far || roadDist(q.x, q.z, 650) >= 650) return;
       const Mi = g.mats[i];
@@ -161,12 +162,12 @@ export async function dressKarst(level, A) {
     }
     if (ctx.archCling) cling.push(...ctx.archCling);
     if (ctx.heroColsX) { const hp = ctx.heroColsX; for (const a of clingAnchors(hp.G, hp.R, hp.y0, hp.yT, 64, { n: 50 })) cling.push([hp.x + a[0], a[1], hp.z + a[2], a[3], a[4], a[5], a[6]]); }
-    stats.cling = await clingPlants(level, A, cling).catch((e) => { console.warn('[karst] cling plants failed', e); return 0; });
+    stats.cling = await clingPlants(level, A, cling, { far: Math.round(430 * Math.min(1, LK + 0.1)) }).catch((e) => { console.warn('[karst] cling plants failed', e); return 0; });
   }
   // ---------------------------------------------------------------- mist banks in the open air between the columns
   {
     const RM = rng(919), cards = [], quality = (level.q && level.q.name) || 'high';
-    const want = /low/.test(quality) ? 70 : /medium/.test(quality) ? 130 : 200;
+    const want = Math.round(200 * Math.min(1, LK));
     for (let k = 0; k < 4000 && cards.length < want; k++) {
       const x = b.minX - 1200 + RM() * (b.maxX - b.minX + 2400), z = b.minZ - 1200 + RM() * (b.maxZ - b.minZ + 2400), fl = floorAt(x, z), side = sideAt(x, z);
       if (side !== null && side > fl + 60) continue;
@@ -178,7 +179,7 @@ export async function dressKarst(level, A) {
     karstMist(level, cards, { opacity: 0.55 });
     stats.mist = cards.length;
   }
-  const NEAR = 480; let tAcc = 1;
+  const NEAR = Math.round(480 * Math.min(1, LK + 0.1)); let tAcc = 1;
   const resort = (cam) => {
     for (const g of groups) {
       let a = 0, c = 0;
