@@ -113,14 +113,39 @@ export async function dressPG(level, A) {
   for (let s = B.wet[0] - 60; s <= B.wet[0]; s += 20) ribbon(yellow, [[s, B.t0 + 0.6], [s, B.t1 - 0.6]], 0.35);   // distance bars before the braking point
   fill(gloss, B.wet[0], B.t0, B.wet[1], B.t1, 0.006); rect(red, B.wet[0], B.t0 + 0.4, B.wet[0] + 1.2, B.t1 - 0.4, 0.3);
   for (let k = 0; k < 8; k++) { const s = B.wet[0] + 8 + k * 9; for (const o of [-0.78, 0.78]) ribbon(rubber, [[s, (B.t0 + B.t1) / 2 + o], [s + 14 + hash(k) * 10, (B.t0 + B.t1) / 2 + o + (hash(k * 3) - 0.5) * 0.6]], 0.3, 0.016); }   // locked-wheel streaks
+  // ---- [artd] the open pad between the drills is where people practise freely: years of drift arcs, doughnut knots and launch
+  // streaks laid over each other (tapered pairs of tracks 1.55 m apart, older ones fainter by being thinner), so the big pad
+  // reads as a used surface and not one flat grey
+  { const taper = (pts, w) => { const n = pts.length; for (let k = 0; k < n - 1; k++) { const f = Math.min(1, (k + 0.5) / 4, (n - 1.5 - k) / 4); if (f > 0.05) ribbon(rubber, [pts[k], pts[k + 1]], w * f, 0.016); } };
+    const free = (s, t) => !(s > 30 && s < 215 && t > 70) && Math.abs(t) < 112 && s > 50 && s < 860;
+    let nSk = 0;
+    for (let k = 0; nSk < 70 && k < 400; k++) {
+      const cs = 60 + hash(k * 2.31 + 0.7) * 790, ct = (hash(k * 5.17 + 0.3) - 0.5) * 210, r = 9 + Math.pow(hash(k * 7.3), 1.6) * 38, a0 = hash(k * 1.9) * 360, len = (50 + hash(k * 4.1) * 160) * (hash(k * 8.8) < 0.5 ? 1 : -1), w = 0.18 + hash(k * 3.3) * 0.17;
+      const inner = arc(cs, ct, r, a0, a0 + len, 1.5); if (!inner.every(([s, t]) => free(s, t))) continue;
+      const tight = hash(k * 6.1) < 0.6;   // the rears on a wider line than the fronts (a slide), or one pair only
+      taper(inner, w); taper(arc(cs, ct, r + 1.55, a0 + 3, a0 + len - 3, 1.5), w * 0.95);
+      if (tight) { taper(arc(cs, ct, r + 0.4, a0 + 8, a0 + len * 0.8, 1.5), w * 0.6); taper(arc(cs, ct, r + 1.95, a0 + 10, a0 + len * 0.8, 1.5), w * 0.6); }
+      nSk++;
+    }
+    for (let k = 0; k < 9; k++) {   // doughnut knots: a few overlapping small circles in one spot
+      const cs = 90 + hash(k * 9.7 + 1) * 700, ct = (hash(k * 4.4 + 2) - 0.5) * 200; if (!free(cs, ct) || !free(cs + 8, ct + 8) || !free(cs - 8, ct - 8)) continue;
+      for (let j = 0; j < 4; j++) { const r = 2.6 + hash(k * 3 + j) * 2.2, ox = (hash(k + j * 1.7) - 0.5) * 2.5, oy = (hash(k * 2 + j) - 0.5) * 2.5; ribbon(rubber, arc(cs + ox, ct + oy, r, 0, 330 + hash(j + k) * 60, 0.8), 0.28, 0.016); ribbon(rubber, arc(cs + ox, ct + oy, r + 1.5, 10, 300 + hash(j * 3 + k) * 60, 0.8), 0.26, 0.016); }
+      nSk++;
+    }
+    for (let k = 0; k < 6; k++) { const t0 = (k - 2.5) * 5.5 + (hash(k) - 0.5) * 1.5, L = 8 + hash(k * 3.3) * 16; for (const o of [-0.78, 0.78]) { ribbon(rubber, [[62, t0 + o], [62 + L, t0 + o + (hash(k * 7) - 0.5) * 0.6]], 0.26, 0.016); ribbon(rubber, [[62, t0 + o], [62 + L * 0.45, t0 + o + (hash(k * 7) - 0.5) * 0.27]], 0.28, 0.017); } }   // launch streaks off the line, darkest where they start
+    stats.skids = nSk; }
   // ---- the pad's wear: irregular repair patches cut in newer asphalt, sealed paving-lane joints every 6 m, tar snakes
-  try { stats.wear = await roadWear(level, A, { s0: 40, s1: 880, edge: false, patches: 26, patchScale: 2.6, snakes: 70, snakeLen: [10, 40], tMax: 116, patchSet: 'asphalt_worn', patchColor: 0x6e6c6a, seed: 9 }); } catch (e) { console.warn('[pg] wear failed', e); }
+  try { stats.wear = await roadWear(level, A, { s0: 40, s1: 880, edge: false, patches: 26, patchScale: 2.6, snakes: 70, snakeLen: [10, 40], tMax: 116, patchSet: 'asphalt_worn', patchColor: 0x84817e, seed: 9 }); } catch (e) { console.warn('[pg] wear failed', e); }   // [artd] patches a shade lighter (they read as a grid of dark slabs)
   // ---- build the decals
   const mask = await A.loadTexSet('paint_line').catch(() => null), am = mask && mask.alphaMap ? mask.alphaMap.clone() : null; if (am) { am.wrapS = am.wrapT = THREE.RepeatWrapping; am.needsUpdate = true; }
   const build = (M, mat, name) => { if (!M.idx.length) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(M.pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(M.uv, 2)); g.setIndex(M.idx); g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.renderOrder = 1; m.name = name; level.root.add(m); };
   const paint = (hex, op) => new THREE.MeshStandardMaterial({ color: hex, roughness: 0.62, transparent: true, opacity: op, alphaMap: am, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide });
   build(white, paint(0xf4f2ea, 0.96), 'pg:white'); build(yellow, paint(0xf0b820, 0.94), 'pg:yellow'); build(red, paint(0xc42a20, 0.94), 'pg:red'); build(blue, paint(0x2a6ad0, 0.95), 'pg:blue');
-  build(rubber, new THREE.MeshBasicMaterial({ color: 0x050505, transparent: true, opacity: 0.36, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, side: THREE.DoubleSide }), 'pg:rubber');
+  // [artd] rubber laid in streaks along the track (the tread's ribs, uneven pressure), soft at its sides, not a flat black band
+  const rubA = (() => { const c = document.createElement('canvas'); c.width = 256; c.height = 32; const g = c.getContext('2d'), im = g.createImageData(256, 32);
+    for (let j = 0; j < 32; j++) { const v = j / 31, side = Math.min(1, Math.sin(v * Math.PI) * 1.6), rib = 0.55 + 0.45 * hash(j * 3.7 + 1); for (let i = 0; i < 256; i++) { const along = 0.6 + 0.4 * Math.sin(i * 0.05 + j * 0.3) * Math.sin(i * 0.013 + 1.3) + (hash(i * 0.71 + j * 13.1) - 0.5) * 0.35, a = Math.max(0, Math.min(1, side * rib * along)), o = (j * 256 + i) * 4; im.data[o] = im.data[o + 1] = im.data[o + 2] = a * 255; im.data[o + 3] = 255; } }
+    g.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(0.25, 1); return t; })();
+  build(rubber, new THREE.MeshBasicMaterial({ color: 0x050505, transparent: true, opacity: 0.5, alphaMap: rubA, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, side: THREE.DoubleSide }), 'pg:rubber');
   build(gloss, new THREE.MeshStandardMaterial({ color: 0x0a0b0c, roughness: 0.05, metalness: 0, transparent: true, opacity: 0.45, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), 'pg:wet');
   build(laneL, new THREE.MeshBasicMaterial({ color: 0xfff4e0, transparent: true, opacity: 0.045, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), 'pg:lanesL');
   build(laneD, new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.05, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), 'pg:lanesD');

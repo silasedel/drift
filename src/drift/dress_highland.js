@@ -58,7 +58,7 @@ export async function dressHighland(level, A) {
   try { stats.signs = ukSigns(level); } catch (e) { console.warn('[highland] signs', e); }
   try { stats.lochans = lochans(level, lochY); } catch (e) { console.warn('[highland] lochans', e); }
   try { stats.pools = bogPools(level, lochY); } catch (e) { console.warn('[highland] pools', e); }
-  try { stats.falls = waterfall(level, lochY); } catch (e) { console.warn('[highland] waterfall', e); }
+  try { stats.falls = waterfall(level, lochY); if (level._hlFallRocks && level._hlFallRocks.length) stats.fallRocks = await instProp(level, A, 'boulder_a', level._hlFallRocks, { chunk: 200, far: 900, cast: true, tintAll: 0x5a5c58 }); } catch (e) { console.warn('[highland] waterfall', e); }   // [artd] fallRocks
   try { stats.ladder = await ladderDress(level, A); } catch (e) { console.warn('[highland] ladder dressing', e); }
   try { stats.poles = await telegraph(level, A); } catch (e) { console.warn('[highland] telegraph poles', e); }
   try { stats.grid = cattleGrid(level); } catch (e) { console.warn('[highland] cattle grid', e); }
@@ -346,18 +346,35 @@ async function buildCairn(level, A) {
 // ---------------------------------------------------------------------------------------------------------------- sheep
 // Scottish Blackface: a cream fleece, a black face and legs, horns. One merged low-poly body, instanced; grazing in loose
 // flocks on the gentler moor and the glen, kept beyond the walls / 22 m off the road (the off-road respawn comes first)
-function sheepGeo() {
+// [artd] a better sheep: a denser fleece body with lumpy wool locks, a fuller rump and a short tail, a neck into a long black
+// face with a pale muzzle, ears out sideways, curled horns, jointed legs (darker hocks); `graze` drops the head to the
+// grass, `mark` puts the farmer's raddle (a paint splash on the back: blue or red) on the fleece
+function sheepGeo(graze = 0, mark = null) {
   const parts = [];
-  const body = new THREE.SphereGeometry(0.5, 12, 8); body.scale(0.6, 0.52, 1.0); body.translate(0, 0.74, 0);
-  { const p = body.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i) - 0.74, z = p.getZ(i), n = 1 + 0.07 * Math.sin(x * 31 + z * 23) * Math.sin(y * 29 + x * 7) + 0.05 * Math.sin(z * 47 + y * 41); p.setXYZ(i, x * n, 0.74 + y * n * (y < 0 ? 0.9 : 1), z * n); } body.computeVertexNormals(); }
-  parts.push([body, (x, y, z) => { const v = 0.62 + 0.1 * Math.sin(x * 53 + z * 37) * Math.sin(y * 61) - (y < 0.6 ? 0.12 : 0); return [v * 1.0, v * 0.95, v * 0.84]; }]);
-  const head = new THREE.SphereGeometry(0.13, 7, 5); head.scale(0.85, 1.0, 1.7); head.rotateX(0.55); head.translate(0, 0.84, 0.6); parts.push([head, () => [0.05, 0.045, 0.04]]);
-  const muzzle = new THREE.SphereGeometry(0.07, 5, 4); muzzle.translate(0, 0.73, 0.77); parts.push([muzzle, () => [0.16, 0.15, 0.14]]);
+  const body = new THREE.SphereGeometry(0.5, 16, 11); body.scale(0.62, 0.54, 1.02); body.translate(0, 0.76, 0);
+  { const p = body.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i) - 0.76, z = p.getZ(i);
+    const lock = 0.06 * Math.sin(x * 41 + z * 29) * Math.sin(y * 37 + x * 11) + 0.045 * Math.sin(z * 61 + y * 53) + 0.03 * Math.sin(x * 83 - z * 71 + y * 19);
+    const rump = z < 0 ? 1 + 0.06 * (-z) : 1 - 0.04 * z, n = (1 + lock) * rump; p.setXYZ(i, x * n, 0.76 + y * n * (y < 0 ? 0.88 : 1) - (y > 0.15 && Math.abs(z) < 0.25 ? 0.015 : 0), z * n); } body.computeVertexNormals(); }
+  parts.push([body, (x, y, z) => { const v = 0.4 + 0.06 * Math.sin(x * 53 + z * 37) * Math.sin(y * 61) - (y < 0.62 ? 0.1 : 0) - (y < 0.5 ? 0.05 : 0);   // (linear: a weathered cream, not white)
+    if (mark && y > 0.94 && Math.hypot(x * 1.2, z + 0.12) < 0.2 + 0.04 * Math.sin(x * 40 + z * 30)) return mark;
+    return [v * 1.0, v * 0.93, v * 0.78]; }]);
+  const tail = new THREE.SphereGeometry(0.07, 6, 5); tail.scale(0.8, 1.4, 0.8); tail.translate(0, 0.72, -0.52); parts.push([tail, () => [0.33, 0.3, 0.25]]);
+  // the neck and head: up (looking about) or down to the grass
+  const hy = graze ? 0.42 : 0.9, hz = graze ? 0.74 : 0.72, tilt = graze ? 1.25 : 0.55;
+  const neck = new THREE.CylinderGeometry(0.075, 0.12, 0.3, 10, 1, false); neck.rotateX(graze ? -0.85 : 1.15); neck.translate(0, graze ? 0.64 : 0.84, graze ? 0.55 : 0.55);   // a woolly neck from the chest to the head (closed, tilted the right way: down to the grass or out and up)
+  parts.push([neck, (x, y) => (y > 0.75 ? [0.34, 0.31, 0.26] : [0.28, 0.26, 0.21])]);
+  const head = new THREE.SphereGeometry(0.12, 10, 8); head.scale(0.85, 1.0, 1.9); head.rotateX(tilt); head.translate(0, hy, hz); parts.push([head, () => [0.05, 0.045, 0.04]]);
+  const muz = new THREE.SphereGeometry(0.055, 7, 5); muz.scale(1, 0.8, 1); muz.translate(0, hy + (graze ? -0.15 : -0.1), hz + (graze ? 0.06 : 0.15)); parts.push([muz, () => [0.07, 0.065, 0.06]]);
   for (const sx of [-1, 1]) {
-    const ear = new THREE.SphereGeometry(0.05, 4, 3); ear.scale(1.6, 0.5, 0.8); ear.translate(sx * 0.14, 0.92, 0.56); parts.push([ear, () => [0.06, 0.05, 0.05]]);
-    const horn = new THREE.TorusGeometry(0.06, 0.022, 3, 6, Math.PI * 1.5); horn.rotateY(Math.PI / 2); horn.translate(sx * 0.1, 0.95, 0.52); parts.push([horn, () => [0.45, 0.4, 0.32]]);
+    const ear = new THREE.SphereGeometry(0.05, 5, 3); ear.scale(1.9, 0.45, 0.8); ear.translate(sx * 0.15, hy + 0.06, hz - 0.08); parts.push([ear, () => [0.07, 0.06, 0.055]]);
+    const horn = new THREE.TorusGeometry(0.065, 0.024, 5, 10, Math.PI * 1.6); horn.rotateY(Math.PI / 2); horn.rotateZ(sx * 0.3); horn.translate(sx * 0.11, hy + 0.08, hz - 0.1); parts.push([horn, () => [0.36, 0.31, 0.23]]);
+    const eye = new THREE.SphereGeometry(0.016, 4, 3); eye.translate(sx * 0.075, hy + 0.03, hz + 0.02); parts.push([eye, () => [0.4, 0.33, 0.2]]);
   }
-  for (const [lx, lz] of [[-0.15, 0.3], [0.15, 0.27], [-0.15, -0.3], [0.15, -0.33]]) { const leg = new THREE.CylinderGeometry(0.032, 0.026, 0.52, 4, 1, true); leg.translate(lx, 0.26, lz); parts.push([leg, () => [0.05, 0.045, 0.04]]); }
+  for (const [lx, lz, fr] of [[-0.15, 0.3, 1], [0.15, 0.27, 1], [-0.15, -0.3, 0], [0.15, -0.33, 0]]) {
+    const up = new THREE.CylinderGeometry(0.05, 0.035, 0.26, 6, 1, true); up.translate(lx, 0.4, lz); parts.push([up, () => [0.11, 0.1, 0.09]]);   // dark legs to the knee
+    const lo = new THREE.CylinderGeometry(0.026, 0.021, 0.3, 5, 1, true); lo.translate(lx, 0.15, lz + (fr ? 0 : -0.02)); parts.push([lo, () => [0.05, 0.045, 0.04]]);
+    const hoof = new THREE.CylinderGeometry(0.024, 0.03, 0.04, 5); hoof.translate(lx, 0.02, lz); parts.push([hoof, () => [0.03, 0.03, 0.03]]);
+  }
   const pos = [], nrm = [], col = [], idx = []; let base = 0;
   for (const [g, cf] of parts) { const p = g.attributes.position, n = g.attributes.normal; for (let i = 0; i < p.count; i++) { pos.push(p.getX(i), p.getY(i), p.getZ(i)); nrm.push(n.getX(i), n.getY(i), n.getZ(i)); col.push(...cf(p.getX(i), p.getY(i), p.getZ(i))); } for (let i = 0; i < g.index.count; i++) idx.push(base + g.index.getX(i)); base += p.count; }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
@@ -379,9 +396,14 @@ function buildSheep(level, lochY) {
   if (!list.length) return 0;
   level._hlSheep = list.slice(0, 8);   // (dev shots)
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 }); m.name = 'highland:sheep';
-  const im = new THREE.InstancedMesh(sheepGeo(), m, list.length), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), V = new THREE.Vector3(), S = new THREE.Vector3();
-  list.forEach((c, i) => { Q.setFromAxisAngle(UP, c[3]); Q2.setFromUnitVectors(UP, V.set(c[5] * 0.6, 1, c[6] * 0.6).normalize()); Q2.multiply(Q); M.compose(V.set(c[0], c[1] - 0.04, c[2]), Q2, S.setScalar(c[4])); im.setMatrixAt(i, M); });
-  im.castShadow = true; im.receiveShadow = true; im.name = 'highland:sheep'; im.computeBoundingSphere(); level.root.add(im);
+  // [artd] four kinds: grazing / looking up, plain / with a blue or red raddle mark (most graze)
+  const kinds = [[1, null], [0, null], [1, [0.05, 0.11, 0.36]], [0, [0.42, 0.05, 0.04]]], groups = kinds.map(() => []);
+  list.forEach((c, i) => groups[hash(i * 1.37 + 0.5) < 0.55 ? 0 : hash(i * 2.9) < 0.45 ? 1 : hash(i * 5.3) < 0.6 ? 2 : 3].push(c));
+  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), V = new THREE.Vector3(), S = new THREE.Vector3();
+  kinds.forEach(([gr, mk], k) => { const L = groups[k]; if (!L.length) return;
+    const im = new THREE.InstancedMesh(sheepGeo(gr, mk), m, L.length);
+    L.forEach((c, i) => { Q.setFromAxisAngle(UP, c[3]); Q2.setFromUnitVectors(UP, V.set(c[5] * 0.6, 1, c[6] * 0.6).normalize()); Q2.multiply(Q); M.compose(V.set(c[0], c[1] - 0.04, c[2]), Q2, S.setScalar(c[4])); im.setMatrixAt(i, M); });
+    im.castShadow = true; im.receiveShadow = true; im.name = 'highland:sheep'; im.computeBoundingSphere(); level.root.add(im); });
   return list.length;
 }
 
@@ -556,20 +578,26 @@ function waterfall(level, lochY) {
   }
   if (pts.length < 8) return 0;
   level._hlFalls = pts;   // (dev shots)
-  const pos = [], uv = [], idx = [], bp = [], bu = [], bi = []; let acc = 0;
+  const pos = [], uv = [], idx = []; let acc = 0;
   pts.forEach((p, k) => {
-    const q = pts[Math.min(pts.length - 1, k + 1)], o = pts[Math.max(0, k - 1)], tx = q[0] - o[0], tz = q[2] - o[2], tl = Math.hypot(tx, tz) || 1, w = 0.45 + 0.35 * hash(k * 0.7);
+    const q = pts[Math.min(pts.length - 1, k + 1)], o = pts[Math.max(0, k - 1)], tx = q[0] - o[0], tz = q[2] - o[2], tl = Math.hypot(tx, tz) || 1, w = 0.1 + 0.7 * Math.pow(hash(k * 0.7) * hash(k * 1.9 + 3), 0.6);
+    { const wig = Math.sin(k * 0.9 + 1.3) * 0.45 + Math.sin(k * 2.3) * 0.2; p = [p[0] - tz / tl * wig, p[1], p[2] + tx / tl * wig]; }   // [artd] a burn wanders across its bed
     const steep = (o[1] - q[1]) / tl;   // fall per metre here
     if (k) acc += Math.hypot(p[0] - pts[k - 1][0], p[1] - pts[k - 1][1], p[2] - pts[k - 1][2]);
-    pos.push(p[0] - tz / tl * w, p[1] + 0.2, p[2] + tx / tl * w, p[0] + tz / tl * w, p[1] + 0.2, p[2] - tx / tl * w); uv.push(0, acc / 4, 1, acc / 4);
-    bp.push(p[0] - tz / tl * (w + 0.5), p[1] + 0.12, p[2] + tx / tl * (w + 0.5), p[0] + tz / tl * (w + 0.5), p[1] + 0.12, p[2] - tx / tl * (w + 0.5)); bu.push(0, acc / 6, 0.4, acc / 6);
-    if (k) { const b = (k - 1) * 2; bi.push(b, b + 2, b + 1, b + 1, b + 2, b + 3); if (steep > 0.28) idx.push(b, b + 2, b + 1, b + 1, b + 2, b + 3); }   // white water only down the steep pitches
+    pos.push(p[0] - tz / tl * w, p[1] + 0.26, p[2] + tx / tl * w, p[0] + tz / tl * w, p[1] + 0.26, p[2] - tx / tl * w); uv.push(0, acc / 4, 1, acc / 4);
+    if (k) { const b = (k - 1) * 2; if (steep > 0.28 && hash(k * 3.7) > 0.4) idx.push(b, b + 2, b + 1, b + 1, b + 2, b + 3); }   // white water only down the steep pitches, broken irregularly into cascades with dark runs between
   });
-  addMesh(level, geo(bp, bu, bi), burnMat(), 'highland:fallsburn', false);
+  // [artd] no channel or margin ribbon any more: a constant-width band on the smooth hillside (pale before, dark when tried)
+  // read as a single-track road; the burn is now broken white water between wet boulders
+  // [artd] wet dark boulders along the steep pitches, either side of the water, breaking its outline (placed in dressHighland)
+  const rocks = level._hlFallRocks = [];
+  pts.forEach((p, k) => { if (k < 2 || k > pts.length - 3 || hash(k * 1.91) < 0.45) return; const q = pts[k + 1], o = pts[k - 1], st = (o[1] - q[1]) / (Math.hypot(q[0] - o[0], q[2] - o[2]) || 1); if (st < 0.2) return;
+    const tx = q[0] - o[0], tz = q[2] - o[2], tl = Math.hypot(tx, tz) || 1, sd = hash(k * 4.3) < 0.5 ? -1 : 1, off = 0.9 + hash(k * 2.7) * 1.6, x = p[0] - tz / tl * off * sd, z = p[2] + tx / tl * off * sd;
+    rocks.push([x, T.height(x, z) - 0.15, z, hash(k) * 6.28, 0.35 + hash(k * 3.3) * 0.55]); });
   const cv = document.createElement('canvas'); cv.width = 64; cv.height = 256; const g2 = cv.getContext('2d'), im = g2.createImageData(64, 256);
   for (let j = 0; j < 256; j++) for (let i = 0; i < 64; i++) { const e = Math.sin(i / 63 * Math.PI), n = 0.5 + 0.5 * Math.sin(j * 0.21 + Math.sin(i * 0.4) * 2) * Math.sin(j * 0.07 + i * 0.13), a = Math.min(1, e * 1.6) * Math.max(0, Math.min(1, (n - 0.25) * 2.2 + (Math.sin(i * 1.7 + j * 0.05) * 0.5 + 0.5) * 0.4)), o = (j * 64 + i) * 4; im.data[o] = im.data[o + 1] = 240; im.data[o + 2] = 245; im.data[o + 3] = a * 255; }
   g2.putImageData(im, 0, 0); const tx2 = new THREE.CanvasTexture(cv); tx2.wrapS = tx2.wrapT = THREE.RepeatWrapping; tx2.colorSpace = THREE.SRGBColorSpace;
-  const m = new THREE.MeshStandardMaterial({ map: tx2, transparent: true, depthWrite: false, roughness: 0.35, metalness: 0, color: 0xc4ccd0, emissive: 0x15191b, opacity: 0.9 }); m.name = 'highland:waterfall';
+  const m = new THREE.MeshStandardMaterial({ map: tx2, transparent: true, depthWrite: false, roughness: 0.45, metalness: 0, color: 0xe4e8ea, emissive: 0x1c2124, opacity: 0.95 }); m.name = 'highland:waterfall';   // [artd] whiter foam
   if (idx.length) { const o = addMesh(level, geo(pos, uv, idx), m, 'highland:waterfall', false); o.renderOrder = 2; }
   level.updaters.push((dt) => { tx2.offset.y -= (dt || 0.016) * 1.6; });
   return pts.length;
