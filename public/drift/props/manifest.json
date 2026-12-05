@@ -4395,6 +4395,26 @@
    "lodOf": "gum2_young"
   },
   {
+   "name": "gum2_young_far",
+   "size": [
+    9.12,
+    12.18,
+    9.81
+   ],
+   "tris": 300,
+   "tags": [
+    "outback",
+    "tree",
+    "lod"
+   ],
+   "alpha": "test",
+   "alphaTest": 0.35,
+   "kb": 23,
+   "credit": "young eucalypt pole (far LOD) (procedural: tools/env/scripts/bl_gum_trees2.py; textures from the owner's own ChatGPT-generated gum bark and leaf-sprig images (source-models/incoming/gum_gpt), processed by build_gum_tex.py)",
+   "note": "materials bark / bark_sock / leaves (alpha-tested sprays); textures shared from props/gumtex/ (external URIs, deduplicated in assets.js)",
+   "lodOf": "gum2_young"
+  },
+  {
    "name": "gum2_mature",
    "size": [
     17.23,
@@ -4460,9 +4480,29 @@
    "lodOf": "gum2_mature"
   },
   {
+   "name": "gum2_mature_far",
+   "size": [
+    17.66,
+    23.0,
+    16.25
+   ],
+   "tris": 866,
+   "tags": [
+    "outback",
+    "tree",
+    "lod"
+   ],
+   "alpha": "test",
+   "alphaTest": 0.35,
+   "kb": 62,
+   "credit": "mature eucalypt, high fork (far LOD) (procedural: tools/env/scripts/bl_gum_trees2.py; textures from the owner's own ChatGPT-generated gum bark and leaf-sprig images (source-models/incoming/gum_gpt), processed by build_gum_tex.py)",
+   "note": "materials bark / bark_sock / leaves (alpha-tested sprays); textures shared from props/gumtex/ (external URIs, deduplicated in assets.js)",
+   "lodOf": "gum2_mature"
+  },
+  {
    "name": "gum2_tall",
    "size": [
-    21.64,
+    21.69,
     30.81,
     18.95
    ],
@@ -4513,7 +4553,7 @@
   {
    "name": "gum2_tall_mid",
    "size": [
-    21.52,
+    21.48,
     30.96,
     19.69
    ],
@@ -4531,9 +4571,29 @@
    "lodOf": "gum2_tall"
   },
   {
+   "name": "gum2_tall_far",
+   "size": [
+    21.46,
+    30.98,
+    20.29
+   ],
+   "tris": 1476,
+   "tags": [
+    "outback",
+    "tree",
+    "lod"
+   ],
+   "alpha": "test",
+   "alphaTest": 0.35,
+   "kb": 106,
+   "credit": "tall emergent eucalypt (far LOD) (procedural: tools/env/scripts/bl_gum_trees2.py; textures from the owner's own ChatGPT-generated gum bark and leaf-sprig images (source-models/incoming/gum_gpt), processed by build_gum_tex.py)",
+   "note": "materials bark / bark_sock / leaves (alpha-tested sprays); textures shared from props/gumtex/ (external URIs, deduplicated in assets.js)",
+   "lodOf": "gum2_tall"
+  },
+  {
    "name": "gum2_twin",
    "size": [
-    23.44,
+    23.46,
     22.0,
     17.35
    ],
@@ -4572,7 +4632,7 @@
   {
    "name": "gum2_twin_mid",
    "size": [
-    23.01,
+    23.12,
     22.01,
     17.6
    ],
@@ -4584,15 +4644,35 @@
    ],
    "alpha": "test",
    "alphaTest": 0.35,
-   "kb": 213,
+   "kb": 214,
    "credit": "twin-trunk eucalypt (mid LOD) (procedural: tools/env/scripts/bl_gum_trees2.py; textures from the owner's own ChatGPT-generated gum bark and leaf-sprig images (source-models/incoming/gum_gpt), processed by build_gum_tex.py)",
+   "note": "materials bark / bark_sock / leaves (alpha-tested sprays); textures shared from props/gumtex/ (external URIs, deduplicated in assets.js)",
+   "lodOf": "gum2_twin"
+  },
+  {
+   "name": "gum2_twin_far",
+   "size": [
+    23.54,
+    21.8,
+    17.65
+   ],
+   "tris": 918,
+   "tags": [
+    "outback",
+    "tree",
+    "lod"
+   ],
+   "alpha": "test",
+   "alphaTest": 0.35,
+   "kb": 67,
+   "credit": "twin-trunk eucalypt (far LOD) (procedural: tools/env/scripts/bl_gum_trees2.py; textures from the owner's own ChatGPT-generated gum bark and leaf-sprig images (source-models/incoming/gum_gpt), processed by build_gum_tex.py)",
    "note": "materials bark / bark_sock / leaves (alpha-tested sprays); textures shared from props/gumtex/ (external URIs, deduplicated in assets.js)",
    "lodOf": "gum2_twin"
   },
   {
    "name": "gum2_lean",
    "size": [
-    16.49,
+    16.46,
     16.6,
     14.97
    ],
@@ -4631,7 +4711,7 @@
   {
    "name": "gum2_lean_mid",
    "size": [
-    16.47,
+    16.36,
     16.71,
     14.34
    ],
@@ -4645,6 +4725,26 @@
    "alphaTest": 0.35,
    "kb": 188,
    "credit": "leaning eucalypt (mid LOD) (procedural: tools/env/scripts/bl_gum_trees2.py; textures from the owner's own ChatGPT-generated gum bark and leaf-sprig images (source-models/incoming/gum_gpt), processed by build_gum_tex.py)",
+   "note": "materials bark / bark_sock / leaves (alpha-tested sprays); textures shared from props/gumtex/ (external URIs, deduplicated in assets.js)",
+   "lodOf": "gum2_lean"
+  },
+  {
+   "name": "gum2_lean_far",
+   "size": [
+    16.98,
+    16.63,
+    15.51
+   ],
+   "tris": 760,
+   "tags": [
+    "outback",
+    "tree",
+    "lod"
+   ],
+   "alpha": "test",
+   "alphaTest": 0.35,
+   "kb": 58,
+   "credit": "leaning eucalypt (far LOD) (procedural: tools/env/scripts/bl_gum_trees2.py; textures from the owner's own ChatGPT-generated gum bark and leaf-sprig images (source-models/incoming/gum_gpt), processed by build_gum_tex.py)",
    "note": "materials bark / bark_sock / leaves (alpha-tested sprays); textures shared from props/gumtex/ (external URIs, deduplicated in assets.js)",
    "lodOf": "gum2_lean"
   },
@@ -4708,6 +4808,26 @@
    "lodOf": "gum2_stag"
   },
   {
+   "name": "gum2_stag_far",
+   "size": [
+    9.25,
+    16.66,
+    10.51
+   ],
+   "tris": 288,
+   "tags": [
+    "outback",
+    "tree",
+    "lod"
+   ],
+   "alpha": "test",
+   "alphaTest": 0.35,
+   "kb": 13,
+   "credit": "dead eucalypt stag (far LOD) (procedural: tools/env/scripts/bl_gum_trees2.py; textures from the owner's own ChatGPT-generated gum bark and leaf-sprig images (source-models/incoming/gum_gpt), processed by build_gum_tex.py)",
+   "note": "materials bark / bark_sock / leaves (alpha-tested sprays); textures shared from props/gumtex/ (external URIs, deduplicated in assets.js)",
+   "lodOf": "gum2_stag"
+  },
+  {
    "name": "koala",
    "size": [
     0.32,
@@ -4722,6 +4842,103 @@
    "kb": 1003,
    "credit": "curious-koala (Sketchfab download, source/model.glb; licensed by the user) - welded, decimated from 1.0M to 5.9k triangles, colour and normals baked (bl_koala.py)",
    "note": "origin under the feet, faces +Z; placed in gum forks / on trunks by dress_outback.js"
+  },
+  {
+   "name": "roo",
+   "size": [
+    0.71,
+    1.25,
+    1.48
+   ],
+   "tris": 5000,
+   "tags": [
+    "outback",
+    "animal"
+   ],
+   "kb": 482,
+   "credit": "kangaroo (Sketchfab-style download kangaroo.zip, source/model.glb; licensed by the user) - welded, decimated from 19.7k to 5k triangles, colour and normals baked (bl_koala.py)",
+   "note": "origin under the feet, faces +Z; animated procedurally by koora_animals.js"
+  },
+  {
+   "name": "koora_broom",
+   "size": [
+    2.69,
+    1.72,
+    2.89
+   ],
+   "tris": 3568,
+   "tags": [
+    "outback",
+    "plant"
+   ],
+   "kb": 477,
+   "credit": "gravel-rally-tree-pack-27-trees-3-seasons (Broom, summer; user download, licensed by the user; licence page not in the zip)",
+   "alpha": "test",
+   "alphaTest": 0.4
+  },
+  {
+   "name": "koora_scrub",
+   "size": [
+    3.07,
+    1.91,
+    2.89
+   ],
+   "tris": 3368,
+   "tags": [
+    "outback",
+    "plant"
+   ],
+   "kb": 357,
+   "credit": "gravel-rally-tree-pack-27-trees-3-seasons (Scrub, summer; user download, licensed by the user; licence page not in the zip)",
+   "alpha": "test",
+   "alphaTest": 0.4
+  },
+  {
+   "name": "koora_thicket",
+   "size": [
+    4.32,
+    3.73,
+    4.31
+   ],
+   "tris": 3704,
+   "tags": [
+    "outback",
+    "plant"
+   ],
+   "kb": 374,
+   "credit": "gravel-rally-tree-pack-27-trees-3-seasons (Thicket, summer; user download, licensed by the user; licence page not in the zip)",
+   "alpha": "test",
+   "alphaTest": 0.4
+  },
+  {
+   "name": "koora_deadoak",
+   "size": [
+    5.21,
+    8.77,
+    6.52
+   ],
+   "tris": 4776,
+   "tags": [
+    "outback",
+    "tree"
+   ],
+   "kb": 690,
+   "credit": "gravel-rally-tree-pack-27-trees-3-seasons (Bare oak, summer; user download, licensed by the user; licence page not in the zip)"
+  },
+  {
+   "name": "koora_deadlocust",
+   "size": [
+    5.99,
+    10.31,
+    4.72
+   ],
+   "tris": 4528,
+   "tags": [
+    "outback",
+    "tree"
+   ],
+   "kb": 702,
+   "credit": "gravel-rally-tree-pack-27-trees-3-seasons (Bare locust, summer; user download, licensed by the user; licence page not in the zip)"
   }
  ],
  "credits": [
