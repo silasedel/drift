@@ -264,3 +264,11 @@ required), high-passed at 380 Hz to drop the engine under it, faded, peak-normal
 ## Night City facades (Dec 5 2026, `[cityv2]`)
 
 The procedural buildings' wall finishes (`public/drift/tex/city_facade_alb.jpg`, `city_facade_nrm.jpg`, 1k layers): Poly Haven (https://polyhaven.com, CC0) `large_sandstone_blocks_01`, `precast_concrete_wall`, `white_stucco_02` (diffuse + normal GL, 1k), plus the existing `red_brick_03`; the roll-down shutters are the user's Southline library (`Models/Storefronts/Shutter 1`, via `public/assets/models/shops/shutter_plain.webp`, `shutter_graffiti.webp`). Shop and blade-sign names are made up / generic words, drawn in code.
+
+## THE RING v2, the station's tech look (Dec 5) — `src/drift/dress_ring.js` [ringv2]
+User-supplied downloads (copied from ~/Downloads to `dw_overnight/downloads/ring_v2/`; the user says they checked the licenses are free to use; the archives hold no license or readme file, and no author is named in them):
+- "Sci-Fi Floor Section KB014", "KB017", "KB018" (Sketchfab-style downloads `sci-fi-floor-section-kb014/017/018.zip`, untextured high-poly OBJ, Blender 2.78 exports). Author and license: not stated in the archives. One tile of each baked top-down in Blender (headless Cycles: world normal, height, ambient occlusion) and turned into PBR sets with a derived painted-steel albedo: `public/drift/tex/ringfloor_*` (KB014, turned a quarter), `ringpad_*` (KB017), `ringcircuit_*` (KB018), 2048 px.
+- "Free Sci-Fi Kitbash" (`free-sci-fi-kitbash.zip`, `Kitbash1.fbx`, high- and low-poly sets). Author and license: not stated in the archive. Four low-poly assemblies exported untextured to `public/drift/props/ring/kb_cell.glb`, `kb_pump.glb`, `kb_unit.glb`, `kb_clamp.glb`.
+- "Kitbash Series 1" (`kitbash_series1.zip`, OBJ): copied and inspected, not used.
+The Southline library models of the earlier rebuild (destroyers, office blocks, turboprops, arched hangars, lamps, works) are no longer drawn on THE RING (their GLBs stay in `public/drift/props/ring/`).
+

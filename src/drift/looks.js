@@ -52,12 +52,13 @@ export const LOOKS = legacy ? {} : {
     bloom: [0.08, 0.6, 1.2], exposure: 0.8, saturation: 1.08, contrast: 1.12, ae: 0.5, aeRef: 0.2, aeMin: 0.6, aeMax: 1.6, flare: 0.9,
     cloudOver: 0.22, cloudOverScale: 1.1, cloudOverSpeed: 0.0025, panoDrift: 0.0003, skyCloudLit: 0xfffaf2, skyCloudDark: 0xa8b0c0,
     envTint: [0.9, 0.97, 1.08], envSat: 0.8, sunRays: 0.8, rayAir: 160, roadGloss: 0.2, shadowTint: [-0.006, 0.002, 0.012], highTint: [0.02, 0.01, -0.01] },
+  // [ringv2] the far side kept legible: thinner, greyer air (0.0005 / max 0.9 washed the arch overhead to a flat pale band)
   // [ring2] inside the ring station: the light keeps one local direction all round the ring (ringbend.js turns it per fragment),
   // in through the open rim at 36 deg; the air in the ring hazes the far side blue-grey; the sky is space (no flare off a sun that is not there)
   // (visual pass) a harder, warmer sun and a dimmer, neutral fill for contrast; the haze thickens with distance so the far
   // side of the ring, 1-2.4 km away and overhead, fades into pale blue air like O'Neill-cylinder concept art
   ring: { ...NEUTRAL, sunDir: sun(25, 36), sunIntensity: 6.6, sunColor: 0xffeedc, ambient: 1.05, hemiSky: 0xb4b6bc, hemiGround: 0x8c8274, envIntensity: 0.4,
-    fogColor: 0xa9bcd8, fogSun: 0xe8e2d4, fogDensity: 0, fogFalloff: 0.00001, fogUniform: 0.0005, fogSunAmt: 0.35, fogSunPow: 5, fogMax: 0.9, haze: 0.8, hazeIso: 0.2, hazeFar: 380, hazeSky: 0.05, panoFull: 1, skyTop: 0x010208, skyHorizon: 0x02030a, skyBottom: 0x010208, sunGlow: 0, /* [ring5] space through the glass stays crisp black-blue: no sunlit air in front of the sky, and the star photo all round (the warm procedural lower sky showed below its 'horizon', which means nothing in a ring that turns) */ rays: 0,
+    fogColor: 0x8794aa, fogSun: 0xe8e2d4, fogDensity: 0, fogFalloff: 0.00001, fogUniform: 0.00022, fogSunAmt: 0.35, fogSunPow: 5, fogMax: 0.7, haze: 0.55, hazeIso: 0.2, hazeFar: 380, hazeSky: 0.05, panoFull: 1, skyTop: 0x010208, skyHorizon: 0x02030a, skyBottom: 0x010208, sunGlow: 0, /* [ring5] space through the glass stays crisp black-blue: no sunlit air in front of the sky, and the star photo all round (the warm procedural lower sky showed below its 'horizon', which means nothing in a ring that turns) */ rays: 0,
     bloom: [0.32, 0.6, 1.0], bloomClamp: 24, exposure: 0.9, saturation: 1.1, contrast: 1.18, shadowTint: [0, 0, 0], /* [tells] neutral blacks (the warm lift turned space beside the far wall's top brown-black, rgb 19/13/1) */ highTint: [0.015, 0.008, -0.005], wetReflect: 0, roadWet: 0, roadGloss: 0.15,
     ae: 0.45, aeRef: 0.07, aeMin: 0.6, aeMax: 1.6, flare: 0, flareStreak: 0, flareLamps: 0.5 },
   // race day at the circuit (shares the valley's terrain): a clear bright afternoon, high sun, crisp shadows, blue sky fill,
