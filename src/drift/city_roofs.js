@@ -24,12 +24,23 @@ function roofTris(name, parts) {
       tris.push({ a: [A.x, A.z], b: [B.x, B.z], c: [C.x, C.z], y, area: len / 2, ya: [A.y, B.y, C.y] });
     }
   }
-  const out = { tris, maxY, area: tris.reduce((s, t) => s + t.area, 0) }; _roofs.set(name, out); return out;
+  // a 2 m grid over the roof triangles: roofY looks only at the triangles of the point's cell (the placement tries ~1,000
+  // points per building, and a tower's roofs can be thousands of triangles)
+  let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (const t of tris) for (const q of [t.a, t.b, t.c]) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); z0 = Math.min(z0, q[1]); z1 = Math.max(z1, q[1]); }
+  const GC = 2, nx = Math.max(1, Math.ceil((x1 - x0) / GC) + 1), nz = Math.max(1, Math.ceil((z1 - z0) / GC) + 1), grid = tris.length ? Array.from({ length: nx * nz }, () => []) : [];
+  for (const t of tris) {
+    const ax = Math.min(t.a[0], t.b[0], t.c[0]), bx = Math.max(t.a[0], t.b[0], t.c[0]), az = Math.min(t.a[1], t.b[1], t.c[1]), bz = Math.max(t.a[1], t.b[1], t.c[1]);
+    for (let i = Math.floor((ax - x0) / GC); i <= Math.floor((bx - x0) / GC); i++) for (let j = Math.floor((az - z0) / GC); j <= Math.floor((bz - z0) / GC); j++) grid[j * nx + i].push(t);
+  }
+  const out = { tris, maxY, area: tris.reduce((s, t) => s + t.area, 0), grid, gx: [x0, z0, nx, nz, GC] }; _roofs.set(name, out); return out;
 }
 const sideOf = (p, a, b) => (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]);
 function inTri(p, t) { const d1 = sideOf(p, t.a, t.b), d2 = sideOf(p, t.b, t.c), d3 = sideOf(p, t.c, t.a); return !((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0)); }
 // height of the roof at p (model frame) if p is on a roof triangle, else null
-function roofY(R, p) { let y = null; for (const t of R.tris) if (inTri(p, t) && (y === null || t.y > y)) y = t.y; return y; }
+function roofY(R, p) {
+  const [x0, z0, nx, nz, C] = R.gx, i = Math.floor((p[0] - x0) / C), j = Math.floor((p[1] - z0) / C); if (i < 0 || j < 0 || i >= nx || j >= nz) return null;
+  let y = null; for (const t of R.grid[j * nx + i]) if (inTri(p, t) && (y === null || t.y > y)) y = t.y; return y;
+}
 
 // kinds: size [w, h, d] (m), colour, how often
 const KINDS = {
@@ -44,7 +55,7 @@ const POST = { geo: 'box', size: [0.22, 2.4, 0.22], col: 0x3a3c3e }, DECK = { ge
 
 /** list: [{ name, parts, inst: [[x, y, z, yaw, scale], ...] }] — the city's building instances. Returns counts. */
 export async function roofPlant(level, A, list) {
-  const put = { box: [], cyl: [] };   // [x, y, z, yaw, sx, sy, sz, col]
+  const t0 = performance.now(), put = { box: [], cyl: [] };   // [x, y, z, yaw, sx, sy, sz, col]
   let roofs = 0;
   for (const b of list) {
     const R = roofTris(b.name, b.parts); if (!R.tris.length || R.area < 20) continue;
@@ -103,12 +114,12 @@ export async function roofPlant(level, A, list) {
   const mat = new THREE.MeshStandardMaterial({ map: T && T.map, normalMap: T && T.normalMap, roughnessMap: T && T.armMap, roughness: 0.85, metalness: 0.35, envMapIntensity: 0.6 });
   const geos = { box: new THREE.BoxGeometry(1, 1, 1), cyl: new THREE.CylinderGeometry(0.5, 0.5, 1, 12) };
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), S = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), C = new THREE.Color();
-  const stats = { roofs, membraneTris: mem.length / 9 };
+  const stats = { roofs, membraneTris: mem.length / 9, ms: 0 };
   for (const kind of ['box', 'cyl']) {
     const L = put[kind]; stats[kind] = L.length; if (!L.length) continue;
     const im = new THREE.InstancedMesh(geos[kind], mat, L.length);
     L.forEach((u, i) => { M.compose(V.set(u[0], u[1], u[2]), Q.setFromAxisAngle(UP, u[3]), S.set(u[4], u[5], u[6])); im.setMatrixAt(i, M); im.setColorAt(i, C.set(u[7]).multiplyScalar(0.85 + hash(i * 1.7) * 0.3)); });
     im.castShadow = false; im.receiveShadow = true; im.computeBoundingSphere(); im.name = 'city:roofplant:' + kind; level.root.add(im);
   }
-  return stats;
+  stats.ms = Math.round(performance.now() - t0); return stats;
 }
