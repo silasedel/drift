@@ -69,6 +69,11 @@ off-track timers, `finished`). `finish()` and `finishLaps()` end it and show res
   `island_near` / `island_far` (image impostor islands on the horizon).
 - **`sakura_*.js`** (Sakura Pass): `sakura_extras` (gutter hairpins, the Staircase, the dam crossing, cherry petals,
   per-step hook) and `sakura_town` (the Japanese coastal town).
+- **PROVING GROUND** (`[pg]`, `[pg2]`): `maps_pg.js` (the pad's drills as data in (s, t): the R40 skidpad, figure-eight,
+  slaloms, the two drift slaloms `PG.zig` with `zigPath` / `zigCones`, the knock-over cones `PG_CONES`), `dress_pg.js` (paint,
+  rubber and wear decals, all at renderOrder -9 so tire marks draw over them, the venue) and `pg_kit.js` (set pieces built in
+  code: LED floodlight masts, race control, the timing gantry, pit garages and canopy, marshal posts, light bars; a `Kit`
+  merges parts per material and places them once or instanced). Stills: `node dev/pg2_shots.mjs --tag x [--map pg,lot]`.
 - **THE RING** (`[ring2]`): `maps_ring.js` (the map), `ring_course.js` (the lap), `dress_ring.js` (the station) and
   `ringbend.js`. Physics, road and scenery live in a flat unrolled frame (x along the circumference, `track.period` =
   2πR, a closed lap that ends one period along x); `ringbend.js` bends the drawing onto the cylinder around the camera in
