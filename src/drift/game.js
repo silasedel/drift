@@ -371,6 +371,7 @@ export class Game {
     if (this.state === 'menu' || this.state === 'title') this.parkCar();         // [qa] a slow car load must not re-park the car mid-run
     this.warmCars();
     try { this.menus && this.menus.onCarShown && this.menus.onCarShown(id); } catch (e) { console.warn(e); }
+    if (!this.garageOn) setTimeout(() => this.prewarmGarage(), 300);   // [uiv2] a car picked outside the garage: its garage programs now
     return true;
   }
   // [career] paint is kept per car (and per mode): { hex, finish }; null = the factory paint
@@ -466,8 +467,40 @@ export class Game {
       const m = await import('./garage.js'), G = new m.Garage(this.renderer);
       await G.load(); await G.warm(this.camera, this.model);
       this.garage = G; this.syncGarage(); if (this.garageOn) this.warmCars();
+      else this.prewarmGarage();   // [uiv2]
       return G;
     })().catch((e) => { console.warn('[garage] unavailable', e); return null; }));
+  }
+  // [uiv2] garage speed (the user: "when you just click on garage, it usually takes a bit to load"). dev/garage_perf.mjs: the
+  // garage scene was loaded, but its FIRST frame froze the page for 0.8 s (warm GPU cache) to 11 s (cold): ~50 shader programs
+  // were compiled in it, because Garage.warm() compiled for the screen (sRGB output) before the garage's state was set (the
+  // car under the garage's lights and probe, the HDR target the pipeline draws into: linear output). Here the garage's state
+  // is entered for one synchronous step, every program the first frame needs is queued with compileAsync (parallel, off
+  // the main thread where the GPU driver allows) into a half-float target like the real one, and the state is left again
+  // before anything is drawn. Once after the garage loads, and again for each car shown on the menu (a new car, new programs).
+  prewarmGarage() {
+    const G = this.garage, gl = this.renderer && this.renderer.gl;
+    if (!G || !G.ready || this.garageOn || !this.model || !gl || !gl.compileAsync || this.state === 'play' || this.state === 'countdown') return null;
+    const Q0 = (this.renderer.q && this.renderer.q.photo) || {};
+    const key = [this.modelId, this.renderer.qualityName, Q0.probe | 0, Q0.probeSize, this.renderer.gl.shadowMap.enabled].join('|'); if (this._gwKey === key) return this._gwP; this._gwKey = key;
+    const rt = this._gwRT || (this._gwRT = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType }));
+    // the shown car reflects the live car probe (reflect.js bind): its programs see a prefiltered cube with the tier's mip
+    // count, whether or not a probe exists on this screen yet; a stand-in cube with the same flags stands for it here
+    // (the tier's probeSize, as reflect.js update() will use it: a probe made under an earlier tier can be stale, e.g. 256 on
+    // the menu while the garage rebuilds it at the tier's 512)
+    const R = this.reflect, Q = (this.renderer.q && this.renderer.q.photo) || {}, lod = Q.probeSize || 256;
+    let env = R && R.probe && R.probe.lodRef === lod ? R.probe.env : null;
+    if (!env && (Q.probe | 0) > 0) {
+      env = this._gwEnv && this._gwEnv.userData.lod === lod ? this._gwEnv : (this._gwEnv = new THREE.CubeTexture());
+      env.userData.lod = lod; env.isRenderTargetTexture = true; env.isPMREMTexture = true; env.mapping = THREE.CubeReflectionMapping; env.type = THREE.HalfFloatType; env.generateMipmaps = false;
+      if (!env.mipmaps.length) for (let w = lod; w >= 1; w >>= 1) env.mipmaps.push({ width: w, height: w });
+    }
+    const mats = env && R && R.mats ? R.mats.filter((m) => m && m.isMeshStandardMaterial) : [], was = mats.map((m) => m.envMap);
+    const prev = gl.getRenderTarget(); let p = null;
+    try { G.enter(this); gl.setRenderTarget(rt); for (const m of mats) m.envMap = env; p = gl.compileAsync(G.scene, this.camera); }
+    catch (e) { console.warn('[garage] prewarm', e); }
+    finally { mats.forEach((m, i) => { m.envMap = was[i]; }); gl.setRenderTarget(prev); G.leave(this); }
+    return (this._gwP = Promise.resolve(p).catch(() => {}));
   }
   syncGarage() {
     const want = this.state === 'menu' && !!this.showroomOn, G = this.garage;
@@ -733,6 +766,9 @@ export class Game {
     else if (this.audio.setGarage) this.audio.setGarage(this.state === 'menu' && !!this.showroomOn);
     this.syncShowroomRes();   // full-resolution garage
     this.syncGarage();        // [garage] the garage scene while the garage page is open
+    // [uiv2] off the garage on a menu: keep its first frame compiled for the car and tier now on show (Auto may change the
+    // tier a few seconds after boot; prewarmGarage returns at once while nothing changed)
+    if (!this.garageOn && (this.state === 'menu' || this.state === 'title') && this.garage && this.time - (this._gwT || 0) > 1) { this._gwT = this.time; this.prewarmGarage(); }
     // menu pages that sit on the title art need no 3D frame at all
     const covered = ((this.state === 'menu' || this.state === 'title' || this.state === 'boot') && !this.showroomOn) || this.state === 'loading';   // [lead] nothing to draw behind the loading card: the load gets the whole frame
     if (covered !== this.covered) { this.covered = covered; this.boot_ && this.boot_.setArt(covered); if (!covered) this.cam.init = false; }

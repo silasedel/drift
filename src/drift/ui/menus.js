@@ -846,7 +846,8 @@ export class Menus {
           </div>`);
         card.dataset.nav = ''; card.dataset.k = k; card._car = c;
         if (sel) card.dataset.autofocus = '';
-        card._onFocus = () => { this._gridFocus = c.id; };
+        card._onFocus = () => { this._gridFocus = c.id; this.warmPick(c.id); };
+        card.addEventListener('pointerenter', () => this.warmPick(c.id));   // [uiv2]
         card.onclick = (e) => { e.stopPropagation(); this.setFocus(card, false); this.sfx('uiTick'); pick(c); };
         this.cardThumb(card.querySelector('img'), c);
         cards.push(card);
@@ -878,6 +879,20 @@ export class Menus {
       if (first) this.setFocus(first, true);
       return true;
     };
+  }
+  // [uiv2] garage speed: a car card the player rests on (focus or hover, 180 ms) starts loading that car for the garage
+  // (GLB, textures, programs for the garage's lights), so a pick from ALL CARS is usually ready by the time it is clicked
+  warmPick(id) {
+    clearTimeout(this._warmPickT);
+    this._warmPickT = setTimeout(() => {
+      const g = this.g; if (this.view !== 'cargrid' || !g.garageOn || !g.mCar || !g.mCar.preloadCar) return;
+      if (this._warmPickBusy) { this._warmPickNext = id; return; }   // one at a time, then only the latest
+      this._warmPickBusy = true; const ctx = g.warmCtx(); ctx.sceneKey = 'garage';
+      Promise.resolve(g.mCar.preloadCar(id, ctx)).catch(() => {}).then(() => {
+        this._warmPickBusy = false; try { g.warmCars(); } catch (e) { /* */ }   // re-centre the warm window: frees the least recently used beyond WARM_KEEP
+        const nx = this._warmPickNext; this._warmPickNext = null; if (nx && nx !== id) this.warmPick(nx);
+      });
+    }, 180);
   }
   /** a card's picture: <id>/thumb.webp, else one photographed in the garage now (queued, cached for the session) */
   cardThumb(img, c) {
