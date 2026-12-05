@@ -12,6 +12,7 @@ import { impactsFor } from './impacts.js';   // [coll] breakaway posts, guardrai
 import { addPropColliders } from './hitbox.js';   // [hitbox]
 import { propsFor, buildTires } from './propphys.js';   // [props] barriers, tire stacks and cones as rigid bodies
 import { setupCurveMirrors } from './curvemirror.js';   // [coll]
+import { cullInstanced } from './instcull.js';   // [perf]
 import { LAYERS, REAL_PAL, REAL_BIOME, prepareGround } from './ground.js';   // [tg] prepareGround
 
 let assets = null;
@@ -109,6 +110,7 @@ export async function buildDriftContent(level, progress) {
     for (const c of road.corners) { const side = c.dir === 'L' ? -1 : 1, i = c.apex; addCone(i * track.ds, side * (road.rw[i] - 0.35)); }
   }
   if (level.props) { buildTires(level); level.props.finalize(); }   // [props] tire stacks from the dressing; settle the bodies
+  try { cullInstanced(level); } catch (e) { console.warn('[perf] instanced culling skipped', e); }   // [perf] instanced sets outside a camera are skipped (instcull.js)
   progress(0.9, 'Warming tires');
 }
 const _cp = new THREE.Vector3();
