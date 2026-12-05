@@ -105,7 +105,7 @@ export function createHaptics(enabled) {
 
 /** the description under the HAPTICS setting on the controller */
 export function hapticsNote(kind) {
-  return kind === 'vibrate' ? 'Rumble for slides, kerbs, scrapes and hits; clicks for pedals, buttons and shifts'
+  return kind === 'vibrate' ? 'Rumble for slides, curbs, scrapes and hits; clicks for pedals, buttons and shifts'
     : kind === 'tick' ? 'iPhone: a tick for each button and pedal; game events only right after a touch'
     : kind === 'tap' ? 'iPhone: a tick when you lift off a button (iOS allows no more)'
     : 'Not supported by this browser';

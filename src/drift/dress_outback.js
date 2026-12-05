@@ -5,7 +5,7 @@ import { dressCircuit } from './dress_circuit.js';
 import { outbackTop } from './maps_outback.js';
 import { farMountains } from './far_scenery.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { NAT } from '../run/scatter.js';   // [gum] the foliage wind clock (koalas ride their tree's sway)
+import { kooraAnimals } from './koora_animals.js';   // [koora2] the moving koalas and kangaroos
 
 const cv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; };
 
@@ -62,7 +62,8 @@ export function gumNature(base) {
     stag: { name: 'gum2_stag', rate: 0.035 },                                                                     // half as many dead stags
     treeScale: (r, name) => Math.max(MIN[name] || 0, Math.min(ts(r, name), MAX[name] || 1.5)),                    // same draws
     trunkR: { gum2_young: 0.18, gum2_mature: 0.46, gum2_tall: 0.65, gum2_twin: 0.52, gum2_lean: 0.41, gum2_stag: 0.34 },   // trunk radius at bumper height (gum2_report.json trunkR: the colliders)
-    midLod: '_mid', nearMesh: 45, heavyAt: 1e9,                                                                   // the mid LOD carries the range, not the heavy-tree cut
+    midLod: '_mid', nearMesh: 45, heavyAt: 1e9, farLod: '_far', farMesh: 380, leafTransl: 0.35,   // [koora2] leafTransl: the backlit foliage masses glowed cream-white at 0.8
+      // [koora2] far meshes to 380 m x lodK (266 m on medium), impostors beyond                                                                   // the mid LOD carries the range, not the heavy-tree cut
   };
 }
 
@@ -120,6 +121,27 @@ export async function dressOutback(level, A, put, at, rng, ctx = {}) {
         : await put(name, s, p.x, p.z, yaw, sc, { sink: 0.25 * sc, tint: tv, sy, range: 1e7, back: 1e7, dist: [0, 340], clear: ro(s) + 2.5, maxInst: 400 })) { out.topTrees++; topRecs.push({ name, ss: s, x: p.x, y: T.height(p.x, p.z), z: p.z, yaw, sc, sy, rot: null }); }
     }
   }
+  // ---- [koora2] the shrub layer under and between the gums (the user's tree pack: broom, scrub, thicket, tinted to grey-green
+  // wattle and saltbush) and dead trees standing grey on the open ground: mid-distance variety. Their own random sequence.
+  {
+    let sd = 5113; const rr = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+    const SH = ['koora_broom', 'koora_scrub', 'koora_thicket'], TINT = [[0.72, 0.8, 0.62], [0.78, 0.8, 0.66], [0.66, 0.74, 0.6], [0.84, 0.8, 0.62]];
+    const fxS = { wind: [0.05, 1.0, 0.012], transl: 0.5, fade: [-2, -1, 210, 260], shrink: true };
+    out.shrubs = 0; out.deadTrees = 0;
+    for (const r of level.natTrees || []) {
+      if (out.shrubs >= 1100 || r.cr < railOff + 6 || r.cr > 320 || rr() > 0.32) continue;
+      for (let k = 0, nk = 1 + Math.floor(rr() * 3); k < nk; k++) {
+        const a = rr() * 6.283, d = 2.5 + rr() * 6 * r.sc, x = r.x + Math.cos(a) * d, z = r.z + Math.sin(a) * d; T.normal(x, z, n, 2); if (n.y < 0.72) continue;
+        const sc = 0.55 + rr() * 0.6, nm = SH[Math.floor(rr() * SH.length)];
+        if (await put(nm, sOf(x, z), x, z, rr() * 6.283, sc, { sink: 0.06 * sc, rgb: TINT[Math.floor(rr() * TINT.length)], tint: 0.85 + rr() * 0.25, sy: 0.8 + rr() * 0.4, range: 1e7, back: 1e7, dist: [0, 262], maxInst: 2400, cast: sc > 0.8, fx: fxS, clear: railOff + 3 })) out.shrubs++;
+      }
+    }
+    for (let k = 0; k < 4000 && out.deadTrees < 46; k++) {
+      const x = ox + rr() * sx, z = oz + rr() * sz, cl = clearance(x, z, 60); if (cl < railOff + 14) continue; T.normal(x, z, n, 4); if (n.y < 0.85) continue;
+      const sc = 0.8 + rr() * 0.6;
+      if (await put(rr() < 0.5 ? 'koora_deadoak' : 'koora_deadlocust', sOf(x, z), x, z, rr() * 6.283, sc, { sink: 0.2 * sc, rgb: [0.86, 0.84, 0.82], tint: 0.9 + rr() * 0.25, range: 1e7, back: 1e7, dist: [0, 700], maxInst: 60, clear: railOff + 14, rot: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), (rr() - 0.5) * 0.12) })) out.deadTrees++;
+    }
+  }
   // ---- spinifex: low hummocks of spiky grass in loose colonies on the open, stony ground near the track (the generic grass
   // pass does the tufts). The dry shrub cards, flattened and graded to spinifex's olive-gold.
   out.spinifex = 0;
@@ -156,64 +178,25 @@ export async function dressOutback(level, A, put, at, rng, ctx = {}) {
     const m = new THREE.Mesh(mergeGeometries(geos), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0 }));
     m.castShadow = true; m.receiveShadow = true; m.name = 'outback:tents'; level.root.add(m); out.tents = tentG.length;
   }
-  try { out.koalas = await koalas(level, A, topRecs, campAt); } catch (e) { console.warn('[gum] koalas', e); }
+  try { out.animals = await koalas(level, A, topRecs, campAt, clearance); } catch (e) { console.warn('[koora2] animals', e); }
   try { out.footbridge = footbridge(level, ctx); } catch (e) { console.warn('[artd] footbridge', e); }
   return out;
 }
 
-// [gum] Koalas (the user's ask: "have some of those on the Australian map"): up to seven in the gums beside the road, where a driver
-// can spot them - sitting in the first fork or holding onto the trunk 2.5-4.5 m up, turned toward the road - and one sitting by a
-// camp. Up in the trees, out of reach: no colliders. Each rides its tree's wind sway (the bark shader's formula, scatter.js
-// natInject, so it stays on the trunk). One shared geometry and material, no shadow casting (8 small draws at most).
-async function koalas(level, A, topRecs, camps) {
-  const parts = await A.loadPropMeshes('koala'); if (!parts.length) return 0;
-  const tr = level.track, T = level.terrain, P = [];
+// [koora2] Koalas and kangaroos, moving (koora_animals.js). The koalas' trees: up to seven mature / twin / leaning / tall gums
+// 11-32 m off the road (and the wall-side gums on the top), spaced a ninth of a lap apart, so a driver can spot them; the koalas
+// hug the trunk (they sat in the forks). Kangaroo mobs on the open flats, one or two resting in a gum's shade, a hopper or two.
+async function koalas(level, A, topRecs, camps, clearance) {
+  const tr = level.track;
   let sd = 2741; const rnd = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);   // own sequence: the map's rng is left alone
   const ok = (r) => /gum2_(mature|twin|lean|tall)/.test(r.name) && A.propInfo(r.name) && A.propInfo(r.name).trunk;
   const pool = [...topRecs.filter(ok).map((r) => ({ ...r, cr: 12 })), ...(level.natTrees || []).filter((r) => ok(r) && r.cr > 11 && r.cr < 32 && r.sc > 0.7)];
   pool.sort((a, b) => a.ss - b.ss);
   const L = tr.lapLength || tr.length, picked = [];
   for (const r of pool) if (picked.length < 7 && !picked.some((q) => Math.abs(q.ss - r.ss) < L / 9) && rnd() < 0.35) picked.push(r);
-  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), _p = {};
-  for (const r of picked) {
-    const tk = A.propInfo(r.name).trunk, sink = 0.25 * r.sc;
-    q.setFromAxisAngle(up, r.yaw); if (r.rot) q.multiply(r.rot);
-    m4.compose(new THREE.Vector3(r.x, r.y - sink, r.z), q, new THREE.Vector3(r.sc, r.sc * r.sy, r.sc));
-    const pr = tr.project(r.x, r.z, -1, _p), road = new THREE.Vector3(tr.x(pr.s) - r.x, 0, tr.z(pr.s) - r.z).normalize();
-    let pos, face, lh;
-    if (rnd() < 0.55) {   // in the first fork, facing the road
-      const f = tk[tk.length - 1]; lh = f[1]; pos = v.set(f[0], f[1], f[2]).applyMatrix4(m4).clone().addScaledVector(road, f[3] * r.sc * 1.4 + 0.08); pos.y -= 0.05; face = road.clone();
-    } else {              // holding onto the trunk, side-on to the road
-      const h = (2.5 + rnd() * 2) / (r.sc * r.sy); let k = 1; while (k < tk.length - 1 && tk[k][1] < h) k++;
-      const a = tk[k - 1], b = tk[k], t = Math.min(1, Math.max(0, (h - a[1]) / Math.max(0.01, b[1] - a[1]))), rad = (a[3] + (b[3] - a[3]) * t) * r.sc;
-      lh = h; const c = v.set(a[0] + (b[0] - a[0]) * t, h, a[2] + (b[2] - a[2]) * t).applyMatrix4(m4).clone();
-      const side = road.clone().applyAxisAngle(up, (rnd() < 0.5 ? 1 : -1) * 1.0); pos = c.addScaledVector(side, rad + 0.1); pos.y -= 0.3; face = side.clone().negate();
-    }
-    P.push({ pos, yaw: Math.atan2(face.x, face.z), o: new THREE.Vector3(r.x, 0, r.z), m: m4.clone(), lh, s: 0.9 + rnd() * 0.2, name: r.name });
-  }
-  if (camps.length) {   // one sitting up on the ground at the edge of a camp
-    const c = camps[0], a = c.yaw0 + 2.4, x = c.x + Math.cos(a) * 13, z = c.z + Math.sin(a) * 13;
-    P.push({ pos: new THREE.Vector3(x, T.height(x, z) - 0.03, z), yaw: c.yaw0 + Math.PI, o: null, s: 1, name: 'ground' });
-  }
-  const g = new THREE.Group(); g.name = 'outback:koalas';
-  for (const k of P) {
-    for (const p of parts) {
-      const mesh = new THREE.Mesh(p.geometry, p.material); mesh.name = 'outback:koala'; mesh.castShadow = false; mesh.receiveShadow = true;
-      mesh.position.copy(k.pos); mesh.rotation.y = k.yaw; mesh.scale.setScalar(k.s); mesh.matrixAutoUpdate = false; mesh.updateMatrix();
-      if (k.o) {   // the bark shader's sway at this height (an object-space offset through the tree's instance matrix)
-        const base = k.pos.clone(), off = new THREE.Vector3(), e = k.m.elements, ph = k.o.x * 0.21 + k.o.z * 0.17, hh = Math.min((k.lh / 12) ** 2, 2.5) * 0.2;
-        mesh.onBeforeRender = () => {
-          const t = NAT.uNatTime.value, G = Math.sin(t * 1.15 + ph) * 0.55 + Math.sin(t * 2.7 + ph * 1.9) * 0.3 + 0.35, ox = 0.82 * G * hh, oz = 0.48 * G * hh;
-          off.set(e[0] * ox + e[8] * oz, e[1] * ox + e[9] * oz, e[2] * ox + e[10] * oz);
-          mesh.position.copy(base).add(off); mesh.updateMatrix(); mesh.matrixWorld.multiplyMatrices(g.matrixWorld, mesh.matrix);
-        };
-      }
-      g.add(mesh);
-    }
-  }
-  level.root.add(g); g.updateMatrixWorld(true);
-  level.natKoalas = P.map((k) => ({ name: k.name, x: Math.round(k.pos.x * 10) / 10, y: Math.round(k.pos.y * 10) / 10, z: Math.round(k.pos.z * 10) / 10, yaw: k.yaw }));
-  return P.length;
+  const res = await kooraAnimals(level, A, { clearance, koalaTrees: picked, avoid: (x, z) => outbackAvoid(level, x, z) || camps.some((c) => Math.hypot(c.x - x, c.z - z) < 40) });
+  level.natKoalas = res.koalaAt;
+  return res;
 }
 
 // [artd] a spectator footbridge over the walled top section (the review's open item): a steel Warren truss on two concrete

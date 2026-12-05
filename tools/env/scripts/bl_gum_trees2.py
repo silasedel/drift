@@ -153,7 +153,7 @@ def tube(bm, uvl, pts, rad, sides, ringStep, flare=0.0, sock=0.0, R=None, cap=Fa
         for lp in f.loops: d = lp.vert.co - P[-1]; lp[uvl].uv = (0.5 + d.x * 0.8, 0.5 + d.y * 0.8)
     return rings
 
-SIDES = {0: [14, 9, 6, 4, 3, 3], 1: [8, 5, 4, 3, 3, 3]}
+SIDES = {0: [14, 9, 6, 4, 3, 3], 1: [8, 5, 4, 3, 3, 3], 2: [6, 4, 3, 3, 3, 3]}   # [koora2] lod 2: the far mesh
 def emit(T, name, lod, mats):
     F, R = T.F, random.Random(hash(name) & 0xffff)
     me = bpy.data.meshes.new(name + '_bark'); bm = bmesh.new(); uvl = bm.loops.layers.uv.new('UVMap')
@@ -163,12 +163,16 @@ def emit(T, name, lod, mats):
         if lod == 0 and b['rad'][0] < 0.011 and lvl >= 3: continue    # hair-thin twigs: the sprays' own stems (in the texture) do it
         if lod == 1 and lvl >= maxL and not b['trunk'] and not F.get('bare'): continue    # mid LOD: no twigs (the sprays hide them)
         if lod == 1 and b['dead'] and b['rad'][0] < 0.03: continue
+        if lod == 2 and not b['trunk'] and (lvl >= 3 or b['rad'][0] < (0.07 if lvl >= 2 else 0.045)): continue   # [koora2] far: trunk, limbs, boughs
         sides = SIDES[lod][min(lvl, 5)]
         if b['rad'][0] < 0.035: sides = min(sides, 4 if lod == 0 else 3)
         if b['rad'][0] < 0.015: sides = 3
-        step = max(0.5, b['rad'][0] * 6) * (1.0 if lod == 0 else 2.5)
-        if b['trunk']: step = 0.6 if lod == 0 else 1.6
-        tube(bm, uvl, b['pts'], b['rad'], sides, step, b.get('flare', 0), b.get('sock', 0), R, b['dead'])
+        step = max(0.5, b['rad'][0] * 6) * (1.0, 2.5, 5.0)[lod]
+        if b['trunk']: step = (0.6, 1.6, 3.0)[lod]
+        if lod == 2:   # [koora2] far: every third point, no flare / sock rings, no caps
+            ix = list(range(0, len(b['pts']) - 1, 3)) + [len(b['pts']) - 1]
+            tube(bm, uvl, [b['pts'][i] for i in ix], [b['rad'][i] for i in ix], sides, step, 0, 0, R, False)
+        else: tube(bm, uvl, b['pts'], b['rad'], sides, step, b.get('flare', 0), b.get('sock', 0), R, b['dead'])
     bm.to_mesh(me); bm.free()
     me.materials.append(mats['bark']); me.materials.append(mats['bark_sock'])
     ob = bpy.data.objects.new(name + '_bark', me); bpy.context.collection.objects.link(ob)
@@ -181,10 +185,12 @@ def emit(T, name, lod, mats):
             nC = R.randint(*F['cards']); nK = R.randint(*F['mass']); yk = R.uniform(0, math.pi)
             # [gum] v2: first the foliage masses (clump cards: ~18 sprays composited in layers, 1.6-2.6 m), crossed round the twig end,
             # then single sprays round them for the ragged edge. The mid LOD keeps every mass (same crown) and ~40 % of the sprays.
-            for kind, k in [('mass', i) for i in range(nK)] + [('spray', i) for i in range(nC)]:
+            specs = [('mass', i) for i in range(nK)] + [('spray', i) for i in range(nC)]
+            if lod == 2: specs = [('mass', i) for i in range(min(nK, 1 + (R.random() < 0.45)))]   # [koora2] far: one or two masses per twig end, larger, no sprays
+            for kind, k in specs:
                 if kind == 'spray' and lod == 1 and R.random() < 0.6: R.random(); continue
                 pool = CL if kind == 'mass' else SP; C = pool[R.randrange(len(pool))]
-                sz = PX * (R.uniform(0.72, 1.12) if kind == 'mass' else R.uniform(0.85, 1.2) * (1.4 if lod == 1 else 1.0)) * F['cardK']
+                sz = PX * (R.uniform(0.72, 1.12) * (1.3 if lod == 2 else 1.0) if kind == 'mass' else R.uniform(0.85, 1.2) * (1.4 if lod == 1 else 1.0)) * F['cardK']
                 w, h = C['size'][0] * sz, C['size'][1] * sz
                 ax_, ay_ = C['attach']
                 outv = (p - ctr); outv.z *= 0.35; outv = outv.normalized() if outv.length > 0.01 else Vector((1, 0, 0))
@@ -293,8 +299,8 @@ report = {}
 for name, F in FORMS.items():
     if ONLY and name not in ONLY: continue
     T = Tree(F, F['seed']).build()
-    for lod in (0, 1):
-        nm = name + ('_mid' if lod else '')
+    for lod in (0, 1, 2):
+        nm = name + ('', '_mid', '_far')[lod]
         obs = emit(T, nm, lod, MATS)
         export(obs, OUT + '/' + nm + '.glb')
         bb = [o.matrix_world @ Vector(c) for o in obs for c in o.bound_box]

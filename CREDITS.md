@@ -220,6 +220,12 @@ All CC0 from Poly Haven (polyhaven.com), downloaded Dec 5 2026; build scripts in
   (`gum_bark.png`, `gum_leaf_atlas.png`): the owner's own images, free to use. The rough "sock" bark is procedural.
 - [gum] Koala `koala`: "curious-koala" (Sketchfab-style download `curious-koala.zip`, `source/model.glb`), licensed by the user
   (author / licence page not included in the zip); welded, decimated to 5.9k triangles and re-baked (`bl_koala.py`).
+- [koora2] Kangaroo `roo`: "kangaroo" (Sketchfab-style download `kangaroo.zip`, `source/model.glb`), licensed by the user (author /
+  licence page not included in the zip); welded, decimated from 19.7k to 5k triangles and re-baked (`bl_koala.py`); animated
+  procedurally (`koora_animals.js`). Not used: `kangaroo (1).zip` (untextured multi-part OBJ / FBX), `kangaroo (2).zip` (stylised).
+- [koora2] Shrubs `koora_broom`, `koora_scrub`, `koora_thicket` and dead trees `koora_deadoak`, `koora_deadlocust`: the summer Broom,
+  Scrub, Thicket, Bare oak and Bare locust of "gravel-rally-tree-pack-27-trees-3-seasons" (user download, licensed by the user;
+  author / licence page not included in the zip), exported singly (`bl_koora_pack.py`), tinted in the game.
 
 ## Highland Pass (Dec 5) — `tools/env/scripts/build_highland_tex.py` [highland]
 
@@ -281,3 +287,10 @@ User-supplied downloads (copied from ~/Downloads to `dw_overnight/downloads/ring
 - "Kitbash Series 1" (`kitbash_series1.zip`, OBJ): copied and inspected, not used.
 The Southline library models of the earlier rebuild (destroyers, office blocks, turboprops, arched hangars, lamps, works) are no longer drawn on THE RING (their GLBs stay in `public/drift/props/ring/`).
 
+## Highland Pass models and art (the user's downloads, Dec 5) [bgv2]
+
+- Eilean Donan castle on the loch (`public/drift/props/hl_eilean_donan.glb`): Sketchfab, 'Eilean Donan Castle' (eilean-donan-castle.zip, a photogrammetry scan). Author/license: not stated in the archive. Water skirt cut, decimated 1.38M -> 60k triangles, the two 8K UDIM tiles packed into one 4096 x 2048 atlas.
+- Highland cattle (`hl_cow.glb`): Sketchfab, 'Realistic Cow 3D Model (Free)' (realistic-cow-3d-model-free.zip, a Tripo-generated mesh). Author/license: not stated in the archive. Decimated 19.5k -> 9k triangles, texture 4096 -> 1024.
+- Sheep (`hl_sheep.glb`): Sketchfab, 'Sheep' (sheep.zip, rigged). Author/license: not stated in the archive. Static mesh (animated in the shader), textures 2048 -> 1024. (sheep-test-non-commercial.zip was NOT used: non-commercial license.)
+- Moor cover atlas (`public/drift/tex/hl_moor_atlas.png`): the user's ChatGPT-generated heather / bracken / moor-grass atlas, fringe cleaned.
+- [ringv3] `public/drift/tex/ringhull_*`: the user's own generated image `source-models/incoming/ring_gpt/ring_hull_plating.png` (made by the user with ChatGPT from a prompt Claude wrote), upscaled to 2048 px with normal / AO / roughness / metal derived in Blender (headless).

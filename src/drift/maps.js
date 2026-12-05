@@ -155,7 +155,7 @@ const CIRCUIT_BIOME = { warp: 0, floorBump: 0, wallRough: 1.5, mtnAmp: 0, rimFar
 MAPS.circuit = {
   id: 'circuit', name: 'SKYREACH CIRCUIT', sub: 'Mountain GP circuit', difficulty: 'CIRCUIT', song: 'hub', loop: true, like: 'valley', audioLike: 'valley', backdrop: 'circuit',
   env: { ...MAPS.valley.env }, biome: { ...MAPS.valley.biome, warp: 0.05, floorBump: 0, wallRough: 3, mtnAmp: 0, rimFar: 0, terraceH: 0 },   // forested foothills: soft slopes, no cliffs or terraces
-  terrain, shadowExtent: 75,
+  terrain: { ...terrain, edgeSink: 0.6 }, shadowExtent: 75,   // [bgv2] the ground past the bake falls away under the far ranges (far_scenery rect)
   // [td] concrete blocks with tire walls on the outside of the corners, wide flat race curbs, a 20-slot grid
   road: { barrier: 'circuit', railOffset: 6, shoulder: 'grass', centre: 'none', kerbs: true, startOffset: 60, kerbWidth: [1.6, 2.1], gridSlots: 20, cornerMaxR: 200, tex: { asphalt: 'asphalt', concrete: 'concrete' } },
   track: { stats: { km: 3.35, corners: 15 }, loop: true, ds: 2, smooth: 14, overlap: 160, start: { x: 0, z: 0, y: 90, heading: 90 }, defaults: { ...CIRCUIT_GROUND, rim: 42, run: 90 },
