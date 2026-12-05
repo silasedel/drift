@@ -282,7 +282,7 @@ export function garages(M, n = 8, bay = 8.75, d = 15, h = 6) {
   k.box(M.conc, 0, h - 0.6, d / 2 - 0.1, W, 1.2, 0.3);                             // lintel band (the box numbers go on it)
   for (let i = 0; i < n; i++) {
     const x = -W / 2 + (i + 0.5) * bay, open = i === 2 || i === 5, hd = h - 1.2;
-    k.box(M.dark, x, hd / 2, d / 2 - 0.5, bay - 0.6, hd, 0.1);                    // the dark interior behind (close behind the door: the collider is the frame's face)
+    k.box(M.dark, x, hd / 2, d / 2 - 0.22, bay - 0.6, hd, 0.06);                    // the dark interior behind (close behind the door: the collider is the frame's face)
     if (open) { k.panel(M.shutter, x, hd - 0.45, d / 2 - 0.12, bay - 0.6, 0.9); k.box(M.dark, x, 0.02, d / 2 - 0.3, bay - 0.7, 0.03, 0.4); }   // rolled up: only the shutter's bottom shows
     else k.panel(M.shutter, x, hd / 2, d / 2 - 0.12, bay - 0.6, hd);
     k.box(M.trim, x, hd + 0.18, d / 2 - 0.2, bay - 0.4, 0.36, 0.42);              // the shutter's roll box

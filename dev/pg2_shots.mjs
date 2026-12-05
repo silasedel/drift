@@ -41,11 +41,12 @@ const release = () => { if (process.env.PG2_NOLOCK) return; try { fs.rmdirSync(l
 process.on('exit', release); for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => { release(); process.exit(1); });
 const b = await chromium.launch({ args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] });
 try {
-  for (const MAP of MAPS) {
+  for (const MAPP of MAPS) {   // a map id, or id@port (another server: a baseline build)
+  const [MAP, PORT1] = MAPP.includes('@') ? MAPP.split('@') : [MAPP, PORT];
   const p = await b.newPage({ viewport: { width: W0, height: Math.round(W0 * 9 / 16) } }); const errs = [];
   p.on('pageerror', (e) => errs.push(String(e).slice(0, 300)));
   p.on('console', (msg) => { if (msg.type() === 'error') errs.push(msg.text().slice(0, 300)); });
-  await p.goto(`http://127.0.0.1:${PORT}/?dev&mute&map=${MAP}`, { waitUntil: 'load' });
+  await p.goto(`http://127.0.0.1:${PORT1}/?dev&mute&map=${MAP}`, { waitUntil: 'load' });
   const only = ONLY ? ONLY.split(',') : null;
   const views = MAP === 'pg' ? VIEWS.filter((v) => !only || only.includes(v[0])) : [], scenes = SCENES.filter((v) => (!only || only.includes(v.name)) && (MAP === 'pg' || v.run !== 'donut'));
   const r = await p.evaluate(async ({ views, scenes, Q }) => {
@@ -87,6 +88,6 @@ try {
     return { out, info };
   }, { views, scenes, Q });
   for (const [k, v] of Object.entries(r.out)) fs.writeFileSync(`${OUT}/${MAP === 'pg' ? '' : MAP + '_'}${TAG}_${k}.jpg`, Buffer.from(v.replace(/^data:image\/\w+;base64,/, ''), 'base64'));
-  console.log(MAP, JSON.stringify(r.info)); console.log('errors', errs.length, errs.slice(0, 5).join('\n')); await p.close();
+  console.log(MAPP, JSON.stringify(r.info)); console.log('errors', errs.length, errs.slice(0, 5).join('\n')); await p.close();
   }
 } finally { await b.close(); release(); }
