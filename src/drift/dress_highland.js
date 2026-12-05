@@ -55,6 +55,7 @@ export async function dressHighland(level, A) {
   try { stats.ranges = !!farMountains(level, { foot: 320, peak: 1250, tree: 160, snow: 1e6, forest: 0x2b2a20, forest2: 0x3a3524, meadow: 0x4f5032, rock: 0x4e5054, air: 2400, seed: 5.3 }); } catch (e) { console.warn('[highland] ranges', e); }
   try { stats.fog = hillFog(level); } catch (e) { console.warn('[highland] hill fog', e); }
   try { stats.signs = ukSigns(level); } catch (e) { console.warn('[highland] signs', e); }
+  try { stats.lochans = lochans(level, lochY); } catch (e) { console.warn('[highland] lochans', e); }
   try { stats.pools = bogPools(level, lochY); } catch (e) { console.warn('[highland] pools', e); }
   try { stats.falls = waterfall(level, lochY); } catch (e) { console.warn('[highland] waterfall', e); }
   try { stats.ladder = await ladderDress(level, A); } catch (e) { console.warn('[highland] ladder dressing', e); }
@@ -485,6 +486,38 @@ function ukSigns(level) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------- [highland2] details
+// lochans: every closed hollow of the baked ground deeper than 2.5 m (one read as a crater from the hill: where the road bench
+// and the slope surface meet, the ground can close round a bowl) holds water up to 0.7 m under its spill level, the shore
+// where the flat sheet meets the ground. Never where that level would reach a road: a hollow whose water would come within
+// 1.5 m of the road's height inside 14 m of its edge stays dry. 6 m grid over the map, priority flood (as fillHollows).
+function lochans(level, lochY) {
+  const T = level.terrain, tr = level.track, C = 6, ox = T.ox, oz = T.oz, w = Math.floor(T.sx / C), h = Math.floor(T.sz / C), N = w * h;
+  const H = new Float32Array(N); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) H[j * w + i] = T.height(ox + i * C, oz + j * C);
+  const F = new Float32Array(H), done = new Uint8Array(N), hp = [];
+  const push = (c) => { hp.push(c); let i = hp.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (F[hp[p]] <= F[hp[i]]) break; [hp[p], hp[i]] = [hp[i], hp[p]]; i = p; } };
+  const pop = () => { const top = hp[0], last = hp.pop(); if (hp.length) { hp[0] = last; let i = 0; for (;;) { const l = i * 2 + 1, r = l + 1; let m = i; if (l < hp.length && F[hp[l]] < F[hp[m]]) m = l; if (r < hp.length && F[hp[r]] < F[hp[m]]) m = r; if (m === i) break; [hp[m], hp[i]] = [hp[i], hp[m]]; i = m; } } return top; };
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (i === 0 || j === 0 || i === w - 1 || j === h - 1 || H[j * w + i] < lochY + 0.3) { const c = j * w + i; done[c] = 1; push(c); }   // the loch drains to the sea
+  while (hp.length) { const c = pop(), i = c % w, j = (c / w) | 0; for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const a = i + di, b = j + dj; if (a < 0 || b < 0 || a >= w || b >= h) continue; const n = b * w + a; if (done[n]) continue; done[n] = 1; if (F[n] < F[c]) F[n] = F[c]; push(n); } }
+  // group the flooded cells by their fill level (one depression = one level), keep the deep ones that stay clear of the road
+  const lake = new Map(), q = {};
+  for (let c = 0; c < N; c++) { const d = F[c] - H[c]; if (d < 0.05) continue; const k = F[c].toFixed(2); if (!lake.has(k)) lake.set(k, { y: F[c], cells: [], deep: 0, bad: false }); const L = lake.get(k); L.cells.push(c); L.deep = Math.max(L.deep, d); }
+  const pos = [], uv = [], idx = []; let n = 0;
+  for (const L of lake.values()) {
+    if (L.deep < 2.5 || L.cells.length < 12) continue;
+    const y = L.y - 0.7;
+    for (const c of L.cells) { const x = ox + (c % w) * C, z = oz + ((c / w) | 0) * C; tr.project(x, z, -1, q); if (q.d < tr.val('rw', q.s) + 14 && y > tr.y(q.s) - 1.5) { L.bad = true; break; } }
+    if (L.bad) continue;
+    for (const c of L.cells) {
+      if (F[c] - H[c] < 0.4) continue;
+      const x = ox + (c % w) * C - C / 2, z = oz + ((c / w) | 0) * C - C / 2, b = pos.length / 3, e = C + 0.1;
+      pos.push(x - 3, y, z - 3, x + e + 3, y, z - 3, x - 3, y, z + e + 3, x + e + 3, y, z + e + 3); uv.push(x / 8, z / 8, (x + e) / 8, z / 8, x / 8, (z + e) / 8, (x + e) / 8, (z + e) / 8);
+      idx.push(b, b + 2, b + 1, b + 1, b + 2, b + 3);
+    }
+    n++;
+  }
+  if (pos.length) addMesh(level, geo(pos, uv, idx, pos.map((_, i) => (i % 3 === 1 ? 1 : 0))), burnMat(), 'highland:lochans', false);
+  return n;
+}
 // bog pools: peaty water lying in the flat hollows of the moor (25 m+ off the road: past the off-road respawn)
 function bogPools(level, lochY) {
   const tr = level.track, T = level.terrain, road = level.road, pos = [], uv = [], idx = [], n3 = new THREE.Vector3();
@@ -521,7 +554,7 @@ function waterfall(level, lochY) {
   level._hlFalls = pts;   // (dev shots)
   const pos = [], uv = [], idx = [], bp = [], bu = [], bi = []; let acc = 0;
   pts.forEach((p, k) => {
-    const q = pts[Math.min(pts.length - 1, k + 1)], o = pts[Math.max(0, k - 1)], tx = q[0] - o[0], tz = q[2] - o[2], tl = Math.hypot(tx, tz) || 1, w = 0.8 + 0.5 * hash(k * 0.7);
+    const q = pts[Math.min(pts.length - 1, k + 1)], o = pts[Math.max(0, k - 1)], tx = q[0] - o[0], tz = q[2] - o[2], tl = Math.hypot(tx, tz) || 1, w = 0.45 + 0.35 * hash(k * 0.7);
     const steep = (o[1] - q[1]) / tl;   // fall per metre here
     if (k) acc += Math.hypot(p[0] - pts[k - 1][0], p[1] - pts[k - 1][1], p[2] - pts[k - 1][2]);
     pos.push(p[0] - tz / tl * w, p[1] + 0.2, p[2] + tx / tl * w, p[0] + tz / tl * w, p[1] + 0.2, p[2] - tx / tl * w); uv.push(0, acc / 4, 1, acc / 4);
@@ -530,7 +563,7 @@ function waterfall(level, lochY) {
   });
   addMesh(level, geo(bp, bu, bi), burnMat(), 'highland:fallsburn', false);
   const cv = document.createElement('canvas'); cv.width = 64; cv.height = 256; const g2 = cv.getContext('2d'), im = g2.createImageData(64, 256);
-  for (let j = 0; j < 256; j++) for (let i = 0; i < 64; i++) { const e = Math.sin(i / 63 * Math.PI), n = 0.5 + 0.5 * Math.sin(j * 0.21 + Math.sin(i * 0.4) * 2) * Math.sin(j * 0.07 + i * 0.13), a = Math.min(1, e * 1.4) * (0.45 + 0.55 * n), o = (j * 64 + i) * 4; im.data[o] = im.data[o + 1] = 240; im.data[o + 2] = 245; im.data[o + 3] = a * 255; }
+  for (let j = 0; j < 256; j++) for (let i = 0; i < 64; i++) { const e = Math.sin(i / 63 * Math.PI), n = 0.5 + 0.5 * Math.sin(j * 0.21 + Math.sin(i * 0.4) * 2) * Math.sin(j * 0.07 + i * 0.13), a = Math.min(1, e * 1.6) * Math.max(0, Math.min(1, (n - 0.25) * 2.2 + (Math.sin(i * 1.7 + j * 0.05) * 0.5 + 0.5) * 0.4)), o = (j * 64 + i) * 4; im.data[o] = im.data[o + 1] = 240; im.data[o + 2] = 245; im.data[o + 3] = a * 255; }
   g2.putImageData(im, 0, 0); const tx2 = new THREE.CanvasTexture(cv); tx2.wrapS = tx2.wrapT = THREE.RepeatWrapping; tx2.colorSpace = THREE.SRGBColorSpace;
   const m = new THREE.MeshStandardMaterial({ map: tx2, transparent: true, depthWrite: false, roughness: 0.35, metalness: 0, color: 0xc4ccd0, emissive: 0x15191b, opacity: 0.9 }); m.name = 'highland:waterfall';
   if (idx.length) { const o = addMesh(level, geo(pos, uv, idx), m, 'highland:waterfall', false); o.renderOrder = 2; }
