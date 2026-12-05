@@ -268,10 +268,13 @@ async function farHills(level, A, y0) {
   const hAt = (x, z) => { const d = outside(x, z); if (d <= 0) return null; const ex = Math.min(x1 - 2, Math.max(x0 + 2, x)), ez = Math.min(z1 - 2, Math.max(z0 + 2, z)), e = T.height(ex, ez), k = Math.min(1, d / 1400); return e + (fbm(x / 900, z / 900) * 150 - 25) * k * k * (3 - 2 * k) + (fbm(x / 260, z / 260) - 0.5) * 18 * Math.min(1, d / 300); };
   const pos = new Float32Array((n + 1) * (n + 1) * 3), col = new Float32Array((n + 1) * (n + 1) * 3), idx = [], C = new THREE.Color();
   const fields = [0xb8a468, 0xa89a5c, 0x7c8848, 0x8a7a52, 0x6e7a42, 0xc4b07a, 0x96884e];
+  const GRASS = new THREE.Color(0x6f7c40);   // [bgv2] ~ the pad's mown grass under this light
   for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) {
     const x = cx - R + i * cell, z = cz - R + j * cell, h = hAt(x, z), o = (j * (n + 1) + i) * 3;
     pos[o] = x; pos[o + 1] = h === null ? T.height(Math.min(x1 - 1, Math.max(x0 + 1, x)), Math.min(z1 - 1, Math.max(z0 + 1, z))) - 30 : h; pos[o + 2] = z;
-    C.set(fields[Math.floor(hash(Math.floor(x / 330) * 13.1 + Math.floor(z / 260) * 7.7) * fields.length)]).multiplyScalar(0.82 + 0.28 * vn(x / 120, z / 120)); col[o] = C.r; col[o + 1] = C.g; col[o + 2] = C.b;
+    C.set(fields[Math.floor(hash(Math.floor(x / 330) * 13.1 + Math.floor(z / 260) * 7.7) * fields.length)]).multiplyScalar(0.82 + 0.28 * vn(x / 120, z / 120));
+    { const od = outside(x, z), k = Math.min(1, Math.max(0, (od - 40) / 520)); C.lerp(GRASS.clone().multiplyScalar(0.9 + 0.2 * vn(x / 90, z / 90)), 1 - k * k * (3 - 2 * k)); }   // [bgv2] the ground's own grass for the first ~500 m out, then the fields (a straight edge of colour ran along the bake's border)
+    col[o] = C.r; col[o + 1] = C.g; col[o + 2] = C.b;
   }
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const a = j * (n + 1) + i, b = a + 1, c = a + n + 1, d = c + 1; const cxm = cx - R + (i + 0.5) * cell, czm = cz - R + (j + 0.5) * cell; if (outside(cxm, czm) < -cell) continue; idx.push(a, c, b, b, c, d); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
