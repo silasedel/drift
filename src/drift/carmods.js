@@ -285,7 +285,7 @@ function buildGlow(car, hex) {
     for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const u = Math.abs((x + 0.5) / S * 2 - 1), v = Math.abs((y + 0.5) / S * 2 - 1), q = Math.max(0, 1 - Math.hypot(Math.max(0, u - 0.45) / 0.55, Math.max(0, v - 0.55) / 0.45)), a = Math.round(255 * q * q); const o = (y * S + x) * 4; img.data[o] = img.data[o + 1] = img.data[o + 2] = 255; img.data[o + 3] = a; }
     g.putImageData(img, 0, 0); GLOW_TEX = new THREE.CanvasTexture(c); }
   const d = car.dims || {}, geo = new THREE.PlaneGeometry((d.width || 1.8) * 1.25, (d.length || 4.5) * 1.05); geo.rotateX(-Math.PI / 2);
-  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: GLOW_TEX, color: new THREE.Color(hex).multiplyScalar(1.8), transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false }));
+  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: GLOW_TEX, color: new THREE.Color(hex).multiplyScalar(1.3), transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false }));
   m.name = 'mod_glow'; m.position.y = 0.025; m.renderOrder = 2; m.castShadow = false; m.receiveShadow = false; m.userData.noShadow = true; m.raycast = () => {};
   return m;
 }
