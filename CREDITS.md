@@ -293,3 +293,4 @@ The Southline library models of the earlier rebuild (destroyers, office blocks, 
 - Highland cattle (`hl_cow.glb`): Sketchfab, 'Realistic Cow 3D Model (Free)' (realistic-cow-3d-model-free.zip, a Tripo-generated mesh). Author/license: not stated in the archive. Decimated 19.5k -> 9k triangles, texture 4096 -> 1024.
 - Sheep (`hl_sheep.glb`): Sketchfab, 'Sheep' (sheep.zip, rigged). Author/license: not stated in the archive. Static mesh (animated in the shader), textures 2048 -> 1024. (sheep-test-non-commercial.zip was NOT used: non-commercial license.)
 - Moor cover atlas (`public/drift/tex/hl_moor_atlas.png`): the user's ChatGPT-generated heather / bracken / moor-grass atlas, fringe cleaned.
+- [ringv3] `public/drift/tex/ringhull_*`: the user's own generated image `source-models/incoming/ring_gpt/ring_hull_plating.png` (made by the user with ChatGPT from a prompt Claude wrote), upscaled to 2048 px with normal / AO / roughness / metal derived in Blender (headless).
