@@ -152,6 +152,11 @@ NATURE.island = {
   popFade: true,   // [gapB] the palms and the rainforest hand over to their impostors tree by tree, not through a dithered dissolve (the dotted look)
 };
 NATURE.highland = HIGHLAND_NATURE;   // [highland] the moor's planting (dress_highland.js)
+// [polishN] photoreal pass (set after the circuits copied the valley's entry): a real forest's age spread (saplings to a few
+// veterans, most mid-aged; every tree was 0.62-1.14 before, which read as one planted crop), trunks a little off vertical,
+// and stands in clumps with clearings between them (Mount Koora's options, dress.js forest pass)
+const AGES = (young, old) => (r) => { const u = r.next(); return u < young ? 0.4 + r.next() * 0.24 : u < 1 - old ? 0.64 + r.next() * 0.5 : 1.16 + r.next() * 0.38; };
+NATURE.valley = { ...NATURE.valley, treeScale: AGES(0.18, 0.1), lean: 0.035, forest: { ...NATURE.valley.forest, patch: 1.6, steepNy: 0.58 } };   // steepNy: fewer trees clinging to the walls (from the road their impostors read as confetti on the rock)
 const xBand = (L) => Math.max(10, Math.min(36, L * 0.3));   // [fx] metres over which a tree mesh dissolves into its impostor (was 6: a visible pop at speed)
 const FXDEF = {
   leaf: (lod, snow) => ({ wind: [0.2, 12, 0.03], transl: 0.8, snow: snow || 0, fade: [-2, -1, lod - xBand(lod), lod] }),   // [fx] long hand-over to the impostor

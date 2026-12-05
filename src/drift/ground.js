@@ -165,6 +165,13 @@ GROUND.highland = { ...GROUND.valley,
     ribs: [4, 40, 8, 1.4] } };   // [highland2] crags: rock bands and buttresses, gullies and scree on the steep faces (was smooth)
 LAYERS.highland = LAYERS.valley; REAL_PAL.highland = REAL_PAL.valley;
 
+// [polishN] photoreal pass on the older nature maps. Set last, after every map above has spread from these entries, so it
+// changes only the map named (Sakura, the circuits, the island ... keep what they copied).
+// Skyreach Valley: jointed granite with moss and grass in its joints on the walls (Poly Haven aerial_rocks_02; was the pale,
+// even grey cliff photo that read as a flat sheet in the sunset), angular grey talus below (gray_rocks), and the Highland
+// pass's feathered, slope-streaked patch edges between meadow, bare earth and leaf litter
+GROUND.valley = { ...GROUND.valley, sets: ['vl_cliff', 'vl_scree', 'grass', 'verge', 'gravel_pale', 'forest_floor'], tile: [8.5, 3.0, 2.6, 3.4, 2.2, 3.0],
+  tint: [[0.96, 0.95, 0.9], [0.92, 0.9, 0.86], ...GROUND.valley.tint.slice(2)], feather: true, normal: 1.25 };
 const loadImg = (src) => new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
 
 // Loads the layer images for a map and attaches them to def.biome.ground; Terrain packs them into two texture arrays.
