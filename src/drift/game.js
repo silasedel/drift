@@ -1200,9 +1200,10 @@ export class Game {
       // and the free end of a run poke into the car's FLANK between its corners with no corner ever crossing, so a car sliding
       // sideways into them went through (the user T-boned a rail in a drift). Each convex joint and each run end is a point
       // obstacle for the rounded outline (circleHit), resolved with the other touches.
-      let pvA = null; const vtx = (x, z, nx3, nz3) => {
+      let pvA = null; const vtx = (x, z, nx3, nz3, minPen = 0.005) => {
+        if (this.noRailVtx) return;   // [karstv4] A/B from the hitbox runner (--opt=novtx:1)
         if ((v.x - x) * nx3 + (v.z - z) * nz3 < -0.5) return;   // the car's middle beyond it: the swept test's business
-        const h = v.circleHit(x, z, 0.02, _VH); if (!h || h.pen < 0.005) return;
+        const h = v.circleHit(x, z, 0.02, _VH); if (!h || h.pen < minPen) return;
         nT = v.touch(_T, nT, 8 + (nT % 8), -h.pen, h.px, h.pz, h.nx, h.nz);
       };
       road.segments(Math.round(v.hintS / road.ds), (ax, az, bx, bz, nx2, nz2, curb) => {
@@ -1210,7 +1211,7 @@ export class Game {
           const cont = pvA && Math.abs(pvA[2] - ax) < 1e-3 && Math.abs(pvA[3] - az) < 1e-3;
           if (pvA && !cont) vtx(pvA[2], pvA[3], pvA[4], pvA[5]);                      // the previous run's free end
           if (!cont) vtx(ax, az, nx2, nz2);                                             // this run's start
-          else if ((pvA[0] - ax) * nx2 + (pvA[1] - az) * nz2 < -0.004) vtx(ax, az, (nx2 + pvA[4]) * 0.5, (nz2 + pvA[5]) * 0.5);   // a joint convex toward the road
+          else if ((pvA[0] - ax) * nx2 + (pvA[1] - az) * nz2 < -0.004 && pvA[4] * nx2 + pvA[5] * nz2 < 0.99966) vtx(ax, az, (nx2 + pvA[4]) * 0.5, (nz2 + pvA[5]) * 0.5, 0.05);   // a joint convex toward the road: [karstv4] only a real bend (over 1.5 deg) and only a real penetration (5 cm: a car pressed flat on a wall is the corner test's; the joint pushed it a second time and redrock's sideways slides stopped dead more often)
           pvA = [ax, az, bx, bz, nx2, nz2];
         } else pvA = null;
         const ex = bx - ax, ez = bz - az, l2 = ex * ex + ez * ez;
