@@ -67,6 +67,8 @@ const V = {
   city: {
     road1: () => chase(150, 0, 14), road2: () => chase(420, 0, 14), road3: () => chase(900, 0, 16), road4: () => chase(1450, 0, 14), road5: () => chase(1750, 0, 14), road6: () => chase(2050, 0, 14),
     win1: () => look(1440, 2, 1.4, 1470, -12, 7, 50), roof1: () => look(470, 4, 9, 560, -60, -8, 60), high1: () => look(250, -12, 30, 420, 0, 0, 60), high2: () => look(1000, 20, 40, 1200, 0, 0, 60), low1: () => look(1700, 3, 1.6, 1780, 0, 3, 60),
+    // [cityv2] the depth layers out to the skyline: wide elevated looks both ways off the route, a street-level look down a grid street
+    wide1: () => look(1000, 0, 90, 1000, 1200, 20, 60), wide2: () => look(1000, 0, 90, 1000, -1200, 20, 60), wide3: () => look(400, 0, 140, 400, -1500, 0, 70), street1: () => look(120, 0, 1.7, 300, 0, 2.5, 60), street2: () => look(2150, 0, 1.7, 2350, 0, 4, 60),
   },
 };
 export async function shoot(id, names) {
