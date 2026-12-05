@@ -364,7 +364,7 @@ export async function dressCircuit(level, A, put, at, rng, ctx = {}) {
   const tris = K.meshes(M, group); level.root.add(group);
   // [gapC] Skyreach: the Alps round the foothills in 3D (backdrop.js no longer paints a strip here): forested foothills out
   // of the map's own rim, rock and snow on the high ranges 4-8 km out, each row paler with distance
-  const mountains = def.id === 'circuit' ? farMountains(level, { r1: 8600, foot: 240, peak: 1850, tree: 760, snow: 980, air: 10000, airMax: 0.62, mistTop: 120, seed: 2.3, bump: 1 }) : null;   // [polishN] bump: ridges and gullies on the ranges (far_scenery.js)
+  const mountains = def.id === 'circuit' ? farMountains(level, { r1: 8600, foot: 240, peak: 1850, tree: 760, snow: 980, air: 10000, airMax: 0.62, mistTop: 120, seed: 2.3, bump: 1, rect: true }) : null;   // [polishN] bump: ridges and gullies on the ranges (far_scenery.js)
   level.natCircuit = { ...built, mountains, straight: Math.round(Lst), pitLen: LbP, fences, hoard, marshals, traps, tecpro, boards, turnBoards, bridges, towers, giants, tris, draws: group.children.length };
   return level.natCircuit;
 }
