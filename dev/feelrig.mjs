@@ -197,7 +197,18 @@ function crest(id, as, d) {
   }
   return out.join(' ');
 }
-const T = { hills, crest, slalom, kick, wiggle, early, earlyM, regrip, brakeD, carve, grip, power, shift, brake, into, hold, exit, free };
+// hsturn: steady turn at 150/200/250 km/h, full input (stick 1 / held key), the gas holding the speed: lateral g and
+// radius (m) after 2.5 s, peak rear slip (deg)
+function hsturn(id, as, d) {
+  const out = [];
+  for (const kmh of [150, 200, 250]) {
+    const s = mk(id, as), v = s.v, D = dev(d), sp = kmh / 3.6; v.reset(0, 0, 0, sp); gearFor(v, sp); let ay = 0, n = 0, pk = 0, spun = false;
+    s.run(3, (_, t) => IN({ ...D(t < 0.05 ? 0 : -(+(process.env.HS || 1)), H), throttle: process.env.FT ? 1 : clamp(0.5 + (sp - v.speed) * 0.5, 0, 1), brake: !process.env.FT && v.speed > sp + 2 ? 0.2 : 0 }), (_, t) => { const a = Math.abs(rearA(v)) * DEG; pk = Math.max(pk, a); if (Math.abs(fullA(v)) > 60) spun = true; if (t > 2.5) { ay += Math.abs(v.ayF); n++; } });
+    const g = ay / n / 9.81; out.push(`${g.toFixed(2)}g/${Math.round(v.speed * v.speed / (ay / n))}m/${pk.toFixed(0)}${spun ? 'S' : ''}`);
+  }
+  return out.join(' ');
+}
+const T = { hsturn, hills, crest, slalom, kick, wiggle, early, earlyM, regrip, brakeD, carve, grip, power, shift, brake, into, hold, exit, free };
 for (const as of ASS) for (const d of devs) {
   console.log(`--- assist ${as} ${d}`);
   console.log(['car'.padEnd(8), ...tests.map((t) => t.padEnd(t === 'into' ? 16 : 11))].join(' '));
