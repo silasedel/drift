@@ -17,9 +17,9 @@ export const VINE_BRIDGE = { len: 44, drop: 12, bank: 22 };   // [vine] the deep
 // into a soft blue-gold veil; the shade stays cool-neutral (blue skylight, warm bounce off the dry grass)
 export const VINE_LOOK = {
   skyPhoto: 'cota', sunIntensity: 7.4, sunColor: 0xffc890, ambient: 0.9, hemiSky: 0x9fb2cc, hemiGround: 0x8a7650, envIntensity: 0.46,
-  envTint: [0.93, 0.98, 1.05], envSat: 0.55, sunRays: 1.3, rayAir: 160, panoDrift: 0.0002,
-  fogColor: 0xb7b6b4, fogSun: 0xffbe78, fogDensity: 0.00016, fogFalloff: 0.008, fogUniform: 0.00005, fogSunAmt: 1.6, fogSunPow: 5, fogMax: 0.78, haze: 2.2, hazeIso: 0.16,
-  mist: 0.0016, mistFall: 0.03, mistBase: -16, mistColor: 0xd8c4a4, hazeNoise: 0.5, hazeNoiseScale: 30, hazeWind: [0.8, 0.3],
+  envTint: [0.93, 0.98, 1.05], envSat: 0.55, sunRays: 1.7, rayAir: 180, panoDrift: 0.0002,
+  fogColor: 0xb7b6b4, fogSun: 0xffbe78, fogDensity: 0.00016, fogFalloff: 0.008, fogUniform: 0.00005, fogSunAmt: 2.1, fogSunPow: 5, fogMax: 0.8, haze: 2.8, hazeIso: 0.16,
+  mist: 0.0022, mistFall: 0.03, mistBase: -16, mistColor: 0xd8c4a4, hazeNoise: 0.5, hazeNoiseScale: 30, hazeWind: [0.8, 0.3],
   skyCloudLit: 0xffe2bc, skyCloudDark: 0x8e8a9a, cloudOver: 0.25, cloudOverScale: 1.1, cloudOverSpeed: 0.003, skyAureole: 0.45, skyAureoleW: 8,
   bloom: [0.16, 0.7, 0.98], bloomClamp: 14, exposure: 0.86, ae: 0.35, aeRef: 0.12, aeMin: 0.6, aeMax: 1.6, flare: 0.7, flareStreak: 0.3,
   roadTone: 0.8, roadWear: 0.55, roadGloss: 0.25, aoPower: 1.8, farShadowExtent: 420,

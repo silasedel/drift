@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { frame, hash, boxesMesh, instProp } from './dress_kit.js';
 import { foliageMaterial } from './coast_rocks.js';
-import { Mesher, VINE_SEG, lodInstances, vineSegmentGeo2, cypressGeo2, oliveGeo2, leafMaterial, drapeMaterial, ROW_PITCH, archWallGeo, archOpeningGeo } from './vine_geo.js';
+import { Mesher, VINE_SEG, lodInstances, vineSegmentGeo2, cypressGeo2, oliveGeo2, leafMaterial, drapeMaterial, ROW_PITCH, oliveGeo3, archWallGeo, archOpeningGeo } from './vine_geo.js';
 import { VINE_BRIDGE } from './maps_vine.js';
 import { cableGeo } from './dress_util.js';
 import { roadWear } from './road_decals.js';
@@ -230,6 +230,18 @@ export async function dressVine(level, A) {
         M.box(cx, cz, gy + h - 0.5, ridge + 1.3, 0.75, 0.75, yaw, tile, [colr[0] * 0.9, colr[1] * 0.9, colr[2] * 0.9]);
         roofs.hip(cx, cz, ridge + 1.3, 0.9, 0.9, yaw, 0.5, 0.12, 2.2, rt);
       }
+      if (hash(seed * 8.3) < 0.35) {   // a TV aerial on the ridge
+        const lx = (hash(seed * 9.7) - 0.5) * w * 0.5, ax = x + lx * c0, az = z - lx * s0;
+        boxes.push([ax, ridge + 1.0, az, 0.05, 2.0, 0.05, yaw, 0x3a3a3c]); for (let j = 0; j < 3; j++) boxes.push([ax, ridge + 1.4 + j * 0.3, az, 1.2 - j * 0.25, 0.03, 0.03, yaw + 0.6, 0x4a4a4c]);
+      }
+      if (hash(seed * 10.9) < 0.3) {   // ivy or a climbing plant up one corner of a facade
+        const e = hash(seed * 11.3) < 0.5 ? -1 : 1, lx = e * (w / 2 - 1.2), lz = (hash(seed * 12.1) < 0.5 ? -1 : 1) * (d / 2 + 0.08);
+        boxes.push([x + lx * c0 + lz * s0, gy + h * 0.35, z - lx * s0 + lz * c0, 2.2 + hash(seed) * 1.5, h * 0.7, 0.16, yaw, hash(seed * 13) < 0.5 ? 0x2c3a1e : 0x3a4a24]);
+      }
+      if (kind && hash(seed * 14.7) < 0.25) {   // laundry on a line under an upper window
+        const lz = (hash(seed * 15.1) < 0.5 ? -1 : 1) * (d / 2 + 0.45), ly = gy + 4.1, cols = [0xf2f0ea, 0x6a8ab8, 0xe0a0a8, 0xf2f0ea, 0xd8c890];
+        for (let j = 0; j < 5; j++) { const lx = -1.6 + j * 0.8, cx = x + lx * c0 + lz * s0, cz = z - lx * s0 + lz * c0; boxes.push([cx, ly - 0.3, cz, 0.55, 0.6 + hash(j + seed) * 0.3, 0.02, yaw, cols[j]]); }
+      }
       const storeys = Math.max(1, Math.floor(h / 3.2)), nw = Math.max(1, Math.floor(w / 3.2));
       for (const e of [-1, 1]) for (let st = 0; st < storeys; st++) for (let k = 0; k < nw; k++) {
         const lx = (k + 0.5 - nw / 2) * (w / nw), lz = e * (d / 2 + 0.03), wx = x + lx * c0 + lz * s0, wz = z - lx * s0 + lz * c0, wy = gy + 1.0 + st * 3.2, fy = yaw + (e < 0 ? Math.PI : 0);
@@ -237,6 +249,7 @@ export async function dressVine(level, A) {
         if (hash(x * 1.3 + k * 7 + st * 3 + e) < 0.15) continue;
         if (!kind && hash(seed + k * 2.2 + st) < 0.5) { openings.push([wx, wy + 0.2, wz, 0.95, 1.9, fy, 0x17130f]); continue; }   // stone houses: arched windows
         boxes.push([wx, wy + 0.95, wz, 0.9, 1.35, 0.08, yaw, 0x1b1714]);
+        if (hash(seed + k * 3.9 + st * 1.1) < 0.22) boxes.push([wx + s0 * e * 0.18, wy + 0.2, wz + c0 * e * 0.18, 0.8, 0.25, 0.3, yaw, hash(k + st + seed) < 0.6 ? 0xb8241c : 0xd04a7a]);   // geraniums on the sill
         const shut = hash(k * 2.1 + st + x) < 0.5 ? 0x4a5638 : 0x6a4a2c;
         if (hash(k * 5.1 + z + st) < 0.35) boxes.push([wx, wy + 0.95, wz, 0.95, 1.4, 0.12, yaw, shut]);
         else for (const f of [-1, 1]) boxes.push([wx + c0 * f * 0.72, wy + 0.95, wz - s0 * f * 0.72, 0.46, 1.4, 0.1, yaw, shut]);
@@ -253,7 +266,7 @@ export async function dressVine(level, A) {
       for (let k = 0; k < nh; k++) {
         const a = k / nh * Math.PI * 2 + ring2 * 0.4, rr = rr0 + (hash(k * 3 + ring2) - 0.5) * 3; if (rr > RW(a) - 7) continue;
         const x = D.x + Math.cos(a) * rr, z = D.z + Math.sin(a) * rr; if (Math.hypot(x - pz.x, z - pz.z) < 13) continue;
-        const w = 7 + hash(k + ring2 * 9) * 4, d = 7 + hash(k * 1.7 + ring2) * 3, h = 7 + Math.floor(hash(k * 2.3 + ring2 * 5) * 3) * 3;
+        const w = 7 + hash(k + ring2 * 9) * 4, d = 7 + hash(k * 1.7 + ring2) * 3, h = 6 + Math.floor(hash(k * 2.3 + ring2 * 5) * 4) * 3 + (hash(k * 3.1 + ring2) < 0.08 ? 6 : 0);
         house(x, z, -a + Math.PI / 2 + (hash(k * 4.4 + ring2) - 0.5) * 0.12, w, d, h, hash(k * 9.1 + ring2) < 0.55 ? 1 : 0);
       }
     }
@@ -272,13 +285,21 @@ export async function dressVine(level, A) {
       const bell = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.85, 1.3, 16, 1, true), new THREE.MeshStandardMaterial({ color: 0x4a3a22, metalness: 0.85, roughness: 0.4, side: THREE.DoubleSide })); bell.position.set(bx, gy + sh + 2.6, bz); archMeshes.push(bell);
       ashlar.box(bx, bz, gy + sh + 5.2, gy + sh + 5.7, 5.8, 5.8, yaw, 2.6, [0.92, 0.88, 0.8]);
       roofs.hip(bx, bz, gy + sh + 5.7, 5.4, 5.4, yaw, 1.05, 0.25, 2.2, [0.9, 0.8, 0.76]);
+      // a cupola over the crossing at the church's far end: drum, terracotta dome, lantern
+      { const dx = cx + c * 8, dz = cz - s * 8, drum = new THREE.CylinderGeometry(3.6, 3.6, 3.2, 20, 1, true), dome = new THREE.SphereGeometry(3.9, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), lan = new THREE.CylinderGeometry(0.7, 0.8, 1.8, 10);
+        for (const [g2, m2, y2, col] of [[drum, ashlarM, gy + 13 + 1.6 + 2.2, 0.95], [dome, roofM, gy + 13 + 3.2 + 2.2, 0.85], [lan, ashlarM, gy + 13 + 3.2 + 2.2 + 4.6, 0.95]]) {
+          g2.setAttribute('color', new THREE.BufferAttribute(new Float32Array(g2.attributes.position.count * 3).fill(col), 3)); const uv = g2.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 8, uv.getY(i) * 4);
+          const mm = new THREE.Mesh(g2, m2); mm.position.set(dx, y2, dz); mm.castShadow = true; mm.receiveShadow = true; archMeshes.push(mm); } }
+      { const t2x = D.x + 26, t2z = D.z - 22, t2g = base(t2x, t2z) - 0.3;   // the second, shorter tower house
+        ashlar.box(t2x, t2z, t2g - 3, t2g + 27, 5.6, 5.6, -0.25, 2.6, [0.93, 0.88, 0.8], false, t2g); roofs.hip(t2x, t2z, t2g + 27, 5.6, 5.6, -0.25, 0.42, 0.6, 2.2, [0.9, 0.8, 0.76]);
+        for (let k = 0; k < 4; k++) openings.push([t2x + Math.sin(-0.25) * 2.82, t2g + 6 + k * 5.5, t2z + Math.cos(-0.25) * 2.82, 0.8, 1.7, -0.25, 0x16130f]); }
       const tx = D.x - 18, tz = D.z + 14, tg = base(tx, tz) - 0.3;
       ashlar.box(tx, tz, tg - 3, tg + 34, 6.4, 6.4, 0.1, 2.6, [0.9, 0.86, 0.78], false, tg);
       ashlar.box(tx, tz, tg + 34, tg + 36, 7.2, 7.2, 0.1, 2.6, [0.86, 0.82, 0.75], true);   // corbelled crown
       for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; ashlar.box(tx + Math.cos(a) * 3.2, tz + Math.sin(a) * 3.2, tg + 36, tg + 37.3, 1.1, 1.1, a, 2.6, [0.9, 0.86, 0.78]); }
       for (let k = 0; k < 5; k++) openings.push([tx + Math.sin(0.1) * 3.22 + Math.cos(0.1) * 0, tg + 7 + k * 6, tz + Math.cos(0.1) * 3.22, 0.8, 1.8, 0.1, 0x16130f]);
     }
-    for (const m of archMeshes) { if (m.geometry.attributes.position && !m.geometry.attributes.color && m.material === ashlarM) m.geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(m.geometry.attributes.position.count * 3).fill(0.95), 3)); m.name = 'vine:belfry'; level.root.add(m); }
+    for (const m of archMeshes) { if (m.geometry.attributes.position && !m.geometry.attributes.color && (m.material === ashlarM || m.material === roofM)) m.geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(m.geometry.attributes.position.count * 3).fill(0.95), 3)); m.name = 'vine:belfry'; level.root.add(m); }
     if (openings.length) {
       const og = archOpeningGeo(), im = new THREE.InstancedMesh(og, new THREE.MeshStandardMaterial({ roughness: 0.55, metalness: 0.05, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), openings.length), M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), C = new THREE.Color();
       openings.forEach((o, i) => { M4.compose(_v.set(o[0], o[1], o[2]), Q.setFromAxisAngle(UP, o[5]), new THREE.Vector3(o[3], o[4], 1)); im.setMatrixAt(i, M4); im.setColorAt(i, C.set(o[6])); });
@@ -336,7 +357,7 @@ export async function dressVine(level, A) {
   }
 
   // ================================================================ vines, olives, cypresses
-  const leafTex = await loadTex('vine_leaf2_col.png', true), leafN = await loadTex('vine_leaf2_nrm.jpg', false), cypTex = await loadTex('vine_cypress_col.png', true), cypN = await loadTex('vine_cypress_nrm.jpg', false), olTex = await loadTex('vine_olive_col.png', true), olN = await loadTex('vine_olive_nrm.jpg', false);
+  const leafTex = await loadTex('vine_leaf2_col.png', true), leafN = await loadTex('vine_leaf2_nrm.jpg', false), cypTex = await loadTex('vine_cypress2_col.png', true), cypN = await loadTex('vine_cypress2_nrm.jpg', false), olTex = await loadTex('vine_olive_col.png', true), olN = await loadTex('vine_olive_nrm.jpg', false);
   const sunW = (level.def.env && level.def.env.sunDir) || new THREE.Vector3(0, 1, 0), sunC = (level.def.env && level.def.env.sunColor) || 0xffc890;
   const vineMat = leafMaterial(leafTex, leafN, { color: 0xd4d8b4, sunDir: sunW, sunColor: sunC, transl: 0.6 }); vineMat.name = 'vine:canopy';
   const groundMat = drapeMaterial(terrain, { map: leafTex, color: 0xe2dccc }, 0.04); groundMat.name = 'vine:rows-ground';
@@ -389,12 +410,12 @@ export async function dressVine(level, A) {
   }
   // geometry and materials
   const cypMat = foliageMaterial(0x26321c, { spray: 2.6 }), barkMat = new THREE.MeshStandardMaterial({ color: 0x5a4a3c, roughness: 0.95 }), oliveMat = foliageMaterial(0x5a6450, { spray: 2.4 }), oliveBark = new THREE.MeshStandardMaterial({ color: 0x6e665a, roughness: 0.95 });
-  const cypCard = leafMaterial(cypTex, cypN, { color: 0xd6e2c6, sunDir: sunW, sunColor: sunC, transl: 0.35, alphaTest: 0.38 }), olCard = leafMaterial(olTex, olN, { color: 0xf0f6e6, sunDir: sunW, sunColor: sunC, transl: 0.45, alphaTest: 0.4 });
+  const cypCard = leafMaterial(cypTex, cypN, { color: 0x8a9a74, sunDir: sunW, sunColor: sunC, transl: 0.45, alphaTest: 0.34, rough: 0.72 }), olCard = leafMaterial(olTex, olN, { color: 0xb8c4a8, sunDir: sunW, sunColor: sunC, transl: 0.4, alphaTest: 0.4, rough: 0.7 });
   cypMat.name = 'vine:cypress'; oliveMat.name = 'vine:olive';
   const vn = vineSegmentGeo2(false), vf = vineSegmentGeo2(true);
   const vSeg = [{ near: [{ geometry: vn.canopy, material: vineMat }, { geometry: vn.ground, material: groundMat }], far: [{ geometry: vf.canopy, material: vineMat }, { geometry: vf.ground, material: groundMat }] }];
   const cypV = [0, 1, 2, 3].map((k) => { const n = cypressGeo2(k + 1, false), f = cypressGeo2(k + 1, true); return { near: [{ geometry: n.core, material: cypMat }, { geometry: n.cards, material: cypCard }, { geometry: n.trunk, material: barkMat }], far: [{ geometry: f.core, material: cypMat }, { geometry: f.cards, material: cypCard }] }; });
-  const olV = [0, 1, 2].map((k) => { const n = oliveGeo2(k + 1, false), f = oliveGeo2(k + 1, true); return { near: [{ geometry: n.crown, material: oliveMat }, { geometry: n.cards, material: olCard }, { geometry: n.trunk, material: oliveBark }], far: [{ geometry: f.crown, material: oliveMat }, { geometry: f.cards, material: olCard }] }; });
+  const olV = [0, 1, 2].map((k) => { const n = oliveGeo3(k + 1, false), f = oliveGeo3(k + 1, true); return { near: [{ geometry: n.crown, material: oliveMat }, { geometry: n.cards, material: olCard }, { geometry: n.trunk, material: oliveBark }], far: [{ geometry: f.crown, material: oliveMat }, { geometry: f.cards, material: olCard }] }; });
   stats.vines = lodInstances(level, 'vines', vineItems, vSeg, { chunk: 100, near: 80 + 25 * q, far: reach + 300, castNear: true, castFar: false });
   stats.olives = lodInstances(level, 'olives', oliveItems, olV, { chunk: 130, near: 110 + 50 * q, far: reach + 300, castNear: true, castFar: false });
   if (bales.length) {
@@ -408,17 +429,19 @@ export async function dressVine(level, A) {
   // ================================================================ life: wildflowers on the verges, farm tracks, poles and wires, farm details
   {
     // wildflower and grass tufts (poppies, chamomile, yellow, mixed): crossed cards in clumps along both sides of every wall
-    const fTex = await loadTex('vine_flowers_col.png', true), fMat = leafMaterial(fTex, null, { sunDir: sunW, sunColor: sunC, transl: 0.5, alphaTest: 0.45, vtx: false });
-    const cells = [0, 1, 2, 3].map((c) => { const M = new Mesher(); for (const a of [0, Math.PI / 2]) { const ca = Math.cos(a) * 0.45, sa = Math.sin(a) * 0.45; M.quad([-ca, 0, -sa], [ca, 0, sa], [ca, 0.62, sa], [-ca, 0.62, -sa], [[c / 4, 0], [(c + 1) / 4, 0], [(c + 1) / 4, 1], [c / 4, 1]], [1, 1, 1], [0, 1, 0]); } const g = M.geometry(); g.deleteAttribute('color'); return g; });
+    // [vine] pass 3: single stems (one to three flowers and a few blades per card) scattered loosely into the verge grass,
+    // poppies in drifts, no clumps: a lone card turned at random every metre or so where the drift noise allows
+    const fTex = await loadTex('vine_flowers2_col.png', true), fMat = leafMaterial(fTex, null, { sunDir: sunW, sunColor: sunC, transl: 0.6, alphaTest: 0.45, vtx: false });
+    const cells = Array.from({ length: 8 }, (_, c) => { const M = new Mesher(); M.quad([-0.17, 0, 0], [0.17, 0, 0], [0.17, 0.68, 0], [-0.17, 0.68, 0], [[c / 8, 0], [(c + 1) / 8, 0], [(c + 1) / 8, 1], [c / 8, 1]], [1, 1, 1], [0, 1, 0]); const g = M.geometry(); g.deleteAttribute('color'); return g; });
     const fl = [];
-    for (let s = road.sStart - 120, k = 0; s < road.sFinish + 150; s += 3.2, k++) for (const sd of [-1, 1]) {
-      if (hash(k * 1.7 + sd) > 0.55) continue;
-      const inner = hash(k * 2.3 + sd) < 0.3, t = sd * (inner ? tr.val('rw', s) + 0.4 + hash(k * 4.1) * (railOff - 0.9) : E(s) + 0.9 + hash(k * 3.7 + sd) * 5), p = P(s, t);
+    for (let s = road.sStart - 120, k = 0; s < road.sFinish + 150; s += 0.9, k++) for (const sd of [-1, 1]) {
+      const drift = Math.sin(s * 0.021 + sd * 1.7) * 0.5 + Math.sin(s * 0.0071 + sd) * 0.5; if (hash(k * 1.7 + sd) > 0.25 + 0.45 * Math.max(0, drift)) continue;
+      const inner = hash(k * 2.3 + sd) < 0.25, t = sd * (inner ? tr.val('rw', s) + 0.5 + hash(k * 4.1) * (railOff - 1.0) : E(s) + 0.8 + Math.pow(hash(k * 3.7 + sd), 1.6) * 9), p = P(s + (hash(k * 5.9) - 0.5) * 0.9, t);
       if (kept(K, p.x, p.z) === 'river') continue;
-      const kind = hash(Math.floor(s / 40) * 7 + sd) < 0.45 ? 0 : Math.floor(hash(k * 5.3) * 4);
-      for (let j = 0; j < 3; j++) { const x = p.x + (hash(k * 9 + j) - 0.5) * 1.6, z = p.z + (hash(k * 11 + j) - 0.5) * 1.6; fl.push({ x, y: H(x, z) - 0.03, z, yaw: hash(k + j) * 6.28, sc: 0.8 + hash(k * 3 + j) * 0.6, v: kind }); }
+      const v = drift > 0.2 ? (hash(k * 6.1) < 0.8 ? Math.floor(hash(k * 7.3) * 3) : 7) : 3 + Math.floor(hash(k * 5.3) * 4);
+      fl.push({ x: p.x, y: H(p.x, p.z) - 0.04, z: p.z, yaw: hash(k * 8.1) * 6.28, sc: 0.75 + hash(k * 3.3) * 0.6, v });
     }
-    stats.flowers = lodInstances(level, 'flowers', fl, cells.map((g) => ({ near: [{ geometry: g, material: fMat }], far: null })), { chunk: 120, near: 90, far: 91, castNear: false }).count;
+    stats.flowers = lodInstances(level, 'flowers', fl, cells.map((g) => ({ near: [{ geometry: g, material: fMat }], far: null })), { chunk: 160, near: 80, far: 81, castNear: false }).count;
     // farm tracks: pale gravel lanes from the road wall to the nearer farms, draped on the ground, with timber fences along some
     const gset = await A.loadTexSet('gravel_pale').catch(() => null); if (gset) for (const t of [gset.map, gset.normalMap]) t.wrapS = t.wrapT = THREE.RepeatWrapping;
     const gM = new Mesher(), fences = [], poles = [];

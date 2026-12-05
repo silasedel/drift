@@ -214,9 +214,11 @@ function crownCards(M, blobs, n, size, seed, dark = 1) {
 /** Italian cypress v2: a dark core (the shaded interior) under feathery sprig cards; unit height */
 export function cypressGeo2(seed, far) {
   const base = cypressGeo(seed, far), core = base.crown, M = new Mesher(), r = (k) => { const x = Math.sin(seed * 41.3 + k * 9.1) * 43758.5453; return x - Math.floor(x); };
-  const R = 0.085 + r(1) * 0.03, rows = far ? 7 : 16, blobs = [];
-  for (let k = 0; k < rows; k++) { const u = (k + 0.5) / rows, y = 0.05 + u * 0.93, rad = R * Math.pow(Math.sin(Math.PI / 2 * Math.min(1, u / 0.22)), 0.55) * Math.pow(1 - u, 0.8 + r(2) * 0.3) * 1.12; blobs.push([new THREE.Vector3(0, y, 0), Math.max(rad, 0.012), 0.6 / rows]); }
-  crownCards(M, blobs, far ? 5 : 9, far ? 0.11 : 0.075, seed, 0.95);
+  // [vine] pass 3: many small cards (30 rings x 14 near) standing just proud of a slimmer core, so the silhouette is fine and feathered
+  const R = 0.085 + r(1) * 0.03, rows = far ? 9 : 30, blobs = [];
+  for (let k = 0; k < rows; k++) { const u = (k + 0.5) / rows, y = 0.05 + u * 0.95, rad = R * Math.pow(Math.sin(Math.PI / 2 * Math.min(1, u / 0.22)), 0.55) * Math.pow(1 - u, 0.8 + r(2) * 0.3) * 1.12; blobs.push([new THREE.Vector3(0, y, 0), Math.max(rad * 1.02, 0.01), 0.55 / rows]); }
+  crownCards(M, blobs, far ? 6 : 14, far ? 0.09 : 0.048, seed, 1);
+  const P = core.attributes.position; for (let i = 0; i < P.count; i++) { P.setX(i, P.getX(i) * 0.82); P.setZ(i, P.getZ(i) * 0.82); } core.computeVertexNormals();
   const cards = M.geometry(); return { core, cards, trunk: base.trunk };
 }
 /** olive v2: dark crown cushions under silver leaf-cluster cards */
@@ -226,6 +228,33 @@ export function oliveGeo2(seed, far) {
   const blobs = [[c, rx * 0.85, ry * 0.85]]; for (let k = 0; k < 4; k++) blobs.push([new THREE.Vector3(c.x + (r(k) - 0.5) * rx, c.y + (r(k + 3) - 0.3) * ry * 0.6, c.z + (r(k + 6) - 0.5) * rx), rx * 0.5, ry * 0.5]);
   crownCards(M, blobs, far ? 4 : 14, far ? 1.6 : 1.1, seed, 1);
   return { crown: base.crown, cards: M.geometry(), trunk: base.trunk };
+}
+/** [vine] olive v3: a short split trunk of two or three gnarled leaders, and an open crown of separate leaf clumps (small dark
+ *  cores under silver leaf cards) with sky between them */
+export function oliveGeo3(seed, far) {
+  const N = new Simplex(seed * 11 + 7), r = (k) => { const x = Math.sin(seed * 23.9 + k * 4.7) * 43758.5453; return x - Math.floor(x); };
+  const wood = [], cores = [], M = new Mesher(), seg = far ? 3 : 7, rad = far ? 4 : 7;
+  const limb = (pts, r0, r1) => {
+    const cv = new THREE.CatmullRomCurve3(pts), tg = new THREE.TubeGeometry(cv, seg, 1, rad, false), P = tg.attributes.position, Nn = tg.attributes.normal, ring = rad + 1;
+    for (let i = 0; i < P.count; i++) { const u = Math.floor(i / ring) / seg, c = cv.getPoint(Math.min(1, u)), k = 1 + 0.35 * N.noise3(c.x * 3, c.y * 3, c.z * 3) * (1 - u), rr = (r0 + (r1 - r0) * u) * k; P.setXYZ(i, c.x + Nn.getX(i) * rr, c.y + Nn.getY(i) * rr, c.z + Nn.getZ(i) * rr); }
+    tg.deleteAttribute('uv'); wood.push(tg);
+  };
+  const leaders = 2 + Math.floor(r(1) * 2), tips = [];
+  for (let k = 0; k < leaders; k++) {
+    const a = k / leaders * Math.PI * 2 + r(2 + k), lean = 0.35 + r(5 + k) * 0.3, h = 1.6 + r(8 + k) * 0.7;
+    const p0 = new THREE.Vector3(Math.cos(a) * 0.12, -0.3, Math.sin(a) * 0.12), p1 = new THREE.Vector3(Math.cos(a) * 0.3 + (r(11 + k) - 0.5) * 0.3, h * 0.45, Math.sin(a) * 0.3), p2 = new THREE.Vector3(Math.cos(a) * (0.5 + lean), h, Math.sin(a) * (0.5 + lean));
+    limb([p0, p1, p2], 0.22, 0.1);
+    for (let j = 0; j < 3; j++) { const b = a + (j - 1) * 0.9 + (r(20 + k * 3 + j) - 0.5) * 0.4, d = 0.9 + r(30 + k * 3 + j) * 0.9, t = new THREE.Vector3(p2.x + Math.cos(b) * d, h + 0.5 + r(40 + k * 3 + j) * 0.9, p2.z + Math.sin(b) * d); if (!far) limb([p2, p2.clone().lerp(t, 0.5).add(new THREE.Vector3(0, 0.25, 0)), t], 0.08, 0.03); tips.push(t); }
+  }
+  const ico = mergeVertices((() => { const q = new THREE.IcosahedronGeometry(1, 1); q.deleteAttribute('normal'); q.deleteAttribute('uv'); return q; })()), blobs = [];
+  for (const t of tips) {
+    const sx = 0.75 + r(t.x * 9) * 0.35, sy = 0.5 + r(t.z * 7) * 0.2, b = ico.clone(), P = b.attributes.position;
+    for (let i = 0; i < P.count; i++) P.setXYZ(i, t.x + P.getX(i) * sx * 0.55, t.y + P.getY(i) * sy * 0.55, t.z + P.getZ(i) * sx * 0.55);
+    b.computeVertexNormals(); cores.push(b); blobs.push([t, sx * 1.05, sy * 1.1]);
+  }
+  crownCards(M, blobs, far ? 6 : 16, far ? 1.3 : 0.85, seed, 1);
+  const crown = mergeGeometries(cores), trunk = mergeGeometries(wood); cores.forEach((b) => b.dispose()); wood.forEach((w) => w.dispose()); trunk.computeVertexNormals();
+  return { crown, cards: M.geometry(), trunk };
 }
 /** foliage cards: alpha-tested, double-sided, lit through from behind when you look toward the sun (sunDir: world, toward the sun) */
 export function leafMaterial(map, normalMap, { color = 0xffffff, sunDir, sunColor = 0xffc890, transl = 0.55, alphaTest = 0.42, rough = 0.8, vtx = true } = {}) {
