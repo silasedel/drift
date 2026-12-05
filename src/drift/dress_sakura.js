@@ -837,18 +837,25 @@ function buildVista(level) {
   const H = (a, r) => {
     const x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r, kx = x / 2600, kz = z / 2600;
     const dA = Math.abs(((a - aUp + Math.PI * 3) % (Math.PI * 2)) - Math.PI), inland = Math.max(0, Math.cos(dA));
-    const coast = 2300 + 600 * n2(kx * 0.7 + 3.1, kz * 0.7) + 450 * Math.sin(a * 3 + 1.2) - inland * 600;   // headlands and coves
-    const land = sm(coast - 150, coast + 650, r);
+    // [vista2] the coast is never closer than ~300-500 m past the ring's inner edge: the terrain's own margin there lies ~40 m
+    // under the sea, and the ring used to start at its inner edge 25-70 m up in the air (a sheet of mountain hanging over the
+    // water, the valley town half on it). Now it starts under the water and rises out of it at the coast.
+    const coast = Math.max(2300 + 600 * n2(kx * 0.7 + 3.1, kz * 0.7) + 450 * Math.sin(a * 3 + 1.2) - inland * 600, R0 + 300 + 220 * (0.5 + 0.5 * n2(kx * 0.9 + 5.3, kz * 0.9)));   // headlands and coves
+    const dC = r - coast, land = sm(30, 800, dC);
     // ridges in rows: the envelope climbs with the distance, a slow ripple across it separates the rows (valleys between)
     const row = 0.72 + 0.28 * Math.cos((r - coast) / 1100 * Math.PI * 2 + n2(kx * 0.5, kz * 0.5) * 2.2);
     const amp = (330 + 300 * sm(coast, coast + 4500, r)) * (1 + 0.35 * inland) * (0.82 + 0.18 * n2(kx * 0.4 + 9, kz * 0.4));
     let rel = 52 + amp * row * (0.3 + 0.85 * Math.pow(ridge(kx * 1.5, kz * 1.5), 1.8)) + 22 * n2(kx * 6, kz * 6);
+    rel *= 0.82 + 0.36 * Math.pow(ridge(kx * 4.2 + 1.3, kz * 4.2), 1.5);   // [vista2] sharper ridgelines and the valleys cut between them (were rounded blobs)
     if (rel > 470) rel = 470 + (rel - 470) * 0.45;   // the highest summits rounded off (~600-700 m)
     rel += land * sm(30, 120, rel) * (14 * (ridge(kx * 9, kz * 9) - 0.45) + 5 * n2(kx * 30, kz * 30));   // [gapB] spurs and gullies down the slopes, not smooth blobs (the flats by the shore stay flat)
     // a lone volcano across the bay (a Fuji-like cone, snow on its upper third), a little under the pass's own mountain
     const fx = x - (cx + Math.cos(aF) * 6600), fz = z - (cz + Math.sin(aF) * 6600), fd = Math.hypot(fx, fz) / 2700;
     if (fd < 1) rel = Math.max(rel, 30 + 590 * Math.pow(1 - fd, 1.55) * (1 - 0.06 * Math.max(0, 1 - fd * 9)));
-    return sea - 45 + land * rel;
+    // [vista2] the shore: under the water a 35 % slope down to the bay's floor; out of it a sand beach (11 %, up to ~4.5 m) or
+    // a rock slope (50 %, up to ~12 m), then the hills climb out of it
+    const rocky = n2(kx * 2.3 + 7.1, kz * 2.3) > 0.05, shore = dC < 0 ? Math.max(-45, dC * 0.35) : rocky ? Math.min(dC * 0.5, 12) : Math.min(dC * 0.11, 4.5);
+    return sea + shore + land * rel;
   };
   const forest = new THREE.Color(0x26331f), forest2 = new THREE.Color(0x34412a), pinkish = new THREE.Color(0x8a6a72), rock = new THREE.Color(0x5e5a54), field = new THREE.Color(0x6f7444), shore = new THREE.Color(0x5b5646), snow = new THREE.Color(0xd8dde6), c = new THREE.Color();
   const hs = new Float32Array(NA * NR);
@@ -862,12 +869,13 @@ function buildVista(level) {
     c.lerp(field, sm(0.16, 0.06, slope) * sm(10, 25, rel) * (1 - sm(110, 170, rel)) * 0.85);                     // fields on the gentle foothills
     c.lerp(rock, sm(0.5, 0.9, slope) * 0.7);
     c.lerp(snow, sm(360, 470, rel + n2(kx * 17, kz * 17) * 60) * 0.75);
+    if (rel < 6) c.copy(slope < 0.3 ? (rel < 0.8 ? wetSand : sand) : rock).lerp(shore, sm(3, 6, rel));   // [vista2] the beach (wet at the waterline) or the rocks
     col.set([c.r, c.g, c.b], (j * NA + i) * 3);
     kin.set([(rel < 12 ? 0 : 1) * (1 - sm(0.16, 0.06, slope) * sm(10, 25, rel) * (1 - sm(110, 170, rel))) * (1 - sm(0.5, 0.9, slope)) * (1 - sm(360, 470, rel)), sm(0.16, 0.06, slope) * sm(10, 25, rel) * (1 - sm(110, 170, rel)), sm(0.45, 0.85, slope)], (j * NA + i) * 3);   // [gapB] forest, fields, rock: the shader's own detail
     if (j) { const i1 = (i + 1) % NA, A0 = (j - 1) * NA + i, B0 = (j - 1) * NA + i1, C0 = j * NA + i, D0 = j * NA + i1; idx.push(A0, B0, C0, B0, D0, C0); }   // counter-clockwise seen from above (x = cos a, z = sin a)
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('aK', new THREE.BufferAttribute(kin, 3)); g.setIndex(idx); g.computeVertexNormals();
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, envMapIntensity: 0.6 });
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, envMapIntensity: 0.6, polygonOffset: true, polygonOffsetFactor: -2 });   // [vista2] the offset (slope-scaled only): kilometres out the beach and the sea are within one depth step of each other; the land wins there
   const VU = { uTown: { value: new THREE.Vector4(0, 0, 0, 0) } };   // [gapB] the valley town (x, z, radius): its ground and the fields round it
   chainCompile(m, (sh) => {   // [gapB] the far ground's own detail: forest canopy (crowns and gaps, lit through a bump), rock on the steep faces, field
     // patchwork on the gentle low slopes and round the town, the old terrace bands; a crisper haze
@@ -913,7 +921,7 @@ function buildVista(level) {
   const houses = [], lit = [];
   for (let k = 0; k < 24000 && houses.length < 900; k++) {
     const a = hash(k * 1.31 + 0.7) * Math.PI * 2, r = R0 + 300 + hash(k * 2.17 + 3.3) * 3600, y = H(a, r), rel = y - sea;
-    if (rel < 2 || rel > 60) continue;
+    if (rel < 5 || rel > 60) continue;   // [vista2] above the beach
     const x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r, kx = x / 2600, kz = z / 2600;
     if (Math.abs(H(a, r + 30) - H(a, r - 30)) + Math.abs(H(a + 30 / r, r) - H(a - 30 / r, r)) > 9) continue;
     const cl = n2(kx * 3.1 + 1.7, kz * 3.1 - 0.4); if (cl < 0.35 && hash(k * 7.7) > 0.04) continue;
@@ -933,7 +941,7 @@ function buildVista(level) {
     const aDn = aUp + Math.PI; let best = null;
     for (let k = 0; k < 2400; k++) {   // the nearest flat low ground on the far shore of the bay or in a valley mouth
       const a = aDn + (hash(k * 3.7 + 1) - 0.5) * 2 * Math.PI * 0.75, r = R0 + 120 + hash(k * 5.1 + 2) * 3300, y = H(a, r), rel = y - sea;   // [gapB] from nearer in
-      if (rel < 2 || rel > 45) continue;
+      if (rel < 6 || rel > 45) continue;   // [vista2] above the beach
       let lo = 1e9, hi = -1e9; for (let i = 0; i < 8; i++) { const da = Math.cos(i * 0.785) * 130 / r, dr = Math.sin(i * 0.785) * 130, h = H(a + da, r + dr); lo = Math.min(lo, h); hi = Math.max(hi, h); }
       if (lo - sea < 1) continue; const sc = hi - lo + 0.012 * (r - R0);   // [gapB] nearer weighs more: the town sits in view below the road
       if (!best || sc < best.sc) best = { a, r, sc };
