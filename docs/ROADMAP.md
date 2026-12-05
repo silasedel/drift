@@ -51,8 +51,9 @@ delivered:
   longer finishes every map. Play each map and adjust `targets` in `src/drift/maps.js`.
 - **The Sakura course grades changed** (`b41eb49`: the Loop Bridge is 5% instead of 6%, and the run to the finish is level).
   The course length is unchanged at 9,632 m.
-- **Performance on MacBook Air-class laptops has not been measured** since the Sakura additions. On an M-series Pro the GPU
-  took 5.3–7.2 ms per frame on medium.
+- **Performance on laptop tiers** (Dec 5 `[perf]`): all 18 maps measured on medium and mhigh at 1280x720 and 1600x900, the
+  safety nets checked, and the changes, in [PERF.md](PERF.md). Heaviest relative to Skyreach Valley: Night City, Karst Peaks,
+  Sakura Pass, The Lot; Vineyard and THE RING are the draw-call heavy ones. Open items per map are listed there.
 - **Leaderboard backend.** The live board is the shared object on `api.restful-api.dev`, which allows only about 50 requests a
   day per IP. Moving to Supabase needs the owner to sign in and create the project; see `docs/LEADERBOARD_SETUP.md`.
   Use only the anon key (see CONVENTIONS.md).

@@ -456,7 +456,7 @@ export class Renderer {
     if (this._showroom) return;
     const D = this.drs, pipe = this.pipe, L = D.ladder || (D.ladder = [1, 0.9, 0.8, 0.7, 0.6]);
     if ((typeof document !== 'undefined' && document.hidden) || !(dt > 0) || dt > 0.2) { D.n = 0; D.acc = 0; return; }
-    D.n = (D.n || 0) + 1; D.acc = (D.acc || 0) + dt; D.cool = Math.max(0, (D.cool || 0) - dt);
+    D.n = (D.n || 0) + 1; D.acc = (D.acc || 0) + dt; D.cool = Math.max(0, (D.cool || 0) - dt); D.clock = (D.clock || 0) + dt;
     if (D.acc < 0.5 || D.n < 12) return;
     const avg = D.acc / D.n * 1000, gpu = pipe.gpuMs || 0; D.n = 0; D.acc = 0; D.avg = avg;
     if (!D.hz) D.hz = 60;
@@ -468,8 +468,12 @@ export class Renderer {
     const floor = D.hz === 120 ? 0.9 : (D.tierFloor ? Math.max(D.min, 0.6) : soft);
     let i = L.indexOf(pipe.scale); if (i < 0) i = 0;
     const slow = avg > fm * 1.1 || gpu > budget * 1.1;
+    // [perf] a step up that was slow again within 3 s was a mistake: the next try waits twice as long (8, 16, 32, 60 s). Without
+    // GPU timer queries (Safari, Firefox) the step up is a guess on the frame interval alone, and it swung between two scales
+    // every ~8.5 s (half a second of dropped frames each time); a step up that holds halves the wait again (drs.noBack: old behaviour, A/B)
+    if (slow && D.upAt !== undefined && !D.noBack) { D.back = D.clock - D.upAt < 3 ? Math.min(60, (D.back || 4) * 2) : (D.back || 0) / 2; D.upAt = undefined; }
     if (slow && i < L.length - 1 && L[i + 1] >= floor) {
-      i += 1; D.cool = 4; D.stuck = 0;
+      i += 1; D.cool = Math.max(4, D.back || 0); D.stuck = 0;
     } else if (slow) {                                                                  // at the floor for now
       D.stuck = (D.stuck || 0) + 1; if (D.stuck < 3) return; D.stuck = 0;
       if (D.hz === 120) { D.hz = 60; D.no120 = true; i = 0; D.cool = 4; }              // settle for 60, full sharpness
@@ -477,7 +481,7 @@ export class Renderer {
       else if (D.slowR === 'defer') { if (i < L.length - 1 && L[i + 1] >= 0.6) { i += 1; D.cool = 4; } else return; }   // mid-run: a little softer until the next menu
       else if (!D.tierFloor) { D.tierFloor = true; return; }                          // at medium: now resolution may go lower
       else if (this.onSlow && this.onSlow(true) === true) { i = 0; D.cool = 6; }               // last resort on a very weak machine: low
-    } else if (i > 0 && D.cool <= 0 && avg < fm * 1.04 && (!gpu || gpu * (L[i - 1] / L[i]) ** 2 < budget * 0.85)) { i--; D.cool = gpu ? 2.5 : 8; D.stuck = 0; }
+    } else if (i > 0 && D.cool <= 0 && avg < fm * 1.04 && (!gpu || gpu * (L[i - 1] / L[i]) ** 2 < budget * 0.85)) { i--; D.cool = gpu ? 2.5 : 8; D.stuck = 0; D.upAt = D.clock; }
     else { D.stuck = 0; return; }
     pipe.setScale(L[i]); pipe.gpuMs = 0;
   }

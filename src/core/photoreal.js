@@ -702,6 +702,8 @@ const UPSCALE_FS = /* glsl */`
     gl_FragColor = vec4(grain(col, vUv), 1.0);
   }
 `;
+// [perf] ?gpuload=K: dev-only artificial GPU load (see PhotoPipeline.gpuLoad)
+const GPULOAD = typeof location !== 'undefined' ? +(new URLSearchParams(location.search).get('gpuload') || 0) : 0;
 // fixed workload for dev/rp_bench.js: 48 dependent texture reads per pixel of a 1024x1024 target (see calibrate())
 const CALIB_FS = /* glsl */`
   varying vec2 vUv; uniform sampler2D tSrc;
@@ -980,13 +982,26 @@ export class PhotoPipeline {
   }
   // known-cost pass (48 dependent texture reads per pixel, 1024x1024): its GPU time says how fast this GPU is running right now
   // (a hidden or shared window reads several times slower than a visible one). Returns ms (median of `reps`), or null without timer queries.
-  async calibrate(reps = 6) {
-    const gl = this.gl, ctx = gl.getContext(), ext = ctx.getExtension('EXT_disjoint_timer_query_webgl2'); if (!ext || this.timing) return null;
+  calibSet() {
     if (!this._cal) {
       const n = 64, data = new Uint8Array(n * n * 4); let s = 12345; for (let i = 0; i < data.length; i++) { s = (s * 1103515245 + 12345) & 0x7fffffff; data[i] = s >> 16 & 255; }
       const tex = new THREE.DataTexture(data, n, n); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.magFilter = tex.minFilter = THREE.LinearFilter; tex.needsUpdate = true;
       this._cal = { rt: new THREE.WebGLRenderTarget(1024, 1024, { depthBuffer: false }), mat: mk(CALIB_FS, { tSrc: { value: tex } }) };
     }
+    return this._cal;
+  }
+  // [perf] dev GPU load (?gpuload=K, or window.__gpuload live): K passes of the calibration workload over a target the size of the
+  // internal render, inside the frame's timer, so it scales with the render scale like real pixel work does. A fast GPU then
+  // behaves like a slow one and dynamic resolution / the tier step-down (renderer.autoScale, game onSlow) can be watched react.
+  gpuLoad() {
+    const k = +(typeof window !== 'undefined' && window.__gpuload !== undefined ? window.__gpuload : GPULOAD) || 0; if (k <= 0) return;
+    const C = this.calibSet(), w = this.w | 0, h = this.h | 0;
+    if (!C.load) C.load = new THREE.WebGLRenderTarget(w, h, { depthBuffer: false }); else if (C.load.width !== w || C.load.height !== h) C.load.setSize(w, h);
+    for (let i = 0; i < k; i++) this.pass(C.mat, C.load);
+  }
+  async calibrate(reps = 6) {
+    const gl = this.gl, ctx = gl.getContext(), ext = ctx.getExtension('EXT_disjoint_timer_query_webgl2'); if (!ext || this.timing) return null;
+    this.calibSet();
     const was = this.autoTimer; this.autoTimer = false; const prev = gl.getRenderTarget(), qs = [];
     this.pass(this._cal.mat, this._cal.rt);
     for (let i = 0; i < reps; i++) { const q = ctx.createQuery(); ctx.beginQuery(ext.TIME_ELAPSED_EXT, q); this.pass(this._cal.mat, this._cal.rt); ctx.endQuery(ext.TIME_ELAPSED_EXT); qs.push(q); }
@@ -1154,6 +1169,7 @@ export class PhotoPipeline {
       this.pass(up ? this.mUpscale : taa ? this.mSharp : this.mFxaa, null);
       if (up) gl.setViewport(0, 0, r.width, r.height);
     } else this.pass(this.mComp, null);
+    if (GPULOAD || (typeof window !== 'undefined' && window.__gpuload)) { this.mark('gpuload'); this.gpuLoad(); gl.setRenderTarget(null); }   // [perf] dev only
     this.mark(null);
     gl.autoClear = prevAuto;
     // ---- remember this frame for the next reprojection

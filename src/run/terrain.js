@@ -1136,7 +1136,9 @@ export class Terrain {
     const geo = buildClipGeometry(this.cell, this.clipN, this.clipLevels);
     this.mesh = new THREE.Mesh(geo, mat);
     this.mesh.frustumCulled = false; this.mesh.receiveShadow = true; this.mesh.castShadow = false;
-    if (pbr) this.mesh.renderOrder = 1;                    // [tg] after the other opaque meshes: ground hidden behind road, cars and trees is never shaded
+    if (pbr || city) this.mesh.renderOrder = 1;            // [tg] after the other opaque meshes: ground hidden behind road, cars and trees is never shaded
+    // [perf] the city ground too (Night City): the clipmap under the streets, lots and blocks was drawn first and shaded, then
+    // overdrawn; drawn last it fails the depth test there. Same-page A/B at medium 1280x720: GPU 12.08 -> 11.29 ms, stills identical
     this.mesh.matrixAutoUpdate = true;
     this.snap = this.cell * (1 << (this.clipLevels - 1));
   }
