@@ -117,7 +117,17 @@ off-track timers, `finished`). `finish()` and `finishLaps()` end it and show res
   the body's own contours, rim finish, exhaust tips. `game.dress(model, car)` runs before a car is compiled.
 - **`audio.js modVoice()`**: exhaust gain and rasp, crackle, intake, cam lope, turbo whistle and blow-off, blower whine.
   `dev/modsound.js` measures it offline.
-- **`ui/shop.js`**: money chip, buying cars, MOD SHOP, PAINT SHOP, results earnings, Settings → GAME MODE.
+- **`ui/shop.js`**: money chip, buying cars, MOD SHOP, PAINT SHOP, TUNING, results earnings, Settings → GAME MODE.
+- **Engine swaps** (`career.js SWAPS`): SR20DET, K24, 1JZ-GTE, 13B-REW, LS3, 2JZ-GTE, RB26DETT, 20B-REW, each with book
+  figures, its torque curve, dressed weight (the difference moves the weight split) and the voice of a car that has that
+  engine (`game.voiceFor`: the audio id becomes the donor's, e.g. `kaiju` for the 2JZ). `infoFor()` re-reads what fits
+  after a swap; `Career.install(.., I)` takes off parts that no longer fit (they stay owned).
+- **Tuning** (`career.js TUNES`, saved per car as `cars[id].tune`): final drive and gear spacing (final-drive part),
+  boost (ECU on a turbo engine), LSD lock / preload (LSD), camber / toe / ride / springs (coilovers), steering lock
+  (angle kit), brake bias (brakes), tire pressures. Camber, toe and pressure are small grip / steer-rate factors (the
+  planar tire model has no camber or toe of its own). Rigs: `DW_TUNE=r32:boost=1.2;camberF=-6`.
+- **Sound preview**: `game.previewRev(inst)` plays `career.js revCurve` (3.4 s) on a click only; `dev/modsound.js runSwap`
+  renders it offline. **Economy**: `node dev/economy.mjs` (time to the first parts, a $40k car, an R35, an F40).
 
 ## Online
 

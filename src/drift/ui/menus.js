@@ -12,8 +12,8 @@ import { cleanName, NAME_MAX } from '../namefilter.js';
 import { normCode } from '../mp.js';
 import { setDevicePref } from '../input.js';   // [device]
 import { moneyChip, refreshMoney, buyCar, modShopPage, paintShopPage, resultsPay, settingsMode, money, SHOP_ICON } from './shop.js';   // [career]
-import { factoryPaint, paintKey, FINISHES } from '../career.js';
-const SHOWROOM_VIEWS = new Set(['garage', 'cargrid', 'shop', 'paint']);   // [career] the pages drawn over the 3D garage
+import { factoryPaint, paintKey, FINISHES, PALETTE } from '../career.js';
+const SHOWROOM_VIEWS = new Set(['garage', 'cargrid', 'shop', 'paint', 'tune']);   // [career] the pages drawn over the 3D garage
 
 const DIRS = { ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1], ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0] };
 const TIERS = ['bronze', 'silver', 'gold'];
@@ -124,7 +124,7 @@ export class Menus {
   // ---------------------------------------------------------------- view stack
   hideAll() {
     this.leavePage();
-    this.layer.innerHTML = ''; this.stack = []; this.refreshConnect = null; this.refreshMain = null; this.pageKey = null; this.pageAlt = null; this.pageGrid = null; this.photoOff = null;
+    this.layer.innerHTML = ''; this.stack = []; this.refreshConnect = null; this.refreshMain = null; this.pageKey = null; this.pageAlt = null; this.pageTune = null; this.pageGrid = null; this.photoOff = null;
     this.focusEl = null; this.view = null;
     this.root.querySelectorAll('.fm-modal').forEach((m) => m.remove());
     if (this.titleGo) { window.removeEventListener('keydown', this.titleGo); this.titleGo = null; }
@@ -147,7 +147,7 @@ export class Menus {
   render() {
     const top = this.stack[this.stack.length - 1];
     this.leavePage();
-    this.layer.innerHTML = ''; this.focusEl = null; this.refreshConnect = null; this.refreshMain = null; this.pageKey = null; this.pageAlt = null; this.pageGrid = null; this.photoOff = null;
+    this.layer.innerHTML = ''; this.focusEl = null; this.refreshConnect = null; this.refreshMain = null; this.pageKey = null; this.pageAlt = null; this.pageTune = null; this.pageGrid = null; this.photoOff = null;
     if (!top) { this.setShowroom(false); return; }
     top.fn();
     this.setShowroom(SHOWROOM_VIEWS.has(this.view));
@@ -244,6 +244,7 @@ export class Menus {
     if (this.photoOff) { e.preventDefault(); this.photoOff(); return; }     // photo mode: any key brings the interface back
     if (k === 'KeyH' && this.pageAlt) { this.pageAlt(); return; }
     if (k === 'KeyG' && this.pageGrid) { this.pageGrid(); return; }
+    if (k === 'KeyT' && this.pageTune) { this.pageTune(); return; }   // [career] mod shop -> tuning
     if (k === 'KeyQ' || k === 'BracketLeft') { if (this.pageKey) this.pageKey(-1, 0, true); return; }
     if (k === 'KeyE' || k === 'BracketRight') { if (this.pageKey) this.pageKey(1, 0, true); return; }
     if (k === 'Tab') { e.preventDefault(); const it = this.navItems(); if (it.length) this.setFocus(it[(it.indexOf(this.focusEl) + (e.shiftKey ? -1 : 1) + it.length) % it.length], true, true); return; }
@@ -627,7 +628,7 @@ export class Menus {
     photoHint.onclick = () => this.photoOff && this.photoOff();
     const paintLabel = (c, hex, finish) => {
       const pi = this.paintInfoOf(c).find((x) => sameHex(x.hex, hex));
-      pName.textContent = pi ? String(pi.name || '').toUpperCase() : 'CUSTOM PAINT';
+      const pal = !pi && PALETTE.find((q) => sameHex(q[1], hex)); pName.textContent = pi ? String(pi.name || '').toUpperCase() : pal ? pal[0].toUpperCase() : 'CUSTOM PAINT';
       const f = finish || (pi && pi.finish); pFinish.textContent = f ? ((FINISHES.find((x) => x[0] === f) || [0, f])[1] || '').toUpperCase() : '';
     };
     const paint = () => {

@@ -92,8 +92,8 @@ delivered:
 ## Career (branch `[career]`, Dec 5)
 
 Built: money, car prices, parts and paint, Career / Creative. See ARCHITECTURE.md → Career. Follow-ups:
-- **Tune the economy by playing.** Drift maps pay $1 per 10 points × EASY 1 / MEDIUM 1.25 / HARD 1.5 / EXTREME 2,
-  plus 25% for a new personal best; circuits pay per timed lap ($150 / bronze $300 / silver $550 / gold $900 against
+- **Tune the economy by playing.** Drift maps pay $0.15 per point × EASY 1 / MEDIUM 1.25 / HARD 1.5 / EXTREME 2,
+  plus 25% for a new personal best; circuits pay per timed lap ($200 / bronze $450 / silver $800 / gold $1,300 against
   `LAP_TARGETS` in `career.js`, from `dev/laptime.mjs`). Prices are in `CAR_PRICE` and `PARTS`.
 - The visible parts (wing, lip, skirts, diffuser) are procedural and fitted to each body by a vertex scan
   (`carmods.js`). Check them car by car; a car whose body already has a wing is in `WINGED` (no wing offered).

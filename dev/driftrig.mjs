@@ -29,10 +29,12 @@ const CAR_IDS = manifest.cars.map((c) => c.id);
 const CAREER = await import('../src/drift/career.js'), { CAR_REAL } = await import('../src/drift/carspecs.js');
 const MODS = Object.fromEntries(String(process.env.DW_MODS || FLAG('mods', '') || '').split(',').filter((x) => x.includes(':')).map((x) => { const [id, l] = x.split(':'); return [id, l.split('+').filter((p) => CAREER.PART[p])]; }));
 export const modsOf = (id) => MODS[id] || null;
+// [career] DW_TUNE=s13:boost=1.2;camberF=-6,ae86:pressR=3  the TUNING page's settings (career.js TUNES keys)
+const TUNEV = Object.fromEntries(String(process.env.DW_TUNE || '').split(',').filter((x) => x.includes(':')).map((x) => { const [id, l] = x.split(':'); return [id, Object.fromEntries(l.split(';').map((kv) => { const [k, v] = kv.split('='); return [k, +v]; }))]; }));
 export const specOf = (id, parts = MODS[id]) => {
   const car = manifest.cars.find((c) => c.id === id); if (!parts || !parts.length) return CARS.buildSpec(car);
   const inst = Object.fromEntries(parts.map((p) => [CAREER.PART[p].slot, p]));
-  return CARS.buildSpec(car, CAREER.modSpec(car, inst, CARS.buildSpec(car), CAREER.carInfo(car, CAR_REAL[id])));
+  return CARS.buildSpec(car, CAREER.modSpec(car, inst, CARS.buildSpec(car), CAREER.carInfo(car, CAR_REAL[id]), TUNEV[id] || null));
 };
 
 export const H = 1 / 240, DEG = Math.PI / 180, KMH = 3.6;
