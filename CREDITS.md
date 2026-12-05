@@ -202,7 +202,7 @@ Poly Haven (https://polyhaven.com, CC0), 2K JPG sets (diffuse, normal GL, ARM, d
 
 ## Vineyard Hills (Dec 5) — `src/drift/dress_vine.js`, `src/drift/vine_geo.js` [vine]
 
-- Textures (CC0, Poly Haven, 2k downloads reduced to 1k): `stone_wall` (dry-stone road walls, bridge) → `vine_stone`, `yellow_stone_wall` (borgo walls, aqueduct) → `vine_ashlar`, `clay_roof_tiles_02` → `vine_roof`, `patterned_clay_plaster` → `vine_plaster`, `farm_soil` → `vine_soil` (terrain layer).
+- Textures (CC0, Poly Haven, 2k downloads reduced to 1k): `stone_wall` (dry-stone road walls, bridge) → `vine_stone`, `yellow_stone_wall` (borgo walls, aqueduct) → `vine_ashlar`, `clay_roof_tiles_02` → `vine_roof`, `patterned_clay_plaster` → `vine_plaster`, `farm_soil` → `vine_soil` (terrain layer). [vine2] Poly Haven `old_stone_wall` (CC0, 2k) → `vine_rubble` (the Ponte Vecchio's rubble masonry and parapets).
 - Grape canopy atlas `vine_leaf_col.png` / `vine_leaf_nrm.jpg`: composited from ambientCG `LeafSet010` (CC0) leaves, plus generated grapes, vine stocks, soil and post wood.
 - `public/drift/props/vine_barrel.glb`: the user's library model "Barrel 2 - Closed Wooden Wine Barrel" (Southline Models/Barrels; Sketchfab download wooden-wine-barrel.zip, no license file in the zip), textures reduced to 1k; source copied to `source-models/vine/`.
 - Cypresses, olive trees, hay bales, buildings, the bridge and the aqueduct are procedural.
