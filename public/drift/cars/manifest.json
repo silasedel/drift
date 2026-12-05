@@ -671,6 +671,17 @@
       "yMin": 0.825,
       "zMin": 1.88
      }
+    ],
+    [
+     "^(plastic|chrome):",
+     "drop:gtwing_feet",
+     {
+      "xAbsMin": 0.43,
+      "xAbsMax": 0.56,
+      "yMin": 0.75,
+      "zMin": 1.88,
+      "zMax": 2.07
+     }
     ]
    ],
    "plate": "4TDX867",

@@ -356,6 +356,7 @@ export function looks(installed) {
     if (f.rim) L.rim = f.rim; if (f.rimModel) L.rimModel = f.rimModel;
     if (f.tip) L.tip = f.tip;
     if (f.tint) L.tint = f.tint; if (f.tails) L.tails = f.tails; if (f.glow) L.glow = f.glow;
+    if (id === 'brk1') L.caliper = '#c41e2a'; if (id === 'brk2') L.caliper = '#d9a21b';   // [modshop] big brakes: red, race brakes: gold calipers
     if (f.kit === 'small' || f.kit === 'large') L.fmic = 'fmic';   // a turbo kit comes with its front-mount intercooler
   }
   return L;

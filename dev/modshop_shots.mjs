@@ -11,6 +11,7 @@ const errs = [];
 try {
   for (const v of VIEWS.split(',')) {
     const ctx = await b.newContext(v === 'desk' ? { viewport: { width: 1600, height: 900 } } : { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+    await ctx.addInitScript(() => { try { localStorage.setItem('driftworld.lb.name', 'QA TESTER'); } catch (e) { /* */ } });
     const p = await ctx.newPage();
     p.on('pageerror', (e) => errs.push(`[${v}] PAGEERR ` + String(e.stack || e).slice(0, 300)));
     p.on('console', (m) => { if (m.type() === 'error' && !/WebSocket|mqtt/i.test(m.text())) errs.push(`[${v}] ` + m.text().slice(0, 200)); });
@@ -20,6 +21,12 @@ try {
     for (let i = 0; i < 25 && (await p.evaluate(() => window.__game.state)) !== 'menu'; i++) { await p.keyboard.press('Enter'); await p.waitForTimeout(500); }
     await p.waitForTimeout(1000);
     await p.evaluate(() => { const m = document.querySelector('.fm-modal'); if (!m) return; const i = m.querySelector('input'); if (i) i.value = 'QA'; const bt = m.querySelector('.fm-b.primary') || m.querySelector('button'); bt && bt.click(); });
+    if (v === 'desk') {   // the icon set, on its own
+      await p.evaluate(async () => { const m = await import('/src/drift/ui/modicons.js'); const d = document.createElement('div'); d.id = 'iconsheet';
+        d.style.cssText = 'position:fixed;inset:0;z-index:9999;background:#111216;color:#eee;display:grid;grid-template-columns:repeat(10,1fr);gap:14px;padding:24px;font:12px sans-serif';
+        d.innerHTML = '<style>#iconsheet svg{width:100%;height:100%;display:block}</style>' + m.ICON_NAMES.map((n) => `<div style="display:flex;flex-direction:column;align-items:center;gap:6px"><div style="width:64px;height:64px">${m.MI(n, '#c8902e')}</div>${n}</div>`).join(''); document.body.appendChild(d); });
+      await p.waitForTimeout(300); await shot('icons'); await p.evaluate(() => document.getElementById('iconsheet').remove());
+    }
     await p.evaluate((c) => { const M = window.__game.menus; M.push(() => M.garagePage()); window.__game.selectCar(c); }, CAR);
     await p.waitForFunction((c) => window.__game.modelId === c && !window.__game._carPend && window.__game.garageOn, CAR, { timeout: 60000 });
     await p.waitForTimeout(1500);

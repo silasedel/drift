@@ -37,6 +37,16 @@ const BIAS = new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 
 const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
+// [modshop] camera presets for the MOD SHOP's preview: a = angle from the car's nose (0 = straight ahead of it), r = distance
+// from the spot looked at, y = camera height, f / s / ly = the spot (along the car as a share of its half length, or the front
+// wheel; across; height), fov
+const FOCUS = {
+  front: { a: 0.62, r: 3.6, y: 0.85, f: 0.72, s: 0, ly: 0.42, fov: 44 },
+  rear: { a: Math.PI - 0.62, r: 3.9, y: 1.55, f: -0.68, s: 0, ly: 0.86, fov: 44 },
+  side: { a: Math.PI / 2 + 0.25, r: 4.9, y: 0.8, f: 0, s: 0, ly: 0.42, fov: 46 },
+  wheel: { a: 1.0, r: 2.3, y: 0.62, f: 'wheel', s: 'wheel', ly: 0.3, fov: 38 },
+  top: { a: 0.45, r: 3.4, y: 2.15, f: 0.42, s: 0, ly: 0.75, fov: 44 },
+};
 
 // the garage's own grade: neutral white light, a little contrast, no haze, no sun
 // [carlook] 'cine' (AgX with the maps' look) instead of the bare AgX curve: bare AgX drained the paint (a gloss red read as salmon,
@@ -633,6 +643,21 @@ export class Garage {
   // slow orbit around the turntable at a crouching photographer's height; the lens widens to keep the whole car
   orbit(cam, dt, t, C, D = {}) {
     const hl = (D.length || 4.6) / 2, hw = (D.width || 1.9) / 2, hh = D.height || 1.3;
+    // [modshop] the MOD SHOP frames the area a part changes (C.focus = 'front' | 'rear' | 'side' | 'wheel' | 'top'): the camera
+    // eases there (and back to the orbit when it is cleared), looking at that spot of the car, the lens a little longer
+    if (C.focus && FOCUS[C.focus] && !C.pose) {
+      const P = FOCUS[C.focus], fx = Math.sin(SPOT.h), fz = Math.cos(SPOT.h), rx = fz, rz = -fx;   // the car's forward and right in the floor plane
+      const a = SPOT.h + P.a, cx = Math.sin(a), cz = Math.cos(a), side = Math.sign(cx * rx + cz * rz) || 1;
+      const wb = (D.wheelbase || 2.6) / 2, tr = (D.trackF || 1.55) / 2;
+      const f = P.f === 'wheel' ? wb : P.f * hl, s = P.s === 'wheel' ? side * tr : 0;
+      const lx = SPOT.x + fx * f + rx * s, lz = SPOT.z + fz * f + rz * s, ly = SPOT.y + P.ly * (P.f === 'wheel' ? 1 : hh / 1.3);
+      _v.set(lx + cx * P.r, P.y * (P.f === 'wheel' ? 1 : Math.max(0.8, hh / 1.3)), lz + cz * P.r);
+      const k = C.init ? 1 - Math.exp(-dt * 3.2) : 1;
+      cam.position.lerp(_v, k); C.init = true;
+      C.look = (C.look || new THREE.Vector3(SPOT.x, SPOT.y + 0.58, SPOT.z)).lerp(_look.set(lx, ly, lz), k);
+      cam.up.set(0, 1, 0); cam.lookAt(C.look); cam.fov = damp(cam.fov, P.fov, 3.5, dt); cam.updateProjectionMatrix();
+      C.fromPose = true; return;
+    }
     // [cargrid] fixed pose for thumbnails (C.pose = { a: angle from the car's heading, r, y, fill }): the whole car framed
     if (C.pose) {
       const P = C.pose, a = SPOT.h + (P.a || 0), r = P.r || 6.2;
@@ -653,7 +678,9 @@ export class Garage {
     _v.set(SPOT.x + Math.sin(a) * r, y, SPOT.z + Math.cos(a) * r);
     if (!C.init) { cam.position.copy(_v); C.init = true; }
     if (C.fromPose) { cam.position.lerp(_v, 1 - Math.exp(-dt * 4)); if (cam.position.distanceToSquared(_v) < 0.003) C.fromPose = false; } else cam.position.copy(_v);
-    cam.up.set(0, 1, 0); cam.lookAt(_v2.set(SPOT.x, SPOT.y + 0.58, SPOT.z));
+    _v2.set(SPOT.x, SPOT.y + 0.58, SPOT.z);
+    if (C.look) { C.look.lerp(_v2, 1 - Math.exp(-dt * 4)); if (C.look.distanceToSquared(_v2) < 1e-4) C.look = null; else _v2.copy(C.look); }   // [modshop] back from a framed part
+    cam.up.set(0, 1, 0); cam.lookAt(_v2);
     const dx = SPOT.x - cam.position.x, dz = SPOT.z - cam.position.z, d = Math.hypot(dx, dz), ph = angDiff(Math.atan2(dx, dz), SPOT.h), sp = Math.abs(Math.sin(ph)), cp = Math.abs(Math.cos(ph));
     const dEff = Math.max(1.6, d - (hl * cp + hw * sp) * 0.55), aspect = cam.aspect || 1.78;
     const needH = 2 * Math.atan(Math.tan(Math.atan((hl * sp + hw * cp) * 1.22 / dEff)) / aspect), needV = 2 * Math.atan(hh * 0.95 / dEff);

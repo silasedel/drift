@@ -811,7 +811,7 @@ export class Game {
       // (carspecs via buildSpec), damped, back to centre on release
       if (this.garageOn && this.model && this.model.steer && this.model.steer.length) {
         const sp = this.carOf(this.save.car)._spec || {}, tgt0 = -clamp(inp.steer || 0, -1, 1) * (sp.steerLock || 0.6);
-        const tgt = this.garage.spin && this.garage.spin.drag ? (this._gSteer || 0) : tgt0;   // [garage] spinning the car by mouse does not steer it
+        const tgt = this.previewSteer != null ? this.previewSteer : this.garage.spin && this.garage.spin.drag ? (this._gSteer || 0) : tgt0;   // [garage] spinning the car by mouse does not steer it; [modshop] an angle kit previews at its lock
         this._gSteer = (this._gSteer || 0) + (tgt - (this._gSteer || 0)) * Math.min(1, dt * 7);
         for (const s of this.model.steer) s.rotation.y = this._gSteer;
       } else this._gSteer = 0;
