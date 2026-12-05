@@ -622,6 +622,7 @@ function lapBoard(level) {
 //  - two bulkheads across the floor with the road bored through them, a raised deck on piers
 //  - districts: the docks (ships in cradles, cranes, containers), the habitat (towers, trees, plazas), the reactor works
 import { BEND, setBend, patchScene } from './ringbend.js';
+import { mergeStatic } from './instcull.js';   // [perf]
 import { instProp } from './dress_kit.js';
 import { planetUniforms, PLANET_VS, PLANET_FS } from './ring_planet.js';
 import { ringInstances } from './ring_models.js';
@@ -1427,6 +1428,9 @@ export async function dressRing(level, A, put, at, rng) {
     for (const b of parkBenches) benches.push(b);   // [ring5] benches along the park's paths, round its plazas, facing the window
     await instProp(level, A, 'car_van', vans, { chunk: true, far: 500 }); await instProp(level, A, 'car_suv', veh, { chunk: true, far: 500 }); await instProp(level, A, 'fu_bench', benches, { chunk: true, far: 250, cast: false }); }   // ~360 homes and offices stacked up the wall
   W.build(root, mats);
+  // [perf] the chunk meshes (floor, service roads, paint, hull / dark / glow strips per 150-300 m cell) merged per 600 m of
+  // circumference and part: the same triangles in far fewer draws (instcull.js mergeStatic; ?nomerge to compare)
+  if (!/[?&]nomerge\b/.test(location.search)) level.ringMerge = mergeStatic(root, { cellX: 600 });
   // the planet, a gas giant hanging in the window; follows the camera, turns with the sky
   buildPlanet2(level);
   patchScene(sc);
