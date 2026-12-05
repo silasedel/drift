@@ -676,6 +676,21 @@ export class Road {
       }
     }
     const vis = (sd, i) => (!show || show[i]) && !(hide && hide[sd][i]);
+    // [hitbox] the collision line stands where the car's body meets the DRAWN face: a precast concrete barrier (the safety
+    // shape and the circuits' blocks) leans back from its toe, and the face at bumper height (0.3-0.6 m) is 15-17 cm behind
+    // the toe line the barrier is built on, so a car stopped 16 cm short of the concrete with a gap you could see (measured:
+    // dev/hitbox/run.mjs edges, railGap p50 0.16 m on redrock, the lot, circuit, cota). A circuit's tire wall in front of the
+    // blocks, a tire barrier and the W-beam (its ridges are the face) are hit at their front: unchanged. Hidden rails
+    // (barrierShow, railMode 'hide': the dressing is the edge) are unchanged too.
+    // [hitbox] opts.hiddenAs 'curb': where the dressing draws a kerbstone on the (hidden) barrier line (Night City: dress_city.js
+    // marks railCurb[side][i] = 1 under its curb strips) the TIRES meet it (game.js curbTires) and the body may overhang the
+    // sidewalk the way a car parked at a curb does; elsewhere (side-street mouths, intersections) the line stays a wall
+    this.railCurb = O.hiddenAs === 'curb' ? [new Uint8Array(n), new Uint8Array(n)] : null;
+    this.railVis = [0, 1].map((sd) => { const a = new Uint8Array(n); for (let i = 0; i < n; i++) a[i] = vis(sd, i) ? 1 : 0; return a; });   // [hitbox] where the barrier is drawn (wallLine keeps it)
+    if (kind === 'concrete' || kind === 'circuit') for (let sd = 0; sd < 2; sd++) for (let i = 0; i < n; i++) {
+      if (!vis(sd, i) || (kind === 'circuit' && this.hazard[sd][i])) continue;
+      const p = lines[sd][i], f = 0.15; this.rails[sd][i * 2] += p.ox * f; this.rails[sd][i * 2 + 1] += p.oz * f;
+    }
     for (let sd = 0; sd < 2; sd++) {
       // break the sweep into chunks so frustum culling works (and into the visible runs when only some of it is drawn)
       for (let a = a0; a < a1; a += 60) {
@@ -922,12 +937,12 @@ export class Road {
     if (!this.rails[0]) return;
     const tr = this.track, a0 = Math.max(this.iMin ?? 0, i - span), a1 = Math.min((this.iMax ?? this.n - 1) - 1, i + span);
     for (let sd = 0; sd < 2; sd++) {
-      const R = this.rails[sd], sgn = sd ? -1 : 1, open = this.railOpen && this.railOpen[sd];                  // left rail's inward normal is +right
+      const R = this.rails[sd], sgn = sd ? -1 : 1, open = this.railOpen && this.railOpen[sd], curb = this.railCurb && this.railCurb[sd];   // left rail's inward normal is +right
       for (let k = a0; k <= a1; k++) {
         if (open && (open[k] || open[k + 1])) continue;            // [sak] an open edge: nothing to hit
         const ax = R[k * 2], az = R[k * 2 + 1], bx = R[k * 2 + 2], bz = R[k * 2 + 3];
         const dx = bx - ax, dz = bz - az, l = Math.hypot(dx, dz) || 1;
-        cb(ax, az, bx, bz, sgn * -dz / l, sgn * dx / l);
+        cb(ax, az, bx, bz, sgn * -dz / l, sgn * dx / l, curb ? curb[k] & curb[k + 1] : 0);   // [hitbox] 7th: a kerbstone, not a wall
       }
     }
     for (const c of this.caps) cb(c.ax, c.az, c.bx, c.bz, c.nx, c.nz);
@@ -940,6 +955,10 @@ export class Road {
     if (!this.rails || !this.rails[0]) return;
     const p = {};
     for (const sd of sides) for (let i = Math.max(0, i0); i <= Math.min(this.n - 1, i1); i++) {
+      // [hitbox] where the road's own barrier is drawn and stands nearer the road than the structure's edge (a guardrail running
+      // on into a jetty's walkway), the barrier is what the car meets: the line stays on it (it went 0.6 m out to the wheel guard
+      // behind the drawn rail, and the car drove through the end of the guardrail)
+      if (this.railVis && this.railVis[sd][i] && !(this.railOpen && this.railOpen[sd][i])) { const c = this.pt(i, 0, 0, {}), now = Math.hypot(this.rails[sd][i * 2] - c.x, this.rails[sd][i * 2 + 1] - c.z); if (now < tOf(i) - 0.05) continue; }
       this.pt(i, (sd ? 1 : -1) * tOf(i), 0, p); this.rails[sd][i * 2] = p.x; this.rails[sd][i * 2 + 1] = p.z;
       if (this.railOpen) this.railOpen[sd][i] = 0;
     }

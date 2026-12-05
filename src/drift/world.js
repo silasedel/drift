@@ -9,6 +9,7 @@ import { RNG } from '../core/noise.js';
 import { dressRoadside } from './dress.js';
 import { loadBackdrop } from './backdrop.js';
 import { impactsFor } from './impacts.js';   // [coll] breakaway posts, guardrail dents, water barriers
+import { addPropColliders } from './hitbox.js';   // [hitbox]
 import { propsFor, buildTires } from './propphys.js';   // [props] barriers, tire stacks and cones as rigid bodies
 import { setupCurveMirrors } from './curvemirror.js';   // [coll]
 import { LAYERS, REAL_PAL, REAL_BIOME, prepareGround } from './ground.js';   // [tg] prepareGround
@@ -71,6 +72,7 @@ export async function buildDriftContent(level, progress) {
   const backdrop = await loadBackdrop(def.backdrop || def.like || def.id, env);   // [td] def.backdrop: a map can name its own horizon
   if (backdrop) { level.root.add(backdrop); level.updaters.push((dt, t, cam) => { if (cam) backdrop.position.copy(cam.position); }); }
   if (A) { try { await dressRoadside(level, A, progress); } catch (e) { console.warn('[drift] roadside dressing failed', e); } }
+  if (A) { try { await addPropColliders(level, A); } catch (e) { console.warn('[hitbox] prop colliders failed', e); } }   // [hitbox] barriers, bollards, posts, cones by the road collide where they are drawn
   if ((level.instSets || []).some((q) => /^sak_mirror/.test(q.name))) { try { setupCurveMirrors(level); } catch (e) { console.warn('[drift] curve mirrors failed', e); } }   // [coll] live convex reflections
   scatter.finalize();
   if (A && level.softPosts.length) { try { await buildPosts(level, A); } catch (e) { console.warn('[drift] marker posts failed', e); } }
@@ -123,32 +125,33 @@ export function updateCones(level, dt, veh, onHit) {
 }
 export function resetCones(level) { resetPosts(level); if (level.impacts) level.impacts.reset(); if (level.props) level.props.reset(); }
 
-// posts ({x,z,r}) and boxes ({x,z,hx,hz,yaw}) against the car's outline: c8 = vehicle.corners()
+// posts ({x,z,r}) and boxes ({x,z,hx,hz,yaw}) against the car's outline: c8 = vehicle.corners(). [hitbox] Optional y0 / y1: the
+// solid's height range in world metres (a pier under a deck, a beam over the road); without them a solid stands at every height
 // [coll] Breakaway solids (flagged `breakaway` or `pole`, or any post thinner than 17 cm: sign posts, mirror poles, boards)
 // are never walls: the first touch hands them to impacts.js (a little speed lost, the post folds over and stays bent).
 // The circuits' water-filled barriers, tire stacks and cones are rigid bodies of their own (propphys.js).
+function solidGrid(list) {   // [hitbox] a fixed 8 m grid of level.solids (rebuilt when the list's length changes)
+  const C = 8, g = new Map(), out = [], seen = new Set();
+  for (const o of list) { const R = o.r !== undefined ? o.r : Math.hypot(o.hx, o.hz); for (let i = Math.floor((o.x - R) / C); i <= Math.floor((o.x + R) / C); i++) for (let j = Math.floor((o.z - R) / C); j <= Math.floor((o.z + R) / C); j++) { const k = i * 65536 + j; (g.get(k) || g.set(k, []).get(k)).push(o); } }
+  return { n: list.length, near(x, z, r) { out.length = 0; seen.clear(); for (let i = Math.floor((x - r) / C); i <= Math.floor((x + r) / C); i++) for (let j = Math.floor((z - r) / C); j <= Math.floor((z + r) / C); j++) { const a = g.get(i * 65536 + j); if (a) for (const o of a) if (!seen.has(o)) { seen.add(o); out.push(o); } } return out; } };
+}
+const _ch = {}, _ci = new Float32Array(8), clampU = (x) => (x < -1 ? -1 : x > 1 ? 1 : x);
 const softSolid = (o) => !o.rigid && (o.breakaway || o.pole || (o.r !== undefined && o.r <= 0.17));   // [gapB] o.rigid: a steel pole set in concrete, a wall to the car
 export function collideSolids(level, v, c8) {
   const IM = impactsFor(level); if (level.props) { try { level.props.collideCar(v); } catch (e) { if (!level._propErr) { level._propErr = 1; console.warn('[props] car contact failed', e); } } }   // [props] barriers, tire stacks, cones: momentum exchange by mass
   const list = level.solids; if (!list || !list.length) return;
-  const sh = Math.sin(v.h), ch = Math.cos(v.h), S = v.S, hl = S.length / 2, hw = S.width / 2, c0 = (v.lf - v.lr) / 2;
-  const cx = v.x + sh * c0, cz = v.z + ch * c0, reach = hl + 0.5;
-  const touch = (ox, oz, r) => {                                   // overlap with the car's outline: -1..1 across the car, or null
-    const dx = ox - cx, dz = oz - cz, lf = dx * sh + dz * ch, lr = dx * -ch + dz * sh;
-    const qf = lf < -hl ? -hl : lf > hl ? hl : lf, qr = lr < -hw ? -hw : lr > hw ? hw : lr;
-    return Math.hypot(lf - qf, lr - qr) < r ? qr / hw : null;
-  };
-  const circle = (ox, oz, r) => {
-    const dx = ox - cx, dz = oz - cz, lf = dx * sh + dz * ch, lr = dx * -ch + dz * sh;
-    const qf = lf < -hl ? -hl : lf > hl ? hl : lf, qr = lr < -hw ? -hw : lr > hw ? hw : lr, ef = lf - qf, er = lr - qr, d = Math.hypot(ef, er);
-    if (d >= r) return;
-    let nf, nr, pen;
-    if (d > 1e-4) { nf = -ef / d; nr = -er / d; pen = r - d; }
-    else { const pf = hl - Math.abs(lf), pr = hw - Math.abs(lr); if (pf < pr) { nf = lf > 0 ? -1 : 1; nr = 0; pen = pf + r; } else { nf = 0; nr = lr > 0 ? -1 : 1; pen = pr + r; } }
-    v.contact(cx + qf * sh - qr * ch, cz + qf * ch + qr * sh, nf * sh - nr * ch, nf * ch + nr * sh, Math.min(pen, 0.6));
-  };
-  for (const o of list) {
+  // [hitbox] the car is its rounded plan outline (vehicle.ol: measured extents and corner radii, vehicle.circleHit)
+  const O = v.ol, sh = Math.sin(v.h), ch = Math.cos(v.h), hl = O.hl, hw = O.hw;
+  const cx = v.x + sh * O.c, cz = v.z + ch * O.c, reach = hl + 0.5, H = _ch;
+  const touch = (ox, oz, r) => (v.circleHit(ox, oz, r, H) ? clampU(((ox - v.x) * -ch + (oz - v.z) * sh) / hw) : null);   // overlap: -1..1 across the car, or null
+  const circle = (ox, oz, r) => { if (v.circleHit(ox, oz, r, H)) v.contact(H.px, H.pz, H.nx, H.nz, Math.min(H.pen, 0.6)); };
+  v.cornersIn(_ci); const rcK = O.rc;
+  const vy = v.y ?? 0;
+  // [hitbox] only the solids in the 8 m cells around the car (a forest's trunks and boulders by the road are hundreds)
+  const G = level._solG && level._solG.n === list.length ? level._solG : (level._solG = solidGrid(list)), near = G.near(cx, cz, reach + 1);
+  for (const o of near) {
     if (o.down) continue;                                           // [coll] already knocked over
+    if (o.y1 !== undefined && (vy > o.y1 || vy + 1.4 < o.y0)) continue;   // [hitbox] a solid with a height range (o.y0..o.y1): a car on a deck over it, or under it, passes
     const R = o.r !== undefined ? o.r : Math.hypot(o.hx, o.hz), dx = o.x - cx, dz = o.z - cz;
     if (dx > reach + R || dx < -reach - R || dz > reach + R || dz < -reach - R) continue;
     if (softSolid(o)) {                                             // [coll]
@@ -160,14 +163,17 @@ export function collideSolids(level, v, c8) {
     }
     if (o.r !== undefined) { circle(o.x, o.z, o.r); continue; }
     const co = Math.cos(o.yaw), so = Math.sin(o.yaw);
-    for (let k = 0; k < 4; k++) {                                    // car corners inside the box
-      const px = c8[k * 2] - o.x, pz = c8[k * 2 + 1] - o.z, lx = px * co - pz * so, lz = px * so + pz * co;
-      const ex = o.hx - Math.abs(lx), ez = o.hz - Math.abs(lz); if (ex <= 0 || ez <= 0) continue;
-      let nlx = 0, nlz = 0, pen; if (ex < ez) { nlx = lx > 0 ? 1 : -1; pen = ex; } else { nlz = lz > 0 ? 1 : -1; pen = ez; }
-      v.contact(c8[k * 2], c8[k * 2 + 1], nlx * co + nlz * so, -nlx * so + nlz * co, Math.min(pen, 0.6));
+    for (let k = 0; k < 4; k++) {                                    // car corners inside the box ([hitbox] each corner's arc: its centre against the box grown by the radius)
+      const rc = rcK[k], px = _ci[k * 2] - o.x, pz = _ci[k * 2 + 1] - o.z, lx = px * co - pz * so, lz = px * so + pz * co;
+      const ex = o.hx + rc - Math.abs(lx), ez = o.hz + rc - Math.abs(lz); if (ex <= 0 || ez <= 0) continue;
+      let useX = ex < ez; const jX = lx > 0 ? o.jx1 : o.jx0, jZ = lz > 0 ? o.jz1 : o.jz0; if (useX && jX && !jZ) useX = false; else if (!useX && jZ && !jX) useX = true;   // [hitbox] never out through a joined end (hitbox.js joinRows)
+      let nlx = 0, nlz = 0, pen; if (useX) { nlx = lx > 0 ? 1 : -1; pen = ex; } else { nlz = lz > 0 ? 1 : -1; pen = ez; }
+      const nx = nlx * co + nlz * so, nz = -nlx * so + nlz * co;
+      v.contact(_ci[k * 2] - nx * rc, _ci[k * 2 + 1] - nz * rc, nx, nz, Math.min(pen, 0.6));
     }
     for (let k = 0; k < 4; k++) {                                    // box corners against the car body
       const lx = k & 1 ? o.hx : -o.hx, lz = k & 2 ? o.hz : -o.hz;
+      if ((k & 1 ? o.jx1 : o.jx0) || (k & 2 ? o.jz1 : o.jz0)) continue;   // [hitbox] a corner on a joint is no corner (the next section carries on)
       circle(o.x + lx * co + lz * so, o.z - lx * so + lz * co, 0.05);
     }
   }
@@ -202,7 +208,7 @@ function resetPosts(level) {
 }
 function updatePosts(level, dt, veh) {
   const live = level.postsLive || (level.postsLive = new Set());
-  const sh = Math.sin(veh.h), ch = Math.cos(veh.h), S = veh.S, hl = S.length / 2 + 0.1, hw = S.width / 2 + 0.05, c0 = (veh.lf - veh.lr) / 2, sp = veh.speed;
+  const sh = Math.sin(veh.h), ch = Math.cos(veh.h), hl = veh.ol.hl + 0.1, hw = veh.ol.hw + 0.05, c0 = veh.ol.c, sp = veh.speed;   // [hitbox] the measured outline
   for (const q of level.softPosts) {
     if (q.fly) continue;
     const dx = q.x - veh.x, dz = q.z - veh.z; if (dx > 5 || dx < -5 || dz > 5 || dz < -5) { q.t = 0; continue; }

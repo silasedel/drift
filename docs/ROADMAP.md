@@ -50,11 +50,16 @@ delivered:
 - **Leaderboard backend.** The live board is the shared object on `api.restful-api.dev`, which allows only about 50 requests a
   day per IP. Moving to Supabase needs the owner to sign in and create the project; see `docs/LEADERBOARD_SETUP.md`.
   Use only the anon key (see CONVENTIONS.md).
-- **The Sakura Pass 29° grass bank:** a stopped car can still stay put on it.
+- **The Sakura Pass 29° grass bank:** a stopped car can still stay put on it *across* the slope (Dec 5 `[hitbox]` check: across
+  a 29° grass bank a car creeps 0.3 m in 4 s, nose-down it rolls away at 30+ km/h). That is the tires' grass grip (road.js
+  `GRIP.grass` 0.6, about 0.66 against tan 29° = 0.55): real for dry grass, so it was left. Lower `GRIP.grass` only as a
+  measured physics change if the user wants it to slide.
 - **Volcano Island cliff "float":** reported, but not reproduced. See `airStep` in `game.js`.
 - **Branch `wip/stab-gpu-recovery`:** untested WebGL context-loss recovery (`recoverGPU()`), plus trimming the garage's warm
   cars before a map loads. Test it with `WEBGL_lose_context`, then merge it or delete it. It is not on `main`.
-- **Night City:** only the trees under the viaduct were checked for clipping. Other road-side plants have not been audited.
+- **Night City:** road-side plants and furniture now collide where drawn (Dec 5 `[hitbox]`: palms, street trees, lamp posts,
+  hydrants, bins, barricades, Jersey rows, cones; the curbs meet the tires). Visual clipping of plants into buildings was not
+  audited.
 
 - **Drift exit tuning** (`9027c7f`): the slide damper fades out over about 10–20° of rear slip while the angle is falling. If the
   end of a drift still feels sticky, raise `slideDampOutA` toward 0.22. The cost: shallow holds die (the R35 settles at about
@@ -74,6 +79,11 @@ delivered:
   Refinement (Dec 5): a massif with drops beside the climb and descent, a summit and an escarpment over the top
   (terrain.js side.flanks / side.peaks / rough channel), irregular woodland (dress.js F.patch, N.treeScale, N.lean, N.stag),
   camps, spinifex. Not done from the review: painted run-off, crowds, a footbridge on the top section.
+- **Hitboxes** (Dec 5, `[hitbox]`): audit any map with `node dev/hitbox/run.mjs <map> edges,solids,objects,probes` (see
+  TESTING_AND_PUBLISHING.md). Known audit noise: island fissure / chasm rubble (decor in the crack, under 10 cm on the
+  shoulders), Night City's Broken Joint debris, Sakura's tunnel aprons and portal faces, probes that leave an open edge
+  (Sakura, island cliffs: `tip`, `launch`, `through` there are falls by design). The island jetty's walkway can be driven
+  onto and a car can stop dead against its outer wheel guard at 35°.
 
 ## Not built yet (the user's ideas)
 

@@ -44,7 +44,7 @@ const TIPS = [
   'Rear bumper close to the wall while sliding scores a wall ride.',
   'Steering assist (Settings) adds countersteer for you — turn it down as you improve.',
 ];
-const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), _S = {}, _c8 = new Float32Array(8), _wc = new Float32Array(4);   // [score2] _wc: each outline corner's distance to the nearest rail
+const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), _S = {}, _c8 = new Float32Array(8), _ci8 = new Float32Array(8), _wc = new Float32Array(4), _T = [], _TO = [];   // [score2] _wc: each outline corner's distance to the nearest rail
 const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 const noop = () => {};
 const stubHud = new Proxy({}, { get: () => noop });
@@ -98,6 +98,25 @@ function terrainContact(road, v, c8) {
     hit++;
   }
   return hit;
+}
+// [hitbox] a 15 cm kerbstone (road.railCurb: Night City's curbs) meets the tires, not the body: each tire is a footprint as long
+// as the arc a wheel of its radius cuts at curb height (a 0.33 m wheel meets a 15 cm curb 0.28 m either side of the axle) and
+// as wide as the tire, and its outer corner nearest the curb is pushed back out with a tire sidewall's give (restitution 0.3)
+// and a low scrub (0.25: the turning wheel's sidewall rolls along the curb face at about half the car's speed; 0.55 yanked
+// the nose round into the curb and stopped a 35 deg / 80 km/h strike dead, 0.25 keeps it running along at 49 km/h). The
+// bumper overhangs the curb the way a parked car's does; the sidewalk's posts, palms and bins are solids of their own.
+const CURB_H = 0.15;
+function curbTires(v, ax, az, ex, ez, l2, nx, nz, deep, game) {
+  const S = v.S, sh = Math.sin(v.h), ch = Math.cos(v.h), wp = v.wp, R = S.wheelR || 0.32, hl = Math.sqrt(Math.max(0.01, R * R - (R - CURB_H) * (R - CURB_H))), hw = (S.tireW || 0.25) / 2;
+  const fn = sh * nx + ch * nz, rn = -ch * nx + sh * nz;   // the car's forward and right axes along the curb's normal
+  for (let i = 0; i < 4; i++) {
+    const cx = v.x + wp[i][0] * sh - wp[i][1] * ch, cz = v.z + wp[i][0] * ch + wp[i][1] * sh;
+    const ef = fn > 0 ? -hl : hl, er = rn > 0 ? -hw : hw, px = cx + ef * sh - er * ch, pz = cz + ef * ch + er * sh;   // the tire's corner deepest toward the curb
+    const d = (px - ax) * nx + (pz - az) * nz; if (d >= 0 || d < deep) continue;
+    const al = ((px - ax) * ex + (pz - az) * ez) / l2; if (al < -0.06 || al > 1.06) continue;
+    const dvW = v.contact(px, pz, nx, nz, -d, 0.3, 0.25); game._hitX = px; game._hitZ = pz;
+    if (dvW > 0.6) v.lastImpact = Math.max(v.lastImpact || 0, Math.min(dvW, 2.5));   // a curb strike thumps; it is not a wall crash
+  }
 }
 const WALL_BOUNCE = { circuit: [0.12, 0.45], concrete: [0.1, 0.45], guardrail: [0.16, 0.3], tire: [0.3, 0.5], tirewall: [0.3, 0.5], metal: [0.2, 0.26] };
 export class Game {
@@ -1085,24 +1104,31 @@ export class Game {
       v.step(H, inp, null, opt);
       const cx0 = v.x, cz0 = v.z;   // [stuck] any push-back below = touching a wall, post or rock
       // barriers
-      v.corners(_c8); let wallDist = 9; _wc.fill(9);
-      road.segments(Math.round(v.hintS / road.ds), (ax, az, bx, bz, nx2, nz2) => {
+      v.corners(_c8); v.cornersIn(_ci8); const rcK = v.ol.rc; let wallDist = 9, nT = 0; _wc.fill(9);   // [hitbox] the rounded outline: arc centres + radius
+      road.segments(Math.round(v.hintS / road.ds), (ax, az, bx, bz, nx2, nz2, curb) => {
         const ex = bx - ax, ez = bz - az, l2 = ex * ex + ez * ez;
         // [rail] swept and deep: the car's middle on the road side (now, or a step ago when it has just crossed) means any corner
         // past the rail is pushed back however deep it went (it used to be ignored past 1.8 m: a fast or dropping car's tail went
         // through and wedged); a middle that crossed in this step is put back on the road side first
         const dc = (v.x - ax) * nx2 + (v.z - az) * nz2, dc0 = (x0 - ax) * nx2 + (z0 - az) * nz2, ac = ((v.x - ax) * ex + (v.z - az) * ez) / l2;
-        if (dc < 0.3 && dc0 >= 0.3 && ac > -0.02 && ac < 1.02) { const back = 0.3 - dc; v.x += nx2 * back; v.z += nz2 * back; v.corners(_c8); const vn = v.vx * nx2 + v.vz * nz2; if (vn < 0) { v.vx -= vn * nx2 * 1.2; v.vz -= vn * nz2 * 1.2; } v.lastImpact = Math.max(v.lastImpact || 0, Math.abs(vn) * 0.5); }
+        if (dc < 0.3 && dc0 >= 0.3 && ac > -0.02 && ac < 1.02) { const back = 0.3 - dc; v.x += nx2 * back; v.z += nz2 * back; v.corners(_c8); v.cornersIn(_ci8); const vn = v.vx * nx2 + v.vz * nz2; if (vn < 0) { v.vx -= vn * nx2 * 1.2; v.vz -= vn * nz2 * 1.2; } v.lastImpact = Math.max(v.lastImpact || 0, Math.abs(vn) * 0.5); }
         const deep = (v.x - ax) * nx2 + (v.z - az) * nz2 > 0 ? -6 : -1.8;
         for (let k = 0; k < 4; k++) {
-          const px = _c8[k * 2], pz = _c8[k * 2 + 1], d = (px - ax) * nx2 + (pz - az) * nz2;
+          // [hitbox] the corner arc's nearest point to the rail: its centre less the radius along the rail's normal
+          const px = _ci8[k * 2] - nx2 * rcK[k], pz = _ci8[k * 2 + 1] - nz2 * rcK[k], d = (px - ax) * nx2 + (pz - az) * nz2;
           if (d > 1.6 || d < deep) continue;
           const al = ((px - ax) * ex + (pz - az) * ez) / l2; if (al < -0.06 || al > 1.06) continue;
           if (k >= 2 && d < wallDist) wallDist = d;
           if (d < _wc[k]) _wc[k] = d;   // [score2] which part of the outline is at the wall (a WALL TAP is a corner-only contact)
-          if (d < 0) { const bk = (MAPS[this.mapId].road || {}).barrier, wb = WALL_BOUNCE[bk] || WALL_BOUNCE.guardrail, dvW = v.contact(px, pz, nx2, nz2, -d, wb[0], wb[1]); this._hitX = px; this._hitZ = pz; if (this.level.impacts || bk) impactsFor(this.level).wall(px, pz, nx2, nz2, dvW, v, bk, this.model); }   // [coll] dents and scrape marks
+          if (curb) continue;            // [hitbox] a kerbstone: the body passes over it, the tires meet it (below)
+          if (d < 0) nT = v.touch(_T, nT, k, d, px, pz, nx2, nz2);   // [hitbox] gathered, resolved once per face below
         }
+        if (curb) curbTires(v, ax, az, ex, ez, l2, nx2, nz2, deep, this);
       });
+      if (nT) {   // [hitbox] the barrier touches of this step: one contact per face at the middle of its touches
+        const bk = (MAPS[this.mapId].road || {}).barrier, wb = WALL_BOUNCE[bk] || WALL_BOUNCE.guardrail, m = v.resolveTouches(_T, nT, wb[0], wb[1], _TO);
+        for (let j = 0; j < m; j++) { const o = _TO[j]; this._hitX = o.px; this._hitZ = o.pz; if (this.level.impacts || bk) impactsFor(this.level).wall(o.px, o.pz, o.nx, o.nz, o.dv, v, bk, this.model); }   // [coll] dents and scrape marks
+      }
       if (onRoad < 4 && this.level.terrain && !this.noSlopeWalls && !(AIR && AIR.on)) terrainContact(road, v, _c8);   // [hs] banks and rock cuts are walls (noSlopeWalls: A/B testing from the console)
       collideSolids(this.level, v, _c8);                                                 // [coll] posts break away, barriers shove (impacts.js)
       { // [coll] swept guard: off the tarmac the ground under the car's middle cannot rise more than 0.9 m in one 4 ms step (a rock

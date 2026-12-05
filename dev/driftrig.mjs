@@ -37,7 +37,7 @@ export const specOf = (id, parts = MODS[id]) => {
 
 export const H = 1 / 240, DEG = Math.PI / 180, KMH = 3.6;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-const _S = {}, _c8 = new Float32Array(8);
+const _S = {}, _c8 = new Float32Array(8), _T = [], _TO = [];
 const roads = {};
 export function roadOf(mapId) {
   if (roads[mapId]) return roads[mapId];
@@ -74,17 +74,18 @@ export class Sim {
     if (VM.edgeRisk && road && this.opt.assist > 0) VM.edgeRisk(v, road, this.track, this.opt); else this.opt.edgeRisk = 0;   // (as game.js)
     v.step(H, inp, null, this.opt);
     if (road) {
-      v.corners(_c8);
+      v.cornersIn(_c8); const rcK = v.ol.rc; let nT = 0;   // [hitbox] the rounded outline (as game.js)
       road.segments(Math.round(v.hintS / road.ds), (ax, az, bx, bz, nx2, nz2) => {
         const ex = bx - ax, ez = bz - az, l2 = ex * ex + ez * ez;
         for (let k = 0; k < 4; k++) {
-          const px = _c8[k * 2], pz = _c8[k * 2 + 1], d = (px - ax) * nx2 + (pz - az) * nz2;
+          const px = _c8[k * 2] - nx2 * rcK[k], pz = _c8[k * 2 + 1] - nz2 * rcK[k], d = (px - ax) * nx2 + (pz - az) * nz2;
           if (d > 1.6 || d < -1.8) continue;
           const al = ((px - ax) * ex + (pz - az) * ez) / l2; if (al < -0.06 || al > 1.06) continue;
           if (k >= 2 && d < wallDist) wallDist = d;
-          if (d < 0) v.contact(px, pz, nx2, nz2, -d);
+          if (d < 0) nT = v.touch(_T, nT, k, d, px, pz, nx2, nz2);
         }
       });
+      if (nT) v.resolveTouches(_T, nT, 0.18, 0.32, _TO);   // [hitbox] one contact per face (as game.js)
     }
     if (v.lastImpact > 0.6) { if (!this._inHit) this.hits++; this._inHit = 0.3; } else if (this._inHit) this._inHit = Math.max(0, this._inHit - H);
     if (v.lastImpact > this.maxImpact) this.maxImpact = v.lastImpact;

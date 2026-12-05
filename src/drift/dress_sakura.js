@@ -672,6 +672,9 @@ async function buildShed(level, A) {
     const roof = prof([[-(e + 2.0), H + 0.15], [-(e + 2.0), H - 0.55], [e + 0.2, H - 0.25], [e + 1.0, H + 0.55], [-(e + 2.0), H + 0.15]]);   // slab, its valley edge a beam
     const sill = prof([[-(e + 2.0), -0.3], [-(e + 2.0), 0.45], [-(e + 0.7), 0.45], [-(e + 0.7), -0.3]]);
     for (const [g, n] of [[sweep(tr, list, wall), 'gapB:shed-wall'], [sweep(tr, list, roof), 'gapB:shed-roof'], [sweep(tr, list, sill), 'gapB:shed-sill']]) { const o = new THREE.Mesh(g, mC); o.castShadow = o.receiveShadow = true; o.name = n; level.root.add(o); }
+    // [hitbox] the barrier lines are the shed's drawn faces: its back wall on the hill side (one offset for the run: the line
+    // used to follow the road's width and stood up to 0.6 m behind the concrete), the 45 cm sill on the valley side
+    if (level.road && level.road.wallLine) { const i0 = Math.ceil((R.s0 - 1) / tr.ds), i1 = Math.floor((R.s1 + 1) / tr.ds); level.road.wallLine(i0, i1, () => e, [h > 0 ? 1 : 0]); level.road.wallLine(i0, i1, () => e + 0.7, [h > 0 ? 0 : 1]); }
     for (let q = R.s0 + 1; q <= R.s1 - 1; q += 5) { const hd = tr.heading(q), t = -h * (e + 1.35), x = tr.x(q) - Math.cos(hd) * t, z = tr.z(q) + Math.sin(hd) * t, y = tr.y(q); cols.push([x, y + (H - 0.1) / 2, z, 0.6, H + 0.1, 0.6, hd, 0xd8d4cc]); }
   }
   boxesMesh(level, cols, { material: mC, name: 'gapB:shed-columns' });
@@ -703,19 +706,24 @@ async function buildGutterWall(level, A) {
     // [gapB] the wall faces the cut bank only: at every metre it rises (battered) to where the bank's ground is and its top
     // tucks 0.6 m into the slope, so it never stands up out of the hillside as a free wall (the user's "mountain edge
     // glitch"); where the bank is lower than 0.7 m there is no wall at all, only the gutter
-    const T = level.terrain, pos = [], uv = [], idx = []; let prev = -1;
+    const T = level.terrain, pos = [], uv = [], idx = [], face = new Map(); let prev = -1;   // [hitbox] face: sample -> the wall's face at bumper height
     for (const q of list) {
       const hd = tr.heading(q), rx = -Math.cos(hd) * h, rz = Math.sin(hd) * h, cx = tr.x(q), cz = tr.z(q), y0 = tr.y(q);
       let top = 0; for (const d of [1.6, 2.4, 3.2]) top = Math.max(top, T.height(cx + rx * (rw + d), cz + rz * (rw + d)) - y0);
       top = Math.min(4.6, top);
       if (top < 0.7) { prev = -1; continue; }
       const k = pos.length / 3, foot = rw + 1.0, run = Math.min(1.3, top * 0.28);
+      { const i = Math.round(q / tr.ds); face.set(i, Math.max(face.get(i) || 0, foot + run * Math.min(1, 0.45 / top))); }
       for (const [t, y, v] of [[foot, 0.05, 0], [foot + run, top, top], [foot + run + 1.6, top - 0.6, top + 1.6]]) { pos.push(cx + rx * t, y0 + y, cz + rz * t); uv.push(q, v); }
       if (prev >= 0) for (let j = 0; j < 2; j++) idx.push(prev + j, k + j, prev + j + 1, prev + j + 1, k + j, k + j + 1);
       prev = k;
     }
     const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); wg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); wg.setIndex(idx); wg.computeVertexNormals();
     for (const [g, m, n] of [[sweep(tr, list, gut), mG, 'gapB:gutter'], [wg, mS, 'gapB:ishigaki']]) { const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = true; o.name = n; level.root.add(o); }
+    // [hitbox] the dry-stone wall is a wall: the barrier line runs along its face at bumper height wherever it is drawn (it was
+    // open: a car ran through the stones and up the bank behind them)
+    const road = level.road; if (road && road.wallLine) { const ks = [...face.keys()].sort((a, b) => a - b); let a = -1, b = -1; const flush = () => { if (a >= 0) road.wallLine(a, b, (i) => face.get(i) ?? face.get(i - 1) ?? face.get(i + 1), [h > 0 ? 1 : 0]); };
+      for (const i of ks) { if (i === b + 1) b = i; else { flush(); a = b = i; } } flush(); }
   }
   return { runs: runs.length };
 }

@@ -301,7 +301,7 @@ MAPS.city = {
   air: true,   // [cjump] the vertical model (game.js airStep): the Broken Joint jump on the viaduct
   env: { ...MAPS.lot.env }, biome: { ...MAPS.lot.biome, baseY: 19 },   // [city2] far ground level (the drops below take it ~7.6 m lower, under the city's own streets and lots; was the mid road height)
   terrain, shadowExtent: 70,
-  road: { barrier: 'concrete', barrierShow: ['ramp', 'viaduct'], closureProps: false, railOffset: 0.3, shoulder: 'road', surface: 'road', wet: 0, centre: 'double', lanes: 2, edgeLine: false, lineColor: 0xd8b048, kerbs: false, cornerMaxR: 90, patchOpacity: 0.16, ...ends(CITY_PRE, CITY_POST), tex: { asphalt: 'asphalt_worn', concrete: 'concrete' },
+  road: { barrier: 'concrete', barrierShow: ['ramp', 'viaduct'], hiddenAs: 'curb', closureProps: false, railOffset: 0.3, shoulder: 'road', surface: 'road', wet: 0, centre: 'double', lanes: 2, edgeLine: false, lineColor: 0xd8b048, kerbs: false, cornerMaxR: 90, patchOpacity: 0.16, ...ends(CITY_PRE, CITY_POST), tex: { asphalt: 'asphalt_worn', concrete: 'concrete' },
     detail: 1,   // [city] worn asphalt + anti-tiled macro wear (cracks, wheel paths, patches), as the other maps: the plain asphalt read flat and plain under the sodium lights
     gantryLights: true,   // [isl5] floodlights on the START gantry (road.js)
     railMode: (side, s, fall, tr) => (tr && bridgeJumpRail(s, tr) ? 'hide' : 'rail'),   // [cjump] no parapet drawn across the gap (its collision stays)
