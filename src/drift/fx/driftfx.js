@@ -249,15 +249,17 @@ export class DriftFX {
                 const side = (i % 2 ? 1 : -1) * (2.2 + speed * 0.16 + sv * 0.25);   // [car] the fan thrown sideways out of the contact patch
                 if (i >= 2 && speed > 12) { _v.set(px, py + 0.2, pz); _v2.set(v.vx * 0.3, 0.35, v.vz * 0.3); this.plume.emit(_v, _v2, Math.min(1, amt * 0.4), { dt, tint: _c.setRGB(0.76, 0.8, 0.87), opacity: 0.12, life: 0.55, size: 0.5 }); }   // a faint fine mist in the wake
                 const DR = this.low ? 0.5 : 1;
-                if ((this._acc[i] += dt * (speed * 4.2 + sv * 6) * DR) >= 1) {   // the rooster tail: up and back out of the tread
-                  const n = Math.min(24, this._acc[i] | 0); this._acc[i] -= n;
+                // [hlpolish2] sparse and short-lived (the first pass laid rows of white dashes over the road behind the car, like
+                // confetti): a few drops per metre, dim (water against a grey sky, not white paint), gone in a quarter second
+                if ((this._acc[i] += dt * (speed * 0.7 + sv * 1.6) * DR * amt) >= 1) {   // the rooster tail: up and back out of the tread
+                  const n = Math.min(4, this._acc[i] | 0); this._acc[i] -= n;
                   _v2.set(v.vx * 0.5 - sh * (spin * 0.35 + speed * 0.14), 1.6 + speed * 0.07, v.vz * 0.5 - ch * (spin * 0.35 + speed * 0.14));
-                  this.bits.spawn(DROP, _v, _v2, { n, spread: 0.9 + speed * 0.05, up: 1.1, size: 0.006 + 0.004 * amt, life: 0.5, color: _c.setRGB(0.62, 0.67, 0.74), jitter: 0.8 });
+                  this.bits.spawn(DROP, _v, _v2, { n, spread: 0.9 + speed * 0.05, up: 1.1, size: 0.004 + 0.003 * amt, life: 0.24, color: _c.setRGB(0.36, 0.39, 0.43), jitter: 0.8 });
                 }
-                if ((this._acc[i + 4] += dt * (speed * 2.2 + sv * 3) * DR) >= 1) {   // the side fan: low and flat out of the contact patch
-                  const n = Math.min(16, this._acc[i + 4] | 0); this._acc[i + 4] -= n;
+                if ((this._acc[i + 4] += dt * (speed * 0.35 + sv * 1.2) * DR * amt) >= 1) {   // the side fan: low and flat out of the contact patch
+                  const n = Math.min(3, this._acc[i + 4] | 0); this._acc[i + 4] -= n;
                   _v2.set(v.vx * 0.3 + ch * side, 0.5 + amt * 0.8, v.vz * 0.3 - sh * side);
-                  this.bits.spawn(DROP, _v, _v2, { n, spread: 0.8 + speed * 0.04, up: 0.6, size: 0.005 + 0.003 * amt, life: 0.35, color: _c.setRGB(0.6, 0.65, 0.72), jitter: 0.6 });
+                  this.bits.spawn(DROP, _v, _v2, { n, spread: 0.8 + speed * 0.04, up: 0.6, size: 0.004 + 0.002 * amt, life: 0.2, color: _c.setRGB(0.35, 0.38, 0.42), jitter: 0.6 });
                 }
               }
             } else {
