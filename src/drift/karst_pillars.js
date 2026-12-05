@@ -55,7 +55,7 @@ export function polyGenome(G, seed) {
   G.over = 0.06 + r() * 0.12;
   G.beds = []; for (let y = 4 + r() * 8; y < 700; y += 5 + r() * 14) G.beds.push([y, r() < 0.5 ? 0.9 + r() * 1.8 : 0.25 + r() * 0.6, 0.5 + r() * 1.4]);
   // joints: the deep ones run the full height, more of them, narrower and deeper
-  G.fis = []; const nj = 5 + Math.floor(r() * 5); for (let i = 0; i < nj; i++) G.fis.push([f[Math.floor(r() * n)][0] + Math.PI / n * (r() - 0.5) * 1.6, 0.12 + r() * 0.3, 0.025 + r() * 0.03, r() * 10, r() < 0.6 ? 0 : r() * 0.7]);
+  G.fis = []; const nj = 5 + Math.floor(r() * 5); for (let i = 0; i < nj; i++) G.fis.push([f[Math.floor(r() * n)][0] + Math.PI / n * (r() - 0.5) * 1.6, 0.08 + r() * 0.18, 0.03 + r() * 0.035, r() * 10, r() < 0.6 ? 0 : r() * 0.7]);   // ([karstv5] shallower, wider: deep narrow ones read as battlements at the brow)
   if (r() < 0.45) { const a = r() * TAU, die = 0.72 + r() * 0.16; G.fis.push([a, 0.55 + r() * 0.2, 0.16 + r() * 0.08, r() * 10, die], [a + Math.PI + (r() - 0.5) * 0.4, 0.55 + r() * 0.2, 0.16 + r() * 0.08, r() * 10, die]); G.split = 1; }   // a split top: two towers
   G.taper = 0.04 + r() * 0.2; G.lump *= 0.6;
 }

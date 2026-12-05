@@ -76,9 +76,10 @@ export function karstSurface(T, o) {
       // under the valley mist (floor - 90 m), so what repeats beyond lies in the sea of cloud the horizon strip shows
       const de = Math.min(x - ox, ox + T.sx - x, z - oz, oz + T.sz - z), ke = ss(160, 460, de);   // ([karstv5] the mountains gone well before the edge: their repeated edge rows stood as pale wedges)
       // [karstv5] the mountains and the edge sink are laid on after the blur below (blurred, the far massifs were smooth planes
-      // that read as flat grey wedges in the fog)
+      // that read as flat gray wedges in the fog)
       MT[c] = mk > 0 && ke > 0 ? fl + karstMountain(x, z) * mk * ke : -1e9;
-      SK[c] = ke < 1 ? (1 - ke) * ss(60, 160, dm) : 0; FL[c] = fl; }   // (sink: never right by a leg of the road; [karstv5] 150-350 m left a raised strip by the road's ends)
+      // ([karstv5] the sink: the outermost 60-200 m always: the course never comes that near the bake's edge, but its lead-in lines do, and the massif's crest stood there repeated to the horizon)
+      SK[c] = ke < 1 ? (1 - ke) * Math.max(ss(60, 160, dm), 1 - ss(60, 200, de)) : 0; FL[c] = fl; }
     M0[c] = y; D[c] = dm;
   }
   const blur = (src, r) => { const g = []; let t = 0; for (let q = -r; q <= r; q++) { const v = Math.exp(-q * q / (r * r * 0.5)); g.push(v); t += v; } const tmp = new Float32Array(w * h), out = new Float32Array(w * h);
