@@ -220,7 +220,15 @@ export class Vehicle {
     // A held key builds to cntKeyMax of that range; key or stick at the end of its travel goes to the full catch when the
     // slide is getting away (past cntCatchA of rear slip, or the tail still swinging out fast).
     let cntSet = 0;   // [exit] how much of the countersteer law is in charge (0..1); the grip limiter below gets the rest
-    if ((S.cntLaw ?? 1) && sIn * betaR > 0 && Math.abs(betaR) > (S.cntGate ?? 0.14) && sAbs > 0.03 && speed > 4) {
+    // [swing2] a slide that is ENDING (the car rotating back out of it, faster than ~10 deg/s) is a slide until the rears grip
+    // again: the law then reaches down to this car's rear peak slip (cntGateOut / cntFromOut, cars.js) instead of handing the
+    // held countersteer to the plain rack mid-slide; a quick change of direction (a slalom, a feint: the car still turning
+    // into the old way) keeps the old hand-over
+    // (a deliberate flick keeps the old hand-over, so a feint still swings the car: a stick in its last 20%, the catch zone of
+    // [cnt2]; on the keys, which are all or nothing, a countersteer key held with the gas lifted, the lift-and-flick)
+    const outK = ss((-this.r * Math.sign(betaR) - 0.08) / 0.17) * (inp.digital ? ss((this.throttle - 0.08) / 0.15) : 1 - ss((sAbs - 0.8) / 0.15));
+    const cGate = lerp(S.cntGate ?? 0.14, S.cntGateOut ?? S.cntGate ?? 0.14, outK), cFrom = lerp(S.cntFrom ?? 0.26, S.cntFromOut ?? S.cntFrom ?? 0.26, outK), cFromW = lerp(S.cntFromW ?? 0.12, S.cntFromWOut ?? S.cntFromW ?? 0.12, outK);
+    if ((S.cntLaw ?? 1) && sIn * betaR > 0 && Math.abs(betaR) > cGate && sAbs > 0.03 && speed > 4) {
       const sb2 = Math.sign(betaR), ab2 = Math.abs(betaR), pkF = S.slipPeakA * (inp.digital ? (S.keyPeak ?? 1.1) : (S.padPeak ?? 1.2));
       const travA = Math.atan2(vl - this.r * this.lf * (this.r * sb2 < 0 ? (S.cntYawOut ?? 1) : 1), Math.max(Math.abs(u), 1));                // + = front axle moving right ([pend] cntYawOut: how much of the yaw's swing of the front axle the wheels follow while the car rotates OUT of the slide; following all of it, the fronts chased the swing and launched the car into the other way)
       const sMax = inp.digital ? (S.cntKeyMax ?? 0.75) : 1;
@@ -233,7 +241,7 @@ export class Vehicle {
       // slip and still growing, or the car rotating into the slide fast. At OFF the input alone decides (no catch at all).
       const growing = sb2 * this.betaDot, catchK = a > 0 ? Math.max(clamp((ab2 - (S.cntCatchA ?? 0.96)) / 0.15, 0, 1) * clamp(growing / 0.3, 0, 1), clamp((growing - (S.cntCatchRate ?? 1.2)) / 0.8, 0, 1)) : 0
       const span = lerp(S.cntSpan ?? 1.3, S.cntSpanAssist ?? 1.3, Math.min(1, a * 1.5)), inside = pkF * lerp((S.cntIn ?? 1.5) - span * sEff, -1, catchK);   // (with the steering assist on, the input reaches a little further toward the catch)                                     // wheels inside (+) / outside (-) the path
-      const cntT = -travA + sb2 * inside, slideW = ss((ab2 - (S.cntFrom ?? 0.26)) / (S.cntFromW ?? 0.12));   // (only in an established slide: a fishtail of a few degrees gets the plain wheel and the grip limit's catch)
+      const cntT = -travA + sb2 * inside, slideW = ss((ab2 - cFrom) / cFromW);   // (only in an established slide: a fishtail of a few degrees gets the plain wheel and the grip limit's catch)
       target = lerp(target, clamp(cntT, -Math.max(lkC, S.cntLock ?? lkC), Math.max(lkC, S.cntLock ?? lkC)), slideW);
       cntSet = slideW;
     }
@@ -249,6 +257,7 @@ export class Vehicle {
     // 100 km/h: they scrubbed, the drag asked for full throttle and the rears let go. And (dev/swing.mjs) the old rule
     // "opposite lock is never limited" also fired on every quick left-right: the second key read as countersteer and
     // got up to 41 deg at 120 km/h, a yaw kick that swung the tail past the turn (the fishtail in a slalom).
+    if (this.dbg) { this.dbg.tgtIn = target; this.dbg.cntSet = cntSet; }   // [dbg]
     if (u > 3 && cntSet < 1) {
       const tFree = target;   // [exit] (was: limiter off past half of the slide blend, a step in the wheel angle at ~18 deg)
       // toward the turn the axle's path is taken from the yaw the tires are actually carrying, |ay|/u: if the car is
@@ -530,6 +539,7 @@ export class Vehicle {
       const fF = Fxw * c + Fyw * s, fR = -Fxw * s + Fyw * c;
       Ff += fF; Fr += fR; tau += pr * fF - pf * fR;
     }
+    const tauF0 = tau, FrF0 = Fr;   // [dbg]
     // rear axle (locked diff: one shaft). The wheel speed is integrated in sub-steps against the tire force it produces,
     // with the force's own stiffness in the denominator, so it stays stable at walking pace with the clutch open.
     {
@@ -585,6 +595,7 @@ export class Vehicle {
     const drag = 0.5 * 1.2 * S.cdA * speed;
     const roll = rollF * (speed > 0.3 ? 1 : speed / 0.3);
     const dirU = speed > 0.01 ? u / speed : 0, dirV = speed > 0.01 ? vl / speed : 0;
+    if (this.dbg) { const D = this.dbg; D.tauF = tauF0; D.tauR = tau - tauF0; D.FyF = FrF0; D.FyR = Fr - FrF0; D.Iz = this.Iz; }   // [dbg]
     const aF = (Ff - (drag * speed + roll) * dirU) / m, aR = (Fr - (drag * speed + roll) * dirV) / m;
     // slope: gravity along the surface. [grav] g minus its part into the ground, (0,-g,0) - ((0,-g,0).n) n, whose horizontal part
     // is +g n_y (n_x, n_z): downhill (the normal leaning the way the road falls) speeds the car up, uphill slows it, a banked or
@@ -635,7 +646,8 @@ export class Vehicle {
         growK = lerp(growK, lerp(S.slideGrowFree ?? 1, growK, clamp((cIn - bal) / 0.15, 0, 1)), est);
       }
       const bdE = this.betaDot - bdW;
-      this.r -= bdE * S.slideDamp * (this.beta * bdE > 0 ? dw * growK : dwOut) * dt;   // (growK: how much of it acts while the angle grows faster than asked)
+      this.r -= bdE * S.slideDamp * (this.beta * bdE > 0 ? dw * growK : dwOut) * dt;
+      if (this.dbg) this.dbg.damp = -bdE * S.slideDamp * (this.beta * bdE > 0 ? dw * growK : dwOut);   // [dbg] rad/s^2   // (growK: how much of it acts while the angle grows faster than asked)
     }
     this.x += this.vx * dt; this.z += this.vz * dt; this.h += this.r * dt;
     // creep to a halt ([slope] not where the ground's slope pulls harder than the wheels roll against it, unless braked: a car
