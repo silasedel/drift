@@ -22,7 +22,7 @@ function run(id, X, s2, thr, kmh, limit) {
   for (let g = 1; g <= v.S.gears.length; g++) { v.gear = g; if (sp / v.S.wheelR * v.S.gears[g - 1] * v.S.final * 60 / (2 * Math.PI) < v.S.redline * 0.7) break; }
   v.wRear = sp * Math.cos(b) * 1.3 / v.S.wheelR;
   let c = 0, sg = 0, tX = null, done = null, back = 0; const t0 = 1.5;
-  const hands = (delta) => { const e = clamp((v.steer - delta) / v.S.steerLock, -1, 1); c = clamp(c + clamp(e * 9 * H * 8, -6 * H, 6 * H), -1, 1); return { steer: c, digital: false }; };
+  const hands = (delta) => { const e = clamp((v.steer - delta) / (v.S.rackLock ?? v.S.steerLock), -1, 1); c = clamp(c + clamp(e * 9 * H * 8, -6 * H, 6 * H), -1, 1); return { steer: c, digital: false }; };
   const hold = () => { const ab = rearA(v), e = 35 / DEG - ab; return { delta: -frontPath(v) + v.S.slipPeakA * 0.5 + clamp(e * 0.6 - v.betaDot * 0.12, -0.25, 0.25), thr: clamp(0.55 + e * 2.2 - v.betaDot * 0.35, 0.05, 1) }; };
   sim.run(t0 + 4, (s, t) => {
     if (t < t0) { const q = hold(); return { ...hands(q.delta), throttle: q.thr, brake: 0, handbrake: 0 }; }

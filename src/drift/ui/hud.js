@@ -75,7 +75,7 @@ export class DriftHUD {
       </div>
       <div class="dh-pops"></div>
       <div class="dh-corner off">${C_ARROW}<div><b></b><span></span></div></div>
-      <div class="dh-map off"><svg viewBox="0 0 100 100" aria-hidden="true"><path class="m-track"/><path class="m-done" pathLength="1"/><circle class="m-fin" r="3.2"/></svg><i class="m-car"></i></div>
+      <div class="dh-map off"><svg viewBox="0 0 100 100" aria-hidden="true"><path class="m-track"/><path class="m-done" pathLength="1"/><circle class="m-fin" r="2.4"/></svg><i class="m-car"></i></div>
       <div class="dh-warn off"><span></span></div>
       <div class="dh-count off"><b></b></div>
       <div class="dh-banner off"><b></b><span></span></div>

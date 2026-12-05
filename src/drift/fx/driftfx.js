@@ -79,7 +79,7 @@ export class DriftFX {
     this.plume = new TireSmoke(scene, { max: low ? 1400 : 2200, quality: low ? 'low' : 'high', renderer: r && r.gl });
     Object.assign(this.plume.params, { rate: low ? 40 : 66, sizeStart: 0.42, sizeEndMin: 1.7, sizeEndMax: 3.3, opacity: 0.16, inherit: 0.4, spread: 1.3, wakeSize: 1.5, groundShadow: 0.5, erosion: 0.66, veil: 0.05 });
     this.plume.mesh.renderOrder = 19; this.plume.stepDt = 1 / 60;
-    this.bits = new Bits(scene, { max: low ? 350 : 800 });
+    this.bits = new Bits(scene, { max: low ? 600 : 1800 });   // [spray] room for the spray's drops
     this.air = new Weather(scene, { max: low ? 2200 : 5200 });
     this.snow = new Snowfall(scene);                          // [atmo] falling snow on the snow maps (snowfall.js)
     this.spin = new Spindrift(scene);                         // [atmo] snow banners off the ridge crests (spindrift.js), high / ultra
@@ -239,16 +239,25 @@ export class DriftFX {
               // ---- wet pad: spray off every wheel, a mist trail behind, drops in the rooster tail
               const wetK = clamp(M.wet / 0.6, 0.5, 1.4), amt = (clamp((speed - 3) / 24, 0, 1) * 0.7 + slipAmt * 0.6) * wetK;   // [car] more water with speed, slip and how wet the map is
               if (amt > 0.03) {
-                _v.set(px, py + 0.08, pz); _v2.set(v.vx * 0.55 - sh * spin * 0.3, 0.9 + amt * 1.6, v.vz * 0.55 - ch * spin * 0.3);
-                this.plume.emit(_v, _v2, Math.min(1, amt), { dt, tint: _c.setRGB(0.78, 0.83, 0.92), opacity: 0.62, life: 0.46, size: 0.95 });
+                // [spray] crisp water, not clouds: the user saw the old spray as "big, low-resolution, unrealistic clouds" (soft
+                // plume puffs ~1 m at birth growing to 2-3 m). Now the water leaves as DROPS (bright short streaks, many of
+                // them, out of the tread and up the rooster tail behind each wheel and fanned sideways from the contact patch),
+                // a thin short-lived SHEET right at the tire (small puffs, ~0.25 s), and only a faint fine MIST in the wake
+                // at speed. Karst Peaks and the wet lot use the same code.
+                _v.set(px, py + 0.06, pz); _v2.set(v.vx * 0.5 - sh * spin * 0.3, 0.6 + amt * 1.0, v.vz * 0.5 - ch * spin * 0.3);
+                this.plume.emit(_v, _v2, Math.min(1, amt * 0.8), { dt, tint: _c.setRGB(0.8, 0.84, 0.9), opacity: 0.42, life: 0.2, size: 0.28 });
                 const side = (i % 2 ? 1 : -1) * (2.2 + speed * 0.16 + sv * 0.25);   // [car] the fan thrown sideways out of the contact patch
-                _v2.set(v.vx * 0.35 + ch * side, 0.7 + amt * 1.2, v.vz * 0.35 - sh * side);
-                this.plume.emit(_v, _v2, Math.min(1, amt * 0.7), { dt, tint: _c.setRGB(0.8, 0.85, 0.93), opacity: 0.5, life: 0.3, size: 0.7 });
-                if (i >= 2 && speed > 9) { _v.set(px, py + 0.25, pz); _v2.set(v.vx * 0.25, 0.5, v.vz * 0.25); this.plume.emit(_v, _v2, Math.min(1, amt * 0.5), { dt, tint: _c.setRGB(0.74, 0.78, 0.86), opacity: 0.26, life: 0.95, size: 1.5 }); _v.set(px, py + 0.08, pz); }   // [car] mist hanging in the wake
-                if ((this._acc[i] += dt * (speed * 1.3 + sv * 3.5) * (this.low ? 0.5 : 1)) >= 1) {
-                  const n = this._acc[i] | 0; this._acc[i] -= n;
-                  _v2.set(v.vx * 0.55 - sh * (spin * 0.35 + speed * 0.12), 1.4 + speed * 0.05, v.vz * 0.55 - ch * (spin * 0.35 + speed * 0.12));
-                  this.bits.spawn(DROP, _v, _v2, { n, spread: 1.6 + speed * 0.07, up: 1.2, size: 0.012, life: 0.55, color: _c.setRGB(0.02, 0.02, 0.025) });
+                if (i >= 2 && speed > 12) { _v.set(px, py + 0.2, pz); _v2.set(v.vx * 0.3, 0.35, v.vz * 0.3); this.plume.emit(_v, _v2, Math.min(1, amt * 0.4), { dt, tint: _c.setRGB(0.76, 0.8, 0.87), opacity: 0.12, life: 0.55, size: 0.5 }); }   // a faint fine mist in the wake
+                const DR = this.low ? 0.5 : 1;
+                if ((this._acc[i] += dt * (speed * 4.2 + sv * 6) * DR) >= 1) {   // the rooster tail: up and back out of the tread
+                  const n = Math.min(24, this._acc[i] | 0); this._acc[i] -= n;
+                  _v2.set(v.vx * 0.5 - sh * (spin * 0.35 + speed * 0.14), 1.6 + speed * 0.07, v.vz * 0.5 - ch * (spin * 0.35 + speed * 0.14));
+                  this.bits.spawn(DROP, _v, _v2, { n, spread: 0.9 + speed * 0.05, up: 1.1, size: 0.006 + 0.004 * amt, life: 0.5, color: _c.setRGB(0.62, 0.67, 0.74), jitter: 0.8 });
+                }
+                if ((this._acc[i + 4] += dt * (speed * 2.2 + sv * 3) * DR) >= 1) {   // the side fan: low and flat out of the contact patch
+                  const n = Math.min(16, this._acc[i + 4] | 0); this._acc[i + 4] -= n;
+                  _v2.set(v.vx * 0.3 + ch * side, 0.5 + amt * 0.8, v.vz * 0.3 - sh * side);
+                  this.bits.spawn(DROP, _v, _v2, { n, spread: 0.8 + speed * 0.04, up: 0.6, size: 0.005 + 0.003 * amt, life: 0.35, color: _c.setRGB(0.6, 0.65, 0.72), jitter: 0.6 });
                 }
               }
             } else {

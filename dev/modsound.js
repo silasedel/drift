@@ -16,6 +16,7 @@ const CARS = {
   ae86: { id: 'ae86', engine: 'i4', cylinders: 4, idle: 900, redline: 7600, turbo: false, name: 'Toyota Sprinter Trueno GT-APEX (AE86)' },
   s13: { id: 's13', engine: 'i4', cylinders: 4, idle: 850, redline: 7500, turbo: true, name: 'Nissan 180SX Type X (RPS13)' },
   z33: { id: 'z33', engine: 'v6', cylinders: 6, idle: 700, redline: 7000, turbo: false, name: 'Nissan 350Z (Z33)' },
+  rtr: { id: 'rtr', engine: 'v8', cylinders: 8, idle: 700, redline: 7000, turbo: false, name: 'Ford Mustang RTR (S550)' },   // [scwhine]
 };
 const inst = (ids) => Object.fromEntries(ids.map((id, i) => [id + i, id]));
 async function measure(car, mod, samples) {
@@ -67,11 +68,16 @@ export const SET = {
   ae86_straight: { car: AE86, parts: ['straight'], tune: null },
   ae86_turboL: { car: AE86, parts: ['turboL'], tune: { boostAt: 0.44, boostBand: 0.26, spool: 1.7 }, turbo: true },
   s13_2jz: { swap: '2jz', car: S13, parts: [], tune: null },
+  // [scwhine] blowers: a JDM four, a V8, the 180SX starter (a blower in place of its turbo: the turbo voice is off)
+  rtr_stock: { car: CARS.rtr, parts: [], tune: null },
+  rtr_super: { car: CARS.rtr, parts: ['super'], tune: null },
+  s13_super: { car: S13, parts: ['super'], tune: null },
+  ae86_centri: { car: AE86, parts: ['super'], tune: null, blower: 'centri' },   // no shop part yet: the centrifugal voice
 };
 function buildOf(key) {
   const b = SET[key];
   if (b.swap) { const w = SWAP[b.swap]; return { car: { id: w.sound, engine: w.engine, cylinders: w.cyl, idle: w.idle, redline: w.rl, turbo: w.turbo, name: w.full, sound: w.sound, mod: voiceMod(inst(['sw_' + b.swap, ...b.parts])) }, tune: w.turbo ? w.tune : null }; }
-  const mod = b.parts.length ? voiceMod(inst(b.parts)) : null;
+  const mod = b.parts.length ? voiceMod(inst(b.parts)) : null; if (mod && b.blower) mod.blower = b.blower;
   return { car: { ...b.car, mod, turbo: b.car.turbo || !!b.turbo }, tune: b.tune };
 }
 // the scripted drive: the state at time t (m keeps the boost integrator)

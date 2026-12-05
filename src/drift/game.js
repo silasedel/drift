@@ -29,7 +29,7 @@ import { Scoring } from './scoring.js';
 import { DriveInput, isTouchDevice, setDevicePref, onDeviceChange } from './input.js';
 import { DriftRemote } from './remote.js';
 import { Reflections } from './reflect.js';
-import { START_CAR, Career, carInfo, modSpec, voiceMod, looks, carPrice, driftPay, lapPay, factoryPaint, swapOf, revCurve, REV_SECONDS } from './career.js';   // [career]
+import { START_CAR, runRep, Career, carInfo, modSpec, voiceMod, looks, carPrice, driftPay, lapPay, factoryPaint, swapOf, revCurve, REV_SECONDS } from './career.js';   // [career]
 import { CAR_REAL } from './carspecs.js';
 import { dressCar, loadRim, rimReady } from './carmods.js';
 
@@ -45,7 +45,7 @@ const TIPS = [
   'Rear bumper close to the wall while sliding scores a wall ride.',
   'Steering assist (Settings) adds countersteer for you — turn it down as you improve.',
 ];
-const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), _S = {}, _c8 = new Float32Array(8), _ci8 = new Float32Array(8), _T = [], _TO = [];
+const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), _S = {}, _c8 = new Float32Array(8), _ci8 = new Float32Array(8), _T = [], _TO = [], _VH = {};
 const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 const noop = () => {};
 const stubHud = new Proxy({}, { get: () => noop });
@@ -189,6 +189,7 @@ export class Game {
     // [career] money, owned cars and fitted parts (career.js); every car's spec is rebuilt with the parts fitted in this mode
     this.career = new Career(this.save, this.carList.map((c) => c.id));
     this.career.welcome(MAP_ORDER.map((id) => MAPS[id]).filter(Boolean));
+    this.career.backfillRep(MAP_ORDER.map((id) => MAPS[id]).filter(Boolean));   // [modshop]
     for (const c of this.carList) this.refitCar(c.id, false);
     const devCar = P.get('car'), devMap = P.get('map');
     if (!this.carList.find((c) => c.id === this.save.car)) this.save.car = (this.carList.find((c) => c.id === START_CAR) || this.carList.find((c) => c.id === (this.carStarter || 'ae86')) || this.carList.find((c) => c.id === 'missile') || this.carList[0]).id;   // [roster] new players start in the starter ([uiv2] career START_CAR, the 180SX, also with the economy off)
@@ -442,10 +443,13 @@ export class Game {
     if (memo[key]) return memo[key];
     const S = this.specFor(c, inst, tv);
     const r0 = c._r0 || (c._r0 = ratings({ ...c._spec0, id: c.id + '#stock' })), r1 = ratings({ ...S, id: c.id + '#' + key }), b = c._rate.stats, out = {};
-    for (const k of Object.keys(b)) out[k] = Math.round(Math.min(9.8, Math.max(0.5, b[k] + (r1.stats[k] - r0.stats[k]))) * 10) / 10;
+    // [modshop] a gain eases into a ceiling: about +2 points on a weak bar, +1 on a strong one (losses count in full: trade-offs)
+    // [modshop] upgrades never make a car slower in a straight line (acceleration, top speed): what a part trades away shows in
+    // control and drift; a launch lost to wheelspin or a shorter final drive's top end is not shown as a loss
+    for (const k of Object.keys(b)) { let d = r1.stats[k] - r0.stats[k]; if ((k === 'accel' || k === 'speed') && d < 0) d = 0; const M = Math.min(2, Math.max(0.6, 2.2 - 0.15 * b[k])); out[k] = Math.round(Math.min(9.8, Math.max(0.5, b[k] + (d > 0 ? M * Math.tanh(d / M) : d))) * 10) / 10; }
     const sp = c.spec || {}, real = { hp: Math.round(S.powerKW * 1.341), kg: Math.round(S.mass), nm: Math.round(S.torqueNm) };
-    if (sp.zeroTo100) real.zeroTo100 = Math.round(sp.zeroTo100 * r1.real.zeroTo100 / r0.real.zeroTo100 * 10) / 10;
-    if (sp.topKmh) real.topKmh = Math.round(sp.topKmh * r1.real.topKmh / r0.real.topKmh);
+    if (sp.zeroTo100) real.zeroTo100 = Math.round(sp.zeroTo100 * Math.min(1, r1.real.zeroTo100 / r0.real.zeroTo100) * 10) / 10;   // [modshop] (never slower)
+    if (sp.topKmh) real.topKmh = Math.round(sp.topKmh * Math.max(1, r1.real.topKmh / r0.real.topKmh));
     return (memo[key] = { stats: out, real });
   }
   // the parts / mode changed from the shop or settings
@@ -710,6 +714,8 @@ export class Game {
   // [career] money for the run (career mode only): results.pay = { lines, total, money } for the results card
   payRun(p) {
     if (!this.results || !this.career) return;
+    // [modshop] REP for the run (money or not): the MOD SHOP's steps unlock by REP level
+    { const r = this.results, n = r.practice ? 0 : runRep(p, r.stars); const g = this.career.addRep(n); r.rep = { n: g.n, up: g.up, ...this.career.level }; this.saveSoon(); }
     if (this.career.creative) { this.results.pay = { creative: true }; return; }
     if (!p) { this.results.pay = null; return; }
     this.career.earn(p.total); this.saveSoon();
@@ -807,7 +813,7 @@ export class Game {
       // (carspecs via buildSpec), damped, back to centre on release
       if (this.garageOn && this.model && this.model.steer && this.model.steer.length) {
         const sp = this.carOf(this.save.car)._spec || {}, tgt0 = -clamp(inp.steer || 0, -1, 1) * (sp.steerLock || 0.6);
-        const tgt = this.garage.spin && this.garage.spin.drag ? (this._gSteer || 0) : tgt0;   // [garage] spinning the car by mouse does not steer it
+        const tgt = this.previewSteer != null ? this.previewSteer : this.garage.spin && this.garage.spin.drag ? (this._gSteer || 0) : tgt0;   // [garage] spinning the car by mouse does not steer it; [modshop] an angle kit previews at its lock
         this._gSteer = (this._gSteer || 0) + (tgt - (this._gSteer || 0)) * Math.min(1, dt * 7);
         for (const s of this.model.steer) s.rotation.y = this._gSteer;
       } else this._gSteer = 0;
@@ -1189,7 +1195,24 @@ export class Game {
       const cx0 = v.x, cz0 = v.z;   // [stuck] any push-back below = touching a wall, post or rock
       // barriers
       v.corners(_c8); v.cornersIn(_ci8); const rcK = v.ol.rc; let nT = 0;   // [hitbox] the rounded outline: arc centres + radius
+      // [karstv3] the rail's own points against the car's outline. The corner test below only sees a corner crossing a
+      // segment's line within the segment: a rail that is convex toward the road (the inside of a bend, a parapet's corner)
+      // and the free end of a run poke into the car's FLANK between its corners with no corner ever crossing, so a car sliding
+      // sideways into them went through (the user T-boned a rail in a drift). Each convex joint and each run end is a point
+      // obstacle for the rounded outline (circleHit), resolved with the other touches.
+      let pvA = null; const vtx = (x, z, nx3, nz3) => {
+        if ((v.x - x) * nx3 + (v.z - z) * nz3 < -0.5) return;   // the car's middle beyond it: the swept test's business
+        const h = v.circleHit(x, z, 0.02, _VH); if (!h || h.pen < 0.005) return;
+        nT = v.touch(_T, nT, 8 + (nT % 8), -h.pen, h.px, h.pz, h.nx, h.nz);
+      };
       road.segments(Math.round(v.hintS / road.ds), (ax, az, bx, bz, nx2, nz2, curb) => {
+        if (!curb) {
+          const cont = pvA && Math.abs(pvA[2] - ax) < 1e-3 && Math.abs(pvA[3] - az) < 1e-3;
+          if (pvA && !cont) vtx(pvA[2], pvA[3], pvA[4], pvA[5]);                      // the previous run's free end
+          if (!cont) vtx(ax, az, nx2, nz2);                                             // this run's start
+          else if ((pvA[0] - ax) * nx2 + (pvA[1] - az) * nz2 < -0.004) vtx(ax, az, (nx2 + pvA[4]) * 0.5, (nz2 + pvA[5]) * 0.5);   // a joint convex toward the road
+          pvA = [ax, az, bx, bz, nx2, nz2];
+        } else pvA = null;
         const ex = bx - ax, ez = bz - az, l2 = ex * ex + ez * ez;
         // [rail] swept and deep: the car's middle on the road side (now, or a step ago when it has just crossed) means any corner
         // past the rail is pushed back however deep it went (it used to be ignored past 1.8 m: a fast or dropping car's tail went
@@ -1207,6 +1230,7 @@ export class Game {
         }
         if (curb) curbTires(v, ax, az, ex, ez, l2, nx2, nz2, deep, this);
       });
+      if (pvA) vtx(pvA[2], pvA[3], pvA[4], pvA[5]);   // [karstv3] the last run's end
       if (nT) {   // [hitbox] the barrier touches of this step: one contact per face at the middle of its touches
         const bk = (MAPS[this.mapId].road || {}).barrier, wb = WALL_BOUNCE[bk] || WALL_BOUNCE.guardrail, m = v.resolveTouches(_T, nT, wb[0], wb[1], _TO);
         for (let j = 0; j < m; j++) { const o = _TO[j]; this._hitX = o.px; this._hitZ = o.pz; if (this.level.impacts || bk) impactsFor(this.level).wall(o.px, o.pz, o.nx, o.nz, o.dv, v, bk, this.model); }   // [coll] dents and scrape marks
@@ -1279,7 +1303,7 @@ export class Game {
     if (M.body) { M.body.rotation.x = -v.pitch; M.body.rotation.z = v.roll; }
     if (this.run && this.run.fall) syncFall(this);   // [coll] tumbling / sinking attitude
     for (let i = 0; i < 4; i++) { this.wheelAng[i] -= v.spin[i] * dt; if (M.wheels[i]) M.wheels[i].rotation.x = this.wheelAng[i]; }
-    if (M.steer) for (const s of M.steer) s.rotation.y = v.steer;
+    if (M.steer) for (const s of M.steer) s.rotation.y = this.garageOn && this._gSteer != null ? this._gSteer : v.steer;   // [modshop] on the turntable the garage's steer (and an angle kit's preview lock) wins
     const night = MAPS[this.mapId] && MAPS[this.mapId].night;
     M.setLights && M.setLights({ head: !!night, brake: clamp(v.brake * 2 + (v.handbrake > 0.5 ? 0.4 : 0), 0, 1), reverse: v.gear === -1 });
     for (const l of this.headL) l.intensity = night ? 900 : 0;

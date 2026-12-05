@@ -109,9 +109,12 @@ float flGrime() {                                        // 0..1 dust cover: thi
   float low = 1.0 - smoothstep(0.08, uGrime.y, vFlPos.y + (n - 0.5) * 0.16);
   return clamp(uGrime.x * (low * (0.55 + 0.45 * n) + 0.12 * n), 0.0, 0.92);
 }`;
+// [paintfix] the dust is a low-saturation film of the ground's color (40 % of the map's dust saturation): Red Rock's
+// 0x9a5a3c laid a saturated orange band over the lower body that read as a paint gradient, not dust
 const GRIME_BODY = `
   float flG = flGrime();
-  diffuseColor.rgb = mix(diffuseColor.rgb, uDust, flG);
+  vec3 flDc = mix(vec3(dot(uDust, vec3(0.2126, 0.7152, 0.0722))), uDust, 0.4);
+  diffuseColor.rgb = mix(diffuseColor.rgb, flDc, flG);
   roughnessFactor = mix(roughnessFactor, 0.92, flG); metalnessFactor *= 1.0 - flG;`;
 const newFx = () => ({ uGrime: { value: new THREE.Vector4(0, 0.55, 0, 0) }, uDust: { value: new THREE.Color(0x6b5a48) } });
 const FX0 = newFx();                                  // fallback so a patched shader always finds its uniforms
@@ -251,7 +254,14 @@ function patchPaint(mat, fx) {
         {
           vec3 ccR = reflect(-geometryViewDir, geometryClearcoatNormal);
           float ccH = clamp(1.0 + 1.6 * dot(ccR, geometryNormal), 0.0, 1.0);
-          float ccG = mix(uCoatGain, 1.0, smoothstep(0.12, 0.5, material.clearcoatRoughness));
+          // [paintfix] the extra gain is for the sky above: it fades in from the horizon up (world-space ray height), so the
+          // lower panels, which see the horizon haze and the ground, keep a plain physical reflection; and what they see is
+          // held to 45 % of its saturation below the horizon, about half at it, full from 0.4 up (a low sun's pink / purple / orange horizon band
+          // times the gain painted the lower doors in a colored gradient on Red Rock)
+          float ccY = inverseTransformDirection(ccR, viewMatrix).y;
+          float ccG = mix(mix(1.0, uCoatGain, smoothstep(0.0, 0.4, ccY)), 1.0, smoothstep(0.12, 0.5, material.clearcoatRoughness));
+          float ccL = dot(clearcoatRadiance, vec3(0.2126, 0.7152, 0.0722));
+          if (uCoatGain > 1.0) clearcoatRadiance = mix(vec3(ccL), clearcoatRadiance, mix(0.45, 1.0, smoothstep(-0.1, 0.4, ccY)));   // maps only: the garage keeps its look
           clearcoatRadiance *= ccG * ccH * ccH;
         }
         #endif`)
@@ -264,7 +274,7 @@ function patchPaint(mat, fx) {
           material.clearcoat *= (1.0 - flG) * (1.0 - max(max(dmPrimer, dmMetal), dmLine * 0.6)) * (1.0 - dmScuff * 0.35); material.clearcoatRoughness = mix(material.clearcoatRoughness, 0.7, max(flG, dmScuff * 0.75));   // [gapE]
         #endif`);
   };
-  mat.customProgramCacheKey = () => 'fl-paint6';
+  mat.customProgramCacheKey = () => 'fl-paint7';
   return mat;
 }
 // [wheels] an untextured tire (a model that came with bare rubber): black sidewall rubber with a molded bead ring and fine

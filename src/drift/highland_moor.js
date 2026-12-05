@@ -2,7 +2,7 @@
 // tools/env/scripts/hl_heather_atlas.py): purple heather clumps on the moor, rust / golden bracken drifts on the lower
 // slopes and in the glen, pale moor-grass tufts everywhere. Crossed cards (3 for heather and grass, 2 for bracken), one
 // instanced draw, the plant chosen per card by a uv rect; a slow wind sway from the root up, top-lit normals so a clump
-// shades like a mound and never as a flat sheet; cards shrink into the ground 95-125 m out (no far shimmer).
+// shades like a mound and never as a flat sheet; each card shrinks away at its own distance between 60 and 170 m, so the cover thins out with distance (no band, no far shimmer).
 import * as THREE from 'three';
 import { chainCompile } from '../run/atmos.js';
 import { hash } from './dress_kit.js';
@@ -68,7 +68,8 @@ export async function buildMoor(level, lochY, o = {}) {
             float h = uv.y * uv.y, ph = io.x * 0.37 + io.z * 0.21;
             transformed.x += (sin(uMT * 1.3 + ph) * 0.05 + sin(uMT * 3.1 + ph * 2.0) * 0.015) * h;
             transformed.z += sin(uMT * 1.1 + ph * 1.7) * 0.035 * h;
-            transformed *= 1.0 - smoothstep(95.0, 125.0, dc); }`);
+            float sd = fract(sin(dot(floor(io.xz * 3.0), vec2(12.9898, 78.233))) * 43758.5453), de = mix(60.0, 170.0, sd * sd);   // [hlpolish] each clump its own end distance: thinned with distance, no band
+            transformed *= 1.0 - smoothstep(de - 8.0, de, dc); }`);
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vTint;')
         .replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= vTint;');
     }, 'hl-moor');

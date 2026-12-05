@@ -308,3 +308,17 @@ Each was measured in the same page against the old behaviour (alternating rounds
   of shading. Measured same-page and left off: Harbor Yard (27 occluders: quay, cranes, buildings) 5.13 -> 5.58 ms, p90
   5.75 -> 8.08; Sakura (99: bridges, tunnel linings, walkways) 5.30 -> 5.73, p90 8.8 -> 11.2; The Lot has nothing big
   enough. Night City is the only map where it wins.
+
+## Motion blur cost (`[mblur]`, Dec 5)
+
+`node dev/render_bench.mjs --maps sakura --script dev/mblur_passes.js --q "mbtiers=medium,mhigh,high"` times each blur pass
+alone (min of 5 x 20 runs). Sakura at 1440x810, driving at ~160 km/h, M3 Max (calibration 1.4-1.9 ms):
+
+| tier | old blur (half-res geometry + 1 gather) | new (velocity, tiles, neighbor max, reconstruction) |
+|---|---|---|
+| medium | 0.48 ms | 0.29 ms |
+| mhigh | 0.45 ms | 0.30 ms |
+| high | 0.54 ms | 0.33 ms |
+
+Roughly 1.5 ms on a base Air at full scale for mhigh (x5). The gather takes the fast path (a plain streak) wherever the
+3 x 3 tiles all move alike; whole-frame on/off A/B on the shared GPU was too noisy to use (±20 ms swings).
