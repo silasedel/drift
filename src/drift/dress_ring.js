@@ -734,8 +734,10 @@ export async function dressRing(level, A, put, at, rng) {
   const glow = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }); glow.name = 'ring:glow';
   const blink = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }); blink.name = 'ring:blink';
   const screen = new THREE.MeshBasicMaterial({ map: TX.chev, color: new THREE.Color(2.4, 2.4, 2.4), toneMapped: false }); screen.name = 'ring:screen';
+  let pathM = null; try { pathM = macro(await A.texMaterial('gravel_pale', { vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), 0.2, 0.1); } catch (e) { pathM = floorM; }
+  const lampSpots = [];
   const water = new THREE.MeshStandardMaterial({ color: 0x18242c, roughness: 0.03, metalness: 0.3, envMapIntensity: 2.2, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }); water.name = 'ring:water';
-  const glass = new THREE.MeshStandardMaterial({ color: 0x9db8d8, transparent: true, opacity: 0.1, roughness: 0.04, metalness: 0.6, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 2 }); glass.name = 'ring:glass';
+  const glass = new THREE.MeshStandardMaterial({ color: 0xa8c4e4, transparent: true, opacity: 0.07, roughness: 0.03, metalness: 0.4, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 0.7 }); glass.name = 'ring:glass';
   const LB = lapBoard(level), mats = { hull, dark: darkM, trim, glow, blink, screen, lap: LB.mat };
   level.updaters.push((dt, t) => { blink.color.setScalar(Math.sin(t * 2.4) > 0.55 ? 1 : 0.06); });
   const W = new Build(); const emitAt = (part, x, y, z, h, o) => W.emit(part, frame(x, y, z, Math.cos(h), Math.sin(h)), o);   // h: yaw of the part's +X axis from +x toward +z
@@ -773,6 +775,10 @@ export async function dressRing(level, A, put, at, rng) {
         return [x, Y0 - 0.14, z, 0, 1, 0, (c + u) * TU / NCH, (z - ZW) / 16, k, k, k * 1.03];
       });
       add(g, lawn ? grassM : floorM, lawn ? 'ring:lawn' : 'ring:floor', { receive: true });
+      if (lawn) for (const zp of [-96, 104]) {   // [ring2] gravel paths across the park, lamps along them
+        add(gridGeo(NU, 1, (u, v) => { const x = X0 + (c + u) * CL; return [x, Y0 - 0.115, zp - 2 + 4 * v, 0, 1, 0, (c + u) * CL / 3, v * 1.3, 0.9, 0.88, 0.84]; }), pathM, 'ring:path');
+        for (let x = X0 + c * CL + 10; x < X0 + (c + 1) * CL; x += 30) if (dTrack(x, zp + 3) > 12) lampSpots.push([x, zp + 3]);
+      }
       if (lawn) {   // [ring2] a canal along the foot of the closed wall, through the park: dark still water between stone kerbs
         add(gridGeo(NU, 1, (u, v) => { const x = X0 + (c + u) * CL; return [x, Y0 - 0.12, ZW + 22 + v * 16, 0, 1, 0, u, v, 1, 1, 1]; }), water, 'ring:canal');
         const K = new Part(); for (const z0 of [ZW + 21, ZW + 38]) K.cbox('hull', 0, -0.2, z0, CL, 0.35, z0 + 1, 0.1, { col: tone(0.7), t: 4 });
@@ -950,11 +956,11 @@ export async function dressRing(level, A, put, at, rng) {
   const TOWERS = [['tower_glass', 61, 44], ['tower_ribbed', 70, 43], ['tower_slim', 67, 51], ['tower_dark', 68, 59], ['tower_blue', 60, 51], ['bld_off11', 56, 40], ['bld_off7', 43, 43], ['bld_off6', 32, 33], ['bld_hotel', 68, 45], ['bld_gridtower', 61, 97]];
   for (let x = X0; x < X0 + P; x += 9) {
     const zn = zoneOf(x);
-    for (let k = 0; k < 3; k++) {
+    for (let k = 0, nk = zn === 'habitat' || zn === 'deck' ? 6 : 3; k < nk; k++) {
       const z = rr(ZW + 30, ZO - 20), r = R();
       if (zn === 'habitat' || zn === 'deck') {
         if (r < 0.06) { const T = TOWERS[Math.floor(R() * TOWERS.length)], fr = Math.hypot(T[1], T[2]) / 2; if (free(x, z, fr + 2, 4)) propTowers.push([x, z, fr, T[0]]); }
-        else if (r < 0.62 && hash(Math.floor(x / 70) * 3.1 + Math.floor(z / 70) * 7.7) > 0.38) { if (free(x, z, 3, 2)) treeSpots.push([x, z]); }   // groves, not an orchard
+        else if (r < 0.62 && hash(Math.floor(x / 60) * 3.1 + Math.floor(z / 60) * 7.7) > 0.3) { if (free(x, z, 3, 2)) treeSpots.push([x, z]); }   // groves, not an orchard
       } else if (zn === 'reactor' || zn === 'misc') {
         if (r < 0.012) { if (free(x, z, 26, 6)) craneSpots.push([x, z, 26, 'cool']); }
         else if (r < 0.05) { const rad = rr(6, 14); if (free(x, z, rad + 2, 4)) tankSpots.push([x, z, rad]); }
@@ -986,10 +992,10 @@ export async function dressRing(level, A, put, at, rng) {
   // [ring2] (visual pass) the park's trees: scanned oaks and birches through the nature shader (leaf tint, translucency), in
   // groves; hedges of shrubs along two gravel paths; street lamps on the paths
   { const mix = [['oak_big', 3, 1.1, 1.6], ['oak', 2, 1.0, 1.5], ['city_oak_b', 1.4, 1.2, 1.6], ['birch_autumn', 1, 1.0, 1.4], ['pine_a', 0.5, 0.8, 1.1]], tot = mix.reduce((a, m) => a + m[1], 0);
-    let n = 0; for (const [x, z] of trees.slice(0, lite ? 200 : 620)) {
+    let n = 0; for (const [x, z] of trees.slice(0, lite ? 260 : 900)) {
       let r = R() * tot, m = mix[0]; for (const q of mix) { r -= q[1]; if (r <= 0) { m = q; break; } }
-      tr.project(x, z, -1, _pr); if (await put(m[0], _pr.s, x, z, R() * TAU, rr(m[2], m[3]), { y: Y0 - 0.1, range: 1500, back: 900, clear: 1 })) n++;
-      for (let k = 0, nb = R() < 0.5 ? 0 : 1 + (R() * 3 | 0); k < nb; k++) { const a = R() * TAU, d = 4 + R() * 4; await put(R() < 0.7 ? 'bush' : 'flower_bush', _pr.s, x + Math.cos(a) * d, z + Math.sin(a) * d, R() * TAU, rr(1.4, 2.4), { y: Y0 - 0.1, range: 500, back: 300, clear: 1 }); }
+      tr.project(x, z, -1, _pr); if (await put(m[0], _pr.s, x, z, R() * TAU, rr(m[2], m[3]), { y: Y0 - 0.1, range: 700, back: 350, clear: 1, lodDist: 160 })) n++;
+      for (let k = 0, nb = R() < 0.5 ? 0 : 1 + (R() * 3 | 0); k < nb; k++) { const a = R() * TAU, d = 4 + R() * 4; await put(R() < 0.7 ? 'bush' : 'flower_bush', _pr.s, x + Math.cos(a) * d, z + Math.sin(a) * d, R() * TAU, rr(1.4, 2.4), { y: Y0 - 0.1, range: 250, back: 120, clear: 1, cast: false }); }
     }
     level.ringTrees = n; }
   // dock: container stacks and cranes
@@ -997,6 +1003,7 @@ export async function dressRing(level, A, put, at, rng) {
   const rtg = []; for (const [x, z] of boxes) { const h = R() < 0.5 ? 0 : Math.PI / 2, ch = Math.cos(h), sh = Math.sin(h); rtg.push([x, Y0, z, h - Math.PI / 2, 1.3]); if (R() < 0.6) rtg.push([x + ch * 14, Y0, z + sh * 14, h - Math.PI / 2, 1.3]); const MK = new Part(); for (const [a0, a1, b0, b1] of [[-23, 23, -11, -10.6], [-23, 23, 10.6, 11], [-23, -22.6, -11, 11], [22.6, 23, -11, 11]]) MK.box('glow', a0, -0.125, b0, a1, -0.12, b1, { col: [0.7, 0.52, 0.08], skip: '-y' }); W.emit(MK, frame(x, Y0, z, ch, sh)); for (let row = -3; row <= 3; row++) for (let a = -3; a < 3; a++) for (let b = 0; b < 1 + (R() * 4 | 0); b++) clist.push([x + ch * a * 6.2 - sh * row * 2.6, Y0 + b * 2.6, z + sh * a * 6.2 + ch * row * 2.6, h + Math.PI / 2, 1]); }   // (a container's long side is its local z)
   const cKinds = ['container_a', 'container_b', 'container_q', 'container_qb'];
   if (rtg.length) await instProp(level, A, 'harbor_rtg', rtg, { chunk: true, far: 900 });   // rubber-tyred gantries straddling the stacks
+  if (lampSpots.length) await instProp(level, A, 'st_lamp', lampSpots.map(([x, z]) => [x, Y0 - 0.1, z, Math.PI / 2, 1]), { chunk: true, far: 500 });   // lamps along the park paths
   for (let k = 0; k < cKinds.length; k++) await instProp(level, A, cKinds[k], clist.filter((_, i) => i % cKinds.length === k), { chunk: true, far: 600 });
 
   // ---------------------------------------------------------------- the start: lap board and pit buildings
@@ -1080,7 +1087,7 @@ function buildPlanet2(level) {
   for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const p = dir.clone().multiplyScalar(DIST).addScaledVector(rt, u * rad * 1.2).addScaledVector(up, v * rad * 1.2); pos.push(p.x, p.y, p.z); uv.push(u * 1.2, v * 1.2); }
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex([0, 1, 2, 0, 2, 3]);
   const mat = new THREE.ShaderMaterial({
-    uniforms: planetUniforms(SKY_SUN, rt, up, fw), vertexShader: PLANET_VS, fragmentShader: PLANET_FS,
+    uniforms: planetUniforms(rt.clone().multiplyScalar(0.85).addScaledVector(fw, 0.4).addScaledVector(up, 0.2).normalize(), rt, up, fw), vertexShader: PLANET_VS, fragmentShader: PLANET_FS,
     transparent: true, depthWrite: false, depthTest: true, fog: false, toneMapped: true,
   });
   mat.userData.noBend = true;
