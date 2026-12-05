@@ -47,7 +47,7 @@ export function defineKarst(MAPS) {
     road: { closureProps: false, barrier: 'guardrail', railOffset: 1.0, shoulder: 'grass', centre: 'none', lineColor: 0xd8d4c4, kerbs: false, ...ends(PRE, POST),
       tex: { asphalt: 'asphalt_worn', rail: 'metal_rail', concrete: 'concrete' }, detail: 1,
       railMode: karstRail, drains: false, fallOff: true, railTidy: { minRun: 30, fillGap: 24, end: 6 } },
-    track: { stats: { km: 7.98, corners: 52 }, ds: 2, smooth: 12, lead: 40, tail: 60, start: { x: 0, z: 0, y: 640, heading: -110 },
+    track: { stats: { km: 7.98, corners: 47 }, ds: 2, smooth: 12, lead: 40, tail: 60, start: { x: 0, z: 0, y: 640, heading: -110 },
       defaults: { w: 9, rw: 2.3, rim: 64, run: 140, river: 0, mamp: 0.7, rough: 0.6, terrace: 0, cliffW: 14 },
       segs: course([...PRE,
         S(60, { g: -3, rw: 3.4 }), S(80, { rw: 2.3 }),                                                    // summit lay-by and grid

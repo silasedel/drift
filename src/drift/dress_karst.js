@@ -28,19 +28,19 @@ export async function dressKarst(level, A) {
   level.karstCuts = [];
   tags('spiral').forEach((coil, k) => {
     const yTop = tr.y(coil.s0) + 26, c0 = { x: tr.x((coil.s0 + coil.s1) / 2), z: tr.z((coil.s0 + coil.s1) / 2) };
-    const P = cutPillar(level, { s0: coil.s0, s1: coil.s1, ext: 60, ceil: 6.2, yTop, yBase: floorAt(c0.x, c0.z) - 20, seed: 11 + k * 31 });
+    const P = cutPillar(level, { s0: coil.s0, s1: coil.s1, ext: 60, ceil: 6.2, yTop, yBase: floorAt(c0.x, c0.z) - 20, seed: 11 + k * 31, J: 200 });
     addMesh(P.geo, mRock, 'karst:coil');
-    const cap = addMesh(mergeGeos([capGeo(P.rim, yTop, 5 + k, { crown: 1.6 }), ledgeGeo(P.G, P.Rn, P.yBase, P.yTop - 40, 6 + k, { rate: 1.6, detail: 1, max: 320 })]), mCanopy, 'karst:coil-cap'); cap.position.set(P.C.x, 0, P.C.z);
-    hero.push({ x: P.C.x, z: P.C.z, r: P.Rn * 1.4 + 8 }); tops.push({ x: P.C.x, z: P.C.z, rim: P.rim, y: yTop + 1.2 });
+    const cap = addMesh(mergeGeos([capGeo(P.rim, yTop, 5 + k, { crown: 7, drape: 8, dome: P.Rn * 0.18, surf: (th, d) => natR(P.G, P.Rn, th, yTop - d, P.yBase, yTop) }), ledgeGeo(P.G, P.Rn, P.yBase, P.yTop - 40, 6 + k, { rate: 1.6, detail: 1, max: 320 })]), mCanopy, 'karst:coil-cap'); cap.position.set(P.C.x, 0, P.C.z);
+    hero.push({ x: P.C.x, z: P.C.z, r: P.Rn * 1.4 + 8 }); tops.push({ x: P.C.x, z: P.C.z, rim: P.rim, y: yTop + 1.2, dome: P.Rn * 0.18 });
     (stats.coils || (stats.coils = [])).push({ R: +P.Rc.toFixed(1), pitch: +P.P.toFixed(2), tris: P.geo.index.count / 3 });
     level.karstCuts.push({ R: coil, P, curb: [[0, 0.28], [0.74, 1]] }); heroCols.push({ x: P.C.x, z: P.C.z, G: P.G, R: P.Rn, y0: P.yBase + 40, yT: P.yTop, seed: 61 + k, n: 140 });
   });
   tags('wrap').forEach((wrap, k) => {
     const yR = tr.y(wrap.s0), yTop = yR + 34, c0 = { x: tr.x((wrap.s0 + wrap.s1) / 2), z: tr.z((wrap.s0 + wrap.s1) / 2) };
-    const P = cutPillar(level, { s0: wrap.s0, s1: wrap.s1, ext: 70, ceil: 0, P: 60, yTop, yBase: floorAt(c0.x, c0.z) - 20, seed: 23 + k * 29, J: 96 });
+    const P = cutPillar(level, { s0: wrap.s0, s1: wrap.s1, ext: 70, ceil: 0, P: 60, yTop, yBase: floorAt(c0.x, c0.z) - 20, seed: 23 + k * 29, J: 180 });
     addMesh(P.geo, mRock, 'karst:wrap');
-    const cap = addMesh(mergeGeos([capGeo(P.rim, yTop, 9 + k, { crown: 1.6 }), ledgeGeo(P.G, P.Rn, P.yBase, P.yTop - 40, 8 + k, { rate: 1.6, detail: 1, max: 320 })]), mCanopy, 'karst:wrap-cap'); cap.position.set(P.C.x, 0, P.C.z);
-    hero.push({ x: P.C.x, z: P.C.z, r: P.Rn * 1.4 + 8 }); tops.push({ x: P.C.x, z: P.C.z, rim: P.rim, y: yTop + 1.2 });
+    const cap = addMesh(mergeGeos([capGeo(P.rim, yTop, 9 + k, { crown: 7, drape: 8, dome: P.Rn * 0.18, surf: (th, d) => natR(P.G, P.Rn, th, yTop - d, P.yBase, yTop) }), ledgeGeo(P.G, P.Rn, P.yBase, P.yTop - 40, 8 + k, { rate: 1.6, detail: 1, max: 320 })]), mCanopy, 'karst:wrap-cap'); cap.position.set(P.C.x, 0, P.C.z);
+    hero.push({ x: P.C.x, z: P.C.z, r: P.Rn * 1.4 + 8 }); tops.push({ x: P.C.x, z: P.C.z, rim: P.rim, y: yTop + 1.2, dome: P.Rn * 0.18 });
     (stats.wraps || (stats.wraps = [])).push({ R: +P.Rc.toFixed(1), tris: P.geo.index.count / 3 });
     level.karstCuts.push({ R: wrap, P, curb: [] }); heroCols.push({ x: P.C.x, z: P.C.z, G: P.G, R: P.Rn, y0: P.yBase + 40, yT: P.yTop, seed: 81 + k, n: 120 });
   });
@@ -50,18 +50,19 @@ export async function dressKarst(level, A) {
   try { stats.bridges = await buildKarstBridges(level, A, ctx); } catch (e) { console.error('[karst] bridges failed', e); }
 
   if (ctx.gate) heroCols.push({ x: ctx.gate.x, z: ctx.gate.z, G: ctx.gate.G, R: ctx.gate.R, y0: ctx.gate.yB + 40, yT: ctx.gate.yT - 2, seed: 63, n: 110 });
+  for (const f of ctx.fins || []) tops.push(f);
   if (ctx.gate) tops.push({ x: ctx.gate.x, z: ctx.gate.z, rim: ctx.gate.rim, y: ctx.gate.yT + 0.9, clear: ctx.gate.clear });
   // ---------------------------------------------------------------- real trees on the pillar tops beside the road
   {
     const R2 = rng(77), kinds = [['oak', 0.8, 1.2], ['oak_big', 0.6, 0.9], ['oak', 0.6, 1.0], ['pine_c', 0.7, 1.1], ['oak_big', 0.5, 0.75]], lists = new Map(), bush = [];
     for (const tp of tops) {
-      const Rm = tp.rim.reduce((a, q) => a + q[1], 0) / tp.rim.length, n = Math.round(Rm * Rm / 22);
-      for (let k = 0; k < n * 3 && (lists.size ? [...lists.values()].reduce((a, l) => a + l.length, 0) : 0) < 400; k++) {
+      const Rm = tp.rim.reduce((a, q) => a + q[1], 0) / tp.rim.length, n = Math.round(Rm * Rm / 9);
+      for (let k = 0; k < n * 3 && (lists.size ? [...lists.values()].reduce((a, l) => a + l.length, 0) : 0) < 1400; k++) {
         const a = R2() * Math.PI * 2, j = Math.floor(a / (Math.PI * 2) * tp.rim.length) % tp.rim.length, d = Math.sqrt(R2()) * (tp.rim[j][1] - 2.2), x = tp.x + Math.cos(a) * d, z = tp.z + Math.sin(a) * d;
         if (tp.clear && tp.clear(x, z)) continue;
-        if (R2() < 0.45) { bush.push([x, tp.y - 0.4, z, R2() * 6.28, 0.9 + R2() * 1.2]); continue; }
+        if (R2() < 0.45) { const rf = Math.hypot(x - tp.x, z - tp.z) / Math.max(1, Rm); bush.push([x, tp.y - 0.4 + (tp.dome || 0) * (1 - rf * rf), z, R2() * 6.28, 0.9 + R2() * 1.2]); continue; }
         const [name, lo, hi] = kinds[Math.floor(R2() * kinds.length)]; if (!lists.has(name)) lists.set(name, []);
-        lists.get(name).push([x, tp.y - 0.6, z, R2() * 6.28, lo + R2() * (hi - lo)]);
+        const rf = Math.hypot(x - tp.x, z - tp.z) / Math.max(1, Rm); lists.get(name).push([x, tp.y - 0.6 + (tp.dome || 0) * (1 - rf * rf), z, R2() * 6.28, lo + R2() * (hi - lo)]);
       }
     }
     stats.topTrees = 0;
@@ -83,13 +84,13 @@ export async function dressKarst(level, A) {
   for (let v = 0; v < VAR; v++) {
     const G = genome(101 + v * 7), near0 = columnGeo(G, R0, 0, H0, JN, 3.0), far0 = columnGeo(G, R0, 0, H0, 14, 12);
     // a broken crown: one to three smaller towers standing on the top, each with its own forest
-    const RV = rng(700 + v), crowns = [], nc = RV() < 0.45 ? 0 : 1 + Math.floor(RV() * 2);
+    const RV = rng(700 + v), crowns = [], nc = 0;   // (the extra spires on the crowns read as mushrooms: the crown is a forested dome now)
     for (let c = 0; c < nc; c++) { const a = RV() * TAU0, d = RV() * R0 * 0.4, cr = 6 + RV() * 6, ch = 6 + RV() * 14, Gc = genome(800 + v * 5 + c); crowns.push({ x: Math.cos(a) * d, z: Math.sin(a) * d, cr, ch, Gc }); }
     const at = (geo, c) => geo.translate(c.x, 0, c.z);
     const near = { geo: mergeGeos([near0.geo, ...crowns.map((c) => at(columnGeo(c.Gc, c.cr, H0 - 10, H0 + c.ch, Math.round(JN / 2.4), 1.6).geo, c))]), rim: near0.rim };
     const far = { geo: mergeGeos([far0.geo, ...crowns.map((c) => at(columnGeo(c.Gc, c.cr, H0 - 10, H0 + c.ch, 10, 6).geo, c))]), rim: far0.rim };
     const crownCaps = (rings) => crowns.map((c) => at(capGeo(columnGeo(c.Gc, c.cr, H0 - 10, H0 + c.ch, 24, 4).rim, H0 + c.ch, 330 + v, { rings, crown: 3, over: 1.2, drape: 4 }), c));
-    variants.push({ G, near: near.geo, far: far.geo, cap: mergeGeos([capGeo(near.rim, H0, 300 + v, { over: 3.4, crown: 8.5, drape: 9 }), ...crownCaps(4), ledgeGeo(G, R0, 0, H0, 500 + v, { rate: 1.2, max: Math.round(240 * LK) })]), capFar: mergeGeos([capGeo(far.rim, H0, 300 + v, { rings: 3, over: 4, crown: 9, drape: 11 }), ...crownCaps(2), ledgeGeo(G, R0, 0, H0, 500 + v, { rate: 0.7, max: 90 })]) });
+    variants.push({ G, rimR: near0.rim.reduce((a, q) => a + q[1], 0) / near0.rim.length, near: near.geo, far: far.geo, cap: mergeGeos([capGeo(near.rim, H0, 300 + v, { over: 2.4, crown: 9, drape: 26, rings: 8, dome: 9, surf: (th, d) => natR(G, R0, th, H0 - d, 0, H0) }), ...crownCaps(4), ledgeGeo(G, R0, 0, H0, 500 + v, { rate: 1.2, max: Math.round(240 * LK) })]), capFar: mergeGeos([capGeo(far.rim, H0, 300 + v, { rings: 4, over: 3, crown: 8, drape: 28, dome: 9, surf: (th, d) => natR(G, R0, th, H0 - d, 0, H0) }), ...crownCaps(2), ledgeGeo(G, R0, 0, H0, 500 + v, { rate: 0.7, max: 90 })]) });
   }
   const R = rng(4242), list = [];
   // q: { x, z, r (footprint), sc (across), ys (height share of H0), y (base) }
@@ -127,7 +128,8 @@ export async function dressKarst(level, A) {
     const gx = (S.data[jj * S.w + ii + 1] - S.data[jj * S.w + ii - 1]) / (2 * S.cell), gz = (S.data[(jj + 1) * S.w + ii] - S.data[(jj - 1) * S.w + ii]) / (2 * S.cell), g = Math.hypot(gx, gz);
     const fl = floorAt(x, z), M = S.data[jj * S.w + ii]; if (g < 0.9 || M < fl + 60) continue;
     if (roadDist(x, z, 900) >= 900) continue;
-    const sc = 0.8 + R() * 0.6, top = M + 6 + R() * 30; tryPlace(x, z, sc, Math.max(0.3, (top - (fl - 12)) / (H0 * 0.95)), { edge: true, kind: 'edge' });
+    let up = M; for (let dj = -6; dj <= 6; dj += 2) for (let di = -6; di <= 6; di += 2) { const q = S.data[Math.min(S.h - 1, Math.max(0, jj + dj)) * S.w + Math.min(S.w - 1, Math.max(0, ii + di))]; if (q > up) up = q; }
+    const sc = 0.8 + R() * 0.6, top = Math.min(up + 4 + R() * 16, M + 140);   // up to the brow of the face it stands against (it hides the stretched cliff) tryPlace(x, z, sc, Math.max(0.3, (top - (fl - 12)) / (H0 * 0.95)), { edge: true, kind: 'edge' });
   }
   for (let k = 0; k < 170; k++) { const a = R() * TAU0, d = 2600 + R() * 4200; tryPlace(cxm + Math.cos(a) * d, czm + Math.sin(a) * d, 0.8 + R() * 1.0, 0.5 + R() * 0.6, { far: true }); }
   stats.field = list.length;
@@ -143,6 +145,18 @@ export async function dressKarst(level, A) {
     g.near.name = 'karst:field-near'; g.far.name = 'karst:field-far';
     g.mats = g.items.map((q) => { M4.compose(V3.set(q.x, q.y, q.z), Q.setFromAxisAngle(UP, q.yaw), SC.set(q.sc, q.ys, q.sc)); return M4.clone(); });
     g.items.forEach((q, i) => { COL.setScalar(q.tint); });
+  }
+  // ---------------------------------------------------------------- forests on the crowns of the columns near the road
+  // (real trees, with the clustered far versions instProp makes; on the dome, thinning toward the brow)
+  {
+    const RT = rng(515), spots = variants.map((v) => { const out = []; for (let t = 0; t < 30; t++) { const a = RT() * TAU0, dpt = Math.pow(RT(), 0.8) * Math.min(v.G.brow + 4, 26), rr = natR(v.G, R0, a, H0 - dpt, 0, H0) - 0.7 * (1 + RT()); out.push([Math.cos(a) * rr * (dpt < 1.5 ? RT() : 1), H0 - dpt + 0.3, Math.sin(a) * rr * (dpt < 1.5 ? RT() : 1)]); } return out; });   // all over the domed crown, down its shoulders
+    const kinds = [['oak', 0.7, 1.15], ['oak_big', 0.55, 0.85], ['pine_c', 0.8, 1.2], ['pine_b', 0.55, 0.8], ['oak', 0.5, 0.8]], lists = kinds.map(() => []), tmp = new THREE.Vector3();
+    for (const g of groups) g.items.forEach((q, i) => {
+      if (q.far || roadDist(q.x, q.z, 750) >= 750) return;
+      for (const sp of spots[q.v]) { tmp.set(sp[0], sp[1], sp[2]).applyMatrix4(g.mats[i]); const k = Math.floor(RT() * kinds.length), K = kinds[k]; lists[k].push([tmp.x, tmp.y - 0.5, tmp.z, RT() * 6.28, K[1] + RT() * (K[2] - K[1])]); }
+    });
+    stats.crownTrees = 0;
+    for (let k = 0; k < kinds.length; k++) if (lists[k].length) stats.crownTrees += await instProp(level, A, kinds[k][0], lists[k], { chunk: true, far: Math.round(1300 * Math.min(1, LK + 0.15)), lodDist: Math.round(180 * LK), cast: false }).catch(() => 0);
   }
   // ---------------------------------------------------------------- plants rooted in every ledge and cleft
   {

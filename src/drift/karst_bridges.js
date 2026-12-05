@@ -7,7 +7,7 @@
 //    is a concrete deck arch (two ribs, spandrel columns)
 //  - the coil's and the ledge's edges: the rock wall at the inner edge, a stone curb or nothing outside
 import * as THREE from 'three';
-import { columnGeo, capGeo, ledgeGeo, mergeGeos, genome, KN } from './karst_pillars.js';
+import { columnGeo, capGeo, ledgeGeo, mergeGeos, genome, natR, KN } from './karst_pillars.js';
 import { chainCompile } from '../run/atmos.js';
 import { karstFloor } from './karst_terrain.js';
 
@@ -97,8 +97,8 @@ export async function buildKarstBridges(level, A, ctx) {
       const h = tr.heading(s), ob = Math.atan2(Math.sin(h) * sd, -Math.cos(h) * sd);   // outward bearing (atan2(z, x) of the outward normal)
       const r1 = Math.sin(s * 12.9898 + sd * 78.233) * 43758.5453, u = r1 - Math.floor(r1), r2 = (Math.sin(s * 3.3 + sd) * 9137.1) % 1, v = Math.abs(r2);
       const y0 = Math.max(yI(s), ySpring), yr = yD(s);
-      if (u < 0.45) { const p = pose(s, sd * (eout(s) - 0.15)); ctx.archCling.push([p.x, yr + 0.78, p.z, ob, 1, 3.0 + v * 2.0, 1.2 + v * 0.4]); }   // ferns over the coping
-      if (u > 0.6) { const y = y0 + 1 + v * (yr - y0 - 2), p = pose(s, sd * (eout(s) - 0.2)); ctx.archCling.push([p.x, y, p.z, ob, v < 0.6 ? 0 : 1, v < 0.6 ? 1.2 + v * 1.4 : 3 + v * 2, 0.4 + v * 0.5]); }
+      if (u < 0.45) { const p = pose(s, sd * (eout(s) - 0.15)); ctx.archCling.push([p.x, yr + 0.78, p.z, ob, 1, 1.6 + v * 1.2, 1.3 + v * 0.4]); }   // ferns over the coping
+      if (u > 0.6) { const y = y0 + 1 + v * (yr - y0 - 2), p = pose(s, sd * (eout(s) - 0.2)); ctx.archCling.push([p.x, y, p.z, ob, v < 0.6 ? 0 : 1, v < 0.6 ? 1.2 + v * 1.4 : 1.6 + v * 1.2, 0.4 + v * 0.5]); }
     }
     // the deck slab under the road between the parapets (covers the gap to the road's skirt)
     add(sweepFaces(tr, sa, sb, 2, [face((s) => { const e = ein(s), y = yD(s) - 0.03; return [[e, y, 0.6], [-e, y, 0.6]]; })], 1 / 2.6), mStone, 'karst:arch-deck', false);
@@ -124,7 +124,8 @@ export async function buildKarstBridges(level, A, ctx) {
     for (const [sd, sOff, fr, fh, seed] of [[-1, -6, 7.5, 34, 91], [1, 5, 6.2, 26, 92]]) {
       const s = sm + sOff, t = sd * (rwAt(s) + 0.9 + fr), p = pose(s, t), Gf = genome(seed), fc = columnGeo(Gf, fr, yT - 6, yT + fh, 40, 1.2);
       add(fc.geo, ctx.mRock, 'karst:gate-fin').position.set(p.x, 0, p.z);
-      add(mergeGeos([capGeo(fc.rim, yT + fh, seed, { crown: 1.8, drape: 2.2, over: 0.3, rings: 5 }), ledgeGeo(Gf, fr, yT - 6, yT + fh, seed + 1, { rate: 1.2 })]), ctx.mCanopy, 'karst:fin-cap').position.set(p.x, 0, p.z);
+      add(ledgeGeo(Gf, fr, yT - 6, yT + fh - 8, seed + 1, { rate: 0.35, max: 14 }), ctx.mCanopy, 'karst:fin-shrubs').position.set(p.x, 0, p.z);
+      (ctx.fins || (ctx.fins = [])).push({ x: p.x, z: p.z, rim: fc.rim, y: yT + fh - 1.5 });   // real trees on the fins' tops (a green cap read as a mushroom)
       out.gate.fins.push(Math.round(fh));
       ctx.hero.push({ x: p.x, z: p.z, r: fr + 4 });
     }

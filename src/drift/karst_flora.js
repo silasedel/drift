@@ -9,7 +9,7 @@ const TAU = Math.PI * 2;
 // the plants: [prop, share, scale lo, hi, tilt lo, hi (rad), sink (m into the rock)]
 export const CLING = [
   ['bush', 0.5, 1.4, 3.0, 0.15, 0.6, 0.3],
-  ['fern', 0.2, 3.0, 5.5, 0.3, 0.9, 0.1],
+  ['ks_fern', 0.2, 1.8, 3.2, 0.4, 1.2, 0.1],   // Poly Haven fern_02 clump from the Southline library (Fern 1), 768 px cards
   ['oak', 0.12, 0.3, 0.6, 0.3, 0.9, 0.6],
   ['pine_c', 0.1, 0.35, 0.65, 0.35, 1.0, 0.6],
   ['oak_big', 0.08, 0.22, 0.42, 0.25, 0.8, 0.8],
@@ -21,7 +21,9 @@ export function clingAnchors(G, R, y0, yT, seed, { n = 30, skip = null } = {}) {
   const r = rng(seed), out = [], beds = G.beds.filter(([by, dep]) => dep > 0.25 && y0 + by > y0 + 20 && y0 + by < yT - 8);
   for (let k = 0, tries = 0; k < n && tries < n * 6; tries++) {
     let y, th;
-    if (beds.length && r() < 0.75) { const b = beds[Math.floor(r() * beds.length)]; y = y0 + b[0] + b[2] + 0.2; th = r() * TAU; }
+    const upper = beds.filter((b) => y0 + b[0] > y0 + (yT - y0) * 0.6);
+    if (upper.length && r() < 0.45) { const b = upper[Math.floor(r() * upper.length)]; y = y0 + b[0] + b[2] + 0.2; th = r() * TAU; }   // half of them in the upper third: the forest spills down from the crown
+    else if (beds.length && r() < 0.75) { const b = beds[Math.floor(r() * beds.length)]; y = y0 + b[0] + b[2] + 0.2; th = r() * TAU; }
     else { y = y0 + 20 + r() * (yT - y0 - 28); th = G.fis.length && r() < 0.6 ? G.fis[Math.floor(r() * G.fis.length)][0] + (r() - 0.5) * 0.05 : r() * TAU; }   // in a cleft
     const kind = pickKind(r()), C = CLING[kind], rr = natR(G, R, th, y, y0, yT) - C[6];
     const x = Math.cos(th) * rr, z = Math.sin(th) * rr;

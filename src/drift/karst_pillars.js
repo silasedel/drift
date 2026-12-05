@@ -32,7 +32,7 @@ export function genome(seed) {
   const steps = []; for (let y = 0; y < 760; y += 22 + r() * 55) steps.push([y, 0.62 + r() * 0.5, (r() - 0.5) * 0.36, (r() - 0.5) * 0.36]);
   // partings at irregular heights (a few strong ones, many faint)
   const beds = []; for (let y = 6 + r() * 20; y < 700; y += 9 + r() * 26) beds.push([y, r() < 0.35 ? 0.9 + r() * 1.8 : 0.2 + r() * 0.5, 0.6 + r() * 1.6]);
-  return { harm, fis, fins, steps, beds, block: 0.25 + r() * 0.5, blockA: r() * TAU, lump: 1.0 + r() * 1.0, taper: 0.1 + r() * 0.22, flare: 0.15 + r() * 0.3, brow: 3 + r() * 6, nx: r() * 100, nz: r() * 100, swell: [(r() - 0.3) * 0.18, r() * 0.8 + 0.1] };
+  return { harm, fis, fins, steps, beds, block: 0.25 + r() * 0.5, blockA: r() * TAU, lump: 1.0 + r() * 1.0, taper: 0.1 + r() * 0.22, flare: 0.15 + r() * 0.3, brow: 9 + r() * 16, swells: [0, 1, 2].map(() => [(r() - 0.4) * 0.22, 0.15 + r() * 0.75, 0.01 + r() * 0.03]), nx: r() * 100, nz: r() * 100, swell: [(r() - 0.3) * 0.18, r() * 0.8 + 0.1] };
 }
 // radius of the bare column at bearing th, height y (base y0, top yT, mean radius R); AO.v: 0..1 (1 = open)
 const AO = { v: 1 };
@@ -55,6 +55,7 @@ export function natR(G, R, th, y, y0, yT) {
     const cut = dep * live * Math.exp(-(d / w) * (d / w)); r -= R * cut; cleft = Math.max(cleft, cut / 0.25);
   }
   r *= (1 - G.taper * u) * (1 + G.swell[0] * Math.exp(-((u - G.swell[1]) ** 2) / 0.04));
+  if (G.swells) for (const [a, c, w] of G.swells) r *= 1 + a * Math.exp(-((u - c) ** 2) / w);   // bulges and narrow waists
   r *= 1 + G.flare * (1 - ss(0, 0.12, u));
   // bedding partings: recessed bands under a small overhang (strong ones every few beds, faint ones between)
   let notch = 0, ledge = 0; const yy = y - y0 + 2.0 * Math.sin(th * 2 + G.nx) + 1.2 * Math.sin(th * 5 + G.nz);
@@ -64,7 +65,7 @@ export function natR(G, R, th, y, y0, yT) {
   const c = Math.cos(th) * R * 0.06, s = Math.sin(th) * R * 0.06;
   r += (fbm2(c + G.nx + y * 0.013, s + G.nz - y * 0.011, 4) - 0.5) * G.lump * 2.4 + (fbm2(c * 3.3 + y * 0.07, s * 3.3 - y * 0.06, 3) - 0.5) * 0.8;
   // the brow: the column rounds off under its cap
-  const top = yT - y; if (top < G.brow) r -= (G.brow - top) * (G.brow - top) / G.brow * 0.5;
+  const top = yT - y; if (top < G.brow) { const k = 1 - top / G.brow; r *= Math.sqrt(Math.max(0.04, 1 - k * k * 0.9)); }   // a rounded, domed crown
   AO.v = (1 - 0.55 * Math.min(1, notch)) * (1 - 0.5 * Math.min(1, cleft)) * (0.7 + 0.3 * ss(0, 0.25, u)) * (kj > 0.05 && kj < 0.95 ? 0.75 : 1);
   return Math.max(R * 0.25, r);
 }
@@ -105,19 +106,21 @@ export function columnGeo(G, R, y0, yT, J, dy) {
 }
 function rimOf(G, R, y0, yT, J) { const rim = []; for (let j = 0; j < J; j++) { const th = j * TAU / J; rim.push([th, natR(G, R, th, yT - 0.01, y0, yT)]); } return rim; }
 // the forest cap: a lumpy dome over the top outline (tree crowns), slightly overhanging the brow
-export function capGeo(rim, yT, seed, { rings = 6, crown = 7, over = 2.6, drape = 6 } = {}) {
+export function capGeo(rim, yT, seed, { rings = 6, crown = 7, over = 2.6, drape = 6, surf = null, dome = 0 } = {}) {
   const r = rng(seed), J = rim.length, pos = [], col = [], idx = [], bumps = [];
   const Rm = rim.reduce((a, q) => a + q[1], 0) / J;
   for (let k = 0; k < Math.max(6, Math.round(Rm * Rm / 14)); k++) { const a = r() * TAU, d = Math.sqrt(r()) * Rm * 1.05; bumps.push([Math.cos(a) * d, Math.sin(a) * d, 2.6 + r() * 3.2, crown * (0.45 + r() * 0.8)]); }
   const hAt = (x, z) => { let h = 0; for (const [bx, bz, w, hh] of bumps) { const d2 = ((x - bx) ** 2 + (z - bz) ** 2) / (w * w); if (d2 < 9) h = Math.max(h, hh * Math.sqrt(Math.max(0, 1 - d2 / 2.2))); } return h; };
   // rings: the crowns inside the rim, a lip over the brow, then the drape of shrubs and creepers hanging down the face
-  const prof = []; for (let q = 1; q <= rings; q++) prof.push([q / rings, 0]); prof.push([1, 1], [1, 2]);
-  pos.push(0, yT + 2 + hAt(0, 0), 0); col.push(0.8, 0.8, 0.8);
+  const prof = []; for (let q = 1; q <= rings; q++) prof.push([q / rings, 0]); prof.push([1, 1]);
+  if (surf) for (const f of [0.25, 0.5, 0.75, 1]) prof.push([f, 3]); else prof.push([1, 2]);   // surf(th, depth): the rock's radius that far under the top: the canopy follows it down
+  pos.push(0, yT + 2 + hAt(0, 0) + dome, 0); col.push(0.8, 0.8, 0.8);
   for (const [rho, kind] of prof) for (let j = 0; j < J; j++) {
     const [th, rr] = rim[j], n = fbm2(Math.cos(th) * 3 + seed, Math.sin(th) * 3, 2);
     let R, y, a;
-    if (kind === 0) { R = (rr + over * rho) * rho; const x = Math.cos(th) * R, z = Math.sin(th) * R; y = yT + 1.2 + hAt(x, z) * (0.55 + 0.45 * (1 - rho * rho)); a = 0.6 + 0.4 * r(); }
+    if (kind === 0) { R = (rr + over * rho) * rho; const x = Math.cos(th) * R, z = Math.sin(th) * R; y = yT + 1.2 + hAt(x, z) * (0.55 + 0.45 * (1 - rho * rho)) + dome * (1 - rho * rho); a = 0.6 + 0.4 * r(); }   // dome: the forest rounds the crown over
     else if (kind === 1) { R = rr + over * (0.6 + 0.6 * n); y = yT - 0.8 - drape * 0.35 * n; a = 0.5; }
+    else if (kind === 3) { const tongue = 0.35 + 0.95 * fbm2(Math.cos(th) * 2.2 + seed * 0.3, Math.sin(th) * 2.2, 3); const dpt = drape * rho * tongue + r() * 1.5; R = surf(th, dpt) + 1.2 + 1.6 * (1 - rho) + r() * 0.8; y = yT - dpt; a = 0.55 - 0.2 * rho; }
     else { R = rr + 0.6 + 0.4 * n; y = yT - drape * (0.4 + 1.1 * n) - r() * 2; a = 0.32; }
     pos.push(Math.cos(th) * R, y, Math.sin(th) * R); col.push(a, a, a);
   }
@@ -235,6 +238,13 @@ export function rockMaterial(T, o = {}) {
         tZ = vec3(tZ.xy + kNw.xy, abs(tZ.z) * kNw.z);
         tY = vec3(tY.xy + kNw.xz, abs(tY.z) * kNw.y);
         vec3 kWN = normalize(tX.zyx * kw3.x + tY.xzy * kw3.y + tZ.xyz * kw3.z);
+        // fluting: vertical ribs and grooves a metre or two apart, running down the faces (relief in the normal: the field's
+        // columns are too far for it in the mesh)
+        { vec3 kT = normalize(cross(vec3(0.0, 1.0, 0.0), kNw) + vec3(1e-4)); float hc = dot(vKW, kT) + kF(vec2(vKW.y * 0.01, 3.0)) * 6.0;
+          float f0 = kF(vec2(hc * 0.42, vKW.y * 0.006)), f1 = kF(vec2((hc + 0.35) * 0.42, vKW.y * 0.006));
+          float g0 = kN(vec2(hc * 1.7, vKW.y * 0.02)), g1 = kN(vec2((hc + 0.35) * 1.7, vKW.y * 0.02));
+          float dfl = ((f1 - f0) * 2.6 + (g1 - g0) * 0.6) * (1.0 - kA.y) * (1.0 - kMoss * 0.6);
+          kWN = normalize(kWN - kT * dfl * 1.1); }
         normal = normalize((viewMatrix * vec4(kWN, 0.0)).xyz);
       }`);
   }, 'karst-rock');
@@ -316,7 +326,8 @@ export function cutPillar(level, o) {
     return { psi, d: lerp(p.d, q.d, k), y: lerp(p.y, q.y, k), rw: lerp(p.rw, q.rw, k) };
   };
   const dOf = (psi) => { const q = Math.min(psi1, Math.max(psi0, psi)); return at(q).y - (yaRef + P * q / TAU); };   // the road's height off the ideal helix (held at its ends)
-  const G = genome(o.seed || 7), Rn = o.R ?? Rc + 3;
+  const G = genome(o.seed || 7), Rn = o.R ?? Rc + 3; G.brow = Math.min(G.brow, 10);
+  { const rr = rng((o.seed || 7) + 5); for (let i = 0; i < 14; i++) G.fins.push([rr() * TAU, 0.02 + rr() * 0.035, 0.045 + rr() * 0.03, rr() * 10]); for (let i = 0; i < 8; i++) G.fis.push([rr() * TAU, 0.04 + rr() * 0.06, 0.035 + rr() * 0.025, rr() * 10, 0]); }   // the road's pillars are seen close: real flutes and clefts in the mesh
   G.taper *= 0.3; G.flare *= 0.5; for (const st of G.steps) { st[1] = 0.9 + (st[1] - 0.87) * 0.3; st[2] *= 0.25; st[3] *= 0.25; }   // the road's pillar keeps its girth where the road is cut in
   const yTop = o.yTop, yBase = o.yBase, ceil = o.ceil ?? 6, curbW = o.curbW ?? 0.4, FLOOR = 0.3;
   const inRoad = (psi) => psi >= psi0 && psi <= psi1;
