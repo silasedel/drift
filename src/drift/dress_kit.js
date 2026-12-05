@@ -47,7 +47,9 @@ export async function instProp(level, A, name, list, opts = {}) {
     if (opts.solid) mat = Object.assign(mat.clone(), { alphaTest: 0, opacity: 1, transparent: false });   // some FBX exports carry a junk alpha that would cut the whole mesh away
     return mat;
   };
-  const ori = (c) => (c[6] ? Q.copy(c[6]) : Q.setFromAxisAngle(UP, c[3] || 0));   // [karst4] c[6]: an optional full orientation (THREE.Quaternion: a tree leaning out)
+  // [karst4] c[6]: an optional full orientation (THREE.Quaternion: a tree leaning out). [qa] Only a quaternion counts: other
+  // dressings put their own data there (scatterTrees: the course position s), which made NaN matrices (props not drawn, NaN solids)
+  const ori = (c) => (c[6] && c[6].isQuaternion ? Q.copy(c[6]) : Q.setFromAxisAngle(UP, c[3] || 0));
   const place = (im, c, i) => { M.compose(V.set(c[0], c[1], c[2]), ori(c), SC.setScalar(c[4] || 1)); im.setMatrixAt(i, M); if (c[5] != null) im.setColorAt(i, COL.set(c[5])); };
   if (!opts.chunk) {
     const grp = new THREE.Group();
