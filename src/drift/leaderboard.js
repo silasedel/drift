@@ -20,6 +20,7 @@ const tidy = (rows, n) => { const seen = new Set(); return (Array.isArray(rows) 
 // [lbm] online rows + this device's rows, one entry per (name, score): a run that never reached the shared store (offline,
 // rate-limited, an older build) still shows on the board, and is sent up with the next post
 const rowKey = (r) => r.name + '|' + Math.round(Number(r.score));
+const uniq = (list) => { const seen = new Set(); return list.filter((r) => { if (!r) return false; const k = rowKey(r); if (seen.has(k)) return false; seen.add(k); return true; }); };   // stored lists are cleaned of repeats on every write
 function mergeRows(a, b, n) { const seen = new Set(), out = []; for (const r of [...(a || []), ...(b || [])]) { const k = rowKey(r); if (!seen.has(k)) { seen.add(k); out.push(r); } } return tidy(out, n); }
 
 // ---------------------------------------------------------------- local (this device only)
@@ -31,7 +32,7 @@ const local = {
     const all = this.read(), list = Array.isArray(all[row.map]) ? all[row.map] : [];
     if (list.some((r) => r && r.name === row.name && Math.round(Number(r.score)) === Math.round(Number(row.score)))) return true;   // [lbm] already here
     list.push({ ...row, created_at: new Date().toISOString() });
-    list.sort((a, b) => b.score - a.score); all[row.map] = list.slice(0, KEEP);
+    list.sort((a, b) => b.score - a.score); all[row.map] = uniq(list).slice(0, KEEP);
     try { localStorage.setItem(LOCAL_KEY, JSON.stringify(all)); } catch (e) { throw new Error('storage unavailable'); }
     return true;
   },
@@ -80,7 +81,7 @@ const sharedStore = {
     const d = await this.load(true), list = Array.isArray(d.maps[row.map]) ? d.maps[row.map] : [];
     list.push({ name: row.name, score: row.score, car: row.car, created_at: new Date().toISOString() });
     { const have = new Set(list.map((r) => r && r.name + '|' + Math.round(Number(r.score)))); for (const r of (local.read()[row.map] || [])) if (r && !have.has(r.name + '|' + Math.round(Number(r.score)))) list.push({ name: r.name, score: r.score, car: r.car, created_at: r.created_at || '' }); }   // [lbm] this device's unsent runs go up too
-    list.sort((a, b) => b.score - a.score); d.maps[row.map] = list.filter((r) => r && Number(r.score) > 0 && Number(r.score) <= SCORE_MAX).slice(0, KEEP);
+    list.sort((a, b) => b.score - a.score); d.maps[row.map] = uniq(list).filter((r) => r && Number(r.score) > 0 && Number(r.score) <= SCORE_MAX).slice(0, KEEP);
     await sreq({ method: 'PUT', body: JSON.stringify({ name: 'driftworld-leaderboard-v1', data: d }) });
     cache = d; cacheT = Date.now(); local.submit(row).catch(() => {});   // a copy on this device too
     return true;
@@ -113,6 +114,9 @@ const NO_BOARD = new Set(['lot', 'airfield']);   // [ui] practice maps (difficul
 // [lb] when the online board can't be reached, fall back to this device's board instead of showing "offline";
 // the next successful call switches back to the online board.
 let fellBack = false;
+// [lbm] one-time clean-up of repeats already stored on this device (from the brief double-post bug)
+try { const raw = typeof localStorage !== 'undefined' && localStorage.getItem(LOCAL_KEY); if (raw) { const all = JSON.parse(raw); let ch = false; for (const m of Object.keys(all || {})) if (Array.isArray(all[m])) { const u = uniq(all[m]); if (u.length !== all[m].length) { all[m] = u; ch = true; } } if (ch) localStorage.setItem(LOCAL_KEY, JSON.stringify(all)); } } catch (e) { /* keep going */ }
+
 export const leaderboard = {
   get kind() { return fellBack ? 'local' : backend.kind; },
   get online() { return backend.kind !== 'local' && !fellBack; },
