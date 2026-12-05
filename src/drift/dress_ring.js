@@ -5,7 +5,7 @@
 // plating, a decal/trim atlas, the far ring), light strips are unlit HDR geometry that feeds the bloom pass.
 // Far shadows of the structures are added to the terrain's baked shadow-altitude map (bakeShadows).
 import * as THREE from 'three';
-import { ATMOS } from '../run/atmos.js';
+import { ATMOS, chainCompile } from '../run/atmos.js';
 
 const CELL = 150, WHITE = [1, 1, 1], TAU = Math.PI * 2;
 const CY = [0.3, 1.9, 2.5], RD = [3.4, 0.3, 0.14], AM = [3.0, 1.55, 0.3], WH = [2.7, 2.7, 2.5];
@@ -623,6 +623,7 @@ function lapBoard(level) {
 //  - districts: the docks (ships in cradles, cranes, containers), the habitat (towers, trees, plazas), the reactor works
 import { BEND, setBend, patchScene } from './ringbend.js';
 import { instProp } from './dress_kit.js';
+import { planetUniforms, PLANET_VS, PLANET_FS } from './ring_planet.js';
 
 const _pr = {};
 const SKY_SUN = new THREE.Vector3(0.06, 0.15, 0.987).normalize();     // the sun, fixed in space: close to the ring's axis, out past the open rim
@@ -664,7 +665,7 @@ export async function dressRing(level, A, put, at, rng) {
   const sc = level.scene, b0 = sc.onBeforeRender, a0 = sc.onAfterRender;
   sc.onBeforeRender = function (...a) { BEND.w = 1; return b0.apply(this, a); };       // the garage scene and the menus' other scenes stay flat
   sc.onAfterRender = function (...a) { const r = a0.apply(this, a); BEND.w = 0; return r; };
-  const d0 = level.dispose; level.dispose = function () { sc.onBeforeRender = b0; sc.onAfterRender = a0; level.dispose = d0; setBend(false); level.sky.mesh.rotation.set(0, 0, 0); level.sky.mesh.updateMatrixWorld(); return d0.apply(this, arguments); };
+  const d0 = level.dispose; level.dispose = function () { sc.onBeforeRender = b0; sc.onAfterRender = a0; level.dispose = d0; setBend(false); if (envMine && envMine.dispose) envMine.dispose(); level.sky.mesh.rotation.set(0, 0, 0); level.sky.mesh.updateMatrixWorld(); return d0.apply(this, arguments); };
   // the sky turns with the car's angle round the ring; the sun and the planet are fixed in space
   const sk = level.sky, SU = sk.uniforms, vSun = 0.79, lift = (vSun - 0.5) * Math.PI - Math.asin(SKY_SUN.y), rot = Math.atan2(SKY_SUN.x, -SKY_SUN.z);
   const XREF = tr.px[Math.round(road.sLine / ds)];
@@ -678,6 +679,22 @@ export async function dressRing(level, A, put, at, rng) {
     if ((patchT -= dt || 0.016) <= 0) { patchT = 1; patchScene(sc); }                    // smoke, skids and other shader materials created on the fly
   });
   level.onRingWrap = () => { patchT = 0; };
+  // [ring2] (visual pass) image-based light from INSIDE the ring: once the station is built, a cube capture 40 m above the
+  // floor at the start (bend on, so it holds the arch, the far side overhead and the space beyond the glass) replaces the
+  // sky-only environment. Every metal, glass and painted surface then reflects the habitat; the fragment shader turns the
+  // lookup into each surface's local frame (ringbend.js), so one capture serves the whole ring. Re-taken if the level
+  // rebuilds its environment (the sky photo arriving).
+  let envMine = null, envT = 0.6;
+  level.updaters.push((dt, t, cam) => {
+    if (!cam || (envMine && sc.environment === envMine.texture)) return;
+    if ((envT -= dt || 0.016) > 0) return; envT = 2;
+    try {
+      const pm = level.pmrem || (level.pmrem = new THREE.PMREMGenerator(level.renderer.gl)), x = cam.position.x;
+      BEND.x = x; BEND.w = 1;
+      const rt = pm.fromScene(sc, 0.02, 1, 6000, { size: 256, position: new THREE.Vector3(x, Y0 + 40, 0) });
+      BEND.w = 0; if (envMine) envMine.dispose(); envMine = rt; sc.environment = rt.texture; level.ringEnv = (level.ringEnv || 0) + 1;
+    } catch (e) { BEND.w = 0; envMine = { texture: sc.environment, dispose() {} }; console.warn('[ring2] interior environment capture failed', e); }
+  });
   // the HUD's minimap shows the lap as what it is: once round a ring (start at the bottom, the open rim on the outside)
   level.miniXY = (x, z) => { const a = (x - XREF) / RAD, r = 27 + 15 * (z - ZW) / (ZO - ZW); return [50 - r * Math.sin(a), 50 + r * Math.cos(a)]; };
 
@@ -687,11 +704,28 @@ export async function dressRing(level, A, put, at, rng) {
   // reads as one painted surface with fine seams instead of a checkerboard
   const soft = (m, k, tint) => { const img = m && m.map && m.map.image; if (!img || !img.width) return m; const W0 = Math.min(1024, img.width), [cv, g] = canvas(W0, W0); g.drawImage(img, 0, 0, W0, W0); g.fillStyle = tint; g.globalAlpha = 1 - k; g.fillRect(0, 0, W0, W0); const t = tex(cv, true); t.anisotropy = 8; m.map = t; return m; };
   const PL = TX.plate || (TX.plate = plateMaps(R)), plateMat = (rough) => { const m = new THREE.MeshStandardMaterial({ map: PL.map, normalMap: PL.normalMap, roughnessMap: PL.orm, metalnessMap: PL.orm, roughness: rough, metalness: 0.55, vertexColors: true, envMapIntensity: 0.9 }); m.normalScale.set(0.8, 0.8); return m; };
-  let hull = plateMat(1);
+  // [ring2] macro variation in the deck's own texture space: broad tone and roughness patches at ~70 m and ~260 m, so a
+  // 16 m tile never reads as a repeat across a 2 km view
+  const macro = (m, amt = 0.32, rgh = 0.25) => chainCompile(m, (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+      float rgH(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+      float rgN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(rgH(i), rgH(i + vec2(1.0, 0.0)), f.x), mix(rgH(i + vec2(0.0, 1.0)), rgH(i + vec2(1.0, 1.0)), f.x), f.y); }
+      float rgM(vec2 uv){ return rgN(uv * 0.23) * 0.55 + rgN(uv * 0.061 + 7.3) * 0.3 + rgN(uv * 1.1 + 3.1) * 0.15; }`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+      #ifdef USE_MAP
+        float rgV = rgM(vMapUv); diffuseColor.rgb *= mix(1.0 - ${amt.toFixed(2)}, 1.0 + ${(amt * 0.5).toFixed(2)}, rgV);
+      #endif`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+      #ifdef USE_MAP
+        roughnessFactor = clamp(roughnessFactor * mix(1.0 - ${rgh.toFixed(2)}, 1.0 + ${rgh.toFixed(2)}, rgM(vMapUv * 0.7 + 11.0)), 0.04, 1.0);
+      #endif`);
+  }, 'ring2macro' + amt + rgh);
+  let hull = null; try { hull = macro(await A.texMaterial('ringwall', { repeat: 0.5, vertexColors: true, envMapIntensity: 0.8 }), 0.18, 0.2); } catch (e) { /* below */ }
+  if (!hull) hull = plateMat(1); hull.name = 'ring:hull'; hull.userData.cast = true;
   if (!hull) hull = new THREE.MeshStandardMaterial({ map: HX.map, normalMap: HX.normalMap, roughnessMap: HX.orm, metalnessMap: HX.orm, aoMap: HX.orm, roughness: 1, metalness: 1, vertexColors: true }); hull.name = 'ring:hull'; hull.userData.cast = true;
-  let grassM = null; try { grassM = await A.texMaterial('grass', { vertexColors: true, envMapIntensity: 0.4 }); grassM.name = 'ring:lawn'; } catch (e) { /* the habitat keeps the deck */ }
+  let grassM = null; try { grassM = macro(await A.texMaterial('grass', { vertexColors: true, envMapIntensity: 0.4 }), 0.42, 0.15); grassM.name = 'ring:lawn'; } catch (e) { /* the habitat keeps the deck */ }
   let floorM = null, darkM = null, deckM = null;
-  floorM = plateMat(1);
+  try { floorM = macro(await A.texMaterial('ringdeck', { vertexColors: true, envMapIntensity: 0.7 }), 0.38, 0.3); floorM.name = 'ring:floor'; } catch (e) { floorM = plateMat(1); }
   if (!floorM) floorM = hull.clone(); floorM.name = 'ring:floor';
   try { darkM = await A.texMaterial('metal_rail', { color: 0x80858e, metalness: 0.85, vertexColors: true }); } catch (e) { /* below */ }
   if (!darkM) darkM = new THREE.MeshStandardMaterial({ color: 0x565b64, roughness: 0.45, metalness: 0.85, vertexColors: true }); darkM.userData.cast = true;
@@ -700,6 +734,7 @@ export async function dressRing(level, A, put, at, rng) {
   const glow = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }); glow.name = 'ring:glow';
   const blink = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }); blink.name = 'ring:blink';
   const screen = new THREE.MeshBasicMaterial({ map: TX.chev, color: new THREE.Color(2.4, 2.4, 2.4), toneMapped: false }); screen.name = 'ring:screen';
+  const water = new THREE.MeshStandardMaterial({ color: 0x18242c, roughness: 0.03, metalness: 0.3, envMapIntensity: 2.2, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }); water.name = 'ring:water';
   const glass = new THREE.MeshStandardMaterial({ color: 0x9db8d8, transparent: true, opacity: 0.1, roughness: 0.04, metalness: 0.6, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 2 }); glass.name = 'ring:glass';
   const LB = lapBoard(level), mats = { hull, dark: darkM, trim, glow, blink, screen, lap: LB.mat };
   level.updaters.push((dt, t) => { blink.color.setScalar(Math.sin(t * 2.4) > 0.55 ? 1 : 0.06); });
@@ -726,7 +761,7 @@ export async function dressRing(level, A, put, at, rng) {
   const zoneOf = (x) => { const s = sOfX(x); for (const k in zones) { const z = zones[k]; if (z && s >= z[0] && s <= z[1]) return k; } return 'misc'; };
   // ---------------------------------------------------------------- the floor
   {
-    const NCH = 40, CL = P / NCH, NU = 24, zs = [ZW]; for (let z = ZW + 10; z < ZO - 5; z += 22) zs.push(z); zs.push(ZO);
+    const NCH = 40, CL = P / NCH, NU = 24, zs = [ZW]; for (let z = ZW + 10; z < ZO - 5; z += 22) zs.push(z); zs.push(ZO, ZO + 16);   // (the deck runs on under the outer frame)
     const TU = Math.round(P / 16), TG = Math.round(P / 7), lanes = [-150, -60, 60, 150];
     for (let c = 0; c < NCH; c++) {
       const xc = X0 + (c + 0.5) * CL, zn = zoneOf(xc), lawn = grassM && (zn === 'habitat' || zn === 'deck');   // the habitat is a park: lawn from wall to glass
@@ -738,6 +773,11 @@ export async function dressRing(level, A, put, at, rng) {
         return [x, Y0 - 0.14, z, 0, 1, 0, (c + u) * TU / NCH, (z - ZW) / 16, k, k, k * 1.03];
       });
       add(g, lawn ? grassM : floorM, lawn ? 'ring:lawn' : 'ring:floor', { receive: true });
+      if (lawn) {   // [ring2] a canal along the foot of the closed wall, through the park: dark still water between stone kerbs
+        add(gridGeo(NU, 1, (u, v) => { const x = X0 + (c + u) * CL; return [x, Y0 - 0.12, ZW + 22 + v * 16, 0, 1, 0, u, v, 1, 1, 1]; }), water, 'ring:canal');
+        const K = new Part(); for (const z0 of [ZW + 21, ZW + 38]) K.cbox('hull', 0, -0.2, z0, CL, 0.35, z0 + 1, 0.1, { col: tone(0.7), t: 4 });
+        W.emit(K, frame(X0 + c * CL, Y0, 0, 1, 0));
+      }
     }
     // light rows in the floor: dots every 25 m along the four service lanes (they converge up the arch: scale)
     // service roads: two 9 m strips of dark deck that run right round, yellow edge lines, white dashes (they converge up the arch)
@@ -763,20 +803,43 @@ export async function dressRing(level, A, put, at, rng) {
     // terraces at the foot of the wall: three stepped tiers of lit windows, a rib every 63 m, a light band every 40 m above
     const tier = (D, H, u0) => { const Pt = new Part(); Pt.cbox('hull', 0, 0, 0, rib, H, D, 0.4, { col: tone(0.7), t: 8, skip: '-y' }); Pt.decal('win', [1.5, H * 0.35, D + 0.06], [rib - 1.5, H * 0.35, D + 0.06], [rib - 1.5, H * 0.35 + 3.6, D + 0.06], [1.5, H * 0.35 + 3.6, D + 0.06], u0, u0 + (rib - 3) / 14.4, [0, 0, 1]); Pt.box('glow', 0.5, H - 0.6, D - 0.1, rib - 0.5, H - 0.35, D + 0.15, { col: WH.map((v) => v * 0.6), skip: '' }); return Pt; };
     const T1 = [0, 1, 2, 3].map((k) => tier(14, 13, k * 0.27)), T2 = [0, 1].map((k) => tier(9, 26, 0.13 + k * 0.4)), T3 = tier(5, 40, 0.61);
-    const ribP = new Part(); ribP.cbox('hull', -3, 0, 0, 3, HW, 6, 0.6, { col: tone(0.6), t: 8 }); ribP.box('glow', -0.5, 44, 6.0, 0.5, HW - 6, 6.2, { col: CY.map((v) => v * 0.7), skip: '' }); ribP.box('blink', -1, HW, 1, 1, HW + 2, 4, { col: RD, skip: '' });
-    const band = new Part(); band.box('glow', 0, 0, 0, rib, 0.7, 0.5, { col: WH.map((v) => v * 0.55), skip: '' });
+    // [ring2] (visual pass) a stepped buttress at every rib: 18 m deep at the foot, 11 m to 130 m, 6 m to the top, a lit spine,
+    // service-lift shafts in its flank; between the ribs walkways at 70 / 110 / 150 m with railings and lights under them,
+    // pipe runs on brackets, louvred vents and rows of windows in the sheer wall
+    const ribP = new Part();
+    ribP.cbox('hull', -4.5, 0, 0, 4.5, 62, 18, 0.8, { col: tone(0.66), t: 8 }); ribP.cbox('hull', -3.8, 62, 0, 3.8, 130, 11, 0.7, { col: tone(0.62), t: 8 }); ribP.cbox('hull', -3, 130, 0, 3, HW, 6, 0.6, { col: tone(0.58), t: 8 });
+    ribP.cbox('dark', -4.8, 58, 0, 4.8, 62, 18.6, 0.3, { col: tone(0.4) }); ribP.cbox('dark', -4.1, 126, 0, 4.1, 130, 11.6, 0.3, { col: tone(0.4) });
+    ribP.box('glow', -0.5, 66, 11.05, 0.5, 126, 11.2, { col: CY.map((v) => v * 0.7), skip: '' }); ribP.box('glow', -0.4, 134, 6.05, 0.4, HW - 6, 6.2, { col: CY.map((v) => v * 0.6), skip: '' });
+    for (const sx of [-1, 1]) { ribP.cbox('dark', sx * 4.5 - (sx > 0 ? 0 : 2.4), 0, 6, sx * 4.5 + (sx > 0 ? 2.4 : 0), 62, 9, 0.2, { col: tone(0.35) }); ribP.box('glow', sx * 5.7 - 0.3, 4, 9.05, sx * 5.7 + 0.3, 58, 9.15, { col: WH.map((v) => v * 0.5), skip: '' }); }
+    ribP.box('blink', -1, HW, 1, 1, HW + 2, 4, { col: RD, skip: '' }); ribP.box('blink', -1, 130, 9, 1, 131.2, 11, { col: RD, skip: '' });
+    const bay = new Part(), L0 = 4.5, L1 = rib - 4.5;
+    for (const h of [70, 110, 150]) {
+      bay.cbox('dark', L0, h - 0.5, 0, L1, h, 3.2, 0.1, { col: tone(0.42) });                                          // walkway deck
+      bay.box('dark', L0, h + 1.0, 3.05, L1, h + 1.12, 3.2, { col: tone(0.5), skip: '' });                               // handrail
+      for (let x = L0 + 2; x < L1; x += 3) bay.box('dark', x, h, 3.08, x + 0.08, h + 1.0, 3.16, { col: tone(0.5), skip: '' });
+      bay.box('glow', L0 + 1, h - 0.62, 2.2, L1 - 1, h - 0.5, 2.6, { col: WH.map((v) => v * 0.55), skip: '+y' });          // strip light under it
+      const u = R(); bay.decal('win', [L0 + 3, h + 6, 0.08], [L1 - 3, h + 6, 0.08], [L1 - 3, h + 10, 0.08], [L0 + 3, h + 10, 0.08], u, u + (L1 - L0 - 6) / 16, [0, 0, 1]);
+    }
+    for (const h of [46, 49.5]) { bay.tube('dark', [L0, h, 2.2], [L1, h, 2.2], 1.1, { m: 10, col: tone(0.48) }); }
+    for (let x = L0 + 6; x < L1; x += 12) bay.cbox('dark', x - 0.3, 44.5, 0, x + 0.3, 51, 3.6, 0.1, { col: tone(0.4) });
+    for (let k = 0; k < 3; k++) { const x = L0 + 8 + k * 17, y = 180 + (k % 2) * 8; bay.decal('louv', [x, y, 0.08], [x + 9, y, 0.08], [x + 9, y + 6, 0.08], [x, y + 6, 0.08], 0, 1.5, [0, 0, 1]); }
     for (let k = 0; k < 120; k++) {
       const x = X0 + k * rib;
       emitAt(T1[k % 4], x, Y0, ZW, 0, { tint: 0.9 + 0.2 * R() }); emitAt(T2[k % 2], x, Y0, ZW, 0); emitAt(T3, x, Y0, ZW, 0);
-      emitAt(ribP, x, Y0, ZW, 0);
-      for (const h of [70, 110, 150, 190]) emitAt(band, x, Y0 + h, ZW, 0);
+      emitAt(ribP, x, Y0, ZW, 0); emitAt(bay, x, Y0, ZW, 0);
     }
     // the open rim: a parapet, then glass in a frame up to HG
     const HG = 150, mul = P / 240, rimP = new Part(), mulP = new Part();
     rimP.cbox('hull', 0, 0, -4, mul, 5.5, 0, 0.25, { col: tone(0.62), t: 6 }); rimP.box('glow', 0.4, 5.0, -4.15, mul - 0.4, 5.25, -4.0, { col: CY, skip: '' }); rimP.cbox('dark', 0, 5.5, -1.2, mul, 6.3, 0.6, 0.1, { col: tone(0.45) });
-    mulP.cbox('dark', -0.9, 5.5, -1.0, 0.9, HG, 1.0, 0.2, { col: tone(0.5) }); for (const h of [40, 75, 110]) mulP.cbox('dark', 0.9, h - 0.6, -0.5, mul - 0.9, h + 0.6, 0.5, 0.1, { col: tone(0.5) });
+    // [ring2] (visual pass) deep mullions (1.6 x 5 m, set back from the glass) and transoms; outside the glass, every second
+    // mullion carries an outer rib 14 m out with cross-bracing: the frame that holds the window against the air inside
+    mulP.cbox('dark', -0.8, 5.5, -4.6, 0.8, HG, 0.6, 0.2, { col: tone(0.46) }); mulP.box('glow', -0.12, 8, -4.65, 0.12, HG - 4, -4.6, { col: CY.map((v) => v * 0.5), skip: '' });
+    for (const h of [40, 75, 110]) mulP.cbox('dark', 0.8, h - 0.7, -2.2, mul - 0.8, h + 0.7, 0.4, 0.1, { col: tone(0.48) });
+    const outP = new Part(); outP.cbox('dark', -1.4, 0, 2, 1.4, HG + 6, 14, 0.4, { col: tone(0.36) });
+    for (let y = 10; y < HG - 20; y += 34) { outP.tube('dark', [0, y, 8], [mul * 2, y + 34, 8], 0.55, { m: 6, col: tone(0.4) }); outP.tube('dark', [0, y + 34, 8], [mul * 2, y, 8], 0.55, { m: 6, col: tone(0.4) }); }
+    outP.box('blink', -0.6, HG + 6, 7, 0.6, HG + 7, 9, { col: RD, skip: '' });
     mulP.cbox('dark', -1.2, HG - 2, -1.5, mul + 1.2, HG + 1.5, 1.5, 0.3, { col: tone(0.42) }); mulP.box('blink', -0.5, HG + 1.5, -0.5, 0.5, HG + 2.3, 0.5, { col: RD, skip: '' });
-    for (let k = 0; k < 240; k++) { const x = X0 + k * mul; emitAt(rimP, x, Y0, ZO, 0); emitAt(mulP, x, Y0, ZO, 0); }
+    for (let k = 0; k < 240; k++) { const x = X0 + k * mul; emitAt(rimP, x, Y0, ZO, 0); emitAt(mulP, x, Y0, ZO, 0); if (k % 2 === 0) emitAt(outP, x, Y0, ZO, 0); }
     for (let c = 0; c < 24; c++) {
       const g = gridGeo(10, 2, (u, v) => { const x = X0 + (c + u) * P / 24, h = 6 + v * (HG - 8); return [x, Y0 + h, ZO + 0.2, 0, 0, -1, u, v]; });
       const m = add(g, glass, 'ring:glass'); m.renderOrder = 2;
@@ -880,7 +943,7 @@ export async function dressRing(level, A, put, at, rng) {
 
   // ---------------------------------------------------------------- districts
   // a free spot beside the road: clear of every leg by `need` metres plus the footprint, on the floor, off the spoke feet and bulkheads
-  const free = (x, z, foot, need = 6) => z - foot > ZW + 22 && z + foot < ZO - 10 && !inBulk(x, foot) && !nearSpoke(x, z, foot) && dTrack(x, z) > 8 + need + foot;
+  const free = (x, z, foot, need = 6) => z - foot > ZW + 42 && z + foot < ZO - 10 && !inBulk(x, foot) && !nearSpoke(x, z, foot) && dTrack(x, z) > 8 + need + foot;
   const towerP = [], tankP = [];
   // habitat: towers of lit windows, low blocks, trees in planters
   const towerSpots = [], treeSpots = [], tankSpots = [], craneSpots = [], boxSpots = [], propTowers = [];
@@ -891,7 +954,7 @@ export async function dressRing(level, A, put, at, rng) {
       const z = rr(ZW + 30, ZO - 20), r = R();
       if (zn === 'habitat' || zn === 'deck') {
         if (r < 0.06) { const T = TOWERS[Math.floor(R() * TOWERS.length)], fr = Math.hypot(T[1], T[2]) / 2; if (free(x, z, fr + 2, 4)) propTowers.push([x, z, fr, T[0]]); }
-        else if (r < 0.5) { if (free(x, z, 3, 2)) treeSpots.push([x, z]); }
+        else if (r < 0.62 && hash(Math.floor(x / 70) * 3.1 + Math.floor(z / 70) * 7.7) > 0.38) { if (free(x, z, 3, 2)) treeSpots.push([x, z]); }   // groves, not an orchard
       } else if (zn === 'reactor' || zn === 'misc') {
         if (r < 0.012) { if (free(x, z, 26, 6)) craneSpots.push([x, z, 26, 'cool']); }
         else if (r < 0.05) { const rad = rr(6, 14); if (free(x, z, rad + 2, 4)) tankSpots.push([x, z, rad]); }
@@ -899,8 +962,8 @@ export async function dressRing(level, A, put, at, rng) {
         else if (r < 0.075) { if (free(x, z, 5, 3)) craneSpots.push([x, z, 5, 'stack']); }
         else if (r < 0.095) { if (free(x, z, 6, 3)) craneSpots.push([x, z, 6, 'rad']); }
       } else if (zn === 'dock') {
-        if (r < 0.04) { if (free(x, z, 40, 6)) craneSpots.push([x, z, 40, 'ship']); }
-        else if (r < 0.2) { if (free(x, z, 14, 4)) boxSpots.push([x, z]); }
+        if (r < 0.05) { if (free(x, z, 64, 6)) craneSpots.push([x, z, 64, 'ship']); }
+        else if (r < 0.22) { if (free(x, z, 24, 4)) boxSpots.push([x, z]); }
       } else if (zn === 'glass') {
         if (r < 0.08 && z > 120) { if (free(x, z, 2, 3)) treeSpots.push([x, z]); }
       }
@@ -911,7 +974,7 @@ export async function dressRing(level, A, put, at, rng) {
   for (const [x, z, w, d, h, kind] of thin(towerSpots, 14)) emitAt(megaPart(w, d, h, R, { kind: kind || (h > 70 ? 'tower' : null), lite }), x, Y0, z, R() < 0.5 ? 0 : Math.PI / 2);
   for (const [x, z, r] of thin(tankSpots, 8)) emitAt(tankPart(r, rr(8, 22), R), x, Y0, z, R() * TAU);
   for (const [x, z, r, kind] of thin(craneSpots, 10)) {
-    if (kind === 'ship') emitAt(shipPart(R), x, Y0, z, R() < 0.5 ? 0 : Math.PI);
+    if (kind === 'ship') { const h = R() < 0.5 ? 0 : Math.PI; W.emit(shipPart(R), frame(x, Y0, z, Math.cos(h), Math.sin(h)).multiply(new THREE.Matrix4().makeScale(1.9, 1.9, 1.9))); }   // freighters at 120 m
     else if (kind === 'stack') emitAt(stackPart(R), x, Y0, z, R() * TAU);
     else if (kind === 'cool') emitAt(coolerPart(R), x, Y0, z, R() * TAU);
     else emitAt(radiatorPart(R), x, Y0, z, R() * TAU);
@@ -919,11 +982,19 @@ export async function dressRing(level, A, put, at, rng) {
   { const byKind = {}; for (const [x, z, fr, name] of thin(propTowers, 10)) (byKind[name] || (byKind[name] = [])).push([x, Y0 - 0.1, z, R() < 0.5 ? 0 : Math.PI / 2, 1]);   // the habitat's towers (photo-textured buildings)
     for (const name in byKind) await instProp(level, A, name, byKind[name], {}); level.ringTowers = Object.values(byKind).reduce((n, l) => n + l.length, 0); }
   // the habitat's trees stand in rows of tree pits: no tree inside another tower's footprint
-  const trees = thin(treeSpots.filter(([x, z]) => !propTowers.some((T) => Math.hypot(T[0] - x, T[1] - z) < T[2] + 4)), 9);
-  if (trees.length) { const list = trees.slice(0, lite ? 160 : 520).map(([x, z]) => [x, Y0 - 0.1, z, R() * TAU, rr(1.2, 1.8)]); await instProp(level, A, R() < 0.5 ? 'city_oak' : 'city_lime', list.filter((_, i) => i % 2 === 0), { chunk: true, far: 520 }); await instProp(level, A, 'city_lime', list.filter((_, i) => i % 2 === 1), { chunk: true, far: 520 }); }
+  const trees = thin(treeSpots.filter(([x, z]) => !propTowers.some((T) => Math.hypot(T[0] - x, T[1] - z) < T[2] + 4)), 11);
+  // [ring2] (visual pass) the park's trees: scanned oaks and birches through the nature shader (leaf tint, translucency), in
+  // groves; hedges of shrubs along two gravel paths; street lamps on the paths
+  { const mix = [['oak_big', 3, 1.1, 1.6], ['oak', 2, 1.0, 1.5], ['city_oak_b', 1.4, 1.2, 1.6], ['birch_autumn', 1, 1.0, 1.4], ['pine_a', 0.5, 0.8, 1.1]], tot = mix.reduce((a, m) => a + m[1], 0);
+    let n = 0; for (const [x, z] of trees.slice(0, lite ? 200 : 620)) {
+      let r = R() * tot, m = mix[0]; for (const q of mix) { r -= q[1]; if (r <= 0) { m = q; break; } }
+      tr.project(x, z, -1, _pr); if (await put(m[0], _pr.s, x, z, R() * TAU, rr(m[2], m[3]), { y: Y0 - 0.1, range: 1500, back: 900, clear: 1 })) n++;
+      for (let k = 0, nb = R() < 0.5 ? 0 : 1 + (R() * 3 | 0); k < nb; k++) { const a = R() * TAU, d = 4 + R() * 4; await put(R() < 0.7 ? 'bush' : 'flower_bush', _pr.s, x + Math.cos(a) * d, z + Math.sin(a) * d, R() * TAU, rr(1.4, 2.4), { y: Y0 - 0.1, range: 500, back: 300, clear: 1 }); }
+    }
+    level.ringTrees = n; }
   // dock: container stacks and cranes
-  const boxes = thin(boxSpots, 14), clist = [];
-  const rtg = []; for (const [x, z] of boxes) { const h = R() < 0.5 ? 0 : Math.PI / 2, ch = Math.cos(h), sh = Math.sin(h); if (R() < 0.35) rtg.push([x, Y0, z, h - Math.PI / 2, 1]); for (let row = -1; row <= 1; row++) for (let a = -2; a < 2; a++) for (let b = 0; b < 1 + (R() * 4 | 0); b++) clist.push([x + ch * a * 6.2 - sh * row * 2.6, Y0 + b * 2.6, z + sh * a * 6.2 + ch * row * 2.6, h + Math.PI / 2, 1]); }   // (a container's long side is its local z)
+  const boxes = thin(boxSpots, 30), clist = [];
+  const rtg = []; for (const [x, z] of boxes) { const h = R() < 0.5 ? 0 : Math.PI / 2, ch = Math.cos(h), sh = Math.sin(h); rtg.push([x, Y0, z, h - Math.PI / 2, 1.3]); if (R() < 0.6) rtg.push([x + ch * 14, Y0, z + sh * 14, h - Math.PI / 2, 1.3]); const MK = new Part(); for (const [a0, a1, b0, b1] of [[-23, 23, -11, -10.6], [-23, 23, 10.6, 11], [-23, -22.6, -11, 11], [22.6, 23, -11, 11]]) MK.box('glow', a0, -0.125, b0, a1, -0.12, b1, { col: [0.7, 0.52, 0.08], skip: '-y' }); W.emit(MK, frame(x, Y0, z, ch, sh)); for (let row = -3; row <= 3; row++) for (let a = -3; a < 3; a++) for (let b = 0; b < 1 + (R() * 4 | 0); b++) clist.push([x + ch * a * 6.2 - sh * row * 2.6, Y0 + b * 2.6, z + sh * a * 6.2 + ch * row * 2.6, h + Math.PI / 2, 1]); }   // (a container's long side is its local z)
   const cKinds = ['container_a', 'container_b', 'container_q', 'container_qb'];
   if (rtg.length) await instProp(level, A, 'harbor_rtg', rtg, { chunk: true, far: 900 });   // rubber-tyred gantries straddling the stacks
   for (let k = 0; k < cKinds.length; k++) await instProp(level, A, cKinds[k], clist.filter((_, i) => i % cKinds.length === k), { chunk: true, far: 600 });
@@ -1009,35 +1080,7 @@ function buildPlanet2(level) {
   for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const p = dir.clone().multiplyScalar(DIST).addScaledVector(rt, u * rad * 1.2).addScaledVector(up, v * rad * 1.2); pos.push(p.x, p.y, p.z); uv.push(u * 1.2, v * 1.2); }
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex([0, 1, 2, 0, 2, 3]);
   const mat = new THREE.ShaderMaterial({
-    uniforms: { uSun: { value: SKY_SUN.clone() }, uRt: { value: rt }, uUp: { value: up }, uFw: { value: fw }, uTime: { value: 0 } },
-    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position = p.xyww; }',
-    fragmentShader: /* glsl */`
-      uniform vec3 uSun, uRt, uUp, uFw; uniform float uTime; varying vec2 vUv;
-      float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-      float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y); }
-      float fbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 6; i++) { s += a * noise(p); p = p * 2.03 + 7.1; a *= 0.5; } return s; }
-      void main(){
-        float r2 = dot(vUv, vUv);
-        if (r2 > 1.0) {
-          float r = sqrt(r2), a = exp(-(r - 1.0) * 40.0) * 0.6, day = smoothstep(-0.3, 0.35, dot(normalize(vUv.x * uRt + vUv.y * uUp), uSun));
-          gl_FragColor = vec4(vec3(0.45, 0.65, 1.0) * day * 1.3, a * day); return;
-        }
-        float zz = sqrt(1.0 - r2); vec3 n = normalize(vUv.x * uRt + vUv.y * uUp + zz * uFw);
-        vec3 ax = normalize(vec3(0.25, 0.93, 0.27)), e1 = normalize(uFw - ax * dot(uFw, ax)), e2 = cross(ax, e1);
-        float lat = dot(n, ax), lon = atan(dot(n, e2), dot(n, e1));
-        vec2 q = vec2(lon * 2.2 + uTime * 0.002, lat * 8.0);
-        float w = fbm(q * vec2(1.4, 1.0)), fine = fbm(q * vec2(5.0, 16.0) + w * 2.0);
-        float band = sin(lat * 26.0 + w * 3.4 + fine * 1.6);
-        vec3 col = mix(vec3(0.44, 0.33, 0.27), vec3(0.8, 0.68, 0.53), smoothstep(-0.7, 0.7, band));
-        col = mix(col, vec3(0.9, 0.86, 0.78), smoothstep(0.5, 0.95, fbm(q * vec2(2.0, 6.0) + 3.1)) * 0.6);
-        col = mix(col, vec3(0.36, 0.44, 0.58), smoothstep(0.5, 0.92, abs(lat)) * 0.7);
-        float storm = smoothstep(0.16, 0.0, length((vec2(lon, lat) - vec2(0.35, -0.3)) * vec2(1.0, 2.2))); col = mix(col, vec3(0.72, 0.38, 0.25), storm * 0.7);
-        col *= 0.8 + 0.4 * fine;
-        float ndl = dot(n, uSun), day = smoothstep(-0.05, 0.2, ndl) * (0.15 + 0.85 * max(ndl, 0.0));
-        vec3 c = col * day * pow(zz, 0.4) * 1.6;
-        c += vec3(0.38, 0.6, 1.0) * pow(1.0 - zz, 3.0) * smoothstep(-0.25, 0.35, ndl) * 0.9;
-        gl_FragColor = vec4(c, 1.0);
-      }`,
+    uniforms: planetUniforms(SKY_SUN, rt, up, fw), vertexShader: PLANET_VS, fragmentShader: PLANET_FS,
     transparent: true, depthWrite: false, depthTest: true, fog: false, toneMapped: true,
   });
   mat.userData.noBend = true;

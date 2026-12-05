@@ -61,6 +61,7 @@ try {
       };
     }, look);
     await p.waitForTimeout(1600);
+    if (!args.includes('--hud')) await p.evaluate(() => { for (const el of document.querySelectorAll('body *')) if (el.tagName !== 'CANVAS' && !el.querySelector('canvas')) el.style.setProperty('display', 'none', 'important'); });   // menus, HUD, the phone-pairing QR
     const buf = await p.screenshot({ type: 'jpeg', quality: 88 });
     fs.writeFileSync(`${out}/ring_${s}${look ? '_' + look : ''}.jpg`, buf);
     const perf = await p.evaluate(() => { const r = window.__game.renderer, i = r.gl.info; return { calls: i.render.calls, tris: i.render.triangles, q: r.qualityName }; });

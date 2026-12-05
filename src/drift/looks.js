@@ -51,10 +51,12 @@ export const LOOKS = legacy ? {} : {
     envTint: [0.9, 0.97, 1.08], envSat: 0.8, sunRays: 0.8, rayAir: 160, roadGloss: 0.2, shadowTint: [-0.006, 0.002, 0.012], highTint: [0.02, 0.01, -0.01] },
   // [ring2] inside the ring station: the light keeps one local direction all round the ring (ringbend.js turns it per fragment),
   // in through the open rim at 36 deg; the air in the ring hazes the far side blue-grey; the sky is space (no flare off a sun that is not there)
-  ring: { ...NEUTRAL, sunDir: sun(25, 36), sunIntensity: 5.4, sunColor: 0xfff3e4, ambient: 1.25, hemiSky: 0xa6b2cc, hemiGround: 0x5a6070, envIntensity: 0.6,
-    fogColor: 0x8d9ab6, fogSun: 0xcfd6e2, fogDensity: 0, fogFalloff: 0.00001, fogUniform: 0.00038, fogSunAmt: 0.2, fogSunPow: 6, fogMax: 0.8, haze: 0.6, rays: 0,
-    bloom: [0.24, 0.6, 1.0], bloomClamp: 20, exposure: 0.85, saturation: 1.06, contrast: 1.12, wetReflect: 0, roadWet: 0, roadGloss: 0.35,
-    ae: 0.4, aeRef: 0.06, aeMin: 0.6, aeMax: 1.8, flare: 0, flareStreak: 0, flareLamps: 0.5 },
+  // (visual pass) a harder, warmer sun and a dimmer, neutral fill for contrast; the haze thickens with distance so the far
+  // side of the ring, 1-2.4 km away and overhead, fades into pale blue air like O'Neill-cylinder concept art
+  ring: { ...NEUTRAL, sunDir: sun(25, 36), sunIntensity: 6.6, sunColor: 0xffeedc, ambient: 0.75, hemiSky: 0x9eaac2, hemiGround: 0x6a655c, envIntensity: 0.55,
+    fogColor: 0xa9bcd8, fogSun: 0xe8e2d4, fogDensity: 0, fogFalloff: 0.00001, fogUniform: 0.00062, fogSunAmt: 0.35, fogSunPow: 5, fogMax: 0.9, haze: 0.8, hazeIso: 0.2, rays: 0,
+    bloom: [0.32, 0.6, 1.0], bloomClamp: 24, exposure: 0.9, saturation: 1.1, contrast: 1.18, shadowTint: [0.0, 0.004, 0.012], highTint: [0.015, 0.008, -0.005], wetReflect: 0, roadWet: 0, roadGloss: 0.3,
+    ae: 0.45, aeRef: 0.07, aeMin: 0.6, aeMax: 1.6, flare: 0, flareStreak: 0, flareLamps: 0.5 },
   // race day at the circuit (shares the valley's terrain): a clear bright afternoon, high sun, crisp shadows, blue sky fill,
   // light summer haze. No sky photo exists for it, so the procedural sky is set here too.
   circuit: { ...NEUTRAL, sunDir: sun(35, 52), sunIntensity: 6.2, sunColor: 0xfff1dc, ambient: 1.2, hemiSky: 0xa9c4ee, hemiGround: 0x6d6a58, envIntensity: 0.55,

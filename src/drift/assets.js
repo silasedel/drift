@@ -56,6 +56,8 @@ export const TEX_SETS = {
   sand_ripple: { tile: 4, px: 1024, h: true },   // wind-rippled drift sand
   snow_dirty: { tile: 3, px: 1024, h: true },   // plowed roadside snow, gritty and grey
   hull: { tile: 4, px: 1024, h: true },   // pale station hull plating (4 m tile, 256 px/m); arm B = bare-metal plates and fasteners
+  ringdeck: { tile: 16, px: 2048 },   // [ring2] THE RING's deck: painted plates worn to rusty steel at the seams, grates, hazard paint, oil and tire marks (tools/env/scripts/build_ring_tex.py, ambientCG MetalPlates013)
+  ringwall: { tile: 12, px: 2048 },   // [ring2] THE RING's painted wall plating with grime streaks (build_ring_tex.py, ambientCG Concrete034)
   basalt: { tile: 6, px: 1024, h: true },   // [isl] near-black vesicular basalt (tools/env/scripts/build_volcanic.py)
   cinder: { tile: 3, px: 1024, h: true },   // [isl] dark scoria, ash and lava rubble
   sidewalk: { tile: 2.4, px: 1024 },   // [city] scored concrete sidewalk slabs (Poly Haven concrete_pavement, CC0)
