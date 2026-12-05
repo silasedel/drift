@@ -104,7 +104,7 @@ export class Sky {
             if (zk > 0.0) { vec3 zc = vec3(0.0); for (int i = 0; i < 12; i++) { float u = (float(i) + 0.5) / 12.0; zc += texture2D(uPano, vec2(u, min(puv.y, 0.9))).rgb + texture2D(uPano, vec2(u, min(puv.y, 0.9) - 0.03)).rgb; } pc = mix(pc, zc / 24.0, zk * zk * (3.0 - 2.0 * zk)); }
             pc = pow(pc, vec3(2.2)) * 1.6 * uPanoGrade.x; // sRGB → linear, lifted for HDR
             pc = max(mix(vec3(dot(pc, vec3(0.2126, 0.7152, 0.0722))), pc, uPanoGrade.y), vec3(0.0));   // [atmo] per-map gain / saturation of the photo
-            col = mix(col, pc + uSunColor * pow(sd, 400.0) * 3.0, uPanoMix * smoothstep(-0.25, 0.02, h));
+            col = mix(col, pc + uSunColor * pow(sd, 400.0) * 3.0, uPanoMix * max(smoothstep(-0.25, 0.02, h), uSunOver.w));   // [ring5] uSunOver.w (env.panoFull): the photo all round, no procedural lower sky (space seen from inside a station)
             // [sak] the photo dissolves into the haze colour of the far fog (the same blurred horizon strip) over the last degrees
             // above the horizon, and below it the sky is that colour: the land / sea / far clip meet the sky without a line
             if (uHz.x > 0.0) {
@@ -177,7 +177,7 @@ export class Sky {
     u.uOver.value.set(env.cloudOver ?? 0, env.cloudOverScale ?? 1, env.cloudOverSpeed ?? 0.004, 0);
     u.uHz.value.y = (env.skyHazeBand ?? 2) * Math.PI / 180;
     u.uPanoGrade.value.set(env.panoGain ?? 1, env.panoSat ?? 1, env.skyAureole ?? 0, env.skyAureoleW ?? 6);   // [atmo]
-    u.uSunOver.value.set(env.sunOverPano ?? 0, env.sunOverGlow ?? (env.sunOverPano ?? 0), env.sunOverSize ?? 0.55, 0);   // [cc] off unless a map asks
+    u.uSunOver.value.set(env.sunOverPano ?? 0, env.sunOverGlow ?? (env.sunOverPano ?? 0), env.sunOverSize ?? 0.55, env.panoFull ? 1 : 0);   // [cc] off unless a map asks
     if (env.nebulaA !== undefined) u.uNebulaA.value.set(env.nebulaA);
     if (env.nebulaB !== undefined) u.uNebulaB.value.set(env.nebulaB);
   }

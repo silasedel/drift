@@ -1,5 +1,6 @@
 // [ring2] Screenshots of THE RING from points along the lap (muted headless Chromium; take /tmp/dw_headless.lock first).
 //   node dev/ring_shot.mjs <port> <outDir> [s,s,...] [--look=up|back] [--w=1600 --h=900] [--q=medium]
+//   --look=out: from the car out through the glass toward the sun (space must stay black-blue) [ring5]
 // Each shot parks the car at lap distance s (metres from the line), lets a few frames settle and saves <outDir>/ring_<s>.jpg.
 import { chromium } from 'playwright-core';
 import fs from 'node:fs';
@@ -19,7 +20,7 @@ try {
   await p.evaluate(() => window.__game.start('ring'));
   await p.waitForFunction(() => ['countdown', 'play'].includes(window.__game.state), null, { timeout: 240000 });
   if (!args.includes('--hud')) await p.addStyleTag({ content: 'body > *:not(canvas) { visibility: hidden !important; } canvas { visibility: visible !important; }' });
-  console.log('loaded in', ((Date.now() - t0) / 1000).toFixed(1), 's', JSON.stringify(await p.evaluate(() => window.__game.level.ringStats)));
+  console.log('loaded in', ((Date.now() - t0) / 1000).toFixed(1), 's', JSON.stringify(await p.evaluate(() => window.__game.level.ringStats)), JSON.stringify(await p.evaluate(() => [window.__game.level.ringTowers, window.__game.level.ringTrees, window.__game.level.ringPark])));
   if (args.includes('--perf')) {   // the project's laptop bench (dev/perf_bench.js): GPU ms per frame per tier, five points round the lap
     const r = await p.evaluate(async () => { const P = await import('/dev/perf_bench.js'); return await P.run({ tiers: ['medium', 'mhigh', 'high'], pr: 1, frames: 16 }); });
     console.log('perf', JSON.stringify(r, null, 0).slice(0, 3000));
@@ -56,6 +57,7 @@ try {
         const c = this.camera, v = this.veh, f = [Math.sin(v.h), Math.cos(v.h)];
         if (look === 'up') { c.position.set(v.x - f[0] * 7, v.y + 1.6, v.z - f[1] * 7); c.lookAt(v.x + f[0] * 30, v.y + 34, v.z + f[1] * 30); c.fov = 75; }
         else if (look === 'high') { c.position.set(v.x - f[0] * 60, v.y + 45, v.z - f[1] * 60); c.lookAt(v.x + f[0] * 200, v.y + 40, v.z + f[1] * 200); c.fov = 70; }
+        else if (look === 'out') { c.position.set(v.x, v.y + 2, v.z); c.lookAt(v.x + 60, v.y + 60, v.z + 100); c.fov = 70; }   // [ring5] out through the glass toward the sun
         else if (look === 'side') { c.position.set(v.x + f[1] * 9 - f[0] * 3, v.y + 1.4, v.z - f[0] * 9 - f[1] * 3); c.lookAt(v.x, v.y + 0.8, v.z); c.fov = 50; }
         c.updateProjectionMatrix();
       };

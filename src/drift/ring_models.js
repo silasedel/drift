@@ -57,7 +57,7 @@ export function ringModel(gl, name) {
 }
 
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
-/** list: [[x, y, z, yaw, scale]] → instanced, bucketed along x. o: { cast, bucket (m), glow (emissive from the colour map), tint } */
+/** list: [[x, y, z, yaw, scale]] → instanced, bucketed along x. o: { cast, bucket (m), glow (emissive from the colour map), tint, mat (fn(material clone)) } */
 export async function ringInstances(level, root, name, list, o = {}) {
   if (!list.length) return 0;
   const M = await ringModel(level.renderer.gl, name); if (!M) return 0;
@@ -67,6 +67,7 @@ export async function ringInstances(level, root, name, list, o = {}) {
     let m = p.material;
     if (o.glow) { m = m.clone(); m.emissive = new THREE.Color(o.glowColor ?? 0xffd2a0); m.emissiveMap = m.map || null; m.emissiveIntensity = o.glow; }
     if (o.tint) { m = m === p.material ? m.clone() : m; m.color = new THREE.Color(o.tint); }
+    if (o.mat) { m = m === p.material ? m.clone() : m; o.mat(m); }   // [ring5] a per-model material fix-up (e.g. the destroyers' dark, specular-less paint)
     return m;
   });
   for (const items of buckets.values()) M.parts.forEach((p, pi) => {
