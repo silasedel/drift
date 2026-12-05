@@ -293,7 +293,7 @@ if (!legacy) LOOKS.highland = { ...NEUTRAL, sunDir: sun(8, 27), sunIntensity: 5.
   // sand toward the sun), now ~30 %; the sun's haze neutral grey-white like the sky round the sun (it was cream, the sky is not)
   fogColor: 0x76859a, fogSun: 0xd4d3cd, fogDensity: 0.00007, fogFalloff: 0.006, fogUniform: 0.00003, fogSunAmt: 1.0, fogSunPow: 7, fogMax: 0.7,
   mist: 0.00015, mistFall: 0.03, mistBase: -30, mistColor: 0x949fab,
-  haze: 1.5, hazeIso: 0.16, hazeNoise: 0.5, hazeNoiseScale: 30, hazeWind: [1.4, 0.5],
+  haze: 0.8, hazeIso: 0.12, hazeNoise: 0.5, hazeNoiseScale: 30, hazeWind: [1.4, 0.5],   // [hlpolish2] haze 1.5 -> 0.8: its in-scatter washed everything past ~2.6 km (the far shore) to the same warm tan as the sky
   sunRays: 1.9, rayAir: 220, bloom: [0.1, 0.7, 1.0], bloomClamp: 14, flare: 0.5, flareStreak: 0.4,
   // [hlpolish] the grade toward the card art (load_highland.jpg): deeper contrast, the heather and bracken colour back, warm
   // light on the hills against cool slate shadows

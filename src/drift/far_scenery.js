@@ -63,6 +63,9 @@ export function farMountains(level, o = {}) {
   };
   const pos = new Float32Array(NA * NR * 3), col = new Float32Array(NA * NR * 3), idx = [], hs = new Float32Array(NA * NR);
   for (let j = 0; j < NR; j++) for (let i = 0; i < NA; i++) hs[j * NA + i] = H(i / NA * Math.PI * 2, radii[j], i);
+  // [hlpolish2] o.spire (m): no lone spikes. Any point standing more than this over the mean of its eight neighbours is pulled
+  // down to it (four passes): the ridged noise left the odd sharp cone in the foothills
+  if (o.spire) for (let pass = 0; pass < 4; pass++) { const t = hs.slice(); for (let j = 1; j < NR - 1; j++) for (let i = 0; i < NA; i++) { let a = 0; for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) if (dj || di) a += t[(j + dj) * NA + (i + di + NA) % NA]; a /= 8; if (t[j * NA + i] > a + o.spire) hs[j * NA + i] = a + o.spire; } }
   for (let pass = 0; pass < (o.smooth ?? 1); pass++) { const t = hs.slice(); for (let j = 1; j < NR - 1; j++) for (let i = 0; i < NA; i++) { let a = 0; for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) a += t[(j + dj) * NA + (i + di + NA) % NA] * (dj || di ? 1 : 4); hs[j * NA + i] = a / 12; } }   // no needles: soft passes ([hlpolish] o.smooth: more of them, no lone cones)
   for (let j = 0; j < NR; j++) for (let i = 0; i < NA; i++) { const a = i / NA * Math.PI * 2, r = rAt(i, radii[j]); pos.set([cx + Math.cos(a) * r, hs[j * NA + i], cz + Math.sin(a) * r], (j * NA + i) * 3); if (j) { const i1 = (i + 1) % NA, A0 = (j - 1) * NA + i, B0 = (j - 1) * NA + i1, C0 = j * NA + i, D0 = j * NA + i1; idx.push(A0, B0, C0, B0, D0, C0); } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
