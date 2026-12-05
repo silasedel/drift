@@ -445,8 +445,9 @@ async function buildViewpoint(level, A, V) {
   // gorge on the other (both corners of the bulb have the abutments' rock banks beside them: the view is ahead)
   const sO = -sd, sB = B.sc + 7, ex = road.pose(sB, sO * rwAt(sB), {}), d = (rwAt(sB + 1) - rwAt(sB - 1)) / 2, hB = tr.heading(sB);
   let nx = -(d * Math.sin(hB) + sO * Math.cos(hB)), nz = -(d * Math.cos(hB) - sO * Math.sin(hB)); const nl = Math.hypot(nx, nz) || 1; nx /= nl; nz /= nl;   // the edge's outward normal
-  const bx = ex.x + nx * 1.5, bz = ex.z + nz * 1.5, ST = tr.steps || [], cm = road.pose(ST.length > 1 ? (ST[0].s + ST[ST.length - 1].s) / 2 : B.s1 + 80, 0, {}), fx = cm.x - bx, fz = cm.z - bz;
+  const bp = road.pose(B.sc + 5, sd * (rwAt(B.sc + 5) - 1.1), {}), bx = bp.x, bz = bp.z, ST = tr.steps || [], cm = road.pose(ST.length > 1 ? (ST[0].s + ST[ST.length - 1].s) / 2 : B.s1 + 80, 0, {}), fx = cm.x - bx, fz = cm.z - bz;
   out.bench = await instProp(level, A, 'fu_bench', [[bx, road.surface(bx, bz, sB, S).y + 0.02, bz, Math.atan2(fz, -fx), 1, null, sB]], {});
+  level.solids.push({ x: bx, z: bz, r: 0.8, rigid: true });   // the bench is solid
   out.benchFacing = Math.round(((Math.atan2(fx, fz) - hB) * 180 / Math.PI + 540) % 360 - 180);   // deg from the road's heading (+ left)
   out.bin = await instProp(level, A, 'fu_trashcan', [at(B.sc + 3.3, 0.8, 0)], {});
   out.bulb = { R: B.R, sc: Math.round(B.sc - road.sStart) };
