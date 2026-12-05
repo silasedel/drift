@@ -22,6 +22,22 @@
 // card, the mode toggle and the cheat box. true brings the whole career economy back exactly as it was (the career save
 // bucket, money and owned parts are kept untouched while it is off).
 export const ECONOMY_ON = false;
+// [modshop] THE PROGRESSION SWITCH. true: driving earns REP (drift points, medals, personal bests, timed laps) and REP levels
+// unlock the MOD SHOP's steps (modtiers.js tier: 1 street from the start, 2 sport, 3 race, 4 pro = engine swaps and the
+// biggest power adders). No money is involved. false: every step is open.
+export const PROGRESSION_ON = true;
+// REP to reach level 1..4 (STREET, SPORT, RACE, PRO). A drift run pays about its money payout / 10 plus 15 per medal star:
+// ~60-200 a run on the easy maps (dev/economy.mjs: a typical hour is ~100k points), so SPORT after a few runs, RACE after a
+// solid session, PRO after a few hours.
+export const REP_LEVELS = [0, 300, 1500, 4000];
+export const LEVEL_NAMES = ['STREET', 'SPORT', 'RACE', 'PRO'];
+export function repLevel(rep) {
+  rep = Math.max(0, rep || 0); let lv = 1; for (let i = 0; i < REP_LEVELS.length; i++) if (rep >= REP_LEVELS[i]) lv = i + 1;
+  const lo = REP_LEVELS[lv - 1], hi = REP_LEVELS[lv] ?? null;
+  return { level: lv, name: LEVEL_NAMES[lv - 1], rep, lo, hi, frac: hi === null ? 1 : (rep - lo) / (hi - lo) };
+}
+/** REP for a finished run: its payout (money mode or not) / 10, 15 per medal star */
+export const runRep = (pay, stars = 0) => Math.round(((pay && pay.total) || 0) / 10 + 15 * Math.max(0, stars || 0));
 export const START_CAR = 's13';
 export const START_MONEY = 2500;            // a new player: enough for a first couple of bolt-ons
 export const WELCOME_MONEY = 5000;          // an existing save: this plus one payout for each personal best already set
@@ -175,9 +191,11 @@ export const PARTS = [
   { id: 'w2', slot: 'weight', name: 'Carbon Panels', desc: 'Stripped, carbon hood and trunk, lighter seats. About 8% lighter.', price: 2500, ok: road, fx: { mass: 0.92, cg: 0.005 } },
   { id: 'w3', slot: 'weight', name: 'Full Race Diet', desc: 'Carbon doors, polycarbonate windows, no comfort at all. About 12% lighter.', price: 6000, ok: road, fx: { mass: 0.88, cg: 0.01 } },
   // ---- aero (visible on the car)
-  { id: 'streetwing', slot: 'wing', name: 'Street Wing', desc: 'A small carbon wing on short stands. A touch of rear downforce.', price: 600, ok: (I) => road(I) && !I.winged, fx: { look: 'street', cl: 0.14, clR: 1, cd: 0.015 } },
+  { id: 'streetwing', slot: 'wing', name: 'Lip Spoiler', desc: 'A subtle body-colored lip along the trunk lid\'s edge.', price: 600, ok: (I) => road(I) && !I.winged, fx: { look: 'street', cl: 0.05, clR: 1, cd: 0.004 } },
+  { id: 'ducktail', slot: 'wing', name: 'Ducktail', desc: 'A sculpted body-colored ducktail grown out of the trunk lid.', price: 800, ok: (I) => road(I) && !I.winged, fx: { look: 'duck', cl: 0.1, clR: 1, cd: 0.01 } },
   { id: 'gtwing', slot: 'wing', name: 'GT Wing', desc: 'A carbon wing on aluminum stands. Real rear downforce at speed.', price: 900, ok: (I) => road(I) && !I.winged, fx: { look: 'gt', cl: 0.3, clR: 1, cd: 0.03 } },
   { id: 'swan', slot: 'wing', name: 'Swan-Neck Wing', desc: 'A big time-attack wing hung from the top. The most downforce.', price: 1400, ok: (I) => road(I) && !I.winged, fx: { look: 'swan', cl: 0.42, clR: 1, cd: 0.04 } },
+  { id: 'twinwing', slot: 'wing', name: 'Time-Attack Wing', desc: 'A dual-element wing on swan necks: a flap over the main plane. The most downforce.', price: 2200, ok: (I) => road(I) && !I.winged, fx: { look: 'twin', cl: 0.5, clR: 1, cd: 0.05 } },
   { id: 'lip', slot: 'lip', name: 'Front Lip', desc: 'A carbon splitter under the bumper.', price: 300, ok: road, fx: { look: 'lip', cl: 0.06, clR: 0, cd: 0.005 } },
   { id: 'skirts', slot: 'skirts', name: 'Side Skirts', desc: 'Carbon extensions under the sills.', price: 400, ok: road, fx: { look: 'skirts', cl: 0.02, clR: 0.5 } },
   { id: 'diff', slot: 'diffuser', name: 'Rear Diffuser', desc: 'Carbon strakes under the rear bumper.', price: 600, ok: road, fx: { look: 'diffuser', cl: 0.08, clR: 0.7 } },
@@ -214,6 +232,9 @@ for (const w of SWAPS) PARTS.push({ id: 'sw_' + w.id, slot: 'swap', name: w.name
   ok: (I) => !I.race && !I.ev && I.front && I.orig !== w.id, fx: { swap: w.id, snd: {} } });
 PARTS.push({ id: 'fmic', slot: 'fmic', name: 'Front-Mount Intercooler', desc: 'A big bar-and-plate core behind the bumper: cooler intake air, +4% on boost. Visible through the grille.', price: 1100, ok: (I) => !I.race && !I.ev && I.turbo, fx: { pb: 1.04, tb: 1.03, look: 'fmic' } });
 export const PART = Object.fromEntries(PARTS.map((p) => [p.id, p]));
+// [modshop] parts taken out of the shop (the user: "remove all the useless stuff like tow hooks..."): an old save that still
+// lists one keeps the entry, harmlessly ignored (no look, no physics, never shown)
+export const RETIRED = new Set(['hooks', 'flaps', 'vortex', 'glowBlue', 'glowPink', 'glowGreen', 'tint20', 'tint5', 'smoked']);
 export const partPrice = (p, carId) => Math.round(p.price * partScale(carId) / 10) * 10;
 export const partsFor = (I) => PARTS.filter((p) => p.ok(I));
 /** stock description of a slot on this car (what is fitted before any part) */
@@ -231,7 +252,7 @@ export function stockText(slot, I) {
 // installed = { slot: partId }; stock = buildSpec(car) (the stock spec: boost curve, drag, gears). Returns the mods object
 // for cars.js buildSpec(car, mods), or null for a stock car.
 export function modSpec(car, installed, stock, I, tv = null) {
-  const ids = Object.values(installed || {}).filter((id) => PART[id]); if (!ids.length) return null;
+  const ids = Object.values(installed || {}).filter((id) => PART[id] && !RETIRED.has(id)); if (!ids.length) return null;
   const w = swapOf(installed), sp0 = car.spec || {}, fx = ids.map((id) => PART[id].fx);
   // [career] an engine swap: the new engine's book figures, curve and voice; the car gains or sheds the difference in
   // engine weight, over the front axle (front-engine cars only)
@@ -269,7 +290,12 @@ export function modSpec(car, installed, stock, I, tv = null) {
   if (has('angle') && T0.steer) { real.kit = T0.steer; real.lock = Math.min(55, T0.steer - 8); }
   if (!turbo) { p *= pb; t *= tb; pb = tb = 1; }
   if (turbo) { spec.turbo = true; tune.boostLow = Math.max(0.3, Math.min(1, boostLow / tb)); }
-  const P = p * pb, T = t * tb;
+  let P = p * pb, T = t * tb;
+  // [modshop] diminishing returns on power (balance: a fully built car stays itself): the total gain over the car's own stock
+  // power, swap included, eases into a ceiling that is lower for an already strong car (+90% for a 140 kW car, +65% at
+  // 300 kW, +35% at 500 kW, +8% from 700 kW). Power and torque scale together, so the curve's shape (lag, peak) is kept.
+  { const kw0 = sp0.powerKW || stock.powerKW || 150, G = (sp.powerKW || stock.powerKW || kw0) * P / kw0 - 1;
+    if (G > 0) { const cap = Math.min(0.9, Math.max(0.08, 1.1 - 0.0015 * kw0)), k = (1 + cap * Math.tanh(G / cap)) / (1 + G); P *= k; T *= k; } }   // [modshop] hypercars (700 kW+) gain ~8%: they are traction-limited already, more only spins the tires
   if (P !== 1) spec.powerKW = (sp.powerKW || stock.powerKW) * P;
   if (T !== 1) spec.torqueNm = (sp.torqueNm || stock.torqueNm) * T;
   if (rl) spec.redline = (sp.redline || stock.redline) + rl;
@@ -313,12 +339,19 @@ export function modSpec(car, installed, stock, I, tv = null) {
 }
 
 // ---------------------------------------------------------------------------------------------------- parts -> sound
-/** audio.js setCar({ mod }): { gain dB, raw 0..1, crackle x, pops x, intake x, lope x, turbo {..} | turboK {..}, sc [ratio, level], scK } */
+/** audio.js setCar({ mod }): { gain dB, raw 0..1, crackle x, pops x, intake x, lope x, turbo {..} | turboK {..}, sc [ratio, level], scK,
+ *  induction 'sc' | 'turbo', blower 'screw' | 'centri' } */
 export function voiceMod(installed) {
   const out = { gain: 0, raw: 0, crackle: 1, pops: 1, intake: 1, lope: 1 };
   let any = false;
   for (const id of Object.values(installed || {})) {
     if (PART[id] && PART[id].fx.swap) { const w = SWAP[PART[id].fx.swap]; out.swap = { sound: w.sound, engine: w.engine, cylinders: w.cyl, idle: w.idle, turbo: w.turbo, name: w.full }; any = true; }
+    // [scwhine] the induction type, keyed on what the part IS (fx.kit / its voice), not on its id, so renamed or tiered
+    // parts keep their sound: 'sc' = a blower (fx.kit 'sc', a blower voice or a pulley), 'turbo' = a turbo kit or upgrade;
+    // blower: 'screw' (roots / twin-screw, the default) or 'centri' (centrifugal) from fx.blower or the voice's blower
+    const fx = PART[id] && PART[id].fx, sn = fx && fx.snd;
+    if (fx && (fx.kit === 'sc' || (sn && (sn.sc || sn.scK)))) { out.induction = 'sc'; out.blower = fx.blower || (sn && sn.blower) || out.blower || 'screw'; any = true; }
+    else if (fx && (fx.kit === 'small' || fx.kit === 'large' || fx.turbo || (sn && (sn.turbo || sn.turboK))) && out.induction !== 'sc') { out.induction = 'turbo'; any = true; }
     const s = PART[id] && PART[id].fx.snd; if (!s) continue; any = true;
     out.gain += s.gain || 0; out.raw = Math.max(out.raw, s.raw || 0); out.crackle *= s.crackle || 1; out.pops *= s.pops || 1; out.intake *= s.intake || 1; out.lope *= s.lope || 1;
     if (s.turbo) out.turbo = s.turbo; if (s.turboK) out.turboK = s.turboK; if (s.sc) out.sc = s.sc; if (s.scK) out.scK = s.scK;
@@ -329,12 +362,18 @@ export function voiceMod(installed) {
 export function looks(installed) {
   const L = { drop: 0 };
   for (const id of Object.values(installed || {})) {
+    if (RETIRED.has(id)) continue;
     const f = PART[id] && PART[id].fx; if (!f) continue;
     if (f.drop) L.drop = f.drop;
+    // [modshop] what the tires and the suspension look like: the compound's profile and tread, coilovers' camber
+    if (id === 'tSport') L.tire = 'sport'; if (id === 'tDrift') L.tire = 'drift'; if (id === 'tSemi') L.tire = 'semi'; if (id === 'tStreet') L.tire = 'street';
+    if (id === 'coilS') L.camber = Math.max(L.camber || 0, 1.2); if (id === 'coilT') L.camber = Math.max(L.camber || 0, 2.6); if (id === 'angle2') L.camber = Math.max(L.camber || 0, 3);
     if (f.look) L[PART[id].slot] = f.look;
     if (f.rim) L.rim = f.rim; if (f.rimModel) L.rimModel = f.rimModel;
     if (f.tip) L.tip = f.tip;
     if (f.tint) L.tint = f.tint; if (f.tails) L.tails = f.tails; if (f.glow) L.glow = f.glow;
+    if (id === 'catback' && !L.tip) L.tip = 'big'; if (id === 'straight' && !L.tip) L.tip = 'ti';   // [modshop] a new exhaust brings its own tips (a fitted tips part wins)
+    if (id === 'brk1') L.caliper = '#c41e2a'; if (id === 'brk2') L.caliper = '#d9a21b';   // [modshop] big brakes: red, race brakes: gold calipers
     if (f.kit === 'small' || f.kit === 'large') L.fmic = 'fmic';   // a turbo kit comes with its front-mount intercooler
   }
   return L;
@@ -422,7 +461,24 @@ export class Career {
     if (!carIds.includes(C.car)) C.car = START_CAR;
     if (existed) this.starterV2(); else save.starterV2 = 1;   // a new player starts in the stock starter
     if (!ECONOMY_ON) this.mergeFree();
+    if (save.rep == null) save.rep = 0;
   }
+  // [modshop] REP: kept whatever the switches say; an existing player is credited once with what their records would have
+  // earned (each personal best's run and medals, each circuit's best lap), so nobody starts over
+  backfillRep(maps) {
+    const save = this.save; if (save.repV) return 0; save.repV = 1;
+    let n = 0;
+    for (const m of maps) {
+      const b = (save.bests || {})[m.id]; if (b && b.score) n += runRep(driftPay(m, b.score, false), b.stars);
+      const lb = (save.lapBests || {})[m.id]; if (lb && lb.time) n += Math.round((LAP_PAY[lapTier(m.id, lb.time) || 'lap'] || 0) / 10);
+    }
+    save.rep = (save.rep || 0) + n; return n;
+  }
+  get rep() { return this.save.rep || 0; }
+  get level() { return repLevel(this.rep); }
+  addRep(n) { n = Math.max(0, Math.round(n || 0)); const before = this.level.level; this.save.rep = this.rep + n; return { n, up: this.level.level > before }; }
+  /** can a step of this tier be fitted (modtiers.js); a step already fitted stays fitted whatever the level */
+  unlocked(tier) { return !PROGRESSION_ON || (tier || 0) <= this.level.level; }
   // [uiv2] the starter used to be a built drift car (2-way LSD, a 52 deg angle kit, a GT wing on the model). It is a stock
   // street 180SX now and those became parts: a player who already had it gets them fitted (and, in career, owned), once,
   // in both save buckets, so their car keeps its wing and drift hardware. A slot they had already filled is left alone.

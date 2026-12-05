@@ -37,12 +37,12 @@ export function vineMap({ S, A, course, ends, terrain, common, sun, LEVELS, MAPS
   const POST = [S(130, { g: -0.5 }), A(160, -30), S(70)];
   const B = VINE_BRIDGE;
   // the village hill: the ground inside the sweeper rises 20 m within 40 m of the road shelf (a hilltop), outside it falls away
-  const borgo = { w: 13, rim: 21, run: 40, mamp: 0, rough: 0.2, dropR: 9, cliffW: 26 };
+  const borgo = { w: 13, rim: 20, run: 64, mamp: 0, rough: 0.2, dropR: 9, cliffW: 26 };   // [vine2] run 40 -> 64, rim 21 -> 20: the hill inside the sweeper rose ~52 % and its face read as a bare pale cut from the exit; now ~31 %, a grassed slope (this map's track params only)
   const open = { w: 16, rim: 26, run: 150, mamp: 0.35, rough: 0.4, dropR: 0, cliffW: 4 };
   return {
     id: 'vine', name: 'VINEYARD HILLS', sub: 'Tuscan wine country', difficulty: 'EASY', song: null, like: 'valley', audioLike: 'valley', backdrop: 'vine',   // [art] the user's strip (backdrop.js)
     env: { ...MAPS.valley.env, skyPhoto: 'cota', sunDir: sun(-62, 17) },
-    biome: { ...MAPS.valley.biome, ...common, warp: 0.1, wallRough: 2.2, terraceH: 0, mtnAmp: 150, rimFar: 70, riverDepth: 0, tree: { thresh: 2, slopeMax: 0, line: 0 } },
+    biome: { ...MAPS.valley.biome, ...common, warp: 0.1, wallRough: 2.2, terraceH: 0, mtnAmp: 70, rimFar: 55, riverDepth: 0, tree: { thresh: 2, slopeMax: 0, line: 0 } },
     terrain: { ...terrain, margin: 460 }, shadowExtent: 75,
     road: { closureProps: false, barrier: 'guardrail', railOffset: 2.4, railMode: () => 'hide', shoulder: 'grass', centre: 'dash', lineColor: 0xe6e2d6, kerbs: false, cornerMaxR: 130,
       ...ends(PRE, POST), tex: { asphalt: 'asphalt', rail: 'metal_rail', concrete: 'concrete' } },
@@ -73,9 +73,13 @@ export function vineMap({ S, A, course, ends, terrain, common, sun, LEVELS, MAPS
         S(46, { tag: 'arch' }), A(170, -35),                                          // 7 ACQUEDOTTO: under the arch, then an easy left
         S(36, { g: 1, ...borgo }),
         A(125, -170, { g: 0.5, tag: 'borgo' }),                                       // 8 IL BORGO: 170 deg round the village walls
-        S(30, { g: -1, ...open }),
-        A(230, 14, { g: -2.6 }), A(230, -14, { g: -2.6 }),                            // 9 DISCESA: an S down off the hill,
-        A(180, 30, { g: -2.4 }), S(35, { g: 2 }),                                     //   a dip and a crest
+        // [vine2] the borgo's outside drop (dropR 9) and the hills beyond the valley wall (mamp) ramp out / in over ~200 m: stepping them in one sample left a
+        // sheer seam 150-400 m out wherever the drop ended (the terrain far out is restored to the natural hills only while a
+        // drop is on): it stays on, a token 0.7 m, to the end of the course, so that seam never forms in sight of the road (the bare pale cut
+        // seen from the borgo exit, s ~2845, slope 70-80 deg)
+        S(30, { g: -1, ...open, mamp: 0.04, dropR: 5.5, cliffW: 26 }),
+        A(230, 14, { g: -2.6, mamp: 0.12, dropR: 2.5, cliffW: 18 }), A(230, -14, { g: -2.6, mamp: 0.22, dropR: 0.7, cliffW: 8 }),     // 9 DISCESA: an S down off the hill,
+        A(180, 30, { g: -2.4, mamp: 0.3 }), S(35, { g: 2, mamp: 0.35 }),                                     //   a dip and a crest
         A(200, -28, { g: -2 }), A(280, 13, { g: -1 }), A(280, -13, { g: -1 }),        // 10 the last sweeper, and an S onto the line
         ...POST]) },
     targets: { bronze: 3000, silver: 7500, gold: 18000 },   // [vine2] after the layout rework (no straights): dev/driftrig.mjs targets (6 cars x 3 drivers) suggests 3000 / 5000 / 8000 (was 2500 / 4000 / 6500 before the rework: more corners, more slide), but its bots barely hold slides on 115-280 m sweepers (Skyreach Valley in the same pass: 8000 / 13000 / 21000 against its 3500 / 8000 / 20000), so silver and gold stay set for a human holding slides, raised in step

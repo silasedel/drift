@@ -280,7 +280,7 @@ export async function dressDistrict(level, A, ctx) {
   const streetsI = [], padsI = [], lotsI = [], grassI = [], gravelI = [], paint = [], curbs = [];
   const fac = [];   // [x, y, z, w, h, d, yaw, style, seed, floorH, bayW, colorHex, lit, shops, cool, baseOff]
   const roofBox = [], tanks = [], heli = [], dots = [];
-  const steel = [], blades = [], boards = [];   // [cityv2] fire-escape steel ([x, y, z, sx, sy, sz, yaw, roll]), blade signs
+  const steel = [], blades = [], boards = [], dishes = [];   // dishes: [x, y, z, yaw, radius]   // [cityv2] fire-escape steel ([x, y, z, sx, sy, sz, yaw, roll]), blade signs
   const trees = { city_lime: [], city_oak: [], palm_mex_tall: [] };   // (two broadleaf kinds and one palm: each kind is its own set of draws)
   const tree = (n) => trees[/^palm/.test(n) ? 'palm_mex_tall' : /oak/.test(n) ? 'city_oak' : 'city_lime'];
   const cars = { car_sedan: [], car_suv: [] }, CARS = Object.keys(cars), PAINT = [0x101214, 0xd8d8d6, 0x6a6e72, 0x2a3e64, 0x5a1414, 0x1e2a22, 0xb8b6b0, 0x3a3a3e, 0x8a8478];
@@ -449,11 +449,11 @@ export async function dressDistrict(level, A, ctx) {
     }
     if (!lowOnly && dr < 320 && dr > 20 && H < 22 && Math.min(w, d) >= 15 && style !== 0 && style !== 6 && hash(seed * 43) < 0.16) {   // [cityv2] a rooftop billboard facing the street
       const fyaw = Math.atan2(G.a[0] * outN[0] + G.b[0] * outN[1], G.a[1] * outN[0] + G.b[1] * outN[1]), fd = Math.abs(outN[1]) > 0.5 ? d : w, fw = Math.abs(outN[1]) > 0.5 ? w : d;
-      boards.push({ x: x - Math.sin(fyaw) * (fd / 2 - 3.5), y: y + H, z: z - Math.cos(fyaw) * (fd / 2 - 3.5), yaw: fyaw, w: Math.min(14.6, fw - 1) });
+      boards.push({ x: x - Math.sin(fyaw) * (fd / 2 - 3.5), y: y + H, z: z - Math.cos(fyaw) * (fd / 2 - 3.5), yaw: fyaw, w: Math.min(14.6, fw - 1), gpt: hash(seed * 61) < 0.4 ? boards.length % 4 : undefined });
     }
     return H;
   };
-  // [cityv2] the route's own street wall: dress_city hands over lots (centre, frontage w, depth d, yaw with the front on +Z) where
+  // [cityv2] the route's own street wall: dress_city hands over lots (center, frontage w, depth d, yaw with the front on +Z) where
   // it used to stand a library motel, gas station or diner (not downtown LA). Here they become the historic core's mid-rises:
   // Beaux-Arts and brick blocks of 3-12 floors, shops on every street floor, cornices, a fire escape on some brick fronts.
   const procFront = (x, y, z, w, d, yaw, seed, force = -1) => {
@@ -471,7 +471,7 @@ export async function dressDistrict(level, A, ctx) {
     if (style === 2 && hash(seed * 31) < 0.7) fireEscape(x, y, z, yaw, w, d, style, FH, bay, gH, nFl, seed);
     relief(x, y, z, yaw, w, d, style, FH, bay, gH, H, topM, nFl, seed, col);
     if ((style === 5 || style === 2) && H > 16 && hash(seed * 33) < 0.55) blade(x, y, z, yaw, w, d, gH, H, seed);
-    if (H < 20 && w >= 15 && d >= 10 && style !== 6 && hash(seed * 43) < 0.45) boards.push({ x: x - Math.sin(yaw) * (d / 2 - 3.5), y: y + H, z: z - Math.cos(yaw) * (d / 2 - 3.5), yaw, w: Math.min(14.6, w - 1) });   // [cityv2] a rooftop billboard over the street
+    if (H < 20 && w >= 15 && d >= 10 && style !== 6 && hash(seed * 43) < 0.45) boards.push({ x: x - Math.sin(yaw) * (d / 2 - 3.5), y: y + H, z: z - Math.cos(yaw) * (d / 2 - 3.5), yaw, w: Math.min(14.6, w - 1), gpt: hash(seed * 61) < 0.45 ? boards.length % 4 : undefined });   // [cityv2] a rooftop billboard over the street
     return { H, style, FH, gH, bay };
   };
   for (const f of ctx.procFronts || []) f.out = procFront(f.x, f.y, f.z, f.w, f.d, f.yaw, f.seed, f.style ?? -1);
@@ -554,6 +554,21 @@ export async function dressDistrict(level, A, ctx) {
     const far = G.dist(x, z) > 520, n = far ? 0 : Math.min(4, Math.floor(w * d / 320) + 1);
     for (let k = 0; k < n; k++) { const [px, pz] = at((hash(seed + k * 3.1) - 0.5) * (w - 5), (hash(seed + k * 5.7) - 0.5) * (d - 5)); const s = 1.4 + hash(seed + k) * 2.2; roofBox.push([px, y + 0.6, pz, s, 1.2 + hash(seed * 2 + k) * 0.8, s * (1 + hash(seed + k * 9)), yaw, 0x8e9294]); }
     if (H > 14) { const [px, pz] = at((hash(seed * 4.4) - 0.5) * w * 0.4, (hash(seed * 6.6) - 0.5) * d * 0.4); roofBox.push([px, y + 1.6, pz, 4 + hash(seed) * 3, 3.2, 3.5 + hash(seed * 2) * 3, yaw, 0x6c6a66]); }   // penthouse
+    // [cityv2] round 2: what else stands on a real roof, near the route only (far roofs are the shader's membrane alone):
+    // galvanised duct runs from the plant to the core, mushroom and gooseneck vents, a roof hatch, packaged units in a row
+    // on the big roofs, satellite dishes on the residential and brick blocks
+    if (!far && G.dist(x, z) < 260) {
+      const lo = w * d;
+      for (let k = 0; k < Math.min(3, Math.floor(lo / 500) + 1); k++) {   // duct runs, along u or v
+        const along = hash(seed * 71 + k) < 0.5, L = (along ? w : d) * (0.25 + hash(seed * 73 + k) * 0.35), [px, pz] = at((hash(seed * 75 + k) - 0.5) * (w - 6), (hash(seed * 77 + k) - 0.5) * (d - 6));
+        roofBox.push([px, y + 0.55, pz, along ? L : 0.7, 0.55, along ? 0.7 : L, yaw, 0xa4a8aa]);
+        for (let q = -1; q <= 1; q += 2) { const [sx, sz] = along ? [px + au[0] * q * L * 0.45, pz + au[1] * q * L * 0.45] : [px + bv[0] * q * L * 0.45, pz + bv[1] * q * L * 0.45]; roofBox.push([sx, y + 0.2, sz, 0.12, 0.4, 0.12, yaw, 0x5a5c5e]); }   // stands
+      }
+      for (let k = 0; k < Math.min(7, Math.floor(lo / 120) + 2); k++) { const [px, pz] = at((hash(seed * 81 + k) - 0.5) * (w - 3), (hash(seed * 83 + k) - 0.5) * (d - 3)), s = 0.35 + hash(seed * 85 + k) * 0.35; roofBox.push([px, y + 0.35, pz, s, 0.7, s, yaw, hash(k + seed) < 0.5 ? 0x707274 : 0x9a9c9e]); }   // vents
+      { const [px, pz] = at((hash(seed * 87) - 0.5) * (w - 4), (hash(seed * 89) - 0.5) * (d - 4)); roofBox.push([px, y + 0.2, pz, 1.0, 0.4, 1.2, yaw, 0x4a4c4e]); }   // hatch
+      if (lo > 900) { const [px, pz] = at(-w * 0.25, d * 0.2); for (let k = 0; k < 3; k++) { const [qx, qz] = [px + au[0] * k * 2.6, pz + au[1] * k * 2.6]; roofBox.push([qx, y + 0.75, qz, 2.2, 1.5, 1.6, yaw, 0xc0bcb2]); } }   // packaged units in a row
+      if ((style === 2 || style === 4 || style === 1) && hash(seed * 91) < 0.3) for (let k = 0; k < 1 + Math.floor(hash(seed * 93) * 2); k++) { const [px, pz] = at((hash(seed * 95 + k) - 0.5) * (w - 2), d * 0.5 - 1.2); dishes.push([px, y, pz, yaw + 2.6 + (hash(k) - 0.5) * 0.6, 0.45 + hash(seed + k) * 0.35]); }
+    }
     if (!far && H > 14 && H < 50 && hash(seed * 13.3) < (style === 2 ? 0.6 : style === 0 || style === 6 ? 0 : 0.22)) { const [px, pz] = at((hash(seed * 7.7) - 0.5) * (w - 8), (hash(seed * 8.8) - 0.5) * (d - 8)); tanks.push([px, y, pz, 1.9 + hash(seed) * 0.8, 3.2]); }
     if (H > 70) {
       const [px, pz] = at(w * 0.3, -d * 0.3); dots.push([px, y + 9, pz, 0xff2010, 3.5, 1]); roofBox.push([px, y + 4.5, pz, 0.25, 9, 0.25, yaw, 0x505458]);
@@ -585,9 +600,9 @@ export async function dressDistrict(level, A, ctx) {
     const bu0 = cu0 + SW, bu1 = cu1 - SW, bv0 = cv0 + SW, bv1 = cv1 - SW;
     if (hash(seed * 3.9) < 0.06 && !R.anyUV(bu0, bu1, bv0, bv1, NOBLD | BLD) && dr < 500) { park(bu0, bu1, bv0, bv1, seed, true); R.rectUV(bu0, bu1, bv0, bv1, BLD); stats.parks++; continue; }
     // a landmark tower from the library in the middle of some downtown blocks (the parcels fill round it)
-    if (ctx.towersLib && coreAt(bx, bz) > 0.28 && dr > 30 && hash(seed * 5.1) < 0.55) {
+    if (ctx.towersLib && ctx.towersLib.length && (stats.towers || 0) < 3 && coreAt(bx, bz) > 0.28 && dr > 30 && hash(seed * 5.1) < 0.55) {   // [cityv2] at most three landmark towers (one model)
       const fw = bu1 - bu0 - 6, fd = bv1 - bv0 - 6, ok = [];
-      for (const t of ctx.towersLib) for (const rot of [0, 1]) { const tw = rot ? t.d : t.w, td = rot ? t.w : t.d; if (tw * 0.8 <= fw && td * 0.8 <= fd) ok.push([t, rot, Math.min(1.05, fw / tw, fd / td)]); }
+      for (const t of ctx.towersLib) for (const rot of [0, 1]) { const tw = rot ? t.d : t.w, td = rot ? t.w : t.d; if (tw * 0.62 <= fw && td * 0.62 <= fd) ok.push([t, rot, Math.min(1.05, fw / tw, fd / td)]); }   // [cityv2] 0.62 (was 0.8: the citadel, 40 m square, fitted no block)
       if (ok.length) {
         const [t, rot, sc] = ok[Math.floor(hash(seed * 7.3) * ok.length)], tw = (rot ? t.d : t.w) * sc, td = (rot ? t.w : t.d) * sc;
         const cu = (bu0 + bu1) / 2 + (hash(seed * 2.2) - 0.5) * (fw - tw) * 0.5, cv = (bv0 + bv1) / 2 + (hash(seed * 3.3) - 0.5) * (fd - td) * 0.5;
@@ -867,6 +882,13 @@ export async function dressDistrict(level, A, ctx) {
     geo.setAttribute('aB', new THREE.InstancedBufferAttribute(aB, 4)); geo.setAttribute('aC', new THREE.InstancedBufferAttribute(aC, 3)); geo.setAttribute('aG', new THREE.InstancedBufferAttribute(aG, 4));
     im.castShadow = false; im.receiveShadow = true; im.frustumCulled = false; im.name = 'city2:buildings' + (far ? '-far' : ''); im.userData.noProbe = far; level.root.add(im);
   }
+  if (dishes.length) {   // [cityv2] satellite dishes: a shallow bowl on a short mast, tilted up toward the southern sky (one draw)
+    const bowl = new THREE.SphereGeometry(1, 8, 3, 0, Math.PI * 2, 0, 0.55).rotateX(-Math.PI / 2 + 0.6).translate(0, 0.9, 0);
+    const mast = new THREE.CylinderGeometry(0.03, 0.03, 0.9, 4, 1, true).translate(0, 0.45, 0).scale(1 / 0.6, 1, 1 / 0.6);
+    const im = new THREE.InstancedMesh(mergeGeos([bowl, mast]), new THREE.MeshStandardMaterial({ color: 0xcfcfca, roughness: 0.6, metalness: 0.2, side: THREE.DoubleSide, emissive: 0x141418 }), dishes.length);
+    dishes.forEach((b, i) => { M4.compose(V3.set(b[0], b[1], b[2]), Q.setFromAxisAngle(UP, b[3]), S3.set(b[4], 0.6, b[4])); im.setMatrixAt(i, M4); });
+    im.frustumCulled = false; im.name = 'city2:dishes'; im.userData.noProbe = true; level.root.add(im); stats.dishes = dishes.length;
+  }
   if (steel.length) {   // [cityv2] fire escapes: one instanced draw of black-painted steel
     const im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0x1a1a1c, roughness: 0.55, metalness: 0.6, envMapIntensity: 0.5 }), steel.length), E3 = new THREE.Euler();
     steel.forEach((b, i) => { E3.set(0, b[6], b[7], 'YXZ'); M4.compose(V3.set(b[0], b[1], b[2]), Q.setFromEuler(E3), S3.set(b[3], b[4], b[5])); im.setMatrixAt(i, M4); });
@@ -875,7 +897,7 @@ export async function dressDistrict(level, A, ctx) {
   if (blades.length && typeof document !== 'undefined') bladeSigns(level, blades);
   stats.billboards = rooftopBillboards(level, boards);
   if (roofBox.length) {
-    const im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ roughness: 0.8, metalness: 0.2, envMapIntensity: 0.4 }), roofBox.length);
+    const im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ roughness: 0.8, metalness: 0.2, envMapIntensity: 0.4, emissive: 0x15141a }), roofBox.length);   // [cityv2] a faint city-glow fill (pure black otherwise)
     roofBox.forEach((b, i) => { M4.compose(V3.set(b[0], b[1], b[2]), Q.setFromAxisAngle(UP, b[6]), S3.set(b[3], b[4], b[5])); im.setMatrixAt(i, M4); im.setColorAt(i, COL.set(b[7])); });
     im.frustumCulled = false; im.name = 'city2:roofplant'; im.userData.noProbe = true; level.root.add(im);
   }

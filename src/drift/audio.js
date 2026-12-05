@@ -30,6 +30,9 @@
  * Live trims (multipliers unless noted). `audio.tune` is a per-instance copy: change it from the console while
  * driving, e.g. `__game.audio.tune.crackle = 0.5`. Everything is read every frame, nothing needs a restart.
  */
+// [mix] the whole engine bus (engine, intake, turbo / supercharger, pops): -3 dB at any Engine slider setting (Dec 5 user request)
+const ENGINE_BUS_TRIM = 0.7;
+
 export const TUNE = {
   engine: 0.71,   // whole engine voice ([mix] -1.5 dB under the drive music)
   intake: 1,      // pulse-gated induction/combustion roar (raise if the engine sounds like a synth, lower if hissy)
@@ -149,6 +152,14 @@ const TURBO = { whistle: 1, hiss: 1, bov: 1, flutter: 0.6, wg: 0, f0: 1800, f1: 
 // [sfx] fitted forced induction (career parts), set by ear-by-analysis (dev/modsound.js renderSet): SC_FIT scales a fitted
 // blower's whine, SC_X its harmonic/air layer; SPOOL_HZ is the compressor line in turbo_spool_01 (10477 Hz at rate 1), so a
 // fitted turbo's recorded whistle can be pitched onto the same line as the synthesized one (one whistle, not two)
+// [scwhine] a FITTED blower (car.mod.induction 'sc', career.js voiceMod; the stock supercharged voices keep their own tuning):
+//   screw  roots / twin-screw, the default: the whine is the rotors' lobe-pass frequency = crank rev/s x pulley ratio x lobes
+//          (an Eaton TVS-type 4-lobe rotor on a 2.9:1 pulley: 11.6 x crank, 1.2 kHz at 6000 rpm, 2.3 kHz in its mesh partial),
+//          a gear-driven tone locked to the revs (no lag), its upper partials brighter with load, a little gear-mesh noise
+//   centri centrifugal: a turbine-like whistle tied to rpm (impeller ~36 x crank as heard), rising with rpm squared like its boost
+// SCW.on / off: levels on full throttle / closed throttle (the bypass opens, the rotors still spin: softer but there)
+const SCW = { mult: 11.6, on: 0.085, off: 0.32, hi: 0.9, noise: 5, centri: 36, cw: 0.07 };
+const scFit = (m) => !!(m && (m.induction === 'sc' || m.sc || m.scK));
 const SC_FIT = 0.65, SC_X = 1.2, SPOOL_HZ = 10477, FLUTTER_LVL = 0.3, FIT_TW = 0.18, KIT_SPOOL = 2.2;
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -355,6 +366,9 @@ function modVoice(d, m) {
     o.turbo = { ...t, whistle: t.whistle * (k.whistle || 1), bov: Math.max(0.3, t.bov) * (k.bov || 1), flutter: clamp(t.flutter * (k.flutter || 1), 0, 1), wg: Math.max(t.wg || 0, 0.3) * (k.wg || 1), f0: t.f0 * (k.f0 || 1), f1: t.f1 * (k.f0 || 1) }; }
   if (m.sc) o.sc = m.sc;
   if (m.scK && o.sc) o.sc = [o.sc[0] * 1.08, o.sc[1] * m.scK];
+  // [scwhine] a fitted blower: its lobe-pass multiple (a kit: SCW.mult; a pulley on a factory blower: that blower's own,
+  // either way x1.08 for the smaller pulley) and its type
+  if (scFit(m)) { o.scFit = true; o.blower = m.blower === 'centri' ? 'centri' : 'screw'; o.scMult = (m.sc || !d.sc ? SCW.mult : d.sc[0]) * (m.scK ? 1.08 : 1); }
   return o;
 }
 function baseDef(car) {
@@ -681,7 +695,7 @@ const FREQ = 0, LOAD = 1, DRIVE = 2, LPF = 3, LEVEL = 4, INT_F = 5, INT_G = 6, H
   LOPE_A = 11, LOPE_D = 12, TW_F = 13, TW_G = 14, TH_G = 15, TH_F = 16, TICK = 17, WG_G = 18, AX0 = 19, AX1 = 28,
   ROAD_F = 37, ROAD_G = 38, WIND_F = 39, WIND_G = 40, OFF_F = 41, OFF_G = 42, OFF_R = 43, OFFH_F = 44, OFFH_G = 45, OFF_Q = 46,
   PING_G = 47, PING_R = 48, KERB_F = 49, KERB_G = 50, KERB_P = 51, SPRAY_G = 52, IN_LP = 53, IN_ENG = 54, IN_TIRE = 55,
-  SLAP_T1 = 56, SLAP_T2 = 57, SLAP_G = 58, REV_G = 59, BOOM = 60, BED_RIVER = 61, BED_RAIN = 62, BED_LIVE = 63, S_LP = 64, S_LV = 65, SB0 = 66, SPOOL_R = 78, SPOOL_G = 79, SLAP_GL = 80, SLAP_GR = 81, MUS_DRV = 82, SC_F = 83, SC_G = 84, SC_N = 85, SC_NG = 86, SC_HF = 87, NPARAM = 88;   // [sfx] SC_N / SC_NG / SC_HF: the fitted blower's air whine (noise band)
+  SLAP_T1 = 56, SLAP_T2 = 57, SLAP_G = 58, REV_G = 59, BOOM = 60, BED_RIVER = 61, BED_RAIN = 62, BED_LIVE = 63, S_LP = 64, S_LV = 65, SB0 = 66, SPOOL_R = 78, SPOOL_G = 79, SLAP_GL = 80, SLAP_GR = 81, MUS_DRV = 82, SC_F = 83, SC_G = 84, SC_N = 85, SC_NG = 86, SC_HF = 87, SC_N1 = 88, SC_NN = 89, NPARAM = 90;   // [sfx] SC_N / SC_NG / SC_HF: the fitted blower's air whine (noise band)
 const A_SCR_F = 0, A_SCR_G = 1, A_SQ_F1 = 2, A_SQ_F2 = 3, A_SQ_O = 4, A_SQ_G = 5, A_PAN = 6, A_OSC_G = 7, A_JUD = 8;
 const UNSET = 1e30;
 
@@ -1187,7 +1201,7 @@ export class DriftAudio {
       if (car.redline > 0) c.redline = +car.redline;
       c.idle = car.idle > 0 ? +car.idle : Math.max(650, Math.min(1100, c.redline * 0.125));
       if (c.idle > c.redline * 0.5) c.idle = c.redline * 0.5;
-      c.turbo = !!car.turbo;
+      c.turbo = !!car.turbo && !scFit(c.mod);   // [scwhine] a fitted blower takes the turbo voice's place: never both at once
       c.eShift = car.eShift || null;   // [ev] the Ioniq 5 N's N e-shift: physics only; the car sounds electric (motorRpm drives the motor voice)
       if (c.engine === 'electric') c.turbo = false;   // [ev] no combustion voice, turbo, pops or blow-off on an electric car
     }
@@ -1371,7 +1385,7 @@ export class DriftAudio {
     const t = this.ctx.currentTime, v = this.vol;
     const set = (p, x) => (tc ? p.setTargetAtTime(x, t, tc) : p.setValueAtTime(x, t));
     set(this.master.gain, v.master);
-    set(this.engineBus.gain, v.engine);
+    set(this.engineBus.gain, v.engine * ENGINE_BUS_TRIM);   // [mix] the user: the engine a notch quieter at the same slider
     set(this.tireBus.gain, v.tires);
     set(this.ambBus.gain, v.tires);
     set(this.bedBus.gain, v.ambience);
@@ -1584,7 +1598,9 @@ export class DriftAudio {
       const im2 = new Float32Array([0, 0, 1, 0.55, 0.3, 0.12]);
       E.scH = ctx.createOscillator(); E.scH.setPeriodicWave(ctx.createPeriodicWave(new Float32Array(6), im2)); E.scH.frequency.value = 100;
       E.scXG = this._gain(0, E.auxCut); E.scH.connect(this._gain(0.8, E.scXG)); E.wobFast.connect(this._gain(12, E.scH.detune)); E.scH.start();
-      E.scBP = this._biquad('bandpass', 2000, 9, null, true); E.noise.connect(E.scBP); E.scBP.connect(this._gain(6, E.scXG)); }
+      E.scBP = this._biquad('bandpass', 2000, 9, null, true); E.noise.connect(E.scBP); E.scBP.connect(this._gain(6, E.scXG));
+      // [scwhine] gear-mesh noise riding on the fundamental (a narrow band, so it roughens the tone instead of hissing)
+      E.scBP1 = this._biquad('bandpass', 1000, 16, null, true); E.noise.connect(E.scBP1); E.scNG = this._gain(0, E.auxCut); E.scBP1.connect(E.scNG); }
   }
 
   _applyCar(force) {
@@ -1755,14 +1771,27 @@ export class DriftAudio {
       this._set(S_LV, S.level.gain, S.def.gain * (car.mod ? Math.pow(10, (+car.mod.gain || 0) / 20) : 1) * K.engine * (S.hasOff ? 0.62 + 0.38 * Ls : 0.4 + 0.6 * Ls) * (0.72 + 0.28 * r01) * (1 - 0.15 * limS) * 0.9, 0.05);
     }
     // [eng] supercharger (roots / twin-screw): a whine locked to crank speed × drive ratio × lobes, louder under boost
-    if (E.scG) { const sc = (car.mod && (car.mod.sc || car.mod.scK) && def.sc) || (S && S.def.sc) || def.sc;   // [career] a fitted blower / pulley
-      this._set(SC_F, E.sc.frequency, sc ? rpm / 60 * sc[0] : 100, 0.016);
-      // [sfx] a fitted blower (the stock supercharged voices keep their tuning): the whine rises in step with the revs and
-      // swells with load, and stays faintly on the overrun (bypass open, the rotors still turning); the harmonic/air layer on top
-      const fitSc = !!(car.mod && (car.mod.sc || car.mod.scK)), ff = sc ? rpm / 60 * sc[0] : 100, rr = clamp(rpm / car.redline, 0, 1.1);
-      this._set(SC_G, E.scG.gain, sc ? sc[1] * K.whistle * (fitSc ? SC_FIT * (0.22 + 0.78 * Math.pow(L, 1.5)) * rr : (0.15 + 0.85 * Math.pow(L, 1.5)) * Math.pow(rr, 1.3)) : 0, 0.05);
-      if (E.scXG) { this._set(SC_HF, E.scH.frequency, ff, 0.016); this._set(SC_N, E.scBP.frequency, 2 * ff, 0.016);
-        this._set(SC_NG, E.scXG.gain, fitSc ? sc[1] * K.whistle * SC_FIT * SC_X * (0.18 + 0.82 * Math.pow(L, 1.5)) * rr * rr : 0, 0.05); } }
+    // [scwhine] a fitted blower (def.scFit) has its own voice below; a factory one (def.sc on a stock voice) keeps its tuning
+    if (E.scG) { const fitSc = !!def.scFit, sc = fitSc ? null : (S && S.def.sc) || def.sc, rr = clamp(rpm / car.redline, 0, 1.1);
+      if (fitSc) {
+        const Lw = clamp(L, 0, 1), lv = SCW.off + (1 - SCW.off) * Math.pow(Lw, 1.2), cen = def.blower === 'centri';
+        const ff = rpm / 60 * def.scMult, A = K.whistle * SCW.on * lv;
+        // screw: fundamental (rises with the revs, there from idle), upper partials and mesh noise brighter with load
+        this._set(SC_F, E.sc.frequency, ff, 0.016); this._set(SC_HF, E.scH.frequency, ff, 0.016); this._set(SC_N, E.scBP.frequency, 2 * ff, 0.016);
+        if (E.scBP1) this._set(SC_N1, E.scBP1.frequency, ff, 0.016);
+        this._set(SC_G, E.scG.gain, cen ? 0 : A * (0.35 + 0.65 * rr), 0.03);
+        this._set(SC_NG, E.scXG.gain, cen ? 0 : A * SCW.hi * (0.3 + 0.7 * Lw) * (0.2 + 0.8 * rr), 0.03);
+        if (E.scNG) this._set(SC_NN, E.scNG.gain, cen ? 0 : A * SCW.noise * (0.2 + 0.8 * Lw) * rr, 0.03);
+        // centrifugal: the turbo whistle's nodes (the turbo voice is off with a blower fitted), on the crank, rising with rpm²
+        if (cen) { const wf = rpm / 60 * SCW.centri; this._set(TW_F, E.tw.frequency, wf, 0.02); this._set(TH_F, E.twBP.frequency, wf, 0.02);
+          this._set(TW_G, E.twG.gain, K.whistle * SCW.cw * rr * rr * (0.4 + 0.6 * Lw), 0.03); this._set(TH_G, E.thG.gain, K.whistle * SCW.cw * 0.5 * rr * rr * Lw, 0.05);
+          if (E.spool) { this._set(SPOOL_R, E.spool.playbackRate, wf / SPOOL_HZ, 0.02); this._set(SPOOL_G, E.spoolG.gain, K.whistle * 0.25 * rr * rr * (0.4 + 0.6 * Lw), 0.03); } }
+      } else {
+        this._set(SC_F, E.sc.frequency, sc ? rpm / 60 * sc[0] : 100, 0.016);
+        this._set(SC_G, E.scG.gain, sc ? sc[1] * K.whistle * (0.15 + 0.85 * Math.pow(L, 1.5)) * Math.pow(rr, 1.3) : 0, 0.05);
+        if (E.scXG) this._set(SC_NG, E.scXG.gain, 0, 0.05);
+        if (E.scNG) this._set(SC_NN, E.scNG.gain, 0, 0.05);
+      } }
     this._set(FREQ, E.freq.offset, rpm / 60 / def.revs, 0.016);
     this._set(LOAD, E.load.offset, L, 0.035);
     this._set(DRIVE, E.drive.gain, 0.5 + (0.35 + 0.4 * r01) * L * def.drive, 0.04);
@@ -1814,12 +1843,12 @@ export class DriftAudio {
       if (boost > this._boostHold) this._boostHold = boost; else this._boostHold = Math.max(boost, this._boostHold - dt * 0.9);
       if (thr > 0.45 && boost > 0.3) this._bovArmed = true;
       else if (this._bovArmed && thr < 0.2) { this._bovArmed = false; if (this._boostHold > 0.25) this._blowoff(this._boostHold, r01); }
-    } else {
+    } else if (!(def.scFit && def.blower === 'centri')) {   // [scwhine] a centrifugal blower drives these nodes itself
       this._set(TW_G, E.twG.gain, 0, 0.05);
       this._set(TH_G, E.thG.gain, 0, 0.05);
       this._set(WG_G, E.wgG.gain, 0, 0.05);
       if (E.spool) this._set(SPOOL_G, E.spoolG.gain, 0, 0.05);
-    }
+    } else this._set(WG_G, E.wgG.gain, 0, 0.05);
 
     // ---- tires
     const v = Math.abs(+s.speed || 0); this._spd = v;

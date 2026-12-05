@@ -68,7 +68,7 @@ export async function clingPlants(level, A, items, { far = 430 } = {}) {
 
 // ---------------------------------------------------------------- [karst4] the crown's trees and what hangs under the brow
 const QU = new THREE.Quaternion(), QY = new THREE.Quaternion(), VU = new THREE.Vector3(), VP = new THREE.Vector3(), YUP = new THREE.Vector3(0, 1, 0);
-const TREE_TONE = { city_oak: [0.4, 0.54, 1], city_lime: [0.38, 0.5, 1], oak_big: [0.78, 0.95, 0] };   // [lo, hi, cool]: cool shifts a yellow spring green toward the deep blue-green of a damp forest
+const TREE_TONE = { cliff_pine: [0.85, 1.1, 0.3], cliff_pine2: [0.75, 1.0, 0.5], oak_big: [0.78, 0.95, 0] };   // [karstv3] the cliff pines' pads (canopy shader) a little lighter and bluer   // [lo, hi, cool]: cool shifts a yellow spring green toward the deep blue-green of a damp forest
 // spots (crownSpots, local frame, y from the top) -> per-kind instProp lists [x, y, z, 0, scale, null, orientation]
 // mat: the column's placement (its instance matrix, or a translation to its top); rot: its rotation only (the lean's frame);
 // k: tree scale; m: how many of the spots (they are in random order: the first m spread over the whole crown)

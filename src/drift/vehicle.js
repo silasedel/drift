@@ -22,7 +22,10 @@ const lerp = (a, b, t) => a + (b - a) * t;
 // with a corner in it as the slip angle passes a threshold (a drift fades back to grip without a step in yaw or steering)
 const ss = (x) => { x = x < 0 ? 0 : x > 1 ? 1 : x; return x * x * (3 - 2 * x); };
 // rolling drag by surface (fraction of the wheel's load): soft ground is slow
-const SURF_DRAG = { road: 0.014, kerb: 0.018, concrete: 0.016, metal: 0.014, dirt: 0.06, grass: 0.085, sand: 0.16, snow: 0.07 };
+const SURF_DRAG = { road: 0.014, kerb: 0.018, concrete: 0.016, metal: 0.014, dirt: 0.075, grass: 0.13, sand: 0.16, snow: 0.07 };
+// [hlpolish] and on soft ground a share that grows with speed (tyres pushing through grass and heather, sinking into the turf),
+// per m/s: at 60 km/h on grass ~0.21 g of drag in all (~2 m/s2 coasting), on tarmac nothing changes
+const SURF_DRAG_V = { dirt: 0.0025, grass: 0.005, sand: 0.008, snow: 0.004 };
 
 // normalized tire curve: rises to 1 at s = 1, then eases down to `slide` for large slip
 // [exit] past the peak the fall-off eases in over the first 30% of slip (ss), so the curve has no corner at the peak: a
@@ -151,6 +154,9 @@ export class Vehicle {
     const a = clamp(opt.assist ?? 0, 0, 1);
     const geo = Math.atan(S.wheelbase * S.muF * G * 1.05 / Math.max(speed * speed, 9));
     const lockPk = Math.min(S.steerLock, geo + S.slipPeakA * 1.0 + 0.01);
+    // [tc] opposite lock in a slide works from the rack's real angle (rackLock, cars.js); steerLock is the turning lock that gives the
+    // car's real turning circle in this model (a little more than the rack's angle: the model scrubs at full lock)
+    const lkC = S.rackLock ?? S.steerLock;
     const sAbs = Math.abs(clamp(inp.steer || 0, -1, 1)), sSg = Math.sign(inp.steer || 0);
     // a key settles just past the peak while it stays down; full analog travel a little beyond (straight proportional)
     if (inp.digital) { this.holdT = sAbs > 0.9 && sSg === this.holdSg ? (this.holdT || 0) + dt : sAbs > 0.9 ? 0 : Math.max(0, (this.holdT || 0) - dt * 4); if (sAbs > 0.9) this.holdSg = sSg; }
@@ -158,7 +164,7 @@ export class Vehicle {
     const lockGeo = inp.digital ? lockPk * lerp(1.0, S.keyOver ?? 1.05, holdK) : lockPk * (S.padOver ?? 1.15);
     const counter = sSg * this.beta > 0.05 ? ss((Math.abs(this.beta) - 0.05) / 0.12) : 0;
     const bR0 = speed > 3 ? Math.atan2(vl + this.r * this.lr, Math.max(Math.abs(u), 3)) : 0, counterR = sSg * bR0 > 0.14 ? ss((Math.abs(bR0) - 0.14) / 0.1) : 0;   // [drift] the extra opposite lock only in a real (rear-axle) slide
-    const lockRaw = lerp(Math.min(S.steerLock, lockGeo), lerp(S.steerLock, Math.max(S.steerLock, S.cntLock ?? S.steerLock), counterR), counter);   // [drift] opposite lock reaches cntLock
+    const lockRaw = lerp(Math.min(S.steerLock, lockGeo), lerp(lkC, Math.max(lkC, S.cntLock ?? lkC), counterR), counter);   // [drift] opposite lock reaches cntLock
     const vFrontR = vl - this.r * this.lf;
     const fadeV = u > 0 ? clamp((speed - 3) / 5, 0, 1) : 0;
     const caster = fadeV > 0 ? Math.atan2(vFrontR, Math.abs(u) + 1.5) * fadeV : 0;       // + = front axle sliding right
@@ -222,7 +228,7 @@ export class Vehicle {
       const growing = sb2 * this.betaDot, catchK = a > 0 ? Math.max(clamp((ab2 - (S.cntCatchA ?? 0.96)) / 0.15, 0, 1) * clamp(growing / 0.3, 0, 1), clamp((growing - (S.cntCatchRate ?? 1.2)) / 0.8, 0, 1)) : 0
       const span = lerp(S.cntSpan ?? 1.3, S.cntSpanAssist ?? 1.3, Math.min(1, a * 1.5)), inside = pkF * lerp((S.cntIn ?? 1.5) - span * sEff, -1, catchK);   // (with the steering assist on, the input reaches a little further toward the catch)                                     // wheels inside (+) / outside (-) the path
       const cntT = -travA + sb2 * inside, slideW = ss((ab2 - (S.cntFrom ?? 0.26)) / (S.cntFromW ?? 0.12));   // (only in an established slide: a fishtail of a few degrees gets the plain wheel and the grip limit's catch)
-      target = lerp(target, clamp(cntT, -Math.max(S.steerLock, S.cntLock ?? S.steerLock), Math.max(S.steerLock, S.cntLock ?? S.steerLock)), slideW);
+      target = lerp(target, clamp(cntT, -Math.max(lkC, S.cntLock ?? lkC), Math.max(lkC, S.cntLock ?? lkC)), slideW);
       cntSet = slideW;
     }
     if (u < -1) target += Math.atan2(vFrontR, Math.abs(u) + 1.5) * a * 0.9;               // rolling backwards: steer the other way
@@ -259,7 +265,7 @@ export class Vehicle {
     // wheels could not point down the slide at 41 deg, so the fronts still pulled the nose in and a big slide could not
     // be caught however fast the countersteer came
     const cntLkW = Math.max(cntKeyW, !inp.digital && target * betaR < 0 ? ss((sIn * betaR - 0.03) / 0.04) : 0, a > 0 && target * betaR < 0 ? ss((Math.abs(betaR) - 0.1) / 0.07) : 0);   // [exit] faded, was a switch
-    const cntLk = lerp(S.steerLock, Math.max(S.steerLock, S.cntLock ?? S.steerLock), cntLkW);
+    const cntLk = lerp(S.steerLock, Math.max(lkC, S.cntLock ?? lkC), cntLkW);
     target = clamp(target, -cntLk, cntLk);
     // [lead] a key winds lock on like hands on a wheel at speed (~0.25 s) instead of snapping it: no yaw overshoot, no twitch;
     // unwinding and opposite lock stay quick
@@ -270,7 +276,7 @@ export class Vehicle {
     // [specs] active rear-wheel steer (S.rearSteer, max rad; the Jesko, the SVJ, the GT3 RS): the rears turn against the fronts
     // below ~50 km/h (a tighter turning circle) and with them above ~80 km/h (a calmer, quicker change of direction)
     const rsPh = speed < 13.9 ? -clamp((13.9 - speed) / 6, 0, 1) * clamp(1.3 - Math.abs(this.ayF) / G, 0, 1) : clamp((speed - 16.7) / 5.5, 0, 1);   // (counter-phase eased out as the corner loads up: at 1.5 g it would only step the tail out)
-    const rsA = S.rearSteer ? S.rearSteer * clamp(this.steer / S.steerLock, -1, 1) * rsPh * (u > 0 ? 1 : 0) : 0;
+    const rsA = S.rearSteer ? S.rearSteer * clamp(this.steer / lkC, -1, 1) * rsPh * (u > 0 ? 1 : 0) : 0;
     const cdR = Math.cos(rsA), sdR = Math.sin(rsA); this.rearSteerA = rsA;
 
     // [brk] how sideways the car is, from the REAR axle's slip angle (a tight low-speed turn has body slip from geometry alone,
@@ -491,7 +497,7 @@ export class Vehicle {
       const hsF = 1 + (front ? (S.hsFront ?? 0.5) : (S.hsRear ?? 0.4)) * ss((speed - 22.2) / (S.hsRamp ?? 12)) * hsHold;
       const cap = Math.max(0, mu * hsF * Fz[i]);
       const den = Math.max(Math.abs(vxw), 2.2);
-      rollF += (SURF_DRAG[this.surf[i]] ?? 0.014) * Fz[i];
+      rollF += ((SURF_DRAG[this.surf[i]] ?? 0.014) + (SURF_DRAG_V[this.surf[i]] ?? 0) * speed) * Fz[i];
       if (!front) { const k = rk[i - 2]; k[0] = vxw; k[1] = vyw; k[2] = cap * (1 - (1 - (S.hbGripK ?? 1)) * clamp(this.handbrake, 0, 1)) * (1 - (1 - (S.lockMu ?? 1)) * clamp(1 - Math.abs(this.wRear * wR) / Math.max(Math.abs(vxw) * 0.3, 0.5), 0, 1)); k[3] = den; continue; }   // [hb] a locked rear slides on less (hbGripK): a tap starts the slide without bleeding the speed away
       const syn = (vyw / den) / S.slipPeakA;
       // non-driven (or part-driven) front: longitudinal force is commanded, lateral takes what is left of the ellipse
@@ -580,7 +586,19 @@ export class Vehicle {
     // descent held it back, and a wheel riding up a bank or kerb pushed the car further up it and off the side of the road.)
     const n = this.normal || (this.normal = [0, 1, 0]);
     const gx = G * n[0] * n[1], gz = G * n[2] * n[1];
-    const ax = aF * fx + aR * rx + gx, az = aF * fz + aR * rz + gz;
+    let ax = aF * fx + aR * rx + gx, az = aF * fz + aR * rz + gz;
+    // [hlpolish] off the tarmac on a slope steeper than the ground can hold a car (tan(slope) past ~0.95x the surface grip:
+    // ~23 deg on grass), it slides down. At a crawl the tyre model's low-speed slip (normalised by >= 2.2 m/s) held such a car
+    // in a slow creep (the user: "slowly rolls downhill"); the part of gravity the ground cannot hold is applied here, fading
+    // out by 6 m/s where the tyres' own sliding forces take over. Only with all four wheels off the paved surfaces.
+    {
+      const sr = this.surf, soft = (k) => k !== 'road' && k !== 'kerb' && k !== 'concrete' && k !== 'metal';
+      const sl = Math.hypot(n[0], n[2]);
+      if (sl > 0.2 && speed < 6 && soft(sr[0]) && soft(sr[1]) && soft(sr[2]) && soft(sr[3])) {
+        const tanT = sl / Math.max(n[1], 0.2), muS = 0.95 * (gE[0] + gE[1] + gE[2] + gE[3]) / 4, ex = G * n[1] * sl * clamp(1 - muS / tanT, 0, 1) * clamp(1 - speed / 6, 0, 1);
+        if (ex > 0) { ax += ex * n[0] / sl; az += ex * n[2] / sl; }
+      }
+    }
     this.vx += ax * dt; this.vz += az * dt;
     this.r += tau / this.Iz * dt;
     this.r *= 1 - Math.min(0.5, dt * 0.25);                          // a little aerodynamic/scrub yaw damping
