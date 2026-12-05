@@ -271,4 +271,4 @@ User-supplied downloads (copied from ~/Downloads to `dw_overnight/downloads/ring
 - "Free Sci-Fi Kitbash" (`free-sci-fi-kitbash.zip`, `Kitbash1.fbx`, high- and low-poly sets). Author and license: not stated in the archive. Four low-poly assemblies exported untextured to `public/drift/props/ring/kb_cell.glb`, `kb_pump.glb`, `kb_unit.glb`, `kb_clamp.glb`.
 - "Kitbash Series 1" (`kitbash_series1.zip`, OBJ): copied and inspected, not used.
 The Southline library models of the earlier rebuild (destroyers, office blocks, turboprops, arched hangars, lamps, works) are no longer drawn on THE RING (their GLBs stay in `public/drift/props/ring/`).
-
+- [ringv3] `public/drift/tex/ringhull_*`: the user's own generated image `source-models/incoming/ring_gpt/ring_hull_plating.png` (made by the user with ChatGPT from a prompt Claude wrote), upscaled to 2048 px with normal / AO / roughness / metal derived in Blender (headless).
