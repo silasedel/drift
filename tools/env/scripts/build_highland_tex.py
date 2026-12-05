@@ -65,9 +65,9 @@ std_set('hl_rock', 'mossy_rock', S, grade=lambda c: sat(c, 0.85) * np.array([0.9
 def tawny(c):
     L = lum(c); D = np.clip((L + 0.01) / (blur(L, 10) + 0.01), 0.4, 1.8)[..., None] ** 1.35   # the blade detail, kept and sharpened
     n = tile_noise(S, 160, 3)[..., None]; n2 = tile_noise(S, 48, 4)[..., None]
-    straw = np.array([0.42, 0.37, 0.29]); russet = np.array([0.38, 0.29, 0.22]); olive = np.array([0.33, 0.33, 0.24])   # muted: the moor is olive-tawny, not orange
-    t = straw * (1 - n) + russet * n
-    t = t * (1 - 0.35 * n2) + olive * 0.35 * n2
+    straw = np.array([0.30, 0.33, 0.17]); russet = np.array([0.40, 0.33, 0.20]); olive = np.array([0.22, 0.29, 0.13])   # [highland2] the grass carpet: deep green-olive, tawny deer grass through it
+    t = straw * (1 - n * 0.6) + russet * n * 0.6
+    t = t * (1 - 0.5 * n2) + olive * 0.5 * n2
     return np.clip(t * D * (0.75 + 0.6 * blur(L, 10)[..., None] / max(1e-3, L.mean())) * 0.85, 0, 1)
 std_set('hl_grass', 'grass_ground', S, grade=tawny, rough=lambda r, c: np.clip(r * 1.02, 0.6, 1))
 # ling heather: dark woody stems and old growth, dull plum foliage, faded purple bloom on the crowns of the clumps

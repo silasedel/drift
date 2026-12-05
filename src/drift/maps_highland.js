@@ -49,7 +49,7 @@ export function highlandMap({ S, A, course, ends, terrain, common, sun, LEVELS, 
     biome: { ...MAPS.valley.biome, ...common, warp: 0.08, wallRough: 6, terraceH: 0, mtnAmp: 0, rimFar: 150, riverDepth: 0,
       // the mountainside (terrain.js TG_SIDE): the slope rises north (up) to a broad ridge 260 m over the road, falls south;
       // the loch's basin is cut along the shore road (lochBasin, through side.basin), peaty lochans lie in the hollows of the glen
-      side: { up: [0, -1], rise: 0.55, fall: 0.6, crest: 260, floor: 0, cut: 0.72, fill: 0.7, shoulder: 2.4, detail: 20, spur: 16, edge: 0, basin: lochBasin },
+      side: { up: [0, -1], rise: 0.9, fall: 0.6, crest: 430, floor: 0, cut: 0.75, fill: 0.7, shoulder: 2.4, detail: 34, spur: 16, edge: 0, basin: lochBasin },
       water: { shallow: 0x2c3328, deep: 0x070b0c, foam: 0xb9bbb4, flow: 0.25, bed: 0x1d1a14 },
       sea: { level: 0, reach: 9000, glitter: { amp: 0.4, spark: 0.25, rough: 0.4 } } },   // level: set from the shore road (sculptHighland)
     terrain: { ...terrain, margin: 560 }, shadowExtent: 70,

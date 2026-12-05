@@ -19,6 +19,7 @@ if (humps[0]) { hit('dyke L before Allt', humps[0].s0 - 60, -1); hit('dyke R aft
 if (humps[1]) { hit('Drovers parapet L', (humps[1].s0 + humps[1].s1) / 2, -1, 50); hit('Drovers parapet R', (humps[1].s0 + humps[1].s1) / 2, 1, 50); hit('Drovers wing L', humps[1].s1 + 6, -1, 50); }
 if (loch[0]) { hit('loch wall', loch[0].s0 + 300, 1, 80); hit('loch wall fast', loch[0].s0 + 700, 1, 110, 0.35); }
 if (ladder[1]) { hit('ladder rail', ladder[1].s1 + 40, 1, 60); hit('ladder rail L', ladder[1].s1 + 40, -1, 60); }
+ladder.forEach((L, k) => { for (const f of [0.25, 0.5, 0.75]) for (const sd of [-1, 1]) { const s = L.s0 + (L.s1 - L.s0) * f; hit('hairpin ' + (k + 1) + ' ' + f + (sd > 0 ? ' R' : ' L'), s, sd, 55, 0.5); hit('hairpin ' + (k + 1) + ' ' + f + (sd > 0 ? ' R' : ' L') + ' 70deg', s, sd, 45, 1.2); } });
 // over the humps and crests, straight down the middle at a held speed
 for (const g2 of [...humps, ...tag('crest')]) for (const kmh of [50, 70, 90, 110]) {
   const s0 = g2.s0 - 30, p = road.pose(s0, 0, {}); v.reset(p.x, p.z, p.h, kmh / 3.6); v.hintS = s0; g.cam.init = false;

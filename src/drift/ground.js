@@ -138,12 +138,13 @@ GROUND.harbor = GROUND.lot; LAYERS.harbor = LAYERS.lot; REAL_PAL.harbor = REAL_P
 // scree below them, black peat in the wet hollows (the cover layer, where the tree mask is high: there are few trees, so it
 // lies in the boggy patches), a pale gravel shoulder
 GROUND.highland = { ...GROUND.valley,
-  sets: ['hl_rock', 'scree', 'hl_grass', 'hl_heather', 'gravel_pale', 'hl_peat'],
+  sets: ['hl_rock', 'scree', 'hl_grass', 'hl_heather', 'verge', 'hl_peat'],
   tile: [7, 3.2, 2.6, 2.8, 2.2, 3.0],
   tint: [[0.92, 0.94, 0.96], [0.8, 0.8, 0.82], [0.9, 0.86, 0.8], [1.06, 0.98, 1.06], [0.82, 0.81, 0.8], [0.9, 0.86, 0.82]],
-  varA: [1.0, 0.96, 0.9], varB: [0.88, 0.88, 0.86], rockLo: 0.78, rockHi: 1.0, scree: 0.35, alt: 0.8, litter: 0.9, wet: 0.6, normal: 1.15,
+  varA: [1.0, 0.96, 0.9], varB: [0.88, 0.88, 0.86], rockLo: 0.56, rockHi: 0.8, scree: 0.7, alt: 0.85, litter: 0.9, wet: 0.6, normal: 1.15,
   shoulder: [0.9, 1.1], water: undefined, mtnRamp: undefined,
-  shape: { band: 14, benchGrade: 0.9, benchShare: 0.3, banded: 0.1, warp: 30, tilt: 0.08, flute: 1.2, fluteGap: 8, gully: 6, steepLo: 0.62, steepHi: 1.1, rough: 0.55 } };
+  shape: { band: 16, benchGrade: 0.7, benchShare: 0.42, banded: 0.4, warp: 34, tilt: 0.1, flute: 2.2, fluteGap: 10, gully: 9, steepLo: 0.5, steepHi: 0.95, rough: 0.8,
+    ribs: [4, 40, 8, 1.4] } };   // [highland2] crags: rock bands and buttresses, gullies and scree on the steep faces (was smooth)
 LAYERS.highland = LAYERS.valley; REAL_PAL.highland = REAL_PAL.valley;
 
 const loadImg = (src) => new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
