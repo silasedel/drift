@@ -792,7 +792,7 @@ export async function dressRing(level, A, put, at, rng) {
   const pool = new THREE.MeshBasicMaterial({ map: TX.pool || (TX.pool = poolTex()), vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }); pool.name = 'ring:pool';
   // [ringv2] the structures (terraces, ribs, towers, hangars, the reactor, the trench walls) in the pale ceramic hull plating
   // with fasteners and bare service plates (hull, 4 m tile), a little metallic, broad tone variation: a station, not concrete
-  let techM = null; try { techM = macro(await A.texMaterial('hull', { vertexColors: true, envMapIntensity: 1.0 }), 0.22, 0.25); soft(techM, 0.42, '#c6cad1'); techM.metalness = 0.12; techM.envMapIntensity = 0.75; techM.name = 'ring:tech'; techM.userData.cast = true; } catch (e) { techM = hull; }
+  let techM = null; try { techM = macro(await A.texMaterial('ringhull', { repeat: 0.5, vertexColors: true, envMapIntensity: 1.0 }), 0.2, 0.22); /* [ringv3] the user's hull plating: painted panels matte, gunmetal panels metallic (ARM) */ techM.name = 'ring:tech'; techM.userData.cast = true; } catch (e) { techM = hull; }
   const holo = new THREE.MeshBasicMaterial({ map: TX.holo || (TX.holo = holoTex()), vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, fog: false }); holo.name = 'ring:holo';
   const pulse = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }); pulse.name = 'ring:pulse';
   level.updaters.push((dt, t) => { const f = Math.sin(t * 9.3) * Math.sin(t * 3.1) > 0.92 ? 0.55 : 1; holo.color.setScalar((1.5 + 0.12 * Math.sin(t * 2.3)) * f); pulse.color.setScalar(0.75 + 0.35 * Math.sin(t * 1.7)); });
@@ -943,20 +943,20 @@ export async function dressRing(level, A, put, at, rng) {
       add(g, techM, 'ring:hub');
       for (const sz of [-1, 1]) {
         const g2 = gridGeo(32, 4, (u, v) => { const x = X0 + (c + u) * P / NCH, h = hH + v * (HUB_R - 2); return [x, Y0 + h, sz * HUB_L, 0, 0, sz, (c + u) * 4, v * 4, 0.6, 0.6, 0.62]; });
-        add(g2, hull, 'ring:hubcap');
+        add(g2, techM, 'ring:hubcap');
       }
     }
     const HB = new Part(); for (const z of [-150, -90, -30, 30, 90, 150]) HB.box('glow', 0, -0.4, z - 1.2, P / 48, 0, z + 1.2, { col: z % 60 ? WH : CY, skip: '+y' });
     for (let k = 0; k < 48; k++) W.emit(HB, frame(X0 + k * P / 48, Y0 + hH, 0, 1, 0));
     // spokes: tubes from the floor to the hub, their width pre-stretched along x so the bend draws them straight-sided
-    const SN = 20, levels = [0, 4, 10, 18, 30, 60, 120, 220, 340, 480, 620, 760, 880, 980, 1060, hH];
+    const SN = 20, levels = [0, 4, 10, 18, 30, 60, 120, 220, 340, 480, 620, 760, 880, 980, 1060].filter((h) => h < hH - 20).concat([hH]);   // [ringv3] (any ring radius)
     for (const S of spokes) {
       const rad = (h) => (h < 30 ? S.r * (1 + 0.2 * Math.pow(1 - h / 30, 2)) : S.r) * 0.92;
       const g = gridGeo(SN, levels.length - 1, (u, v, i, j) => {
         const a = u * TAU, h = levels[j], r = rad(h), st = RAD / (RAD - h), c = Math.cos(a), s = Math.sin(a), k = 0.82 + 0.1 * ((i % 4) === 0 ? -1 : 0);
         return [S.x + c * r * st, Y0 + h, S.z + s * r, c, 0, s, u * TAU * r / 8, h / 8, k, k, k * 1.02];
       });
-      add(g, hull, 'ring:spoke', { cast: true });
+      add(g, techM, 'ring:spoke', { cast: true });
       // bands every 120 m, lit elevator tracks up four sides, a ring of lights round the foot
       for (let j = 4; j < levels.length - 1; j++) {
         const h = levels[j], r = S.r * 0.92 + 1.2, st = RAD / (RAD - h), g2 = gridGeo(SN, 1, (u, v) => { const a = u * TAU, c = Math.cos(a), s = Math.sin(a); return [S.x + c * r * st, Y0 + h + v * 4, S.z + s * r, c, 0, s, u * 6, v, 0.4, 0.4, 0.42]; });
@@ -993,7 +993,7 @@ export async function dressRing(level, A, put, at, rng) {
     const s0 = sm - TB / 2 - 1, s1 = sm + TB / 2 + 1, n = Math.ceil((s1 - s0) / 2);
     for (const side of [-1, 1]) {
       const g = gridGeo(n, 3, (u, v, i, j) => { const s = s0 + u * (s1 - s0), t = side * (railT(s) + 0.35), p = tr.point(s, t), h = [0, 1.1, HT, HT + 1.6][j], hh = tr.heading(s), nx = Math.cos(hh) * side, nz = -Math.sin(hh) * side; return [p.x, tr.y(s) + h, p.z, nx, 0, nz, s / 4, h / 4, 0.7, 0.7, 0.72]; });
-      add(g, hull, 'ring:tunnelwall', { cast: true });
+      add(g, techM, 'ring:tunnelwall', { cast: true });
     }
     const gc = gridGeo(n, 4, (u, v) => { const s = s0 + u * (s1 - s0), t = (v - 0.5) * 2 * (railT(s) + 0.35), p = tr.point(s, t); return [p.x, tr.y(s) + HT, p.z, 0, -1, 0, s / 4, t / 4, 0.55, 0.55, 0.58]; });
     add(gc, darkM, 'ring:tunnelroof');
@@ -1013,7 +1013,7 @@ export async function dressRing(level, A, put, at, rng) {
       for (const side of [-1, 1]) {
         const n = Math.ceil((sDeck1 - sDeck0) / 2);
         const g = gridGeo(n, 2, (u, v, i, j) => { const s = sDeck0 + u * (sDeck1 - sDeck0), t = side * (railT(s) + 0.42), p = tr.point(s, t), y = tr.y(s), h = [-Math.min(1.6, lift(s)), -0.05, 0.02][j], hh = tr.heading(s); return [p.x, y + h, p.z, Math.cos(hh) * side, 0, -Math.sin(hh) * side, s / 4, h, 0.62, 0.62, 0.65]; });
-        add(g, hull, 'ring:fascia', { cast: true });
+        add(g, techM, 'ring:fascia', { cast: true });
       }
       const n = Math.ceil((sDeck1 - sDeck0) / 2);
       const gu = gridGeo(n, 4, (u, v) => { const s = sDeck0 + u * (sDeck1 - sDeck0), t = (v - 0.5) * 2 * (railT(s) + 0.42), p = tr.point(s, t); return [p.x, tr.y(s) - Math.min(1.6, lift(s)), p.z, 0, -1, 0, s / 4, t / 4, 0.5, 0.5, 0.52]; });
@@ -1135,7 +1135,7 @@ export async function dressRing(level, A, put, at, rng) {
       const hs = Math.min(16, w * 0.5), hy = Math.min(h * 0.55, 46);                                                     // a holo sign hung off the face
       T.quad('holo', [-hs / 2, hy, d / 2 + 2.5], [hs / 2, hy, d / 2 + 2.5], [hs / 2, hy + hs, d / 2 + 2.5], [-hs / 2, hy + hs, d / 2 + 2.5], { uv: holoUV(kinds[(stats.towers) % kinds.length]), out: [0, 0, 1] });
       for (const sx of [-1, 1]) T.tube('dark', [sx * hs / 2, hy + hs * 0.5, d / 2], [sx * hs / 2, hy + hs * 0.5, d / 2 + 2.5], 0.12, { m: 5 });
-      W.emit(T, frame(x, Y0, z, front > 0 ? 1 : -1, 0), { tint: 0.92 + R() * 0.14, paint: pick(R(), ['white', 'slate', 'graphite', 'steel', 'white', 'sand']) }); stats.towers++; stats.holo++;
+      W.emit(T, frame(x, Y0, z, front > 0 ? 1 : -1, 0), { uo: R(), vo: R(), tint: 0.92 + R() * 0.14, paint: pick(R(), ['white', 'slate', 'graphite', 'steel', 'white', 'sand']) }); stats.towers++; stats.holo++;
       emitAt(poolPart(12, [0.34, 0.23, 0.12]), x, Y0, z + front * (d / 2 + 9), 0);   // warm light spilling out of the lobby
     }
     // server yards: rows of stacks under a lit frame
