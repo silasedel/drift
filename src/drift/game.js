@@ -29,7 +29,7 @@ import { Scoring } from './scoring.js';
 import { DriveInput, isTouchDevice, setDevicePref, onDeviceChange } from './input.js';
 import { DriftRemote } from './remote.js';
 import { Reflections } from './reflect.js';
-import { Career, carInfo, modSpec, voiceMod, looks, carPrice, driftPay, lapPay, factoryPaint, swapOf, revCurve, REV_SECONDS } from './career.js';   // [career]
+import { START_CAR, Career, carInfo, modSpec, voiceMod, looks, carPrice, driftPay, lapPay, factoryPaint, swapOf, revCurve, REV_SECONDS } from './career.js';   // [career]
 import { CAR_REAL } from './carspecs.js';
 import { dressCar, loadRim, rimReady } from './carmods.js';
 
@@ -183,13 +183,15 @@ export class Game {
     // cars
     try { this.carList = mCar ? await mCar.listCars() : []; } catch (e) { this.carList = []; }
     if (!this.carList.length) this.carList = [FALLBACK_CAR];
+    // [uiv2] the starter (career START_CAR, the 180SX) leads the garage and the ALL CARS list (the user: "make it the first one in the list")
+    { const i = this.carList.findIndex((c) => c.id === START_CAR); if (i > 0) this.carList.unshift(...this.carList.splice(i, 1)); }
     for (const c of this.carList) { c._spec = c._spec0 = buildSpec(c); c._rate = ratings(c._spec); c._info = carInfo(c, CAR_REAL[c.id] || {}); }
     // [career] money, owned cars and fitted parts (career.js); every car's spec is rebuilt with the parts fitted in this mode
     this.career = new Career(this.save, this.carList.map((c) => c.id));
     this.career.welcome(MAP_ORDER.map((id) => MAPS[id]).filter(Boolean));
     for (const c of this.carList) this.refitCar(c.id, false);
     const devCar = P.get('car'), devMap = P.get('map');
-    if (!this.carList.find((c) => c.id === this.save.car)) this.save.car = (this.carList.find((c) => c.id === (this.carStarter || 'ae86')) || this.carList.find((c) => c.id === 'missile') || this.carList[0]).id;   // [roster] new players start in the starter (manifest.starter: the AE86)
+    if (!this.carList.find((c) => c.id === this.save.car)) this.save.car = (this.carList.find((c) => c.id === START_CAR) || this.carList.find((c) => c.id === (this.carStarter || 'ae86')) || this.carList.find((c) => c.id === 'missile') || this.carList[0]).id;   // [roster] new players start in the starter ([uiv2] career START_CAR, the 180SX, also with the economy off)
     if (!this.career.owns(this.save.car)) this.save.car = this.save.career.car;   // [career] the car you drive is one you own (a new player: the 180SX)
     if (devCar && this.carList.find((c) => c.id === devCar)) this.save.car = devCar;
     this.veh = new Vehicle(this.carOf(this.save.car)._spec);

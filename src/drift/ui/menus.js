@@ -656,7 +656,7 @@ export class Menus {
       statsEl.querySelector('.fg-ovr b').textContent = (n ? sum / n : 0).toFixed(1);
       // [career] for sale: a price plate under the name, BUY as the primary action, the shop buttons dimmed
       const lk = !!(C && !C.owns(c.id));
-      if (lk) h('div', 'fg-sale', info, `${SHOP_ICON.lock}<span>FOR SALE</span><b>${money(c.price)}</b>${C.money < c.price ? `<em>${money(c.price - C.money)} SHORT</em>` : ''}`);
+      if (lk) h('div', 'fg-sale', info, `${SHOP_ICON.lock}<span>FOR SALE</span><b>${money(c.price)}</b>`);   // [uiv2] no "$X SHORT" (the user: "don't have a thing that says how much money you are short")
       else if (c.modded) h('div', 'fg-modded', info, `${SHOP_ICON.wrench}<span>MODIFIED</span>`);
       primary.querySelector('span').innerHTML = lk ? `${SHOP_ICON.lock}BUY ${money(c.price)}` : primLabel;
       primary.classList.toggle('buy', lk); primary.classList.toggle('poor', lk && C.money < c.price);

@@ -1457,3 +1457,25 @@ body:has(.fm-loading:not(.out)) .mp-tags { visibility: hidden; }
 .mp-col.tri .mp-sub, .mp-col.tri .mp-best { display: none; }
 .mp-col.tri .mp-meta { margin-top: 0.1rem; }
 .mp-col.tri .mp-play { padding-top: 0.3rem; padding-bottom: 0.3rem; margin-top: 0.3rem; }
+/* [uiv2] ALL CARS: denser cards (the user: "make the car icon things in the list actually smaller so more can fit on a screen").
+   About twice as many per screen: ~9.4 rem columns on desktop (was 13.6), three or more on a phone (was two), a smaller name. */
+.cg-grid { grid-template-columns: repeat(auto-fill, minmax(9.4rem, 1fr)); gap: 0.6rem 0.55rem; }
+.cg-sec { margin: 0.45rem 0 -0.15rem; }
+.cg-sec b { font-size: 1.15rem; }
+.cg-in { padding: 0.32rem 0.5rem 0.42rem; gap: 0.1rem; }
+.cg-name { min-height: 0; font-size: 0.8rem; line-height: 1.08; -webkit-line-clamp: 2; }
+.cg-card:hover, .cg-card.focus { transform: translateY(-0.15rem); }
+.cg-cur { left: 0.35rem; top: 0.35rem; padding: 0.1rem 0.4rem; font-size: 0.5rem; letter-spacing: 0.18em; }
+.cg-lock svg { width: 1.4rem; height: 1.4rem; }
+.cg-lock b { font-size: 0.85rem; }
+@media (max-width: 760px) {
+  .cg-grid { grid-template-columns: repeat(auto-fill, minmax(7.4rem, 1fr)); gap: 0.45rem 0.4rem; }
+  .cg-name { font-size: 0.72rem; }
+}
+@media (max-height: 520px) {
+  .cg-grid { grid-template-columns: repeat(auto-fill, minmax(7.6rem, 1fr)); gap: 0.45rem 0.4rem; }
+  .cg-thumb { aspect-ratio: 16 / 9; }
+  .cg-in { padding: 0.25rem 0.4rem 0.32rem; }
+  .cg-name { font-size: 0.7rem; }
+  .cg-sec b { font-size: 1rem; }
+}
