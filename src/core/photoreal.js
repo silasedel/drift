@@ -61,6 +61,8 @@ const AOHAZE_FS = (atmosGlsl) => /* glsl */`
   uniform vec4 uLamp[${MAX_LAMPS}]; uniform vec3 uLampCol[${MAX_LAMPS}];
   ${atmosGlsl || 'uniform vec3 uAtSunDir; uniform vec4 uAtFog; uniform vec4 uAtFog2; float atSunVis(vec3 p){ return 1.0; }'}
   uniform vec4 uRay;                                          // [cine] screen-space sun rays: sun uv, strength (0 = off), metres of air for full effect
+  uniform float uAoSun;                                       // [render] share of the light that is direct sun where the sun reaches (AO_SUN)
+  uniform vec4 uCs;                                           // [render] contact shadows: ray length m, thickness m, max distance m, strength
   uniform vec4 uHzN;                                          // [atmo] drifting density in the shaft march: amount (0 = even), 1/scale m, wind offset x, z (m)
   #ifdef HZ_NOISE
     // value noise in 3D (two octaves) for the volumetric fog: the shafts go through drifting banks and wisps, not an even veil
@@ -122,6 +124,36 @@ const AOHAZE_FS = (atmosGlsl) => /* glsl */`
       // cross-hatch on the doors. The car keeps a light touch of it (sills, arches); the ground round it keeps all of it.
       { vec3 lp = (uAoCarInv * (uCamWorld * vec4(P, 1.0))).xyz;
         if (abs(lp.x) < uAoCarBox.x && abs(lp.z) < uAoCarBox.y && lp.y > 0.05 && lp.y < uAoCarBox.z) ao = mix(ao, mix(1.0, ao, 0.3), uMaskOn > 0.5 ? max(texture2D(tCarMask, uv0).r, step(0.45, lp.y)) : 1.0); }
+      #if defined( AO_SUN ) && defined( SHAFTS )
+      // [render] occlusion takes away sky light, not sunlight: where the sun reaches this surface (facing it, outside the sun's
+      // shadow maps and the baked terrain shadow) most of its light is direct, so the occlusion is mostly lifted (uAoSun =
+      // the sun's share). Crevices and contact shading stay deep in the shade; sunlit walls, verges and kerbs lose the
+      // dirty grey rim that screen-space AO paints into full sun.
+      { vec3 Pw = (uCamWorld * vec4(P, 1.0)).xyz, Nw = normalize(mat3(uCamWorld) * N);
+        float lit = clamp(dot(Nw, uAtSunDir) * 4.0, 0.0, 1.0); if (lit > 0.0) lit *= shaftVis(Pw + Nw * 0.08) * atSunVis(Pw);
+        float occ = 0.0;
+        #if CS_N > 0
+        // [render] contact shadows: a short march toward the sun through the depth buffer (uCs.x metres, denser near the
+        // surface). Whatever stands in front of the ray by less than uCs.y metres casts: tire and sill lines under the car,
+        // rail posts, kerb lips, grass clumps and rocks get the crisp contact edge the shadow map (7-15 cm texels) cannot
+        // draw. Only where the sun reaches (it removes sunlight, so it scales with the sun's share), off the car's own panels.
+        { vec3 lp = (uAoCarInv * vec4(Pw, 1.0)).xyz; bool onCar = abs(lp.x) < uAoCarBox.x && abs(lp.z) < uAoCarBox.y && lp.y > 0.05 && lp.y < uAoCarBox.z && (uMaskOn < 0.5 || texture2D(tCarMask, uv0).r > 0.5 || lp.y > 0.45);
+          if (lit > 0.01 && z < uCs.z && !onCar) {
+            vec3 Lv = normalize(transpose(mat3(uCamWorld)) * uAtSunDir), Q0 = P + N * (0.015 + 0.0015 * z);
+            float jc = fract(ign(gl_FragCoord.xy + vec2(uAo.w * 3.71, uAo.w * 1.93)) + uAo.w * 0.618034);
+            for (int i = 0; i < CS_N; i++) {
+              float t = (float(i) + jc) / float(CS_N); vec3 Q = Q0 + Lv * (t * t * uCs.x);
+              if (-Q.z < uProj.z) break;
+              vec2 quv = Q.xy / (-Q.z * uProj.xy) * 0.5 + 0.5;
+              if (quv.x < 0.0 || quv.y < 0.0 || quv.x > 1.0 || quv.y > 1.0) break;
+              float zs = linD(rawD(quv)), dz = -Q.z - zs;
+              if (dz > 0.012 + 0.004 * zs && dz < uCs.y) { occ = 1.0; break; }
+            }
+            occ *= (1.0 - smoothstep(uCs.z * 0.6, uCs.z, z)) * uCs.w;
+          } }
+        #endif
+        ao = mix(ao, 1.0 - occ, uAoSun * lit); }   // ambient x ao + sun x (1 - contact), normalised to the unoccluded light
+      #endif
     }
     #endif
     vec3 haze = vec3(0.0);
@@ -385,11 +417,31 @@ const TAA_FS = /* glsl */`
            + texture2D(tHist, vec2(t3.x, t12.y)).rgb * d + texture2D(tHist, vec2(t12.x, t3.y)).rgb * e;
     return san(r / (a + b + c + d + e));                     // [nan] the history is read back finite, whatever it holds
   }
+  #ifdef AH_UP
+    // [render] joint bilateral upsample of the half-res AO / haze: of the four half-res texels around this pixel, those whose
+    // own depth (the full-res depth texel they were computed at) is far from this pixel's depth lose their weight. A plain
+    // bilinear fetch blended the foreground's occlusion and the background's in-scatter across every silhouette: a light
+    // haze rim round trees, poles and the car against hazy distance, a dark AO rim round them on the road behind.
+    uniform vec2 uAhSize;
+    vec4 ahTap(vec2 t, vec2 f, vec2 o, float z0, inout float ws){
+      vec2 tuv = (t + o + 0.5) / uAhSize;
+      float zi = linD(rawD((floor(tuv / uTexel) + 0.5) * uTexel)), r = abs(zi - z0) / (0.02 * z0 + 0.05);
+      float w = (o.x > 0.5 ? f.x : 1.0 - f.x) * (o.y > 0.5 ? f.y : 1.0 - f.y) * (1.0 / (1.0 + 8.0 * r * r) + 1.0e-4);
+      ws += w; return texture2D(tAH, tuv) * w;
+    }
+    vec4 ahAt(vec2 uv){
+      vec2 hp = uv * uAhSize - 0.5, t = floor(hp), f = hp - t; float z0 = linD(rawD(uv)), ws = 0.0;
+      vec4 a = ahTap(t, f, vec2(0.0, 0.0), z0, ws) + ahTap(t, f, vec2(1.0, 0.0), z0, ws) + ahTap(t, f, vec2(0.0, 1.0), z0, ws) + ahTap(t, f, vec2(1.0, 1.0), z0, ws);
+      return a / max(ws, 1.0e-6);
+    }
+  #else
+    vec4 ahAt(vec2 uv){ return texture2D(tAH, uv); }
+  #endif
   void main(){
     vec3 cr = texture2D(tCur, vUv).rgb; bool bad0 = badC(cr);
     vec3 c0 = san(cr);
     #ifdef USE_AH
-      vec4 ah = texture2D(tAH, vUv); ah.rgb = san(ah.rgb); ah.a = ah.a >= 0.0 && ah.a <= 1.0 ? ah.a : 1.0;   // [nan] (NaN fails both tests)
+      vec4 ah = ahAt(vUv); ah.rgb = san(ah.rgb); ah.a = ah.a >= 0.0 && ah.a <= 1.0 ? ah.a : 1.0;   // [nan] (NaN fails both tests)
       float aom = mix(1.0, ah.a, uTaa.z * (1.0 - 0.45 * smoothstep(0.35, 1.6, dot(c0, vec3(0.2126, 0.7152, 0.0722)) * uTaa.w)));
     #else
       vec4 ah = vec4(0.0, 0.0, 0.0, 1.0); float aom = 1.0;
@@ -677,7 +729,7 @@ export class PhotoPipeline {
       uAtSunDir: { value: new THREE.Vector3(0, 1, 0) }, uAtFog: { value: new THREE.Vector4() }, uAtFog2: { value: new THREE.Vector4() },
       tSunSh: { value: null }, uSunShMat: { value: new THREE.Matrix4() }, uSunShOn: { value: 0 },
       uRay: { value: new THREE.Vector4(0.5, 0.5, 0, 80) },
-      uHzN: { value: new THREE.Vector4(0, 0.05, 0, 0) },
+      uHzN: { value: new THREE.Vector4(0, 0.05, 0, 0) }, uAoSun: { value: 0.7 }, uCs: { value: new THREE.Vector4(0.6, 0.35, 40, 1) },
       uAoCarInv: { value: this.car.inv }, uAoCarBox: { value: this.car.box }, tCarMask: carU.tCarMask, uMaskOn: carU.uMaskOn,
     };
     this.hzWind = [0, 0];
@@ -696,7 +748,7 @@ export class PhotoPipeline {
       uWh: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, uWa: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, uMbGain: { value: 1 }, uMbShape: { value: new THREE.Vector4(0.3, 0.6, 4, 16 / 9) }, uMbFoe: { value: new THREE.Vector3(0.5, 0.5, 0) } };
     this.carSpeed = 0; this.shake = 0;   // [mb] its own previous view: the camera's turning partly stabilised
     this.mGeo = mk(GEO_FS, this.geoU);
-    this.taaU = { tDepth: tex, uProj: proj, uTexel: texel, tCur: { value: null }, tHist: { value: null }, tAH: this.fx.tAH, uTaa: { value: new THREE.Vector4(0, 0.1, 1, 1) }, ...carU };
+    this.taaU = { tDepth: tex, uProj: proj, uTexel: texel, tCur: { value: null }, tHist: { value: null }, tAH: this.fx.tAH, uTaa: { value: new THREE.Vector4(0, 0.1, 1, 1) }, uAhSize: { value: new THREE.Vector2(1, 1) }, ...carU };
     this.mTaa = mk(TAA_FS, this.taaU);
     this.dofU = { tDepth: tex, uProj: proj, tSrc: { value: null }, uDof: { value: new THREE.Vector4(8, 0, 0.02, 0) }, uAspect: this.fx.uAspect, uPxH: { value: 1080 }, uDofN: { value: 16 }, uDofBand: { value: new THREE.Vector2(1 / 8, 1 / 8) } };
     this.mDof = mk(DOF_FS, this.dofU, { DOF_N: 24 });
@@ -792,7 +844,7 @@ export class PhotoPipeline {
   configure() {
     const q = this.r.q, P = q.photo || {};
     const taa = !!P.taa, msaa = taa ? 0 : P.msaa | 0;
-    const key = [msaa, P.ao | 0, P.haze | 0, P.rays | 0, !!P.fxaa, taa, P.mb | 0, P.dof | 0, !!q.bloom, P.bloomMips | 0, !!this.atmos, P.packed !== false].join();
+    const key = [msaa, P.ao | 0, P.haze | 0, P.rays | 0, !!P.fxaa, taa, P.mb | 0, P.dof | 0, !!q.bloom, P.bloomMips | 0, !!this.atmos, P.packed !== false, !!P.ahUp, !!P.aoSun, P.contact | 0].join();
     if (this.cfg === key) return false;
     this.cfg = key; this.P = P; this.taaOn = taa; this.msaa = msaa;
     const A = this.atmos;
@@ -803,10 +855,12 @@ export class PhotoPipeline {
     if (A && (P.haze | 0) > 0 && A.uniforms.uAtMist) def.HZ_MIST = 1;
     if (A && (P.haze | 0) >= 8) def.HZ_NOISE = 1;                 // [atmo] drifting fog density: high / ultra only
     if (A && (P.haze | 0) >= 3 && A.uniforms.tAtFar) { def.SHAFTS = 1; for (const k of ['tAtFar', 'uAtFarMat', 'uAtFar']) this.ahU[k] = A.uniforms[k]; }
+    if (def.SHAFTS && def.AO_N > 0 && P.aoSun) { def.AO_SUN = 1; def.CS_N = P.contact | 0; }   // [render] AO spares sunlit surfaces, contact shadows (both need the shadow samplers of the shaft march)
+    else def.CS_N = 0;
     this.mAH = mk(AOHAZE_FS(A ? this.atmosGlsl : null), this.ahU, def);
     const d = {}; if (this.useAH && !taa) d.USE_AH = 1; if (q.bloom) d.USE_BLOOM = 1; if (!P.fxaa && !taa) d.FINAL = 1;
     this.mComp.defines = d; this.mComp.needsUpdate = true;
-    this.mTaa.defines = this.useAH ? { USE_AH: 1 } : {}; this.mTaa.needsUpdate = true;
+    this.mTaa.defines = this.useAH ? (P.ahUp ? { USE_AH: 1, AH_UP: 1 } : { USE_AH: 1 }) : {}; this.mTaa.needsUpdate = true;   // [render] AH_UP: depth-aware upsample of AO / haze
     this.mDof.defines = { DOF_N: Math.max(8, P.dof | 0) }; this.mDof.needsUpdate = true;
     this.mMb.defines = { MB_N: Math.max(4, P.mb | 0) }; this.mMb.needsUpdate = true;
     this.mFxaa.defines.SUBPIX = msaa ? '0.35' : '0.75'; this.mFxaa.needsUpdate = true;
@@ -853,6 +907,7 @@ export class PhotoPipeline {
     this.uTexel.value.set(1 / w, 1 / h);
     this.fxaaU.resolution.value.set(1 / w, 1 / h);
     this.dofU.uPxH.value = h;
+    if (T.ah) this.taaU.uAhSize.value.set(T.ah.width, T.ah.height);   // [render]
     this.histValid = false; this.hi = 0;
     if (this.carry && T.hist.length) {                           // bring the image along: no visible restart
       if (!this.mCopy) this.mCopy = mk('varying vec2 vUv; uniform sampler2D tSrc; void main(){ gl_FragColor = texture2D(tSrc, vUv); }', { tSrc: { value: null } });
@@ -980,7 +1035,7 @@ export class PhotoPipeline {
       // ---- AO + haze (once per frame)
       if (this.useAH && k === 0) {
         const U = this.ahU;
-        U.uAo.value.set(L.aoRadius, L.aoPower, L.aoDist, taa && !cut ? this.frame % 64 : 0);   // TAA integrates a moving sample pattern; without it the pattern stays fixed
+        U.uAo.value.set(L.aoRadius, L.aoPower, L.aoDist, taa && !cut ? this.frame % 64 : 0); U.uAoSun.value = L.aoSun ?? 0.7;   // [render]   // TAA integrates a moving sample pattern; without it the pattern stays fixed
         const hazeOn = !!A && (P.haze | 0) > 0;
         if (hazeOn) U.uHazeCol.value.copy(A.uniforms.uAtSunCol.value).multiplyScalar(A.uniforms.uAtFog2.value.z);
         U.uHaze.value.set(hazeOn ? L.haze : 0, L.hazeIso, L.hazeFar, hazeOn ? L.halo : 0);

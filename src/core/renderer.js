@@ -128,6 +128,10 @@ const GradeShader = {
 //   probe: car reflection cube faces refreshed per frame (0 = static sky reflections), probeSize, planar: wet-road mirror scale (0 = off)
 //   probeEvery / planarEvery: refresh the probe / the mirror every N frames (default 1), reflectSmall: false = props under ~4 m stay out of the car probe (reflect.js)
 //   farShadow: size of the second, wide sun shadow map (0 = off), lampShadow: size of the floodlight shadow map (0 = off)
+// [render] image-quality switches (all off on low, which has no TAA, AO or shadows; measured costs in the commit messages):
+//   ahUp: depth-aware (joint bilateral) upsample of the half-res AO / haze (no light or dark rims round silhouettes)
+//   aoSun: AO is lifted where the sun reaches (it removes sky light, not sunlight; env.aoSun or the map's key : fill)
+//   contact: screen-space contact shadow steps toward the sun in the half-res AO pass (0 = off; needs aoSun)
 // [gapE] laptop tiers (medium, mhigh): one bloom mip fewer (the widest, faint halo level) and the car's reflection probe drawing a
 // face every other frame while moving (reflect.js probeEvery); medium also renders at 1.1x (was 1.25, dynamic resolution does the
 // rest) with 4 AO taps (was 5); high / ultra untouched
@@ -135,17 +139,17 @@ export const QUALITY = {
   low:    { pixelRatio: 0.75, bloom: false, antialias: false, bloomScale: 0.25, drawDistance: 0.6, particles: 0.4, shadows: false, rays: 0,
             photo: { taa: false, msaa: 0, fxaa: true, ao: 0, haze: 0, mb: 6, dof: 0, bloomMips: 4, probe: 0, probeSize: 64, planar: 0, farShadow: 0, lampShadow: 0 } },
   medium: { pixelRatio: 1.1,   bloom: true,  antialias: false, bloomScale: 0.35, drawDistance: 0.8, particles: 0.7, shadows: true, shadowSize: 1024, shadowExtent: 300, rays: 12,
-            photo: { taa: true, msaa: 0, fxaa: true, ao: 4, haze: 3, rays: 0, mb: 14, dof: 16, bloomMips: 4, probe: 1, probeSize: 128, probeEvery: 2, farStep: 64, reflectSmall: false, planar: 0.35, planarEvery: 2, farShadow: 1024, lampShadow: 512 } },
+            photo: { taa: true, msaa: 0, fxaa: true, ao: 4, haze: 3, rays: 0, mb: 14, dof: 16, bloomMips: 4, probe: 1, probeSize: 128, probeEvery: 2, farStep: 64, reflectSmall: false, planar: 0.35, planarEvery: 2, farShadow: 1024, lampShadow: 512, ahUp: 1, aoSun: 1, contact: 6 } },
   // [tier] medium-high: what 'auto' starts laptops with integrated graphics (Intel Iris / UHD, AMD Radeon APUs) on. Medium's
   // pixel ratio with high's look where it is cheap (2048 shadows, the far shadow map, sun rays, more AO and haze taps, a sharper
   // car probe), TAA instead of MSAA. Dynamic resolution (down to 0.7) holds 60 fps on top of it. Not in the Settings list: the
   // presets there stay low / medium / high / ultra; this one is only picked by Auto.
   mhigh:  { pixelRatio: 1.25, bloom: true,  antialias: false, bloomScale: 0.4,  drawDistance: 0.9, particles: 0.85, shadows: true, shadowSize: 2048, shadowExtent: 360, rays: 16,
-            photo: { taa: true, msaa: 0, fxaa: true, ao: 6, haze: 6, rays: 8, mb: 16, dof: 20, bloomMips: 5, probe: 1, probeSize: 192, probeEvery: 2, farStep: 64, reflectSmall: false, planar: 0.4, planarEvery: 2, farShadow: 1024, lampShadow: 512 } },
+            photo: { taa: true, msaa: 0, fxaa: true, ao: 6, haze: 6, rays: 8, mb: 16, dof: 20, bloomMips: 5, probe: 1, probeSize: 192, probeEvery: 2, farStep: 64, reflectSmall: false, planar: 0.4, planarEvery: 2, farShadow: 1024, lampShadow: 512, ahUp: 1, aoSun: 1, contact: 8 } },
   high:   { pixelRatio: 1.5,  bloom: true,  antialias: true,  bloomScale: 0.5,  drawDistance: 1.0, particles: 1.0, shadows: true, shadowSize: 2048, shadowExtent: 520, rays: 24,
-            photo: { taa: true, msaa: 4, fxaa: true, ao: 8, haze: 10, rays: 14, mb: 20, dof: 24, bloomMips: 6, probe: 1, probeSize: 256, planar: 0.5, farShadow: 2048, lampShadow: 1024 } },
+            photo: { taa: true, msaa: 4, fxaa: true, ao: 8, haze: 10, rays: 14, mb: 20, dof: 24, bloomMips: 6, probe: 1, probeSize: 256, planar: 0.5, farShadow: 2048, lampShadow: 1024, ahUp: 1, aoSun: 1, contact: 10 } },
   ultra:  { pixelRatio: 2.0,  bloom: true,  antialias: true,  bloomScale: 0.5,  drawDistance: 1.0, particles: 1.0, shadows: true, shadowSize: 4096, shadowExtent: 700, rays: 32,
-            photo: { taa: true, msaa: 4, fxaa: true, ao: 12, haze: 16, rays: 20, mb: 24, dof: 40, bloomMips: 7, probe: 2, probeSize: 512, planar: 0.6, farShadow: 2048, lampShadow: 1024 } },
+            photo: { taa: true, msaa: 4, fxaa: true, ao: 12, haze: 16, rays: 20, mb: 24, dof: 40, bloomMips: 7, probe: 2, probeSize: 512, planar: 0.6, farShadow: 2048, lampShadow: 1024, ahUp: 1, aoSun: 1, contact: 12 } },
 };
 // [tier] the tiers from cheapest to richest (onSlow walks down this list; 'auto' clamps within it)
 export const TIERS = ['low', 'medium', 'mhigh', 'high', 'ultra'];
@@ -296,6 +300,9 @@ export class Renderer {
     const L = this.pipe.look, fx = this.fx;
     L.exposure = env.exposure ?? 1; L.tone = TONE[env.tone] ?? TONE.agx;
     L.ao = (env.ao ?? 1) * 0.85;   // [lead] slightly lighter contact shading
+    // [render] aoSun: how much of a sunlit surface's light is direct sun (occlusion is lifted by that share where the sun reaches,
+    // photo.aoSun tiers); by default from the map's own key : fill balance (a hard desert noon ~0.7, a night lot ~0.1)
+    { const si = env.sunIntensity ?? (env.sunDir ? 3 : 0), fill = (env.ambient ?? 1) + 2 * (env.envIntensity ?? 0.5); L.aoSun = env.aoSun ?? Math.min(0.85, Math.max(0, si / (si + 2.5 * fill))); }
     L.aoPower = env.aoPower ?? 1.6; L.aoRadius = env.aoRadius ?? 1.1; L.aoDist = env.aoDist ?? 70;
     L.haze = env.haze ?? 1; L.hazeIso = env.hazeIso ?? 0.12; L.hazeFar = env.hazeFar ?? 2600; L.shaftFar = env.shaftFar ?? 320; L.rays = env.sunRays ?? 0; L.rayAir = env.rayAir ?? 120; L.halo = env.halo ?? 0; L.haloFall = env.haloFall ?? 0.06; L.haloBeam = env.haloBeam ?? 0;
     L.hazeNoise = env.hazeNoise ?? 0; L.hazeNoiseScale = env.hazeNoiseScale ?? 22; L.hazeWind = env.hazeWind || null;   // [atmo] drifting fog banks in the shaft march (high / ultra)
