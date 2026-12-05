@@ -20,6 +20,12 @@ const SETUP = {
   // Each entry: [height of the ridge as a fraction of the strip, colour, how far it has faded into the haze 0..1]
   // [gapC] Skyreach Circuit: no strip; real 3D ranges (far_scenery.js farMountains, built by dress_circuit.js)
   airfield: { repeats: 4, base: 0.9, gain: 1.0, haze: 0.25, lift: 0.0, file: true, hills: [[0.16, 0x9a8c6c, 0.75], [0.11, 0x8a7a52, 0.55], [0.07, 0x786a40, 0.32]] },   // backdrop_airfield.png when it exists, drawn ridges until then
+  // [art] the user's generated strips (Dec 5): cut-outs of far scenery; base puts the eye-level row a few degrees under the skyline
+  vine: { repeats: 6, base: 0.509, gain: 1.0, haze: 0.22, lift: 0.0 },       // backdrop_vine.png: Tuscan hills, cypress lines, a far hill town
+  highland: { repeats: 4, base: 0.47, gain: 1.0, haze: 0.3, lift: 0.0 },      // backdrop_highland.png: Highland ridges, a sea loch, cloud in the glens
+  karst: { repeats: 4, base: 0.391, gain: 1.0, haze: 0.42, lift: 0.0 },       // backdrop_karst.png: far pillar forest standing in a sea of cloud
+  outback: { repeats: 6, base: 0.405, gain: 1.0, haze: 0.18, lift: 0.0 },     // backdrop_outback.png: gum-forest ranges, a sandstone escarpment
+  pg: { repeats: 6, base: 0.436, gain: 1.0, haze: 0.15, lift: 0.0 },          // backdrop_pg.png: the far edge of the plain, low hills
   cota: { repeats: 4, base: 0.9, gain: 1.0, haze: 0.2, lift: 0.0, hills: [[0.2, 0x8a8468, 0.75], [0.14, 0x7d7650, 0.55], [0.09, 0x6f6a3e, 0.32]] },
 };
 const R = 5200;

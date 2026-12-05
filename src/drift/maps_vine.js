@@ -34,7 +34,7 @@ export function vineMap({ S, A, course, ends, terrain, common, sun, LEVELS, MAPS
   const borgo = { w: 13, rim: 21, run: 40, mamp: 0, rough: 0.2, dropR: 9, cliffW: 26 };
   const open = { w: 16, rim: 26, run: 150, mamp: 0.35, rough: 0.4, dropR: 0, cliffW: 4 };
   return {
-    id: 'vine', name: 'VINEYARD HILLS', sub: 'Tuscan wine country', difficulty: 'EASY', song: null, like: 'valley', audioLike: 'valley', backdrop: 'none',
+    id: 'vine', name: 'VINEYARD HILLS', sub: 'Tuscan wine country', difficulty: 'EASY', song: null, like: 'valley', audioLike: 'valley', backdrop: 'vine',   // [art] the user's strip (backdrop.js)
     env: { ...MAPS.valley.env, skyPhoto: 'cota', sunDir: sun(-62, 17) },
     biome: { ...MAPS.valley.biome, ...common, warp: 0.1, wallRough: 2.2, terraceH: 0, mtnAmp: 150, rimFar: 70, riverDepth: 0, tree: { thresh: 2, slopeMax: 0, line: 0 } },
     terrain: { ...terrain, margin: 460 }, shadowExtent: 75,

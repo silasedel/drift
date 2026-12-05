@@ -42,7 +42,7 @@ export const PG_CONES = (() => {
 
 export function pgMap({ segs, terrain, MAPS, CIRCUIT_BIOME }) {
   return {
-    id: 'pg', name: 'PROVING GROUND', sub: 'Driver training center', difficulty: 'PRACTICE', song: 'quarter', free: true, like: 'cota', audioLike: 'valley', backdrop: 'none',   // [pg] real farmland hills instead (dress_pg.js farHills)
+    id: 'pg', name: 'PROVING GROUND', sub: 'Driver training center', difficulty: 'PRACTICE', song: 'quarter', free: true, like: 'cota', audioLike: 'valley', backdrop: 'pg',   // [art] the user's strip behind the 3D farm hills; [pg] real farmland hills instead (dress_pg.js farHills)
     env: { ...MAPS.valley.env }, biome: { ...MAPS.valley.biome, ...CIRCUIT_BIOME, mtnAmp: 90, rimFar: 40, wallRough: 2.5, warp: 0.04 },   // [pg] low farmland hills on the horizon (the berms are dress_pg.js)
     terrain, shadowExtent: 80,
     // 243 m of tarmac, 22 m of grass run-off each side, then a strapped tire wall (the barrier line)

@@ -43,7 +43,7 @@ export function highlandMap({ S, A, course, ends, terrain, common, sun, LEVELS, 
   const hump = (o) => ({ tag: 'hump', gap: 1, dropL: HB.gully, dropR: HB.gully, cliffW: 8, ...o });
   const off = { gap: 0, dropL: 0, dropR: 0, cliffW: 18 };
   const M = {
-    id: 'highland', name: 'HIGHLAND PASS', sub: 'Scottish mountain pass', difficulty: 'MEDIUM', song: null, like: 'sakura', audioLike: 'heights', backdrop: 'none',
+    id: 'highland', name: 'HIGHLAND PASS', sub: 'Scottish mountain pass', difficulty: 'MEDIUM', song: null, like: 'sakura', audioLike: 'heights', backdrop: 'highland',   // [art] the user's strip (backdrop.js)
     respawnOff: { far: 18, time: 1.4 },   // off the road into the loch or far over the moor: fade and back on the course
     env: { ...MAPS.valley.env, skyPhoto: 'highland' },
     biome: { ...MAPS.valley.biome, ...common, micro: 1.4, floorBump: 1.6, warp: 0.08,   // [highland2] hummocky micro-relief wallRough: 6, terraceH: 0, mtnAmp: 0, rimFar: 150, riverDepth: 0,

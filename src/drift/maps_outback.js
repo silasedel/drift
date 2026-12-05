@@ -37,7 +37,7 @@ const OPEN = { rw: 6.2, fly: 14 };
 
 export function makeOutback(MAPS) {
   return {
-    id: 'outback', name: 'MOUNT KOORA CIRCUIT', sub: 'Australian mountain circuit', difficulty: 'CIRCUIT', song: 'hub', loop: true, like: 'circuit', audioLike: 'circuit', backdrop: 'none',
+    id: 'outback', name: 'MOUNT KOORA CIRCUIT', sub: 'Australian mountain circuit', difficulty: 'CIRCUIT', song: 'hub', loop: true, like: 'circuit', audioLike: 'circuit', backdrop: 'outback',   // [art] the user's strip (backdrop.js)
     env: { ...MAPS.valley.env },
     biome: { ...MAPS.valley.biome, warp: 0, floorBump: 0, wallRough: 2, mtnAmp: 0, rimFar: 0, terraceH: 0,
       // [outback] the mountainside: up the slope is -z (the top section lies on that side of the pit straight; the loop's infield); the summit ridge saturates
