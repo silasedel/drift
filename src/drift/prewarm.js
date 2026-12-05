@@ -107,13 +107,22 @@ export async function warmPasses(g) {
  *  (the wall-scuff decals: their first wall contact compiled 2 programs, 370-550 ms, mid-drive on every map) */
 export function prepareFirsts(g) {
   const L = g.level; if (!L) return;
-  try { if (L.road && typeof document !== 'undefined') { const I = impactsFor(L); if (I && I._scuffs) I._scuffs(); } } catch (e) { /* built on the first hit */ }
+  try {
+    if (L.road && typeof document !== 'undefined') {
+      const I = impactsFor(L), S = I && I._scuffs ? I._scuffs() : null;
+      // one invisible (zero-scale) decal while the loading card draws its frames, so the scuffs compile in the state the
+      // run draws them in (compiled apart from those frames, they were still rebuilt at their first draw: 60-310 ms in the
+      // countdown on Sakura, Night City and Karst); warmHidden() takes it away again
+      if (S && S.im && S.k === 0 && S.im.count === 0) { S.im.setMatrixAt(0, new THREE.Matrix4().makeScale(0, 0, 0)); S.im.instanceMatrix.needsUpdate = true; S.im.count = 1; S._warm = true; }
+    }
+  } catch (e) { /* built on the first hit */ }
 }
 
 /** after the loading card's first frames (the car probe is bound, the shadows are set): everything still hidden, e.g. the
  *  wheels' spoke smear and brake glow (shown once the wheels spin fast: 300-330 ms ~1 s after GO on every map), compiled
  *  in that final state */
 export async function warmHidden(g) {
+  { const S = g.level && g.level.impacts && g.level.impacts.scuffs; if (S && S._warm) { S._warm = false; if (S.k === 0) S.im.count = 0; } }   // prepareFirsts' stand-in decal
   const gl = g.renderer && g.renderer.gl; if (!gl || !gl.compileAsync || !g.scene) return;
   const back = unhide(g.scene), prev = gl.getRenderTarget(); let p = null;
   try { gl.setRenderTarget(target()); p = gl.compileAsync(g.scene, g.camera); } catch (e) { /* drawn on first use */ }
