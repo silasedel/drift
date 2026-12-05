@@ -538,11 +538,25 @@ async function buildMirrorsAndSigns(level, A) {
   for (const R of merge((tr.tags || []).filter((g) => g.tag === 'tunnel'))) signL('jp_speed40', R.s1 + 40);
   const endCap = (road.caps || []).reduce((b, c) => (!b || c.i > b.i ? c : b), null);
   if (endCap) for (const side of [-1, 1]) { const s = endCap.i * ds - 7, f = foot(s, side, [tr.val('rw', s) + 0.9, E(s) + 0.6], 3, 3); if (f) { add('jp_noentry', [f.x, f.y, f.z, f.h + Math.PI, 1, null, s]); level.solids.push({ x: f.x, z: f.z, r: 0.09, breakaway: true, loss: SIGN_LOSS }); } }
-  // curve arrow boards on the outside of the bends
+  // [signs2] the hardest corners (a hairpin of R40 or less) where the outside is an open drop with no guardrail, and then the
+  // tightest of the rest up to ten in all: a big yellow 屈曲 diamond (the curve arrow) at the corner's entry, on the outside if
+  // there is footing there, else the inside, facing the driver; a breakaway post like the others
+  const radius = (c) => (c.i1 - c.i0) * ds / Math.max(0.01, c.angle), hard = corners.filter((c) => c.angle >= 2.3 && radius(c) <= 40);
+  const cliff = (c) => { const o = c.dir === 'L' ? 1 : -1, i = Math.round(c.sApex / ds); if (!road.railOpen || !road.railOpen[o > 0 ? 1 : 0][i]) return 0; let f = 0; for (const d of [6, 10, 15]) { const p = P(c.sApex, o * (tr.val('rw', c.sApex) + d)); f = Math.max(f, tr.y(c.sApex) - ground(p.x, p.z, p.y)); } return f; };
+  const big = [...hard.filter((c) => cliff(c) >= 4), ...hard.filter((c) => cliff(c) < 4).sort((a, b) => radius(a) / a.angle - radius(b) / b.angle)].slice(0, 10);
+  let nBig = 0;
+  for (const c of big) {
+    const o = c.dir === 'L' ? 1 : -1, s = c.i0 * ds - 6, name = c.dir === 'L' ? 'sak_warn_l' : 'sak_warn_r';
+    if ((tr.tags || []).some((g) => ['tunnel', 'bridge', 'loop', 'dam', 'arch'].includes(g.tag) && s > g.s0 - 8 && s < g.s1 + 8)) continue;
+    for (const side of [o, -o]) { const f = foot(s, side, [E(s) + 1.0, E(s) + 0.6], 1.2, 1.6); if (!f) continue; add(name, [f.x, f.y, f.z, f.h + Math.PI, 1.55, null, s]); level.solids.push({ x: f.x, z: f.z, r: 0.11, breakaway: true, loss: SIGN_LOSS }); used.push({ s, side }); nBig++; break; }
+  }
+  // curve arrow boards on the outside of the bends: [signs2] only the genuinely sharp ones (a hairpin of R40 or less, not on
+  // the bare Staircase face), three boards (four round the full 180s) over the apex (was 4-6 boards at every bend over 52
+  // degrees: 241 boards)
   let nb = 0;
-  for (const c of corners) {
-    if (c.angle < 0.9) continue;
-    const o = c.dir === 'L' ? 1 : -1, n = c.angle > 2 ? 6 : c.angle > 1.4 ? 5 : 4, sA = c.i0 * ds, sB = c.i1 * ds, span = Math.max(10, (sB - sA) * 0.8), name = c.dir === 'L' ? 'sak_arrow_l' : 'sak_arrow_r';
+  for (const c of hard) {
+    if ((tr.tags || []).some((g) => g.tag === 'stair' && c.sApex > g.s0 - 5 && c.sApex < g.s1 + 5)) continue;
+    const o = c.dir === 'L' ? 1 : -1, n = c.angle > 2.85 ? 4 : 3, sA = c.i0 * ds, sB = c.i1 * ds, span = Math.max(10, (sB - sA) * 0.7), name = c.dir === 'L' ? 'sak_arrow_l' : 'sak_arrow_r';
     for (let k = 0; k < n; k++) {
       const s = c.sApex + (k / (n - 1) - 0.45) * span; if ((tr.tags || []).some((g) => (g.tag === 'tunnel' || g.tag === 'bridge' || g.tag === 'loop' || g.tag === 'dam' || g.tag === 'arch') && s > g.s0 - 6 && s < g.s1 + 6)) continue;
       const f = foot(s, o, [E(s) + 0.55, E(s) + 0.9], 0.9, 1.6); if (!f) continue;
@@ -567,7 +581,7 @@ async function buildMirrorsAndSigns(level, A) {
       im.material = m;
     }
   });
-  return { mirrors: nm, boards: nb, signs: n - nm - nb };
+  return { mirrors: nm, boards: nb, bigWarn: nBig, signs: n - nm - nb };
 }
 
 // ---------------------------------------------------------------- the gorge bridge: concrete deck edge, vermilion handrail
