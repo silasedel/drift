@@ -96,10 +96,12 @@ const FIELD_FS = /* glsl */`
     vec4 c = rd(vUv);
     float h = c.r, hp = c.g;
     float lap = rd(vUv + vec2(uTexel, 0.0)).r + rd(vUv - vec2(uTexel, 0.0)).r + rd(vUv + vec2(0.0, uTexel)).r + rd(vUv - vec2(0.0, uTexel)).r - 4.0 * h;
-    float hn = (h + (h - hp) * uKeep + uK * lap) * 0.996;
+    float hn = (h + (h - hp) * uKeep + uK * lap) * 0.988;   // [water] the level itself relaxes too (~1.4 s): no standing depressions
     vec2 wp = uWin.xy + (vUv - 0.5) * uWin.z;
     float t;
-    for (int i = 0; i < ${IMP}; i++) { if (i >= uImpN) break; vec4 A = uImpA[i], B = uImpB[i]; float d = segD(wp, A.xy, A.zw, t); hn += B.y * exp(-d * d / (B.x * B.x)); }
+    // [water] zero-mean sources: the water a tire pushes down comes up round it (the bow wave's rim). With a trough alone the
+    // field filled with broad depressions whose slopes mirrored the bright sky as white bands along the tracks.
+    for (int i = 0; i < ${IMP}; i++) { if (i >= uImpN) break; vec4 A = uImpA[i], B = uImpB[i]; float d = segD(wp, A.xy, A.zw, t), q = d * d / (B.x * B.x); hn += B.y * (exp(-q) - 0.25 * exp(-q * 0.25)); }
     float wet = c.b * uDecay;
     for (int i = 0; i < ${SEG}; i++) {
       vec4 A = uSegA[i], B = uSegB[i]; if (B.w < 0.5) continue;
@@ -199,7 +201,7 @@ const SP_VERT = /* glsl */`
       vec2 qq = q * w * 2.0;
       pos = a + vec3(dir * qq.x + vec2(-dir.y, dir.x) * qq.y, 0.0);
     } else {
-      vec3 b = (viewMatrix * vec4(p - vel * uShutter * (sheet > 0.5 ? 1.4 : 0.5), 1.0)).xyz;   // a short blur, not a spark's streak
+      vec3 b = (viewMatrix * vec4(p - vel * uShutter * (sheet > 0.5 ? 1.4 : 0.9), 1.0)).xyz;   // one shutter of motion: a drop reads as a short bright streak, as in a photo
       vec3 ax = b - a; float l = length(ax.xy); vec2 dir = l > 1e-5 ? ax.xy / l : vec2(1.0, 0.0);
       pos = a + ax * (q.x + 0.5) + vec3(dir * (q.x * w), 0.0) + vec3(vec2(-dir.y, dir.x) * (q.y * w), 0.0);
     }
@@ -230,7 +232,7 @@ const SP_VERT = /* glsl */`
     L += Lt * min(1.0, 0.2 * lum / max(lt, 1e-4));
     vec3 alb = mix(vec3(0.92, 0.95, 1.0), vec3(0.86, 0.89, 0.93), mist);
     // alpha: a drop is nearly opaque (a lens), sheet fragments thin, mist faint; fade in fast, out at the end
-    float a0v = (0.8 * (1.0 - sheet - mist) + 0.3 * sheet + 0.05 * mist) * (0.6 + 0.8 * seed);
+    float a0v = (0.85 * (1.0 - sheet - mist) + 0.42 * sheet + 0.05 * mist) * (0.6 + 0.8 * seed);
     float fade = smoothstep(0.0, 0.02 + 0.12 * mist, age) * (mist > 0.5 ? pow(1.0 - age / life, 1.3) : 1.0 - smoothstep(0.65, 1.0, age / life));
     if (mist < 0.5) a0v *= min(1.0, w / (uPx.x * z) * (kind < 0.5 ? 0.7 : 1.0));         // thinner than a pixel and a bit: dimmed, not widened
     float glint = kind < 0.5 ? 1.0 + 2.5 * pow(hsh(seed * 71.3 + floor(uTime * 20.0 + seed * 7.0)), 10.0) : 1.0;   // a drop catches the light as it tumbles
@@ -483,7 +485,7 @@ export class Puddles {
       // ---- the wet track it lays after the water (prints rolling, a wide smear sliding)
       if (F && this.has && !jump && moved > 0.01 && W < 0.3 && this.film[i] > 0.03) {
         const slideW = clamp(Math.abs(vlat) / Math.max(wsp, 1), 0, 1) * 0.14;
-        F.track(this.px[i], this.pz[i], px, pz, tw * 0.47 + slideW, Math.min(1, this.filmPrev[i] * 0.95), Math.min(1, this.film[i] * 0.95));
+        F.track(this.px[i], this.pz[i], px, pz, tw * 0.42 + slideW, Math.min(1, this.filmPrev[i] * 0.95), Math.min(1, this.film[i] * 0.95));
       }
       this.water[i] = W;
       if (!live || jump) continue;
@@ -501,7 +503,7 @@ export class Puddles {
       if (W < 0.02) continue;
 
       // ---- the water: the bow wave dragged through the puddle, and the drops that fall back
-      if (F && wsp > 0.4 && this.has) F.impulse(this.px[i] + fx * 0.12, this.pz[i] + fz * 0.12, px + fx * 0.12, pz + fz * 0.12, 0.2 + 0.003 * wsp, -W * Math.min(1, wsp / 6) * 0.06);
+      if (F && wsp > 0.4 && this.has) F.impulse(this.px[i] + fx * 0.12, this.pz[i] + fz * 0.12, px + fx * 0.12, pz + fz * 0.12, 0.2 + 0.003 * wsp, -W * Math.min(1, wsp / 6) * 0.045);
       if (wsp < 1.0 && Math.abs(spin) < 2) continue;
       const k = W * T.q, slide = Math.abs(vlat), sideDir = Math.sign(vlat) || out;
       // [water] the user: "little splashes and sprinkles", no "big, low-resolution, unrealistic clouds". Everything below is
@@ -512,15 +514,15 @@ export class Puddles {
       for (let j = 0; j < n; j++) {
         const s = rnd() < 0.72 ? out : -out, lat = s * (0.5 + 0.17 * wsp) * (0.4 + 0.8 * rnd()), up = (0.8 + 0.13 * wsp) * (0.25 + 1.0 * rnd()), carry = 0.3 + 0.45 * rnd();
         const fwd = (rnd() - 0.65) * 0.25, x = px + rx * s * tw * 0.5 + fx * fwd, z = pz + rz * s * tw * 0.5 + fz * fwd;
-        const kind = rnd() < 0.35 ? SHEET : DROP;
+        const kind = rnd() < 0.42 ? SHEET : DROP;
         sp.add(t - rnd() * dt, kind, x, py + 0.02, z, wvx * carry + rx * lat + (rnd() - 0.5) * 0.5, up, wvz * carry + rz * lat + (rnd() - 0.5) * 0.5,
-          kind === SHEET ? 0.012 + 0.022 * rnd() : 0.0015 + 0.003 * rnd(), kind === SHEET ? 0.16 + 0.2 * rnd() : 0.45 + 0.45 * rnd(), kind === SHEET ? 1.4 + 1.0 * rnd() : 0.5 + 0.6 * rnd(), py);
+          kind === SHEET ? 0.015 + 0.03 * rnd() : 0.002 + 0.0045 * rnd() * rnd(), kind === SHEET ? 0.16 + 0.2 * rnd() : 0.45 + 0.45 * rnd(), kind === SHEET ? 1.4 + 1.0 * rnd() : 0.5 + 0.6 * rnd(), py);
       }
       // the rooster tail: water carried round by the tread leaves the back of the tire, up and behind (rears mostly, more
       // with wheelspin)
       n = this._take(i, 1, (i >= 2 ? 1 : 0.45) * 480 * k * clamp((wsp - 4) / 20, 0, 1.4) + 360 * k * clamp((spin - 1.5) / 8, 0, 1.3), dt);
       for (let j = 0; j < n; j++) {
-        const lift = (0.14 + 0.22 * rnd()) * Math.max(surf, wsp) + 0.5, back = Math.max(0, spin) * (0.2 + 0.4 * rnd()), carry = 0.55 + 0.35 * rnd();
+        const lift = (0.08 + 0.13 * rnd()) * Math.max(surf, wsp) + 0.4, back = Math.max(0, spin) * (0.2 + 0.4 * rnd()), carry = 0.55 + 0.35 * rnd();
         const x = px - fx * R * (0.25 + 0.3 * rnd()) + rx * (rnd() - 0.5) * tw, z = pz - fz * R * (0.25 + 0.3 * rnd()) + rz * (rnd() - 0.5) * tw;
         const spr = 0.45 + 0.05 * wsp, kind = rnd() < 0.8 ? DROP : SHEET;
         sp.add(t - rnd() * dt, kind, x, py + R * (0.1 + 0.35 * rnd()), z, wvx * carry - fx * back + (rnd() - 0.5) * spr + rx * out * 0.4 * rnd(), lift, wvz * carry - fz * back + (rnd() - 0.5) * spr + rz * out * 0.4 * rnd(),
@@ -555,7 +557,7 @@ export class Puddles {
     this.has = true;
     if (F && dt > 0) {
       F.step(dt);
-      if (U.tWetField) { U.tWetField.value = F.texture; U.uWetField.value.set(F.cx, F.cz, F.size, 1); U.uWetFieldP.value.set(1 / F.res, 12.0, 1.0, t); }
+      if (U.tWetField) { U.tWetField.value = F.texture; U.uWetField.value.set(F.cx, F.cz, F.size, 1); U.uWetFieldP.value.set(1 / F.res, 7.0, 1.0, t); }   // ripple gain 7: at 12 every ripple on the finer field tilted the mirror to the white sky
     } else if (U.uWetFieldP) U.uWetFieldP.value.w = t;
     // the sound of it (audio.js): a level from the water under the tires and the speed, a slap on the way in
     this.level = live ? clamp(level, 0, 1) : 0; this.entry = live ? clamp(entry, 0, 1) : 0;

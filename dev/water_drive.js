@@ -39,16 +39,17 @@ for (const sp of spots) for (const mode of O.modes) for (const kmh of O.speeds) 
   if (g.skids) g.skids.clear();
   if (P) { P.wet.fill(0); P.grip.fill(1); if (P.film) P.film.fill(0); if (g.veh.wetGrip) g.veh.wetGrip.fill(1); }
   const drift = mode === 'drift', log = [], row = (tt) => { const v = g.veh, S = st(); log.push([+tt.toFixed(2), Math.round(v.speed * 3.6), ...S.water.map((x) => +(+x).toFixed(2)), ...S.wet.map((x) => +(+x).toFixed(2)), ...S.grip.map((x) => +(+x).toFixed(3)), ...(S.film || [0, 0, 0, 0]).map((x) => +(+x).toFixed(2)), Math.round((v.beta || 0) * 57.3)]); };
-  let hit = -1, tHit = 0, frames = 0, shot = false, after = false, maxSpray = 0, ms = 0, mfr = 0;
+  let kicked = false, hit = -1, tHit = 0, frames = 0, shot = false, after = false, maxSpray = 0, ms = 0, mfr = 0;
   const orig = g.input.update;
   g.input.update = function () {
     const v = g.veh, s = v.hintS, look = 8 + v.speed * 0.5, q = road.pose(s + look, tC, {});
     const want = Math.atan2(q.x - v.x, q.z - v.z), e = Math.atan2(Math.sin(want - v.h), Math.cos(want - v.h)), st2 = this.state;
     st2.steer = Math.max(-1, Math.min(1, -e * 2.2)); st2.throttle = v.speed < V ? 1 : 0.12; st2.brake = v.speed > V + 3 ? 0.4 : 0; st2.handbrake = 0;
-    if (drift) {   // a drift held through the water: flick in ~1.2 s before it, then throttle and countersteer
-      const d = sp.s - s, tt = d / Math.max(V, 1);
-      if (tt < 1.5 && tt > 1.15) { st2.steer = -1; st2.handbrake = 1; st2.throttle = 0.6; }
-      else if (tt <= 1.15 && tt > -1.0) { st2.throttle = 0.85; st2.steer = Math.max(-1, Math.min(1, (v.beta || 0) * 1.6 - e * 0.8)); }
+    if (drift) {   // sliding through the water: ~0.6 s before the puddle the body is turned 28 deg off its path (the velocity
+      // kept), then throttle with the wheels pointed down the road: a held slide that decays over a second or two
+      const d = sp.s - s;
+      if (!kicked && d < V * 0.6 + 2) { kicked = true; v.h += 0.49; v.r = 0.25; }
+      if (kicked) { st2.throttle = 0.8; st2.steer = Math.max(-1, Math.min(1, -Math.atan2(Math.sin(want - v.h), Math.cos(want - v.h)) * -1.0)); }
     }
     st2.clutch = false; st2.digital = false; st2.pause = st2.camera = st2.reset = st2.shiftUp = st2.shiftDown = false; return st2;
   };
@@ -69,12 +70,41 @@ for (const sp of spots) for (const mode of O.modes) for (const kmh of O.speeds) 
     }
     if (O.shots && hit >= 0 && !after && !drift && tHit > 1.6) {   // the wet tracks: from above the puddle's exit, looking along them
       after = true; const c = saveCam(), a = road.pose(sp.s + 2, tC - 3.5, {}), b = road.pose(sp.s + 12, tC - halfTrack, {});
-      lookAt(a.x, tr.y(sp.s) + 2.2, a.z, b.x, tr.y(sp.s), b.z, 50); R.render(1 / 60, g.time); out[key + '_tracks'] = grab(); restoreCam(c);
+      lookAt(a.x, tr.y(sp.s) + 2.2, a.z, b.x, tr.y(sp.s), b.z, 50); R.render(1 / 60, g.time); out[key + '_tracks'] = grab();
+      if (O.debug) {   // which part of the water field draws what: no ripple normals / no tracks and trough, and straight down
+        const WP = road.uniforms.uWetFieldP.value, y0 = WP.y, z0 = WP.z;
+        WP.y = 0; R.render(1 / 60, g.time); out[key + '_tracksN0'] = grab(); WP.y = y0;
+        WP.z = 0; R.render(1 / 60, g.time); out[key + '_tracksT0'] = grab(); WP.z = z0;
+        const m = road.pose(sp.s + 6, tC - halfTrack, {}); lookAt(m.x + 0.01, tr.y(sp.s) + 9, m.z, m.x, tr.y(sp.s), m.z, 50); R.render(1 / 60, g.time); out[key + '_top'] = grab();
+      }
+      restoreCam(c);
     }
     if (hit >= 0 && tHit > O.log) break;
   }
   g.input.update = orig;
   out[key] = { hit: hit >= 0, maxSpray, msPerStep: +(ms / Math.max(1, mfr)).toFixed(2), cols: 't kmh water[4] wet[4] grip[4] film[4] beta', log };
   console.log('[water]', key, 'hit', hit >= 0, 'maxSpray', maxSpray, 'ms/step', (ms / mfr).toFixed(2));
+}
+// ---- [perf] GPU ms of a frame with the water on and off, interleaved frame by frame, driving through the first puddle at 60
+if (O.perf && P) {
+  const gl = R.gl, ctx = gl.getContext(), ext = ctx.getExtension('EXT_disjoint_timer_query_webgl2');
+  if (ext) {
+    const sp = spots[0], V = 60 / 3.6, tC = sp.t + halfTrack, rows = [];
+    for (let rep = 0; rep < 3; rep++) {
+      const p0 = road.pose(sp.s - 12, tC, {}); g.veh.reset(p0.x, p0.z, p0.h, V); g.veh.hintS = sp.s - 12; g.cam.init = false; step(8);
+      for (let i = 0; i < 48; i++) {
+        const on = ((i >> 1) + rep) % 2 === 0;   // in pairs: the probe / mirror refresh every other frame lands evenly on both P.on = on; P.spray.mesh.visible = on; P.mist.mesh.visible = on;
+        const q = ctx.createQuery(); ctx.beginQuery(ext.TIME_ELAPSED_EXT, q); const t0 = performance.now(); g.step(1 / 60); const cpu = performance.now() - t0; ctx.endQuery(ext.TIME_ELAPSED_EXT);
+        rows.push({ q, on, cpu, live: P.spray.live + P.mist.live });
+      }
+    }
+    P.on = true; P.spray.mesh.visible = true; P.mist.mesh.visible = true;
+    ctx.flush(); const t0 = performance.now();
+    while (rows.some((r) => r.ms === undefined) && performance.now() - t0 < 15000) { await new Promise((r) => setTimeout(r, 5)); for (const r of rows) if (r.ms === undefined && ctx.getQueryParameter(r.q, ctx.QUERY_RESULT_AVAILABLE)) r.ms = ctx.getQueryParameter(r.q, ctx.QUERY_RESULT) / 1e6; }
+    const med = (a) => { const b = a.slice().sort((x, y) => x - y); return b.length ? +b[b.length >> 1].toFixed(3) : null; };
+    const A = rows.filter((r) => r.on && r.ms !== undefined), B = rows.filter((r) => !r.on && r.ms !== undefined);
+    out.perf = { tier: R.qualityName, gpuOn: med(A.map((r) => r.ms)), gpuOff: med(B.map((r) => r.ms)), cpuOn: med(A.map((r) => r.cpu)), cpuOff: med(B.map((r) => r.cpu)), liveMax: Math.max(...rows.map((r) => r.live)), n: A.length + B.length };
+    console.log('[water] perf', JSON.stringify(out.perf));
+  } else out.perf = 'no timer';
 }
 return out;

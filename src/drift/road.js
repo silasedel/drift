@@ -352,7 +352,7 @@ export class Road {
           }
           return acc;
         }`)
-        .replace('#include <color_fragment>', /* glsl */`float wfTrail = 0.0; vec3 wfN = vec3(0.0);
+        .replace('#include <color_fragment>', /* glsl */`float wfTrail = 0.0, wfClear = 0.0; vec3 wfN = vec3(0.0);
         if (uWetField.w > 0.5) {
           vec2 wfUv = (vAtW.xz - uWetField.xy) / uWetField.z + 0.5;
           float wfE = min(min(wfUv.x, wfUv.y), min(1.0 - wfUv.x, 1.0 - wfUv.y));
@@ -360,6 +360,7 @@ export class Road {
             float wfF = smoothstep(0.0, 0.08, wfE); vec4 wf = texture2D(tWetField, wfUv);
             float wfDry = rnoise(vAtW.xz * 4.1) * 0.65 + rnoise(vAtW.xz * 13.0) * 0.35;
             wfTrail = smoothstep(wfDry * 0.45, wfDry * 0.45 + 0.2, wf.b) * (0.7 + 0.3 * rnoise(vAtW.xz * 31.0)) * wfF * (1.0 - wetM) * uWetFieldP.z;
+            wfClear = smoothstep(0.04, 0.22, -wf.r) * wetM * wfF * uWetFieldP.z;   // [water] the trough a tire cuts: the tarmac shows through until the water runs back
             if (wetM > 0.01) { float e = uWetFieldP.x;
               float gx = texture2D(tWetField, wfUv + vec2(e, 0.0)).r - texture2D(tWetField, wfUv - vec2(e, 0.0)).r;
               float gz = texture2D(tWetField, wfUv + vec2(0.0, e)).r - texture2D(tWetField, wfUv - vec2(0.0, e)).r;
@@ -367,10 +368,10 @@ export class Road {
           }
         }
         if (uPudRain > 0.0 && wetM > 0.01) { float rdd = length(vAtW - cameraPosition); if (rdd < 26.0) { vec2 rr = pudRainN(vAtW.xz, uWetFieldP.w); wfN += vec3(rr.x, 0.0, rr.y) * 0.22 * wetM * uPudRain * (1.0 - smoothstep(7.0, 26.0, rdd)); } }   // [water]
-        diffuseColor.rgb *= 1.0 - 0.3 * wfTrail;
+        diffuseColor.rgb *= 1.0 - 0.42 * wfTrail;   // [water] a wet print is darker than the tarmac round it
         #include <color_fragment>`)
-        .replace('#include <metalnessmap_fragment>', 'roughnessFactor = mix(roughnessFactor, 0.05, wfTrail * 0.8);\n#include <metalnessmap_fragment>')
-        .replace('#include <clearcoat_normal_fragment_begin>', 'normal = normalize(mix(normal, nonPerturbedNormal, wfTrail * 0.6) + mat3(viewMatrix) * wfN);\n#include <clearcoat_normal_fragment_begin>')
+        .replace('#include <metalnessmap_fragment>', 'roughnessFactor = mix(roughnessFactor, 0.26, wfTrail * 0.85);\nroughnessFactor = mix(roughnessFactor, 0.24, wfClear * 0.7);\n#include <metalnessmap_fragment>')   // [water] a film on the tarmac, not a mirror (at 0.05 the prints were white bands of sky)
+        .replace('#include <clearcoat_normal_fragment_begin>', 'normal = normalize(mix(normal, nonPerturbedNormal, wfTrail * 0.35) + mat3(viewMatrix) * wfN);\n#include <clearcoat_normal_fragment_begin>')
         .replace('#include <normal_fragment_maps>', THREE.ShaderChunk.normal_fragment_maps.replace('texture2D( normalMap, vNormalMapUv )', 'atNrm( normalMap, vNormalMapUv )'))   // [gapB] anti-tiled
         .replace('#include <roughnessmap_fragment>', THREE.ShaderChunk.roughnessmap_fragment.replace('texture2D( roughnessMap, vRoughnessMapUv )', 'atTex( roughnessMap, vRoughnessMapUv )'))
         .replace('#include <lights_fragment_maps>', THREE.ShaderChunk.lights_fragment_maps.replace('radiance += iblRadiance;', 'iblRadiance = roadPlanar(iblRadiance, material.roughness, (normal - nonPerturbedNormal).xy, vAtW);\n\tradiance += iblRadiance;'));
