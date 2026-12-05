@@ -136,12 +136,24 @@ function shopKind() {
   s.quad([-W / 2, 2.6, D / 2 + 1.3], [W / 2, 2.6, D / 2 + 1.3], [W / 2, 2.95, D / 2 + 0.25], [-W / 2, 2.95, D / 2 + 0.25], [0, 0], [1, 0], [1, 1], [0, 1]);
   return { w, r, s, W, D };
 }
+// [town2] a small apartment block (3 storeys, flat roof with a parapet) and a kura storehouse (thick white walls, a steep
+// gabled tile roof): more shapes for the valley town
+function aptKind() {
+  const W = 12, D = 9, H = 9.3, w = new GB(), r = new GB(); walls(w, 0, 0, W, D, -1, H);
+  r.h = [0, 0, 0]; r.quad([-W / 2 - 0.15, H + 0.6, D / 2 + 0.15], [W / 2 + 0.15, H + 0.6, D / 2 + 0.15], [W / 2 + 0.15, H + 0.6, -D / 2 - 0.15], [-W / 2 - 0.15, H + 0.6, -D / 2 - 0.15], [0, 0], [1, 0], [1, 1], [0, 1]);
+  walls(r, 0, 0, W + 0.3, D + 0.3, H, H + 0.6);
+  for (const y of [3.0, 6.1]) { r.quad([-W / 2 + 0.6, y, D / 2 + 1.1], [W / 2 - 0.6, y, D / 2 + 1.1], [W / 2 - 0.6, y, D / 2], [-W / 2 + 0.6, y, D / 2], [0, 0], [1, 0], [1, 1], [0, 1]); r.quad([-W / 2 + 0.6, y - 1.0, D / 2 + 1.1], [W / 2 - 0.6, y - 1.0, D / 2 + 1.1], [W / 2 - 0.6, y, D / 2 + 1.1], [-W / 2 + 0.6, y, D / 2 + 1.1], [0, 0], [1, 0], [1, 1], [0, 1]); }   // balconies: slab and solid front
+  return { w, r, W, D };
+}
+function kuraKind() {
+  const W = 5.5, D = 4.5, H = 4.4, w = new GB(), r = new GB(); walls(w, 0, 0, W, D, -1, H); gableRoof(r, w, 0, 0, W, D, H, 0.45, 0.72); return { w, r, W, D };
+}
 function shedKind() {
   const W = 14, D = 8, H = 4.6, w = new GB(), r = new GB(); walls(w, 0, 0, W, D, -1, H); gableRoof(r, w, 0, 0, W, D, H, 0.4, 0.3); return { w, r, W, D };
 }
 
-const WALLS = [0xf0ece2, 0xe6dfcf, 0xd8cdb8, 0xc9bda5, 0xf2f0ea, 0x5a4636, 0x4a3a2e, 0xb8b2a6, 0xe0d8c8];   // plaster, cream, beige siding, 焼杉 timber, grey
-const ROOFS = [0x6e737a, 0x5f646c, 0x7a7f86, 0x3c4452, 0x343a46, 0x8a4a34, 0x9a5a3e, 0x56606a, 0x2e4a6a];   // ibushi silver, glazed blue-black, Sekishu red-brown, metal
+const WALLS = [0xf0ece2, 0xe6dfcf, 0xd8cdb8, 0xc9bda5, 0xf2f0ea, 0x5a4636, 0x4a3a2e, 0xb8b2a6, 0xe0d8c8, 0xd4dce0, 0xc4cbb8, 0xa8775a, 0x7a6a58, 0xe6d6ae, 0x9aa4a8];   // plaster, cream, beige siding, 焼杉 timber, grey; [town2] pale blue-grey and sage siding, terracotta, brown, sand, slate
+const ROOFS = [0x6e737a, 0x5f646c, 0x7a7f86, 0x3c4452, 0x343a46, 0x8a4a34, 0x9a5a3e, 0x56606a, 0x2e4a6a, 0x4a6a58, 0x6a3a2a, 0x26262a, 0x8a96a0, 0xa4583a, 0x3e5a7a];   // ibushi silver, glazed blue-black, Sekishu red-brown, metal; [town2] green copper, dark brown, black, light metal, orange, blue
 const SHOP_SIGNS = [0xf4f4f0, 0x1f5ea8, 0xc8281e, 0x2c8a4a, 0xf0c020, 0xf4f4f0];
 const SHED_ROOFS = [0x4f7a9a, 0x6a7a6a, 0x8a5a40, 0x9aa0a6, 0x3f6688];
 
@@ -165,6 +177,8 @@ export function instanceTown(level, items, name, opts = {}) {
     add(K.r.geo(), mats.tile, L, (it) => pick(ROOFS, it[8] * 3.9));
   }
   const SL = by.shop || []; add(shop.w.geo(), mats.shop, SL, (it) => pick([0xf0ece4, 0xe2dccf, 0xd0cdc6, 0xece6d6], it[8])); add(shop.r.geo(), mats.flat, SL, () => 0x9a968e); add(shop.s.geo(), mats.flat, SL, (it) => pick(SHOP_SIGNS, it[8] * 2.3));
+  const AL = by.apt || [], apt = aptKind(); add(apt.w.geo(), mats.wall, AL, (it) => pick([0xe8e4dc, 0xd6d2c8, 0xcfd6da, 0xe2d8c4, 0xbfc4bc], it[8] * 1.9)); add(apt.r.geo(), mats.flat, AL, (it) => pick([0x9a968e, 0xb4b0a8, 0x8a8f94], it[8] * 2.7));   // [town2]
+  const KL = by.kura || [], kura = kuraKind(); add(kura.w.geo(), mats.wall, KL, (it) => pick([0xf4f2ec, 0xeceae2, 0x3a3430], it[8] * 2.2)); add(kura.r.geo(), mats.tile, KL, (it) => pick([0x3c4452, 0x343a46, 0x5f646c], it[8] * 3.1));
   const HL = by.shed || []; add(shed.w.geo(), mats.wall, HL, (it) => pick([0xb8b4aa, 0x9aa0a4, 0x8c8478], it[8])); add(shed.r.geo(), mats.metal, HL, (it) => pick(SHED_ROOFS, it[8] * 1.3));
   let tris = 0; for (const im of out) tris += im.geometry.attributes.position.count / 3 * im.count;
   return { meshes: out.length, tris: Math.round(tris) };

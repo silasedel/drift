@@ -819,7 +819,7 @@ function oldField(level, f) {
 // [gapB] stone footings under the far houses: the ground mesh between its vertices can sit a metre or two under a house's
 // corner; a 4 m plinth under each one (one instanced draw) keeps them standing on the ground, never floating
 function townFootings(level, items, name) {
-  const FP = { h0: [8, 6.6], h1: [8, 9.8], h2: [10.5, 7.6], h3: [7.4, 6.2], shop: [8, 10] }, geo = new THREE.BoxGeometry(1, 1, 1); geo.translate(0, -0.5, 0);
+  const FP = { h0: [8, 6.6], h1: [8, 9.8], h2: [10.5, 7.6], h3: [7.4, 6.2], shop: [8, 10], apt: [12, 9], kura: [5.5, 4.5], shed: [14, 8] }, geo = new THREE.BoxGeometry(1, 1, 1); geo.translate(0, -0.5, 0);   // [town2] the new kinds
   const m = new THREE.MeshStandardMaterial({ color: 0x77736a, roughness: 0.95, metalness: 0 }); m.name = 'sakura:footing';
   const im = new THREE.InstancedMesh(geo, m, items.length), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), S = new THREE.Vector3();
   items.forEach((it, i) => { const f = FP[it[4]] || [8, 7]; Q.setFromAxisAngle(UP, it[3]); im.setMatrixAt(i, M.compose(V.set(it[0], it[1] - 0.05, it[2]), Q, S.set(f[0] * it[5] * 0.97, 4.5, f[1] * it[7] * 0.97))); });
@@ -857,7 +857,7 @@ function buildVista(level) {
     const rocky = n2(kx * 2.3 + 7.1, kz * 2.3) > 0.05, shore = dC < 0 ? Math.max(-45, dC * 0.35) : rocky ? Math.min(dC * 0.5, 12) : Math.min(dC * 0.11, 4.5);
     return sea + shore + land * rel;
   };
-  const forest = new THREE.Color(0x26331f), forest2 = new THREE.Color(0x34412a), pinkish = new THREE.Color(0x8a6a72), rock = new THREE.Color(0x5e5a54), field = new THREE.Color(0x6f7444), shore = new THREE.Color(0x5b5646), snow = new THREE.Color(0xd8dde6), c = new THREE.Color();
+  const forest = new THREE.Color(0x26331f), forest2 = new THREE.Color(0x34412a), pinkish = new THREE.Color(0x8a6a72), rock = new THREE.Color(0x5e5a54), field = new THREE.Color(0x6f7444), shore = new THREE.Color(0x5b5646), snow = new THREE.Color(0xd8dde6), sand = new THREE.Color(0x9a8b6c), wetSand = new THREE.Color(0x5f5644), c = new THREE.Color();
   const hs = new Float32Array(NA * NR);
   for (let j = 0; j < NR; j++) for (let i = 0; i < NA; i++) hs[j * NA + i] = H(i / NA * Math.PI * 2, radii[j]);
   for (let j = 0; j < NR; j++) for (let i = 0; i < NA; i++) {
@@ -943,7 +943,7 @@ function buildVista(level) {
       const a = aDn + (hash(k * 3.7 + 1) - 0.5) * 2 * Math.PI * 0.75, r = R0 + 120 + hash(k * 5.1 + 2) * 3300, y = H(a, r), rel = y - sea;   // [gapB] from nearer in
       if (rel < 6 || rel > 45) continue;   // [vista2] above the beach
       let lo = 1e9, hi = -1e9; for (let i = 0; i < 8; i++) { const da = Math.cos(i * 0.785) * 130 / r, dr = Math.sin(i * 0.785) * 130, h = H(a + da, r + dr); lo = Math.min(lo, h); hi = Math.max(hi, h); }
-      if (lo - sea < 1) continue; const sc = hi - lo + 0.012 * (r - R0);   // [gapB] nearer weighs more: the town sits in view below the road
+      if (lo - sea < 4) continue; const sc = hi - lo + 0.012 * (r - R0);   // [gapB] nearer weighs more: the town sits in view below the road
       if (!best || sc < best.sc) best = { a, r, sc };
     }
     if (best) {
@@ -953,17 +953,49 @@ function buildVista(level) {
       const street = (x0, z0, x1, z1, w) => { const L = Math.hypot(x1 - x0, z1 - z0), n = Math.max(2, Math.round(L / 12)), nx = -(z1 - z0) / L * w / 2, nz = (x1 - x0) / L * w / 2, b = spos.length / 3;
         for (let i = 0; i <= n; i++) { const f = i / n, x = x0 + (x1 - x0) * f, z = z0 + (z1 - z0) * f; for (const sd of [-1, 1]) { const px = x + nx * sd, pz = z + nz * sd; spos.push(px, Hxy(px, pz) + 0.25, pz); } if (i % 3 === 1) { const lx = x + nx * 1.3, lz = z + nz * 1.3; slights.push(lx, Hxy(lx, lz) + 6, lz); } }
         for (let i = 0; i < n; i++) { const q = b + i * 2; sidx.push(q, q + 2, q + 1, q + 1, q + 2, q + 3); } };
-      const U = 260, V = 200;   // the town's extent along (u) and across (v) the valley side
-      for (let v = -V; v <= V; v += 50) street(ox + tx * -U + rx * v, oz + tz * -U + rz * v, ox + tx * U + rx * v, oz + tz * U + rz * v, v === 0 ? 9 : 6);
-      for (let u = -U; u <= U; u += 65) street(ox + tx * u + rx * -V, oz + tz * u + rz * -V, ox + tx * u + rx * V, oz + tz * u + rz * V, 6);
-      for (let v = -V + 25; v < V; v += 50) for (const sd of [-1, 1]) for (let u = -U + 6; u < U - 6;) {
-        const w = 7 + hash(seed * 1.3) * 5, cu = u + w / 2; u += w + 1 + hash(seed * 2.1) * 2; seed++;
-        if (Math.abs(((cu + U) % 65) - 0) < 5 || Math.abs(((cu + U) % 65) - 65) < 5) continue;   // the cross streets
-        const cv = v + sd * (6 + hash(seed * 3.3) * 4), x = ox + tx * cu + rx * cv, z = oz + tz * cu + rz * cv, y = Hxy(x, z);
-        if (y - sea < 1.2 || Math.hypot(cu, cv) > U * (0.85 + 0.3 * hash(seed * 5.7))) continue;
-        const kind = Math.abs(v) < 30 && hash(seed * 4.1) < 0.35 ? 'shop' : 'h' + Math.floor(hash(seed * 6.7) * 4);
-        items.push([x, y - 0.2, z, best.a + (sd > 0 ? Math.PI / 2 : -Math.PI / 2), kind, w / (kind === 'shop' ? 8 : 8.5), 1, 0.9 + hash(seed) * 0.2, seed * 0.37]);
-        if (hash(seed * 9.1) < 0.45) lit.push(x, y + 2 + hash(seed) * 3, z);
+      // [town2] an organic town instead of a square grid: a round core of curving lanes round the centre, and roads branching
+      // out from it that follow the flattest, lowest ground (up the valleys and along the foothills), houses lining both sides
+      // of every road, thick in the core and thinning out along the branches. Every house differs: its kind (two-storey hipped,
+      // L plan, one-storey, gabled, apartment block, storehouse, shop, shed), its width, depth and height, wall and roof colour.
+      const relAt = (x, z) => Hxy(x, z) - sea, slopeAt = (x, z) => (Math.abs(Hxy(x + 8, z) - Hxy(x - 8, z)) + Math.abs(Hxy(x, z + 8) - Hxy(x, z - 8))) / 16;
+      const okAt = (x, z) => { const rl = relAt(x, z); return rl > 4 && rl < 70 && slopeAt(x, z) < 0.17 && Math.hypot(x - cx, z - cz) > R0 + 80; };
+      const roads = [];   // [polyline, width]
+      for (const [rad, n0] of [[62, 18], [128, 30]]) {   // the core's two curving lanes (broken where the ground will not take them)
+        let run = [];
+        for (let k = 0; k <= n0; k++) { const a = k / n0 * Math.PI * 2, rr = rad * (1 + 0.18 * Math.sin(a * 3 + rad) + 0.08 * Math.sin(a * 5 + 1.7)), x = ox + Math.cos(a) * rr, z = oz + Math.sin(a) * rr;
+          if (okAt(x, z) && hash(rad + k * 0.37) > 0.08) run.push([x, z]); else { if (run.length > 2) roads.push([run, 6]); run = []; } }
+        if (run.length > 2) roads.push([run, 6]);
+      }
+      const NB = 6 + Math.floor(hash(ox * 0.013 + oz * 0.007) * 3);
+      for (let b = 0; b < NB; b++) {   // branches: 18 m steps, each turning toward the flattest, lowest of five headings
+        let ang = (b + hash(b * 3.1 + 0.4) * 0.6) / NB * Math.PI * 2, x = ox, z = oz; const pl = [[x, z]], steps = 10 + Math.floor(hash(b * 5.3 + 1.1) * 30);
+        for (let k = 0; k < steps; k++) {
+          let bestH = null, bs = 1e9;
+          for (const da of [-0.55, -0.27, 0, 0.27, 0.55]) { const h2 = ang + da, nx = x + Math.cos(h2) * 18, nz = z + Math.sin(h2) * 18; if (!okAt(nx, nz)) continue; const sc = slopeAt(nx, nz) * 40 + Math.max(0, relAt(nx, nz) - 25) * 0.04 + Math.abs(da) * 0.6; if (sc < bs) { bs = sc; bestH = h2; } }
+          if (bestH === null) break; ang = ang * 0.5 + bestH * 0.5; x += Math.cos(ang) * 18; z += Math.sin(ang) * 18; pl.push([x, z]);
+        }
+        if (pl.length > 3) roads.push([pl, b < 2 ? 8 : 6]);
+      }
+      for (const [pl, w] of roads) for (let k = 0; k + 1 < pl.length; k++) street(pl[k][0], pl[k][1], pl[k + 1][0], pl[k + 1][1], w);
+      const grid = new Map(), gk = (x, z) => Math.floor(x / 20) + ',' + Math.floor(z / 20);
+      const clear = (x, z, r) => { for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) for (const o of grid.get((Math.floor(x / 20) + i) + ',' + (Math.floor(z / 20) + j)) || []) if (Math.hypot(o[0] - x, o[1] - z) < o[2] + r) return false; return true; };
+      const onRoad = (x, z, r) => roads.some(([pl, w]) => pl.some((p, k) => { if (k + 1 >= pl.length) return false; const q = pl[k + 1], dx = q[0] - p[0], dz = q[1] - p[1], L2 = dx * dx + dz * dz || 1, f = Math.max(0, Math.min(1, ((x - p[0]) * dx + (z - p[1]) * dz) / L2)); return Math.hypot(x - p[0] - dx * f, z - p[1] - dz * f) < w / 2 + r; }));
+      const NOM = { h0: [8, 6.6], h1: [8, 9.8], h2: [10.5, 7.6], h3: [7.4, 6.2], shop: [8, 10], apt: [12, 9], kura: [5.5, 4.5], shed: [14, 8] };
+      for (const [pl, w] of roads) for (let k = 0; k + 1 < pl.length; k++) {
+        const p = pl[k], q = pl[k + 1], dx = q[0] - p[0], dz = q[1] - p[1], L = Math.hypot(dx, dz) || 1, fx = dx / L, fz = dz / L;
+        for (const sd of [-1, 1]) for (let u = 0; u < L; ) {
+          seed++; const x0 = p[0] + fx * u, z0 = p[1] + fz * u, dC = Math.hypot(x0 - ox, z0 - oz), core = dC < 150;
+          const hk = hash(seed * 6.7), kind = core && dC < 95 && hash(seed * 4.1) < 0.3 ? 'shop' : core && hk < 0.12 ? 'apt' : hk < 0.07 ? 'kura' : !core && hk > 0.95 ? 'shed' : 'h' + Math.floor(hash(seed * 8.3) * 4);
+          const [nw, nd] = NOM[kind], sx = 0.82 + hash(seed * 1.3) * 0.4, sz = 0.85 + hash(seed * 2.9) * 0.3, sy = kind === 'apt' ? 0.8 + hash(seed * 7.1) * 0.55 : 0.88 + hash(seed * 7.1) * 0.3, wL = nw * sx, dL = nd * sz;
+          u += wL / 2; const cu = Math.min(u, L), set = w / 2 + 1.6 + hash(seed * 3.3) * 2.4 + dL / 2, x = p[0] + fx * cu - fz * sd * set, z = p[1] + fz * cu + fx * sd * set; u += wL / 2 + 0.8 + hash(seed * 2.1) * (core ? 2 : 9);
+          if (hash(seed * 5.7) > (core ? 0.94 : 0.85 * Math.exp(-(dC - 150) / 300))) continue;   // thick in the core, thinning out along the branches
+          const r = Math.max(wL, dL) * 0.5; if (!okAt(x, z) || !clear(x, z, r * 0.9) || onRoad(x, z, Math.min(wL, dL) * 0.45)) continue;
+          const y = Math.min(Hxy(x - fx * wL * 0.4, z - fz * wL * 0.4), Hxy(x + fx * wL * 0.4, z + fz * wL * 0.4), Hxy(x, z));   // on the lowest corner: the footing takes up the rest
+          items.push([x, y - 0.15, z, Math.atan2(fz * sd, -fx * sd), kind, sx, sy, sz, seed * 0.37]);   // its front (+z) toward the road
+          const key = gk(x, z); if (!grid.has(key)) grid.set(key, []); grid.get(key).push([x, z, r * 0.9]);
+          if (hash(seed * 9.1) < 0.45) lit.push(x, y + 2 + hash(seed) * 3, z);
+          if (items.length > 700) break;
+        }
       }
       if (items.length) { instanceTown(level, items, 'sakura:valley-town'); townFootings(level, items, 'sakura:valley-town-footings'); VU.uTown.value.set(ox, oz, 0, 330); }
       // [gapB] a white kei truck (a Japanese mini truck: cab-over, a flat bed with drop sides) parked in front of a house
