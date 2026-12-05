@@ -131,7 +131,15 @@ export class Game {
   }
 
   // ------------------------------------------------------------------ boot
+  // [boot] start() while boot() is still loading its first map used to run a second level.load() on the same Level beside
+  // the boot's own: the two map builds interleaved (TypeError "reading 'height' of null" while dressing, the terrain swapped
+  // out from under it), and the boot then put the title intro over the run (state 'title' / 'menu' instead of 'countdown').
+  // Now a start() during boot waits for it (bootDone), and a boot with a start pending ends without the title intro.
   async boot() {
+    this.bootDone = new Promise((r) => { this._bootR = r; });
+    try { return await this.bootMain(); } finally { this._booted = true; this._bootR(); }
+  }
+  async bootMain() {
     const P = new URLSearchParams(location.search);
     if (P.has('dev')) { this.noAutoPause = true; this.muted = true; globalThis.__DL_FAST = true; }
     if (P.has('mute')) this.muted = true;   // [lead] ?mute: silent from the first frame (testing)
@@ -185,6 +193,7 @@ export class Game {
     addEventListener('pointerdown', wake, true); addEventListener('keydown', wake, true);
     this.last = performance.now();
     requestAnimationFrame((t) => this.loop(t));
+    if (this._startPending) { if (this.boot_.el) { this.boot_.el.remove(); this.boot_.el = null; } return; }   // [boot] a start() is waiting: it takes over
     if (devMap) { this.start(this.mapId); return; }
     // [intro] PRESS ANY KEY when there is sound to unlock, then the title drop lands on the menu song's first hit (ui/intro.js)
     this.state = 'title'; this.parkCar(); this.intro = new TitleIntro(this);
@@ -449,6 +458,7 @@ export class Game {
   // ------------------------------------------------------------------ flow
   async start(mapId) {
     if (!MAPS[mapId]) mapId = 'lot';
+    if (this.bootDone && !this._booted) { this._startPending = true; await this.bootDone; this._startPending = false; }   // [boot] see boot()
     this.audio.init && this.audio.init(); this.applySettings();
     this.state = 'loading'; this.hud.show(false); this.touch.show(false); this.menus.hideAll(); this.showroomOn = false;
     this.tip = TIPS[Math.floor(Math.random() * TIPS.length)];
