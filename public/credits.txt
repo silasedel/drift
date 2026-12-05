@@ -72,3 +72,5 @@ Car models, batch 3 [c3]
 Real-world car specifications: docs/car_specs.json in the project (sources per car).
 
 Driver figure: MPFB2 / MakeHuman human (CC0).
+
+Vineyard Hills: textures from Poly Haven (CC0: stone_wall, yellow_stone_wall, clay_roof_tiles_02, patterned_clay_plaster, farm_soil) and ambientCG (CC0: LeafSet010). Wine barrel: user library model 'Closed Wooden Wine Barrel' (Sketchfab download, license not stated in the archive).

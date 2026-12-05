@@ -42,3 +42,11 @@ navajo_cliff   1024px  tile 8 m  <- Poly Haven cliff_side, recoloured to Navajo 
 desert_pave    1024px  tile 3 m  <- Poly Haven dry_ground_rocks, warmed  [desert pavement]
 mud_cracked    1024px  tile 3.5 m  <- Poly Haven mud_cracked_dry_03, warmed  [cracked clay pans]
 desert_gravel  1024px  tile 2.4 m  <- Poly Haven rock_04  [coarse grit, road shoulders]
+
+Vineyard Hills [vine] (downloaded Dec 5 2026 to /Users/silasedel/dw_overnight/downloads/vine, all CC0):
+vine_stone     1024px  tile 2.2 m  <- Poly Haven stone_wall (https://polyhaven.com/a/stone_wall)  [dry-stone rubble walls]
+vine_ashlar    1024px  tile 2.6 m  <- Poly Haven yellow_stone_wall (https://polyhaven.com/a/yellow_stone_wall)  [warm limestone blocks]
+vine_roof      1024px  tile 2.2 m  <- Poly Haven clay_roof_tiles_02 (https://polyhaven.com/a/clay_roof_tiles_02)  [terracotta coppi]
+vine_plaster   1024px  tile 3 m    <- Poly Haven patterned_clay_plaster (https://polyhaven.com/a/patterned_clay_plaster)  [lime plaster, tinted per building]
+vine_soil      1024px  tile 3 m    <- Poly Haven farm_soil (https://polyhaven.com/a/farm_soil), _h from its displacement  [worked vineyard earth]
+vine_leaf_col.png / vine_leaf_nrm.jpg  1024px atlas <- ambientCG LeafSet010 (https://ambientcg.com/view?id=LeafSet010) leaves composited (canopy wall 2 m x 1.25 m, stocks, soil strip, post wood)

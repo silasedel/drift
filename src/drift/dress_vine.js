@@ -284,13 +284,20 @@ export async function dressVine(level, A) {
   // ================================================================ vines, olives, cypresses
   const leafTex = await loadTex('vine_leaf_col.png', true), leafN = await loadTex('vine_leaf_nrm.jpg', false);
   const vineMat = new THREE.MeshStandardMaterial({ map: leafTex, normalMap: leafN, normalScale: new THREE.Vector2(0.7, 0.7), alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.82, metalness: 0, color: 0xc8cfa8 }); vineMat.name = 'vine:canopy';
-  const vineItems = [], oliveItems = [], cypItems = [];
+  const vineItems = [], oliveItems = [], cypItems = [], bales = [];
   const reach = 520 * Math.min(1.15, 0.7 + 0.35 * q), rowGap = 2.7, col = new THREE.Color();
   const bb = { x0: 1e9, z0: 1e9, x1: -1e9, z1: -1e9 }; for (let s = road.sStart - 200; s < road.sFinish + 200; s += 20) { const p = P(s, 0); bb.x0 = Math.min(bb.x0, p.x); bb.x1 = Math.max(bb.x1, p.x); bb.z0 = Math.min(bb.z0, p.z); bb.z1 = Math.max(bb.z1, p.z); }
   const i0 = Math.floor((bb.x0 - reach) / CELL), i1 = Math.floor((bb.x1 + reach) / CELL), j0 = Math.floor((bb.z0 - reach) / CELL), j1 = Math.floor((bb.z1 + reach) / CELL);
   const okAt = (x, z, near) => { const cl = clr(x, z, reach + 10); if (cl < near || cl > reach) return false; return !kept(K, x, z, 4); };
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-    const kind = cellKind(i, j), cc = cellCentre(i, j); if (kind !== 'vines' && kind !== 'olives') continue;
+    const kind = cellKind(i, j), cc = cellCentre(i, j);
+    if (kind === 'field' && hash(i * 4.1 + j * 9.3) < 0.7) {   // harvested wheat: round bales left lying in loose rows
+      const a0 = hash(i + j * 13) * Math.PI;
+      for (let k = 0; k < 26; k++) { const a = (hash(k * 3.3 + i) - 0.5) * 140, b = (Math.floor(hash(k * 7.1 + j) * 5) - 2) * 18 + (hash(k) - 0.5) * 4, x = cc[0] + Math.cos(a0) * a - Math.sin(a0) * b, z = cc[1] + Math.sin(a0) * a + Math.cos(a0) * b, pc = parcelAt(x, z);
+        if (pc.i !== i || pc.j !== j || pc.edge < 5 || !okAt(x, z, railOff + 8)) continue; terrain.normal(x, z, _v, 3); if (_v.y < 0.9) continue;
+        bales.push({ x, y: H(x, z) + 0.66, z, yaw: a0 + (hash(k * 1.7) - 0.5) * 0.6, sc: 0.9 + hash(k * 2.9) * 0.2, v: 0 }); }
+    }
+    if (kind !== 'vines' && kind !== 'olives') continue;
     if (clr(cc[0], cc[1], reach + 200) > reach + 90) continue;
     terrain.normal(cc[0], cc[1], _v, 20); const fall = Math.hypot(_v.x, _v.z) > 0.03 ? Math.atan2(_v.z, _v.x) : hash(i * 7 + j) * Math.PI;
     const ang = fall + (hash(i * 1.9 + j * 2.7) < 0.25 ? Math.PI / 2 : 0), ux = Math.cos(ang), uz = Math.sin(ang), vx = -uz, vz = ux;
@@ -300,7 +307,7 @@ export async function dressVine(level, A) {
         const x = cc[0] + ux * a + vx * b, z = cc[1] + uz * a + vz * b, pc = parcelAt(x, z);
         if (pc.i !== i || pc.j !== j || pc.edge < 3.5 || !okAt(x, z, railOff + 5)) continue;
         const h1 = H(x - ux * VINE_SEG / 2, z - uz * VINE_SEG / 2), h2 = H(x + ux * VINE_SEG / 2, z + uz * VINE_SEG / 2), hc = H(x, z);
-        terrain.normal(x, z, _v, 4); if (_v.y < 0.9) continue;
+        terrain.normal(x, z, _v, 4); if (_v.y < 0.935) continue;
         const X = new THREE.Vector3(ux * VINE_SEG, h2 - h1, uz * VINE_SEG).normalize(), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3().crossVectors(X, Y).normalize(); Y.crossVectors(Z, X);
         const m = new THREE.Matrix4().makeBasis(X, Y, Z).setPosition(x, Math.min(hc, (h1 + h2) / 2) - 0.03, z);
         vineItems.push({ x, y: hc, z, m, v: 0, col: tint });
@@ -330,8 +337,14 @@ export async function dressVine(level, A) {
   const vSeg = [{ near: [{ geometry: vineSegmentGeo(false), material: vineMat }], far: [{ geometry: vineSegmentGeo(true), material: vineMat }] }];
   const cypV = [0, 1, 2, 3].map((k) => { const n = cypressGeo(k + 1, false), f = cypressGeo(k + 1, true); return { near: [{ geometry: n.crown, material: cypMat }, { geometry: n.trunk, material: barkMat }], far: [{ geometry: f.crown, material: cypMat }] }; });
   const olV = [0, 1, 2].map((k) => { const n = oliveGeo(k + 1, false), f = oliveGeo(k + 1, true); return { near: [{ geometry: n.crown, material: oliveMat }, { geometry: n.trunk, material: oliveBark }], far: [{ geometry: f.crown, material: oliveMat }, { geometry: f.trunk, material: oliveBark }] }; });
-  stats.vines = lodInstances(level, 'vines', vineItems, vSeg, { chunk: 80, near: 120 + 40 * q, far: reach + 300, castNear: true, castFar: false });
+  stats.vines = lodInstances(level, 'vines', vineItems, vSeg, { chunk: 80, near: 95 + 30 * q, far: reach + 300, castNear: true, castFar: false });
   stats.olives = lodInstances(level, 'olives', oliveItems, olV, { chunk: 96, near: 110 + 50 * q, far: reach + 300, castNear: true, castFar: false });
+  if (bales.length) {
+    const st = await A.loadTexSet('grass_dry').catch(() => null), bm = new THREE.MeshStandardMaterial({ map: st && st.map, normalMap: st && st.normalMap, color: 0xe8c890, roughness: 0.95 });
+    const side = new THREE.MeshStandardMaterial({ color: 0xb89a5c, roughness: 1, map: st && st.map });
+    const mk = (seg) => { const g = new THREE.CylinderGeometry(0.75, 0.75, 1.25, seg, 1, false); g.rotateZ(Math.PI / 2); const P = g.attributes.position; for (let i = 0; i < P.count; i++) { const y = P.getY(i); if (y < -0.5) P.setY(i, -0.5 - (y + 0.5) * 0.4); } g.computeVertexNormals(); return g; };   // a little flattened where it sits
+    stats.bales = lodInstances(level, 'bales', bales, [{ near: [{ geometry: mk(18), material: bm }], far: [{ geometry: mk(8), material: side }] }], { chunk: 120, near: 150, far: reach + 300, castNear: true, castFar: false }).count;
+  }
   stats.cypress = lodInstances(level, 'cypress', cypItems, cypV, { chunk: 120, near: 160 + 60 * q, far: 2500, castNear: true, castFar: true });
 
   // ================================================================ build the merged meshes

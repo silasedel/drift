@@ -185,3 +185,10 @@ markings and textures (`tools/driver/racer_build.py`); the formula car's driver 
 ## Volcano Island near-horizon islands (Dec 4) — `tools/env/scripts/build_near_islands.py` [isl5]
 
 - `public/drift/art/near_islands.webp`: cut-outs of the user's own generated island images (`source-models/incoming/islands_gpt`: `island_jungle.webp`, `islets_rocky.webp`), packed as image impostors for the islands 3-7 km out (`src/drift/island_near.js`).
+
+## Vineyard Hills (Dec 5) — `src/drift/dress_vine.js`, `src/drift/vine_geo.js` [vine]
+
+- Textures (CC0, Poly Haven, 2k downloads reduced to 1k): `stone_wall` (dry-stone road walls, bridge) → `vine_stone`, `yellow_stone_wall` (borgo walls, aqueduct) → `vine_ashlar`, `clay_roof_tiles_02` → `vine_roof`, `patterned_clay_plaster` → `vine_plaster`, `farm_soil` → `vine_soil` (terrain layer).
+- Grape canopy atlas `vine_leaf_col.png` / `vine_leaf_nrm.jpg`: composited from ambientCG `LeafSet010` (CC0) leaves, plus generated grapes, vine stocks, soil and post wood.
+- `public/drift/props/vine_barrel.glb`: the user's library model "Barrel 2 - Closed Wooden Wine Barrel" (Southline Models/Barrels; Sketchfab download wooden-wine-barrel.zip, no license file in the zip), textures reduced to 1k; source copied to `source-models/vine/`.
+- Cypresses, olive trees, hay bales, buildings, the bridge and the aqueduct are procedural.
