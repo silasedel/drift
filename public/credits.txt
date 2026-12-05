@@ -74,3 +74,4 @@ Real-world car specifications: docs/car_specs.json in the project (sources per c
 Driver figure: MPFB2 / MakeHuman human (CC0).
 
 Karst Peaks rock, moss and bridge-stone textures: Poly Haven (polyhaven.com), CC0: cliff_side, lichen_rock, mossy_rock, japanese_stone_wall.
+Karst Peaks hanging ferns: Fern 1 (Poly Haven fern_02, CC0) from the user's Southline model library.
