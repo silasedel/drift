@@ -185,3 +185,9 @@ markings and textures (`tools/driver/racer_build.py`); the formula car's driver 
 ## Volcano Island near-horizon islands (Dec 4) — `tools/env/scripts/build_near_islands.py` [isl5]
 
 - `public/drift/art/near_islands.webp`: cut-outs of the user's own generated island images (`source-models/incoming/islands_gpt`: `island_jungle.webp`, `islets_rocky.webp`), packed as image impostors for the islands 3-7 km out (`src/drift/island_near.js`).
+
+## Karst Peaks textures (Dec 5) — `tools/env/scripts/build_karst_tex.py` [karst]
+
+Poly Haven (https://polyhaven.com, CC0), 2K JPG sets (diffuse, normal GL, ARM, displacement), recoloured for the map:
+- `karst_rock` / `karst_cliff`: cliff_side (James Ray Cock, Dario Barresi; processing Jenelle van Heerden), recoloured to pale grey-buff quartz sandstone.
+- `karst_lichen`: lichen_rock. `karst_moss`: mossy_rock. `karst_stone` (the stone arch bridge): japanese_stone_wall.

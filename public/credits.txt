@@ -72,3 +72,5 @@ Car models, batch 3 [c3]
 Real-world car specifications: docs/car_specs.json in the project (sources per car).
 
 Driver figure: MPFB2 / MakeHuman human (CC0).
+
+Karst Peaks rock, moss and bridge-stone textures: Poly Haven (polyhaven.com), CC0: cliff_side, lichen_rock, mossy_rock, japanese_stone_wall.

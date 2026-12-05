@@ -117,10 +117,11 @@ export function capGeo(rim, yT, seed, { rings = 6, crown = 7, over = 2.6, drape 
   g.computeVertexNormals(); g.computeBoundingSphere(); return g;
 }
 // shrubs and small trees growing out of the partings and ledges: lumpy blobs (a low-poly sphere, pushed about), merged
-export function ledgeGeo(G, R, y0, yT, seed, { detail = 1, rate = 1 } = {}) {
+export function ledgeGeo(G, R, y0, yT, seed, { detail = 0, rate = 1, max = 140 } = {}) {
   const r = rng(seed), base = new THREE.IcosahedronGeometry(1, detail), bp = base.attributes.position, pos = [], col = [], idx = [], bi = base.index ? base.index.array : null;
+  let nb = 0;
   const add = (x, y, z, sx, sy, sz, rot, shade) => {
-    const o = pos.length / 3, c = Math.cos(rot), s = Math.sin(rot);
+    if (++nb > max) return; const o = pos.length / 3, c = Math.cos(rot), s = Math.sin(rot);
     for (let i = 0; i < bp.count; i++) {
       let px = bp.getX(i), py = bp.getY(i), pz = bp.getZ(i); const k = 0.75 + 0.5 * fbm2(px * 1.7 + x, pz * 1.7 + py + z, 2); px *= k * sx; py *= k * sy; pz *= k * sz;
       pos.push(x + px * c - pz * s, y + py, z + px * s + pz * c); const a = shade * (0.55 + 0.45 * (py / sy * 0.5 + 0.5)); col.push(a, a, a);
@@ -129,10 +130,13 @@ export function ledgeGeo(G, R, y0, yT, seed, { detail = 1, rate = 1 } = {}) {
   };
   for (const [by, dep, hh] of G.beds) {
     const y = y0 + by + hh + 0.3; if (y > yT - 6 || y < y0 + 25 || dep < 0.35) continue;
-    const n = Math.round((2 + r() * 7) * rate * dep);
+    const n = Math.round((4 + r() * 10) * rate * Math.min(1.4, dep));
     for (let k = 0; k < n; k++) {
-      const th = r() * TAU, rr = natR(G, R, th, y, y0, yT), sz = 1.6 + r() * 2.8 * dep;
-      add(Math.cos(th) * (rr + sz * 0.25), y + sz * 0.45, Math.sin(th) * (rr + sz * 0.25), sz * (1.0 + r() * 0.8), sz * (0.55 + r() * 0.4), sz * (1.0 + r() * 0.6), th, 0.75 + 0.25 * r());
+      const th0 = r() * TAU, run = 1 + Math.floor(r() * 4);   // a run of shrubs along the ledge
+      for (let q = 0; q < run; q++) {
+        const th = th0 + q * (0.05 + r() * 0.06), rr = natR(G, R, th, y, y0, yT), sz = 1.1 + r() * 1.9 * Math.min(1.3, dep);
+        add(Math.cos(th) * (rr + sz * 0.1), y + sz * 0.3, Math.sin(th) * (rr + sz * 0.1), sz * (1.1 + r() * 0.8), sz * (0.45 + r() * 0.35), sz * (0.8 + r() * 0.5), th, 0.7 + 0.3 * r());
+      }
     }
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
@@ -156,8 +160,8 @@ const KN = /* glsl */`
 export function rockMaterial(T, o = {}) {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, vertexColors: true, envMapIntensity: 0.9 });
   m.name = o.name || 'karst:rock';
-  const U = { tKRock: { value: T.rock.map }, tKRockN: { value: T.rock.normalMap }, tKRockA: { value: T.rock.armMap }, tKLich: { value: T.lichen.map }, tKMoss: { value: T.moss.map },
-    uKTile: { value: new THREE.Vector4(o.tile ?? 13, 47, o.lichen ?? 0.55, o.moss ?? 1) }, uKTint: { value: new THREE.Color(o.tint ?? 0xffffff) }, uKFloor: { value: o.floor ?? 150 } };
+  const U = { tKRock: { value: T.rock.map }, tKRockN: { value: T.rock.normalMap }, tKLich: { value: T.lichen.map }, tKMoss: { value: T.moss.map },
+    uKTile: { value: new THREE.Vector4(o.tile ?? 19, 53, o.lichen ?? 0.55, o.moss ?? 1) }, uKTint: { value: new THREE.Color(o.tint ?? 0xffffff) }, uKFloor: { value: o.floor ?? 150 } };
   m.userData.k = U;
   chainCompile(m, (sh) => {
     Object.assign(sh.uniforms, U);
@@ -169,7 +173,7 @@ export function rockMaterial(T, o = {}) {
           #endif
           vKW = (modelMatrix * kp).xyz; vKN = normalize(mat3(modelMatrix) * kn); }`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-        varying vec3 vKW; varying vec3 vKN; uniform sampler2D tKRock, tKRockN, tKRockA, tKLich, tKMoss; uniform vec4 uKTile; uniform vec3 uKTint; uniform float uKFloor;
+        varying vec3 vKW; varying vec3 vKN; uniform sampler2D tKRock, tKRockN, tKLich, tKMoss; uniform vec4 uKTile; uniform vec3 uKTint; uniform float uKFloor;
         ${KN}
         float kWet, kMoss, kRough;`)
       .replace('#include <map_fragment>', `
@@ -183,7 +187,12 @@ export function rockMaterial(T, o = {}) {
         vec3 kc2 = texture2D(tKRock, kM + vec2(0.37, 0.11)).rgb;
         float kMac = kF(vKW.xz * 0.006 + vKW.y * 0.004);
         kc = mix(kc, kc2, smoothstep(0.3, 0.7, kMac) * 0.6);
-        kc = mix(vec3(dot(kc, vec3(0.333))) * vec3(1.02, 1.0, 0.96), kc, 0.8); kc = mix(vec3(0.42, 0.41, 0.38), kc, 0.72);   // flatter: the scan's beds are strong for a 300 m face
+        kc = mix(vec3(dot(kc, vec3(0.333))) * vec3(1.02, 1.0, 0.96), kc, 0.75); kc = mix(vec3(0.40, 0.39, 0.36), kc, 0.55);   // flatter: the scan's beds are strong for a 300 m face
+        // the faces are stained in vertical bands (water, algae, iron): dark grey-brown curtains, pale dry ribs between
+        float kB = kN(vec2((vKW.x * 0.7 + vKW.z * 0.7) * 0.09, vKW.y * 0.0025)) * kA.z + kN(vec2((vKW.z * 0.7 - vKW.x * 0.7) * 0.09 + 13.0, vKW.y * 0.0025)) * kA.x;
+        kB = kB / max(kA.x + kA.z, 0.3);
+        kc *= mix(vec3(0.62, 0.62, 0.6), vec3(1.08, 1.05, 0.98), smoothstep(0.2, 0.8, kB));
+        kc *= mix(vec3(0.9, 0.93, 0.95), vec3(1.05, 1.0, 0.92), kF(vKW.xz * 0.0012 + 3.0));
         // run-off: dark, wet, lichen-blotched streaks hanging down the faces from the partings
         float kS = kF(vec2((vKW.x + vKW.z) * 0.33, vKW.y * 0.012)) * kA.z + kF(vec2((vKW.z - vKW.x) * 0.33 + 9.0, vKW.y * 0.012)) * kA.x;
         kS = mix(kS, kF(vec2(vKW.x * 0.33, vKW.y * 0.012 + 5.0)), kA.y);
@@ -194,6 +203,9 @@ export function rockMaterial(T, o = {}) {
         float kLow = 1.0 - smoothstep(uKFloor + 30.0, uKFloor + 160.0, vKW.y);
         kMoss = clamp(smoothstep(0.3, 0.7, kNw.y) + kLow * 0.35 * smoothstep(0.45, 0.7, kF(vKW.xz * 0.05 + vKW.y * 0.03)), 0.0, 1.0) * uKTile.w;
         kMoss *= smoothstep(0.25, 0.55, kF(vKW.xz * 0.11 + vKW.y * 0.05) + kNw.y * 0.4);
+        // green curtains: moss, ferns and creepers hanging down the faces under the ledges
+        float kCur = kF(vec2((vKW.x - vKW.z) * 0.21 + 31.0, vKW.y * 0.02)) * (1.0 - kA.y);
+        kMoss = max(kMoss, smoothstep(0.62, 0.78, kCur + 0.18 * kLow) * 0.85 * uKTile.w);
         vec3 km = texture2D(tKMoss, kUy * 2.2 + kUx * 0.0).rgb;
         kc = mix(kc, km * vec3(0.85, 1.0, 0.75), kMoss);
         // tone: a little warm buff high up where it dries, cooler and darker low in the damp; per-instance tint
@@ -201,7 +213,7 @@ export function rockMaterial(T, o = {}) {
         diffuseColor.rgb *= kc;
         kRough = mix(0.92, 0.55, kWet) * mix(1.0, 1.04, kMoss);`)
       .replace('#include <roughnessmap_fragment>', `float roughnessFactor = roughness * kRough;
-        { float kAr = texture2D(tKRockA, kA.x > kA.z ? kUx : kUz).g; roughnessFactor *= mix(0.85, 1.1, kAr); }`)
+        roughnessFactor *= mix(0.9, 1.08, kMac);`)
       .replace('#include <normal_fragment_maps>', `{
         // biplanar normal map (whiteout blend), then into view space for the lights
         vec3 tX = texture2D(tKRockN, kUx).xyz * 2.0 - 1.0, tZ = texture2D(tKRockN, kUz).xyz * 2.0 - 1.0, tY = texture2D(tKRockN, kUy * 0.7).xyz * 2.0 - 1.0;
@@ -231,7 +243,7 @@ export function canopyMaterial(o = {}) {
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
         varying vec3 vKW; ${KN} float kLeaf;`)
       .replace('#include <map_fragment>', `
-        float kc1 = kF(vKW.xz * 0.35 + vKW.y * 0.2), kc2 = kF(vKW.xz * 1.6 - vKW.y * 0.9 + 4.0), kc3 = kF(vKW.xz * 0.045 + 2.0);
+        vec2 kq = vec2(vKW.x + vKW.y * 0.71, vKW.z - vKW.y * 0.53); float kc1 = kF(kq * 0.35), kc2 = kF(kq * 1.5 + 4.0), kc3 = kF(vKW.xz * 0.045 + 2.0);
         kLeaf = kc1 * 0.6 + kc2 * 0.4;
         vec3 kDark = vec3(0.018, 0.034, 0.014), kMid = vec3(0.05, 0.085, 0.03), kLit = vec3(0.11, 0.15, 0.055), kOl = vec3(0.09, 0.1, 0.05);
         vec3 kg = mix(kDark, kMid, smoothstep(0.3, 0.6, kLeaf)); kg = mix(kg, kLit, smoothstep(0.62, 0.85, kLeaf));
@@ -239,11 +251,11 @@ export function canopyMaterial(o = {}) {
         diffuseColor.rgb *= kg * 2.2;`)
       .replace('#include <normal_fragment_maps>', `{
         float e = 0.25; vec3 dpx = dFdx(vKW), dpy = dFdy(vKW);
-        float h0 = kLeaf, hx = kF((vKW.xz + dpx.xz) * 0.35 + (vKW.y + dpx.y) * 0.2) * 0.6 + kF((vKW.xz + dpx.xz) * 1.6 - (vKW.y + dpx.y) * 0.9 + 4.0) * 0.4;
-        float hy = kF((vKW.xz + dpy.xz) * 0.35 + (vKW.y + dpy.y) * 0.2) * 0.6 + kF((vKW.xz + dpy.xz) * 1.6 - (vKW.y + dpy.y) * 0.9 + 4.0) * 0.4;
+        vec3 wx = vKW + dpx, wy = vKW + dpy; vec2 qx = vec2(wx.x + wx.y * 0.71, wx.z - wx.y * 0.53), qy = vec2(wy.x + wy.y * 0.71, wy.z - wy.y * 0.53);
+        float h0 = kLeaf, hx = kF(qx * 0.35) * 0.6 + kF(qx * 1.5 + 4.0) * 0.4, hy = kF(qy * 0.35) * 0.6 + kF(qy * 1.5 + 4.0) * 0.4;
         vec3 vdx = dFdx(-vViewPosition), vdy = dFdy(-vViewPosition);
         vec3 r1 = cross(vdy, normal), r2 = cross(normal, vdx); float det = dot(vdx, r1);
-        vec3 grad = sign(det) * ((hx - h0) * 3.0 * r1 + (hy - h0) * 3.0 * r2);
+        vec3 grad = sign(det) * ((hx - h0) * 1.4 * r1 + (hy - h0) * 1.4 * r2);
         normal = normalize(abs(det) * normal - grad);
       }`);
   }, 'karst-canopy');

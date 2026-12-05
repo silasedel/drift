@@ -1,5 +1,5 @@
 // [karst] stills of Karst Peaks (muted headless Chromium, under /tmp/dw_headless.lock):
-//   node dev/karst_shots.mjs <port> <tier> <shots.json>   shots: [{ name, s, t?, up?, yaw?, pitch?, fov? } (free camera) | { name, chase: s }]
+//   node dev/karst_shots.mjs <port> <tier> <shots.json>   shots: [{ name, s, t?, up?, yaw?, pitch?, fov? } (free camera) | { name, chase: s } | { perf: [0.1, 0.5, ...] } (GPU ms per frame)]
 // Writes dev/shots/<name>.jpg through the dev server's /__shot hook; prints load time, errors and the map's info.
 import { chromium } from 'playwright-core';
 import fs from 'node:fs';
@@ -22,7 +22,7 @@ try {
   console.log('load', ((Date.now() - t0) / 1000).toFixed(1), 's');
   const out = await p.evaluate(async ({ list, tier }) => {
     const S = await import('/dev/sakura_polish.js'); await S.ready(tier); const res = [];
-    for (const q of list) res.push(q.chase != null ? await S.chase(q.name, q.chase, q.t || 0) : await S.cam(q.name, q.s, q.t || 0, q.up ?? 1.6, q.yaw || 0, q.pitch || 0, q.fov || 60));
+    for (const q of list) res.push(q.perf ? await S.perf(q.perf) : q.chase != null ? await S.chase(q.name, q.chase, q.t || 0) : await S.cam(q.name, q.s, q.t || 0, q.up ?? 1.6, q.yaw || 0, q.pitch || 0, q.fov || 60));
     const g = window.__game; return { res, info: g.level.karst || null, tier: g.renderer.qualityName };
   }, { list, tier });
   console.log(JSON.stringify(out));

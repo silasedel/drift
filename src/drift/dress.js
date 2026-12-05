@@ -120,6 +120,16 @@ NATURE.sakura = {
 };
 // [isl] Volcano Island: palm groves and broadleaf rainforest on the lower flanks (real meshes near, baked impostors far, as on
 // the valley), tropical scrub and ferns, lush turf, half-buried basalt boulders. The forest stops at the ash line (biome.tree.line).
+// [karst] Karst Peaks: subtropical evergreen forest on the massif (Masson pines, broadleaf evergreens, dense shrubs and
+// ferns), wet green turf; nothing on the structures (the pillars carry their own planting: dress_karst.js)
+NATURE.karst = { ...NATURE.sakura, snow: 0,
+  stands: [[-0.1, [['pine_a', 2.4], ['pine_b', 2], ['pine_c', 2.4]]], [0.3, [['oak_big', 1.6], ['oak', 1.4], ['pine_c', 1]]], [9, [['oak', 1.2], ['pine_b', 1.4], ['oak_big', 0.8]]]],
+  spacing: { pine_a: 3.0, pine_b: 3.8, pine_c: 2.6, oak_big: 5, oak: 4.2 }, forest: { base: 0.55, mask: 0.35, near: 0.55, farT: 600, minNy: 0.5, steepNy: 0.42 },
+  leafTint: { oak_big: [0.4, 0.6, 0.3], oak: [0.44, 0.62, 0.32], pine_a: [0.6, 0.72, 0.52], pine_b: [0.58, 0.7, 0.5], pine_c: [0.62, 0.74, 0.54] },
+  saplings: [['pine_c', 2], ['oak', 0.6]], bush: { rate: 1.3, tints: [[0.46, 0.64, 0.3], [0.38, 0.56, 0.26], [0.56, 0.7, 0.36]], dry: 0, fern: 1.2, snow: 0 },
+  grass: { tint: [0.66, 0.9, 0.46], dry: [0.86, 0.94, 0.56], vary: 0.18, verge: 2.0, field: 0.6, band: 30, kinds: [['tuft', 5], ['tall', 2.6], ['weed', 1.6], ['seed', 1]] },
+  rocks: 0.3, rockSet: ['boulder_a', 'boulder_b', 'boulder_a'], logs: 0.2,
+  avoid: (level, x, z) => { const tr = level.track, q = tr.project(x, z, -1, _pq); return (tr.tags || []).some((g) => ['arch', 'gate', 'needle', 'spiral', 'viaduct', 'wrap', 'sky'].includes(g.tag) && q.s > g.s0 - 30 && q.s < g.s1 + 30 && q.d < 140); } };
 NATURE.island = {
   stands: [
     [-0.12, [['palm_coconut', 3], ['palm_green', 2.2]]],

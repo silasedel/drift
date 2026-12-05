@@ -6,7 +6,7 @@
 // past the line it should stop at.
 const g = window.__game, L = g.level, r = L.road, tr = L.track, v = g.veh, S = {};
 const W = (await import('/dev/wave.js')).W; W.play(); g.renderer.applyQuality('low');
-const map = g.mapId, tagsOf = map === 'island' ? ['bridge', 'bridge2'] : ['bridge', 'arch', 'loop'];
+const map = g.mapId, tagsOf = map === 'island' ? ['bridge', 'bridge2'] : map === 'karst' ? ['arch', 'gate', 'viaduct', 'sky', 'spiral', 'wrap'] : ['bridge', 'arch', 'loop'];   // [karst] the walled structures (the needle and the coil's open outside are meant to be driven off)
 const runs = []; for (const tg of tagsOf) { const T = (tr.tags || []).filter((q) => q.tag === tg).sort((a, b) => a.s0 - b.s0); for (const q of T) { const p = runs[runs.length - 1]; if (p && p.tag === tg && q.s0 - p.s1 < 10) p.s1 = Math.max(p.s1, q.s1); else runs.push({ tag: tg, s0: q.s0, s1: q.s1 }); } }
 // the collision line's distance from the centre line at sample i, each side (what the outline must stay inside)
 const wT = [0, 1].map((sd) => { const R = r.rails[sd], a = new Float32Array(r.n); for (let i = 0; i < r.n; i++) { r.project(R[i * 2], R[i * 2 + 1], i * tr.ds, S); a[i] = Math.abs(S.t); } return a; });
@@ -16,7 +16,9 @@ const c8 = new Float32Array(8), out = { map, runs: [], fails: [] };
 if (map === 'island') { const s28 = r.sLine + 0.28 * r.lapLength; out.at28 = { s: Math.round(s28 - r.sStart), tags: (tr.tags || []).filter((q) => s28 > q.s0 - 20 && s28 < q.s1 + 20).map((q) => q.tag) }; }
 for (const R of (window.__BRG_ONLY_SHOTS ? [] : runs)) {
   const st = { tag: R.tag, from: Math.round(R.s0 - r.sStart), to: Math.round(R.s1 - r.sStart), n: 0, tip: 0, through: 0, maxRoll: 0, maxLift: 0, maxOver: 0, hits: 0 };
-  for (const f of [0.15, 0.5, 0.85]) for (const side of [-1, 1]) for (const yaw of [0.2, 0.5, 1.1]) for (const sp of [6, 15, 27]) {
+  // [karst] the coil and the ledge: only their inside (the rock wall) is a wall everywhere; the outside is open over most of it
+  const sidesOf = (R) => { if (map !== 'karst' || (R.tag !== 'spiral' && R.tag !== 'wrap')) return [-1, 1]; const dh = tr.heading(R.s0 + 20) - tr.heading(R.s0 + 10); return [Math.atan2(Math.sin(dh), Math.cos(dh)) > 0 ? -1 : 1]; };
+  for (const f of [0.15, 0.5, 0.85]) for (const side of sidesOf(R)) for (const yaw of [0.2, 0.5, 1.1]) for (const sp of [6, 15, 27]) {
     const s = R.s0 + (R.s1 - R.s0) * f, i0 = Math.round(s / tr.ds), t0 = side * Math.max(0.3, r.rw[i0] - 1.7);
     // aim at the near edge: try the yaw that heads toward t0's side
     place(s, t0, yaw, sp); const p1 = r.pose(s, t0, {});
