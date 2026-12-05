@@ -2,32 +2,36 @@
 // contact event). No imports, no DOM: dev/walltap_test.mjs runs them in Node (the driftrig Sim: rails only) and in the
 // page (the full game step on a real map, muted).
 //
-// Each case puts the car on a straight next to the RIGHT-hand barrier at a set slide angle, course into the wall, speed
-// and gap, and drives it with fixed inputs until its contact events have closed. A slide's own side force (~0.9 g)
-// would carry the car off a straight wall in a tenth of a second, so a sliding case adds a steady sideways pull toward
-// the wall of the same size, BEND m/s^2: that is the drift round a bend whose outer wall curves with the car's path. The
-// pull stops at the first touch (the bend opens out), except in the wall ride, where it holds the tail on the wall.
-// `expect` is the one verdict the case must get: it passes when every contact event of the case got that verdict (and
-// `why`, the crash reason, when given).
+// Each case puts the car on a straight next to the RIGHT-hand barrier at a set slide angle, course, speed and gap, and
+// drives it with fixed inputs until its contact events have closed. A sliding car's own side force (~0.9 g) would carry
+// it off a straight wall within a tenth of a second, so until the first touch a sliding case holds the car's speed
+// toward the wall at `close` m/s: that is the drift round a bend whose outer wall the car closes on at that rate (the
+// tires, the slide and the yaw are left to the game; the touching point's own speed into the wall comes out of them).
+// After the touch the car is free (the bend opens out), except in the wall ride, where the bend keeps carrying it onto
+// the wall (its speed toward the wall is held at 0.4 m/s or more).
+// `expect` is the one verdict the case's contact must get: its first contact event must get that verdict (and `why`, the
+// crash reason, when given). Each event gets one verdict by construction; the HUD check in walltap_test.mjs makes sure
+// the player saw exactly that one label for it.
 const DEG = Math.PI / 180;
-export const BEND = 9;
 
-// beta: slide angle (deg, the tail swung toward the wall); psi: course into the wall (deg); kmh; gap: nearest outline
-// point to the barrier (m); nose: the car points along its course (gripping); flank: the car points along the wall while
-// it slides into it sideways; ride: the pull stays on after the first touch; throttle / steer: held inputs; secs.
+// beta: slide angle (deg, the tail swung toward the wall); psi: course into the wall (deg); close: m/s toward the wall
+// until the touch (sliding cases); kmh; gap: nearest outline point to the barrier (m); nose: the car points along its
+// course (gripping); flank: the car points along the wall while it slides into it sideways; ride: a wall ride;
+// throttle / steer: held inputs; secs.
 export const CASES = [
-  { name: 'rear kiss 50', beta: 32, psi: 3.5, kmh: 50, gap: 0.2, expect: 'tap' },
-  { name: 'rear kiss 70', beta: 32, psi: 3, kmh: 70, gap: 0.2, expect: 'tap' },
-  { name: 'rear kiss 95', beta: 30, psi: 2, kmh: 95, gap: 0.2, expect: 'tap' },
-  { name: 'rear kiss 70, 50 deg', beta: 50, psi: 3, kmh: 70, gap: 0.2, expect: 'tap' },
-  { name: 'rear too hard 60', beta: 32, psi: 9, kmh: 60, gap: 0.2, expect: 'crash', why: 'TOO HARD' },
-  { name: 'rear too hard 95', beta: 30, psi: 7, kmh: 95, gap: 0.2, expect: 'crash', why: 'TOO HARD' },
+  { name: 'rear kiss 50', beta: 32, psi: 2, close: 0.6, kmh: 50, gap: 0.15, expect: 'tap' },
+  { name: 'rear kiss 70', beta: 32, psi: 2, close: 1.0, kmh: 70, gap: 0.15, expect: 'tap' },
+  { name: 'rear kiss 95', beta: 30, psi: 1.5, close: 1.4, kmh: 95, gap: 0.15, expect: 'tap' },
+  { name: 'rear kiss 70, 50 deg', beta: 50, psi: 2, close: 1.0, kmh: 70, gap: 0.15, expect: 'tap' },
+  { name: 'rear too hard 60', beta: 32, psi: 6, close: 3.0, kmh: 60, gap: 0.2, expect: 'crash', why: 'TOO HARD' },
+  { name: 'rear too hard 95', beta: 30, psi: 5, close: 4.0, kmh: 95, gap: 0.2, expect: 'crash', why: 'TOO HARD' },
   { name: 'front hit 60', beta: 0, psi: 20, kmh: 60, gap: 0.4, nose: true, expect: 'crash', why: 'FRONT HIT' },
   { name: 'front hit 25', beta: 0, psi: 10, kmh: 25, gap: 0.3, nose: true, expect: 'crash', why: 'FRONT HIT' },
   { name: 'side swipe drifting 60', beta: 30, psi: 30, kmh: 60, gap: 0.3, flank: true, expect: 'crash' },
   { name: 'side scrape gripping 60', beta: 0, psi: 1.2, kmh: 60, gap: 0.1, nose: true, expect: 'scrape' },
   { name: 'side scrape gripping 100', beta: 0, psi: 0.6, kmh: 100, gap: 0.1, nose: true, expect: 'scrape' },
-  { name: 'rear wall ride 70', beta: 32, psi: 2, kmh: 70, gap: 0.15, ride: true, pull: 12, secs: 2.2, expect: 'scrape' },
+  { name: 'light touch gripping 60', beta: 10, psi: 1, close: 0.5, kmh: 60, gap: 0.03, throttle: 0.2, expect: 'scrape' },
+  { name: 'rear wall ride 70', beta: 32, psi: 2, close: 0.6, kmh: 70, gap: 0.15, ride: true, secs: 2.0, expect: 'scrape' },
 ];
 
 // the outline's distance to the right-hand barrier, per corner ([FL, FR, RR, RL], 9 = none within reach), as game.js measures it
@@ -56,13 +60,17 @@ function railRight(road, p) {
   return best;
 }
 // a straight with a right-hand barrier within 9 m of the center line, bending less than 1/700 over -40..+60 m, the
-// barrier parallel to the road (the same distance within 5 cm from -10 to +40 m: no flare, gate or run end)
-export function findStraight(road, track, from = 60) {
+// barrier parallel to the road (the same distance within 5 cm from -10 to +40 m: no flare, gate or run end) and, given
+// blocked(x, z) (the page: a solid near that point), nothing standing between the center line and the barrier
+export function findStraight(road, track, from = 60, blocked = null) {
   for (let s = road.sStart + from; s < road.sFinish - 80; s += 5) {
     let ok = true; for (let d = -40; d <= 60; d += 5) if (Math.abs(track.curvature(s + d)) > 1 / 700) { ok = false; break; }
     if (!ok) continue;
     const d0 = railRight(road, road.pose(s, 0, {})); if (d0 > 9) continue;
-    for (let d = -10; d <= 40 && ok; d += 2) if (Math.abs(railRight(road, road.pose(s + d, 0, {})) - d0) > 0.05) ok = false;
+    for (let d = -10; d <= 40 && ok; d += 2) {
+      if (Math.abs(railRight(road, road.pose(s + d, 0, {})) - d0) > 0.05) ok = false;
+      else if (blocked) for (let t = -1; t < d0 && ok; t += 1) { const p = road.pose(s + d, t, {}); if (blocked(p.x, p.z)) ok = false; }
+    }
     if (ok) return s;
   }
   return null;
@@ -85,19 +93,22 @@ export function runCase(env, c, s) {
   sc.reset(); sc.drifting = slide; sc.driftAgo = slide ? 0 : 9;   // (as if the slide was already on)
   const p0 = road.pose(s, 0, {}), rx = -Math.cos(p0.h), rz = Math.sin(p0.h), steps = Math.round((c.secs || 1.4) / env.H);
   const inp = { steer: c.steer ?? 0, throttle: c.throttle ?? (slide ? 0.75 : 0.35), brake: 0, handbrake: 0, clutch: false, shiftUp: false, shiftDown: false };
-  let pull = slide && !c.flank ? (c.pull ?? BEND) : 0, touched = false, quiet = 0;
+  const hold = (w) => { const vl = v.vx * rx + v.vz * rz; v.vx += (w - vl) * rx; v.vz += (w - vl) * rz; };
+  let touched = false, quiet = 0;
   for (let i = 0; i < steps; i++) {
-    if (pull) { v.vx += rx * pull * env.H; v.vz += rz * pull * env.H; }
+    if (c.close != null && !touched) hold(c.close);   // the bend: closing on the wall at `close` m/s
     env.step(inp);
+    if (c.ride && touched && v.vx * rx + v.vz * rz < 0.4) hold(0.4);   // the wall ride: the bend keeps carrying the car onto the wall
     if (env.trace && (i % 6 === 0 || v.cl.n > 0)) { const g = rightGaps(v, road); env.trace.push([+(i * env.H).toFixed(3), Math.round(v.beta / DEG), Math.round(v.speed * 3.6), +v.r.toFixed(2), g.map((x) => +x.toFixed(2)).join(' '), +((v.vx * rx + v.vz * rz)).toFixed(2), v.cl.n ? `n${v.cl.n} vn ${v.cl.vn.toFixed(2)} r ${v.cl.rear.toFixed(2)} s ${v.cl.side.toFixed(2)} f ${v.cl.front.toFixed(2)} raw ${v.cl.raw.toFixed(2)}` : '', +v.hintS.toFixed(1)].join('  ')); }
-    if (v.cl.n > 0) { touched = true; if (!c.ride) pull = 0; }
+    if (v.cl.n > 0) touched = true;
     quiet = touched && !sc.ev ? quiet + env.H : 0;
     if (quiet > 0.4) break;   // the event closed and the car is clear
   }
   inp.throttle = 0.3;
   for (let i = 0; sc.ev && i < Math.round(1.5 / env.H); i++) env.step(inp);   // let an open event close
-  const vs = sc.verdicts.slice(), first = vs[0] || null, wrong = vs.filter((x) => x.kind !== c.expect);
-  const ok = !!first && !wrong.length && (!c.why || first.why === c.why);
+  // the case's own contact is its first event; a later one (the car bounced off and came back) is listed, not judged
+  const vs = sc.verdicts.slice(), first = vs[0] || null;
+  const ok = !!first && first.kind === c.expect && (!c.why || first.why === c.why);
   return { case: c.name, expect: c.expect + (c.why ? ' (' + c.why + ')' : ''), got: vs.map((x) => x.kind + (x.why ? ' (' + x.why + ')' : '')).join(', ') || (touched ? 'open' : 'no contact'), ok: ok ? 'PASS' : 'FAIL',
     vn: first ? first.vn : '-', parts: first ? first.parts : '-', touchS: first ? first.t : '-', loss: first ? first.loss : '-', yaw: first ? first.yaw : '-', drift: first ? (first.drift ? 'y' : 'n') : '-', kmhIn: first ? first.kmh : '-', kmhOut: Math.round(v.speed * 3.6), text: vs.map((x) => x.text).filter(Boolean).join(' | ') };
 }
