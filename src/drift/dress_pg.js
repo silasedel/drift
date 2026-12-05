@@ -161,7 +161,7 @@ export async function dressPG(level, A) {
     for (let k = 0; k < 6; k++) { const t0 = (k - 2.5) * 5.5 + (hash(k) - 0.5) * 1.5, L = 8 + hash(k * 3.3) * 16; for (const o of [-0.78, 0.78]) { ribbon(rubber, [[62, t0 + o], [62 + L, t0 + o + (hash(k * 7) - 0.5) * 0.6]], 0.26, 0.016); ribbon(rubber, [[62, t0 + o], [62 + L * 0.45, t0 + o + (hash(k * 7) - 0.5) * 0.27]], 0.28, 0.017); } }   // launch streaks off the line, darkest where they start
     stats.skids = nSk; }
   // ---- the pad's wear: irregular repair patches cut in newer asphalt, sealed paving-lane joints every 6 m, tar snakes
-  try { stats.wear = await roadWear(level, A, { s0: 40, s1: 880, edge: false, patches: 26, patchScale: 2.6, snakes: 70, snakeLen: [10, 40], tMax: 116, patchSet: 'asphalt_worn', patchColor: 0x84817e, seed: 9 }); } catch (e) { console.warn('[pg] wear failed', e); }   // [artd] patches a shade lighter (they read as a grid of dark slabs)
+  try { stats.wear = await roadWear(level, A, { s0: 40, s1: 880, edge: false, patches: 9, patchScale: 2.2, snakes: 70, snakeLen: [10, 40], tMax: 116, patchSet: 'asphalt_worn', patchColor: 0xa29f9b, seed: 9 }); } catch (e) { console.warn('[pg] wear failed', e); }   // [artd] patches a shade lighter (they read as a grid of dark slabs)   // [pg2] 9 patches closer to the pad's own tone (26 dark slabs read as a grid)
   // ---- build the decals
   const mask = await A.loadTexSet('paint_line').catch(() => null), am = mask && mask.alphaMap ? mask.alphaMap.clone() : null; if (am) { am.wrapS = am.wrapT = THREE.RepeatWrapping; am.needsUpdate = true; }
   const build = (M, mat, name) => { if (!M.idx.length) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(M.pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(M.uv, 2)); g.setIndex(M.idx); g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.renderOrder = DECAL_ORDER; m.name = name; level.root.add(m); };
@@ -221,7 +221,7 @@ export async function dressPG(level, A) {
   // race control: the glass-fronted tower by the pit entry
   { const s = 118, t = 98; stats.towerTris = placeKit(level, raceControl(KM), 'pg:raceControl', [at(s, t)]);
     signMesh(signTex('RACE  CONTROL', { w: 1024, h: 110, bg: '#24282d', size: 0.86 }), 9.2, 0.5, ...kitST(s, t, 0, 7.08), 16.7, face(t), 0.25);
-    signMesh(signTex('PROVING GROUND', { w: 1024, h: 512, bg: '#06080a', fg: '#e8f0ff', stripe: '#c42a20', size: 1.15 }), 4.3, 2.2, ...kitST(s, t, 0, 3.13), 6.6, face(t), 0.5);
+    signMesh(signTex('PROVING GROUND', { w: 1024, h: 512, bg: '#06080a', fg: '#e8f0ff', stripe: '#c42a20', size: 0.82 }), 4.3, 2.2, ...kitST(s, t, 0, 3.13), 6.6, face(t), 0.5);
     solidBox(s, t, 6.4, 6.4); { const [ss, tt] = kitST(s, t, 4.2, 0); solidBox(ss, tt, 1.6, 6.2); }
   }
   // the pit lane: steel canopy on I-beams over the lane, eight garages with roller shutters and box numbers, a concrete pit wall
@@ -236,8 +236,8 @@ export async function dressPG(level, A) {
     wall.box(KM.conc, 0, 0.55, 0, L, 1.1, 0.4); for (let x = -L / 2; x < L / 2; x += 2) wall.box((Math.round(x / 2) % 2) ? KM.red : KM.whiteFlat, x + 1, 1.12, 0, 2, 0.04, 0.42);   // painted top edge
     for (let x = -L / 2; x <= L / 2 + 0.01; x += 3) { wall.box(KM.galv, x, 2.2, -0.1, 0.07, 2.2, 0.07); } wall.box(KM.galv, 0, 3.28, -0.1, L, 0.05, 0.05); wall.panel(KM.fence, 0, 2.2, -0.1, L, 2.1); wall.panel(KM.fence, 0, 2.2, -0.1, L, 2.1, Math.PI);
     placeKit(level, wall, 'pg:pitwall', [at(sm + 1, 88)]);
-    const ban = new Kit(); for (let k = 0; k < 12; k++) ban.box([KM.blue, KM.red, KM.whiteFlat, KM.steel][k % 4], -L / 2 + 3 + k * 6, 0.6, 0.22, 5.4, 0.7, 0.03);
-    placeKit(level, ban, 'pg:banners', [at(sm + 1, 88)], { cast: false });
+    signMesh(signTex('PIT  LANE', { w: 1024, h: 160, bg: '#f0efe9', fg: '#1b1e22', stripe: '#c42a20', size: 0.9 }), 4.2, 0.66, sm + 1 - L / 2 + 3.5, 88 - 0.21, 0.62, face(88), 0.05);
+    signMesh(signTex('60', { w: 256, h: 256, bg: '#ffffff', fg: '#111111', size: 1.2 }), 0.62, 0.62, sm + 1 - L / 2 + 7, 88 - 0.21, 0.62, face(88), 0.05);
     solidBox(sm + 0.5, 88, 72, 0.4);
   }
   // the start / timing gantry over the start straight: lattice towers, a box truss, the board both ways, timing display, start lights

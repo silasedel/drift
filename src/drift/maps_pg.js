@@ -95,6 +95,6 @@ export const PG_LOOK = {
   skyPhoto: 'circuit', sunIntensity: 6.8, sunColor: 0xfff0dc, ambient: 0.8, hemiSky: 0xa8c0e4, hemiGround: 0x6e6a58, envIntensity: 0.44, envTint: [0.94, 0.99, 1.05], envSat: 0.7,
   fogColor: 0xc0d2e6, fogSun: 0xfff0d8, fogDensity: 0.00009, fogFalloff: 0.01, fogUniform: 0.00002, fogSunAmt: 0.9, fogSunPow: 8, fogMax: 0.7, haze: 1.2, hazeIso: 0.12,
   mist: 0.0006, mistFall: 0.04, mistBase: -4, mistColor: 0xd8dde2, hazeNoise: 0.3, hazeNoiseScale: 30, sunRays: 0.6, skyAureole: 0.3, skyAureoleW: 7,
-  bloom: [0.1, 0.62, 1.1], exposure: 0.8, ae: 0.3, aeRef: 0.14, aeMin: 0.6, aeMax: 1.6, flare: 0.5, roadTone: 0.9, roadWear: 0.8, roadGloss: 0.28,
+  bloom: [0.1, 0.62, 1.1], exposure: 0.8, ae: 0.3, aeRef: 0.14, aeMin: 0.6, aeMax: 1.6, flare: 0.5, roadTone: 0.8, roadWear: 0.85, roadGloss: 0.28,
   saturation: 1.02, vibrance: 0.1, contrast: 1.12, shadowTint: [-0.003, 0.001, 0.006], highTint: [0.01, 0.005, -0.006],
 };
