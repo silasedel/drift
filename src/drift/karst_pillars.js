@@ -263,6 +263,17 @@ export function crownGeo(surf, brow, spots, seed, { detail = 1, rings = 7, J = 6
   g.computeVertexNormals(); g.computeBoundingSphere(); return g;
 }
 
+// [karst4] the field columns' crowns stay low however tall the column is stretched (an instance's y scale ys): the top
+// FIELD_Z local metres (the brow and the forest on it) are squeezed so they span at most FIELD_DOME world metres; below
+// them everything shifts up by what that saved (the column ends a little lower). The same remap on the rock (vertex
+// shader), the canopy caps (vertex shader), the trees and the plants (crownK / crownY here), so they stay matched.
+export const FIELD_H0 = 330, FIELD_Z = 25, FIELD_DOME = 14;
+export const crownK = (ys) => Math.min(1, FIELD_DOME / (FIELD_Z * Math.max(1e-3, ys)));
+export const crownY = (y, ys) => { const d = FIELD_H0 - y, k = crownK(ys); return FIELD_H0 - (d < FIELD_Z ? d * k : d - FIELD_Z * (1 - k)); };   // local y -> local y
+const CROWN_GLSL = `
+  float kCrownY(float y, float ys){ float d = ${FIELD_H0.toFixed(1)} - y, k = min(1.0, ${FIELD_DOME.toFixed(1)} / (${FIELD_Z.toFixed(1)} * max(ys, 1e-3)));
+    return ${FIELD_H0.toFixed(1)} - (d < ${FIELD_Z.toFixed(1)} ? d * k : d - ${FIELD_Z.toFixed(1)} * (1.0 - k)); }`;
+
 // ---------------------------------------------------------------- materials
 export const KN = /* glsl */`
   float kH(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
@@ -278,8 +289,11 @@ export function rockMaterial(T, o = {}) {
   m.userData.k = U;
   chainCompile(m, (sh) => {
     Object.assign(sh.uniforms, U);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vKW; varying vec3 vKN;')
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vKW; varying vec3 vKN;' + CROWN_GLSL)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
+        #ifdef USE_INSTANCING
+        transformed.y = kCrownY(transformed.y, length(instanceMatrix[1].xyz));   // [karst4] the field's crowns stay low
+        #endif
         { vec4 kp = vec4(transformed, 1.0); vec3 kn = objectNormal;
           #ifdef USE_INSTANCING
           kp = instanceMatrix * kp; kn = mat3(instanceMatrix) * kn;
@@ -358,7 +372,8 @@ export function canopyMaterial(o = {}) {
   const comp = o.comp ? `
         #ifdef USE_INSTANCING
         { float ksx = max(1e-3, length(instanceMatrix[0].xyz)), ksy = max(1e-3, length(instanceMatrix[1].xyz)), ksb = clamp(sqrt(ksx), 0.6, 1.2);
-          transformed = kBc.xyz + (transformed - kBc.xyz) * mix(vec3(1.0), vec3(ksb / ksx, ksb / ksy, ksb / ksx), kBc.w); }   // trees keep a tree's size: sqrt of the column's girth (crownTreeItems k)
+          vec3 kc0 = vec3(kBc.x, kCrownY(kBc.y, ksy), kBc.z);   // [karst4] the centre (or the mantle's own point) follows the rock's low crown
+          transformed = kc0 + (transformed - kBc.xyz) * mix(vec3(1.0), vec3(ksb / ksx, ksb / ksy, ksb / ksx), kBc.w); }   // trees keep a tree's size: sqrt of the column's girth (crownTreeItems k)
         #endif` : '';
   const compN = o.comp ? `
         #ifdef USE_INSTANCING
@@ -366,7 +381,7 @@ export function canopyMaterial(o = {}) {
           objectNormal *= mix(vec3(1.0, kr * kr, 1.0), vec3(1.0, kr, 1.0), kBc.w); }
         #endif` : '';
   chainCompile(m, (sh) => {
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vKW;' + (o.comp ? '\nattribute vec4 kBc;' : ''))
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vKW;' + (o.comp ? '\nattribute vec4 kBc;' + CROWN_GLSL : ''))
       .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>' + compN)
       .replace('#include <begin_vertex>', `#include <begin_vertex>${comp}
         { vec4 kp = vec4(transformed, 1.0);
