@@ -64,6 +64,12 @@ export class Vehicle {
     this.pitch = 0; this.roll = 0; this.pitchV = 0; this.rollV = 0; this.heave = 0;
     this.boost = 0; this.kick = 0; this.engineFree = spec.idle; this.powerCut = 1; this.revT = 0; this.limHold = 0;
     this.lastImpact = 0; this.events = {};
+    // [tap] this physics step's body contacts, read by scoring.js to judge a contact event (WALL TAP / SCRAPE / CRASH):
+    // n touches; vn the hardest approach speed of the touching point along the contact normal (m/s); per part (rear /
+    // side / front of the outline) the hardest vn; loss = speed the contacts took (m/s); yaw = the yaw-rate change they
+    // caused (rad/s, signed); raw = a hit applied without a contact point (a swept push-back, a post). clearContacts() each step;
+    // a caller sets cSkip around contacts that are not the body meeting an obstacle (tires on a curb, props).
+    this.cl = { n: 0, vn: 0, rear: -1, side: -1, front: -1, loss: 0, yaw: 0, raw: 0 }; this.cSkip = false;
     this.hintS = 0; this.s = 0; this.t = 0;
     this._rk = [[0, 0, 0, 0], [0, 0, 0, 0]];     // rear wheel scratch: vxw, vyw, cap, den
   }
@@ -756,9 +762,9 @@ export class Vehicle {
   contact(px, pz, nx, nz, pen, restitution = 0.18, friction = 0.32) {
     const m = this.S.mass, rxp = px - this.x, rzp = pz - this.z;
     const vpx = this.vx + this.r * rzp, vpz = this.vz - this.r * rxp;
-    const vn = vpx * nx + vpz * nz;
+    const vn = vpx * nx + vpz * nz, sp0 = this.cSkip ? 0 : Math.hypot(this.vx, this.vz), r0 = this.r;
     this.x += nx * pen * 0.9; this.z += nz * pen * 0.9;
-    if (vn >= 0) return 0;
+    if (vn >= 0) { if (!this.cSkip) this._logContact(px, pz, vn, sp0, r0); return 0; }
     restitution *= clamp(1 - Math.abs(vn) / 25, 0.35, 1);   // [lead] hard hits crumple: the faster the impact, the less comes back
     const rn = rzp * nx - rxp * nz;                                  // (ρ × n)·y
     const j = -(1 + restitution) * vn / (1 / m + rn * rn / this.Iz);
@@ -769,7 +775,19 @@ export class Vehicle {
     this.vx += jt * tx / m; this.vz += jt * tz / m; this.r += rt * jt / this.Iz;
     const hit = j / m;
     if (hit > this.lastImpact) this.lastImpact = hit;
+    if (!this.cSkip) this._logContact(px, pz, vn, sp0, r0);
     return hit;
+  }
+
+  // [tap] per-step contact record (see the constructor)
+  clearContacts() { const c = this.cl; c.n = 0; c.vn = 0; c.rear = c.side = c.front = -1; c.loss = 0; c.yaw = 0; c.raw = 0; }
+  // [tap] a hit with no contact point (a push-back, a breakaway post): the thud, and a raw impact for the contact judge
+  hardHit(h) { if (h > this.lastImpact) this.lastImpact = h; if (!this.cSkip && h > this.cl.raw) this.cl.raw = h; }
+  _logContact(px, pz, vn, sp0, r0) {
+    const c = this.cl, O = this.ol, lf = (px - this.x) * Math.sin(this.h) + (pz - this.z) * Math.cos(this.h), L = O.front - O.rear;
+    const part = lf < O.rear + 0.3 * L ? 'rear' : lf > O.front - 0.3 * L ? 'front' : 'side', a = vn < 0 ? -vn : 0;   // the rear / front 30 % of the outline: bumper and quarter
+    c.n++; if (a > c.vn) c.vn = a; if (a > c[part]) c[part] = a;
+    c.loss += sp0 - Math.hypot(this.vx, this.vz); c.yaw += this.r - r0;
   }
 
   // body attitude springs (visual): call once per frame
