@@ -125,7 +125,8 @@ GROUND.coast = { ...GROUND.cota,
   coast: { beach: 2.6, terrace: 1, dip: 0.06 },
   shape: { band: 7, benchGrade: 1.1, benchShare: 0.28, banded: 0.55, warp: 16, tilt: 0.06, flute: 0.9, fluteGap: 6, gully: 4.5, steepLo: 0.6, steepHi: 1.15, rough: 0.45 } };
 LAYERS.coast = LAYERS.valley; REAL_PAL.coast = REAL_PAL.valley;
-GROUND.sakura = { ...GROUND.valley, shoulder: [2.0, 2.6], dust: { amount: 0.34, alt: 300, soft: 60, sparkle: 1 },   // [gapB] a sparse late-season dusting (was 0.75), the gravel shoulder blending wider into the verge
+GROUND.sakura = { ...GROUND.valley, scree3: true, rockLo: 0.31, rockHi: 0.45,   // [cut2] the road cuts' faces: rock a little sooner, and the scree three-way projected (no smear)
+  shoulder: [2.0, 2.6], dust: { amount: 0.34, alt: 300, soft: 60, sparkle: 1 },   // [gapB] a sparse late-season dusting (was 0.75), the gravel shoulder blending wider into the verge
   water: { shallow: 0x2e5a60, deep: 0x0c2634, bed: 0x3a3a34, foam: 0xdfe4e4, wall: 0x3a3c3a, flow: 0 } }; LAYERS.sakura = LAYERS.valley; REAL_PAL.sakura = REAL_PAL.valley;   // [td] sakura pass: the valley's green slopes
 // [city2] night city: what little terrain still shows near the road at street level (inside corners, under the closures) is
 // plain cast concrete in the pads' tone, not the stained / cracked apron of the lot

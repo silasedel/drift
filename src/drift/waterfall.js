@@ -17,6 +17,7 @@ export function overWater(game, WF) {
   // [res2] driven or slid into a lake from its shore (Sakura Pass's reservoir and the pool under its dam: level.waterAt, the
   // flooded basin): the car is in once its wheels are under the surface; it splashes, is dragged and floats a moment, sinks
   const L = game.level, v = game.veh; if (!L.waterAt) return null;
+  { const rd = L.road, i = clamp(Math.round(v.hintS / rd.ds), 0, rd.n - 1); if (Math.abs(v.t || 0) < rd.rw[i] + 0.3) return null; }   // never on the tarmac
   const wa = L.waterAt(v.x, v.z); return wa != null && (v.y ?? 1e9) < wa + 0.05 ? wa : null;
 }
 function overEdge(game, WF) {

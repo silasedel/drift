@@ -137,7 +137,8 @@ export async function dressExtras(level, A) {
   if (archR) stats.arch = buildArch(level, archR, tags.filter((g) => g.tag === 'arch' && g.seg && g.seg.gap > 0.5)[0] || archR);
   const loopR = tag('loop')[0];
   if (loopR) stats.loop = buildLoop(level, loopR);
-  try { stats.bed = await resBed(level, A); } catch (e) { console.warn('[res2] bed', e); }   // [res2] after the dam and the loop: both reservoirs exist
+  try { stats.bed = await resBed(level, A); } catch (e) { console.warn('[res2] bed', e); }
+  try { stats.seawall = seaWall(level); } catch (e) { console.warn('[wall2] sea wall', e); }   // [res2] after the dam and the loop: both reservoirs exist
   // ---- denser cherry sections with fallen petals
   stats.petals = await cherryZones(level, A);
   // ---- the step hook: gutter rail, bonuses
@@ -442,6 +443,7 @@ function reservoir(level, { sm, h, e, up, waterY, c: c0 = null, Lx = 360, Lz = 1
     let d = T ? waterY - T.height(x, z) : 10;
     if (d > 0 && side) { const q = tr.project(x, z, -1, pq); if (q.d < road.rw[Math.max(0, Math.min(road.n - 1, Math.round(q.s / tr.ds)))] + 14 && Math.abs(q.s - sm) > (side ? 90 : 0)) d = -1;
       else if (side && Math.abs(q.s - sm) < 140 && q.d < 400) { const pr = road.project(x, z, q.s, {}); if (pr && Math.sign(pr.t) !== side) d = -1; } }
+    if (d > 0 && !side) { const q = tr.project(x, z, -1, pq); if (q.d < road.rw[Math.max(0, Math.min(road.n - 1, Math.round(q.s / tr.ds)))] + 4 && tr.y(q.s) < waterY + 1.5) d = -1; }   // [wall2] never over a road at or under the water's level
     dep[j * NX + i] = d;
   }
   const reach = new Uint8Array(NX * NZ), stack = []; let seed = -1, bd = 1e9;
@@ -496,6 +498,31 @@ function reservoir(level, { sm, h, e, up, waterY, c: c0 = null, Lx = 360, Lz = 1
   const o = new THREE.Mesh(g, m); o.position.set(c.x, waterY, c.z); o.rotation.y = Math.atan2(-fz, fx); o.name = name; o.receiveShadow = true; level.root.add(o);
   level.updaters.push((dt) => { Un.uTime.value += dt || 0.016; });
   return { wet: Math.round(wet / (NX * NZ) * 100), y: +waterY.toFixed(1) };
+}
+// [wall2] a low sea wall where the road runs close above the water: wherever the ground 6-14 m out on one side lies under the
+// sea's level and the road is within 5 m of it, the bank is a battered concrete wall (moss low down, a lip 25 cm over the road
+// edge) from 2 m under the water up to the road, instead of the terrain's slope into the water. Runs of 20 m+.
+function seaWall(level) {
+  const tr = level.track, road = level.road, T = level.terrain, sea = level.def.biome && level.def.biome.sea ? level.def.biome.sea.level : null; if (!T || sea == null) return null;
+  const ds = tr.ds, out = []; let m = null;
+  for (const sd of [-1, 1]) {
+    let run = [];
+    const flush = () => { if (run.length * 1 >= 20) {
+        const rwAt = (s) => road.rw[Math.max(0, Math.min(road.n - 1, Math.round(s / ds)))], r0 = Math.max(...run.map(rwAt)), e = r0 + 0.6, tB = r0 + 3.0;
+        const prof = [[sd * (r0 + 0.05), 0.0], [sd * e, 0.25], [sd * (e + 0.45), 0.25], [sd * tB, 0]];   // the lip and the top; the face's foot is placed by yOf
+        const P = sd > 0 ? prof : prof.slice().reverse();
+        m = m || Object.assign(new THREE.MeshStandardMaterial({ map: concreteTex(18), roughness: 0.92, metalness: 0, side: THREE.DoubleSide }), { name: 'wall2:seawall' });
+        mesh(level, ribbon(level, run, P, 3, (s, t, yy) => (Math.abs(t) > r0 + 2.9 ? sea - 2.0 : yy)), m, 'wall2:seawall');
+        out.push([Math.round(run[0] - road.sStart), Math.round(run[run.length - 1] - road.sStart), sd]); }
+      run = []; };
+    for (let s = road.sStart - 20; s < road.sFinish + 60; s += 1) {
+      const i = Math.round(s / ds), y = tr.y(s), q = {}; let wet = y - sea < 5 && y - sea > 0.3;
+      if (wet) for (const d of [6, 10, 14]) { road.pt(i, sd * (road.rw[i] + d), 0, q); if (T.height(q.x, q.z) > sea - 0.3) { wet = false; break; } }
+      if (wet && !(tr.tags || []).some((g) => ['bridge', 'loop', 'dam', 'arch', 'tunnel'].includes(g.tag) && s > g.s0 - 4 && s < g.s1 + 4)) run.push(s); else flush();
+    }
+    flush();
+  }
+  return out;
 }
 // [res2] water depth at (x, z) in any reservoir's flooded basin (null if dry there)
 function resAt(level, x, z) {

@@ -576,10 +576,12 @@ MAPS.sakura = {
       S(20, { g: -2, tag: 'bridge' }), S(100, { g: -2, tag: 'bridge', gap: 1, dropL: 36, dropR: 36 }), S(20, { g: -2, tag: 'bridge', gap: 0, dropL: 0, dropR: 0 }),                                             // the gorge bridge
       // [gapB] the Loop Bridge (after Kawazu-Nanadaru): a concrete viaduct winding down two full turns stacked over each other,
       // R36 at 6 %, guardrails, the deck above or below in view the whole way round; LOOP BRIDGE for a clean pass (sakura_extras.js)
-      S(30, { g: -2, rw: 3.0, tag: 'loop', gap: 1, dropL: 30, dropR: 30 }), A(36, -360, { g: -6, tag: 'loop' }), S(24, { g: -6, tag: 'loop' }), A(36, -360, { g: -6, tag: 'loop' }),
-      S(30, { g: -2, tag: 'loop', gap: 0, dropL: 0, dropR: 0, rw: 3.4 }), A(70, 40, { g: -1 }), S(30, { g: -1 }), A(70, -40, { g: -1 }),
-      A(100, -90, { g: -1, tag: 'riverside' }),                                     // 25 Riverside: long left to the line
-      S(180, { g: -0.5, dropL: 38, tag: 'riverside' }),
+      // [wall2] the loop at 5 % (was 6 %) and the run to the line level (was -0.5 to -1 %): the last 500 m lay up to 6 m under the
+      // sea's level, the road cut was a channel of sea water; now it stays ~2-3 m over it, a sea wall where the water is beside it
+      S(30, { g: -2, rw: 3.0, tag: 'loop', gap: 1, dropL: 30, dropR: 30 }), A(36, -360, { g: -5, tag: 'loop' }), S(24, { g: -5, tag: 'loop' }), A(36, -360, { g: -5, tag: 'loop' }),
+      S(30, { g: -2, tag: 'loop', gap: 0, dropL: 0, dropR: 0, rw: 3.4 }), A(70, 40, { g: 0 }), S(30, { g: 0 }), A(70, -40, { g: 0 }),
+      A(100, -90, { g: 0, tag: 'riverside' }),                                     // 25 Riverside: long left to the line
+      S(180, { g: 0, dropL: 38, tag: 'riverside' }),
       ...SAKURA_POST]) },
   targets: { bronze: 12300, silver: 27500, gold: 64000 },   // [td] the heights' targets scaled by length: not calibrated; [gapB] x1.73 with the longer route, x1.12 for 9.49 km (the loop bridge, the switchback tiers)
 };
