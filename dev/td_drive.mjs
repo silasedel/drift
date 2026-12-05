@@ -42,7 +42,8 @@ for (const id of maps) {
     const goal = loop ? 2 : 1; let laps = 0, offT = 0, stuckT = 0, lastS = v.hintS, resets = 0, hitsAt = [], lastHits = 0, vmax = 0, seamJump = 0, py = null;
     const limit = (loop ? road.lapLength * 2 : road.sFinish - road.sStart) / 9;
     sim.run(limit, () => drive(), () => {
-      if (loop) { const w = road.wrapS(v.hintS); if (w < v.hintS) { laps++; const y0 = road.surface(v.x, v.z, v.hintS, {}).y, y1 = road.surface(v.x, v.z, w, {}).y; seamJump = Math.max(seamJump, Math.abs(y0 - y1)); } v.hintS = w; }
+      if (loop) { const w = road.wrapS(v.hintS); if (w !== v.hintS && tr.period) v.x += (w < v.hintS ? -1 : 1) * tr.period;   // [ring2] a periodic lap (THE RING) moves the car back one period, as game.js ringWrap
+        if (w < v.hintS) { laps++; const y0 = road.surface(v.x, v.z, v.hintS, {}).y, y1 = road.surface(v.x, v.z, w, {}).y; seamJump = Math.max(seamJump, Math.abs(y0 - y1)); } v.hintS = w; }
       if (sim.onRoad === 0) offT += H; vmax = Math.max(vmax, v.speed);
       if (sim.hits > lastHits) { lastHits = sim.hits; hitsAt.push(Math.round(road.lapS(v.hintS))); }
       if (v.hintS > lastS + 1 || (loop && v.hintS < lastS - 100)) { lastS = v.hintS; stuckT = 0; } else if ((stuckT += H) > 5) { stuckT = 0; resets++; const p = road.pose(v.hintS, 0, {}); v.reset(p.x, p.z, p.h, 0); }
@@ -85,7 +86,7 @@ for (const id of maps) {
     }
   } else {
     const i0 = Math.round(tr.s0 / ds), N = tr.lapN; let dp = 0, dh = 0, dy = 0, dk = 0;
-    for (let k = -40; k <= 40; k++) { const a = i0 + k + N, b = i0 + k; if (b < 0 || a >= tr.n) continue; dp = Math.max(dp, Math.hypot(tr.px[a] - tr.px[b], tr.pz[a] - tr.pz[b])); dy = Math.max(dy, Math.abs(tr.py[a] - tr.py[b])); dh = Math.max(dh, Math.abs(wrapA(tr.head[a] - tr.head[b]))); dk = Math.max(dk, Math.abs(road.kerbW[0][a] - road.kerbW[0][b]) + Math.abs(road.kerbW[1][a] - road.kerbW[1][b])); }
+    for (let k = -40; k <= 40; k++) { const a = i0 + k + N, b = i0 + k; if (b < 0 || a >= tr.n) continue; dp = Math.max(dp, Math.hypot(tr.px[a] - tr.px[b] - (tr.period || 0), tr.pz[a] - tr.pz[b])); dy = Math.max(dy, Math.abs(tr.py[a] - tr.py[b])); dh = Math.max(dh, Math.abs(wrapA(tr.head[a] - tr.head[b]))); dk = Math.max(dk, Math.abs(road.kerbW[0][a] - road.kerbW[0][b]) + Math.abs(road.kerbW[1][a] - road.kerbW[1][b])); }
     console.log(`   join  copies of the lap either side of the join differ by ${dp.toExponential(1)} m in position, ${dy.toExponential(1)} m in height, ${dh.toExponential(1)} rad in heading, kerbs ${dk.toFixed(3)}; join error spread round the lap ${tr.closeError.toFixed(2)} m`);
     if (dp > 1e-3 || dy > 1e-3 || dh > 1e-3 || dk > 1e-3) fail(`lap copies do not coincide on ${id}`);
   }

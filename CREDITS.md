@@ -226,3 +226,18 @@ Poly Haven scans (CC0, https://polyhaven.com), 2K JPG downloads, graded:
 - `vl_cliff` (Skyreach Valley walls): aerial_rocks_02. `vl_scree` (Skyreach Valley talus): gray_rocks.
 - `gp_snow` (Glacier Pass snow): the normal, height and roughness maps of snow_02 under the old generated snow colour.
 - Coastal Cliffs scrub reuses the wild_rooibos_bush scans (Poly Haven, CC0) already in the props.
+
+## THE RING rebuild (Dec 5) — `tools/env/scripts/build_ring_tex.py`, `src/drift/ring_planet.js` [ring2]
+
+- `public/drift/tex/ringdeck_*.jpg`: composed from ambientCG MetalPlates013 (https://ambientcg.com/view?id=MetalPlates013, CC0) plus generated plate layout, paint wear, grates, hazard stripes, oil and tire marks.
+- `public/drift/tex/ringwall_*.jpg`: composed from ambientCG Concrete034 (https://ambientcg.com/view?id=Concrete034, CC0) plus generated plating, seams and grime streaks.
+- `public/drift/art/ring_planet.jpg`: NASA/JPL/Space Science Institute, Cassini colour map of Jupiter, PIA07782 (https://images.nasa.gov/details/PIA07782), public domain; cropped and resized.
+
+## THE RING library models (Dec 5) — `public/drift/props/ring/`, loaded by `src/drift/ring_models.js` [ring2]
+
+Copied (not moved) from the user's licensed Southline library (`Southline/public/assets/models`, already converted there with KTX2 textures; licences per `Models/catalog.csv`, none marked personal-use-only):
+- `navy_destroyer.glb` (mission/), `turboprop.glb` (airport/): docked "freighters" and pad shuttles.
+- `factory_plant.glb` <- Factories/Factory 1, `water_tower.glb` <- Water Towers/Water Tower 2, `hangar_arch.glb` <- Hangars/Hangar 1.
+- `stepped_midrise.glb` <- Office Buildings/Office Building 6, `grid_block.glb` <- Office Building 4, `strip_office.glb` <- Office Building 9 (stacked up the closed wall).
+- `lamp_twin.glb` <- Street Lamps/Street Lamp Set 1.
+- `public/drift/basis/`: three.js Basis transcoder (Apache-2.0) for the KTX2 textures.

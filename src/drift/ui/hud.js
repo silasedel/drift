@@ -297,9 +297,10 @@ export class DriftHUD {
       if (!free) {
         const s0 = road.sStart, s1 = road.sFinish, N = 180, pts = [];
         let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-        for (let i = 0; i <= N; i++) { const s = s0 + (s1 - s0) * i / N, x = -tr.x(s), y = -tr.z(s); pts.push(x, y); if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; if (y > maxY) maxY = y; }
-        const k = 84 / Math.max(1, maxX - minX, maxY - minY), ox = 50 - (minX + maxX) / 2 * k, oy = 50 - (minY + maxY) / 2 * k;
-        this.mapFit = { k, ox, oy };
+        const MX = g.level.miniXY || null;   // [ring2] a map can draw its own minimap projection (THE RING: the lap as a ring), in 0..100 map units
+        for (let i = 0; i <= N; i++) { const s = s0 + (s1 - s0) * i / N, q = MX ? MX(tr.x(s), tr.z(s)) : null, x = q ? q[0] : -tr.x(s), y = q ? q[1] : -tr.z(s); pts.push(x, y); if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; if (y > maxY) maxY = y; }
+        const k = MX ? 1 : 84 / Math.max(1, maxX - minX, maxY - minY), ox = MX ? 0 : 50 - (minX + maxX) / 2 * k, oy = MX ? 0 : 50 - (minY + maxY) / 2 * k;
+        this.mapFit = { k, ox, oy, MX };
         let p = '';
         for (let i = 0; i < pts.length; i += 2) p += (i ? 'L' : 'M') + (pts[i] * k + ox).toFixed(1) + ' ' + (pts[i + 1] * k + oy).toFixed(1);
         n.mtrack.setAttribute('d', p); n.mdone.setAttribute('d', p);
@@ -309,7 +310,7 @@ export class DriftHUD {
     }
     if (free) return;
     const v = g.veh, f = this.mapFit;
-    const mu = Math.round((-v.x * f.k + f.ox - 50) * 4) / 4, mv = Math.round((-v.z * f.k + f.oy - 50) * 4) / 4;
+    const cq = f.MX ? f.MX(v.x, v.z) : null, mu = Math.round(((cq ? cq[0] : -v.x * f.k + f.ox) - 50) * 4) / 4, mv = Math.round(((cq ? cq[1] : -v.z * f.k + f.oy) - 50) * 4) / 4;
     if (mu !== c.mu || mv !== c.mv) { c.mu = mu; c.mv = mv; n.mcar.style.transform = `translate3d(${mu}%,${mv}%,0)`; }
     const mp = Math.round(clamp(d.progress || 0, 0, 1) * 200) / 200;
     if (mp !== c.mp) { c.mp = mp; n.mdone.style.strokeDasharray = `${mp} 1`; }
