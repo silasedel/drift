@@ -288,7 +288,7 @@ Each was measured in the same page against the old behaviour (alternating rounds
 | Dev: `?gpuload=K` | `core/photoreal.js` | test hook only |
 | Pass 2: Night City occluder depth prepass (`def.occluders`, 99 meshes: blocks, library buildings, streets, viaduct / tunnel shells) | `core/photoreal.js occPrepass`, `instcull.js setOccluders`, `maps.js` | same page: GPU 11.54 -> 10.29 ms, p90 14.1 -> 12.4; fresh pages: 10.68 -> 6.07 and 7.27 -> 6.11 ms; stills identical |
 | Pass 2: Vineyard far band one instanced draw per variant and part (`?nofarmerge` = old) | `vine_geo.js lodInstances` | draw calls 627 -> 357 (p90 858 -> 468), main view 471 -> 196; GPU unchanged within noise; stills identical |
-| Pass 2: THE RING chunk meshes merged per 600 m of circumference (`?nomerge` = old) | `instcull.js mergeStatic`, `dress_ring.js` | meshes 1188 -> 310, draw calls 688 -> 523 (p90 1624 -> 1013), main 473 -> 333; stills and look-up shots identical |
+| Pass 2: THE RING chunk meshes merged per 600 m of circumference (`?nomerge` = old) | `instcull.js mergeStatic`, `dress_ring.js` | meshes 1188 -> 310 (1182 -> 306 with the tunnel shells kept whole), draw calls 688 -> 523 (p90 1624 -> 1013), main 473 -> 333; stills and look-up shots identical |
 | Pass 2: tier drop rebuilds the level | `game.js loadMap` | see the safety nets |
 
 ## Open, by map (after pass 2)
@@ -304,5 +304,7 @@ Each was measured in the same page against the old behaviour (alternating rounds
 - **Karst Peaks**: geometry-bound (4.6 M triangles a frame at medium, 8.4 M with a probe face); a probe-only far LOD for the
   pillars would cut ~3.8 M triangles from every other frame. Left to the karst work stream.
 - **Vineyard / THE RING**: done in pass 2. The Ring's kit towers are still excluded from the instanced culling (bend).
-- **Other maps**: the occluder prepass is generic (any map can set `def.occluders`); Harbor Yard's container stacks and
-  Sakura's towns are the next candidates to measure.
+- **Other maps**: the occluder prepass is generic (`def.occluders`), but it only pays where big opaque things hide a lot
+  of shading. Measured same-page and left off: Harbor Yard (27 occluders: quay, cranes, buildings) 5.13 -> 5.58 ms, p90
+  5.75 -> 8.08; Sakura (99: bridges, tunnel linings, walkways) 5.30 -> 5.73, p90 8.8 -> 11.2; The Lot has nothing big
+  enough. Night City is the only map where it wins.

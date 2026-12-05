@@ -1430,7 +1430,7 @@ export async function dressRing(level, A, put, at, rng) {
   W.build(root, mats);
   // [perf] the chunk meshes (floor, service roads, paint, hull / dark / glow strips per 150-300 m cell) merged per 600 m of
   // circumference and part: the same triangles in far fewer draws (instcull.js mergeStatic; ?nomerge to compare)
-  if (!/[?&]nomerge\b/.test(location.search)) level.ringMerge = mergeStatic(root, { cellX: 600 });
+  if (!/[?&]nomerge\b/.test(location.search)) level.ringMerge = mergeStatic(root, { cellX: 600, skip: /^ring:tunnel/ });   // (the tunnel shells stay per piece: the hitbox objects audit judges a mesh by its bounds)
   // the planet, a gas giant hanging in the window; follows the camera, turns with the sky
   buildPlanet2(level);
   patchScene(sc);
