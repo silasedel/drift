@@ -66,3 +66,5 @@ hl_peat        1024px  tile 3 m    <- Poly Haven brown_mud_02 (CC0)  [black-brow
 hl_drystone    2048px  tile 2.5 m  <- Poly Haven castle_wall_slates (CC0), lime joints darkened to dry gaps  [dry-stone walling]
 hl_mossstone   2048px  tile 3 m    <- Poly Haven mossy_stone_wall (CC0)  [dark mossy rubble masonry]
 ../art/sky_highland.jpg 2048x1024 <- Poly Haven HDRI kloppenheim_03_puresky (CC0) tonemapped JPG, re-projected (sun 59 -> 30 deg) and graded
+# [polishU] Night City polish
+city_brick     2048px  tile 2.2 m  <- Poly Haven red_brick_03 (CC0), https://polyhaven.com/a/red_brick_03 (2K JPG: diff, nor_gl, arm; normal / arm at 1024px)  [the shop rows' back buildings]

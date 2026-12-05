@@ -38,13 +38,13 @@ const V = {
   },
   city: {
     road1: () => chase(150, 0, 14), road2: () => chase(420, 0, 14), road3: () => chase(900, 0, 16), road4: () => chase(1450, 0, 14), road5: () => chase(1750, 0, 14), road6: () => chase(2050, 0, 14),
-    high1: () => look(250, -12, 30, 420, 0, 0, 60), high2: () => look(1000, 20, 40, 1200, 0, 0, 60), low1: () => look(1700, 3, 1.6, 1780, 0, 3, 60),
+    win1: () => look(1440, 2, 1.4, 1470, -12, 7, 50), roof1: () => look(470, 4, 9, 560, -60, -8, 60), high1: () => look(250, -12, 30, 420, 0, 0, 60), high2: () => look(1000, 20, 40, 1200, 0, 0, 60), low1: () => look(1700, 3, 1.6, 1780, 0, 3, 60),
   },
 };
 export async function shoot(id, names) {
   W = (await import('/dev/wave.js')).W; await W.ready(); const g = window.__game; g.muted = true; W.play();
   const set = V[id] || {}, img = {}, info = {};
   for (const k of names || Object.keys(set)) { if (!set[k]) continue; try { img[k] = set[k](); } catch (e) { info[k] = String(e).slice(0, 200); } }
-  info.len = Math.round(g.level.road.sFinish - g.level.road.sStart); info.q = g.renderer.qualityName;
+  info.len = Math.round(g.level.road.sFinish - g.level.road.sStart); for (const k of ['cityRoofs', 'harborWear', 'airfieldAge', 'lotWear']) if (g.level[k]) info[k] = g.level[k]; info.q = g.renderer.qualityName;
   return { img, info };
 }
