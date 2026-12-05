@@ -96,7 +96,7 @@ const FIELD_FS = /* glsl */`
     vec4 c = rd(vUv);
     float h = c.r, hp = c.g;
     float lap = rd(vUv + vec2(uTexel, 0.0)).r + rd(vUv - vec2(uTexel, 0.0)).r + rd(vUv + vec2(0.0, uTexel)).r + rd(vUv - vec2(0.0, uTexel)).r - 4.0 * h;
-    float hn = (h + (h - hp) * uKeep + uK * lap) * 0.988;   // [water] the level itself relaxes too (~1.4 s): no standing depressions
+    float hn = (h + (h - hp) * uKeep + uK * lap) * 0.975;   // [water] the level itself relaxes too (~0.7 s): no standing depressions
     vec2 wp = uWin.xy + (vUv - 0.5) * uWin.z;
     float t;
     // [water] zero-mean sources: the water a tire pushes down comes up round it (the bow wave's rim). With a trough alone the
@@ -479,6 +479,7 @@ export class Puddles {
       const inW = smooth(0.02, 0.3, W);
       const want = wetTireGrip(this.wet[i]) * (1 - inW) + waterGrip(depth, wsp) * inW;
       this.grip[i] += (want - this.grip[i]) * (want < this.grip[i] ? 1 - Math.exp(-dt * 30) : 1 - Math.exp(-dt * 12));
+      if (Math.abs(want - this.grip[i]) < 2e-4) this.grip[i] = want;   // a dry tire is exactly dry again (1, not 0.99998)
       v.wetGrip[i] = this.grip[i]; this.depth[i] = depth;
       level += W * clamp(wsp / 20, 0, 1.4) * 0.25 + this.film[i] * clamp((wsp - 8) / 25, 0, 1) * 0.04;
 
@@ -510,7 +511,7 @@ export class Puddles {
       // drops and torn sheet at full resolution; the only soft part is a faint mist above ~45 km/h.
       // the crown splash: sheet and drops fanned out of both sides of the contact patch (mostly outboard: the inboard half
       // goes under the car), low and fast; at 30 km/h about knee high, at 100 km/h above the roof line
-      let n = this._take(i, 0, 650 * k * clamp(wsp / 12, 0.1, 1.6), dt);
+      let n = this._take(i, 0, 820 * k * clamp(wsp / 12, 0.1, 1.6), dt);
       for (let j = 0; j < n; j++) {
         const s = rnd() < 0.72 ? out : -out, lat = s * (0.5 + 0.17 * wsp) * (0.4 + 0.8 * rnd()), up = (0.8 + 0.13 * wsp) * (0.25 + 1.0 * rnd()), carry = 0.3 + 0.45 * rnd();
         const fwd = (rnd() - 0.65) * 0.25, x = px + rx * s * tw * 0.5 + fx * fwd, z = pz + rz * s * tw * 0.5 + fz * fwd;
@@ -557,7 +558,7 @@ export class Puddles {
     this.has = true;
     if (F && dt > 0) {
       F.step(dt);
-      if (U.tWetField) { U.tWetField.value = F.texture; U.uWetField.value.set(F.cx, F.cz, F.size, 1); U.uWetFieldP.value.set(1 / F.res, 7.0, 1.0, t); }   // ripple gain 7: at 12 every ripple on the finer field tilted the mirror to the white sky
+      if (U.tWetField) { U.tWetField.value = F.texture; U.uWetField.value.set(F.cx, F.cz, F.size, 1); U.uWetFieldP.value.set(1 / F.res, 3.0, 1.0, t); }   // ripple gain 3: at 12 (and 7) the wake's slopes tilted the mirror to the white sky in bands
     } else if (U.uWetFieldP) U.uWetFieldP.value.w = t;
     // the sound of it (audio.js): a level from the water under the tires and the speed, a slap on the way in
     this.level = live ? clamp(level, 0, 1) : 0; this.entry = live ? clamp(entry, 0, 1) : 0;

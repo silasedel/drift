@@ -39,7 +39,7 @@ for (const sp of spots) for (const mode of O.modes) for (const kmh of O.speeds) 
   if (g.skids) g.skids.clear();
   if (P) { P.wet.fill(0); P.grip.fill(1); if (P.film) P.film.fill(0); if (g.veh.wetGrip) g.veh.wetGrip.fill(1); }
   const drift = mode === 'drift', log = [], row = (tt) => { const v = g.veh, S = st(); log.push([+tt.toFixed(2), Math.round(v.speed * 3.6), ...S.water.map((x) => +(+x).toFixed(2)), ...S.wet.map((x) => +(+x).toFixed(2)), ...S.grip.map((x) => +(+x).toFixed(3)), ...(S.film || [0, 0, 0, 0]).map((x) => +(+x).toFixed(2)), Math.round((v.beta || 0) * 57.3)]); };
-  let kicked = false, hit = -1, tHit = 0, frames = 0, shot = false, after = false, maxSpray = 0, ms = 0, mfr = 0;
+  let kicked = false, rearIn = -1, hit = -1, tHit = 0, frames = 0, shot = false, after = false, maxSpray = 0, ms = 0, mfr = 0;
   const orig = g.input.update;
   g.input.update = function () {
     const v = g.veh, s = v.hintS, look = 8 + v.speed * 0.5, q = road.pose(s + look, tC, {});
@@ -61,12 +61,18 @@ for (const sp of spots) for (const mode of O.modes) for (const kmh of O.speeds) 
     if (hit >= 0) tHit = (frames - hit) / 60;
     if (P && P.spray) maxSpray = Math.max(maxSpray, P.spray.live + (P.mist ? P.mist.live : 0));
     if (hit >= 0 && frames % 6 === 0) row(tHit);
-    if (O.shots && hit >= 0 && !shot && frames - hit >= (kmh > 70 ? 4 : 6)) {
+    if (hit >= 0 && rearIn < 0 && Math.max(S.water[2], S.water[3]) > 0.25) rearIn = frames;   // stills when a rear tire is in the water
+    if (O.shots && rearIn >= 0 && !shot && frames - rearIn >= (kmh > 70 ? 3 : 5)) {
       shot = true; R.render(1 / 60, g.time); out[key + '_chase'] = grab();
       const v = g.veh, c = saveCam(), sh = Math.sin(v.h), ch = Math.cos(v.h), wx = g._wx[2], wz = g._wz[2], wy = g._wy ? g._wy[2] : v.y;
       // low view from the left rear quarter, at the rear left wheel (the splash comes out toward the lens)
       lookAt(wx + ch * 4.2 - sh * 3.2, wy + 0.75, wz - sh * 4.2 - ch * 3.2, wx - sh * 0.6, wy + 0.3, wz - ch * 0.6, 50);
-      R.render(1 / 60, g.time); out[key + '_side'] = grab(); restoreCam(c);
+      R.render(1 / 60, g.time); out[key + '_side'] = grab();
+      if (O.close) {   // close and low behind the rear left wheel, looking forward along the car's flank
+        lookAt(wx + ch * 1.6 - sh * 3.0, wy + 0.45, wz - sh * 1.6 - ch * 3.0, wx + sh * 0.5, wy + 0.25, wz + ch * 0.5, 55); R.render(1 / 60, g.time); out[key + '_close'] = grab();
+        out[key + '_wheel'] = { py: +wy.toFixed(3), road: +road.surface(wx, wz, v.hintS, {}).y.toFixed(3), live: P.spray.live, mist: P.mist.live };
+      }
+      restoreCam(c);
     }
     if (O.shots && hit >= 0 && !after && !drift && tHit > 1.6) {   // the wet tracks: from above the puddle's exit, looking along them
       after = true; const c = saveCam(), a = road.pose(sp.s + 2, tC - 3.5, {}), b = road.pose(sp.s + 12, tC - halfTrack, {});
