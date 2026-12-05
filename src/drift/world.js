@@ -57,6 +57,7 @@ export async function buildDriftContent(level, progress) {
   const { track, terrain, def, env } = level;
   const A = await getAssets();
   progress(0.55, 'Laying tarmac'); await tick();
+  if (def.preRoad) def.preRoad(level);   // [ring5] a map's own pass over the baked ground before the road and its walls are laid on it
   const road = level.road = new Road(level, def.road);
   // water (river beside the road)
   const water = createWater(track, terrain, env, def.biome);
