@@ -146,6 +146,10 @@ ENGINES.v8f = { ...ENGINES.v8, fire: even(8, [0, 1]), bankGain: 0.72, bankDelay:
 const DEFAULT_CYL = { flat4: 4, i4: 4, i6: 6, v6: 6, v8: 8, v8f: 8, rotary: 2, v10: 10, v12: 12, flat6: 6 };
 // turbo voicing: whistle/hiss/bov/wg levels, flutter 0..1 (how readily the blow-off stutters), whistle range Hz
 const TURBO = { whistle: 1, hiss: 1, bov: 1, flutter: 0.6, wg: 0, f0: 1800, f1: 4800 };
+// [sfx] fitted forced induction (career parts), set by ear-by-analysis (dev/modsound.js renderSet): SC_FIT scales a fitted
+// blower's whine, SC_X its harmonic/air layer; SPOOL_HZ is the compressor line in turbo_spool_01 (10477 Hz at rate 1), so a
+// fitted turbo's recorded whistle can be pitched onto the same line as the synthesized one (one whistle, not two)
+const SC_FIT = 0.65, SC_X = 1.2, SPOOL_HZ = 10477, FLUTTER_LVL = 0.3, FIT_TW = 0.18, KIT_SPOOL = 2.2;
 
 // ---------------------------------------------------------------------------------------------------------------
 // The six cars. Each is an engine recipe above with its own pulse shape, bank balance, formants and manners.
@@ -477,7 +481,7 @@ ENVS.circuit = { ...ENVS.open, slap: 0.14, wall: 55, beds: ['wind', 'crowd'] };
 const seq = (p, n) => Array.from({ length: n }, (_, i) => p + '0' + (i + 1));
 const POOLS = { crackle: seq('crackle_', 8), backfire: seq('backfire_', 4), blowoff: seq('blowoff_', 5), shift: seq('shift_', 6), clunk: seq('clunk_', 6),
   crashL: seq('crash_light_', 6), crashM: seq('crash_medium_', 6), crashH: seq('crash_heavy_', 6), metal: seq('metal_impact_', 2), debris: seq('debris_metal_', 3),
-  glass: ['glass_shatter_02', 'glass_shatter_03'], body: seq('body_car_hit_', 4) };
+  glass: ['glass_shatter_02', 'glass_shatter_03'], body: seq('body_car_hit_', 4), flutter: seq('flutter_', 3) };   // [sfx] flutter: compressor surge on a lift (fitted turbos)
 const SMP_CORE = [].concat(...Object.values(POOLS), ['turbo_spool_01', 'squeal_asphalt_01', 'squeal_asphalt_02', 'squeal_asphalt_03', 'skid_concrete_01', 'skid_concrete_02', 'skid_gravel_01', 'scrape_metal_01', 'scrape_metal_02']);
 // engine sets: [loop, rpm at which it plays at its recorded pitch] low → high; eq = dB [below 150 Hz, at 1.2 kHz, above 4 kHz]
 // Firing frequency (Hz) of each engine loop as recorded: combustion events per second, measured from the loop
@@ -674,7 +678,7 @@ const FREQ = 0, LOAD = 1, DRIVE = 2, LPF = 3, LEVEL = 4, INT_F = 5, INT_G = 6, H
   LOPE_A = 11, LOPE_D = 12, TW_F = 13, TW_G = 14, TH_G = 15, TH_F = 16, TICK = 17, WG_G = 18, AX0 = 19, AX1 = 28,
   ROAD_F = 37, ROAD_G = 38, WIND_F = 39, WIND_G = 40, OFF_F = 41, OFF_G = 42, OFF_R = 43, OFFH_F = 44, OFFH_G = 45, OFF_Q = 46,
   PING_G = 47, PING_R = 48, KERB_F = 49, KERB_G = 50, KERB_P = 51, SPRAY_G = 52, IN_LP = 53, IN_ENG = 54, IN_TIRE = 55,
-  SLAP_T1 = 56, SLAP_T2 = 57, SLAP_G = 58, REV_G = 59, BOOM = 60, BED_RIVER = 61, BED_RAIN = 62, BED_LIVE = 63, S_LP = 64, S_LV = 65, SB0 = 66, SPOOL_R = 78, SPOOL_G = 79, SLAP_GL = 80, SLAP_GR = 81, MUS_DRV = 82, SC_F = 83, SC_G = 84, NPARAM = 86;
+  SLAP_T1 = 56, SLAP_T2 = 57, SLAP_G = 58, REV_G = 59, BOOM = 60, BED_RIVER = 61, BED_RAIN = 62, BED_LIVE = 63, S_LP = 64, S_LV = 65, SB0 = 66, SPOOL_R = 78, SPOOL_G = 79, SLAP_GL = 80, SLAP_GR = 81, MUS_DRV = 82, SC_F = 83, SC_G = 84, SC_N = 85, SC_NG = 86, SC_HF = 87, NPARAM = 88;   // [sfx] SC_N / SC_NG / SC_HF: the fitted blower's air whine (noise band)
 const A_SCR_F = 0, A_SCR_G = 1, A_SQ_F1 = 2, A_SQ_F2 = 3, A_SQ_O = 4, A_SQ_G = 5, A_PAN = 6, A_OSC_G = 7, A_JUD = 8;
 const UNSET = 1e30;
 
@@ -778,9 +782,13 @@ export class DriftAudio {
     S.cut = this._gain(1, E.out); E.chopDepth.connect(S.cut.gain);
     S.level = this._gain(0, S.cut);
     S.lp = this._biquad('lowpass', 1500, 0.6, S.level, true);
-    const hi = this._biquad('highshelf', 4000, 0.7, S.lp); hi.gain.value = sd.eq[2];
-    const mid = this._biquad('peaking', 1200, 0.9, hi); mid.gain.value = sd.eq[1];
+    // [sfx] an open exhaust (career raw 0..1: cat-back 0.35, straight pipe 1): rawer (upper-mid rasp), and a pipe resonance,
+    // the boom of an unsilenced tube (~110 Hz, narrow) under it; the louder level itself comes from mod.gain
+    const raw = clamp(+(this.car.mod && this.car.mod.raw) || 0, 0, 1);
+    const hi = this._biquad('highshelf', 4000, 0.7, S.lp); hi.gain.value = sd.eq[2] + 1.5 * raw;
+    const mid = this._biquad('peaking', 1200, 0.9, hi); mid.gain.value = sd.eq[1] + 2.5 * raw;
     const lo = this._biquad('lowshelf', 150, 0.7, mid); lo.gain.value = sd.eq[0];
+    if (raw > 0) { const res = this._biquad('peaking', 110, 4, mid); res.gain.value = 5 * raw; lo.disconnect(); lo.connect(res); }
     const P = pulses(this.car);
     // [loud] level each band to the mean loudness of this car's loops
     const lu = (n) => LOOP_LUFS[n] ?? -20, onF = sd.bands.map((b) => (Array.isArray(b) ? b[0] : b.on)), mean = onF.reduce((a, n) => a + lu(n), 0) / onF.length;
@@ -1567,7 +1575,13 @@ export class DriftAudio {
     // supercharger whine: rotor-pass tone plus its octave, narrow and a little rough (gear noise rides on it)
     { const re = new Float32Array([0, 0, 0, 0, 0]), im = new Float32Array([0, 1, 0.35, 0.12, 0.05]);
       E.sc = ctx.createOscillator(); E.sc.setPeriodicWave(ctx.createPeriodicWave(re, im)); E.sc.frequency.value = 100;
-      E.scG = this._gain(0, E.auxCut); E.sc.connect(E.scG); E.wobFast.connect(this._gain(12, E.sc.detune)); E.sc.start(); }
+      E.scG = this._gain(0, E.auxCut); E.sc.connect(E.scG); E.wobFast.connect(this._gain(12, E.sc.detune)); E.sc.start();
+      // [sfx] a fitted blower's upper whine: the rotor mesh's 2nd-5th harmonics (a twin-screw's whine is a buzzy stack, not a
+      // sine) and the air it squeezes, a narrow noise band on the 2nd harmonic. Only a fitted kit opens it (SC_NG).
+      const im2 = new Float32Array([0, 0, 1, 0.55, 0.3, 0.12]);
+      E.scH = ctx.createOscillator(); E.scH.setPeriodicWave(ctx.createPeriodicWave(new Float32Array(6), im2)); E.scH.frequency.value = 100;
+      E.scXG = this._gain(0, E.auxCut); E.scH.connect(this._gain(0.8, E.scXG)); E.wobFast.connect(this._gain(12, E.scH.detune)); E.scH.start();
+      E.scBP = this._biquad('bandpass', 2000, 9, null, true); E.noise.connect(E.scBP); E.scBP.connect(this._gain(6, E.scXG)); }
   }
 
   _applyCar(force) {
@@ -1740,7 +1754,12 @@ export class DriftAudio {
     // [eng] supercharger (roots / twin-screw): a whine locked to crank speed × drive ratio × lobes, louder under boost
     if (E.scG) { const sc = (car.mod && (car.mod.sc || car.mod.scK) && def.sc) || (S && S.def.sc) || def.sc;   // [career] a fitted blower / pulley
       this._set(SC_F, E.sc.frequency, sc ? rpm / 60 * sc[0] : 100, 0.016);
-      this._set(SC_G, E.scG.gain, sc ? sc[1] * K.whistle * (0.15 + 0.85 * Math.pow(L, 1.5)) * Math.pow(clamp(rpm / car.redline, 0, 1.1), 1.3) : 0, 0.05); }
+      // [sfx] a fitted blower (the stock supercharged voices keep their tuning): the whine rises in step with the revs and
+      // swells with load, and stays faintly on the overrun (bypass open, the rotors still turning); the harmonic/air layer on top
+      const fitSc = !!(car.mod && (car.mod.sc || car.mod.scK)), ff = sc ? rpm / 60 * sc[0] : 100, rr = clamp(rpm / car.redline, 0, 1.1);
+      this._set(SC_G, E.scG.gain, sc ? sc[1] * K.whistle * (fitSc ? SC_FIT * (0.22 + 0.78 * Math.pow(L, 1.5)) * rr : (0.15 + 0.85 * Math.pow(L, 1.5)) * Math.pow(rr, 1.3)) : 0, 0.05);
+      if (E.scXG) { this._set(SC_HF, E.scH.frequency, ff, 0.016); this._set(SC_N, E.scBP.frequency, 2 * ff, 0.016);
+        this._set(SC_NG, E.scXG.gain, fitSc ? sc[1] * K.whistle * SC_FIT * SC_X * (0.18 + 0.82 * Math.pow(L, 1.5)) * rr * rr : 0, 0.05); } }
     this._set(FREQ, E.freq.offset, rpm / 60 / def.revs, 0.016);
     this._set(LOAD, E.load.offset, L, 0.035);
     this._set(DRIVE, E.drive.gain, 0.5 + (0.35 + 0.4 * r01) * L * def.drive, 0.04);
@@ -1762,7 +1781,8 @@ export class DriftAudio {
     this._crk += (crkT - this._crk) * Math.min(1, dt * (crkT > this._crk ? 14 : 3));
     this._set(CRK, E.crkG.gain, this.smpCore ? 0 : this._crk * 1.5 * K.crackle, 0.03);
     // recorded overrun crackle: single anti-lag reports fired at random, denser and louder the harder the overrun
-    if (this.smpCore && this._crk > 0.04) { const P = (S && S.def.pop) || POP0, mk = car.mod ? (car.mod.crackle || 1) * (car.mod.pops || 1) : 1; if (this._rand() < dt * (1 + 8 * this._crk) * Math.min(1.6, P[0] * mk)) this._one('crackle', E.out, (0.15 + 0.35 * this._rand()) * this._crk * (0.5 + 0.5 * P[0]) * K.crackle * K.pops, (0.8 + 0.4 * this._rand()) * P[4], 0.15); }
+    // [sfx] an open pipe's pops are louder and a little lower (no muffler to take the crack off): raw 1 = +4 dB, pitch x0.92
+    if (this.smpCore && this._crk > 0.04) { const P = (S && S.def.pop) || POP0, mk = car.mod ? (car.mod.crackle || 1) * (car.mod.pops || 1) : 1, rw = car.mod ? clamp(+car.mod.raw || 0, 0, 1) : 0; if (this._rand() < dt * (1 + 8 * this._crk) * Math.min(1.6, P[0] * mk)) this._one('crackle', E.out, (0.15 + 0.35 * this._rand()) * this._crk * (0.5 + 0.5 * P[0]) * K.crackle * K.pops * (1 + 0.6 * rw), (0.8 + 0.4 * this._rand()) * P[4] * (1 - 0.08 * rw), 0.15); }
     // [hit] grind loops: follow the sliding speed while the contact is reported; when it stops (no report for 0.1 s,
     // or the car below walking pace) a 0.12 s linear fade from wherever the level is — no click, nothing left looping
     this._impacts();
@@ -1780,11 +1800,14 @@ export class DriftAudio {
       const wf = tb.f0 + (tb.f1 - tb.f0) * Math.pow(boost, 0.7) + 500 * r01;
       this._set(TW_F, E.tw.frequency, wf, 0.06);
       this._set(TH_F, E.twBP.frequency, wf, 0.06);
-      const fit = car.mod && (car.mod.turbo || car.mod.turboK) ? 0.6 : 0;   // [career] a fitted / bigger turbo is heard over the recording too (the recording is the stock engine)
-      this._set(TW_G, E.twG.gain, boost * boost * (S ? 0.05 * fit : 0.05) * tb.whistle * K.whistle * (0.45 + 0.55 * thr), 0.07);
-      this._set(TH_G, E.thG.gain, Math.pow(boost, 1.5) * (S ? 0.03 * fit : 0.03) * tb.hiss * K.whistle, 0.07);
-      this._set(WG_G, E.wgG.gain, sstep(0.78, 1, boost) * thr * (0.4 + 0.6 * r01) * (S ? 0 : 1.2) * tb.wg * K.wastegate, 0.05);
-      if (E.spool) { this._set(SPOOL_R, E.spool.playbackRate, 0.28 + 0.3 * Math.pow(boost, 0.7) + 0.05 * r01, 0.06); this._set(SPOOL_G, E.spoolG.gain, boost * boost * 0.12 * tb.whistle * K.whistle * (0.4 + 0.6 * thr), 0.07); }
+      const fit = car.mod && (car.mod.turbo || car.mod.turboK) ? 1 : 0;   // [career] a fitted / bigger turbo is heard over the recording too (the recording is the stock engine); [sfx] at FIT_TW
+      this._set(TW_G, E.twG.gain, boost * boost * (S ? 0.05 * FIT_TW * fit : 0.05) * tb.whistle * K.whistle * (0.45 + 0.55 * thr), 0.07);
+      this._set(TH_G, E.thG.gain, Math.pow(boost, 1.5) * (S ? 0.03 * FIT_TW * fit : 0.03) * tb.hiss * K.whistle, 0.07);
+      this._set(WG_G, E.wgG.gain, sstep(0.78, 1, boost) * thr * (0.4 + 0.6 * r01) * (S ? 0.2 * fit : 1.2) * tb.wg * K.wastegate, 0.05);   // [sfx] a fitted kit's wastegate is heard over the recording too
+      // [sfx] a fitted turbo: the recorded compressor line is pitched onto the synthesized whistle (wf), so the two make one
+      // whistle that rises with boost (a bigger turbo's lower f0/f1 brings both down; a swapped engine whistles at its donor's
+      // pitch); stock cars keep their tuned spool pitch
+      if (E.spool) { this._set(SPOOL_R, E.spool.playbackRate, fit || (car.mod && car.mod.swap) ? wf / SPOOL_HZ : 0.28 + 0.3 * Math.pow(boost, 0.7) + 0.05 * r01, 0.06); this._set(SPOOL_G, E.spoolG.gain, boost * boost * 0.12 * tb.whistle * (car.mod && car.mod.turbo ? KIT_SPOOL : 1) * K.whistle * (0.4 + 0.6 * thr), 0.07); }   // [sfx] a kit on an NA engine: nothing in its recording whistles, so the kit carries more
       if (boost > this._boostHold) this._boostHold = boost; else this._boostHold = Math.max(boost, this._boostHold - dt * 0.9);
       if (thr > 0.45 && boost > 0.3) this._bovArmed = true;
       else if (this._bovArmed && thr < 0.2) { this._bovArmed = false; if (this._boostHold > 0.25) this._blowoff(this._boostHold, r01); }
@@ -2026,7 +2049,22 @@ export class DriftAudio {
   _blowoff(k, r01) {
     const ctx = this.ctx, t = ctx.currentTime, E = this.eng, R = this._rand, tb = this.def.turbo || TURBO;
     const lvl = tb.bov * this.tune.blowoff; if (!(lvl > 0)) return;
-    if (this.smpCore) { this._one('blowoff', E.out, clamp(0.28 * k * lvl, 0, 0.8), 0.9 + 0.25 * R() + 0.15 * r01, 0.1, t); return; }
+    if (this.smpCore) {
+      // [sfx] a fitted turbo (kit / hybrid / big single) also surges on the lift: a recorded compressor-surge flutter, its
+      // chatter firmed into a "stu-tu-tu" by a chop falling from ~22 to ~11 Hz. The more readily the build flutters, the more of the
+      // lift is flutter and the less a vented "pssh". Stock turbo cars keep their blow-off only.
+      const m = this.car.mod, fl = m && (m.turbo || m.turboK) && this.buf.flutter_01 ? Math.pow(clamp(tb.flutter, 0, 1), 2) : 0;
+      this._one('blowoff', E.out, clamp(0.28 * k * lvl * (1 - 0.5 * fl), 0, 0.8), 0.9 + 0.25 * R() + 0.15 * r01, 0.1, t);
+      if (fl > 0.05) {
+        const bus = ctx.createGain(), d = 0.75 * fl, dur = 0.35 + 0.35 * k; bus.gain.value = 1 - 0.5 * d; bus.connect(E.out);
+        const lfo = ctx.createOscillator(); lfo.type = 'sawtooth';
+        lfo.frequency.setValueAtTime(19 + 6 * R(), t); lfo.frequency.exponentialRampToValueAtTime(10 + 2 * R(), t + dur);
+        const dep = ctx.createGain(); dep.gain.value = -0.5 * d; lfo.connect(dep); dep.connect(bus.gain); lfo.start(t); lfo.stop(t + dur + 0.5);
+        // a bigger compressor (lower whistle) surges lower and slower
+        this._one('flutter', bus, clamp(FLUTTER_LVL * k * fl * Math.sqrt(lvl) * this.tune.blowoff, 0, 0.8), (0.85 + 0.2 * R()) * Math.pow(tb.f0 / 1900, 0.35), 0.1, t);
+      }
+      return;
+    }
     // vented "pssh" at high boost/revs, compressor-surge flutter ("stu-tu-tu") when the turbo is caught lower down
     const flutter = clamp((1.25 - k - 0.4 * r01) * (0.4 + tb.flutter), 0, 1), dur = 0.22 + 0.3 * k + 0.12 * (tb.bov - 1);
     const out = ctx.createGain(); out.gain.value = 1; out.connect(E.out);

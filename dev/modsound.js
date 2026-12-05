@@ -51,3 +51,73 @@ export async function runSwap(samples = true) {
   }
   console.table(rows); return rows;
 }
+
+// [sfx] Listening set for the forced-induction / exhaust / swap sounds: one scripted drive per build, rendered whole so it can
+// be written out as a WAV and a spectrogram (dev/modsound_render.mjs does that from Node, muted and headless).
+//   0.0-1.5 idle · 1.5-2.6 a free rev to ~6000 · 2.6-3.3 idle · 3.3-9.2 a full-throttle pull through 2nd, 3rd and 4th (a
+//   0.18 s lift on each upshift) · 9.2 lift at 6000 rpm in gear, the revs falling under engine braking to 11.5 · idle to 12.5
+// Boost follows vehicle.js (lags throttle and revs with the build's spool figures); a supercharger sees load, not boost.
+export const SET_T = { idle: [0.3, 1.4], rev: [1.5, 2.6], pull: [3.3, 9.2], lift: 9.2, end: 12.5 };
+const S13 = CARS.s13, AE86 = CARS.ae86;
+export const SET = {
+  s13_stock: { car: S13, parts: [], tune: { boostAt: 0.28, boostBand: 0.3, spool: 3.4 } },
+  s13_bigturbo: { car: S13, parts: ['bigturbo'], tune: { boostAt: 0.38, boostBand: 0.345, spool: 2.1 } },
+  ae86_stock: { car: AE86, parts: [], tune: null },
+  ae86_super: { car: AE86, parts: ['super'], tune: null },
+  ae86_straight: { car: AE86, parts: ['straight'], tune: null },
+  ae86_turboL: { car: AE86, parts: ['turboL'], tune: { boostAt: 0.44, boostBand: 0.26, spool: 1.7 }, turbo: true },
+  s13_2jz: { swap: '2jz', car: S13, parts: [], tune: null },
+};
+function buildOf(key) {
+  const b = SET[key];
+  if (b.swap) { const w = SWAP[b.swap]; return { car: { id: w.sound, engine: w.engine, cylinders: w.cyl, idle: w.idle, redline: w.rl, turbo: w.turbo, name: w.full, sound: w.sound, mod: voiceMod(inst(['sw_' + b.swap, ...b.parts])) }, tune: w.turbo ? w.tune : null }; }
+  const mod = b.parts.length ? voiceMod(inst(b.parts)) : null;
+  return { car: { ...b.car, mod, turbo: b.car.turbo || !!b.turbo }, tune: b.tune };
+}
+// the scripted drive: the state at time t (m keeps the boost integrator)
+function plan(t, car, tune, m) {
+  const idle = car.idle, rl = car.redline, top = Math.min(7000, rl * 0.93);
+  let rpm = idle, thr = 0, load = 0, speed = 0;
+  if (t >= 1.5 && t < 2.6) { const k = (t - 1.5) / 1.1, up = 0.32; thr = k < up ? 1 : 0; load = thr * 0.35;
+    rpm = k < up ? idle + (6000 - idle) * Math.pow(k / up, 0.85) : idle + (6000 - idle) * Math.exp(-(k - up) * 3.7); }
+  else if (t >= 3.3 && t < 9.2) {
+    // gears: [start rpm, end rpm, seconds]; an upshift lifts for 0.18 s while the revs drop to the next gear
+    const G = [[3000, top, 1.7], [top * 0.7, top, 2.0], [top * 0.74, 6000, 1.5]]; let tt = t - 3.3; speed = 12 + 5 * tt;
+    rpm = 6000; thr = 1; load = 1;
+    for (let g = 0; g < G.length; g++) { const [a, b, d] = G[g];
+      if (tt < d) { rpm = a + (b - a) * Math.pow(tt / d, 0.9); break; }
+      tt -= d; if (g < G.length - 1) { if (tt < 0.18) { rpm = b + (G[g + 1][0] - b) * (tt / 0.18); thr = 0; load = 0; break; } tt -= 0.18; } }
+  } else if (t >= 9.2 && t < 11.5) { const k = (t - 9.2) / 2.3; rpm = 6000 - (6000 - 1600) * (1 - Math.pow(1 - k, 1.6)); speed = 40 - 10 * k; }
+  else if (t >= 11.5) { const k = Math.min(1, (t - 11.5) / 0.4); rpm = 1600 + (idle - 1600) * k; }
+  // boost as vehicle.js: lags the throttle and the revs; without a turbo the game sends 0
+  if (tune) { const tb = thr * Math.min(1, Math.max(0, (rpm / rl - tune.boostAt) / tune.boostBand)); m.b += (tb - m.b) * Math.min(1, DT * (tb > m.b ? tune.spool : 6)); }
+  else m.b = 0;
+  return ST({ rpm, throttle: thr, load, speed, boost: m.b });
+}
+const b64 = (f32) => { const u = new Uint8Array(f32.buffer, f32.byteOffset, f32.byteLength); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
+// metrics on the linear (pre-master) render; the WAV is the mastered render the player hears
+//   idle / pull: RMS dB · peak: linear peak · bright: centroid in 3rd gear · hi: 2-9.5 kHz in 3rd (turbo whistle lives here)
+//   idleHi: the same band at idle (must not change when nothing spins) · lift: 1.5-7 kHz just after the 6000 rpm lift minus
+//   just before (a blow-off) · overrun: RMS through the engine-braking fall · sc: the blower band near 6200 rpm (9.2 x crank)
+function metrics(x, sc) {
+  const T = SET_T, pull = spectrum(x, 5.5, 6.9, 8192), idle = spectrum(x, T.idle[0], T.idle[1], 8192);
+  const pre = spectrum(x, T.lift - 0.25, T.lift - 0.02, 4096), post = spectrum(x, T.lift + 0.02, T.lift + 0.3, 4096);
+  return { idle: dB(stats(x, ...T.idle).rms), pull: dB(stats(x, 5.5, 6.9).rms), peak: dB(stats(x).peak), bright: Math.round(centroid(pull)),
+    hi: dB(band(pull, 2000, 9500)), idleHi: dB(band(idle, 2000, 9500)), lift: +(dB(band(post, 1500, 7000)) - dB(band(pre, 1500, 7000))).toFixed(1),
+    overrun: dB(stats(x, T.lift + 0.4, T.lift + 2.0).rms), nan: stats(x).nan };
+}
+// fiPull / fiLift: the forced-induction layers alone (whistle, hiss, wastegate, blower, blow-off, flutter), in dB relative to
+// the engine without them, in the 3rd-gear pull and in the 0.5 s after the 6000 rpm lift (the same render with those tune
+// knobs at 0 is subtracted: same seed, same drive). Under the engine = negative.
+export async function renderSet(keys = Object.keys(SET), samples = true, wav = true, base = null) {   // base: tune knobs for every render (a breakdown)
+  const out = {}, FI0 = { whistle: 0, blowoff: 0, wastegate: 0 };
+  for (const key of keys) {
+    const { car, tune } = buildOf(key);
+    const go = (linear, ov) => { const m = { b: 0 }; return render(SET_T.end, { car, vol: ENG, linear, samples, drive: (a, t) => { if (t === 0) Object.assign(a.tune, base || {}, ov || {}); a.update(DT, plan(t, car, tune, m)); } }); };
+    const lin = await go(true), met = metrics(lin.L), bare = await go(true, FI0);
+    const fi = (t0, t1) => { const a = stats(lin.L, t0, t1).rms, b = stats(bare.L, t0, t1).rms, d = Math.max(a * a - b * b, 1e-12); return +(10 * Math.log10(d) - 20 * Math.log10(b)).toFixed(1); };
+    const r = wav ? await go(false) : null;
+    out[key] = { metrics: { ...met, fiPull: fi(5.5, 6.9), fiLift: fi(SET_T.lift, SET_T.lift + 0.5), masterPeak: r ? dB(Math.max(stats(r.L).peak, stats(r.R).peak)) : null }, L: r ? b64(r.L) : null, R: r ? b64(r.R) : null };
+  }
+  return out;
+}

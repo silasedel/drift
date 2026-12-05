@@ -128,7 +128,12 @@ off-track timers, `finished`). `finish()` and `finishLaps()` end it and show res
 - **`carmods.js`**: ride height (capped by the measured gap over each tire), wings / lip / skirts / diffuser fitted to
   the body's own contours, rim finish, exhaust tips. `game.dress(model, car)` runs before a car is compiled.
 - **`audio.js modVoice()`**: exhaust gain and rasp, crackle, intake, cam lope, turbo whistle and blow-off, blower whine.
-  `dev/modsound.js` measures it offline.
+  `dev/modsound.js` measures it offline. [sfx] A fitted turbo has one whistle (the recorded compressor line pitched onto
+  the synth's `wf`, rising with boost, lower for a bigger turbo) and on a lift a recorded compressor-surge flutter
+  (`flutter_0*.ogg`) chopped at 22 -> 11 Hz next to a quieter blow-off; a fitted blower adds a harmonic + air-noise whine
+  linear in rpm; an open pipe adds rasp (+2.5 dB at 1.2 kHz), a 110 Hz pipe boom and louder, lower pops. Levels:
+  `SC_FIT`, `SC_X`, `FIT_TW`, `FLUTTER_LVL`. Listening set: `node dev/modsound_render.mjs <dir> <label>` (muted headless,
+  writes WAVs + metrics, `fiPull` = forced-induction layers vs the engine), then `tools/audio/spec_sheet.py` (spectrograms).
 - **`ui/shop.js`**: money chip, buying cars, MOD SHOP, PAINT SHOP, TUNING, results earnings, Settings → GAME MODE.
 - **Engine swaps** (`career.js SWAPS`): SR20DET, K24, 1JZ-GTE, 13B-REW, LS3, 2JZ-GTE, RB26DETT, 20B-REW, each with book
   figures, its torque curve, dressed weight (the difference moves the weight split) and the voice of a car that has that
