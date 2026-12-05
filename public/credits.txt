@@ -72,3 +72,5 @@ Car models, batch 3 [c3]
 Real-world car specifications: docs/car_specs.json in the project (sources per car).
 
 Driver figure: MPFB2 / MakeHuman human (CC0).
+
+Highland Pass textures and sky: Poly Haven (CC0) scans mossy_rock, grass_ground, forest_leaves_02, brown_mud_02, castle_wall_slates, mossy_stone_wall and the HDRI kloppenheim_03_puresky, graded / recoloured.

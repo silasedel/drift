@@ -122,7 +122,8 @@ cloud = np.clip(1 - bl / (lin.max(2, keepdims=True) + 1e-3) * 2.2, 0, 1)   # gre
 g = lin * (1 - cloud) * 0.85 + (L * np.array([0.93, 0.97, 1.04])) * cloud
 g = sat(g, 0.72)
 ee = np.clip(e, 0, 90)[:, None, None]
-g = g * (0.78 + 0.22 * np.exp(-ee / 18))                           # a little darker overhead: heavy cloud deck
+g = g * (0.62 + 0.3 * np.exp(-ee / 14))                            # darker overhead: a heavy cloud deck, brighter at the horizon
+Lg = lum(g)[..., None]; g = Lg + (g - Lg) * 1.0; g = np.clip((g - 0.5 * Lg.mean()) * 1.18 + 0.5 * Lg.mean(), 0, None)   # more contrast in the cloud forms
 az = ((np.arange(OW) + 0.5) / OW - 0.5) * 360
 warm = np.exp(-(az / 30) ** 2)[None, :, None] * np.exp(-np.abs(ee - OUT_E) / 22)
 g = g * (1 + warm * np.array([0.10, 0.05, -0.02]))                 # the sun's side faintly warm

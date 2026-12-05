@@ -185,3 +185,11 @@ markings and textures (`tools/driver/racer_build.py`); the formula car's driver 
 ## Volcano Island near-horizon islands (Dec 4) — `tools/env/scripts/build_near_islands.py` [isl5]
 
 - `public/drift/art/near_islands.webp`: cut-outs of the user's own generated island images (`source-models/incoming/islands_gpt`: `island_jungle.webp`, `islets_rocky.webp`), packed as image impostors for the islands 3-7 km out (`src/drift/island_near.js`).
+
+## Highland Pass (Dec 5) — `tools/env/scripts/build_highland_tex.py` [highland]
+
+All textures are graded / recoloured from Poly Haven scans (CC0, https://polyhaven.com), 2K JPG downloads:
+- `hl_rock` (terrain crags): mossy_rock. `hl_grass` (tawny moor grass): grass_ground. `hl_heather` (ling heather, recoloured): forest_leaves_02. `hl_peat`: brown_mud_02.
+- `hl_drystone` (dry-stone dykes, bridge copings; the lime joints darkened to dry gaps): castle_wall_slates. `hl_mossstone` (bridge walls, castle, bothy): mossy_stone_wall.
+- `public/drift/art/sky_highland.jpg`: the Poly Haven HDRI kloppenheim_03_puresky (CC0), tonemapped JPG, re-projected (sun to 30 deg) and graded.
+- Sheep, castle ruin, bothy, bridges and dykes are procedural geometry (`src/drift/dress_highland.js`); trees, boulders and the fern (bracken) are existing props.

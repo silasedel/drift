@@ -3,7 +3,7 @@
 // (ROAD_WIDEN) and ordered with the others. Its scenery is dress_highland.js.
 //
 // The land is one mountainside (biome.side, as Sakura Pass): the moor and the summit cairn up top, a headwall falling to a
-// sea loch. The road descends 230 m to the shore. Driving reasons (each changes how the car must be driven):
+// sea loch. The road descends 128 m to the shore (4.4 km). Driving reasons (each changes how the car must be driven):
 //   THE BEALACH      the summit grid on the saddle, mist on the tops
 //   CAIRN CREST      a blind crest over the moor that unloads the car right before a fast right (the light car runs wide)
 //   ALLT BRIDGE      an old stone humpback bridge crossed at an angle in a bend: it unloads the car mid-drift
@@ -46,33 +46,34 @@ export function highlandMap({ S, A, course, ends, terrain, common, sun, LEVELS, 
     id: 'highland', name: 'HIGHLAND PASS', sub: 'Scottish mountain pass', difficulty: 'MEDIUM', song: null, like: 'sakura', audioLike: 'heights', backdrop: 'none',
     respawnOff: { far: 18, time: 1.4 },   // off the road into the loch or far over the moor: fade and back on the course
     env: { ...MAPS.valley.env, skyPhoto: 'highland' },
-    biome: { ...MAPS.valley.biome, ...common, warp: 0.12, wallRough: 7, terraceH: 0, mtnAmp: 380, rimFar: 210, riverDepth: 0,
-      // a glen: the walls rise both sides of every leg to the rim and the mountains beyond it; along the loch the shore side
-      // drops (dropR) into the water and the bed runs out flat under the loch to the far ranges (far_scenery.js)
+    biome: { ...MAPS.valley.biome, ...common, warp: 0.08, wallRough: 6, terraceH: 0, mtnAmp: 0, rimFar: 150, riverDepth: 0,
+      // the mountainside (terrain.js TG_SIDE): the slope rises north (up) to a broad ridge 260 m over the road, falls south;
+      // the loch's basin is cut along the shore road (lochBasin, through side.basin), peaty lochans lie in the hollows of the glen
+      side: { up: [0, -1], rise: 0.55, fall: 0.6, crest: 260, floor: 0, cut: 0.72, fill: 0.7, shoulder: 2.4, detail: 20, spur: 16, edge: 0, basin: lochBasin },
       water: { shallow: 0x2c3328, deep: 0x070b0c, foam: 0xb9bbb4, flow: 0.25, bed: 0x1d1a14 },
       sea: { level: 0, reach: 9000, glitter: { amp: 0.4, spark: 0.25, rough: 0.4 } } },   // level: set from the shore road (sculptHighland)
-    terrain: { ...terrain, fieldR: 800, margin: 560 }, shadowExtent: 70,
+    terrain: { ...terrain, margin: 560 }, shadowExtent: 70,
     road: { closureProps: false, barrier: 'guardrail', railOffset: 1.1, shoulder: 'grass', centre: 'dash', lineColor: 0xe9e9e4, kerbs: false, cornerMaxR: 160,
       ...ends(PRE, POST), tex: { asphalt: 'asphalt_worn', rail: 'metal_rail', concrete: 'concrete' },
       railMode: highlandRail, railPaint: 0xd9dcde, fallOff: true, railTidy: { minRun: 30, fillGap: 24, end: 6 } },
-    track: { stats: { km: 4.6, corners: 27 }, ds: 2, smooth: 12, lead: 40, tail: 60, start: { x: 0, z: 0, y: 300, heading: 65 },
-      defaults: { w: 12, rw: 4.4, rim: 70, run: 170, river: 0, mamp: 0.7, rough: 0.6, terrace: 0, cliffW: 18 },
-      // MEDIUM, 4.6 km, 27 corners, 230 m of descent at up to 10 %. Three blind crests and two humpback bridges in bends; the
+    track: { stats: { km: 4.4, corners: 24 }, ds: 2, smooth: 12, lead: 40, tail: 60, start: { x: 0, z: 0, y: 300, heading: 65 },
+      defaults: { w: 10, rw: 4.4, rim: 60, run: 140, river: 0, mamp: 0.6, rough: 0.6, terrace: 0, cliffW: 18 },
+      // MEDIUM, 4.4 km, 24 corners, 128 m of descent at up to 10 %. Three blind crests and two humpback bridges in bends; the
       // headwall ladder (R24 hairpins, 110 m legs at 10 %, the legs 48 m apart); the loch shore's 140-240 m sweepers.
       segs: course([...PRE,
         S(60, { g: -1.5, rw: 5.2, tag: 'summit' }), S(80, { rw: 4.4 }),                         // the bealach: summit lay-by and grid
         A(110, -40, { g: -3 }),                                                                 // 1 Bealach Bend: a fast left off the saddle
-        S(70, { g: 4.5 }), S(60, { g: -5, tag: 'crest', crest: 0.45, name: 'CAIRN CREST' }),        // CAIRN CREST: a rise over the moor, blind
+        S(70, { g: 4.5 }), S(60, { g: -5, tag: 'crest', crest: 0.7, name: 'CAIRN CREST' }),        // CAIRN CREST: a rise over the moor, blind
         A(60, 75, { g: -5 }), S(50, { g: -3 }),                                                 // 2 Cairn Corner: right the moment the car lands
         A(70, -60, { g: -2 }), S(40, { g: -2 }),                                                // 3 Moss Hag: left
         A(90, 30, { g: -1 }), A(90, 22, hump({ g: 0, hump: HB.allt.h, name: 'ALLT BRIDGE' })), A(90, 22, { ...off, g: -2 }),   // 4 ALLT BRIDGE: a right over the burn, the hump at its middle
         S(60, { g: -4 }), A(70, -74, { g: -3 }),                                                // 5 left onto the lip of the headwall
         S(46, { g: 4 }), S(50, { g: -8, tag: 'crest', crest: 0.45, name: 'THE BRINK' }),         // THE BRINK: over the lip, blind,
         S(20, { g: -8 }),
-        A(24, 178, { g: -6, tag: 'ladder' }), S(110, { g: -10 }),                               // 6 THE LADDER I (right)
+        A(24, 178, { g: -6, tag: 'ladder', spires: 1 }), S(110, { g: -10 }),                    // 6 THE LADDER I (right)
         A(24, -178, { g: -6, tag: 'ladder' }), S(110, { g: -10 }),                              // 7 II (left)
         A(24, 178, { g: -6, tag: 'ladder' }), S(110, { g: -10 }),                               // 8 III (right)
-        A(24, -178, { g: -6, tag: 'ladder' }), S(90, { g: -8 }),                                // 9 IV (left), out under the face
+        A(24, -178, { g: -6, tag: 'ladder' }), S(90, { g: -8, spires: 0 }),                     // 9 IV (left), out under the face
         A(110, 30, { g: -9 }), S(80, { g: -9 }), A(120, -30, { g: -7 }),                        // the Scree Run: a fast kink down the screes
         A(60, 55, { g: -5 }), A(50, -70, { g: -4 }), S(50, { g: -4 }),                          // 10-11 Corrie Esses
         A(80, 26, { g: -2 }), A(80, 20, hump({ g: 0, hump: HB.drovers.h, name: 'DROVERS BRIDGE' })), A(80, 20, { ...off, g: -3 }),   // 12 DROVERS BRIDGE: the steeper hump, in a right
@@ -80,7 +81,7 @@ export function highlandMap({ S, A, course, ends, terrain, common, sun, LEVELS, 
         A(42, 92, { g: -5 }), S(80, { g: -7 }),                                                 // 13 Kirk Bend: a long right off the crest
         A(90, -60, { g: -5 }), S(40, { g: -3 }),                                                // 14 left toward the water
         A(100, -84, { g: -1.5 }),                                                               // 15 Shore Turn: left onto the shore road
-        A(160, -26, { g: 0, tag: 'loch', dropR: 11, cliffW: 12, rim: 90, run: 150 }), S(70, { tag: 'loch' }),                             // 16-24 THE LOCH SHORE: the water on the right
+        A(160, -26, { g: 0, tag: 'loch' }), S(70, { tag: 'loch' }),                             // 16-24 THE LOCH SHORE: the water on the right
         A(140, 44, { tag: 'loch' }), S(50, { tag: 'loch' }),
         A(130, -46, { tag: 'loch', g: 0.5 }), S(90, { tag: 'loch', g: -0.5 }),
         A(150, 38, { tag: 'loch', g: 0 }), A(140, -34, { tag: 'loch' }), S(60, { tag: 'loch' }),
@@ -91,9 +92,9 @@ export function highlandMap({ S, A, course, ends, terrain, common, sun, LEVELS, 
         S(110, { tag: 'loch' }), A(150, 30, { tag: 'loch' }),
         S(100, { g: 0, tag: 'loch' }),
         ...POST.map(([l, t, o]) => [l, t, { ...(o || {}), tag: 'loch' }])]) },
-    targets: { bronze: 7000, silver: 16000, gold: 38000 },   // [highland] the heights' per-km rate x 4.6 km (+10 % for the ladder chain): not calibrated with the drift bot
+    targets: { bronze: 5500, silver: 12000, gold: 28000 },   // [highland] dev/driftrig.mjs targets (6 cars x 3 drivers, Dec 5) suggests 6500 / 10500 / 17000 here against 6000 / 9500 / 15000 for Glacier Pass; scaled by Glacier Pass's shipped / suggested ratio (0.75 / 1.05 / 1.6), between that and its per-km rate. The rig has no LADDER / bridge bonuses: check against human runs
   };
-  M.track.post = (tr) => { sculptHighland(tr); if (M.biome.sea) M.biome = { ...M.biome, sea: { ...M.biome.sea, level: tr.lochY } }; };
+  M.track.post = (tr) => { sculptHighland(tr); if (M.biome.sea) M.biome = { ...M.biome, sea: { ...M.biome.sea, level: tr.lochY }, side: { ...M.biome.side, floor: tr.lochY + 1.2 } }; };
   return M;
 }
 
@@ -107,7 +108,7 @@ export function highlandRail(side, s, fall, tr) {
   if (T.some((g) => g.tag === 'loch' && s > g.s0 - 4 && s < g.s1 + 4) && side > 0) return 'hide';                // the low wall on the loch side
   if (wallAt(tr, side, s)) return 'hide';                                                                        // field dykes along the road
   if (fall >= 2.2) return 'rail';
-  if (T.some((g) => g.tag === 'ladder' && s > g.s0 - 30 && s < g.s1 + 30)) return 'rail';                       // the hairpins: rails all round
+  if (s > (tr._hlL0 ??= Math.min(...T.filter((g) => g.tag === 'ladder').map((g) => g.s0))) - 40 && s < (tr._hlL1 ??= Math.max(...T.filter((g) => g.tag === 'ladder').map((g) => g.s1))) + 40) return 'rail';   // the headwall ladder: rails both sides, hairpins and legs
   return 'open';
 }
 // the dry-stone dykes: around each bridge, on the moor by the summit, and along the lower glen (both sides) -- runs measured from
@@ -119,4 +120,25 @@ export function wallAt(tr, side, s) {
     if (g.tag === 'summit' && s > g.s0 + 20 && s < g.s1 + 160 && side < 0) return true;            // a dyke along the summit moor
   }
   return false;
+}
+
+// [highland] the loch's basin, cut into the mountainside's slope surface (terrain.js _sideSurface, side.basin): on the loch side
+// of the shore road (right) the ground falls from the road's fill bank to the water's edge and on under it, out to the edge
+// of the map; past either end of the shore road the basin closes over ~150 m. M: the surface's heights (w x h, cell metres).
+export function lochBasin(M, { w, h, ox, oz, cell, tr }) {
+  const L = tr.lochY; if (L == null) return;
+  const st = [];
+  for (const g of tr.tags || []) if (g.tag === 'loch') for (let s = g.s0; s <= g.s1; s += 8) { const hd = tr.heading(s); st.push([tr.x(s), tr.z(s), Math.sin(hd), Math.cos(hd), tr.val('rw', s), s]); }
+  if (!st.length) return;
+  const sMin = Math.min(...st.map((q) => q[5])), sMax = Math.max(...st.map((q) => q[5]));
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const x = ox + i * cell, z = oz + j * cell; let best = 1e18, b = null;
+    for (const q of st) { const dx = x - q[0], dz = z - q[1], d = dx * dx + dz * dz; if (d < best) { best = d; b = q; } }
+    const dx = x - b[0], dz = z - b[1], lat = dx * -b[3] + dz * b[2], along = dx * b[2] + dz * b[3];   // lat > 0: right of the road (the loch)
+    if (lat <= 0) continue;
+    let k = 1; if (b[5] <= sMin + 1 && along < 0) k = Math.max(0, 1 + along / 150); if (b[5] >= sMax - 1 && along > 0) k = Math.max(0, 1 - along / 150);
+    if (k <= 0) continue;
+    const off = lat - b[4] - 4.5, bed = L - Math.min(14, 1.2 + Math.max(0, off) * 0.3);    // the shore 4.5 m past the road edge, then down under the water
+    const c = j * w + i; if (bed < M[c]) M[c] += (bed - M[c]) * k;
+  }
 }

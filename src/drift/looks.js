@@ -243,11 +243,11 @@ for (const k in SHADE) if (LOOKS[k]) Object.assign(LOOKS[k], SHADE[k]);
 if (!legacy) LOOKS.highland = { ...NEUTRAL, sunDir: sun(8, 27), sunIntensity: 5.6, sunColor: 0xffe4c0, ambient: 0.95, hemiSky: 0x93a2b6, hemiGround: 0x5a4a3e, envIntensity: 0.5,
   envTint: [0.93, 0.98, 1.05], envSat: 0.5, panoYaw: 0, panoLift: 0, panoSat: 0.95, panoGain: 0.78, panoDrift: 0.0002, sunOverPano: 0.5, sunOverGlow: 0.6,
   cloudOver: 0.5, cloudOverScale: 1.3, cloudOverSpeed: 0.006, skyCloudLit: 0xf2ece4, skyCloudDark: 0x5c6472, skyAureole: 0.4, skyAureoleW: 9,
-  fogColor: 0x7c8a9a, fogSun: 0xe8d6b8, fogDensity: 0.00014, fogFalloff: 0.006, fogUniform: 0.00004, fogSunAmt: 1.1, fogSunPow: 7, fogMax: 0.7,
+  fogColor: 0x76859a, fogSun: 0xdcd2c0, fogDensity: 0.00014, fogFalloff: 0.006, fogUniform: 0.00004, fogSunAmt: 1.1, fogSunPow: 7, fogMax: 0.7,
   mist: 0.0012, mistFall: 0.03, mistBase: -30, mistColor: 0x9aa6b2, haze: 1.5, hazeIso: 0.16, hazeNoise: 0.5, hazeNoiseScale: 30, hazeWind: [1.4, 0.5],
   sunRays: 1.9, rayAir: 220, bloom: [0.1, 0.7, 1.0], bloomClamp: 14, flare: 0.5, flareStreak: 0.4,
   exposure: 0.8, ae: 0.35, aeRef: 0.12, aeMin: 0.6, aeMax: 1.7, contrast: 1.15, saturation: 0.96, vibrance: 0.08, lookSat: 1.1,
-  shadowTint: [-0.002, 0.0, 0.006], highTint: [0.018, 0.01, -0.006], roadWear: 0.45, roadTone: 0.66, roadGloss: 0.55, roadWet: 0.28, sharpen: 0.14,
+  shadowTint: [-0.003, 0.0, 0.008], highTint: [0.01, 0.006, -0.002], whiteBalance: [0.97, 0.99, 1.04], roadWear: 0.45, roadTone: 0.66, roadGloss: 0.55, roadWet: 0.28, sharpen: 0.14,
   fogFromSky: 0.8, probeSat: 0.5, probeGain: 0.85, farShadowExtent: 380 };
 export { sun as sunDirection };
 // [cine] the look curve darkens the midtones: lift each map's exposure so its tuned brightness holds

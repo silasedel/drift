@@ -976,6 +976,7 @@ export class Terrain {
     for (let c = 0; c < w * h; c++) { const d = D[c]; let y = M0[c] + (MB[c] - M0[c]) * ss(10, 28, d); y += (MB2[c] - y) * ss(36, 130, d); y += (MB3[c] - y) * ss(150, 420, d); M[c] = y; }
     // the baked area ends under the sea (the clipmap clamps at its edge): the far side of every ridge falls away to the water
     if (o.edge) for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const c = j * w + i, k = ss(o.edge, 24, Math.min(i, j, w - 1 - i, h - 1 - j) * cell); if (k > 0) M[c] += (floor - 40 - M[c]) * k; }
+    if (typeof o.basin === 'function') o.basin(M, { w, h, ox, oz, cell, tr });   // [highland] a map's own reshaping of the slope surface (Highland Pass: the loch basin)
     // spurs over the tunnels
     const tun = (tr.tags || []).filter((g) => g.tag === 'tunnel'), runs = [];
     for (const g of tun) { const p = runs[runs.length - 1]; if (p && g.s0 <= p.s1 + 1) p.s1 = g.s1; else runs.push({ s0: g.s0, s1: g.s1 }); }

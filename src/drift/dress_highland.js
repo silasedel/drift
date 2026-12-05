@@ -14,7 +14,7 @@
 //   bracken      rust-brown autumn bracken in drifts on the lower slopes
 //   rules        the step hook: THE LADDER chain (consecutive hairpins drifted through their apex) and the bridge bonuses
 import * as THREE from 'three';
-import { BRIDGES as HB, DYKE, PARAPET, HIGHLAND_NATURE } from './highland_kit.js';
+import { BRIDGES as HB, DYKE, PARAPET, HIGHLAND_NATURE, GROVES } from './highland_kit.js';
 import { highlandRail, wallAt } from './maps_highland.js';
 import { hash, instProp } from './dress_kit.js';
 import { farMountains } from './far_scenery.js';
@@ -48,6 +48,9 @@ export async function dressHighland(level, A) {
   try { stats.cairn = await buildCairn(level, A); } catch (e) { console.warn('[highland] cairn', e); }
   try { stats.sheep = buildSheep(level, lochY); } catch (e) { console.warn('[highland] sheep', e); }
   try { stats.bracken = await buildBracken(level, A, lochY); } catch (e) { console.warn('[highland] bracken', e); }
+  try { stats.groves = await buildGroves(level, A, lochY); } catch (e) { console.warn('[highland] groves', e); }
+  try { stats.boulders = await buildBoulders(level, A, lochY); } catch (e) { console.warn('[highland] boulders', e); }
+  try { if (stats.castle) stats.castle.rocks = await castleRocks(level, A, stats.castle, lochY); } catch (e) { console.warn('[highland] islet rocks', e); }
   try { stats.ranges = !!farMountains(level, { foot: 220, peak: 900, tree: 120, snow: 1e6, forest: 0x2e2622, forest2: 0x3e3226, meadow: 0x6a5c42, rock: 0x55575a, air: 2600, seed: 5.3 }); } catch (e) { console.warn('[highland] ranges', e); }
   try { stats.fog = hillFog(level); } catch (e) { console.warn('[highland] hill fog', e); }
   rules(level);
@@ -267,6 +270,27 @@ function buildCastle(level, moss, lochY) {
     const y0 = Math.min(T.height(x0, z0), lochY + 3);
     boxWall(B, (x0 + x1) / 2, (z0 + z1) / 2, Math.atan2(-(z1 - z0), x1 - x0), Math.hypot(x1 - x0, z1 - z0), 1.1, Math.min(yc - 2, y0 + 2.6) - 1.2, 4.2 + hash(k) * 2.5, 2.4, 70 + k);
   }
+  // window slits and the corbelled wall-walk band round the intact tops: dark boxes set into / proud of the faces
+  const dark = [], band = [];
+  K.forEach(([ox, oz, w, d, h], q) => {
+    const c = Math.cos(yaw), s = Math.sin(yaw), cx = px + ox * c + oz * s, cz = pz - ox * s + oz * c;
+    for (const [lx, lz, L, ry] of [[0, -d / 2, w, 0], [0, d / 2, w, 0], [-w / 2, 0, d, Math.PI / 2], [w / 2, 0, d, Math.PI / 2]]) {
+      const nx = Math.sign(lx) * Math.abs(Math.cos(ry)) + 0, nz = Math.sign(lz);
+      for (let fl = 0; fl < 3; fl++) for (let k = 0; k < 2; k++) {
+        if (hash(q * 31 + fl * 7 + k * 3 + lx + lz) < 0.35) continue;
+        const along = (k - 0.5) * L * 0.45, ty = yc + 2.5 + fl * 4.2, wx = cx + (lx + (ry ? 0 : along)) * c + (lz + (ry ? along : 0)) * s, wz = cz - (lx + (ry ? 0 : along)) * s + (lz + (ry ? along : 0)) * c;
+        dark.push([wx, ty, wz, ry ? 1.5 : 0.35, fl === 2 ? 1.3 : 0.95, ry ? 0.35 : 1.5, yaw + 0]);
+      }
+      if (!(q === 0 && lz > 0)) { const bx = cx + lx * c + lz * s, bz = cz - lx * s + lz * c; band.push([bx, yc - 1.5 + h - 2.6, bz, ry ? 1.9 : L + 0.5, 0.5, ry ? L + 0.5 : 1.9, yaw]); }
+    }
+  });
+  const dm = new THREE.MeshStandardMaterial({ color: 0x0b0b0a, roughness: 1 });
+  for (const [list, mat] of [[dark, dm], [band, moss]]) {
+    if (!list.length) continue;
+    const im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), mat, list.length), M4 = new THREE.Matrix4(), Q4 = new THREE.Quaternion(), V4 = new THREE.Vector3(), S4 = new THREE.Vector3();
+    list.forEach((b, i) => { Q4.setFromAxisAngle(UP, b[6]); M4.compose(V4.set(b[0], b[1], b[2]), Q4, S4.set(b[3], b[4], b[5])); im.setMatrixAt(i, M4); });
+    im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere(); im.name = 'highland:castle-detail'; level.root.add(im);
+  }
   const rock = level.terrain && level._hlRockMat;
   addMesh(level, geo(B.pos, B.uv, B.idx), moss, 'highland:castle');
   const rm = new THREE.MeshStandardMaterial({ color: 0x6c6a64, roughness: 0.92, metalness: 0 });
@@ -358,6 +382,55 @@ async function buildBracken(level, A, lochY) {
   return await instProp(level, A, 'fern', list, { chunk: 160, far: 220, cast: false, tintAll: 0xb06a34 });
 }
 
+// ---------------------------------------------------------------------------------------------------------------- groves
+// Scots pines in a few loose groves in the glen and along the loch (the moor itself is bare): real meshes near, the lod far.
+// Trees the car could reach (within 20 m of the road edge) are colliders.
+async function buildGroves(level, A, lochY) {
+  const tr = level.track, T = level.terrain, road = level.road, kinds = { pine_a: [], pine_b: [], pine_c: [] }, n3 = new THREE.Vector3();
+  let seed = 41, N = 0; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (const [f, side, out, n, spread] of GROVES) {
+    const s = road.sStart + f * (road.sFinish - road.sStart), c = road.pose(s, side * (tr.val('rw', s) + out), {});
+    for (let k = 0; k < n * 2 && N < 400; k++) {
+      const r = spread * Math.sqrt(rnd()) * (0.5 + 0.5 * rnd()), a = rnd() * 6.283, x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r, y = T.height(x, z);
+      if (y < lochY + 1.0) continue;
+      const q = tr.project(x, z, -1, {}), rw = tr.val('rw', q.s); if (q.d < rw + 6.5) continue;
+      T.normal(x, z, n3, 3); if (n3.y < 0.8) continue;
+      const name = ['pine_a', 'pine_b', 'pine_c'][Math.floor(rnd() * 3)], sc = 0.75 + rnd() * 0.6;
+      kinds[name].push([x, y - 0.9 * sc, z, rnd() * 6.283, sc]); N++;
+      if (q.d < rw + 20) level.solids.push({ x, z, r: 0.32 * sc });
+      if (kinds[name].length + 1 > n) break;
+    }
+  }
+  for (const [name, list] of Object.entries(kinds)) if (list.length) await instProp(level, A, name, list, { chunk: 200, far: 1400, lod: name + '_lod', lodDist: 220, cast: true });
+  return N;
+}
+// lichen-grey boulders strewn over the moor, half sunk, each with a chip or two; within reach of the car (an open verge, 22 m)
+// each is a collider the size of its sunk body
+async function buildBoulders(level, A, lochY) {
+  const tr = level.track, T = level.terrain, road = level.road, names = ['boulder_a', 'boulder_b', 'boulder_moss'], lists = { boulder_a: [], boulder_b: [], boulder_moss: [] }, n3 = new THREE.Vector3();
+  let seed = 53, N = 0, S = 0; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, railOff = level.def.road.railOffset ?? 1.1;
+  const size = (n) => { const i = A.propInfo && A.propInfo(n); return i && i.size ? Math.max(i.size[0], i.size[2]) : 1.6; };
+  for (let s = road.sStart - 30; s < road.sFinish + 60; s += 5) {
+    if (rnd() > 0.5) continue;
+    const side = rnd() < 0.5 ? -1 : 1, rw = tr.val('rw', s), t = side * (rw + railOff + 2.4 + rnd() * rnd() * 46), p = road.pose(s, t, {}), y = T.height(p.x, p.z);
+    if (y < lochY + 0.6) continue;
+    const q = tr.project(p.x, p.z, -1, {}), rq = tr.val('rw', q.s); if (q.d < rq + railOff + 1.6) continue;
+    T.normal(p.x, p.z, n3, 2); if (n3.y < 0.7) continue;
+    const name = names[Math.floor(rnd() * 3)], sc = 0.45 + rnd() * rnd() * 1.9, r = size(name) * 0.5 * sc;
+    if (q.d - r < rq + railOff + 0.6) continue;                                               // never over the barrier line
+    lists[name].push([p.x, y - 0.36 * sc, p.z, rnd() * 6.283, sc]); N++;
+    if (q.d < rq + 24) { level.solids.push({ x: p.x, z: p.z, r: r * 0.8 }); S++; }
+    for (let k = 0, m = Math.floor(rnd() * 2.5); k < m; k++) { const a = rnd() * 6.283, d = r * (1.4 + rnd()), c = sc * (0.12 + rnd() * 0.18), x2 = p.x + Math.cos(a) * d, z2 = p.z + Math.sin(a) * d; const q2 = tr.project(x2, z2, -1, {}); if (q2.d < tr.val('rw', q2.s) + railOff + 1) continue; lists[names[Math.floor(rnd() * 3)]].push([x2, T.height(x2, z2) - 0.3 * c, z2, rnd() * 6.283, c]); }
+  }
+  for (const [name, list] of Object.entries(lists)) if (list.length) await instProp(level, A, name, list, { chunk: 160, far: 700, cast: true });
+  return { n: N, solids: S };
+}
+async function castleRocks(level, A, c, lochY) {
+  const list = []; let seed = 77; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let k = 0; k < 26; k++) { const a = rnd() * 6.283, r = 18 + rnd() * 9; list.push([c.x + Math.cos(a) * r, lochY - 0.6 - rnd() * 0.8, c.z + Math.sin(a) * r, rnd() * 6.283, 1.2 + rnd() * 2.2]); }
+  return await instProp(level, A, 'boulder_moss', list, { cast: true });
+}
+
 // ---------------------------------------------------------------------------------------------------------------- hill fog
 // Soft banks of cloud lying on the high ground above the road (the ridge line of the mountainside) and drifting along it.
 function hillFog(level) {
@@ -372,8 +445,8 @@ function hillFog(level) {
   const grp = new THREE.Group(); grp.name = 'highland:hillfog'; let N = 0;
   const hi = tr.bounds.maxY;
   for (let k = 0; k < 26; k++) {
-    const s = tr.s0 + (k + 0.5) / 26 * (tr.s1 - tr.s0), x0 = tr.x(s) + up[0] * (180 + hash(k) * 260), z0 = tr.z(s) + up[1] * (180 + hash(k) * 260), y = Math.max(T.height(x0, z0), hi) + 30 + hash(k * 3) * 60;
-    const m = new THREE.SpriteMaterial({ map: tex, color: 0xd8dde2, transparent: true, opacity: 0.32 + hash(k * 7) * 0.2, depthWrite: false, fog: true });
+    const s = tr.s0 + (k + 0.5) / 26 * (tr.s1 - tr.s0), x0 = tr.x(s) + up[0] * (320 + hash(k) * 360), z0 = tr.z(s) + up[1] * (320 + hash(k) * 360), y = Math.max(T.height(x0, z0), hi) + 30 + hash(k * 3) * 60;
+    const m = new THREE.SpriteMaterial({ map: tex, color: 0xd8dde2, transparent: true, opacity: 0.2 + hash(k * 7) * 0.14, depthWrite: false, fog: true });
     const sp = new THREE.Sprite(m); sp.position.set(x0, y, z0); sp.scale.set(420 + hash(k * 5) * 300, 120 + hash(k * 9) * 70, 1); sp.userData.v = [(hash(k * 11) - 0.5) * 1.6, x0];
     sp.renderOrder = 2; grp.add(sp); N++;
   }

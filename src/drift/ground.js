@@ -140,9 +140,9 @@ GROUND.harbor = GROUND.lot; LAYERS.harbor = LAYERS.lot; REAL_PAL.harbor = REAL_P
 GROUND.highland = { ...GROUND.valley,
   sets: ['hl_rock', 'scree', 'hl_grass', 'hl_heather', 'gravel_pale', 'hl_peat'],
   tile: [7, 3.2, 2.6, 2.8, 2.2, 3.0],
-  tint: [[0.92, 0.94, 0.96], [0.82, 0.82, 0.84], [1.0, 0.96, 0.9], [1.0, 0.96, 1.0], [0.86, 0.85, 0.84], [0.9, 0.86, 0.82]],
-  varA: [1.08, 1.0, 0.86], varB: [0.86, 0.84, 0.8], rockLo: 0.46, rockHi: 0.62, scree: 0.8, alt: 1.0, litter: 0.9, wet: 0.6, normal: 1.15,
-  shoulder: [1.4, 1.4], water: undefined, mtnRamp: undefined,
+  tint: [[0.92, 0.94, 0.96], [0.8, 0.8, 0.82], [0.84, 0.8, 0.74], [1.04, 0.94, 1.12], [0.82, 0.81, 0.8], [0.9, 0.86, 0.82]],
+  varA: [1.04, 0.98, 0.88], varB: [0.84, 0.84, 0.82], rockLo: 0.78, rockHi: 1.0, scree: 0.35, alt: 1.0, litter: 0.9, wet: 0.6, normal: 1.15,
+  shoulder: [0.9, 1.1], water: undefined, mtnRamp: undefined,
   shape: { band: 14, benchGrade: 0.9, benchShare: 0.3, banded: 0.1, warp: 30, tilt: 0.08, flute: 1.2, fluteGap: 8, gully: 6, steepLo: 0.62, steepHi: 1.1, rough: 0.55 } };
 LAYERS.highland = LAYERS.valley; REAL_PAL.highland = REAL_PAL.valley;
 
