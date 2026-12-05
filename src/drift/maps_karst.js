@@ -44,13 +44,13 @@ export function defineKarst(MAPS) {
     biome: { ...base.biome, warp: 0.08, wallRough: 8, terraceH: 12, mtnAmp: 0, rimFar: 150, sea: null,
       side: { up: [-0.8, 0.6], rise: 0.62, fall: 1.15, crest: 240, floor: KARST_FLOOR, cut: 1.9, fill: 1.25, shoulder: 1.8, detail: 18, spur: 16, edge: 360, surface: karstSurface, sky: KARST_SKY } },
     terrain: { cell: 1, margin: 520, fieldR: 440, smoothFar: 1 }, shadowExtent: 70,
-    road: { closureProps: false, barrier: 'guardrail', railOffset: 1.0, shoulder: 'grass', centre: 'double', lineColor: 0xe0b84a, kerbs: false, ...ends(PRE, POST),
-      tex: { asphalt: 'asphalt', rail: 'metal_rail', concrete: 'concrete' }, detail: 1,
+    road: { closureProps: false, barrier: 'guardrail', railOffset: 1.0, shoulder: 'grass', centre: 'none', lineColor: 0xd8d4c4, kerbs: false, ...ends(PRE, POST),
+      tex: { asphalt: 'asphalt_worn', rail: 'metal_rail', concrete: 'concrete' }, detail: 1,
       railMode: karstRail, fallOff: true, railTidy: { minRun: 30, fillGap: 24, end: 6 } },
     track: { stats: { km: 7.4, corners: 60 }, ds: 2, smooth: 12, lead: 40, tail: 60, start: { x: 0, z: 0, y: 640, heading: -110 },
-      defaults: { w: 9, rw: 2.9, rim: 64, run: 140, river: 0, mamp: 0.7, rough: 0.6, terrace: 0, cliffW: 14 },
+      defaults: { w: 9, rw: 2.3, rim: 64, run: 140, river: 0, mamp: 0.7, rough: 0.6, terrace: 0, cliffW: 14 },
       segs: course([...PRE,
-        S(60, { g: -3, rw: 4.2 }), S(80, { rw: 2.9 }),                                                    // summit lay-by and grid
+        S(60, { g: -3, rw: 3.4 }), S(80, { rw: 2.3 }),                                                    // summit lay-by and grid
         // SUMMIT FOREST: esses through the trees on the top of the massif
         A(80, 50, { g: -4 }), A(70, -75, { g: -5 }), S(90, { g: -7 }), A(90, 55, { g: -4 }), A(60, -85), S(70, { g: -6 }), A(110, -35), A(80, 40, { g: -7 }),
         S(80, { g: -6 }), A(120, -40, { g: -3 }), A(70, 90, { g: -6 }), S(60, { g: -8 }), A(100, -35, { g: -4 }), A(90, 35), S(60, { g: -7 }), A(90, -45, { g: -3 }), S(70, { g: -6 }), A(70, 75), A(85, -30, { g: -5 }), S(50),
@@ -64,11 +64,11 @@ export function defineKarst(MAPS) {
         A(140, 15, { tag: 'ledge', dropR: 120, cliffW: 5, g: -3 }), S(110, { tag: 'ledge' }), A(120, -15, { tag: 'ledge' }), S(30, ground({ g: -1 })),
         // the IMMORTAL BRIDGE: a stone arch out to the first pillar, the GATE on its top (a cleft between two rock fins)
         A(60, 90), S(16, { g: -1 }),
-        S(130, air('arch', { g: -1.5, rw: 2.7 })), S(50, air('gate', { rw: 2.9 })),
+        S(130, air('arch', { g: -1.5, rw: 2.25 })), S(50, air('gate', { rw: 2.3 })),
         // the NEEDLE: a bare viaduct, no rails, to the second pillar
-        S(60, air('needle', { rw: 2.6, g: -1 })), A(160, 20, air('needle')), A(160, -20, air('needle')), S(30, air('needle')),
+        S(60, air('needle', { rw: 2.15, g: -1 })), A(160, 20, air('needle')), A(160, -20, air('needle')), S(30, air('needle')),
         // the DRAGON COIL: a gallery cut into the second pillar, coiling down 450 deg round it (it passes under its own entry)
-        A(34, -450, air('spiral', { g: -7, rw: 2.9 })),
+        A(34, -450, air('spiral', { g: -7, rw: 2.3 })),
         // the CLOUD VIADUCT to the third pillar, then the HANGING LEDGE round its outside
         S(40, air('viaduct', { g: -2 })), A(80, 150, air('viaduct')), S(160, air('viaduct')),
         A(33, -190, air('wrap', { g: -4 })),
@@ -82,6 +82,6 @@ export function defineKarst(MAPS) {
         S(30, { g: -5, spires: 0 }), A(90, -40, { g: -3 }), A(110, 40, { g: -2 }),
         S(160, { g: -1 }),
         ...POST]) },
-    targets: { bronze: 8000, silver: 18000, gold: 42000 },   // [karst] Sakura's per-metre rate over 6.35 km: NOT calibrated (the drift bot no longer finishes every map)
+    targets: { bronze: 11000, silver: 22000, gold: 50000 },   // [karst] node dev/driftrig.mjs targets --map=karst --car=ae86,s13,s14,gr86 suggests 11000 / 17500 / 28000 (6 of 16 bot runs finish); silver and gold set over it like Sakura's (whose rig numbers are 13500 / 21500 / 34500)
   };
 }

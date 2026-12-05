@@ -1,0 +1,64 @@
+// [karst] what grows on the pillars' faces: shrubs, ferns, gnarled broadleaf trees and pines rooted in the partings and the
+// clefts all the way up, leaning out over the drop. Anchors are found on each column shape once (in its own frame) and
+// placed with every instance of it near the road; the plants are instanced with a tilt (lean out from the face) and shown
+// within a distance of the camera, re-sorted every half second.
+import * as THREE from 'three';
+import { natR, rng } from './karst_pillars.js';
+
+const TAU = Math.PI * 2;
+// the plants: [prop, share, scale lo, hi, tilt lo, hi (rad), sink (m into the rock)]
+export const CLING = [
+  ['bush', 0.42, 1.4, 3.0, 0.15, 0.6, 0.3],
+  ['fern', 0.18, 3.0, 5.5, 0.3, 0.9, 0.1],
+  ['oak', 0.2, 0.3, 0.6, 0.3, 0.9, 0.6],
+  ['pine_c', 0.1, 0.35, 0.65, 0.35, 1.0, 0.6],
+  ['oak_big', 0.1, 0.22, 0.42, 0.25, 0.8, 0.8],
+];
+const pickKind = (u) => { let a = 0; for (let k = 0; k < CLING.length; k++) { a += CLING[k][1]; if (u <= a) return k; } return 0; };
+
+// anchors on a column (genome G, radius R, base y0, top yT) in its own frame: [x, y, z, outward bearing, kind, scale, tilt]
+export function clingAnchors(G, R, y0, yT, seed, { n = 30, skip = null } = {}) {
+  const r = rng(seed), out = [], beds = G.beds.filter(([by, dep]) => dep > 0.25 && y0 + by > y0 + 20 && y0 + by < yT - 8);
+  for (let k = 0, tries = 0; k < n && tries < n * 6; tries++) {
+    let y, th;
+    if (beds.length && r() < 0.75) { const b = beds[Math.floor(r() * beds.length)]; y = y0 + b[0] + b[2] + 0.2; th = r() * TAU; }
+    else { y = y0 + 20 + r() * (yT - y0 - 28); th = G.fis.length && r() < 0.6 ? G.fis[Math.floor(r() * G.fis.length)][0] + (r() - 0.5) * 0.05 : r() * TAU; }   // in a cleft
+    const kind = pickKind(r()), C = CLING[kind], rr = natR(G, R, th, y, y0, yT) - C[6];
+    const x = Math.cos(th) * rr, z = Math.sin(th) * rr;
+    if (skip && skip(x, y, z)) continue;
+    out.push([x, y, z, th, kind, C[2] + r() * (C[3] - C[2]), C[4] + r() * (C[5] - C[4])]); k++;
+  }
+  return out;
+}
+
+// world list per kind -> tilted instanced meshes, distance-culled round the camera
+export async function clingPlants(level, A, items, { far = 650 } = {}) {
+  const byKind = CLING.map(() => []);
+  for (const it of items) byKind[it[4]].push(it);   // it: [x, y, z, bearing, kind, scale, tilt] in world space
+  const M = new THREE.Matrix4(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), V = new THREE.Vector3(), S = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), X = new THREE.Vector3(1, 0, 0);
+  const sets = []; let placed = 0;
+  for (let k = 0; k < CLING.length; k++) {
+    const list = byKind[k]; if (!list.length) continue;
+    const parts = await A.loadPropMeshes(CLING[k][0]).catch(() => []); if (!parts.length) continue;
+    const MS = new Float32Array(list.length * 16), P = new Float32Array(list.length * 3);
+    list.forEach((it, i) => {
+      const dx = Math.cos(it[3]), dz = Math.sin(it[3]), yaw = Math.atan2(dx, dz);
+      q1.setFromAxisAngle(UP, yaw); q2.setFromAxisAngle(X, it[6]); q1.multiply(q2);
+      M.compose(V.set(it[0], it[1], it[2]), q1, S.setScalar(it[5])); M.toArray(MS, i * 16); P.set([it[0], it[1], it[2]], i * 3);
+    });
+    const meshes = parts.map((p) => { const im = new THREE.InstancedMesh(p.geometry, p.material, list.length); im.count = 0; im.frustumCulled = false; im.castShadow = k >= 2; im.receiveShadow = true; im.name = 'karst:cling-' + CLING[k][0]; level.root.add(im); return im; });
+    sets.push({ list, MS, P, meshes, far2: (k >= 2 ? far : far * 0.7) ** 2 });
+    placed += list.length;
+  }
+  const idx = new Int32Array(Math.max(1, items.length)), last = new THREE.Vector3(1e9, 0, 0); let acc = 1;
+  const sort = (cam) => {
+    for (const st of sets) {
+      let n = 0; for (let i = 0; i < st.list.length; i++) { const dx = st.P[i * 3] - cam.x, dz = st.P[i * 3 + 2] - cam.z; if (dx * dx + dz * dz < st.far2) idx[n++] = i; }
+      for (const im of st.meshes) { const a = im.instanceMatrix.array; for (let j = 0; j < n; j++) a.set(st.MS.subarray(idx[j] * 16, idx[j] * 16 + 16), j * 16); im.count = n; im.instanceMatrix.needsUpdate = true; }
+    }
+    last.copy(cam);
+  };
+  level.updaters.push((dt, t, cam) => { if (!cam) return; acc += dt || 0.016; if (acc < 0.5 && last.distanceToSquared(cam.position) < 400) return; acc = 0; sort(cam.position); });
+  if (items.length) sort(new THREE.Vector3(items[0][0], 0, items[0][2]));
+  return placed;
+}

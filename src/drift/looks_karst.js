@@ -7,11 +7,14 @@ export function karstLook(LOOKS, sun) {
   const base = LOOKS.harbor || {};
   LOOKS.karst = { ...base, skyPhoto: 'harbor', sunDir: sun(-35, 38), panoYaw: 0, panoLift: 0, panoSat: 0.8, panoGain: 1.0, panoDrift: 0.00025,
     cloudOver: 0.45, cloudOverScale: 0.9, cloudOverSpeed: 0.003, skyCloudLit: 0xe8ecec, skyCloudDark: 0x8a9496, sunDisc: 0, sunGlow: 0.5,
-    sunIntensity: 2.6, sunColor: 0xfff2e0, ambient: 1.35, hemiSky: 0xc4ced4, hemiGround: 0x4e5a44, envIntensity: 0.85, envTint: [0.95, 1.0, 1.02], envSat: 0.55,
-    fogColor: 0xb7c2c4, fogSun: 0xe4e2d8, fogDensity: 0.00034, fogFalloff: 0.0035, fogUniform: 0.00016, fogSunAmt: 0.5, fogSunPow: 4, fogMax: 0.965,
-    mist: 0.016, mistFall: 0.016, mistBase: -150, mistMax: 0.985, mistColor: 0xd4dcdc,
+    sunIntensity: 2.4, sunColor: 0xfff2e0, ambient: 1.25, hemiSky: 0xbcc8cc, hemiGround: 0x44543a, envIntensity: 0.85, envTint: [0.95, 1.0, 1.02], envSat: 0.55,
+    fogColor: 0xbfc9c8, fogSun: 0xe6e4da, fogDensity: 0.00042, fogFalloff: 0.0032, fogUniform: 0.00030, fogSunAmt: 0.5, fogSunPow: 4, fogMax: 0.975,
+    mist: 0.02, mistFall: 0.014, mistBase: -150, mistMax: 0.99, mistColor: 0xdfe5e3,
+    // [karst] cloud banks lying between the pillars at two heights (atmos.js bands; absolute altitudes): a thick soft layer
+    // through the middle of the columns, a thin broken one just under the bridges, both drifting
+    bands: [[0.0045, 262, 36, 0.95], [0.003, 398, 14, 1.0]], bandScale: 0.0021,
     haze: 1.0, hazeIso: 0.3, hazeNoise: 0.85, hazeNoiseScale: 46, hazeWind: [1.4, 0.5], sunRays: 0.35, rayAir: 140, skyAureole: 0.3, skyAureoleW: 10,
-    exposure: 0.92, ae: 0.45, aeRef: 0.16, aeMin: 0.7, aeMax: 1.5, contrast: 1.12, saturation: 1.02, vibrance: 0.18, lookSat: 1.16, toe: 0.014,
+    exposure: 0.84, ae: 0.45, aeRef: 0.16, aeMin: 0.7, aeMax: 1.4, contrast: 1.14, saturation: 1.12, vibrance: 0.3, lookSat: 1.22, toe: 0.016,
     shadowTint: [-0.004, 0.002, 0.008], highTint: [0.008, 0.008, -0.004], whiteBalance: [0.98, 1.0, 1.01],
     bloom: [0.1, 0.7, 1.0], bloomClamp: 14, flare: 0.15, flareGhosts: 0, flareLamps: 0, halo: 0, lampShadow: 0,
     roadWet: 0.35, wetReflect: 0, roadGloss: 0.55, roadWear: 0.35, roadTone: 0.72, aoPower: 1.8, farShadowExtent: 360, fogFromSky: 0.6 };

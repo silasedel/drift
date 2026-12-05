@@ -24,10 +24,15 @@ export function genome(seed) {
   const r = rng(seed), harm = [], fis = [];
   for (let k = 2; k <= 6; k++) harm.push([k, (0.075 / Math.pow(k - 1, 0.7)) * (0.4 + r()), r() * TAU, (r() - 0.5) * 0.003]);
   // the joints: deep vertical clefts that split a column into fused blocks (some run the full height, some die out)
-  const nf = 4 + Math.floor(r() * 5); for (let i = 0; i < nf; i++) fis.push([r() * TAU, 0.08 + r() * 0.2, 0.025 + r() * 0.045, r() * 10, r() < 0.6 ? 0 : r() * 0.8 - 0.1]);
+  const nf = 6 + Math.floor(r() * 6); for (let i = 0; i < nf; i++) fis.push([r() * TAU, 0.1 + r() * 0.3, 0.035 + r() * 0.05, r() * 10, r() < 0.55 ? 0 : r() * 0.8 - 0.1]);
+  // fins: narrow ribs standing proud between the clefts (fractured, fluted faces)
+  const fins = []; const nn = 4 + Math.floor(r() * 6); for (let i = 0; i < nn; i++) fins.push([r() * TAU, 0.05 + r() * 0.11, 0.06 + r() * 0.08, r() * 10]);
+  // the stack: the column is several blocks one on another, each a little offset and a different size (stepped, broken
+  // profile, overhanging where a block sits proud of the one below)
+  const steps = []; for (let y = 0; y < 760; y += 22 + r() * 55) steps.push([y, 0.62 + r() * 0.5, (r() - 0.5) * 0.36, (r() - 0.5) * 0.36]);
   // partings at irregular heights (a few strong ones, many faint)
   const beds = []; for (let y = 6 + r() * 20; y < 700; y += 9 + r() * 26) beds.push([y, r() < 0.35 ? 0.9 + r() * 1.8 : 0.2 + r() * 0.5, 0.6 + r() * 1.6]);
-  return { harm, fis, beds, block: 0.25 + r() * 0.5, blockA: r() * TAU, lump: 1.0 + r() * 1.0, taper: 0.1 + r() * 0.22, flare: 0.15 + r() * 0.3, brow: 3 + r() * 6, nx: r() * 100, nz: r() * 100, swell: [(r() - 0.3) * 0.18, r() * 0.8 + 0.1] };
+  return { harm, fis, fins, steps, beds, block: 0.25 + r() * 0.5, blockA: r() * TAU, lump: 1.0 + r() * 1.0, taper: 0.1 + r() * 0.22, flare: 0.15 + r() * 0.3, brow: 3 + r() * 6, nx: r() * 100, nz: r() * 100, swell: [(r() - 0.3) * 0.18, r() * 0.8 + 0.1] };
 }
 // radius of the bare column at bearing th, height y (base y0, top yT, mean radius R); AO.v: 0..1 (1 = open)
 const AO = { v: 1 };
@@ -37,11 +42,17 @@ export function natR(G, R, th, y, y0, yT) {
   const ca = Math.abs(Math.cos(th - G.blockA)), sa = Math.abs(Math.sin(th - G.blockA)), sq = 1 / Math.pow(Math.pow(ca, 6) + Math.pow(sa, 6), 1 / 6);
   let k = 1 + (sq - 1.12) * G.block * 0.9;
   for (const [n, a, ph, tw] of G.harm) k += a * Math.cos(n * th + ph + tw * y * n);
-  let r = R * k;
+  // the stacked blocks: size and offset from the block this height sits in, changing over ~2 m at each joint
+  const yl = y - y0; let si = 0; while (si < G.steps.length - 1 && G.steps[si + 1][0] < yl) si++;
+  const S0 = G.steps[si], S1 = G.steps[Math.min(G.steps.length - 1, si + 1)], kj = si + 1 < G.steps.length ? ss(S1[0] - 1.8, S1[0] + 0.4, yl) : 0;
+  const bk = S0[1] + (S1[1] - S0[1]) * kj, bx = S0[2] + (S1[2] - S0[2]) * kj, bz = S0[3] + (S1[3] - S0[3]) * kj;
+  k = k * (0.75 + 0.25 * bk / 0.95) + (bx * Math.cos(th) + bz * Math.sin(th));
+  let r = R * k, cleft = 0;
+  for (const [ft, a, w, ph] of G.fins) { let d = th - (ft + 0.05 * Math.sin(y * 0.012 + ph)); d = Math.atan2(Math.sin(d), Math.cos(d)); r += R * a * Math.exp(-(d / w) * (d / w)); }
   for (const [ft, dep, w, ph, die] of G.fis) {
     let d = th - (ft + 0.08 * Math.sin(y * 0.009 + ph)); d = Math.atan2(Math.sin(d), Math.cos(d));
     const live = die > 0 ? ss(die - 0.08, die + 0.08, u) : 1;
-    r -= R * dep * live * Math.exp(-(d / w) * (d / w));
+    const cut = dep * live * Math.exp(-(d / w) * (d / w)); r -= R * cut; cleft = Math.max(cleft, cut / 0.25);
   }
   r *= (1 - G.taper * u) * (1 + G.swell[0] * Math.exp(-((u - G.swell[1]) ** 2) / 0.04));
   r *= 1 + G.flare * (1 - ss(0, 0.12, u));
@@ -54,7 +65,7 @@ export function natR(G, R, th, y, y0, yT) {
   r += (fbm2(c + G.nx + y * 0.013, s + G.nz - y * 0.011, 4) - 0.5) * G.lump * 2.4 + (fbm2(c * 3.3 + y * 0.07, s * 3.3 - y * 0.06, 3) - 0.5) * 0.8;
   // the brow: the column rounds off under its cap
   const top = yT - y; if (top < G.brow) r -= (G.brow - top) * (G.brow - top) / G.brow * 0.5;
-  AO.v = (1 - 0.55 * Math.min(1, notch)) * (0.7 + 0.3 * ss(0, 0.25, u));
+  AO.v = (1 - 0.55 * Math.min(1, notch)) * (1 - 0.5 * Math.min(1, cleft)) * (0.7 + 0.3 * ss(0, 0.25, u)) * (kj > 0.05 && kj < 0.95 ? 0.75 : 1);
   return Math.max(R * 0.25, r);
 }
 
@@ -129,12 +140,12 @@ export function ledgeGeo(G, R, y0, yT, seed, { detail = 0, rate = 1, max = 140 }
     if (bi) for (let i = 0; i < bi.length; i++) idx.push(o + bi[i]); else for (let i = 0; i < bp.count; i++) idx.push(o + i);
   };
   for (const [by, dep, hh] of G.beds) {
-    const y = y0 + by + hh + 0.3; if (y > yT - 6 || y < y0 + 25 || dep < 0.35) continue;
-    const n = Math.round((4 + r() * 10) * rate * Math.min(1.4, dep));
+    const y = y0 + by + hh + 0.3; if (y > yT - 6 || y < y0 + 25 || dep < 0.2) continue;
+    const n = Math.round((6 + r() * 12) * rate * Math.min(1.4, dep + 0.2));
     for (let k = 0; k < n; k++) {
       const th0 = r() * TAU, run = 1 + Math.floor(r() * 4);   // a run of shrubs along the ledge
       for (let q = 0; q < run; q++) {
-        const th = th0 + q * (0.05 + r() * 0.06), rr = natR(G, R, th, y, y0, yT), sz = 1.1 + r() * 1.9 * Math.min(1.3, dep);
+        const th = th0 + q * (0.05 + r() * 0.06), rr = natR(G, R, th, y, y0, yT), sz = 1.8 + r() * 3.6 * Math.min(1.3, dep + 0.3);
         add(Math.cos(th) * (rr + sz * 0.1), y + sz * 0.3, Math.sin(th) * (rr + sz * 0.1), sz * (1.1 + r() * 0.8), sz * (0.45 + r() * 0.35), sz * (0.8 + r() * 0.5), th, 0.7 + 0.3 * r());
       }
     }
@@ -151,7 +162,7 @@ export function mergeGeos(list) {
 }
 
 // ---------------------------------------------------------------- materials
-const KN = /* glsl */`
+export const KN = /* glsl */`
   float kH(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
   float kN(vec2 x){ vec2 i = floor(x), f = fract(x); vec2 u = f * f * (3.0 - 2.0 * f); return mix(mix(kH(i), kH(i + vec2(1, 0)), u.x), mix(kH(i + vec2(0, 1)), kH(i + vec2(1, 1)), u.x), u.y); }
   float kF(vec2 x){ return 0.5 * kN(x) + 0.25 * kN(x * 2.03 + 7.1) + 0.125 * kN(x * 4.1 + 3.3) + 0.0625 * kN(x * 8.3 + 1.7); }
@@ -179,11 +190,11 @@ export function rockMaterial(T, o = {}) {
       .replace('#include <map_fragment>', `
         vec3 kNw = normalize(vKN), kA = abs(kNw);
         // biplanar: the two dominant projections (vertical faces: x and z; ledges and tops bring in y)
-        vec2 kUx = vKW.zy / uKTile.x, kUz = vKW.xy / uKTile.x, kUy = vKW.xz / uKTile.x;
+        vec2 kUx = vKW.yz * vec2(0.55, 1.0) / uKTile.x, kUz = vKW.yx * vec2(0.55, 1.0) / uKTile.x, kUy = vKW.xz / uKTile.x;   // [karst] the scan turned on end: its beds become the vertical joints
         vec3 kw3 = pow(kA, vec3(4.0)); kw3 /= (kw3.x + kw3.y + kw3.z);
         vec3 kc = texture2D(tKRock, kUx).rgb * kw3.x + texture2D(tKRock, kUz).rgb * kw3.z + texture2D(tKRock, kUy * 0.7).rgb * kw3.y;
         // the larger rotated copy, swapped in by a slow noise: no repeat reads across a 300 m face
-        vec2 kM = vec2(dot(vKW.xz, vec2(0.80, 0.60)) + vKW.y * 0.13, vKW.y * 0.94) / uKTile.y;
+        vec2 kM = vec2(vKW.y * 0.5, dot(vKW.xz, vec2(0.80, 0.60))) / uKTile.y;
         vec3 kc2 = texture2D(tKRock, kM + vec2(0.37, 0.11)).rgb;
         float kMac = kF(vKW.xz * 0.006 + vKW.y * 0.004);
         kc = mix(kc, kc2, smoothstep(0.3, 0.7, kMac) * 0.6);
@@ -205,13 +216,13 @@ export function rockMaterial(T, o = {}) {
         kMoss *= smoothstep(0.25, 0.55, kF(vKW.xz * 0.11 + vKW.y * 0.05) + kNw.y * 0.4);
         // green curtains: moss, ferns and creepers hanging down the faces under the ledges
         float kCur = kF(vec2((vKW.x - vKW.z) * 0.21 + 31.0, vKW.y * 0.02)) * (1.0 - kA.y);
-        kMoss = max(kMoss, smoothstep(0.62, 0.78, kCur + 0.18 * kLow) * 0.85 * uKTile.w);
+        kMoss = max(kMoss, smoothstep(0.48, 0.68, kCur + 0.18 * kLow) * 0.92 * uKTile.w);
         vec3 km = texture2D(tKMoss, kUy * 2.2 + kUx * 0.0).rgb;
         kc = mix(kc, km * vec3(0.85, 1.0, 0.75), kMoss);
         // tone: a little warm buff high up where it dries, cooler and darker low in the damp; per-instance tint
         kc *= mix(vec3(0.82, 0.86, 0.86), vec3(1.04, 1.0, 0.94), smoothstep(uKFloor + 40.0, uKFloor + 260.0, vKW.y)) * uKTint;
-        kc *= mix(vec3(1.0), vec3(0.78, 0.84, 0.76), smoothstep(500.0, 1600.0, length(vKW - cameraPosition)));   // far columns: darker, green-grey (moss and scrub on every ledge), not pale towers
-        diffuseColor.rgb *= kc;
+        kc *= mix(vec3(1.0), vec3(0.72, 0.82, 0.7), smoothstep(300.0, 1400.0, length(vKW - cameraPosition)));   // far columns: darker, green-grey (moss and scrub on every ledge), not pale towers
+        diffuseColor.rgb *= kc * vec3(0.76, 0.79, 0.8);
         kRough = mix(0.92, 0.55, kWet) * mix(1.0, 1.04, kMoss);`)
       .replace('#include <roughnessmap_fragment>', `float roughnessFactor = roughness * kRough;
         roughnessFactor *= mix(0.9, 1.08, kMac);`)
@@ -304,7 +315,9 @@ export function cutPillar(level, o) {
     return { psi, d: lerp(p.d, q.d, k), y: lerp(p.y, q.y, k), rw: lerp(p.rw, q.rw, k) };
   };
   const dOf = (psi) => { const q = Math.min(psi1, Math.max(psi0, psi)); return at(q).y - (yaRef + P * q / TAU); };   // the road's height off the ideal helix (held at its ends)
-  const G = genome(o.seed || 7), Rn = o.R ?? Rc + 2.5, yTop = o.yTop, yBase = o.yBase, ceil = o.ceil ?? 6, curbW = o.curbW ?? 0.4, FLOOR = 0.3;
+  const G = genome(o.seed || 7), Rn = o.R ?? Rc + 3;
+  G.taper *= 0.3; G.flare *= 0.5; for (const st of G.steps) { st[1] = 0.9 + (st[1] - 0.87) * 0.3; st[2] *= 0.25; st[3] *= 0.25; }   // the road's pillar keeps its girth where the road is cut in
+  const yTop = o.yTop, yBase = o.yBase, ceil = o.ceil ?? 6, curbW = o.curbW ?? 0.4, FLOOR = 0.3;
   const inRoad = (psi) => psi >= psi0 && psi <= psi1;
   const nat = (psi, y) => natR(G, Rn, sgn * psi, y, yBase, yTop);
   // rows a turn: the deck line, the wall, the ceiling and its lip, fill, the support ledge under the next deck
@@ -320,7 +333,9 @@ export function cutPillar(level, o) {
     const here = inRoad(psi) ? at(psi) : null, above = inRoad(psi + TAU) ? at(psi + TAU) : null;
     if (here) {   // the gallery: from the deck line up to the ceiling (or the sky) the face stands at the road's inner edge
       const rin = here.d - here.rw - curbW, open = ceil <= 0, hc = open ? 1e9 : ceil;
-      if (w > 0.02 && w <= hc + 0.01 && rin < r) { r = rin - (w > 0.5 && w < hc - 0.4 ? (fbm2(psi * 9, w * 0.7, 2) - 0.5) * 0.25 + 0.12 : 0); cutAO.v = 0.55 + 0.25 * Math.min(1, w / hc); }
+      const hcv = open ? hc : hc + (fbm2(psi * 3.1, 7.7, 2) - 0.5) * 1.6;   // a ragged ceiling line
+      if (w > 0.02 && w <= hcv + 0.01) {   // (the wall stands at the inner edge even where the face falls back: no invisible wall)
+         r = rin - (w > 0.5 && w < hc - 0.4 ? Math.max(0, (fbm2(psi * 14, w * 0.9, 3) - 0.35)) * 0.9 + (fbm2(psi * 40, w * 2.3, 2) - 0.5) * 0.12 + 0.1 : 0); cutAO.v = 0.45 + 0.3 * Math.min(1, w / hc); }
       if (w <= 0.02) r = Math.max(Math.min(r, here.d + here.rw + curbW), here.d - here.rw - curbW);   // the floor under the deck
     }
     if (above && w >= P - 6.01) {   // the ledge under the next deck: flush with its outer curb at the top, back to the face below
