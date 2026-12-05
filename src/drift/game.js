@@ -7,6 +7,7 @@ import { TitleIntro } from './ui/intro.js';
 import { initTexgen } from '../core/texgen.js';
 import { MAT_QUALITY } from '../core/materials.js';
 import { clamp, damp } from '../core/noise.js';
+import './ringbend.js';   // [ring2] patches three's shader chunks for THE RING's bend before any program is compiled (off elsewhere)
 import { Level } from '../run/level.js';
 import { tick } from '../run/tick.js';
 // [lead] wait until the browser has actually drawn a frame (a setTimeout(0) can run before the paint, so the loading card never showed)
@@ -941,6 +942,15 @@ export class Game {
     return W.y[i];
   }
 
+  // [ring2] THE RING (track.period): crossing the line moves the car, the camera and what follows them one circumference along x.
+  // The drawn picture does not change (ringbend.js draws x and x + period at the same place); skid strips are lifted so none spans the jump.
+  ringWrap(dx) {
+    const v = this.veh; v.x += dx; this.camera.position.x += dx; this.camera.updateMatrixWorld();
+    if (this._sw) this._sw.x += dx;
+    this.skids && [0, 1, 2, 3].forEach((k) => this.skids.lift(k));
+    if (this.level && this.level.onRingWrap) this.level.onRingWrap(dx);
+  }
+
   // fixed-step physics + everything that hangs off it
   // [lead] what the audio needs for panning and echo: camera position/right, car right, and how far the nearest
   // cliff or wall is on each side (terrain marched outward every 0.25 s, 4..72 m; 0 = open)
@@ -979,7 +989,7 @@ export class Game {
       }
       const sh = Math.sin(v.h), ch = Math.cos(v.h);
       road.surface(v.x, v.z, v.hintS, _S); v.hintS = _S.s; v.s = _S.s; v.t = _S.t;
-      if (road.loop) { const w = road.wrapS(v.hintS); if (w !== v.hintS) { if (this.run) this.run.cross += w < v.hintS ? 1 : -1; v.hintS = w; } }   // closed circuit: fold past the line
+      if (road.loop) { const w = road.wrapS(v.hintS); if (w !== v.hintS) { if (this.run) this.run.cross += w < v.hintS ? 1 : -1; if (road.track.period) this.ringWrap(w < v.hintS ? -road.track.period : road.track.period); v.hintS = w; } }   // [ring2] THE RING: the lap closes one circumference along x, so the car is moved back by it   // closed circuit: fold past the line
       let onRoad = 0; const wy = this._wy || (this._wy = [0, 0, 0, 0]);
       for (let i = 0; i < 4; i++) {
         const px = v.x + wp[i][0] * sh - wp[i][1] * ch, pz = v.z + wp[i][0] * ch + wp[i][1] * sh;
