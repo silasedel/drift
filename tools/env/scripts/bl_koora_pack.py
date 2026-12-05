@@ -21,5 +21,5 @@ for o in list(bpy.context.scene.objects):
     o.location = (-(mn.x + mx.x) / 2, -(mn.y + mx.y) / 2, -mn.z); bpy.ops.object.transform_apply(location=True)
     for m in o.data.materials:
         if m and not m.name.startswith('leaves') and not m.name.startswith('bark'): m.name = 'bark ' + m.name
-    bpy.ops.export_scene.gltf(filepath=OUT + '/' + name + '.glb', export_format='GLB', use_selection=True, export_apply=True, export_yup=True, export_image_format='AUTO')
+    bpy.ops.export_scene.gltf(filepath=OUT + '/' + name + '.glb', export_format='GLB', use_selection=True, export_apply=True, export_yup=True, export_image_format='AUTO', export_vertex_color='ACTIVE')   # the pack colours its leaves (per season) by vertex colour
     print('PACKOUT', name, len(o.data.polygons), [round(v, 2) for v in (mx - mn)])

@@ -142,7 +142,7 @@ export async function kooraAnimals(level, A, opts = {}) {
       const h0 = (3 + rnd() * 3) / (r.sc * (r.sy || 1)), at = (h) => { let k = 1; while (k < tk.length - 1 && tk[k][1] < h) k++; const a = tk[k - 1], b = tk[k], t = Math.min(1, Math.max(0, (h - a[1]) / Math.max(0.01, b[1] - a[1]))); return { c: v.set(a[0] + (b[0] - a[0]) * t, h, a[2] + (b[2] - a[2]) * t).applyMatrix4(m4).clone(), rad: (a[3] + (b[3] - a[3]) * t) * r.sc }; };
       const s0 = at(h0), s1 = at(h0 + 0.9 / (r.sc * (r.sy || 1)));
       const axis = s1.c.clone().sub(s0.c).normalize();                       // up the trunk (it leans)
-      list.push({ x: 0, y: 0, z: 0, yaw: 0, mode: 3, phase: rnd(), rate: 0.8 + rnd() * 0.4, s: 0.95 + rnd() * 0.15, koala: { c: s0.c, axis, side, rad: s0.rad, top: (tk[tk.length - 1][1] * r.sc * (r.sy || 1)) - 1.2 } });
+      list.push({ x: s0.c.x, y: s0.c.y, z: s0.c.z, yaw: 0, mode: 3, phase: rnd(), rate: 0.8 + rnd() * 0.4, s: 0.95 + rnd() * 0.15, koala: { c: s0.c, axis, side, rad: s0.rad, top: (tk[tk.length - 1][1] * r.sc * (r.sy || 1)) - 1.2 } });
     }
     if (list.length) {
       const grp = group(level, parts, list, 0.72, 'outback:koalas'); groups.push(grp); out.koalas = list.length;

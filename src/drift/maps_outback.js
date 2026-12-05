@@ -3,7 +3,9 @@
 // on the side of a sandstone range above the outback plain: red earth, dry golden grass, gum trees, a late-afternoon sun.
 // The driving reason is the hill: a flat pit straight on the plain, a long climb up the mountain, a narrow, walled section
 // across the top (the barriers stand ~1.5 m off the tarmac there: road.railOffAt), blind downhill esses off the summit and
-// a long fast descent back to the plain. Anticlockwise, ~5.8 km, ~140 m from the pit straight to the top.
+// a long fast descent back to the plain. [koora2] v2 (Dec 5): an F1-style lap of 25 corners, 5.55 km, ~140 m from the pit straight to
+// the top: the pit straight, an uphill hairpin, esses, a fast left-right, a double apex, a long sweep, the Notch, the walled top
+// (crest, dip, off-camber right, the Falls esses), the Elbow, Conrod's flick, the Funnel, the Chase chicane and the long last corner.
 // The terrain is a mountainside (biome.side, terrain.js TG_SIDE): the ground rises toward the summit beyond the top section
 // and falls to the plain beyond the pit straight. The track's `fly` channel is the flat bench beside the road in metres
 // (side.benchFly): wide on the pit straight (paddock, grandstand), a few metres on the top (cut banks right behind the walls).
@@ -83,12 +85,13 @@ export function makeOutback(MAPS) {
         A(150, -69, { g: 0, fly: 30 }),                                           // 27 PLAINS: the long sweeping last corner onto the pit straight
         S(100, { g: -0.4, fly: 62 }),                                             // pit straight, first part
       ]) },
-    // [outback] per lap. `node dev/driftrig.mjs targets --map=circuit,outback --car=ae86,s14,m4,r35` suggests 3500 / 5500 / 9000 here and
-    // 4500 / 7000 / 11000 for Skyreach, whose hand-set targets are 2500 / 5000 / 10500: the same ratios give these (fewer, faster corners
-    // and long straights score less per metre than Skyreach)
-    targets: { bronze: 2000, silver: 4000, gold: 8500 },
-    // [outback] reference lap times (s) for the lap-paid circuits, for a mid-power car (~400 hp): gold = driven well, silver = quick,
-    // bronze = steady. dev/td_drive.mjs's tidy centre-line driver (no drifting, capped at 198 km/h) laps in 152 s (M4, R35) and 178 s (AE86).
-    lapRef: { gold: 140, silver: 155, bronze: 175 },
+    // [koora2] per lap, v2 layout (5.55 km, 25 corners). `node dev/driftrig.mjs targets --map=circuit,outback --car=ae86,s14,m4,r35`
+    // suggests 6000 / 9500 / 15000 here and 4000 / 6500 / 10500 for Skyreach, whose hand-set targets are 2500 / 5000 / 10500: the
+    // same ratios give about these (many more corners to slide than the old layout's 2000 / 4000 / 8500)
+    targets: { bronze: 3750, silver: 7300, gold: 14000 },
+    // [koora2] reference lap times (s), mid-power car (~400 hp): gold = driven well, silver = quick, bronze = steady. dev/td_drive.mjs's
+    // tidy centre-line driver (no drifting, capped at 198 km/h) does two laps from a standing start in 338.7 s (M4), 337.4 s (R35),
+    // 380.8 s (AE86): ~169 s a lap (it did 152 s on the old layout, whose targets were 140 / 155 / 175; the same margins give these)
+    lapRef: { gold: 156, silver: 172, bronze: 194 },
   };
 }

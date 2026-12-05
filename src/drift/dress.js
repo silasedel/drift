@@ -505,7 +505,7 @@ export async function dressRoadside(level, A, progress) {
       const far = farOf(r.name), F = far && farR > L + 40 ? farR : 0;   // [koora2]
       if (mid && Ln > 20) { ok = await put(r.name, r.ss, r.x, r.z, r.yaw, r.sc, { ...o, dist: [0, Ln + 2], fx: fxNear(Ln) }); await put(mid, r.ss, r.x, r.z, r.yaw, r.sc, { ...o, dist: [Ln - 4, F ? L + 2 : L + 26], fx: F ? fxMidF(Ln, L) : fxMid(Ln, L) }); }
       else ok = await put(r.name, r.ss, r.x, r.z, r.yaw, r.sc, { ...o, dist: [0, L + 26], fx: hv ? fxTH : fxT });
-      if (F) await put(far, r.ss, r.x, r.z, r.yaw, r.sc, { ...o, maxInst: 8000, dist: [L - 4, F + 26], fx: fxFar(L, F) });   // [koora2] the far mesh to F, swapped in whole at L
+      if (F) await put(far, r.ss, r.x, r.z, r.yaw, r.sc, { ...o, maxInst: 8000, cast: false, dist: [L - 4, F + 26], fx: fxFar(L, F) });   // (no shadow: the far sun shadow map does not reach most of them)   // [koora2] the far mesh to F, swapped in whole at L
       if (imp && impGeo[r.name]) scatter.addRock('imp:' + r.name, { ...impGeo[r.name], material: hv ? impH : impM }, r.ss, r.x, r.y - sink, r.z, r.yaw, r.sc, white(r.tv * IMPK * (r.name.startsWith('pine') ? IMPK_PINE : r.name.startsWith('cherry') ? IMPK_BLOSSOM : 1)), null, 0,
         { range: 1e7, back: 1e7, cast: false, sy: r.sy, fx: popFx(fxImp(F || L)), dist: [(F || L) - 62, treeRange + 10], rot: r.rot });   // [koora2] beyond the far mesh when there is one
       return ok;

@@ -220,6 +220,12 @@ All CC0 from Poly Haven (polyhaven.com), downloaded Dec 5 2026; build scripts in
   (`gum_bark.png`, `gum_leaf_atlas.png`): the owner's own images, free to use. The rough "sock" bark is procedural.
 - [gum] Koala `koala`: "curious-koala" (Sketchfab-style download `curious-koala.zip`, `source/model.glb`), licensed by the user
   (author / licence page not included in the zip); welded, decimated to 5.9k triangles and re-baked (`bl_koala.py`).
+- [koora2] Kangaroo `roo`: "kangaroo" (Sketchfab-style download `kangaroo.zip`, `source/model.glb`), licensed by the user (author /
+  licence page not included in the zip); welded, decimated from 19.7k to 5k triangles and re-baked (`bl_koala.py`); animated
+  procedurally (`koora_animals.js`). Not used: `kangaroo (1).zip` (untextured multi-part OBJ / FBX), `kangaroo (2).zip` (stylised).
+- [koora2] Shrubs `koora_broom`, `koora_scrub`, `koora_thicket` and dead trees `koora_deadoak`, `koora_deadlocust`: the summer Broom,
+  Scrub, Thicket, Bare oak and Bare locust of "gravel-rally-tree-pack-27-trees-3-seasons" (user download, licensed by the user;
+  author / licence page not included in the zip), exported singly (`bl_koora_pack.py`), tinted in the game.
 
 ## Highland Pass (Dec 5) — `tools/env/scripts/build_highland_tex.py` [highland]
 
