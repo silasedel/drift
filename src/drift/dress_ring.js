@@ -653,6 +653,10 @@ export async function dressRing(level, A, put, at, rng) {
   const { track: tr, road, def, terrain } = level, RG = def.bend, P = tr.period, RAD = RG.R, Y0 = RG.Y0, ZO = RG.ZOPEN, ZW = RG.ZWALL;
   const dens = (level.q && level.q.scatter) ?? 1, lite = dens < 0.5; QD = lite ? 0 : dens >= 1 ? 2 : 1;
   const R = () => rng.next(), rr = (a, b) => a + (b - a) * R(), ds = tr.ds;
+  // [hitbox] the station floor is flat out to the trench wall all the way round: the wheels' ground beyond the lane edge is the
+  // deck, not the baked terrain (where a raised section's berm ran up to the wall by the grid, a car thrown at the wall there
+  // climbed it, lifted 0.6 m and rolled over: dev/hitbox probes)
+  { let wMax = 0; for (let i = 0; i < road.n; i++) wMax = Math.max(wMax, road.rw[i]); road.deckEdge(0, tr.length + 400, wMax + (road.railOff || 0.6) + 0.15); }
   const iA = Math.round(tr.s0 / ds), NL = tr.lapN, X0 = tr.px[iA] - 40;   // the floor's strips start a little behind the lap's first sample
   const railT = (s) => tr.val('rw', s) + (def.road.railOffset ?? 0.6);
   const dTrack = (x, z) => tr.project(x, z, -1, _pr).d;

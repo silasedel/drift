@@ -23,6 +23,7 @@ import { hash, closureProps } from './dress_kit.js';
 import { chainCompile } from '../run/atmos.js';
 import { WATER_DROP } from '../run/water.js';
 import { tunnelBars, tunnelLight } from './tunnel_lights.js';   // [tunlights]
+import { roadWear } from './road_decals.js';   // [polishU]
 
 const SODIUM = 0xffa040, RED = 0xff2a18, COOL = 0xcfe2ff, WHITE_LED = 0xe8eeff;
 // [assets] six real liveries on two meshes: 0 / 1 = container_20 (Industrial Props Pack red / blue), 2..5 = container_q (the
@@ -642,5 +643,8 @@ export async function dressHarbor(level, A) {
       pose(0); level.updaters.push((dt, t) => pose(t || 0)); nB = B.length;
     }
   }
+  // [polishU] terminal tarmac: saw-cut repair patches in the wheel tracks and sealed cracks (road_decals.js), over the
+  // anti-tiled worn asphalt (maps.js road.detail)
+  try { level.harborWear = await roadWear(level, A, { s0: road.sStart - 120, s1: road.sFinish + 120, edge: false, patches: 45, patchScale: 1.4, patchColor: 0x8c8a88, snakes: 300, seed: 13 }); } catch (e) { console.warn('[polishU] harbor wear failed', e); }
   level.harborStats = { open: open ? [Math.round(open.s0), Math.round(open.s1)] : null, rails: rails.length, fences: fences.length, anchored: anchored.map((a) => a.name), tunnel: strips.length, buoys: nB, rtg: rtgAt.length, sts: stsAt.length, farCranes: cranes.length, containers: conts.length, farContainers: farConts.length, chunks: chunks.length, boxes: boxes.length, jerseys: jerseys.length, bollards: bollards.length, quay: qPts.length, berth: [Math.round(bA), Math.round(bB)], lamps: level.lampHeads.length, masts: masts.length };
 }

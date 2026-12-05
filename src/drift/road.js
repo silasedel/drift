@@ -960,6 +960,7 @@ export class Road {
       // behind the drawn rail, and the car drove through the end of the guardrail)
       if (this.railVis && this.railVis[sd][i] && !(this.railOpen && this.railOpen[sd][i])) { const c = this.pt(i, 0, 0, {}), now = Math.hypot(this.rails[sd][i * 2] - c.x, this.rails[sd][i * 2 + 1] - c.z); if (now < tOf(i) - 0.05) continue; }
       this.pt(i, (sd ? 1 : -1) * tOf(i), 0, p); this.rails[sd][i * 2] = p.x; this.rails[sd][i * 2 + 1] = p.z;
+      (this.railWall || (this.railWall = [new Uint8Array(this.n), new Uint8Array(this.n)]))[sd][i] = 1;   // [hitbox] a structure's drawn face: an edge opened later around it leaves it closed
       if (this.railOpen) this.railOpen[sd][i] = 0;
     }
   }

@@ -190,6 +190,8 @@ export async function run(mode, o = {}) {
   if (mode === 'wallshot') return wallshot(L, G, o);
   if (mode === 'railinfo') return railinfo(L, G, o);
   if (mode === 'mods') return mods(L, G, o);
+  if (mode === 'nosein') return nosein(L, G, o);
+  if (mode === 'seam') return seam(L, G, o);
   if (mode === 'carplan') { const t = await (await import('/dev/hitbox/carplan.js')).measure(o.cars ? String(o.cars).split('+') : null); return { summary: { cars: Object.keys(t).length }, table: t }; }
   throw new Error('mode? ' + mode);
 }
@@ -457,5 +459,61 @@ async function mods(L, G, o) {
     } catch (e) { out.push({ id, err: String(e && e.stack || e).slice(0, 300) }); }
   }
   if (G.career) G.career.installed = keep;
+  return { summary: out };
+}
+
+// ------------------------------------------------------------------ near-head-on slides into the walls of a narrow deck, then the
+// driver steers away on the throttle (what a player does). o.ranges 's0:s1+...' (course m), o.step m, o.degs '75:85:90', o.kmh.
+// stuck = net displacement under 1.5 m over the 2.5 s after the hit (the game's pinned-against-a-wall reset); for each stuck case
+// the contact: which corners touch and the wall normals at the end
+async function nosein(L, G, o) {
+  const r = L.road, tr = L.track, v = G.veh, S = {}, base = r.loop ? r.sLine : r.sStart, out = [], cases = [];
+  const degs = String(o.degs || '70:80:90').split(':').map(Number), kmhs = String(o.kmh || '45:60').split(':').map(Number);
+  for (const rg of String(o.ranges).split('+')) {
+    const [a, b] = rg.split(':').map(Number);
+    for (let sR = a; sR <= b; sR += (o.step || 8)) for (const side of [-1, 1]) for (const deg of degs) for (const kmh of kmhs) { let best = null;
+     for (const esc of ['left', 'right', 'reverse']) {   // the driver's ways out after the hit: full lock either way on the throttle, or back out
+      const s0 = base + sR, i = Math.round(s0 / tr.ds), h0 = tr.heading(s0), p = r.pose(s0, -side * 1.0, {});
+      if (G.run) { G.run.fall = null; G.run.sink = null; G.run.stuckT = 0; } v.reset(p.x, p.z, h0 - side * deg * Math.PI / 180, kmh / 3.6); v.hintS = s0; v.y = r.surface(p.x, p.z, s0, S).y; G._air = null; G._sw = null; focus(L, s0);
+      // a drifting car: the body points at the wall, the velocity mostly along the road
+      const vAlong = kmh / 3.6 * Math.cos(Math.min(deg, 60) * Math.PI / 180), vIn = kmh / 3.6 * 0.45; v.vx = Math.sin(h0) * vAlong - Math.cos(h0) * side * vIn; v.vz = Math.cos(h0) * vAlong + Math.sin(h0) * side * vIn;
+      let hitK = -1, k = 0, P0 = null, moved = 0, fell = false;
+      for (; k < 240 * 4; k++) {
+        const after = hitK >= 0 && k > hitK + 24, rev = after && esc === 'reverse', inp = { steer: after && !rev ? (esc === 'left' ? -1 : 1) : 0, throttle: after && !rev ? 0.7 : after ? 0 : 0.2, brake: rev ? 1 : 0, handbrake: 0, clutch: false, shiftUp: false, shiftDown: false };
+        G.acc = 0; G.simulate(1 / 240, inp, false); if (G.run && (G.run.fall || G.run.sink != null)) { fell = true; break; }
+        if (hitK < 0 && v.lastImpact > 0.5) { hitK = k; }
+        if (hitK >= 0 && k === hitK + 60) P0 = [v.x, v.z];
+        if (P0) moved = Math.max(moved, Math.hypot(v.x - P0[0], v.z - P0[1]));
+        if (P0 && k > hitK + 60 + 240 * 2.5) break;
+      }
+      const stuck = !fell && hitK >= 0 && moved < 1.5, rec = { s: sR, side, deg, kmh, esc, hit: hitK >= 0, fell, moved: +moved.toFixed(2), endKmh: Math.round(v.speed * 3.6), gear: v.gear };
+      if (stuck) { r.project(v.x, v.z, v.hintS, S); rec.t = +S.t.toFixed(2); rec.relH = Math.round(((v.h - tr.heading(v.hintS) + 9 * Math.PI) % (2 * Math.PI) - Math.PI) * 57.3); rec.rw = +r.rw[Math.round(v.hintS / tr.ds)].toFixed(2); }
+      if (!best || (best.stuck && !stuck)) best = { ...rec, stuck }; if (!stuck) break;
+     }
+      if (best.stuck) out.push(best); cases.push(best);
+    }
+  }
+  const hit = cases.filter((c) => c.hit && !c.fell).length;
+  const byEsc = {}; for (const c of cases) if (!c.stuck) byEsc[c.esc] = (byEsc[c.esc] || 0) + 1;   // the first way out that worked (left lock, right lock, reverse)
+  return { summary: { slides: cases.length, hitAWall: hit, fell: cases.filter((c) => c.fell).length, stuck: out.length, firstWayOut: byEsc, examples: out.slice(0, 12) }, stuck: out };
+}
+
+// ------------------------------------------------------------------ across a closed lap's line (the Ring's wrap seam): straight
+// runs at o.kmh along lanes o.lanes ('t:t:t'), 60 m before the line to 60 m after; max lift over the road, roll, speed lost, hits
+async function seam(L, G, o) {
+  const r = L.road, tr = L.track, v = G.veh, S = {}, out = [];
+  if (!r.loop) return { summary: 'not a closed lap' };
+  const sEnd = r.sLine + r.lapLength, lanes = String(o.lanes || '-6:-3:0:3:6').split(':').map(Number);
+  for (const t of lanes) for (const kmh of String(o.kmh || '60:140').split(':').map(Number)) {
+    const s0 = sEnd - 60, p = r.pose(s0, t, {}); if (G.run) { G.run.fall = null; G.run.sink = null; }
+    v.reset(p.x, p.z, p.h, kmh / 3.6); v.hintS = s0; v.y = r.surface(p.x, p.z, s0, S).y; G._air = null; G._sw = null; focus(L, s0);
+    let lift = 0, roll = 0, imp = 0, minSp = 99, wraps = 0, x0 = v.x;
+    const inp = { steer: 0, throttle: 0.6, brake: 0, handbrake: 0, clutch: false, shiftUp: false, shiftDown: false };
+    for (let k = 0; k < 240 * (120 / (kmh / 3.6)); k++) {
+      const px = v.x; G.acc = 0; G.simulate(1 / 240, inp, false); if (Math.abs(v.x - px) > 50) wraps++;
+      r.surface(v.x, v.z, v.hintS, S); lift = Math.max(lift, (v.y ?? S.y) - S.y); roll = Math.max(roll, Math.abs(v.slopeR || 0)); imp = Math.max(imp, v.lastImpact || 0); minSp = Math.min(minSp, v.speed);
+    }
+    out.push({ t, kmh, wraps, lift: +lift.toFixed(3), roll: +roll.toFixed(3), imp: +imp.toFixed(2), minKmh: Math.round(minSp * 3.6), endKmh: Math.round(v.speed * 3.6), dx: Math.round(v.x - x0) });
+  }
   return { summary: out };
 }

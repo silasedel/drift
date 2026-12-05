@@ -118,7 +118,7 @@ export async function buildKarstBridges(level, A, ctx) {
     const faces = [];
     for (const sd of [-1, 1]) faces.push(face((s) => { const yr = tr.y(s), a = rwAt(s) + 0.25, b = a + 0.5, r = [[sd * b, yr - 0.6, 0.7], [sd * b, yr + 0.8, 0.9], [sd * a, yr + 0.8, 0.95], [sd * a, yr - 0.04, 0.7]]; return sd < 0 ? r.reverse() : r; }, 'y'));
     add(sweepFaces(tr, gate.s0 - 2, gate.s1 + 1, 1, faces, 1 / 2.6), mStone, 'karst:gate-walls');
-    road.wallLine(iOf(gate.s0 - 2), iOf(gate.s1 + 1), (i) => road.rw[i] + 0.25);
+    road.wallLine(Math.floor((gate.s0 - 2) / ds), Math.ceil((gate.s1 + 1) / ds) + 1, (i) => road.rw[i] + 0.25);   // [hitbox] to the walls' drawn ends: the line stopped a sample short (the needle's open edge after it drops the last segment) and the last 3.5 m of stone had no collider
     // the fins: two rock towers either side of the road, 24-36 m over it
     out.gate = { R, fins: [] };
     for (const [sd, sOff, fr, fh, seed] of [[-1, -6, 7.5, 34, 91], [1, 5, 6.2, 26, 92]]) {
@@ -157,7 +157,7 @@ export async function buildKarstBridges(level, A, ctx) {
       road.wallLine(iOf(sa), iOf(sb), (i) => road.rw[i] + 0.24);
     } else {
       // open: no rail (railMode 'open'); the deck's flat top out to its edge is the ground, then the drop
-      if (road.railOpen) for (let i = iOf(sa); i <= iOf(sb); i++) { road.railOpen[0][i] = 1; road.railOpen[1][i] = 1; }
+      if (road.railOpen) for (let i = iOf(sa); i <= iOf(sb); i++) for (const sd of [0, 1]) if (!(road.railWall && road.railWall[sd][i])) road.railOpen[sd][i] = 1;   // [hitbox] (not over the gate walls' end: a structure's face stays a wall)
     }
     road.deckEdge(sa, sb, e((sa + sb) / 2) + (lip ? 0.0 : 0));
     return { len: Math.round(sb - sa), piers: np };
@@ -174,7 +174,7 @@ export async function buildKarstBridges(level, A, ctx) {
     if (!R0 || !P) continue;
     const dh = tr.heading(R0.s0 + 20) - tr.heading(R0.s0 + 10), inner = Math.atan2(Math.sin(dh), Math.cos(dh)) > 0 ? 0 : 1, outer = 1 - inner;   // heading rises in a left turn: the inside is the left (sd 0)
     const ia = iOf(R0.s0 - 6), ib = iOf(R0.s1 + 6), cw = P.curbW;
-    road.wallLine(ia, ib, (i) => road.rw[i] + cw, [inner]);
+    road.wallLine(iOf(R0.s0 - 12), ib, (i) => road.rw[i] + cw, [inner]);   // [hitbox] from 12 m before the coil: the cut rock face starts there (a car drove 4 m into it at the Dragon Coil's mouth)
     if (road.railOpen) for (let i = ia; i <= ib; i++) road.railOpen[outer][i] = 1;
     const sideSign = outer ? 1 : -1, curbFaces = [];
     for (const [f0, f1] of curbParts) {

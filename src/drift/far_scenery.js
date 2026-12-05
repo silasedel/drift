@@ -156,9 +156,13 @@ export function farSkyline(level, o) {
           // far away the grid is finer than a pixel: draw it in blocks of 2, 4 or 8 rooms instead (still a speckle of lit and dark,
           // dimmer as the blocks grow), never a flat average glow, and never a shimmer
           vec2 fw = fwidth(g); float aa = smoothstep(0.55, 0.25, max(fw.x, fw.y));
-          float L = clamp(ceil(log2(max(max(fw.x, fw.y) * 2.5, 1.0))), 1.0, 3.0); vec2 sc = vec2(exp2(L), max(1.0, exp2(L - 1.0)));
+          // [polishU] the blocks stay one floor tall while the floors can be told apart (they were 2-4 floors: a pixel-art mosaic of
+          // lit squares), lit by a soft share instead of on / off (a block of rooms is partly lit), with the slab line between floors
+          float L = clamp(ceil(log2(max(fw.x * 2.5, 1.0))), 1.0, 3.0); vec2 sc = vec2(exp2(L), fw.y > 0.45 ? max(1.0, exp2(L - 1.0)) : 1.0);
           vec2 gc = floor(g / sc); float hc = skH(gc + vec2(vS.y * 5.7 + face * 3.0, L));
-          vec3 far = (skH(gc + 5.3) < 0.35 ? vec3(0.62, 0.75, 1.0) : vec3(1.0, 0.68, 0.36)) * step(1.0 - vS.z * 0.7, hc) * (0.2 + 0.25 * skH(gc + 3.1)) * step(2.5, y) / (0.5 + 0.5 * L);
+          float share = smoothstep(0.0, 0.5, hc - (1.0 - vS.z * 0.8)) + 0.18 * skH(gc + 9.1) * step(0.5, hc);
+          float slab = fw.y < 0.45 ? mix(1.0, smoothstep(0.0, 0.3, f.y) * smoothstep(1.0, 0.85, f.y), smoothstep(0.45, 0.2, fw.y)) : 1.0;
+          vec3 far = (skH(gc + 5.3) < 0.35 ? vec3(0.62, 0.75, 1.0) : vec3(1.0, 0.68, 0.36)) * share * slab * (0.22 + 0.3 * skH(gc + 3.1)) * step(2.5, y) / (0.6 + 0.4 * L);
           totalEmissiveRadiance += mix(far, win, aa) * 1.6;
           // neon: a lit crown band, or strips up the corners, in the tower's color
           if (vNe.x > 0.5) { vec3 nc = uNeon[int(min(2.0, vNe.x - 1.0))];

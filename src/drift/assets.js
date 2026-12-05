@@ -473,6 +473,11 @@ PROPS.push(
   {"name": "koora_log", "size": [4.04, 1.05, 1.03], "tris": 1500, "tags": ["outback", "rock"], "kb": 645, "credit": "dead_tree_trunk_02 - Poly Haven (CC0), decimated (bl_outback_rocks.py)"},
 );
 // [outback]-END
+// [polishU]-BEGIN older-map polish pass (tools/env/scripts/build_polishu_props.py)
+PROPS.push(
+  {"name": "af_tower", "size": [7.93, 24.0, 7.93], "tris": 5204, "tags": ["airfield", "building"], "kb": 1482, "credit": "Control Tower 2 - Southline Models library (user's licensed library)"},
+);
+// [polishU]-END
 const propIndex = new Map(PROPS.map((p) => [p.name, p]));
 
 /** → [{ name, size:[x,y,z] (m), tris, tags, kb, credit, and when relevant: lod (name of the cheap far version),
