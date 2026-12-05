@@ -91,6 +91,7 @@ tools/audio/music_prep.py; loop points are whole bars found by matching the wave
 - music_vine.ogg — OTE, "California Sunset", Epidemic Sound — Vineyard Hills
 - music_highland.ogg — Aiyo, "Skywards", Epidemic Sound — Highland Pass
 - music_pg.ogg — Dusty Decks, "Hype Stickers", Epidemic Sound — Proving Ground
+- music_karst.ogg — "Ancient World", Envato Elements (artist not recorded in the downloaded file) — Karst Peaks
 - music_redrock.ogg — Speedy The Spider, "Sunset Rider", Epidemic Sound — Red Rock
 - music_city.ogg — BLUE STEEL, "Matrix", Epidemic Sound — Night City
 - music_sakura.ogg — ZISO, "Thank God You Left", Artlist — Sakura Pass

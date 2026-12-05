@@ -18,6 +18,8 @@
 import * as THREE from 'three';
 import { hash, instProp } from './dress_kit.js';
 import { dressBridgeJump } from './city_jump.js';   // [cjump]
+import { facadeArrays, facadeMaterial2, facadeTick } from './city_facade.js';   // [cityv2]
+import { rooftopBillboards } from './city_billboards.js';   // [cityv2]
 
 const SW = 4.6, CURB = 0.15;
 // bits of the planning raster (2 m cells in grid coordinates)
@@ -278,6 +280,7 @@ export async function dressDistrict(level, A, ctx) {
   const streetsI = [], padsI = [], lotsI = [], grassI = [], gravelI = [], paint = [], curbs = [];
   const fac = [];   // [x, y, z, w, h, d, yaw, style, seed, floorH, bayW, colorHex, lit, shops, cool, baseOff]
   const roofBox = [], tanks = [], heli = [], dots = [];
+  const steel = [], blades = [], boards = [];   // [cityv2] fire-escape steel ([x, y, z, sx, sy, sz, yaw, roll]), blade signs
   const trees = { city_lime: [], city_oak: [], palm_mex_tall: [] };   // (two broadleaf kinds and one palm: each kind is its own set of draws)
   const tree = (n) => trees[/^palm/.test(n) ? 'palm_mex_tall' : /oak/.test(n) ? 'city_oak' : 'city_lime'];
   const cars = { car_sedan: [], car_suv: [] }, CARS = Object.keys(cars), PAINT = [0x101214, 0xd8d8d6, 0x6a6e72, 0x2a3e64, 0x5a1414, 0x1e2a22, 0xb8b6b0, 0x3a3a3e, 0x8a8478];
@@ -367,40 +370,191 @@ export async function dressDistrict(level, A, ctx) {
   const core = ctx.core || [];   // [x, z, radius]: the downtown cores (towers)
   const coreAt = (x, z) => core.reduce((m, c) => Math.max(m, Math.exp(-((x - c[0]) ** 2 + (z - c[1]) ** 2) / (c[2] * c[2]))), 0);
   const WALL = [0x8a8a86, 0x9c968c, 0x7c7670, 0xa89c88, 0x6e6a66, 0xb4aa98, 0x8c7a68, 0x7a5a48, 0x9a6a52, 0xc8bca4, 0x5a5e64, 0xbcb4a8];
+  // [cityv2] downtown LA's building types, each in its own materials (city_facade.js): glass curtain-wall towers, precast
+  // concrete grids, 1910s-20s brick lofts with stone trim and cornices, ribbon-window modernism, stucco low-rises, Beaux-Arts /
+  // art-deco stone blocks (Broadway, Spring St) with rusticated bases, cornices, set-backs and floodlit crowns, parking decks.
+  // Tints are LA's: cream and buff terra-cotta, tan and red brick, grey precast, sun-faded stucco; glass in bronze, grey, green.
+  const PAL = {
+    0: [0x2a3a44, 0x3a3026, 0x24282c, 0x1c2632, 0x34403e, 0x2c2c30, 0x40464a],
+    1: [0xa8a49c, 0xb8b2a6, 0x9a968e, 0xc0b8a8, 0x8e8a84, 0xb4a898],
+    2: [0x8a4a38, 0x9c6a50, 0xb08a68, 0x7a4234, 0xc0a080, 0x6e4a3c, 0xa05a40, 0xb89878],
+    3: [0xb8b2a6, 0xc8c0b0, 0x9a968e, 0xd0c8b8, 0x8a8a88],
+    4: [0xb8a888, 0xa8947c, 0xc0b4a0, 0x988870, 0xa47a60, 0x88907e, 0xb09868, 0xc4beb0, 0x7c8488],
+    5: [0xd8cbb0, 0xc8b898, 0xe0d8c8, 0xb0a490, 0xc4a888, 0xd4c4a4, 0xa89a88],
+    6: [0xa8a49c, 0x9a968e, 0xb0aaa0],
+  };
+  const palFor = (style, k) => { const L = PAL[style] || PAL[1]; return L[Math.floor(hash(k * 3.17 + style) * L.length)]; };
+  const FHof = (style, k) => [3.9, 3.6, 3.8, 3.6, 3.2, 4.1, 3.0][style] + (hash(k * 1.7) - 0.5) * 0.3;
+  const BAYof = (style, k) => [1.5 + hash(k) * 0.7, 2.4 + hash(k) * 1.2, 2.5 + hash(k) * 0.9, 6, 3.0 + hash(k) * 1.4, 2.6 + hash(k) * 0.8, 8][style];
+  // trim: [x, y, z, w, h, d, yaw, 7, seed, dentils 0/1, 0, colour] (a cornice, belt course or coping, one box in the same draw)
+  const trim = (x, y, z, w, h, d, proj, seed, col, dent, yaw = GY) => fac.push([x, y, z, w + 2 * proj, h, d + 2 * proj, yaw, 7, seed, dent ? 1 : 0, 0, col, 0, 0, 0, 0]);
+  const crown = (x, y, z, w, h, d, seed, col, glow, tone) => fac.push([x, y, z, w, h, d, GY, 8, seed, 3.6, 1.6 + hash(seed) * 1.4, col, glow, 0, tone, 0]);
   const procBuilding = (u0, u1, v0, v1, outN, dr, seed, lowOnly = false) => {
     // outN: the street side [du, dv] (front); all four faces are drawn anyway
     const w = u1 - u0, d = v1 - v0, cu = (u0 + u1) / 2, cv = (v0 + v1) / 2, [x, z] = uv2w(cu, cv), y = G.Uuv(cu, cv) + CURB - 0.05;
-    const cr = coreAt(x, z), r = hash(seed * 1.37), big = Math.min(w, d);
+    const cr = coreAt(x, z), r = hash(seed * 1.37), r2 = hash(seed * 2.1), big = Math.min(w, d);
     let floors = lowOnly ? 1 + Math.floor(r * 3) : cr > 0.35 && big > 26 ? 12 + Math.floor(r * 30 * cr) : cr > 0.15 ? 5 + Math.floor(r * 12) : 2 + Math.floor(r * r * 9);
     if (dr < 60 && !lowOnly) floors = Math.min(floors, 14);
-    const style = floors > 18 ? (r < 0.55 ? 0 : r < 0.75 ? 3 : r < 0.9 ? 1 : 5) : floors > 7 ? [1, 2, 5, 0, 3, 2][Math.floor(hash(seed * 2.1) * 6)] : [2, 4, 4, 1, 2, 3, 4][Math.floor(hash(seed * 2.1) * 7)];
-    const FH = style === 0 ? 3.9 : style === 2 ? 3.7 : style === 4 ? 3.3 : 3.6, bay = style === 0 ? 1.6 + hash(seed) * 0.8 : style === 2 ? 2.6 + hash(seed) : style === 3 ? 6 : 2.2 + hash(seed) * 1.6;
-    const col = style === 0 ? 0x3c4650 : style === 2 ? [0x8a4a38, 0x9c6a50, 0xa88a6a, 0x7a4234, 0xb09070][Math.floor(hash(seed * 3) * 5)] : style === 4 ? [0xc8b89c, 0xd4c4a4, 0xb8a890, 0xc0a88c, 0xd8d0c0, 0xa8b0a8][Math.floor(hash(seed * 3) * 6)] : WALL[Math.floor(hash(seed * 3) * WALL.length)];
-    const lit = style === 0 ? 0.12 + hash(seed * 5) * 0.2 : 0.18 + hash(seed * 5) * 0.28, shops = floors <= 8 && hash(seed * 7) < 0.75 ? 1 : 0, cool = style === 0 || style === 3 ? 0.55 : 0.2;
-    const gH = shops ? Math.max(4.2, FH * 1.25) : 0, H = gH + floors * FH + 1.1;
-    const yawF = GY;
+    let style = floors > 18 ? (r2 < 0.48 ? 0 : r2 < 0.7 ? 5 : r2 < 0.88 ? 1 : 3) : floors > 7 ? [5, 5, 2, 2, 1, 0, 3, 2][Math.floor(r2 * 8)] : [2, 2, 4, 4, 4, 1, 2, 3, 5][Math.floor(r2 * 9)];
+    if (!lowOnly && floors >= 3 && floors <= 6 && hash(seed * 9.7) < 0.08) style = 6;   // a parking deck between the blocks
+    const FH = FHof(style, seed), bay = BAYof(style, seed), col = palFor(style, seed);
+    const lit = style === 0 || style === 1 || style === 3 ? 0.16 + hash(seed * 5) * 0.2 : style === 6 ? 1 : 0.3 + hash(seed * 5) * 0.25;
+    const shops = style !== 6 && floors <= 10 && hash(seed * 7) < 0.8 ? 1 : 0, cool = style === 0 || style === 3 ? 0.55 : style === 4 ? 0.35 : 0.2;
+    const gH = shops ? (style === 5 || style === 0 ? Math.max(6.2, FH * 1.55) : Math.max(4.4, FH * 1.3)) : 0, topM = style === 5 ? 2.6 : style === 2 ? 1.8 : 1.1, H = gH + floors * FH + topM;
+    const yawF = GY, stone = palFor(5, seed * 1.3);
     if (H > 48 && big > 30) {   // podium and a set-back tower (and a crown on the tallest)
-      const pH = gH + FH * (2 + Math.floor(hash(seed * 9) * 3)) + 1.1;
-      fac.push([x, y, z, w, pH, d, yawF, style === 0 ? 1 : style, seed, FH, bay, style === 0 ? 0x8a8478 : col, lit, shops, cool, 0]);
+      const pStyle = style === 0 ? (hash(seed * 3.3) < 0.5 ? 5 : 1) : style, pFH = FHof(pStyle, seed), pH = gH + pFH * (2 + Math.floor(hash(seed * 9) * 3)) + 1.1;
+      fac.push([x, y, z, w, pH, d, yawF, pStyle, seed, pFH, BAYof(pStyle, seed), pStyle === style ? col : palFor(pStyle, seed * 1.9), lit, shops, cool, 0]);
+      if (pStyle === 5 || pStyle === 2) trim(x, y + pH - 0.55, z, w, 0.8, d, 0.45, seed, stone, true);
       const tw = Math.min(w - 8, Math.max(22, w * (0.5 + hash(seed * 4) * 0.3))), td = Math.min(d - 8, Math.max(20, d * (0.5 + hash(seed * 6) * 0.3)));
       const oU = (hash(seed * 8) - 0.5) * (w - tw) * 0.6, oV = (hash(seed * 11) - 0.5) * (d - td) * 0.6, [tx, tz] = uv2w(cu + oU, cv + oV);
+      if (style === 5) {   // art deco: the shaft, one or two set-backs, a floodlit stepped crown and a mast
+        const h1 = (H - pH) * (0.62 + hash(seed * 12) * 0.12), h2 = (H - pH) - h1, f2 = 0.78, f3 = 0.56;
+        fac.push([tx, y + pH, tz, tw, h1, td, yawF, 5, seed + 0.5, FH, bay, col, lit, 0, cool, pH]);
+        trim(tx, y + pH + h1 - 0.5, tz, tw, 0.7, td, 0.3, seed, col, false);
+        fac.push([tx, y + pH + h1, tz, tw * f2, h2, td * f2, yawF, 5, seed + 0.7, FH, bay, col, lit, 0, cool, pH + h1]);
+        const ch = 5 + hash(seed * 14) * 6, glow = 0.7 + hash(seed * 15) * 0.6, tone = hash(seed * 16);
+        crown(tx, y + H, tz, tw * f3, ch, td * f3, seed, col, glow, tone);
+        crown(tx, y + H + ch, tz, tw * f3 * 0.62, ch * 0.7, td * f3 * 0.62, seed + 1, col, glow * 0.9, tone);
+        if (hash(seed * 17) < 0.6) { crown(tx, y + H + ch * 1.7, tz, 0.9, 10 + hash(seed) * 12, 0.9, seed + 2, 0x9a9a98, glow * 0.6, tone); dots.push([tx, y + H + ch * 1.7 + 22, tz, 0xff2010, 3.5, 1]); }
+        else dots.push([tx, y + H + ch * 1.7 + 0.5, tz, 0xff2010, 3.5, 1]);
+        return H;
+      }
       fac.push([tx, y + pH, tz, tw, H - pH, td, yawF, style, seed + 0.5, FH, bay, col, lit, 0, cool, pH]);
+      if (style === 0 && hash(seed * 19) < 0.55) {   // the glass towers: a screened mechanical top, its own glass, a lit crown band
+        const sh = 5 + hash(seed * 20) * 5; fac.push([tx, y + H, tz, tw * 0.82, sh, td * 0.82, yawF, 0, seed + 0.9, sh / 1.5, bay, col, 0, 0, cool, H]);
+        roofTop(tx, y + H + sh, tz, tw * 0.82, td * 0.82, seed, H + sh); return H + sh;
+      }
+      if (style === 1 || style === 3) trim(tx, y + H - 0.2, tz, tw, 0.45, td, 0.12, seed, palFor(1, seed * 2.3), false);
       roofTop(tx, y + H, tz, tw, td, seed, H);
       return H;
     }
     fac.push([x, y, z, w, H, d, yawF, style, seed, FH, bay, col, lit, shops, cool, 0]);
-    roofTop(x, y + H, z, w, d, seed, H);
+    // cornices and copings: heavy and dentilled on the Beaux-Arts blocks, a pressed-metal one on the brick lofts, a thin coping
+    // on the stucco; a belt course over the street floor of the stone blocks
+    if (style === 5) { trim(x, y + H - 0.7, z, w, 1.25, d, 0.75, seed, stone, true); if (gH) trim(x, y + gH - 0.1, z, w, 0.5, d, 0.2, seed + 1, stone, false); }
+    else if (style === 2 && hash(seed * 21) < 0.8) trim(x, y + H - 0.55, z, w, 0.85, d, 0.5, seed, hash(seed * 22) < 0.5 ? stone : 0x5a5450, hash(seed * 23) < 0.6);
+    else if (style === 4) trim(x, y + H - 0.15, z, w, 0.32, d, 0.08, seed, palFor(4, seed * 2.9), false);
+    else if (style === 1 || style === 3 || style === 6) trim(x, y + H - 0.2, z, w, 0.4, d, 0.06, seed, palFor(1, seed * 2.3), false);
+    roofTop(x, y + H, z, w, d, seed, H, style);
+    if (!lowOnly && dr < 260 && (style === 2 || style === 5)) {   // [cityv2] a fire escape / a blade sign on the street front
+      const fyaw = Math.atan2(G.a[0] * outN[0] + G.b[0] * outN[1], G.a[1] * outN[0] + G.b[1] * outN[1]), alongU = Math.abs(outN[1]) > 0.5, fw = alongU ? w : d, fd = alongU ? d : w;
+      if (style === 2 && hash(seed * 31) < 0.6) fireEscape(x, y, z, fyaw, fw, fd, style, FH, bay, gH, Math.floor((H - topM - gH) / FH + 0.02), seed);
+      if (dr < 170) relief(x, y, z, fyaw, fw, fd, style, FH, bay, gH, H, topM, Math.floor((H - topM - gH) / FH + 0.02), seed, col);
+      if (H > 16 && hash(seed * 33) < 0.3) blade(x, y, z, fyaw, fw, fd, gH, H, seed);
+    }
+    if (!lowOnly && dr < 170 && (style === 1 || style === 3 || style === 4)) {   // [cityv2] relief on the other near fronts too (balconies, parapets, AC units)
+      const fyaw = Math.atan2(G.a[0] * outN[0] + G.b[0] * outN[1], G.a[1] * outN[0] + G.b[1] * outN[1]), alongU = Math.abs(outN[1]) > 0.5;
+      relief(x, y, z, fyaw, alongU ? w : d, alongU ? d : w, style, FH, bay, gH, H, topM, Math.floor((H - topM - gH) / FH + 0.02), seed, col);
+    }
+    if (!lowOnly && dr < 320 && dr > 20 && H < 22 && Math.min(w, d) >= 15 && style !== 0 && style !== 6 && hash(seed * 43) < 0.16) {   // [cityv2] a rooftop billboard facing the street
+      const fyaw = Math.atan2(G.a[0] * outN[0] + G.b[0] * outN[1], G.a[1] * outN[0] + G.b[1] * outN[1]), fd = Math.abs(outN[1]) > 0.5 ? d : w, fw = Math.abs(outN[1]) > 0.5 ? w : d;
+      boards.push({ x: x - Math.sin(fyaw) * (fd / 2 - 3.5), y: y + H, z: z - Math.cos(fyaw) * (fd / 2 - 3.5), yaw: fyaw, w: Math.min(14.6, fw - 1) });
+    }
     return H;
   };
+  // [cityv2] the route's own street wall: dress_city hands over lots (centre, frontage w, depth d, yaw with the front on +Z) where
+  // it used to stand a library motel, gas station or diner (not downtown LA). Here they become the historic core's mid-rises:
+  // Beaux-Arts and brick blocks of 3-12 floors, shops on every street floor, cornices, a fire escape on some brick fronts.
+  const procFront = (x, y, z, w, d, yaw, seed, force = -1) => {
+    const r = hash(seed * 1.37), style = force >= 0 ? force : [5, 5, 2, 2, 2, 4, 1, 5, 2, 3][Math.floor(hash(seed * 2.1) * 10)];
+    const floors = style === 6 ? 4 + Math.floor(r * 2) : style === 4 ? 1 + Math.floor(r * 3) : 3 + Math.floor(r * r * 10), FH = FHof(style, seed), bay = BAYof(style, seed), col = palFor(style, seed);
+    const gH = style === 6 ? 0 : style === 5 ? Math.max(6.2, FH * 1.55) : Math.max(4.4, FH * 1.3), topM = style === 5 ? 2.6 : style === 2 ? 1.8 : 1.1, H = gH + floors * FH + topM, stone = palFor(5, seed * 1.3);
+    const lit = style === 1 || style === 3 ? 0.18 + hash(seed * 5) * 0.2 : 0.3 + hash(seed * 5) * 0.25;
+    fac.push([x, y, z, w, H, d, yaw, style, seed, FH, bay, col, style === 6 ? 1 : lit, style === 6 ? 0 : 1, style === 4 ? 0.35 : 0.2, 0]);
+    if (style === 5) { trim(x, y + H - 0.7, z, w, 1.25, d, 0.75, seed, stone, true, yaw); trim(x, y + gH - 0.1, z, w, 0.5, d, 0.2, seed + 1, stone, false, yaw); }
+    else if (style === 2) trim(x, y + H - 0.55, z, w, 0.85, d, 0.5, seed, hash(seed * 22) < 0.5 ? stone : 0x5a5450, hash(seed * 23) < 0.6, yaw);
+    else trim(x, y + H - 0.15, z, w, 0.32, d, 0.08, seed, palFor(1, seed * 2.9), false, yaw);
+    roofTop(x, y + H, z, w, d, seed, H, style, yaw);
+    stats.front = (stats.front || 0) + 1;
+    const nFl = Math.floor((H - topM - gH) / FH + 0.02);
+    if (style === 2 && hash(seed * 31) < 0.7) fireEscape(x, y, z, yaw, w, d, style, FH, bay, gH, nFl, seed);
+    relief(x, y, z, yaw, w, d, style, FH, bay, gH, H, topM, nFl, seed, col);
+    if ((style === 5 || style === 2) && H > 16 && hash(seed * 33) < 0.55) blade(x, y, z, yaw, w, d, gH, H, seed);
+    if (H < 20 && w >= 15 && d >= 10 && style !== 6 && hash(seed * 43) < 0.45) boards.push({ x: x - Math.sin(yaw) * (d / 2 - 3.5), y: y + H, z: z - Math.cos(yaw) * (d / 2 - 3.5), yaw, w: Math.min(14.6, w - 1) });   // [cityv2] a rooftop billboard over the street
+    return { H, style, FH, gH, bay };
+  };
+  for (const f of ctx.procFronts || []) f.out = procFront(f.x, f.y, f.z, f.w, f.d, f.yaw, f.seed, f.style ?? -1);
+  // [cityv2] a steel fire escape down a brick front (the box's +Z face after yaw): a landing at every floor over two bays,
+  // railings, the stair flights zig-zagging between them, a counterweighted drop ladder over the sidewalk. Matches the
+  // facade shader's grid (corner piers, whole bays) so the landings sit under the windows.
+  function fireEscape(x, y, z, yaw, w, d, style, FH, BW, gH, nFl, seed) {
+    if (nFl < 2) return;
+    const PIER = Math.min(style === 5 ? 1.2 : 0.75, w * 0.08), Wi = w - 2 * PIER, nb = Math.max(1, Math.floor(Wi / BW + 0.5)), bw = Wi / nb; if (nb < 3) return;
+    const k = 1 + Math.floor(hash(seed * 35) * (nb - 2)), uc = -w / 2 + PIER + bw * k, half = Math.min(bw * 0.95, 2.4);
+    const ax = Math.cos(yaw), az = -Math.sin(yaw), nx = Math.sin(yaw), nz = Math.cos(yaw), at = (u, n) => [x + ax * u + nx * (d / 2 + n), z + az * u + nz * (d / 2 + n)];
+    const DEP = 1.15;
+    for (let L = 0; L < nFl; L++) {
+      const fy = y + gH + L * FH + 0.06;
+      let [px, pz] = at(uc, DEP / 2); steel.push([px, fy, pz, 2 * half, 0.07, DEP, yaw, 0]);                       // the landing grate
+      [px, pz] = at(uc, DEP - 0.02); steel.push([px, fy + 1.0, pz, 2 * half, 0.05, 0.05, yaw, 0]); steel.push([px, fy + 0.5, pz, 2 * half, 0.03, 0.03, yaw, 0]);   // top and mid rails
+      for (const sd of [-1, 1]) { [px, pz] = at(uc + sd * (half - 0.02), DEP / 2); steel.push([px, fy + 1.0, pz, 0.05, 0.05, DEP, yaw, 0]); [px, pz] = at(uc + sd * (half - 0.02), DEP - 0.02); steel.push([px, fy + 0.5, pz, 0.05, 1.0, 0.05, yaw, 0]); }
+      for (let q = -half + 0.5; q < half - 0.3; q += 0.9) { [px, pz] = at(uc + q, DEP - 0.02); steel.push([px, fy + 0.5, pz, 0.025, 1.0, 0.025, yaw, 0]); }   // balusters
+      if (L < nFl - 1) {   // the flight up to the next landing, alternating direction
+        const run = 2 * half - 0.7, rise = FH, len = Math.hypot(run, rise), dir = L % 2 ? 1 : -1, ang = Math.atan2(rise, run) * dir;
+        [px, pz] = at(uc, DEP * 0.55); steel.push([px, fy + rise / 2, pz, len, 0.09, 0.62, yaw, ang]);
+        [px, pz] = at(uc, DEP * 0.55 + 0.31); steel.push([px, fy + rise / 2 + 0.85, pz, len, 0.04, 0.04, yaw, ang]);
+      }
+    }
+    const [lx, lz] = at(uc + half - 0.5, DEP - 0.25), ly = y + gH + 0.06;   // the drop ladder, raised: its foot ~3 m over the sidewalk
+    for (const o of [-0.22, 0.22]) steel.push([lx + ax * o, ly - 0.75, lz + az * o, 0.05, 1.5, 0.05, yaw, 0]);
+    for (let r = 0; r < 5; r++) steel.push([lx, ly - 1.4 + r * 0.3, lz, 0.44, 0.03, 0.03, yaw, 0]);
+    stats.escapes = (stats.escapes || 0) + 1;
+  }
+  // [cityv2] round 2: geometric relief on the fronts near the route, so the walls are not flat boxes. All of it in the facade
+  // draw (styles 9-11: plain stone / brick / concrete in the building's own tint) or the fire-escape steel and roof-plant
+  // draws, aligned to the shader's bay grid:
+  //   stone blocks: piers projecting 0.3 m at every other bay line from the base to the frieze, string courses every third floor
+  //   brick lofts: string courses, a stepped parapet over the front on the low ones, window AC units in some windows
+  //   concrete / stucco: balconies (slab, three-rail steel railing) on some bay pairs of the residential fronts, AC units, parapets
+  function relief(x, y, z, yaw, w, d, style, FH, BW, gH, H, topM, nFl, seed, col) {
+    if (nFl < 1 || w < 8) return;
+    const PIER = Math.min(style === 5 ? 1.2 : 0.75, w * 0.08), Wi = w - 2 * PIER, nb = Math.max(1, Math.floor(Wi / BW + 0.5)), bw = Wi / nb;
+    const ax = Math.cos(yaw), az = -Math.sin(yaw), nx = Math.sin(yaw), nz = Math.cos(yaw), at = (u, n) => [x + ax * u + nx * (d / 2 + n), z + az * u + nz * (d / 2 + n)];
+    const rel = (u, n, y0, sx, sy, sz, st) => { const [px, pz] = at(u, n); fac.push([px, y0, pz, sx, sy, sz, yaw, st, seed, FH, BW, col, 0, 0, 0, 0]); stats.relief = (stats.relief || 0) + 1; };
+    const yTop = y + H - topM;
+    if (style === 5) for (let j = 2; j <= nb - 2; j += 2) rel(-w / 2 + PIER + bw * j, 0.15, y + gH, bw * 0.24, yTop - (y + gH), 0.3, 9);
+    if (style === 5 || style === 2) for (let k = 3; k < nFl - 1; k += 3) trim(x, y + gH + k * FH - 0.14, z, w, 0.24, d, 0.12, seed + k, style === 5 ? col : palFor(5, seed * 1.3), false, yaw);
+    if ((style === 2 || style === 4) && H < 26 && hash(seed * 47) < 0.6) {   // a stepped parapet over the middle of the front, its coping
+      const pw = w * (0.3 + hash(seed * 48) * 0.2), ph = 1.0 + hash(seed * 49) * 1.0;
+      rel(0, -0.22, y + H - 0.1, pw, ph, 0.44, style === 2 ? 10 : 11);
+      const [cx, cz] = at(0, -0.22); fac.push([cx, y + H - 0.1 + ph - 0.05, cz, pw + 0.16, 0.18, 0.6, yaw, 7, seed, 0, 0, palFor(1, seed * 2.9), 0, 0, 0, 0]);
+    }
+    if ((style === 1 || style === 3 || style === 4) && nFl >= 3 && hash(seed * 51) < 0.55) {   // balconies on bay pairs
+      for (let L = 0; L < nFl; L++) for (let j = 0; j + 2 <= nb; j += 2) {
+        if (hash(seed * 53 + L * 7.1 + j * 3.3) > 0.55) continue;
+        const u = -w / 2 + PIER + bw * (j + 1), fy = y + gH + L * FH, bwid = 2 * bw - 0.4;
+        rel(u, 0.65, fy - 0.2, bwid, 0.2, 1.3, 11);
+        for (const hgt of [0.35, 0.7, 1.02]) { const [px, pz] = at(u, 1.27); steel.push([px, fy + hgt, pz, bwid, 0.04, 0.04, yaw, 0]); }
+        for (const sd of [-1, 1]) { let [px, pz] = at(u + sd * bwid / 2, 0.65); steel.push([px, fy + 1.02, pz, 0.04, 0.04, 1.25, yaw, 0]); [px, pz] = at(u + sd * bwid / 2, 1.27); steel.push([px, fy + 0.5, pz, 0.04, 1.0, 0.04, yaw, 0]); }
+      }
+    }
+    if (style === 2 || style === 4) {   // window AC units, sitting on the sills
+      const Rz = style === 2 ? 0.2 : 0.3;
+      for (let L = 0; L < nFl; L++) for (let k = 0; k < nb; k++) {
+        if (hash(seed * 57 + L * 13.7 + k * 5.9) > 0.08) continue;
+        const u = -w / 2 + PIER + bw * (k + 0.5) + (style === 2 ? bw * 0.18 : 0), [px, pz] = at(u, 0.24);
+        roofBox.push([px, y + gH + L * FH + Rz * FH + 0.24, pz, 0.66, 0.44, 0.56, yaw, hash(k + L) < 0.5 ? 0xbab8b0 : 0x9a9890]);
+      }
+    }
+  }
+  // [cityv2] Broadway's vertical blade signs: a tall double-faced sign off a corner of the front, hotel or theatre names in
+  // neon letters stacked down it, a chaser-bulb border (canvas atlas, one draw)
+  function blade(x, y, z, yaw, w, d, gH, H, seed) {
+    const ax = Math.cos(yaw), az = -Math.sin(yaw), nx = Math.sin(yaw), nz = Math.cos(yaw), sd = hash(seed * 37) < 0.5 ? -1 : 1;
+    const u = sd * (w / 2 - 1.6), h = Math.min(H - gH - 1.5, 6 + hash(seed * 39) * 6), y0 = y + gH + 0.6;
+    if (h < 4) return;
+    blades.push({ x: x + ax * u + nx * (d / 2 + 0.95), y: y0 + h / 2, z: z + az * u + nz * (d / 2 + 0.95), yaw, h, k: Math.floor(hash(seed * 41) * 8) });
+  }
   // roof plant: AC units and ducts, a stair / lift penthouse, old water tanks on the 1920s blocks, antennas with red lights on
   // the tall ones, a helipad on some towers
-  function roofTop(x, y, z, w, d, seed, H) {
-    const yaw = GY, au = G.a, bv = G.b, at = (p, q) => [x + au[0] * p + bv[0] * q, z + au[1] * p + bv[1] * q];
+  function roofTop(x, y, z, w, d, seed, H, style = -1, yawIn = null) {
+    const yaw = yawIn ?? GY, au = yawIn == null ? G.a : [Math.cos(yawIn), -Math.sin(yawIn)], bv = yawIn == null ? G.b : [Math.sin(yawIn), Math.cos(yawIn)], at = (p, q) => [x + au[0] * p + bv[0] * q, z + au[1] * p + bv[1] * q];
     if (w < 8 || d < 8) return;
     const far = G.dist(x, z) > 520, n = far ? 0 : Math.min(4, Math.floor(w * d / 320) + 1);
     for (let k = 0; k < n; k++) { const [px, pz] = at((hash(seed + k * 3.1) - 0.5) * (w - 5), (hash(seed + k * 5.7) - 0.5) * (d - 5)); const s = 1.4 + hash(seed + k) * 2.2; roofBox.push([px, y + 0.6, pz, s, 1.2 + hash(seed * 2 + k) * 0.8, s * (1 + hash(seed + k * 9)), yaw, 0x8e9294]); }
     if (H > 14) { const [px, pz] = at((hash(seed * 4.4) - 0.5) * w * 0.4, (hash(seed * 6.6) - 0.5) * d * 0.4); roofBox.push([px, y + 1.6, pz, 4 + hash(seed) * 3, 3.2, 3.5 + hash(seed * 2) * 3, yaw, 0x6c6a66]); }   // penthouse
-    if (!far && H > 14 && H < 50 && hash(seed * 13.3) < 0.35) { const [px, pz] = at((hash(seed * 7.7) - 0.5) * (w - 8), (hash(seed * 8.8) - 0.5) * (d - 8)); tanks.push([px, y, pz, 1.9 + hash(seed) * 0.8, 3.2]); }
+    if (!far && H > 14 && H < 50 && hash(seed * 13.3) < (style === 2 ? 0.6 : style === 0 || style === 6 ? 0 : 0.22)) { const [px, pz] = at((hash(seed * 7.7) - 0.5) * (w - 8), (hash(seed * 8.8) - 0.5) * (d - 8)); tanks.push([px, y, pz, 1.9 + hash(seed) * 0.8, 3.2]); }
     if (H > 70) {
       const [px, pz] = at(w * 0.3, -d * 0.3); dots.push([px, y + 9, pz, 0xff2010, 3.5, 1]); roofBox.push([px, y + 4.5, pz, 0.25, 9, 0.25, yaw, 0x505458]);
       for (const [p, q] of [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]]) { const [cx, cz] = at(p * (w - 1), q * (d - 1)); dots.push([cx, y + 0.6, cz, 0xff2a10, 2.2, 1]); }
@@ -462,7 +616,7 @@ export async function dressDistrict(level, A, ctx) {
           if (R.anyUV(u0 + 0.3, u1 - 0.3, v0 + 0.3, v1 - 0.3, NOBLD | BLD | LAND | DECK)) continue;
           // a library building that fits the parcel (near the route), else a procedural one filling it
           const yawOut = Math.atan2(G.a[0] * S.out[0] + G.b[0] * S.out[1], G.a[1] * S.out[0] + G.b[1] * S.out[1]);
-          const m = dr < 120 && hash(ps * 4.1) < 0.4 ? libFit(ff, dd, ps * 2.7) : null;
+          const m = dr < 120 && hash(ps * 4.1) < 0.0 ? libFit(ff, dd, ps * 2.7) : null;   // [cityv2] round 2: none (was 0.4, then 0.15: the library's plain offices read generic)
           if (m) {
             const sc = Math.min(1.08, (ff - 0.4) / m.w, (dd + 2) / m.d), fu = (m.w * sc) / 2, fd = (m.d * sc) / 2;
             const cu = pA[0] + S.t[0] * fu + S.n[0] * fd, cv = pA[1] + S.t[1] * fu + S.n[1] * fd, [x, z] = uv2w(cu, cv);
@@ -590,8 +744,9 @@ export async function dressDistrict(level, A, ctx) {
       const ang = hash(k * 1.91) * Math.PI * 2, rr = 1 + 0.12 + hash(k * 3.77) * 0.9, u = cxu + Math.cos(ang) * ru * rr, v = cxv + Math.sin(ang) * rv * rr;
       if (u > G.lo[0] && u < G.hi[0] && v > G.lo[1] && v < G.hi[1]) continue;
       const [x, z] = uv2w(u, v), w = 24 + hash(k * 5.3) * 40, d = 22 + hash(k * 6.1) * 36, tall = hash(k * 7.3), floors = tall < 0.6 ? 4 + Math.floor(tall * 20) : 18 + Math.floor((tall - 0.6) * 100);
-      const style = floors > 18 ? [0, 0, 3, 1, 5][Math.floor(hash(k * 8.8) * 5)] : [1, 2, 4, 3][Math.floor(hash(k * 8.8) * 4)];
-      fac.push([x, 11.5, z, w, floors * 3.7 + 1, d, GY, style, k + 0.25, 3.7, style === 0 ? 1.8 : 2.8, WALL[k % WALL.length], 0.2 + hash(k) * 0.25, 0, 0.4, 0]);
+      const style = floors > 18 ? [0, 0, 3, 1, 5][Math.floor(hash(k * 8.8) * 5)] : [1, 2, 4, 3, 5, 2][Math.floor(hash(k * 8.8) * 6)];   // [cityv2] LA palettes
+      fac.push([x, 11.5, z, w, floors * 3.7 + 1, d, GY, style, k + 0.25, 3.7, BAYof(style, k), palFor(style, k), style === 0 || style === 1 ? 0.12 + hash(k) * 0.18 : 0.2 + hash(k) * 0.25, 0, 0.4, 0]);
+      if (style === 5 && floors > 18) crown(x, 11.5 + floors * 3.7 + 1, z, w * 0.55, 6, d * 0.55, k, palFor(5, k), 0.8, hash(k * 2.2));
       if (floors > 22) dots.push([x, 11.5 + floors * 3.7 + 3, z, 0xff2010, 5, 1]);
     }
   }
@@ -646,8 +801,9 @@ export async function dressDistrict(level, A, ctx) {
     }
   }
   function procBuildingAt(cu, cv, w, d, y, seed) {   // a tower on the hill (procedural, set on the given level)
-    const [x, z] = uv2w(cu, cv), floors = 14 + Math.floor(hash(seed) * 26), style = [0, 0, 3, 5, 1][Math.floor(hash(seed * 2) * 5)], FH = style === 0 ? 3.9 : 3.6;
-    const H = floors * FH + 1.1; fac.push([x, y, z, w, H, d, GY, style, seed, FH, style === 0 ? 1.7 : 2.6, style === 0 ? 0x3c4650 : WALL[Math.floor(hash(seed * 3) * WALL.length)], 0.15 + hash(seed * 5) * 0.2, 0, 0.6, 0]);
+    const [x, z] = uv2w(cu, cv), floors = 14 + Math.floor(hash(seed) * 26), style = [0, 0, 3, 5, 1][Math.floor(hash(seed * 2) * 5)], FH = FHof(style, seed);
+    const H = floors * FH + 1.1; fac.push([x, y, z, w, H, d, GY, style, seed, FH, BAYof(style, seed), palFor(style, seed), 0.12 + hash(seed * 5) * 0.2, 0, 0.6, 0]);   // [cityv2]
+    if (style === 5) crown(x, y + H, z, w * 0.6, 7, d * 0.6, seed, palFor(5, seed), 0.9, hash(seed * 2.2));
     roofTop(x, y + H, z, w, d, seed, H);
   }
 
@@ -698,11 +854,12 @@ export async function dressDistrict(level, A, ctx) {
     im.receiveShadow = true; im.frustumCulled = false; im.name = 'city2:paint'; im.userData.noProbe = true; level.root.add(im);
   }
   // procedural buildings: one instanced draw
-  const facAll = fac;
+  const facAll = fac, facArr = await facadeArrays();   // [cityv2] the wall-finish texture arrays (city_facade.js)
+  if (facArr) level.updaters.push((dt, t) => facadeTick(t));
   // (two meshes: the blocks near the route, which the car's reflection probe sees, and the rest, which it does not)
   for (const [fac, far] of [[facAll.filter((f) => G.dist(f[0], f[2]) < 300), false], [facAll.filter((f) => G.dist(f[0], f[2]) >= 300), true]]) if (fac.length) {
     const geo = new THREE.BoxGeometry(1, 1, 1), n = fac.length, aB = new Float32Array(n * 4), aC = new Float32Array(n * 3), aG = new Float32Array(n * 4);
-    const im = new THREE.InstancedMesh(geo, facadeMaterial(), n);
+    const im = new THREE.InstancedMesh(geo, facArr ? facadeMaterial2(facArr, far) : facadeMaterial(), n);   // [cityv2]
     fac.forEach((f, i) => {
       M4.compose(V3.set(f[0], f[1] + f[4] / 2, f[2]), Q.setFromAxisAngle(UP, f[6]), S3.set(f[3], f[4], f[5])); im.setMatrixAt(i, M4);
       aB.set([f[7], (f[8] * 0.137) % 97, f[9], f[10]], i * 4); COL.set(f[11]).convertSRGBToLinear(); aC.set([COL.r, COL.g, COL.b], i * 3); aG.set([f[12], f[13], f[14], f[15]], i * 4);
@@ -710,6 +867,13 @@ export async function dressDistrict(level, A, ctx) {
     geo.setAttribute('aB', new THREE.InstancedBufferAttribute(aB, 4)); geo.setAttribute('aC', new THREE.InstancedBufferAttribute(aC, 3)); geo.setAttribute('aG', new THREE.InstancedBufferAttribute(aG, 4));
     im.castShadow = false; im.receiveShadow = true; im.frustumCulled = false; im.name = 'city2:buildings' + (far ? '-far' : ''); im.userData.noProbe = far; level.root.add(im);
   }
+  if (steel.length) {   // [cityv2] fire escapes: one instanced draw of black-painted steel
+    const im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0x1a1a1c, roughness: 0.55, metalness: 0.6, envMapIntensity: 0.5 }), steel.length), E3 = new THREE.Euler();
+    steel.forEach((b, i) => { E3.set(0, b[6], b[7], 'YXZ'); M4.compose(V3.set(b[0], b[1], b[2]), Q.setFromEuler(E3), S3.set(b[3], b[4], b[5])); im.setMatrixAt(i, M4); });
+    im.frustumCulled = false; im.name = 'city2:fire_escapes'; im.userData.noProbe = true; level.root.add(im);
+  }
+  if (blades.length && typeof document !== 'undefined') bladeSigns(level, blades);
+  stats.billboards = rooftopBillboards(level, boards);
   if (roofBox.length) {
     const im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ roughness: 0.8, metalness: 0.2, envMapIntensity: 0.4 }), roofBox.length);
     roofBox.forEach((b, i) => { M4.compose(V3.set(b[0], b[1], b[2]), Q.setFromAxisAngle(UP, b[6]), S3.set(b[3], b[4], b[5])); im.setMatrixAt(i, M4); im.setColorAt(i, COL.set(b[7])); });
@@ -839,4 +1003,39 @@ function mergeGeos(list) {
   const pos = [], nrm = [], idx = []; let base = 0;
   for (const g of list) { const p = g.attributes.position.array, n = g.attributes.normal.array; for (let i = 0; i < p.length; i++) { pos.push(p[i]); nrm.push(n[i]); } const ix = g.index ? g.index.array : [...Array(p.length / 3).keys()]; for (const i of ix) idx.push(i + base); base += p.length / 3; }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3)); g.setIndex(idx); return g;
+}
+
+// [cityv2] the blade signs' geometry and atlas: 8 vertical names (hotels and made-up theatres), letters in neon tubes down a
+// dark enamel panel inside a border of chaser bulbs; both faces of every sign in one merged mesh, the frames dark steel
+const BLADES = [['HOTEL', '#ff3a2a'], ['BIJOU', '#ffd23a'], ['CAMEO', '#40e0ff'], ['LYRIC', '#ff4fd8'], ['VOGUE', '#ffffff'], ['HOTEL', '#7dff6a'], ['MONARCH', '#ffb030'], ['EMBASSY', '#ff3a2a']];
+function bladeSigns(level, list) {
+  const CW = 128, CH = 1024, c = document.createElement('canvas'); c.width = CW * BLADES.length; c.height = CH; const g = c.getContext('2d');
+  BLADES.forEach(([name, col], i) => {
+    const x0 = i * CW; g.fillStyle = '#120a08'; g.fillRect(x0, 0, CW, CH); g.strokeStyle = '#3a2418'; g.lineWidth = 6; g.strokeRect(x0 + 8, 8, CW - 16, CH - 16);
+    for (let y = 24; y < CH - 16; y += 26) for (const bx of [x0 + 18, x0 + CW - 18]) { g.fillStyle = '#ffe6a0'; g.shadowColor = '#ffb040'; g.shadowBlur = 8; g.beginPath(); g.arc(bx, y, 5, 0, Math.PI * 2); g.fill(); }
+    g.shadowBlur = 0; const n = name.length, step = (CH - 120) / n, fs = Math.min(96, step * 0.82);
+    g.font = `900 ${fs}px "Arial Black", Impact, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    for (let k = 0; k < n; k++) { const cy = 60 + step * (k + 0.5); g.strokeStyle = col; g.shadowColor = col; g.shadowBlur = 18; g.lineWidth = 7; g.strokeText(name[k], x0 + CW / 2, cy); g.shadowBlur = 0; g.lineWidth = 2.5; g.strokeStyle = 'rgba(255,255,255,0.9)'; g.strokeText(name[k], x0 + CW / 2, cy); }
+  });
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+  const pos = [], uv = [], idx = [], ep = [], ei = [];
+  const slab = (pts) => { const k = ep.length / 3; for (const p of pts) ep.push(...p); for (const [a, b, c2, d] of [[0, 2, 4, 6], [1, 7, 5, 3], [0, 1, 3, 2], [4, 5, 7, 6], [2, 3, 5, 4], [6, 7, 1, 0]]) ei.push(k + a, k + b, k + c2, k + a, k + c2, k + d); };
+  for (const b of list) {
+    const ax = Math.cos(b.yaw), az = -Math.sin(b.yaw), nx = Math.sin(b.yaw), nz = Math.cos(b.yaw), W = 1.3, T = 0.22, u0 = b.k / BLADES.length, u1 = (b.k + 1) / BLADES.length;
+    // the sign stands out from the wall along the front's normal (n); its two faces look along the street (+-a)
+    const P = (dn, dy, da) => [b.x + nx * dn + ax * da, b.y + dy, b.z + nz * dn + az * da];
+    for (const sd of [-1, 1]) {
+      const k = pos.length / 3, q = sd > 0 ? [P(-W / 2, -b.h / 2, T / 2), P(W / 2, -b.h / 2, T / 2), P(W / 2, b.h / 2, T / 2), P(-W / 2, b.h / 2, T / 2)] : [P(W / 2, -b.h / 2, -T / 2), P(-W / 2, -b.h / 2, -T / 2), P(-W / 2, b.h / 2, -T / 2), P(W / 2, b.h / 2, -T / 2)];
+      for (const p of q) pos.push(...p); uv.push(u0, 0, u1, 0, u1, 1, u0, 1); idx.push(k, k + 1, k + 2, k, k + 2, k + 3);
+    }
+    const box = (n0, n1, y0, y1, a) => slab([P(n0, y0, -a), P(n0, y0, a), P(n1, y0, -a), P(n1, y0, a), P(n1, y1, -a), P(n1, y1, a), P(n0, y1, -a), P(n0, y1, a)]);
+    box(-W / 2 - 0.06, W / 2 + 0.06, -b.h / 2 - 0.12, b.h / 2 + 0.12, T * 0.47);                 // the sign's steel case
+    for (const yy of [b.h * 0.32, -b.h * 0.32]) box(-W / 2 - 0.95, -W / 2, yy - 0.06, yy + 0.06, 0.05);   // two struts back to the wall
+  }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx);
+  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(2.2, 2.2, 2.2), toneMapped: false, fog: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
+  m.name = 'city2:blades'; m.frustumCulled = false; m.renderOrder = 3; level.root.add(m);
+  const eg = new THREE.BufferGeometry(); eg.setAttribute('position', new THREE.Float32BufferAttribute(ep, 3)); eg.setIndex(ei); eg.computeVertexNormals();
+  const em = new THREE.Mesh(eg, new THREE.MeshStandardMaterial({ color: 0x18120e, roughness: 0.6, metalness: 0.5, side: THREE.DoubleSide })); em.name = 'city2:blade_frames'; em.frustumCulled = false; level.root.add(em);
+  level.cityBlades = list.length; level.cityBladeList = list;
 }

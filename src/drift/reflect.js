@@ -107,10 +107,11 @@ const HALO_VS = /* glsl */`
   attribute vec3 instanceColor;
   #endif
   varying vec2 vUv; varying vec3 vCol;   // three declares instanceColor itself when the mesh has instance colours
+  uniform float uSize;   // [cityv2] the square's size, m (40 = the old sprite scale)
   void main(){
     vUv = uv; vCol = instanceColor;
     vec4 c = modelViewMatrix * vec4(instanceMatrix[3].xyz, 1.0);
-    c.xy += position.xy * 40.0;                                  // camera-facing square, 40 m (the old sprite scale)
+    c.xy += position.xy * uSize;                                 // camera-facing square, 40 m by default (the old sprite scale)
     gl_Position = projectionMatrix * c;
   }`;
 const HALO_FS = /* glsl */`
@@ -281,7 +282,7 @@ export class Reflections {
       g.putImageData(img, 0, 0); Reflections.haloTex = new THREE.CanvasTexture(c); Reflections.haloTex.colorSpace = THREE.SRGBColorSpace;
     }
     // [perf] one instanced camera-facing quad for all of them (was a Sprite per lamp: one draw call each, per probe face and mirror)
-    const geo = new THREE.PlaneGeometry(1, 1), mat = new THREE.ShaderMaterial({ vertexShader: HALO_VS, fragmentShader: HALO_FS, uniforms: { map: { value: Reflections.haloTex } },
+    const geo = new THREE.PlaneGeometry(1, 1), mat = new THREE.ShaderMaterial({ vertexShader: HALO_VS, fragmentShader: HALO_FS, uniforms: { map: { value: Reflections.haloTex }, uSize: { value: 40 } },
       blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false, toneMapped: false });
     const im = new THREE.InstancedMesh(geo, mat, lamps.length), M = new THREE.Matrix4(), c = new THREE.Color();
     lamps.forEach((l, i) => { M.makeTranslation(l.position.x, l.position.y, l.position.z); im.setMatrixAt(i, M); im.setColorAt(i, c.copy(l.color).multiplyScalar(2.2 * k)); });
@@ -290,7 +291,10 @@ export class Reflections {
     if (k > 0) { this.level.root.add(im); this.halos.push(im); }
     // [lights] the main view's halo for every lamp the post halo pass does not cover: the same sprite as the reflections', weighted
     // 1 - the lamp's halo weight in the pass (pipe.pickLamps sets l._hw), so a lamp's halo looks the same whichever draws it
-    { const kh = env.halo ?? 0, mh = new THREE.InstancedMesh(geo, mat.clone(), lamps.length), base = [];
+    // [cityv2] env.haloSprite [size m, gain]: a map can make these tighter. Night City: dozens of 40 m additive squares down a
+    // straight stacked into an orange fog wall (dev/cityv2_haze2.js bisect); a clear night shows small glows round the heads
+    { const hs = env.haloSprite || [40, 1], kh = (env.halo ?? 0) * hs[1], mm = mat.clone(); mm.uniforms = { map: { value: Reflections.haloTex }, uSize: { value: hs[0] } };
+      const mh = new THREE.InstancedMesh(geo, mm, lamps.length), base = [];
       lamps.forEach((l, i) => { M.makeTranslation(l.position.x, l.position.y, l.position.z); mh.setMatrixAt(i, M); base.push(c.copy(l.color).multiplyScalar(2.2 * kh).clone()); mh.setColorAt(i, base[i]); });
       mh.computeBoundingSphere(); if (mh.boundingSphere) mh.boundingSphere.radius += 30;
       mh.layers.set(FOLIAGE_LAYER); mh.raycast = () => {}; mh.name = 'MainHaloSprites'; mh.castShadow = mh.receiveShadow = false; mh.renderOrder = 5;   // (FOLIAGE_LAYER: main view only; never cast)

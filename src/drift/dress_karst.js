@@ -17,8 +17,8 @@ export async function dressKarst(level, A) {
   const tr = level.track, road = level.road, T = level.terrain, tags = (n) => merge((tr.tags || []).filter((g) => g.tag === n));
   const stats = level.karst = { t0: performance.now() };
   const floor = KARST_FLOOR, floorAt = (x, z) => karstFloor(x, z, floor);
-  const [rock, lichen, moss] = await Promise.all(['karst_rock', 'karst_lichen', 'karst_moss'].map((n) => A.loadTexSet(n)));
-  const tex = { rock, lichen, moss };
+  const [rock, lichen, moss, det] = await Promise.all(['karst_rock', 'karst_lichen', 'karst_moss', 'karst_rockd'].map((n) => A.loadTexSet(n, { aniso: 12 })));   // [karstv2] + the close-up detail scan
+  const tex = { rock, lichen, moss, det };
   const mRock = rockMaterial(tex, { floor }), mCanopy = canopyMaterial(), mCanopyF = canopyMaterial({ comp: true });
   const hero = [], heroCols = [], heroCrowns = [];   // { x, z, r } footprints the field keeps clear of; [karst4] heroCrowns: { x, z, yT, surf, brow, spots, spill } the forested tops near the road
   const addMesh = (geo, mat, name, cast = true) => { const m = new THREE.Mesh(geo, mat); m.name = name; m.castShadow = cast; m.receiveShadow = true; level.root.add(m); return m; };
@@ -101,8 +101,8 @@ export async function dressKarst(level, A) {
     // [karst4] the crown: the trees' spots once per shape; the near cap and the far one (the impostor past the trees' range)
     // are the same blobs, so the silhouette holds from the road to the mist
     const surf = (th, d) => natR(G, R0, th, H0 - d, 0, H0), brow = G.brow, spots = interleave(crownSpots(surf, brow, 300 + v, { n: 52, spill: 0.22, spillDepth: 16 }), 300 + v);
-    const capN = crownGeo(surf, brow, spots, 300 + v, { detail: 1, J: Math.round(JN * 0.6), rings: 6, spillDepth: 16, hang: Math.round(30 * LK), blobK: 0.45, shade: 0.7, oy: H0 }), capF = crownGeo(surf, brow, spots, 300 + v, { detail: 0, J: 20, rings: 3, spillDepth: 16, hang: 16, blobK: 0.95, oy: H0 });
-    variants.push({ G, surf, brow, spots, rimR: near0.rim.reduce((a, q) => a + q[1], 0) / near0.rim.length, near: near.geo, far: far.geo, cap: mergeGeos([capN, ...crownCaps(4), ledgeGeo(G, R0, 0, H0, 500 + v, { rate: 1.2, max: Math.round(200 * LK), top: H0 - brow * 0.6 })]), capFar: mergeGeos([capF, ...crownCaps(2), ledgeGeo(G, R0, 0, H0, 500 + v, { rate: 0.7, max: 70, top: H0 - brow * 0.6 })]) });
+    const capN = crownGeo(surf, brow, spots, 300 + v, { detail: 1, J: Math.round(JN * 0.6), rings: 6, spillDepth: 16, hang: Math.round(30 * LK), blobK: 0.45, shade: 0.7, oy: H0 }), capF = crownGeo(surf, brow, spots.slice(0, 30), 300 + v, { detail: 0, J: 20, rings: 3, spillDepth: 16, hang: 8, blobK: 1.05, oy: H0 }), capP = crownGeo(surf, brow, spots.slice(0, 14), 300 + v, { detail: 0, J: 14, rings: 2, spillDepth: 16, hang: 0, blobK: 1.2, oy: H0 });   // [karstv2] far caps: 30 crowns (they were 3x the far rock's triangles); the probe's: 14
+    variants.push({ G, surf, brow, spots, rimR: near0.rim.reduce((a, q) => a + q[1], 0) / near0.rim.length, near: near.geo, far: far.geo, cap: mergeGeos([capN, ...crownCaps(4), ledgeGeo(G, R0, 0, H0, 500 + v, { rate: 1.2, max: Math.round(200 * LK), top: H0 - brow * 0.6 })]), capFar: mergeGeos([capF, ...crownCaps(2), ledgeGeo(G, R0, 0, H0, 500 + v, { rate: 0.7, max: 28, top: H0 - brow * 0.6 })]), capProbe: capP });
   }
   const R = rng(4242), list = [];
   // q: { x, z, r (footprint), sc (across), ys (height share of H0), y (base) }
@@ -174,6 +174,13 @@ export async function dressKarst(level, A) {
     g.near.name = 'karst:field-near'; g.far.name = 'karst:field-far';
     g.mats = g.items.map((q) => { M4.compose(V3.set(q.x, q.y, q.z), Q.setFromAxisAngle(UP, q.yaw), SC.set(q.sc, q.ys, q.sc)); return M4.clone(); });
     g.items.forEach((q, i) => { COL.setScalar(q.tint); });
+    // [karstv2] the car's reflection probe sees every column through its far version (reflect.js layers): the near
+    // columns' full detail cost ~3.8 M triangles in each probe face (docs/PERF.md)
+    g.near.userData.noProbe = g.nearCap.userData.noProbe = g.far.userData.noProbe = g.farCap.userData.noProbe = true;
+    g.probe = g.mk(g.v.far, mRock, n, false); g.probeCap = g.mk(g.v.capProbe, mCanopyF, n, false);
+    g.probe.userData.probeOnly = g.probeCap.userData.probeOnly = true; g.probe.name = 'karst:field-probe'; g.probeCap.name = 'karst:field-probe-cap';
+    g.items.forEach((q, i) => { g.probe.setMatrixAt(i, g.mats[i]); g.probeCap.setMatrixAt(i, g.mats[i]); COL.setScalar(q.tint); g.probe.setColorAt(i, COL); g.probeCap.setColorAt(i, COL.setScalar(0.85 + (q.tint - 0.86) * 0.8)); });
+    g.probe.count = g.probeCap.count = n;
   }
   // ---------------------------------------------------------------- forests on the crowns of the columns near the road
   // (real trees, with the clustered far versions instProp makes; on the dome, thinning toward the brow)
@@ -187,6 +194,33 @@ export async function dressKarst(level, A) {
     });
     stats.crownTrees = 0;
     for (let k = 0; k < CROWN_KINDS.length; k++) if (lists[k] && lists[k].length) stats.crownTrees += await instProp(level, A, CROWN_KINDS[k][0], lists[k], { chunk: true, far: Math.round((LK < 0.9 ? 820 : 1300) * LK), lodDist: Math.round(150 * LK), cast: false, lod: CROWN_KINDS[k][8] || undefined }).catch(() => 0);
+  }
+  // ---------------------------------------------------------------- [karstv2] the massif's forest canopy
+  // Seen from the bridges, the coils and any high camera the plateau read as bald turf with a few trees. Out past the road's
+  // own trees and scatter (22 m), every gentle slope on the massif carries a closed canopy: lumpy crowns 10-19 m across (overlapping) in
+  // the forest material, chunked for culling (cheap: 20 triangles a crown, no shadows).
+  if (T && T.height && S) {
+    const RF = rng(4711), step = 12.5 / Math.sqrt(Math.min(1, LK + 0.1)), CH = 360, chunks = new Map(), ico = new THREE.IcosahedronGeometry(1, 0), ip = ico.attributes.position;
+    let nb = 0;
+    for (let z = S.oz + 4; z < S.oz + (S.h - 1) * S.cell - 4; z += step) for (let x = S.ox + 4; x < S.ox + (S.w - 1) * S.cell - 4; x += step) {
+      const px = x + (RF() - 0.5) * step * 0.9, pz = z + (RF() - 0.5) * step * 0.9, h = T.height(px, pz);
+      if (!(h > floorAt(px, pz) + 70)) continue;
+      const gx = T.height(px + 3, pz) - T.height(px - 3, pz), gz = T.height(px, pz + 3) - T.height(px, pz - 3); if (Math.hypot(gx, gz) / 6 > 0.75) continue;   // the faces stay rock
+      if (roadDist(px, pz, 24) < 22) continue;
+      const r = 6.5 + RF() * 5, fl = 0.45 + RF() * 0.25, sh = 0.26 + RF() * 0.34, key = Math.floor(px / CH) * 1000 + Math.floor(pz / CH), rot = RF() * TAU0;
+      let c = chunks.get(key); if (!c) chunks.set(key, (c = { pos: [], col: [] }));
+      for (let i = 0; i < ip.count; i++) {
+        const vx = ip.getX(i), vy = ip.getY(i), vz = ip.getZ(i), k = 0.75 + 0.5 * fbm2(vx * 1.7 + px * 0.3, vz * 1.7 + vy + pz * 0.3, 2), cr = Math.cos(rot), sr = Math.sin(rot);
+        const ax = (vx * cr - vz * sr) * r * k, az = (vx * sr + vz * cr) * r * k, ay = vy * r * fl * k;
+        c.pos.push(px + ax, h + r * fl * 0.55 + ay, pz + az); const a = sh * (0.55 + 0.45 * (vy * 0.5 + 0.5)); c.col.push(a, a, a);
+      }
+      nb++;
+    }
+    for (const c of chunks.values()) {
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(c.pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c.col, 3)); g.computeVertexNormals(); g.computeBoundingSphere();
+      addMesh(g, mCanopy, 'karst:massif-canopy', false).userData.noProbe = true;   // (the car's probe sees the terrain's own green there)
+    }
+    stats.massifCanopy = nb;
   }
   // ---------------------------------------------------------------- plants rooted in every ledge and cleft
   {
@@ -215,19 +249,46 @@ export async function dressKarst(level, A) {
     stats.cling = await clingPlants(level, A, cling, { far: Math.round(430 * Math.min(1, LK + 0.1)) }).catch((e) => { console.warn('[karst] cling plants failed', e); return 0; });
   }
   // ---------------------------------------------------------------- mist banks in the open air between the columns
+  // [karstv2] banks at a few preferred heights (a low blanket on the floor, the middle layer through the columns, a broken
+  // high layer under the bridges), wisps rising out of the gorges, collars of mist round the columns (karst_mist.js kinds)
   {
-    const RM = rng(919), cards = [], quality = (level.q && level.q.name) || 'high';
-    const want = Math.round(200 * Math.min(1, LK));
-    for (let k = 0; k < 4000 && cards.length < want; k++) {
-      const x = b.minX - 1200 + RM() * (b.maxX - b.minX + 2400), z = b.minZ - 1200 + RM() * (b.maxZ - b.minZ + 2400), fl = floorAt(x, z), side = sideAt(x, z);
-      if (side !== null && side > fl + 60) continue;
-      let gap = 140; for (const q of list) { const d = Math.hypot(x - q.x, z - q.z) - q.r * 0.8; if (d < gap) gap = d; } for (const h of hero) gap = Math.min(gap, Math.hypot(x - h.x, z - h.z) - h.r * 0.75);
-      if (gap < 22) continue;
-      const y = fl + 25 + Math.pow(RM(), 1.6) * 250, r = Math.min(110, gap * 1.05) * (0.7 + RM() * 0.4);
-      cards.push({ x, y, z, r, seed: RM(), flat: 0.3 + RM() * 0.25 });
+    const RM = rng(919), cards = [], LKm = Math.min(1, LK);
+    const gapAt = (x, z, lim = 160) => { let gap = lim; for (const q of list) { const d = Math.hypot(x - q.x, z - q.z) - q.r * 0.8; if (d < gap) gap = d; } for (const h of hero) gap = Math.min(gap, Math.hypot(x - h.x, z - h.z) - h.r * 0.75); return gap; };
+    const spot = () => { const x = b.minX - 1200 + RM() * (b.maxX - b.minX + 2400), z = b.minZ - 1200 + RM() * (b.maxZ - b.minZ + 2400), fl = floorAt(x, z), side = sideAt(x, z); return (side !== null && side > fl + 60) ? null : { x, z, fl }; };
+    const nBank = Math.round(190 * LKm), nWisp = Math.round(110 * LKm), nWrap = Math.round(300 * LKm);
+    for (let k = 0, n = 0; k < 5000 && n < nBank; k++) {
+      const p = spot(); if (!p) continue; const gap = gapAt(p.x, p.z) - 10; if (gap < 20) continue;   // (10 m: the banks sway on the wind)
+      const u = RM(), y = u < 0.4 ? p.fl + 18 + RM() * 45 : u < 0.82 ? 236 + RM() * 70 : 360 + RM() * 60;
+      const r = Math.min(150, gap) * (0.6 + RM() * 0.45);
+      cards.push({ x: p.x, y, z: p.z, r, seed: RM(), flat: u < 0.4 ? 0.2 + RM() * 0.15 : 0.22 + RM() * 0.3, kind: 0, op: 0.7 + RM() * 0.5 }); n++;
     }
-    karstMist(level, cards, { opacity: 0.55 });
-    stats.mist = cards.length;
+    for (let k = 0, n = 0; k < 4000 && n < nWisp; k++) {
+      const p = spot(); if (!p) continue; const gap = gapAt(p.x, p.z, 60); if (gap < 12) continue;
+      const r = Math.min(40, gap * 0.85) * (0.6 + RM() * 0.4), flat = 2.0 + RM() * 1.8;
+      cards.push({ x: p.x, y: p.fl + r * flat * (0.75 + RM() * 0.5), z: p.z, r, seed: RM(), flat, kind: 1, op: 0.45 + RM() * 0.35 }); n++;
+    }
+    // the collars: columns within sight of the road, standing clear of their neighbours (the card stands out toward the
+    // camera by the column's widest radius; a neighbour inside the card's reach would cut it)
+    const cand = list.filter((q) => !q.far && !q.sat && roadDist(q.x, q.z, 2600) < 2600);
+    for (let i = cand.length - 1; i > 0; i--) { const j = Math.floor(RM() * (i + 1)); [cand[i], cand[j]] = [cand[j], cand[i]]; }
+    let nw = 0;
+    for (const q of cand) {
+      if (nw >= nWrap) break;
+      const Rc = R0 * q.sc, push = Rc * 1.4 + 5, top = q.y + H0 * q.ys * 0.92;
+      let clear = true; for (const o of list) { if (o === q) continue; const d = Math.hypot(o.x - q.x, o.z - q.z); if (d < Rc * 2.6 + o.r * 0.75 + push) { clear = false; break; } }
+      if (!clear) continue;
+      for (let c = 0, nc = RM() < 0.35 ? 2 : 1; c < nc; c++) {
+        const lo = q.y + 30, hi = Math.min(top - 25, 430); if (hi < lo + 10) break;
+        const u = RM(), y = u < 0.5 ? Math.min(hi, Math.max(lo, 236 + RM() * 70)) : lo + RM() * (hi - lo);
+        cards.push({ x: q.x, y, z: q.z, r: Rc * (1.7 + RM() * 0.9), seed: RM(), flat: 0.16 + RM() * 0.16, kind: 2, push, op: 0.65 + RM() * 0.35 }); nw++;
+      }
+    }
+    for (const h of hero) {   // the road's pillars: collars below the road
+      const fl = floorAt(h.x, h.z); if (h.r < 20) continue;
+      for (const y of [fl + 40 + RM() * 40, 250 + RM() * 50]) cards.push({ x: h.x, y, z: h.z, r: h.r * (1.1 + RM() * 0.4), seed: RM(), flat: 0.2 + RM() * 0.12, kind: 2, push: h.r * 0.8 + 4, op: 0.8 });
+    }
+    karstMist(level, cards, { opacity: 0.6 });
+    stats.mist = cards.length; stats.mistKinds = [0, 1, 2].map((kd) => cards.filter((c) => c.kind === kd).length);
   }
   const NEAR = Math.round(480 * Math.min(1, LK + 0.1)); let tAcc = 1;
   const resort = (cam) => {
@@ -247,7 +308,7 @@ export async function dressKarst(level, A) {
   level.updaters.push((dt, t, cam) => { tAcc += dt || 0.016; if (!cam) return; if (tAcc > 0.5 || cam.position.distanceTo(last) > 60) { tAcc = 0; last.copy(cam.position); resort(cam.position); } });
   resort(new THREE.Vector3(tr.x(road.sStart), 0, tr.z(road.sStart)));
   // [karst] the cloud bands drift with the wind (atmos.js uAtBandW)
-  { const { ATMOS } = await import('../run/atmos.js'); const W = ATMOS.uniforms.uAtBandW; level.updaters.push((dt, t) => { if (W) W.value.set((t || 0) * 2.2, (t || 0) * 0.9, W.value.z, 0); }); }
+  { const { ATMOS } = await import('../run/atmos.js'); const W = ATMOS.uniforms.uAtBandW; level.updaters.push((dt, t) => { if (W) W.value.set((t || 0) * 2.2, (t || 0) * 0.9, W.value.z, W.value.w); }); }
   stats.tags = merge(tr.tags || []).length && ['ledge', 'ladder', 'arch', 'gate', 'needle', 'spiral', 'viaduct', 'wrap', 'sky'].map((n) => [n, ...tags(n).map((g) => [Math.round(g.s0 - road.sStart), Math.round(g.s1 - road.sStart)])]);
   stats.ms = Math.round(performance.now() - stats.t0); delete stats.t0;
   console.log('[karst] scenery', JSON.stringify(stats));

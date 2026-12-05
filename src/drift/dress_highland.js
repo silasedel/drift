@@ -20,6 +20,8 @@ import { highlandRail, wallAt } from './maps_highland.js';
 import { hash, instProp } from './dress_kit.js';
 import { farMountains } from './far_scenery.js';
 import { cableGeo } from './dress_util.js';
+import { buildDonan, buildHerds } from './highland_life.js';   // [bgv2]
+import { buildMoor } from './highland_moor.js';   // [bgv2]
 export { HIGHLAND_NATURE };
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -45,15 +47,19 @@ export async function dressHighland(level, A) {
   stone.name = 'highland:drystone'; moss.name = 'highland:mossstone';
   try { stats.bridges = buildBridges(level, moss, stone); } catch (e) { console.warn('[highland] bridges', e); }
   try { stats.dykes = buildDykes(level, stone); } catch (e) { console.warn('[highland] dykes', e); }
-  try { stats.castle = buildCastle(level, moss, lochY); } catch (e) { console.warn('[highland] castle', e); }
+  try { stats.castle = await buildDonan(level, lochY); } catch (e) { console.warn('[highland] donan', e); }   // [bgv2] Eilean Donan (the user's scan); the procedural ruin if it fails
+  try { if (!stats.castle) stats.castle = buildCastle(level, moss, lochY); } catch (e) { console.warn('[highland] castle', e); }
   try { stats.bothy = buildBothy(level, moss); } catch (e) { console.warn('[highland] bothy', e); }
   try { stats.cairn = await buildCairn(level, A); } catch (e) { console.warn('[highland] cairn', e); }
-  try { stats.sheep = buildSheep(level, lochY); } catch (e) { console.warn('[highland] sheep', e); }
+  try { stats.herds = await buildHerds(level, lochY); } catch (e) { console.warn('[highland] herds', e); }   // [bgv2] animated cattle and sheep (highland_life.js)
+  try { if (!stats.herds || !stats.herds.sheep) stats.sheep = buildSheep(level, lochY); } catch (e) { console.warn('[highland] sheep', e); }
   try { stats.bracken = await buildBracken(level, A, lochY); } catch (e) { console.warn('[highland] bracken', e); }
+  try { stats.moor = await buildMoor(level, lochY); } catch (e) { console.warn('[highland] moor', e); }   // [bgv2] heather / bracken / moor-grass cards from the user's atlas
   try { stats.groves = await buildGroves(level, A, lochY); } catch (e) { console.warn('[highland] groves', e); }
   try { stats.boulders = await buildBoulders(level, A, lochY); } catch (e) { console.warn('[highland] boulders', e); }
-  try { if (stats.castle) stats.castle.rocks = await castleRocks(level, A, stats.castle, lochY); } catch (e) { console.warn('[highland] islet rocks', e); }
-  try { stats.ranges = !!farMountains(level, { foot: 320, peak: 1250, tree: 160, snow: 1e6, forest: 0x2b2a20, forest2: 0x3a3524, meadow: 0x4f5032, rock: 0x4e5054, air: 2400, seed: 5.3 }); } catch (e) { console.warn('[highland] ranges', e); }
+  try { if (stats.castle && !stats.castle.model) stats.castle.rocks = await castleRocks(level, A, stats.castle, lochY); } catch (e) { console.warn('[highland] islet rocks', e); }
+  try { stats.ranges = !!farMountains(level, { foot: 320, peak: 1250, tree: 160, snow: 1e6, forest: 0x1f2618, forest2: 0x302a20, meadow: 0x3f3e29, rock: 0x4c4e50, rock2: 0x36383a, seed: 5.3, strata: 0, mottle: [0x3a2c2c, 0x2f3a22, 260],
+    fog: 1, rect: true, shore: Number.isFinite(lochY) ? { y: lochY, band: 5 } : null, mirror: Number.isFinite(lochY) ? { y: lochY } : null }); } catch (e) { console.warn('[highland] ranges', e); }   // [bgv2] the far shores in the map's own air (fog: 1), a wet line at the water
   try { stats.fog = hillFog(level); } catch (e) { console.warn('[highland] hill fog', e); }
   try { stats.signs = ukSigns(level); } catch (e) { console.warn('[highland] signs', e); }
   try { stats.lochans = lochans(level, lochY); } catch (e) { console.warn('[highland] lochans', e); }
@@ -560,7 +566,12 @@ function bogPools(level, lochY) {
     for (let i = 0; i < NS; i++) idx.push(b, b + 1 + (i + 1) % NS, b + 1 + i);
     N++;
   }
-  if (N) addMesh(level, geo(pos, uv, idx, pos.map((_, i) => (i % 3 === 1 ? 1 : 0))), burnMat(), 'highland:bogpools', false);
+  // [bgv2] a soft edge: the peat water thins to nothing at the rim (a hard black disc read as a hole from any high view)
+  if (N) { const g = geo(pos, uv, idx, pos.map((_, i) => (i % 3 === 1 ? 1 : 0))), nv = pos.length / 3, ca = new Float32Array(nv * 4), NS = 18;
+    for (let v = 0; v < nv; v++) { const ring = v % (NS + 1) !== 0; ca.set([1, 1, 1, ring ? 0.0 : 0.9], v * 4); }
+    g.setAttribute('color', new THREE.BufferAttribute(ca, 4));
+    const m = burnMat().clone(); m.vertexColors = true; m.transparent = true; m.depthWrite = false; m.color.set(0x2c2218); m.roughness = 0.12; m.name = 'highland:bogpools';
+    const o = addMesh(level, g, m, 'highland:bogpools', false); o.renderOrder = 1; }
   return N;
 }
 // the fall line down the headwall beside the Ladder (a waterfall was drawn here; see below)

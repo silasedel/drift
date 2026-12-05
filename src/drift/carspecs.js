@@ -20,7 +20,7 @@ export const CAR_REAL = {
   s2000: {lock:35.5,ratio:13.8,wf:0.5,wF:205,wR:225,cmp:"summer",kg:1250,diff:"torsen"},
   s14rb: {lock:44.1,ratio:15,wf:0.55,wF:205,wR:205,cmp:"summer",kg:1240,diff:"2way",kit:52},
   ae86: {lock:40.6,ratio:16,wf:0.53,wF:185,wR:185,cmp:"old",kg:940,diff:"2way",kit:52},
-  s13: {lock:44.4,ratio:15,wf:0.55,wF:205,wR:205,cmp:"old",kg:1240,diff:"2way",kit:52},
+  s13: {lock:44.4,ratio:15,wf:0.55,wF:205,wR:205,cmp:"old",kg:1240,diff:"clutch"},   // [uiv2] the starter: stock street 180SX (no angle kit, a used-market LSD); a hand edit matching docs/car_specs.json (a full dev/carspecs.mjs run would also rewrite other cars: the generated file and the generator have drifted)
   e30: {lock:37.3,ratio:19.6,wf:0.53,wF:205,wR:205,cmp:"old",kg:1200,diff:"lsd25"},
   fc3s: {lock:40.9,ratio:15,wf:0.51,wF:205,wR:205,cmp:"old",kg:1290,diff:"2way",kit:52},
   gr86: {lock:38.6,ratio:13.5,wf:0.53,wF:215,wR:215,cmp:"uhp",kg:1275,diff:"2way",kit:52},

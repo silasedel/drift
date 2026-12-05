@@ -130,9 +130,9 @@ GROUND.sakura = { ...GROUND.valley, scree3: true, rockLo: 0.31, rockHi: 0.45,   
   water: { shallow: 0x2e5a60, deep: 0x0c2634, bed: 0x3a3a34, foam: 0xdfe4e4, wall: 0x3a3c3a, flow: 0 } }; LAYERS.sakura = LAYERS.valley; REAL_PAL.sakura = REAL_PAL.valley;   // [td] sakura pass: the valley's green slopes
 // [karst] Karst Peaks: the massif in the same pale quartz sandstone as the pillars (karst_cliff), stepped in vertical bands with
 // wooded benches between (shape), lush wet green turf and leaf litter on the benches, no snow dust
-GROUND.karst = { ...GROUND.valley, sets: ['karst_cliff', 'scree', 'grass', 'verge', 'gravel_pale', 'forest_floor'], scree3: true, rockLo: 0.3, rockHi: 0.44,
+GROUND.karst = { ...GROUND.valley, sets: ['karst_cliff', 'scree', 'grass', 'verge', 'gravel_pale', 'forest_floor'], scree3: true, rockLo: 0.27, rockHi: 0.5,   // [karstv2] a wider rock/scree blend (the cut banks' toe read as a saw-tooth of triangles)
   tint: [[0.7, 0.74, 0.68], [0.66, 0.7, 0.62], [0.6, 0.84, 0.46], [0.78, 0.84, 0.72], [0.86, 0.86, 0.84], [0.9, 1.0, 0.8]],
-  varA: [0.9, 1.04, 0.72], varB: [0.76, 0.94, 0.7], shoulder: [1.6, 1.8], streak: 0.8, wet: 0.8, litter: 0.8, normal: 1.15,
+  varA: [0.9, 1.04, 0.72], varB: [0.76, 0.94, 0.7], shoulder: [1.6, 1.8], streak: 0.8, wet: 0.8, litter: 0.8, normal: 1.45, rockVar: true,   // [karstv2] deeper relief, tone drift / beds / seeps on the faces (the scanned rock)
   shape: { band: 38, benchGrade: 0.45, benchShare: 0.36, banded: 0.55, warp: 40, tilt: 0.03, flute: 2.4, fluteGap: 11, gully: 9, steepLo: 0.45, steepHi: 1.0, rough: 0.5, ribs: [4, 38, 8, 1.4] },
   water: { shallow: 0x2e5a50, deep: 0x0c2a26, bed: 0x3a3a34, foam: 0xdfe4e4, wall: 0x3a3c3a, flow: 0.4 } }; LAYERS.karst = LAYERS.valley; REAL_PAL.karst = REAL_PAL.valley;
 // [city2] night city: what little terrain still shows near the road at street level (inside corners, under the closures) is
@@ -154,9 +154,10 @@ GROUND.outback = { ...GROUND.valley,
   // and grey-brown rubble below them; red shows on the cuts and eroded banks (rock / scree on the steep ground) only
   sets: ['koora_cliff', 'koora_scree', 'gold_grass', 'verge', 'desert_gravel', 'forest_floor'],
   tile: [8, 3.4, 2.8, 3.4, 2.4, 3.0],
-  tint: [[1.03, 0.95, 0.88], [1.04, 0.9, 0.8], [1.03, 0.99, 0.86], [1.02, 0.9, 0.78], [1.0, 0.95, 0.9], [0.86, 0.82, 0.76]],
-  // large, soft macro drift only (bleached / a shade darker and greyer), patches of bare earth kept thin
-  varA: [1.06, 1.03, 0.95], varB: [0.88, 0.86, 0.8], rockLo: 0.42, rockHi: 0.6, scree: 0.7, alt: 0.42, shoulder: [1.1, 1.3], litter: 0.75, normal: 1.35, wet: 0, water: undefined,
+  // [koora2] richer (the user: "very light"): ochre-red cuts and rubble, deep golden cured grass, red-brown bare earth, darker litter
+  tint: [[0.98, 0.82, 0.7], [1.0, 0.78, 0.64], [0.96, 0.88, 0.64], [1.02, 0.76, 0.58], [0.94, 0.82, 0.7], [0.74, 0.64, 0.54]],
+  // large, soft macro drift (bleached straw / a darker, redder shade), patches of bare earth kept thin
+  varA: [1.06, 1.02, 0.9], varB: [0.8, 0.72, 0.64], rockLo: 0.42, rockHi: 0.6, scree: 0.7, alt: 0.42, shoulder: [1.1, 1.3], litter: 0.75, normal: 1.35, wet: 0, water: undefined,
   shape: { band: 9, benchGrade: 0.5, benchShare: 0.5, banded: 0.35, warp: 30, tilt: 0.03, flute: 0.8, fluteGap: 8, gully: 4, steepLo: 0.45, steepHi: 0.9, rough: 0.35 } };
 LAYERS.outback = LAYERS.redrock; REAL_PAL.outback = REAL_PAL.redrock;
 // [highland] Highland Pass: tawny moor grass, heather on the slopes and in drifts, lichen-grey gneiss on the crags and cuts, grey

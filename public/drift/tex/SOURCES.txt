@@ -43,12 +43,14 @@ desert_pave    1024px  tile 3 m  <- Poly Haven dry_ground_rocks, warmed  [desert
 mud_cracked    1024px  tile 3.5 m  <- Poly Haven mud_cracked_dry_03, warmed  [cracked clay pans]
 desert_gravel  1024px  tile 2.4 m  <- Poly Haven rock_04  [coarse grit, road shoulders]
 
-Karst Peaks (tools/env/scripts/build_karst_tex.py; Poly Haven CC0, https://polyhaven.com/a/<name>, 2K JPG) [karst]:
-karst_rock     2048px  tile 19 m (biplanar)  <- Poly Haven cliff_side, recoloured to pale grey-buff quartz sandstone  [the pillars]
-karst_cliff    1024px  terrain layer 0        <- the same at terrain size (+ _h from its displacement)  [the massif faces]
-karst_lichen   1024px                          <- Poly Haven lichen_rock, darkened  [wet streaks on the pillars]
-karst_moss     1024px                          <- Poly Haven mossy_rock  [moss on ledges and toward the damp foot]
-karst_stone    2048px  tile 2.6 m             <- Poly Haven japanese_stone_wall, cooler grey  [the stone arch bridge, parapets, curbs]
+Karst Peaks v2 (tools/env/scripts/build_karst_tex2.py; Poly Haven CC0, https://polyhaven.com/a/<name>, 4K/2K JPG sources) [karstv2]:
+karst_rock     2048px  tile 16 m (biplanar, anti-tiled)  <- Poly Haven aerial_rocks_02 (4K), moss toned to a damp deep green  [the pillars: macro layer]
+karst_rockd    2048px  tile 3.6 m (near only)            <- Poly Haven rock_face_03, neutral grey  [the pillars: close-up detail layer]
+karst_cliff    1024px  terrain layer 0        <- aerial_rocks_02 at terrain size (+ _h from its displacement)  [the massif faces]
+karst_lichen   1024px                          <- Poly Haven lichen_rock, darkened  [wet streaks on the pillars] (build_karst_tex.py)
+karst_moss     1024px                          <- Poly Haven mossy_rock  [moss on ledges and toward the damp foot] (build_karst_tex.py)
+karst_stone    2048px  tile 4.2 m             <- Poly Haven castle_wall_varriation, rust toned to grey-green  [the arch's spandrels, gate walls]
+karst_ashlar   2048px  tile 2.4 m             <- Poly Haven stone_wall_04, weathered grey granite  [voussoirs, coping, balustrades, curbs]
 
 Vineyard Hills [vine] (downloaded Dec 5 2026 to /Users/silasedel/dw_overnight/downloads/vine, all CC0):
 vine_stone     1024px  tile 2.2 m  <- Poly Haven stone_wall (https://polyhaven.com/a/stone_wall)  [dry-stone rubble walls]
@@ -83,3 +85,8 @@ ringdeck       2048px  tile 16 m  <- ambientCG MetalPlates013 (CC0, https://ambi
 ringwall       2048px  tile 12 m  <- ambientCG Concrete034 (CC0, https://ambientcg.com/view?id=Concrete034) + generated plating, seams, grime streaks (build_ring_tex.py)  [THE RING walls]
 # [polishU] Night City polish
 city_brick     2048px  tile 2.2 m  <- Poly Haven red_brick_03 (CC0), https://polyhaven.com/a/red_brick_03 (2K JPG: diff, nor_gl, arm; normal / arm at 1024px)  [the shop rows' back buildings]
+city_facade_alb / city_facade_nrm  [cityv2] Night City's procedural facades: vertical strips of 1024 px layers, loaded as texture arrays (src/drift/city_facade.js)
+  alb layers: 0 city_brick (Poly Haven red_brick_03, CC0, above) | 1 Poly Haven large_sandstone_blocks_01 (CC0) https://polyhaven.com/a/large_sandstone_blocks_01
+              2 Poly Haven precast_concrete_wall (CC0) https://polyhaven.com/a/precast_concrete_wall | 3 Poly Haven white_stucco_02 (CC0) https://polyhaven.com/a/white_stucco_02
+              4 / 5 the user's Southline library: public/assets/models/shops/shutter_plain.webp, shutter_graffiti.webp (<- Models/Storefronts/Shutter 1)
+  nrm layers: 0-3 the same four materials' OpenGL normal maps (1k)

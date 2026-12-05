@@ -29,6 +29,8 @@ async function page(ctxOpts = {}, name = 'A') {
   p.on('response', (r) => { if (r.status() >= 400) log.bad.push(`[${name}] ${r.status()} ${r.url().replace(BASE, '')}`); });
   return { ctx, p, log, lb };
 }
+// [uiv2] career.js ECONOMY_ON: false = no money (every car owned, parts / paint free): the checks follow the flag
+const econ = (p) => p.evaluate(async () => (await import('/src/drift/career.js')).ECONOMY_ON);
 const shot = async (p, n) => { fs.writeFileSync(`${OUT}/${n}.jpg`, await p.screenshot({ type: 'jpeg', quality: 86 })); };
 const toMenu = async (p) => {
   await p.waitForFunction(() => window.__game && window.__game.state !== 'boot', null, { timeout: 120000 });
@@ -60,8 +62,11 @@ try {
     const named = await p.evaluate(() => !!document.querySelector('.fm-modal input.lb-in'));
     ok(named, 'fresh profile: the name prompt appears on the main menu');
     if (named) { await p.fill('.fm-modal input.lb-in', 'QA TESTER'); await p.keyboard.press('Enter'); await p.waitForTimeout(500); }
-    const st0 = await p.evaluate(() => ({ money: window.__game.career.money, car: window.__game.save.car, mode: window.__game.career.mode }));
-    ok(st0.money === 2500 && st0.car === 's13' && st0.mode === 'career', `fresh career: $${st0.money}, ${st0.car}, ${st0.mode}`);
+    const ECON = await econ(p);
+    const st0 = await p.evaluate(() => ({ money: window.__game.career.money, car: window.__game.save.car, mode: window.__game.career.mode, chips: document.querySelectorAll('.fm-money').length, first: window.__game.cars()[0].id, owned: window.__game.cars().every((c) => c.owned) }));
+    if (ECON) ok(st0.money === 2500 && st0.car === 's13' && st0.mode === 'career', `fresh career: $${st0.money}, ${st0.car}, ${st0.mode}`);
+    else ok(st0.car === 's13' && st0.mode === 'creative' && st0.chips === 0 && st0.owned, `no money: starts in ${st0.car}, mode ${st0.mode}, ${st0.chips} money chips, every car owned ${st0.owned}`);
+    ok(st0.first === 's13', `the starter leads the car list (${st0.first})`);
     await p.evaluate(() => { const M = window.__game.menus; M.push(() => M.mapsPage()); });
     await p.waitForTimeout(2500); await shot(p, 'qa_maps');
     const cols = await p.evaluate(() => [...document.querySelectorAll('.mp-col')].map((c) => ({ k: (c.querySelector('.mp-colh, .mp-col-head, h3, .mp-k') || {}).textContent || '', cards: [...c.querySelectorAll('.mp-card')].map((x) => (x.querySelector('.mp-name') || {}).textContent), art: [...c.querySelectorAll('.mp-thumb')].map((t) => t.classList.contains('has-art')), fit: [...c.querySelectorAll('.mp-card')].every((x) => { const r = x.getBoundingClientRect(); return r.bottom <= innerHeight + 1 && r.top >= 0; }) })));
@@ -79,10 +84,10 @@ try {
       await p.evaluate(() => { const g = window.__game; g.hud.show(false); }); await p.waitForTimeout(600);
       await shot(p, `qa_play_${id}`);
       const r = await finishMap(p, id); await p.waitForTimeout(2600); await shot(p, `qa_results_${id}`);
-      const want = id === 'pg' ? 0 : id === 'vine' ? 1800 + 450 : id === 'highland' ? 2250 + 560 : 200 + 450 + 800 + 1300;
+      const want = !ECON || id === 'pg' ? 0 : id === 'vine' ? 1800 + 450 : id === 'highland' ? 2250 + 560 : 200 + 450 + 800 + 1300;
       console.log(`      ${id}: pay ${JSON.stringify(r.pay && r.pay.lines)} total ${r.pay ? r.pay.total : null}, money ${m0} -> ${r.money}, best ${JSON.stringify(r.best)}, next ${r.next}`);
       ok((r.pay ? r.pay.total || 0 : 0) === want && r.money - m0 === want, `${id}: earns $${want} (got ${r.pay ? r.pay.total : 0}, balance +${r.money - m0})`);
-      ok(id === 'pg' ? !r.earn : /EARNINGS/.test(r.earn), `${id}: earnings card ${id === 'pg' ? 'absent (practice)' : 'shown'}`);
+      ok(id === 'pg' || !ECON ? !r.earn : /EARNINGS/.test(r.earn), `${id}: earnings card ${id === 'pg' ? 'absent (practice)' : ECON ? 'shown' : 'absent (no money)'}`);
       ok(id === 'pg' || !!r.best, `${id}: personal best saved`);
       ok(r.next === expectNext[id], `${id}: NEXT MAP -> ${r.next} (MAP_ORDER says ${expectNext[id]})`);
       await p.evaluate(() => window.__game.menus.leaveTo(null)); await p.waitForTimeout(1500);
@@ -96,7 +101,8 @@ try {
     ok(boards.some((t) => /VINEYARD/i.test(t)) && boards.some((t) => /HIGHLAND/i.test(t)) && boards.some((t) => /KOORA/i.test(t)) && !boards.some((t) => /PROVING/i.test(t)), 'leaderboards: Vineyard, Highland and Mount Koora have boards, Proving Ground none');
     await p.evaluate(() => window.__game.menus.back());
     const saved = await p.evaluate(() => JSON.parse(localStorage.getItem('driftworld.save.v1') || '{}'));
-    ok(saved.career && saved.career.money === (await p.evaluate(() => window.__game.career.money)), `save: money persisted ($${saved.career && saved.career.money})`);
+    if (ECON) ok(saved.career && saved.career.money === (await p.evaluate(() => window.__game.career.money)), `save: money persisted ($${saved.career && saved.career.money})`);
+    else ok(saved.freeMerged === 1 && saved.starterV2 === 1, `save: no-money merge flags (freeMerged ${saved.freeMerged}, starterV2 ${saved.starterV2})`);
     console.log('ERRORS', log.err.length); log.err.slice(0, 12).forEach((e) => console.log('  ', e));
     console.log('HTTP>=400', log.bad.length); log.bad.slice(0, 20).forEach((e) => console.log('  ', e));
   } else if (part === 'garage') {
@@ -107,16 +113,23 @@ try {
     // [qa] the garage shows a picked car once its model is loaded (onCarShown): wait for that, not a fixed 7 s (a slow load left the
     // owned S13 on show, whose primary is DONE, so the BUY modal never came)
     await p.waitForFunction(() => window.__game.modelId === 'ae86' && !window.__game._carPend, null, { timeout: 60000 }); await p.waitForTimeout(1500);
-    console.log("      garage primary:", await p.evaluate(() => (document.querySelector(".fg-acts .fm-b.primary") || {}).textContent));
-    // buy through the real button and modal
-    await p.click('.fg-acts .fm-b.primary'); await p.waitForTimeout(600); await shot(p, 'qa_buy_modal');
-    await p.click('.fm-modal .fm-actions .fm-b.primary'); await p.waitForTimeout(800);
-    const owned = await p.evaluate(() => ({ own: window.__game.career.ownsCareer('ae86'), money: window.__game.career.money }));
-    ok(owned.own && owned.money === 60000 - 26000, `buy: AE86 owned, $${owned.money} left`);
+    const ECON = await econ(p);
+    const prim = await p.evaluate(() => (document.querySelector(".fg-acts .fm-b.primary") || {}).textContent); console.log("      garage primary:", prim);
+    if (ECON) {
+      // buy through the real button and modal
+      await p.click('.fg-acts .fm-b.primary'); await p.waitForTimeout(600); await shot(p, 'qa_buy_modal');
+      await p.click('.fm-modal .fm-actions .fm-b.primary'); await p.waitForTimeout(800);
+      const owned = await p.evaluate(() => ({ own: window.__game.career.ownsCareer('ae86'), money: window.__game.career.money }));
+      ok(owned.own && owned.money === 60000 - 26000, `buy: AE86 owned, $${owned.money} left`);
+    } else {
+      const ui = await p.evaluate(() => ({ own: window.__game.career.owns('ae86'), sale: !!document.querySelector('.fg-sale'), chip: !!document.querySelector('.fm-money'), forsale: !!document.querySelector('.fm-garage.forsale') }));
+      ok(ui.own && !/BUY/.test(prim || '') && !ui.sale && !ui.chip && !ui.forsale, `no money: AE86 owned, no BUY / price plate / money chip (${JSON.stringify(ui)})`);
+    }
     // mods through the shop: open it, buy a part with its card + modal, preview a sound
     await p.click('.fg-shopb'); await p.waitForTimeout(2500);
     const card = await p.$('.sh-part[data-nav]:not(.stock):not(.on)'); const name = await card.evaluate((x) => x.querySelector('.nm').textContent);
-    await card.click(); await p.waitForTimeout(500); await p.click('.fm-modal .fm-actions .fm-b.primary'); await p.waitForTimeout(1500);
+    await card.click(); await p.waitForTimeout(500); if (ECON) await p.click('.fm-modal .fm-actions .fm-b.primary'); await p.waitForTimeout(1500);
+    if (!ECON) ok(!(await p.evaluate(() => /\$/.test((document.querySelector('.sh-list') || {}).textContent || ''))), 'no money: no prices in the mod shop');
     const fitted = await p.evaluate(() => window.__game.career.installed('ae86'));
     ok(Object.keys(fitted).length === 1, `shop: bought and fitted "${name}" -> ${JSON.stringify(fitted)}`);
     await p.evaluate(() => { const g = window.__game, C = g.career, c = g.carOf('ae86'); for (const id of ['catback', 'turboS', 'coilS', 'gtwing', 'rBronze', 'hooks']) { C.buyPart('ae86', id); C.install('ae86', id, c._info); } g.modsChanged('ae86'); g.menus.render(); });
@@ -144,7 +157,7 @@ try {
     ok(back.view === 'garage' && back.car === 'ae86' && back.mods === nMods && back.paint === '#1c4ea0', `back in the garage: ${JSON.stringify(back)}`);
     await shot(p, 'qa_garage_back');
     await p.waitForTimeout(1200); await p.reload({ waitUntil: 'load' }); await toMenu(p);
-    const after = await p.evaluate(() => ({ car: window.__game.save.car, mods: Object.keys(window.__game.career.installed('ae86')).length, owned: window.__game.career.ownsCareer('ae86') }));
+    const after = await p.evaluate(() => ({ car: window.__game.save.car, mods: Object.keys(window.__game.career.installed('ae86')).length, owned: window.__game.career.owns('ae86') }));
     ok(after.car === 'ae86' && after.mods === nMods && after.owned, `after a reload: ${JSON.stringify(after)}`);
     console.log('ERRORS', log.err.length); log.err.slice(0, 12).forEach((e) => console.log('  ', e));
     console.log('HTTP>=400', log.bad.length); log.bad.slice(0, 20).forEach((e) => console.log('  ', e));
