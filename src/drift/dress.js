@@ -9,7 +9,7 @@ import { crownOf } from '../run/scatter.js';
 import { dressLot } from './dress_lot.js';
 import { dressRing } from './dress_ring.js';
 import { dressCircuit } from './dress_circuit.js';
-import { dressOutback, outbackAvoid } from './dress_outback.js';   // [outback]
+import { dressOutback, outbackAvoid, gumNature } from './dress_outback.js';   // [outback] [gum]
 import { dressHarbor } from './dress_harbor.js';
 import { dressAirfield } from './dress_airfield.js';
 import { dressCity } from './dress_city.js';
@@ -97,6 +97,7 @@ NATURE.outback = { ...NATURE.cota, noInfield: false, keepOut: 13, bushClear: 9, 
   lean: 0.09, stag: { name: 'gum_dead', rate: 0.07 },
   bush: { ...NATURE.circuit.bush, rate: 0.35, tints: [[0.7, 0.72, 0.64], [0.8, 0.77, 0.64], [0.64, 0.68, 0.6], [0.86, 0.8, 0.64]], dry: 0.6, fern: 0 },   // saltbush grey-green and dry scrub
   grass: { ...NATURE.circuit.grass, tint: [1.16, 1.06, 0.78], dry: [1.24, 1.12, 0.84], field: 0.5, band: 34 } };   // pale straw / khaki
+Object.assign(NATURE.outback, gumNature(NATURE.outback));   // [gum] the eucalypts (gum2_*, near / mid / impostor) in place of the gum_a-c cards: dress_outback.js
 // [isl] Coastal Cliffs: open dry grassland on the cliff top, wind-shaped live oaks in groves, coyote brush, lichen-grey boulders.
 // [cc] Big Sur / PCH: the hillside above the road is coastal sage scrub (grey-green and olive bushes in drifts over golden
 // grass), Mexican fan palms in loose groves (dress_coast.js adds the roadside ones and those round the houses), a few dark live oaks
@@ -458,7 +459,7 @@ export async function dressRoadside(level, A, progress) {
         const key = gx + ',' + gz; if (!spGrid.has(key)) spGrid.set(key, []); spGrid.get(key).push({ x: p.x, z: p.z, r, name });
       }
       recs.push({ name, ss, tt, x: p.x, y, z: p.z, yaw, sc, tv, sy, rot, far, cr });
-      if (cr < railOff + 14) solids.push({ x: p.x, z: p.z, r: 0.35 * sc });   // [hitbox] 14 (was 8): past an open edge the car reaches the trees further out
+      if (cr < railOff + 14) solids.push({ x: p.x, z: p.z, r: ((N.trunkR && N.trunkR[name]) || 0.35) * sc });   // [gum] N.trunkR: the model's trunk radius at bumper height   // [hitbox] 14 (was 8): past an open edge the car reaches the trees further out
     };
     const gF = 7.5 / Math.sqrt(Math.min(1.3, Math.max(0.4, q)));     // fine enough to find the ledges on the walls
     for (let s = sA; s < sB; s += 8) for (let t = -nearT; t <= nearT; t += 8) await tree(s + (rng.next() - 0.5) * 8, t + (rng.next() - 0.5) * 8, false);
@@ -481,17 +482,27 @@ export async function dressRoadside(level, A, progress) {
       // Triangle budget: the mesh range shrinks until the densest spot on the course fits (tracks get redesigned, forests differ).
     const triOf = (n) => { const i = A.propInfo && A.propInfo(n); return i ? i.tris : 1500; };
     const B = ((N && N.treeBudget) || 430000) * Math.min(1.3, Math.max(0.35, q)); let worst = 0;   // [assets] N.treeBudget per map
-    for (let s = sA; s < sB; s += 60) { const fx = tr.x(s), fz = tr.z(s); let sum = 0; for (const r of (budgetRecs || recs)) { const L = heavy(r.name) ? lodH : lod, dx = r.x - fx, dz = r.z - fz; if (dx * dx + dz * dz < L * L) sum += triOf(r.name); } if (sum > worst) worst = sum; }
+    const midOf = (n) => (N.midLod && A.propInfo && A.propInfo(n + N.midLod) ? n + N.midLod : null), nearL = N.nearMesh || 45;   // [gum] N.midLod: a reduced mesh between the full one (within N.nearMesh m) and the impostor
+    for (let s = sA; s < sB; s += 60) { const fx = tr.x(s), fz = tr.z(s); let sum = 0; for (const r of (budgetRecs || recs)) { const L = heavy(r.name) ? lodH : lod, dx = r.x - fx, dz = r.z - fz, d2 = dx * dx + dz * dz; if (d2 < L * L) sum += midOf(r.name) && d2 > nearL * nearL ? triOf(midOf(r.name)) : triOf(r.name); } if (sum > worst) worst = sum; }
     const kB = worst > B ? Math.max(0.42, Math.sqrt(B / worst)) : 1, lodT = Math.round(lod * kB), lodHT = Math.round(Math.max(40, lodH * kB));
     const fxT = treeFxFor(lodT), fxTH = treeFxFor(lodHT);
     level.natForest = { trees: recs.length, worstTris: Math.round(worst), meshRange: lodT, meshRangeHeavy: lodHT };
+    level.natTrees = recs;   // [gum] the planted forest ({ name, ss, x, y, z, yaw, sc, sy, rot, cr }): dress_outback.js puts koalas in it
     // every tree exists twice: the real mesh inside the mesh range of the camera, its baked impostor beyond (handed over in the shader)
-    for (const r of recs) {
+    const fxNear = (Ln) => (leaf) => popFx({ ...(leaf ? FXDEF.leaf : FXDEF.bark)(Ln, N && N.snow), fade: [-2, -1, Ln - 0.01, Ln] });   // [gum] full mesh out at Ln...
+    const fxMid = (Ln, L) => (leaf) => popFx({ ...(leaf ? FXDEF.leaf : FXDEF.bark)(L, N && N.snow), fade: [Ln - 0.01, Ln, L - xBand(L), L] });   // ...the mid LOD in at the same point: each tree swaps whole (no dither: the two look alike)
+    const plant = async (r) => {   // [gum] one tree: its meshes and its impostor (also level.natPlant, for a map's own extra trees)
       const hv = heavy(r.name), L = hv ? lodHT : lodT, sink = (r.name.startsWith('pine') ? 1.0 : 0.25) * r.sc;   // the scanned pines flare out at the root: bury the flare
-      await put(r.name, r.ss, r.x, r.z, r.yaw, r.sc, { y: r.y, sink, tint: r.tv, sy: r.sy, ...wide, dist: [0, L + 26], fx: hv ? fxTH : fxT, clear: railOff + 3.3, rot: r.rot });
+      const mid = midOf(r.name), Ln = Math.min(nearL, L - 20), o = { y: r.y, sink, tint: r.tv, sy: r.sy, ...wide, clear: r.clear ?? railOff + 3.3, rot: r.rot };
+      let ok;
+      if (mid && Ln > 20) { ok = await put(r.name, r.ss, r.x, r.z, r.yaw, r.sc, { ...o, dist: [0, Ln + 2], fx: fxNear(Ln) }); await put(mid, r.ss, r.x, r.z, r.yaw, r.sc, { ...o, dist: [Ln - 4, L + 26], fx: fxMid(Ln, L) }); }
+      else ok = await put(r.name, r.ss, r.x, r.z, r.yaw, r.sc, { ...o, dist: [0, L + 26], fx: hv ? fxTH : fxT });
       if (imp && impGeo[r.name]) scatter.addRock('imp:' + r.name, { ...impGeo[r.name], material: hv ? impH : impM }, r.ss, r.x, r.y - sink, r.z, r.yaw, r.sc, white(r.tv * IMPK * (r.name.startsWith('pine') ? IMPK_PINE : r.name.startsWith('cherry') ? IMPK_BLOSSOM : 1)), null, 0,
         { range: 1e7, back: 1e7, cast: false, sy: r.sy, fx: popFx(fxImp(L)), dist: [L - 62, treeRange + 10], rot: r.rot });
-    }
+      return ok;
+    };
+    for (const r of recs) await plant(r);
+    level.natPlant = (r) => plant({ tv: 1, sy: 1, rot: null, y: terrain.height(r.x, r.z), ...r });   // [gum] dress_<map>.js: { name, ss, x, z, yaw, sc, [y, tv, sy, rot, clear] }
   }
   if (N && (N.bush || N.saplings)) {
     // ---- undergrowth between the grass and the trees: bushes in clumps, ferns near the road, saplings

@@ -13,13 +13,20 @@ export const pick = (list, r) => { let t = 0; for (const [, w] of list) t += w; 
 // leaf shader, CROWN_GLSL) and the crown's normals in card space (x along the card, y up, z out of it), so the impostor is
 // lit per pixel by the scene's sun and sky like the mesh it stands for instead of shading as one flat card. The trunk and
 // boughs inside the crown take its occlusion too (the mesh has them in the crown's shadow).
-const BAKE_VS = `uniform vec4 crown; uniform float leaf; varying vec2 vUv; varying vec3 vN, vSN, vP; varying float vAO, vVar;
+const BAKE_VS = `uniform vec4 crown; uniform float leaf; varying vec2 vUv; varying vec3 vN, vSN, vP, vCol; varying float vAO, vVar;
   ${CROWN_GLSL}
   void main() { vUv = uv; vP = position; vN = normalize(mat3(modelMatrix) * normal);
+    #if defined( USE_COLOR_ALPHA )
+      vCol = color.rgb;
+    #elif defined( USE_COLOR )
+      vCol = color;
+    #else
+      vCol = vec3(1.0);
+    #endif   // [gum] per-spray vertex colours (the eucalypts) reach the impostor as on the mesh
     vSN = vN; vAO = 1.0; vVar = 0.5;
     if (crown.w > 0.0) { vAO = natCrownAO(position, crown); if (leaf > 0.5) { vSN = natCrownN(position, crown); vVar = natCrownVar(position, crown); } else vAO *= vAO; }
     gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
-const BAKE_FS = `uniform sampler2D map; uniform vec3 tint; uniform vec4 crown; uniform float cut, snow, mode, leaf; varying vec2 vUv; varying vec3 vN, vSN, vP; varying float vAO, vVar;
+const BAKE_FS = `uniform sampler2D map; uniform vec3 tint; uniform vec4 crown; uniform float cut, snow, mode, leaf; varying vec2 vUv; varying vec3 vN, vSN, vP, vCol; varying float vAO, vVar;
   ${CROWN_GLSL}
   ${SNOW_GLSL}
   void main() { vec4 c = texture2D(map, vUv); if (c.a < cut) discard; vec3 n = normalize(gl_FrontFacing ? vN : -vN), n0 = n;
@@ -30,7 +37,7 @@ const BAKE_FS = `uniform sampler2D map; uniform vec3 tint; uniform vec4 crown; u
       sn = natSnowMask(cut > 0.0 ? natSnowCap(map, vUv, vP, max(cut, 0.42)) : 0.0, n0.y, ex, vP) * snow * (leaf > 0.5 ? 1.0 : 0.5);
       n = normalize(mix(n, vec3(0.0, 1.0, 0.0), 0.55 * sn)); }
     if (mode > 0.5) { gl_FragColor = vec4(n * 0.5 + 0.5, 1.0); return; }
-    vec3 col = c.rgb * tint;
+    vec3 col = c.rgb * tint * vCol;
     if (crown.w > 0.0) col = (leaf > 0.5 ? natBlossom(col, vVar) : col) * vAO;
     if (snow > 0.0) col = mix(col * 0.82, natSnowCol(ex, vAO), sn);
     gl_FragColor = vec4(col, 1.0);
@@ -52,7 +59,7 @@ export function bakeImpostors(gl, entries, { snow = 0, width = 2048, height = 10
     e.parts.forEach((p, k) => {
       if (!p.geometry.boundingBox) p.geometry.computeBoundingBox();
       box.union(p.geometry.boundingBox);
-      const m = p.material, mat = new THREE.ShaderMaterial({ vertexShader: BAKE_VS, fragmentShader: BAKE_FS, side: THREE.DoubleSide,
+      const m = p.material, mat = new THREE.ShaderMaterial({ vertexShader: BAKE_VS, fragmentShader: BAKE_FS, side: THREE.DoubleSide, vertexColors: !!(m.vertexColors && p.geometry.attributes.color),   // [gum]
         uniforms: { map: { value: m.map || white }, tint: { value: (e.tints && e.tints[k]) || new THREE.Color(m.color ? m.color.getHex() : 0xffffff) }, cut: { value: m.alphaTest > 0 ? Math.max(m.alphaTest, 0.3) : 0 }, snow: { value: snow },
           crown: { value: e.crown || new THREE.Vector4(0, 0, 0, 0) }, leaf: { value: e.leaf && e.leaf[k] ? 1 : 0 }, mode: { value: 0 } } });
       scene.add(new THREE.Mesh(p.geometry, mat)); made.push(mat); mats.push(mat);

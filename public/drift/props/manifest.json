@@ -4334,6 +4334,394 @@
    ],
    "kb": 645,
    "credit": "dead_tree_trunk_02 - Poly Haven (CC0), decimated (bl_outback_rocks.py)"
+  },
+  {
+   "name": "gum2_young",
+   "size": [
+    9.63,
+    12.17,
+    10.03
+   ],
+   "tris": 4486,
+   "tags": [
+    "outback",
+    "tree"
+   ],
+   "alpha": "test",
+   "alphaTest": 0.35,
+   "kb": 189,
+   "credit": "young eucalypt pole (procedural: tools/env/scripts/bl_gum_trees2.py; textures from the owner's own ChatGPT-generated gum bark and leaf-sprig images (source-models/incoming/gum_gpt), processed by build_gum_tex.py)",
+   "note": "materials bark / bark_sock / leaves (alpha-tested sprays); textures shared from props/gumtex/ (external URIs, deduplicated in assets.js)",
+   "trunkR": 0.181,
+   "trunk": [
+    [
+     -0.01,
+     0.27,
+     -0.0,
+     0.165
+    ],
+    [
+     -0.14,
+     2.73,
+     0.01,
+     0.149
+    ],
+    [
+     -0.26,
+     5.19,
+     0.08,
+     0.084
+    ]
+   ]
+  },
+  {
+   "name": "gum2_young_mid",
+   "size": [
+    9.41,
+    12.31,
+    10.11
+   ],
+   "tris": 1490,
+   "tags": [
+    "outback",
+    "tree",
+    "lod"
+   ],
+   "alpha": "test",
+   "alphaTest": 0.35,
+   "kb": 72,
+   "credit": "young eucalypt pole (mid LOD) (procedural: tools/env/scripts/bl_gum_trees2.py; textures from the owner's own ChatGPT-generated gum bark and leaf-sprig images (source-models/incoming/gum_gpt), processed by build_gum_tex.py)",
+   "note": "materials bark / bark_sock / leaves (alpha-tested sprays); textures shared from props/gumtex/ (external URIs, deduplicated in assets.js)",
+   "lodOf": "gum2_young"
+  },
+  {
+   "name": "gum2_mature",
+   "size": [
+    17.23,
+    22.85,
+    15.58
+   ],
+   "tris": 10896,
+   "tags": [
+    "outback",
+    "tree"
+   ],
+   "alpha": "test",
+   "alphaTest": 0.35,
+   "kb": 507,
+   "credit": "mature eucalypt, high fork (procedural: tools/env/scripts/bl_gum_trees2.py; textures from the owner's own ChatGPT-generated gum bark and leaf-sprig images (source-models/incoming/gum_gpt), processed by build_gum_tex.py)",
+   "note": "materials bark / bark_sock / leaves (alpha-tested sprays); textures shared from props/gumtex/ (external URIs, deduplicated in assets.js)",
+   "trunkR": 0.457,
+   "trunk": [
+    [
+     0.02,
+     0.53,
+     0.01,
+     0.408
+    ],
+    [
+     0.35,
+     4.06,
+     0.06,
+     0.373
+    ],
+    [
+     0.75,
+     7.56,
+     0.3,
+     0.343
+    ],
+    [
+     0.82,
+     8.44,
+     0.37,
+     0.206
+    ]
+   ]
+  },
+  {
+   "name": "gum2_mature_mid",
+   "size": [
+    16.83,
+    22.77,
+    15.87
+   ],
+   "tris": 3879,
+   "tags": [
+    "outback",
+    "tree",
+    "lod"
+   ],
+   "alpha": "test",
+   "alphaTest": 0.35,
+   "kb": 207,
+   "credit": "mature eucalypt, high fork (mid LOD) (procedural: tools/env/scripts/bl_gum_trees2.py; textures from the owner's own ChatGPT-generated gum bark and leaf-sprig images (source-models/incoming/gum_gpt), processed by build_gum_tex.py)",
+   "note": "materials bark / bark_sock / leaves (alpha-tested sprays); textures shared from props/gumtex/ (external URIs, deduplicated in assets.js)",
+   "lodOf": "gum2_mature"
+  },
+  {
+   "name": "gum2_tall",
+   "size": [
+    21.64,
+    30.81,
+    18.95
+   ],
+   "tris": 18353,
+   "tags": [
+    "outback",
+    "tree"
+   ],
+   "alpha": "test",
+   "alphaTest": 0.35,
+   "kb": 866,
+   "credit": "tall emergent eucalypt (procedural: tools/env/scripts/bl_gum_trees2.py; textures from the owner's own ChatGPT-generated gum bark and leaf-sprig images (source-models/incoming/gum_gpt), processed by build_gum_tex.py)",
+   "note": "materials bark / bark_sock / leaves (alpha-tested sprays); textures shared from props/gumtex/ (external URIs, deduplicated in assets.js)",
+   "trunkR": 0.653,
+   "trunk": [
+    [
+     0.06,
+     0.54,
+     -0.04,
+     0.588
+    ],
+    [
+     0.14,
+     4.09,
+     0.11,
+     0.553
+    ],
+    [
+     0.5,
+     7.63,
+     0.28,
+     0.522
+    ],
+    [
+     0.95,
+     11.16,
+     0.44,
+     0.494
+    ],
+    [
+     1.22,
+     12.91,
+     0.48,
+     0.292
+    ]
+   ]
+  },
+  {
+   "name": "gum2_tall_mid",
+   "size": [
+    21.52,
+    30.96,
+    19.69
+   ],
+   "tris": 6042,
+   "tags": [
+    "outback",
+    "tree",
+    "lod"
+   ],
+   "alpha": "test",
+   "alphaTest": 0.35,
+   "kb": 337,
+   "credit": "tall emergent eucalypt (mid LOD) (procedural: tools/env/scripts/bl_gum_trees2.py; textures from the owner's own ChatGPT-generated gum bark and leaf-sprig images (source-models/incoming/gum_gpt), processed by build_gum_tex.py)",
+   "note": "materials bark / bark_sock / leaves (alpha-tested sprays); textures shared from props/gumtex/ (external URIs, deduplicated in assets.js)",
+   "lodOf": "gum2_tall"
+  },
+  {
+   "name": "gum2_twin",
+   "size": [
+    23.44,
+    22.0,
+    17.35
+   ],
+   "tris": 12409,
+   "tags": [
+    "outback",
+    "tree"
+   ],
+   "alpha": "test",
+   "alphaTest": 0.35,
+   "kb": 564,
+   "credit": "twin-trunk eucalypt (procedural: tools/env/scripts/bl_gum_trees2.py; textures from the owner's own ChatGPT-generated gum bark and leaf-sprig images (source-models/incoming/gum_gpt), processed by build_gum_tex.py)",
+   "note": "materials bark / bark_sock / leaves (alpha-tested sprays); textures shared from props/gumtex/ (external URIs, deduplicated in assets.js)",
+   "trunkR": 0.516,
+   "trunk": [
+    [
+     -0.01,
+     0.31,
+     -0.01,
+     0.453
+    ],
+    [
+     -0.04,
+     1.62,
+     -0.03,
+     0.412
+    ],
+    [
+     -0.08,
+     2.6,
+     -0.04,
+     0.384
+    ]
+   ]
+  },
+  {
+   "name": "gum2_twin_mid",
+   "size": [
+    23.01,
+    22.01,
+    17.6
+   ],
+   "tris": 3849,
+   "tags": [
+    "outback",
+    "tree",
+    "lod"
+   ],
+   "alpha": "test",
+   "alphaTest": 0.35,
+   "kb": 213,
+   "credit": "twin-trunk eucalypt (mid LOD) (procedural: tools/env/scripts/bl_gum_trees2.py; textures from the owner's own ChatGPT-generated gum bark and leaf-sprig images (source-models/incoming/gum_gpt), processed by build_gum_tex.py)",
+   "note": "materials bark / bark_sock / leaves (alpha-tested sprays); textures shared from props/gumtex/ (external URIs, deduplicated in assets.js)",
+   "lodOf": "gum2_twin"
+  },
+  {
+   "name": "gum2_lean",
+   "size": [
+    16.49,
+    16.6,
+    14.97
+   ],
+   "tris": 9754,
+   "tags": [
+    "outback",
+    "tree"
+   ],
+   "alpha": "test",
+   "alphaTest": 0.35,
+   "kb": 464,
+   "credit": "leaning eucalypt (procedural: tools/env/scripts/bl_gum_trees2.py; textures from the owner's own ChatGPT-generated gum bark and leaf-sprig images (source-models/incoming/gum_gpt), processed by build_gum_tex.py)",
+   "note": "materials bark / bark_sock / leaves (alpha-tested sprays); textures shared from props/gumtex/ (external URIs, deduplicated in assets.js)",
+   "trunkR": 0.414,
+   "trunk": [
+    [
+     0.17,
+     0.56,
+     -0.02,
+     0.368
+    ],
+    [
+     1.11,
+     4.15,
+     -0.13,
+     0.334
+    ],
+    [
+     2.42,
+     7.6,
+     0.1,
+     0.187
+    ]
+   ]
+  },
+  {
+   "name": "gum2_lean_mid",
+   "size": [
+    16.47,
+    16.71,
+    14.34
+   ],
+   "tris": 3386,
+   "tags": [
+    "outback",
+    "tree",
+    "lod"
+   ],
+   "alpha": "test",
+   "alphaTest": 0.35,
+   "kb": 188,
+   "credit": "leaning eucalypt (mid LOD) (procedural: tools/env/scripts/bl_gum_trees2.py; textures from the owner's own ChatGPT-generated gum bark and leaf-sprig images (source-models/incoming/gum_gpt), processed by build_gum_tex.py)",
+   "note": "materials bark / bark_sock / leaves (alpha-tested sprays); textures shared from props/gumtex/ (external URIs, deduplicated in assets.js)",
+   "lodOf": "gum2_lean"
+  },
+  {
+   "name": "gum2_stag",
+   "size": [
+    9.26,
+    16.67,
+    10.51
+   ],
+   "tris": 2796,
+   "tags": [
+    "outback",
+    "tree"
+   ],
+   "alpha": "test",
+   "alphaTest": 0.35,
+   "kb": 76,
+   "credit": "dead eucalypt stag (procedural: tools/env/scripts/bl_gum_trees2.py; textures from the owner's own ChatGPT-generated gum bark and leaf-sprig images (source-models/incoming/gum_gpt), processed by build_gum_tex.py)",
+   "note": "materials bark / bark_sock / leaves (alpha-tested sprays); textures shared from props/gumtex/ (external URIs, deduplicated in assets.js)",
+   "trunkR": 0.344,
+   "trunk": [
+    [
+     0.01,
+     0.52,
+     -0.01,
+     0.31
+    ],
+    [
+     0.06,
+     4.01,
+     -0.07,
+     0.281
+    ],
+    [
+     0.28,
+     7.49,
+     -0.1,
+     0.157
+    ]
+   ]
+  },
+  {
+   "name": "gum2_stag_mid",
+   "size": [
+    9.26,
+    16.66,
+    10.5
+   ],
+   "tris": 1397,
+   "tags": [
+    "outback",
+    "tree",
+    "lod"
+   ],
+   "alpha": "test",
+   "alphaTest": 0.35,
+   "kb": 42,
+   "credit": "dead eucalypt stag (mid LOD) (procedural: tools/env/scripts/bl_gum_trees2.py; textures from the owner's own ChatGPT-generated gum bark and leaf-sprig images (source-models/incoming/gum_gpt), processed by build_gum_tex.py)",
+   "note": "materials bark / bark_sock / leaves (alpha-tested sprays); textures shared from props/gumtex/ (external URIs, deduplicated in assets.js)",
+   "lodOf": "gum2_stag"
+  },
+  {
+   "name": "koala",
+   "size": [
+    0.32,
+    0.72,
+    0.4
+   ],
+   "tris": 5874,
+   "tags": [
+    "outback",
+    "animal"
+   ],
+   "kb": 1003,
+   "credit": "curious-koala (Sketchfab download, source/model.glb; licensed by the user) - welded, decimated from 1.0M to 5.9k triangles, colour and normals baked (bl_koala.py)",
+   "note": "origin under the feet, faces +Z; placed in gum forks / on trunks by dress_outback.js"
   }
  ],
  "credits": [
