@@ -9,9 +9,9 @@ export class Mesher {
   constructor() { this.p = []; this.n = []; this.uv = []; this.c = []; this.i = []; }
   get count() { return this.p.length / 3; }
   // quad a,b,c,d (counter-clockwise seen from the front), uvs [[u,v] x4], colour [r,g,b]
-  quad(a, b, c, d, uvs, col = [1, 1, 1], nrm = null) {
+  quad(a, b, c, d, uvs, col = [1, 1, 1], nrm = null, cols = null) {   // cols: four per-vertex colours (overrides col)
     const o = this.count, n = nrm || faceNormal(a, b, c);
-    for (const [k, q] of [a, b, c, d].entries()) { this.p.push(q[0], q[1], q[2]); this.n.push(n[0], n[1], n[2]); this.uv.push(uvs[k][0], uvs[k][1]); this.c.push(col[0], col[1], col[2]); }
+    for (const [k, q] of [a, b, c, d].entries()) { const cc = cols ? cols[k] : col; this.p.push(q[0], q[1], q[2]); this.n.push(n[0], n[1], n[2]); this.uv.push(uvs[k][0], uvs[k][1]); this.c.push(cc[0], cc[1], cc[2]); }
     this.i.push(o, o + 1, o + 2, o, o + 2, o + 3);
   }
   tri(a, b, c, uvs, col = [1, 1, 1]) {
@@ -20,13 +20,21 @@ export class Mesher {
     this.i.push(o, o + 1, o + 2);
   }
   // an upright box (no bottom face) centred at (x, z), from y0 to y1, sx along its own x, sz along its own z, turned by yaw; UVs in metres / tile
-  box(x, z, y0, y1, sx, sz, yaw, tile = 3, col = [1, 1, 1], top = true) {
+  // ao: the ground height at the foot. Faces then darken toward it (soil splash, damp and contact shadow over the bottom 2.5 m)
+  // and fade a little lighter toward the top (sun-bleached), so no wall is one flat tone
+  box(x, z, y0, y1, sx, sz, yaw, tile = 3, col = [1, 1, 1], top = true, ao = null) {
     const c = Math.cos(yaw), s = Math.sin(yaw), hx = sx / 2, hz = sz / 2;
     const P = (lx, lz, y) => [x + lx * c + lz * s, y, z - lx * s + lz * c];
     const k = (x + z) * 0.37 % 7;   // a per-box texture offset
     const faces = [[[-hx, hz], [hx, hz], sx], [[hx, hz], [hx, -hz], sz], [[hx, -hz], [-hx, -hz], sx], [[-hx, -hz], [-hx, hz], sz]];
+    const sc = (f) => [col[0] * f, col[1] * f, col[2] * f];
     for (const [[ax, az], [bx, bz], L] of faces) {
-      this.quad(P(ax, az, y0), P(bx, bz, y0), P(bx, bz, y1), P(ax, az, y1), [[k, y0 / tile], [k + L / tile, y0 / tile], [k + L / tile, y1 / tile], [k, y1 / tile]], col);
+      const U = (y) => [[k, y], [k + L / tile, y]];
+      if (ao !== null && y1 - ao > 3) {
+        const ya = Math.max(y0, ao + 2.5), fb = 0.5, fm = 0.9, ft = 1.06;
+        const q = (ya0, ya1, f0, f1) => this.quad(P(ax, az, ya0), P(bx, bz, ya0), P(bx, bz, ya1), P(ax, az, ya1), [U(ya0 / tile)[0], U(ya0 / tile)[1], U(ya1 / tile)[1], U(ya1 / tile)[0]], col, null, [sc(f0), sc(f0), sc(f1), sc(f1)]);
+        q(y0, ya, fb, fm); q(ya, y1, fm, ft);
+      } else this.quad(P(ax, az, y0), P(bx, bz, y0), P(bx, bz, y1), P(ax, az, y1), [[k, y0 / tile], [k + L / tile, y0 / tile], [k + L / tile, y1 / tile], [k, y1 / tile]], col);
     }
     if (top) this.quad(P(-hx, hz, y1), P(hx, hz, y1), P(hx, -hz, y1), P(-hx, -hz, y1), [[0, 0], [sx / tile, 0], [sx / tile, sz / tile], [0, sz / tile]], col);
   }
@@ -153,6 +161,120 @@ export function oliveGeo(seed, far) {
   top.computeVertexNormals(); blobs.push(top);
   const crown = mergeGeometries(blobs), trunk = mergeGeometries(wood); blobs.forEach((b) => b.dispose()); wood.forEach((w) => w.dispose());
   trunk.computeVertexNormals(); return { crown, trunk };
+}
+
+// ================================================================ [vine] photoreal pass: v2 vine rows, card-foliage cypress and olive
+// vine_leaf2 atlas rows (v, flipY): canopy 1 .. 0.453 (2 m x 1.25 m, see-through), stocks 0.453 .. 0.281, inter-row ground
+// 0.281 .. 0.031 (one row pitch across, worked soil under the row at its middle), post wood 0.031 .. 0
+const V2 = { c0: 0.457, c1: 0.995, t0: 0.284, t1: 0.45, g0: 0.033, g1: 0.279, w0: 0.006, w1: 0.026 };
+export const ROW_PITCH = 2.7;
+/** { canopy, ground }: the canopy, stocks, post and wires on the atlas (alpha), and the inter-row ground strip (draped) */
+export function vineSegmentGeo2(far) {
+  const L = VINE_SEG, h = L / 2, C = new Mesher(), G = new Mesher(), U = (x, o = 0) => x / 2 + o, n = (x, y, z) => { const l = Math.hypot(x, y, z); return [x / l, y / l, z / l]; };
+  if (!far) {
+    // two layers of canopy each side: the outer bulges (the trained shoots), the inner shows through its gaps
+    for (const sd of [-1, 1]) for (const [zo, off, dk] of [[0.36, sd > 0 ? 0.37 : 0, 1], [0.14, sd > 0 ? 0.71 : 0.53, 0.72]]) {
+      const prof = [[0.72, zo * 0.6], [1.15, zo], [1.6, zo * 0.95], [2.02, zo * 0.5]];
+      for (let k = 0; k < 3; k++) {
+        const [y0, z0] = prof[k], [y1, z1] = prof[k + 1], v0 = V2.c0 + (V2.c1 - V2.c0) * k / 3, v1 = V2.c0 + (V2.c1 - V2.c0) * (k + 1) / 3;
+        C.quad([-h, y0, sd * z0], [h, y0, sd * z0], [h, y1, sd * z1], [-h, y1, sd * z1], [[U(-h, off), v0], [U(h, off), v0], [U(h, off), v1], [U(-h, off), v1]], [dk, dk, dk], n(0, 0.8, sd));
+      }
+    }
+    C.quad([-h, 2.0, 0.34], [h, 2.0, 0.34], [h, 2.06, -0.34], [-h, 2.06, -0.34], [[U(-h, 0.2), 0.6], [U(h, 0.2), 0.6], [U(h, 0.2), 0.86], [U(-h, 0.2), 0.86]], [1, 1, 1], [0, 1, 0]);
+    // stocks (1 m apart) in the row's plane, a second card across for depth
+    C.quad([-h, 0, 0.01], [h, 0, 0.01], [h, 0.84, 0.01], [-h, 0.84, 0.01], [[U(-h), V2.t0], [U(h), V2.t0], [U(h), V2.t1], [U(-h), V2.t1]], [1, 1, 1], n(0, 0.5, 1));
+    // a split chestnut post at the segment start: a real box
+    const pw = 0.04, P = (x, y, z) => [x - h, y, z];
+    for (const [a, b, nx, nz] of [[[-pw, -pw], [pw, -pw], 0, -1], [[pw, -pw], [pw, pw], 1, 0], [[pw, pw], [-pw, pw], 0, 1], [[-pw, pw], [-pw, -pw], -1, 0]])
+      C.quad(P(a[0], -0.2, a[1]), P(b[0], -0.2, b[1]), P(b[0], 2.15, b[1]), P(a[0], 2.15, a[1]), [[0.1, V2.w0], [0.13, V2.w0], [0.13, V2.w1], [0.1, V2.w1]], [1, 1, 1], [nx, 0, nz]);
+    // wires: the cordon wire and two catch wires each side (thin strips of the post's grey)
+    for (const [y, z] of [[0.84, 0], [1.3, 0.2], [1.3, -0.2], [1.82, 0.26], [1.82, -0.26]]) C.quad([-h, y - 0.007, z], [h, y - 0.007, z], [h, y + 0.007, z], [-h, y + 0.007, z], [[0.3, V2.w0], [0.6, V2.w0], [0.6, V2.w1], [0.3, V2.w1]], [0.55, 0.55, 0.58], [0, 1, 0]);
+  } else {
+    for (const sd of [-1, 1]) C.quad([-h, 0.72, sd * 0.32], [h, 0.72, sd * 0.32], [h, 2.04, sd * 0.24], [-h, 2.04, sd * 0.24], [[U(-h), V2.c0 + 0.02], [U(h), V2.c0 + 0.02], [U(h), V2.c1 - 0.03], [U(-h), V2.c1 - 0.03]], [1, 1, 1], n(0, 0.8, sd));
+    C.quad([-h, 2.02, 0.3], [h, 2.02, 0.3], [h, 2.02, -0.3], [-h, 2.02, -0.3], [[U(-h), 0.6], [U(h), 0.6], [U(h), 0.86], [U(-h), 0.86]], [1, 1, 1], [0, 1, 0]);
+  }
+  // the ground strip: one row pitch wide, draped on the terrain in the vertex shader (drapeMaterial)
+  const g = ROW_PITCH / 2, steps = far ? 1 : 3;
+  for (let k = 0; k < steps; k++) { const x0 = -h + L * k / steps, x1 = -h + L * (k + 1) / steps; for (let j = 0; j < 2; j++) { const z0 = -g + g * j, z1 = z0 + g, v0 = V2.g0 + (V2.g1 - V2.g0) * j / 2, v1 = V2.g0 + (V2.g1 - V2.g0) * (j + 1) / 2; G.quad([x0, 0, z1], [x1, 0, z1], [x1, 0, z0], [x0, 0, z0], [[U(x0), v1], [U(x1), v1], [U(x1), v0], [U(x0), v0]], [1, 1, 1], [0, 1, 0]); } }
+  return { canopy: C.geometry(), ground: G.geometry() };
+}
+/** cards on a crown: for each [centre, radius x, radius y] blob, cards facing outward at its surface */
+function crownCards(M, blobs, n, size, seed, dark = 1) {
+  const r = (k) => { const x = Math.sin(seed * 31.7 + k * 7.3) * 43758.5453; return x - Math.floor(x); }; let k = 0;
+  for (const [c, rx, ry] of blobs) for (let i = 0; i < n; i++, k++) {
+    const u = r(k), v = r(k + 0.5), th = u * Math.PI * 2, ph = Math.acos(1 - 2 * (0.15 + v * 0.75)), nx = Math.sin(ph) * Math.cos(th), ny = Math.cos(ph), nz = Math.sin(ph) * Math.sin(th);
+    const px = c.x + nx * rx * 0.92, py = c.y + ny * ry * 0.92, pz = c.z + nz * rx * 0.92, s = size * (0.8 + 0.4 * r(k + 0.3));
+    // the card's plane: tangent to the surface, tilted up a little
+    const tx = -Math.sin(th), tz = Math.cos(th), bx = -ny * Math.cos(th), by = Math.sin(ph) + 0.3, bz = -ny * Math.sin(th), bl = Math.hypot(bx, by, bz);
+    const ax = tx * s / 2, az = tz * s / 2, ux = bx / bl * s * 0.65, uy = by / bl * s * 0.65, uz = bz / bl * s * 0.65, nn = [nx * 0.7, ny * 0.7 + 0.3, nz * 0.7];
+    const shade = dark * (0.75 + 0.25 * (ny * 0.5 + 0.5));
+    M.quad([px - ax - ux, py - uy, pz - az - uz], [px + ax - ux, py - uy, pz + az - uz], [px + ax + ux, py + uy, pz + az + uz], [px - ax + ux, py + uy, pz - az + uz], [[0, 0], [1, 0], [1, 1], [0, 1]], [shade, shade, shade], nn);
+  }
+}
+/** Italian cypress v2: a dark core (the shaded interior) under feathery sprig cards; unit height */
+export function cypressGeo2(seed, far) {
+  const base = cypressGeo(seed, far), core = base.crown, M = new Mesher(), r = (k) => { const x = Math.sin(seed * 41.3 + k * 9.1) * 43758.5453; return x - Math.floor(x); };
+  const R = 0.085 + r(1) * 0.03, rows = far ? 7 : 16, blobs = [];
+  for (let k = 0; k < rows; k++) { const u = (k + 0.5) / rows, y = 0.05 + u * 0.93, rad = R * Math.pow(Math.sin(Math.PI / 2 * Math.min(1, u / 0.22)), 0.55) * Math.pow(1 - u, 0.8 + r(2) * 0.3) * 1.12; blobs.push([new THREE.Vector3(0, y, 0), Math.max(rad, 0.012), 0.6 / rows]); }
+  crownCards(M, blobs, far ? 5 : 9, far ? 0.11 : 0.075, seed, 0.95);
+  const cards = M.geometry(); return { core, cards, trunk: base.trunk };
+}
+/** olive v2: dark crown cushions under silver leaf-cluster cards */
+export function oliveGeo2(seed, far) {
+  const base = oliveGeo(seed, far), M = new Mesher(), r = (k) => { const x = Math.sin(seed * 17.9 + k * 5.3) * 43758.5453; return x - Math.floor(x); };
+  base.crown.computeBoundingBox(); const bb = base.crown.boundingBox, c = new THREE.Vector3(); bb.getCenter(c); const rx = (bb.max.x - bb.min.x) / 2, ry = (bb.max.y - bb.min.y) / 2;
+  const blobs = [[c, rx * 0.85, ry * 0.85]]; for (let k = 0; k < 4; k++) blobs.push([new THREE.Vector3(c.x + (r(k) - 0.5) * rx, c.y + (r(k + 3) - 0.3) * ry * 0.6, c.z + (r(k + 6) - 0.5) * rx), rx * 0.5, ry * 0.5]);
+  crownCards(M, blobs, far ? 4 : 14, far ? 1.6 : 1.1, seed, 1);
+  return { crown: base.crown, cards: M.geometry(), trunk: base.trunk };
+}
+/** foliage cards: alpha-tested, double-sided, lit through from behind when you look toward the sun (sunDir: world, toward the sun) */
+export function leafMaterial(map, normalMap, { color = 0xffffff, sunDir, sunColor = 0xffc890, transl = 0.55, alphaTest = 0.42, rough = 0.8, vtx = true } = {}) {
+  const m = new THREE.MeshStandardMaterial({ map, normalMap, color, alphaTest, side: THREE.DoubleSide, roughness: rough, metalness: 0, vertexColors: vtx });
+  const sd = (sunDir || new THREE.Vector3(0, 1, 0)).clone().normalize(), sc = new THREE.Color(sunColor);
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uSunW = { value: sd }; sh.uniforms.uSunC = { value: sc }; sh.uniforms.uTransl = { value: transl };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLeafW;').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n{ vec4 lw = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\nlw = instanceMatrix * lw;\n#endif\nvLeafW = (modelMatrix * lw).xyz; }');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vLeafW; uniform vec3 uSunW, uSunC; uniform float uTransl;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{ vec3 vd = normalize(vLeafW - cameraPosition); float bl = pow(max(dot(vd, uSunW), 0.0), 3.0); totalEmissiveRadiance += diffuseColor.rgb * uSunC * (bl * uTransl + 0.04); }');
+  };
+  m.customProgramCacheKey = () => 'vineleaf-' + transl + '-' + alphaTest;
+  return m;
+}
+/** an instanced strip that lies on the terrain: each vertex is dropped onto the baked height field (terrain.hRT) */
+export function drapeMaterial(terrain, params, lift = 0.05) {
+  const m = new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0, ...params });
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.tTH = { value: terrain.hRT.texture }; sh.uniforms.uMapV = { value: new THREE.Vector4(terrain.ox, terrain.oz, 1 / terrain.cell, lift) };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
+      uniform sampler2D tTH; uniform vec4 uMapV;
+      float dTerrH(vec2 w){ vec2 fp = (w - uMapV.xy) * uMapV.z - 0.5; vec2 fl = floor(fp); vec2 f = fp - fl; ivec2 i0 = ivec2(fl); ivec2 mx = textureSize(tTH, 0) - 1;
+        float a = texelFetch(tTH, clamp(i0, ivec2(0), mx), 0).r, b = texelFetch(tTH, clamp(i0 + ivec2(1, 0), ivec2(0), mx), 0).r;
+        float c = texelFetch(tTH, clamp(i0 + ivec2(0, 1), ivec2(0), mx), 0).r, d = texelFetch(tTH, clamp(i0 + ivec2(1, 1), ivec2(0), mx), 0).r;
+        return mix(mix(a, b, f.x), mix(c, d, f.x), f.y); }`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+      { mat4 toW = modelMatrix;
+        #ifdef USE_INSTANCING
+        toW = modelMatrix * instanceMatrix;
+        #endif
+        vec4 w = toW * vec4(transformed, 1.0); w.y = dTerrH(w.xz) + uMapV.w; transformed = (inverse(toW) * w).xyz; }`);
+  };
+  m.customProgramCacheKey = () => 'vinedrape-' + lift;
+  return m;
+}
+
+/** a wall slab w x h, depth d, with arched holes [{ x (centre), w, spring (height where the arch starts) }]; local x across, y up, z through */
+export function archWallGeo(w, h, holes, d, tile = 2.6) {
+  const sh = new THREE.Shape(); sh.moveTo(-w / 2, 0); sh.lineTo(w / 2, 0); sh.lineTo(w / 2, h); sh.lineTo(-w / 2, h); sh.lineTo(-w / 2, 0);
+  for (const o of holes) { const r = o.w / 2, p = new THREE.Path(); p.moveTo(o.x - r, o.y0 ?? 0.01); p.lineTo(o.x + r, o.y0 ?? 0.01); p.lineTo(o.x + r, o.spring); p.absarc(o.x, o.spring, r, 0, Math.PI, false); p.lineTo(o.x - r, o.y0 ?? 0.01); sh.holes.push(p); }
+  const g = new THREE.ExtrudeGeometry(sh, { depth: d, bevelEnabled: false, curveSegments: 10 }); g.translate(0, 0, -d / 2); g.computeVertexNormals();
+  const uv = g.attributes.uv, P = g.attributes.position, N = g.attributes.normal;
+  for (let i = 0; i < P.count; i++) { const ny = Math.abs(N.getY(i)), nz = Math.abs(N.getZ(i)); uv.setXY(i, (nz > 0.5 || ny > 0.5 ? P.getX(i) : P.getZ(i)) / tile, (ny > 0.5 ? P.getZ(i) : P.getY(i)) / tile); }
+  return g;
+}
+/** a flat arched opening, 1 wide x 1 tall (spring at 0.62), facing +z: dark glass, doors and the shade inside a portal */
+export function archOpeningGeo() {
+  const s = new THREE.Shape(); s.moveTo(-0.5, 0); s.lineTo(0.5, 0); s.lineTo(0.5, 0.62); s.absarc(0, 0.62, 0.5, 0, Math.PI, false); s.lineTo(-0.5, 0);
+  const g = new THREE.ShapeGeometry(s, 8); return g;
 }
 
 // ---------------------------------------------------------------- chunked two-level instancing

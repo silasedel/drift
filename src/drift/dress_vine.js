@@ -9,8 +9,10 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { frame, hash, boxesMesh, instProp } from './dress_kit.js';
 import { foliageMaterial } from './coast_rocks.js';
-import { Mesher, vineSegmentGeo, VINE_SEG, cypressGeo, oliveGeo, lodInstances } from './vine_geo.js';
+import { Mesher, VINE_SEG, lodInstances, vineSegmentGeo2, cypressGeo2, oliveGeo2, leafMaterial, drapeMaterial, ROW_PITCH, archWallGeo, archOpeningGeo } from './vine_geo.js';
 import { VINE_BRIDGE } from './maps_vine.js';
+import { cableGeo } from './dress_util.js';
+import { roadWear } from './road_decals.js';
 
 const ROOT = () => ((import.meta.env && import.meta.env.DEV) ? '/' : ((import.meta.env && import.meta.env.BASE_URL) || './'));
 const texLoader = new THREE.TextureLoader();
@@ -71,6 +73,7 @@ export const VINE_NATURE = {
 export async function dressVine(level, A) {
   const { tr, P, E, ground } = frame(level), road = level.road, terrain = level.terrain, K = keepOut(level), q = Math.min(1.3, Math.max(0.4, level.q.scatter || 1));
   const stats = level.vineStats = {}, T0 = performance.now();
+  const openings = [];
   const [stoneM, ashlarM, roofM, plasterM] = await Promise.all([pbr(A, 'vine_stone'), pbr(A, 'vine_ashlar'), pbr(A, 'vine_roof'), pbr(A, 'vine_plaster')]);
   const walls = new Mesher(), ashlar = new Mesher(), roofs = new Mesher(), plaster = new Mesher(), boxes = [];
   const H = (x, z) => terrain.height(x, z);
@@ -78,7 +81,7 @@ export async function dressVine(level, A) {
   const railOff = level.def.road.railOffset ?? 2.4;
 
   // ================================================================ the bridge deck: flat to the parapet, the parapet is the wall
-  const bridge = (tr.tags || []).find((g) => g.tag === 'bridge');
+  const btags = (tr.tags || []).filter((g) => g.tag === 'bridge'), bridge = btags.length ? { s0: Math.min(...btags.map((g) => g.s0)), s1: Math.max(...btags.map((g) => g.s1)) } : null;
   if (bridge && road) { road.deckEdge(bridge.s0 - 6, bridge.s1 + 6, tr.val('rw', bridge.s0) + railOff + 0.4); }
 
   // ================================================================ dry-stone walls on the barrier lines (the collision lines)
@@ -119,10 +122,10 @@ export async function dressVine(level, A) {
 
   // ================================================================ PONTE VECCHIO: three stone arches over the ravine
   if (bridge) {
-    const B = VINE_BRIDGE, sm = (bridge.s0 + bridge.s1) / 2, c = P(sm, 0), yaw = c.h + Math.PI / 2, half = (B.len + 26) / 2, wd = (E(sm) + 0.55) * 2, yD = c.y - 0.9, yBed = c.y - B.drop - 9;
+    const B = VINE_BRIDGE, sm = (bridge.s0 + bridge.s1) / 2, c = P(sm, 0), yaw = c.h + Math.PI / 2, half = (bridge.s1 - bridge.s0 + 18) / 2, wd = (E(sm) + 0.55) * 2, yD = c.y - 0.9, yBed = c.y - B.drop - 9;
     // elevation: a solid spandrel wall with three arches, extruded across the road; local x along the road, z across
     const sh = new THREE.Shape(); sh.moveTo(-half, yBed - c.y); sh.lineTo(half, yBed - c.y); sh.lineTo(half, -0.9); sh.lineTo(-half, -0.9); sh.lineTo(-half, yBed - c.y);
-    const spans = [[-16, 13.5], [0, 15.5], [16, 13.5]];
+    const spans = [[-34, 11], [-17, 13.5], [0, 15.5], [17, 13.5], [34, 11]];
     for (const [ax, w] of spans) { const hole = new THREE.Path(), r = w / 2, spring = -B.drop + 1.0 - 0.6; hole.moveTo(ax - r, yBed - c.y + 0.5); hole.lineTo(ax - r, spring); hole.absarc(ax, spring, r, Math.PI, 0, true); hole.lineTo(ax + r, yBed - c.y + 0.5); hole.lineTo(ax - r, yBed - c.y + 0.5); sh.holes.push(hole); }
     const eg = new THREE.ExtrudeGeometry(sh, { depth: wd, bevelEnabled: false, curveSegments: 18 });
     eg.translate(0, 0, -wd / 2);
@@ -131,7 +134,7 @@ export async function dressVine(level, A) {
     const col = new Float32Array(pos.count * 3).fill(0.92); eg.setAttribute('color', new THREE.BufferAttribute(col, 3));
     const m = new THREE.Mesh(eg, stoneM); m.position.set(c.x, c.y, c.z); m.rotation.y = c.h - Math.PI / 2; m.castShadow = true; m.receiveShadow = true; m.name = 'vine:bridge'; level.root.add(m);
     // cutwaters (pointed piers) on both faces, and the river
-    for (const px of [-8, 8]) for (const e of [-1, 1]) { const q = P(sm + px, e * (wd / 2 + 1.2)); ashlar.box(q.x, q.z, yBed, c.y - B.drop - 1, 2.6, 2.6, c.h + Math.PI / 4, 2.4, [0.9, 0.88, 0.84]); }
+    for (const px of [-25.5, -8.5, 8.5, 25.5]) for (const e of [-1, 1]) { const q = P(sm + px, e * (wd / 2 + 1.2)); ashlar.box(q.x, q.z, yBed, c.y - B.drop - 1, 2.6, 2.6, c.h + Math.PI / 4, 2.4, [0.9, 0.88, 0.84]); }
     const water = new THREE.Mesh(new THREE.PlaneGeometry(B.len + 60, 1800, 1, 1), new THREE.MeshStandardMaterial({ color: 0x23312a, roughness: 0.06, metalness: 0.0, envMapIntensity: 1.0 }));
     water.rotation.set(-Math.PI / 2, 0, -c.h); water.position.set(c.x, c.y - B.drop + 1.6, c.z); water.receiveShadow = true; water.name = 'vine:river'; level.root.add(water);
     // the river banks: bushes and trees where the ground comes down near the water, along the ravine both ways from the bridge
@@ -185,58 +188,96 @@ export async function dressVine(level, A) {
     }
     for (let it = 0; it < 3; it++) for (let k = 0; k < 64; k++) ring[k] = (ring[(k + 63) % 64] + 2 * ring[k] + ring[(k + 1) % 64]) / 4;   // a smooth curtain
     const RW = (a) => { const f = ((a / (Math.PI * 2)) % 1 + 1) % 1 * 64, k = Math.floor(f), u = f - k; return ring[k % 64] * (1 - u) + ring[(k + 1) % 64] * u; };
-    const wallH = 9, base = (x, z) => H(x, z);
-    // curtain wall: segments of ~4 m with merlons, square towers every ~40 m (Monteriggioni)
+    const wallH = 9, base = (x, z) => H(x, z), WC = [0.96, 0.93, 0.86];
+    // openings (arched windows, doors, belfry shade): one instanced flat arch, [x, y, z, w, h, yaw, hex]
+    const ruin0 = 8 + Math.floor(hash(D.x * 0.1) * 70);   // a stretch of the curtain fallen to half height, no merlons
+    // curtain wall: ~4 m segments with merlons, square towers every ~38 m (Monteriggioni)
     let acc = 0; const towers = [];
     for (let k = 0; k < 96; k++) {
       const a0 = k / 96 * Math.PI * 2, a1 = (k + 1) / 96 * Math.PI * 2, r0 = RW(a0), r1 = RW(a1);
       const x0 = D.x + Math.cos(a0) * r0, z0 = D.z + Math.sin(a0) * r0, x1 = D.x + Math.cos(a1) * r1, z1 = D.z + Math.sin(a1) * r1;
       const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, L = Math.hypot(x1 - x0, z1 - z0), yaw = Math.atan2(-(z1 - z0), x1 - x0), gy = Math.min(base(x0, z0), base(x1, z1), base(mx, mz));
-      ashlar.box(mx, mz, gy - 4, gy + wallH, L + 0.25, 1.8, yaw, 2.6, [0.96, 0.93, 0.86]);
-      for (let mrl = 0; mrl < 2; mrl++) { const f = (mrl + 0.5) / 2, px = x0 + (x1 - x0) * f, pz = z0 + (z1 - z0) * f; ashlar.box(px, pz, gy + wallH, gy + wallH + 1.1, L * 0.3, 1.8, yaw, 2.6, [0.96, 0.93, 0.86]); }
+      const ruined = k >= ruin0 && k < ruin0 + 5, hh = ruined ? wallH * (0.4 + 0.3 * hash(k * 3.7)) : wallH, tone = 0.9 + 0.12 * hash(k * 1.9);
+      ashlar.box(mx, mz, gy - 4, gy + hh, L + 0.25, 1.8, yaw, 2.6, [WC[0] * tone, WC[1] * tone, WC[2] * tone], true, gy);
+      if (ruined) { for (let j = 0; j < 3; j++) { const f = hash(k * 5 + j), px = x0 + (x1 - x0) * f, pz = z0 + (z1 - z0) * f; ashlar.box(px, pz, gy + hh, gy + hh + 0.6 + hash(k + j) * 1.6, 0.8 + hash(j + k * 2) * 1.2, 1.6, yaw, 2.6, WC); } continue; }
+      for (let mrl = 0; mrl < 2; mrl++) { const f = (mrl + 0.5) / 2, px = x0 + (x1 - x0) * f, pz = z0 + (z1 - z0) * f; ashlar.box(px, pz, gy + wallH, gy + wallH + 1.1, L * 0.3, 1.8, yaw, 2.6, WC); }
       acc += L; if (acc > 38) { acc = 0; towers.push([mx, mz, yaw, gy]); }
     }
-    for (const [x, z, yaw, gy] of towers) ashlar.box(x + Math.cos(Math.atan2(z - D.z, x - D.x)) * 1.4, z + Math.sin(Math.atan2(z - D.z, x - D.x)) * 1.4, gy - 4, gy + wallH + 6.5, 6.2, 5.6, yaw, 2.6, [0.95, 0.91, 0.84]);
-    // houses: rings of blocks inside the walls, along lanes; a piazza with the church and the campanile, a tall torre
-    const tints = [[1.0, 0.86, 0.66], [0.98, 0.78, 0.58], [1.0, 0.9, 0.74], [0.94, 0.74, 0.56], [0.96, 0.84, 0.7]];
-    const house = (x, z, yaw, w, d, h, kind) => {
+    for (const [x, z, yaw, gy] of towers) {
+      const oa = Math.atan2(z - D.z, x - D.x), tx = x + Math.cos(oa) * 1.4, tz = z + Math.sin(oa) * 1.4, th = wallH + 6.5;
+      ashlar.box(tx, tz, gy - 4, gy + th, 6.2, 5.6, yaw, 2.6, [0.95, 0.91, 0.84], true, gy);
+      ashlar.box(tx, tz, gy + th - 1.6, gy + th - 1.1, 6.8, 6.2, yaw, 2.6, [0.9, 0.86, 0.8]);   // corbel course
+      const c = Math.cos(yaw), s = Math.sin(yaw);
+      for (const [lx, lz] of [[-2.6, -2.3], [0, -2.3], [2.6, -2.3], [-2.6, 2.3], [0, 2.3], [2.6, 2.3], [-2.6, 0], [2.6, 0]]) ashlar.box(tx + lx * c + lz * s, tz - lx * s + lz * c, gy + th, gy + th + 1.2, 1.0, 1.0, yaw, 2.6, [0.95, 0.91, 0.84]);
+      for (const e of [-1, 1]) openings.push([tx + Math.cos(oa) * 2.82 * e * 0 + s * e * 2.82, gy + th - 5, tz + c * e * 2.82, 0.35, 1.4, yaw + (e < 0 ? Math.PI : 0), 0x17130f]);   // arrow slits
+    }
+    // houses: rings of blocks inside the walls; massing broken by an annex, chimneys, arched and shuttered windows, a door
+    const tints = [[1.0, 0.86, 0.66], [0.98, 0.78, 0.58], [1.0, 0.9, 0.74], [0.94, 0.74, 0.56], [0.96, 0.84, 0.7], [0.9, 0.7, 0.55]];
+    const vol = (x, z, yaw, w, d, h, kind, seed, roofs2 = true) => {
       const c0 = Math.cos(yaw), s0 = Math.sin(yaw); let lo = 1e9, hi = -1e9;
       for (const [lx, lz] of [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2], [0, 0]]) { const y = base(x + lx * c0 + lz * s0, z - lx * s0 + lz * c0); lo = Math.min(lo, y); hi = Math.max(hi, y); }
-      const gy = hi - 0.2, M = kind ? plaster : ashlar, colr = kind ? tints[Math.floor(hash(x * 0.7 + z) * tints.length)] : [0.95, 0.9, 0.82];
-      M.box(x, z, lo - 1.5, gy + h, w, d, yaw, kind ? 3 : 2.6, colr, false);
-      const rt = [0.92 + hash(x) * 0.12, 0.86 + hash(z) * 0.1, 0.82];
-      if (hash(x * 3.3 + z) < 0.6) roofs.gable(x, z, gy + h, w, d, yaw, 0.36, 0.4, 2.2, rt, M, colr, kind ? 3 : 2.6); else roofs.hip(x, z, gy + h, w, d, yaw, 0.36, 0.4, 2.2, rt);
-      // windows with shutters on the long faces, one row per storey
-      const c = Math.cos(yaw), s = Math.sin(yaw), storeys = Math.max(1, Math.floor(h / 3.2)), nw = Math.max(1, Math.floor(w / 3.2));
-      for (const e of [-1, 1]) for (let st = 0; st < storeys; st++) for (let k = 0; k < nw; k++) {
-        if (hash(x * 1.3 + k * 7 + st * 3 + e) < 0.18) continue;
-        const lx = (k + 0.5 - nw / 2) * (w / nw), lz = e * (d / 2 + 0.03), wx = x + lx * c + lz * s, wz = z - lx * s + lz * c, wy = gy + 1.9 + st * 3.2;
-        boxes.push([wx, wy, wz, 0.9, 1.35, 0.08, yaw, 0x1b1714]);
-        const shut = hash(k * 2.1 + st + x) < 0.5 ? 0x4a5638 : 0x6a4a2c;
-        if (hash(k * 5.1 + z + st) < 0.35) boxes.push([wx, wy, wz, 0.95, 1.4, 0.12, yaw, shut]);
-        else for (const f of [-1, 1]) boxes.push([wx + c * f * 0.72, wy, wz - s * f * 0.72, 0.46, 1.4, 0.1, yaw, shut]);
+      const gy = hi - 0.2, M = kind ? plaster : ashlar, colr = kind ? tints[Math.floor(hash(seed * 0.7) * tints.length)] : [0.95 * (0.92 + 0.12 * hash(seed)), 0.9, 0.82], tile = kind ? 3 : 2.6;
+      M.box(x, z, lo - 1.5, gy + h, w, d, yaw, tile, colr, false, lo);
+      const rt = [0.86 + hash(seed * 1.3) * 0.18, 0.8 + hash(seed * 2.1) * 0.14, 0.76 + hash(seed * 3.3) * 0.1];
+      const gable = hash(seed * 3.3) < 0.6, ridge = gable ? roofs.gable(x, z, gy + h, w, d, yaw, 0.36, 0.55, 2.2, rt, M, colr, tile) : roofs.hip(x, z, gy + h, w, d, yaw, 0.36, 0.55, 2.2, rt);
+      if (hash(seed * 4.7) < 0.75) {   // a chimney with a little tiled cap
+        const lx = (hash(seed * 5.1) - 0.5) * w * 0.6, lz = (hash(seed * 6.3) - 0.5) * d * 0.3, cx = x + lx * c0 + lz * s0, cz = z - lx * s0 + lz * c0;
+        M.box(cx, cz, gy + h - 0.5, ridge + 1.3, 0.75, 0.75, yaw, tile, [colr[0] * 0.9, colr[1] * 0.9, colr[2] * 0.9]);
+        roofs.hip(cx, cz, ridge + 1.3, 0.9, 0.9, yaw, 0.5, 0.12, 2.2, rt);
       }
+      const storeys = Math.max(1, Math.floor(h / 3.2)), nw = Math.max(1, Math.floor(w / 3.2));
+      for (const e of [-1, 1]) for (let st = 0; st < storeys; st++) for (let k = 0; k < nw; k++) {
+        const lx = (k + 0.5 - nw / 2) * (w / nw), lz = e * (d / 2 + 0.03), wx = x + lx * c0 + lz * s0, wz = z - lx * s0 + lz * c0, wy = gy + 1.0 + st * 3.2, fy = yaw + (e < 0 ? Math.PI : 0);
+        if (st === 0 && k === Math.floor(nw / 2)) { openings.push([wx, gy - 0.05, wz, 1.5, 2.7, fy, kind ? 0x4b3424 : 0x3e2b1e]); continue; }   // the door
+        if (hash(x * 1.3 + k * 7 + st * 3 + e) < 0.15) continue;
+        if (!kind && hash(seed + k * 2.2 + st) < 0.5) { openings.push([wx, wy + 0.2, wz, 0.95, 1.9, fy, 0x17130f]); continue; }   // stone houses: arched windows
+        boxes.push([wx, wy + 0.95, wz, 0.9, 1.35, 0.08, yaw, 0x1b1714]);
+        const shut = hash(k * 2.1 + st + x) < 0.5 ? 0x4a5638 : 0x6a4a2c;
+        if (hash(k * 5.1 + z + st) < 0.35) boxes.push([wx, wy + 0.95, wz, 0.95, 1.4, 0.12, yaw, shut]);
+        else for (const f of [-1, 1]) boxes.push([wx + c0 * f * 0.72, wy + 0.95, wz - s0 * f * 0.72, 0.46, 1.4, 0.1, yaw, shut]);
+      }
+      return gy;
+    };
+    const house = (x, z, yaw, w, d, h, kind) => {
+      const seed = x * 0.37 + z * 1.3; vol(x, z, yaw, w, d, h, kind, seed);
+      if (hash(seed * 7.7) < 0.5) { const c0 = Math.cos(yaw), s0 = Math.sin(yaw), w2 = w * (0.4 + 0.2 * hash(seed)), off = w / 2 + w2 / 2 - 0.3, ax = x + c0 * off, az = z - s0 * off; vol(ax, az, yaw, w2, d * (0.75 + 0.2 * hash(seed * 2)), Math.max(4, h + (hash(seed * 3) < 0.5 ? -3 : 3)), hash(seed * 9) < 0.5 ? 1 - kind : kind, seed + 17); }
     };
     const pz = { x: D.x + 6, z: D.z - 4 };   // the piazza, a little off centre
     for (let ring2 = 0; ring2 < 6; ring2++) {
-      const rr0 = 14 + ring2 * 14; const nh = Math.floor(rr0 * Math.PI * 2 / 11);
+      const rr0 = 14 + ring2 * 14; const nh = Math.floor(rr0 * Math.PI * 2 / 12);
       for (let k = 0; k < nh; k++) {
         const a = k / nh * Math.PI * 2 + ring2 * 0.4, rr = rr0 + (hash(k * 3 + ring2) - 0.5) * 3; if (rr > RW(a) - 7) continue;
         const x = D.x + Math.cos(a) * rr, z = D.z + Math.sin(a) * rr; if (Math.hypot(x - pz.x, z - pz.z) < 13) continue;
-        const w = 8 + hash(k + ring2 * 9) * 5, d = 7 + hash(k * 1.7 + ring2) * 3, h = 7 + Math.floor(hash(k * 2.3 + ring2 * 5) * 3) * 3;
-        house(x, z, -a + Math.PI / 2, w, d, h, hash(k * 9.1 + ring2) < 0.55 ? 1 : 0);
+        const w = 7 + hash(k + ring2 * 9) * 4, d = 7 + hash(k * 1.7 + ring2) * 3, h = 7 + Math.floor(hash(k * 2.3 + ring2 * 5) * 3) * 3;
+        house(x, z, -a + Math.PI / 2 + (hash(k * 4.4 + ring2) - 0.5) * 0.12, w, d, h, hash(k * 9.1 + ring2) < 0.55 ? 1 : 0);
       }
     }
-    // church on the piazza (gable facade toward it), campanile beside it, a tall torre
-    { const gy = base(pz.x, pz.z) - 0.3, cx = pz.x + 12, cz = pz.z + 3, yaw = 0.3;
-      ashlar.box(cx, cz, gy - 3, gy + 13, 24, 13, yaw, 2.6, [1.0, 0.96, 0.88], false); roofs.gable(cx, cz, gy + 13, 24, 13, yaw, 0.38, 0.5, 2.2, [0.92, 0.84, 0.8], ashlar, [1.0, 0.96, 0.88], 2.6);
-      const bx = cx + Math.cos(yaw) * 9 + Math.sin(yaw) * 9, bz = cz - Math.sin(yaw) * 9 + Math.cos(yaw) * 9;
-      ashlar.box(bx, bz, gy - 3, gy + 30, 5.2, 5.2, yaw, 2.6, [0.98, 0.93, 0.84]); roofs.hip(bx, bz, gy + 30, 5.2, 5.2, yaw, 0.9, 0.2, 2.2, [0.9, 0.8, 0.76]);
-      for (const [lx, lz] of [[2.62, 0], [-2.62, 0], [0, 2.62], [0, -2.62]]) boxes.push([bx + lx * Math.cos(yaw) + lz * Math.sin(yaw), gy + 26.5, bz - lx * Math.sin(yaw) + lz * Math.cos(yaw), Math.abs(lz) > 0 ? 1.6 : 0.1, 3.2, Math.abs(lx) > 0 ? 1.6 : 0.1, yaw, 0x15120f]);   // belfry openings
+    // the church on the piazza: portal and rose window in its gable front; the campanile with string courses and an arched
+    // belfry (a bell in it), a pyramid roof; the tall torre with its corbelled crown and merlons
+    const archMeshes = [];
+    { const gy = base(pz.x, pz.z) - 0.3, cx = pz.x + 12, cz = pz.z + 3, yaw = 0.3, c = Math.cos(yaw), s = Math.sin(yaw);
+      ashlar.box(cx, cz, gy - 3, gy + 13, 24, 13, yaw, 2.6, [1.0, 0.96, 0.88], false, gy); roofs.gable(cx, cz, gy + 13, 24, 13, yaw, 0.38, 0.5, 2.2, [0.92, 0.84, 0.8], ashlar, [1.0, 0.96, 0.88], 2.6);
+      const fx = cx - c * 12.04, fz = cz + s * 12.04, fyaw = yaw - Math.PI / 2;
+      openings.push([fx, gy - 0.05, fz, 3.0, 5.2, fyaw, 0x3a281c], [fx, gy + 8.4, fz, 2.6, 2.6, fyaw, 0x15110e]);
+      const bx = cx + c * 9 + s * 9, bz = cz - s * 9 + c * 9, sh = 24;
+      ashlar.box(bx, bz, gy - 3, gy + sh, 5.2, 5.2, yaw, 2.6, [0.98, 0.93, 0.84], true, gy);
+      for (const yy of [8, 16, sh]) ashlar.box(bx, bz, gy + yy - 0.35, gy + yy, 5.7, 5.7, yaw, 2.6, [0.92, 0.88, 0.8]);
+      const bel = archWallGeo(5.2, 5.2, [{ x: 0, w: 2.6, spring: 2.6, y0: 0.9 }], 0.7);
+      for (let f = 0; f < 4; f++) { const a = yaw + f * Math.PI / 2, m = new THREE.Mesh(bel, ashlarM); m.position.set(bx + Math.sin(a) * 2.25, gy + sh, bz + Math.cos(a) * 2.25); m.rotation.y = a; m.castShadow = true; m.receiveShadow = true; archMeshes.push(m); }
+      const bell = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.85, 1.3, 16, 1, true), new THREE.MeshStandardMaterial({ color: 0x4a3a22, metalness: 0.85, roughness: 0.4, side: THREE.DoubleSide })); bell.position.set(bx, gy + sh + 2.6, bz); archMeshes.push(bell);
+      ashlar.box(bx, bz, gy + sh + 5.2, gy + sh + 5.7, 5.8, 5.8, yaw, 2.6, [0.92, 0.88, 0.8]);
+      roofs.hip(bx, bz, gy + sh + 5.7, 5.4, 5.4, yaw, 1.05, 0.25, 2.2, [0.9, 0.8, 0.76]);
       const tx = D.x - 18, tz = D.z + 14, tg = base(tx, tz) - 0.3;
-      ashlar.box(tx, tz, tg - 3, tg + 36, 6.4, 6.4, 0.1, 2.6, [0.9, 0.86, 0.78]);
-      for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; ashlar.box(tx + Math.cos(a) * 2.8, tz + Math.sin(a) * 2.8, tg + 36, tg + 37.3, 1.1, 1.1, a, 2.6, [0.9, 0.86, 0.78]); }
-      for (let k = 0; k < 5; k++) boxes.push([tx + 3.22, tg + 8 + k * 6, tz, 0.1, 1.6, 0.8, 0.1, 0x16130f]);
+      ashlar.box(tx, tz, tg - 3, tg + 34, 6.4, 6.4, 0.1, 2.6, [0.9, 0.86, 0.78], false, tg);
+      ashlar.box(tx, tz, tg + 34, tg + 36, 7.2, 7.2, 0.1, 2.6, [0.86, 0.82, 0.75], true);   // corbelled crown
+      for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; ashlar.box(tx + Math.cos(a) * 3.2, tz + Math.sin(a) * 3.2, tg + 36, tg + 37.3, 1.1, 1.1, a, 2.6, [0.9, 0.86, 0.78]); }
+      for (let k = 0; k < 5; k++) openings.push([tx + Math.sin(0.1) * 3.22 + Math.cos(0.1) * 0, tg + 7 + k * 6, tz + Math.cos(0.1) * 3.22, 0.8, 1.8, 0.1, 0x16130f]);
+    }
+    for (const m of archMeshes) { if (m.geometry.attributes.position && !m.geometry.attributes.color && m.material === ashlarM) m.geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(m.geometry.attributes.position.count * 3).fill(0.95), 3)); m.name = 'vine:belfry'; level.root.add(m); }
+    if (openings.length) {
+      const og = archOpeningGeo(), im = new THREE.InstancedMesh(og, new THREE.MeshStandardMaterial({ roughness: 0.55, metalness: 0.05, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), openings.length), M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), C = new THREE.Color();
+      openings.forEach((o, i) => { M4.compose(_v.set(o[0], o[1], o[2]), Q.setFromAxisAngle(UP, o[5]), new THREE.Vector3(o[3], o[4], 1)); im.setMatrixAt(i, M4); im.setColorAt(i, C.set(o[6])); });
+      im.receiveShadow = true; im.name = 'vine:openings'; level.root.add(im); stats.openings = openings.length;
     }
     stats.borgo = { towers: towers.length, top: Math.round(cy - tr.y(D.s)), wallR: Math.round(ring.reduce((a, b) => a + b, 0) / 64) };
   }
@@ -290,10 +331,12 @@ export async function dressVine(level, A) {
   }
 
   // ================================================================ vines, olives, cypresses
-  const leafTex = await loadTex('vine_leaf_col.png', true), leafN = await loadTex('vine_leaf_nrm.jpg', false);
-  const vineMat = new THREE.MeshStandardMaterial({ map: leafTex, normalMap: leafN, normalScale: new THREE.Vector2(0.7, 0.7), alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.82, metalness: 0, color: 0xc8cfa8 }); vineMat.name = 'vine:canopy';
+  const leafTex = await loadTex('vine_leaf2_col.png', true), leafN = await loadTex('vine_leaf2_nrm.jpg', false), cypTex = await loadTex('vine_cypress_col.png', true), cypN = await loadTex('vine_cypress_nrm.jpg', false), olTex = await loadTex('vine_olive_col.png', true), olN = await loadTex('vine_olive_nrm.jpg', false);
+  const sunW = (level.def.env && level.def.env.sunDir) || new THREE.Vector3(0, 1, 0), sunC = (level.def.env && level.def.env.sunColor) || 0xffc890;
+  const vineMat = leafMaterial(leafTex, leafN, { color: 0xd4d8b4, sunDir: sunW, sunColor: sunC, transl: 0.6 }); vineMat.name = 'vine:canopy';
+  const groundMat = drapeMaterial(terrain, { map: leafTex, color: 0xe2dccc }, 0.04); groundMat.name = 'vine:rows-ground';
   const vineItems = [], oliveItems = [], cypItems = [], bales = [];
-  const reach = 520 * Math.min(1.15, 0.7 + 0.35 * q), rowGap = 2.7, col = new THREE.Color();
+  const reach = 520 * Math.min(1.15, 0.7 + 0.35 * q), rowGap = ROW_PITCH, col = new THREE.Color();
   const bb = { x0: 1e9, z0: 1e9, x1: -1e9, z1: -1e9 }; for (let s = road.sStart - 200; s < road.sFinish + 200; s += 20) { const p = P(s, 0); bb.x0 = Math.min(bb.x0, p.x); bb.x1 = Math.max(bb.x1, p.x); bb.z0 = Math.min(bb.z0, p.z); bb.z1 = Math.max(bb.z1, p.z); }
   const i0 = Math.floor((bb.x0 - reach) / CELL), i1 = Math.floor((bb.x1 + reach) / CELL), j0 = Math.floor((bb.z0 - reach) / CELL), j1 = Math.floor((bb.z1 + reach) / CELL);
   const okAt = (x, z, near) => { const cl = clr(x, z, reach + 10); if (cl < near || cl > reach) return false; return !kept(K, x, z, 4); };
@@ -340,11 +383,13 @@ export async function dressVine(level, A) {
     for (let m = 0; m < n; m++) { const x = p.x + Math.cos(a) * m * 8, z = p.z + Math.sin(a) * m * 8; if (okAt(x, z, railOff + 4) && parcelAt(x, z).edge < 14) cyp(x, z, 12 + hash(m + k * 3) * 6); }
   }
   // geometry and materials
-  const cypMat = foliageMaterial(0x2c3a22, { spray: 2.6 }), barkMat = new THREE.MeshStandardMaterial({ color: 0x5a4a3c, roughness: 0.95 }), oliveMat = foliageMaterial(0x66704f, { spray: 2.4 }), oliveBark = new THREE.MeshStandardMaterial({ color: 0x6e665a, roughness: 0.95 });
+  const cypMat = foliageMaterial(0x1c2616, { spray: 2.6 }), barkMat = new THREE.MeshStandardMaterial({ color: 0x5a4a3c, roughness: 0.95 }), oliveMat = foliageMaterial(0x3c4632, { spray: 2.4 }), oliveBark = new THREE.MeshStandardMaterial({ color: 0x6e665a, roughness: 0.95 });
+  const cypCard = leafMaterial(cypTex, cypN, { color: 0xb8c4a8, sunDir: sunW, sunColor: sunC, transl: 0.35, alphaTest: 0.38 }), olCard = leafMaterial(olTex, olN, { color: 0xc8d0bc, sunDir: sunW, sunColor: sunC, transl: 0.45, alphaTest: 0.4 });
   cypMat.name = 'vine:cypress'; oliveMat.name = 'vine:olive';
-  const vSeg = [{ near: [{ geometry: vineSegmentGeo(false), material: vineMat }], far: [{ geometry: vineSegmentGeo(true), material: vineMat }] }];
-  const cypV = [0, 1, 2, 3].map((k) => { const n = cypressGeo(k + 1, false), f = cypressGeo(k + 1, true); return { near: [{ geometry: n.crown, material: cypMat }, { geometry: n.trunk, material: barkMat }], far: [{ geometry: f.crown, material: cypMat }] }; });
-  const olV = [0, 1, 2].map((k) => { const n = oliveGeo(k + 1, false), f = oliveGeo(k + 1, true); return { near: [{ geometry: n.crown, material: oliveMat }, { geometry: n.trunk, material: oliveBark }], far: [{ geometry: f.crown, material: oliveMat }, { geometry: f.trunk, material: oliveBark }] }; });
+  const vn = vineSegmentGeo2(false), vf = vineSegmentGeo2(true);
+  const vSeg = [{ near: [{ geometry: vn.canopy, material: vineMat }, { geometry: vn.ground, material: groundMat }], far: [{ geometry: vf.canopy, material: vineMat }, { geometry: vf.ground, material: groundMat }] }];
+  const cypV = [0, 1, 2, 3].map((k) => { const n = cypressGeo2(k + 1, false), f = cypressGeo2(k + 1, true); return { near: [{ geometry: n.core, material: cypMat }, { geometry: n.cards, material: cypCard }, { geometry: n.trunk, material: barkMat }], far: [{ geometry: f.core, material: cypMat }, { geometry: f.cards, material: cypCard }] }; });
+  const olV = [0, 1, 2].map((k) => { const n = oliveGeo2(k + 1, false), f = oliveGeo2(k + 1, true); return { near: [{ geometry: n.crown, material: oliveMat }, { geometry: n.cards, material: olCard }, { geometry: n.trunk, material: oliveBark }], far: [{ geometry: f.crown, material: oliveMat }, { geometry: f.cards, material: olCard }, { geometry: f.trunk, material: oliveBark }] }; });
   stats.vines = lodInstances(level, 'vines', vineItems, vSeg, { chunk: 80, near: 95 + 30 * q, far: reach + 300, castNear: true, castFar: false });
   stats.olives = lodInstances(level, 'olives', oliveItems, olV, { chunk: 96, near: 110 + 50 * q, far: reach + 300, castNear: true, castFar: false });
   if (bales.length) {
@@ -355,6 +400,73 @@ export async function dressVine(level, A) {
   }
   stats.cypress = lodInstances(level, 'cypress', cypItems, cypV, { chunk: 120, near: 160 + 60 * q, far: 2500, castNear: true, castFar: true });
 
+  // ================================================================ life: wildflowers on the verges, farm tracks, poles and wires, farm details
+  {
+    // wildflower and grass tufts (poppies, chamomile, yellow, mixed): crossed cards in clumps along both sides of every wall
+    const fTex = await loadTex('vine_flowers_col.png', true), fMat = leafMaterial(fTex, null, { sunDir: sunW, sunColor: sunC, transl: 0.5, alphaTest: 0.45, vtx: false });
+    const cells = [0, 1, 2, 3].map((c) => { const M = new Mesher(); for (const a of [0, Math.PI / 2]) { const ca = Math.cos(a) * 0.45, sa = Math.sin(a) * 0.45; M.quad([-ca, 0, -sa], [ca, 0, sa], [ca, 0.62, sa], [-ca, 0.62, -sa], [[c / 4, 0], [(c + 1) / 4, 0], [(c + 1) / 4, 1], [c / 4, 1]], [1, 1, 1], [0, 1, 0]); } const g = M.geometry(); g.deleteAttribute('color'); return g; });
+    const fl = [];
+    for (let s = road.sStart - 120, k = 0; s < road.sFinish + 150; s += 3.2, k++) for (const sd of [-1, 1]) {
+      if (hash(k * 1.7 + sd) > 0.55) continue;
+      const inner = hash(k * 2.3 + sd) < 0.3, t = sd * (inner ? tr.val('rw', s) + 0.4 + hash(k * 4.1) * (railOff - 0.9) : E(s) + 0.9 + hash(k * 3.7 + sd) * 5), p = P(s, t);
+      if (kept(K, p.x, p.z) === 'river') continue;
+      const kind = hash(Math.floor(s / 40) * 7 + sd) < 0.45 ? 0 : Math.floor(hash(k * 5.3) * 4);
+      for (let j = 0; j < 3; j++) { const x = p.x + (hash(k * 9 + j) - 0.5) * 1.6, z = p.z + (hash(k * 11 + j) - 0.5) * 1.6; fl.push({ x, y: H(x, z) - 0.03, z, yaw: hash(k + j) * 6.28, sc: 0.8 + hash(k * 3 + j) * 0.6, v: kind }); }
+    }
+    stats.flowers = lodInstances(level, 'flowers', fl, cells.map((g) => ({ near: [{ geometry: g, material: fMat }], far: null })), { chunk: 60, near: 90, far: 91, castNear: false }).count;
+    // farm tracks: pale gravel lanes from the road wall to the nearer farms, draped on the ground, with timber fences along some
+    const gset = await A.loadTexSet('gravel_pale').catch(() => null); if (gset) for (const t of [gset.map, gset.normalMap]) t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    const gM = new Mesher(), fences = [], poles = [];
+    for (const f of farmSpots) {
+      const q = {}; tr.project(f.x, f.z, -1, q); if (!(q.d < 200)) continue;
+      const sd = Math.sign(q.t) || 1, a = P(q.s, sd * (E(q.s) + 1.2)), pts = [];
+      for (let k = 0; k <= 24; k++) { const u = k / 24, wob = Math.sin(u * Math.PI) * (hash(f.k * 3.3) - 0.5) * 30; const x = a.x + (f.x - a.x) * u, z = a.z + (f.z - a.z) * u, nx = -(f.z - a.z), nz = f.x - a.x, nl = Math.hypot(nx, nz) || 1; pts.push([x + nx / nl * wob, z + nz / nl * wob]); }
+      let u = 0;
+      for (let k = 0; k < pts.length - 1; k++) {
+        const [x0, z0] = pts[k], [x1, z1] = pts[k + 1], L = Math.hypot(x1 - x0, z1 - z0), nx = -(z1 - z0) / L * 1.6, nz = (x1 - x0) / L * 1.6;
+        gM.quad([x0 - nx, 0, z0 - nz], [x1 - nx, 0, z1 - nz], [x1 + nx, 0, z1 + nz], [x0 + nx, 0, z0 + nz], [[0, u / 2.5], [0, (u + L) / 2.5], [1.3, (u + L) / 2.5], [1.3, u / 2.5]], [1, 1, 1], [0, 1, 0]); u += L;
+        if (hash(f.k * 7 + k) < 0.5 && k > 1) fences.push([x0 + nx * 1.6, H(x0 + nx * 1.6, z0 + nz * 1.6) - 0.05, z0 + nz * 1.6, Math.atan2(x1 - x0, z1 - z0) + Math.PI / 2, 1]);
+      }
+    }
+    if (gM.i.length) { const m = new THREE.Mesh(gM.geometry(), drapeMaterial(terrain, { map: gset && gset.map, normalMap: gset && gset.normalMap, color: 0xd8ccb0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }, 0.06)); m.receiveShadow = true; m.frustumCulled = false; m.name = 'vine:farm-tracks'; level.root.add(m); }
+    stats.fences = await instProp(level, A, 'fence_timber', fences, { chunk: 200, far: 600 });
+    // a line of wooden telephone poles along the descent, wires sagging between them
+    const ds0 = road.sStart + (road.sFinish - road.sStart) * 0.76;
+    for (let s = ds0, k = 0; s < road.sFinish + 120; s += 46, k++) { const p = P(s, E(s) + 7 + (hash(k) - 0.5) * 1.5); if (kept(K, p.x, p.z)) continue; poles.push([p.x, H(p.x, p.z) - 0.2, p.z, p.h + Math.PI / 2, 1]); }
+    stats.poles = await instProp(level, A, 'utility_pole', poles, {});
+    if (poles.length > 1) {
+      const spans = [];
+      for (let i = 0; i + 1 < poles.length; i++) { const a = poles[i], b = poles[i + 1]; if (Math.hypot(a[0] - b[0], a[2] - b[2]) > 80) continue; for (const zl of [-0.84, 0.84]) spans.push([new THREE.Vector3(a[0] + Math.sin(a[3]) * zl, a[1] + 6.55, a[2] + Math.cos(a[3]) * zl), new THREE.Vector3(b[0] + Math.sin(b[3]) * zl, b[1] + 6.55, b[2] + Math.cos(b[3]) * zl)]); }
+      const m = new THREE.Mesh(cableGeo(spans, { sag: 0.9 }), new THREE.MeshStandardMaterial({ color: 0x15161a, roughness: 0.6, metalness: 0.2 })); m.name = 'vine:wires'; level.root.add(m);
+    }
+    // farm details: crates and pallet stacks by the barns, a stone well, and a small red vineyard tractor at the estate
+    const crates = [], pallets = [];
+    for (const f of farmSpots) {
+      const c0 = Math.cos(f.yaw), s0 = Math.sin(f.yaw);
+      for (let j = 0; j < 3; j++) { const lx = -6 + j * 1.6, lz = 8.5, x = f.x + lx * c0 + lz * s0, z = f.z - lx * s0 + lz * c0; (j % 2 ? pallets : crates).push([x, H(x, z) - 0.03, z, f.yaw + hash(j) * 0.4, 1]); }
+      if (hash(f.k * 4.9) < 0.45) {   // the well: a round stone curb, two posts and a little tiled roof
+        const lx = 9, lz = -9, x = f.x + lx * c0 + lz * s0, z = f.z - lx * s0 + lz * c0, gy = H(x, z);
+        const ring = new THREE.CylinderGeometry(0.85, 0.9, 0.95, 18, 1, true), m = new THREE.Mesh(ring, stoneM); ring.setAttribute('color', new THREE.BufferAttribute(new Float32Array(ring.attributes.position.count * 3).fill(0.85), 3));
+        m.position.set(x, gy + 0.4, z); m.castShadow = true; m.receiveShadow = true; level.root.add(m);
+        const cap = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.92, 18), new THREE.MeshStandardMaterial({ color: 0x8c8274, roughness: 0.9 })); cap.rotation.x = -Math.PI / 2; cap.position.set(x, gy + 0.88, z); level.root.add(cap);
+        for (const e of [-1, 1]) walls.box(x + c0 * e * 0.8, z - s0 * e * 0.8, gy + 0.8, gy + 2.6, 0.18, 0.18, f.yaw, 2.2, [0.8, 0.76, 0.7]);
+        roofs.gable(x, z, gy + 2.6, 2.0, 1.4, f.yaw, 0.5, 0.15, 2.2, [0.9, 0.82, 0.78], null);
+      }
+      if (f.estate) {   // a narrow vineyard tractor: red bonnet, black cab frame, big rears
+        const tx = f.x + 12 * c0 - 4 * s0, tz = f.z - 12 * s0 - 4 * c0, gy = H(tx, tz), yaw = f.yaw + 0.5, cy = Math.cos(yaw), sy = Math.sin(yaw);
+        const grp = new THREE.Group(); grp.position.set(tx, gy, tz); grp.rotation.y = yaw; grp.name = 'vine:tractor';
+        const red = new THREE.MeshStandardMaterial({ color: 0xa8231a, roughness: 0.45, metalness: 0.3 }), blk = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.6, metalness: 0.4 }), tyreM = new THREE.MeshStandardMaterial({ color: 0x141414, roughness: 0.95 });
+        const add = (g, m, x, y, z, rz = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.rotation.z = rz; o.castShadow = true; o.receiveShadow = true; grp.add(o); };
+        add(new THREE.BoxGeometry(0.75, 0.75, 1.7), red, 0, 0.95, 0.9); add(new THREE.BoxGeometry(0.9, 0.5, 1.0), red, 0, 0.85, -0.3);
+        for (const e of [-1, 1]) { add(new THREE.CylinderGeometry(0.62, 0.62, 0.32, 18), tyreM, e * 0.68, 0.62, -0.6, Math.PI / 2); add(new THREE.CylinderGeometry(0.4, 0.4, 0.26, 16), tyreM, e * 0.58, 0.4, 1.35, Math.PI / 2); add(new THREE.BoxGeometry(0.05, 1.3, 0.05), blk, e * 0.5, 1.75, -0.75); add(new THREE.BoxGeometry(0.05, 1.3, 0.05), blk, e * 0.5, 1.75, 0.15); }
+        add(new THREE.BoxGeometry(1.1, 0.06, 1.05), blk, 0, 2.42, -0.3); add(new THREE.CylinderGeometry(0.05, 0.05, 0.9, 8), blk, 0.25, 1.75, 1.3);
+        level.root.add(grp); void cy; void sy; stats.tractor = 1;
+      }
+    }
+    stats.crates = await instProp(level, A, 'crate_stack', crates, {}); await instProp(level, A, 'pallet_stack', pallets, {});
+  }
+  // the strada provinciale's wear: crumbled dusty edges, cut-in repair patches, tar snakes along and across the lanes
+  try { stats.wear = await roadWear(level, A, { s0: road.sStart - 160, s1: road.sFinish + 200, edge: true, patches: 110, snakes: 320, seed: 3 }); } catch (e) { console.warn('[vine] road wear failed', e); }
   // ================================================================ build the merged meshes
   for (const [M, mat, name] of [[walls, stoneM, 'vine:walls'], [ashlar, ashlarM, 'vine:ashlar'], [roofs, roofM, 'vine:roofs'], [plaster, plasterM, 'vine:plaster']]) for (const m of M.meshes(mat, name)) level.root.add(m);
   if (boxes.length) boxesMesh(level, boxes, { name: 'vine:details', roughness: 0.75, metalness: 0 });

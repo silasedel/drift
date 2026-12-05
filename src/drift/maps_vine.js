@@ -11,7 +11,7 @@
 //   DISCESA         the run down to the line over one last crest
 // Every edge is a low dry-stone wall (the road's barrier line, drawn by dress_vine.js exactly where it collides).
 
-export const VINE_BRIDGE = { len: 44, drop: 12 };
+export const VINE_BRIDGE = { len: 44, drop: 12, bank: 22 };   // [vine] the deep span, the ravine's depth there, and each stepped bank
 // [vine] the look (looks.js merges it over NEUTRAL): late golden afternoon in Chianti. A low warm sun (17 deg) rakes across
 // the rows so every vine throws a long shadow, warm haze lies in the valleys and glows toward the sun, the far ridges fade
 // into a soft blue-gold veil; the shade stays cool-neutral (blue skylight, warm bounce off the dry grass)
@@ -49,7 +49,10 @@ export function vineMap({ S, A, course, ends, terrain, common, sun, LEVELS, MAPS
         A(180, 38, { g: -3 }), S(60, { g: 2.5 }),                                     // 2 VIGNA ALTA II: right over the top, down through the rows
         A(200, -30, { g: 3 }), S(50, { g: -3 }),                                      // 3 VIGNA ALTA III: left over the last crest
         S(80, { g: -2.6 }), A(160, 26, { g: -2 }), S(70, { g: -0.8 }),                // the run down to the river
-        S(B.len, { g: 0, tag: 'bridge', gap: 1, dropL: B.drop, dropR: B.drop, cliffW: 10 }),   // PONTE VECCHIO over the ravine
+        // PONTE VECCHIO over the river: the ravine's banks step down under the approach spans (sloped, not sheer), 12 m at the river
+        S(11, { g: 0, tag: 'bridge', gap: 1, dropL: 3, dropR: 3, cliffW: 10 }), S(11, { tag: 'bridge', dropL: 7, dropR: 7 }),
+        S(B.len, { tag: 'bridge', dropL: B.drop, dropR: B.drop }),
+        S(11, { tag: 'bridge', dropL: 7, dropR: 7 }), S(11, { tag: 'bridge', dropL: 3, dropR: 3 }),
         S(60, { g: 1.2, gap: 0, dropL: 0, dropR: 0, cliffW: 4 }),
         A(140, 45, { g: 1.5 }), S(60), A(150, -50, { g: 1 }),                         // 4-5 OLIVETO: right-left esses through the olive groves
         A(240, -18, { g: 2.2 }), S(420, { tag: 'cypress' }),                          // VIALE DEI CIPRESSI: the avenue climbs steadily
@@ -61,6 +64,6 @@ export function vineMap({ S, A, course, ends, terrain, common, sun, LEVELS, MAPS
         S(110, { g: -2.6 }), A(180, 30, { g: -2.4 }), S(50, { g: 2 }),               // 9 DISCESA: down off the hill, a dip and a crest
         A(200, -28, { g: -2 }), S(140, { g: -1 }),                                    // 10 the last sweeper onto the line
         ...POST]) },
-    targets: { bronze: 3600, silver: 8200, gold: 20500 },   // [vine] the valley's targets scaled by length (3.4 / 3.3 km): not calibrated with dev/driftrig.mjs
+    targets: { bronze: 2500, silver: 6500, gold: 16000 },   // [vine] dev/driftrig.mjs targets (6 cars x 3 drivers): suggests 2500 / 4000 / 6500, but its bots barely slide on 115-240 m sweepers (valley's run in the same pass suggests 8500 / 13500 / 21500 against its 3500 / 8000 / 20000), so silver and gold are set for a human holding slides
   };
 }
