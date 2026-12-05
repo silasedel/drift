@@ -1052,7 +1052,7 @@ export async function dressRing(level, A, put, at, rng) {
     train.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.frustumCulled = false; } });
     level.updaters.push((dt, t) => { train.position.set(X0 + ((t * 62) % P), Y0, ZM); });
   }
-  await ringInstances(level, root, 'strip_office', wallMods, { glow: 0.16, glowColor: 0xffd9b0 });
+  await ringInstances(level, root, 'strip_office', wallMods, { glow: 0.16, glowColor: 0xffd9b0, cast: false });
   // the service roads: pipe bridges over them in the works, vans and pickups parked along them, benches along the park paths
   { const veh = [], vans = [], benches = [];
     for (const l of [-150, 150]) for (let x = X0 + 30; x < X0 + P; x += 40) {
