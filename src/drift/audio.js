@@ -30,6 +30,9 @@
  * Live trims (multipliers unless noted). `audio.tune` is a per-instance copy: change it from the console while
  * driving, e.g. `__game.audio.tune.crackle = 0.5`. Everything is read every frame, nothing needs a restart.
  */
+// [mix] the whole engine bus (engine, intake, turbo / supercharger, pops): -3 dB at any Engine slider setting (Dec 5 user request)
+const ENGINE_BUS_TRIM = 0.7;
+
 export const TUNE = {
   engine: 0.71,   // whole engine voice ([mix] -1.5 dB under the drive music)
   intake: 1,      // pulse-gated induction/combustion roar (raise if the engine sounds like a synth, lower if hissy)
@@ -1382,7 +1385,7 @@ export class DriftAudio {
     const t = this.ctx.currentTime, v = this.vol;
     const set = (p, x) => (tc ? p.setTargetAtTime(x, t, tc) : p.setValueAtTime(x, t));
     set(this.master.gain, v.master);
-    set(this.engineBus.gain, v.engine);
+    set(this.engineBus.gain, v.engine * ENGINE_BUS_TRIM);   // [mix] the user: the engine a notch quieter at the same slider
     set(this.tireBus.gain, v.tires);
     set(this.ambBus.gain, v.tires);
     set(this.bedBus.gain, v.ambience);

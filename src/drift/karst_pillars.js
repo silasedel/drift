@@ -539,7 +539,8 @@ export function cutPillar(level, o) {
     return { psi, d: lerp(p.d, q.d, k), y: lerp(p.y, q.y, k), rw: lerp(p.rw, q.rw, k) };
   };
   const dOf = (psi) => { const q = Math.min(psi1, Math.max(psi0, psi)); return at(q).y - (yaRef + P * q / TAU); };   // the road's height off the ideal helix (held at its ends)
-  const G = genome(o.seed || 7), Rn = o.R ?? Rc + 3, yRoadMax = pts.reduce((m, q) => Math.max(m, q.y), -1e9);
+  const G = genome(o.seed || 7, { poly: true }), Rn = o.R ?? Rc + 3, yRoadMax = pts.reduce((m, q) => Math.max(m, q.y), -1e9);
+  G.poly.w = 0.55;   // [karstv4] the joint-set plan on the road's pillars too (half strength: the gallery wall, the floor and the support ledge are set from the road, below, whatever the plan does)
   // [karst4] the top rounds into the forest (the reference's crowns), as far as the road's top turn leaves room: the brow
   // stays 3 m clear of the gallery's ceiling; an open ledge (ceil 0) keeps its 4 m (its cut wall stands to the top)
   G.brow = (o.ceil ?? 6) > 0 ? Math.max(4, Math.min(G.brow, 10, o.yTop - yRoadMax - (o.ceil ?? 6) - 3)) : Math.min(G.brow, 4);

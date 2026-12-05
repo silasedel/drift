@@ -46,7 +46,8 @@
       "steerLockOuterDeg": 29.5,
       "turningRadius": "12.3 m curb-to-curb diameter",
       "steeringNote": "variable-ratio EPS; 2.33 turns lock-to-lock per owner's manual; ratio derived (est); yoke or wheel",
-      "trackNote": "tracks est (not found)"
+      "trackNote": "tracks est (not found)",
+      "turningCircleM": 12.3
     },
     "laurel": {
       "name": "Nissan Laurel C33 Medalist Club S (RB20DET)",
@@ -103,7 +104,9 @@
       "confidence": "high for power/torque; medium for mass; low for gearing, tracks, tires",
       "steerLockOuterDeg": 31.6,
       "turningRadius": "~5.0-5.1 m (NA Medalist lists 5.0 m)",
-      "steeringNote": "ratio and turns est; HICAS-II rear steer"
+      "steeringNote": "ratio and turns est; HICAS-II rear steer",
+      "turningCircleM": 10.2,
+      "turningCircleNote": "5.0-5.1 m radius"
     },
     "r32": {
       "name": "Nissan Skyline GT-R (BNR32)",
@@ -149,7 +152,8 @@
       "confidence": "high",
       "steerLockOuterDeg": 29.6,
       "turningRadius": "5.3 m (221616.com catalog)",
-      "steeringNote": "lock derived from 5.3 m radius; ratio/turns est; Super-HICAS rear steer"
+      "steeringNote": "lock derived from 5.3 m radius; ratio/turns est; Super-HICAS rear steer",
+      "turningCircleM": 10.8
     },
     "r33": {
       "name": "Nissan Skyline GT-R V-spec (BCNR33, Pandem)",
@@ -196,7 +200,8 @@
       "confidence": "high for engine/gearbox; weight split est",
       "steerLockOuterDeg": 28.5,
       "turningRadius": "5.7 m (221616.com catalog)",
-      "steeringNote": "lock derived from 5.7 m radius; ratio/turns est; Super-HICAS"
+      "steeringNote": "lock derived from 5.7 m radius; ratio/turns est; Super-HICAS",
+      "turningCircleM": 11.6
     },
     "ronin": {
       "name": "Nissan Skyline GT-R V-spec (BNR34)",
@@ -243,7 +248,8 @@
       "confidence": "high; weight split est",
       "steerLockOuterDeg": 28.4,
       "turningRadius": "5.6 m (221616.com catalog, V-spec)",
-      "steeringNote": "lock derived from 5.6 m radius; ratio/turns est; Super-HICAS"
+      "steeringNote": "lock derived from 5.6 m radius; ratio/turns est; Super-HICAS",
+      "turningCircleM": 11.4
     },
     "r35": {
       "name": "Nissan GT-R MY15 Premium (LB-Works body)",
@@ -291,7 +297,8 @@
       "confidence": "high",
       "steerLockOuterDeg": 29.9,
       "turningRadius": "11.4 m curb-to-curb / 12.1 m wall-to-wall diameter",
-      "steeringNote": "2.4 turns per 2015 UK spec sheet (2.6 elsewhere); ratio derived (est)"
+      "steeringNote": "2.4 turns per 2015 UK spec sheet (2.6 elsewhere); ratio derived (est)",
+      "turningCircleM": 11.4
     },
     "a90": {
       "name": "Toyota GR Supra 3.0 (A90, 2020, HKS kit)",
@@ -349,7 +356,9 @@
       "confidence": "high",
       "steerLockOuterDeg": 28.4,
       "turningRadius": "5.2 m at tire (Toyota UK sheet)",
-      "steeringNote": "15.1:1 overall ratio (Toyota); turns derived"
+      "steeringNote": "15.1:1 overall ratio (Toyota); turns derived",
+      "turningCircleM": 10.4,
+      "turningCircleNote": "5.2 m radius at the tire"
     },
     "rtr": {
       "name": "Ford Mustang RTR 2015 (S550 GT base)",
@@ -404,7 +413,8 @@
       "confidence": "high for base GT; medium for RTR figures",
       "steerLockOuterDeg": 27.1,
       "turningRadius": "40.0 ft curb-to-curb diameter (Performance Pack/19in+)",
-      "steeringNote": "16:1 ratio (Ford spec sheet); turns derived"
+      "steeringNote": "16:1 ratio (Ford spec sheet); turns derived",
+      "turningCircleM": 12.2
     },
     "c6": {
       "name": "Chevrolet Corvette ZR1 (C6, 2009-13)",
@@ -452,7 +462,8 @@
       "confidence": "high",
       "steerLockOuterDeg": 27.3,
       "turningRadius": "39.4 ft (12.0 m) curb-to-curb diameter",
-      "steeringNote": "16.1:1, 2.66 turns (2010 Corvette specs)"
+      "steeringNote": "16.1:1, 2.66 turns (2010 Corvette specs)",
+      "turningCircleM": 12.0
     },
     "altezza": {
       "name": "Toyota Altezza RS200 (SXE10, 6MT)",
@@ -503,7 +514,9 @@
       "steerLockOuterDeg": 31.6,
       "turningRadius": "~5.1 m (est, not found)",
       "steeringNote": "power rack and pinion; ratio, turns, radius est",
-      "massNote": "1,340-1,360 kg by grade"
+      "massNote": "1,340-1,360 kg by grade",
+      "turningCircleM": 10.4,
+      "turningCircleNote": "est (5.1 m radius est)"
     },
     "is300": {
       "name": "Lexus IS300 (JCE10, US)",
@@ -552,7 +565,9 @@
       "steerLockOuterDeg": 31.7,
       "turningRadius": "34.1 ft curb-to-curb diameter (Lexus Canada)",
       "steeringNote": "15:1 and 3.0 turns (cars.com); 15.7:1 / 3.2 turns elsewhere",
-      "trackNote": "tracks from SportCross wagon listing (58.9/58.1 in)"
+      "trackNote": "tracks from SportCross wagon listing (58.9/58.1 in)",
+      "turningCircleM": 10.4,
+      "turningCircleNote": "34.1 ft"
     },
     "s2000": {
       "name": "Honda S2000 (AP1, Pandem)",
@@ -616,7 +631,9 @@
       "confidence": "high",
       "steerLockOuterDeg": 26.4,
       "turningRadius": "35.4 ft diameter at wheel center",
-      "steeringNote": "AP1 13.8:1, 2.4 turns; AP2 14.9:1, 2.6 turns; 2008+ Type S/CR VGS option 1.4 turns"
+      "steeringNote": "AP1 13.8:1, 2.4 turns; AP2 14.9:1, 2.6 turns; 2008+ Type S/CR VGS option 1.4 turns",
+      "turningCircleM": 11.0,
+      "turningCircleNote": "35.4 ft at the wheel center + a tire width"
     },
     "s14rb": {
       "name": "Nissan Silvia S14 Kouki K's (Rocket Bunny Boss); also applies to id s14",
@@ -664,7 +681,8 @@
       "confidence": "high for engine; medium for final drive; split est",
       "steerLockOuterDeg": 31.7,
       "turningRadius": "4.8 m (221616.com / carsensor K's)",
-      "steeringNote": "lock derived from 4.8 m radius; ratio/turns est"
+      "steeringNote": "lock derived from 4.8 m radius; ratio/turns est",
+      "turningCircleM": 9.8
     },
     "ae86": {
       "name": "Toyota Sprinter Trueno GT-APEX (AE86, 1985)",
@@ -712,7 +730,8 @@
         "https://wikiwiki.jp/zeus-car/TOYOTA",
         "https://en.wikipedia.org/wiki/Toyota_AE86"
       ],
-      "confidence": "high for engine/gearbox/turning radius; tracks medium; ratio est"
+      "confidence": "high for engine/gearbox/turning radius; tracks medium; ratio est",
+      "turningCircleM": 9.8
     },
     "s13": {
       "name": "Nissan 180SX Type X (RPS13, 1994-95)",
@@ -760,7 +779,8 @@
         "https://www.carsensor.net/catalog/nissan/180sx/F001/M003G002/",
         "https://en.wikipedia.org/wiki/Nissan_180SX"
       ],
-      "confidence": "high for engine, dims, turning radius; split, ratio est"
+      "confidence": "high for engine, dims, turning radius; split, ratio est",
+      "turningCircleM": 9.6
     },
     "e30": {
       "name": "BMW M3 (E30, 2.3)",
@@ -818,7 +838,9 @@
         "https://www.e30zone.net/e30wiki/index.php?title=E30",
         "https://en.wikipedia.org/wiki/BMW_M3"
       ],
-      "confidence": "high for engine/mass/split/tracks; steering ratio low"
+      "confidence": "high for engine/mass/split/tracks; steering ratio low",
+      "turningCircleM": 10.8,
+      "turningCircleNote": "mean of 11.1 (auto-data) and 10.5 (e30zone)"
     },
     "fc3s": {
       "name": "Mazda RX-7 GT-X (FC3S series 5, 1989-91)",
@@ -864,7 +886,8 @@
         "https://wikiwiki.jp/zeus-car/MAZDA",
         "https://en.wikipedia.org/wiki/Mazda_RX-7"
       ],
-      "confidence": "high for engine/gearbox; medium tracks/radius; ratio est"
+      "confidence": "high for engine/gearbox; medium tracks/radius; ratio est",
+      "turningCircleM": 10.0
     },
     "gr86": {
       "name": "Toyota GR86 RZ (ZN8, 2022+)",
@@ -913,7 +936,9 @@
         "https://media.toyota.co.uk/wp-content/uploads/sites/5/pdf/220523M-GR86-Tech-Spec.pdf",
         "https://www.edmunds.com/toyota/gr86/2022/features-specs"
       ],
-      "confidence": "high"
+      "confidence": "high",
+      "turningCircleM": 10.8,
+      "turningCircleNote": "5.4 m radius at the tire"
     },
     "brz": {
       "name": "Subaru BRZ tS (ZD8, 2024)",
@@ -960,7 +985,8 @@
         "https://s3.amazonaws.com/subarumedia.iconicweb.com/mediasite/specs/2025_BRZ_Specs_-_FINAL.pdf",
         "https://www.thedrive.com/car-reviews/2024-subaru-brz-ts-review"
       ],
-      "confidence": "high"
+      "confidence": "high",
+      "turningCircleM": 10.8
     },
     "s14": {
       "name": "Nissan Silvia K's Aero (S14 kouki, stock body)",
@@ -1008,7 +1034,8 @@
       "confidence": "high for engine; medium for final drive; split est",
       "steerLockOuterDeg": 31.7,
       "turningRadius": "4.8 m (221616.com / carsensor K's)",
-      "steeringNote": "lock derived from 4.8 m radius; ratio/turns est"
+      "steeringNote": "lock derived from 4.8 m radius; ratio/turns est",
+      "turningCircleM": 9.8
     },
     "missile": {
       "name": "Nissan Silvia Spec-R (S15)",
@@ -1057,7 +1084,8 @@
         "https://en.wikipedia.org/wiki/Nissan_Silvia#S15"
       ],
       "confidence": "high for engine/mass/radius; gearing medium",
-      "asBuiltNote": "manifest spec is the widebody build (257 kW/430 Nm, 235/265 tires); stock figures here"
+      "asBuiltNote": "manifest spec is the widebody build (257 kW/430 Nm, 235/265 tires); stock figures here",
+      "turningCircleM": 10.0
     },
     "z33": {
       "name": "Nissan 350Z (Z33, 2003-05)",
@@ -1104,7 +1132,8 @@
         "https://www.cars.com/research/nissan-350z-2003/specs/668/",
         "https://www.velocityjournal.com/models/3082/configuration/25072"
       ],
-      "confidence": "high; split est"
+      "confidence": "high; split est",
+      "turningCircleM": 10.8
     },
     "spindle": {
       "name": "Mazda RX-7 Type RS (FD3S, 1999+)",
@@ -1152,7 +1181,8 @@
         "https://en.wikipedia.org/wiki/Mazda_RX-7"
       ],
       "confidence": "high for engine/dims; gearing medium",
-      "asBuiltNote": "manifest spec is R Magic tuned (294 kW, 255/285 tires)"
+      "asBuiltNote": "manifest spec is R Magic tuned (294 kW, 255/285 tires)",
+      "turningCircleM": 10.4
     },
     "kaiju": {
       "name": "Toyota Supra RZ (JZA80, 6MT)",
@@ -1202,7 +1232,8 @@
         "https://en.wikipedia.org/wiki/Toyota_Supra#Fourth_generation_(A80;_1993)"
       ],
       "confidence": "high",
-      "asBuiltNote": "manifest spec is a big-single-turbo build (441 kW/720 Nm, 255/295 18in)"
+      "asBuiltNote": "manifest spec is a big-single-turbo build (441 kW/720 Nm, 255/295 18in)",
+      "turningCircleM": 11.0
     },
     "rival": {
       "name": "BMW M3 GTR Strassenversion (E46, P60B40)",
@@ -1244,7 +1275,9 @@
         "https://www.supercars.net/blog/2002-bmw-m3-gtr-strasenversion/",
         "https://51gt3.com/en/cardb/details/bmw-e46-m3-gtr-street-car-2000"
       ],
-      "confidence": "medium for power/mass/wheelbase; tracks, tires, steering est"
+      "confidence": "medium for power/mass/wheelbase; tracks, tires, steering est",
+      "turningCircleM": 11.2,
+      "turningCircleNote": "est, from the E46 M3"
     },
     "sturm": {
       "name": "Porsche 911 GT3 RS (992, 2023)",
@@ -1289,7 +1322,8 @@
         "lowSpeed": "counter-phase",
         "highSpeed": "in-phase",
         "note": "angle est"
-      }
+      },
+      "turningCircleM": 10.5
     },
     "veloce": {
       "name": "Ferrari F40 (LB-Works body)",
@@ -1336,7 +1370,8 @@
         "https://en.wikipedia.org/wiki/Ferrari_F40",
         "https://www.evo.co.uk/ferrari/f40/6214/ferrari-f40-review-history-prices-and-specs"
       ],
-      "confidence": "high for engine/turning circle; mass 1100 dry / 1235 curb; split, gearing est"
+      "confidence": "high for engine/turning circle; mass 1100 dry / 1235 curb; split, gearing est",
+      "turningCircleM": 11.6
     },
     "tempesta": {
       "name": "Lamborghini Aventador SVJ Roadster (2019)",
@@ -1383,7 +1418,9 @@
         "highSpeed": "in-phase",
         "note": "angle est"
       },
-      "manifestIssue": "manifest drivetrain says RWD; real car is AWD"
+      "manifestIssue": "manifest drivetrain says RWD; real car is AWD",
+      "turningCircleM": 12.0,
+      "turningCircleNote": "mean of the 11.5 and 12.5 m sources"
     },
     "skoll": {
       "name": "Koenigsegg Jesko Attack",
@@ -1431,7 +1468,8 @@
         "maxDeg": 3.0,
         "lowSpeed": "counter-phase",
         "highSpeed": "in-phase"
-      }
+      },
+      "turningCircleM": 11.0
     },
     "f1": {
       "name": "Grand Prix Car (2011) - 2011-season Formula 1 car (model: the 2011 championship-winning car)",
@@ -2015,7 +2053,8 @@
         "https://en.wikipedia.org/wiki/Mazda_MX-5_(NA)",
         "https://www.automobile-catalog.com/car/1990/1176635/mazda_mx-5_miata.html"
       ],
-      "confidence": "high for engine/gearing/mass; lock derived"
+      "confidence": "high for engine/gearing/mass; lock derived",
+      "turningCircleM": 9.4
     },
     "z432": {
       "name": "Nissan Fairlady Z432 (PS30)",
@@ -2058,7 +2097,8 @@
         "https://en.wikipedia.org/wiki/Nissan_S30#Fairlady_Z432",
         "https://en.wikipedia.org/wiki/Nissan_S20_engine"
       ],
-      "confidence": "high for engine/mass; ratios from period Nissan data; lock derived"
+      "confidence": "high for engine/mass; ratios from period Nissan data; lock derived",
+      "turningCircleM": 9.6
     },
     "markii": {
       "name": "Toyota Mark II Tourer V (JZX100) drift build",
@@ -2103,7 +2143,8 @@
         "https://en.wikipedia.org/wiki/Toyota_JZ_engine#1JZ-GTE"
       ],
       "confidence": "stock car high; the build figures (power, mass, tires, final drive) are representative of D1-style JZX100 street builds, not one specific car",
-      "note": "Stock Tourer V: 206 kW / 378 Nm, about 1480 kg, final drive 3.909"
+      "note": "Stock Tourer V: 206 kW / 378 Nm, about 1480 kg, final drive 3.909",
+      "turningCircleM": 10.4
     },
     "e36": {
       "name": "BMW M3 (E36, 3.0, Euro)",
@@ -2146,7 +2187,8 @@
         "https://en.wikipedia.org/wiki/BMW_M3_(E36)",
         "https://en.wikipedia.org/wiki/BMW_S50"
       ],
-      "confidence": "high"
+      "confidence": "high",
+      "turningCircleM": 10.5
     },
     "p930": {
       "name": "Porsche 911 Turbo 3.0 (930)",
@@ -2188,7 +2230,8 @@
         "https://en.wikipedia.org/wiki/Porsche_930",
         "https://www.porsche.com/international/models/911/911-classic/"
       ],
-      "confidence": "high for engine/gearbox; lock derived"
+      "confidence": "high for engine/gearbox; lock derived",
+      "turningCircleM": 10.95
     },
     "gt500": {
       "name": "Ford Mustang Shelby GT500 (2020)",
@@ -2235,7 +2278,8 @@
         "https://www.truecar.com/ford/mustang/2020/shelby-gt500-fastback/specs/",
         "https://www.thedrive.com/news/29420/2020-ford-mustang-shelby-gt500-weighs-223-pounds-less-than-challenger-hellcat-leak-claims"
       ],
-      "confidence": "high for power/torque/mass/1st-3rd and 7th gear; 4th-6th ratios and lock estimated"
+      "confidence": "high for power/torque/mass/1st-3rd and 7th gear; 4th-6th ratios and lock estimated",
+      "turningCircleM": 12.4
     },
     "viper": {
       "name": "Dodge Viper SRT-10 ACR (2009)",
@@ -2279,7 +2323,8 @@
         "https://en.wikipedia.org/wiki/Dodge_Viper_(ZB_II)",
         "https://en.wikipedia.org/wiki/Dodge_Viper#ACR"
       ],
-      "confidence": "high for power/torque/mass/gearing; lock derived"
+      "confidence": "high for power/torque/mass/gearing; lock derived",
+      "turningCircleM": 12.4
     },
     "chaser": {
       "name": "Toyota Chaser Tourer V (JZX100, 1996-2001, 5MT)",
@@ -2326,7 +2371,8 @@
         "https://en.wikipedia.org/wiki/Toyota_Chaser#X100",
         "https://en.wikipedia.org/wiki/Toyota_JZ_engine#1JZ-GTE"
       ],
-      "confidence": "high for power, torque, gearing, mass, tires; split and lock estimated"
+      "confidence": "high for power, torque, gearing, mass, tires; split and lock estimated",
+      "turningCircleM": 10.4
     },
     "z32": {
       "name": "Nissan Fairlady Z Version S Twin Turbo 2-seater (Z32 / 300ZX, JDM)",
@@ -2384,7 +2430,8 @@
         "https://en.wikipedia.org/wiki/Nissan_300ZX#Z32",
         "https://en.wikipedia.org/wiki/Nissan_VG_engine#VG30DETT"
       ],
-      "confidence": "high for power, torque, gearing, tires; mass is the JDM 2-seater figure; split and lock estimated"
+      "confidence": "high for power, torque, gearing, tires; mass is the JDM 2-seater figure; split and lock estimated",
+      "turningCircleM": 10.6
     },
     "m4": {
       "name": "BMW M4 Competition (G82, 2021-)",
@@ -2435,7 +2482,8 @@
         "https://en.wikipedia.org/wiki/BMW_S58",
         "https://www.press.bmwgroup.com/global/article/detail/T0315483EN/the-new-bmw-m3-competition-sedan-and-the-new-bmw-m4-competition-coupe"
       ],
-      "confidence": "high for power, torque, mass, gearing, tires; weight split from road tests (about 53.5% front); lock estimated"
+      "confidence": "high for power, torque, mass, gearing, tires; weight split from road tests (about 53.5% front); lock estimated",
+      "turningCircleM": 12.2
     }
   },
   "steeringMethod": "steerLockDeg = inner road-wheel angle at full lock, derived from published minimum turning radius via Ackermann geometry (outer: asin(L/R)); where turns or ratio was published the derived lock cross-checks within ~5% (S2000, IS300, C6). Ratios marked est assume ~15:1 typical of the era.",

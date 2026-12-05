@@ -52,6 +52,7 @@ For a new map: run `edges,solids,objects`, read `ghostTop`, `invisibleTop`, `byW
 | `nextmusic.mjs` | Menu song, then the map song through results and NEXT MAP |
 | `gate2.mjs [patch] [urlSuffix]` | The PRESS ANY KEY gate and the intro hit timing against the music |
 | `grid.mjs` | The car grid page and its thumbnails |
+| `../walltap_test.mjs [maps] --port N` | `[tap]` wall contacts on each map (rear kisses, hard tail hits, nose hits, side swipe and scrape, a wall ride): one verdict each, the HUD label to match. `--node` runs the same cases in Node (no browser) |
 
 The rules:
 - **Always muted.** Pages open with `?mute` and Chromium launches with `--mute-audio`. `nextmusic.mjs` and `gate2.mjs` leave out
