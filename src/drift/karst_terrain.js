@@ -66,7 +66,11 @@ export function karstSurface(T, o) {
       y += ((rib * rib - 0.4) * 34 + (rib2 - 0.5) * 9) * ss(28, 70, dm0) * (u < 0 ? 1 : 0.35); }
     y = -soft(-y, -fl, 6);
     const dm = Math.hypot(dx, dz);
-    if (kx.length) { const dsk = nearSky(x, z, dm + 80); if (dsk < dm + 60) y += (fl - y) * ss(-30, 50, dm - dsk - 10 + (fbm2(x * 0.01, z * 0.01, 3) - 0.5) * 50); }
+    // [karstv5] where the massif gives way to a structure's valley it fell as one sheer smooth plane along the bisector (seen
+    // in fog from the gorge road as a pale gray wall): a wider fall, its line broken by buttresses and gullies
+    if (kx.length) { const dsk = nearSky(x, z, dm + 160); if (dsk < dm + 140) { const rb = 1 - Math.abs(fbm2(x * 0.021 + 7, z * 0.021 - 4, 3) * 2 - 1);
+      const kOld = ss(-30, 50, dm - dsk - 10 + (fbm2(x * 0.01, z * 0.01, 3) - 0.5) * 50), kNew = ss(-20, 170, dm - dsk - 10 + (fbm2(x * 0.01, z * 0.01, 3) - 0.5) * 70 + (rb * rb - 0.4) * 90);
+      y += (fl - y) * (kOld + (kNew - kOld) * ss(35, 70, dm) * ss(50, 110, dsk)); } }   // (as before within 35 m of a leg and 50 m of a structure: the road's banks and drops, and the ground at the bridges' ends, stay as they were)
     // [karstv3] the mountains (the user: "a lot more mountainous ... just a few pillars"): away from every leg of the road and
     // every structure the valley floor rises into steep forested quartzite massifs and ridges, 250-560 m over the floor, cut by
     // gorges; the road's own valleys (the drops under the bridges, round the coils) stay open
