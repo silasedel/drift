@@ -24,6 +24,25 @@ try {
     const r = await p.evaluate(async () => { const P = await import('/dev/perf_bench.js'); return await P.run({ tiers: ['medium', 'mhigh', 'high'], pr: 1, frames: 16 }); });
     console.log('perf', JSON.stringify(r, null, 0).slice(0, 3000));
   }
+  if (args.includes('--switch')) {   // leave THE RING for another map: the bend, the scene hooks and the sky turn must be gone
+    const other = flag('switch', 'valley') === 'true' ? 'valley' : flag('switch', 'valley');
+    await p.evaluate((id) => window.__game.start(id), other);
+    await p.waitForFunction(() => ['countdown', 'play'].includes(window.__game.state), null, { timeout: 240000 });
+    await p.waitForTimeout(1500);
+    const r = await p.evaluate(async () => { const B = (await import('/src/drift/ringbend.js')).BEND, g = window.__game; return { map: g.mapId, bend: B.w, skyRot: g.level.sky.mesh.rotation.z, hooked: g.level.scene.onBeforeRender !== Object.getPrototypeOf(g.level.scene).onBeforeRender }; });
+    console.log('switch', JSON.stringify(r));
+    await p.screenshot({ type: 'jpeg', quality: 80, path: `${out}/switch_${other}.jpg` });
+  }
+  if (args.includes('--finish')) {   // the line: a car rolling at 108 km/h 60 m before the end of the lap must finish it, be moved back one period, and keep its road
+    await p.waitForFunction(() => window.__game.state === 'play', null, { timeout: 30000 });
+    const r = await p.evaluate(async () => {
+      const g = window.__game, road = g.level.road, v = g.veh, S = road.sLine + road.lapLength - 60, pose = road.pose(S, 0, {});
+      v.reset(pose.x, pose.z, pose.h, 30); v.hintS = S; g.cam.init = false; const x0 = v.x;
+      await new Promise((res) => setTimeout(res, 3500));
+      return { x0: +x0.toFixed(1), x1: +v.x.toFixed(1), s: +(v.hintS - road.sLine).toFixed(1), t: +v.t.toFixed(2), laps: g.run.laps.length, finished: !!g.run.finished, state: g.state, camX: +g.camera.position.x.toFixed(1) };
+    });
+    console.log('finish', JSON.stringify(r));
+  }
   for (const s of list.split(',').map(Number)) {
     await p.evaluate(({ s, look }) => {
       const g = window.__game, road = g.level.road, S = road.sLine + s, pose = road.pose(S, 0, {}), v = g.veh;

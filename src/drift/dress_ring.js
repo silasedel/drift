@@ -664,7 +664,7 @@ export async function dressRing(level, A, put, at, rng) {
   const sc = level.scene, b0 = sc.onBeforeRender, a0 = sc.onAfterRender;
   sc.onBeforeRender = function (...a) { BEND.w = 1; return b0.apply(this, a); };       // the garage scene and the menus' other scenes stay flat
   sc.onAfterRender = function (...a) { const r = a0.apply(this, a); BEND.w = 0; return r; };
-  const d0 = level.dispose; level.dispose = function () { sc.onBeforeRender = b0; sc.onAfterRender = a0; level.dispose = d0; setBend(false); return d0.apply(this, arguments); };
+  const d0 = level.dispose; level.dispose = function () { sc.onBeforeRender = b0; sc.onAfterRender = a0; level.dispose = d0; setBend(false); level.sky.mesh.rotation.set(0, 0, 0); level.sky.mesh.updateMatrixWorld(); return d0.apply(this, arguments); };
   // the sky turns with the car's angle round the ring; the sun and the planet are fixed in space
   const sk = level.sky, SU = sk.uniforms, vSun = 0.79, lift = (vSun - 0.5) * Math.PI - Math.asin(SKY_SUN.y), rot = Math.atan2(SKY_SUN.x, -SKY_SUN.z);
   const XREF = tr.px[Math.round(road.sLine / ds)];
@@ -678,17 +678,20 @@ export async function dressRing(level, A, put, at, rng) {
     if ((patchT -= dt || 0.016) <= 0) { patchT = 1; patchScene(sc); }                    // smoke, skids and other shader materials created on the fly
   });
   level.onRingWrap = () => { patchT = 0; };
+  // the HUD's minimap shows the lap as what it is: once round a ring (start at the bottom, the open rim on the outside)
+  level.miniXY = (x, z) => { const a = (x - XREF) / RAD, r = 27 + 15 * (z - ZW) / (ZO - ZW); return [50 - r * Math.sin(a), 50 + r * Math.cos(a)]; };
 
   // ---------------------------------------------------------------- materials
   const TX = TEXC || (TEXC = { hull: hullMaps(R), trim: trimMaps(R), chev: chevronTex() }), HX = TX.hull, TR = TX.trim;
   // the station's pale ceramic hull plating (photo set): its panels toned down to a third of their contrast, so a 100 m wall
   // reads as one painted surface with fine seams instead of a checkerboard
   const soft = (m, k, tint) => { const img = m && m.map && m.map.image; if (!img || !img.width) return m; const W0 = Math.min(1024, img.width), [cv, g] = canvas(W0, W0); g.drawImage(img, 0, 0, W0, W0); g.fillStyle = tint; g.globalAlpha = 1 - k; g.fillRect(0, 0, W0, W0); const t = tex(cv, true); t.anisotropy = 8; m.map = t; return m; };
-  let hull = null; try { hull = soft(await A.texMaterial('hull', { vertexColors: true, envMapIntensity: 0.9 }), 0.38, '#d4d7dc'); } catch (e) { /* below */ }
+  const PL = TX.plate || (TX.plate = plateMaps(R)), plateMat = (rough) => { const m = new THREE.MeshStandardMaterial({ map: PL.map, normalMap: PL.normalMap, roughnessMap: PL.orm, metalnessMap: PL.orm, roughness: rough, metalness: 0.55, vertexColors: true, envMapIntensity: 0.9 }); m.normalScale.set(0.8, 0.8); return m; };
+  let hull = plateMat(1);
   if (!hull) hull = new THREE.MeshStandardMaterial({ map: HX.map, normalMap: HX.normalMap, roughnessMap: HX.orm, metalnessMap: HX.orm, aoMap: HX.orm, roughness: 1, metalness: 1, vertexColors: true }); hull.name = 'ring:hull'; hull.userData.cast = true;
   let grassM = null; try { grassM = await A.texMaterial('grass', { vertexColors: true, envMapIntensity: 0.4 }); grassM.name = 'ring:lawn'; } catch (e) { /* the habitat keeps the deck */ }
   let floorM = null, darkM = null, deckM = null;
-  try { floorM = soft(await A.texMaterial('hull', { color: 0xffffff, vertexColors: true, envMapIntensity: 0.8 }), 0.5, '#c9ccd2'); } catch (e) { /* below */ }
+  floorM = plateMat(1);
   if (!floorM) floorM = hull.clone(); floorM.name = 'ring:floor';
   try { darkM = await A.texMaterial('metal_rail', { color: 0x80858e, metalness: 0.85, vertexColors: true }); } catch (e) { /* below */ }
   if (!darkM) darkM = new THREE.MeshStandardMaterial({ color: 0x565b64, roughness: 0.45, metalness: 0.85, vertexColors: true }); darkM.userData.cast = true;
@@ -724,20 +727,27 @@ export async function dressRing(level, A, put, at, rng) {
   // ---------------------------------------------------------------- the floor
   {
     const NCH = 40, CL = P / NCH, NU = 24, zs = [ZW]; for (let z = ZW + 10; z < ZO - 5; z += 22) zs.push(z); zs.push(ZO);
-    const TU = Math.round(P / 20), TG = Math.round(P / 7), lanes = [-150, -60, 60, 150];
+    const TU = Math.round(P / 16), TG = Math.round(P / 7), lanes = [-150, -60, 60, 150];
     for (let c = 0; c < NCH; c++) {
       const xc = X0 + (c + 0.5) * CL, zn = zoneOf(xc), lawn = grassM && (zn === 'habitat' || zn === 'deck');   // the habitat is a park: lawn from wall to glass
       const g = gridGeo(NU, zs.length - 1, (u, v, i, j) => {
         const x = X0 + (c + u) * CL, z = zs[j], px = Math.floor((x - X0) / (P / 314)), pz = Math.floor((z - ZW) / 24);
-        let k = 0.78 + 0.14 * hash(px * 7.1 + pz * 13.7) + 0.06 * hash(px * 0.37 + pz * 3.1);
-        if (lanes.some((l) => Math.abs(z - l) < 1.5)) k *= 0.55;                          // service lanes: darker strips that run right round
+        let k = 0.6 + 0.1 * hash(px * 7.1 + pz * 13.7) + 0.06 * hash(px * 0.37 + pz * 3.1);
         if (z < ZW + 18 || z > ZO - 14) k *= 0.7;                                         // the gutters at the walls
         if (lawn) { const q = 0.8 + 0.25 * hash(Math.floor((x - X0) / 37) * 3.7 + Math.floor(z / 41) * 1.3); return [x, Y0 - 0.14, z, 0, 1, 0, (c + u) * TG / NCH, (z - ZW) / 7, q * 0.9, q, q * 0.85]; }
-        return [x, Y0 - 0.14, z, 0, 1, 0, (c + u) * TU / NCH, (z - ZW) / 20, k, k, k * 1.03];
+        return [x, Y0 - 0.14, z, 0, 1, 0, (c + u) * TU / NCH, (z - ZW) / 16, k, k, k * 1.03];
       });
       add(g, lawn ? grassM : floorM, lawn ? 'ring:lawn' : 'ring:floor', { receive: true });
     }
     // light rows in the floor: dots every 25 m along the four service lanes (they converge up the arch: scale)
+    // service roads: two 9 m strips of dark deck that run right round, yellow edge lines, white dashes (they converge up the arch)
+    const paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }); paint.name = 'ring:paint';
+    for (const l of [-150, 150]) for (let c = 0; c < NCH; c++) {
+      const stripes = [[-4.5, 4.5, [0.16, 0.165, 0.18]], [-4.3, -4.05, [0.75, 0.55, 0.1]], [4.05, 4.3, [0.75, 0.55, 0.1]]];
+      for (const [a, b, col] of stripes) add(gridGeo(NU, 1, (u, v) => { const x = X0 + (c + u) * CL; return [x, Y0 - 0.125 + (col[0] > 0.5 ? 0.004 : 0), l + a + (b - a) * v, 0, 1, 0, u, v, ...col]; }), paint, 'ring:svcroad');
+    }
+    const dash = new Part(); dash.box('glow', -2, -0.12, -0.12, 2, -0.115, 0.12, { col: [0.55, 0.55, 0.52], skip: '-y' });
+    for (const l of [-150, 150]) for (let x = X0 + 4; x < X0 + P; x += 12) if (dTrack(x, l) > 14) emitAt(dash, x, Y0, l, 0);
     for (const l of lanes) for (let x = X0 + 12; x < X0 + P; x += 25) if (dTrack(x, l) > 12) emitAt(floorLightPart(l > 0 ? CY : AM), x, Y0 - 0.13, l, 0);
   }
 
@@ -883,10 +893,14 @@ export async function dressRing(level, A, put, at, rng) {
         if (r < 0.06) { const T = TOWERS[Math.floor(R() * TOWERS.length)], fr = Math.hypot(T[1], T[2]) / 2; if (free(x, z, fr + 2, 4)) propTowers.push([x, z, fr, T[0]]); }
         else if (r < 0.5) { if (free(x, z, 3, 2)) treeSpots.push([x, z]); }
       } else if (zn === 'reactor' || zn === 'misc') {
-        if (r < 0.04) { const rad = rr(6, 14); if (free(x, z, rad + 2, 4)) tankSpots.push([x, z, rad]); }
+        if (r < 0.012) { if (free(x, z, 26, 6)) craneSpots.push([x, z, 26, 'cool']); }
+        else if (r < 0.05) { const rad = rr(6, 14); if (free(x, z, rad + 2, 4)) tankSpots.push([x, z, rad]); }
         else if (r < 0.06) { const w = rr(20, 40), d = rr(20, 40); if (free(x, z, Math.max(w, d) * 0.6, 4)) towerSpots.push([x, z, w, d, rr(12, 40), 'plat']); }
+        else if (r < 0.075) { if (free(x, z, 5, 3)) craneSpots.push([x, z, 5, 'stack']); }
+        else if (r < 0.095) { if (free(x, z, 6, 3)) craneSpots.push([x, z, 6, 'rad']); }
       } else if (zn === 'dock') {
-        if (r < 0.05) { if (free(x, z, 10, 4)) boxSpots.push([x, z]); }
+        if (r < 0.04) { if (free(x, z, 40, 6)) craneSpots.push([x, z, 40, 'ship']); }
+        else if (r < 0.2) { if (free(x, z, 14, 4)) boxSpots.push([x, z]); }
       } else if (zn === 'glass') {
         if (r < 0.08 && z > 120) { if (free(x, z, 2, 3)) treeSpots.push([x, z]); }
       }
@@ -896,6 +910,12 @@ export async function dressRing(level, A, put, at, rng) {
   const thin = (list, d) => { const out = []; for (const p of list) if (!out.some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < d + (p[2] || 0) + (q[2] || 0))) out.push(p); return out; };
   for (const [x, z, w, d, h, kind] of thin(towerSpots, 14)) emitAt(megaPart(w, d, h, R, { kind: kind || (h > 70 ? 'tower' : null), lite }), x, Y0, z, R() < 0.5 ? 0 : Math.PI / 2);
   for (const [x, z, r] of thin(tankSpots, 8)) emitAt(tankPart(r, rr(8, 22), R), x, Y0, z, R() * TAU);
+  for (const [x, z, r, kind] of thin(craneSpots, 10)) {
+    if (kind === 'ship') emitAt(shipPart(R), x, Y0, z, R() < 0.5 ? 0 : Math.PI);
+    else if (kind === 'stack') emitAt(stackPart(R), x, Y0, z, R() * TAU);
+    else if (kind === 'cool') emitAt(coolerPart(R), x, Y0, z, R() * TAU);
+    else emitAt(radiatorPart(R), x, Y0, z, R() * TAU);
+  }
   { const byKind = {}; for (const [x, z, fr, name] of thin(propTowers, 10)) (byKind[name] || (byKind[name] = [])).push([x, Y0 - 0.1, z, R() < 0.5 ? 0 : Math.PI / 2, 1]);   // the habitat's towers (photo-textured buildings)
     for (const name in byKind) await instProp(level, A, name, byKind[name], {}); level.ringTowers = Object.values(byKind).reduce((n, l) => n + l.length, 0); }
   // the habitat's trees stand in rows of tree pits: no tree inside another tower's footprint
@@ -903,8 +923,9 @@ export async function dressRing(level, A, put, at, rng) {
   if (trees.length) { const list = trees.slice(0, lite ? 160 : 520).map(([x, z]) => [x, Y0 - 0.1, z, R() * TAU, rr(1.2, 1.8)]); await instProp(level, A, R() < 0.5 ? 'city_oak' : 'city_lime', list.filter((_, i) => i % 2 === 0), { chunk: true, far: 520 }); await instProp(level, A, 'city_lime', list.filter((_, i) => i % 2 === 1), { chunk: true, far: 520 }); }
   // dock: container stacks and cranes
   const boxes = thin(boxSpots, 14), clist = [];
-  for (const [x, z] of boxes) { const h = R() * Math.PI; for (let a = 0; a < 3; a++) for (let b = 0; b < 1 + (R() * 3 | 0); b++) clist.push([x + Math.cos(h) * a * 2.6, Y0 + b * 2.6, z + Math.sin(h) * a * 2.6, h, 1]); }
+  const rtg = []; for (const [x, z] of boxes) { const h = R() < 0.5 ? 0 : Math.PI / 2, ch = Math.cos(h), sh = Math.sin(h); if (R() < 0.35) rtg.push([x, Y0, z, h - Math.PI / 2, 1]); for (let row = -1; row <= 1; row++) for (let a = -2; a < 2; a++) for (let b = 0; b < 1 + (R() * 4 | 0); b++) clist.push([x + ch * a * 6.2 - sh * row * 2.6, Y0 + b * 2.6, z + sh * a * 6.2 + ch * row * 2.6, h + Math.PI / 2, 1]); }   // (a container's long side is its local z)
   const cKinds = ['container_a', 'container_b', 'container_q', 'container_qb'];
+  if (rtg.length) await instProp(level, A, 'harbor_rtg', rtg, { chunk: true, far: 900 });   // rubber-tyred gantries straddling the stacks
   for (let k = 0; k < cKinds.length; k++) await instProp(level, A, cKinds[k], clist.filter((_, i) => i % cKinds.length === k), { chunk: true, far: 600 });
 
   // ---------------------------------------------------------------- the start: lap board and pit buildings
@@ -919,6 +940,67 @@ export async function dressRing(level, A, put, at, rng) {
   buildPlanet2(level);
   patchScene(sc);
   level.ringStats = { spokes: spokes.map((S) => [S.x.toFixed(0), S.z.toFixed(0), S.r.toFixed(1), S.hair]), towers: towerSpots.length, trees: trees.length, tanks: tankSpots.length, draws: W.draws };
+}
+
+// [ring2] clean painted deck plates, one tile = 4 x 4 plates: soft tone steps between plates, recessed seams (normal map),
+// a few inset hatches, faint wear along the seams and broad grime. Nothing smaller than a seam, so it holds up from 2 m to 2 km.
+function plateMaps(R, base = [195, 198, 204]) {
+  const S = 1024, [ca, a] = canvas(S, S), [ch, h] = canvas(S, S), [co, o] = canvas(S, S), q = S / 4;
+  a.fillStyle = `rgb(${base})`; a.fillRect(0, 0, S, S); h.fillStyle = 'rgb(140,140,140)'; h.fillRect(0, 0, S, S); o.fillStyle = 'rgb(255,150,70)'; o.fillRect(0, 0, S, S);
+  const rects = [];
+  for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) { if (R() < 0.3 && i < 3 && !rects.some((r) => r[0] === (i + 1) * q && r[1] === j * q)) { rects.push([i * q, j * q, 2 * q, q]); i++; } else rects.push([i * q, j * q, q, q]); }
+  for (const [x, y, w, hh] of rects) {
+    const k = 0.96 + R() * 0.07, c = base.map((v) => Math.min(255, v * k | 0));
+    a.fillStyle = `rgb(${c})`; a.fillRect(x, y, w, hh);
+    o.fillStyle = `rgb(255,${130 + R() * 40 | 0},${60 + R() * 30 | 0})`; o.fillRect(x, y, w, hh);
+    if (R() < 0.18) { const ix = x + 40 + R() * (w - 160), iy = y + 40 + R() * (hh - 140), iw = 60 + R() * 60, ih = 40 + R() * 40; a.fillStyle = `rgba(${c.map((v) => v * 0.9 | 0)},1)`; a.fillRect(ix, iy, iw, ih); a.strokeStyle = 'rgba(40,42,48,0.5)'; a.lineWidth = 2; a.strokeRect(ix, iy, iw, ih); h.strokeStyle = 'rgb(110,110,110)'; h.lineWidth = 2; h.strokeRect(ix, iy, iw, ih); }
+    a.strokeStyle = 'rgba(38,40,46,0.62)'; a.lineWidth = 3; a.strokeRect(x + 1.5, y + 1.5, w - 3, hh - 3);
+    a.strokeStyle = 'rgba(255,255,255,0.18)'; a.lineWidth = 1; a.strokeRect(x + 4, y + 4, w - 8, hh - 8);
+    h.strokeStyle = 'rgb(60,60,60)'; h.lineWidth = 5; h.strokeRect(x, y, w, hh);
+    for (const [bx, by] of [[x + 9, y + 9], [x + w - 9, y + 9], [x + 9, y + hh - 9], [x + w - 9, y + hh - 9]]) { a.fillStyle = 'rgba(70,72,78,0.6)'; a.beginPath(); a.arc(bx, by, 2.2, 0, 7); a.fill(); }
+    for (let n = 0; n < 40; n++) { const e = Math.floor(R() * 4), t = R(), dd = 2 + R() * 8, px = e === 0 ? x + dd : e === 1 ? x + w - dd : x + t * w, py = e === 2 ? y + dd : e === 3 ? y + hh - dd : y + t * hh; a.fillStyle = `rgba(80,78,74,${0.15 + R() * 0.25})`; a.fillRect(px, py, 1 + R() * 3, 1 + R() * 2); }
+  }
+  a.globalCompositeOperation = 'multiply';
+  for (let n = 0; n < 40; n++) { const x = R() * S, y = R() * S, r = 60 + R() * 200, d = 228 + R() * 24 | 0; for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) { const g = a.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, r); g.addColorStop(0, `rgb(${d},${d},${d + 3})`); g.addColorStop(1, 'rgb(255,255,255)'); a.fillStyle = g; a.fillRect(x + ox - r, y + oy - r, r * 2, r * 2); } }
+  a.globalCompositeOperation = 'source-over';
+  const map = tex(ca, true), nrm = tex(normalFromHeight(h, S, 3.2), false), orm = tex(co, false); for (const t of [map, nrm, orm]) t.anisotropy = 16;
+  return { map, normalMap: nrm, orm };
+}
+
+// [ring2] the reactor's cooling tower: a 72 m hyperboloid shell (three tapered tubes), a lit rim, warning lights, a pipe in at the foot
+function coolerPart(R) {
+  const P = new Part(), c = tone(0.74 + R() * 0.1), H = 64 + R() * 16;
+  P.tube('hull', [0, -0.5, 0], [0, H * 0.45, 0], 23, { r1: 15.5, m: 28, col: c, t: 8 }); P.tube('hull', [0, H * 0.45, 0], [0, H * 0.8, 0], 15.5, { r1: 16.5, m: 28, col: c, t: 8 }); P.tube('hull', [0, H * 0.8, 0], [0, H, 0], 16.5, { r1: 18, m: 28, col: c, t: 8 });
+  P.tube('dark', [0, H, 0], [0, H + 1.2, 0], 18.3, { m: 28, col: tone(0.35), cap: 0 });
+  for (let k = 0; k < 4; k++) { const a = k * TAU / 4 + 0.3; P.box('blink', Math.cos(a) * 18.3 - 0.4, H + 1.2, Math.sin(a) * 18.3 - 0.4, Math.cos(a) * 18.3 + 0.4, H + 2, Math.sin(a) * 18.3 + 0.4, { col: RD, skip: '' }); }
+  for (let k = 0; k < 24; k++) { const a = k * TAU / 24; P.box('glow', Math.cos(a) * 23.2 - 0.5, 3.0, Math.sin(a) * 23.2 - 0.5, Math.cos(a) * 23.2 + 0.5, 3.4, Math.sin(a) * 23.2 + 0.5, { col: AM, skip: '' }); }
+  P.tube('dark', [24, 3, 0], [40, 3, 0], 1.6, { m: 12, cap: 3, col: tone(0.5) });
+  return P;
+}
+
+// [ring2] a freighter in its cradle: a 64 m hull of plated boxes, a cockpit wedge, four engine bells with hot rings, fins,
+// running lights, a hazard-striped cradle under it. +X is its nose.
+function shipPart(R) {
+  const P = new Part(), L = 64, Wd = 13, Hh = 11, y0 = 6, c = tone(0.78 + R() * 0.12), d = tone(0.42), T = 6, uo = R(), vo = R();
+  P.cbox('hull', -L / 2, y0, -Wd / 2, L / 2 - 12, y0 + Hh, Wd / 2, 0.8, { col: c, t: T, uo, vo, skip: '' });                       // main hull
+  P.cbox('hull', L / 2 - 12, y0 + 1.5, -Wd / 2 + 1.5, L / 2 - 2, y0 + Hh - 2.5, Wd / 2 - 1.5, 0.8, { col: c, t: T, uo, vo, skip: '' });   // forward section
+  P.cbox('dark', L / 2 - 4, y0 + Hh - 5.2, -3.4, L / 2 + 0.6, y0 + Hh - 3.2, 3.4, 0.5, { col: tone(0.18), skip: '' });                  // cockpit glazing band
+  P.box('glow', L / 2 - 3.8, y0 + Hh - 4.9, -3.2, L / 2 + 0.7, y0 + Hh - 4.6, 3.2, { col: CY.map((v) => v * 0.6), skip: '' });
+  P.cbox('hull', -L / 2 + 6, y0 + Hh, -Wd / 2 + 2, 6, y0 + Hh + 4, Wd / 2 - 2, 0.5, { col: tone(0.66), t: T, skip: '' });               // dorsal spine
+  for (let k = 0; k < 5; k++) { const x = -L / 2 + 10 + k * 9; P.cbox('dark', x, y0 - 0.4, -Wd / 2 - 0.4, x + 1.4, y0 + Hh + 0.4, Wd / 2 + 0.4, 0.2, { col: d, skip: '' }); }   // frame rings
+  for (const sz of [-1, 1]) for (const sy of [0, 1]) {   // engines
+    const z = sz * 3.4, y = y0 + 3 + sy * 5;
+    P.tube('dark', [-L / 2 + 0.5, y, z], [-L / 2 - 5, y, z], 2.0, { r1: 2.6, m: 12, col: tone(0.3) });
+    P.tube('glow', [-L / 2 - 4.9, y, z], [-L / 2 - 5.0, y, z], 2.3, { m: 12, col: [3.0, 1.6, 0.6], cap: 2 });
+  }
+  for (const sz of [-1, 1]) { P.cbox('hull', -L / 2 + 2, y0 + 2, sz * Wd / 2, -L / 2 + 16, y0 + 3, sz * (Wd / 2 + 9), 0.3, { col: c, skip: '' }); P.box('blink', -L / 2 + 2, y0 + 2.2, sz * (Wd / 2 + 9) - 0.3, -L / 2 + 3, y0 + 2.8, sz * (Wd / 2 + 9) + 0.3, { col: sz > 0 ? [0.3, 3, 0.6] : RD, skip: '' }); }
+  for (let k = 0; k < 6; k++) { const x = -L / 2 + 8 + k * 8; P.decal(k % 2 ? 'win' : 'red', [x, y0 + Hh - 3, Wd / 2 + 0.06], [x + 5, y0 + Hh - 3, Wd / 2 + 0.06], [x + 5, y0 + Hh - 1.6, Wd / 2 + 0.06], [x, y0 + Hh - 1.6, Wd / 2 + 0.06], R(), R() + 0.4, [0, 0, 1]); }
+  for (const x of [-20, 0, 18]) {   // cradle
+    P.cbox('dark', x - 1.5, 0, -Wd / 2 - 3, x + 1.5, y0, -Wd / 2 - 1, 0.2, { col: d }); P.cbox('dark', x - 1.5, 0, Wd / 2 + 1, x + 1.5, y0, Wd / 2 + 3, 0.2, { col: d });
+    P.cbox('dark', x - 1.2, y0 - 1.2, -Wd / 2 - 3, x + 1.2, y0, Wd / 2 + 3, 0.2, { col: d });
+    for (const sz of [-1, 1]) P.decal('haz', [x - 1.52, 0.4, sz * (Wd / 2 + 2)], [x - 1.52, 0.4, sz * (Wd / 2 + 2)], [x - 1.52, 2.0, sz * (Wd / 2 + 2)], [x - 1.52, 2.0, sz * (Wd / 2 + 2)], 0, 0.3, [-1, 0, 0]);
+  }
+  return P;
 }
 
 function buildPlanet2(level) {

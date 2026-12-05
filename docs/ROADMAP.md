@@ -41,6 +41,12 @@ delivered:
 
 ## Known issues / follow-ups
 
+- **THE RING** (`[ring2]`, Dec 5) is rebuilt as a HARD 9.7 km lap once round the inside of a ring station (R = 1200 m),
+  drawn bent onto the cylinder (`src/drift/ringbend.js`). Open items: its medal targets are only partly calibrated (the rig's
+  bots finish few runs of a lap this long); TAA and motion blur do not know about the ring's own turn under the camera
+  (about 1 px per frame of error on the far side at 200 km/h); the planet is a painted impostor; small props use flat-frame
+  distance culling. A new shader material is bent only if its vertex shader ends in `gl_Position = projectionMatrix * ...`
+  (`patchMaterial` in ringbend.js), and the sky and anything marked `userData.noBend` are left flat on purpose.
 - **Medal targets may need re-tuning** after the scoring rebuild. The rate constant was estimated, because the drift bot no
   longer finishes every map. Play each map and adjust `targets` in `src/drift/maps.js`.
 - **The Sakura course grades changed** (`b41eb49`: the Loop Bridge is 5% instead of 6%, and the run to the finish is level).

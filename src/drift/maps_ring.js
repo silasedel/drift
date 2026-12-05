@@ -20,5 +20,5 @@ export const RING_MAP = {
   road: { barrier: 'metal', railOffset: 0.6, shoulder: 'metal', surface: 'road', centre: 'dash', lineColor: 0x9fe8ff, kerbs: true, startOffset: 40, kerbColors: [0xc98a1e, 0x23262b], closureProps: false, tex: { asphalt: 'asphalt', metal: 'metal_rail' } },
   track: { stats: { km: 10.0, corners: 40 }, loop: true, period: RING.P, ds: 2, smooth: 9, overlap: 200, start: { x: 0, z: 0, y: RING.Y0, heading: 90 },
     defaults: { w: 40, rw: 5, rim: 0, run: 60, river: 0, mamp: 0, rough: 0, terrace: 0, meander: 0 }, segs: RING_SEGS },
-  targets: { bronze: 9000, silver: 20000, gold: 42000 },   // [ring2] uncalibrated estimate: one 10 km lap
+  targets: { bronze: 10000, silver: 18000, gold: 30000 },   // [ring2] node dev/driftrig.mjs targets --map=ring suggested 10000 / 16000 / 25500, but its bots finished only 4 of 24 runs of the 9.7 km lap: silver and gold set higher
 };
