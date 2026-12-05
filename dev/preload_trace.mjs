@@ -97,7 +97,7 @@ try {
       await p.waitForTimeout(+(A.modwait || 3.5) * 1000);   // the time it takes to open the mod shop on the shown car
       const mods = await p.evaluate(async () => {
         const g = window.__game, P = window.__perf, car = g.carOf(g.modelId), res = [];
-        const parts = [['wing', 'gtwing'], ['wing', 'swan'], ['wing', 'streetwing'], ['lip', 'lip'], ['skirts', 'skirts'], ['diffuser', 'diff'], ['rims', 'r5Chrome'], ['rims', 'rGold'], ['tip', 'tipBig'], ['roof', 'vortex'], ['roof', 'roofwing'], ['hood', 'vent'], ['glow', 'glowBlue'], ['fmic', 'fmic'], ['hooks', 'hooks'], ['flaps', 'flaps'], ['tint', 'tint5'], ['tails', 'smoked']];
+        const parts = [['wing', 'gtwing'], ['wing', 'swan'], ['wing', 'streetwing'], ['wing', 'ducktail'], ['wing', 'twinwing'], ['tires', 'tDrift'], ['tires', 'tSemi'], ['brakes', 'brk1'], ['susp', 'coilT'], ['exhaust', 'catback'], ['lip', 'lip'], ['skirts', 'skirts'], ['diffuser', 'diff'], ['rims', 'r5Chrome'], ['rims', 'rGold'], ['tip', 'tipBig'], ['roof', 'vortex'], ['roof', 'roofwing'], ['hood', 'vent'], ['glow', 'glowBlue'], ['fmic', 'fmic'], ['hooks', 'hooks'], ['flaps', 'flaps'], ['tint', 'tint5'], ['tails', 'smoked']];
         for (const [slot, id] of parts) {
           const pr0 = g.renderer.gl.info.programs.length, t = performance.now();
           try { g.dress(g.model, car, { ...g.career.installed(car.id), [slot]: id }); } catch (e) { /* */ }
@@ -111,7 +111,7 @@ try {
         return res;
       });
       const hs2 = mods.map((x) => x.hitch).sort((a, c) => a - c);
-      log('modPreview', { car: await p.evaluate(() => window.__game.modelId), medianHitch: hs2[hs2.length >> 1], maxHitch: hs2[hs2.length - 1], long: mods.filter((x) => x.hitch > 50).length, progs: mods.reduce((a, x) => a + x.progs, 0), list: mods.map((x) => `${x.id}:${x.ms}/${x.hitch}/${x.progs}${x.nm ? '[' + x.nm + ']' : ''}`).join(' ') });
+      log('modPreview', { car: await p.evaluate(() => window.__game.modelId), prewarm: await p.evaluate(() => window.__game._pmStat || null), medianHitch: hs2[hs2.length >> 1], maxHitch: hs2[hs2.length - 1], long: mods.filter((x) => x.hitch > 50).length, progs: mods.reduce((a, x) => a + x.progs, 0), list: mods.map((x) => `${x.id}:${x.ms}/${x.hitch}/${x.progs}${x.nm ? '[' + x.nm + ']' : ''}`).join(' ') });
     }
     if (A.cycle) {
       log('cycleStart', await info());

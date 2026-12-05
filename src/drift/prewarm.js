@@ -10,7 +10,7 @@
 //                      while a particle is alive, so the loading card's warm frames never compiled it and the first puff of
 //                      tire smoke or the first spark compiled it mid-drive
 import * as THREE from 'three';
-import { PARTS } from './career.js';
+import { PARTS, looks } from './career.js';
 import { loadRim } from './carmods.js';
 import { impactsFor } from './impacts.js';
 
@@ -18,10 +18,11 @@ let rt = null;
 const target = () => rt || (rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType }));
 const idle = () => new Promise((r) => (typeof requestIdleCallback === 'function' ? requestIdleCallback(() => r(), { timeout: 400 }) : setTimeout(r, 50)));
 
-// the looks a part can add that need their own materials (colors and amounts are uniforms: one of each kind is enough)
+// what a part changes on the car (career.js looks()), with colors and amounts reduced to their kind: those are uniforms, so
+// one part of each kind compiles what all of them need (all rim colors share one program; the five-spoke model does not)
 function lookKey(p) {
-  const f = p.fx || {};
-  return f.look || f.tip || f.rimModel || f.kit || (f.glow ? 'glow' : '') || (f.tint ? 'tint' : '') || f.tails || (f.rim ? 'rim' : '') || (f.drop ? 'drop' : '');
+  let L; try { L = looks({ [p.slot]: p.id }); } catch (e) { return ''; }
+  return Object.keys(L).filter((k) => L[k]).sort().map((k) => { const v = L[k]; return k + '=' + (typeof v === 'string' && v[0] !== '#' ? v : typeof v); }).join(',');
 }
 /** passes of installed-parts objects: pass k fits the k-th distinct look of every slot, so 3-4 passes cover all of them */
 function passesFor(info) {
@@ -44,7 +45,7 @@ export async function prewarmMods(g) {
   const id = g.modelId, key = id + '|' + g.renderer.qualityName;
   if ((g._pmDone || (g._pmDone = new Set())).has(key)) return; g._pmDone.add(key);
   try { await loadRim('5spoke'); } catch (e) { /* the preview loads it */ }
-  const car = g.carOf(id), passes = passesFor(car._info);
+  const car = g.carOf(id), passes = passesFor(car._info), stat = (g._pmStat = { car: id, passes: passes.length, done: 0 });   // dev/preload_trace.mjs reads it
   for (const inst of passes) {
     await idle();
     if (!g.garageOn || g.modelId !== id || g._carPend || g.menus && /shop|tune/i.test(g.menus.view || '')) { g._pmDone.delete(key); return; }   // the car changed, or the player is in a shop already (its own previews draw)
@@ -53,6 +54,7 @@ export async function prewarmMods(g) {
     catch (e) { console.warn('[preload] mods', e); }
     finally { gl.setRenderTarget(prev); try { g.dress(g.model, car); } catch (e) { /* */ } }   // back to what is fitted, before any frame is drawn
     try { await p; } catch (e) { /* drawn on first use */ }
+    stat.done++;
   }
 }
 
