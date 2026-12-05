@@ -3,7 +3,10 @@
 // the right with three hangars and a control tower behind it, open concrete on the left for the cone layouts.
 // Coordinates are (s, t): s along the runway from the start of the track, t metres right of its centre line.
 import { looseCone } from './hitbox.js';   // [hitbox]
+import { quadCards } from './dress_util.js';   // [polishU]
+import { roadWear } from './road_decals.js';   // [polishU]
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';   // [polishU]
 
 export const AIRFIELD = { start: 230, runway: 22.5, taxi: 52, apron: [66, 104], len: 1700 };
 const D2R = Math.PI / 180;
@@ -52,11 +55,11 @@ export async function dressAirfield(level, A) {
 
   // ---- hangars behind the apron (scanned models from the library), solid
   const edge = tr.val('rw', s0 + 400);                                                                        // the paved edge
-  const place = async (name, s, t, yaw, sc = 1) => {
+  const place = async (name, s, t, yaw, sc = 1, foot = null) => {   // [polishU] foot: [hx, hz] of the part that stands on the ground (default: the model's bounds)
     const B = A && (await A.loadProp(name).catch(() => null)); if (!B) return null;
     const p = P(s, t), m = B.scene.clone(true); m.position.set(p.x, p.y - 0.05, p.z); m.rotation.y = p.h + yaw; m.scale.setScalar(sc);
     m.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); level.root.add(m);
-    const bb = new THREE.Box3().setFromObject(B.scene), hx = (bb.max.x - bb.min.x) / 2 * sc, hz = (bb.max.z - bb.min.z) / 2 * sc;
+    const bb = new THREE.Box3().setFromObject(B.scene), hx = foot ? foot[0] : (bb.max.x - bb.min.x) / 2 * sc, hz = foot ? foot[1] : (bb.max.z - bb.min.z) / 2 * sc;
     solids.push({ x: p.x, z: p.z, hx, hz, yaw: p.h + yaw }); return m;
   };
   await place('hangar_barrel', 380, edge + 22, Math.PI / 2); await place('hangar_barrel', 430, edge + 22, Math.PI / 2); await place('hangar_arched', 560, edge + 34, Math.PI / 2);
@@ -66,16 +69,27 @@ export async function dressAirfield(level, A) {
   const boxes = [], box = (x, y, z, sx, sy, sz, yaw, hex) => boxes.push([x, y, z, sx, sy, sz, yaw, hex]);
   await parkedAircraft(level, A, P, box);
 
-  // ---- control tower (no model: built from boxes), and a row of old runway-edge lamp stubs
-  { const p = P(300, edge + 18), y = p.y;
-    box(p.x, y + 9, p.z, 7, 18, 7, p.h, 0xb9b2a2); box(p.x, y + 18.3, p.z, 9.4, 0.6, 9.4, p.h, 0x8c8678); box(p.x, y + 20.2, p.z, 8.2, 3.2, 8.2, p.h, 0x2c3a40); box(p.x, y + 22.1, p.z, 9.8, 0.5, 9.8, p.h, 0x8c8678);
-    box(p.x, y + 25, p.z, 0.2, 5.4, 0.2, p.h, 0x6a2a20); box(p.x + 9, y + 2.2, p.z, 11, 4.4, 8, p.h, 0xa8a090);
-    for (const dx of [-4.9, 4.9]) for (const dz of [-4.9, 4.9]) box(p.x + dx * Math.cos(p.h) + dz * Math.sin(p.h), y + 19.2, p.z - dx * Math.sin(p.h) + dz * Math.cos(p.h), 0.12, 1.2, 0.12, p.h, 0x55504a);
-    solids.push({ x: p.x, z: p.z, hx: 3.5, hz: 3.5, yaw: p.h }); }
-  for (let s = a; s < b; s += 60) for (const t of [-R - 3, R + 3]) { const p = P(s, t); box(p.x, p.y + 0.12, p.z, 0.3, 0.24, 0.3, p.h, 0x8a6a22); }
+  // ---- [polishU] the control tower is the library's concrete-shaft tower with its glass cab and gallery (was a stack of boxes),
+  // 24 m to the cab roof; solid where its shaft stands. Its cab glass catches the low sun.
+  { const T = await place('af_tower', 300, edge + 18, Math.PI / 2 + 0.2, 1, [1.95, 1.95]);   // the 3.9 m shaft (the cab and gallery overhang above a car)
+    if (!T) { const p = P(300, edge + 18), y = p.y;   // (the model missing: the old box tower)
+      box(p.x, y + 9, p.z, 7, 18, 7, p.h, 0xb9b2a2); box(p.x, y + 18.3, p.z, 9.4, 0.6, 9.4, p.h, 0x8c8678); box(p.x, y + 20.2, p.z, 8.2, 3.2, 8.2, p.h, 0x2c3a40); box(p.x, y + 22.1, p.z, 9.8, 0.5, 9.8, p.h, 0x8c8678);
+      solids.push({ x: p.x, z: p.z, hx: 3.5, hz: 3.5, yaw: p.h }); } }
+  // ---- [polishU] runway lights: the old elevated stubs (bare 30 cm cubes) become flush inset fittings (a steel ring round a
+  // lens a couple of cm proud of the concrete, run over by tires), edge lights every 60 m, and blue taxiway edge lights;
+  // one merged mesh per material.
+  { const ring = [], lensW = [], lensB = [], rimGeo = new THREE.CylinderGeometry(0.2, 0.23, 0.035, 14), lensGeo = new THREE.SphereGeometry(0.11, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.32, 1);
+    const at = (G, s, t, y = 0) => { const p = P(s, t), g = G.clone(); g.rotateY(p.h); g.translate(p.x, p.y + y, p.z); return g; };
+    for (let s = a; s < b; s += 60) for (const t of [-R - 1.2, R + 1.2]) { ring.push(at(rimGeo, s, t, 0.012)); lensW.push(at(lensGeo, s, t, 0.028)); }
+    for (let s = a + 30; s < b; s += 60) for (const t of [F.taxi - 11, F.taxi + 11]) { ring.push(at(rimGeo, s, t, 0.012)); lensB.push(at(lensGeo, s, t, 0.028)); }
+    for (const [L, mat, name] of [[ring, new THREE.MeshStandardMaterial({ color: 0x8c8a84, roughness: 0.45, metalness: 0.85 }), 'airfield:lightrings'],
+      [lensW, new THREE.MeshStandardMaterial({ color: 0xfff2d8, roughness: 0.08, metalness: 0, emissive: 0x2a2418, envMapIntensity: 1.6 }), 'airfield:lens'],
+      [lensB, new THREE.MeshStandardMaterial({ color: 0x3058c8, roughness: 0.08, metalness: 0, emissive: 0x061030, envMapIntensity: 1.6 }), 'airfield:lensblue']]) {
+      if (!L.length) continue; const m = new THREE.Mesh(mergeGeometries(L), mat); m.name = name; m.receiveShadow = true; m.frustumCulled = false; level.root.add(m); } }
   const im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ roughness: 0.8, metalness: 0.1 }), boxes.length), M = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3(), col = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
   boxes.forEach((bx, i) => { M.compose(v.set(bx[0], bx[1], bx[2]), q.setFromAxisAngle(up, bx[6]), sc.set(bx[3], bx[4], bx[5])); im.setMatrixAt(i, M); im.setColorAt(i, col.set(bx[7])); });
   im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false; im.name = 'airfield:boxes'; level.root.add(im);
+  await airfieldAge(level, A, P, { a, b, R, edge, taxi: F.taxi });   // [polishU]
   level.airfieldStats = { paintQuads: (white.idx.length + yellow.idx.length + rubber.idx.length) / 6, boxes: boxes.length, cones: AIRFIELD_CONES.length };
 }
 
@@ -139,3 +153,51 @@ async function parkedAircraft(level, A, P, box) {
   }
   level.airfieldPark = stats;
 }
+
+// [polishU] Years of disuse on the pad: weeds and dry grass in the joints and cracks (thick along the pad's edge, where the
+// field creeps onto the concrete, in tufts along the runway edge lines and scattered clumps out on the practice side), a
+// crumbled, dusty band at the edge, asphalt repairs cut into the slabs and sealed cracks (road_decals.js), and a windsock on
+// its mast in the grass beside the runway. Weeds are soft (no collision); the windsock mast is solid.
+async function airfieldAge(level, A, P, o) {
+  const stats = {};
+  try { stats.wear = await roadWear(level, A, { s0: o.a - 30, s1: o.b + 30, edge: true, patches: 46, patchScale: 2.4, snakes: 420, snakeLen: [4, 26], tMax: 78, patchColor: 0x8a8682, edgeColor: 0xcdbfa2, seed: 21 }); } catch (e) { console.warn('[polishU] airfield wear failed', e); }
+  const tex = A && A.loadGrassCards ? await A.loadGrassCards() : null, C = A && A.GRASS_CARDS;
+  if (tex && C) {
+    const cards = [C.weed_a, C.weed_b, C.weed_c, C.weed_d, C.strip_a, C.strip_b, C.strip_c, C.clump_a, C.clump_b], list = [];
+    let k = 0; const rnd = () => hash(++k * 0.7311 + 0.13);
+    const tuft = (s, t, scale, n = 3) => {
+      const p = P(s, t);
+      for (let i = 0; i < n; i++) {
+        const c = cards[Math.floor(rnd() * cards.length)], h = c.height * scale * (0.7 + rnd() * 0.6), w = h * c.aspect, ang = rnd() * Math.PI, ox = (rnd() - 0.5) * 0.4 * scale, oz = (rnd() - 0.5) * 0.4 * scale;
+        const dx = Math.cos(ang) * w / 2, dz = Math.sin(ang) * w / 2, lx = (rnd() - 0.5) * 0.3 * h, lz = (rnd() - 0.5) * 0.3 * h, x = p.x + ox, z = p.z + oz, y = p.y + 0.005;
+        list.push({ a: [x - dx, y - 0.02, z - dz], b: [x + dx, y - 0.02, z + dz], c: [x + dx + lx, y + h, z + dz + lz], d: [x - dx + lx, y + h, z - dz + lz], uv: c.uv, nb: [0, 0.8, 0], nt: [0, 1, 0] });
+      }
+    };
+    const E = o.edge;
+    for (let s = o.a - 40; s < o.b + 40; s += 0.9) for (const sd of [-1, 1]) {   // the edge: the field growing in over the last metre or two
+      const n = hash(Math.floor(s / 9) * 1.7 + sd), d = 0.2 + rnd() * (0.6 + 1.6 * n);
+      if (rnd() < 0.85) tuft(s, sd * (E - d), 0.8 + 0.9 * n * (1 - d / 2.4), 2 + Math.floor(rnd() * 2));
+    }
+    for (let s = o.a; s < o.b; s += 3.1) for (const t of [-o.R - 0.4, o.R + 0.4, o.taxi - 11.5, o.taxi + 11.5]) if (hash(s * 0.37 + t) < 0.3) tuft(s + rnd() * 2, t + (rnd() - 0.5) * 0.3, 0.6 + rnd() * 0.5, 2);   // along the edge lines
+    for (let c = 0; c < 110; c++) {   // loose clumps in old cracks out on the practice side
+      const s = o.a + rnd() * (o.b - o.a), t = -o.R - 6 - rnd() * (E - o.R - 8);
+      for (let i = 0, m = 2 + Math.floor(rnd() * 5); i < m; i++) tuft(s + (rnd() - 0.5) * 2.2, t + (rnd() - 0.5) * 1.4, 0.4 + rnd() * 0.45, 2);
+    }
+    const geo = quadCards(list), mat = new THREE.MeshStandardMaterial({ map: tex, color: 0xd8c89a, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.95, metalness: 0 });
+    const m = new THREE.Mesh(geo, mat); m.name = 'airfield:weeds'; m.frustumCulled = false; m.receiveShadow = true; m.castShadow = false; level.root.add(m); stats.weeds = list.length;
+  }
+  // windsock: a 6 m galvanised mast in the grass left of the runway, a hoop and a striped sock drooping in the light air
+  { const p = P(o.a + 760, -(o.edge + 16)), g = [], mats = [];
+    const mast = new THREE.CylinderGeometry(0.055, 0.075, 6, 8).translate(0, 3, 0), base = new THREE.CylinderGeometry(0.45, 0.5, 0.25, 10).translate(0, 0.12, 0), hoop = new THREE.TorusGeometry(0.32, 0.018, 5, 16).rotateY(Math.PI / 2).translate(0.15, 5.8, 0);
+    const metal = mergeGeometriesLocal([mast, base, hoop]);
+    const sock = new THREE.CylinderGeometry(0.3, 0.13, 3.2, 14, 5, true).rotateZ(Math.PI / 2).translate(1.75, 0, 0), sp = sock.attributes.position, col = [];
+    for (let i = 0; i < sp.count; i++) { const x = sp.getX(i), f = (x - 0.15) / 3.2; sp.setY(i, sp.getY(i) - f * f * 1.1 + 5.8); const band = Math.min(4, Math.floor(f * 5)); const c = band % 2 ? [0.92, 0.9, 0.86] : [0.95, 0.36, 0.08]; col.push(...c); }
+    sock.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); sock.computeVertexNormals();
+    for (const [G, M] of [[metal, new THREE.MeshStandardMaterial({ color: 0xa8aaa8, roughness: 0.4, metalness: 0.9 })], [sock, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide })]]) {
+      const m = new THREE.Mesh(G, M); m.position.set(p.x, p.y, p.z); m.rotation.y = p.h + 2.3; m.castShadow = true; m.receiveShadow = true; m.name = 'airfield:windsock'; level.root.add(m);
+    }
+    level.solids.push({ x: p.x, z: p.z, r: 0.5 }); stats.windsock = 1;
+  }
+  level.airfieldAge = stats;
+}
+function mergeGeometriesLocal(list) { return mergeGeometries(list.map((g) => (g.index ? g.toNonIndexed() : g))); }
