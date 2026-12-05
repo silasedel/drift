@@ -51,7 +51,7 @@ export class Kit {
     return this.add(mat, g, _m, seg ? [Math.PI * w, L] : null);
   }
   /** a flat panel (a sign face, a lens): a plane facing +z turned by ry, keeping its 0..1 UVs */
-  panel(mat, x, y, z, w, h, ry = 0, rx = 0) { return this.add(mat, new THREE.PlaneGeometry(w, h), this._mat(x, y, z, ry, rx), [1, 1]); }
+  panel(mat, x, y, z, w, h, ry = 0, rx = 0, uvs = [1, 1]) { return this.add(mat, new THREE.PlaneGeometry(w, h), this._mat(x, y, z, ry, rx), uvs); }
   /** another kit's parts, moved by (x, y, z, ry) */
   put(kit, x, y, z, ry = 0, rx = 0, rz = 0) { const M = this._mat(x, y, z, ry, rx, rz).clone(); for (const [mat, list] of kit.parts) for (const g of list) this.add(mat, g.clone(), M, [1, 1]); return this; }
   /** one merged geometry per material */
@@ -139,7 +139,7 @@ export async function kitMaterials(A) {
     fence: std('fence_mesh', { color: 0xffffff, map: mesh, alphaMap: mesh, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.5, metalness: 0.6 }),
     dark: std('dark_interior', { color: 0x0c0d0e, roughness: 0.9, metalness: 0 }),
   };
-  if (M.fence.map) { M.fence.map.repeat.set(4, 4); M.fence.userData.noCast = true; }
+  M.fence.userData.noCast = true;   // (its UVs are in tiles of 0.2 m: four 50 mm diamonds across one texture)
   M.clear.userData.noCast = true;
   return M;
 }
@@ -147,15 +147,16 @@ export async function kitMaterials(A) {
 // ------------------------------------------------------------------ the floodlight mast (front, +z, toward the pad)
 export function floodMast(M, H = 24) {
   const k = new Kit(), r0 = 0.34, r1 = 0.15, rAt = (y) => r0 + (r1 - r0) * (y / H);
-  k.cyl(M.concDark, 0, -0.3, 0, 0.8, 0.75, 0.75, 16);                                  // footing, 0.45 m out of the ground
-  k.box(M.galv, 0, 0.47, 0, 0.92, 0.05, 0.92);                                         // base flange
-  for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + 0.39, x = Math.cos(a) * 0.38, z = Math.sin(a) * 0.38; k.cyl(M.galv, x, 0.49, z, 0.028, 0.028, 0.1, 6); k.box(M.galv, x, 0.52, z, 0.07, 0.04, 0.07); }   // anchor bolts and nuts
-  for (let i = 0; i < 4; i++) { const a = i / 4 * Math.PI * 2 + 0.785; k.box(M.galv, Math.cos(a) * 0.36, 0.72, Math.sin(a) * 0.36, 0.02, 0.45, 0.2, -a); }   // gussets
-  k.cyl(M.galv, 0, 0.49, 0, r0, rAt(9), 9 - 0.49, 16);                                // three tapered sections, slip joints
+  const fh = 0.75;                                                                       // the footing stands 0.75 m proud: a bumper meets concrete (the collider, r 0.8)
+  k.cyl(M.concDark, 0, -0.3, 0, 0.8, 0.78, fh + 0.3, 16);
+  k.box(M.galv, 0, fh + 0.02, 0, 0.92, 0.05, 0.92);                                     // base flange
+  for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + 0.39, x = Math.cos(a) * 0.38, z = Math.sin(a) * 0.38; k.cyl(M.galv, x, fh + 0.04, z, 0.028, 0.028, 0.1, 6); k.box(M.galv, x, fh + 0.07, z, 0.07, 0.04, 0.07); }   // anchor bolts and nuts
+  for (let i = 0; i < 4; i++) { const a = i / 4 * Math.PI * 2 + 0.785; k.box(M.galv, Math.cos(a) * 0.36, fh + 0.27, Math.sin(a) * 0.36, 0.02, 0.45, 0.2, -a); }   // gussets
+  k.cyl(M.galv, 0, fh + 0.04, 0, r0, rAt(9), 9 - fh - 0.04, 16);                       // three tapered sections, slip joints
   k.cyl(M.galv, 0, 9, 0, rAt(9) - 0.01, rAt(17), 8, 16); k.cyl(M.galv, 0, 17, 0, rAt(17) - 0.01, r1, H - 17, 16);
   for (const y of [9, 17]) k.cyl(M.galv, 0, y - 0.12, 0, rAt(y) + 0.025, rAt(y) + 0.02, 0.3, 16);
-  k.box(M.galv, 0, 1.35, -r0 + 0.01, 0.2, 0.55, 0.04); k.box(M.trim, 0, 1.35, -r0 - 0.012, 0.03, 0.06, 0.02);   // hand-hole door and its lock
-  k.box(M.trim, 0.42, 1.7, 0, 0.32, 0.46, 0.2); k.beam(M.galv, [0.42, 1.47, 0], [0.42, 0.5, 0], 0.05, 0.05, 6);   // the control box and its conduit
+  k.box(M.galv, 0, 1.6, -r0 + 0.01, 0.2, 0.55, 0.04); k.box(M.trim, 0, 1.6, -r0 - 0.012, 0.03, 0.06, 0.02);   // hand-hole door and its lock
+  k.box(M.trim, 0.42, 1.95, 0, 0.32, 0.46, 0.2); k.beam(M.galv, [0.42, 1.72, 0], [0.42, fh, 0], 0.05, 0.05, 6);   // the control box and its conduit
   // the caged ladder up the back (-z) on stand-off brackets, from 2.6 m to the platform
   const zl = -0.62, y0 = 2.6, y1 = H - 1.0;
   for (const x of [-0.21, 0.21]) k.box(M.galv, x, (y0 + y1) / 2, zl, 0.05, y1 - y0, 0.05);
@@ -226,6 +227,7 @@ export function raceControl(M, signs = {}) {
   k.beam(M.galv, [-4.2, yF + hC + 0.6, -2.6], [-4.2, yF + hC + 7.5, -2.6], 0.07, 0.07, 8);
   // the steel side stair (x +), four flights with landings, stringers, treads and handrails, up to the balcony level
   const sx = 4.2, sw = 1.3, flights = 4, rise = yB / flights;
+  k.box(M.concDark, sx, 0.5, 0.55, 1.5, 1.0, 6.3);                                          // the stair's concrete base (its collider)
   for (let f = 0; f < flights; f++) {
     const dir = f % 2 ? -1 : 1, za = dir > 0 ? -2.4 : 2.4, zb = -za, ya = f * rise, yb = ya + rise;
     for (const e of [-1, 1]) k.beam(M.steel, [sx + e * sw / 2, ya, za], [sx + e * sw / 2, yb, zb], 0.06, 0.2);
@@ -242,9 +244,9 @@ export function gantry(M, span = 74, H = 7.4) {
   const k = new Kit(), tw = 1.3, tt = 1.2, th = 1.5, bay = 2.0;
   for (const e of [-1, 1]) {   // lattice towers on footings
     const cx = e * span / 2;
-    k.box(M.concDark, cx, 0.2, 0, 2.2, 0.6, 2.2);
-    for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) k.beam(M.galv, [cx + dx * tw / 2, 0.5, dz * tw / 2], [cx + dx * tw / 2, H + th, dz * tw / 2], 0.11, 0.11, 8);
-    for (let y = 0.5; y < H + th - 0.1; y += 1.3) {
+    k.box(M.concDark, cx, 0.35, 0, 2.2, 0.9, 2.2);                                    // plinth 0.8 m proud (the collider)
+    for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) k.beam(M.galv, [cx + dx * tw / 2, 0.8, dz * tw / 2], [cx + dx * tw / 2, H + th, dz * tw / 2], 0.11, 0.11, 8);
+    for (let y = 0.8; y < H + th - 0.1; y += 1.3) {
       for (const [a, b] of [[[-1, -1], [1, -1]], [[1, -1], [1, 1]], [[1, 1], [-1, 1]], [[-1, 1], [-1, -1]]]) {
         k.beam(M.galv, [cx + a[0] * tw / 2, y, a[1] * tw / 2], [cx + b[0] * tw / 2, y, b[1] * tw / 2], 0.05, 0.05, 6);
         k.beam(M.galv, [cx + a[0] * tw / 2, y, a[1] * tw / 2], [cx + b[0] * tw / 2, Math.min(y + 1.3, H + th), b[1] * tw / 2], 0.04, 0.04, 6);
@@ -280,9 +282,9 @@ export function garages(M, n = 8, bay = 8.75, d = 15, h = 6) {
   k.box(M.conc, 0, h - 0.6, d / 2 - 0.1, W, 1.2, 0.3);                             // lintel band (the box numbers go on it)
   for (let i = 0; i < n; i++) {
     const x = -W / 2 + (i + 0.5) * bay, open = i === 2 || i === 5, hd = h - 1.2;
-    k.box(M.dark, x, hd / 2, d / 2 - 2.5, bay - 0.6, hd, 0.1);                    // the dark interior behind
-    if (open) { k.panel(M.shutter, x, hd - 0.45, d / 2 - 0.26, bay - 0.6, 0.9); k.box(M.dark, x, 0.02, d / 2 - 1.5, bay - 0.7, 0.03, 2.4); }   // rolled up: only the shutter's bottom shows
-    else k.panel(M.shutter, x, hd / 2, d / 2 - 0.26, bay - 0.6, hd);
+    k.box(M.dark, x, hd / 2, d / 2 - 0.5, bay - 0.6, hd, 0.1);                    // the dark interior behind (close behind the door: the collider is the frame's face)
+    if (open) { k.panel(M.shutter, x, hd - 0.45, d / 2 - 0.12, bay - 0.6, 0.9); k.box(M.dark, x, 0.02, d / 2 - 0.3, bay - 0.7, 0.03, 0.4); }   // rolled up: only the shutter's bottom shows
+    else k.panel(M.shutter, x, hd / 2, d / 2 - 0.12, bay - 0.6, hd);
     k.box(M.trim, x, hd + 0.18, d / 2 - 0.2, bay - 0.4, 0.36, 0.42);              // the shutter's roll box
     for (const e of [-1, 1]) k.box(M.trim, x + e * (bay / 2 - 0.32), hd / 2, d / 2 - 0.22, 0.08, hd, 0.12);   // guide rails
     k.box(M.yellow, x + (bay / 2 - 0.55), 0.6, d / 2 - 0.05, 0.16, 1.2, 0.16);   // bollard by the door jamb
@@ -292,9 +294,8 @@ export function garages(M, n = 8, bay = 8.75, d = 15, h = 6) {
 
 // the pit canopy: columns, I-beam rafters, purlins, a metal roof deck. Spans x = -L/2..L/2, z from 0 (columns, pad side) back to D.
 export function canopy(M, L = 70, D = 13, H = 5.2, every = 11.5) {
-  const k = new Kit(), n = Math.round(L / every);
-  for (let i = 0; i <= n; i++) {
-    const x = -L / 2 + L * i / n;
+  const k = new Kit();
+  for (let x = -L / 2; x <= L / 2 + 0.01; x += every) {   // (the columns stand where dress_pg.js puts their pole colliders)
     k.box(M.steel, x, H / 2, 0, 0.3, H, 0.3); k.box(M.concDark, x, 0.1, 0, 0.6, 0.2, 0.6);
     k.box(M.steel, x, H + 0.25, D / 2, 0.16, 0.5, D + 0.6); k.box(M.steel, x, H + 0.02, D / 2, 0.3, 0.04, D + 0.6); k.box(M.steel, x, H + 0.48, D / 2, 0.3, 0.04, D + 0.6);   // I-beam rafter
   }

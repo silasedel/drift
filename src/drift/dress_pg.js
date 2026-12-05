@@ -208,7 +208,7 @@ export async function dressPG(level, A) {
   { const s = 80, t = 112, k = new Kit();
     k.box(KM.concDark, 0, 0.12, 0, 47, 0.24, 14); k.box(KM.glass, 0, 2.2, 0, 46, 4.2, 13);
     for (let x = -23; x <= 23.01; x += 1.53) { k.box(KM.trim, x, 2.2, 6.53, 0.09, 4.2, 0.12); } for (let z = -6.5; z <= 6.51; z += 1.63) for (const e of [-1, 1]) k.box(KM.trim, e * 23.03, 2.2, z, 0.12, 4.2, 0.09);
-    k.box(KM.trim, 0, 2.75, 6.55, 46, 0.08, 0.14); k.box(KM.dark, 0, 2.0, -0.5, 45, 3.8, 11);
+    k.box(KM.trim, 0, 2.75, 6.55, 46, 0.08, 0.14); k.box(KM.dark, 0, 2.6, -0.5, 45, 2.6, 11);   // (the dark interior above bumper height: the glass is the wall)
     k.box(KM.whiteFlat, -2, 6.2, 1.5, 52, 4.0, 18); k.box(KM.glass, -2, 6.15, 10.55, 50, 1.9, 0.1); for (let x = -27; x <= 23.01; x += 1.25) k.box(KM.trim, x, 6.15, 10.62, 0.07, 1.9, 0.08);
     k.box(KM.trim, -2, 5.15, 10.62, 50.2, 0.08, 0.14); k.box(KM.trim, -2, 7.15, 10.62, 50.2, 0.08, 0.14);
     k.box(KM.whiteFlat, -2, 8.375, 2, 56, 0.35, 22); k.box(KM.steel, -2, 8.4, 13.02, 56, 0.6, 0.06);
@@ -222,7 +222,7 @@ export async function dressPG(level, A) {
   { const s = 118, t = 98; stats.towerTris = placeKit(level, raceControl(KM), 'pg:raceControl', [at(s, t)]);
     signMesh(signTex('RACE  CONTROL', { w: 1024, h: 110, bg: '#24282d', size: 0.86 }), 9.2, 0.5, ...kitST(s, t, 0, 7.08), 16.7, face(t), 0.25);
     signMesh(signTex('PROVING GROUND', { w: 1024, h: 512, bg: '#06080a', fg: '#e8f0ff', stripe: '#c42a20', size: 0.82 }), 4.3, 2.2, ...kitST(s, t, 0, 3.13), 6.6, face(t), 0.5);
-    solidBox(s, t, 6.4, 6.4); { const [ss, tt] = kitST(s, t, 4.2, 0); solidBox(ss, tt, 1.6, 6.2); }
+    solidBox(s, t, 6.4, 6.4); { const [ss, tt] = kitST(s, t, 4.2, 0.55); solidBox(ss, tt, 1.5, 6.3); }
   }
   // the pit lane: steel canopy on I-beams over the lane, eight garages with roller shutters and box numbers, a concrete pit wall
   // with a debris fence and plain coloured banners (no logos)
@@ -231,10 +231,10 @@ export async function dressPG(level, A) {
     for (let s = s0; s <= s1; s += 11.5) pole(s, 92.3, 0.22);
     placeKit(level, garages(KM, 8, 8.75, 15, 6), 'pg:garages', [at(sm, 111.5)]);
     for (let k = 0; k < 8; k++) { const gs = s0 + 4.4 + k * 8.75; signMesh(signTex(String(k + 1), { w: 128, h: 128, bg: '#24282d', size: 1 }), 0.9, 0.9, gs, 111.5 - 7.6, 5.4, face(111.5), 0.1); }
-    solidBox(sm, 111.5, s1 - s0, 15);
+    for (let k = 0; k < 8; k++) solidBox(s0 + 4.375 + k * 8.75, 111.5, 8.75, 15);   // one per bay
     const wall = new Kit(), L = s1 - s0 + 2;
     wall.box(KM.conc, 0, 0.55, 0, L, 1.1, 0.4); for (let x = -L / 2; x < L / 2; x += 2) wall.box((Math.round(x / 2) % 2) ? KM.red : KM.whiteFlat, x + 1, 1.12, 0, 2, 0.04, 0.42);   // painted top edge
-    for (let x = -L / 2; x <= L / 2 + 0.01; x += 3) { wall.box(KM.galv, x, 2.2, -0.1, 0.07, 2.2, 0.07); } wall.box(KM.galv, 0, 3.28, -0.1, L, 0.05, 0.05); wall.panel(KM.fence, 0, 2.2, -0.1, L, 2.1); wall.panel(KM.fence, 0, 2.2, -0.1, L, 2.1, Math.PI);
+    for (let x = -L / 2; x <= L / 2 + 0.01; x += 3) { wall.box(KM.galv, x, 2.2, -0.1, 0.07, 2.2, 0.07); } wall.box(KM.galv, 0, 3.28, -0.1, L, 0.05, 0.05); wall.panel(KM.fence, 0, 2.2, -0.1, L, 2.1, 0, 0, [L / 0.2, 2.1 / 0.2]); wall.panel(KM.fence, 0, 2.2, -0.1, L, 2.1, Math.PI, 0, [L / 0.2, 2.1 / 0.2]);
     placeKit(level, wall, 'pg:pitwall', [at(sm + 1, 88)]);
     signMesh(signTex('PIT  LANE', { w: 1024, h: 160, bg: '#f0efe9', fg: '#1b1e22', stripe: '#c42a20', size: 0.9 }), 4.2, 0.66, sm + 1 - L / 2 + 3.5, 88 - 0.21, 0.62, face(88), 0.05);
     signMesh(signTex('60', { w: 256, h: 256, bg: '#ffffff', fg: '#111111', size: 1.2 }), 0.62, 0.62, sm + 1 - L / 2 + 7, 88 - 0.21, 0.62, face(88), 0.05);
@@ -266,9 +266,9 @@ export async function dressPG(level, A) {
   // staged: the support fleet in the pit lane (two cargo vans, the marshal pickup with its light bar), the safety car, an
   // ambulance by race control and the recovery pickup by the handling loop; cones stacked by the tower, tire piles, water barriers
   const car = (s, t, yaw, hx = 1.2, hz = 3.0, y = y0) => { const p = P(s, t); solids.push({ x: p.x, z: p.z, hx, hz, yaw: p.h + yaw }); return [p.x, y, p.z, p.h + yaw, 1]; };
-  stats.vehicles = (await instProp(level, A, 'car_van', [car(143, 98, Math.PI / 2), car(183, 98, Math.PI / 2)], {})) + (await instProp(level, A, 'car_suv', [car(212, 86, 0.6)], {}))
-    + (await instProp(level, A, 'pg_pickup', [car(163, 98, Math.PI / 2, 1.2, 2.95), car(846, -96, 2.2, 1.2, 2.95)], {})) + (await instProp(level, A, 'pg_ambulance', [car(122.5, 90, 0, 1.33, 3.2)], {}));
-  { const bars = [], bar = lightbar(KM); for (const [s, t, yaw, up] of [[212, 86, 0.6, 1.9], [163, 98, Math.PI / 2, 1.99], [846, -96, 2.2, 1.99]]) { const p = P(s, t); bars.push([p.x, y0 + up, p.z, p.h + yaw]); }
+  stats.vehicles = (await instProp(level, A, 'car_van', [car(143, 98, Math.PI / 2), car(183, 98, Math.PI / 2)], {})) + (await instProp(level, A, 'car_suv', [car(213, 85, 0)], {}))
+    + (await instProp(level, A, 'pg_pickup', [car(163, 98, Math.PI / 2, 1.05, 2.92), car(846, -96, Math.PI / 2, 1.05, 2.92)], {})) + (await instProp(level, A, 'pg_ambulance', [car(122.5, 90, 0, 1.2, 3.15)], {}));
+  { const bars = [], bar = lightbar(KM); for (const [s, t, yaw, up] of [[213, 85, 0, 1.9], [163, 98, Math.PI / 2, 1.99], [846, -96, Math.PI / 2, 1.99]]) { const p = P(s, t); bars.push([p.x, y0 + up, p.z, p.h + yaw]); }
     placeKit(level, bar, 'pg:lightbars', bars, { instanced: true }); }
   const coneStore = []; for (let k = 0; k < 6; k++) { const s = 108.5 + k * 0.7, t = 84 + (k % 2) * 0.6; pole(s, t, 0.3); for (let j = 0; j < 7; j++) { const p = P(s, t); coneStore.push([p.x, y0 + j * 0.11, p.z, 0, 1]); } }
   stats.coneStore = await instProp(level, A, 'cone', coneStore, {});

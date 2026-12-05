@@ -5,7 +5,7 @@
 import { chromium } from 'playwright-core';
 import fs from 'node:fs';
 const a = process.argv.slice(2), opt = (k, d) => { const i = a.indexOf('--' + k); return i >= 0 ? a.splice(i, 2)[1] : d; };
-const PORT = opt('port', 5317), OUT = opt('out', '/Users/silasedel/dw_overnight/shots/pg_v2'), TAG = opt('tag', 'x'), Q = opt('q', 'high'), ONLY = opt('only', ''), W0 = +opt('w', 1600);
+const PORT = opt('port', 5317), OUT = opt('out', '/Users/silasedel/dw_overnight/shots/pg_v2'), TAG = opt('tag', 'x'), Q = opt('q', 'high'), ONLY = opt('only', ''), W0 = +opt('w', 1600), MAPS = opt('map', 'pg').split(',');
 const VIEWS = [
   ['overview', 40, -60, 30, 300, 40, 0, 60],
   ['venue', 215, 30, 2.2, 100, 108, 7, 55],
@@ -27,6 +27,7 @@ const VIEWS = [
 ];
 const SCENES = [
   { name: 'donut', run: 'donut', s: 236, t: -70, r: 40, view: [236, -28, 7, 236, -62, 0, 60] },
+  { name: 'perf', run: 'perf' },
   { name: 'hit', run: 'hit', v: 7 },
   { name: 'hitslow', run: 'hit', v: 3, shot: false, secs: 4 },
   { name: 'hitfast', run: 'hit', v: 14, pick: 40 },
@@ -34,18 +35,19 @@ const SCENES = [
 ];
 fs.mkdirSync(OUT, { recursive: true });
 const lock = '/tmp/dw_headless.lock';
-const t0 = Date.now(); while (true) { try { fs.mkdirSync(lock); break; } catch (e) { if (Date.now() - t0 > 40 * 60e3) throw new Error('lock timeout'); await new Promise((r) => setTimeout(r, 400)); } }
+const t0 = Date.now(); while (!process.env.PG2_NOLOCK) { try { fs.mkdirSync(lock); break; } catch (e) { if (Date.now() - t0 > 40 * 60e3) throw new Error('lock timeout'); await new Promise((r) => setTimeout(r, 400)); } }
 console.log('lock after', ((Date.now() - t0) / 1000).toFixed(0), 's');
-const release = () => { try { fs.rmdirSync(lock); } catch (e) {} };
+const release = () => { if (process.env.PG2_NOLOCK) return; try { fs.rmdirSync(lock); } catch (e) {} };
 process.on('exit', release); for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => { release(); process.exit(1); });
 const b = await chromium.launch({ args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] });
 try {
+  for (const MAP of MAPS) {
   const p = await b.newPage({ viewport: { width: W0, height: Math.round(W0 * 9 / 16) } }); const errs = [];
   p.on('pageerror', (e) => errs.push(String(e).slice(0, 300)));
   p.on('console', (msg) => { if (msg.type() === 'error') errs.push(msg.text().slice(0, 300)); });
-  await p.goto(`http://127.0.0.1:${PORT}/?dev&mute&map=pg`, { waitUntil: 'load' });
+  await p.goto(`http://127.0.0.1:${PORT}/?dev&mute&map=${MAP}`, { waitUntil: 'load' });
   const only = ONLY ? ONLY.split(',') : null;
-  const views = VIEWS.filter((v) => !only || only.includes(v[0])), scenes = SCENES.filter((v) => !only || only.includes(v.name));
+  const views = MAP === 'pg' ? VIEWS.filter((v) => !only || only.includes(v[0])) : [], scenes = SCENES.filter((v) => (!only || only.includes(v.name)) && (MAP === 'pg' || v.run !== 'donut'));
   const r = await p.evaluate(async ({ views, scenes, Q }) => {
     const W = (await import('/dev/wave.js')).W; await W.ready(); const g = window.__game; g.muted = true;
     const R = g.renderer; R.applyQuality(Q); g.level.setupShadows && g.level.setupShadows(R.q); if (R.drs) R.drs.on = false; R.pipe && R.pipe.setScale && R.pipe.setScale(1); W.play();
@@ -64,6 +66,9 @@ try {
         W.drive(3, (i, v) => ({ throttle: 1, steer: 1, handbrake: i < 15 ? 1 : 0 }));
         info.donutSegs = g.skids ? g.skids._used : -1;
         out[sc.name] = look(...sc.view);
+      } else if (sc.run === 'perf') {   // dev/perf_bench.js at the laptop tiers, pixel ratio 1
+        const PB = await import('/dev/perf_bench.js'), r = await PB.run({ tiers: ['medium', 'mhigh'], frames: 16, pr: 1, stages: false });
+        info.perf = Object.fromEntries(Object.entries(r.tiers || r).map(([k, v]) => [k, v && typeof v === 'object' ? { gpu: v.gpu, calls: v.calls, tris: v.tris } : v]));
       } else if (sc.run === 'hit') {   // roll into a prop (a tire stack of the handling loop, or a cone) at sc.v m/s, straight on, then coast
         g.level.props && g.level.props.reset && g.level.props.reset();
         const W2 = g.level.props, list = W2 ? W2.bodies.filter((b) => b.kind === (sc.kind || 'stack')) : [], st = list[sc.pick || 0];
@@ -81,6 +86,7 @@ try {
     info.stats = g.level.pgStats; info.calls = R.gl.info.render.calls; info.tris = R.gl.info.render.triangles;
     return { out, info };
   }, { views, scenes, Q });
-  for (const [k, v] of Object.entries(r.out)) fs.writeFileSync(`${OUT}/${TAG}_${k}.jpg`, Buffer.from(v.replace(/^data:image\/\w+;base64,/, ''), 'base64'));
-  console.log(JSON.stringify(r.info)); console.log('errors', errs.length, errs.slice(0, 5).join('\n'));
+  for (const [k, v] of Object.entries(r.out)) fs.writeFileSync(`${OUT}/${MAP === 'pg' ? '' : MAP + '_'}${TAG}_${k}.jpg`, Buffer.from(v.replace(/^data:image\/\w+;base64,/, ''), 'base64'));
+  console.log(MAP, JSON.stringify(r.info)); console.log('errors', errs.length, errs.slice(0, 5).join('\n')); await p.close();
+  }
 } finally { await b.close(); release(); }
