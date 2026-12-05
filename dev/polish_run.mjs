@@ -7,7 +7,7 @@ import fs from 'node:fs';
 const jobs = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
 const [VW, VH] = (process.argv[3] || '1280x720').split('x').map(Number);
 const lock = '/tmp/dw_headless.lock';
-const t0 = Date.now(); while (true) { try { fs.mkdirSync(lock); break; } catch (e) { if (Date.now() - t0 > 40 * 60e3) throw new Error('lock timeout'); await new Promise((r) => setTimeout(r, 400)); } }
+const t0 = Date.now(); while (true) { try { fs.mkdirSync(lock); break; } catch (e) { if (Date.now() - t0 > 40 * 60e3) throw new Error('lock timeout'); await new Promise((r) => setTimeout(r, 120)); } }
 console.log('lock after', ((Date.now() - t0) / 1000).toFixed(0), 's');
 const release = () => { try { fs.rmdirSync(lock); } catch (e) {} };
 process.on('exit', release); for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => { release(); process.exit(1); });

@@ -191,6 +191,10 @@ NATURE.coast.stands = [
 NATURE.coast.spacing = { ...NATURE.coast.spacing, pn_liveoak_a: 6.5, pn_liveoak_b: 5.8, pn_liveoak_c: 6.2 };
 const LIVEOAK_OUT = { pn_liveoak_a: 20, pn_liveoak_b: 18, pn_liveoak_c: 16 };   // their low limbs reach 6-9.5 m out from the trunk: kept clear of the run-off and the hitbox corridor
 NATURE.coast.keepOutBy = LIVEOAK_OUT; NATURE.valley.keepOutBy = LIVEOAK_OUT;
+// their lowest leaves hang 1.2-2.6 m below the trunk foot within a few metres of it: on ground steeper than ~15 deg (over 8 m)
+// the uphill side of the canopy is buried, so they stand only on gentle ground
+const LIVEOAK_FLAT = { pn_liveoak_a: 0.966, pn_liveoak_b: 0.966, pn_liveoak_c: 0.966 };
+NATURE.coast.flatBy = LIVEOAK_FLAT; NATURE.valley.flatBy = LIVEOAK_FLAT;
 NATURE.coast.leafTint = { ...NATURE.coast.leafTint, pn_liveoak_a: [0.62, 0.68, 0.5], pn_liveoak_b: [0.6, 0.66, 0.48], pn_liveoak_c: [0.64, 0.68, 0.5] };
 // Red Rock: Utah junipers at their real size and form (2-4 m tall and as broad, squat (treeSy), dusty grey-green; they were
 // 1.4-2.6 m dark-green cones and read as dots), a little denser and in loose clumps; the pinyons broader and squatter (they
@@ -444,7 +448,8 @@ export async function dressRoadside(level, A, progress) {
       let name = pick(standOf(p.x, p.z), rng.next()), sc = N.treeScale ? N.treeScale(rng, name) : 0.62 + rng.next() * 0.52, tv = 0.82 + rng.next() * 0.3, yaw = rng.next() * 6.283, sy = N.treeSy ? N.treeSy[0] + rng.next() * N.treeSy[1] : 0.92 + rng.next() * 0.18;   // [polishN] N.treeSy: a squatter form (Utah junipers)   // [outback] N.treeScale: a map's own age spread
       if (N.stag && rng.next() < N.stag.rate) { name = N.stag.name; sc *= 0.9; }   // [outback] dead stags among the living
       const rot = N.lean ? new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(Math.cos(yaw), 0, Math.sin(yaw)), (rng.next() - 0.5) * 2 * N.lean) : null;   // [outback] trunks lean
-      if (N.keepOutBy && cr < (N.keepOutBy[name] ?? 0) * Math.max(1, sc)) return;   // [polishN] N.keepOutBy: species whose low limbs spread wide stand further back (no limb over the run-off; after every draw of the random sequence, so the rest of the forest stays as it was)
+      if (N.keepOutBy && cr < (N.keepOutBy[name] ?? 0) * Math.max(1, sc)) return;
+      if (N.flatBy && N.flatBy[name]) { terrain.normal(p.x, p.z, _n, 8); if (_n.y < N.flatBy[name]) return; }   // [polishN] N.flatBy: species whose canopy hangs below the trunk foot only on gentle ground (no leaves buried uphill)   // [polishN] N.keepOutBy: species whose low limbs spread wide stand further back (no limb over the run-off; after every draw of the random sequence, so the rest of the forest stays as it was)
       if (N.avoid && N.avoid(level, p.x, p.z)) return;                                                      // [sak]
       if (N.spacing) {                                                                                        // [sak] crowns of different kinds never interpenetrate
         const r = (N.spacing[name] || 3.5) * sc, gx = Math.floor(p.x / 10), gz = Math.floor(p.z / 10);
@@ -794,6 +799,9 @@ export async function dressRoadside(level, A, progress) {
 // [polishN] rock relief on the steep faces (polish_rocks.js): the scanned cliff stack sunk into the walls along the contour,
 // fallen blocks below. Skyreach Valley: grey granite stacks on the canyon walls (where the trees are gone now). Red Rock:
 // the same stack graded to red sandstone over the escarpments and slot-canyon walls, talus fans of sandstone blocks.
+// [polishN] the scan is a grey-buff granite: graded to the walls' Navajo sandstone (sampled from the shots: lit wall ~212/123/80,
+// shade deep red), more red and less green / blue than the first try, which read grey-brown against the walls in shade
+const RR_SAND = [1.42, 0.76, 0.48], RR_TALUS = [1.38, 0.76, 0.5];
 const POLISH_ROCKS = {
   valley: { name: 'pn_outcrop', rgb: [0.76, 0.79, 0.84], tint: [0.8, 0.25], sc: [0.6, 0.8], sy: [0.8, 0.7], sink: 1.5, max: 70, step: 18, rate: 0.6, reach: [16, 170], ny: [0.3, 0.8], gap: 24,
     fan: { names: ['boulder_a', 'boulder_b', 'boulder_c'], per: 4, sc: [0.6, 1.0], reach: 22 },
@@ -802,10 +810,10 @@ const POLISH_ROCKS = {
   heights: { name: 'pn_outcrop', rgb: [0.72, 0.75, 0.8], tint: [0.85, 0.25], sc: [0.6, 0.8], sy: [0.8, 0.7], sink: 1.5, max: 60, step: 18, rate: 0.55, reach: [16, 170], ny: [0.3, 0.75], gap: 24,
     fan: { names: ['boulder_a', 'boulder_b', 'boulder_c'], per: 3, sc: [0.6, 1.0], reach: 20 } },
   redrock: [
-    { name: 'pn_outcrop', rgb: [1.3, 0.84, 0.62], tint: [1.12, 0.3], sc: [0.9, 1.0], sy: [0.9, 0.9], sink: 1.4, max: 70, step: 16, rate: 0.7, reach: [16, 150], ny: [0.22, 0.8], gap: 24 },
+    { name: 'pn_outcrop', rgb: RR_SAND, tint: [1.04, 0.22], sc: [0.9, 1.0], sy: [0.9, 0.9], sink: 1.4, max: 70, step: 16, rate: 0.7, reach: [16, 150], ny: [0.22, 0.8], gap: 24 },
     // the sheer walls: flakes and buttresses standing at their feet (tall: sy), talus fans of blocks spilling toward the road
-    { name: 'pn_outcrop', foot: true, rgb: [1.3, 0.84, 0.62], tint: [1.12, 0.3], sc: [0.8, 0.9], sy: [1.3, 1.4], sink: 0.25, max: 90, step: 22, rate: 0.75, reach: [16, 90], gap: 26,
-      fan: { names: ['koora_boulder', 'koora_slab', 'koora_boulder'], per: 7, rgb: [1.18, 0.8, 0.62], sc: [0.5, 1.1], reach: 22 } },
+    { name: 'pn_outcrop', foot: true, rgb: RR_SAND, tint: [1.04, 0.22], sc: [0.8, 0.9], sy: [1.3, 1.4], sink: 0.25, max: 90, step: 22, rate: 0.75, reach: [16, 90], gap: 26,
+      fan: { names: ['koora_boulder', 'koora_slab', 'koora_boulder'], per: 7, rgb: RR_TALUS, sc: [0.5, 1.1], reach: 22 } },
   ],
 };
 const _n = new THREE.Vector3(), _pq = {};
