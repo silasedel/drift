@@ -662,6 +662,7 @@ const MUSIC_LISTS = {
   ring: [song('music_ring', 0, 0)],                     // Ben Elson - Callisto 8 (whole song)
   circuit: [], cota: [],                                // no music: lap times, engine and ambience
 };
+MUSIC_LISTS.pg = MUSIC_LISTS.lot;   // [pg] the Proving Ground reuses the practice song (The Lot's)
 // [intro] title-drop sting (startMenuMusic sting: true): intro_whoosh is loudest INTRO_PEAK s in, intro_boom hits at once
 const INTRO_STING = ['intro_whoosh', 'intro_boom'], INTRO_PEAK = 0.455;
 // slot level before the Music volume: driving sits lower so the engine stays on top

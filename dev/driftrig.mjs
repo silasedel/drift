@@ -395,7 +395,7 @@ if (cmd === 'keys') { const rows = []; for (const id of cars) for (const k of [4
 //   silver = a decent run by someone who can hold a slide                     → upper quartile of naive + decent + expert runs
 //   gold   = the best the rig's drivers manage, and then some                 → 1.15 × the best run
 if (cmd === 'targets') {
-  const maps = FLAG('map', null) ? String(FLAG('map')).split(',') : MAP_ORDER, set = only ? cars : ['kite', 'roan', 'brawler', 'lama', 'sturm', 'tempesta'], rows = [];
+  const maps = FLAG('map', null) ? String(FLAG('map')).split(',') : MAP_ORDER, set = only ? cars : ['ae86', 's14', 'gt500', 'r35', 'sturm', 'tempesta'], rows = [];
   const q = (a, p) => { const s = [...a].sort((x, y) => x - y); return s.length ? s[Math.min(s.length - 1, Math.floor(p * s.length))] : 0; }, round = (x) => Math.max(500, Math.round(x / 500) * 500);
   for (const mp of maps) {
     const by = { naive: [], decent: [], expert: [] }; let time = 0, n = 0, crashes = 0, fin = 0;

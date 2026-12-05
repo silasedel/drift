@@ -74,3 +74,5 @@ Real-world car specifications: docs/car_specs.json in the project (sources per c
 Driver figure: MPFB2 / MakeHuman human (CC0).
 
 Career 5-spoke wheels: Southline model library, Rim 1 - Chrome Five-Spoke Rim (Sketchfab download, free for any use).
+
+Vineyard Hills: textures from Poly Haven (CC0: stone_wall, yellow_stone_wall, clay_roof_tiles_02, patterned_clay_plaster, farm_soil) and ambientCG (CC0: LeafSet010). Wine barrel: user library model 'Closed Wooden Wine Barrel' (Sketchfab download, license not stated in the archive).

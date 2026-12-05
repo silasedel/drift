@@ -16,6 +16,8 @@ import { dressIsland, islandAvoid } from './dress_island.js';
 import { dressCoast } from './dress_coast.js';
 import { dressRedrock } from './dress_redrock.js';   // [rr2]
 import { dressSakura } from './dress_sakura.js';
+import { dressVine, VINE_NATURE } from './dress_vine.js';   // [vine]
+import { dressPG } from './dress_pg.js';   // [pg]
 import { scatterTrees, closureProps } from './dress_kit.js';
 import { buildJapaneseClosures } from './closure_jp.js';   // [gapB]
 const JAPAN_MAPS = ['sakura'];   // [gapB] the maps set in Japan
@@ -69,6 +71,7 @@ const NATURE = {
     rocks: 0, logs: 0,
   },
 };
+NATURE.vine = VINE_NATURE;   // [vine] Vineyard Hills: grass, a few bushes, oak woods only in the wood parcels
 // the circuit is a mown venue: forest and scrub start well outside the debris fence, long grass only beyond the tire walls
 NATURE.circuit = { ...NATURE.valley, forest: { base: 0.45, mask: 0.4, near: 0, farT: 420, minNy: 0.6, steepNy: 0.5 }, keepOut: 46, bushClear: 42, saplings: null, noInfield: true, lodK: 0.6,   // clear of the grandstands, boards and camera towers behind the fence
   bush: { ...NATURE.valley.bush, rate: 0.6, fern: 0 }, grass: { ...NATURE.valley.grass, verge: 0, field: 0.45, band: 30, minClear: 8.4 }, rocks: 0, logs: 0 };
@@ -703,6 +706,8 @@ export async function dressRoadside(level, A, progress) {
   if (id === 'coast') await dressCoast(level, A);   // [td]
   if (id === 'redrock') { try { await dressRedrock(level, A); } catch (e) { console.warn('[rr2] Utah dressing failed', e); } }
   if (id === 'sakura') await dressSakura(level, A);   // [td]
+  if (id === 'pg') { try { await dressPG(level, A); } catch (e) { console.warn('[pg] dressing failed', e); } }   // [pg]
+  if (id === 'vine') { try { await dressVine(level, A); } catch (e) { console.warn('[vine] dressing failed', e); } }   // [vine]
   if (id === 'circuit' || id === 'cota') await dressCircuit(level, A, put, at, rng, { clearance, railOff });   // [nat]
 }
 const _n = new THREE.Vector3(), _pq = {};
