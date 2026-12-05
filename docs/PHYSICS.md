@@ -27,6 +27,10 @@ The user's rules for any physics change:
   viscous or Torsen loses drive to an unloaded inside wheel. The drift builds run a clutch-type 2-way.
 - **AWD** (`ctr`, `ctrF`): ATTESA E-TS (R32/R33/R34/R35), viscous/DCCD couplings and Haldex take their real base split. EVs use
   one motor per axle or wheel. The Ioniq 5 N runs a 50:50 split.
+- **Steering lock and turning circle** (`CAR_REAL.tc`, the published curb-to-curb circle in meters): `cars.js` sets the
+  turning lock (`steerLock`) that drives the car's real circle in this model (`lockForCircle`; the model scrubs at full
+  lock, so it is a few degrees past the rack). Opposite lock in a slide keeps the rack's real angle (`rackLock`) or the
+  angle kit's. Check with `node dev/turncircle.mjs run` after a tire-model change (`TC_SCRUB` may move).
 - **Angle kits** (`CAR_REAL.kit`, degrees): only the drift builds can countersteer past a stock rack. These are `ae86, s14,
   s14rb, missile, spindle, fc3s, markii, laurel, gr86`, plus `TUNE.driftGeo` on the `chaser` and `hoonicorn`. The `s13` is the
   career starter, a stock street car (stock rack, a 1.5-way clutch LSD): the angle kits and the 2-way are mod-shop parts. Stock geometry keeps
@@ -61,6 +65,7 @@ code. Read each file's header before relying on its numbers.
 | `node dev/realrig.mjs all` | Closed-loop "hands" on pad and keys: entries, holds, transitions |
 | `node dev/character.mjs run`, `dev/sideways.mjs` | How each car drifts (start, hold, power, lift), with the bot on real maps |
 | `node dev/gripturn.mjs run`, `tightturn.mjs`, `hsradius.mjs`, `turnin.mjs`, `repeat.mjs` | Grip cornering: radius, lateral g, consistency |
+| `node dev/turncircle.mjs run [--cars=..] [--dev=key\|pad]` | Turning circle at walking pace (vs real) and the full-input radius at 30 / 60 / 100 km/h |
 | `node dev/cornercheck.mjs run`, `td_drive.mjs run` | Can the keyboard make each map's tightest corners; headless road tests on maps |
 | `node dev/carspecs.mjs` | Rebuild `src/drift/carspecs.js` from `docs/car_specs.json` |
 
