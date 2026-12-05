@@ -41,7 +41,13 @@ export function ringModel(gl, name) {
         const list = geos.every((g) => g.index) || geos.every((g) => !g.index) ? geos : geos.map((g) => (g.index ? g.toNonIndexed() : g));
         const geometry = list.length > 1 ? (mergeGeometries(list, false) || list[0]) : list[0];
         geometry.computeBoundingSphere();
-        if (material.map) material.map.anisotropy = 8;
+        // [ring2] (v4) the library's KTX2 files carry one mip level only; with the glTF's mipmap min filter the texture is
+        // incomplete to WebGL and samples black (the black destroyer, the blank facades): sample level 0 linearly instead
+        for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap', 'specularIntensityMap', 'specularColorMap']) {
+          const t = material[k]; if (!t) continue;
+          if (t.isCompressedTexture && !(t.mipmaps && t.mipmaps.length > 1)) { t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true; }
+          t.anisotropy = 8;
+        }
         parts.push({ geometry, material });
       }
       res({ parts, size: box.getSize(new THREE.Vector3()) });

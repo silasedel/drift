@@ -58,19 +58,20 @@ def deck():
     hgt = Image.new('L', (S, S), 140); hd = ImageDraw.Draw(hgt)
     rd, rr = ImageDraw.Draw(rough), ImageDraw.Draw(metal)
     rects = []
-    for j in range(4):
-        i = 0
-        while i < 4:
-            if i < 3 and rng.random() < 0.3: rects.append((i * q, j * q, 2 * q, q)); i += 2
-            else: rects.append((i * q, j * q, q, q)); i += 1
-    tones = [(92, 96, 102), (104, 106, 108), (84, 88, 96), (110, 108, 102), (96, 100, 108)]
+    # v4: big 8 m plates (2 x 2 per 16 m tile), a few split into two 4 x 8 m halves; close tones, so it reads as a deck
+    for j in range(2):
+        for i in range(2):
+            x, y, Q = i * 2 * q, j * 2 * q, 2 * q
+            if rng.random() < 0.4: rects += [(x, y, Q, q), (x, y + q, Q, q)] if rng.random() < 0.5 else [(x, y, q, Q), (x + q, y, q, Q)]
+            else: rects.append((x, y, Q, Q))
+    tones = [(94, 97, 102), (100, 102, 106), (90, 93, 99), (102, 101, 99), (96, 99, 104)]
     for (x, y, w, h) in rects:
         t = tones[rng.randrange(len(tones))]
         # painted plate, worn through along its edges and where the wheels run
-        m = Image.new('L', (w, h), 0); md = ImageDraw.Draw(m); md.rectangle([34, 34, w - 34, h - 34], fill=255)
-        m = m.filter(ImageFilter.GaussianBlur(22))                      # paint thins toward the seams
+        m = Image.new('L', (w, h), 0); md = ImageDraw.Draw(m); md.rectangle([14, 14, w - 14, h - 14], fill=255)
+        m = m.filter(ImageFilter.GaussianBlur(9))                       # paint thins toward the seams
         noise = Image.effect_noise((w // 12, h // 12), 60).resize((w, h), Image.BICUBIC).filter(ImageFilter.GaussianBlur(3))
-        mm = np.clip((np.asarray(m, np.float32) + (np.asarray(noise, np.float32) - 128) * 1.6 - 60) * 2.2, 0, 255)
+        mm = np.clip((np.asarray(m, np.float32) + (np.asarray(noise, np.float32) - 128) * 1.1 - 10) * 2.2, 0, 255)
         for _ in range(rng.randrange(0, 3)):                             # a scuffed patch where something was dragged
             sx, sy, sr = rng.random() * w, rng.random() * h, 20 + rng.random() * 60; yy, xx = np.mgrid[0:h, 0:w]
             mm *= np.clip(((xx - sx) ** 2 + ((yy - sy) * 2.2) ** 2) ** 0.5 / sr, 0.25, 1.0)
@@ -79,9 +80,9 @@ def deck():
         layer = Image.new('RGB', (w, h), t)
         col.paste(Image.composite(layer, col.crop((x, y, x + w, y + h)), Image.fromarray(mm.astype(np.uint8))), (x, y))
         # seams: a recessed gap, a dark line, a lit chamfer
-        hd.rectangle([x, y, x + w - 1, y + h - 1], outline=40, width=7)
-        cd.rectangle([x + 1, y + 1, x + w - 2, y + h - 2], outline=(26, 27, 30), width=5)
-        cd.rectangle([x + 7, y + 7, x + w - 8, y + h - 8], outline=(132, 134, 138), width=1)
+        hd.rectangle([x, y, x + w - 1, y + h - 1], outline=70, width=5)
+        cd.rectangle([x + 1, y + 1, x + w - 2, y + h - 2], outline=(60, 62, 66), width=3)
+        cd.rectangle([x + 5, y + 5, x + w - 6, y + h - 6], outline=(118, 120, 124), width=1)
         for bx, by in [(x + 22, y + 22), (x + w - 22, y + 22), (x + 22, y + h - 22), (x + w - 22, y + h - 22)]:
             cd.ellipse([bx - 6, by - 6, bx + 6, by + 6], fill=(60, 62, 66)); hd.ellipse([bx - 6, by - 6, bx + 6, by + 6], fill=190)
         r = rng.random()

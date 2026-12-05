@@ -13,7 +13,7 @@ try {
   const errs = [];
   p.on('console', (m) => { const t = m.text(); if (m.type() === 'error') errs.push(t.slice(0, 300)); if (/\[ring|\[track\]/.test(t)) console.log('console:', t.slice(0, 300)); });
   p.on('pageerror', (e) => errs.push('PAGEERR ' + String(e.stack || e).slice(0, 600)));
-  await p.goto(`http://127.0.0.1:${port}/?mute&dev${q ? '&q=' + q : ''}`, { waitUntil: 'load' });
+  await p.goto(`http://localhost:${port}/?mute&dev${q ? '&q=' + q : ''}`, { waitUntil: 'load' });
   await p.waitForFunction(() => window.__game && window.__game.state !== 'boot', null, { timeout: 120000 });
   const t0 = Date.now();
   await p.evaluate(() => window.__game.start('ring'));

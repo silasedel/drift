@@ -736,7 +736,7 @@ export async function dressRing(level, A, put, at, rng) {
   const blink = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }); blink.name = 'ring:blink';
   const screen = new THREE.MeshBasicMaterial({ map: TX.chev, color: new THREE.Color(2.4, 2.4, 2.4), toneMapped: false }); screen.name = 'ring:screen';
   let pathM = null; try { pathM = macro(await A.texMaterial('gravel_pale', { vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), 0.2, 0.1); } catch (e) { pathM = floorM; }
-  const lampSpots = [], wallMods = [];
+  const lampSpots = [], wallMods = [], wallMods2 = [], wallMods3 = [];
   const water = new THREE.MeshStandardMaterial({ color: 0x18242c, roughness: 0.03, metalness: 0.3, envMapIntensity: 2.2, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }); water.name = 'ring:water';
   const glass = new THREE.MeshStandardMaterial({ color: 0xa8c4e4, transparent: true, opacity: 0.07, roughness: 0.03, metalness: 0.4, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 0.7 }); glass.name = 'ring:glass';
   const LB = lapBoard(level), mats = { hull, dark: darkM, trim, glow, blink, screen, lap: LB.mat };
@@ -808,7 +808,7 @@ export async function dressRing(level, A, put, at, rng) {
       add(g, hull, 'ring:wall', { cast: false });
     }
     // terraces at the foot of the wall: three stepped tiers of lit windows, a rib every 63 m, a light band every 40 m above
-    const tier = (D, H, u0) => { const Pt = new Part(); Pt.cbox('hull', 0, 0, 0, rib, H, D, 0.4, { col: tone(0.7), t: 8, skip: '-y' }); Pt.decal('win', [1.5, H * 0.35, D + 0.06], [rib - 1.5, H * 0.35, D + 0.06], [rib - 1.5, H * 0.35 + 3.6, D + 0.06], [1.5, H * 0.35 + 3.6, D + 0.06], u0, u0 + (rib - 3) / 14.4, [0, 0, 1]); Pt.box('glow', 0.5, H - 0.6, D - 0.1, rib - 0.5, H - 0.35, D + 0.15, { col: WH.map((v) => v * 0.6), skip: '' }); return Pt; };
+    const tier = (D, H, u0) => { const Pt = new Part(); Pt.cbox('hull', 0, 0, 0, rib, H, D, 0.4, { col: tone(0.7), t: 8, skip: '-y' }); Pt.box('glow', 0.5, H - 0.6, D - 0.1, rib - 0.5, H - 0.35, D + 0.15, { col: WH.map((v) => v * 0.6), skip: '' }); return Pt; };
     const T1 = [0, 1, 2, 3].map((k) => tier(14, 13, k * 0.27)), T2 = [0, 1].map((k) => tier(9, 26, 0.13 + k * 0.4)), T3 = tier(5, 40, 0.61);
     // [ring2] (visual pass) a stepped buttress at every rib: 18 m deep at the foot, 11 m to 130 m, 6 m to the top, a lit spine,
     // service-lift shafts in its flank; between the ribs walkways at 70 / 110 / 150 m with railings and lights under them,
@@ -825,17 +825,28 @@ export async function dressRing(level, A, put, at, rng) {
       bay.box('dark', L0, h + 1.0, 3.05, L1, h + 1.12, 3.2, { col: tone(0.5), skip: '' });                               // handrail
       for (let x = L0 + 2; x < L1; x += 3) bay.box('dark', x, h, 3.08, x + 0.08, h + 1.0, 3.16, { col: tone(0.5), skip: '' });
       bay.box('glow', L0 + 1, h - 0.62, 2.2, L1 - 1, h - 0.5, 2.6, { col: WH.map((v) => v * 0.55), skip: '+y' });          // strip light under it
-      const u = R(); bay.decal('win', [L0 + 3, h + 6, 0.08], [L1 - 3, h + 6, 0.08], [L1 - 3, h + 10, 0.08], [L0 + 3, h + 10, 0.08], u, u + (L1 - L0 - 6) / 16, [0, 0, 1]);
     }
     for (const h of [46, 49.5]) { bay.tube('dark', [L0, h, 2.2], [L1, h, 2.2], 1.1, { m: 10, col: tone(0.48) }); }
     for (let x = L0 + 6; x < L1; x += 12) bay.cbox('dark', x - 0.3, 44.5, 0, x + 0.3, 51, 3.6, 0.1, { col: tone(0.4) });
     for (let k = 0; k < 3; k++) { const x = L0 + 8 + k * 17, y = 180 + (k % 2) * 8; bay.decal('louv', [x, y, 0.08], [x + 9, y, 0.08], [x + 9, y + 6, 0.08], [x, y + 6, 0.08], 0, 1.5, [0, 0, 1]); }
+    // [ring2] (v4) recessed balcony rows up the sheer wall: a dark recess, a slab lip with a rail, and window light at a
+    // different brightness per bay and row (homes lit and unlit); six variants, so no two neighbouring bays repeat
+    const balc = [0, 1, 2, 3, 4, 5].map(() => { const B = new Part();
+      for (const h of [84, 96, 124, 136, 164, 176]) for (let s0 = L0 + 1.5; s0 < L1 - 6; s0 += 11 + R() * 4) {
+        const s1 = Math.min(L1 - 1.5, s0 + 7 + R() * 6), lit = R();
+        B.box('dark', s0, h, -0.1, s1, h + 3.4, 0.05, { col: tone(0.08), skip: '' });
+        if (lit > 0.35) B.box('glow', s0 + 0.3, h + 0.5, 0.0, s1 - 0.3, h + 2.9, 0.06, { col: (lit > 0.8 ? WH : [2.2, 1.7, 1.1]).map((v) => v * (0.15 + lit * 0.45)), skip: '' });
+        B.cbox('hull', s0 - 0.4, h - 0.5, 0, s1 + 0.4, h, 1.6, 0.08, { col: tone(0.66), skip: '' }); B.box('dark', s0 - 0.4, h + 1.0, 1.5, s1 + 0.4, h + 1.1, 1.6, { col: tone(0.4), skip: '' });
+      } return B; });
     for (let k = 0; k < 120; k++) {
       const x = X0 + k * rib;
       if (k === 0) wallMods.length = 0;
       emitAt(T1[k % 4], x, Y0, ZW, 0, { tint: 0.9 + 0.2 * R() }); emitAt(T2[k % 2], x, Y0, ZW, 0); emitAt(T3, x, Y0, ZW, 0);
-      emitAt(ribP, x, Y0, ZW, 0); emitAt(bay, x, Y0, ZW, 0);
-      for (const [lv, dz] of [[13, 8], [27, 6.5], [41, 5]]) wallMods.push([x + rib / 2 + (R() - 0.5) * 6, Y0 + lv, ZW + dz, Math.PI / 2 + (R() < 0.5 ? 0 : Math.PI), 1]);   // stacked office/home modules on the terraces
+      emitAt(ribP, x, Y0, ZW, 0); emitAt(bay, x, Y0, ZW, 0); emitAt(balc[k % balc.length], x, Y0, ZW, 0);
+      { const xm = x + rib / 2 + (R() - 0.5) * 6, f = Math.PI / 2 + (R() < 0.5 ? 0 : Math.PI), r = R();   // the terraces' homes and offices: a different stack per bay
+        if (r < 0.45) for (const [lv, dz] of [[13, 8], [27, 6.5], [41, 5]]) wallMods.push([xm, Y0 + lv, ZW + dz, f, 1]);
+        else if (r < 0.75) { wallMods2.push([xm, Y0 + 13, ZW + 7.5, f, [0.42, 0.75, 0.95]]); wallMods.push([xm + (R() - 0.5) * 10, Y0 + 31, ZW + 5, f, 1]); }
+        else wallMods3.push([xm, Y0 + 13, ZW + 7.5, f, [0.4, 0.62, 0.9]]); }
     }
     // the open rim: a parapet, then glass in a frame up to HG
     const HG = 150, mul = P / 240, rimP = new Part(), mulP = new Part();
@@ -997,7 +1008,7 @@ export async function dressRing(level, A, put, at, rng) {
   await ringInstances(level, root, 'navy_destroyer', shipList, {});
   // library models: low-rise blocks in the park, works buildings and water towers at the reactor
   { const byKind = {}; for (const [x, z, fr, name] of thin(libSpots, 8)) (byKind[name] || (byKind[name] = [])).push([x, Y0 - 0.05, z, R() < 0.5 ? 0 : Math.PI / 2, name === 'water_tower' ? 1.6 : name === 'factory_plant' ? 0.8 : 1]);
-    for (const name in byKind) await ringInstances(level, root, name, byKind[name], { glow: name === 'factory_plant' || name === 'water_tower' ? 0 : 0.18 }); }
+    for (const name in byKind) await ringInstances(level, root, name, byKind[name], { glow: 0 }); }
   // shuttle pads: a lit landing square, a hangar behind it, a turboprop shuttle on the pad
   { const pads = thin(padSpots, 30), hang = [], ships = [];
     for (const [x, z] of pads) {
@@ -1052,7 +1063,8 @@ export async function dressRing(level, A, put, at, rng) {
     train.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.frustumCulled = false; } });
     level.updaters.push((dt, t) => { train.position.set(X0 + ((t * 62) % P), Y0, ZM); });
   }
-  await ringInstances(level, root, 'strip_office', wallMods, { glow: 0.16, glowColor: 0xffd9b0, cast: false });
+  await ringInstances(level, root, 'strip_office', wallMods, { glow: 0.07, glowColor: 0xffd9b0, cast: false });
+  await ringInstances(level, root, 'grid_block', wallMods2, { glow: 0.05, glowColor: 0xffd9b0, cast: false }); await ringInstances(level, root, 'stepped_midrise', wallMods3, { glow: 0.05, glowColor: 0xffe0c0, cast: false });
   // the service roads: pipe bridges over them in the works, vans and pickups parked along them, benches along the park paths
   { const veh = [], vans = [], benches = [];
     for (const l of [-150, 150]) for (let x = X0 + 30; x < X0 + P; x += 40) {
