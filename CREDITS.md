@@ -241,3 +241,7 @@ Copied (not moved) from the user's licensed Southline library (`Southline/public
 - `stepped_midrise.glb` <- Office Buildings/Office Building 6, `grid_block.glb` <- Office Building 4, `strip_office.glb` <- Office Building 9 (stacked up the closed wall).
 - `lamp_twin.glb` <- Street Lamps/Street Lamp Set 1.
 - `public/drift/basis/`: three.js Basis transcoder (Apache-2.0) for the KTX2 textures.
+
+## Older-map polish (Dec 5) — `tools/env/scripts/build_polishu_props.py` [polishU]
+- `public/drift/props/af_tower.glb` (Airfield control tower): Southline model library, 'Control Tower 2 - Concrete Shaft Tower With Glass Cab' (Models/Airport/Control Tower 2; Sketchfab download aircontroltower.zip, catalog: user-verified free for any use). Converted with conv.py (24 m, 5.2k tris, 1K textures); source copied to `source-models/polishU/`.
+- `public/drift/tex/city_brick_*` (Night City back buildings): Poly Haven red_brick_03 (CC0), https://polyhaven.com/a/red_brick_03.

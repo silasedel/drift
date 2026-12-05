@@ -230,7 +230,11 @@ const POOL_ADD = /* glsl */`
         int si = int(id) * 2, sr = int(uPoolGz) + si / 2048, sx = si - (si / 2048) * 2048;
         vec4 sp = texelFetch(tPool, ivec2(sx, sr), 0), sc = texelFetch(tPool, ivec2(sx + 1, sr), 0);
         vec3 lv = (viewMatrix * vec4(sp.xyz, 1.0)).xyz - geometryPosition; float d = length(lv), x = d / sp.w, win = clamp(1.0 - x * x * x * x, 0.0, 1.0);
-        reflectedLight.directDiffuse += sc.rgb * (win * win / max(pow(d, 1.8), 0.01) * max(dot(geometryNormal, lv / max(d, 1e-3)), 0.0)) * BRDF_Lambert(material.diffuseColor);
+        vec3 ld = lv / max(d, 1e-3); float irr = win * win / max(pow(d, 1.8), 0.01) * max(dot(geometryNormal, ld), 0.0);
+        reflectedLight.directDiffuse += sc.rgb * irr * BRDF_Lambert(material.diffuseColor);
+        // [polishU] and its specular: pooled fixtures had none (the real light is zeroed above), so damp tarmac, puddles, glass
+        // and paint never caught the street lamps. Only on smoother surfaces (rough ones skip it: no visible change, no cost).
+        if (material.roughness < 0.8) reflectedLight.directSpecular += sc.rgb * irr * BRDF_GGX(ld, geometryViewDir, geometryNormal, material) * smoothstep(0.8, 0.6, material.roughness);
       }
     }
   }`;

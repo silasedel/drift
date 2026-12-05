@@ -257,6 +257,15 @@ const SHADE = {
   heights: { hemiSky: 0xa8b2c2, hemiGround: 0x8e8c8a, envSat: 0.42, envTint: [0.97, 0.99, 1.02], shadowTint: [-0.001, 0.0, 0.003] },
 };
 for (const k in SHADE) if (LOOKS[k]) Object.assign(LOOKS[k], SHADE[k]);
+// [polishU] older-map polish. Harbor Yard ("foggy container port") gets a real marine fog: denser height fog, a thicker wet
+// layer rolling off the water (~8 m deep instead of ~2) in drifting banks, a few puddles on the quay (visual only). Night City:
+// a damp sheen after midnight (visual only; grip is the map's) that catches every street lamp (the pooled fixtures now light
+// specular too, dress_kit.js), a few puddles in the low spots.
+const POLISH = {
+  harbor: { fogDensity: 0.002, fogFalloff: 0.05, mist: 0.009, mistFall: 0.12, mistMax: 0.92, hazeNoise: 0.85, hazeNoiseScale: 34, roadWet: 0.045 },
+  city: { roadWet: 0.045, roadGloss: 0.5 },   // (roadWet stays under 0.05: above it the tires throw spray and less smoke, fx/driftfx.js)
+};
+for (const k in POLISH) if (LOOKS[k]) Object.assign(LOOKS[k], POLISH[k]);
 // [highland] Highland Pass: a moody autumn afternoon in the West Highlands. A heavy slate cloud deck torn open round the sun
 // (sky_highland.jpg), the sun low in the south over the loch so it throws shafts through the gaps and down the glen, cool
 // grey-blue air with real depth, mist hanging on the high ground, a damp sheen on the tarmac (visual only), muted colour

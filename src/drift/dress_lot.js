@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { farSkyline } from './far_scenery.js';   // [gapC]
+import { roadWear } from './road_decals.js';   // [polishU]
 import { addTireStack } from './propphys.js';   // [props] tire stacks are rigid bodies: knocked over, sent flying
 
 const D2R = Math.PI / 180, HALF = Math.PI / 2, TAU = Math.PI * 2;
@@ -565,6 +566,9 @@ export async function dressLot(level, A, put, at, rng) {
       clusters: [{ a: aW, d: 1350, spread: 560, n: 150, hMax: 330, yaw: aW }, { a: aW + 0.75, d: 2300, spread: 380, n: 60, hMax: 190, yaw: aW }, { a: aN + 0.2, d: 2600, spread: 300, n: 40, hMax: 150 }],
       ring: { n: 240, r0: 750, r1: 2800 }, neon: 0.45 });
   }
+  // ---- [polishU] an old lot's tarmac: sealed cracks all over the pad (glossy tar snakes, road_decals.js). No repair patches:
+  // their matte decal surface does not take the wet road shading and read as dry slabs on the wet pad
+  try { level.lotWear = await roadWear(level, A, { s0: s0 + 2, s1: s1 - 2, edge: false, patches: 0, snakes: 520, snakeLen: [5, 30], tMax: 86, seed: 31 }); } catch (e) { console.warn('[polishU] lot wear failed', e); }
 
   // ---- ground layers and strip lights go in last (one mesh each)
   {

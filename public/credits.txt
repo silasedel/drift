@@ -90,3 +90,6 @@ Skyreach Valley and Glacier Pass terrain textures: Poly Haven (CC0) scans aerial
 
 THE RING textures: ambientCG MetalPlates013 and Concrete034 (CC0, ambientcg.com). Gas giant: NASA/JPL/Space Science Institute, Cassini map of Jupiter PIA07782 (public domain).
 THE RING buildings, ships, shuttles, hangars and lamps: the user's licensed Southline model library.
+
+
+Older-map polish [polishU]: Airfield control tower: Southline model library, Control Tower 2 - Concrete Shaft Tower With Glass Cab (Sketchfab download, free for any use). Night City brick: Poly Haven red_brick_03 (CC0).

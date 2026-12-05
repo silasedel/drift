@@ -224,7 +224,8 @@ MAPS.harbor = {
   terrain, shadowExtent: 80, riverSide: -1, waterFall: { below: 1.0 },   // [assets] water 1.3 m below the road (WATER_DROP): splash 1.0 m down
   // the whole width between the stacks is paved (no shoulder to drop onto: the old 6.5 m concrete apron counted as off-road
   // and buzzed the camera every time a slide ran wide); 'metal' = the containers' bounce
-  road: { barrier: 'metal', barrierShow: [], railMode: harborRail, fallOff: true, closureProps: false, railOffset: 0.35, shoulder: 'road', surface: 'road', wet: 0, centre: 'dash', lineColor: 0xe0b420, kerbs: false, cornerMaxR: 90, gridSlots: 4, ...ends(HARBOR_PRE, HARBOR_POST), tex: { asphalt: 'asphalt_worn', concrete: 'concrete' } },
+  road: { barrier: 'metal', barrierShow: [], railMode: harborRail, fallOff: true, closureProps: false, railOffset: 0.35, shoulder: 'road', surface: 'road', wet: 0, centre: 'dash', lineColor: 0xe0b420, kerbs: false, cornerMaxR: 90, gridSlots: 4, ...ends(HARBOR_PRE, HARBOR_POST), tex: { asphalt: 'asphalt_worn', concrete: 'concrete' },
+    detail: 1 },   // [polishU] anti-tiled asphalt + macro wear (the worn texture's crack network repeated every few metres down the lanes)
   track: { stats: { km: 2.45, corners: 13 }, ds: 2, smooth: 14, lead: 40, tail: 60, start: { x: 0, z: 0, y: 6, heading: 0 }, riverSide: -1, defaults: { w: 70, rw: 11.5, rim: 1, run: 200, river: 0, mamp: 0, rough: 0, meander: 0, terrace: 0 },
     // EASY, flat, 2.45 km, 13 corners, no two alike. A clockwise run round the terminal: out of the gate through a fast
     // kink and a firmer left, right onto the quay (water on the left 1.3 m below the deck, behind a line of precast
