@@ -1,7 +1,7 @@
 // [karst] Karst Peaks' scenery: the pillars (karst_pillars.js), the bridges (karst_bridges.js), the mist (karst_mist.js) and
 // the planting on the pillar tops and ledges. Called from dress.js for the map 'karst'.
 import * as THREE from 'three';
-import { rockMaterial, canopyMaterial, columnGeo, capGeo, ledgeGeo, mergeGeos, cutPillar, genome, natR, rng, crownSpots, crownGeo } from './karst_pillars.js';
+import { rockMaterial, canopyMaterial, columnGeo, capGeo, ledgeGeo, mergeGeos, cutPillar, genome, natR, rng, crownSpots, crownGeo, crownY } from './karst_pillars.js';
 import { fbm2 } from './karst_terrain.js';
 import { karstFloor } from './karst_terrain.js';
 import { KARST_FLOOR } from './maps_karst.js';
@@ -101,7 +101,7 @@ export async function dressKarst(level, A) {
     // [karst4] the crown: the trees' spots once per shape; the near cap and the far one (the impostor past the trees' range)
     // are the same blobs, so the silhouette holds from the road to the mist
     const surf = (th, d) => natR(G, R0, th, H0 - d, 0, H0), brow = G.brow, spots = interleave(crownSpots(surf, brow, 300 + v, { n: 52, spill: 0.22, spillDepth: 16 }), 300 + v);
-    const capN = crownGeo(surf, brow, spots, 300 + v, { detail: 1, J: Math.round(JN * 0.6), rings: 6, spillDepth: 16, hang: Math.round(46 * LK), blobK: 0.62, oy: H0 }), capF = crownGeo(surf, brow, spots, 300 + v, { detail: 0, J: 20, rings: 3, spillDepth: 16, hang: 16, blobK: 0.95, oy: H0 });
+    const capN = crownGeo(surf, brow, spots, 300 + v, { detail: 1, J: Math.round(JN * 0.6), rings: 6, spillDepth: 16, hang: Math.round(30 * LK), blobK: 0.45, shade: 0.7, oy: H0 }), capF = crownGeo(surf, brow, spots, 300 + v, { detail: 0, J: 20, rings: 3, spillDepth: 16, hang: 16, blobK: 0.95, oy: H0 });
     variants.push({ G, surf, brow, spots, rimR: near0.rim.reduce((a, q) => a + q[1], 0) / near0.rim.length, near: near.geo, far: far.geo, cap: mergeGeos([capN, ...crownCaps(4), ledgeGeo(G, R0, 0, H0, 500 + v, { rate: 1.2, max: Math.round(200 * LK), top: H0 - brow * 0.6 })]), capFar: mergeGeos([capF, ...crownCaps(2), ledgeGeo(G, R0, 0, H0, 500 + v, { rate: 0.7, max: 70, top: H0 - brow * 0.6 })]) });
   }
   const R = rng(4242), list = [];
@@ -182,8 +182,8 @@ export async function dressKarst(level, A) {
     const RT = rng(515), lists = [], Qy = new THREE.Quaternion();
     for (const g of groups) g.items.forEach((q, i) => {
       if (q.far || roadDist(q.x, q.z, 750) >= 750) return;
-      const v = variants[q.v], kb = Math.min(1.2, Math.max(0.6, Math.sqrt(q.sc))), m = Math.round(v.spots.length * Math.min(1, Math.max(0.25, (q.sc / kb) ** 2 * 0.75)) * (q.kind === 'edge' ? 0.25 : 1));   // the massif's edge columns: a wall of crowns, the blobs carry it
-      crownTreeItems(v.spots, g.mats[i], Qy.setFromAxisAngle(UP, q.yaw), lists, RT, { k: kb, m, yTop: H0, drop: 0.3 });
+      const v = variants[q.v], kb = Math.min(1.2, Math.max(0.6, Math.sqrt(q.sc))), m = Math.round(v.spots.length * Math.min(1, Math.max(0.25, (q.sc / kb) ** 2 * 0.75)) * (q.kind === 'edge' ? 0.4 : 1));   // the massif's edge columns: a wall of crowns, the blobs carry it
+      crownTreeItems(v.spots, g.mats[i], Qy.setFromAxisAngle(UP, q.yaw), lists, RT, { k: kb, m, yTop: H0, drop: 0.3, ymap: (y) => crownY(y, q.ys) });
     });
     stats.crownTrees = 0;
     for (let k = 0; k < CROWN_KINDS.length; k++) if (lists[k] && lists[k].length) stats.crownTrees += await instProp(level, A, CROWN_KINDS[k][0], lists[k], { chunk: true, far: Math.round((LK < 0.9 ? 820 : 1300) * LK), lodDist: Math.round(150 * LK), cast: false, lod: CROWN_KINDS[k][8] || undefined }).catch(() => 0);
@@ -199,7 +199,8 @@ export async function dressKarst(level, A) {
       if (q.kind === 'edge') return;   // [karst4] the massif's edge columns: their crown's own hanging clumps, no instanced plants
       const Mi = g.mats[i], la = local[q.v];
       for (const a of la) {
-        tmp.set(a[0], a[1], a[2]).applyMatrix4(Mi); tmp2.set(a[0] + Math.cos(a[3]), a[1], a[2] + Math.sin(a[3])).applyMatrix4(Mi);
+        const ay = crownY(a[1], q.ys);   // [karst4] on the column's low crown
+        tmp.set(a[0], ay, a[2]).applyMatrix4(Mi); tmp2.set(a[0] + Math.cos(a[3]), ay, a[2] + Math.sin(a[3])).applyMatrix4(Mi);
         if (tmp.y < floor + 40) continue;
         cling.push([tmp.x, tmp.y, tmp.z, Math.atan2(tmp2.z - tmp.z, tmp2.x - tmp.x), a[4], a[5] * (0.8 + 0.4 * ((i * 7 + a[1]) % 1)), a[6]]);
       }

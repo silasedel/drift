@@ -72,10 +72,10 @@ const TREE_TONE = { city_oak: [0.4, 0.54, 1], city_lime: [0.38, 0.5, 1], oak_big
 // spots (crownSpots, local frame, y from the top) -> per-kind instProp lists [x, y, z, 0, scale, null, orientation]
 // mat: the column's placement (its instance matrix, or a translation to its top); rot: its rotation only (the lean's frame);
 // k: tree scale; m: how many of the spots (they are in random order: the first m spread over the whole crown)
-export function crownTreeItems(spots, mat, rot, lists, rnd, { k = 1, m = spots.length, yTop = 0, drop = 0.4 } = {}) {
+export function crownTreeItems(spots, mat, rot, lists, rnd, { k = 1, m = spots.length, yTop = 0, drop = 0.4, ymap = null } = {}) {   // ymap: local y -> local y (the field's low crowns, crownY)
   for (let i = 0; i < Math.min(m, spots.length); i++) {
     const [x, y, z, kind, sc, ux, uy, uz] = spots[i];
-    VP.set(x, yTop + y, z).applyMatrix4(mat); VU.set(ux, uy, uz).applyQuaternion(rot).normalize();
+    VP.set(x, ymap ? ymap(yTop + y) : yTop + y, z).applyMatrix4(mat); VU.set(ux, uy, uz).applyQuaternion(rot).normalize();
     QU.setFromUnitVectors(YUP, VU).multiply(QY.setFromAxisAngle(YUP, rnd() * Math.PI * 2));
     const w = VP.clone().addScaledVector(VU, -drop);   // the root a little into the soil, along the trunk
     // a deep, varied green per tree (the city broadleafs' leaves are a light spring green: toned down to the damp forest)
