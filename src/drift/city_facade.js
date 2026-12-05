@@ -138,7 +138,7 @@ export function facadeMaterial2(arr, far = false) {
           float style = vB.x, seed = vB.y, FH = vB.z, BW = vB.w;
           int st = int(style + 0.5);
           bool roof = vNl.y > 0.5, under = vNl.y < -0.5;
-          int layer = st == 2 ? 0 : st == 5 || st == 7 || st == 8 ? 1 : st == 4 ? 3 : 2;
+          int layer = st == 2 || st == 10 ? 0 : st == 5 || st == 7 || st == 8 || st == 9 ? 1 : st == 4 ? 3 : 2;   // [cityv2] 9-11: relief (piers, parapets, balcony slabs) in stone / brick / concrete
           vec3 tint = vCol / max(uAvg[layer], vec3(0.02));
           float distF = length(vVL);
           if (roof || under) {
@@ -187,11 +187,15 @@ export function facadeMaterial2(arr, far = false) {
               diffuseColor.rgb = wall;
               fEmis += wall * lc * wash * 1.6 * vG.x;
               fRough = 0.7;
+            } else if (st >= 9) {   // [cityv2] relief: plain wall in its finish, its edges catching less light
+              float yr = (vL.y / vSz.y) + 0.5;
+              diffuseColor.rgb = wall * (1.0 - 0.2 * smoothstep(0.25, 0.0, min(edgeU, 9.0))) * (1.0 - 0.25 * smoothstep(0.08, 0.0, yr) * step(4.0, vSz.y));
+              fRough = 0.88;
             } else {
               // ---- the window grid: whole bays between corner piers, whole floors under the parapet
               float PIER = min(st == 5 ? 1.2 : 0.75, W * 0.08), Wi = W - 2.0 * PIER;
               float nb = max(1.0, floor(Wi / BW + 0.5)), bw = Wi / nb;
-              float gH = vG.y > 0.5 ? max(4.4, FH * 1.3) : 0.0;
+              float gH = vG.y > 0.5 ? (st == 5 || st == 0 ? max(6.2, FH * 1.55) : max(4.4, FH * 1.3)) : 0.0;   // [cityv2] double-height bases on the stone blocks and the towers
               float topM = st == 5 ? 2.6 : st == 2 ? 1.8 : 1.1;
               float nFull = floor((H - topM - gH) / FH + 0.02);
               float fu2 = fu - PIER, yy = y - gH;
@@ -204,10 +208,18 @@ export function facadeMaterial2(arr, far = false) {
               else if (st == 4) { R = vec4(0.26, 0.74, 0.3, 0.78); recess = 0.12; kind = 0.0; }
               else if (st == 5) { R = vec4(0.24, 0.76, 0.16, 0.86); recess = 0.32; arch = topFloor * bw / FH; kind = fh1(vec2(seed, 2.0)) < 0.65 ? 1.0 : 0.0; }
               else { R = vec4(0.0, 1.0, 0.36, 0.94); recess = 1.6; kind = 3.0; }
+              // [cityv2] base / shaft / crown: the first upper floor of the taller blocks has wider, taller windows; the brick lofts'
+              // attic floor small squares; the concrete grids' top floor a recessed band; paired windows on some brick shafts
+              float flr = floor(yy / FH), baseZ = step(flr, 0.5) * step(4.5, nFull);
+              if (baseZ > 0.5 && (st == 5 || st == 1 || st == 2)) { R.x -= 0.07; R.y += 0.07; R.z -= 0.04; R.w = min(R.w + 0.06, 0.95); }
+              if (topFloor > 0.5 && st == 2 && arch == 0.0) { R.z = 0.3; R.w = 0.7; R.x += 0.06; R.y -= 0.06; }
+              if (topFloor > 0.5 && st == 1) { R = vec4(0.06, 0.94, 0.34, 0.8); }
               float aa = 0.012;
               vec2 cell = vec2(floor(fu2 / bw), floor(yy / FH)), f = vec2(fract(fu2 / bw), fract(yy / FH));
               float inGrid = step(0.0, fu2) * step(fu2, Wi) * step(0.0, yy) * (1.0 - step(nFull, cell.y));
               float win = opening(f, R, arch, aa) * inGrid;
+              bool paired = st == 2 && baseZ < 0.5 && topFloor < 0.5 && fh1(vec2(seed, 7.0)) < 0.45;
+              if (paired) win *= 1.0 - box1(f.x, 0.47, 0.53, 0.004);   // two sashes to a bay, a brick mullion between
               if (st == 3) win *= 1.0 - box1(fract(fu / 1.5), 0.0, 0.03, 0.004);
               // the glass sits \`recess\` back: where the ray meets the glass plane outside the opening we see the jamb / head
               vec2 gp = vec2(fu2 + du * recess / dn, yy + dy * recess / dn);
@@ -238,20 +250,24 @@ export function facadeMaterial2(arr, far = false) {
                 wall *= 1.0 - 0.35 * box1(f.y, R.z - 0.09, R.z - 0.06, 0.004) * box1(f.x, R.x - 0.05, R.y + 0.05, 0.004) * inGrid;   // the sill's shadow
               }
               if (st == 5) {   // pilasters every other bay, a rusticated base, a frieze under the cornice, spandrel panels
-                float pil = box1(fract((fu2 / bw + 0.5) * 0.5), 0.44, 0.56, 0.006) * inGrid;
-                wall *= 1.0 + 0.12 * pil - 0.25 * box1(fract((fu2 / bw + 0.5) * 0.5), 0.42, 0.44, 0.004) * inGrid;
+                float pil = box1(fract(fu2 / bw * 0.5 + 0.5), 0.44, 0.56, 0.006) * inGrid;
+                wall *= 1.0 + 0.12 * pil - 0.25 * box1(fract(fu2 / bw * 0.5 + 0.5), 0.42, 0.44, 0.004) * inGrid;
                 float rust = (1.0 - step(gH + FH, y)) * step(0.85, fract(y / 0.62));
                 wall *= 1.0 - 0.4 * rust;
                 wall *= 1.0 - 0.18 * box1(f.y, -0.01, R.z - 0.02, 0.01) * box1(f.x, R.x, R.y, 0.01) * inGrid;   // recessed spandrel panel
                 wall *= 1.0 - 0.3 * box1(y, H - topM - 0.2, H - topM + 0.1, 0.02);
               }
-              if (st == 6) win *= 1.0 - box1(fract(fu2 / bw * 2.0), 0.0, 0.06, 0.01) * 0.0;
+              if (st != 0 && st != 6) wall *= 1.0 - (st == 5 || st == 2 ? 0.38 : 0.2) * smoothstep(H - topM - 2.4, H - topM + 0.2, y) * (1.0 - step(H - 0.6, y));   // [cityv2] the cornice's shadow on the top floor
               wall *= 1.0 - 0.12 * box1(f.y, -0.01, 0.05, 0.005) * inGrid * step(1.5, float(st == 1 || st == 3 ? 2 : 0));   // slab line on the concrete fronts
               // ---- the rooms
               vec2 key = cell + vec2(seed * 13.1 + face * 7.0, seed);
               vec4 hh = vec4(fh1(key), fh1(key + 7.3), fh1(key + 3.1), fh1(key + 9.7));
               float floorOn = step(kind > 0.5 ? 0.88 : 0.96, fh1(vec2(cell.y + seed * 3.0, face * 0.3)));
-              float on = max(step(1.0 - vG.x, hh.x), floorOn * step(0.2, hh.x)) * step(st == 6 ? -1.0 : 0.0, 1.0);
+              // [cityv2] lights in clusters: offices lit in patches (a department working late) and the odd whole floor, homes warm and
+              // sparse, a few lit rooms next to each other on a floor
+              float clus = vn(vec2(cell.x * 0.33 + seed * 5.0, cell.y * 0.75 + face * 3.0));
+              float on = kind > 0.5 && kind < 2.5 ? max(step(1.0 - vG.x * 1.6, clus) * step(0.22, hh.x), floorOn * step(0.15, hh.x))
+                                                 : max(step(1.0 - vG.x, hh.x) * step(0.3, clus), step(0.82, clus) * step(0.45, hh.x));
               if (st == 6) on = 1.0;
               vec3 lc = kind > 0.5 && kind < 2.5 ? mix(vec3(0.78, 0.86, 0.95), vec3(0.95, 0.95, 0.88), hh.y) : kind > 2.5 ? vec3(0.85, 0.92, 0.95) * 0.6
                       : (hh.y < 0.85 ? mix(vec3(1.0, 0.58, 0.28), vec3(1.0, 0.75, 0.5), hh.z) : vec3(0.75, 0.85, 1.0));
@@ -264,15 +280,24 @@ export function facadeMaterial2(arr, far = false) {
               float blind = kind < 0.5 ? (step(0.7, hh.w) * smoothstep(0.62, 0.58, 1.0 - gf.y) * 0.75 + step(0.9, hh.z) * smoothstep(0.32, 0.4, abs(gf.x - 0.5)) * 0.8)
                           : step(0.55, hh.w) * (0.4 + 0.6 * step(0.5, fract(gf.y * 22.0))) * smoothstep(0.5, 0.45, 1.0 - gf.y) * 0.7;   // drapes, a curtain / office blinds
               float tv = kind < 0.5 && hh.y > 0.85 ? 0.55 + 0.45 * sin(uTime * (5.0 + 9.0 * hh.z) + hh.x * 40.0) * sin(uTime * 2.3 + hh.w * 20.0) : 1.0;
+              // [cityv2] blinds at every height (offices: venetian slats from the head down to a different level in every window;
+              // homes: drapes drawn in from the sides by different amounts, a roller shade); they also show on the unlit windows
+              float wy = clamp((gf.y - R.z) / max(R.w - R.z, 0.01), 0.0, 1.0), h5 = fh1(key + 11.3), h6 = fh1(key + 17.9);
+              float cover = kind > 0.5 && kind < 2.5 ? step(0.35, h5) * step(1.0 - mix(0.12, 0.95, h6), wy) * (0.75 + 0.25 * step(0.45, fract(gf.y * 30.0)))
+                          : kind < 0.5 ? max(step(0.4, h5) * smoothstep(mix(0.42, 0.1, h6), mix(0.42, 0.1, h6) + 0.03, abs(gf.x - 0.5)), step(0.8, h6) * step(1.0 - mix(0.2, 0.7, h5), wy)) : 0.0;
+              vec3 blindC = kind > 0.5 ? vec3(0.42, 0.42, 0.4) : mix(vec3(0.5, 0.38, 0.26), vec3(0.62, 0.6, 0.55), h5);
+              float board = (st == 2 ? step(0.968, fh1(key + 21.7)) : st == 4 ? step(0.985, fh1(key + 21.7)) : 0.0) * (1.0 - step(nFull - 0.5, cell.y + 0.0) * 0.0);
+              if (board > 0.5) on = 0.0;
               vec3 lit = lc * rl * (1.0 - blind * 0.8) * (0.6 + 0.8 * hh.w) * tv;
               vec3 dim = vec3(0.016, 0.017, 0.02) * rl * (0.5 + hh.z);   // unlit: dark rooms, a hall light's spill
-              vec3 roomE = on > 0.5 ? lit : dim;
+              vec3 roomE = on > 0.5 ? lit * (1.0 - cover * 0.8) + lc * cover * 0.22 : dim * (1.0 - cover);
               // ---- the street floor: shops, signs, shutters, lobbies
               float shopG = 0.0;
               if (gH > 0.0 && y < gH) {
                 float sb = 3.0 + 2.5 * fh1(vec2(seed, 5.0)), bay = floor(fu / sb), sf = fract(fu / sb), kindS = fh1(vec2(bay * 0.37 + seed, face));
                 float door = box1(sf, 0.38, 0.62, 0.004) * step(fh1(vec2(bay, seed + 2.0)), 0.35);
                 float gl = box1(y, 0.5, gH - 1.15, 0.008) * box1(sf, 0.05, 0.95, 0.004) * smoothstep(0.6, 1.2, edgeU);
+                if (gH > 5.5) gl *= 1.0 - box1(y, 3.3, 3.45, 0.006);   // [cityv2] the tall bases' transom bar
                 gl = max(gl, door * box1(y, 0.02, gH - 1.15, 0.008));
                 float shut = step(kindS, 0.32), lobby = step(0.88, kindS);
                 vec3 front = mix(vec3(0.05), wall * 0.6, 0.3);
@@ -325,6 +350,12 @@ export function facadeMaterial2(arr, far = false) {
               if (st != 0 || gH > 0.0 && y < gH) diffuseColor.rgb = mix(wall, vec3(0.02, 0.022, 0.026), seeGlass);
               else diffuseColor.rgb = mix(diffuseColor.rgb * (1.0 - inGrid) + wall * 0.0 + diffuseColor.rgb * 0.0, vec3(0.018, 0.022, 0.026), seeGlass);
               if (st == 0) diffuseColor.rgb = mix(mix(vCol * 0.35, wall, 1.0 - box1(f.x, 0.012, 0.988, 0.004)) * inGrid + wall * (1.0 - inGrid), vec3(0.016, 0.02, 0.024), seeGlass);
+              {   // [cityv2] blinds / drapes and boarded-up windows over the glass
+                float cv = clamp(cover, 0.0, 1.0) * seeGlass * (1.0 - shopG) * 0.92, bd = board * win * (1.0 - shopG);
+                diffuseColor.rgb = mix(diffuseColor.rgb, blindC * (0.55 + 0.45 * hh.z), cv);
+                diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.36, 0.28, 0.19) * (0.7 + 0.4 * vn(vec2(fu * 3.0, y * 9.0))) * (1.0 - 0.3 * step(0.93, fract(fu * 0.82))), bd);
+                seeGlass *= 1.0 - cv * 0.85; seeGlass *= 1.0 - bd; roomE *= 1.0 - bd; reveal *= 1.0 - bd * 0.5;
+              }
               fGlass = max(fGlass, seeGlass * (st == 6 ? 0.0 : 1.0));
               if (st == 6) diffuseColor.rgb = mix(wall, vec3(0.03), seeGlass);
               fWall = 1.0 - max(seeGlass, reveal);
