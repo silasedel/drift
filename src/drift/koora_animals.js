@@ -3,7 +3,7 @@
 // The two models are static scans (no rig), so they move by a cheap procedural skeleton in the vertex shader, by body region:
 //   kangaroo (props/roo.glb, 1.25 m crouched, head +Z): mobs on open grassy flats away from the track. Grazing: the body pitched
 //     forward over the hind feet, forepaws to the grass, the head dipping to feed and coming up to look round (yaw), the tail
-//     swaying; resting: lying on its side in the shade of a gum, breathing, an ear-and-head turn now and then; hopping: one or two
+//     swaying; resting: settled low on its folded legs in the shade of a gum, breathing, a head turn now and then; hopping: one or two
 //     crossing a flat in slow bounds (the path driven on the CPU, the body pitch / tuck in the shader).
 //   koala (props/koala.glb, 0.72 m, arms forward, head +Z): hugging a gum's trunk 3-6 m up, chest to the bark, arms round it,
 //     climbing a few centimetres now and then (an inch-worm hitch on the CPU) and turning its head slowly to look about.
@@ -36,13 +36,13 @@ const ANIM_GLSL = /* glsl */`
     float head = kSm(0.08, 0.3, p.z) * kSm(0.62 * H, 0.8 * H, p.y);
     float tail = kSm(-0.25, -0.5, p.z) * (1.0 - kSm(0.35 * H, 0.5 * H, p.y));
     vec3 neck = vec3(0.0, 0.74 * H, 0.12);
-    float graze = 0.0, look = 0.0, body = 0.0, roll = 0.0, lift = 0.0, tuck = 0.0;
+    float graze = 0.0, look = 0.0, body = 0.0, squash = 0.0, tuck = 0.0;
     if (mode < 0.5) {            // grazing: feed (head down) for a while, then up to look round
       float c = fract(t * 0.045), up = kSm(0.62, 0.7, c) * (1.0 - kSm(0.9, 0.98, c));
       graze = mix(0.95 + 0.08 * sin(t * 2.3), -0.1, up); look = up * sin(t * 0.6) * 0.7; body = 0.5 - 0.2 * up;
-    } else if (mode < 1.5) {     // resting on its side: the head lifts and turns now and then
+    } else if (mode < 1.5) {     // resting: settled low on its haunches in the shade (legs folded under), the head lifting and turning now and then
       float c = fract(t * 0.03), up = kSm(0.75, 0.8, c) * (1.0 - kSm(0.93, 0.98, c));
-      graze = 0.25 - 0.45 * up; look = up * sin(t * 0.5) * 0.8; roll = 1.35;
+      graze = 0.3 - 0.45 * up; look = up * sin(t * 0.5) * 0.8; squash = 1.0; body = -0.06;
     } else {                     // hopping: a bound every 0.9 s, the body pitched forward in flight, the tail as counterweight
       float c = fract(t * 1.1), air = sin(3.14159 * kSm(0.15, 0.85, c));
       body = 0.35 + 0.25 * air; tuck = air; graze = -0.2;
@@ -53,9 +53,9 @@ const ANIM_GLSL = /* glsl */`
     float sw = sin(t * 0.9 + 1.0) * 0.12 * tail + (tuck * -0.35) * tail;
     p = mix(p, tp + rY(sin(t * 0.7) * 0.18 * tail) * rX(sw) * (p - tp), tail);
     p.y *= 1.0 + 0.01 * sin(t * 1.4);                                  // breath
+    if (squash > 0.0) { float yk = 0.5 * H; p.y = p.y < yk ? p.y * 0.42 : p.y - yk * 0.58; p.z *= 1.08; }   // the hind legs folded flat under the body
     vec3 feet = vec3(0.0, 0.0, -0.12);
     p = feet + rX(body) * (p - feet); n = rX(body) * n;               // pitch over the hind feet
-    if (roll > 0.0) { vec3 side = vec3(0.0, 0.0, 0.0); p = side + rZ(roll) * (p - side); n = rZ(roll) * n; p.y += 0.3 * H; p.x += 0.08; }
   }`;
 
 function animMaterial(src, key) {
@@ -125,6 +125,7 @@ export async function kooraAnimals(level, A, opts = {}) {
         list.push({ x, y: T.height(x, z), z, yaw: a0 + Math.PI / 2, mode: 2, phase: 0, rate: 1, s: 1.0, path: { cx: m.x, cz: m.z, r: 30, a: a0, w: 0.045 } });
       }
       groups.push(group(level, parts, list, 1.25, 'outback:roos')); out.roos += list.length;
+      (out.rest || (out.rest = [])).push(...list.filter((r) => r.mode === 1).map((r) => [Math.round(r.x * 10) / 10, Math.round(r.y * 10) / 10, Math.round(r.z * 10) / 10]));
     }
     out.mobs = mobs.map((m) => [Math.round(m.x), Math.round(m.z)]);
   }
