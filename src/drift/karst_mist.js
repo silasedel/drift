@@ -89,3 +89,40 @@ export function karstMist(level, cards, o = {}) {
   level.updaters.push((dt, t) => { U.uT.value = t || 0; });
   return mesh;
 }
+
+// [karstv5] the sea of cloud beyond the baked ground: the terrain shader repeats the bake's edge row out to the horizon (sunk
+// under the valley mist, karst_terrain.js), and from high up it still read as a pale flat sheet. A horizontal layer of
+// billowing cloud lies over everything outside the bake (rect, shrunk by `inset`), feathered in over `feather` m, at height y,
+// fogged with the scene: the horizon strip's own sea of cloud, carried in to meet the mountains.
+export function karstCloudSea(level, rect, y, o = {}) {
+  const [x0, z0, x1, z1] = rect, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, R = 26000;
+  const geo = new THREE.PlaneGeometry(R, R, 1, 1).rotateX(-Math.PI / 2).translate(cx, y, cz);
+  const U = { ...ATMOS.uniforms, uT: { value: 0 }, uRect: { value: new THREE.Vector4(x0, z0, x1, z1) }, uIn: { value: new THREE.Vector2(o.inset ?? 140, o.feather ?? 380) },
+    uCol: { value: new THREE.Color(o.color ?? 0xe4e8e6) }, uShade: { value: new THREE.Color(o.shade ?? 0xb4bcbc) }, uWind: { value: new THREE.Vector2(...(o.wind || [1.2, 0.4])) } };
+  const m = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: /* glsl */`
+      uniform float uT; uniform vec4 uRect; uniform vec2 uIn, uWind; uniform vec3 uCol, uShade; varying vec3 vW;
+      ${ATMOS_GLSL}
+      float sH(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+      float sN(vec2 x){ vec2 i = floor(x), f = fract(x); vec2 u = f * f * (3.0 - 2.0 * f); return mix(mix(sH(i), sH(i + vec2(1, 0)), u.x), mix(sH(i + vec2(0, 1)), sH(i + vec2(1, 1)), u.x), u.y); }
+      float sF(vec2 x){ float a = 0.0, w = 0.5; for (int i = 0; i < 4; i++) { a += w * sN(x); x = x * 2.03 + 7.1; w *= 0.5; } return a / 0.9375; }
+      void main() {
+        vec2 q = max(vec2(uRect.x + uIn.x, uRect.y + uIn.x) - vW.xz, vW.xz - vec2(uRect.z - uIn.x, uRect.w - uIn.x));
+        float dOut = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0);   // signed distance outside the inset bake
+        float edge = smoothstep(-uIn.x * 0.4, uIn.y, dOut + (sF(vW.xz * 0.004) - 0.5) * uIn.y);
+        if (edge < 0.004) discard;
+        vec2 p = vW.xz * 0.0016 + uWind * uT * 0.00004;
+        float n = sF(p + (vec2(sF(p * 1.7 + 3.0), sF(p * 1.7 + 9.0)) - 0.5) * 1.2);
+        float gap = smoothstep(0.38, 0.62, sF(vW.xz * 0.00055 + 17.0));   // [karstv5] broad gaps: islands of cloud, not a flat lake
+        float a = edge * smoothstep(0.38, 0.72, n) * mix(0.25, 0.9, gap);
+        if (a < 0.004) discard;
+        vec3 col = mix(uShade, uCol, smoothstep(0.45, 0.9, n));
+        vec4 f = atFog(vW, cameraPosition); col = mix(col, f.rgb, f.a * 0.6);
+        gl_FragColor = vec4(col, a);
+      }` });
+  m.name = 'karst:cloud-sea';
+  const mesh = new THREE.Mesh(geo, m); mesh.frustumCulled = false; mesh.renderOrder = 3; mesh.name = 'karst:cloud-sea'; mesh.userData.noProbe = true;
+  level.root.add(mesh); level.updaters.push((dt, t) => { U.uT.value = t || 0; });
+  return mesh;
+}

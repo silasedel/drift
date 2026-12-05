@@ -18,6 +18,9 @@ export function karstMountain(x, z) {
   const m = fbm2(x * 0.0011 + 4.1, z * 0.0011 - 2.7, 4), ridge = 1 - Math.abs(fbm2(x * 0.0026 - 7, z * 0.0026 + 3, 4) * 2 - 1), g = ss(0.3, 0.72, m);
   // domes and ridges, no plateaus (flat tops lay inside the cloud band and read as pale slabs from above)
   let h = Math.pow(g, 0.85) * (300 + 330 * ridge * ridge) + (fbm2(x * 0.009 + 2, z * 0.009 - 6, 3) - 0.5) * 90 * g;
+  // [karstv5] buttresses and gullies down the flanks, crags (no smooth planes)
+  const rb = 1 - Math.abs(fbm2(x * 0.017 + 5, z * 0.017 - 2, 3) * 2 - 1);
+  h += ((rb * rb) - 0.45) * 55 * g + (fbm2(x * 0.05 - 3, z * 0.05 + 8, 2) - 0.5) * 16 * g;
   h *= 1 - 0.55 * ss(0.62, 0.9, 1 - Math.abs(fbm2(x * 0.006 + 1.3, z * 0.006 - 8.1, 3) * 2 - 1));   // gorges cut through the massifs
   return Math.max(0, h);
 }
@@ -50,7 +53,7 @@ export function karstSurface(T, o) {
     return bk;
   };
   const soft = (a, b, k) => -Math.log(Math.exp(-a / k) + Math.exp(-b / k)) * k;
-  const M0 = new Float32Array(w * h), D = new Float32Array(w * h);
+  const M0 = new Float32Array(w * h), D = new Float32Array(w * h), MT = new Float32Array(w * h), SK = new Float32Array(w * h), FL = new Float32Array(w * h);
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
     const x = ox + i * cell, z = oz + j * cell, k = near(x, z), dx = x - stx[k], dz = z - stz[k], u = dx * ux + dz * uz, c = j * w + i;
     // the massif: a forested plateau over the uphill side, stepped back in sandstone benches; a near-sheer fall to the floor
@@ -68,8 +71,10 @@ export function karstSurface(T, o) {
       // "pale slabs" seen from above were mountain tops and floor stretched flat into the cloud band). The last 280 m sink
       // under the valley mist (floor - 90 m), so what repeats beyond lies in the sea of cloud the horizon strip shows
       const de = Math.min(x - ox, ox + T.sx - x, z - oz, oz + T.sz - z), ke = ss(40, 280, de);
-      if (mk > 0 && ke > 0) { const mt = karstMountain(x, z) * mk * ke; if (fl + mt > y) y = fl + mt; }
-      if (ke < 1) y += (fl - 90 - y) * (1 - ke) * ss(150, 350, dm); }   // (never near a leg of the road)
+      // [karstv5] the mountains and the edge sink are laid on after the blur below (blurred, the far massifs were smooth planes
+      // that read as flat grey wedges in the fog)
+      MT[c] = mk > 0 && ke > 0 ? fl + karstMountain(x, z) * mk * ke : -1e9;
+      SK[c] = ke < 1 ? (1 - ke) * ss(60, 160, dm) : 0; FL[c] = fl; }   // (sink: never right by a leg of the road; [karstv5] 150-350 m left a raised strip by the road's ends)
     M0[c] = y; D[c] = dm;
   }
   const blur = (src, r) => { const g = []; let t = 0; for (let q = -r; q <= r; q++) { const v = Math.exp(-q * q / (r * r * 0.5)); g.push(v); t += v; } const tmp = new Float32Array(w * h), out = new Float32Array(w * h);
@@ -78,6 +83,6 @@ export function karstSurface(T, o) {
     return out; };
   // exact beside the road, lightly smoothed past the cut banks, broad forms far out; the massif's fall to the floor stays steep
   const r = Math.max(2, Math.round((o.blur ?? 24) / cell)), MB = blur(M0, r), MB2 = blur(MB, r * 2), M = new Float32Array(w * h);
-  for (let c = 0; c < w * h; c++) { const d = D[c]; let y = M0[c] + (MB[c] - M0[c]) * ss(10, 28, d); y += (MB2[c] - y) * ss(60, 220, d) * 0.6; M[c] = y; }
+  for (let c = 0; c < w * h; c++) { const d = D[c]; let y = M0[c] + (MB[c] - M0[c]) * ss(10, 28, d); y += (MB2[c] - y) * ss(60, 220, d) * 0.6; if (MT[c] > y) y = MT[c]; if (SK[c] > 0) y += (FL[c] - 90 - y) * SK[c]; M[c] = y; }
   return { data: M, w, h, ox, oz, cell };
 }

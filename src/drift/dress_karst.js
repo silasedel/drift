@@ -7,7 +7,7 @@ import { karstFloor } from './karst_terrain.js';
 import { KARST_FLOOR } from './maps_karst.js';
 import { buildKarstBridges } from './karst_bridges.js';
 import { instProp } from './dress_kit.js';
-import { karstMist } from './karst_mist.js';
+import { karstMist, karstCloudSea } from './karst_mist.js';
 import { karstPines } from './karst_pines.js';
 import { karstBamboo } from './karst_bamboo.js';
 const KARST_BAMBOO = false;   // [karstv4] see the bamboo groves below
@@ -311,6 +311,24 @@ export async function dressKarst(level, A) {
         }
       }
       stats.roadPines = np;
+      // [karstv5] the cliff faces along the road (the user: a flat terraced wall): small pines leaning out of them, ferns and
+      // shrubs in their joints and on their ledges, on the faces above the road and the falls below it (out of reach)
+      const face = [];
+      for (let s0 = road.sStart - 20; s0 < road.sFinish + 20; s0 += 4.5) {
+        if (tr.tags.some((g) => SKY.includes(g.tag) && s0 > g.s0 - 25 && s0 < g.s1 + 25)) continue;
+        for (const sd of [-1, 1]) {
+          const off = tr.val('rw', s0) + 8 + Math.pow(RP(), 1.2) * 60, p = road.pose(s0, sd * off), h = T.height(p.x, p.z), yr = tr.y(s0);
+          if (!(h > yr + 4 || h < yr - 6) || roadDist(p.x, p.z, 8) < 8) continue;
+          const gx = T.height(p.x + 2, p.z) - T.height(p.x - 2, p.z), gz = T.height(p.x, p.z + 2) - T.height(p.x, p.z - 2), g = Math.hypot(gx, gz) / 4;
+          if (g < 1.0 || g > 4.5) continue;   // the faces
+          const down = Math.atan2(-gz, -gx), u = RP();
+          if (u < 0.22) { Qa.setFromAxisAngle(UP, -down); Qb.setFromAxisAngle(ZA, -(0.5 + RP() * 0.45)); pineItems.push([p.x, h - 0.4, p.z, 0, 0.4 + RP() * 0.4, null, Qa.clone().multiply(Qb)]); np++; }
+          else if (u < 0.75) face.push([p.x, h - 0.15, p.z, down, 1, 1.4 + RP() * 1.6, 0.5 + RP() * 0.6]);   // ferns hanging out of the joints
+          else face.push([p.x, h - 0.3, p.z, down, 0, 1.2 + RP() * 1.8, 0.3 + RP() * 0.4]);                    // shrubs on the ledges
+        }
+      }
+      stats.facePlants = face.length; stats.roadPines = np;
+      if (face.length) await clingPlants(level, A, face, { far: Math.round(380 * Math.min(1, LK + 0.1)) }).catch(() => 0);
     }
     // [karstv4] bamboo groves: in the hollows beside the road and along its lower half, and round the pavilion; only where the
     // car cannot reach them (behind a barrier, up a cut bank or down a slope), a grove of 2-5 clumps 8-13 m tall
@@ -379,6 +397,7 @@ export async function dressKarst(level, A) {
       for (const y of [fl + 40 + RM() * 40, 250 + RM() * 50]) cards.push({ x: h.x, y, z: h.z, r: h.r * (1.1 + RM() * 0.4), seed: RM(), flat: 0.2 + RM() * 0.12, kind: 2, push: h.r * 0.8 + 4, op: 0.8 });
     }
     karstMist(level, cards, { opacity: 0.6 });
+    if (S) karstCloudSea(level, [S.ox, S.oz, S.ox + (S.w - 1) * S.cell, S.oz + (S.h - 1) * S.cell], floor + 40, { inset: 150, feather: 420 });   // [karstv5]
     stats.mist = cards.length; stats.mistKinds = [0, 1, 2].map((kd) => cards.filter((c) => c.kind === kd).length);
   }
   const NEAR = Math.round(480 * Math.min(1, LK + 0.1)); let tAcc = 1;
