@@ -334,12 +334,19 @@ export function modSpec(car, installed, stock, I, tv = null) {
 }
 
 // ---------------------------------------------------------------------------------------------------- parts -> sound
-/** audio.js setCar({ mod }): { gain dB, raw 0..1, crackle x, pops x, intake x, lope x, turbo {..} | turboK {..}, sc [ratio, level], scK } */
+/** audio.js setCar({ mod }): { gain dB, raw 0..1, crackle x, pops x, intake x, lope x, turbo {..} | turboK {..}, sc [ratio, level], scK,
+ *  induction 'sc' | 'turbo', blower 'screw' | 'centri' } */
 export function voiceMod(installed) {
   const out = { gain: 0, raw: 0, crackle: 1, pops: 1, intake: 1, lope: 1 };
   let any = false;
   for (const id of Object.values(installed || {})) {
     if (PART[id] && PART[id].fx.swap) { const w = SWAP[PART[id].fx.swap]; out.swap = { sound: w.sound, engine: w.engine, cylinders: w.cyl, idle: w.idle, turbo: w.turbo, name: w.full }; any = true; }
+    // [scwhine] the induction type, keyed on what the part IS (fx.kit / its voice), not on its id, so renamed or tiered
+    // parts keep their sound: 'sc' = a blower (fx.kit 'sc', a blower voice or a pulley), 'turbo' = a turbo kit or upgrade;
+    // blower: 'screw' (roots / twin-screw, the default) or 'centri' (centrifugal) from fx.blower or the voice's blower
+    const fx = PART[id] && PART[id].fx, sn = fx && fx.snd;
+    if (fx && (fx.kit === 'sc' || (sn && (sn.sc || sn.scK)))) { out.induction = 'sc'; out.blower = fx.blower || (sn && sn.blower) || out.blower || 'screw'; any = true; }
+    else if (fx && (fx.kit === 'small' || fx.kit === 'large' || fx.turbo || (sn && (sn.turbo || sn.turboK))) && out.induction !== 'sc') { out.induction = 'turbo'; any = true; }
     const s = PART[id] && PART[id].fx.snd; if (!s) continue; any = true;
     out.gain += s.gain || 0; out.raw = Math.max(out.raw, s.raw || 0); out.crackle *= s.crackle || 1; out.pops *= s.pops || 1; out.intake *= s.intake || 1; out.lope *= s.lope || 1;
     if (s.turbo) out.turbo = s.turbo; if (s.turboK) out.turboK = s.turboK; if (s.sc) out.sc = s.sc; if (s.scK) out.scK = s.scK;
