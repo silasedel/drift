@@ -142,7 +142,23 @@ export function lochBasin(M, { w, h, ox, oz, cell, tr }) {
     const c = j * w + i; if (bed < M[c]) M[c] += (bed - M[c]) * k;
   }
   fillHollows(M, w, h);
+  // [highland3] the bowl beside Kirk Bend: the slope surface's own gully noise (terrain.js, side.detail) cut a 5.7 m hollow
+  // 22-120 m off the road that read as a crater from the hill (the hollow is in the baked ground, not in M, so the fill above
+  // cannot see it). A soft rise added to M there lifts its floor to within ~1 m of the road; near the road the bench keeps the
+  // verge at road height. World position of the hollow's floor for this course layout (re-measure with a bowl probe if the
+  // course changes): [x, z, metres, radius]
+  // [highland3] and the round amphitheatre above the Shore Turn (its rim, the gully noise again, closed in a ring round a
+  // shelf 17 m over the road, read as a crater from the Ladder): a broad knoll in its middle, pushed 25 m back from the road,
+  // so the road skirts a hill there; the bench keeps the verge at road height.
+  const lifts = HOLLOW_LIFTS.map((L) => L.slice());
+  for (const K of KNOLLS) { const q = tr.project(K[0], K[1], -1, {}), rx = tr.x(q.s), rz = tr.z(q.s), dx = K[0] - rx, dz = K[1] - rz, dl = Math.hypot(dx, dz) || 1; lifts.push([K[0] + dx / dl * K[4], K[1] + dz / dl * K[4], K[2], K[3]]); }
+  for (const [bx, bz, bh, br] of lifts) for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const dx = ox + i * cell - bx, dz = oz + j * cell - bz, d2 = dx * dx + dz * dz; if (d2 > 9 * br * br) continue;
+    M[j * w + i] += bh * Math.exp(-d2 / (2 * br * br));
+  }
 }
+const HOLLOW_LIFTS = [[1096, 1468, 5.5, 38]];
+const KNOLLS = [];   // [x, z, metres, radius, metres pushed back from the road] (none: the shelf above the Shore Turn was not the bowl)
 // [highland2] closed hollows in the slope surface (where the steep mountainside of one leg meets the next, a bowl formed that
 // read as an impact crater from the hill) are filled most of the way to their spill level: a soft glen floor with a dip
 // in it (the bog pools find the flat), not a pit. Priority flood from the map's edge (Barnes et al.), then 85 % of the fill.
