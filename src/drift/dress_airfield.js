@@ -72,6 +72,11 @@ export async function dressAirfield(level, A) {
   // ---- [polishU] the control tower is the library's concrete-shaft tower with its glass cab and gallery (was a stack of boxes),
   // 24 m to the cab roof; solid where its shaft stands. Its cab glass catches the low sun.
   { const T = await place('af_tower', 300, edge + 18, Math.PI / 2 + 0.2, 1, [1.95, 1.95]);   // the 3.9 m shaft (the cab and gallery overhang above a car)
+    if (T) {   // the shaft's real plan (sliced from the model at 0-2 m): a 3.86 m square whose two x faces are recessed 0.5 m over their middle 2.92 m
+      const q = level.solids.pop(), a = q.yaw, sa = Math.sin(a), ca = Math.cos(a);
+      level.solids.push({ x: q.x, z: q.z, hx: 1.43, hz: 1.93, yaw: a });
+      for (const dx of [-1.68, 1.68]) for (const dz of [-1.695, 1.695]) level.solids.push({ x: q.x + dx * ca + dz * sa, z: q.z - dx * sa + dz * ca, hx: 0.25, hz: 0.235, yaw: a });   // the four corner piers either side of the recesses
+    }
     if (!T) { const p = P(300, edge + 18), y = p.y;   // (the model missing: the old box tower)
       box(p.x, y + 9, p.z, 7, 18, 7, p.h, 0xb9b2a2); box(p.x, y + 18.3, p.z, 9.4, 0.6, 9.4, p.h, 0x8c8678); box(p.x, y + 20.2, p.z, 8.2, 3.2, 8.2, p.h, 0x2c3a40); box(p.x, y + 22.1, p.z, 9.8, 0.5, 9.8, p.h, 0x8c8678);
       solids.push({ x: p.x, z: p.z, hx: 3.5, hz: 3.5, yaw: p.h }); } }
@@ -188,7 +193,7 @@ async function airfieldAge(level, A, P, o) {
   }
   // windsock: a 6 m galvanised mast in the grass left of the runway, a hoop and a striped sock drooping in the light air
   { const p = P(o.a + 760, -(o.edge + 16)), g = [], mats = [];
-    const mast = new THREE.CylinderGeometry(0.055, 0.075, 6, 8).translate(0, 3, 0), base = new THREE.CylinderGeometry(0.45, 0.5, 0.25, 10).translate(0, 0.12, 0), hoop = new THREE.TorusGeometry(0.32, 0.018, 5, 16).rotateY(Math.PI / 2).translate(0.15, 5.8, 0);
+    const mast = new THREE.CylinderGeometry(0.055, 0.075, 6, 8).translate(0, 3, 0), base = new THREE.CylinderGeometry(0.42, 0.46, 0.08, 10).translate(0, 0.04, 0), hoop = new THREE.TorusGeometry(0.32, 0.018, 5, 16).rotateY(Math.PI / 2).translate(0.15, 5.8, 0);
     const metal = mergeGeometriesLocal([mast, base, hoop]);
     const sock = new THREE.CylinderGeometry(0.3, 0.13, 3.2, 14, 5, true).rotateZ(Math.PI / 2).translate(1.75, 0, 0), sp = sock.attributes.position, col = [];
     for (let i = 0; i < sp.count; i++) { const x = sp.getX(i), f = (x - 0.15) / 3.2; sp.setY(i, sp.getY(i) - f * f * 1.1 + 5.8); const band = Math.min(4, Math.floor(f * 5)); const c = band % 2 ? [0.92, 0.9, 0.86] : [0.95, 0.36, 0.08]; col.push(...c); }
@@ -196,7 +201,7 @@ async function airfieldAge(level, A, P, o) {
     for (const [G, M] of [[metal, new THREE.MeshStandardMaterial({ color: 0xa8aaa8, roughness: 0.4, metalness: 0.9 })], [sock, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide })]]) {
       const m = new THREE.Mesh(G, M); m.position.set(p.x, p.y, p.z); m.rotation.y = p.h + 2.3; m.castShadow = true; m.receiveShadow = true; m.name = 'airfield:windsock'; level.root.add(m);
     }
-    level.solids.push({ x: p.x, z: p.z, r: 0.5 }); stats.windsock = 1;
+    level.solids.push({ x: p.x, z: p.z, r: 0.11 }); stats.windsock = 1;   // the mast (its footing is flush with the grass)
   }
   level.airfieldAge = stats;
 }

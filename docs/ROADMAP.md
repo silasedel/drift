@@ -84,6 +84,12 @@ delivered:
   shoulders), Night City's Broken Joint debris, Sakura's tunnel aprons and portal faces, probes that leave an open edge
   (Sakura, island cliffs: `tip`, `launch`, `through` there are falls by design). The island jetty's walkway can be driven
   onto and a car can stop dead against its outer wheel guard at 35°.
+- **Older-map polish** (Dec 5, `[polishU]`): The Lot, Airfield, Harbor Yard and Night City. Look-dev with
+  `node dev/polishu.mjs <maps> <outDir> [--views=..] [--perf]` (fixed viewpoints in `dev/polishu_views.js`). Left open: the
+  car's head-lamp beams (`carbeams.js`) read as a white cloud over the bonnet in chase stills on the night maps; The Lot
+  (8.8 ms) and Night City (~10-11 ms) are the heaviest of the four on medium on an M-series Pro (unchanged by the polish);
+  Harbor Yard's yard beyond the stacks is still an empty plane (the fog now veils it); Night City's lit windows on the
+  near street could use real interior / curtain textures instead of the procedural rooms.
 
 ## Not built yet (the user's ideas)
 
