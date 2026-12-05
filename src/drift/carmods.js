@@ -146,7 +146,7 @@ function buildWing(F, kind, cast) {
   const e = deckEdge(F), swan = kind === 'swan', street = kind === 'street';
   // [modshop] the uprights stand on the trunk lid as drawn: a ray down at each foot must meet paint (or trim) within 9 cm of
   // the deck height the scan found, and not glass (a hatchback's window); else no wing on this car
-  const footY = (x, z) => { if (!cast) return deckY(F, x, z); const h = down(cast, x, z); return h && h.role !== 'glass' && Math.abs(h.p.y - e.y) < 0.09 ? h.p.y : null; };
+  const footY = (x, z) => { if (!cast) return deckY(F, x, z); const h = down(cast, x, z); if (h && h.role !== 'glass' && Math.abs(h.p.y - e.y) < 0.15) return h.p.y; F.wingWhy = `${kind} foot at x ${x.toFixed(2)} z ${z.toFixed(2)}: ${h ? `${h.role} y ${h.p.y.toFixed(2)} vs deck ${e.y.toFixed(2)}` : 'no hit'}`; return null; };
   // the deck's own width where the wing stands (bins still within 12 cm of the deck's top), end plates inside the body line
   let bx0 = NB, bx1 = -1; for (let b = 0; b < NB; b++) if (F.deck[b * F.deckN + e.k] > e.y - 0.12) { bx0 = Math.min(bx0, b); bx1 = Math.max(bx1, b); }
   const deckW = bx1 >= bx0 ? (bx1 - bx0 + 1) / NB * F.W : F.W * 0.8;
@@ -161,12 +161,16 @@ function buildWing(F, kind, cast) {
   for (const sgn of [-1, 1]) {
     const x = sgn * span * 0.3;
     if (!swan) {   // tapered plates from the deck to the blade's underside
-      const zs = zW + chord * 0.25, yb = footY(x, zs); if (yb === null) return null; const h = yW - yb - 0.01;
+      // [modshop] the stand goes where the lid is under it: under the blade, or up to 8 cm further forward on a short deck
+      let zs = zW + chord * 0.25, yb = null; for (const dz of [0, -0.04, -0.08]) { yb = footY(x, zW + chord * 0.25 + dz); if (yb !== null) { zs = zW + chord * 0.25 + dz; break; } }
+      if (yb === null) return null; const h = yW - yb - 0.01;
       const s = new THREE.Shape([new THREE.Vector2(-0.06, -0.01), new THREE.Vector2(0.07, -0.01), new THREE.Vector2(0.05, h), new THREE.Vector2(-0.03, h)]);
       const st = mesh(plate(s, 0.008), alu(), 'mod_wing_stand'); st.position.set(x, yb, zs); G.add(st);
       const foot = mesh(new THREE.BoxGeometry(0.03, 0.012, 0.15), alu(), 'mod_wing_foot'); foot.position.set(x, yb + 0.002, zs + 0.005); G.add(foot);
     } else {       // goose necks: up from the deck ahead of the blade, over its top, down onto the upper surface
-      const zb = zW + chord * 0.1, yb = footY(x, zb);   // [modshop] the necks stand on the trunk lid like uprights do if (yb === null) return null; const top = yW - yb, zt = chord * 0.42 + 0.06, pts = [];
+      let zb = zW + chord * 0.1, yb = null; for (const dz of [0, -0.04, -0.08]) { yb = footY(x, zW + chord * 0.1 + dz); if (yb !== null) { zb = zW + chord * 0.1 + dz; break; } }   // [modshop] the necks stand on the trunk lid like uprights do
+      if (yb === null) return null;
+      const top = yW - yb, zt = chord * 0.42 + 0.06, pts = [];
       for (let i = 0; i <= 24; i++) { const t = i / 24, u = 1 - t;   // cubic bezier (0,0) (0.01, 0.75 top) (zt-0.05, top+0.16) (zt, top+0.02)
         pts.push(new THREE.Vector2(3 * u * u * t * 0.01 + 3 * u * t * t * (zt - 0.05) + t * t * t * zt, 3 * u * u * t * top * 0.75 + 3 * u * t * t * (top + 0.16) + t * t * t * (top + 0.02))); }
       const st = mesh(plate(strip(pts, 0.032), 0.01), carbon(), 'mod_wing_neck'); st.position.set(x, yb, zb); G.add(st);
@@ -216,7 +220,7 @@ function buildDiffuser(F, exhausts) {
   const G = new THREE.Group(); G.name = 'mod_diffuser';
   // a carbon tray under the bumper whose rear third kicks up (the expansion ramp), with strakes standing 7 cm below the
   // bumper line at the back: what is seen from behind is the ramp's mouth and the fins, like a real bolt-on diffuser
-  const depth = 0.42, z1 = F.rear - 0.015, z0 = z1 - depth, low = Math.max(0.02, Math.min(0.075, yC - 0.05)), yT = yC - 0.012;   // [modshop] the strakes stop 3.5 cm off the ground
+  const depth = 0.34, z1 = F.rear - 0.03, z0 = z1 - depth, low = Math.max(0.02, Math.min(0.06, yC - 0.05)), yT = yC - 0.012;   // [modshop] tucked under the bumper, strakes stop 3.5 cm off the ground   // [modshop] the strakes stop 3.5 cm off the ground
   const prof = new THREE.Shape([new THREE.Vector2(0, -0.035), new THREE.Vector2(depth * 0.55, -0.035), new THREE.Vector2(depth, 0.0), new THREE.Vector2(depth, 0.008), new THREE.Vector2(depth * 0.55, -0.027), new THREE.Vector2(0, -0.027)]);
   const tray = mesh(sideways(prof, half * 2, { steps: 1 }), carbon(), 'mod_diff_tray'); tray.position.set(0, yT, z0); G.add(tray);
   const ex = (exhausts || []).map((e) => e[0]);
@@ -231,6 +235,7 @@ function buildDiffuser(F, exhausts) {
 // every instance). The parts are seated where a ray from above (or from outside) meets the real paint / trim, so they sit on
 // the roof, the deck, the sill as drawn, and a part whose mount points find no body where they should is not shown.
 const _ray = new THREE.Raycaster(), _rq = new THREE.Quaternion(), _rp = new THREE.Vector3(), _rs = new THREE.Vector3();
+_ray.layers.enableAll();   // the car's meshes may sit on render layers other than 0 (reflection / small-prop layers, set by tier)
 const RAY_ROLES = /^(paint|paint2|plastic|carbon|coloured|textured|grille|glass|chrome|misc)$/;
 function rayCtx(model, body, F) {
   body.updateMatrixWorld(true);
@@ -303,13 +308,20 @@ function buildRoof(F, kind, cast, paintM) {
 function buildVent(F, cast) {
   let hz = (z) => { const f = (z - F.L0) / F.LL * F.RN - 0.5, i = Math.max(0, Math.min(F.RN - 2, Math.floor(f))), t = Math.max(0, Math.min(1, f - i)); return F.roofP[i] + (F.roofP[i + 1] - F.roofP[i]) * t; };
   // [modshop] the hood as drawn (rays from above), not the center-line maximum (which a hood scoop or bulge pulls up)
-  const z0 = F.zF + 0.12, z1 = z0 + 0.34;
+  let z0 = F.zF + 0.12, z1 = z0 + 0.34;
   if (cast) {
+    // a 34 cm panel on the hood's center, tried from just behind the front axle forward (on a short hood the rear spots end
+    // on the cowl or the windshield): the first spot where the hood is painted, flat across and straight along wins
     const P = /^(paint|paint2|carbon|plastic)$/, hit = (x, z) => { const h = down(cast, x, z); return h && P.test(h.role) ? h.p.y : null; };
-    const c0 = hit(0, z0), c1 = hit(0, z1), cm = hit(0, (z0 + z1) / 2), l = hit(-0.2, (z0 + z1) / 2), r = hit(0.2, (z0 + z1) / 2);
-    if ([c0, c1, cm, l, r].some((v) => v === null)) { F.ventWhy = `no hood under the panel (${[c0, c1, cm, l, r].map((v) => (v === null ? '-' : v.toFixed(2))).join(' ')})`; return null; }
-    if (Math.abs(l - cm) > 0.06 || Math.abs(r - cm) > 0.06 || Math.abs(cm - (c0 + c1) / 2) > 0.04) { F.ventWhy = `hood too curved here (${[c0, cm, c1, l, r].map((v) => v.toFixed(3)).join(' ')})`; return null; }
-    hz = (z) => c0 + (c1 - c0) * (z - z0) / (z1 - z0);
+    let ok = null;
+    for (const a of [0.12, 0.02, -0.08, -0.18]) {
+      const q0 = F.zF + a, q1 = q0 + 0.34, c0 = hit(0, q0), c1 = hit(0, q1), cm = hit(0, (q0 + q1) / 2), l = hit(-0.2, (q0 + q1) / 2), r = hit(0.2, (q0 + q1) / 2);
+      if ([c0, c1, cm, l, r].some((v) => v === null)) { F.ventWhy = `no hood under the panel (${[c0, c1, cm, l, r].map((v) => (v === null ? '-' : v.toFixed(2))).join(' ')})`; continue; }
+      if (Math.abs(l - cm) > 0.06 || Math.abs(r - cm) > 0.06 || Math.abs(cm - (c0 + c1) / 2) > 0.04) { F.ventWhy = `hood too curved here (${[c0, cm, c1, l, r].map((v) => v.toFixed(3)).join(' ')})`; continue; }
+      ok = [q0, q1, c0, c1]; break;
+    }
+    if (!ok) return null;
+    [z0, z1] = ok; const [, , c0, c1] = ok; hz = (z) => c0 + (c1 - c0) * (z - z0) / (z1 - z0);
   }
   const y0 = hz(z0), y1 = hz(z1); if (!(y0 > 0.4 && y1 > 0.4) || Math.abs(y1 - y0) > 0.25) return null;
   const G = new THREE.Group(), w = 0.46, len = z1 - z0; G.name = 'mod_vent';

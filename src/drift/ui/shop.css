@@ -181,6 +181,12 @@
 #ui .ms-tab.on > span { color: #fff; }
 #ui .ms-tab.focus:not(.on) { background: rgba(255, 45, 85, 0.18); border-color: var(--acc); }
 #ui .ms-tab.focus > span { color: #fff; }
+/* the results' REP card */
+.rs-rep .tot b { color: var(--gold); }
+.rs-repbar { height: 0.35rem; margin-top: 0.35rem; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+.rs-repbar u { display: block; height: 100%; background: linear-gradient(90deg, #ffcf4a, #ff9f2e); }
+.rs-rep p { margin: 0.4rem 0 0; font-weight: 600; font-size: 0.72rem; color: var(--gold); }
+.rs-rep.up .k { color: var(--gold); }
 /* the build strip over the panel: the car's name, its class, the REP level */
 .ms-build { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
 .ms-build .car { flex: 1 1 100%; min-width: 0; font-weight: 700; font-size: 0.66rem; letter-spacing: 0.26em; color: var(--acc-hi); text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

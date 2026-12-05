@@ -177,7 +177,7 @@ export function paintShopPage(M) {
 export function resultsPay(M, parent, r, before) {
   // [modshop] REP for the run (the money card stays off while the economy is): +n, the level and its bar, LEVEL UP
   if (!ECONOMY_ON) {
-    const R = r && r.rep; if (!R || !PROGRESSION_ON) return null;
+    const R = r && r.rep; if (!R || !PROGRESSION_ON || (!R.n && !R.up)) return null;   // (practice maps earn none: no card)
     const el = h('div', 'rs-pay rs-rep' + (R.up ? ' up' : '')); parent.insertBefore(el, before || null);
     el.innerHTML = `<div class="k">${R.up ? 'LEVEL UP' : 'REPUTATION'}</div><div class="tot"><span>THIS RUN</span><b>+${num(R.n)} REP</b></div>
       <div class="bal"><span>LV ${R.level} · ${esc(R.name)}</span><b>${num(R.rep)}${R.hi !== null ? ` / ${num(R.hi)}` : ''}</b></div><div class="rs-repbar"><u style="width:${(R.frac * 100).toFixed(1)}%"></u></div>${R.up ? `<p>New parts unlocked in the MOD SHOP.</p>` : ''}`;

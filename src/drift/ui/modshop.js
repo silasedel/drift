@@ -89,7 +89,7 @@ export function modShopPage(M, { statsCard, figsFor, tunePage, paintShopPage }) 
     optsEl.innerHTML = ''; if (!row) return;
     const R = ROWS[row], ins = inst(), opts = rowOptions(row, car, I, ins), cur = rowCurrent(row, opts, ins);
     ph.innerHTML = `<i class="ic">${MI(R.icon)}</i><div><b>${esc(R.name)}</b><span>${R.look ? 'Rest on a choice to see it on the car' : 'Rest on a step to compare, choose it to fit'}</span></div>`;
-    note.textContent = '';
+    note.textContent = ''; stats.style.display = R.look ? 'none' : '';   // the looks: the car is the comparison (the class badge still moves)
     if (!cur.exact && cur.mine.length) note.innerHTML = `<b>YOUR BUILD</b> ${cur.mine.map((q) => esc((PART[q] || {}).name || q)).join(' · ')}`;
     optsEl.classList.toggle('swatches', !!opts.some((o) => o.color));
     for (const o of opts) {
@@ -97,7 +97,7 @@ export function modShopPage(M, { statsCard, figsFor, tunePage, paintShopPage }) 
       const lv = Math.max(1, o.tier || 0);
       const el = h('button', 'ms-opt' + (on ? ' on' : '') + (lock ? ' lock' : '') + (o.stock ? ' stock' : ''), optsEl,
         `<i class="ic">${MI(o.stock ? R.icon : o.icon, o.color)}</i><div class="tx"><b>${esc(o.name)}</b>${o.sub ? `<span>${esc(o.sub)}</span>` : ''}</div>`
-        + `<em class="st">${on ? MI('check') + 'FITTED' : lock ? MI('lock') + `LEVEL ${lv} · ${LEVEL_NAMES[lv - 1]}` : o.stock ? '' : esc(TIER_NAMES[o.tier] || '')}</em>${pips(o.pips || 0)}`
+        + `<em class="st">${on ? MI('check') + 'FITTED' : lock ? MI('lock') + `LEVEL ${lv} · ${LEVEL_NAMES[lv - 1]}` : o.stock || R.look ? '' : esc(TIER_NAMES[o.tier] || '')}</em>${pips(o.pips || 0)}`
         + (R.sound && !o.stock && !I.ev ? `<span class="ms-hear" title="Hear it">${MI('speaker')}</span>` : ''));
       el.dataset.nav = ''; el.dataset.opt = o.id; el._key = row + ':' + o.id;
       el._onFocus = () => preview(on ? null : o);
