@@ -1,0 +1,288 @@
+[
+ {
+  "name": "air_compressor",
+  "size": [
+   0.482,
+   0.791,
+   0.984
+  ],
+  "tris": 9998,
+  "bytes": 1173824,
+  "credit": "User download (licensed by the user) (air-compressor; maker name and label painted out)"
+ },
+ {
+  "name": "battery_charger",
+  "size": [
+   0.928,
+   0.36,
+   0.659
+  ],
+  "tris": 7000,
+  "bytes": 1408472,
+  "credit": "User download (licensed by the user) (battery-charger; maker label painted out)"
+ },
+ {
+  "name": "covered_car",
+  "size": [
+   1.789,
+   1.411,
+   4.38
+  ],
+  "tris": 9000,
+  "bytes": 846552,
+  "credit": "Covered Car 1 - Poly Haven covered_car (CC0)"
+ },
+ {
+  "name": "covered_scan",
+  "size": [
+   2.074,
+   1.283,
+   4.462
+  ],
+  "tris": 13431,
+  "bytes": 357132,
+  "credit": "User download (licensed by the user) (sedan car covered with a gray car cloth, 3D scan)"
+ },
+ {
+  "name": "drum",
+  "size": [
+   0.5,
+   0.899,
+   0.501
+  ],
+  "tris": 899,
+  "bytes": 171472,
+  "credit": "Industrial Props Pack 1 (factory-props.zip, Sketchfab) - Southline Models library (user-verified free for any use, Sketchfab download)"
+ },
+ {
+  "name": "fluor_lamp",
+  "size": [
+   0.372,
+   0.12,
+   1.461
+  ],
+  "tris": 2400,
+  "bytes": 406872,
+  "credit": "User download (licensed by the user) (fluorescent-light-fixtures)"
+ },
+ {
+  "name": "gas_bottle",
+  "size": [
+   0.312,
+   1.091,
+   0.312
+  ],
+  "tris": 1200,
+  "bytes": 177508,
+  "credit": "Industrial Props Pack 1 (factory-props.zip, Sketchfab) - Southline Models library (user-verified free for any use, Sketchfab download)"
+ },
+ {
+  "name": "gas_can",
+  "size": [
+   0.242,
+   0.501,
+   0.413
+  ],
+  "tris": 1600,
+  "bytes": 103280,
+  "credit": "Gas Can 1 - Southline Models library"
+ },
+ {
+  "name": "hand_truck",
+  "size": [
+   0.589,
+   1.231,
+   0.53
+  ],
+  "tris": 2400,
+  "bytes": 207728,
+  "credit": "Industrial Props Pack 1 (factory-props.zip, Sketchfab) - Southline Models library (user-verified free for any use, Sketchfab download)"
+ },
+ {
+  "name": "jack_stand",
+  "size": [
+   0.452,
+   0.44,
+   0.454
+  ],
+  "tris": 2400,
+  "bytes": 249248,
+  "credit": "Interior 4 - Open-Top Garage Workshop - Southline Models library (user download)"
+ },
+ {
+  "name": "lift_2post",
+  "size": [
+   4.14,
+   3.7,
+   5.82
+  ],
+  "tris": 13999,
+  "bytes": 1690204,
+  "credit": "User download (licensed by the user) (car-lift)"
+ },
+ {
+  "name": "lockers",
+  "size": [
+   1.386,
+   1.834,
+   0.455
+  ],
+  "tris": 698,
+  "bytes": 279024,
+  "credit": "Industrial Props Pack 1 (factory-props.zip, Sketchfab) - Southline Models library (user-verified free for any use, Sketchfab download)"
+ },
+ {
+  "name": "parts_shelf",
+  "size": [
+   1.895,
+   2.0,
+   0.685
+  ],
+  "tris": 488,
+  "bytes": 583788,
+  "credit": "User download (licensed by the user) (1950s garage car parts shelf; grime toned down)"
+ },
+ {
+  "name": "shelf_low",
+  "size": [
+   1.674,
+   1.113,
+   0.653
+  ],
+  "tris": 2600,
+  "bytes": 644100,
+  "credit": "Industrial Props Pack 1 (factory-props.zip, Sketchfab) - Southline Models library (user-verified free for any use, Sketchfab download)"
+ },
+ {
+  "name": "shelf_tall",
+  "size": [
+   2.185,
+   2.63,
+   0.778
+  ],
+  "tris": 5000,
+  "bytes": 749560,
+  "credit": "Industrial Props Pack 1 (factory-props.zip, Sketchfab) - Southline Models library (user-verified free for any use, Sketchfab download)"
+ },
+ {
+  "name": "shop_door",
+  "size": [
+   2.7,
+   4.32,
+   0.654
+  ],
+  "tris": 1400,
+  "bytes": 1267008,
+  "credit": "User download (licensed by the user) (shop door; shop name and all lettering painted out)"
+ },
+ {
+  "name": "step_ladder",
+  "size": [
+   0.426,
+   1.6,
+   0.799
+  ],
+  "tris": 2999,
+  "bytes": 876192,
+  "credit": "Ladder 1 - Southline Models library"
+ },
+ {
+  "name": "tire",
+  "size": [
+   0.658,
+   0.284,
+   0.661
+  ],
+  "tris": 2400,
+  "bytes": 362780,
+  "credit": "Interior 4 - Open-Top Garage Workshop - Southline Models library (user download)"
+ },
+ {
+  "name": "tire_pile",
+  "size": [
+   0.925,
+   0.62,
+   0.648
+  ],
+  "tris": 6000,
+  "bytes": 398632,
+  "credit": "User download (licensed by the user) (dirty-old-tires)"
+ },
+ {
+  "name": "tire_rack",
+  "size": [
+   1.802,
+   2.0,
+   0.812
+  ],
+  "tris": 1540,
+  "bytes": 571200,
+  "credit": "User download (licensed by the user) (rusty-tire-rack)"
+ },
+ {
+  "name": "tool_cabinet",
+  "size": [
+   1.384,
+   1.05,
+   0.497
+  ],
+  "tris": 8999,
+  "bytes": 1136152,
+  "credit": "User download (licensed by the user) (tool-chest)"
+ },
+ {
+  "name": "top_chest",
+  "size": [
+   0.685,
+   0.652,
+   0.407
+  ],
+  "tris": 5999,
+  "bytes": 800612,
+  "credit": "User download (licensed by the user) (metal-tool-chest, Poly Haven)"
+ },
+ {
+  "name": "trash_can",
+  "size": [
+   0.37,
+   0.82,
+   0.374
+  ],
+  "tris": 1799,
+  "bytes": 192012,
+  "credit": "Interior 4 - Open-Top Garage Workshop - Southline Models library (user download)"
+ },
+ {
+  "name": "turbo",
+  "size": [
+   0.2,
+   0.2,
+   0.171
+  ],
+  "tris": 7999,
+  "bytes": 534580,
+  "credit": "User download (licensed by the user) (basic-turbo-charger)"
+ },
+ {
+  "name": "wall_vent",
+  "size": [
+   0.61,
+   0.61,
+   0.097
+  ],
+  "tris": 374,
+  "bytes": 113920,
+  "credit": "Industrial Props Pack 1 (factory-props.zip, Sketchfab) - Southline Models library (user-verified free for any use, Sketchfab download)"
+ },
+ {
+  "name": "workbench",
+  "size": [
+   2.212,
+   0.939,
+   1.096
+  ],
+  "tris": 3116,
+  "bytes": 394368,
+  "credit": "Industrial Props Pack 1 (factory-props.zip, Sketchfab) - Southline Models library (user-verified free for any use, Sketchfab download)"
+ }
+]

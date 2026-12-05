@@ -1,0 +1,104 @@
+DRIFT WORLD - credits
+
+Car models (private family game; logos and badges removed; real names for identification only)
+
+- Toyota Sprinter Trueno GT-APEX (AE86): Sketchfab, 'Toyota AE86 Sprinter Trueno (Zenki)' (toyota-ae86-sprinter-trueno-zenki.zip). Author/license: not stated in the archive.
+- Nissan 180SX Type X (RPS13): Sketchfab, 'Nissan 180SX (free)' (nissan-180sx-free.zip). Author/license: readme: converted/edited by AutoNGraphic (vk.com/autongraphic); parts from the LossTunes workshop; credits GTAinside, ImVehFT, DK22Pac, MadDriver, Firemonkeys Studios, Need for Speed / Electronic Arts.
+- BMW M3 (E30): Sketchfab, 'Free BMW M3 E30' (free-bmw-m3-e30.zip). Author/license: not stated in the archive.
+- Mazda RX-7 GT-X (FC3S): Sketchfab, '1992 Mazda RX-7 FC3S' (1992-mazda-rx-7-fc3s.zip). Author/license: not stated (texture names refer to Initial D: likely extracted from a game).
+- Toyota GR86 RZ (ZN8, aero kit): Sketchfab, '2023 Toyota GR86 RZ Xeno GT-Spec Aero Kit' (2023-toyota-gr86-rz-xeno-gt-spec-aero-kit.zip). Author/license: not stated (material naming follows a racing game).
+- Subaru BRZ tS: Sketchfab, '2024 Subaru BRZ tS' (2024-subaru-brz-ts.zip). Author/license: not stated (material naming follows a racing game).
+- Nissan Silvia K's Aero (S14 Kouki): Sketchfab, "1998 Nissan Silvia K's Aero (S14)" (1998-nissan-silvia-ks-aero-s14.zip). Author/license: not stated (material naming follows a racing game).
+- Nissan Silvia Spec-R (S15): Sketchfab, 'Nissan Silvia S15 (custom)' (nissan-silvia-s15-custom.zip). Author/license: not stated in the archive.
+- Nissan 350Z (Z33): Sketchfab, 'Nissan 350Z' (nissan-350z.zip). Author/license: not stated (material naming follows a racing game).
+- Mazda RX-7 Type RS (FD3S): Sketchfab, '2010 R Magic FD Armor Mazda RX-7 FD3S' (2010-r-magic-fd-armor-mazda-rx-7-fd3s.zip). Author/license: not stated (material naming follows a racing game).
+- Toyota Supra RZ (A80): Sketchfab, 'Toyota Supra A80 1993' (toyota-supra-a80-1993.zip). Author/license: not stated in the archive.
+- Nissan Skyline GT-R V-spec II (R34): Sketchfab, '2006 Sunline Racing Nissan Skyline GT-R R34' (2006-sunline-racing-nissan-skyline-gt-r-r34.zip). Author/license: not stated (material naming follows a racing game).
+- BMW M3 GTR (E46): Sketchfab, '2005 BMW M3 E46 GTR (NFS Most Wanted)' (2005-bmw-m3-e46-gtr-nfs-most-wanted.zip). Author/license: not stated; the livery is the Need for Speed: Most Wanted (EA) design.
+- Porsche 911 GT3 RS (992): Southline model library, 'Super Car 4 - Rear-Engine Track Coupe' (Models/Cars/Supercars/Super Car 4). Author/license: source and license unknown in Models/catalog.csv.
+- Ferrari F40 (LB-Works): Sketchfab download 'Old Ferrari Lookin Drift Car' (file lb-works_ferrari_f40_-__free.glb) (Old Ferrarri Lookin Drift Car.zip). Author/license: not stated in the archive.
+- Lamborghini Aventador SVJ 63 Roadster: Southline model library, 'Super Car 1 - Italian V12 Roadster' (Models/Cars/Supercars/Super Car 1). Author/license: catalog: 'looks extracted from a racing game; personal use only'.
+- Koenigsegg Jesko Attack: Sketchfab download 'Jesko-Looking Hypercar' (FINAL_MODEL_AT.fbx) (Jesko-Looking Hypercar.zip). Author/license: not stated (material naming follows a racing game).
+
+Car models, second batch [b2]
+
+- Nissan Laurel Medalist Club S (C33): Sketchfab, '1993 Nissan Laurel Drift Custom' (1993 Nissan Laurel Drift Custom.zip). Author/license: not stated; drift livery and sponsor decals replaced by solid paint.
+- Toyota Altezza RS200 (SXE10, TRD): Sketchfab, 'Toyota Altezza TRD' (Toyota_Altezza_TRD_2003.rar). Author/license: not stated in the archive.
+- Nissan Silvia S14 Rocket Bunny: Sketchfab, '2015 Rocket Bunny's Nissan Silvia S14 V2 Boss' (2015-rocket-bunnys-nissan-silvia-s14-v2-boss.zip). Author/license: not stated (material naming follows a racing game).
+- Honda S2000 (AP1, Pandem): Sketchfab, '2018 Honda S2000 Pandem Widebody Kit' (2018-honda-s2000-pandem-widebody-kit.zip). Author/license: not stated (material naming follows a racing game).
+- Nissan Skyline GT-R (R32): Sketchfab, 'Nissan Skyline R32 GT-R' (untitled.zip). Author/license: not stated in the archive.
+- Nissan Skyline GT-R V-spec (R33, Pandem): Sketchfab, '2023 Pandem Nissan Skyline Rocket Bunny R33' (2023-pandem-nissan-skyline-rocket-bunny-r33.zip). Author/license: not stated (material naming follows a racing game).
+- Toyota GR Supra 3.0 (A90, HKS): Sketchfab, '2020 HKS GR Toyota Supra A90' (2020-hks-gr-toyota-supra-a90.zip). Author/license: not stated (material naming follows a racing game).
+- Ford Mustang RTR (S550): Sketchfab, '2015 Ford Mustang RTR' (2015-ford-mustang-rtr.zip). Author/license: not stated (material naming follows a racing game).
+- Chevrolet Corvette ZR1 (C6): Sketchfab, '2012 Chevrolet Corvette C6 ZR1' (GLB). Author/license: not stated (material naming follows a racing game).
+- Nissan GT-R (R35, LB-Works): Sketchfab, '2015 LB-Works Nissan GT-R R35 Ver.1 Wing' (2015-lb-works-nissan-gt-r-r35-ver1-wing.zip). Author/license: not stated (material naming follows a racing game).
+- Tesla Model S Plaid: Sketchfab, '2023 Tesla Model S Plaid' (GLB). Author/license: not stated.
+
+Formula car [f1]
+
+- Grand Prix Car (2011): Sketchfab, '2011 Red Bull RB7' (2011-redbull-rb7.zip, GLB). Author/license: not stated (material naming follows a racing game); team livery, sponsor logos, names, numbers and tire / wheel lettering painted out, shown in plain paint.
+
+EVs, rally and race cars [evrace]
+
+- Hyundai Ioniq 5 N: Sketchfab, '2024 Hyundai Ioniq 5 N' (2024-hyundai-ioniq-5-n.zip). Author/license: not stated (material naming follows a racing game).
+- Porsche Taycan Turbo GT (Weissach package): Sketchfab, '2025 Porsche Taycan Turbo GT Weissach Package' (2025-porsche-taycan-turbo-gt-weissach-package.zip). Author/license: not stated (material naming follows a racing game).
+- Rimac Nevera R: Sketchfab, '2025 Rimac Nevera R' by Ddiaz Design (sketchfab.com/ddiaz-design). License: CC BY-NC-SA 4.0.
+- Lexus LC 500 (Artisan Spirits Black Label GT): Sketchfab, '2017 Lexus LC 500 Artisan Spirits Black Label GT' (2017-lexus-lc-500-artisan-spirits-black-label-gt.zip). Author/license: not stated (material naming follows a racing game).
+- Lancia Delta HF Integrale Evoluzione II: Sketchfab, 'Free Lancia Delta HF Integrale Evo 2' (free-lancia-delta-hf-integrale-evo-2.zip). Author/license: not stated in the archive.
+- Subaru Impreza WRX STI (GD, widebody): Sketchfab, '2006 Subaru Impreza WRX STI NFS Mobile Widebody' (2006-subaru-impreza-wrx-sti-nfs-mobile-widebody.zip). Author/license: not stated (Need for Speed mobile naming).
+- Ford Mustang "Hoonicorn" (1965, V2): Sketchfab, 'Hoonicorn - A tribute to Ken Block (updated)' by Chaserfan (sketchfab.com/Chaserfan). License: CC BY 4.0. Stickers and logos removed.
+- Nissan Z GT4: Sketchfab, '2023 Nissan Z GT4' (2023-nissan-z-gt4.zip). Author/license: not stated (material naming follows a racing game); livery removed.
+- BMW M4 GT3 EVO: Sketchfab, '2025 BMW M4 GT3 EVO (G82)' (2025-bmw-m4-gt3-evo-g82.zip). Author/license: not stated (material naming follows a racing game); decals removed.
+- Mercedes-AMG GT3 (2020 Evo): Sketchfab, '2020 Mercedes-Benz AMG GT3' (2020-mercedes-benz-amg-gt3.zip). Author/license: not stated (material naming follows a racing game); decals removed.
+- Courage LC70 (2006): Sketchfab, 'Courage IC70 2006 | www.vecarz.com' by vecarz (sketchfab.com/heynic). License: CC BY 4.0. Livery removed.
+- Audi R18 TDI (2011): Sketchfab, '2011 Audi R18 Ultra' (2011-audi-r18-ultra.zip, GLB). Author/license: not stated in the archive; livery removed.
+
+Car models, batch A [cA]
+
+- Mazda MX-5 Miata (NA, 1.6): Sketchfab download (mazda-miata-mx-5-na.zip, FBX). Author/license: not stated in the archive.
+- Nissan Fairlady Z432 (PS30): Sketchfab, '1972 Nissan Fairlady Z 432 (Datsun Z432)' (1972-nissan-fairlady-z-432-datsun-z432.zip). Author/license: not stated (material naming follows a racing game).
+- Toyota Mark II Tourer V (JZX100, drift build): Sketchfab, '1995 Toyota Mark II Drift Custom' (toyota-mark-ii-jzx100-drift.zip). Author/license: not stated (game-derived); drift livery and sponsor decals replaced by solid paint.
+- BMW M3 (E36, 3.0): Sketchfab, '1993 BMW M3 Coupe (E36)' (1993-bmw-m3-coupe-e36.zip). Author/license: not stated (material naming follows a racing game).
+- Porsche 911 Turbo 3.0 (930): Sketchfab, 'Free 1975 Porsche 911 930 Turbo' (free-1975-porsche-911-930-turbo.zip). Author/license: not stated in the archive.
+- Ford Mustang Shelby GT500 (2020): Sketchfab, '2020 Ford Mustang Shelby GT500' (2020-ford-mustang-shelby-gt500.zip). Author/license: not stated (material naming follows a racing game).
+- Dodge Viper SRT-10 ACR (2009): Sketchfab, '2009 Dodge Viper ACR' (GLB). Author/license: not stated (material naming follows a racing game).
+
+Car models, batch 3 [c3]
+
+- BMW M4 Competition (G82): download 'BMW M4 2021 v1' (2021-bmw-m4-competition.zip, FBX). Author/license: not stated in the archive.
+- Nissan Fairlady Z / 300ZX Twin Turbo (Z32): download of the Wangan Midnight 'Yamasita' Fairlady Z (nissan-fairlady-z32-yamasita-inital-d-wangan.zip, FBX). Author/license: not stated (game-derived); GT wing, livery colour and emblems removed.
+- Toyota Chaser Tourer V (JZX100): download 'Toyota Chaser' (toyota-chaser.zip, Blender). Author/license: not stated in the archive; its cabin is the Altezza model's interior.
+
+Real-world car specifications: docs/car_specs.json in the project (sources per car).
+
+Driver figure: MPFB2 / MakeHuman human (CC0).
+
+Karst Peaks rock, moss and bridge-stone textures: Poly Haven (polyhaven.com), CC0: aerial_rocks_02, rock_face_03, castle_wall_varriation, stone_wall_04, lichen_rock, mossy_rock.
+Karst Peaks hanging ferns: Fern 1 (Poly Haven fern_02, CC0) from the user's Southline model library.
+
+Career 5-spoke wheels: Southline model library, Rim 1 - Chrome Five-Spoke Rim (Sketchfab download, free for any use).
+
+Vineyard Hills: textures from Poly Haven (CC0: stone_wall, yellow_stone_wall, clay_roof_tiles_02, patterned_clay_plaster, farm_soil) and ambientCG (CC0: LeafSet010). Wine barrel: user library model 'Closed Wooden Wine Barrel' (Sketchfab download, license not stated in the archive).
+
+Mount Koora Circuit [outback]
+
+- Poly Haven (polyhaven.com), CC0: red_laterite_soil_stones, red_sand, aerial_grass_rock, bark_bluegum (textures); namaqualand_cliff_02, namaqualand_boulder_04, namaqualand_boulder_02, dead_tree_trunk_02 (models); qwantani_late_afternoon_puresky (sky).
+- Gum trees: procedural (tools/env/scripts/bl_gum_trees.py).
+- Eucalypts (gum2_*): procedural (tools/env/scripts/bl_gum_trees2.py); bark and leaf textures made from two images the owner generated with ChatGPT (the owner's own images, free to use).
+- Koala: "curious-koala" model (user download, licensed by the user), decimated and re-baked.
+
+Highland Pass textures and sky: Poly Haven (CC0) scans mossy_rock, grass_ground, forest_leaves_02, brown_mud_02, castle_wall_slates, mossy_stone_wall and the HDRI kloppenheim_03_puresky, graded / recoloured.
+Skyreach Valley and Glacier Pass terrain textures: Poly Haven (CC0) scans aerial_rocks_02, gray_rocks and snow_02, graded.
+
+THE RING textures: ambientCG MetalPlates013 and Concrete034 (CC0, ambientcg.com). Gas giant: NASA/JPL/Space Science Institute, Cassini map of Jupiter PIA07782 (public domain).
+THE RING deck plating and machinery: the user's sci-fi floor sections KB014 / KB017 / KB018 and the Free Sci-Fi Kitbash (Sketchfab downloads; author and license not stated in the archives), baked and converted for the game.
+
+
+Older-map polish [polishU]: Airfield control tower: Southline model library, Control Tower 2 - Concrete Shaft Tower With Glass Cab (Sketchfab download, free for any use). Night City brick: Poly Haven red_brick_03 (CC0).
+
+Coastal Cliffs and Skyreach Valley oaks: the user's model library (Oak Tree 1 - Row Of Dense Oaks).
+
+Harbor Yard container trucks: Southline model library, Truck 5 - Long-Nose Semi Tractor (the user's licensed library).
+
+Turbo flutter sounds (flutter_01-03.ogg): "Off Road 4cyl Hybrid Turbo" by garrettgoolsby, Pixabay Content License (pixabay.com/sound-effects/city-off-road-4cyl-hybrid-turbo-249824/).
+Night City facades: Poly Haven (polyhaven.com), CC0: large_sandstone_blocks_01, precast_concrete_wall, white_stucco_02; roll-down shutters from the user's Southline model library (Shutter 1).

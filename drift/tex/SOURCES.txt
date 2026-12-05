@@ -1,0 +1,91 @@
+FULL LOCK environment textures. <name>_col.jpg albedo (sRGB), <name>_nrm.jpg OpenGL normal (+Y up), <name>_arm.jpg (R AO, G roughness, B metalness).
+All derived from the user's Southline library (Models/ = the user's own downloads, public/assets/city/pbr = Poly Haven CC0)
+or generated in code; built by the env-asset pipeline (texlib.py / build_tex.py). tile = metres one repeat was authored for.
+
+asphalt        2048px  tile 4 m  <- Southline roads/asphalt <- Models/Roads/Road 6 (Asphalt Color/Normal/Roughness)  [clean dark race tarmac]
+asphalt_worn   2048px  tile 4 m  <- Poly Haven asphalt_02 (CC0) + Road 6 asphalt fine detail  [grey, cracked]
+asphalt_patch  2048px  tile 8 m  <- composite: asphalt_worn + fresh asphalt patches + tar-sealed cracks (generated)  [patched/repaired road; 8 m tile]
+asphalt_wet    2048px  tile 8 m  <- asphalt (Road 6) darkened + generated damp/puddle roughness mask  [rain-soaked night tarmac; puddles are mirror-smooth (rough 0.03)]
+concrete       2048px  tile 3 m  <- Models/Roads/Road 5 - Overpass With Underpass (Slab)  [cast slab concrete with panel joints: aprons, lot paving, barriers]
+concrete_wall  1024px  tile 3 m  <- Models/Roads/Road 5 - Overpass With Underpass (Skirting)  [board-formed wall concrete (form lines run along U): tunnels, retaining / avalanche walls]
+curb           1024px  tile 2 m  <- generated: red/white kerb paint + tyre rubber over Concrete 3  [U along the track: 1 repeat = 2 m (1 m red + 1 m white); V across the kerb (0..1 = full width, rubber heaviest mid-kerb)]
+paint_line     1024px  tile 2 m  <- generated: worn thermoplastic line paint over asphalt (Road 6)  [white; tint with material.color for yellow. paint_line_mask.jpg = paint coverage (use as alphaMap to lay it over any road)]
+grass          1024px  tile 3 m  <- Models/Roads/Road 11 - Dirt Road Forest Island Scene (Grass Close)  [lush mown/meadow green]
+grass_dry      1024px  tile 3 m  <- Southline ground/grass <- Models/Textures/Grass Cards 3 (Top Seamless)  [straw / autumn verge grass]
+dirt           1024px  tile 3 m  <- Poly Haven forest_ground_04 (CC0)  [brown stony soil]
+gravel         1024px  tile 2 m  <- Poly Haven gravel_floor (CC0)  [fine run-off gravel]
+sand           1024px  tile 3 m  <- Poly Haven coast_sand_01 (CC0)  [natural beach / desert sand]
+forest_floor   1024px  tile 3 m  <- Poly Haven forest_leaves_02 (CC0)  [leaf + twig litter]
+rock           1024px  tile 6 m  <- Models/Roads/Road 11 - Dirt Road Forest Island Scene (Tall Cliff)  [grey fractured cliff, strata run horizontally in U]
+rock_red       1024px  tile 6 m  <- Models/Roads/Road 11 - Dirt Road Forest Island Scene (Rock Sloped), recoloured  [red sandstone]
+snow           1024px  tile 4 m  <- generated (packed snow height field) + Poly Haven coast_sand_01 grain  [albedo ~0.8 linear: keep exposure in mind]
+metal_rail     1024px  tile 1 m  <- generated galvanised steel (spangle + streaks), grime detail from Poly Haven corrugated_iron  [metalness 1: needs scene.environment]
+rust           1024px  tile 2 m  <- Models/Roads/Road 4 - Road Bridge Over Dirt (Metal01)  [heavy flaking rust]
+container      1024px  tile 1.8 m  <- Poly Haven container_side (CC0), paint desaturated  [neutral light-grey paint so material.color tints it any livery; corrugations run vertically (V up)]
+deck           2048px  tile 2 m  <- Poly Haven metal_plate (CC0) recoloured to dark steel + generated plate seams/bolts  [diamond tread plate, four 1 m plates per tile; metalness 1: needs scene.environment]
+grass_cards.png  2048 RGBA atlas (strips / clumps / weeds / blades; cells in src/drift/assets.js GRASS_CARDS) <- Southline ground/grass_cards.png (Models/Textures/Grass Cards 1-4)
+
+Terrain layer sets (tools/env/scripts/build_ground.py). Each also has <name>_h.jpg (height, used for height-blended layer transitions);
+rock, rock_red, grass, grass_dry, dirt, gravel, sand, forest_floor, snow, concrete, concrete_wall got an _h.jpg integrated from their normal maps.
+scree          1024px  tile 3 m  <- Models/Roads/Road 11 - Dirt Road Forest Island Scene (Broken Rocks)  [grey talus / broken rock under cliffs]
+scree_red      1024px  tile 3 m  <- Broken Rocks (Road 11), recoloured to red sandstone  [red sandstone talus / rubble]
+verge          1024px  tile 3 m  <- Models/Roads/Road 11 - Dirt Road Forest Island Scene (Ground Dirt)  [bare earth with dry tufts: verges, under trees]
+gravel_pale    1024px  tile 2.5 m  <- Models/Textures/Dirt 1 - Pale Gray Gravelly Dirt + Poly Haven gravel_floor aggregate (CC0)  [pale crushed-stone road shoulder]
+earth_cracked  1024px  tile 3.5 m  <- Poly Haven cracked_concrete (CC0) recoloured to dry clay + coast_sand grain  [sun-baked cracked clay pan]
+concrete_cracked 1024px  tile 3.5 m  <- Poly Haven cracked_concrete (CC0)  [old cracked apron concrete]
+sand_ripple    1024px  tile 4 m  <- generated wind ripples + Poly Haven coast_sand_01 grain (CC0)  [wind-rippled drift sand]
+snow_dirty     1024px  tile 3 m  <- generated (plow-thrown clumps + road grit; grit pattern from Poly Haven gravel_floor)  [plowed roadside snow, gritty and grey]
+hull           1024px  tile 4 m  <- generated: ceramic-coated hull plates, joints, recessed fasteners, bare service plates  [pale station hull plating]
+
+Red Rock layer sets (tools/env/scripts/build_redrock_tex.py; Poly Haven scans, CC0, from the user's other projects):
+navajo_cliff   1024px  tile 8 m  <- Poly Haven cliff_side, recoloured to Navajo / Wingate orange-red  [layered sandstone cliff, beds along U]
+desert_pave    1024px  tile 3 m  <- Poly Haven dry_ground_rocks, warmed  [desert pavement]
+mud_cracked    1024px  tile 3.5 m  <- Poly Haven mud_cracked_dry_03, warmed  [cracked clay pans]
+desert_gravel  1024px  tile 2.4 m  <- Poly Haven rock_04  [coarse grit, road shoulders]
+
+Karst Peaks v2 (tools/env/scripts/build_karst_tex2.py; Poly Haven CC0, https://polyhaven.com/a/<name>, 4K/2K JPG sources) [karstv2]:
+karst_rock     2048px  tile 16 m (biplanar, anti-tiled)  <- Poly Haven aerial_rocks_02 (4K), moss toned to a damp deep green  [the pillars: macro layer]
+karst_rockd    2048px  tile 3.6 m (near only)            <- Poly Haven rock_face_03, neutral grey  [the pillars: close-up detail layer]
+karst_cliff    1024px  terrain layer 0        <- aerial_rocks_02 at terrain size (+ _h from its displacement)  [the massif faces]
+karst_lichen   1024px                          <- Poly Haven lichen_rock, darkened  [wet streaks on the pillars] (build_karst_tex.py)
+karst_moss     1024px                          <- Poly Haven mossy_rock  [moss on ledges and toward the damp foot] (build_karst_tex.py)
+karst_stone    2048px  tile 4.2 m             <- Poly Haven castle_wall_varriation, rust toned to grey-green  [the arch's spandrels, gate walls]
+karst_ashlar   2048px  tile 2.4 m             <- Poly Haven stone_wall_04, weathered grey granite  [voussoirs, coping, balustrades, curbs]
+
+Vineyard Hills [vine] (downloaded Dec 5 2026 to /Users/silasedel/dw_overnight/downloads/vine, all CC0):
+vine_stone     1024px  tile 2.2 m  <- Poly Haven stone_wall (https://polyhaven.com/a/stone_wall)  [dry-stone rubble walls]
+vine_ashlar    1024px  tile 2.6 m  <- Poly Haven yellow_stone_wall (https://polyhaven.com/a/yellow_stone_wall)  [warm limestone blocks]
+vine_roof      1024px  tile 2.2 m  <- Poly Haven clay_roof_tiles_02 (https://polyhaven.com/a/clay_roof_tiles_02)  [terracotta coppi]
+vine_plaster   1024px  tile 3 m    <- Poly Haven patterned_clay_plaster (https://polyhaven.com/a/patterned_clay_plaster)  [lime plaster, tinted per building]
+vine_soil      1024px  tile 3 m    <- Poly Haven farm_soil (https://polyhaven.com/a/farm_soil), _h from its displacement  [worked vineyard earth]
+vine_leaf2_col.png / _nrm.jpg  1024px atlas v2 <- ambientCG LeafSet010 (CC0) leaves composited see-through with grapes; stocks and cordon generated; inter-row ground from Poly Haven farm_soil + grass_dry (worked soil under the row, dry grass and tractor ruts between)
+vine_cypress2_col.png / _nrm.jpg  512px card <- generated (fine scale-leaf sprays packed into a feathered clump) [Italian cypress foliage]
+vine_olive_col.png / _nrm.jpg    512px card <- generated (narrow lanceolate leaves, dark tops, silver undersides) [olive foliage]
+vine_flowers2_col.png  1024x256, 8 cells <- generated (single stems: poppies / chamomile / yellow / violet, a few blades) [verge wildflowers]
+vine_edge_col.png     1024x128 <- generated (dust and grit, crumbled edge alpha) [road edge wear, also used on the Proving Ground]
+Mount Koora layer sets [outback] (tools/env/scripts/build_outback_tex.py; Poly Haven, CC0, downloaded Dec 5 2026 from polyhaven.com):
+red_earth      1024px  tile 3.2 m  <- Poly Haven red_laterite_soil_stones, graded darker  [red laterite with ironstone gravel]
+red_dust       1024px  tile 3.6 m  <- Poly Haven red_sand  [fine red bulldust: cover / litter]
+gold_grass     1024px  tile 3.0 m  <- Poly Haven aerial_grass_rock, graded to sun-cured gold  [dry grass over stony ground]
+Highland Pass sets (tools/env/scripts/build_highland_tex.py; Poly Haven scans, CC0, https://polyhaven.com, 2K JPG downloads) [highland]:
+hl_rock        1024px  tile 7 m    <- Poly Haven mossy_rock (CC0)  [grey gneiss, lichen, moss: crags and road cuts]
+hl_grass       1024px  tile 2.6 m  <- Poly Haven grass_ground (CC0), graded to tawny moor grass
+hl_heather     1024px  tile 2.8 m  <- Poly Haven forest_leaves_02 (CC0), recoloured to ling heather
+hl_peat        1024px  tile 3 m    <- Poly Haven brown_mud_02 (CC0)  [black-brown peat]
+hl_drystone    2048px  tile 2.5 m  <- Poly Haven castle_wall_slates (CC0), lime joints darkened to dry gaps  [dry-stone walling]
+hl_mossstone   2048px  tile 3 m    <- Poly Haven mossy_stone_wall (CC0)  [dark mossy rubble masonry]
+../art/sky_highland.jpg 2048x1024 <- Poly Haven HDRI kloppenheim_03_puresky (CC0) tonemapped JPG, re-projected (sun 59 -> 30 deg) and graded
+Photoreal pass on the older nature maps [polishN] (tools/env/scripts/build_polish_tex.py; Poly Haven scans, CC0, 2K JPG,
+downloaded Dec 5 2026 to /Users/silasedel/dw_overnight/downloads/polishN/raw):
+vl_cliff       1024px  tile 8.5 m  <- Poly Haven aerial_rocks_02 (https://polyhaven.com/a/aerial_rocks_02), moss pulled to autumn olive  [Skyreach Valley walls: jointed granite, moss in the joints]
+vl_scree       1024px  tile 3 m    <- Poly Haven gray_rocks (https://polyhaven.com/a/gray_rocks)  [angular grey talus, river bars]
+gp_snow        1024px  tile 3.6 m  <- the old generated snow albedo + Poly Haven snow_02 (https://polyhaven.com/a/snow_02) normal / height / roughness  [Glacier Pass snow with real wind-packed relief]
+ringdeck       2048px  tile 16 m  <- ambientCG MetalPlates013 (CC0, https://ambientcg.com/view?id=MetalPlates013) + generated plates, paint wear, grates, hazard paint, oil and tire marks (tools/env/scripts/build_ring_tex.py)  [THE RING deck]
+ringwall       2048px  tile 12 m  <- ambientCG Concrete034 (CC0, https://ambientcg.com/view?id=Concrete034) + generated plating, seams, grime streaks (build_ring_tex.py)  [THE RING walls]
+# [polishU] Night City polish
+city_brick     2048px  tile 2.2 m  <- Poly Haven red_brick_03 (CC0), https://polyhaven.com/a/red_brick_03 (2K JPG: diff, nor_gl, arm; normal / arm at 1024px)  [the shop rows' back buildings]
+city_facade_alb / city_facade_nrm  [cityv2] Night City's procedural facades: vertical strips of 1024 px layers, loaded as texture arrays (src/drift/city_facade.js)
+  alb layers: 0 city_brick (Poly Haven red_brick_03, CC0, above) | 1 Poly Haven large_sandstone_blocks_01 (CC0) https://polyhaven.com/a/large_sandstone_blocks_01
+              2 Poly Haven precast_concrete_wall (CC0) https://polyhaven.com/a/precast_concrete_wall | 3 Poly Haven white_stucco_02 (CC0) https://polyhaven.com/a/white_stucco_02
+              4 / 5 the user's Southline library: public/assets/models/shops/shutter_plain.webp, shutter_graffiti.webp (<- Models/Storefronts/Shutter 1)
+  nrm layers: 0-3 the same four materials' OpenGL normal maps (1k)
