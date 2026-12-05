@@ -1023,7 +1023,7 @@ export async function dressRing(level, A, put, at, rng) {
   // [ring5] the destroyers' library paint is a dark navy grey with no specular at all (KHR_materials_specular 0, roughness 1):
   // under the station's light they read as black cut-outs. Lighter, satin paint that takes the interior's reflections, and a
   // little of their own texture as glow (floodlit hulls)
-  await ringInstances(level, root, 'navy_destroyer', shipList, { glow: 0.16, glowColor: 0xe8eef6, mat: (m) => { m.color.setScalar(1.7); m.roughness = 0.55; m.metalness = 0.25; if ('specularIntensity' in m) m.specularIntensity = 0.6; m.envMapIntensity = 1.3; } });
+  await ringInstances(level, root, 'navy_destroyer', shipList, { glow: 0.3, glowColor: 0xe8eef6, mat: (m) => { m.color.setScalar(2.5); m.roughness = 0.55; m.metalness = 0.25; if ('specularIntensity' in m) m.specularIntensity = 0.6; m.envMapIntensity = 1.3; } });
   // library models: low-rise blocks in the park, works buildings and water towers at the reactor
   { const byKind = {}; for (const [x, z, fr, name] of thin(libSpots, 8)) { const yw = R() < 0.5 ? 0 : Math.PI / 2; if (isPark(x)) continue; (byKind[name] || (byKind[name] = [])).push([x, Y0 - 0.05, z, yw, name === 'water_tower' ? 1.6 : name === 'factory_plant' ? 0.8 : 1]); }   // [ring5] the park's own layout replaces its scattered blocks
     for (const name in byKind) await ringInstances(level, root, name, byKind[name], { glow: 0, bucket: 1200 }); }
@@ -1072,6 +1072,7 @@ export async function dressRing(level, A, put, at, rng) {
     for (const c of chs) { const L = runs[runs.length - 1]; if (L && L[1] === c - 1) L[1] = c; else runs.push([c, c]); }
     const spans = runs.map(([a, b]) => [X0 + a * CLc, X0 + (b + 1) * CLc]);
     const okRoad = (x, z, need) => dRoad(x, z) > need && !inBulk(x, 6) && !nearSpoke(x, z, 4);
+    const clearRect = (q, need) => { for (let x = q[0]; x <= q[2] + 0.1; x += 4) for (let z = q[1]; z <= q[3] + 0.1; z += 4) if (!okRoad(Math.min(x, q[2]), Math.min(z, q[3]), need)) return false; return true; };   // the whole forecourt stays behind the barriers
 
     // ---- towers in rows along both sides of both streets, on paved forecourts
     const TW5 = [['tower_glass', 61, 44, 3], ['tower_ribbed', 70, 43, 2], ['tower_slim', 67, 51, 2], ['tower_dark', 60, 52, 2], ['tower_blue', 60, 51, 1], ['bld_off11', 56, 40, 3], ['bld_off7', 43, 43, 2], ['bld_off6', 32, 33, 2], ['bld_hotel', 68, 45, 2], ['bld_gridtower', 61, 97, 1]];
@@ -1081,7 +1082,7 @@ export async function dressRing(level, A, put, at, rng) {
       for (let x = xa + r5(5, 40); x < xb - 30;) {
         const T = pickTw(), rot = R5() < 0.5, fw = rot ? T[2] : T[1], fd = rot ? T[1] : T[2];
         const cx = x + fw / 2, cz = l + sg * (SWO + FC + fd / 2), q = [cx - fw / 2 - FC, cz - fd / 2 - FC, cx + fw / 2 + FC, cz + fd / 2 + FC];
-        const fits = cz - fd / 2 > ZW + 50 && cz + fd / 2 < ZO - 26 && q[2] < xb && [[q[0], q[1]], [q[2], q[1]], [q[0], q[3]], [q[2], q[3]], [cx, cz], [cx, q[1]], [cx, q[3]], [q[0], cz], [q[2], cz]].every(([a, b]) => okRoad(a, b, 12)) && !inRect(cx, cz, Math.max(fw, fd) / 2 + 12);
+        const fits = cz - fd / 2 > ZW + 50 && cz + fd / 2 < ZO - 26 && q[2] < xb && [[q[0], q[1]], [q[2], q[1]], [q[0], q[3]], [q[2], q[3]], [cx, cz], [cx, q[1]], [cx, q[3]], [q[0], cz], [q[2], cz]].every(([a, b]) => okRoad(a, b, 12)) && !inRect(cx, cz, Math.max(fw, fd) / 2 + 12) && clearRect(q, 8);
         if (fits && (parkTowers.length < (lite ? 28 : 46))) { parkTowers.push({ name: T[0], x: cx, z: cz, fw, fd, yaw: rot ? Math.PI / 2 : 0, front: -sg }); rects.push(q); x += fw + r5(24, 70); }
         else x += r5(14, 30);
       }
@@ -1124,14 +1125,14 @@ export async function dressRing(level, A, put, at, rng) {
     };
     // groves: clusters of trees with shrubs, ferns and junipers under them; their ground darkens (leaf shade)
     const groves = [];
-    for (const [xa, xb] of spans) for (let x = xa + r5(10, 40); x < xb; x += r5(38, 70)) for (let k = 0, nk = 1 + (R5() * 2.4 | 0); k < nk; k++) {
+    for (const [xa, xb] of spans) for (let x = xa + r5(10, 30); x < xb; x += r5(24, 44)) for (let k = 0, nk = 1 + (R5() * 2.6 | 0); k < nk; k++) {
       const z = R5() < 0.72 ? r5(-132, 132) : R5() < 0.5 ? r5(ZW + 62, -166) : r5(166, ZO - 44), rad = r5(11, 24), gx = x + r5(-20, 20);
       if (okRoad(gx, z, 15) && samp(FL, gx, z) > 4 && !inRect(gx, z, 4)) groves.push([gx, z, rad]);
     }
     const shade = (x, z) => { let s = 0; for (const [gx, gz, r] of groves) { const dx = wrapD(x - gx), dz = z - gz; if (Math.abs(dx) < r + 8 && Math.abs(dz) < r + 8) s = Math.max(s, 1 - sst(r * 0.55, r + 7, Math.hypot(dx, dz))); } return s; };
     const TREES5 = [['oak_big', 2, 1.0, 1.5], ['oak', 1.6, 0.95, 1.4], ['city_oak_b', 2, 1.1, 1.6], ['city_lime', 2, 1.1, 1.5], ['birch_autumn', 1.4, 1.0, 1.4], ['city_oak', 1.5, 1.1, 1.5], ['pine_a', 0.5, 0.7, 1.0]];
     const trTot = TREES5.reduce((a, m) => a + m[1], 0), pickTree = () => { let r = R5() * trTot; for (const m of TREES5) { r -= m[1]; if (r <= 0) return m; } return TREES5[0]; };
-    const cap = lite ? 200 : 430;
+    const cap = lite ? 220 : 560;
     for (const [gx, gz, rad] of groves) {
       const n = Math.round(rad * rad / 26), mine = [];
       for (let k = 0; k < n * 3 && mine.length < n && parkTrees.length < cap; k++) {
@@ -1273,7 +1274,12 @@ export async function dressRing(level, A, put, at, rng) {
       for (let k = 0; k < 6; k++) { const a = k * TAU / 6 + 0.2; parkBenches.push([x + Math.cos(a) * (r - 2.2), Y0 - 0.1, z + Math.sin(a) * (r - 2.2), -a, 1]); }
       for (let k = 0; k < 4; k++) { const a = k * TAU / 4 + 1.2; parkLamps.push([x + Math.cos(a) * (r - 0.8), z + Math.sin(a) * (r - 0.8)]); }
     }
-    // flower beds along the promenades and at the cross paths' ends
+    // flower beds along the paths (long kidney beds beside them) and at the cross paths' ends
+    for (const pa of paths) if (!pa.pave) for (let i = 12; i < pa.pts.length - 12; i += 26 + (R5() * 18 | 0)) {
+      const p = pa.pts[i], q = pa.pts[i + 1], dx = q[0] - p[0], dz = q[1] - p[1], dl = Math.hypot(dx, dz) || 1, sd = R5() < 0.5 ? -1 : 1, off = pa.w / 2 + 4.2;
+      const cx = p[0] - dz / dl * off * sd, cz = p[1] + dx / dl * off * sd; if (!okRoad(cx, cz, 14) || inRect(cx, cz, 4)) continue;
+      const B = new Part(), a = Math.atan2(dz, dx) + (sd > 0 ? Math.PI / 2 : -Math.PI / 2); bed(B, 0, 0, a - 0.55, a + 0.55, 1.2, 4.4); W.emit(B, frame(cx - Math.cos(a) * 2.8, Y0, cz - Math.sin(a) * 2.8, 1, 0));
+    }
     for (const pa of paths) if (!pa.pave) for (const e of [0, pa.pts.length - 1]) { const [x, z] = pa.pts[e]; if (okRoad(x, z, 18) && !inRect(x, z, 6)) { const B = new Part(), sg = e ? 1 : -1; bed(B, 0, 0, -1.1, 1.1, 3.2, 6.4); bed(B, 0, 0, Math.PI - 1.1, Math.PI + 1.1, 3.2, 6.4); W.emit(B, frame(x, Y0, z, 1, 0)); } }
     // ponds: still water, a stone edge, reeds and shrubs round the bank
     for (const [x, z, rad] of ponds) {
@@ -1322,9 +1328,10 @@ export async function dressRing(level, A, put, at, rng) {
     const BX = 5, BR = 6, BL = BX * 6.4, BW = BR * 2.6, PX = BL + 9, PZ = BW + 13;   // block: 5 bays of 6.4 m along x, 6 rows of 2.6 m across
     const near = [], far = [], rtg2 = [], masts = [], blocks = [];
     const paint = (k) => ({ col: k, skip: '-y-x+x-z+z' });
-    for (let zc = ZW + 70; zc < ZO - 24; zc += PZ) for (let xc = xa + BL / 2; xc < xb; xc += PX) {
+    for (let zc = ZW + 70; zc < ZO - 50; zc += PZ) for (let xc = xa + BL / 2; xc < xb; xc += PX) {
       const cs = [[xc - BL / 2 - 2, zc - BW / 2 - 2], [xc + BL / 2 + 2, zc - BW / 2 - 2], [xc - BL / 2 - 2, zc + BW / 2 + 2], [xc + BL / 2 + 2, zc + BW / 2 + 2], [xc, zc]];
       if (!cs.every(([x, z]) => okR(x, z, 12)) || nearShip(xc, zc, BW / 2 + 12)) continue;
+      { let ok = true; for (let x = xc - BL / 2 - 2; x <= xc + BL / 2 + 2 && ok; x += 4) for (let z = zc - BW / 2 - 2; z <= zc + BW / 2 + 2; z += 4) if (dTrack(x, z) < 10) { ok = false; break; } if (!ok) continue; }
       const dmin = Math.min(...cs.map(([x, z]) => dTrack(x, z)));
       if (dmin > 175 && R6() < 0.75) continue;                                                     // dense along the road, thinning out away from it
       blocks.push([xc, zc]);
