@@ -76,6 +76,15 @@ Object.assign(TEX_SETS, {
   koora_cliff: { tile: 8, px: 1024, h: true },   // weathered grey-buff sandstone with ochre bands and seep streaks (navajo_cliff regraded)
   koora_scree: { tile: 3.4, px: 1024, h: true },   // grey-brown sandstone rubble (scree_red regraded)
 });
+// [highland] Highland Pass sets (tools/env/scripts/build_highland_tex.py, Poly Haven scans, CC0)
+Object.assign(TEX_SETS, {
+  hl_rock: { tile: 7, px: 1024, h: true },   // grey gneiss with lichen and moss (mossy_rock)
+  hl_grass: { tile: 2.6, px: 1024, h: true },   // tawny moor grass (grass_ground, graded)
+  hl_heather: { tile: 2.8, px: 1024, h: true },   // ling heather: woody brown, dull plum, faded bloom (forest_leaves_02, recoloured)
+  hl_peat: { tile: 3, px: 1024, h: true },   // black-brown peat (brown_mud_02)
+  hl_drystone: { tile: 2.5, px: 2048 },   // dry-stone walling, no mortar (castle_wall_slates, joints darkened)
+  hl_mossstone: { tile: 3, px: 2048 },   // dark mossy rubble masonry (mossy_stone_wall)
+});
 
 const texLoader = new THREE.TextureLoader();
 const baseTex = new Map();   // url → Promise<Texture | null>

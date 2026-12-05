@@ -203,3 +203,11 @@ All CC0 from Poly Haven (polyhaven.com), downloaded Dec 5 2026; build scripts in
 - Gum trees `gum_a`, `gum_b`, `gum_c` and the dead stag `gum_dead`: procedural (`bl_gum_trees.py`); bark from bark_bluegum, recoloured; leaf sprays painted by `build_outback_tex.py`.
 - Rocks and logs `koora_outcrop`, `koora_boulder`, `koora_slab`, `koora_log` (`bl_outback_rocks.py`): namaqualand_cliff_02, namaqualand_boulder_04, namaqualand_boulder_02, dead_tree_trunk_02, decimated.
 - Sky `public/drift/art/sky_outback.jpg`: qwantani_late_afternoon_puresky (tonemapped JPG), sun moved to the centre column.
+
+## Highland Pass (Dec 5) — `tools/env/scripts/build_highland_tex.py` [highland]
+
+All textures are graded / recoloured from Poly Haven scans (CC0, https://polyhaven.com), 2K JPG downloads:
+- `hl_rock` (terrain crags): mossy_rock. `hl_grass` (tawny moor grass): grass_ground. `hl_heather` (ling heather, recoloured): forest_leaves_02. `hl_peat`: brown_mud_02.
+- `hl_drystone` (dry-stone dykes, bridge copings; the lime joints darkened to dry gaps): castle_wall_slates. `hl_mossstone` (bridge walls, castle, bothy): mossy_stone_wall.
+- `public/drift/art/sky_highland.jpg`: the Poly Haven HDRI kloppenheim_03_puresky (CC0), tonemapped JPG, re-projected (sun to 30 deg) and graded.
+- Sheep, castle ruin, bothy, bridges and dykes are procedural geometry (`src/drift/dress_highland.js`); trees, boulders and the fern (bracken) are existing props.

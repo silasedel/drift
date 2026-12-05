@@ -58,3 +58,11 @@ Mount Koora layer sets [outback] (tools/env/scripts/build_outback_tex.py; Poly H
 red_earth      1024px  tile 3.2 m  <- Poly Haven red_laterite_soil_stones, graded darker  [red laterite with ironstone gravel]
 red_dust       1024px  tile 3.6 m  <- Poly Haven red_sand  [fine red bulldust: cover / litter]
 gold_grass     1024px  tile 3.0 m  <- Poly Haven aerial_grass_rock, graded to sun-cured gold  [dry grass over stony ground]
+Highland Pass sets (tools/env/scripts/build_highland_tex.py; Poly Haven scans, CC0, https://polyhaven.com, 2K JPG downloads) [highland]:
+hl_rock        1024px  tile 7 m    <- Poly Haven mossy_rock (CC0)  [grey gneiss, lichen, moss: crags and road cuts]
+hl_grass       1024px  tile 2.6 m  <- Poly Haven grass_ground (CC0), graded to tawny moor grass
+hl_heather     1024px  tile 2.8 m  <- Poly Haven forest_leaves_02 (CC0), recoloured to ling heather
+hl_peat        1024px  tile 3 m    <- Poly Haven brown_mud_02 (CC0)  [black-brown peat]
+hl_drystone    2048px  tile 2.5 m  <- Poly Haven castle_wall_slates (CC0), lime joints darkened to dry gaps  [dry-stone walling]
+hl_mossstone   2048px  tile 3 m    <- Poly Haven mossy_stone_wall (CC0)  [dark mossy rubble masonry]
+../art/sky_highland.jpg 2048x1024 <- Poly Haven HDRI kloppenheim_03_puresky (CC0) tonemapped JPG, re-projected (sun 59 -> 30 deg) and graded

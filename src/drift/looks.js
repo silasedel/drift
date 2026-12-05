@@ -252,6 +252,18 @@ const SHADE = {
   heights: { hemiSky: 0xa8b2c2, hemiGround: 0x8e8c8a, envSat: 0.42, envTint: [0.97, 0.99, 1.02], shadowTint: [-0.001, 0.0, 0.003] },
 };
 for (const k in SHADE) if (LOOKS[k]) Object.assign(LOOKS[k], SHADE[k]);
+// [highland] Highland Pass: a moody autumn afternoon in the West Highlands. A heavy slate cloud deck torn open round the sun
+// (sky_highland.jpg), the sun low in the south over the loch so it throws shafts through the gaps and down the glen, cool
+// grey-blue air with real depth, mist hanging on the high ground, a damp sheen on the tarmac (visual only), muted colour
+if (!legacy) LOOKS.highland = { ...NEUTRAL, sunDir: sun(8, 27), sunIntensity: 5.6, sunColor: 0xffe4c0, ambient: 0.95, hemiSky: 0x93a2b6, hemiGround: 0x5a4a3e, envIntensity: 0.5,
+  envTint: [0.93, 0.98, 1.05], envSat: 0.5, panoYaw: 0, panoLift: 0, panoSat: 0.95, panoGain: 0.78, panoDrift: 0.0002, sunOverPano: 0.5, sunOverGlow: 0.6,
+  cloudOver: 0.5, cloudOverScale: 1.3, cloudOverSpeed: 0.006, skyCloudLit: 0xf2ece4, skyCloudDark: 0x5c6472, skyAureole: 0.4, skyAureoleW: 9,
+  fogColor: 0x76859a, fogSun: 0xdcd2c0, fogDensity: 0.00014, fogFalloff: 0.006, fogUniform: 0.00004, fogSunAmt: 1.1, fogSunPow: 7, fogMax: 0.7,
+  mist: 0.0012, mistFall: 0.03, mistBase: -30, mistColor: 0x9aa6b2, haze: 1.5, hazeIso: 0.16, hazeNoise: 0.5, hazeNoiseScale: 30, hazeWind: [1.4, 0.5],
+  sunRays: 1.9, rayAir: 220, bloom: [0.1, 0.7, 1.0], bloomClamp: 14, flare: 0.5, flareStreak: 0.4,
+  exposure: 0.8, ae: 0.35, aeRef: 0.12, aeMin: 0.6, aeMax: 1.7, contrast: 1.15, saturation: 0.96, vibrance: 0.08, lookSat: 1.1,
+  shadowTint: [-0.003, 0.0, 0.008], highTint: [0.01, 0.006, -0.002], whiteBalance: [0.97, 0.99, 1.04], roadWear: 0.45, roadTone: 0.66, roadGloss: 0.55, roadWet: 0.4, sharpen: 0.14,
+  fogFromSky: 0.8, probeSat: 0.5, probeGain: 0.85, farShadowExtent: 380 };
 export { sun as sunDirection };
 if (!legacy) LOOKS.pg = { ...NEUTRAL, ...PG_LOOK, sunDir: sun(40, 50) };   // [pg] Proving Ground (maps_pg.js)
 if (!legacy) LOOKS.vine = { ...NEUTRAL, ...VINE_LOOK, sunDir: sun(-62, 17) };   // [vine] Vineyard Hills (maps_vine.js)
