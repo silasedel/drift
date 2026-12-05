@@ -9,7 +9,7 @@
 // runs in the channel the channel's walls hold it sideways (up to a limit), so the car pivots round the inside wheels and
 // comes round tighter and faster. A wheel that arrives with too much sideways speed is thrown out (a bump and a hop).
 // The Staircase (tag 'stair'): five switchbacks; consecutive ones drifted in one chain pay DOUBLE / TRIPLE / QUAD SWITCHBACK, STAIRCASE MASTER.
-// The dam (tag 'dam'): the road runs straight onto a 3.8 m concrete crest with nothing at its edges (off it is into the
+// The dam (tag 'dam'): the road runs straight onto a 4.5 m concrete crest with nothing at its edges (off it is into the
 // reservoir or down the face: the water fall respawn); drifting most of the way across pays DAM DRIFT.
 import * as THREE from 'three';
 import { chainCompile } from '../run/atmos.js';
@@ -17,13 +17,43 @@ import { instProp } from './dress_kit.js';
 
 const STAIR_TIERS = { 2: ['DOUBLE SWITCHBACK', 300], 3: ['TRIPLE SWITCHBACK', 600], 4: ['QUAD SWITCHBACK', 1000], 5: ['STAIRCASE MASTER', 1600] };   // consecutive drifted switchbacks
 const STEP = 1.0;   // m: each drop on and off the dam
+const _C8 = new Float64Array(8);
+const CREST_R = 0.12;   // [damfix] m: the radius the crest's (and the steps') top edges are rounded to
+// the crest's section: flat on top, each top edge rounded (a quarter circle of CREST_R) down to the vertical face at +-e
+const crestProf = (e, y0 = 0.014) => {
+  const P = [];
+  for (let k = 0; k <= 4; k++) { const a = Math.PI / 2 * k / 4; P.push([-(e - CREST_R) - CREST_R * Math.cos(a), y0 - CREST_R + CREST_R * Math.sin(a)]); }
+  for (let k = 4; k >= 0; k--) { const a = Math.PI / 2 * k / 4; P.push([e - CREST_R + CREST_R * Math.cos(a), y0 - CREST_R + CREST_R * Math.sin(a)]); }
+  return P;
+};
 // track.post: every 'damdrop' segment lowers the road after its first sample by STEP; road.opts.yRoadAt (dressExtras) holds the
 // upper level to that sample, so the drop is a real step the vertical model flies the car off (game.js airStep)
 export function sculptSteps(tr) {
   tr.steps = [];
   for (const T of (tr.tags || []).filter((g) => g.tag === 'damdrop')) { const i0 = Math.round(T.s0 / tr.ds) + 1; for (let i = i0; i < tr.n; i++) tr.py[i] -= STEP; tr.steps.push({ s: i0 * tr.ds, drop: STEP }); }
   if (tr.bounds) tr.bounds.minY = Math.min(tr.bounds.minY, tr.py[tr.n - 1]);
+  shapeDamWidth(tr);
   return tr.steps;
+}
+// [damfix] the paved width round the dam (before the terrain bake, which carves to it): the crest is one width from the first
+// drop to the second (the channel smoothing used to flare the asphalt out beside both ends of the crest), the road on eases
+// out from it, and the viewpoint ends in a round cul-de-sac bulb (BULB_R half-width, a circle) whose far side narrows,
+// with a fillet, to the crest at the drop: no straight edge across the end.
+export const BULB_R = 9.0;
+const smax = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.max(a, b) + h * h * k / 4; };
+function shapeDamWidth(tr) {
+  const ST = tr.steps, V = (tr.tags || []).find((g) => g.tag === 'damview'), rw = tr.ch && tr.ch.rw, ds = tr.ds; if (!rw || ST.length < 2) return;
+  const s1 = ST[0].s, s2 = ST[ST.length - 1].s, rc = rw[Math.round((s1 + s2) / 2 / ds)];
+  for (let i = Math.round(s1 / ds); i <= Math.round(s2 / ds); i++) rw[i] = rc;
+  for (let i = Math.round(s2 / ds) + 1, k = 0; i < tr.n && k < 12; i++, k++) { const u = k / 11, e = u * u * (3 - 2 * u); rw[i] = rc + (rw[i] - rc) * e; }   // the road on: out from the crest's width over 22 m
+  if (!V) return;
+  const sc = s1 - ds - 0.5 - Math.sqrt(BULB_R * BULB_R - rc * rc), rIn = rw[Math.max(0, Math.round((V.s0 - 14) / ds))];
+  tr.bulb = { sc, R: BULB_R, rc, s0: sc - BULB_R - 6, s1 };
+  for (let i = Math.round((sc - BULB_R - 10) / ds); i < Math.round(s1 / ds); i++) {
+    const s = i * ds, c = Math.sqrt(Math.max(0, BULB_R * BULB_R - (s - sc) * (s - sc)));
+    rw[i] = s < sc ? smax(rIn, c, 3.0) : smax(rc, c, 2.0);   // a broad fillet where the road opens into the bulb, a rounded corner where the crest leaves it (the step's
+    // sample and the one before it are the crest's width: the drop is only as wide as the crest)
+  }
 }
 
 // ---------------------------------------------------------------------------------------------------------------- helpers
@@ -91,10 +121,14 @@ export async function dressExtras(level, A) {
   const W0 = 0.06, W1 = 0.36, DEPTH = 0.25, LIP = 0.5;   // channel from 6 cm to 36 cm beyond the paved edge, a 14 cm lip behind it
   const sideOf = (s, x, z) => { const h = tr.heading(s), rx = -Math.cos(h), rz = Math.sin(h); return (x - tr.x(s)) * rx + (z - tr.z(s)) * rz > 0 ? 1 : -1; };
   const pinAt = (s, sd) => pins.find((p) => s > p.s0 && s < p.s1 && p.sd === sd);
-  const damR = tag('dam')[0] || null;
+  const damR = tag('dam')[0] || null, ST0 = tr.steps || [];
+  const cA = ST0.length > 1 ? ST0[0].s : damR ? damR.s0 : 0, cB = ST0.length > 1 ? ST0[ST0.length - 1].s : damR ? damR.s1 : 0;   // [damfix] the crest: from the first drop to the second
   const prev = road.opts.edgeY;
   road.opts.edgeY = (s, d, yRoad, trk, T, x, z) => {
-    if (damR && s > damR.s0 - 8 && s < damR.s1 + 8) return T ? Math.min(yRoad - 3, T.height(x, z)) : yRoad - 40;   // the dam crest: no shoulder, the edge is the drop
+    // the dam crest: no shoulder, the edge is the drop to the real ground (the gorge, the abutments' rock). [damfix] It was
+    // min(3 m under the crest, the ground): a hidden ledge inside the dam's faces and the abutments, above the water, that
+    // a car slid off the crest landed on and drove round on instead of falling in (waterfall.js saw ground over the water)
+    if (damR && s > cA - 0.5 && s < cB + 0.5) return T ? T.height(x, z) : yRoad - 40;
     if (d < LIP && pins.length) { const p = pinAt(s, sideOf(s, x, z)); if (p) {
       if (d < W0) return yRoad - 0.01;
       if (d < W1) { const u = (d - W0) / (W1 - W0); return yRoad - DEPTH * Math.min(1, Math.min(u, 1 - u) * 14); }   // near-vertical walls, a flat bottom
@@ -102,6 +136,7 @@ export async function dressExtras(level, A) {
     } }
     return prev ? prev(s, d, yRoad, trk, T, x, z) : null;
   };
+  road.opts.edgeHang = (s, d, yRoad, y) => !!damR && s > cA - 0.5 && s < cB + 0.5 && y < yRoad - 1.0;   // [damfix] a wheel off the crest over the drop hangs: the car tips off only once its middle is over
   if (pins.length) {
     const mC = new THREE.MeshStandardMaterial({ map: concreteTex(10), roughness: 0.9, metalness: 0, side: THREE.DoubleSide }); mC.name = 'gapB:gutter-concrete';
     const mW = new THREE.MeshStandardMaterial({ color: 0x1a1c1a, roughness: 0.35, metalness: 0 });   // a film of water and silt in the bottom
@@ -116,19 +151,21 @@ export async function dressExtras(level, A) {
   }
   // ---- the dam
   const dam = tag('dam')[0];
-  if (dam) Object.assign(stats, await buildDam(level, A, dam));
-  if (tr.steps && tr.steps.length) {   // the drops: the road holds its upper level to the step's sample, then falls in one go; a concrete lip covers the ramp
+  if (tr.steps && tr.steps.length) { const ST = tr.steps; road.opts.yRoadAt = (s, y) => { for (const q of ST) if (s >= q.s - ds && s < q.s) return y + q.drop * (s - q.s + ds) / ds; return null; }; }   // the drops: the road holds its upper level to the step's sample, then falls in one go
+  if (dam) Object.assign(stats, await buildDam(level, A, dam, cA, cB));
+  if (tr.steps && tr.steps.length) {   // a concrete lip covers the ramp; the step's face is a wall to a car below it (stepHook)
     const ST = tr.steps;
-    road.opts.yRoadAt = (s, y) => { for (const q of ST) if (s >= q.s - ds && s < q.s) return y + q.drop * (s - q.s + ds) / ds; return null; };
     const mS = new THREE.MeshStandardMaterial({ map: crestTex(), roughness: 0.9, metalness: 0, side: THREE.DoubleSide }); mS.name = 'gapB:step';
     for (const q of ST) {
-      const sB = q.s, sA = sB - ds, D = q.drop, rwS = Math.max(road.rw[Math.round(sA / ds)], road.rw[Math.round(sB / ds)]) + 0.2, list = []; for (let x = sA; x <= sB + 1e-6; x += 0.5) list.push(Math.min(x, sB - 0.001));
+      const sB = q.s, sA = sB - ds, D = q.drop, rwS = road.rw[Math.round(sB / ds)] + 0.06, list = []; for (let x = sA; x <= sB + 1e-6; x += 0.5) list.push(Math.min(x, sB - 0.001));   // [damfix] the crest's width (was the widest paved width + 0.2: a slab across the pull-off's whole end)
       const lip = (x) => Math.max(0, x - (sB - 0.35)) / 0.35;   // a rounded nose over the last 35 cm
-      mesh(level, ribbon(level, list, [[-rwS, 0.012], [rwS, 0.012]], 4, (x, t, yy) => yy + D * (x - sA) / ds - 0.12 * lip(x) * lip(x)), mS, 'gapB:step-top', false);
+      mesh(level, ribbon(level, list, crestProf(rwS, 0.012), 4, (x, t, yy) => yy + D * (x - sA) / ds - 0.12 * lip(x) * lip(x)), mS, 'gapB:step-top', false);
       const qq = {}, pos = [], uv = [], i0 = Math.round(sB / ds);
-      for (const t of [-rwS, rwS]) { road.pt(i0, t, 0, qq); pos.push(qq.x, qq.y + D - 0.11, qq.z, qq.x, qq.y - 0.02, qq.z); uv.push(t / 4, D / 4, t / 4, 0); }
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex([0, 2, 1, 1, 2, 3]); g.computeVertexNormals();
+      for (const t of [-rwS, rwS]) { road.pt(i0, t, 0, qq); pos.push(qq.x, qq.y + D - 0.11 - CREST_R, qq.z, qq.x, qq.y - 0.02, qq.z); uv.push(t / 4, D / 4, t / 4, 0); }
+      for (const t of [-rwS + CREST_R, rwS - CREST_R]) { road.pt(i0, t, 0, qq); pos.push(qq.x, qq.y + D - 0.11, qq.z, qq.x, qq.y - 0.02, qq.z); uv.push(t / 4, D / 4, t / 4, 0); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex([0, 4, 1, 1, 4, 5, 4, 6, 5, 5, 6, 7, 6, 2, 7, 7, 2, 3]); g.computeVertexNormals();
       mesh(level, g, mS, 'gapB:step-face');
+      q.yTop = tr.y(sA); q.rw = road.rw[i0]; q.h = tr.heading(sB);   // (stepHook: the face)
     }
     stats.steps = ST.map((q) => Math.round(q.s - road.sStart));
   }
@@ -149,6 +186,23 @@ export async function dressExtras(level, A) {
     level.game = game; if (AIR && AIR.on) st.airSteps = (st.airSteps || 0) + 1;   // (dev rigs read it)
     const H = 1 / 240, sc = game.scoring, R = game.run;
     if (st.run !== R) { Object.assign(st, { run: R, stairN: 0, stairNext: 0, stairDone: 0, damIn: 0, damDrift: 0, damDone: false, loopIn: 0, loopDrift: 0, loopHit: false, loopDone: false }); st.inG.fill(0); st.pop.fill(0); }
+    // [damfix] the drops' faces: a metre of concrete, a wall to a car below one (backing up toward it, or turned round on the
+    // lower level): the body's outline cannot pass it (the vehicle's own contact, as at a barrier). Off the top going forward the
+    // car flies (game.js airStep) and nothing here touches it: only an outline corner below the top, moving toward the face, is held.
+    if (tr.steps) for (const q of tr.steps) {
+      if (q.yTop == null || Math.abs(v.hintS - q.s) > 7) continue;
+      const fx = Math.sin(q.h), fz = Math.cos(q.h), yB = AIR && AIR.on ? AIR.y : v.groundY, sh = Math.sin(v.h), ch = Math.cos(v.h);   // the face's normal: along the road, to the low side
+      v.corners(_C8);
+      for (let k = 0; k < 4; k++) {
+        const px = _C8[k * 2], pz = _C8[k * 2 + 1]; rd.project(px, pz, q.s, _S);
+        const pen = q.s - _S.s; if (!(pen > 0 && pen < 0.6) || Math.abs(_S.t) > q.rw + 0.1) continue;
+        if (yB + (v.slopeF || 0) * ((px - v.x) * sh + (pz - v.z) * ch) > q.yTop - 0.35) continue;   // that corner is up over the top
+        const rxp = px - v.x, rzp = pz - v.z, vn = (v.vx + v.r * rzp) * fx + (v.vz - v.r * rxp) * fz;
+        if (vn > 0.05) continue;   // moving off, away from the face
+        v.contact(px, pz, fx, fz, pen, 0.1, 0.45); v.lastImpact = Math.max(v.lastImpact || 0, -vn * 0.5); st.stepHits = (st.stepHits || 0) + 1;
+        if (vn < -2.5) game.shake = Math.max(game.shake || 0, Math.min(0.6, -vn * 0.06));
+      }
+    }
     // gutter rail
     if (pins.length) {
       const sh = Math.sin(v.h), ch = Math.cos(v.h), wp = v.wp, m = v.S.mass;
@@ -210,16 +264,19 @@ export async function dressExtras(level, A) {
 // concrete, formwork lifts, streaks, moss) down to the river, the upstream face into the reservoir with its waterline, the
 // reservoir itself (deep water: depth colour, small waves, reflections, a shoreline), a gated spillway with its chute down the
 // face, the bottom outlet
-async function buildDam(level, A, dam) {
+async function buildDam(level, A, dam, cA = dam.s0, cB = dam.s1) {
   const tr = level.track, road = level.road, T = level.terrain, out = {}, ds = tr.ds;
   const sm = (dam.s0 + dam.s1) / 2, ym = tr.y(sm), h = tr.heading(sm), im = Math.round(sm / ds);
   const dh = tr.heading(dam.s1) - tr.heading(dam.s0), dn = Math.atan2(Math.sin(dh), Math.cos(dh)) > 0 ? -1 : 1, up = -dn;   // an arch dam bows upstream: the reservoir on the outside of the curve
   const e = road.rw[im] + 0.06;
-  const list = []; for (let s = dam.s0 - 4; s <= dam.s1 + 1; s += 1) list.push(s);   // the faces end with the crest (the gorge walls take them)
+  const list = []; for (let s = cA; s < cB; s += 1) list.push(s); list.push(cB - 0.001);   // the faces end with the crest (the gorge walls take them)
+  const yOf = (s, t, yy) => { const y2 = road.opts.yRoadAt ? road.opts.yRoadAt(s, yy) : null; return y2 ?? yy; };   // [damfix] the crest's level to the second drop
   const mC = new THREE.MeshStandardMaterial({ map: concreteTex(0), roughness: 0.92, metalness: 0, side: THREE.DoubleSide }); mC.name = 'gapB:dam-concrete';
   // the crest: concrete slabs over the road's width, a joint every 10 m, an expansion joint where the asphalt ends
-  { const cl = []; for (let s = dam.s0; s <= dam.s1 + 1e-6; s += 1) cl.push(s);
-    const g = ribbon(level, cl, [[-e, 0.014], [e, 0.014]], 10), U = g.attributes.uv; for (let k = 0; k < U.count; k++) U.setX(k, U.getX(k) - dam.s0 / 10);
+  // [damfix] from the first drop to the second (it began 3 m past the first and ended 3 m short of the second: asphalt between),
+  // its top edges rounded (crestProf), the faces carrying on down from the rounding
+  { const cl = []; for (let s = cA; s < cB - ds; s += 1) cl.push(s); cl.push(cB - ds);
+    const g = ribbon(level, cl, crestProf(e), 10), U = g.attributes.uv; for (let k = 0; k < U.count; k++) U.setX(k, U.getX(k) - cA / 10);
     const m = new THREE.MeshStandardMaterial({ map: crestTex(), roughness: 0.9, metalness: 0, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }); m.name = 'gapB:dam-crest';
     mesh(level, g, m, 'gapB:dam-crest', false); }
   // the downstream face (one texture over its whole height) and the upstream face (a waterline, the bathtub ring above it)
@@ -227,13 +284,13 @@ async function buildDam(level, A, dam) {
   let lowest = 1e9; for (const s of list) lowest = Math.min(lowest, floorAt(s) - tr.y(s));
   const H = Math.max(20, -lowest + 4), waterY = ym - 4.2;
   const face = (P, tex, name) => {
-    const g = ribbon(level, list, P, 9.6), np = P.length, run = [0]; for (let k = 1; k < np; k++) run.push(run[k - 1] + Math.hypot(P[k][0] - P[k - 1][0], P[k][1] - P[k - 1][1]));
+    const g = ribbon(level, list, P, 9.6, yOf), np = P.length, run = [0]; for (let k = 1; k < np; k++) run.push(run[k - 1] + Math.hypot(P[k][0] - P[k - 1][0], P[k][1] - P[k - 1][1]));
     const lo = Math.min(...P.map((q) => q[1])), hi = Math.max(...P.map((q) => q[1])), U = g.attributes.uv; for (let k = 0; k < U.count; k++) U.setY(k, (P[k % np][1] - lo) / (hi - lo));
     const m = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.93, metalness: 0, side: THREE.DoubleSide }); m.name = name; return mesh(level, g, m, name);
   };
-  face([[dn * e, 0.014], [dn * (e + 0.05), -0.3], [dn * (e + 0.15), -1.2], [dn * (e + 0.15 + H * 0.06), -H]], damFaceTex(H), 'gapB:dam-face');
+  face([[dn * e, 0.014 - CREST_R], [dn * (e + 0.05), -0.3], [dn * (e + 0.15), -1.2], [dn * (e + 0.15 + H * 0.06), -H]], damFaceTex(H), 'gapB:dam-face');
   const Hu = ym - waterY + 9;
-  face([[up * (e + 0.12), -Hu], [up * (e + 0.05), -0.3], [up * e, 0.014]], upFaceTex(Hu, ym - waterY), 'gapB:dam-upface');
+  face([[up * (e + 0.12), -Hu], [up * (e + 0.05), -0.3], [up * e, 0.014 - CREST_R]], upFaceTex(Hu, ym - waterY), 'gapB:dam-upface');
   // the reservoir
   out.reservoir = reservoir(level, { sm, h, e, up, waterY, c: road.pose(sm, up * (e + 62), {}), side: up });
   // [res2] (the gated spillway is gone: its radial gates stood through the downstream face as odd half cylinders, its piers as
@@ -264,7 +321,45 @@ async function buildDam(level, A, dam) {
     level.updaters.push((dt) => { sheetTex.offset.y -= (dt || 0.016) * 1.6; oF.rotation.z += (dt || 0.016) * 0.15; });
     // off the crest: the water fall (waterfall.js) lands in the reservoir or the river
     const prevW = level.waterY, sideOf = (s, x, z) => { const hh = tr.heading(s); return (x - tr.x(s)) * -Math.cos(hh) + (z - tr.z(s)) * Math.sin(hh) > 0 ? 1 : -1; };
-    level.waterY = (x, z, s) => (s > dam.s0 - 3 && s < dam.s1 + 3 ? (sideOf(s, x, z) === up ? waterY : riverY) : prevW ? prevW(x, z, s) : -1e9);
+    level.waterY = (x, z, s) => (s > cA - 0.5 && s < cB + 0.5 ? (sideOf(s, x, z) === up ? waterY : riverY) : prevW ? prevW(x, z, s) : -1e9);
+    // [damfix] off the crest anywhere along it is a fall (waterfall.js overEdge asks level.edgeFall first): into the reservoir
+    // upstream, down the face into the tailwater downstream, even where the gorge's rock under the edge stands over the water
+    // (the car lands on it and slides: fallCollide); only the abutments' rock at the crest's own level is ground to drive on
+    level.edgeFall = (s, t, x, z, yR) => {
+      if (!(s > cA - 0.5 && s < cB + 0.5)) return undefined;
+      if (T && T.height(x, z) > yR - 1.0) return null;
+      return level.waterY(x, z, s);
+    };
+    // [damfix] the falling body (waterfall.js stepFall) against the dam: its faces are solid (the downstream one battered out 6 %),
+    // so a car that goes over slowly scrapes down the face instead of falling through it; over rock (the gorge walls near the
+    // abutments) it lands and slides. Real contacts: the velocity into the surface is taken out (a little bounce, friction).
+    const tDown = (d) => (d <= 0.3 ? e + 0.05 * d / 0.3 : d <= 1.2 ? e + 0.05 + 0.1 * (d - 0.3) / 0.9 : e + 0.15 + (d - 1.2) * H * 0.06 / (H - 1.2));
+    const tUp = (d) => (d <= 0.3 ? e + 0.05 * d / 0.3 : e + 0.05 + 0.07 * (d - 0.3) / Math.max(1, Hu - 0.3));
+    const PJ = {}, BODY = 0.95, LIFT = 0.45;
+    out.fall = { face: 0, rock: 0 };
+    level.fallCollide = (F, hStep) => {
+      if (!(F.s > cA - 1 && F.s < cB + 1)) return;
+      const c = F.com, V = F.vel; road.project(c.x, c.z, F.s, PJ);
+      if (PJ.s > cA && PJ.s < cB) {
+        // the body's half-width off the face: small while it is still tipping over the edge (the inner side up), all of it from a
+        // metre down; inside it, a penalty contact pushes it out (a few m/s at most: no jump) and takes out the speed into the face
+        const sd = PJ.t < 0 ? -1 : 1, depth = tr.y(PJ.s) - c.y, tf = (sd === dn ? tDown : tUp)(Math.max(0, depth)) + Math.min(BODY, 0.3 + Math.max(0, depth) * 0.65), at = Math.abs(PJ.t);
+        if (depth > -1.0 && at < tf) {
+          const hh = tr.heading(PJ.s), nx = -Math.cos(hh) * sd, nz = Math.sin(hh) * sd, vn = V.x * nx + V.z * nz, pen = tf - at, want = Math.min(2.5, pen * 6);
+          if (vn < want) { V.x += (want - vn) * nx; V.z += (want - vn) * nz; if (vn < 0) { V.y *= 0.97; F.w.multiplyScalar(0.92); } }
+          const dp = Math.min(pen, 0.01); c.x += nx * dp; c.z += nz * dp;
+          out.fall.face++;
+        }
+      }
+      if (F.tw < 0 && T) {
+        const g0 = T.height(c.x, c.z); if (c.y >= g0 + LIFT) return;
+        const gx = T.height(c.x + 0.5, c.z) - T.height(c.x - 0.5, c.z), gz = T.height(c.x, c.z + 0.5) - T.height(c.x, c.z - 0.5), nl = Math.hypot(gx, 1, gz), nx = -gx / nl, ny = 1 / nl, nz = -gz / nl;
+        c.y = g0 + LIFT; const vn = V.x * nx + V.y * ny + V.z * nz;
+        if (vn < 0) { V.x -= 1.2 * vn * nx; V.y -= 1.2 * vn * ny; V.z -= 1.2 * vn * nz; F.w.multiplyScalar(0.85); }
+        const vt = Math.hypot(V.x, V.y, V.z), dec = 0.55 * 9.81 * ny * hStep; if (vt > 1e-6) V.multiplyScalar(Math.max(0, 1 - dec / vt));
+        out.fall.rock++;
+      }
+    };
     out.river = { y: +riverY.toFixed(1) };
   }
   out.dam = { s0: Math.round(dam.s0 - road.sStart), s1: Math.round(dam.s1 - road.sStart), crest: +(2 * e).toFixed(2), face: Math.round(H), waterY: +waterY.toFixed(1) };
@@ -330,16 +425,31 @@ function redSteelTex() {
   }, true);
 }
 
-// ---- the viewpoint pull-off before the dam: a bench, a trash can and three lamps along its landward edge
+// ---- the viewpoint pull-off before the dam: a round cul-de-sac bulb (shapeDamWidth), no centre line on it; three lamps and a
+// trash can along its landward edge, a bench at its far corner facing the view: along the crest to the dam, the reservoir and
+// the gorge. [damfix] (was a straight 14 m wide lay-by ending square at the drop, the bench side-on to the road)
 async function buildViewpoint(level, A, V) {
-  const tr = level.track, road = level.road, T = level.terrain, i = Math.round((V.s0 + V.s1) / 2 / tr.ds), rw = road.rw[i];
-  const fall = (sd) => { const p = road.pose((V.s0 + V.s1) / 2, sd * (rw + 6), {}); return T ? tr.y((V.s0 + V.s1) / 2) - T.height(p.x, p.z) : 0; };
-  const sd = fall(-1) < fall(1) ? -1 : 1, out = { side: sd };
-  const at = (s, t, yaw) => { const p = road.pose(s, sd * t, {}); return [p.x, tr.y(s) + 0.02, p.z, tr.heading(s) + yaw, 1, null, s]; };
-  out.bench = await instProp(level, A, 'fu_bench', [at(V.s0 + 18, rw + 1.1, sd > 0 ? -Math.PI / 2 : Math.PI / 2)], {});
-  out.bin = await instProp(level, A, 'fu_trashcan', [at(V.s0 + 22.5, rw + 1.0, 0)], {});
-  out.lamps = await instProp(level, A, 'st_lamp', [6, 22, 38].map((d) => at(V.s0 + d, rw + 1.6, sd > 0 ? Math.PI : 0)), {});
-  for (const d of [6, 22, 38]) { const p = road.pose(V.s0 + d, sd * (rw + 1.6), {}); level.solids.push({ x: p.x, z: p.z, r: 0.14, rigid: true }); }
+  const tr = level.track, road = level.road, T = level.terrain, B = tr.bulb || { sc: (V.s0 + V.s1) / 2, R: tr.val('rw', (V.s0 + V.s1) / 2), s0: V.s0, s1: V.s1 };
+  if (road.uniforms && road.uniforms.uNoC) road.uniforms.uNoC.value.set(B.s0 - 2, B.s1 + 1);
+  const rwAt = (s) => tr.val('rw', s);
+  const fall = (sd) => { const p = road.pose(B.sc, sd * (B.R + 6), {}); return T ? tr.y(B.sc) - T.height(p.x, p.z) : 0; };
+  const sd = fall(-1) < fall(1) ? -1 : 1, out = { side: sd }, S = {};   // landward: the side that falls away least
+  const at = (s, off, yaw) => { const p = road.pose(s, sd * (rwAt(s) + off), {}); return [p.x, road.surface(p.x, p.z, s, S).y + 0.02, p.z, yaw, 1, null, s]; };
+  // the inward normal of the landward edge at s (the edge curves round the bulb): the lamps' arms reach over the pad
+  const inYaw = (s) => { const d = (rwAt(s + 1) - rwAt(s - 1)) / 2, h = tr.heading(s), Dx = d * Math.sin(h) + sd * Math.cos(h), Dz = d * Math.cos(h) - sd * Math.sin(h); return Math.atan2(Dx, Dz); };
+  const lampS = [B.sc - 13, B.sc - 5, B.sc + 1.5];
+  out.lamps = await instProp(level, A, 'st_lamp', lampS.map((s) => at(s, 1.4, inYaw(s) + Math.PI / 2)), {});   // (the model's arm is +90 deg from its yaw)
+  for (const s of lampS) { const p = road.pose(s, sd * (rwAt(s) + 1.4), {}); level.solids.push({ x: p.x, z: p.z, r: 0.14, rigid: true }); }
+  // the bench (its seat faces the model's -X) just off the bulb's far corner on the open side, where the edge has turned round
+  // toward the dam, looking along the crest at the middle of the dam: the curve of the crest, the reservoir on one hand and the
+  // gorge on the other (both corners of the bulb have the abutments' rock banks beside them: the view is ahead)
+  const sO = -sd, sB = B.sc + 7, ex = road.pose(sB, sO * rwAt(sB), {}), d = (rwAt(sB + 1) - rwAt(sB - 1)) / 2, hB = tr.heading(sB);
+  let nx = -(d * Math.sin(hB) + sO * Math.cos(hB)), nz = -(d * Math.cos(hB) - sO * Math.sin(hB)); const nl = Math.hypot(nx, nz) || 1; nx /= nl; nz /= nl;   // the edge's outward normal
+  const bx = ex.x + nx * 1.5, bz = ex.z + nz * 1.5, ST = tr.steps || [], cm = road.pose(ST.length > 1 ? (ST[0].s + ST[ST.length - 1].s) / 2 : B.s1 + 80, 0, {}), fx = cm.x - bx, fz = cm.z - bz;
+  out.bench = await instProp(level, A, 'fu_bench', [[bx, road.surface(bx, bz, sB, S).y + 0.02, bz, Math.atan2(fz, -fx), 1, null, sB]], {});
+  out.benchFacing = Math.round(((Math.atan2(fx, fz) - hB) * 180 / Math.PI + 540) % 360 - 180);   // deg from the road's heading (+ left)
+  out.bin = await instProp(level, A, 'fu_trashcan', [at(B.sc + 3.3, 0.8, 0)], {});
+  out.bulb = { R: B.R, sc: Math.round(B.sc - road.sStart) };
   return out;
 }
 

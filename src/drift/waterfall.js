@@ -25,6 +25,7 @@ function overEdge(game, WF) {
   const efa = road.opts.edgeFallAt; if (Math.abs(v.t || 0) - road.rw[i] < (typeof efa === 'function' ? efa(tr.wrap(v.hintS)) : efa ?? 0.35)) return null;   // [isl4] per place   // [isl4] edgeFallAt: a walkway / lip between the road and the drop (the jetty)
   if (WF.where && !WF.where(v.hintS, tr)) return null;
   const yR = tr.y(v.hintS) + (road.lift ? road.lift[i] : 0), yT = L.terrain ? L.terrain.height(v.x, v.z) : -1e9;
+  if (L.edgeFall) { const f = L.edgeFall(v.hintS, v.t || 0, v.x, v.z, yR); if (f !== undefined) return f; }   // [damfix] a map's own edge (Sakura's dam crest: off it is always a fall)
   const wY = L.waterY ? L.waterY(v.x, v.z, v.hintS) : yR - (WF.below ?? 1.3);
   if (!(wY > -1e8) || yT > yR - 1.0 || wY < yT || wY > yR - 0.2) return null;
   return wY;
@@ -67,6 +68,7 @@ export function stepFall(game, h) {
     F.w.multiplyScalar(Math.exp(-1.4 * h));
   }
   F.com.addScaledVector(F.vel, h);
+  if (game.level && game.level.fallCollide) game.level.fallCollide(F, h);   // [damfix] solid things the body meets on the way down (Sakura's dam faces, the gorge rock)
   if (F.tw >= 0 && game.level && game.level.terrain) {   // [isl5] it settles on the seabed, never through it
     const bed = game.level.terrain.height(F.com.x, F.com.z) + COM * 0.85;
     if (F.com.y < bed) { F.com.y = bed; if (F.vel.y < 0) F.vel.y = 0; F.vel.x *= 0.9; F.vel.z *= 0.9; F.w.multiplyScalar(0.85); }

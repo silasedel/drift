@@ -567,10 +567,11 @@ MAPS.sakura = {
       A(18, -180, { g: -12, bank: -0.08, tag: 'stair' }), S(30, { g: -13.9, bank: 0, tag: 'stair' }), A(18, 180, { g: -12, bank: 0.08, tag: 'stair' }), S(30, { g: -13.9, bank: 0, tag: 'stair' }),
       A(18, -180, { g: -12, bank: -0.08, tag: 'stair' }), S(14, { g: -6, bank: 0, rw: 3.4, spires: 0 }), A(55, 128, { g: -3 }), S(40, { g: -3 }), A(60, 128, { g: -2 }), S(20, { g: -2 }),
       // [gapB] the dam: the road ends in a rounded viewpoint pull-off; off its open end a metre's drop onto the curved crest of an
-      // arch dam, 3.8 m of concrete with nothing at its edges (the sheer face on one side, the reservoir on the other: off it is
+      // arch dam, 4.5 m of concrete with nothing at its edges (the sheer face on one side, the reservoir on the other: off it is
       // into the water), and another metre down off its far end onto the road on (sakura_extras.js: sculptSteps, the dam)
-      S(30, { g: -1, rw: 3.4 }), S(44, { g: 0, rw: 5.2, tag: 'damview' }), S(6, { g: 0, rw: 1.45, tag: 'damdrop' }),   // the viewpoint pull-off, then a metre down onto the crest
-      A(160, -50, { g: 0, tag: 'dam', rw: 1.45, gap: 1, dropL: 34, dropR: 34 }), S(16, { tag: 'dam', rw: 1.45, gap: 0, dropL: 0, dropR: 0 }), S(6, { rw: 1.45, tag: 'damdrop' }), S(14, { rw: 2.4 }), A(100, 64, { rw: 3.4 }),   // the curved arch-dam crest, a metre down off its far end
+      // [damfix] the pull-off is a round cul-de-sac bulb (sakura_extras.js sculptSteps shapes its width), the crest 4.5 m (was 4.0)
+      S(30, { g: -1, rw: 3.4 }), S(44, { g: 0, rw: 3.4, tag: 'damview' }), S(6, { g: 0, rw: 1.62, tag: 'damdrop' }),   // the viewpoint pull-off, then a metre down onto the crest
+      A(160, -50, { g: 0, tag: 'dam', rw: 1.62, gap: 1, dropL: 34, dropR: 34 }), S(16, { tag: 'dam', rw: 1.62, gap: 0, dropL: 0, dropR: 0 }), S(6, { rw: 1.62, tag: 'damdrop' }), S(14, { rw: 2.4 }), A(100, 64, { rw: 3.4 }),   // the curved arch-dam crest, a metre down off its far end
       S(14, { g: -3, tag: 'bridge', rw: 2.7 }), S(60, { g: -3, tag: 'bridge', gap: 1, dropL: 40, dropR: 40, rw: 2.7 }), S(14, { g: -3, tag: 'bridge', gap: 0, dropL: 0, dropR: 0, rw: 2.7 }), S(30, { g: -4, rw: 3.4 }),   // [gapB] the narrow old bridge over the side gorge (one and a half lanes)
       A(90, -60, { g: -1 }), A(80, 60),                                               // 23-24 Valley Esses
       S(20, { g: -2, tag: 'bridge' }), S(100, { g: -2, tag: 'bridge', gap: 1, dropL: 36, dropR: 36 }), S(20, { g: -2, tag: 'bridge', gap: 0, dropL: 0, dropR: 0 }),                                             // the gorge bridge

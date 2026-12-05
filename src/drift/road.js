@@ -105,7 +105,7 @@ export class Road {
     this.shoulderGrip = GRIP[opts.shoulder || 'dirt'] ?? 0.7; this.shoulderKind = opts.shoulder || 'dirt';
     this.roadGrip = (GRIP[opts.surface || 'road'] ?? 1) * (1 - (opts.wet || 0) * 0.14);
     this.group = new THREE.Group();
-    this.uniforms = { uWet: { value: opts.wet || 0 }, uFinish: { value: this.loop ? this.sLine : this.sFinish }, uStart: { value: this.loop ? -1e9 : this.sLine }, uLine: { value: new THREE.Color(opts.lineColor ?? 0xe8e8e2) }, uLot: { value: opts.style === 'lot' ? 1 : 0 }, uCentre: { value: opts.centre === 'none' ? 0 : opts.centre === 'double' ? 2 : 1 }, uLanes: { value: opts.lanes || 0 }, uEdge: { value: opts.edgeLine === false ? 0 : 1 },   // [city] lanes per direction (white dashed dividers), edge line on/off
+    this.uniforms = { uWet: { value: opts.wet || 0 }, uFinish: { value: this.loop ? this.sLine : this.sFinish }, uStart: { value: this.loop ? -1e9 : this.sLine }, uLine: { value: new THREE.Color(opts.lineColor ?? 0xe8e8e2) }, uLot: { value: opts.style === 'lot' ? 1 : 0 }, uCentre: { value: opts.centre === 'none' ? 0 : opts.centre === 'double' ? 2 : 1 }, uLanes: { value: opts.lanes || 0 }, uEdge: { value: opts.edgeLine === false ? 0 : 1 }, uNoC: { value: new THREE.Vector2(1e9, 1e9) },   // [city] lanes per direction (white dashed dividers), edge line on/off
       // [render] wet-road planar reflection, filled in by reflect.js (uPlanarOn 0 = plain environment reflections)
       tPlanar: { value: null }, uPlanarMat: { value: new THREE.Matrix4() }, uPlanarOn: { value: 0 },
       uWear: { value: 0 }, uRoadTone: { value: 1 }, uDetail: { value: opts.detail || 0 },   // [gapB] opts.detail: anti-tiled asphalt + macro wear (cracks, wheel paths, resurfaced runs, dust / ash)
@@ -164,7 +164,7 @@ export class Road {
       Object.assign(sh.uniforms, U);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aRoad; varying vec3 vRoad;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRoad = aRoad;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', /* glsl */`#include <common>
-        varying vec3 vRoad; uniform float uWet, uFinish, uStart, uLot, uCentre, uLanes, uEdge; uniform vec3 uLine;
+        varying vec3 vRoad; uniform float uWet, uFinish, uStart, uLot, uCentre, uLanes, uEdge; uniform vec3 uLine; uniform vec2 uNoC;
         uniform sampler2D tPlanar; uniform mat4 uPlanarMat; uniform float uPlanarOn; uniform float uGloss; uniform float uLap; uniform vec4 uSnow, uSnowW; uniform float uWear, uRoadTone, uDetail; uniform vec2 uSnowCov[4];
         // [render] mirror of the scene in the wet surface: rippled by the asphalt normal map, blurred (mips) and stretched
         // toward the viewer by roughness, the way lights smear on damp tarmac
@@ -262,8 +262,9 @@ export class Road {
         if (uLot < 0.5) {
           paint = lineAA(abs(rt) - (rw - 0.32), 0.065) * uEdge;
           float dash = step(fract(rs / 12.0), 0.34);
-          if (uCentre > 1.5) { paint = max(paint, lineAA(abs(rt) - 0.14, 0.055)); }
-          else if (uCentre > 0.5) paint = max(paint, lineAA(rt, 0.06) * dash);
+          float cOn = 1.0 - step(uNoC.x, rs) * step(rs, uNoC.y);   // [damfix] no centre line over a stretch (uNoC: s from, to; Sakura's turnaround)
+          if (uCentre > 1.5) { paint = max(paint, lineAA(abs(rt) - 0.14, 0.055) * cOn); }
+          else if (uCentre > 0.5) paint = max(paint, lineAA(rt, 0.06) * dash * cOn);
           if (uLanes > 1.5) {   // [city] white lane dividers: 3 m stripes every 12 m between the lanes of each direction
             float lw = rw / uLanes, ar = abs(rt), lane = lineAA(ar - lw * clamp(floor(ar / lw + 0.5), 1.0, uLanes - 1.0), 0.06) * step(fract(rs / 12.0 + 0.37), 0.25);
             pc = mix(pc, vec3(0.86, 0.86, 0.84), step(paint, lane)); paint = max(paint, lane);
@@ -903,7 +904,9 @@ export class Road {
     if (hasK && d <= kw) { out.y = yRoad + this.kerbY(d, kw); out.kind = 'kerb'; out.grip = GRIP.kerb * this.roadGrip; out.onRoad = true; return out; }
     // shoulder: falls away to the ground over 1.6 m; on the high side of a cambered section it is the embankment top, in the plane of the road
     const top = hasK ? this.kerbY(kw, kw) : 0, k = clamp((hasK ? d - kw : d) / 1.6, 0, 1);
-    if (this.opts.edgeY) { const e = this.opts.edgeY(out.s, d, yRoad, this.track, this.terrain, x, z); if (e !== null) { out.y = e; out.kind = 'concrete'; out.grip = GRIP.concrete * this.roadGrip; out.onRoad = false; return out; } }   // [isl3] a map's own edge profile (the jetty's rounded deck edge)
+    // [damfix] edgeHang: a wheel out over a sheer edge (Sakura's dam crest) hangs (game.js: the car stands on the wheels still on
+    // the edge until its middle goes over and it tips off), with no grip on nothing
+    if (this.opts.edgeY) { const e = this.opts.edgeY(out.s, d, yRoad, this.track, this.terrain, x, z); if (e !== null) { out.y = e; out.kind = 'concrete'; out.grip = GRIP.concrete * this.roadGrip; out.onRoad = false; if (this.opts.edgeHang && this.opts.edgeHang(out.s, d, yRoad, e)) { out.hole = true; out.grip = 0.02; } return out; } }   // [isl3] a map's own edge profile (the jetty's rounded deck edge)
     const yT = this.terrain ? this.terrain.height(x, z) : yRoad, low = this.opts.fallOff && d > 2.2 ? yT : Math.max(yT, yRoad - 0.35), high = clamp((out.t * tb < 0 ? lift : 0) / 0.12, 0, 1);
     out.y = yRoad + top * (1 - k) + (low + (yRoad - low) * high - yRoad) * k; out.kind = this.shoulderKind; out.grip = this.shoulderGrip; out.onRoad = false;
     if (this.lip && !hasK) { const u = (d - this.lip.at) / this.lip.w; if (u > 0 && u < 1 && this.lipOn(i, sd)) { out.y += this.lipY(u); out.kind = 'concrete'; out.grip = GRIP.concrete * this.roadGrip; } }   // [isl4] the edge lip
