@@ -68,7 +68,7 @@ export const VINE_NATURE = {
   avoid: (level, x, z) => { const K = keepOut(level); if (kept(K, x, z, 8)) return true; const p = parcelAt(x, z); if (p.kind === 'woods' && p.edge >= 3) return false;
     // [artd] the bosco: oak and scrub on the hillsides too steep to work (no vines or olives are planted there), in patches,
     // so the steep valley walls read as wooded slopes and not as bare pale grass from the road ([vine2] threshold -0.1 -> 0.45: about 2/3 of the steep ground wooded; the sun-facing cut outside the borgo sweeper was a bare pale slab)
-    const T = level.terrain; if (!T || (level.natClearance && level.natClearance(x, z, 50) < 45)) return true; T.normal(x, z, _v, 6); if (_v.y > 0.92) return true;   // (well off the road: nothing new within reach)
+    const T = level.terrain; if (!T || (level.natClearance && level.natClearance(x, z, 50) < 20)) return true;   /* [vine2] 45 -> 20 m: the cut faces beside the road (the borgo hill seen from its exit) get scrub and oaks too */ T.normal(x, z, _v, 6); if (_v.y > 0.92) return true;   // (well off the road: nothing new within reach)
     const ok = Math.sin(x * 0.011 + Math.sin(z * 0.007) * 2.2) + Math.sin(z * 0.013 + x * 0.004) * 0.8 < 0.45; if (ok) level._artdSteep = (level._artdSteep || 0) + 1; return !ok; },
   keepOut: 6, lodK: 0.8, treeBudget: 300000,
   bush: { rate: 0.35, tints: [[0.62, 0.66, 0.4], [0.74, 0.7, 0.42], [0.55, 0.6, 0.38]], dry: 0.4, fern: 0 },
