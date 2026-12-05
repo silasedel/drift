@@ -481,7 +481,7 @@ const SAKURA_PRE = [S(50, { g: -3 }), A(120, 30), S(36)], SAKURA_POST = [S(130, 
 const SAKURA_OPEN = [[1843, 2158, -1], [2766, 2959, 1], [3194, 3286, 1], [3514, 3611, -1], [1533, 1563, 1], [6685, 6780, 1], [5671, 5781, 1]];   // [gapB] the riverside range moved with the Staircase and the dam
 const sakuraRail = (side, s, fall, tr) => {
   if (tr && tr.tags.some((g) => g.tag === 'tunnel' && s > g.s0 - 2 && s < g.s1 + 2)) return 'hide';   // tunnel: the lining is the wall
-  if (tr && tr.tags.some((g) => (g.tag === 'bridge' || g.tag === 'arch') && s > g.s0 - 15 && s < g.s1 + 15)) return 'hide';                            // bridge: its own parapet, carried 16 m onto each approach [coll]
+  if (tr && tr.tags.some((g) => (g.tag === 'arch' && s > g.s0 - 1 && s < g.s1 + 1) || (g.tag === 'bridge' && s > g.s0 - 15 && s < g.s1 + 15))) return 'hide';   // bridge: its own parapet, carried 16 m onto each approach [coll]; [rail2] the Akabashi's red railing starts at its deck: the white rail runs up to it (a 15 m gap at each end before)
   if (tr && tr.tags.some((g) => (g.tag === 'bridge' || g.tag === 'arch') && s > g.s0 - 48 && s < g.s1 + 48)) return 'rail';                            // [coll] and a guardrail on from there: no open gap at either end
   if (tr && tr.tags.some((g) => (g.tag === 'dam' || g.tag === 'damdrop' || g.tag === 'damview') && s > g.s0 - 1 && s < g.s1 + 1)) return 'open';                                 // [gapB] the dam's crest: nothing at its edges
   // [gapB] the rockfall shed: the hill side is its back wall (drawn by dress_sakura.js), a barrier. (The gutter's stone wall
@@ -491,6 +491,9 @@ const sakuraRail = (side, s, fall, tr) => {
   if (tr && tr.tags.some((g) => g.tag === 'stair' && s > g.s0 - 2 && s < g.s1 + 2)) return 'open';                              // [gapB] the Staircase face: open edges, the view down
   if (tr && side < 0 && tr.tags.some((g) => g.tag === 'riverside' && s > g.s0 + 2 && s < g.s1 + 2)) return 'open';                // [gapB] the riverside's open edge (was a fixed range)
   if (SAKURA_OPEN.some(([a, b, sd]) => sd === side && s > a && s < b)) return 'open';
+  // [rail2] from the start to the Akabashi: a guardrail wherever the verge falls away more than 1.2 m (the ground hovers ~1.8 m
+  // down here, so it was alternating open edges with stubs of low concrete curb that read as a guardrail lying on the ground)
+  if (tr && fall >= 1.2 && s < (tr.archS0 ??= Math.min(1e9, ...tr.tags.filter((g) => g.tag === 'arch').map((g) => g.s0))) - 1) return 'rail';
   if (fall < 2.2) return 'open';                                    // the hill side and level verges: a ditch or the cut bank, no rail
   return 'rail';
 };
