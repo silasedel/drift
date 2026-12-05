@@ -29,7 +29,7 @@ import { Scoring } from './scoring.js';
 import { DriveInput, isTouchDevice, setDevicePref, onDeviceChange } from './input.js';
 import { DriftRemote } from './remote.js';
 import { Reflections } from './reflect.js';
-import { START_CAR, Career, carInfo, modSpec, voiceMod, looks, carPrice, driftPay, lapPay, factoryPaint, swapOf, revCurve, REV_SECONDS } from './career.js';   // [career]
+import { START_CAR, runRep, Career, carInfo, modSpec, voiceMod, looks, carPrice, driftPay, lapPay, factoryPaint, swapOf, revCurve, REV_SECONDS } from './career.js';   // [career]
 import { CAR_REAL } from './carspecs.js';
 import { dressCar, loadRim, rimReady } from './carmods.js';
 
@@ -189,6 +189,7 @@ export class Game {
     // [career] money, owned cars and fitted parts (career.js); every car's spec is rebuilt with the parts fitted in this mode
     this.career = new Career(this.save, this.carList.map((c) => c.id));
     this.career.welcome(MAP_ORDER.map((id) => MAPS[id]).filter(Boolean));
+    this.career.backfillRep(MAP_ORDER.map((id) => MAPS[id]).filter(Boolean));   // [modshop]
     for (const c of this.carList) this.refitCar(c.id, false);
     const devCar = P.get('car'), devMap = P.get('map');
     if (!this.carList.find((c) => c.id === this.save.car)) this.save.car = (this.carList.find((c) => c.id === START_CAR) || this.carList.find((c) => c.id === (this.carStarter || 'ae86')) || this.carList.find((c) => c.id === 'missile') || this.carList[0]).id;   // [roster] new players start in the starter ([uiv2] career START_CAR, the 180SX, also with the economy off)
@@ -442,7 +443,8 @@ export class Game {
     if (memo[key]) return memo[key];
     const S = this.specFor(c, inst, tv);
     const r0 = c._r0 || (c._r0 = ratings({ ...c._spec0, id: c.id + '#stock' })), r1 = ratings({ ...S, id: c.id + '#' + key }), b = c._rate.stats, out = {};
-    for (const k of Object.keys(b)) out[k] = Math.round(Math.min(9.8, Math.max(0.5, b[k] + (r1.stats[k] - r0.stats[k]))) * 10) / 10;
+    // [modshop] a gain eases into a ceiling: about +2 points on a weak bar, +1 on a strong one (losses count in full: trade-offs)
+    for (const k of Object.keys(b)) { const d = r1.stats[k] - r0.stats[k], M = Math.min(2, Math.max(0.6, 2.2 - 0.15 * b[k])); out[k] = Math.round(Math.min(9.8, Math.max(0.5, b[k] + (d > 0 ? M * Math.tanh(d / M) : d))) * 10) / 10; }
     const sp = c.spec || {}, real = { hp: Math.round(S.powerKW * 1.341), kg: Math.round(S.mass), nm: Math.round(S.torqueNm) };
     if (sp.zeroTo100) real.zeroTo100 = Math.round(sp.zeroTo100 * r1.real.zeroTo100 / r0.real.zeroTo100 * 10) / 10;
     if (sp.topKmh) real.topKmh = Math.round(sp.topKmh * r1.real.topKmh / r0.real.topKmh);
@@ -710,6 +712,8 @@ export class Game {
   // [career] money for the run (career mode only): results.pay = { lines, total, money } for the results card
   payRun(p) {
     if (!this.results || !this.career) return;
+    // [modshop] REP for the run (money or not): the MOD SHOP's steps unlock by REP level
+    { const r = this.results, n = r.practice ? 0 : runRep(p, r.stars); const g = this.career.addRep(n); r.rep = { n: g.n, up: g.up, ...this.career.level }; this.saveSoon(); }
     if (this.career.creative) { this.results.pay = { creative: true }; return; }
     if (!p) { this.results.pay = null; return; }
     this.career.earn(p.total); this.saveSoon();
@@ -807,7 +811,7 @@ export class Game {
       // (carspecs via buildSpec), damped, back to centre on release
       if (this.garageOn && this.model && this.model.steer && this.model.steer.length) {
         const sp = this.carOf(this.save.car)._spec || {}, tgt0 = -clamp(inp.steer || 0, -1, 1) * (sp.steerLock || 0.6);
-        const tgt = this.garage.spin && this.garage.spin.drag ? (this._gSteer || 0) : tgt0;   // [garage] spinning the car by mouse does not steer it
+        const tgt = this.previewSteer != null ? this.previewSteer : this.garage.spin && this.garage.spin.drag ? (this._gSteer || 0) : tgt0;   // [garage] spinning the car by mouse does not steer it; [modshop] an angle kit previews at its lock
         this._gSteer = (this._gSteer || 0) + (tgt - (this._gSteer || 0)) * Math.min(1, dt * 7);
         for (const s of this.model.steer) s.rotation.y = this._gSteer;
       } else this._gSteer = 0;
