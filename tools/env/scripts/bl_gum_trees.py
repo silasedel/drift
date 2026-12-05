@@ -126,11 +126,11 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 MB, ML = mat_bark(), mat_leaves()
 # per level: taper (end radius / start), wander (rad per 0.6 m), up (bias), kids, spread (rad), shrink (child length / parent)
 GHOST = dict(stems=1, lean=0.12, trunk=6.5, r0=0.34, levels=3, taper=[0.62, 0.55, 0.5, 0.4], wander=[0.06, 0.12, 0.16, 0.2], up=[0.05, 0.08, 0.02, -0.05],
-             kids=[[2, 3], [2, 3], [2, 3]], spread=[0.42, 0.55, 0.7], shrink=[0.75, 0.68, 0.6], cards=(5, 8), card=(1.0, 1.6), clump=1.2)
+             kids=[[2, 3], [2, 3], [2, 3]], spread=[0.42, 0.55, 0.7], shrink=[0.75, 0.68, 0.6], cards=(9, 13), card=(0.65, 1.05), clump=1.1)
 RED = dict(stems=1, lean=0.2, trunk=3.6, r0=0.55, levels=3, taper=[0.6, 0.55, 0.5, 0.4], wander=[0.08, 0.14, 0.18, 0.22], up=[0.0, 0.02, 0.0, -0.08],
-           kids=[[3], [2, 3], [2, 3]], spread=[0.75, 0.7, 0.75], shrink=[1.35, 0.7, 0.6], cards=(6, 9), card=(1.1, 1.7), clump=1.35)
+           kids=[[3], [2, 3], [2, 3]], spread=[0.75, 0.7, 0.75], shrink=[1.35, 0.7, 0.6], cards=(10, 14), card=(0.7, 1.1), clump=1.25)
 MALLEE = dict(stems=3, lean=0.3, trunk=4.2, r0=0.2, levels=2, taper=[0.6, 0.5, 0.4], wander=[0.1, 0.16, 0.2], up=[0.04, 0.03, -0.04],
-              kids=[[2, 3], [2, 3]], spread=[0.5, 0.65], shrink=[0.7, 0.6], cards=(5, 7), card=(0.9, 1.4), clump=1.0)
+              kids=[[2, 3], [2, 3]], spread=[0.5, 0.65], shrink=[0.7, 0.6], cards=(8, 12), card=(0.6, 0.95), clump=0.95)
 build('gum_a', 7, GHOST)
 build('gum_b', 21, RED)
 build('gum_c', 5, MALLEE)

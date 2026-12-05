@@ -63,7 +63,7 @@ const NATURE = {
       [9, [['juniper', 1]]],
     ],
     standJitter: 0.3, spacing: { juniper: 3.4 },
-    forest: { base: 0.05, mask: 0.05, near: 0.06, farT: 460, minNy: 0.9, steepNy: 0.88 }, heavyAt: 4000, lodK: 1.0,
+    forest: { base: 0.05, mask: 0.05, near: 0.06, farT: 460, minNy: 0.9, steepNy: 0.88 }, heavyAt: 4500, lodK: 1.0,
     leafTint: { juniper: [0.5, 0.56, 0.4] },
     bush: null,
     grass: { tint: [0.98, 0.86, 0.7], dry: [1.08, 0.94, 0.76], vary: 0.18, verge: 0.3, field: 0.1, band: 30, kinds: [['seed', 4], ['tuft', 0.8]] },   // [rr] sparse sun-bleached bunchgrass
@@ -82,7 +82,7 @@ NATURE.airfield = { ...NATURE.cota, stands: NATURE.circuit.stands, leafTint: nul
 NATURE.outback = { ...NATURE.cota, noInfield: false, keepOut: 13, bushClear: 9, avoid: outbackAvoid,
   // three gum forms (procedural, bl_gum_trees.py): ghost gums and mallee on the upper slopes, broad red gums low down and in the hollows
   stands: [[-0.25, [['gum_b', 2.5], ['gum_a', 1]]], [0.3, [['gum_a', 3], ['gum_c', 1.6], ['gum_b', 1]]], [9, [['gum_c', 2.6], ['gum_a', 1.4]]]],
-  standJitter: 0.35, spacing: { gum_a: 4.2, gum_b: 6.0, gum_c: 3.2 }, heavyAt: 4000, leafTint: { gum_a: [0.92, 0.95, 0.92], gum_b: [0.86, 0.9, 0.84], gum_c: [0.94, 0.96, 0.9] },
+  standJitter: 0.35, spacing: { gum_a: 4.2, gum_b: 6.0, gum_c: 3.2 }, heavyAt: 4500, leafTint: { gum_a: [0.92, 0.95, 0.92], gum_b: [0.86, 0.9, 0.84], gum_c: [0.94, 0.96, 0.9] },
   forest: { base: 0.022, mask: 0.42, near: 0.03, farT: 620, minNy: 0.62, steepNy: 0.48 },
   bush: { ...NATURE.circuit.bush, rate: 0.35, tints: [[0.78, 0.8, 0.66], [0.9, 0.84, 0.62], [0.7, 0.74, 0.62], [1.0, 0.86, 0.6]], dry: 0.6, fern: 0 },   // saltbush grey-green and dry scrub
   grass: { ...NATURE.circuit.grass, tint: [1.34, 1.1, 0.6], dry: [1.4, 1.16, 0.66], field: 0.5, band: 34 } };

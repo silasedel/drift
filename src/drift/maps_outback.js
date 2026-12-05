@@ -45,7 +45,7 @@ export function makeOutback(MAPS) {
     terrain: { cell: 1, margin: 600, fieldR: 620, smoothFar: 1 }, shadowExtent: 75, riverSide: -1,
     road: { barrier: 'circuit', railOffset: OUTBACK_RUNOFF, railOffAt, shoulder: 'grass', centre: 'none', kerbs: true, startOffset: 60, kerbWidth: [1.6, 2.1], gridSlots: 20, cornerMaxR: 200,
       tex: { asphalt: 'asphalt', concrete: 'concrete' } },
-    track: { stats: { km: 5.8, corners: 20 }, loop: true, ds: 2, smooth: 14, overlap: 160, start: { x: 0, z: 0, y: 40, heading: 90 },
+    track: { stats: { km: 5.65, corners: 16 }, loop: true, ds: 2, smooth: 14, overlap: 160, start: { x: 0, z: 0, y: 40, heading: 90 },
       defaults: { w: 46, rw: 6.2, rim: 14, run: 110, river: 0, mamp: 0, rough: 0, meander: 0, terrace: 0, fly: 14 },
       segs: course([
         S(330, { g: -0.6, fly: 62 }),                                             // pit straight (start / finish line 63 m in): the paddock bench

@@ -1450,7 +1450,7 @@ body:has(.fm-loading:not(.out)) .mp-tags { visibility: hidden; }
 /* [outback] a column of three maps (CIRCUIT): compact cards, the name on one line, no subtitle or best row */
 .mp-col.tri { gap: 0.4rem; }
 .mp-col.tri .mp-in { padding: 0.35rem 0.6rem 0.45rem; }
-.mp-col.tri .mp-name { font-size: 1.12rem; height: auto; white-space: nowrap; }
+.mp-col.tri .mp-name { font-size: 1.0rem; height: auto; white-space: nowrap; }
 .mp-col.tri .mp-sub, .mp-col.tri .mp-best { display: none; }
 .mp-col.tri .mp-meta { margin-top: 0.1rem; }
 .mp-col.tri .mp-play { padding-top: 0.3rem; padding-bottom: 0.3rem; margin-top: 0.3rem; }

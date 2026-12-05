@@ -5,9 +5,9 @@ import json, os, sys, re
 R = sys.argv[1]; P = R + '/public/drift/props/'
 BARK = 'bark: Poly Haven bark_bluegum (CC0), recoloured; leaves painted (build_outback_tex.py)'
 ENT = [
-    ('gum_a', [12.91, 17.4, 9.39], 2794, ['outback', 'tree'], 'gum tree, ghost gum form (procedural: tools/env/scripts/bl_gum_trees.py; ' + BARK + ')', 'leaf cards: material leaves, alpha-tested'),
-    ('gum_b', [13.94, 11.3, 14.93], 3420, ['outback', 'tree'], 'gum tree, river red gum form (procedural: bl_gum_trees.py; ' + BARK + ')', 'leaf cards: material leaves, alpha-tested'),
-    ('gum_c', [7.48, 9.28, 7.09], 2556, ['outback', 'tree'], 'gum tree, multi-stem mallee form (procedural: bl_gum_trees.py; ' + BARK + ')', 'leaf cards: material leaves, alpha-tested'),
+    ('gum_a', [12.4, 17.36, 9.46], 3392, ['outback', 'tree'], 'gum tree, ghost gum form (procedural: tools/env/scripts/bl_gum_trees.py; ' + BARK + ')', 'leaf cards: material leaves, alpha-tested'),
+    ('gum_b', [13.3, 11.37, 14.42], 4186, ['outback', 'tree'], 'gum tree, river red gum form (procedural: bl_gum_trees.py; ' + BARK + ')', 'leaf cards: material leaves, alpha-tested'),
+    ('gum_c', [6.93, 9.48, 7.29], 3030, ['outback', 'tree'], 'gum tree, multi-stem mallee form (procedural: bl_gum_trees.py; ' + BARK + ')', 'leaf cards: material leaves, alpha-tested'),
     ('koora_boulder', [2.52, 1.9, 2.49], 2399, ['outback', 'rock'], 'namaqualand_boulder_04 - Poly Haven (CC0), decimated (bl_outback_rocks.py)', None),
     ('koora_slab', [2.51, 0.88, 1.24], 1598, ['outback', 'rock'], 'namaqualand_boulder_02 - Poly Haven (CC0), decimated (bl_outback_rocks.py)', None),
     ('koora_outcrop', [20.21, 7.19, 6.61], 6999, ['outback', 'rock'], 'namaqualand_cliff_02 - Poly Haven (CC0), decimated (bl_outback_rocks.py)', None),
