@@ -72,8 +72,10 @@ try {
         info.perf = Object.fromEntries(Object.entries(r.tiers || r).map(([k, v]) => [k, v && typeof v === 'object' ? { gpu: v.gpu, calls: v.calls, tris: v.tris } : v]));
       } else if (sc.run === 'hit') {   // roll into a prop (a tire stack of the handling loop, or a cone) at sc.v m/s, straight on, then coast
         g.level.props && g.level.props.reset && g.level.props.reset();
-        const W2 = g.level.props, list = W2 ? W2.bodies.filter((b) => b.kind === (sc.kind || 'stack')) : [], st = list[sc.pick || 0];
-        if (!st) { info[sc.name] = 'none'; continue; }
+        const W2 = g.level.props, list = W2 ? W2.bodies.filter((b) => b.kind === (sc.kind || 'stack')) : [];
+        // try candidates until one is reached straight on (another prop or a wall may stand in the way of the first)
+        let st = null; for (let c = 0; c < 8 && !st; c++) { const b = list[((sc.pick || 0) + c * 7) % Math.max(1, list.length)]; if (!b) break; W2.reset(); const pr0 = tr.project(b.x, b.z, -1, {}), C1 = P(pr0.s, 0), h0 = Math.atan2(b.x - C1.x, b.z - C1.z); g.veh.reset(b.x - Math.sin(h0) * 9, b.z - Math.cos(h0) * 9, h0, sc.v || 7); g.veh.hintS = pr0.s; W.drive(sc.secs || 1.6, () => ({ throttle: 0.12 })); if (Math.hypot(b.x - b.home.x, b.z - b.home.z) > 0.02) st = b; }
+        W2.reset(); if (!st) { info[sc.name] = 'none reached'; continue; }
         const pr = tr.project(st.x, st.z, -1, {}), C0 = P(pr.s, 0), h = Math.atan2(st.x - C0.x, st.z - C0.z);   // from the pad centre line out toward it
         const back = 9, sx = st.x - Math.sin(h) * back, sz = st.z - Math.cos(h) * back; g.veh.reset(sx, sz, h, sc.v || 7); g.veh.hintS = pr.s; g.cam.init = false;
         const v0 = g.veh.speed, m0 = st.m, hist = []; let shk = 0, k0 = -1;
