@@ -48,7 +48,8 @@ export function farMountains(level, o = {}) {
     const r = rAt(i, r0), x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r, kx = x * kS + seed, kz = z * kS - seed;
     const d = (r0 - R0) / (R1 - R0);                                         // 0 at the terrain's edge, 1 at the far ring
     // envelope: foothills first, the high range from ~35 % out, ridges in rows (valleys between) across it
-    const env = foot * sm(0.0, 0.12, d) + (peak - foot) * sm(0.36, 0.76, d) * (0.55 + 0.45 * fbm(kx * 0.35 + 4, kz * 0.35));
+    const rz = o.rise || [0.36, 0.76];   // [hlpolish2] o.rise: where the high range climbs (share of the ring's depth)
+    const env = foot * sm(0.0, 0.12, d) + (peak - foot) * sm(rz[0], rz[1], d) * (0.55 + 0.45 * fbm(kx * 0.35 + 4, kz * 0.35));
     const row = 0.72 + 0.28 * Math.cos(d * Math.PI * 6 + fbm(kx * 0.6, kz * 0.6) * 4);
     let rel = env * row * (0.3 + 0.85 * Math.pow(ridged(kx * 1.3, kz * 1.3), 1.35) + 0.12 * fbm(kx * 2.5, kz * 2.5)) + 30 * fbm(kx * 9, kz * 9);
     if (o.clear) for (const [a0, a1, k] of o.clear) { const da = Math.abs(((a - (a0 + a1) / 2 + Math.PI * 3) % (Math.PI * 2)) - Math.PI), w = (a1 - a0) / 2; rel *= 1 - (k ?? 0.6) * (1 - sm(w * 0.6, w * 1.2, da)) * (1 - sm(0.4, 0.8, d)); }

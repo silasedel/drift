@@ -72,11 +72,13 @@ export async function dressHighland(level, A) {
   try { stats.boulders = await buildBoulders(level, A, lochY); } catch (e) { console.warn('[highland] boulders', e); }
   try { if (stats.castle && stats.castle.model && level._hlDonanRubble && level._hlDonanRubble.length) stats.castle.rocks = await instProp(level, A, 'boulder_a', level._hlDonanRubble, { chunk: 300, far: 2500, cast: false, tintAll: 0x7a7c76 }); } catch (e) { console.warn('[highland] donan rubble', e); }   // [hlpolish] rubble along the skirt's foot
   try { if (stats.castle && !stats.castle.model) stats.castle.rocks = await castleRocks(level, A, stats.castle, lochY); } catch (e) { console.warn('[highland] islet rocks', e); }
-  try { stats.ranges = !!farMountains(level, { foot: 320, peak: 1250, tree: 160, snow: 1e6, forest: 0x1c2416, forest2: 0x2c2620, meadow: 0x343623, rock: 0x4a4c4e, rock2: 0x323436, seed: 5.3, strata: 0, mottle: [0x34262a, 0x29331d, 260],
-    // [hlpolish2] the middle shore across the loch as Highland hillside: ribbed with gullies (gully), heather / moor grass / rock
+  try { stats.ranges = !!farMountains(level, { foot: 75, peak: 1250, tree: 160, snow: 1e6, forest: 0x1c2416, forest2: 0x2c2620, meadow: 0x343623, rock: 0x4a4c4e, rock2: 0x323436, seed: 5.3, strata: 0, mottle: [0x34262a, 0x29331d, 260],
+    // [hlpolish2] layered like the card art: across the loch a LOW dark moor shore (foot 75 m, the first ~2 km), the big mountains
+    // behind it the horizon strip's (backdrop.js) and the 3D high ranges only further out; 320 m foothills read as tan dunes and a cone
+    // the middle shore across the loch as Highland hillside: ribbed with gullies (gully), heather / moor grass / rock
     // and scree in patches (cover), the summits capped lower (no cone), bluer with distance (blue), a shingle beach and rocky
     // points above the wet line (shore.beach)
-    gully: 150, cap: 0.72, spire: 14, footCap: 0.9, cover: [0x3a2a2e, 0x3c4424, 0x58595a], coverK: 0.85, blue: 0.85,
+    gully: 45, cap: 0.72, spire: 10, footCap: 1.2, rise: [0.5, 0.85], cover: [0x2e2226, 0x2f3a1e, 0x4c4d4e], coverK: 0.85, blue: 0.85,
     fog: 0.45,   // (their own colour through the low loch mist: at the full fog the near shore was all mist, a tan wash)
     rect: true, rstep: 1.016, smooth: 1, shore: Number.isFinite(lochY) ? { y: lochY, band: 3, beach: 2.6 } : null, mirror: Number.isFinite(lochY) ? { y: lochY } : null }); } catch (e) { console.warn('[highland] ranges', e); }   // [bgv2] the far shores in the map's own air (fog: 1), a wet line at the water
   try { stats.fog = hillFog(level); } catch (e) { console.warn('[highland] hill fog', e); }
