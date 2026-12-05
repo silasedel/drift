@@ -825,7 +825,9 @@ function instantiate(src, entry, paint) {
     for (let i = 0; i < 4; i++) { uSpotHC.value[i].set(1, 0.96, 0.88).multiplyScalar(h * K.core); uSpotTC.value[i].set(1, 1, 1).multiplyScalar(r * K.reverse * 1.6); }
     const tg = (uDmgT.value.x + uDmgT.value.y) / 2;
     for (const m of lampHead) if (!m.emissiveMap) m.emissiveIntensity = h * 0.5;          // untextured lamp housings: a modest even glow
-    for (const m of lampTail) if (!m.emissiveMap) m.emissiveIntensity = Math.max(run * 0.6, b * K.brake * 0.8);   // [lamps] untextured lamps: running lit red, not burnt out to pink
+    // [carlook] running 0.3 x tail (was 0.6): a whole untextured lens panel at 1.7 burnt out to salmon through the tone curve
+    // (the AE86s two wide tail panels); the brake keeps its full strength
+    for (const m of lampTail) if (!m.emissiveMap) m.emissiveIntensity = Math.max(run * 0.3, b * K.brake * 0.8);   // [lamps] untextured lamps: running lit red, not burnt out to pink
     for (const m of redGlass) m.emissiveIntensity = Math.max(1.1 * (K.tail / 2.4), b * 6.5 * (K.brake / 11)) * tg;   // per-car lampGain reaches the red lenses too
     for (const m of amberGlass) m.emissiveIntensity = h * 0.25;
     for (const [list, l0] of [[glow.head, h * 0.5], [glow.tail, Math.max(0.24, b * 0.8)], [glow.reverse, r * 0.35]]) for (const sp of list) sp.userData.l0 = l0;

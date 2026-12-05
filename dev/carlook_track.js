@@ -5,5 +5,5 @@ const C = await import('/dev/cine_shots.js');
 const shots = await C.shots('cl' + (window.CL_TAG || ''), [0.18, 0.52], 'medium');
 const P = await import('/dev/perf_bench.js');
 const perf = await P.run({ tiers: ['medium'], pr: 1 });
-const m = perf.medium || perf[0] || perf;
-return { shots, gpu: m && m.gpu, cpu: m && m.cpu && m.cpu.render, calls: m && m.calls };
+const m = perf.tiers && perf.tiers.medium;
+return { shots, gpu: m && m.gpu, gpuP90: m && m.gpuP90, cpu: m && m.cpu, calls: m && m.calls, tris: m && m.tris, stages: m && m.stages };
