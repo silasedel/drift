@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { frame, hash, boxesMesh, instProp } from './dress_kit.js';
 import { foliageMaterial } from './coast_rocks.js';
-import { Mesher, VINE_SEG, lodInstances, vineSegmentGeo2, cypressGeo2, oliveGeo2, leafMaterial, drapeMaterial, drapeLeaf, ROW_PITCH, oliveGeo3, archWallGeo, archOpeningGeo, withAtmos, endPostGeo, roseGeo } from './vine_geo.js';
+import { Mesher, VINE_SEG, lodInstances, vineSegmentGeo2, cypressGeo2, oliveGeo2, leafMaterial, drapeMaterial, drapeLeaf, ROW_PITCH, oliveGeo3, archWallGeo, archOpeningGeo, withAtmos, endPostGeo, roseGeo, rowGroundMaterial } from './vine_geo.js';
 import { VINE_BRIDGE } from './maps_vine.js';
 import { buildBridge, weatheredStone, riverMaterial, archRing, archSoffit, band, barkMaterial, block, tone } from './vine_bridge.js';   // [vine2]
 import { cableGeo } from './dress_util.js';
@@ -419,7 +419,9 @@ export async function dressVine(level, A) {
   const sunW = (level.def.env && level.def.env.sunDir) || new THREE.Vector3(0, 1, 0), sunC = (level.def.env && level.def.env.sunColor) || 0xffc890;
   const vNearR = (80 + 25 * q) * ((level.q && level.q.lodK) || 1), vFade = [vNearR * 0.45, vNearR * 0.75];   // [vine2] the near canopy dithers out over this band, the far slab in
   const vineMat = leafMaterial(leafTex, leafN, { color: 0xeeeedc, sunDir: sunW, sunColor: sunC, transl: 0.6, shiftV: 0.452, fade: [vFade[0], vFade[1], -1] });   // [vine2] shiftV 0.457 -> 0.452: the canopy's bottom vertices sit at v 0.457 and were left unshifted while the ones above them moved, smearing the lower band into horizontal streaks vineMat.name = 'vine:canopy';
-  const groundMat = drapeMaterial(terrain, { map: leafTex, color: 0xe2dccc }, 0.04); groundMat.name = 'vine:rows-ground';
+  const [soilT, grassT, dryT] = await Promise.all(['vine_soil', 'grass', 'grass_dry'].map((n) => A.loadTexSet(n).catch(() => null)));
+  for (const T of [soilT, grassT, dryT]) if (T) T.map.wrapS = T.map.wrapT = THREE.RepeatWrapping;
+  const groundMat = soilT && grassT && dryT ? rowGroundMaterial(terrain, soilT, grassT, dryT, 0.033, 0.279) : drapeMaterial(terrain, { map: leafTex, color: 0xe2dccc }, 0.04); groundMat.name = 'vine:rows-ground';   // [vine2] real soil and grass, not the atlas's painted stripes
   const vineItems = [], oliveItems = [], cypItems = [], bales = [], rowEnds = [];
   const reach = 520 * Math.min(1.15, 0.7 + 0.35 * q), rowGap = ROW_PITCH, col = new THREE.Color();
   const bb = { x0: 1e9, z0: 1e9, x1: -1e9, z1: -1e9 }; for (let s = road.sStart - 200; s < road.sFinish + 200; s += 20) { const p = P(s, 0); bb.x0 = Math.min(bb.x0, p.x); bb.x1 = Math.max(bb.x1, p.x); bb.z0 = Math.min(bb.z0, p.z); bb.z1 = Math.max(bb.z1, p.z); }
