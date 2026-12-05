@@ -2,7 +2,7 @@
 // tools/env/scripts/hl_heather_atlas.py): purple heather clumps on the moor, rust / golden bracken drifts on the lower
 // slopes and in the glen, pale moor-grass tufts everywhere. Crossed cards (3 for heather and grass, 2 for bracken), one
 // instanced draw, the plant chosen per card by a uv rect; a slow wind sway from the root up, top-lit normals so a clump
-// shades like a mound and never as a flat sheet; cards shrink into the ground 150-190 m out (no far shimmer).
+// shades like a mound and never as a flat sheet; cards shrink into the ground 95-125 m out (no far shimmer).
 import * as THREE from 'three';
 import { chainCompile } from '../run/atmos.js';
 import { hash } from './dress_kit.js';
@@ -32,12 +32,14 @@ export async function buildMoor(level, lochY, o = {}) {
   tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; tex.generateMipmaps = true; tex.minFilter = THREE.LinearMipmapLinearFilter;
   const list = { heather: [], bracken: [], grass: [] };
   let seed = 41; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const step = o.step ?? 1.1, reach = o.reach ?? 95;
+  const dens = (level.q && level.q.scatter !== undefined ? level.q.scatter : 1) * 0.75;   // the tier's planting density (medium 0.49, mhigh / high 0.75)
+  const step = o.step ?? 1.4, reach = o.reach ?? 80;   // (GPU: ~2.4-4 ms at mhigh with 1.1 m / 95 m and 1-4 per side, measured A/B on a shared GPU: thinned)
   for (let s = road.sStart - 40; s < road.sFinish + 40; s += step) {
     const rw = tr.val('rw', Math.max(0, s));
     for (const side of [-1, 1]) {
-      const kk = 1 + Math.floor(rnd() * 4);
+      const kk = 1 + Math.floor(rnd() * 3);
       for (let k = 0; k < kk; k++) {
+        if (rnd() > dens) continue;
         const t = side * (rw + 3 + Math.pow(rnd(), 1.7) * reach), c = road.pose(s, t, {}), x = c.x + (rnd() - 0.5) * 3, z = c.z + (rnd() - 0.5) * 3;
         const y = T.height(x, z); if (!Number.isFinite(y) || y < lochY + 0.7) continue;
         const pr = tr.project(x, z, -1, {}); if (pr.d < tr.val('rw', pr.s) + 2.6) continue;
@@ -66,7 +68,7 @@ export async function buildMoor(level, lochY, o = {}) {
             float h = uv.y * uv.y, ph = io.x * 0.37 + io.z * 0.21;
             transformed.x += (sin(uMT * 1.3 + ph) * 0.05 + sin(uMT * 3.1 + ph * 2.0) * 0.015) * h;
             transformed.z += sin(uMT * 1.1 + ph * 1.7) * 0.035 * h;
-            transformed *= 1.0 - smoothstep(150.0, 190.0, dc); }`);
+            transformed *= 1.0 - smoothstep(95.0, 125.0, dc); }`);
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vTint;')
         .replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= vTint;');
     }, 'hl-moor');
