@@ -8,6 +8,7 @@ ENT = [
     ('gum_a', [12.4, 17.36, 9.46], 3392, ['outback', 'tree'], 'gum tree, ghost gum form (procedural: tools/env/scripts/bl_gum_trees.py; ' + BARK + ')', 'leaf cards: material leaves, alpha-tested'),
     ('gum_b', [13.3, 11.37, 14.42], 4186, ['outback', 'tree'], 'gum tree, river red gum form (procedural: bl_gum_trees.py; ' + BARK + ')', 'leaf cards: material leaves, alpha-tested'),
     ('gum_c', [6.93, 9.48, 7.29], 3030, ['outback', 'tree'], 'gum tree, multi-stem mallee form (procedural: bl_gum_trees.py; ' + BARK + ')', 'leaf cards: material leaves, alpha-tested'),
+    ('gum_dead', [7.98, 14.23, 5.83], 668, ['outback', 'tree'], 'dead gum stag (procedural: bl_gum_trees.py; ' + BARK + ')', None),
     ('koora_boulder', [2.52, 1.9, 2.49], 2399, ['outback', 'rock'], 'namaqualand_boulder_04 - Poly Haven (CC0), decimated (bl_outback_rocks.py)', None),
     ('koora_slab', [2.51, 0.88, 1.24], 1598, ['outback', 'rock'], 'namaqualand_boulder_02 - Poly Haven (CC0), decimated (bl_outback_rocks.py)', None),
     ('koora_outcrop', [20.21, 7.19, 6.61], 6999, ['outback', 'rock'], 'namaqualand_cliff_02 - Poly Haven (CC0), decimated (bl_outback_rocks.py)', None),

@@ -141,7 +141,9 @@ GROUND.outback = { ...GROUND.valley,
   sets: ['navajo_cliff', 'scree_red', 'gold_grass', 'red_earth', 'desert_gravel', 'red_dust'],
   tile: [8, 3.4, 2.8, 3.2, 2.4, 3.6],
   tint: [[1.06, 0.98, 0.9], [0.92, 0.84, 0.8], [1.0, 0.96, 0.86], [1.0, 0.96, 0.94], [1.0, 0.94, 0.9], [1.0, 0.96, 0.94]],
-  varA: [1.08, 1.0, 0.84], varB: [0.9, 0.86, 0.8], rockLo: 0.4, rockHi: 0.56, scree: 0.7, alt: 0.5, shoulder: [1.1, 1.3], litter: 0.4, wet: 0, water: undefined,
+  // [outback] patchy, not a wash: strong macro drift between sun-bleached straw and red-brown ground, red earth patches at full
+  // strength (alt), leaf litter and bark under the gums, crisper detail normals
+  varA: [1.14, 1.06, 0.9], varB: [0.8, 0.68, 0.58], rockLo: 0.4, rockHi: 0.56, scree: 0.8, alt: 1.0, shoulder: [1.1, 1.3], litter: 0.6, normal: 1.35, wet: 0, water: undefined,
   shape: { band: 9, benchGrade: 0.5, benchShare: 0.5, banded: 0.35, warp: 30, tilt: 0.03, flute: 0.8, fluteGap: 8, gully: 4, steepLo: 0.45, steepHi: 0.9, rough: 0.35 } };
 LAYERS.outback = LAYERS.redrock; REAL_PAL.outback = REAL_PAL.redrock;
 

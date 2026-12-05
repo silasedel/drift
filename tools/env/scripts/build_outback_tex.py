@@ -57,7 +57,7 @@ def ground(name, src, target, keep=0.35, contrast=1.0, rough=0.9, flat=0.6):
 T = DL + '/tex'
 ground('red_earth', T + '/red_laterite_soil_stones', [0.52, 0.31, 0.21], keep=0.45, contrast=1.05, rough=0.92, flat=0.65)
 ground('red_dust', T + '/red_sand', [0.60, 0.40, 0.29], keep=0.35, contrast=0.95, rough=0.95, flat=0.7)
-ground('gold_grass', T + '/aerial_grass_rock', [0.66, 0.56, 0.34], keep=0.55, contrast=1.1, rough=0.9, flat=0.5)
+ground('gold_grass', T + '/aerial_grass_rock', [0.70, 0.62, 0.44], keep=0.6, contrast=1.15, rough=0.9, flat=0.4)   # pale straw, patchy
 
 # ---- gum bark: the blue gum scan's relief, its colour moved to a pale smooth gum (cream-grey with salmon and grey-green
 # patches where the old bark has just shed), the dark rough flakes kept but lighter

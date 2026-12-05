@@ -32,6 +32,7 @@ export const outbackTop = (s, tr) => {
 const railOffAt = (s, tr) => OUTBACK_RUNOFF + (OUTBACK_WALL - OUTBACK_RUNOFF) * outbackTop(s, tr);
 
 const TOP = { tag: 'top', rw: 4.6, fly: 3.2 };          // narrow-ish tarmac (x1.35 in maps.js = 12.4 m), a short bench, then the cut bank
+// `rough` (side.benchFly maps): the height of a sandstone escarpment up the bank on the right (terrain.js TG_BENCHFLY)
 const OPEN = { rw: 6.2, fly: 14 };
 
 export function makeOutback(MAPS) {
@@ -41,9 +42,11 @@ export function makeOutback(MAPS) {
     biome: { ...MAPS.valley.biome, warp: 0, floorBump: 0, wallRough: 2, mtnAmp: 0, rimFar: 0, terraceH: 0,
       // [outback] the mountainside: up the slope is -z (the top section lies on that side of the pit straight; the loop's infield); the summit ridge saturates
       // ~95 m above the top, the face below the top falls away (fall), the plain below the pit straight is a soft floor 6 m under it (floor), flat to the horizon (edgeY)
-      side: { up: [0, -1], rise: 0.5, fall: 0.45, crest: 150, floor: 34, cut: 0.62, fill: 0.55, shoulder: 9, detail: 9, spur: 0, edge: 320, edgeY: 34, benchFly: true, blur: 40 } },
+      side: { up: [0, -1], rise: 0.5, fall: 0.45, crest: 150, floor: 34, cut: 0.62, fill: 0.55, shoulder: 9, detail: 9, spur: 0, edge: 320, edgeY: 34, benchFly: true, blur: 40,
+        flanks: { rate: 0.42, reach: 130 },   // [outback] a massif: drops beside the climb and the descent
+        peaks: [[110, -2010, 135, 230], [440, -1890, 70, 150], [-330, -2010, 55, 170]] } },   // the summit right above the top section, two shoulders
     terrain: { cell: 1, margin: 600, fieldR: 620, smoothFar: 1 }, shadowExtent: 75, riverSide: -1,
-    road: { barrier: 'circuit', railOffset: OUTBACK_RUNOFF, railOffAt, shoulder: 'grass', centre: 'none', kerbs: true, startOffset: 60, kerbWidth: [1.6, 2.1], gridSlots: 20, cornerMaxR: 200,
+    road: { barrier: 'circuit', railOffset: OUTBACK_RUNOFF, railOffAt, shoulder: 'grass', centre: 'none', kerbs: true, startOffset: 60, kerbWidth: [1.6, 2.1], gridSlots: 20, cornerMaxR: 200, detail: 1,   // [outback] anti-tiled tarmac with racing-line rubber, patches, cracks (road.js)
       tex: { asphalt: 'asphalt', concrete: 'concrete' } },
     track: { stats: { km: 5.65, corners: 16 }, loop: true, ds: 2, smooth: 14, overlap: 160, start: { x: 0, z: 0, y: 40, heading: 90 },
       defaults: { w: 46, rw: 6.2, rim: 14, run: 110, river: 0, mamp: 0, rough: 0, meander: 0, terrace: 0, fly: 14 },
@@ -55,11 +58,11 @@ export function makeOutback(MAPS) {
         S(160, { g: 11 }),                                                        // the ramp: 11 %
         A(21, -146, { ...TOP, g: 9 }),                                            // 3 THE NOTCH: a steep, tight left hairpin cut into the hill, walls on both sides
         S(170, { tag: 'top', g: 11 }),                                                        // up through the cutting, 12 %
-        A(55, 52, { tag: 'top', g: 8 }), S(80, { tag: 'top', g: 6 }),                                     // 4 REDGUM: off-camber right over a rise
+        A(55, 52, { tag: 'top', g: 8, rough: 14 }), S(80, { tag: 'top', g: 6 }),                                     // 4 REDGUM: off-camber right over a rise
         A(44, -72, { tag: 'top', g: 3 }),                                                     // 5 SANDSTONE: a left between the walls
         S(420, { tag: 'top', g: 2 }),                                                         // along the top
         A(95, -40, { tag: 'top', g: 1.5 }), S(220, { tag: 'top', g: 0.6 }),                                 // 6 GHOST GUM: fast left over the summit
-        A(65, 30, { tag: 'top', g: 0 }),                                                      // 7 SKYLINE: the crest, nothing but sky beyond the wall
+        A(65, 30, { tag: 'top', g: 0, rough: 0 }),                                                      // 7 SKYLINE: the crest, nothing but sky beyond the wall
         A(46, -62, { tag: 'top', g: -9 }), A(40, 76, { tag: 'top', g: -12 }), A(38, -66, { tag: 'top', g: -11 }),     // 8-10 THE FALLS: blind esses down the face
         A(31, 70, { tag: 'top', g: -13 }),                                                    // 11 THE DROP: right at the steepest point
         S(90, { tag: 'top', g: -8 }), A(22, -122, { ...TOP, rw: 4.9, g: -3 }),                 // 12 KOORA ELBOW: tight left at the foot of the walls

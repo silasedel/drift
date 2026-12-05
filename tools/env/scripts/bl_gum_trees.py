@@ -80,7 +80,7 @@ def tube(bm, uvl, pts, rad, sides):
             us = [j / sides * ur, (j + 1) / sides * ur, (j + 1) / sides * ur, j / sides * ur]; vs = [vlen[i] / 1.1, vlen[i] / 1.1, vlen[i + 1] / 1.1, vlen[i + 1] / 1.1]
             for lp, u, v in zip(f.loops, us, vs): lp[uvl].uv = (u, v)
 
-def build(name, seed, F):
+def build(name, seed, F, dead=False):
     T = Tree(seed); R = T.R
     base = Vector((0, 0, 0))
     for st in range(F['stems']):
@@ -94,6 +94,11 @@ def build(name, seed, F):
     bm.to_mesh(me); bm.free()
     ob = bpy.data.objects.new(name + '_bark', me); bpy.context.collection.objects.link(ob); me.materials.append(MB)
     for p in me.polygons: p.use_smooth = True
+    if dead:                                                          # a dead stag: bare limbs only
+        bpy.ops.object.select_all(action='DESELECT'); ob.select_set(True); bpy.context.view_layer.objects.active = ob
+        bb = [ob.matrix_world @ Vector(c) for c in ob.bound_box]; size = [max(v.x for v in bb) - min(v.x for v in bb), max(v.z for v in bb), max(v.y for v in bb) - min(v.y for v in bb)]
+        bpy.ops.export_scene.gltf(filepath=OUT + '/' + name + '.glb', export_format='GLB', use_selection=True, export_apply=True, export_yup=True, export_image_format='JPEG', export_jpeg_quality=88)
+        print('TREE', name, 'tris', sum(len(p.vertices) - 2 for p in me.polygons), 'size', [round(x, 2) for x in size]); bpy.data.objects.remove(ob); return
     # leaf clumps at the tips: cards hung from their top edge, tilted out, facing every way
     me2 = bpy.data.meshes.new(name + '_leaves'); bm = bmesh.new(); uvl = bm.loops.layers.uv.new('UVMap')
     ctr = sum((t[0] for t in T.tips), Vector()) / max(1, len(T.tips))
@@ -134,3 +139,5 @@ MALLEE = dict(stems=3, lean=0.3, trunk=4.2, r0=0.2, levels=2, taper=[0.6, 0.5, 0
 build('gum_a', 7, GHOST)
 build('gum_b', 21, RED)
 build('gum_c', 5, MALLEE)
+# [outback] the dead stag: a ghost gum's frame, shorter and broken off (two levels, no foliage)
+build('gum_dead', 33, dict(GHOST, levels=2, shrink=[0.7, 0.55], kids=[[2, 3], [1, 2]], up=[0.03, 0.0, -0.05]), dead=True)

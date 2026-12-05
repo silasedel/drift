@@ -82,8 +82,11 @@ NATURE.airfield = { ...NATURE.cota, stands: NATURE.circuit.stands, leafTint: nul
 NATURE.outback = { ...NATURE.cota, noInfield: false, keepOut: 13, bushClear: 9, avoid: outbackAvoid,
   // three gum forms (procedural, bl_gum_trees.py): ghost gums and mallee on the upper slopes, broad red gums low down and in the hollows
   stands: [[-0.25, [['gum_b', 2.5], ['gum_a', 1]]], [0.3, [['gum_a', 3], ['gum_c', 1.6], ['gum_b', 1]]], [9, [['gum_c', 2.6], ['gum_a', 1.4]]]],
-  standJitter: 0.35, spacing: { gum_a: 4.2, gum_b: 6.0, gum_c: 3.2 }, heavyAt: 4500, leafTint: { gum_a: [0.92, 0.95, 0.92], gum_b: [0.86, 0.9, 0.84], gum_c: [0.94, 0.96, 0.9] },
-  forest: { base: 0.022, mask: 0.42, near: 0.03, farT: 620, minNy: 0.62, steepNy: 0.48 },
+  standJitter: 0.35, spacing: { gum_a: 4.2, gum_b: 6.0, gum_c: 3.2, gum_dead: 3.5 }, heavyAt: 4500, leafTint: { gum_a: [0.92, 0.95, 0.92], gum_b: [0.86, 0.9, 0.84], gum_c: [0.94, 0.96, 0.9] },
+  forest: { base: 0.03, mask: 0.5, near: 0.03, farT: 620, minNy: 0.62, steepNy: 0.48, patch: 2.4 },   // clumps and open clearings
+  // young saplings to a few huge old gums (most mid-aged), a lean on every trunk, one dead stag in ~14
+  treeScale: (r, name) => { const u = r.next(); return u < 0.22 ? 0.38 + r.next() * 0.22 : u < 0.9 ? 0.62 + r.next() * 0.5 : 1.2 + r.next() * 0.45; },
+  lean: 0.09, stag: { name: 'gum_dead', rate: 0.07 },
   bush: { ...NATURE.circuit.bush, rate: 0.35, tints: [[0.78, 0.8, 0.66], [0.9, 0.84, 0.62], [0.7, 0.74, 0.62], [1.0, 0.86, 0.6]], dry: 0.6, fern: 0 },   // saltbush grey-green and dry scrub
   grass: { ...NATURE.circuit.grass, tint: [1.34, 1.1, 0.6], dry: [1.4, 1.16, 0.66], field: 0.5, band: 34 } };
 // [isl] Coastal Cliffs: open dry grassland on the cliff top, wind-shaped live oaks in groves, coyote brush, lichen-grey boulders.
@@ -354,7 +357,7 @@ export async function dressRoadside(level, A, progress) {
   const wide = { range: 1e7, back: 1e7, maxInst: 900 };             // tree meshes: picked by true camera distance from the whole map
   if (N && N.stands) {
     // ---- forest: real meshes within `lod` metres of the camera, baked impostors of the same trees beyond and on the far slopes
-    const names = [...new Set(N.stands.flatMap(([, l]) => l.map(([n]) => n)))], entries = [];
+    const names = [...new Set([...N.stands.flatMap(([, l]) => l.map(([n]) => n)), ...(N.stag ? [N.stag.name] : [])])], entries = [];   // [outback] + the dead stag
     for (const n of names) {
       const parts = await source(A, n, SRC); if (!parts.length) continue;
       const lt = (N.leafTint && N.leafTint[n]) || LEAF_TINT[n];   // [isl]
@@ -374,7 +377,7 @@ export async function dressRoadside(level, A, progress) {
       const a = Math.abs(tt), rt = railT(ss);
       if (a < rt + 3.5 || inRiver(ss, tt)) return;
       const p = at(ss, tt), f = terrain.mask(p.x, p.z, 1), cl = noise(p.x * 0.012 + 31, p.z * 0.012);
-      let prob = (F.base + F.mask * f) * Math.min(1, Math.max(0, (cl + 0.5) / 0.6));
+      let prob = (F.base + F.mask * f) * Math.pow(Math.min(1, Math.max(0, (cl + 0.5) / 0.6)), F.patch ?? 1);   // [outback] F.patch > 1: clumps and clearings
       if (a < rt + 24) prob = Math.max(prob, F.near);               // a loose line of trees close to the road
       if (rng.next() > prob * dens) return;
       const cr = clearance(p.x, p.z, 40); if (cr < (N.keepOut ?? railOff + 3.3) || (N.noInfield && inside(p.x, p.z))) return;   // off every leg of the road, trunk well behind the barrier
@@ -385,14 +388,16 @@ export async function dressRoadside(level, A, progress) {
       if (perched(p.x, p.z, y, 1.1)) return;                          // [coll] no trunk on a cliff lip
       if (N.treeTop && y > N.treeTop + noise(p.x * 0.006, p.z * 0.006) * 45) return;   // [isl] the forest stops below the bare ash slopes
       if (level.waterY && y < level.waterY(p.x, p.z, ss) + 0.4) return;
-      const name = pick(standOf(p.x, p.z), rng.next()), sc = 0.62 + rng.next() * 0.52, tv = 0.82 + rng.next() * 0.3, yaw = rng.next() * 6.283, sy = 0.92 + rng.next() * 0.18;
+      let name = pick(standOf(p.x, p.z), rng.next()), sc = N.treeScale ? N.treeScale(rng, name) : 0.62 + rng.next() * 0.52, tv = 0.82 + rng.next() * 0.3, yaw = rng.next() * 6.283, sy = 0.92 + rng.next() * 0.18;   // [outback] N.treeScale: a map's own age spread
+      if (N.stag && rng.next() < N.stag.rate) { name = N.stag.name; sc *= 0.9; }   // [outback] dead stags among the living
+      const rot = N.lean ? new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(Math.cos(yaw), 0, Math.sin(yaw)), (rng.next() - 0.5) * 2 * N.lean) : null;   // [outback] trunks lean
       if (N.avoid && N.avoid(level, p.x, p.z)) return;                                                      // [sak]
       if (N.spacing) {                                                                                        // [sak] crowns of different kinds never interpenetrate
         const r = (N.spacing[name] || 3.5) * sc, gx = Math.floor(p.x / 10), gz = Math.floor(p.z / 10);
         for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) for (const o of spGrid.get((gx + i) + ',' + (gz + j)) || []) { const d = Math.hypot(o.x - p.x, o.z - p.z), need = (o.r + r) * (o.name === name ? 0.55 : 1.0); if (d < need) return; }
         const key = gx + ',' + gz; if (!spGrid.has(key)) spGrid.set(key, []); spGrid.get(key).push({ x: p.x, z: p.z, r, name });
       }
-      recs.push({ name, ss, x: p.x, y, z: p.z, yaw, sc, tv, sy });
+      recs.push({ name, ss, x: p.x, y, z: p.z, yaw, sc, tv, sy, rot });
       if (cr < railOff + 8) solids.push({ x: p.x, z: p.z, r: 0.35 * sc });
     };
     const gF = 7.5 / Math.sqrt(Math.min(1.3, Math.max(0.4, q)));     // fine enough to find the ledges on the walls
@@ -411,9 +416,9 @@ export async function dressRoadside(level, A, progress) {
     // every tree exists twice: the real mesh inside the mesh range of the camera, its baked impostor beyond (handed over in the shader)
     for (const r of recs) {
       const hv = heavy(r.name), L = hv ? lodHT : lodT, sink = (r.name.startsWith('pine') ? 1.0 : 0.25) * r.sc;   // the scanned pines flare out at the root: bury the flare
-      await put(r.name, r.ss, r.x, r.z, r.yaw, r.sc, { y: r.y, sink, tint: r.tv, sy: r.sy, ...wide, dist: [0, L + 26], fx: hv ? fxTH : fxT, clear: railOff + 3.3 });
+      await put(r.name, r.ss, r.x, r.z, r.yaw, r.sc, { y: r.y, sink, tint: r.tv, sy: r.sy, ...wide, dist: [0, L + 26], fx: hv ? fxTH : fxT, clear: railOff + 3.3, rot: r.rot });
       if (imp && impGeo[r.name]) scatter.addRock('imp:' + r.name, { ...impGeo[r.name], material: hv ? impH : impM }, r.ss, r.x, r.y - sink, r.z, r.yaw, r.sc, white(r.tv * IMPK * (r.name.startsWith('pine') ? IMPK_PINE : r.name.startsWith('cherry') ? IMPK_BLOSSOM : 1)), null, 0,
-        { range: 1e7, back: 1e7, cast: false, sy: r.sy, fx: popFx(fxImp(L)), dist: [L - 62, treeRange + 10] });
+        { range: 1e7, back: 1e7, cast: false, sy: r.sy, fx: popFx(fxImp(L)), dist: [L - 62, treeRange + 10], rot: r.rot });
     }
   }
   if (N && (N.bush || N.saplings)) {

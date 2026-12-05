@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { dressCircuit } from './dress_circuit.js';
 import { outbackTop } from './maps_outback.js';
 import { farMountains } from './far_scenery.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const cv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; };
 
@@ -90,6 +91,42 @@ export async function dressOutback(level, A, put, at, rng, ctx = {}) {
       const name = rng.next() < 0.6 ? 'gum_a' : 'gum_c', sc = 0.55 + rng.next() * 0.4;
       if (await put(name, s, p.x, p.z, rng.next() * 6.283, sc, { sink: 0.25 * sc, tint: 0.85 + rng.next() * 0.25, sy: 0.9 + rng.next() * 0.2, range: 1e7, back: 1e7, dist: [0, 340], clear: ro(s) + 2.5, maxInst: 400 })) out.topTrees++;
     }
+  }
+  // ---- spinifex: low hummocks of spiky grass in loose colonies on the open, stony ground near the track (the generic grass
+  // pass does the tufts). The dry shrub cards, flattened and graded to spinifex's olive-gold.
+  out.spinifex = 0;
+  for (let s = s0; s < s0 + L && out.spinifex < 900; s += 3.2) for (const sd of [-1, 1]) {
+    const col = Math.sin(s * 0.011 + sd * 2.1) + Math.sin(s * 0.037 + 1.3) * 0.6; if (col < 0.35 || rng.next() < 0.45) continue;   // colonies, bare between
+    const t = sd * (tr.val('rw', s) + ro(s) + 4 + Math.pow(rng.next(), 1.4) * 60), p = at(s, t);
+    T.normal(p.x, p.z, n, 2); if (n.y < 0.8) continue;
+    const sc = 0.8 + rng.next() * 0.9;
+    if (await put('bush_dry', s, p.x, p.z, rng.next() * 6.283, sc, { sink: 0.08, sy: 0.42 + rng.next() * 0.2, rgb: [1.02, 0.98, 0.6], tint: 0.85 + rng.next() * 0.3, range: 500, dist: [0, 240], cast: false, clear: ro(s) + 3 })) out.spinifex++;
+  }
+  // ---- campers on the mountain: the race-weekend camps in the flat clearings below and behind the top section (parked
+  // cars, dome tents, a gazebo), well back from the fence
+  out.camps = 0;
+  const tentG = [], CAN = [0x2f6f9e, 0xd9a43a, 0x4f7f3b, 0xc8462e, 0xe6e2d6, 0x3d4d6a];
+  const CARS = ['car_suv', 'car_van', 'car_sedan', 'car_hatch'], carRgb = [[0.92, 0.92, 0.9], [0.5, 0.15, 0.12], [0.2, 0.22, 0.25], [0.75, 0.72, 0.65], [0.25, 0.32, 0.45]];
+  for (let k = 0; k < 5000 && out.camps < 7; k++) {
+    const x = ox + rng.next() * sx, z = oz + rng.next() * sz, y = T.height(x, z); if (y < 110) continue;
+    const cl = clearance(x, z, 120); if (cl < 22 || cl > 110) continue;
+    let flat = true; for (const [dx, dz] of [[-14, 0], [14, 0], [0, -14], [0, 14]]) { T.normal(x + dx, z + dz, n, 4); if (n.y < 0.95) flat = false; } if (!flat) continue;
+    const sC = sOf(x, z), yaw0 = rng.next() * 6.283; out.camps++;
+    for (let c = 0; c < 2 + Math.floor(rng.next() * 2); c++) {
+      const a = yaw0 + c * 0.9, d = 4 + c * 5.5, cx = x + Math.cos(a) * d, cz = z + Math.sin(a) * d;
+      await put(CARS[Math.floor(rng.next() * CARS.length)], sC, cx, cz, a + Math.PI / 2 + (rng.next() - 0.5) * 0.4, 1, { rgb: carRgb[Math.floor(rng.next() * carRgb.length)], range: 900, dist: [0, 450], clear: 20 });
+    }
+    for (let tn = 0; tn < 3 + Math.floor(rng.next() * 4); tn++) {
+      const a = yaw0 + Math.PI + (rng.next() - 0.5) * 2.2, d = 6 + rng.next() * 9, tx = x + Math.cos(a) * d, tz = z + Math.sin(a) * d, r = 1.1 + rng.next() * 0.8;
+      tentG.push({ x: tx, y: T.height(tx, tz), z: tz, r, c: CAN[Math.floor(rng.next() * CAN.length)] });
+    }
+  }
+  if (tentG.length) {   // dome tents: one merged mesh, coloured per vertex
+    const geos = tentG.map((t) => { const g = new THREE.SphereGeometry(t.r, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2); g.scale(1, 0.72, 1.35); g.rotateY(rng.next() * 3.14); g.translate(t.x, t.y - 0.05, t.z);
+      const c = new THREE.Color(t.c), a = new Float32Array(g.attributes.position.count * 3); for (let i = 0; i < a.length; i += 3) { const f = 0.85 + 0.15 * (g.attributes.position.array[i + 1] - t.y) / t.r; a[i] = c.r * f; a[i + 1] = c.g * f; a[i + 2] = c.b * f; }
+      g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; });
+    const m = new THREE.Mesh(mergeGeometries(geos), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0 }));
+    m.castShadow = true; m.receiveShadow = true; m.name = 'outback:tents'; level.root.add(m); out.tents = tentG.length;
   }
   return out;
 }

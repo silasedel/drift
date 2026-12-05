@@ -4191,6 +4191,21 @@
    "note": "leaf cards: material leaves, alpha-tested"
   },
   {
+   "name": "gum_dead",
+   "size": [
+    7.98,
+    14.23,
+    5.83
+   ],
+   "tris": 668,
+   "tags": [
+    "outback",
+    "tree"
+   ],
+   "kb": 719,
+   "credit": "dead gum stag (procedural: bl_gum_trees.py; bark: Poly Haven bark_bluegum (CC0), recoloured; leaves painted (build_outback_tex.py))"
+  },
+  {
    "name": "koora_boulder",
    "size": [
     2.52,
