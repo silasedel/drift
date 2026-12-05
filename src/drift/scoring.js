@@ -5,18 +5,36 @@
 //   INSANE   62+ degrees     x2.5  (the gauge's hot band at its edge)
 // Named multipliers, each announced once with a popup under the drift score: TRANSITION x2 (the slide was linked into
 // one the other way: both are one drift), DOCK DRIFT x2 (Volcano Island's timber decks), DAM DRIFT x2 (Sakura's dam
-// crest). They multiply each other. Named flat bonuses: WALL TAP (the tail corner kisses a wall) plus the map bonuses
+// crest). They multiply each other. Named flat bonuses: WALL TAP (the tail kisses a wall in a drift) plus the map bonuses
 // pushed from outside (LOOP BRIDGE, the switchback tiers, PERFECT / CLEAN LANDING). A clean exit banks the drift after
-// BANK_DELAY; crash, spin, leave the road or grind a wall and it is gone.
+// BANK_DELAY; crash, spin or leave the road and it is gone.
+//
+// [tap] Wall contact: every touch of the body against a wall, rock or post (vehicle.cl, logged per physics step by
+// vehicle.contact) belongs to one CONTACT EVENT: touches less than EV_GAP apart are one event, judged on its peak values.
+// Each event gets exactly ONE verdict, in this order (the first that holds wins, so a contact can never be two things):
+//   CRASH    the front 30 % of the outline touched at more than FRONT_VN m/s (normal speed of the touching point), or any
+//            part at more than HARD_VN, or the contact took more than CRASH_LOSS of the speed (within ~0.3 s), or kicked the yaw rate by
+//            more than CRASH_YAW within ~0.15 s, or the car spun out before the event closed. Decided the moment it happens: the drift is
+//            lost and the HUD says why (CRASH · FRONT HIT / TOO HARD / LOST SPEED / SPUN OUT).
+//   WALL TAP only the rear 30 % touched (bumper, rear quarter), the car was drifting when it touched (angle, speed),
+//            at TAP_VN_MIN..HARD_VN m/s, for at most TAP_TIME in contact, keeping its speed (loss under TAP_LOSS) and its
+//            rotation (yaw kick under TAP_YAW). Decided when the event closes (EV_GAP after the last touch): WALL TAP +X,
+//            the drift goes on. (+X falls with each tap in one drift and needs fresh road: a repeat within 30 m is a
+//            WALL TAP with no points.)
+//   SCRAPE   everything else: a graze while gripping, a soft side swipe, a front brush under FRONT_VN, a tail that
+//            leans on the wall (a wall ride, longer than TAP_TIME). No bonus, no crash; the drift goes on, but it earns
+//            nothing while the body is against the wall. The HUD says SCRAPE when a drift is running, else nothing.
+// The bands are ordered: HARD_VN is both the tap ceiling and the crash floor, and the tap's speed / yaw limits sit
+// below the crash ones with a SCRAPE band between, so no contact satisfies two verdicts. `node dev/walltap_test.mjs`.
 //
 // What it is built not to reward (each of these was a real exploit, measured with `node dev/driftrig.mjs exploit`):
 //   - donuts on the spot: points scale with speed (nothing below 25 km/h), circling inside a small patch goes stale after
 //     the first lap, and the new-ground rule ([prog]) pays nothing for ground already covered;
 //   - weaving down a straight: TRANSITION needs both slides to really turn the car's course (a wiggle on a straight is
 //     not one), it is x2 once per drift (it never stacks), and straight-line sliding scores under half;
-//   - leaning on a wall: a WALL TAP needs a corner-only contact (a rear corner touching while the front on that side is
-//     clear: a side-swipe of the whole flank is not one), real angle and speed, pays less each time in one drift, needs
-//     fresh road between taps, and staying in contact is a WALL GRIND that loses the drift;
+//   - leaning on a wall: a WALL TAP needs a rear-only contact (a side-swipe of the whole flank is not one), real angle
+//     and speed, a short touch, pays less each time in one drift and needs fresh road between taps; a drift earns
+//     nothing while the body is against a wall ([tap]: it used to be lost as a WALL GRIND after ~0.4 s);
 //   - hard cornering without sliding: the slide has to be past the tires' grip angle.
 //
 // Endless / looping maps: call lap() each time the car crosses the line. The chain carries across the line untouched;
@@ -28,7 +46,19 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 export const GOOD_ANGLE = 35, INSANE_ANGLE = 62;   // [score2] degrees: the angle tiers (the HUD gauge draws the same bands)
 const TIER_X = [1, 1.5, 2.5], TIER_NAME = ['', 'GOOD', 'INSANE'];
 const MIN_ANGLE = 14 * DEG, MIN_SPEED = 7, RATE = 11, BANK_DELAY = 1.0;   // [score2] points per (m/s) per second at x1; a clean exit banks after 1.0 s (was 0.8)
-const TAP_PTS = 400, TAP_MAX = 6.5, CRASH = 3.2;   // [score2] a corner-only wall contact up to 6.5 m/s is a tap (a broad hit over 3.2 is a crash)
+const TAP_PTS = 400;   // [score2] the first tap of a drift (then 400 / n)
+// [tap] the contact verdict's bands (m/s are the touching point's speed into the wall, along its normal; see the header)
+export const TAP = {
+  HARD_VN: 2.25,     // tap ceiling = crash floor, every part
+  FRONT_VN: 1.0,     // the nose meets the wall harder than a brush: crash
+  TAP_VN_MIN: 0.15,  // a tap is a real touch, not a resting one
+  TAP_TIME: 0.45,    // s in contact: longer is a wall ride (SCRAPE)
+  TAP_LOSS: 0.1, CRASH_LOSS: 0.3,   // share of the speed the contact took
+  TAP_YAW: 1.8, CRASH_YAW: 2.8,     // rad/s of yaw-rate change the contact caused within ~0.15 s (a clean tail tap kicks ~0.6 x its vn)
+  RAW_CRASH: 1.5,    // a hit with no contact point (vehicle.hardHit: a swept push-back, a light pole)
+  EV_GAP: 0.25,      // s: touches closer than this are one event; the verdict of a clean event comes this long after its last touch
+  TAP_ANGLE: 18, TAP_SPEED: 9,      // degrees, m/s: drifting for real when it touched
+};
 
 export class Scoring {
   constructor() { this.events = []; this.reset(); }
@@ -37,15 +67,16 @@ export class Scoring {
     this.dir = 0; this.driftTime = 0; this.offT = 0; this.wallCd = 0; this.linkCd = 0; this.zone = null; this.zonePop = false;
     this.slideT = 0; this.slidePeak = 0; this.slideTurn = 0; this.prev = null; this.pend = null; this.course = null;
     this.yawAcc = 0; this.ax = 0; this.az = 0; this.anchored = false; this.donuts = 0; this.stale = 1;
-    this.taps = 0; this.tapX = 0; this.tapZ = 0; this.contactT = 0; this.lapMark = 0; this.lastTap = null;
+    this.taps = 0; this.tapX = 0; this.tapZ = 0; this.lapMark = 0; this.lastTap = null;
+    this.ev = null; this.driftAgo = 9; this.verdicts = []; this.walled = false;   // [tap] the open contact event, the closed ones (dev rigs read them)
     this.maxS = null; this.lastS = null; this.sOff = 0; this.prog = 1;   // [prog] new ground only (see update)
-    this.stats = { longestChain: 0, bestAngle: 0, topSpeed: 0, hits: 0, drifts: 0, links: 0, wallTaps: 0, time: 0, driftDist: 0, laps: 0, lapScores: [], bestLap: 0 };
+    this.stats = { longestChain: 0, bestAngle: 0, topSpeed: 0, hits: 0, drifts: 0, links: 0, wallTaps: 0, scrapes: 0, time: 0, driftDist: 0, laps: 0, lapScores: [], bestLap: 0 };
     this.events.length = 0;
   }
   // kind: 'bank' (a drift banked), 'bonus' (a named flat bonus), 'mult' (a named multiplier), 'fail'. [score2] a named bonus
   // pushed from outside as 'bank' (map extras, landings: text not starting with '+') is shown as a bonus.
   push(text, kind) { if (kind === 'bank' && text[0] !== '+') kind = 'bonus'; this.events.push({ text, kind }); }
-  endChain() { this.chain = 0; this.mult = 1; this.xMult = 1; this.driftTime = 0; this.dir = 0; this.grade = ''; this.tier = 0; this.prev = null; this.pend = null; this.slideT = 0; this.slidePeak = 0; this.slideTurn = 0; this.taps = 0; this.contactT = 0; this.zonePop = false; }
+  endChain() { this.chain = 0; this.mult = 1; this.xMult = 1; this.driftTime = 0; this.dir = 0; this.grade = ''; this.tier = 0; this.prev = null; this.pend = null; this.slideT = 0; this.slidePeak = 0; this.slideTurn = 0; this.taps = 0; this.zonePop = false; }
   bank() {
     if (this.chain < 1) { this.endChain(); return; }
     const pts = Math.round(this.chain);
@@ -55,11 +86,72 @@ export class Scoring {
   }
   lose(reason) {
     if (this.chain > 40) this.push(reason || 'DRIFT LOST', 'fail');
+    this.ev = null;   // [tap] a reset / fall ends any open contact event unjudged
     this.endChain(); this.chainT = 0; this.drifting = false;
   }
-  // v: Vehicle, ctx: { onRoad (wheels on tarmac, 0..4), impact (m/s this step), wallDist (m, rear corner to barrier),
-  //   wallC ([FL, FR, RR, RL] signed distance of each outline corner to the nearest rail, 9 = none near), zone ('dock' |
-  //   'dam' | null), s, lapLen, active }
+  // [tap] one contact event's verdict, exactly once: 'crash' | 'tap' | 'scrape'
+  judge(ev, kind, why, v) {
+    ev.verdict = kind; const S = this.stats;
+    const rec = { kind, why, vn: +ev.vn.toFixed(2), parts: Object.keys(ev.parts).join('+') || (ev.raw ? 'raw' : ''), t: +ev.touchT.toFixed(2), loss: +(ev.loss / Math.max(1, ev.v0)).toFixed(2), yaw: +ev.yaw.toFixed(2), drift: ev.drifting, kmh: Math.round(ev.v0 * 3.6), angle: Math.round(ev.angle), pts: 0, text: '' };
+    this.verdicts.push(rec); if (this.verdicts.length > 64) this.verdicts.shift();
+    if (kind === 'crash') {
+      S.hits++; rec.lost = this.chain > 0;
+      this.push(rec.text = 'CRASH · ' + why, 'fail'); this.endChain(); this.chainT = 0; this.drifting = false;
+    } else if (kind === 'tap') {
+      const fresh = Math.hypot(v.x - this.tapX, v.z - this.tapZ) > 30 || this.taps === 0;
+      this.taps++; S.wallTaps++; this.tapX = v.x; this.tapZ = v.z;
+      const b = fresh && this.prog > 0.5 ? Math.round(TAP_PTS / this.taps / 10) * 10 : 0;
+      rec.pts = b; if (b > 0) this.chain += b;
+      this.push(rec.text = b > 0 ? 'WALL TAP +' + b : 'WALL TAP', 'bonus');
+      this.lastTap = { impact: rec.vn, angle: rec.angle, speed: rec.kmh, fresh, ok: true };   // (dev rigs read it)
+    } else {
+      S.scrapes++;
+      if (this.chain > 0) this.push(rec.text = 'SCRAPE', 'info');
+    }
+    return rec;
+  }
+  // [tap] the contact event watch (see the header): c = vehicle.cl of this step
+  contacts(dt, v, c) {
+    const T = TAP, ab = Math.abs(v.beta);
+    const touching = !!c && c.n > 0, raw = c ? c.raw : 0;
+    let ev = this.ev;
+    if ((touching || raw > 0) && !ev) {
+      ev = this.ev = { touchT: 0, gap: 0, vn: 0, parts: {}, loss: 0, lossK: 0, yaw: 0, yawK: 0, raw: 0, v0: v.speed, angle: ab / DEG, drifting: this.driftAgo < 0.25 && ab > T.TAP_ANGLE * DEG && v.speed > T.TAP_SPEED, verdict: null };
+    }
+    if (!ev) return;
+    if (touching || raw > 0) {
+      ev.gap = 0;
+      if (touching) {
+        ev.touchT += dt; if (c.vn > ev.vn) ev.vn = c.vn;
+        ev.lossK += c.loss; if (ev.lossK > ev.loss) ev.loss = ev.lossK;   // the speed the wall took within ~0.3 s (a long grind under power is not a crash for it)
+        ev.yawK += c.yaw; if (Math.abs(ev.yawK) > ev.yaw) ev.yaw = Math.abs(ev.yawK);   // the yaw kick: what the contact did to the rotation within ~0.15 s (a long ride's slow drag is not a kick)
+        if (c.rear >= 0) ev.parts.rear = Math.max(ev.parts.rear ?? 0, c.rear);
+        if (c.side >= 0) ev.parts.side = Math.max(ev.parts.side ?? 0, c.side);
+        if (c.front >= 0) ev.parts.front = Math.max(ev.parts.front ?? 0, c.front);
+      }
+      if (raw > ev.raw) ev.raw = raw;
+      if (!ev.verdict) {   // a crash is called the moment it is one
+        const P = ev.parts, loss = ev.loss / Math.max(1, ev.v0);
+        if ((P.front ?? 0) > T.FRONT_VN) this.judge(ev, 'crash', 'FRONT HIT', v);
+        else if (ev.vn > T.HARD_VN || ev.raw > T.RAW_CRASH) this.judge(ev, 'crash', 'TOO HARD', v);
+        else if (loss > T.CRASH_LOSS) this.judge(ev, 'crash', 'LOST SPEED', v);
+        else if (ev.yaw > T.CRASH_YAW) this.judge(ev, 'crash', 'SPUN OUT', v);
+      }
+    } else ev.gap += dt;
+    ev.yawK *= Math.exp(-dt / 0.15); ev.lossK *= Math.exp(-dt / 0.3);
+    if (!ev.verdict && ab > 100 * DEG && v.speed > 4) this.judge(ev, 'crash', 'SPUN OUT', v);   // the contact turned the car round before it closed
+    if (ev.gap >= T.EV_GAP) {   // closed
+      if (!ev.verdict) {
+        const P = ev.parts, loss = ev.loss / Math.max(1, ev.v0);
+        const tap = ev.drifting && P.rear !== undefined && P.side === undefined && P.front === undefined && ev.vn >= T.TAP_VN_MIN
+          && ev.touchT <= T.TAP_TIME && loss <= T.TAP_LOSS && ev.yaw <= T.TAP_YAW;
+        this.judge(ev, tap ? 'tap' : 'scrape', '', v);
+      }
+      this.ev = null;
+    }
+  }
+  // v: Vehicle, ctx: { onRoad (wheels on tarmac, 0..4), contact (vehicle.cl: this step's body contacts, [tap]), impact
+  //   (m/s this step: older callers without `contact`), zone ('dock' | 'dam' | null), s, lapLen, active }
   update(dt, v, ctx) {
     const S = this.stats; S.time += dt;
     // [prog] points only for NEW ground: the slide must carry the car further along the track than it has been this run.
@@ -89,29 +181,11 @@ export class Scoring {
     if (far > 45) { this.ax = v.x; this.az = v.z; this.yawAcc = 0; this.donuts = 0; this.stale = 1; }
     this.yawAcc += v.r * dt;
     if (Math.abs(this.yawAcc) > Math.PI * 2) { this.yawAcc = 0; this.donuts++; this.stale = this.donuts > 1 ? Math.max(0.12, Math.pow(0.5, this.donuts - 1)) : 1; }
-    // ---- walls. [score2] which part of the outline touched decides a tap, not only how hard: a rear corner (the bumper
-    // corner, the wing tip above it) or the rear edge touching while both front corners stay clear is a tap, so the car
-    // meets the wall at an angle with only its tail end; a side-swipe (the front corner on that side at the wall too) or a
-    // nose hit is not. Such a corner contact still counts when it is firm (up to TAP_MAX); a broad hit over CRASH is a crash.
-    const wc = ctx.wallC, TOUCH = 0.05;
-    let corner;
-    if (wc) {
-      const rr = wc[2] < TOUCH, rl = wc[3] < TOUCH;
-      corner = (rr || rl) && wc[0] > 0.45 && wc[1] > 0.45;
-    } else corner = ctx.wallDist < 0.2;   // (rigs without the per-corner distances: the old rear-corner test)
-    if (ctx.impact > 0.6) this.contactT += dt * 3; else this.contactT = Math.max(0, this.contactT - dt);
-    if (ctx.impact > (corner ? TAP_MAX : CRASH)) { S.hits++; this.lose('CRASH · DRIFT LOST'); }
-    else if (corner && ctx.impact > 0.25 && this.drifting && this.wallCd <= 0) {
-      this.wallCd = 1.0;
-      const fresh = Math.hypot(v.x - this.tapX, v.z - this.tapZ) > 30 || this.taps === 0;
-      this.lastTap = { impact: +ctx.impact.toFixed(2), angle: +(ab / DEG).toFixed(1), speed: +(speed * 3.6).toFixed(0), fresh, ok: fresh && ab > 18 * DEG && speed > 9 };   // (dev rigs read it)
-      if (this.lastTap.ok) {
-        this.taps++; S.wallTaps++; this.tapX = v.x; this.tapZ = v.z;
-        const b = this.prog > 0.5 ? Math.round(TAP_PTS / this.taps / 10) * 10 : 0;
-        if (b > 0) { this.chain += b; this.push('WALL TAP +' + b, 'bonus'); }
-      }
-    }
-    if (this.contactT > 1.1 && this.chain > 0) { this.contactT = 0; this.lose('WALL GRIND · DRIFT LOST'); }
+    // ---- walls ([tap]: one verdict per contact event, see contacts())
+    this.driftAgo = this.drifting ? 0 : this.driftAgo + dt;
+    const cc = ctx.contact || (ctx.impact > 0.25 ? { n: 1, vn: ctx.impact, rear: -1, side: ctx.impact, front: -1, loss: 0, yaw: 0, raw: 0 } : null);   // (older callers: an impact with no part)
+    this.contacts(dt, v, cc);
+    this.walled = !!cc && cc.n > 0;   // the body against a wall this step: the drift earns nothing
     // ---- is this a drift
     const sliding = (v.slip[2] > 0.95 || v.slip[3] > 0.95);
     const drifting = ctx.active && speed > MIN_SPEED && ab > MIN_ANGLE && ab < 105 * DEG && sliding && ctx.onRoad >= 2 && v.u > 1.2;
@@ -140,7 +214,7 @@ export class Scoring {
       const tier = ab >= INSANE_ANGLE * DEG ? 2 : ab >= GOOD_ANGLE * DEG ? 1 : 0; this.tier = tier;
       // sliding through a corner is the point: a straight-line slide (course not turning) scores 45%
       this.turnF = (this.turnF ?? 0) + (clamp(Math.abs(dCourse) / dt / 0.14, 0, 1) - (this.turnF ?? 0)) * Math.min(1, dt * 4); const cornerF = 0.45 + 0.55 * this.turnF;
-      let rate = speed * RATE * TIER_X[tier] * cornerF * this.stale * this.prog;
+      let rate = this.walled ? 0 : speed * RATE * TIER_X[tier] * cornerF * this.stale * this.prog;   // [tap] nothing while leaning on a wall
       if (zone) {
         rate *= 2;
         if (!this.zonePop && this.prog > 0.5) { this.zonePop = true; this.push(zone === 'dam' ? 'DAM DRIFT ×2' : 'DOCK DRIFT ×2', 'mult'); }
