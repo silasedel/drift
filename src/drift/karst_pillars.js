@@ -20,7 +20,7 @@ const lerp = (a, b, k) => a + (b - a) * k;
 export function rng(seed) { let s = (seed * 2654435761) >>> 0 || 1; return () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
 // ---------------------------------------------------------------- shape
-export function genome(seed) {
+export function genome(seed, o = {}) {
   const r = rng(seed), harm = [], fis = [];
   for (let k = 2; k <= 6; k++) harm.push([k, (0.075 / Math.pow(k - 1, 0.7)) * (0.4 + r()), r() * TAU, (r() - 0.5) * 0.003]);
   // the joints: deep vertical clefts that split a column into fused blocks (some run the full height, some die out)
@@ -32,7 +32,39 @@ export function genome(seed) {
   const steps = []; for (let y = 0; y < 760; y += 22 + r() * 55) steps.push([y, 0.62 + r() * 0.5, (r() - 0.5) * 0.36, (r() - 0.5) * 0.36]);
   // partings at irregular heights (a few strong ones, many faint)
   const beds = []; for (let y = 6 + r() * 20; y < 700; y += 9 + r() * 26) beds.push([y, r() < 0.35 ? 0.9 + r() * 1.8 : 0.2 + r() * 0.5, 0.6 + r() * 1.6]);
-  return { harm, fis, fins, steps, beds, block: 0.25 + r() * 0.5, blockA: r() * TAU, lump: 1.0 + r() * 1.0, taper: 0.1 + r() * 0.22, flare: 0.15 + r() * 0.3, brow: 9 + r() * 16, swells: [0, 1, 2].map(() => [(r() - 0.4) * 0.22, 0.15 + r() * 0.75, 0.01 + r() * 0.03]), nx: r() * 100, nz: r() * 100, swell: [(r() - 0.3) * 0.18, r() * 0.8 + 0.1] };
+  const G = { harm, fis, fins, steps, beds, block: 0.25 + r() * 0.5, blockA: r() * TAU, lump: 1.0 + r() * 1.0, taper: 0.1 + r() * 0.22, flare: 0.15 + r() * 0.3, brow: 9 + r() * 16, swells: [0, 1, 2].map(() => [(r() - 0.4) * 0.22, 0.15 + r() * 0.75, 0.01 + r() * 0.03]), nx: r() * 100, nz: r() * 100, swell: [(r() - 0.3) * 0.18, r() * 0.8 + 0.1] };
+  if (o.poly) polyGenome(G, seed);
+  return G;
+}
+// [karstv3] Zhangjiajie columns are not round: two or three joint sets cut the quartzite into squarish-to-irregular blocks,
+// and the column is a stack of horizontal beds. A poly genome (its own random stream: plain genomes are unchanged):
+//  - the plan is a convex polygon of 4-7 joint faces (near-orthogonal sets for 4-5), corners bevelled by sub-facets, every
+//    face at its own distance (slabby, elongated plans); soft-min of the planes, so faces are flat and corners crisp
+//  - every block of the stack (a few to 30 m tall) turns, shifts and resizes its polygon a little: stepped, offset blocks
+//    with ledges where a smaller one sits on a bigger one and overhangs where a bigger one sits proud near the top
+//  - deep vertical joints cut as geometry, many beds (partings every 5-19 m), a split top (two deep clefts meeting)
+export function polyGenome(G, seed) {
+  const r = rng(seed * 7 + 991), n = r() < 0.45 ? 4 : r() < 0.6 ? 5 : r() < 0.6 ? 6 : 7, base = r() * TAU, f = [];
+  const elong = 0.75 + r() * 0.4;   // the plan's aspect (slab-like columns)
+  for (let i = 0; i < n; i++) { const phi = base + i * TAU / n + (r() - 0.5) * (n <= 5 ? 0.22 : 0.4); f.push([phi, (0.86 + r() * 0.28) * (i % 2 ? elong : 1)]); }
+  const ns = 2 + Math.floor(r() * 4); for (let i = 0; i < ns; i++) { const k = Math.floor(r() * n), phi = f[k][0] + Math.PI / n * (r() < 0.5 ? 1 : -1) * (0.9 + r() * 0.2); f.push([phi, 1.02 + r() * 0.1]); }   // corner bevels
+  let mean = 0; const P = { f, k: 0.03, mean: 1, w: 0.82 + r() * 0.15 }; for (let j = 0; j < 72; j++) mean += polyR(P, j * TAU / 72, 0, 0); P.mean = mean / 72; G.poly = P;
+  G.block = 0; for (const h of G.harm) h[1] *= 0.35;   // (the polygon is the plan now; a little lobing left)
+  // the stack: blocks a few to 30 m tall, each turned a little, offset, resized; the top two or three proud (overhanging)
+  G.steps = []; for (let y = 0; y < 760; y += 6 + r() * 24) G.steps.push([y, 0.84 + r() * 0.22, (r() - 0.5) * 0.14, (r() - 0.5) * 0.14, (r() - 0.5) * 0.12, Math.floor(r() * 1e6)]);
+  G.over = 0.06 + r() * 0.12;
+  G.beds = []; for (let y = 4 + r() * 8; y < 700; y += 5 + r() * 14) G.beds.push([y, r() < 0.5 ? 0.9 + r() * 1.8 : 0.25 + r() * 0.6, 0.5 + r() * 1.4]);
+  // joints: the deep ones run the full height, more of them, narrower and deeper
+  G.fis = []; const nj = 5 + Math.floor(r() * 5); for (let i = 0; i < nj; i++) G.fis.push([f[Math.floor(r() * n)][0] + Math.PI / n * (r() - 0.5) * 1.6, 0.12 + r() * 0.3, 0.025 + r() * 0.03, r() * 10, r() < 0.6 ? 0 : r() * 0.7]);
+  if (r() < 0.45) { const a = r() * TAU, die = 0.72 + r() * 0.16; G.fis.push([a, 0.55 + r() * 0.2, 0.16 + r() * 0.08, r() * 10, die], [a + Math.PI + (r() - 0.5) * 0.4, 0.55 + r() * 0.2, 0.16 + r() * 0.08, r() * 10, die]); G.split = 1; }   // a split top: two towers
+  G.taper = 0.04 + r() * 0.2; G.lump *= 0.6;
+}
+const pHash = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
+// the polygon's radius (relative) at bearing th; rot: the block's turn; bi: the block's index (its own face distances)
+function polyR(P, th, rot, bi) {
+  let acc = 0; const kk = P.k;
+  for (let i = 0; i < P.f.length; i++) { const c = Math.cos(th - P.f[i][0] - rot), d = P.f[i][1] * (1 + (pHash(bi, i) - 0.5) * 0.12), x = d / Math.max(c, 0.06); acc += Math.exp(-(x - 0.7) / kk); }
+  return (0.7 - kk * Math.log(acc)) / P.mean;
 }
 // radius of the bare column at bearing th, height y (base y0, top yT, mean radius R); AO.v: 0..1 (1 = open)
 const AO = { v: 1 };
@@ -45,6 +77,10 @@ export function natR(G, R, th, y, y0, yT) {
   // the stacked blocks: size and offset from the block this height sits in, changing over ~2 m at each joint
   const yl = y - y0; let si = 0; while (si < G.steps.length - 1 && G.steps[si + 1][0] < yl) si++;
   const S0 = G.steps[si], S1 = G.steps[Math.min(G.steps.length - 1, si + 1)], kj = si + 1 < G.steps.length ? ss(S1[0] - 1.8, S1[0] + 0.4, yl) : 0;
+  if (G.poly) {   // [karstv3] the joint-set plan of this block (and the next, blended over the joint)
+    const P = G.poly, a0 = polyR(P, th, S0[4] || 0, S0[5] || 0), a1 = polyR(P, th, S1[4] || 0, S1[5] || 0), kp = a0 + (a1 - a0) * kj;
+    k = k + (kp - 1) * P.w + (u > 0.82 ? G.over * ss(0.82, 0.9, u) : 0);   // the top blocks proud: an overhanging crown
+  }
   const bk = S0[1] + (S1[1] - S0[1]) * kj, bx = S0[2] + (S1[2] - S0[2]) * kj, bz = S0[3] + (S1[3] - S0[3]) * kj;
   k = k * (0.75 + 0.25 * bk / 0.95) + (bx * Math.cos(th) + bz * Math.sin(th));
   let r = R * k, cleft = 0;
@@ -181,12 +217,14 @@ export function mergeGeos(list) {
 // the real trees cover the blobs; past the trees' range the blobs keep the same silhouette in the mist (the impostor).
 // kinds: [prop, share, scale lo, hi, blob radius across, blob half-height, blob centre height, cone (pines), lod prop]
 export const CROWN_KINDS = [
-  ['city_oak', 0.2, 0.75, 1.15, 3.7, 3.3, 6.6, 0, null],   // (the 'oak' prop's clustered far version read grey on the crowns)
-  ['city_lime', 0.16, 0.75, 1.15, 3.6, 3.4, 6.2, 0, null],
-  ['oak_big', 0.27, 0.5, 0.85, 5.6, 4.0, 7.6, 0, null],
+  // [karstv3] kinds 0 and 1 are the cliff pines (karst_pines.js: flat layered pads; they were the city oak / lime, round
+  // broadleaf crowns): their blobs in the caps are flat pads too, so the far crowns read as layered pine, not helmets
+  ['cliff_pine', 0.3, 0.8, 1.25, 4.0, 1.7, 6.6, 0, null],
+  ['cliff_pine2', 0.2, 0.7, 1.1, 3.6, 1.5, 5.6, 0, null],
+  ['oak_big', 0.17, 0.5, 0.85, 5.6, 3.2, 7.6, 0, null],
   ['pine_c', 0.16, 0.75, 1.2, 2.6, 4.4, 6.0, 1, 'pine_c_lod'],
-  ['pine_b', 0.12, 0.55, 0.85, 3.7, 6.6, 9.2, 1, 'pine_b_lod'],
-  ['pine_a', 0.09, 0.6, 0.9, 2.8, 8.6, 12.8, 1, 'pine_a_lod'],   // the emergent pines standing over the canopy
+  ['pine_b', 0.1, 0.55, 0.85, 3.7, 6.6, 9.2, 1, 'pine_b_lod'],
+  ['pine_a', 0.07, 0.6, 0.9, 2.8, 8.6, 12.8, 1, 'pine_a_lod'],   // the emergent pines standing over the canopy
 ];
 const crownKind = (u, spill) => { if (spill) return u < 0.3 ? 0 : u < 0.55 ? 1 : 3; let a = 0; for (let k = 0; k < CROWN_KINDS.length; k++) { a += CROWN_KINDS[k][1]; if (u <= a) return k; } return 0; };
 // surf(th, d): the rock's radius d metres under the top. Returns { spots: [x, y, z, kind, scale, ux, uy, uz] (root in the
@@ -387,7 +425,7 @@ export function rockMaterial(T, o = {}) {
         // green curtains: moss, ferns and creepers hanging down the faces under the ledges
         float kCur = kF(vec2((vKW.x - vKW.z) * 0.19 + 31.0, vKW.y * 0.018)) * (1.0 - kA.y);
         kCur *= smoothstep(0.35, 0.65, kF(vec2(kHz * 0.9 + 17.0, vKW.y * 0.06)));   // broken into tongues and clumps, not stripes
-        kMoss = max(kMoss, smoothstep(0.42, 0.62, kCur + 0.16 * kLow + kCr * 0.15) * 0.8 * uKTile.w);
+        kMoss = max(kMoss, smoothstep(0.42, 0.62, kCur + 0.16 * kLow + kCr * 0.15 + 0.16 * smoothstep(350.0, 1200.0, kD)) * 0.8 * uKTile.w);   // [karstv3] far off, the scrub on every ledge merges into green curtains
         if (kMoss > 0.01) { vec3 km = texture2D(tKMoss, (kA.y > 0.5 ? kUy : (kA.x > kA.z ? kUx : kUz)) * 5.0).rgb;
           km *= mix(vec3(0.42, 0.55, 0.34), vec3(0.62, 0.76, 0.44), kF(vKW.xz * 0.7 + vKW.y * 0.3));   // deep damp greens, a few brighter clumps
           kc = mix(kc, km, kMoss * 0.9); }
