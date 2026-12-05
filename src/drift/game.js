@@ -648,18 +648,19 @@ export class Game {
         if (i % 3 === 2 || i === parts.length - 1) { progress && progress(0.4 * (i + 1) / n); await tick(); }
       }
     } finally { for (const o of hidden) o.visible = false; }
-    try { const W = await import('./prewarm.js'); await W.warmStage(this, cam); } catch (e) { /* first particles compile instead */ }   // [preload] smoke, sparks, plumes
+    try { const W = await import('./prewarm.js'); await W.warmStage(this, cam); await W.warmPasses(this, cam); } catch (e) { /* first particles compile instead */ }   // [preload] smoke, sparks, plumes, motion blur
     progress && progress(0.4);
     if (!tr) { progress && progress(1); return; }
     const p0 = cam.position.clone(), q0 = cam.quaternion.clone(), N = 12, a = tr.s0 ?? 0, b = tr.s1 ?? tr.length;
     const st = this.fxw && this.fxw.stage; if (st) st.active = () => true;   // [preload] the particle stage draws (empty) in these frames: its passes compile here, not at the first puff of smoke
+    const pp = r.pipe, sp0 = pp ? pp.carSpeed : 0; if (pp) pp.carSpeed = 30;   // [preload] and the driving-only motion blur passes (they compiled ~1 s after GO)
     try {
       for (let k = 0; k < N; k++) {
         const s = a + (b - a) * (k + 0.5) / N, x = tr.x(s), z = tr.z(s), y = tr.y(s);
         cam.position.set(x, y + 2.5, z); cam.lookAt(tr.x(s + 10), y + 1.2, tr.z(s + 10)); cam.updateMatrixWorld();
         r.render(1 / 60, this.time); progress && progress(0.4 + 0.6 * (k + 1) / N); await tick();
       }
-    } finally { if (st) delete st.active; }
+    } finally { if (st) delete st.active; if (pp) pp.carSpeed = sp0; }
     cam.position.copy(p0); cam.quaternion.copy(q0); cam.updateMatrixWorld(); r.pipe && r.pipe.resetHistory(); this.cam.init = false;
   }
   // [perf] a tier change held over from the last run lands here: its new shader variants are compiled behind the loading card

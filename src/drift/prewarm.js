@@ -64,3 +64,26 @@ export async function warmStage(g, cam) {
   finally { gl.setRenderTarget(prev); for (const o of hidden) o.visible = false; }
   try { await p; } catch (e) { /* */ }
 }
+
+/** the post-processing and particle-stage passes not drawn yet (motion blur only runs while driving fast, the stage only
+ *  while a particle lives): their full-screen programs, compiled in parallel behind the loading card (game.warmShaders).
+ *  Into a render target, as the pipeline draws them (linear output, no tone mapping: the same program keys) */
+export async function warmPasses(g, cam) {
+  const gl = g.renderer && g.renderer.gl; if (!gl || !gl.compileAsync) return 0;
+  const props = gl.properties, sc = new THREE.Scene(), geo = new THREE.PlaneGeometry(2, 2), seen = new Set();
+  for (const host of [g.renderer.pipe, g.fxw && g.fxw.stage]) {
+    if (!host) continue;
+    for (const k of Object.keys(host)) {
+      const m = host[k]; if (!m || !m.isShaderMaterial || seen.has(m)) continue; seen.add(m);
+      const pp = props.get(m); if (pp && pp.currentProgram) continue;   // drawn already
+      const mesh = new THREE.Mesh(geo, m); mesh.frustumCulled = false; sc.add(mesh);
+    }
+  }
+  if (!sc.children.length) return 0;
+  const prev = gl.getRenderTarget(); let p = null;
+  try { gl.setRenderTarget(target()); p = gl.compileAsync(sc, new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1)); } catch (e) { /* drawn on first use */ }   // as FullScreenQuad draws them
+  finally { gl.setRenderTarget(prev); }
+  try { await p; } catch (e) { /* */ }
+  geo.dispose();
+  return sc.children.length;
+}

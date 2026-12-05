@@ -10,22 +10,32 @@
 import { chromium } from 'playwright-core';
 const A = Object.fromEntries(process.argv.slice(2).join(' ').split('--').filter(Boolean).map((s) => { const [k, ...v] = s.trim().split(/\s+/); return [k, v.length ? v.join(' ') : '1']; }));
 const PORT = A.port || 5316, BASE = `http://127.0.0.1:${PORT}`, MAPS = (A.maps || 'lot,sakura,city,karst').split(','), DRIVE = +(A.drive || 12), SKIP = new Set((A.skip || '').split(','));
-const b = await chromium.launch({ args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio', '--enable-precise-memory-info'] });
+// a fresh on-disk profile: the HTTP cache behaves like a player's (an in-memory incognito cache is too small to hold a car set)
+import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
+const prof = fs.mkdtempSync(path.join(os.tmpdir(), 'dw_preload_'));
+const b = await chromium.launchPersistentContext(prof, { viewport: { width: 1600, height: 900 }, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio', '--enable-precise-memory-info'] });
 const errs = [], out = {};
 const log = (k, v) => { out[k] = v; console.log(k, JSON.stringify(v)); };
 try {
-  const ctx = await b.newContext({ viewport: { width: 1600, height: 900 } }); const p = await ctx.newPage();
+  const ctx = b, p = b.pages()[0] || (await b.newPage());
   p.on('pageerror', (e) => errs.push('PAGEERR ' + String(e).slice(0, 200)));
   p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text().slice(0, 200)); });
   if (+A.mbps > 0) { const c = await ctx.newCDPSession(p); await c.send('Network.enable'); await c.send('Network.emulateNetworkConditions', { offline: false, latency: +(A.rtt || 40), downloadThroughput: (+A.mbps * 1e6) / 8, uploadThroughput: 2e6 / 8 }); }
   await ctx.addInitScript(() => {
     performance.setResourceTimingBufferSize(20000);
+    // which object a new program was built for: the scenes searched for a material whose current program it is
+    const who = (g, prog) => {
+      const R = g.renderer.gl, props = R.properties; let hit = '';
+      const scenes = [g.scene, g.fxw && g.fxw.stage && g.fxw.stage.scene, g.garage && g.garage.scene, g.renderer.pipe && g.renderer.pipe.scene].filter(Boolean);
+      for (const sc of scenes) { if (hit) break; sc.traverse((o) => { if (hit || !o.material) return; for (const m of Array.isArray(o.material) ? o.material : [o.material]) { const pp = props.get(m); if (pp && (pp.currentProgram === prog || (pp.programs && [...pp.programs.values()].includes(prog)))) { hit = `${o.name || (o.parent && o.parent.name) || o.type}/${m.type}/${m.name}`; return; } } }); }
+      return (prog.name ? prog.name + '@' : '') + (hit || '?' + String(prog.cacheKey).slice(0, 40).replace(/[^\w,]/g, ''));
+    };
     const P = (window.__perf = { gaps: [], long: [], states: [], progs: [], seen: new Set() }); let last = performance.now(), st = null, pr = -1;
     const loop = (t) => {
       const g = window.__game, dt = t - last; last = t; P.gaps.push([t, dt]);
       if (g && g.state !== st) { st = g.state; P.states.push([t, st]); }
       const L = g && g.renderer && g.renderer.gl ? g.renderer.gl.info.programs : null, n = L ? L.length : -1;
-      if (n !== pr) { if (pr >= 0) { const nw = L.filter((x) => !P.seen.has(x)).map((x) => x.name + (x.cacheKey ? ':' + String(x.cacheKey).replace(/[^a-zA-Z]/g, '').slice(0, 24) : '')); P.progs.push([t, n - pr, dt, nw.join('|')]); } pr = n; if (L) P.seen = new Set(L); }
+      if (n !== pr) { if (pr >= 0) { const nw = L.filter((x) => !P.seen.has(x)); P.progs.push([t, n - pr, dt, nw.map((x) => who(g, x)).join('|')]); } pr = n; if (L) P.seen = new Set(L); }
       requestAnimationFrame(loop);
     }; requestAnimationFrame(loop);
     try { new PerformanceObserver((l) => { for (const e of l.getEntries()) P.long.push([e.startTime, e.duration]); }).observe({ type: 'longtask', buffered: true }); } catch (e) { /* */ }
@@ -110,7 +120,7 @@ try {
         for (let k = 0; k < ids.length; k++) {
           i = (i + 1) % ids.length; const t = performance.now(); await g.selectCar(ids[i]); ms.push(performance.now() - t);
           await new Promise((r) => setTimeout(r, 500));
-          if (k % 10 === 9 || k === ids.length - 1) { const I = g.renderer.gl.info, m = performance.memory || {}; snaps.push({ k: k + 1, tex: I.memory.textures, geo: I.memory.geometries, progs: I.programs.length, heapMB: Math.round((m.usedJSHeapSize || 0) / 1048576) }); }
+          if (k % 10 === 9 || k === ids.length - 1) { const I = g.renderer.gl.info, m = performance.memory || {}; snaps.push({ k: k + 1, tex: I.memory.textures, geo: I.memory.geometries, progs: I.programs.length, heapMB: Math.round((m.usedJSHeapSize || 0) / 1048576), cars: g.mCar.cacheStats ? g.mCar.cacheStats() : null }); }
         }
         ms.sort((a, c) => a - c);
         return { n: ids.length, medianMs: Math.round(ms[ms.length >> 1]), maxMs: Math.round(ms[ms.length - 1]), snaps };
@@ -169,4 +179,4 @@ try {
   log('requestsByState', net);
   const pf = await p.evaluate(() => (window.__prefetch ? { stats: window.__prefetch.stats(), duringRace: window.__prefetch.duringRace } : null));
   if (pf) log('prefetchEnd', pf);
-} finally { await b.close(); console.log('ERRORS', errs.length); for (const e of errs.slice(0, 10)) console.log(' ', e); }
+} finally { await b.close(); fs.rmSync(prof, { recursive: true, force: true }); console.log('ERRORS', errs.length); for (const e of errs.slice(0, 10)) console.log(' ', e); }

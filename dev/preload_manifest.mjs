@@ -7,13 +7,15 @@
 //   node dev/bg_locked.mjs node dev/preload_manifest.mjs --port 5316 [mapIds...]
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 const argv = process.argv.slice(2), pi = argv.indexOf('--port'), PORT = +(pi >= 0 ? argv.splice(pi, 2)[1] : 5316), BASE = `http://127.0.0.1:${PORT}`;
-const PUB = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../public'), OUT = path.join(PUB, 'drift/preload.json');
+const fi = argv.indexOf('--from'), FROM = fi >= 0 ? argv.splice(fi, 2)[1] : null, RAW = '/tmp/dw_preload_raw.json';   // --from: re-write from a saved run (no browser)
+const PUB = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../public'), OUT = path.join(PUB, 'drift/preload.json');
 const size = (rel) => { try { return fs.statSync(path.join(PUB, rel)).size; } catch (e) { return 0; } };
-const b = await chromium.launch({ args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] });
-const got = {};
-try {
+const b = FROM ? null : await chromium.launch({ args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] });
+const got = FROM ? JSON.parse(fs.readFileSync(FROM, 'utf8')) : {};
+if (!FROM) try {
   let ids = argv;
   if (!ids.length) {
     const p = await b.newPage(); await p.goto(`${BASE}/?mute&noprefetch`); await p.waitForFunction(() => window.__game && window.__game.carList && window.__game.carList.length, null, { timeout: 120000 });
@@ -31,7 +33,7 @@ try {
     } catch (e) { console.log(id, 'FAIL', String(e).slice(0, 100)); }
     await ctx.close();
   }
-} finally { await b.close(); }
+} finally { await b.close(); fs.writeFileSync(RAW, JSON.stringify(got)); }
 const rel = (u) => { const x = new URL(u); return x.origin === BASE ? decodeURI(x.pathname.replace(/^\//, '')) : null; };
 const lists = Object.fromEntries(Object.entries(got).map(([k, v]) => [k, v.map(rel).filter((u) => u && u.startsWith('drift/') && !u.startsWith('drift/cars/') && !u.endsWith('preload.json'))]));
 const all = Object.values(lists), common = all.length > 1 ? new Set(all[0].filter((u) => all.every((l) => l.includes(u)))) : new Set();

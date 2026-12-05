@@ -61,8 +61,11 @@ function srcOf(g) {
       seen.add(t); t.anisotropy = k === 'map' || k === 'emissiveMap' ? 16 : 8;
     }
   });
-  return { scene: g.scene, mats: new Map(), fx: newFx(), spots: null };
+  let texB = 0; for (const t of seen) { const im = t.image; if (im && im.width) texB += im.width * im.height * 4 * 1.33; }   // [preload] RGBA8 + mips, for cacheStats()
+  const src = { scene: g.scene, mats: new Map(), fx: newFx(), spots: null, texMB: texB / 1048576 };
+  live.add(src); return src;
 }
+const live = new Set();   // [preload] parsed car GLBs (cacheStats)
 
 /** Low-level: any prepared GLB + a manifest-like entry (dev preview uses it for candidates). */
 export async function loadCarFromUrl(url, entry = {}, { paint } = {}) {
@@ -896,6 +899,9 @@ function instantiate(src, entry, paint) {
     get paint() { return state.paint; }, get finish() { return state.finish; }, fx, lampSpots: spots, get lights() { return { head: state.head, brake: state.brake, reverse: state.reverse }; },
     setPaint, setLights, setLampDamage, lampDamage,
     dispose(o) { if (!root.userData.gone) { root.userData.gone = true; src.live = Math.max(0, (src.live || 1) - 1); } root.removeFromParent();
+      // [preload] the merged shadow casters reflect.js builds for this instance (its own geometry): they leaked ~15 GPU
+      // geometries per car shown, 785 over one cycle through the 51 cars (dev/preload_trace.mjs --cycle)
+      { const ud = this && this.userData, cs = (ud && ud._casters) || []; for (const c of cs) { c.removeFromParent(); c.geometry.dispose(); } if (ud) ud._casters = []; }
       if (o && o.keepPrograms) { for (const m of own) parked.push([m, src]); while (parked.length > 600) parked.shift()[0].dispose(); } else for (const m of own) m.dispose(); },   // geometry / textures stay cached with the GLB; [roster] keepPrograms: the garage parks the materials so their shader programs stay linked for the next visit
   };
 }
@@ -1027,7 +1033,7 @@ export async function preloadSet(ids, ctx = {}, keepIds = ids) {
   if (gen === warmGen) await evictCars(keepIds, WARM_KEEP);
 }
 /** [preload] how many car GLBs are parsed (and warm) now: dev/preload_trace.mjs checks the warm set stays bounded */
-export function cacheStats() { let n = 0, warm = 0; for (const [url] of gltfCache) if (url.startsWith(CARS_BASE)) n++; for (const k of warming.keys()) if (k.endsWith(':garage')) warm++; return { glbs: n, warmGarage: warm, parked: parked.length }; }
+export function cacheStats() { let warm = 0, tex = 0; for (const k of warming.keys()) if (k.endsWith(':garage')) warm++; for (const s of live) tex += s.texMB; return { glbs: live.size, warmGarage: warm, parked: parked.length, carTexMB: Math.round(tex) }; }
 export async function preloadNeighbors(id, ctx = {}, keep = 4) {
   const cars = await listCars(), i = cars.findIndex((c) => c.id === id); if (i < 0) return;
   const ids = [cars[(i + 1) % cars.length].id, cars[(i - 1 + cars.length) % cars.length].id].filter((x, k, a) => x !== id && a.indexOf(x) === k);
@@ -1054,7 +1060,7 @@ export async function unloadCar(id) {
   gltfCache.delete(url);
   for (const k of [...warming.keys()]) if (k === id || k.startsWith(id + ':')) warming.delete(k);   // [stab] every scene's warm entry, so a later preload starts over
   const src = await p.catch(() => null); if (!src) return;
-  src.gone = true;
+  src.gone = true; live.delete(src);   // [preload]
   if (src.warmFx) { src.warmFx.dispose(); src.warmFx = null; }
   if (src.warm) { src.warm.dispose(); src.warm = null; }
   const tex = new Set(), grab = (m) => { for (const k in m) { const v = m[k]; if (v && v.isTexture) tex.add(v); } };
