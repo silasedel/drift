@@ -142,12 +142,14 @@ NATURE.sakura = {
 // the valley), tropical scrub and ferns, lush turf, half-buried basalt boulders. The forest stops at the ash line (biome.tree.line).
 // [karst] Karst Peaks: subtropical evergreen forest on the massif (Masson pines, broadleaf evergreens, dense shrubs and
 // ferns), wet green turf; nothing on the structures (the pillars carry their own planting: dress_karst.js)
-NATURE.karst = { ...NATURE.sakura, snow: 0,
-  stands: [[-0.25, [['pine_c', 1.6], ['oak', 1.4], ['pine_b', 0.8]]], [0.3, [['oak_big', 2], ['oak', 2], ['pine_c', 0.6]]], [9, [['oak', 2], ['oak_big', 1.6], ['pine_c', 0.5]]]],
+NATURE.karst = { ...NATURE.sakura, snow: 0, keepOut: 5.2,   // [karstv4] trunks as far off the road as before the barriers moved in (railOffset 1.0 -> 0.55)
+  // [karstv4] no conifers from the library (Florida slash pines: they read as Western spruce by the road); broad evergreen
+  // crowns, dark (camphor / evergreen oak); the cliff pines are the map's own (dress_karst.js, the user's pine atlas)
+  stands: [[-0.25, [['oak_big', 2.2], ['oak', 1.0]]], [0.3, [['oak_big', 2], ['oak', 1.6]]], [9, [['oak', 1.6], ['oak_big', 2]]]],
   spacing: { pine_a: 3.0, pine_b: 3.8, pine_c: 2.6, oak_big: 5, oak: 4.2 }, forest: { base: 0.55, mask: 0.35, near: 0.55, farT: 600, minNy: 0.5, steepNy: 0.42 },
-  leafTint: { oak_big: [0.34, 0.6, 0.24], oak: [0.38, 0.62, 0.26], pine_a: [0.52, 0.68, 0.44], pine_b: [0.5, 0.66, 0.42], pine_c: [0.54, 0.7, 0.46] },
-  saplings: [['oak', 2], ['pine_c', 0.6]], bush: { rate: 2.4, tints: [[0.36, 0.58, 0.22], [0.3, 0.5, 0.2], [0.44, 0.64, 0.26]], dry: 0, fern: 2.0, snow: 0 },
-  grass: { tint: [0.66, 0.9, 0.46], dry: [0.86, 0.94, 0.56], vary: 0.18, verge: 2.0, field: 0.6, band: 30, kinds: [['tuft', 5], ['tall', 2.6], ['weed', 1.6], ['seed', 1]] },
+  leafTint: { oak_big: [0.3, 0.52, 0.24], oak: [0.32, 0.54, 0.26], pine_a: [0.52, 0.68, 0.44], pine_b: [0.5, 0.66, 0.42], pine_c: [0.54, 0.7, 0.46] },
+  saplings: [['oak', 2]], bush: { rate: 2.4, tints: [[0.36, 0.58, 0.22], [0.3, 0.5, 0.2], [0.44, 0.64, 0.26]], dry: 0, fern: 2.0, snow: 0 },
+  grass: { tint: [0.66, 0.9, 0.46], dry: [0.86, 0.94, 0.56], vary: 0.18, verge: 2.0, field: 0.6, band: 30, kinds: [['tuft', 5], ['tall', 2.6], ['weed', 1.6], ['seed', 1]], minNy: 0.8, sinkSlope: 0.9 },   // [karstv4] no grass on faces steeper than ~37 deg, sunk on slopes (floating tufts on the cuttings)
   rocks: 0.3, rockSet: ['boulder_a', 'boulder_b', 'boulder_a'], logs: 0.2,
   avoid: (level, x, z) => { const tr = level.track, q = tr.project(x, z, -1, _pq); return (tr.tags || []).some((g) => ['arch', 'gate', 'needle', 'spiral', 'viaduct', 'wrap', 'sky'].includes(g.tag) && q.s > g.s0 - 30 && q.s < g.s1 + 30 && q.d < 140); } };
 NATURE.island = {
@@ -292,7 +294,8 @@ async function buildGrass(level, A, rng, N, noise, rockSpots) {
     if (N.avoid && N.avoid(level, x, z)) return;   // [sak]
     if (cK < railOff + 0.5) { if (kind === 'tall' || kind === 'seed') kind = 'tuft'; scale = Math.min(scale, 0.8); }   // mown short between the road edge and the barrier
     if (N.railClear && road && road.rails && road.rails[0] && cK > railOff - N.railClear && cK < railOff + N.railClear + (kind === 'tall' ? 0.6 : 0)) return;   // [isl4] nothing growing through the guardrail
-    const y = terrain.height(x, z); terrain.normal(x, z, nrm, 1.5); if (nrm.y < 0.7) return;
+    let y = terrain.height(x, z); terrain.normal(x, z, nrm, 1.5); if (nrm.y < (G.minNy ?? 0.7)) return;
+    if (G.sinkSlope) y -= (1 - nrm.y) * G.sinkSlope * scale;   // [karstv4] on a slope the card's downhill edge stood off the ground: sunk by the slope (map opt-in)
     if (G.below && y > G.below + (rng.next() - 0.5) * 16 && rng.next() > (G.above || 0)) return;
     const v = Math.floor(rng.next() * V), b = 1 - G.vary + rng.next() * G.vary * 2, d = Math.min(1, Math.max(0, dryness));
     col.setRGB((G.tint[0] + (G.dry[0] - G.tint[0]) * d) * b, (G.tint[1] + (G.dry[1] - G.tint[1]) * d) * b * (0.95 + rng.next() * 0.1), (G.tint[2] + (G.dry[2] - G.tint[2]) * d) * b);

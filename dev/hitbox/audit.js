@@ -181,7 +181,8 @@ function focus(L, s) {
 
 // ------------------------------------------------------------------ modes
 export async function run(mode, o = {}) {
-  const G = g(), L = G.level; if (G.state === 'countdown') for (let i = 0; i < 400 && G.state === 'countdown'; i++) G.step(1 / 60);
+  const G = g(), L = G.level; G.noRailVtx = !!(o.novtx && +o.novtx);   // [karstv4] the rail-point test off (the pre-v3 barrier step), for before / after
+  if (G.state === 'countdown') for (let i = 0; i < 400 && G.state === 'countdown'; i++) G.step(1 / 60);
   if (mode === 'inventory') return inventory(L, G);
   if (mode === 'edges') return edges(L, G, o);
   if (mode === 'solids') return solidsCheck(L, G, o);
