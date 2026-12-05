@@ -3,7 +3,7 @@
 // on the side of a sandstone range above the outback plain: red earth, dry golden grass, gum trees, a late-afternoon sun.
 // The driving reason is the hill: a flat pit straight on the plain, a long climb up the mountain, a narrow, walled section
 // across the top (the barriers stand ~1.5 m off the tarmac there: road.railOffAt), blind downhill esses off the summit and
-// a long fast descent back to the plain. [koora2] v2 (Dec 5): an F1-style lap of 25 corners, 5.55 km, ~140 m from the pit straight to
+// a long fast descent back to the plain. [koora2] v2 (Dec 5): an F1-style lap of 31 corners, 5.5 km (v3: no straight over ~240 m but the pit straight), ~140 m from the pit straight to
 // the top: the pit straight, an uphill hairpin, esses, a fast left-right, a double apex, a long sweep, the Notch, the walled top
 // (crest, dip, off-camber right, the Falls esses), the Elbow, Conrod's flick, the Funnel, the Chase chicane and the long last corner.
 // The terrain is a mountainside (biome.side, terrain.js TG_SIDE): the ground rises toward the summit beyond the top section
@@ -51,7 +51,7 @@ export function makeOutback(MAPS) {
     shadowExtent: 75, riverSide: -1,
     road: { barrier: 'circuit', railOffset: OUTBACK_RUNOFF, railOffAt, shoulder: 'grass', centre: 'none', kerbs: true, startOffset: 60, kerbWidth: [1.6, 2.1], gridSlots: 20, cornerMaxR: 200, detail: 1,   // [outback] anti-tiled tarmac with racing-line rubber, patches, cracks (road.js)
       tex: { asphalt: 'asphalt', concrete: 'concrete' } },
-    track: { stats: { km: 5.55, corners: 25 }, loop: true, ds: 2, smooth: 14, overlap: 160, start: { x: 0, z: 0, y: 40, heading: 90 },
+    track: { stats: { km: 5.5, corners: 31 }, loop: true, ds: 2, smooth: 14, overlap: 160, start: { x: 0, z: 0, y: 40, heading: 90 },
       defaults: { w: 46, rw: 6.2, rim: 14, run: 110, river: 0, mamp: 0, rough: 0, meander: 0, terrace: 0, fly: 14 },
       segs: course([
         // [koora2] the v2 layout (the user: "almost an F1 track design ... way too many straightaways ... more turns"): one long
@@ -60,39 +60,42 @@ export function makeOutback(MAPS) {
         // a plunging descent broken by a fast kink and a left-right, a tight chicane, and a long sweeping last corner
         S(600, { g: -0.4, fly: 62, fit: true }),                                  // pit straight (start / finish line 63 m in): the paddock bench
         A(28, -135, { g: 6, fly: 30, rw: 7 }),                                    // 1 THE GATE: heavy braking at the end of the longest straight, an uphill left hairpin (wide: two lines)
-        S(160, { ...OPEN, g: 6 }),
-        A(260, 20, { g: 6 }),                                                     // 2 a flat-out right kink
-        A(62, 50, { g: 7 }), A(55, -55, { g: 7 }), A(55, 60, { g: 7.5 }), A(66, -45, { g: 8 }),   // 3-6 THE ESSES: right-left-right-left, flowing uphill
-        S(220, { g: 8.5 }),
-        A(110, -32, { g: 8 }), S(150, { g: 9 }), A(130, 32, { g: 9 }),          // 7-8 COOLAMON: a fast left-right over the shoulder
+        S(80, { ...OPEN, g: 6 }), A(90, 38, { g: 6 }), S(50, { g: 6.5 }),         // 2 PADDOCK: a medium right sweeper out of the hairpin   [koora2] v3: corners, not straights, up the climb
+        A(200, -18, { g: 6.5 }),                                                  // 3 a fast left kink
+        A(62, 50, { g: 7 }), A(55, -55, { g: 7 }), A(55, 60, { g: 7.5 }), A(66, -45, { g: 8 }),   // 4-7 THE ESSES: right-left-right-left, flowing uphill
+        S(80, { g: 8.5 }), A(85, 32, { g: 8.5 }), S(50, { g: 8.5 }), A(85, -32, { g: 8.5 }), S(70, { g: 8.5 }),   // 8-9 BRUMBY: a fast right-left flick
+        A(110, -32, { g: 8 }), S(150, { g: 9 }), A(130, 32, { g: 9 }),          // 10-11 COOLAMON: a fast left-right over the shoulder
         S(80, { g: 8 }),
-        A(55, 36, { g: 7 }), S(45, { g: 7 }), A(48, 34, { g: 7 }),               // 9 GRIFFON: a double-apex right
+        A(55, 36, { g: 7 }), S(45, { g: 7 }), A(48, 34, { g: 7 }),               // 12 GRIFFON: a double-apex right
         S(160, { g: 9 }),
-        A(160, 30, { g: 9 }), S(190, { g: 10 }),                                 // 10 a long uphill sweep, flat out
-        A(24, -160, { ...TOP, rw: 5, g: 6 }),                                     // 11 THE NOTCH: the tight left hairpin cut into the hill, walls on both sides
+        A(160, 30, { g: 9 }), S(190, { g: 10 }),                                 // 13 a long uphill sweep, flat out
+        A(24, -160, { ...TOP, rw: 5, g: 6 }),                                     // 14 THE NOTCH: the tight left hairpin cut into the hill, walls on both sides
         S(130, { tag: 'top', g: 9 }),                                             // up through the cutting
-        A(48, 55, { tag: 'top', g: 7 }),                                          // 12 SKYLINE: right over the crest, nothing but sky beyond the wall
+        A(48, 55, { tag: 'top', g: 7 }),                                          // 15 SKYLINE: right over the crest, nothing but sky beyond the wall
         S(110, { tag: 'top', g: -6 }), S(90, { tag: 'top', g: 8 }),              // THE DIP: down, compression, straight back up (an Eau Rouge in miniature)
-        A(45, -60, { tag: 'top', g: 3 }), S(140, { tag: 'top', g: 1.5 }),       // 13 SANDSTONE: left at the brow
-        A(120, -30, { tag: 'top', g: 0 }), S(80, { tag: 'top', g: -2 }),         // 14 GHOST GUM: fast left along the summit
-        A(40, 70, { tag: 'top', g: -9, bank: -0.06 }),                            // 15 REDGUM: right, downhill and off-camber (the road falls away to the outside)
-        A(42, -66, { tag: 'top', g: -11, bank: 0 }), A(38, 70, { tag: 'top', g: -12 }), A(42, -60, { tag: 'top', g: -11 }),   // 16-18 THE FALLS: blind esses down the face
-        S(110, { tag: 'top', g: -9 }), A(26, -70, { ...TOP, rw: 5, g: -5 }),     // 19 KOORA ELBOW: tight left at the foot of the walls
-        S(300, { ...OPEN, g: -12 }), A(95, 34, { g: -11 }), S(110, { g: -11 }), A(95, -34, { g: -10 }),   // 20-21 CONROD: the plunge, broken by a fast right-left flick
-        S(120, { g: -10 }), A(70, -40, { g: -9 }), A(70, 40, { g: -8 }),         // 22-23 THE FUNNEL: a downhill left-right
-        S(150, { g: -8, fit: true }),
-        A(17, 72, { g: -3 }), A(17, -72, { g: -2.5 }),                           // 24-25 THE CHASE: a tight right-left chicane at the bottom, the hardest stop after the pit straight
-        S(200, { g: -2 }), A(70, -35, { g: -1 }), S(120, { g: -0.5 }),           // 26 a quick left
-        A(150, -69, { g: 0, fly: 30 }),                                           // 27 PLAINS: the long sweeping last corner onto the pit straight
+        A(45, -60, { tag: 'top', g: 3 }), S(140, { tag: 'top', g: 1.5 }),       // 16 SANDSTONE: left at the brow
+        A(120, -30, { tag: 'top', g: 0 }), S(80, { tag: 'top', g: -2 }),         // 17 GHOST GUM: fast left along the summit
+        A(40, 70, { tag: 'top', g: -9, bank: -0.06 }),                            // 18 REDGUM: right, downhill and off-camber (the road falls away to the outside)
+        A(42, -66, { tag: 'top', g: -11, bank: 0 }), A(38, 70, { tag: 'top', g: -12 }), A(42, -60, { tag: 'top', g: -11 }),   // 19-21 THE FALLS: blind esses down the face
+        S(110, { tag: 'top', g: -9 }), A(26, -70, { ...TOP, rw: 5, g: -5 }),     // 22 KOORA ELBOW: tight left at the foot of the walls
+        // [koora2] v3: the descent as corners (the coordinator: no straight over ~300 m but the pit straight)
+        S(220, { ...OPEN, g: -12 }), A(120, -28, { g: -12 }),                    // 23 CONROD: a fast downhill left kink
+        S(240, { g: -11 }), A(55, 62, { g: -10 }),                               // 24 FORREST'S: hard braking downhill into a medium right
+        S(160, { g: -9 }), A(80, -60, { g: -8 }), A(110, 26, { g: -7 }),        // 25-26 THE FUNNEL: a flowing left-right
+        S(60, { g: -6 }), A(110, -30, { g: -6 }), S(80, { g: -5 }), A(110, 30, { g: -5 }),   // 27-28 a fast left-right flick
+        S(150, { g: -5, fit: true }),
+        A(17, 72, { g: -3 }), A(17, -72, { g: -2.5 }),                           // 29-30 THE CHASE: a tight right-left chicane at the bottom, the hardest stop after the pit straight
+        S(200, { g: -2 }), A(70, -35, { g: -1 }), S(120, { g: -0.5 }),           // 31 a quick left
+        A(150, -69, { g: 0, fly: 30 }),                                           // 32 PLAINS: the long sweeping last corner onto the pit straight
         S(100, { g: -0.4, fly: 62 }),                                             // pit straight, first part
       ]) },
-    // [koora2] per lap, v2 layout (5.55 km, 25 corners). `node dev/driftrig.mjs targets --map=circuit,outback --car=ae86,s14,m4,r35`
-    // suggests 6000 / 9500 / 15000 here and 4000 / 6500 / 10500 for Skyreach, whose hand-set targets are 2500 / 5000 / 10500: the
+    // [koora2] per lap, v3 layout (5.5 km, 31 corners). `node dev/driftrig.mjs targets --map=circuit,outback --car=ae86,s14,m4,r35`
+    // suggests 7500 / 12000 / 19000 here and 4000 / 6500 / 10500 for Skyreach, whose hand-set targets are 2500 / 5000 / 10500: the
     // same ratios give about these (many more corners to slide than the old layout's 2000 / 4000 / 8500)
-    targets: { bronze: 3750, silver: 7300, gold: 14000 },
+    targets: { bronze: 4700, silver: 9200, gold: 18000 },
     // [koora2] reference lap times (s), mid-power car (~400 hp): gold = driven well, silver = quick, bronze = steady. dev/td_drive.mjs's
-    // tidy centre-line driver (no drifting, capped at 198 km/h) does two laps from a standing start in 338.7 s (M4), 337.4 s (R35),
-    // 380.8 s (AE86): ~169 s a lap (it did 152 s on the old layout, whose targets were 140 / 155 / 175; the same margins give these)
-    lapRef: { gold: 156, silver: 172, bronze: 194 },
+    // tidy centre-line driver (no drifting, capped at 198 km/h) does two laps from a standing start in 348.7 s (M4), 347.8 s (R35),
+    // 386.5 s (AE86): ~174 s a lap (it did 152 s on the old layout, whose targets were 140 / 155 / 175; the same margins give these)
+    lapRef: { gold: 161, silver: 177, bronze: 200 },
   };
 }

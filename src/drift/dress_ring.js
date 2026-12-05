@@ -793,6 +793,16 @@ export async function dressRing(level, A, put, at, rng) {
   // [ringv2] the structures (terraces, ribs, towers, hangars, the reactor, the trench walls) in the pale ceramic hull plating
   // with fasteners and bare service plates (hull, 4 m tile), a little metallic, broad tone variation: a station, not concrete
   let techM = null; try { techM = macro(await A.texMaterial('ringhull', { repeat: 0.5, vertexColors: true, envMapIntensity: 1.0 }), 0.2, 0.22); /* [ringv3] the user's hull plating: painted panels matte, gunmetal panels metallic (ARM) */ techM.name = 'ring:tech'; techM.userData.cast = true; } catch (e) { techM = hull; }
+  // [ringv3] at mid distance the plating's white / gunmetal blocks turn into camouflage: once a pixel covers more than a few
+  // texels, the albedo and the metal / roughness relax toward the panels' mean (the structure then reads as a painted mass,
+  // its bands, risers and lit strips carry the detail), as a real camera's eye averages a panel field
+  chainCompile(techM, (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      #ifdef USE_MAP
+        { vec2 fw = fwidth(vMapUv) * 2048.0; float far = smoothstep(1.5, 8.0, max(fw.x, fw.y)) * 0.75;
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.34, 0.35, 0.37), far); }
+      #endif`);
+  }, 'ringv3far');
   const holo = new THREE.MeshBasicMaterial({ map: TX.holo || (TX.holo = holoTex()), vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, fog: false }); holo.name = 'ring:holo';
   const pulse = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }); pulse.name = 'ring:pulse';
   level.updaters.push((dt, t) => { const f = Math.sin(t * 9.3) * Math.sin(t * 3.1) > 0.92 ? 0.55 : 1; holo.color.setScalar((1.5 + 0.12 * Math.sin(t * 2.3)) * f); pulse.color.setScalar(0.75 + 0.35 * Math.sin(t * 1.7)); });
@@ -1370,8 +1380,8 @@ export async function dressRing(level, A, put, at, rng) {
     const rt = tex(cv, false); rt.anisotropy = 8;
     const rub = new THREE.MeshBasicMaterial({ color: 0x060606, alphaMap: rt, transparent: true, opacity: 0.62, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }); rub.name = 'ring:skidrubber';
     const pt = {};
-    for (let i0 = iA; i0 < iA + NL; i0 += 150) {
-      const n = Math.min(150, iA + NL - i0), pos = [], uv = [], idx = [];
+    for (let i0 = iA; i0 < iA + NL; i0 += 300) {
+      const n = Math.min(300, iA + NL - i0), pos = [], uv = [], idx = [];
       for (let k = 0; k <= n; k++) { const i = i0 + k, hw = road.rw[i] - 0.5; for (const sg of [-1, 1]) { road.pt(i, sg * hw, 0.012, pt); pos.push(pt.x, pt.y, pt.z); uv.push(i * ds / 14, sg > 0 ? 1 : 0); } if (k < n) { const a = k * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); } }
       const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); gg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); gg.setIndex(idx); gg.computeVertexNormals(); gg.computeBoundingSphere();
       const m = add(gg, rub, 'ring:skidrubber', { receive: false }); m.renderOrder = 1;

@@ -28,7 +28,7 @@ import { Road } from '../src/drift/road.js';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2), VERBOSE0 = args.includes('-v'), PNG = args.includes('--png');
 const ids = args.filter((a) => !a.startsWith('-'));
-const TARGET = { vine: 3300, highland: 4600, valley: 3300, heights: 2900, redrock: 3800, ring: 8450, circuit: 3350, cota: 3750, outback: 5550, harbor: 2400, city: 2700, island: 3900, coast: 3000, sakura: 8500, karst: 8000 };   // [gapB] Sakura Pass lengthened (and narrowed)   // wave 2 brief: hard maps doubled, the others lengthened
+const TARGET = { vine: 3300, highland: 4600, valley: 3300, heights: 2900, redrock: 3800, ring: 8450, circuit: 3350, cota: 3750, outback: 5500, harbor: 2400, city: 2700, island: 3900, coast: 3000, sakura: 8500, karst: 9500 };   // [gapB] Sakura Pass lengthened (and narrowed)   // wave 2 brief: hard maps doubled, the others lengthened
 const FAR_ARC = 130, MIN_FAR = 45, G = 9.81;
 const deg = (r) => r * 180 / Math.PI;
 

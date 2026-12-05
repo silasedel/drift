@@ -3,7 +3,8 @@
 // keyboard / gamepad / touch work as everywhere else. All state lives in game.career (career.js); this file only draws it.
 import './shop.css';
 import { h, esc, num, clamp, ICON } from './pedals.js';
-import { ECONOMY_ON, CATS, SLOTS, PART, partsFor, partPrice, stockText, carPrice, FINISHES, PALETTE, paintCost, factoryPaint, paintKey, infoFor, TUNES, tuneDefaults } from '../career.js';
+import { modShopPage as msPage, repChip } from './modshop.js';   // [modshop]
+import { ECONOMY_ON, PROGRESSION_ON, CATS, SLOTS, PART, partsFor, partPrice, stockText, carPrice, FINISHES, PALETTE, paintCost, factoryPaint, paintKey, infoFor, TUNES, tuneDefaults } from '../career.js';
 const PLAY = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l12.5-7.5z"/></svg>';
 const SOUND_SLOTS = new Set(['swap', 'intake', 'exhaust', 'ecu', 'cams', 'build', 'fi']);   // parts with a voice: a preview button
 
@@ -112,89 +113,9 @@ export function tunePage(M) {
 }
 
 // ---------------------------------------------------------------------------------------------- MOD SHOP
-export function modShopPage(M) {
-  M.view = 'shop';
-  const g = M.g, C = g.career, id = g.save.car, car = g.carOf(id), I = car._info || {};
-  const { p, head, body } = M.pageShell('MOD SHOP', { clear: true, sub: esc(car.name) });
-  p.classList.add('fm-shop');
-  moneyChip(M, head);
-  M.keyhint(head, [['Q E', 'CATEGORY'], ['ENTER', C.creative ? 'FIT' : 'BUY / FIT'], ['T', 'TUNING']]);
-  const J = () => infoFor(I, C.installed(id));   // [career] what fits now (a swap changes it)
-  let avail = partsFor(J());
-  const cats = CATS.filter((k) => k.slots.some((s) => PARTS_ALL(I).some((q) => q.slot === s)));
-  const catsEl = h('div', 'sh-cats', body), stage = h('div', 'sh-stage', body), right = h('div', 'sh-right', body);
-  const sum = h('div', 'sh-sum', right), listEl = h('div', 'sh-list', right), stats = statsCard(M, right);
-  // [career] the build so far: parts fitted, money spent on this car, power to weight, and the TUNING page and a sound check
-  const drawSum = () => {
-    const ins = inst(), f = now(), n = Object.keys(ins).length, pw = f.real.kg ? Math.round(f.real.hp / f.real.kg * 1000) : 0;
-    sum.innerHTML = `<div class="sh-sum-f"><div><span>PARTS</span><b>${n}</b></div>${ECONOMY_ON ? `<div><span>SPENT</span><b>${C.creative ? '–' : money(C.spentOn(id))}</b></div>` : `<div><span>POWER</span><b>${Math.round(f.real.hp || 0)} HP</b></div>`}<div><span>HP / TONNE</span><b>${pw}</b></div></div>`;
-    const bx = h('div', 'sh-sum-b', sum);
-    const tb = M.b(bx, 'TUNING', () => M.push(() => tunePage(M)), 'sh-tuneb'); tb.classList.toggle('off', !n); tb._key = 'tune';
-    const hb = M.b(bx, PLAY + 'HEAR IT', () => { g.previewRev(null); }, 'sh-hear'); hb._key = 'hear';
-  };
-  if (!cats.length) { h('div', 'sh-none', listEl, 'This is a race car, built to its rules: no parts to fit. Paint it in the paint shop.'); }
-  let cat = cats.find((k) => k.id === M._shopCat) || cats[0];
-  const inst = () => ({ ...C.installed(id) });
-  const now = () => figsFor(g, car, inst());
-  const preview = (cand) => {   // stats + the car itself show what this part would do
-    const c0 = inst(); if (!cand) { stats.show(now()); try { g.dress(g.model, car); } catch (e) { /* */ } return; }
-    const c1 = { ...c0 }; if (cand.stock) delete c1[cand.slot]; else c1[cand.part.slot] = cand.part.id;
-    stats.show(now(), figsFor(g, car, c1));
-    try { if (g.model && g.modelId === id) g.dress(g.model, car, c1); } catch (e) { /* */ }
-  };
-  const catBtns = cats.map((k) => {
-    const b = M.b(catsEl, `<i>${esc(k.name)}</i><em></em>`, () => setCat(k), 'sh-cat'); b._cat = k; return b;
-  });
-  const drawCats = () => { const ins = inst(); for (const b of catBtns) { const n = b._cat.slots.filter((s) => ins[s]).length; b.querySelector('em').textContent = n ? n : ''; b.classList.toggle('on', b._cat === cat); } };
-  const fit = (part) => { C.install(id, part.id, I); g.modsChanged(id); M.sfx('uiSelect'); draw(); };
-  const act = (part) => {
-    if (C.installed(id)[part.slot] === part.id) return;
-    if (C.creative || C.ownsPart(id, part.id)) { fit(part); return; }
-    const price = partPrice(part, id);
-    if (C.money < price) { M.toastModal(`<b>${esc(part.name)}</b> costs <b>${money(price)}</b>. You need <b>${money(price - C.money)}</b> more.`); return; }
-    const m = M.modal(`<div class="sh-buy"><div class="sh-buy-k">${esc(SLOTS[part.slot])}</div><h3>${esc(part.name)}</h3><p>${esc(part.desc)}</p>
-      <div class="sh-buy-rows"><div><span>PRICE</span><b>${money(price)}</b></div><div class="after"><span>BALANCE AFTER</span><b>${money(C.money - price)}</b></div></div>
-      <div class="fm-actions"><button class="fm-b primary"><span>BUY &amp; FIT</span></button><button class="fm-b"><span>CANCEL</span></button></div></div>`);
-    const [a, b] = m.querySelectorAll('.fm-actions button');
-    a.onclick = () => { M.closeModal(m); if (C.buyPart(id, part.id)) { M.sfx('bank'); refreshMoney(M, true); fit(part); } };
-    b.onclick = () => { M.sfx('uiBack'); M.closeModal(m); };
-  };
-  const draw = () => {
-    const keep = M.focusEl && M.focusEl._key;
-    listEl.innerHTML = ''; drawCats(); drawSum();
-    const ins = inst(); avail = partsFor(J());
-    for (const slot of cat ? cat.slots : []) {
-      const parts = avail.filter((q) => q.slot === slot).sort((a, b) => a.price - b.price); if (!parts.length) continue;   // cheapest first
-      h('div', 'sh-slot', listEl, `<b>${esc(SLOTS[slot])}</b><span>${esc(stockText(slot, J()))}</span>`);
-      const row = h('div', 'sh-row', listEl);
-      const stockCard = h('button', 'sh-part stock' + (!ins[slot] ? ' on' : ''), row, `<div class="nm">STOCK</div><div class="st">${!ins[slot] ? CHECK + 'FITTED' : 'REMOVE'}</div>`);
-      stockCard.dataset.nav = ''; stockCard._key = slot + ':stock';
-      stockCard._onFocus = () => preview(ins[slot] ? { stock: true, slot } : null);
-      stockCard.onclick = (e) => { e.stopPropagation(); if (!ins[slot]) return; C.remove(id, slot); g.modsChanged(id); M.sfx('uiBack'); draw(); };
-      for (const part of parts) {
-        const on = ins[slot] === part.id, owned = C.ownsPart(id, part.id), price = partPrice(part, id), poor = !C.creative && !owned && C.money < price;
-        const st = on ? `${CHECK}FITTED` : C.creative ? 'FIT' : owned ? 'OWNED · FIT' : money(price);
-        const card = h('button', 'sh-part' + (on ? ' on' : '') + (owned && !on ? ' owned' : '') + (poor ? ' poor' : ''), row,
-          `<div class="nm">${esc(part.name)}</div><div class="ds">${esc(part.desc)}</div><div class="st">${st}</div>${part.fx.rim ? `<i class="sw" style="--c:${part.fx.rim[0]}"></i>` : ''}`);
-        card.dataset.nav = ''; card._key = part.id;
-        card._onFocus = () => preview(on ? null : { part });
-        card.onclick = (e) => { e.stopPropagation(); act(part); };
-        if (SOUND_SLOTS.has(slot) && !J().ev) {   // [career] HEAR: a short rev of the car with this part (only on a click)
-          const hb = h('span', 'sh-play', card, PLAY); hb.title = 'Hear it';
-          hb.onclick = (e) => { e.stopPropagation(); const c1 = { ...inst(), [part.slot]: part.id }; g.previewRev(c1); hb.classList.remove('on'); void hb.offsetWidth; hb.classList.add('on'); };
-        }
-      }
-    }
-    const it = keep && [...listEl.querySelectorAll('[data-nav]')].find((x) => x._key === keep);
-    if (it) M.setFocus(it, false); else preview(null);
-  };
-  const setCat = (k) => { cat = k; M._shopCat = k.id; draw(); const first = listEl.querySelector('.sh-part.on') || listEl.querySelector('[data-nav]'); if (first) M.setFocus(first, true); };
-  M.pageKey = (dx, dy, force) => { if (!force || !cats.length) return false; const i = cats.indexOf(cat); setCat(cats[(i + dx + cats.length) % cats.length]); M.sfx('ui'); return true; };
-  M.pageAlt = null; M.pageTune = () => { if (Object.keys(inst()).length) M.push(() => tunePage(M)); };
-  M._leave = () => { try { g.dress(g.model, car); } catch (e) { /* */ } };
-  draw();
-  const first = listEl.querySelector('.sh-part.on') || listEl.querySelector('[data-nav]'); if (first) first.dataset.autofocus = '';
-}
+// [modshop] the redesigned shop lives in modshop.js (rows of tiered steps with icons, live preview, REP locks)
+export function modShopPage(M) { return msPage(M, { statsCard, figsFor, tunePage, paintShopPage }); }
+export { repChip };
 
 // ---------------------------------------------------------------------------------------------- PAINT SHOP
 export function paintShopPage(M) {
@@ -254,7 +175,15 @@ export function paintShopPage(M) {
 // ---------------------------------------------------------------------------------------------- results
 /** the EARNINGS card on the results screen (career: the run's pay, counting up; creative: a note) */
 export function resultsPay(M, parent, r, before) {
-  const P = r && r.pay; if (!P || !ECONOMY_ON) return null;   // [uiv2] no earnings card while the economy is off
+  // [modshop] REP for the run (the money card stays off while the economy is): +n, the level and its bar, LEVEL UP
+  if (!ECONOMY_ON) {
+    const R = r && r.rep; if (!R || !PROGRESSION_ON || (!R.n && !R.up)) return null;   // (practice maps earn none: no card)
+    const el = h('div', 'rs-pay rs-rep' + (R.up ? ' up' : '')); parent.insertBefore(el, before || null);
+    el.innerHTML = `<div class="k">${R.up ? 'LEVEL UP' : 'REPUTATION'}</div><div class="tot"><span>THIS RUN</span><b>+${num(R.n)} REP</b></div>
+      <div class="bal"><span>LV ${R.level} · ${esc(R.name)}</span><b>${num(R.rep)}${R.hi !== null ? ` / ${num(R.hi)}` : ''}</b></div><div class="rs-repbar"><u style="width:${(R.frac * 100).toFixed(1)}%"></u></div>${R.up ? `<p>New parts unlocked in the MOD SHOP.</p>` : ''}`;
+    el.classList.add('done'); return el;
+  }
+  const P = r && r.pay; if (!P) return null;
   if (P.creative) { const el = h('div', 'rs-pay creative'); parent.insertBefore(el, before || null); el.innerHTML = '<div class="k">CREATIVE MODE</div><p>No money in creative: everything is unlocked.</p>'; return el; }
   const el = h('div', 'rs-pay'); parent.insertBefore(el, before || null);
   el.innerHTML = `<div class="k">EARNINGS</div>${P.lines.length ? P.lines.map(([l, v]) => `<div class="ln"><span>${esc(l)}</span><b>+${money(v)}</b></div>`).join('') : '<div class="ln none"><span>NO LAPS TIMED</span><b>$0</b></div>'}

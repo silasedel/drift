@@ -22,7 +22,7 @@ import { atmosInject, chainCompile } from './atmos.js';
 import { clusterLod, triCount } from '../core/lod.js';
 
 const CHUNK = 128;
-const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _n = new THREE.Vector3(), _c = new THREE.Color();
+const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _n = new THREE.Vector3(), _nF = new THREE.Vector3(), _c = new THREE.Color();
 const UP = new THREE.Vector3(0, 1, 0);
 
 // [atmo] crown shading shared by the tree leaf shader (natInject) and the impostor bake (dress_util.bakeImpostors).
@@ -283,7 +283,7 @@ export class Scatter {
       const vs = sp(name), vi = Math.floor(r.next() * vs.length), S = vs[vi];
       const y = terrain.height(x, z);
       terrain.normal(x, z, _n, 6);
-      const slope = 1 - _n.y;
+      const slope = Math.max(1 - _n.y, 1 - terrain.normal(x, z, _nF, 1.5).y);   // [karstv3] and the local slope (a 6 m normal averaged a cut bank's face with the verge: grass stood out from the face, half in the air)
       if (S.slope && (slope < S.slope[0] || slope > S.slope[1])) return false;
       const k = this.key(name + ':' + vi, S, { range, cast, lodDist });
       const sc = smin + (smax - smin) * r.next();

@@ -411,7 +411,8 @@ export async function dressRoadside(level, A, progress) {
   const lodH = Math.round(Math.max(50, lod * 0.5));                  // heavy scans (the broadleaf oaks, 1.9-2.9k triangles) hand over to their impostor earlier
   const heavy = (name) => { const i = A.propInfo && A.propInfo(name); return !!i && i.tris > ((N && N.heavyAt) || 1800); };   // [assets] N.heavyAt: maps whose main trees should keep the full mesh range
   const popFx = (fx) => (N && N.popFade ? { ...fx, pop: true } : fx);   // [gapB] whole-tree hand-over to the impostor, no dither (NATURE[id].popFade)
-  const treeFxFor = (L) => (leaf) => popFx(leaf ? FXDEF.leaf(L, N && N.snow) : FXDEF.bark(L, N && N.snow));
+  const leafFx = (L, snow) => (N && N.leafTransl != null ? { ...FXDEF.leaf(L, snow), transl: N.leafTransl } : FXDEF.leaf(L, snow));   // [koora2] N.leafTransl: a map's own leaf translucency
+  const treeFxFor = (L) => (leaf) => popFx(leaf ? leafFx(L, N && N.snow) : FXDEF.bark(L, N && N.snow));
   const treeFx = treeFxFor(lod), treeFxH = treeFxFor(lodH);
   const wide = { range: 1e7, back: 1e7, maxInst: 900 };             // tree meshes: picked by true camera distance from the whole map
   if (N && N.stands) {
@@ -489,14 +490,14 @@ export async function dressRoadside(level, A, progress) {
     level.natForest = { trees: recs.length, worstTris: Math.round(worst), meshRange: lodT, meshRangeHeavy: lodHT };
     level.natTrees = recs;   // [gum] the planted forest ({ name, ss, x, y, z, yaw, sc, sy, rot, cr }): dress_outback.js puts koalas in it
     // every tree exists twice: the real mesh inside the mesh range of the camera, its baked impostor beyond (handed over in the shader)
-    const fxNear = (Ln) => (leaf) => popFx({ ...(leaf ? FXDEF.leaf : FXDEF.bark)(Ln, N && N.snow), fade: [-2, -1, Ln - 0.01, Ln] });   // [gum] full mesh out at Ln...
-    const fxMid = (Ln, L) => (leaf) => popFx({ ...(leaf ? FXDEF.leaf : FXDEF.bark)(L, N && N.snow), fade: [Ln - 0.01, Ln, L - xBand(L), L] });   // ...the mid LOD in at the same point: each tree swaps whole (no dither: the two look alike)
+    const fxNear = (Ln) => (leaf) => popFx({ ...(leaf ? leafFx : FXDEF.bark)(Ln, N && N.snow), fade: [-2, -1, Ln - 0.01, Ln] });   // [gum] full mesh out at Ln...
+    const fxMid = (Ln, L) => (leaf) => popFx({ ...(leaf ? leafFx : FXDEF.bark)(L, N && N.snow), fade: [Ln - 0.01, Ln, L - xBand(L), L] });   // ...the mid LOD in at the same point: each tree swaps whole (no dither: the two look alike)
     // [koora2] N.farLod / N.farMesh: a third mesh (trunk, limbs, the foliage masses; ~300-1500 tris) from the mesh range out to
     // farMesh m (x the tier's lodK), the impostor only beyond: the user saw trees "rendering in last second ... very 2D" (on
     // medium the mesh range is ~55 m, the crossed-card impostor stood in from there)
     const farOf = (n) => (N.farLod && A.propInfo && A.propInfo(n + N.farLod) ? n + N.farLod : null), farR = N.farMesh ? Math.round(N.farMesh * (level.q.lodK || 1)) : 0;
-    const fxMidF = (Ln, L) => (leaf) => popFx({ ...(leaf ? FXDEF.leaf : FXDEF.bark)(L, N && N.snow), fade: [Ln - 0.01, Ln, L - 0.01, L] });
-    const fxFar = (L, F) => (leaf) => popFx({ ...(leaf ? FXDEF.leaf : FXDEF.bark)(F, N && N.snow), fade: [L - 0.01, L, F - xBand(F), F] });
+    const fxMidF = (Ln, L) => (leaf) => popFx({ ...(leaf ? leafFx : FXDEF.bark)(L, N && N.snow), fade: [Ln - 0.01, Ln, L - 0.01, L] });
+    const fxFar = (L, F) => (leaf) => popFx({ ...(leaf ? leafFx : FXDEF.bark)(F, N && N.snow), fade: [L - 0.01, L, F - xBand(F), F] });
     level.natForest.farRange = farR;
     const plant = async (r) => {   // [gum] one tree: its meshes and its impostor (also level.natPlant, for a map's own extra trees)
       const hv = heavy(r.name), L = hv ? lodHT : lodT, sink = (r.name.startsWith('pine') ? 1.0 : 0.25) * r.sc;   // the scanned pines flare out at the root: bury the flare

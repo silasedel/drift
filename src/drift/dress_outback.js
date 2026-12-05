@@ -62,7 +62,8 @@ export function gumNature(base) {
     stag: { name: 'gum2_stag', rate: 0.035 },                                                                     // half as many dead stags
     treeScale: (r, name) => Math.max(MIN[name] || 0, Math.min(ts(r, name), MAX[name] || 1.5)),                    // same draws
     trunkR: { gum2_young: 0.18, gum2_mature: 0.46, gum2_tall: 0.65, gum2_twin: 0.52, gum2_lean: 0.41, gum2_stag: 0.34 },   // trunk radius at bumper height (gum2_report.json trunkR: the colliders)
-    midLod: '_mid', nearMesh: 45, heavyAt: 1e9, farLod: '_far', farMesh: 380,   // [koora2] far meshes to 380 m x lodK (266 m on medium), impostors beyond                                                                   // the mid LOD carries the range, not the heavy-tree cut
+    midLod: '_mid', nearMesh: 45, heavyAt: 1e9, farLod: '_far', farMesh: 380, leafTransl: 0.35,   // [koora2] leafTransl: the backlit foliage masses glowed cream-white at 0.8
+      // [koora2] far meshes to 380 m x lodK (266 m on medium), impostors beyond                                                                   // the mid LOD carries the range, not the heavy-tree cut
   };
 }
 
