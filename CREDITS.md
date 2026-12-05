@@ -185,3 +185,9 @@ markings and textures (`tools/driver/racer_build.py`); the formula car's driver 
 ## Volcano Island near-horizon islands (Dec 4) — `tools/env/scripts/build_near_islands.py` [isl5]
 
 - `public/drift/art/near_islands.webp`: cut-outs of the user's own generated island images (`source-models/incoming/islands_gpt`: `island_jungle.webp`, `islets_rocky.webp`), packed as image impostors for the islands 3-7 km out (`src/drift/island_near.js`).
+
+## THE RING rebuild (Dec 5) — `tools/env/scripts/build_ring_tex.py`, `src/drift/ring_planet.js` [ring2]
+
+- `public/drift/tex/ringdeck_*.jpg`: composed from ambientCG MetalPlates013 (https://ambientcg.com/view?id=MetalPlates013, CC0) plus generated plate layout, paint wear, grates, hazard stripes, oil and tire marks.
+- `public/drift/tex/ringwall_*.jpg`: composed from ambientCG Concrete034 (https://ambientcg.com/view?id=Concrete034, CC0) plus generated plating, seams and grime streaks.
+- `public/drift/art/ring_planet.jpg`: NASA/JPL/Space Science Institute, Cassini colour map of Jupiter, PIA07782 (https://images.nasa.gov/details/PIA07782), public domain; cropped and resized.
