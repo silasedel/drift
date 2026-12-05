@@ -7,7 +7,7 @@
 //   node dev/driftrig.mjs maps [car] [skill]    drive every map with the drift bot: finish, score, hits, spins
 //   node dev/driftrig.mjs exploit               scoring exploits: donuts on the limiter, wall grinding, zig-zag on a straight
 //   node dev/driftrig.mjs human                 same bot through keyboard / tilt / gamepad input models
-//   ... add --base to run against the snapshot in dev/hd_base (the code before this pass), --assist=0.65, --car=kite
+//   ... add --base to run against the snapshot in dev/hd_base (the code before this pass), --assist=0.65, --car=ae86
 //
 // The bot and the input-device models live in dev/driftbot.js (shared with the browser: see its header).
 import * as THREE from 'three';
@@ -241,7 +241,7 @@ if (cmd === 'maps') {
   table(rows);
 }
 export { CARS, CAR_IDS, Vehicle, Scoring, INPUT, IN, table, r1, r2, MAPS, MAP_ORDER };
-// trace: node dev/driftrig.mjs trace --map=valley --car=kite --skill=decent --from=0 --secs=20 [--hz=5]   (or --R=45 for the flat circle)
+// trace: node dev/driftrig.mjs trace --map=valley --car=ae86 --skill=decent --from=0 --secs=20 [--hz=5]   (or --R=45 for the flat circle)
 if (cmd === 'trace') {
   const id = cars[0], skill = FLAG('skill', 'decent'), mapId = FLAG('map', null), hz = +FLAG('hz', 5), secs = +FLAG('secs', 20), device = FLAG('device', 'ideal');
   const as = FLAG('assist', null) != null ? assist : SKILLS[skill].assist;
@@ -258,7 +258,7 @@ if (cmd === 'trace') {
 if (cmd === 'sweep') {
   const grid = JSON.parse(FLAG('grid', '{"kA":[0.7,1.2],"kDd":[0.04,0.12],"kS2":[5,12],"over":[8,16],"pace":[0.8,0.92]}'));
   const keys = Object.keys(grid), res = [], maps = String(FLAG('map', 'valley,heights,ring')).split(','), sk = FLAG('skill', 'decent');
-  const rec = (i, cur) => { if (i === keys.length) { let score = 0, bad = 0, time = 0, fin = 0, n = 0; for (const id of (only ? cars : ['kite', 'brawler', 'sturm'])) for (const mp of maps) { const o = lapMap(mp, id, sk, { bot: cur }); score += o.score; bad += o.hits + o.spins * 2 + o.resets * 3; time += o.time; fin += o.finished ? 1 : 0; n++; } res.push({ ...cur, score: Math.round(score / n), bad: r1(bad / n), time: Math.round(time / n), fin: fin + '/' + n }); return; } for (const x of grid[keys[i]]) rec(i + 1, { ...cur, [keys[i]]: x }); };
+  const rec = (i, cur) => { if (i === keys.length) { let score = 0, bad = 0, time = 0, fin = 0, n = 0; for (const id of (only ? cars : ['ae86', 'rtr', 'sturm'])) for (const mp of maps) { const o = lapMap(mp, id, sk, { bot: cur }); score += o.score; bad += o.hits + o.spins * 2 + o.resets * 3; time += o.time; fin += o.finished ? 1 : 0; n++; } res.push({ ...cur, score: Math.round(score / n), bad: r1(bad / n), time: Math.round(time / n), fin: fin + '/' + n }); return; } for (const x of grid[keys[i]]) rec(i + 1, { ...cur, [keys[i]]: x }); };
   rec(0, {}); res.sort((a, b) => a.bad - b.bad); table(res.slice(0, 12));
 }
 
@@ -331,7 +331,7 @@ if (cmd === 'char') {
 
 // ------------------------------------------------------------------------------------------------ scoring exploits
 // Each row is a way to farm points without really drifting; `honest` rows are real drifting for the same length of time.
-export function exploit(name, id = 'brawler', secs = 60, as = 0.65) {
+export function exploit(name, id = 'rtr', secs = 60, as = 0.65) {
   let sim, fn;
   const K = (o) => IN({ digital: true, ...o });
   if (name === 'donut') { sim = new Sim(id, null, { assist: as }); fn = (t) => K({ steer: -1, throttle: 1, handbrake: t > 0.5 && t < 0.9 ? 1 : 0 }); }
@@ -351,7 +351,7 @@ export function exploit(name, id = 'brawler', secs = 60, as = 0.65) {
   const live = Math.round(sim.sc.chain); sim.sc.finish();
   return { test: name, car: id, secs, score: sim.sc.score, perMin: Math.round(sim.sc.score / secs * 60), driftPct: Math.round(100 * driftT / secs), maxMult, links: sim.sc.stats.links, taps: sim.sc.stats.wallTaps, crashes: sim.sc.stats.hits, endKmh: Math.round(sim.v.speed * KMH), popups: Object.entries(pops).map(([k, n]) => k + '×' + n).join(', ').slice(0, 90) };
 }
-if (cmd === 'exploit') { const rows = []; for (const id of (only ? cars : ['brawler'])) for (const n of ['honestCircle', 'honestKeysCircle', 'donut', 'donutClutch', 'limiterSit', 'zigzag', 'gripLap', 'wallGrind', 'wallLean']) rows.push(exploit(n, id, 60, assist)); table(rows); }
+if (cmd === 'exploit') { const rows = []; for (const id of (only ? cars : ['rtr'])) for (const n of ['honestCircle', 'honestKeysCircle', 'donut', 'donutClutch', 'limiterSit', 'zigzag', 'gripLap', 'wallGrind', 'wallLean']) rows.push(exploit(n, id, 60, assist)); table(rows); }
 
 // garage ratings as the game computes them (cars.js measure() + ratings())
 if (cmd === 'ratings') {
@@ -387,7 +387,7 @@ if (cmd === 'keys') { const rows = []; for (const id of cars) for (const k of [4
 //   silver = a decent run by someone who can hold a slide                     → upper quartile of naive + decent + expert runs
 //   gold   = the best the rig's drivers manage, and then some                 → 1.15 × the best run
 if (cmd === 'targets') {
-  const maps = FLAG('map', null) ? String(FLAG('map')).split(',') : MAP_ORDER, set = only ? cars : ['kite', 'roan', 'brawler', 'lama', 'sturm', 'tempesta'], rows = [];
+  const maps = FLAG('map', null) ? String(FLAG('map')).split(',') : MAP_ORDER, set = only ? cars : ['ae86', 's14', 'rtr', 'sti', 'sturm', 'tempesta'], rows = [];
   const q = (a, p) => { const s = [...a].sort((x, y) => x - y); return s.length ? s[Math.min(s.length - 1, Math.floor(p * s.length))] : 0; }, round = (x) => Math.max(500, Math.round(x / 500) * 500);
   for (const mp of maps) {
     const by = { naive: [], decent: [], expert: [] }; let time = 0, n = 0, crashes = 0, fin = 0;
@@ -412,7 +412,7 @@ export function wallTest(id, deg, kmh, input = {}) {
   const rel = Math.atan2(Math.sin(v.h - tr.heading(v.hintS)), Math.cos(v.h - tr.heading(v.hintS))) / DEG;
   return { car: id, angle: deg, kmh, after: Math.round(v.speed * KMH), kept: Math.round(100 * v.speed * KMH / kmh) + '%', headingToRoad: Math.round(rel), hits, contactS: r2(contact), maxImpact: r1(maxI), wallToWall: sides, spun: spun ? 'SPUN' : '' };
 }
-if (cmd === 'walls') { const rows = []; for (const id of (only ? cars : ['kite', 'skoll'])) for (const [a, k] of [[5, 80], [5, 160], [15, 80], [15, 140], [30, 60], [30, 110], [60, 60], [90, 50], [90, 100]]) rows.push(wallTest(id, a, k)); table(rows); }
+if (cmd === 'walls') { const rows = []; for (const id of (only ? cars : ['ae86', 'skoll'])) for (const [a, k] of [[5, 80], [5, 160], [15, 80], [15, 140], [30, 60], [30, 110], [60, 60], [90, 50], [90, 100]]) rows.push(wallTest(id, a, k)); table(rows); }
 
 // ------------------------------------------------------------------------------------------------ steering authority (wave 3)
 // node dev/driftrig.mjs steer [--device=keys|tilt] : from a steady speed, full steering held for 3 s on a light throttle.
@@ -447,8 +447,8 @@ export function hairpin(id, R, kmh, mode = 'lift', as = 0.65) {
   return ok && done;
 }
 export function hairpinMax(id, R, mode, as) { let best = 0; for (let k = 30; k <= 150; k += 5) { if (hairpin(id, R, k, mode, as)) best = k; else if (k > best + 15 && best > 0) break; } return best; }
-if (cmd === 'steer') { const rows = [], dv = FLAG('device', 'keys'); for (const id of (only ? cars : ['kite', 'brawler', 'sturm'])) for (const k of [40, 80, 120]) { const o = steerTest(id, k, dv, assist); rows.push({ car: id, device: dv, kmh: k, gMax: r2(o.gMax), rMin: r1(o.rMin), t90: o.t90 == null ? '-' : r2(o.t90), turned3s: Math.round(o.turned), kmh3: Math.round(o.kmh3), beta: Math.round(o.beta) + (o.spun ? '!' : '') }); } console.log('assist', assist); table(rows); }
-if (cmd === 'hairpin') { const rows = []; for (const id of (only ? cars : ['kite', 'brawler', 'sturm', 'skoll'])) { const row = { car: id }; for (const R of [18, 25, 40]) for (const m of ['lift', 'gas', 'space']) row['R' + R + ' ' + m] = hairpinMax(id, R, m, assist); rows.push(row); } console.log('assist', assist, ' fastest entry (km/h) that gets round without touching a wall. Grip-limit speed for R18/25/40 at 1 g: 48 / 56 / 71 km/h'); table(rows); }
+if (cmd === 'steer') { const rows = [], dv = FLAG('device', 'keys'); for (const id of (only ? cars : ['ae86', 'rtr', 'sturm'])) for (const k of [40, 80, 120]) { const o = steerTest(id, k, dv, assist); rows.push({ car: id, device: dv, kmh: k, gMax: r2(o.gMax), rMin: r1(o.rMin), t90: o.t90 == null ? '-' : r2(o.t90), turned3s: Math.round(o.turned), kmh3: Math.round(o.kmh3), beta: Math.round(o.beta) + (o.spun ? '!' : '') }); } console.log('assist', assist); table(rows); }
+if (cmd === 'hairpin') { const rows = []; for (const id of (only ? cars : ['ae86', 'rtr', 'sturm', 'skoll'])) { const row = { car: id }; for (const R of [18, 25, 40]) for (const m of ['lift', 'gas', 'space']) row['R' + R + ' ' + m] = hairpinMax(id, R, m, assist); rows.push(row); } console.log('assist', assist, ' fastest entry (km/h) that gets round without touching a wall. Grip-limit speed for R18/25/40 at 1 g: 48 / 56 / 71 km/h'); table(rows); }
 
 // ------------------------------------------------------------------------------------------------ catching a big slide on a narrow road
 // node dev/driftrig.mjs recover : the car is thrown sideways (angle deg, speed km/h) on a straight 8.8 m wide (the ring's walls) with the
@@ -462,4 +462,4 @@ export function recoverTest(id, deg, kmh, as = 0.65) {
   sim.run(6, () => { const o = bot.input(v, env, H, kr); return IN({ steer: o.steer, digital: true, throttle: 1 }); }, () => { v.corners(c8); for (let k = 0; k < 4; k++) { const d = Math.abs(c8[k * 2]); if (d > wide) wide = d; if (d > 4.4 + 0.55) hit = true; } const b = v.beta / DEG; if (rec == null && Math.abs(b) < 8 && sim.t > 0.3) rec = sim.t; if (b < -back) back = -b; if (Math.abs(b) > 110) { hit = true; } });
   return { car: id, angle: deg, kmh, wall: hit ? 'HIT' : 'clear', widest: r1(wide), straightIn: rec == null ? '-' : r1(rec), swingBack: Math.round(back) };
 }
-if (cmd === 'recover') { const rows = []; for (const id of (only ? cars : ['kite', 'brawler', 'sturm', 'skoll'])) for (const [a, k] of [[25, 80], [40, 80], [40, 110], [55, 90]]) rows.push(recoverTest(id, a, k, assist)); table(rows); }
+if (cmd === 'recover') { const rows = []; for (const id of (only ? cars : ['ae86', 'rtr', 'sturm', 'skoll'])) for (const [a, k] of [[25, 80], [40, 80], [40, 110], [55, 90]]) rows.push(recoverTest(id, a, k, assist)); table(rows); }
