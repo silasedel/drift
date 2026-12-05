@@ -132,6 +132,9 @@ const GradeShader = {
 //   ahUp: depth-aware (joint bilateral) upsample of the half-res AO / haze (no light or dark rims round silhouettes)
 //   aoSun: AO is lifted where the sun reaches (it removes sky light, not sunlight; env.aoSun or the map's key : fill)
 //   shadowAhead: the sharp sun map's box slides ahead along the view by this share of its half size
+//   upscale: on a screen with more pixels than the tier renders (Retina), the final pass resamples to the screen's pixels
+//            (bicubic, clamped, sharpened) instead of the browser's bilinear stretch of a smaller canvas. mhigh and up: its
+//            cost follows the screen's pixel count, so medium (the lean fallback) keeps the browser's stretch
 //   contact: screen-space contact shadow steps toward the sun in the half-res AO pass (0 = off; needs aoSun)
 // [gapE] laptop tiers (medium, mhigh): one bloom mip fewer (the widest, faint halo level) and the car's reflection probe drawing a
 // face every other frame while moving (reflect.js probeEvery); medium also renders at 1.1x (was 1.25, dynamic resolution does the
@@ -146,11 +149,11 @@ export const QUALITY = {
   // car probe), TAA instead of MSAA. Dynamic resolution (down to 0.7) holds 60 fps on top of it. Not in the Settings list: the
   // presets there stay low / medium / high / ultra; this one is only picked by Auto.
   mhigh:  { pixelRatio: 1.25, bloom: true,  antialias: false, bloomScale: 0.4,  drawDistance: 0.9, particles: 0.85, shadows: true, shadowSize: 2048, shadowExtent: 360, rays: 16,
-            photo: { taa: true, msaa: 0, fxaa: true, ao: 6, haze: 6, rays: 8, mb: 16, dof: 20, bloomMips: 5, probe: 1, probeSize: 192, probeEvery: 2, farStep: 64, reflectSmall: false, planar: 0.4, planarEvery: 2, farShadow: 1024, lampShadow: 512, ahUp: 1, aoSun: 1, shadowAhead: 0.45, contact: 8 } },
+            photo: { taa: true, msaa: 0, fxaa: true, ao: 6, haze: 6, rays: 8, mb: 16, dof: 20, bloomMips: 5, probe: 1, probeSize: 192, probeEvery: 2, farStep: 64, reflectSmall: false, planar: 0.4, planarEvery: 2, farShadow: 1024, lampShadow: 512, ahUp: 1, aoSun: 1, shadowAhead: 0.45, contact: 8, upscale: 1 } },
   high:   { pixelRatio: 1.5,  bloom: true,  antialias: true,  bloomScale: 0.5,  drawDistance: 1.0, particles: 1.0, shadows: true, shadowSize: 2048, shadowExtent: 520, rays: 24,
-            photo: { taa: true, msaa: 4, fxaa: true, ao: 8, haze: 10, rays: 14, mb: 20, dof: 24, bloomMips: 6, probe: 1, probeSize: 256, planar: 0.5, farShadow: 2048, lampShadow: 1024, ahUp: 1, aoSun: 1, shadowAhead: 0.45, contact: 10 } },
+            photo: { taa: true, msaa: 4, fxaa: true, ao: 8, haze: 10, rays: 14, mb: 20, dof: 24, bloomMips: 6, probe: 1, probeSize: 256, planar: 0.5, farShadow: 2048, lampShadow: 1024, ahUp: 1, aoSun: 1, shadowAhead: 0.45, contact: 10, upscale: 1 } },
   ultra:  { pixelRatio: 2.0,  bloom: true,  antialias: true,  bloomScale: 0.5,  drawDistance: 1.0, particles: 1.0, shadows: true, shadowSize: 4096, shadowExtent: 700, rays: 32,
-            photo: { taa: true, msaa: 4, fxaa: true, ao: 12, haze: 16, rays: 20, mb: 24, dof: 40, bloomMips: 7, probe: 2, probeSize: 512, planar: 0.6, farShadow: 2048, lampShadow: 1024, ahUp: 1, aoSun: 1, shadowAhead: 0.45, contact: 12 } },
+            photo: { taa: true, msaa: 4, fxaa: true, ao: 12, haze: 16, rays: 20, mb: 24, dof: 40, bloomMips: 7, probe: 2, probeSize: 512, planar: 0.6, farShadow: 2048, lampShadow: 1024, ahUp: 1, aoSun: 1, shadowAhead: 0.45, contact: 12, upscale: 1 } },
 };
 // [tier] the tiers from cheapest to richest (onSlow walks down this list; 'auto' clamps within it)
 export const TIERS = ['low', 'medium', 'mhigh', 'high', 'ultra'];
@@ -404,6 +407,13 @@ export class Renderer {
     const pr = Math.min(window.devicePixelRatio || 1, this.q.pixelRatio);
     this.gl.setPixelRatio(pr);
     this.gl.setSize(w, h, false);
+    // [render] photo.upscale: the canvas takes the screen's own pixels (devicePixelRatio, up to 2) while three and the pipeline
+    // keep rendering at the tier's ratio (gl.getDrawingBufferSize and every render target stay that size); the final pass
+    // resamples into the bigger canvas (photoreal.js UPSCALE_FS) instead of the browser's bilinear stretch
+    { const P = this.q.photo || {}, dpr = Math.min(window.devicePixelRatio || 1, 2), c = this.canvas;
+      this.upscaled = !!(this.photoreal && P.upscale && P.taa && dpr > pr * 1.05);
+      if (this.upscaled) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
+      this.outW = c.width; this.outH = c.height; }
     if (this.photoreal) {
       this.pipe.setSize(Math.max(1, Math.floor(w * pr)), Math.max(1, Math.floor(h * pr)));
     } else {

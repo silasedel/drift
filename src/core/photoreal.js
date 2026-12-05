@@ -679,6 +679,29 @@ const SHARP_FS = /* glsl */`
     gl_FragColor = vec4(grain(c, vUv), 1.0);
   }
 `;
+// [render] final pass straight to the screen's own pixels (photo.upscale): the canvas is the display's size (devicePixelRatio,
+// up to 2) while the frame is rendered at the tier's pixel ratio; before, the browser stretched a 1.1x / 1.25x canvas to a
+// 2x Retina screen with a plain bilinear filter. Here the resolved frame is resampled with a Catmull-Rom (bicubic) filter,
+// clamped to its four nearest source texels (no ringing or halos), and sharpened against their mean by the same amount as
+// the sharpen pass. 9 taps per screen pixel.
+const UPSCALE_FS = /* glsl */`
+  varying vec2 vUv; uniform sampler2D tDiffuse; uniform vec2 resolution; uniform float uSharp; ${GRAIN_GLSL}
+  void main(){
+    vec2 src = 1.0 / resolution, sp = vUv * src, tc = floor(sp - 0.5) + 0.5, f = sp - tc;
+    vec2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f)), w1 = 1.0 + f * f * (-2.5 + 1.5 * f), w2 = f * (0.5 + f * (2.0 - 1.5 * f)), w3 = f * f * (-0.5 + 0.5 * f);
+    vec2 w12 = w1 + w2, t0 = (tc - 1.0) * resolution, t3 = (tc + 2.0) * resolution, t12 = (tc + w2 / w12) * resolution;
+    float a = w12.x * w0.y, b = w0.x * w12.y, c = w12.x * w12.y, d = w3.x * w12.y, e = w12.x * w3.y;
+    vec3 cr = (texture2D(tDiffuse, vec2(t12.x, t0.y)).rgb * a + texture2D(tDiffuse, vec2(t0.x, t12.y)).rgb * b + texture2D(tDiffuse, t12).rgb * c
+             + texture2D(tDiffuse, vec2(t3.x, t12.y)).rgb * d + texture2D(tDiffuse, vec2(t12.x, t3.y)).rgb * e) / (a + b + c + d + e);
+    ivec2 i0 = ivec2(tc - 0.5); ivec2 mx = textureSize(tDiffuse, 0) - 1;
+    vec3 p00 = texelFetch(tDiffuse, clamp(i0, ivec2(0), mx), 0).rgb, p10 = texelFetch(tDiffuse, clamp(i0 + ivec2(1, 0), ivec2(0), mx), 0).rgb;
+    vec3 p01 = texelFetch(tDiffuse, clamp(i0 + ivec2(0, 1), ivec2(0), mx), 0).rgb, p11 = texelFetch(tDiffuse, clamp(i0 + ivec2(1, 1), ivec2(0), mx), 0).rgb;
+    vec3 lo = min(min(p00, p10), min(p01, p11)), hi = max(max(p00, p10), max(p01, p11));
+    vec3 col = clamp(cr, lo, hi);
+    col = clamp(col + (col - (p00 + p10 + p01 + p11) * 0.25) * uSharp * 2.0, lo, hi);
+    gl_FragColor = vec4(grain(col, vUv), 1.0);
+  }
+`;
 // fixed workload for dev/rp_bench.js: 48 dependent texture reads per pixel of a 1024x1024 target (see calibrate())
 const CALIB_FS = /* glsl */`
   varying vec2 vUv; uniform sampler2D tSrc;
@@ -762,6 +785,7 @@ export class PhotoPipeline {
     this.fxaaU = { tDiffuse: { value: null }, resolution: { value: new THREE.Vector2() }, uTime: this.fx.uTime, uGrain: this.fx.uGrain, uSharp: { value: 0.22 } };
     this.mFxaa = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: FXAA_FS, uniforms: this.fxaaU, defines: { SUBPIX: '0.6' }, depthTest: false, depthWrite: false, toneMapped: false, blending: THREE.NoBlending });
     this.mSharp = mk(SHARP_FS, this.fxaaU);
+    this.mUpscale = mk(UPSCALE_FS, this.fxaaU);   // [render]
     this.mAH = null; this.targets = null; this.cfg = null;
     this.timing = null;                                         // see profile()
     this.fx.tFx = this.downU.tFx = { value: FX_NONE }; this.fxPass = null;   // [fx] fxPass.render(gl, cam, pipe) → premultiplied full-res texture | null
@@ -1125,7 +1149,10 @@ export class PhotoPipeline {
     if (T.ldr) {
       this.pass(this.mComp, T.ldr); this.mark('final');
       this.fxaaU.tDiffuse.value = T.ldr.texture; this.fxaaU.uSharp.value = (V.showroom && !V.photo ? Math.max(L.sharpen, 0.16) : L.sharpen) * (1 + (1 - this.scale) * 1.2);   // [aa] grows smoothly with the upscale (was a 1.5x jump below scale 1: every resolution step showed)
-      this.pass(taa ? this.mSharp : this.mFxaa, null);
+      const up = taa && r.upscaled;   // [render] the canvas has the screen's pixels: resample to them (viewport = the whole canvas)
+      if (up) gl.setViewport(0, 0, r.outW / r.gl.getPixelRatio(), r.outH / r.gl.getPixelRatio());
+      this.pass(up ? this.mUpscale : taa ? this.mSharp : this.mFxaa, null);
+      if (up) gl.setViewport(0, 0, r.width, r.height);
     } else this.pass(this.mComp, null);
     this.mark(null);
     gl.autoClear = prevAuto;
