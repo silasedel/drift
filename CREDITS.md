@@ -200,6 +200,15 @@ Poly Haven (https://polyhaven.com, CC0), 2K JPG sets (diffuse, normal GL, ARM, d
 ## Vineyard Hills (Dec 5) — `src/drift/dress_vine.js`, `src/drift/vine_geo.js` [vine]
 
 - Textures (CC0, Poly Haven, 2k downloads reduced to 1k): `stone_wall` (dry-stone road walls, bridge) → `vine_stone`, `yellow_stone_wall` (borgo walls, aqueduct) → `vine_ashlar`, `clay_roof_tiles_02` → `vine_roof`, `patterned_clay_plaster` → `vine_plaster`, `farm_soil` → `vine_soil` (terrain layer). [vine2] Poly Haven `old_stone_wall` (CC0, 2k) → `vine_rubble` (the Ponte Vecchio's rubble masonry and parapets).
+- [vine2] Vine canopy atlas `vine_leaf3_col.webp` / `_nrm.jpg`: the user's own ChatGPT-generated grapevine sheet (Dec 5,
+  `source-models/incoming/vine_gpt/vine_grape_atlas.png`), packed into the canopy band by `dev/vine_atlas.py`; the stock,
+  soil and post bands are the old `vine_leaf2` (ambientCG LeafSet010 based) upscaled.
+- [vine2] Evaluated and not used (Dec 5, user downloads, no license files in any archive): `cypress-tree.zip` (good 2K
+  sprig atlas, but an ASCII FBX Blender cannot import; its sprig as a card texture read as coarse scales, reverted), `cypress.zip` (kiparis, 31.7k
+  tris, 400 px stylized textures: too low-res), `african-olive.zip` (935k tris, 256 px leaf textures; an African olive),
+  `tuscan-villa-italian-villa.zip` (a .rar "Bali Villa - Italian Influence"), `mediterranean-townhouse-stylized-tier-i.zip`,
+  `bell-tower-of-the-dormition-cathedral.zip`, `tower-of-vlad-the-impaler-from-targoviste.zip`, `wooden-wine-barrel.zip`,
+  `old-wine-barrel.zip`, `snail-vine-free-download.zip`.
 - Grape canopy atlas `vine_leaf_col.png` / `vine_leaf_nrm.jpg`: composited from ambientCG `LeafSet010` (CC0) leaves, plus generated grapes, vine stocks, soil and post wood.
 - `public/drift/props/vine_barrel.glb`: the user's library model "Barrel 2 - Closed Wooden Wine Barrel" (Southline Models/Barrels; Sketchfab download wooden-wine-barrel.zip, no license file in the zip), textures reduced to 1k; source copied to `source-models/vine/`.
 - Cypresses, olive trees, hay bales, buildings, the bridge and the aqueduct are procedural.

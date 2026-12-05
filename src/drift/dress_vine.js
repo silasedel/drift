@@ -404,9 +404,10 @@ export async function dressVine(level, A) {
   }
 
   // ================================================================ vines, olives, cypresses
-  const leafTex = await loadTex('vine_leaf2_col.png', true), leafN = await loadTex('vine_leaf2_nrm.jpg', false), cypTex = await loadTex('vine_cypress2_col.png', true), cypN = await loadTex('vine_cypress2_nrm.jpg', false), olTex = await loadTex('vine_olive_col.png', true), olN = await loadTex('vine_olive_nrm.jpg', false);
+  const leafTex = await loadTex('vine_leaf3_col.webp', true), leafN = await loadTex('vine_leaf3_nrm.jpg', false),   // [vine2] the user's ChatGPT grapevine sheet packed into the canopy band (dev/vine_atlas.py)
+     cypTex = await loadTex('vine_cypress2_col.png', true), cypN = await loadTex('vine_cypress2_nrm.jpg', false), olTex = await loadTex('vine_olive_col.png', true), olN = await loadTex('vine_olive_nrm.jpg', false);
   const sunW = (level.def.env && level.def.env.sunDir) || new THREE.Vector3(0, 1, 0), sunC = (level.def.env && level.def.env.sunColor) || 0xffc890;
-  const vineMat = leafMaterial(leafTex, leafN, { color: 0xd4d8b4, sunDir: sunW, sunColor: sunC, transl: 0.6, shiftV: 0.457 }); vineMat.name = 'vine:canopy';
+  const vineMat = leafMaterial(leafTex, leafN, { color: 0xeeeedc, sunDir: sunW, sunColor: sunC, transl: 0.6, shiftV: 0.457 }); vineMat.name = 'vine:canopy';
   const groundMat = drapeMaterial(terrain, { map: leafTex, color: 0xe2dccc }, 0.04); groundMat.name = 'vine:rows-ground';
   const vineItems = [], oliveItems = [], cypItems = [], bales = [], rowEnds = [];
   const reach = 520 * Math.min(1.15, 0.7 + 0.35 * q), rowGap = ROW_PITCH, col = new THREE.Color();
@@ -488,7 +489,7 @@ export async function dressVine(level, A) {
   const vn = vineSegmentGeo2(false), vf = vineSegmentGeo2(true);
   // [tells] the far rows' canopy keeps its height over the ground vertex by vertex (drapeLeaf), as their soil strip does: the
   // rows follow the hill in one line instead of 6 m chords stepping at every change of slope (?novinedrape: the old far rows)
-  const vineFar = typeof location !== "undefined" && /[?&]novinedrape\b/.test(location.search) ? vineMat : drapeLeaf(leafMaterial(leafTex, leafN, { color: 0xd4d8b4, sunDir: sunW, sunColor: sunC, transl: 0.6, shiftV: 0.457 }), terrain, 0); vineFar.name = 'vine:canopy-far';
+  const vineFar = typeof location !== "undefined" && /[?&]novinedrape\b/.test(location.search) ? vineMat : drapeLeaf(leafMaterial(leafTex, leafN, { color: 0xeeeedc, sunDir: sunW, sunColor: sunC, transl: 0.6, shiftV: 0.457 }), terrain, 0); vineFar.name = 'vine:canopy-far';
   const groundFar = vineFar === vineMat ? groundMat : drapeMaterial(terrain, { map: leafTex, color: 0xe2dccc, vertexColors: true }, 0.04); groundFar.name = 'vine:rows-ground-far';   // [tells] the far strips' canopy band (vertex colours)
   const vSeg = [{ near: [{ geometry: vn.canopy, material: vineMat }, { geometry: vn.ground, material: groundMat }], far: [{ geometry: vf.canopy, material: vineFar }, { geometry: vf.ground, material: groundFar }] }];
   const cypV = [0, 1, 2, 3].map((k) => { const n = cypressGeo2(k + 1, false), f = cypressGeo2(k + 1, true); return { near: [{ geometry: n.core, material: cypMat }, { geometry: n.cards, material: cypCard }, { geometry: n.trunk, material: barkMat }], far: [{ geometry: f.core, material: cypMat }, { geometry: f.cards, material: cypCard }] }; });
@@ -502,10 +503,11 @@ export async function dressVine(level, A) {
       posts.push({ x, y: H(x, z), z, yaw, sc: 0.95 + 0.1 * hash(e.k * 1.3), v: 0 });
       if (hash(e.k * 2.71) < 0.34 && clr(x, z, 160) < 150) { const rx = x + e.ox * 0.7 + e.oz * 0.5, rz = z + e.oz * 0.7 - e.ox * 0.5; roses.push({ x: rx, y: H(rx, rz) - 0.05, z: rz, yaw: hash(e.k) * 6.28, sc: 0.8 + 0.4 * hash(e.k * 3.3), v: Math.floor(hash(e.k * 4.1) * 2) }); }
     }
+    const roseLeafM = leafMaterial(await loadTex('vine_leaf2_col.png', true), null, { color: 0x9fb088, sunDir: sunW, sunColor: sunC, transl: 0.5 });   // (the old leaf atlas: no grapes on a rose)
     const pg = endPostGeo();
     stats.endPosts = lodInstances(level, 'endposts', posts, [{ near: [{ geometry: pg, material: vineMat }], far: null }], { chunk: 120, near: 160, far: 161, castNear: true }).count;
     const RG = [roseGeo(1), roseGeo(2)];
-    stats.roses = lodInstances(level, 'roses', roses, RG.map((g) => ({ near: [{ geometry: g.leaves, material: vineMat }, { geometry: g.blooms, material: bloomM }], far: null })), { chunk: 140, near: 170, far: 171, castNear: true }).count;
+    stats.roses = lodInstances(level, 'roses', roses, RG.map((g) => ({ near: [{ geometry: g.leaves, material: roseLeafM }, { geometry: g.blooms, material: bloomM }], far: null })), { chunk: 140, near: 170, far: 171, castNear: true }).count;
   }
   stats.olives = lodInstances(level, 'olives', oliveItems, olV, { chunk: 130, near: 110 + 50 * q, far: reach + 300, castNear: true, castFar: false });
   if (bales.length) {
