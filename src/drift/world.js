@@ -129,6 +129,11 @@ export function resetCones(level) { resetPosts(level); if (level.impacts) level.
 // [coll] Breakaway solids (flagged `breakaway` or `pole`, or any post thinner than 17 cm: sign posts, mirror poles, boards)
 // are never walls: the first touch hands them to impacts.js (a little speed lost, the post folds over and stays bent).
 // The circuits' water-filled barriers, tire stacks and cones are rigid bodies of their own (propphys.js).
+function solidGrid(list) {   // [hitbox] a fixed 8 m grid of level.solids (rebuilt when the list's length changes)
+  const C = 8, g = new Map(), out = [], seen = new Set();
+  for (const o of list) { const R = o.r !== undefined ? o.r : Math.hypot(o.hx, o.hz); for (let i = Math.floor((o.x - R) / C); i <= Math.floor((o.x + R) / C); i++) for (let j = Math.floor((o.z - R) / C); j <= Math.floor((o.z + R) / C); j++) { const k = i * 65536 + j; (g.get(k) || g.set(k, []).get(k)).push(o); } }
+  return { n: list.length, near(x, z, r) { out.length = 0; seen.clear(); for (let i = Math.floor((x - r) / C); i <= Math.floor((x + r) / C); i++) for (let j = Math.floor((z - r) / C); j <= Math.floor((z + r) / C); j++) { const a = g.get(i * 65536 + j); if (a) for (const o of a) if (!seen.has(o)) { seen.add(o); out.push(o); } } return out; } };
+}
 const _ch = {}, _ci = new Float32Array(8), clampU = (x) => (x < -1 ? -1 : x > 1 ? 1 : x);
 const softSolid = (o) => !o.rigid && (o.breakaway || o.pole || (o.r !== undefined && o.r <= 0.17));   // [gapB] o.rigid: a steel pole set in concrete, a wall to the car
 export function collideSolids(level, v, c8) {
@@ -141,7 +146,9 @@ export function collideSolids(level, v, c8) {
   const circle = (ox, oz, r) => { if (v.circleHit(ox, oz, r, H)) v.contact(H.px, H.pz, H.nx, H.nz, Math.min(H.pen, 0.6)); };
   v.cornersIn(_ci); const rcK = O.rc;
   const vy = v.y ?? 0;
-  for (const o of list) {
+  // [hitbox] only the solids in the 8 m cells around the car (a forest's trunks and boulders by the road are hundreds)
+  const G = level._solG && level._solG.n === list.length ? level._solG : (level._solG = solidGrid(list)), near = G.near(cx, cz, reach + 1);
+  for (const o of near) {
     if (o.down) continue;                                           // [coll] already knocked over
     if (o.y1 !== undefined && (vy > o.y1 || vy + 1.4 < o.y0)) continue;   // [hitbox] a solid with a height range (o.y0..o.y1): a car on a deck over it, or under it, passes
     const R = o.r !== undefined ? o.r : Math.hypot(o.hx, o.hz), dx = o.x - cx, dz = o.z - cz;

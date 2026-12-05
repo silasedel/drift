@@ -188,6 +188,7 @@ export async function run(mode, o = {}) {
   if (mode === 'probes') return probes(L, G, o);
   if (mode === 'view') return view(L, G, o);
   if (mode === 'wallshot') return wallshot(L, G, o);
+  if (mode === 'railinfo') return railinfo(L, G, o);
   if (mode === 'carplan') { const t = await (await import('/dev/hitbox/carplan.js')).measure(o.cars ? String(o.cars).split('+') : null); return { summary: { cars: Object.keys(t).length }, table: t }; }
   throw new Error('mode? ' + mode);
 }
@@ -197,7 +198,7 @@ function inventory(L, G) {
   for (const o of L.solids || []) { const k = (softSolid(o) ? 'soft ' : 'hard ') + (o.r !== undefined ? 'circle' : 'box') + Object.keys(o).filter((k) => !['x', 'z', 'r', 'hx', 'hz', 'yaw'].includes(k)).map((k) => ' ' + k).join(''); sol[k] = (sol[k] || 0) + 1; }
   for (const b of (L.props && L.props.bodies) || []) props[b.kind] = (props[b.kind] || 0) + 1;
   const top = (O, n) => Object.fromEntries(Object.entries(O).sort((a, b) => b[1] - a[1]).slice(0, n));
-  return { summary: { map: G.mapId, barrier: L.road.opts.barrier, railOff: L.road.railOff, rails: !!(L.road.rails && L.road.rails[0]), railOpen: !!L.road.railOpen, solids: sol, props, drawnEntries: D.entries.length, terrainMap: !!L.terrain }, kept: top(D.kept, 80), skipped: top(D.skipped, 80) };
+  return { summary: { map: G.mapId, barrier: L.road.opts.barrier, railOff: L.road.railOff, rails: !!(L.road.rails && L.road.rails[0]), railOpen: !!L.road.railOpen, solids: sol, props, drawnEntries: D.entries.length, terrainMap: !!L.terrain, hitboxProps: L.hitboxProps || null }, kept: top(D.kept, 80), skipped: top(D.skipped, 80) };
 }
 
 function edges(L, G, o) {
@@ -326,11 +327,12 @@ function probes(L, G, o) {
           // heading: along the road turned toward the side (pose: +t is right = (-cos h, sin h); heading h moves (sin h, cos h))
           const h = h0 - side * a;
           place(sw, t, h, sp); focus(L, sw);
-          const y0 = v.y; let lift = 0, imp = 0, minSp = sp, stuck = 0, tMax = 0, tipped = false, over = -9;
+          const y0 = v.y; let lift = 0, imp = 0, minSp = sp, stuck = 0, tMax = 0, tipped = false, over = -9, hitK = -1, hitSp = sp, sp04 = null, spPrev = sp;
           for (let k = 0; k < 240 * 1.6; k++) {
             G.acc = 0; G.simulate(1 / 240, inp, false);
             r.surface(v.x, v.z, v.hintS, S); const dy = (v.y ?? S.y) - S.y; if (dy > lift) lift = dy;
             if (v.lastImpact > imp) imp = v.lastImpact; minSp = Math.min(minSp, v.speed);
+            if (v.lastImpact > 0.5 && hitK < 0) { hitK = k; hitSp = spPrev; } if (hitK >= 0 && k === hitK + 96) sp04 = v.speed; spPrev = v.speed;   // the hit itself: speed before it and 0.4 s after
             { const j = Math.max(0, Math.min(r.n - 1, Math.round((v.hintS ?? sw) / tr.ds))), sdj = (v.t ?? 0) > 0 ? 1 : 0, P0 = r.pt(j, 0, 0, {}), Rj = r.rails && r.rails[sdj], lj = Rj && !(r.railOpen && r.railOpen[sdj][j]) ? Math.hypot(Rj[j * 2] - P0.x, Rj[j * 2 + 1] - P0.z) : 99; over = Math.max(over, Math.abs(v.t ?? 0) - lj); }   // past the edge line where the car is
             tMax = Math.max(tMax, Math.abs(v.t ?? 0));
             if (Math.abs(v.slopeR || 0) > 0.6) tipped = true;
@@ -339,8 +341,8 @@ function probes(L, G, o) {
           const fell = !!(G.run && (G.run.fall || G.run.sink != null)), lim = r.rails && r.rails[sd] ? Math.abs((r.rails[sd][i * 2] - r.pose(sw, 0, {}).x) * (-Math.cos(h0)) + (r.rails[sd][i * 2 + 1] - r.pose(sw, 0, {}).z) * Math.sin(h0)) : 99;
           const through = over > 0.3, rec = { over: +over.toFixed(2), s: rel(r, s), side, deg, kmh: Math.round(sp * 3.6), lim: +lim.toFixed(1), tMax: +tMax.toFixed(1), lift: +lift.toFixed(2), imp: +imp.toFixed(1), endKmh: Math.round(v.speed * 3.6), minKmh: Math.round(minSp * 3.6) };
           const flags = []; if (fell) flags.push('fell'); if (through) flags.push('through'); if (lift > 0.5) flags.push('launch'); if (tipped) flags.push('tip');
-          if (deg <= 15 && v.speed < sp * 0.35) flags.push('snag');      // a glancing hit should keep most of the speed
-          if (v.speed < 0.5 && deg <= 40) flags.push('stuck');
+          if (deg <= 15 && sp04 !== null && sp04 < hitSp * 0.5) flags.push('snag');      // a glancing hit keeps most of its speed (run-off drag before or after it is not the hit's)
+          if (v.speed < 0.5 && deg <= 40 && hitK >= 0 && Math.abs(v.t ?? 0) > lim - 2.5) flags.push('stuck');   // stopped against the edge
           if (flags.length) out.push({ ...rec, flags: flags.join(',') });
         }
       }
@@ -419,4 +421,14 @@ async function wallshot(L, G, o) {
     r.project(v.x, v.z, v.hintS, S); out.push({ n, s: sR, side, t: +S.t.toFixed(2), rail: +(r.rw[i] + r.railOff).toFixed(2) }); n++;
   }
   return { summary: { shots: out } };
+}
+
+// ------------------------------------------------------------------ the edge line, sample by sample: o.from, o.to (course m), o.side
+function railinfo(L, G, o) {
+  const r = L.road, tr = L.track, base = r.loop ? r.sLine : r.sStart, sd = (o.side ?? 1) > 0 ? 1 : 0, out = [];
+  for (let s = base + (o.from ?? 0); s <= base + (o.to ?? 100); s += tr.ds) {
+    const i = Math.round(s / tr.ds), c = r.pt(i, 0, 0, {}), R = r.rails && r.rails[sd];
+    out.push(`${Math.round(s - base)} rw${r.rw[i].toFixed(1)} rail${R ? Math.hypot(R[i * 2] - c.x, R[i * 2 + 1] - c.z).toFixed(2) : '-'} open${r.railOpen ? r.railOpen[sd][i] : '-'} vis${r.railVis ? r.railVis[sd][i] : '-'} curb${r.railCurb ? r.railCurb[sd][i] : '-'} tags:${(tr.tags || []).filter((g) => s >= g.s0 && s <= g.s1).map((g) => g.tag).join(',')}`);
+  }
+  return { summary: out };
 }

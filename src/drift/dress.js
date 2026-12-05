@@ -385,7 +385,7 @@ export async function dressRoadside(level, A, progress) {
         const key = gx + ',' + gz; if (!spGrid.has(key)) spGrid.set(key, []); spGrid.get(key).push({ x: p.x, z: p.z, r, name });
       }
       recs.push({ name, ss, x: p.x, y, z: p.z, yaw, sc, tv, sy });
-      if (cr < railOff + 8) solids.push({ x: p.x, z: p.z, r: 0.35 * sc });
+      if (cr < railOff + 14) solids.push({ x: p.x, z: p.z, r: 0.35 * sc });   // [hitbox] 14 (was 8): past an open edge the car reaches the trees further out
     };
     const gF = 7.5 / Math.sqrt(Math.min(1.3, Math.max(0.4, q)));     // fine enough to find the ledges on the walls
     for (let s = sA; s < sB; s += 8) for (let t = -nearT; t <= nearT; t += 8) await tree(s + (rng.next() - 0.5) * 8, t + (rng.next() - 0.5) * 8, false);
@@ -443,6 +443,11 @@ export async function dressRoadside(level, A, progress) {
       const p = at(s, tt), sc = 0.5 + rng.next() * rng.next() * 1.9, tv = 0.85 + rng.next() * 0.25;
       if (!(await put(names[Math.floor(rng.next() * 3)], s, p.x, p.z, rng.next() * 6.283, sc, { sink: 0.36 * sc, tint: tv, rgb: N.rockRgb, range: 420, fx: fxR, clear: railOff + 0.4 + 1.2 * sc }))) continue;
       rockSpots.push({ s, x: p.x, z: p.z, r: 1.15 * sc });
+      { // [hitbox] a boulder near the road is solid where it stands proud of the ground (it was drawn only: a car off an open edge
+        // drove through it): a circle the size of its narrower half-width, if it stands taller than a bumper after sinking
+        const sz = (A.propInfo && A.propInfo(names[0]) && A.propInfo(names[0]).size) || [2.2, 1.5, 2.6], up = (sz[1] - 0.36) * sc;
+        if (up > 0.3 && clearance(p.x, p.z, 40) < railOff + 14) solids.push({ x: p.x, z: p.z, r: 0.42 * Math.min(sz[0], sz[2]) * sc, rigid: true });
+      }
       for (let k = 0, n = Math.floor(rng.next() * 3.2); k < n; k++) { const a = rng.next() * 6.283, d = sc * (1.3 + rng.next() * 1.4), c = sc * (0.14 + rng.next() * 0.22); await put(names[Math.floor(rng.next() * 3)], s, p.x + Math.cos(a) * d, p.z + Math.sin(a) * d, rng.next() * 6.283, c, { sink: 0.3 * c, tint: tv, rgb: N.rockRgb, range: 420, fx: fxR, cast: false }); }
     }
   }

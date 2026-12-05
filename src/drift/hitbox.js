@@ -102,8 +102,9 @@ export async function addPropColliders(level, A) {
       if (propCollider(level, e.name, parts, _p.x, _p.y, _p.z, yaw, _s.x)) nc++;
     }
   }
+  const trunks = scatterColliders(level);
   const joins = joinRows(level.solids);
-  return (level.hitboxProps = { colliders: nc, cones: nk, joins });
+  return (level.hitboxProps = { colliders: nc, cones: nk, trunks, joins });
 }
 
 // [hitbox] boxes standing end to end (a row of Jersey sections, a line of crates) are one wall to a car sliding along them: each
@@ -121,6 +122,41 @@ export function joinRows(solids) {
       const ex = q.hx * c + q.hz * sn, ez = q.hx * sn + q.hz * c;   // the other box's half extents along this one's axes
       if (Math.abs(lz) < 0.15 + Math.abs(ez - o.hz) && Math.abs(lx) - (o.hx + ex) < 0.15 && Math.abs(lx) > o.hx * 0.5) { if (lx > 0) o.jx1 = true; else o.jx0 = true; n++; }
       else if (Math.abs(lx) < 0.15 + Math.abs(ex - o.hx) && Math.abs(lz) - (o.hz + ez) < 0.15 && Math.abs(lz) > o.hz * 0.5) { if (lz > 0) o.jz1 = true; else o.jz0 = true; n++; }
+    }
+  }
+  return n;
+}
+
+// [hitbox] The scatter's trees, logs and boulders near the road (every instance, before the scatter streams them: its chunk lists):
+// where a placed piece's opaque part stands at bumper height (0.3-0.8 m above its foot) it gets a fixed circle of that part's
+// half-width there (a trunk, a boulder's body), unless a solid already stands within 0.5 m (dress.js's own tree and rock
+// solids). Grass, bushes, ferns, flowers, cards and impostors are left to drive through. Within the barrier line + 14 m (past an
+// open edge a car reaches into the trees).
+const SOFT_KEY = /grass|bush|fern|flower|shrub|reed|leaf|card|imp:|cut:|clover|moss_patch|petal|sapling|sage|brush|yucca|cactus_small|weed|plant/i;
+const _pv = new THREE.Vector3(), _ms = new THREE.Matrix4();
+function scatterColliders(level) {
+  const sc = level.scatter, tr = level.track, r = level.road; if (!sc || !sc.keys || !tr || !r) return 0;
+  const g = new Map(), C = 4; for (const o of level.solids) { const k = Math.floor(o.x / C) + ',' + Math.floor(o.z / C); (g.get(k) || g.set(k, []).get(k)).push(o); }
+  const taken = (x, z) => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const o of g.get((Math.floor(x / C) + i) + ',' + (Math.floor(z / C) + j)) || []) if (Math.hypot(o.x - x, o.z - z) < (o.r ?? Math.max(o.hx, o.hz)) + 0.5) return true; return false; };
+  let n = 0;
+  for (const k of sc.keys.values()) {
+    const m = k.material || {}; if (SOFT_KEY.test(k.id) || SOFT_KEY.test(m.name || '') || m.alphaTest > 0 || (m.transparent && m.opacity < 0.9)) continue;
+    const geo = k.lods && k.lods[0] && k.lods[0].geometry; if (!geo || !geo.attributes.position) continue;
+    for (const ch of k.chunks) {
+      const L = ch.list || ch.data; if (!L || !L.length) continue;
+      for (let q = 0; q + 19 <= L.length; q += 19) {
+        const x = L[q + 12], y = L[q + 13], z = L[q + 14];
+        _ms.fromArray(L, q);
+        const pr = tr.project(x, z, -1, {}), i = Math.max(0, Math.min(r.n - 1, Math.round(pr.s / tr.ds))); if (Math.hypot(x - tr.x(pr.s), z - tr.z(pr.s)) > r.rw[i] + (r.railOff || 0) + 14) continue;
+        if (taken(x, z)) continue;
+        // the part at bumper height above the ground the piece stands on (its foot sits sunk: measured from the terrain there)
+        const gy = level.terrain ? level.terrain.height(x, z) : y; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9, cnt = 0;
+        const P = geo.attributes.position, step = Math.max(1, Math.floor(P.count / 1500));
+        for (let v = 0; v < P.count; v += step) { _pv.fromBufferAttribute(P, v).applyMatrix4(_ms); const h = _pv.y - gy; if (h < 0.3 || h > 0.8) continue; cnt++; if (_pv.x < x0) x0 = _pv.x; if (_pv.x > x1) x1 = _pv.x; if (_pv.z < z0) z0 = _pv.z; if (_pv.z > z1) z1 = _pv.z; }
+        if (cnt < 3) continue;
+        const rr = Math.min(x1 - x0, z1 - z0) / 2; if (rr < 0.06) continue;   // twigs
+        const o = { x: (x0 + x1) / 2, z: (z0 + z1) / 2, r: Math.min(rr, 2.5), rigid: true }; level.solids.push(o); (g.get(Math.floor(o.x / C) + ',' + Math.floor(o.z / C)) || g.set(Math.floor(o.x / C) + ',' + Math.floor(o.z / C), []).get(Math.floor(o.x / C) + ',' + Math.floor(o.z / C))).push(o); n++;
+      }
     }
   }
   return n;
