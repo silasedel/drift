@@ -28,8 +28,12 @@ export function propsFor(level) { return level.props || (level.props = new PropW
 // kinds: physical constants. m kg, e restitution against the car and other props, mu ground friction, muP prop-prop friction.
 export const KINDS = {
   block: { m: 600, e: 0.08, mu: 0.55, muP: 0.45 },       // molded water-filled barrier, ~0.6 m^3 of water + the shell
-  stack: { m: 10.5, e: 0.3, mu: 0.8, muP: 0.6 },         // per tire (a stack's mass is n of these); rubber on asphalt; a stack soaks up more than one tire
-  tire: { m: 10.5, e: 0.45, mu: 0.8, muP: 0.6 },
+  // [pg2] a car tire is 8-12 kg: a strapped stack of 4-6 is 40-65 kg. The user: "the tires feel like they weigh 5 pounds".
+  // The mass was right; what read as paper was the bounce (e 0.3: a stack left at 1.3x the car's speed), stacks bursting at
+  // ~20 km/h and loose tires leaping metres high. A stack of rubber crushes and soaks the hit (e 0.12), a strapped stack
+  // holds together to a harder hit (_carHit), a loose tire mostly skids and rolls away (_launch).
+  stack: { m: 10.5, e: 0.12, mu: 0.8, muP: 0.6 },        // per tire (a stack's mass is n of these); rubber on asphalt; a stack soaks up more than one tire
+  tire: { m: 10.5, e: 0.32, mu: 0.8, muP: 0.6 },
   cone: { m: 3.2, e: 0.3, mu: 0.6, muP: 0.4 },           // a 70 cm cone with its weighted base
 };
 
@@ -173,10 +177,16 @@ export class PropWorld {
     const dv = j * b.im, mc = v.S.mass, hit = j / mc;
     if (b.kind === 'block') { if (hit > (v.lastImpact || 0) * 0.6) v.lastImpact = Math.max(v.lastImpact || 0, Math.min(hit, 2.5)); }   // a dull thump, never the wall's crash
     const now = this.time;
-    if (dv > 1.2 && (b.sndT === undefined || now - b.sndT > 0.25)) { b.sndT = now; this.level.onPropHit && this.level.onPropHit(b.kind, clamp(dv / 12, 0.1, 1), b); }
+    const rubber = b.kind === 'stack' || b.kind === 'tire';
+    // [pg2] tires: a thump from a walking-pace tap up (dv > 0.6), its loudness from the closing speed and the mass that was hit
+    if (dv > (rubber ? 0.6 : 1.2) && (b.sndT === undefined || now - b.sndT > 0.25)) { const again = b.sndT !== undefined && now - b.sndT < 0.9 ? 0.45 : 1; b.sndT = now; this.level.onPropHit && this.level.onPropHit(b.kind, (rubber ? clamp(dv / 10 * Math.sqrt(b.m / 50), 0.08, 1) : clamp(dv / 12, 0.1, 1)) * again, b); }   // (a car still pushing the stack: softer shuffles)
+    // [pg2] the car feels a heavy stack: a short jolt (the game's camera shake, read from v.propJolt) by the speed the car
+    // lost to it (hit = j / car mass, m/s). The speed loss itself is the momentum the stack took: ~(1 + e) m / (M + m) of the
+    // closing speed, 4-5 % for a 52 kg stack and a 1.3 t car, nothing added on top.
+    if (rubber) v.propJolt = Math.max(v.propJolt || 0, clamp(0.06 + hit * 1.1 + dv * 0.012, 0, b.kind === 'stack' ? 0.5 : 0.25));
     if (b.kind === 'cone' && !b.scored) { b.scored = true; this.level.onConeHit && this.level.onConeHit(b); }
     b.onCarHit && b.onCarHit(dv, b);
-    if (b.kind === 'stack' && dv > 7.5 && b.n > 1) { this._breakStack(b, dv, nx, nz); return; }
+    if (b.kind === 'stack' && dv > 5 + 1.25 * b.n && b.n > 1) { this._breakStack(b, dv, nx, nz); return; }   // [pg2] strapped: a 5-high stack holds to ~11 m/s (was 7.5 for any)
     if (b.canFly && (b.n || 1) <= 1 && dv > 4) this._launch(b, dv, nx, nz, 1);
   }
   // off the ground: the bumper strikes below the centre of mass, so the prop rises and spins about an axis across the push
@@ -184,8 +194,10 @@ export class PropWorld {
     if (b.fly && b.age < 0.3) return;                                      // already on its way (the car touches it over several steps)
     if (!b.fly) { b.fly = true; b.wx = b.wz = 0; } b.age = 0;
     const R = Math.random;
-    b.vy = Math.max(b.vy, Math.min(7, lift * (0.5 + 0.1 * dv) * (0.7 + 0.6 * R())));
-    const spin = Math.min(16, dv * (0.5 + 0.5 * R()) / Math.max(0.3, b.hh + (b.r || 0.2)));   // a few turns a second, not a blur
+    // [pg2] a 10 kg tire is struck at its rim, at or above its middle: it is shoved and tips, it does not leap (a cone does)
+    const heavy = b.kind === 'tire', lk = heavy ? 0.42 : 1, vyMax = heavy ? 3.2 : 7;
+    b.vy = Math.max(b.vy, Math.min(vyMax, lift * lk * (0.5 + 0.1 * dv) * (0.7 + 0.6 * R())));
+    const spin = Math.min(heavy ? 9 : 16, dv * (heavy ? 0.6 : 1) * (0.5 + 0.5 * R()) / Math.max(0.3, b.hh + (b.r || 0.2)));   // a few turns a second, not a blur
     b.wx += nz * spin + (R() - 0.5) * 2; b.wz += -nx * spin + (R() - 0.5) * 2; b.wy += (R() - 0.5) * 4;
     const wl = Math.hypot(b.wx, b.wy, b.wz); if (wl > 18) { b.wx *= 18 / wl; b.wy *= 18 / wl; b.wz *= 18 / wl; }
     this.wake(b);

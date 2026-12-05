@@ -861,7 +861,9 @@ export class DriftAudio {
         this._one('backfire', E.out, kk * 0.45, 0.78 + 0.22 * R(), 0.2, t); this._one('crackle', E.out, kk * 0.9, 0.7 + 0.2 * R(), 0.2, t); this._one('crackle', E.out, kk * 0.8, 0.9 + 0.3 * R(), 0.2, t + 0.08 + 0.05 * R());
         return true; }
       case 'crash': { const kk = k * K.impacts, b = this._impact(o && o.pan, k);
-        if (wall === 'tire') { this._one('body', b, 1.0 * kk, 0.72 + 0.15 * R(), 0.1, t, 1500); if (k > 0.6) this._one('body', b, 0.45 * kk, 0.5 + 0.1 * R(), 0.1, t + 0.1, 700); }
+        if (wall === 'tire') {   // [pg2] a heavy rubbery thump: the recorded body hit pitched down, under it a low sine drop (the stack's mass) and the rubber's soft slap; the stack shuffles after a hard one
+          this._one('body', b, 1.0 * kk, 0.66 + 0.12 * R(), 0.1, t, 1300); this._tone(b, t, 74, 38, 'sine', 0.006, 0.26, 0.75 * kk, 0.05); this._noise(b, t, 'bandpass', 380, 200, 1.3, 0.005, 0.1, 0.55 * kk, 0.1);
+          if (k > 0.45) this._one('body', b, 0.45 * kk, 0.48 + 0.1 * R(), 0.1, t + 0.09 + 0.04 * R(), 700); }
         else if (wall === 'concrete') { this._one('body', b, 1.0 * kk, 0.82 + 0.2 * R(), 0.2, t, 3200); this._one(k > 0.7 ? 'crashM' : 'crashL', b, 0.4 * kk, 0.72 + 0.1 * R(), 0.2, t, 1900); }
         else if (wall === 'steel') { this._one('metal', b, 0.85 * kk, 0.88 + 0.22 * R(), 0.3, t); this._one('crashL', b, 0.5 * kk, 0.78 + 0.1 * R(), 0.2, t); }
         else { this._one(k < 0.4 ? 'crashL' : k < 0.75 ? 'crashM' : 'crashH', b, (0.45 + 0.4 * k) * K.impacts, 0.92 + 0.16 * R(), 0.25, t); if (k > 0.55) this._one('debris', b, 0.4 * kk, 0.9 + 0.2 * R(), 0.2, t + 0.15 + 0.2 * R()); }

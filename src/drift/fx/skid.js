@@ -83,7 +83,7 @@ export class SkidMarks {
     this.scene = scene;
     const max = this.max = Math.max(16, opts.max ?? 6000);
     const nW = opts.wheels ?? 4;
-    this.minStep = opts.minStep ?? 0.08;
+    this.minStep = opts.minStep ?? 0.08; this.maxStep = opts.maxStep ?? 0.7;   // [pg2] see mark(): the longest a straight segment gets
     this.liftH = opts.lift ?? 0.012;
     this.patch = opts.patch ?? 0.17;
     this._buf = new Float32Array(max * 4 * STRIDE);
@@ -175,7 +175,12 @@ export class SkidMarks {
     this._vert(o, ex - sx, ey - sy, ez - sz, -1, st.dist + len, a, wEff, st.seed);
     this._vert(o + STRIDE, ex + sx, ey + sy, ez + sz, 1, st.dist + len, a, wEff, st.seed);
     this._touch(st.head);
-    if (len >= this.minStep) {                                // commit this point, the next call opens a new segment
+    // [pg2] adaptive spacing: a point is committed every minStep only while the mark bends (> ~2.4 deg), fades or narrows;
+    // along a steady line the floating edge stretches up to maxStep first. Same look, 3-6x fewer segments, so the ring of
+    // `max` segments holds minutes of doughnuts and drifting instead of ~20 s before the oldest marks are overwritten.
+    let commit = len >= this.minStep;
+    if (commit && st.prev >= 0 && len < this.maxStep) commit = dx * st.pdx + dy * st.pdy + dz * st.pdz < 0.99912 || Math.abs(a - st.a) > 0.08 || Math.abs(wEff - st.wd) > 0.12 * st.wd;
+    if (commit) {                                             // commit this point, the next call opens a new segment
       st.x = pos.x; st.y = pos.y; st.z = pos.z; st.nx = nx; st.ny = ny; st.nz = nz;
       st.a = a; st.wd = wEff; st.dist += len; st.prev = st.head; st.head = -1; st.pdx = dx; st.pdy = dy; st.pdz = dz;
     }
