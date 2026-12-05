@@ -11,6 +11,9 @@ import { leaderboard as LB, isLapMap } from '../leaderboard.js';
 import { cleanName, NAME_MAX } from '../namefilter.js';
 import { normCode } from '../mp.js';
 import { setDevicePref } from '../input.js';   // [device]
+import { moneyChip, refreshMoney, buyCar, modShopPage, paintShopPage, resultsPay, settingsMode, money, SHOP_ICON } from './shop.js';   // [career]
+import { factoryPaint, paintKey, FINISHES } from '../career.js';
+const SHOWROOM_VIEWS = new Set(['garage', 'cargrid', 'shop', 'paint']);   // [career] the pages drawn over the 3D garage
 
 const DIRS = { ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1], ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0] };
 const TIERS = ['bronze', 'silver', 'gold'];
@@ -120,6 +123,7 @@ export class Menus {
 
   // ---------------------------------------------------------------- view stack
   hideAll() {
+    this.leavePage();
     this.layer.innerHTML = ''; this.stack = []; this.refreshConnect = null; this.refreshMain = null; this.pageKey = null; this.pageAlt = null; this.pageGrid = null; this.photoOff = null;
     this.focusEl = null; this.view = null;
     this.root.querySelectorAll('.fm-modal').forEach((m) => m.remove());
@@ -138,12 +142,16 @@ export class Menus {
     this.stack.pop();
     this.render();
   }
+  // [career] a page's own clean-up (the shops put the car's real parts / paint back after a preview)
+  leavePage() { const f = this._leave; this._leave = null; if (f) { try { f(); } catch (e) { console.warn(e); } } }
   render() {
     const top = this.stack[this.stack.length - 1];
+    this.leavePage();
     this.layer.innerHTML = ''; this.focusEl = null; this.refreshConnect = null; this.refreshMain = null; this.pageKey = null; this.pageAlt = null; this.pageGrid = null; this.photoOff = null;
     if (!top) { this.setShowroom(false); return; }
     top.fn();
-    this.setShowroom(this.view === 'garage' || this.view === 'cargrid');
+    this.setShowroom(SHOWROOM_VIEWS.has(this.view));
+    if (!SHOWROOM_VIEWS.has(this.view) && this.g.ensureOwned) this.g.ensureOwned();   // [career] out of the garage: back in a car you own
     if (top.focus >= 0) { const it = this.navItems()[top.focus]; if (it) { this.setFocus(it, true); return; } }
     this.focusAuto();
   }
@@ -531,6 +539,7 @@ export class Menus {
     const g = this.g;
     const s = h('div', 'fm-screen fm-main', this.layer);
     const L = h('div', 'fm-left', s);
+    moneyChip(this, s, 'corner');   // [career]
     this.logo(L, 'mid');
     h('div', 'fm-tag small', L, `<span>ANGLE.</span><span>SMOKE.</span><span>POINTS.</span>`);
     const list = h('div', 'fm-list', L);
@@ -573,6 +582,7 @@ export class Menus {
     const g = this.g, cars = this.cars();
     const { p, head, body } = this.pageShell('GARAGE', { clear: true });
     p.classList.add('fm-garage');
+    const C = g.career; moneyChip(this, head);   // [career]
     if (!cars.length) { h('div', 'fm-empty', body, 'NO CARS AVAILABLE'); return; }
     // [garage] shown = the car on the turntable (its name, card, paint row and number are drawn); idx = the latest pick, which
     // may still be loading. Everything is redrawn together in onCarShown, in the step the game swaps the model in.
@@ -598,7 +608,12 @@ export class Menus {
     const paintsEl = paintBox.querySelector('.fg-paints'), pName = paintBox.querySelector('.fg-pname b'), pFinish = paintBox.querySelector('.fg-pname span');
     const acts = h('div', 'fg-acts', bottom);
     const photoBtn = this.b(acts, ICON.camera + 'PHOTO', () => photo(true), 'big');
-    const primary = opts.drive ? this.b(acts, opts.drive.label + ICON.right, () => opts.drive.fn(), 'primary big') : this.b(acts, 'DONE', () => this.back(), 'primary big');
+    // [career] MODS and PAINT open the shops for the car on show (only for a car you own); an unowned car's primary is BUY
+    const locked = () => !!(C && !C.owns(cars[shown].id));
+    const needOwn = (fn) => () => { if (locked()) { this.toastModal('Buy this car first to fit parts or paint it.'); return; } fn(); };
+    const modsBtn = this.b(acts, SHOP_ICON.wrench + 'MODS', needOwn(() => this.push(() => modShopPage(this))), 'big fg-shopb');
+    const primLabel = opts.drive ? opts.drive.label + ICON.right : 'DONE';
+    const primary = this.b(acts, primLabel, () => { if (locked()) { buyCar(this, cars[shown], () => { cars[shown].locked = false; cars[shown].owned = true; paint(); }); return; } if (opts.drive) opts.drive.fn(); else this.back(); }, 'primary big');
     primary.dataset.autofocus = '';
     this.keyhint(head, [['G', 'ALL CARS'], ['Q E', 'CHANGE CAR'], ['H', 'PHOTO']]);
     const photoHint = h('div', 'fg-photohint', p, g.isTouch ? 'TAP TO BRING THE GARAGE BACK' : 'PRESS ANY KEY TO BRING THE GARAGE BACK');
@@ -610,10 +625,10 @@ export class Menus {
     };
     p.addEventListener('pointerdown', (e) => { if (this.photoOff && !e.target.closest('.fm-b') && !e.target.closest('.fg-stage')) { e.stopPropagation(); this.photoOff(); } }, true);   // [garage] on the stage: drag to spin, tap to come back
     photoHint.onclick = () => this.photoOff && this.photoOff();
-    const paintLabel = (c, hex) => {
+    const paintLabel = (c, hex, finish) => {
       const pi = this.paintInfoOf(c).find((x) => sameHex(x.hex, hex));
-      pName.textContent = pi ? String(pi.name || '').toUpperCase() : 'PAINT';
-      pFinish.textContent = pi && pi.finish ? String(pi.finish).toUpperCase() : '';
+      pName.textContent = pi ? String(pi.name || '').toUpperCase() : 'CUSTOM PAINT';
+      const f = finish || (pi && pi.finish); pFinish.textContent = f ? ((FINISHES.find((x) => x[0] === f) || [0, f])[1] || '').toUpperCase() : '';
     };
     const paint = () => {
       const c = cars[shown], f = this.figs(c);
@@ -636,28 +651,42 @@ export class Menus {
         row.classList.toggle('max', v >= 9.5);
       }
       statsEl.querySelector('.fg-ovr b').textContent = (n ? sum / n : 0).toFixed(1);
+      // [career] for sale: a price plate under the name, BUY as the primary action, the shop buttons dimmed
+      const lk = !!(C && !C.owns(c.id));
+      if (lk) h('div', 'fg-sale', info, `${SHOP_ICON.lock}<span>FOR SALE</span><b>${money(c.price)}</b>${C.money < c.price ? `<em>${money(c.price - C.money)} SHORT</em>` : ''}`);
+      else if (c.modded) h('div', 'fg-modded', info, `${SHOP_ICON.wrench}<span>MODIFIED</span>`);
+      primary.querySelector('span').innerHTML = lk ? `${SHOP_ICON.lock}BUY ${money(c.price)}` : primLabel;
+      primary.classList.toggle('buy', lk); primary.classList.toggle('poor', lk && C.money < c.price);
+      modsBtn.classList.toggle('off', lk); p.classList.toggle('forsale', lk);
       specsEl.innerHTML = this.specsHtml(c);
       dots.innerHTML = `<b>${shown + 1}</b><span>/ ${cars.length}</span>`;
       const had = this.focusEl && this.focusEl.classList.contains('fg-sw') ? [...paintsEl.children].indexOf(this.focusEl) : -1;
       paintsEl.innerHTML = '';
-      const list = c.paints || [];
-      // [garage] the swatch marked is the paint this car actually wears: the saved paint only counts once this car is the
-      // selected one (while a pick loads, the save still holds the previous car's paint, which could match a swatch here)
-      const pv = c.id === (g.save && g.save.car) ? g.save.paint : null;
-      let cur = list.findIndex((x) => sameHex(x, pv));
-      if (cur < 0 && (pv === null || pv === undefined)) cur = 0;   // no paint chosen = the car's first (factory) color, what the model wears (a custom color from ALL marks none)
-      list.forEach((hex, i) => {
-        const sw = h('button', 'fg-sw' + (i === cur ? ' on' : ''), paintsEl, '<i></i>');
-        sw.style.setProperty('--c', cssHex(hex)); sw.dataset.nav = '';
-        sw._onFocus = () => paintLabel(c, hex);
+      // [career] the swatches are the paints this car owns (its factory paint plus every paint job bought for it; creative: all
+      // its factory colors), each in its own finish, then a brush that opens the PAINT SHOP. A car for sale shows its factory
+      // colors as a preview only.
+      const fac = factoryPaint(c), worn = c.id === (g.save && g.save.car) && g.paintOf ? g.paintOf(c.id) : fac;
+      const pinfo = (hex) => this.paintInfoOf(c).find((x) => sameHex(x.hex, hex));
+      let list = (c.paints || []).map((hex) => ({ hex: String(hex).toLowerCase(), finish: (pinfo(hex) || {}).finish || fac.finish }));
+      if (C && !C.creative && C.owns(c.id)) {
+        const st = g.save.career.cars[c.id], keys = [paintKey(fac.hex, fac.finish), ...Object.keys((st && st.paints) || {})];
+        list = [...new Set(keys)].map((k) => { const [hex, finish] = k.split('/'); return { hex, finish }; });
+      }
+      if (!list.some((x) => paintKey(x.hex, x.finish) === paintKey(worn.hex, worn.finish)) && !lk) list.push({ hex: worn.hex, finish: worn.finish });
+      const cur = list.findIndex((x) => paintKey(x.hex, x.finish) === paintKey(worn.hex, worn.finish));
+      list.forEach((P, i) => {
+        const sw = h('button', 'fg-sw' + (i === cur ? ' on' : '') + (P.finish === 'matte' || P.finish === 'satin' ? ' matte' : ''), paintsEl, '<i></i>');
+        sw.style.setProperty('--c', cssHex(P.hex)); sw.dataset.nav = '';
+        sw._onFocus = () => paintLabel(c, P.hex, P.finish);
         sw.onclick = (e) => {
           e.stopPropagation(); this.sfx('uiSelect');
-          try { g.setPaint(hex); } catch (err) { console.warn(err); }
+          try { if (lk) g.previewPaint(P.hex, P.finish); else g.setPaint(P.hex, P.finish); } catch (err) { console.warn(err); }
           paintsEl.querySelectorAll('.fg-sw').forEach((x) => x.classList.toggle('on', x === sw));
-          paintLabel(c, hex);
+          paintLabel(c, P.hex, P.finish);
         };
       });
-      paintLabel(c, list[Math.max(0, cur)]);
+      if (C) { const sb = h('button', 'fg-sw shop' + (lk ? ' off' : ''), paintsEl, SHOP_ICON.brush); sb.dataset.nav = ''; sb.title = 'Paint shop'; sb._onFocus = () => { pName.textContent = 'PAINT SHOP'; pFinish.textContent = C.creative ? '' : 'BUY A NEW COLOR'; }; sb.onclick = (e) => { e.stopPropagation(); this.sfx('uiSelect'); needOwn(() => this.push(() => paintShopPage(this)))(); }; }
+      paintLabel(c, (list[Math.max(0, cur)] || fac).hex, (list[Math.max(0, cur)] || fac).finish);
       if (had >= 0) { this.focusEl = null; const it = paintsEl.querySelector('.fg-sw.on') || paintsEl.children[Math.min(had, paintsEl.children.length - 1)]; if (it) this.setFocus(it, false); }   // [garage] focus lands on the worn color, not the old car's index
     };
     // [garage] a pick: the shown car and its card stay until the new car is ready, then all of it changes in one step. The
@@ -726,7 +755,7 @@ export class Menus {
     this.pageGrid = () => this.push(() => this.carGridPage());
     this.pageKey = (dx, dy, force) => {
       if (this.photoOff) { this.photoOff(); return true; }
-      const f = this.focusEl, onSw = !!(f && f.classList.contains('fg-sw')), onAct = f === primary || f === photoBtn, onTab = tabs.includes(f);
+      const f = this.focusEl, onSw = !!(f && f.classList.contains('fg-sw')), onAct = f === primary || f === photoBtn || f === modsBtn, onTab = tabs.includes(f);
       // every control is reachable with the arrows / gamepad D-pad alone: BACK ↕ RATING|SPECS ↕ paint row ↕ PHOTO|DONE,
       // ALL CARS ↑ BACK, and the paint row's ends step out to ALL CARS / PHOTO. ← → elsewhere still change the car.
       const sw = paintsEl.querySelector('.fg-sw.on') || paintsEl.firstElementChild, tabOn = tabs.find((t) => t.classList.contains('on')) || tabs[0];
@@ -786,8 +815,10 @@ export class Menus {
   carGridPage() {
     this.view = 'cargrid';
     const g = this.g, cars = this.cars();
-    const { p, head, body } = this.pageShell('CARS', { sub: `${cars.length} CARS` });
+    const own = cars.filter((c) => !c.locked).length;
+    const { p, head, body } = this.pageShell('CARS', { sub: own < cars.length ? `${own}/${cars.length}` : `${cars.length} CARS` });
     p.classList.add('fm-cargrid');
+    moneyChip(this, head);   // [career]
     const classes = [...new Set(cars.map((c) => String(c.class || 'other').toLowerCase()))].sort((a, b) => (CLASS_ORDER.indexOf(a) + 1 || 99) - (CLASS_ORDER.indexOf(b) + 1 || 99));
     const tabsEl = h('div', 'cg-tabs', head);
     head.insertBefore(tabsEl, head.querySelector('.fm-spacer'));
@@ -806,7 +837,7 @@ export class Menus {
         const sel = c.id === g.save.car, locked = !!c.locked;
         const card = h('button', 'cg-card' + (sel ? ' sel' : '') + (locked ? ' locked' : ''), grid, `
           <div class="cg-thumb"><img alt="" draggable="false" decoding="async"><div class="cg-load"></div>${sel ? '<span class="cg-cur">SELECTED</span>' : ''}
-            <span class="cg-lock">${LOCK_ICON}${c.price ? `<b>$${num(c.price)}</b>` : ''}</span></div>
+            <span class="cg-lock"><span class="cg-tag">${LOCK_ICON}${c.price ? `<b>$${num(c.price)}</b>` : ''}</span></span></div>
           <div class="cg-in">
             <div class="cg-name">${esc(c.name)}</div>
           </div>`);
@@ -819,7 +850,7 @@ export class Menus {
       }
     }
     const pick = (c) => {
-      if (c.locked) { this.toastModal && this.toastModal('Not for sale yet.'); return; }
+      // [career] a car you do not own goes onto the turntable to look at, with BUY as the garage's primary action
       const sel = () => { try { const pr = g.selectCar(c.id); if (pr && pr.catch) pr.catch((err) => console.warn(err)); } catch (err) { console.warn(err); } };
       this._thumbStop = true;
       if (this._thumbBusy) { this._thumbQ.then(() => { sel(); if (this.view === 'garage') this.render(); }); this.back(); return; }   // a thumbnail is being photographed: then switch
@@ -882,6 +913,7 @@ export class Menus {
     const g = this.g, maps = this.maps(), car = this.car();
     const { p, head, body, foot } = this.pageShell('SELECT MAP', { foot: true });
     p.classList.add('fm-maps');
+    moneyChip(this, head);   // [career]
     const row = h('div', 'mp-row stacked', body);
     const byId = new Map(maps.map((m) => [m.id, m])), cols = [];
     for (const G of MAP_GROUPS) { const list = G.maps.map((x) => (typeof x === 'string' ? byId.get(x) : byId.get(x.id) || { ...x, wip: true })).filter(Boolean); if (list.length) cols.push({ k: G.k, list }); }
@@ -1100,6 +1132,7 @@ export class Menus {
     this.stack = [{ fn: () => {}, focus: -1 }];
     this.focusAuto();
     resultsBoard(this, main, r, main.firstChild);   // [lbp] the LEADERBOARD column left of the score (top 10, medals), async
+    resultsPay(this, C, r, null);   // [career] what the run paid, under the score
     // score count-up (the final value is already in the DOM; if frames are not running it simply stays)
     const vEl = C.querySelector('.v'), total = r.practice ? 0 : Math.round(r.score || 0);
     if (total > 0 && !document.documentElement.classList.contains('ui-static') && typeof requestAnimationFrame === 'function') {
@@ -1176,6 +1209,7 @@ export class Menus {
     const links = h('div', 'st-links', box);
     const bCtl = this.b(links, 'CONTROLS', () => this.push(() => this.controlsPage()), 'big');
     const bLes = this.b(links, 'HOW TO DRIFT', () => this.startLesson(), 'big');
+    settingsMode(this, box, seg, sec);   // [career] CAREER / CREATIVE and the cheat code
     sec('DRIVING');
     seg('Transmission', '', 'transmission', [['auto', 'AUTOMATIC', 'Shifts for you and holds a gear while you are sliding. Start here.'], ['manual', 'MANUAL', 'You shift. Hold a low gear to keep the rear tires spinning through a corner.']], 'auto');
     seg('Steering assist', '', 'steerAssist', ASSIST, 0.65);

@@ -29,7 +29,7 @@ function scan(model, car) {
     const P = o.geometry.attributes.position;
     for (let i = 0; i < P.count; i++) {
       _v.fromBufferAttribute(P, i).applyMatrix4(_m); const x = _v.x, y = _v.y, z = _v.z, b = xb(x);
-      if (z < front + 0.28) { if (z < fz[b]) fz[b] = z; if (y < fyb[b]) fyb[b] = y; }
+      if (z < front + 0.28 && y < fyb[b]) fyb[b] = y;
       if (z > rear - 0.8) { const k = Math.min(deckN - 1, Math.floor((z - (rear - 0.8)) / 0.8 * deckN)); if (y > deck[b * deckN + k]) deck[b * deckN + k] = y; }
       if (z > rear - 0.3 && y < rb[b]) rb[b] = y;
       if (z > s0 && z < s1 && y < 0.45) { const k = Math.min(sillN - 1, Math.floor((z - s0) / (s1 - s0) * sillN)); const ax = Math.abs(x); if (ax > sx[k]) sx[k] = ax; }
@@ -41,7 +41,7 @@ function scan(model, car) {
   body.traverse((o) => {
     if (!o.isMesh || !o.geometry || !o.geometry.attributes.position || EXCL.test(o.name || '')) return;
     _m.multiplyMatrices(_inv, o.matrixWorld); const P = o.geometry.attributes.position;
-    for (let i = 0; i < P.count; i++) { _v.fromBufferAttribute(P, i).applyMatrix4(_m); if (_v.z > s0 && _v.z < s1 && Math.abs(_v.x) > sillX - 0.07) { const k = Math.min(sillN - 1, Math.floor((_v.z - s0) / (s1 - s0) * sillN)); if (_v.y < sy[k]) sy[k] = _v.y; } }
+    for (let i = 0; i < P.count; i++) { _v.fromBufferAttribute(P, i).applyMatrix4(_m); { const b = xb(_v.x); if (_v.z < front + 0.28 && _v.y < fyb[b] + 0.1 && _v.z < fz[b]) fz[b] = _v.z; } if (_v.z > s0 && _v.z < s1 && Math.abs(_v.x) > sillX - 0.07) { const k = Math.min(sillN - 1, Math.floor((_v.z - s0) / (s1 - s0) * sillN)); if (_v.y < sy[k]) sy[k] = _v.y; } }
   });
   const fit = { W, front, rear, fz, fyb, deck, deckN, rb, sx, sy, sillX, s0, s1, arch, zF, zR, r };
   FIT.set(key, fit); return fit;
@@ -105,35 +105,42 @@ function deckEdge(F) {
   return { k, y: c[k], z: F.rear - 0.8 + (k + 0.5) / F.deckN * 0.8 };
 }
 
-function buildWing(F, kind, paintMat) {
-  const G = new THREE.Group(); G.name = 'mod_wing';
-  const e = deckEdge(F), span = Math.min(F.W * 0.86, 1.7), crown = (x) => deckAt(F, x, e.k) - e.y;
-  if (kind === 'duck') {   // a body-color lip on the trunk's trailing edge, bent to the deck's crown
-    const s = new THREE.Shape([new THREE.Vector2(-0.05, -0.004), new THREE.Vector2(0.03, 0.012), new THREE.Vector2(0.075, 0.05), new THREE.Vector2(0.09, 0.047), new THREE.Vector2(0.05, -0.012)]);
-    const g = conform(sideways(s, F.W * 0.8, { steps: 16 }), crown); G.add(mesh(g, paintMat || carbon(), 'mod_duck'));
-    G.position.set(0, e.y - 0.004, e.z - 0.02); return G;
+const deckY = (F, x, z) => deckAt(F, x, Math.max(0, Math.min(F.deckN - 1, Math.floor((z - (F.rear - 0.8)) / 0.8 * F.deckN))));
+// a strip of width w along a centerline (ZY plane), as a Shape for plate()
+function strip(pts, w) {
+  const L = [], R = [];
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy) || 1, nx = -dy / l * w / 2, ny = dx / l * w / 2;
+    L.push(new THREE.Vector2(pts[i].x + nx, pts[i].y + ny)); R.push(new THREE.Vector2(pts[i].x - nx, pts[i].y - ny));
   }
-  const swan = kind === 'swan', chord = swan ? 0.3 : 0.26, rise = swan ? 0.3 : 0.22, aoa = 0.13;
-  const blade = sideways(airfoil(chord, 0.12, 0.06), span, { bevel: true }); blade.rotateX(-aoa);
-  const zW = e.z - chord * 0.75, yW = e.y + rise;   // the blade overhangs the tail a little, like a real GT wing
-  G.add(mesh(blade, carbon(), 'mod_wing_blade')); G.children[0].position.set(0, yW, zW);
-  // end plates
-  for (const sgn of [-1, 1]) {
-    const s = new THREE.Shape([new THREE.Vector2(-0.03, -0.07), new THREE.Vector2(chord + 0.03, -0.035), new THREE.Vector2(chord + 0.02, 0.08), new THREE.Vector2(0.02, 0.06)]);
+  return new THREE.Shape(L.concat(R.reverse()));
+}
+// GT wing (aluminum plate stands), swan neck (the blade hung from carbon necks over its top) or a low street wing
+function buildWing(F, kind) {
+  const G = new THREE.Group(); G.name = 'mod_wing';
+  const e = deckEdge(F), swan = kind === 'swan', street = kind === 'street';
+  const span = Math.min(F.W * (street ? 0.78 : 0.86), 1.7), chord = swan ? 0.3 : street ? 0.2 : 0.26, rise = swan ? 0.3 : street ? 0.13 : 0.22, aoa = street ? 0.08 : 0.13;
+  const zW = Math.min(e.z - chord * 0.6, F.rear + 0.03 - chord), yW = e.y + rise;   // the blade over the tail, its trailing edge about level with the bumper
+  const blade = sideways(airfoil(chord, 0.12, street ? 0.04 : 0.06), span, { bevel: true }); blade.rotateX(-aoa);
+  const bl = mesh(blade, carbon(), 'mod_wing_blade'); bl.position.set(0, yW, zW); G.add(bl);
+  for (const sgn of [-1, 1]) {   // end plates
+    const s = new THREE.Shape([new THREE.Vector2(-0.03, -0.065), new THREE.Vector2(chord + 0.03, -0.035), new THREE.Vector2(chord + 0.02, street ? 0.05 : 0.075), new THREE.Vector2(0.02, street ? 0.04 : 0.055)]);
     const p = mesh(plate(s, 0.006), carbon(), 'mod_wing_plate'); p.position.set(sgn * (span / 2 + 0.003), yW, zW); G.add(p);
   }
-  // stands: straight aluminum plates from the deck (GT), or goose necks hung from the blade's top (swan neck)
   for (const sgn of [-1, 1]) {
-    const x = sgn * span * 0.3, yb = deckAt(F, x, e.k);
-    let s;
-    if (!swan) { const h = yW - yb - 0.02; s = new THREE.Shape([new THREE.Vector2(0.0, 0), new THREE.Vector2(0.11, 0), new THREE.Vector2(0.03 + 0.06, h), new THREE.Vector2(0.02, h)]); }
-    else {
-      const h = yW - yb, s0 = new THREE.Shape(); s0.moveTo(0.02, 0); s0.lineTo(0.12, 0);
-      s0.bezierCurveTo(0.14, h * 0.6, 0.12, h + 0.09, -0.02, h + 0.1); s0.lineTo(-0.1, h + 0.07); s0.lineTo(-0.1, h + 0.035);
-      s0.bezierCurveTo(0.04, h + 0.06, 0.08, h * 0.6, 0.02, 0); s = s0;
+    const x = sgn * span * 0.3;
+    if (!swan) {   // tapered plates from the deck to the blade's underside
+      const zs = zW + chord * 0.25, yb = deckY(F, x, zs), h = yW - yb - 0.01;
+      const s = new THREE.Shape([new THREE.Vector2(-0.06, -0.01), new THREE.Vector2(0.07, -0.01), new THREE.Vector2(0.05, h), new THREE.Vector2(-0.03, h)]);
+      const st = mesh(plate(s, 0.008), alu(), 'mod_wing_stand'); st.position.set(x, yb, zs); G.add(st);
+      const foot = mesh(new THREE.BoxGeometry(0.03, 0.012, 0.15), alu(), 'mod_wing_foot'); foot.position.set(x, yb + 0.002, zs + 0.005); G.add(foot);
+    } else {       // goose necks: up from the deck ahead of the blade, over its top, down onto the upper surface
+      const zb = zW - 0.06, yb = deckY(F, x, zb), top = yW - yb, zt = chord * 0.42 + 0.06, pts = [];
+      for (let i = 0; i <= 24; i++) { const t = i / 24, u = 1 - t;   // cubic bezier (0,0) (0.01, 0.75 top) (zt-0.05, top+0.16) (zt, top+0.02)
+        pts.push(new THREE.Vector2(3 * u * u * t * 0.01 + 3 * u * t * t * (zt - 0.05) + t * t * t * zt, 3 * u * u * t * top * 0.75 + 3 * u * t * t * (top + 0.16) + t * t * t * (top + 0.02))); }
+      const st = mesh(plate(strip(pts, 0.032), 0.01), carbon(), 'mod_wing_neck'); st.position.set(x, yb, zb); G.add(st);
+      const foot = mesh(new THREE.BoxGeometry(0.035, 0.012, 0.09), alu(), 'mod_wing_foot'); foot.position.set(x, yb + 0.002, zb); G.add(foot);
     }
-    const st = mesh(plate(s, 0.008), swan ? carbon() : alu(), 'mod_wing_stand');
-    st.position.set(x, yb - 0.01, swan ? zW + chord * 0.55 : zW + chord * 0.2); G.add(st);
   }
   return G;
 }
@@ -142,8 +149,12 @@ function buildLip(F) {
   const yC = lerpBins(F.fyb, 0, F.W, (v) => v > 5), ok = (x) => lerpBins(F.fyb, x, F.W, (v) => v > 5) < yC + 0.05;
   for (let i = 0; i <= 20; i++) { const x = -half + i / 20 * F.W; if (ok(x)) xs.push(x); }
   if (xs.length < 4) return null;
-  const zf = (x) => lerpBins(F.fz, x, F.W, (v) => v > 5), yb = (x) => lerpBins(F.fyb, x, F.W, (v) => v > 5);
-  const pts = xs.map((x) => new THREE.Vector2(x, zf(x) - 0.03)).concat(xs.slice().reverse().map((x) => new THREE.Vector2(x * 0.97, zf(x) + 0.2)));
+  // the bumper's bottom edge and face, smoothed (a median over neighbouring bins) and kept near the center's height, so a
+  // tow hook or a vent never pulls the lip into a spike
+  const med = (arr) => Array.from(arr, (_, i) => { const w = [arr[Math.max(0, i - 1)], arr[i], arr[Math.min(NB - 1, i + 1)]].filter((v) => v < 5).sort((a, b) => a - b); return w.length ? w[w.length >> 1] : 9; });
+  const fy = med(F.fyb).map((v) => (v < 5 ? Math.min(yC + 0.05, Math.max(yC - 0.01, v)) : v)), fzS = med(F.fz);
+  const zf = (x) => lerpBins(fzS, x, F.W, (v) => v > 5), yb = (x) => lerpBins(fy, x, F.W, (v) => v > 5);
+  const pts = xs.map((x) => new THREE.Vector2(x, zf(x) - 0.05)).concat(xs.slice().reverse().map((x) => new THREE.Vector2(x, zf(x) + 0.18)));
   const g = new THREE.ExtrudeGeometry(new THREE.Shape(pts), { depth: 0.012, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.004, bevelSegments: 1 });
   g.rotateX(Math.PI / 2);   // shape (x, z) -> plan view; the thickness goes down
   conform(g, (x) => yb(Math.max(xs[0], Math.min(xs[xs.length - 1], x))) - 0.002);
@@ -160,16 +171,18 @@ function buildSkirts(F) {
   return G;
 }
 function buildDiffuser(F, exhausts) {
-  const half = F.W * 0.36, yC = lerpBins(F.rb, 0, F.W, (v) => v > 5); if (!(yC < 1)) return null;
+  const half = F.W * 0.34, yC = lerpBins(F.rb, 0, F.W, (v) => v > 5); if (!(yC < 1)) return null;
   const G = new THREE.Group(); G.name = 'mod_diffuser';
-  const base = new THREE.Shape([new THREE.Vector2(-half, -0.32), new THREE.Vector2(half, -0.32), new THREE.Vector2(half, 0.04), new THREE.Vector2(-half, 0.04)]);
-  const g = new THREE.ExtrudeGeometry(base, { depth: 0.008, bevelEnabled: false }); g.rotateX(Math.PI / 2); g.rotateX(-0.12);
-  const pl = mesh(g, carbon(), 'mod_diff_plate'); pl.position.set(0, yC - 0.005, F.rear - 0.02); G.add(pl);
+  const depth = 0.36, drop = 0.065, z1 = F.rear + 0.04, z0 = z1 - depth;   // it stands out a few cm behind the bumper, so its strakes show from behind
+  // the floor panel: flat ahead, kicking up toward the tail; strakes and end walls stand between it and the bumper
+  const base = new THREE.Shape([new THREE.Vector2(-half, 0), new THREE.Vector2(half, 0), new THREE.Vector2(half, depth), new THREE.Vector2(-half, depth)]);
+  const g = new THREE.ExtrudeGeometry(base, { depth: 0.008, bevelEnabled: false }); g.rotateX(Math.PI / 2); g.rotateX(-0.1);
+  const pl = mesh(g, carbon(), 'mod_diff_plate'); pl.position.set(0, yC - drop, z0); G.add(pl);
   const ex = (exhausts || []).map((e) => e[0]);
-  for (let i = 0; i < 5; i++) {
-    const x = -half * 0.8 + i * half * 0.4; if (ex.some((e) => Math.abs(e - x) < 0.12)) continue;
-    const s = new THREE.Shape([new THREE.Vector2(-0.3, 0), new THREE.Vector2(0.03, 0), new THREE.Vector2(0.03, -0.075), new THREE.Vector2(-0.05, -0.06)]);
-    const fin = mesh(plate(s, 0.006), carbon(), 'mod_diff_fin'); fin.position.set(x, yC - 0.006, F.rear - 0.03); G.add(fin);
+  for (let i = 0; i <= 6; i++) {
+    const x = -half + i * half / 3, end = i === 0 || i === 6; if (!end && ex.some((e) => Math.abs(e - x) < 0.11)) continue;
+    const s = new THREE.Shape([new THREE.Vector2(0, -0.004), new THREE.Vector2(depth, -0.004 + depth * 0.1), new THREE.Vector2(depth, drop + 0.004), new THREE.Vector2(0, drop + 0.004)]);
+    const fin = mesh(plate(s, end ? 0.01 : 0.006), carbon(), 'mod_diff_fin'); fin.position.set(x, yC - drop, z0); G.add(fin);
   }
   return G;
 }
@@ -217,9 +230,8 @@ export function dressCar(model, car, L = {}) {
   model.rideDrop = drop;
   if (body !== model.root) body.position.y = -drop;   // (CarFX re-sets it every frame: heave - rideDrop)
   const add = (o) => { if (o) { body.add(o); ud._modParts.push(o); } };
-  const paintMat = model.paintMaterials && model.paintMaterials[0];
   if (F) {
-    if (L.wing) add(buildWing(F, L.wing, paintMat));
+    if (L.wing) add(buildWing(F, L.wing));
     if (L.lip) add(buildLip(F));
     if (L.skirts) add(buildSkirts(F));
     if (L.diffuser) add(buildDiffuser(F, car.exhausts));

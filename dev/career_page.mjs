@@ -22,7 +22,7 @@ try {
     await p.waitForFunction(() => window.__game && window.__game.state !== 'boot', null, { timeout: 120000 });
     for (let i = 0; i < 20 && (await p.evaluate(() => window.__game.state)) !== 'menu'; i++) { await p.keyboard.press('Enter'); await p.waitForTimeout(700); }
     await p.waitForTimeout(1500); await shot('main');
-    const steps = JSON.parse(process.env.STEPS || '[]');
+    const steps = JSON.parse(process.env.STEPS_FILE ? fs.readFileSync(process.env.STEPS_FILE, 'utf8') : process.env.STEPS || '[]');
     for (const [js, name, wait] of steps) { await p.evaluate(js); await p.waitForTimeout(wait || 2500); if (name) await shot(name); }
   }
   console.log('errors', errs.length, errs.slice(0, 6).join('\n'));

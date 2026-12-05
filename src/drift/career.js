@@ -128,7 +128,7 @@ export const PARTS = [
   { id: 'w2', slot: 'weight', name: 'Carbon Panels', desc: 'Stripped, carbon hood and trunk, lighter seats. About 8% lighter.', price: 2500, ok: road, fx: { mass: 0.92, cg: 0.005 } },
   { id: 'w3', slot: 'weight', name: 'Full Race Diet', desc: 'Carbon doors, polycarbonate windows, no comfort at all. About 12% lighter.', price: 6000, ok: road, fx: { mass: 0.88, cg: 0.01 } },
   // ---- aero (visible on the car)
-  { id: 'duck', slot: 'wing', name: 'Ducktail Spoiler', desc: 'A body-color lip on the trunk. A touch of rear downforce.', price: 450, ok: (I) => road(I) && !I.winged, fx: { look: 'duck', cl: 0.08, clR: 1, cd: 0.01 } },
+  { id: 'streetwing', slot: 'wing', name: 'Street Wing', desc: 'A small carbon wing on short stands. A touch of rear downforce.', price: 600, ok: (I) => road(I) && !I.winged, fx: { look: 'street', cl: 0.14, clR: 1, cd: 0.015 } },
   { id: 'gtwing', slot: 'wing', name: 'GT Wing', desc: 'A carbon wing on aluminum stands. Real rear downforce at speed.', price: 900, ok: (I) => road(I) && !I.winged, fx: { look: 'gt', cl: 0.3, clR: 1, cd: 0.03 } },
   { id: 'swan', slot: 'wing', name: 'Swan-Neck Wing', desc: 'A big time-attack wing hung from the top. The most downforce.', price: 1400, ok: (I) => road(I) && !I.winged, fx: { look: 'swan', cl: 0.42, clR: 1, cd: 0.04 } },
   { id: 'lip', slot: 'lip', name: 'Front Lip', desc: 'A carbon splitter under the bumper.', price: 300, ok: road, fx: { look: 'lip', cl: 0.06, clR: 0, cd: 0.005 } },
