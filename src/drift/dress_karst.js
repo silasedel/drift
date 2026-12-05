@@ -32,7 +32,7 @@ export async function dressKarst(level, A) {
     addMesh(P.geo, mRock, 'karst:coil');
     // [karst4] the crown: forest over the rounded top out to the brow and over it, down the wall as far as the top turn allows
     { const surf = (th, d) => natR(P.G, P.Rn, th, yTop - d, P.yBase, yTop), brow = P.G.brow, spill = Math.max(2, Math.min(14, yTop - P.yRoadMax - P.ceil - 4 - brow));
-      const spots = interleave(crownSpots(surf, brow, 5 + k, { n: Math.round(P.Rn * P.Rn / 10), spill: 0.2, spillDepth: spill }), 5 + k);
+      const spots = interleave(crownSpots(surf, brow, 5 + k, { n: Math.round(P.Rn * P.Rn / 6.5), spill: 0.2, spillDepth: spill }), 5 + k);
       addMesh(crownGeo(surf, brow, spots, 5 + k, { J: 96, rings: 9, spillDepth: spill, hang: 70, blobK: 0.5, shade: 0.8 }), mCanopy, 'karst:coil-cap', false).position.set(P.C.x, yTop, P.C.z);
       heroCrowns.push({ x: P.C.x, z: P.C.z, yT: yTop, surf, brow, spots, spill }); }
     hero.push({ x: P.C.x, z: P.C.z, r: P.Rn * 1.4 + 8 });
@@ -46,7 +46,7 @@ export async function dressKarst(level, A) {
     // [karst4] the crown (as the coils'); over the road the cut wall stands to the top: the forest stops at its edge
     { const wallR = (th) => { const psi = P.psi0 + ((((P.sgn * th) - P.psi0) % TAU0) + TAU0) % TAU0; if (psi > P.psi1) return 1e9; const q = P.at(psi); return q.d - q.rw - P.curbW - 0.6; };
       const surf = (th, d) => Math.min(natR(P.G, P.Rn, th, yTop - d, P.yBase, yTop), wallR(th)), brow = P.G.brow, spill = 12;
-      const spots = interleave(crownSpots(surf, brow, 9 + k, { n: Math.round(P.Rn * P.Rn / 10), spill: 0.2, spillDepth: spill }), 9 + k);
+      const spots = interleave(crownSpots(surf, brow, 9 + k, { n: Math.round(P.Rn * P.Rn / 6.5), spill: 0.2, spillDepth: spill }), 9 + k);
       addMesh(crownGeo(surf, brow, spots, 9 + k, { J: 96, rings: 9, spillDepth: spill, hang: 70, blobK: 0.5, shade: 0.8 }), mCanopy, 'karst:wrap-cap', false).position.set(P.C.x, yTop, P.C.z);
       heroCrowns.push({ x: P.C.x, z: P.C.z, yT: yTop, surf, brow, spots, spill }); }
     hero.push({ x: P.C.x, z: P.C.z, r: P.Rn * 1.4 + 8 });
@@ -75,7 +75,7 @@ export async function dressKarst(level, A) {
     const R2 = rng(77), lists = [], M = new THREE.Matrix4(), Q0 = new THREE.Quaternion();
     for (const c of heroCrowns) crownTreeItems(c.spots, M.makeTranslation(c.x, c.yT, c.z), Q0, lists, R2);
     stats.topTrees = 0;
-    for (let k = 0; k < CROWN_KINDS.length; k++) if (lists[k] && lists[k].length) stats.topTrees += await instProp(level, A, CROWN_KINDS[k][0], lists[k], { chunk: true, far: 900, lod: CROWN_KINDS[k][8] || undefined }).catch(() => 0);
+    for (let k = 0; k < CROWN_KINDS.length; k++) if (lists[k] && lists[k].length) stats.topTrees += await instProp(level, A, CROWN_KINDS[k][0], lists[k], { chunk: true, far: Math.round(1400 * ((level.q && level.q.lodK) || 1)), lod: CROWN_KINDS[k][8] || undefined }).catch(() => 0);
   }
 
   // ---------------------------------------------------------------- the field: pillars in every valley
@@ -100,7 +100,7 @@ export async function dressKarst(level, A) {
     const crownCaps = (rings) => crowns.map((c) => at(capGeo(columnGeo(c.Gc, c.cr, H0 - 10, H0 + c.ch, 24, 4).rim, H0 + c.ch, 330 + v, { rings, crown: 3, over: 1.2, drape: 4 }), c));
     // [karst4] the crown: the trees' spots once per shape; the near cap and the far one (the impostor past the trees' range)
     // are the same blobs, so the silhouette holds from the road to the mist
-    const surf = (th, d) => natR(G, R0, th, H0 - d, 0, H0), brow = G.brow, spots = interleave(crownSpots(surf, brow, 300 + v, { n: 44, spill: 0.22, spillDepth: 16 }), 300 + v);
+    const surf = (th, d) => natR(G, R0, th, H0 - d, 0, H0), brow = G.brow, spots = interleave(crownSpots(surf, brow, 300 + v, { n: 52, spill: 0.22, spillDepth: 16 }), 300 + v);
     const capN = crownGeo(surf, brow, spots, 300 + v, { detail: 1, J: Math.round(JN * 0.6), rings: 6, spillDepth: 16, hang: Math.round(46 * LK), blobK: 0.62, oy: H0 }), capF = crownGeo(surf, brow, spots, 300 + v, { detail: 0, J: 20, rings: 3, spillDepth: 16, hang: 16, blobK: 0.95, oy: H0 });
     variants.push({ G, surf, brow, spots, rimR: near0.rim.reduce((a, q) => a + q[1], 0) / near0.rim.length, near: near.geo, far: far.geo, cap: mergeGeos([capN, ...crownCaps(4), ledgeGeo(G, R0, 0, H0, 500 + v, { rate: 1.2, max: Math.round(200 * LK), top: H0 - brow * 0.6 })]), capFar: mergeGeos([capF, ...crownCaps(2), ledgeGeo(G, R0, 0, H0, 500 + v, { rate: 0.7, max: 70, top: H0 - brow * 0.6 })]) });
   }

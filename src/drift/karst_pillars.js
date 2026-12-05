@@ -181,13 +181,14 @@ export function mergeGeos(list) {
 // the real trees cover the blobs; past the trees' range the blobs keep the same silhouette in the mist (the impostor).
 // kinds: [prop, share, scale lo, hi, blob radius across, blob half-height, blob centre height, cone (pines), lod prop]
 export const CROWN_KINDS = [
-  ['oak', 0.36, 0.7, 1.15, 3.9, 3.3, 6.4, 0, null],
+  ['city_oak', 0.2, 0.75, 1.15, 3.7, 3.3, 6.6, 0, null],   // (the 'oak' prop's clustered far version read grey on the crowns)
+  ['city_lime', 0.16, 0.75, 1.15, 3.6, 3.4, 6.2, 0, null],
   ['oak_big', 0.27, 0.5, 0.85, 5.6, 4.0, 7.6, 0, null],
   ['pine_c', 0.16, 0.75, 1.2, 2.6, 4.4, 6.0, 1, 'pine_c_lod'],
   ['pine_b', 0.12, 0.55, 0.85, 3.7, 6.6, 9.2, 1, 'pine_b_lod'],
   ['pine_a', 0.09, 0.6, 0.9, 2.8, 8.6, 12.8, 1, 'pine_a_lod'],   // the emergent pines standing over the canopy
 ];
-const crownKind = (u, spill) => { if (spill) return u < 0.55 ? 0 : 2; let a = 0; for (let k = 0; k < CROWN_KINDS.length; k++) { a += CROWN_KINDS[k][1]; if (u <= a) return k; } return 0; };
+const crownKind = (u, spill) => { if (spill) return u < 0.3 ? 0 : u < 0.55 ? 1 : 3; let a = 0; for (let k = 0; k < CROWN_KINDS.length; k++) { a += CROWN_KINDS[k][1]; if (u <= a) return k; } return 0; };
 // surf(th, d): the rock's radius d metres under the top. Returns { spots: [x, y, z, kind, scale, ux, uy, uz] (root in the
 // rock, the tree's up axis leaning out), brow }. n trees over the crown, a share of them spilling down the wall.
 export function crownSpots(surf, brow, seed, { n = 36, spill = 0.22, spillDepth = 14, clear = null } = {}) {
@@ -240,13 +241,13 @@ export function crownGeo(surf, brow, spots, seed, { detail = 1, rings = 7, J = 6
   }
   // the mantle: the understory hugging the rounded rock (no flat slab, no lip), ragged tongues down the wall under the brow
   {
-    const o = pos.length / 3; pos.push(0, 1.4, 0); bcs.push(0, 1.4, 0, 0); col.push(0.34, 0.34, 0.34);
+    const o = pos.length / 3; pos.push(0, 1.4, 0); bcs.push(0, 1.4, 0, 0); col.push(0.24, 0.24, 0.24);
     const prof = []; for (let q = 1; q <= rings; q++) prof.push(q / rings); const NR = rings + 3;
     for (let q = 0; q < NR; q++) for (let j = 0; j < J; j++) {
       const th = j * TAU / J, tongue = 0.2 + 1.1 * fbm2(Math.cos(th) * 2.6 + seed * 0.37, Math.sin(th) * 2.6, 3), lump = fbm2(Math.cos(th) * 7 + q, Math.sin(th) * 7 - q, 2) - 0.5;
       let R, y, a;
-      if (q < rings) { const d = brow * prof[q] * prof[q]; R = surf(th, d) * (q === 0 ? 0.55 : 1) + 1.5 + lump * 1.0; y = -d + 1.4 + lump * 0.8; a = 0.34; }
-      else { const k = (q - rings + 1) / 3, d = brow + spillDepth * tongue * k; R = surf(th, d) + (k < 1 ? 0.7 + lump * 0.5 : -0.4); y = -d; a = 0.34 - 0.1 * k; }
+      if (q < rings) { const d = brow * prof[q] * prof[q]; R = surf(th, d) * (q === 0 ? 0.55 : 1) + 1.5 + lump * 1.0; y = -d + 1.4 + lump * 0.8; a = 0.24; }
+      else { const k = (q - rings + 1) / 3, d = brow + spillDepth * tongue * k; R = surf(th, d) + (k < 1 ? 0.7 + lump * 0.5 : -0.4); y = -d; a = 0.24 - 0.08 * k; }
       pos.push(Math.cos(th) * R, y, Math.sin(th) * R); bcs.push(Math.cos(th) * R, y, Math.sin(th) * R, 0); col.push(a, a, a);
     }
     for (let j = 0; j < J; j++) idx.push(o, o + 1 + (j + 1) % J, o + 1 + j);
