@@ -444,10 +444,12 @@ export class Game {
     const S = this.specFor(c, inst, tv);
     const r0 = c._r0 || (c._r0 = ratings({ ...c._spec0, id: c.id + '#stock' })), r1 = ratings({ ...S, id: c.id + '#' + key }), b = c._rate.stats, out = {};
     // [modshop] a gain eases into a ceiling: about +2 points on a weak bar, +1 on a strong one (losses count in full: trade-offs)
-    for (const k of Object.keys(b)) { const d = r1.stats[k] - r0.stats[k], M = Math.min(2, Math.max(0.6, 2.2 - 0.15 * b[k])); out[k] = Math.round(Math.min(9.8, Math.max(0.5, b[k] + (d > 0 ? M * Math.tanh(d / M) : d))) * 10) / 10; }
+    // [modshop] upgrades never make a car slower in a straight line (acceleration, top speed): what a part trades away shows in
+    // control and drift; a launch lost to wheelspin or a shorter final drive's top end is not shown as a loss
+    for (const k of Object.keys(b)) { let d = r1.stats[k] - r0.stats[k]; if ((k === 'accel' || k === 'speed') && d < 0) d = 0; const M = Math.min(2, Math.max(0.6, 2.2 - 0.15 * b[k])); out[k] = Math.round(Math.min(9.8, Math.max(0.5, b[k] + (d > 0 ? M * Math.tanh(d / M) : d))) * 10) / 10; }
     const sp = c.spec || {}, real = { hp: Math.round(S.powerKW * 1.341), kg: Math.round(S.mass), nm: Math.round(S.torqueNm) };
-    if (sp.zeroTo100) real.zeroTo100 = Math.round(sp.zeroTo100 * r1.real.zeroTo100 / r0.real.zeroTo100 * 10) / 10;
-    if (sp.topKmh) real.topKmh = Math.round(sp.topKmh * r1.real.topKmh / r0.real.topKmh);
+    if (sp.zeroTo100) real.zeroTo100 = Math.round(sp.zeroTo100 * Math.min(1, r1.real.zeroTo100 / r0.real.zeroTo100) * 10) / 10;   // [modshop] (never slower)
+    if (sp.topKmh) real.topKmh = Math.round(sp.topKmh * Math.max(1, r1.real.topKmh / r0.real.topKmh));
     return (memo[key] = { stats: out, real });
   }
   // the parts / mode changed from the shop or settings
@@ -1303,7 +1305,7 @@ export class Game {
     if (M.body) { M.body.rotation.x = -v.pitch; M.body.rotation.z = v.roll; }
     if (this.run && this.run.fall) syncFall(this);   // [coll] tumbling / sinking attitude
     for (let i = 0; i < 4; i++) { this.wheelAng[i] -= v.spin[i] * dt; if (M.wheels[i]) M.wheels[i].rotation.x = this.wheelAng[i]; }
-    if (M.steer) for (const s of M.steer) s.rotation.y = v.steer;
+    if (M.steer) for (const s of M.steer) s.rotation.y = this.garageOn && this._gSteer != null ? this._gSteer : v.steer;   // [modshop] on the turntable the garage's steer (and an angle kit's preview lock) wins
     const night = MAPS[this.mapId] && MAPS[this.mapId].night;
     M.setLights && M.setLights({ head: !!night, brake: clamp(v.brake * 2 + (v.handbrake > 0.5 ? 0.4 : 0), 0, 1), reverse: v.gear === -1 });
     for (const l of this.headL) l.intensity = night ? 900 : 0;

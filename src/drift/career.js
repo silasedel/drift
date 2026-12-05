@@ -191,9 +191,11 @@ export const PARTS = [
   { id: 'w2', slot: 'weight', name: 'Carbon Panels', desc: 'Stripped, carbon hood and trunk, lighter seats. About 8% lighter.', price: 2500, ok: road, fx: { mass: 0.92, cg: 0.005 } },
   { id: 'w3', slot: 'weight', name: 'Full Race Diet', desc: 'Carbon doors, polycarbonate windows, no comfort at all. About 12% lighter.', price: 6000, ok: road, fx: { mass: 0.88, cg: 0.01 } },
   // ---- aero (visible on the car)
-  { id: 'streetwing', slot: 'wing', name: 'Street Wing', desc: 'A small carbon wing on short stands. A touch of rear downforce.', price: 600, ok: (I) => road(I) && !I.winged, fx: { look: 'street', cl: 0.14, clR: 1, cd: 0.015 } },
+  { id: 'streetwing', slot: 'wing', name: 'Lip Spoiler', desc: 'A subtle body-colored lip along the trunk lid\'s edge.', price: 600, ok: (I) => road(I) && !I.winged, fx: { look: 'street', cl: 0.05, clR: 1, cd: 0.004 } },
+  { id: 'ducktail', slot: 'wing', name: 'Ducktail', desc: 'A sculpted body-colored ducktail grown out of the trunk lid.', price: 800, ok: (I) => road(I) && !I.winged, fx: { look: 'duck', cl: 0.1, clR: 1, cd: 0.01 } },
   { id: 'gtwing', slot: 'wing', name: 'GT Wing', desc: 'A carbon wing on aluminum stands. Real rear downforce at speed.', price: 900, ok: (I) => road(I) && !I.winged, fx: { look: 'gt', cl: 0.3, clR: 1, cd: 0.03 } },
   { id: 'swan', slot: 'wing', name: 'Swan-Neck Wing', desc: 'A big time-attack wing hung from the top. The most downforce.', price: 1400, ok: (I) => road(I) && !I.winged, fx: { look: 'swan', cl: 0.42, clR: 1, cd: 0.04 } },
+  { id: 'twinwing', slot: 'wing', name: 'Time-Attack Wing', desc: 'A dual-element wing on swan necks: a flap over the main plane. The most downforce.', price: 2200, ok: (I) => road(I) && !I.winged, fx: { look: 'twin', cl: 0.5, clR: 1, cd: 0.05 } },
   { id: 'lip', slot: 'lip', name: 'Front Lip', desc: 'A carbon splitter under the bumper.', price: 300, ok: road, fx: { look: 'lip', cl: 0.06, clR: 0, cd: 0.005 } },
   { id: 'skirts', slot: 'skirts', name: 'Side Skirts', desc: 'Carbon extensions under the sills.', price: 400, ok: road, fx: { look: 'skirts', cl: 0.02, clR: 0.5 } },
   { id: 'diff', slot: 'diffuser', name: 'Rear Diffuser', desc: 'Carbon strakes under the rear bumper.', price: 600, ok: road, fx: { look: 'diffuser', cl: 0.08, clR: 0.7 } },
@@ -230,6 +232,9 @@ for (const w of SWAPS) PARTS.push({ id: 'sw_' + w.id, slot: 'swap', name: w.name
   ok: (I) => !I.race && !I.ev && I.front && I.orig !== w.id, fx: { swap: w.id, snd: {} } });
 PARTS.push({ id: 'fmic', slot: 'fmic', name: 'Front-Mount Intercooler', desc: 'A big bar-and-plate core behind the bumper: cooler intake air, +4% on boost. Visible through the grille.', price: 1100, ok: (I) => !I.race && !I.ev && I.turbo, fx: { pb: 1.04, tb: 1.03, look: 'fmic' } });
 export const PART = Object.fromEntries(PARTS.map((p) => [p.id, p]));
+// [modshop] parts taken out of the shop (the user: "remove all the useless stuff like tow hooks..."): an old save that still
+// lists one keeps the entry, harmlessly ignored (no look, no physics, never shown)
+export const RETIRED = new Set(['hooks', 'flaps', 'vortex', 'glowBlue', 'glowPink', 'glowGreen', 'tint20', 'tint5', 'smoked']);
 export const partPrice = (p, carId) => Math.round(p.price * partScale(carId) / 10) * 10;
 export const partsFor = (I) => PARTS.filter((p) => p.ok(I));
 /** stock description of a slot on this car (what is fitted before any part) */
@@ -247,7 +252,7 @@ export function stockText(slot, I) {
 // installed = { slot: partId }; stock = buildSpec(car) (the stock spec: boost curve, drag, gears). Returns the mods object
 // for cars.js buildSpec(car, mods), or null for a stock car.
 export function modSpec(car, installed, stock, I, tv = null) {
-  const ids = Object.values(installed || {}).filter((id) => PART[id]); if (!ids.length) return null;
+  const ids = Object.values(installed || {}).filter((id) => PART[id] && !RETIRED.has(id)); if (!ids.length) return null;
   const w = swapOf(installed), sp0 = car.spec || {}, fx = ids.map((id) => PART[id].fx);
   // [career] an engine swap: the new engine's book figures, curve and voice; the car gains or sheds the difference in
   // engine weight, over the front axle (front-engine cars only)
@@ -288,9 +293,9 @@ export function modSpec(car, installed, stock, I, tv = null) {
   let P = p * pb, T = t * tb;
   // [modshop] diminishing returns on power (balance: a fully built car stays itself): the total gain over the car's own stock
   // power, swap included, eases into a ceiling that is lower for an already strong car (+90% for a 140 kW car, +65% at
-  // 300 kW, +35% at 500 kW and up). Power and torque scale together, so the curve's shape (lag, peak) is kept.
+  // 300 kW, +35% at 500 kW, +8% from 700 kW). Power and torque scale together, so the curve's shape (lag, peak) is kept.
   { const kw0 = sp0.powerKW || stock.powerKW || 150, G = (sp.powerKW || stock.powerKW || kw0) * P / kw0 - 1;
-    if (G > 0) { const cap = Math.min(0.9, Math.max(0.35, 1.1 - 0.0015 * kw0)), k = (1 + cap * Math.tanh(G / cap)) / (1 + G); P *= k; T *= k; } }
+    if (G > 0) { const cap = Math.min(0.9, Math.max(0.08, 1.1 - 0.0015 * kw0)), k = (1 + cap * Math.tanh(G / cap)) / (1 + G); P *= k; T *= k; } }   // [modshop] hypercars (700 kW+) gain ~8%: they are traction-limited already, more only spins the tires
   if (P !== 1) spec.powerKW = (sp.powerKW || stock.powerKW) * P;
   if (T !== 1) spec.torqueNm = (sp.torqueNm || stock.torqueNm) * T;
   if (rl) spec.redline = (sp.redline || stock.redline) + rl;
@@ -357,12 +362,17 @@ export function voiceMod(installed) {
 export function looks(installed) {
   const L = { drop: 0 };
   for (const id of Object.values(installed || {})) {
+    if (RETIRED.has(id)) continue;
     const f = PART[id] && PART[id].fx; if (!f) continue;
     if (f.drop) L.drop = f.drop;
+    // [modshop] what the tires and the suspension look like: the compound's profile and tread, coilovers' camber
+    if (id === 'tSport') L.tire = 'sport'; if (id === 'tDrift') L.tire = 'drift'; if (id === 'tSemi') L.tire = 'semi'; if (id === 'tStreet') L.tire = 'street';
+    if (id === 'coilS') L.camber = Math.max(L.camber || 0, 1.2); if (id === 'coilT') L.camber = Math.max(L.camber || 0, 2.6); if (id === 'angle2') L.camber = Math.max(L.camber || 0, 3);
     if (f.look) L[PART[id].slot] = f.look;
     if (f.rim) L.rim = f.rim; if (f.rimModel) L.rimModel = f.rimModel;
     if (f.tip) L.tip = f.tip;
     if (f.tint) L.tint = f.tint; if (f.tails) L.tails = f.tails; if (f.glow) L.glow = f.glow;
+    if (id === 'catback' && !L.tip) L.tip = 'big'; if (id === 'straight' && !L.tip) L.tip = 'ti';   // [modshop] a new exhaust brings its own tips (a fitted tips part wins)
     if (id === 'brk1') L.caliper = '#c41e2a'; if (id === 'brk2') L.caliper = '#d9a21b';   // [modshop] big brakes: red, race brakes: gold calipers
     if (f.kit === 'small' || f.kit === 'large') L.fmic = 'fmic';   // a turbo kit comes with its front-mount intercooler
   }

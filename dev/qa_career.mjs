@@ -144,7 +144,7 @@ try {
       return { parts: ((g.model.userData || {})._modParts || []).map((x) => x.name), focus: g.cam.focus }; });
     ok(look.none || (look.parts.includes('mod_wing') && look.focus === 'rear'), `looks preview: ${JSON.stringify(look)}`);
     await p.evaluate(() => { document.querySelector('.ms-tab[data-tab="perf"]').click(); });
-    await p.evaluate(() => { const g = window.__game, C = g.career, c = g.carOf('ae86'); for (const id of ['catback', 'turboS', 'coilS', 'gtwing', 'rBronze', 'hooks']) { C.buyPart('ae86', id); C.install('ae86', id, c._info); } g.modsChanged('ae86'); g.menus.render(); });
+    await p.evaluate(() => { const g = window.__game, C = g.career, c = g.carOf('ae86'); for (const id of ['catback', 'turboS', 'coilS', 'gtwing', 'rBronze', 'lip']) { C.buyPart('ae86', id); C.install('ae86', id, c._info); } g.modsChanged('ae86'); g.menus.render(); });
     await p.waitForTimeout(2500);
     const nMods = await p.evaluate(() => Object.keys(window.__game.career.installed('ae86')).length);   // (the SR20 swap makes the turbo kit unfit: it comes off)
     const play = await p.$('.ms-hear'); if (play) { await play.click(); await p.waitForTimeout(400); }

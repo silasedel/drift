@@ -7,9 +7,9 @@
 import { chromium } from 'playwright-core';
 import fs from 'node:fs';
 const [PORT = '5312', OUT = '.', CARS = 's13,ae86,mx5,chaser,s14rb,rtr,r35,veloce', MODE = 'all'] = process.argv.slice(2), BASE = `http://127.0.0.1:${PORT}`;
-const PARTS = { gt: { wing: 'gtwing' }, swan: { wing: 'swan' }, street: { wing: 'streetwing' }, roof: { roof: 'roofwing' }, vortex: { roof: 'vortex' }, lip: { lip: 'lip' }, skirts: { skirts: 'skirts' }, diffuser: { diffuser: 'diff' }, vent: { hood: 'vent' }, fmic: { fmic: 'fmic' }, hooks: { hooks: 'hooks' }, flaps: { flaps: 'flaps' }, tips: { tip: 'tipTi' } };
+const PARTS = { gt: { wing: 'gtwing' }, swan: { wing: 'swan' }, street: { wing: 'streetwing' }, duck: { wing: 'ducktail' }, twin: { wing: 'twinwing' }, roof: { roof: 'roofwing' }, lip: { lip: 'lip' }, skirts: { skirts: 'skirts' }, diffuser: { diffuser: 'diff' }, vent: { hood: 'vent' }, fmic: { fmic: 'fmic' }, tips: { tip: 'tipTi' } };
 // each set: the parts and the MOD SHOP camera preset (garage.js FOCUS) it is seen from
-const SETS = { rear_gt: [{ wing: 'gtwing', diffuser: 'diff', tip: 'tipTi' }, 'rear'], rear_swan: [{ wing: 'swan' }, 'rear'], rear_street: [{ wing: 'streetwing' }, 'rear'], rear_roof: [{ roof: 'roofwing' }, 'rear'], rear_vortex: [{ roof: 'vortex' }, 'rear'], front_kit: [{ lip: 'lip', hood: 'vent', hooks: 'hooks', fmic: 'fmic' }, 'front'], side_kit: [{ skirts: 'skirts', flaps: 'flaps', lip: 'lip', diffuser: 'diff' }, 'side'], wheel_brakes: [{ brakes: 'brk2', rims: 'r5Bronze', susp: 'coilS' }, 'wheel'] };
+const SETS = { rear_gt: [{ wing: 'gtwing', diffuser: 'diff', tip: 'tipTi' }, 'rear'], rear_swan: [{ wing: 'swan' }, 'rear'], rear_street: [{ wing: 'streetwing' }, 'rear'], rear_duck: [{ wing: 'ducktail' }, 'rear'], rear_twin: [{ wing: 'twinwing' }, 'rear'], side_gt: [{ wing: 'gtwing' }, 'side'], side_swan: [{ wing: 'swan' }, 'side'], rear_roof: [{ roof: 'roofwing' }, 'rear'], front_kit: [{ lip: 'lip', hood: 'vent', fmic: 'fmic' }, 'front'], front_fmic: [{ fmic: 'fmic' }, 'front'], side_kit: [{ skirts: 'skirts', lip: 'lip', diffuser: 'diff' }, 'side'], wheel_brakes: [{ brakes: 'brk2', rims: 'r5Bronze', susp: 'coilS' }, 'wheel'] };
 const b = await chromium.launch({ args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] });
 const errs = [];
 try {
@@ -55,9 +55,10 @@ try {
         g.dress(M, car);
         return out;
       }, [id, PARTS]);
-      const why = await p.evaluate(async (id) => { const F = (await import('/src/drift/carmods.js')).FIT.get(id) || {}; return { roof: F.roofWhy, skirts: F.skirtWhy, vent: F.ventWhy, lip: F.lipWhy, lipInfo: F.lipInfo, W: (window.__game.carOf(id).dims || {}).width }; }, id);
+      const why = await p.evaluate(async (id) => { const F = (await import('/src/drift/carmods.js')).FIT.get(id) || {}; return { roof: F.roofWhy, skirts: F.skirtWhy, vent: F.ventWhy, lip: F.lipWhy, fmic: F.fmicWhy, fmicInfo: F.fmicInfo, lipInfo: F.lipInfo, W: (window.__game.carOf(id).dims || {}).width }; }, id);
       if (why.lipInfo) console.log(`  ${id} lip: ${why.lipInfo.w} m wide (car ${why.W}), outer edge ${why.lipInfo.half} m from center`);
-      for (const k of ['roof', 'skirts', 'vent', 'lip']) if (r[k] && r[k].miss && why[k]) console.log(`  ${id} ${k}: ${why[k]}`);
+      if (why.fmicInfo) console.log(`  ${id} fmic: ${why.fmicInfo.w} x ${why.fmicInfo.h} m, tanks ${why.fmicInfo.tanks}`);
+      for (const k of ['roof', 'skirts', 'vent', 'lip', 'fmic']) if (r[k] && r[k].miss && why[k]) console.log(`  ${id} ${k}: ${why[k]}`);
       for (const [k, v] of Object.entries(r)) { if (v.miss) (miss[k] = miss[k] || []).push(id); if (v.issues.length) (bad[k] = bad[k] || []).push(`${id}(${v.issues.join(',')})`); }
     }
     console.log('== hidden (could not be seated), per part');
