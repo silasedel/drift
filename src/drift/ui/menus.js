@@ -20,7 +20,7 @@ const DIFFS = ['PRACTICE', 'EASY', 'MEDIUM', 'HARD', 'EXTREME'];
 const MAP_GROUPS = [
   { k: 'PRACTICE', maps: ['lot', { id: 'airfield', name: 'AIRFIELD', sub: 'Runway and hangars' }] },
   { k: 'EASY', maps: [{ id: 'harbor', name: 'HARBOR YARD', sub: 'Foggy container port' }, 'valley'] },
-  { k: 'MEDIUM', maps: ['heights', { id: 'coast', name: 'COASTAL CLIFFS', sub: 'Sunset coast road' }] },
+  { k: 'MEDIUM', maps: ['heights', { id: 'coast', name: 'COASTAL CLIFFS', sub: 'Sunset coast road' }, 'highland'] },   // [highland]
   { k: 'HARD', maps: ['redrock', { id: 'city', name: 'NIGHT CITY', sub: 'Downtown at night' }] },
   { k: 'EXTREME', maps: [{ id: 'sakura', name: 'SAKURA PASS', sub: 'Cherry-blossom touge' }, { id: 'island', name: 'VOLCANO ISLAND', sub: 'Lava fields, sea cliffs' }] },
   { k: 'CIRCUIT', maps: ['circuit', { id: 'cota', name: 'LONE STAR CIRCUIT', sub: 'Texas GP circuit' }] },

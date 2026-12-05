@@ -16,6 +16,7 @@ import { dressIsland, islandAvoid } from './dress_island.js';
 import { dressCoast } from './dress_coast.js';
 import { dressRedrock } from './dress_redrock.js';   // [rr2]
 import { dressSakura } from './dress_sakura.js';
+import { dressHighland, HIGHLAND_NATURE } from './dress_highland.js';   // [highland]
 import { scatterTrees, closureProps } from './dress_kit.js';
 import { buildJapaneseClosures } from './closure_jp.js';   // [gapB]
 const JAPAN_MAPS = ['sakura'];   // [gapB] the maps set in Japan
@@ -134,6 +135,7 @@ NATURE.island = {
   avoid: islandAvoid,   // [isl2] bare cinder round the climb, nothing on the jetty or on the open cliff-top edge (dress_island.js)
   popFade: true,   // [gapB] the palms and the rainforest hand over to their impostors tree by tree, not through a dithered dissolve (the dotted look)
 };
+NATURE.highland = HIGHLAND_NATURE;   // [highland] the moor's planting (dress_highland.js)
 const xBand = (L) => Math.max(10, Math.min(36, L * 0.3));   // [fx] metres over which a tree mesh dissolves into its impostor (was 6: a visible pop at speed)
 const FXDEF = {
   leaf: (lod, snow) => ({ wind: [0.2, 12, 0.03], transl: 0.8, snow: snow || 0, fade: [-2, -1, lod - xBand(lod), lod] }),   // [fx] long hand-over to the impostor
@@ -703,6 +705,7 @@ export async function dressRoadside(level, A, progress) {
   if (id === 'coast') await dressCoast(level, A);   // [td]
   if (id === 'redrock') { try { await dressRedrock(level, A); } catch (e) { console.warn('[rr2] Utah dressing failed', e); } }
   if (id === 'sakura') await dressSakura(level, A);   // [td]
+  if (id === 'highland') { try { await dressHighland(level, A); } catch (e) { console.warn('[highland] dressing failed', e); } }   // [highland]
   if (id === 'circuit' || id === 'cota') await dressCircuit(level, A, put, at, rng, { clearance, railOff });   // [nat]
 }
 const _n = new THREE.Vector3(), _pq = {};
