@@ -826,7 +826,7 @@ export async function dressDistrict(level, A, ctx) {
   const LODS = { palm_mex_tall: 'palm_mex_tall_lod', palm_cal: 'palm_cal_lod' };
   // [cjump] no tree on the route's own pavement: a district tree (a median palm where a boulevard meets the route, a park tree)
   // that lands within the paved width and its curb at the road's level is dropped (one palm stood in the middle of the road)
-  { const q = {}; stats.treesOnRoad = []; for (const [k, l] of Object.entries(trees)) trees[k] = l.filter((t) => { tr.project(t[0], t[2], -1, q); const i = Math.max(0, Math.min(road.n - 1, Math.round(q.s / ds))); const on = q.d < road.rw[i] + 1.2 && Math.abs(t[1] - (tr.py[i] + road.lift[i])) < 5; if (on) stats.treesOnRoad.push([k, Math.round(q.s - road.sStart), +q.d.toFixed(1)]); return !on; }); }
+  { const q = {}; stats.treesOnRoad = []; for (const [k, l] of Object.entries(trees)) trees[k] = l.filter((t) => { tr.project(t[0], t[2], -1, q); const i = Math.max(0, Math.min(road.n - 1, Math.round(q.s / ds))); const yR = tr.py[i] + road.lift[i], on = q.d < road.rw[i] + 1.2 && Math.abs(t[1] - yR) < 5 || (q.d < road.rw[i] + 4 && t[1] < yR - 2 && t[1] > yR - 24); if (on) stats.treesOnRoad.push([k, Math.round(q.s - road.sStart), +q.d.toFixed(1)]); return !on; }); }   // [isl5] nor one on the street under a viaduct or the ramp whose crown comes up through the deck
   for (const [k, l] of Object.entries(trees)) if (l.length) await instProp(level, A, k, l, { chunk: 300, far: 280, lod: LODS[k], lodDist: LODS[k] ? 90 : 70, cast: false });
   for (const [k, l] of Object.entries(cars)) if (l.length) await instProp(level, A, k, l, { chunk: 300, far: 130, cast: false, paintOnly: /paint/i, lodDist: 40 });
   ctx.lampsNear = lampsNear;
