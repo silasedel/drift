@@ -41,12 +41,12 @@ export const PG_CONES = (() => {
 
 export function pgMap({ segs, terrain, MAPS, CIRCUIT_BIOME }) {
   return {
-    id: 'pg', name: 'PROVING GROUND', sub: 'Driver training center', difficulty: 'PRACTICE', song: 'quarter', free: true, like: 'cota', audioLike: 'valley', backdrop: 'none',
-    env: { ...MAPS.valley.env }, biome: { ...MAPS.valley.biome, ...CIRCUIT_BIOME, mtnAmp: 170, rimFar: 60, wallRough: 2.5, warp: 0.04 },   // [pg] landscaped berms round the venue, hills beyond
+    id: 'pg', name: 'PROVING GROUND', sub: 'Driver training center', difficulty: 'PRACTICE', song: 'quarter', free: true, like: 'cota', audioLike: 'valley', backdrop: 'airfield',
+    env: { ...MAPS.valley.env }, biome: { ...MAPS.valley.biome, ...CIRCUIT_BIOME, mtnAmp: 90, rimFar: 40, wallRough: 2.5, warp: 0.04 },   // [pg] low farmland hills on the horizon (the berms are dress_pg.js)
     terrain, shadowExtent: 80,
     // 243 m of tarmac, 22 m of grass run-off each side, then a strapped tire wall (the barrier line)
     road: { style: 'pad', barrier: 'tires', railOffset: 22, shoulder: 'grass', surface: 'road', centre: 'none', kerbs: false, startOffset: 60, finishOffset: -60, tex: { asphalt: 'asphalt', concrete: 'concrete' } },
-    track: { stats: { km: 0.86, corners: 0 }, ds: 2, smooth: 10, lead: 30, tail: 30, start: { x: 0, z: 0, y: 30, heading: 0 }, defaults: { w: 125, rw: 90, rim: 8, run: 38, river: 0, mamp: 0.5, rough: 0, meander: 0, terrace: 0 }, segs: segs([[860, 0]]) },
+    track: { stats: { km: 0.86, corners: 0 }, ds: 2, smooth: 10, lead: 30, tail: 30, start: { x: 0, z: 0, y: 30, heading: 0 }, defaults: { w: 125, rw: 90, rim: 6, run: 240, river: 0, mamp: 0.5, rough: 0, meander: 0, terrace: 0 }, segs: segs([[860, 0]]) },
     targets: { bronze: 5000, silver: 11000, gold: 25000 }, timeLimit: 0,   // practice: no clock, no points (the targets are never used)
   };
 }

@@ -97,7 +97,7 @@ export async function dressPG(level, A) {
     for (let k = 0; k < 40; k++) { const x = (hash(k * 3.3 + s) < 0.5 ? 300 : 700) + (hash(k * 9.1) - 0.5) * 160; g.globalAlpha = 0.25 + 0.3 * hash(k); g.fillRect(x, 0, 2 + hash(k * 4.4) * 10, 400); }   // wheel-track wear
     const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 16; const p = P(s, t), len = 2.6 * txt.length / 1.9 + 3;
     const m = new THREE.Mesh(new THREE.PlaneGeometry(len, len * 400 / 1024), new THREE.MeshStandardMaterial({ map: tx, transparent: true, opacity: 0.92, depthWrite: false, roughness: 0.62, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
-    m.rotation.set(-Math.PI / 2, 0, -p.h + Math.PI / 2); m.position.set(p.x, y0 + 0.014, p.z); m.renderOrder = 1; m.receiveShadow = true; m.name = 'pg:text'; level.root.add(m);
+    m.rotation.set(-Math.PI / 2, 0, -p.h + Math.PI); m.position.set(p.x, y0 + 0.014, p.z); m.renderOrder = 1; m.receiveShadow = true; m.name = "pg:text"; level.root.add(m);
   }
   // ---- general wear: old skid pairs and donut marks over the open tarmac
   for (let k = 0; k < 40; k++) { const s = 90 + hash(k * 3.1) * 700, t = (hash(k * 5.7) - 0.5) * 220, a = hash(k * 1.3) * 360, r = 6 + hash(k * 2.9) * 20, l = 40 + hash(k * 4.4) * 120; ribbon(rubber, arc(s, t, r, a, a + l, 1.5), 0.3, 0.016); ribbon(rubber, arc(s, t, r + 1.5, a, a + l - 4, 1.5), 0.3, 0.016); }
@@ -183,5 +183,15 @@ export async function dressPG(level, A) {
   // a chain-link fence further out, then a tree line round the facility
   const fence = []; for (let s = 40; s < 850; s += 3.2) for (const e of [-1, 1]) { const p = P(s, e * (edge + 30)); fence.push([p.x, G0(s, e * (edge + 30)) - 0.05, p.z, p.h + Math.PI / 2, 1]); }
   stats.fence = await instProp(level, A, 'fence_chainlink', fence, { chunk: 200, far: 900 });
-  stats.trees = await scatterTrees(level, A, [['oak_big', 0.7, 1.1], ['oak', 0.8, 1.2], ['pine_b', 0.5, 0.8]], { step: 22, chance: 0.75, tMin: 60, tMax: 220, far: 1200 });
+  // landscaped berms beyond the fence both sides: grassed earth mounds (3.4 m), trees along their crests
+  { const gs = await A.loadTexSet('grass').catch(() => null); if (gs) for (const t of [gs.map, gs.normalMap]) t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    const prof = [[0, 0], [3, 1.4], [6, 3.0], [9, 3.4], [12, 3.0], [15, 1.4], [18, -0.2]], pos = [], uv = [], idx = []; let n = 0;
+    for (const e of [-1, 1]) { const base = n; let rows = 0;
+      for (let s = 20; s <= 880; s += 4, rows++) for (const [o, hgt] of prof) { const t = e * (edge + 36 + o), p = P(s, t); pos.push(p.x, G0(s, t) + hgt - 0.15, p.z); uv.push(t / 3, s / 3); n++; }
+      const C = prof.length; for (let r = 0; r < rows - 1; r++) for (let c = 0; c < C - 1; c++) { const a0 = base + r * C + c, b0 = a0 + C; if (e > 0) idx.push(a0, b0, a0 + 1, a0 + 1, b0, b0 + 1); else idx.push(a0, a0 + 1, b0, a0 + 1, b0 + 1, b0); } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: gs && gs.map, normalMap: gs && gs.normalMap, color: 0xc8d4a8, roughness: 0.95, side: THREE.DoubleSide })); m.receiveShadow = true; m.castShadow = true; m.name = 'pg:berms'; level.root.add(m);
+    const crest = []; for (let s = 30; s < 870; s += 9) for (const e of [-1, 1]) { if (hash(s * 0.7 + e) < 0.35) continue; const t = e * (edge + 45 + (hash(s + e) - 0.5) * 4), p = P(s, t); crest.push([p.x, G0(s, t) + 3.1, p.z, hash(s) * 6.28, 0.6 + hash(s * 3 + e) * 0.4]); }
+    stats.bermTrees = await instProp(level, A, 'oak_big', crest.filter((_, i) => i % 3 !== 2), { chunk: 250, far: 1500 }) + await instProp(level, A, 'pine_b', crest.filter((_, i) => i % 3 === 2), { chunk: 250, far: 1500 }); }
+  stats.trees = await scatterTrees(level, A, [['oak_big', 0.7, 1.1], ['oak', 0.8, 1.2], ['pine_b', 0.5, 0.8]], { step: 22, chance: 0.75, tMin: 75, tMax: 260, far: 1500 });
 }

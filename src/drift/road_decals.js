@@ -50,7 +50,7 @@ export async function roadWear(level, A, o) {
     snake(s, (hash(k * 2.9 + seed) - 0.5) * 2 * tm, 3 + hash(k * 4.4) * 14, along ? (hash(k) < 0.5 ? 0 : Math.PI) : Math.PI / 2 + (hash(k * 3) - 0.5) * 0.8, k * 17 + seed);
   }
   // ---- sealed joints between the paving lanes (long, nearly straight, partly worn away)
-  for (const t of o.joints || []) for (let s = s0; s < s1; s += 9) { if (hash(s * 0.13 + t) < 0.25) continue; const w = 0.045, tt = t + (hash(s + t) - 0.5) * 0.05; quad(tar, pt(s, tt - w, 0.009), pt(s + 9, tt - w, 0.009), pt(s + 9, tt + w, 0.009), pt(s, tt + w, 0.009), [0, 0, 1, 0, 1, 1, 0, 1]); }
+  for (const t of o.joints || []) for (let s = s0; s < s1; s += 9) { if (hash(s * 0.13 + t) < 0.55) continue; const w = 0.03, tt = t + (hash(s + t) - 0.5) * 0.05; quad(tar, pt(s, tt - w, 0.009), pt(s + 9, tt - w, 0.009), pt(s + 9, tt + w, 0.009), pt(s, tt + w, 0.009), [0, 0, 1, 0, 1, 1, 0, 1]); }
   // ---- materials
   const loader = new THREE.TextureLoader();
   const edgeTex = await new Promise((res) => loader.load(ROOT() + 'drift/tex/vine_edge_col.png', (t) => { t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 8; res(t); }, undefined, () => res(null)));
@@ -61,6 +61,6 @@ export async function roadWear(level, A, o) {
   const st = {};
   st.edge = build(edge, new THREE.MeshStandardMaterial({ map: edgeTex, transparent: true, roughness: 0.95, color: o.edgeColor ?? 0xd8ccb4, ...off(-2) }), 'wear:edge');
   st.patch = build(patch, new THREE.MeshStandardMaterial({ map: pset && pset.map, normalMap: pset && pset.normalMap, roughnessMap: pset && pset.armMap, color: o.patchColor ?? 0x7a7876, roughness: 1, metalness: 0, transparent: true, opacity: 0.94, ...off(-1) }), 'wear:patches');
-  st.tar = build(tar, new THREE.MeshStandardMaterial({ color: 0x050505, roughness: 0.22, metalness: 0, transparent: true, opacity: 0.88, ...off(-3) }), 'wear:tar');
+  st.tar = build(tar, new THREE.MeshStandardMaterial({ color: 0x080808, roughness: 0.42, metalness: 0, transparent: true, opacity: 0.8, ...off(-3) }), 'wear:tar');
   return st;
 }
