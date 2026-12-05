@@ -550,7 +550,9 @@ export class Menus {
     this.btn(list, 'LEADERBOARDS', '', () => this.push(() => boardsPage(this)));   // [lb]
     const mpB = this.btn(list, 'MULTIPLAYER', g.mp && g.mp.code ? 'LOBBY ' + g.mp.code : '', () => this.mpPanel());
     if (g.mp) g.mp.onChange = () => { if (mpB.isConnected) mpB.querySelector('.sub').textContent = g.mp.code ? 'LOBBY ' + g.mp.code : ''; if (this._mpRefresh) this._mpRefresh(); };
-    if (!LB.lastName() && !this._askedName) { this._askedName = true; setTimeout(() => this.nameModal(), 350); }
+    // [qa] only while this main menu is still up: a map started within the delay must not get the prompt over the run
+    // (its focused input would swallow the driving keys); it is asked the next time the main menu shows instead
+    if (!LB.lastName() && !this._askedName) { this._askedName = true; setTimeout(() => { if (s.isConnected && !['loading', 'countdown', 'play', 'paused'].includes(g.state) && !LB.lastName()) this.nameModal(); else this._askedName = false; }, 350); }
     if (g.isTouch) this.btn(list, 'USE AS CONTROLLER', '', () => this.controllerModeModal());
     this.btn(list, 'SETTINGS', '', () => this.push(() => this.settingsPage()));
     // [lead] phone pairing lives in a small QR card in the bottom-right corner of the main menu (no menu entry, no credits page)
