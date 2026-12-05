@@ -4,7 +4,8 @@ const g = window.__game, R = g.renderer, P = R.pipe, W = (await import('/dev/wav
 const tiers = (new URLSearchParams(location.search).get('mbtiers') || 'mhigh').split(',');
 const ctx = R.gl.getContext(), ext = ctx.getExtension('EXT_disjoint_timer_query_webgl2'); if (!ext) return { error: 'no timer' };
 const len = g.level.road.sFinish - g.level.road.sStart, out = {};
-const time = async (fn, n = 20) => {
+const time = async (fn, n = 20) => { let best = Infinity; for (let k = 0; k < 5; k++) best = Math.min(best, await time1(fn, n)); return best; };   // min of 5: the shared GPU only ever adds time
+const time1 = async (fn, n) => {
   const q = ctx.createQuery(); ctx.beginQuery(ext.TIME_ELAPSED_EXT, q); for (let i = 0; i < n; i++) fn(); ctx.endQuery(ext.TIME_ELAPSED_EXT); ctx.flush();
   for (let t = 0; t < 400 && !ctx.getQueryParameter(q, ctx.QUERY_RESULT_AVAILABLE); t++) await new Promise((r) => setTimeout(r, 10));
   const ms = ctx.getQueryParameter(q, ctx.QUERY_RESULT) / 1e6 / n; ctx.deleteQuery(q); return +ms.toFixed(3);
