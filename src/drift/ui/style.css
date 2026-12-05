@@ -116,7 +116,7 @@ canvas#game { position: fixed; inset: 0; width: 100vw; height: 100vh; display: b
 .g-line { stroke: var(--gc); stroke-width: 2.5; }
 .dh-ang { margin-top: -2.55rem; font-size: 2.7rem; }
 .dh-ang span { font-size: 1.3rem; vertical-align: top; opacity: 0.75; margin-left: 0.05em; }
-.dh-grade { height: 1.05rem; margin-top: 0.05rem; font-size: 1.05rem; letter-spacing: 0.12em; color: var(--gc); }   /* [score2] smaller: the tier name only */
+.dh-grade { display: none; }   /* the tier shows only as the gauge's lit sections (no GOOD / INSANE words) */
 .dh-grade.kick { animation: fm-kick 0.25s both; }
 .dh-chain { margin-top: 0.15rem; }   /* [score2] the live drift score and its bank bar, right under the angle */
 .dh-chain.off { visibility: hidden; }

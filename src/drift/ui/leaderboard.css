@@ -68,10 +68,12 @@
 .lbp-r em { font-family: var(--disp); font-style: italic; font-weight: 800; font-size: 0.9rem; color: var(--mute); text-align: center; }
 .lbp-r span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; font-size: 0.8rem; letter-spacing: 0.08em; color: #e9e9ee; }
 .lbp-r b { font-family: var(--disp); font-style: italic; font-weight: 800; font-size: 0.95rem; color: #fff; font-variant-numeric: tabular-nums; }
-.lbp-m { justify-self: center; width: 1.15rem; height: 1.15rem; border-radius: 50%; --mc: var(--gold);
-  background: radial-gradient(circle at 35% 30%, #fff 0, var(--mc) 38%, color-mix(in srgb, var(--mc) 55%, #000) 100%);
-  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--mc) 70%, #000), 0 0 0.45rem color-mix(in srgb, var(--mc) 45%, transparent); }
-.lbp-m.silver { --mc: var(--silver); } .lbp-m.bronze { --mc: var(--bronze); }
+.lbp-m, .lb-m { justify-self: center; display: block; line-height: 0; }
+.lbp-m img { height: 1.6rem; width: auto; filter: drop-shadow(0 0.1rem 0.25rem rgba(0, 0, 0, 0.55)); }
+.lb-m img { height: 2rem; width: auto; filter: drop-shadow(0 0.1rem 0.25rem rgba(0, 0, 0, 0.55)); }
+.lb-row { align-items: center; }
+.lbp-r.empty span, .lbp-r.empty em, .lb-row.empty .n, .lb-row.empty em { color: rgba(255, 255, 255, 0.22); }
+.lbp-r.empty .lbp-m, .lb-row.empty .lb-m { opacity: 0.35; }
 .lbp-r.mine { background: rgba(255, 255, 255, 0.07); }
 .lbp-r.new { background: var(--acc); box-shadow: 0 0 1rem rgba(255, 45, 85, 0.55), 0 0 0 1px rgba(255, 140, 165, 0.6) inset; }
 .lbp-r.new em, .lbp-r.new span, .lbp-r.new b { color: #fff; }

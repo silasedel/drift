@@ -164,9 +164,9 @@ export class DriftHUD {
     const grade = d.grade || '';
     if (grade !== c.grade) {
       c.grade = grade;
-      n.grade.textContent = grade;
+      n.grade.textContent = '';   // the gauge's lit sections show the tier; no GOOD / INSANE words
       n.drift.classList.remove('g0', 'g1', 'g2', 'g3'); n.drift.classList.add('g' + (GRADES[grade] || 0));
-      if (grade) { n.grade.classList.remove('kick'); void n.grade.offsetWidth; n.grade.classList.add('kick'); }
+
     }
     // chain score counts up towards its target, drops instantly
     if (chainTarget < this.vChain) this.vChain = chainTarget;
