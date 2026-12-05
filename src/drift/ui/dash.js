@@ -42,17 +42,12 @@ export function createDash(parent, { cls = '' } = {}) {
       <path class="k-sweep" d="${arc(R, -HALF, HALF)}"/>
       <g class="k-tip"><path d="M157.6 ${CY - R - 9}h4.8v20h-4.8z"/></g>
       <path class="k-bar-bg" d="M14 60v104M306 60v104"/>
-      <path class="k-zone" d="M${160 - 62 * 0.9} 184.5h${(62 - 35) * 0.9}M${160 + 35 * 0.9} 184.5h${(62 - 35) * 0.9}"/>
-      <path class="k-abar-bg" d="M79 184.5h162"/>
-      <path class="k-amid" d="M160 179v11"/>
-      <g class="k-lamp"><circle cx="44" cy="15" r="6.3"/><path d="M35.2 9.6a8.6 8.6 0 0 0 0 10.8M52.8 9.6a8.6 8.6 0 0 1 0 10.8"/><text x="44" y="18.4">P</text></g>
     </svg>
     <i class="k-brk"></i><i class="k-thr"></i>
-    <i class="k-ang l"></i><i class="k-ang r"></i>
     <div class="k-gear">N</div>
-    <div class="k-speed"><b>0</b><span>KM/H</span></div>
-    <div class="k-side l"><span>ANG</span><b>0°</b></div>
-    <div class="k-side r"><span>SLIP</span><b>0</b></div>`);
+    <div class="k-speed"><b>0</b><span>KM/H</span></div>`);
+  // [hud] the user: speed and gear only down here (the angle is already shown at the top); no angle readout or bar,
+  // no SLIP/BOOST readout, no parking-brake "P" lamp. update() skips the parts that are gone.
   const q = (s) => el.querySelector(s);
   const n = {
     face: q('.k-face'), sweep: q('.k-sweep'), tip: q('.k-tip'), leds: [...el.querySelectorAll('.k-leds rect')], ledBox: q('.k-leds'),
@@ -95,7 +90,7 @@ export function createDash(parent, { cls = '' } = {}) {
     if (unit !== c.unit) { c.unit = unit; n.unit.textContent = unit; }
     // ---- drift angle: number on the left, two-way bar along the bottom, colored by grade
     const ang = clamp(d.angle || 0, -A_MAX, A_MAX), aq = Math.round(ang);
-    if (aq !== c.aq) {
+    if (n.sideLV && aq !== c.aq) {
       c.aq = aq; n.sideLV.textContent = Math.abs(aq) + '°';
       const k = Math.abs(aq) / A_MAX;
       n.angR.style.transform = `scaleX(${aq > 0 ? k.toFixed(3) : 0})`; n.angL.style.transform = `scaleX(${aq < 0 ? k.toFixed(3) : 0})`;
@@ -104,7 +99,7 @@ export function createDash(parent, { cls = '' } = {}) {
     if (gk !== c.gk) { c.gk = gk; el.classList.toggle('drift', gk > 0); el.classList.toggle('g2', gk >= 2 && gk < 4); el.classList.toggle('g3', gk >= 4); }
     // ---- right readout: boost on turbo cars when the game gives it, else rear tire slip
     const boost = d.boost !== undefined && d.boost !== null, v = boost ? d.boost : d.slip;
-    if (v !== undefined && v !== null) {
+    if (n.sideRV && v !== undefined && v !== null) {
       const pq = Math.round(clamp(v, 0, 1) * 100), key = (boost ? 'b' : 's') + pq;
       if (key !== c.rk) { c.rk = key; n.sideRV.textContent = pq; n.sideR.classList.toggle('hot', pq >= 70); }
       if (boost !== c.boost) { c.boost = boost; n.sideRK.textContent = boost ? 'BOOST' : 'SLIP'; }
@@ -112,7 +107,7 @@ export function createDash(parent, { cls = '' } = {}) {
     // ---- pedals + handbrake lamp
     if (d.throttle !== undefined) { const t = Math.round(clamp(d.throttle || 0, 0, 1) * 50); if (t !== c.thr) { c.thr = t; n.thr.style.transform = `scaleY(${t / 50})`; } }
     if (d.brake !== undefined) { const b = Math.round(clamp(d.brake || 0, 0, 1) * 50); if (b !== c.brk) { c.brk = b; n.brk.style.transform = `scaleY(${b / 50})`; } }
-    if (d.handbrake !== undefined) { const hb = (Number(d.handbrake) || 0) > 0.5; if (hb !== c.hb) { c.hb = hb; n.hb.classList.toggle('on', hb); } }
+    if (n.hb && d.handbrake !== undefined) { const hb = (Number(d.handbrake) || 0) > 0.5; if (hb !== c.hb) { c.hb = hb; n.hb.classList.toggle('on', hb); } }
   }
   return { el, update, setRedline, reset() { for (const k of Object.keys(c)) delete c[k]; c.rf = -1; } };
 }
