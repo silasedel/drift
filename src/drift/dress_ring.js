@@ -731,13 +731,17 @@ export async function dressRing(level, A, put, at, rng) {
   if (!hull) hull = new THREE.MeshStandardMaterial({ map: HX.map, normalMap: HX.normalMap, roughnessMap: HX.orm, metalnessMap: HX.orm, aoMap: HX.orm, roughness: 1, metalness: 1, vertexColors: true }); hull.name = 'ring:hull'; hull.userData.cast = true;
   const grassM = null;   // [ringv2] no lawns: the whole floor is deck plating
   let floorM = null, darkM = null, deckM = null;
-  try { floorM = macro(await A.texMaterial('ringdeck', { vertexColors: true, envMapIntensity: 0.7 }), 0.38, 0.3); floorM.name = 'ring:floor'; } catch (e) { floorM = plateMat(1); }
+  // [ringv2] the deck: the user's sci-fi floor sections baked to PBR sets (rails and machinery strips run along the ring;
+  // the data core on conduit / cell plating). The floor's UVs are metres / 16, so repeat = 16 / the tile's size.
+  const FREP = [16 / 10.1, 16 / 10.9], CREP = [2, 2];
+  try { floorM = macro(await A.texMaterial('ringfloor', { repeat: FREP, vertexColors: true, envMapIntensity: 0.9 }), 0.3, 0.3); floorM.name = 'ring:floor'; } catch (e) { floorM = plateMat(1); }
+  let circM = null; try { circM = macro(await A.texMaterial('ringcircuit', { repeat: CREP, vertexColors: true, envMapIntensity: 0.9 }), 0.3, 0.3); circM.name = 'ring:floor'; } catch (e) { circM = null; }
   if (!floorM) floorM = hull.clone(); floorM.name = 'ring:floor';
   // [ringv2] light seams in the deck: a grid of panel joints (48 m along the ring, 32 m across) where about a third of the
   // runs carry a thin lit strip (cyan, a few amber), a slow pulse running along them; faded out where a strip gets thinner
   // than a pixel (no shimmer up the arch). The floor's UVs are metres / 16 (u along the ring, v across from the wall).
   const seamT = { value: 0 }; level.updaters.push((dt, t) => { seamT.value = t; });
-  chainCompile(floorM, (sh) => {
+  const seams = (mat, rp) => chainCompile(mat, (sh) => {
     sh.uniforms.uSeamT = seamT;
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
       uniform float uSeamT;
@@ -745,7 +749,7 @@ export async function dressRing(level, A, put, at, rng) {
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       #ifdef USE_MAP
       {
-        vec2 q = vMapUv * 16.0, G = vec2(48.0, 32.0), c = floor(q / G), f = q - c * G, d = min(f, G - f);
+        vec2 q = vMapUv / vec2(${rp[0].toFixed(5)}, ${rp[1].toFixed(5)}) * 16.0, G = vec2(48.0, 32.0), c = floor(q / G), f = q - c * G, d = min(f, G - f);
         vec2 fw = fwidth(q); float px = max(fw.x, fw.y), fade = 1.0 - smoothstep(0.35, 1.1, px);
         if (fade > 0.0) {
           float hw = 0.07;
@@ -757,7 +761,8 @@ export async function dressRing(level, A, put, at, rng) {
         }
       }
       #endif`);
-  }, 'ringv2seams');
+  }, 'ringv2seams' + rp.join(','));
+  seams(floorM, FREP); if (circM) seams(circM, CREP); else circM = floorM;
   try { darkM = await A.texMaterial('metal_rail', { color: 0x80858e, metalness: 0.85, vertexColors: true }); } catch (e) { /* below */ }
   if (!darkM) darkM = new THREE.MeshStandardMaterial({ color: 0x565b64, roughness: 0.45, metalness: 0.85, vertexColors: true }); darkM.userData.cast = true;
   try { deckM = await A.texMaterial('deck', { color: 0xb8bcc4, vertexColors: true }); } catch (e) { deckM = darkM; }
@@ -778,7 +783,8 @@ export async function dressRing(level, A, put, at, rng) {
   const holo = new THREE.MeshBasicMaterial({ map: TX.holo || (TX.holo = holoTex()), vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, fog: false }); holo.name = 'ring:holo';
   const pulse = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }); pulse.name = 'ring:pulse';
   level.updaters.push((dt, t) => { const f = Math.sin(t * 9.3) * Math.sin(t * 3.1) > 0.92 ? 0.55 : 1; holo.color.setScalar((1.5 + 0.12 * Math.sin(t * 2.3)) * f); pulse.color.setScalar(0.75 + 0.35 * Math.sin(t * 1.7)); });
-  const LB = lapBoard(level), mats = { hull: techM, dark: darkM, trim, glow, blink, screen, lap: LB.mat, plain: plainM, water, pool, holo, pulse };
+  let padM = null; try { padM = await A.texMaterial('ringpad', { vertexColors: true, envMapIntensity: 1.0 }); padM.name = 'ring:pad'; padM.userData.cast = false; } catch (e) { padM = darkM; }
+  const LB = lapBoard(level), mats = { padm: padM, hull: techM, dark: darkM, trim, glow, blink, screen, lap: LB.mat, plain: plainM, water, pool, holo, pulse };
   level.updaters.push((dt, t) => { blink.color.setScalar(Math.sin(t * 2.4) > 0.55 ? 1 : 0.06); });
   const W = new Build(); const emitAt = (part, x, y, z, h, o) => W.emit(part, frame(x, y, z, Math.cos(h), Math.sin(h)), o);   // h: yaw of the part's +X axis from +x toward +z
   const root = new THREE.Group(); root.name = 'ring2'; level.root.add(root);
@@ -810,11 +816,11 @@ export async function dressRing(level, A, put, at, rng) {
       if (lawn) { lawnCh.push(c); continue; }                                            // [ring5] the park's ground is laid out below (relief, paths, plazas)
       const g = gridGeo(NU, zs.length - 1, (u, v, i, j) => {
         const x = X0 + (c + u) * CL, z = zs[j], px = Math.floor((x - X0) / (P / 314)), pz = Math.floor((z - ZW) / 24);
-        let k = 0.6 + 0.1 * hash(px * 7.1 + pz * 13.7) + 0.06 * hash(px * 0.37 + pz * 3.1);
+        let k = 0.7 + 0.12 * hash(px * 7.1 + pz * 13.7) + 0.08 * hash(px * 0.37 + pz * 3.1);
         if (z < ZW + 18 || z > ZO - 14) k *= 0.7;                                         // the gutters at the walls
         return [x, Y0 - 0.14, z, 0, 1, 0, (c + u) * TU / NCH, (z - ZW) / 16, k, k, k * 1.03];
       });
-      add(g, floorM, 'ring:floor', { receive: true });
+      add(g, zn === 'habitat' || zn === 'deck' ? circM : floorM, 'ring:floor', { receive: true });   // [ringv2] the data core on its conduit plating
     }
     // light rows in the floor: dots every 25 m along the four service lanes (they converge up the arch: scale)
     // service roads: two 9 m strips of dark deck that run right round, yellow edge lines, white dashes (they converge up the arch)
@@ -1029,14 +1035,14 @@ export async function dressRing(level, A, put, at, rng) {
   const faceTo = (part, x, y, z, nx, nz, o) => W.emit(part, frame(x, y, z, nz, -nx), o);   // the part's +Z toward (nx, nz)
   const isTech = (zn) => zn === 'habitat' || zn === 'deck';
   const tankSpots = [], shipList = [], stats = { towers: 0, servers: 0, pads: 0, ships: 0, hangars: 0, holo: 0, antennas: 0, dishes: 0, tanks: 0, reactors: 0, masts: 0, racks: 0 };
-  const poolP = poolPart(18, [0.2, 0.19, 0.17]), mastP = lightMastPart(16);
+  const poolP = poolPart(18, [0.2, 0.19, 0.17]), mastP = lightMastPart(16), reactorAt = [], padAt = [];
   const mastAt = (x, z) => { emitAt(mastP, x, Y0, z, 0); emitAt(poolP, x, Y0, z, 0); stats.masts++; };
 
   // ---- the reactor: the containment vessel where the reactor district has room for it, a ring of tank farms round it
   { const zs = zoneSpan('reactor');
     if (zs) for (let x = zs[0] + 60; x < zs[1] - 60 && stats.reactors < 1; x += 12) for (const z of [-60, 60, -20, 20, 100, -100]) {
       if (!place(x, z, 52, 6)) continue;
-      emitAt(reactorPart(), x, Y0, z, 0.3); stats.reactors++;
+      emitAt(reactorPart(), x, Y0, z, 0.3); stats.reactors++; reactorAt.push([x, z, 0.3]);
       emitAt(holoPart(HOLO.reactor, 8, 9), x + 30, Y0, z + 30, Math.PI / 4);
       break;
     } }
@@ -1050,12 +1056,12 @@ export async function dressRing(level, A, put, at, rng) {
         if (r < 0.07) { if (place(x, z, 40, 8)) { const h = R() < 0.5 ? 0 : Math.PI; W.emit(shipPart(R), frame(x, Y0, z, Math.cos(h), Math.sin(h))); shipList.push([x, z]); stats.ships++;
           for (const dx of [-26, 26]) { const sz = R() < 0.5 ? -1 : 1; faceTo(serviceTowerPart(5, 24 + R() * 6), x + dx, Y0, z + sz * 15, 0, -sz); }
           for (const dx of [-60, 0, 60]) for (const sz of [-1, 1]) if (free(x + dx, z + sz * 26, 2, 6) && !onSvc(z + sz * 26, 2)) mastAt(x + dx, z + sz * 26); } }
-        else if (r < 0.16) { if (place(x, z, 22, 6)) { emitAt(padPart(++nPad), x, Y0 - 0.1, z, 0); if (R() < 0.75) emitAt(shuttlePart(R), x, Y0 + 0.2, z, R() * TAU); stats.pads++; } }
+        else if (r < 0.16) { if (place(x, z, 22, 6)) { emitAt(padPart(++nPad), x, Y0 - 0.1, z, 0); padAt.push([x, z]); if (R() < 0.75) emitAt(shuttlePart(R), x, Y0 + 0.2, z, R() * TAU); stats.pads++; } }
         else if (r < 0.26) { const n = 2 + (R() * 3 | 0), rad = rr(5, 9); if (place(x, z, rad * n * 0.7 + 4, 6)) { const yw = R() * TAU; for (let q = 0; q < n; q++) { const qx = x + Math.cos(yw) * (q - (n - 1) / 2) * (rad * 2 + 1.5), qz = z + Math.sin(yw) * (q - (n - 1) / 2) * (rad * 2 + 1.5); emitAt(tankPart(rad, rr(10, 18), R), qx, Y0, qz, yw); stats.tanks++; } } }
       } else if (zn === 'glass') {
         if (z > 140 && r < 0.05) { if (place(x, z, 16, 6)) { emitAt(dishPart(R), x, Y0, z, 0); stats.dishes++; } }
         else if (r < 0.06) { if (place(x, z, 6, 6)) { emitAt(antennaPart(R), x, Y0, z, R() * TAU); stats.antennas++; } }
-        else if (z < 120 && r < 0.1) { if (place(x, z, 22, 6)) { emitAt(padPart(++nPad), x, Y0 - 0.1, z, 0); if (R() < 0.7) emitAt(shuttlePart(R), x, Y0 + 0.2, z, R() * TAU); stats.pads++; } }
+        else if (z < 120 && r < 0.1) { if (place(x, z, 22, 6)) { emitAt(padPart(++nPad), x, Y0 - 0.1, z, 0); padAt.push([x, z]); if (R() < 0.7) emitAt(shuttlePart(R), x, Y0 + 0.2, z, R() * TAU); stats.pads++; } }
       } else if (zn === 'reactor' || zn === 'misc') {
         if (r < 0.03) { const rad = rr(6, 12); if (place(x, z, rad + 2, 5)) { emitAt(tankPart(rad, rr(10, 22), R), x, Y0, z, R() * TAU); stats.tanks++; } }
         else if (r < 0.045) { if (place(x, z, 5, 4)) emitAt(stackPart(R), x, Y0, z, R() * TAU); }
@@ -1138,6 +1144,49 @@ export async function dressRing(level, A, put, at, rng) {
     } }
   // airlocks in the face of the wall's lowest terrace (every few ribs), lit for the docks
   { const AL = airlockPart(12, 7.5); for (let k = 2; k < 120; k += 5) { const x = X0 + (k + 0.5) * (P / 120); emitAt(AL, x, Y0, ZW + 14, 0); } }
+  // ---- [ringv2] the user's sci-fi kitbash (low-poly set of the free sci-fi kitbash): fuel cells, coolant pump columns,
+  // machinery units and clamps, scaled up to station size, drawn instanced in painted steel with the hull plating projected
+  // onto them (they carry no UVs). Pump columns stand at the ends of the reactor's coolant lines, cells round its foot.
+  const KIT = { cell: [], pump: [], unit: [], clamp: [] }, KS = { cell: 30, pump: 43, unit: 38, clamp: 38 };
+  const kit = (k, x, z, yaw, f = 1) => KIT[k].push([x, Y0 - 0.05, z, yaw, KS[k] * f]);
+  for (const [x, z, yw] of reactorAt) {
+    for (let k = 0; k < 4; k++) { const a = yw + k * TAU / 4, d = 24 + 23.5; kit('pump', x + Math.cos(a) * d, z + Math.sin(a) * d, -a); }
+    for (let k = 0; k < 4; k++) for (const da of [-0.12, 0.12]) { const a = yw + TAU / 8 + k * TAU / 4 + da, d = 39; kit('cell', x + Math.cos(a) * d, z + Math.sin(a) * d, R() * TAU); }
+  }
+  for (const [x, z] of padAt) { const a = R() * TAU; kit('cell', x + Math.cos(a) * 21.5, z + Math.sin(a) * 21.5, R() * TAU, 0.8); kit('cell', x + Math.cos(a + 0.24) * 21.5, z + Math.sin(a + 0.24) * 21.5, R() * TAU, 0.8); }
+  for (let x = X0; x < X0 + P; x += 11) {
+    const zn = zoneAt(x), z = rr(ZW + 50, ZO - 18), r = R();
+    if (zn === 'reactor' || zn === 'misc') {
+      if (r < 0.05) { if (place(x, z, 5, 5)) kit('unit', x, z, R() * TAU); }
+      else if (r < 0.08) { if (place(x, z, 8, 5)) { const yw = R() * TAU; for (let q = 0; q < 3; q++) kit('pump', x + Math.cos(yw) * (q - 1) * 5, z + Math.sin(yw) * (q - 1) * 5, yw); } }
+      else if (r < 0.11) { if (place(x, z, 8, 5)) for (let q = 0; q < 4; q++) kit('cell', x + (q % 2 - 0.5) * 6.5, z + ((q >> 1) - 0.5) * 6.5, R() * TAU); }
+    } else if (isTech(zn)) {
+      if (r < 0.035) { if (place(x, z, 5, 5)) kit('unit', x, z, R() * TAU); }
+      else if (r < 0.06) { if (place(x, z, 4, 5)) kit('pump', x, z, R() * TAU); }
+    } else if (zn === 'dock' || zn === 'glass') {
+      if (r < 0.04) { if (place(x, z, 4, 5)) kit('clamp', x, z, R() * TAU); }
+      else if (r < 0.07) { if (place(x, z, 6, 5)) for (let q = 0; q < 3; q++) kit('cell', x + (q - 1) * 6, z, R() * TAU, 0.9); }
+    }
+  }
+  { const tm = techM.map, kitMat = (col, rough, metal, uk) => (m) => {
+      m.color = new THREE.Color(col); m.roughness = rough; m.metalness = metal; m.envMapIntensity = 1.1; m.vertexColors = false;
+      chainCompile(m, (sh) => {
+        sh.uniforms.uKitMap = { value: tm }; sh.uniforms.uKS = { value: uk };
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vKP; varying vec3 vKN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvKP = position; vKN = normal;');
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uKitMap; uniform float uKS; varying vec3 vKP; varying vec3 vKN;')
+          .replace('#include <color_fragment>', `#include <color_fragment>
+            { vec3 bw = pow(abs(normalize(vKN)), vec3(4.0)); bw /= (bw.x + bw.y + bw.z + 1e-5);
+              vec3 tc = texture2D(uKitMap, vKP.yz * uKS).rgb * bw.x + texture2D(uKitMap, vKP.xz * uKS).rgb * bw.y + texture2D(uKitMap, vKP.xy * uKS).rgb * bw.z;
+              diffuseColor.rgb *= tc * 1.4; }`);
+      }, 'ringv2kit' + uk);
+    };
+    if (tm) {
+      await ringInstances(level, root, 'kb_cell', KIT.cell, { bucket: 600, mat: kitMat(0xd9dbe0, 0.42, 0.35, 7.5) });
+      await ringInstances(level, root, 'kb_pump', KIT.pump, { bucket: 600, mat: kitMat(0x7a8088, 0.38, 0.75, 10) });
+      await ringInstances(level, root, 'kb_unit', KIT.unit, { bucket: 600, mat: kitMat(0xc2c6cc, 0.45, 0.45, 9) });
+      await ringInstances(level, root, 'kb_clamp', KIT.clamp, { bucket: 600, mat: kitMat(0xc9a227, 0.5, 0.3, 9) });
+    }
+    stats.kit = { cell: KIT.cell.length, pump: KIT.pump.length, unit: KIT.unit.length, clamp: KIT.clamp.length }; }
   level.ringTech = stats;
   // ---------------------------------------------------------------- [ringv2] the road's own edge: the old ring's trench kit
   // Back from the first ring: trench walls (hull modules with neon bars, pipe runs, louvred vents, section numbers) on the
@@ -1523,14 +1572,14 @@ function shuttlePart(R) {
 function padPart(num, r = 19) {
   const P = new Part(), n = 8, UP = [0, 1, 0];
   for (let k = 0; k < n; k++) { const a0 = (k + 0.5) * TAU / n, a1 = (k + 1.5) * TAU / n;
-    P.tri('dark', [0, 0.3, 0], [Math.cos(a0) * r, 0.3, Math.sin(a0) * r], [Math.cos(a1) * r, 0.3, Math.sin(a1) * r], { col: tone(0.26), t: 4 }, UP, UP, UP);
+    P.tri('padm', [0, 0.3, 0], [Math.cos(a0) * r, 0.3, Math.sin(a0) * r], [Math.cos(a1) * r, 0.3, Math.sin(a1) * r], { col: tone(1), t: 2 * r * 0.9239 / 0.96, uo: 0.5, vo: 0.5 }, UP, UP, UP);
     P.quad('dark', [Math.cos(a0) * r, -0.1, Math.sin(a0) * r], [Math.cos(a1) * r, -0.1, Math.sin(a1) * r], [Math.cos(a1) * r, 0.3, Math.sin(a1) * r], [Math.cos(a0) * r, 0.3, Math.sin(a0) * r], { col: tone(0.4), out: [Math.cos((a0 + a1) / 2), 0, Math.sin((a0 + a1) / 2)] });
     P.box('glow', Math.cos(a0) * (r - 0.4) - 0.25, 0.3, Math.sin(a0) * (r - 0.4) - 0.25, Math.cos(a0) * (r - 0.4) + 0.25, 1.0, Math.sin(a0) * (r - 0.4) + 0.25, { col: AM, skip: '-y' });
     P.box('blink', Math.cos(a0) * (r - 0.4) - 0.18, 1.0, Math.sin(a0) * (r - 0.4) - 0.18, Math.cos(a0) * (r - 0.4) + 0.18, 1.3, Math.sin(a0) * (r - 0.4) + 0.18, { col: RD, skip: '-y' }); }
   for (let k = 0; k < 48; k += 2) { const a = k * TAU / 48; P.box('glow', Math.cos(a) * 12 - 0.35, 0.3, Math.sin(a) * 12 - 0.35, Math.cos(a) * 12 + 0.35, 0.34, Math.sin(a) * 12 + 0.35, { col: CY, skip: '-y' }); }
-  for (let k = 0; k < 64; k++) { const a0 = k * TAU / 64, a1 = (k + 1) * TAU / 64, q = r - 2.4; P.quad('plain', [Math.cos(a0) * q, 0.31, Math.sin(a0) * q], [Math.cos(a1) * q, 0.31, Math.sin(a1) * q], [Math.cos(a1) * (q + 0.5), 0.31, Math.sin(a1) * (q + 0.5)], [Math.cos(a0) * (q + 0.5), 0.31, Math.sin(a0) * (q + 0.5)], { col: [0.8, 0.62, 0.14], out: UP }); }
+  for (let k = 0; k < 64; k++) { const a0 = k * TAU / 64, a1 = (k + 1) * TAU / 64, q = r - 2.4; P.quad('plain', [Math.cos(a0) * q, 0.33, Math.sin(a0) * q], [Math.cos(a1) * q, 0.33, Math.sin(a1) * q], [Math.cos(a1) * (q + 0.5), 0.33, Math.sin(a1) * (q + 0.5)], [Math.cos(a0) * (q + 0.5), 0.33, Math.sin(a0) * (q + 0.5)], { col: [0.8, 0.62, 0.14], out: UP }); }
   const d0 = Math.floor(num / 10) % 10, d1 = num % 10;
-  for (const [dg, k] of [[d0, 0], [d1, 1]]) { const u0 = (dg % 16) / 16 + 0.004, u1 = (dg % 16 + 1) / 16 - 0.004, z0 = -3.2 + k * 3.2; P.decal('dig', [-r + 8.5, 0.32, z0 + 3], [-r + 8.5, 0.32, z0], [-r + 3.5, 0.32, z0], [-r + 3.5, 0.32, z0 + 3], u0, u1, UP); }
+  for (const [dg, k] of [[d0, 0], [d1, 1]]) { const u0 = (dg % 16) / 16 + 0.004, u1 = (dg % 16 + 1) / 16 - 0.004, z0 = -3.2 + k * 3.2; P.decal('dig', [-r + 8.5, 0.35, z0 + 3], [-r + 8.5, 0.35, z0], [-r + 3.5, 0.35, z0], [-r + 3.5, 0.35, z0 + 3], u0, u1, UP); }
   return P;
 }
 // a service tower beside a berth: a lit lift shaft, a boom over the ship (+Z), an umbilical

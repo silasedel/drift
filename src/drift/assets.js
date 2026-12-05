@@ -58,6 +58,9 @@ export const TEX_SETS = {
   hull: { tile: 4, px: 1024, h: true },   // pale station hull plating (4 m tile, 256 px/m); arm B = bare-metal plates and fasteners
   ringdeck: { tile: 16, px: 2048 },   // [ring2] THE RING's deck: painted plates worn to rusty steel at the seams, grates, hazard paint, oil and tire marks (tools/env/scripts/build_ring_tex.py, ambientCG MetalPlates013)
   ringwall: { tile: 12, px: 2048 },   // [ring2] THE RING's painted wall plating with grime streaks (build_ring_tex.py, ambientCG Concrete034)
+  ringfloor: { tile: 10.5, px: 2048 },   // [ringv2] THE RING's deck: sci-fi floor section KB014 (user-supplied high-poly kitbash) baked top-down to normal / AO / height, painted steel derived (tools: see CREDITS)
+  ringcircuit: { tile: 8, px: 2048 },   // [ringv2] data-core deck: sci-fi floor section KB018 (conduits, cells, circuit runs), baked the same way
+  ringpad: { tile: 8, px: 2048 },   // [ringv2] landing-pad deck: sci-fi floor section KB017 (octagonal pad plate), baked the same way
   basalt: { tile: 6, px: 1024, h: true },   // [isl] near-black vesicular basalt (tools/env/scripts/build_volcanic.py)
   cinder: { tile: 3, px: 1024, h: true },   // [isl] dark scoria, ash and lava rubble
   sidewalk: { tile: 2.4, px: 1024 },   // [city] scored concrete sidewalk slabs (Poly Haven concrete_pavement, CC0)
