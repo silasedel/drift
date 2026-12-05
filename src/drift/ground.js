@@ -178,6 +178,10 @@ GROUND.heights = { ...GROUND.heights, sets: ['rock', 'scree', 'grass_dry', 'verg
 // Coastal Cliffs: golden grass, bare earth and litter feather into each other along the fall line (hard noise-edged patches
 // read as a painted sheet from the air)
 GROUND.coast = { ...GROUND.coast, feather: true };
+// Red Rock: the desert floor drifts further between pale buff and dark crusted ground (biological soil crust, varnish), a
+// shade less saturated, so the flats stop reading as one orange sheet
+GROUND.redrock = { ...GROUND.redrock, varA: [1.1, 1.04, 0.98], varB: [0.76, 0.69, 0.67], tint: [GROUND.redrock.tint[0], GROUND.redrock.tint[1], [0.95, 0.9, 0.9], ...GROUND.redrock.tint.slice(3)] };
+
 const loadImg = (src) => new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
 
 // Loads the layer images for a map and attaches them to def.biome.ground; Terrain packs them into two texture arrays.

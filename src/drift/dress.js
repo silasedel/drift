@@ -165,6 +165,13 @@ NATURE.heights = { ...NATURE.heights, treeScale: AGES(0.26, 0.12), lean: 0.015, 
 // as coyote brush among them, and the grove trees with an age spread
 NATURE.coast = { ...NATURE.coast, treeScale: AGES(0.2, 0.12), lean: 0.05,
   bush: { ...NATURE.coast.bush, kinds: [['rr_sage_lo', 2.4], ['rr_sage', 1.2], ['bush', 1.3]] } };
+// Red Rock: Utah junipers at their real size and form (2-4 m tall and as broad, squat (treeSy), dusty grey-green; they were
+// 1.4-2.6 m dark-green cones and read as dots), a little denser and in loose clumps; the pinyons broader and squatter (they
+// were thin cones, a third of a pine: Christmas trees), fewer and greyer; the scrub (sagebrush, ephedra, blackbrush) a step
+// thicker by the road
+NATURE.redrock = { ...NATURE.redrock, treeScale: (r) => { const u = r.next(); return u < 0.15 ? 0.6 + r.next() * 0.3 : u < 0.8 ? 0.95 + r.next() * 0.55 : 1.5 + r.next() * 0.45; }, lean: 0.06,
+  forest: { ...NATURE.redrock.forest, base: 0.08, near: 0.1, patch: 1.4 }, leafTint: { juniper: [0.62, 0.64, 0.5] }, treeSy: [0.6, 0.24],
+  scrubBase: 0.26, pinyon: { rate: 0.1, sc: [0.32, 0.2], sy: [0.46, 0.2], rgb: [0.56, 0.6, 0.48] } };
 const xBand = (L) => Math.max(10, Math.min(36, L * 0.3));   // [fx] metres over which a tree mesh dissolves into its impostor (was 6: a visible pop at speed)
 const FXDEF = {
   leaf: (lod, snow) => ({ wind: [0.2, 12, 0.03], transl: 0.8, snow: snow || 0, fade: [-2, -1, lod - xBand(lod), lod] }),   // [fx] long hand-over to the impostor
