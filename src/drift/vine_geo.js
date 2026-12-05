@@ -333,6 +333,12 @@ export function lodInstances(level, name, items, variants, { chunk = 96, near = 
   for (const it of items) { const key = Math.floor(it.x / chunk) + ',' + Math.floor(it.z / chunk) + ',' + it.v; if (!groups.has(key)) groups.set(key, []); groups.get(key).push(it); }
   const root = new THREE.Group(); root.name = 'vine:' + name; level.root.add(root);
   const chunks = [];
+  // [perf] the far band is one instanced mesh per variant and part (refilled from the chunks in that band when one changes
+  // band) instead of one per chunk: the far chunks out to `far` were most of Vineyard's ~890 draw calls (olives, cypresses,
+  // vine rows: variants x parts x every chunk). The near band stays chunked (its full-detail meshes keep per-chunk frustum
+  // and shadow culling). ?nofarmerge: the old per-chunk far meshes (A/B).
+  const MERGE = !(typeof location !== 'undefined' && /[?&]nofarmerge\b/.test(location.search));
+  const FAR = variants.map((V, v) => ({ v, n: 0, meshes: [], attr: null, cols: null, dirty: true }));
   for (const list of groups.values()) {
     const V = variants[list[0].v], n = list.length, arr = new Float32Array(n * 16), cols = list[0].col ? new Float32Array(n * 3) : null; let cx = 0, cz = 0;
     let rad = 0;
@@ -347,16 +353,36 @@ export function lodInstances(level, name, items, variants, { chunk = 96, near = 
       im.castShadow = cast; im.receiveShadow = true; im.computeBoundingSphere(); im.frustumCulled = true; im.visible = false; root.add(im); return im;
     });
     for (const it of list) rad = Math.max(rad, Math.hypot(it.x - cx, it.z - cz));
-    chunks.push({ x: cx, z: cz, r: rad, near: mk(V.near, castNear), far: V.far ? mk(V.far, castFar) : [], state: -1 });
+    const F = FAR[list[0].v]; if (V.far && MERGE) F.n += n;
+    chunks.push({ x: cx, z: cz, r: rad, near: mk(V.near, castNear), far: V.far && !MERGE ? mk(V.far, castFar) : [], hasFar: !!V.far, arr, cols, n, F, state: -1 });
   }
+  for (const F of FAR) {
+    const V = variants[F.v]; if (!V || !V.far || !F.n) continue;
+    F.attr = new THREE.InstancedBufferAttribute(new Float32Array(F.n * 16), 16); F.attr.setUsage(THREE.DynamicDrawUsage);
+    if (chunks.some((c) => c.F === F && c.cols)) { F.cols = new THREE.InstancedBufferAttribute(new Float32Array(F.n * 3).fill(1), 3); F.cols.setUsage(THREE.DynamicDrawUsage); }
+    F.meshes = V.far.map((pt) => {
+      const im = new THREE.InstancedMesh(pt.geometry, pt.material, F.n); im.instanceMatrix = F.attr; if (F.cols) im.instanceColor = F.cols;
+      im.count = 0; im.castShadow = castFar; im.receiveShadow = true; im.frustumCulled = false; im.visible = false; root.add(im); return im;
+    });
+    { let k = 0; for (const c of chunks) if (c.F === F && c.hasFar) { F.attr.array.set(c.arr, k * 16); if (F.cols && c.cols) F.cols.array.set(c.cols, k * 3); k += c.n; } }   // every instance written once (reflect.js sizes the set by its instances)
+  }
+  const refill = (F) => {
+    let k = 0; const A = F.attr.array, C = F.cols && F.cols.array;
+    for (const c of chunks) if (c.F === F && c.hasFar && (c.state === 1 || (c.state === 0 && !c.near.length))) { A.set(c.arr, k * 16); if (C && c.cols) C.set(c.cols, k * 3); k += c.n; }
+    F.attr.clearUpdateRanges(); F.attr.addUpdateRange(0, Math.max(1, k) * 16); F.attr.needsUpdate = true;
+    if (F.cols) { F.cols.clearUpdateRanges(); F.cols.addUpdateRange(0, Math.max(1, k) * 3); F.cols.needsUpdate = true; }
+    for (const m of F.meshes) { m.count = k; m.visible = k > 0; m.boundingSphere = null; }
+    F.dirty = false;
+  };
   const kN = (level.q && level.q.lodK) || 1, n2 = (near * kN) ** 2, f2 = far ** 2;
   let acc = 1; const last = new THREE.Vector3(1e9, 0, 0);
   const update = (cam) => {
     for (const c of chunks) {
       const d = Math.max(0, Math.hypot(c.x - cam.position.x, c.z - cam.position.z) - c.r * 0.85), d2 = d * d, st = d2 < n2 ? 0 : d2 < f2 ? 1 : 2;   // the nearest part of the chunk decides
-      if (st === c.state) continue; c.state = st;
+      if (st === c.state) continue; c.state = st; c.F.dirty = true;
       for (const m of c.near) m.visible = st === 0; for (const m of c.far) m.visible = st === 1 || (st === 0 && !c.near.length);
     }
+    for (const F of FAR) if (F.dirty && F.meshes.length) refill(F);
     last.copy(cam.position);
   };
   level.updaters.push((dt, t, cam) => { if (!cam) return; acc += dt || 0.016; if (acc < 0.2 && last.distanceToSquared(cam.position) < 25) return; acc = 0; update(cam); });

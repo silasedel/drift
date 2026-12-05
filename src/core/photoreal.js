@@ -966,6 +966,20 @@ export class PhotoPipeline {
       poll();
     });
   }
+  // [perf] Occluder depth prepass: a map can hand the pipeline its big opaque occluders (pipe.occluders, e.g. Night City's
+  // blocks and library buildings: plain vertex transforms, no alpha test). Their depth is drawn first (colour off, a small
+  // polygon offset so their own shaded pass still passes LessEqual), so every fragment hidden behind a building fails the
+  // early depth test in the main pass instead of being shaded and then painted over (three sorts opaque draws by material
+  // before depth, so far buildings, street props and the ground under them were shaded first). The image is unchanged.
+  occPrepass(scene, cam) {
+    const gl = this.gl, O = this.occ || (this.occ = { mat: new THREE.MeshDepthMaterial({ colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4 }), layer: 29 });
+    for (const o of this.occluders) o.layers.enable(O.layer);
+    const mask = cam.layers.mask, ov = scene.overrideMaterial, bg = scene.background, sh = gl.shadowMap.autoUpdate, after = scene.onAfterRender;
+    gl.clear(true, true, false);
+    cam.layers.set(O.layer); scene.overrideMaterial = O.mat; scene.background = null; gl.shadowMap.autoUpdate = false; scene.onAfterRender = () => {};
+    gl.autoClear = false;
+    try { gl.render(scene, cam); } finally { cam.layers.mask = mask; scene.overrideMaterial = ov; scene.background = bg; gl.shadowMap.autoUpdate = sh; scene.onAfterRender = after; }
+  }
   // whole-frame GPU time for dynamic resolution (one async timer query per frame; off while profile() runs)
   frameTimer(begin) {
     if (!this.autoTimer || this.timing) return;
@@ -1063,6 +1077,7 @@ export class PhotoPipeline {
       else this.uJitter.value.set(0, 0);
       if (k > 0) gl.shadowMap.autoUpdate = false;
       gl.setRenderTarget(T.scene); gl.autoClear = true;
+      if (this.occluders && this.occluders.length) { this.occPrepass(scene, cam); gl.autoClear = false; }   // [perf] depth of the big occluders first
       gl.render(scene, cam);
       this.drawCarMask(cam);                                    // [mb] with this sub-frame's jitter, against its depth
       if (r.overlayEnabled) { gl.autoClear = false; gl.clearDepth(); gl.render(r.overlayScene, r.overlayCamera); }

@@ -8,7 +8,7 @@ import { initTexgen } from '../core/texgen.js';
 import { MAT_QUALITY } from '../core/materials.js';
 import { clamp, damp } from '../core/noise.js';
 import './ringbend.js';   // [ring2] patches three's shader chunks for THE RING's bend before any program is compiled (off elsewhere)
-import { Level } from '../run/level.js';
+import { Level, LEVEL_QUALITY } from '../run/level.js';
 import { tick } from '../run/tick.js';
 // [lead] wait until the browser has actually drawn a frame (a setTimeout(0) can run before the paint, so the loading card never showed)
 // [ui] every three.js loader that is not given a manager (TextureLoader, GLTFLoader and the textures inside a GLB, the sky
@@ -487,9 +487,13 @@ export class Game {
     prepare: (inst) => { const cur = this.model; if (!this.reflect || !cur) return; inst.root.visible = false; this.scene.add(inst.root); try { this.reflect.setCar(inst); } finally { this.scene.remove(inst.root); inst.root.visible = true; this.reflect.setCar(cur); } } }; }
 
   async loadMap(id) {
-    if (this.mapId === id && this.level.terrain) return;
-    const def = await prepareMap(MAPS[id]);
     const names = ['low', 'medium', 'high', 'ultra'], qn = names.includes(this.renderer.qualityName) ? this.renderer.qualityName : 'high';
+    // [perf] the same map again is kept as built, unless the tier changed what the level builds (scatter density, LOD reach:
+    // run/level.js LEVEL_QUALITY), e.g. Auto's deferred step down from mhigh to medium after a slow run: then it is rebuilt
+    // here, behind the loading card that start() already shows, so the lighter level arrives with the lighter tier
+    const wantQ = (this.renderer.qualityName === 'mhigh' && qn === 'high' ? LEVEL_QUALITY.mhigh : LEVEL_QUALITY[qn]) || LEVEL_QUALITY.high;
+    if (this.mapId === id && this.level.terrain && (!this.level.q || this.level.q === wantQ)) return;
+    const def = await prepareMap(MAPS[id]);
     await this.level.load(def, qn, this.renderer.q, (p, msg) => (this.booting ? this.boot_.set(0.06 + p * 0.82, msg || 'Loading') : this.menus.loading(true, (msg || 'LOADING').toUpperCase(), this.tip || TIPS[0], p * (this._loadScale ?? 1))));
     this.mapId = id;
     this.audio.setMap && this.audio.setMap(id, MAPS[id].audioLike ? { like: MAPS[id].audioLike } : undefined);   // per-map acoustics and ambience
