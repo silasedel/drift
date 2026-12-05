@@ -104,7 +104,10 @@ try {
     await p.addInitScript(() => { try { if (!sessionStorage.getItem('qa_seeded')) { sessionStorage.setItem('qa_seeded', '1'); localStorage.setItem('driftworld.lb.name', 'QA TESTER'); } } catch (e) { /* */ } });
     await p.goto(`${BASE}/?mute`, { waitUntil: 'load' }); await toMenu(p);
     await p.evaluate(() => { const g = window.__game; g.save.career.money = 60000; const M = g.menus; M.push(() => M.garagePage()); g.selectCar('ae86'); });
-    await p.waitForTimeout(7000);
+    // [qa] the garage shows a picked car once its model is loaded (onCarShown): wait for that, not a fixed 7 s (a slow load left the
+    // owned S13 on show, whose primary is DONE, so the BUY modal never came)
+    await p.waitForFunction(() => window.__game.modelId === 'ae86' && !window.__game._carPend, null, { timeout: 60000 }); await p.waitForTimeout(1500);
+    console.log("      garage primary:", await p.evaluate(() => (document.querySelector(".fg-acts .fm-b.primary") || {}).textContent));
     // buy through the real button and modal
     await p.click('.fg-acts .fm-b.primary'); await p.waitForTimeout(600); await shot(p, 'qa_buy_modal');
     await p.click('.fm-modal .fm-actions .fm-b.primary'); await p.waitForTimeout(800);
