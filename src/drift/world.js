@@ -79,7 +79,7 @@ export async function buildDriftContent(level, progress) {
   // ---- cones (knock-about)
   const rng = new RNG(def.id.length * 97 + 5);
   // [lead] which cones a map uses (a mix, picked per cone), and only these maps get cones at all
-  const CONE_SET = { lot: ['cone', 'cone_small', 'cone_tall', 'cone_plain'], harbor: ['cone_plain', 'cone_small', 'cone_tall'], airfield: ['cone', 'cone_tall', 'cone_plain'] };   // [coll] no apex cones on the public roads (valley, red rock): only the lot, the yard and the airfield
+  const CONE_SET = { lot: ['cone', 'cone_small', 'cone_tall', 'cone_plain'], harbor: ['cone_plain', 'cone_small', 'cone_tall'], airfield: ['cone', 'cone_tall', 'cone_plain'], pg: ['cone', 'cone_tall', 'cone'] };   // [pg]   // [coll] no apex cones on the public roads (valley, red rock): only the lot, the yard and the airfield
   const coneKinds = CONE_SET[def.id] || [];
   const coneSrcs = A && coneKinds.length ? (await Promise.all(coneKinds.map((n) => A.loadProp(n).catch(() => null)))).filter(Boolean) : [];
   let coneK = 0;
@@ -95,6 +95,7 @@ export async function buildDriftContent(level, progress) {
   const lotCones = def.id === 'lot' ? await import('./dress_lot.js').then((m) => m.LOT_CONES, () => null) : null;   // [lot] practice layout: [s, t] list
   const afCones = def.id === 'airfield' ? await import('./dress_airfield.js').then((m) => m.AIRFIELD_CONES, () => null) : null;   // [td] airfield practice layouts: [s, t] list
   if (afCones) for (const [s, t] of afCones) addCone(s, t);                                                         // [td]
+  if (def.id === 'pg') { const m = await import('./maps_pg.js'); for (const [s, t] of m.PG_CONES) addCone(s, t); }   // [pg] proving ground exercises
   if (lotCones && lotCones.length) { for (const [s, t] of lotCones) addCone(s, t); }                                   // [lot]
   else if (def.id === 'lot') {
     // donut cones at the painted ring centres, a slalom line, and a gate course

@@ -109,7 +109,7 @@ export const fmtLap = (t) => {
 const automated = typeof navigator !== 'undefined' && !!navigator.webdriver;
 const backend = url && key ? remote : shared && !automated ? sharedStore : local;
 let lastSubmit = 0;
-const NO_BOARD = new Set(['lot', 'airfield']);   // [ui] practice maps (difficulty PRACTICE / free): never posted, whatever the caller does
+const NO_BOARD = new Set(['lot', 'airfield', 'pg']);   // [pg]   // [ui] practice maps (difficulty PRACTICE / free): never posted, whatever the caller does
 
 // [lb] when the online board can't be reached, fall back to this device's board instead of showing "offline";
 // the next successful call switches back to the online board.

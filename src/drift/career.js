@@ -8,7 +8,7 @@
 // - Parts change the sound (audio.js setCar({ mod })): exhaust loudness and rasp, overrun crackle, turbo whistle and
 //   blow-off, supercharger whine, a cam's lumpy idle.
 // - Parts change the looks (carmods.js): ride height, wing, lip, skirts, diffuser, rim finish, exhaust tips.
-// - Paint is data: { hex, finish } (finish names = carmodel.js FINISH); a car's factory colors and a custom palette.
+// - Paint is data: { hex, finish } (finish names = carpaint.js PAINT_FINISHES: solid, metallic, pearl, candy, satin, matte; model.setPaint routes through carpaint.js paintParams / applyPaint); a car's factory colors and a custom palette.
 //
 // Save (game.save):
 //   settings.mode  'career' (default) | 'creative' (everything unlocked, parts are fitted and removed for free)
@@ -42,7 +42,7 @@ const WINGED = new Set(['a90', 'amggt3', 'gr86', 'markii', 'm4gt3', 'missile', '
 // Circuits: no drift points. Every timed lap pays, more the closer it gets to the lap-time targets (from dev/laptime.mjs:
 // a tidy driver in the stock 180SX makes bronze, silver needs a committed lap or a faster car, gold a fast car well driven).
 export const PAY = { perPoint: 0.15, diff: { EASY: 1, MEDIUM: 1.25, HARD: 1.5, EXTREME: 2 }, best: 0.25 };
-export const LAP_TARGETS = { circuit: { gold: 92, silver: 100, bronze: 110 }, cota: { gold: 113, silver: 123, bronze: 135 } };
+export const LAP_TARGETS = { circuit: { gold: 92, silver: 100, bronze: 110 }, cota: { gold: 113, silver: 123, bronze: 135 }, outback: { gold: 140, silver: 155, bronze: 175 } };   // [outback] Mount Koora: maps_outback.js lapRef
 export const LAP_PAY = { lap: 200, bronze: 450, silver: 800, gold: 1300 };
 const round10 = (x) => Math.max(0, Math.round(x / 10) * 10);
 export function lapTier(mapId, t) { const T = LAP_TARGETS[mapId]; if (!T || !(t > 0)) return null; return t <= T.gold ? 'gold' : t <= T.silver ? 'silver' : t <= T.bronze ? 'bronze' : 'lap'; }

@@ -102,6 +102,10 @@ export class Road {
     this.sFinish = this.loop ? this.sLine + this.lapLength : tr.s1 - (opts.finishOffset ?? 24);
     this.ia = this.loop ? Math.round(this.sLine / tr.ds) : 0; this.ib = this.loop ? this.ia + tr.lapN : tr.n - 1;   // sample range the meshes cover
     this.railOff = opts.railOffset ?? 1.0;
+    // [outback] opts.railOffAt(s, track): the barrier's offset beyond the paved edge per position (Mount Koora's walled top section);
+    // `ro` holds it per sample (= railOff everywhere without it). The barrier line, its collision, the verge and the curbs follow it.
+    this.ro = new Float32Array(this.n).fill(this.railOff);
+    if (typeof opts.railOffAt === 'function') for (let i = 0; i < this.n; i++) this.ro[i] = opts.railOffAt(i * this.ds, tr);
     this.shoulderGrip = GRIP[opts.shoulder || 'dirt'] ?? 0.7; this.shoulderKind = opts.shoulder || 'dirt';
     this.roadGrip = (GRIP[opts.surface || 'road'] ?? 1) * (1 - (opts.wet || 0) * 0.14);
     this.group = new THREE.Group();
@@ -411,6 +415,7 @@ export class Road {
       for (const A of [this.kerbW[0], this.kerbW[1], this.hazard[0], this.hazard[1]]) { for (let i = 0; i < n; i++) { const k = home(i); if (A[i] > A[k]) A[k] = A[i]; } for (let i = 0; i < n; i++) A[i] = A[home(i)]; }
     }
     if (typeof this.opts.kerbSkip === 'function') for (let i = 0; i < n; i++) if (this.opts.kerbSkip(i * ds, this.track)) { this.kerbW[0][i] = this.kerbW[1][i] = 0; this.hazard[0][i] = this.hazard[1][i] = 0; }   // [isl2] no race kerbs on a pier deck
+    if (this.ro) for (let i = 0; i < n; i++) for (const A of this.kerbW) if (A[i] > this.ro[i] - 0.12) A[i] = Math.max(0, this.ro[i] - 0.12);   // [outback] never into a close wall
     for (let i = 0; i < n; i++) this.kerb[i] = (this.kerbW[0][i] > 0.05 ? 1 : 0) | (this.kerbW[1][i] > 0.05 ? 2 : 0);
   }
   // kerb cross-section: height above the plane of the road at d metres outside the paved edge, for a kerb w metres wide.
@@ -536,11 +541,11 @@ export class Road {
   // the barrier, then a batter drops to the ground. Without it the high edge would hang in the air.
   buildVerge() {
     const tr = this.track, n = this.n, pos = [], uv = [], idx = [], p = {};
-    const out = this.railOff + (this.opts.barrier === 'guardrail' ? 0.75 : 1.0);
+    const out0 = (this.opts.barrier === 'guardrail' ? 0.75 : 1.0);
     let prev = -1, prevSide = 0;
     for (let i = Math.max(1, this.ia); i <= Math.min(n - 2, this.ib); i++) {
       if (this.lift[i] < 0.015 || this.rw[i] < 0.5) { prev = -1; continue; }
-      const side = this.bank[i] > 0 ? -1 : 1, rw = this.rw[i], a = pos.length / 3, s = i * tr.ds;
+      const side = this.bank[i] > 0 ? -1 : 1, rw = this.rw[i], a = pos.length / 3, s = i * tr.ds, out = this.ro[i] + out0;
       const t1 = side * (rw + out), y1 = tr.py[i] + this.lift[i] - t1 * Math.tan(this.bank[i]), drop = y1 - (tr.py[i] - 0.7);
       const prof = [[side * (rw - 0.02), 0, 0], [t1, 0, 0], [side * (rw + out + 0.18), -0.18, 0], [side * (rw + out + 0.18 + drop * 0.8), -drop, 0]];
       let run = 0, lt = prof[0][0], ly = 0;
@@ -567,7 +572,7 @@ export class Road {
     const tr = this.track, n = this.n, T = this.opts.tex || {};
     const lines = [[], []];
     for (let i = 0; i < n; i++) for (let sd = 0; sd < 2; sd++) {
-      const side = sd ? 1 : -1, p = this.pt(i, side * (this.rw[i] + this.railOff), 0, {});
+      const side = sd ? 1 : -1, p = this.pt(i, side * (this.rw[i] + this.ro[i]), 0, {});   // [outback] ro: per-sample offset
       p.ox *= side; p.oz *= side;                                  // profile offsets point away from the road
       // sit on whichever is higher: the road edge or the ground
       p.y = Math.max(p.y, this.terrain ? this.terrain.height(p.x, p.z) - 0.05 : p.y);
@@ -635,7 +640,7 @@ export class Road {
     if (hide) {
       this.railOpen = [new Uint8Array(n), new Uint8Array(n)]; const q = {};
       for (let i = 0; i < n; i++) for (let sd = 0; sd < 2; sd++) {
-        const side = sd ? 1 : -1; this.pt(i, side * (this.rw[i] + this.railOff + 3), 0, q);
+        const side = sd ? 1 : -1; this.pt(i, side * (this.rw[i] + this.ro[i] + 3), 0, q);
         const m = O.railMode(side, i * tr.ds, this.terrain ? lines[sd][i].y - this.terrain.height(q.x, q.z) : 0, tr);
         if (m === 'open') this.railOpen[sd][i] = 1; if (m === 'open' || m === 'hide') hide[sd][i] = 1;
       }
@@ -748,7 +753,7 @@ export class Road {
     const cFrame = steel ? [0.2, 0.22, 0.26] : [0.33, 0.34, 0.36], cDark = [0.05, 0.05, 0.055], cRed = [0.62, 0.1, 0.08], cWht = [0.8, 0.79, 0.76], cIron = [0.09, 0.09, 0.1], cCon = [0.5, 0.49, 0.47];
     // --- gantries: two lattice legs outside the barriers, a truss across, a sign board facing the oncoming car
     const gantry = (s, kind) => {
-      const i = Math.round(s / ds), h = tr.head[i], half = this.rw[i] + this.railOff + 1.15, y0 = tr.py[i] + this.lift[i], Hc = 5.6;
+      const i = Math.round(s / ds), h = tr.head[i], half = this.rw[i] + this.ro[i] + 1.15, y0 = tr.py[i] + this.lift[i], Hc = 5.6;
       const fx = Math.sin(h), fz = Math.cos(h), rx = -Math.cos(h), rz = Math.sin(h), cx = tr.px[i], cz = tr.pz[i];
       const at = (t, up, al = 0) => [cx + rx * t + fx * al, y0 + up, cz + rz * t + fz * al];
       for (const sd of [-1, 1]) {

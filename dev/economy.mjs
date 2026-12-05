@@ -7,7 +7,7 @@ import { MAPS } from '../src/drift/maps.js';
 import { driftPay, lapPay, PAY, START_MONEY, LAP_TARGETS } from '../src/drift/career.js';
 const ARG = process.argv.slice(2), F = (k, d) => { const a = ARG.find((x) => x.startsWith('--' + k + '=')); return a ? +a.split('=')[1] : d; };
 PAY.perPoint = F('per', PAY.perPoint);
-const DRIFT = ['valley', 'harbor', 'heights', 'coast', 'redrock', 'city', 'island', 'sakura'].filter((id) => MAPS[id]);
+const DRIFT = ['valley', 'harbor', 'vine', 'heights', 'coast', 'redrock', 'city', 'island', 'sakura'].filter((id) => MAPS[id]);
 const kmOf = (m) => (m.track.stats ? +m.track.stats.km : 3) * (m.laps || 1);
 const TYPES = {
   beginner: { share: (t) => t.bronze * 0.7, kmh: 42, lapK: 1.12 },

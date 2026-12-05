@@ -140,7 +140,13 @@ off-track timers, `finished`). `finish()` and `finishLaps()` end it and show res
 
 - **`carmodel.js`**: loads `public/drift/cars/<id>/car.glb` and upgrades materials for IBL (clear-coat paint, glass,
   chrome, lamps). It also handles `setPaint`, lights, plates (`addPlates` from manifest `plates`), warm-car caching
-  (`preloadCar`, `trimCars`) and damage (`cardamage.js`, `carbeams.js`).
+  (`preloadCar`, `trimCars`) and damage (`cardamage.js`, `carbeams.js`). Per-car material switches in the manifest:
+  `materials` (overrides by name), `split` (move faces in a box to another role), `roleMap`, `paintBands` (two-tone /
+  stripe boxes drawn by the paint shader), `tailAmber` (how much amber tail texels light with the reds), `tailLens`.
+- **`carpaint.js`**: paint as data. `paintParams(color, finish)` turns a color and a finish (solid, metallic, pearl, candy,
+  satin, matte; aliases such as gloss, frozen, "matte metallic") into the clear-coated paint's parameters, and
+  `applyPaint` puts them on a material. A loaded car calls it from `setPaint(hex, finish)` or
+  `setPaint({ color, finish, metal, second })`.
 - **`driver.js`** + **`driverfit.js`**: the downloaded racer figure, used as is, with its helmet on in every car. It is seated
   and posed per car from `DRIVER_FIT` (seat crease, backrest angle, wheel center, radius and rake, pedal point) and then baked
   to a static mesh. (The `driver.js` header still says the helmet is only for the formula car; commit `2cfd587` put it on in every car.)
