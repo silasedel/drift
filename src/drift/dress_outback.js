@@ -75,5 +75,21 @@ export async function dressOutback(level, A, put, at, rng, ctx = {}) {
     const sc = 0.7 + rng.next() * 0.7;
     if (await put('koora_log', sOf(x, z), x, z, rng.next() * 6.283, sc, { sink: 0.12 * sc, tint: 1.05 + rng.next() * 0.2, rgb: [1.1, 1.06, 1.0], range: 600, clear: railOff + 3 })) out.logs++;
   }
+  // ---- the top: gums crowd the walls (the forest pass keeps 13 m off every edge): a line of trees 3-9 m behind the close
+  // walls on both sides, trunks behind the catch fence, crowns over it. Real meshes only, near the top (they are not in the
+  // impostor bake); nothing the car can reach (the wall is the edge).
+  out.topTrees = 0;
+  const L = tr.lapLength, s0 = tr.s0, ro = (s) => (level.road.ro ? level.road.ro[Math.round(s / tr.ds)] : railOff);
+  for (let s = s0; s < s0 + L; s += 7 + rng.next() * 9) {
+    if (outbackTop(s, tr) < 0.9) continue;
+    for (const sd of [-1, 1]) {
+      if (rng.next() < 0.45) continue;
+      const t = sd * (tr.val('rw', s) + ro(s) + 3 + rng.next() * 6), p = at(s, t);
+      if (clearance(p.x, p.z, 30) < ro(s) + 2.6) continue;
+      T.normal(p.x, p.z, n, 3); if (n.y < 0.6) continue;
+      const name = rng.next() < 0.6 ? 'gum_a' : 'gum_c', sc = 0.55 + rng.next() * 0.4;
+      if (await put(name, s, p.x, p.z, rng.next() * 6.283, sc, { sink: 0.25 * sc, tint: 0.85 + rng.next() * 0.25, sy: 0.9 + rng.next() * 0.2, range: 1e7, back: 1e7, dist: [0, 520], clear: ro(s) + 2.5, maxInst: 400 })) out.topTrees++;
+    }
+  }
   return out;
 }

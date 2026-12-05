@@ -185,3 +185,11 @@ markings and textures (`tools/driver/racer_build.py`); the formula car's driver 
 ## Volcano Island near-horizon islands (Dec 4) — `tools/env/scripts/build_near_islands.py` [isl5]
 
 - `public/drift/art/near_islands.webp`: cut-outs of the user's own generated island images (`source-models/incoming/islands_gpt`: `island_jungle.webp`, `islets_rocky.webp`), packed as image impostors for the islands 3-7 km out (`src/drift/island_near.js`).
+
+## Mount Koora Circuit (Dec 5) [outback]
+
+All CC0 from Poly Haven (polyhaven.com), downloaded Dec 5 2026; build scripts in `tools/env/scripts`.
+- Ground layers `red_earth`, `red_dust`, `gold_grass` (`build_outback_tex.py`): red_laterite_soil_stones, red_sand, aerial_grass_rock, recoloured.
+- Gum trees `gum_a`, `gum_b`, `gum_c`: procedural (`bl_gum_trees.py`); bark from bark_bluegum, recoloured; leaf sprays painted by `build_outback_tex.py`.
+- Rocks and logs `koora_outcrop`, `koora_boulder`, `koora_slab`, `koora_log` (`bl_outback_rocks.py`): namaqualand_cliff_02, namaqualand_boulder_04, namaqualand_boulder_02, dead_tree_trunk_02, decimated.
+- Sky `public/drift/art/sky_outback.jpg`: qwantani_late_afternoon_puresky (tonemapped JPG), sun moved to the centre column.

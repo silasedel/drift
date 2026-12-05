@@ -68,9 +68,12 @@ export function makeOutback(MAPS) {
         S(300), A(29, -97, { fly: 30 }),                                           // 16 PLAINS CORNER: the last stop, left onto the pit straight
         S(230, { fit: true, fly: 62 }),                                            // pit straight, first part
       ]) },
-    targets: { bronze: 4300, silver: 8600, gold: 18000 },   // [outback] per lap: Skyreach's (3.35 km) scaled by length, not calibrated with the drift bot
-    // [outback] reference lap times (s) for the lap-paid circuits: a mid-power car (~400 hp) driven well, then quick and slow.
-    // Estimated from the route (5.8 km, a 1.2 km flat-out climb, 1.4 km descent, eight heavy stops), not measured: see the report.
-    lapRef: { gold: 150, silver: 165, bronze: 185 },
+    // [outback] per lap. `node dev/driftrig.mjs targets --map=circuit,outback --car=ae86,s14,m4,r35` suggests 3500 / 5500 / 9000 here and
+    // 4500 / 7000 / 11000 for Skyreach, whose hand-set targets are 2500 / 5000 / 10500: the same ratios give these (fewer, faster corners
+    // and long straights score less per metre than Skyreach)
+    targets: { bronze: 2000, silver: 4000, gold: 8500 },
+    // [outback] reference lap times (s) for the lap-paid circuits, for a mid-power car (~400 hp): gold = driven well, silver = quick,
+    // bronze = steady. dev/td_drive.mjs's tidy centre-line driver (no drifting, capped at 198 km/h) laps in 152 s (M4, R35) and 178 s (AE86).
+    lapRef: { gold: 140, silver: 155, bronze: 175 },
   };
 }

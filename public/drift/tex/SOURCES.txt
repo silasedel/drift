@@ -42,3 +42,7 @@ navajo_cliff   1024px  tile 8 m  <- Poly Haven cliff_side, recoloured to Navajo 
 desert_pave    1024px  tile 3 m  <- Poly Haven dry_ground_rocks, warmed  [desert pavement]
 mud_cracked    1024px  tile 3.5 m  <- Poly Haven mud_cracked_dry_03, warmed  [cracked clay pans]
 desert_gravel  1024px  tile 2.4 m  <- Poly Haven rock_04  [coarse grit, road shoulders]
+Mount Koora layer sets [outback] (tools/env/scripts/build_outback_tex.py; Poly Haven, CC0, downloaded Dec 5 2026 from polyhaven.com):
+red_earth      1024px  tile 3.2 m  <- Poly Haven red_laterite_soil_stones, graded darker  [red laterite with ironstone gravel]
+red_dust       1024px  tile 3.6 m  <- Poly Haven red_sand  [fine red bulldust: cover / litter]
+gold_grass     1024px  tile 3.0 m  <- Poly Haven aerial_grass_rock, graded to sun-cured gold  [dry grass over stony ground]
