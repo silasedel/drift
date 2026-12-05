@@ -105,6 +105,9 @@ canvas#game { position: fixed; inset: 0; width: 100vw; height: 100vh; display: b
 .g-track { fill: none; stroke: rgba(255, 255, 255, 0.24); stroke-width: 5; }
 .g-zone { fill: none; stroke: #fff; stroke-width: 10; opacity: 0.2; }
 .dh-drift.g2 .g-zone, .dh-drift.g3 .g-zone { opacity: 0.34; }
+/* [score2] the INSANE band at the gauge's edge: brighter, in the accent */
+.g-hot { fill: none; stroke: var(--acc); stroke-width: 10; opacity: 0.55; }
+.dh-drift.g3 .g-hot { opacity: 0.95; filter: drop-shadow(0 0 4px rgba(255, 45, 85, 0.8)); }
 .g-tick { stroke: rgba(255, 255, 255, 0.55); stroke-width: 1.5; }
 .g-tick.maj { stroke: #fff; stroke-width: 2.2; }
 .g-num { fill: rgba(255, 255, 255, 0.75); font: 600 10px var(--body); text-anchor: middle; }
@@ -113,28 +116,22 @@ canvas#game { position: fixed; inset: 0; width: 100vw; height: 100vh; display: b
 .g-line { stroke: var(--gc); stroke-width: 2.5; }
 .dh-ang { margin-top: -2.55rem; font-size: 2.7rem; }
 .dh-ang span { font-size: 1.3rem; vertical-align: top; opacity: 0.75; margin-left: 0.05em; }
-.dh-grade { height: 1.45rem; margin-top: 0.1rem; font-size: 1.45rem; letter-spacing: 0.08em; color: var(--gc); }
+.dh-grade { height: 1.05rem; margin-top: 0.05rem; font-size: 1.05rem; letter-spacing: 0.12em; color: var(--gc); }   /* [score2] smaller: the tier name only */
 .dh-grade.kick { animation: fm-kick 0.25s both; }
-.dh-chain { margin-top: 0.3rem; }
+.dh-chain { margin-top: 0.15rem; }   /* [score2] the live drift score and its bank bar, right under the angle */
 .dh-chain.off { visibility: hidden; }
-.dh-crow { display: flex; justify-content: center; align-items: center; gap: 0.6rem; }
-.dh-cv { font-size: 2.5rem; }
-.dh-mult { padding: 0.12rem 0.55rem 0.12rem 0.42rem; font-size: 1.45rem; color: var(--ink); background: #fff; text-shadow: none; transform: skewX(-12deg); }
-.dh-mult.h1 { background: var(--amber); }
-.dh-mult.h2, .dh-mult.h3 { color: #fff; background: var(--acc); }
-.dh-mult.h3 { box-shadow: 0 0 0 2px #fff, 0 0 1.4rem rgba(255, 45, 85, 0.9); }
-.dh-drift.hot .dh-ctime i { background: var(--acc-hi); }
-.dh-mult.kick { animation: dh-mult 0.3s both; }
-@keyframes dh-mult { from { transform: skewX(-12deg) scale(1.7); } }
-.dh-ctime { width: 13rem; height: 0.32rem; margin: 0.4rem auto 0; background: rgba(255, 255, 255, 0.22); transform: skewX(-20deg); overflow: hidden; }
+.dh-cv { display: block; font-size: 2.2rem; }
+.dh-ctime { width: 10rem; height: 0.28rem; margin: 0.3rem auto 0; background: rgba(255, 255, 255, 0.22); transform: skewX(-20deg); overflow: hidden; }
 .dh-ctime i { display: block; height: 100%; background: #fff; transform-origin: left; }
 .dh-ctime.low i { background: var(--acc); animation: fm-blink 0.3s steps(2) infinite; }
 
 /* popups */
-.dh-pops { position: absolute; left: 50%; top: calc(var(--st) + 12.3rem); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 0.3rem; }
-.dh-pop { padding: 0.14rem 0.9rem 0.14rem 0.8rem; font-size: 1.5rem; letter-spacing: 0.05em; white-space: nowrap; transform: skewX(-12deg); animation: dh-pop 1.5s linear both; }
+.dh-pops { position: absolute; left: 50%; top: calc(var(--st) + 9.4rem); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 0.3rem; }
+.dh-pop { padding: 0.12rem 0.7rem 0.12rem 0.6rem; font-size: 1.15rem; letter-spacing: 0.05em; white-space: nowrap; transform: skewX(-12deg); animation: dh-pop 1.5s linear both; }
 @keyframes dh-pop { 0% { opacity: 0; transform: skewX(-12deg) translateY(0.9rem) scale(0.85); } 9% { opacity: 1; transform: skewX(-12deg) scale(1.08); } 16% { transform: skewX(-12deg); } 82% { opacity: 1; transform: skewX(-12deg); } 100% { opacity: 0; transform: skewX(-12deg) translateY(-0.7rem); } }
-.dh-pop.k-bank { font-size: 1.95rem; color: #fff; background: var(--acc); text-shadow: none; }
+.dh-pop.k-bank { font-size: 1.4rem; color: #fff; background: var(--acc); text-shadow: none; }
+.dh-pop.k-bonus { color: var(--ink); background: #fff; text-shadow: none; }   /* [score2] a named bonus: WALL TAP, LOOP BRIDGE, PERFECT LANDING ... */
+.dh-pop.k-mult { color: var(--ink); background: var(--amber); text-shadow: none; }   /* [score2] a named multiplier: TRANSITION / DOCK / DAM DRIFT */
 .dh-pop.k-link { color: var(--ink); background: #fff; text-shadow: none; }
 .dh-pop.k-clip { color: var(--amber); }
 .dh-pop.k-speed { color: #fff; }
@@ -1006,9 +1003,9 @@ canvas#game { position: fixed; inset: 0; width: 100vw; height: 100vh; display: b
 kbd { display: inline-flex; align-items: center; justify-content: center; min-width: 1.5rem; height: 1.35rem; margin: 0 0.18em; padding: 0 0.4rem; vertical-align: baseline; border: 1px solid rgba(255, 255, 255, 0.45); border-bottom-width: 2px; border-radius: 0.25rem; font-family: var(--body); font-style: normal; font-weight: 700; font-size: 0.7rem; letter-spacing: 0.06em; color: #fff; background: rgba(255, 255, 255, 0.08); white-space: nowrap; }
 
 /* small screens and the touch layout: one popup at a time, tucked under the chain */
-.dh.compact .dh-pops { top: calc(var(--st) + 10.5rem); }
-.dh.compact .dh-pop { font-size: 1.25rem; }
-.dh.compact .dh-pop.k-bank { font-size: 1.5rem; }
+.dh.compact .dh-pops { top: calc(var(--st) + 9.2rem); }
+.dh.compact .dh-pop { font-size: 1.05rem; }
+.dh.compact .dh-pop.k-bank { font-size: 1.2rem; }
 
 .dh-map { position: absolute; left: calc(var(--sl) + var(--pad)); bottom: calc(var(--sb) + 1rem); width: 9.6rem; height: 9.6rem; background: radial-gradient(closest-side, rgba(8, 8, 10, 0.62), rgba(8, 8, 10, 0.34) 78%, rgba(8, 8, 10, 0)); }
 .dh-map.off, .dh.touch .dh-map { display: none; }

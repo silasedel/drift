@@ -7,6 +7,7 @@ import './style.css';
 import { h, clamp, num, ICON } from './pedals.js';
 import { Coach } from './coach.js';
 import { createDash } from './dash.js';
+import { GOOD_ANGLE, INSANE_ANGLE } from '../scoring.js';
 
 export const fmtTime = (t) => {
   if (t === null || t === undefined || !isFinite(t)) return '-:--.--';
@@ -27,8 +28,10 @@ const arc = (cx, cy, r, a0, a1) => {
 const G_CX = 160, G_CY = 236, G_R = 220, G_HALF = 38, G_MAX = 90;
 const G_LEN = G_R * (2 * G_HALF) * Math.PI / 180;
 function angleFace() {
-  const z0 = 35 * G_HALF / G_MAX, z1 = 62 * G_HALF / G_MAX;   // the scoring sweet zone, both ways
+  // [score2] the scoring tiers, both ways: GOOD (x1.5) is the highlighted band, INSANE (x2.5) the hot band out to the edge
+  const z0 = GOOD_ANGLE * G_HALF / G_MAX, z1 = INSANE_ANGLE * G_HALF / G_MAX;
   let s = `<path class="g-track" d="${arc(G_CX, G_CY, G_R, -G_HALF, G_HALF)}"/><path class="g-zone" d="${arc(G_CX, G_CY, G_R, z0, z1)}"/><path class="g-zone" d="${arc(G_CX, G_CY, G_R, -z1, -z0)}"/>`;
+  s += `<path class="g-hot" d="${arc(G_CX, G_CY, G_R, z1, G_HALF)}"/><path class="g-hot" d="${arc(G_CX, G_CY, G_R, -G_HALF, -z1)}"/>`;
   for (let d = -90; d <= 90; d += 15) {
     const a = d * G_HALF / G_MAX, major = d % 30 === 0;
     const [x0, y0] = pol(G_CX, G_CY, G_R - (major ? 11 : 7), a), [x1, y1] = pol(G_CX, G_CY, G_R - 3, a);
@@ -38,9 +41,8 @@ function angleFace() {
   return s;
 }
 
-const GRADES = { '': 0, GOOD: 1, GREAT: 2, INSANE: 3 };
-const POP_LIFE = { bank: 1.7, link: 1.3, clip: 1.4, wall: 1.3, speed: 1.3, fail: 1.7, info: 1.6 };
-const MULT_HEAT = (m) => (m >= 7 ? 3 : m >= 4 ? 2 : m >= 2 ? 1 : 0);
+const GRADES = { '': 0, GOOD: 2, INSANE: 3 };   // [score2] the angle tiers (scoring.js): g2 amber, g3 red
+const POP_LIFE = { bank: 1.7, bonus: 1.7, mult: 1.6, link: 1.3, clip: 1.4, wall: 1.3, speed: 1.3, fail: 1.5, info: 1.6 };
 const C_ARROW = '<svg class="c-turn" viewBox="0 0 32 32"><path d="M9 29V16a8 8 0 0 1 8-8h8M20 2l6 6-6 6"/></svg><svg class="c-hair" viewBox="0 0 32 32"><path d="M8 29V13a7.5 7.5 0 0 1 15 0v10M17 18l6 7 6-7"/></svg>';
 const MAX_POPS = 3;
 const TIERS = [['bronze', 'BRONZE'], ['silver', 'SILVER'], ['gold', 'GOLD']];
@@ -69,7 +71,7 @@ export class DriftHUD {
         <svg class="dh-gauge" viewBox="0 0 320 70" aria-hidden="true">${angleFace()}<path class="g-fill" d="${arc(G_CX, G_CY, G_R, -G_HALF, G_HALF)}"/><g class="g-mark"><path d="M160 12l-8-12h16z"/><path class="g-line" d="M160 11v13"/></g></svg>
         <div class="dh-ang"><b>0</b><span>°</span></div>
         <div class="dh-grade"></div>
-        <div class="dh-chain off"><div class="dh-crow"><b class="dh-cv">0</b><span class="dh-mult">×1</span></div><div class="dh-ctime"><i></i></div></div>
+        <div class="dh-chain off"><b class="dh-cv">0</b><div class="dh-ctime"><i></i></div></div>
       </div>
       <div class="dh-pops"></div>
       <div class="dh-corner off">${C_ARROW}<div><b></b><span></span></div></div>
@@ -86,7 +88,7 @@ export class DriftHUD {
       score: q('.dh-score'), stars: [...el.querySelectorAll('.dh-stars i')], nk: q('.dh-nk'), nv: q('.dh-nv'), nbar: q('.dh-nbar i'), next: q('.dh-tr'),
       best: q('.dh-best'), bestV: q('.dh-best b'), bestK: q('.dh-best span'), sk: q('.dh-sk'), lapscK: q('.dh-lapsc span'),
       drift: q('.dh-drift'), gfill: q('.g-fill'), gmark: q('.g-mark'), ang: q('.dh-ang b'), grade: q('.dh-grade'),
-      chain: q('.dh-chain'), cv: q('.dh-cv'), mult: q('.dh-mult'), ctime: q('.dh-ctime'), ctimeI: q('.dh-ctime i'),
+      chain: q('.dh-chain'), cv: q('.dh-cv'), ctime: q('.dh-ctime'), ctimeI: q('.dh-ctime i'),
       pops: q('.dh-pops'), warn: q('.dh-warn'), warnT: q('.dh-warn span'), count: q('.dh-count'), countT: q('.dh-count b'),
       banner: q('.dh-banner'), bannerT: q('.dh-banner b'), bannerS: q('.dh-banner span'), toast: q('.dh-toast'), toastT: q('.dh-toast b'), toastS: q('.dh-toast span'),
       rs: q('.dh-rs'), re: q('.dh-re'), lapsc: q('.dh-lapsc'), lapscV: q('.dh-lapsc b'),
@@ -171,17 +173,9 @@ export class DriftHUD {
     else if (chainTarget > this.vChain) this.vChain = Math.min(chainTarget, this.vChain + Math.max(1, (chainTarget - this.vChain) * Math.min(1, dt * 14)));
     const cv = Math.round(this.vChain);
     if (cv !== c.cv) { c.cv = cv; n.cv.textContent = num(cv); }
-    const mult = Math.max(1, d.mult || 1), multQ = Math.round(mult * 10) / 10;
-    const chainOn = chainTarget > 0 || multQ > 1;
+    // [score2] no multiplier badge: the named multipliers are popups (TRANSITION / DOCK / DAM DRIFT), the score just counts
+    const chainOn = chainTarget > 0;
     if (chainOn !== c.chainOn) { c.chainOn = chainOn; n.chain.classList.toggle('off', !chainOn); }
-    if (multQ !== c.mult) {
-      const up = multQ > (c.mult || 1);
-      c.mult = multQ;
-      n.mult.textContent = '×' + (multQ % 1 ? multQ.toFixed(1) : multQ);
-      n.mult.className = 'dh-mult h' + MULT_HEAT(multQ);
-      n.drift.classList.toggle('hot', multQ >= 4);
-      if (up) { n.mult.classList.remove('kick'); void n.mult.offsetWidth; n.mult.classList.add('kick'); }
-    }
     const ct = Math.round(clamp(d.chainT ?? 1, 0, 1) * 100);
     if (ct !== c.ct) { c.ct = ct; n.ctimeI.style.transform = `scaleX(${ct / 100})`; }
     const ctLow = chainOn && ct < 30;
@@ -244,7 +238,7 @@ export class DriftHUD {
       n.tl.classList.toggle('laps', lap > 0);
       n.rs.textContent = lap > 0 ? 'LAP ' + lap + (laps ? ' / ' + laps : '') : 'START';
       n.re.textContent = lap > 0 ? '' : 'FINISH';
-      if (was > 0 && lap > was) this.popup(laps && lap === laps ? 'FINAL LAP' : 'LAP ' + lap + (laps ? ' / ' + laps : ''), 'link');
+      // [score2] no LAP popup under the drift score: the game's lap toast already says it
     }
     const lsc = lap > 0 && d.lapScore !== undefined && d.lapScore !== null ? Math.round(d.lapScore) : -1;
     if (lsc !== c.lsc && !lapMode) { c.lsc = lsc; n.lapsc.classList.toggle('off', lsc < 0); if (lsc >= 0) n.lapscV.textContent = num(lsc); }
@@ -271,7 +265,7 @@ export class DriftHUD {
     for (let i = this.popList.length - 1; i >= 0; i--) { const p = this.popList[i]; if (now >= p.dead) { p.el.remove(); this.popList.splice(i, 1); } }
   }
 
-  /** kind: 'bank' | 'link' | 'clip' | 'wall' | 'speed' | 'fail' | 'info' */
+  /** kind: 'bank' | 'bonus' | 'mult' | 'fail' | 'info' (older: 'link' | 'clip' | 'wall' | 'speed') */
   popup(text, kind = 'info') {
     if (this.compact) {
       // queue: the one on screen is cut short so a burst (bank + link + wall tap) reads as a quick ticker
