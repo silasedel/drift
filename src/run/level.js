@@ -248,12 +248,19 @@ export class Level {
       } else A.uAtLamp.value.w = 0;
     }
   }
-  updateShadowCamera(focus) {
+  // [render] camera: the sharp map's box is pushed ahead along the view (photo.shadowAhead x its half size). Centred on the
+  // car, half of its texels covered the road behind the chase camera; ahead, the same map reaches further up the road
+  // before the soft far map takes over. Casters behind the camera still reach in (the box only bounds the receivers; its
+  // depth range along the sun is unchanged), the texel snapping below keeps it stable while it slides.
+  updateShadowCamera(focus, camera = null) {
     const dir = this.env.sunDir;
     if (!this.sun.castShadow) { this.sun.position.copy(focus).addScaledVector(dir, 1000); this.sun.target.position.copy(focus); this.sun.target.updateMatrixWorld(); return; }
     const S = this.sun.shadow, texel = (this.shadowExtent * 2) / S.mapSize.x;
     const rot = _m1.lookAt(_v.set(0, 0, 0), _v2.copy(dir).negate(), _up), inv = _m2.copy(rot).invert();   // [perf] scratch objects: this runs every frame
-    const c = _v3.copy(focus).applyMatrix4(inv);
+    const c = _v3.copy(focus);
+    const ahead = camera && this.renderer.photoreal ? ((this.renderer.q.photo && this.renderer.q.photo.shadowAhead) || 0) : 0;
+    if (ahead > 0) { camera.getWorldDirection(_v); _v.y = 0; if (_v.lengthSq() > 1e-4) c.addScaledVector(_v.normalize(), this.shadowExtent * ahead); }
+    c.applyMatrix4(inv);
     c.x = Math.floor(c.x / texel) * texel; c.y = Math.floor(c.y / texel) * texel;
     c.applyMatrix4(rot);
     this.sun.target.position.copy(c); this.sun.position.copy(c).addScaledVector(dir, this.shadowDist || 2500);
@@ -272,7 +279,7 @@ export class Level {
       ATMOS.uniforms.tAtSky.value = tex; A.value.set(on ? k : 0, su.uPanoRot.value, su.uPanoLift.value, su.uPanoGrade ? su.uPanoGrade.value.x : 1); }
     this.weather.update(dt, camera);
     if (this.terrain) this.terrain.update(camera, t);
-    this.updateShadowCamera(focus || camera.position);
+    this.updateShadowCamera(focus || camera.position, camera);
     if (this.farOn || this.lampOn) { const x = this._xs || (this._xs = { focus: new THREE.Vector3(), camera: null, due: false }); x.focus.copy(focus || camera.position); x.camera = camera; x.due = true; }
     for (const fn of this.updaters) fn(dt, t, camera);
   }
