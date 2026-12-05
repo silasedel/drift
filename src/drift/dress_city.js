@@ -35,12 +35,12 @@ const STREET = [
   { name: 'bld_v3_oldbrick', w: 17.45, d: 17.45, yaw: 0, glass: 0.1, k: 2 },   // [cityv2] round 2: the user's old brick-and-stone two-storey block (old-brick-building), a hero piece on the route
   // [assets] more of the other game's library (pages-gta6 web set, converted): an old brick mid-rise pair, a strip diner, a gas
   // station on its forecourt, a two-storey motel round its parking lot
-  { name: 'bld_oldbrick', w: 24.7, d: 40.0, yaw: 0, glass: 0.18, k: 2 },
+  { name: 'bld_oldbrick', w: 24.7, d: 40.0, yaw: 0, glass: 0.18, k: 2, wall: false },   // [cityv2] round 3: its orange spandrel panels read as a pink / black checkerboard at night (every checkered tower in the elevated views was one of its 13 copies)
   // [cityv2] the diner, the gas station and the motel are suburban, not downtown LA: their lots (and more) are the district's
   // procedural historic-core mid-rises now (city_district.js procFront: Beaux-Arts, brick lofts, stucco, shops on the street floor)
   { name: 'PROC', w: 22, d: 24 }, { name: 'PROC', w: 16, d: 20 }, { name: 'PROC', w: 28, d: 26 },
   { name: 'PROC', w: 18, d: 22 }, { name: 'PROC', w: 24, d: 24 }, { name: 'PROC', w: 14, d: 18 },
-  { name: 'bld_oldbrick', w: 24.7, d: 40.0, yaw: 0, glass: 0.18, k: 2 },
+  { name: 'bld_oldbrick', w: 24.7, d: 40.0, yaw: 0, glass: 0.18, k: 2, wall: false },   // [cityv2] round 3: its orange spandrel panels read as a pink / black checkerboard at night (every checkered tower in the elevated views was one of its 13 copies)
   { name: 'PARKING', w: 40, d: 32, yaw: 0 },                                                // [assets] a multi-storey parking deck (built here: there is no deck model in the library)
   { name: 'SHOPS' },
 ];

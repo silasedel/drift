@@ -5,7 +5,7 @@ const g = window.__game, V = await import('/dev/polishu_views.js'), THREE = awai
 const view = window.__pickView || 'high1';
 await V.shoot('city', [view]);
 const rc = new THREE.Raycaster(), out = [];
-const pts = window.__pickPts || [[0.28, 0.3], [0.3, 0.38], [0.32, 0.45], [0.26, 0.42], [0.35, 0.3], [0.3, 0.5]];
+const pts = window.__pickPts || [[0.31, 0.35], [0.42, 0.31], [0.44, 0.26], [0.39, 0.83], [0.5, 0.75], [0.25, 0.7]];
 for (const [sx, sy] of pts) {
   rc.setFromCamera(new THREE.Vector2(sx * 2 - 1, 1 - sy * 2), g.camera);
   const hits = rc.intersectObjects(g.scene.children, true).filter((h) => h.object.visible && h.object.isMesh);

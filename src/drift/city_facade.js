@@ -147,13 +147,13 @@ export function facadeMaterial2(arr, far = false) {
             float n = vn(vL.xz * 0.35 + seed) * 0.6 + vn(vL.xz * 2.1) * 0.4;
             vec3 col = under ? vCol * 0.45 : mix(vec3(0.11, 0.11, 0.115), vec3(0.2, 0.19, 0.18), n) * (0.6 + 0.8 * dot(tx, vec3(0.333)));
             float edge0 = min(vSz.x * 0.5 - abs(vL.x), vSz.z * 0.5 - abs(vL.z));
-            if (roof && st <= 6) {
+            if (roof && (st <= 6 || st == 7)) {   // (st 7: a coping / cornice box covers its whole building, so its top IS the roof)
               // [cityv2] round 2: a real roof instead of a black slab. Kind per building: light-grey gravel ballast, a white / grey
               // membrane in rolled sheets with lapped seams, or old tar; tonal patches (repairs, sun-faded sheets), dark ponding
               // where water stands (smoother, so it catches the sky), a lighter coping along the parapet with a dark gutter inside;
               // the parking decks' top level is asphalt with stall stripes. Far: the same colours without the detail terms.
               float rk = fh1(vec2(seed, 41.0));
-              vec3 base = rk < 0.4 ? vec3(0.34, 0.33, 0.31) : rk < 0.75 ? vec3(0.46, 0.46, 0.45) : vec3(0.13, 0.125, 0.12);
+              vec3 base = rk < 0.4 ? vec3(0.27, 0.26, 0.245) : rk < 0.75 ? vec3(0.35, 0.35, 0.34) : vec3(0.12, 0.115, 0.11);
               if (st == 6) base = vec3(0.16, 0.16, 0.165);
               float grav = dot(tx, vec3(0.333));
               col = base * (0.7 + 0.6 * grav) * (0.82 + 0.3 * n);
@@ -177,7 +177,7 @@ export function facadeMaterial2(arr, far = false) {
             }
             if (st == 7 || st == 8) col = mix(col, vCol * 0.7, roof ? 0.6 : 0.0);
             float edge = min(vSz.x * 0.5 - abs(vL.x), vSz.z * 0.5 - abs(vL.z));
-            if (!(roof && st <= 6)) { col *= mix(0.7, 1.0, smoothstep(0.0, 0.9, edge)); diffuseColor.rgb = col; fRough = 0.92; }
+            if (!(roof && (st <= 6 || st == 7))) { col *= mix(0.7, 1.0, smoothstep(0.0, 0.9, edge)); diffuseColor.rgb = col; fRough = 0.92; }
           } else {
             bool sx = abs(vNl.x) > 0.5;
             vec3 U = sx ? vec3(0.0, 0.0, sign(vNl.x)) : vec3(-sign(vNl.z), 0.0, 0.0);
@@ -401,7 +401,7 @@ export function facadeMaterial2(arr, far = false) {
         if (fNs > 0.001) { vec3 bv = normalize(vUpv - dot(vUpv, normal) * normal); vec3 tv = normalize(cross(bv, normal)) * sign(dot(cross(bv, normal), vTv)); normal = normalize(normal * fTN.z + (tv * fTN.x + bv * fTN.y) * fNs); }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         totalEmissiveRadiance += fEmis;
-        totalEmissiveRadiance += diffuseColor.rgb * vec3(0.16, 0.14, 0.15) * fRoofGlow;   // [cityv2] the city glow on the roofs (they went pure black)
+        totalEmissiveRadiance += diffuseColor.rgb * vec3(0.12, 0.105, 0.11) * fRoofGlow;   // [cityv2] the city glow on the roofs (they went pure black)
         if (fSide > 0.5) {
           vec3 nW = inverseTransformDirection(normal, viewMatrix);
           float ori = 0.5 + 0.5 * dot(normalize(nW.xz + vec2(1e-4)), vec2(0.55, -0.835));
