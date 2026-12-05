@@ -16,7 +16,7 @@
 // parapet lamps (dress_city.js) follow the sculpted profile and break at the gap.
 import * as THREE from 'three';
 
-const RAMP = 16, LIPA = 0.15, GAP = 14, DROP = 0.75, LANDK = 0.07, LANDL = 18, EASE = 10, BACK = 120, DECK = 1.7;
+const RAMP = 20, LIPA = 0.22, GAP = 42, DROP = 2.0, LANDK = 0.1, LANDL = 24, EASE = 12, BACK = 140, DECK = 1.7;   // [isl5] the gap 3x (42 m, was 14): a steeper 12.4 deg kicker (was 8.5), the far span 2 m lower, a longer sagging landing
 const H = LIPA * RAMP / 2;   // heave at the lip (1.2 m): y = H * x^2 over the ramp, slope LIPA at the lip
 const HUMP = null;   // [cjump] the Hump (a smooth buckled-deck kicker: { at: 56, up: 14, down: 12, h: 0.9 }) is off: the straight's jump is the broken overpass
 
@@ -49,7 +49,7 @@ export function sculptBridgeJump(tr) {
   }
   // where a car that fell through is put back (game.js: 14 m before sR, rolling at 13 m/s): ~110 m before the heave, still on
   // the straight, so the next try can build the speed again
-  const sR = Math.max(J.s0 + 20, iR * ds - 96);
+  const sR = Math.max(J.s0 + 20, iR * ds - 170);   // [isl5] further back (was 96 m): the wider gap needs ~105 km/h at the lip
   tr.holes = [{ s0: iT * ds, s1: iL * ds, i0: iT, i1: iL, sR, back: iR * ds - 40 }];
   // [cjump] THE HUMP, earlier on the straight: the deck buckled up over a failed bearing, a smooth kicker with a sharp crest
   // (0.9 m, 7.4 deg on the way up) and a fall back to the deck line. No gap: at any speed it is safe; from ~45 km/h the car
@@ -65,7 +65,7 @@ export function sculptBridgeJump(tr) {
     tr.hump = { s0: iH * ds, sC: (iH + nU) * ds, s1: (iH + nU + nD) * ds, h: HUMP.h };
   }
   const b = tr.bounds; if (b) for (let i = Math.min(iR, iH); i <= iE; i++) { b.minY = Math.min(b.minY, tr.py[i]); b.maxY = Math.max(b.maxY, tr.py[i]); }
-  tr.jump = { sR: iR * ds, sT: iT * ds, sL: iL * ds, lipY: tr.py[iT], landY: tr.py[iL], angle: LIPA, gap: GAP };
+  tr.jump = { sR: iR * ds, sT: iT * ds, sL: iL * ds, lipY: tr.py[iT], landY: tr.py[iL], angle: LIPA, gap: GAP, landLen: LANDL + EASE };   // [isl5] landLen: the landing slope (game.js landingScore)
   return tr.jump;
 }
 

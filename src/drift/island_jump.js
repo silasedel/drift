@@ -54,7 +54,7 @@ export function sculptJump(tr) {
   // ~80 m before the lip, so the next attempt can reach the speed again
   tr.holes = [{ s0: iT * ds, s1: iL * ds, i0: iT, i1: iL, sR: Math.max(J.s0 + 14, sR - RUNUP + 14), back: sR - 40 }];
   let b = tr.bounds; for (let i = iR; i <= iE; i++) { b.minY = Math.min(b.minY, tr.py[i]); b.maxY = Math.max(b.maxY, tr.py[i]); }
-  tr.jump = { sR, sT: iT * ds, sL: iL * ds, lipY: tr.py[iT], landY: tr.py[iL], angle: LIPA, gap: GAP };
+  tr.jump = { sR, sT: iT * ds, sL: iL * ds, lipY: tr.py[iT], landY: tr.py[iL], angle: LIPA, gap: GAP, landLen: LANDL + EASE };   // [isl5] landLen: the landing slope (game.js landingScore)
   return tr.jump;
 }
 

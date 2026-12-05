@@ -859,9 +859,9 @@ export class Game {
     if (T.t < 0.4) return;
     this._jls = null;
     const us = sc.lastS != null ? sc.lastS + sc.sOff : null; if (us == null || us < sc.maxS - 3 || (this._jlsAt != null && us < this._jlsAt + 150)) return;   // new ground only, once per jump
-    const sL = J.sL - J.sT, ramp = T.rel > sL - 1 && T.rel < sL + 52;   // the landing slope runs ~48 m past the crack's far edge, then the flat
+    const sL = J.sL - J.sT, LL = J.landLen || 48, ramp = T.rel > sL - 1 && T.rel < sL + LL + 4;   // [isl5] the landing slope (Volcano Island 48 m, Night City's broken overpass 36 m), then the flat
     let pts = 0, text = '';
-    const top = T.rel > sL - 1 && T.rel < sL + 24;   // [isl5] round 5: PERFECT = first contact on the top half of the landing slope (32 + 16 m), CLEAN = anywhere else on the ramp; no crash or reset either way
+    const top = T.rel > sL - 1 && T.rel < sL + LL / 2;   // [isl5] round 5: PERFECT = first contact on the top half of the landing slope (32 + 16 m), CLEAN = anywhere else on the ramp; no crash or reset either way
     if (top) { pts = 1100; text = 'PERFECT LANDING'; } else if (ramp) { pts = 550; text = 'CLEAN LANDING'; }
     this.lastLanding = { rel: +T.rel.toFixed(1), hit: +T.hit.toFixed(2), err: +(T.err / D2R).toFixed(1), settled: T.settled, pts };   // (dev rigs read it)
     if (!pts) return;
