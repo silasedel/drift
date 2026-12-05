@@ -649,7 +649,7 @@ const song = (file, loopStart, loopEnd, extra) => ({ file, loopStart, loopEnd, g
 //   menu -16.5 · garage -15.7 · lot -16.0 · airfield -16.7 · harbor -15.8 · valley -17.6 · heights -15.9 · coast -15.6
 //   redrock -16.0 · city -15.3 · sakura -15.3 · island -15.8 · ring -16.0   (true peaks -1.2 to -6.1 dBTP: headroom kept)
 // [music] heights (Glacier Pass) -4 dB under its loudness match: the user found it too loud
-const SONG_DB = { menu: 0.5, garage: -0.3, lot: 0, airfield: 0.7, harbor: -0.2, valley: 1.6, heights: -4.1, coast: -0.4, redrock: 0, city: -0.7, sakura: -0.7, island: -0.2, ring: 0 };
+const SONG_DB = { menu: 0.5, garage: -0.3, lot: 0, airfield: 0.7, harbor: -0.2, valley: 1.6, heights: -4.1, coast: -0.4, redrock: 0, city: -0.7, sakura: -0.7, island: -0.2, ring: 0, vine: 0, highland: -0.3, pg: -0.2 };   // [music] Dec 5 loops: vine -16.0 · highland -15.7 · pg -15.8
 const MUSIC_LISTS = {
   menu: [song('music_menu', 10.1998, 47.1229, { hitOffset: 0.9691, bpm: 130 })],   // Future Chillout Beat: 20 bars on the downbeat grid
   garage: [song('music_garage', 11.2967, 160.63)],      // Let It Flow - Scientific
@@ -664,9 +664,11 @@ const MUSIC_LISTS = {
   sakura: [song('music_sakura', 37.3309, 127.6838)],    // ZISO - Thank God You Left
   island: [song('music_island', 25.2076, 114.5869)],    // Takiti - Lawd Ito
   ring: [song('music_ring', 0, 0)],                     // Ben Elson - Callisto 8 (whole song)
+  vine: [song('music_vine', 9.7797, 120.0402)],         // California Sunset - OTE (68 bars at 148, user's pick Dec 5)
+  highland: [song('music_highland', 69.2809, 149.2809)], // Skywards - Aiyo (44 bars at 132, user's pick Dec 5)
+  pg: [song('music_pg', 16.2722, 157.1417)],            // Hype Stickers - Dusty Decks (54 bars at 92, user's pick Dec 5)
   circuit: [], cota: [], outback: [],   // [outback]                                // no music: lap times, engine and ambience
 };
-MUSIC_LISTS.pg = MUSIC_LISTS.lot;   // [pg] the Proving Ground reuses the practice song (The Lot's)
 // [intro] title-drop sting (startMenuMusic sting: true): intro_whoosh is loudest INTRO_PEAK s in, intro_boom hits at once
 const INTRO_STING = ['intro_whoosh', 'intro_boom'], INTRO_PEAK = 0.455;
 // slot level before the Music volume: driving sits lower so the engine stays on top

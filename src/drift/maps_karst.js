@@ -38,7 +38,7 @@ const karstRail = (side, s, fall, tr) => {
 export function defineKarst(MAPS) {
   const base = MAPS.sakura;
   return {
-    id: 'karst', name: 'KARST PEAKS', sub: 'Misty pillar mountain road', difficulty: 'EXTREME', song: null, like: 'sakura', audioLike: 'heights', backdrop: 'none',
+    id: 'karst', name: 'KARST PEAKS', sub: 'Misty pillar mountain road', difficulty: 'EXTREME', song: null, like: 'sakura', audioLike: 'heights', backdrop: 'karst',   // [art] the user's strip (backdrop.js)
     respawnOff: { far: 16, time: 1.4 },
     env: { ...base.env },
     biome: { ...base.biome, warp: 0.08, wallRough: 8, terraceH: 12, mtnAmp: 0, rimFar: 150, sea: null,
