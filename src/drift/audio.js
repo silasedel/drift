@@ -1680,7 +1680,18 @@ export class DriftAudio {
     T.sprayG = this._gain(0, this.tireBus);
     T.noise.connect(this._biquad('highpass', 3200, 0.5, this._gain(0.5, T.sprayG)));
     T.amb.connect(this._biquad('bandpass', 1100, 0.6, this._gain(0.55, T.sprayG)));
+    // [water] standing water under the tires (fx/puddles.js -> setWater): the wash and slosh of the tread through it, the
+    // fine hiss of the spray at speed, and a slap as a tire goes in
+    T.waterG = this._gain(0, this.tireBus);
+    T.noise.connect(this._biquad('bandpass', 650, 0.7, this._gain(0.8, T.waterG)));
+    T.amb.connect(this._biquad('lowpass', 320, 0.8, this._gain(0.6, T.waterG)));
+    T.waterH = this._gain(0, this.tireBus);
+    T.noise.connect(this._biquad('highpass', 2600, 0.6, this._gain(0.5, T.waterH)));
   }
+
+  /** [water] fx/puddles.js, every frame on a map with standing water: level 0..1 (water under the tires x speed), speed
+   *  (m/s), entry 0..1 (a tire has just gone into the water: the slap). Muted like everything else under ?mute. */
+  setWater(level, speed, entry) { this._water = +level || 0; this._waterV = +speed || 0; if (entry > 0.12) this._waterIn = Math.max(this._waterIn || 0, entry); }
 
   // ---------------------------------------------------------------- per-frame update (allocation-free)
   _setp(c, i, p, v, tc) {   // _set against a private cache (the recorded-engine bands)
@@ -1879,6 +1890,12 @@ export class DriftAudio {
     // wet tarmac: spray grows with speed, more when the tires are sliding through it
     const savg = (fl + fr + rl + rr) * 0.25;
     this._set(SPRAY_G, T.sprayG.gain, wet * tar * (Math.pow(clamp(v / 32, 0, 1.2), 1.6) * 0.12 + savg * vf * 0.09) * K.spray * sy, 0.1);
+    if (T.waterG) {   // [water] puddles: wash + slosh with the water and the speed, a hiss at speed, a slap on the way in
+      const wl = this._water || 0, wv = clamp((this._waterV || 0) / 25, 0, 1.3), c = this._wc || (this._wc = new Float32Array([UNSET, UNSET]));
+      const slap = this._waterIn || 0; this._waterIn = 0;
+      this._setp(c, 0, T.waterG.gain, (wl * (0.3 + 0.5 * wv) + slap * 0.55) * K.spray, slap ? 0.012 : 0.07);
+      this._setp(c, 1, T.waterH.gain, wl * wv * wv * 0.28 * K.spray, 0.08);
+    }
     // kerb rumble: wheels on the ridges, pitch from ground speed
     const nk = cnt[5];
     if (nk) {

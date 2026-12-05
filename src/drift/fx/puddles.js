@@ -1,30 +1,43 @@
-// DRIFT WORLD — standing water: the puddles a wet map's road shader draws (the lot) and what the tires do to them.
+// DRIFT WORLD — standing water: the puddles a road shader draws (the wet lot, Harbor Yard's quay, Highland, Karst) and
+// what the tires do to them. [water] rebuilt: every map that draws puddles splashes, crisp full-resolution water instead
+// of soft low-resolution puffs, slicker in the water, per-tire wetness after it (grip, wet tracks, wet skid streaks,
+// tread spray), a splash sound.
 //
 //   const P = new Puddles(game, stage);      // DriftFX makes one (stage = the soft-particle FX stage, or null)
-//   P.setMap(road);                          // on when the road draws standing water (road uniform uWet > 0.05)
+//   P.setMap(road, env);                     // on whenever the road draws standing water (road uniform uWet > 0.01, the
+//                                            // same test as the shader's `step(0.01, uWet)`); env.damp: the whole road wet
 //   P.update(dt, live);                      // once per frame, after the car moved
 //
 //   puddleAt(road, uWet, x, z, hint, out)    the same standing-water mask the road shader draws (road.js, `wetM`), on
 //                                            the CPU: out.mask 0..1 (water on the surface), out.depth 0..1 (how far into
 //                                            the patch, i.e. how deep), out.water = mask x depth share (what a tire meets)
 //   spray   GPU particles, stateless: each one is written once at birth (position, velocity, drag, kind) and the vertex
-//           shader flies it in closed form (gravity + air drag + wind). One instanced draw on the FX stage (soft against
-//           the scene depth), lit by the sun, the map's nearest lamps, the car's head and tail lamps (forward scatter:
-//           a drop between you and a lamp flares). Kinds:
-//             DROP   1-6 mm drops, a streak one shutter long, that fall back and end where they land (and ring the water)
-//             SHEET  torn fragments of the water sheet thrown out of the contact patch, translucent, short-lived
-//             MIST   the fine spray at speed: soft puffs that hang, grow and drift in the wake
-//           Per wheel: a sheet fanned sideways and back out of the contact patch (both sides, mostly outboard), a rooster
-//           tail of drops off the back of the tire at speed (tread water, more with wheelspin), a lateral wall thrown in the
-//           slide direction when the tire is sliding sideways through the water, mist above ~50 km/h. Amount follows the
-//           depth of the water under the tire, the wheel's speed and its slip; a budget caps it (quality tier, LOW smoke).
+//           shader flies it in closed form (gravity + air drag + wind). Two pools:
+//             drops  DROP (1-5 mm beads, a streak one shutter long) and SHEET (torn fragments of the water sheet, thin and
+//                    translucent) in the MAIN scene at full resolution, depth tested against the scene. (On the FX stage,
+//                    a third of the screen's resolution on medium, millimetre drops came out as soft blobs: the "big,
+//                    low-resolution clouds" and the white "confetti" the user saw.)
+//             mist   MIST, the fine spray at speed only: small faint puffs on the FX stage (soft against the scene), gone
+//                    in about half a second; never a cloud.
+//           Lit by the sun, the map's nearest lamps and the car's head and tail lamps (forward scatter).
+//           Per wheel in the water, all from the depth under the tire, its speed and its slip: the crown splash (sheet and
+//           drops fanned out of both sides of the contact patch, mostly outboard), the rooster tail (tread water off the
+//           back of the tire at speed, higher with wheelspin), the wall a sliding tire bulldozes sideways, mist at speed.
+//           After the water a wet tire still flings drops off its tread for a second or two at speed.
 //   field   one half-float texture around the car (R water height, G last height, B wetness of the tire tracks), stepped
-//           every frame on the GPU: the wheels push a bow wave through the puddle, falling drops and rain ring it, the
-//           ripples spread and die out (wave equation); the tracks a wet tire lays on dry tarmac dry out over ~10 s.
-//           The road shader reads it (road.js `tWetField`): ripples bend the puddle's mirror, the tracks are darker and
-//           glossier than the damp road round them and break up as they dry.
-//   grip    a tire in standing water loses 10-25% of its friction (depth, speed: aquaplaning starts), a little while it is
-//           still wet after: written to veh.wetGrip[i], a pure scale on that wheel's friction in vehicle.js.
+//           every frame on the GPU: each tire drags a bow wave through the puddle (a moving source: a continuous wake, not
+//           a row of dents), falling drops ring it, the ripples spread and die out (wave equation); the tracks a wet tire
+//           lays on dry tarmac evaporate over ~10-20 s. The road shader reads it (road.js `tWetField`): ripples bend the
+//           puddle's mirror, the tracks are darker and glossier than the tarmac and break up as they dry, high stones first.
+//   tires   per tire: `wet` (the tire is wet: rises in the water, dries in ~3-8 s of driving, faster sliding and hot) and
+//           `film` (water held in the tread: gone within ~10-15 m of rolling; it lays the wet prints). A car that clips a
+//           puddle with one side has only that side wet.
+//   grip    veh.wetGrip[i], a pure scale on that wheel's friction in vehicle.js: ~0.78-0.85 in standing water (deeper and
+//           faster is less), mild partial aquaplaning above ~70-100 km/h on deep water (never below 0.66), and while the
+//           tire is still wet after, up to 10% less, blending back to dry as it dries. Dry roads never touch it.
+//   skids   game.skids.wet = the tires' wetness: a wet tire's skid mark is a thin, smooth, light trace (little rubber);
+//           the dark glossy streak beside it is the field's, and it evaporates.
+//   sound   game.audio.setWater(level, speed, entry): the splash / hiss layer in audio.js.
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 import { FX_SOFT_GLSL, streamBuffer, streamUpload } from './stage.js';
@@ -66,29 +79,32 @@ export function puddleAt(road, uWet, x, z, hint, out = {}) {
 }
 
 // ---------------------------------------------------------------------------------------------- the water field (GPU)
-const IMP = 16;
+// [water] sources are capsules (from where the tire was last frame to where it is), so a moving tire draws a continuous bow
+// wave and wake instead of a row of round dents one frame apart
+const IMP = 16, SEG = 8;
 const FIELD_VS = /* glsl */`varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
 const FIELD_FS = /* glsl */`
   precision highp float;
   uniform sampler2D tPrev; uniform vec2 uShift; uniform float uTexel, uK, uKeep, uDecay;
-  uniform vec4 uWin;                       // centre x, centre z, size (m)
-  uniform vec4 uImp[${IMP}]; uniform int uImpN;   // x, z, radius, push (- = down)
-  uniform vec4 uSegA[4]; uniform vec4 uSegB[4];   // (ax, az, bx, bz), (half width, wet at a, wet at b, on)
+  uniform vec4 uWin;                              // centre x, centre z, size (m)
+  uniform vec4 uImpA[${IMP}]; uniform vec4 uImpB[${IMP}]; uniform int uImpN;   // (ax, az, bx, bz), (radius, push (- = down))
+  uniform vec4 uSegA[${SEG}]; uniform vec4 uSegB[${SEG}];   // (ax, az, bx, bz), (half width, wet at a, wet at b, on)
   varying vec2 vUv;
   vec4 rd(vec2 uv) { uv += uShift; if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return vec4(0.0); return texture2D(tPrev, uv); }
+  float segD(vec2 p, vec2 a, vec2 b, out float t) { vec2 pa = p - a, ba = b - a; t = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-6), 0.0, 1.0); return length(pa - ba * t); }
   void main() {
     vec4 c = rd(vUv);
     float h = c.r, hp = c.g;
     float lap = rd(vUv + vec2(uTexel, 0.0)).r + rd(vUv - vec2(uTexel, 0.0)).r + rd(vUv + vec2(0.0, uTexel)).r + rd(vUv - vec2(0.0, uTexel)).r - 4.0 * h;
     float hn = (h + (h - hp) * uKeep + uK * lap) * 0.996;
     vec2 wp = uWin.xy + (vUv - 0.5) * uWin.z;
-    for (int i = 0; i < ${IMP}; i++) { if (i >= uImpN) break; vec4 I = uImp[i]; vec2 d = wp - I.xy; hn += I.w * exp(-dot(d, d) / (I.z * I.z)); }
+    float t;
+    for (int i = 0; i < ${IMP}; i++) { if (i >= uImpN) break; vec4 A = uImpA[i], B = uImpB[i]; float d = segD(wp, A.xy, A.zw, t); hn += B.y * exp(-d * d / (B.x * B.x)); }
     float wet = c.b * uDecay;
-    for (int i = 0; i < 4; i++) {
+    for (int i = 0; i < ${SEG}; i++) {
       vec4 A = uSegA[i], B = uSegB[i]; if (B.w < 0.5) continue;
-      vec2 pa = wp - A.xy, ba = A.zw - A.xy; float t = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-6), 0.0, 1.0);
-      float d = length(pa - ba * t);
-      wet = max(wet, mix(B.y, B.z, t) * (1.0 - smoothstep(B.x * 0.6, B.x + 0.02, d)));
+      float d = segD(wp, A.xy, A.zw, t);
+      wet = max(wet, mix(B.y, B.z, t) * (1.0 - smoothstep(B.x * 0.65, B.x + 0.015, d)));
     }
     gl_FragColor = vec4(clamp(hn, -1.0, 1.0), h, wet, 1.0);
   }`;
@@ -99,11 +115,11 @@ class WetField {
     const o = { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, stencilBuffer: false, generateMipmaps: false, wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping };
     this.rt = [new THREE.WebGLRenderTarget(res, res, o), new THREE.WebGLRenderTarget(res, res, o)]; this.cur = 0;
     for (const t of this.rt) t.texture.name = 'WetField';
+    const V4 = (n) => Array.from({ length: n }, () => new THREE.Vector4());
     this.uniforms = {
       tPrev: { value: null }, uShift: { value: new THREE.Vector2() }, uTexel: { value: 1 / res }, uK: { value: 0.03 }, uKeep: { value: 0.99 }, uDecay: { value: 1 },
-      uWin: { value: new THREE.Vector4(0, 0, size, 0) }, uImpN: { value: 0 },
-      uImp: { value: Array.from({ length: IMP }, () => new THREE.Vector4()) },
-      uSegA: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, uSegB: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) },
+      uWin: { value: new THREE.Vector4(0, 0, size, 0) }, uImpN: { value: 0 }, uImpA: { value: V4(IMP) }, uImpB: { value: V4(IMP) },
+      uSegA: { value: V4(SEG) }, uSegB: { value: V4(SEG) },
     };
     this.quad = new FullScreenQuad(new THREE.ShaderMaterial({ vertexShader: FIELD_VS, fragmentShader: FIELD_FS, uniforms: this.uniforms, depthTest: false, depthWrite: false, toneMapped: false }));
     this.cx = 0; this.cz = 0; this.nImp = 0; this.nSeg = 0; this._fresh = true;
@@ -117,18 +133,19 @@ class WetField {
     this.uniforms.uShift.value.set(this._fresh ? 9 : (nx - this.cx) / this.size, this._fresh ? 9 : (nz - this.cz) / this.size);   // fresh: read nothing (all zero)
     this.cx = nx; this.cz = nz; this._fresh = false;
   }
-  impulse(x, z, radius, push) {
-    if (this.nImp >= IMP) return; const r = Math.max(radius, this.texel * 0.8);
-    if (Math.abs(x - this.cx) > this.size * 0.5 || Math.abs(z - this.cz) > this.size * 0.5) return;
-    this.uniforms.uImp.value[this.nImp++].set(x, z, r, push);
+  /** A source swept from (ax, az) to (bx, bz) (a point when they are the same): radius (m), push (- = down). */
+  impulse(ax, az, bx, bz, radius, push) {
+    if (this.nImp >= IMP) return; const r = Math.max(radius, this.texel * 0.8), H = this.size * 0.5;
+    if (Math.abs(bx - this.cx) > H || Math.abs(bz - this.cz) > H) return;
+    const k = this.nImp++; this.uniforms.uImpA.value[k].set(ax, az, bx, bz); this.uniforms.uImpB.value[k].set(r, push, 0, 0);
   }
-  track(ax, az, bx, bz, halfW, wa, wb) { if (this.nSeg >= 4) return; const k = this.nSeg++; this.uniforms.uSegA.value[k].set(ax, az, bx, bz); this.uniforms.uSegB.value[k].set(Math.max(halfW, this.texel * 0.75), wa, wb, 1); }
+  track(ax, az, bx, bz, halfW, wa, wb) { if (this.nSeg >= SEG) return; const k = this.nSeg++; this.uniforms.uSegA.value[k].set(ax, az, bx, bz); this.uniforms.uSegB.value[k].set(Math.max(halfW, this.texel * 0.75), wa, wb, 1); }
   step(dt) {
     const U = this.uniforms, h = Math.min(Math.max(dt, 1 / 240), 1 / 30), c = 0.75;          // ripple speed in a centimetre of water (m/s)
     U.uK.value = Math.min(0.45, (c * h / this.texel) ** 2); U.uKeep.value = Math.exp(-h * 2.4);   // a ring is gone in ~1.5 s
-    U.uDecay.value = Math.exp(-h / 4.2);                                                         // tracks: e-fold ~4 s, gone by ~12 s
+    U.uDecay.value = Math.exp(-h / 5.5);                                                         // [water] tracks: e-fold 5.5 s, the last of them gone by ~15-20 s
     U.uWin.value.set(this.cx, this.cz, this.size, 0); U.uImpN.value = this.nImp;
-    for (let k = this.nSeg; k < 4; k++) U.uSegB.value[k].w = 0;
+    for (let k = this.nSeg; k < SEG; k++) U.uSegB.value[k].w = 0;
     U.tPrev.value = this.rt[this.cur].texture;
     const r = this.r, prev = r.getRenderTarget(), ac = r.autoClear; r.autoClear = false;
     this.cur ^= 1; r.setRenderTarget(this.rt[this.cur]); this.quad.render(r); r.setRenderTarget(prev); r.autoClear = ac;
@@ -139,14 +156,12 @@ class WetField {
 }
 
 // ---------------------------------------------------------------------------------------------- spray (GPU particles)
-export const DROP = 0, SHEET = 1, MIST = 2, SPRAY = 3;
+export const DROP = 0, SHEET = 1, MIST = 2;
 const STRIDE = 12;   // x y z birth | vx vy vz life | size kind drag groundY
 const LAMPS = 4, SPOTS = 4;
 // kinds: DROP  a drop a few mm across: a short, round, slightly blurred bead (one fraction of a shutter long)
-//        SHEET a torn fragment of the water sheet, translucent
-//        MIST  the finest spray: big faint puffs that hang in the wake
-//        SPRAY the body of the spray: soft, semi-opaque white puffs, fewer and larger than drops, that together read as a
-//              volume (the rooster tail, the fan off the tire, the wall a sliding tire throws)
+//        SHEET a torn fragment of the water sheet: a thin translucent streak along its flight
+//        MIST  the finest spray at speed: small faint puffs that hang a moment in the wake (FX stage only)
 const SP_VERT = /* glsl */`
   attribute vec4 a0; attribute vec4 a1; attribute vec4 a2;
   uniform float uTime, uShutter, uGain; uniform vec2 uPx; uniform vec3 uWind;
@@ -162,41 +177,39 @@ const SP_VERT = /* glsl */`
     vUv = uv * 2.0 - 1.0; vKind = kind; vZ = 1.0; vSoft = 0.1;
     if (age < 0.0 || age >= life) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vCol = vec4(0.0); return; }
     float seed = hsh(dot(a0.xyz, vec3(12.9898, 78.233, 37.719)) + a0.w * 91.31);
-    float spray = step(2.5, kind), mist = step(1.5, kind) * (1.0 - spray), soft = mist + spray, sheet = step(0.5, kind) * (1.0 - soft);
-    float k = a2.z, gm = mix(mix(1.0, 0.035, mist), 0.3, spray);
-    vec3 vt = uWind * mix(0.3, 1.0, soft) + vec3(0.0, -9.81 * gm, 0.0) / k;           // terminal velocity
+    float mist = step(1.5, kind), sheet = step(0.5, kind) * (1.0 - mist);
+    float k = a2.z, gm = mix(1.0, 0.035, mist);
+    vec3 vt = uWind * mix(0.3, 1.0, mist) + vec3(0.0, -9.81 * gm, 0.0) / k;           // terminal velocity
     float e = exp(-k * age);
     vec3 p = a0.xyz + vt * age + (a1.xyz - vt) * (1.0 - e) / k;
     vec3 vel = vt + (a1.xyz - vt) * e;
-    float size = a2.x * (1.0 + age * (sheet * 1.0 + mist * 1.6 + spray * 0.9));   // [spray] puffs grow less: they read as clouds
-    if (soft > 0.5) p.y = max(p.y, a2.w + size * 0.3);
-    else if (p.y < a2.w) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vCol = vec4(0.0); return; }   // landed
+    float size = a2.x * (1.0 + age * (sheet * 0.8 + mist * 1.6));
+    if (mist > 0.5) p.y = max(p.y, a2.w + size * 0.3);
+    else if (p.y < a2.w) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vCol = vec4(0.0); return; }   // landed: gone (no specks lying on the road)
     vec3 a = (viewMatrix * vec4(p, 1.0)).xyz;
     float z = max(-a.z, 0.05);
     float w = max(size * (kind < 0.5 ? 2.2 : 1.0), uPx.x * z);                     // a drop's quad holds its soft rim
-    // [perf] soft puffs are fill: none right against the lens, faded in from 2 m, and never more than ~1/10 of the view tall
-    if (soft > 0.5 && z < 0.8) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vCol = vec4(0.0); return; }
-    if (soft > 0.5) w = min(w, 0.07 * z);
+    // [perf] mist is fill: none right against the lens, and never more than ~1/14 of the view tall
+    if (mist > 0.5 && z < 0.8) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vCol = vec4(0.0); return; }
+    if (mist > 0.5) w = min(w, 0.05 * z);
     vec2 q = position.xy;                                                              // -0.5..0.5
     vec3 pos;
-    if (soft > 0.5) {
-      // round, a little drawn out along the motion while the puff is fast (spray), turned at random
-      vec3 b = (viewMatrix * vec4(p - vel * 0.05 * spray, 1.0)).xyz; vec2 m = b.xy - a.xy; float l = length(m);
-      float ang = seed * 6.2831; vec2 dir = l > 1e-4 ? m / l : vec2(cos(ang), sin(ang));
-      vec2 qq = vec2(q.x * (1.0 + min(l / max(w, 1e-3), 1.5)), q.y) * w * 2.0;
-      pos = a + vec3(dir * qq.x + vec2(-dir.y, dir.x) * qq.y, 0.0) - vec3(m * 0.5, 0.0);
+    if (mist > 0.5) {
+      float ang = seed * 6.2831; vec2 dir = vec2(cos(ang), sin(ang));
+      vec2 qq = q * w * 2.0;
+      pos = a + vec3(dir * qq.x + vec2(-dir.y, dir.x) * qq.y, 0.0);
     } else {
-      vec3 b = (viewMatrix * vec4(p - vel * uShutter * (sheet > 0.5 ? 1.6 : 0.45), 1.0)).xyz;   // a short blur, not a spark's streak
+      vec3 b = (viewMatrix * vec4(p - vel * uShutter * (sheet > 0.5 ? 1.4 : 0.5), 1.0)).xyz;   // a short blur, not a spark's streak
       vec3 ax = b - a; float l = length(ax.xy); vec2 dir = l > 1e-5 ? ax.xy / l : vec2(1.0, 0.0);
       pos = a + ax * (q.x + 0.5) + vec3(dir * (q.x * w), 0.0) + vec3(vec2(-dir.y, dir.x) * (q.y * w), 0.0);
     }
     gl_Position = projectionMatrix * vec4(pos, 1.0);
-    vZ = -pos.z; vSoft = 0.04 + 0.06 * sheet + 0.66 * mist + 0.35 * spray;
+    vZ = -pos.z; vSoft = 0.04 + 0.06 * sheet + 0.5 * mist;
     // light: sky / ground fill, the sun, the nearest lamps, the head lamps; all through the water's phase function.
     // A drop is a lens: it shows the bright sky and surroundings refracted, so it reads clear-white even in shade.
     vec3 V = normalize(cameraPosition - p);
-    float g = mix(0.72, 0.6, soft), iso = mix(0.35, 0.5, soft);
-    vec3 L = uAmb * (1.6 + 0.4 * soft);
+    float g = mix(0.72, 0.6, mist), iso = mix(0.35, 0.5, mist);
+    vec3 L = uAmb * (1.4 + 0.4 * mist);
     L += uSunCol * (iso + (1.0 - iso) * ph(dot(-uSunDir, V), g));
     for (int i = 0; i < ${LAMPS}; i++) {
       if (i >= uLampN) break;
@@ -215,13 +228,13 @@ const SP_VERT = /* glsl */`
     // the tail lamps only tint: a red rim at most a fifth as bright as everything else lighting the water
     float lum = dot(L, vec3(0.3, 0.5, 0.2)), lt = dot(Lt, vec3(0.3, 0.5, 0.2));
     L += Lt * min(1.0, 0.2 * lum / max(lt, 1e-4));
-    vec3 alb = mix(vec3(0.95, 0.97, 1.0), vec3(0.88, 0.91, 0.95), mist);
-    // alpha: a drop is nearly opaque (a lens), sheet fragments thin, mist faint, spray semi-opaque; fade in fast, out at the end
-    float a0v = (0.85 * (1.0 - sheet - soft) + 0.24 * sheet + 0.045 * mist + 0.26 * spray) * (0.65 + 0.7 * seed);
-    float fade = smoothstep(0.0, 0.02 + 0.16 * mist + 0.05 * spray, age) * (soft > 0.5 ? pow(1.0 - age / life, mix(1.4, 1.1, spray)) : 1.0 - smoothstep(0.6, 1.0, age / life));
-    if (soft < 0.5) a0v *= min(1.0, w / (uPx.x * z) * (kind < 0.5 ? 0.6 : 1.0));         // thinner than a pixel and a bit: dimmed, not widened
-    float glint = kind < 0.5 ? 1.0 + 2.0 * pow(hsh(seed * 71.3 + floor(uTime * 20.0 + seed * 7.0)), 10.0) : 1.0;   // a drop catches the light as it tumbles
-    if (soft > 0.5) a0v *= smoothstep(0.8, 2.2, z);
+    vec3 alb = mix(vec3(0.92, 0.95, 1.0), vec3(0.86, 0.89, 0.93), mist);
+    // alpha: a drop is nearly opaque (a lens), sheet fragments thin, mist faint; fade in fast, out at the end
+    float a0v = (0.8 * (1.0 - sheet - mist) + 0.3 * sheet + 0.05 * mist) * (0.6 + 0.8 * seed);
+    float fade = smoothstep(0.0, 0.02 + 0.12 * mist, age) * (mist > 0.5 ? pow(1.0 - age / life, 1.3) : 1.0 - smoothstep(0.65, 1.0, age / life));
+    if (mist < 0.5) a0v *= min(1.0, w / (uPx.x * z) * (kind < 0.5 ? 0.7 : 1.0));         // thinner than a pixel and a bit: dimmed, not widened
+    float glint = kind < 0.5 ? 1.0 + 2.5 * pow(hsh(seed * 71.3 + floor(uTime * 20.0 + seed * 7.0)), 10.0) : 1.0;   // a drop catches the light as it tumbles
+    if (mist > 0.5) a0v *= smoothstep(0.8, 2.2, z);
     vCol = vec4(L * alb * glint * uGain, a0v * fade);
   }`;
 const SP_FRAG = /* glsl */`
@@ -232,16 +245,16 @@ const SP_FRAG = /* glsl */`
     if (r2 > 1.0 || vCol.a <= 0.0) discard;
     float sh;
     if (vKind < 0.5) sh = exp(-(vUv.x * vUv.x * 2.2 + vUv.y * vUv.y) * 3.2) * (1.0 - r2);           // a soft round bead
-    else if (vKind < 1.5) sh = exp(-vUv.y * vUv.y * 2.2) * (1.0 - smoothstep(0.15, 1.0, abs(vUv.x)));
-    else if (vKind < 2.5) sh = exp(-r2 * 3.0) * (1.0 - r2);
-    else { float n = fract(sin(dot(floor((vUv + 1.0) * 3.0), vec2(12.9898, 78.233))) * 43758.5453); sh = exp(-r2 * 2.4) * (1.0 - r2) * (0.8 + 0.2 * n); }   // spray: denser core, broken edge
+    else if (vKind < 1.5) sh = exp(-vUv.y * vUv.y * 2.6) * (1.0 - smoothstep(0.2, 1.0, abs(vUv.x)));   // a torn sheet: a tapered streak
+    else sh = exp(-r2 * 3.0) * (1.0 - r2);
     float a = vCol.a * sh * fxSoft(vZ, vSoft);
     if (a < 0.002) discard;
     gl_FragColor = vec4(vCol.rgb * a, a);
   }`;
 
 class Spray {
-  constructor(scene, stage, max) {
+  /** stage: draw on the soft FX stage (mist), or null: the main scene at full resolution (drops, sheet) */
+  constructor(scene, stage, max, name) {
     this.scene = scene; this.stage = stage; this.max = max;
     this.data = new Float32Array(max * STRIDE); this.buf = new Float32Array(max * STRIDE);
     this.head = 0; this.tail = 0; this.count = 0; this.live = 0;
@@ -264,12 +277,12 @@ class Spray {
       blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
     });
     const m = this.mesh = new THREE.Mesh(geo, this.material);
-    m.name = 'FxPuddleSpray'; m.frustumCulled = false; m.renderOrder = 27; m.matrixAutoUpdate = false;
+    m.name = name || 'FxPuddleSpray'; m.frustumCulled = false; m.renderOrder = 27; m.matrixAutoUpdate = false;
     m.onBeforeRender = (renderer, sc, camera) => {
       const h = renderer.getRenderTarget() ? renderer.getRenderTarget().height : renderer.domElement.height;
-      this.uniforms.uPx.value.x = (2 * 1.3 / h) / camera.projectionMatrix.elements[5];
+      this.uniforms.uPx.value.x = (2 * 1.15 / h) / camera.projectionMatrix.elements[5];
     };
-    if (stage) { stage.add(m); stage.adopt(this.material); } else scene.add(m);
+    if (stage) { stage.add(m); stage.adopt(this.material); } else { m.userData.fxMainOnly = true; scene.add(m); }   // main view only (not in the probe / mirror)
   }
   /** One particle, born now (time t). */
   add(t, kind, x, y, z, vx, vy, vz, size, life, drag, groundY) {
@@ -281,8 +294,8 @@ class Spray {
   }
   update(t) {
     const D = this.data, N = this.max;
-    // the live span is the ring from tail to head; drop the dead ones off the old end (a long-lived puff can keep a few
-    // dead drops in the span a little longer: the vertex shader culls them)
+    // the live span is the ring from tail to head; drop the dead ones off the old end (a longer-lived one can keep a few
+    // dead ones in the span a little longer: the vertex shader culls them)
     while (this.count > 0) { const o = this.tail * STRIDE; if (D[o + 3] + D[o + 7] > t) break; this.tail = (this.tail + 1) % N; this.count--; }
     const n = this.count; this.live = n; this.geometry.instanceCount = n;
     if (!n) return;
@@ -297,14 +310,24 @@ class Spray {
 }
 
 // ---------------------------------------------------------------------------------------------- the director
-// per renderer tier: particle pool, new particles per frame at most, emission scale, field resolution and size (m)
+// per renderer tier: drop pool, mist pool, new particles per frame at most, emission scale, field resolution and size (m)
+// [water] the field is finer (5.5 cm texels on medium, was 10 cm): tire-wide tracks and the bow wave are no longer blobs
 const TIER = {
-  low: { max: 3000, cap: 140, q: 0.4, res: 512, size: 64 },
-  medium: { max: 6000, cap: 300, q: 0.65, res: 768, size: 80 },
-  high: { max: 9000, cap: 460, q: 0.85, res: 1024, size: 96 },
-  ultra: { max: 11000, cap: 560, q: 1.0, res: 1024, size: 96 },
+  low: { max: 2500, mist: 300, cap: 120, q: 0.45, res: 512, size: 44 },
+  medium: { max: 5000, mist: 500, cap: 230, q: 0.7, res: 1024, size: 56 },
+  high: { max: 7000, mist: 700, cap: 320, q: 0.85, res: 1024, size: 56 },
+  ultra: { max: 9000, mist: 900, cap: 420, q: 1.0, res: 1024, size: 64 },
 };
-const _P = {}, _P2 = {}, _v = new THREE.Vector3(), _c = new THREE.Color();
+const _P = {}, _P2 = {}, _v = new THREE.Vector3();
+// grip in standing water (scale on the tire's dry friction): see the header. Exported for the rigs and the log.
+export function waterGrip(depth, speed) {
+  const kmh = speed * 3.6;
+  const g = 0.85 - 0.07 * depth - 0.05 * clamp((speed - 8) / 22, 0, 1);                        // 0.85 shallow and slow .. 0.73 deep at 110 km/h
+  const aqua = smooth(0.3, 0.9, depth) * clamp((kmh - (100 - 30 * depth)) / 45, 0, 1) * 0.12;   // partial aquaplaning: deep water, 70-100 km/h up
+  return Math.max(0.66, g - aqua);
+}
+/** grip of a tire that is still wet (wet 1 = just out of the water) on the road after it */
+export const wetTireGrip = (wet) => 1 - 0.1 * Math.pow(clamp(wet, 0, 1), 1.5);
 
 export class Puddles {
   constructor(game, stage) {
@@ -313,36 +336,49 @@ export class Puddles {
     // the LOW / MEDIUM smoke setting (and phones) caps everything below the graphics tier; the tier itself is read every frame
     this.limit = sq === 'low' || game.isTouch ? TIER.low : sq === 'medium' ? TIER.medium : TIER.ultra;
     const T = this._tier();
-    this.spray = new Spray(game.scene, stage, this.limit.max);
+    this.spray = new Spray(game.scene, null, this.limit.max, 'FxPuddleDrops');                    // [water] full resolution
+    this.mist = new Spray(game.scene, stage, this.limit.mist, 'FxPuddleMist');
     let fieldOk = false;
     try { fieldOk = !!(gl && gl.capabilities && gl.capabilities.isWebGL2 && (gl.extensions.has('EXT_color_buffer_float') || gl.extensions.has('EXT_color_buffer_half_float'))); } catch (e) { fieldOk = false; }
     this.field = fieldOk ? new WetField(gl, T.res, T.size) : null;
-    // per wheel: last contact point, wetness of the tread, water under it last frame, emission remainders
+    // per wheel: last contact point, wetness of the tire, water in its tread, water under it, time out of the water, grip
     this.px = new Float32Array(4); this.pz = new Float32Array(4); this.has = false;
-    this.wet = new Float32Array(4); this.water = new Float32Array(4); this.grip = new Float32Array(4).fill(1);
+    this.wet = new Float32Array(4); this.film = new Float32Array(4); this.filmPrev = new Float32Array(4); this.water = new Float32Array(4);
+    this.outT = new Float32Array(4).fill(99); this.grip = new Float32Array(4).fill(1); this.depth = new Float32Array(4);
     this.acc = new Float32Array(4 * 8);
-    this.stats = { spray: 0, water: [0, 0, 0, 0], grip: [1, 1, 1, 1], wet: [0, 0, 0, 0] };
+    this.budget = 0; this.level = 0; this.entry = 0;
+    this.stats = { spray: 0, mist: 0, water: [0, 0, 0, 0], grip: [1, 1, 1, 1], wet: [0, 0, 0, 0], film: [0, 0, 0, 0] };
     let s = 0x2c1b3c6d;
     this.rnd = () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-    this._lampT = 0;
+    this._lampT = 0; this.lamps = []; this._ld = new Float32Array(LAMPS); this._li = new Int32Array(LAMPS);
   }
 
-  /** env: sunDir, sunColor (x intensity), ambient (color x intensity), wind, lamps [{ position, color, intensity, distance }] */
+  /** env: sunDir, sunColor (x intensity), ambient (color x intensity), wind, lamps [{ position, color, intensity, distance }], rain, damp */
   setMap(road, env = {}) {
     const U = road && road.uniforms, uw = U && U.uWet ? U.uWet.value : 0;
-    this.road = road; this.on = !!road && uw > 0.05; this.has = false;
-    this.spray.clear(); this.wet.fill(0); this.water.fill(0); this.grip.fill(1); this.acc.fill(0);
+    // [water] on wherever the road shader draws standing water (its own test: step(0.01, uWet)). It was uWet > 0.05, and
+    // Harbor Yard's quay puddles are drawn at 0.045 (looks.js, kept under 0.05 so the dry quay throws no whole-road spray):
+    // its puddles never splashed, slowed or wet a tire.
+    this.road = road; this.on = !!road && uw > 0.01; this.has = false;
+    this.spray.clear(); this.mist.clear(); this.wet.fill(0); this.film.fill(0); this.water.fill(0); this.grip.fill(1); this.acc.fill(0); this.outT.fill(99);
     this._resetGrip();
     if (this.field) this.field.reset();
     if (U && U.uWetField) U.uWetField.value.set(0, 0, 1, 0);
+    if (U && U.uPudRain) U.uPudRain.value = 0;
+    const g = this.game; if (g.skids) g.skids.wet = this.on ? this.wet : null;
+    if (g.audio && g.audio.setWater) g.audio.setWater(0, 0, 0);
     if (!this.on) return;
-    const k = 1 / Math.PI, S = this.spray.uniforms;
-    if (env.sunDir) S.uSunDir.value.copy(env.sunDir).normalize();
-    if (env.sunColor) S.uSunCol.value.copy(env.sunColor).multiplyScalar(k);
-    if (env.ambient) S.uAmb.value.copy(env.ambient).multiplyScalar(k);
-    if (env.wind) S.uWind.value.copy(env.wind);
+    const k = 1 / Math.PI;
+    for (const S of [this.spray.uniforms, this.mist.uniforms]) {
+      if (env.sunDir) S.uSunDir.value.copy(env.sunDir).normalize();
+      if (env.sunColor) S.uSunCol.value.copy(env.sunColor).multiplyScalar(k);
+      if (env.ambient) S.uAmb.value.copy(env.ambient).multiplyScalar(k);
+      if (env.wind) S.uWind.value.copy(env.wind);
+    }
     this.lamps = env.lamps || [];
     this.rain = !!env.rain;
+    this.damp = clamp(env.damp || 0, 0, 1);      // the whole road wet (the lot, Highland, Karst): a light fling off every tire at speed
+    if (U && U.uPudRain) U.uPudRain.value = this.rain ? 1 : 0;
   }
 
   _tier() {
@@ -353,31 +389,47 @@ export class Puddles {
 
   _resetGrip() { const v = this.game.veh; if (v && v.wetGrip) v.wetGrip.fill(1); }
 
-  // the nearest few map lamps light the spray (re-picked a few times a second), the car's own lamps always
+  // the nearest few map lamps light the spray (re-picked a few times a second, no allocation), the car's own lamps always
   _lights(v, dt) {
-    const S = this.spray.uniforms, g = this.game;
+    const g = this.game;
     if ((this._lampT -= dt) <= 0) {
       this._lampT = 0.25;
-      const L = this.lamps.map((l) => [(l.position.x - v.x) ** 2 + (l.position.z - v.z) ** 2, l]).sort((a, b) => a[0] - b[0]);
-      const n = Math.min(LAMPS, L.length);
-      for (let i = 0; i < n; i++) { const l = L[i][1], r = l.distance > 0 ? l.distance : 400; S.uLampPos.value[i].set(l.position.x, l.position.y, l.position.z, 1 / (r * r)); S.uLampCol.value[i].copy(l.color).multiplyScalar((l.intensity ?? 1) * 0.7 / Math.PI); }
-      S.uLampN.value = n;
+      const L = this.lamps, D = this._ld, I = this._li; let n = 0;
+      for (let j = 0; j < L.length; j++) {
+        const p = L[j].position, d = (p.x - v.x) ** 2 + (p.z - v.z) ** 2;
+        if (n < LAMPS) { D[n] = d; I[n] = j; n++; continue; }
+        let w = 0; for (let k = 1; k < LAMPS; k++) if (D[k] > D[w]) w = k;
+        if (d < D[w]) { D[w] = d; I[w] = j; }
+      }
+      for (const S of [this.spray.uniforms, this.mist.uniforms]) {
+        for (let i = 0; i < n; i++) { const l = L[I[i]], r = l.distance > 0 ? l.distance : 400; S.uLampPos.value[i].set(l.position.x, l.position.y, l.position.z, 1 / (r * r)); S.uLampCol.value[i].copy(l.color).multiplyScalar((l.intensity ?? 1) * 0.7 / Math.PI); }
+        S.uLampN.value = n;
+      }
     }
+    const S = this.spray.uniforms, M = this.mist.uniforms;
     const m = g.model, root = m && m.root, on = m && m.lights ? m.lights : { head: 1, brake: 0 };
     const sh = Math.sin(v.h), ch = Math.cos(v.h);
     for (let i = 0; i < SPOTS; i++) S.uSpotPos.value[i].w = 0;
-    if (!root) return;
-    const night = this.game.fxw && this.game.fxw.night;
-    if (m.headlights && (on.head ?? 1) > 0) for (let i = 0; i < 2 && i < m.headlights.length; i++) {
-      _v.copy(m.headlights[i]); root.localToWorld(_v);
-      S.uSpotPos.value[i].set(_v.x, _v.y, _v.z, 45); S.uSpotDir.value[i].set(sh * 0.995, -0.1, ch * 0.995, 0.86);
-      S.uSpotCol.value[i].setRGB(1.0, 0.95, 0.86).multiplyScalar((night ? 900 : 300) * (m.lampDamage ? m.lampDamage.head[i] ?? 1 : 1));
+    if (root) {
+      const night = this.game.fxw && this.game.fxw.night;
+      if (m.headlights && (on.head ?? 1) > 0) for (let i = 0; i < 2 && i < m.headlights.length; i++) {
+        _v.copy(m.headlights[i]); root.localToWorld(_v);
+        S.uSpotPos.value[i].set(_v.x, _v.y, _v.z, 45); S.uSpotDir.value[i].set(sh * 0.995, -0.1, ch * 0.995, 0.86);
+        S.uSpotCol.value[i].setRGB(1.0, 0.95, 0.86).multiplyScalar((night ? 900 : 300) * (m.lampDamage ? m.lampDamage.head[i] ?? 1 : 1));
+      }
+      if (m.taillights) for (let i = 0; i < 2 && i < m.taillights.length; i++) {
+        _v.copy(m.taillights[i]); root.localToWorld(_v);
+        S.uSpotPos.value[2 + i].set(_v.x, _v.y, _v.z, 6); S.uSpotDir.value[2 + i].set(-sh, -0.25, -ch, 0.2);
+        S.uSpotCol.value[2 + i].setRGB(1, 0.06, 0.03).multiplyScalar((night ? 0.9 : 0.3) + (v.brake || 0) * (night ? 4 : 1.5));   // a glow, not a lamp: the spray must stay water-colored
+      }
     }
-    if (m.taillights) for (let i = 0; i < 2 && i < m.taillights.length; i++) {
-      _v.copy(m.taillights[i]); root.localToWorld(_v);
-      S.uSpotPos.value[2 + i].set(_v.x, _v.y, _v.z, 6); S.uSpotDir.value[2 + i].set(-sh, -0.25, -ch, 0.2);
-      S.uSpotCol.value[2 + i].setRGB(1, 0.06, 0.03).multiplyScalar((night ? 0.9 : 0.3) + (v.brake || 0) * (night ? 4 : 1.5));   // a glow, not a lamp: the spray must stay water-colored
-    }
+    for (let i = 0; i < SPOTS; i++) { M.uSpotPos.value[i].copy(S.uSpotPos.value[i]); M.uSpotDir.value[i].copy(S.uSpotDir.value[i]); M.uSpotCol.value[i].copy(S.uSpotCol.value[i]); }
+  }
+
+  // how many to emit this frame from accumulator j of wheel i at `rate` per second, within the frame's budget
+  _take(i, j, rate, dt) {
+    const A = this.acc, o = i * 8 + j; let n = ((A[o] += rate * dt) | 0); A[o] -= n;
+    if (n > this.budget) n = this.budget; this.budget -= n; return n;
   }
 
   update(dt, live) {
@@ -385,14 +437,16 @@ export class Puddles {
     const g = this.game, v = g.veh, road = this.road, U = road.uniforms, uw = U.uWet.value;
     if (!v || !g._wx) return;
     this.time += dt;
-    const t = this.time, rnd = this.rnd, sp = this.spray, F = this.field, T = this._tier();
-    const pipe = g.renderer && g.renderer.pipe; sp.uniforms.uShutter.value = Math.min(1 / 40, Math.max(1 / 240, (pipe && pipe.look && pipe.look.shutter) || 1 / 90));
+    const t = this.time, rnd = this.rnd, sp = this.spray, mi = this.mist, F = this.field, T = this._tier();
+    const pipe = g.renderer && g.renderer.pipe, shutter = Math.min(1 / 40, Math.max(1 / 240, (pipe && pipe.look && pipe.look.shutter) || 1 / 90));
+    sp.uniforms.uShutter.value = shutter; mi.uniforms.uShutter.value = shutter;
     if (!v.wetGrip) v.wetGrip = [1, 1, 1, 1];
     if (F) F.follow(v.x, v.z);
     if (dt > 0) this._lights(v, dt);
     const R = v.S.wheelR || 0.32, tw = (g.model && g.model.dims && g.model.dims.wheelWidth) || 0.24;
-    const speed = v.speed;
-    let budget = live ? T.cap : 0, sprayBudget = live ? Math.ceil(T.cap * 0.35) : 0;
+    const heat = (g.fxw && g.fxw.temp) || 0;
+    this.budget = live ? T.cap : 0;
+    let level = 0, entry = 0;
     for (let i = 0; i < 4; i++) {
       const px = g._wx[i], pz = g._wz[i], py = g._wy ? g._wy[i] : v.y;
       // the contact patch's own velocity over the ground (a teleport or reset: the car's)
@@ -400,135 +454,121 @@ export class Puddles {
       if (this.has && dt > 0) { const dx = px - this.px[i], dz = pz - this.pz[i]; if (dx * dx + dz * dz < 9) { wvx = dx / dt; wvz = dz / dt; } }
       const moved = this.has ? Math.hypot(px - this.px[i], pz - this.pz[i]) : 0, jump = moved > 3;
       puddleAt(road, uw, px, pz, v.hintS, _P);
-      const W = _P.water, wsp = Math.hypot(wvx, wvz);
+      const W = _P.water, wsp = Math.hypot(wvx, wvz), depth = _P.depth;
       // this wheel's frame: forward along its own plane (fronts steered), right, and the side away from the car
       const hw = v.h + (i < 2 ? v.steer || 0 : 0), fx = Math.sin(hw), fz = Math.cos(hw), rx = -Math.cos(hw), rz = Math.sin(hw);
       const out = i % 2 ? 1 : -1;                                                       // FL FR RL RR: left wheels throw to the left
       const vlong = wvx * fx + wvz * fz, vlat = wvx * rx + wvz * rz;
       const surf = i >= 2 ? (v.wRear || 0) * R : (v.wFront ? (v.wFront[i] || 0) * R : vlong);   // tread speed
-      const spin = surf - vlong;
+      const spin = surf - vlong, slipV = (v.slipV && v.slipV[i]) || Math.abs(vlat);
 
-      // ---- grip: water under the tread (and a film on it just after)
-      if (W > 0.02) this.wet[i] = Math.max(this.wet[i], Math.min(1, 0.45 + W));
-      else if (!jump) this.wet[i] *= Math.exp(-moved / 8) * Math.exp(-dt / 7);             // the tread throws its water off as it rolls
-      else this.wet[i] = 0;
-      const inW = smooth(0.02, 0.35, W);
-      const loss = inW * (0.1 + 0.08 * _P.depth + 0.07 * clamp((wsp - 8) / 30, 0, 1)) + (1 - inW) * 0.06 * this.wet[i];   // 10-25% in the water, up to 6% just after
-      const want = 1 - loss;
-      this.grip[i] += (want - this.grip[i]) * (want < this.grip[i] ? 1 - Math.exp(-dt * 30) : 1 - Math.exp(-dt * 8));
-      v.wetGrip[i] = this.grip[i];
+      // ---- the tire: wet in the water, drying after it (time: 3-8 s of driving; faster sliding and hot), water in the tread
+      if (jump) { this.wet[i] = 0; this.film[i] = 0; this.outT[i] = 99; }
+      else if (W > 0.02) {
+        if (this.outT[i] > 0.4 && W > 0.1) entry = Math.max(entry, W * clamp(wsp / 12, 0, 1.5));   // into the water: the slap
+        this.wet[i] = Math.max(this.wet[i], Math.min(1, 0.5 + 1.6 * W)); this.film[i] = Math.max(this.film[i], Math.min(1, 0.45 + 1.4 * W)); this.outT[i] = 0;
+      } else {
+        const roll = clamp(wsp / 12, 0, 1), slipK = clamp((slipV - 1) / 4, 0, 1), hot = i >= 2 ? heat : heat * 0.4;
+        this.wet[i] = Math.max(0, this.wet[i] - (0.06 + 0.14 * roll) * (1 + 0.9 * slipK + 0.6 * hot) * dt);   // cruising ~5 s, a slow roll ~9 s, a hot slide ~2 s
+        this.film[i] *= Math.exp(-moved / (4.5 * (1 + 0.6 * slipK)) - dt * 0.15);      // the tread's water: most of it gone in ~10 m
+        this.outT[i] += dt;
+      }
+      // ---- grip: the water under the tread, then a damp tire after
+      const inW = smooth(0.02, 0.3, W);
+      const want = wetTireGrip(this.wet[i]) * (1 - inW) + waterGrip(depth, wsp) * inW;
+      this.grip[i] += (want - this.grip[i]) * (want < this.grip[i] ? 1 - Math.exp(-dt * 30) : 1 - Math.exp(-dt * 12));
+      v.wetGrip[i] = this.grip[i]; this.depth[i] = depth;
+      level += W * clamp(wsp / 20, 0, 1.4) * 0.25 + this.film[i] * clamp((wsp - 8) / 25, 0, 1) * 0.04;
 
-      // ---- the wet track it lays after the water
-      if (F && this.has && !jump && moved > 0.01 && this.wet[i] > 0.03) {
-        const slideW = clamp(Math.abs(vlat) / Math.max(wsp, 1), 0, 1) * 0.12;            // sideways, the patch wipes a wider band
-        const w0 = this.wetPrev ? this.wetPrev[i] : this.wet[i];
-        F.track(this.px[i], this.pz[i], px, pz, tw * 0.5 + slideW, Math.min(1, w0 * 0.9), Math.min(1, this.wet[i] * 0.9));
+      // ---- the wet track it lays after the water (prints rolling, a wide smear sliding)
+      if (F && this.has && !jump && moved > 0.01 && W < 0.3 && this.film[i] > 0.03) {
+        const slideW = clamp(Math.abs(vlat) / Math.max(wsp, 1), 0, 1) * 0.14;
+        F.track(this.px[i], this.pz[i], px, pz, tw * 0.47 + slideW, Math.min(1, this.filmPrev[i] * 0.95), Math.min(1, this.film[i] * 0.95));
       }
       this.water[i] = W;
-      if (W < 0.02 || !live || jump) continue;
+      if (!live || jump) continue;
+      // ---- a wet tire at speed flings the water out of its tread for a second or two (and a damp road a little all the time)
+      const fling = (this.wet[i] > 0.3 ? Math.exp(-this.outT[i] / 0.7) * smooth(0.3, 0.8, this.wet[i]) : 0) * (W > 0.02 ? 0 : 1) + this.damp * 0.12;
+      if (fling > 0.01 && wsp > 6) {
+        const n = this._take(i, 7, 220 * fling * T.q * clamp((wsp - 6) / 18, 0, 1.3), dt);
+        for (let j = 0; j < n; j++) {
+          const a = 0.3 + 0.9 * rnd(), lift = 0.6 + 0.12 * surf * (0.3 + 0.7 * rnd()), carry = 0.6 + 0.3 * rnd();   // off the top-rear of the tread, up and back
+          sp.add(t - rnd() * dt, DROP, px - fx * R * Math.sin(a), py + R * (1 - Math.cos(a)) * 0.8, pz - fz * R * Math.sin(a),
+            wvx * carry - fx * Math.max(0, spin) * 0.3 + rx * out * 0.5 * rnd(), lift, wvz * carry - fz * Math.max(0, spin) * 0.3 + rz * out * 0.5 * rnd(),
+            0.0012 + 0.0022 * rnd(), 0.35 + 0.35 * rnd(), 0.5 + 0.5 * rnd(), py);
+        }
+      }
+      if (W < 0.02) continue;
 
-      // ---- the water: bow wave and the drops that fall back
-      if (F && wsp > 0.5) F.impulse(px + fx * 0.15, pz + fz * 0.15, 0.32 + 0.004 * wsp, -W * Math.min(1, wsp / 7) * 0.085);   // the tire's bow wave
-      if (wsp < 1.2 && Math.abs(spin) < 2) continue;
+      // ---- the water: the bow wave dragged through the puddle, and the drops that fall back
+      if (F && wsp > 0.4 && this.has) F.impulse(this.px[i] + fx * 0.12, this.pz[i] + fz * 0.12, px + fx * 0.12, pz + fz * 0.12, 0.2 + 0.003 * wsp, -W * Math.min(1, wsp / 6) * 0.06);
+      if (wsp < 1.0 && Math.abs(spin) < 2) continue;
       const k = W * T.q, slide = Math.abs(vlat), sideDir = Math.sign(vlat) || out;
-      const A = this.acc, o = i * 8;
-      // emission rates (per second) for each part of the spray
-      // [spray] the user: "big, low-resolution, unrealistic clouds" -> crisp water: more drops and torn sheet (the streaks
-      // and fragments that read as water), the soft SPRAY puffs a third as many, half the size, shorter-lived, and growing less
-      const rSheet = 1050 * k * clamp(wsp / 14, 0.12, 1.7);
-      const rRoost = (i >= 2 ? 950 : 300) * k * clamp((wsp - 5) / 22, 0, 1.4) + 600 * k * clamp((spin - 2) / 10, 0, 1.2);
-      const rSlide = 2400 * k * clamp((slide - 1.2) / 7, 0, 1.6);
-      const rMist = 40 * k * clamp((wsp - 12) / 18, 0, 1.6) + 25 * k * clamp((slide - 4) / 8, 0, 1);
-      const take = (j, rate) => { let n = ((A[o + j] += rate * dt) | 0); A[o + j] -= n; if (n > budget) n = budget; budget -= n; return n; };
-      // ---- the body of the spray: fewer, larger soft puffs (SPRAY) that together read as a volume of white water. Their
-      // own budget (a quarter of the frame's), so the drops never starve them.
-      const sp3 = (j, rate) => { let n = ((A[o + j] += rate * dt) | 0); A[o + j] -= n; if (n > sprayBudget) n = sprayBudget; sprayBudget -= n; return n; };
-      // the splash at the contact patch, any speed: a small white fan out of both sides of the tire (30 km/h: knee high)
-      let n = sp3(4, 16 * k * clamp(wsp / 4, 0, 1) + 9 * k * clamp((wsp - 10) / 15, 0, 1));
+      // [water] the user: "little splashes and sprinkles", no "big, low-resolution, unrealistic clouds". Everything below is
+      // drops and torn sheet at full resolution; the only soft part is a faint mist above ~45 km/h.
+      // the crown splash: sheet and drops fanned out of both sides of the contact patch (mostly outboard: the inboard half
+      // goes under the car), low and fast; at 30 km/h about knee high, at 100 km/h above the roof line
+      let n = this._take(i, 0, 650 * k * clamp(wsp / 12, 0.1, 1.6), dt);
       for (let j = 0; j < n; j++) {
-        const s = rnd() < 0.75 ? out : -out, lat = s * (0.6 + 0.12 * wsp) * (0.5 + 0.7 * rnd()), up = (0.7 + 0.06 * wsp) * (0.6 + 0.8 * rnd()), carry = 0.35 + 0.35 * rnd();
-        sp.add(t - rnd() * dt, SPRAY, px + rx * s * tw * 0.55 + fx * (rnd() - 0.6) * 0.3, py + 0.05, pz + rz * s * tw * 0.55 + fz * (rnd() - 0.6) * 0.3,
-          wvx * carry + rx * lat, up, wvz * carry + rz * lat, 0.04 + 0.04 * rnd() + 0.0015 * wsp, 0.2 + 0.2 * rnd(), 3.0 + 1.5 * rnd(), py);
+        const s = rnd() < 0.72 ? out : -out, lat = s * (0.5 + 0.17 * wsp) * (0.4 + 0.8 * rnd()), up = (0.8 + 0.13 * wsp) * (0.25 + 1.0 * rnd()), carry = 0.3 + 0.45 * rnd();
+        const fwd = (rnd() - 0.65) * 0.25, x = px + rx * s * tw * 0.5 + fx * fwd, z = pz + rz * s * tw * 0.5 + fz * fwd;
+        const kind = rnd() < 0.35 ? SHEET : DROP;
+        sp.add(t - rnd() * dt, kind, x, py + 0.02, z, wvx * carry + rx * lat + (rnd() - 0.5) * 0.5, up, wvz * carry + rz * lat + (rnd() - 0.5) * 0.5,
+          kind === SHEET ? 0.012 + 0.022 * rnd() : 0.0015 + 0.003 * rnd(), kind === SHEET ? 0.16 + 0.2 * rnd() : 0.45 + 0.45 * rnd(), kind === SHEET ? 1.4 + 1.0 * rnd() : 0.5 + 0.6 * rnd(), py);
       }
-      // the rooster tail: a fan of white spray off the back of each rear tire at speed (mostly), higher with wheelspin
-      n = sp3(5, (i >= 2 ? 1 : 0.3) * (36 * k * clamp((wsp - 7) / 16, 0, 1.5) + 18 * k * clamp((spin - 2) / 8, 0, 1)));
+      // the rooster tail: water carried round by the tread leaves the back of the tire, up and behind (rears mostly, more
+      // with wheelspin)
+      n = this._take(i, 1, (i >= 2 ? 1 : 0.45) * 480 * k * clamp((wsp - 4) / 20, 0, 1.4) + 360 * k * clamp((spin - 1.5) / 8, 0, 1.3), dt);
       for (let j = 0; j < n; j++) {
-        const lift = (1.4 + 0.11 * wsp) * (0.45 + 0.75 * rnd()) + Math.max(0, spin) * 0.08, carry = 0.5 + 0.35 * rnd(), back = Math.max(0, spin) * 0.25 * rnd();
-        const lat = out * (0.2 + 0.9 * rnd()) * (0.6 + 0.03 * wsp);
-        sp.add(t - rnd() * dt, SPRAY, px - fx * R * (0.5 + 0.4 * rnd()) + rx * out * tw * 0.3, py + R * (0.2 + 0.5 * rnd()), pz - fz * R * (0.5 + 0.4 * rnd()) + rz * out * tw * 0.3,
-          wvx * carry - fx * back + rx * lat + (rnd() - 0.5) * 0.8, lift, wvz * carry - fz * back + rz * lat + (rnd() - 0.5) * 0.8,
-          0.07 + 0.06 * rnd() + 0.0015 * wsp, 0.3 + 0.25 * rnd(), 2.0 + 1.2 * rnd(), py);
-      }
-      // sliding through: the tire bulldozes a wall of water out in the slide direction, chest high in a full drift
-      n = sp3(6, 140 * k * clamp((slide - 1.5) / 5, 0, 1.6));
-      for (let j = 0; j < n; j++) {
-        const push = slide * (0.7 + 0.7 * rnd()), up = (1.6 + 0.3 * slide) * (0.45 + 0.8 * rnd()), carry = 0.35 + 0.4 * rnd();
-        sp.add(t - rnd() * dt, SPRAY, px + rx * sideDir * tw * 0.6 + fx * (rnd() - 0.5) * 0.5, py + 0.08, pz + rz * sideDir * tw * 0.6 + fz * (rnd() - 0.5) * 0.5,
-          rx * sideDir * push + fx * vlong * carry + (rnd() - 0.5) * 1.2, up, rz * sideDir * push + fz * vlong * carry + (rnd() - 0.5) * 1.2,
-          0.08 + 0.08 * rnd(), 0.35 + 0.3 * rnd(), 1.4 + 0.8 * rnd(), py);
-      }
-      // sheet out of the contact patch: fanned sideways and back, mostly outboard (the inboard half goes under the car)
-      n = take(0, rSheet);
-      for (let j = 0; j < n; j++) {
-        const s = rnd() < 0.72 ? out : -out, lat = s * (0.7 + 0.2 * wsp) * (0.45 + 0.8 * rnd()), up = (0.6 + 0.11 * wsp) * (0.3 + 0.95 * rnd()), carry = 0.3 + 0.45 * rnd();
-        const fwd = (rnd() - 0.65) * 0.25;
-        const x = px + rx * s * tw * 0.5 + fx * fwd, z = pz + rz * s * tw * 0.5 + fz * fwd;
-        const kind = rnd() < 0.45 ? SHEET : DROP;
-        sp.add(t - rnd() * dt, kind, x, py + 0.02, z, wvx * carry + rx * lat + (rnd() - 0.5) * 0.6, up, wvz * carry + rz * lat + (rnd() - 0.5) * 0.6,
-          kind === SHEET ? 0.018 + 0.03 * rnd() : 0.0018 + 0.0035 * rnd(), kind === SHEET ? 0.2 + 0.25 * rnd() : 0.5 + 0.5 * rnd(), kind === SHEET ? 1.2 + 1.0 * rnd() : 0.5 + 0.6 * rnd(), py);
-      }
-      // rooster tail: water carried round by the tread leaves the back of the tire, up and behind
-      n = take(1, rRoost);
-      for (let j = 0; j < n; j++) {
-        const lift = (0.12 + 0.2 * rnd()) * Math.max(surf, wsp) + 0.6, back = Math.max(0, spin) * (0.2 + 0.4 * rnd()), carry = 0.55 + 0.35 * rnd();
+        const lift = (0.14 + 0.22 * rnd()) * Math.max(surf, wsp) + 0.5, back = Math.max(0, spin) * (0.2 + 0.4 * rnd()), carry = 0.55 + 0.35 * rnd();
         const x = px - fx * R * (0.25 + 0.3 * rnd()) + rx * (rnd() - 0.5) * tw, z = pz - fz * R * (0.25 + 0.3 * rnd()) + rz * (rnd() - 0.5) * tw;
-        const spr = 0.5 + 0.05 * wsp, kind = rnd() < 0.72 ? DROP : SHEET;
+        const spr = 0.45 + 0.05 * wsp, kind = rnd() < 0.8 ? DROP : SHEET;
         sp.add(t - rnd() * dt, kind, x, py + R * (0.1 + 0.35 * rnd()), z, wvx * carry - fx * back + (rnd() - 0.5) * spr + rx * out * 0.4 * rnd(), lift, wvz * carry - fz * back + (rnd() - 0.5) * spr + rz * out * 0.4 * rnd(),
-          kind === SHEET ? 0.018 + 0.025 * rnd() : 0.002 + 0.004 * rnd(), kind === SHEET ? 0.2 + 0.25 * rnd() : 0.7 + 0.6 * rnd(), kind === SHEET ? 2.0 + rnd() : 0.35 + 0.5 * rnd(), py);
+          kind === SHEET ? 0.012 + 0.018 * rnd() : 0.0015 + 0.0035 * rnd(), kind === SHEET ? 0.18 + 0.2 * rnd() : 0.6 + 0.6 * rnd(), kind === SHEET ? 2.0 + rnd() : 0.35 + 0.5 * rnd(), py);
       }
-      // sliding through: the tire bulldozes a wall of water ahead of itself, in the slide direction
-      n = take(2, rSlide);
+      // sliding through: the tire bulldozes a wall of water out in the slide direction (a drift through a puddle)
+      n = this._take(i, 2, 1400 * k * clamp((slide - 1.2) / 6, 0, 1.6), dt);
       for (let j = 0; j < n; j++) {
-        const push = slide * (0.85 + 0.55 * rnd()), up = (0.7 + 0.16 * slide) * (0.4 + 0.9 * rnd()), carry = 0.35 + 0.4 * rnd();
+        const push = slide * (0.8 + 0.6 * rnd()), up = (0.8 + 0.15 * slide) * (0.35 + 0.9 * rnd()), carry = 0.35 + 0.4 * rnd();
         const x = px + rx * sideDir * tw * 0.55 + fx * (rnd() - 0.5) * 0.3, z = pz + rz * sideDir * tw * 0.55 + fz * (rnd() - 0.5) * 0.3;
-        const kind = rnd() < 0.55 ? SHEET : DROP;
-        sp.add(t - rnd() * dt, kind, x, py + 0.03, z, rx * sideDir * push + fx * vlong * carry + (rnd() - 0.5) * 1.2, up, rz * sideDir * push + fz * vlong * carry + (rnd() - 0.5) * 1.2,
-          kind === SHEET ? 0.028 + 0.04 * rnd() : 0.002 + 0.004 * rnd(), kind === SHEET ? 0.22 + 0.3 * rnd() : 0.55 + 0.6 * rnd(), kind === SHEET ? 1.8 + 1.4 * rnd() : 0.45 + 0.5 * rnd(), py);
+        const kind = rnd() < 0.45 ? SHEET : DROP;
+        sp.add(t - rnd() * dt, kind, x, py + 0.03, z, rx * sideDir * push + fx * vlong * carry + (rnd() - 0.5) * 1.0, up, rz * sideDir * push + fz * vlong * carry + (rnd() - 0.5) * 1.0,
+          kind === SHEET ? 0.016 + 0.026 * rnd() : 0.0015 + 0.0035 * rnd(), kind === SHEET ? 0.2 + 0.25 * rnd() : 0.5 + 0.55 * rnd(), kind === SHEET ? 1.8 + 1.2 * rnd() : 0.45 + 0.5 * rnd(), py);
       }
-      // mist: the finest spray at speed hangs in the wake
-      n = take(3, rMist);
+      // mist: only at speed, a little; short-lived and small (it must never read as a cloud)
+      n = this._take(i, 3, 26 * k * clamp((wsp - 12.5) / 15, 0, 1.4) + 14 * k * clamp((slide - 5) / 8, 0, 1), dt);
       for (let j = 0; j < n; j++) {
         const x = px - fx * R * 0.6 + rx * out * 0.2 * rnd(), z = pz - fz * R * 0.6 + rz * out * 0.2 * rnd();
-        sp.add(t - rnd() * dt, MIST, x, py + 0.15 + 0.3 * rnd(), z, wvx * (0.45 + 0.3 * rnd()) + rx * out * (0.6 + rnd()) + rx * sideDir * slide * 0.3, 0.4 + 0.8 * rnd(), wvz * (0.45 + 0.3 * rnd()) + rz * out * (0.6 + rnd()) + rz * sideDir * slide * 0.3,
-          0.12 + 0.13 * rnd(), 0.6 + 0.6 * rnd(), 3.2 + 1.5 * rnd(), py);
+        mi.add(t - rnd() * dt, MIST, x, py + 0.12 + 0.25 * rnd(), z, wvx * (0.45 + 0.3 * rnd()) + rx * out * (0.5 + rnd()) + rx * sideDir * slide * 0.3, 0.3 + 0.6 * rnd(), wvz * (0.45 + 0.3 * rnd()) + rz * out * (0.5 + rnd()) + rz * sideDir * slide * 0.3,
+          0.08 + 0.1 * rnd(), 0.35 + 0.35 * rnd(), 3.2 + 1.5 * rnd(), py);
       }
       // where some of the drops come down again: rings on the water (only where there is water)
       if (F) for (let j = 0; j < 2; j++) {
         if (rnd() > Math.min(1, k * 2)) continue;
         const ft = 0.15 + 0.5 * rnd(), lat = out * (0.7 + 0.2 * wsp) * 0.5 * rnd();
         const x = px + wvx * ft * 0.5 + rx * lat * ft, z = pz + wvz * ft * 0.5 + rz * lat * ft;
-        if (puddleAt(road, uw, x, z, v.hintS, _P2).mask > 0.3) F.impulse(x, z, 0.06 + 0.06 * rnd(), -0.02 - 0.03 * rnd());
+        if (puddleAt(road, uw, x, z, v.hintS, _P2).mask > 0.3) F.impulse(x, z, x, z, 0.05 + 0.05 * rnd(), -0.015 - 0.025 * rnd());
       }
     }
-    // rain on the puddles round the car
-    if (F && this.rain && live) for (let j = 0; j < 3; j++) {
-      const a = rnd() * 6.283, d = 2 + 22 * Math.sqrt(rnd()), x = v.x + Math.cos(a) * d, z = v.z + Math.sin(a) * d;
-      if (puddleAt(road, uw, x, z, v.hintS, _P2).mask > 0.4) F.impulse(x, z, 0.05, -0.012 - 0.012 * rnd());
-    }
-    this.wetPrev = this.wetPrev || new Float32Array(4); this.wetPrev.set(this.wet);
+    this.filmPrev.set(this.film);
     for (let i = 0; i < 4; i++) { this.px[i] = g._wx[i]; this.pz[i] = g._wz[i]; }
     this.has = true;
     if (F && dt > 0) {
       F.step(dt);
-      if (U.tWetField) { U.tWetField.value = F.texture; U.uWetField.value.set(F.cx, F.cz, F.size, 1); U.uWetFieldP.value.set(1 / F.res, 12.0, 1.0, 0); }
-    }
-    sp.update(t);
-    const st = this.stats; st.spray = sp.live; for (let i = 0; i < 4; i++) { st.water[i] = +this.water[i].toFixed(2); st.grip[i] = +this.grip[i].toFixed(3); st.wet[i] = +this.wet[i].toFixed(2); }
+      if (U.tWetField) { U.tWetField.value = F.texture; U.uWetField.value.set(F.cx, F.cz, F.size, 1); U.uWetFieldP.value.set(1 / F.res, 12.0, 1.0, t); }
+    } else if (U.uWetFieldP) U.uWetFieldP.value.w = t;
+    // the sound of it (audio.js): a level from the water under the tires and the speed, a slap on the way in
+    this.level = live ? clamp(level, 0, 1) : 0; this.entry = live ? clamp(entry, 0, 1) : 0;
+    if (g.audio && g.audio.setWater) g.audio.setWater(this.level, v.speed, this.entry);
+    sp.update(t); mi.update(t);
+    const st = this.stats; st.spray = sp.live; st.mist = mi.live;
+    for (let i = 0; i < 4; i++) { st.water[i] = Math.round(this.water[i] * 100) / 100; st.grip[i] = Math.round(this.grip[i] * 1000) / 1000; st.wet[i] = Math.round(this.wet[i] * 100) / 100; st.film[i] = Math.round(this.film[i] * 100) / 100; }
   }
 
   dispose() {
     this._resetGrip();
     const U = this.road && this.road.uniforms; if (U && U.uWetField) U.uWetField.value.w = 0;
-    this.spray.dispose(); this.field && this.field.dispose();
+    if (this.game.skids && this.game.skids.wet === this.wet) this.game.skids.wet = null;
+    this.spray.dispose(); this.mist.dispose(); this.field && this.field.dispose();
   }
 }
