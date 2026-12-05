@@ -96,7 +96,7 @@ function nightFacade(mat, glassLum, grid, grain = null) {
             rel = smoothstep(0.92, 0.6, lum / avg);                                     // texels darker than the wall around them: the panes
           #endif
           float glass = max(rel * (1.0 - smoothstep(uGlass * 0.8, uGlass * 1.6, lum)), (1.0 - smoothstep(uGlass * 0.25, uGlass * 0.5, lum)) * 0.35) * wall;
-          // [cityv2] round 3: no coloured panel is glass. bld_oldbrick's orange spandrel panels are darker than its brick, so they
+          // [cityv2] round 3: no colored panel is glass. bld_oldbrick's orange spandrel panels are darker than its brick, so they
           // passed the test above and every one lit up as a room: the pink checkerboard tower in the elevated views (found by
           // raycasting the view, dev/cityv2_pick.js). Glass is near-grey: texels with real chroma are wall.
           { float chroma = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)) - min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b));
@@ -388,7 +388,7 @@ export async function dressCity(level, A) {
       for (const [fa, fb] of [[-0.5, 0], [0.5, 0], [0, 0], [-0.5, 0.5], [0.5, 0.5], [-0.5, 1], [0.5, 1], [0, 1]]) { const x = cx + ux * w * fa - nx * dd * (fb - 0.5), z = cz + uz * w * fa - nz * dd * (fb - 0.5); if (!clearOf(x, z, SW + 0.2)) { ok = false; break; } }
       if (!ok) { d += 6; continue; }
       foot.push({ x: cx, z: cz, w, d: dd + (pick.back ? pick.back[1] : 0) * 2, yaw });
-      if (pick.name === 'PARKING') { procFronts.push({ x: cx, y: yAt(sMid) + CURB - 0.05, z: cz, w, d: dd, yaw, seed: lot * 5.3 + 0.21, style: 6 }); d += w + 0.6; continue; }   // [cityv2] the district's parking structure facade (was flat grey boxes)
+      if (pick.name === 'PARKING') { procFronts.push({ x: cx, y: yAt(sMid) + CURB - 0.05, z: cz, w, d: dd, yaw, seed: lot * 5.3 + 0.21, style: 6 }); d += w + 0.6; continue; }   // [cityv2] the district's parking structure facade (was flat gray boxes)
       if (pick.name === 'PROC') {   // [cityv2] a procedural historic-core block (built by the district with the other facades)
         procFronts.push({ x: cx, y: yAt(sMid) + CURB - 0.05, z: cz, w, d: dd, yaw, seed: lot * 7.7 + side * 3.1 + 0.37 });
         for (let u = -w / 2 + 4.5, k = 0; u < w / 2 - 3; u += 7 + hash(lot + u) * 3, k++) shopFronts.push({ x: (a[0] + b[0]) / 2 + Math.cos(yaw) * u, z: (a[1] + b[1]) / 2 - Math.sin(yaw) * u, y: yAt(sMid) + CURB, yaw, w: 5.5, lot: lot * 13 + k * 2 + (side > 0 ? 1 : 0), s: sMid });

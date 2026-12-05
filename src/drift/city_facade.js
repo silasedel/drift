@@ -20,7 +20,7 @@
 import * as THREE from 'three';
 
 const ROOT = () => ((import.meta.env && import.meta.env.DEV) ? '/' : ((import.meta.env && import.meta.env.BASE_URL) || './'));
-// the layers of public/drift/tex/city_facade_alb.jpg (a vertical strip of 1024 px squares) and their tile in metres
+// the layers of public/drift/tex/city_facade_alb.jpg (a vertical strip of 1024 px squares) and their tile in meters
 export const LAYER = { brick: 0, stone: 1, concrete: 2, stucco: 3, shutter: 4, shutterTag: 5 };
 const TILE = [2.4, 3.2, 3.0, 2.2, 1, 1];
 
@@ -29,7 +29,7 @@ function stripToArray(img, layers, srgb) {
   const S = img.width, c = document.createElement('canvas'); c.width = S; c.height = S * layers;
   const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0);
   const px = g.getImageData(0, 0, S, S * layers).data, avg = [];
-  for (let l = 0; l < layers; l++) {   // the layer's mean colour (linear), so a tint can set a building's colour without losing the scan's detail
+  for (let l = 0; l < layers; l++) {   // the layer's mean color (linear), so a tint can set a building's color without losing the scan's detail
     let r = 0, gg = 0, b = 0, n = 0; for (let i = l * S * S * 4; i < (l + 1) * S * S * 4; i += 4 * 97) { r += px[i]; gg += px[i + 1]; b += px[i + 2]; n++; }
     const lin = (v) => Math.pow(v / n / 255, 2.2); avg.push(new THREE.Vector3(lin(r), lin(gg), lin(b)));
   }
@@ -88,7 +88,7 @@ export function facadeMaterial2(arr, far = false) {
         vSz = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));
         vL = position * vSz; vNl = normal; vB = aB; vCol = aC; vG = aG;
         mat4 mLoc = modelMatrix * instanceMatrix;
-        vVL = (position - (inverse(mLoc) * vec4(cameraPosition, 1.0)).xyz) * vSz;   // the view ray in the box's own frame, metres
+        vVL = (position - (inverse(mLoc) * vec4(cameraPosition, 1.0)).xyz) * vSz;   // the view ray in the box's own frame, meters
         vec3 uL = abs(normal.x) > 0.5 ? vec3(0.0, 0.0, sign(normal.x)) : abs(normal.z) > 0.5 ? vec3(-sign(normal.z), 0.0, 0.0) : vec3(1.0, 0.0, 0.0);
         vTv = normalize(mat3(viewMatrix) * normalize(mat3(mLoc) * uL));
         vUpv = normalize(mat3(viewMatrix) * (abs(normal.y) > 0.5 ? normalize(mat3(mLoc) * vec3(0.0, 0.0, 1.0)) : vec3(0.0, 1.0, 0.0)));`);
@@ -148,10 +148,10 @@ export function facadeMaterial2(arr, far = false) {
             vec3 col = under ? vCol * 0.45 : mix(vec3(0.11, 0.11, 0.115), vec3(0.2, 0.19, 0.18), n) * (0.6 + 0.8 * dot(tx, vec3(0.333)));
             float edge0 = min(vSz.x * 0.5 - abs(vL.x), vSz.z * 0.5 - abs(vL.z));
             if (roof && (st <= 6 || st == 7)) {   // (st 7: a coping / cornice box covers its whole building, so its top IS the roof)
-              // [cityv2] round 2: a real roof instead of a black slab. Kind per building: light-grey gravel ballast, a white / grey
+              // [cityv2] round 2: a real roof instead of a black slab. Kind per building: light-grey gravel ballast, a white / gray
               // membrane in rolled sheets with lapped seams, or old tar; tonal patches (repairs, sun-faded sheets), dark ponding
               // where water stands (smoother, so it catches the sky), a lighter coping along the parapet with a dark gutter inside;
-              // the parking decks' top level is asphalt with stall stripes. Far: the same colours without the detail terms.
+              // the parking decks' top level is asphalt with stall stripes. Far: the same colors without the detail terms.
               float rk = fh1(vec2(seed, 41.0));
               vec3 base = rk < 0.4 ? vec3(0.27, 0.26, 0.245) : rk < 0.75 ? vec3(0.35, 0.35, 0.34) : vec3(0.12, 0.115, 0.11);
               if (st == 6) base = vec3(0.16, 0.16, 0.165);
@@ -329,7 +329,7 @@ export function facadeMaterial2(arr, far = false) {
                 if (shut > 0.5) {
                   float sU = box1(sf, 0.03, 0.97, 0.004) * box1(y, 0.02, gH - 1.05, 0.008);
                   vec3 sc = texture(uAlb, vec3(1.0 - sf, 1.0 - y / (gH - 1.05), fh1(vec2(bay, seed)) < 0.45 ? 5.0 : 4.0)).rgb;
-                  sc *= 0.3 * (0.7 + 0.3 * step(0.2, fract(y / 0.085))) * (0.75 + 0.5 * vn(vec2(fu * 0.8, y * 1.5) + seed));   // dull galvanised steel, grimy
+                  sc *= 0.3 * (0.7 + 0.3 * step(0.2, fract(y / 0.085))) * (0.75 + 0.5 * vn(vec2(fu * 0.8, y * 1.5) + seed));   // dull galvanized steel, grimy
                   wall = mix(wall, sc, sU); fMetal = mix(fMetal, 0.5, sU); gl = 0.0;
                 }
                 wall = mix(wall, vec3(0.08, 0.08, 0.085), box1(y, 0.0, 0.5, 0.004) * box1(sf, 0.05, 0.95, 0.004) * (1.0 - shut));   // kickplate

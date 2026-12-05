@@ -28,7 +28,7 @@ function atlas() {
 
 const ROOT = () => ((import.meta.env && import.meta.env.DEV) ? '/' : ((import.meta.env && import.meta.env.BASE_URL) || './'));
 /** list: [{ x, y (roof), z, yaw (face normal), w, gpt? }]. gpt 0-3: one of the user's four generated ads (Dec 5,
- *  public/drift/art/city_ads_gpt.jpg, a 2 x 2 sheet: VALMORE watches, VORTEX energy, TERRAINEX tyres, NIGHTWAVE radio) on a square
+ *  public/drift/art/city_ads_gpt.jpg, a 2 x 2 sheet: VALMORE watches, VORTEX energy, TERRAINEX tires, NIGHTWAVE radio) on a square
  *  "spectacular" board instead of a painted bulletin */
 export function rooftopBillboards(level, list) {
   if (!list.length || typeof document === 'undefined') return 0;

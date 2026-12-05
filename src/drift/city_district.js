@@ -453,7 +453,7 @@ export async function dressDistrict(level, A, ctx) {
     }
     return H;
   };
-  // [cityv2] the route's own street wall: dress_city hands over lots (centre, frontage w, depth d, yaw with the front on +Z) where
+  // [cityv2] the route's own street wall: dress_city hands over lots (center, frontage w, depth d, yaw with the front on +Z) where
   // it used to stand a library motel, gas station or diner (not downtown LA). Here they become the historic core's mid-rises:
   // Beaux-Arts and brick blocks of 3-12 floors, shops on every street floor, cornices, a fire escape on some brick fronts.
   const procFront = (x, y, z, w, d, yaw, seed, force = -1) => {
