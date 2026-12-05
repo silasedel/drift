@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { frame, hash, boxesMesh, instProp } from './dress_kit.js';
 import { foliageMaterial } from './coast_rocks.js';
-import { Mesher, VINE_SEG, lodInstances, vineSegmentGeo2, cypressGeo2, oliveGeo2, leafMaterial, drapeMaterial, ROW_PITCH, oliveGeo3, archWallGeo, archOpeningGeo } from './vine_geo.js';
+import { Mesher, VINE_SEG, lodInstances, vineSegmentGeo2, cypressGeo2, oliveGeo2, leafMaterial, drapeMaterial, drapeLeaf, ROW_PITCH, oliveGeo3, archWallGeo, archOpeningGeo } from './vine_geo.js';
 import { VINE_BRIDGE } from './maps_vine.js';
 import { cableGeo } from './dress_util.js';
 import { roadWear } from './road_decals.js';
@@ -461,7 +461,11 @@ export async function dressVine(level, A) {
   const cypCard = leafMaterial(cypTex, cypN, { color: 0x8a9a74, sunDir: sunW, sunColor: sunC, transl: 0.45, alphaTest: 0.34, rough: 0.72 }), olCard = leafMaterial(olTex, olN, { color: 0xb8c4a8, sunDir: sunW, sunColor: sunC, transl: 0.4, alphaTest: 0.4, rough: 0.7 });
   cypMat.name = 'vine:cypress'; oliveMat.name = 'vine:olive';
   const vn = vineSegmentGeo2(false), vf = vineSegmentGeo2(true);
-  const vSeg = [{ near: [{ geometry: vn.canopy, material: vineMat }, { geometry: vn.ground, material: groundMat }], far: [{ geometry: vf.canopy, material: vineMat }, { geometry: vf.ground, material: groundMat }] }];
+  // [tells] the far rows' canopy keeps its height over the ground vertex by vertex (drapeLeaf), as their soil strip does: the
+  // rows follow the hill in one line instead of 6 m chords stepping at every change of slope (?novinedrape: the old far rows)
+  const vineFar = typeof location !== "undefined" && /[?&]novinedrape\b/.test(location.search) ? vineMat : drapeLeaf(leafMaterial(leafTex, leafN, { color: 0xd4d8b4, sunDir: sunW, sunColor: sunC, transl: 0.6 }), terrain, 0); vineFar.name = 'vine:canopy-far';
+  const groundFar = vineFar === vineMat ? groundMat : drapeMaterial(terrain, { map: leafTex, color: 0xe2dccc, vertexColors: true }, 0.04); groundFar.name = 'vine:rows-ground-far';   // [tells] the far strips' canopy band (vertex colours)
+  const vSeg = [{ near: [{ geometry: vn.canopy, material: vineMat }, { geometry: vn.ground, material: groundMat }], far: [{ geometry: vf.canopy, material: vineFar }, { geometry: vf.ground, material: groundFar }] }];
   const cypV = [0, 1, 2, 3].map((k) => { const n = cypressGeo2(k + 1, false), f = cypressGeo2(k + 1, true); return { near: [{ geometry: n.core, material: cypMat }, { geometry: n.cards, material: cypCard }, { geometry: n.trunk, material: barkMat }], far: [{ geometry: f.core, material: cypMat }, { geometry: f.cards, material: cypCard }] }; });
   const olV = [0, 1, 2].map((k) => { const n = oliveGeo3(k + 1, false), f = oliveGeo3(k + 1, true); return { near: [{ geometry: n.crown, material: oliveMat }, { geometry: n.cards, material: olCard }, { geometry: n.trunk, material: oliveBark }], far: [{ geometry: f.crown, material: oliveMat }, { geometry: f.cards, material: olCard }] }; });
   stats.vines = lodInstances(level, 'vines', vineItems, vSeg, { chunk: 100, near: 80 + 25 * q, far: reach + 300, castNear: true, castFar: false });

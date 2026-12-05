@@ -213,6 +213,14 @@ export function vineSegmentGeo2(far) {
   }
   // the ground strip: one row pitch wide, draped on the terrain in the vertex shader (drapeMaterial)
   const g = ROW_PITCH / 2, steps = far ? 1 : 3;
+  if (far) {
+    // [tells] far: the strip carries the row itself, a canopy-green band 1.1 m wide down its middle (lit side, shaded side) between
+    // the soil, so the rows read as alternating canopy and soil stripes however the hill is turned to the eye (seen end-on the
+    // far canopy cards were edge-on and the parcel read as a bare slab). Vertex colours on the soil texture; the near rows are unchanged.
+    const w = 0.55, bands = [[-g, -w, [1, 1, 1]], [-w, 0, [0.4, 0.5, 0.27]], [0, w, [0.48, 0.58, 0.31]], [w, g, [1, 1, 1]]];
+    for (const [z0, z1, c] of bands) { const v0 = V2.g0 + (V2.g1 - V2.g0) * (z0 + g) / (2 * g), v1 = V2.g0 + (V2.g1 - V2.g0) * (z1 + g) / (2 * g); G.quad([-h, 0, z1], [h, 0, z1], [h, 0, z0], [-h, 0, z0], [[U(-h), v1], [U(h), v1], [U(h), v0], [U(-h), v0]], c, [0, 1, 0]); }
+    return { canopy: C.geometry(), ground: G.geometry() };
+  }
   for (let k = 0; k < steps; k++) { const x0 = -h + L * k / steps, x1 = -h + L * (k + 1) / steps; for (let j = 0; j < 2; j++) { const z0 = -g + g * j, z1 = z0 + g, v0 = V2.g0 + (V2.g1 - V2.g0) * j / 2, v1 = V2.g0 + (V2.g1 - V2.g0) * (j + 1) / 2; G.quad([x0, 0, z1], [x1, 0, z1], [x1, 0, z0], [x0, 0, z0], [[U(x0), v1], [U(x1), v1], [U(x1), v0], [U(x0), v0]], [1, 1, 1], [0, 1, 0]); } }
   return { canopy: C.geometry(), ground: G.geometry() };
 }
@@ -285,6 +293,30 @@ export function leafMaterial(map, normalMap, { color = 0xffffff, sunDir, sunColo
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{ vec3 vd = normalize(vLeafW - cameraPosition); float bl = pow(max(dot(vd, uSunW), 0.0), 3.0); totalEmissiveRadiance += diffuseColor.rgb * uSunC * (bl * uTransl + 0.04); }');
   };
   m.customProgramCacheKey = () => 'vineleaf-' + transl + '-' + alphaTest;
+  return m;
+}
+/** [tells] a leaf material (leafMaterial) whose vertices keep their own height over the ground: each one is dropped onto the
+ *  baked height field (terrain.hRT) plus its height in the instance (the far vine rows follow the hill as it rolls instead of
+ *  standing in straight 6 m chords that step where the slope changes). Material-level, so the near rows are untouched. */
+export function drapeLeaf(m, terrain, lift = 0) {
+  const ob = m.onBeforeCompile, key = m.customProgramCacheKey;
+  m.onBeforeCompile = (sh, r) => {
+    ob.call(m, sh, r);
+    sh.uniforms.tTH = { value: terrain.hRT.texture }; sh.uniforms.uMapV = { value: new THREE.Vector4(terrain.ox, terrain.oz, 1 / terrain.cell, lift) };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
+      uniform sampler2D tTH; uniform vec4 uMapV;
+      float dTerrH(vec2 w){ vec2 fp = (w - uMapV.xy) * uMapV.z - 0.5; vec2 fl = floor(fp); vec2 f = fp - fl; ivec2 i0 = ivec2(fl); ivec2 mx = textureSize(tTH, 0) - 1;
+        float a = texelFetch(tTH, clamp(i0, ivec2(0), mx), 0).r, b = texelFetch(tTH, clamp(i0 + ivec2(1, 0), ivec2(0), mx), 0).r;
+        float c = texelFetch(tTH, clamp(i0 + ivec2(0, 1), ivec2(0), mx), 0).r, d = texelFetch(tTH, clamp(i0 + ivec2(1, 1), ivec2(0), mx), 0).r;
+        return mix(mix(a, b, f.x), mix(c, d, f.x), f.y); }`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+      { mat4 toW = modelMatrix;
+        #ifdef USE_INSTANCING
+        toW = modelMatrix * instanceMatrix;
+        #endif
+        vec4 w = toW * vec4(transformed, 1.0), f = toW * vec4(transformed.x, 0.0, transformed.z, 1.0); w.y = dTerrH(w.xz) + (w.y - f.y) + uMapV.w; transformed = (inverse(toW) * w).xyz; }`);
+  };
+  m.customProgramCacheKey = () => key.call(m) + '-drape' + lift;
   return m;
 }
 /** an instanced strip that lies on the terrain: each vertex is dropped onto the baked height field (terrain.hRT) */
