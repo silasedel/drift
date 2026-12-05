@@ -6,13 +6,14 @@
 
 export const PG = {
   half: 121.5,                                   // paved half-width after ROAD_WIDEN (90 x 1.35)
-  skid: [{ s: 236, t: -70, r: 40 }, { s: 228, t: 34, r: 25 }, { s: 180, t: 92, r: 15 }],
+  skid: [{ s: 236, t: -70, r: 40 }, { s: 228, t: 34, r: 25 }, { s: 540, t: 5, r: 15 }],   // [pg] R15 moved off the paddock side (the venue now stands on the pad by the start)
   eight: { s: 352, t: 78, r: 18 },               // two circles, centres at s -+ r
   slalom: [{ s0: 318, t: -98, step: 18, n: 13 }, { s0: 330, t: -52, step: 12, n: 11 }],
   gym: { s0: 432, s1: 512, t0: 14, t1: 92 },
   drift: { s: 640, t: -26, r: 52, a0: 200, a1: 330 },   // arc centre, radius, start / end bearing (deg, 0 = +s, 90 = +t)
   loop: [[700, -100], [800, -104], [818, -60], [790, -24], [812, 18], [800, 60], [742, 84], [712, 44], [732, 4], [700, -30]],   // the handling loop's centre line, closed
   loopW: 11,
+  paddock: { s0: 40, s1: 205, t0: 74 },          // [pg] the venue on the pad's right-hand side by the start: no drill east of t0 here
   circle: { s: 600, t: 70, r: 30 },              // [pg] constant-radius circle marked with cones
   brake: { s0: 290, s1: 560, t0: -33, t1: -19, wet: [430, 530] },   // [pg] braking lane, the wetted-look zone with sprinkler bars
   lane: { s0: 276, t: 0 },                       // [pg] ISO-style lane change: entry, offset lane 3.6 m right, exit
@@ -41,7 +42,7 @@ export const PG_CONES = (() => {
 
 export function pgMap({ segs, terrain, MAPS, CIRCUIT_BIOME }) {
   return {
-    id: 'pg', name: 'PROVING GROUND', sub: 'Driver training center', difficulty: 'PRACTICE', song: 'quarter', free: true, like: 'cota', audioLike: 'valley', backdrop: 'airfield',
+    id: 'pg', name: 'PROVING GROUND', sub: 'Driver training center', difficulty: 'PRACTICE', song: 'quarter', free: true, like: 'cota', audioLike: 'valley', backdrop: 'none',   // [pg] real farmland hills instead (dress_pg.js farHills)
     env: { ...MAPS.valley.env }, biome: { ...MAPS.valley.biome, ...CIRCUIT_BIOME, mtnAmp: 90, rimFar: 40, wallRough: 2.5, warp: 0.04 },   // [pg] low farmland hills on the horizon (the berms are dress_pg.js)
     terrain, shadowExtent: 80,
     // 243 m of tarmac, 22 m of grass run-off each side, then a strapped tire wall (the barrier line)
@@ -56,6 +57,6 @@ export const PG_LOOK = {
   skyPhoto: 'circuit', sunIntensity: 6.8, sunColor: 0xfff0dc, ambient: 0.8, hemiSky: 0xa8c0e4, hemiGround: 0x6e6a58, envIntensity: 0.44, envTint: [0.94, 0.99, 1.05], envSat: 0.7,
   fogColor: 0xc0d2e6, fogSun: 0xfff0d8, fogDensity: 0.00009, fogFalloff: 0.01, fogUniform: 0.00002, fogSunAmt: 0.9, fogSunPow: 8, fogMax: 0.7, haze: 1.2, hazeIso: 0.12,
   mist: 0.0006, mistFall: 0.04, mistBase: -4, mistColor: 0xd8dde2, hazeNoise: 0.3, hazeNoiseScale: 30, sunRays: 0.6, skyAureole: 0.3, skyAureoleW: 7,
-  bloom: [0.1, 0.62, 1.1], exposure: 0.8, ae: 0.3, aeRef: 0.14, aeMin: 0.6, aeMax: 1.6, flare: 0.5, roadTone: 0.78, roadWear: 0.6, roadGloss: 0.3,
+  bloom: [0.1, 0.62, 1.1], exposure: 0.8, ae: 0.3, aeRef: 0.14, aeMin: 0.6, aeMax: 1.6, flare: 0.5, roadTone: 0.9, roadWear: 0.8, roadGloss: 0.28,
   saturation: 1.02, vibrance: 0.1, contrast: 1.12, shadowTint: [-0.003, 0.001, 0.006], highTint: [0.01, 0.005, -0.006],
 };

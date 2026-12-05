@@ -31,7 +31,7 @@ export async function roadWear(level, A, o) {
   for (let k = 0; k < (o.patches || 0); k++) {
     const s = s0 + hash(seed * 7 + k * 3.1) * (s1 - s0), rw = rwAt(s), tm = o.tMax ?? rw, lane = hash(k * 5.7 + seed);
     const t = o.tMax ? (hash(k * 2.3 + seed) - 0.5) * 2 * tm : (lane < 0.3 ? -1 : lane < 0.6 ? 1 : (hash(k) - 0.5) * 0.6) * (rw - 1.6);
-    fan(patch, s, t, 0.8 + hash(k * 1.9) * 3.5, 0.5 + hash(k * 4.1) * 1.4, (hash(k * 6.7) - 0.5) * 0.2, k * 31);
+    const ps = o.patchScale || 1; fan(patch, s, t, (0.8 + hash(k * 1.9) * 3.5) * ps, (0.5 + hash(k * 4.1) * 1.4) * ps, (hash(k * 6.7) - 0.5) * 0.2, k * 31);
   }
   // ---- tar snakes: sealant poured along cracks, a few centimetres wide, meandering, some branching
   const snake = (s, t, len, dir, k0) => {
@@ -47,7 +47,7 @@ export async function roadWear(level, A, o) {
   };
   for (let k = 0; k < (o.snakes || 0); k++) {
     const s = s0 + hash(seed * 3 + k * 1.7) * (s1 - s0), rw = rwAt(s), tm = o.tMax ?? rw - 0.5, along = hash(k * 8.3) < 0.65;
-    snake(s, (hash(k * 2.9 + seed) - 0.5) * 2 * tm, 3 + hash(k * 4.4) * 14, along ? (hash(k) < 0.5 ? 0 : Math.PI) : Math.PI / 2 + (hash(k * 3) - 0.5) * 0.8, k * 17 + seed);
+    snake(s, (hash(k * 2.9 + seed) - 0.5) * 2 * tm, (o.snakeLen ? o.snakeLen[0] + hash(k * 4.4) * (o.snakeLen[1] - o.snakeLen[0]) : 3 + hash(k * 4.4) * 14), along ? (hash(k) < 0.5 ? 0 : Math.PI) : Math.PI / 2 + (hash(k * 3) - 0.5) * 0.8, k * 17 + seed);
   }
   // ---- sealed joints between the paving lanes (long, nearly straight, partly worn away)
   for (const t of o.joints || []) for (let s = s0; s < s1; s += 9) { if (hash(s * 0.13 + t) < 0.55) continue; const w = 0.03, tt = t + (hash(s + t) - 0.5) * 0.05; quad(tar, pt(s, tt - w, 0.009), pt(s + 9, tt - w, 0.009), pt(s + 9, tt + w, 0.009), pt(s, tt + w, 0.009), [0, 0, 1, 0, 1, 1, 0, 1]); }
