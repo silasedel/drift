@@ -361,7 +361,8 @@ function sheepGeo(graze = 0, mark = null) {
   const tail = new THREE.SphereGeometry(0.07, 6, 5); tail.scale(0.8, 1.4, 0.8); tail.translate(0, 0.72, -0.52); parts.push([tail, () => [0.33, 0.3, 0.25]]);
   // the neck and head: up (looking about) or down to the grass
   const hy = graze ? 0.42 : 0.9, hz = graze ? 0.74 : 0.72, tilt = graze ? 1.25 : 0.55;
-  const neck = new THREE.CylinderGeometry(0.1, 0.14, 0.4, 10, 1, false); neck.rotateX(graze ? -0.85 : 1.15); neck.translate(0, graze ? 0.6 : 0.84, graze ? 0.6 : 0.58);   // a woolly neck from the chest to the head (closed, tilted the right way: down to the grass or out and up) parts.push([neck, (x, y) => (y > 0.75 ? [0.34, 0.31, 0.26] : [0.28, 0.26, 0.21])]);
+  const neck = new THREE.CylinderGeometry(0.075, 0.12, 0.3, 10, 1, false); neck.rotateX(graze ? -0.85 : 1.15); neck.translate(0, graze ? 0.64 : 0.84, graze ? 0.55 : 0.55);   // a woolly neck from the chest to the head (closed, tilted the right way: down to the grass or out and up)
+  parts.push([neck, (x, y) => (y > 0.75 ? [0.34, 0.31, 0.26] : [0.28, 0.26, 0.21])]);
   const head = new THREE.SphereGeometry(0.12, 10, 8); head.scale(0.85, 1.0, 1.9); head.rotateX(tilt); head.translate(0, hy, hz); parts.push([head, () => [0.05, 0.045, 0.04]]);
   const muz = new THREE.SphereGeometry(0.055, 7, 5); muz.scale(1, 0.8, 1); muz.translate(0, hy + (graze ? -0.15 : -0.1), hz + (graze ? 0.06 : 0.15)); parts.push([muz, () => [0.07, 0.065, 0.06]]);
   for (const sx of [-1, 1]) {
