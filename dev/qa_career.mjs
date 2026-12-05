@@ -87,7 +87,7 @@ try {
       const want = !ECON || id === 'pg' ? 0 : id === 'vine' ? 1800 + 450 : id === 'highland' ? 2250 + 560 : 200 + 450 + 800 + 1300;
       console.log(`      ${id}: pay ${JSON.stringify(r.pay && r.pay.lines)} total ${r.pay ? r.pay.total : null}, money ${m0} -> ${r.money}, best ${JSON.stringify(r.best)}, next ${r.next}`);
       ok((r.pay ? r.pay.total || 0 : 0) === want && r.money - m0 === want, `${id}: earns $${want} (got ${r.pay ? r.pay.total : 0}, balance +${r.money - m0})`);
-      ok(id === 'pg' || !ECON ? !r.earn : /EARNINGS/.test(r.earn), `${id}: earnings card ${id === 'pg' ? 'absent (practice)' : ECON ? 'shown' : 'absent (no money)'}`);
+      ok(id === 'pg' ? !r.earn : ECON ? /EARNINGS/.test(r.earn) : /REP/.test(r.earn) && !/\$/.test(r.earn), `${id}: ${id === 'pg' ? 'no card (practice)' : ECON ? 'earnings card' : 'REP card, no money'}: ${r.earn.replace(/\s+/g, ' ').slice(0, 60)}`);
       ok(id === 'pg' || !!r.best, `${id}: personal best saved`);
       ok(r.next === expectNext[id], `${id}: NEXT MAP -> ${r.next} (MAP_ORDER says ${expectNext[id]})`);
       await p.evaluate(() => window.__game.menus.leaveTo(null)); await p.waitForTimeout(1500);
@@ -127,15 +127,27 @@ try {
     }
     // mods through the shop: open it, buy a part with its card + modal, preview a sound
     await p.click('.fg-shopb'); await p.waitForTimeout(2500);
-    const card = await p.$('.sh-part[data-nav]:not(.stock):not(.on)'); const name = await card.evaluate((x) => x.querySelector('.nm').textContent);
-    await card.click(); await p.waitForTimeout(500); if (ECON) await p.click('.fm-modal .fm-actions .fm-b.primary'); await p.waitForTimeout(1500);
-    if (!ECON) ok(!(await p.evaluate(() => /\$/.test((document.querySelector('.sh-list') || {}).textContent || ''))), 'no money: no prices in the mod shop');
+    // [modshop] the v2 shop: rows of tiered steps; the first unlocked step of the first row is fitted by its tile
+    const card = await p.$('.ms-opt[data-nav]:not(.stock):not(.on):not(.lock)'); const name = await card.evaluate((x) => x.querySelector('.tx b').textContent);
+    await card.click(); await p.waitForTimeout(1500);
+    ok(!(await p.evaluate(() => /\$/.test((document.querySelector('.ms-shop') || {}).textContent || ''))), 'no money: no prices in the mod shop');
     const fitted = await p.evaluate(() => window.__game.career.installed('ae86'));
-    ok(Object.keys(fitted).length === 1, `shop: bought and fitted "${name}" -> ${JSON.stringify(fitted)}`);
+    ok(Object.keys(fitted).length >= 1 && (await p.evaluate(() => !!document.querySelector('.ms-opt.on:not(.stock)'))), `shop: fitted the step "${name}" -> ${JSON.stringify(fitted)}`);
+    // a locked step (above the REP level) is shown with its level and cannot be fitted
+    const lockTxt = await p.evaluate(() => { const l = document.querySelector('.ms-opt.lock'); if (!l) return null; const t = l.querySelector('.st').textContent; l.click(); return t; });
+    await p.waitForTimeout(400); await p.evaluate(() => { const m = document.querySelector('.fm-modal'); if (m) { const b = m.querySelector('button'); b && b.click(); } });
+    ok(lockTxt === null || (/LEVEL \d/.test(lockTxt) && JSON.stringify(await p.evaluate(() => window.__game.career.installed('ae86'))) === JSON.stringify(fitted)), `REP lock: ${lockTxt || 'none on this row'}`);
+    // LOOKS: resting on a wing previews it on the car and frames the rear
+    const look = await p.evaluate(async () => { const g = window.__game, M = g.menus; document.querySelector('.ms-tab[data-tab="looks"]').click(); await new Promise((r) => setTimeout(r, 300));
+      document.querySelector('.ms-row[data-row="wing"]').click(); await new Promise((r) => setTimeout(r, 300));
+      const o = [...document.querySelectorAll('.ms-opt')].find((x) => x.dataset.opt === 'street'); if (!o) return { none: true }; M.setFocus(o, false); await new Promise((r) => setTimeout(r, 300));
+      return { parts: ((g.model.userData || {})._modParts || []).map((x) => x.name), focus: g.cam.focus }; });
+    ok(look.none || (look.parts.includes('mod_wing') && look.focus === 'rear'), `looks preview: ${JSON.stringify(look)}`);
+    await p.evaluate(() => { document.querySelector('.ms-tab[data-tab="perf"]').click(); });
     await p.evaluate(() => { const g = window.__game, C = g.career, c = g.carOf('ae86'); for (const id of ['catback', 'turboS', 'coilS', 'gtwing', 'rBronze', 'hooks']) { C.buyPart('ae86', id); C.install('ae86', id, c._info); } g.modsChanged('ae86'); g.menus.render(); });
     await p.waitForTimeout(2500);
     const nMods = await p.evaluate(() => Object.keys(window.__game.career.installed('ae86')).length);   // (the SR20 swap makes the turbo kit unfit: it comes off)
-    const play = await p.$('.sh-play'); if (play) { await play.click(); await p.waitForTimeout(400); }
+    const play = await p.$('.ms-hear'); if (play) { await play.click(); await p.waitForTimeout(400); }
     const rev = await p.evaluate(() => !!window.__game._rev); ok(!!play && rev, 'shop: the HEAR button starts the sound preview (muted)');
     await p.waitForTimeout(3800); ok(!(await p.evaluate(() => !!window.__game._rev)), 'shop: the preview ends and the car voice is restored');
     await shot(p, 'qa_shop');

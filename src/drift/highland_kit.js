@@ -5,7 +5,7 @@
 //   h       the hump: metres the crown of each bridge stands over the line of the road (maps_highland.js sculptHighland)
 export const BRIDGES = { gully: 3.2, wing: 10, allt: { h: 0.6 }, drovers: { h: 0.8 } };
 // the low dry-stone wall along the loch, and the field dykes: height over the road edge (m), thickness at the base and top (m)
-export const DYKE = { h: 1.05, base: 0.62, top: 0.36, loch: 0.85, cope: false };
+export const DYKE = { h: 0.92, base: 0.62, top: 0.36, loch: 0.75, cope: true };   // [hlpolish] the cope back on (packed tight, see wallRun), the wall under it lower so the whole stands ~1.1 m
 // the bridge parapet: height over the deck (m), thickness (m)
 export const PARAPET = { h: 0.95, w: 0.42 };
 // the moor's planting for dress.js (NATURE.highland): a few Scots pines in loose stands and birch in the glen (the trees stop
@@ -25,6 +25,7 @@ export const HIGHLAND_NATURE = {
   saplings: null,
   bush: { rate: 0.5, tints: [[0.62, 0.42, 0.5], [0.56, 0.4, 0.38], [0.7, 0.46, 0.6], [0.5, 0.4, 0.3]], dry: 0.6, fern: 0 },
   bushClear: 1.8, railClear: 0.75,
-  grass: { minClear: 0.0, tint: [0.6, 0.78, 0.42], dry: [1.04, 0.84, 0.56], vary: 0.42, verge: 2.0, field: 0.95, band: 60, kinds: [['tuft', 7], ['tall', 1.2], ['seed', 0.5], ['weed', 0.3]] },
+  grass: { far: 150, thin: true,   // [hlpolish] out to 150 m (x0.91 at medium), thinning tuft by tuft from 45 m: no ring of growing grass ahead of the car
+    minClear: 0.0, tint: [0.6, 0.78, 0.42], dry: [1.04, 0.84, 0.56], vary: 0.42, verge: 2.0, field: 0.95, band: 60, kinds: [['tuft', 7], ['tall', 1.2], ['seed', 0.5], ['weed', 0.3]] },
   rocks: 0, logs: 0,   // the boulders are dress_highland.js's (colliders where the car can reach them)
 };

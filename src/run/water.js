@@ -119,6 +119,11 @@ export function createWater(track, terrain, env, biome) {
                 + vec2(wHgt(q3 + vec2(se, 0.0)) - a3, wHgt(q3 + vec2(0.0, se)) - a3) * 0.047 * 3.2
                 + vec2(wHgt(q4 + vec2(se, 0.0)) - a4, wHgt(q4 + vec2(0.0, se)) - a4) * 0.16 * 0.7 * (1.0 - smoothstep(60.0, 400.0, wCamD));
         sg = sg / se * uGlit.x * mix(1.0, 0.6, smoothstep(150.0, 2500.0, wCamD));
+        // [hlpolish] the near water: two finer ripple trains (~1.8 m and ~0.6 m, wind-driven, crossing) that the long swell and
+        // chops left out, so the surface beside the road is crisp ripples instead of smooth blobs; gone by ~140 m (no shimmer)
+        { vec2 q5 = sp * 0.55 + vec2(uTime * 0.09, uTime * 0.06), q6 = sp * 1.7 + vec2(-uTime * 0.16, uTime * 0.12); float a5 = wHgt(q5), a6 = wHgt(q6);
+          vec2 fg = vec2(wHgt(q5 + vec2(se, 0.0)) - a5, wHgt(q5 + vec2(0.0, se)) - a5) * 0.55 * 0.32 + vec2(wHgt(q6 + vec2(se, 0.0)) - a6, wHgt(q6 + vec2(0.0, se)) - a6) * 1.7 * 0.09;
+          sg += fg / se * (1.0 - smoothstep(25.0, 140.0, wCamD)); }
         wN = normalize(vec3(-sg.x, 1.0, -sg.y));
         float wGl = a3 * 0.6 + a4 * 0.4;   // sparkle seed
         #endif

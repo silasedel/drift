@@ -26,31 +26,42 @@ function atlas() {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
 
-/** list: [{ x, y (roof), z, yaw (face normal), w }] */
+const ROOT = () => ((import.meta.env && import.meta.env.DEV) ? '/' : ((import.meta.env && import.meta.env.BASE_URL) || './'));
+/** list: [{ x, y (roof), z, yaw (face normal), w, gpt? }]. gpt 0-3: one of the user's four generated ads (Dec 5,
+ *  public/drift/art/city_ads_gpt.jpg, a 2 x 2 sheet: VALMORE watches, VORTEX energy, TERRAINEX tires, NIGHTWAVE radio) on a square
+ *  "spectacular" board instead of a painted bulletin */
 export function rooftopBillboards(level, list) {
   if (!list.length || typeof document === 'undefined') return 0;
-  const pos = [], uv = [], lit = [], idx = [], sp = [], si = [];
+  const pos = [], uv = [], lit = [], idx = [], sp = [], si = [], G = { pos: [], uv: [], lit: [], idx: [] };
   const slab = (P, n0, n1, u0, u1, y0, y1) => { const k = sp.length / 3; for (const [n, u, y] of [[n0, u0, y0], [n0, u1, y0], [n1, u0, y0], [n1, u1, y0], [n0, u0, y1], [n0, u1, y1], [n1, u0, y1], [n1, u1, y1]]) sp.push(...P(n, u, y)); for (const [a, b, c, d] of [[0, 1, 3, 2], [4, 6, 7, 5], [0, 4, 5, 1], [2, 3, 7, 6], [0, 2, 6, 4], [1, 5, 7, 3]]) si.push(k + a, k + b, k + c, k + a, k + c, k + d); };
   list.forEach((b, i) => {
-    const nx = Math.sin(b.yaw), nz = Math.cos(b.yaw), ax = Math.cos(b.yaw), az = -Math.sin(b.yaw), W = b.w, H = W * 0.375, base = 3.2, ad = i % ADS.length;
+    const sq = b.gpt !== undefined, nx = Math.sin(b.yaw), nz = Math.cos(b.yaw), ax = Math.cos(b.yaw), az = -Math.sin(b.yaw), W = sq ? Math.min(b.w, 10) : b.w, H = sq ? W : W * 0.375, base = 3.2, ad = i % ADS.length;
     const P = (n, u, y) => [b.x + nx * n + ax * u, b.y + y, b.z + nz * n + az * u];
-    const k = pos.length / 3, v0 = 1 - (ad + 1) / ADS.length, v1 = 1 - ad / ADS.length;
-    for (const [u, y, tu, tv, l] of [[W / 2, base, 1, v0, 0], [-W / 2, base, 0, v0, 0], [-W / 2, base + H, 0, v1, 1], [W / 2, base + H, 1, v1, 1]]) { pos.push(...P(0.02, u, y)); uv.push(tu, tv); lit.push(l); }
-    idx.push(k, k + 2, k + 1, k, k + 3, k + 2);
+    const T = sq ? G : { pos, uv, lit, idx }, k = T.pos.length / 3;
+    const u0 = sq ? (b.gpt % 2) * 0.5 : 0, u1 = sq ? u0 + 0.5 : 1, v0 = sq ? (b.gpt < 2 ? 0.5 : 0) : 1 - (ad + 1) / ADS.length, v1 = sq ? v0 + 0.5 : 1 - ad / ADS.length;
+    for (const [u, y, tu, tv, l] of [[W / 2, base, u1, v0, 0], [-W / 2, base, u0, v0, 0], [-W / 2, base + H, u0, v1, 1], [W / 2, base + H, u1, v1, 1]]) { T.pos.push(...P(0.02, u, y)); T.uv.push(tu, tv); T.lit.push(l); }
+    T.idx.push(k, k + 2, k + 1, k, k + 3, k + 2);
     slab(P, -0.25, 0, -W / 2 - 0.15, W / 2 + 0.15, base - 0.15, base + H + 0.15);                    // the board's back and frame
     for (let u = -W / 2 + 1; u <= W / 2 - 0.9; u += (W - 2) / 3) { slab(P, -1.6, -1.35, u - 0.12, u + 0.12, 0, base + H); slab(P, -1.6, -0.25, u - 0.06, u + 0.06, base * 0.5, base * 0.5 + 0.12); }   // posts and braces
     slab(P, 0, 1.0, -W / 2, W / 2, base - 0.35, base - 0.25);                                          // the catwalk
     for (let q = 0; q < 4; q++) { const u = -W / 2 + W * (q + 0.5) / 4; slab(P, 0.7, 0.8, u - 0.04, u + 0.04, base - 0.25, base + 0.4); slab(P, 0.35, 0.8, u - 0.16, u + 0.16, base + 0.4, base + 0.52); }   // gooseneck lamps
   });
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('aLit', new THREE.Float32BufferAttribute(lit, 1)); g.setIndex(idx); g.computeVertexNormals();
-  const m = new THREE.MeshStandardMaterial({ map: atlas(), roughness: 0.85, metalness: 0, emissive: 0xffffff, emissiveIntensity: 1 });
+  const faces = (A, map, name) => {
+    if (!A.idx.length) return;
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(A.pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(A.uv, 2)); g.setAttribute('aLit', new THREE.Float32BufferAttribute(A.lit, 1)); g.setIndex(A.idx); g.computeVertexNormals();
+    const mesh = new THREE.Mesh(g, lampWash(new THREE.MeshStandardMaterial({ map, roughness: 0.85, metalness: 0, emissive: 0xffffff, emissiveIntensity: 1 }))); mesh.name = name; mesh.frustumCulled = false; level.root.add(mesh);
+  };
+  faces({ pos, uv, lit, idx }, atlas(), 'city2:billboards');
+  if (G.idx.length) { const t = new THREE.TextureLoader().load(ROOT() + 'drift/art/city_ads_gpt.jpg'); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; faces(G, t, 'city2:billboards_gpt'); }
+  const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3)); sg.setIndex(si); sg.computeVertexNormals();
+  const sm = new THREE.Mesh(sg, new THREE.MeshStandardMaterial({ color: 0x2a2826, roughness: 0.7, metalness: 0.5, flatShading: true })); sm.name = 'city2:billboard_steel'; sm.frustumCulled = false; level.root.add(sm);
+  return list.length;
+}
+function lampWash(m) {
   m.onBeforeCompile = (sh) => {   // the lamps' wash: bright along the bottom where the goosenecks are, falling off up the board
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aLit; varying float vLit;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLit = aLit;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vLit;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance = diffuseColor.rgb * vec3(1.0, 0.9, 0.78) * (1.15 - 0.6 * vLit);');
   };
   m.customProgramCacheKey = () => 'cityv2-billboard';
-  const mesh = new THREE.Mesh(g, m); mesh.name = 'city2:billboards'; mesh.frustumCulled = false; level.root.add(mesh);
-  const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3)); sg.setIndex(si); sg.computeVertexNormals();
-  const sm = new THREE.Mesh(sg, new THREE.MeshStandardMaterial({ color: 0x2a2826, roughness: 0.7, metalness: 0.5, flatShading: true })); sm.name = 'city2:billboard_steel'; sm.frustumCulled = false; level.root.add(sm);
-  return list.length;
+  return m;
 }
