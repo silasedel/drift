@@ -17,7 +17,10 @@ const pick = (J, ids) => ids.filter((p) => PART[p] && PART[p].ok(J));
 const FAMILY = [[/nissan|infiniti|datsun/i, ['sr20', 'rb26']], [/toyota|lexus|subaru/i, ['1jz', '2jz']], [/mazda/i, ['13b', '20b']], [/honda|acura/i, ['k24']]];
 function swapsFor(car, J) {
   const nm = String(car.name || ''), fam = (FAMILY.find(([re]) => re.test(nm)) || [null, ['ls3', '2jz']])[1];
-  return fam.filter((w) => SWAP[w] && w !== J.orig).slice(0, 3);
+  // [modshop] a swap is offered only as an upgrade: at least 10% more power than the car makes from the factory (a 2JZ in a
+  // Corvette would be a step down)
+  const kw0 = (car.spec && car.spec.powerKW) || 0;
+  return fam.filter((w) => SWAP[w] && w !== J.orig && SWAP[w].kw >= kw0 * 1.1).slice(0, 3);
 }
 
 // row: id, name, icon, slots (career.js slots it owns), cam (where the garage camera looks), opts(J, car) -> [{ id, name, sub, icon, tier, parts }]
@@ -82,23 +85,10 @@ export const ROWS = {
       .map(([p, n, t]) => ({ id: p, name: n, sub: PART[p] && PART[p].fx.rimModel ? 'New wheels' : 'Your wheels, refinished', icon: PART[p] && PART[p].fx.rimModel ? 'wheel5' : 'wheel', color: PART[p] && PART[p].fx.rim[0], tier: t, parts: pick(J, [p]) })) },
   tips: { name: 'EXHAUST TIPS', icon: 'tips', slots: ['tip'], cam: 'rear', look: true,
     opts: (J) => [['tipTi', 'BURNT TITANIUM', '#6a5fd0'], ['tipBlack', 'BLACK CERAMIC', '#222'], ['tipBig', 'POLISHED', '#d8dadd']].map(([p, n, c]) => ({ id: p, name: n, sub: '', icon: 'tips', color: c, tier: 1, parts: pick(J, [p]) })) },
-  extras: { name: 'EXTRAS', icon: 'hooks', slots: ['hooks', 'flaps'], cam: 'side', look: true,
-    opts: (J) => [
-      { id: 'x1', name: 'TOW HOOKS', sub: 'Red straps front and rear', icon: 'hooks', tier: 1, parts: pick(J, ['hooks']) },
-      { id: 'x2', name: 'MUD FLAPS', sub: 'Rally-style flaps', icon: 'flaps', tier: 1, parts: pick(J, ['flaps']) },
-      { id: 'x3', name: 'BOTH', sub: 'Hooks and flaps', icon: 'flaps', tier: 1, parts: pick(J, ['hooks', 'flaps']) }] },
-  tails: { name: 'TAIL LIGHTS', icon: 'tails', slots: ['tails'], cam: 'rear', look: true,
-    opts: (J) => [{ id: 'smoked', name: 'SMOKED', sub: 'Dark tinted lenses', icon: 'tails', tier: 1, parts: pick(J, ['smoked']) }] },
-  tint: { name: 'WINDOW TINT', icon: 'tint', slots: ['tint'], cam: 'side', look: true,
-    opts: (J) => [
-      { id: 'tint20', name: 'LIGHT 20%', sub: 'Smoke on the side and rear glass', icon: 'tint', tier: 1, parts: pick(J, ['tint20']) },
-      { id: 'tint5', name: 'LIMO 5%', sub: 'Near-black glass', icon: 'tint', tier: 1, parts: pick(J, ['tint5']) }] },
-  glow: { name: 'UNDERGLOW', icon: 'glow', slots: ['glow'], cam: 'side', look: true,
-    opts: (J) => [['glowBlue', 'ICE BLUE', '#3fa8ff'], ['glowPink', 'HOT PINK', '#ff2f8e'], ['glowGreen', 'TOXIC GREEN', '#5cff6e']].map(([p, n, c]) => ({ id: p, name: n, sub: '', icon: 'glow', color: c, tier: 1, parts: pick(J, [p]) })) },
 };
 export const GROUPS = [
   { id: 'perf', name: 'PERFORMANCE', sections: [['ENGINE', ['engine', 'power', 'swap']], ['CHASSIS', ['drive', 'susp', 'brakes', 'tires', 'weight']]] },
-  { id: 'looks', name: 'LOOKS', sections: [['AERO', ['wing', 'kit', 'hood']], ['WHEELS', ['wheels', 'tips']], ['DETAILS', ['extras', 'tails', 'tint', 'glow']]] },
+  { id: 'looks', name: 'LOOKS', sections: [['AERO', ['wing', 'kit', 'hood']], ['WHEELS & EXHAUST', ['wheels', 'tips']]] },   // [modshop] the decorative extras are gone (the user: "useless stuff like tow hooks")
 ];
 
 const key = (ids) => [...ids].sort().join('+');

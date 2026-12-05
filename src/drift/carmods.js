@@ -387,66 +387,40 @@ function fmicMat() {
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(10, 3); t.colorSpace = THREE.SRGBColorSpace;
   return (FMIC_MAT = new THREE.MeshPhysicalMaterial({ name: 'metal:fmic', map: t, metalness: 0.85, roughness: 0.42 }));
 }
-function buildFmic(F) {
+// [modshop] the front-mount intercooler is seen through the bumper's opening, so it is sized to that opening: rays from in
+// front of the car (body space +z) find where the lower bumper is open (no skin within 12 cm of the nose: a grille, an
+// intake, an empty hole) as a band of rows at the center, then how far that band reaches left and right. The core stands
+// 9 cm behind the face, as wide and tall as the opening (inside its edges by 2 cm); the end tanks are kept only where
+// the bumper's skin covers them (a ray at the tank meets paint / trim ahead of it), else the core is narrowed until it
+// is. No opening (a closed bumper) -> no intercooler on this car.
+function buildFmic(F, cast) {
   const yC = lerpBins(F.fyb, 0, F.W, (v) => v > 5), zC = lerpBins(F.fz, 0, F.W, (v) => v > 5); if (!(yC < 1) || !(zC < 5)) return null;
-  const G = new THREE.Group(), w = F.W * 0.6, hgt = 0.17; G.name = 'mod_fmic';
-  const core = mesh(new THREE.BoxGeometry(w, hgt, 0.06), fmicMat(), 'mod_fmic_core'); core.position.set(0, yC + 0.05 + hgt / 2, zC + 0.11); G.add(core);
-  for (const sgn of [-1, 1]) { const tank = mesh(new THREE.BoxGeometry(0.07, hgt + 0.02, 0.07), alu(), 'mod_fmic_tank'); tank.position.set(sgn * (w / 2 + 0.035), core.position.y, core.position.z); G.add(tank); }
+  if (!cast) return null;
+  const SK = /^(paint|paint2|plastic|carbon|coloured|textured)$/;
+  const fr = (x, y) => cast([x, y, F.front - 0.6], [0, 0, 1], 1.4);
+  const open = (x, y) => { const h = fr(x, y); return !h || !SK.test(h.role) || h.p.z > zC + 0.12; };
+  // the band: rows from just above the bumper's bottom up to 36 cm, open at the center and 12 cm either side
+  const rows = []; for (let y = yC + 0.035; y < yC + 0.38; y += 0.025) rows.push(y);
+  const ok = rows.map((y) => open(0, y) && open(-0.12, y) && open(0.12, y));
+  let best = null; for (let i = 0; i < rows.length; i++) { if (!ok[i]) continue; let j = i; while (j + 1 < rows.length && ok[j + 1]) j++; if (!best || j - i > best[1] - best[0]) best = [i, j]; i = j; }
+  if (!best || best[1] - best[0] < 2) { F.fmicWhy = 'no opening in the lower bumper'; return null; }
+  const y0 = rows[best[0]], y1 = rows[best[1]], ym = (y0 + y1) / 2, hgt = Math.min(0.22, y1 - y0 + 0.01);
+  // how far the opening reaches across, at its middle and near its top and bottom (the narrowest wins)
+  const reach = (y, sgn) => { let x = 0.12; while (x < F.W * 0.42 && open(sgn * (x + 0.04), y)) x += 0.04; return x; };
+  let half = Math.min(...[ym, y0 + 0.01, y1 - 0.01].flatMap((y) => [reach(y, -1), reach(y, 1)])) - 0.02;
+  if (half < 0.15) { F.fmicWhy = `opening only ${(half * 2).toFixed(2)} m wide`; return null; }
+  const zCore = zC + 0.09;
+  // end tanks behind the bumper skin: narrow the core until the skin covers them
+  const covered = (x) => [ym - hgt * 0.3, ym, ym + hgt * 0.3].every((y) => { const h = fr(x, y); return h && SK.test(h.role) && h.p.z < zCore - 0.01; });
+  let tanks = false; for (let k = 0; k < 4 && !tanks; k++) { if (covered(half + 0.035) && covered(-half - 0.035)) tanks = true; else half -= 0.03; }
+  if (half < 0.15) { F.fmicWhy = 'no room for the core behind the opening'; return null; }
+  const G = new THREE.Group(); G.name = 'mod_fmic';
+  const core = mesh(new THREE.BoxGeometry(half * 2, hgt, 0.055), fmicMat(), 'mod_fmic_core'); core.position.set(0, ym, zCore + 0.028); G.add(core);
+  if (tanks) for (const sgn of [-1, 1]) { const tank = mesh(new THREE.BoxGeometry(0.065, hgt + 0.02, 0.065), alu(), 'mod_fmic_tank'); tank.position.set(sgn * (half + 0.033), ym, zCore + 0.028); G.add(tank); }
+  F.fmicInfo = { w: +(half * 2).toFixed(2), h: +hgt.toFixed(2), tanks };
   return G;
 }
-// [career] tow straps (front right, rear left) and mud flaps behind each wheel
-function buildHooks(F) {
-  const G = new THREE.Group(), red = new THREE.MeshPhysicalMaterial({ name: 'misc:towstrap', color: 0xd0141c, roughness: 0.75, sheen: 0.6 }); G.name = 'mod_hooks';
-  const yF = lerpBins(F.fyb, F.W * 0.22, F.W, (v) => v > 5), zF = lerpBins(F.fz, F.W * 0.22, F.W, (v) => v > 5), yR = lerpBins(F.rb, -F.W * 0.22, F.W, (v) => v > 5);
-  const strap = () => { const g = new THREE.TorusGeometry(0.05, 0.007, 6, 18); g.scale(0.55, 1, 1.6); g.rotateY(Math.PI / 2); return g; };
-  if (yF < 1 && zF < 5) { const m = mesh(strap(), red, 'mod_hook'); m.position.set(F.W * 0.22, yF + 0.02, zF - 0.025); G.add(m); }
-  if (yR < 1) { const m = mesh(strap(), red, 'mod_hook'); m.position.set(-F.W * 0.22, yR + 0.02, F.rear + 0.02); G.add(m); }
-  return G;
-}
-function buildFlaps(F, car) {
-  const G = new THREE.Group(), mat = new THREE.MeshPhysicalMaterial({ name: 'plastic:flap', color: 0x111113, roughness: 0.8 }); G.name = 'mod_flaps';
-  const ww = (car.dims && car.dims.wheelWidth) || 0.24, top = Math.min(...Array.from(F.sy).filter((v) => v < 5)) + 0.03;
-  (car.wheels || []).forEach((w) => {
-    const hgt = Math.min(0.32, Math.max(0.22, top + 0.1 - 0.08)); if (!(top < 0.6)) return;
-    const fw = ww + 0.03, cx = Math.sign(w[0]) * Math.min(Math.abs(w[0]) + 0.01, F.W / 2 - fw / 2 - 0.005);   // [modshop] never wider than the body
-    const m = mesh(new THREE.BoxGeometry(fw, hgt, 0.006), mat, 'mod_flap'); m.position.set(cx, 0.08 + hgt / 2, w[2] + F.r + 0.06); G.add(m);
-  });
-  return G;
-}
-// [career] underglow: a soft additive pool of light on the ground under the car (no light source: free on every tier)
-let GLOW_TEX = null;
-function buildGlow(car, hex) {
-  if (typeof document === 'undefined') return null;
-  if (!GLOW_TEX) { const S = 64, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d'), img = g.createImageData(S, S);
-    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const u = Math.abs((x + 0.5) / S * 2 - 1), v = Math.abs((y + 0.5) / S * 2 - 1), q = Math.max(0, 1 - Math.hypot(Math.max(0, u - 0.45) / 0.55, Math.max(0, v - 0.55) / 0.45)), a = Math.round(255 * q * q); const o = (y * S + x) * 4; img.data[o] = img.data[o + 1] = img.data[o + 2] = 255; img.data[o + 3] = a; }
-    g.putImageData(img, 0, 0); GLOW_TEX = new THREE.CanvasTexture(c); }
-  const d = car.dims || {}, geo = new THREE.PlaneGeometry((d.width || 1.8) * 1.25, (d.length || 4.5) * 1.05); geo.rotateX(-Math.PI / 2);
-  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: GLOW_TEX, color: new THREE.Color(hex).multiplyScalar(1.3), transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false }));
-  m.name = 'mod_glow'; m.position.y = 0.025; m.renderOrder = 2; m.castShadow = false; m.receiveShadow = false; m.userData.noShadow = true; m.raycast = () => {};
-  return m;
-}
-// [career] window tint (per-instance copies of the car's glass, darker) and smoked tail lights (the lamp lenses darkened in place)
-function setTint(model, t) {
-  model.body && model.body.traverse((o) => {
-    if (!o.isMesh || !o.material) return;
-    const mats = [].concat(o.material); if (!mats.some((m) => m && m.userData && m.userData.role === 'glass')) return;
-    if (!o.userData._glass0) o.userData._glass0 = o.material;
-    if (o.userData._glassM) { for (const m of [].concat(o.userData._glassM)) if (!mats.includes(m) || true) m !== o.userData._glass0 && m.dispose && m.dispose(); o.userData._glassM = null; }
-    if (!t) { o.material = o.userData._glass0; return; }
-    const out = [].concat(o.userData._glass0).map((m) => { if (!m || !m.userData || m.userData.role !== 'glass') return m; const c = m.clone(); c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; c.userData = { ...m.userData };
-      c.opacity = Math.min(0.97, m.opacity + (0.97 - m.opacity) * t); c.color.multiplyScalar(1 - 0.6 * t); return c; });
-    o.userData._glassM = Array.isArray(o.userData._glass0) ? out : out[0]; o.material = o.userData._glassM;
-  });
-}
-function setTails(model, smoked) {
-  const L = model.lightMaterials || {};
-  for (const m of [...(L.tail || []), ...(L.redGlass || [])]) {
-    if (!m || !m.color) continue;
-    if (!m.userData._c0) m.userData._c0 = { c: m.color.clone(), o: m.opacity };
-    m.color.copy(m.userData._c0.c); m.opacity = m.userData._c0.o;
-    if (smoked) { m.color.multiplyScalar(0.22); if (m.transparent) m.opacity = Math.min(0.92, m.userData._c0.o + 0.3); }
-  }
-}
+// [modshop] tow hooks, mud flaps, underglow, window tint and smoked tails were taken out of the shop (career.js RETIRED)
 function buildTips(car, kind) {
   const G = new THREE.Group(), big = kind === 'big', R = big ? 0.052 : 0.044, L = big ? 0.16 : 0.13; G.name = 'mod_tips';
   for (const e of car.exhausts || []) {
@@ -545,7 +519,7 @@ export function dressCar(model, car, L = {}) {
   const body = model.body || model.root, ud = model.userData || (model.userData = {});
   for (const o of ud._modParts || []) { o.removeFromParent(); o.traverse((m) => { if (m.isMesh) m.geometry.dispose(); }); }
   ud._modParts = [];
-  let F = null; const need = L.wing || L.lip || L.skirts || L.diffuser || L.drop || L.roof || L.fmic || L.hooks || L.flaps || L.hood;
+  let F = null; const need = L.wing || L.lip || L.skirts || L.diffuser || L.drop || L.roof || L.fmic || L.hood;
   if (need) { try { F = scan(model, car); } catch (e) { console.warn('[career] fit', e); } }
   // ride height: the body drops, the wheels stay on the road; never more than the gap over the tires allows
   let drop = 0;
@@ -557,7 +531,7 @@ export function dressCar(model, car, L = {}) {
   model.rideDrop = drop;
   if (body !== model.root) body.position.y = -drop;   // (CarFX re-sets it every frame: heave - rideDrop)
   const add = (o) => { if (o) { body.add(o); ud._modParts.push(o); } };
-  let cast = null; if (F && (L.wing || L.roof || L.skirts || L.hood || L.lip)) { try { cast = rayCtx(model, body, F); } catch (e) { console.warn('[modshop] ray', e); } }
+  let cast = null; if (F && (L.wing || L.roof || L.skirts || L.hood || L.lip || L.fmic)) { try { cast = rayCtx(model, body, F); } catch (e) { console.warn('[modshop] ray', e); } }
   ud._modMiss = [];   // [modshop] parts asked for that could not be fitted well on this car (hidden): the audit reads this
   const want = (k, o) => { if (!o) ud._modMiss.push(k); add(o); };
   if (F) {
@@ -567,12 +541,8 @@ export function dressCar(model, car, L = {}) {
     if (L.diffuser) want('diffuser', buildDiffuser(F, car.exhausts));
     if (L.roof) want('roof', buildRoof(F, L.roof, cast, (model.paintMaterials || [])[0]));
     if (L.hood) want('hood', buildVent(F, cast));
-    if (L.fmic) add(buildFmic(F));
-    if (L.hooks) add(buildHooks(F));
-    if (L.flaps) add(buildFlaps(F, car));
+    if (L.fmic) want('fmic', buildFmic(F, cast));
   }
-  if (L.glow) { const gm = buildGlow(car, L.glow); if (gm) { model.root.add(gm); ud._modParts.push(gm); } }   // on the root: it stays on the ground, not on the sprung body
-  setTint(model, L.tint || 0); setTails(model, L.tails === 'smoked');
   if (L.tip && typeof document !== 'undefined') add(buildTips(car, L.tip));
   setRims(model, L.rim || null, L.rimModel && RIM_GEO[L.rimModel] ? L.rimModel : null);
   setCalipers(model, L.caliper || null);   // [modshop]
