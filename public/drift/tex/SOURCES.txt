@@ -82,3 +82,8 @@ ringdeck       2048px  tile 16 m  <- ambientCG MetalPlates013 (CC0, https://ambi
 ringwall       2048px  tile 12 m  <- ambientCG Concrete034 (CC0, https://ambientcg.com/view?id=Concrete034) + generated plating, seams, grime streaks (build_ring_tex.py)  [THE RING walls]
 # [polishU] Night City polish
 city_brick     2048px  tile 2.2 m  <- Poly Haven red_brick_03 (CC0), https://polyhaven.com/a/red_brick_03 (2K JPG: diff, nor_gl, arm; normal / arm at 1024px)  [the shop rows' back buildings]
+city_facade_alb / city_facade_nrm  [cityv2] Night City's procedural facades: vertical strips of 1024 px layers, loaded as texture arrays (src/drift/city_facade.js)
+  alb layers: 0 city_brick (Poly Haven red_brick_03, CC0, above) | 1 Poly Haven large_sandstone_blocks_01 (CC0) https://polyhaven.com/a/large_sandstone_blocks_01
+              2 Poly Haven precast_concrete_wall (CC0) https://polyhaven.com/a/precast_concrete_wall | 3 Poly Haven white_stucco_02 (CC0) https://polyhaven.com/a/white_stucco_02
+              4 / 5 the user's Southline library: public/assets/models/shops/shutter_plain.webp, shutter_graffiti.webp (<- Models/Storefronts/Shutter 1)
+  nrm layers: 0-3 the same four materials' OpenGL normal maps (1k)

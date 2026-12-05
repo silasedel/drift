@@ -18,6 +18,7 @@
 import * as THREE from 'three';
 import { hash, instProp } from './dress_kit.js';
 import { dressBridgeJump } from './city_jump.js';   // [cjump]
+import { facadeArrays, facadeMaterial2, facadeTick } from './city_facade.js';   // [cityv2]
 
 const SW = 4.6, CURB = 0.15;
 // bits of the planning raster (2 m cells in grid coordinates)
@@ -367,40 +368,101 @@ export async function dressDistrict(level, A, ctx) {
   const core = ctx.core || [];   // [x, z, radius]: the downtown cores (towers)
   const coreAt = (x, z) => core.reduce((m, c) => Math.max(m, Math.exp(-((x - c[0]) ** 2 + (z - c[1]) ** 2) / (c[2] * c[2]))), 0);
   const WALL = [0x8a8a86, 0x9c968c, 0x7c7670, 0xa89c88, 0x6e6a66, 0xb4aa98, 0x8c7a68, 0x7a5a48, 0x9a6a52, 0xc8bca4, 0x5a5e64, 0xbcb4a8];
+  // [cityv2] downtown LA's building types, each in its own materials (city_facade.js): glass curtain-wall towers, precast
+  // concrete grids, 1910s-20s brick lofts with stone trim and cornices, ribbon-window modernism, stucco low-rises, Beaux-Arts /
+  // art-deco stone blocks (Broadway, Spring St) with rusticated bases, cornices, set-backs and floodlit crowns, parking decks.
+  // Tints are LA's: cream and buff terra-cotta, tan and red brick, grey precast, sun-faded stucco; glass in bronze, grey, green.
+  const PAL = {
+    0: [0x2a3a44, 0x3a3026, 0x24282c, 0x1c2632, 0x34403e, 0x2c2c30, 0x40464a],
+    1: [0xa8a49c, 0xb8b2a6, 0x9a968e, 0xc0b8a8, 0x8e8a84, 0xb4a898],
+    2: [0x8a4a38, 0x9c6a50, 0xb08a68, 0x7a4234, 0xc0a080, 0x6e4a3c, 0xa05a40, 0xb89878],
+    3: [0xb8b2a6, 0xc8c0b0, 0x9a968e, 0xd0c8b8, 0x8a8a88],
+    4: [0xb8a888, 0xa8947c, 0xc0b4a0, 0x988870, 0xa47a60, 0x88907e, 0xb09868, 0xc4beb0, 0x7c8488],
+    5: [0xd8cbb0, 0xc8b898, 0xe0d8c8, 0xb0a490, 0xc4a888, 0xd4c4a4, 0xa89a88],
+    6: [0xa8a49c, 0x9a968e, 0xb0aaa0],
+  };
+  const palFor = (style, k) => { const L = PAL[style] || PAL[1]; return L[Math.floor(hash(k * 3.17 + style) * L.length)]; };
+  const FHof = (style, k) => [3.9, 3.6, 3.8, 3.6, 3.2, 4.1, 3.0][style] + (hash(k * 1.7) - 0.5) * 0.3;
+  const BAYof = (style, k) => [1.5 + hash(k) * 0.7, 2.4 + hash(k) * 1.2, 2.5 + hash(k) * 0.9, 6, 3.0 + hash(k) * 1.4, 2.6 + hash(k) * 0.8, 8][style];
+  // trim: [x, y, z, w, h, d, yaw, 7, seed, dentils 0/1, 0, colour] (a cornice, belt course or coping, one box in the same draw)
+  const trim = (x, y, z, w, h, d, proj, seed, col, dent, yaw = GY) => fac.push([x, y, z, w + 2 * proj, h, d + 2 * proj, yaw, 7, seed, dent ? 1 : 0, 0, col, 0, 0, 0, 0]);
+  const crown = (x, y, z, w, h, d, seed, col, glow, tone) => fac.push([x, y, z, w, h, d, GY, 8, seed, 3.6, 1.6 + hash(seed) * 1.4, col, glow, 0, tone, 0]);
   const procBuilding = (u0, u1, v0, v1, outN, dr, seed, lowOnly = false) => {
     // outN: the street side [du, dv] (front); all four faces are drawn anyway
     const w = u1 - u0, d = v1 - v0, cu = (u0 + u1) / 2, cv = (v0 + v1) / 2, [x, z] = uv2w(cu, cv), y = G.Uuv(cu, cv) + CURB - 0.05;
-    const cr = coreAt(x, z), r = hash(seed * 1.37), big = Math.min(w, d);
+    const cr = coreAt(x, z), r = hash(seed * 1.37), r2 = hash(seed * 2.1), big = Math.min(w, d);
     let floors = lowOnly ? 1 + Math.floor(r * 3) : cr > 0.35 && big > 26 ? 12 + Math.floor(r * 30 * cr) : cr > 0.15 ? 5 + Math.floor(r * 12) : 2 + Math.floor(r * r * 9);
     if (dr < 60 && !lowOnly) floors = Math.min(floors, 14);
-    const style = floors > 18 ? (r < 0.55 ? 0 : r < 0.75 ? 3 : r < 0.9 ? 1 : 5) : floors > 7 ? [1, 2, 5, 0, 3, 2][Math.floor(hash(seed * 2.1) * 6)] : [2, 4, 4, 1, 2, 3, 4][Math.floor(hash(seed * 2.1) * 7)];
-    const FH = style === 0 ? 3.9 : style === 2 ? 3.7 : style === 4 ? 3.3 : 3.6, bay = style === 0 ? 1.6 + hash(seed) * 0.8 : style === 2 ? 2.6 + hash(seed) : style === 3 ? 6 : 2.2 + hash(seed) * 1.6;
-    const col = style === 0 ? 0x3c4650 : style === 2 ? [0x8a4a38, 0x9c6a50, 0xa88a6a, 0x7a4234, 0xb09070][Math.floor(hash(seed * 3) * 5)] : style === 4 ? [0xc8b89c, 0xd4c4a4, 0xb8a890, 0xc0a88c, 0xd8d0c0, 0xa8b0a8][Math.floor(hash(seed * 3) * 6)] : WALL[Math.floor(hash(seed * 3) * WALL.length)];
-    const lit = style === 0 ? 0.12 + hash(seed * 5) * 0.2 : 0.18 + hash(seed * 5) * 0.28, shops = floors <= 8 && hash(seed * 7) < 0.75 ? 1 : 0, cool = style === 0 || style === 3 ? 0.55 : 0.2;
-    const gH = shops ? Math.max(4.2, FH * 1.25) : 0, H = gH + floors * FH + 1.1;
-    const yawF = GY;
+    let style = floors > 18 ? (r2 < 0.48 ? 0 : r2 < 0.7 ? 5 : r2 < 0.88 ? 1 : 3) : floors > 7 ? [5, 5, 2, 2, 1, 0, 3, 2][Math.floor(r2 * 8)] : [2, 2, 4, 4, 4, 1, 2, 3, 5][Math.floor(r2 * 9)];
+    if (!lowOnly && floors >= 3 && floors <= 6 && hash(seed * 9.7) < 0.08) style = 6;   // a parking deck between the blocks
+    const FH = FHof(style, seed), bay = BAYof(style, seed), col = palFor(style, seed);
+    const lit = style === 0 || style === 1 || style === 3 ? 0.16 + hash(seed * 5) * 0.2 : style === 6 ? 1 : 0.3 + hash(seed * 5) * 0.25;
+    const shops = style !== 6 && floors <= 10 && hash(seed * 7) < 0.8 ? 1 : 0, cool = style === 0 || style === 3 ? 0.55 : style === 4 ? 0.35 : 0.2;
+    const gH = shops ? Math.max(4.4, FH * 1.3) : 0, topM = style === 5 ? 2.6 : style === 2 ? 1.8 : 1.1, H = gH + floors * FH + topM;
+    const yawF = GY, stone = palFor(5, seed * 1.3);
     if (H > 48 && big > 30) {   // podium and a set-back tower (and a crown on the tallest)
-      const pH = gH + FH * (2 + Math.floor(hash(seed * 9) * 3)) + 1.1;
-      fac.push([x, y, z, w, pH, d, yawF, style === 0 ? 1 : style, seed, FH, bay, style === 0 ? 0x8a8478 : col, lit, shops, cool, 0]);
+      const pStyle = style === 0 ? (hash(seed * 3.3) < 0.5 ? 5 : 1) : style, pFH = FHof(pStyle, seed), pH = gH + pFH * (2 + Math.floor(hash(seed * 9) * 3)) + 1.1;
+      fac.push([x, y, z, w, pH, d, yawF, pStyle, seed, pFH, BAYof(pStyle, seed), pStyle === style ? col : palFor(pStyle, seed * 1.9), lit, shops, cool, 0]);
+      if (pStyle === 5 || pStyle === 2) trim(x, y + pH - 0.55, z, w, 0.8, d, 0.45, seed, stone, true);
       const tw = Math.min(w - 8, Math.max(22, w * (0.5 + hash(seed * 4) * 0.3))), td = Math.min(d - 8, Math.max(20, d * (0.5 + hash(seed * 6) * 0.3)));
       const oU = (hash(seed * 8) - 0.5) * (w - tw) * 0.6, oV = (hash(seed * 11) - 0.5) * (d - td) * 0.6, [tx, tz] = uv2w(cu + oU, cv + oV);
+      if (style === 5) {   // art deco: the shaft, one or two set-backs, a floodlit stepped crown and a mast
+        const h1 = (H - pH) * (0.62 + hash(seed * 12) * 0.12), h2 = (H - pH) - h1, f2 = 0.78, f3 = 0.56;
+        fac.push([tx, y + pH, tz, tw, h1, td, yawF, 5, seed + 0.5, FH, bay, col, lit, 0, cool, pH]);
+        trim(tx, y + pH + h1 - 0.5, tz, tw, 0.7, td, 0.3, seed, col, false);
+        fac.push([tx, y + pH + h1, tz, tw * f2, h2, td * f2, yawF, 5, seed + 0.7, FH, bay, col, lit, 0, cool, pH + h1]);
+        const ch = 5 + hash(seed * 14) * 6, glow = 0.7 + hash(seed * 15) * 0.6, tone = hash(seed * 16);
+        crown(tx, y + H, tz, tw * f3, ch, td * f3, seed, col, glow, tone);
+        crown(tx, y + H + ch, tz, tw * f3 * 0.62, ch * 0.7, td * f3 * 0.62, seed + 1, col, glow * 0.9, tone);
+        if (hash(seed * 17) < 0.6) { crown(tx, y + H + ch * 1.7, tz, 0.9, 10 + hash(seed) * 12, 0.9, seed + 2, 0x9a9a98, glow * 0.6, tone); dots.push([tx, y + H + ch * 1.7 + 22, tz, 0xff2010, 3.5, 1]); }
+        else dots.push([tx, y + H + ch * 1.7 + 0.5, tz, 0xff2010, 3.5, 1]);
+        return H;
+      }
       fac.push([tx, y + pH, tz, tw, H - pH, td, yawF, style, seed + 0.5, FH, bay, col, lit, 0, cool, pH]);
+      if (style === 0 && hash(seed * 19) < 0.55) {   // the glass towers: a screened mechanical top, its own glass, a lit crown band
+        const sh = 5 + hash(seed * 20) * 5; fac.push([tx, y + H, tz, tw * 0.82, sh, td * 0.82, yawF, 0, seed + 0.9, sh / 1.5, bay, col, 0, 0, cool, H]);
+        roofTop(tx, y + H + sh, tz, tw * 0.82, td * 0.82, seed, H + sh); return H + sh;
+      }
+      if (style === 1 || style === 3) trim(tx, y + H - 0.2, tz, tw, 0.45, td, 0.12, seed, palFor(1, seed * 2.3), false);
       roofTop(tx, y + H, tz, tw, td, seed, H);
       return H;
     }
     fac.push([x, y, z, w, H, d, yawF, style, seed, FH, bay, col, lit, shops, cool, 0]);
-    roofTop(x, y + H, z, w, d, seed, H);
+    // cornices and copings: heavy and dentilled on the Beaux-Arts blocks, a pressed-metal one on the brick lofts, a thin coping
+    // on the stucco; a belt course over the street floor of the stone blocks
+    if (style === 5) { trim(x, y + H - 0.7, z, w, 1.25, d, 0.75, seed, stone, true); if (gH) trim(x, y + gH - 0.1, z, w, 0.5, d, 0.2, seed + 1, stone, false); }
+    else if (style === 2 && hash(seed * 21) < 0.8) trim(x, y + H - 0.55, z, w, 0.85, d, 0.5, seed, hash(seed * 22) < 0.5 ? stone : 0x5a5450, hash(seed * 23) < 0.6);
+    else if (style === 4) trim(x, y + H - 0.15, z, w, 0.32, d, 0.08, seed, palFor(4, seed * 2.9), false);
+    else if (style === 1 || style === 3 || style === 6) trim(x, y + H - 0.2, z, w, 0.4, d, 0.06, seed, palFor(1, seed * 2.3), false);
+    roofTop(x, y + H, z, w, d, seed, H, style);
     return H;
   };
+  // [cityv2] the route's own street wall: dress_city hands over lots (centre, frontage w, depth d, yaw with the front on +Z) where
+  // it used to stand a library motel, gas station or diner (not downtown LA). Here they become the historic core's mid-rises:
+  // Beaux-Arts and brick blocks of 3-12 floors, shops on every street floor, cornices, a fire escape on some brick fronts.
+  const procFront = (x, y, z, w, d, yaw, seed) => {
+    const r = hash(seed * 1.37), style = [5, 5, 2, 2, 2, 4, 1, 5, 2, 3][Math.floor(hash(seed * 2.1) * 10)];
+    const floors = style === 4 ? 1 + Math.floor(r * 3) : 3 + Math.floor(r * r * 10), FH = FHof(style, seed), bay = BAYof(style, seed), col = palFor(style, seed);
+    const gH = Math.max(4.4, FH * 1.3), topM = style === 5 ? 2.6 : style === 2 ? 1.8 : 1.1, H = gH + floors * FH + topM, stone = palFor(5, seed * 1.3);
+    const lit = style === 1 || style === 3 ? 0.18 + hash(seed * 5) * 0.2 : 0.3 + hash(seed * 5) * 0.25;
+    fac.push([x, y, z, w, H, d, yaw, style, seed, FH, bay, col, lit, 1, style === 4 ? 0.35 : 0.2, 0]);
+    if (style === 5) { trim(x, y + H - 0.7, z, w, 1.25, d, 0.75, seed, stone, true, yaw); trim(x, y + gH - 0.1, z, w, 0.5, d, 0.2, seed + 1, stone, false, yaw); }
+    else if (style === 2) trim(x, y + H - 0.55, z, w, 0.85, d, 0.5, seed, hash(seed * 22) < 0.5 ? stone : 0x5a5450, hash(seed * 23) < 0.6, yaw);
+    else trim(x, y + H - 0.15, z, w, 0.32, d, 0.08, seed, palFor(1, seed * 2.9), false, yaw);
+    roofTop(x, y + H, z, w, d, seed, H, style, yaw);
+    stats.front = (stats.front || 0) + 1;
+    return { H, style, FH, gH, bay };
+  };
+  for (const f of ctx.procFronts || []) f.out = procFront(f.x, f.y, f.z, f.w, f.d, f.yaw, f.seed);
   // roof plant: AC units and ducts, a stair / lift penthouse, old water tanks on the 1920s blocks, antennas with red lights on
   // the tall ones, a helipad on some towers
-  function roofTop(x, y, z, w, d, seed, H) {
-    const yaw = GY, au = G.a, bv = G.b, at = (p, q) => [x + au[0] * p + bv[0] * q, z + au[1] * p + bv[1] * q];
+  function roofTop(x, y, z, w, d, seed, H, style = -1, yawIn = null) {
+    const yaw = yawIn ?? GY, au = yawIn == null ? G.a : [Math.cos(yawIn), -Math.sin(yawIn)], bv = yawIn == null ? G.b : [Math.sin(yawIn), Math.cos(yawIn)], at = (p, q) => [x + au[0] * p + bv[0] * q, z + au[1] * p + bv[1] * q];
     if (w < 8 || d < 8) return;
     const far = G.dist(x, z) > 520, n = far ? 0 : Math.min(4, Math.floor(w * d / 320) + 1);
     for (let k = 0; k < n; k++) { const [px, pz] = at((hash(seed + k * 3.1) - 0.5) * (w - 5), (hash(seed + k * 5.7) - 0.5) * (d - 5)); const s = 1.4 + hash(seed + k) * 2.2; roofBox.push([px, y + 0.6, pz, s, 1.2 + hash(seed * 2 + k) * 0.8, s * (1 + hash(seed + k * 9)), yaw, 0x8e9294]); }
     if (H > 14) { const [px, pz] = at((hash(seed * 4.4) - 0.5) * w * 0.4, (hash(seed * 6.6) - 0.5) * d * 0.4); roofBox.push([px, y + 1.6, pz, 4 + hash(seed) * 3, 3.2, 3.5 + hash(seed * 2) * 3, yaw, 0x6c6a66]); }   // penthouse
-    if (!far && H > 14 && H < 50 && hash(seed * 13.3) < 0.35) { const [px, pz] = at((hash(seed * 7.7) - 0.5) * (w - 8), (hash(seed * 8.8) - 0.5) * (d - 8)); tanks.push([px, y, pz, 1.9 + hash(seed) * 0.8, 3.2]); }
+    if (!far && H > 14 && H < 50 && hash(seed * 13.3) < (style === 2 ? 0.6 : style === 0 || style === 6 ? 0 : 0.22)) { const [px, pz] = at((hash(seed * 7.7) - 0.5) * (w - 8), (hash(seed * 8.8) - 0.5) * (d - 8)); tanks.push([px, y, pz, 1.9 + hash(seed) * 0.8, 3.2]); }
     if (H > 70) {
       const [px, pz] = at(w * 0.3, -d * 0.3); dots.push([px, y + 9, pz, 0xff2010, 3.5, 1]); roofBox.push([px, y + 4.5, pz, 0.25, 9, 0.25, yaw, 0x505458]);
       for (const [p, q] of [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]]) { const [cx, cz] = at(p * (w - 1), q * (d - 1)); dots.push([cx, y + 0.6, cz, 0xff2a10, 2.2, 1]); }
@@ -462,7 +524,7 @@ export async function dressDistrict(level, A, ctx) {
           if (R.anyUV(u0 + 0.3, u1 - 0.3, v0 + 0.3, v1 - 0.3, NOBLD | BLD | LAND | DECK)) continue;
           // a library building that fits the parcel (near the route), else a procedural one filling it
           const yawOut = Math.atan2(G.a[0] * S.out[0] + G.b[0] * S.out[1], G.a[1] * S.out[0] + G.b[1] * S.out[1]);
-          const m = dr < 120 && hash(ps * 4.1) < 0.4 ? libFit(ff, dd, ps * 2.7) : null;
+          const m = dr < 120 && hash(ps * 4.1) < 0.15 ? libFit(ff, dd, ps * 2.7) : null;   // [cityv2] (was 0.4: the library's plain offices read generic)
           if (m) {
             const sc = Math.min(1.08, (ff - 0.4) / m.w, (dd + 2) / m.d), fu = (m.w * sc) / 2, fd = (m.d * sc) / 2;
             const cu = pA[0] + S.t[0] * fu + S.n[0] * fd, cv = pA[1] + S.t[1] * fu + S.n[1] * fd, [x, z] = uv2w(cu, cv);
@@ -590,8 +652,9 @@ export async function dressDistrict(level, A, ctx) {
       const ang = hash(k * 1.91) * Math.PI * 2, rr = 1 + 0.12 + hash(k * 3.77) * 0.9, u = cxu + Math.cos(ang) * ru * rr, v = cxv + Math.sin(ang) * rv * rr;
       if (u > G.lo[0] && u < G.hi[0] && v > G.lo[1] && v < G.hi[1]) continue;
       const [x, z] = uv2w(u, v), w = 24 + hash(k * 5.3) * 40, d = 22 + hash(k * 6.1) * 36, tall = hash(k * 7.3), floors = tall < 0.6 ? 4 + Math.floor(tall * 20) : 18 + Math.floor((tall - 0.6) * 100);
-      const style = floors > 18 ? [0, 0, 3, 1, 5][Math.floor(hash(k * 8.8) * 5)] : [1, 2, 4, 3][Math.floor(hash(k * 8.8) * 4)];
-      fac.push([x, 11.5, z, w, floors * 3.7 + 1, d, GY, style, k + 0.25, 3.7, style === 0 ? 1.8 : 2.8, WALL[k % WALL.length], 0.2 + hash(k) * 0.25, 0, 0.4, 0]);
+      const style = floors > 18 ? [0, 0, 3, 1, 5][Math.floor(hash(k * 8.8) * 5)] : [1, 2, 4, 3, 5, 2][Math.floor(hash(k * 8.8) * 6)];   // [cityv2] LA palettes
+      fac.push([x, 11.5, z, w, floors * 3.7 + 1, d, GY, style, k + 0.25, 3.7, BAYof(style, k), palFor(style, k), style === 0 || style === 1 ? 0.12 + hash(k) * 0.18 : 0.2 + hash(k) * 0.25, 0, 0.4, 0]);
+      if (style === 5 && floors > 18) crown(x, 11.5 + floors * 3.7 + 1, z, w * 0.55, 6, d * 0.55, k, palFor(5, k), 0.8, hash(k * 2.2));
       if (floors > 22) dots.push([x, 11.5 + floors * 3.7 + 3, z, 0xff2010, 5, 1]);
     }
   }
@@ -646,8 +709,9 @@ export async function dressDistrict(level, A, ctx) {
     }
   }
   function procBuildingAt(cu, cv, w, d, y, seed) {   // a tower on the hill (procedural, set on the given level)
-    const [x, z] = uv2w(cu, cv), floors = 14 + Math.floor(hash(seed) * 26), style = [0, 0, 3, 5, 1][Math.floor(hash(seed * 2) * 5)], FH = style === 0 ? 3.9 : 3.6;
-    const H = floors * FH + 1.1; fac.push([x, y, z, w, H, d, GY, style, seed, FH, style === 0 ? 1.7 : 2.6, style === 0 ? 0x3c4650 : WALL[Math.floor(hash(seed * 3) * WALL.length)], 0.15 + hash(seed * 5) * 0.2, 0, 0.6, 0]);
+    const [x, z] = uv2w(cu, cv), floors = 14 + Math.floor(hash(seed) * 26), style = [0, 0, 3, 5, 1][Math.floor(hash(seed * 2) * 5)], FH = FHof(style, seed);
+    const H = floors * FH + 1.1; fac.push([x, y, z, w, H, d, GY, style, seed, FH, BAYof(style, seed), palFor(style, seed), 0.12 + hash(seed * 5) * 0.2, 0, 0.6, 0]);   // [cityv2]
+    if (style === 5) crown(x, y + H, z, w * 0.6, 7, d * 0.6, seed, palFor(5, seed), 0.9, hash(seed * 2.2));
     roofTop(x, y + H, z, w, d, seed, H);
   }
 
@@ -698,11 +762,12 @@ export async function dressDistrict(level, A, ctx) {
     im.receiveShadow = true; im.frustumCulled = false; im.name = 'city2:paint'; im.userData.noProbe = true; level.root.add(im);
   }
   // procedural buildings: one instanced draw
-  const facAll = fac;
+  const facAll = fac, facArr = await facadeArrays();   // [cityv2] the wall-finish texture arrays (city_facade.js)
+  if (facArr) level.updaters.push((dt, t) => facadeTick(t));
   // (two meshes: the blocks near the route, which the car's reflection probe sees, and the rest, which it does not)
   for (const [fac, far] of [[facAll.filter((f) => G.dist(f[0], f[2]) < 300), false], [facAll.filter((f) => G.dist(f[0], f[2]) >= 300), true]]) if (fac.length) {
     const geo = new THREE.BoxGeometry(1, 1, 1), n = fac.length, aB = new Float32Array(n * 4), aC = new Float32Array(n * 3), aG = new Float32Array(n * 4);
-    const im = new THREE.InstancedMesh(geo, facadeMaterial(), n);
+    const im = new THREE.InstancedMesh(geo, facArr ? facadeMaterial2(facArr, far) : facadeMaterial(), n);   // [cityv2]
     fac.forEach((f, i) => {
       M4.compose(V3.set(f[0], f[1] + f[4] / 2, f[2]), Q.setFromAxisAngle(UP, f[6]), S3.set(f[3], f[4], f[5])); im.setMatrixAt(i, M4);
       aB.set([f[7], (f[8] * 0.137) % 97, f[9], f[10]], i * 4); COL.set(f[11]).convertSRGBToLinear(); aC.set([COL.r, COL.g, COL.b], i * 3); aG.set([f[12], f[13], f[14], f[15]], i * 4);
