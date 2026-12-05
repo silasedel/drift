@@ -27,7 +27,7 @@ def write_glb(p, j, bin_):
 def tex(i): return {'index': i}
 for p in sorted(glob.glob(IN + '/gum2_*.glb')):
     name = os.path.basename(p)[:-4]
-    if ONLY and name not in ONLY and name.replace('_mid', '') not in ONLY: continue
+    if ONLY and name not in ONLY and name.replace('_mid', '').replace('_far', '') not in ONLY: continue
     j, bin_ = read_glb(p)
     j['samplers'] = [{'magFilter': 9729, 'minFilter': 9987, 'wrapS': 10497, 'wrapT': 10497}]
     j['images'] = [{'uri': TEX + f, 'name': 'share:' + f.rsplit('.', 1)[0], 'mimeType': 'image/png' if f.endswith('.png') else 'image/jpeg'} for f in IMAGES]

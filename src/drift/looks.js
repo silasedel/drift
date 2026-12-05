@@ -153,10 +153,17 @@ if (LOOKS.circuit) LOOKS.outback = { ...LOOKS.circuit, sunDir: sun(-60, 21), sun
   fogColor: 0xc9c2b4, fogSun: 0xffd29a, fogDensity: 0.00009, fogFalloff: 0.006, fogUniform: 0.000022, fogSunAmt: 0.95, fogSunPow: 7, fogMax: 0.66, haze: 1.4, hazeIso: 0.13,
   mist: 0.0004, mistFall: 0.03, mistBase: -40, mistColor: 0xd6c2a6, hazeNoise: 0.35, hazeNoiseScale: 30, sunRays: 1.3, rayAir: 150, skyAureole: 0.35, skyAureoleW: 7,
   bloom: [0.1, 0.62, 1.1], exposure: 0.8, ae: 0.3, aeRef: 0.16, aeMin: 0.6, aeMax: 1.6, flare: 0.75, flareStreak: 0.4,
-  // [outback] graded muted (photo reference: the Flinders Ranges, the Bathurst hills in late light): less saturation and vibrance,
-  // a gentler look curve saturation, a warm but not orange highlight tint
   contrast: 1.12, saturation: 0.97, vibrance: 0.06, lookSat: 1.1, roadTone: 0.76, roadWear: 0.4, roadGloss: 0.3,
   shadowTint: [-0.002, 0.001, 0.005], highTint: [0.014, 0.006, -0.006], farShadowExtent: 380 };
+// [koora2] the user: "Things are very light. They don't look rich and realistic." Richer late-afternoon light: a stronger, warmer
+// key and a much weaker sky / bounce fill (deep shadows under the gums and on the shaded faces), a clearer, less milky dry air
+// (half the uniform haze and the isotropic veil, a lower cap), a deeper sky photo, a touch less exposure, and a look curve
+// with more contrast and colour (warm highlights, cool shadows)
+if (LOOKS.outback) Object.assign(LOOKS.outback, {
+  sunIntensity: 8.4, sunColor: 0xffd2a0, ambient: 0.4, hemiSky: 0x7d96c4, hemiGround: 0x6a4a36, envIntensity: 0.28, envTint: [0.92, 0.97, 1.08], envSat: 0.85,
+  fogColor: 0xb8ab94, fogSun: 0xffc884, fogDensity: 0.00007, fogUniform: 0.00001, fogMax: 0.5, haze: 0.85, hazeIso: 0.07, mist: 0.00015, mistColor: 0xcdb08c,
+  panoSat: 1.18, panoGain: 0.9, skyAureole: 0.3, exposure: 0.74, aeMax: 1.35,
+  contrast: 1.22, saturation: 1.08, vibrance: 0.16, lookSat: 1.16, shadowTint: [-0.008, -0.001, 0.012], highTint: [0.03, 0.012, -0.016] });
 // [atmo] Atmosphere pass, every map. The volumetric haze pass (photoreal.js) now also scatters sunlight in a low mist layer
 // (atmos.js mist / mistFall / mistBase / mistColor: valley mist, sea fog, low cloud lying below the road) and, on high / ultra,
 // through drifting density (hazeNoise, hazeNoiseScale m, hazeWind m/s): shafts break into banks and wisps instead of an even

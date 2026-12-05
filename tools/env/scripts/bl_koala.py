@@ -7,6 +7,7 @@ import bpy, sys
 from mathutils import Vector
 argv = sys.argv[sys.argv.index('--') + 1:]
 SRC, OUT = argv[0], argv[1]; TARGET = int(argv[2]) if len(argv) > 2 else 6000; TS = int(argv[3]) if len(argv) > 3 else 1024
+HT = float(argv[4]) if len(argv) > 4 else 0.72; FACE = len(argv) > 5 and argv[5] == 'face'; MATN = argv[6] if len(argv) > 6 else 'koala_fur'   # [koora2] also the kangaroo: height, turn the head to +Z, material name
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=SRC)
 obs = [o for o in bpy.context.scene.objects if o.type == 'MESH']
@@ -19,9 +20,14 @@ bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
 # scale to 0.72 m tall, feet at the origin, centred on x / y
 bb = [Vector(c) for c in hi.bound_box]
 mn = Vector((min(v.x for v in bb), min(v.y for v in bb), min(v.z for v in bb))); mx = Vector((max(v.x for v in bb), max(v.y for v in bb), max(v.z for v in bb)))
-k = 0.72 / (mx.z - mn.z)
+k = HT / (mx.z - mn.z)
 hi.location = (-(mn.x + mx.x) / 2 * k, -(mn.y + mx.y) / 2 * k, -mn.z * k); hi.scale = (k, k, k)
 bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+if FACE:   # the head (the top tenth of the model, the ears) leads: turn it to -Y (glTF +Z)
+    import math
+    vs = [v.co for v in hi.data.vertices]; top = max(v.z for v in vs); hv = [v for v in vs if v.z > top - 0.1 * HT]
+    hx = sum(v.x for v in hv) / len(hv); hy = sum(v.y for v in hv) / len(hv); a = math.atan2(hx, -hy)
+    hi.rotation_euler = (0, 0, a); bpy.ops.object.transform_apply(location=False, rotation=True, scale=False); print('FACE turn', round(math.degrees(a), 1))
 n0 = len(hi.data.polygons)
 # the low copy: weld the triangle soup, decimate, fresh UVs
 lo = hi.copy(); lo.data = hi.data.copy(); lo.name = 'koala'; bpy.context.collection.objects.link(lo)
@@ -34,7 +40,7 @@ while lo.data.uv_layers: lo.data.uv_layers.remove(lo.data.uv_layers[0])
 lo.data.uv_layers.new(name='UVMap')
 bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.smart_project(angle_limit=1.15, island_margin=0.004); bpy.ops.object.mode_set(mode='OBJECT')
 # bake targets and the low material
-mat = bpy.data.materials.new('koala_fur'); mat.use_nodes = True; nt = mat.node_tree; b = nt.nodes['Principled BSDF']; b.inputs['Roughness'].default_value = 0.9
+mat = bpy.data.materials.new(MATN); mat.use_nodes = True; nt = mat.node_tree; b = nt.nodes['Principled BSDF']; b.inputs['Roughness'].default_value = 0.9
 imgC = bpy.data.images.new('koala_col', TS, TS); imgN = bpy.data.images.new('koala_nrm', TS, TS); imgN.colorspace_settings.name = 'Non-Color'
 tc = nt.nodes.new('ShaderNodeTexImage'); tc.image = imgC; nt.links.new(tc.outputs['Color'], b.inputs['Base Color'])
 tn = nt.nodes.new('ShaderNodeTexImage'); tn.image = imgN; nm = nt.nodes.new('ShaderNodeNormalMap'); nt.links.new(tn.outputs['Color'], nm.inputs['Color'])
