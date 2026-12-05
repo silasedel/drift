@@ -79,6 +79,7 @@ function syncCone(b) { _cp.set(0, -b.chh, 0).applyQuaternion(b.q); b.cone.positi
 const _m4 = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _e = new THREE.Euler(), ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 export async function addPropColliders(level, A) {
   if (!A || !level.root || !level.track) return null;
+  const t0 = performance.now();
   const sets = new Map();   // prop name -> [{ mats: Float32Array 16 per instance, n, meshes: [InstancedMesh] }]
   level.root.traverse((o) => {
     if (!o.isInstancedMesh || o.userData.chunked || o.userData.probeOnly) return;
@@ -104,7 +105,7 @@ export async function addPropColliders(level, A) {
   }
   const trunks = scatterColliders(level);
   const joins = joinRows(level.solids);
-  return (level.hitboxProps = { colliders: nc, cones: nk, trunks, joins });
+  return (level.hitboxProps = { colliders: nc, cones: nk, trunks, joins, ms: Math.round(performance.now() - t0) });
 }
 
 // [hitbox] boxes standing end to end (a row of Jersey sections, a line of crates) are one wall to a car sliding along them: each
