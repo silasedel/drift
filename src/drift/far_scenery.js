@@ -55,6 +55,9 @@ export function farMountains(level, o = {}) {
     // [hlpolish2] o.gully (m): ridges, spurs and gullies a few hundred metres across cut into the slopes (Highland hillsides:
     // ribbed, never smooth domes), strongest on the near foothills; o.cap: the summits flattened past this share of the peak
     if (o.gully) { const gx = x / 380 + seed * 3, gz = z / 380 - seed * 2; rel += o.gully * (ridged(gx, gz, 4) - 0.42) * sm(0.005, 0.06, d) * (0.6 + 0.4 * sm(0.0, 0.3, d)) + o.gully * 0.35 * (fbm(x / 140, z / 140, 3) - 0.5) * sm(0.005, 0.05, d); }
+    // [hlpolish2] o.footCap (share of foot): the foothills nearest the water never stand as a lone peak over the rest (a ridged
+    // high spot there was a sharp cone over the castle): soft-capped there, the cap lifting toward the high ranges behind
+    if (o.footCap) { const fc = foot * o.footCap + (peak - foot * o.footCap) * sm(0.3, 0.6, d); if (rel > fc) rel = fc + (rel - fc) * 0.25; }
     const capK = o.cap ?? 0.9;
     if (rel > peak * capK) rel = peak * capK + (rel - peak * capK) * 0.5;      // the highest summits rounded off
     // the inner edge sinks to the terrain's own rim so the ranges grow out of the map's ground, no seam or step
@@ -133,7 +136,7 @@ export function farMountains(level, o = {}) {
       // colour) at k x its amount, like every other material on the map; without it, the ranges' own haze (air / airMax / mistTop)
       // [hlpolish2] o.blue (0..1): aerial perspective toward a cool blue-grey with distance (the far ridges bluer and paler, the
       // near shore darker), not toward the warm sun-side haze alone
-      .replace('gl_FragColor.rgb = mix(gl_FragColor.rgb, atF.rgb, atF.a);', o.fog ? `{ vec3 fc = atF.rgb; ${o.blue ? `float bd = smoothstep(1200.0, 9000.0, length(vAtW - cameraPosition)); fc = mix(fc, vec3(dot(fc, vec3(0.3, 0.59, 0.11))) * vec3(0.82, 0.92, 1.12), ${(+o.blue).toFixed(2)} * bd);` : ''} gl_FragColor.rgb = mix(gl_FragColor.rgb, fc, clamp(atF.a * ${(+o.fog).toFixed(3)}, 0.0, 0.97)); }` : `{ float vd = length(vAtW - cameraPosition);
+      .replace('gl_FragColor.rgb = mix(gl_FragColor.rgb, atF.rgb, atF.a);', o.fog ? `{ vec3 fc = atF.rgb; ${o.blue ? `float bd = smoothstep(300.0, 6000.0, length(vAtW - cameraPosition)); fc = mix(fc, vec3(dot(fc, vec3(0.3, 0.59, 0.11))) * vec3(0.78, 0.9, 1.12), ${(+o.blue).toFixed(2)} * (0.4 + 0.6 * bd));` : ''} gl_FragColor.rgb = mix(gl_FragColor.rgb, fc, clamp(atF.a * ${(+o.fog).toFixed(3)}, 0.0, 0.97)); }` : `{ float vd = length(vAtW - cameraPosition);
           float va = (1.0 - exp(-vd / ${air.toFixed(1)})) * ${airMax.toFixed(3)}, vm = (1.0 - smoothstep(${(base - 40).toFixed(1)}, ${mistTop.toFixed(1)}, vAtW.y)) * 0.6;
           gl_FragColor.rgb = mix(gl_FragColor.rgb, atF.rgb, clamp(max(va, vm), 0.0, 0.95)); }`);
   }, 'gapc-mtn' + (o.bump ? '-b' + o.bump : '') + (o.fog ? '-f' + o.fog : '') + (o.shore ? '-s' + o.shore.y : '') + '-st' + (o.strata ?? 1) + (o.mottle ? '-m' + o.mottle.join('.') : '') + (o.cover ? '-c' + o.cover.join('.') + (o.coverK ?? '') : '') + (o.blue ? '-bl' + o.blue : '') + (o.shore && o.shore.beach ? '-be' + o.shore.beach : ''));

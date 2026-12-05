@@ -76,8 +76,8 @@ export async function dressHighland(level, A) {
     // [hlpolish2] the middle shore across the loch as Highland hillside: ribbed with gullies (gully), heather / moor grass / rock
     // and scree in patches (cover), the summits capped lower (no cone), bluer with distance (blue), a shingle beach and rocky
     // points above the wet line (shore.beach)
-    gully: 150, cap: 0.72, spire: 14, cover: [0x3a2a2e, 0x3c4424, 0x58595a], coverK: 0.85, blue: 0.55,
-    fog: 0.6,   // (their own colour through the low loch mist: at the full fog the near shore was all mist, a tan wash)
+    gully: 150, cap: 0.72, spire: 14, footCap: 0.9, cover: [0x3a2a2e, 0x3c4424, 0x58595a], coverK: 0.85, blue: 0.85,
+    fog: 0.45,   // (their own colour through the low loch mist: at the full fog the near shore was all mist, a tan wash)
     rect: true, rstep: 1.016, smooth: 1, shore: Number.isFinite(lochY) ? { y: lochY, band: 3, beach: 2.6 } : null, mirror: Number.isFinite(lochY) ? { y: lochY } : null }); } catch (e) { console.warn('[highland] ranges', e); }   // [bgv2] the far shores in the map's own air (fog: 1), a wet line at the water
   try { stats.fog = hillFog(level); } catch (e) { console.warn('[highland] hill fog', e); }
   try { stats.shafts = sunShafts(level); } catch (e) { console.warn('[highland] sun shafts', e); }   // [hlpolish] light shafts through the cloud gaps (the card art)
