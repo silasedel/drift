@@ -1380,8 +1380,8 @@ export async function dressRing(level, A, put, at, rng) {
     const rt = tex(cv, false); rt.anisotropy = 8;
     const rub = new THREE.MeshBasicMaterial({ color: 0x060606, alphaMap: rt, transparent: true, opacity: 0.62, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }); rub.name = 'ring:skidrubber';
     const pt = {};
-    for (let i0 = iA; i0 < iA + NL; i0 += 150) {
-      const n = Math.min(150, iA + NL - i0), pos = [], uv = [], idx = [];
+    for (let i0 = iA; i0 < iA + NL; i0 += 300) {
+      const n = Math.min(300, iA + NL - i0), pos = [], uv = [], idx = [];
       for (let k = 0; k <= n; k++) { const i = i0 + k, hw = road.rw[i] - 0.5; for (const sg of [-1, 1]) { road.pt(i, sg * hw, 0.012, pt); pos.push(pt.x, pt.y, pt.z); uv.push(i * ds / 14, sg > 0 ? 1 : 0); } if (k < n) { const a = k * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); } }
       const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); gg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); gg.setIndex(idx); gg.computeVertexNormals(); gg.computeBoundingSphere();
       const m = add(gg, rub, 'ring:skidrubber', { receive: false }); m.renderOrder = 1;
