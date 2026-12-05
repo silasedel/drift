@@ -210,7 +210,12 @@ const SIDE_FN = /* glsl */`
     // spurs and gullies running down the slope, lumps, and a fine break-up nearer the road
     float face = clamp(v.P1.x, 0.0, 1.0);   // [gapB] 'face' segments (the spires channel: side maps have none): stacked switchbacks on one even slope
     M += ((ridged(wp * 0.0042 + 3.0) - 0.45) * uSide2.w * open + (fbm(wp * 0.013 + 7.0, 4) - 0.5) * uSide2.w * 0.55 * open) * (1.0 - 0.85 * face) + (fbm(wp * 0.06 + 2.0, 3) - 0.5) * 1.6 * smoothstep(v.P2.z + 3.0, v.P2.z + 14.0, v.d);
-    float bore = v.P2.w, e0 = v.P2.z + mix(uSide2.z, 6.0, bore), x = max(v.d - e0, 0.0);   // the trench stands well clear of the tunnel shell (coarse clipmap rings must not poke through the lining)
+    #ifdef TG_BENCHFLY
+    float bench = v.P2.y;                                                      // [outback] side.benchFly: the bench width per position (the track's fly channel)
+    #else
+    float bench = uSide2.z;
+    #endif
+    float bore = v.P2.w, e0 = v.P2.z + mix(bench, 6.0, bore), x = max(v.d - e0, 0.0);   // the trench stands well clear of the tunnel shell (coarse clipmap rings must not poke through the lining)
     float dr = v.t < 0.0 ? v.P3.x : v.P3.y, cliff = smoothstep(0.5, 6.0, dr) * (1.0 - v.far);
     float kUp = mix(uSide2.x * (0.85 + 0.5 * fbm(wp * 0.02 + 5.0, 2)), 60.0, bore), kDn = mix(mix(uSide2.y, 4.5, cliff), 60.0, bore);
     kUp = mix(kUp, 0.52, face); kDn = mix(kDn, 0.52, face);   // [gapB] a face: the ramps off each leg meet the next leg's halfway, no benches and walls
@@ -706,6 +711,7 @@ export class Terrain {
       U.tSide = { value: st }; U.uSideMap = { value: new THREE.Vector4(S.ox, S.oz, S.cell, 0) };
       U.uSide2 = { value: new THREE.Vector4(B.side.cut ?? 1.1, B.side.fill ?? 0.9, B.side.shoulder ?? 2.2, B.side.detail ?? 14) };
       hDef = { ...(hDef || {}), TG_SIDE: 1 }; this._sideTex = st; this.side = S;
+      if (B.side.benchFly) hDef.TG_BENCHFLY = 1;   // [outback]
       if (B.side.crumble) { U.uSide3 = { value: new THREE.Vector4(...B.side.crumble) }; hDef.TG_CRUMBLE = 1; }   // [cc2] coastal bluff brow
     }
     // --- 2. height (R32F)
@@ -943,7 +949,7 @@ export class Terrain {
     const ul = Math.hypot(o.up[0], o.up[1]) || 1, ux = o.up[0] / ul, uz = o.up[1] / ul, rise = o.rise ?? 0.45, fall = o.fall ?? 0.6, crest = o.crest ?? 160, floor = o.floor ?? (tr.bounds.minY - 200);
     const stx = [], stz = [], sty = [], sts = []; for (let i = 0; i < tr.n; i += 2) { stx.push(tr.px[i]); stz.push(tr.pz[i]); sty.push(tr.py[i]); sts.push(i * tr.ds); }
     // the straight continuation past both ends (the path field does the same), so the slope carries on off the map
-    const last = tr.n - 1; for (let d = 8; d < 1600; d += 8) for (const [i, sg] of [[0, -1], [last, 1]]) { const hd = tr.head[i]; stx.push(tr.px[i] + Math.sin(hd) * d * sg); stz.push(tr.pz[i] + Math.cos(hd) * d * sg); sty.push(tr.py[i]); sts.push(i * tr.ds + d * sg); }
+    const last = tr.n - 1; if (!tr.loop) for (let d = 8; d < 1600; d += 8) for (const [i, sg] of [[0, -1], [last, 1]]) { const hd = tr.head[i]; stx.push(tr.px[i] + Math.sin(hd) * d * sg); stz.push(tr.pz[i] + Math.cos(hd) * d * sg); sty.push(tr.py[i]); sts.push(i * tr.ds + d * sg); }   // [outback] a closed lap has no ends to carry on from
     const N = stx.length, B = 48, bw = Math.ceil(this.sx / B) + 1, bh = Math.ceil(this.sz / B) + 1, bins = Array.from({ length: bw * bh }, () => []);
     for (let k = 0; k < N; k++) { const bi = Math.floor((stx[k] - ox) / B), bj = Math.floor((stz[k] - oz) / B); if (bi >= 0 && bj >= 0 && bi < bw && bj < bh) bins[bj * bw + bi].push(k); }
     const near = (x, z) => {                                     // nearest station: rings of bins until the ring is further than the best
@@ -975,7 +981,7 @@ export class Terrain {
     const ss = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
     for (let c = 0; c < w * h; c++) { const d = D[c]; let y = M0[c] + (MB[c] - M0[c]) * ss(10, 28, d); y += (MB2[c] - y) * ss(36, 130, d); y += (MB3[c] - y) * ss(150, 420, d); M[c] = y; }
     // the baked area ends under the sea (the clipmap clamps at its edge): the far side of every ridge falls away to the water
-    if (o.edge) for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const c = j * w + i, k = ss(o.edge, 24, Math.min(i, j, w - 1 - i, h - 1 - j) * cell); if (k > 0) M[c] += (floor - 40 - M[c]) * k; }
+    if (o.edge) for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const c = j * w + i, k = ss(o.edge, 24, Math.min(i, j, w - 1 - i, h - 1 - j) * cell); if (k > 0) M[c] += ((o.edgeY ?? floor - 40) - M[c]) * k; }   // [outback] edgeY: the level the map's edge settles to (a plain to the horizon)
     // spurs over the tunnels
     const tun = (tr.tags || []).filter((g) => g.tag === 'tunnel'), runs = [];
     for (const g of tun) { const p = runs[runs.length - 1]; if (p && g.s0 <= p.s1 + 1) p.s1 = g.s1; else runs.push({ s0: g.s0, s1: g.s1 }); }

@@ -643,7 +643,7 @@ const MUSIC_LISTS = {
   sakura: [song('music_sakura', 37.3309, 127.6838)],    // ZISO - Thank God You Left
   island: [song('music_island', 25.2076, 114.5869)],    // Takiti - Lawd Ito
   ring: [song('music_ring', 0, 0)],                     // Ben Elson - Callisto 8 (whole song)
-  circuit: [], cota: [],                                // no music: lap times, engine and ambience
+  circuit: [], cota: [], outback: [],   // [outback]                                // no music: lap times, engine and ambience
 };
 // [intro] title-drop sting (startMenuMusic sting: true): intro_whoosh is loudest INTRO_PEAK s in, intro_boom hits at once
 const INTRO_STING = ['intro_whoosh', 'intro_boom'], INTRO_PEAK = 0.455;

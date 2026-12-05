@@ -9,6 +9,7 @@ import { crownOf } from '../run/scatter.js';
 import { dressLot } from './dress_lot.js';
 import { dressRing } from './dress_ring.js';
 import { dressCircuit } from './dress_circuit.js';
+import { dressOutback } from './dress_outback.js';   // [outback]
 import { dressHarbor } from './dress_harbor.js';
 import { dressAirfield } from './dress_airfield.js';
 import { dressCity } from './dress_city.js';
@@ -77,6 +78,8 @@ NATURE.cota = { ...NATURE.circuit, forest: { ...NATURE.circuit.forest, base: 0.0
   bush: { ...NATURE.circuit.bush, rate: 0.25 }, grass: { ...NATURE.circuit.grass, tint: [1.3, 1.08, 0.55], dry: [1.35, 1.12, 0.6] } };
 // [td] Airfield: dry grass all round the pad, nothing on it (the pad is 108 m either side of the centre line), almost no trees
 NATURE.airfield = { ...NATURE.cota, stands: NATURE.circuit.stands, leafTint: null, forest: { ...NATURE.circuit.forest, base: 0.04, mask: 0.85 }, keepOut: 178, bushClear: 172, noInfield: false, bush: { ...NATURE.circuit.bush, rate: 0.2 }, grass: { ...NATURE.circuit.grass, tint: [1.3, 1.08, 0.55], dry: [1.35, 1.12, 0.6], field: 0.6, band: 60, minClear: 112 } };
+// [outback] Mount Koora: dry open woodland of gum trees on the mountain, golden grass, red earth
+NATURE.outback = { ...NATURE.cota, noInfield: false, keepOut: 14, bushClear: 10 };
 // [isl] Coastal Cliffs: open dry grassland on the cliff top, wind-shaped live oaks in groves, coyote brush, lichen-grey boulders.
 // [cc] Big Sur / PCH: the hillside above the road is coastal sage scrub (grey-green and olive bushes in drifts over golden
 // grass), Mexican fan palms in loose groves (dress_coast.js adds the roadside ones and those round the houses), a few dark live oaks
@@ -704,5 +707,6 @@ export async function dressRoadside(level, A, progress) {
   if (id === 'redrock') { try { await dressRedrock(level, A); } catch (e) { console.warn('[rr2] Utah dressing failed', e); } }
   if (id === 'sakura') await dressSakura(level, A);   // [td]
   if (id === 'circuit' || id === 'cota') await dressCircuit(level, A, put, at, rng, { clearance, railOff });   // [nat]
+  if (id === 'outback') await dressOutback(level, A, put, at, rng, { clearance, railOff });   // [outback]
 }
 const _n = new THREE.Vector3(), _pq = {};

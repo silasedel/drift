@@ -134,6 +134,9 @@ GROUND.city = { ...GROUND.lot, sets: ['concrete', 'concrete', 'concrete', 'concr
 LAYERS.city = LAYERS.lot; REAL_PAL.city = REAL_PAL.lot;
 GROUND.harbor = GROUND.lot; LAYERS.harbor = LAYERS.lot; REAL_PAL.harbor = REAL_PAL.lot;
 
+// [outback] Mount Koora (placeholder: Lone Star's dried venue ground until the red-earth set lands)
+GROUND.outback = { ...GROUND.cota }; LAYERS.outback = LAYERS.valley; REAL_PAL.outback = REAL_PAL.valley;
+
 const loadImg = (src) => new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
 
 // Loads the layer images for a map and attaches them to def.biome.ground; Terrain packs them into two texture arrays.
