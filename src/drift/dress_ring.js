@@ -779,7 +779,7 @@ export async function dressRing(level, A, put, at, rng) {
   const pool = new THREE.MeshBasicMaterial({ map: TX.pool || (TX.pool = poolTex()), vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }); pool.name = 'ring:pool';
   // [ringv2] the structures (terraces, ribs, towers, hangars, the reactor, the trench walls) in the pale ceramic hull plating
   // with fasteners and bare service plates (hull, 4 m tile), a little metallic, broad tone variation: a station, not concrete
-  let techM = null; try { techM = macro(await A.texMaterial('hull', { vertexColors: true, envMapIntensity: 1.0 }), 0.22, 0.25); soft(techM, 0.42, '#c6cad1'); techM.metalness = 0.3; techM.name = 'ring:tech'; techM.userData.cast = true; } catch (e) { techM = hull; }
+  let techM = null; try { techM = macro(await A.texMaterial('hull', { vertexColors: true, envMapIntensity: 1.0 }), 0.22, 0.25); soft(techM, 0.3, '#c6cad1'); techM.metalness = 0.3; techM.name = 'ring:tech'; techM.userData.cast = true; } catch (e) { techM = hull; }
   const holo = new THREE.MeshBasicMaterial({ map: TX.holo || (TX.holo = holoTex()), vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, fog: false }); holo.name = 'ring:holo';
   const pulse = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }); pulse.name = 'ring:pulse';
   level.updaters.push((dt, t) => { const f = Math.sin(t * 9.3) * Math.sin(t * 3.1) > 0.92 ? 0.55 : 1; holo.color.setScalar((1.5 + 0.12 * Math.sin(t * 2.3)) * f); pulse.color.setScalar(0.75 + 0.35 * Math.sin(t * 1.7)); });
@@ -1059,7 +1059,7 @@ export async function dressRing(level, A, put, at, rng) {
         else if (r < 0.16) { if (place(x, z, 22, 6)) { emitAt(padPart(++nPad), x, Y0 - 0.1, z, 0); padAt.push([x, z]); if (R() < 0.75) emitAt(shuttlePart(R), x, Y0 + 0.2, z, R() * TAU); stats.pads++; } }
         else if (r < 0.26) { const n = 2 + (R() * 3 | 0), rad = rr(5, 9); if (place(x, z, rad * n * 0.7 + 4, 6)) { const yw = R() * TAU; for (let q = 0; q < n; q++) { const qx = x + Math.cos(yw) * (q - (n - 1) / 2) * (rad * 2 + 1.5), qz = z + Math.sin(yw) * (q - (n - 1) / 2) * (rad * 2 + 1.5); emitAt(tankPart(rad, rr(10, 18), R), qx, Y0, qz, yw); stats.tanks++; } } }
       } else if (zn === 'glass') {
-        if (z > 140 && r < 0.05) { if (place(x, z, 16, 6)) { emitAt(dishPart(R), x, Y0, z, 0); stats.dishes++; } }
+        if (z > 20 && r < 0.07) { if (place(x, z, 16, 6)) { emitAt(dishPart(R), x, Y0, z, 0); stats.dishes++; } }
         else if (r < 0.06) { if (place(x, z, 6, 6)) { emitAt(antennaPart(R), x, Y0, z, R() * TAU); stats.antennas++; } }
         else if (z < 120 && r < 0.1) { if (place(x, z, 22, 6)) { emitAt(padPart(++nPad), x, Y0 - 0.1, z, 0); padAt.push([x, z]); if (R() < 0.7) emitAt(shuttlePart(R), x, Y0 + 0.2, z, R() * TAU); stats.pads++; } }
       } else if (zn === 'reactor' || zn === 'misc') {
@@ -1068,6 +1068,7 @@ export async function dressRing(level, A, put, at, rng) {
         else if (r < 0.075) { if (place(x, z, 6, 4)) emitAt(radiatorPart(R), x, Y0, z, R() * TAU); }
         else if (r < 0.085) { if (place(x, z, 6, 6)) { emitAt(antennaPart(R), x, Y0, z, R() * TAU); stats.antennas++; } }
         else if (r < 0.1) { if (place(x, z, 12, 6)) { const n = 3 + (R() * 2 | 0); for (let q = 0; q < n; q++) emitAt(serverPart(R, 12), x, Y0, z + (q - (n - 1) / 2) * 4.2, 0); stats.servers += n; } }
+        else if (r < 0.115) { const rad = rr(5, 8); if (place(x, z, rad * 2.2 + 2, 5)) { for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) emitAt(tankPart(rad, rr(9, 16), R), x + dx * (rad + 0.8), Y0, z + dz * (rad + 0.8), R() * TAU); stats.tanks += 4; } }
       }
     }
   }
@@ -1128,7 +1129,7 @@ export async function dressRing(level, A, put, at, rng) {
   }
   // conduit racks along the service roads through the data core and the reactor: posts every 12 m, coolant pipes and cable trays
   { const CP = conduitPart(12);
-    for (const l of [-150, 150]) for (const sg of [-1, 1]) { const z = l + sg * 7.5;
+    for (const l of [-150, 150]) for (const sg of [l < 0 ? 1 : -1]) { const z = l + sg * 7.5;   // (the side toward the middle of the floor)
       for (let x = X0; x < X0 + P; x += 12) { const zn = zoneAt(x); if (!(isTech(zn) || zn === 'reactor')) continue;
         if (!(dTrack(x, z) > 14 && dTrack(x + 12, z) > 14 && dTrack(x + 6, z) > 14) || inBulk(x, 4) || inBulk(x + 12, 4) || nearSpoke(x, z, 4) || nearSpoke(x + 12, z, 4)) continue;
         emitAt(CP, x, Y0, z, 0); stats.racks++; } } }
@@ -1484,9 +1485,9 @@ function serverPart(R, L = 14, H = 5.2) {
     P.box('dark', x0, 0.35, -D / 2, x1, H, D / 2, { col: tone(t), skip: '-y', t: 2 });
     for (const sz of [-1, 1]) {   // two LED columns per door, a status light, a vent band
       const z = sz * (D / 2 + 0.012), hot = R() < 0.12, c = hot ? AM : R() < 0.7 ? CY : [0.4, 2.2, 0.9];
-      for (const xx of [x0 + 0.2, x0 + 0.42]) { const y0 = 0.9 + R() * 0.8, y1 = y0 + 1.2 + R() * (H - y0 - 1.9); P.box(R() < 0.25 ? 'blink' : 'glow', xx, y0, z - 0.01, xx + 0.07, y1, z + 0.01, { col: c.map((v) => v * 0.8), skip: '' }); }
-      P.box('dark', x1 - 0.38, H - 0.9, z - 0.01, x1 - 0.08, H - 0.4, z + 0.01, { col: tone(0.05), skip: '' });
-      P.box('glow', x1 - 0.3, 0.6, z - 0.012, x1 - 0.16, 0.7, z + 0.012, { col: R() < 0.2 ? RD : [0.4, 2.2, 0.9], skip: '' });
+      const card = (k, xa, ya, xb, yb, col) => P.quad(k, [xa, ya, z], [xb, ya, z], [xb, yb, z], [xa, yb, z], { col, out: [0, 0, sz] });
+      for (const xx of [x0 + 0.2, x0 + 0.42]) { const y0 = 0.9 + R() * 0.8, y1 = y0 + 1.2 + R() * (H - y0 - 1.9); card(R() < 0.25 ? 'blink' : 'glow', xx, y0, xx + 0.07, y1, c.map((v) => v * 0.8)); }
+      card('glow', x1 - 0.3, 0.6, x1 - 0.16, 0.7, R() < 0.2 ? RD : [0.4, 2.2, 0.9]);
     }
   }
   P.cbox('dark', -L / 2, H, -0.5, L / 2, H + 0.25, 0.5, 0.04, { col: tone(0.35) });                        // cable tray
@@ -1612,10 +1613,10 @@ function airlockPart(W = 14, H = 10) {
 // a conduit rack: a T post carrying cable trays and coolant pipes for L m along +X
 function conduitPart(L = 12, y = 5.5) {
   const P = new Part();
-  P.cbox('dark', -0.22, 0, -0.22, 0.22, y + 0.2, 0.22, 0.04, { col: tone(0.4) }); P.cbox('dark', -0.2, y, -2.2, 0.2, y + 0.3, 2.2, 0.04, { col: tone(0.42) });
-  P.cbox('dark', -0.35, 0, -0.35, 0.35, 0.6, 0.35, 0.05, { col: tone(0.3) });
+  P.box('dark', -0.22, 0, -0.22, 0.22, y + 0.2, 0.22, { col: tone(0.4) }); P.box('dark', -0.2, y, -2.2, 0.2, y + 0.3, 2.2, { col: tone(0.42), skip: '' });
+  P.box('dark', -0.35, 0, -0.35, 0.35, 0.6, 0.35, { col: tone(0.3) });
   for (const [z, r, col] of [[-1.6, 0.42, [0.62, 0.5, 0.14]], [-0.7, 0.3, tone(0.62)], [1.3, 0.5, tone(0.55)]]) P.tube('dark', [0, y + 0.3 + r, z], [L, y + 0.3 + r, z], r, { m: 10, col });
-  P.cbox('dark', 0, y + 0.3, 0.05, L, y + 0.5, 0.75, 0.03, { col: tone(0.25) });
+  P.box('dark', 0, y + 0.3, 0.05, L, y + 0.5, 0.75, { col: tone(0.25), skip: '-x+x' });
   for (let k = 0; k < 4; k++) P.tube('dark', [0, y + 0.6, 0.15 + k * 0.17], [L, y + 0.6, 0.15 + k * 0.17], 0.065, { m: 4, flat: 1, col: k === 1 ? [0.5, 0.1, 0.08] : tone(0.1) });
   P.box('glow', 0, y + 0.26, 0.2, L, y + 0.3, 0.6, { col: CY.map((v) => v * 0.6), skip: '+y' });
   return P;

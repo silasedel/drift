@@ -44,6 +44,7 @@ try {
     });
     console.log('finish', JSON.stringify(r));
   }
+  if (flag('eval', '')) console.log('eval', JSON.stringify(await p.evaluate(async (src) => { const AT = await import('/src/run/atmos.js'); return eval(src); }, decodeURIComponent(flag('eval', '')))));   // [ringv2] e.g. --eval=AT.ATMOS.uniforms.uAtFog2.value.x%3D0
   for (const s of list.split(',').map(Number)) {
     await p.evaluate(({ s, look }) => {
       const g = window.__game, road = g.level.road, S = road.sLine + s, pose = road.pose(S, 0, {}), v = g.veh;
