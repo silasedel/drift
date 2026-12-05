@@ -131,7 +131,7 @@ export function capGeo(rim, yT, seed, { rings = 6, crown = 7, over = 2.6, drape 
   g.computeVertexNormals(); g.computeBoundingSphere(); return g;
 }
 // shrubs and small trees growing out of the partings and ledges: lumpy blobs (a low-poly sphere, pushed about), merged
-export function ledgeGeo(G, R, y0, yT, seed, { detail = 0, rate = 1, max = 140 } = {}) {
+export function ledgeGeo(G, R, y0, yT, seed, { detail = 0, rate = 1, max = 140, top = Infinity } = {}) {   // [karst4] top: none above this (the crown's own clumps take over)
   const r = rng(seed), base = new THREE.IcosahedronGeometry(1, detail), bp = base.attributes.position, pos = [], col = [], idx = [], bi = base.index ? base.index.array : null;
   let nb = 0;
   const add = (x, y, z, sx, sy, sz, rot, shade) => {
@@ -143,7 +143,7 @@ export function ledgeGeo(G, R, y0, yT, seed, { detail = 0, rate = 1, max = 140 }
     if (bi) for (let i = 0; i < bi.length; i++) idx.push(o + bi[i]); else for (let i = 0; i < bp.count; i++) idx.push(o + i);
   };
   for (const [by, dep, hh] of G.beds) {
-    const y = y0 + by + hh + 0.3; if (y > yT - 6 || y < y0 + 25 || dep < 0.2) continue;
+    const y = y0 + by + hh + 0.3; if (y > yT - 6 || y > top || y < y0 + 25 || dep < 0.2) continue;
     const n = Math.round((6 + r() * 12) * rate * Math.min(1.4, dep + 0.2));
     for (let k = 0; k < n; k++) {
       const th0 = r() * TAU, run = 1 + Math.floor(r() * 4);   // a run of shrubs along the ledge
@@ -160,10 +160,107 @@ export function ledgeGeo(G, R, y0, yT, seed, { detail = 0, rate = 1, max = 140 }
 }
 export function mergeGeos(list) {
   let nv = 0, ni = 0; for (const g of list) { nv += g.attributes.position.count; ni += g.index.count; }
-  const pos = new Float32Array(nv * 3), nrm = new Float32Array(nv * 3), col = new Float32Array(nv * 3), idx = new Uint32Array(ni); let ov = 0, oi = 0;
-  for (const g of list) { pos.set(g.attributes.position.array, ov * 3); nrm.set(g.attributes.normal.array, ov * 3); col.set(g.attributes.color.array, ov * 3); const ix = g.index.array; for (let i = 0; i < ix.length; i++) idx[oi + i] = ix[i] + ov; ov += g.attributes.position.count; oi += ix.length; }
+  const bc = list.some((g) => g.attributes.kBc);   // [karst4] the crown's blob centres (field caps), kept through the merge
+  const pos = new Float32Array(nv * 3), nrm = new Float32Array(nv * 3), col = new Float32Array(nv * 3), bcs = bc ? new Float32Array(nv * 4) : null, idx = new Uint32Array(ni); let ov = 0, oi = 0;
+  for (const g of list) {
+    pos.set(g.attributes.position.array, ov * 3); nrm.set(g.attributes.normal.array, ov * 3); col.set(g.attributes.color.array, ov * 3);
+    if (bc) { if (g.attributes.kBc) bcs.set(g.attributes.kBc.array, ov * 4); else { const p = g.attributes.position.array; for (let i = 0; i < g.attributes.position.count; i++) bcs.set([p[i * 3], p[i * 3 + 1], p[i * 3 + 2], 0], (ov + i) * 4); } }
+    const ix = g.index.array; for (let i = 0; i < ix.length; i++) idx[oi + i] = ix[i] + ov; ov += g.attributes.position.count; oi += ix.length;
+  }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setIndex(new THREE.BufferAttribute(idx, 1));
+  if (bc) g.setAttribute('kBc', new THREE.BufferAttribute(bcs, 4));
   g.computeBoundingSphere(); return g;
+}
+
+// ---------------------------------------------------------------- [karst4] the forest crown
+// The reference (Tianmen / Zhangjiajie): the column's top is rounded rock completely hidden under trees of every height,
+// the forest reaching out to the brow and over it, the rim trees leaning out over the drop, shrubs and small trees
+// clinging down the top of the wall. crownSpots() lays out the trees once per column shape (its own frame); crownGeo()
+// builds the canopy under them from the SAME spots (a blob per tree, a little smaller than the tree), a dark understory
+// mantle hugging the rounded rock with ragged tongues down the wall, and creeper clumps hanging under the brow. Up close
+// the real trees cover the blobs; past the trees' range the blobs keep the same silhouette in the mist (the impostor).
+// kinds: [prop, share, scale lo, hi, blob radius across, blob half-height, blob centre height, cone (pines), lod prop]
+export const CROWN_KINDS = [
+  ['city_oak', 0.2, 0.75, 1.15, 3.7, 3.3, 6.6, 0, null],   // (the 'oak' prop's clustered far version read grey on the crowns)
+  ['city_lime', 0.16, 0.75, 1.15, 3.6, 3.4, 6.2, 0, null],
+  ['oak_big', 0.27, 0.5, 0.85, 5.6, 4.0, 7.6, 0, null],
+  ['pine_c', 0.16, 0.75, 1.2, 2.6, 4.4, 6.0, 1, 'pine_c_lod'],
+  ['pine_b', 0.12, 0.55, 0.85, 3.7, 6.6, 9.2, 1, 'pine_b_lod'],
+  ['pine_a', 0.09, 0.6, 0.9, 2.8, 8.6, 12.8, 1, 'pine_a_lod'],   // the emergent pines standing over the canopy
+];
+const crownKind = (u, spill) => { if (spill) return u < 0.3 ? 0 : u < 0.55 ? 1 : 3; let a = 0; for (let k = 0; k < CROWN_KINDS.length; k++) { a += CROWN_KINDS[k][1]; if (u <= a) return k; } return 0; };
+// surf(th, d): the rock's radius d metres under the top. Returns { spots: [x, y, z, kind, scale, ux, uy, uz] (root in the
+// rock, the tree's up axis leaning out), brow }. n trees over the crown, a share of them spilling down the wall.
+export function crownSpots(surf, brow, seed, { n = 36, spill = 0.22, spillDepth = 14, clear = null } = {}) {
+  const r = rng(seed), out = [], nSpill = Math.round(n * spill), nTop = n - nSpill;
+  const rAt = (th, rt) => {   // the depth where the dome reaches radius rt (bisection; the top's own disc is depth 0)
+    if (rt <= surf(th, 0)) return 0; let lo = 0, hi = brow; for (let i = 0; i < 14; i++) { const m = (lo + hi) / 2; if (surf(th, m) < rt) lo = m; else hi = m; } return (lo + hi) / 2;
+  };
+  for (let k = 0, tries = 0; k < n && tries < n * 5; tries++) {
+    const th = r() * TAU, sp = k >= nTop, Rb = surf(th, brow);
+    let d, f, rr;
+    if (!sp) { f = Math.sqrt(0.02 + r() * 0.98) * 0.99; rr = f * Rb; d = rAt(th, rr); }
+    else { f = 1; d = brow + Math.pow(r(), 0.8) * spillDepth; rr = surf(th, d); }
+    const x = Math.cos(th), z = Math.sin(th);
+    const kind = crownKind(r(), sp), K = CROWN_KINDS[kind];
+    let sc = K[2] + r() * (K[3] - K[2]); if (sp) sc *= 0.55 + r() * 0.3; else if (f > 0.85) sc *= 0.8 + r() * 0.25;
+    // lean: upright in the middle, out over the drop toward the brow, well out where it clings to the wall
+    const tilt = sp ? 0.55 + r() * 0.5 : f < 0.55 ? r() * 0.08 : f < 0.85 ? 0.06 + r() * 0.22 : 0.22 + r() * 0.38;
+    const sink = 0.5 + tilt * 1.4, rx = (rr - sink) * x, rz = (rr - sink) * z;
+    if (clear && clear(rx, rz)) continue;
+    out.push([rx, -d + 0.2, rz, kind, sc, Math.sin(tilt) * x, Math.cos(tilt), Math.sin(tilt) * z]); k++;
+  }
+  return out;
+}
+const QB = new THREE.Quaternion(), VB = new THREE.Vector3(), UPB = new THREE.Vector3(0, 1, 0);
+// the canopy: blobs at the spots (detail 1 near, 0 far), the mantle, the hanging clumps. y is relative to the top (spots
+// are), so the caller places it at the top. kBc: each vertex's blob centre (w 1) or itself (w 0, the mantle), for the
+// field's instanced caps whose non-uniform scale the shader undoes per blob (canopyMaterial({ comp: true })).
+export function crownGeo(surf, brow, spots, seed, { detail = 1, rings = 7, J = 64, spillDepth = 14, hang = 40, blobK = 0.86, shade = 1, oy = 0 } = {}) {   // blobK: blob size to the tree's (small under real trees, full in the impostor)
+  const r = rng(seed + 17), pos = [], col = [], bcs = [], idx = [];
+  const base = new THREE.IcosahedronGeometry(1, detail), bp = base.attributes.position;
+  // the ico has no index (non-indexed): weld to shared vertices so the blob shades smooth
+  const uniq = [], map = []; for (let i = 0; i < bp.count; i++) { const x = bp.getX(i), y = bp.getY(i), z = bp.getZ(i); let j = uniq.findIndex((u) => Math.abs(u[0] - x) + Math.abs(u[1] - y) + Math.abs(u[2] - z) < 1e-4); if (j < 0) { j = uniq.length; uniq.push([x, y, z]); } map.push(j); }
+  const blob = (cx, cy, cz, ax, ay, up, shade, cone, rot) => {
+    const o = pos.length / 3; QB.setFromUnitVectors(UPB, VB.set(up[0], up[1], up[2]));
+    const c = Math.cos(rot), s = Math.sin(rot);
+    for (const [px0, py, pz0] of uniq) {
+      const px = px0 * c - pz0 * s, pz = px0 * s + pz0 * c;
+      const k = 0.78 + 0.44 * fbm2(px * 1.9 + cx * 0.3, pz * 1.9 + py * 1.3 + cz * 0.3, 2), w = cone ? Math.max(0.12, 1 - (py * 0.5 + 0.5) * 0.85) * 1.25 : 1;
+      VB.set(px * ax * k * w, py * ay * (cone ? 1 : k), pz * ax * k * w).applyQuaternion(QB);
+      pos.push(cx + VB.x, cy + VB.y, cz + VB.z); bcs.push(cx, cy, cz, 1);
+      const a = shade * (0.5 + 0.5 * (py * 0.5 + 0.5)) * (0.85 + 0.3 * r()); col.push(a, a, a);
+    }
+    for (let i = 0; i < map.length; i += 3) idx.push(o + map[i], o + map[i + 1], o + map[i + 2]);
+  };
+  // the trees' blobs
+  for (const [x, y, z, kind, sc, ux, uy, uz] of spots) {
+    const K = CROWN_KINDS[kind], h = K[6] * sc;
+    const hb = h - K[5] * sc * (1 - blobK) * 0.6;   // a smaller blob sits low in the crown (the tree's foliage over it)
+    blob(x + ux * hb, y + uy * hb, z + uz * hb, K[4] * sc * blobK, K[5] * sc * blobK, [ux, uy, uz], (K[7] ? 0.5 : 0.66) * shade, K[7], r() * TAU);
+  }
+  // the mantle: the understory hugging the rounded rock (no flat slab, no lip), ragged tongues down the wall under the brow
+  {
+    const o = pos.length / 3; pos.push(0, 1.4, 0); bcs.push(0, 1.4, 0, 0); col.push(0.24, 0.24, 0.24);
+    const prof = []; for (let q = 1; q <= rings; q++) prof.push(q / rings); const NR = rings + 3;
+    for (let q = 0; q < NR; q++) for (let j = 0; j < J; j++) {
+      const th = j * TAU / J, tongue = 0.2 + 1.1 * fbm2(Math.cos(th) * 2.6 + seed * 0.37, Math.sin(th) * 2.6, 3), lump = fbm2(Math.cos(th) * 7 + q, Math.sin(th) * 7 - q, 2) - 0.5;
+      let R, y, a;
+      if (q < rings) { const d = brow * prof[q] * prof[q]; R = surf(th, d) * (q === 0 ? 0.55 : 1) + 1.5 + lump * 1.0; y = -d + 1.4 + lump * 0.8; a = 0.24; }
+      else { const k = (q - rings + 1) / 3, d = brow + spillDepth * tongue * k; R = surf(th, d) + (k < 1 ? 0.7 + lump * 0.5 : -0.4); y = -d; a = 0.24 - 0.08 * k; }
+      pos.push(Math.cos(th) * R, y, Math.sin(th) * R); bcs.push(Math.cos(th) * R, y, Math.sin(th) * R, 0); col.push(a, a, a);
+    }
+    for (let j = 0; j < J; j++) idx.push(o, o + 1 + (j + 1) % J, o + 1 + j);
+    for (let q = 1; q < NR; q++) for (let j = 0; j < J; j++) { const a = o + 1 + (q - 1) * J + j, b = o + 1 + (q - 1) * J + (j + 1) % J, c = a + J, d = b + J; idx.push(a, b, c, b, d, c); }
+  }
+  // shrubs and creepers hanging under the brow (half sunk in the rock, longer than wide)
+  for (let k = 0; k < hang; k++) {
+    const th = r() * TAU, d = brow * 0.6 + Math.pow(r(), 0.7) * (spillDepth + brow * 0.4), rr = surf(th, d), sz = 1.4 + r() * 2.6;
+    const em = rr - sz * 0.3; blob(Math.cos(th) * em, -d - sz * 0.3, Math.sin(th) * em, sz * (0.55 + r() * 0.3), sz * (0.9 + r() * 0.7), [0, 1, 0], (0.4 + 0.2 * r()) * shade, 0, r() * TAU);
+  }
+  if (oy) { for (let i = 1; i < pos.length; i += 3) pos[i] += oy; for (let i = 1; i < bcs.length; i += 4) bcs[i] += oy; }   // oy: placed at the column's top in its own frame
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('kBc', new THREE.Float32BufferAttribute(bcs, 4)); g.setIndex(idx);
+  g.computeVertexNormals(); g.computeBoundingSphere(); return g;
 }
 
 // ---------------------------------------------------------------- materials
@@ -255,10 +352,23 @@ export function rockMaterial(T, o = {}) {
 // the forest canopy: deep greens in crowns, a sunlit top, dark gaps; bumped by a noise in world space
 export function canopyMaterial(o = {}) {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.86, metalness: 0, vertexColors: true, envMapIntensity: 0.7 });
-  m.name = 'karst:canopy';
+  m.name = o.comp ? 'karst:canopy-field' : 'karst:canopy';
+  // [karst4] o.comp: the field's caps ride the columns' instance matrices (squat towers, thin needles: non-uniform scale);
+  // each tree blob is scaled back to round about its own centre (kBc.xyz, kBc.w = 1) so a crown stays a crown of trees
+  const comp = o.comp ? `
+        #ifdef USE_INSTANCING
+        { float ksx = max(1e-3, length(instanceMatrix[0].xyz)), ksy = max(1e-3, length(instanceMatrix[1].xyz)), ksb = clamp(sqrt(ksx), 0.6, 1.2);
+          transformed = kBc.xyz + (transformed - kBc.xyz) * mix(vec3(1.0), vec3(ksb / ksx, ksb / ksy, ksb / ksx), kBc.w); }   // trees keep a tree's size: sqrt of the column's girth (crownTreeItems k)
+        #endif` : '';
+  const compN = o.comp ? `
+        #ifdef USE_INSTANCING
+        { float ksx = length(instanceMatrix[0].xyz), ksy = max(1e-3, length(instanceMatrix[1].xyz)), kr = ksx / ksy;
+          objectNormal *= mix(vec3(1.0, kr * kr, 1.0), vec3(1.0, kr, 1.0), kBc.w); }
+        #endif` : '';
   chainCompile(m, (sh) => {
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vKW;')
-      .replace('#include <begin_vertex>', `#include <begin_vertex>
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vKW;' + (o.comp ? '\nattribute vec4 kBc;' : ''))
+      .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>' + compN)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>${comp}
         { vec4 kp = vec4(transformed, 1.0);
           #ifdef USE_INSTANCING
           kp = instanceMatrix * kp;
@@ -282,7 +392,7 @@ export function canopyMaterial(o = {}) {
         vec3 grad = sign(det) * ((hx - h0) * 1.4 * r1 + (hy - h0) * 1.4 * r2);
         normal = normalize(abs(det) * normal - grad);
       }`);
-  }, 'karst-canopy');
+  }, o.comp ? 'karst-canopy-comp' : 'karst-canopy');
   return m;
 }
 
@@ -328,7 +438,10 @@ export function cutPillar(level, o) {
     return { psi, d: lerp(p.d, q.d, k), y: lerp(p.y, q.y, k), rw: lerp(p.rw, q.rw, k) };
   };
   const dOf = (psi) => { const q = Math.min(psi1, Math.max(psi0, psi)); return at(q).y - (yaRef + P * q / TAU); };   // the road's height off the ideal helix (held at its ends)
-  const G = genome(o.seed || 7), Rn = o.R ?? Rc + 3; G.brow = Math.min(G.brow, 4);   // (a domed rock top under the forest made a hat brim on the road pillars)
+  const G = genome(o.seed || 7), Rn = o.R ?? Rc + 3, yRoadMax = pts.reduce((m, q) => Math.max(m, q.y), -1e9);
+  // [karst4] the top rounds into the forest (the reference's crowns), as far as the road's top turn leaves room: the brow
+  // stays 3 m clear of the gallery's ceiling; an open ledge (ceil 0) keeps its 4 m (its cut wall stands to the top)
+  G.brow = (o.ceil ?? 6) > 0 ? Math.max(4, Math.min(G.brow, 10, o.yTop - yRoadMax - (o.ceil ?? 6) - 3)) : Math.min(G.brow, 4);
   { const rr = rng((o.seed || 7) + 5); for (let i = 0; i < 14; i++) G.fins.push([rr() * TAU, 0.02 + rr() * 0.035, 0.045 + rr() * 0.03, rr() * 10]); for (let i = 0; i < 8; i++) G.fis.push([rr() * TAU, 0.04 + rr() * 0.06, 0.035 + rr() * 0.025, rr() * 10, 0]); }   // the road's pillars are seen close: real flutes and clefts in the mesh
   G.taper *= 0.3; G.flare *= 0.5; for (const st of G.steps) { st[1] = 0.9 + (st[1] - 0.87) * 0.3; st[2] *= 0.25; st[3] *= 0.25; }   // the road's pillar keeps its girth where the road is cut in
   const yTop = o.yTop, yBase = o.yBase, ceil = o.ceil ?? 6, curbW = o.curbW ?? 0.4, FLOOR = 0.3;
@@ -369,5 +482,5 @@ export function cutPillar(level, o) {
   const psiLo = o.P ? psi0 - TAU * (Math.ceil((at(psi0).y - yBase) / P) + 1) : (yBase - yaRef) / P * TAU - TAU, psiHi = o.P ? psi0 + TAU * (Math.ceil((yTop - at(psi0).y) / P) + 1) : (yTop - yaRef) / P * TAU + TAU;
   const geo = ribbonGeo({ P, W: Wf, J: o.J || 120, psiLo, psiHi, sgn, cx: C.x, cz: C.z, at: atV });
   const rim = rimOf(G, Rn, yBase, yTop, 72).map(([th, r]) => [th, r]);
-  return { geo, rim, C, Rc, P, sgn, psi0, psi1, yTop, yBase, Rn, at, G, curbW };
+  return { geo, rim, C, Rc, P, sgn, psi0, psi1, yTop, yBase, Rn, at, G, curbW, yRoadMax, ceil };
 }

@@ -3,7 +3,7 @@
 // placed with every instance of it near the road; the plants are instanced with a tilt (lean out from the face) and shown
 // within a distance of the camera, re-sorted every half second.
 import * as THREE from 'three';
-import { natR, rng } from './karst_pillars.js';
+import { natR, rng, CROWN_KINDS } from './karst_pillars.js';
 
 const TAU = Math.PI * 2;
 // the plants: [prop, share, scale lo, hi, tilt lo, hi (rad), sink (m into the rock)]
@@ -48,7 +48,8 @@ export async function clingPlants(level, A, items, { far = 430 } = {}) {
       q1.setFromAxisAngle(UP, yaw); q2.setFromAxisAngle(X, it[6]); q1.multiply(q2);
       M.compose(V.set(it[0], it[1], it[2]), q1, S.setScalar(it[5])); M.toArray(MS, i * 16); P.set([it[0], it[1], it[2]], i * 3);
     });
-    const meshes = parts.map((p) => { const im = new THREE.InstancedMesh(p.geometry, p.material, list.length); im.count = 0; im.frustumCulled = false; im.castShadow = false; im.receiveShadow = true; im.name = 'karst:cling-' + CLING[k][0]; level.root.add(im); return im; });
+    const tone = CLING[k][0] === 'bush' ? new THREE.Color(0.5, 0.52, 0.42) : null;   // [karst4] the shrub's leaves are a saturated lime (110, 154, 27): toned to the forest's deep green
+    const meshes = parts.map((p) => { const im = new THREE.InstancedMesh(p.geometry, tone ? Object.assign(p.material.clone(), { color: tone }) : p.material, list.length); im.count = 0; im.frustumCulled = false; im.castShadow = false; im.receiveShadow = true; im.name = 'karst:cling-' + CLING[k][0]; level.root.add(im); return im; });
     sets.push({ list, MS, P, meshes, far2: (k >= 2 ? far : far * 0.7) ** 2 });
     placed += list.length;
   }
@@ -64,3 +65,36 @@ export async function clingPlants(level, A, items, { far = 430 } = {}) {
   if (items.length) sort(new THREE.Vector3(items[0][0], 0, items[0][2]));
   return placed;
 }
+
+// ---------------------------------------------------------------- [karst4] the crown's trees and what hangs under the brow
+const QU = new THREE.Quaternion(), QY = new THREE.Quaternion(), VU = new THREE.Vector3(), VP = new THREE.Vector3(), YUP = new THREE.Vector3(0, 1, 0);
+const TREE_TONE = { city_oak: [0.4, 0.54, 1], city_lime: [0.38, 0.5, 1], oak_big: [0.78, 0.95, 0] };   // [lo, hi, cool]: cool shifts a yellow spring green toward the deep blue-green of a damp forest
+// spots (crownSpots, local frame, y from the top) -> per-kind instProp lists [x, y, z, 0, scale, null, orientation]
+// mat: the column's placement (its instance matrix, or a translation to its top); rot: its rotation only (the lean's frame);
+// k: tree scale; m: how many of the spots (they are in random order: the first m spread over the whole crown)
+export function crownTreeItems(spots, mat, rot, lists, rnd, { k = 1, m = spots.length, yTop = 0, drop = 0.4 } = {}) {
+  for (let i = 0; i < Math.min(m, spots.length); i++) {
+    const [x, y, z, kind, sc, ux, uy, uz] = spots[i];
+    VP.set(x, yTop + y, z).applyMatrix4(mat); VU.set(ux, uy, uz).applyQuaternion(rot).normalize();
+    QU.setFromUnitVectors(YUP, VU).multiply(QY.setFromAxisAngle(YUP, rnd() * Math.PI * 2));
+    const w = VP.clone().addScaledVector(VU, -drop);   // the root a little into the soil, along the trunk
+    // a deep, varied green per tree (the city broadleafs' leaves are a light spring green: toned down to the damp forest)
+    const [lo, hi, cool] = TREE_TONE[CROWN_KINDS[kind][0]] || [0.88, 1.02, 0], t = lo + rnd() * (hi - lo), tone = new THREE.Color(t * (0.9 + rnd() * 0.12 - cool * 0.16), t, t * (0.82 + rnd() * 0.12 + cool * 0.4));
+    (lists[kind] || (lists[kind] = [])).push([w.x, w.y, w.z, 0, sc * k, tone, QU.clone()]);
+  }
+}
+export function interleave(spots, seed) {   // top spots and spill spots mixed (a prefix of the list covers crown and rim alike)
+  const r = rng(seed), a = [...spots]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a;
+}
+// shrubs and ferns hanging down the top of the wall (under the brow, down depth metres), local frame, y from the top:
+// [x, y, z, outward bearing, cling kind, scale, tilt]
+export function crownClingAnchors(surf, brow, seed, { n = 24, depth = 18 } = {}) {
+  const r = rng(seed), out = [];
+  for (let k = 0; k < n; k++) {
+    const th = r() * TAU, d = brow * 0.5 + Math.pow(r(), 0.85) * (depth + brow * 0.5), u = r(), kind = u < 0.15 ? 0 : u < 0.75 ? 1 : 2, C = CLING[kind];   // ferns, small oaks, a few shrubs (the shrub's lime green stood out in a band)
+    const rr = surf(th, d) - C[6];
+    out.push([Math.cos(th) * rr, -d, Math.sin(th) * rr, th, kind, (C[2] + r() * (C[3] - C[2])) * (kind === 2 ? 0.9 : 1.15), kind === 1 ? 0.9 + r() * 0.6 : C[4] + r() * (C[5] - C[4]) + 0.25]);
+  }
+  return out;
+}
+export { CROWN_KINDS };

@@ -47,7 +47,8 @@ export async function instProp(level, A, name, list, opts = {}) {
     if (opts.solid) mat = Object.assign(mat.clone(), { alphaTest: 0, opacity: 1, transparent: false });   // some FBX exports carry a junk alpha that would cut the whole mesh away
     return mat;
   };
-  const place = (im, c, i) => { M.compose(V.set(c[0], c[1], c[2]), Q.setFromAxisAngle(UP, c[3] || 0), SC.setScalar(c[4] || 1)); im.setMatrixAt(i, M); if (c[5] != null) im.setColorAt(i, COL.set(c[5])); };
+  const ori = (c) => (c[6] ? Q.copy(c[6]) : Q.setFromAxisAngle(UP, c[3] || 0));   // [karst4] c[6]: an optional full orientation (THREE.Quaternion: a tree leaning out)
+  const place = (im, c, i) => { M.compose(V.set(c[0], c[1], c[2]), ori(c), SC.setScalar(c[4] || 1)); im.setMatrixAt(i, M); if (c[5] != null) im.setColorAt(i, COL.set(c[5])); };
   if (!opts.chunk) {
     const grp = new THREE.Group();
     for (const part of parts) { const im = new THREE.InstancedMesh(part.geometry, material(part), list.length); list.forEach((c, i) => place(im, c, i)); im.castShadow = opts.cast !== false; im.receiveShadow = true; im.frustumCulled = false; grp.add(im); }
@@ -56,7 +57,7 @@ export async function instProp(level, A, name, list, opts = {}) {
   // every instance's matrix (and colour) once; the meshes take the ones in their distance band
   const n = list.length, MS = new Float32Array(n * 16), CS = list.some((c) => c[5] != null) ? new Float32Array(n * 3) : null, P3 = new Float32Array(n * 3);
   let rad = 1; for (const p of parts) { if (!p.geometry.boundingSphere) p.geometry.computeBoundingSphere(); rad = Math.max(rad, p.geometry.boundingSphere.radius); }
-  list.forEach((c, i) => { M.compose(V.set(c[0], c[1], c[2]), Q.setFromAxisAngle(UP, c[3] || 0), SC.setScalar(c[4] || 1)); M.toArray(MS, i * 16); P3[i * 3] = c[0]; P3[i * 3 + 1] = c[1]; P3[i * 3 + 2] = c[2]; if (CS) COL.set(c[5] ?? 0xffffff).toArray(CS, i * 3); });
+  list.forEach((c, i) => { M.compose(V.set(c[0], c[1], c[2]), ori(c), SC.setScalar(c[4] || 1)); M.toArray(MS, i * 16); P3[i * 3] = c[0]; P3[i * 3 + 1] = c[1]; P3[i * 3 + 2] = c[2]; if (CS) COL.set(c[5] ?? 0xffffff).toArray(CS, i * 3); });
   const maxSc = list.reduce((m, c) => Math.max(m, c[4] || 1), 1) * rad;
   const grp = new THREE.Group(); grp.name = 'kit:' + name; level.root.add(grp);
   const band = (list, far) => list.map((part) => {

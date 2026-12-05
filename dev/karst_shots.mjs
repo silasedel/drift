@@ -31,8 +31,9 @@ try {
       if (q.look != null) { const t = r.pose(r.sStart + q.look, q.lookT || 0, {}), ty = tr.y(r.sStart + q.look) + (q.lookUp || 0); a = Math.atan2(t.x - p.x, t.z - p.z); el = Math.atan2(ty - y, Math.hypot(t.x - p.x, t.z - p.z)); }
       L.focusS = r.sStart + q.s; g.camera.position.set(p.x, y, p.z); g.camera.lookAt(p.x + Math.sin(a) * Math.cos(el) * 100, y + Math.sin(el) * 100, p.z + Math.cos(a) * Math.cos(el) * 100);
       g.camera.fov = q.fov || 60; g.camera.updateProjectionMatrix(); g.camera.updateMatrixWorld(true);
+      const hid = []; if (q.hide) L.root.traverse((o) => { if (o.visible && q.hide.some((h) => (o.name || '').startsWith(h))) { o.visible = false; hid.push(o); } });   // [karst4] q.hide: name prefixes to leave out of this still
       for (let i = 0; i < 6; i++) { L.update(0.016, g.time, g.camera, g.camera.position.clone()); L.scatter && L.scatter.update(r.sStart + q.s, true); g.renderer.render(0.016, g.time); }
-      return C.shot(q.name, q.w || 1280);
+      const out = await C.shot(q.name, q.w || 1280); for (const o of hid) o.visible = true; return out;
     };
     for (const q of list) if (q.car != null) res.push(await camAt(q)); else if (q.w) { await S.cam(q.name, q.s, q.t || 0, q.up ?? 1.6, q.yaw || 0, q.pitch || 0, q.fov || 60); res.push(await C.shot(q.name, q.w)); } else res.push(q.perf ? await S.perf(q.perf) : q.chase != null ? await S.chase(q.name, q.chase, q.t || 0) : await S.cam(q.name, q.s, q.t || 0, q.up ?? 1.6, q.yaw || 0, q.pitch || 0, q.fov || 60));
     const g = window.__game; return { res, info: g.level.karst || null, tier: g.renderer.qualityName };
