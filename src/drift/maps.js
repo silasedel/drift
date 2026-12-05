@@ -3,6 +3,7 @@
 import { LEVELS } from '../run/levels.js';
 import * as THREE from 'three';
 import { sculptJump } from './island_jump.js';   // [isl4] Volcano Island's fissure jump
+import { sculptSteps } from './sakura_extras.js';   // [gapB] Sakura Pass: the drops on and off the dam
 import { sculptChasm } from './island_chasm.js';   // [isl5] and the chasm on the final straight
 import { sculptBridgeJump, bridgeJumpRail } from './city_jump.js';   // [cjump] Night City's broken joint on the viaduct
 const sun = (az, el) => { const a = az * Math.PI / 180, e = el * Math.PI / 180; return new THREE.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)); };
@@ -400,7 +401,7 @@ MAPS.island = {
       S(36, { g: 0, rw: 4.6 }), A(170, -16),   // [gapB] so the run home starts pointing in and kinks back left: an S you have to correct out of
       S(60), A(50, -45, { tag: 'bridge2', gap: 1, dropL: 12, dropR: 12, cliffW: 14, rw: 3.0 }), S(24, { tag: 'bridge2' }), A(15, 135, { tag: 'bridge2' }), S(16, { tag: 'bridge2' }), A(50, -90, { tag: 'bridge2' }),   // 27 [isl5] THE NEEDLE: a second skinny timber trestle out over the bay, a tight right on the deck to drift round, a timber curb and the sea
       S(20, { gap: 0, dropR: 0, dropL: 9.5, cliffW: 14, rw: 4.6 }),
-      S(30), S(96, { tag: 'chasm', rw: 4.6 }), S(10, { rw: 4.6 }), A(320, -8, { bank: 0.025 }), A(320, 8, { bank: 0 }),   // [isl5] round 5: wider, the lanes shoved outward; then a last gentle, banked S before the line   // 28 [isl5] THE CHASM: the road torn open down the middle over a pool of lava, two 4-5 m lanes either side, no rails (island_chasm.js)
+      S(30), S(96, { tag: 'chasm', rw: 6.6 }), S(10, { rw: 4.6 }), A(320, -8, { bank: 0.025 }), A(320, 8, { bank: 0 }),   // [isl5] round 5: wider, the lanes shoved outward; then a last gentle, banked S before the line   // 28 [isl5] THE CHASM: the road torn open down the middle over a pool of lava, two 4-5 m lanes either side, no rails (island_chasm.js)
       S(200, { fit: true }),
     ]) },
   targets: { bronze: 5000, silver: 10500, gold: 22000 },   // [isl2] per lap: the old lap's targets x1.3, the ratio of `driftrig.mjs targets` new/old (rig suggests 2000/3000/6000 vs 1500/2500/4500 before; 14/20 rig runs finish, 18/20 before)
@@ -480,9 +481,9 @@ const SAKURA_PRE = [S(50, { g: -3 }), A(120, 30), S(36)], SAKURA_POST = [S(130, 
 const SAKURA_OPEN = [[1843, 2158, -1], [2766, 2959, 1], [3194, 3286, 1], [3514, 3611, -1], [1533, 1563, 1], [6685, 6780, 1], [5671, 5781, 1]];   // [gapB] the riverside range moved with the Staircase and the dam
 const sakuraRail = (side, s, fall, tr) => {
   if (tr && tr.tags.some((g) => g.tag === 'tunnel' && s > g.s0 - 2 && s < g.s1 + 2)) return 'hide';   // tunnel: the lining is the wall
-  if (tr && tr.tags.some((g) => g.tag === 'bridge' && s > g.s0 - 15 && s < g.s1 + 15)) return 'hide';                            // bridge: its own parapet, carried 16 m onto each approach [coll]
-  if (tr && tr.tags.some((g) => g.tag === 'bridge' && s > g.s0 - 48 && s < g.s1 + 48)) return 'rail';                            // [coll] and a guardrail on from there: no open gap at either end
-  if (tr && tr.tags.some((g) => g.tag === 'dam' && s > g.s0 - 1 && s < g.s1 + 1)) return 'open';                                 // [gapB] the dam's crest: nothing at its edges
+  if (tr && tr.tags.some((g) => (g.tag === 'bridge' || g.tag === 'arch') && s > g.s0 - 15 && s < g.s1 + 15)) return 'hide';                            // bridge: its own parapet, carried 16 m onto each approach [coll]
+  if (tr && tr.tags.some((g) => (g.tag === 'bridge' || g.tag === 'arch') && s > g.s0 - 48 && s < g.s1 + 48)) return 'rail';                            // [coll] and a guardrail on from there: no open gap at either end
+  if (tr && tr.tags.some((g) => (g.tag === 'dam' || g.tag === 'damdrop' || g.tag === 'damview') && s > g.s0 - 1 && s < g.s1 + 1)) return 'open';                                 // [gapB] the dam's crest: nothing at its edges
   // [gapB] the rockfall shed: the hill side is its back wall (drawn by dress_sakura.js), a barrier. (The gutter's stone wall
   // only faces the cut where the bank is high, so the gutter keeps the open verge like the rest.)
   if (tr && fall < 2.2 && tr.tags.some((g) => g.tag === 'shed' && s > g.s0 - 1 && s < g.s1 + 1)) return 'hide';
@@ -496,14 +497,14 @@ const sakuraRail = (side, s, fall, tr) => {
 MAPS.sakura = {
   id: 'sakura', name: 'SAKURA PASS', sub: 'Cherry-blossom touge', difficulty: 'EXTREME', song: 'heights', like: 'valley', audioLike: 'heights', backdrop: 'none',   // [isl] no painted strip: its foreground trees stood in front of the real slopes
   respawnOff: { far: 16, time: 1.4 },   // [sak] off the edge or far off the road: fade and back on the course (game.js watchOffTrack)
-  waterFall: { below: 3.0, where: (s, tr) => tr.tags.some((g) => g.tag === 'dam' && s > g.s0 - 2 && s < g.s1 + 2) },   // [gapB] off the dam's crest: into the reservoir or the river (waterfall.js; level.waterY: sakura_extras.js)
+  waterFall: { below: 3.0, where: (s, tr) => tr.tags.some((g) => (g.tag === 'dam' || g.tag === 'damdrop') && s > g.s0 - 2 && s < g.s1 + 2) },   // [gapB] off the dam's crest: into the reservoir or the river (waterfall.js; level.waterY: sakura_extras.js)
   env: { ...MAPS.valley.env }, biome: { ...MAPS.valley.biome, warp: 0.1, wallRough: 8, terraceH: 14, mtnAmp: 0, rimFar: 150,
     side: { up: [0.3, -1], rise: 0.5, fall: 0.85, crest: 170, floor: 115, cut: 1.15, fill: 0.95, shoulder: 2.2, detail: 16, spur: 16, edge: 420 },   // [sak] terrain.js TG_SIDE
     sea: { level: 112, reach: 9000, glitter: { amp: 0.9, spark: 0.35, rough: 0.34 } } },   // [sak] swell and a broad sun path instead of a mirror line (the 'pillar' under the sun)
   terrain: { ...terrain, margin: 560 }, shadowExtent: 70,
   road: { closureProps: false, barrier: 'guardrail', railOffset: 1.1, shoulder: 'grass', centre: 'double', lineColor: 0xe8e8e2, kerbs: false, ...ends(SAKURA_PRE, SAKURA_POST), tex: { asphalt: 'asphalt', rail: 'metal_rail', concrete: 'concrete' },   // [gapB] smooth, fresh, fast mountain tarmac (was the cracked asphalt_worn)
     railMode: sakuraRail, railPaint: 0xe9e9e4, fallOff: true, railTidy: { minRun: 32, fillGap: 26, end: 6 } },   // [sak] no rail stubs; free ends flare and turn down (road.js)
-  track: { stats: { km: 8.5, corners: 60 }, ds: 2, smooth: 12, lead: 40, tail: 60, start: { x: 0, z: 0, y: 630, heading: 20 }, defaults: { w: 9, rw: 3.4, rim: 64, run: 140, river: 0, mamp: 0.7, rough: 0.6, terrace: 0, cliffW: 18 },   // [gapB] narrow like a real touge (was w 11, rw 5.0)
+  track: { post: sculptSteps, stats: { km: 9.5, corners: 60 }, ds: 2, smooth: 12, lead: 40, tail: 60, start: { x: 0, z: 0, y: 630, heading: 20 }, defaults: { w: 9, rw: 3.4, rim: 64, run: 140, river: 0, mamp: 0.7, rough: 0.6, terrace: 0, cliffW: 18 },   // [gapB] narrow like a real touge (was w 11, rw 5.0)
     // EXTREME: the longest map (7.4 km, narrow like a real pass). A descent at up to 12 %: summit esses, [gapB] a climb over the Kannon spur along a
     // stone-walled gutter, the crest and the Kamikaze Drop (12 %, a compression halfway), a ladder of three hairpins, the
     // balcony, [gapB] the Ridge Esses (climbing), a gallery tunnel, more hairpins, the Twins, [gapB] the Stacked Ladder (four hairpins
@@ -517,7 +518,11 @@ MAPS.sakura = {
       // [gapB] the Kannon spur: the road climbs over a shoulder of the mountain along a stone-walled gutter, crests, then
       // drops at 12 % with a compression halfway (the grade eases for 40 m and steepens again)
       A(120, -30, { g: 2 }), S(110, { g: 8, tag: 'gutter' }), A(140, 25, { g: 7, tag: 'gutter' }), S(60, { g: 2 }), S(50, { g: -3 }),   // 1a-1b Kannon Climb, a rounded crest
-      S(60, { g: -8 }), S(80, { g: -12 }), S(40, { g: -5 }), S(90, { g: -12 }), A(160, 5, { g: -9 }),                 // the Kamikaze Drop
+      // [gapB] the Kamikaze Drop, broken by the Akabashi (赤橋): a left onto a red steel deck-arch bridge over a side gorge, a
+      // right off it, then the drop on at 12 % (sakura_extras.js: the arch, its spandrel columns, the vermilion railings)
+      S(50, { g: -8 }), A(90, -28, { g: -10 }),
+      S(14, { g: -6, rw: 3.0, tag: 'arch' }), S(100, { g: -6, tag: 'arch', gap: 1, dropL: 45, dropR: 45 }), S(14, { g: -6, tag: 'arch', gap: 0, dropL: 0, dropR: 0 }),
+      A(90, 33, { g: -11, rw: 3.4 }), S(60, { g: -12 }),
       A(27, 174, { g: -6, dropL: 30 }), S(45, { g: -10, dropL: 0 }), A(220, -10), S(32),                   // 4 First Ladder I
       A(24, -176, { g: -6 }), S(112, { g: -10, tag: 'torii' }),                       // 5 First Ladder II, then the torii straight
       A(26, 172, { g: -6, dropL: 26 }), S(100, { g: -8, dropL: 0 }),                                     // 6 First Ladder III
@@ -558,9 +563,11 @@ MAPS.sakura = {
       A(18, -180, { g: -12, rw: 3.0, bank: -0.08, spires: 1, tag: 'stair' }), S(30, { g: -13.9, bank: 0, tag: 'stair' }), A(18, 180, { g: -12, bank: 0.08, tag: 'stair' }), S(30, { g: -13.9, bank: 0, tag: 'stair' }),
       A(18, -180, { g: -12, bank: -0.08, tag: 'stair' }), S(30, { g: -13.9, bank: 0, tag: 'stair' }), A(18, 180, { g: -12, bank: 0.08, tag: 'stair' }), S(30, { g: -13.9, bank: 0, tag: 'stair' }),
       A(18, -180, { g: -12, bank: -0.08, tag: 'stair' }), S(14, { g: -6, bank: 0, rw: 3.4, spires: 0 }), A(55, 128, { g: -3 }), S(40, { g: -3 }), A(60, 128, { g: -2 }), S(20, { g: -2 }),
-      // [gapB] the dam: the road narrows and runs straight onto the crest, 3.8 m of concrete with nothing at its edges (the
-      // sheer downstream face on one side, the reservoir on the other: off it is into the water), then bends on at the far end
-      S(30, { g: -1, rw: 2.4 }), S(14, { g: 0, rw: 1.45 }), S(170, { tag: 'dam', rw: 1.45, gap: 1, dropL: 34, dropR: 34 }), S(16, { tag: 'dam', rw: 1.45, gap: 0, dropL: 0, dropR: 0 }), S(14, { rw: 2.4 }), A(120, 14, { rw: 3.4 }),
+      // [gapB] the dam: the road ends in a rounded viewpoint pull-off; off its open end a metre's drop onto the curved crest of an
+      // arch dam, 3.8 m of concrete with nothing at its edges (the sheer face on one side, the reservoir on the other: off it is
+      // into the water), and another metre down off its far end onto the road on (sakura_extras.js: sculptSteps, the dam)
+      S(30, { g: -1, rw: 3.4 }), S(44, { g: 0, rw: 5.2, tag: 'damview' }), S(6, { g: 0, rw: 1.45, tag: 'damdrop' }),   // the viewpoint pull-off, then a metre down onto the crest
+      A(160, -50, { g: 0, tag: 'dam', rw: 1.45, gap: 1, dropL: 34, dropR: 34 }), S(16, { tag: 'dam', rw: 1.45, gap: 0, dropL: 0, dropR: 0 }), S(6, { rw: 1.45, tag: 'damdrop' }), S(14, { rw: 2.4 }), A(100, 64, { rw: 3.4 }),   // the curved arch-dam crest, a metre down off its far end
       S(14, { g: -3, tag: 'bridge', rw: 2.7 }), S(60, { g: -3, tag: 'bridge', gap: 1, dropL: 40, dropR: 40, rw: 2.7 }), S(14, { g: -3, tag: 'bridge', gap: 0, dropL: 0, dropR: 0, rw: 2.7 }), S(30, { g: -4, rw: 3.4 }),   // [gapB] the narrow old bridge over the side gorge (one and a half lanes)
       A(90, -60, { g: -1 }), A(80, 60),                                               // 23-24 Valley Esses
       S(20, { g: -2, tag: 'bridge' }), S(100, { g: -2, tag: 'bridge', gap: 1, dropL: 36, dropR: 36 }), S(20, { g: -2, tag: 'bridge', gap: 0, dropL: 0, dropR: 0 }),                                             // the gorge bridge

@@ -16,6 +16,16 @@ import { chainCompile } from '../run/atmos.js';
 import { instProp } from './dress_kit.js';
 
 const STAIR_TIERS = { 2: ['DOUBLE SWITCHBACK', 300], 3: ['TRIPLE SWITCHBACK', 600], 4: ['QUAD SWITCHBACK', 1000], 5: ['STAIRCASE MASTER', 1600] };   // consecutive drifted switchbacks
+const STEP = 1.0;   // m: each drop on and off the dam
+// track.post: every 'damdrop' segment lowers the road after its first sample by STEP; road.opts.yRoadAt (dressExtras) holds the
+// upper level to that sample, so the drop is a real step the vertical model flies the car off (game.js airStep)
+export function sculptSteps(tr) {
+  tr.steps = [];
+  for (const T of (tr.tags || []).filter((g) => g.tag === 'damdrop')) { const i0 = Math.round(T.s0 / tr.ds) + 1; for (let i = i0; i < tr.n; i++) tr.py[i] -= STEP; tr.steps.push({ s: i0 * tr.ds, drop: STEP }); }
+  if (tr.bounds) tr.bounds.minY = Math.min(tr.bounds.minY, tr.py[tr.n - 1]);
+  return tr.steps;
+}
+
 // ---------------------------------------------------------------------------------------------------------------- helpers
 const merge = (runs) => { const out = []; for (const g of runs) { const p = out[out.length - 1]; if (p && g.s0 <= p.s1 + 1) p.s1 = g.s1; else out.push({ s0: g.s0, s1: g.s1 }); } return out; };
 const hsh = (k) => { const x = Math.sin(k * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
@@ -84,7 +94,7 @@ export async function dressExtras(level, A) {
   const damR = tag('dam')[0] || null;
   const prev = road.opts.edgeY;
   road.opts.edgeY = (s, d, yRoad, trk, T, x, z) => {
-    if (damR && s > damR.s0 - 1 && s < damR.s1 + 1) return T ? Math.min(yRoad - 3, T.height(x, z)) : yRoad - 40;   // the dam crest: no shoulder, the edge is the drop
+    if (damR && s > damR.s0 - 8 && s < damR.s1 + 8) return T ? Math.min(yRoad - 3, T.height(x, z)) : yRoad - 40;   // the dam crest: no shoulder, the edge is the drop
     if (d < LIP && pins.length) { const p = pinAt(s, sideOf(s, x, z)); if (p) {
       if (d < W0) return yRoad - 0.01;
       if (d < W1) { const u = (d - W0) / (W1 - W0); return yRoad - DEPTH * Math.min(1, Math.min(u, 1 - u) * 14); }   // near-vertical walls, a flat bottom
@@ -107,6 +117,24 @@ export async function dressExtras(level, A) {
   // ---- the dam
   const dam = tag('dam')[0];
   if (dam) Object.assign(stats, await buildDam(level, A, dam));
+  if (tr.steps && tr.steps.length) {   // the drops: the road holds its upper level to the step's sample, then falls in one go; a concrete lip covers the ramp
+    const ST = tr.steps;
+    road.opts.yRoadAt = (s, y) => { for (const q of ST) if (s >= q.s - ds && s < q.s) return y + q.drop * (s - q.s + ds) / ds; return null; };
+    const mS = new THREE.MeshStandardMaterial({ map: crestTex(), roughness: 0.9, metalness: 0, side: THREE.DoubleSide }); mS.name = 'gapB:step';
+    for (const q of ST) {
+      const sB = q.s, sA = sB - ds, D = q.drop, rwS = Math.max(road.rw[Math.round(sA / ds)], road.rw[Math.round(sB / ds)]) + 0.2, list = []; for (let x = sA; x <= sB + 1e-6; x += 0.5) list.push(Math.min(x, sB - 0.001));
+      const lip = (x) => Math.max(0, x - (sB - 0.35)) / 0.35;   // a rounded nose over the last 35 cm
+      mesh(level, ribbon(level, list, [[-rwS, 0.012], [rwS, 0.012]], 4, (x, t, yy) => yy + D * (x - sA) / ds - 0.12 * lip(x) * lip(x)), mS, 'gapB:step-top', false);
+      const qq = {}, pos = [], uv = [], i0 = Math.round(sB / ds);
+      for (const t of [-rwS, rwS]) { road.pt(i0, t, 0, qq); pos.push(qq.x, qq.y + D - 0.11, qq.z, qq.x, qq.y - 0.02, qq.z); uv.push(t / 4, D / 4, t / 4, 0); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex([0, 2, 1, 1, 2, 3]); g.computeVertexNormals();
+      mesh(level, g, mS, 'gapB:step-face');
+    }
+    stats.steps = ST.map((q) => Math.round(q.s - road.sStart));
+  }
+  { const V = tag('damview')[0]; if (V) stats.viewpoint = await buildViewpoint(level, A, V); }
+  const archR = tag('arch')[0];
+  if (archR) stats.arch = buildArch(level, archR, tags.filter((g) => g.tag === 'arch' && g.seg && g.seg.gap > 0.5)[0] || archR);
   const loopR = tag('loop')[0];
   if (loopR) stats.loop = buildLoop(level, loopR);
   // ---- denser cherry sections with fallen petals
@@ -187,8 +215,9 @@ export async function dressExtras(level, A) {
 async function buildDam(level, A, dam) {
   const tr = level.track, road = level.road, T = level.terrain, out = {}, ds = tr.ds;
   const sm = (dam.s0 + dam.s1) / 2, ym = tr.y(sm), h = tr.heading(sm), im = Math.round(sm / ds);
-  const e = road.rw[im] + 0.06, up = -1, dn = 1;
-  const list = []; for (let s = dam.s0 - 14; s <= dam.s1 + 14; s += 1) list.push(s);   // the faces run on into the abutments
+  const dh = tr.heading(dam.s1) - tr.heading(dam.s0), dn = Math.atan2(Math.sin(dh), Math.cos(dh)) > 0 ? -1 : 1, up = -dn;   // an arch dam bows upstream: the reservoir on the outside of the curve
+  const e = road.rw[im] + 0.06;
+  const list = []; for (let s = dam.s0 - 4; s <= dam.s1 + 1; s += 1) list.push(s);   // the faces end with the crest (the gorge walls take them)
   const mC = new THREE.MeshStandardMaterial({ map: concreteTex(0), roughness: 0.92, metalness: 0, side: THREE.DoubleSide }); mC.name = 'gapB:dam-concrete';
   // the crest: concrete slabs over the road's width, a joint every 10 m, an expansion joint where the asphalt ends
   { const cl = []; for (let s = dam.s0; s <= dam.s1 + 1e-6; s += 1) cl.push(s);
@@ -208,7 +237,7 @@ async function buildDam(level, A, dam) {
   const Hu = ym - waterY + 9;
   face([[up * (e + 0.12), -Hu], [up * (e + 0.05), -0.3], [up * e, 0.014]], upFaceTex(Hu, ym - waterY), 'gapB:dam-upface');
   // the reservoir
-  out.reservoir = reservoir(level, { sm, h, e, up, waterY });
+  out.reservoir = reservoir(level, { sm, h, e, up, waterY, c: road.pose(sm, up * (e + 62), {}), side: up });
   // the gated spillway near the far end: four piers into the reservoir with three radial gates between them (their tops
   // below the crest: nothing stands on it), the chute down the face below them, one gate cracked open and running
   { const s0 = dam.s1 - 46, bay = 6.5, pier = 1.4, n = 3, mS = new THREE.MeshStandardMaterial({ color: 0x4d5a52, roughness: 0.55, metalness: 0.6 }); mS.name = 'gapB:gate-steel';
@@ -261,6 +290,79 @@ async function buildDam(level, A, dam) {
   out.dam = { s0: Math.round(dam.s0 - road.sStart), s1: Math.round(dam.s1 - road.sStart), crest: +(2 * e).toFixed(2), face: Math.round(H), waterY: +waterY.toFixed(1) };
   return out;
 }
+// ---- the Akabashi: a red steel deck-arch bridge (a common Japanese mountain-road type, vermilion paint): two box-section ribs
+// spring from the gorge walls and rise to just under the deck, spandrel columns stand on them every 6 m, cross bracing ties
+// the ribs, a concrete deck with fascia beams, vermilion railings on both edges, concrete abutments at the ends
+function buildArch(level, R, G) {
+  const tr = level.track, road = level.road, T = level.terrain, ds = tr.ds;
+  const rw0 = road.rw[Math.round((R.s0 + R.s1) / 2 / ds)], e = rw0 + 0.75;
+  const red = new THREE.MeshStandardMaterial({ map: redSteelTex(), color: 0xffffff, roughness: 0.5, metalness: 0.35, side: THREE.DoubleSide }); red.name = 'gapB:arch-red';
+  const mC = new THREE.MeshStandardMaterial({ map: concreteTex(14), roughness: 0.9, metalness: 0, side: THREE.DoubleSide }); mC.name = 'gapB:arch-concrete';
+  const list = []; for (let s = R.s0 - 1; s <= R.s1 + 1; s += 1) list.push(s);
+  // the deck: slab edges, fascia beams, the soffit
+  mesh(level, ribbon(level, list, [[-rw0 - 0.02, -0.03], [-e, -0.03], [-e, -1.1], [-e + 0.6, -1.5], [e - 0.6, -1.5], [e, -1.1], [e, -0.03], [rw0 + 0.02, -0.03]], 4), mC, 'gapB:arch-deck');
+  // railings: a top rail and a mid rail (ribbons), posts every 2 m (instanced)
+  for (const sd of [-1, 1]) for (const [y0, hh] of [[1.0, 0.1], [0.55, 0.06]]) {
+    const t0 = sd * (e - 0.12); mesh(level, ribbon(level, list, sd > 0 ? [[t0 - 0.05, y0], [t0 - 0.05, y0 + hh], [t0 + 0.05, y0 + hh], [t0 + 0.05, y0], [t0 - 0.05, y0]] : [[t0 - 0.05, y0], [t0 + 0.05, y0], [t0 + 0.05, y0 + hh], [t0 - 0.05, y0 + hh], [t0 - 0.05, y0]], 2), red, 'gapB:arch-rail');
+  }
+  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), S = new THREE.Vector3(), UPV = new THREE.Vector3(0, 1, 0), boxes = [];
+  const box = (x, y, z, sx, sy, sz, yaw) => boxes.push([x, y, z, sx, sy, sz, yaw]);
+  for (let s = R.s0; s <= R.s1; s += 2) for (const sd of [-1, 1]) { const p = road.pose(s, sd * (e - 0.12), {}); box(p.x, tr.y(s) + 0.55, p.z, 0.09, 1.1, 0.09, tr.heading(s)); }
+  // the arch under the gorge span
+  const a0 = G.s0 - 6, a1 = G.s1 + 6, L = a1 - a0, rise = Math.min(26, L * 0.24), ribT = rw0 - 0.4;
+  const chord = (s) => tr.y(a0) + (tr.y(a1) - tr.y(a0)) * (s - a0) / L - 2.0;
+  const archY = (s) => { const u = (s - a0) / L * 2 - 1; return chord(s) - rise * u * u; };
+  const rib = (sd) => {   // a 0.9 x 1.3 box section swept along the arch
+    const pos = [], uv = [], idx = [], N = 48, w = 0.45, h = 0.65;
+    for (let k = 0; k <= N; k++) {
+      const s = a0 + L * k / N, p = road.pose(s, sd * ribT, {}), hh = tr.heading(s), rx = -Math.cos(hh), rz = Math.sin(hh), y = archY(s);
+      const sl = (archY(Math.min(a1, s + 0.5)) - archY(Math.max(a0, s - 0.5))) / 1.0, fx = Math.sin(hh), fz = Math.cos(hh), nl = Math.hypot(1, sl), ny = 1 / nl, nf = -sl / nl;   // the section's up, square to the rib
+      for (const [cu, cv] of [[-w, -h], [w, -h], [w, h], [-w, h]]) pos.push(p.x + rx * cu + fx * nf * cv, y + ny * cv, p.z + rz * cu + fz * nf * cv);
+      for (let c = 0; c < 4; c++) uv.push(k / N * L / 3, c / 4);
+      if (k) for (let c = 0; c < 4; c++) { const a = (k - 1) * 4 + c, b = (k - 1) * 4 + (c + 1) % 4, cc = k * 4 + c, d = k * 4 + (c + 1) % 4; idx.push(a, cc, b, b, cc, d); }
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+    return mesh(level, g, red, 'gapB:arch-rib');
+  };
+  rib(-1); rib(1);
+  // spandrel columns from the ribs up to the deck, cross bracing between the ribs
+  for (let s = a0 + 6; s < a1 - 3; s += 6) {
+    const top = tr.y(s) - 1.5, bot = archY(s) + 0.6, hh = top - bot; if (hh < 0.6) continue;
+    for (const sd of [-1, 1]) { const p = road.pose(s, sd * ribT, {}); box(p.x, bot + hh / 2, p.z, 0.55, hh, 0.55, tr.heading(s)); }
+    const c = road.pose(s, 0, {}); box(c.x, top - 0.35, c.z, 2 * ribT, 0.4, 0.35, tr.heading(s));   // the cap beam under the deck
+  }
+  for (let s = a0 + 9; s < a1 - 6; s += 12) { const c = road.pose(s, 0, {}); box(c.x, archY(s), c.z, 2 * ribT, 0.5, 0.45, tr.heading(s)); }
+  const geo = new THREE.BoxGeometry(1, 1, 1), im = new THREE.InstancedMesh(geo, red, boxes.length);
+  boxes.forEach(([x, y, z, sx, sy, sz, yaw], i) => { Q.setFromAxisAngle(UPV, yaw); im.setMatrixAt(i, M.compose(V.set(x, y, z), Q, S.set(sx, sy, sz))); });
+  im.castShadow = true; im.receiveShadow = true; im.name = 'gapB:arch-steel'; level.root.add(im);
+  // abutments: concrete blocks at the springings and under the deck ends
+  for (const [s, dir] of [[a0, 1], [a1, -1]]) {
+    const c = road.pose(s, 0, {}), yTop = tr.y(s) - 1.5, yS = archY(s) - 2.5, h = tr.heading(s);
+    const o = new THREE.Mesh(new THREE.BoxGeometry(2 * e + 1.4, yTop - yS, 7), mC); o.position.set(c.x - Math.sin(h) * dir * 2.5, (yTop + yS) / 2, c.z - Math.cos(h) * dir * 2.5); o.rotation.y = h; o.castShadow = o.receiveShadow = true; o.name = 'gapB:arch-abutment'; level.root.add(o);
+  }
+  return { s0: Math.round(R.s0 - road.sStart), span: Math.round(L), rise: Math.round(rise), steel: boxes.length };
+}
+function redSteelTex() {
+  return canvasTex(128, 128, (x, w, h) => {
+    x.fillStyle = 'rgb(176,40,30)'; x.fillRect(0, 0, w, h);
+    for (let k = 0; k < 900; k++) { const v = hsh(k); x.fillStyle = `rgba(${v < 0.5 ? '120,24,18' : '205,70,52'},${0.08 + hsh(k * 3) * 0.12})`; x.fillRect(hsh(k * 2.1) * w, hsh(k * 3.7) * h, 1 + hsh(k * 5) * 4, 1 + hsh(k * 7) * 3); }
+    for (let k = 0; k < 14; k++) { x.fillStyle = 'rgba(70,40,25,0.16)'; x.fillRect(hsh(k * 9.1) * w, hsh(k * 4.4) * h, 2, 10 + hsh(k) * 40); }   // rust weeping at the bolts
+  }, true);
+}
+
+// ---- the viewpoint pull-off before the dam: a bench, a trash can and three lamps along its landward edge
+async function buildViewpoint(level, A, V) {
+  const tr = level.track, road = level.road, T = level.terrain, i = Math.round((V.s0 + V.s1) / 2 / tr.ds), rw = road.rw[i];
+  const fall = (sd) => { const p = road.pose((V.s0 + V.s1) / 2, sd * (rw + 6), {}); return T ? tr.y((V.s0 + V.s1) / 2) - T.height(p.x, p.z) : 0; };
+  const sd = fall(-1) < fall(1) ? -1 : 1, out = { side: sd };
+  const at = (s, t, yaw) => { const p = road.pose(s, sd * t, {}); return [p.x, tr.y(s) + 0.02, p.z, tr.heading(s) + yaw, 1, null, s]; };
+  out.bench = await instProp(level, A, 'fu_bench', [at(V.s0 + 18, rw + 1.1, sd > 0 ? -Math.PI / 2 : Math.PI / 2)], {});
+  out.bin = await instProp(level, A, 'fu_trashcan', [at(V.s0 + 22.5, rw + 1.0, 0)], {});
+  out.lamps = await instProp(level, A, 'st_lamp', [6, 22, 38].map((d) => at(V.s0 + d, rw + 1.6, sd > 0 ? Math.PI : 0)), {});
+  for (const d of [6, 22, 38]) { const p = road.pose(V.s0 + d, sd * (rw + 1.6), {}); level.solids.push({ x: p.x, z: p.z, r: 0.14, rigid: true }); }
+  return out;
+}
+
 // ---- the Loop Bridge: a concrete viaduct under the road the whole way round (a box girder: the deck's edge beams, the soffit,
 // a walkway strip outside the guardrail), round piers down to the ground every ~22 m, but never one through the deck below
 function buildLoop(level, R) {
@@ -296,15 +398,16 @@ function buildLoop(level, R) {
   return { s0: Math.round(R.s0 - road.sStart), s1: Math.round(R.s1 - road.sStart), piers: piers.length, water: wet };
 }
 // the crest slabs: broom-finished concrete, a sawn joint at u = 0 (every 10 m), tyre polish in the wheel paths, a crack or two
-function crestTex() {
+function crestTex() {   // weathered slabs: mottled pale concrete, exposed aggregate, rain and rust stains, tyre polish, a sawn joint at u = 0
   return canvasTex(512, 256, (x, w, h) => {
-    x.fillStyle = 'rgb(150,148,141)'; x.fillRect(0, 0, w, h);
-    for (let k = 0; k < 6000; k++) { const g = 115 + hsh(k) * 70; x.fillStyle = `rgba(${g | 0},${g - 3 | 0},${g - 8 | 0},0.25)`; x.fillRect(hsh(k * 2.1) * w, hsh(k * 3.7) * h, 1 + hsh(k * 5) * 2, 1 + hsh(k * 7) * 2); }
-    for (let y = 0; y < h; y += 3) { x.fillStyle = `rgba(0,0,0,${0.03 + hsh(y) * 0.03})`; x.fillRect(0, y, w, 1); }   // broom lines across... along
-    for (const c of [0.28, 0.72]) { const gr = x.createLinearGradient(0, h * (c - 0.08), 0, h * (c + 0.08)); gr.addColorStop(0, 'rgba(40,38,34,0)'); gr.addColorStop(0.5, 'rgba(40,38,34,0.16)'); gr.addColorStop(1, 'rgba(40,38,34,0)'); x.fillStyle = gr; x.fillRect(0, h * (c - 0.08), w, h * 0.16); }
-    x.fillStyle = 'rgba(30,28,25,0.85)'; x.fillRect(0, 0, 3, h); x.fillStyle = 'rgba(255,255,250,0.15)'; x.fillRect(3, 0, 1, h);   // the sawn joint
-    x.strokeStyle = 'rgba(35,33,30,0.5)'; x.lineWidth = 1; for (let k = 0; k < 3; k++) { x.beginPath(); let px = 60 + hsh(k * 7) * 380, py = 0; x.moveTo(px, py); while (py < h) { px += (hsh(py * 0.3 + k) - 0.5) * 14; py += 8; x.lineTo(px, py); } x.stroke(); }
-    for (let k = 0; k < 40; k++) { x.fillStyle = `rgba(60,70,40,${0.08 + hsh(k) * 0.1})`; x.fillRect(hsh(k * 3.3) * w, hsh(k) < 0.5 ? 0 : h - 6, 8 + hsh(k * 5) * 20, 6); }   // moss in the edges
+    x.fillStyle = 'rgb(168,165,157)'; x.fillRect(0, 0, w, h);
+    for (let k = 0; k < 70; k++) { const cx = hsh(k * 3.1) * w, cy = hsh(k * 5.3) * h, rr = 20 + hsh(k * 7.7) * 70, g = x.createRadialGradient(cx, cy, 0, cx, cy, rr), d = hsh(k * 2.9) < 0.6; g.addColorStop(0, d ? 'rgba(95,92,84,0.16)' : 'rgba(205,202,192,0.14)'); g.addColorStop(1, 'rgba(128,128,120,0)'); x.fillStyle = g; x.fillRect(cx - rr, cy - rr, rr * 2, rr * 2); }
+    for (let k = 0; k < 9000; k++) { const g = 105 + hsh(k) * 90; x.fillStyle = `rgba(${g | 0},${g - 3 | 0},${g - 9 | 0},${0.18 + hsh(k * 9) * 0.2})`; x.fillRect(hsh(k * 2.1) * w, hsh(k * 3.7) * h, 1 + hsh(k * 5) * 1.6, 1 + hsh(k * 7) * 1.6); }
+    for (const c of [0.3, 0.7]) { const g = x.createLinearGradient(0, h * (c - 0.07), 0, h * (c + 0.07)); g.addColorStop(0, 'rgba(60,58,54,0)'); g.addColorStop(0.5, 'rgba(60,58,54,0.13)'); g.addColorStop(1, 'rgba(60,58,54,0)'); x.fillStyle = g; x.fillRect(0, h * (c - 0.07), w, h * 0.14); }
+    for (let k = 0; k < 12; k++) { x.fillStyle = `rgba(110,70,40,${0.05 + hsh(k) * 0.06})`; x.beginPath(); x.ellipse(hsh(k * 4.3) * w, hsh(k * 6.1) * h, 8 + hsh(k) * 22, 4 + hsh(k * 2) * 8, hsh(k * 3) * 3, 0, 6.283); x.fill(); }
+    x.fillStyle = 'rgba(38,36,32,0.8)'; x.fillRect(0, 0, 3, h); x.fillStyle = 'rgba(255,255,250,0.18)'; x.fillRect(3, 0, 1, h);
+    x.strokeStyle = 'rgba(45,43,40,0.45)'; x.lineWidth = 1; for (let k = 0; k < 4; k++) { x.beginPath(); let px = 40 + hsh(k * 7) * 430, py = 0; x.moveTo(px, py); while (py < h) { px += (hsh(py * 0.3 + k) - 0.5) * 12; py += 6; x.lineTo(px, py); } x.stroke(); }
+    for (let k = 0; k < 60; k++) { x.fillStyle = `rgba(62,72,40,${0.1 + hsh(k) * 0.12})`; x.fillRect(hsh(k * 3.3) * w, hsh(k) < 0.5 ? 0 : h - 5, 6 + hsh(k * 5) * 26, 5); }
   }, true);
 }
 // the upstream face: v 0 at the foot (under water), 1 at the crest; the waterline wl metres under the crest
@@ -332,14 +435,26 @@ function chuteTex() {
 // the reservoir: one quad over the basin; a baked depth map (water level minus the ground) gives the colour (shallow green to
 // deep blue-black), the shore (a fade and a thin line of foam where it laps), and the waves are a normal perturbation (four
 // travelling ripples, world space) so it reflects the sky and the sun like real water
-function reservoir(level, { sm, h, e, up, waterY, c: c0 = null, Lx = 360, Lz = 170, name = 'gapB:reservoir' }) {
+function reservoir(level, { sm, h, e, up, waterY, c: c0 = null, Lx = 360, Lz = 170, name = 'gapB:reservoir', side = 0 }) {   // side: only water on this side of the road near sm (the dam)
   const road = level.road, T = level.terrain, c = c0 || road.pose(sm, up * (e + 80), {}), NX = 128, NZ = 64;
   const fx = Math.sin(h), fz = Math.cos(h), rx = -Math.cos(h) * up, rz = Math.sin(h) * up;   // along the dam, away from it
-  const dat = new Uint8Array(NX * NZ * 4); let wet = 0;
+  // the depth grid, then only the basin connected to the dam (a flood fill from it): never through a ridge into another valley,
+  // and never over another stretch of road (a texel within 14 m of the course away from the dam is dry)
+  const dep = new Float32Array(NX * NZ), tr = level.track, pq = {};
   for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
     const u = (i / (NX - 1) - 0.5) * Lx, v = (j / (NZ - 1) - 0.5) * Lz, x = c.x + fx * u + rx * v, z = c.z + fz * u + rz * v;
-    const d = T ? waterY - T.height(x, z) : 10; dat[(j * NX + i) * 4] = Math.max(0, Math.min(255, d / 20 * 255)); dat[(j * NX + i) * 4 + 3] = 255; if (d > 0) wet++;
+    let d = T ? waterY - T.height(x, z) : 10;
+    if (d > 0 && side) { const q = tr.project(x, z, -1, pq); if (q.d < road.rw[Math.max(0, Math.min(road.n - 1, Math.round(q.s / tr.ds)))] + 14 && Math.abs(q.s - sm) > (side ? 90 : 0)) d = -1;
+      else if (side && Math.abs(q.s - sm) < 140 && q.d < 400) { const pr = road.project(x, z, q.s, {}); if (pr && Math.sign(pr.t) !== side) d = -1; } }
+    dep[j * NX + i] = d;
   }
+  const reach = new Uint8Array(NX * NZ), stack = []; let seed = -1, bd = 1e9;
+  for (let k = 0; k < NX * NZ; k++) if (dep[k] > 0.5) { const i = k % NX, j = (k / NX) | 0, dd = (i - NX / 2) ** 2 + (j - (side ? 0.15 : 0.5) * NZ) ** 2; if (dd < bd) { bd = dd; seed = k; } }
+  if (seed >= 0) { reach[seed] = 1; stack.push(seed); }
+  while (stack.length) { const k = stack.pop(), i = k % NX, j = (k / NX) | 0; for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const a = i + di, b = j + dj; if (a < 0 || b < 0 || a >= NX || b >= NZ) continue; const q = b * NX + a; if (!reach[q] && dep[q] > 0) { reach[q] = 1; stack.push(q); } } }
+  const dat = new Uint8Array(NX * NZ * 4); let wet = 0;
+  for (let k = 0; k < NX * NZ; k++) { const d = reach[k] ? dep[k] : 0; dat[k * 4] = Math.max(0, Math.min(255, d / 20 * 255)); dat[k * 4 + 3] = 255; if (d > 0) wet++; }
+  level.reservoirs = level.reservoirs || []; level.reservoirs.push({ c, fx, fz, rx, rz, Lx, Lz, NX, NZ, reach, y: waterY });
   const dTex = new THREE.DataTexture(dat, NX, NZ, THREE.RGBAFormat); dTex.magFilter = dTex.minFilter = THREE.LinearFilter; dTex.needsUpdate = true;
   const g = new THREE.PlaneGeometry(Lx, Lz, 1, 1); g.rotateX(-Math.PI / 2);   // local x along the dam, local z away from it (after the yaw below)
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.04, metalness: 0, envMapIntensity: 1.15, transparent: true, depthWrite: true }); m.name = 'gapB:reservoir';
