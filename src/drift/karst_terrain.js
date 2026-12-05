@@ -60,6 +60,10 @@ export function karstSurface(T, o) {
     let y = sty[k] + (u > 0 ? crest * Math.tanh(u * rise / crest) : u * fall);
     if (u > 0) y += (fbm2(x * 0.006, z * 0.006, 4) - 0.45) * 60 * ss(60, 300, u);
     const fl = karstFloor(x, z, floor);
+    // [karstv5] the massif's fall was one planar wall per leg (the user: 'a generic flat unrealistic wall'): buttresses and
+    // gullies of quartzite split along vertical joints (ridged noise, 20-45 m apart), only 28 m and more off the road
+    { const dm0 = Math.hypot(dx, dz), rib = 1 - Math.abs(fbm2(x * 0.024 + 3.3, z * 0.024 - 1.7, 3) * 2 - 1), rib2 = 1 - Math.abs(fbm2(x * 0.06 - 9, z * 0.06 + 4, 2) * 2 - 1);
+      y += ((rib * rib - 0.4) * 34 + (rib2 - 0.5) * 9) * ss(28, 70, dm0) * (u < 0 ? 1 : 0.35); }
     y = -soft(-y, -fl, 6);
     const dm = Math.hypot(dx, dz);
     if (kx.length) { const dsk = nearSky(x, z, dm + 80); if (dsk < dm + 60) y += (fl - y) * ss(-30, 50, dm - dsk - 10 + (fbm2(x * 0.01, z * 0.01, 3) - 0.5) * 50); }
@@ -70,7 +74,7 @@ export function karstSurface(T, o) {
       // [karstv4] the bake's edge: the terrain shader clamps the side map there and repeats the edge row out to the horizon (the
       // "pale slabs" seen from above were mountain tops and floor stretched flat into the cloud band). The last 280 m sink
       // under the valley mist (floor - 90 m), so what repeats beyond lies in the sea of cloud the horizon strip shows
-      const de = Math.min(x - ox, ox + T.sx - x, z - oz, oz + T.sz - z), ke = ss(40, 280, de);
+      const de = Math.min(x - ox, ox + T.sx - x, z - oz, oz + T.sz - z), ke = ss(160, 460, de);   // ([karstv5] the mountains gone well before the edge: their repeated edge rows stood as pale wedges)
       // [karstv5] the mountains and the edge sink are laid on after the blur below (blurred, the far massifs were smooth planes
       // that read as flat grey wedges in the fog)
       MT[c] = mk > 0 && ke > 0 ? fl + karstMountain(x, z) * mk * ke : -1e9;

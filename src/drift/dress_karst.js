@@ -397,7 +397,7 @@ export async function dressKarst(level, A) {
       for (const y of [fl + 40 + RM() * 40, 250 + RM() * 50]) cards.push({ x: h.x, y, z: h.z, r: h.r * (1.1 + RM() * 0.4), seed: RM(), flat: 0.2 + RM() * 0.12, kind: 2, push: h.r * 0.8 + 4, op: 0.8 });
     }
     karstMist(level, cards, { opacity: 0.6 });
-    if (S) karstCloudSea(level, [S.ox, S.oz, S.ox + (S.w - 1) * S.cell, S.oz + (S.h - 1) * S.cell], floor + 40, { inset: 150, feather: 420 });   // [karstv5]
+    if (S) karstCloudSea(level, [S.ox, S.oz, S.ox + (S.w - 1) * S.cell, S.oz + (S.h - 1) * S.cell], floor + 40, { inset: 320, feather: 420 });   // [karstv5]
     stats.mist = cards.length; stats.mistKinds = [0, 1, 2].map((kd) => cards.filter((c) => c.kind === kd).length);
   }
   const NEAR = Math.round(480 * Math.min(1, LK + 0.1)); let tAcc = 1;
