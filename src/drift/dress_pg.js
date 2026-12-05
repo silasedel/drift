@@ -231,7 +231,7 @@ export async function dressPG(level, A) {
     for (let s = s0; s <= s1; s += 11.5) pole(s, 92.3, 0.22);
     placeKit(level, garages(KM, 8, 8.75, 15, 6), 'pg:garages', [at(sm, 111.5)]);
     for (let k = 0; k < 8; k++) { const gs = s0 + 4.4 + k * 8.75; signMesh(signTex(String(k + 1), { w: 128, h: 128, bg: '#24282d', size: 1 }), 0.9, 0.9, gs, 111.5 - 7.6, 5.4, face(111.5), 0.1); }
-    for (let k = 0; k < 8; k++) solidBox(s0 + 4.375 + k * 8.75, 111.5, 8.75, 15);   // one per bay
+    solidBox(sm, 111.5, s1 - s0, 15);   // one box for the block (per-bay boxes made a car pushed inside the block snag between bays)
     const wall = new Kit(), L = s1 - s0 + 2;
     wall.box(KM.conc, 0, 0.55, 0, L, 1.1, 0.4); for (let x = -L / 2; x < L / 2; x += 2) wall.box((Math.round(x / 2) % 2) ? KM.red : KM.whiteFlat, x + 1, 1.12, 0, 2, 0.04, 0.42);   // painted top edge
     for (let x = -L / 2; x <= L / 2 + 0.01; x += 3) { wall.box(KM.galv, x, 2.2, -0.1, 0.07, 2.2, 0.07); } wall.box(KM.galv, 0, 3.28, -0.1, L, 0.05, 0.05); wall.panel(KM.fence, 0, 2.2, -0.1, L, 2.1, 0, 0, [L / 0.2, 2.1 / 0.2]); wall.panel(KM.fence, 0, 2.2, -0.1, L, 2.1, Math.PI, 0, [L / 0.2, 2.1 / 0.2]);
