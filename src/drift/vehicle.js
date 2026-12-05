@@ -78,7 +78,8 @@ export class Vehicle {
     // the manifest length centred on the axle midpoint and capped at the track + 0.34 m, so a long-tailed car's bumper went
     // 15-20 cm into a wall before it touched, a wide-body car's flanks 10 cm, and the box corner stood 6-15 cm proud of a
     // round bumper corner (it caught posts and wall ends the drawn car clears).
-    const P = CAR_PLAN[S.id], c0 = (this.lf - this.lr) / 2, F = P ? P.F : S.length / 2, R = P ? P.R : S.length / 2, W = P ? P.W : S.width;
+    // [hitbox] bodyExt (game.js dress: career parts): { f, r } metres a front lip / a wing's trailing edge stand past the bumpers
+    const X = this.bodyExt || {}, P = CAR_PLAN[S.id], c0 = (this.lf - this.lr) / 2, F = (P ? P.F : S.length / 2) + (X.f || 0), R = (P ? P.R : S.length / 2) + (X.r || 0), W = P ? P.W : S.width;
     const rF = Math.min(P ? P.rF : 0.25, W / 2 - 0.05, F - 0.05), rR = Math.min(P ? P.rR : 0.25, W / 2 - 0.05, R - 0.05);
     this.ol = { c: c0 + (F - R) / 2, hl: (F + R) / 2, hw: W / 2, front: c0 + F, rear: c0 - R, rF, rR, rc: [rF, rF, rR, rR] };   // rc in corners() order: FL, FR, RR, RL
   }

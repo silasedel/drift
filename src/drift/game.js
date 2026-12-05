@@ -320,7 +320,7 @@ export class Game {
     const inG = !!(swapG && this.garageOn && this.garage);                        // [garage] left mid-compile: the car goes to the map scene instead
     if (old) { old.root.removeFromParent(); old.dispose && old.dispose(swapG ? { keepPrograms: true } : undefined); }
     this.model = model; this.modelId = id; if (!inG) this.scene.add(model.root);
-    this.veh.setSpec(car._spec);
+    this.veh.setSpec(car._spec); this.fitBody();   // [hitbox]
     if (this.exhaust) this.exhaust.attach(model.body || model.root, model.exhausts || []);   // [car] on the sprung body: tips roll / pitch / squat with it
     this.voiceCar(car);
     // headlights for night maps (carfx.js replaces them with cookie beams + a tail light on every manifest car)
@@ -384,17 +384,26 @@ export class Game {
   refitCar(id, live = true) {
     const c = this.carOf(id); if (!c || c === FALLBACK_CAR || !c._spec0) return;
     c._spec = this.specFor(c, this.career.installed(id));
-    if (live && this.modelId === id && this.model) { this.veh.setSpec(c._spec); this.voiceCar(c); try { this.dress(this.model, c); } catch (e) { console.warn('[career] dress', e); } }
+    if (live && this.modelId === id && this.model) { this.veh.setSpec(c._spec); this.fitBody(); this.voiceCar(c); try { this.dress(this.model, c); } catch (e) { console.warn('[career] dress', e); } }
   }
   refitAll() { for (const c of this.carList) this.refitCar(c.id, false); if (this.model && this.modelId) this.refitCar(this.modelId, true); }
   dress(model, car, inst) {
     const p = this.paintOf(car.id); model.setPaint && model.setPaint(p.hex, p.finish);
     const L = looks(inst || this.career.installed(car.id));
     dressCar(model, car, L);
+    // [hitbox] the parts change what the car meets: a front lip stands 5 cm past the bumper (the outline grows to it), and a
+    // lowered nose or tail under the curb's 15 cm meets Night City's kerbstones with the bumper, not only the tires (curbBody)
+    { const d = car.dims || {}, drop = model.rideDrop || 0, nose = (d.noseClearance ?? 0.2) - drop - (L.lip ? 0.03 : 0), tail = (d.tailClearance ?? 0.25) - drop - (L.diffuser ? 0.02 : 0);
+      // (the clearances are the nose's and tail's lowest points, under the middle of the bumper: its corners, where a car alongside
+      // a curb overhangs it, stand ~5 cm higher, so a corner meets the 15 cm kerbstone when that lowest point is under 10 cm)
+      const lo = CURB_H - 0.05; (model.userData || (model.userData = {})).hitbox = { ext: { f: L.lip ? 0.05 : 0, r: 0 }, curb: [nose < lo, nose < lo, tail < lo, tail < lo] }; }
+    if (this.veh && model === this.model) this.fitBody();
     // a wheel model still loading: fitted once it is in, if the same car (and the same choice) is still on show
     if (L.rimModel && !rimReady(L.rimModel)) loadRim(L.rimModel).then(() => { if (this.model === model && (!inst || this._lastDress === inst)) { try { dressCar(model, car, inst ? looks(inst) : looks(this.career.installed(car.id))); } catch (e) { /* */ } } });
     this._lastDress = inst || null;
   }
+  // [hitbox] the driven car's outline and curb contact from its fitted parts (dress: model.userData.hitbox)
+  fitBody() { const v = this.veh, H = this.model && this.model.userData && this.model.userData.hitbox; if (!v) return; v.bodyExt = H ? H.ext : null; v.curbBody = H ? H.curb : null; v.setSpec(v.S); }
   voiceCar(car) {
     const S = car._spec, vm = voiceMod(this.career ? this.career.installed(car.id) : null);
     this._popK = vm ? Math.min(1.6, vm.pops * vm.crackle) : 1;   // [career] a tune / open pipe: more bangs on the upshift
@@ -1120,7 +1129,7 @@ export class Game {
           const al = ((px - ax) * ex + (pz - az) * ez) / l2; if (al < -0.06 || al > 1.06) continue;
           if (k >= 2 && d < wallDist) wallDist = d;
           if (d < _wc[k]) _wc[k] = d;   // [score2] which part of the outline is at the wall (a WALL TAP is a corner-only contact)
-          if (curb) continue;            // [hitbox] a kerbstone: the body passes over it, the tires meet it (below)
+          if (curb && !(v.curbBody && v.curbBody[k])) continue;   // [hitbox] a kerbstone: the body passes over it, the tires meet it (below); a lowered nose or tail meets it too
           if (d < 0) nT = v.touch(_T, nT, k, d, px, pz, nx2, nz2);   // [hitbox] gathered, resolved once per face below
         }
         if (curb) curbTires(v, ax, az, ex, ez, l2, nx2, nz2, deep, this);

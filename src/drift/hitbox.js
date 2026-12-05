@@ -162,3 +162,13 @@ function scatterColliders(level) {
   }
   return n;
 }
+
+/** [hitbox] An oriented box round a placed piece's body between two heights over its origin (model metres y0..y1 above the
+ *  instance origin, before scale): a boulder's sunk body at bumper height. Returns a level.solids box (rigid) or null. */
+export function bodyBox(parts, x, z, yaw, sc, y0, y1) {
+  let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9, n = 0;
+  for (const p of parts || []) { const P = p.geometry.attributes.position, st = Math.max(1, Math.floor(P.count / 3000)); for (let i = 0; i < P.count; i += st) { const vy = P.getY(i); if (vy < y0 || vy > y1) continue; const vx = P.getX(i), vz = P.getZ(i); n++; if (vx < x0) x0 = vx; if (vx > x1) x1 = vx; if (vz < z0) z0 = vz; if (vz > z1) z1 = vz; } }
+  if (n < 3) return null;
+  const c = Math.cos(yaw), s = Math.sin(yaw), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+  return { x: x + (cx * c + cz * s) * sc, z: z + (-cx * s + cz * c) * sc, hx: (x1 - x0) / 2 * sc, hz: (z1 - z0) / 2 * sc, yaw, rigid: true };
+}
