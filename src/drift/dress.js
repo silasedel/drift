@@ -772,6 +772,9 @@ export async function dressRoadside(level, A, progress) {
 const POLISH_ROCKS = {
   valley: { name: 'pn_outcrop', rgb: [0.76, 0.79, 0.84], tint: [0.8, 0.25], sc: [0.6, 0.8], sy: [0.8, 0.7], sink: 1.5, max: 70, step: 18, rate: 0.6, reach: [16, 170], ny: [0.3, 0.8], gap: 24,
     fan: { names: ['boulder_a', 'boulder_b', 'boulder_c'], per: 4, sc: [0.6, 1.0], reach: 22 } },
+  // Glacier Pass: cool grey gneiss stacks on the bare faces above and below the road (the snow stays on the gentle ground)
+  heights: { name: 'pn_outcrop', rgb: [0.72, 0.75, 0.8], tint: [0.85, 0.25], sc: [0.6, 0.8], sy: [0.8, 0.7], sink: 1.5, max: 60, step: 18, rate: 0.55, reach: [16, 170], ny: [0.3, 0.75], gap: 24,
+    fan: { names: ['boulder_a', 'boulder_b', 'boulder_c'], per: 3, sc: [0.6, 1.0], reach: 20 } },
   redrock: [
     { name: 'pn_outcrop', rgb: [1.22, 0.8, 0.6], tint: [1.0, 0.3], sc: [0.9, 1.0], sy: [0.9, 0.9], sink: 1.4, max: 70, step: 16, rate: 0.7, reach: [16, 150], ny: [0.22, 0.8], gap: 24 },
     // the sheer walls: flakes and buttresses standing at their feet (tall: sy), talus fans of blocks spilling toward the road
