@@ -3,7 +3,7 @@
 // placed with every instance of it near the road; the plants are instanced with a tilt (lean out from the face) and shown
 // within a distance of the camera, re-sorted every half second.
 import * as THREE from 'three';
-import { natR, rng } from './karst_pillars.js';
+import { natR, rng, CROWN_KINDS } from './karst_pillars.js';
 
 const TAU = Math.PI * 2;
 // the plants: [prop, share, scale lo, hi, tilt lo, hi (rad), sink (m into the rock)]
@@ -64,3 +64,33 @@ export async function clingPlants(level, A, items, { far = 430 } = {}) {
   if (items.length) sort(new THREE.Vector3(items[0][0], 0, items[0][2]));
   return placed;
 }
+
+// ---------------------------------------------------------------- [karst4] the crown's trees and what hangs under the brow
+const QU = new THREE.Quaternion(), QY = new THREE.Quaternion(), VU = new THREE.Vector3(), VP = new THREE.Vector3(), YUP = new THREE.Vector3(0, 1, 0);
+// spots (crownSpots, local frame, y from the top) -> per-kind instProp lists [x, y, z, 0, scale, null, orientation]
+// mat: the column's placement (its instance matrix, or a translation to its top); rot: its rotation only (the lean's frame);
+// k: tree scale; m: how many of the spots (they are in random order: the first m spread over the whole crown)
+export function crownTreeItems(spots, mat, rot, lists, rnd, { k = 1, m = spots.length, yTop = 0, drop = 0.4 } = {}) {
+  for (let i = 0; i < Math.min(m, spots.length); i++) {
+    const [x, y, z, kind, sc, ux, uy, uz] = spots[i];
+    VP.set(x, yTop + y, z).applyMatrix4(mat); VU.set(ux, uy, uz).applyQuaternion(rot).normalize();
+    QU.setFromUnitVectors(YUP, VU).multiply(QY.setFromAxisAngle(YUP, rnd() * Math.PI * 2));
+    const w = VP.clone().addScaledVector(VU, -drop);   // the root a little into the soil, along the trunk
+    (lists[kind] || (lists[kind] = [])).push([w.x, w.y, w.z, 0, sc * k, undefined, QU.clone()]);
+  }
+}
+export function interleave(spots, seed) {   // top spots and spill spots mixed (a prefix of the list covers crown and rim alike)
+  const r = rng(seed), a = [...spots]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a;
+}
+// shrubs and ferns hanging down the top of the wall (under the brow, down depth metres), local frame, y from the top:
+// [x, y, z, outward bearing, cling kind, scale, tilt]
+export function crownClingAnchors(surf, brow, seed, { n = 24, depth = 18 } = {}) {
+  const r = rng(seed), out = [];
+  for (let k = 0; k < n; k++) {
+    const th = r() * TAU, d = brow * 0.5 + Math.pow(r(), 0.85) * (depth + brow * 0.5), u = r(), kind = u < 0.15 ? 0 : u < 0.75 ? 1 : 2, C = CLING[kind];   // ferns, small oaks, a few shrubs (the shrub's lime green stood out in a band)
+    const rr = surf(th, d) - C[6];
+    out.push([Math.cos(th) * rr, -d, Math.sin(th) * rr, th, kind, (C[2] + r() * (C[3] - C[2])) * (kind === 2 ? 0.9 : 1.15), kind === 1 ? 0.9 + r() * 0.6 : C[4] + r() * (C[5] - C[4]) + 0.25]);
+  }
+  return out;
+}
+export { CROWN_KINDS };
