@@ -211,6 +211,12 @@ All CC0 from Poly Haven (polyhaven.com), downloaded Dec 5 2026; build scripts in
 - Gum trees `gum_a`, `gum_b`, `gum_c` and the dead stag `gum_dead`: procedural (`bl_gum_trees.py`); bark from bark_bluegum, recoloured; leaf sprays painted by `build_outback_tex.py`.
 - Rocks and logs `koora_outcrop`, `koora_boulder`, `koora_slab`, `koora_log` (`bl_outback_rocks.py`): namaqualand_cliff_02, namaqualand_boulder_04, namaqualand_boulder_02, dead_tree_trunk_02, decimated.
 - Sky `public/drift/art/sky_outback.jpg`: qwantani_late_afternoon_puresky (tonemapped JPG), sun moved to the centre column.
+- [gum] Eucalypts `gum2_young`, `gum2_mature`, `gum2_tall`, `gum2_twin`, `gum2_lean`, `gum2_stag` (+ `_mid` LODs), which replace
+  `gum_a`-`gum_dead` on the map: procedural (`bl_gum_trees2.py`, `glb_gum_post.py`). Their bark and leaf-spray textures
+  (`public/drift/props/gumtex/`, `build_gum_tex.py`) are made from two images the owner generated with ChatGPT
+  (`gum_bark.png`, `gum_leaf_atlas.png`): the owner's own images, free to use. The rough "sock" bark is procedural.
+- [gum] Koala `koala`: "curious-koala" (Sketchfab-style download `curious-koala.zip`, `source/model.glb`), licensed by the user
+  (author / licence page not included in the zip); welded, decimated to 5.9k triangles and re-baked (`bl_koala.py`).
 
 ## Highland Pass (Dec 5) — `tools/env/scripts/build_highland_tex.py` [highland]
 

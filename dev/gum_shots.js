@@ -22,6 +22,12 @@ for (const [n, s0] of [['close_a', 700], ['close_b', 1500], ['close_c', 3300]]) 
 }
 const list = [['chase_climb', 900, 0], ['chase_top', 2300, 0], ['chase_desc', 3600, 0]];
 for (const [n, s, t] of list) { if (!want(n)) continue; W.at(s, t, 18); W.drive(0.6, () => ({ throttle: 0.3 })); for (let i = 0; i < 4; i++) g.renderer.render(0.016, g.time); out.shots.push(await save(n)); }
+out.koalas = g.level.natKoalas;
+for (const [i, k] of (g.level.natKoalas || []).entries()) {   // a camera on the koala's facing side, 6 m off, at eye height over the ground
+  const n = 'koala_' + i; if (!want(n) && !(only.includes('koalas'))) continue;
+  const d = k.name === 'ground' ? 4 : 6.5, cx = k.x + Math.sin(k.yaw) * d, cz = k.z + Math.cos(k.yaw) * d, gy = T.height(cx, cz) + 1.6;
+  camAt(cx, Math.max(gy, k.y - 2), cz, k.x, k.y + 0.4, k.z, k.name === 'ground' ? 40 : 28, tr.project(k.x, k.z, -1, {}).s); out.shots.push(await save(n));
+}
 if (want('wood')) out.shots.push(await look('wood', 700, -14, 2.5, 760, -40, 6, 60));
 if (want('top')) out.shots.push(await look('top', 2380, 0, 4, 2460, 0, 3, 60));
 if (want('wide')) out.shots.push(await look('wide', 200, 40, 14, 1700, 0, 70, 55));

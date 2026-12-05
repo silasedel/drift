@@ -487,6 +487,7 @@ export async function dressRoadside(level, A, progress) {
     const kB = worst > B ? Math.max(0.42, Math.sqrt(B / worst)) : 1, lodT = Math.round(lod * kB), lodHT = Math.round(Math.max(40, lodH * kB));
     const fxT = treeFxFor(lodT), fxTH = treeFxFor(lodHT);
     level.natForest = { trees: recs.length, worstTris: Math.round(worst), meshRange: lodT, meshRangeHeavy: lodHT };
+    level.natTrees = recs;   // [gum] the planted forest ({ name, ss, x, y, z, yaw, sc, sy, rot, cr }): dress_outback.js puts koalas in it
     // every tree exists twice: the real mesh inside the mesh range of the camera, its baked impostor beyond (handed over in the shader)
     const fxNear = (Ln) => (leaf) => popFx({ ...(leaf ? FXDEF.leaf : FXDEF.bark)(Ln, N && N.snow), fade: [-2, -1, Ln - 0.01, Ln] });   // [gum] full mesh out at Ln...
     const fxMid = (Ln, L) => (leaf) => popFx({ ...(leaf ? FXDEF.leaf : FXDEF.bark)(L, N && N.snow), fade: [Ln - 0.01, Ln, L - xBand(L), L] });   // ...the mid LOD in at the same point: each tree swaps whole (no dither: the two look alike)

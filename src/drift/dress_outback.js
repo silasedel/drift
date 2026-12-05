@@ -5,6 +5,7 @@ import { dressCircuit } from './dress_circuit.js';
 import { outbackTop } from './maps_outback.js';
 import { farMountains } from './far_scenery.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { NAT } from '../run/scatter.js';   // [gum] the foliage wind clock (koalas ride their tree's sway)
 
 const cv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; };
 
@@ -99,7 +100,7 @@ export async function dressOutback(level, A, put, at, rng, ctx = {}) {
   // ---- the top: gums crowd the walls (the forest pass keeps 13 m off every edge): a line of trees 3-9 m behind the close
   // walls on both sides, trunks behind the catch fence, crowns over it. [gum] Planted like the forest (full mesh, mid LOD,
   // impostor); nothing the car can reach (the wall is the edge).
-  out.topTrees = 0;
+  out.topTrees = 0; const topRecs = [];   // [gum] (koalas)
   const L = tr.lapLength, s0 = tr.s0, ro = (s) => (level.road.ro ? level.road.ro[Math.round(s / tr.ds)] : railOff);
   for (let s = s0; s < s0 + L; s += 7 + rng.next() * 9) {
     if (outbackTop(s, tr) < 0.9) continue;
@@ -112,7 +113,7 @@ export async function dressOutback(level, A, put, at, rng, ctx = {}) {
       const yaw = rng.next() * 6.283, tv = 0.85 + rng.next() * 0.25, sy = 0.9 + rng.next() * 0.2;   // the same draws in the same order
       // [gum] through the forest's own hand-over (full mesh, mid LOD, impostor; wind and fades), else as a plain prop
       if (level.natPlant ? await level.natPlant({ name, ss: s, x: p.x, z: p.z, yaw, sc, tv, sy, clear: ro(s) + 2.5 })
-        : await put(name, s, p.x, p.z, yaw, sc, { sink: 0.25 * sc, tint: tv, sy, range: 1e7, back: 1e7, dist: [0, 340], clear: ro(s) + 2.5, maxInst: 400 })) out.topTrees++;
+        : await put(name, s, p.x, p.z, yaw, sc, { sink: 0.25 * sc, tint: tv, sy, range: 1e7, back: 1e7, dist: [0, 340], clear: ro(s) + 2.5, maxInst: 400 })) { out.topTrees++; topRecs.push({ name, ss: s, x: p.x, y: T.height(p.x, p.z), z: p.z, yaw, sc, sy, rot: null }); }
     }
   }
   // ---- spinifex: low hummocks of spiky grass in loose colonies on the open, stony ground near the track (the generic grass
@@ -128,13 +129,13 @@ export async function dressOutback(level, A, put, at, rng, ctx = {}) {
   // ---- campers on the mountain: the race-weekend camps in the flat clearings below and behind the top section (parked
   // cars, dome tents, a gazebo), well back from the fence
   out.camps = 0;
-  const tentG = [], CAN = [0x2f6f9e, 0xd9a43a, 0x4f7f3b, 0xc8462e, 0xe6e2d6, 0x3d4d6a];
+  const campAt = [], tentG = [], CAN = [0x2f6f9e, 0xd9a43a, 0x4f7f3b, 0xc8462e, 0xe6e2d6, 0x3d4d6a];
   const CARS = ['car_suv', 'car_van', 'car_sedan', 'car_hatch'], carRgb = [[0.92, 0.92, 0.9], [0.5, 0.15, 0.12], [0.2, 0.22, 0.25], [0.75, 0.72, 0.65], [0.25, 0.32, 0.45]];
   for (let k = 0; k < 5000 && out.camps < 7; k++) {
     const x = ox + rng.next() * sx, z = oz + rng.next() * sz, y = T.height(x, z); if (y < 110) continue;
     const cl = clearance(x, z, 120); if (cl < 22 || cl > 110) continue;
     let flat = true; for (const [dx, dz] of [[-14, 0], [14, 0], [0, -14], [0, 14]]) { T.normal(x + dx, z + dz, n, 4); if (n.y < 0.95) flat = false; } if (!flat) continue;
-    const sC = sOf(x, z), yaw0 = rng.next() * 6.283; out.camps++;
+    const sC = sOf(x, z), yaw0 = rng.next() * 6.283; out.camps++; campAt.push({ x, z, yaw0 });   // [gum]
     for (let c = 0; c < 2 + Math.floor(rng.next() * 2); c++) {
       const a = yaw0 + c * 0.9, d = 4 + c * 5.5, cx = x + Math.cos(a) * d, cz = z + Math.sin(a) * d;
       await put(CARS[Math.floor(rng.next() * CARS.length)], sC, cx, cz, a + Math.PI / 2 + (rng.next() - 0.5) * 0.4, 1, { rgb: carRgb[Math.floor(rng.next() * carRgb.length)], range: 900, dist: [0, 450], clear: 20 });
@@ -151,8 +152,64 @@ export async function dressOutback(level, A, put, at, rng, ctx = {}) {
     const m = new THREE.Mesh(mergeGeometries(geos), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0 }));
     m.castShadow = true; m.receiveShadow = true; m.name = 'outback:tents'; level.root.add(m); out.tents = tentG.length;
   }
+  try { out.koalas = await koalas(level, A, topRecs, campAt); } catch (e) { console.warn('[gum] koalas', e); }
   try { out.footbridge = footbridge(level, ctx); } catch (e) { console.warn('[artd] footbridge', e); }
   return out;
+}
+
+// [gum] Koalas (the user's ask: "have some of those on the Australian map"): up to seven in the gums beside the road, where a driver
+// can spot them - sitting in the first fork or holding onto the trunk 2.5-4.5 m up, turned toward the road - and one sitting by a
+// camp. Up in the trees, out of reach: no colliders. Each rides its tree's wind sway (the bark shader's formula, scatter.js
+// natInject, so it stays on the trunk). One shared geometry and material, no shadow casting (8 small draws at most).
+async function koalas(level, A, topRecs, camps) {
+  const parts = await A.loadPropMeshes('koala'); if (!parts.length) return 0;
+  const tr = level.track, T = level.terrain, P = [];
+  let sd = 2741; const rnd = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);   // own sequence: the map's rng is left alone
+  const ok = (r) => /gum2_(mature|twin|lean|tall)/.test(r.name) && A.propInfo(r.name) && A.propInfo(r.name).trunk;
+  const pool = [...topRecs.filter(ok).map((r) => ({ ...r, cr: 12 })), ...(level.natTrees || []).filter((r) => ok(r) && r.cr > 11 && r.cr < 32 && r.sc > 0.7)];
+  pool.sort((a, b) => a.ss - b.ss);
+  const L = tr.lapLength || tr.length, picked = [];
+  for (const r of pool) if (picked.length < 7 && !picked.some((q) => Math.abs(q.ss - r.ss) < L / 9) && rnd() < 0.35) picked.push(r);
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), _p = {};
+  for (const r of picked) {
+    const tk = A.propInfo(r.name).trunk, sink = 0.25 * r.sc;
+    q.setFromAxisAngle(up, r.yaw); if (r.rot) q.multiply(r.rot);
+    m4.compose(new THREE.Vector3(r.x, r.y - sink, r.z), q, new THREE.Vector3(r.sc, r.sc * r.sy, r.sc));
+    const pr = tr.project(r.x, r.z, -1, _p), road = new THREE.Vector3(tr.x(pr.s) - r.x, 0, tr.z(pr.s) - r.z).normalize();
+    let pos, face, lh;
+    if (rnd() < 0.55) {   // in the first fork, facing the road
+      const f = tk[tk.length - 1]; lh = f[1]; pos = v.set(f[0], f[1], f[2]).applyMatrix4(m4).clone().addScaledVector(road, f[3] * r.sc * 0.6); pos.y -= 0.12; face = road.clone();
+    } else {              // holding onto the trunk, side-on to the road
+      const h = (2.5 + rnd() * 2) / (r.sc * r.sy); let k = 1; while (k < tk.length - 1 && tk[k][1] < h) k++;
+      const a = tk[k - 1], b = tk[k], t = Math.min(1, Math.max(0, (h - a[1]) / Math.max(0.01, b[1] - a[1]))), rad = (a[3] + (b[3] - a[3]) * t) * r.sc;
+      lh = h; const c = v.set(a[0] + (b[0] - a[0]) * t, h, a[2] + (b[2] - a[2]) * t).applyMatrix4(m4).clone();
+      const side = road.clone().applyAxisAngle(up, (rnd() < 0.5 ? 1 : -1) * 1.0); pos = c.addScaledVector(side, rad + 0.1); pos.y -= 0.3; face = side.clone().negate();
+    }
+    P.push({ pos, yaw: Math.atan2(face.x, face.z), o: new THREE.Vector3(r.x, 0, r.z), m: m4.clone(), lh, s: 0.9 + rnd() * 0.2, name: r.name });
+  }
+  if (camps.length) {   // one sitting up on the ground at the edge of a camp
+    const c = camps[0], a = c.yaw0 + 2.4, x = c.x + Math.cos(a) * 13, z = c.z + Math.sin(a) * 13;
+    P.push({ pos: new THREE.Vector3(x, T.height(x, z) - 0.03, z), yaw: c.yaw0 + Math.PI, o: null, s: 1, name: 'ground' });
+  }
+  const g = new THREE.Group(); g.name = 'outback:koalas';
+  for (const k of P) {
+    for (const p of parts) {
+      const mesh = new THREE.Mesh(p.geometry, p.material); mesh.name = 'outback:koala'; mesh.castShadow = false; mesh.receiveShadow = true;
+      mesh.position.copy(k.pos); mesh.rotation.y = k.yaw; mesh.scale.setScalar(k.s); mesh.matrixAutoUpdate = false; mesh.updateMatrix();
+      if (k.o) {   // the bark shader's sway at this height (an object-space offset through the tree's instance matrix)
+        const base = k.pos.clone(), off = new THREE.Vector3(), e = k.m.elements, ph = k.o.x * 0.21 + k.o.z * 0.17, hh = Math.min((k.lh / 12) ** 2, 2.5) * 0.2;
+        mesh.onBeforeRender = () => {
+          const t = NAT.uNatTime.value, G = Math.sin(t * 1.15 + ph) * 0.55 + Math.sin(t * 2.7 + ph * 1.9) * 0.3 + 0.35, ox = 0.82 * G * hh, oz = 0.48 * G * hh;
+          off.set(e[0] * ox + e[8] * oz, e[1] * ox + e[9] * oz, e[2] * ox + e[10] * oz);
+          mesh.position.copy(base).add(off); mesh.updateMatrix(); mesh.matrixWorld.multiplyMatrices(g.matrixWorld, mesh.matrix);
+        };
+      }
+      g.add(mesh);
+    }
+  }
+  level.root.add(g); g.updateMatrixWorld(true);
+  level.natKoalas = P.map((k) => ({ name: k.name, x: Math.round(k.pos.x * 10) / 10, y: Math.round(k.pos.y * 10) / 10, z: Math.round(k.pos.z * 10) / 10, yaw: k.yaw }));
+  return P.length;
 }
 
 // [artd] a spectator footbridge over the walled top section (the review's open item): a steel Warren truss on two concrete

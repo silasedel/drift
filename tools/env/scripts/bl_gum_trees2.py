@@ -290,6 +290,13 @@ for name, F in FORMS.items():
         # trunk radius at bumper height (0.3-1.0 m), for the collider
         tr0 = T.br[0]; rb = max(r for p, r in zip(tr0['pts'], tr0['rad']) if p.z < 1.0) * (1 + F['flare'] * math.exp(-0.6 / 0.55) * 0.75)   # mean radius at 0.6 m, flare included
         report[nm] = dict(tris=sum(t), bark=t[0], leaves=t[1] if len(t) > 1 else 0, size=size, cards=len(T.clumps), trunkR=round(rb, 3))
+        # the trunk's axis up to the first fork (glTF frame: x, y up, z = -Blender y) with its radius, every ~1 m: koalas sit on it
+        tp = []; acc = 9e9
+        for q, rr in zip(tr0['pts'], tr0['rad']):
+            if q.z < 0: continue
+            if acc > 0.9 or q is tr0['pts'][-1]: tp.append([round(q.x, 2), round(q.z, 2), round(-q.y, 2), round(rr, 3)]); acc = 0
+            acc += 0.3
+        report[nm]['trunk'] = tp
         print('TREE', nm, json.dumps(report[nm]))
         if PREV and lod == 0: preview(obs, PREV + '/' + nm + '.png', F['H'])
         for o in obs: bpy.data.objects.remove(o)
