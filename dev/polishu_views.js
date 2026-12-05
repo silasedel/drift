@@ -22,6 +22,34 @@ function look(s, t, up, s2, t2, up2, fov = 55) {
   for (let i = 0; i < 10; i++) g.renderer.render(0.016, g.time);
   return grab();
 }
+// [polishU] head-lamp beam views: the car parked at s (lamps on), the camera free: chase-high behind, side-on, three-quarter front
+function camAt(s, t, up, s2, t2, up2, fov = 55) {
+  const g = window.__game, r = g.level.road, tr = g.level.track, a = r.pose(r.sStart + s, t, {}), b = r.pose(r.sStart + s2, t2, {});
+  g.camera.position.set(a.x, tr.y(r.sStart + s) + up, a.z); g.camera.up.set(0, 1, 0); g.camera.lookAt(b.x, tr.y(r.sStart + s2) + up2, b.z);
+  g.camera.fov = fov; g.camera.updateProjectionMatrix(); g.camera.updateMatrixWorld(true);
+  if (g.beams) g.beams.update(0.016, { env: g.level.env, camera: g.camera, show: false, night: !!(g.level.def && g.level.def.night) });
+  if (g.reflect && g.reflect.update) g.reflect.update(0.016, g.camera);
+  for (let i = 0; i < 10; i++) g.renderer.render(0.016, g.time);
+  return grab();
+}
+function beams(s, t = 0) {
+  const g = window.__game; W.at(s, t, 0); W.step(10); const out = {};
+  out.chase = chase(s, t, 10, 30);
+  W.at(s, t, 0); W.step(5); const g2 = g.veh, sc = g2.hintS - g.level.road.sStart;
+  out.side = camAt(sc + 4, t - 7, 1.4, sc + 7, t, 0.6);
+  out.front = camAt(sc + 16, t + 6, 1.6, sc, t, 0.8);
+  out.high = camAt(sc - 9, t, 4.5, sc + 14, t, 0);
+  return out;
+}
+export async function beamShots(id, which) {
+  W = (await import('/dev/wave.js')).W; await W.ready(); const g = window.__game; g.muted = true; W.play();
+  const tr = g.level.track, r = g.level.road, tun = (tr.tags || []).find((x) => x.tag === 'tunnel');
+  const S = { lot: abs(180), city: 420, harbor: 520, sakura: 400 }[id] ?? 200;
+  const img = {};
+  for (const [k, v] of Object.entries(beams(S))) img['beam_' + k] = v;
+  if (tun && which !== 'open') for (const [k, v] of Object.entries(beams(tun.s0 + 30 - r.sStart))) img['tunnel_' + k] = v;
+  return { img, info: { tunnel: tun ? [Math.round(tun.s0), Math.round(tun.s1)] : null, sStart: Math.round(r.sStart), car: g.carId || (g.settings && g.settings.car) } };
+}
 const V = {
   lot: {   // course s (dress_lot.js coordinates, not from sStart): abs() converts
     road1: () => chase(abs(176), 0, 12), road2: () => chase(abs(330), -27, 12), road3: () => chase(abs(200), 50, 10, 50, 0.25), road4: () => chase(abs(250), -60, 12),
@@ -45,6 +73,6 @@ export async function shoot(id, names) {
   W = (await import('/dev/wave.js')).W; await W.ready(); const g = window.__game; g.muted = true; W.play();
   const set = V[id] || {}, img = {}, info = {};
   for (const k of names || Object.keys(set)) { if (!set[k]) continue; try { img[k] = set[k](); } catch (e) { info[k] = String(e).slice(0, 200); } }
-  info.len = Math.round(g.level.road.sFinish - g.level.road.sStart); for (const k of ['cityRoofs', 'harborWear', 'airfieldAge', 'lotWear']) if (g.level[k]) info[k] = g.level[k]; info.q = g.renderer.qualityName;
+  info.len = Math.round(g.level.road.sFinish - g.level.road.sStart); for (const k of ['cityRoofs', 'harborWear', 'airfieldAge', 'lotWear', 'harborYard']) if (g.level[k]) info[k] = g.level[k]; info.q = g.renderer.qualityName;
   return { img, info };
 }
