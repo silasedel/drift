@@ -179,7 +179,50 @@ function buildWing(F, kind, cast) {
   }
   return G;
 }
-function buildLip(F) {
+let LIPM = null;
+const lipMat = () => LIPM || (LIPM = Object.assign(carbon().clone(), { name: 'carbon:lip', side: THREE.DoubleSide }));   // both faces: the underside shows
+// [modshop] front lip: a thin splitter under the bumper's lower edge, found by rays like the skirts: across the car, a ray
+// from in front just above the bumper's bottom meets its face, a ray from below meets its underside. The lip runs only as
+// wide as the bumper face is there (it stops where the face wraps back into the wheel arch), stands 4.5 cm proud of the face
+// at most, its underside a couple of millimeters under the bumper's, and its ends turn up a little (end fences). Without
+// rays (no body to cast at) the old bin-based lip is used.
+function buildLip(F, cast) {
+  if (!cast) return buildLipBins(F);
+  const yC = lerpBins(F.fyb, 0, F.W, (v) => v > 5), zC = lerpBins(F.fz, 0, F.W, (v) => v > 5); if (!(yC < 1) || !(zC < 5)) return null;
+  // per bin: the bumper's front face z and its bottom y (scan); a station is part of the bumper while its face is within
+  // 15 cm of the nose and its bottom within the bumper's band (past that the face wraps back into the wheel arch)
+  const med3 = (arr) => Array.from(arr, (_, i) => { const w = [arr[Math.max(0, i - 1)], arr[i], arr[Math.min(NB - 1, i + 1)]].filter((v) => v < 5).sort((a, b) => a - b); return w.length ? w[w.length >> 1] : 9; });
+  const fzS = med3(F.fz), fyS = med3(F.fyb);
+  const N = 28, pts = [], zC2 = lerpBins(fzS, 0, F.W, (v) => v > 5), yC2 = lerpBins(fyS, 0, F.W, (v) => v > 5);   // (the smoothed center is the reference)
+  for (let i = 0; i <= N; i++) { const x = (i / N - 0.5) * F.W * 0.98, z = lerpBins(fzS, x, F.W, (v) => v > 5), y = lerpBins(fyS, x, F.W, (v) => v > 5); pts.push({ x, z: z < zC2 + 0.22 ? z : null, y: y < yC2 + 0.07 && y > yC2 - 0.09 ? y : null }); }
+  const c = N / 2; if (pts[c].z === null || pts[c].y === null) { F.lipWhy = 'no bumper face / bottom at the center'; return null; }
+  let i0 = c, i1 = c;
+  const good = (a, b) => b.z !== null && b.y !== null && Math.abs(b.z - a.z) < 0.12 && Math.abs(b.y - a.y) < 0.06;   // a pointed nose recedes fast
+  while (i0 > 0 && good(pts[i0], pts[i0 - 1])) i0--; while (i1 < N && good(pts[i1], pts[i1 + 1])) i1++;
+  const run = pts.slice(i0, i1 + 1); if (run.length < 8 || run[run.length - 1].x - run[0].x < 0.8) { F.lipWhy = `bumper face only ${(run[run.length - 1].x - run[0].x).toFixed(2)} m wide`; return null; }
+  void cast;
+  // smoothed (3-tap median) face and underside, then the outline: 4.5 cm proud, 9 cm tucked under, 4 cm in from the ends
+  const med = (k, key) => { const w = [run[Math.max(0, k - 1)][key], run[k][key], run[Math.min(run.length - 1, k + 1)][key]].sort((a, b) => a - b); return w[1]; };
+  const S = run.map((p, k) => ({ x: p.x, z: med(k, 'z'), y: med(k, 'y') }));
+  // symmetric: as wide as the narrower side allows
+  const hw = Math.min(-S[0].x, S[S.length - 1].x) - 0.04, x0 = -hw, x1 = hw, at = (x, key) => { for (let k = 0; k < S.length - 1; k++) if (x <= S[k + 1].x) { const t = Math.max(0, Math.min(1, (x - S[k].x) / (S[k + 1].x - S[k].x))); return S[k][key] + (S[k + 1][key] - S[k][key]) * t; } return S[S.length - 1][key]; };
+  const M = 40, proud = 0.045, tuck = 0.09, th = 0.007, rise = 0.016, endL = 0.07;
+  const P = [], I = [];   // a lofted strip: per station, the profile (front-top, back-top, back-bottom, front-bottom, nose tip)
+  for (let i = 0; i <= M; i++) {
+    const x = x0 + (x1 - x0) * i / M, zf = at(x, 'z'), y = at(x, 'y') - 0.003, e = Math.min(x - x0, x1 - x) / endL, up = e < 1 ? rise * (1 - e) * (1 - e) : 0;
+    const zt = zf - proud * (e < 1 ? 0.6 + 0.4 * e : 1);
+    P.push(x, y + up, zt + 0.004, x, y, zf + tuck, x, y - th, zf + tuck, x, y - th + up, zt + 0.004, x, y - th * 0.5 + up, zt);
+  }
+  const K = 5; for (let i = 0; i < M; i++) for (let k = 0; k < K; k++) { const a = i * K + k, b = i * K + (k + 1) % K, c2 = (i + 1) * K + k, d = (i + 1) * K + (k + 1) % K; I.push(a, c2, b, b, c2, d); }
+  for (const i of [0, M]) { const o = i * K; if (i === 0) I.push(o, o + 1, o + 2, o, o + 2, o + 3, o, o + 3, o + 4); else I.push(o, o + 2, o + 1, o, o + 3, o + 2, o, o + 4, o + 3); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals();
+  // the carbon's weave needs UVs: a planar map from above
+  const uv = []; for (let i = 0; i < P.length; i += 3) uv.push(P[i] * 2, P[i + 2] * 2); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  const G = new THREE.Group(); G.name = 'mod_lip'; G.add(mesh(g, lipMat(), 'mod_lip_plate'));
+  F.lipInfo = { w: +(x1 - x0).toFixed(2), half: +Math.max(-x0, x1).toFixed(2) };
+  return G;
+}
+function buildLipBins(F) {
   const xs = [], half = F.W / 2;
   const yC = lerpBins(F.fyb, 0, F.W, (v) => v > 5), ok = (x) => lerpBins(F.fyb, x, F.W, (v) => v > 5) < yC + 0.05;
   for (let i = 0; i <= 20; i++) { const x = -half + i / 20 * F.W; if (ok(x)) xs.push(x); }
@@ -258,14 +301,16 @@ const down = (cast, x, z) => cast([x, 3, z], [0, -1, 0], 6);
 function roofEdge(F, cast) {
   if (F.roofE !== undefined) return F.roofE;
   const no = (why) => { F.roofWhy = why; return (F.roofE = null); };
-  let last = null, n = 0;
-  for (let z = F.roofTopZ - 0.05; z < F.rear - 0.25; z += 0.025) {
-    const h = down(cast, 0, z); if (!h) break;
+  let last = null, n = 0; const seen = new Set();
+  let kTop = 0, yTop = -9; for (let k = Math.floor(F.RN * 0.25); k < Math.ceil(F.RN * 0.72); k++) if (F.roofP[k] > yTop) { yTop = F.roofP[k]; kTop = k; }   // the roof's top within the cabin's span (a car's own wing is often the highest point)
+  const zTop = F.L0 + (kTop + 0.5) / F.RN * F.LL;
+  for (let z = zTop - 0.05; z < F.rear - 0.25; z += 0.025) {
+    const h = down(cast, 0, z); if (!h) break; seen.add(h.role);
     if (!/^(paint|paint2|plastic|carbon|coloured|textured)$/.test(h.role)) { if (h.role === 'glass' && n >= 4) break; continue; }   // an antenna, a fin: step past it
     if (last && last.y - h.p.y > 0.045) break;   // a step down: the roof ended (a hatch lip, a window frame)
     last = { z, y: h.p.y }; n++;
   }
-  if (!last || n < 4) return no(`roof: ${n} painted samples on the center line`);
+  if (!last || n < 4) return no(`roof: ${n} painted samples on the center line (saw ${[...seen].join('/')}; top z ${zTop.toFixed(2)})`);
   const z = last.z - 0.015, zw = last.z - 0.07, ys = [], N = 24;   // the width and crown are read 7 cm ahead of the edge, on the roof itself
   for (let i = 0; i <= N; i++) { const x = (i / N - 0.5) * F.W * 0.9, h = down(cast, x, zw); ys.push([x, h && /^(paint|paint2|plastic|carbon|coloured|textured)$/.test(h.role) && h.p.y > last.y - 0.2 && h.p.y < last.y + 0.05 ? h.p.y : null]); }
   const c = N / 2; if (ys[c][1] === null) return no('roof: no center hit at the edge');
@@ -512,12 +557,12 @@ export function dressCar(model, car, L = {}) {
   model.rideDrop = drop;
   if (body !== model.root) body.position.y = -drop;   // (CarFX re-sets it every frame: heave - rideDrop)
   const add = (o) => { if (o) { body.add(o); ud._modParts.push(o); } };
-  let cast = null; if (F && (L.wing || L.roof || L.skirts || L.hood)) { try { cast = rayCtx(model, body, F); } catch (e) { console.warn('[modshop] ray', e); } }
+  let cast = null; if (F && (L.wing || L.roof || L.skirts || L.hood || L.lip)) { try { cast = rayCtx(model, body, F); } catch (e) { console.warn('[modshop] ray', e); } }
   ud._modMiss = [];   // [modshop] parts asked for that could not be fitted well on this car (hidden): the audit reads this
   const want = (k, o) => { if (!o) ud._modMiss.push(k); add(o); };
   if (F) {
     if (L.wing) want('wing', buildWing(F, L.wing, cast));
-    if (L.lip) want('lip', buildLip(F));
+    if (L.lip) want('lip', buildLip(F, cast));
     if (L.skirts) want('skirts', buildSkirts(F, cast));
     if (L.diffuser) want('diffuser', buildDiffuser(F, car.exhausts));
     if (L.roof) want('roof', buildRoof(F, L.roof, cast, (model.paintMaterials || [])[0]));
