@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Simplex } from '../core/noise.js';
+import { atmosInject } from '../run/atmos.js';   // [vine2] the global fog / terrain shadow / far shadow (see withAtmos)
 
 // ---------------------------------------------------------------- mesher: positions, normals, uvs, colours, one material
 export class Mesher {
@@ -287,6 +288,7 @@ export function leafMaterial(map, normalMap, { color = 0xffffff, sunDir, sunColo
   const m = new THREE.MeshStandardMaterial({ map, normalMap, color, alphaTest, side: THREE.DoubleSide, roughness: rough, metalness: 0, vertexColors: vtx });
   const sd = (sunDir || new THREE.Vector3(0, 1, 0)).clone().normalize(), sc = new THREE.Color(sunColor);
   m.onBeforeCompile = (sh) => {
+    atmosInject(sh);   // [vine2] setting onBeforeCompile hides the prototype hook (atmos.js installAtmos): without this the canopy had no fog and no terrain / far shadow
     sh.uniforms.uSunW = { value: sd }; sh.uniforms.uSunC = { value: sc }; sh.uniforms.uTransl = { value: transl };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLeafW;').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n{ vec4 lw = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\nlw = instanceMatrix * lw;\n#endif\nvLeafW = (modelMatrix * lw).xyz; }');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vLeafW; uniform vec3 uSunW, uSunC; uniform float uTransl;')
@@ -319,10 +321,23 @@ export function drapeLeaf(m, terrain, lift = 0) {
   m.customProgramCacheKey = () => key.call(m) + '-drape' + lift;
   return m;
 }
+/** [vine2] chain the global atmosphere (height fog, sun in-scatter colour, baked terrain shadow, far shadow map) into a material
+ *  that sets its own onBeforeCompile: an own hook hides Material.prototype.onBeforeCompile (atmos.js installAtmos), so such a
+ *  material drew with no fog at all. That was Vineyard's "white glaze only on some textures": the terrain, walls and houses
+ *  were fogged toward the pale horizon while the vine rows, their soil strips, the cypress and olive cards and the flowers
+ *  were not, so every far parcel stood out as a crisp unfogged band against a washed-out hill. */
+export function withAtmos(m) {
+  const ob = m.onBeforeCompile, key = m.customProgramCacheKey;
+  if (!ob || ob === THREE.Material.prototype.onBeforeCompile) return m;
+  m.onBeforeCompile = function (sh, r) { atmosInject(sh); ob.call(this, sh, r); };
+  m.customProgramCacheKey = function () { return (key ? key.call(this) : '') + '|atm'; };
+  return m;
+}
 /** an instanced strip that lies on the terrain: each vertex is dropped onto the baked height field (terrain.hRT) */
 export function drapeMaterial(terrain, params, lift = 0.05) {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0, ...params });
   m.onBeforeCompile = (sh) => {
+    atmosInject(sh);   // [vine2] fogged and shadowed like the terrain it lies on (it was the hard-edged unfogged band on every far hill)
     sh.uniforms.tTH = { value: terrain.hRT.texture }; sh.uniforms.uMapV = { value: new THREE.Vector4(terrain.ox, terrain.oz, 1 / terrain.cell, lift) };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
       uniform sampler2D tTH; uniform vec4 uMapV;
