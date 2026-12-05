@@ -202,6 +202,9 @@ export function vineSegmentGeo2(far) {
     C.quad([-h, 2.0, 0.34], [h, 2.0, 0.34], [h, 2.06, -0.34], [-h, 2.06, -0.34], [[U(-h, 0.2), 0.6], [U(h, 0.2), 0.6], [U(h, 0.2), 0.86], [U(-h, 0.2), 0.86]], [1, 1, 1], [0, 1, 0]);
     // stocks (1 m apart) in the row's plane, a second card across for depth
     C.quad([-h, 0, 0.01], [h, 0, 0.01], [h, 0.84, 0.01], [-h, 0.84, 0.01], [[U(-h), V2.t0], [U(h), V2.t0], [U(h), V2.t1], [U(-h), V2.t1]], [1, 1, 1], n(0, 0.5, 1));
+    // [vine2] each stock also gets a card across the row (it was a flat cut-out seen edge-on from down the alley): the gnarled
+    // trunks stand round, six per segment, on the atlas's own trunks (u 0.298 / 0.762 repeat every 2 m)
+    for (const xt of [-2.476, -1.404, -0.476, 0.596, 1.524, 2.596]) { const ut = ((xt / 2) % 1 + 1) % 1; C.quad([xt, 0, -0.08], [xt, 0, 0.08], [xt, 0.86, 0.08], [xt, 0.86, -0.08], [[ut - 0.04, V2.t0], [ut + 0.04, V2.t0], [ut + 0.04, V2.t1], [ut - 0.04, V2.t1]], [0.92, 0.92, 0.92], [1, 0.3, 0]); }
     // a split chestnut post at the segment start: a real box
     const pw = 0.04, P = (x, y, z) => [x - h, y, z];
     for (const [a, b, nx, nz] of [[[-pw, -pw], [pw, -pw], 0, -1], [[pw, -pw], [pw, pw], 1, 0], [[pw, pw], [-pw, pw], 0, 1], [[-pw, pw], [-pw, -pw], -1, 0]])
@@ -224,6 +227,38 @@ export function vineSegmentGeo2(far) {
   }
   for (let k = 0; k < steps; k++) { const x0 = -h + L * k / steps, x1 = -h + L * (k + 1) / steps; for (let j = 0; j < 2; j++) { const z0 = -g + g * j, z1 = z0 + g, v0 = V2.g0 + (V2.g1 - V2.g0) * j / 2, v1 = V2.g0 + (V2.g1 - V2.g0) * (j + 1) / 2; G.quad([x0, 0, z1], [x1, 0, z1], [x1, 0, z0], [x0, 0, z0], [[U(x0), v1], [U(x1), v1], [U(x1), v0], [U(x0), v0]], [1, 1, 1], [0, 1, 0]); } }
   return { canopy: C.geometry(), ground: G.geometry() };
+}
+/** [vine2] a row's end post: a stout chestnut post (0.14 m) leaning out 14 deg, its anchor wire down to a peg 1.3 m further
+ *  out, and a short brace; local +x points out of the row. On the canopy atlas's post wood (vine_leaf2). */
+export function endPostGeo() {
+  const M = new Mesher(), w = 0.07, lean = 0.25, H = 2.25, top = [Math.sin(lean) * H, Math.cos(lean) * H];
+  const P = (lx, y, lz) => [lx + top[0] * (y / top[1]), y, lz];
+  const uv = [[0.1, V2.w0], [0.13, V2.w0], [0.13, V2.w1], [0.1, V2.w1]];
+  for (const [a, b] of [[[-w, -w], [w, -w]], [[w, -w], [w, w]], [[w, w], [-w, w]], [[-w, w], [-w, -w]]]) M.quad(P(a[0], -0.3, a[1]), P(b[0], -0.3, b[1]), P(b[0], top[1], b[1]), P(a[0], top[1], a[1]), uv, [0.9, 0.86, 0.82]);
+  M.quad(P(-w, top[1], w), P(w, top[1], w), P(w, top[1], -w), P(-w, top[1], -w), uv, [0.9, 0.86, 0.82], [0, 1, 0]);
+  // the anchor wire (a thin strip, both sides) and the brace back into the row
+  const t = [top[0], top[1] - 0.05], g = [1.3 + top[0], -0.05], d = 0.006;
+  for (const sd of [1, -1]) M.quad([t[0], t[1], -d * sd], [g[0], g[1], -d * sd], [g[0], g[1], d * sd], [t[0], t[1], d * sd], [[0.3, V2.w0], [0.6, V2.w0], [0.6, V2.w1], [0.3, V2.w1]], [0.5, 0.5, 0.52], [0, 1, 0]);
+  const b0 = [-1.6, 0], b1 = [top[0] * 0.55, top[1] * 0.55], bw = 0.04;
+  for (const sd of [1, -1]) M.quad([b0[0], b0[1], -bw * sd], [b1[0], b1[1], -bw * sd], [b1[0], b1[1], bw * sd], [b0[0], b0[1], bw * sd], uv, [0.85, 0.8, 0.76], [0, 1, 0]);
+  return M.geometry();
+}
+/** [vine2] a rose bush at a row's end (the old vigneron's early warning for mildew): a rounded green crown of leaf cards on
+ *  the canopy atlas and blooms on the flower atlas (separate geometry: { leaves, blooms }), ~1.1 m tall */
+export function roseGeo(seed) {
+  const L = new Mesher(), F = new Mesher(), r = (k) => { const x = Math.sin(seed * 12.9 + k * 7.7) * 43758.5453; return x - Math.floor(x); };
+  for (let k = 0; k < 46; k++) {
+    const th = r(k) * Math.PI * 2, ph = Math.acos(1 - 1.7 * r(k + 0.5)), rr = 0.42 + 0.12 * r(k + 0.2), x = Math.sin(ph) * Math.cos(th) * rr, y = 0.55 + Math.cos(ph) * rr * 0.95, z = Math.sin(ph) * Math.sin(th) * rr, s = 0.42;
+    const tx = -Math.sin(th) * s / 2, tz = Math.cos(th) * s / 2, u0 = r(k + 0.7) * 0.75, v0 = V2.c0 + 0.05 + r(k + 0.9) * 0.3, sh = 0.75 + 0.25 * Math.cos(ph);
+    L.quad([x - tx, y - s / 2, z - tz], [x + tx, y - s / 2, z + tz], [x + tx, y + s / 2, z + tz], [x - tx, y + s / 2, z - tz], [[u0, v0], [u0 + 0.22, v0], [u0 + 0.22, v0 + 0.15], [u0, v0 + 0.15]], [sh * 0.8, sh, sh * 0.75], [Math.sin(ph) * Math.cos(th), Math.cos(ph), Math.sin(ph) * Math.sin(th)]);
+  }
+  for (let k = 0; k < 16; k++) {   // blooms: the flower atlas's poppy heads (cells 0-2, top third), set into the crown's surface
+    const th = r(k + 40) * Math.PI * 2, ph = Math.acos(1 - 1.3 * r(k + 40.5)), rr = 0.5, x = Math.sin(ph) * Math.cos(th) * rr, y = 0.55 + Math.cos(ph) * rr * 0.95, z = Math.sin(ph) * Math.sin(th) * rr, s = 0.16, c = Math.floor(r(k + 41) * 3);
+    const tx = -Math.sin(th) * s / 2, tz = Math.cos(th) * s / 2;
+    F.quad([x - tx, y - s / 2, z - tz], [x + tx, y - s / 2, z + tz], [x + tx, y + s / 2, z + tz], [x - tx, y + s / 2, z - tz], [[c / 8, 0.66], [(c + 1) / 8, 0.66], [(c + 1) / 8, 1], [c / 8, 1]], [1, 1, 1], [Math.sin(ph) * Math.cos(th), Math.cos(ph), Math.sin(ph) * Math.sin(th)]);
+  }
+  const f = F.geometry(); f.deleteAttribute('color');
+  return { leaves: L.geometry(), blooms: f };
 }
 /** cards on a crown: for each [centre, radius x, radius y] blob, cards facing outward at its surface */
 function crownCards(M, blobs, n, size, seed, dark = 1) {
@@ -284,17 +319,20 @@ export function oliveGeo3(seed, far) {
   return { crown, cards: M.geometry(), trunk };
 }
 /** foliage cards: alpha-tested, double-sided, lit through from behind when you look toward the sun (sunDir: world, toward the sun) */
-export function leafMaterial(map, normalMap, { color = 0xffffff, sunDir, sunColor = 0xffc890, transl = 0.55, alphaTest = 0.42, rough = 0.8, vtx = true } = {}) {
+export function leafMaterial(map, normalMap, { color = 0xffffff, sunDir, sunColor = 0xffc890, transl = 0.55, alphaTest = 0.42, rough = 0.8, vtx = true, shiftV = 0 } = {}) {
   const m = new THREE.MeshStandardMaterial({ map, normalMap, color, alphaTest, side: THREE.DoubleSide, roughness: rough, metalness: 0, vertexColors: vtx });
   const sd = (sunDir || new THREE.Vector3(0, 1, 0)).clone().normalize(), sc = new THREE.Color(sunColor);
   m.onBeforeCompile = (sh) => {
     atmosInject(sh);   // [vine2] setting onBeforeCompile hides the prototype hook (atmos.js installAtmos): without this the canopy had no fog and no terrain / far shadow
     sh.uniforms.uSunW = { value: sd }; sh.uniforms.uSunC = { value: sc }; sh.uniforms.uTransl = { value: transl };
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLeafW;').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n{ vec4 lw = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\nlw = instanceMatrix * lw;\n#endif\nvLeafW = (modelMatrix * lw).xyz; }');
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLeafW;')
+      // [vine2] shiftV > 0: every instance reads the canopy band (v > shiftV) from its own place along the atlas, so the
+      // canopy never repeats segment after segment down a row (the stocks, posts and soil keep their places)
+      .replace('#include <uv_vertex>', '#include <uv_vertex>\n#if defined(USE_INSTANCING) && defined(USE_MAP)\nif (' + shiftV.toFixed(3) + ' > 0.0 && vMapUv.y > ' + shiftV.toFixed(3) + ') { float lsh = floor(fract(instanceMatrix[3].x * 0.1373 + instanceMatrix[3].z * 0.2917) * 8.0) * 0.25; vMapUv.x += lsh;\n#ifdef USE_NORMALMAP\nvNormalMapUv.x += lsh;\n#endif\n}\n#endif').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n{ vec4 lw = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\nlw = instanceMatrix * lw;\n#endif\nvLeafW = (modelMatrix * lw).xyz; }');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vLeafW; uniform vec3 uSunW, uSunC; uniform float uTransl;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{ vec3 vd = normalize(vLeafW - cameraPosition); float bl = pow(max(dot(vd, uSunW), 0.0), 3.0); totalEmissiveRadiance += diffuseColor.rgb * uSunC * (bl * uTransl + 0.04); }');
   };
-  m.customProgramCacheKey = () => 'vineleaf-' + transl + '-' + alphaTest;
+  m.customProgramCacheKey = () => 'vineleaf-' + transl + '-' + alphaTest + '-' + shiftV;
   return m;
 }
 /** [tells] a leaf material (leafMaterial) whose vertices keep their own height over the ground: each one is dropped onto the

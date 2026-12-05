@@ -56,6 +56,7 @@ vine_ashlar    1024px  tile 2.6 m  <- Poly Haven yellow_stone_wall (https://poly
 vine_roof      1024px  tile 2.2 m  <- Poly Haven clay_roof_tiles_02 (https://polyhaven.com/a/clay_roof_tiles_02)  [terracotta coppi]
 vine_plaster   1024px  tile 3 m    <- Poly Haven patterned_clay_plaster (https://polyhaven.com/a/patterned_clay_plaster)  [lime plaster, tinted per building]
 vine_soil      1024px  tile 3 m    <- Poly Haven farm_soil (https://polyhaven.com/a/farm_soil), _h from its displacement  [worked vineyard earth]
+vine_rubble    2048px  tile 3 m    <- Poly Haven old_stone_wall (https://polyhaven.com/a/old_stone_wall), CC0, downloaded Dec 5 2026 to /Users/silasedel/dw_overnight/downloads/vine2  [vine2: the bridge's coursed rubble masonry and parapets]
 vine_leaf2_col.png / _nrm.jpg  1024px atlas v2 <- ambientCG LeafSet010 (CC0) leaves composited see-through with grapes; stocks and cordon generated; inter-row ground from Poly Haven farm_soil + grass_dry (worked soil under the row, dry grass and tractor ruts between)
 vine_cypress2_col.png / _nrm.jpg  512px card <- generated (fine scale-leaf sprays packed into a feathered clump) [Italian cypress foliage]
 vine_olive_col.png / _nrm.jpg    512px card <- generated (narrow lanceolate leaves, dark tops, silver undersides) [olive foliage]
