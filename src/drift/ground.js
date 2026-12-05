@@ -175,6 +175,9 @@ GROUND.valley = { ...GROUND.valley, sets: ['vl_cliff', 'vl_scree', 'grass', 'ver
 // Glacier Pass: the snow cover keeps its clean albedo but carries the relief of a real wind-packed snow scan (gp_snow: Poly Haven
 // snow_02 normal / height; the generated set read as a flat white sheet in the low sun), a step more normal detail overall
 GROUND.heights = { ...GROUND.heights, sets: ['rock', 'scree', 'grass_dry', 'verge', 'snow_dirty', 'gp_snow'], tile: [7.5, 3.2, 2.8, 3.4, 3.2, 3.6], normal: 1.4 };
+// Coastal Cliffs: golden grass, bare earth and litter feather into each other along the fall line (hard noise-edged patches
+// read as a painted sheet from the air)
+GROUND.coast = { ...GROUND.coast, feather: true };
 const loadImg = (src) => new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
 
 // Loads the layer images for a map and attaches them to def.biome.ground; Terrain packs them into two texture arrays.

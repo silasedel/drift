@@ -160,6 +160,11 @@ NATURE.valley = { ...NATURE.valley, treeScale: AGES(0.18, 0.1), lean: 0.035, for
 // Glacier Pass: the spruce stands were one even-aged crop of near-identical pines; now young growth at the stand edges, a few
 // tall veterans, open snowfields between clumps, and more boulders breaking through the snow by the road
 NATURE.heights = { ...NATURE.heights, treeScale: AGES(0.26, 0.12), lean: 0.015, forest: { ...NATURE.heights.forest, patch: 1.8 }, rocks: 0.55 };
+// Coastal Cliffs: the scrub was one round card shrub, tinted (from the road and the air it read as green dots); now coastal
+// sage scrub of the wild-rooibos scans (fine-leaved grey-green clumps, the closest form in the library) with the card shrub
+// as coyote brush among them, and the grove trees with an age spread
+NATURE.coast = { ...NATURE.coast, treeScale: AGES(0.2, 0.12), lean: 0.05,
+  bush: { ...NATURE.coast.bush, kinds: [['rr_sage_lo', 2.4], ['rr_sage', 1.2], ['bush', 1.3]] } };
 const xBand = (L) => Math.max(10, Math.min(36, L * 0.3));   // [fx] metres over which a tree mesh dissolves into its impostor (was 6: a visible pop at speed)
 const FXDEF = {
   leaf: (lod, snow) => ({ wind: [0.2, 12, 0.03], transl: 0.8, snow: snow || 0, fade: [-2, -1, lod - xBand(lod), lod] }),   // [fx] long hand-over to the impostor
