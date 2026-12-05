@@ -323,17 +323,18 @@ export function rockMaterial(T, o = {}) {
         const vec3 kMean = vec3(0.168, 0.172, 0.158);
         vec2 kUV2(vec2 uv){ return vec2(-uv.x, uv.y) * 0.613 + vec2(0.371, 0.137); }
         float kBlend(float b, vec3 a, vec3 c){ return clamp((b - 0.5) * 3.0 + (dot(c - a, vec3(0.33)) * 4.0) + 0.5, 0.0, 1.0); }
-        vec3 kAT(vec2 uv, float b, out float bw){ vec3 a = texture2D(tKRock, uv).rgb, c = texture2D(tKRock, kUV2(uv)).rgb; bw = kBlend(b, a, c);
+        float kFarAT;   // [karstv2] past ~600 m one sample (the repeat is far below a pixel's worth of detail there)
+        vec3 kAT(vec2 uv, float b, out float bw){ vec3 a = texture2D(tKRock, uv).rgb; if (kFarAT > 0.5) { bw = 0.0; return a; } vec3 c = texture2D(tKRock, kUV2(uv)).rgb; bw = kBlend(b, a, c);
           return kMean + (mix(a, c, bw) - kMean) * inversesqrt(bw * bw + (1.0 - bw) * (1.0 - bw)) * 0.85; }
         vec3 kATN(vec2 uv, float bw){ vec3 a = texture2D(tKRockN, uv).xyz * 2.0 - 1.0; if (bw < 0.01) return a; vec3 c = texture2D(tKRockN, kUV2(uv)).xyz * 2.0 - 1.0; c.x = -c.x; return mix(a, c, bw); }
-        float kATR(vec2 uv, float bw){ return mix(texture2D(tKRockA, uv).g, texture2D(tKRockA, kUV2(uv)).g, bw); }
+        float kATR(vec2 uv, float bw){ return bw < 0.01 ? texture2D(tKRockA, uv).g : mix(texture2D(tKRockA, uv).g, texture2D(tKRockA, kUV2(uv)).g, bw); }
         vec3 kWO(vec3 t, vec3 n, int ax){ // whiteout blend of a tangent-space normal into the world normal for projection ax (0 x: zy, 1 y: xz, 2 z: xy)
           if (ax == 0) { t = vec3(t.xy + n.zy, abs(t.z) * n.x); return t.zyx; }
           if (ax == 1) { t = vec3(t.xy + n.xz, abs(t.z) * n.y); return t.xzy; }
           t = vec3(t.xy + n.xy, abs(t.z) * n.z); return t; }`)
       .replace('#include <map_fragment>', `
         vec3 kNw = normalize(vKN), kA = abs(kNw);
-        float kD = length(vKW - cameraPosition), kTl = 1.0 / uKTile.x;
+        float kD = length(vKW - cameraPosition), kTl = 1.0 / uKTile.x; kFarAT = step(600.0, kD);
         vec3 kw3 = kA * kA; kw3 *= kw3; kw3 /= (kw3.x + kw3.y + kw3.z); kw3 = max(kw3 - 0.02, 0.0); kw3 /= (kw3.x + kw3.y + kw3.z);
         vec2 kUx = vKW.zy * kTl, kUy = vKW.xz * kTl * 0.8, kUz = vKW.xy * kTl;
         // the swap noise (~45 m blobs) and the huge-scale tone field
@@ -343,7 +344,7 @@ export function rockMaterial(T, o = {}) {
         if (kw3.z > 0.0) { kc += kAT(kUz, kSw, bw) * kw3.z; kNt += kWO(kATN(kUz, bw), kNw, 2) * kw3.z; kRg += kATR(kUz, bw) * kw3.z; }
         if (kw3.y > 0.0) { kc += kAT(kUy, kSw, bw) * kw3.y; kNt += kWO(kATN(kUy, bw), kNw, 1) * kw3.y; kRg += kATR(kUy, bw) * kw3.y; }
         // the close-up detail scan (cracks, pits, grain), faded in under ~80 m; its relief added to the macro's
-        float kDw = 1.0 - smoothstep(35.0, 85.0, kD);
+        float kDw = 1.0 - smoothstep(30.0, 65.0, kD);
         if (kDw > 0.0) {
           float dT = uKTile.x / uKTile.y; vec3 dc = vec3(0.0), dn = vec3(0.0);
           if (kw3.x > 0.0) { dc += texture2D(tKDet, kUx * dT).rgb * kw3.x; dn += kWO((texture2D(tKDetN, kUx * dT).xyz * 2.0 - 1.0) * vec3(1.4, 1.4, 1.0), kNw, 0) * kw3.x; }
@@ -376,7 +377,7 @@ export function rockMaterial(T, o = {}) {
         kc = mix(kc, kc * vec3(1.35, 1.05, 0.7), kIr * 0.6);
         // bleached dry ribs (high, proud, sunward faces): paler, cooler
         float kBl = smoothstep(0.55, 0.75, kF(vec2(kHz * 0.11 + 5.0, vKW.y * 0.004))) * (1.0 - kWet) * smoothstep(uKFloor + 80.0, uKFloor + 260.0, vKW.y);
-        kc = mix(kc, vec3(dot(kc, vec3(0.33))) * vec3(1.45, 1.45, 1.42), kBl * 0.45);
+        kc = mix(kc, vec3(dot(kc, vec3(0.33))) * vec3(1.45, 1.45, 1.42), kBl * 0.45 * (1.0 - smoothstep(200.0, 900.0, kD)));
         // the fissures and partings (the mesh's AO): dark, damp, moss-lined
         float kCr = clamp((1.0 - vKAO) * 1.6, 0.0, 1.0);
         // moss: on ledges and tops, in the fissures, thicker toward the damp foot in the mist
@@ -393,7 +394,7 @@ export function rockMaterial(T, o = {}) {
         kc *= mix(1.0, 0.55, kCr * (1.0 - kMoss * 0.5));
         // tone: warmer and drier high up, cooler, darker and greener low in the damp; per-instance tint
         kc *= mix(vec3(0.8, 0.86, 0.84), vec3(1.03, 1.0, 0.96), smoothstep(uKFloor + 40.0, uKFloor + 260.0, vKW.y)) * uKTint;
-        kc *= mix(vec3(1.0), vec3(0.74, 0.84, 0.74), smoothstep(300.0, 1400.0, kD));   // far columns: darker, green-grey (scrub on every ledge)
+        kc *= mix(vec3(1.0), vec3(0.5, 0.62, 0.5), smoothstep(250.0, 1500.0, kD));   // far columns: darker, green-grey (scrub on every ledge; [karstv2] they read as pale pipes in the mist)
         diffuseColor.rgb *= kc * 1.3;
         kRough = mix(clamp(kRg * 1.05, 0.6, 1.0), 0.45, kWet * 0.8) * mix(1.0, 1.05, kMoss);`)
       .replace('#include <roughnessmap_fragment>', `float roughnessFactor = roughness * kRough;`)

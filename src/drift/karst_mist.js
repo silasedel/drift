@@ -43,7 +43,8 @@ export function karstMist(level, cards, o = {}) {
       ${ATMOS_GLSL}
       float mH(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
       float mN(vec2 x){ vec2 i = floor(x), f = fract(x); vec2 u = f * f * (3.0 - 2.0 * f); return mix(mix(mH(i), mH(i + vec2(1, 0)), u.x), mix(mH(i + vec2(0, 1)), mH(i + vec2(1, 1)), u.x), u.y); }
-      float mF(vec2 x){ float a = 0.0, w = 0.5; for (int i = 0; i < 4; i++) { a += w * mN(x); x = x * 2.03 + 7.1; w *= 0.5; } return a / 0.9375; }
+      // [karstv2] three octaves: the cards are soft, a fourth only cost fill
+      float mF(vec2 x){ float a = 0.0, w = 0.5; for (int i = 0; i < 3; i++) { a += w * mN(x); x = x * 2.03 + 7.1; w *= 0.5; } return a / 0.875; }
       void main() {
         vec2 q = vUv * 2.0 - 1.0; float kind = vS.y, sd = vS.x * 37.0, t = uT * 0.02;
         float shape, n;
