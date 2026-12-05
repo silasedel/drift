@@ -394,16 +394,16 @@ export async function dressVine(level, A) {
   const vn = vineSegmentGeo2(false), vf = vineSegmentGeo2(true);
   const vSeg = [{ near: [{ geometry: vn.canopy, material: vineMat }, { geometry: vn.ground, material: groundMat }], far: [{ geometry: vf.canopy, material: vineMat }, { geometry: vf.ground, material: groundMat }] }];
   const cypV = [0, 1, 2, 3].map((k) => { const n = cypressGeo2(k + 1, false), f = cypressGeo2(k + 1, true); return { near: [{ geometry: n.core, material: cypMat }, { geometry: n.cards, material: cypCard }, { geometry: n.trunk, material: barkMat }], far: [{ geometry: f.core, material: cypMat }, { geometry: f.cards, material: cypCard }] }; });
-  const olV = [0, 1, 2].map((k) => { const n = oliveGeo2(k + 1, false), f = oliveGeo2(k + 1, true); return { near: [{ geometry: n.crown, material: oliveMat }, { geometry: n.cards, material: olCard }, { geometry: n.trunk, material: oliveBark }], far: [{ geometry: f.crown, material: oliveMat }, { geometry: f.cards, material: olCard }, { geometry: f.trunk, material: oliveBark }] }; });
-  stats.vines = lodInstances(level, 'vines', vineItems, vSeg, { chunk: 80, near: 95 + 30 * q, far: reach + 300, castNear: true, castFar: false });
-  stats.olives = lodInstances(level, 'olives', oliveItems, olV, { chunk: 96, near: 110 + 50 * q, far: reach + 300, castNear: true, castFar: false });
+  const olV = [0, 1, 2].map((k) => { const n = oliveGeo2(k + 1, false), f = oliveGeo2(k + 1, true); return { near: [{ geometry: n.crown, material: oliveMat }, { geometry: n.cards, material: olCard }, { geometry: n.trunk, material: oliveBark }], far: [{ geometry: f.crown, material: oliveMat }, { geometry: f.cards, material: olCard }] }; });
+  stats.vines = lodInstances(level, 'vines', vineItems, vSeg, { chunk: 100, near: 80 + 25 * q, far: reach + 300, castNear: true, castFar: false });
+  stats.olives = lodInstances(level, 'olives', oliveItems, olV, { chunk: 130, near: 110 + 50 * q, far: reach + 300, castNear: true, castFar: false });
   if (bales.length) {
     const st = await A.loadTexSet('grass_dry').catch(() => null), bm = new THREE.MeshStandardMaterial({ map: st && st.map, normalMap: st && st.normalMap, color: 0xe8c890, roughness: 0.95 });
     const side = new THREE.MeshStandardMaterial({ color: 0xb89a5c, roughness: 1, map: st && st.map });
     const mk = (seg) => { const g = new THREE.CylinderGeometry(0.75, 0.75, 1.25, seg, 1, false); g.rotateZ(Math.PI / 2); const P = g.attributes.position; for (let i = 0; i < P.count; i++) { const y = P.getY(i); if (y < -0.5) P.setY(i, -0.5 - (y + 0.5) * 0.4); } g.computeVertexNormals(); return g; };   // a little flattened where it sits
     stats.bales = lodInstances(level, 'bales', bales, [{ near: [{ geometry: mk(18), material: bm }], far: [{ geometry: mk(8), material: side }] }], { chunk: 120, near: 150, far: reach + 300, castNear: true, castFar: false }).count;
   }
-  stats.cypress = lodInstances(level, 'cypress', cypItems, cypV, { chunk: 120, near: 160 + 60 * q, far: 2500, castNear: true, castFar: true });
+  stats.cypress = lodInstances(level, 'cypress', cypItems, cypV, { chunk: 200, near: 160 + 60 * q, far: 2500, castNear: true, castFar: true });
 
   // ================================================================ life: wildflowers on the verges, farm tracks, poles and wires, farm details
   {
@@ -418,7 +418,7 @@ export async function dressVine(level, A) {
       const kind = hash(Math.floor(s / 40) * 7 + sd) < 0.45 ? 0 : Math.floor(hash(k * 5.3) * 4);
       for (let j = 0; j < 3; j++) { const x = p.x + (hash(k * 9 + j) - 0.5) * 1.6, z = p.z + (hash(k * 11 + j) - 0.5) * 1.6; fl.push({ x, y: H(x, z) - 0.03, z, yaw: hash(k + j) * 6.28, sc: 0.8 + hash(k * 3 + j) * 0.6, v: kind }); }
     }
-    stats.flowers = lodInstances(level, 'flowers', fl, cells.map((g) => ({ near: [{ geometry: g, material: fMat }], far: null })), { chunk: 60, near: 90, far: 91, castNear: false }).count;
+    stats.flowers = lodInstances(level, 'flowers', fl, cells.map((g) => ({ near: [{ geometry: g, material: fMat }], far: null })), { chunk: 120, near: 90, far: 91, castNear: false }).count;
     // farm tracks: pale gravel lanes from the road wall to the nearer farms, draped on the ground, with timber fences along some
     const gset = await A.loadTexSet('gravel_pale').catch(() => null); if (gset) for (const t of [gset.map, gset.normalMap]) t.wrapS = t.wrapT = THREE.RepeatWrapping;
     const gM = new Mesher(), fences = [], poles = [];
