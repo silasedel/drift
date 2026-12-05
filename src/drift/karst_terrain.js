@@ -19,6 +19,11 @@ export function karstSurface(T, o) {
   const stx = [], stz = [], sty = [], sts = [];
   for (let i = 0; i < tr.n; i += 2) { const s = i * tr.ds; if (inSky(s)) continue; stx.push(tr.px[i]); stz.push(tr.pz[i]); sty.push(tr.py[i]); sts.push(s); }
   const last = tr.n - 1; for (let d = 8; d < 1600; d += 8) for (const [i, sg] of [[0, -1], [last, 1]]) { const hd = tr.head[i]; stx.push(tr.px[i] + Math.sin(hd) * d * sg); stz.push(tr.pz[i] + Math.cos(hd) * d * sg); sty.push(tr.py[i]); sts.push(i * tr.ds + d * sg); }
+  // the structures' stations: the ground nearer to them than to any mountain leg is the valley (the massif ends in a cliff
+  // halfway between, instead of its slopes running out under the bridges and round the pillars)
+  const kx = [], kz = []; for (let i = 0; i < tr.n; i += 4) { const s = i * tr.ds; if (!inSky(s)) continue; kx.push(tr.px[i]); kz.push(tr.pz[i]); }
+  const KB = 64, kbins = new Map(); kx.forEach((x, k) => { const key = Math.floor(x / KB) * 100003 + Math.floor(kz[k] / KB); if (!kbins.has(key)) kbins.set(key, []); kbins.get(key).push(k); });
+  const nearSky = (x, z, lim) => { let d = lim; const i0 = Math.floor((x - lim) / KB), i1 = Math.floor((x + lim) / KB), j0 = Math.floor((z - lim) / KB), j1 = Math.floor((z + lim) / KB); for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) for (const k of kbins.get(i * 100003 + j) || []) d = Math.min(d, Math.hypot(x - kx[k], z - kz[k])); return d; };
   const N = stx.length, B = 48, bw = Math.ceil(T.sx / B) + 1, bh = Math.ceil(T.sz / B) + 1, bins = Array.from({ length: bw * bh }, () => []);
   for (let k = 0; k < N; k++) { const bi = Math.floor((stx[k] - ox) / B), bj = Math.floor((stz[k] - oz) / B); if (bi >= 0 && bj >= 0 && bi < bw && bj < bh) bins[bj * bw + bi].push(k); }
   const near = (x, z) => {
@@ -42,6 +47,7 @@ export function karstSurface(T, o) {
     if (u > 0) y += (fbm2(x * 0.006, z * 0.006, 4) - 0.45) * 60 * ss(60, 300, u);
     const fl = karstFloor(x, z, floor);
     y = -soft(-y, -fl, 6);
+    if (kx.length) { const dm = Math.hypot(dx, dz), dsk = nearSky(x, z, dm + 80); if (dsk < dm + 60) y += (fl - y) * ss(-30, 50, dm - dsk - 10 + (fbm2(x * 0.01, z * 0.01, 3) - 0.5) * 50); }
     M0[c] = y; D[c] = Math.hypot(dx, dz);
   }
   const blur = (src, r) => { const g = []; let t = 0; for (let q = -r; q <= r; q++) { const v = Math.exp(-q * q / (r * r * 0.5)); g.push(v); t += v; } const tmp = new Float32Array(w * h), out = new Float32Array(w * h);

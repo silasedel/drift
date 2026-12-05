@@ -27,7 +27,7 @@ export function genome(seed) {
   const nf = 4 + Math.floor(r() * 5); for (let i = 0; i < nf; i++) fis.push([r() * TAU, 0.08 + r() * 0.2, 0.025 + r() * 0.045, r() * 10, r() < 0.6 ? 0 : r() * 0.8 - 0.1]);
   // partings at irregular heights (a few strong ones, many faint)
   const beds = []; for (let y = 6 + r() * 20; y < 700; y += 9 + r() * 26) beds.push([y, r() < 0.35 ? 0.9 + r() * 1.8 : 0.2 + r() * 0.5, 0.6 + r() * 1.6]);
-  return { harm, fis, beds, block: 0.25 + r() * 0.5, blockA: r() * TAU, lump: 1.0 + r() * 1.0, taper: 0.04 + r() * 0.14, flare: 0.15 + r() * 0.3, brow: 3 + r() * 6, nx: r() * 100, nz: r() * 100, swell: [(r() - 0.3) * 0.18, r() * 0.8 + 0.1] };
+  return { harm, fis, beds, block: 0.25 + r() * 0.5, blockA: r() * TAU, lump: 1.0 + r() * 1.0, taper: 0.1 + r() * 0.22, flare: 0.15 + r() * 0.3, brow: 3 + r() * 6, nx: r() * 100, nz: r() * 100, swell: [(r() - 0.3) * 0.18, r() * 0.8 + 0.1] };
 }
 // radius of the bare column at bearing th, height y (base y0, top yT, mean radius R); AO.v: 0..1 (1 = open)
 const AO = { v: 1 };
@@ -210,6 +210,7 @@ export function rockMaterial(T, o = {}) {
         kc = mix(kc, km * vec3(0.85, 1.0, 0.75), kMoss);
         // tone: a little warm buff high up where it dries, cooler and darker low in the damp; per-instance tint
         kc *= mix(vec3(0.82, 0.86, 0.86), vec3(1.04, 1.0, 0.94), smoothstep(uKFloor + 40.0, uKFloor + 260.0, vKW.y)) * uKTint;
+        kc *= mix(vec3(1.0), vec3(0.78, 0.84, 0.76), smoothstep(500.0, 1600.0, length(vKW - cameraPosition)));   // far columns: darker, green-grey (moss and scrub on every ledge), not pale towers
         diffuseColor.rgb *= kc;
         kRough = mix(0.92, 0.55, kWet) * mix(1.0, 1.04, kMoss);`)
       .replace('#include <roughnessmap_fragment>', `float roughnessFactor = roughness * kRough;

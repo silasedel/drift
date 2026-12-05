@@ -77,7 +77,7 @@ export async function dressKarst(level, A) {
   const VAR = 8, R0 = 22, H0 = 330, variants = [];
   for (let v = 0; v < VAR; v++) {
     const G = genome(101 + v * 7), near = columnGeo(G, R0, 0, H0, 36, 3.2), far = columnGeo(G, R0, 0, H0, 14, 12);
-    variants.push({ G, near: near.geo, far: far.geo, cap: mergeGeos([capGeo(near.rim, H0, 300 + v), ledgeGeo(G, R0, 0, H0, 500 + v, { rate: 0.8, max: 110 })]), capFar: mergeGeos([capGeo(far.rim, H0, 300 + v, { rings: 3 }), ledgeGeo(G, R0, 0, H0, 500 + v, { rate: 0.4, max: 40 })]) });
+    variants.push({ G, near: near.geo, far: far.geo, cap: mergeGeos([capGeo(near.rim, H0, 300 + v, { over: 3.4, crown: 8.5, drape: 9 }), ledgeGeo(G, R0, 0, H0, 500 + v, { rate: 0.8, max: 110 })]), capFar: mergeGeos([capGeo(far.rim, H0, 300 + v, { rings: 3, over: 4, crown: 9, drape: 11 }), ledgeGeo(G, R0, 0, H0, 500 + v, { rate: 0.4, max: 40 })]) });
   }
   const R = rng(4242), list = [];
   const tryPlace = (x, z, sc, far) => {
@@ -101,7 +101,7 @@ export async function dressKarst(level, A) {
       for (let k = 0; k < ns; k++) { const a = R() * TAU0, s2 = sc * (0.45 + R() * 0.4), d = (q.r + R0 * s2 * 1.45) * 0.55; list.push({ x: x + Math.cos(a) * d, z: z + Math.sin(a) * d, r: R0 * s2 * 1.45, sc: s2, far: false, y: q.y, sat: true }); }
     }
   }
-  for (let k = 0; k < 260; k++) { const a = R() * TAU0, d = 2600 + R() * 4200; tryPlace(cxm + Math.cos(a) * d, czm + Math.sin(a) * d, 1.2 + R() * 1.4, true); }
+  for (let k = 0; k < 260; k++) { const a = R() * TAU0, d = 2600 + R() * 4200; tryPlace(cxm + Math.cos(a) * d, czm + Math.sin(a) * d, 1.0 + R() * 1.1, true); }
   stats.field = list.length;
   // instanced: per variant a near and a far mesh (and caps), the instances re-sorted round the camera every half second
   const groups = variants.map((v) => {

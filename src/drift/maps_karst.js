@@ -42,7 +42,7 @@ export function defineKarst(MAPS) {
     respawnOff: { far: 16, time: 1.4 },
     env: { ...base.env },
     biome: { ...base.biome, warp: 0.08, wallRough: 8, terraceH: 12, mtnAmp: 0, rimFar: 150, sea: null,
-      side: { up: [-0.8, 0.6], rise: 0.62, fall: 0.85, crest: 240, floor: KARST_FLOOR, cut: 1.9, fill: 1.25, shoulder: 1.8, detail: 18, spur: 16, edge: 360, surface: karstSurface, sky: KARST_SKY } },
+      side: { up: [-0.8, 0.6], rise: 0.62, fall: 1.15, crest: 240, floor: KARST_FLOOR, cut: 1.9, fill: 1.25, shoulder: 1.8, detail: 18, spur: 16, edge: 360, surface: karstSurface, sky: KARST_SKY } },
     terrain: { cell: 1, margin: 520, fieldR: 440, smoothFar: 1 }, shadowExtent: 70,
     road: { closureProps: false, barrier: 'guardrail', railOffset: 1.0, shoulder: 'grass', centre: 'double', lineColor: 0xe0b84a, kerbs: false, ...ends(PRE, POST),
       tex: { asphalt: 'asphalt', rail: 'metal_rail', concrete: 'concrete' }, detail: 1,
@@ -82,6 +82,6 @@ export function defineKarst(MAPS) {
         S(30, { g: -5, spires: 0 }), A(90, -40, { g: -3 }), A(110, 40, { g: -2 }),
         S(160, { g: -1 }),
         ...POST]) },
-    targets: { bronze: 9000, silver: 20000, gold: 46000 },   // [karst] Sakura's per-metre rate over 7.4 km: not calibrated
+    targets: { bronze: 8000, silver: 18000, gold: 42000 },   // [karst] Sakura's per-metre rate over 6.35 km: NOT calibrated (the drift bot no longer finishes every map)
   };
 }

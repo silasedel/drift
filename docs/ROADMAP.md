@@ -67,6 +67,11 @@ delivered:
   Near that same end, a crawling car can roll onto the real rock beside the crest. Test with `dev/damtest.js`, run through
   `dev/run_page.mjs`.
 
+- **Karst Peaks** (`[karst]`, Dec 5): new EXTREME map (`maps_karst.js`, `dress_karst.js`, `karst_*.js`, `looks_karst.js`).
+  Medal targets are a length-scaled guess, not calibrated. The massif's steepest heightfield faces still stretch the rock
+  texture where they are seen up close (under the Immortal Bridge). No song yet. Test edges with `dev/brgtest.js` (karst
+  branch) and stills with `dev/karst_shots.mjs`; plan view: `dev/karst_plan.mjs` + `dev/karst_plan.py`.
+
 ## Not built yet (the user's ideas)
 
 - More Sakura Pass features: a torii gate run, a snow-shed tunnel and a lantern section.

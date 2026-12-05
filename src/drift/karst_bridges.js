@@ -94,7 +94,7 @@ export async function buildKarstBridges(level, A, ctx) {
     for (const [sd, sOff, fr, fh, seed] of [[-1, -6, 7.5, 34, 91], [1, 5, 6.2, 26, 92]]) {
       const s = sm + sOff, t = sd * (rwAt(s) + 0.9 + fr), p = pose(s, t), Gf = genome(seed), fc = columnGeo(Gf, fr, yT - 6, yT + fh, 40, 1.2);
       add(fc.geo, ctx.mRock, 'karst:gate-fin').position.set(p.x, 0, p.z);
-      add(mergeGeos([capGeo(fc.rim, yT + fh, seed, { crown: 2.6, drape: 1.2, over: 0.8, rings: 4 }), ledgeGeo(Gf, fr, yT - 6, yT + fh, seed + 1, { rate: 1.2 })]), ctx.mCanopy, 'karst:fin-cap').position.set(p.x, 0, p.z);
+      add(mergeGeos([capGeo(fc.rim, yT + fh, seed, { crown: 1.8, drape: 2.2, over: 0.3, rings: 5 }), ledgeGeo(Gf, fr, yT - 6, yT + fh, seed + 1, { rate: 1.2 })]), ctx.mCanopy, 'karst:fin-cap').position.set(p.x, 0, p.z);
       out.gate.fins.push(Math.round(fh));
       ctx.hero.push({ x: p.x, z: p.z, r: fr + 4 });
     }
