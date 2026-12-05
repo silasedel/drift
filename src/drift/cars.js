@@ -401,14 +401,14 @@ export function measured(S) { const k = S.id || S; if (!memo.has(k)) memo.set(k,
 // tires (on slicks and track tires the quick light chassis read as eager on entry, which is not drifting: reputation only).
 export const STATS = {
   // [tc] after the heavy-car grip calibration (and the Plaid's split): CONTROL and DRIFT moved by the measured change times its
-  // weight (control 0.4, drift 0.75): tesla control 8.0 -> 8.6, drift 4.3 -> 4.9; nevera drift 6.0 -> 7.0; sti control 7.3 -> 6.9
+  // weight (control 0.4, drift 0.75): tesla control 8.0 -> 8.6, drift 4.3 -> 4.9; nevera drift 6.0 -> 7.0 (sti control kept at 7.3: its measured drop is rig noise at a threshold)
   // [uiv2] s13 hand-adjusted for the stock starter (140 kW, no angle kit, 1.5-way): was [3.0, 4.0, 6.8, 8.9, 2.1]; dev/rate.mjs
   // measured speed 2.8 -> 2.6, accel 2.6 -> 2.2, control 9.7 / drift 4.2 unchanged on its raw scale (see the commit)
   // [char] DRIFT (4th) = 3/4 measured, 1/4 reputation: dev/rate.mjs feel (best of handbrake / clutch kick / power / lift entry, a
   // driver reacting 0.15-0.25 s late on stick and keys: seconds held at 20-55 deg of 6, the spread, spins, the angle reached)
   p930: [3.4, 5.5, 3.0, 6.0, 2.6], z432: [2.3, 2.7, 6.3, 8.1, 1.9], mx5: [2.0, 1.9, 7.8, 8.0, 1.8], laurel: [2.3, 3.3, 6.4, 8.0, 2.3],
   delta: [2.6, 5.3, 7.1, 7.3, 2.2], altezza: [2.9, 3.5, 7.0, 6.8, 2.1], r33: [3.4, 5.7, 7.5, 1.0, 2.6], ae86: [1.8, 2.2, 7.6, 8.7, 1.8],
-  r32: [3.4, 5.4, 8.3, 3.8, 2.6], s2000: [3.2, 5.0, 5.8, 8.7, 2.3], veloce: [5.5, 7.3, 3.4, 7.0, 2.7], sti: [3.6, 6.2, 6.9, 3.6, 2.5],
+  r32: [3.4, 5.4, 8.3, 3.8, 2.6], s2000: [3.2, 5.0, 5.8, 8.7, 2.3], veloce: [5.5, 7.3, 3.4, 7.0, 2.7], sti: [3.6, 6.2, 7.3, 3.6, 2.5],
   fc3s: [3.0, 4.1, 7.3, 7.9, 2.4], s13: [2.9, 3.6, 6.6, 8.3, 2.1], ronin: [3.9, 6.2, 8.4, 7.1, 2.6], e30: [3.0, 3.9, 8.4, 8.1, 2.3],
   z33: [3.4, 5.2, 7.3, 5.7, 2.8], brz: [2.8, 4.6, 8.4, 7.5, 2.4], kaiju: [3.4, 6.0, 7.0, 5.9, 2.9], s14rb: [3.0, 4.7, 7.2, 8.6, 2.7],
   viper: [5.0, 8.0, 5.4, 6.0, 3.5], e36: [3.4, 5.0, 7.8, 7.6, 2.7], s14: [3.2, 4.7, 7.1, 8.8, 2.3], ioniq5n: [3.7, 8.2, 6.6, 5.9, 2.4],
