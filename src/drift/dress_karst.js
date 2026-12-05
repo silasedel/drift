@@ -24,25 +24,26 @@ export async function dressKarst(level, A) {
   const addMesh = (geo, mat, name, cast = true) => { const m = new THREE.Mesh(geo, mat); m.name = name; m.castShadow = cast; m.receiveShadow = true; level.root.add(m); return m; };
 
   // ---------------------------------------------------------------- the Dragon Coil and the Hanging Ledge
-  const coil = tags('spiral')[0], wrap = tags('wrap')[0];
-  if (coil) {
+  // [karst] every coil and every ledge on the course (the Dragon Coil, the Serpent Coil, the Hanging Ledge): level.karstCuts
+  level.karstCuts = [];
+  tags('spiral').forEach((coil, k) => {
     const yTop = tr.y(coil.s0) + 26, c0 = { x: tr.x((coil.s0 + coil.s1) / 2), z: tr.z((coil.s0 + coil.s1) / 2) };
-    const P = cutPillar(level, { s0: coil.s0, s1: coil.s1, ext: 60, ceil: 6.2, yTop, yBase: floorAt(c0.x, c0.z) - 20, seed: 11 });
+    const P = cutPillar(level, { s0: coil.s0, s1: coil.s1, ext: 60, ceil: 6.2, yTop, yBase: floorAt(c0.x, c0.z) - 20, seed: 11 + k * 31 });
     addMesh(P.geo, mRock, 'karst:coil');
-    const cap = addMesh(mergeGeos([capGeo(P.rim, yTop, 5, { crown: 1.6 }), ledgeGeo(P.G, P.Rn, P.yBase, P.yTop - 40, 6, { rate: 1.6, detail: 1, max: 320 })]), mCanopy, 'karst:coil-cap'); cap.position.set(P.C.x, 0, P.C.z);
+    const cap = addMesh(mergeGeos([capGeo(P.rim, yTop, 5 + k, { crown: 1.6 }), ledgeGeo(P.G, P.Rn, P.yBase, P.yTop - 40, 6 + k, { rate: 1.6, detail: 1, max: 320 })]), mCanopy, 'karst:coil-cap'); cap.position.set(P.C.x, 0, P.C.z);
     hero.push({ x: P.C.x, z: P.C.z, r: P.Rn * 1.4 + 8 }); tops.push({ x: P.C.x, z: P.C.z, rim: P.rim, y: yTop + 1.2 });
-    stats.coil = { R: +P.Rc.toFixed(1), pitch: +P.P.toFixed(2), tris: P.geo.index.count / 3 };
-    level.karstCoil = P; heroCols.push({ x: P.C.x, z: P.C.z, G: P.G, R: P.Rn, y0: P.yBase + 40, yT: P.yTop, seed: 61, n: 140 });
-  }
-  if (wrap) {
+    (stats.coils || (stats.coils = [])).push({ R: +P.Rc.toFixed(1), pitch: +P.P.toFixed(2), tris: P.geo.index.count / 3 });
+    level.karstCuts.push({ R: coil, P, curb: [[0, 0.28], [0.74, 1]] }); heroCols.push({ x: P.C.x, z: P.C.z, G: P.G, R: P.Rn, y0: P.yBase + 40, yT: P.yTop, seed: 61 + k, n: 140 });
+  });
+  tags('wrap').forEach((wrap, k) => {
     const yR = tr.y(wrap.s0), yTop = yR + 34, c0 = { x: tr.x((wrap.s0 + wrap.s1) / 2), z: tr.z((wrap.s0 + wrap.s1) / 2) };
-    const P = cutPillar(level, { s0: wrap.s0, s1: wrap.s1, ext: 70, ceil: 0, P: 60, yTop, yBase: floorAt(c0.x, c0.z) - 20, seed: 23, J: 96 });
+    const P = cutPillar(level, { s0: wrap.s0, s1: wrap.s1, ext: 70, ceil: 0, P: 60, yTop, yBase: floorAt(c0.x, c0.z) - 20, seed: 23 + k * 29, J: 96 });
     addMesh(P.geo, mRock, 'karst:wrap');
-    const cap = addMesh(mergeGeos([capGeo(P.rim, yTop, 9, { crown: 1.6 }), ledgeGeo(P.G, P.Rn, P.yBase, P.yTop - 40, 8, { rate: 1.6, detail: 1, max: 320 })]), mCanopy, 'karst:wrap-cap'); cap.position.set(P.C.x, 0, P.C.z);
+    const cap = addMesh(mergeGeos([capGeo(P.rim, yTop, 9 + k, { crown: 1.6 }), ledgeGeo(P.G, P.Rn, P.yBase, P.yTop - 40, 8 + k, { rate: 1.6, detail: 1, max: 320 })]), mCanopy, 'karst:wrap-cap'); cap.position.set(P.C.x, 0, P.C.z);
     hero.push({ x: P.C.x, z: P.C.z, r: P.Rn * 1.4 + 8 }); tops.push({ x: P.C.x, z: P.C.z, rim: P.rim, y: yTop + 1.2 });
-    stats.wrap = { R: +P.Rc.toFixed(1), tris: P.geo.index.count / 3 };
-    level.karstWrap = P; heroCols.push({ x: P.C.x, z: P.C.z, G: P.G, R: P.Rn, y0: P.yBase + 40, yT: P.yTop, seed: 62, n: 120 });
-  }
+    (stats.wraps || (stats.wraps = [])).push({ R: +P.Rc.toFixed(1), tris: P.geo.index.count / 3 });
+    level.karstCuts.push({ R: wrap, P, curb: [] }); heroCols.push({ x: P.C.x, z: P.C.z, G: P.G, R: P.Rn, y0: P.yBase + 40, yT: P.yTop, seed: 81 + k, n: 120 });
+  });
 
   // ---------------------------------------------------------------- the bridges, the gate pillar, the edges' collision lines
   const ctx = { floor, mRock, mCanopy, hero };

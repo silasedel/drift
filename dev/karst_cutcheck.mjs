@@ -5,10 +5,10 @@ import { MAPS } from '../src/drift/maps.js';
 import { cutPillar } from '../src/drift/karst_pillars.js';
 const def = MAPS.karst, tr = new Track(def.track);
 const merge = (l) => { const o = []; for (const g of [...l].sort((a, b) => a.s0 - b.s0)) { const p = o[o.length - 1]; if (p && g.s0 <= p.s1 + 1) p.s1 = Math.max(p.s1, g.s1); else o.push({ ...g }); } return o; };
-const tag = (n) => merge(tr.tags.filter((g) => g.tag === n))[0];
+const tagsOf = (n) => merge(tr.tags.filter((g) => g.tag === n));
 const level = { track: tr, road: {} };
-for (const [name, o] of [['spiral', { ext: 60, ceil: 6.2, seed: 11 }], ['wrap', { ext: 70, ceil: 0, P: 60, seed: 23, J: 96 }]]) {
-  const R = tag(name), yTop = tr.y(R.s0) + (name === 'spiral' ? 26 : 34);
+for (const [name, o] of [['spiral', { ext: 60, ceil: 6.2, seed: 11 }], ['wrap', { ext: 70, ceil: 0, P: 60, seed: 23, J: 96 }]]) for (const R of tagsOf(name)) {
+  const _ = 0, yTop = tr.y(R.s0) + (name === 'spiral' ? 26 : 34);
   const P = cutPillar(level, { s0: R.s0, s1: R.s1, yTop, yBase: 120, ...o });
   const pos = P.geo.attributes.position; let bad = 0; const ex = [];
   for (let i = 0; i < pos.count; i += 1) {

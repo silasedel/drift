@@ -46,8 +46,8 @@ export function defineKarst(MAPS) {
     terrain: { cell: 1, margin: 520, fieldR: 440, smoothFar: 1 }, shadowExtent: 70,
     road: { closureProps: false, barrier: 'guardrail', railOffset: 1.0, shoulder: 'grass', centre: 'none', lineColor: 0xd8d4c4, kerbs: false, ...ends(PRE, POST),
       tex: { asphalt: 'asphalt_worn', rail: 'metal_rail', concrete: 'concrete' }, detail: 1,
-      railMode: karstRail, fallOff: true, railTidy: { minRun: 30, fillGap: 24, end: 6 } },
-    track: { stats: { km: 7.4, corners: 60 }, ds: 2, smooth: 12, lead: 40, tail: 60, start: { x: 0, z: 0, y: 640, heading: -110 },
+      railMode: karstRail, drains: false, fallOff: true, railTidy: { minRun: 30, fillGap: 24, end: 6 } },
+    track: { stats: { km: 7.98, corners: 52 }, ds: 2, smooth: 12, lead: 40, tail: 60, start: { x: 0, z: 0, y: 640, heading: -110 },
       defaults: { w: 9, rw: 2.3, rim: 64, run: 140, river: 0, mamp: 0.7, rough: 0.6, terrace: 0, cliffW: 14 },
       segs: course([...PRE,
         S(60, { g: -3, rw: 3.4 }), S(80, { rw: 2.3 }),                                                    // summit lay-by and grid
@@ -77,9 +77,17 @@ export function defineKarst(MAPS) {
         S(30, ground({ g: -2 })), A(50, 75), S(50, { g: -5 }),
         // the GHOST WALL: linked bends along the cliff, the drop to the right, then a last ladder of four
         A(90, -40, { tag: 'ledge', dropR: 70, cliffW: 6 }), A(70, 60, { tag: 'ledge' }), S(60, { tag: 'ledge', g: -6 }), A(55, -70, { tag: 'ledge' }), A(80, 50, { tag: 'ledge' }), S(70, { tag: 'ledge', g: -7 }), A(60, -45, { tag: 'ledge', g: -4 }), A(70, 45, { tag: 'ledge' }), S(60, { dropR: 0, g: -6 }),
-        S(80, { g: -7 }), A(70, -40, { g: -4 }), A(60, 40, { g: -6 }), S(40, { g: -8 }),
+        S(80, { g: -7 }), A(70, -40, { g: -4 }), A(60, 40, { g: -6 }), S(40, { g: -4 }),
+        // the TWIN NEEDLES: a second bare deck out over the valley to a lone pillar, the SERPENT COIL round it (one and a half
+        // turns down a gallery, under itself), and a railed viaduct back to the wall
+        A(60, 80, { g: -2 }), S(20, ground({ g: -1 })),
+        S(150, air('needle', { g: -1, rw: 2.15 })), A(220, 18, air('needle')), A(220, -18, air('needle')), S(60, air('needle')),
+        A(34, -540, air('spiral', { g: -6.5, rw: 2.3 })),
+        S(40, air('viaduct', { g: -1.5 })), A(260, 14, air('viaduct')), A(260, -14, air('viaduct')), S(130, air('viaduct')),
+        S(20, ground({ g: -2 })), A(55, 90, { g: -4 }), S(170, { g: -6 }),
         ...[1, -1, 1, -1].flatMap((d) => [A(20, 176 * d, { g: -7, spires: 1, tag: 'ladder' }), S(40, { g: -12, tag: 'ladder' })]),
         S(30, { g: -5, spires: 0 }), A(90, -40, { g: -3 }), A(110, 40, { g: -2 }),
+        S(60, { g: -3 }), A(70, -55, { tag: 'ledge', dropR: 50, cliffW: 6, g: -4 }), A(60, 70, { tag: 'ledge' }), A(80, -30, { tag: 'ledge', g: -2 }), S(40, { dropR: 0 }),
         S(160, { g: -1 }),
         ...POST]) },
     targets: { bronze: 11000, silver: 22000, gold: 50000 },   // [karst] node dev/driftrig.mjs targets --map=karst --car=ae86,s13,s14,gr86 suggests 11000 / 17500 / 28000 (6 of 16 bot runs finish); silver and gold set over it like Sakura's (whose rig numbers are 13500 / 21500 / 34500)

@@ -807,7 +807,7 @@ export class Road {
     // --- drain covers on the low edge every ~46 m (iron grate in a concrete frame, flush with the tarmac)
     let seed = 1234567 + this.n; const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
     const s0 = this.loop ? this.sLine + 2 : this.iMin * ds, s1 = this.loop ? this.sLine + this.lapLength - 4 : this.iMax * ds;
-    for (let s = s0 + 20; s < s1; s += 40 + rnd() * 14) {
+    for (let s = s0 + 20; s < s1 && this.opts.drains !== false; s += 40 + rnd() * 14) {   // [karst] opts.drains: false (the gutter at the cut wall drains a narrow road)
       const i = Math.round(s / ds); if (this.rw[i] < 3) continue;
       const k = this.curvAt(i), side = Math.abs(this.bank[i]) > 0.01 ? Math.sign(this.bank[i]) : Math.abs(k) > 1 / 300 ? (k > 0 ? -1 : 1) : (rnd() < 0.5 ? -1 : 1);
       if (this.kerbW[side < 0 ? 0 : 1][i] > 0) continue;

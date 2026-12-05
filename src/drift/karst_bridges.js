@@ -161,15 +161,15 @@ export async function buildKarstBridges(level, A, ctx) {
     road.deckEdge(sa, sb, e((sa + sb) / 2) + (lip ? 0.0 : 0));
     return { len: Math.round(sb - sa), piers: np };
   };
-  const needle = tags('needle')[0], via = tags('viaduct')[0], sky = tags('sky')[0];
-  if (needle) out.needle = deck(needle, 'karst:needle', { lip: true, depth: 1.5, pierEvery: 52 });
-  if (via) out.viaduct = deck(via, 'karst:viaduct', { rails: true, depth: 2.0, pierEvery: 44 });
-  if (sky) out.sky = deck(sky, 'karst:sky', { rails: true, depth: 2.2, pierEvery: 60 });
+  // [karst] every deck of each kind (the course has two needles and two viaducts)
+  out.needle = tags('needle').map((R0) => deck(R0, 'karst:needle', { lip: true, depth: 1.5, pierEvery: 52 }));
+  out.viaduct = tags('viaduct').map((R0) => deck(R0, 'karst:viaduct', { rails: true, depth: 2.0, pierEvery: 44 }));
+  out.sky = tags('sky').map((R0) => deck(R0, 'karst:sky', { rails: true, depth: 2.2, pierEvery: 60 }));
 
   // ---------------------------------------------------------------- the coil's and the ledge's edges
   // inside: the rock wall (karst_pillars.js cuts it at rw + curbW); outside: a low stone curb on the coil's first and last
   // stretch, open over the middle; the Hanging Ledge open all the way round
-  for (const [R0, P, curbParts] of [[tags('spiral')[0], level.karstCoil, [[0, 0.28], [0.74, 1]]], [tags('wrap')[0], level.karstWrap, []]]) {
+  for (const { R: R0, P, curb: curbParts } of level.karstCuts || []) {
     if (!R0 || !P) continue;
     const dh = tr.heading(R0.s0 + 20) - tr.heading(R0.s0 + 10), inner = Math.atan2(Math.sin(dh), Math.cos(dh)) > 0 ? 0 : 1, outer = 1 - inner;   // heading rises in a left turn: the inside is the left (sd 0)
     const ia = iOf(R0.s0 - 6), ib = iOf(R0.s1 + 6), cw = P.curbW;
