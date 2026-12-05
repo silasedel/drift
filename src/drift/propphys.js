@@ -171,7 +171,7 @@ export class PropWorld {
     if (!hit) return;
     const n = manifold(car, b, C); if (!n) return;
     let pen = 0, k0 = 0; for (let k = 0; k < n; k++) if (C[k].pen > pen) { pen = C[k].pen; k0 = k; }
-    const c = C[k0]; v.contact(c.px, c.pz, -c.nx, -c.nz, Math.min(pen, 0.5) / 0.9, 0.1, 0.3);
+    const c = C[k0]; v.cSkip = true; v.contact(c.px, c.pz, -c.nx, -c.nz, Math.min(pen, 0.5) / 0.9, 0.1, 0.3); v.cSkip = false;   // [tap] a prop is pushed, not a wall contact for scoring
   }
   _carHit(b, v, j, nx, nz) {
     const dv = j * b.im, mc = v.S.mass, hit = j / mc;

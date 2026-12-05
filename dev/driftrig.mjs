@@ -72,7 +72,7 @@ export class Sim {
       const nx = -(sF * sh + sR * -ch), nz = -(sF * ch + sR * sh), nl = 1 / Math.hypot(nx, 1, nz);
       v.normal = v.normal || [0, 1, 0]; v.normal[0] = nx * nl; v.normal[1] = nl; v.normal[2] = nz * nl;
     } else { for (let i = 0; i < 4; i++) v.wheelGrip[i] = this.grip; }
-    v.lastImpact = 0;
+    v.lastImpact = 0; if (v.clearContacts) v.clearContacts();   // [tap] the step's contact record (as game.js)
     if (VM.edgeRisk && road && this.opt.assist > 0) VM.edgeRisk(v, road, this.track, this.opt); else this.opt.edgeRisk = 0;   // (as game.js)
     v.step(H, inp, null, this.opt);
     if (road) {
@@ -91,7 +91,7 @@ export class Sim {
     }
     if (v.lastImpact > 0.6) { if (!this._inHit) this.hits++; this._inHit = 0.3; } else if (this._inHit) this._inHit = Math.max(0, this._inHit - H);
     if (v.lastImpact > this.maxImpact) this.maxImpact = v.lastImpact;
-    if (this.scoring) this.sc.update(H, v, { onRoad, impact: v.lastImpact, wallDist, active: true });
+    if (this.scoring) this.sc.update(H, v, { onRoad, impact: v.lastImpact, wallDist, contact: v.cl, active: true });   // [tap] contact: the per-part contact record (older code reads impact / wallDist)
     this.onRoad = onRoad; this.wallDist = wallDist; this.t += H;
   }
   // run fn(sim) → input for secs; returns when fn returns null or stop(sim) is true

@@ -267,6 +267,7 @@ const SIDE_FN = /* glsl */`
 `;
 const HEIGHT_FN = CITY_GLSL + VOLC_FN + /* glsl */`
   uniform vec4 uWall;    // k, roughness, micro, floor bump
+  uniform vec4 uDropSoft; // [vine2] opt-in (biome.dropSoft, x = 1 on): far edge of the dropped ground past the cliff foot (m), width of the roll back to the natural hills (m), drop depth over which the flattening fades in (m)
   uniform vec4 uTerr;    // terrace height, ledge fraction, river depth, rim far
   uniform vec4 uMtn;     // freq, amp, seed x, seed y
   uniform vec4 uSpire;   // cell, hmin, hmax, rmin
@@ -352,7 +353,17 @@ const HEIGHT_FN = CITY_GLSL + VOLC_FN + /* glsl */`
       #ifdef TG_VOLC_E
       h = mix(h, min(h, fRoad), k) - dr*k + crag - min(max(v.d - e0 - cw*1.25, 0.0) * 0.08, 6.0) * k;
       #else
+      float hN0 = h;
       h = mix(h, min(h, v.floorY), k) - dr*k + crag - min(max(v.d - e0 - cw*1.25, 0.0) * 0.08, 6.0) * k;
+      if (uDropSoft.x > 0.5) {
+        // [vine2] soft drop (opt-in): the flattening follows the drop's depth instead of switching on at any drop at all (a
+        // drop that ramped out still flattened everything to the road's height, and where it ended the hill came back as one
+        // vertical face), and past the dropped strip the natural hills roll back in over a wide, wandering shoulder instead
+        // of holding the ground flat out to wherever another leg became the nearest one
+        float far0 = e0 + cw * 1.25 + uDropSoft.y + (fbm(wp * 0.011 + 23.0, 3) - 0.5) * uDropSoft.y * 0.8;
+        float keep = smoothstep(0.0, uDropSoft.w, dr) * (1.0 - smoothstep(far0, far0 + uDropSoft.z, v.d));
+        h = mix(hN0, h, keep);
+      }
       #endif
     }
     #ifdef TG_SINK
@@ -666,6 +677,7 @@ export class Terrain {
       uCell: { value: cell }, uOutCell: { value: cell }, uWarp: { value: B.warp ?? 1 },
       uLoop: { value: this.loop || 0 }, uEnds: { value: new THREE.Vector2(tr.length, this.ends ? 1 : 0) },
       uWall: { value: new THREE.Vector4(B.wallK, B.wallRough, B.micro, B.floorBump) },
+      uDropSoft: { value: new THREE.Vector4(...(B.dropSoft || [0, 0, 0, 0])) },   // [vine2] off on every map that does not set it
       uTerr: { value: new THREE.Vector4(B.terraceH, B.terraceLedge, B.riverDepth, B.rimFar ?? 280) },
       uMtn: { value: new THREE.Vector4(B.mtnFreq, B.mtnAmp, B.mtnSeed[0], B.mtnSeed[1]) },
       uSpire: { value: new THREE.Vector4(B.spireCell, B.spireH[0], B.spireH[1], B.spireR[0]) }, uSpireR: { value: B.spireR[1] },
