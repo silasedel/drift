@@ -9,6 +9,7 @@ import { crownOf } from '../run/scatter.js';
 import { dressLot } from './dress_lot.js';
 import { dressRing } from './dress_ring.js';
 import { dressCircuit } from './dress_circuit.js';
+import { dressOutback, outbackAvoid } from './dress_outback.js';   // [outback]
 import { dressHarbor } from './dress_harbor.js';
 import { dressAirfield } from './dress_airfield.js';
 import { dressCity } from './dress_city.js';
@@ -64,7 +65,7 @@ const NATURE = {
       [9, [['juniper', 1]]],
     ],
     standJitter: 0.3, spacing: { juniper: 3.4 },
-    forest: { base: 0.05, mask: 0.05, near: 0.06, farT: 460, minNy: 0.9, steepNy: 0.88 }, heavyAt: 4000, lodK: 1.0,
+    forest: { base: 0.05, mask: 0.05, near: 0.06, farT: 460, minNy: 0.9, steepNy: 0.88 }, heavyAt: 4500, lodK: 1.0,
     leafTint: { juniper: [0.5, 0.56, 0.4] },
     bush: null,
     grass: { tint: [0.98, 0.86, 0.7], dry: [1.08, 0.94, 0.76], vary: 0.18, verge: 0.3, field: 0.1, band: 30, kinds: [['seed', 4], ['tuft', 0.8]] },   // [rr] sparse sun-bleached bunchgrass
@@ -80,6 +81,17 @@ NATURE.cota = { ...NATURE.circuit, forest: { ...NATURE.circuit.forest, base: 0.0
   bush: { ...NATURE.circuit.bush, rate: 0.25 }, grass: { ...NATURE.circuit.grass, tint: [1.3, 1.08, 0.55], dry: [1.35, 1.12, 0.6] } };
 // [td] Airfield: dry grass all round the pad, nothing on it (the pad is 108 m either side of the centre line), almost no trees
 NATURE.airfield = { ...NATURE.cota, stands: NATURE.circuit.stands, leafTint: null, forest: { ...NATURE.circuit.forest, base: 0.04, mask: 0.85 }, keepOut: 178, bushClear: 172, noInfield: false, bush: { ...NATURE.circuit.bush, rate: 0.2 }, grass: { ...NATURE.circuit.grass, tint: [1.3, 1.08, 0.55], dry: [1.35, 1.12, 0.6], field: 0.6, band: 60, minClear: 112 } };
+// [outback] Mount Koora: dry open woodland of gum trees on the mountain, golden grass, red earth
+NATURE.outback = { ...NATURE.cota, noInfield: false, keepOut: 13, bushClear: 9, avoid: outbackAvoid,
+  // three gum forms (procedural, bl_gum_trees.py): ghost gums and mallee on the upper slopes, broad red gums low down and in the hollows
+  stands: [[-0.25, [['gum_b', 2.5], ['gum_a', 1]]], [0.3, [['gum_a', 3], ['gum_c', 1.6], ['gum_b', 1]]], [9, [['gum_c', 2.6], ['gum_a', 1.4]]]],
+  standJitter: 0.35, spacing: { gum_a: 3.2, gum_b: 4.6, gum_c: 2.6, gum_dead: 3.5 }, heavyAt: 4500, leafTint: { gum_a: [0.84, 0.88, 0.76], gum_b: [0.78, 0.82, 0.7], gum_c: [0.86, 0.88, 0.76] },   // dusty olive-grey, the crowns darker inside
+  forest: { base: 0.05, mask: 0.8, near: 0.03, farT: 620, minNy: 0.62, steepNy: 0.48, patch: 3.2 },   // dense clumps (crowns overlapping) and open clearings
+  // young saplings to a few huge old gums (most mid-aged), a lean on every trunk, one dead stag in ~14
+  treeScale: (r, name) => { const u = r.next(); return u < 0.22 ? 0.38 + r.next() * 0.22 : u < 0.9 ? 0.62 + r.next() * 0.5 : 1.2 + r.next() * 0.45; },
+  lean: 0.09, stag: { name: 'gum_dead', rate: 0.07 },
+  bush: { ...NATURE.circuit.bush, rate: 0.35, tints: [[0.7, 0.72, 0.64], [0.8, 0.77, 0.64], [0.64, 0.68, 0.6], [0.86, 0.8, 0.64]], dry: 0.6, fern: 0 },   // saltbush grey-green and dry scrub
+  grass: { ...NATURE.circuit.grass, tint: [1.16, 1.06, 0.78], dry: [1.24, 1.12, 0.84], field: 0.5, band: 34 } };   // pale straw / khaki
 // [isl] Coastal Cliffs: open dry grassland on the cliff top, wind-shaped live oaks in groves, coyote brush, lichen-grey boulders.
 // [cc] Big Sur / PCH: the hillside above the road is coastal sage scrub (grey-green and olive bushes in drifts over golden
 // grass), Mexican fan palms in loose groves (dress_coast.js adds the roadside ones and those round the houses), a few dark live oaks
@@ -348,7 +360,7 @@ export async function dressRoadside(level, A, progress) {
   const wide = { range: 1e7, back: 1e7, maxInst: 900 };             // tree meshes: picked by true camera distance from the whole map
   if (N && N.stands) {
     // ---- forest: real meshes within `lod` metres of the camera, baked impostors of the same trees beyond and on the far slopes
-    const names = [...new Set(N.stands.flatMap(([, l]) => l.map(([n]) => n)))], entries = [];
+    const names = [...new Set([...N.stands.flatMap(([, l]) => l.map(([n]) => n)), ...(N.stag ? [N.stag.name] : [])])], entries = [];   // [outback] + the dead stag
     for (const n of names) {
       const parts = await source(A, n, SRC); if (!parts.length) continue;
       const lt = (N.leafTint && N.leafTint[n]) || LEAF_TINT[n];   // [isl]
@@ -368,7 +380,7 @@ export async function dressRoadside(level, A, progress) {
       const a = Math.abs(tt), rt = railT(ss);
       if (a < rt + 3.5 || inRiver(ss, tt)) return;
       const p = at(ss, tt), f = terrain.mask(p.x, p.z, 1), cl = noise(p.x * 0.012 + 31, p.z * 0.012);
-      let prob = (F.base + F.mask * f) * Math.min(1, Math.max(0, (cl + 0.5) / 0.6));
+      let prob = (F.base + F.mask * f) * Math.pow(Math.min(1, Math.max(0, (cl + 0.5) / 0.6)), F.patch ?? 1);   // [outback] F.patch > 1: clumps and clearings
       if (a < rt + 24) prob = Math.max(prob, F.near);               // a loose line of trees close to the road
       if (rng.next() > prob * dens) return;
       const cr = clearance(p.x, p.z, 40); if (cr < (N.keepOut ?? railOff + 3.3) || (N.noInfield && inside(p.x, p.z))) return;   // off every leg of the road, trunk well behind the barrier
@@ -379,14 +391,16 @@ export async function dressRoadside(level, A, progress) {
       if (perched(p.x, p.z, y, 1.1)) return;                          // [coll] no trunk on a cliff lip
       if (N.treeTop && y > N.treeTop + noise(p.x * 0.006, p.z * 0.006) * 45) return;   // [isl] the forest stops below the bare ash slopes
       if (level.waterY && y < level.waterY(p.x, p.z, ss) + 0.4) return;
-      const name = pick(standOf(p.x, p.z), rng.next()), sc = 0.62 + rng.next() * 0.52, tv = 0.82 + rng.next() * 0.3, yaw = rng.next() * 6.283, sy = 0.92 + rng.next() * 0.18;
+      let name = pick(standOf(p.x, p.z), rng.next()), sc = N.treeScale ? N.treeScale(rng, name) : 0.62 + rng.next() * 0.52, tv = 0.82 + rng.next() * 0.3, yaw = rng.next() * 6.283, sy = 0.92 + rng.next() * 0.18;   // [outback] N.treeScale: a map's own age spread
+      if (N.stag && rng.next() < N.stag.rate) { name = N.stag.name; sc *= 0.9; }   // [outback] dead stags among the living
+      const rot = N.lean ? new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(Math.cos(yaw), 0, Math.sin(yaw)), (rng.next() - 0.5) * 2 * N.lean) : null;   // [outback] trunks lean
       if (N.avoid && N.avoid(level, p.x, p.z)) return;                                                      // [sak]
       if (N.spacing) {                                                                                        // [sak] crowns of different kinds never interpenetrate
         const r = (N.spacing[name] || 3.5) * sc, gx = Math.floor(p.x / 10), gz = Math.floor(p.z / 10);
         for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) for (const o of spGrid.get((gx + i) + ',' + (gz + j)) || []) { const d = Math.hypot(o.x - p.x, o.z - p.z), need = (o.r + r) * (o.name === name ? 0.55 : 1.0); if (d < need) return; }
         const key = gx + ',' + gz; if (!spGrid.has(key)) spGrid.set(key, []); spGrid.get(key).push({ x: p.x, z: p.z, r, name });
       }
-      recs.push({ name, ss, x: p.x, y, z: p.z, yaw, sc, tv, sy });
+      recs.push({ name, ss, x: p.x, y, z: p.z, yaw, sc, tv, sy, rot });
       if (cr < railOff + 8) solids.push({ x: p.x, z: p.z, r: 0.35 * sc });
     };
     const gF = 7.5 / Math.sqrt(Math.min(1.3, Math.max(0.4, q)));     // fine enough to find the ledges on the walls
@@ -405,9 +419,9 @@ export async function dressRoadside(level, A, progress) {
     // every tree exists twice: the real mesh inside the mesh range of the camera, its baked impostor beyond (handed over in the shader)
     for (const r of recs) {
       const hv = heavy(r.name), L = hv ? lodHT : lodT, sink = (r.name.startsWith('pine') ? 1.0 : 0.25) * r.sc;   // the scanned pines flare out at the root: bury the flare
-      await put(r.name, r.ss, r.x, r.z, r.yaw, r.sc, { y: r.y, sink, tint: r.tv, sy: r.sy, ...wide, dist: [0, L + 26], fx: hv ? fxTH : fxT, clear: railOff + 3.3 });
+      await put(r.name, r.ss, r.x, r.z, r.yaw, r.sc, { y: r.y, sink, tint: r.tv, sy: r.sy, ...wide, dist: [0, L + 26], fx: hv ? fxTH : fxT, clear: railOff + 3.3, rot: r.rot });
       if (imp && impGeo[r.name]) scatter.addRock('imp:' + r.name, { ...impGeo[r.name], material: hv ? impH : impM }, r.ss, r.x, r.y - sink, r.z, r.yaw, r.sc, white(r.tv * IMPK * (r.name.startsWith('pine') ? IMPK_PINE : r.name.startsWith('cherry') ? IMPK_BLOSSOM : 1)), null, 0,
-        { range: 1e7, back: 1e7, cast: false, sy: r.sy, fx: popFx(fxImp(L)), dist: [L - 62, treeRange + 10] });
+        { range: 1e7, back: 1e7, cast: false, sy: r.sy, fx: popFx(fxImp(L)), dist: [L - 62, treeRange + 10], rot: r.rot });
     }
   }
   if (N && (N.bush || N.saplings)) {
@@ -709,5 +723,6 @@ export async function dressRoadside(level, A, progress) {
   if (id === 'pg') { try { await dressPG(level, A); } catch (e) { console.warn('[pg] dressing failed', e); } }   // [pg]
   if (id === 'vine') { try { await dressVine(level, A); } catch (e) { console.warn('[vine] dressing failed', e); } }   // [vine]
   if (id === 'circuit' || id === 'cota') await dressCircuit(level, A, put, at, rng, { clearance, railOff });   // [nat]
+  if (id === 'outback') await dressOutback(level, A, put, at, rng, { clearance, railOff });   // [outback]
 }
 const _n = new THREE.Vector3(), _pq = {};

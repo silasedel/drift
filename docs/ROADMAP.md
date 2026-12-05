@@ -67,6 +67,14 @@ delivered:
   Near that same end, a crawling car can roll onto the real rock beside the crest. Test with `dev/damtest.js`, run through
   `dev/run_page.mjs`.
 
+- **Mount Koora Circuit** (`[outback]`, Dec 5): the third circuit (Australian mountain circuit, `maps_outback.js`,
+  `dress_outback.js`). Medal targets are scaled from the drift bot's ratio against Skyreach; `lapRef` (reference lap
+  times for lap-paid circuits) is estimated from the tidy-driver rig. Gum trees are procedural (`bl_gum_trees.py`): a
+  real scanned eucalypt would look better close up if one turns up.
+  Refinement (Dec 5): a massif with drops beside the climb and descent, a summit and an escarpment over the top
+  (terrain.js side.flanks / side.peaks / rough channel), irregular woodland (dress.js F.patch, N.treeScale, N.lean, N.stag),
+  camps, spinifex. Not done from the review: painted run-off, crowds, a footbridge on the top section.
+
 ## Not built yet (the user's ideas)
 
 - More Sakura Pass features: a torii gate run, a snow-shed tunnel and a lantern section.

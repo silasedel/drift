@@ -26,7 +26,7 @@ const MAP_GROUPS = [
   { k: 'MEDIUM', maps: ['heights', { id: 'coast', name: 'COASTAL CLIFFS', sub: 'Sunset coast road' }] },
   { k: 'HARD', maps: ['redrock', { id: 'city', name: 'NIGHT CITY', sub: 'Downtown at night' }] },
   { k: 'EXTREME', maps: [{ id: 'sakura', name: 'SAKURA PASS', sub: 'Cherry-blossom touge' }, { id: 'island', name: 'VOLCANO ISLAND', sub: 'Lava fields, sea cliffs' }] },
-  { k: 'CIRCUIT', maps: ['circuit', { id: 'cota', name: 'LONE STAR CIRCUIT', sub: 'Texas GP circuit' }] },
+  { k: 'CIRCUIT', maps: ['circuit', { id: 'cota', name: 'LONE STAR CIRCUIT', sub: 'Texas GP circuit' }, 'outback'] },   // [outback]
 ];
 // what each difficulty means, in one line (map select)
 const DIFF_TEXT = {
@@ -918,7 +918,7 @@ export class Menus {
     const byId = new Map(maps.map((m) => [m.id, m])), cols = [];
     for (const G of MAP_GROUPS) { const list = G.maps.map((x) => (typeof x === 'string' ? byId.get(x) : byId.get(x.id) || { ...x, wip: true })).filter(Boolean); if (list.length) cols.push({ k: G.k, list }); }
     for (const m of maps) if (!HIDDEN_MAPS.has(m.id) && !cols.some((c) => c.list.includes(m))) cols.push({ k: String(m.difficulty || 'MORE').toUpperCase(), list: [m] });   // anything new not placed yet
-    const colEl = {}; for (const c of cols) { const el = h('div', 'mp-col', row); colEl[c.k] = el; for (const m of c.list) m._col = el; }
+    const colEl = {}; for (const c of cols) { const el = h('div', 'mp-col' + (c.list.length > 2 ? ' tri' : ''), row);   /* [outback] three maps: compact cards */ colEl[c.k] = el; for (const m of c.list) m._col = el; }
     let sel = maps.find((m) => m.id === g.save.map) || maps[0];
     const startBtn = null;   // [lead] each card has its own PLAY button
     const garageBtn = this.b(foot, `<b>GARAGE</b><small>${car ? esc(car.name) : ''}</small>`, () => this.push(() => this.garagePage()), 'big two');

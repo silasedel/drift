@@ -68,6 +68,14 @@ Object.assign(TEX_SETS, {
   mud_cracked: { tile: 3.5, px: 1024, h: true },   // cracked clay of the wash floors (mud_cracked_dry_03)
   desert_gravel: { tile: 2.4, px: 1024, h: true },   // coarse grey-tan grit, road shoulders (rock_04)
 });
+// [outback] Mount Koora layer sets (tools/env/scripts/build_outback_tex.py, Poly Haven scans, CC0)
+Object.assign(TEX_SETS, {
+  red_earth: { tile: 3.2, px: 1024, h: true },   // red laterite soil with ironstone gravel (red_laterite_soil_stones)
+  red_dust: { tile: 3.6, px: 1024, h: true },   // fine red bulldust (red_sand)
+  gold_grass: { tile: 3.0, px: 1024, h: true },   // sun-cured dry grass over stony ground (aerial_grass_rock, graded to gold)
+  koora_cliff: { tile: 8, px: 1024, h: true },   // weathered grey-buff sandstone with ochre bands and seep streaks (navajo_cliff regraded)
+  koora_scree: { tile: 3.4, px: 1024, h: true },   // grey-brown sandstone rubble (scree_red regraded)
+});
 
 const texLoader = new THREE.TextureLoader();
 const baseTex = new Map();   // url → Promise<Texture | null>
@@ -442,6 +450,18 @@ PROPS.push(
   {"name": "jp_oldhouse", "size": [15.2, 8.29, 10.71], "tris": 4499, "tags": ["sakura", "building"], "alpha": "test", "kb": 693, "credit": "dae-final-assignment-milestone-house (MainHouse_01_geo.fbx, weathered two-storey house; materials sharing a texture merged) (user download, licensed by the user)"},
 );
 // [gapB]-END
+// [outback]-BEGIN Mount Koora Circuit: procedural gum trees and Poly Haven rocks (tools/env/scripts/register_outback_props.py)
+PROPS.push(
+  {"name": "gum_a", "size": [12.4, 17.36, 9.46], "tris": 3392, "tags": ["outback", "tree"], "kb": 2032, "credit": "gum tree, ghost gum form (procedural: tools/env/scripts/bl_gum_trees.py; bark: Poly Haven bark_bluegum (CC0), recoloured; leaves painted (build_outback_tex.py))", "note": "leaf cards: material leaves, alpha-tested"},
+  {"name": "gum_b", "size": [13.3, 11.37, 14.42], "tris": 4186, "tags": ["outback", "tree"], "kb": 2078, "credit": "gum tree, river red gum form (procedural: bl_gum_trees.py; bark: Poly Haven bark_bluegum (CC0), recoloured; leaves painted (build_outback_tex.py))", "note": "leaf cards: material leaves, alpha-tested"},
+  {"name": "gum_c", "size": [6.93, 9.48, 7.29], "tris": 3030, "tags": ["outback", "tree"], "kb": 2007, "credit": "gum tree, multi-stem mallee form (procedural: bl_gum_trees.py; bark: Poly Haven bark_bluegum (CC0), recoloured; leaves painted (build_outback_tex.py))", "note": "leaf cards: material leaves, alpha-tested"},
+  {"name": "gum_dead", "size": [7.98, 14.23, 5.83], "tris": 668, "tags": ["outback", "tree"], "kb": 719, "credit": "dead gum stag (procedural: bl_gum_trees.py; bark: Poly Haven bark_bluegum (CC0), recoloured; leaves painted (build_outback_tex.py))"},
+  {"name": "koora_boulder", "size": [2.52, 1.9, 2.49], "tris": 2399, "tags": ["outback", "rock"], "kb": 524, "credit": "namaqualand_boulder_04 - Poly Haven (CC0), decimated (bl_outback_rocks.py)"},
+  {"name": "koora_slab", "size": [2.51, 0.88, 1.24], "tris": 1598, "tags": ["outback", "rock"], "kb": 622, "credit": "namaqualand_boulder_02 - Poly Haven (CC0), decimated (bl_outback_rocks.py)"},
+  {"name": "koora_outcrop", "size": [20.21, 7.19, 6.61], "tris": 6999, "tags": ["outback", "rock"], "kb": 732, "credit": "namaqualand_cliff_02 - Poly Haven (CC0), decimated (bl_outback_rocks.py)"},
+  {"name": "koora_log", "size": [4.04, 1.05, 1.03], "tris": 1500, "tags": ["outback", "rock"], "kb": 645, "credit": "dead_tree_trunk_02 - Poly Haven (CC0), decimated (bl_outback_rocks.py)"},
+);
+// [outback]-END
 const propIndex = new Map(PROPS.map((p) => [p.name, p]));
 
 /** → [{ name, size:[x,y,z] (m), tris, tags, kb, credit, and when relevant: lod (name of the cheap far version),

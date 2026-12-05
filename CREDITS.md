@@ -195,3 +195,11 @@ markings and textures (`tools/driver/racer_build.py`); the formula car's driver 
 - Grape canopy atlas `vine_leaf_col.png` / `vine_leaf_nrm.jpg`: composited from ambientCG `LeafSet010` (CC0) leaves, plus generated grapes, vine stocks, soil and post wood.
 - `public/drift/props/vine_barrel.glb`: the user's library model "Barrel 2 - Closed Wooden Wine Barrel" (Southline Models/Barrels; Sketchfab download wooden-wine-barrel.zip, no license file in the zip), textures reduced to 1k; source copied to `source-models/vine/`.
 - Cypresses, olive trees, hay bales, buildings, the bridge and the aqueduct are procedural.
+
+## Mount Koora Circuit (Dec 5) [outback]
+
+All CC0 from Poly Haven (polyhaven.com), downloaded Dec 5 2026; build scripts in `tools/env/scripts`.
+- Ground layers `red_earth`, `red_dust`, `gold_grass` (`build_outback_tex.py`): red_laterite_soil_stones, red_sand, aerial_grass_rock, recoloured.
+- Gum trees `gum_a`, `gum_b`, `gum_c` and the dead stag `gum_dead`: procedural (`bl_gum_trees.py`); bark from bark_bluegum, recoloured; leaf sprays painted by `build_outback_tex.py`.
+- Rocks and logs `koora_outcrop`, `koora_boulder`, `koora_slab`, `koora_log` (`bl_outback_rocks.py`): namaqualand_cliff_02, namaqualand_boulder_04, namaqualand_boulder_02, dead_tree_trunk_02, decimated.
+- Sky `public/drift/art/sky_outback.jpg`: qwantani_late_afternoon_puresky (tonemapped JPG), sun moved to the centre column.

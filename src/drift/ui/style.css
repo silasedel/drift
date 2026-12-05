@@ -1447,3 +1447,10 @@ body:has(.fm-loading:not(.out)) .mp-tags { visibility: hidden; }
 .fm-b.two small { max-width: none; overflow: visible; text-overflow: clip; }
 /* [ui] car cards: room for a third line, so the longest names (Aventador SVJ 63 Roadster) are never cut */
 .cg-name { -webkit-line-clamp: 3; }
+/* [outback] a column of three maps (CIRCUIT): compact cards, the name on one line, no subtitle or best row */
+.mp-col.tri { gap: 0.4rem; }
+.mp-col.tri .mp-in { padding: 0.35rem 0.6rem 0.45rem; }
+.mp-col.tri .mp-name { font-size: 1.0rem; height: auto; white-space: nowrap; }
+.mp-col.tri .mp-sub, .mp-col.tri .mp-best { display: none; }
+.mp-col.tri .mp-meta { margin-top: 0.1rem; }
+.mp-col.tri .mp-play { padding-top: 0.3rem; padding-bottom: 0.3rem; margin-top: 0.3rem; }

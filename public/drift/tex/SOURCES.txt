@@ -54,3 +54,7 @@ vine_cypress2_col.png / _nrm.jpg  512px card <- generated (fine scale-leaf spray
 vine_olive_col.png / _nrm.jpg    512px card <- generated (narrow lanceolate leaves, dark tops, silver undersides) [olive foliage]
 vine_flowers2_col.png  1024x256, 8 cells <- generated (single stems: poppies / chamomile / yellow / violet, a few blades) [verge wildflowers]
 vine_edge_col.png     1024x128 <- generated (dust and grit, crumbled edge alpha) [road edge wear, also used on the Proving Ground]
+Mount Koora layer sets [outback] (tools/env/scripts/build_outback_tex.py; Poly Haven, CC0, downloaded Dec 5 2026 from polyhaven.com):
+red_earth      1024px  tile 3.2 m  <- Poly Haven red_laterite_soil_stones, graded darker  [red laterite with ironstone gravel]
+red_dust       1024px  tile 3.6 m  <- Poly Haven red_sand  [fine red bulldust: cover / litter]
+gold_grass     1024px  tile 3.0 m  <- Poly Haven aerial_grass_rock, graded to sun-cured gold  [dry grass over stony ground]
