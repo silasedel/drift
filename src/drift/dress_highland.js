@@ -53,7 +53,8 @@ export async function dressHighland(level, A) {
   try { stats.groves = await buildGroves(level, A, lochY); } catch (e) { console.warn('[highland] groves', e); }
   try { stats.boulders = await buildBoulders(level, A, lochY); } catch (e) { console.warn('[highland] boulders', e); }
   try { if (stats.castle) stats.castle.rocks = await castleRocks(level, A, stats.castle, lochY); } catch (e) { console.warn('[highland] islet rocks', e); }
-  try { stats.ranges = !!farMountains(level, { foot: 320, peak: 1250, tree: 160, snow: 1e6, forest: 0x2b2a20, forest2: 0x3a3524, meadow: 0x4f5032, rock: 0x4e5054, air: 2400, seed: 5.3 }); } catch (e) { console.warn('[highland] ranges', e); }
+  try { stats.ranges = !!farMountains(level, { foot: 320, peak: 1250, tree: 160, snow: 1e6, forest: 0x1f2618, forest2: 0x302a20, meadow: 0x3f3e29, rock: 0x4c4e50, rock2: 0x36383a, seed: 5.3, strata: 0, mottle: [0x3a2c2c, 0x2f3a22, 260],
+    fog: 1, rect: true, shore: Number.isFinite(lochY) ? { y: lochY, band: 5 } : null, mirror: Number.isFinite(lochY) ? { y: lochY } : null }); } catch (e) { console.warn('[highland] ranges', e); }   // [bgv2] the far shores in the map's own air (fog: 1), a wet line at the water
   try { stats.fog = hillFog(level); } catch (e) { console.warn('[highland] hill fog', e); }
   try { stats.signs = ukSigns(level); } catch (e) { console.warn('[highland] signs', e); }
   try { stats.lochans = lochans(level, lochY); } catch (e) { console.warn('[highland] lochans', e); }

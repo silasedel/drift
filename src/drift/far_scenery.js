@@ -7,7 +7,9 @@
 import * as THREE from 'three';
 import { chainCompile } from '../run/atmos.js';
 import { hash } from './dress_kit.js';
+import { setFarMirror } from '../run/water.js';   // [bgv2]
 
+const glc = (h) => { const c = new THREE.Color(h); return `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`; };   // [bgv2] a colour as linear GLSL
 const sm = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
 // smooth value noise (2D), and ridged fractal of it
 function vnoise(x, z) {
@@ -28,16 +30,23 @@ export function farMountains(level, o = {}) {
   const T = level.terrain, tr = level.track; if (!T) return null;
   const cx = T.ox + T.sx / 2, cz = T.oz + T.sz / 2, seed = o.seed ?? 3.7;
   const R0 = Math.hypot(T.sx, T.sz) / 2 * (o.inner ?? 0.92), R1 = o.r1 ?? 8600;
+  const NA = o.na ?? 720;
+  // [bgv2] o.rect: the ranges start at the baked ground's own rectangular edge in every direction (a circle left wedges of
+  // the clipmap's clamped edge rows, a striped plain, between the terrain and the ranges at the middle of each side, and cut
+  // into the terrain at its corners). Pair it with the terrain's edgeSink so the ground past the edge falls away under them.
+  const Rin = new Float32Array(NA).fill(R0);
+  if (o.rect) for (let i = 0; i < NA; i++) { const a = i / NA * Math.PI * 2, c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a)); Rin[i] = Math.min(c > 1e-6 ? T.sx / 2 / c : 1e9, s > 1e-6 ? T.sz / 2 / s : 1e9) * (o.rect === true ? 0.985 : o.rect); }
+  const rAt = (i, r) => Rin[i] + (r - R0) / (R1 - R0) * (R1 - Rin[i]);   // ring radius r (between R0 and R1) at angle i
   // the ground the ranges rise from: the terrain's own rim height where it ends (sampled round the edge, smoothed)
-  const NA = o.na ?? 720, rim = new Float32Array(NA);
-  for (let i = 0; i < NA; i++) { const a = i / NA * Math.PI * 2, r = R0 * 0.98; let y = 0, k = 0; for (const f of [0.9, 0.95, 1.0]) { const x = cx + Math.cos(a) * r * f, z = cz + Math.sin(a) * r * f; const h = T.height(x, z); if (Number.isFinite(h)) { y += h; k++; } } rim[i] = k ? y / k : tr.bounds ? tr.bounds.minY : 0; }
+  const rim = new Float32Array(NA);
+  for (let i = 0; i < NA; i++) { const a = i / NA * Math.PI * 2, r = Rin[i] * 0.98; let y = 0, k = 0; for (const f of [0.9, 0.95, 1.0]) { const x = cx + Math.cos(a) * r * f, z = cz + Math.sin(a) * r * f; const h = T.height(x, z); if (Number.isFinite(h)) { y += h; k++; } } rim[i] = k ? y / k : tr.bounds ? tr.bounds.minY : 0; }
   const rimS = new Float32Array(NA); for (let i = 0; i < NA; i++) { let s = 0; for (let k = -12; k <= 12; k++) s += rim[(i + k + NA) % NA]; rimS[i] = s / 25; }
   const base = (o.base ?? Math.min(...rimS)) - 20;
   const radii = []; for (let r = R0; r < R1; r *= 1.026) radii.push(r); radii.push(R1);
   const NR = radii.length, foot = o.foot ?? 260, peak = o.peak ?? 1500, kS = 1 / 2400;
-  const H = (a, r, i) => {
-    const x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r, kx = x * kS + seed, kz = z * kS - seed;
-    const d = (r - R0) / (R1 - R0);                                         // 0 at the terrain's edge, 1 at the far ring
+  const H = (a, r0, i) => {
+    const r = rAt(i, r0), x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r, kx = x * kS + seed, kz = z * kS - seed;
+    const d = (r0 - R0) / (R1 - R0);                                         // 0 at the terrain's edge, 1 at the far ring
     // envelope: foothills first, the high range from ~35 % out, ridges in rows (valleys between) across it
     const env = foot * sm(0.0, 0.12, d) + (peak - foot) * sm(0.36, 0.76, d) * (0.55 + 0.45 * fbm(kx * 0.35 + 4, kz * 0.35));
     const row = 0.72 + 0.28 * Math.cos(d * Math.PI * 6 + fbm(kx * 0.6, kz * 0.6) * 4);
@@ -45,13 +54,13 @@ export function farMountains(level, o = {}) {
     if (o.clear) for (const [a0, a1, k] of o.clear) { const da = Math.abs(((a - (a0 + a1) / 2 + Math.PI * 3) % (Math.PI * 2)) - Math.PI), w = (a1 - a0) / 2; rel *= 1 - (k ?? 0.6) * (1 - sm(w * 0.6, w * 1.2, da)) * (1 - sm(0.4, 0.8, d)); }
     if (rel > peak * 0.9) rel = peak * 0.9 + (rel - peak * 0.9) * 0.5;      // the highest summits rounded off
     // the inner edge sinks to the terrain's own rim so the ranges grow out of the map's ground, no seam or step
-    const y0 = rimS[i] - 6 + (base - rimS[i]) * sm(0.0, 0.06, d);
+    const y0 = (o.rect ? Math.min(rim[i], rimS[i]) : rimS[i]) - 6 + (base - rimS[i]) * sm(0.0, 0.06, d);
     return y0 + rel * sm(0.0, 0.04, d);
   };
   const pos = new Float32Array(NA * NR * 3), col = new Float32Array(NA * NR * 3), idx = [], hs = new Float32Array(NA * NR);
   for (let j = 0; j < NR; j++) for (let i = 0; i < NA; i++) hs[j * NA + i] = H(i / NA * Math.PI * 2, radii[j], i);
   { const t = hs.slice(); for (let j = 1; j < NR - 1; j++) for (let i = 0; i < NA; i++) { let a = 0; for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) a += t[(j + dj) * NA + (i + di + NA) % NA] * (dj || di ? 1 : 4); hs[j * NA + i] = a / 12; } }   // no needles: one soft pass
-  for (let j = 0; j < NR; j++) for (let i = 0; i < NA; i++) { const a = i / NA * Math.PI * 2, r = radii[j]; pos.set([cx + Math.cos(a) * r, hs[j * NA + i], cz + Math.sin(a) * r], (j * NA + i) * 3); if (j) { const i1 = (i + 1) % NA, A0 = (j - 1) * NA + i, B0 = (j - 1) * NA + i1, C0 = j * NA + i, D0 = j * NA + i1; idx.push(A0, B0, C0, B0, D0, C0); } }
+  for (let j = 0; j < NR; j++) for (let i = 0; i < NA; i++) { const a = i / NA * Math.PI * 2, r = rAt(i, radii[j]); pos.set([cx + Math.cos(a) * r, hs[j * NA + i], cz + Math.sin(a) * r], (j * NA + i) * 3); if (j) { const i1 = (i + 1) % NA, A0 = (j - 1) * NA + i, B0 = (j - 1) * NA + i1, C0 = j * NA + i, D0 = j * NA + i1; idx.push(A0, B0, C0, B0, D0, C0); } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
   // vertex colors: forest below the tree line, alpine meadow above it, rock on the steep faces and the high ground, snow above
   // the snow line on the gentler slopes (it drifts lower in the gullies), scree at the foot of the rock
@@ -80,7 +89,10 @@ export function farMountains(level, o = {}) {
       // detail the low-poly faces: rock strata and gullies (darker streaks down the fall line), patchy forest
       .replace('#include <color_fragment>', `#include <color_fragment>
         { float n = fsN(vFW.xz * 0.012) * 0.6 + fsN(vFW.xz * 0.05) * 0.4; float strata = fsN(vec2(vFW.y * 0.06, (vFW.x + vFW.z) * 0.002));
-          diffuseColor.rgb *= 0.82 + 0.3 * n; diffuseColor.rgb *= 0.92 + 0.12 * strata; }`)
+          diffuseColor.rgb *= 0.82 + 0.3 * n; diffuseColor.rgb *= ${(1 - 0.08 * (o.strata ?? 1)).toFixed(3)} + ${(0.12 * (o.strata ?? 1)).toFixed(3)} * strata;
+          ${o.mottle ? `{ float m1 = fsN(vFW.xz * ${(1 / o.mottle[2]).toFixed(5)} + 11.0) * 0.65 + fsN(vFW.xz * ${(3.1 / o.mottle[2]).toFixed(5)} - 4.0) * 0.35;
+            diffuseColor.rgb = mix(diffuseColor.rgb, ${glc(o.mottle[0])}, smoothstep(0.55, 0.75, m1) * 0.7);
+            diffuseColor.rgb = mix(diffuseColor.rgb, ${glc(o.mottle[1])}, smoothstep(0.45, 0.25, m1) * 0.6); }` : ''} }`)   // [bgv2] o.strata 0..1 (contour bands; they read as a relief map), o.mottle [colA, colB, metres]: patchy cover
       // [polishN] o.bump: ridges, spurs and gullies lit by the sun instead of smooth low-poly blobs: a ridged height field
       // (three octaves, ~600 / 180 / 60 m) differenced in world x / z, bent into the normal and shading the crests lighter
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
@@ -91,10 +103,20 @@ export function farMountains(level, o = {}) {
           vec3 gW = vec3(-(hx - h0) / e, 0.0, -(hz - h0) / e) * 90.0 * k;
           normal = normalize(normal + (viewMatrix * vec4(gW, 0.0)).xyz);
           diffuseColor.rgb *= 0.86 + 0.24 * h0 / 1.63; }` : ''}`)
-      .replace('gl_FragColor.rgb = mix(gl_FragColor.rgb, atF.rgb, atF.a);', `{ float vd = length(vAtW - cameraPosition);
+      // [bgv2] o.shore { y, band }: a dark wet line where the ranges go into the water (weed and wet rock, a few metres tall)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        ${o.shore ? `{ float sy = vFW.y - ${(+o.shore.y).toFixed(2)}; float wl = (1.0 - smoothstep(0.0, ${(o.shore.band ?? 4).toFixed(2)}, sy)) * step(-3.0, sy);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.045, 0.04, 0.03), wl * 0.85); }` : ''}`)
+      // [bgv2] o.fog k: the map's own atmosphere (atmos.js atFog: height fog, mist layer, sun in-scatter, the sky photo's horizon
+      // colour) at k x its amount, like every other material on the map; without it, the ranges' own haze (air / airMax / mistTop)
+      .replace('gl_FragColor.rgb = mix(gl_FragColor.rgb, atF.rgb, atF.a);', o.fog ? `gl_FragColor.rgb = mix(gl_FragColor.rgb, atF.rgb, clamp(atF.a * ${(+o.fog).toFixed(3)}, 0.0, 0.97));` : `{ float vd = length(vAtW - cameraPosition);
           float va = (1.0 - exp(-vd / ${air.toFixed(1)})) * ${airMax.toFixed(3)}, vm = (1.0 - smoothstep(${(base - 40).toFixed(1)}, ${mistTop.toFixed(1)}, vAtW.y)) * 0.6;
           gl_FragColor.rgb = mix(gl_FragColor.rgb, atF.rgb, clamp(max(va, vm), 0.0, 0.95)); }`);
-  }, 'gapc-mtn' + (o.bump ? '-b' + o.bump : ''));
+  }, 'gapc-mtn' + (o.bump ? '-b' + o.bump : '') + (o.fog ? '-f' + o.fog : '') + (o.shore ? '-s' + o.shore.y : '') + '-st' + (o.strata ?? 1) + (o.mottle ? '-m' + o.mottle.join('.') : ''));
+  // [bgv2] o.mirror { y }: the sea / loch at height y mirrors the ranges (water.js setFarMirror): per angle, the point of the
+  // ranges that stands highest over the water as seen from the map's centre
+  if (o.mirror) { const prof = []; for (let i = 0; i < NA; i++) { let bt = -1, bh = 0, br = R1; for (let j = 0; j < NR; j++) { const v = j * NA + i, r = Math.hypot(pos[v * 3] - cx, pos[v * 3 + 2] - cz), h = pos[v * 3 + 1] - o.mirror.y, t = h / r; if (t > bt) { bt = t; bh = h; br = r; } } prof.push([Math.max(0, bh), br]); }
+    const mc = new THREE.Color(o.forest ?? 0x1b2916).lerp(new THREE.Color(o.meadow ?? 0x5d6440), 0.5); setFarMirror(level, { cx, cz, y: o.mirror.y, prof, col: mc }); }
   const mesh = new THREE.Mesh(g, m); mesh.name = 'far:mountains'; mesh.castShadow = false; mesh.receiveShadow = false; mesh.frustumCulled = false; mesh.renderOrder = -6;
   level.root.add(mesh);
   return { tris: idx.length / 3, R0: Math.round(R0), base: Math.round(base) };

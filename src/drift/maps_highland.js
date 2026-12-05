@@ -52,7 +52,7 @@ export function highlandMap({ S, A, course, ends, terrain, common, sun, LEVELS, 
       side: { up: [0, -1], rise: 0.9, fall: 0.6, crest: 430, floor: 0, cut: 0.75, fill: 0.7, shoulder: 2.4, detail: 34, spur: 16, edge: 0, basin: lochBasin, gorge: [12, 26] },   // [highland2] gorge: the bridges' burn gullies reach 12-26 m out (a 90 m pit read as a crater)
       water: { shallow: 0x2c3328, deep: 0x070b0c, foam: 0xb9bbb4, flow: 0.25, bed: 0x1d1a14, reflSat: 0.8, reflTint: [0.8, 0.88, 0.98] },   // [artd] the overcast in the loch pulled to steel grey (it read lavender)
       sea: { level: 0, reach: 9000, glitter: { amp: 0.26, spark: 0.18, rough: 0.52 } } },   // [artd] calmer, softer chop (it read as crumpled foil)   // level: set from the shore road (sculptHighland)
-    terrain: { ...terrain, margin: 560, extendEnds: false }, shadowExtent: 70,   // [highland2] no straight run-out bench past the ends (it striped the far flats)
+    terrain: { ...terrain, margin: 560, extendEnds: false, edgeSink: 0.6 },   // [bgv2] the ground past the bake falls away under the far shores / the loch shadowExtent: 70,   // [highland2] no straight run-out bench past the ends (it striped the far flats)
     road: { closureProps: false, barrier: 'guardrail', railOffset: 1.1, shoulder: 'grass', centre: 'dash', lineColor: 0xe9e9e4, kerbs: false, cornerMaxR: 160,
       ...ends(PRE, POST), tex: { asphalt: 'asphalt_worn', rail: 'metal_rail', concrete: 'concrete' },
       railMode: highlandRail, railPaint: 0xd9dcde, fallOff: true, railTidy: { minRun: 30, fillGap: 24, end: 6 } },
