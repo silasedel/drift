@@ -7,7 +7,7 @@
 // that the road passes under.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { frame, hash, boxesMesh } from './dress_kit.js';
+import { frame, hash, boxesMesh, instProp } from './dress_kit.js';
 import { foliageMaterial } from './coast_rocks.js';
 import { Mesher, vineSegmentGeo, VINE_SEG, cypressGeo, oliveGeo, lodInstances } from './vine_geo.js';
 import { VINE_BRIDGE } from './maps_vine.js';
@@ -134,6 +134,14 @@ export async function dressVine(level, A) {
     for (const px of [-8, 8]) for (const e of [-1, 1]) { const q = P(sm + px, e * (wd / 2 + 1.2)); ashlar.box(q.x, q.z, yBed, c.y - B.drop - 1, 2.6, 2.6, c.h + Math.PI / 4, 2.4, [0.9, 0.88, 0.84]); }
     const water = new THREE.Mesh(new THREE.PlaneGeometry(B.len + 60, 1800, 1, 1), new THREE.MeshStandardMaterial({ color: 0x23312a, roughness: 0.06, metalness: 0.0, envMapIntensity: 1.0 }));
     water.rotation.set(-Math.PI / 2, 0, -c.h); water.position.set(c.x, c.y - B.drop + 1.6, c.z); water.receiveShadow = true; water.name = 'vine:river'; level.root.add(water);
+    // the river banks: bushes and trees where the ground comes down near the water, along the ravine both ways from the bridge
+    const wy = c.y - B.drop + 1.6, bank = [], trees = [];
+    for (let k = 0; k < 220; k++) {
+      const along = (hash(k * 3.7) - 0.5) * 2 * (B.len / 2 + 14), d = (hash(k * 1.9) < 0.5 ? -1 : 1) * (18 + hash(k * 5.3) * 380), q = P(sm + along, d), gy = H(q.x, q.z);
+      if (gy < wy + 0.3 || gy > wy + 4.5) continue;
+      if (hash(k * 7.7) < 0.3) trees.push([q.x, gy - 0.3, q.z, hash(k) * 6.28, 0.6 + hash(k * 2.2) * 0.5]); else bank.push([q.x, gy - 0.1, q.z, hash(k) * 6.28, 0.8 + hash(k * 4.4) * 1.0]);
+    }
+    stats.riverBank = (await instProp(level, A, 'bush', bank, { chunk: 200, far: 700 })) + (await instProp(level, A, 'oak', trees, { chunk: 200, far: 900 }));
     stats.bridge = Math.round(sm);
   }
 
