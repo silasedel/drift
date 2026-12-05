@@ -211,3 +211,7 @@ All textures are graded / recoloured from Poly Haven scans (CC0, https://polyhav
 - `hl_drystone` (dry-stone dykes, bridge copings; the lime joints darkened to dry gaps): castle_wall_slates. `hl_mossstone` (bridge walls, castle, bothy): mossy_stone_wall.
 - `public/drift/art/sky_highland.jpg`: the Poly Haven HDRI kloppenheim_03_puresky (CC0), tonemapped JPG, re-projected (sun to 30 deg) and graded.
 - Sheep, castle ruin, bothy, bridges and dykes are procedural geometry (`src/drift/dress_highland.js`); trees, boulders and the fern (bracken) are existing props.
+
+## Older-map polish (Dec 5) — `tools/env/scripts/build_polishu_props.py` [polishU]
+- `public/drift/props/af_tower.glb` (Airfield control tower): Southline model library, 'Control Tower 2 - Concrete Shaft Tower With Glass Cab' (Models/Airport/Control Tower 2; Sketchfab download aircontroltower.zip, catalog: user-verified free for any use). Converted with conv.py (24 m, 5.2k tris, 1K textures); source copied to `source-models/polishU/`.
+- `public/drift/tex/city_brick_*` (Night City back buildings): Poly Haven red_brick_03 (CC0), https://polyhaven.com/a/red_brick_03.

@@ -83,3 +83,5 @@ Mount Koora Circuit [outback]
 - Gum trees: procedural (tools/env/scripts/bl_gum_trees.py).
 
 Highland Pass textures and sky: Poly Haven (CC0) scans mossy_rock, grass_ground, forest_leaves_02, brown_mud_02, castle_wall_slates, mossy_stone_wall and the HDRI kloppenheim_03_puresky, graded / recoloured.
+
+Older-map polish [polishU]: Airfield control tower: Southline model library, Control Tower 2 - Concrete Shaft Tower With Glass Cab (Sketchfab download, free for any use). Night City brick: Poly Haven red_brick_03 (CC0).
