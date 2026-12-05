@@ -38,7 +38,7 @@ export const MAPS = {
     id: 'lot', name: 'THE LOT', sub: 'Neon city lot', difficulty: 'PRACTICE', song: 'quarter', free: true,
     env: { ...LEVELS.quarter.env, sunIntensity: 1.5, ambient: 1.25, weather: 'none', fogDensity: 0.00016, bloom: [0.42, 0.6, 0.9] },
     biome: { ...LEVELS.quarter.biome, ...common, city: null, warp: 0, micro: 0, floorBump: 0, mtnAmp: 0, tree: { thresh: 2, slopeMax: 0, line: 0 } },
-    terrain, shadowExtent: 80, night: 1,
+    terrain: { ...terrain, clipN: 48, keepClip: true, tier: 1 }, shadowExtent: 80, night: 1,   // [polishU] perf: the flat ground under and round the walled pad needs no 96-cell clipmap (363k triangles drawn in the view and the wet mirror)
     road: { style: 'lot', barrier: 'concrete', railOffset: 1.2, shoulder: 'concrete', surface: 'road', wet: 0.55, centre: 'none', kerbs: false, startOffset: 150, finishOffset: -80, tex: { asphalt: 'asphalt', concrete: 'concrete' } },
     track: { ds: 2, smooth: 10, lead: 30, tail: 30, start: { x: 0, z: 0, y: 20, heading: 0 }, defaults: { w: 150, rw: 88, rim: 1, run: 200, river: 0, mamp: 0, rough: 0, meander: 0, terrace: 0 }, segs: segs([[420, 0]]) },
     targets: { bronze: 5000, silver: 11000, gold: 25000 }, timeLimit: 0,   // [lead] practice: no clock, no points, it never ends (pause → quit)

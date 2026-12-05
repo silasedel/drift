@@ -98,11 +98,14 @@ delivered:
   (Sakura, island cliffs: `tip`, `launch`, `through` there are falls by design). The island jetty's walkway can be driven
   onto and a car can stop dead against its outer wheel guard at 35°.
 - **Older-map polish** (Dec 5, `[polishU]`): The Lot, Airfield, Harbor Yard and Night City. Look-dev with
-  `node dev/polishu.mjs <maps> <outDir> [--views=..] [--perf]` (fixed viewpoints in `dev/polishu_views.js`). Left open: the
-  car's head-lamp beams (`carbeams.js`) read as a white cloud over the bonnet in chase stills on the night maps; The Lot
-  (8.8 ms) and Night City (~10-11 ms) are the heaviest of the four on medium on an M-series Pro (unchanged by the polish);
-  Harbor Yard's yard beyond the stacks is still an empty plane (the fog now veils it); Night City's lit windows on the
-  near street could use real interior / curtain textures instead of the procedural rooms.
+  `node dev/polishu.mjs <maps> <outDir> [--views=..] [--perf] [--profile] [--cost] [--beams=1] [--eval=file]` (fixed
+  viewpoints in `dev/polishu_views.js`, per-group GPU cost in `dev/polishu_cost.js`). Pass 2 fixed the head-lamp beam
+  cloud (`carbeams.js`), dressed Harbor Yard's yard, added Night City street detail (`city_street.js`) and cut The Lot's
+  medium cost (no moonlight shadow map below 2048, `env.shadowMinSize`). Left open: Night City is still ~10-11 ms on
+  medium on an M-series Pro (fragment-bound: the district 2.2 ms, street props 2.0, library buildings 1.7, the hidden
+  terrain clipmap 1.6, the lamp pool 1.2 at 16 ms total under load; next steps: a lighter clipmap under the city once
+  checked against the sidewalk drops, cheaper district facades, fewer lamp-pool fixtures per cell); the big library
+  facades' baked daytime textures still read flat at night (they need re-textured glass / panel atlases).
 
 ## Not built yet (the user's ideas)
 
