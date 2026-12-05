@@ -283,7 +283,7 @@ export function startPad(code, opts = {}) {
       if (on && shown.drift === false) HAPTIC.drift();   // [hx] a drift starts
       shown.drift = on;
       if (a !== shown.ang) { shown.ang = a; rd.angV.textContent = a + '°'; }
-      const cls = 'r-ang' + (on ? ' on' : '') + (g === 'INSANE' ? ' g3' : g === 'GREAT' ? ' g2' : '');
+      const cls = 'r-ang' + (on ? ' on' : '') + (g === 'INSANE' ? ' g3' : g === 'GOOD' ? ' g2' : '');
       if (cls !== shown.angCls) { shown.angCls = cls; rd.ang.className = cls; }
     }
   }

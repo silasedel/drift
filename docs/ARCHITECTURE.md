@@ -44,8 +44,11 @@ off-track timers, `finished`). `finish()` and `finishLaps()` end it and show res
   test programme), and the `STATS` ratings table (speed, accel, control, drift, braking) read by `ratings()`.
 - **`carspecs.js`**: `CAR_REAL`, the compact real hardware for each car (lock, ratio, weight split, tire widths, compound, diff,
   AWD center, angle kit, `noclutch`). **Generated** from `docs/car_specs.json` by `node dev/carspecs.mjs`, so don't edit it by hand.
-- **`scoring.js`**: drift scoring. Angle times speed builds a chain, and links, distance and wall taps raise the
-  multiplier. A clean exit banks the chain, while a crash, spin or leaving the road loses it. **New-ground rule** (`[prog]`):
+- **`scoring.js`**: drift scoring (`[score2]`). Points count up at a steady rate (speed-scaled, nothing below 25 km/h) set
+  by the angle tier: normal x1, GOOD (35-62 degrees, the gauge's highlighted band) x1.5, INSANE (62+, the hot band at the
+  gauge's edge) x2.5. Named multipliers only, each a popup: TRANSITION x2 (a slide linked into the opposite one), DOCK DRIFT
+  x2, DAM DRIFT x2. WALL TAP (a corner-only contact) and the map bonuses are flat. A clean exit banks the drift after 1.0 s,
+  while a crash, spin or leaving the road loses it. **New-ground rule** (`[prog]`):
   a slide only scores while it carries the car past its furthest point along the track this run, so donuts and redone corners pay nothing.
 
 ## Maps and scenery

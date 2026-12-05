@@ -24,8 +24,8 @@ const STEPS = [
   { id: 'speed', title: 'BUILD SPEED', text: (K) => `Drift cars break traction three ways: the handbrake lever, a stab of brake to shift weight, or a clutch kick. All three work here. First, hold ${keys(K.gas)} and get rolling.` },
   { id: 'init', title: 'PULL THE HANDBRAKE', text: (K) => `Turn in with ${keys(K.steer)}, then give ${keys(K.hb)} a quick pull. It locks the rear wheels and the tail steps out.` },
   { id: 'catch', title: 'CATCH THE SLIDE', text: (K) => `Steer the other way with ${keys(K.steer)}, toward where the car is sliding.` },
-  { id: 'hold', title: 'HOLD IT ON THE THROTTLE', text: (K) => `Balance the angle with ${keys(K.gas)}. More gas, more angle. Keep the needle in the bright zone.` },
-  { id: 'link', title: 'LINK THE NEXT ONE', text: (K) => `Flick it the other way before the chain timer runs out. Every link raises the multiplier.` },
+  { id: 'hold', title: 'HOLD IT ON THE THROTTLE', text: (K) => `Balance the angle with ${keys(K.gas)}. More gas, more angle. Keep the needle in the bright zone: points count faster there, and fastest at the red edge.` },
+  { id: 'link', title: 'LINK THE NEXT ONE', text: (K) => `Flick it the other way before the drift banks. A transition doubles the drift score from there on.` },
 ];
 
 export class Coach {

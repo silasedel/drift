@@ -1080,8 +1080,8 @@ export class Menus {
     if (lapMode) h('div', 'rs-break', main, [['LAST LAP', fmtTime(r.lastLap), ''], ['LAPS', num((r.laps || []).length), ''], ['TOP SPEED', num(top), tu], ['BEST ANGLE', Math.round(r.bestAngle || 0) + '°', ''], ['CRASHES', num(r.hits), r.hits ? '' : 'CLEAN'], ['TIME', fmtTime(r.time), '']]
       .map(([k, v, u]) => `<div><span>${k}</span><b>${v}${u ? `<u>${u}</u>` : ''}</b></div>`).join(''));
     else h('div', 'rs-break', main, [
-      ...(r.practice ? [] : [['LONGEST CHAIN', num(r.longestChain), '']]), ['BEST ANGLE', Math.round(r.bestAngle || 0) + '°', ''], ['TOP SPEED', num(top), tu],
-      ['DRIFTS', num(r.drifts), r.links ? num(r.links) + (r.links === 1 ? ' LINK' : ' LINKS') : ''], ['WALL TAPS', num(r.wallTaps), ''], ['CRASHES', num(r.hits), r.hits ? '' : 'CLEAN'], ['TIME', fmtTime(r.time), ''],
+      ...(r.practice ? [] : [['LONGEST DRIFT', num(r.longestChain), '']]), ['BEST ANGLE', Math.round(r.bestAngle || 0) + '°', ''], ['TOP SPEED', num(top), tu],
+      ['DRIFTS', num(r.drifts), r.links ? num(r.links) + (r.links === 1 ? ' TRANSITION' : ' TRANSITIONS') : ''], ['WALL TAPS', num(r.wallTaps), ''], ['CRASHES', num(r.hits), r.hits ? '' : 'CLEAN'], ['TIME', fmtTime(r.time), ''],
     ].map(([k, v, u]) => `<div><span>${k}</span><b>${v}${u ? `<u>${u}</u>` : ''}</b></div>`).join(''));
     if (lapMode && Array.isArray(r.laps) && r.laps.length) {
       const bi = r.laps.reduce((a, b, i) => (b.time > 0 && b.time < r.laps[a].time ? i : a), 0);

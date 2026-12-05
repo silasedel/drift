@@ -41,7 +41,7 @@ const TIPS = [
   'Rear bumper close to the wall while sliding scores a wall ride.',
   'Steering assist (Settings) adds countersteer for you — turn it down as you improve.',
 ];
-const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), _S = {}, _c8 = new Float32Array(8);
+const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), _S = {}, _c8 = new Float32Array(8), _wc = new Float32Array(4);   // [score2] _wc: each outline corner's distance to the nearest rail
 const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 const noop = () => {};
 const stubHud = new Proxy({}, { get: () => noop });
@@ -873,11 +873,16 @@ export class Game {
     for (const h of road.holes) if (h.pit && w > h.s0 - pad && w < h.s1 + pad && Math.abs(t) < (h.half ? h.half(Math.min(h.s1 - 0.5, Math.max(h.s0 + 0.5, w))) : h.t1) + pad) return h;
     return null;
   }
-  // [isl5] DOCK x2: on a timber deck (the track's 'bridge2' runs: the Old Trestle and the Needle) with a wheel on the boards
-  onDock(v) {
-    const tr = this.level.track; if (!tr || !tr.tags || this.mapId !== 'island') return false;
-    const D = this._docks || (this._docks = tr.tags.filter((g) => g.tag === 'bridge2')), w = tr.wrap(v.hintS);
-    return D.some((g) => w > g.s0 - 2 && w < g.s1 + 2) && Math.abs(v.t || 0) < this.level.road.rw[Math.max(0, Math.min(this.level.road.n - 1, Math.round(v.hintS / this.level.road.ds)))] + 0.4;
+  // [score2] the scoring zones, each a x2 drift: DOCK DRIFT on a timber deck (Volcano Island's 'bridge2' runs: the Old Trestle
+  // and the Needle), DAM DRIFT on Sakura Pass's dam crest (tag 'dam'), with the car on the deck / crest. null elsewhere.
+  scoreZone(v) {
+    const tr = this.level.track, road = this.level.road; if (!tr || !tr.tags || !road) return null;
+    const want = this.mapId === 'island' ? 'bridge2' : this.mapId === 'sakura' ? 'dam' : null; if (!want) return null;
+    if (!this._zones || this._zones.tr !== tr) this._zones = { tr, list: tr.tags.filter((g) => g.tag === 'bridge2' || g.tag === 'dam') };
+    const w = tr.wrap(v.hintS), on = this._zones.list.some((g) => g.tag === want && w > g.s0 - 2 && w < g.s1 + 2);
+    if (!on || Math.abs(v.t || 0) > road.rw[Math.max(0, Math.min(road.n - 1, Math.round(v.hintS / road.ds)))] + 0.4) return null;
+    if (want === 'dam' && road.opts.extrasState) road.opts.extrasState.damDone = true;   // [score2] the x2 replaces the extras' old flat DAM DRIFT +1,500 (it skips a crossing already marked done)
+    return want === 'dam' ? 'dam' : 'dock';
   }
   // [isl5] the chasm on Volcano Island's final straight: in the pit between the lanes and a metre under the road (or down in
   // the melt) counts like going into the sea: the chain is lost, the screen fades while it sinks, and the car is put back
@@ -994,7 +999,7 @@ export class Game {
       v.step(H, inp, null, opt);
       const cx0 = v.x, cz0 = v.z;   // [stuck] any push-back below = touching a wall, post or rock
       // barriers
-      v.corners(_c8); let wallDist = 9;
+      v.corners(_c8); let wallDist = 9; _wc.fill(9);
       road.segments(Math.round(v.hintS / road.ds), (ax, az, bx, bz, nx2, nz2) => {
         const ex = bx - ax, ez = bz - az, l2 = ex * ex + ez * ez;
         // [rail] swept and deep: the car's middle on the road side (now, or a step ago when it has just crossed) means any corner
@@ -1008,6 +1013,7 @@ export class Game {
           if (d > 1.6 || d < deep) continue;
           const al = ((px - ax) * ex + (pz - az) * ez) / l2; if (al < -0.06 || al > 1.06) continue;
           if (k >= 2 && d < wallDist) wallDist = d;
+          if (d < _wc[k]) _wc[k] = d;   // [score2] which part of the outline is at the wall (a WALL TAP is a corner-only contact)
           if (d < 0) { const bk = (MAPS[this.mapId].road || {}).barrier, wb = WALL_BOUNCE[bk] || WALL_BOUNCE.guardrail, dvW = v.contact(px, pz, nx2, nz2, -d, wb[0], wb[1]); this._hitX = px; this._hitZ = pz; if (this.level.impacts || bk) impactsFor(this.level).wall(px, pz, nx2, nz2, dvW, v, bk, this.model); }   // [coll] dents and scrape marks
         }
       });
@@ -1037,7 +1043,7 @@ export class Game {
           if (this.skids && tar) { _v.set(this._wx[i], wy[i] + 0.012, this._wz[i]); _v2.set(v.normal[0], v.normal[1], v.normal[2]); this.skids.mark(i, _v, _v2, (this.model.dims.wheelWidth || 0.24) * 0.95, clamp(amt * 1.3 + 0.15, 0, 1), Math.atan2(v.vx, v.vz)); }
         } else if (this.skids) this.skids.lift(i);
       }
-      if (scoring) sc.update(H, v, { onRoad, impact: v.lastImpact, wallDist, active: true, s: v.s, lapLen: road.loop ? road.lapLength : 0, dock: this.onDock(v) });   // [prog] track position: points only on new ground
+      if (scoring) sc.update(H, v, { onRoad, impact: v.lastImpact, wallDist, wallC: _wc, active: true, s: v.s, lapLen: road.loop ? road.lapLength : 0, zone: this.scoreZone(v) });   // [prog] track position: points only on new ground
       // lift-off overrun pops
       if (!popped && !v.S.electric && !v.S.noPops && thr0 > 0.75 && inp.throttle < 0.15 && (v.S.eShift ? (v.vRpm || 0) / (v.S.eShift.redline || 7000) : v.rpm / v.S.redline) > 0.62 && Math.random() < 0.02) { popped = true; if (this.exhaust) this.exhaust.pop(0.4 + Math.random() * 0.5); this.audio.play('pop', { intensity: 0.7 }); }
     }
@@ -1054,11 +1060,11 @@ export class Game {
       if (impactMax > 1.2 && (now - (this._hxT || 0) > 250 || impactMax > (this._hxI || 0) * 1.6)) { this._hxT = now; this._hxI = impactMax; this.remote.haptic(Math.round(clamp(30 + impactMax * 30, 30, 220))); }
       this._hxW = Math.max((this._hxW || 0) - dt * 4, clamp((impactMax - 0.4) / 2.6, 0, 1));
     }
-    for (const e of sc.events) { if (!this.run.free) this.hud.popup(e.text, e.kind); this.audio.play(e.kind === 'bank' ? 'bank' : e.kind === 'fail' ? 'fail' : 'combo', { intensity: clamp(sc.mult / 8, 0.1, 1) }); }
+    for (const e of sc.events) { if (!this.run.free) this.hud.popup(e.text, e.kind); this.audio.play(e.kind === 'bank' || e.kind === 'bonus' ? 'bank' : e.kind === 'fail' ? 'fail' : 'combo', { intensity: clamp(sc.mult / 4, 0.25, 1) }); }
     sc.events.length = 0;
     this.level.onSoftHit = (k, broke) => this.audio.play('cone', { intensity: broke ? 0.75 : 0.22 + 0.3 * k, pos: { x: v.x, y: (v.y || 0) + 0.3, z: v.z } });
     this.level.onPropHit = (kind, k, b) => { if (kind === 'stack' || kind === 'tire') this.audio.play('tirewall', { intensity: 0.15 + 0.5 * k, pos: { x: b.x, y: b.cy, z: b.z } }); };   // [props] a tire stack's rubbery thump (cones: the cone callback below; barriers: the car's impact thud)
-    updateCones(this.level, dt, v, () => { this.audio.play('cone', { intensity: 0.7 }); if (scoring && sc.drifting && !this.run.free) { sc.chain += 150 * sc.mult; this.hud.popup('CONE +' + 150 * sc.mult, 'clip'); } });
+    updateCones(this.level, dt, v, () => { this.audio.play('cone', { intensity: 0.7 }); });   // [score2] no CONE bonus popup: only named bonuses and multipliers pop up
     this.syncCar(dt);
     // exhaust + audio
     const rpm01 = v.rpm / v.S.redline, load = v.throttle * (v.limiter ? 0.3 : 1);

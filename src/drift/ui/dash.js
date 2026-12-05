@@ -100,7 +100,7 @@ export function createDash(parent, { cls = '' } = {}) {
       const k = Math.abs(aq) / A_MAX;
       n.angR.style.transform = `scaleX(${aq > 0 ? k.toFixed(3) : 0})`; n.angL.style.transform = `scaleX(${aq < 0 ? k.toFixed(3) : 0})`;
     }
-    const gk = (d.drifting ? 1 : 0) + (d.grade === 'INSANE' ? 3 : d.grade === 'GREAT' ? 2 : 0);
+    const gk = (d.drifting ? 1 : 0) + (d.grade === 'INSANE' ? 3 : d.grade === 'GOOD' ? 2 : 0);   // [score2] the angle tiers
     if (gk !== c.gk) { c.gk = gk; el.classList.toggle('drift', gk > 0); el.classList.toggle('g2', gk >= 2 && gk < 4); el.classList.toggle('g3', gk >= 4); }
     // ---- right readout: boost on turbo cars when the game gives it, else rear tire slip
     const boost = d.boost !== undefined && d.boost !== null, v = boost ? d.boost : d.slip;
