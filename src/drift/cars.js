@@ -113,12 +113,12 @@ export const TUNE = {
   // as TUNE.f1): GT3 ~2.6 m2 (~0.8 t at 250 km/h), GT4 1.0, LMP1 4.3-4.8; slicks (rearGripK, a short slip peak, a slide that keeps
   // little grip) so they grip and barely drift; GT3 / GT4 brakes 1.5 / 1.3x a road car's with ABS, the prototypes 2.6-2.7x without.
   // Measured with dev/evrace_rig.mjs (the cars.js test programme next to the real figures).
-  ioniq5n: { rearSplit: 0.5,   /* [phys] N Torque Distribution's middle (50:50) setting: the front motor pulls it out of a slide */ eShift: { gears: 8, redline: 7000, idle: 1000, v1: 58, shiftTime: 0.14, tkd: 0 }, muF: 0.95, muR: 0.95, slipPeakA: 0.15, steerRate: 6.2, yawInertia: 1.08, cgH: 0.56, gearGrip: 2.2 },   // [phys] a 2.2 t crossover: CG ~0.56 m, the motors' real 166 / 282 kW split (0.63 rear), rear e-LSD; no Drift Optimizer torque kick or drift-mode split
-  taycan: { midGripR: 0.35, rearSplit: 0.65, muF: 1.12, muR: 1.18, slipPeakA: 0.14, steerRate: 6.2, yawInertia: 1.12, cgH: 0.4, gearGrip: 1.3, clA: 0.6, aeroBal: 0.42 },   // planted: low CG, rear steer, Trofeo RS tires
-  nevera: { midGripR: 0.3, rearSplit: 0.6, muF: 1.2, muR: 1.26, slipPeakA: 0.135, steerRate: 6.0, yawInertia: 1.1, cgH: 0.38, gearGrip: 1.8, clA: 1.0, aeroBal: 0.4 },   // four motors, 2107 hp: grip until a lift or a stab
-  lc500: { muF: 0.93, muR: 0.97, slipPeakA: 0.15, steerRate: 6.0, yawInertia: 1.1, cgH: 0.47, shiftTime: 0.12, driveK: 0.95, driftLimit: 0.68 },   // heavy, long, Torsen rear: wide lazy slides
+  ioniq5n: { rearSplit: 0.5,   /* [phys] N Torque Distribution's middle (50:50) setting: the front motor pulls it out of a slide */ eShift: { gears: 8, redline: 7000, idle: 1000, v1: 58, shiftTime: 0.14, tkd: 0 }, muF: 1.05, muR: 1.05,   /* [tc] 0.95 -> 1.05 both axles: the heavy-car grip calibration (see tesla) */ slipPeakA: 0.15, steerRate: 6.2, yawInertia: 1.08, cgH: 0.56, gearGrip: 2.2 },   // [phys] a 2.2 t crossover: CG ~0.56 m, the motors' real 166 / 282 kW split (0.63 rear), rear e-LSD; no Drift Optimizer torque kick or drift-mode split
+  taycan: { midGripR: 0.35, rearSplit: 0.65, muF: 1.25, muR: 1.32,   /* [tc] 1.12 / 1.18 -> 1.25 / 1.32: the heavy-car grip calibration (see tesla) */ slipPeakA: 0.14, steerRate: 6.2, yawInertia: 1.12, cgH: 0.4, gearGrip: 1.3, clA: 0.6, aeroBal: 0.42 },   // planted: low CG, rear steer, Trofeo RS tires
+  nevera: { midGripR: 0.3, rearSplit: 0.6, muF: 1.36, muR: 1.42,   /* [tc] 1.2 / 1.26 -> 1.36 / 1.42: the heavy-car grip calibration (see tesla) */ slipPeakA: 0.135, steerRate: 6.0, yawInertia: 1.1, cgH: 0.38, gearGrip: 1.8, clA: 1.0, aeroBal: 0.4 },   // four motors, 2107 hp: grip until a lift or a stab
+  lc500: { muF: 1.02, muR: 1.07,   /* [tc] 0.93 / 0.97 -> 1.02 / 1.07: the heavy-car grip calibration (see tesla) */ slipPeakA: 0.15, steerRate: 6.0, yawInertia: 1.1, cgH: 0.47, shiftTime: 0.12, driveK: 0.95, driftLimit: 0.68 },   // heavy, long, Torsen rear: wide lazy slides
   delta: { rearSplit: 0.53, muF: 0.92, muR: 0.93, slipPeakA: 0.155, tireSlide: 0.9, steerRate: 6.4, yawInertia: 0.92, cgH: 0.5, shiftTime: 0.18, gearGrip: 1.5, boostLow: 0.72, launchRpm: 5000 },   // short, nose-heavy, lift-off oversteer
-  sti: { rearSplit: 0.59, muF: 0.98, muR: 1.01, slipPeakA: 0.15, steerRate: 6.4, yawInertia: 1.0, cgH: 0.48, shiftTime: 0.2, gearGrip: 1.4 },   // DCCD 41:59: grippy, swings on a lift or a handbrake
+  sti: { rearSplit: 0.59, muF: 1.0, muR: 1.03,   /* [tc] 0.98 / 1.01 -> 1.0 / 1.03 (see tesla) */ slipPeakA: 0.15, steerRate: 6.4, yawInertia: 1.0, cgH: 0.48, shiftTime: 0.2, gearGrip: 1.4 },   // DCCD 41:59: grippy, swings on a lift or a handbrake
   hoonicorn: { driftGeo: true, hsFront: 0, hsRear: 0, /* [hs4] its drifts run past 80 km/h: kept as they were */ rearSplit: 0.65, muF: 1.28, muR: 1.3, slipPeakA: 0.145, tireSlide: 0.92, steerLock: 0.95, steerRate: 7.0, yawInertia: 0.95, cgH: 0.45, gearGrip: 2.2, clA: 0.4, shiftTime: 0.06, driftLimit: 0.75 },   // 1400 hp on R888R: the power overwhelms the rears in any gear
   // [char] GT3 / GT4 race cars have no handbrake (handbrakeT 0): no handbrake turn
   zgt4: { handbrakeT: 0, midGripR: 0.4, muF: 1.32, muR: 1.38, rearGripK: 1.32, slipPeakA: 0.12, tireSlide: 0.8, steerRate: 7.0, steerHigh: 0.55, yawInertia: 1.0, cgH: 0.38, clA: 1.0, aeroBal: 0.42, brakeForceK: 1.3, brakeBias: 0.58, gearGrip: 0.62, shiftTime: 0.07, launchRpm: 5500 },
@@ -400,22 +400,24 @@ export function measured(S) { const k = S.id || S; if (!memo.has(k)) memo.set(k,
 // human's angle spread and reach, lift-off, raw swing, spins; entry rate, power-over): control 60/40, drift 70/30 on road
 // tires (on slicks and track tires the quick light chassis read as eager on entry, which is not drifting: reputation only).
 export const STATS = {
+  // [tc] after the heavy-car grip calibration (and the Plaid's split): CONTROL and DRIFT moved by the measured change times its
+  // weight (control 0.4, drift 0.75): tesla control 8.0 -> 8.6, drift 4.3 -> 4.9; nevera drift 6.0 -> 7.0; sti control 7.3 -> 6.9
   // [uiv2] s13 hand-adjusted for the stock starter (140 kW, no angle kit, 1.5-way): was [3.0, 4.0, 6.8, 8.9, 2.1]; dev/rate.mjs
   // measured speed 2.8 -> 2.6, accel 2.6 -> 2.2, control 9.7 / drift 4.2 unchanged on its raw scale (see the commit)
   // [char] DRIFT (4th) = 3/4 measured, 1/4 reputation: dev/rate.mjs feel (best of handbrake / clutch kick / power / lift entry, a
   // driver reacting 0.15-0.25 s late on stick and keys: seconds held at 20-55 deg of 6, the spread, spins, the angle reached)
   p930: [3.4, 5.5, 3.0, 6.0, 2.6], z432: [2.3, 2.7, 6.3, 8.1, 1.9], mx5: [2.0, 1.9, 7.8, 8.0, 1.8], laurel: [2.3, 3.3, 6.4, 8.0, 2.3],
   delta: [2.6, 5.3, 7.1, 7.3, 2.2], altezza: [2.9, 3.5, 7.0, 6.8, 2.1], r33: [3.4, 5.7, 7.5, 1.0, 2.6], ae86: [1.8, 2.2, 7.6, 8.7, 1.8],
-  r32: [3.4, 5.4, 8.3, 3.8, 2.6], s2000: [3.2, 5.0, 5.8, 8.7, 2.3], veloce: [5.5, 7.3, 3.4, 7.0, 2.7], sti: [3.6, 6.2, 7.3, 3.6, 2.5],
+  r32: [3.4, 5.4, 8.3, 3.8, 2.6], s2000: [3.2, 5.0, 5.8, 8.7, 2.3], veloce: [5.5, 7.3, 3.4, 7.0, 2.7], sti: [3.6, 6.2, 6.9, 3.6, 2.5],
   fc3s: [3.0, 4.1, 7.3, 7.9, 2.4], s13: [2.9, 3.6, 6.6, 8.3, 2.1], ronin: [3.9, 6.2, 8.4, 7.1, 2.6], e30: [3.0, 3.9, 8.4, 8.1, 2.3],
   z33: [3.4, 5.2, 7.3, 5.7, 2.8], brz: [2.8, 4.6, 8.4, 7.5, 2.4], kaiju: [3.4, 6.0, 7.0, 5.9, 2.9], s14rb: [3.0, 4.7, 7.2, 8.6, 2.7],
   viper: [5.0, 8.0, 5.4, 6.0, 3.5], e36: [3.4, 5.0, 7.8, 7.6, 2.7], s14: [3.2, 4.7, 7.1, 8.8, 2.3], ioniq5n: [3.7, 8.2, 6.6, 5.9, 2.4],
   gr86: [2.8, 4.6, 7.2, 8.9, 2.5], lc500: [4.0, 6.5, 6.7, 7.9, 3.0], spindle: [3.6, 5.9, 6.8, 9.0, 2.6], zgt4: [3.7, 7.6, 8.6, 0.9, 5.3],
-  markii: [3.2, 6.3, 6.3, 8.6, 2.3], tesla: [5.4, 9.5, 8.0, 4.3, 3.4], rtr: [3.4, 6.5, 6.2, 7.8, 3.2], taycan: [5.0, 9.6, 6.9, 0.9, 2.7],
+  markii: [3.2, 6.3, 6.3, 8.6, 2.3], tesla: [5.4, 9.5, 8.6, 4.9, 3.4], rtr: [3.4, 6.5, 6.2, 7.8, 3.2], taycan: [5.0, 9.6, 6.9, 0.9, 2.7],
   a90: [3.4, 7.1, 7.0, 8.2, 3.0], r35: [5.2, 8.7, 8.4, 6.7, 3.1], missile: [3.3, 5.2, 7.8, 8.5, 2.4],
   gt500: [4.5, 8.0, 6.5, 7.6, 3.0], c6: [5.7, 8.0, 5.8, 7.9, 3.4], amggt3: [4.4, 8.2, 8.9, 0.8, 6.5], tempesta: [6.2, 8.8, 8.2, 4.2, 3.6],
   m4gt3: [4.5, 8.5, 9.0, 0.7, 6.6], sturm: [4.7, 8.5, 8.2, 4.6, 3.9], hoonicorn: [4.0, 9.7, 4.8, 7.6, 3.7], rival: [4.4, 8.4, 8.0, 6.8, 3.1],
-  nevera: [7.9, 9.8, 7.7, 6.0, 4.0], lc70: [5.4, 8.7, 8.8, 0.5, 8.6], skoll: [9.8, 9.3, 7.6, 5.3, 4.1], r18: [5.7, 8.8, 7.3, 0.5, 8.9],
+  nevera: [7.9, 9.8, 7.7, 7.0, 4.0], lc70: [5.4, 8.7, 8.8, 0.5, 8.6], skoll: [9.8, 9.3, 7.6, 5.3, 4.1], r18: [5.7, 8.8, 7.3, 0.5, 8.9],
   f1: [5.7, 9.2, 8.8, 0.5, 9.8],
   // [c3] batch 3 (same scales): m4 traction-limited, hard to hold once loose; z32 a heavy GT, a moderate drifter; chaser an easy, stable drift sedan
   m4: [3.4, 7.6, 6.0, 7.3, 3.2], z32: [3.4, 5.4, 7.2, 8.4, 2.6], chaser: [3.3, 4.7, 7.6, 8.4, 2.8],
