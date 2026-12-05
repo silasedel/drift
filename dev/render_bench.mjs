@@ -22,7 +22,7 @@ const LOCK = '/tmp/dw_headless.lock';
 let held = false;
 const release = () => { if (!held) return; held = false; try { fs.rmdirSync(LOCK); } catch (e) { /* gone */ } };   // only a lock this process took
 while (true) { try { fs.mkdirSync(LOCK); held = true; break; } catch (e) { await new Promise((r) => setTimeout(r, 300)); } }
-process.on('exit', release); process.on('SIGINT', () => { release(); process.exit(1); });
+process.on('exit', release); for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => { release(); process.exit(1); });
 
 const b = await chromium.launch({ args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] });
 try {

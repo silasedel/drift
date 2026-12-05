@@ -81,6 +81,12 @@ off-track timers, `finished`). `finish()` and `finishLaps()` end it and show res
 - `photoreal.js` (`PhotoPipeline`) renders the scene to an HDR target. Then come half-res AO and volumetric haze, depth of field
   (menus, garage), TAA, per-pixel camera **motion blur** while driving (the car masked and sharp), auto exposure, bloom,
   lens flare, tone mapping (AgX, ACES or Neutral), grade, sharpen or FXAA, and grain.
+  `[render]` switches per tier (`photo` keys in `renderer.js`, all on from medium up): the AO / haze buffer is upsampled
+  depth-aware (`ahUp`); AO only removes sky light, so it is lifted where the sun reaches (`aoSun`, the sun's share from the
+  map's key : fill); screen-space contact shadows toward the sun (`contact`); the sharp sun shadow box sits ahead of the car
+  along the view (`shadowAhead`, `level.updateShadowCamera`); on Retina screens the final pass resamples to the screen's own
+  pixels (`upscale`: the canvas is devicePixelRatio-sized, three and every render target keep the tier's ratio).
+  `dev/render_bench.mjs` + `dev/render_ab.js` measure them (interleaved A/B, isolated pass costs, stills).
 - `src/drift/reflect.js` (car probe, planar reflections) and `src/drift/fx/` (smoke, exhaust, skids, dust, weather) plug into it.
 
 ## Audio: `src/drift/audio.js`
