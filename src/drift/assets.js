@@ -61,6 +61,7 @@ export const TEX_SETS = {
   ringfloor: { tile: 10.5, px: 2048 },   // [ringv2] THE RING's deck: sci-fi floor section KB014 (user-supplied high-poly kitbash) baked top-down to normal / AO / height, painted steel derived (tools: see CREDITS)
   ringcircuit: { tile: 8, px: 2048 },   // [ringv2] data-core deck: sci-fi floor section KB018 (conduits, cells, circuit runs), baked the same way
   ringpad: { tile: 8, px: 2048 },   // [ringv2] landing-pad deck: sci-fi floor section KB017 (octagonal pad plate), baked the same way
+  ringhull: { tile: 8, px: 2048 },   // [ringv3] THE RING's hull plating: the user's generated image (off-white and gunmetal panels, vents, hatches, stencils), upscaled periodically to 2048, normal / AO / roughness / metal derived (gunmetal panels metallic)
   basalt: { tile: 6, px: 1024, h: true },   // [isl] near-black vesicular basalt (tools/env/scripts/build_volcanic.py)
   cinder: { tile: 3, px: 1024, h: true },   // [isl] dark scoria, ash and lava rubble
   sidewalk: { tile: 2.4, px: 1024 },   // [city] scored concrete sidewalk slabs (Poly Haven concrete_pavement, CC0)
