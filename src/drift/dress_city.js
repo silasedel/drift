@@ -96,6 +96,11 @@ function nightFacade(mat, glassLum, grid, grain = null) {
             rel = smoothstep(0.92, 0.6, lum / avg);                                     // texels darker than the wall around them: the panes
           #endif
           float glass = max(rel * (1.0 - smoothstep(uGlass * 0.8, uGlass * 1.6, lum)), (1.0 - smoothstep(uGlass * 0.25, uGlass * 0.5, lum)) * 0.35) * wall;
+          // [cityv2] round 3: no coloured panel is glass. bld_oldbrick's orange spandrel panels are darker than its brick, so they
+          // passed the test above and every one lit up as a room: the pink checkerboard tower in the elevated views (found by
+          // raycasting the view, dev/cityv2_pick.js). Glass is near-grey: texels with real chroma are wall.
+          { float chroma = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)) - min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b));
+            glass *= 1.0 - smoothstep(0.07, 0.15, chroma); }
           // the model's own room grid: along the facade (x for the faces looking along z, z for the side faces) and up it
           bool sx = abs(ln.x) > abs(ln.z);
           float hz = sx ? (vLP.z - uGridZ.y) / uGridZ.x : (vLP.x - uGrid.w) / uGrid.z, up = vLP.y;
