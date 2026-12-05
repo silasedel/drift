@@ -283,9 +283,9 @@ async function buildGrass(level, A, rng, N, noise, rockSpots) {
     geo.weed.push(cardGeo(weeds, rng, { n: 3, spread: 0.5, scale: 1.3 }));
     geo.seed.push(cardGeo(clumps, rng, { n: 3, spread: 0.35, scale: 1.3 }));
   }
-  const { track: tr, terrain, def, scatter, road } = level, q = Math.min(1.3, level.q.scatter), D = 55 + 55 * q;
+  const { track: tr, terrain, def, scatter, road } = level, q = Math.min(1.3, level.q.scatter), D = G.far ? G.far * (0.75 + 0.25 * q) : 55 + 55 * q;   // [hlpolish] G.far: a map's own reach (m)
   const sA = tr.loop ? tr.s0 : 0, sB = tr.loop ? tr.s1 : tr.length;   // a closed lap is planted once: the copies at the join would double everything
-  const fx = { wind: [0.055, 0.45, 0.012], transl: 0.8, solid: 0.25, fade: [-2, -1, D * 0.6, D], shrink: true }, opts = { range: D + 400, back: D + 400, dist: [0, D + 2], maxInst: 6000, cast: false, fx }, clearance = level.natClearanceK || level.natClearance || (() => Infinity), railOff = def.road.railOffset ?? 1.2;
+  const fx = { wind: [0.055, 0.45, 0.012], transl: 0.8, solid: 0.25, fade: [-2, -1, G.thin ? D * 0.3 : D * 0.6, D], shrink: true, thin: !!G.thin }, opts = { range: D + 400, back: D + 400, dist: [0, D + 2], maxInst: 6000, cast: false, fx }, clearance = level.natClearanceK || level.natClearance || (() => Infinity), railOff = def.road.railOffset ?? 1.2;   // [hlpolish] G.thin: thinned with distance (scatter fx.thin)
   const col = new THREE.Color(), nrm = new THREE.Vector3(), rw0 = (s) => tr.val('rw', s);
   const one = (s, x, z, kind, scale, dryness) => {
     const cK = clearance(x, z, 18); if (cK < (G.minClear ?? 0.4)) return;   // never on the tarmac or the curbs of any leg of the course

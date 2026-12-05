@@ -39,7 +39,25 @@ export async function buildDonan(level, lochY) {
     const m = material.clone(); m.roughness = 0.92; m.metalness = 0; m.envMapIntensity = 0.55; m.name = 'highland:donan';   // (the scan carries its own daylight: less sky on top of it)
     const mesh = new THREE.Mesh(geometry, m); mesh.applyMatrix4(M); mesh.name = 'highland:donan'; mesh.castShadow = false; mesh.receiveShadow = true; level.root.add(mesh);
   }
-  return { s: Math.round(cs.sApex - road.sStart), x: Math.round(px), z: Math.round(pz), r: Math.round(R), model: true };
+  // [hlpolish] rooted in the loch: the scan was cut at its water line, so from the shore its rim read as an edge floating on the
+  // water. A skirt of wet rock runs from just inside that rim (its outline found per bearing from the scan's own low points)
+  // out and down under the water, darker where it is wet, and rubble lies along the foot of it.
+  const NA = 72, rim = new Float32Array(NA), V = new THREE.Vector3(), yLo = lochY - 1.3, bands = [];
+  for (let i = 0; i < P.count; i++) { V.fromBufferAttribute(P, i).applyMatrix4(M); if (V.y > yLo + 4.5) continue; const a = Math.atan2(V.z - pz, V.x - px), k = ((Math.round(a / (Math.PI * 2) * NA) % NA) + NA) % NA, r = Math.hypot(V.x - px, V.z - pz); if (r > rim[k]) rim[k] = r; }
+  { const t = rim.slice(); for (let k = 0; k < NA; k++) { let m = 0; for (let d = -2; d <= 2; d++) m = Math.max(m, t[(k + d + NA) % NA]); rim[k] = m || R * 0.6; } }
+  const rings = [[0.9, lochY + 1.1, 0], [1.0, lochY + 0.35, 0.25], [1.08, lochY - 0.4, 0.55], [1.22, lochY - 3.5, 0.85], [1.45, lochY - 9, 1]];
+  const pos = [], col = [], idx = [], rk = new THREE.Color(0x5e5b55), wet = new THREE.Color(0x2b2925), c = new THREE.Color();
+  for (let j = 0; j < rings.length; j++) for (let k = 0; k < NA; k++) {
+    const a = k / NA * Math.PI * 2, [f, y, w] = rings[j], n = hash(k * 3.7 + j * 11.1), r = rim[k] * f + (n - 0.5) * 2.2 + 1.5;
+    pos.push(px + Math.cos(a) * r, y + (n - 0.5) * 0.6, pz + Math.sin(a) * r); c.copy(rk).lerp(wet, w).multiplyScalar(0.85 + 0.3 * hash(k * 1.3 + j)); col.push(c.r, c.g, c.b);
+    if (j && j < 3 && n > 0.45) bands.push([px + Math.cos(a) * (r + 1), lochY - 0.5 - n * 0.6, pz + Math.sin(a) * (r + 1), n * 6.283, 1.1 + n * 2.4]);
+  }
+  for (let j = 0; j + 1 < rings.length; j++) for (let k = 0; k < NA; k++) { const a0 = j * NA + k, a1 = j * NA + (k + 1) % NA, b0 = a0 + NA, b1 = a1 + NA; idx.push(a0, b0, a1, a1, b0, b1); }
+  const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); sg.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); sg.setIndex(idx); sg.computeVertexNormals();
+  const sm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0 }); sm.name = 'highland:donan-skirt';
+  const skirt = new THREE.Mesh(sg, sm); skirt.name = 'highland:donan-skirt'; skirt.receiveShadow = true; level.root.add(skirt);
+  level._hlDonanRubble = bands;
+  return { s: Math.round(cs.sApex - road.sStart), x: Math.round(px), z: Math.round(pz), r: Math.round(R), model: true, rubble: bands.length };
 }
 
 // ------------------------------------------------------------------------------------------------------------------ herds

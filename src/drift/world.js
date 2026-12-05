@@ -201,6 +201,7 @@ async function buildPosts(level, A) {
 function postMatrix(q) {
   if (q.fly) { const f = q.fly; _pp.set(f.x, f.y, f.z); _pa.set(f.ax, 0, f.az).normalize(); _pq.setFromAxisAngle(_pa, f.ang); }
   else { _pp.set(q.x, q.y, q.z); _pa.set(q.ax, 0, q.az); _pq.setFromAxisAngle(_pa, q.th); }
+  if (q.lean) { _pa.set(Math.cos(q.leanYaw || 0), 0, -Math.sin(q.leanYaw || 0)); _pq.multiply(_pq2.setFromAxisAngle(_pa, q.lean)); }   // [hlpolish] q.lean (rad): a post standing a little askew
   _pq2.setFromAxisAngle(_up, q.yaw); _pq.multiply(_pq2); _pm.compose(_pp, _pq, _ps);
   for (const m of q.meshes) { m.setMatrixAt(q.i, _pm); m.instanceMatrix.needsUpdate = true; }
 }
