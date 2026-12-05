@@ -12,11 +12,12 @@ const sun = (az, el) => { const a = az * Math.PI / 180, e = el * Math.PI / 180; 
 export const RING_MAP = {
   laps: 1,   // [ring2] one lap = once round the station, finishing where it started
   id: 'ring', name: 'THE RING', sub: 'Once round the station', difficulty: 'HARD', song: 'ring', bend: RING,
+  camLook: 0.9, camFov: 4,   // the chase view looks a little higher: the ring rising ahead and closing overhead is the view
   env: { ...LEVELS.ring.env, weather: 'none', sunDir: sun(150, 38), sunColor: 0xfff2e0, sunIntensity: 5.2, ambient: 1.1, hemiSky: 0x9aa8c8, hemiGround: 0x4a5060,
     fogColor: 0x8e9ab4, fogSun: 0xd8d0c0, fogDensity: 0.0, fogFalloff: 0.00001, fogUniform: 0.00042, fogSunAmt: 0.25, fogSunPow: 6, fogMax: 0.82, rays: 0, bloom: [0.3, 0.55, 1.0] },
   biome: { ...LEVELS.ring.biome, micro: 0, floorBump: 0, spireH: [0, 0], shadowSoft: 1.4, city: null, warp: 0, terraceH: 0, wallK: 1, mtnAmp: 0, rimFar: 0, tree: { thresh: 2, slopeMax: 0, line: 0 } },
   terrain: { cell: 2, margin: 160, fieldR: 300, smoothFar: 1 }, shadowExtent: 60, hull: 1,
-  road: { barrier: 'metal', railOffset: 0.6, shoulder: 'metal', surface: 'road', centre: 'dash', lineColor: 0x9fe8ff, kerbs: true, startOffset: 40, kerbColors: [0xc98a1e, 0x23262b], closureProps: false, tex: { asphalt: 'deck', metal: 'metal_rail' } },
+  road: { barrier: 'metal', railOffset: 0.6, shoulder: 'metal', surface: 'road', centre: 'dash', lineColor: 0x9fe8ff, kerbs: true, startOffset: 40, kerbColors: [0xc98a1e, 0x23262b], closureProps: false, tex: { asphalt: 'asphalt', metal: 'metal_rail' } },
   track: { stats: { km: 10.0, corners: 40 }, loop: true, period: RING.P, ds: 2, smooth: 9, overlap: 200, start: { x: 0, z: 0, y: RING.Y0, heading: 90 },
     defaults: { w: 40, rw: 5, rim: 0, run: 60, river: 0, mamp: 0, rough: 0, terrace: 0, meander: 0 }, segs: RING_SEGS },
   targets: { bronze: 9000, silver: 20000, gold: 42000 },   // [ring2] uncalibrated estimate: one 10 km lap

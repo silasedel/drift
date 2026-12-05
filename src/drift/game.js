@@ -1166,8 +1166,9 @@ export class Game {
       const cr = Math.cos(C.yaw), sn = Math.sin(C.yaw); cam.up.set(-cr * Math.sin(C.roll + sr), Math.cos(C.roll + sr), sn * Math.sin(C.roll + sr));
       // look just ahead of the car along the camera line, leaning toward where the nose points as the angle grows
       const ns = Math.abs(slip) * 1.3;
-      cam.lookAt(_v2.set(v.x + sn * 2.3 + Math.sin(v.h) * ns, C.hy + 1.05, v.z + cr * 2.3 + Math.cos(v.h) * ns));
-      cam.fov = damp(cam.fov, (far ? 52 : 56) + clamp(sp * 0.24, 0, 17) + Math.abs(slip) * 3, 4, dt);
+      const MV = MAPS[this.mapId] || {};   // [ring2] camLook / camFov: a map can lift the chase view a little (THE RING: the arch overhead)
+      cam.lookAt(_v2.set(v.x + sn * 2.3 + Math.sin(v.h) * ns, C.hy + 1.05 + (MV.camLook || 0), v.z + cr * 2.3 + Math.cos(v.h) * ns));
+      cam.fov = damp(cam.fov, (far ? 52 : 56) + (MV.camFov || 0) + clamp(sp * 0.24, 0, 17) + Math.abs(slip) * 3, 4, dt);
     }
     cam.near = C.mode === 'hood' ? 0.12 : 0.3;   // [isl4] the chase views are metres from anything: a 0.3 m near plane gives the depth buffer 2.5x the precision far out (shorelines, far islands)
     cam.updateProjectionMatrix();
