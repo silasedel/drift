@@ -11,7 +11,7 @@ import { frame, hash, boxesMesh, instProp } from './dress_kit.js';
 import { foliageMaterial } from './coast_rocks.js';
 import { Mesher, VINE_SEG, lodInstances, vineSegmentGeo2, cypressGeo2, oliveGeo2, leafMaterial, drapeMaterial, drapeLeaf, ROW_PITCH, oliveGeo3, archWallGeo, archOpeningGeo, withAtmos, endPostGeo, roseGeo } from './vine_geo.js';
 import { VINE_BRIDGE } from './maps_vine.js';
-import { buildBridge, weatheredStone, riverMaterial, archRing, archSoffit, band } from './vine_bridge.js';   // [vine2]
+import { buildBridge, weatheredStone, riverMaterial, archRing, archSoffit, band, barkMaterial } from './vine_bridge.js';   // [vine2]
 import { cableGeo } from './dress_util.js';
 import { roadWear } from './road_decals.js';
 
@@ -427,16 +427,17 @@ export async function dressVine(level, A) {
       let rowSegs = [];
       const seg = (x, z, len) => {
         const h1 = H(x - ux * len / 2, z - uz * len / 2), h2 = H(x + ux * len / 2, z + uz * len / 2), hc = H(x, z);
-        const X = new THREE.Vector3(ux * len, h2 - h1, uz * len).normalize(), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3().crossVectors(X, Y).normalize(); Y.crossVectors(Z, X);
+        const X = new THREE.Vector3(ux * len, h2 - h1, uz * len).normalize(), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3().crossVectors(X, Y).normalize();   // [vine2] Y stays plumb (a shear along the slope): vines and posts grow straight up, they do not lean with the hill
         Y.multiplyScalar(0.9 + 0.22 * hash(x * 0.713 + z * 1.37));   // [vine2] each segment's canopy a little taller or lower: no ruled hedge
-        const aa = (x - cc[0]) * ux + (z - cc[1]) * uz; rowSegs.push([aa - len / 2, aa + len / 2]);
+        const aa = (x - cc[0]) * ux + (z - cc[1]) * uz; rowSegs.push([aa - len / 2, aa + len / 2, vineItems.length]);
         const m = new THREE.Matrix4().makeBasis(X.clone().multiplyScalar(len / VINE_SEG), Y, Z).setPosition(x, Math.min(hc, (h1 + h2) / 2) - 0.03, z);
         vineItems.push({ x, y: hc, z, m, v: 0, col: tint });
       };
       // [vine2] the row's ends: a stouter end post leaning out on its anchor wire at each, roses on some (see rowEnds below)
       const flushRow = (bb) => {
-        if (rowSegs.length) { rowSegs.sort((p, q) => p[0] - q[0]); const runs = [[...rowSegs[0]]]; for (const r of rowSegs.slice(1)) { const L = runs[runs.length - 1]; if (r[0] - L[1] < 0.6) L[1] = Math.max(L[1], r[1]); else runs.push([...r]); }
-          for (const [a0, a1] of runs) if (a1 - a0 > 8) for (const [ae, d] of [[a0, -1], [a1, 1]]) rowEnds.push({ x: cc[0] + ux * ae + vx * bb, z: cc[1] + uz * ae + vz * bb, ox: ux * d, oz: uz * d, k: rowEnds.length }); }
+        if (rowSegs.length) { rowSegs.sort((p, q) => p[0] - q[0]); const runs = [[...rowSegs[0]]]; for (const r of rowSegs.slice(1)) { const L = runs[runs.length - 1]; if (r[0] - L[1] < 0.6) { L[1] = Math.max(L[1], r[1]); L.push(r[2]); } else runs.push([...r]); }
+          for (const R of runs) if (R[1] - R[0] < 13) for (const k of R.slice(2)) vineItems[k].dead = true;   // [vine2] stubs of one or two segments read as clipped hedge boxes: a row is 13 m or none
+          for (const [a0, a1] of runs) if (a1 - a0 >= 13) for (const [ae, d] of [[a0, -1], [a1, 1]]) rowEnds.push({ x: cc[0] + ux * ae + vx * bb, z: cc[1] + uz * ae + vz * bb, ox: ux * d, oz: uz * d, k: rowEnds.length }); }
         rowSegs = []; };
       let lastB = -CELL;
       for (let b = -CELL; b <= CELL; b += rowGap) { let prev = false; flushRow(lastB); lastB = b;
@@ -475,7 +476,7 @@ export async function dressVine(level, A) {
     for (let m = 0; m < n; m++) { const x = p.x + Math.cos(a) * m * 8, z = p.z + Math.sin(a) * m * 8; if (okAt(x, z, railOff + 4) && parcelAt(x, z).edge < 14) cyp(x, z, 12 + hash(m + k * 3) * 6); }
   }
   // geometry and materials
-  const cypMat = foliageMaterial(0x26321c, { spray: 2.6 }), barkMat = new THREE.MeshStandardMaterial({ color: 0x5a4a3c, roughness: 0.95 }), oliveMat = foliageMaterial(0x5a6450, { spray: 2.4 }), oliveBark = new THREE.MeshStandardMaterial({ color: 0x6e665a, roughness: 0.95 });
+  const cypMat = foliageMaterial(0x26321c, { spray: 2.6 }), barkMat = barkMaterial(0x5a4a3c), oliveMat = foliageMaterial(0x5a6450, { spray: 2.4 }), oliveBark = barkMaterial(0x7a7062);
   const cypCard = leafMaterial(cypTex, cypN, { color: 0x8a9a74, sunDir: sunW, sunColor: sunC, transl: 0.45, alphaTest: 0.34, rough: 0.72 }), olCard = leafMaterial(olTex, olN, { color: 0xb8c4a8, sunDir: sunW, sunColor: sunC, transl: 0.4, alphaTest: 0.4, rough: 0.7 });
   cypMat.name = 'vine:cypress'; oliveMat.name = 'vine:olive'; withAtmos(cypMat); withAtmos(oliveMat);   // [vine2] coast_rocks' foliage material sets its own hook: fog it like everything else
   const vn = vineSegmentGeo2(false), vf = vineSegmentGeo2(true);
@@ -486,6 +487,7 @@ export async function dressVine(level, A) {
   const vSeg = [{ near: [{ geometry: vn.canopy, material: vineMat }, { geometry: vn.ground, material: groundMat }], far: [{ geometry: vf.canopy, material: vineFar }, { geometry: vf.ground, material: groundFar }] }];
   const cypV = [0, 1, 2, 3].map((k) => { const n = cypressGeo2(k + 1, false), f = cypressGeo2(k + 1, true); return { near: [{ geometry: n.core, material: cypMat }, { geometry: n.cards, material: cypCard }, { geometry: n.trunk, material: barkMat }], far: [{ geometry: f.core, material: cypMat }, { geometry: f.cards, material: cypCard }] }; });
   const olV = [0, 1, 2].map((k) => { const n = oliveGeo3(k + 1, false), f = oliveGeo3(k + 1, true); return { near: [{ geometry: n.crown, material: oliveMat }, { geometry: n.cards, material: olCard }, { geometry: n.trunk, material: oliveBark }], far: [{ geometry: f.crown, material: oliveMat }, { geometry: f.cards, material: olCard }] }; });
+  { const live = vineItems.filter((v) => !v.dead); stats.vineStubs = vineItems.length - live.length; vineItems.length = 0; vineItems.push(...live); }
   stats.vines = lodInstances(level, 'vines', vineItems, vSeg, { chunk: 100, near: 80 + 25 * q, far: reach + 300, castNear: true, castFar: false });
   { // [vine2] row ends: end posts on all, roses on about a third (only within sight of the road: they are small)
     const posts = [], roses = [], fTex = await loadTex('vine_flowers2_col.png', true), bloomM = leafMaterial(fTex, null, { sunDir: sunW, sunColor: sunC, transl: 0.5, alphaTest: 0.45, vtx: false, color: 0xffd6d6 });

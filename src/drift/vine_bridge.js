@@ -148,13 +148,22 @@ export function buildBridge({ c, half, wd, drop, waterY, deckLen, rubbleM, ashla
   // ivy: curtains of small leaf cards hanging from the string course over the spandrels and down the piers
   if (leafM) {
     const I = new Mesher(), V0 = 0.46, V1 = 0.99;
-    for (let k = 0; k < 14; k++) {
-      const e = hash(k * 3.7) < 0.5 ? -1 : 1, x = (hash(k * 1.3) - 0.5) * 2 * (half - 6), len = 2 + hash(k * 2.9) * (k % 3 ? 4 : 9), wid = 1.2 + hash(k * 4.1) * 2.6;
-      for (let j = 0; j < 60 + len * 22; j++) {
-        const f = hash(k * 31 + j * 1.7), dy = Math.pow(f, 0.8) * len, dx = (hash(k * 7 + j * 2.3) - 0.5) * wid * (1 - 0.6 * dy / len), s = 0.32 + 0.3 * hash(j * 5.1 + k);
-        const y = yTop - 0.3 - dy, xx = x + dx, z = e * (zf + 0.06 + 0.16 * hash(j * 1.1 + k * 9)), u0 = hash(j * 2.2 + k) * 0.8, v0 = V0 + hash(j * 3.3 + k) * (V1 - V0 - 0.16);
-        const tilt = (hash(j * 4.4) - 0.5) * 0.8, cx = Math.cos(tilt) * s / 2, cy = Math.sin(tilt) * s / 2, sh = 0.7 + 0.3 * hash(j * 6.6 + k);
-        I.quad([xx - cx, y - cy - s * 0.45, z], [xx + cx, y + cy - s * 0.45, z], [xx + cx, y + cy + s * 0.45, z + e * 0.04], [xx - cx, y - cy + s * 0.45, z + e * 0.04], [[u0, v0], [u0 + 0.2, v0], [u0 + 0.2, v0 + 0.16], [u0, v0 + 0.16]], [sh * 0.55, sh * 0.72, sh * 0.42], [0, 0.2, e]);
+    // each patch: a few stems wandering down from the string course (random walks), leaves bunched along them, thinning
+    // toward the tips; some climb from the river bank up a pier instead
+    for (let k = 0; k < 12; k++) {
+      const e = hash(k * 3.7) < 0.5 ? -1 : 1, up = k % 4 === 3, x0 = (hash(k * 1.3) - 0.5) * 2 * (half - 8), stems = 2 + Math.floor(hash(k * 2.1) * 4), len = 2.5 + hash(k * 2.9) * (up ? 5 : 7);
+      for (let st = 0; st < stems; st++) {
+        let x = x0 + (hash(k * 5 + st) - 0.5) * 2.2, y = up ? wl + 0.6 : yTop - 0.35, dx = (hash(k * 9 + st) - 0.5) * 0.5; const L = len * (0.5 + 0.6 * hash(k * 7 + st * 3)), n = Math.floor(L / 0.12);
+        for (let j = 0; j < n; j++) {
+          dx += (hash(k * 31 + st * 17 + j * 1.7) - 0.5) * 0.25; dx *= 0.9; x += dx * 0.12; y += (up ? 1 : -1) * 0.12;
+          const tip = j / n, cnt = tip > 0.85 ? 1 : 2 + (hash(j * 3.1 + k) < 0.5 ? 1 : 0);
+          for (let c = 0; c < cnt; c++) {
+            const s0 = (0.22 + 0.22 * hash(j * 5.1 + k + c)) * (1 - 0.5 * tip), xx = x + (hash(j * 7.7 + c + st) - 0.5) * 0.5 * (1 - 0.5 * tip), yy = y + (hash(j * 8.3 + c) - 0.5) * 0.3;
+            const z = e * (zf + 0.04 + 0.14 * hash(j * 1.1 + k * 9 + c)), u0 = hash(j * 2.2 + k + c) * 0.8, v0 = V0 + hash(j * 3.3 + k + c * 2) * (V1 - V0 - 0.16);
+            const tilt = (hash(j * 4.4 + c) - 0.5) * 1.6, cx = Math.cos(tilt) * s0 / 2, cy = Math.sin(tilt) * s0 / 2, sh = 0.6 + 0.4 * hash(j * 6.6 + k + c), gr = 0.62 + 0.25 * hash(k * 1.9);
+            I.quad([xx - cx, yy - cy - s0 * 0.45, z], [xx + cx, yy + cy - s0 * 0.45, z], [xx + cx, yy + cy + s0 * 0.45, z + e * 0.05], [xx - cx, yy - cy + s0 * 0.45, z + e * 0.05], [[u0, v0], [u0 + 0.2, v0], [u0 + 0.2, v0 + 0.16], [u0, v0 + 0.16]], [sh * 0.5, sh * gr + 0.05, sh * 0.36], [0, 0.25, e]);
+          }
+        }
       }
     }
     const ivy = new THREE.Mesh(I.geometry(), leafM); ivy.castShadow = true; ivy.receiveShadow = true; ivy.name = 'vine:bridge-ivy'; G.add(ivy);
@@ -177,5 +186,25 @@ export function riverMaterial(time) {
         normal = normalize(mat3(viewMatrix) * normalize(vec3(-gr.x, 1.0, -gr.y))); }`);
   };
   m.customProgramCacheKey = () => 'vineriver';
+  return m;
+}
+
+/** [vine2] bark for the olive and cypress trunks (they were a flat beige-grey plastic: the trunks have no UVs): deep
+ *  vertical fissures and lichen-grey ridges from world-space noise, the normal tipped across the fissures. */
+export function barkMaterial(color) {
+  const m = new THREE.MeshStandardMaterial({ color, roughness: 0.95, metalness: 0 });
+  m.onBeforeCompile = (sh) => {
+    atmosInject(sh);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + NOISE)
+      .replace('#include <emissivemap_fragment>', /* glsl */`#include <emissivemap_fragment>
+      { vec3 wp = vAtW; vec3 q = vec3(wp.x * 7.0, wp.y * 0.9, wp.z * 7.0);
+        float f = vbF(q), fis = smoothstep(0.42, 0.62, f), lich = smoothstep(0.62, 0.8, vbN(wp * 3.1));
+        diffuseColor.rgb *= mix(0.42, 1.08, fis);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.62, 0.54), lich * 0.35);
+        vec3 wn = normalize((vec4(normal, 0.0) * viewMatrix).xyz);
+        float e = 0.05; vec3 g = vec3(vbF(q + vec3(e, 0.0, 0.0)) - vbF(q - vec3(e, 0.0, 0.0)), 0.0, vbF(q + vec3(0.0, 0.0, e)) - vbF(q - vec3(0.0, 0.0, e))) / (2.0 * e);
+        wn = normalize(wn - 0.35 * (g - wn * dot(g, wn))); normal = normalize((viewMatrix * vec4(wn, 0.0)).xyz); }`);
+  };
+  m.customProgramCacheKey = () => 'vinebark';
   return m;
 }
