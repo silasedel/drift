@@ -6,6 +6,7 @@ import { sculptJump } from './island_jump.js';   // [isl4] Volcano Island's fiss
 import { sculptSteps } from './sakura_extras.js';   // [gapB] Sakura Pass: the drops on and off the dam
 import { sculptChasm } from './island_chasm.js';   // [isl5] and the chasm on the final straight
 import { sculptBridgeJump, bridgeJumpRail } from './city_jump.js';   // [cjump] Night City's broken joint on the viaduct
+import { defineKarst } from './maps_karst.js';   // [karst] Karst Peaks (Zhangjiajie pillars): its own module
 const sun = (az, el) => { const a = az * Math.PI / 180, e = el * Math.PI / 180; return new THREE.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)); };
 
 // [length m, turn deg (+ right), options]
@@ -596,7 +597,8 @@ MAPS.airfield = {
   track: { stats: { km: 1.7, corners: 0 }, ds: 2, smooth: 10, lead: 30, tail: 30, start: { x: 0, z: 0, y: 40, heading: 0 }, defaults: { w: 150, rw: 80, rim: 5, run: 260, river: 0, mamp: 0, rough: 0, meander: 0, terrace: 0 }, segs: segs([[1700, 0]]) },
   targets: { bronze: 5000, silver: 11000, gold: 25000 }, timeLimit: 0,
 };
-export const MAP_ORDER = ['lot', 'airfield', 'circuit', 'cota', 'harbor', 'valley', 'heights', 'coast', 'redrock', 'city', 'ring', 'island', 'sakura'];   // menu order: practice, then the circuits, then the levels easy → extreme, Sakura Pass last; NEXT MAP follows it
+MAPS.karst = defineKarst(MAPS);   // [karst]
+export const MAP_ORDER = ['lot', 'airfield', 'circuit', 'cota', 'harbor', 'valley', 'heights', 'coast', 'redrock', 'city', 'ring', 'island', 'sakura', 'karst'];   // menu order: practice, then the circuits, then the levels easy → extreme, Sakura Pass last; NEXT MAP follows it
 
 // [lead] wider roads everywhere but the open lot: every paved half-width (rw) and the shelf cut for it (w) × ROAD_WIDEN.
 // Done once here so per-corner widening keeps its proportions; shared option objects are scaled only once.

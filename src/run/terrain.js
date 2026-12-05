@@ -701,7 +701,7 @@ export class Terrain {
     }
     // --- [sak] mountainside: the slope surface the road is benched into (see SIDE_FN)
     if (B.side) {
-      const S = this._sideSurface(B.side);
+      const S = B.side.surface ? B.side.surface(this, B.side) : this._sideSurface(B.side);   // [karst] a map's own surface
       const st = new THREE.DataTexture(S.data, S.w, S.h, THREE.RedFormat, THREE.FloatType); st.needsUpdate = true;
       U.tSide = { value: st }; U.uSideMap = { value: new THREE.Vector4(S.ox, S.oz, S.cell, 0) };
       U.uSide2 = { value: new THREE.Vector4(B.side.cut ?? 1.1, B.side.fill ?? 0.9, B.side.shoulder ?? 2.2, B.side.detail ?? 14) };

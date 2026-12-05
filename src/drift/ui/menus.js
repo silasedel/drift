@@ -22,7 +22,7 @@ const MAP_GROUPS = [
   { k: 'EASY', maps: [{ id: 'harbor', name: 'HARBOR YARD', sub: 'Foggy container port' }, 'valley'] },
   { k: 'MEDIUM', maps: ['heights', { id: 'coast', name: 'COASTAL CLIFFS', sub: 'Sunset coast road' }] },
   { k: 'HARD', maps: ['redrock', { id: 'city', name: 'NIGHT CITY', sub: 'Downtown at night' }] },
-  { k: 'EXTREME', maps: [{ id: 'sakura', name: 'SAKURA PASS', sub: 'Cherry-blossom touge' }, { id: 'island', name: 'VOLCANO ISLAND', sub: 'Lava fields, sea cliffs' }] },
+  { k: 'EXTREME', maps: [{ id: 'sakura', name: 'SAKURA PASS', sub: 'Cherry-blossom touge' }, { id: 'island', name: 'VOLCANO ISLAND', sub: 'Lava fields, sea cliffs' }, { id: 'karst', name: 'KARST PEAKS', sub: 'Misty pillar mountain road' }] },   // [karst]
   { k: 'CIRCUIT', maps: ['circuit', { id: 'cota', name: 'LONE STAR CIRCUIT', sub: 'Texas GP circuit' }] },
 ];
 // what each difficulty means, in one line (map select)

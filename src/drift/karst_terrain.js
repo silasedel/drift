@@ -1,0 +1,55 @@
+// [karst] Karst Peaks' ground: the side-terrain surface (terrain.js TG_SIDE reads it as tSide) built from the mountain legs
+// only. Every leg on the massif raises the slope on its uphill side (biome.side.up) and drops it on the other, like
+// Terrain._sideSurface; the legs out on the structures (the bridges, the pillar tops, the coil: biome.side.sky tags) are left
+// out, so under them and all round the pillars the ground is the valley floor, ~300 m down, where the mist lies. The floor
+// itself rolls gently and carries a braided stream bed toward the north-east.
+const ss = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
+const hash = (x, z) => { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s); };
+const vnoise = (x, z) => { const xi = Math.floor(x), zi = Math.floor(z), fx = x - xi, fz = z - zi, u = fx * fx * (3 - 2 * fx), v = fz * fz * (3 - 2 * fz);
+  const a = hash(xi, zi), b = hash(xi + 1, zi), c = hash(xi, zi + 1), d = hash(xi + 1, zi + 1); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; };
+export const fbm2 = (x, z, oct = 4) => { let a = 0, w = 0.5, t = 0; for (let i = 0; i < oct; i++) { a += w * vnoise(x, z); t += w; w *= 0.5; const nx = x * 1.6 - z * 1.2, nz = x * 1.2 + z * 1.6; x = nx + 17.3; z = nz + 5.1; } return a / t; };
+// the valley floor's height at (x, z): shared with the pillars (their feet stand in it) and the mist
+export function karstFloor(x, z, floor) { return floor + (fbm2(x * 0.004, z * 0.004, 4) - 0.5) * 26 + (fbm2(x * 0.02 + 3, z * 0.02 + 7, 3) - 0.5) * 5; }
+
+export function karstSurface(T, o) {
+  const tr = T.track, cell = o.cell || 8, w = Math.ceil(T.sx / cell) + 1, h = Math.ceil(T.sz / cell) + 1, ox = T.ox, oz = T.oz;
+  const ul = Math.hypot(o.up[0], o.up[1]) || 1, ux = o.up[0] / ul, uz = o.up[1] / ul, rise = o.rise ?? 0.45, fall = o.fall ?? 0.6, crest = o.crest ?? 160, floor = o.floor ?? 150;
+  const sky = (tr.tags || []).filter((g) => (o.sky || []).includes(g.tag));
+  const inSky = (s) => sky.some((g) => s > g.s0 - 6 && s < g.s1 + 6);
+  const stx = [], stz = [], sty = [], sts = [];
+  for (let i = 0; i < tr.n; i += 2) { const s = i * tr.ds; if (inSky(s)) continue; stx.push(tr.px[i]); stz.push(tr.pz[i]); sty.push(tr.py[i]); sts.push(s); }
+  const last = tr.n - 1; for (let d = 8; d < 1600; d += 8) for (const [i, sg] of [[0, -1], [last, 1]]) { const hd = tr.head[i]; stx.push(tr.px[i] + Math.sin(hd) * d * sg); stz.push(tr.pz[i] + Math.cos(hd) * d * sg); sty.push(tr.py[i]); sts.push(i * tr.ds + d * sg); }
+  const N = stx.length, B = 48, bw = Math.ceil(T.sx / B) + 1, bh = Math.ceil(T.sz / B) + 1, bins = Array.from({ length: bw * bh }, () => []);
+  for (let k = 0; k < N; k++) { const bi = Math.floor((stx[k] - ox) / B), bj = Math.floor((stz[k] - oz) / B); if (bi >= 0 && bj >= 0 && bi < bw && bj < bh) bins[bj * bw + bi].push(k); }
+  const near = (x, z) => {
+    const ci = Math.floor((x - ox) / B), cj = Math.floor((z - oz) / B); let best = 1e18, bk = -1;
+    for (let r = 0; r < Math.max(bw, bh); r++) {
+      if (bk >= 0 && (r - 1) * B > Math.sqrt(best)) break;
+      for (let j = cj - r; j <= cj + r; j++) for (let i = ci - r; i <= ci + r; i++) {
+        if (Math.max(Math.abs(i - ci), Math.abs(j - cj)) !== r || i < 0 || j < 0 || i >= bw || j >= bh) continue;
+        for (const k of bins[j * bw + i]) { const dx = x - stx[k], dz = z - stz[k], d = dx * dx + dz * dz; if (d < best) { best = d; bk = k; } }
+      }
+    }
+    if (bk < 0) for (let k = 0; k < N; k++) { const dx = x - stx[k], dz = z - stz[k], d = dx * dx + dz * dz; if (d < best) { best = d; bk = k; } }
+    return bk;
+  };
+  const soft = (a, b, k) => -Math.log(Math.exp(-a / k) + Math.exp(-b / k)) * k;
+  const M0 = new Float32Array(w * h), D = new Float32Array(w * h);
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const x = ox + i * cell, z = oz + j * cell, k = near(x, z), dx = x - stx[k], dz = z - stz[k], u = dx * ux + dz * uz, c = j * w + i;
+    // the massif: a forested plateau over the uphill side, stepped back in sandstone benches; a near-sheer fall to the floor
+    let y = sty[k] + (u > 0 ? crest * Math.tanh(u * rise / crest) : u * fall);
+    if (u > 0) y += (fbm2(x * 0.006, z * 0.006, 4) - 0.45) * 60 * ss(60, 300, u);
+    const fl = karstFloor(x, z, floor);
+    y = -soft(-y, -fl, 6);
+    M0[c] = y; D[c] = Math.hypot(dx, dz);
+  }
+  const blur = (src, r) => { const g = []; let t = 0; for (let q = -r; q <= r; q++) { const v = Math.exp(-q * q / (r * r * 0.5)); g.push(v); t += v; } const tmp = new Float32Array(w * h), out = new Float32Array(w * h);
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { let a = 0; for (let q = -r; q <= r; q++) a += src[j * w + Math.min(w - 1, Math.max(0, i + q))] * g[q + r]; tmp[j * w + i] = a / t; }
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { let a = 0; for (let q = -r; q <= r; q++) a += tmp[Math.min(h - 1, Math.max(0, j + q)) * w + i] * g[q + r]; out[j * w + i] = a / t; }
+    return out; };
+  // exact beside the road, lightly smoothed past the cut banks, broad forms far out; the massif's fall to the floor stays steep
+  const r = Math.max(2, Math.round((o.blur ?? 24) / cell)), MB = blur(M0, r), MB2 = blur(MB, r * 2), M = new Float32Array(w * h);
+  for (let c = 0; c < w * h; c++) { const d = D[c]; let y = M0[c] + (MB[c] - M0[c]) * ss(10, 28, d); y += (MB2[c] - y) * ss(60, 220, d) * 0.6; M[c] = y; }
+  return { data: M, w, h, ox, oz, cell };
+}

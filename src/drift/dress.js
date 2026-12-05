@@ -16,6 +16,7 @@ import { dressIsland, islandAvoid } from './dress_island.js';
 import { dressCoast } from './dress_coast.js';
 import { dressRedrock } from './dress_redrock.js';   // [rr2]
 import { dressSakura } from './dress_sakura.js';
+import { dressKarst } from './dress_karst.js';   // [karst]
 import { scatterTrees, closureProps } from './dress_kit.js';
 import { buildJapaneseClosures } from './closure_jp.js';   // [gapB]
 const JAPAN_MAPS = ['sakura'];   // [gapB] the maps set in Japan
@@ -703,6 +704,7 @@ export async function dressRoadside(level, A, progress) {
   if (id === 'coast') await dressCoast(level, A);   // [td]
   if (id === 'redrock') { try { await dressRedrock(level, A); } catch (e) { console.warn('[rr2] Utah dressing failed', e); } }
   if (id === 'sakura') await dressSakura(level, A);   // [td]
+  if (id === 'karst') { try { await dressKarst(level, A); } catch (e) { console.error('[karst] scenery failed', e); } }   // [karst]
   if (id === 'circuit' || id === 'cota') await dressCircuit(level, A, put, at, rng, { clearance, railOff });   // [nat]
 }
 const _n = new THREE.Vector3(), _pq = {};
