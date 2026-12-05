@@ -127,18 +127,21 @@ function wallRun(level, run, sd, side, B, cope, H) {
     for (const v of ring) { B.pos.push(...v); B.uv.push(((v[0] - p.x) * p.nx + (v[2] - p.z) * p.nz) / U, v[1] / U); }
     const tri = [[0, 1, 4], [1, 3, 4], [1, 2, 3]]; for (const [a, b, c] of tri) dn > 0 ? B.idx.push(b0 + a, b0 + b, b0 + c) : B.idx.push(b0 + a, b0 + c, b0 + b);
   }
-  // cope stones: one every ~0.32 m on the top, on edge, a little irregular
-  for (let k = 0; k < P.length; k += 1) {
-    const p = P[k];
-    const yaw = Math.atan2(p.nx, p.nz);
-    cope.push([p.x + p.nx * DYKE.base / 2, p.top + 0.08, p.z + p.nz * DYKE.base / 2, yaw, 0.4 + hash(k * 7.1) * 0.14, 0.18 + hash(k * 3.3) * 0.1, 0.13 + hash(k * 5.9) * 0.08, (hash(k * 9.7) - 0.5) * 0.5]);
+  // cope stones: slabs set on edge across the top, packed tight (three to each 0.5 m point), leaning a little
+  for (let k = 0; k + 1 < P.length; k++) {
+    const p = P[k], q = P[k + 1], yaw = Math.atan2(p.nx, p.nz);
+    for (let j = 0; j < 3; j++) {
+      const f = (j + 0.5) / 3, h = hash(k * 3.17 + j * 1.31 + sd * 7 + run[0]), x = p.x + (q.x - p.x) * f, z = p.z + (q.z - p.z) * f, top = p.top + (q.top - p.top) * f;
+      cope.push([x + p.nx * DYKE.base / 2, top + 0.06, z + p.nz * DYKE.base / 2, yaw, 0.11 + h * 0.07, 0.13 + hash(h * 91) * 0.09, DYKE.base * (0.62 + hash(h * 37) * 0.2), (hash(h * 53) - 0.5) * 0.35]);
+    }
   }
   return acc;
 }
 function copeStones(level, mat, list) {
   const g = new THREE.BoxGeometry(1, 1, 1, 1, 1, 1);
   { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); p.setXYZ(i, x * (1 - 0.18 * (y > 0 ? 1 : 0)), y, z * (1 - 0.1 * (y > 0 ? 1 : 0))); } g.computeVertexNormals(); }
-  const im = new THREE.InstancedMesh(g, mat, list.length), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), S = new THREE.Vector3();
+  const cm = mat.clone(); cm.color = new THREE.Color(0.42, 0.42, 0.41); cm.name = "highland:cope";   // darker: each small box shows a zoomed slice of the wall photo, its pale faces read as a picket line
+  const im = new THREE.InstancedMesh(g, cm, list.length), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), S = new THREE.Vector3();
   list.forEach((c, i) => { E.set(0, c[3], c[7], 'YXZ'); Q.setFromEuler(E); M.compose(V.set(c[0], c[1], c[2]), Q, S.set(c[4], c[5], c[6])); im.setMatrixAt(i, M); });
   im.castShadow = true; im.receiveShadow = true; im.name = 'highland:cope'; im.computeBoundingSphere(); level.root.add(im);
 }
@@ -334,15 +337,18 @@ async function buildCairn(level, A) {
 // flocks on the gentler moor and the glen, kept beyond the walls / 22 m off the road (the off-road respawn comes first)
 function sheepGeo() {
   const parts = [];
-  const body = new THREE.SphereGeometry(0.5, 12, 9); body.scale(0.62, 0.55, 1.0); body.translate(0, 0.72, 0);
-  { const p = body.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), n = 1 + 0.06 * Math.sin(x * 23 + z * 17) * Math.sin(y * 19); p.setXYZ(i, x * n, 0.72 + (y - 0.72) * n, z * n); } }
-  parts.push([body, [0.82, 0.78, 0.7]]);
-  const head = new THREE.SphereGeometry(0.15, 8, 6); head.scale(0.9, 1.0, 1.55); head.rotateX(0.5); head.translate(0, 0.86, 0.58); parts.push([head, [0.07, 0.065, 0.06]]);
-  const poll = new THREE.SphereGeometry(0.13, 8, 6); poll.translate(0, 0.98, 0.47); parts.push([poll, [0.78, 0.74, 0.66]]);
-  for (const sx of [-1, 1]) { const horn = new THREE.TorusGeometry(0.07, 0.025, 5, 8, Math.PI * 1.4); horn.rotateY(Math.PI / 2); horn.translate(sx * 0.12, 0.97, 0.5); parts.push([horn, [0.5, 0.45, 0.36]]); }
-  for (const [lx, lz] of [[-0.17, 0.3], [0.17, 0.3], [-0.17, -0.32], [0.17, -0.32]]) { const leg = new THREE.CylinderGeometry(0.035, 0.03, 0.5, 5); leg.translate(lx, 0.25, lz); parts.push([leg, [0.08, 0.07, 0.065]]); }
+  const body = new THREE.SphereGeometry(0.5, 18, 12); body.scale(0.6, 0.52, 1.0); body.translate(0, 0.74, 0);
+  { const p = body.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i) - 0.74, z = p.getZ(i), n = 1 + 0.07 * Math.sin(x * 31 + z * 23) * Math.sin(y * 29 + x * 7) + 0.05 * Math.sin(z * 47 + y * 41); p.setXYZ(i, x * n, 0.74 + y * n * (y < 0 ? 0.9 : 1), z * n); } body.computeVertexNormals(); }
+  parts.push([body, (x, y, z) => { const v = 0.62 + 0.1 * Math.sin(x * 53 + z * 37) * Math.sin(y * 61) - (y < 0.6 ? 0.12 : 0); return [v * 1.0, v * 0.95, v * 0.84]; }]);
+  const head = new THREE.SphereGeometry(0.13, 10, 8); head.scale(0.85, 1.0, 1.7); head.rotateX(0.55); head.translate(0, 0.84, 0.6); parts.push([head, () => [0.05, 0.045, 0.04]]);
+  const muzzle = new THREE.SphereGeometry(0.07, 8, 6); muzzle.translate(0, 0.73, 0.77); parts.push([muzzle, () => [0.16, 0.15, 0.14]]);
+  for (const sx of [-1, 1]) {
+    const ear = new THREE.SphereGeometry(0.05, 6, 4); ear.scale(1.6, 0.5, 0.8); ear.translate(sx * 0.14, 0.92, 0.56); parts.push([ear, () => [0.06, 0.05, 0.05]]);
+    const horn = new THREE.TorusGeometry(0.06, 0.022, 5, 8, Math.PI * 1.5); horn.rotateY(Math.PI / 2); horn.translate(sx * 0.1, 0.95, 0.52); parts.push([horn, () => [0.45, 0.4, 0.32]]);
+  }
+  for (const [lx, lz] of [[-0.15, 0.3], [0.15, 0.27], [-0.15, -0.3], [0.15, -0.33]]) { const leg = new THREE.CylinderGeometry(0.032, 0.026, 0.52, 6); leg.translate(lx, 0.26, lz); parts.push([leg, () => [0.05, 0.045, 0.04]]); }
   const pos = [], nrm = [], col = [], idx = []; let base = 0;
-  for (const [g0, c] of parts) { const g = g0.index ? g0 : g0; const p = g.attributes.position, n = g.attributes.normal; for (let i = 0; i < p.count; i++) { pos.push(p.getX(i), p.getY(i), p.getZ(i)); nrm.push(n.getX(i), n.getY(i), n.getZ(i)); col.push(...c); } for (let i = 0; i < g.index.count; i++) idx.push(base + g.index.getX(i)); base += p.count; }
+  for (const [g, cf] of parts) { const p = g.attributes.position, n = g.attributes.normal; for (let i = 0; i < p.count; i++) { pos.push(p.getX(i), p.getY(i), p.getZ(i)); nrm.push(n.getX(i), n.getY(i), n.getZ(i)); col.push(...cf(p.getX(i), p.getY(i), p.getZ(i))); } for (let i = 0; i < g.index.count; i++) idx.push(base + g.index.getX(i)); base += p.count; }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
   return g;
 }
@@ -350,11 +356,11 @@ function buildSheep(level, lochY) {
   const tr = level.track, T = level.terrain, road = level.road, list = [], n3 = new THREE.Vector3();
   let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   for (let f = 0; f < 34; f++) {
-    const s = road.sStart + rnd() * (road.sFinish - road.sStart), side = rnd() < 0.5 ? -1 : 1, t = side * (tr.val('rw', s) + 26 + rnd() * 120), c = road.pose(s, t, {});
+    const s = road.sStart + rnd() * (road.sFinish - road.sStart), side = rnd() < 0.5 ? -1 : 1, t = side * (tr.val('rw', s) + 44 + rnd() * 130), c = road.pose(s, t, {});
     const N = 2 + Math.floor(rnd() * 6);
     for (let k = 0; k < N; k++) {
       const x = c.x + (rnd() - 0.5) * 22, z = c.z + (rnd() - 0.5) * 22, y = T.height(x, z);
-      if (y < lochY + 1.2 || tr.project(x, z, -1, {}).d < tr.val('rw', s) + 22) continue;
+      if (y < lochY + 1.2 || tr.project(x, z, -1, {}).d < tr.val('rw', s) + 40) continue;
       T.normal(x, z, n3, 2); if (n3.y < 0.86) continue;
       list.push([x, y, z, rnd() * 6.283, 0.9 + rnd() * 0.25, n3.x, n3.z]);
     }

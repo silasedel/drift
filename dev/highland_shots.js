@@ -2,7 +2,7 @@
 //   const H = await import('/dev/highland_shots.js'); await H.ready(); out.a = await H.chase(430); out.b = await H.look(...)
 export let W;
 export async function ready() { W = (await import('/dev/wave.js')).W; await W.ready(); const g = window.__game; g.muted = true; g.applySettings && g.applySettings(); W.play(); return g.state; }
-export function grab(w = 1280) {
+export function grab(w = window.innerWidth || 1280) {
   const g = window.__game, src = g.renderer.gl.domElement, c = document.createElement('canvas'); c.width = w; c.height = Math.round(w * src.height / src.width);
   c.getContext('2d').drawImage(src, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', 0.88);
 }

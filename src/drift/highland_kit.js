@@ -3,7 +3,7 @@
 //   gully   metres the ground drops under a humpback bridge (the burn's gully: track channel `gap` + dropL / dropR)
 //   wing    metres the parapets run on past each end of the hump, splayed out into the dykes
 //   h       the hump: metres the crown of each bridge stands over the line of the road (maps_highland.js sculptHighland)
-export const BRIDGES = { gully: 4.5, wing: 10, allt: { h: 0.6 }, drovers: { h: 0.8 } };
+export const BRIDGES = { gully: 3.2, wing: 10, allt: { h: 0.6 }, drovers: { h: 0.8 } };
 // the low dry-stone wall along the loch, and the field dykes: height over the road edge (m), thickness at the base and top (m)
 export const DYKE = { h: 1.05, base: 0.62, top: 0.36, loch: 0.85 };
 // the bridge parapet: height over the deck (m), thickness (m)
@@ -25,6 +25,6 @@ export const HIGHLAND_NATURE = {
   saplings: null,
   bush: { rate: 0.5, tints: [[0.62, 0.42, 0.5], [0.56, 0.4, 0.38], [0.7, 0.46, 0.6], [0.5, 0.4, 0.3]], dry: 0.6, fern: 0 },
   bushClear: 1.8, railClear: 0.75,
-  grass: { tint: [1.02, 0.76, 0.52], dry: [1.08, 0.8, 0.54], vary: 0.24, verge: 2.0, field: 0.7, band: 44, kinds: [['tuft', 7], ['tall', 1.2], ['seed', 0.5], ['weed', 0.3]] },
+  grass: { tint: [1.02, 0.76, 0.52], dry: [1.08, 0.8, 0.54], vary: 0.24, verge: 2.0, field: 0.95, band: 60, kinds: [['tuft', 7], ['tall', 1.2], ['seed', 0.5], ['weed', 0.3]] },
   rocks: 0, logs: 0,   // the boulders are dress_highland.js's (colliders where the car can reach them)
 };

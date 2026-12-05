@@ -65,7 +65,7 @@ std_set('hl_rock', 'mossy_rock', S, grade=lambda c: sat(c, 0.85) * np.array([0.9
 def tawny(c):
     L = lum(c); D = np.clip((L + 0.01) / (blur(L, 10) + 0.01), 0.4, 1.8)[..., None] ** 1.35   # the blade detail, kept and sharpened
     n = tile_noise(S, 160, 3)[..., None]; n2 = tile_noise(S, 48, 4)[..., None]
-    straw = np.array([0.50, 0.42, 0.28]); russet = np.array([0.42, 0.29, 0.19]); olive = np.array([0.36, 0.36, 0.22])
+    straw = np.array([0.42, 0.37, 0.29]); russet = np.array([0.38, 0.29, 0.22]); olive = np.array([0.33, 0.33, 0.24])   # muted: the moor is olive-tawny, not orange
     t = straw * (1 - n) + russet * n
     t = t * (1 - 0.35 * n2) + olive * 0.35 * n2
     return np.clip(t * D * (0.75 + 0.6 * blur(L, 10)[..., None] / max(1e-3, L.mean())) * 0.85, 0, 1)
@@ -74,7 +74,7 @@ std_set('hl_grass', 'grass_ground', S, grade=tawny, rough=lambda r, c: np.clip(r
 def heather(c):
     L = lum(c); H = L - blur(L, 6)                                  # crowns of the clumps: the bright local detail
     n1 = tile_noise(S, 128, 11); n2 = tile_noise(S, 40, 12)
-    stem = np.array([0.13, 0.10, 0.08]); plum = np.array([0.27, 0.19, 0.18]); bloom = np.array([0.40, 0.26, 0.34]); fade = np.array([0.36, 0.28, 0.22])
+    stem = np.array([0.17, 0.14, 0.12]); plum = np.array([0.33, 0.25, 0.25]); bloom = np.array([0.43, 0.3, 0.38]); fade = np.array([0.38, 0.31, 0.26])
     k = np.clip((L - 0.12) / 0.5, 0, 1)[..., None]
     base = stem * (1 - k) + plum * k
     fl = np.clip((H * 5 + (n1 - 0.5) * 1.4 + (n2 - 0.5) * 0.6), 0, 1)[..., None] * k * 0.8
