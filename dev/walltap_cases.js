@@ -59,17 +59,18 @@ function railRight(road, p) {
   });
   return best;
 }
-// a straight with a right-hand barrier within 9 m of the center line, bending less than 1/700 over -40..+60 m, the
+// a straight with a right-hand barrier within 9 m of the center line (else 100 m: THE LOT's pad is 176 m wide), bending less than 1/700 over -40..+60 m, the
 // barrier parallel to the road (the same distance within 5 cm from -10 to +40 m: no flare, gate or run end) and, given
-// blocked(x, z) (the page: a solid near that point), nothing standing between the center line and the barrier
-export function findStraight(road, track, from = 60, blocked = null) {
+// blocked(x, z) (the page: a solid near that point), nothing standing in the 6 m strip along the barrier
+export function findStraight(road, track, from = 60, blocked = null) { return straightIn(road, track, from, blocked, 9) ?? straightIn(road, track, from, blocked, 100); }
+function straightIn(road, track, from, blocked, far) {
   for (let s = road.sStart + from; s < road.sFinish - 80; s += 5) {
     let ok = true; for (let d = -40; d <= 60; d += 5) if (Math.abs(track.curvature(s + d)) > 1 / 700) { ok = false; break; }
     if (!ok) continue;
-    const d0 = railRight(road, road.pose(s, 0, {})); if (d0 > 9) continue;
+    const d0 = railRight(road, road.pose(s, 0, {})); if (d0 > far) continue;
     for (let d = -10; d <= 40 && ok; d += 2) {
       if (Math.abs(railRight(road, road.pose(s + d, 0, {})) - d0) > 0.05) ok = false;
-      else if (blocked) for (let t = -1; t < d0 && ok; t += 1) { const p = road.pose(s + d, t, {}); if (blocked(p.x, p.z)) ok = false; }
+      else if (blocked) for (let t = d0 - 6; t < d0 && ok; t += 1) { const p = road.pose(s + d, t, {}); if (blocked(p.x, p.z)) ok = false; }
     }
     if (ok) return s;
   }
@@ -81,7 +82,7 @@ export function place(v, road, s, c) {
   const H0 = road.pose(s, 0, {}).h, course = H0 - c.psi * DEG;       // the course turned toward the right-hand wall
   const h = c.nose ? course : c.flank ? H0 : course + c.beta * DEG;   // sliding: the nose left of the course, the tail out toward the wall
   const sp = c.kmh / 3.6, put = (t) => { const p = road.pose(s, t, {}); v.reset(p.x, p.z, h, sp); v.hintS = s; v.vx = Math.sin(course) * sp; v.vz = Math.cos(course) * sp; v.r = 0; };
-  let t = 0;
+  let t = Math.max(0, railRight(road, road.pose(s, 0, {})) - 3);
   for (let it = 0; it < 10; it++) { put(t); const m = Math.min(...rightGaps(v, road)); if (m > 8) { t += 3; continue; } t += m - c.gap; if (Math.abs(m - c.gap) < 0.003) break; }
   put(t);
 }
