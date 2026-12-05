@@ -57,7 +57,7 @@ export const LOOKS = legacy ? {} : {
   // (visual pass) a harder, warmer sun and a dimmer, neutral fill for contrast; the haze thickens with distance so the far
   // side of the ring, 1-2.4 km away and overhead, fades into pale blue air like O'Neill-cylinder concept art
   ring: { ...NEUTRAL, sunDir: sun(25, 36), sunIntensity: 6.6, sunColor: 0xffeedc, ambient: 1.05, hemiSky: 0xb4b6bc, hemiGround: 0x8c8274, envIntensity: 0.4,
-    fogColor: 0xa9bcd8, fogSun: 0xe8e2d4, fogDensity: 0, fogFalloff: 0.00001, fogUniform: 0.0005, fogSunAmt: 0.35, fogSunPow: 5, fogMax: 0.9, haze: 0.8, hazeIso: 0.2, hazeFar: 380, rays: 0,
+    fogColor: 0xa9bcd8, fogSun: 0xe8e2d4, fogDensity: 0, fogFalloff: 0.00001, fogUniform: 0.0005, fogSunAmt: 0.35, fogSunPow: 5, fogMax: 0.9, haze: 0.8, hazeIso: 0.2, hazeFar: 380, hazeSky: 0.05, panoFull: 1, skyTop: 0x010208, skyHorizon: 0x02030a, skyBottom: 0x010208, sunGlow: 0, /* [ring5] space through the glass stays crisp black-blue: no sunlit air in front of the sky, and the star photo all round (the warm procedural lower sky showed below its 'horizon', which means nothing in a ring that turns) */ rays: 0,
     bloom: [0.32, 0.6, 1.0], bloomClamp: 24, exposure: 0.9, saturation: 1.1, contrast: 1.18, shadowTint: [0.006, 0.004, 0.0], highTint: [0.015, 0.008, -0.005], wetReflect: 0, roadWet: 0, roadGloss: 0.15,
     ae: 0.45, aeRef: 0.07, aeMin: 0.6, aeMax: 1.6, flare: 0, flareStreak: 0, flareLamps: 0.5 },
   // race day at the circuit (shares the valley's terrain): a clear bright afternoon, high sun, crisp shadows, blue sky fill,
@@ -263,9 +263,18 @@ for (const k in SHADE) if (LOOKS[k]) Object.assign(LOOKS[k], SHADE[k]);
 // specular too, dress_kit.js), a few puddles in the low spots.
 const POLISH = {
   harbor: { fogDensity: 0.002, fogFalloff: 0.05, mist: 0.009, mistFall: 0.12, mistMax: 0.92, hazeNoise: 0.85, hazeNoiseScale: 34, roadWet: 0.045 },
-  city: { roadWet: 0.045, roadGloss: 0.5 },   // (roadWet stays under 0.05: above it the tires throw spray and less smoke, fx/driftfx.js)
+  city: { roadWet: 0, roadGloss: 0.5, shadowMinSize: 2048 },   // (no puddles: under the orange sky glow they read as red smears across the lanes)
+  lot: { shadowMinSize: 2048 },   // [polishU] perf: no moonlight shadow map on low / medium (the floods and lamps carry these maps; AO keeps the contact shade)   // (roadWet stays under 0.05: above it the tires throw spray and less smoke, fx/driftfx.js)
 };
 for (const k in POLISH) if (LOOKS[k]) Object.assign(LOOKS[k], POLISH[k]);
+// [polishN] graded a step toward the new maps' photographic bar (Highland's muted moor, Mount Koora's neutral late light):
+// Skyreach Valley's autumn reds and the sunset haze a little less loud; Red Rock's sandstone less orange-saturated, a touch
+// more contrast so the walls model instead of glowing
+const POLISH_GRADE = {
+  valley: { saturation: 0.96, vibrance: 0.08, contrast: 1.1 },
+  redrock: { saturation: 0.95, vibrance: 0.08, contrast: 1.2 },
+};
+for (const k in POLISH_GRADE) if (LOOKS[k]) Object.assign(LOOKS[k], POLISH_GRADE[k]);
 // [highland] Highland Pass: a moody autumn afternoon in the West Highlands. A heavy slate cloud deck torn open round the sun
 // (sky_highland.jpg), the sun low in the south over the loch so it throws shafts through the gaps and down the glen, cool
 // grey-blue air with real depth, mist hanging on the high ground, a damp sheen on the tarmac (visual only), muted colour

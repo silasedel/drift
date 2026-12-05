@@ -59,21 +59,28 @@ const FS = /* glsl */`
     for (int i = 0; i < N; i++) {
       float t = t0 + L * (float(i) + jit) / float(N);
       vec3 p = o + d * t; float z = max(p.z, 1e-3), r = length(p.xy) / z;
-      float ang = 1.0 - smoothstep(uShape.x, 1.0, r); ang = ang * ang + 0.6 * exp(-r * r * 9.0);   // soft edge, hot core
+      float ang = 1.0 - smoothstep(uShape.x, 1.0, r); ang = ang * ang + 0.25 * exp(-r * r * 9.0);   // soft edge, a gentle hot core [polishU] (0.6: a bright rod down the middle)
       ang *= mix(1.0, uShape.y, smoothstep(-0.25, 0.6, p.y / z));         // low beam: the cutoff keeps the light below the axis
       float fall = (1.0 - smoothstep(uZ.z, uZ.y, z)) * smoothstep(uZ.x, uZ.x + uZ.w, z) / (1.0 + z * z * uShape.z);
       vec3 pc = uCam + rd * t;
       float hg = smoothstep(0.0, 0.35, pc.y);
       vec3 pw = (uCarMat * vec4(pc, 1.0)).xyz;
       float n = bNoise(pw * 0.45 + wind) * 0.6 + bNoise(pw * 1.5 - wind * 1.6) * 0.4;
-      sum += ang * fall * hg * (0.12 + 1.9 * n * n) * exp(-uExt * (z + t));
+      sum += ang * fall * hg * (0.35 + 1.1 * n * n) * exp(-uExt * (z + t));   // [polishU] drifting density, less contrast (was 0.12 + 1.9 n^2)
     }
     sum *= L / float(N);
-    float g = uShape.w, ct = dot(uAxis, -rd), ph = min(3.0, pow((1.0 + g * g) / max(1e-3, 1.0 + g * g - 2.0 * g * ct), 1.5));
+    // [polishU] Henyey-Greenstein, normalised (isotropic = 1): droplets scatter forward, so a beam seen from behind or the side
+    // (the chase camera, a car passing) is faint and one shining toward the camera glows. The old unnormalised lobe gave back
+    // and side scatter 0.4-1.0 of the forward glow: from the chase camera the two cones stacked into a white cloud over the
+    // bonnet, and side-on they read as a milky 30 m slab on the road.
+    float g = uShape.w, ct = dot(uAxis, -rd), ph = min(4.0, (1.0 - g * g) / pow(max(1e-3, 1.0 + g * g - 2.0 * g * ct), 1.5));
     float v = sum * ph;
     gl_FragColor = vec4(uCol * v / (1.0 + 0.3 * v), 1.0);             // soft knee: looking down the beam glows, never clips
   }`;
 
+// [polishU] the head beams' in-scatter against the lit road: in damp night air (beamAir ~0.4) the cone is a faint shaft a few
+// per cent of the road it lights; in real fog (beamAir 1.5+) it carries the frame. Measured from fixed views (dev/polishu.mjs --beams).
+const BEAM_K = 0.3;
 const _c = new THREE.Vector3(), _q = new THREE.Vector3(), _m = new THREE.Matrix4(), WHITE = new THREE.Color(1, 0.97, 0.94);
 // beam frame: apex, unit axis, half angles (rad) across and up, reach (m)
 function makeBeam(apex, axis, tanH, tanV, near, far, shape) {
@@ -115,7 +122,7 @@ export class CarBeams {
       : model.taillights && model.taillights.length ? model.taillights : (e.lampGlow && e.lampGlow.tail || []).map((p) => new THREE.Vector3(p[0], p[1], p[2]))).slice(0, 2);
     this.head = head.map((p) => {
       const ax = new THREE.Vector3(Math.sign(p.x) * 0.025, -0.028, -1), back = 0.4;
-      return makeBeam(p.clone().addScaledVector(ax.clone().normalize(), -back), ax, 0.34, 0.13, back + 0.02, 34, [0.45, 0.35, 0.0035, 0.45]);
+      return makeBeam(p.clone().addScaledVector(ax.clone().normalize(), -back), ax, 0.34, 0.13, back + 0.02, 34, [0.45, 0.35, 0.0035, 0.7]);   // [polishU] g 0.45 -> 0.7 (haze droplets)
     });
     this.tail = tail.map((p) => {
       const ax = new THREE.Vector3(Math.sign(p.x) * 0.08, -0.2, 1), back = 0.18;
@@ -146,7 +153,7 @@ export class CarBeams {
       m.visible = k > 0.002;
     };
     const hc = this._hc || (this._hc = new THREE.Color(M.entry?.lampGlow?.headColor || '#fff3e0'));
-    for (const m of this.head) set(m, hc, 2.4 * head * D.head[m.userData.x < 0 ? 0 : 1]);
+    for (const m of this.head) set(m, hc, 2.4 * BEAM_K * head * D.head[m.userData.x < 0 ? 0 : 1]);   // [polishU] BEAM_K
     const tc = this._tc.setRGB(1, 0.06, 0.02).lerp(WHITE, rev), tk = (rev ? 0.35 : 0.035 + brake * 0.25) * (ctx.night ? 1 : 0.3);
     for (const m of this.tail) set(m, tc, tk * D.tail[m.userData.x < 0 ? 0 : 1]);
   }

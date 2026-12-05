@@ -473,6 +473,62 @@ export async function dressHarbor(level, A) {
 
   // ---- build: containers (chunked, culled), steelwork, quay surfaces, lamp faces, barriers, clutter
   const M = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), sc = new THREE.Vector3(), col = new THREE.Color(), e3 = new THREE.Euler();
+  // ---- [polishU] the yard behind the stacks: from every elevated view (and through the fog from the road) the ground beyond
+  // the walls of boxes was an empty plane. Now the terminal carries on: container blocks six rows wide and six boxes long on a
+  // grid square to the berth, each with a rubber-tyred gantry over it now and then, light masts at the lane crossings, reach
+  // stackers and container trucks (the user's semi tractor with a box on a skeletal chassis) in the lanes. All of it at least
+  // 26 m behind any wall of the course (out of reach: the course is walled in, so no colliders), not on the open quay's
+  // apron (its view stays open), only on the flat yard (not on the water). Drawn without shadows; in the fog it reads as
+  // silhouettes stepping back into the grey.
+  const yard = { blocks: 0, rtg: [], masts: [], reach: [], semis: [], chassis: [] };
+  if (terr && dock) {
+    const sRef = hasQuay ? sM : (dock.s0 + dock.s1) / 2, yh = tr.heading(Math.max(0, Math.min(tr.length - 1, sRef))), ux = Math.sin(yh), uz = Math.cos(yh), vx = -uz, vz = ux;   // u along the berth, v across
+    let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < n; i += 4) { x0 = Math.min(x0, tr.px[i]); x1 = Math.max(x1, tr.px[i]); z0 = Math.min(z0, tr.pz[i]); z1 = Math.max(z1, tr.pz[i]); }
+    const cx0 = (x0 + x1) / 2, cz0 = (z0 + z1) / 2, R0 = Math.hypot(x1 - x0, z1 - z0) / 2 + 200;
+    const BL = 6 * (Lc + 0.35), BW = 6 * ROW, LU = BL + 14, LV = BW + 12;   // block and lane sizes (m)
+    const okAt = (x, z, need) => {
+      if (!clearOf(x, z, need) || nearOpen(x, z)) return false;
+      tr.project(x, z, -1, _pr); if (!isFinite(_pr.s) || _pr.d > 300) return false;
+      const yR = tr.y(Math.max(0, Math.min(tr.length - 1, _pr.s))), h = terr.height(x, z);
+      return Math.abs(h - yR) < 1.6 && h > wY(Math.max(0, Math.min(tr.length - 1, _pr.s))) + 0.6;
+    };
+    for (let a = -R0; a < R0; a += LU) for (let b = -R0; b < R0; b += LV) {
+      const bx = cx0 + ux * a + vx * b, bz = cz0 + uz * a + vz * b, key = Math.round(a * 0.37 + b * 1.13);
+      if (Math.hypot(bx - cx0, bz - cz0) > R0) continue;
+      // every corner of the block (plus a margin) clear of the course and on the yard
+      let ok = true; for (const [cu, cv] of [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5], [0, 0]]) { const x = bx + ux * cu * BL + vx * cv * BW, z = bz + uz * cu * BL + vz * cv * BW; if (!okAt(x, z, 26)) { ok = false; break; } }
+      if (!ok) continue;
+      tr.project(bx, bz, -1, _pr); const sB = _pr.s, y0 = terr.height(bx, bz) - 0.02;
+      if (hash(key * 0.71) < 0.12) {   // an empty block now and then: a truck lane and a stacker working there
+        if (yard.reach.length < 10) yard.reach.push([bx + vx * 3, y0, bz + vz * 3, yh + (hash(key) < 0.5 ? 0 : Math.PI) + (hash(key * 3) - 0.5) * 0.6, 1]);
+        continue;
+      }
+      yard.blocks++;
+      const yawB = Math.atan2(ux, uz);
+      for (let r = 0; r < 6; r++) for (let c = 0; c < 6; c++) {
+        const id = key * 131 + r * 17 + c, tiers = tierOf(hash(id * 0.37), T_BACK);
+        if (hash(id * 1.9) < 0.07) continue;   // a gap in the block
+        const du = (c - 2.5) * (Lc + 0.35), dv = (r - 2.5) * ROW, x = bx + ux * du + vx * dv, z = bz + uz * du + vz * dv;
+        for (let j = 0; j < tiers; j++) { const jt = jitter(id + j * 7); farConts.push([x + vx * jt[0], y0 + j * Hc, z + vz * jt[0], yawB + jt[2], boxOf(hash(id + j * 13), key), 0.78 + hash(id + j) * 0.22, sB]); }
+      }
+      if (RTGM && hash(key * 2.3) < 0.3 && yard.rtg.length < 14) yard.rtg.push([bx + vx * 2.2, y0, bz + vz * 2.2, yawB + (hash(key) < 0.5 ? 0 : Math.PI), 1]);   // legs in the lanes either side, a truck lane under the boom
+      // the lane crossing at the block's corner: a light mast; a truck waiting in the lane beside it
+      { const mx = bx + ux * (BL / 2 + 7) + vx * (BW / 2 + 6), mz = bz + uz * (BL / 2 + 7) + vz * (BW / 2 + 6); if (hash(key * 4.1) < 0.16 && okAt(mx, mz, 20)) yard.masts.push([mx, terr.height(mx, mz) - 0.02, mz, yawB + hash(key) * 3, 1]); }
+      if (hash(key * 5.3) < 0.35 && yard.semis.length < 16) {
+        const tx = bx + vx * (BW / 2 + 5) + ux * (hash(key * 6.1) - 0.5) * BL * 0.6, tz = bz + vz * (BW / 2 + 5) + uz * (hash(key * 6.1) - 0.5) * BL * 0.6, dir = hash(key * 7.7) < 0.5 ? 0 : Math.PI, yT = yawB + dir;
+        if (okAt(tx, tz, 20)) {
+          const ty = terr.height(tx, tz) - 0.02, fx = Math.sin(yT), fz = Math.cos(yT);
+          yard.semis.push([tx + fx * 4.6, ty, tz + fz * 4.6, yT, 1]);   // the tractor ahead, the chassis behind it
+          yard.chassis.push([tx - fx * 1.2, ty, tz - fz * 1.2, yT]);
+          if (hash(key * 8.3) < 0.75) farConts.push([tx - fx * 1.2, ty + 1.32, tz - fz * 1.2, yT, boxOf(hash(key * 9.1), key + 3), 0.85, sB]);
+        }
+      }
+    }
+    for (const c of yard.chassis) { const [x, y, z, yw] = c, sx = Math.sin(yw), sz = Math.cos(yw);   // skeletal chassis: two rails, a bolster, wheels
+      for (const sd of [-0.5, 0.5]) box(x + Math.cos(yw) * sd, y + 1.05, z - Math.sin(yw) * sd, 0.22, 0.28, 12, yw, 0x2a2c2e, 1);
+      box(x, y + 1.18, z, 2.4, 0.12, 0.3, yw, 0x2a2c2e, 1);
+      for (const k of [-4.6, -3.4]) box(x + sx * k, y + 0.5, z + sz * k, 2.5, 1.0, 1.0, yw, 0x151515, 1); }
+  }
   const chunks = [];
   {
     let parts = A ? await A.loadPropMeshes('container_20').catch(() => []) : [];
@@ -587,6 +643,12 @@ export async function dressHarbor(level, A) {
   // [harb3] the user's RTGs, the extra box types, and reach stackers parked on the open quay's apron (off the lane, out of the
   // way of each other: 14 m apart, 9-12 m behind the landside guardrail, turned a little; each a solid the car can hit)
   if (rtgI.length) await inst('harbor_rtg', rtgI);
+  // [polishU] the yard's gantries, masts, stackers and trucks (no shadows: they stand in the fog, out of reach)
+  if (yard.rtg.length) await inst('harbor_rtg', yard.rtg, { cast: false });
+  if (yard.masts.length && A && A.propInfo && A.propInfo('light_mast')) await inst('light_mast', yard.masts, { cast: false });
+  if (yard.reach.length && A && A.propInfo && A.propInfo('harbor_reach')) await inst('harbor_reach', yard.reach, { cast: false });
+  if (yard.semis.length) await inst('hb_semi', yard.semis, { cast: false });
+  level.harborYard = { blocks: yard.blocks, rtg: yard.rtg.length, masts: yard.masts.length, reach: yard.reach.length, semis: yard.semis.length };
   for (const [k, l] of Object.entries(extra)) if (l.length && A && A.propInfo && A.propInfo(k)) await inst(k, l);
   if (open && A && A.propInfo && A.propInfo('harbor_reach')) {
     const side = waterSide ? -1 : 1;

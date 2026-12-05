@@ -21,6 +21,7 @@ import { dressKarst } from './dress_karst.js';   // [karst]
 import { dressVine, VINE_NATURE } from './dress_vine.js';   // [vine]
 import { dressPG } from './dress_pg.js';   // [pg]
 import { dressHighland, HIGHLAND_NATURE } from './dress_highland.js';   // [highland]
+import { cliffOutcrops } from './polish_rocks.js';   // [polishN]
 import { scatterTrees, closureProps } from './dress_kit.js';
 import { CONE, looseCone, propCollider } from './hitbox.js';   // [hitbox]
 import { buildJapaneseClosures } from './closure_jp.js';   // [gapB]
@@ -167,7 +168,8 @@ NATURE.highland = HIGHLAND_NATURE;   // [highland] the moor's planting (dress_hi
 // veterans, most mid-aged; every tree was 0.62-1.14 before, which read as one planted crop), trunks a little off vertical,
 // and stands in clumps with clearings between them (Mount Koora's options, dress.js forest pass)
 const AGES = (young, old) => (r) => { const u = r.next(); return u < young ? 0.4 + r.next() * 0.24 : u < 1 - old ? 0.64 + r.next() * 0.5 : 1.16 + r.next() * 0.38; };
-NATURE.valley = { ...NATURE.valley, treeScale: AGES(0.18, 0.1), lean: 0.035, forest: { ...NATURE.valley.forest, patch: 1.6, steepNy: 0.58 } };   // steepNy: fewer trees clinging to the walls (from the road their impostors read as confetti on the rock)
+NATURE.valley = { ...NATURE.valley, treeScale: AGES(0.18, 0.1), lean: 0.035, forest: { ...NATURE.valley.forest, patch: 1.6, steepNy: 0.58, wallNy: 0.8, wallKeep: 0.04 } };   // the walls bare rock (over 18 m steeper than ~37 deg: 1 tree in 25 keeps its ledge); from the road their impostors read as confetti on the rock
+NATURE.valley.stands = NATURE.valley.stands.map(([th, l], i) => [th, i === 2 ? [...l, ['pn_liveoak_b', 0.7], ['pn_liveoak_c', 0.7]] : l]);   // pass 2: a few evergreen oaks (the library's Oak Tree 1) among the autumn broadleaves
 // The circuits: the woods round the venue with the same age spread and clumping; Lone Star's live oaks broad and old
 NATURE.circuit = { ...NATURE.circuit, treeScale: AGES(0.15, 0.12), lean: 0.03, forest: { ...NATURE.circuit.forest, patch: 1.5 } };
 NATURE.cota = { ...NATURE.cota, treeScale: AGES(0.1, 0.25), lean: 0.04, forest: { ...NATURE.cota.forest, patch: 1.3 } };
@@ -179,6 +181,21 @@ NATURE.heights = { ...NATURE.heights, treeScale: AGES(0.26, 0.12), lean: 0.015, 
 // as coyote brush among them, and the grove trees with an age spread
 NATURE.coast = { ...NATURE.coast, treeScale: AGES(0.2, 0.12), lean: 0.05,
   bush: { ...NATURE.coast.bush, kinds: [['rr_sage_lo', 2.4], ['rr_sage', 1.2], ['bush', 1.3]] } };
+// pass 2: coast live oaks from the user's library (Southline "Oak Tree 1", the three trees of the row as pn_liveoak_a/b/c, 6.2k
+// triangles each: dense, broad, low-crowned) in the gullies and the oak groves, where the gnarled oak scan stood alone
+NATURE.coast.stands = [
+  [-0.3, [['pine_b', 1.3], ['pine_a', 0.9], ['pn_liveoak_b', 0.5]]],
+  [0.28, [['pn_liveoak_a', 1.0], ['pn_liveoak_b', 0.9], ['pn_liveoak_c', 0.9], ['oak_big', 0.7], ['oak', 0.6]]],
+  [9, [['pn_liveoak_c', 0.9], ['pn_liveoak_a', 0.6], ['oak_big', 0.8], ['oak', 0.8], ['pine_b', 0.45]]],
+];
+NATURE.coast.spacing = { ...NATURE.coast.spacing, pn_liveoak_a: 6.5, pn_liveoak_b: 5.8, pn_liveoak_c: 6.2 };
+const LIVEOAK_OUT = { pn_liveoak_a: 20, pn_liveoak_b: 18, pn_liveoak_c: 16 };   // their low limbs reach 6-9.5 m out from the trunk: kept clear of the run-off and the hitbox corridor
+NATURE.coast.keepOutBy = LIVEOAK_OUT; NATURE.valley.keepOutBy = LIVEOAK_OUT;
+// their lowest leaves hang 1.2-2.6 m below the trunk foot within a few metres of it: on ground steeper than ~15 deg (over 8 m)
+// the uphill side of the canopy is buried, so they stand only on gentle ground
+const LIVEOAK_FLAT = { pn_liveoak_a: 0.966, pn_liveoak_b: 0.966, pn_liveoak_c: 0.966 };
+NATURE.coast.flatBy = LIVEOAK_FLAT; NATURE.valley.flatBy = LIVEOAK_FLAT;
+NATURE.coast.leafTint = { ...NATURE.coast.leafTint, pn_liveoak_a: [0.62, 0.68, 0.5], pn_liveoak_b: [0.6, 0.66, 0.48], pn_liveoak_c: [0.64, 0.68, 0.5] };
 // Red Rock: Utah junipers at their real size and form (2-4 m tall and as broad, squat (treeSy), dusty grey-green; they were
 // 1.4-2.6 m dark-green cones and read as dots), a little denser and in loose clumps; the pinyons broader and squatter (they
 // were thin cones, a third of a pine: Christmas trees), fewer and greyer; the scrub (sagebrush, ephedra, blackbrush) a step
@@ -423,7 +440,7 @@ export async function dressRoadside(level, A, progress) {
       const cr = clearance(p.x, p.z, 40); if (cr < (N.keepOut ?? railOff + 3.3) || (N.noInfield && inside(p.x, p.z))) return;   // off every leg of the road, trunk well behind the barrier
       terrain.normal(p.x, p.z, _n, 5);
       if (_n.y < (far ? F.steepNy : F.minNy) || (far && _n.y < F.minNy && rng.next() > (_n.y - F.steepNy) / (F.minNy - F.steepNy) * 0.8 + 0.1)) return;   // cliffs stay bare; steep slopes carry a few clinging trees
-      if (far) { terrain.normal(p.x, p.z, _n, 18); if (_n.y < 0.62 && rng.next() > 0.22) return; }   // a ledge on a rock wall carries the odd tree, not a hedge
+      if (far || F.wallNy) { terrain.normal(p.x, p.z, _n, 18); if (_n.y < (F.wallNy ?? 0.62) && rng.next() > (F.wallKeep ?? 0.22)) return; }   // [polishN] F.wallNy / wallKeep: how steep a wall (over 18 m) still carries the odd tree, near and far   // a ledge on a rock wall carries the odd tree, not a hedge
       const y = terrain.height(p.x, p.z);
       if (perched(p.x, p.z, y, 1.1)) return;                          // [coll] no trunk on a cliff lip
       if (N.treeTop && y > N.treeTop + noise(p.x * 0.006, p.z * 0.006) * 45) return;   // [isl] the forest stops below the bare ash slopes
@@ -431,6 +448,8 @@ export async function dressRoadside(level, A, progress) {
       let name = pick(standOf(p.x, p.z), rng.next()), sc = N.treeScale ? N.treeScale(rng, name) : 0.62 + rng.next() * 0.52, tv = 0.82 + rng.next() * 0.3, yaw = rng.next() * 6.283, sy = N.treeSy ? N.treeSy[0] + rng.next() * N.treeSy[1] : 0.92 + rng.next() * 0.18;   // [polishN] N.treeSy: a squatter form (Utah junipers)   // [outback] N.treeScale: a map's own age spread
       if (N.stag && rng.next() < N.stag.rate) { name = N.stag.name; sc *= 0.9; }   // [outback] dead stags among the living
       const rot = N.lean ? new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(Math.cos(yaw), 0, Math.sin(yaw)), (rng.next() - 0.5) * 2 * N.lean) : null;   // [outback] trunks lean
+      if (N.keepOutBy && cr < (N.keepOutBy[name] ?? 0) * Math.max(1, sc)) return;
+      if (N.flatBy && N.flatBy[name]) { terrain.normal(p.x, p.z, _n, 8); if (_n.y < N.flatBy[name]) return; }   // [polishN] N.flatBy: species whose canopy hangs below the trunk foot only on gentle ground (no leaves buried uphill)   // [polishN] N.keepOutBy: species whose low limbs spread wide stand further back (no limb over the run-off; after every draw of the random sequence, so the rest of the forest stays as it was)
       if (N.avoid && N.avoid(level, p.x, p.z)) return;                                                      // [sak]
       if (N.spacing) {                                                                                        // [sak] crowns of different kinds never interpenetrate
         const r = (N.spacing[name] || 3.5) * sc, gx = Math.floor(p.x / 10), gz = Math.floor(p.z / 10);
@@ -775,5 +794,26 @@ export async function dressRoadside(level, A, progress) {
   if (id === 'highland') { try { await dressHighland(level, A); } catch (e) { console.warn('[highland] dressing failed', e); } }   // [highland]
   if (id === 'circuit' || id === 'cota') await dressCircuit(level, A, put, at, rng, { clearance, railOff });   // [nat]
   if (id === 'outback') await dressOutback(level, A, put, at, rng, { clearance, railOff });   // [outback]
+  if (POLISH_ROCKS[id]) { const r = new RNG(id.length * 977 + 13); for (const o of [].concat(POLISH_ROCKS[id])) { try { await cliffOutcrops(level, A, put, clearance, r, o); } catch (e) { console.warn('[polishN] cliff rocks failed', e); } } }   // [polishN]
 }
+// [polishN] rock relief on the steep faces (polish_rocks.js): the scanned cliff stack sunk into the walls along the contour,
+// fallen blocks below. Skyreach Valley: grey granite stacks on the canyon walls (where the trees are gone now). Red Rock:
+// the same stack graded to red sandstone over the escarpments and slot-canyon walls, talus fans of sandstone blocks.
+// [polishN] the scan is a grey-buff granite: graded to the walls' Navajo sandstone (sampled from the shots: lit wall ~212/123/80,
+// shade deep red), more red and less green / blue than the first try, which read grey-brown against the walls in shade
+const RR_SAND = [1.42, 0.76, 0.48], RR_TALUS = [1.38, 0.76, 0.5];
+const POLISH_ROCKS = {
+  valley: { name: 'pn_outcrop', rgb: [0.76, 0.79, 0.84], tint: [0.8, 0.25], sc: [0.6, 0.8], sy: [0.8, 0.7], sink: 1.5, max: 70, step: 18, rate: 0.6, reach: [16, 170], ny: [0.3, 0.8], gap: 24,
+    fan: { names: ['boulder_a', 'boulder_b', 'boulder_c'], per: 4, sc: [0.6, 1.0], reach: 22 },
+    shrubs: { name: 'bush', per: 6, sc: [0.35, 0.5], tints: [[0.42, 0.46, 0.3], [0.55, 0.4, 0.26], [0.36, 0.42, 0.28], [0.6, 0.48, 0.3]] } },   // dark, dusty: they must not read as confetti again
+  // Glacier Pass: cool grey gneiss stacks on the bare faces above and below the road (the snow stays on the gentle ground)
+  heights: { name: 'pn_outcrop', rgb: [0.72, 0.75, 0.8], tint: [0.85, 0.25], sc: [0.6, 0.8], sy: [0.8, 0.7], sink: 1.5, max: 60, step: 18, rate: 0.55, reach: [16, 170], ny: [0.3, 0.75], gap: 24,
+    fan: { names: ['boulder_a', 'boulder_b', 'boulder_c'], per: 3, sc: [0.6, 1.0], reach: 20 } },
+  redrock: [
+    { name: 'pn_outcrop', rgb: RR_SAND, tint: [1.04, 0.22], sc: [0.9, 1.0], sy: [0.9, 0.9], sink: 1.4, max: 70, step: 16, rate: 0.7, reach: [16, 150], ny: [0.22, 0.8], gap: 24 },
+    // the sheer walls: flakes and buttresses standing at their feet (tall: sy), talus fans of blocks spilling toward the road
+    { name: 'pn_outcrop', foot: true, rgb: RR_SAND, tint: [1.04, 0.22], sc: [0.8, 0.9], sy: [1.3, 1.4], sink: 0.25, max: 90, step: 22, rate: 0.75, reach: [16, 90], gap: 26,
+      fan: { names: ['koora_boulder', 'koora_slab', 'koora_boulder'], per: 7, rgb: RR_TALUS, sc: [0.5, 1.1], reach: 22 } },
+  ],
+};
 const _n = new THREE.Vector3(), _pq = {};

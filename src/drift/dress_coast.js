@@ -220,7 +220,7 @@ async function coastSetPieces(level, A, C) {
   cyp.forEach((g, i) => { chunked(level, g.wood, woodM, cRows[i], 'coast:cypress', { cast: true }); chunked(level, g.crown, crownM, cRows[i], 'coast:cypress', { cast: true }); });
   // ---- ice plant: mats along the seaward shelf, pouring over the brow and down the top of the bluff, patches on the cut banks
   const ice = [iceplantGeo(1), iceplantGeo(2)], iceM = foliageMaterial(0xffffff, { spray: 3.2, flowers: 0.6 }), iRows = [[], []];
-  const IC = [0x6e9040, 0x62843a, 0x7c9a46, 0x70903e, 0x8a8a44, 0x8c6c48];   // greens, a yellow-green, the odd sun-bronzed or drought-reddened mat
+  const IC = [0x4a5e36, 0x445630, 0x56643a, 0x4e5e34, 0x666040, 0x6a5040];   // greens, a yellow-green, the odd sun-bronzed or drought-reddened mat ([polishN] a step deeper and greyer: the mats glowed lime in the sunset)
   const nrm = (x, z, y0) => { const e = 1.2, hx = ground(x + e, z, y0) - ground(x - e, z, y0), hz = ground(x, z + e, y0) - ground(x, z - e, y0); return [-hx / (2 * e), 1, -hz / (2 * e)]; };
   for (let s = Math.max(10, a + 20), n = 0; s < Math.min(tr.length - 10, b - 20); s += 2.8, n++) {
     if (onBridge(s, 8)) continue;

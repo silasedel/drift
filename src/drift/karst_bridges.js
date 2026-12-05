@@ -125,7 +125,7 @@ export async function buildKarstBridges(level, A, ctx) {
       const s = sm + sOff, t = sd * (rwAt(s) + 0.9 + fr), p = pose(s, t), Gf = genome(seed), fc = columnGeo(Gf, fr, yT - 6, yT + fh, 40, 1.2);
       add(fc.geo, ctx.mRock, 'karst:gate-fin').position.set(p.x, 0, p.z);
       add(ledgeGeo(Gf, fr, yT - 6, yT + fh - 8, seed + 1, { rate: 0.35, max: 14 }), ctx.mCanopy, 'karst:fin-shrubs').position.set(p.x, 0, p.z);
-      (ctx.fins || (ctx.fins = [])).push({ x: p.x, z: p.z, rim: fc.rim, y: yT + fh - 1.5 });   // real trees on the fins' tops (a green cap read as a mushroom)
+      (ctx.fins || (ctx.fins = [])).push({ x: p.x, z: p.z, rim: fc.rim, y: yT + fh - 1.5, G: Gf, R: fr, y0: yT - 6, yT: yT + fh });   // [karst4] the shape, for the fin's crown   // real trees on the fins' tops (a green cap read as a mushroom)
       out.gate.fins.push(Math.round(fh));
       ctx.hero.push({ x: p.x, z: p.z, r: fr + 4 });
     }

@@ -470,12 +470,17 @@ PROPS.push(
   {"name": "koora_boulder", "size": [2.52, 1.9, 2.49], "tris": 2399, "tags": ["outback", "rock"], "kb": 524, "credit": "namaqualand_boulder_04 - Poly Haven (CC0), decimated (bl_outback_rocks.py)"},
   {"name": "koora_slab", "size": [2.51, 0.88, 1.24], "tris": 1598, "tags": ["outback", "rock"], "kb": 622, "credit": "namaqualand_boulder_02 - Poly Haven (CC0), decimated (bl_outback_rocks.py)"},
   {"name": "koora_outcrop", "size": [20.21, 7.19, 6.61], "tris": 6999, "tags": ["outback", "rock"], "kb": 732, "credit": "namaqualand_cliff_02 - Poly Haven (CC0), decimated (bl_outback_rocks.py)"},
+  {"name": "pn_outcrop", "size": [20.21, 7.19, 6.61], "tris": 2400, "tags": ["valley", "redrock", "rock"], "kb": 605, "credit": "namaqualand_cliff_02 - Poly Haven (CC0), koora_outcrop decimated to 2.4k (bl_polish_rocks.py) [polishN]"},
+  {"name": "pn_liveoak_a", "size": [15.68, 13.6, 15.06], "tris": 6206, "tags": ["coast", "valley", "tree"], "alpha": "test", "alphaTest": 0.4, "kb": 1289, "credit": "Oak Tree 1 - Row Of Dense Oaks, tree A (Southline Models library; its optimized LOD1 liveoak_a_lod1.glb with the LOD0 textures, KTX2 decoded to PNG / JPEG by dev/ktx2_to_png_glb.js) [polishN]"},
+  {"name": "pn_liveoak_b", "size": [13.06, 10.71, 14.37], "tris": 6312, "tags": ["coast", "valley", "tree"], "alpha": "test", "alphaTest": 0.4, "kb": 1302, "credit": "Oak Tree 1 - Row Of Dense Oaks, tree B (Southline Models library; its optimized LOD1 liveoak_b_lod1.glb with the LOD0 textures, KTX2 decoded to PNG / JPEG by dev/ktx2_to_png_glb.js) [polishN]"},
+  {"name": "pn_liveoak_c", "size": [15.68, 9.98, 14.63], "tris": 6175, "tags": ["coast", "valley", "tree"], "alpha": "test", "alphaTest": 0.4, "kb": 1287, "credit": "Oak Tree 1 - Row Of Dense Oaks, tree C (Southline Models library; its optimized LOD1 liveoak_c_lod1.glb with the LOD0 textures, KTX2 decoded to PNG / JPEG by dev/ktx2_to_png_glb.js) [polishN]"},
   {"name": "koora_log", "size": [4.04, 1.05, 1.03], "tris": 1500, "tags": ["outback", "rock"], "kb": 645, "credit": "dead_tree_trunk_02 - Poly Haven (CC0), decimated (bl_outback_rocks.py)"},
 );
 // [outback]-END
 // [polishU]-BEGIN older-map polish pass (tools/env/scripts/build_polishu_props.py)
 PROPS.push(
   {"name": "af_tower", "size": [7.93, 24.0, 7.93], "tris": 5204, "tags": ["airfield", "building"], "kb": 1482, "credit": "Control Tower 2 - Southline Models library (user's licensed library)"},
+  {"name": "hb_semi", "size": [2.2, 3.1, 7.2], "tris": 8802, "tags": ["harbor", "vehicle"], "kb": 454, "credit": "Truck 5 - Long-Nose Semi Tractor - Southline Models library (user's licensed library)"},
 );
 // [polishU]-END
 const propIndex = new Map(PROPS.map((p) => [p.name, p]));

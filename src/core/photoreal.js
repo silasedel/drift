@@ -57,7 +57,7 @@ const AOHAZE_FS = (atmosGlsl) => /* glsl */`
   uniform mat4 uAoCarInv; uniform vec3 uAoCarBox;              // [aa] the car's box (photoreal setCar)
   uniform sampler2D tCarMask; uniform float uMaskOn;            // [mb] its silhouette
   uniform vec3 uHazeCol; uniform vec4 uHaze;                  // sun shaft strength, isotropic phase, far m, halo strength
-  uniform vec4 uHalo;                                         // halo falloff 1/m, beam shaping 0..1 (downward floodlight cone), shaft range m (fine steps), -
+  uniform vec4 uHalo;                                         // halo falloff 1/m, beam shaping 0..1 (downward floodlight cone), shaft range m (fine steps), sky haze cut 0..1 ([ring5] look.hazeSky)
   uniform vec4 uLamp[${MAX_LAMPS}]; uniform vec3 uLampCol[${MAX_LAMPS}];
   ${atmosGlsl || 'uniform vec3 uAtSunDir; uniform vec4 uAtFog; uniform vec4 uAtFog2; float atSunVis(vec3 p){ return 1.0; }'}
   uniform vec4 uRay;                                          // [cine] screen-space sun rays: sun uv, strength (0 = off), metres of air for full effect
@@ -159,7 +159,7 @@ const AOHAZE_FS = (atmosGlsl) => /* glsl */`
     vec3 haze = vec3(0.0);
     #if HZ_N > 0 || defined(HALOS) || RAY_N > 0
       vec3 rv = normalize(vPos(vUv, 1.0)); vec3 rd = normalize(mat3(uCamWorld) * rv);
-      float dist = sky ? uHaze.z : min(z / max(-rv.z, 1e-3), uHaze.z);
+      float dist = sky ? uHaze.z * (1.0 - uHalo.w) : min(z / max(-rv.z, 1e-3), uHaze.z);   // [ring5] uHalo.w: less air in front of the sky (space seen through a station's glass stays black)
       float jit = fract(ign(gl_FragCoord.xy) + uAo.w * 0.754878);   // [aa] gradient noise, not a 4x4 Bayer grid: TAA resolves it without a layered pattern
     #endif
     #if HZ_N > 0
@@ -1078,7 +1078,7 @@ export class PhotoPipeline {
         const hazeOn = !!A && (P.haze | 0) > 0;
         if (hazeOn) U.uHazeCol.value.copy(A.uniforms.uAtSunCol.value).multiplyScalar(A.uniforms.uAtFog2.value.z);
         U.uHaze.value.set(hazeOn ? L.haze : 0, L.hazeIso, L.hazeFar, hazeOn ? L.halo : 0);
-        U.uHalo.value.x = L.haloFall; U.uHalo.value.y = L.haloBeam; U.uHalo.value.z = L.shaftFar;
+        U.uHalo.value.x = L.haloFall; U.uHalo.value.y = L.haloBeam; U.uHalo.value.z = L.shaftFar; U.uHalo.value.w = 1 - Math.min(1, Math.max(0, L.hazeSky ?? 1));   // [ring5]
         { const w = L.hazeWind || [1.4, 0.5], k = Math.min(dt || 0, 0.1); this.hzWind[0] += w[0] * k; this.hzWind[1] += w[1] * k;   // [atmo] banks drift with the wind (integrated: no jumps)
           U.uHzN.value.set(L.hazeNoise || 0, 1 / Math.max(L.hazeNoiseScale || 22, 1), this.hzWind[0], this.hzWind[1]); }
         // [cine] sun on screen for the screen-space rays: full strength with the sun in frame, fading out as it leaves

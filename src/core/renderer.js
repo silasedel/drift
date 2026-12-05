@@ -311,7 +311,7 @@ export class Renderer {
     // photo.aoSun tiers); by default from the map's own key : fill balance (a hard desert noon ~0.7, a night lot ~0.1)
     { const si = env.sunIntensity ?? (env.sunDir ? 3 : 0), fill = (env.ambient ?? 1) + 2 * (env.envIntensity ?? 0.5); L.aoSun = env.aoSun ?? Math.min(0.85, Math.max(0, si / (si + 2.5 * fill))); }
     L.aoPower = env.aoPower ?? 1.6; L.aoRadius = env.aoRadius ?? 1.1; L.aoDist = env.aoDist ?? 70;
-    L.haze = env.haze ?? 1; L.hazeIso = env.hazeIso ?? 0.12; L.hazeFar = env.hazeFar ?? 2600; L.shaftFar = env.shaftFar ?? 320; L.rays = env.sunRays ?? 0; L.rayAir = env.rayAir ?? 120; L.halo = env.halo ?? 0; L.haloFall = env.haloFall ?? 0.06; L.haloBeam = env.haloBeam ?? 0;
+    L.haze = env.haze ?? 1; L.hazeIso = env.hazeIso ?? 0.12; L.hazeFar = env.hazeFar ?? 2600; L.hazeSky = env.hazeSky ?? 1; L.shaftFar = env.shaftFar ?? 320; L.rays = env.sunRays ?? 0; L.rayAir = env.rayAir ?? 120; L.halo = env.halo ?? 0; L.haloFall = env.haloFall ?? 0.06; L.haloBeam = env.haloBeam ?? 0;
     L.hazeNoise = env.hazeNoise ?? 0; L.hazeNoiseScale = env.hazeNoiseScale ?? 22; L.hazeWind = env.hazeWind || null;   // [atmo] drifting fog banks in the shaft march (high / ultra)
     L.bloomClamp = env.bloomClamp ?? 12; L.bloomKnee = env.bloomKnee ?? 0.5;
     L.ae = env.ae ?? 0; L.aeRef = env.aeRef ?? 0.2; L.aeMin = env.aeMin ?? 0.6; L.aeMax = env.aeMax ?? 2.2; L.aeUp = env.aeUp ?? 2.2; L.aeDown = env.aeDown ?? 1.0;
