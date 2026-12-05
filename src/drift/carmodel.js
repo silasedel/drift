@@ -67,16 +67,10 @@ export async function loadCarFromUrl(url, entry = {}, { paint } = {}) {
 }
 
 // ------------------------------------------------------------------------------------------------ paint finishes
-// flake = normal jitter of the base coat (0 = none), flop = how far the color travels toward `flopTo` at grazing angles
-const FINISH = {
-  solid: { metalness: 0.0, roughness: 0.46, clearcoat: 1, clearcoatRoughness: 0.07, flake: 0, flop: 0.12, flopTo: 'dark' },
-  metallic: { metalness: 0.62, roughness: 0.4, clearcoat: 1, clearcoatRoughness: 0.07, flake: 0.2, flop: 0.5, flopTo: 'dark' },
-  pearl: { metalness: 0.38, roughness: 0.34, clearcoat: 1, clearcoatRoughness: 0.06, flake: 0.1, flop: 0.42, flopTo: 'shift' },
-  candy: { metalness: 0.9, roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.05, flake: 0.14, flop: 0.6, flopTo: 'dark' },
-  satin: { metalness: 0.5, roughness: 0.45, clearcoat: 1, clearcoatRoughness: 0.26, flake: 0.1, flop: 0.3, flopTo: 'dark' },
-  matte: { metalness: 0.4, roughness: 0.62, clearcoat: 0.55, clearcoatRoughness: 0.55, flake: 0.06, flop: 0.15, flopTo: 'dark' },
-};
-export const PAINT_FINISHES = Object.keys(FINISH);
+// [carlook] the finishes (solid, metallic, pearl, candy, satin, matte; aliases like gloss / frozen / "matte metallic") and the
+// color + finish -> material parameters function live in carpaint.js, so a paint shop can drive them as data
+import { paintParams, applyPaint, finishOf, PAINT_FINISHES } from './carpaint.js';
+export { paintParams, applyPaint, finishOf, PAINT_FINISHES };
 const hexOf = (c) => '#' + new THREE.Color(c).getHexString();
 
 // ------------------------------------------------------------------------------------------------ shader patches
@@ -204,9 +198,18 @@ function patchPaint(mat, fx) {
         {
           vec3 fp = vFlPos * uFlake.y; float fw = length(fwidth(fp));
           float fade = 1.0 - smoothstep(0.35, 1.6, fw);                     // flakes smaller than a pixel become roughness
-          vec3 cell = floor(fp);
-          vec3 rnd = vec3(flHash(cell), flHash(cell + 19.3), flHash(cell + 47.7)) * 2.0 - 1.0;
-          normal = normalize(normal + rnd * uFlake.x * fade);
+          // [carlook] a fine grain, not glitter: the flake normals are value noise (smoothly interpolated between the cells)
+          // instead of one hard random tilt per cell, so a highlight up close breaks into a soft metallic texture
+          if (fade > 0.002) {
+            vec3 ci = floor(fp), cf = fract(fp); cf = cf * cf * (3.0 - 2.0 * cf);
+            vec3 rnd = vec3(0.0);
+            for (int k = 0; k < 8; k++) {
+              vec3 o = vec3(float(k & 1), float((k >> 1) & 1), float((k >> 2) & 1)), c = ci + o;
+              vec3 w3 = mix(1.0 - cf, cf, o);
+              rnd += (vec3(flHash(c), flHash(c + 19.3), flHash(c + 47.7)) * 2.0 - 1.0) * (w3.x * w3.y * w3.z);
+            }
+            normal = normalize(normal + rnd * (uFlake.x * 1.6) * fade);       // interpolation halves the spread: scaled back up
+          }
           roughnessFactor = min(1.0, roughnessFactor + uFlake.x * (1.0 - fade) * 0.22);
           float fl = pow(1.0 - clamp(abs(dot(normal, normalize(vViewPosition))), 0.0, 1.0), 2.5);
           diffuseColor.rgb = mix(diffuseColor.rgb, uFlop.rgb, fl * uFlop.a);
@@ -258,7 +261,10 @@ function patchTire(mat) {
 // the same dust on the other painted / plastic / carbon parts of the body
 function patchGrime(mat, fx) {
   fx = fx || FX0;
-  mat.onBeforeCompile = (sh) => {
+  const prev = mat.onBeforeCompile, prevKey = mat.customProgramCacheKey;   // [carlook] keeps a role patch (carbon weave) under the dust
+  const own = mat.hasOwnProperty('onBeforeCompile') ? prev : null, ownKey = mat.hasOwnProperty('customProgramCacheKey') ? prevKey.call(mat) : '';
+  mat.onBeforeCompile = (sh, r) => {
+    if (own) own(sh, r);
     Object.assign(sh.uniforms, { uGrime: fx.uGrime, uDust: fx.uDust });
     sh.vertexShader = sh.vertexShader.replace(...GRIME_VERT).replace(...GRIME_VERT2);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', GRIME_HEAD)
@@ -268,7 +274,43 @@ function patchGrime(mat, fx) {
           material.clearcoat *= 1.0 - flG;
         #endif`);
   };
-  mat.customProgramCacheKey = () => 'fl-grime';
+  mat.customProgramCacheKey = () => 'fl-grime' + ownKey;
+  return mat;
+}
+// [carlook] Carbon fiber without a texture (most sources model carbon parts as a flat dark gray): a 2x2 twill weave of 3 mm
+// tows, projected in the part's own space on the axis plane it faces most (no UVs needed). Each tow is a rounded bundle
+// (its normal rolls across it) with a dark seam between tows, and its fibers' anisotropic sheen depends on their direction
+// to the eye, so the checker of the twill flips between light and dark as the camera moves around the part, like real
+// carbon under clear coat. Below about a pixel per tow it fades to the woven average (no moire), so on the road it costs
+// only the derivative frame.
+function patchCarbon(mat) {
+  mat.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vCbP; varying vec3 vCbN;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCbP = position; vCbN = normal;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vCbP; varying vec3 vCbN;')
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        {
+          vec3 an = abs(vCbN);
+          vec2 cuv = (an.y > max(an.x, an.z) ? vCbP.xz : (an.x > an.z ? vCbP.zy : vCbP.xy)) / 0.0032;
+          vec3 q0 = dFdx(-vViewPosition), q1 = dFdy(-vViewPosition); vec2 s0 = dFdx(cuv), s1 = dFdy(cuv);
+          vec3 q1p = cross(q1, normal), q0p = cross(normal, q0);
+          vec3 cT = q1p * s0.x + q0p * s1.x, cB = q1p * s0.y + q0p * s1.y;
+          float cS = max(dot(cT, cT), dot(cB, cB)); cS = cS > 0.0 ? inversesqrt(cS) : 0.0; cT *= cS; cB *= cS;
+          float cFw = max(length(s0), length(s1));
+          float cFade = 1.0 - smoothstep(0.3, 0.9, cFw);
+          vec2 cc = floor(cuv), cf = fract(cuv);
+          float warp = step(mod(cc.x + cc.y, 4.0), 1.5);                    // 2 over, 2 under: the diagonal twill
+          float across = mix(cf.x, cf.y, warp);
+          vec3 fib = normalize(mix(cB, cT, warp) + 1e-6), acr = normalize(mix(cT, cB, warp) + 1e-6);
+          float seam = smoothstep(0.0, 0.09, across) * smoothstep(1.0, 0.91, across);
+          normal = normalize(normal + acr * (across - 0.5) * 0.7 * cFade);
+          float sheen = abs(dot(fib, normalize(vViewPosition)));             // fibers end-on to the eye read darker
+          float tone = mix(1.45, 0.55, sheen) * mix(0.55, 1.0, seam);
+          diffuseColor.rgb *= mix(0.92, tone, cFade);
+          roughnessFactor = clamp(roughnessFactor + mix(0.0, mix(-0.08, 0.12, sheen) + (1.0 - seam) * 0.2, cFade), 0.04, 1.0);
+        }`);
+  };
+  mat.customProgramCacheKey = () => 'fl-carbon';
   return mat;
 }
 const GRIME_ROLES = new Set(['paint2', 'coloured', 'carbon', 'plastic', 'misc', 'textured', 'chrome']);
@@ -329,7 +371,22 @@ function patchLamp(mat, uLamp, uSpot, uSpotCol, uLampDmg) {
 
 // Colour-swatch atlases (one texel block per trim colour) carry no roughness / metal: derive them from the swatch colour so
 // bright neutral swatches read as polished metal and dark ones as satin plastic.
-function swatchORM(map) {
+const SWATCH = (r, g, b, mx, sat) => {
+  if (sat < 0.1 && mx > 0.66) return [0.14 + (1 - mx) * 0.3, 1];                         // silver / chrome / aluminum
+  if (mx < 0.12) return [0.46, 0];                                                         // black plastic / rubber seals
+  if (sat > 0.45) return [0.34, 0.05];                                                     // painted parts (calipers, accents)
+  return [0.52, 0];                                                                        // gray molded plastic, satin trim
+};
+// [carlook] a rim's color texture -> its finish, texel by texel: machined / polished alloy, silver or gunmetal wheel paint
+// (metallic), gloss black or colored powder coat (a dielectric under a clear coat, not a black mirror), gold / bronze anodizing
+const RIM = (r, g, b, mx, sat) => {
+  if (sat < 0.15 && mx > 0.6) return [0.2, 1];                                             // polished / machined alloy, silver
+  if (mx < 0.16) return [0.3, 0.1];                                                        // gloss black
+  if (sat < 0.18) return [0.32, 0.85];                                                     // silver / gunmetal wheel paint
+  if (r >= g && g >= b && mx > 0.3) return [0.3, 0.85];                                    // gold, bronze
+  return [0.32, 0.25];                                                                     // colored paint
+};
+function swatchORM(map, classify = SWATCH) {
   const img = map?.image; if (!img || !img.width || typeof document === 'undefined') return null;
   const w = Math.min(512, img.width), h = Math.min(512, img.height);
   const c = document.createElement('canvas'); c.width = w; c.height = h;
@@ -340,11 +397,7 @@ function swatchORM(map) {
   for (let i = 0; i < px.length; i += 4) {
     const r = px[i] / 255, g = px[i + 1] / 255, b = px[i + 2] / 255;
     const mx = Math.max(r, g, b), mn = Math.min(r, g, b), sat = mx > 0 ? (mx - mn) / mx : 0;
-    let rough, metal;
-    if (sat < 0.1 && mx > 0.66) { metal = 1; rough = 0.14 + (1 - mx) * 0.3; }            // silver / chrome / aluminum
-    else if (mx < 0.12) { metal = 0; rough = 0.46; }                                      // black plastic / rubber seals
-    else if (sat > 0.45) { metal = 0.05; rough = 0.34; }                                  // painted parts (calipers, accents)
-    else { metal = 0; rough = 0.52; }                                                     // gray molded plastic, satin trim
+    const [rough, metal] = classify(r, g, b, mx, sat);
     px[i] = 255; px[i + 1] = Math.round(rough * 255); px[i + 2] = Math.round(metal * 255); px[i + 3] = 255;
   }
   ctx.putImageData(d, 0, 0);
@@ -455,9 +508,15 @@ function make(role, m, entry, fx) {
   const phys = (o) => new THREE.MeshPhysicalMaterial({ ...P, color: col, ...orm(o) });
   const cut = (mat, a = 0.5) => { if (mat.map) { mat.alphaTest = a; mat.alphaToCoverage = false; } return mat; };
   switch (role) {
-    case 'paint': { const f = FINISH.metallic; return patchPaint(phys({ normalMap: null, color: new THREE.Color(0x808890), metalness: f.metalness, roughness: f.roughness, clearcoat: f.clearcoat, clearcoatRoughness: f.clearcoatRoughness, envMapIntensity: 1.0 }), fx); }   // a map here is a stripe / livery mask
+    case 'paint': { const f = paintParams(0x808890, 'metallic'); return patchPaint(phys({ normalMap: null, color: f.color, metalness: f.metalness, roughness: f.roughness, clearcoat: f.clearcoat, clearcoatRoughness: f.clearcoatRoughness, envMapIntensity: 1.0 }), fx); }   // a map here is a stripe / livery mask
     case 'paint2': return phys({ map: P.map, metalness: 0.6, roughness: 0.4, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1.0 });
-    case 'carbon': return phys({ metalness: 0.0, roughness: 0.42, clearcoat: 1, clearcoatRoughness: 0.06 });
+    case 'carbon': {
+      const cb = phys({ metalness: 0.0, roughness: 0.42, clearcoat: 1, clearcoatRoughness: 0.06 });
+      // [carlook] an untextured, uncolored "carbon" part gets the woven carbon (a tinted one is a painted part the source filed as carbon)
+      const c = cb.color, mx = Math.max(c.r, c.g, c.b), sat = mx > 0 ? (mx - Math.min(c.r, c.g, c.b)) / mx : 0;
+      if (!cb.map && sat < 0.2) { cb.color.setScalar(0.035); cb.metalness = 0; cb.roughness = 0.34; if (!cb.normalMap) patchCarbon(cb); }   // a source weave normal map stays
+      return cb;
+    }
     case 'chrome': return std({ metalness: 1, roughness: 0.06, envMapIntensity: 1.15 });
     case 'mirror': return std({ map: null, color: new THREE.Color(0xdfe6ea), metalness: 1, roughness: 0.02, envMapIntensity: 1.2 });
     case 'coloured': {
@@ -466,7 +525,11 @@ function make(role, m, entry, fx) {
     }
     case 'tire': { const t = std({ metalness: 0, roughness: 0.9, envMapIntensity: 0.45 }); if (!m.roughnessMap) { t.roughnessMap = null; t.roughness = 0.9; } t.color.multiplyScalar(P.map ? 0.8 : 1); if (!P.map) { t.color.set(0x111113); patchTire(t); } return t; }
     case 'rim': {
-      if (P.map) return std({ metalness: 0.9, roughness: 0.28 });
+      if (P.map) {
+        // [carlook] a textured rim was one metal everywhere (a black or gold wheel read as dark chrome): finish per texel
+        const sw = m.roughnessMap ? null : swatchORM(P.map, RIM);
+        return std(sw ? { metalness: 1, roughness: 1, metalnessMap: sw, roughnessMap: sw } : { metalness: 0.9, roughness: 0.28 });
+      }
       // [wheels] an untextured rim: painted alloy under a clear coat (a dark finish is less metallic), not a flat grey metal
       const dark = col.r * 0.3 + col.g * 0.59 + col.b * 0.11 < 0.15;
       const r = phys({ metalness: dark ? 0.35 : 0.85, roughness: dark ? 0.38 : 0.3, clearcoat: 0.7, clearcoatRoughness: 0.08 });
@@ -690,20 +753,18 @@ function instantiate(src, entry, paint) {
   addPlates(body, entry);
   const paintInfo = entry.paintInfo || [];
   const state = { paint: null, finish: null, head: 0, brake: 0, reverse: 0 };
-  const _hsl = { h: 0, s: 0, l: 0 };
+  // [carlook] setPaint(color, finish?): finish is any carpaint.js name or alias; without one, the manifest's paintInfo finish
+  // for that color, else the finish the car already wears. Also takes setPaint({ color | hex, finish, metal }).
   function setPaint(hex, finishName) {
+    let metal;
+    if (hex && typeof hex === 'object' && !hex.isColor) { finishName = hex.finish ?? finishName; metal = hex.metal; hex = hex.color ?? hex.hex; }
     if (hex == null) return;
     const c = new THREE.Color(hex); const key = hexOf(c);
     const info = paintInfo.find((p) => hexOf(p.hex) === key);
-    const name = FINISH[finishName] ? finishName : (FINISH[info?.finish] ? info.finish : (state.finish || 'metallic')), f = FINISH[name];
-    for (const m of paintMats) {
-      m.color.copy(c); m.metalness = f.metalness; m.roughness = f.roughness; m.clearcoat = f.clearcoat; m.clearcoatRoughness = f.clearcoatRoughness;
-      m.userData.uFlake.value.x = f.flake;
-      const flop = m.userData.uFlop.value, t = new THREE.Color().copy(c);
-      if (f.flopTo === 'shift') { t.getHSL(_hsl); t.setHSL((_hsl.h + 0.07) % 1, Math.min(1, _hsl.s * 1.1), Math.min(0.9, _hsl.l * 1.25 + 0.05)); } else t.multiplyScalar(0.42);
-      flop.set(t.r, t.g, t.b, f.flop);
-    }
-    state.paint = key; state.finish = name;
+    const want = finishOf(finishName) ? finishName : (finishOf(info?.finish) ? info.finish : (state.finishName || 'metallic'));
+    const p = paintParams(c, want, { metal });
+    for (const m of paintMats) applyPaint(m, p);
+    state.paint = key; state.finish = p.finish; state.finishName = want; state.metal = p.metal;
   }
   // [lamps] tail 3.6: running tail lamps lit like a real car's with its lights on (clearly red, not a faint glow); the brake is ~3x that
   const K = { head: 9, core: 22, drl: 3, tail: 3.6, brake: 11, reverse: 7, ...(entry.lampGain || {}) };   // HDR: the game's bloom takes it from here
