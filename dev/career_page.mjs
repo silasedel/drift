@@ -8,7 +8,7 @@ const b = await chromium.launch({ args: ['--use-angle=metal', '--enable-gpu', '-
 const errs = [];
 try {
   const p = await b.newPage({ viewport: { width: 1600, height: 900 } });
-  p.on('pageerror', (e) => errs.push(String(e.stack || e).slice(0, 500))); p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text().slice(0, 300)); if (m.type() === 'log' && /\[career\]/.test(m.text())) console.log(m.text()); });
+  p.on('pageerror', (e) => errs.push(String(e.stack || e).slice(0, 500))); p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text().slice(0, 300)); if ((m.type() === 'log' || m.type() === 'warning') && /\[career\]/.test(m.text())) console.log(m.text()); });
   if (mode === 'sound') {
     await p.goto(`${BASE}/package.json`);
     const rows = await p.evaluate(async ([smp, fn]) => { const m = await import('/dev/modsound.js'); return await m[fn](!!smp); }, [arg === 'samples', process.env.FN || 'run']);

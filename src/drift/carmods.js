@@ -23,7 +23,7 @@ export function loadRim(kind) {
 }
 export const rimReady = (kind) => !kind || !!RIM_GEO[kind];
 
-const FIT = new Map();   // car id -> body contours (the GLB is the same for every instance of a car)
+export const FIT = new Map();   // car id -> body contours (the GLB is the same for every instance of a car)
 const EXCL = /interior|under|engine|glass|driver|lens|lamp|plate|caster|mirror/i;
 // only the body's outer skin counts (paint, bumpers, trim): exhaust pipes, mufflers, tow hooks and the floor pan never do
 const SKIN = /^(paint|paint2|plastic|carbon|coloured|textured|grille)$/;
@@ -217,10 +217,10 @@ function buildDiffuser(F, exhausts) {
 // [career] roof parts at the roof's trailing edge: vortex generators (a row of small fins) or a roof spoiler blade
 function buildRoof(F, kind) {
   if (!(F.roofY > 0.5)) return null;
-  const G = new THREE.Group(); G.name = 'mod_roof', w = Math.min(F.W * 0.62, 1.2);
+  const G = new THREE.Group(), w = Math.min(F.W * 0.62, 1.2); G.name = 'mod_roof';
   if (kind === 'vortex') {
     for (let i = 0; i < 9; i++) {
-      const x = -w / 2 + i * w / 8, s = new THREE.Shape([new THREE.Vector2(-0.07, 0), new THREE.Vector2(0.02, 0), new THREE.Vector2(0.02, 0.035)]);
+      const x = -w / 2 + i * w / 8, s = new THREE.Shape([new THREE.Vector2(-0.1, 0), new THREE.Vector2(0.03, 0), new THREE.Vector2(0.03, 0.055)]);
       const fin = mesh(plate(s, 0.004), carbon(), 'mod_vortex'); fin.position.set(x, F.roofY - 0.004, F.roofZ - 0.03); fin.rotation.y = (i % 2 ? 1 : -1) * 0.2; G.add(fin);
     }
   } else {
@@ -234,7 +234,7 @@ function buildRoof(F, kind) {
 function buildVent(F) {
   const hz = (z) => { const f = (z - F.L0) / F.LL * F.RN - 0.5, i = Math.max(0, Math.min(F.RN - 2, Math.floor(f))), t = Math.max(0, Math.min(1, f - i)); return F.roofP[i] + (F.roofP[i + 1] - F.roofP[i]) * t; };
   const z0 = F.zF + 0.12, z1 = z0 + 0.34, y0 = hz(z0), y1 = hz(z1); if (!(y0 > 0.4 && y1 > 0.4) || Math.abs(y1 - y0) > 0.25) return null;
-  const G = new THREE.Group(); G.name = 'mod_vent', w = 0.46, len = z1 - z0;
+  const G = new THREE.Group(), w = 0.46, len = z1 - z0; G.name = 'mod_vent';
   const base = mesh(new THREE.BoxGeometry(w, 0.008, len), carbon(), 'mod_vent_base'); G.add(base);
   const dark = new THREE.MeshStandardMaterial({ name: 'plastic:vent', color: 0x050506, roughness: 0.9 });
   const hole = mesh(new THREE.BoxGeometry(w - 0.06, 0.009, len - 0.06), dark, 'mod_vent_hole'); hole.position.y = 0.0005; G.add(hole);
@@ -254,14 +254,14 @@ function fmicMat() {
 }
 function buildFmic(F) {
   const yC = lerpBins(F.fyb, 0, F.W, (v) => v > 5), zC = lerpBins(F.fz, 0, F.W, (v) => v > 5); if (!(yC < 1) || !(zC < 5)) return null;
-  const G = new THREE.Group(); G.name = 'mod_fmic', w = F.W * 0.6, hgt = 0.17;
+  const G = new THREE.Group(), w = F.W * 0.6, hgt = 0.17; G.name = 'mod_fmic';
   const core = mesh(new THREE.BoxGeometry(w, hgt, 0.06), fmicMat(), 'mod_fmic_core'); core.position.set(0, yC + 0.05 + hgt / 2, zC + 0.11); G.add(core);
   for (const sgn of [-1, 1]) { const tank = mesh(new THREE.BoxGeometry(0.07, hgt + 0.02, 0.07), alu(), 'mod_fmic_tank'); tank.position.set(sgn * (w / 2 + 0.035), core.position.y, core.position.z); G.add(tank); }
   return G;
 }
 // [career] tow straps (front right, rear left) and mud flaps behind each wheel
 function buildHooks(F) {
-  const G = new THREE.Group(); G.name = 'mod_hooks', red = new THREE.MeshPhysicalMaterial({ name: 'misc:towstrap', color: 0xd0141c, roughness: 0.75, sheen: 0.6 });
+  const G = new THREE.Group(), red = new THREE.MeshPhysicalMaterial({ name: 'misc:towstrap', color: 0xd0141c, roughness: 0.75, sheen: 0.6 }); G.name = 'mod_hooks';
   const yF = lerpBins(F.fyb, F.W * 0.22, F.W, (v) => v > 5), zF = lerpBins(F.fz, F.W * 0.22, F.W, (v) => v > 5), yR = lerpBins(F.rb, -F.W * 0.22, F.W, (v) => v > 5);
   const strap = () => { const g = new THREE.TorusGeometry(0.05, 0.007, 6, 18); g.scale(0.55, 1, 1.6); g.rotateY(Math.PI / 2); return g; };
   if (yF < 1 && zF < 5) { const m = mesh(strap(), red, 'mod_hook'); m.position.set(F.W * 0.22, yF + 0.02, zF - 0.025); G.add(m); }
@@ -269,11 +269,11 @@ function buildHooks(F) {
   return G;
 }
 function buildFlaps(F, car) {
-  const G = new THREE.Group(); G.name = 'mod_flaps', mat = new THREE.MeshPhysicalMaterial({ name: 'plastic:flap', color: 0x111113, roughness: 0.8 });
+  const G = new THREE.Group(), mat = new THREE.MeshPhysicalMaterial({ name: 'plastic:flap', color: 0x111113, roughness: 0.8 }); G.name = 'mod_flaps';
   const ww = (car.dims && car.dims.wheelWidth) || 0.24, top = Math.min(...Array.from(F.sy).filter((v) => v < 5)) + 0.03;
   (car.wheels || []).forEach((w) => {
-    const hgt = Math.max(0.12, top - 0.07); if (!(hgt < 0.6)) return;
-    const m = mesh(new THREE.BoxGeometry(ww + 0.03, hgt, 0.006), mat, 'mod_flap'); m.position.set(w[0], 0.07 + hgt / 2, w[2] + F.r + 0.05); G.add(m);
+    const hgt = Math.min(0.32, Math.max(0.22, top + 0.1 - 0.08)); if (!(top < 0.6)) return;
+    const m = mesh(new THREE.BoxGeometry(ww + 0.03, hgt, 0.006), mat, 'mod_flap'); m.position.set(w[0] + Math.sign(w[0]) * 0.01, 0.08 + hgt / 2, w[2] + F.r + 0.06); G.add(m);
   });
   return G;
 }
@@ -285,7 +285,7 @@ function buildGlow(car, hex) {
     for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const u = Math.abs((x + 0.5) / S * 2 - 1), v = Math.abs((y + 0.5) / S * 2 - 1), q = Math.max(0, 1 - Math.hypot(Math.max(0, u - 0.45) / 0.55, Math.max(0, v - 0.55) / 0.45)), a = Math.round(255 * q * q); const o = (y * S + x) * 4; img.data[o] = img.data[o + 1] = img.data[o + 2] = 255; img.data[o + 3] = a; }
     g.putImageData(img, 0, 0); GLOW_TEX = new THREE.CanvasTexture(c); }
   const d = car.dims || {}, geo = new THREE.PlaneGeometry((d.width || 1.8) * 1.25, (d.length || 4.5) * 1.05); geo.rotateX(-Math.PI / 2);
-  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: GLOW_TEX, color: new THREE.Color(hex).multiplyScalar(0.9), transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false }));
+  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: GLOW_TEX, color: new THREE.Color(hex).multiplyScalar(1.8), transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false }));
   m.name = 'mod_glow'; m.position.y = 0.025; m.renderOrder = 2; m.castShadow = false; m.receiveShadow = false; m.userData.noShadow = true; m.raycast = () => {};
   return m;
 }

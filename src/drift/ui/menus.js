@@ -12,7 +12,7 @@ import { cleanName, NAME_MAX } from '../namefilter.js';
 import { normCode } from '../mp.js';
 import { setDevicePref } from '../input.js';   // [device]
 import { moneyChip, refreshMoney, buyCar, modShopPage, paintShopPage, resultsPay, settingsMode, money, SHOP_ICON } from './shop.js';   // [career]
-import { factoryPaint, paintKey, FINISHES } from '../career.js';
+import { factoryPaint, paintKey, FINISHES, PALETTE } from '../career.js';
 const SHOWROOM_VIEWS = new Set(['garage', 'cargrid', 'shop', 'paint', 'tune']);   // [career] the pages drawn over the 3D garage
 
 const DIRS = { ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1], ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0] };
@@ -628,7 +628,7 @@ export class Menus {
     photoHint.onclick = () => this.photoOff && this.photoOff();
     const paintLabel = (c, hex, finish) => {
       const pi = this.paintInfoOf(c).find((x) => sameHex(x.hex, hex));
-      pName.textContent = pi ? String(pi.name || '').toUpperCase() : 'CUSTOM PAINT';
+      const pal = !pi && PALETTE.find((q) => sameHex(q[1], hex)); pName.textContent = pi ? String(pi.name || '').toUpperCase() : pal ? pal[0].toUpperCase() : 'CUSTOM PAINT';
       const f = finish || (pi && pi.finish); pFinish.textContent = f ? ((FINISHES.find((x) => x[0] === f) || [0, f])[1] || '').toUpperCase() : '';
     };
     const paint = () => {
