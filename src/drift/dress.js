@@ -96,7 +96,7 @@ NATURE.coast = {
   leafTint: { oak_big: [0.36, 0.46, 0.27], oak: [0.42, 0.5, 0.3], pine_a: [0.4, 0.5, 0.34], pine_b: [0.38, 0.48, 0.32] },
   bush: { rate: 2.6, tints: [[0.55, 0.62, 0.44], [0.28, 0.4, 0.2], [0.62, 0.66, 0.48], [0.32, 0.44, 0.22], [0.66, 0.52, 0.34], [0.5, 0.58, 0.4]], dry: 0.1, fern: 0 },
   grass: { tint: [1.1, 1.0, 0.6], dry: [1.3, 1.1, 0.64], vary: 0.22, verge: 1.6, field: 0.55, band: 40, kinds: [['seed', 4], ['tuft', 3.5], ['tall', 0.9], ['weed', 0.8]] },
-  rocks: 0.16, rockSet: ['boulder_moss', 'basalt_a', 'boulder_moss'], rockRgb: [1.5, 1.38, 1.18], logs: 0,   // [cc] sandstone-pale, fewer
+  rocks: 0.16, rockSet: ['boulder_a', 'basalt_a', 'boulder_b'], rockRgb: [1.5, 1.38, 1.18], logs: 0,   // [cc] sandstone-pale, fewer; [edge2] not the mossy beach-boulder scan up the hillside (an open half shell: it read as a broken bush)
 };
 // [isl] Sakura Pass: cedar-dark pine forest up the slopes, cherry trees in bloom in stands along the road, mossy boulders.
 NATURE.sakura = {
@@ -115,7 +115,7 @@ NATURE.sakura = {
   saplings: [['pine_c', 2], ['sakura_tree', 1]],   // [assets] small low-poly cherries stay as saplings (cheap)
   bush: { rate: 0.9, tints: [[0.6, 0.74, 0.4], [0.5, 0.66, 0.34], [0.72, 0.78, 0.44]], dry: 0.1, fern: 0.8, snow: 0.12 },
   grass: { tint: [0.74, 0.9, 0.5], dry: [1.02, 0.96, 0.6], vary: 0.2, verge: 2.0, field: 0.5, band: 30, kinds: [['tuft', 5], ['tall', 2.4], ['weed', 1.4], ['seed', 1.6]] },
-  rocks: 0.34, rockSet: ['boulder_moss', 'boulder_a', 'boulder_b'], logs: 0.4,
+  rocks: 0.34, rockSet: ['boulder_a', 'boulder_b', 'boulder_a'], logs: 0.4,   // [edge2] the mossy beach-boulder scan is an open half shell: half sunk in the slopes it showed as broken dark-green bush pieces
 };
 // [isl] Volcano Island: palm groves and broadleaf rainforest on the lower flanks (real meshes near, baked impostors far, as on
 // the valley), tropical scrub and ferns, lush turf, half-buried basalt boulders. The forest stops at the ash line (biome.tree.line).
