@@ -12,6 +12,7 @@
 import * as THREE from 'three';
 import { PARTS } from './career.js';
 import { loadRim } from './carmods.js';
+import { impactsFor } from './impacts.js';
 
 let rt = null;
 const target = () => rt || (rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType }));
@@ -75,7 +76,7 @@ export async function warmPasses(g, cam) {
     if (!host) continue;
     for (const k of Object.keys(host)) {
       const m = host[k]; if (!m || !m.isShaderMaterial || seen.has(m)) continue; seen.add(m);
-      const pp = props.get(m); if (pp && pp.currentProgram) continue;   // drawn already
+      const pp = props.get(m); if (pp && pp.currentProgram && pp.__version === m.version) continue;   // drawn already, and not changed since (a tier change re-sets every pass's defines)
       const mesh = new THREE.Mesh(geo, m); mesh.frustumCulled = false; sc.add(mesh);
     }
   }
@@ -86,4 +87,23 @@ export async function warmPasses(g, cam) {
   try { await p; } catch (e) { /* */ }
   geo.dispose();
   return sc.children.length;
+}
+
+/** before the scene is compiled: create what the game otherwise builds on first use, so it is compiled with the rest
+ *  (the wall-scuff decals: their first wall contact compiled 2 programs, 370-550 ms, mid-drive on every map) */
+export function prepareFirsts(g) {
+  const L = g.level; if (!L) return;
+  try { if (L.road && typeof document !== 'undefined') { const I = impactsFor(L); if (I && I._scuffs) I._scuffs(); } } catch (e) { /* built on the first hit */ }
+}
+
+/** after the loading card's first frames (the car probe is bound, the shadows are set): everything still hidden, e.g. the
+ *  wheels' spoke smear and brake glow (shown once the wheels spin fast: 300-330 ms ~1 s after GO on every map), compiled
+ *  in that final state */
+export async function warmHidden(g) {
+  const gl = g.renderer && g.renderer.gl; if (!gl || !gl.compileAsync || !g.scene) return;
+  const hidden = []; g.scene.traverse((o) => { if (!o.visible) { hidden.push(o); o.visible = true; } });
+  const prev = gl.getRenderTarget(); let p = null;
+  try { gl.setRenderTarget(target()); p = gl.compileAsync(g.scene, g.camera); } catch (e) { /* drawn on first use */ }
+  finally { gl.setRenderTarget(prev); for (const o of hidden) o.visible = false; }
+  try { await p; } catch (e) { /* */ }
 }

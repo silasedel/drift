@@ -490,13 +490,7 @@ export class Game {
     // count, whether or not a probe exists on this screen yet; a stand-in cube with the same flags stands for it here
     // (the tier's probeSize, as reflect.js update() will use it: a probe made under an earlier tier can be stale, e.g. 256 on
     // the menu while the garage rebuilds it at the tier's 512)
-    const R = this.reflect, Q = (this.renderer.q && this.renderer.q.photo) || {}, lod = Q.probeSize || 256;
-    let env = R && R.probe && R.probe.lodRef === lod ? R.probe.env : null;
-    if (!env && (Q.probe | 0) > 0) {
-      env = this._gwEnv && this._gwEnv.userData.lod === lod ? this._gwEnv : (this._gwEnv = new THREE.CubeTexture());
-      env.userData.lod = lod; env.isRenderTargetTexture = true; env.isPMREMTexture = true; env.mapping = THREE.CubeReflectionMapping; env.type = THREE.HalfFloatType; env.generateMipmaps = false;
-      if (!env.mipmaps.length) for (let w = lod; w >= 1; w >>= 1) env.mipmaps.push({ width: w, height: w });
-    }
+    const R = this.reflect, env = this.garageEnv();
     const mats = env && R && R.mats ? R.mats.filter((m) => m && m.isMeshStandardMaterial) : [], was = mats.map((m) => m.envMap);
     const prev = gl.getRenderTarget(); let p = null;
     try { G.enter(this); gl.setRenderTarget(rt); for (const m of mats) m.envMap = env; p = gl.compileAsync(G.scene, this.camera); }
@@ -515,6 +509,20 @@ export class Game {
       return this.prefetch.start();
     }).catch((e) => console.warn('[preload] off', e));
   }
+  // [uiv2] the car probe as the garage will have it (the tier's probeSize; one made under an earlier tier can be stale), or a
+  // stand-in cube with the same flags: programs compiled against it match the garage's real frames
+  // [preload] also used for the warm window's compiles in the garage (warmCtx): against the stale probe every neighbor was
+  // compiled for the wrong mip count and recompiled when shown (5-9 programs, 0.6-1.6 s, on the first presses)
+  garageEnv() {
+    const R = this.reflect, Q = (this.renderer.q && this.renderer.q.photo) || {}, lod = Q.probeSize || 256;
+    let env = R && R.probe && R.probe.lodRef === lod ? R.probe.env : null;
+    if (!env && (Q.probe | 0) > 0) {
+      env = this._gwEnv && this._gwEnv.userData.lod === lod ? this._gwEnv : (this._gwEnv = new THREE.CubeTexture());
+      env.userData.lod = lod; env.isRenderTargetTexture = true; env.isPMREMTexture = true; env.mapping = THREE.CubeReflectionMapping; env.type = THREE.HalfFloatType; env.generateMipmaps = false;
+      if (!env.mipmaps.length) for (let w = lod; w >= 1; w >>= 1) env.mipmaps.push({ width: w, height: w });
+    }
+    return env;
+  }
   syncGarage() {
     const want = this.state === 'menu' && !!this.showroomOn, G = this.garage;
     if (want && !G) this.loadGarage();
@@ -531,7 +539,7 @@ export class Game {
     else m.preloadNeighbors(this._carPend && this._carWant ? this._carWant : this.save.car, this.warmCtx());
   }
   // [car] ctx.prepare runs the hidden copy through the same material wrapping as a shown car (reflect.setCar + level.polish), then hands the probe back
-  warmCtx() { return { renderer: this.renderer.gl, scene: this.garageOn && this.garage ? this.garage.scene : this.scene, camera: this.camera, envMap: this.reflect && this.reflect.probe ? this.reflect.probe.env : null,
+  warmCtx() { return { renderer: this.renderer.gl, scene: this.garageOn && this.garage ? this.garage.scene : this.scene, camera: this.camera, envMap: this.garageOn ? this.garageEnv() : this.reflect && this.reflect.probe ? this.reflect.probe.env : null,   // [preload] garageEnv
     prepare: (inst) => { const cur = this.model; if (!this.reflect || !cur) return; inst.root.visible = false; this.scene.add(inst.root); try { this.reflect.setCar(inst); } finally { this.scene.remove(inst.root); inst.root.visible = true; this.reflect.setCar(cur); } } }; }
 
   async loadMap(id) {
@@ -584,6 +592,7 @@ export class Game {
     // leave the garage view and settle the render size behind the card too, then show one finished frame at 100%
     this.syncGarage && this.syncGarage(); this.syncShowroomRes && this.syncShowroomRes();
     try { await this.firstFrames((f) => this.menus.loading(true, 'FINAL TOUCHES', this.tip, 0.96 + 0.035 * f)); } catch (e) { console.warn('[load] first frames', e); }
+    try { await (await import('./prewarm.js')).warmHidden(this); } catch (e) { /* first use compiles */ }   // [preload] hidden parts in their final (probe-bound) state
     // [ui] 100% only now: the bar runs the last 3%, the run begins under the card, and the card is cut on the first frame
     // the world has been drawn (no fade, so neither the menu nor the title art can show through)
     await this.menus.loadingCut(() => { this.save.map = mapId; this.saveSoon(); this.begin(); }, () => !this.covered);
@@ -637,6 +646,7 @@ export class Game {
   // shadow, depth and post-processing variants are built as well.
   async warmShaders(progress) {
     const r = this.renderer, gl = r.gl, sc = this.scene, cam = this.camera, tr = this.level && this.level.track;
+    try { (await import('./prewarm.js')).prepareFirsts(this); } catch (e) { /* built on first use */ }   // [preload] the wall-scuff decals
     const hidden = []; sc.traverse((o) => { if (!o.visible) { hidden.push(o); o.visible = true; } });
     progress && progress(0); await painted();
     // compile in slices (one top-level group at a time, a painted frame between) so the bar keeps moving

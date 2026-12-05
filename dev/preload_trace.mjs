@@ -41,7 +41,7 @@ try {
     try { new PerformanceObserver((l) => { for (const e of l.getEntries()) P.long.push([e.startTime, e.duration]); }).observe({ type: 'longtask', buffered: true }); } catch (e) { /* */ }
   });
   const t0 = Date.now();
-  await p.goto(`${BASE}/?mute`, { waitUntil: 'load' });
+  await p.goto(`${BASE}/?mute${A.qs ? '&' + A.qs : ''}`, { waitUntil: 'load' });
   await p.waitForFunction(() => window.__game && window.__game.state !== 'boot', null, { timeout: 180000 });
   const boot = Date.now() - t0;
   for (let i = 0; i < 25 && (await p.evaluate(() => window.__game.state)) !== 'menu'; i++) { await p.keyboard.press('Enter'); await p.waitForTimeout(400); }
@@ -60,29 +60,30 @@ try {
       const g = window.__game, M = g.menus, P = window.__perf, t = performance.now();
       const btn = [...document.querySelectorAll('.fm-list .fm-btn')].find((x) => /GARAGE/.test(x.textContent));
       if (btn) btn.click(); else M.push(() => M.garagePage());
-      while (!(g.garageOn && g.model && g.garage && g.garage.ready)) { await new Promise((r) => setTimeout(r, 5)); if (performance.now() - t > 30000) break; }
+      const tl = {}; const mark = (k, v) => { if (v && tl[k] === undefined) tl[k] = Math.round(performance.now() - t); };
+      while (!(g.garageOn && g.model && g.garage && g.garage.ready)) { mark('showroom', g.showroomOn); mark('ready', g.garage && g.garage.ready); mark('model', g.model); mark('view', M.view === 'garage'); await new Promise((r) => setTimeout(r, 5)); if (performance.now() - t > 30000) break; }
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
       const first = performance.now() - t;
       await new Promise((r) => setTimeout(r, 2500));
       const gaps = P.gaps.filter(([x]) => x > t && x < t + 2500).map(([, d]) => d);
-      return { first: Math.round(first), hitch: Math.round(Math.max(0, ...gaps)), long: gaps.filter((d) => d > 50).length };
+      return { first: Math.round(first), hitch: Math.round(Math.max(0, ...gaps)), long: gaps.filter((d) => d > 50).length, tl };
     });
     log('garageOpen', open);
     const sw = await p.evaluate(async (n) => {
       const g = window.__game, P = window.__perf, ids = g.carList.map((c) => c.id), out = [];
       let i = Math.max(0, ids.indexOf(g.save.car));
       for (let k = 0; k < 2 * n; k++) {
-        i = (i + (k < n ? 1 : -1) + ids.length) % ids.length; const id = ids[i], pr0 = g.renderer.gl.info.programs.length;
+        i = (i + (k < n ? 1 : -1) + ids.length) % ids.length; const id = ids[i], pr0 = g.renderer.gl.info.programs.length, warm = !!(g.mCar.cacheStats && g.mCar.cacheStats().ready.includes(id));
         const t = performance.now(); await g.selectCar(id); const dt = performance.now() - t;
         await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
         const gaps = P.gaps.filter(([x]) => x > t && x < performance.now()).map(([, d]) => d);
-        out.push({ id, dir: k < n ? 'next' : 'prev', ms: Math.round(dt), hitch: Math.round(Math.max(0, ...gaps)), progs: g.renderer.gl.info.programs.length - pr0, nm: P.progs.filter(([x]) => x > t).map((x) => x[3]).filter(Boolean).join('|').slice(0, 160) });
+        out.push({ id, warm, dir: k < n ? 'next' : 'prev', ms: Math.round(dt), hitch: Math.round(Math.max(0, ...gaps)), progs: g.renderer.gl.info.programs.length - pr0, nm: P.progs.filter(([x]) => x > t).map((x) => x[3]).filter(Boolean).join('|').slice(0, 160) });
         await new Promise((r) => setTimeout(r, 900));   // a player looks at a car for a moment
       }
       return out;
     }, +(A.cars || 8));
     const ms = sw.map((x) => x.ms).sort((a, c) => a - c), hs = sw.map((x) => x.hitch).sort((a, c) => a - c);
-    log('switch', { medianMs: ms[ms.length >> 1], maxMs: ms[ms.length - 1], medianHitch: hs[hs.length >> 1], maxHitch: hs[hs.length - 1], list: sw.map((x) => `${x.id}:${x.ms}/${x.hitch}/${x.progs}${x.nm ? '[' + x.nm + ']' : ''}`).join(' ') });
+    log('switch', { medianMs: ms[ms.length >> 1], maxMs: ms[ms.length - 1], medianHitch: hs[hs.length >> 1], maxHitch: hs[hs.length - 1], list: sw.map((x) => `${x.id}${x.warm ? '*' : ''}:${x.ms}/${x.hitch}/${x.progs}${x.nm ? '[' + x.nm + ']' : ''}`).join(' ') });
     const far = await p.evaluate(async () => {
       const g = window.__game, P = window.__perf, ids = g.carList.map((c) => c.id), cur = ids.indexOf(g.save.car), id = ids[(cur + Math.floor(ids.length / 2)) % ids.length], t = performance.now();
       await g.selectCar(id); const dt = performance.now() - t;
@@ -93,7 +94,7 @@ try {
     log('farCar', far);
     // ---------------------------------------------------------------- mod shop previews (game.dress with one part, as shop.js preview())
     if (!SKIP.has('mods')) {
-      await p.waitForTimeout(1500);
+      await p.waitForTimeout(+(A.modwait || 3.5) * 1000);   // the time it takes to open the mod shop on the shown car
       const mods = await p.evaluate(async () => {
         const g = window.__game, P = window.__perf, car = g.carOf(g.modelId), res = [];
         const parts = [['wing', 'gtwing'], ['wing', 'swan'], ['wing', 'streetwing'], ['lip', 'lip'], ['skirts', 'skirts'], ['diffuser', 'diff'], ['rims', 'r5Chrome'], ['rims', 'rGold'], ['tip', 'tipBig'], ['roof', 'vortex'], ['roof', 'roofwing'], ['hood', 'vent'], ['glow', 'glowBlue'], ['fmic', 'fmic'], ['hooks', 'hooks'], ['flaps', 'flaps'], ['tint', 'tint5'], ['tails', 'smoked']];

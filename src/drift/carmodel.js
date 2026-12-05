@@ -12,7 +12,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { CarFX, premeasureWheel } from './carfx.js';
-import { prepareDriver } from './driver.js';
+import { prepareDriver, releaseDriver } from './driver.js';
 
 const WHEEL_IDS = ['FL', 'FR', 'RL', 'RR'];
 const parked = [];   // [roster] per-instance materials of cars swapped out in the garage (programs kept linked)
@@ -923,7 +923,14 @@ const fast = () => new Promise((r) => { if (performance.now() - fastT < 8) { r()
 // several seconds and the first next / previous press after opening the garage found it cold)
 let bgT = 0;
 const idleBg = () => (performance.now() - bgT < 4 ? Promise.resolve() : new Promise((r) => (typeof requestIdleCallback === 'function' ? requestIdleCallback(() => { bgT = performance.now(); r(); }, { timeout: 120 }) : setTimeout(() => { bgT = performance.now(); r(); }, 16))));
-const warming = new Map();
+const warming = new Map(), warmDone = new Set();   // [preload] warmDone: keys whose preload finished
+// [preload] compile with the scene's probe bound to every lit material, as the shown car will be drawn (reflect.js binds it),
+// then put each material's own envMap back: the programs are built in the synchronous part of compileAsync
+function withEnv(root, env, fn) {
+  if (!env) return fn();
+  const was = []; root.traverse((o) => { if (o.isMesh) for (const m of Array.isArray(o.material) ? o.material : [o.material]) if (m && m.isMeshStandardMaterial) { was.push([m, m.envMap]); m.envMap = env; } });
+  try { return fn(); } finally { for (const [m, e] of was) m.envMap = e; }
+}
 let warmRT = null, warmScene = null;
 const busy = new Map();   // [stab] id -> preloads in flight (never evicted meanwhile)
 export function preloadCar(id, ctx = {}) {
@@ -945,7 +952,7 @@ export function preloadCar(id, ctx = {}) {
       const inst = src.warm, hidden = [];
       inst.root.traverse((o) => { if (o.isMesh) { o.receiveShadow = true; o.castShadow = !o.userData.noShadow; if (!o.visible) { hidden.push(o); o.visible = true; } } });
       const prev = r.getRenderTarget(), rt = warmRT || (warmRT = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType }));
-      try { r.setRenderTarget(ctx.target || rt); const done = r.compileAsync(inst.root, ctx.camera, ctx.scene || inst.root); r.setRenderTarget(prev); for (const o of hidden) o.visible = false; await done; }
+      try { r.setRenderTarget(ctx.target || rt); const done = withEnv(inst.root, ctx.envMap, () => r.compileAsync(inst.root, ctx.camera, ctx.scene || inst.root)); r.setRenderTarget(prev); for (const o of hidden) o.visible = false; await done; }
       catch (e) { r.setRenderTarget(prev); for (const o of hidden) o.visible = false; }
       return true;
     }
@@ -975,7 +982,7 @@ export function preloadCar(id, ctx = {}) {
       const hidden = [];
       inst.root.traverse((o) => { if (o.isMesh) { o.receiveShadow = true; o.castShadow = !o.userData.noShadow; if (!o.visible) { hidden.push(o); o.visible = true; } } });
       const prev = r.getRenderTarget(), rt = warmRT || (warmRT = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType }));
-      try { r.setRenderTarget(ctx.target || rt); const done = r.compileAsync(inst.root, ctx.camera, ctx.scene || inst.root); r.setRenderTarget(prev); for (const o of hidden) o.visible = false; await done; }
+      try { r.setRenderTarget(ctx.target || rt); const done = withEnv(inst.root, ctx.envMap, () => r.compileAsync(inst.root, ctx.camera, ctx.scene || inst.root)); r.setRenderTarget(prev); for (const o of hidden) o.visible = false; await done; }
       catch (e) { r.setRenderTarget(prev); for (const o of hidden) o.visible = false; console.warn('[cars] warm compile', e); }
     }
     // vertex buffers: draw the hidden copy a few meshes at a time into a 4 px target with one flat material (uploads every attribute)
@@ -999,6 +1006,7 @@ export function preloadCar(id, ctx = {}) {
     if (ctx.envMap) for (const m of src.mats.values()) if (m.envMap === ctx.envMap) m.envMap = null;      // shared materials: the reflection probe binds them itself (both program variants stay linked)
     return true;
   })().catch((e) => { warming.delete(key); console.warn('[cars] preload failed', id, e); return false; })
+    .then((ok) => { if (ok && warming.get(key) === p) warmDone.add(key); return ok; })   // [preload] cacheStats
     .finally(() => { busy.set(id, Math.max(0, (busy.get(id) || 1) - 1)); });
   warming.set(key, p);
   return p;
@@ -1033,7 +1041,7 @@ export async function preloadSet(ids, ctx = {}, keepIds = ids) {
   if (gen === warmGen) await evictCars(keepIds, WARM_KEEP);
 }
 /** [preload] how many car GLBs are parsed (and warm) now: dev/preload_trace.mjs checks the warm set stays bounded */
-export function cacheStats() { let warm = 0, tex = 0; for (const k of warming.keys()) if (k.endsWith(':garage')) warm++; for (const s of live) tex += s.texMB; return { glbs: live.size, warmGarage: warm, parked: parked.length, carTexMB: Math.round(tex) }; }
+export function cacheStats() { let warm = 0, tex = 0; for (const k of warming.keys()) if (k.endsWith(':garage')) warm++; for (const s of live) tex += s.texMB; return { glbs: live.size, warmGarage: warm, parked: parked.length, carTexMB: Math.round(tex), ready: [...warmDone].filter((k) => k.endsWith(':garage')).map((k) => k.split(':')[0]) }; }
 export async function preloadNeighbors(id, ctx = {}, keep = 4) {
   const cars = await listCars(), i = cars.findIndex((c) => c.id === id); if (i < 0) return;
   const ids = [cars[(i + 1) % cars.length].id, cars[(i - 1 + cars.length) % cars.length].id].filter((x, k, a) => x !== id && a.indexOf(x) === k);
@@ -1058,9 +1066,11 @@ async function evictCars(keepIds, max) {
 export async function unloadCar(id) {
   const url = CARS_BASE + id + '/car.glb'; const p = gltfCache.get(url); if (!p) return;
   gltfCache.delete(url);
-  for (const k of [...warming.keys()]) if (k === id || k.startsWith(id + ':')) warming.delete(k);   // [stab] every scene's warm entry, so a later preload starts over
+  for (const k of [...warming.keys()]) if (k === id || k.startsWith(id + ':')) warming.delete(k);
+  for (const k of [...warmDone]) if (k === id || k.startsWith(id + ':')) warmDone.delete(k);   // [preload]   // [stab] every scene's warm entry, so a later preload starts over
   const src = await p.catch(() => null); if (!src) return;
   src.gone = true; live.delete(src);   // [preload]
+  try { releaseDriver(id); } catch (e) { /* kept */ }   // [preload] its baked driver pose too
   if (src.warmFx) { src.warmFx.dispose(); src.warmFx = null; }
   if (src.warm) { src.warm.dispose(); src.warm = null; }
   const tex = new Set(), grab = (m) => { for (const k in m) { const v = m[k]; if (v && v.isTexture) tex.add(v); } };
