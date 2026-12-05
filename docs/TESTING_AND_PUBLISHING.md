@@ -36,7 +36,9 @@ The rules:
 - The scripts import `playwright-core`, which is **not** in `package.json` or the repo's `node_modules` (on this Mac it
   only exists inside the global `playwright` 1.58.2, which ESM imports can't reach). Before the first run, install it with
   `npm i --no-save playwright-core@1.58.2` in the repo root. Its Chromium is already in `~/Library/Caches/ms-playwright`;
-  otherwise run `npx playwright-core install chromium-headless-shell`. The scripts expect the game at `http://localhost:5195`.
+  otherwise run `npx playwright-core install chromium-headless-shell`. The scripts expect the game at `http://localhost:5195`. `smoke.mjs` and `garage3.mjs` take another port with
+  `--port N` or the `PORT` environment variable (several agents can each serve their own build:
+  `PORT=5488 node dev/smoke/smoke.mjs sakura` or `node dev/smoke/smoke.mjs --port 5488 sakura`).
 - Screenshots land in the current folder. Run the scripts from a scratch folder, or delete the `.jpg` files afterwards.
 
 Example run against a fresh build:
