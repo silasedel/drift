@@ -11,6 +11,17 @@ export const fbm2 = (x, z, oct = 4) => { let a = 0, w = 0.5, t = 0; for (let i =
 // the valley floor's height at (x, z): shared with the pillars (their feet stand in it) and the mist
 export function karstFloor(x, z, floor) { return floor + (fbm2(x * 0.004, z * 0.004, 4) - 0.5) * 26 + (fbm2(x * 0.02 + 3, z * 0.02 + 7, 3) - 0.5) * 5; }
 
+// [karstv3] mountain height over the floor at (x, z) (0 .. ~560 m): broad massifs (low-frequency domes) carved by ridged
+// gorges, their tops rounded into forested shoulders, the sides steep (the terrain shader's bench and flute shaping turns
+// them into bedded cliffs)
+export function karstMountain(x, z) {
+  const m = fbm2(x * 0.0011 + 4.1, z * 0.0011 - 2.7, 4), ridge = 1 - Math.abs(fbm2(x * 0.0026 - 7, z * 0.0026 + 3, 4) * 2 - 1), g = ss(0.3, 0.72, m);
+  // domes and ridges, no plateaus (flat tops lay inside the cloud band and read as pale slabs from above)
+  let h = Math.pow(g, 0.85) * (300 + 330 * ridge * ridge) + (fbm2(x * 0.009 + 2, z * 0.009 - 6, 3) - 0.5) * 90 * g;
+  h *= 1 - 0.55 * ss(0.62, 0.9, 1 - Math.abs(fbm2(x * 0.006 + 1.3, z * 0.006 - 8.1, 3) * 2 - 1));   // gorges cut through the massifs
+  return Math.max(0, h);
+}
+
 export function karstSurface(T, o) {
   const tr = T.track, cell = o.cell || 8, w = Math.ceil(T.sx / cell) + 1, h = Math.ceil(T.sz / cell) + 1, ox = T.ox, oz = T.oz;
   const ul = Math.hypot(o.up[0], o.up[1]) || 1, ux = o.up[0] / ul, uz = o.up[1] / ul, rise = o.rise ?? 0.45, fall = o.fall ?? 0.6, crest = o.crest ?? 160, floor = o.floor ?? 150;
@@ -47,8 +58,14 @@ export function karstSurface(T, o) {
     if (u > 0) y += (fbm2(x * 0.006, z * 0.006, 4) - 0.45) * 60 * ss(60, 300, u);
     const fl = karstFloor(x, z, floor);
     y = -soft(-y, -fl, 6);
-    if (kx.length) { const dm = Math.hypot(dx, dz), dsk = nearSky(x, z, dm + 80); if (dsk < dm + 60) y += (fl - y) * ss(-30, 50, dm - dsk - 10 + (fbm2(x * 0.01, z * 0.01, 3) - 0.5) * 50); }
-    M0[c] = y; D[c] = Math.hypot(dx, dz);
+    const dm = Math.hypot(dx, dz);
+    if (kx.length) { const dsk = nearSky(x, z, dm + 80); if (dsk < dm + 60) y += (fl - y) * ss(-30, 50, dm - dsk - 10 + (fbm2(x * 0.01, z * 0.01, 3) - 0.5) * 50); }
+    // [karstv3] the mountains (the user: "a lot more mountainous ... just a few pillars"): away from every leg of the road and
+    // every structure the valley floor rises into steep forested quartzite massifs and ridges, 250-560 m over the floor, cut by
+    // gorges; the road's own valleys (the drops under the bridges, round the coils) stay open
+    { const dAll = Math.min(dm, kx.length ? nearSky(x, z, 700) : 700), mk = ss(230, 560, dAll + (fbm2(x * 0.004 + 9, z * 0.004 - 3, 3) - 0.5) * 220);
+      if (mk > 0) { const mt = karstMountain(x, z) * mk; if (fl + mt > y) y = fl + mt; } }
+    M0[c] = y; D[c] = dm;
   }
   const blur = (src, r) => { const g = []; let t = 0; for (let q = -r; q <= r; q++) { const v = Math.exp(-q * q / (r * r * 0.5)); g.push(v); t += v; } const tmp = new Float32Array(w * h), out = new Float32Array(w * h);
     for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { let a = 0; for (let q = -r; q <= r; q++) a += src[j * w + Math.min(w - 1, Math.max(0, i + q))] * g[q + r]; tmp[j * w + i] = a / t; }

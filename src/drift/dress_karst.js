@@ -38,7 +38,7 @@ export async function dressKarst(level, A) {
       heroCrowns.push({ x: P.C.x, z: P.C.z, yT: yTop, surf, brow, spots, spill }); }
     hero.push({ x: P.C.x, z: P.C.z, r: P.Rn * 1.4 + 8 });
     (stats.coils || (stats.coils = [])).push({ R: +P.Rc.toFixed(1), pitch: +P.P.toFixed(2), tris: P.geo.index.count / 3 });
-    level.karstCuts.push({ R: coil, P, curb: [[0, 0.28], [0.74, 1]] }); heroCols.push({ x: P.C.x, z: P.C.z, G: P.G, R: P.Rn, y0: P.yBase + 40, yT: P.yTop, seed: 61 + k, n: 140 });
+    level.karstCuts.push({ R: coil, P, curb: [[0, 1]] });   // [karstv3] parapet all the way heroCols.push({ x: P.C.x, z: P.C.z, G: P.G, R: P.Rn, y0: P.yBase + 40, yT: P.yTop, seed: 61 + k, n: 140 });
   });
   tags('wrap').forEach((wrap, k) => {
     const yR = tr.y(wrap.s0), yTop = yR + 34, c0 = { x: tr.x((wrap.s0 + wrap.s1) / 2), z: tr.z((wrap.s0 + wrap.s1) / 2) };
@@ -52,7 +52,7 @@ export async function dressKarst(level, A) {
       heroCrowns.push({ x: P.C.x, z: P.C.z, yT: yTop, surf, brow, spots, spill }); }
     hero.push({ x: P.C.x, z: P.C.z, r: P.Rn * 1.4 + 8 });
     (stats.wraps || (stats.wraps = [])).push({ R: +P.Rc.toFixed(1), tris: P.geo.index.count / 3 });
-    level.karstCuts.push({ R: wrap, P, curb: [] }); heroCols.push({ x: P.C.x, z: P.C.z, G: P.G, R: P.Rn, y0: P.yBase + 40, yT: P.yTop, seed: 81 + k, n: 120 });
+    level.karstCuts.push({ R: wrap, P, curb: [[0, 1]] }); heroCols.push({ x: P.C.x, z: P.C.z, G: P.G, R: P.Rn, y0: P.yBase + 40, yT: P.yTop, seed: 81 + k, n: 120 });
   });
 
   // ---------------------------------------------------------------- the bridges, the gate pillar, the edges' collision lines
@@ -76,7 +76,7 @@ export async function dressKarst(level, A) {
     const R2 = rng(77), lists = [], M = new THREE.Matrix4(), Q0 = new THREE.Quaternion();
     for (const c of heroCrowns) crownTreeItems(c.spots, M.makeTranslation(c.x, c.yT, c.z), Q0, lists, R2);
     stats.topTrees = 0;
-    for (const k of [0, 1]) if (lists[k]) { pineItems.push(...lists[k]); lists[k] = null; }   // [karstv3] the cliff pines
+    for (const k of [0, 1, 3, 4, 5]) if (lists[k]) { pineItems.push(...lists[k].map((it) => (k >= 3 ? [it[0], it[1], it[2], 0, it[4] * 1.1, it[5], it[6]] : it))); lists[k] = null; }   // [karstv3] the cliff pines (the library's pines are Florida slash pines: not this landscape)
     for (let k = 0; k < CROWN_KINDS.length; k++) if (lists[k] && lists[k].length) stats.topTrees += await instProp(level, A, CROWN_KINDS[k][0], lists[k], { chunk: true, far: Math.round(1400 * ((level.q && level.q.lodK) || 1)), lod: CROWN_KINDS[k][8] || undefined }).catch(() => 0);
   }
 
@@ -163,7 +163,19 @@ export async function dressKarst(level, A) {
     // stay clear of the road at every height (the road climbs the massif above some of them)
     if (!clash(x, z, fl - 12, sc, ys, list.length % VAR)) { if (tryPlace(x, z, sc, ys, { edge: true, kind: 'edge' })) stats.edge = (stats.edge || 0) + 1; } else stats.edgeClear = (stats.edgeClear || 0) + 1;
   }
-  for (let k = 0; k < 170; k++) { const a = R() * TAU0, d = 2600 + R() * 4200; tryPlace(cxm + Math.cos(a) * d, czm + Math.sin(a) * d, 0.8 + R() * 1.0, 0.5 + R() * 0.6, { far: true }); }
+  // [karstv3] (the far ring of 170 silhouettes is gone: mountains and the horizon strip stand there now)
+  // [karstv3] the user: "way too many pillars ... just a few pillars that are much more realistic, like there would actually
+  // more likely be in real life". Of the candidates, keep the columns standing 70-480 m from a structure (where they are
+  // seen from the bridges and the coils: the classic view), nearest first, a few satellites fused to them, and a handful of
+  // the columns eroded off the massif's edge nearest the road; the mountains (karst_terrain.js) fill the rest
+  {
+    const sk = []; for (const g of (tr.tags || [])) if (['arch', 'gate', 'needle', 'spiral', 'viaduct', 'wrap', 'sky'].includes(g.tag)) for (let s = g.s0; s <= g.s1; s += 15) sk.push([tr.x(s), tr.z(s)]);
+    const dSky = (q) => sk.reduce((m, p) => Math.min(m, Math.hypot(q.x - p[0], q.z - p[1])), 1e9);
+    const main = list.filter((q) => !q.far && !q.sat && q.kind !== 'edge').map((q) => [q, dSky(q)]).filter(([, d]) => d > 70 && d < 480).sort((a, b) => a[1] - b[1]).slice(0, 16).map(([q]) => q);
+    const sats = list.filter((q) => q.sat && main.some((m) => Math.hypot(m.x - q.x, m.z - q.z) < (m.r + q.r) * 1.3)).slice(0, 6);
+    const edges = list.filter((q) => q.kind === 'edge').map((q) => [q, roadDist(q.x, q.z, 400)]).sort((a, b) => a[1] - b[1]).slice(0, 6).map(([q]) => q);
+    stats.fieldCand = list.length; list.length = 0; list.push(...main, ...sats, ...edges);
+  }
   stats.field = list.length;
   stats.fieldClash = list.filter((q, i) => clash(q.x, q.z, q.y, q.sc, q.ys, i % VAR)).length;   // [karst4] (should be 0: dev check)
   // instanced: per variant a near and a far mesh (and caps), the instances re-sorted round the camera every half second
@@ -197,8 +209,7 @@ export async function dressKarst(level, A) {
       crownTreeItems(v.spots, g.mats[i], Qy.setFromAxisAngle(UP, q.yaw), lists, RT, { k: kb, m, yTop: H0, drop: 0.3, ymap: (y) => crownY(y, q.ys) });
     });
     stats.crownTrees = 0;
-    for (const k of [0, 1]) if (lists[k]) { pineItems.push(...lists[k]); lists[k] = null; }
-    stats.pines = karstPines(level, pineItems, mCanopy, { far: Math.round((LK < 0.9 ? 760 : 1100) * LK) });
+    for (const k of [0, 1, 3, 4, 5]) if (lists[k]) { pineItems.push(...lists[k].map((it) => (k >= 3 ? [it[0], it[1], it[2], 0, it[4] * 1.1, it[5], it[6]] : it))); lists[k] = null; }
     for (let k = 0; k < CROWN_KINDS.length; k++) if (lists[k] && lists[k].length) stats.crownTrees += await instProp(level, A, CROWN_KINDS[k][0], lists[k], { chunk: true, far: Math.round((LK < 0.9 ? 820 : 1300) * LK), lodDist: Math.round(150 * LK), cast: false, lod: CROWN_KINDS[k][8] || undefined }).catch(() => 0);
   }
   // ---------------------------------------------------------------- [karstv2] the massif's forest canopy
@@ -212,7 +223,7 @@ export async function dressKarst(level, A) {
       const px = x + (RF() - 0.5) * step * 0.9, pz = z + (RF() - 0.5) * step * 0.9, h = T.height(px, pz);
       if (!(h > floorAt(px, pz) + 70)) continue;
       const gx = T.height(px + 3, pz) - T.height(px - 3, pz), gz = T.height(px, pz + 3) - T.height(px, pz - 3); if (Math.hypot(gx, gz) / 6 > 0.75) continue;   // the faces stay rock
-      if (roadDist(px, pz, 24) < 22) continue;
+      { const rd = roadDist(px, pz, 1300); if (rd < 22 || rd >= 1300) continue; }   // [karstv3] (out to 1.3 km: the mountains beyond read through the mist)
       const r = 6.5 + RF() * 5, fl = 0.45 + RF() * 0.25, sh = 0.26 + RF() * 0.34, key = Math.floor(px / CH) * 1000 + Math.floor(pz / CH), rot = RF() * TAU0;
       let c = chunks.get(key); if (!c) chunks.set(key, (c = { pos: [], col: [] }));
       for (let i = 0; i < ip.count; i++) {
@@ -227,6 +238,24 @@ export async function dressKarst(level, A) {
       addMesh(g, mCanopy, 'karst:massif-canopy', false).userData.noProbe = true;   // (the car's probe sees the terrain's own green there)
     }
     stats.massifCanopy = nb;
+  }
+  // ---------------------------------------------------------------- [karstv3] landmarks: a pagoda on a far ridge, a pavilion
+  // on a mountain shoulder (the user's Sketchfab downloads, decimated in Blender: tools/env/scripts/bl_karst_landmark.py).
+  // Far from the road (no collision needed); placed on the highest ground in a ring round a signature spot, so they stand
+  // against the sky and the mist like the temples on Tianzi and Huangshi peaks.
+  if (T && T.height) {
+    const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js'); const root = (import.meta.env && import.meta.env.DEV) ? '/' : ((import.meta.env && import.meta.env.BASE_URL) || './');
+    const load = (n) => new Promise((res) => new GLTFLoader().load(root + 'drift/props/' + n + '.glb', (g) => res(g.scene), undefined, () => res(null)));
+    const peak = (cx, cz, r0, r1) => { let best = null; for (let k = 0; k < 900; k++) { const a = k * 2.39996, d = r0 + (r1 - r0) * ((k * 0.618) % 1), x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d, h = T.height(x, z); if (!(h > -1e5)) continue; if (roadDist(x, z, 200) < 200) continue; const g = Math.hypot(T.height(x + 6, z) - T.height(x - 6, z), T.height(x, z + 6) - T.height(x, z - 6)) / 12; if (g > 0.35) continue; if (!best || h > best[2]) best = [x, z, h]; } return best; };
+    const put = (obj, at, height, yaw, name) => { if (!obj || !at) return null; const bb = new THREE.Box3().setFromObject(obj), sz = bb.getSize(new THREE.Vector3()), k = height / Math.max(1e-3, sz.y);
+      obj.scale.setScalar(k); obj.position.set(at[0] - (bb.min.x + sz.x / 2) * k, at[2] - bb.min.y * k - 0.5, at[1] - (bb.min.z + sz.z / 2) * k); obj.rotation.y = 0; const w = new THREE.Group(); w.add(obj); w.name = name;
+      w.position.set(0, 0, 0); obj.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; o.userData.noProbe = true; } }); level.root.add(w);
+      // turn it about its own spot
+      const c = new THREE.Vector3(at[0], 0, at[1]); w.position.sub(c).applyAxisAngle(UP, yaw).add(c); w.rotation.y = yaw; return [at[0], at[2], at[1]]; };
+    const arch = tags('arch')[0], bal = tags('ledge')[0];
+    const [pg, pv] = await Promise.all([load('karst_pagoda'), load('karst_pavilion')]);
+    if (arch) stats.pagoda = put(pg, peak(tr.x(arch.s0), tr.z(arch.s0), 700, 1500), 44, 0.6, 'karst:pagoda');
+    if (bal) stats.pavilion = put(pv, peak(tr.x((bal.s0 + bal.s1) / 2), tr.z((bal.s0 + bal.s1) / 2), 260, 520), 9, 1.9, 'karst:pavilion');
   }
   // ---------------------------------------------------------------- plants rooted in every ledge and cleft
   {
@@ -252,7 +281,13 @@ export async function dressKarst(level, A) {
     for (const [k, c] of heroCrowns.entries()) for (const a of crownClingAnchors(c.surf, c.brow, 970 + k, { n: Math.round(c.spots.length * 0.6), depth: Math.max(4, c.spill + 4) })) cling.push([c.x + a[0], c.yT + a[1], c.z + a[2], a[3], a[4], a[5], a[6]]);
     if (ctx.archCling) cling.push(...ctx.archCling);
     if (ctx.heroColsX) { const hp = ctx.heroColsX; for (const a of clingAnchors(hp.G, hp.R, hp.y0, hp.yT, 64, { n: 50 })) cling.push([hp.x + a[0], a[1], hp.z + a[2], a[3], a[4], a[5], a[6]]); }
+    // [karstv3] the western oak and the Florida pine among the cling plants become cliff pines leaning out of the face
+    { const Qa = new THREE.Quaternion(), Qb = new THREE.Quaternion(), X = new THREE.Vector3(), ZA = new THREE.Vector3(0, 0, 1);
+      for (let i = cling.length - 1; i >= 0; i--) { const c = cling[i]; if (c[4] !== 2 && c[4] !== 3) continue; cling.splice(i, 1);
+        const b = c[3]; Qa.setFromAxisAngle(UP, -b); Qb.setFromAxisAngle(ZA, -(0.25 + c[6] * 0.4)); const q = Qa.clone().multiply(Qb);   // the lean side (+x) out of the face
+        pineItems.push([c[0], c[1], c[2], 0, 0.45 + c[5] * 0.5, null, q]); } }
     stats.cling = await clingPlants(level, A, cling, { far: Math.round(430 * Math.min(1, LK + 0.1)) }).catch((e) => { console.warn('[karst] cling plants failed', e); return 0; });
+    stats.pines = karstPines(level, pineItems, mCanopy, { far: Math.round((LK < 0.9 ? 760 : 1100) * LK) });
   }
   // ---------------------------------------------------------------- mist banks in the open air between the columns
   // [karstv2] banks at a few preferred heights (a low blanket on the floor, the middle layer through the columns, a broken

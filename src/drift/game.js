@@ -45,7 +45,7 @@ const TIPS = [
   'Rear bumper close to the wall while sliding scores a wall ride.',
   'Steering assist (Settings) adds countersteer for you — turn it down as you improve.',
 ];
-const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), _S = {}, _c8 = new Float32Array(8), _ci8 = new Float32Array(8), _wc = new Float32Array(4), _T = [], _TO = [];   // [score2] _wc: each outline corner's distance to the nearest rail
+const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), _S = {}, _c8 = new Float32Array(8), _ci8 = new Float32Array(8), _wc = new Float32Array(4), _T = [], _TO = [], _VH = {};   // [score2] _wc: each outline corner's distance to the nearest rail
 const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 const noop = () => {};
 const stubHud = new Proxy({}, { get: () => noop });
@@ -1151,7 +1151,24 @@ export class Game {
       const cx0 = v.x, cz0 = v.z;   // [stuck] any push-back below = touching a wall, post or rock
       // barriers
       v.corners(_c8); v.cornersIn(_ci8); const rcK = v.ol.rc; let wallDist = 9, nT = 0; _wc.fill(9);   // [hitbox] the rounded outline: arc centres + radius
+      // [karstv3] the rail's own points against the car's outline. The corner test below only sees a corner crossing a
+      // segment's line within the segment: a rail that is convex toward the road (the inside of a bend, a parapet's corner)
+      // and the free end of a run poke into the car's FLANK between its corners with no corner ever crossing, so a car sliding
+      // sideways into them went through (the user T-boned a rail in a drift). Each convex joint and each run end is a point
+      // obstacle for the rounded outline (circleHit), resolved with the other touches.
+      let pvA = null; const vtx = (x, z, nx3, nz3) => {
+        if ((v.x - x) * nx3 + (v.z - z) * nz3 < -0.5) return;   // the car's middle beyond it: the swept test's business
+        const h = v.circleHit(x, z, 0.02, _VH); if (!h || h.pen < 0.005) return;
+        nT = v.touch(_T, nT, 8 + (nT % 8), -h.pen, h.px, h.pz, h.nx, h.nz);
+      };
       road.segments(Math.round(v.hintS / road.ds), (ax, az, bx, bz, nx2, nz2, curb) => {
+        if (!curb) {
+          const cont = pvA && Math.abs(pvA[2] - ax) < 1e-3 && Math.abs(pvA[3] - az) < 1e-3;
+          if (pvA && !cont) vtx(pvA[2], pvA[3], pvA[4], pvA[5]);                      // the previous run's free end
+          if (!cont) vtx(ax, az, nx2, nz2);                                             // this run's start
+          else if ((pvA[0] - ax) * nx2 + (pvA[1] - az) * nz2 < -0.004) vtx(ax, az, (nx2 + pvA[4]) * 0.5, (nz2 + pvA[5]) * 0.5);   // a joint convex toward the road
+          pvA = [ax, az, bx, bz, nx2, nz2];
+        } else pvA = null;
         const ex = bx - ax, ez = bz - az, l2 = ex * ex + ez * ez;
         // [rail] swept and deep: the car's middle on the road side (now, or a step ago when it has just crossed) means any corner
         // past the rail is pushed back however deep it went (it used to be ignored past 1.8 m: a fast or dropping car's tail went
@@ -1171,6 +1188,7 @@ export class Game {
         }
         if (curb) curbTires(v, ax, az, ex, ez, l2, nx2, nz2, deep, this);
       });
+      if (pvA) vtx(pvA[2], pvA[3], pvA[4], pvA[5]);   // [karstv3] the last run's end
       if (nT) {   // [hitbox] the barrier touches of this step: one contact per face at the middle of its touches
         const bk = (MAPS[this.mapId].road || {}).barrier, wb = WALL_BOUNCE[bk] || WALL_BOUNCE.guardrail, m = v.resolveTouches(_T, nT, wb[0], wb[1], _TO);
         for (let j = 0; j < m; j++) { const o = _TO[j]; this._hitX = o.px; this._hitZ = o.pz; if (this.level.impacts || bk) impactsFor(this.level).wall(o.px, o.pz, o.nx, o.nz, o.dv, v, bk, this.model); }   // [coll] dents and scrape marks

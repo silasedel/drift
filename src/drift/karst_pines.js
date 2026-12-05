@@ -5,7 +5,6 @@
 // within a range round the camera (re-sorted every half second, like the cling plants). Pads use the forest canopy shader.
 import * as THREE from 'three';
 import { rng } from './karst_pillars.js';
-import { fbm2 } from './karst_terrain.js';
 
 const UPV = new THREE.Vector3(0, 1, 0);
 function tube(a, b, r0, r1, seg = 6) {   // a tapered cylinder from point a to point b
@@ -18,42 +17,56 @@ function merge(list, withColor) {
   for (const g of geos) { P.set(g.attributes.position.array, o * 3); N.set(g.attributes.normal.array, o * 3); if (C) C.set(g.attributes.color.array, o * 3); o += g.attributes.position.count; }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); if (C) g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.computeBoundingSphere(); return g;
 }
+// [karstv3] the user's pine atlas (ChatGPT, karst_pine_atlas.png, cleaned and upscaled to 2048 by build step in the report):
+// eight side-view sprays of a Huangshan pine branch. Per spray: its rectangle and the point where it joins the trunk (atlas
+// pixels of the 843 px original, y down).
+const SPRAYS = [
+  [8, 8, 490, 212, 18, 200], [520, 12, 836, 206, 822, 190], [6, 210, 462, 392, 16, 380], [388, 206, 832, 420, 515, 410],
+  [8, 402, 340, 616, 40, 605], [316, 430, 836, 618, 812, 612], [6, 616, 526, 838, 82, 830], [500, 590, 832, 838, 612, 832],
+];
+// one spray as a card: base at the origin, the spray reaching along +x, up +y; m metres per atlas pixel
+function sprayCard(k, m, P, UV, N, I) {
+  const [x0, y0, x1, y1, bx, by] = SPRAYS[k], dir = bx > (x0 + x1) / 2 ? -1 : 1, o = P.length / 3;
+  for (const [px, py] of [[x0, y1], [x1, y1], [x1, y0], [x0, y0]]) { P.push((px - bx) * m * dir, (by - py) * m, 0); UV.push(px / 843, 1 - py / 843); N.push(0, 1, 0); }
+  I.push(o, o + 1, o + 2, o, o + 2, o + 3);
+}
 // one pine (local: root at the origin, up +y, it leans and reaches toward +x); returns { pads, wood } geometries
 export function pineGeo(seed, lod = 0) {
-  const r = rng(seed), H = 6 + r() * 3, lean = 0.25 + r() * 0.35, pts = [new THREE.Vector3(0, 0, 0)], wood = [], pads = [];
-  let p = pts[0].clone(), dir = new THREE.Vector3(Math.sin(lean * 0.6), Math.cos(lean * 0.6), 0);
-  for (let i = 0; i < 5; i++) {   // the trunk: five bent segments, curving out then up again (the classic cliff pine S)
+  const r = rng(seed), H = 5 + r() * 3.5, lean = 0.2 + r() * 0.4, pts = [new THREE.Vector3(0, 0, 0)], wood = [];
+  let p = pts[0].clone(); const dir = new THREE.Vector3(Math.sin(lean * 0.6), Math.cos(lean * 0.6), 0);
+  for (let i = 0; i < 5; i++) {   // the trunk: five bent segments, curving out then up again (the cliff pine's S)
     const bend = i < 2 ? 0.18 : -0.12; dir.applyAxisAngle(new THREE.Vector3(0, 0, 1), -bend + (r() - 0.5) * 0.15).applyAxisAngle(UPV, (r() - 0.5) * 0.5).normalize();
-    const q = p.clone().addScaledVector(dir, H / 5); if (!lod) wood.push(tube(p, q, 0.34 * (1 - i * 0.16), 0.34 * (1 - (i + 1) * 0.16), 7)); pts.push(q); p = q;
+    const q = p.clone().addScaledVector(dir, H / 5); if (!lod) wood.push(tube(p, q, 0.3 * (1 - i * 0.16), 0.3 * (1 - (i + 1) * 0.16), 7)); pts.push(q); p = q;
   }
-  const pad = (c, rx, ry, rz, shade) => {   // a needle clump: a low lumpy dome (35 triangles; 15 in the far version)
-    const g = lod ? new THREE.SphereGeometry(1, 5, 2) : new THREE.SphereGeometry(1, 7, 3), a = g.attributes.position, col = [];
-    for (let i = 0; i < a.count; i++) {
-      const x = a.getX(i), y = a.getY(i), z = a.getZ(i), k = 0.62 + 0.76 * fbm2(x * 2.6 + c.x * 0.9 + seed, z * 2.6 + y * 1.3 + c.z * 0.9, 2);
-      const yy = y < 0 ? y * 0.45 : y;   // flat underside, a domed lumpy top
-      a.setXYZ(i, c.x + x * rx * k, c.y + yy * ry * k, c.z + z * rz * k); const s = shade * (0.55 + 0.45 * (y * 0.5 + 0.5)); col.push(s, s, s);
-    }
-    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); pads.push(g);
+  if (lod) wood.push(tube(pts[0], pts[5], 0.26, 0.1, 5));
+  // the crown: branch sprays (atlas cards) round the upper trunk, most on the open side, layered at several heights; two
+  // laid back at ~55 deg over the top (from above they read as the flat layered pads); fewer in the far version
+  const P = [], UV = [], N = [], I = [], M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), S = new THREE.Vector3(), V = new THREE.Vector3();
+  const nc = lod ? 3 : 6 + Math.floor(r() * 3);
+  const put = (k, at, az, tilt, sc, back = 0) => {
+    const p0 = P.length; sprayCard(k, 0.0105 * sc, P, UV, N, I);
+    E.set(back, az, tilt, 'YXZ'); M.compose(at, Q.setFromEuler(E), S.set(1, 1, 1));
+    for (let i = p0; i < P.length; i += 3) { V.set(P[i], P[i + 1], P[i + 2]).applyMatrix4(M); P[i] = V.x; P[i + 1] = V.y; P[i + 2] = V.z; }
   };
-  // branches from the upper trunk, near horizontal, most toward the open side (+x), each ending in a pad
-  const nb = 4 + Math.floor(r() * 4);
-  for (let b = 0; b < nb; b++) {
-    const t = 2 + Math.floor(r() * 3.99), base = pts[Math.min(5, t)], az = (r() < 0.7 ? (r() - 0.5) * 1.6 : Math.PI + (r() - 0.5) * 2.0), L = 1.0 + r() * 1.6 * (Math.cos(az) > 0 ? 1.2 : 0.7);
-    const end = base.clone().add(new THREE.Vector3(Math.cos(az) * L, 0.2 + r() * 0.6, Math.sin(az) * L));
-    if (!lod) wood.push(tube(base, end, 0.1, 0.045, 5));
-    // a branch's foliage: two or three clumps along its end, the outer one the biggest (layered, not one plate)
-    const nc = lod ? 1 : 2 + (r() < 0.5 ? 1 : 0);
-    for (let c = 0; c < nc; c++) { const f = 0.55 + c * 0.35 + r() * 0.15, o = base.clone().lerp(end, Math.min(1.15, f)).add(new THREE.Vector3((r() - 0.5) * 0.5, 0.2 + r() * 0.2, (r() - 0.5) * 0.5));
-      const sz = (lod ? 1.25 : 0.75 + 0.3 * c) * (0.8 + r() * 0.5); pad(o, sz * (1.0 + r() * 0.4), 0.36 + r() * 0.16, sz, 0.5 + r() * 0.4); }
+  for (let c = 0; c < nc; c++) {
+    const t = 0.45 + 0.55 * (c / Math.max(1, nc - 1)) + (r() - 0.5) * 0.1, seg = Math.min(4, Math.floor(t * 5)), at = pts[seg].clone().lerp(pts[seg + 1], t * 5 - seg);
+    const az = (r() < 0.65 ? (r() - 0.5) * 1.6 : Math.PI + (r() - 0.5) * 1.8) + 0;   // (azimuth 0: toward +x, the lean side)
+    put(Math.floor(r() * 8), at.add(new THREE.Vector3(0, -0.4, 0)), -az, (r() - 0.5) * 0.25, (0.55 + r() * 0.45) * (c === nc - 1 ? 1.1 : 1));
   }
-  const top = pts[5]; pad(top.clone().add(new THREE.Vector3(0.2, 0.3, 0)), 1.4 + r() * 0.6, 0.5 + r() * 0.15, 1.2 + r() * 0.5, 0.8);   // the flat crown
-  if (!lod) pad(top.clone().add(new THREE.Vector3(-0.6 + r() * 0.4, -0.5, 0.7 * (r() - 0.5))), 1.0 + r() * 0.4, 0.42, 0.9 + r() * 0.3, 0.65);
-  if (lod) wood.push(tube(pts[0], pts[5], 0.3, 0.12, 5));
-  return { pads: merge(pads, true), wood: merge(wood, false) };
+  if (!lod) for (const sg of [-1, 1]) put([0, 2, 6][Math.floor(r() * 3)], pts[5].clone().add(new THREE.Vector3(0, -0.5, 0)), (r() - 0.5) * 0.6 + (sg > 0 ? 0 : Math.PI), 0, 0.75 + r() * 0.2, sg * 0.95);   // laid back ~55 deg over the top
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2)); g.setIndex(I); g.computeBoundingSphere();
+  return { pads: g, wood: merge(wood, false) };
+}
+let _atlas = null;
+export function pineMaterial() {
+  if (!_atlas) { const root = (import.meta.env && import.meta.env.DEV) ? '/' : ((import.meta.env && import.meta.env.BASE_URL) || './'); _atlas = new THREE.TextureLoader().load(root + 'drift/tex/karst_pine_atlas.png'); _atlas.colorSpace = THREE.SRGBColorSpace; _atlas.anisotropy = 8; }
+  const m = new THREE.MeshStandardMaterial({ map: _atlas, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.82, metalness: 0, color: 0xd8dcd0, envMapIntensity: 0.6 }); m.name = 'karst:pine-cards';   // (normals point up: the sprays lit like a canopy from both sides)
+  return m;
 }
 
 // items: [x, y, z, _, scale, tone, quaternion] (crownTreeItems' lists). Draws within far m of the camera.
-export function karstPines(level, items, mPads, { far = 800, nVar = 4 } = {}) {
+export function karstPines(level, items, mPads0, { far = 800, nVar = 6 } = {}) {
+  const mPads = pineMaterial();   // [karstv3] the atlas cards (mPads0, the canopy shader, was for the procedural pads)
   if (!items.length) return 0;
   const V = []; for (let v = 0; v < nVar; v++) V.push(pineGeo(9100 + v * 37)), V[v].far = pineGeo(9100 + v * 37, 1);   // (the far version: the same seed, one clump a branch, the trunk one tube)
   const mWood = new THREE.MeshStandardMaterial({ color: 0x3b2f25, roughness: 0.92, metalness: 0 }); mWood.name = 'karst:pine-wood';
