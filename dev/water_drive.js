@@ -39,7 +39,7 @@ for (const sp of spots) for (const mode of O.modes) for (const kmh of O.speeds) 
   if (g.skids) g.skids.clear();
   if (P) { P.wet.fill(0); P.grip.fill(1); if (P.film) P.film.fill(0); if (g.veh.wetGrip) g.veh.wetGrip.fill(1); }
   const drift = mode === 'drift', log = [], row = (tt) => { const v = g.veh, S = st(); log.push([+tt.toFixed(2), Math.round(v.speed * 3.6), ...S.water.map((x) => +(+x).toFixed(2)), ...S.wet.map((x) => +(+x).toFixed(2)), ...S.grip.map((x) => +(+x).toFixed(3)), ...(S.film || [0, 0, 0, 0]).map((x) => +(+x).toFixed(2)), Math.round((v.beta || 0) * 57.3)]); };
-  let kicked = false, rearIn = -1, hit = -1, tHit = 0, frames = 0, shot = false, after = false, maxSpray = 0, ms = 0, mfr = 0;
+  let kicked = false, rearIn = -1, exitF = -1, exitS = 0, afterX = false, hit = -1, tHit = 0, frames = 0, shot = false, after = false, maxSpray = 0, ms = 0, mfr = 0;
   const orig = g.input.update;
   g.input.update = function () {
     const v = g.veh, s = v.hintS, look = 8 + v.speed * 0.5, q = road.pose(s + look, tC, {});
@@ -84,6 +84,13 @@ for (const sp of spots) for (const mode of O.modes) for (const kmh of O.speeds) 
         const m = road.pose(sp.s + 6, tC - halfTrack, {}); lookAt(m.x + 0.01, tr.y(sp.s) + 9, m.z, m.x, tr.y(sp.s), m.z, 50); R.render(1 / 60, g.time); out[key + '_top'] = grab();
       }
       restoreCam(c);
+    }
+    if (hit >= 0 && wmax > 0.01) { exitF = frames; exitS = g.veh.hintS; }   // the last frame any tire touched water: the prints start there
+    if (O.shots && hit >= 0 && exitF >= 0 && !afterX && frames - exitF === 48) {   // 0.8 s dry: the prints / wet skid traces after the puddle
+      afterX = true; const c = saveCam(), lw = tC - halfTrack, a = road.pose(exitS - 1, lw - 2.4, {}), b = road.pose(exitS + 9, lw + 0.4, {});
+      lookAt(a.x, tr.y(exitS) + 1.5, a.z, b.x, tr.y(exitS + 9), b.z, 50); R.render(1 / 60, g.time); out[key + '_after'] = grab();
+      const m = road.pose(exitS + 5, tC, {}); lookAt(m.x + 0.01, tr.y(exitS) + 8, m.z, m.x, tr.y(exitS), m.z, 50); R.render(1 / 60, g.time); out[key + '_aftertop'] = grab();
+      out[key + '_afterS'] = Math.round(exitS - road.sStart); restoreCam(c);
     }
     if (hit >= 0 && tHit > O.log) break;
   }
