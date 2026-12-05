@@ -1458,8 +1458,9 @@ body:has(.fm-loading:not(.out)) .mp-tags { visibility: hidden; }
 .mp-col.tri .mp-meta { margin-top: 0.1rem; }
 .mp-col.tri .mp-play { padding-top: 0.3rem; padding-bottom: 0.3rem; margin-top: 0.3rem; }
 /* [uiv2] ALL CARS: denser cards (the user: "make the car icon things in the list actually smaller so more can fit on a screen").
-   About twice as many per screen: ~9.4 rem columns on desktop (was 13.6), three or more on a phone (was two), a smaller name. */
-.cg-grid { grid-template-columns: repeat(auto-fill, minmax(9.4rem, 1fr)); gap: 0.6rem 0.55rem; }
+   About twice as many per screen: ~8.2 rem columns on desktop (was 13.6; 1600x900: 8 columns, was 5), three or more on a phone (was two), a smaller name. */
+.cg-grid { grid-template-columns: repeat(auto-fill, minmax(8.2rem, 1fr)); gap: 0.6rem 0.55rem; }
+.fm-cargrid .fm-hsub { flex: none; }   /* "51 CARS" whole (the tabs shrink instead) */
 .cg-sec { margin: 0.45rem 0 -0.15rem; }
 .cg-sec b { font-size: 1.15rem; }
 .cg-in { padding: 0.32rem 0.5rem 0.42rem; gap: 0.1rem; }
