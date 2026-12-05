@@ -85,7 +85,9 @@ off-track timers, `finished`). `finish()` and `finishLaps()` end it and show res
   above), and the boot benchmark (`benchmarkTier`) moves the tier within that range. Dynamic resolution (down to 0.7) holds 60 fps. If
   that is not enough, `onSlow` drops one tier, and mid-run the drop is deferred to the next loading screen.
 - `photoreal.js` (`PhotoPipeline`) renders the scene to an HDR target. Then come half-res AO and volumetric haze, depth of field
-  (menus, garage), TAA, per-pixel camera **motion blur** while driving (the car masked and sharp), auto exposure, bloom,
+  (menus, garage), TAA, **motion blur** while driving (`[mblur]`: a real 1/60 s shutter, full-res velocity with the car by its
+  own rigid motion from its exact silhouette, wheels along their spin arc, tile / neighbour max and a depth-aware
+  reconstruction gather after McGuire et al. 2012; in linear HDR before bloom and tone mapping), auto exposure, bloom,
   lens flare, tone mapping (AgX, ACES or Neutral), grade, sharpen or FXAA, and grain.
   `[render]` switches per tier (`photo` keys in `renderer.js`, all on from medium up): the AO / haze buffer is upsampled
   depth-aware (`ahUp`); AO only removes sky light, so it is lifted where the sun reaches (`aoSun`, the sun's share from the

@@ -340,7 +340,7 @@ export class Reflections {
     this.addContact(model);
     // [driver] once per car instance: a second setCar (the garage hands the probe back and forth while it compiles the next car) keeps it
     if (!(model.userData && model.userData._casters && model.userData._casters.length)) { try { this.buildCaster(model); } catch (e) { /* keep the per-part shadows */ } }
-    if (this.renderer.pipe && this.renderer.pipe.setCarMask) this.renderer.pipe.setCarMask((model.userData && model.userData._casters) || []);   // [mb] the car's silhouette for TAA / blur / AO
+    if (this.renderer.pipe && this.renderer.pipe.setCarMask) this.renderer.pipe.setCarMask(model);   // [mb] the car's silhouette for TAA / blur / AO ([mblur] its exact, unclustered parts: photoreal.js carMaskParts)
     // a swap does not touch the probe: the car is hidden in it anyway, so nothing has to be re-rendered or re-filtered
   }
   // Ambient contact shadow: the sky cannot reach the tarmac under a car, and screen-space AO cannot see under it
