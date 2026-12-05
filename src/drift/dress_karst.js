@@ -292,7 +292,8 @@ export async function dressKarst(level, A) {
     // [karstv4] cliff pines along the mountain road: on the cut banks above it and the slopes falling away below it (never on
     // ground the car can reach: at least 2.5 m over the road or 4 m under it), leaning out down the slope
     if (T && T.height) {
-      const RP = rng(6161), SKY = ['arch', 'gate', 'needle', 'spiral', 'viaduct', 'wrap', 'sky', 'ladder'],   // (and not on the ladders: between their stacked legs every slope is another leg's verge) Qa = new THREE.Quaternion(), Qb = new THREE.Quaternion(), ZA = new THREE.Vector3(0, 0, 1);
+      // (not on the ladders either: between their stacked legs every slope is another leg's verge)
+      const RP = rng(6161), SKY = ['arch', 'gate', 'needle', 'spiral', 'viaduct', 'wrap', 'sky', 'ladder'], Qa = new THREE.Quaternion(), Qb = new THREE.Quaternion(), ZA = new THREE.Vector3(0, 0, 1);
       let np = 0;
       for (let s0 = road.sStart - 20; s0 < road.sFinish + 20; s0 += 6.5) {
         if (tr.tags.some((g) => SKY.includes(g.tag) && s0 > g.s0 - 25 && s0 < g.s1 + 25)) continue;
