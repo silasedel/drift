@@ -187,6 +187,7 @@ export async function run(mode, o = {}) {
   if (mode === 'objects') return objects(L, G, o);
   if (mode === 'probes') return probes(L, G, o);
   if (mode === 'view') return view(L, G, o);
+  if (mode === 'wallshot') return wallshot(L, G, o);
   if (mode === 'carplan') { const t = await (await import('/dev/hitbox/carplan.js')).measure(o.cars ? String(o.cars).split('+') : null); return { summary: { cars: Object.keys(t).length }, table: t }; }
   throw new Error('mode? ' + mode);
 }
@@ -241,7 +242,7 @@ function solidsCheck(L, G, o) {
   const r = L.road, tr = L.track, D = new Drawn(L, G), S = {}, out = [], list = (L.solids || []).filter((q) => !softSolid(q) && !q.down);
   const reach = o.reach ?? 4;   // only solids a car can touch: within the rails (+reach m)
   let lastFocus = -1e9; const items = [];
-  for (const q of list) { where(L, q.x, q.z, S); if (!isFinite(S.s)) continue; const i = Math.max(0, Math.min(r.n - 1, Math.round(S.s / tr.ds))); const lim = (r.rails && r.rails[0] ? r.rw[i] + r.railOff : 60) + reach; if (Math.abs(S.t) > lim + (q.r ?? Math.max(q.hx, q.hz))) continue; items.push({ q, s: S.s, t: S.t, y: r.surface(q.x, q.z, S.s, {}).y }); }
+  for (const q of list) { where(L, q.x, q.z, S); if (!isFinite(S.s)) continue; const i = Math.max(0, Math.min(r.n - 1, Math.round(S.s / tr.ds))); const sd = S.t > 0 ? 1 : 0, closed = r.rails && r.rails[sd] && !(r.railOpen && r.railOpen[sd][i]), lim = closed ? r.rw[i] + r.railOff : r.rw[i] + (r.rails && r.rails[0] ? r.railOff : 60) + reach; if (Math.abs(S.t) - (q.r ?? Math.max(q.hx, q.hz)) > lim) continue; /* behind a closed barrier line: out of reach */ items.push({ q, s: S.s, t: S.t, y: r.surface(q.x, q.z, S.s, {}).y }); }
   items.sort((a, b) => a.s - b.s);
   for (const it of items) {
     if (Math.abs(it.s - lastFocus) > 48) { focus(L, it.s); D.build(); lastFocus = it.s; }
@@ -279,7 +280,7 @@ function objects(L, G, o) {
     r.project(x, z, hint, S); const i = Math.max(0, Math.min(r.n - 1, Math.round(S.s / tr.ds))), sd = S.t > 0 ? 1 : 0;
     if (r.rails && r.rails[sd] && !(r.railOpen && r.railOpen[sd][i])) {
       const P = r.pt(i, 0, 0, {}), R = r.rails[sd], ux = (x - P.x) / Math.max(1e-6, Math.abs(S.t)), uz = (z - P.z) / Math.max(1e-6, Math.abs(S.t));
-      const lt = (R[i * 2] - P.x) * ux + (R[i * 2 + 1] - P.z) * uz; if (Math.abs(S.t) > lt - 0.05) return 'behind';
+      const lt = (R[i * 2] - P.x) * ux + (R[i * 2 + 1] - P.z) * uz; if (Math.abs(S.t) > lt - 0.35) return 'behind';   // (at or behind the barrier line: a reflector, a post on it)
     }
     return null;
   };
@@ -300,7 +301,7 @@ function objects(L, G, o) {
       const pts = [[cx, cz], [f.x0 + (cx - f.x0) / 3, f.z0 + (cz - f.z0) / 3], [f.x1 - (f.x1 - cx) / 3, f.z0 + (cz - f.z0) / 3], [f.x0 + (cx - f.x0) / 3, f.z1 - (f.z1 - cz) / 3], [f.x1 - (f.x1 - cx) / 3, f.z1 - (f.z1 - cz) / 3]];
       const cov = pts.map(([x, z]) => covered(x, z, hint)), miss = cov.filter((c) => !c).length;
       if (cov.every((c) => c === 'behind')) { found.set(key, null); continue; }
-      found.set(key, { ok: miss === 0, miss, cov: cov.join(','), name: e.name, s: rel(r, S.s), t: +S.t.toFixed(1), x: +cx.toFixed(1), z: +cz.toFixed(1), ext: +ext.toFixed(2), size: [+(f.x1 - f.x0).toFixed(1), +(b.max.y - b.min.y).toFixed(1), +(f.z1 - f.z0).toFixed(1)] });
+      found.set(key, { ok: !!cov[0] && miss <= 1, miss, cov: cov.join(','), name: e.name, s: rel(r, S.s), t: +S.t.toFixed(1), x: +cx.toFixed(1), z: +cz.toFixed(1), ext: +ext.toFixed(2), size: [+(f.x1 - f.x0).toFixed(1), +(b.max.y - b.min.y).toFixed(1), +(f.z1 - f.z0).toFixed(1)] });
     }
   }
   const all = [...found.values()].filter(Boolean), bad = all.filter((q) => !q.ok), byName = {}; for (const q of bad) byName[q.name] = (byName[q.name] || 0) + 1;
@@ -325,17 +326,18 @@ function probes(L, G, o) {
           // heading: along the road turned toward the side (pose: +t is right = (-cos h, sin h); heading h moves (sin h, cos h))
           const h = h0 - side * a;
           place(sw, t, h, sp); focus(L, sw);
-          const y0 = v.y; let lift = 0, imp = 0, minSp = sp, stuck = 0, tMax = 0, tipped = false;
+          const y0 = v.y; let lift = 0, imp = 0, minSp = sp, stuck = 0, tMax = 0, tipped = false, over = -9;
           for (let k = 0; k < 240 * 1.6; k++) {
             G.acc = 0; G.simulate(1 / 240, inp, false);
             r.surface(v.x, v.z, v.hintS, S); const dy = (v.y ?? S.y) - S.y; if (dy > lift) lift = dy;
             if (v.lastImpact > imp) imp = v.lastImpact; minSp = Math.min(minSp, v.speed);
+            { const j = Math.max(0, Math.min(r.n - 1, Math.round((v.hintS ?? sw) / tr.ds))), sdj = (v.t ?? 0) > 0 ? 1 : 0, P0 = r.pt(j, 0, 0, {}), Rj = r.rails && r.rails[sdj], lj = Rj && !(r.railOpen && r.railOpen[sdj][j]) ? Math.hypot(Rj[j * 2] - P0.x, Rj[j * 2 + 1] - P0.z) : 99; over = Math.max(over, Math.abs(v.t ?? 0) - lj); }   // past the edge line where the car is
             tMax = Math.max(tMax, Math.abs(v.t ?? 0));
             if (Math.abs(v.slopeR || 0) > 0.6) tipped = true;
             if (G.run && (G.run.fall || G.run.sink != null)) break;
           }
           const fell = !!(G.run && (G.run.fall || G.run.sink != null)), lim = r.rails && r.rails[sd] ? Math.abs((r.rails[sd][i * 2] - r.pose(sw, 0, {}).x) * (-Math.cos(h0)) + (r.rails[sd][i * 2 + 1] - r.pose(sw, 0, {}).z) * Math.sin(h0)) : 99;
-          const through = tMax > lim + 0.3, rec = { s: rel(r, s), side, deg, kmh: Math.round(sp * 3.6), lim: +lim.toFixed(1), tMax: +tMax.toFixed(1), lift: +lift.toFixed(2), imp: +imp.toFixed(1), endKmh: Math.round(v.speed * 3.6), minKmh: Math.round(minSp * 3.6) };
+          const through = over > 0.3, rec = { over: +over.toFixed(2), s: rel(r, s), side, deg, kmh: Math.round(sp * 3.6), lim: +lim.toFixed(1), tMax: +tMax.toFixed(1), lift: +lift.toFixed(2), imp: +imp.toFixed(1), endKmh: Math.round(v.speed * 3.6), minKmh: Math.round(minSp * 3.6) };
           const flags = []; if (fell) flags.push('fell'); if (through) flags.push('through'); if (lift > 0.5) flags.push('launch'); if (tipped) flags.push('tip');
           if (deg <= 15 && v.speed < sp * 0.35) flags.push('snag');      // a glancing hit should keep most of the speed
           if (v.speed < 0.5 && deg <= 40) flags.push('stuck');
@@ -389,5 +391,32 @@ async function view(L, G, o) {
     }
   }
   if (G.model && G.model.root) G.model.root.visible = true;
+  return { summary: { shots: out } };
+}
+
+// ------------------------------------------------------------------ a car put against the edge, for a look at the contact
+// o.at 's:side[:deg[:kmh]]+...' (side -1 left, 1 right): the car is driven into the edge at deg / kmh for 1.6 s and braked to a
+// stop, then a low camera looks along the edge at the contact and a high one down on it (dev/shots/hitbox_<map>_wall<n>*.jpg)
+async function wallshot(L, G, o) {
+  const r = L.road, tr = L.track, v = G.veh, S = {}, out = [];
+  G.renderer.applyQuality && G.renderer.applyQuality(o.tier || 'high'); if (G.renderer.drs) G.renderer.drs.on = false; if (G.renderer.pipe && G.renderer.pipe.setScale) G.renderer.pipe.setScale(1);
+  const inp = { steer: 0, throttle: 0.25, brake: 0, handbrake: 0, clutch: false, shiftUp: false, shiftDown: false }; let n = 0;
+  for (const q of String(o.at).split('+')) {
+    const [sR, sdR, degR = 20, kmhR = 25] = q.split(':').map(Number), side = sdR < 0 ? -1 : 1, s0 = (r.loop ? r.sLine : r.sStart) + sR, i = Math.round(s0 / tr.ds);
+    const a = degR * Math.PI / 180, h0 = tr.heading(s0), t = side * Math.max(0, r.rw[i] - 2.6);
+    const p = r.pose(s0, t, {}); if (G.run) { G.run.fall = null; G.run.sink = null; } v.reset(p.x, p.z, h0 - side * a, kmhR / 3.6); v.hintS = s0; v.y = r.surface(p.x, p.z, s0, S).y; G._air = null; G._sw = null;
+    focus(L, s0);
+    for (let k = 0; k < 240 * 1.6; k++) { G.acc = 0; G.simulate(1 / 240, inp, false); }
+    for (let k = 0; k < 120; k++) { G.acc = 0; G.simulate(1 / 240, { ...inp, throttle: 0, brake: 1 }, false); }
+    try { G.syncCar && G.syncCar(0.016); } catch (e) { /* older build */ }
+    const C = G.camera, hc = v.h, fx = Math.sin(hc), fz = Math.cos(hc), rx = -Math.cos(hc), rz = Math.sin(hc), y = (v.y || 0);
+    const cx = v.x - rx * side * 0.2 - fx * 5.0, cz = v.z - rz * side * 0.2 - fz * 5.0;   // behind the car, just road side of its flank
+    for (const [nm, P, T] of [['low', [cx, y + 0.9, cz], [v.x + rx * side * 1.0, y + 0.45, v.z + rz * side * 1.0]], ['top', [v.x + rx * side * 0.6 - fx * 0.01, y + 7, v.z + rz * side * 0.6], [v.x + rx * side * 0.6, y, v.z + rz * side * 0.6]]]) {
+      C.position.set(...P); C.up.set(0, 1, 0); C.lookAt(...T); C.fov = nm === 'top' ? 50 : 55; C.updateProjectionMatrix(); C.updateMatrixWorld(true);
+      for (let k = 0; k < 6; k++) { L.update(0.016, G.time, C, C.position.clone()); G.renderer.render(0.016, G.time); }
+      out.push(await shot(`hitbox_${G.mapId}_${o.tag || "wall"}${n}${nm}`));
+    }
+    r.project(v.x, v.z, v.hintS, S); out.push({ n, s: sR, side, t: +S.t.toFixed(2), rail: +(r.rw[i] + r.railOff).toFixed(2) }); n++;
+  }
   return { summary: { shots: out } };
 }

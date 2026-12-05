@@ -113,7 +113,7 @@ export class PropWorld {
   // v: the Vehicle (x, z, h, vx, vz, r, S.mass, Iz), called every physics step (240 Hz) after the car moved
   collideCar(v, carY) {
     if (!this.bodies.length) return;
-    const S = v.S, hl = S.length / 2, hw = S.width / 2, c0 = (v.lf - v.lr) / 2, sh = Math.sin(v.h), ch = Math.cos(v.h);
+    const S = v.S, hl = v.ol.hl, hw = v.ol.hw, c0 = v.ol.c, sh = Math.sin(v.h), ch = Math.cos(v.h);   // [hitbox] the measured outline (a box here: a prop is light)
     const car = this._car || (this._car = { shape: 'box', x: 0, z: 0, yaw: 0, hx: 0, hz: 0 });
     car.x = v.x + sh * c0; car.z = v.z + ch * c0; car.yaw = v.h; car.hx = hw; car.hz = hl;
     const list = this.near(car.x, car.z, hl + 1.2, this._nl || (this._nl = [])), C = this._cc || (this._cc = []);

@@ -17,6 +17,7 @@ import { dressCoast } from './dress_coast.js';
 import { dressRedrock } from './dress_redrock.js';   // [rr2]
 import { dressSakura } from './dress_sakura.js';
 import { scatterTrees, closureProps } from './dress_kit.js';
+import { CONE, looseCone, propCollider } from './hitbox.js';   // [hitbox]
 import { buildJapaneseClosures } from './closure_jp.js';   // [gapB]
 const JAPAN_MAPS = ['sakura'];   // [gapB] the maps set in Japan
 import { dressSigns, SIGN_STYLE } from './dress_signs.js';   // [sign]
@@ -652,9 +653,14 @@ export async function dressRoadside(level, A, progress) {
   // lamps, red cones and cone bars, the 通行止 board, an LED arrow board) instead of the US Type III ROAD CLOSED set
   if (def.road.closureProps === false && JAPAN_MAPS.includes(id)) level.closureJP = buildJapaneseClosures(level);
   else if (def.road.closureProps === false && ['valley', 'heights', 'redrock', 'coast', 'sakura'].includes(id)) {
-    for (const [k, l] of Object.entries(closureProps(level))) for (const c of l) {
-      const sc = road.caps.reduce((b, cp) => (Math.hypot(cp.ax - c[0], cp.az - c[2]) < Math.hypot(b.ax - c[0], b.az - c[2]) ? cp : b), road.caps[0]);
-      await put(k, sc.i * tr.ds, c[0], c[2], c[3], c[4], { y: c[1], clear: -1e4, range: 600 });
+    for (const [k, l] of Object.entries(closureProps(level))) {
+      const parts = await A.loadPropMeshes(k).catch(() => []);   // [hitbox] cones loose, barricades breakaway, the Jersey row solid (hitbox.js)
+      for (const c of l) {
+        if (CONE.test(k) && looseCone(level, parts, c[0], c[1], c[2], c[3], c[4])) continue;
+        const sc = road.caps.reduce((b, cp) => (Math.hypot(cp.ax - c[0], cp.az - c[2]) < Math.hypot(b.ax - c[0], b.az - c[2]) ? cp : b), road.caps[0]);
+        await put(k, sc.i * tr.ds, c[0], c[2], c[3], c[4], { y: c[1], clear: -1e4, range: 600 });
+        propCollider(level, k, parts, c[0], c[1], c[2], c[3], c[4]);
+      }
     }
   }
 

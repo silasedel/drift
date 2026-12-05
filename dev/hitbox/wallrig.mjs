@@ -17,7 +17,7 @@ const cars = FLAG('cars', 's13,chaser,missile,ae86').split(','), kinds = FLAG('k
 const WALL_BOUNCE = { circuit: [0.12, 0.45], concrete: [0.1, 0.45], guardrail: [0.16, 0.3], tire: [0.3, 0.5], tires: [0.3, 0.5], metal: [0.2, 0.26] };
 // where the drawn face stands behind the collision line, before the [hitbox] change (0.16 concrete / circuit) and after (~0)
 const FACE_OLD = { concrete: 0.16, circuit: 0.16, guardrail: 0.0, tires: 0.0 }, newRails = !!(await import(SRC + 'road.js')).Road.toString().includes('[hitbox]');
-const H = 1 / 240, IN = { steer: 0, throttle: 0, brake: 0, handbrake: 0, clutch: false, shiftUp: false, shiftDown: false };
+const T = [], TO = [], H = 1 / 240, IN = { steer: 0, throttle: 0, brake: 0, handbrake: 0, clutch: false, shiftUp: false, shiftDown: false };
 const rows = [];
 for (const id of cars) {
   const S = CARS.buildSpec(manifest.cars.find((c) => c.id === id)), P = PLAN[id];
@@ -30,7 +30,9 @@ for (const id of cars) {
     for (let k = 0; k < 240 * 2.5; k++) {
       v.lastImpact = 0; v.step(H, IN, null, { auto: true, assist: 0 }); t += H;
       const rc = v.ol ? v.ol.rc : [0, 0, 0, 0]; if (v.cornersIn) v.cornersIn(c8); else v.corners(c8);
-      for (let q = 0; q < 4; q++) { const px = c8[q * 2], pz = c8[q * 2 + 1] - rc[q], d = pz; if (d < 0 && d > -1.8) { v.contact(px, pz, 0, 1, -d, wb[0], wb[1]); if (!hit) { hit = true; tHit = t; vAlong0 = v.vx; sp0 = v.speed; } } }
+      let nT = 0;
+      for (let q = 0; q < 4; q++) { const px = c8[q * 2], pz = c8[q * 2 + 1] - rc[q], d = pz; if (d < 0 && d > -1.8) { if (v.touch) nT = v.touch(T, nT, q, d, px, pz, 0, 1); else v.contact(px, pz, 0, 1, -d, wb[0], wb[1]); if (!hit) { hit = true; tHit = t; vAlong0 = v.vx; sp0 = v.speed; } } }
+      if (nT) v.resolveTouches(T, nT, wb[0], wb[1], TO);   // (as game.js: one contact per face)
       // the drawn body (measured rounded outline) against the drawn face (z = -face)
       if (P) { const sh = Math.sin(v.h), ch = Math.cos(v.h), c0 = (v.lf - v.lr) / 2; for (const [f, r, rr] of [[c0 + P.F - P.rF, -(P.W / 2 - P.rF), P.rF], [c0 + P.F - P.rF, P.W / 2 - P.rF, P.rF], [c0 - P.R + P.rR, P.W / 2 - P.rR, P.rR], [c0 - P.R + P.rR, -(P.W / 2 - P.rR), P.rR]]) { const z = v.z + f * ch + r * sh - rr; minD = Math.min(minD, z + face); } }
       if (hit && t - tHit < 0.6) { rebound = Math.max(rebound, v.vz); yawPk = Math.max(yawPk, Math.abs(v.r)); }
