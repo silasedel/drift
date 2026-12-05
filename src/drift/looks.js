@@ -58,7 +58,7 @@ export const LOOKS = legacy ? {} : {
   // side of the ring, 1-2.4 km away and overhead, fades into pale blue air like O'Neill-cylinder concept art
   ring: { ...NEUTRAL, sunDir: sun(25, 36), sunIntensity: 6.6, sunColor: 0xffeedc, ambient: 1.05, hemiSky: 0xb4b6bc, hemiGround: 0x8c8274, envIntensity: 0.4,
     fogColor: 0xa9bcd8, fogSun: 0xe8e2d4, fogDensity: 0, fogFalloff: 0.00001, fogUniform: 0.0005, fogSunAmt: 0.35, fogSunPow: 5, fogMax: 0.9, haze: 0.8, hazeIso: 0.2, hazeFar: 380, hazeSky: 0.05, panoFull: 1, skyTop: 0x010208, skyHorizon: 0x02030a, skyBottom: 0x010208, sunGlow: 0, /* [ring5] space through the glass stays crisp black-blue: no sunlit air in front of the sky, and the star photo all round (the warm procedural lower sky showed below its 'horizon', which means nothing in a ring that turns) */ rays: 0,
-    bloom: [0.32, 0.6, 1.0], bloomClamp: 24, exposure: 0.9, saturation: 1.1, contrast: 1.18, shadowTint: [0.006, 0.004, 0.0], highTint: [0.015, 0.008, -0.005], wetReflect: 0, roadWet: 0, roadGloss: 0.15,
+    bloom: [0.32, 0.6, 1.0], bloomClamp: 24, exposure: 0.9, saturation: 1.1, contrast: 1.18, shadowTint: [0, 0, 0], /* [tells] neutral blacks (the warm lift turned space beside the far wall's top brown-black, rgb 19/13/1) */ highTint: [0.015, 0.008, -0.005], wetReflect: 0, roadWet: 0, roadGloss: 0.15,
     ae: 0.45, aeRef: 0.07, aeMin: 0.6, aeMax: 1.6, flare: 0, flareStreak: 0, flareLamps: 0.5 },
   // race day at the circuit (shares the valley's terrain): a clear bright afternoon, high sun, crisp shadows, blue sky fill,
   // light summer haze. No sky photo exists for it, so the procedural sky is set here too.
