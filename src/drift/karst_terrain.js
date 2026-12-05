@@ -64,8 +64,12 @@ export function karstSurface(T, o) {
     // every structure the valley floor rises into steep forested quartzite massifs and ridges, 250-560 m over the floor, cut by
     // gorges; the road's own valleys (the drops under the bridges, round the coils) stay open
     { const dAll = Math.min(dm, kx.length ? nearSky(x, z, 700) : 700), mk = ss(120, 400, dAll + (fbm2(x * 0.004 + 9, z * 0.004 - 3, 3) - 0.5) * 160);   // (from 120 m: the valleys between are gorges, not a plain)
-      const de = Math.min(x - ox, ox + T.sx - x, z - oz, oz + T.sz - z), ke = ss(0, 60, de);   // (only the last metres at the bake's edge: a wide fade left a pale plain under the cloud band there)
-      if (mk > 0 && ke > 0) { const mt = karstMountain(x, z) * mk * ke; if (fl + mt > y) y = fl + mt; } }
+      // [karstv4] the bake's edge: the terrain shader clamps the side map there and repeats the edge row out to the horizon (the
+      // "pale slabs" seen from above were mountain tops and floor stretched flat into the cloud band). The last 280 m sink
+      // under the valley mist (floor - 90 m), so what repeats beyond lies in the sea of cloud the horizon strip shows
+      const de = Math.min(x - ox, ox + T.sx - x, z - oz, oz + T.sz - z), ke = ss(40, 280, de);
+      if (mk > 0 && ke > 0) { const mt = karstMountain(x, z) * mk * ke; if (fl + mt > y) y = fl + mt; }
+      if (ke < 1) y += (fl - 90 - y) * (1 - ke) * ss(150, 350, dm); }   // (never near a leg of the road)
     M0[c] = y; D[c] = dm;
   }
   const blur = (src, r) => { const g = []; let t = 0; for (let q = -r; q <= r; q++) { const v = Math.exp(-q * q / (r * r * 0.5)); g.push(v); t += v; } const tmp = new Float32Array(w * h), out = new Float32Array(w * h);

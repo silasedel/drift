@@ -142,7 +142,7 @@ NATURE.sakura = {
 // the valley), tropical scrub and ferns, lush turf, half-buried basalt boulders. The forest stops at the ash line (biome.tree.line).
 // [karst] Karst Peaks: subtropical evergreen forest on the massif (Masson pines, broadleaf evergreens, dense shrubs and
 // ferns), wet green turf; nothing on the structures (the pillars carry their own planting: dress_karst.js)
-NATURE.karst = { ...NATURE.sakura, snow: 0,
+NATURE.karst = { ...NATURE.sakura, snow: 0, keepOut: 5.2,   // [karstv4] trunks as far off the road as before the barriers moved in (railOffset 1.0 -> 0.55)
   // [karstv4] no conifers from the library (Florida slash pines: they read as Western spruce by the road); broad evergreen
   // crowns, dark (camphor / evergreen oak); the cliff pines are the map's own (dress_karst.js, the user's pine atlas)
   stands: [[-0.25, [['oak_big', 2.2], ['oak', 1.0]]], [0.3, [['oak_big', 2], ['oak', 1.6]]], [9, [['oak', 1.6], ['oak_big', 2]]]],

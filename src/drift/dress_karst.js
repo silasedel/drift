@@ -10,6 +10,7 @@ import { instProp } from './dress_kit.js';
 import { karstMist } from './karst_mist.js';
 import { karstPines } from './karst_pines.js';
 import { karstBamboo } from './karst_bamboo.js';
+const KARST_BAMBOO = false;   // [karstv4] see the bamboo groves below
 import { clingAnchors, clingPlants, crownTreeItems, crownClingAnchors, interleave, CROWN_KINDS } from './karst_flora.js';
 
 const merge = (list) => { const out = []; for (const g of [...list].sort((a, b) => a.s0 - b.s0)) { const p = out[out.length - 1]; if (p && g.s0 <= p.s1 + 1) p.s1 = Math.max(p.s1, g.s1); else out.push({ s0: g.s0, s1: g.s1, tag: g.tag }); } return out; };
@@ -291,18 +292,19 @@ export async function dressKarst(level, A) {
     // [karstv4] cliff pines along the mountain road: on the cut banks above it and the slopes falling away below it (never on
     // ground the car can reach: at least 2.5 m over the road or 4 m under it), leaning out down the slope
     if (T && T.height) {
-      const RP = rng(6161), SKY = ['arch', 'gate', 'needle', 'spiral', 'viaduct', 'wrap', 'sky'], Qa = new THREE.Quaternion(), Qb = new THREE.Quaternion(), ZA = new THREE.Vector3(0, 0, 1);
+      const RP = rng(6161), SKY = ['arch', 'gate', 'needle', 'spiral', 'viaduct', 'wrap', 'sky', 'ladder'],   // (and not on the ladders: between their stacked legs every slope is another leg's verge) Qa = new THREE.Quaternion(), Qb = new THREE.Quaternion(), ZA = new THREE.Vector3(0, 0, 1);
       let np = 0;
       for (let s0 = road.sStart - 20; s0 < road.sFinish + 20; s0 += 6.5) {
         if (tr.tags.some((g) => SKY.includes(g.tag) && s0 > g.s0 - 25 && s0 < g.s1 + 25)) continue;
         for (const sd of [-1, 1]) {
           if (RP() > 0.5) continue;
-          const off = tr.val('rw', s0) + 6 + Math.pow(RP(), 1.4) * 40, p = road.pose(s0, sd * off), h = T.height(p.x, p.z), yr = tr.y(s0);
-          if (!(h > yr + 2.5 || h < yr - 4)) continue;
+          const off = tr.val('rw', s0) + 9 + Math.pow(RP(), 1.4) * 40, p = road.pose(s0, sd * off), h = T.height(p.x, p.z), yr = tr.y(s0);
+          if (!(h > yr + 4 || h < yr - 4)) continue;
           if (roadDist(p.x, p.z, 7) < 7) continue;   // (another leg of the road)
           const gx = T.height(p.x + 2, p.z) - T.height(p.x - 2, p.z), gz = T.height(p.x, p.z + 2) - T.height(p.x, p.z - 2), g = Math.hypot(gx, gz) / 4;
           if (g < 0.2 || g > 1.6) continue;
-          const down = Math.atan2(-gz, -gx);   // the bearing down the slope
+          const out = road.pose(s0, sd * (off + 5)), awayB = Math.atan2(out.z - p.z, out.x - p.x);
+          const down = h > yr ? awayB : Math.atan2(-gz, -gx);   // the bearing down the slope ([karstv4] above the road: away from it, never out over the tarmac)
           Qa.setFromAxisAngle(UP, -down); Qb.setFromAxisAngle(ZA, -(0.15 + Math.min(0.5, g * 0.35) + RP() * 0.2));
           pineItems.push([p.x, h - 0.3, p.z, 0, 0.7 + RP() * 0.6, null, Qa.clone().multiply(Qb)]); np++;
         }
@@ -311,7 +313,9 @@ export async function dressKarst(level, A) {
     }
     // [karstv4] bamboo groves: in the hollows beside the road and along its lower half, and round the pavilion; only where the
     // car cannot reach them (behind a barrier, up a cut bank or down a slope), a grove of 2-5 clumps 8-13 m tall
-    if (T && T.height) {
+    // (off: the set's clumps read as two or three thin lime culms each, sparse and stylized, even toned down: not good enough
+    // to ship; the loader and the placement stay for a better bamboo model)
+    if (KARST_BAMBOO && T && T.height) {
       const RB = rng(7373), SKY = ['arch', 'gate', 'needle', 'spiral', 'viaduct', 'wrap', 'sky'], bam = [], yLow = Math.min(tr.y(road.sStart), tr.y(road.sFinish)) + 170;
       const okAt = (x, z, yr) => { const h = T.height(x, z); return { h, ok: (h > yr + 2.5 || h < yr - 4) && roadDist(x, z, 9) >= 9 }; };
       for (let s0 = road.sStart; s0 < road.sFinish; s0 += 9) {
