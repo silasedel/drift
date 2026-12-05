@@ -284,6 +284,16 @@ export function buildSpec(car, mods = null) {
   // rears' drive grip in a slide 1.08 -> 0.9 (muLongSlide: the gas spins them a little more, so the throttle carves),
   // cntIn 1.0 -> 0.85 (~15% countersteer holds on the gas; none and it keeps rotating from the start).
   S.cntIn = S.cntIn ?? 0.85; S.slideBal = S.slideBal ?? 0.1; S.slideTurn = S.slideTurn ?? 0.18;
+  // [swing2] the countersteer law (vehicle.js [cnt]: in a slide the input sets the wheels against the front axle's path, the
+  // hands and the front wheels' self-aligning torque pointing them down the slide) is for the time the REAR tires slide, and a
+  // rear tire slides while its slip angle is past its peak (slipPeakA x rearPeakK, ~6 deg on a street radial). It handed over
+  // to the plain rack at a fixed 15-22 deg of rear slip, with the rears still at ~3x their peak, fully sliding: the held
+  // countersteer then meant the grip-limited opposite lock of a gripping car, so the wheels wound ~10 deg further into opposite
+  // lock with no change of input (S13: -24 -> -35 deg in 50 ms), the fronts swung to +11 kN the other way and the car
+  // came out of the drift at ~100 deg/s of yaw, into the other side ("at the very end it launches the other way"). The
+  // law now stays in charge, while the car rotates back out of the slide, down to where this car's rear tires grip again:
+  // from 1.25x their peak slip, out by 0.5x (vehicle.js [swing2]; growing slides, holds and quick direction changes as before).
+  { const aR = S.slipPeakA * (S.rearPeakK ?? 0.72); S.cntGateOut = S.cntGateOut ?? aR * 0.5; S.cntFromOut = S.cntFromOut ?? aR * 0.5; S.cntFromWOut = S.cntFromWOut ?? aR * 0.75; }
   // [feel4] mid-drift on part throttle a held ~20% countersteer let go (the S15 at 60-80% gas: 25 -> 0 deg in ~1 s, the
   // jolt back to the middle): the rears slide on 71% of their peak (was 74%), and the into-rotation of the slide damper is
   // trimmed to keep the turn-in-held spin where it was (slideTurn 0.25 -> 0.18). dev/feelrig.mjs hold --thr=0.6/0.8.
