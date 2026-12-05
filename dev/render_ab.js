@@ -126,6 +126,34 @@ export function shadowReach({ tier = 'mhigh', variants = { a: {} }, points = [0.
   return out;
 }
 
+// GPU ms of one car-probe face (scene drawn into the probe's scratch target with the probe camera's layers, all six faces in
+// turn, `n` faces per timer query, best of `trials`) plus the mip rebuild, per variant; and draw calls of one face.
+export async function probeCost({ tier = 'mhigh', variants = { a: {} }, point = 0.3, n = 12, trials = 7, speed = 14 } = {}) {
+  const g = window.__game, R = g.renderer, gl = R.gl, ctx = gl.getContext(), ext = ctx.getExtension('EXT_disjoint_timer_query_webgl2');
+  const len = g.level.road.sFinish - g.level.road.sStart, out = {};
+  const time = async (fn) => {
+    const qs = [];
+    for (let t = 0; t < trials; t++) { const q = ctx.createQuery(); ctx.beginQuery(ext.TIME_ELAPSED_EXT, q); for (let i = 0; i < n; i++) fn(i); ctx.endQuery(ext.TIME_ELAPSED_EXT); qs.push(q); }
+    ctx.flush(); const res = [], t0 = performance.now();
+    while (qs.length && performance.now() - t0 < 15000) { await new Promise((r) => setTimeout(r, 10)); for (let i = qs.length - 1; i >= 0; i--) if (ctx.getQueryParameter(qs[i], ctx.QUERY_RESULT_AVAILABLE)) { res.push(ctx.getQueryParameter(qs[i], ctx.QUERY_RESULT) / 1e6 / n); ctx.deleteQuery(qs[i]); qs.splice(i, 1); } }
+    return res.length ? +Math.min(...res).toFixed(3) : null;
+  };
+  W.play();
+  for (const k in variants) {
+    apply(tier, variants[k]); W.at(len * point, 0, speed); W.step(20);
+    const pr = g.reflect.probe; if (!pr) { out[k] = { face: 0 }; continue; }
+    const root = g.reflect.model.root, hidden = []; for (const c of root.children) if (!c.isLight && c.visible) { c.visible = false; hidden.push(c); }
+    const sh = gl.shadowMap.autoUpdate; gl.shadowMap.autoUpdate = false;
+    const face = await time((i) => { gl.setRenderTarget(pr.scratch); gl.render(g.scene, pr.cam.children[i % 6]); });
+    gl.info.autoReset = false; gl.info.reset(); for (let i = 0; i < 6; i++) { gl.setRenderTarget(pr.scratch); gl.render(g.scene, pr.cam.children[i]); } const calls = Math.round(gl.info.render.calls / 6); gl.info.autoReset = true;
+    const mips = await time(() => { gl.setRenderTarget(pr.rt, 0); pr.copy.render(gl); pr.rt.texture.mipmapsAutoUpdate = true; gl.setRenderTarget(null); });
+    gl.shadowMap.autoUpdate = sh; for (const c of hidden) c.visible = true;
+    out[k] = { size: pr.size, face, copyAndMips: mips, callsPerFace: calls, facesPerFrame: g.reflect.stats.probeFaces };
+  }
+  R.applyQuality(R.qualityName); g.level.setupShadows(R.q); R.pipe.cfg = null;
+  return out;
+}
+
 // Per-pass GPU cost, isolated: after a normal frame of each variant, the half-res AO / haze pass, the TAA resolve, the final
 // pass to the screen are each drawn `n` times inside one timer query (best of `trials`), so a few tenths of a millisecond stand
 // out of a shared GPU's noise. Returns { variant: { ao, taa, final (ms per draw), passes: { pass: [calls, k triangles] } } }.

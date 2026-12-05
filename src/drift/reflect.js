@@ -457,7 +457,20 @@ export class Reflections {
       if (skyG && n) skyG.value.set(pt[0], pt[1], pt[2], envL.probeSat ?? 0.7);
       for (let k = 0; k < 6; k++) this.faceAge[k]++;
       pr.copy.material.uniforms.uA.value = alpha;
+      // [probe] which face: after a cut all six in order; while driving the face the camera sees most of in the paint, by age x
+      // weight. From a chase camera the car shows its rear, sides and roof, which mirror what is behind, beside and above it;
+      // what lies straight ahead only shows in the grazing rim of the silhouette. Faces looking back toward the camera weigh 1,
+      // the sideways / up / down ones 0.8, the one looking ahead 0.4: the faces that show refresh ~25 % more often (and a
+      // stopped car still converges every face, the ages keep growing). P.probePrio: false = the old round robin.
+      const toCam = camera && P.probePrio !== false ? _view.copy(camera.position).sub(pos) : null; if (toCam) toCam.normalize();
+      const pick = (i) => {
+        if (fresh || !toCam) return this.face;
+        let best = 0, bs = -1;
+        for (let k = 0; k < 6; k++) { const a = k >> 1, sg = k & 1 ? -1 : 1, d = sg * (a === 0 ? toCam.x : a === 1 ? toCam.y : toCam.z), w = d > 0.35 ? 1 : d < -0.35 ? 0.4 : 0.8, sc = (this.faceAge[k] + 1) * w; if (sc > bs) { bs = sc; best = k; } }
+        return best;
+      };
       for (let i = 0; i < n; i++) {
+        this.face = pick(i);
         pr.rt.texture.mipmapsAutoUpdate = i === n - 1;                           // one mip rebuild per frame, after the last face
         gl.setRenderTarget(pr.scratch);                                          // [nan] drawn flat, then copied in finite and clamped
         gl.render(this.scene, pr.cam.children[this.face]);
