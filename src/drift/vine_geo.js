@@ -44,6 +44,12 @@ export class Mesher {
     const hx = sx / 2 + oh, hz = sz / 2 + oh, rise = (sz / 2) * Math.tan(pitch), yr = y0 + rise, ye = y0 - oh * Math.tan(pitch), sl = Math.hypot(hz, yr - ye);
     this.quad(P(-hx, hz, ye), P(hx, hz, ye), P(hx, 0, yr), P(-hx, 0, yr), [[0, 0], [2 * hx / tile, 0], [2 * hx / tile, sl / tile], [0, sl / tile]], col);
     this.quad(P(hx, -hz, ye), P(-hx, -hz, ye), P(-hx, 0, yr), P(hx, 0, yr), [[0, 0], [2 * hx / tile, 0], [2 * hx / tile, sl / tile], [0, sl / tile]], col);
+    // [artd] the roof seen from below: the slopes' dark undersides (rafters and the tiles' underside over the overhang) and a
+    // fascia along both eaves, so a house above the road has a pitched roof with a shadowed eave line, not a flat box top
+    const th = 0.17, uc = [col[0] * 0.42, col[1] * 0.38, col[2] * 0.34];
+    this.quad(P(-hx, 0, yr - th), P(hx, 0, yr - th), P(hx, hz, ye - th), P(-hx, hz, ye - th), [[0, 0], [2 * hx / tile, 0], [2 * hx / tile, sl / tile], [0, sl / tile]], uc);
+    this.quad(P(hx, 0, yr - th), P(-hx, 0, yr - th), P(-hx, -hz, ye - th), P(hx, -hz, ye - th), [[0, 0], [2 * hx / tile, 0], [2 * hx / tile, sl / tile], [0, sl / tile]], uc);
+    this.fascia(P, [[-hx, hz], [hx, hz]], ye, th, tile, col); this.fascia(P, [[hx, -hz], [-hx, -hz]], ye, th, tile, col);
     if (walls) for (const e of [-1, 1]) { const ex = e * sx / 2; const a = P(ex, e * sz / 2, y0), b = P(ex, -e * sz / 2, y0), t = P(ex, 0, yr); walls.tri(a, b, t, [[0, y0 / wtile], [sz / wtile, y0 / wtile], [sz / 2 / wtile, yr / wtile]], wcol); }
     return yr;
   }
@@ -56,7 +62,19 @@ export class Mesher {
     this.quad(P(hx, -hz, ye), P(-hx, -hz, ye), P(-rx, 0, yr), P(rx, 0, yr), [T(0, 0), T(2 * hx, 0), T(hx + rx, sl), T(hx - rx, sl)], col);
     this.tri(P(hx, hz, ye), P(hx, -hz, ye), P(rx, 0, yr), [T(0, 0), T(2 * hz, 0), T(hz, sl)], col);
     this.tri(P(-hx, -hz, ye), P(-hx, hz, ye), P(-rx, 0, yr), [T(0, 0), T(2 * hz, 0), T(hz, sl)], col);
+    // [artd] undersides and fascia (see gable)
+    const th = 0.17, uc = [col[0] * 0.42, col[1] * 0.38, col[2] * 0.34], d = (q) => [q[0], q[1] - th, q[2]];
+    this.quad(d(P(-rx, 0, yr)), d(P(rx, 0, yr)), d(P(hx, hz, ye)), d(P(-hx, hz, ye)), [T(hx - rx, sl), T(hx + rx, sl), T(2 * hx, 0), T(0, 0)], uc);
+    this.quad(d(P(rx, 0, yr)), d(P(-rx, 0, yr)), d(P(-hx, -hz, ye)), d(P(hx, -hz, ye)), [T(hx - rx, sl), T(hx + rx, sl), T(2 * hx, 0), T(0, 0)], uc);
+    this.tri(d(P(rx, 0, yr)), d(P(hx, -hz, ye)), d(P(hx, hz, ye)), [T(hz, sl), T(2 * hz, 0), T(0, 0)], uc);
+    this.tri(d(P(-rx, 0, yr)), d(P(-hx, hz, ye)), d(P(-hx, -hz, ye)), [T(hz, sl), T(2 * hz, 0), T(0, 0)], uc);
+    for (const e of [[[-hx, hz], [hx, hz]], [[hx, hz], [hx, -hz]], [[hx, -hz], [-hx, -hz]], [[-hx, -hz], [-hx, hz]]]) this.fascia(P, e, ye, th, tile, col);
     return yr;
+  }
+  // [artd] an eave's edge: a strip `th` deep under the roof's lower edge from a to b (local [x, z]), facing out, a shade darker
+  fascia(P, [a, b], ye, th, tile, col) {
+    const L = Math.hypot(b[0] - a[0], b[1] - a[1]) / tile, fc = [col[0] * 0.7, col[1] * 0.66, col[2] * 0.62];
+    this.quad(P(a[0], a[1], ye - th), P(b[0], b[1], ye - th), P(b[0], b[1], ye), P(a[0], a[1], ye), [[0, 0], [L, 0], [L, th / tile], [0, th / tile]], fc);
   }
   geometry() {
     const g = new THREE.BufferGeometry();
