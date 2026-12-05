@@ -90,7 +90,8 @@ NATURE.outback = { ...NATURE.cota, noInfield: false, keepOut: 13, bushClear: 9, 
   // three gum forms (procedural, bl_gum_trees.py): ghost gums and mallee on the upper slopes, broad red gums low down and in the hollows
   stands: [[-0.25, [['gum_b', 2.5], ['gum_a', 1]]], [0.3, [['gum_a', 3], ['gum_c', 1.6], ['gum_b', 1]]], [9, [['gum_c', 2.6], ['gum_a', 1.4]]]],
   standJitter: 0.35, spacing: { gum_a: 3.2, gum_b: 4.6, gum_c: 2.6, gum_dead: 3.5 }, heavyAt: 4500, leafTint: { gum_a: [0.84, 0.88, 0.76], gum_b: [0.78, 0.82, 0.7], gum_c: [0.86, 0.88, 0.76] },   // dusty olive-grey, the crowns darker inside
-  forest: { base: 0.05, mask: 0.8, near: 0.03, farT: 620, minNy: 0.62, steepNy: 0.48, patch: 3.2 },   // dense clumps (crowns overlapping) and open clearings
+  forest: { base: 0.05, mask: 0.8, near: 0.03, farT: 620, minNy: 0.62, steepNy: 0.48, patch: 3.2,   // dense clumps (crowns overlapping) and open clearings
+    clump: { f: 0.0055, cut: -0.08, dense: 0.2, add: 3, r: [3.5, 8], boost: 2.5, minCr: 38 } },   // [tells] and the far woodland grouped the same way (see the forest pass)
   // young saplings to a few huge old gums (most mid-aged), a lean on every trunk, one dead stag in ~14
   treeScale: (r, name) => { const u = r.next(); return u < 0.22 ? 0.38 + r.next() * 0.22 : u < 0.9 ? 0.62 + r.next() * 0.5 : 1.2 + r.next() * 0.45; },
   lean: 0.09, stag: { name: 'gum_dead', rate: 0.07 },
@@ -428,16 +429,16 @@ export async function dressRoadside(level, A, progress) {
     if (imp) for (const n of Object.keys(imp.cells)) impGeo[n] = { lods: [{ geometry: crossGeo(imp.cells[n]) }] };
     const F = N.forest, treeRange = level.q.treeDist, nearT = 105, dens = Math.min(1.25, 0.55 + 0.45 * q), IMPK = 1.0, IMPK_PINE = 1.0, IMPK_BLOSSOM = 0.9;   // [atmo] lit per pixel from the baked normal atlas now (was 1.25 / x1.15 to make up for the flat card normals); the blossom cards read a little lighter than the open crowns they stand for
     const fxImp = (L) => ({ wind: [0.2, 12, 0], transl: 0.8, nmap: true, solid: 0.06, fade: [L - xBand(L) - 9, L - xBand(L) - 4, treeRange * 0.86, treeRange] });   // the impostor is already solid behind the mesh while the mesh dissolves (L-10..L)
-    const recs = [], spGrid = new Map();
+    const recs = [], spGrid = new Map(); let budgetRecs = null;   // [tells] budgetRecs: the forest before F.clump regrouped it (the mesh range stays what it was)
     const standOf = (x, z) => { const v = noise(x * 0.0045 + 9, z * 0.0045) + (rng.next() - 0.5) * (N.standJitter ?? 0.3); for (const [th, list] of N.stands) if (v < th) return list; return N.stands[N.stands.length - 1][1]; };
-    const tree = async (ss, tt, far) => {
+    const tree = async (ss, tt, far, pk = 1, minCr = 0) => {   // [tells] pk / minCr: the far clumps' extra trees (F.clump)
       const a = Math.abs(tt), rt = railT(ss);
       if (a < rt + 3.5 || inRiver(ss, tt)) return;
       const p = at(ss, tt), f = terrain.mask(p.x, p.z, 1), cl = noise(p.x * 0.012 + 31, p.z * 0.012);
       let prob = (F.base + F.mask * f) * Math.pow(Math.min(1, Math.max(0, (cl + 0.5) / 0.6)), F.patch ?? 1);   // [outback] F.patch > 1: clumps and clearings
       if (a < rt + 24) prob = Math.max(prob, F.near);               // a loose line of trees close to the road
-      if (rng.next() > prob * dens) return;
-      const cr = clearance(p.x, p.z, 40); if (cr < (N.keepOut ?? railOff + 3.3) || (N.noInfield && inside(p.x, p.z))) return;   // off every leg of the road, trunk well behind the barrier
+      if (rng.next() > prob * dens * pk) return;
+      const cr = clearance(p.x, p.z, 40); if (cr < (N.keepOut ?? railOff + 3.3) || cr < minCr || (N.noInfield && inside(p.x, p.z))) return;   // off every leg of the road, trunk well behind the barrier
       terrain.normal(p.x, p.z, _n, 5);
       if (_n.y < (far ? F.steepNy : F.minNy) || (far && _n.y < F.minNy && rng.next() > (_n.y - F.steepNy) / (F.minNy - F.steepNy) * 0.8 + 0.1)) return;   // cliffs stay bare; steep slopes carry a few clinging trees
       if (far || F.wallNy) { terrain.normal(p.x, p.z, _n, 18); if (_n.y < (F.wallNy ?? 0.62) && rng.next() > (F.wallKeep ?? 0.22)) return; }   // [polishN] F.wallNy / wallKeep: how steep a wall (over 18 m) still carries the odd tree, near and far   // a ledge on a rock wall carries the odd tree, not a hedge
@@ -456,7 +457,7 @@ export async function dressRoadside(level, A, progress) {
         for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) for (const o of spGrid.get((gx + i) + ',' + (gz + j)) || []) { const d = Math.hypot(o.x - p.x, o.z - p.z), need = (o.r + r) * (o.name === name ? 0.55 : 1.0); if (d < need) return; }
         const key = gx + ',' + gz; if (!spGrid.has(key)) spGrid.set(key, []); spGrid.get(key).push({ x: p.x, z: p.z, r, name });
       }
-      recs.push({ name, ss, x: p.x, y, z: p.z, yaw, sc, tv, sy, rot });
+      recs.push({ name, ss, tt, x: p.x, y, z: p.z, yaw, sc, tv, sy, rot, far, cr });
       if (cr < railOff + 14) solids.push({ x: p.x, z: p.z, r: 0.35 * sc });   // [hitbox] 14 (was 8): past an open edge the car reaches the trees further out
     };
     const gF = 7.5 / Math.sqrt(Math.min(1.3, Math.max(0.4, q)));     // fine enough to find the ledges on the walls
@@ -465,10 +466,22 @@ export async function dressRoadside(level, A, progress) {
       const T = Math.min(tr.val('w', s) + tr.val('run', s) * 1.3 + 260, F.farT);   // up the walls and along the rim: the skyline
       for (let t = nearT + gF * 0.5; t <= T; t += gF) for (const side of [-1, 1]) await tree(s + (rng.next() - 0.5) * gF, side * (t + (rng.next() - 0.5) * gF), true);
     }
+    if (F.clump && !(typeof location !== 'undefined' && /[?&]noclump\b/.test(location.search))) {   // ?noclump: the old even spread (A/B)
+      // [tells] the far woodland in clumps with clearings between (it read as evenly spaced from the climb): far-pass trees at
+      // least C.minCr m off every road are thinned out where a two-octave noise is low, and the ones where it is high get a few
+      // more around them. The extra trees draw from their own random sequence, so everything planted after this (bushes,
+      // boulders and their colliders) is unchanged, and so are the trees near the road and their trunk colliders.
+      const C = F.clump, cf = (x, z) => noise(x * C.f + 113, z * C.f - 57) * 0.62 + noise(x * C.f * 2.7 - 9, z * C.f * 2.7 + 41) * 0.38;
+      const free = (r) => r.far && r.cr >= C.minCr, keep = recs.filter((r) => !free(r) || cf(r.x, r.z) > C.cut), seeds = keep.filter((r) => free(r) && cf(r.x, r.z) > C.dense);
+      const n0 = recs.length; budgetRecs = recs.slice(); recs.length = 0; recs.push(...keep);
+      const own = rng.r; rng.r = new RNG(7919).r;
+      try { for (const r of seeds) for (let k = 0; k < C.add; k++) { const a = rng.next() * 6.283, d = C.r[0] + rng.next() * (C.r[1] - C.r[0]); await tree(r.ss + Math.cos(a) * d, r.tt + Math.sin(a) * d, true, C.boost, C.minCr); } } finally { rng.r = own; }
+      level.natClump = { before: n0, thinned: n0 - keep.length, added: recs.length - keep.length, after: recs.length };
+    }
       // Triangle budget: the mesh range shrinks until the densest spot on the course fits (tracks get redesigned, forests differ).
     const triOf = (n) => { const i = A.propInfo && A.propInfo(n); return i ? i.tris : 1500; };
     const B = ((N && N.treeBudget) || 430000) * Math.min(1.3, Math.max(0.35, q)); let worst = 0;   // [assets] N.treeBudget per map
-    for (let s = sA; s < sB; s += 60) { const fx = tr.x(s), fz = tr.z(s); let sum = 0; for (const r of recs) { const L = heavy(r.name) ? lodH : lod, dx = r.x - fx, dz = r.z - fz; if (dx * dx + dz * dz < L * L) sum += triOf(r.name); } if (sum > worst) worst = sum; }
+    for (let s = sA; s < sB; s += 60) { const fx = tr.x(s), fz = tr.z(s); let sum = 0; for (const r of (budgetRecs || recs)) { const L = heavy(r.name) ? lodH : lod, dx = r.x - fx, dz = r.z - fz; if (dx * dx + dz * dz < L * L) sum += triOf(r.name); } if (sum > worst) worst = sum; }
     const kB = worst > B ? Math.max(0.42, Math.sqrt(B / worst)) : 1, lodT = Math.round(lod * kB), lodHT = Math.round(Math.max(40, lodH * kB));
     const fxT = treeFxFor(lodT), fxTH = treeFxFor(lodHT);
     level.natForest = { trees: recs.length, worstTris: Math.round(worst), meshRange: lodT, meshRangeHeavy: lodHT };
