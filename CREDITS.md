@@ -18,7 +18,6 @@ from every car; number plates are the game's own DRIFT WORLD plates (`tools/cars
 - Mazda RX-7 Type RS (FD3S): Sketchfab, '2010 R Magic FD Armor Mazda RX-7 FD3S' (2010-r-magic-fd-armor-mazda-rx-7-fd3s.zip). Author/license: not stated (material naming follows a racing game).
 - Toyota Supra RZ (A80): Sketchfab, 'Toyota Supra A80 1993' (toyota-supra-a80-1993.zip). Author/license: not stated in the archive.
 - Nissan Skyline GT-R V-spec II (R34): Sketchfab, '2006 Sunline Racing Nissan Skyline GT-R R34' (2006-sunline-racing-nissan-skyline-gt-r-r34.zip). Author/license: not stated (material naming follows a racing game).
-- Ford Mustang Dark Horse: Southline model library, 'Coupe 2 - American V8 Muscle' (Models/Cars/Coupes/Coupe 2). Author/license: source and license unknown in Models/catalog.csv.
 - BMW M3 GTR (E46): Sketchfab, '2005 BMW M3 E46 GTR (NFS Most Wanted)' (2005-bmw-m3-e46-gtr-nfs-most-wanted.zip). Author/license: not stated; the livery is the Need for Speed: Most Wanted (EA) design.
 - Porsche 911 GT3 RS (992): Southline model library, 'Super Car 4 - Rear-Engine Track Coupe' (Models/Cars/Supercars/Super Car 4). Author/license: source and license unknown in Models/catalog.csv.
 - Ferrari F40 (LB-Works): Sketchfab download 'Old Ferrari Lookin Drift Car' (file lb-works_ferrari_f40_-__free.glb) (Old Ferrarri Lookin Drift Car.zip). Author/license: not stated in the archive.

@@ -59,7 +59,6 @@ export const TUNE = {
   // forgiving: progressive tires that break away early and gently, quick steering
   // 1980s flat-twelve wedge: long, wide-tailed and mid-engined, smooth power. Slow to rotate, slow to stop rotating: big stable arcs
   // modern muscle: torque everywhere, long wheelbase feel, heavy nose
-  brawler: { muF: 1.05, muR: 1.14, slipPeakA: 0.15, steerLock: 0.599, yawInertia: 1.06, cdA: 0.74, clA: 0.18, torqueLow: 0.74, driftLimit: 0.68, driveK: 0.86 },
   // rear engine, big wing, track tires: huge grip and traction, a sharp peak, and a tail that keeps swinging once it goes
   sturm: { midGripR: 0.45, absLatR: 0.8, lowFront: 0.35, assistDamp: 0.24, muF: 1.35, muR: 1.55, slipPeakA: 0.12, slideR: 0.8, tireFall: 1.5, brakeBias: 0.54, engBrakeK: 1.4, steerLock: 0.591, steerRate: 6.5, loadRate: 18, yawInertia: 1.08, cdA: 0.78, clA: 1.3, aeroBal: 0.22, cgH: 0.44, driftLimit: 0.6 },
   // 1980s twin-turbo: light, quick to rotate, nothing below the boost threshold and then all of it
@@ -388,7 +387,7 @@ export const STATS = {
   viper: [5.0, 8.0, 5.4, 6.0, 3.5], e36: [3.4, 5.0, 7.8, 7.6, 2.7], s14: [3.2, 4.7, 7.1, 8.8, 2.3], ioniq5n: [3.7, 8.2, 6.6, 5.9, 2.4],
   gr86: [2.8, 4.6, 7.2, 8.9, 2.5], lc500: [4.0, 6.5, 6.7, 7.9, 3.0], spindle: [3.6, 5.9, 6.8, 9.0, 2.6], zgt4: [3.7, 7.6, 8.6, 0.9, 5.3],
   markii: [3.2, 6.3, 6.3, 8.6, 2.3], tesla: [5.4, 9.5, 8.0, 4.3, 3.4], rtr: [3.4, 6.5, 6.2, 7.8, 3.2], taycan: [5.0, 9.6, 6.9, 0.9, 2.7],
-  a90: [3.4, 7.1, 7.0, 8.2, 3.0], r35: [5.2, 8.7, 8.4, 6.7, 3.1], brawler: [4.0, 6.9, 6.4, 7.7, 3.1], missile: [3.3, 5.2, 7.8, 8.5, 2.4],
+  a90: [3.4, 7.1, 7.0, 8.2, 3.0], r35: [5.2, 8.7, 8.4, 6.7, 3.1], missile: [3.3, 5.2, 7.8, 8.5, 2.4],
   gt500: [4.5, 8.0, 6.5, 7.6, 3.0], c6: [5.7, 8.0, 5.8, 7.9, 3.4], amggt3: [4.4, 8.2, 8.9, 0.8, 6.5], tempesta: [6.2, 8.8, 8.2, 4.2, 3.6],
   m4gt3: [4.5, 8.5, 9.0, 0.7, 6.6], sturm: [4.7, 8.5, 8.2, 4.6, 3.9], hoonicorn: [4.0, 9.7, 4.8, 7.6, 3.7], rival: [4.4, 8.4, 8.0, 6.8, 3.1],
   nevera: [7.9, 9.8, 7.7, 6.0, 4.0], lc70: [5.4, 8.7, 8.8, 0.5, 8.6], skoll: [9.8, 9.3, 7.6, 5.3, 4.1], r18: [5.7, 8.8, 7.3, 0.5, 8.9],

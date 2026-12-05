@@ -17,7 +17,7 @@ const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 // how much of the physics body motion each car shows (soft classic → stiff hypercar), aero squat at speed (m at 60 m/s)
 const BODY = {
   sledge: { roll: 1.55, pitch: 1.6, squat: 0.0, heaveK: 0.9 }, kite: { roll: 1.1, pitch: 1.1, squat: 0.004, heaveK: 0.7 },
-  brawler: { roll: 1.0, pitch: 1.05, squat: 0.004, heaveK: 0.7 }, sturm: { roll: 0.62, pitch: 0.7, squat: 0.016, heaveK: 0.5 },
+  sturm: { roll: 0.62, pitch: 0.7, squat: 0.016, heaveK: 0.5 },
   veloce: { roll: 0.7, pitch: 0.75, squat: 0.008, heaveK: 0.45 }, skoll: { roll: 0.5, pitch: 0.55, squat: 0.022, heaveK: 0.45 },
   missile: { roll: 0.8, pitch: 0.85, squat: 0.006, heaveK: 0.55 }, spindle: { roll: 0.75, pitch: 0.8, squat: 0.008, heaveK: 0.5 }, ronin: { roll: 0.9, pitch: 0.95, squat: 0.008, heaveK: 0.6 },
   kaiju: { roll: 1.0, pitch: 1.05, squat: 0.004, heaveK: 0.65 }, rival: { roll: 0.6, pitch: 0.65, squat: 0.014, heaveK: 0.5 },

@@ -30,7 +30,6 @@ export const CAR_REAL = {
   z33: {lock:41.4,ratio:16,wf:0.53,wF:225,wR:245,cmp:"summer",kg:1450,diff:"visc"},
   spindle: {lock:38.7,ratio:15,wf:0.5,wF:235,wR:235,cmp:"summer",kg:1280,diff:"2way",kit:52},
   kaiju: {lock:38.2,ratio:15,wf:0.53,wF:235,wR:255,cmp:"summer",kg:1510,diff:"torsen"},
-  brawler: {lock:39.1,ratio:15.5,wf:0.54,wF:255,wR:275,cmp:"uhp",kg:1800,diff:"torsen"},
   rival: {lock:40.1,ratio:15.4,wf:0.5,wF:245,wR:275,cmp:"uhp",kg:1350,diff:"active"},
   sturm: {lock:38.6,ratio:14.1,wf:0.39,wF:275,wR:335,cmp:"track",kg:1450,diff:"active",rs:2,noclutch:1},
   veloce: {lock:34.8,ratio:16,wf:0.42,wF:245,wR:335,cmp:"uhp",kg:1235,diff:"lsd40"},

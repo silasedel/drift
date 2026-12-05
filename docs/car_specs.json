@@ -1204,46 +1204,6 @@
       "confidence": "high",
       "asBuiltNote": "manifest spec is a big-single-turbo build (441 kW/720 Nm, 255/295 18in)"
     },
-    "brawler": {
-      "name": "Ford Mustang Dark Horse (S650, 2024)",
-      "power": {
-        "kW": 373,
-        "hp": 500,
-        "rpm": 7250
-      },
-      "torque": {
-        "Nm": 567,
-        "rpm": 4900
-      },
-      "redline": 7500,
-      "massKg": 1800,
-      "weightFront": 0.54,
-      "wheelbaseMm": 2720,
-      "trackFMm": 1580,
-      "trackRMm": 1623,
-      "tireF": "255/40R19 (Pirelli P Zero PZ4)",
-      "tireR": "275/40R19",
-      "tireCompound": "Pirelli P Zero PZ4; optional Trofeo RS 305/30R19 F / 315/30R19 R",
-      "drivetrain": "RWD",
-      "diff": "Torsen LSD",
-      "gearbox": {
-        "type": "Tremec TR-3160 6MT (or 10R80 10AT)",
-        "final": 3.73,
-        "note": "6MT ratios not found"
-      },
-      "steerLockDeg": 39.1,
-      "steerLockOuterDeg": 28.9,
-      "steeringRatio": 15.5,
-      "lockToLockTurns": 2.95,
-      "turningRadius": "37.8 ft curb-to-curb (19in, 2026 sheet; est)",
-      "steeringNote": "15.5:1 (2026 sheet; 16.0 on SC); turns derived",
-      "sources": [
-        "https://www.fromtheroad.ford.com/content/dam/fordmediasite/us/en/library/2026/specs/2026_Mustang_Technical_Specs.pdf",
-        "https://www.auto-data.net/en/ford-mustang-vii-dark-horse-5.0-v8-500hp-46775",
-        "https://autos.yahoo.com/2024-ford-mustang-dark-horse-100000953.html"
-      ],
-      "confidence": "high for power/tracks; mass from 2026 sheet; split est"
-    },
     "rival": {
       "name": "BMW M3 GTR Strassenversion (E46, P60B40)",
       "power": {

@@ -33,7 +33,6 @@ export const DRIVER_FIT = {
   r33: { seat: [0.38, 0.25, 0.16], back: 25, cush: 5, wheel: [0.38, 0.736, -0.278], r: 0.172, tilt: 18, pedal: [0.36, -0.82], pedalAng: 55 },
   ronin: { seat: [0.352, 0.374, 0.26], back: 15, cush: 6, wheel: [0.352, 0.829, -0.288], r: 0.162, tilt: 22, pedal: [0.5, -0.74], pedalAng: 65 },
   a90: { seat: [-0.357, 0.284, 0.39], back: 25, cush: 13, wheel: [-0.357, 0.721, -0.012], r: 0.165, tilt: 18, pedal: [0.3, -0.55], pedalAng: 55, neck: 0.2 },
-  brawler: { seat: [-0.375, 0.414, 0.344], back: 20, cush: 11, wheel: [-0.375, 0.888, -0.158], r: 0.17, tilt: 22, pedal: [0.46, -0.72], pedalAng: 60, neck: 0.22 },
   rtr: { seat: [-0.38, 0.4, 0.38], back: 22, cush: 15, wheel: [-0.38, 0.874, -0.14], r: 0.175, tilt: 22, pedal: [0.31, -0.66], pedalAng: 50, neck: 0.21 },
   rival: { seat: [-0.328, 0.3, 0.314], back: 15, cush: 6, wheel: [-0.328, 0.76, -0.28], r: 0.185, tilt: 10, pedal: [0.28, -0.67], pedalAng: 65, neck: 0.3 },
   c6: { seat: [-0.384, 0.27, 0.48], back: 22, cush: 9, wheel: [-0.384, 0.729, -0.056], r: 0.17, tilt: 17, pedal: [0.3, -0.6], pedalAng: 60, neck: 0.3 },
