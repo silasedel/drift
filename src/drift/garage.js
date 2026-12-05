@@ -572,6 +572,7 @@ export class Garage {
   }
   leave(g) {
     if (!this.on) return; this.on = false;
+    if (g.camera && g.camera.view && g.camera.view.enabled) g.camera.clearViewOffset(); if (g.cam) g.cam._vs = 0;   // [modshop] no lens shift on the road
     const r = g.renderer, pipe = r.pipe, A = ATMOS.uniforms, R = g.reflect, S = this.saved || {};
     if (this.car && this.car.parent === this.scene) { this.scene.remove(this.car); }
     if (g.model && g.model.root && g.model.root.parent !== g.scene) g.scene.add(g.model.root);
@@ -642,6 +643,14 @@ export class Garage {
 
   // slow orbit around the turntable at a crouching photographer's height; the lens widens to keep the whole car
   orbit(cam, dt, t, C, D = {}) {
+    this.orbitView(cam, dt, t, C, D);
+    // [modshop] a page with a panel over one side (the MOD SHOP's steps) asks for the car to sit in the free space: the lens
+    // is shifted (an off-center projection, so nothing about the camera's position or framing changes), easing in and out
+    const want = C.viewShift || 0; C._vs = damp(C._vs || 0, want, 5, dt);
+    if (Math.abs(C._vs) > 1e-4) { const w = 1000, hgt = w / (cam.aspect || 1.78); cam.setViewOffset(w, hgt, -C._vs * w, 0, w, hgt); }
+    else if (cam.view && cam.view.enabled) { C._vs = 0; cam.clearViewOffset(); }
+  }
+  orbitView(cam, dt, t, C, D = {}) {
     const hl = (D.length || 4.6) / 2, hw = (D.width || 1.9) / 2, hh = D.height || 1.3;
     // [modshop] the MOD SHOP frames the area a part changes (C.focus = 'front' | 'rear' | 'side' | 'wheel' | 'top'): the camera
     // eases there (and back to the orbit when it is cleared), looking at that spot of the car, the lens a little longer

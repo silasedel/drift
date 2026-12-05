@@ -55,8 +55,9 @@ try {
         g.dress(M, car);
         return out;
       }, [id, PARTS]);
-      const why = await p.evaluate(async (id) => { const F = (await import('/src/drift/carmods.js')).FIT.get(id) || {}; return { roof: F.roofWhy, skirts: F.skirtWhy, vent: F.ventWhy }; }, id);
-      for (const k of ['roof', 'skirts', 'vent']) if (r[k] && r[k].miss && why[k]) console.log(`  ${id} ${k}: ${why[k]}`);
+      const why = await p.evaluate(async (id) => { const F = (await import('/src/drift/carmods.js')).FIT.get(id) || {}; return { roof: F.roofWhy, skirts: F.skirtWhy, vent: F.ventWhy, lip: F.lipWhy, lipInfo: F.lipInfo, W: (window.__game.carOf(id).dims || {}).width }; }, id);
+      if (why.lipInfo) console.log(`  ${id} lip: ${why.lipInfo.w} m wide (car ${why.W}), outer edge ${why.lipInfo.half} m from center`);
+      for (const k of ['roof', 'skirts', 'vent', 'lip']) if (r[k] && r[k].miss && why[k]) console.log(`  ${id} ${k}: ${why[k]}`);
       for (const [k, v] of Object.entries(r)) { if (v.miss) (miss[k] = miss[k] || []).push(id); if (v.issues.length) (bad[k] = bad[k] || []).push(`${id}(${v.issues.join(',')})`); }
     }
     console.log('== hidden (could not be seated), per part');

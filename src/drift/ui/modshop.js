@@ -135,7 +135,10 @@ export function modShopPage(M, { statsCard, figsFor, tunePage, paintShopPage }) 
   };
   M.pageKey = (dx, dy, force) => { if (!force) return false; const i = groups.indexOf(tab); setTab(groups[(i + dx + groups.length) % groups.length]); M.sfx('ui'); return true; };
   M.pageAlt = null; M.pageTune = () => M.push(() => tunePage(M));
-  M._leave = () => { clearTimeout(camT); g.cam.focus = null; g.previewSteer = null; try { g.dress(g.model, car); } catch (e) { /* */ } };
+  // [modshop] the car centered in the free space between the rows and the panel (desktop; a narrow screen keeps it centered)
+  const shift = () => { const a = left.getBoundingClientRect(), b2 = right.getBoundingClientRect(); g.cam.viewShift = innerWidth > 900 && b2.left > a.right ? ((a.right + b2.left) / 2 - innerWidth / 2) / innerWidth : 0; };
+  requestAnimationFrame(shift); addEventListener('resize', shift);
+  M._leave = () => { removeEventListener('resize', shift); g.cam.viewShift = 0; clearTimeout(camT); g.cam.focus = null; g.previewSteer = null; try { g.dress(g.model, car); } catch (e) { /* */ } };
   if (!groups.length) { h('div', 'sh-none', optsEl, 'This is a race car, built to its rules: nothing to fit. Paint it in the paint shop.'); showPI(now()); return; }
   setTab(tab);
   const first = rowEls[row]; if (first) first.dataset.autofocus = '';
