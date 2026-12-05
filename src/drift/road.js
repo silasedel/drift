@@ -772,6 +772,11 @@ export class Road {
       if (steel && board.material.map) { board.material.emissiveMap = board.material.map; board.material.emissive.set(0xffffff); board.material.emissiveIntensity = 0.55; }
       const bp = at(0, Hc - bh / 2 - 0.08, -0.36); board.position.set(bp[0], bp[1], bp[2]); board.rotation.y = h + Math.PI; board.castShadow = true; board.name = 'sign_' + kind; this.group.add(board);
       const bb = at(0, Hc - bh / 2 - 0.08, -0.33); B.box(bb[0], bb[1], bb[2], bwid / 2 + 0.06, bh / 2 + 0.06, 0.02, h, cDark);
+      if (this.opts.gantryLights && kind !== 'finish') for (const sd of [-1, 1]) {   // [isl5] two floodlights on arms in front of the truss, aimed back at the sign (Night City)
+        const t = sd * bwid * 0.32, a = at(t, Hc + 0.95, -1.7); B.box(a[0], a[1], a[2], 0.03, 0.03, 0.7, h, cFrame); const lp = at(t, Hc + 0.88, -2.35); B.box(lp[0], lp[1], lp[2], 0.2, 0.14, 0.16, h, cIron);
+        const L = new THREE.SpotLight(0xfff1dc, 55, 14, 0.55, 0.45, 1.3), tg = at(t * 0.4, Hc - bh / 2 - 0.08, -0.36); L.position.set(lp[0], lp[1] - 0.1, lp[2]); L.target.position.set(tg[0], tg[1], tg[2]); L.castShadow = false; L.name = 'gantry-flood'; this.group.add(L, L.target);
+        const glow = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.22), new THREE.MeshBasicMaterial({ color: 0xfff4e0 })); glow.position.set(lp[0], lp[1] - 0.075, lp[2]); glow.rotation.set(-Math.PI / 2 + 0.6, h, 0, 'YXZ'); this.group.add(glow);
+      }
       for (const t of [-bwid / 2 + 0.4, bwid / 2 - 0.4]) { const q = at(t, Hc - 0.04, -0.33); B.box(q[0], q[1], q[2], 0.03, 0.06, 0.03, h, cFrame); }
       if (kind !== 'finish') for (let k = -2; k <= 2; k++) {                                // start lamps
         const q = at(k * 0.62, Hc + 0.4, -0.37); B.box(q[0], q[1], q[2], 0.24, 0.3, 0.07, h, cDark);

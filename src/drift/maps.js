@@ -297,6 +297,7 @@ MAPS.city = {
   terrain, shadowExtent: 70,
   road: { barrier: 'concrete', barrierShow: ['ramp', 'viaduct'], closureProps: false, railOffset: 0.3, shoulder: 'road', surface: 'road', wet: 0, centre: 'double', lanes: 2, edgeLine: false, lineColor: 0xd8b048, kerbs: false, cornerMaxR: 90, patchOpacity: 0.16, ...ends(CITY_PRE, CITY_POST), tex: { asphalt: 'asphalt_worn', concrete: 'concrete' },
     detail: 1,   // [city] worn asphalt + anti-tiled macro wear (cracks, wheel paths, patches), as the other maps: the plain asphalt read flat and plain under the sodium lights
+    gantryLights: true,   // [isl5] floodlights on the START gantry (road.js)
     railMode: (side, s, fall, tr) => (tr && bridgeJumpRail(s, tr) ? 'hide' : 'rail'),   // [cjump] no parapet drawn across the gap (its collision stays)
     edgeY: (s, d, yRoad, tr) => (d < 1.0 && tr.tags.some((g) => (g.tag === 'ramp' || g.tag === 'viaduct') && s > g.s0 - 2 && s < g.s1 + 2) ? yRoad : null) },   // [cjump] on the ramp and the viaduct the deck runs flat to the parapet (city_district.js deck-edge strips), not down the road mesh's skirt
   track: { post: sculptBridgeJump, stats: { km: 2.61, corners: 14 }, ds: 2, smooth: 10, lead: 40, tail: 60, start: { x: 0, z: 0, y: 12, heading: 90 }, defaults: { w: 60, rw: 6, rim: 0, run: 200, river: 0, mamp: 0, rough: 0, meander: 0, terrace: 0, dropL: 1.6, dropR: 1.6, cliffW: 4 },
