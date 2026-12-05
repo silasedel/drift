@@ -80,7 +80,8 @@ class Tree:
             ax = s.perp(dend); ax.rotate(Quaternion(dend, az0 + 2 * math.pi * k / nk))
             nd = (Quaternion(ax, F['spread'][lvl] * R.uniform(0.7, 1.25)) @ dend).normalized()
             dl = lvl < F['levels'] - 1 and R.random() < F['deadP'][lvl]
-            s.grow(pts[-1], nd, L * F['shrink'][lvl] * R.uniform(0.78, 1.15) * (0.55 if dl else 1), rad[-1] * R.uniform(0.7, 0.85), lvl + 1, dl)
+            j0 = -2 if lvl < 2 and len(pts) > 2 else -1   # big forks start a segment down inside the parent: its open end stays hidden in the children
+            s.grow(pts[j0], nd, L * F['shrink'][lvl] * R.uniform(0.78, 1.15) * (0.55 if dl else 1) + (pts[-1] - pts[j0]).length, rad[j0] * R.uniform(0.72, 0.86), lvl + 1, dl)
         # side branches along the limb's upper part
         ns = R.randint(*F['side'][lvl])
         for j in range(ns):
@@ -105,7 +106,8 @@ class Tree:
         for k in range(nl):
             ax = s.perp(dend); ax.rotate(Quaternion(dend, 2 * math.pi * k / nl + R.uniform(-0.4, 0.4)))
             nd = (Quaternion(ax, F['spread0'] * R.uniform(0.75, 1.2)) @ dend).normalized()
-            s.grow(pts[-1], nd, rest * F['leadL'] * R.uniform(0.85, 1.1), rad[-1] * R.uniform(0.8, 0.9) * (1.0 if nl == 2 else 0.9), 1, F.get('dead', False))
+            j0 = -2 if fh > 4 else -1   # the twin's two trunks rise from the low fork itself
+            s.grow(pts[j0], nd, rest * F['leadL'] * R.uniform(0.85, 1.1) + (pts[-1] - pts[j0]).length, rad[j0] * R.uniform(0.84, 0.92) * (1.0 if nl == 2 else 0.92), 1, F.get('dead', False))   # from a segment down: the trunk's end hides inside the leaders
         return s
 
 def tube(bm, uvl, pts, rad, sides, ringStep, flare=0.0, sock=0.0, R=None, cap=False):
@@ -265,7 +267,7 @@ BASE = dict(levels=4, taper=[0.62, 0.5, 0.45, 0.4, 0.35], taperT=0.8, wander=[0.
             spread0=0.38, leadL=0.62, leaders=[2, 3], stubs=(2, 5), flare=0.35, lean=0.03)
 FORMS = {
     'gum2_young':  dict(BASE, H=10.0, forkH=5.2, r0=0.15, levels=3, leaders=[2, 3], leadL=0.66, stubs=(1, 3), cards=(5, 8), spread0=0.32, flare=0.25, seed=12),
-    'gum2_mature': dict(BASE, H=20.0, forkH=9.5, r0=0.33, leaders=[3], stubs=(3, 6), sock=1.6, seed=4),
+    'gum2_mature': dict(BASE, H=20.0, forkH=9.5, r0=0.33, leaders=[3], stubs=(3, 6), sock=1.6, cards=(5, 7), side=[(0, 0), (1, 2), (1, 2), (0, 2), (0, 0)], seed=5),
     'gum2_tall':   dict(BASE, H=30.0, forkH=16.0, r0=0.46, leaders=[3], leadL=0.72, spread0=0.42, stubs=(4, 7), cards=(5, 8), seed=27,
                         side=[(0, 0), (1, 2), (1, 2), (1, 2), (0, 0)]),
     'gum2_twin':   dict(BASE, H=22.0, forkH=2.6, r0=0.4, leaders=[2], spread0=0.3, leadL=0.72, sock=1.1, flare=0.3, seed=9,
