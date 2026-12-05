@@ -46,6 +46,14 @@ function izShape(d, sp, R) {
   return parts.reduce((a, q) => a + q[0] * ((q[2] ** 2 + q[3] ** 2) / 12 + (q[1] - xc) ** 2), 0) / M / (wb * wb * 0.3 + tr * tr * 0.12) / 0.6898;
 }
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+// [tc] turning circle <-> lock. A real car with Ackermann steering and inner-wheel lock d turns its outer front tire on a
+// circle of 2 (hypot(L / tan d + T, L) + tire/2) (curb to curb). The model steers both fronts to one angle and drives the
+// rears on one shaft, and at full lock that scrub widens its circle to TC_SCRUB x the plain one-angle circle,
+// 2 (hypot(L / tan d + T / 2, L) + tire/2) (dev/turncircle.mjs, 51 cars at 7 km/h: 1.166 +- 0.027). lockForCircle gives
+// the model's lock that drives a given real circle, so every car turns as tight as its real counterpart at walking pace.
+const TC_SCRUB = 1.166, TC_TIRE = 0.23;
+const circleOf = (L, T, lockDeg) => 2 * (Math.hypot(L / Math.tan(lockDeg * Math.PI / 180) + T, L) + TC_TIRE / 2);
+const lockForCircle = (L, T, D) => { const h = D / TC_SCRUB / 2 - TC_TIRE / 2, x = Math.sqrt(Math.max(h * h - L * L, 0.01)) - T / 2; return Math.atan2(L, Math.max(x, 0.05)); };
 const map = (v, a, b, c, d) => c + (d - c) * clamp((v - a) / (b - a), 0, 1);
 
 // per-car character overrides (keyed by manifest id); anything here wins over the derived defaults
@@ -89,7 +97,7 @@ export const TUNE = {
   rtr: { midGripR: 0.3, muF: 1.05, muR: 1.12, slipPeakA: 0.15, steerLock: 0.88, yawInertia: 1.06, driftLimit: 0.68, shiftTime: 0.3, driveK: 0.95 },                    // heavy nose, big torque: lazy power slides
   c6: { midGripR: 0.1, muF: 1.12, muR: 1.12, slipPeakA: 0.135, steerLock: 0.84, steerRate: 6.2, yawInertia: 0.98, cgH: 0.44, clA: 0.4, shiftTime: 0.3, driveK: 0.93 }, // 819 Nm: traction-limited, steps out on demand
   r35: { muF: 1.14, muR: 1.12, slipPeakA: 0.14, steerLock: 0.82, yawInertia: 1.05, cgH: 0.46, rearSplit: 0.85, awd: 'attesa', awdSlip0: 0.03, awdRate: 16 },                          // heavy, grippy, rear-biased AWD
-  tesla: { midGripR: 0.3, rearSplit: 0.5, muF: 1.1, muR: 1.14, slipPeakA: 0.145, steerLock: 0.82, steerRate: 5.8, yawInertia: 1.15, cgH: 0.42, gearGrip: 1.9 },       // 2.2 t, low CG, tri-motor AWD, no traction control
+  tesla: { midGripR: 0.3, rearSplit: 0.68, /* [tc] one front motor, two rear (was a fixed 50:50: the front motor took the fronts past their grip on the gas and the wheels stopped at ~22 deg of lock) */ muF: 1.17, /* [tc] 1.1 -> 1.17: grips like the M4 / R35 it matches on the skidpad (0.98 g) */ muR: 1.21, slipPeakA: 0.145, steerLock: 0.82, steerRate: 5.8, yawInertia: 1.15, cgH: 0.42, gearGrip: 1.9 },       // 2.2 t, low CG, tri-motor AWD, no traction control
   // ---- [b2] end
   // ---- [f1] the 2011 Formula 1 car (and the two LMP1s): no handbrake at all (handbrakeT 0: the lever does nothing but open
   // the clutch), a stiff car (loadRate 30: the load moves at once), slicks (~1.5x a road tire's grip), 4.5 m2 of downforce area (clA: ~1.3 t at 250 km/h,
@@ -175,7 +183,16 @@ export function buildSpec(car, mods = null) {
   // TUNE above keeps the character)
   const RL = mods && mods.real ? { ...(CAR_REAL[car.id] || {}), ...mods.real } : CAR_REAL[car.id];   // [career] tires / diff / angle kit
   if (RL && !S.noReal) {
-    if (RL.lock && !S.noRealLock) S.steerLock = clamp(RL.lock * Math.PI / 180, 0.55, 0.8);
+    if (RL.lock && !S.noRealLock) {
+      // [tc] the lock that gives the car's real turning circle (the published circle, tc; or, for a mod's angle kit or a car
+      // without one, the circle its real lock gives). Before, the real inner-wheel angle went in as is and the model's scrub
+      // left every car ~0.5 m wide of its real circle (the P930, LC 500, STI, F40 and Ioniq 5 N 1-1.9 m); the mod shop's
+      // angle-kit lock (48 / 52 deg) was cut to 45.8 deg. Opposite lock in a slide keeps the rack's real angle (rackLock,
+      // vehicle.js [tc]; or the angle kit's cntLock), so the drifts and their countersteer are as they were.
+      const modLock = !!(mods && mods.real && mods.real.lock), D = RL.tc && !modLock ? RL.tc : circleOf(S.wheelbase, S.track, RL.lock);
+      S.rackLock = clamp(RL.lock * Math.PI / 180, 0.55, modLock ? 0.96 : 0.8);
+      S.steerLock = clamp(lockForCircle(S.wheelbase, S.track, D), 0.55, modLock || RL.kit ? 0.96 : 0.85);
+    }
     if (RL.ratio && !S.noRealRate) S.steerRate = (S.steerRate || 5.5) * clamp(15 / RL.ratio, 0.85, 1.25);
     if (RL.wf && !S.noRealBias) S.frontBias = RL.wf;
     if (RL.rs && S.rearSteer == null) S.rearSteer = RL.rs * Math.PI / 180;
@@ -246,7 +263,7 @@ export function buildSpec(car, mods = null) {
   { const kh = clamp(1 + ((S.tyreSlide ?? 0.87) - 0.75) * 3.5, 1, 1.6); S.keyOver = S.keyOver ?? kh; S.keyPeakHeld = S.keyPeakHeld ?? kh; S.keyHoldT = S.keyHoldT ?? 0.5; } S.padOver = S.padOver ?? 1.35; S.padPeak = S.padPeak ?? 1.35;
   // [phys] opposite lock is the car's real rack: a stock road car countersteers only as far as it turns (~33-44 deg at the
   // wheel), so a big slide runs out of countersteer and gets away; the drift builds carry an angle kit (carspecs kit, ~52 deg)
-  S.cntLock = S.cntLock ?? (RL && RL.kit ? RL.kit * Math.PI / 180 : S.steerLock);
+  S.cntLock = S.cntLock ?? (RL && RL.kit ? RL.kit * Math.PI / 180 : S.rackLock ?? S.steerLock);   // [tc] (the rack, not the circle-calibrated turning lock)
   S.slideR = (S.rearSlide ?? 0.71) * (S.slideR ? S.slideR / S.tireSlide : 1);   // (a car with its own rear slide keeps its character relative to the rest)
   // [hold] holding a drift: the slide angle's rate of change is damped past ~20 deg of rear slip (slideDamp, see vehicle.js;
   // not during the entry), and countersteer sets the front wheels against the front axle's real path (vehicle.js [cnt]).

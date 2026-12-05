@@ -2,7 +2,7 @@
 // window), then a keyboard driver (the rig's NaiveKeys steering through the game's keyRamp, assist off, no handbrake,
 // no brakes) arrives 90 m early at a fixed speed and holds it on the throttle (lifting if 10 km/h over). Reported: the
 // fastest entry (km/h, 5 km/h steps) that gets through without a wall hit, two wheels off for 0.25 s, or a slide past 50 deg.
-//   node dev/cornercheck.mjs run [--cars=kaiju,skoll] [--maps=heights,ring] [--n=3] [--set=keyPeak:1.2]
+//   node dev/cornercheck.mjs run [--cars=kaiju,skoll] [--maps=heights,ring] [--n=3] [--thr=hold] [--set=keyPeak:1.2]
 //   CCDBG=trace / CCDBG=lib: import attempt() from another script (trace also prints the run)
 import { Sim, H, roadOf } from './driftrig.mjs';
 import { NaiveKeys } from './driftbot.js';
@@ -10,6 +10,7 @@ import { keyRamp } from '../src/drift/input.js';
 import { MAPS, MAP_ORDER } from '../src/drift/maps.js';
 const ARG = process.argv.slice(2), F = (k, d) => { const a = ARG.find((x) => x.startsWith('--' + k + '=')); return a ? a.split('=')[1] : d; };
 const SET = Object.fromEntries(F('set', '').split(',').filter(Boolean).map((kv) => { const [k, x] = kv.split(':'); return [k, +x]; }));   // --set=keyPeak:1 (try a number)
+const THR = F('thr', 'band'), clamp01 = (x) => Math.max(0, Math.min(1, x));
 const cars = F('cars', 'kaiju,missile,rival,sturm,skoll').split(','), maps = F('maps', MAP_ORDER.join(',')).split(','), N = +F('n', 3);
 function corners(tr, n) {
   const win = 16, ks = [];
@@ -25,7 +26,9 @@ function attempt(id, mapId, sApex, kmh, brakes) {
   const bot = new NaiveKeys({ slide: false, react: 0.12, pace: 1.25 }); let ok = true, offT = 0;
   sim.run(160 / (kmh / 3.6) + 8, () => {
     const o = bot.input(v, env, H, keyRamp), want = kmh / 3.6;
-    let thr = v.speed < want ? Math.min(1, (want - v.speed) * 0.5 + 0.3) : v.speed > want + 2.8 ? 0 : 0.3, brk = 0;
+    // [tc] --thr=hold: the throttle holds the entry speed (a foot that knows the car) instead of a fixed 30% between
+    // the 10 km/h bands (30% of an EV's motors is 200+ kW: the EVs ran the corner 10 km/h over the speed tested)
+    let thr = THR === 'hold' ? clamp01((want - v.speed) * 0.8 + 0.06) : v.speed < want ? Math.min(1, (want - v.speed) * 0.5 + 0.3) : v.speed > want + 2.8 ? 0 : 0.3, brk = 0;
     if (brakes) { thr = o.throttle; brk = o.brake; }
     sim._in = o.steer; return { steer: o.steer, digital: true, throttle: thr, brake: brk, handbrake: 0 };
   }, () => { if (process.env.CCDBG === 'trace' && Math.round(sim.t * 240) % 48 === 0) console.log(sim.t.toFixed(1), Math.round(v.hintS), (v.speed * 3.6).toFixed(0), 't', v.t?.toFixed(1), 'st', (v.steer * 57.3).toFixed(1), 'in', sim._in?.toFixed(2), 'b', (v.beta * 57.3).toFixed(1), 'r', v.r.toFixed(2), 'sl', v.slip.map((x) => x.toFixed(1)).join(','), 'thr', v.throttle.toFixed(1)); if (v.lastImpact > 0.6 || sim.hits > 0) { ok = false; return false; } if (sim.onRoad < 2) offT += H; else offT = 0; if (offT > 0.25) { ok = false; return false; } if (Math.abs(v.beta) > 0.9) { ok = false; return false; } if (v.hintS > sApex + 70) return false; });
