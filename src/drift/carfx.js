@@ -231,7 +231,7 @@ export class CarFX {
       } else for (let i = 0; i < 4; i++) this.hub[i] = damp(this.hub[i], 0, 10, dt);
       for (let i = 0; i < 4; i++) { const h = M.hubs[i]; if (h && h.userData.rest) h.position.y = h.userData.rest.y + this.hub[i]; }
       this.heave = damp(this.heave, squat + mean * B.heaveK, 12, dt);
-      body.position.y = this.heave;
+      body.position.y = this.heave - (M.rideDrop || 0);   // [career] coilovers: the body sits lower over the wheels
     }
 
     // ---- brakes: heat in with braking power, out with airflow; glow above a threshold

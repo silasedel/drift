@@ -138,8 +138,12 @@ export const TUNE = {
   skoll: { gearGrip: 0.8, assistDamp: 0.24, muF: 1.25, muR: 1.35, slipPeakA: 0.125, slideR: 0.84, steerLock: 0.599, spool: 2.4, boostLow: 0.48, boostAt: 0.3, boostBand: 0.22, boostExp: 1.3, cdA: 0.72, clA: 3.0, aeroBal: 0.34, cgH: 0.41, driftLimit: 0.6 },
 };
 
-export function buildSpec(car) {
-  const sp = car.spec || {}, d = car.dims || {};
+// [career] mods (career.js modSpec): { spec: manifest-spec overrides (power, torque, mass, turbo, tune), real: CAR_REAL
+// overrides (tire compound, diff, angle kit, lock), tune: trims applied after TUNE, grip(S): after the tire pipeline (before
+// the brakes, handbrake and gear caps are sized from the grip), post(S, cdA0): after the drag is sized, so aero and power
+// mods move the top speed instead of the drag being re-fitted to the book top speed }. No mods = the car as it was.
+export function buildSpec(car, mods = null) {
+  const sp = mods && mods.spec ? { ...(car.spec || {}), ...mods.spec, tune: { ...((car.spec || {}).tune || {}), ...(mods.spec.tune || {}) } } : car.spec || {}, d = car.dims || {};
   const L0 = String(sp.layout || '').toLowerCase(), layout = L0 === 'mid' || L0 === 'mr' ? 'MR' : L0 === 'rear' || L0 === 'rr' ? 'RR' : L0 ? 'FR' : (car.class === 'super' || car.class === 'hyper' ? 'MR' : 'FR');
   const S = {
     id: car.id, mass: sp.massKg || 1350, powerKW: sp.powerKW || 220, torqueNm: sp.torqueNm || 360, redline: sp.redline || 7200, idle: sp.electric ? 0 : sp.idle || 900, electric: !!sp.electric,   // [ev] electric: no idle, see Vehicle.torqueAt
@@ -151,7 +155,7 @@ export function buildSpec(car) {
     cdA: 0.66, clA: 0.25, aeroBal: 0.42, rollF: 0.57, crr: 0.014,
     torquePeak: 0.58, powerPeak: 0.87, launchRpm: 4300, spool: 3.4, shiftTime: 0.13, reverse: 3.3, final: 3.9,
     pitchGain: 0.0058, rollGain: 0.0068, yawInertia: 1, engineInertia: 0.16,
-    ...(sp.tune || {}), ...(TUNE[car.id] || {}),
+    ...(sp.tune || {}), ...(TUNE[car.id] || {}), ...((mods && mods.tune) || {}),
   };
   // GRIP: every tire grips 30% harder than the wave-2 tuning (20% on the two bias-ply classics). This is the steering
   // fix: the driver could not get round corners, and the rig showed the limit was tire grip, not steering angle
@@ -169,7 +173,7 @@ export function buildSpec(car) {
   // the wheels follow the input), weight split, and the tires: width per kilo on each axle and the compound move grip
   // (mildly: x^0.15 and at most +-6%, both axles, the front/rear width split moving the balance by at most 2%; the per-car
   // TUNE above keeps the character)
-  const RL = CAR_REAL[car.id];
+  const RL = mods && mods.real ? { ...(CAR_REAL[car.id] || {}), ...mods.real } : CAR_REAL[car.id];   // [career] tires / diff / angle kit
   if (RL && !S.noReal) {
     if (RL.lock && !S.noRealLock) S.steerLock = clamp(RL.lock * Math.PI / 180, 0.55, 0.8);
     if (RL.ratio && !S.noRealRate) S.steerRate = (S.steerRate || 5.5) * clamp(15 / RL.ratio, 0.85, 1.25);
@@ -178,7 +182,7 @@ export function buildSpec(car) {
     if (RL.noclutch && S.noClutch == null) S.noClutch = true;   // [phys] no clutch pedal (auto, DCT, PDK, paddle sequential, EV): no clutch kick
   }
   // [phys] each car's real hardware (carspecs.js): compound, differential, AWD centre, mass layout, roll stiffness split
-  const T0 = TUNE[car.id] || {}, cmp = TIRES[(RL && RL.cmp) || 'summer'] || TIRES.summer;
+  const T0 = { ...(TUNE[car.id] || {}), ...((mods && mods.tune) || {}) }, cmp = TIRES[(RL && RL.cmp) || 'summer'] || TIRES.summer;
   if (S.rearSlide == null) S.rearSlide = cmp[0];
   if (S.tireFall == null) S.tireFall = cmp[1];
   if (T0.tireSlide == null && !(sp.tune && sp.tune.tireSlide != null)) S.tireSlide *= cmp[0] / 0.71;
@@ -280,6 +284,7 @@ export function buildSpec(car) {
   S.kickGain = S.kickGain ?? 14; S.kickGripK = S.kickGripK ?? 0.25;   // [drift] with the cars on stock power a clutch kick no longer broke the rears loose (0 of 28 entries): a stronger dump, and the rears' drive grip drops to 25% for the moment of the kick (no change to power-over or traction otherwise)                                     // clutch kick: the dumped revs must still break the stickier rears loose
   // [hs] brakes: about 1 g at full pedal, as a road car on good tires (40 m from 100 km/h). They used to be sized with the
   // tire grip (up to 1.8 g, 22-27 m) and stopped the car dead.
+  if (mods && mods.grip) mods.grip(S);   // [career] tire compound grip, ride height, weight: before the brakes and gear caps read the grip
   S.brakeForce = S.brakeForce || S.mass * G * 0.98 * (S.brakeForceK || 1);
   // [brk] the brake in a drift ("the brake does too much, the second I press it mid-drift it loses traction"): sideways, a
   // full pedal is a soft 70% (brakeSideCap), the sliding rears' brake fades to ~10% off the gas (rearSlideBrake; with
@@ -308,6 +313,7 @@ export function buildSpec(car) {
     const wRed = S.redline * TAU / 60, n = clamp(Math.round(+sp.gears || 6), 4, 7), v1 = clamp(S.topSpeed * (n <= 4 ? 0.3 : 0.2), 14, 27), k = Math.pow(S.topSpeed * 1.07 / v1, 1 / (n - 1));   // top gear reaches top speed just past the power peak
     S.gears = []; for (let i = 0; i < n; i++) S.gears.push(wRed * S.wheelR / (v1 * Math.pow(k, i)) / S.final);
   }
+  if (mods && mods.post) mods.post(S);   // [career] after the gearbox is laid out (a power mod keeps the stock ratios): the stock drag + aero parts, final drive, shift time
   // engine map: in each gear the torque is held to what the rear tires can put down in a straight line (plus a margin
   // that still lets a deliberate boot of throttle mid-corner break them loose). Fixed per gear, not a reaction to slip.
   { const put = (S.gearGrip ?? 1.12) * S.muR * (S.muLong || 1.08) * S.mass * G * (1 - S.frontBias + 0.08) * S.wheelR;
