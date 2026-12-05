@@ -85,7 +85,7 @@ Built: money, car prices, parts and paint, Career / Creative. See ARCHITECTURE.m
 
 ## Older open items (verify first)
 
-- The F40's tail lenses look glazed.
-- The starter car's white front bumper should be body color.
+- ~~The F40's tail lenses look glazed.~~ Done (`[carlook]`: its amber indicators no longer light as running lamps, `tailAmber: 0`).
+- ~~The starter car's white front bumper should be body color.~~ Done (`[carlook]`: the white blocks were the AE86's turn and corner lamps, now amber lenses; the bumper is black like the real car's). Its two-tone line keeps the source's ragged triangle edge.
 - The user hasn't approved the menu song.
 - The crash sound plays every sample to its full length, with no fade-out.
