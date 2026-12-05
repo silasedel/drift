@@ -9,6 +9,9 @@ import { ATMOS, chainCompile } from '../run/atmos.js';
 
 const CELL = 150, WHITE = [1, 1, 1], TAU = Math.PI * 2;
 const CY = [0.3, 1.9, 2.5], RD = [3.4, 0.3, 0.14], AM = [3.0, 1.55, 0.3], WH = [2.7, 2.7, 2.5];
+// [ringv3] the station's paint: off-white hull panels, slate blue-grey, graphite, a pale steel blue; safety orange / yellow accents
+const PAL = { white: [1.04, 1.03, 1.0], slate: [0.6, 0.67, 0.78], graphite: [0.36, 0.38, 0.43], steel: [0.78, 0.84, 0.92], orange: [1.25, 0.55, 0.2], yellow: [1.2, 0.92, 0.3], sand: [0.9, 0.86, 0.78] };
+const pick = (r, list) => PAL[list[Math.floor(r * list.length) % list.length]];
 let TEXC = null; // generated textures, made once and kept across map loads (level.dispose() frees materials, not these)
 let QD = 2;      // detail level of the part builders: 0 low, 1 medium, 2 high (set from level.q in dressRing)
 const hash = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
@@ -135,12 +138,12 @@ class Build {
     let C2 = this.cells.get(key2); if (!C2) this.cells.set(key2, C2 = {});
     const nm = this.n3.getNormalMatrix(M).elements, tint = o.tint || 1, uo = o.uo || 0, vo = o.vo || 0;
     for (const k in part.m) {
-      const sh = k === 'hull' || k === 'dark', CC = sh ? C : C2, S = part.m[k], D = CC[k] || (CC[k] = { p: [], n: [], u: [], c: [], i: [] }), base = D.p.length / 3, nv = S.p.length / 3, tn = sh ? tint : 1;
+      const sh = k === 'hull' || k === 'dark', CC = sh ? C : C2, S = part.m[k], D = CC[k] || (CC[k] = { p: [], n: [], u: [], c: [], i: [] }), base = D.p.length / 3, nv = S.p.length / 3, tn = sh ? tint : 1, pt = k === 'hull' && o.paint ? o.paint : WHITE;   // [ringv3] o.paint: the hull panels' paint colour
       for (let i = 0; i < nv; i++) {
         const x = S.p[i * 3], y = S.p[i * 3 + 1], z = S.p[i * 3 + 2], a = S.n[i * 3], b = S.n[i * 3 + 1], c = S.n[i * 3 + 2];
         D.p.push(e[0] * x + e[4] * y + e[8] * z + e[12], e[1] * x + e[5] * y + e[9] * z + e[13], e[2] * x + e[6] * y + e[10] * z + e[14]);
         const nx = nm[0] * a + nm[3] * b + nm[6] * c, ny = nm[1] * a + nm[4] * b + nm[7] * c, nz = nm[2] * a + nm[5] * b + nm[8] * c, l = Math.hypot(nx, ny, nz) || 1;
-        D.n.push(nx / l, ny / l, nz / l); D.u.push(S.u[i * 2] + (sh ? uo : 0), S.u[i * 2 + 1] + (sh ? vo : 0)); D.c.push(S.c[i * 3] * tn, S.c[i * 3 + 1] * tn, S.c[i * 3 + 2] * tn);
+        D.n.push(nx / l, ny / l, nz / l); D.u.push(S.u[i * 2] + (sh ? uo : 0), S.u[i * 2 + 1] + (sh ? vo : 0)); D.c.push(S.c[i * 3] * tn * pt[0], S.c[i * 3 + 1] * tn * pt[1], S.c[i * 3 + 2] * tn * pt[2]);
       }
       for (let i = 0; i < S.i.length; i++) D.i.push(S.i[i] + base);
       this.tris += S.i.length / 3;
@@ -746,6 +749,16 @@ export async function dressRing(level, A, put, at, rng) {
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
       uniform float uSeamT;
       float rsH(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+      #ifdef USE_MAP
+      {   // [ringv3] deck panels in slightly different tints per 48 x 32 m bay; grime gathered along the closed wall and the glass
+        vec2 q = vMapUv / vec2(${rp[0].toFixed(5)}, ${rp[1].toFixed(5)}) * 16.0, c = floor(q / vec2(48.0, 32.0)); float h = rsH(c + 7.7);
+        vec3 tn = h < 0.32 ? vec3(1.0) : h < 0.56 ? vec3(0.84, 0.9, 1.0) : h < 0.74 ? vec3(1.02, 0.96, 0.88) : h < 0.9 ? vec3(0.66, 0.68, 0.72) : vec3(1.1, 1.1, 1.08);
+        float gr = (1.0 - smoothstep(0.0, 36.0, q.y)) * 0.5 + (1.0 - smoothstep(0.0, 22.0, ${(ZO - ZW).toFixed(1)} - q.y)) * 0.35;
+        gr *= 0.7 + 0.3 * sin(q.x * 0.071) * sin(q.x * 0.023 + 1.3);
+        diffuseColor.rgb *= tn * (1.0 - gr);
+      }
+      #endif`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       #ifdef USE_MAP
       {
@@ -763,7 +776,7 @@ export async function dressRing(level, A, put, at, rng) {
       #endif`);
   }, 'ringv2seams' + rp.join(','));
   seams(floorM, FREP); if (circM) seams(circM, CREP); else circM = floorM;
-  try { darkM = await A.texMaterial('metal_rail', { color: 0x80858e, metalness: 0.85, vertexColors: true }); } catch (e) { /* below */ }
+  try { darkM = await A.texMaterial('metal_rail', { color: 0x5d636c, metalness: 0.92, vertexColors: true, envMapIntensity: 1.35 }); /* [ringv3] gunmetal: dark, wet specular */ } catch (e) { /* below */ }
   if (!darkM) darkM = new THREE.MeshStandardMaterial({ color: 0x565b64, roughness: 0.45, metalness: 0.85, vertexColors: true }); darkM.userData.cast = true;
   try { deckM = await A.texMaterial('deck', { color: 0xb8bcc4, vertexColors: true }); } catch (e) { deckM = darkM; }
   const trim = new THREE.MeshStandardMaterial({ map: TR.map, emissiveMap: TR.emissiveMap, emissive: 0xffffff, emissiveIntensity: 1.9, alphaTest: 0.5, roughness: 0.62, metalness: 0.1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); trim.name = 'ring:trim';
@@ -771,7 +784,7 @@ export async function dressRing(level, A, put, at, rng) {
   const blink = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }); blink.name = 'ring:blink';
   const screen = new THREE.MeshBasicMaterial({ map: TX.chev, color: new THREE.Color(2.4, 2.4, 2.4), toneMapped: false }); screen.name = 'ring:screen';
   const paveM = null, hedgeM = null;   // [ringv2] (the park's paving and hedges are gone)
-  const plainM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0 }); plainM.name = 'ring:plain';
+  const plainM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -3 }); plainM.name = 'ring:plain';   // [ringv3] (floor paint: offset)
   const lampSpots = [], wallMods = [], wallMods2 = [], wallMods3 = [], lawnCh = [];   // [ring5] lawnCh: floor chunks (P / 40) that are park
   const isPark = (x) => lawnCh.includes(((Math.floor((x - X0) / (P / 40)) % 40) + 40) % 40);
   const water = new THREE.MeshStandardMaterial({ color: 0x18242c, roughness: 0.03, metalness: 0.3, envMapIntensity: 2.2, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }); water.name = 'ring:water';
@@ -779,7 +792,7 @@ export async function dressRing(level, A, put, at, rng) {
   const pool = new THREE.MeshBasicMaterial({ map: TX.pool || (TX.pool = poolTex()), vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }); pool.name = 'ring:pool';
   // [ringv2] the structures (terraces, ribs, towers, hangars, the reactor, the trench walls) in the pale ceramic hull plating
   // with fasteners and bare service plates (hull, 4 m tile), a little metallic, broad tone variation: a station, not concrete
-  let techM = null; try { techM = macro(await A.texMaterial('hull', { vertexColors: true, envMapIntensity: 1.0 }), 0.22, 0.25); soft(techM, 0.3, '#c6cad1'); techM.metalness = 0.3; techM.name = 'ring:tech'; techM.userData.cast = true; } catch (e) { techM = hull; }
+  let techM = null; try { techM = macro(await A.texMaterial('hull', { vertexColors: true, envMapIntensity: 1.0 }), 0.22, 0.25); soft(techM, 0.42, '#c6cad1'); techM.metalness = 0.12; techM.envMapIntensity = 0.75; techM.name = 'ring:tech'; techM.userData.cast = true; } catch (e) { techM = hull; }
   const holo = new THREE.MeshBasicMaterial({ map: TX.holo || (TX.holo = holoTex()), vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, fog: false }); holo.name = 'ring:holo';
   const pulse = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }); pulse.name = 'ring:pulse';
   level.updaters.push((dt, t) => { const f = Math.sin(t * 9.3) * Math.sin(t * 3.1) > 0.92 ? 0.55 : 1; holo.color.setScalar((1.5 + 0.12 * Math.sin(t * 2.3)) * f); pulse.color.setScalar(0.75 + 0.35 * Math.sin(t * 1.7)); });
@@ -839,9 +852,11 @@ export async function dressRing(level, A, put, at, rng) {
     const NCH = 60, CL = P / NCH, NU = 8, HW = 210, rib = P / 120;
     // sheer wall: hull plating, the texture's tiles kept square at every height (the wall is an annulus: it narrows going up)
     for (let c = 0; c < NCH; c++) {
-      const hs = [0, 14, 28, 42, 70, 110, 150, 190, HW];
-      const g = gridGeo(NU, hs.length - 1, (u, v, i, j) => { const x = X0 + (c + u) * CL, h = hs[j], k = 0.82 - 0.2 * (h / HW) + 0.08 * hash(Math.floor(x / 31.4) + j * 3.3); return [x, Y0 + h, ZW, 0, 0, 1, (x - X0) / 8 * (RAD - h) / RAD, h / 8, k, k, k * 1.04]; });
-      add(g, hull, 'ring:wall', { cast: false });
+      // [ringv3] painted bands with hard edges (rows doubled at each band line): graphite-slate base, off-white, slate blue, graphite, off-white crown
+      const hs = [0, 14, 28, 42, 70, 70, 110, 110, 150, 150, 190, 190, HW], bc = [0, 0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4];
+      const BAND = [[0.4, 0.44, 0.52], [0.8, 0.8, 0.79], [0.5, 0.58, 0.7], [0.33, 0.35, 0.4], [0.72, 0.72, 0.72]];
+      const g = gridGeo(NU, hs.length - 1, (u, v, i, j) => { const x = X0 + (c + u) * CL, h = hs[j], b = BAND[bc[j]], k = 1 - 0.12 * (h / HW) + 0.1 * hash(Math.floor(x / 31.4) + bc[j] * 3.3); return [x, Y0 + h, ZW, 0, 0, 1, (x - X0) / 8 * (RAD - h) / RAD, h / 8, b[0] * k, b[1] * k, b[2] * k]; });
+      add(g, techM, 'ring:wall', { cast: false });
     }
     // terraces at the foot of the wall: three stepped tiers of lit windows, a rib every 63 m, a light band every 40 m above
     const tier = (D, H, u0) => { const Pt = new Part(); Pt.cbox('hull', 0, 0, 0, rib, H, D, 0.4, { col: tone(0.7), t: 8, skip: '-y' }); Pt.box('glow', 0.5, H - 0.6, D - 0.1, rib - 0.5, H - 0.35, D + 0.15, { col: WH.map((v) => v * 0.6), skip: '' }); return Pt; };
@@ -895,8 +910,8 @@ export async function dressRing(level, A, put, at, rng) {
     for (let k = 0; k < 120; k++) {
       const x = X0 + k * rib;
       if (k === 0) wallMods.length = 0;
-      emitAt(T1[k % 4], x, Y0, ZW, 0, { tint: 0.9 + 0.2 * R() }); emitAt(T2[k % 2], x, Y0, ZW, 0); emitAt(T3, x, Y0, ZW, 0);
-      emitAt(ribP, x, Y0, ZW, 0); emitAt(bay, x, Y0, ZW, 0); emitAt(balc[k % balc.length], x, Y0, ZW, 0); emitAt(crown, x, Y0, ZW, 0); if (k % 7 === 3) emitAt(gcrane, x + rib * (0.25 + 0.5 * hash(k)), Y0, ZW, 0);   // [ring5]
+      emitAt(T1[k % 4], x, Y0, ZW, 0, { tint: 0.9 + 0.2 * R(), paint: pick(hash(k * 1.7), ['slate', 'white', 'slate', 'steel']) }); emitAt(T2[k % 2], x, Y0, ZW, 0, { paint: pick(hash(k * 2.9), ['white', 'graphite', 'slate']) }); emitAt(T3, x, Y0, ZW, 0, { paint: PAL.white });
+      emitAt(ribP, x, Y0, ZW, 0, { paint: k % 2 ? PAL.graphite : PAL.white }); emitAt(bay, x, Y0, ZW, 0); emitAt(balc[k % balc.length], x, Y0, ZW, 0); emitAt(crown, x, Y0, ZW, 0); if (k % 7 === 3) emitAt(gcrane, x + rib * (0.25 + 0.5 * hash(k)), Y0, ZW, 0);   // [ring5]
       { const xm = x + rib / 2 + (R() - 0.5) * 6, f = Math.PI / 2 + (R() < 0.5 ? 0 : Math.PI), r = R();   // the terraces' homes and offices: a different stack per bay
         if (r < 0.45) for (const [lv, dz] of [[13, 8], [27, 6.5], [41, 5]]) wallMods.push([xm, Y0 + lv, ZW + dz, f, 1]);
         else if (r < 0.75) { wallMods2.push([xm, Y0 + 13, ZW + 7.5, f, [0.42, 0.75, 0.95]]); wallMods.push([xm + (R() - 0.5) * 10, Y0 + 31, ZW + 5, f, 1]); }
@@ -924,8 +939,8 @@ export async function dressRing(level, A, put, at, rng) {
   {
     const hH = RAD - HUB_R, NCH = 24;
     for (let c = 0; c < NCH; c++) {
-      const g = gridGeo(32, 6, (u, v) => { const x = X0 + (c + u) * P / NCH, z = -HUB_L + v * 2 * HUB_L, k = 0.75 + 0.15 * hash(Math.floor(z / 40) * 5.1 + c); return [x, Y0 + hH, z, 0, -1, 0, (c + u) * 2 * Math.PI * HUB_R / NCH / 10, z / 10, k, k, k]; });
-      add(g, hull, 'ring:hub');
+      const g = gridGeo(32, 6, (u, v) => { const x = X0 + (c + u) * P / NCH, z = -HUB_L + v * 2 * HUB_L, k = 0.38 + 0.12 * hash(Math.floor(z / 40) * 5.1 + c); return [x, Y0 + hH, z, 0, -1, 0, (c + u) * 2 * Math.PI * HUB_R / NCH / 10, z / 10, k, k * 1.03, k * 1.1]; });
+      add(g, techM, 'ring:hub');
       for (const sz of [-1, 1]) {
         const g2 = gridGeo(32, 4, (u, v) => { const x = X0 + (c + u) * P / NCH, h = hH + v * (HUB_R - 2); return [x, Y0 + h, sz * HUB_L, 0, 0, sz, (c + u) * 4, v * 4, 0.6, 0.6, 0.62]; });
         add(g2, hull, 'ring:hubcap');
@@ -973,7 +988,7 @@ export async function dressRing(level, A, put, at, rng) {
       B.decal('haz', [sx * (hx + 0.05), HT + 1.6, -wo - 1.4 * sx], [sx * (hx + 0.05), HT + 1.6, wo + 1.4 * sx], [sx * (hx + 0.05), HT + 4.2, wo + 1.4 * sx], [sx * (hx + 0.05), HT + 4.2, -wo - 1.4 * sx], 0, (2 * wo + 2.8) / 6, [sx, 0, 0]);
       for (let z = ZW - zr + 20; z < ZO - zr - 20; z += 40) B.box('glow', sx * (hx + 0.3) - 0.1, HB - 6, z - 6, sx * (hx + 0.3) + 0.1, HB - 5.4, z + 6, { col: WH.map((v) => v * 0.7), skip: '' });
     }
-    W.emit(B, frame(xb, Y0, zr, 1, 0));
+    W.emit(B, frame(xb, Y0, zr, 1, 0), { paint: PAL.graphite });
     // the tunnel's own lining follows the road exactly (its walls stand just behind the rails)
     const s0 = sm - TB / 2 - 1, s1 = sm + TB / 2 + 1, n = Math.ceil((s1 - s0) / 2);
     for (const side of [-1, 1]) {
@@ -1057,13 +1072,13 @@ export async function dressRing(level, A, put, at, rng) {
           for (const dx of [-26, 26]) { const sz = R() < 0.5 ? -1 : 1; faceTo(serviceTowerPart(5, 24 + R() * 6), x + dx, Y0, z + sz * 15, 0, -sz); }
           for (const dx of [-60, 0, 60]) for (const sz of [-1, 1]) if (free(x + dx, z + sz * 26, 2, 6) && !onSvc(z + sz * 26, 2)) mastAt(x + dx, z + sz * 26); } }
         else if (r < 0.16) { if (place(x, z, 22, 6)) { emitAt(padPart(++nPad), x, Y0 - 0.1, z, 0); padAt.push([x, z]); if (R() < 0.75) emitAt(shuttlePart(R), x, Y0 + 0.2, z, R() * TAU); stats.pads++; } }
-        else if (r < 0.26) { const n = 2 + (R() * 3 | 0), rad = rr(5, 9); if (place(x, z, rad * n * 0.7 + 4, 6)) { const yw = R() * TAU; for (let q = 0; q < n; q++) { const qx = x + Math.cos(yw) * (q - (n - 1) / 2) * (rad * 2 + 1.5), qz = z + Math.sin(yw) * (q - (n - 1) / 2) * (rad * 2 + 1.5); emitAt(tankPart(rad, rr(10, 18), R), qx, Y0, qz, yw); stats.tanks++; } } }
+        else if (r < 0.26) { const n = 2 + (R() * 3 | 0), rad = rr(5, 9); if (place(x, z, rad * n * 0.7 + 4, 6)) { const yw = R() * TAU; for (let q = 0; q < n; q++) { const qx = x + Math.cos(yw) * (q - (n - 1) / 2) * (rad * 2 + 1.5), qz = z + Math.sin(yw) * (q - (n - 1) / 2) * (rad * 2 + 1.5); emitAt(tankPart(rad, rr(10, 18), R), qx, Y0, qz, yw, { paint: pick(R(), ['white', 'white', 'orange', 'slate']) }); stats.tanks++; } } }
       } else if (zn === 'glass') {
         if (z > 20 && r < 0.07) { if (place(x, z, 16, 6)) { emitAt(dishPart(R), x, Y0, z, 0); stats.dishes++; } }
         else if (r < 0.06) { if (place(x, z, 6, 6)) { emitAt(antennaPart(R), x, Y0, z, R() * TAU); stats.antennas++; } }
         else if (z < 120 && r < 0.1) { if (place(x, z, 22, 6)) { emitAt(padPart(++nPad), x, Y0 - 0.1, z, 0); padAt.push([x, z]); if (R() < 0.7) emitAt(shuttlePart(R), x, Y0 + 0.2, z, R() * TAU); stats.pads++; } }
       } else if (zn === 'reactor' || zn === 'misc') {
-        if (r < 0.03) { const rad = rr(6, 12); if (place(x, z, rad + 2, 5)) { emitAt(tankPart(rad, rr(10, 22), R), x, Y0, z, R() * TAU); stats.tanks++; } }
+        if (r < 0.03) { const rad = rr(6, 12); if (place(x, z, rad + 2, 5)) { emitAt(tankPart(rad, rr(10, 22), R), x, Y0, z, R() * TAU, { paint: pick(R(), ['white', 'yellow', 'slate']) }); stats.tanks++; } }
         else if (r < 0.045) { if (place(x, z, 5, 4)) emitAt(stackPart(R), x, Y0, z, R() * TAU); }
         else if (r < 0.075) { if (place(x, z, 6, 4)) emitAt(radiatorPart(R), x, Y0, z, R() * TAU); }
         else if (r < 0.085) { if (place(x, z, 6, 6)) { emitAt(antennaPart(R), x, Y0, z, R() * TAU); stats.antennas++; } }
@@ -1083,7 +1098,7 @@ export async function dressRing(level, A, put, at, rng) {
       const pts = [[-15, 0], [15, 0], [0, 0], [-15, hD], [15, hD], [0, hD]].map(([u, v]) => [p.x + fx * u + nx * v, p.z + fz * u + nz * v, v]);
       if (!pts.every(([x, z, v]) => dTrack(x, z) > off + v - 1.5 && z > ZW + 46 && z < ZO - 12 && !onSvc(z, 0) && !inBulk(x, 4) && !nearSpoke(x, z, 4))) continue;
       if (!clear(cx, cz, 19)) continue; used.push([cx, cz, 19]);
-      faceTo(hangarPart(R, 10 + (++nHangar)), p.x, Y0 - 0.05, p.z, -nx, -nz, { tint: 0.94 + R() * 0.1 }); stats.hangars++;
+      faceTo(hangarPart(R, 10 + (++nHangar)), p.x, Y0 - 0.05, p.z, -nx, -nz, { tint: 0.94 + R() * 0.1, paint: pick(R(), ['white', 'slate', 'white', 'sand']) }); stats.hangars++;
     }
   }
   // ---- the data core: tech towers in rows along both service roads, server yards between them, conduit racks
@@ -1099,15 +1114,29 @@ export async function dressRing(level, A, put, at, rng) {
     }
     const kinds = [HOLO.core, HOLO.sector, HOLO.ring, HOLO.core, HOLO.warn];
     for (const [x, z, w, d, h, front] of towersAt) {
-      const T = megaPart(w, d, h, R, { kind: 'tower', lite });
+      const T = megaPart(w, d, h, R, { kind: 'tower', lite, t: 6 });
       T.cbox('dark', -w / 2 - 4, 0, -d / 2 - 4, w / 2 + 4, 0.9, d / 2 + 4, 0.15, { col: tone(0.22) });                     // plinth with lit edges
       for (const sz of [-1, 1]) { T.box('glow', -w / 2 - 4, 0.85, sz * (d / 2 + 4) - 0.06, w / 2 + 4, 0.95, sz * (d / 2 + 4) + 0.06, { col: CY.map((v) => v * 0.8), skip: '' }); T.box('glow', sz * (w / 2 + 4) - 0.06, 0.85, -d / 2 - 4, sz * (w / 2 + 4) + 0.06, 0.95, d / 2 + 4, { col: CY.map((v) => v * 0.8), skip: '' }); }
       for (const sx of [-1, 1]) { T.cbox('dark', sx * w / 2 - 1.6, 0.9, d / 2 - 0.2, sx * w / 2 + 0.4, 7, d / 2 + 2.2, 0.1, { col: tone(0.3) }); }   // entrance piers
       T.box('glow', -w / 2 + 2, 6.2, d / 2 + 0.06, w / 2 - 2, 6.5, d / 2 + 0.12, { col: WH.map((v) => v * 0.7), skip: '' });
+      // [ringv3] break the block up: gunmetal bands wrapping the shaft (a lit strip under every other one), vertical service
+      // risers proud of the faces, hazard paint on the entrance piers, the tower's number stencilled big near the top
+      for (let y = rr(12, 16), q = 0; y < h * 0.88; y += rr(10, 17), q++) {
+        T.box('dark', -w / 2 - 0.3, y, -d / 2 - 0.3, w / 2 + 0.3, y + 1.1, d / 2 + 0.3, { col: tone(0.42), skip: '' });
+        if (q % 2 === 0) T.box('glow', -w / 2 - 0.32, y - 0.14, -d / 2 - 0.32, w / 2 + 0.32, y - 0.02, d / 2 + 0.32, { col: (R() < 0.6 ? CY : [2.2, 1.5, 0.8]).map((v) => v * 0.7), skip: '+y-y' });
+      }
+      for (const [ax, sg] of [['z', 1], ['z', -1], ['x', 1], ['x', -1]]) for (let k = 0, n = 1 + (R() * 3 | 0); k < n; k++) {
+        const L = ax === 'z' ? w : d, u = (R() - 0.5) * (L - 6), y1 = h * (0.35 + 0.55 * R()), e = ax === 'z' ? d / 2 : w / 2;
+        if (ax === 'z') T.box('dark', u - 0.45, 1, sg * e - (sg < 0 ? 0.5 : 0), u + 0.45, y1, sg * e + (sg > 0 ? 0.5 : 0), { col: tone(0.34), skip: '-y' });
+        else T.box('dark', sg * e - (sg < 0 ? 0.5 : 0), 1, u - 0.45, sg * e + (sg > 0 ? 0.5 : 0), y1, u + 0.45, { col: tone(0.34), skip: '-y' });
+      }
+      for (const sx of [-1, 1]) T.decal('haz', [sx * w / 2 - 1.6, 1.2, d / 2 + 2.22], [sx * w / 2 + 0.4, 1.2, d / 2 + 2.22], [sx * w / 2 + 0.4, 2.6, d / 2 + 2.22], [sx * w / 2 - 1.6, 2.6, d / 2 + 2.22], 0, 0.3, [0, 0, 1]);
+      { const num = 10 + stats.towers % 90, dh = Math.min(7, w * 0.18); for (const [dg, k] of [[Math.floor(num / 10), 0], [num % 10, 1]]) T.digit(dg, -w / 2 + 2.5 + k * dh * 0.56, h - dh - 6, dh * 0.5, dh, d / 2 + 0.1); }
       const hs = Math.min(16, w * 0.5), hy = Math.min(h * 0.55, 46);                                                     // a holo sign hung off the face
       T.quad('holo', [-hs / 2, hy, d / 2 + 2.5], [hs / 2, hy, d / 2 + 2.5], [hs / 2, hy + hs, d / 2 + 2.5], [-hs / 2, hy + hs, d / 2 + 2.5], { uv: holoUV(kinds[(stats.towers) % kinds.length]), out: [0, 0, 1] });
       for (const sx of [-1, 1]) T.tube('dark', [sx * hs / 2, hy + hs * 0.5, d / 2], [sx * hs / 2, hy + hs * 0.5, d / 2 + 2.5], 0.12, { m: 5 });
-      W.emit(T, frame(x, Y0, z, front > 0 ? 1 : -1, 0), { tint: 0.92 + R() * 0.14 }); stats.towers++; stats.holo++;
+      W.emit(T, frame(x, Y0, z, front > 0 ? 1 : -1, 0), { tint: 0.92 + R() * 0.14, paint: pick(R(), ['white', 'slate', 'graphite', 'steel', 'white', 'sand']) }); stats.towers++; stats.holo++;
+      emitAt(poolPart(12, [0.34, 0.23, 0.12]), x, Y0, z + front * (d / 2 + 9), 0);   // warm light spilling out of the lobby
     }
     // server yards: rows of stacks under a lit frame
     for (let x = X0; x < X0 + P; x += 5) {
@@ -1141,7 +1170,7 @@ export async function dressRing(level, A, put, at, rng) {
       if (Math.abs(tr.y(s) - Y0) > 0.3) continue;
       const side = R() < 0.5 ? -1 : 1, off = railT(s) + 4.6, p = tr.point(s, side * off), h = tr.heading(s), nx = Math.cos(h) * side, nz = -Math.sin(h) * side;
       if (dTrack(p.x, p.z) < off - 0.5 || nearSpoke(p.x, p.z, 3) || !clear(p.x, p.z, 3)) continue;
-      used.push([p.x, p.z, 3]); faceTo(holoPart(kind, 5.5, 4.6), p.x, Y0, p.z, nx, nz); stats.holo++; last = s;
+      used.push([p.x, p.z, 3]); faceTo(holoPart(kind, 5.5, 4.6), p.x, Y0, p.z, nx, nz); emitAt(poolPart(7, kind === HOLO.reactor || kind === HOLO.warn ? [0.3, 0.17, 0.04] : kind === HOLO.arrows ? [0.3, 0.06, 0.03] : [0.04, 0.2, 0.28]), p.x, Y0, p.z, 0); stats.holo++; last = s;
     } }
   // airlocks in the face of the wall's lowest terrace (every few ribs), lit for the docks
   { const AL = airlockPart(12, 7.5); for (let k = 2; k < 120; k += 5) { const x = X0 + (k + 0.5) * (P / 120); emitAt(AL, x, Y0, ZW + 14, 0); } }
@@ -1232,22 +1261,23 @@ export async function dressRing(level, A, put, at, rng) {
     const buttP = { 3: [buttressPart(HT, D, 0), buttressPart(HT, D, 1)], 2: [buttressPart(HM, D, 0), buttressPart(HM, D, 1)] }, pylP = { 3: pylonPart(HT, D), 2: pylonPart(HM, D) };
     const pentP = [0, 1, 2].map(() => penthousePart(HT, R)), barsP = { cy: barsPart(CY), rd: barsPart(RD) };
     const digP = [2.0, 1.3].map((dh) => Array.from({ length: 16 }, (_, n) => new Part().digit(n, 0, 0, dh * 0.5, dh, 0)));
-    let nMod = 0;
+    let nMod = 0; const poolCy = poolPart(3.2, [0.03, 0.15, 0.21]), poolRd = poolPart(3.2, [0.25, 0.03, 0.02]);
     const buildRun = (side, type, sa, sb) => {
       const pts = []; let len = 0;
       for (let s = sa; ; s += 1) { const ss = Math.min(s, sb), p = tr.point(ss, side * offAt(ss)); if (pts.length) len += Math.hypot(p.x - pts[pts.length - 1].x, p.z - pts[pts.length - 1].z); pts.push({ x: p.x, z: p.z, l: len, s: ss }); if (ss >= sb) break; }
       if (len < 6) return;
       const n = Math.max(1, Math.round(len / 6)), ml = len / n, Q = []; let k = 0;
       for (let m = 0; m <= n; m++) { const l = m * ml; while (k < pts.length - 2 && pts[k + 1].l < l) k++; const a = pts[k], b = pts[k + 1], f = Math.min(1, Math.max(0, (l - a.l) / Math.max(1e-6, b.l - a.l))); Q.push({ x: a.x + (b.x - a.x) * f, z: a.z + (b.z - a.z) * f, s: a.s + (b.s - a.s) * f }); }
-      const y = Y0 - 0.08, dirs = [];
+      const y = Y0 - 0.08, dirs = [], runPaint = pick(hash(sa * 0.013 + side), ['white', 'slate', 'white', 'graphite', 'steel']);
       for (let m = 0; m < n; m++) {
         let a = Q[m], b = Q[m + 1]; const sm = (a.s + b.s) / 2, i = home(idx(sm)); if (side > 0) [a, b] = [b, a];
         const dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l, M = frame(a.x, y, a.z, ux, uz, l / 6);
         dirs.push([ux, uz]); nMod++;
         const red = turn[i] === -side, H = type === 3 ? HT : HM, seg = Math.floor((sm - sLine) / 48) * 2 + (side > 0 ? 1 : 0);
         const v = zoneAt(a.x) === 'reactor' ? (hash(seg + m * 0.61) < 0.75 ? 0 : 3) : Math.floor(hash(seg * 3.7 + m * 0.37 + 5) * 4);
-        W.emit(wallP[type][v], M, { uo: Math.floor(R() * 8) / 8, vo: Math.floor(R() * 4) / 4, tint: 0.93 + R() * 0.12 });
+        W.emit(wallP[type][v], M, { uo: Math.floor(R() * 8) / 8, vo: Math.floor(R() * 4) / 4, tint: 0.93 + R() * 0.12, paint: runPaint });
         W.emit(barsP[red ? 'rd' : 'cy'], M);
+        if (m % 2 === 0) W.emit(red ? poolRd : poolCy, frame(a.x + ux * l / 2 - uz * 0.2, y + 0.08, a.z + uz * l / 2 + ux * 0.2, 1, 0));   // [ringv3] the neon's spill on the floor at the wall's foot
         if (v === 2) {   // section number: counts up round the lap, 120 m to a section
           const num = 1 + Math.floor(lapF(sm) / 120) % 99, kk = type === 3 ? 0 : 1, dh = kk ? 1.3 : 2.0, dy = kk ? 4.3 : 5.4;
           for (const [dg, lx] of [[Math.floor(num / 10), 1.5], [num % 10, 1.5 + dh * 0.52]]) W.emit(digP[kk][dg], frame(a.x + ux * lx * l / 6 - uz * -0.79, y + dy, a.z + uz * lx * l / 6 + ux * -0.79, ux, uz));
@@ -1330,6 +1360,24 @@ export async function dressRing(level, A, put, at, rng) {
   for (const l of [-150, 150]) for (let x = X0 + 30; x < X0 + P; x += 40) {
     const zn = zoneOf(x); if (dTrack(x, l) < 26 || inBulk(x, 10) || nearSpoke(x, l, 10)) continue;
     if ((zn === 'reactor' || zn === 'misc') && hash(x * 0.37 + l) < 0.28) emitAt(pipeBridgePart(5.5), x, Y0, l, Math.PI / 2);
+  }
+  // [ringv3] rubber laid down on the road: two worn bands and streaks along the lap (alpha texture over a near-black
+  // decal ribbon on the road surface), and painted walkway dashes along the closed wall and the glass
+  {
+    const [cv, g] = canvas(512, 128); g.fillStyle = '#000'; g.fillRect(0, 0, 512, 128);
+    for (const [v0, w0, a] of [[0.36, 0.16, 0.55], [0.64, 0.16, 0.55], [0.5, 0.62, 0.16]]) { const gr = g.createLinearGradient(0, (v0 - w0 / 2) * 128, 0, (v0 + w0 / 2) * 128); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(0.5, `rgba(255,255,255,${a})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, (v0 - w0 / 2) * 128, 512, w0 * 128); }
+    for (let k = 0; k < 220; k++) { const y = 20 + R() * 88, x = R() * 512, L = 40 + R() * 260; g.fillStyle = `rgba(255,255,255,${0.05 + R() * 0.18})`; g.fillRect(x, y, L, 1 + R() * 2); g.fillRect(x - 512, y, L, 1 + R() * 2); }
+    const rt = tex(cv, false); rt.anisotropy = 8;
+    const rub = new THREE.MeshBasicMaterial({ color: 0x060606, alphaMap: rt, transparent: true, opacity: 0.62, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }); rub.name = 'ring:skidrubber';
+    const pt = {};
+    for (let i0 = iA; i0 < iA + NL; i0 += 150) {
+      const n = Math.min(150, iA + NL - i0), pos = [], uv = [], idx = [];
+      for (let k = 0; k <= n; k++) { const i = i0 + k, hw = road.rw[i] - 0.5; for (const sg of [-1, 1]) { road.pt(i, sg * hw, 0.012, pt); pos.push(pt.x, pt.y, pt.z); uv.push(i * ds / 14, sg > 0 ? 1 : 0); } if (k < n) { const a = k * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); } }
+      const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); gg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); gg.setIndex(idx); gg.computeVertexNormals(); gg.computeBoundingSphere();
+      const m = add(gg, rub, 'ring:skidrubber', { receive: false }); m.renderOrder = 1;
+    }
+    const WK = new Part(); WK.box('plain', 0, -0.115, -0.14, 3, -0.11, 0.14, { col: [0.75, 0.58, 0.12], skip: '-y-x+x-z+z' });
+    for (const z of [ZW + 47, ZO - 12]) for (let x = X0; x < X0 + P; x += 6) if (dTrack(x, z) > 9 && dTrack(x + 3, z) > 9 && !inBulk(x, 4) && !nearSpoke(x, z, 3)) emitAt(WK, x, Y0, z, 0);
   }
   W.build(root, mats);
   // [perf] the chunk meshes (floor, service roads, paint, hull / dark / glow strips per 150-300 m cell) merged per 600 m of
