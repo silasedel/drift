@@ -376,14 +376,19 @@
     }
    },
    "paints": [
+    "#b5141c",
     "#eeeeea",
     "#a9adb1",
     "#0b0b0c",
-    "#b5141c",
     "#6f8fae",
     "#b7a27a"
    ],
    "paintInfo": [
+    {
+     "name": "Red",
+     "hex": "#b5141c",
+     "finish": "solid"
+    },
     {
      "name": "High Tech Two-Tone White",
      "hex": "#eeeeea",
@@ -397,11 +402,6 @@
     {
      "name": "Black",
      "hex": "#0b0b0c",
-     "finish": "solid"
-    },
-    {
-     "name": "Red",
-     "hex": "#b5141c",
      "finish": "solid"
     },
     {
@@ -484,7 +484,7 @@
    "blurb": "Pop-up-lamp fastback with the SR20DET turbo four. The benchmark first drift car: neutral, predictable, easy to hold sideways.",
    "source": "User download, source-models/incoming/nissan-180sx-free/source/180sx.zip -> NISSAN.FBX",
    "credit": "Sketchfab download 'Nissan 180SX (free)'; readme: converted and edited by AutoNGraphic (vk.com/autongraphic), parts from the LossTunes workshop; it credits GTAinside, ImVehFT, DK22Pac, MadDriver, Firemonkeys Studios and Need for Speed / Electronic Arts (game-derived parts). No license file. Livery removed, brand stickers dropped.",
-   "resembles": "Nissan 180SX Type X (RPS13, SR20DET) with aero and a GT wing",
+   "resembles": "Nissan 180SX Type X (RPS13, SR20DET), stock street car",
    "tris": 229874,
    "bytes": 9708404,
    "dims": {
@@ -590,8 +590,8 @@
    },
    "spec": {
     "drivetrain": "RWD",
-    "powerKW": 151,
-    "torqueNm": 274,
+    "powerKW": 140,
+    "torqueNm": 258,
     "massKg": 1240,
     "redline": 7500,
     "idle": 850,
@@ -601,8 +601,8 @@
     "layout": "front",
     "weightFront": 0.55,
     "gears": 5,
-    "topKmh": 235,
-    "zeroTo100": 6.8,
+    "topKmh": 228,
+    "zeroTo100": 7.3,
     "tireF": "205/60R15",
     "tireR": "205/60R15",
     "tune": {
@@ -662,6 +662,16 @@
      "hex": "#c7c0a6",
      "finish": "metallic"
     }
+   ],
+   "split": [
+    [
+     "^(plastic|chrome):",
+     "drop:gtwing",
+     {
+      "yMin": 0.825,
+      "zMin": 1.88
+     }
+    ]
    ],
    "plate": "4TDX867",
    "driver": {
@@ -1081,8 +1091,8 @@
     }
    },
    "paints": [
-    "#ecedea",
     "#b3141b",
+    "#ecedea",
     "#0b0b0c",
     "#a6aaae",
     "#263b5c",
@@ -1090,13 +1100,13 @@
    ],
    "paintInfo": [
     {
-     "name": "Crystal White",
-     "hex": "#ecedea",
+     "name": "Blaze Red",
+     "hex": "#b3141b",
      "finish": "solid"
     },
     {
-     "name": "Blaze Red",
-     "hex": "#b3141b",
+     "name": "Crystal White",
+     "hex": "#ecedea",
      "finish": "solid"
     },
     {
@@ -1552,14 +1562,19 @@
     }
    },
    "paints": [
+    "#1f2f55",
     "#ecebe6",
     "#aeb1b4",
     "#0c0c0d",
     "#b8121b",
-    "#1f2f55",
     "#5d6166"
    ],
    "paintInfo": [
+    {
+     "name": "Dark Blue Mica",
+     "hex": "#1f2f55",
+     "finish": "pearl"
+    },
     {
      "name": "White Pearl Crystal Shine",
      "hex": "#ecebe6",
@@ -1579,11 +1594,6 @@
      "name": "Super Red IV",
      "hex": "#b8121b",
      "finish": "solid"
-    },
-    {
-     "name": "Dark Blue Mica",
-     "hex": "#1f2f55",
-     "finish": "pearl"
     },
     {
      "name": "Gray Metallic",
@@ -2972,14 +2982,19 @@
     }
    },
    "paints": [
+    "#12787c",
     "#9aa0a6",
     "#ecece8",
-    "#12787c",
     "#d81b72",
     "#2c1a55",
     "#e8590c"
    ],
    "paintInfo": [
+    {
+     "name": "Touge Teal",
+     "hex": "#12787c",
+     "finish": "metallic"
+    },
     {
      "name": "Primer Silver",
      "hex": "#9aa0a6",
@@ -2989,11 +3004,6 @@
      "name": "Zip Tie White",
      "hex": "#ecece8",
      "finish": "solid"
-    },
-    {
-     "name": "Touge Teal",
-     "hex": "#12787c",
-     "finish": "metallic"
     },
     {
      "name": "Hot Pink Slip",
@@ -3213,14 +3223,19 @@
     }
    },
    "paints": [
+    "#6d8fb0",
     "#ecece8",
     "#b3121a",
     "#0a0a0b",
-    "#6d8fb0",
     "#a7abaf",
     "#1f3b33"
    ],
    "paintInfo": [
+    {
+     "name": "Pale Blue Metallic",
+     "hex": "#6d8fb0",
+     "finish": "metallic"
+    },
     {
      "name": "Pearl White",
      "hex": "#ecece8",
@@ -3235,11 +3250,6 @@
      "name": "Super Black",
      "hex": "#0a0a0b",
      "finish": "solid"
-    },
-    {
-     "name": "Pale Blue Metallic",
-     "hex": "#6d8fb0",
-     "finish": "metallic"
     },
     {
      "name": "Sonic Silver",
@@ -3460,14 +3470,19 @@
     }
    },
    "paints": [
+    "#5a1219",
     "#ecece8",
     "#a8acb0",
     "#0b0b0c",
     "#1c2a4a",
-    "#5a5e63",
-    "#5a1219"
+    "#5a5e63"
    ],
    "paintInfo": [
+    {
+     "name": "Dark Red Mica",
+     "hex": "#5a1219",
+     "finish": "pearl"
+    },
     {
      "name": "Super White II",
      "hex": "#ecece8",
@@ -3492,11 +3507,6 @@
      "name": "Gray Metallic",
      "hex": "#5a5e63",
      "finish": "metallic"
-    },
-    {
-     "name": "Dark Red Mica",
-     "hex": "#5a1219",
-     "finish": "pearl"
     }
    ],
    "plate": null,
@@ -3688,14 +3698,19 @@
     }
    },
    "paints": [
+    "#1c2a4a",
     "#ecece8",
     "#a8acb0",
     "#0b0b0c",
-    "#1c2a4a",
     "#5a5e63",
     "#5a1219"
    ],
    "paintInfo": [
+    {
+     "name": "Dark Blue Mica",
+     "hex": "#1c2a4a",
+     "finish": "pearl"
+    },
     {
      "name": "Super White II",
      "hex": "#ecece8",
@@ -3710,11 +3725,6 @@
      "name": "Black",
      "hex": "#0b0b0c",
      "finish": "solid"
-    },
-    {
-     "name": "Dark Blue Mica",
-     "hex": "#1c2a4a",
-     "finish": "pearl"
     },
     {
      "name": "Gray Metallic",
@@ -8363,14 +8373,19 @@
     }
    },
    "paints": [
+    "#a3141b",
     "#e6e3d8",
     "#8b8f93",
     "#0b0b0c",
     "#9a9fa3",
-    "#a3141b",
     "#0e0f11"
    ],
    "paintInfo": [
+    {
+     "name": "Rangoon Red",
+     "hex": "#a3141b",
+     "finish": "solid"
+    },
     {
      "name": "Wimbledon White",
      "hex": "#e6e3d8",
@@ -8390,11 +8405,6 @@
      "name": "Silver Smoke Gray",
      "hex": "#9a9fa3",
      "finish": "metallic"
-    },
-    {
-     "name": "Rangoon Red",
-     "hex": "#a3141b",
-     "finish": "solid"
     },
     {
      "name": "Gloss Black",
@@ -8847,14 +8857,19 @@
     }
    },
    "paints": [
+    "#1e3f8d",
     "#b3b6b9",
     "#ecebe5",
     "#0c0c0e",
     "#b5121a",
-    "#1e3f8d",
     "#4a4e54"
    ],
    "paintInfo": [
+    {
+     "name": "Daytona Blue",
+     "hex": "#1e3f8d",
+     "finish": "metallic"
+    },
     {
      "name": "Super Silver",
      "hex": "#b3b6b9",
@@ -8874,11 +8889,6 @@
      "name": "Solid Red",
      "hex": "#b5121a",
      "finish": "solid"
-    },
-    {
-     "name": "Daytona Blue",
-     "hex": "#1e3f8d",
-     "finish": "metallic"
     },
     {
      "name": "Gun Metallic",
@@ -9962,14 +9972,19 @@
     }
    },
    "paints": [
+    "#a3121b",
     "#ecedec",
     "#0b0b0c",
     "#4f5459",
     "#1f3460",
-    "#a3121b",
     "#9fa3a7"
    ],
    "paintInfo": [
+    {
+     "name": "Red Multi-Coat",
+     "hex": "#a3121b",
+     "finish": "candy"
+    },
     {
      "name": "Pearl White Multi-Coat",
      "hex": "#ecedec",
@@ -9989,11 +10004,6 @@
      "name": "Deep Blue Metallic",
      "hex": "#1f3460",
      "finish": "metallic"
-    },
-    {
-     "name": "Red Multi-Coat",
-     "hex": "#a3121b",
-     "finish": "candy"
     },
     {
      "name": "Quicksilver",
@@ -10643,14 +10653,19 @@
     }
    },
    "paints": [
+    "#e9c01c",
     "#ececea",
     "#4a4e54",
     "#a1131b",
     "#1e3e7a",
-    "#8d8f8c",
-    "#e9c01c"
+    "#8d8f8c"
    ],
    "paintInfo": [
+    {
+     "name": "Ikazuchi Yellow",
+     "hex": "#e9c01c",
+     "finish": "pearl"
+    },
     {
      "name": "Everest White",
      "hex": "#ececea",
@@ -10674,11 +10689,6 @@
     {
      "name": "Boulder Gray",
      "hex": "#8d8f8c",
-     "finish": "pearl"
-    },
-    {
-     "name": "Ikazuchi Yellow",
-     "hex": "#e9c01c",
      "finish": "pearl"
     }
    ],
@@ -10894,8 +10904,8 @@
     }
    },
    "paints": [
-    "#f4f4f2",
     "#bcd4ee",
+    "#f4f4f2",
     "#e6c36a",
     "#e58a84",
     "#a9d6b0",
@@ -10903,13 +10913,13 @@
    ],
    "paintInfo": [
     {
-     "name": "Blacklist Silver",
-     "hex": "#f4f4f2",
+     "name": "Pursuit Ice",
+     "hex": "#bcd4ee",
      "finish": "metallic"
     },
     {
-     "name": "Pursuit Ice",
-     "hex": "#bcd4ee",
+     "name": "Blacklist Silver",
+     "hex": "#f4f4f2",
      "finish": "metallic"
     },
     {
@@ -11109,14 +11119,19 @@
     }
    },
    "paints": [
+    "#3d6b2e",
     "#ebebe7",
     "#0c0d0f",
     "#5f6366",
-    "#3d6b2e",
     "#e8b81a",
     "#b5121b"
    ],
    "paintInfo": [
+    {
+     "name": "AMG Green Hell Magno",
+     "hex": "#3d6b2e",
+     "finish": "matte"
+    },
     {
      "name": "Polar White",
      "hex": "#ebebe7",
@@ -11130,11 +11145,6 @@
     {
      "name": "Magno Selenite Grey",
      "hex": "#5f6366",
-     "finish": "matte"
-    },
-    {
-     "name": "AMG Green Hell Magno",
-     "hex": "#3d6b2e",
      "finish": "matte"
     },
     {
@@ -11339,14 +11349,19 @@
     }
    },
    "paints": [
+    "#1d4c9c",
     "#ecedea",
     "#101215",
     "#8c9092",
-    "#1d4c9c",
     "#a5141c",
     "#14453a"
    ],
    "paintInfo": [
+    {
+     "name": "Portimao Blue",
+     "hex": "#1d4c9c",
+     "finish": "metallic"
+    },
     {
      "name": "Alpine White",
      "hex": "#ecedea",
@@ -11360,11 +11375,6 @@
     {
      "name": "Brooklyn Grey",
      "hex": "#8c9092",
-     "finish": "metallic"
-    },
-    {
-     "name": "Portimao Blue",
-     "hex": "#1d4c9c",
      "finish": "metallic"
     },
     {
@@ -11751,14 +11761,19 @@
     }
    },
    "paints": [
+    "#b5121b",
     "#b4b8bc",
     "#151618",
-    "#b5121b",
     "#ececea",
     "#3e4246",
     "#7d8083"
    ],
    "paintInfo": [
+    {
+     "name": "Brilliant Red",
+     "hex": "#b5121b",
+     "finish": "solid"
+    },
     {
      "name": "Ice Silver Metallic",
      "hex": "#b4b8bc",
@@ -11768,11 +11783,6 @@
      "name": "Matte Black",
      "hex": "#151618",
      "finish": "matte"
-    },
-    {
-     "name": "Brilliant Red",
-     "hex": "#b5121b",
-     "finish": "solid"
     },
     {
      "name": "Arctic White",

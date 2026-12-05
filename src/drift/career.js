@@ -16,6 +16,12 @@
 //   creative { cars: { id: { mods, paint } } }      (kept apart, so toggling never touches career progress)
 // Prices are US dollars, roughly what the real car or part costs (Dec 2026 market).
 
+// [uiv2] THE MONEY SWITCH. The user (Dec 5): "for now, actually remove the money system ... Just make you not have to buy it.
+// Make sure all the cars are just unlocked." false = no money anywhere: every car owned, every part / tune / paint free to fit,
+// swap and remove (the creative bucket is the only one), and the UI hides the balance, prices, BUY buttons, the earnings
+// card, the mode toggle and the cheat box. true brings the whole career economy back exactly as it was (the career save
+// bucket, money and owned parts are kept untouched while it is off).
+export const ECONOMY_ON = false;
 export const START_CAR = 's13';
 export const START_MONEY = 2500;            // a new player: enough for a first couple of bolt-ons
 export const WELCOME_MONEY = 5000;          // an existing save: this plus one payout for each personal best already set
@@ -35,14 +41,16 @@ export const carPrice = (id) => CAR_PRICE[id] ?? 50000;
 export const partScale = (id) => Math.min(4, Math.max(1, Math.pow(carPrice(id) / 25000, 0.33)));
 const RACE = new Set(['gt', 'prototype', 'formula']);
 // cars whose body already carries a wing / big spoiler (a second one would be silly)
-const WINGED = new Set(['a90', 'amggt3', 'gr86', 'markii', 'm4gt3', 'missile', 'r35', 'ronin', 's13', 's2000', 'sturm', 'skoll', 'sti', 'veloce', 'viper', 'spindle', 'lc70', 'r18', 'f1', 'zgt4', 'tempesta', 'delta']);
+// [uiv2] not the s13 any more: the starter is a stock street 180SX, its model's GT wing is hidden (carmods.js BAKED) and the
+// wing parts fit it like any other road car
+const WINGED = new Set(['a90', 'amggt3', 'gr86', 'markii', 'm4gt3', 'missile', 'r35', 'ronin', 's2000', 'sturm', 'skoll', 'sti', 'veloce', 'viper', 'spindle', 'lc70', 'r18', 'f1', 'zgt4', 'tempesta', 'delta']);
 
 // ---------------------------------------------------------------------------------------------------- payouts
 // Drift maps: $0.15 per point (dev/economy.mjs: a typical player earns ~$20k an hour, a mid-tier car in ~1.7 h), more on the harder maps; a new personal best pays 25% on top. Practice maps: nothing.
 // Circuits: no drift points. Every timed lap pays, more the closer it gets to the lap-time targets (from dev/laptime.mjs:
 // a tidy driver in the stock 180SX makes bronze, silver needs a committed lap or a faster car, gold a fast car well driven).
 export const PAY = { perPoint: 0.15, diff: { EASY: 1, MEDIUM: 1.25, HARD: 1.5, EXTREME: 2 }, best: 0.25 };
-export const LAP_TARGETS = { circuit: { gold: 92, silver: 100, bronze: 110 }, cota: { gold: 113, silver: 123, bronze: 135 }, outback: { gold: 140, silver: 155, bronze: 175 } };   // [outback] Mount Koora: maps_outback.js lapRef
+export const LAP_TARGETS = { circuit: { gold: 92, silver: 100, bronze: 110 }, cota: { gold: 113, silver: 123, bronze: 135 }, outback: { gold: 161, silver: 177, bronze: 200 } };   // [outback] Mount Koora: maps_outback.js lapRef   // [koora2] the v2 layout
 export const LAP_PAY = { lap: 200, bronze: 450, silver: 800, gold: 1300 };
 const round10 = (x) => Math.max(0, Math.round(x / 10) * 10);
 export function lapTier(mapId, t) { const T = LAP_TARGETS[mapId]; if (!T || !(t > 0)) return null; return t <= T.gold ? 'gold' : t <= T.silver ? 'silver' : t <= T.bronze ? 'bronze' : 'lap'; }
@@ -402,6 +410,7 @@ export class Career {
     this.save = save;
     const s = save.settings || (save.settings = {});
     if (s.mode !== 'creative') s.mode = 'career';
+    const existed = !!save.career || Object.keys(save.bests || {}).length > 0 || Object.keys(save.lapBests || {}).length > 0;
     if (!save.creative) save.creative = { cars: {} };
     if (!save.career) {
       // [career] migration: an existing save (it has bests) starts in career with the 180SX, a welcome sum and one payout per
@@ -411,6 +420,37 @@ export class Career {
     }
     const C = save.career; if (!C.owned[START_CAR]) C.owned[START_CAR] = 1; C.cars = C.cars || {};
     if (!carIds.includes(C.car)) C.car = START_CAR;
+    if (existed) this.starterV2(); else save.starterV2 = 1;   // a new player starts in the stock starter
+    if (!ECONOMY_ON) this.mergeFree();
+  }
+  // [uiv2] the starter used to be a built drift car (2-way LSD, a 52 deg angle kit, a GT wing on the model). It is a stock
+  // street 180SX now and those became parts: a player who already had it gets them fitted (and, in career, owned), once,
+  // in both save buckets, so their car keeps its wing and drift hardware. A slot they had already filled is left alone.
+  starterV2() {
+    const save = this.save; if (save.starterV2) return;
+    const GIVE = { lsd: 'lsd2', angle: 'angle1', wing: 'gtwing' };
+    for (const B of [save.career.cars, save.creative.cars]) {
+      const st = B[START_CAR] || (B[START_CAR] = blank()); st.mods = st.mods || {}; st.parts = st.parts || {};
+      for (const [slot, id] of Object.entries(GIVE)) { if (!st.mods[slot]) st.mods[slot] = id; if (B === save.career.cars) st.parts[id] = 1; }
+    }
+    save.starterV2 = 1;
+  }
+  // [uiv2] economy off: everything runs on the creative bucket. Once per save, every build from the career bucket that the
+  // creative one does not have is copied over (copied, not moved: career progress stays for when money comes back), so a
+  // career player keeps every part, tune and paint they had fitted. A car built in both: the mode the player was last in
+  // wins (career was the default), and the other bucket only fills in what it lacks.
+  mergeFree() {
+    const save = this.save; if (save.freeMerged) return;
+    const K = save.career.cars || {}, R = save.creative.cars || (save.creative.cars = {}), wasCareer = save.settings.mode !== 'creative';
+    const copy = (x) => JSON.parse(JSON.stringify(x || {}));
+    for (const [id, k] of Object.entries(K)) {
+      const r = R[id], km = (k && k.mods) || {}, has = (x) => x && (Object.keys(x.mods || {}).length || x.paint || Object.keys(x.tune || {}).length);
+      if (!has(k)) continue;
+      if (!has(r)) { R[id] = { mods: copy(km), parts: {}, paint: k.paint ? copy(k.paint) : null, paints: {}, ...(k.tune ? { tune: copy(k.tune) } : {}) }; continue; }
+      const [win, other] = wasCareer ? [copy(k), r] : [r, copy(k)];
+      R[id] = { ...other, ...win, mods: { ...(other.mods || {}), ...(win.mods || {}) }, tune: { ...(other.tune || {}), ...(win.tune || {}) }, paint: win.paint || other.paint || null, parts: {}, paints: {} };
+    }
+    save.freeMerged = 1;
   }
   // pays the welcome grant once the maps are known (game.js calls it after boot with its map list)
   welcome(maps) {
@@ -422,7 +462,7 @@ export class Career {
     }
     C.welcome = 2; C.money += sum; return sum;
   }
-  get mode() { return this.save.settings.mode === 'creative' ? 'creative' : 'career'; }
+  get mode() { return !ECONOMY_ON || this.save.settings.mode === 'creative' ? 'creative' : 'career'; }
   get creative() { return this.mode === 'creative'; }
   get money() { return this.save.career.money; }
   owns(id) { return this.creative || !!this.save.career.owned[id]; }

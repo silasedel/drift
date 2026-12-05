@@ -646,6 +646,7 @@ function applyOverrides(mat, role, entry) {
 // that material, so the new name's role prefix picks their runtime material. For parts the source model lumped into one
 // trim material: the kaiju's front lip and side skirts were modelled in its white plastic trim and become 'paint:' (they
 // follow the chosen paint). Once per loaded GLB; the geometry keeps one buffer, the mesh gets two groups.
+// [uiv2] a new name 'drop:<what>' removes those faces instead (the s13 starter's baked GT wing: a stock car by default).
 function splitParts(src, entry) {
   if (src.splitDone) return; src.splitDone = true;
   const rules = Array.isArray(entry.split) ? entry.split.slice() : [];
@@ -686,10 +687,18 @@ function splitParts(src, entry) {
     if (!moved) return;
     const out = new idx.constructor(idx.length); let n = 0; g.clearGroups();
     for (let s = 0; s < mats.length; s++) {
+      if (/^drop:/.test(mats[s].name || '')) continue;   // [uiv2] 'drop:<what>' faces leave the model (the s13's baked GT wing)
       const st = n; for (let f = 0; f < nf; f++) if (slot[f] === s) { out[n++] = idx[f * 3]; out[n++] = idx[f * 3 + 1]; out[n++] = idx[f * 3 + 2]; }
       if (n > st) g.addGroup(st, n - st, s);
     }
-    g.setIndex(new THREE.BufferAttribute(out, 1)); o.material = mats;
+    if (mats.some((m) => /^drop:/.test(m.name || ''))) {
+      // [uiv2] the dropped faces' vertices are parked inside the cabin (0, 0.3, 0) so nothing that reads raw positions (carmods.js
+      // scan: the deck a fitted wing stands on, bounding boxes) still sees them
+      const used = new Uint8Array(pos.count); for (let k = 0; k < n; k++) used[out[k]] = 1;
+      for (let i = 0; i < pos.count; i++) if (!used[i]) pos.setXYZ(i, 0, 0.3, 0);
+      pos.needsUpdate = true; g.boundingBox = null; g.boundingSphere = null;
+    }
+    g.setIndex(new THREE.BufferAttribute(out.slice(0, n), 1)); o.material = mats;
   });
 }
 

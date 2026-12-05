@@ -57,7 +57,7 @@ export const LOOKS = legacy ? {} : {
   // in through the open rim at 36 deg; the air in the ring hazes the far side blue-grey; the sky is space (no flare off a sun that is not there)
   // (visual pass) a harder, warmer sun and a dimmer, neutral fill for contrast; the haze thickens with distance so the far
   // side of the ring, 1-2.4 km away and overhead, fades into pale blue air like O'Neill-cylinder concept art
-  ring: { ...NEUTRAL, sunDir: sun(25, 36), sunIntensity: 6.6, sunColor: 0xffeedc, ambient: 1.05, hemiSky: 0xb4b6bc, hemiGround: 0x8c8274, envIntensity: 0.4,
+  ring: { ...NEUTRAL, sunDir: sun(25, 36), sunIntensity: 6.6, sunColor: 0xffeedc, ambient: 0.62, hemiSky: 0x97a0b2, hemiGround: 0x56524c, /* [ringv3] less fill: the sun through the glass carries the light, shade reads as shade */ envIntensity: 0.4,
     fogColor: 0x8794aa, fogSun: 0xe8e2d4, fogDensity: 0, fogFalloff: 0.00001, fogUniform: 0.00022, fogSunAmt: 0.35, fogSunPow: 5, fogMax: 0.7, haze: 0.55, hazeIso: 0.2, hazeFar: 380, hazeSky: 0.05, panoFull: 1, skyTop: 0x010208, skyHorizon: 0x02030a, skyBottom: 0x010208, sunGlow: 0, /* [ring5] space through the glass stays crisp black-blue: no sunlit air in front of the sky, and the star photo all round (the warm procedural lower sky showed below its 'horizon', which means nothing in a ring that turns) */ rays: 0,
     bloom: [0.32, 0.6, 1.0], bloomClamp: 24, exposure: 0.9, saturation: 1.1, contrast: 1.18, shadowTint: [0, 0, 0], /* [tells] neutral blacks (the warm lift turned space beside the far wall's top brown-black, rgb 19/13/1) */ highTint: [0.015, 0.008, -0.005], wetReflect: 0, roadWet: 0, roadGloss: 0.15,
     ae: 0.45, aeRef: 0.07, aeMin: 0.6, aeMax: 1.6, flare: 0, flareStreak: 0, flareLamps: 0.5 },
@@ -151,12 +151,19 @@ if (LOOKS.circuit) LOOKS.outback = { ...LOOKS.circuit, sunDir: sun(-60, 21), sun
   cloudOver: 0.08, cloudOverScale: 1.1, cloudOverSpeed: 0.0015, skyCloudLit: 0xfff0dc, skyCloudDark: 0xa8b0c0,
   sunIntensity: 7.4, sunColor: 0xffe0bc, ambient: 0.66, hemiSky: 0x9fb4d6, hemiGround: 0x7a6450, envIntensity: 0.4, envTint: [0.94, 0.98, 1.05], envSat: 0.7,
   fogColor: 0xc9c2b4, fogSun: 0xffd29a, fogDensity: 0.00009, fogFalloff: 0.006, fogUniform: 0.000022, fogSunAmt: 0.95, fogSunPow: 7, fogMax: 0.66, haze: 1.4, hazeIso: 0.13,
-  mist: 0.0004, mistFall: 0.03, mistBase: -40, mistColor: 0xd6c2a6, hazeNoise: 0.35, hazeNoiseScale: 30, sunRays: 1.3, rayAir: 150, skyAureole: 0.35, skyAureoleW: 7,
+  mist: 0.0002, mistFall: 0.03, mistBase: -40, mistColor: 0xd6c2a6, hazeNoise: 0.35, hazeNoiseScale: 30, sunRays: 1.3, rayAir: 150, skyAureole: 0.35, skyAureoleW: 7,   // [bgv2] mist halved: the plain below read as a pale band under the escarpment
   bloom: [0.1, 0.62, 1.1], exposure: 0.8, ae: 0.3, aeRef: 0.16, aeMin: 0.6, aeMax: 1.6, flare: 0.75, flareStreak: 0.4,
-  // [outback] graded muted (photo reference: the Flinders Ranges, the Bathurst hills in late light): less saturation and vibrance,
-  // a gentler look curve saturation, a warm but not orange highlight tint
   contrast: 1.12, saturation: 0.97, vibrance: 0.06, lookSat: 1.1, roadTone: 0.76, roadWear: 0.4, roadGloss: 0.3,
   shadowTint: [-0.002, 0.001, 0.005], highTint: [0.014, 0.006, -0.006], farShadowExtent: 380 };
+// [koora2] the user: "Things are very light. They don't look rich and realistic." Richer late-afternoon light: a stronger, warmer
+// key and a much weaker sky / bounce fill (deep shadows under the gums and on the shaded faces), a clearer, less milky dry air
+// (half the uniform haze and the isotropic veil, a lower cap), a deeper sky photo, a touch less exposure, and a look curve
+// with more contrast and colour (warm highlights, cool shadows)
+if (LOOKS.outback) Object.assign(LOOKS.outback, {
+  sunIntensity: 8.4, sunColor: 0xffd2a0, ambient: 0.4, hemiSky: 0x7d96c4, hemiGround: 0x6a4a36, envIntensity: 0.28, envTint: [0.92, 0.97, 1.08], envSat: 0.85,
+  fogColor: 0xb8ab94, fogSun: 0xffc884, fogDensity: 0.00007, fogUniform: 0.00001, fogMax: 0.5, haze: 0.85, hazeIso: 0.07, mist: 0.00015, mistColor: 0xcdb08c,
+  panoSat: 1.18, panoGain: 0.9, skyAureole: 0.3, exposure: 0.74, aeMax: 1.35,
+  contrast: 1.22, saturation: 1.08, vibrance: 0.16, lookSat: 1.16, shadowTint: [-0.008, -0.001, 0.012], highTint: [0.03, 0.012, -0.016] });
 // [atmo] Atmosphere pass, every map. The volumetric haze pass (photoreal.js) now also scatters sunlight in a low mist layer
 // (atmos.js mist / mistFall / mistBase / mistColor: valley mist, sea fog, low cloud lying below the road) and, on high / ultra,
 // through drifting density (hazeNoise, hazeNoiseScale m, hazeWind m/s): shafts break into banks and wisps instead of an even
@@ -244,7 +251,7 @@ const PHOTO = {
     roadWear: 0.18, fogFromSky: 1.0, probeSat: 0.4, probeGain: 0.8, fogMax: 0.72,
     fogStrip: true, fogSkyFar: [4200, 8600], skyHazeBand: 2.4 },   // [sak] far fog and the sky's horizon from one blurred strip of the photo's horizon; full haze at the far clip   // the far plain and sea fade into the photo's own horizon colours; car paint keeps its colour
   harbor: { roadWear: 0.6 },
-  city: { roadWear: 0.5, mist: 0.0004, halo: 0.26, panoGain: 0.72, panoSat: 0.6 },   // [cityv2] the light-pollution band duller and browner (it read as a red sunset over downtown)
+  city: { roadWear: 0.5, mist: 0.0004, halo: 0.26, haloSprite: [10, 0.55], panoGain: 0.72, panoSat: 0.6 },   // [cityv2] the light-pollution band duller and browner (it read as a red sunset over downtown)
 };
 for (const k in PHOTO) if (LOOKS[k]) Object.assign(LOOKS[k], PHOTO[k]);
 // [gapC] shade that keeps its color. Skyreach Valley: the canyon shade went flat gray (sky fill desaturated, gray mist, weak
@@ -282,8 +289,11 @@ for (const k in POLISH_GRADE) if (LOOKS[k]) Object.assign(LOOKS[k], POLISH_GRADE
 if (!legacy) LOOKS.highland = { ...NEUTRAL, sunDir: sun(8, 27), sunIntensity: 5.6, sunColor: 0xffe4c0, ambient: 0.95, hemiSky: 0x93a2b6, hemiGround: 0x5a4a3e, envIntensity: 0.5,
   envTint: [0.93, 0.98, 1.05], envSat: 0.5, panoYaw: 0, panoLift: 0, panoSat: 0.95, panoGain: 0.78, panoDrift: 0.0002, sunOverPano: 0.5, sunOverGlow: 0.6,
   cloudOver: 0.5, cloudOverScale: 1.3, cloudOverSpeed: 0.006, skyCloudLit: 0xf2ece4, skyCloudDark: 0x5c6472, skyAureole: 0.4, skyAureoleW: 9,
-  fogColor: 0x76859a, fogSun: 0xdcd2c0, fogDensity: 0.00014, fogFalloff: 0.006, fogUniform: 0.00004, fogSunAmt: 1.1, fogSunPow: 7, fogMax: 0.7,
-  mist: 0.0012, mistFall: 0.03, mistBase: -30, mistColor: 0x9aa6b2, haze: 1.5, hazeIso: 0.16, hazeNoise: 0.5, hazeNoiseScale: 30, hazeWind: [1.4, 0.5],
+  // [bgv2] thinner air over the loch: the far shore 2-3 km across was ~60 % fog (a flat beige glaze; even a black hill read as
+  // sand toward the sun), now ~30 %; the sun's haze neutral grey-white like the sky round the sun (it was cream, the sky is not)
+  fogColor: 0x76859a, fogSun: 0xd4d3cd, fogDensity: 0.00007, fogFalloff: 0.006, fogUniform: 0.00003, fogSunAmt: 1.0, fogSunPow: 7, fogMax: 0.7,
+  mist: 0.00015, mistFall: 0.03, mistBase: -30, mistColor: 0x949fab,
+  haze: 1.5, hazeIso: 0.16, hazeNoise: 0.5, hazeNoiseScale: 30, hazeWind: [1.4, 0.5],
   sunRays: 1.9, rayAir: 220, bloom: [0.1, 0.7, 1.0], bloomClamp: 14, flare: 0.5, flareStreak: 0.4,
   exposure: 0.8, ae: 0.35, aeRef: 0.12, aeMin: 0.6, aeMax: 1.7, contrast: 1.15, saturation: 0.96, vibrance: 0.08, lookSat: 1.1,
   shadowTint: [-0.003, 0.0, 0.008], highTint: [0.01, 0.006, -0.002], whiteBalance: [0.97, 0.99, 1.04], roadWear: 0.45, roadTone: 0.66, roadGloss: 0.55, roadWet: 0.4, sharpen: 0.14,

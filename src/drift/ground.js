@@ -154,9 +154,10 @@ GROUND.outback = { ...GROUND.valley,
   // and grey-brown rubble below them; red shows on the cuts and eroded banks (rock / scree on the steep ground) only
   sets: ['koora_cliff', 'koora_scree', 'gold_grass', 'verge', 'desert_gravel', 'forest_floor'],
   tile: [8, 3.4, 2.8, 3.4, 2.4, 3.0],
-  tint: [[1.03, 0.95, 0.88], [1.04, 0.9, 0.8], [1.03, 0.99, 0.86], [1.02, 0.9, 0.78], [1.0, 0.95, 0.9], [0.86, 0.82, 0.76]],
-  // large, soft macro drift only (bleached / a shade darker and greyer), patches of bare earth kept thin
-  varA: [1.06, 1.03, 0.95], varB: [0.88, 0.86, 0.8], rockLo: 0.42, rockHi: 0.6, scree: 0.7, alt: 0.42, shoulder: [1.1, 1.3], litter: 0.75, normal: 1.35, wet: 0, water: undefined,
+  // [koora2] richer (the user: "very light"): ochre-red cuts and rubble, deep golden cured grass, red-brown bare earth, darker litter
+  tint: [[0.98, 0.82, 0.7], [1.0, 0.78, 0.64], [0.96, 0.88, 0.64], [1.02, 0.76, 0.58], [0.94, 0.82, 0.7], [0.74, 0.64, 0.54]],
+  // large, soft macro drift (bleached straw / a darker, redder shade), patches of bare earth kept thin
+  varA: [1.06, 1.02, 0.9], varB: [0.8, 0.72, 0.64], rockLo: 0.42, rockHi: 0.6, scree: 0.7, alt: 0.42, shoulder: [1.1, 1.3], litter: 0.75, normal: 1.35, wet: 0, water: undefined,
   shape: { band: 9, benchGrade: 0.5, benchShare: 0.5, banded: 0.35, warp: 30, tilt: 0.03, flute: 0.8, fluteGap: 8, gully: 4, steepLo: 0.45, steepHi: 0.9, rough: 0.35 } };
 LAYERS.outback = LAYERS.redrock; REAL_PAL.outback = REAL_PAL.redrock;
 // [highland] Highland Pass: tawny moor grass, heather on the slopes and in drifts, lichen-grey gneiss on the crags and cuts, grey

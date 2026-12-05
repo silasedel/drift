@@ -3,7 +3,7 @@
 // keyboard / gamepad / touch work as everywhere else. All state lives in game.career (career.js); this file only draws it.
 import './shop.css';
 import { h, esc, num, clamp, ICON } from './pedals.js';
-import { CATS, SLOTS, PART, partsFor, partPrice, stockText, carPrice, FINISHES, PALETTE, paintCost, factoryPaint, paintKey, infoFor, TUNES, tuneDefaults } from '../career.js';
+import { ECONOMY_ON, CATS, SLOTS, PART, partsFor, partPrice, stockText, carPrice, FINISHES, PALETTE, paintCost, factoryPaint, paintKey, infoFor, TUNES, tuneDefaults } from '../career.js';
 const PLAY = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l12.5-7.5z"/></svg>';
 const SOUND_SLOTS = new Set(['swap', 'intake', 'exhaust', 'ecu', 'cams', 'build', 'fi']);   // parts with a voice: a preview button
 
@@ -18,7 +18,7 @@ const STAT_ROWS = [['speed', 'SPEED'], ['accel', 'ACCELERATION'], ['control', 'C
 // ---------------------------------------------------------------------------------------------- money chip
 /** the balance in a page head (career) or the CREATIVE badge; every chip on screen is refreshed by refreshMoney() */
 export function moneyChip(M, parent, cls = '') {
-  const C = M.g.career; if (!C) return null;
+  const C = M.g.career; if (!C || !ECONOMY_ON) return null;   // [uiv2] no money for now: no balance, no CREATIVE badge
   const el = h('div', 'fm-money ' + cls, parent);
   el._draw = () => { el.classList.toggle('creative', C.creative); el.innerHTML = C.creative ? '<i>∞</i><b>CREATIVE</b>' : `<i>$</i><b>${num(C.money)}</b>`; };
   el._draw(); return el;
@@ -127,7 +127,7 @@ export function modShopPage(M) {
   // [career] the build so far: parts fitted, money spent on this car, power to weight, and the TUNING page and a sound check
   const drawSum = () => {
     const ins = inst(), f = now(), n = Object.keys(ins).length, pw = f.real.kg ? Math.round(f.real.hp / f.real.kg * 1000) : 0;
-    sum.innerHTML = `<div class="sh-sum-f"><div><span>PARTS</span><b>${n}</b></div><div><span>SPENT</span><b>${C.creative ? '–' : money(C.spentOn(id))}</b></div><div><span>HP / TONNE</span><b>${pw}</b></div></div>`;
+    sum.innerHTML = `<div class="sh-sum-f"><div><span>PARTS</span><b>${n}</b></div>${ECONOMY_ON ? `<div><span>SPENT</span><b>${C.creative ? '–' : money(C.spentOn(id))}</b></div>` : `<div><span>POWER</span><b>${Math.round(f.real.hp || 0)} HP</b></div>`}<div><span>HP / TONNE</span><b>${pw}</b></div></div>`;
     const bx = h('div', 'sh-sum-b', sum);
     const tb = M.b(bx, 'TUNING', () => M.push(() => tunePage(M)), 'sh-tuneb'); tb.classList.toggle('off', !n); tb._key = 'tune';
     const hb = M.b(bx, PLAY + 'HEAR IT', () => { g.previewRev(null); }, 'sh-hear'); hb._key = 'hear';
@@ -218,7 +218,7 @@ export function paintShopPage(M) {
     foot.querySelector('.ps-sel i').style.setProperty('--c', sel.hex);
     foot.querySelector('.ps-sel b').textContent = nameOf(sel.hex).toUpperCase();
     foot.querySelector('.ps-sel span').textContent = (FINISHES.find((f) => f[0] === sel.finish) || [0, sel.finish])[1];
-    foot.querySelector('.ps-price').innerHTML = worn ? `${CHECK}ON THE CAR` : C.creative ? 'FREE' : owned ? `${CHECK}OWNED` : money(c);
+    foot.querySelector('.ps-price').innerHTML = worn ? `${CHECK}ON THE CAR` : C.creative ? (ECONOMY_ON ? 'FREE' : '') : owned ? `${CHECK}OWNED` : money(c);
     go.querySelector('span').textContent = worn ? 'ON THE CAR' : C.creative || owned ? 'APPLY' : `BUY ${money(c)}`;
     go.classList.toggle('poor', !C.creative && !owned && C.money < c);
     for (const sw of right.querySelectorAll('.ps-sw')) { sw.classList.toggle('on', sw._hex === sel.hex); sw.classList.toggle('own', C.ownsPaint(car, sw._hex, sel.finish)); }
@@ -254,7 +254,7 @@ export function paintShopPage(M) {
 // ---------------------------------------------------------------------------------------------- results
 /** the EARNINGS card on the results screen (career: the run's pay, counting up; creative: a note) */
 export function resultsPay(M, parent, r, before) {
-  const P = r && r.pay; if (!P) return null;
+  const P = r && r.pay; if (!P || !ECONOMY_ON) return null;   // [uiv2] no earnings card while the economy is off
   if (P.creative) { const el = h('div', 'rs-pay creative'); parent.insertBefore(el, before || null); el.innerHTML = '<div class="k">CREATIVE MODE</div><p>No money in creative: everything is unlocked.</p>'; return el; }
   const el = h('div', 'rs-pay'); parent.insertBefore(el, before || null);
   el.innerHTML = `<div class="k">EARNINGS</div>${P.lines.length ? P.lines.map(([l, v]) => `<div class="ln"><span>${esc(l)}</span><b>+${money(v)}</b></div>`).join('') : '<div class="ln none"><span>NO LAPS TIMED</span><b>$0</b></div>'}
@@ -272,7 +272,7 @@ export function resultsPay(M, parent, r, before) {
 // ---------------------------------------------------------------------------------------------- settings
 /** Settings → GAME MODE: career / creative, and a cheat-code box */
 export function settingsMode(M, box, seg, sec) {
-  const g = M.g, C = g.career; if (!C) return;
+  const g = M.g, C = g.career; if (!C || !ECONOMY_ON) return;   // [uiv2] no CAREER / CREATIVE toggle and no (money) cheat box
   sec('GAME MODE');
   seg('Mode', '', 'mode', [['career', 'CAREER'], ['creative', 'CREATIVE']], 'career', (v) => { g.setMode(v); refreshMoney(M); });
   const r = h('div', 'st-row st-cheat', box, '<label>Cheat code</label>');

@@ -400,7 +400,7 @@ export async function dressDistrict(level, A, ctx) {
     const FH = FHof(style, seed), bay = BAYof(style, seed), col = palFor(style, seed);
     const lit = style === 0 || style === 1 || style === 3 ? 0.16 + hash(seed * 5) * 0.2 : style === 6 ? 1 : 0.3 + hash(seed * 5) * 0.25;
     const shops = style !== 6 && floors <= 10 && hash(seed * 7) < 0.8 ? 1 : 0, cool = style === 0 || style === 3 ? 0.55 : style === 4 ? 0.35 : 0.2;
-    const gH = shops ? Math.max(4.4, FH * 1.3) : 0, topM = style === 5 ? 2.6 : style === 2 ? 1.8 : 1.1, H = gH + floors * FH + topM;
+    const gH = shops ? (style === 5 || style === 0 ? Math.max(6.2, FH * 1.55) : Math.max(4.4, FH * 1.3)) : 0, topM = style === 5 ? 2.6 : style === 2 ? 1.8 : 1.1, H = gH + floors * FH + topM;
     const yawF = GY, stone = palFor(5, seed * 1.3);
     if (H > 48 && big > 30) {   // podium and a set-back tower (and a crown on the tallest)
       const pStyle = style === 0 ? (hash(seed * 3.3) < 0.5 ? 5 : 1) : style, pFH = FHof(pStyle, seed), pH = gH + pFH * (2 + Math.floor(hash(seed * 9) * 3)) + 1.1;
@@ -440,7 +440,12 @@ export async function dressDistrict(level, A, ctx) {
     if (!lowOnly && dr < 260 && (style === 2 || style === 5)) {   // [cityv2] a fire escape / a blade sign on the street front
       const fyaw = Math.atan2(G.a[0] * outN[0] + G.b[0] * outN[1], G.a[1] * outN[0] + G.b[1] * outN[1]), alongU = Math.abs(outN[1]) > 0.5, fw = alongU ? w : d, fd = alongU ? d : w;
       if (style === 2 && hash(seed * 31) < 0.6) fireEscape(x, y, z, fyaw, fw, fd, style, FH, bay, gH, Math.floor((H - topM - gH) / FH + 0.02), seed);
+      if (dr < 170) relief(x, y, z, fyaw, fw, fd, style, FH, bay, gH, H, topM, Math.floor((H - topM - gH) / FH + 0.02), seed, col);
       if (H > 16 && hash(seed * 33) < 0.3) blade(x, y, z, fyaw, fw, fd, gH, H, seed);
+    }
+    if (!lowOnly && dr < 170 && (style === 1 || style === 3 || style === 4)) {   // [cityv2] relief on the other near fronts too (balconies, parapets, AC units)
+      const fyaw = Math.atan2(G.a[0] * outN[0] + G.b[0] * outN[1], G.a[1] * outN[0] + G.b[1] * outN[1]), alongU = Math.abs(outN[1]) > 0.5;
+      relief(x, y, z, fyaw, alongU ? w : d, alongU ? d : w, style, FH, bay, gH, H, topM, Math.floor((H - topM - gH) / FH + 0.02), seed, col);
     }
     if (!lowOnly && dr < 320 && dr > 20 && H < 22 && Math.min(w, d) >= 15 && style !== 0 && style !== 6 && hash(seed * 43) < 0.16) {   // [cityv2] a rooftop billboard facing the street
       const fyaw = Math.atan2(G.a[0] * outN[0] + G.b[0] * outN[1], G.a[1] * outN[0] + G.b[1] * outN[1]), fd = Math.abs(outN[1]) > 0.5 ? d : w, fw = Math.abs(outN[1]) > 0.5 ? w : d;
@@ -454,7 +459,7 @@ export async function dressDistrict(level, A, ctx) {
   const procFront = (x, y, z, w, d, yaw, seed, force = -1) => {
     const r = hash(seed * 1.37), style = force >= 0 ? force : [5, 5, 2, 2, 2, 4, 1, 5, 2, 3][Math.floor(hash(seed * 2.1) * 10)];
     const floors = style === 6 ? 4 + Math.floor(r * 2) : style === 4 ? 1 + Math.floor(r * 3) : 3 + Math.floor(r * r * 10), FH = FHof(style, seed), bay = BAYof(style, seed), col = palFor(style, seed);
-    const gH = style === 6 ? 0 : Math.max(4.4, FH * 1.3), topM = style === 5 ? 2.6 : style === 2 ? 1.8 : 1.1, H = gH + floors * FH + topM, stone = palFor(5, seed * 1.3);
+    const gH = style === 6 ? 0 : style === 5 ? Math.max(6.2, FH * 1.55) : Math.max(4.4, FH * 1.3), topM = style === 5 ? 2.6 : style === 2 ? 1.8 : 1.1, H = gH + floors * FH + topM, stone = palFor(5, seed * 1.3);
     const lit = style === 1 || style === 3 ? 0.18 + hash(seed * 5) * 0.2 : 0.3 + hash(seed * 5) * 0.25;
     fac.push([x, y, z, w, H, d, yaw, style, seed, FH, bay, col, style === 6 ? 1 : lit, style === 6 ? 0 : 1, style === 4 ? 0.35 : 0.2, 0]);
     if (style === 5) { trim(x, y + H - 0.7, z, w, 1.25, d, 0.75, seed, stone, true, yaw); trim(x, y + gH - 0.1, z, w, 0.5, d, 0.2, seed + 1, stone, false, yaw); }
@@ -464,6 +469,7 @@ export async function dressDistrict(level, A, ctx) {
     stats.front = (stats.front || 0) + 1;
     const nFl = Math.floor((H - topM - gH) / FH + 0.02);
     if (style === 2 && hash(seed * 31) < 0.7) fireEscape(x, y, z, yaw, w, d, style, FH, bay, gH, nFl, seed);
+    relief(x, y, z, yaw, w, d, style, FH, bay, gH, H, topM, nFl, seed, col);
     if ((style === 5 || style === 2) && H > 16 && hash(seed * 33) < 0.55) blade(x, y, z, yaw, w, d, gH, H, seed);
     if (H < 20 && w >= 15 && d >= 10 && style !== 6 && hash(seed * 43) < 0.45) boards.push({ x: x - Math.sin(yaw) * (d / 2 - 3.5), y: y + H, z: z - Math.cos(yaw) * (d / 2 - 3.5), yaw, w: Math.min(14.6, w - 1) });   // [cityv2] a rooftop billboard over the street
     return { H, style, FH, gH, bay };
@@ -494,6 +500,43 @@ export async function dressDistrict(level, A, ctx) {
     for (const o of [-0.22, 0.22]) steel.push([lx + ax * o, ly - 0.75, lz + az * o, 0.05, 1.5, 0.05, yaw, 0]);
     for (let r = 0; r < 5; r++) steel.push([lx, ly - 1.4 + r * 0.3, lz, 0.44, 0.03, 0.03, yaw, 0]);
     stats.escapes = (stats.escapes || 0) + 1;
+  }
+  // [cityv2] round 2: geometric relief on the fronts near the route, so the walls are not flat boxes. All of it in the facade
+  // draw (styles 9-11: plain stone / brick / concrete in the building's own tint) or the fire-escape steel and roof-plant
+  // draws, aligned to the shader's bay grid:
+  //   stone blocks: piers projecting 0.3 m at every other bay line from the base to the frieze, string courses every third floor
+  //   brick lofts: string courses, a stepped parapet over the front on the low ones, window AC units in some windows
+  //   concrete / stucco: balconies (slab, three-rail steel railing) on some bay pairs of the residential fronts, AC units, parapets
+  function relief(x, y, z, yaw, w, d, style, FH, BW, gH, H, topM, nFl, seed, col) {
+    if (nFl < 1 || w < 8) return;
+    const PIER = Math.min(style === 5 ? 1.2 : 0.75, w * 0.08), Wi = w - 2 * PIER, nb = Math.max(1, Math.floor(Wi / BW + 0.5)), bw = Wi / nb;
+    const ax = Math.cos(yaw), az = -Math.sin(yaw), nx = Math.sin(yaw), nz = Math.cos(yaw), at = (u, n) => [x + ax * u + nx * (d / 2 + n), z + az * u + nz * (d / 2 + n)];
+    const rel = (u, n, y0, sx, sy, sz, st) => { const [px, pz] = at(u, n); fac.push([px, y0, pz, sx, sy, sz, yaw, st, seed, FH, BW, col, 0, 0, 0, 0]); stats.relief = (stats.relief || 0) + 1; };
+    const yTop = y + H - topM;
+    if (style === 5) for (let j = 2; j <= nb - 2; j += 2) rel(-w / 2 + PIER + bw * j, 0.15, y + gH, bw * 0.24, yTop - (y + gH), 0.3, 9);
+    if (style === 5 || style === 2) for (let k = 3; k < nFl - 1; k += 3) trim(x, y + gH + k * FH - 0.14, z, w, 0.24, d, 0.12, seed + k, style === 5 ? col : palFor(5, seed * 1.3), false, yaw);
+    if ((style === 2 || style === 4) && H < 26 && hash(seed * 47) < 0.6) {   // a stepped parapet over the middle of the front, its coping
+      const pw = w * (0.3 + hash(seed * 48) * 0.2), ph = 1.0 + hash(seed * 49) * 1.0;
+      rel(0, -0.22, y + H - 0.1, pw, ph, 0.44, style === 2 ? 10 : 11);
+      const [cx, cz] = at(0, -0.22); fac.push([cx, y + H - 0.1 + ph - 0.05, cz, pw + 0.16, 0.18, 0.6, yaw, 7, seed, 0, 0, palFor(1, seed * 2.9), 0, 0, 0, 0]);
+    }
+    if ((style === 1 || style === 3 || style === 4) && nFl >= 3 && hash(seed * 51) < 0.55) {   // balconies on bay pairs
+      for (let L = 0; L < nFl; L++) for (let j = 0; j + 2 <= nb; j += 2) {
+        if (hash(seed * 53 + L * 7.1 + j * 3.3) > 0.55) continue;
+        const u = -w / 2 + PIER + bw * (j + 1), fy = y + gH + L * FH, bwid = 2 * bw - 0.4;
+        rel(u, 0.65, fy - 0.2, bwid, 0.2, 1.3, 11);
+        for (const hgt of [0.35, 0.7, 1.02]) { const [px, pz] = at(u, 1.27); steel.push([px, fy + hgt, pz, bwid, 0.04, 0.04, yaw, 0]); }
+        for (const sd of [-1, 1]) { let [px, pz] = at(u + sd * bwid / 2, 0.65); steel.push([px, fy + 1.02, pz, 0.04, 0.04, 1.25, yaw, 0]); [px, pz] = at(u + sd * bwid / 2, 1.27); steel.push([px, fy + 0.5, pz, 0.04, 1.0, 0.04, yaw, 0]); }
+      }
+    }
+    if (style === 2 || style === 4) {   // window AC units, sitting on the sills
+      const Rz = style === 2 ? 0.2 : 0.3;
+      for (let L = 0; L < nFl; L++) for (let k = 0; k < nb; k++) {
+        if (hash(seed * 57 + L * 13.7 + k * 5.9) > 0.08) continue;
+        const u = -w / 2 + PIER + bw * (k + 0.5) + (style === 2 ? bw * 0.18 : 0), [px, pz] = at(u, 0.24);
+        roofBox.push([px, y + gH + L * FH + Rz * FH + 0.24, pz, 0.66, 0.44, 0.56, yaw, hash(k + L) < 0.5 ? 0xbab8b0 : 0x9a9890]);
+      }
+    }
   }
   // [cityv2] Broadway's vertical blade signs: a tall double-faced sign off a corner of the front, hotel or theatre names in
   // neon letters stacked down it, a chaser-bulb border (canvas atlas, one draw)
@@ -573,7 +616,7 @@ export async function dressDistrict(level, A, ctx) {
           if (R.anyUV(u0 + 0.3, u1 - 0.3, v0 + 0.3, v1 - 0.3, NOBLD | BLD | LAND | DECK)) continue;
           // a library building that fits the parcel (near the route), else a procedural one filling it
           const yawOut = Math.atan2(G.a[0] * S.out[0] + G.b[0] * S.out[1], G.a[1] * S.out[0] + G.b[1] * S.out[1]);
-          const m = dr < 120 && hash(ps * 4.1) < 0.15 ? libFit(ff, dd, ps * 2.7) : null;   // [cityv2] (was 0.4: the library's plain offices read generic)
+          const m = dr < 120 && hash(ps * 4.1) < 0.0 ? libFit(ff, dd, ps * 2.7) : null;   // [cityv2] round 2: none (was 0.4, then 0.15: the library's plain offices read generic)
           if (m) {
             const sc = Math.min(1.08, (ff - 0.4) / m.w, (dd + 2) / m.d), fu = (m.w * sc) / 2, fd = (m.d * sc) / 2;
             const cu = pA[0] + S.t[0] * fu + S.n[0] * fd, cv = pA[1] + S.t[1] * fu + S.n[1] * fd, [x, z] = uv2w(cu, cv);

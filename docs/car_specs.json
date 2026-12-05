@@ -735,7 +735,8 @@
       "tireR": "205/60R15",
       "tireCompound": "summer radial (est)",
       "drivetrain": "RWD",
-      "diff": "viscous LSD",
+      "diff": "1.5-way clutch-type LSD (the game's starter: a stock street car with a used-market LSD; the factory fitted a viscous LSD)",
+      "starterNote": "[uiv2] the starter is a stock street 180SX: no angle kit, stock rack; the game's manifest runs a tired SR20DET at 140 kW / 258 Nm (factory 151 / 275)",
       "gearbox": {
         "type": "5MT",
         "ratios": [
@@ -749,7 +750,6 @@
         "note": "final est"
       },
       "steerLockDeg": 44.4,
-      "angleKitDeg": 52,
       "steerLockOuterDeg": 31.8,
       "steeringRatio": 15.0,
       "lockToLockTurns": 3.15,

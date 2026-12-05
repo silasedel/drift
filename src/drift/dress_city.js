@@ -25,8 +25,8 @@ const STREET = [
   { name: 'bld_off4', w: 32.0, d: 31.4, yaw: 0, glass: 0.16, k: 3, wall: false },
   { name: 'bld_off6', w: 32.0, d: 33.3, yaw: 0, glass: 0.16, k: 2, wall: false },
   { name: 'bld_off9', w: 36.1, d: 15.1, yaw: Math.PI / 2, glass: 0.3, k: 2, wall: false },
-  { name: 'bld_off7', w: 43.2, d: 43.2, yaw: 0, glass: 0.14, k: 2 },
-  { name: 'bld_b28', w: 31.3, d: 23.6, yaw: 0, glass: 0.1, k: 1 },
+  { name: 'bld_off7', w: 43.2, d: 43.2, yaw: 0, glass: 0.14, k: 2, wall: false },   // [cityv2] round 2
+  { name: 'bld_b28', w: 31.3, d: 23.6, yaw: 0, glass: 0.1, k: 1, wall: false },   // [cityv2] round 2
   { name: 'bld_sf6', w: 9.0, d: 12.3, yaw: 0, glass: 0.12, k: 2 },
   { name: 'bld_off5', w: 65.5, d: 56.6, yaw: 0, glass: 0.14, k: 1, wall: false },
   { name: 'bld_b23', w: 19.2, d: 21.9, yaw: 0, glass: 0.2, k: 2, wall: false },
@@ -230,8 +230,10 @@ function lampCones(level, list) {
   const n = list.length, im = new THREE.InstancedMesh(geo, null, n), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), S = new THREE.Vector3(), C = new THREE.Color();
   list.forEach((c, i) => { const h = c[3] - 0.25, r = c[5] ? h * 0.42 : h * 0.62; M.compose(V.set(c[0], c[1] - 0.25, c[2]), Q.identity(), S.set(r, h, r)); im.setMatrixAt(i, M); im.setColorAt(i, C.set(c[4])); });
   const mat = new THREE.ShaderMaterial({
-    uniforms: { uGain: { value: 0.15 },   // [cityv2] 0.22: the cones and the halo together read as fog; downtown LA's air is clear
-    uNear: { value: 3.0 }, uFar: { value: 260 } },
+    // [cityv2] round 2: the cones were the orange fog wall down every street (bisected with dev/cityv2_haze2.js: hiding the
+    // cones and head glows alone cleared the far street; fog, mist, bloom and the post halo changed little). Edge-on, dozens of
+    // additive cones stacked into a wall. A clear dry LA night shows a faint cone under a head close by, nothing far off.
+    uniforms: { uGain: { value: 0.07 }, uNear: { value: 3.0 }, uFar: { value: 70 } },
     vertexShader: /* glsl */`
       varying float vT; varying vec3 vCol; varying float vRim; varying float vFade;
       uniform float uNear, uFar;
@@ -612,7 +614,9 @@ export async function dressCity(level, A) {
   // [city2] the district: grid streets, blocks, buildings, lots, parks, the hill over the tunnel, the ramp's walls, the viaduct deck
   {
     const lib = STREET.filter((b) => b.w && !/PROC|PARKING|SHOPS|bld_b23|bld_motel|bld_gas|bld_sf6|bld_diner/.test(b.name) && b.d < 50)   // (the heaviest models stay on the route's own street).map((b) => ({ name: b.name, w: b.yaw ? b.d : b.w, d: b.yaw ? b.w : b.d, yaw: b.yaw }));
-    const towersLib = A && A.propInfo ? SKY.filter((q) => /^(tower_slim|tower_glass|tower_dark|bld_off11|bld_concrete)$/.test(q.name)).map((q) => { const i = A.propInfo(q.name); return i ? { name: q.name, w: i.size[0], d: i.size[2] } : null; }).filter(Boolean) : [];
+    // [cityv2] round 2: no library towers in the district any more (their baked daytime facades read flat at night next to the
+    // procedural blocks); the core blocks get procedural towers with set-backs and crowns instead
+    const towersLib = false && A && A.propInfo ? SKY.filter((q) => /^(tower_slim|tower_glass|tower_dark|bld_off11|bld_concrete)$/.test(q.name)).map((q) => { const i = A.propInfo(q.name); return i ? { name: q.name, w: i.size[0], d: i.size[2] } : null; }).filter(Boolean) : [];
     const rampArc = tag('ramp').find((g) => g.seg && Math.abs(g.seg.turn) > 200); let loop = null;
     if (rampArc) { for (const sd of [-1, 1]) { const cs = []; for (let s = rampArc.s0 + 10; s < rampArc.s1 - 10; s += 8) { const p = P(s, sd * 48); cs.push([p.x, p.z]); } const mx = cs.reduce((a, c) => a + c[0], 0) / cs.length, mz = cs.reduce((a, c) => a + c[1], 0) / cs.length, sp = cs.reduce((a, c) => a + Math.hypot(c[0] - mx, c[1] - mz), 0) / cs.length; if (!loop || sp < loop.sp) loop = { x: mx, z: mz, r: 48 - E(rampArc.s0 + 50) - 6.5, sp }; } }
     const vd = tag('viaduct')[0], vm = vd ? P((vd.s0 + vd.s1) / 2, 0) : null, cx = (tr.px[road.iMin] + tr.px[road.iMax]) / 2, cz = (tr.pz[road.iMin] + tr.pz[road.iMax]) / 2;
