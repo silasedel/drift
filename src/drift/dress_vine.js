@@ -58,6 +58,7 @@ function kept(K, x, z, pad = 0) {
   for (const d of K.discs) if ((x - d.x) ** 2 + (z - d.z) ** 2 < (d.r + pad) ** 2) return d.kind;
   for (const s of K.strips) { const dx = x - s.x, dz = z - s.z, a = dx * Math.sin(s.h) + dz * Math.cos(s.h), b = -dx * Math.cos(s.h) + dz * Math.sin(s.h); if (Math.abs(a) < s.half + pad && Math.abs(b) < s.len) return s.kind; }
   for (const f of K.farms || []) if ((x - f.x) ** 2 + (z - f.z) ** 2 < (f.r + pad) ** 2) return 'farm';
+  if (K.trackCells && K.trackCells.has(Math.floor(x / 10) + ',' + Math.floor(z / 10))) return 'track';
   return null;
 }
 
@@ -367,11 +368,34 @@ export async function dressVine(level, A) {
       farmSpots.push({ x: p.x, z: p.z, yaw: hash(k * 9.9 + side) * Math.PI, s, k });
     }
   }
+  // [vine2] hill farms: the big slopes seen from the road (the hill right of the borgo exit, the valley sides) were bare.
+  // A casale on a stone terrace part way up, 160-420 m out, with a cypress-lined track zig-zagging down (below)
+  for (let s = road.sStart, k = 500; s < road.sFinish; s += 190, k++) for (const side of [-1, 1]) {
+    if (hash(k * 2.3 + side) < 0.35 || farmSpots.filter((f) => f.hill).length >= 9) continue;
+    const p = P(s + (hash(k * 1.9) - 0.5) * 90, side * (E(s) + 160 + hash(k * 4.7 + side) * 260));
+    if (clr(p.x, p.z, 200) < 140 || kept(K, p.x, p.z, 40)) continue;
+    terrain.normal(p.x, p.z, _v, 14); if (_v.y < 0.88 || _v.y > 0.965) continue;
+    if (farmSpots.some((f) => Math.hypot(f.x - p.x, f.z - p.z) < 160)) continue;
+    farmSpots.push({ x: p.x, z: p.z, yaw: Math.atan2(_v.x, _v.z) + Math.PI / 2, s, k, hill: true, fall: [_v.x, _v.z] });   // the long side along the contour
+  }
+  K.trackCells = new Set();   // [vine2] the hill tracks' ground (10 m cells): no vine rows or olives across them
+  for (const f of farmSpots) if (f.hill) {
+    let x = f.x, z = f.z; const path = [[x, z]];
+    for (let leg = 0; leg < 6; leg++) {
+      terrain.normal(x, z, _v, 10); const fl = Math.hypot(_v.x, _v.z) || 1, dx = _v.x / fl, dz = _v.z / fl, a = (leg % 2 ? 1 : -1) * 0.95, c = Math.cos(a), sn = Math.sin(a);
+      const ux = dx * c - dz * sn, uz = dx * sn + dz * c, L = 24 + hash(f.k * 3 + leg) * 14;
+      let ok = true; for (let t = 4; t <= L; t += 4) { const px = x + ux * t, pz = z + uz * t; if (clr(px, pz, 60) < 40 || kept(K, px, pz, 2)) { ok = false; break; } path.push([px, pz]); }
+      if (!ok) break; x = path[path.length - 1][0]; z = path[path.length - 1][1];
+    }
+    f.path = path;
+    for (const [px, pz] of path) K.trackCells.add(Math.floor(px / 10) + ',' + Math.floor(pz / 10));
+  }
   // the estate: the nearest good spot to the start straight gets the cellar barrels out front
   const estate = farmSpots.reduce((b, f) => (!b || Math.abs(f.s - road.sStart - 250) < Math.abs(b.s - road.sStart - 250) ? f : b), null);
   const barrels = [];
   for (const f of farmSpots) {
-    const { x, z, yaw } = f, gy = H(x, z) - 0.3, w = 15 + hash(f.k) * 6, d = 9.5 + hash(f.k + 1) * 2, h = 7 + hash(f.k + 2) * 2.5, stone = hash(f.k + 3) < 0.55;
+    const { x, z, yaw } = f, gy = H(x, z) + (f.hill ? 0.6 : -0.3), w = 15 + hash(f.k) * 6, d = 9.5 + hash(f.k + 1) * 2, h = 7 + hash(f.k + 2) * 2.5, stone = hash(f.k + 3) < 0.55;
+    if (f.hill) walls.box(x, z, gy - 10, gy - 0.25, w + 12, d + 9, yaw, 2.2, [0.86, 0.8, 0.7], true);   // [vine2] the terrace the hill farm stands on (a dry-stone platform cut into the slope)
     const M = stone ? walls : plaster, col = stone ? [0.95, 0.9, 0.82] : [[1.0, 0.84, 0.62], [0.98, 0.8, 0.64], [1.0, 0.9, 0.72]][f.k % 3];
     M.box(x, z, gy - 2.5, gy + h, w, d, yaw, stone ? 2.2 : 3, col, false);
     M.box(x, z, gy - 2.5, gy + 0.8, w + 0.14, d + 0.14, yaw, stone ? 2.2 : 3, [col[0] * 0.72, col[1] * 0.7, col[2] * 0.68], true, gy - 0.3);   // [artd] a darker plinth
@@ -422,7 +446,7 @@ export async function dressVine(level, A) {
   const [soilT, grassT, dryT] = await Promise.all(['vine_soil', 'grass', 'grass_dry'].map((n) => A.loadTexSet(n).catch(() => null)));
   for (const T of [soilT, grassT, dryT]) if (T) T.map.wrapS = T.map.wrapT = THREE.RepeatWrapping;
   const groundMat = soilT && grassT && dryT ? rowGroundMaterial(terrain, soilT, grassT, dryT, 0.033, 0.279) : drapeMaterial(terrain, { map: leafTex, color: 0xe2dccc }, 0.04); groundMat.name = 'vine:rows-ground';   // [vine2] real soil and grass, not the atlas's painted stripes
-  const vineItems = [], oliveItems = [], cypItems = [], bales = [], rowEnds = [];
+  const vineItems = [], oliveItems = [], cypItems = [], bales = [], rowEnds = [], hedge = [], fieldPlow = new Mesher(), fieldStub = new Mesher();   // [vine2] fields and hedgerows
   const reach = 520 * Math.min(1.15, 0.7 + 0.35 * q), rowGap = ROW_PITCH, col = new THREE.Color();
   const bb = { x0: 1e9, z0: 1e9, x1: -1e9, z1: -1e9 }; for (let s = road.sStart - 200; s < road.sFinish + 200; s += 20) { const p = P(s, 0); bb.x0 = Math.min(bb.x0, p.x); bb.x1 = Math.max(bb.x1, p.x); bb.z0 = Math.min(bb.z0, p.z); bb.z1 = Math.max(bb.z1, p.z); }
   const i0 = Math.floor((bb.x0 - reach) / CELL), i1 = Math.floor((bb.x1 + reach) / CELL), j0 = Math.floor((bb.z0 - reach) / CELL), j1 = Math.floor((bb.z1 + reach) / CELL);
@@ -435,6 +459,20 @@ export async function dressVine(level, A) {
         if (pc.i !== i || pc.j !== j || pc.edge < 5 || !okAt(x, z, railOff + 8)) continue; terrain.normal(x, z, _v, 3); if (_v.y < 0.9) continue;
         bales.push({ x, y: H(x, z) + 0.66, z, yaw: a0 + (hash(k * 1.7) - 0.5) * 0.6, sc: 0.9 + hash(k * 2.9) * 0.2, v: 0 }); }
     }
+    if (kind === 'field' && clr(cc[0], cc[1], reach + 200) < reach + 60) {
+      // [vine2] the open fields were the bare terrain: plowed earth or stubble laid over each (draped, one mesh per kind),
+      // meadow left as the turf, and a hedgerow of scrub along the border of most
+      const ft = hash(i * 5.7 + j * 3.1), FM = ft < 0.42 ? fieldPlow : ft < 0.8 ? fieldStub : null, st = 7;
+      const ins = (x, z) => { const pc = parcelAt(x, z); return pc.i === i && pc.j === j && pc.edge > 2.5 && okAt(x, z, railOff + 10); };
+      if (FM) { const tn = 0.85 + 0.25 * hash(i * 9.1 + j), tc = [tn, tn * (0.95 + 0.06 * hash(i + j * 5)), tn * (0.88 + 0.1 * hash(i * 3 + j))];
+        for (let a = -CELL; a < CELL; a += st) for (let b = -CELL; b < CELL; b += st) { const x0 = cc[0] + a, z0 = cc[1] + b;
+          if (ins(x0, z0) && ins(x0 + st, z0) && ins(x0 + st, z0 + st) && ins(x0, z0 + st)) FM.quad([x0, 0, z0 + st], [x0 + st, 0, z0 + st], [x0 + st, 0, z0], [x0, 0, z0], [[x0 / 4, (z0 + st) / 4], [(x0 + st) / 4, (z0 + st) / 4], [(x0 + st) / 4, z0 / 4], [x0 / 4, z0 / 4]], tc, [0, 1, 0]); } }
+      if (hash(i * 2.9 + j * 7.7) < 0.6) for (let a = -CELL; a < CELL; a += 8) for (let b = -CELL; b < CELL; b += 8) {
+        const x = cc[0] + a + (hash(a + b * 3 + i) - 0.5) * 3, z = cc[1] + b + (hash(a * 7 + b + j) - 0.5) * 3, pc = parcelAt(x, z);
+        if (pc.i !== i || pc.j !== j || pc.edge > 2.2 || !okAt(x, z, railOff + 12)) continue;
+        hedge.push([x, H(x, z) - 0.1, z, hash(x + z) * 6.28, 1.1 + hash(x * 0.3 + z) * 0.9]);
+      }
+    }
     if (kind !== 'vines' && kind !== 'olives') continue;
     if (clr(cc[0], cc[1], reach + 200) > reach + 90) continue;
     terrain.normal(cc[0], cc[1], _v, 20); const fall = Math.hypot(_v.x, _v.z) > 0.03 ? Math.atan2(_v.z, _v.x) : hash(i * 7 + j) * Math.PI;
@@ -443,7 +481,7 @@ export async function dressVine(level, A) {
     const ang = fall + (hash(i * 1.9 + j * 2.7) < 0.25 && Math.hypot(_v.x, _v.z) < 0.12 ? Math.PI / 2 : 0), ux = Math.cos(ang), uz = Math.sin(ang), vx = -uz, vz = ux;
     const tint = col.setRGB(0.92 + hash(i + j * 3) * 0.16, 0.95 + hash(i * 2 + j) * 0.1, 0.86 + hash(i * 5 + j) * 0.14).clone();
     if (kind === 'vines') {
-      const okSeg = (x, z) => { const pc = parcelAt(x, z); if (pc.i !== i || pc.j !== j || pc.edge < 3.5 || !okAt(x, z, railOff + 5)) return false; terrain.normal(x, z, _v, 4); return _v.y >= 0.935; };
+      const okSeg = (x, z) => { const pc = parcelAt(x, z); if (pc.i !== i || pc.j !== j || pc.edge < 3.5 || !okAt(x, z, railOff + 5)) return false; terrain.normal(x, z, _v, 4); return _v.y >= (clr(x, z, 70) > 60 ? 0.86 : 0.935); };   // [vine2] 0.86 past 60 m: the hillsides are planted too
       let rowSegs = [];
       const seg = (x, z, len) => {
         const h1 = H(x - ux * len / 2, z - uz * len / 2), h2 = H(x + ux * len / 2, z + uz * len / 2), hc = H(x, z);
@@ -476,11 +514,18 @@ export async function dressVine(level, A) {
       for (let b = -CELL; b <= CELL; b += sp) for (let a = -CELL; a <= CELL; a += sp) {
         const x = cc[0] + ux * a + vx * b + (hash(a * 3 + b) - 0.5) * 1.6, z = cc[1] + uz * a + vz * b + (hash(a + b * 5) - 0.5) * 1.6, pc = parcelAt(x, z);
         if (pc.i !== i || pc.j !== j || pc.edge < 4 || !okAt(x, z, railOff + 6)) continue;
-        terrain.normal(x, z, _v, 4); if (_v.y < 0.88) continue;
+        terrain.normal(x, z, _v, 4); if (_v.y < (clr(x, z, 70) > 60 ? 0.8 : 0.88)) continue;   // [vine2] olive terraces on the steeper slopes away from the road
         const sc = 0.75 + hash(x * 0.3 + z) * 0.45;
         oliveItems.push({ x, y: H(x, z) - 0.05, z, yaw: hash(x + z * 0.7) * 6.28, sc, v: Math.floor(hash(x * 1.7 + z) * 3) });
       }
     }
+  }
+  { // [vine2] the fields' plowed earth and stubble (two draped meshes) and the hedgerows
+    const mk = (M, T, color, name) => { if (!M.i.length || !T) return; const mt = drapeMaterial(terrain, { map: T.map, color, vertexColors: true, roughness: 1, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }, 0.05);
+      const m = new THREE.Mesh(M.geometry(), mt); m.receiveShadow = true; m.frustumCulled = false; m.name = name; level.root.add(m); };
+    mk(fieldPlow, soilT, 0xd8c4ac, 'vine:fields-plowed'); mk(fieldStub, dryT, 0xf0dca8, 'vine:fields-stubble');
+    stats.fields = (fieldPlow.i.length + fieldStub.i.length) / 6;
+    stats.hedge = await instProp(level, A, 'bush', hedge, { chunk: 260, far: 900 });
   }
   stats.borgoSlope = (K.borgoSlope || []).length;
   for (const b of K.borgoSlope || []) {   // [artd] the borgo's hillside (see above)
@@ -490,6 +535,10 @@ export async function dressVine(level, A) {
   const cyp = (x, z, hgt, v) => cypItems.push({ x, y: H(x, z) - 0.15, z, yaw: hash(x + z) * 6.28, sc: hgt, v: v ?? Math.floor(hash(x * 3.1 + z) * 4) });
   const avenue = []; for (const t of (tr.tags || []).filter((t) => t.tag === 'cypress')) { const l = avenue[avenue.length - 1]; if (l && t.s0 - l.s1 < 1) l.s1 = t.s1; else avenue.push({ s0: t.s0, s1: t.s1 }); }   // [vine2] the avenue is three sweepers now: one run of trees
   for (const g of avenue) for (let s = g.s0 - 60; s <= g.s1 + 30; s += 9) for (const e of [-1, 1]) { const p = P(s, e * (E(s) + 3.2)); if (!kept(K, p.x, p.z)) cyp(p.x, p.z, 15 + hash(s * 0.31 + e) * 4); }
+  for (const f of farmSpots) if (f.hill) {   // [vine2] the zig-zag track down from a hill farm, cypresses both sides
+    const path = f.path || [];
+    for (let k = 2; k < path.length; k += 2) { const [x0, z0] = path[k - 1], [x1, z1] = path[k], L = Math.hypot(x1 - x0, z1 - z0) || 1, nx = -(z1 - z0) / L, nz = (x1 - x0) / L; for (const e of [-1, 1]) if (hash(k * 1.7 + e + f.k) < 0.85) cyp(x1 + nx * e * 3.4, z1 + nz * e * 3.4, 11 + hash(k + f.k * 2 + e) * 5); }
+  }
   for (const f of farmSpots) for (let k = 0; k < 6; k++) { const a = f.yaw + k * 0.5 + 2.2, r = 14 + k * 8.5, x = f.x + Math.cos(a) * r, z = f.z + Math.sin(a) * r; if (okAt(x, z, railOff + 4)) cyp(x, z, 13 + hash(k + f.k) * 5); }
   for (const b of K.borgoSlope || []) if (b.kind === 'cyp') for (let j = 0; j < 1 + Math.floor(hash(b.x) * 3); j++) cyp(b.x + Math.cos(b.a + 1.6) * j * 3.2, b.z + Math.sin(b.a + 1.6) * j * 3.2, 11 + hash(b.z + j) * 6);   // [artd]
   for (let k = 0; k < 46; k++) {
@@ -512,7 +561,7 @@ export async function dressVine(level, A) {
   const vSeg = [vn, vt].map((g) => ({ near: [{ geometry: g.canopy, material: vineMat }, { geometry: vf.canopy, material: vineFarIn }, { geometry: g.ground, material: groundMat }], far: vFarParts }));
   const cypV = [0, 1, 2, 3].map((k) => { const n = cypressGeo2(k + 1, false), f = cypressGeo2(k + 1, true); return { near: [{ geometry: n.core, material: cypMat }, { geometry: n.cards, material: cypCard }, { geometry: n.trunk, material: barkMat }], far: [{ geometry: f.core, material: cypMat }, { geometry: f.cards, material: cypCard }] }; });
   const olV = [0, 1, 2].map((k) => { const n = oliveGeo3(k + 1, false), f = oliveGeo3(k + 1, true); return { near: [{ geometry: n.crown, material: oliveMat }, { geometry: n.cards, material: olCard }, { geometry: n.trunk, material: oliveBark }], far: [{ geometry: f.crown, material: oliveMat }, { geometry: f.cards, material: olCard }] }; });
-  { const live = vineItems.filter((v) => !v.dead); stats.vineStubs = vineItems.length - live.length; vineItems.length = 0; vineItems.push(...live); }
+  { const live = vineItems.filter((v) => !v.dead); stats.vineStubs = vineItems.length - live.length; vineItems.length = 0; for (const v of live) vineItems.push(v);   /* (no spread: 150k+ arguments overflow the stack) */ }
   stats.vines = lodInstances(level, 'vines', vineItems, vSeg, { chunk: 100, near: 80 + 25 * q, far: reach + 300, castNear: true, castFar: false });
   { // [vine2] row ends: an end post on every one (the canopy tapers to it: vineSegmentGeo2 taper)
     const posts = [], roses = [], fTex = await loadTex('vine_flowers2_col.png', true), bloomM = leafMaterial(fTex, null, { sunDir: sunW, sunColor: sunC, transl: 0.5, alphaTest: 0.45, vtx: false, color: 0xffd6d6 });
@@ -555,6 +604,9 @@ export async function dressVine(level, A) {
     const gset = await A.loadTexSet('gravel_pale').catch(() => null); if (gset) for (const t of [gset.map, gset.normalMap]) t.wrapS = t.wrapT = THREE.RepeatWrapping;
     const gM = new Mesher(), fences = [], poles = [];
     for (const f of farmSpots) {
+      if (f.path && f.path.length > 2) { let u = 0; const pts = f.path;   // [vine2] the hill farm's zig-zag track
+        for (let k = 0; k < pts.length - 1; k++) { const [x0, z0] = pts[k], [x1, z1] = pts[k + 1], L = Math.hypot(x1 - x0, z1 - z0) || 1, nx = -(z1 - z0) / L * 1.5, nz = (x1 - x0) / L * 1.5;
+          gM.quad([x0 - nx, 0, z0 - nz], [x1 - nx, 0, z1 - nz], [x1 + nx, 0, z1 + nz], [x0 + nx, 0, z0 + nz], [[0, u / 2.5], [0, (u + L) / 2.5], [1.2, (u + L) / 2.5], [1.2, u / 2.5]], [1, 1, 1], [0, 1, 0]); u += L; } }
       const q = {}; tr.project(f.x, f.z, -1, q); if (!(q.d < 200)) continue;
       const sd = Math.sign(q.t) || 1, a = P(q.s, sd * (E(q.s) + 1.2)), pts = [];
       for (let k = 0; k <= 24; k++) { const u = k / 24, wob = Math.sin(u * Math.PI) * (hash(f.k * 3.3) - 0.5) * 30; const x = a.x + (f.x - a.x) * u, z = a.z + (f.z - a.z) * u, nx = -(f.z - a.z), nz = f.x - a.x, nl = Math.hypot(nx, nz) || 1; pts.push([x + nx / nl * wob, z + nz / nl * wob]); }

@@ -42,7 +42,7 @@ export function vineMap({ S, A, course, ends, terrain, common, sun, LEVELS, MAPS
   return {
     id: 'vine', name: 'VINEYARD HILLS', sub: 'Tuscan wine country', difficulty: 'EASY', song: null, like: 'valley', audioLike: 'valley', backdrop: 'vine',   // [art] the user's strip (backdrop.js)
     env: { ...MAPS.valley.env, skyPhoto: 'cota', sunDir: sun(-62, 17) },
-    biome: { ...MAPS.valley.biome, ...common, warp: 0.1, wallRough: 2.2, terraceH: 0, mtnAmp: 150, rimFar: 70, riverDepth: 0, tree: { thresh: 2, slopeMax: 0, line: 0 } },
+    biome: { ...MAPS.valley.biome, ...common, warp: 0.1, wallRough: 2.2, terraceH: 0, mtnAmp: 70, rimFar: 55, riverDepth: 0, tree: { thresh: 2, slopeMax: 0, line: 0 } },
     terrain: { ...terrain, margin: 460 }, shadowExtent: 75,
     road: { closureProps: false, barrier: 'guardrail', railOffset: 2.4, railMode: () => 'hide', shoulder: 'grass', centre: 'dash', lineColor: 0xe6e2d6, kerbs: false, cornerMaxR: 130,
       ...ends(PRE, POST), tex: { asphalt: 'asphalt', rail: 'metal_rail', concrete: 'concrete' } },
