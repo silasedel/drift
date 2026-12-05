@@ -144,6 +144,11 @@ export async function dressVine(level, A) {
       if (gy < wy + 0.3 || gy > wy + 4.5) continue;
       if (hash(k * 7.7) < 0.3) trees.push([q.x, gy - 0.3, q.z, hash(k) * 6.28, 0.6 + hash(k * 2.2) * 0.5]); else bank.push([q.x, gy - 0.1, q.z, hash(k) * 6.28, 0.8 + hash(k * 4.4) * 1.0]);
     }
+    // riparian woods along the ravine's rims, both ways from the bridge: they hide its straight banks and read as the river's line
+    for (let k = 0; k < 140; k++) {
+      const e = hash(k * 2.1) < 0.5 ? -1 : 1, along = e * ((bridge.s1 - bridge.s0) / 2 + 2 + hash(k * 3.9) * 16), d = (hash(k * 1.3) < 0.5 ? -1 : 1) * (30 + hash(k * 6.1) * 400), q = P(sm + along, d), gy = H(q.x, q.z);
+      if (hash(k * 8.8) < 0.55) trees.push([q.x, gy - 0.3, q.z, hash(k) * 6.28, 0.7 + hash(k * 2.7) * 0.5]); else bank.push([q.x, gy - 0.1, q.z, hash(k) * 6.28, 1 + hash(k * 4.6) * 1.2]);
+    }
     stats.riverBank = (await instProp(level, A, 'bush', bank, { chunk: 200, far: 700 })) + (await instProp(level, A, 'oak', trees, { chunk: 200, far: 900 }));
     stats.bridge = Math.round(sm);
   }
@@ -383,8 +388,8 @@ export async function dressVine(level, A) {
     for (let m = 0; m < n; m++) { const x = p.x + Math.cos(a) * m * 8, z = p.z + Math.sin(a) * m * 8; if (okAt(x, z, railOff + 4) && parcelAt(x, z).edge < 14) cyp(x, z, 12 + hash(m + k * 3) * 6); }
   }
   // geometry and materials
-  const cypMat = foliageMaterial(0x1c2616, { spray: 2.6 }), barkMat = new THREE.MeshStandardMaterial({ color: 0x5a4a3c, roughness: 0.95 }), oliveMat = foliageMaterial(0x3c4632, { spray: 2.4 }), oliveBark = new THREE.MeshStandardMaterial({ color: 0x6e665a, roughness: 0.95 });
-  const cypCard = leafMaterial(cypTex, cypN, { color: 0xb8c4a8, sunDir: sunW, sunColor: sunC, transl: 0.35, alphaTest: 0.38 }), olCard = leafMaterial(olTex, olN, { color: 0xc8d0bc, sunDir: sunW, sunColor: sunC, transl: 0.45, alphaTest: 0.4 });
+  const cypMat = foliageMaterial(0x26321c, { spray: 2.6 }), barkMat = new THREE.MeshStandardMaterial({ color: 0x5a4a3c, roughness: 0.95 }), oliveMat = foliageMaterial(0x5a6450, { spray: 2.4 }), oliveBark = new THREE.MeshStandardMaterial({ color: 0x6e665a, roughness: 0.95 });
+  const cypCard = leafMaterial(cypTex, cypN, { color: 0xd6e2c6, sunDir: sunW, sunColor: sunC, transl: 0.35, alphaTest: 0.38 }), olCard = leafMaterial(olTex, olN, { color: 0xf0f6e6, sunDir: sunW, sunColor: sunC, transl: 0.45, alphaTest: 0.4 });
   cypMat.name = 'vine:cypress'; oliveMat.name = 'vine:olive';
   const vn = vineSegmentGeo2(false), vf = vineSegmentGeo2(true);
   const vSeg = [{ near: [{ geometry: vn.canopy, material: vineMat }, { geometry: vn.ground, material: groundMat }], far: [{ geometry: vf.canopy, material: vineMat }, { geometry: vf.ground, material: groundMat }] }];
