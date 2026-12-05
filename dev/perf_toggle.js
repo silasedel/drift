@@ -5,8 +5,12 @@ const g = window.__game, R = g.renderer, gl = R.gl, ctx = gl.getContext(), ext =
 R.drs.on = false; R.pipe.autoTimer = false; R.pipe.setScale(1);
 const SW = {
   curveMirror: { ok: () => !!L.curveMirrors, set: (legacy) => { L.curveMirrors.legacy = legacy; } },
+  // the terrain clipmap drawn after the other opaque meshes (renderOrder 1) instead of first: ground hidden under the city's
+  // streets and lots fails the depth test instead of being shaded and then overdrawn
+  terrainLate: { ok: () => !!(L.terrain && L.terrain.mesh), set: (legacy) => { L.terrain.mesh.renderOrder = legacy ? (L.terrain._ro0 ?? (L.terrain._ro0 = L.terrain.mesh.renderOrder)) : 1; } },
 };
-const sw = SW[(typeof SWITCH !== 'undefined' && SWITCH) || 'curveMirror'];
+const SWN = MAP === 'city' || MAP === 'lot' || MAP === 'harbor' ? 'terrainLate' : 'curveMirror', sw = SW[SWN];
+if (SWN === 'terrainLate') L.terrain._ro0 = 0;
 if (!sw.ok()) return { skip: 'switch not present on this map' };
 const road = L.road, tr = L.track, len = road.sFinish - road.sStart;
 let pts = [];
@@ -22,8 +26,14 @@ for (let round = 0; round < 4; round++) for (const v of round % 2 ? ['B', 'A'] :
     ctx.flush(); await wait(qs); for (const q of qs) if (q.ms !== undefined) res[v].gpu.push(q.ms);
   }
 }
+// stills of A and B at two points (look for z-fighting or ground showing through)
+const images = {};
+for (const [i, f] of [[0, 0.22], [1, 0.58]]) for (const v of ['A', 'B']) {
+  sw.set(v === 'A'); W.at(len * f, 0, 18); W.step(30); R.render(0.016, g.time);
+  const src = gl.domElement, c = document.createElement('canvas'); c.width = 1280; c.height = Math.round(1280 * src.height / src.width); c.getContext('2d').drawImage(src, 0, 0, c.width, c.height); images[v + i] = c.toDataURL('image/jpeg', 0.9);
+}
 sw.set(false);
 const pct = (a, p = 0.5) => { const b = a.slice().sort((x, y) => x - y); return b.length ? +b[Math.min(b.length - 1, Math.floor(b.length * p))].toFixed(2) : null; };
-const out = { tier: R.qualityName, points: pts.map((x) => Math.round(x * len)) };
+const out = { images, switch: SWN, tier: R.qualityName, points: pts.map((x) => Math.round(x * len)) };
 for (const v of ['A', 'B']) out[v] = { gpu: pct(res[v].gpu), gpuP90: pct(res[v].gpu, 0.9), calls: pct(res[v].calls), callsP90: pct(res[v].calls, 0.9) };
 return out;
