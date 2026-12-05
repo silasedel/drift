@@ -60,6 +60,7 @@ export async function dressHighland(level, A) {
   try { stats.ladder = await ladderDress(level, A); } catch (e) { console.warn('[highland] ladder dressing', e); }
   try { stats.poles = await telegraph(level, A); } catch (e) { console.warn('[highland] telegraph poles', e); }
   try { stats.grid = cattleGrid(level); } catch (e) { console.warn('[highland] cattle grid', e); }
+  try { stats.edges = await crumbleEdges(level, A); } catch (e) { console.warn('[highland] road edges', e); }
   rules(level);
   level.highland = stats;
   return stats;
@@ -508,26 +509,31 @@ function bogPools(level, lochY) {
 function waterfall(level, lochY) {
   const tr = level.track, T = level.terrain, road = level.road, lad = (tr.tags || []).filter((g) => g.tag === 'ladder'); if (!lad.length) return 0;
   const up = (level.def.biome.side || {}).up || [0, -1], sm0 = (lad[0].s0 + lad[1 % lad.length].s1) / 2, c = road.pose(sm0, 0, {});
-  let x = c.x + up[0] * 260 + 60, z = c.z + up[1] * 260; const pts = [];
-  for (let k = 0; k < 160; k++) {
+  let x = c.x + up[0] * 300 + 60, z = c.z + up[1] * 300; const pts = [], G = 10;
+  for (let k = 0; k < 220; k++) {
     const y = T.height(x, z); pts.push([x, y, z]);
     if (tr.project(x, z, -1, {}).d < tr.val('rw', sm0) + 30) break;
-    const gx = T.height(x + 2, z) - T.height(x - 2, z), gz = T.height(x, z + 2) - T.height(x, z - 2), gl = Math.hypot(gx, gz) || 1;
-    x -= gx / gl * 3 + up[0] * 0.6; z -= gz / gl * 3 + up[1] * 0.6;   // down the fall line, drawn toward the glen
+    // down the fall line of the broad slope (sampled 10 m apart, so the hummocks do not send it wandering along the contour)
+    const gx = T.height(x + G, z) - T.height(x - G, z), gz = T.height(x, z + G) - T.height(x, z - G), gl = Math.hypot(gx, gz) || 1;
+    x -= gx / gl * 2.5 + up[0] * 0.8; z -= gz / gl * 2.5 + up[1] * 0.8;   // (and a drift toward the glen: -up)
   }
   if (pts.length < 8) return 0;
-  const pos = [], uv = [], idx = []; let acc = 0;
+  level._hlFalls = pts;   // (dev shots)
+  const pos = [], uv = [], idx = [], bp = [], bu = [], bi = []; let acc = 0;
   pts.forEach((p, k) => {
-    const q = pts[Math.min(pts.length - 1, k + 1)], o = pts[Math.max(0, k - 1)], tx = q[0] - o[0], tz = q[2] - o[2], tl = Math.hypot(tx, tz) || 1, w = 1.0 + 0.6 * hash(k * 0.7);
+    const q = pts[Math.min(pts.length - 1, k + 1)], o = pts[Math.max(0, k - 1)], tx = q[0] - o[0], tz = q[2] - o[2], tl = Math.hypot(tx, tz) || 1, w = 0.8 + 0.5 * hash(k * 0.7);
+    const steep = (o[1] - q[1]) / tl;   // fall per metre here
     if (k) acc += Math.hypot(p[0] - pts[k - 1][0], p[1] - pts[k - 1][1], p[2] - pts[k - 1][2]);
-    pos.push(p[0] - tz / tl * w, p[1] + 0.18, p[2] + tx / tl * w, p[0] + tz / tl * w, p[1] + 0.18, p[2] - tx / tl * w); uv.push(0, acc / 4, 1, acc / 4);
-    if (k) { const b = (k - 1) * 2; idx.push(b, b + 2, b + 1, b + 1, b + 2, b + 3); }
+    pos.push(p[0] - tz / tl * w, p[1] + 0.2, p[2] + tx / tl * w, p[0] + tz / tl * w, p[1] + 0.2, p[2] - tx / tl * w); uv.push(0, acc / 4, 1, acc / 4);
+    bp.push(p[0] - tz / tl * (w + 0.5), p[1] + 0.12, p[2] + tx / tl * (w + 0.5), p[0] + tz / tl * (w + 0.5), p[1] + 0.12, p[2] - tx / tl * (w + 0.5)); bu.push(0, acc / 6, 0.4, acc / 6);
+    if (k) { const b = (k - 1) * 2; bi.push(b, b + 2, b + 1, b + 1, b + 2, b + 3); if (steep > 0.28) idx.push(b, b + 2, b + 1, b + 1, b + 2, b + 3); }   // white water only down the steep pitches
   });
+  addMesh(level, geo(bp, bu, bi), burnMat(), 'highland:fallsburn', false);
   const cv = document.createElement('canvas'); cv.width = 64; cv.height = 256; const g2 = cv.getContext('2d'), im = g2.createImageData(64, 256);
   for (let j = 0; j < 256; j++) for (let i = 0; i < 64; i++) { const e = Math.sin(i / 63 * Math.PI), n = 0.5 + 0.5 * Math.sin(j * 0.21 + Math.sin(i * 0.4) * 2) * Math.sin(j * 0.07 + i * 0.13), a = Math.min(1, e * 1.4) * (0.45 + 0.55 * n), o = (j * 64 + i) * 4; im.data[o] = im.data[o + 1] = 240; im.data[o + 2] = 245; im.data[o + 3] = a * 255; }
   g2.putImageData(im, 0, 0); const tx2 = new THREE.CanvasTexture(cv); tx2.wrapS = tx2.wrapT = THREE.RepeatWrapping; tx2.colorSpace = THREE.SRGBColorSpace;
-  const m = new THREE.MeshStandardMaterial({ map: tx2, transparent: true, depthWrite: false, roughness: 0.3, metalness: 0, color: 0xdfe6ea, emissive: 0x2a3034 }); m.name = 'highland:waterfall';
-  const o = addMesh(level, geo(pos, uv, idx), m, 'highland:waterfall', false); o.renderOrder = 2;
+  const m = new THREE.MeshStandardMaterial({ map: tx2, transparent: true, depthWrite: false, roughness: 0.35, metalness: 0, color: 0xc4ccd0, emissive: 0x15191b, opacity: 0.9 }); m.name = 'highland:waterfall';
+  if (idx.length) { const o = addMesh(level, geo(pos, uv, idx), m, 'highland:waterfall', false); o.renderOrder = 2; }
   level.updaters.push((dt) => { tx2.offset.y -= (dt || 0.016) * 1.6; });
   return pts.length;
 }
@@ -598,6 +604,35 @@ function cattleGrid(level) {
   boxSet(level, posts, new THREE.MeshStandardMaterial({ color: 0x5a4a3a, roughness: 0.9 }), 'highland:deerfence', true);
   if (spans.length) { const w = new THREE.Mesh(cableGeo(spans, { sag: 0.05, seg: 2, radius: 0.005 }), new THREE.MeshStandardMaterial({ color: 0x8a8c8e, roughness: 0.5, metalness: 0.7 })); w.name = 'highland:deerwire'; level.root.add(w); }
   return { s: Math.round(s - road.sStart), posts: posts.length };
+}
+
+// crumbling tarmac edges: a band along both edges of the road (35 cm in over the tarmac, 15 cm out) of bare verge earth whose
+// alpha is a ragged noise mask, so the edge reads broken and nibbled by the verge rather than ruler-straight (visual only: the
+// band lies 1 cm over the road, the car's ground is unchanged). Not on the bridge decks. One mesh per ~120 m (culled).
+async function crumbleEdges(level, A) {
+  const tr = level.track, road = level.road, ds = tr.ds, set = await A.loadTexSet('verge', { repeat: [4, 0.17] });
+  const W = 512, H = 64, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), im = g.createImageData(W, H);
+  const vn = (x, y, f) => Math.sin(x * f * 0.37 + Math.sin(y * f * 0.21) * 2.1) * 0.5 + Math.sin(x * f * 0.11 + y * f * 0.29 + 1.7) * 0.5;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const v = y / (H - 1), n = vn(x, y, 0.35) * 0.18 + vn(x, y, 1.3) * 0.08 + vn(x * 0.07, 0, 3) * 0.22, e = v + n;   // v 0 = inner (on the tarmac) .. 1 = outer
+    const o = (y * W + x) * 4; im.data[o] = im.data[o + 1] = im.data[o + 2] = 255; im.data[o + 3] = e > 0.55 ? 255 : 0;
+  }
+  g.putImageData(im, 0, 0); const mask = new THREE.CanvasTexture(c); mask.wrapS = THREE.RepeatWrapping; mask.wrapT = THREE.ClampToEdgeWrapping;
+  const m = new THREE.MeshStandardMaterial({ map: set.map, normalMap: set.normalMap, alphaMap: mask, alphaTest: 0.5, roughness: 0.95, metalness: 0, color: 0xa39a8a, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  m.name = 'highland:edges';
+  // uv: x along (alpha mask repeats every 12 m, the earth texture through uv2-free world scaling of the map below), y across
+  const onBridge = (s) => (tr.tags || []).some((q) => q.tag === 'hump' && s > q.s0 - HB.wing && s < q.s1 + HB.wing);
+  let n = 0;
+  for (const sd of [-1, 1]) for (let i0 = road.iMin ?? 0; i0 < (road.iMax ?? road.n - 1); i0 += 60) {
+    const pos = [], uv = [], idx = []; let k = 0;
+    for (let i = i0; i <= Math.min((road.iMax ?? road.n - 1), i0 + 60); i++) {
+      const s = i * ds, rw = road.rw[i];
+      for (const [t, v] of [[rw - 0.5, 0], [rw + 0.15, 1]]) { const p = road.pt(i, sd * t, 0.012, {}); pos.push(p.x, p.y, p.z); uv.push(s / 12, v); }
+      if (k++ && !onBridge(s) && !onBridge(s - ds)) { const b = (k - 2) * 2; sd > 0 ? idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2) : idx.push(b, b + 2, b + 1, b + 1, b + 2, b + 3); }
+    }
+    if (idx.length) { const gg = geo(pos, uv, idx, pos.map((_, j) => (j % 3 === 1 ? 1 : 0))); addMesh(level, gg, m, 'highland:edges', false); n++; }
+  }
+  return n;
 }
 
 // ---------------------------------------------------------------------------------------------------------------- hill fog

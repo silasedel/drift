@@ -243,7 +243,7 @@ const SIDE_FN = /* glsl */`
     // wandering edge. It used to stop only where another leg became the nearest one, so the hill rose there as one vertical
     // wall along a straight line (Coastal Cliffs: two sheer slabs either side of a flat by the bridge, "a perfect cut").
     if (cliff > 0.0) { float far0 = max(v.P3.z, 4.0) + dr * 3.0 + 30.0 + (fbm(wp * 0.012 + 44.0, 3) - 0.5) * 40.0; h = mix(h, max(h, hNat), smoothstep(far0, far0 + 80.0, x)); }
-    if (v.P3.w > 0.01) { float gd = max(v.P3.x, v.P3.y) + (fbm(wp * 0.03 + 9.0, 3) - 0.5) * 8.0; h = mix(h, min(h, v.floorY - gd), v.P3.w * (1.0 - smoothstep(30.0, 90.0, v.d)) * (1.0 - v.far)); }   // a gorge under a bridge
+    if (v.P3.w > 0.01) { float gd = max(v.P3.x, v.P3.y) + (fbm(wp * 0.03 + 9.0, 3) - 0.5) * 8.0; h = mix(h, min(h, v.floorY - gd), v.P3.w * (1.0 - smoothstep(TG_GORGE0, TG_GORGE1, v.d)) * (1.0 - v.far)); }   // a gorge under a bridge
     if (uEnds.y > 0.5) h = mix(h, M, smoothstep(60.0, 300.0, max(-v.s, v.s - uEnds.x)));   // no bench along the path field's run-out past the ends
     h += (fbm(wp * 0.11 + 40.0, 3) - 0.5) * uWall.z * smoothstep(0.0, 4.0, x);
     if (v.P2.z > 0.1) h -= 0.3 * (1.0 - smoothstep(v.P2.z + 0.2, v.P2.z + 1.6, v.d));
@@ -705,7 +705,7 @@ export class Terrain {
       const st = new THREE.DataTexture(S.data, S.w, S.h, THREE.RedFormat, THREE.FloatType); st.needsUpdate = true;
       U.tSide = { value: st }; U.uSideMap = { value: new THREE.Vector4(S.ox, S.oz, S.cell, 0) };
       U.uSide2 = { value: new THREE.Vector4(B.side.cut ?? 1.1, B.side.fill ?? 0.9, B.side.shoulder ?? 2.2, B.side.detail ?? 14) };
-      hDef = { ...(hDef || {}), TG_SIDE: 1 }; this._sideTex = st; this.side = S;
+      hDef = { ...(hDef || {}), TG_SIDE: 1, TG_GORGE0: (B.side.gorge ? B.side.gorge[0] : 30).toFixed(1), TG_GORGE1: (B.side.gorge ? B.side.gorge[1] : 90).toFixed(1) }; this._sideTex = st; this.side = S;   // [highland] side.gorge: how far from the road a bridge's gorge reaches (Highland Pass: a narrow burn gully, not a 90 m pit)
       if (B.side.crumble) { U.uSide3 = { value: new THREE.Vector4(...B.side.crumble) }; hDef.TG_CRUMBLE = 1; }   // [cc2] coastal bluff brow
     }
     // --- 2. height (R32F)
@@ -1091,7 +1091,7 @@ export class Terrain {
             return mix(mix(a,b,f.x), mix(c,d,f.x), f.y); }`)
         .replace('#include <begin_vertex>', 'vec3 transformed = vec3(position.x, terrH(position.xz + modelMatrix[3].xz) - position.y, position.z);');
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\n' + (pbr ? `#define TG_KIND ${B.ground.kind | 0}\n#define TG_Q ${this.tier}\n` + (B.ground.beach ? '#define TG_BEACH\n' : '') + (B.ground.dust ? '#define TG_DUST\n' : '') + (B.ground.coast ? '#define TG_COAST\n' : '') + (B.ground.scree3 ? '#define TG_SCREE3\n' : '') + TERRAIN_PBR_PARS : (real ? '#define TERRAIN_REAL\n' : '') + TERRAIN_FRAG_PARS + (city ? TERRAIN_CITY_PARS : '')))
+        .replace('#include <common>', '#include <common>\n' + (pbr ? `#define TG_KIND ${B.ground.kind | 0}\n#define TG_Q ${this.tier}\n` + (B.ground.beach ? '#define TG_BEACH\n' : '') + (B.ground.dust ? '#define TG_DUST\n' : '') + (B.ground.coast ? '#define TG_COAST\n' : '') + (B.ground.scree3 ? '#define TG_SCREE3\n' : '') + (B.ground.feather ? '#define TG_FEATHER\n' : '') + TERRAIN_PBR_PARS : (real ? '#define TERRAIN_REAL\n' : '') + TERRAIN_FRAG_PARS + (city ? TERRAIN_CITY_PARS : '')))
         .replace('#include <map_fragment>', pbr ? TERRAIN_PBR_COLOR : TERRAIN_FRAG_COLOR + (city ? TERRAIN_CITY_COLOR : 'vec3 cityEm = vec3(0.0); float tMetal = 0.0;'))
         .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = tMetal;')
         .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += cityEm;')
@@ -1380,6 +1380,15 @@ const TERRAIN_PBR_COLOR = /* glsl */`
     float worn = (1.0 - smoothstep(uGB.x + 0.5, uGB.x + 5.0, roadD)) * 0.45;                             // thin, trodden grass behind the shoulder
     wAlt = clamp(smoothstep(0.64, 0.8, patchN + tm.g * 0.16 + slope * 0.7) + worn, 0.0, 1.0) * uGA.w;
     wCover = smoothstep(0.45, 0.8, tm.g * 0.75 + (patchN - 0.5) * 0.7 + (nzC - 0.5) * 0.3) * uGD.z;       // leaf litter in drifts under the trees
+    #ifdef TG_FEATHER
+    // [highland] patches that feather into each other: a wide, noisy transition (three noise scales) with streaks that run down
+    // the fall line (bands constant along the slope's direction, varying across it), so heather and grass interfinger
+    { vec2 fl = tnS / max(length(tnS), 1e-3); float across = dot(vAtW.xz, vec2(-fl.y, fl.x));
+      float streak = (sin(across * 0.55 + nzB * 7.0) * 0.5 + 0.5) * smoothstep(0.08, 0.35, slope);
+      float f = patchN + tm.g * 0.12 + slope * 0.55 + (nzB - 0.5) * 0.5 + (nzC - 0.5) * 0.35 + (streak - 0.5) * 0.3;
+      wAlt = clamp(smoothstep(0.5, 0.95, f) + worn, 0.0, 1.0) * uGA.w;
+      wCover = smoothstep(0.4, 0.95, tm.g * 0.75 + (patchN - 0.5) * 0.6 + (nzB - 0.5) * 0.45 + (nzC - 0.5) * 0.3 - slope * 0.6) * uGD.z; }
+    #endif
     #ifdef TG_BEACH
     float ySea = vAtW.y - uGE.x, bNz = (nzA - 0.5) * 1.8 + (nzB - 0.5) * 0.9 + (macro - 0.5) * 1.2;
     float wBeach = (1.0 - smoothstep(uGE.y * 0.6, uGE.y, ySea + bNz)) * (1.0 - smoothstep(0.28, 0.5, slope - max(0.0, 1.2 - ySea) * 0.25));   // [isl] sand from the waterline up the gentle shore

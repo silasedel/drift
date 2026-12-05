@@ -25,6 +25,6 @@ export const HIGHLAND_NATURE = {
   saplings: null,
   bush: { rate: 0.5, tints: [[0.62, 0.42, 0.5], [0.56, 0.4, 0.38], [0.7, 0.46, 0.6], [0.5, 0.4, 0.3]], dry: 0.6, fern: 0 },
   bushClear: 1.8, railClear: 0.75,
-  grass: { tint: [0.6, 0.78, 0.42], dry: [1.04, 0.84, 0.56], vary: 0.42, verge: 2.0, field: 0.95, band: 60, kinds: [['tuft', 7], ['tall', 1.2], ['seed', 0.5], ['weed', 0.3]] },
+  grass: { minClear: 0.0, tint: [0.6, 0.78, 0.42], dry: [1.04, 0.84, 0.56], vary: 0.42, verge: 2.0, field: 0.95, band: 60, kinds: [['tuft', 7], ['tall', 1.2], ['seed', 0.5], ['weed', 0.3]] },
   rocks: 0, logs: 0,   // the boulders are dress_highland.js's (colliders where the car can reach them)
 };

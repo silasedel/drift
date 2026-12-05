@@ -46,13 +46,13 @@ export function highlandMap({ S, A, course, ends, terrain, common, sun, LEVELS, 
     id: 'highland', name: 'HIGHLAND PASS', sub: 'Scottish mountain pass', difficulty: 'MEDIUM', song: null, like: 'sakura', audioLike: 'heights', backdrop: 'none',
     respawnOff: { far: 18, time: 1.4 },   // off the road into the loch or far over the moor: fade and back on the course
     env: { ...MAPS.valley.env, skyPhoto: 'highland' },
-    biome: { ...MAPS.valley.biome, ...common, warp: 0.08, wallRough: 6, terraceH: 0, mtnAmp: 0, rimFar: 150, riverDepth: 0,
+    biome: { ...MAPS.valley.biome, ...common, micro: 1.4, floorBump: 1.6, warp: 0.08,   // [highland2] hummocky micro-relief wallRough: 6, terraceH: 0, mtnAmp: 0, rimFar: 150, riverDepth: 0,
       // the mountainside (terrain.js TG_SIDE): the slope rises north (up) to a broad ridge 260 m over the road, falls south;
       // the loch's basin is cut along the shore road (lochBasin, through side.basin), peaty lochans lie in the hollows of the glen
-      side: { up: [0, -1], rise: 0.9, fall: 0.6, crest: 430, floor: 0, cut: 0.75, fill: 0.7, shoulder: 2.4, detail: 34, spur: 16, edge: 0, basin: lochBasin },
+      side: { up: [0, -1], rise: 0.9, fall: 0.6, crest: 430, floor: 0, cut: 0.75, fill: 0.7, shoulder: 2.4, detail: 34, spur: 16, edge: 0, basin: lochBasin, gorge: [12, 26] },   // [highland2] gorge: the bridges' burn gullies reach 12-26 m out (a 90 m pit read as a crater)
       water: { shallow: 0x2c3328, deep: 0x070b0c, foam: 0xb9bbb4, flow: 0.25, bed: 0x1d1a14 },
       sea: { level: 0, reach: 9000, glitter: { amp: 0.4, spark: 0.25, rough: 0.4 } } },   // level: set from the shore road (sculptHighland)
-    terrain: { ...terrain, margin: 560 }, shadowExtent: 70,
+    terrain: { ...terrain, margin: 560, extendEnds: false }, shadowExtent: 70,   // [highland2] no straight run-out bench past the ends (it striped the far flats)
     road: { closureProps: false, barrier: 'guardrail', railOffset: 1.1, shoulder: 'grass', centre: 'dash', lineColor: 0xe9e9e4, kerbs: false, cornerMaxR: 160,
       ...ends(PRE, POST), tex: { asphalt: 'asphalt_worn', rail: 'metal_rail', concrete: 'concrete' },
       railMode: highlandRail, railPaint: 0xd9dcde, fallOff: true, railTidy: { minRun: 30, fillGap: 24, end: 6 } },
@@ -94,7 +94,7 @@ export function highlandMap({ S, A, course, ends, terrain, common, sun, LEVELS, 
         ...POST.map(([l, t, o]) => [l, t, { ...(o || {}), tag: 'loch' }])]) },
     targets: { bronze: 5500, silver: 12000, gold: 28000 },   // [highland] dev/driftrig.mjs targets (6 cars x 3 drivers, Dec 5) suggests 6500 / 10500 / 17000 here against 6000 / 9500 / 15000 for Glacier Pass; scaled by Glacier Pass's shipped / suggested ratio (0.75 / 1.05 / 1.6), between that and its per-km rate. The rig has no LADDER / bridge bonuses: check against human runs
   };
-  M.track.post = (tr) => { sculptHighland(tr); if (M.biome.sea) M.biome = { ...M.biome, sea: { ...M.biome.sea, level: tr.lochY }, side: { ...M.biome.side, floor: tr.lochY + 1.2 } }; };
+  M.track.post = (tr) => { sculptHighland(tr); if (M.biome.sea) M.biome = { ...M.biome, sea: { ...M.biome.sea, level: tr.lochY }, side: { ...M.biome.side, floor: tr.lochY - 2.5 } }; };   // [highland2] the strath below the slope lies under the loch's level: the far flats are water (their banded bench showed as stripes)
   return M;
 }
 
@@ -141,4 +141,18 @@ export function lochBasin(M, { w, h, ox, oz, cell, tr }) {
     const off = lat - b[4] - 4.5, bed = L - Math.min(14, 1.2 + Math.max(0, off) * 0.3);    // the shore 4.5 m past the road edge, then down under the water
     const c = j * w + i; if (bed < M[c]) M[c] += (bed - M[c]) * k;
   }
+  fillHollows(M, w, h);
+}
+// [highland2] closed hollows in the slope surface (where the steep mountainside of one leg meets the next, a bowl formed that
+// read as an impact crater from the hill) are filled most of the way to their spill level: a soft glen floor with a dip
+// in it (the bog pools find the flat), not a pit. Priority flood from the map's edge (Barnes et al.), then 85 % of the fill.
+function fillHollows(M, w, h) {
+  const N = w * h, F = new Float32Array(M), done = new Uint8Array(N), hp = [], push = (c) => { hp.push(c); let i = hp.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (F[hp[p]] <= F[hp[i]]) break; [hp[p], hp[i]] = [hp[i], hp[p]]; i = p; } };
+  const pop = () => { const top = hp[0], last = hp.pop(); if (hp.length) { hp[0] = last; let i = 0; for (;;) { const l = i * 2 + 1, r = l + 1; let m = i; if (l < hp.length && F[hp[l]] < F[hp[m]]) m = l; if (r < hp.length && F[hp[r]] < F[hp[m]]) m = r; if (m === i) break; [hp[m], hp[i]] = [hp[i], hp[m]]; i = m; } } return top; };
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (i === 0 || j === 0 || i === w - 1 || j === h - 1) { const c = j * w + i; done[c] = 1; push(c); }
+  while (hp.length) {
+    const c = pop(), i = c % w, j = (c / w) | 0;
+    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const a = i + di, b = j + dj; if (a < 0 || b < 0 || a >= w || b >= h) continue; const n = b * w + a; if (done[n]) continue; done[n] = 1; if (F[n] < F[c]) F[n] = F[c] + 1e-3; push(n); }
+  }
+  for (let c = 0; c < N; c++) if (F[c] > M[c]) M[c] += (F[c] - M[c]) * 0.85;
 }

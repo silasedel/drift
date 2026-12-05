@@ -141,7 +141,7 @@ GROUND.highland = { ...GROUND.valley,
   sets: ['hl_rock', 'scree', 'hl_grass', 'hl_heather', 'verge', 'hl_peat'],
   tile: [7, 3.2, 2.6, 2.8, 2.2, 3.0],
   tint: [[0.92, 0.94, 0.96], [0.8, 0.8, 0.82], [0.9, 0.86, 0.8], [1.06, 0.98, 1.06], [0.82, 0.81, 0.8], [0.9, 0.86, 0.82]],
-  varA: [1.0, 0.96, 0.9], varB: [0.88, 0.88, 0.86], rockLo: 0.56, rockHi: 0.8, scree: 0.7, alt: 0.85, litter: 0.9, wet: 0.6, normal: 1.15,
+  varA: [1.0, 0.96, 0.9], varB: [0.88, 0.88, 0.86], rockLo: 0.56, rockHi: 0.8, scree: 0.7, alt: 0.85, litter: 0.9, wet: 0.6, normal: 1.5, feather: true,   // [highland2] TG_FEATHER: feathered, slope-streaked patch edges
   shoulder: [0.9, 1.1], water: undefined, mtnRamp: undefined,
   shape: { band: 16, benchGrade: 0.7, benchShare: 0.42, banded: 0.4, warp: 34, tilt: 0.1, flute: 2.2, fluteGap: 10, gully: 9, steepLo: 0.5, steepHi: 0.95, rough: 0.8,
     ribs: [4, 40, 8, 1.4] } };   // [highland2] crags: rock bands and buttresses, gullies and scree on the steep faces (was smooth)
