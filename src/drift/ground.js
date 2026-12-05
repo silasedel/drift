@@ -132,6 +132,9 @@ GROUND.sakura = { ...GROUND.valley, scree3: true, rockLo: 0.31, rockHi: 0.45,   
 // plain cast concrete in the pads' tone, not the stained / cracked apron of the lot
 GROUND.city = { ...GROUND.lot, sets: ['concrete', 'concrete', 'concrete', 'concrete', 'concrete', 'concrete'], unique: 1, tint: [[0.62, 0.61, 0.6], [0.62, 0.61, 0.6], [0.66, 0.65, 0.63], [0.66, 0.65, 0.63], [0.66, 0.65, 0.63], [0.66, 0.65, 0.63]], wet: 0 };
 LAYERS.city = LAYERS.lot; REAL_PAL.city = REAL_PAL.lot;
+// [vine] Vineyard Hills: sun-dried late-summer turf, worked vineyard earth for the litter layer
+GROUND.vine = { ...GROUND.cota, sets: ['rock', 'scree', 'grass', 'verge', 'gravel_pale', 'vine_soil'], tint: [[1.08, 1.0, 0.9], [1.02, 0.96, 0.86], [1.06, 1.0, 0.6], [1.02, 0.95, 0.78], [0.98, 0.94, 0.86], [1.0, 0.95, 0.88]], varA: [1.12, 1.02, 0.72], varB: [0.9, 1.0, 0.8], rockLo: 0.56, rockHi: 0.72, shape: null };   // soft clay hills: no cliff bands
+LAYERS.vine = LAYERS.valley; REAL_PAL.vine = REAL_PAL.valley;
 GROUND.harbor = GROUND.lot; LAYERS.harbor = LAYERS.lot; REAL_PAL.harbor = REAL_PAL.lot;
 
 const loadImg = (src) => new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });

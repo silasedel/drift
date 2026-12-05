@@ -11,6 +11,7 @@
 //   reflections (reflect.js): probeGain, wetReflect (1 = planar road mirror), roadWet (visual wetness 0..1), roadGloss (dry sheen 0..1), haloMirror
 // sunDir also drives the baked terrain shadow.
 import * as THREE from 'three';
+import { VINE_LOOK } from './maps_vine.js';   // [vine]
 const sun = (az, el) => { const a = az * Math.PI / 180, e = el * Math.PI / 180; return new THREE.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)); };
 // [cine] every map goes through AgX with a look (deeper midtones, the colour the base curve drains brought back), vibrance
 // and a soft shadow toe; the exposure is scaled at the bottom of this file to keep the brightness each map was tuned for.
@@ -238,5 +239,6 @@ const SHADE = {
 };
 for (const k in SHADE) if (LOOKS[k]) Object.assign(LOOKS[k], SHADE[k]);
 export { sun as sunDirection };
+if (!legacy) LOOKS.vine = { ...NEUTRAL, ...VINE_LOOK, sunDir: sun(-62, 17) };   // [vine] Vineyard Hills (maps_vine.js)
 // [cine] the look curve darkens the midtones: lift each map's exposure so its tuned brightness holds
 for (const k in LOOKS) if (LOOKS[k].tone === 'cine') LOOKS[k].exposure = (LOOKS[k].exposure ?? 1) * (LOOKS[k].cineGain ?? 1.18);
