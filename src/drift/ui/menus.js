@@ -1099,7 +1099,7 @@ export class Menus {
     pick.classList.add('primary'); pick.dataset.autofocus = '';
     this.stack = [{ fn: () => {}, focus: -1 }];
     this.focusAuto();
-    resultsBoard(this, P, r, acts);   // [lb] top 5 + name entry, async (never blocks the results)
+    resultsBoard(this, main, r, main.firstChild);   // [lbp] the LEADERBOARD column left of the score (top 10, medals), async
     // score count-up (the final value is already in the DOM; if frames are not running it simply stays)
     const vEl = C.querySelector('.v'), total = r.practice ? 0 : Math.round(r.score || 0);
     if (total > 0 && !document.documentElement.classList.contains('ui-static') && typeof requestAnimationFrame === 'function') {

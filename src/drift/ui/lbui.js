@@ -6,7 +6,7 @@ import { h, esc, num, artImg } from './pedals.js';
 import { leaderboard as lb, isLapMap, lapBoard, lapToScore, scoreToLap, fmtLap } from '../leaderboard.js';
 import { cleanName, NAME_MAX } from '../namefilter.js';
 
-const TOP_RESULTS = 5, TOP_PAGE = 10;
+const TOP_RESULTS = 10, TOP_PAGE = 10;
 const OFFLINE = 'Leaderboard offline';
 const where = () => (lb.online ? '' : ' · THIS DEVICE');
 const carNameOf = (M, id) => { const c = M.cars().find((x) => x.id === id); return c ? c.name : String(id || ''); };
@@ -19,40 +19,30 @@ export function resultsBoard(M, panel, r, before) {
   if (r.lapMode) { if (!(r.bestLap > 0)) return; r = r._lapR || (r._lapR = Object.assign(Object.create(r), { map: lapBoard(r.map), score: lapToScore(r.bestLap) })); }
   else if (!(r.score > 0)) return;
   const val = (v) => (r.lapMode ? fmtLap(scoreToLap(v)) : num(v));
-  const box = h('div', 'rs-cars lb-res');
-  panel.insertBefore(box, before || null);
-  const head = (k) => `<span class="k">${k}${where()}</span>`;
-  const note = (t) => { box.innerHTML = head('LEADERBOARD') + `<span class="lb-note">${esc(t)}</span>`; refocus(M); };
+  // [lbp] the results screen's LEADERBOARD column (left of the score): top 10, medals for 1-3, the player's own rows lightly
+  // tinted, this run's row lit in the accent red. A run outside the top 10 gets its own row under a gap.
+  const box = h('div', 'rs-lbp');
+  panel.insertBefore(box, before || null); panel.classList.add('has-lb');
+  const me = () => cleanName(lb.lastName()).name;
+  const head = () => `<div class="lbp-h">LEADERBOARD${where() ? `<em>${where().replace(' · ', '')}</em>` : ''}</div>`;
+  const note = (t) => { box.innerHTML = head() + `<span class="lb-note">${esc(t)}</span>`; refocus(M); };
+  const MEDAL = ['gold', 'silver', 'bronze'];
+  const rowHtml = (row, i, cls) => `<div class="lbp-r${cls ? ' ' + cls : ''}">${i < 3 ? `<i class="lbp-m ${MEDAL[i]}" title="#${i + 1}"></i>` : `<em>${i + 1}</em>`}<span>${esc(row.name)}</span><b>${val(row.score)}</b></div>`;
+  const rowsHtml = (list, mine) => list.slice(0, TOP_RESULTS).map((row, i) => rowHtml(row, i, i === mine ? 'new' : row.name === me() ? 'mine' : '')).join('');
   const board = (list, mine = -1) => {
     if (!box.isConnected) return;
-    box.innerHTML = head('TOP 5') + (list.length ? list.map((row, i) => `<div class="${i === mine ? 'me' : ''}"><em>${i + 1}</em><span>${esc(row.name)}</span><b>${val(row.score)}</b></div>`).join('') : '<span class="lb-note">No scores yet</span>');
-    goldMedal(mine === 0);
+    box.innerHTML = head() + (list.length ? rowsHtml(list, mine) : '<span class="lb-note">No scores yet</span>');
     refocus(M);
   };
-  // [lead] a known driver never sees a form: the run is submitted on its own and the box shows where it ranks, with a
-  // small callout for anything achieved (#1, top 5, top 10, personal best). Only a first-time player is asked for a name.
   const RANKED = 50;
-  const ranked = (list, rank, mine, achieved) => {
+  const ranked = (list, rank, mine) => {
     if (!box.isConnected) return;
-    const top = list.slice(0, TOP_RESULTS);
-    const rows = top.map((row, i) => `<div class="${i === mine ? 'me' : ''}"><em>${i + 1}</em><span>${esc(row.name)}</span><b>${val(row.score)}</b></div>`).join('');
-    const you = rank > TOP_RESULTS ? `<div class="me"><em>${rank > RANKED ? '—' : rank}</em><span>${esc(lb.lastName() || 'YOU')}</span><b>${val(Math.round(r.score))}</b></div>` : '';
-    const badge = achieved ? `<span class="lb-ach${rank === 1 ? ' gold' : ''}">${esc(achieved)}</span>` : '';
-    box.innerHTML = head(rank <= RANKED ? `YOU RANK #${rank}` : 'LEADERBOARD') + badge + (list.length ? rows + you : '<span class="lb-note">No scores yet</span>');
-    goldMedal(rank === 1);
+    const you = rank > TOP_RESULTS ? `<div class="lbp-gap"></div><div class="lbp-r new"><em>${rank > RANKED ? '—' : rank}</em><span>${esc(lb.lastName() || 'YOU')}</span><b>${val(Math.round(r.score))}</b></div>` : '';
+    box.innerHTML = head() + (list.length ? rowsHtml(list, mine) + you : '<span class="lb-note">No scores yet</span>');
     refocus(M);
-  };
-  // [ui] #1 on the map's board: a gold medal hangs at the left of the box (drops in on its ribbon, settles, a slow shine)
-  const goldMedal = (on) => {
-    box.classList.toggle('gold', !!on);
-    if (!on) return;
-    const m = h('div', 'lb-medal', null, '<div class="lb-medal-in"><div class="lb-disc"><b>1</b></div><i class="lb-shine"></i></div>');
-    m.title = 'Gold medal: #1 on this map'; m.setAttribute('role', 'img'); m.setAttribute('aria-label', m.title);
-    box.insertBefore(m, box.firstChild);
-    artImg(m.firstChild, 'medal_gold.png', 'lb-medal-img').then((url) => { if (url) m.firstChild.style.setProperty('--medal', `url("${url}")`); });
   };
   const auto = async () => {
-    if (r._lb) { ranked(r._lb.list, r._lb.rank, r._lb.mine, r._lb.achieved); return; }
+    if (r._lb) { ranked(r._lb.list, r._lb.rank, r._lb.mine); return; }
     note('POSTING YOUR RUN…');
     let list = [];
     try { list = await lb.top(r.map, RANKED); } catch (e) { note(OFFLINE); return; }
@@ -65,7 +55,7 @@ export function resultsBoard(M, panel, r, before) {
     const mine = list.findIndex((x) => x.name === name && x.score === score);
     const achieved = rank === 1 ? 'NEW #1 ON THIS MAP' : rank <= 5 ? 'TOP 5' : rank <= 10 ? 'TOP 10' : r.isBest ? 'NEW PERSONAL BEST' : '';
     r._lb = { list, rank, mine, achieved };
-    ranked(list, rank, mine, achieved);
+    ranked(list, rank, mine);
   };
   if (cleanName(lb.lastName()).ok) { auto(); return; }
   if (r._lb) { board(r._lb.list, r._lb.mine); return; }   // results shown again for the same run
@@ -78,7 +68,7 @@ export function resultsBoard(M, panel, r, before) {
 
   function entry(list) {
     const rank = list.filter((x) => x.score >= r.score).length + 1;
-    box.innerHTML = head(`YOU PLACED #${rank}`);
+    box.innerHTML = head();
     const form = h('div', 'lb-form', box);
     const input = h('input', 'lb-in', form);
     Object.assign(input, { type: 'text', maxLength: NAME_MAX, value: lb.lastName(), placeholder: 'YOUR NAME', autocomplete: 'off', spellcheck: false });
