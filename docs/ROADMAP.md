@@ -67,11 +67,11 @@ delivered:
   Near that same end, a crawling car can roll onto the real rock beside the crest. Test with `dev/damtest.js`, run through
   `dev/run_page.mjs`.
 
-- **Karst Peaks** (`[karst]`, Dec 5): new EXTREME map (`maps_karst.js`, `dress_karst.js`, `karst_*.js`, `looks_karst.js`;
-  cloud bands in `src/run/atmos.js`, env.bands). Open items: the course is 6.35 km (the ask was ~8 km: one more
-  pillar-to-pillar bridge sequence would need `karst_bridges.js` / the ledge pillar to loop over every instance of a tag);
-  the massif's steepest height-field faces still stretch the rock texture up close; field pillars are still smoother
-  columns than real Zhangjiajie towers at mid distance; medal targets from the drift rig (6 of 16 bot runs finish). No song.
+- **Karst Peaks** (`[karst]`, Dec 5): new EXTREME map, 7.98 km (`maps_karst.js`, `dress_karst.js`, `karst_*.js`,
+  `looks_karst.js`; cloud bands in `src/run/atmos.js`, env.bands; `road.drains`). Open items: the massif's steepest
+  height-field faces still stretch the rock texture where no column stands in front of them; mid-distance columns are
+  still smoother than real Zhangjiajie towers; medal targets from the drift rig (6 of 16 bot runs finish); only one HD
+  Southline plant processed (the fern; the jungle tree's scale needs a look, the banyan / moss sets are .blend only). No song.
   Checks: `dev/brgtest.js` (karst branch), `dev/karst_cutcheck.mjs` (rock in the road's clearance), stills and GPU timing
   with `dev/karst_shots.mjs` (KARST_Q=medium loads the map at that tier), plan view `dev/karst_plan.mjs` + `.py`.
 

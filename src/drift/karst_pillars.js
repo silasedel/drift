@@ -326,7 +326,7 @@ export function cutPillar(level, o) {
     return { psi, d: lerp(p.d, q.d, k), y: lerp(p.y, q.y, k), rw: lerp(p.rw, q.rw, k) };
   };
   const dOf = (psi) => { const q = Math.min(psi1, Math.max(psi0, psi)); return at(q).y - (yaRef + P * q / TAU); };   // the road's height off the ideal helix (held at its ends)
-  const G = genome(o.seed || 7), Rn = o.R ?? Rc + 3; G.brow = Math.min(G.brow, 10);
+  const G = genome(o.seed || 7), Rn = o.R ?? Rc + 3; G.brow = Math.min(G.brow, 4);   // (a domed rock top under the forest made a hat brim on the road pillars)
   { const rr = rng((o.seed || 7) + 5); for (let i = 0; i < 14; i++) G.fins.push([rr() * TAU, 0.02 + rr() * 0.035, 0.045 + rr() * 0.03, rr() * 10]); for (let i = 0; i < 8; i++) G.fis.push([rr() * TAU, 0.04 + rr() * 0.06, 0.035 + rr() * 0.025, rr() * 10, 0]); }   // the road's pillars are seen close: real flutes and clefts in the mesh
   G.taper *= 0.3; G.flare *= 0.5; for (const st of G.steps) { st[1] = 0.9 + (st[1] - 0.87) * 0.3; st[2] *= 0.25; st[3] *= 0.25; }   // the road's pillar keeps its girth where the road is cut in
   const yTop = o.yTop, yBase = o.yBase, ceil = o.ceil ?? 6, curbW = o.curbW ?? 0.4, FLOOR = 0.3;
