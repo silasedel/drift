@@ -260,3 +260,10 @@ required), high-passed at 380 Hz to drop the engine under it, faded, peak-normal
 - `public/drift/audio/flutter_01.ogg` (12.74–13.75 s), `flutter_02.ogg` (5.79–6.85 s), `flutter_03.ogg` (17.15–17.95 s) —
   "Off Road 4cyl Hybrid Turbo" by garrettgoolsby, Pixabay Content License —
   https://pixabay.com/sound-effects/city-off-road-4cyl-hybrid-turbo-249824/
+
+## Highland Pass models and art (the user's downloads, Dec 5) [bgv2]
+
+- Eilean Donan castle on the loch (`public/drift/props/hl_eilean_donan.glb`): Sketchfab, 'Eilean Donan Castle' (eilean-donan-castle.zip, a photogrammetry scan). Author/license: not stated in the archive. Water skirt cut, decimated 1.38M -> 60k triangles, the two 8K UDIM tiles packed into one 4096 x 2048 atlas.
+- Highland cattle (`hl_cow.glb`): Sketchfab, 'Realistic Cow 3D Model (Free)' (realistic-cow-3d-model-free.zip, a Tripo-generated mesh). Author/license: not stated in the archive. Decimated 19.5k -> 9k triangles, texture 4096 -> 1024.
+- Sheep (`hl_sheep.glb`): Sketchfab, 'Sheep' (sheep.zip, rigged). Author/license: not stated in the archive. Static mesh (animated in the shader), textures 2048 -> 1024. (sheep-test-non-commercial.zip was NOT used: non-commercial license.)
+- Moor cover atlas (`public/drift/tex/hl_moor_atlas.png`): the user's ChatGPT-generated heather / bracken / moor-grass atlas, fringe cleaned.
