@@ -28,7 +28,7 @@ export function sunShafts(level, o = {}) {
   for (let k = 0; k < n; k++) {
     const a = az + (hash(k * 3.1 + 0.4) - 0.5) * 1.9, d = 900 + hash(k * 5.7) * 2600, x = c0.x + Math.sin(a) * d, z = c0.z + Math.cos(a) * d;
     let gy = T ? T.height(x, z) : lochY; if (!Number.isFinite(gy) || gy < lochY) gy = lochY;
-    beams.push({ x, y: gy, z, w: 70 + hash(k * 9.3) * 160, top: lochY + 700 + hash(k * 2.2) * 400, ph: hash(k * 4.4) * 6.28, k: 0.6 + hash(k * 6.6) * 0.5 });
+    beams.push({ x, y: gy, z, w: 110 + hash(k * 9.3) * 220, top: lochY + 700 + hash(k * 2.2) * 400, ph: hash(k * 4.4) * 6.28, k: 0.6 + hash(k * 6.6) * 0.5 });
   }
   const pos = [], uv = [], aB = [], aT = [], idx = [];
   beams.forEach((b, i) => {
@@ -39,7 +39,7 @@ export function sunShafts(level, o = {}) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('aB', new THREE.Float32BufferAttribute(aB, 4)); g.setIndex(idx);
   const col = new THREE.Color(env.fogSun ?? 0xfff0d8).lerp(new THREE.Color(env.sunColor ?? 0xffe4c0), 0.5);
   const mat = new THREE.ShaderMaterial({
-    uniforms: { map: { value: shaftTexture() }, uSun: { value: sun }, uCol: { value: col }, uT: { value: 0 }, uK: { value: o.strength ?? 0.16 } },
+    uniforms: { map: { value: shaftTexture() }, uSun: { value: sun }, uCol: { value: col }, uT: { value: 0 }, uK: { value: o.strength ?? 0.34 } },
     vertexShader: /* glsl */`
       attribute vec4 aB; uniform vec3 uSun; varying vec2 vUv; varying float vK; varying vec3 vW;
       void main(){
