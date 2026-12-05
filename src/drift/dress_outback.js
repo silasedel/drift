@@ -128,5 +128,53 @@ export async function dressOutback(level, A, put, at, rng, ctx = {}) {
     const m = new THREE.Mesh(mergeGeometries(geos), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0 }));
     m.castShadow = true; m.receiveShadow = true; m.name = 'outback:tents'; level.root.add(m); out.tents = tentG.length;
   }
+  try { out.footbridge = footbridge(level, ctx); } catch (e) { console.warn('[artd] footbridge', e); }
   return out;
+}
+
+// [artd] a spectator footbridge over the walled top section (the review's open item): a steel Warren truss on two concrete
+// stair towers standing behind the walls (out of reach: the walls are the edge, so nothing new to collide with), the circuit's
+// name on both faces, 5.8 m clear over the crown. Placed on the straightest stretch of the top, square to the road.
+function footbridge(level, ctx) {
+  const tr = level.track, T = level.terrain, L = tr.lapLength, top = (tr.tags || []).filter((g) => g.tag === 'top');
+  if (!top.length) return 0;
+  let best = null;
+  for (const g of top) for (let s = g.s0 + 50; s < g.s1 - 50; s += 4) {
+    let c = 0; for (let d = -24; d <= 24; d += 4) c += Math.abs(tr.curvature(s + d));
+    if (!best || c < best.c) best = { s, c };
+  }
+  if (!best) return 0;
+  const s = best.s, h = tr.heading(s), y0 = tr.y(s), rw = tr.val('rw', s);
+  const half = rw + 1.5 + 2.4, span = half * 2, deckY = y0 + 5.8;
+  const steel = new THREE.MeshStandardMaterial({ color: 0xb9bcbc, roughness: 0.55, metalness: 0.35 }), conc = new THREE.MeshStandardMaterial({ color: 0xa49c90, roughness: 0.92, metalness: 0 });
+  steel.name = 'outback:bridge-steel'; conc.name = 'outback:bridge-concrete';
+  const G = { steel: [], conc: [] }, m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e3 = new THREE.Euler();
+  const box = (k, x, y, z, sx, sy, sz, rx = 0, rz = 0) => { const g = new THREE.BoxGeometry(sx, sy, sz); m4.compose(new THREE.Vector3(x, y, z), q.setFromEuler(e3.set(rx, 0, rz)), new THREE.Vector3(1, 1, 1)); g.applyMatrix4(m4); G[k].push(g); };
+  // deck (local x across the road, z along it, y up from the road's crown)
+  box('conc', 0, 5.8 + 0.22, 0, span + 1.2, 0.44, 2.6);
+  box('steel', 0, 5.8 - 0.08, 0, span + 1.2, 0.16, 2.9);
+  for (const sz of [-1.35, 1.35]) {
+    box('steel', 0, 5.8 + 0.5, sz, span + 1.2, 0.14, 0.14); box('steel', 0, 5.8 + 2.3, sz, span + 1.2, 0.16, 0.16);   // chords
+    const n = Math.round((span + 1.2) / 1.6);
+    for (let k = 0; k <= n; k++) {
+      const x = -(span + 1.2) / 2 + k * (span + 1.2) / n; box('steel', x, 5.8 + 1.4, sz, 0.1, 1.8, 0.1);
+      if (k < n) { const dx = (span + 1.2) / n, a = Math.atan2(1.8, dx) * (k % 2 ? 1 : -1); box('steel', x + dx / 2, 5.8 + 1.4, sz, Math.hypot(dx, 1.8), 0.07, 0.07, 0, a); }
+    }
+    box('steel', 0, 5.8 + 1.12, sz, span + 1.2, 0.05, 0.05);   // handrail
+  }
+  box('steel', 0, 5.8 + 2.45, 0, span + 1.2, 0.06, 2.9);   // a light roof sheet
+  // the stair towers behind the walls, down to the ground (or the cut bank) on each side
+  for (const sd of [-1, 1]) {
+    const tx = sd * (half + 1.1), wx = tr.x(s) + Math.cos(h) * tx, wz = tr.z(s) - Math.sin(h) * tx, gy = Math.min(T.height(wx, wz), y0) - y0 - 1.5;
+    box('conc', tx, (gy + 6.2) / 2, 0, 2.4, 6.2 - gy, 3.0);
+    box('steel', tx + sd * 1.25, (gy + 6.2) / 2, 0, 0.08, 6.2 - gy, 0.08); box('conc', tx, 6.25, 0, 2.7, 0.2, 3.3);   // a downpipe, the tower's cap
+  }
+  const g = new THREE.Group(); g.name = 'outback:footbridge'; g.position.set(tr.x(s), y0, tr.z(s)); g.rotation.y = h;
+  // local +x must be across the road: three's rotation.y = h sends local +z along (sin h, cos h) = the road's heading
+  for (const k of ['steel', 'conc']) { const mg = mergeGeometries(G[k]); const m = new THREE.Mesh(mg, k === 'steel' ? steel : conc); m.castShadow = true; m.receiveShadow = true; m.name = 'outback:footbridge'; g.add(m); }
+  // the circuit's name on both faces of the truss, toward the traffic each way
+  const bm = boards()[2];
+  for (const sd of [-1, 1]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(Math.min(14, span - 2), 1.5), bm); p.position.set(0, 5.8 + 1.4, sd * 1.47); p.rotation.y = sd > 0 ? 0 : Math.PI; p.name = 'outback:footbridge-board'; g.add(p); }
+  level.root.add(g); g.updateMatrixWorld(true);
+  return Math.round(s);
 }
