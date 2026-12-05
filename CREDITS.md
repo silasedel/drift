@@ -194,6 +194,12 @@ Poly Haven (https://polyhaven.com, CC0), 2K JPG sets (diffuse, normal GL, ARM, d
 - [karstv2] v2 (`tools/env/scripts/build_karst_tex2.py`, Poly Haven CC0): `karst_rock` / `karst_cliff` now aerial_rocks_02 (moss toned
   to a damp deep green), `karst_rockd` (close-up detail, balustrades, lanterns, voussoirs): rock_face_03 in grey, `karst_stone`
   (the arch's spandrels): castle_wall_varriation, `karst_ashlar` (plinths, curbs): stone_wall_04.
+- [karstv3] the user's downloads for Karst Peaks v3 (copied to dw_overnight/downloads/karst_v3, originals untouched):
+  `karst_pagoda.glb` from the Sketchfab model "Chinese Buddhist Pagoda" (Pagoda.fbx) and `karst_pavilion.glb` from "Chinese
+  pavilion" (chinese.obj), decimated by `tools/env/scripts/bl_karst_landmark.py`. The zips carry no license file: the
+  Sketchfab license and author must be confirmed before publishing (none is marked NC in what was downloaded).
+  `karst_pine_atlas.png`: the user's own ChatGPT-generated Huangshan pine atlas (source-models/incoming/karst_gpt), cleaned
+  and upscaled.
 - `ks_fern` (Karst Peaks' hanging ferns): the user's Southline library, "Fern 1 - Four Lush Fern Plants With Alpha Cards"
   (Poly Haven fern_02, CC0), textures reduced to 768 px by `tools/env/scripts/bl_karst_plants.py`.
 

@@ -34,6 +34,7 @@ const karstRail = (side, s, fall, tr) => {
   let dh = tr.heading(s + 8) - tr.heading(Math.max(0, s - 8)); dh = Math.atan2(Math.sin(dh), Math.cos(dh));
   const R = 16 / Math.max(Math.abs(dh), 1e-4), outside = (dh > 0) === (side > 0);   // (the heading rises in a left turn: the outside is the right)
   if (at(['arch', 'gate', 'viaduct', 'sky', 'needle', 'spiral', 'wrap'], 30)) return 'rail';   // onto every structure
+  if (side > 0 && at(['ledge'])) return 'rail';   // the cliff ledges' drop side (their shelf can be 5-6 m wide before the face: the 3 m fall test missed it)
   if (fall > 2.5) return 'rail';
   if (fall > 1.2 && outside && R < 150) return 'rail';
   return 'open';
@@ -52,7 +53,7 @@ export function defineKarst(MAPS) {
     road: { closureProps: false, barrier: 'guardrail', railOffset: 0.55, barrierShow: ['karst-drawn-by-dress'], shoulder: 'grass', centre: 'none', lineColor: 0xd8d4c4, kerbs: false, ...ends(PRE, POST),
       tex: { asphalt: 'asphalt_worn', rail: 'metal_rail', concrete: 'concrete' }, detail: 1,
       railMode: karstRail, drains: false, fallOff: true, railTidy: { minRun: 30, fillGap: 24, end: 6 } },
-    track: { stats: { km: 7.98, corners: 47 }, ds: 2, smooth: 12, lead: 40, tail: 60, start: { x: 0, z: 0, y: 640, heading: -110 },
+    track: { stats: { km: 9.48, corners: 58 }, ds: 2, smooth: 12, lead: 40, tail: 60, start: { x: 0, z: 0, y: 640, heading: -110 },
       defaults: { w: 9, rw: 2.8, rim: 64, run: 140, river: 0, mamp: 0.7, rough: 0.6, terrace: 0, cliffW: 14 },
       segs: course([...PRE,
         S(60, { g: -3, rw: 3.9 }), S(80, { rw: 2.8 }),                                                    // summit lay-by and grid
@@ -104,6 +105,7 @@ export function defineKarst(MAPS) {
         S(60, { g: -3 }), A(70, -55, { tag: 'ledge', dropR: 50, cliffW: 6, g: -4 }), A(60, 70, { tag: 'ledge' }), A(80, -30, { tag: 'ledge', g: -2 }), S(40, { dropR: 0 }),
         S(160, { g: -1 }),
         ...POST]) },
-    targets: { bronze: 11000, silver: 22000, gold: 50000 },   // [karst] node dev/driftrig.mjs targets --map=karst --car=ae86,s13,s14,gr86 suggests 11000 / 17500 / 28000 (6 of 16 bot runs finish); silver and gold set over it like Sakura's (whose rig numbers are 13500 / 21500 / 34500)
+    targets: { bronze: 13000, silver: 26000, gold: 59000 },   // [karstv3] the old targets scaled by the length (7.98 -> 9.48 km; uncalibrated: the drift rig was not rerun)
+      // [karst] node dev/driftrig.mjs targets --map=karst --car=ae86,s13,s14,gr86 suggests 11000 / 17500 / 28000 (6 of 16 bot runs finish); silver and gold set over it like Sakura's (whose rig numbers are 13500 / 21500 / 34500)
   };
 }

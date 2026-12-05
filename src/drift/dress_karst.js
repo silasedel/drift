@@ -221,7 +221,7 @@ export async function dressKarst(level, A) {
     let nb = 0;
     for (let z = S.oz + 4; z < S.oz + (S.h - 1) * S.cell - 4; z += step) for (let x = S.ox + 4; x < S.ox + (S.w - 1) * S.cell - 4; x += step) {
       const px = x + (RF() - 0.5) * step * 0.9, pz = z + (RF() - 0.5) * step * 0.9, h = T.height(px, pz);
-      if (!(h > floorAt(px, pz) + 70)) continue;
+      const fl0 = floorAt(px, pz); if (!(h > fl0 - 5)) continue; if (h < fl0 + 70 && RF() < 0.55) continue;   // [karstv3] the gorge floors forested too (sparser: bigger crowns), not a pale plain under the mist
       const gx = T.height(px + 3, pz) - T.height(px - 3, pz), gz = T.height(px, pz + 3) - T.height(px, pz - 3); if (Math.hypot(gx, gz) / 6 > 0.75) continue;   // the faces stay rock
       { const rd = roadDist(px, pz, 1300); if (rd < 22 || rd >= 1300) continue; }   // [karstv3] (out to 1.3 km: the mountains beyond read through the mist)
       const r = 6.5 + RF() * 5, fl = 0.45 + RF() * 0.25, sh = 0.26 + RF() * 0.34, key = Math.floor(px / CH) * 1000 + Math.floor(pz / CH), rot = RF() * TAU0;
@@ -300,13 +300,18 @@ export async function dressKarst(level, A) {
     for (let k = 0, n = 0; k < 5000 && n < nBank; k++) {
       const p = spot(); if (!p) continue; const gap = gapAt(p.x, p.z) - 10; if (gap < 20) continue;   // (10 m: the banks sway on the wind)
       const u = RM(), y = u < 0.4 ? p.fl + 18 + RM() * 45 : u < 0.82 ? 236 + RM() * 70 : 360 + RM() * 60;
-      const r = Math.min(150, gap) * (0.6 + RM() * 0.45);
+      let r = Math.min(150, gap) * (0.6 + RM() * 0.45);
+      // [karstv3] a bank never reaches into a mountain's flank (the slope cut the card in a hard straight line): shrink it
+      // until the ground round its rim lies below it, or drop it
+      const hiAt = (rr) => { let m = -1e9; for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4, v = sideAt(p.x + Math.cos(a) * rr, p.z + Math.sin(a) * rr); if (v !== null && v > m) m = v; } return m; };
+      for (let t = 0; t < 3 && hiAt(r) > y - r * 0.35; t++) r *= 0.55; if (hiAt(r) > y - r * 0.35 || r < 18) continue;
       cards.push({ x: p.x, y, z: p.z, r, seed: RM(), flat: u < 0.4 ? 0.2 + RM() * 0.15 : 0.22 + RM() * 0.3, kind: 0, op: 0.7 + RM() * 0.5 }); n++;
     }
     for (let k = 0, n = 0; k < 4000 && n < nWisp; k++) {
       const p = spot(); if (!p) continue; const gap = gapAt(p.x, p.z, 60); if (gap < 12) continue;
-      const r = Math.min(40, gap * 0.85) * (0.6 + RM() * 0.4), flat = 2.0 + RM() * 1.8;
-      cards.push({ x: p.x, y: p.fl + r * flat * (0.75 + RM() * 0.5), z: p.z, r, seed: RM(), flat, kind: 1, op: 0.45 + RM() * 0.35 }); n++;
+      const r = Math.min(40, gap * 0.85) * (0.6 + RM() * 0.4), flat = 2.0 + RM() * 1.8, yw = p.fl + r * flat * (0.75 + RM() * 0.5);
+      { let m = -1e9; for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4, v = sideAt(p.x + Math.cos(a) * r, p.z + Math.sin(a) * r); if (v !== null && v > m) m = v; } if (m > p.fl + 25) continue; }   // [karstv3] not against a mountain's flank
+      cards.push({ x: p.x, y: yw, z: p.z, r, seed: RM(), flat, kind: 1, op: 0.45 + RM() * 0.35 }); n++;
     }
     // the collars: columns within sight of the road, standing clear of their neighbours (the card stands out toward the
     // camera by the column's widest radius; a neighbour inside the card's reach would cut it)
