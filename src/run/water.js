@@ -62,6 +62,7 @@ export function createWater(track, terrain, env, biome) {
     uSunCol: col(env.sunColor), uWallCol: col(W.wall ?? (biome.pal ? biome.pal.rock2 : 0x555555)),
     uAmb: col(env.hemiSky), uWallGlow: col(W.glow || 0x000000), uFlow: { value: W.flow }, uSurf: { value: W.surf ?? 0 }, uSunI: { value: (env.sunIntensity ?? 3) / 3 },
     uSunDirW: { value: (env.sunDir ? env.sunDir.clone() : new THREE.Vector3(0, 0.3, -1)).normalize() }, uRefl: { value: new THREE.Vector4(W.reflSat ?? 0, ...(W.reflTint || [1, 1, 1])) },   // [isl4] the sky in the sea: share pulled to grey-blue (a sunset photo's pink and purple clouds otherwise paint the water purple)
+    tHz: { value: null }, uHz: { value: new THREE.Vector4(0, 0, 0, 0) }, uHzCol: { value: new THREE.Color(0x303428) },   // [bgv2] far ranges in the mirror (setFarMirror)
     uGlit: { value: new THREE.Vector4(...(sea && sea.glitter ? [sea.glitter.amp ?? 1, sea.glitter.spark ?? 1, sea.glitter.rough ?? 0.16, 0] : [0, 0, 0, 0])) },   // [cc] open-ocean swell and sun glitter (biome.sea.glitter)
   };
   // A physically lit surface: the sky and sun come from the scene's own environment and lights, so the river always
@@ -77,6 +78,7 @@ export function createWater(track, terrain, env, biome) {
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', /* glsl */`#include <common>
         varying vec3 vST;
+        uniform sampler2D tHz; uniform vec4 uHz; uniform vec3 uHzCol;
         uniform float uTime, uFlow, uSunI, uSurf; uniform sampler2D tNoise, tTH; uniform vec4 uMapV;
         uniform vec3 uShallow, uDeep, uFoam, uBed, uSunCol, uWallCol, uAmb, uWallGlow; uniform vec3 uSunDirW; uniform vec4 uGlit; uniform vec4 uRefl;   // [isl4] uRefl
         float wTerrH(vec2 w){ vec2 fp = (w - uMapV.xy) * uMapV.z - 0.5; vec2 fl = floor(fp); vec2 f = fp - fl; ivec2 i0 = ivec2(fl); ivec2 mx = textureSize(tTH, 0) - 1;
@@ -148,6 +150,26 @@ export function createWater(track, terrain, env, biome) {
           reflectedLight.directSpecular += uSunCol * uSunI * gS * uGlit.y * (1.0 - wFoam);
         }
         #endif
+        #ifdef TD_SEA
+        if (uHz.x > 0.5) {
+          // [bgv2] the far ranges round the sea / loch in the mirror (the probe only holds the sky, so the water shone pale right
+          // up to the far shore): their silhouette round the map's centre (tHz: height over the water, radius; setFarMirror), the
+          // reflected ray tested against it from this point of the water, the hit shaded and fogged like the ranges themselves
+          vec3 hV = normalize(cameraPosition - vAtW), hR = reflect(-hV, wN); hR.y = abs(hR.y);
+          vec2 hd = normalize(hR.xz + 1e-5), hp = vAtW.xz - uHz.yz;
+          vec4 hz = texture2D(tHz, vec2(fract(atan(hd.y, hd.x) / 6.2831853 + 1.0), 0.5));
+          float hb = dot(hp, hd), hc = dot(hp, hp) - hz.g * hz.g, hdist = -hb + sqrt(max(hb * hb - hc, 0.0));
+          float hTan = hR.y / max(length(hR.xz), 1e-4), sTan = max(hz.r, 0.0) / max(hdist, 50.0);
+          float hHit = (1.0 - smoothstep(sTan * 0.92, sTan * 1.04 + 0.004, hTan)) * step(0.0, -hc);
+          if (hHit > 0.0) {
+            float wF = 0.02 + 0.98 * pow(1.0 - max(dot(wN, hV), 0.0), 5.0);
+            vec3 hq = vec3(vAtW.x + hd.x * hdist, uHz.w + hz.r * clamp(hTan / max(sTan, 1e-4), 0.0, 1.0), vAtW.z + hd.y * hdist);
+            vec3 hc3 = uHzCol * (uAmb * 0.55 + uSunCol * uSunI * 0.25);
+            vec4 hf = atFog(hq, cameraPosition); hc3 = mix(hc3, hf.rgb, hf.a);
+            reflectedLight.indirectSpecular = mix(reflectedLight.indirectSpecular, hc3 * wF, hHit * (1.0 - wFoam) * 0.9);
+          }
+        }
+        #endif
         #ifndef TD_SEA
         {
           // the valley walls and banks in the mirror: march the reflected ray over the baked height field
@@ -175,5 +197,17 @@ export function createWater(track, terrain, env, biome) {
   const mesh = new THREE.Mesh(geo, mat);
   mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.castShadow = false;
   mesh.userData.update = (t) => { uniforms.uTime.value = t; };
+  mesh.userData.mirror = uniforms;   // [bgv2] setFarMirror
   return mesh;
+}
+
+// [bgv2] Far ranges in the sea's mirror: elev[i] = [height over the water (m), radius from (cx, cz) (m)] of the silhouette-making
+// point of the ranges at angle i / n * 2 pi (0 = +x, toward +z); col = their own colour (linear, before light and fog)
+export function setFarMirror(level, { cx, cz, y, prof, col }) {
+  let w = null; level.root.traverse((o) => { if (!w && o.userData && o.userData.mirror && o.userData.mirror.tHz) w = o; }); if (!w) return false;
+  const n = prof.length, d = new Uint16Array(n * 4);
+  for (let i = 0; i < n; i++) { d[i * 4] = THREE.DataUtils.toHalfFloat(prof[i][0]); d[i * 4 + 1] = THREE.DataUtils.toHalfFloat(prof[i][1]); d[i * 4 + 3] = THREE.DataUtils.toHalfFloat(1); }
+  const t = new THREE.DataTexture(d, n, 1, THREE.RGBAFormat, THREE.HalfFloatType); t.wrapS = THREE.RepeatWrapping; t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true;
+  const U = w.userData.mirror; U.tHz.value = t; U.uHz.value.set(1, cx, cz, y); if (col !== undefined) U.uHzCol.value.set(col);
+  return true;
 }

@@ -16,7 +16,7 @@ export const ATMOS = {
     // [karst] up to two cloud bands lying between given heights (gaussian in height, integrated along the ray), broken into
     // banks by a slow drifting noise where the ray crosses each band; density 0 = off (every map but Karst Peaks)
     uAtBand: { value: new THREE.Vector4(0, 0, 1, 0) }, uAtBand2: { value: new THREE.Vector4(0, 0, 1, 0) },   // density (1/m), centre altitude, half-thickness (m), noise amount 0..1
-    uAtBandW: { value: new THREE.Vector4(0, 0, 0.0016, 0) },   // drift offset x, z (m), noise frequency (1/m), -
+    uAtBandW: { value: new THREE.Vector4(0, 0, 0.0016, 0) },   // drift offset x, z (m), noise frequency (1/m), [karstv2] heave of the band centres (m)
     // [atmo] far fog takes the sky photo's own horizon colour in each direction (no hard seam where the land or sea meets
     // the photo): the panorama, and amount, its rotation (rad), its lift (rad), gain; amount 0 = off (level.update keeps it in step)
     tAtSky: { value: null }, uAtSky: { value: new THREE.Vector4(0, 0, 0, 1) },
@@ -54,12 +54,14 @@ export const ATMOS_GLSL = /* glsl */`
   float atBand(vec4 B, vec3 cam, vec3 rd, float dist) {
     if (B.x <= 0.0) return 0.0;
     float y0 = cam.y, y1 = cam.y + rd.y * dist, dy = y1 - y0, h = B.z;
-    float tau = abs(dy) < 0.5 ? B.x * dist * exp(-pow((0.5 * (y0 + y1) - B.y) / h, 2.0))
-                              : B.x * dist * 0.886227 * h / dy * (atErf((y1 - B.y) / h) - atErf((y0 - B.y) / h));
     // banks: the noise where the ray is nearest the band's centre (two octaves, drifting)
-    float k = abs(dy) < 0.5 ? 0.5 : clamp((B.y - y0) / dy, 0.0, 1.0);
+    float k = clamp(0.5 + ((B.y - y0) - 0.5 * dy) * dy / (dy * dy + h * h * 0.25), 0.0, 1.0);   // [karstv2] continuous across the horizon (the switch at |dy| 0.5 drew a hard line at eye level)
     vec2 q = (cam.xz + rd.xz * dist * k + uAtBandW.xy) * uAtBandW.z;
     float n = atBN(q) * 0.65 + atBN(q * 2.7 + 5.3) * 0.35;
+    // [karstv2] the band's centre heaves up and down over the land (uAtBandW.w m): no flat cloud floor seen edge-on
+    float yc = B.y + uAtBandW.w * (atBN(q * 0.43 + 2.1) * 1.4 + n * 0.6 - 1.0);
+    float tau = abs(dy) < 0.5 ? B.x * dist * exp(-pow((0.5 * (y0 + y1) - yc) / h, 2.0))
+                              : B.x * dist * 0.886227 * h / dy * (atErf((y1 - yc) / h) - atErf((y0 - yc) / h));
     return max(tau, 0.0) * mix(1.0, smoothstep(0.25, 0.75, n) * 2.0, B.w);
   }
   vec4 atFog(vec3 wp, vec3 cam) {
@@ -177,7 +179,7 @@ export function setAtmosphere(env) {
   u.uAtMist.value.set(env.mist ?? 0, env.mistFall ?? 0.02, env.mistBase ?? 0, env.mistMax ?? 0.97);
   u.uAtMistCol.value.set(env.mistColor ?? env.fogColor ?? 0xc8d0dc);
   const B = env.bands || [];   // [karst] [[density, centre altitude, half-thickness, noise], ...] (altitudes absolute)
-  u.uAtBand.value.set(...(B[0] || [0, 0, 1, 0])); u.uAtBand2.value.set(...(B[1] || [0, 0, 1, 0])); u.uAtBandW.value.z = env.bandScale ?? 0.0016;
+  u.uAtBand.value.set(...(B[0] || [0, 0, 1, 0])); u.uAtBand2.value.set(...(B[1] || [0, 0, 1, 0])); u.uAtBandW.value.z = env.bandScale ?? 0.0016; u.uAtBandW.value.w = env.bandWarp ?? 0;   // [karstv2] bandWarp: the bands' heave (m)
   u.uAtSky.value.x = 0;
   if (u.uAtSkyFar) u.uAtSkyFar.value.set(...(env.fogSkyFar || [0, 0]));
 }

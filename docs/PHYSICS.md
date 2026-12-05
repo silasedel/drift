@@ -27,8 +27,9 @@ The user's rules for any physics change:
   viscous or Torsen loses drive to an unloaded inside wheel. The drift builds run a clutch-type 2-way.
 - **AWD** (`ctr`, `ctrF`): ATTESA E-TS (R32/R33/R34/R35), viscous/DCCD couplings and Haldex take their real base split. EVs use
   one motor per axle or wheel. The Ioniq 5 N runs a 50:50 split.
-- **Angle kits** (`CAR_REAL.kit`, degrees): only the drift builds can countersteer past a stock rack. These are `ae86, s13, s14,
-  s14rb, missile, spindle, fc3s, markii, laurel, gr86`, plus `TUNE.driftGeo` on the `chaser` and `hoonicorn`. Stock geometry keeps
+- **Angle kits** (`CAR_REAL.kit`, degrees): only the drift builds can countersteer past a stock rack. These are `ae86, s14,
+  s14rb, missile, spindle, fc3s, markii, laurel, gr86`, plus `TUNE.driftGeo` on the `chaser` and `hoonicorn`. The `s13` is the
+  career starter, a stock street car (stock rack, a 1.5-way clutch LSD): the angle kits and the 2-way are mod-shop parts. Stock geometry keeps
   less of the slide damper (`GEO_DAMP`: 0.75, or 0.5 with driven front wheels).
 - **Tire compounds** (`cmp` through `TIRES` and `SLIDE_DAMP`): bias, old, summer, uhp, track, slick. Track tires and slicks peak
   hard and drop off sharply. Grip scales with tire width per kilo (`tireK`).

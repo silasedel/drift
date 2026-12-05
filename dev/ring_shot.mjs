@@ -14,7 +14,7 @@ try {
   const errs = [];
   p.on('console', (m) => { const t = m.text(); if (m.type() === 'error') errs.push(t.slice(0, 300)); if (/\[ring|\[track\]/.test(t)) console.log('console:', t.slice(0, 300)); });
   p.on('pageerror', (e) => errs.push('PAGEERR ' + String(e.stack || e).slice(0, 600)));
-  await p.goto(`http://localhost:${port}/?mute&dev${q ? '&q=' + q : ''}`, { waitUntil: 'load' });
+  await p.goto(`http://127.0.0.1:${port}/?mute&dev${q ? '&q=' + q : ''}`, { waitUntil: 'load' });
   await p.waitForFunction(() => window.__game && window.__game.state !== 'boot', null, { timeout: 120000 });
   const t0 = Date.now();
   await p.evaluate(() => window.__game.start('ring'));
@@ -44,6 +44,7 @@ try {
     });
     console.log('finish', JSON.stringify(r));
   }
+  if (flag('eval', '')) console.log('eval', JSON.stringify(await p.evaluate(async (src) => { const AT = await import('/src/run/atmos.js'); return eval(src); }, decodeURIComponent(flag('eval', '')))));   // [ringv2] e.g. --eval=AT.ATMOS.uniforms.uAtFog2.value.x%3D0
   for (const s of list.split(',').map(Number)) {
     await p.evaluate(({ s, look }) => {
       const g = window.__game, road = g.level.road, S = road.sLine + s, pose = road.pose(S, 0, {}), v = g.veh;

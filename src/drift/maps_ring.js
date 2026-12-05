@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { LEVELS } from '../run/levels.js';
 import { RING_SEGS } from './ring_course.js';
 
-export const RING = { R: 1200, Y0: 60, ZOPEN: 262, ZWALL: -262 };   // radius, floor height, the glass rim and the closed wall (z)
+export const RING = { R: 1000, Y0: 60, ZOPEN: 262, ZWALL: -262 };   // [ringv3] R 1200 -> 1000: the lap 9.7 -> ~8.4 km (the user: "slightly shorten the ring")   // radius, floor height, the glass rim and the closed wall (z)
 RING.P = 2 * Math.PI * RING.R;
 const sun = (az, el) => { const a = az * Math.PI / 180, e = el * Math.PI / 180; return new THREE.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)); };
 
@@ -18,12 +18,12 @@ export const RING_MAP = {
   biome: { ...LEVELS.ring.biome, micro: 0, floorBump: 0, spireH: [0, 0], shadowSoft: 1.4, city: null, warp: 0, terraceH: 0, wallK: 1, mtnAmp: 0, rimFar: 0, tree: { thresh: 2, slopeMax: 0, line: 0 } },
   terrain: { cell: 2, margin: 160, fieldR: 300, smoothFar: 1 }, shadowExtent: 60, hull: 1,
   road: { barrier: 'metal', railOffset: 0.6, shoulder: 'metal', surface: 'road', centre: 'dash', lineColor: 0x9fe8ff, kerbs: true, startOffset: 40, kerbColors: [0xc98a1e, 0x23262b], closureProps: false, tex: { asphalt: 'asphalt', metal: 'metal_rail' } },
-  track: { stats: { km: 10.0, corners: 40 }, loop: true, period: RING.P, ds: 2, smooth: 9, overlap: 200, start: { x: 0, z: 0, y: RING.Y0, heading: 90 },
+  track: { stats: { km: 8.5, corners: 40 }, loop: true, period: RING.P, ds: 2, smooth: 9, overlap: 200, start: { x: 0, z: 0, y: RING.Y0, heading: 90 },
     defaults: { w: 40, rw: 5, rim: 0, run: 60, river: 0, mamp: 0, rough: 0, terrace: 0, meander: 0 }, segs: RING_SEGS },
   // [ring5] the station's floor is flat (y0) right round, and the raised deck stands on piers: the baked ground is levelled to
   // the floor before the road is laid, so the trench walls, the shoulders and their blend strips sit on the floor everywhere
   // (by the grid the bake had left a berm up to the wall line, which the walls were drawn standing on; the wheels' ground there
   // is already the deck: road.deckEdge in dressRing)
   preRoad(level) { const T = level.terrain, H = T && T.heights; if (!H) return; for (let k = 0; k < H.length; k++) H[k] = RING.Y0 - 0.14; level.ringFlat = H.length; },
-  targets: { bronze: 10000, silver: 18000, gold: 30000 },   // [ring2] node dev/driftrig.mjs targets --map=ring suggested 10000 / 16000 / 25500, but its bots finished only 4 of 24 runs of the 9.7 km lap: silver and gold set higher
+  targets: { bronze: 8700, silver: 15700, gold: 26000 },   // [ringv3] the 9.7 km targets scaled to the 8.45 km lap (x 0.87); not re-run on the drift bots
 };

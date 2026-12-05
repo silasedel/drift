@@ -48,7 +48,7 @@ export async function clingPlants(level, A, items, { far = 430 } = {}) {
       q1.setFromAxisAngle(UP, yaw); q2.setFromAxisAngle(X, it[6]); q1.multiply(q2);
       M.compose(V.set(it[0], it[1], it[2]), q1, S.setScalar(it[5])); M.toArray(MS, i * 16); P.set([it[0], it[1], it[2]], i * 3);
     });
-    const tone = CLING[k][0] === 'bush' ? new THREE.Color(0.5, 0.52, 0.42) : null;   // [karst4] the shrub's leaves are a saturated lime (110, 154, 27): toned to the forest's deep green
+    const tone = CLING[k][0] === 'bush' ? new THREE.Color(0.36, 0.42, 0.3) : null;   // [karstv2] deeper still (it read lime on the arch's faces)   // [karst4] the shrub's leaves are a saturated lime (110, 154, 27): toned to the forest's deep green
     const meshes = parts.map((p) => { const im = new THREE.InstancedMesh(p.geometry, tone ? Object.assign(p.material.clone(), { color: tone }) : p.material, list.length); im.count = 0; im.frustumCulled = false; im.castShadow = false; im.receiveShadow = true; im.name = 'karst:cling-' + CLING[k][0]; level.root.add(im); return im; });
     sets.push({ list, MS, P, meshes, far2: (k >= 2 ? far : far * 0.7) ** 2 });
     placed += list.length;

@@ -562,6 +562,7 @@ export class Terrain {
     this.sx = this.nx * cell; this.sz = this.nz * cell;
     this.baseY = biome.baseY ?? (b.minY + b.maxY) / 2;   // [city2] a map can pin the far ground level (Night City: under its streets)
     this.fieldR = opts.fieldR || 1700; this.smoothFar = !!opts.smoothFar;
+    this.edgeSink = opts.edgeSink || 0;   // [bgv2]
     this.margin = margin; this.extendEnds = opts.extendEnds ?? !!biome.ground;      // [tg] see the path field in bake()
     this.clipN = opts.clipN || 128; this.clipLevels = opts.clipLevels || 6;
     // [tg] shader tier for the layered photo ground: 0 low, 1 medium, 2 high / ultra (follows the level quality's clip size)
@@ -1070,6 +1071,7 @@ export class Terrain {
     const U = this.uniforms = {
       tTH: { value: this.hRT.texture }, uMapV: { value: new THREE.Vector4(this.ox, this.oz, 1 / this.cell, 0) },
       uClip: { value: new THREE.Vector2(this.clipN * this.cell, this.hMips || 0) },
+      uEdge: { value: new THREE.Vector4(this.ox, this.oz, this.ox + this.sx, this.oz + this.sz) }, uEdgeK: { value: this.edgeSink || 0 },   // [bgv2] opts.edgeSink
       tTN: { value: this.nRT.texture }, tTM: { value: this.mRT.texture }, tNoise: { value: noiseTexture() },
       tRockA: { value: rock.map }, tRockN: { value: rock.normal }, tGrndA: { value: grnd.map }, tGrndN: { value: grnd.normal },
       tCovA: { value: cov.map }, tCovN: { value: cov.normal },
@@ -1113,8 +1115,12 @@ export class Terrain {
       Object.assign(sh.uniforms, U);
       sh.vertexShader = sh.vertexShader
         .replace('#include <common>', /* glsl */`#include <common>
-          uniform sampler2D tTH; uniform vec4 uMapV; uniform vec2 uClip;
-          float terrH(vec2 w){
+          uniform sampler2D tTH; uniform vec4 uMapV; uniform vec2 uClip; uniform vec4 uEdge; uniform float uEdgeK;
+          float terrH0(vec2 w);
+          // [bgv2] opts.edgeSink (m per m): past the baked ground the clipmap read the edge row's heights out to the horizon (a
+          // striped plain); with edgeSink it falls away under the far ranges / the sea instead
+          float terrH(vec2 w){ vec2 o = max(uEdge.xy - w, w - uEdge.zw); float od = max(max(o.x, o.y), 0.0); return terrH0(w) - uEdgeK * od * (1.0 + od * 0.01); }
+          float terrH0(vec2 w){
             // [tg] ring L of the clipmap reads mip L of the heights (uClip.y = 0: always the full-resolution level)
             int lv = int(min(uClip.y, ceil(log2(max(max(abs(position.x), abs(position.z)) / uClip.x, 1.0)))));
             ivec2 sz = textureSize(tTH, lv); vec2 fp = (w - uMapV.xy) * uMapV.z * vec2(sz) / vec2(textureSize(tTH, 0)) - 0.5;
