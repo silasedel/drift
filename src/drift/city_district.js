@@ -557,7 +557,7 @@ export async function dressDistrict(level, A, ctx) {
     // [cityv2] round 2: what else stands on a real roof, near the route only (far roofs are the shader's membrane alone):
     // galvanised duct runs from the plant to the core, mushroom and gooseneck vents, a roof hatch, packaged units in a row
     // on the big roofs, satellite dishes on the residential and brick blocks
-    if (!far && G.dist(x, z) < 360) {
+    if (!far && G.dist(x, z) < 260) {
       const lo = w * d;
       for (let k = 0; k < Math.min(3, Math.floor(lo / 500) + 1); k++) {   // duct runs, along u or v
         const along = hash(seed * 71 + k) < 0.5, L = (along ? w : d) * (0.25 + hash(seed * 73 + k) * 0.35), [px, pz] = at((hash(seed * 75 + k) - 0.5) * (w - 6), (hash(seed * 77 + k) - 0.5) * (d - 6));
@@ -567,7 +567,7 @@ export async function dressDistrict(level, A, ctx) {
       for (let k = 0; k < Math.min(7, Math.floor(lo / 120) + 2); k++) { const [px, pz] = at((hash(seed * 81 + k) - 0.5) * (w - 3), (hash(seed * 83 + k) - 0.5) * (d - 3)), s = 0.35 + hash(seed * 85 + k) * 0.35; roofBox.push([px, y + 0.35, pz, s, 0.7, s, yaw, hash(k + seed) < 0.5 ? 0x707274 : 0x9a9c9e]); }   // vents
       { const [px, pz] = at((hash(seed * 87) - 0.5) * (w - 4), (hash(seed * 89) - 0.5) * (d - 4)); roofBox.push([px, y + 0.2, pz, 1.0, 0.4, 1.2, yaw, 0x4a4c4e]); }   // hatch
       if (lo > 900) { const [px, pz] = at(-w * 0.25, d * 0.2); for (let k = 0; k < 3; k++) { const [qx, qz] = [px + au[0] * k * 2.6, pz + au[1] * k * 2.6]; roofBox.push([qx, y + 0.75, qz, 2.2, 1.5, 1.6, yaw, 0xc0bcb2]); } }   // packaged units in a row
-      if ((style === 2 || style === 4 || style === 1) && hash(seed * 91) < 0.45) for (let k = 0; k < 1 + Math.floor(hash(seed * 93) * 3); k++) { const [px, pz] = at((hash(seed * 95 + k) - 0.5) * (w - 2), d * 0.5 - 1.2); dishes.push([px, y, pz, yaw + 2.6 + (hash(k) - 0.5) * 0.6, 0.45 + hash(seed + k) * 0.35]); }
+      if ((style === 2 || style === 4 || style === 1) && hash(seed * 91) < 0.3) for (let k = 0; k < 1 + Math.floor(hash(seed * 93) * 2); k++) { const [px, pz] = at((hash(seed * 95 + k) - 0.5) * (w - 2), d * 0.5 - 1.2); dishes.push([px, y, pz, yaw + 2.6 + (hash(k) - 0.5) * 0.6, 0.45 + hash(seed + k) * 0.35]); }
     }
     if (!far && H > 14 && H < 50 && hash(seed * 13.3) < (style === 2 ? 0.6 : style === 0 || style === 6 ? 0 : 0.22)) { const [px, pz] = at((hash(seed * 7.7) - 0.5) * (w - 8), (hash(seed * 8.8) - 0.5) * (d - 8)); tanks.push([px, y, pz, 1.9 + hash(seed) * 0.8, 3.2]); }
     if (H > 70) {
@@ -883,8 +883,8 @@ export async function dressDistrict(level, A, ctx) {
     im.castShadow = false; im.receiveShadow = true; im.frustumCulled = false; im.name = 'city2:buildings' + (far ? '-far' : ''); im.userData.noProbe = far; level.root.add(im);
   }
   if (dishes.length) {   // [cityv2] satellite dishes: a shallow bowl on a short mast, tilted up toward the southern sky (one draw)
-    const bowl = new THREE.SphereGeometry(1, 12, 4, 0, Math.PI * 2, 0, 0.55).rotateX(-Math.PI / 2 + 0.6).translate(0, 0.9, 0);
-    const mast = new THREE.CylinderGeometry(0.03, 0.03, 0.9, 5).translate(0, 0.45, 0).scale(1 / 0.6, 1, 1 / 0.6);
+    const bowl = new THREE.SphereGeometry(1, 8, 3, 0, Math.PI * 2, 0, 0.55).rotateX(-Math.PI / 2 + 0.6).translate(0, 0.9, 0);
+    const mast = new THREE.CylinderGeometry(0.03, 0.03, 0.9, 4, 1, true).translate(0, 0.45, 0).scale(1 / 0.6, 1, 1 / 0.6);
     const im = new THREE.InstancedMesh(mergeGeos([bowl, mast]), new THREE.MeshStandardMaterial({ color: 0xcfcfca, roughness: 0.6, metalness: 0.2, side: THREE.DoubleSide, emissive: 0x141418 }), dishes.length);
     dishes.forEach((b, i) => { M4.compose(V3.set(b[0], b[1], b[2]), Q.setFromAxisAngle(UP, b[3]), S3.set(b[4], 0.6, b[4])); im.setMatrixAt(i, M4); });
     im.frustumCulled = false; im.name = 'city2:dishes'; im.userData.noProbe = true; level.root.add(im); stats.dishes = dishes.length;
