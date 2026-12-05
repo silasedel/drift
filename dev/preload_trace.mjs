@@ -71,6 +71,12 @@ try {
       return { first: Math.round(first), hitch: Math.round(Math.max(0, ...gaps)), long: gaps.filter((d) => d > 50).length, tl, progs: pr.reduce((a, [, n]) => a + n, 0), nm: pr.map((x) => x[3]).join('|').slice(0, 300) };
     });
     log('garageOpen', open);
+    if (A.gkeys) log('gkeys', await p.evaluate((pat) => {   // --gkeys <material name>: how that material's programs differ after the garage opened
+      const L = window.__game.renderer.gl.info.programs.filter((x) => String(x.name).includes(pat) || String(x.cacheKey).includes(pat)).map((x) => String(x.cacheKey).split(','));
+      if (L.length < 2) return { n: L.length };
+      const n = Math.max(...L.map((x) => x.length)), diff = []; for (let i = 0; i < n; i++) { const v = new Set(L.map((x) => x[i])); if (v.size > 1) diff.push(i + ':' + [...v].join('/')); }
+      return { n: L.length, diff: diff.slice(0, 30) };
+    }, A.gkeys));
     const sw = await p.evaluate(async (n) => {
       const g = window.__game, P = window.__perf, ids = g.carList.map((c) => c.id), out = [];
       let i = Math.max(0, ids.indexOf(g.save.car));
@@ -167,7 +173,7 @@ try {
         const gaps = P.gaps.filter(([x]) => x > t && x < t + 5000).map(([, d]) => d);
         return { state: g.state, worst: Math.round(Math.max(0, ...gaps)), long: gaps.filter((d) => d > 50).length, progs: g.renderer.gl.info.programs.length - pr0, nm: P.progs.filter(([x]) => x > t).map((x) => x[3]).filter(Boolean).join('|').slice(0, 160) };
       });
-      log('map_' + id, { load: r.load, ...d, results: res });
+      log('map_' + id, { load: r.load, ...d, results: res, warmPasses: await p.evaluate(() => window.__game._wpN ?? null) });
       if (A.keys) log('keys_' + id, await p.evaluate((pat) => {   // --keys <pattern>: how the programs of one material differ (fields of the cache key)
         const L = window.__game.renderer.gl.info.programs.filter((x) => String(x.cacheKey).includes(pat)).map((x) => String(x.cacheKey).split(','));
         if (L.length < 2) return { n: L.length };

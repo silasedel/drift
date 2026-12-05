@@ -81,24 +81,26 @@ export async function warmStage(g, cam) {
 /** the post-processing and particle-stage passes not drawn yet (motion blur only runs while driving fast, the stage only
  *  while a particle lives): their full-screen programs, compiled in parallel behind the loading card (game.warmShaders).
  *  Into a render target, as the pipeline draws them (linear output, no tone mapping: the same program keys) */
-export async function warmPasses(g, cam) {
+export async function warmPasses(g) {
   const gl = g.renderer && g.renderer.gl; if (!gl || !gl.compileAsync) return 0;
-  const props = gl.properties, sc = new THREE.Scene(), geo = new THREE.PlaneGeometry(2, 2), seen = new Set();
-  for (const host of [g.renderer.pipe, g.fxw && g.fxw.stage]) {
-    if (!host) continue;
-    for (const k of Object.keys(host)) {
-      const m = host[k]; if (!m || !m.isShaderMaterial || seen.has(m)) continue; seen.add(m);
-      const pp = props.get(m); if (pp && pp.currentProgram && pp.__version === m.version) continue;   // drawn already, and not changed since (a tier change re-sets every pass's defines)
-      const mesh = new THREE.Mesh(geo, m); mesh.frustumCulled = false; sc.add(mesh);
+  const props = gl.properties, cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), waits = [], seen = new Set();
+  const prev = gl.getRenderTarget(); let n = 0;
+  try {
+    gl.setRenderTarget(target());
+    for (const host of [g.renderer.pipe, g.fxw && g.fxw.stage]) {
+      const q = host && host.quad && host.quad._mesh; if (!q) continue;   // each host's own FullScreenQuad mesh: drawn exactly as its passes are
+      const m0 = q.material;
+      for (const k of Object.keys(host)) {
+        const m = host[k]; if (!m || !m.isShaderMaterial || seen.has(m)) continue; seen.add(m);
+        const pp = props.get(m); if (pp && pp.currentProgram && pp.__version === m.version) continue;   // drawn already, and not changed since (a tier change re-sets every pass's defines)
+        q.material = m; try { waits.push(gl.compileAsync(q, cam)); n++; } catch (e) { /* drawn on first use */ }
+      }
+      q.material = m0;
     }
-  }
-  if (!sc.children.length) return 0;
-  const prev = gl.getRenderTarget(); let p = null;
-  try { gl.setRenderTarget(target()); p = gl.compileAsync(sc, new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1)); } catch (e) { /* drawn on first use */ }   // as FullScreenQuad draws them
-  finally { gl.setRenderTarget(prev); }
-  try { await p; } catch (e) { /* */ }
-  geo.dispose();
-  return sc.children.length;
+  } finally { gl.setRenderTarget(prev); }
+  try { await Promise.all(waits); } catch (e) { /* */ }
+  g._wpN = n;   // dev/preload_trace.mjs
+  return n;
 }
 
 /** before the scene is compiled: create what the game otherwise builds on first use, so it is compiled with the rest

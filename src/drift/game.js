@@ -677,7 +677,7 @@ export class Game {
         r.render(1 / 60, this.time); progress && progress(0.4 + 0.6 * (k + 1) / N); await tick();
       }
     } finally { if (st) delete st.active; if (pp) pp.carSpeed = sp0; }
-    try { if (W) await W.warmPasses(this, cam); } catch (e) { /* first use compiles */ }   // [preload] passes not drawn above (motion blur), after these frames: they apply a tier change's new pass defines
+    try { if (W) await W.warmPasses(this); } catch (e) { /* first use compiles */ }   // [preload] passes not drawn above (motion blur), after these frames: they apply a tier change's new pass defines
     cam.position.copy(p0); cam.quaternion.copy(q0); cam.updateMatrixWorld(); r.pipe && r.pipe.resetHistory(); this.cam.init = false;
   }
   // [perf] a tier change held over from the last run lands here: its new shader variants are compiled behind the loading card
