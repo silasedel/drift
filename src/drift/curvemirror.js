@@ -47,16 +47,21 @@ export function setupCurveMirrors(level) {
     if (best < 0) return;
     if (best !== S.at) { S.at = best; S.filled = 0; cube.position.copy(spots[best]); cube.updateMatrixWorld(true); }
     if (!live && S.filled >= 6) return;
+    // [perf] once the map is whole, laptop tiers (photo.probeEvery 2: medium, mhigh) redraw a face every other frame, like the car's probe
+    S.tick = (S.tick || 0) + 1; if (!S.legacy && S.filled >= 6 && (q.photo && q.photo.probeEvery | 0) > 1 && S.tick % q.photo.probeEvery) return;
     // two faces per frame until the map is whole, then one (the car and the road beyond keep moving)
-    const n = S.filled < 6 ? 2 : 1, prevRT = gl.getRenderTarget(), auto = gl.autoClear, vis = groups.map((g) => g.visible);
+    const n = S.filled < 6 ? 2 : 1, prevRT = gl.getRenderTarget(), auto = gl.autoClear, vis = groups.map((g) => g.visible), shAuto = gl.shadowMap.autoUpdate;
     for (const g of groups) g.visible = false;                         // the mirror must not see its own back
-    gl.autoClear = true;
-    for (let k = 0; k < n; k++) {
-      rt.texture.generateMipmaps = k === n - 1 && (S.face === 5 || S.filled >= 6);
-      gl.setRenderTarget(rt, S.face); gl.render(level.scene, cube.children[S.face]);
-      S.face = (S.face + 1) % 6; S.filled++;
-    }
-    groups.forEach((g, i) => { g.visible = vis[i]; }); gl.autoClear = auto; gl.setRenderTarget(prevRT);
+    // [perf] reuse the main view's sun shadow map (as reflect.js does): with three's auto update on, every face drawn here
+    // re-rendered the whole sun shadow map first, a second full shadow pass per frame near a mirror on Sakura
+    gl.autoClear = true; if (!S.legacy) gl.shadowMap.autoUpdate = false;   // (S.legacy: the old behaviour, dev A/B)
+    try {
+      for (let k = 0; k < n; k++) {
+        rt.texture.generateMipmaps = k === n - 1 && (S.face === 5 || S.filled >= 6);
+        gl.setRenderTarget(rt, S.face); gl.render(level.scene, cube.children[S.face]);
+        S.face = (S.face + 1) % 6; S.filled++;
+      }
+    } finally { groups.forEach((g, i) => { g.visible = vis[i]; }); gl.autoClear = auto; gl.shadowMap.autoUpdate = shAuto; gl.setRenderTarget(prevRT); }
   });
   return spots.length;
 }
