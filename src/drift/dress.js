@@ -82,7 +82,7 @@ NATURE.airfield = { ...NATURE.cota, stands: NATURE.circuit.stands, leafTint: nul
 NATURE.outback = { ...NATURE.cota, noInfield: false, keepOut: 13, bushClear: 9, avoid: outbackAvoid,
   // three gum forms (procedural, bl_gum_trees.py): ghost gums and mallee on the upper slopes, broad red gums low down and in the hollows
   stands: [[-0.25, [['gum_b', 2.5], ['gum_a', 1]]], [0.3, [['gum_a', 3], ['gum_c', 1.6], ['gum_b', 1]]], [9, [['gum_c', 2.6], ['gum_a', 1.4]]]],
-  standJitter: 0.35, spacing: { gum_a: 3.2, gum_b: 4.6, gum_c: 2.6, gum_dead: 3.5 }, heavyAt: 4500, leafTint: { gum_a: [0.78, 0.8, 0.77], gum_b: [0.72, 0.75, 0.71], gum_c: [0.8, 0.81, 0.76] },   // dusty olive-grey, the crowns darker inside
+  standJitter: 0.35, spacing: { gum_a: 3.2, gum_b: 4.6, gum_c: 2.6, gum_dead: 3.5 }, heavyAt: 4500, leafTint: { gum_a: [0.84, 0.88, 0.76], gum_b: [0.78, 0.82, 0.7], gum_c: [0.86, 0.88, 0.76] },   // dusty olive-grey, the crowns darker inside
   forest: { base: 0.05, mask: 0.8, near: 0.03, farT: 620, minNy: 0.62, steepNy: 0.48, patch: 3.2 },   // dense clumps (crowns overlapping) and open clearings
   // young saplings to a few huge old gums (most mid-aged), a lean on every trunk, one dead stag in ~14
   treeScale: (r, name) => { const u = r.next(); return u < 0.22 ? 0.38 + r.next() * 0.22 : u < 0.9 ? 0.62 + r.next() * 0.5 : 1.2 + r.next() * 0.45; },

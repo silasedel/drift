@@ -147,7 +147,7 @@ if (LOOKS.circuit) LOOKS.outback = { ...LOOKS.circuit, sunDir: sun(-60, 21), sun
   bloom: [0.1, 0.62, 1.1], exposure: 0.8, ae: 0.3, aeRef: 0.16, aeMin: 0.6, aeMax: 1.6, flare: 0.75, flareStreak: 0.4,
   // [outback] graded muted (photo reference: the Flinders Ranges, the Bathurst hills in late light): less saturation and vibrance,
   // a gentler look curve saturation, a warm but not orange highlight tint
-  contrast: 1.12, saturation: 0.9, vibrance: 0.02, lookSat: 1.06, roadTone: 0.76, roadWear: 0.4, roadGloss: 0.3,
+  contrast: 1.12, saturation: 0.97, vibrance: 0.06, lookSat: 1.1, roadTone: 0.76, roadWear: 0.4, roadGloss: 0.3,
   shadowTint: [-0.002, 0.001, 0.005], highTint: [0.014, 0.006, -0.006], farShadowExtent: 380 };
 // [atmo] Atmosphere pass, every map. The volumetric haze pass (photoreal.js) now also scatters sunlight in a low mist layer
 // (atmos.js mist / mistFall / mistBase / mistColor: valley mist, sea fog, low cloud lying below the road) and, on high / ultra,
