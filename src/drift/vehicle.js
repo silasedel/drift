@@ -226,9 +226,21 @@ export class Vehicle {
     // into the old way) keeps the old hand-over
     // (a deliberate flick keeps the old hand-over, so a feint still swings the car: a stick in its last 20%, the catch zone of
     // [cnt2]; on the keys, which are all or nothing, a countersteer key held with the gas lifted, the lift-and-flick)
-    const outK = ss((-this.r * Math.sign(betaR) - 0.08) / 0.17) * (inp.digital ? ss((this.throttle - 0.08) / 0.15) : 1 - ss((sAbs - 0.8) / 0.15));
+    // [lift2] on the keys the intent shows over time: a countersteer key that was already down (>= cntKeyHoldT, 0.25 s) when
+    // the gas came off is hands holding the wheel steady through the end of the drift, which the caster self-centers down
+    // the slide: the exit, as with the gas on. A countersteer press that comes with or after the lift (a fresh press, a
+    // re-press, or after a tap of the other key) is the lift-and-flick: the old hand-over, so a feint still swings the car.
+    const kSg = inp.digital && sAbs > 0.9 ? sSg : 0;
+    if (kSg !== 0 && kSg === this.cKSg) this.cKAge = (this.cKAge || 0) + dt; else { this.cKAge = 0; this.cKSg = kSg; this.cKLift = false; }
+    const cOff = this.throttle < 0.1;
+    if (cOff && !this.cOff) this.cKLift = kSg !== 0 && this.cKAge >= (S.cntKeyHoldT ?? 0.25);   // the lift: was the key already down?
+    else if (!cOff) this.cKLift = false;
+    this.cOff = cOff;
+    const outK = ss((-this.r * Math.sign(betaR) - 0.08) / 0.17) * (inp.digital ? Math.max(ss((this.throttle - 0.08) / 0.15), this.cKLift ? 1 : 0) : 1 - ss((sAbs - 0.8) / 0.15));
     const cGate = lerp(S.cntGate ?? 0.14, S.cntGateOut ?? S.cntGate ?? 0.14, outK), cFrom = lerp(S.cntFrom ?? 0.26, S.cntFromOut ?? S.cntFrom ?? 0.26, outK), cFromW = lerp(S.cntFromW ?? 0.12, S.cntFromWOut ?? S.cntFromW ?? 0.12, outK);
-    if ((S.cntLaw ?? 1) && sIn * betaR > 0 && Math.abs(betaR) > cGate && sAbs > 0.03 && speed > 4) {
+    const cntOn = (S.cntLaw ?? 1) && sIn * betaR > 0 && sAbs > 0.03 && speed > 4;
+    if (!cntOn) this.cntWf = 0;   // (the input left the countersteer: the plain wheel at once, the input itself changed)
+    if (cntOn && (Math.abs(betaR) > cGate || (this.cntWf || 0) > 1e-3)) {
       const sb2 = Math.sign(betaR), ab2 = Math.abs(betaR), pkF = S.slipPeakA * (inp.digital ? (S.keyPeak ?? 1.1) : (S.padPeak ?? 1.2));
       const travA = Math.atan2(vl - this.r * this.lf * (this.r * sb2 < 0 ? (S.cntYawOut ?? 1) : 1), Math.max(Math.abs(u), 1));                // + = front axle moving right ([pend] cntYawOut: how much of the yaw's swing of the front axle the wheels follow while the car rotates OUT of the slide; following all of it, the fronts chased the swing and launched the car into the other way)
       const sMax = inp.digital ? (S.cntKeyMax ?? 0.75) : 1;
@@ -241,7 +253,10 @@ export class Vehicle {
       // slip and still growing, or the car rotating into the slide fast. At OFF the input alone decides (no catch at all).
       const growing = sb2 * this.betaDot, catchK = a > 0 ? Math.max(clamp((ab2 - (S.cntCatchA ?? 0.96)) / 0.15, 0, 1) * clamp(growing / 0.3, 0, 1), clamp((growing - (S.cntCatchRate ?? 1.2)) / 0.8, 0, 1)) : 0
       const span = lerp(S.cntSpan ?? 1.3, S.cntSpanAssist ?? 1.3, Math.min(1, a * 1.5)), inside = pkF * lerp((S.cntIn ?? 1.5) - span * sEff, -1, catchK);   // (with the steering assist on, the input reaches a little further toward the catch)                                     // wheels inside (+) / outside (-) the path
-      const cntT = -travA + sb2 * inside, slideW = ss((ab2 - cFrom) / cFromW);   // (only in an established slide: a fishtail of a few degrees gets the plain wheel and the grip limit's catch)
+      const cntT = -travA + sb2 * inside, slideW0 = ab2 > cGate ? ss((ab2 - cFrom) / cFromW) : 0;   // (only in an established slide: a fishtail of a few degrees gets the plain wheel and the grip limit's catch)
+      // [lift2] the hand-over between the two meanings of a held input is not instant: the rack and the hands on it take the
+      // steering system's time constant (rackTau, ~0.05 s) to go from one to the other, so the wheel's rate has no step
+      const slideW = this.cntWf = slideW0 >= (this.cntWf || 0) || outK < 0.5 ? slideW0 : this.cntWf + (slideW0 - this.cntWf) * Math.min(1, dt / (S.rackTau ?? 0.05));   // (taking over at once, as before; letting go over rackTau, at the end of a slide)
       target = lerp(target, clamp(cntT, -Math.max(lkC, S.cntLock ?? lkC), Math.max(lkC, S.cntLock ?? lkC)), slideW);
       cntSet = slideW;
     }

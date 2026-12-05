@@ -66,6 +66,14 @@ direction (the car still turning into the old way) keep the old hand-over. A del
 swing the car: a stick in its last 20% (the catch zone) or, on the all-or-nothing keys, a countersteer key held with the gas
 lifted (the lift-and-flick). Nothing adds force or yaw; the change is only what a held input means to the rack.
 
+On the keys the intent shows over time (`vehicle.js [lift2]`). A countersteer key that was **already down when the gas came
+off** (held for at least `cntKeyHoldT`, 0.25 s) is a driver holding the wheel steady through the end of the drift while the
+caster self-centers it down the slide, so the slide's mapping carries on to the rear regrip as on the gas. A countersteer
+press that comes **with or after** the lift (a fresh press, a re-press, a press after a tap of the other key) is the
+lift-and-flick and keeps the old hand-over. When the slide's mapping lets go at the end of a slide it does so over the
+steering system's time constant (`rackTau`, 0.05 s), not in one step. Check with `dev/exitswing.mjs` (`kk:` = the keys
+drift with the countersteer key held, its exits and scripted feints) and `node dev/realrig.mjs switch --dev=keys`.
+
 ## Ratings
 
 The garage bars are **speed, accel, control, drift and braking**, each from 0.5 to 9.8, read from the `STATS` table in
