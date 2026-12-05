@@ -156,7 +156,9 @@ export class Level {
 
   setupShadows(q) {
     this.polish(q);
-    const on = !!(q && q.shadows), gl = this.renderer.gl;
+    // [polishU] env.shadowMinSize: a night map lit by its own lamps (the 'sun' is weak moonlight) drops the sun's shadow map below
+    // that map size (The Lot, Night City: 2048, so off on low / medium, where it cost ~3 ms on the wet lot for shadows nobody sees)
+    const on = !!(q && q.shadows) && !((this.env && this.env.shadowMinSize || 0) > (q && q.shadowSize || 0)), gl = this.renderer.gl;
     gl.shadowMap.enabled = on; gl.shadowMap.type = THREE.PCFShadowMap;   // [qa] three r18x dropped PCFSoft (it swapped to PCF inside its shadow pass with a warning every level load)
     this.sun.castShadow = on;
     if (!on) { this.setupExtraShadows(null, 0); return; }

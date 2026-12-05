@@ -12,6 +12,7 @@ import { cityGrid, dressDistrict } from './city_district.js';   // [city2] the c
 import { usSigns } from './city_signs.js';   // [city2] MUTCD curve warnings, chevrons, street name blades
 import { tunnelBars, tunnelLight } from './tunnel_lights.js';   // [tunlights]
 import { roofPlant } from './city_roofs.js';   // [polishU]
+import { streetDetail } from './city_street.js';   // [polishU]
 
 const SODIUM = 0xffb060, LED = 0xe4ecff, LAMP = 0xffe2bc;   // street lamps: warm-white LED retrofits (LA), sodium left on the viaduct and in the tunnel
 const SW = 4.6, CURB = 0.15;                                                              // sidewalk width, curb height
@@ -55,10 +56,12 @@ const SKY = [
 // third of the rooms burn: warm tungsten, cool LED or office fluorescent, a TV's blue in a few; ceiling light falling off
 // toward the sill, blinds half down or slatted, a curtain, a lamp in one corner; the unlit ones show a dim interior (hall
 // light, standby glow). The ground floor (shops, lobbies) glows warm.
-function nightFacade(mat, glassLum, grid) {
+function nightFacade(mat, glassLum, grid, grain = null) {
   const m = mat.clone(), G = grid || { fh: 3.6, y0: 0, bx: 3.4, px: 0, bz: 3.4, pz: 0 };
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uGlass = { value: glassLum };
+    sh.uniforms.uGrain = { value: grain };   // [polishU] weathered concrete grain for the walls
+    if (grain) sh.defines = Object.assign(sh.defines || {}, { FACADE_GRAIN: 1 });
     sh.uniforms.uGrid = { value: new THREE.Vector4(G.fh, G.y0, G.bx, G.px) };
     sh.uniforms.uGridZ = { value: new THREE.Vector2(G.bz, G.pz) };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLP; varying vec3 vLN; varying vec3 vBase; varying vec3 vVL;')
@@ -75,7 +78,7 @@ function nightFacade(mat, glassLum, grid) {
         #endif
         vVL = transformed - (inverse(mLoc) * vec4(cameraPosition, 1.0)).xyz;`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-        varying vec3 vLP; varying vec3 vLN; varying vec3 vBase; varying vec3 vVL; uniform float uGlass; uniform vec4 uGrid; uniform vec2 uGridZ;
+        varying vec3 vLP; varying vec3 vLN; varying vec3 vBase; varying vec3 vVL; uniform float uGlass; uniform sampler2D uGrain; uniform vec4 uGrid; uniform vec2 uGridZ;
         float fhash(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         {
@@ -121,9 +124,31 @@ function nightFacade(mat, glassLum, grid) {
           vec3 dim = vec3(0.05, 0.045, 0.04) * step(0.8, h2) * step(1.0, cell.y) * (0.5 + ceil);   // unlit: a hall light, a standby glow (in the same room box)
           float shop = (1.0 - smoothstep(4.2, 5.0, up)) * step(0.3, up);
           totalEmissiveRadiance += glass * ((on * lit * 1.15 + (1.0 - on) * dim) * soft + shop * vec3(1.0, 0.74, 0.48) * 0.42);
+          // [polishU] materials. Glass: smooth and dark, so it mirrors the street lamps (pooled specular) and the sky glow, the
+          // pane recessed in its frame (darker and rougher toward the mullions); the walls: a little less saturated (the
+          // library's lavender and grey panels read as plastic), matte, with a weathered concrete grain and rain streaks
+          // running down from the sills, in the model's own frame (every building differs, nothing swims)
+          // curtain-wall panels whose texture baked a daytime sky into the glass (lavender / pale blue, no darker than the
+          // frame, so the glass test above misses them): they are glass too, unlit (no room behind a spandrel panel)
+          float skyPane = smoothstep(0.03, 0.09, diffuseColor.b - 0.5 * (diffuseColor.r + diffuseColor.g)) * (1.0 - glass) * wall * (1.0 - shop);
+          float frame = mix(0.45, 1.0, soft), gl1 = max(glass * (1.0 - shop), skyPane);
+          roughnessFactor = mix(roughnessFactor, mix(0.5, 0.05, soft), gl1);
+          metalnessFactor = mix(metalnessFactor, 0.0, gl1);
+          diffuseColor.rgb *= mix(1.0, 0.3 * frame, gl1);
+          float wl = 1.0 - max(glass, skyPane), lw = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(lw), 0.3 * wl);
+          #ifdef FACADE_GRAIN
+            vec2 gu = (sx ? vLP.zy : vLP.xy) * 0.29 + vBase.xz * 0.013;
+            float gn = dot(texture2D(uGrain, gu).rgb, vec3(0.333)), gs = dot(texture2D(uGrain, gu * 0.23 + 0.37).rgb, vec3(0.333));
+            float streak = smoothstep(0.42, 0.0, abs(f.x - 0.5)) * smoothstep(0.35, 0.0, f.y) * (0.5 + gs) * step(1.0, cell.y);
+            diffuseColor.rgb *= mix(1.0, (0.62 + 0.8 * gn) * (1.0 - 0.22 * streak), 0.75 * wl);
+            roughnessFactor = mix(roughnessFactor, 0.72 + 0.25 * gn, wl);
+          #else
+            roughnessFactor = mix(roughnessFactor, 0.85, wl);
+          #endif
         }`);
   };
-  m.customProgramCacheKey = () => 'city-night-facade3';   // [polishU] interior mapping
+  m.customProgramCacheKey = () => 'city-night-facade4' + (grain ? 'g' : '');   // [polishU] interior mapping, glass and wall materials
   m.envMapIntensity = 0.5;
   return m;
 }
@@ -476,9 +501,10 @@ export async function dressCity(level, A) {
     if (r > 0.985) { const p = P(s, side * (e + 2.4)); put('st_shelter', p.x, y, p.z, h + (side < 0 ? Math.PI : 0)); const t2 = P(s + 6, side * (e + 0.7)); put('fu_trashcan', t2.x, y, t2.z, 0); const b2 = P(s - 6.5, side * (e + 3.6)); put('fu_bench', b2.x, y, b2.z, h); }
     else if (r > 0.95) { const p = P(s, side * (e + 0.45)); put(r > 0.975 ? 'sg_speed' : 'sg_noparking', p.x, y, p.z, h + (side < 0 ? 0 : Math.PI) + (hash(m) - 0.5) * 0.2); }
   }
+  const manholes = [];   // [polishU]
   for (let s = sA + 40, m = 0; s < sB; s += 38 + hash(m * 3.3) * 40, m++) {
     if (inTag('viaduct', s, 0)) continue;
-    const i = Math.round(s / ds), t = (hash(m * 7.7) - 0.5) * road.rw[i] * 1.4, p = P(s, t); put('st_manhole', p.x, tr.py[i] + road.lift[i] - 0.06, p.z, hash(m) * 6.28);
+    const i = Math.round(s / ds), t = (hash(m * 7.7) - 0.5) * road.rw[i] * 1.4, p = P(s, t); put('st_manhole', p.x, tr.py[i] + road.lift[i] - 0.06, p.z, hash(m) * 6.28); manholes.push([p.x, tr.py[i] + road.lift[i], p.z]);   // [polishU] steam
   }
   // [assets] intersection lighting: a cobra head on three corners of every intersection, arm toward the middle, and a pool of
   // light over the crossing (the corner where the route turns in keeps its plaza, lit by the pole beside it)
@@ -548,15 +574,16 @@ export async function dressCity(level, A) {
   // ---- build
   const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), V3 = new THREE.Vector3(), S3 = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), COL = new THREE.Color();
   const glassOf = (name) => (STREET.find((b) => b.name === name) || SHOPS.find((b) => b.name === name) || SKY.find((b) => b.name === name) || {}).glass;
-  let nObj = 0; const roofList = [];   // [polishU]
+  let nObj = 0; const roofList = []; let grainT;   // [polishU]
   const instance = async (name, list, o = {}) => {
     if (!A || !list.length) return 0; const parts = await A.loadPropMeshes(name).catch(() => []); if (!parts.length) return 0;
     const gl = glassOf(name), grid = gl !== undefined ? facadeGrid(name, parts, gl) : null;
     if (/^(bld_|tower_)/.test(name)) roofList.push({ name, parts, inst: list });   // [polishU] roof plant (city_roofs.js)
+    if (gl !== undefined && grainT === undefined) { const T = await A.loadTexSet('concrete_wall').catch(() => null); grainT = T && !T.missing ? T.map : null; if (grainT) { grainT.wrapS = grainT.wrapT = THREE.RepeatWrapping; } }   // [polishU]
     if (grid) (level.facadeGrids || (level.facadeGrids = {}))[name] = grid;
     for (const part of parts) {
       let mat = part.material;
-      if (gl !== undefined) { const key = name + '|' + mat.uuid; if (!mats.has(key)) mats.set(key, nightFacade(mat, gl, grid)); mat = mats.get(key); }
+      if (gl !== undefined) { const key = name + '|' + mat.uuid; if (!mats.has(key)) mats.set(key, nightFacade(mat, gl, grid, grainT)); mat = mats.get(key); }
       const paint = o.paint && /paint/i.test(mat.name || '');
       // many small props: split into 520 m cells so frustum culling drops the ones behind and beside the camera
       // [city2] 900 m cells (was 520: the district's extra street furniture would split every list into many more draws); buildings stay one mesh per part
@@ -627,6 +654,7 @@ export async function dressCity(level, A) {
     im.frustumCulled = false; im.renderOrder = 2; im.name = 'city:lightpools'; level.root.add(im);
   }
   await neonSigns(level, A, shopFronts, box);   // [new2]
+  try { level.cityStreet = streetDetail(level, { fronts: shopFronts, backs: backBld, buildings: roofList, grids: level.facadeGrids, manholes }); } catch (e) { console.warn('[polishU] street detail failed', e); }   // [polishU] awnings, AC units, fire escapes, graffiti, steam
   boxesMesh(level, boxes, { name: 'city:steel', roughness: 0.6, metalness: 0.4, cast: false }); boxesMesh(level, backs, { name: 'city:backs', roughness: 0.92, metalness: 0, cast: false });
   // [polishU] the shop rows' back buildings: weathered red brick in world-space UVs (Poly Haven red_brick_03, CC0), a dark tar roof
   if (backBld.length) {

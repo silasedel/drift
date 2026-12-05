@@ -248,3 +248,5 @@ Copied (not moved) from the user's licensed Southline library (`Southline/public
 
 - `pn_outcrop` (cliff stacks on the Skyreach Valley, Glacier Pass and Red Rock walls): Poly Haven namaqualand_cliff_02 (CC0), the Mount Koora `koora_outcrop` decimated to 2.4k triangles (`tools/env/scripts/bl_polish_rocks.py`).
 - `pn_liveoak_a/b/c` (coast live oaks, a few evergreen oaks in Skyreach Valley): the user's library, Models/Trees "Oak Tree 1 - Row Of Dense Oaks" (catalog: source / licence unknown), via Southline's optimized `liveoak_*_lod1.glb` with its LOD0 textures, KTX2 decoded to PNG / JPEG (`dev/ktx2_to_png_glb.js`, `tools/env/scripts/glb_png_to_jpg.py`, `bl_recenter.py`).
+
+- `public/drift/props/hb_semi.glb` (Harbor Yard container trucks): Southline model library, 'Truck 5 - Long-Nose Semi Tractor' (Models/Cars/Trucks/Truck 5; catalog: source unknown, used as the user's licensed library). Converted with conv.py (7.2 m, 8.8k tris, 1K textures).
