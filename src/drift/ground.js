@@ -139,7 +139,38 @@ GROUND.karst = { ...GROUND.valley, sets: ['karst_cliff', 'scree', 'grass', 'verg
 // plain cast concrete in the pads' tone, not the stained / cracked apron of the lot
 GROUND.city = { ...GROUND.lot, sets: ['concrete', 'concrete', 'concrete', 'concrete', 'concrete', 'concrete'], unique: 1, tint: [[0.62, 0.61, 0.6], [0.62, 0.61, 0.6], [0.66, 0.65, 0.63], [0.66, 0.65, 0.63], [0.66, 0.65, 0.63], [0.66, 0.65, 0.63]], wet: 0 };
 LAYERS.city = LAYERS.lot; REAL_PAL.city = REAL_PAL.lot;
+// [vine] Vineyard Hills: sun-dried late-summer turf, worked vineyard earth for the litter layer
+GROUND.vine = { ...GROUND.cota, sets: ['rock', 'scree', 'grass', 'verge', 'gravel_pale', 'vine_soil'], tint: [[1.08, 1.0, 0.9], [1.02, 0.96, 0.86], [1.06, 1.0, 0.6], [1.02, 0.95, 0.78], [0.98, 0.94, 0.86], [1.0, 0.95, 0.88]], varA: [1.12, 1.02, 0.72], varB: [0.9, 1.0, 0.8], rockLo: 0.56, rockHi: 0.72, shape: null };   // soft clay hills: no cliff bands
+LAYERS.vine = LAYERS.valley; REAL_PAL.vine = REAL_PAL.valley;
+GROUND.pg = GROUND.circuit; LAYERS.pg = LAYERS.valley; REAL_PAL.pg = REAL_PAL.valley;   // [pg] mown turf round the proving ground
 GROUND.harbor = GROUND.lot; LAYERS.harbor = LAYERS.lot; REAL_PAL.harbor = REAL_PAL.lot;
+
+// [outback] Mount Koora: sun-cured golden grass over red laterite, bare red earth where it is worn or thin, red bulldust under
+// the gums and in the hollows, ochre sandstone (the layered cliff scan) on the steep faces with red rubble at their feet, coarse
+// grit on the shoulders. Kind 0 (meadow rules): rock on the slopes, earth patches by noise, dust as the litter under trees.
+GROUND.outback = { ...GROUND.valley,
+  // [outback] graded to the real ranges in late light (Flinders / Bathurst): pale straw and khaki grass, grey-brown leaf litter
+  // under the gums, bare earth (warm, not red) where the grass thins, weathered grey-buff sandstone with ochre bands on the faces
+  // and grey-brown rubble below them; red shows on the cuts and eroded banks (rock / scree on the steep ground) only
+  sets: ['koora_cliff', 'koora_scree', 'gold_grass', 'verge', 'desert_gravel', 'forest_floor'],
+  tile: [8, 3.4, 2.8, 3.4, 2.4, 3.0],
+  tint: [[1.03, 0.95, 0.88], [1.04, 0.9, 0.8], [1.03, 0.99, 0.86], [1.02, 0.9, 0.78], [1.0, 0.95, 0.9], [0.86, 0.82, 0.76]],
+  // large, soft macro drift only (bleached / a shade darker and greyer), patches of bare earth kept thin
+  varA: [1.06, 1.03, 0.95], varB: [0.88, 0.86, 0.8], rockLo: 0.42, rockHi: 0.6, scree: 0.7, alt: 0.42, shoulder: [1.1, 1.3], litter: 0.75, normal: 1.35, wet: 0, water: undefined,
+  shape: { band: 9, benchGrade: 0.5, benchShare: 0.5, banded: 0.35, warp: 30, tilt: 0.03, flute: 0.8, fluteGap: 8, gully: 4, steepLo: 0.45, steepHi: 0.9, rough: 0.35 } };
+LAYERS.outback = LAYERS.redrock; REAL_PAL.outback = REAL_PAL.redrock;
+// [highland] Highland Pass: tawny moor grass, heather on the slopes and in drifts, lichen-grey gneiss on the crags and cuts, grey
+// scree below them, black peat in the wet hollows (the cover layer, where the tree mask is high: there are few trees, so it
+// lies in the boggy patches), a pale gravel shoulder
+GROUND.highland = { ...GROUND.valley,
+  sets: ['hl_rock', 'scree', 'hl_grass', 'hl_heather', 'verge', 'hl_peat'],
+  tile: [7, 3.2, 2.6, 2.8, 2.2, 3.0],
+  tint: [[0.92, 0.94, 0.96], [0.8, 0.8, 0.82], [0.9, 0.86, 0.8], [1.06, 0.98, 1.06], [0.82, 0.81, 0.8], [0.9, 0.86, 0.82]],
+  varA: [1.0, 0.96, 0.9], varB: [0.88, 0.88, 0.86], rockLo: 0.56, rockHi: 0.8, scree: 0.7, alt: 0.85, litter: 0.9, wet: 0.6, normal: 1.5, feather: true,   // [highland2] TG_FEATHER: feathered, slope-streaked patch edges
+  shoulder: [0.9, 1.1], water: undefined, mtnRamp: undefined,
+  shape: { band: 16, benchGrade: 0.7, benchShare: 0.42, banded: 0.4, warp: 34, tilt: 0.1, flute: 2.2, fluteGap: 10, gully: 9, steepLo: 0.5, steepHi: 0.95, rough: 0.8,
+    ribs: [4, 40, 8, 1.4] } };   // [highland2] crags: rock bands and buttresses, gullies and scree on the steep faces (was smooth)
+LAYERS.highland = LAYERS.valley; REAL_PAL.highland = REAL_PAL.valley;
 
 const loadImg = (src) => new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
 

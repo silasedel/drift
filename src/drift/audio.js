@@ -334,7 +334,24 @@ function likeId(car) {
 
 function engineDef(car) {
   const d = baseDef(car), v = car.voice;
-  return v && typeof v === 'object' ? { ...d, ...v, turbo: v.turbo ? { ...TURBO, ...d.turbo, ...v.turbo } : d.turbo } : d;
+  return modVoice(v && typeof v === 'object' ? { ...d, ...v, turbo: v.turbo ? { ...TURBO, ...d.turbo, ...v.turbo } : d.turbo } : d, car.mod);
+}
+// [career] fitted parts (career.js voiceMod): { gain dB, raw 0..1 (straight pipe), crackle x, pops x, intake x, lope x,
+// turbo {..} (a turbo kit's voicing), turboK {..} (a bigger turbo: whistle / bov / flutter / wastegate x, f0 x), sc [ratio,
+// level] (a blower), scK (a smaller pulley) }. A louder, brighter pipe opens the low-pass and the tailpipe tilt, a cam adds
+// lope, a tune adds overrun crackle; the turbo and blower voices are the same ones the factory turbo / supercharged cars use.
+function modVoice(d, m) {
+  if (!m) return d;
+  const o = { ...d }, raw = clamp(+m.raw || 0, 0, 1);
+  o.gain = (d.gain || 1) * Math.pow(10, (+m.gain || 0) / 20);
+  o.intake = (d.intake || 0.5) * (m.intake || 1); o.lope = (d.lope || 0.04) * (m.lope || 1); o.burble = (d.burble || 0.6) * (m.crackle || 1);
+  if (raw) { o.lp = [d.lp[0] * (1 + 0.3 * raw), d.lp[1] * (1 + 0.4 * raw)]; o.tilt = (d.tilt || 6) + 3 * raw; o.drive = (d.drive || 1) * (1 + 0.2 * raw); }
+  if (m.turbo) o.turbo = { ...TURBO, ...m.turbo };
+  if (m.turboK) { const t = { ...TURBO, ...(o.turbo || d.turbo || {}) }, k = m.turboK;
+    o.turbo = { ...t, whistle: t.whistle * (k.whistle || 1), bov: Math.max(0.3, t.bov) * (k.bov || 1), flutter: clamp(t.flutter * (k.flutter || 1), 0, 1), wg: Math.max(t.wg || 0, 0.3) * (k.wg || 1), f0: t.f0 * (k.f0 || 1), f1: t.f1 * (k.f0 || 1) }; }
+  if (m.sc) o.sc = m.sc;
+  if (m.scK && o.sc) o.sc = [o.sc[0] * 1.08, o.sc[1] * m.scK];
+  return o;
 }
 function baseDef(car) {
   // an explicit voice name wins, then a known car id; otherwise recognise the layout from the spec, so a new car
@@ -643,8 +660,9 @@ const MUSIC_LISTS = {
   sakura: [song('music_sakura', 37.3309, 127.6838)],    // ZISO - Thank God You Left
   island: [song('music_island', 25.2076, 114.5869)],    // Takiti - Lawd Ito
   ring: [song('music_ring', 0, 0)],                     // Ben Elson - Callisto 8 (whole song)
-  circuit: [], cota: [],                                // no music: lap times, engine and ambience
+  circuit: [], cota: [], outback: [],   // [outback]                                // no music: lap times, engine and ambience
 };
+MUSIC_LISTS.pg = MUSIC_LISTS.lot;   // [pg] the Proving Ground reuses the practice song (The Lot's)
 // [intro] title-drop sting (startMenuMusic sting: true): intro_whoosh is loudest INTRO_PEAK s in, intro_boom hits at once
 const INTRO_STING = ['intro_whoosh', 'intro_boom'], INTRO_PEAK = 0.455;
 // slot level before the Music volume: driving sits lower so the engine stays on top
@@ -1151,7 +1169,7 @@ export class DriftAudio {
     const c = this.car;
     if (car) {
       c.id = car.id ? String(car.id).toLowerCase() : '';
-      c.voice = car.voice || null;
+      c.voice = car.voice || null; c.mod = car.mod || null;   // [career]
       c.resembles = car.resembles || ''; c.name = car.name || ''; c.like = typeof car.sound === 'string' ? car.sound : '';   // [eng] see likeId()
       if (car.engine) c.engine = String(car.engine).toLowerCase();
       c.cylinders = car.cylinders > 0 ? car.cylinders | 0 : (DEFAULT_CYL[c.engine] || 4);
@@ -1703,7 +1721,7 @@ export class DriftAudio {
     // recorded engine: crossfade the two rpm bands around the live revs, each re-pitched to them; the synth steps aside
     // [eng] the synth stays under a recording at the car's `layer` share: its firing-order wave, induction roar and
     // valve tick carry the character the borrowed or free-revving loops lack (0 = recording only)
-    const S = E.smp, syn = S ? Math.min(1, (S.def.layer || 0) * (1 + 0.9 * sstep(S.top * 1.05, S.top * 1.45, rpm))) : 1;   // past the top loop the synth takes more of it
+    const S = E.smp, syn = S ? Math.min(1, ((S.def.layer || 0) + (car.mod ? 0.25 * (+car.mod.raw || 0) : 0)) * (1 + 0.9 * sstep(S.top * 1.05, S.top * 1.45, rpm))) : 1;   // past the top loop the synth takes more of it
     if (S) {
       const Bn = S.bands, n = Bn.length, pv = S.pv; let i = 0; while (i < n - 2 && rpm > Bn[i + 1].rpm) i++;
       let x = n > 1 ? clamp(Math.log(rpm / Bn[i].rpm) / Math.log(Bn[i + 1].rpm / Bn[i].rpm), 0, 1) : 0; x = x * x * (3 - 2 * x);
@@ -1717,10 +1735,10 @@ export class DriftAudio {
       }
       // with real overrun loops the low-pass only takes a little edge off a lift; without them it fakes the overrun
       this._set(S_LP, S.lp.frequency, S.hasOff ? lerp(2400 + 5000 * r01, 18000, Ls) : lerp(650 + 2600 * r01, 18000, Ls), 0.05);
-      this._set(S_LV, S.level.gain, S.def.gain * K.engine * (S.hasOff ? 0.62 + 0.38 * Ls : 0.4 + 0.6 * Ls) * (0.72 + 0.28 * r01) * (1 - 0.15 * limS) * 0.9, 0.05);
+      this._set(S_LV, S.level.gain, S.def.gain * (car.mod ? Math.pow(10, (+car.mod.gain || 0) / 20) : 1) * K.engine * (S.hasOff ? 0.62 + 0.38 * Ls : 0.4 + 0.6 * Ls) * (0.72 + 0.28 * r01) * (1 - 0.15 * limS) * 0.9, 0.05);
     }
     // [eng] supercharger (roots / twin-screw): a whine locked to crank speed × drive ratio × lobes, louder under boost
-    if (E.scG) { const sc = (S && S.def.sc) || def.sc;
+    if (E.scG) { const sc = (car.mod && (car.mod.sc || car.mod.scK) && def.sc) || (S && S.def.sc) || def.sc;   // [career] a fitted blower / pulley
       this._set(SC_F, E.sc.frequency, sc ? rpm / 60 * sc[0] : 100, 0.016);
       this._set(SC_G, E.scG.gain, sc ? sc[1] * K.whistle * (0.15 + 0.85 * Math.pow(L, 1.5)) * Math.pow(clamp(rpm / car.redline, 0, 1.1), 1.3) : 0, 0.05); }
     this._set(FREQ, E.freq.offset, rpm / 60 / def.revs, 0.016);
@@ -1744,7 +1762,7 @@ export class DriftAudio {
     this._crk += (crkT - this._crk) * Math.min(1, dt * (crkT > this._crk ? 14 : 3));
     this._set(CRK, E.crkG.gain, this.smpCore ? 0 : this._crk * 1.5 * K.crackle, 0.03);
     // recorded overrun crackle: single anti-lag reports fired at random, denser and louder the harder the overrun
-    if (this.smpCore && this._crk > 0.04) { const P = (S && S.def.pop) || POP0; if (this._rand() < dt * (1 + 8 * this._crk) * P[0]) this._one('crackle', E.out, (0.15 + 0.35 * this._rand()) * this._crk * (0.5 + 0.5 * P[0]) * K.crackle * K.pops, (0.8 + 0.4 * this._rand()) * P[4], 0.15); }
+    if (this.smpCore && this._crk > 0.04) { const P = (S && S.def.pop) || POP0, mk = car.mod ? (car.mod.crackle || 1) * (car.mod.pops || 1) : 1; if (this._rand() < dt * (1 + 8 * this._crk) * Math.min(1.6, P[0] * mk)) this._one('crackle', E.out, (0.15 + 0.35 * this._rand()) * this._crk * (0.5 + 0.5 * P[0]) * K.crackle * K.pops, (0.8 + 0.4 * this._rand()) * P[4], 0.15); }
     // [hit] grind loops: follow the sliding speed while the contact is reported; when it stops (no report for 0.1 s,
     // or the car below walking pace) a 0.12 s linear fade from wherever the level is — no click, nothing left looping
     this._impacts();
@@ -1762,8 +1780,9 @@ export class DriftAudio {
       const wf = tb.f0 + (tb.f1 - tb.f0) * Math.pow(boost, 0.7) + 500 * r01;
       this._set(TW_F, E.tw.frequency, wf, 0.06);
       this._set(TH_F, E.twBP.frequency, wf, 0.06);
-      this._set(TW_G, E.twG.gain, boost * boost * (S ? 0 : 0.05) * tb.whistle * K.whistle * (0.45 + 0.55 * thr), 0.07);
-      this._set(TH_G, E.thG.gain, Math.pow(boost, 1.5) * (S ? 0 : 0.03) * tb.hiss * K.whistle, 0.07);
+      const fit = car.mod && (car.mod.turbo || car.mod.turboK) ? 0.6 : 0;   // [career] a fitted / bigger turbo is heard over the recording too (the recording is the stock engine)
+      this._set(TW_G, E.twG.gain, boost * boost * (S ? 0.05 * fit : 0.05) * tb.whistle * K.whistle * (0.45 + 0.55 * thr), 0.07);
+      this._set(TH_G, E.thG.gain, Math.pow(boost, 1.5) * (S ? 0.03 * fit : 0.03) * tb.hiss * K.whistle, 0.07);
       this._set(WG_G, E.wgG.gain, sstep(0.78, 1, boost) * thr * (0.4 + 0.6 * r01) * (S ? 0 : 1.2) * tb.wg * K.wastegate, 0.05);
       if (E.spool) { this._set(SPOOL_R, E.spool.playbackRate, 0.28 + 0.3 * Math.pow(boost, 0.7) + 0.05 * r01, 0.06); this._set(SPOOL_G, E.spoolG.gain, boost * boost * 0.12 * tb.whistle * K.whistle * (0.4 + 0.6 * thr), 0.07); }
       if (boost > this._boostHold) this._boostHold = boost; else this._boostHold = Math.max(boost, this._boostHold - dt * 0.9);

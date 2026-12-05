@@ -81,6 +81,12 @@ off-track timers, `finished`). `finish()` and `finishLaps()` end it and show res
 - `photoreal.js` (`PhotoPipeline`) renders the scene to an HDR target. Then come half-res AO and volumetric haze, depth of field
   (menus, garage), TAA, per-pixel camera **motion blur** while driving (the car masked and sharp), auto exposure, bloom,
   lens flare, tone mapping (AgX, ACES or Neutral), grade, sharpen or FXAA, and grain.
+  `[render]` switches per tier (`photo` keys in `renderer.js`, all on from medium up): the AO / haze buffer is upsampled
+  depth-aware (`ahUp`); AO only removes sky light, so it is lifted where the sun reaches (`aoSun`, the sun's share from the
+  map's key : fill); screen-space contact shadows toward the sun (`contact`); the sharp sun shadow box sits ahead of the car
+  along the view (`shadowAhead`, `level.updateShadowCamera`); on Retina screens the final pass resamples to the screen's own
+  pixels (`upscale`: the canvas is devicePixelRatio-sized, three and every render target keep the tier's ratio).
+  `dev/render_bench.mjs` + `dev/render_ab.js` measure them (interleaved A/B, isolated pass costs, stills).
 - `src/drift/reflect.js` (car probe, planar reflections) and `src/drift/fx/` (smoke, exhaust, skids, dust, weather) plug into it.
 
 ## Audio: `src/drift/audio.js`
@@ -101,6 +107,34 @@ off-track timers, `finished`). `finish()` and `finishLaps()` end it and show res
   (`hitOffset`/`bpm` in `MUSIC_LISTS.menu`) triggers the punch-in, flash and streak, and the logo and menu swoop in.
   `syncMusicHit()` is the single place the visual hit is tied to the music.
 
+## Career (`[career]`)
+
+- **`career.js`**: data and pure functions. `CAR_PRICE` (rough market values), the `PARTS` catalog by slot (`SLOTS`,
+  `CATS`; each part has `ok(carInfo)` for which cars it fits), `modSpec()` (parts -> the mods object for
+  `cars.js buildSpec(car, mods)`), `voiceMod()` (parts -> `audio.setCar({ mod })`), `looks()` (parts -> `carmods.js`),
+  the paint shop (`FINISHES`, `PALETTE`, `paintCost`), payouts (`driftPay`, `lapPay`, `LAP_TARGETS`) and the `Career`
+  save wrapper. Save: `settings.mode` ('career' | 'creative'), `save.career` { money, owned, car, cars: { id: { mods,
+  parts, paint, paints } } }, `save.creative` { cars } (kept apart so toggling never touches career progress). An old
+  save starts in career with the 180SX and $5,000 plus one payout for every personal best it already had.
+- **`cars.js buildSpec(car, mods)`**: parts change only the real-spec inputs (manifest power / torque / boost curve /
+  redline / mass, `CAR_REAL` compound / diff / angle kit) and relative trims in two hooks (`grip`, `post`). The stock
+  drag and gear ratios are kept, so more power means a higher top speed. Rigs: `DW_MODS=s13:turboL+tSemi node dev/rate.mjs`.
+- **`carmods.js`**: ride height (capped by the measured gap over each tire), wings / lip / skirts / diffuser fitted to
+  the body's own contours, rim finish, exhaust tips. `game.dress(model, car)` runs before a car is compiled.
+- **`audio.js modVoice()`**: exhaust gain and rasp, crackle, intake, cam lope, turbo whistle and blow-off, blower whine.
+  `dev/modsound.js` measures it offline.
+- **`ui/shop.js`**: money chip, buying cars, MOD SHOP, PAINT SHOP, TUNING, results earnings, Settings → GAME MODE.
+- **Engine swaps** (`career.js SWAPS`): SR20DET, K24, 1JZ-GTE, 13B-REW, LS3, 2JZ-GTE, RB26DETT, 20B-REW, each with book
+  figures, its torque curve, dressed weight (the difference moves the weight split) and the voice of a car that has that
+  engine (`game.voiceFor`: the audio id becomes the donor's, e.g. `kaiju` for the 2JZ). `infoFor()` re-reads what fits
+  after a swap; `Career.install(.., I)` takes off parts that no longer fit (they stay owned).
+- **Tuning** (`career.js TUNES`, saved per car as `cars[id].tune`): final drive and gear spacing (final-drive part),
+  boost (ECU on a turbo engine), LSD lock / preload (LSD), camber / toe / ride / springs (coilovers), steering lock
+  (angle kit), brake bias (brakes), tire pressures. Camber, toe and pressure are small grip / steer-rate factors (the
+  planar tire model has no camber or toe of its own). Rigs: `DW_TUNE=r32:boost=1.2;camberF=-6`.
+- **Sound preview**: `game.previewRev(inst)` plays `career.js revCurve` (3.4 s) on a click only; `dev/modsound.js runSwap`
+  renders it offline. **Economy**: `node dev/economy.mjs` (time to the first parts, a $40k car, an R35, an F40).
+
 ## Online
 
 - **`leaderboard.js`** + **`leaderboard.config.js`**: `top(mapId, n)` and `submit(...)`. With `supabaseUrl` and
@@ -112,7 +146,13 @@ off-track timers, `finished`). `finish()` and `finishLaps()` end it and show res
 
 - **`carmodel.js`**: loads `public/drift/cars/<id>/car.glb` and upgrades materials for IBL (clear-coat paint, glass,
   chrome, lamps). It also handles `setPaint`, lights, plates (`addPlates` from manifest `plates`), warm-car caching
-  (`preloadCar`, `trimCars`) and damage (`cardamage.js`, `carbeams.js`).
+  (`preloadCar`, `trimCars`) and damage (`cardamage.js`, `carbeams.js`). Per-car material switches in the manifest:
+  `materials` (overrides by name), `split` (move faces in a box to another role), `roleMap`, `paintBands` (two-tone /
+  stripe boxes drawn by the paint shader), `tailAmber` (how much amber tail texels light with the reds), `tailLens`.
+- **`carpaint.js`**: paint as data. `paintParams(color, finish)` turns a color and a finish (solid, metallic, pearl, candy,
+  satin, matte; aliases such as gloss, frozen, "matte metallic") into the clear-coated paint's parameters, and
+  `applyPaint` puts them on a material. A loaded car calls it from `setPaint(hex, finish)` or
+  `setPaint({ color, finish, metal, second })`.
 - **`driver.js`** + **`driverfit.js`**: the downloaded racer figure, used as is, with its helmet on in every car. It is seated
   and posed per car from `DRIVER_FIT` (seat crease, backrest angle, wheel center, radius and rake, pedal point) and then baked
   to a static mesh. (The `driver.js` header still says the helmet is only for the formula car; commit `2cfd587` put it on in every car.)

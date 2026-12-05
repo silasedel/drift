@@ -13,6 +13,7 @@
 // Frame: heading h, forward f = (sin h, cos h), right = (-cos h, sin h); +yawRate turns LEFT.
 // Wheel order: FL, FR, RL, RR.
 // Measured with dev/driftrig.mjs (Node) — see that file before changing a number here.
+import { CAR_PLAN } from './carplan.js';   // [hitbox] each car's measured plan outline
 import { clamp } from '../core/noise.js';
 
 const G = 9.81, TAU = Math.PI * 2;
@@ -71,6 +72,16 @@ export class Vehicle {
     this.Iw = S.wheelInertia || 1.3; this.Ieng = S.engineInertia || 0.16;
     const hw = S.track / 2;
     this.wp = [[this.lf, -hw], [this.lf, hw], [-this.lr, -hw], [-this.lr, hw]];     // (forward, right)
+    // [hitbox] the body's plan outline for every collision: a rounded rectangle measured from the drawn model between 0.1 and
+    // 0.85 m above the ground (carplan.js, from dev/hitbox/carplan.js): front and rear extents from the axle midpoint (front and
+    // rear overhangs differ by up to 0.4 m), the width, and the plan-view corner radius at each end. Before: a sharp box of
+    // the manifest length centred on the axle midpoint and capped at the track + 0.34 m, so a long-tailed car's bumper went
+    // 15-20 cm into a wall before it touched, a wide-body car's flanks 10 cm, and the box corner stood 6-15 cm proud of a
+    // round bumper corner (it caught posts and wall ends the drawn car clears).
+    // [hitbox] bodyExt (game.js dress: career parts): { f, r } metres a front lip / a wing's trailing edge stand past the bumpers
+    const X = this.bodyExt || {}, P = CAR_PLAN[S.id], c0 = (this.lf - this.lr) / 2, F = (P ? P.F : S.length / 2) + (X.f || 0), R = (P ? P.R : S.length / 2) + (X.r || 0), W = P ? P.W : S.width;
+    const rF = Math.min(P ? P.rF : 0.25, W / 2 - 0.05, F - 0.05), rR = Math.min(P ? P.rR : 0.25, W / 2 - 0.05, R - 0.05);
+    this.ol = { c: c0 + (F - R) / 2, hl: (F + R) / 2, hw: W / 2, front: c0 + F, rear: c0 - R, rF, rR, rc: [rF, rF, rR, rR] };   // rc in corners() order: FL, FR, RR, RL
   }
 
   reset(x, z, h, speed = 0) {
@@ -674,14 +685,53 @@ export class Vehicle {
     this.events.shift && this.events.shift(d);
   }
 
-  // car outline corners in world space → out[8] (x,z pairs: FL, FR, RR, RL)
-  corners(out) {
-    const S = this.S, hl = S.length / 2, hw = S.width / 2, c0 = (this.lf - this.lr) / 2;
-    const sh = Math.sin(this.h), ch = Math.cos(this.h);
-    const P = this._cp || (this._cp = [[0, 0], [0, 0], [0, 0], [0, 0]]);
-    P[0][0] = c0 + hl; P[0][1] = -hw; P[1][0] = c0 + hl; P[1][1] = hw; P[2][0] = c0 - hl; P[2][1] = hw; P[3][0] = c0 - hl; P[3][1] = -hw;
+  // car outline corners in world space → out[8] (x,z pairs: FL, FR, RR, RL): [hitbox] the outermost point of each rounded
+  // corner (on its 45-degree line), where the drawn bumper corner is
+  corners(out) { return this._olPts(out, 1 - Math.SQRT1_2); }
+  // [hitbox] the centres of the four corner arcs (same order; radius this.ol.rc[k]): a rail or a box face meets the rounded
+  // outline at centre - n * rc, so a wall is hit by the real corner shape, not by a box corner
+  cornersIn(out) { return this._olPts(out, 1); }
+  _olPts(out, k) {
+    const O = this.ol, sh = Math.sin(this.h), ch = Math.cos(this.h), P = this._cp || (this._cp = [[0, 0], [0, 0], [0, 0], [0, 0]]);
+    const f = O.front - O.rF * k, b = O.rear + O.rR * k, wf = O.hw - O.rF * k, wb = O.hw - O.rR * k;
+    P[0][0] = f; P[0][1] = -wf; P[1][0] = f; P[1][1] = wf; P[2][0] = b; P[2][1] = wb; P[3][0] = b; P[3][1] = -wb;
     for (let i = 0; i < 4; i++) { out[i * 2] = this.x + P[i][0] * sh + P[i][1] * -ch; out[i * 2 + 1] = this.z + P[i][0] * ch + P[i][1] * sh; }
     return out;
+  }
+  // [hitbox] a circle (ox, oz, r) against the rounded outline: { px, pz (contact point on the car), nx, nz (out of the
+  // obstacle, toward the car), pen } in out, or false. (The end half the circle is in sets the corner radius.)
+  circleHit(ox, oz, r, out) {
+    const O = this.ol, sh = Math.sin(this.h), ch = Math.cos(this.h), dx = ox - this.x, dz = oz - this.z, lf = dx * sh + dz * ch, lr = dx * -ch + dz * sh;
+    const rc = lf > O.c ? O.rF : O.rR, f1 = O.front - O.rF, f0 = O.rear + O.rR, hw = O.hw - rc;
+    const qf = lf < f0 ? f0 : lf > f1 ? f1 : lf, qr = lr < -hw ? -hw : lr > hw ? hw : lr, ef = lf - qf, er = lr - qr, d = Math.hypot(ef, er);
+    if (d >= r + rc) return false;
+    let nf, nr, pen;
+    if (d > 1e-4) { nf = -ef / d; nr = -er / d; pen = r + rc - d; }
+    else { const pf = Math.min(f1 - lf, lf - f0), pr = hw - Math.abs(lr); if (pf < pr) { nf = lf > (f0 + f1) / 2 ? -1 : 1; nr = 0; pen = pf + r + rc; } else { nf = 0; nr = lr > 0 ? -1 : 1; pen = pr + r + rc; } }
+    const cf = qf - nf * rc, cr = qr - nr * rc;   // the point on the car's skin facing the obstacle
+    out.px = this.x + cf * sh - cr * ch; out.pz = this.z + cf * ch + cr * sh; out.nx = nf * sh - nr * ch; out.nz = nf * ch + nr * sh; out.pen = pen;
+    return out;
+  }
+
+  // [hitbox] this step's touches of a barrier: T = [{ d (< 0, the depth), px, pz, nx, nz }] gathered over every rail segment
+  // (touch() keeps one per outline corner and face, the deepest: two segments meeting at a joint no longer push the same corner
+  // twice, the snag at a seam). Touches against one face (normals within ~18 deg) act as ONE contact at their middle with the
+  // deepest depth: a car flat against a wall, or square into it, is pushed through its middle (one corner after the other
+  // used to spin it: sequential impulses on a symmetric hit). Returns the contacts applied ({ px, pz, nx, nz, dv }) in out.
+  touch(T, n, k, d, px, pz, nx, nz) {
+    for (let i = 0; i < n; i++) { const q = T[i]; if (q.k === k && q.nx * nx + q.nz * nz > 0.87) { if (d < q.d) { q.d = d; q.px = px; q.pz = pz; q.nx = nx; q.nz = nz; } return n; } }
+    const q = T[n] || (T[n] = {}); q.k = k; q.d = d; q.px = px; q.pz = pz; q.nx = nx; q.nz = nz; q.g = -1; return n + 1;
+  }
+  resolveTouches(T, n, restitution, friction, out) {
+    let m = 0;
+    for (let i = 0; i < n; i++) {
+      if (T[i].g >= 0) continue; T[i].g = i;
+      let sx = T[i].px, sz = T[i].pz, nx = T[i].nx, nz = T[i].nz, d = T[i].d, c = 1;
+      for (let j = i + 1; j < n; j++) { const q = T[j]; if (q.g >= 0 || q.nx * T[i].nx + q.nz * T[i].nz < 0.95) continue; q.g = i; sx += q.px; sz += q.pz; nx += q.nx; nz += q.nz; if (q.d < d) d = q.d; c++; }
+      const l = Math.hypot(nx, nz) || 1, px = sx / c, pz = sz / c, dv = this.contact(px, pz, nx / l, nz / l, -d, restitution, friction);
+      const o = out[m] || (out[m] = {}); o.px = px; o.pz = pz; o.nx = nx / l; o.nz = nz / l; o.dv = dv; m++;
+    }
+    return m;
   }
 
   // impulse at world point (px,pz) with contact normal (nx,nz) pointing away from the obstacle, penetration depth pen

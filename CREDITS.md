@@ -193,3 +193,29 @@ Poly Haven (https://polyhaven.com, CC0), 2K JPG sets (diffuse, normal GL, ARM, d
 - `karst_lichen`: lichen_rock. `karst_moss`: mossy_rock. `karst_stone` (the stone arch bridge): japanese_stone_wall.
 - `ks_fern` (Karst Peaks' hanging ferns): the user's Southline library, "Fern 1 - Four Lush Fern Plants With Alpha Cards"
   (Poly Haven fern_02, CC0), textures reduced to 768 px by `tools/env/scripts/bl_karst_plants.py`.
+
+## Career wheel model (Dec 5) [career]
+- 5-spoke wheels (career shop): Southline model library, 'Rim 1 - Chrome Five-Spoke Rim' (Models/Wheels/Rim 1, Sketchfab download shiny-rim.zip, catalog: user-verified free for any use). Copied to source-models/career_rim1/, exported by dev/rim_export.py to public/drift/parts/rim_5spoke.glb (subdivision 1, 12.4k tris, no materials).
+
+## Vineyard Hills (Dec 5) — `src/drift/dress_vine.js`, `src/drift/vine_geo.js` [vine]
+
+- Textures (CC0, Poly Haven, 2k downloads reduced to 1k): `stone_wall` (dry-stone road walls, bridge) → `vine_stone`, `yellow_stone_wall` (borgo walls, aqueduct) → `vine_ashlar`, `clay_roof_tiles_02` → `vine_roof`, `patterned_clay_plaster` → `vine_plaster`, `farm_soil` → `vine_soil` (terrain layer).
+- Grape canopy atlas `vine_leaf_col.png` / `vine_leaf_nrm.jpg`: composited from ambientCG `LeafSet010` (CC0) leaves, plus generated grapes, vine stocks, soil and post wood.
+- `public/drift/props/vine_barrel.glb`: the user's library model "Barrel 2 - Closed Wooden Wine Barrel" (Southline Models/Barrels; Sketchfab download wooden-wine-barrel.zip, no license file in the zip), textures reduced to 1k; source copied to `source-models/vine/`.
+- Cypresses, olive trees, hay bales, buildings, the bridge and the aqueduct are procedural.
+
+## Mount Koora Circuit (Dec 5) [outback]
+
+All CC0 from Poly Haven (polyhaven.com), downloaded Dec 5 2026; build scripts in `tools/env/scripts`.
+- Ground layers `red_earth`, `red_dust`, `gold_grass` (`build_outback_tex.py`): red_laterite_soil_stones, red_sand, aerial_grass_rock, recoloured.
+- Gum trees `gum_a`, `gum_b`, `gum_c` and the dead stag `gum_dead`: procedural (`bl_gum_trees.py`); bark from bark_bluegum, recoloured; leaf sprays painted by `build_outback_tex.py`.
+- Rocks and logs `koora_outcrop`, `koora_boulder`, `koora_slab`, `koora_log` (`bl_outback_rocks.py`): namaqualand_cliff_02, namaqualand_boulder_04, namaqualand_boulder_02, dead_tree_trunk_02, decimated.
+- Sky `public/drift/art/sky_outback.jpg`: qwantani_late_afternoon_puresky (tonemapped JPG), sun moved to the centre column.
+
+## Highland Pass (Dec 5) — `tools/env/scripts/build_highland_tex.py` [highland]
+
+All textures are graded / recoloured from Poly Haven scans (CC0, https://polyhaven.com), 2K JPG downloads:
+- `hl_rock` (terrain crags): mossy_rock. `hl_grass` (tawny moor grass): grass_ground. `hl_heather` (ling heather, recoloured): forest_leaves_02. `hl_peat`: brown_mud_02.
+- `hl_drystone` (dry-stone dykes, bridge copings; the lime joints darkened to dry gaps): castle_wall_slates. `hl_mossstone` (bridge walls, castle, bothy): mossy_stone_wall.
+- `public/drift/art/sky_highland.jpg`: the Poly Haven HDRI kloppenheim_03_puresky (CC0), tonemapped JPG, re-projected (sun to 30 deg) and graded.
+- Sheep, castle ruin, bothy, bridges and dykes are procedural geometry (`src/drift/dress_highland.js`); trees, boulders and the fern (bracken) are existing props.

@@ -7,6 +7,10 @@ import { sculptSteps } from './sakura_extras.js';   // [gapB] Sakura Pass: the d
 import { sculptChasm } from './island_chasm.js';   // [isl5] and the chasm on the final straight
 import { sculptBridgeJump, bridgeJumpRail } from './city_jump.js';   // [cjump] Night City's broken joint on the viaduct
 import { defineKarst } from './maps_karst.js';   // [karst] Karst Peaks (Zhangjiajie pillars): its own module
+import { vineMap } from './maps_vine.js';   // [vine] Vineyard Hills (its own module)
+import { pgMap } from './maps_pg.js';   // [pg] Proving Ground (its own module)
+import { makeOutback } from './maps_outback.js';   // [outback] Mount Koora Circuit
+import { highlandMap } from './maps_highland.js';   // [highland] Highland Pass (its own module)
 const sun = (az, el) => { const a = az * Math.PI / 180, e = el * Math.PI / 180; return new THREE.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)); };
 
 // [length m, turn deg (+ right), options]
@@ -238,6 +242,7 @@ MAPS.cota = {
     ]) },
   targets: { bronze: 2500, silver: 5000, gold: 10500 },
 };
+MAPS.outback = makeOutback(MAPS);   // [outback] the third circuit: Australian mountain circuit (maps_outback.js)
 // ---------------------------------------------------------------- [td] easy 2: container terminal on a hazy marine morning
 // The lanes run between real container stacks: the stacks ARE the edge of the road (an invisible wall at the paved edge,
 // barrierShow: [] draws no concrete anywhere). Along the quay ('dock': dropL sinks the ground beyond the left shoulder into
@@ -297,7 +302,7 @@ MAPS.city = {
   air: true,   // [cjump] the vertical model (game.js airStep): the Broken Joint jump on the viaduct
   env: { ...MAPS.lot.env }, biome: { ...MAPS.lot.biome, baseY: 19 },   // [city2] far ground level (the drops below take it ~7.6 m lower, under the city's own streets and lots; was the mid road height)
   terrain, shadowExtent: 70,
-  road: { barrier: 'concrete', barrierShow: ['ramp', 'viaduct'], closureProps: false, railOffset: 0.3, shoulder: 'road', surface: 'road', wet: 0, centre: 'double', lanes: 2, edgeLine: false, lineColor: 0xd8b048, kerbs: false, cornerMaxR: 90, patchOpacity: 0.16, ...ends(CITY_PRE, CITY_POST), tex: { asphalt: 'asphalt_worn', concrete: 'concrete' },
+  road: { barrier: 'concrete', barrierShow: ['ramp', 'viaduct'], hiddenAs: 'curb', closureProps: false, railOffset: 0.3, shoulder: 'road', surface: 'road', wet: 0, centre: 'double', lanes: 2, edgeLine: false, lineColor: 0xd8b048, kerbs: false, cornerMaxR: 90, patchOpacity: 0.16, ...ends(CITY_PRE, CITY_POST), tex: { asphalt: 'asphalt_worn', concrete: 'concrete' },
     detail: 1,   // [city] worn asphalt + anti-tiled macro wear (cracks, wheel paths, patches), as the other maps: the plain asphalt read flat and plain under the sodium lights
     gantryLights: true,   // [isl5] floodlights on the START gantry (road.js)
     railMode: (side, s, fall, tr) => (tr && bridgeJumpRail(s, tr) ? 'hide' : 'rail'),   // [cjump] no parapet drawn across the gap (its collision stays)
@@ -597,8 +602,11 @@ MAPS.airfield = {
   track: { stats: { km: 1.7, corners: 0 }, ds: 2, smooth: 10, lead: 30, tail: 30, start: { x: 0, z: 0, y: 40, heading: 0 }, defaults: { w: 150, rw: 80, rim: 5, run: 260, river: 0, mamp: 0, rough: 0, meander: 0, terrace: 0 }, segs: segs([[1700, 0]]) },
   targets: { bronze: 5000, silver: 11000, gold: 25000 }, timeLimit: 0,
 };
+MAPS.vine = vineMap({ S, A, course, ends, terrain, common, sun, LEVELS, MAPS });   // [vine]
+MAPS.pg = pgMap({ segs, terrain, MAPS, CIRCUIT_BIOME });   // [pg]
+MAPS.highland = highlandMap({ S, A, course, ends, terrain, common, sun, LEVELS, MAPS });   // [highland]
 MAPS.karst = defineKarst(MAPS);   // [karst]
-export const MAP_ORDER = ['lot', 'airfield', 'circuit', 'cota', 'harbor', 'valley', 'heights', 'coast', 'redrock', 'city', 'ring', 'island', 'sakura', 'karst'];   // menu order: practice, then the circuits, then the levels easy → extreme, Sakura Pass last; NEXT MAP follows it
+export const MAP_ORDER = ['pg', 'lot', 'airfield', 'circuit', 'cota', 'outback', 'harbor', 'valley', 'vine', 'heights', 'coast', 'highland', 'redrock', 'city', 'ring', 'island', 'sakura', 'karst'];   // menu order: practice, then the circuits, then the levels easy → extreme, Sakura Pass last; NEXT MAP follows it
 
 // [lead] wider roads everywhere but the open lot: every paved half-width (rw) and the shelf cut for it (w) × ROAD_WIDEN.
 // Done once here so per-corner widening keeps its proportions; shared option objects are scaled only once.

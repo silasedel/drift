@@ -15,6 +15,34 @@ Preview pages and QA helpers live in `dev/` (`dev/qa/qa.js`, `dev/garage_shots.j
 
 Run the Node rigs in `dev/`; see [PHYSICS.md](PHYSICS.md). They are fast and silent and need nothing but `node`.
 
+## Collision ("hitbox") audit (`dev/hitbox/`)
+
+What is drawn against what the car collides with, per map. The page-side audit (`audit.js`) ray casts every visible opaque
+mesh (three-mesh-bvh, instanced meshes per instance) and compares it with the collision geometry: the road's barrier lines,
+`level.solids`, the prop bodies and terrain too steep to climb. The runner takes the headless lock itself, runs muted and
+writes the full JSON to `dev/shots/hitbox/<map>_<mode>.json`. It needs the dev server on its port and `playwright-core`.
+
+```bash
+npx vite --port 5187 --host 127.0.0.1 &                              # any port; pass it with --port
+node dev/hitbox/run.mjs <map|all> edges,solids,objects --port=5187   # the static audit (about 30 s a map)
+node dev/hitbox/run.mjs <map> probes --port=5187                     # the driving probes (slow: a few minutes a map)
+node dev/hitbox/run.mjs <map> view --opt=at:<s>:<t>:<size>+... --opt=side:true   # top-down stills with the colliders drawn on
+node dev/hitbox/run.mjs lot carplan && node dev/hitbox/carplan_write.mjs        # re-measure the cars' plan outlines (new cars)
+node dev/hitbox/wallrig.mjs --cars=s13,chaser --kinds=concrete,guardrail      # Node: wall impacts per car and barrier kind
+```
+
+| Mode | Reports |
+|---|---|
+| `inventory` | Mesh classes kept as solid or skipped (and why), solids and props by kind: a first look at a new map |
+| `edges` | Every 2 m, both sides, level rays at 0.3 / 0.6 / 0.95 m: `ghost` runs (drawn inside the drivable corridor with no collider: you drive through it), `invisible` runs (a rail or solid with nothing drawn within 0.3 m), `railGap` (how far each barrier kind's drawn face stands behind its collision line; ~0 is right) |
+| `solids` | Every hard solid within reach: rays from its centre at bumper height, drawn surface against collider edge (a pole with no model, a box bigger or smaller than its model, a solid under a deck) |
+| `objects` | Every drawn instance inside the corridor that reaches body height (0.2-1.1 m): is its footprint covered by a collider? Grouped by mesh name |
+| `probes` | Driving: the car thrown at the edge every 25 m (35 deg / 80 km/h, 70 deg / 50 km/h, 12 deg / 120 km/h) with the full game step: `through`, `fell`, `launch`, `tip`, `snag`, `stuck` |
+| `view` | Top-down stills (`dev/shots/hitbox_<map>_*.jpg`): rails yellow, hard solids red, breakaway solids orange, props cyan, terrain walls magenta |
+
+For a new map: run `edges,solids,objects`, read `ghostTop`, `invisibleTop`, `byWhat` and `byName`, look at the worst spots with
+`view`, then fix at the right layer (the barrier kind in `road.js`, the map's solids in its dress file) and run it again.
+
 ## Headless smoke suite (`dev/smoke/`)
 
 | Script | Checks |
@@ -36,7 +64,9 @@ The rules:
 - The scripts import `playwright-core`, which is **not** in `package.json` or the repo's `node_modules` (on this Mac it
   only exists inside the global `playwright` 1.58.2, which ESM imports can't reach). Before the first run, install it with
   `npm i --no-save playwright-core@1.58.2` in the repo root. Its Chromium is already in `~/Library/Caches/ms-playwright`;
-  otherwise run `npx playwright-core install chromium-headless-shell`. The scripts expect the game at `http://localhost:5195`.
+  otherwise run `npx playwright-core install chromium-headless-shell`. The scripts expect the game at `http://localhost:5195`. `smoke.mjs` and `garage3.mjs` take another port with
+  `--port N` or the `PORT` environment variable (several agents can each serve their own build:
+  `PORT=5488 node dev/smoke/smoke.mjs sakura` or `node dev/smoke/smoke.mjs --port 5488 sakura`).
 - Screenshots land in the current folder. Run the scripts from a scratch folder, or delete the `.jpg` files afterwards.
 
 Example run against a fresh build:

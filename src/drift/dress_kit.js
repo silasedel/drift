@@ -293,7 +293,7 @@ export function closureProps(level) {
   const out = { jersey_striped: [], st_barricade: [], cone_plain: [] };
   for (const c of level.road.caps || []) {
     const w = Math.hypot(c.bx - c.ax, c.bz - c.az), yaw = Math.atan2(c.bx - c.ax, c.bz - c.az), n = Math.max(2, Math.floor((w - 3) / 2.02));
-    for (let k = 0; k < n; k++) { const f = 0.5 + ((k - (n - 1) / 2) * 2.02) / w; out.jersey_striped.push([c.ax + (c.bx - c.ax) * f - c.nx * 0.5, c.y, c.az + (c.bz - c.az) * f - c.nz * 0.5, yaw + Math.PI / 2, 1]); }
+    for (let k = 0; k < n; k++) { const f = 0.5 + ((k - (n - 1) / 2) * 2.02) / w; out.jersey_striped.push([c.ax + (c.bx - c.ax) * f - c.nx * 0.35, c.y, c.az + (c.bz - c.az) * f - c.nz * 0.35, yaw + Math.PI / 2, 1]); }   // [hitbox] face on the closure line (0.69 m deep: 0.5 left a 15 cm gap in front of it)
     for (const f of [0.04, 0.96]) out.st_barricade.push([c.ax + (c.bx - c.ax) * f + c.nx * 0.6, c.y, c.az + (c.bz - c.az) * f + c.nz * 0.6, yaw + Math.PI / 2, 1]);
     for (let k = 1; k < 6; k++) { const f = k / 6; out.cone_plain.push([c.ax + (c.bx - c.ax) * f + c.nx * 2.2, c.y, c.az + (c.bz - c.az) * f + c.nz * 2.2, k * 1.7, 1]); }
   }

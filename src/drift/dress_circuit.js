@@ -67,6 +67,9 @@ class Kit {
 export async function dressCircuit(level, A, put, at, rng, ctx = {}) {
   const { track: tr, terrain, road, def } = level, ds = tr.ds, s0 = tr.s0, s1 = tr.s1, LAP = s1 - s0;
   const railOff = def.road.railOffset ?? 6, clearance = ctx.clearance || (() => Infinity);
+  // [outback] the barrier's own offset at s (road.ro: Mount Koora's walls close to the tarmac across the top); ctx.skip(s): no
+  // grandstand, marshal post, board or camera tower at s (the walled section, cut into the hill)
+  const roAt = (s) => (road.ro ? road.ro[Math.max(0, Math.min(road.ro.length - 1, Math.round(s / ds)))] : railOff), skip = ctx.skip || (() => false);
   const rw = (s) => tr.val('rw', s), wrap = (s) => s0 + ((((s - s0) % LAP) + LAP) % LAP), H = (x, z) => terrain.height(x, z);
   const P = (s, t) => { const p = at(wrap(s), t); p.y = H(p.x, p.z); return p; };
   const K = new Kit(), solids = level.solids;
@@ -79,7 +82,8 @@ export async function dressCircuit(level, A, put, at, rng, ctx = {}) {
   const [conc, wall, steel, dark, sheet, gravel, apron] = await Promise.all([set('concrete'), set('concrete_wall'), set('metal_rail'), set('deck'), set('container', { color: new THREE.Color(0.62, 0.64, 0.66) }), set('gravel'), set('asphalt_worn')]);
   gravel.polygonOffset = apron.polygonOffset = true; gravel.polygonOffsetFactor = apron.polygonOffsetFactor = -2; gravel.polygonOffsetUnits = apron.polygonOffsetUnits = -2; gravel.userData.flat = apron.userData.flat = true;
   const banners = [];
-  for (let i = 1; i <= 6; i++) { const t = new THREE.TextureLoader().load(ART + 'banner_' + i + '.jpg'); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.wrapS = THREE.RepeatWrapping; banners.push(std({ map: t, roughness: 0.55 })); }
+  if (ctx.banners) banners.push(...ctx.banners);   // [outback] the map's own boards (no sponsor logos)
+  else for (let i = 1; i <= 6; i++) { const t = new THREE.TextureLoader().load(ART + 'banner_' + i + '.jpg'); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.wrapS = THREE.RepeatWrapping; banners.push(std({ map: t, roughness: 0.55 })); }
   // seats: rows of moulded plastic shells seen from the front and from above
   const [sc, sg] = cv(256, 64); sg.fillStyle = '#3a3d42'; sg.fillRect(0, 0, 256, 64);
   for (let i = 0; i < 8; i++) { sg.fillStyle = ['#1d4f9e', '#1d4f9e', '#c8ccd2', '#1d4f9e', '#b3202a', '#1d4f9e', '#1d4f9e', '#c8ccd2'][i]; sg.fillRect(i * 32 + 3, 8, 26, 50); sg.fillStyle = 'rgba(0,0,0,0.28)'; sg.fillRect(i * 32 + 3, 40, 26, 18); }
@@ -203,7 +207,7 @@ export async function dressCircuit(level, A, put, at, rng, ctx = {}) {
   // seating rake on a concrete frame; roof = cantilevered sheet canopy on columns
   const stand = (s, sd, len, rows, roof, gap = 7) => {
     const t0 = rw(s) + railOff + gap, depth = rows * 0.85 + 2.5;
-    if (!free(s, sd * (t0 + 0.5), sd * (t0 + depth), len / 2, Math.min(railOff + gap - 0.6, railOff + 3))) return false;
+    if (skip(s) || !free(s, sd * (t0 + 0.5), sd * (t0 + depth), len / 2, Math.min(railOff + gap - 0.6, railOff + 3))) return false;
     const o = P(s, 0), zs = (z0, w) => (sd > 0 ? z0 : -z0 - w), fz = sd > 0 ? '-z' : '+z';
     K.at(o.x, o.y, o.z, tr.heading(wrap(s)));
     K.box('wall', -len / 2, -0.6, zs(t0, 0.25), len, 2.2, 0.25, 3);                           // front wall
@@ -235,9 +239,10 @@ export async function dressCircuit(level, A, put, at, rng, ctx = {}) {
   for (const sd of [-side, side]) {
     let prev = null, run = 0;
     for (let s = s0; s < s1 - 0.01; s += 4) {
-      const t = sd * (rw(s) + railOff + 1.7), p = P(s, t), h = tr.heading(s);
+      const ro = roAt(s), fo = ro < 4 ? ro + 0.42 : ro + 1.7, t = sd * (rw(s) + fo), p = P(s, t), h = tr.heading(s);   // [outback] a close wall carries the fence on its top
       const inPit = sd === side && ((built.pit && lapDist(s, sPit) < LbP / 2 + 14) || (PD && lapDist(s, sPit) < pitHalf + 20));   // the pit wall takes over; entry and exit stay open
-      const ok = !inPit && clearance(p.x, p.z, 30) > railOff + 1.3 && (sd !== side || Math.abs(tr.curvature(s)) < 0.012 || clearance(p.x, p.z, 60) > railOff + 20);
+      if (ro < 4) p.y = Math.max(p.y, RS(s, t).y);
+      const ok = !inPit && clearance(p.x, p.z, 30) > fo - 0.4 && (sd !== side || Math.abs(tr.curvature(s)) < 0.012 || clearance(p.x, p.z, 60) > railOff + 20);
       if (ok) {
         K.at(p.x, p.y, p.z, h); K.box('steel', -0.04, -0.3, -0.04, 0.08, 3.9, 0.08, 1);
         if (prev && Math.hypot(prev.x - p.x, prev.z - p.z) < 5) {
@@ -265,7 +270,7 @@ export async function dressCircuit(level, A, put, at, rng, ctx = {}) {
   for (const c of lapCorners) {
     const out = c.dir === 'L' ? 1 : -1, sA = c.i0 * ds, sB = c.i1 * ds;
     // marshal post just before turn-in, behind the fence line
-    if (c.angle > 0.5) {
+    if (c.angle > 0.5 && !skip(sA - 6)) {
       const sM = sA - 6, tM = out * (rw(sM) + railOff + 3.6), p = P(sM, tM);
       if (clearance(p.x, p.z, 30) > railOff + 2.6) {
         K.at(p.x, p.y, p.z, tr.heading(wrap(sM))); const zin = out > 0 ? -1.3 : 1.2;       // open side toward the track
@@ -275,7 +280,7 @@ export async function dressCircuit(level, A, put, at, rng, ctx = {}) {
       }
     }
     // gravel trap between the curb and the tires on the outside
-    if (c.angle > 0.8 && !road.runoff) {
+    if (c.angle > 0.8 && !road.runoff && roAt(c.sApex) > 4) {
       for (let s = Math.max(sA - 8, c.sApex - 50), k = 0; s <= Math.min(sB + 18, c.sApex + 70); s += 1.56, k++) {   // the impact zone, not the whole corner     // moulded energy-absorbing blocks, alternating colours, against the tire wall
         const p = RS(s, out * (rw(s) + railOff - 0.72)); if (clearance(p.x, p.z, 20) < 2.5) continue;
         jugs.push({ x: p.x, y: p.y, z: p.z, yaw: tr.heading(wrap(s)) - Math.PI / 2, red: k % 2 === 0 }); tecpro++;   // [coll] molded water-filled barriers (impacts.js): shoved, not a wall
@@ -293,7 +298,7 @@ export async function dressCircuit(level, A, put, at, rng, ctx = {}) {
     // braking boards on the outside before the heavy stops: 300 / 200 / 100 m after a long straight, 150 / 100 / 50 after a short one [sign]
     const ci = lapCorners.indexOf(c), prevC = lapCorners[(ci - 1 + lapCorners.length) % lapCorners.length], runIn = ((sA - prevC.i1 * ds) % LAP + LAP) % LAP;
     if (c.angle > 1.2) for (const d of runIn > 420 ? [300, 200, 100] : [150, 100, 50]) {
-      const s = sA - d; if (Math.abs(tr.curvature(wrap(s))) > 0.004) continue;
+      const s = sA - d; if (Math.abs(tr.curvature(wrap(s))) > 0.004 || roAt(s) < 4) continue;
       const p = RS(s, out * (rw(s) + 3.4)); if (clearance(p.x, p.z, 20) < 2.5) continue;
       const mk = K.mark(); K.at(p.x, p.y, p.z, tr.heading(wrap(s))); K.box('steel', -0.03, 0, -0.03, 0.06, 1.3, 0.06, 1); K.box('white', -0.03, 0.75, -0.4, 0.05, 0.75, 0.8, 1); K.panel('b' + d, '-x', -0.04, 0.78, 0, 0.74, 0.7);
       solids.push({ x: p.x, z: p.z, r: 0.08, breakaway: true }); (level.bendRanges || (level.bendRanges = [])).push({ x: p.x, y: p.y, z: p.z, ranges: K.since(mk) }); boards++;   // [coll] folds over when hit
@@ -302,6 +307,7 @@ export async function dressCircuit(level, A, put, at, rng, ctx = {}) {
     const turnNo = road.sLine != null ? lapCorners.filter((o) => (((o.sApex - road.sLine) % LAP) + LAP) % LAP <= (((c.sApex - road.sLine) % LAP) + LAP) % LAP).length - 1 : ci;   // Turn 1 = first corner past the start line
     if (c.angle > 0.45 && turnNo < 24) {
       for (const sN of [sA - 4, sA - 12, sA + 4]) {
+        if (roAt(sN) < 4) continue;   // [outback] no room in front of a close wall
         const tN = out * (rw(sN) + railOff - 0.9), p = RS(sN, tN); if (clearance(p.x, p.z, 20) < railOff - 1.6) continue;
         const k = turnNo, u0 = (k % 8) / 8, u1 = u0 + 1 / 8, v1 = 1 - Math.floor(k / 8) * 170 / 512, v0 = v1 - 170 / 512;
         const mk = K.mark(); K.at(p.x, p.y, p.z, tr.heading(wrap(sN))); K.box('steel', -0.03, 0, -0.03, 0.06, 2.1, 0.06, 1); K.box('dark', -0.025, 1.17, -0.36, 0.05, 0.96, 0.72, 1);   // over the top of the barrier blocks
@@ -318,7 +324,7 @@ export async function dressCircuit(level, A, put, at, rng, ctx = {}) {
   for (let s = s0 + 240; s < s1 - 260 && bridges < 2; s += 30) {
     if (s - lastB < 700 || Math.abs(s - road.sLine) < 120) continue;
     let straight = true; for (let d = -40; d <= 40; d += 10) if (Math.abs(tr.curvature(s + d)) > 0.0015) straight = false;
-    const half = rw(s) + railOff + 3.2; if (!straight || !free(s, half - 1.5, half + 1.5, 3, railOff + 1) || !free(s, -half - 1.5, -half + 1.5, 3, railOff + 1)) continue;
+    const half = rw(s) + railOff + 3.2; if (!straight || skip(s) || !free(s, half - 1.5, half + 1.5, 3, railOff + 1) || !free(s, -half - 1.5, -half + 1.5, 3, railOff + 1)) continue;
     const o = P(s, 0); K.at(o.x, o.y, o.z, tr.heading(s));
     for (const z of [-half, half]) { K.box('dark', -1.6, -0.5, z - 1.4, 3.2, 7.2, 2.8, 2); for (let k = 0; k < 6; k++) K.box('conc', 1.6 + k * 0.9, -0.5, z - 1.2, 0.9, 6.7 - k * 1.1, 2.4, 3); }   // towers with stair blocks
     K.box('dark', -1.6, 6.2, -half, 3.2, 0.35, half * 2, 2, ''); K.box('dark', -1.6, 8.55, -half, 3.2, 0.2, half * 2, 2, '');
@@ -331,7 +337,7 @@ export async function dressCircuit(level, A, put, at, rng, ctx = {}) {
   let towers = 0, giants = 0;
   lapCorners.slice().sort((a, b) => b.angle - a.angle).slice(0, 8).forEach((c, k) => {
     const out = c.dir === 'L' ? 1 : -1, sT = c.i1 * ds + 14, tT = out * (rw(sT) + railOff + 6.5), p = P(sT, tT);
-    if (clearance(p.x, p.z, 40) > railOff + 4.5) {
+    if (!skip(sT) && clearance(p.x, p.z, 40) > railOff + 4.5) {
       K.at(p.x, p.y, p.z, tr.heading(wrap(sT)));
       for (const [x, z] of [[-1.2, -1.2], [1.2, -1.2], [-1.2, 1.2], [1.2, 1.2]]) K.box('steel', x - 0.05, -0.3, z - 0.05, 0.1, 7.9, 0.1, 1);
       for (const y of [2.5, 5.0]) { K.box('steel', -1.25, y, -1.25, 2.5, 0.06, 0.06, 1); K.box('steel', -1.25, y, 1.19, 2.5, 0.06, 0.06, 1); K.box('steel', -1.25, y, -1.25, 0.06, 0.06, 2.5, 1); K.box('steel', 1.19, y, -1.25, 0.06, 0.06, 2.5, 1); }
@@ -341,7 +347,7 @@ export async function dressCircuit(level, A, put, at, rng, ctx = {}) {
     }
     // a giant board on the outside of the corners that have no grandstand
     const sG = c.sApex, tG = out * (rw(sG) + railOff + 10), q = P(sG, tG);
-    if (!standAt.has(c) && giants < 4 && free(sG, tG - out * 1.5, tG + out * 1.5, 9, railOff + 5)) {
+    if (!standAt.has(c) && giants < 4 && !skip(sG) && free(sG, tG - out * 1.5, tG + out * 1.5, 9, railOff + 5)) {
       K.at(q.x, q.y, q.z, tr.heading(wrap(sG))); const fzG = out > 0 ? '-z' : '+z';
       for (const x of [-6, 0, 6]) K.box('dark', x - 0.15, -0.5, -0.15, 0.3, 9.6, 0.3, 2);
       K.box('dark', -8.2, 3.1, -0.25, 16.4, 6.0, 0.4, 2); K.panel(ban(k + 2), fzG, 0, 3.3, out > 0 ? -0.27 : 0.27, 16, 5.6);

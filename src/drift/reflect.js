@@ -80,7 +80,14 @@ const PARALLAX_CHUNK = /* glsl */`
     return d2 > 1.0e-6 && d2 < 1.0e12 ? d * inversesqrt(d2) : r;
   }
   vec3 rpSafe(vec3 c){ return (any(isnan(c)) || any(isinf(c)) || !(c.r + c.g + c.b < 1.0e30)) ? vec3(0.0) : clamp(c, vec3(0.0), vec3(${PROBE_MAX.toFixed(1)})); }
-` + THREE.ShaderChunk.envmap_physical_pars_fragment.replace('reflectVec = transformDirectionByInverseViewMatrix( reflectVec, viewMatrix );', 'reflectVec = transformDirectionByInverseViewMatrix( reflectVec, viewMatrix );\n\t\t\treflectVec = rpParallax( reflectVec );')
+  // [carlook] uRpLod: a probe drawn larger than the tier's (the garage's) keeps the tier's mip count, so no shader recompiles;
+  // the extra levels are a LOD offset that fades in with roughness: a clear coat reads the sharp top mip, a rough part the
+  // same angular blur as before
+  uniform float uRpLod;
+  #if defined( USE_ENVMAP ) && defined( ENVMAP_TYPE_PMREM )
+  float rpMip(const in float r){ return roughnessToMip(r) + uRpLod * smoothstep(0.0, 0.3, r); }
+  #endif
+` + THREE.ShaderChunk.envmap_physical_pars_fragment.replace(/roughnessToMip\( roughness \)/g, 'rpMip( roughness )').replace('worldNormal, ENVMAP_MAX_LOD )', 'worldNormal, ENVMAP_MAX_LOD + uRpLod )').replace('reflectVec = transformDirectionByInverseViewMatrix( reflectVec, viewMatrix );', 'reflectVec = transformDirectionByInverseViewMatrix( reflectVec, viewMatrix );\n\t\t\treflectVec = rpParallax( reflectVec );')
   .replace(/(vec4 envMapColor = textureLod\([^;]*\);)/g, '$1 envMapColor.rgb = rpSafe( envMapColor.rgb );');
 const HALO_LAYER = 3;                                          // glow sprites only the reflection cameras see (the main view gets its halos in post)
 // [perf] What the reflection cameras skip. The car probe and the wet-road mirror used to draw the whole scene again
@@ -139,7 +146,7 @@ export class Reflections {
     this.planarCam = new THREE.PerspectiveCamera();
     this.texMat = new THREE.Matrix4();
     this.stats = { probeFaces: 0, planar: 0 };
-    this.uProbe = { value: new THREE.Vector4() }; this.uProbeOn = { value: 0 };
+    this.uProbe = { value: new THREE.Vector4() }; this.uProbeOn = { value: 0 }; this.uLod = { value: 0 };   // [carlook] uRpLod
     // [refl] where each probe face was drawn from, and the proxy box the reflection rays are followed to (PARALLAX_CHUNK)
     this.uFace = { value: Array.from({ length: 6 }, () => new THREE.Vector3()) };
     this.uBox0 = { value: new THREE.Vector3(-1e4, -1e4, -1e4) }; this.uBox1 = { value: new THREE.Vector3(1e4, 1e4, 1e4) };
@@ -304,8 +311,8 @@ export class Reflections {
         seen.add(m); if (m.userData._env0 === undefined) m.userData._env0 = m.envMapIntensity;
         if (!m.userData._rpParallax) {                           // once per material (shared ones outlive the car instance)
           m.userData._rpParallax = true;
-          const uP = this.uProbe, uOn = this.uProbeOn, uF = this.uFace, uB0 = this.uBox0, uB1 = this.uBox1;
-          chainCompile(m, (sh) => { sh.uniforms.uRpProbe = uP; sh.uniforms.uRpOn = uOn; sh.uniforms.uRpFace = uF; sh.uniforms.uRpBox0 = uB0; sh.uniforms.uRpBox1 = uB1; sh.fragmentShader = sh.fragmentShader.replace('#include <envmap_physical_pars_fragment>', PARALLAX_CHUNK); }, 'rp-parallax');
+          const uP = this.uProbe, uOn = this.uProbeOn, uF = this.uFace, uB0 = this.uBox0, uB1 = this.uBox1, uL = this.uLod;
+          chainCompile(m, (sh) => { sh.uniforms.uRpProbe = uP; sh.uniforms.uRpOn = uOn; sh.uniforms.uRpFace = uF; sh.uniforms.uRpBox0 = uB0; sh.uniforms.uRpBox1 = uB1; sh.uniforms.uRpLod = uL; sh.fragmentShader = sh.fragmentShader.replace('#include <envmap_physical_pars_fragment>', PARALLAX_CHUNK); }, 'rp-parallax');
         }
         this.mats.push(m);
       }
@@ -355,8 +362,9 @@ export class Reflections {
   }
 
   // ---------------------------------------------------------------- targets
-  ensureProbe(size) {
-    if (this.probe && this.probe.size === size) return this.probe;
+  // [carlook] lodRef: the material programs see the mip count of a cube of this size (the tier's), whatever the real size
+  ensureProbe(size, lodRef = size) {
+    if (this.probe && this.probe.size === size && this.probe.lodRef === lodRef) return this.probe;
     this.disposeProbe();
     // Roughness comes from the GPU mip chain of the cube itself (one glGenerateMipmap per frame). three's own PMREM
     // filter costs 3-6 ms per update here, far too much for a probe that refreshes every frame. The materials see the
@@ -367,12 +375,12 @@ export class Reflections {
     const env = new THREE.CubeTexture();
     env.name = 'CarProbe'; env.isRenderTargetTexture = true; env.isPMREMTexture = true; env.mapping = THREE.CubeReflectionMapping;
     env.type = THREE.HalfFloatType; env.colorSpace = rt.texture.colorSpace; env.generateMipmaps = false;
-    for (let w = size; w >= 1; w >>= 1) env.mipmaps.push({ width: w, height: w });
+    for (let w = lodRef; w >= 1; w >>= 1) env.mipmaps.push({ width: w, height: w });
     // [nan] the face is drawn here first (same size, its own depth), then copied into the cube through PROBE_COPY_FS
     const scratch = new THREE.WebGLRenderTarget(size, size, { type: THREE.HalfFloatType, depthBuffer: true, stencilBuffer: false, generateMipmaps: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
     const copy = new FullScreenQuad(new THREE.ShaderMaterial({ vertexShader: PROBE_COPY_VS, fragmentShader: PROBE_COPY_FS, uniforms: { tSrc: { value: scratch.texture }, uA: { value: 1 } }, depthTest: false, depthWrite: false, toneMapped: false,
       blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }));
-    this.probe = { size, rt, cam, env, scratch, copy, filled: false };
+    this.probe = { size, lodRef, rt, cam, env, scratch, copy, filled: false };
     return this.probe;
   }
   disposeProbe() { const P = this.probe; if (!P) return; this.bind(null); this.gl.properties.remove(P.env); P.rt.dispose(); P.scratch.dispose(); P.copy.material.dispose(); P.copy.dispose(); this.probe = null; }
@@ -417,7 +425,9 @@ export class Reflections {
     if (road && road.uniforms && road.uniforms.uPlanarOn) road.uniforms.uPlanarOn.value = 0;   // the probe must not sample a mirror made for another camera
     // ---- car probe
     if ((P.probe | 0) > 0 && this.model && this.mats.length) {
-      const pr = this.ensureProbe(P.probeSize || 256), root = this.model.root; pr.cam.layers.mask = reflMask | (1 << PROBE_ONLY_LAYER);
+      const tierSize = P.probeSize || 256, wantSize = Math.max(tierSize, (this.level.env && this.level.env.probeSize) || 0);   // [carlook] the garage asks for a sharper probe
+      this.uLod.value = Math.log2(wantSize / tierSize);
+      const pr = this.ensureProbe(wantSize, tierSize), root = this.model.root; pr.cam.layers.mask = reflMask | (1 << PROBE_ONLY_LAYER);
       const t0 = performance.now(), pos = _p.copy(root.position); pos.y += 0.95;
       const jump = pr.cam.position.distanceToSquared(pos) > 25;            // a reset / teleport: the old faces are of somewhere else
       pr.cam.position.copy(pos); pr.cam.updateMatrixWorld(true);
@@ -447,7 +457,20 @@ export class Reflections {
       if (skyG && n) skyG.value.set(pt[0], pt[1], pt[2], envL.probeSat ?? 0.7);
       for (let k = 0; k < 6; k++) this.faceAge[k]++;
       pr.copy.material.uniforms.uA.value = alpha;
+      // [probe] which face: after a cut all six in order; while driving the face the camera sees most of in the paint, by age x
+      // weight. From a chase camera the car shows its rear, sides and roof, which mirror what is behind, beside and above it;
+      // what lies straight ahead only shows in the grazing rim of the silhouette. Faces looking back toward the camera weigh 1,
+      // the sideways / up / down ones 0.8, the one looking ahead 0.4: the faces that show refresh ~25 % more often (and a
+      // stopped car still converges every face, the ages keep growing). P.probePrio: false = the old round robin.
+      const toCam = camera && P.probePrio !== false ? _view.copy(camera.position).sub(pos) : null; if (toCam) toCam.normalize();
+      const pick = (i) => {
+        if (fresh || !toCam) return this.face;
+        let best = 0, bs = -1;
+        for (let k = 0; k < 6; k++) { const a = k >> 1, sg = k & 1 ? -1 : 1, d = sg * (a === 0 ? toCam.x : a === 1 ? toCam.y : toCam.z), w = d > 0.35 ? 1 : d < -0.35 ? 0.4 : 0.8, sc = (this.faceAge[k] + 1) * w; if (sc > bs) { bs = sc; best = k; } }
+        return best;
+      };
       for (let i = 0; i < n; i++) {
+        this.face = pick(i);
         pr.rt.texture.mipmapsAutoUpdate = i === n - 1;                           // one mip rebuild per frame, after the last face
         gl.setRenderTarget(pr.scratch);                                          // [nan] drawn flat, then copied in finite and clamped
         gl.render(this.scene, pr.cam.children[this.face]);

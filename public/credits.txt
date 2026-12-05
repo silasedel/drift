@@ -75,3 +75,14 @@ Driver figure: MPFB2 / MakeHuman human (CC0).
 
 Karst Peaks rock, moss and bridge-stone textures: Poly Haven (polyhaven.com), CC0: cliff_side, lichen_rock, mossy_rock, japanese_stone_wall.
 Karst Peaks hanging ferns: Fern 1 (Poly Haven fern_02, CC0) from the user's Southline model library.
+
+Career 5-spoke wheels: Southline model library, Rim 1 - Chrome Five-Spoke Rim (Sketchfab download, free for any use).
+
+Vineyard Hills: textures from Poly Haven (CC0: stone_wall, yellow_stone_wall, clay_roof_tiles_02, patterned_clay_plaster, farm_soil) and ambientCG (CC0: LeafSet010). Wine barrel: user library model 'Closed Wooden Wine Barrel' (Sketchfab download, license not stated in the archive).
+
+Mount Koora Circuit [outback]
+
+- Poly Haven (polyhaven.com), CC0: red_laterite_soil_stones, red_sand, aerial_grass_rock, bark_bluegum (textures); namaqualand_cliff_02, namaqualand_boulder_04, namaqualand_boulder_02, dead_tree_trunk_02 (models); qwantani_late_afternoon_puresky (sky).
+- Gum trees: procedural (tools/env/scripts/bl_gum_trees.py).
+
+Highland Pass textures and sky: Poly Haven (CC0) scans mossy_rock, grass_ground, forest_leaves_02, brown_mud_02, castle_wall_slates, mossy_stone_wall and the HDRI kloppenheim_03_puresky, graded / recoloured.

@@ -2,6 +2,7 @@
 // The whole pad is paved (216 m by 1.7 km): a runway down the middle with faded paint and rubber, a taxiway and an apron on
 // the right with three hangars and a control tower behind it, open concrete on the left for the cone layouts.
 // Coordinates are (s, t): s along the runway from the start of the track, t metres right of its centre line.
+import { looseCone } from './hitbox.js';   // [hitbox]
 import * as THREE from 'three';
 
 export const AIRFIELD = { start: 230, runway: 22.5, taxi: 52, apron: [66, 104], len: 1700 };
@@ -104,7 +105,7 @@ async function parkedAircraft(level, A, P, box) {
     const x = p.x + ox * c + oz * sn, z = p.z - ox * sn + oz * c; obj.position.set(x, P(s, t).y, z); obj.rotation.y = a; level.root.add(obj); return { x, z, a };
   };
   const local = (s, t, yaw, ox, oz) => { const p = P(s, t), a = p.h + yaw, c = Math.cos(a), sn = Math.sin(a); return { x: p.x + ox * c + oz * sn, z: p.z - ox * sn + oz * c, y: p.y, a }; };
-  const cone = (await A.loadProp('cone').catch(() => null)), ropes = [];
+  const cone = (await A.loadProp('cone').catch(() => null)), coneParts = await A.loadPropMeshes('cone').catch(() => []), ropes = [];
   for (const k of PARK) {
     const r = await lodOf(k.name); if (!r) continue;
     const at = put(r.L, k.s, k.t, k.yaw); stats.aircraft++;
@@ -114,7 +115,7 @@ async function parkedAircraft(level, A, P, box) {
     for (const [wx, wz] of k.wheels) for (const d of [-0.42, 0.42]) {   // a chock fore and aft of each wheel
       const q = local(k.s, k.t, k.yaw, wx, wz + d); box(q.x, q.y + 0.09, q.z, 0.32, 0.18, 0.16, q.a, 0xd8a21c); stats.chocks++;
     }
-    for (const [cx, cz] of k.cones || []) if (cone) { const q = local(k.s, k.t, k.yaw, cx, cz), m = cone.scene.clone(true); m.position.set(q.x, q.y, q.z); m.rotation.y = q.a; level.root.add(m); stats.cones++; }
+    for (const [cx, cz] of k.cones || []) if (cone) { const q = local(k.s, k.t, k.yaw, cx, cz); if (coneParts.length && looseCone(level, coneParts, q.x, q.y, q.z, q.a, 1)) { stats.cones++; continue; } const m = cone.scene.clone(true); m.position.set(q.x, q.y, q.z); m.rotation.y = q.a; level.root.add(m); stats.cones++; }   // [hitbox] a loose cone the car can knock away
     for (const [tx, ty, tz] of k.ties || []) {   // tie-down: a rope from the ring under the wing / tail to a ground anchor just outboard
       const hi = local(k.s, k.t, k.yaw, tx, tz), lo = local(k.s, k.t, k.yaw, tx * 1.06, tz - 0.25);
       ropes.push([hi.x, hi.y + ty, hi.z, lo.x, lo.y + 0.04, lo.z]); box(lo.x, lo.y + 0.03, lo.z, 0.22, 0.06, 0.22, lo.a, 0x3c3c3a); stats.ties++;
