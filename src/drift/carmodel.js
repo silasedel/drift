@@ -545,7 +545,16 @@ function make(role, m, entry, fx) {
       const sw = m.roughnessMap ? null : swatchORM(P.map);
       return cut(std(sw ? { metalness: 1, roughness: 1, metalnessMap: sw, roughnessMap: sw } : { metalness: 0.15, roughness: 0.45 }), 0.35);
     }
-    case 'tire': { const t = std({ metalness: 0, roughness: 0.9, envMapIntensity: 0.45 }); if (!m.roughnessMap) { t.roughnessMap = null; t.roughness = 0.9; } t.color.multiplyScalar(P.map ? 0.8 : 1); if (!P.map) { t.color.set(0x111113); patchTire(t); } return t; }
+    case 'tire': {
+      // [carlook] manifest tireProcedural: a tire whose only texture is a tiny shared wheel atlas (128-256 px in the source:
+      // fc3s, laurel, markii, z32) gets the procedural rubber (molded sidewall ribs and bead ring, tread grooves and sipes)
+      // instead of a blurred smear; the rim keeps the atlas
+      const proc = !P.map || entry.tireProcedural;
+      const t = std({ metalness: 0, roughness: 0.9, envMapIntensity: 0.45, ...(proc ? { map: null, normalMap: null } : {}) });
+      if (!m.roughnessMap || proc) { t.roughnessMap = null; t.roughness = 0.9; } t.color.multiplyScalar(proc ? 1 : 0.8);
+      if (proc) { t.color.set(0x111113); patchTire(t); }
+      return t;
+    }
     case 'rim': {
       if (P.map) {
         // [carlook] a textured rim was one metal everywhere (a black or gold wheel read as dark chrome): finish per texel

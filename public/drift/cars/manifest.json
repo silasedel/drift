@@ -1160,7 +1160,8 @@
     "powerRpm": 6500,
     "torqueRpm": 3500,
     "fact": "Its rear suspension steers the rear wheels a little by itself (DTSS bushes)."
-   }
+   },
+   "tireProcedural": true
   },
   {
    "id": "laurel",
@@ -1404,7 +1405,8 @@
       0.13
      ]
     ]
-   }
+   },
+   "tireProcedural": true
   },
   {
    "id": "altezza",
@@ -3765,7 +3767,8 @@
      -0.35,
      0.0
     ]
-   }
+   },
+   "tireProcedural": true
   },
   {
    "id": "z33",
@@ -4729,7 +4732,8 @@
       "noNormal": true
      }
     ]
-   ]
+   ],
+   "tireProcedural": true
   },
   {
    "id": "r32",
