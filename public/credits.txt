@@ -93,3 +93,4 @@ THE RING buildings, ships, shuttles, hangars and lamps: the user's licensed Sout
 
 
 Older-map polish [polishU]: Airfield control tower: Southline model library, Control Tower 2 - Concrete Shaft Tower With Glass Cab (Sketchfab download, free for any use). Night City brick: Poly Haven red_brick_03 (CC0).
+Harbor Yard container trucks: Southline model library, Truck 5 - Long-Nose Semi Tractor (the user's licensed library).

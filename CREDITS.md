@@ -245,3 +245,4 @@ Copied (not moved) from the user's licensed Southline library (`Southline/public
 ## Older-map polish (Dec 5) — `tools/env/scripts/build_polishu_props.py` [polishU]
 - `public/drift/props/af_tower.glb` (Airfield control tower): Southline model library, 'Control Tower 2 - Concrete Shaft Tower With Glass Cab' (Models/Airport/Control Tower 2; Sketchfab download aircontroltower.zip, catalog: user-verified free for any use). Converted with conv.py (24 m, 5.2k tris, 1K textures); source copied to `source-models/polishU/`.
 - `public/drift/tex/city_brick_*` (Night City back buildings): Poly Haven red_brick_03 (CC0), https://polyhaven.com/a/red_brick_03.
+- `public/drift/props/hb_semi.glb` (Harbor Yard container trucks): Southline model library, 'Truck 5 - Long-Nose Semi Tractor' (Models/Cars/Trucks/Truck 5; catalog: source unknown, used as the user's licensed library). Converted with conv.py (7.2 m, 8.8k tris, 1K textures).
