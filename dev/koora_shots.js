@@ -12,7 +12,7 @@ const look = async (name, s, t, up, s2, t2, up2, fov = 55) => {
   return save(name);
 };
 const out = { lap: tr.lapLength, forest: g.level.natForest, q: g.renderer.qualityName, shots: [] };
-for (const s of (window.__kChase || [80, 860, 1250, 1700, 2050, 2500, 2700, 2950, 3300, 3550, 3950, 4300, 4750, 5200])) {
+for (const s of (window.__kChase || [80, 640, 820, 1000, 1300, 1700, 2050, 2400, 2700, 2950, 3300, 3550, 3740, 4030, 4250, 4450, 4750, 5200])) {
   const n = 'c' + s; if (!want(n) && !only.includes('chase')) continue;
   W.at(s, 0, 20); W.drive(0.7, () => ({ throttle: 0.3 })); for (let i = 0; i < 4; i++) g.renderer.render(0.016, g.time); out.shots.push(await save(n));
 }
@@ -26,5 +26,6 @@ const T = g.level.terrain, an = g.level.natAnimals || {}; out.animals = { roos: 
 const camAt = async (name, x, y, z, tx, ty, tz, fov) => { g.camera.position.set(x, y, z); g.camera.lookAt(tx, ty, tz); g.camera.fov = fov; g.camera.updateProjectionMatrix(); g.camera.updateMatrixWorld(true);
   const s = tr.project(tx, tz, -1, {}).s; g.level.focusS = s; for (let i = 0; i < 3; i++) { g.time += 1.3; g.level.update(0.016, g.time, g.camera, g.camera.position.clone()); } g.level.scatter && g.level.scatter.update(s, true); for (let i = 0; i < 8; i++) g.renderer.render(0.016, g.time); return save(name); };
 if (want('roos')) for (const [i, m] of (an.mobs || []).slice(0, 3).entries()) { const x = m[0] + 18, z = m[1] + 14; out.shots.push(await camAt('roo' + i, x, T.height(x, z) + 1.6, z, m[0], T.height(m[0], m[1]) + 0.6, m[1], 50)); }
+if (want('rest')) for (const [i, k] of (an.rest || []).slice(0, 3).entries()) { const x = k[0] + 4.5, z = k[2] + 3; out.shots.push(await camAt('rest' + i, x, T.height(x, z) + 1.4, z, k[0], k[1] + 0.3, k[2], 45)); }
 if (want('koalas')) for (const [i, k] of (an.koalaAt || []).slice(0, 4).entries()) { const x = k[0] + k[3] * 7, z = k[2] + k[4] * 7; out.shots.push(await camAt('koala' + i, x, T.height(x, z) + 1.7, z, k[0], k[1], k[2], 35)); }
 return out;
