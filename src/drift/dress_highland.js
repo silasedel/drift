@@ -58,7 +58,7 @@ export async function dressHighland(level, A) {
   try { stats.signs = ukSigns(level); } catch (e) { console.warn('[highland] signs', e); }
   try { stats.lochans = lochans(level, lochY); } catch (e) { console.warn('[highland] lochans', e); }
   try { stats.pools = bogPools(level, lochY); } catch (e) { console.warn('[highland] pools', e); }
-  try { stats.falls = waterfall(level, lochY); if (level._hlFallRocks && level._hlFallRocks.length) stats.fallRocks = await instProp(level, A, 'boulder_a', level._hlFallRocks, { chunk: 200, far: 900, cast: true, tintAll: 0x5a5c58 }); } catch (e) { console.warn('[highland] waterfall', e); }   // [artd] fallRocks
+  try { stats.falls = waterfall(level, lochY); } catch (e) { console.warn('[highland] waterfall', e); }   // [artd] draws nothing now (see waterfall)
   try { stats.ladder = await ladderDress(level, A); } catch (e) { console.warn('[highland] ladder dressing', e); }
   try { stats.poles = await telegraph(level, A); } catch (e) { console.warn('[highland] telegraph poles', e); }
   try { stats.grid = cattleGrid(level); } catch (e) { console.warn('[highland] cattle grid', e); }
@@ -563,8 +563,7 @@ function bogPools(level, lochY) {
   if (N) addMesh(level, geo(pos, uv, idx, pos.map((_, i) => (i % 3 === 1 ? 1 : 0))), burnMat(), 'highland:bogpools', false);
   return N;
 }
-// a waterfall down the headwall beside the Ladder: white water following the fall line from high on the face to short of
-// the top leg (it never reaches the road)
+// the fall line down the headwall beside the Ladder (a waterfall was drawn here; see below)
 function waterfall(level, lochY) {
   const tr = level.track, T = level.terrain, road = level.road, lad = (tr.tags || []).filter((g) => g.tag === 'ladder'); if (!lad.length) return 0;
   const up = (level.def.biome.side || {}).up || [0, -1], sm0 = (lad[0].s0 + lad[1 % lad.length].s1) / 2, c = road.pose(sm0, 0, {});
@@ -578,29 +577,10 @@ function waterfall(level, lochY) {
   }
   if (pts.length < 8) return 0;
   level._hlFalls = pts;   // (dev shots)
-  const pos = [], uv = [], idx = []; let acc = 0;
-  pts.forEach((p, k) => {
-    const q = pts[Math.min(pts.length - 1, k + 1)], o = pts[Math.max(0, k - 1)], tx = q[0] - o[0], tz = q[2] - o[2], tl = Math.hypot(tx, tz) || 1, w = 0.1 + 0.7 * Math.pow(hash(k * 0.7) * hash(k * 1.9 + 3), 0.6);
-    { const wig = Math.sin(k * 0.9 + 1.3) * 0.45 + Math.sin(k * 2.3) * 0.2; p = [p[0] - tz / tl * wig, p[1], p[2] + tx / tl * wig]; }   // [artd] a burn wanders across its bed
-    const steep = (o[1] - q[1]) / tl;   // fall per metre here
-    if (k) acc += Math.hypot(p[0] - pts[k - 1][0], p[1] - pts[k - 1][1], p[2] - pts[k - 1][2]);
-    pos.push(p[0] - tz / tl * w, p[1] + 0.26, p[2] + tx / tl * w, p[0] + tz / tl * w, p[1] + 0.26, p[2] - tx / tl * w); uv.push(0, acc / 4, 1, acc / 4);
-    if (k) { const b = (k - 1) * 2; if (steep > 0.28 && hash(k * 3.7) > 0.4) idx.push(b, b + 2, b + 1, b + 1, b + 2, b + 3); }   // white water only down the steep pitches, broken irregularly into cascades with dark runs between
-  });
-  // [artd] no channel or margin ribbon any more: a constant-width band on the smooth hillside (pale before, dark when tried)
-  // read as a single-track road; the burn is now broken white water between wet boulders
-  // [artd] wet dark boulders along the steep pitches, either side of the water, breaking its outline (placed in dressHighland)
-  const rocks = level._hlFallRocks = [];
-  pts.forEach((p, k) => { if (k < 2 || k > pts.length - 3 || hash(k * 1.91) < 0.45) return; const q = pts[k + 1], o = pts[k - 1], st = (o[1] - q[1]) / (Math.hypot(q[0] - o[0], q[2] - o[2]) || 1); if (st < 0.2) return;
-    const tx = q[0] - o[0], tz = q[2] - o[2], tl = Math.hypot(tx, tz) || 1, sd = hash(k * 4.3) < 0.5 ? -1 : 1, off = 0.9 + hash(k * 2.7) * 1.6, x = p[0] - tz / tl * off * sd, z = p[2] + tx / tl * off * sd;
-    rocks.push([x, T.height(x, z) - 0.15, z, hash(k) * 6.28, 0.35 + hash(k * 3.3) * 0.55]); });
-  const cv = document.createElement('canvas'); cv.width = 64; cv.height = 256; const g2 = cv.getContext('2d'), im = g2.createImageData(64, 256);
-  for (let j = 0; j < 256; j++) for (let i = 0; i < 64; i++) { const e = Math.sin(i / 63 * Math.PI), n = 0.5 + 0.5 * Math.sin(j * 0.21 + Math.sin(i * 0.4) * 2) * Math.sin(j * 0.07 + i * 0.13), a = Math.min(1, e * 1.6) * Math.max(0, Math.min(1, (n - 0.25) * 2.2 + (Math.sin(i * 1.7 + j * 0.05) * 0.5 + 0.5) * 0.4)), o = (j * 64 + i) * 4; im.data[o] = im.data[o + 1] = 240; im.data[o + 2] = 245; im.data[o + 3] = a * 255; }
-  g2.putImageData(im, 0, 0); const tx2 = new THREE.CanvasTexture(cv); tx2.wrapS = tx2.wrapT = THREE.RepeatWrapping; tx2.colorSpace = THREE.SRGBColorSpace;
-  const m = new THREE.MeshStandardMaterial({ map: tx2, transparent: true, depthWrite: false, roughness: 0.45, metalness: 0, color: 0xe4e8ea, emissive: 0x1c2124, opacity: 0.95 }); m.name = 'highland:waterfall';   // [artd] whiter foam
-  if (idx.length) { const o = addMesh(level, geo(pos, uv, idx), m, 'highland:waterfall', false); o.renderOrder = 2; }
-  level.updaters.push((dt) => { tx2.offset.y -= (dt || 0.016) * 1.6; });
-  return pts.length;
+  // [artd] nothing is drawn: a burn on this smooth, even slope (no rock steps for it to fall over) read as a paved path, then
+  // as a dashed road line with loose rocks. Removed until it can be built as a real rocky cascade; the fall line above is
+  // kept for dev views only (level._hlFalls).
+  return 0;
 }
 // the Ladder in its hillside: crags and big boulders inside each hairpin and between the legs (all behind the rails), snow
 // poles along the rails
