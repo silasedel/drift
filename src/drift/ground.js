@@ -178,6 +178,12 @@ GROUND.heights = { ...GROUND.heights, sets: ['rock', 'scree', 'grass_dry', 'verg
 // Coastal Cliffs: golden grass, bare earth and litter feather into each other along the fall line (hard noise-edged patches
 // read as a painted sheet from the air)
 GROUND.coast = { ...GROUND.coast, feather: true };
+// The circuits: mowing stripes parallel to the track across the run-off grass (terrain.js TG_MOW), the hills beyond feathered
+// and the hills beyond the fences stay grass (the rubble came through on every 15-20 degree slope as bald dirt patches); the
+// turf a shade deeper and less saturated (it read as bright game-green), drifting more between lush and dry
+GROUND.circuit = { ...GROUND.circuit, mow: true, feather: true, rockLo: 0.52, rockHi: 0.68,
+  tint: [GROUND.circuit.tint[0], GROUND.circuit.tint[1], [0.78, 0.92, 0.6], ...GROUND.circuit.tint.slice(3)], varA: [1.06, 1.02, 0.84], varB: [0.86, 0.94, 0.86] };
+GROUND.cota = { ...GROUND.cota, mow: 0.3, feather: true, rockLo: 0.52, rockHi: 0.68, varA: [1.08, 1.02, 0.86], varB: [0.86, 0.9, 0.82] };
 // Red Rock: the desert floor drifts further between pale buff and dark crusted ground (biological soil crust, varnish), a
 // shade less saturated, so the flats stop reading as one orange sheet
 GROUND.redrock = { ...GROUND.redrock, varA: [1.1, 1.04, 0.98], varB: [0.76, 0.69, 0.67], tint: [GROUND.redrock.tint[0], GROUND.redrock.tint[1], [0.95, 0.9, 0.9], ...GROUND.redrock.tint.slice(3)] };

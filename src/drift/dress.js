@@ -157,6 +157,9 @@ NATURE.highland = HIGHLAND_NATURE;   // [highland] the moor's planting (dress_hi
 // and stands in clumps with clearings between them (Mount Koora's options, dress.js forest pass)
 const AGES = (young, old) => (r) => { const u = r.next(); return u < young ? 0.4 + r.next() * 0.24 : u < 1 - old ? 0.64 + r.next() * 0.5 : 1.16 + r.next() * 0.38; };
 NATURE.valley = { ...NATURE.valley, treeScale: AGES(0.18, 0.1), lean: 0.035, forest: { ...NATURE.valley.forest, patch: 1.6, steepNy: 0.58 } };   // steepNy: fewer trees clinging to the walls (from the road their impostors read as confetti on the rock)
+// The circuits: the woods round the venue with the same age spread and clumping; Lone Star's live oaks broad and old
+NATURE.circuit = { ...NATURE.circuit, treeScale: AGES(0.15, 0.12), lean: 0.03, forest: { ...NATURE.circuit.forest, patch: 1.5 } };
+NATURE.cota = { ...NATURE.cota, treeScale: AGES(0.1, 0.25), lean: 0.04, forest: { ...NATURE.cota.forest, patch: 1.3 } };
 // Glacier Pass: the spruce stands were one even-aged crop of near-identical pines; now young growth at the stand edges, a few
 // tall veterans, open snowfields between clumps, and more boulders breaking through the snow by the road
 NATURE.heights = { ...NATURE.heights, treeScale: AGES(0.26, 0.12), lean: 0.015, forest: { ...NATURE.heights.forest, patch: 1.8 }, rocks: 0.55 };

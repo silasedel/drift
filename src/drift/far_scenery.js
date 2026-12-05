@@ -82,7 +82,7 @@ export function farMountains(level, o = {}) {
         { float n = fsN(vFW.xz * 0.012) * 0.6 + fsN(vFW.xz * 0.05) * 0.4; float strata = fsN(vec2(vFW.y * 0.06, (vFW.x + vFW.z) * 0.002));
           diffuseColor.rgb *= 0.82 + 0.3 * n; diffuseColor.rgb *= 0.92 + 0.12 * strata; }`)
       // [polishN] o.bump: ridges, spurs and gullies lit by the sun instead of smooth low-poly blobs: a ridged height field
-      // (three octaves, ~600 / 180 / 60 m) differenced in world x / z and bent into the normal, plus fall-line gully streaks
+      // (three octaves, ~600 / 180 / 60 m) differenced in world x / z, bent into the normal and shading the crests lighter
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         ${o.bump ? `{ float k = ${(+o.bump).toFixed(3)};
           #define FSR(p) (1.0 - abs(fsN(p) * 2.0 - 1.0))
