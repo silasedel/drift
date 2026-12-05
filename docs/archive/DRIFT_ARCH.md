@@ -23,7 +23,7 @@ realistic exhaust and tyre-smoke physics and graphics; phone as controller with 
   `redrock` — HARD, a red sandstone desert canyon;
   `ring` — EXTREME, a road in the trench of an orbital station (metal walls both sides, space sky).
 - No network downloads. Everything comes from the Southline library, this repo, or is generated in code.
-  Optional user-supplied art goes in `public/drift/art/` (see `docs/DRIFT_CHATGPT_PROMPTS.md`); always fall back
+  Optional user-supplied art goes in `public/drift/art/` (see `docs/archive/DRIFT_CHATGPT_PROMPTS.md`); always fall back
   gracefully when a file is missing.
 
 ## Working rules for agents

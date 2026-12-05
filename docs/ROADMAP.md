@@ -1,33 +1,69 @@
-# Roadmap: open items and known issues
+# Roadmap: state, open items and known issues
 
-This is a short list. `docs/REQUESTS.md` has the full audit of every request, but it dates from Dec 3 and some of its
-IN PROGRESS / PARTIAL items have been done since. Check the code and `git log` before acting on it.
+Last updated Dec 4, 2026. This is the first file to read when picking the project up. Then read `CONVENTIONS.md` (the
+standing rules) and `TESTING_AND_PUBLISHING.md` (how to test and deploy). `docs/archive/REQUESTS.md` is an older full audit
+of every request (Dec 3). Many of its items are done now, so check the code and `git log` before acting on one.
 
-## Known issues
+## State at handoff
 
+`main` is clean, and everything on it is published to https://silasedel.github.io/drift/. The last work round (Dec 4)
+delivered:
+
+- **Scoring** (`src/drift/scoring.js`, `af1c8bb`):
+  - Points = drift time × speed × angle tier. Normal is 14–35° (×1), GOOD is 35–62° (×1.5) and INSANE is 62°+ (×2.5). The
+    multipliers are never shown.
+  - A drift banks 1.0 s after it ends.
+  - The only named ×2 multipliers are TRANSITION (a direction change inside one drift), DOCK DRIFT and DAM DRIFT. They stack.
+  - Flat bonuses come from outside the scorer: LOOP BRIDGE, the Sakura switchback tiers and PERFECT/CLEAN landings (Volcano
+    Island fissure jump, Night City Broken Joint gap).
+  - Wall taps count only for rear-corner or rear-edge contact.
+- **HUD** (`27f2719`, `24d60f0`):
+  - The drift score and bar sit under the angle gauge, which has an INSANE band at its edge.
+  - The popups are small.
+  - The lobby badge is hidden unless you are really in a lobby.
+- **Volcano Island:** the Chasm is now a corner (18 m pit, lanes bent out around it, 3.6 m at the outside).
+- **Night City:**
+  - The Broken Joint gap is 42 m, and its landings are scored.
+  - Floodlights light the START gantry.
+  - No palm grows through the viaduct.
+- **Sakura Pass:**
+  - The dam is reworked: a viewpoint pull-off, a 1 m drop onto a curved, barrier-less arch crest, and a 1 m drop off it.
+  - The reservoir sits only in its basin, over a dirt bed with no trees under the water. The waves are bigger, and the water
+    is real: you splash, sink and reset.
+  - Akabashi red arch bridge on the early straight.
+  - Switchback combo links across the legs.
+  - Real guardrails at the start.
+  - Blue arrow boards cut from 241 to 77, plus 9 yellow curve diamonds at the hardest corners.
+  - Distant mountains meet the shore.
+  - An organic town.
+  - The broken half-shell boulder scans are gone, here and on Pacific Coast.
+  - The end of the course has been lifted out of the sea and has a sea wall.
+
+## Known issues / follow-ups
+
+- **Medal targets may need re-tuning** after the scoring rebuild. The rate constant was estimated, because the drift bot no
+  longer finishes every map. Play each map and adjust `targets` in `src/drift/maps.js`.
+- **The Sakura course grades changed** (`b41eb49`: the Loop Bridge is 5% instead of 6%, and the run to the finish is level).
+  The course length is unchanged at 9,632 m.
+- **Performance on MacBook Air-class laptops has not been measured** since the Sakura additions. On an M-series Pro the GPU
+  took 5.3–7.2 ms per frame on medium.
 - **Leaderboard backend.** The live board is the shared object on `api.restful-api.dev`, which allows only about 50 requests a
   day per IP. Moving to Supabase needs the owner to sign in and create the project; see `docs/LEADERBOARD_SETUP.md`.
   Use only the anon key (see CONVENTIONS.md).
-- **Sakura Pass, the 29 deg grass bank:** a stopped car can still stay put on it, even after `0990e1f` (cars on steep ground
-  now roll or slide).
-- **Volcano Island cliff "float":** reported, but not reproduced. The car may seem to hang off the cliff edge
-  (`airStep` in `game.js`).
-- **Uncommitted `[stab]` GPU-recovery work** in the working tree, from an earlier session and unverified. In
-  `src/drift/game.js`, `recoverGPU()` reloads the scene after a WebGL context restore, and `start()` trims the garage's warm cars
-  before a map loads. `src/drift/assets.js` only moves the `boat_fishing` prop entry. Test it (lose the context with
-  `WEBGL_lose_context`) before you commit or drop it.
-- **Performance:** there may be more to gain on MacBook Air-class laptops (medium / mhigh), especially on the heavy maps
-  (Sakura Pass, Volcano Island, Night City).
+- **The Sakura Pass 29° grass bank:** a stopped car can still stay put on it.
+- **Volcano Island cliff "float":** reported, but not reproduced. See `airStep` in `game.js`.
+- **Branch `wip/stab-gpu-recovery`:** untested WebGL context-loss recovery (`recoverGPU()`), plus trimming the garage's warm
+  cars before a map loads. Test it with `WEBGL_lose_context`, then merge it or delete it. It is not on `main`.
+- **Night City:** only the trees under the viaduct were checked for clipping. Other road-side plants have not been audited.
 
 ## Not built yet (the user's ideas)
 
-- More Sakura Pass features: a **torii gate run**, a **snow-shed tunnel**, a **summit viewpoint** and a **lantern section**.
-- Career and progression: coins, upgrades, unlocks and priced locked cards. This is planned, not built
-  (`docs/PROGRESSION_PLAN.md`, marked LATER).
+- More Sakura Pass features: a torii gate run, a snow-shed tunnel and a lantern section.
+- Career and progression: coins, upgrades, unlocks. Planned, not built (`docs/archive/PROGRESSION_PLAN.md`).
 
-## Older open items from REQUESTS.md (verify first)
+## Older open items (verify first)
 
-- The F40's tail lenses look glazed (REQUESTS 4.23).
-- The starter car's white front bumper should be body color (4.24).
-- The menu song was chosen by an agent and the user hasn't approved it (3.14).
-- The crash sound plays every sample to its full length, with no fade-out (3.7).
+- The F40's tail lenses look glazed.
+- The starter car's white front bumper should be body color.
+- The user hasn't approved the menu song.
+- The crash sound plays every sample to its full length, with no fade-out.

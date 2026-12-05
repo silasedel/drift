@@ -289,7 +289,7 @@ Physics baseline: `6fcec24` rolled `vehicle.js` and `cars.js` back to `d448974`.
 
 ## 11. Publishing and meta rules (standing)
 1. Flight game "DRIFTLINE II", jet model, ChatGPT prompts (#0–#8). **SUPERSEDED**: the user pivoted to a drift game (#12).
-2. Name ideas; ChatGPT prompts with aspect ratio and transparency; prompts in a copyable box (#13, #18, #19, #83, #162). **DONE**: `docs/DRIFT_CHATGPT_PROMPTS.md`.
+2. Name ideas; ChatGPT prompts with aspect ratio and transparency; prompts in a copyable box (#13, #18, #19, #83, #162). **DONE**: `docs/archive/DRIFT_CHATGPT_PROMPTS.md`.
 3. Move duplicate assets to a game folder; delete or move model zips from Downloads after use (#20, #32, #155). **DONE**: `~/Downloads` has no `.zip` files left. Models are in `source-models/`.
 4. All downloaded models are licensed; use them freely; no credits page (#33, #75). **DONE** (memory rule; the credits page was removed from the menu).
 5. Public GitHub as a playable website, not a download (#32, #40). **DONE**: GitHub Pages, README link (`a1c28d4`).
@@ -298,5 +298,5 @@ Physics baseline: `6fcec24` rolled `vehicle.js` and `cars.js` back to `d448974`.
 8. Mute audio when testing (#10, #163). Standing rule (memory).
 9. Keep the Mac awake during long work (#40, #76, #93, #226). Standing rule (memory, `request_keep_awake`).
 10. Be efficient with tokens; fewer agents (#37, #39). Standing rule.
-11. Career: coins, upgrades (turbo or supercharger, engine, tires, paint), buying and unlocking cars, locked grid cards with a price, fast early progress, a "get everything" mode (#160, #164, #168, #176). **LATER**: plan only, in `docs/PROGRESSION_PLAN.md`.
+11. Career: coins, upgrades (turbo or supercharger, engine, tires, paint), buying and unlocking cars, locked grid cards with a price, fast early progress, a "get everything" mode (#160, #164, #168, #176). **LATER**: plan only, in `docs/archive/PROGRESSION_PLAN.md`.
 12. Answer the legality question about real car models (#169–#171). **DONE**: answered in chat.

@@ -13,7 +13,7 @@ PHOTOREAL", "have REALLY good atmosphere and shaders", "Don't stop until it is l
 Reference art for what each map should feel like: `public/drift/art/load_{lot,valley,heights,redrock,ring}.jpg`, `title.jpg`.
 Look at the reference for your area before you start, and compare your captures against it honestly.
 
-Read: `README.md` (what the game is), `docs/DRIFT_ARCH.md` (module contracts; partly outdated, the code wins).
+Read: `README.md` (what the game is), `docs/archive/DRIFT_ARCH.md` (module contracts; partly outdated, the code wins).
 
 ## What exists
 - Six cars (`public/drift/cars`, `src/drift/carmodel.js`, physics `vehicle.js`, specs/ratings `cars.js`).

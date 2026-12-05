@@ -58,9 +58,9 @@ Useful URL flags: `?mute` (silent from the first frame, for tests), `?dev` (no a
 - [docs/CONVENTIONS.md](docs/CONVENTIONS.md): the project's standing rules (read this before changing anything)
 - [docs/ROADMAP.md](docs/ROADMAP.md): open items and known issues
 - [docs/LEADERBOARD_SETUP.md](docs/LEADERBOARD_SETUP.md): moving the leaderboard to Supabase
-- [docs/REQUESTS.md](docs/REQUESTS.md): audit of every user request (as of Dec 3)
-- Historical, kept for reference: `docs/DRIFT_ARCH.md`, `OVERNIGHT_LOG.md`, `WAVE2_BRIEF.md`, `LEVEL_PLAN.md`,
-  `PROGRESSION_PLAN.md`, `CHATGPT_PROMPTS.md`, `DRIFT_CHATGPT_PROMPTS.md`
+- [docs/archive/REQUESTS.md](docs/archive/REQUESTS.md): audit of every user request (as of Dec 3)
+- `docs/archive/`: historical notes, kept for reference only (`DRIFT_ARCH`, `OVERNIGHT_LOG`, `WAVE2_BRIEF`, `LEVEL_PLAN`,
+  `PROGRESSION_PLAN`, `CHATGPT_PROMPTS`, `DRIFT_CHATGPT_PROMPTS`). They may be out of date: trust the code and `git log` first.
 
 ## Controls
 

@@ -1,5 +1,5 @@
 // DRIFT WORLD — UI mock harness: DriftHUD + Menus + TouchDrive + the phone controller page against a fake `game`
-// (contract in docs/DRIFT_ARCH.md), no 3D world.
+// (contract in docs/archive/DRIFT_ARCH.md), no 3D world.
 //   /dev/driftui.html            static (animations off → deterministic)
 //   /dev/driftui.html?live       animations on + a looping fake run on the HUD
 //   /dev/driftui.html?touch      pretend to be a touch device        ?remote  phone link available

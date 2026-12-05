@@ -1,7 +1,7 @@
 // DRIFT WORLD — phone-as-controller page. Loaded when the URL has ?pad=CODE (or from USE AS CONTROLLER).
 // Landscape, full screen: tilt the phone like a steering wheel, pedals + handbrake under the thumbs.
 //
-// Protocol (docs/DRIFT_ARCH.md): link.setState({ st, th, br, hb, seq }) streamed every frame,
+// Protocol (docs/archive/DRIFT_ARCH.md): link.setState({ st, th, br, hb, seq }) streamed every frame,
 // link.send({ t: 'ev', e: 'up' | 'down' | 'cam' | 'pause' | 'reset' }) for buttons; the game streams back
 // { spd, gear, rpm01, score, mult, slip } (slip drives the haptic rumble).
 //

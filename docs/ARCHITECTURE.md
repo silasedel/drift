@@ -1,6 +1,6 @@
 # Architecture
 
-This doc replaces `docs/DRIFT_ARCH.md`. That file is kept as a historical record: its API contracts for the car model,
+This doc replaces `docs/archive/DRIFT_ARCH.md`. That file is kept as a historical record: its API contracts for the car model,
 FX, HUD and menus are still broadly right, but its maps list and working rules are out of date.
 
 Stack: Three.js r0.187, Vite, ES modules and a plain-DOM UI. There is no framework. The entry point is `index.html`, which loads
