@@ -211,3 +211,10 @@ All textures are graded / recoloured from Poly Haven scans (CC0, https://polyhav
 - `hl_drystone` (dry-stone dykes, bridge copings; the lime joints darkened to dry gaps): castle_wall_slates. `hl_mossstone` (bridge walls, castle, bothy): mossy_stone_wall.
 - `public/drift/art/sky_highland.jpg`: the Poly Haven HDRI kloppenheim_03_puresky (CC0), tonemapped JPG, re-projected (sun to 30 deg) and graded.
 - Sheep, castle ruin, bothy, bridges and dykes are procedural geometry (`src/drift/dress_highland.js`); trees, boulders and the fern (bracken) are existing props.
+
+## Photoreal pass on the older nature maps (Dec 5) — `tools/env/scripts/build_polish_tex.py` [polishN]
+
+Poly Haven scans (CC0, https://polyhaven.com), 2K JPG downloads, graded:
+- `vl_cliff` (Skyreach Valley walls): aerial_rocks_02. `vl_scree` (Skyreach Valley talus): gray_rocks.
+- `gp_snow` (Glacier Pass snow): the normal, height and roughness maps of snow_02 under the old generated snow colour.
+- Coastal Cliffs scrub reuses the wild_rooibos_bush scans (Poly Haven, CC0) already in the props.

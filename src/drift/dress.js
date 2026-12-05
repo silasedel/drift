@@ -152,6 +152,29 @@ NATURE.island = {
   popFade: true,   // [gapB] the palms and the rainforest hand over to their impostors tree by tree, not through a dithered dissolve (the dotted look)
 };
 NATURE.highland = HIGHLAND_NATURE;   // [highland] the moor's planting (dress_highland.js)
+// [polishN] photoreal pass (set after the circuits copied the valley's entry): a real forest's age spread (saplings to a few
+// veterans, most mid-aged; every tree was 0.62-1.14 before, which read as one planted crop), trunks a little off vertical,
+// and stands in clumps with clearings between them (Mount Koora's options, dress.js forest pass)
+const AGES = (young, old) => (r) => { const u = r.next(); return u < young ? 0.4 + r.next() * 0.24 : u < 1 - old ? 0.64 + r.next() * 0.5 : 1.16 + r.next() * 0.38; };
+NATURE.valley = { ...NATURE.valley, treeScale: AGES(0.18, 0.1), lean: 0.035, forest: { ...NATURE.valley.forest, patch: 1.6, steepNy: 0.58 } };   // steepNy: fewer trees clinging to the walls (from the road their impostors read as confetti on the rock)
+// The circuits: the woods round the venue with the same age spread and clumping; Lone Star's live oaks broad and old
+NATURE.circuit = { ...NATURE.circuit, treeScale: AGES(0.15, 0.12), lean: 0.03, forest: { ...NATURE.circuit.forest, patch: 1.5 } };
+NATURE.cota = { ...NATURE.cota, treeScale: AGES(0.1, 0.25), lean: 0.04, forest: { ...NATURE.cota.forest, patch: 1.3 } };
+// Glacier Pass: the spruce stands were one even-aged crop of near-identical pines; now young growth at the stand edges, a few
+// tall veterans, open snowfields between clumps, and more boulders breaking through the snow by the road
+NATURE.heights = { ...NATURE.heights, treeScale: AGES(0.26, 0.12), lean: 0.015, forest: { ...NATURE.heights.forest, patch: 1.8 }, rocks: 0.55 };
+// Coastal Cliffs: the scrub was one round card shrub, tinted (from the road and the air it read as green dots); now coastal
+// sage scrub of the wild-rooibos scans (fine-leaved grey-green clumps, the closest form in the library) with the card shrub
+// as coyote brush among them, and the grove trees with an age spread
+NATURE.coast = { ...NATURE.coast, treeScale: AGES(0.2, 0.12), lean: 0.05,
+  bush: { ...NATURE.coast.bush, kinds: [['rr_sage_lo', 2.4], ['rr_sage', 1.2], ['bush', 1.3]] } };
+// Red Rock: Utah junipers at their real size and form (2-4 m tall and as broad, squat (treeSy), dusty grey-green; they were
+// 1.4-2.6 m dark-green cones and read as dots), a little denser and in loose clumps; the pinyons broader and squatter (they
+// were thin cones, a third of a pine: Christmas trees), fewer and greyer; the scrub (sagebrush, ephedra, blackbrush) a step
+// thicker by the road
+NATURE.redrock = { ...NATURE.redrock, treeScale: (r) => { const u = r.next(); return u < 0.15 ? 0.6 + r.next() * 0.3 : u < 0.8 ? 0.95 + r.next() * 0.55 : 1.5 + r.next() * 0.45; }, lean: 0.06,
+  forest: { ...NATURE.redrock.forest, base: 0.08, near: 0.1, patch: 1.4 }, leafTint: { juniper: [0.62, 0.64, 0.5] }, treeSy: [0.6, 0.24],
+  scrubBase: 0.26, pinyon: { rate: 0.1, sc: [0.32, 0.2], sy: [0.46, 0.2], rgb: [0.56, 0.6, 0.48] } };
 const xBand = (L) => Math.max(10, Math.min(36, L * 0.3));   // [fx] metres over which a tree mesh dissolves into its impostor (was 6: a visible pop at speed)
 const FXDEF = {
   leaf: (lod, snow) => ({ wind: [0.2, 12, 0.03], transl: 0.8, snow: snow || 0, fade: [-2, -1, lod - xBand(lod), lod] }),   // [fx] long hand-over to the impostor
@@ -394,7 +417,7 @@ export async function dressRoadside(level, A, progress) {
       if (perched(p.x, p.z, y, 1.1)) return;                          // [coll] no trunk on a cliff lip
       if (N.treeTop && y > N.treeTop + noise(p.x * 0.006, p.z * 0.006) * 45) return;   // [isl] the forest stops below the bare ash slopes
       if (level.waterY && y < level.waterY(p.x, p.z, ss) + 0.4) return;
-      let name = pick(standOf(p.x, p.z), rng.next()), sc = N.treeScale ? N.treeScale(rng, name) : 0.62 + rng.next() * 0.52, tv = 0.82 + rng.next() * 0.3, yaw = rng.next() * 6.283, sy = 0.92 + rng.next() * 0.18;   // [outback] N.treeScale: a map's own age spread
+      let name = pick(standOf(p.x, p.z), rng.next()), sc = N.treeScale ? N.treeScale(rng, name) : 0.62 + rng.next() * 0.52, tv = 0.82 + rng.next() * 0.3, yaw = rng.next() * 6.283, sy = N.treeSy ? N.treeSy[0] + rng.next() * N.treeSy[1] : 0.92 + rng.next() * 0.18;   // [polishN] N.treeSy: a squatter form (Utah junipers)   // [outback] N.treeScale: a map's own age spread
       if (N.stag && rng.next() < N.stag.rate) { name = N.stag.name; sc *= 0.9; }   // [outback] dead stags among the living
       const rot = N.lean ? new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(Math.cos(yaw), 0, Math.sin(yaw)), (rng.next() - 0.5) * 2 * N.lean) : null;   // [outback] trunks lean
       if (N.avoid && N.avoid(level, p.x, p.z)) return;                                                      // [sak]
@@ -443,7 +466,8 @@ export async function dressRoadside(level, A, progress) {
       const r = rng.next(), tv = 0.82 + rng.next() * 0.32;
       if (B && r < 0.6) {
         const sc = 0.5 + rng.next() * rng.next() * 1.5; if (perched(p.x, p.z, terrain.height(p.x, p.z), 0.95 * sc)) continue;   // [coll]
-        await put(B.dry && rng.next() < B.dry ? 'bush_dry' : 'bush', ss, p.x, p.z, rng.next() * 6.283, sc, { sink: 0.14 * sc, rgb: B.tints[Math.floor(rng.next() * B.tints.length)], tint: tv, sy: 0.8 + rng.next() * 0.4, ...o, fx: fxB, clear: N.bushClear });
+        await put(B.kinds ? pick(B.kinds, rng.next()) : B.dry && rng.next() < B.dry ? 'bush_dry' : 'bush', ss, p.x, p.z,   // [polishN] B.kinds: a map's own shrub species
+          rng.next() * 6.283, sc, { sink: 0.14 * sc, rgb: B.tints[Math.floor(rng.next() * B.tints.length)], tint: tv, sy: 0.8 + rng.next() * 0.4, ...o, fx: fxB, clear: N.bushClear });
       } else if (B && B.fern && r < 0.6 + 0.22 * B.fern && off < 24 && q >= 0.9) {
         await put(rng.next() < 0.5 ? 'fern' : 'fern_b', ss, p.x, p.z, rng.next() * 6.283, 1.3 + rng.next() * 1.1, { sink: 0.02, tint: tv, rgb: [0.8, 0.9, 0.6], range: 480, back: 480, dist: [0, 77], maxInst: 600, cast: false, fx: fxFern });
       } else if (N.saplings) {
@@ -497,7 +521,7 @@ export async function dressRoadside(level, A, progress) {
       const u = rng.next(), kind = pick(plants, rng.next());
       const ss = s + (rng.next() - 0.5) * 2, tt = side * (railT(ss) + 1.2 + Math.pow(u, 1.4) * 64), p = at(ss, tt);
       const cl = noise(p.x * 0.022 + 5, p.z * 0.022);                // scrub thickens where run-off gathers, thins on the bare pavement
-      if (rng.next() > (0.16 + 0.6 * Math.max(0, cl + 0.2)) * Math.min(1.25, q)) continue;
+      if (rng.next() > ((N.scrubBase ?? 0.16) + 0.6 * Math.max(0, cl + 0.2)) * Math.min(1.25, q)) continue;   // [polishN] N.scrubBase
       terrain.normal(p.x, p.z, _n, 2); if (_n.y < 0.8) continue;
       const tv = 0.85 + rng.next() * 0.25, yaw = rng.next() * 6.283;
       if (kind === 'sage') { const sc = 0.7 + rng.next() * 0.7; if (rng.next() < 0.35) { await put('bush_dry', ss, p.x, p.z, yaw, 0.4 + rng.next() * 0.55, { sink: 0.06, rgb: [0.68, 0.74, 0.62], tint: tv, sy: 0.65 + rng.next() * 0.3, ...o, fx: fxS }); continue; }   // a share stays the cheap card bush (seen to D)
@@ -511,12 +535,13 @@ export async function dressRoadside(level, A, progress) {
     }
     // pinyon / juniper: small dark conifers (pine_c at a third of its size) alone or in twos on the flat treads
     for (let s = sA; s < sB; s += 9) for (const side of [-1, 1]) {
-      if (rng.next() > 0.17 * Math.min(1.2, q)) continue;   // [imp] fewer: the junipers are real now (NATURE.redrock.stands), these are the pinyons among them; [rr2] a few more (pinyon-juniper woodland)
+      const PY = N.pinyon || { rate: 0.17, sc: [0.24, 0.16], sy: [0.55, 0.25], rgb: [0.62, 0.66, 0.5] };   // [polishN] N.pinyon: the map's own pinyon form
+      if (rng.next() > PY.rate * Math.min(1.2, q)) continue;   // [imp] fewer: the junipers are real now (NATURE.redrock.stands), these are the pinyons among them; [rr2] a few more (pinyon-juniper woodland)
       const tt = side * (railT(s) + 6 + Math.pow(rng.next(), 0.8) * 150), p = at(s, tt);
       terrain.normal(p.x, p.z, _n, 3); if (_n.y < 0.93) continue;
       for (let k = 0, n = rng.next() < 0.3 ? 2 : 1; k < n; k++) {
-        const a = rng.next() * 6.283, d = k * (2.5 + rng.next() * 3), sc = 0.24 + rng.next() * 0.16;
-        await put('pine_c', s, p.x + Math.cos(a) * d, p.z + Math.sin(a) * d, rng.next() * 6.283, sc, { sink: 0.15, rgb: [0.62, 0.66, 0.5], tint: 0.8 + rng.next() * 0.25, sy: 0.55 + rng.next() * 0.25, range: 700, back: 700, clear: railOff + 3, fx: treeFx });
+        const a = rng.next() * 6.283, d = k * (2.5 + rng.next() * 3), sc = PY.sc[0] + rng.next() * PY.sc[1];
+        await put('pine_c', s, p.x + Math.cos(a) * d, p.z + Math.sin(a) * d, rng.next() * 6.283, sc, { sink: 0.15, rgb: PY.rgb, tint: 0.8 + rng.next() * 0.25, sy: PY.sy[0] + rng.next() * PY.sy[1], range: 700, back: 700, clear: railOff + 3, fx: treeFx });
       }
     }
     // talus: blocks fallen from each riser lie in a fan at its foot (found by walking out from the road until the ground steepens)

@@ -81,10 +81,20 @@ export function farMountains(level, o = {}) {
       .replace('#include <color_fragment>', `#include <color_fragment>
         { float n = fsN(vFW.xz * 0.012) * 0.6 + fsN(vFW.xz * 0.05) * 0.4; float strata = fsN(vec2(vFW.y * 0.06, (vFW.x + vFW.z) * 0.002));
           diffuseColor.rgb *= 0.82 + 0.3 * n; diffuseColor.rgb *= 0.92 + 0.12 * strata; }`)
+      // [polishN] o.bump: ridges, spurs and gullies lit by the sun instead of smooth low-poly blobs: a ridged height field
+      // (three octaves, ~600 / 180 / 60 m) differenced in world x / z, bent into the normal and shading the crests lighter
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        ${o.bump ? `{ float k = ${(+o.bump).toFixed(3)};
+          #define FSR(p) (1.0 - abs(fsN(p) * 2.0 - 1.0))
+          #define FSH(q) (FSR((q) * 0.0017) * 1.0 + FSR((q) * 0.0055 + 7.1) * 0.45 + FSR((q) * 0.017 + 3.3) * 0.18)
+          vec2 q = vFW.xz; float e = 6.0, h0 = FSH(q), hx = FSH(q + vec2(e, 0.0)), hz = FSH(q + vec2(0.0, e));
+          vec3 gW = vec3(-(hx - h0) / e, 0.0, -(hz - h0) / e) * 90.0 * k;
+          normal = normalize(normal + (viewMatrix * vec4(gW, 0.0)).xyz);
+          diffuseColor.rgb *= 0.86 + 0.24 * h0 / 1.63; }` : ''}`)
       .replace('gl_FragColor.rgb = mix(gl_FragColor.rgb, atF.rgb, atF.a);', `{ float vd = length(vAtW - cameraPosition);
           float va = (1.0 - exp(-vd / ${air.toFixed(1)})) * ${airMax.toFixed(3)}, vm = (1.0 - smoothstep(${(base - 40).toFixed(1)}, ${mistTop.toFixed(1)}, vAtW.y)) * 0.6;
           gl_FragColor.rgb = mix(gl_FragColor.rgb, atF.rgb, clamp(max(va, vm), 0.0, 0.95)); }`);
-  }, 'gapc-mtn');
+  }, 'gapc-mtn' + (o.bump ? '-b' + o.bump : ''));
   const mesh = new THREE.Mesh(g, m); mesh.name = 'far:mountains'; mesh.castShadow = false; mesh.receiveShadow = false; mesh.frustumCulled = false; mesh.renderOrder = -6;
   level.root.add(mesh);
   return { tris: idx.length / 3, R0: Math.round(R0), base: Math.round(base) };

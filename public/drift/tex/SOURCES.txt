@@ -66,3 +66,8 @@ hl_peat        1024px  tile 3 m    <- Poly Haven brown_mud_02 (CC0)  [black-brow
 hl_drystone    2048px  tile 2.5 m  <- Poly Haven castle_wall_slates (CC0), lime joints darkened to dry gaps  [dry-stone walling]
 hl_mossstone   2048px  tile 3 m    <- Poly Haven mossy_stone_wall (CC0)  [dark mossy rubble masonry]
 ../art/sky_highland.jpg 2048x1024 <- Poly Haven HDRI kloppenheim_03_puresky (CC0) tonemapped JPG, re-projected (sun 59 -> 30 deg) and graded
+Photoreal pass on the older nature maps [polishN] (tools/env/scripts/build_polish_tex.py; Poly Haven scans, CC0, 2K JPG,
+downloaded Dec 5 2026 to /Users/silasedel/dw_overnight/downloads/polishN/raw):
+vl_cliff       1024px  tile 8.5 m  <- Poly Haven aerial_rocks_02 (https://polyhaven.com/a/aerial_rocks_02), moss pulled to autumn olive  [Skyreach Valley walls: jointed granite, moss in the joints]
+vl_scree       1024px  tile 3 m    <- Poly Haven gray_rocks (https://polyhaven.com/a/gray_rocks)  [angular grey talus, river bars]
+gp_snow        1024px  tile 3.6 m  <- the old generated snow albedo + Poly Haven snow_02 (https://polyhaven.com/a/snow_02) normal / height / roughness  [Glacier Pass snow with real wind-packed relief]

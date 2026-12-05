@@ -165,6 +165,29 @@ GROUND.highland = { ...GROUND.valley,
     ribs: [4, 40, 8, 1.4] } };   // [highland2] crags: rock bands and buttresses, gullies and scree on the steep faces (was smooth)
 LAYERS.highland = LAYERS.valley; REAL_PAL.highland = REAL_PAL.valley;
 
+// [polishN] photoreal pass on the older nature maps. Set last, after every map above has spread from these entries, so it
+// changes only the map named (Sakura, the circuits, the island ... keep what they copied).
+// Skyreach Valley: jointed granite with moss and grass in its joints on the walls (Poly Haven aerial_rocks_02; was the pale,
+// even grey cliff photo that read as a flat sheet in the sunset), angular grey talus below (gray_rocks), and the Highland
+// pass's feathered, slope-streaked patch edges between meadow, bare earth and leaf litter
+GROUND.valley = { ...GROUND.valley, sets: ['vl_cliff', 'vl_scree', 'grass', 'verge', 'gravel_pale', 'forest_floor'], tile: [8.5, 3.0, 2.6, 3.4, 2.2, 3.0],
+  tint: [[0.96, 0.95, 0.9], [0.92, 0.9, 0.86], ...GROUND.valley.tint.slice(2)], feather: true, normal: 1.25 };
+// Glacier Pass: the snow cover keeps its clean albedo but carries the relief of a real wind-packed snow scan (gp_snow: Poly Haven
+// snow_02 normal / height; the generated set read as a flat white sheet in the low sun), a step more normal detail overall
+GROUND.heights = { ...GROUND.heights, sets: ['rock', 'scree', 'grass_dry', 'verge', 'snow_dirty', 'gp_snow'], tile: [7.5, 3.2, 2.8, 3.4, 3.2, 3.6], normal: 1.4 };
+// Coastal Cliffs: golden grass, bare earth and litter feather into each other along the fall line (hard noise-edged patches
+// read as a painted sheet from the air)
+GROUND.coast = { ...GROUND.coast, feather: true };
+// The circuits: mowing stripes parallel to the track across the run-off grass (terrain.js TG_MOW), the hills beyond feathered
+// and the hills beyond the fences stay grass (the rubble came through on every 15-20 degree slope as bald dirt patches); the
+// turf a shade deeper and less saturated (it read as bright game-green), drifting more between lush and dry
+GROUND.circuit = { ...GROUND.circuit, mow: true, feather: true, rockLo: 0.52, rockHi: 0.68,
+  tint: [GROUND.circuit.tint[0], GROUND.circuit.tint[1], [0.78, 0.92, 0.6], ...GROUND.circuit.tint.slice(3)], varA: [1.06, 1.02, 0.84], varB: [0.86, 0.94, 0.86] };
+GROUND.cota = { ...GROUND.cota, mow: 0.3, feather: true, rockLo: 0.52, rockHi: 0.68, varA: [1.08, 1.02, 0.86], varB: [0.86, 0.9, 0.82] };
+// Red Rock: the desert floor drifts further between pale buff and dark crusted ground (biological soil crust, varnish), a
+// shade less saturated, so the flats stop reading as one orange sheet
+GROUND.redrock = { ...GROUND.redrock, varA: [1.1, 1.04, 0.98], varB: [0.76, 0.69, 0.67], tint: [GROUND.redrock.tint[0], GROUND.redrock.tint[1], [0.95, 0.9, 0.9], ...GROUND.redrock.tint.slice(3)] };
+
 const loadImg = (src) => new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
 
 // Loads the layer images for a map and attaches them to def.biome.ground; Terrain packs them into two texture arrays.
