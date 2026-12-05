@@ -13,6 +13,7 @@
 //   ranges       far mountains round the loch (far_scenery.js), hill fog drifting over the high ground
 //   bracken      rust-brown autumn bracken in drifts on the lower slopes
 //   rules        the step hook: THE LADDER chain (consecutive hairpins drifted through their apex) and the bridge bonuses
+import { bodyBox } from './hitbox.js';   // [hitbox]
 import * as THREE from 'three';
 import { BRIDGES as HB, DYKE, PARAPET, HIGHLAND_NATURE, GROVES } from './highland_kit.js';
 import { highlandRail, wallAt } from './maps_highland.js';
@@ -163,7 +164,7 @@ function buildBridges(level, moss, stone) {
   for (const g of humps) {
     const sA = g.s0 - HB.wing, sB = g.s1 + HB.wing, i0 = Math.floor(sA / ds), i1 = Math.ceil(sB / ds), railOff = level.def.road.railOffset ?? 1.1;
     const inner = (i) => { const s = i * ds, rw = road.rw[i]; if (s >= g.s0 && s <= g.s1) return rw + 0.25; const d = s < g.s0 ? g.s0 - s : s - g.s1; return rw + 0.25 + (railOff - 0.25) * sm(0, HB.wing, d); };
-    road.wallLine(i0, i1, inner);                                  // the collision line is the parapet's face
+    road.wallLine(i0, i1, (i) => inner(i) - 0.04);                 // the collision line is the parapet's face ([hitbox] at its cope's 4 cm lip: the car's shoulder at 0.8-0.95 m meets the cope first; it showed 4-10 cm into the stone)
     road.deckEdge(sA, sB, road.rw[Math.round((g.s0 + g.s1) / 2 / ds)] + railOff + 0.1);   // the deck out to the parapet: no fall-away under the outer wheels
     const B = buf(), Bm = buf(), U = 3;
     for (const sd of [0, 1]) {
@@ -437,8 +438,11 @@ async function buildBoulders(level, A, lochY) {
     T.normal(p.x, p.z, n3, 2); if (n3.y < 0.7) continue;
     const name = names[Math.floor(rnd() * 3)], sc = 0.45 + rnd() * rnd() * 1.9, r = size(name) * 0.5 * sc;
     if (q.d - r < rq + railOff + 0.6) continue;                                               // never over the barrier line
-    lists[name].push([p.x, y - 0.36 * sc, p.z, rnd() * 6.283, sc]); N++;
-    if (q.d < rq + 24) { level.solids.push({ x: p.x, z: p.z, r: r * 0.8 }); S++; }
+    const yaw = rnd() * 6.283; lists[name].push([p.x, y - 0.36 * sc, p.z, yaw, sc]); N++;
+    if (q.d < rq + 24) {   // [hitbox] the boulder's own body at bumper height (0.3-0.8 m over the ground), turned as it lies: a circle
+      // of 0.8 x its half-length stood 0.85 m short of a long boulder's end and 0.7 m proud of its flanks
+      const parts = await A.loadPropMeshes(name).catch(() => []), b = bodyBox(parts, p.x, p.z, yaw, sc, (0.3 + 0.36 * sc) / sc, (0.8 + 0.36 * sc) / sc);
+      level.solids.push(b || { x: p.x, z: p.z, r: r * 0.8 }); S++; }
     for (let k = 0, m = Math.floor(rnd() * 2.5); k < m; k++) { const a = rnd() * 6.283, d = r * (1.4 + rnd()), c = sc * (0.12 + rnd() * 0.18), x2 = p.x + Math.cos(a) * d, z2 = p.z + Math.sin(a) * d; const q2 = tr.project(x2, z2, -1, {}); if (q2.d < tr.val('rw', q2.s) + railOff + 1) continue; lists[names[Math.floor(rnd() * 3)]].push([x2, T.height(x2, z2) - 0.3 * c, z2, rnd() * 6.283, c]); }
   }
   for (const [name, list] of Object.entries(lists)) if (list.length) await instProp(level, A, name, list, { chunk: 160, far: 700, cast: true });

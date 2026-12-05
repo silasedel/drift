@@ -189,6 +189,7 @@ export async function run(mode, o = {}) {
   if (mode === 'view') return view(L, G, o);
   if (mode === 'wallshot') return wallshot(L, G, o);
   if (mode === 'railinfo') return railinfo(L, G, o);
+  if (mode === 'mods') return mods(L, G, o);
   if (mode === 'carplan') { const t = await (await import('/dev/hitbox/carplan.js')).measure(o.cars ? String(o.cars).split('+') : null); return { summary: { cars: Object.keys(t).length }, table: t }; }
   throw new Error('mode? ' + mode);
 }
@@ -430,5 +431,31 @@ function railinfo(L, G, o) {
     const i = Math.round(s / tr.ds), c = r.pt(i, 0, 0, {}), R = r.rails && r.rails[sd];
     out.push(`${Math.round(s - base)} rw${r.rw[i].toFixed(1)} rail${R ? Math.hypot(R[i * 2] - c.x, R[i * 2 + 1] - c.z).toFixed(2) : '-'} open${r.railOpen ? r.railOpen[sd][i] : '-'} vis${r.railVis ? r.railVis[sd][i] : '-'} curb${r.railCurb ? r.railCurb[sd][i] : '-'} tags:${(tr.tags || []).filter((g) => s >= g.s0 && s <= g.s1).map((g) => g.tag).join(',')}`);
   }
+  return { summary: out };
+}
+
+// ------------------------------------------------------------------ career parts against the outline: o.cars 'a+b', every visible
+// part fitted (track coilovers, swan-neck wing, lip, skirts, diffuser); the outline, curb contact and a throw into the edge
+async function mods(L, G, o) {
+  const out = [], r = L.road, ids = String(o.cars || 's13+chaser+ae86+r35').split('+'), PARTS = { susp: 'coilT', wing: 'swan', lip: 'lip', skirts: 'skirts', diffuser: 'diff' };
+  const keep = G.career && G.career.installed;
+  for (const id of ids) {
+    try {
+      if (G.career) G.career.installed = (cid) => (cid === id ? PARTS : (keep ? keep.call(G.career, cid) : {}));
+      await G.selectCar(id); if (G.refitCar) G.refitCar(id, true);
+      const v = G.veh, ol = v.ol, H = G.model && G.model.userData && G.model.userData.hitbox;
+      const rec = { id, front: +ol.front.toFixed(3), rear: +ol.rear.toFixed(3), rideDrop: +(G.model.rideDrop || 0).toFixed(3), curbBody: v.curbBody ? v.curbBody.map(Number).join('') : '-', ext: H ? H.ext : null };
+      // throws: a curb (s, side) and the wall, 35 deg 79 km/h and 12 deg 119 km/h; NaN / stuck checks
+      const S = {}, inp = { steer: 0, throttle: 0.5, brake: 0, handbrake: 0, clutch: false, shiftUp: false, shiftDown: false }, res = [];
+      for (const [s, side, deg, kmh] of (o.throws ? String(o.throws).split('+').map((q) => q.split(':').map(Number)) : [[6, 1, 35, 79], [6, 1, 12, 119], [156, -1, 35, 79]])) {
+        const s0 = (r.loop ? r.sLine : r.sStart) + s, i = Math.round(s0 / L.track.ds), a = deg * Math.PI / 180, p = r.pose(s0, side * Math.max(0, r.rw[i] - 3.2), {});
+        if (G.run) { G.run.fall = null; G.run.sink = null; } v.reset(p.x, p.z, L.track.heading(s0) - side * a, kmh / 3.6); v.hintS = s0; v.y = r.surface(p.x, p.z, s0, S).y; G._air = null; G._sw = null; focus(L, s0);
+        let bad = false; for (let k = 0; k < 240 * 1.6; k++) { G.acc = 0; G.simulate(1 / 240, inp, false); if (!Number.isFinite(v.x + v.z + v.vx + v.vz)) { bad = true; break; } }
+        r.project(v.x, v.z, v.hintS, S); res.push(`${s}${side > 0 ? 'R' : 'L'} ${deg}/${kmh}: ${bad ? 'NaN' : Math.round(v.speed * 3.6) + ' km/h t' + S.t.toFixed(2)}`);
+      }
+      rec.throws = res; out.push(rec);
+    } catch (e) { out.push({ id, err: String(e && e.stack || e).slice(0, 300) }); }
+  }
+  if (G.career) G.career.installed = keep;
   return { summary: out };
 }
