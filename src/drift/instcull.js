@@ -15,8 +15,28 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 // 4.0 -> 2.6 M, GPU -22 %; Volcano Island triangles 3.3 -> 2.1 M, GPU -10 %.
 const _I = new THREE.Matrix4(), _p = new THREE.Vector3();
 
+// [perf] Occluders for the pipeline's depth prepass (photoreal.js occPrepass): a map names its big opaque dressing with
+// def.occluders (a name RegExp; Night City: its blocks, library buildings, streets, viaducts). Kept: visible meshes with an
+// opaque, depth-writing, non-alpha-tested built-in material whose instance-scaled radius is over 6 m. Cleared for other maps.
+export function setOccluders(level) {
+  const pipe = level.renderer && level.renderer.pipe; if (!pipe) return 0;
+  pipe.occluders = null;
+  const re = level.def && level.def.occluders; if (!re || !level.root || /[?&]noocc\b/.test(typeof location !== 'undefined' ? location.search : '')) return 0;
+  const occ = []; level.root.updateMatrixWorld(true);
+  level.root.traverse((o) => {
+    if (!o.isMesh || !o.visible || !re.test(o.name || '') || Array.isArray(o.material)) return;
+    const m = o.material; if (m.transparent || m.alphaTest > 0 || m.depthWrite === false || m.isShaderMaterial || !m.depthTest) return;
+    const geo = o.geometry; if (!geo.boundingSphere) geo.computeBoundingSphere();
+    let sc = 1; if (o.isInstancedMesh) { const a = o.instanceMatrix.array; let m2 = 0; for (let i = 0; i < o.count; i++) { const k = i * 16; m2 = Math.max(m2, a[k] * a[k] + a[k + 1] * a[k + 1] + a[k + 2] * a[k + 2]); } sc = Math.sqrt(m2) || 1; }
+    if (geo.boundingSphere.radius * sc * o.matrixWorld.getMaxScaleOnAxis() >= 6) occ.push(o);
+  });
+  pipe.occluders = occ.length ? occ : null; level.occluders = occ.length;
+  return occ.length;
+}
+
 export function cullInstanced(level) {
   const scene = level.scene, def = level.def || {};
+  try { setOccluders(level); } catch (e) { if (level.renderer && level.renderer.pipe) level.renderer.pipe.occluders = null; }
   if (!scene) return 0;
   // one Level (and scene) serves every map: the check below is installed once and always walks the current map's list
   const S = scene.userData.instCull || (scene.userData.instCull = { list: [] });

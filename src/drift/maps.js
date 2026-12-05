@@ -268,6 +268,7 @@ const CITY_PRE = [S(50), A(120, -30), S(36)], CITY_POST = [S(130), A(120, 30), S
 MAPS.city = {
   id: 'city', name: 'NIGHT CITY', sub: 'Downtown at night', difficulty: 'HARD', song: 'quarter', like: 'lot', audioLike: 'lot', backdrop: 'city', night: 1,
   air: true,   // [cjump] the vertical model (game.js airStep): the Broken Joint jump on the viaduct
+  occluders: /^city2?:/,   // [perf] the district's big opaque dressing draws its depth first (instcull.js setOccluders, photoreal.js occPrepass)
   env: { ...MAPS.lot.env }, biome: { ...MAPS.lot.biome, baseY: 19 },   // [city2] far ground level (the drops below take it ~7.6 m lower, under the city's own streets and lots; was the mid road height)
   terrain, shadowExtent: 70,
   road: { barrier: 'concrete', barrierShow: ['ramp', 'viaduct'], hiddenAs: 'curb', closureProps: false, railOffset: 0.3, shoulder: 'road', surface: 'road', wet: 0, centre: 'double', lanes: 2, edgeLine: false, lineColor: 0xd8b048, kerbs: false, cornerMaxR: 90, patchOpacity: 0.16, ...ends(CITY_PRE, CITY_POST), tex: { asphalt: 'asphalt_worn', concrete: 'concrete' },

@@ -8,8 +8,11 @@ const SW = {
   // the terrain clipmap drawn after the other opaque meshes (renderOrder 1) instead of first: ground hidden under the city's
   // streets and lots fails the depth test instead of being shaded and then overdrawn
   terrainLate: { ok: () => !!(L.terrain && L.terrain.mesh), set: (legacy) => { L.terrain.mesh.renderOrder = legacy ? (L.terrain._ro0 ?? (L.terrain._ro0 = L.terrain.mesh.renderOrder)) : 1; } },
+  // the wet-road mirror on a laptop tier: B = a smaller mirror target / B = a redraw every third frame
+  mirrorScale: { ok: () => (R.q.photo.planar || 0) > 0, set: (legacy) => { const P = R.q.photo; P._pl0 = P._pl0 ?? P.planar; P.planar = legacy ? P._pl0 : P._pl0 * 0.7; } },
+  mirrorEvery: { ok: () => (R.q.photo.planar || 0) > 0, set: (legacy) => { const P = R.q.photo; P._pe0 = P._pe0 ?? P.planarEvery; P.planarEvery = legacy ? P._pe0 : 3; } },
 };
-const SWN = MAP === 'city' || MAP === 'lot' || MAP === 'harbor' ? 'terrainLate' : 'curveMirror', sw = SW[SWN];
+const SWN = (typeof SWITCH !== 'undefined' && SWITCH) ? SWITCH : MAP === 'city' || MAP === 'lot' || MAP === 'harbor' ? 'terrainLate' : 'curveMirror', sw = SW[SWN];
 if (SWN === 'terrainLate') L.terrain._ro0 = 0;
 if (!sw.ok()) return { skip: 'switch not present on this map' };
 const road = L.road, tr = L.track, len = road.sFinish - road.sStart;
@@ -34,6 +37,6 @@ for (const [i, f] of [[0, 0.22], [1, 0.58]]) for (const v of ['A', 'B']) {
 }
 sw.set(false);
 const pct = (a, p = 0.5) => { const b = a.slice().sort((x, y) => x - y); return b.length ? +b[Math.min(b.length - 1, Math.floor(b.length * p))].toFixed(2) : null; };
-const out = { images, switch: SWN, tier: R.qualityName, points: pts.map((x) => Math.round(x * len)) };
+const out = { images, switch: SWN, instCulled: L.instCulled, tier: R.qualityName, points: pts.map((x) => Math.round(x * len)) };
 for (const v of ['A', 'B']) out[v] = { gpu: pct(res[v].gpu), gpuP90: pct(res[v].gpu, 0.9), calls: pct(res[v].calls), callsP90: pct(res[v].calls, 0.9) };
 return out;
