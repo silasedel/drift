@@ -137,6 +137,7 @@ export async function dressExtras(level, A) {
   if (archR) stats.arch = buildArch(level, archR, tags.filter((g) => g.tag === 'arch' && g.seg && g.seg.gap > 0.5)[0] || archR);
   const loopR = tag('loop')[0];
   if (loopR) stats.loop = buildLoop(level, loopR);
+  try { stats.bed = await resBed(level, A); } catch (e) { console.warn('[res2] bed', e); }   // [res2] after the dam and the loop: both reservoirs exist
   // ---- denser cherry sections with fallen petals
   stats.petals = await cherryZones(level, A);
   // ---- the step hook: gutter rail, bonuses
@@ -234,34 +235,17 @@ async function buildDam(level, A, dam) {
   face([[up * (e + 0.12), -Hu], [up * (e + 0.05), -0.3], [up * e, 0.014]], upFaceTex(Hu, ym - waterY), 'gapB:dam-upface');
   // the reservoir
   out.reservoir = reservoir(level, { sm, h, e, up, waterY, c: road.pose(sm, up * (e + 62), {}), side: up });
-  // the gated spillway near the far end: four piers into the reservoir with three radial gates between them (their tops
-  // below the crest: nothing stands on it), the chute down the face below them, one gate cracked open and running
-  { const s0 = dam.s1 - 46, bay = 6.5, pier = 1.4, n = 3, mS = new THREE.MeshStandardMaterial({ color: 0x4d5a52, roughness: 0.55, metalness: 0.6 }); mS.name = 'gapB:gate-steel';
-    for (let k = 0; k <= n; k++) {
-      const s = s0 + k * (bay + pier), p = road.pose(s, up * (e + 2.6), {}), hP = ym - 0.12 - (waterY - 5);
-      const o = new THREE.Mesh(new THREE.BoxGeometry(pier, hP, 5.2), mC); o.position.set(p.x, waterY - 5 + hP / 2, p.z); o.rotation.y = h; o.castShadow = o.receiveShadow = true; o.name = 'gapB:spill-pier'; level.root.add(o);
-      if (k < n) { const sg = s + pier / 2 + bay / 2, q = road.pose(sg, up * (e + 3.6), {}), gh = ym - 1.1 - (waterY - 1.2);
-        const gt = new THREE.Mesh(new THREE.CylinderGeometry(6, 6, bay, 16, 1, true, -0.28, 0.56), mS); gt.rotation.set(0, h + Math.PI / 2, Math.PI / 2); gt.position.set(q.x, waterY - 1.2 + gh / 2, q.z);
-        gt.scale.set(1, 1, gh / 3.3); gt.castShadow = true; gt.name = 'gapB:spill-gate'; level.root.add(gt); }
-    }
-    const sl = []; for (let s = s0 + pier; s <= s0 + n * (bay + pier) + 1e-6; s += 1) sl.push(s);
-    const P = [[dn * (e + 0.2), -1.4], [dn * (e + 0.24 + H * 0.06), -H + 0.4]];
-    const gC = ribbon(level, sl, P, 6), mCh = new THREE.MeshStandardMaterial({ map: chuteTex(), roughness: 0.85, metalness: 0, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }); mCh.name = 'gapB:spill-chute';
-    mesh(level, gC, mCh, 'gapB:spill-chute', false);
-    const wl = sl.filter((s) => s > s0 + pier + bay + pier + 0.5 && s < s0 + 2 * (bay + pier) - 0.5);   // the middle bay runs
-    const wTex = canvasTex(64, 256, (x, w, hh) => { x.fillStyle = 'rgba(225,235,238,0.5)'; x.fillRect(0, 0, w, hh); for (let k = 0; k < 220; k++) { x.fillStyle = `rgba(255,255,255,${0.3 + hsh(k) * 0.6})`; x.fillRect(hsh(k * 2.3) * w, hsh(k * 4.1) * hh, 1 + hsh(k * 3) * 3, 14 + hsh(k * 5) * 50); } }, true);
-    const mW = new THREE.MeshStandardMaterial({ map: wTex, transparent: true, depthWrite: false, roughness: 0.25, emissive: 0x4a5256, side: THREE.DoubleSide }); mW.name = 'gapB:spill-water';
-    if (wl.length > 2) mesh(level, ribbon(level, wl, [[dn * (e + 0.3), -1.5], [dn * (e + 0.34 + H * 0.06), -H + 0.5]], 4), mW, 'gapB:spill-water', false);
-    level.updaters.push((dt) => { wTex.offset.y += (dt || 0.016) * 2.2; });
-    out.spillway = { s: Math.round(s0 - road.sStart), bays: n };
-  }
+  // [res2] (the gated spillway is gone: its radial gates stood through the downstream face as odd half cylinders, its piers as
+  // blocks on the crest; the bottom outlet below releases the water)
   { // below the dam: the river (a calm dark pool over the sea's shallows, its edges fading into them) and the bottom outlet
     const ox = dn * -Math.cos(h), oz = dn * Math.sin(h);
-    const sea = level.def.biome && level.def.biome.sea ? level.def.biome.sea.level : -1e9, riverY = Math.max(sea, ym + lowest) + 0.35;
-    const fade = canvasTex(128, 128, (x, w, hh) => { const gr = x.createRadialGradient(w / 2, hh / 2, 0, w / 2, hh / 2, w / 2); gr.addColorStop(0, '#fff'); gr.addColorStop(0.78, '#fff'); gr.addColorStop(1, '#000'); x.fillStyle = gr; x.fillRect(0, 0, w, hh); });
-    const c = road.pose(sm, dn * (e + 45), {}), gR = new THREE.PlaneGeometry(dam.s1 - dam.s0 + 160, 190, 1, 1); gR.rotateX(-Math.PI / 2);
-    const mR = new THREE.MeshStandardMaterial({ color: 0x1f3d38, roughness: 0.1, metalness: 0, transparent: true, opacity: 0.97, alphaMap: fade, depthWrite: false }); mR.name = 'gapB:river';
-    const oR = new THREE.Mesh(gR, mR); oR.position.set(c.x, riverY, c.z); oR.rotation.y = h + Math.PI / 2; oR.name = 'gapB:river'; oR.receiveShadow = true; level.root.add(oR);
+    // [res2] the tailwater: the flat gorge floor under the dam holds a shallow pool (the same water as the reservoir: depth colour,
+    // shore foam, waves, a dirt bed, nothing growing in it), so the face goes down into water instead of into a forest; its
+    // level is a metre and a half over the floor's typical height (was a flat plane at the sea's level, under the ground here)
+    const fl = []; for (let s = dam.s0 + 10; s < dam.s1 - 10; s += 6) for (const t of [14, 24, 36, 50]) { const p = road.pose(s, dn * (e + t), {}); if (T) fl.push(T.height(p.x, p.z)); }
+    fl.sort((a, b) => a - b); const sea = level.def.biome && level.def.biome.sea ? level.def.biome.sea.level : -1e9;
+    const riverY = Math.max(sea + 0.6, fl.length ? fl[Math.floor(fl.length * 0.3)] + 1.6 : ym + lowest + 1.6);
+    out.tail = reservoir(level, { sm, h, e, up: dn, waterY: riverY, c: road.pose(sm, dn * (e + 70), {}), Lx: dam.s1 - dam.s0 + 120, Lz: 150, name: 'res2:tailwater', side: dn });
     const sO = dam.s0 + (dam.s1 - dam.s0) * 0.38, yc = riverY + 2.4, dy = yc - ym, tF = e + 0.15 + Math.max(0, -dy - 1.2) / (H - 1.2) * H * 0.06, b = road.pose(sO, dn * tF, {});
     const G = new THREE.Group(); G.position.set(b.x, yc, b.z); G.rotation.y = Math.atan2(ox, oz); G.name = 'gapB:dam-outlet'; level.root.add(G);
     const bx = (w, hh, d, z, y, m) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, hh, d), m); o.position.set(0, y, z); o.castShadow = true; o.receiveShadow = true; G.add(o); return o; };
@@ -276,7 +260,6 @@ async function buildDam(level, A, dam) {
     const foamTex = canvasTex(128, 128, (x, w, hh) => { x.clearRect(0, 0, w, hh); for (let k = 0; k < 500; k++) { const r = hsh(k * 1.7) * w * 0.5 * Math.sqrt(hsh(k * 2.9)), a = hsh(k * 3.3) * 6.283; x.fillStyle = `rgba(245,248,248,${(1 - r / (w * 0.5)) * 0.6})`; x.beginPath(); x.arc(w / 2 + Math.cos(a) * r, hh / 2 + Math.sin(a) * r, 1 + hsh(k) * 4, 0, 6.283); x.fill(); } });
     const mF = new THREE.MeshStandardMaterial({ map: foamTex, transparent: true, depthWrite: false, roughness: 0.6 });
     const oF = new THREE.Mesh(new THREE.CircleGeometry(4.5, 24), mF); oF.rotation.x = -Math.PI / 2; oF.position.set(0, riverY - yc + 0.05, 5.2); oF.name = 'gapB:outlet-foam'; G.add(oF);
-    { const sc = road.pose(dam.s1 - 46 + 12, dn * (e + 0.24 + H * 0.06 + 4), {}), o = new THREE.Mesh(new THREE.CircleGeometry(9, 24), mF); o.rotation.x = -Math.PI / 2; o.position.set(sc.x, riverY + 0.06, sc.z); o.name = 'gapB:spill-foam'; level.root.add(o); }
     level.updaters.push((dt) => { sheetTex.offset.y -= (dt || 0.016) * 1.6; oF.rotation.z += (dt || 0.016) * 0.15; });
     // off the crest: the water fall (waterfall.js) lands in the reservoir or the river
     const prevW = level.waterY, sideOf = (s, x, z) => { const hh = tr.heading(s); return (x - tr.x(s)) * -Math.cos(hh) + (z - tr.z(s)) * Math.sin(hh) > 0 ? 1 : -1; };
@@ -390,7 +373,7 @@ function buildLoop(level, R) {
   // a calm pool over them, like the reservoir's water, fading into the sea at its edges
   let wet = null; const sea = level.def.biome && level.def.biome.sea ? level.def.biome.sea.level : null;
   if (sea != null) { let cx = 0, cz = 0, n = 0; for (let s = R.s0; s <= R.s1; s += 8) { cx += tr.x(s); cz += tr.z(s); n++; }
-    wet = reservoir(level, { sm: (R.s0 + R.s1) / 2, h: tr.heading(R.s0), e: 0, up: 1, waterY: sea + 0.3, c: { x: cx / n, z: cz / n }, Lx: 560, Lz: 560, name: 'gapB:loop-water' }); }
+    wet = reservoir(level, { sm: (R.s0 + R.s1) / 2, h: tr.heading(R.s0), e: 0, up: 1, waterY: sea + 0.5, c: { x: cx / n, z: cz / n }, Lx: 560, Lz: 560, name: 'gapB:loop-water' }); }
   return { s0: Math.round(R.s0 - road.sStart), s1: Math.round(R.s1 - road.sStart), piers: piers.length, water: wet };
 }
 // the crest slabs: broom-finished concrete, a sawn joint at u = 0 (every 10 m), tyre polish in the wheel paths, a crack or two
@@ -429,10 +412,27 @@ function chuteTex() {
   }, true);
 }
 // the reservoir: one quad over the basin; a baked depth map (water level minus the ground) gives the colour (shallow green to
-// deep blue-black), the shore (a fade and a thin line of foam where it laps), and the waves are a normal perturbation (four
-// travelling ripples, world space) so it reflects the sky and the sun like real water
+// deep blue-black), the shore (a fade and a thin line of foam where it laps), and the waves are a normal perturbation so it
+// reflects the sky and the sun like real water.
+// [res2] The depth grid was drawn mirrored across the dam's axis (uv.v ran away from the basin): the water stood over the
+// gorge below the dam and the forest, the basin itself dry. Now v runs with r. The depth is a half-float texture (no 8-bit
+// contour steps in the shore foam), 2-3 m texels; the waves are bigger: a swell that moves the surface (a 1.5 m grid) plus two
+// scrolling layers of a tileable chop normal map, blended once (no stacked transparent sheets). The bed under it is plain
+// dirt (a draped mesh), and nothing grows or stands under the water (resCull).
+function chopTex() {   // tileable wind chop: a sum of integer-frequency waves on the torus, its normals in RG (signed, 0.5 = flat)
+  const N = 256, hgt = new Float32Array(N * N), W = [];
+  for (let k = 0; k < 48; k++) { const f = 2 + Math.floor(hsh(k * 3.1) * hsh(k * 1.3) * 22), a = hsh(k * 7.7) * 6.283; W.push([Math.round(Math.cos(a) * f), Math.round(Math.sin(a) * f), hsh(k * 5.9) * 6.283, 1 / (f + 2)]); }
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { let h = 0; for (const [kx, kz, ph, am] of W) h += am * Math.sin((kx * i + kz * j) / N * 6.283 + ph); hgt[j * N + i] = h; }
+  const d = new Uint8Array(N * N * 4), K = 2.6;
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const dx = hgt[j * N + ((i + 1) % N)] - hgt[j * N + ((i + N - 1) % N)], dz = hgt[((j + 1) % N) * N + i] - hgt[((j + N - 1) % N) * N + i], o = (j * N + i) * 4;
+    d[o] = Math.max(0, Math.min(255, 128 - dx * K * 128)); d[o + 1] = Math.max(0, Math.min(255, 128 - dz * K * 128)); d[o + 2] = 255; d[o + 3] = 255;
+  }
+  const t = new THREE.DataTexture(d, N, N, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t;
+}
+let CHOP = null;
 function reservoir(level, { sm, h, e, up, waterY, c: c0 = null, Lx = 360, Lz = 170, name = 'gapB:reservoir', side = 0 }) {   // side: only water on this side of the road near sm (the dam)
-  const road = level.road, T = level.terrain, c = c0 || road.pose(sm, up * (e + 80), {}), NX = 128, NZ = 64;
+  const road = level.road, T = level.terrain, c = c0 || road.pose(sm, up * (e + 80), {}), NX = Math.min(256, Math.round(Lx / 2.2)), NZ = Math.min(256, Math.round(Lz / 2.2));
   const fx = Math.sin(h), fz = Math.cos(h), rx = -Math.cos(h) * up, rz = Math.sin(h) * up;   // along the dam, away from it
   // the depth grid, then only the basin connected to the dam (a flood fill from it): never through a ridge into another valley,
   // and never over another stretch of road (a texel within 14 m of the course away from the dam is dry)
@@ -448,36 +448,94 @@ function reservoir(level, { sm, h, e, up, waterY, c: c0 = null, Lx = 360, Lz = 1
   for (let k = 0; k < NX * NZ; k++) if (dep[k] > 0.5) { const i = k % NX, j = (k / NX) | 0, dd = (i - NX / 2) ** 2 + (j - (side ? 0.15 : 0.5) * NZ) ** 2; if (dd < bd) { bd = dd; seed = k; } }
   if (seed >= 0) { reach[seed] = 1; stack.push(seed); }
   while (stack.length) { const k = stack.pop(), i = k % NX, j = (k / NX) | 0; for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const a = i + di, b = j + dj; if (a < 0 || b < 0 || a >= NX || b >= NZ) continue; const q = b * NX + a; if (!reach[q] && dep[q] > 0) { reach[q] = 1; stack.push(q); } } }
-  const dat = new Uint8Array(NX * NZ * 4); let wet = 0;
-  for (let k = 0; k < NX * NZ; k++) { const d = reach[k] ? dep[k] : 0; dat[k * 4] = Math.max(0, Math.min(255, d / 20 * 255)); dat[k * 4 + 3] = 255; if (d > 0) wet++; }
-  level.reservoirs = level.reservoirs || []; level.reservoirs.push({ c, fx, fz, rx, rz, Lx, Lz, NX, NZ, reach, y: waterY });
-  const dTex = new THREE.DataTexture(dat, NX, NZ, THREE.RGBAFormat); dTex.magFilter = dTex.minFilter = THREE.LinearFilter; dTex.needsUpdate = true;
-  const g = new THREE.PlaneGeometry(Lx, Lz, 1, 1); g.rotateX(-Math.PI / 2);   // local x along the dam, local z away from it (after the yaw below)
-  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.04, metalness: 0, envMapIntensity: 1.15, transparent: true, depthWrite: true }); m.name = 'gapB:reservoir';
-  const U = { tDepth: { value: dTex }, uTime: { value: 0 } };
+  const dat = new Uint16Array(NX * NZ * 4), H1 = THREE.DataUtils.toHalfFloat(1); let wet = 0;
+  for (let k = 0; k < NX * NZ; k++) { const d = reach[k] ? dep[k] : Math.min(0, dep[k]); dat[k * 4] = THREE.DataUtils.toHalfFloat(Math.max(-2, Math.min(40, d))); dat[k * 4 + 3] = H1; if (reach[k] && d > 0) wet++; }
+  const R = { c, fx, fz, rx, rz, Lx, Lz, NX, NZ, reach, dep, y: waterY, name };
+  level.reservoirs = level.reservoirs || []; level.reservoirs.push(R);
+  const dTex = new THREE.DataTexture(dat, NX, NZ, THREE.RGBAFormat, THREE.HalfFloatType); dTex.magFilter = dTex.minFilter = THREE.LinearFilter; dTex.needsUpdate = true;
+  const g = new THREE.PlaneGeometry(Lx, Lz, Math.min(128, Math.round(Lx / 3)), Math.min(128, Math.round(Lz / 3))); g.rotateX(-Math.PI / 2);   // local x along the dam, local z away from it (after the yaw below)
+  // [res2] the depth map is looked up from the world position (u along f, v along r), never from the plane's own uv (whose v ran
+  // against r for one sign of `up`: the mirror)
+  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.05, metalness: 0, envMapIntensity: 1.15, transparent: true, depthWrite: true, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -16 }); m.name = 'gapB:reservoir';   // [res2] the offset: a pool a few dm over the sea's sheet never z-fights it (the stripes over the Loop Bridge's water)
+  CHOP = CHOP || chopTex();
+  const Un = { tDepth: { value: dTex }, uTime: { value: 0 }, tChop: { value: CHOP }, uResA: { value: new THREE.Vector4(c.x, c.z, Lx, Lz) }, uResB: { value: new THREE.Vector4(fx, fz, rx, rz) }, uResN: { value: new THREE.Vector2(NX, NZ) } };
   chainCompile(m, (sh) => {
-    Object.assign(sh.uniforms, U);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vDU; varying vec3 vWW;').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvDU = uv; vWW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D tDepth; uniform float uTime; varying vec2 vDU; varying vec3 vWW;\nfloat wD() { return texture2D(tDepth, vDU).r * 20.0; }')
+    Object.assign(sh.uniforms, Un);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
+        uniform sampler2D tDepth; uniform float uTime; uniform vec4 uResA, uResB; uniform vec2 uResN; varying vec2 vDU; varying vec3 vWW;
+        vec2 resUV(vec2 w) { vec2 d = w - uResA.xy, t = vec2(dot(d, uResB.xy) / uResA.z + 0.5, dot(d, uResB.zw) / uResA.w + 0.5); return (t * (uResN - 1.0) + 0.5) / uResN; }   // grid point i sits on texel centre i
+        // [res2] the swell: three long crests (8-26 m), up to ~0.35 m high, calmed toward the shore
+        #define SW(dx, dz, k, w, a) { vec2 d = normalize(vec2(dx, dz)); float ph = dot(p, d) * k + uTime * w; hh += a * sin(ph); gg += d * (a * k * cos(ph)); }
+        float swell(vec2 p, out vec2 gg) { float hh = 0.0; gg = vec2(0.0); SW(0.8, 0.6, 0.24, 1.25, 0.16) SW(-0.45, 0.9, 0.41, 1.7, 0.09) SW(0.95, -0.3, 0.75, 2.3, 0.05) return hh; }`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        { vec4 w0 = modelMatrix * vec4(transformed, 1.0); vec2 gg; float dd = texture2D(tDepth, resUV(w0.xz)).r; transformed.y += swell(w0.xz, gg) * smoothstep(0.2, 2.5, dd); }`)
+      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWW = (modelMatrix * vec4(transformed, 1.0)).xyz; vDU = resUV(vWW.xz);');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+        uniform sampler2D tDepth, tChop; uniform float uTime; varying vec2 vDU; varying vec3 vWW;
+        float wD() { return texture2D(tDepth, vDU).r; }
+        #define SW(dx, dz, k, w, a) { vec2 d = normalize(vec2(dx, dz)); float ph = dot(p, d) * k + uTime * w; hh += a * sin(ph); gg += d * (a * k * cos(ph)); }
+        float swell(vec2 p, out vec2 gg) { float hh = 0.0; gg = vec2(0.0); SW(0.8, 0.6, 0.24, 1.25, 0.16) SW(-0.45, 0.9, 0.41, 1.7, 0.09) SW(0.95, -0.3, 0.75, 2.3, 0.05) return hh; }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-        float dW = wD(); vec3 shallow = vec3(0.16, 0.26, 0.2), deep = vec3(0.012, 0.045, 0.055);
-        diffuseColor.rgb = mix(shallow, deep, smoothstep(0.3, 9.0, dW));
-        float lap = 0.5 + 0.5 * sin(uTime * 1.3 + vWW.x * 0.9 + vWW.z * 0.7);
-        float foam = (1.0 - smoothstep(0.04, 0.22 + 0.08 * lap, dW)) * smoothstep(0.0, 0.03, dW);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.78, 0.8, 0.78), foam * 0.6);
-        diffuseColor.a = smoothstep(0.0, 0.6, dW) * mix(0.55, 1.0, smoothstep(0.6, 3.0, dW)) * smoothstep(0.0, 0.08, min(min(vDU.x, 1.0 - vDU.x), min(vDU.y, 1.0 - vDU.y)));`)
+        float dW = wD(); vec3 shallow = vec3(0.17, 0.25, 0.19), deep = vec3(0.012, 0.045, 0.055);
+        diffuseColor.rgb = mix(shallow, deep, smoothstep(0.3, 7.0, dW));
+        float lap = 0.5 + 0.5 * sin(uTime * 1.3 + vWW.x * 0.35 + vWW.z * 0.27);
+        float foam = (1.0 - smoothstep(0.05, 0.3 + 0.12 * lap, dW)) * smoothstep(0.0, 0.04, dW);
+        foam *= 0.55 + 0.45 * texture2D(tChop, vWW.xz * 0.11 + uTime * 0.02).r;   // broken, not a painted line
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.8, 0.82, 0.8), foam * 0.55);
+        diffuseColor.a = smoothstep(0.0, 0.35, dW) * mix(0.6, 1.0, smoothstep(0.35, 2.2, dW)) * smoothstep(0.0, 0.04, min(min(vDU.x, 1.0 - vDU.x), min(vDU.y, 1.0 - vDU.y)));`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-        { vec2 p = vWW.xz; float t = uTime; vec2 gd = vec2(0.0);
-          #define WV(dx, dz, k, w, a) { vec2 d = normalize(vec2(dx, dz)); gd += d * cos(dot(p, d) * k + t * w + sin(dot(p, vec2(d.y, -d.x)) * k * 0.31)) * k * a; }
-          WV(0.8, 0.6, 0.7, 1.4, 0.012) WV(-0.5, 0.86, 1.3, 1.9, 0.008) WV(0.97, -0.24, 2.6, 2.7, 0.004) WV(0.2, -0.98, 4.9, 3.5, 0.0022)
-          WV(-0.9, -0.3, 8.3, 4.6, 0.0012) WV(0.45, 0.9, 13.0, 5.8, 0.0007)
-          gd *= 0.8 + 0.4 * sin(p.x * 0.05 + t * 0.2) * sin(p.y * 0.043 - t * 0.15);   // cat's paws: rougher and calmer patches
+        { vec2 p = vWW.xz, gg; swell(p, gg); float calm = smoothstep(0.2, 2.5, dW);
+          vec2 n1 = texture2D(tChop, p * 0.045 + vec2(uTime * 0.011, uTime * 0.006)).rg * 2.0 - 1.0;   // ~22 m tiles
+          vec2 n2 = texture2D(tChop, p * 0.13 * mat2(0.8, -0.6, 0.6, 0.8) - vec2(uTime * 0.017, -uTime * 0.021)).rg * 2.0 - 1.0;   // ~8 m, turned
+          float paws = 0.75 + 0.5 * smoothstep(-0.6, 0.8, sin(p.x * 0.031 + uTime * 0.12) * sin(p.y * 0.027 - uTime * 0.09));   // cat's paws: rougher and calmer patches
+          vec2 gd = gg * calm + (n1 * 0.16 + n2 * 0.1) * paws * (0.4 + 0.6 * calm);
+          float fd = clamp(length(vWW - cameraPosition) / 400.0, 0.0, 1.0); gd *= 1.0 - 0.6 * fd;   // far off it settles (no shimmer)
           vec3 nW = normalize(vec3(-gd.x, 1.0, -gd.y)); normal = normalize((viewMatrix * vec4(nW, 0.0)).xyz); }`);
-  }, 'gapB-reservoir');
+  }, 'res2-reservoir');
   // (after rotateX the plane's local x is uv.u and local -z is uv.v: the yaw puts local x along the dam (f), local -z away from it (r))
   const o = new THREE.Mesh(g, m); o.position.set(c.x, waterY, c.z); o.rotation.y = Math.atan2(-fz, fx); o.name = name; o.receiveShadow = true; level.root.add(o);
-  level.updaters.push((dt) => { U.uTime.value += dt || 0.016; });
+  level.updaters.push((dt) => { Un.uTime.value += dt || 0.016; });
   return { wet: Math.round(wet / (NX * NZ) * 100), y: +waterY.toFixed(1) };
+}
+// [res2] water depth at (x, z) in any reservoir's flooded basin (null if dry there)
+function resAt(level, x, z) {
+  for (const R of level.reservoirs || []) {
+    const dx = x - R.c.x, dz = z - R.c.z, u = (dx * R.fx + dz * R.fz) / R.Lx + 0.5, v = (dx * R.rx + dz * R.rz) / R.Lz + 0.5;
+    if (u < 0 || u > 1 || v < 0 || v > 1) continue;
+    const i = Math.round(u * (R.NX - 1)), j = Math.round(v * (R.NZ - 1)), k = j * R.NX + i;
+    if (R.reach[k]) return R;
+  }
+  return null;
+}
+// [res2] the bed: a draped grid of plain dirt over every flooded texel (a few cm over the terrain), and nothing under the
+// water: the scatter (trees, bushes, grass, rocks, logs) and the tree colliders in the flooded basin are taken out
+async function resBed(level, A) {
+  const T = level.terrain; if (!T || !level.reservoirs) return null;
+  let m = null; try { const s = await A.loadTexSet('dirt', { repeat: 1 / 6 }); m = new THREE.MeshStandardMaterial({ map: s.map, normalMap: s.normalMap, roughness: 1, metalness: 0, color: new THREE.Color(0x8a7a66), polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }); } catch (e) { /* plain colour below */ }
+  m = m || new THREE.MeshStandardMaterial({ color: 0x5a4c3c, roughness: 1, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }); m.name = 'res2:bed';
+  let tris = 0;
+  for (const R of level.reservoirs) {
+    const { NX, NZ, reach } = R, pos = [], uv = [], idx = [], id = new Int32Array(NX * NZ).fill(-1), K = R.Lx * R.Lz > 150000 ? 2 : 1;   // the big pool: every other texel
+    const wetN = (i, j) => { for (let b = -K; b <= K; b++) for (let a = -K; a <= K; a++) { const ii = i + a, jj = j + b; if (ii >= 0 && jj >= 0 && ii < NX && jj < NZ && reach[jj * NX + ii]) return true; } return false; };
+    for (let j = 0; j < NZ; j += K) for (let i = 0; i < NX; i += K) {
+      if (!wetN(i, j)) continue;
+      const u = (i / (NX - 1) - 0.5) * R.Lx, v = (j / (NZ - 1) - 0.5) * R.Lz, x = R.c.x + R.fx * u + R.rx * v, z = R.c.z + R.fz * u + R.rz * v, y = T.height(x, z);
+      if (y > R.y + 0.6) continue;   // the dry bank stays the terrain's own
+      id[j * NX + i] = pos.length / 3; pos.push(x, y + 0.04, z); uv.push(x / 6, z / 6);
+    }
+    for (let j = 0; j + K < NZ; j += K) for (let i = 0; i + K < NX; i += K) { const a = id[j * NX + i], b = id[j * NX + i + K], c = id[(j + K) * NX + i], d = id[(j + K) * NX + i + K]; if (a < 0 || b < 0 || c < 0 || d < 0) continue; idx.push(a, c, b, b, c, d); }
+    if (!idx.length) continue;
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+    // the dirt only under the water: where the bed rises out of it the terrain's own ground takes over (its edge sits under the shore foam)
+    mesh(level, g, m, R.name + '-bed', false); tris += idx.length / 3;
+  }
+  const under = (x, z) => { const R = resAt(level, x, z); return !!R && T.height(x, z) < R.y + 0.45; };
+  const n = level.scatter ? level.scatter.cull(/./, under) : 0;
+  let nS = 0; for (let i = level.solids.length - 1; i >= 0; i--) { const o = level.solids[i]; if (!o.rigid && under(o.x, o.z)) { level.solids.splice(i, 1); nS++; } }
+  // the water, for the splash and sink (waterfall.js overWater) and for anything placed later (level.waterY)
+  level.waterAt = (x, z) => { const R = resAt(level, x, z); return R && T.height(x, z) < R.y ? R.y : null; };
+  const prevW = level.waterY; level.waterY = (x, z, s) => { const w = level.waterAt(x, z); return w != null ? w : prevW ? prevW(x, z, s) : -1e9; };
+  return { tris, culled: n, solids: nS };
 }
 
 // ---- the cherry sections: more cherries close to the road, petals lying on the tarmac's edges and the shoulders (a ribbon

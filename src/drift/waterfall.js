@@ -13,6 +13,13 @@ const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 
 // is the car past a water edge? (centre beyond the paved edge, real drop under it, water between)
 export function overWater(game, WF) {
+  const w = overEdge(game, WF); if (w !== null) return w;
+  // [res2] driven or slid into a lake from its shore (Sakura Pass's reservoir and the pool under its dam: level.waterAt, the
+  // flooded basin): the car is in once its wheels are under the surface; it splashes, is dragged and floats a moment, sinks
+  const L = game.level, v = game.veh; if (!L.waterAt) return null;
+  const wa = L.waterAt(v.x, v.z); return wa != null && (v.y ?? 1e9) < wa + 0.05 ? wa : null;
+}
+function overEdge(game, WF) {
   const v = game.veh, L = game.level, road = L.road, tr = L.track, i = clamp(Math.round(v.hintS / road.ds), 0, road.n - 1);
   const efa = road.opts.edgeFallAt; if (Math.abs(v.t || 0) - road.rw[i] < (typeof efa === 'function' ? efa(tr.wrap(v.hintS)) : efa ?? 0.35)) return null;   // [isl4] per place   // [isl4] edgeFallAt: a walkway / lip between the road and the drop (the jetty)
   if (WF.where && !WF.where(v.hintS, tr)) return null;
