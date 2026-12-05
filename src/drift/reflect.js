@@ -12,6 +12,7 @@
 //                   reflect.update(dt, camera) every frame right before renderer.render().
 // Quality comes from renderer.q.photo: { probe: faces per frame (0 = off), probeSize, planar: scale (0 = off) }.
 import * as THREE from 'three';
+import { COAT, TRACK_COAT_GAIN } from './carpaint.js';   // [carlook]
 import { chainCompile } from '../run/atmos.js';
 import { poolStandIns, poolCheck, POOL } from './dress_kit.js';
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
@@ -434,6 +435,7 @@ export class Reflections {
       this.uProbe.value.set(pos.x, pos.y, pos.z, root.position.y); this.uProbeOn.value = 1;
       // the proxy box: the level's own room if it has one (garage), else a box round the car, floored by the road under it
       const envL = this.level.env || {}, room = envL.probeRoom;
+      COAT.gain.value = envL.coatGain ?? (room ? 1 : TRACK_COAT_GAIN);   // [carlook] clear-coat reflection strength: garage 1, maps stronger
       if (room) { this.uBox0.value.fromArray(room[0]); this.uBox1.value.fromArray(room[1]); }
       else { const R = envL.probeRadius ?? 40; this.uBox0.value.set(pos.x - R, root.position.y, pos.z - R); this.uBox1.value.set(pos.x + R, pos.y + 60, pos.z + R); }
       const hidden = [];

@@ -69,8 +69,8 @@ export async function loadCarFromUrl(url, entry = {}, { paint } = {}) {
 // ------------------------------------------------------------------------------------------------ paint finishes
 // [carlook] the finishes (solid, metallic, pearl, candy, satin, matte; aliases like gloss / frozen / "matte metallic") and the
 // color + finish -> material parameters function live in carpaint.js, so a paint shop can drive them as data
-import { paintParams, applyPaint, finishOf, PAINT_FINISHES } from './carpaint.js';
-export { paintParams, applyPaint, finishOf, PAINT_FINISHES };
+import { paintParams, applyPaint, finishOf, PAINT_FINISHES, COAT } from './carpaint.js';
+export { paintParams, applyPaint, finishOf, PAINT_FINISHES, COAT };
 const hexOf = (c) => '#' + new THREE.Color(c).getHexString();
 
 // ------------------------------------------------------------------------------------------------ shader patches
@@ -211,11 +211,11 @@ function patchPaint(mat, fx) {
   const D = mat.userData.dmg = newDmg();
   const BD = mat.userData.bands = newBands();
   mat.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, { uGrime: fx.uGrime, uDust: fx.uDust, uFlake: mat.userData.uFlake, uPeel: mat.userData.uPeel, uFlop: mat.userData.uFlop }, D, BD);
+    Object.assign(sh.uniforms, { uGrime: fx.uGrime, uDust: fx.uDust, uFlake: mat.userData.uFlake, uPeel: mat.userData.uPeel, uFlop: mat.userData.uFlop, uCoatGain: COAT.gain }, D, BD);
     sh.vertexShader = sh.vertexShader.replace(...GRIME_VERT).replace(...GRIME_VERT2)
       .replace('#include <common>', '#include <common>\nuniform mat4 uDmgInv; varying vec3 vDmgPos;').replace(...DMG_VERT);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', GRIME_HEAD + '\nuniform vec2 uFlake; uniform float uPeel; uniform vec4 uFlop;\n' + DMG_HEAD + BAND_HEAD)
+      .replace('#include <common>', GRIME_HEAD + '\nuniform vec2 uFlake; uniform float uPeel; uniform vec4 uFlop; uniform float uCoatGain;\n' + DMG_HEAD + BAND_HEAD)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         {
           vec3 fp = vFlPos * uFlake.y; float fw = length(fwidth(fp));
@@ -244,12 +244,27 @@ function patchPaint(mat, fx) {
           clearcoatNormal = normalize(clearcoatNormal + pn * uPeel * pf);
         }
         #endif`)
+      // [carlook] the clear coat's environment on a map: COAT.gain (carpaint.js) faded out toward a matte clear, and horizon
+      // occlusion (a reflection ray that leaves below the panel's own surface sees the car's body, not the probe)
+      .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
+        #ifdef USE_CLEARCOAT
+        {
+          vec3 ccR = reflect(-geometryViewDir, geometryClearcoatNormal);
+          float ccH = clamp(1.0 + 1.6 * dot(ccR, geometryNormal), 0.0, 1.0);
+          float ccG = mix(uCoatGain, 1.0, smoothstep(0.12, 0.5, material.clearcoatRoughness));
+          clearcoatRadiance *= ccG * ccH * ccH;
+        }
+        #endif`)
       .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
         #ifdef USE_CLEARCOAT
+          // [carlook] three adds the full screen-space normal variation (geometryRoughness, specular anti-aliasing) to the clear
+          // coat's roughness: on a car panel seen from the chase camera that pushed the probe lookup several mips down and the
+          // lacquer reflected a smear. A third of it still damps sparkle on tight curves (TAA does the rest)
+          if (uCoatGain > 1.0) material.clearcoatRoughness = min(1.0, max(clearcoatRoughness, 0.0525) + 0.33 * geometryRoughness);   // maps only: the garage keeps its look
           material.clearcoat *= (1.0 - flG) * (1.0 - max(max(dmPrimer, dmMetal), dmLine * 0.6)) * (1.0 - dmScuff * 0.35); material.clearcoatRoughness = mix(material.clearcoatRoughness, 0.7, max(flG, dmScuff * 0.75));   // [gapE]
         #endif`);
   };
-  mat.customProgramCacheKey = () => 'fl-paint5';
+  mat.customProgramCacheKey = () => 'fl-paint6';
   return mat;
 }
 // [wheels] an untextured tire (a model that came with bare rubber): black sidewall rubber with a molded bead ring and fine
