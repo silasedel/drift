@@ -4251,6 +4251,22 @@
    "credit": "namaqualand_cliff_02 - Poly Haven (CC0), decimated (bl_outback_rocks.py)"
   },
   {
+   "name": "pn_outcrop",
+   "size": [
+    20.21,
+    7.19,
+    6.61
+   ],
+   "tris": 2400,
+   "tags": [
+    "valley",
+    "redrock",
+    "rock"
+   ],
+   "kb": 605,
+   "credit": "namaqualand_cliff_02 - Poly Haven (CC0), koora_outcrop decimated to 2.4k (bl_polish_rocks.py) [polishN]"
+  },
+  {
    "name": "koora_log",
    "size": [
     4.04,

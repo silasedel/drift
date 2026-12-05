@@ -468,6 +468,7 @@ PROPS.push(
   {"name": "koora_boulder", "size": [2.52, 1.9, 2.49], "tris": 2399, "tags": ["outback", "rock"], "kb": 524, "credit": "namaqualand_boulder_04 - Poly Haven (CC0), decimated (bl_outback_rocks.py)"},
   {"name": "koora_slab", "size": [2.51, 0.88, 1.24], "tris": 1598, "tags": ["outback", "rock"], "kb": 622, "credit": "namaqualand_boulder_02 - Poly Haven (CC0), decimated (bl_outback_rocks.py)"},
   {"name": "koora_outcrop", "size": [20.21, 7.19, 6.61], "tris": 6999, "tags": ["outback", "rock"], "kb": 732, "credit": "namaqualand_cliff_02 - Poly Haven (CC0), decimated (bl_outback_rocks.py)"},
+  {"name": "pn_outcrop", "size": [20.21, 7.19, 6.61], "tris": 2400, "tags": ["valley", "redrock", "rock"], "kb": 605, "credit": "namaqualand_cliff_02 - Poly Haven (CC0), koora_outcrop decimated to 2.4k (bl_polish_rocks.py) [polishN]"},
   {"name": "koora_log", "size": [4.04, 1.05, 1.03], "tris": 1500, "tags": ["outback", "rock"], "kb": 645, "credit": "dead_tree_trunk_02 - Poly Haven (CC0), decimated (bl_outback_rocks.py)"},
 );
 // [outback]-END

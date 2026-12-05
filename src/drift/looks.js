@@ -252,6 +252,13 @@ const SHADE = {
   heights: { hemiSky: 0xa8b2c2, hemiGround: 0x8e8c8a, envSat: 0.42, envTint: [0.97, 0.99, 1.02], shadowTint: [-0.001, 0.0, 0.003] },
 };
 for (const k in SHADE) if (LOOKS[k]) Object.assign(LOOKS[k], SHADE[k]);
+// [polishN] graded a step toward the new maps' photographic bar (Highland's muted moor, Mount Koora's neutral late light):
+// Skyreach Valley's autumn reds and the sunset haze a little less loud; Red Rock's sandstone less orange-saturated, a touch
+// more contrast so the walls model instead of glowing
+const POLISH_GRADE = {
+  valley: { saturation: 0.96, vibrance: 0.08, contrast: 1.1 },
+};
+for (const k in POLISH_GRADE) if (LOOKS[k]) Object.assign(LOOKS[k], POLISH_GRADE[k]);
 // [highland] Highland Pass: a moody autumn afternoon in the West Highlands. A heavy slate cloud deck torn open round the sun
 // (sky_highland.jpg), the sun low in the south over the loch so it throws shafts through the gaps and down the glen, cool
 // grey-blue air with real depth, mist hanging on the high ground, a damp sheen on the tarmac (visual only), muted colour

@@ -1124,7 +1124,7 @@ export class Terrain {
             return mix(mix(a,b,f.x), mix(c,d,f.x), f.y); }`)
         .replace('#include <begin_vertex>', 'vec3 transformed = vec3(position.x, terrH(position.xz + modelMatrix[3].xz) - position.y, position.z);');
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\n' + (pbr ? `#define TG_KIND ${B.ground.kind | 0}\n#define TG_Q ${this.tier}\n` + (B.ground.beach ? '#define TG_BEACH\n' : '') + (B.ground.dust ? '#define TG_DUST\n' : '') + (B.ground.coast ? '#define TG_COAST\n' : '') + (B.ground.scree3 ? '#define TG_SCREE3\n' : '') + (B.ground.feather ? '#define TG_FEATHER\n' : '') + (B.ground.mow ? '#define TG_MOW ' + (B.ground.mow === true ? 0.2 : +B.ground.mow).toFixed(3) + '\n' : '') + TERRAIN_PBR_PARS : (real ? '#define TERRAIN_REAL\n' : '') + TERRAIN_FRAG_PARS + (city ? TERRAIN_CITY_PARS : '')))
+        .replace('#include <common>', '#include <common>\n' + (pbr ? `#define TG_KIND ${B.ground.kind | 0}\n#define TG_Q ${this.tier}\n` + (B.ground.beach ? '#define TG_BEACH\n' : '') + (B.ground.dust ? '#define TG_DUST\n' : '') + (B.ground.coast ? '#define TG_COAST\n' : '') + (B.ground.scree3 ? '#define TG_SCREE3\n' : '') + (B.ground.feather ? '#define TG_FEATHER\n' : '') + (B.ground.mow ? '#define TG_MOW ' + (B.ground.mow === true ? 0.2 : +B.ground.mow).toFixed(3) + '\n' : '') + (B.ground.rockVar ? '#define TG_ROCKVAR\n' : '') + TERRAIN_PBR_PARS : (real ? '#define TERRAIN_REAL\n' : '') + TERRAIN_FRAG_PARS + (city ? TERRAIN_CITY_PARS : '')))
         .replace('#include <map_fragment>', pbr ? TERRAIN_PBR_COLOR : TERRAIN_FRAG_COLOR + (city ? TERRAIN_CITY_COLOR : 'vec3 cityEm = vec3(0.0); float tMetal = 0.0;'))
         .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = tMetal;')
         .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += cityEm;')
@@ -1132,7 +1132,7 @@ export class Terrain {
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = tRough;')
         .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= tAO; reflectedLight.indirectSpecular *= tAO * tAO; reflectedLight.directDiffuse *= mix(1.0, tAO, 0.4);');
     };
-    mat.customProgramCacheKey = () => 'terrain-v5' + (city ? '-city' : '') + (real ? '-real' : '') + (pbr ? `-pbr${B.ground.kind}q${this.tier}` + (B.ground.beach ? '-beach' : '') + (B.ground.coast ? '-coast' : '') + (B.ground.scree3 ? '-s3' : '') + (B.ground.feather ? '-fe' : '') + (B.ground.mow ? '-mow' + B.ground.mow : '') + (B.ground.dust ? '-dust' : '') : '');
+    mat.customProgramCacheKey = () => 'terrain-v5' + (city ? '-city' : '') + (real ? '-real' : '') + (pbr ? `-pbr${B.ground.kind}q${this.tier}` + (B.ground.beach ? '-beach' : '') + (B.ground.coast ? '-coast' : '') + (B.ground.scree3 ? '-s3' : '') + (B.ground.feather ? '-fe' : '') + (B.ground.mow ? '-mow' + B.ground.mow : '') + (B.ground.dust ? '-dust' : '') + (B.ground.rockVar ? '-rv' : '') : '');
     const geo = buildClipGeometry(this.cell, this.clipN, this.clipLevels);
     this.mesh = new THREE.Mesh(geo, mat);
     this.mesh.frustumCulled = false; this.mesh.receiveShadow = true; this.mesh.castShadow = false;
@@ -1526,7 +1526,7 @@ const TERRAIN_PBR_COLOR = /* glsl */`
     #else
     rc *= mix(1.0, mix(0.7, 1.08, smoothstep(0.36, 0.62, st)), uGC.w * smoothstep(0.35, 0.6, slope));
     #endif
-    #if TG_KIND == 1
+    #if TG_KIND == 1 || defined(TG_ROCKVAR)   // [polishN] ground.rockVar: the alpine wall variation on another kind (Skyreach Valley)
     {
       // [gp] alpine faces: tone and hue drift at two big scales (warm gneiss / cool limestone, sun-bleached / lichen-dark
       // patches) so no stretch of wall repeats the photo; dipping beds of darker and paler rock; dark seep lines below brows

@@ -218,3 +218,4 @@ Poly Haven scans (CC0, https://polyhaven.com), 2K JPG downloads, graded:
 - `vl_cliff` (Skyreach Valley walls): aerial_rocks_02. `vl_scree` (Skyreach Valley talus): gray_rocks.
 - `gp_snow` (Glacier Pass snow): the normal, height and roughness maps of snow_02 under the old generated snow colour.
 - Coastal Cliffs scrub reuses the wild_rooibos_bush scans (Poly Haven, CC0) already in the props.
+- `pn_outcrop` (cliff stacks on the Skyreach Valley, Glacier Pass and Red Rock walls): Poly Haven namaqualand_cliff_02 (CC0), the Mount Koora `koora_outcrop` decimated to 2.4k triangles (`tools/env/scripts/bl_polish_rocks.py`).

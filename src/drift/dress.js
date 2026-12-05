@@ -20,6 +20,7 @@ import { dressSakura } from './dress_sakura.js';
 import { dressVine, VINE_NATURE } from './dress_vine.js';   // [vine]
 import { dressPG } from './dress_pg.js';   // [pg]
 import { dressHighland, HIGHLAND_NATURE } from './dress_highland.js';   // [highland]
+import { cliffOutcrops } from './polish_rocks.js';   // [polishN]
 import { scatterTrees, closureProps } from './dress_kit.js';
 import { CONE, looseCone, propCollider } from './hitbox.js';   // [hitbox]
 import { buildJapaneseClosures } from './closure_jp.js';   // [gapB]
@@ -156,7 +157,7 @@ NATURE.highland = HIGHLAND_NATURE;   // [highland] the moor's planting (dress_hi
 // veterans, most mid-aged; every tree was 0.62-1.14 before, which read as one planted crop), trunks a little off vertical,
 // and stands in clumps with clearings between them (Mount Koora's options, dress.js forest pass)
 const AGES = (young, old) => (r) => { const u = r.next(); return u < young ? 0.4 + r.next() * 0.24 : u < 1 - old ? 0.64 + r.next() * 0.5 : 1.16 + r.next() * 0.38; };
-NATURE.valley = { ...NATURE.valley, treeScale: AGES(0.18, 0.1), lean: 0.035, forest: { ...NATURE.valley.forest, patch: 1.6, steepNy: 0.58 } };   // steepNy: fewer trees clinging to the walls (from the road their impostors read as confetti on the rock)
+NATURE.valley = { ...NATURE.valley, treeScale: AGES(0.18, 0.1), lean: 0.035, forest: { ...NATURE.valley.forest, patch: 1.6, steepNy: 0.58, wallNy: 0.8, wallKeep: 0.04 } };   // the walls bare rock (over 18 m steeper than ~37 deg: 1 tree in 25 keeps its ledge); from the road their impostors read as confetti on the rock
 // The circuits: the woods round the venue with the same age spread and clumping; Lone Star's live oaks broad and old
 NATURE.circuit = { ...NATURE.circuit, treeScale: AGES(0.15, 0.12), lean: 0.03, forest: { ...NATURE.circuit.forest, patch: 1.5 } };
 NATURE.cota = { ...NATURE.cota, treeScale: AGES(0.1, 0.25), lean: 0.04, forest: { ...NATURE.cota.forest, patch: 1.3 } };
@@ -412,7 +413,7 @@ export async function dressRoadside(level, A, progress) {
       const cr = clearance(p.x, p.z, 40); if (cr < (N.keepOut ?? railOff + 3.3) || (N.noInfield && inside(p.x, p.z))) return;   // off every leg of the road, trunk well behind the barrier
       terrain.normal(p.x, p.z, _n, 5);
       if (_n.y < (far ? F.steepNy : F.minNy) || (far && _n.y < F.minNy && rng.next() > (_n.y - F.steepNy) / (F.minNy - F.steepNy) * 0.8 + 0.1)) return;   // cliffs stay bare; steep slopes carry a few clinging trees
-      if (far) { terrain.normal(p.x, p.z, _n, 18); if (_n.y < 0.62 && rng.next() > 0.22) return; }   // a ledge on a rock wall carries the odd tree, not a hedge
+      if (far || F.wallNy) { terrain.normal(p.x, p.z, _n, 18); if (_n.y < (F.wallNy ?? 0.62) && rng.next() > (F.wallKeep ?? 0.22)) return; }   // [polishN] F.wallNy / wallKeep: how steep a wall (over 18 m) still carries the odd tree, near and far   // a ledge on a rock wall carries the odd tree, not a hedge
       const y = terrain.height(p.x, p.z);
       if (perched(p.x, p.z, y, 1.1)) return;                          // [coll] no trunk on a cliff lip
       if (N.treeTop && y > N.treeTop + noise(p.x * 0.006, p.z * 0.006) * 45) return;   // [isl] the forest stops below the bare ash slopes
@@ -763,5 +764,13 @@ export async function dressRoadside(level, A, progress) {
   if (id === 'highland') { try { await dressHighland(level, A); } catch (e) { console.warn('[highland] dressing failed', e); } }   // [highland]
   if (id === 'circuit' || id === 'cota') await dressCircuit(level, A, put, at, rng, { clearance, railOff });   // [nat]
   if (id === 'outback') await dressOutback(level, A, put, at, rng, { clearance, railOff });   // [outback]
+  if (POLISH_ROCKS[id]) { const r = new RNG(id.length * 977 + 13); for (const o of [].concat(POLISH_ROCKS[id])) { try { await cliffOutcrops(level, A, put, clearance, r, o); } catch (e) { console.warn('[polishN] cliff rocks failed', e); } } }   // [polishN]
 }
+// [polishN] rock relief on the steep faces (polish_rocks.js): the scanned cliff stack sunk into the walls along the contour,
+// fallen blocks below. Skyreach Valley: grey granite stacks on the canyon walls (where the trees are gone now). Red Rock:
+// the same stack graded to red sandstone over the escarpments and slot-canyon walls, talus fans of sandstone blocks.
+const POLISH_ROCKS = {
+  valley: { name: 'pn_outcrop', rgb: [0.76, 0.79, 0.84], tint: [0.8, 0.25], sc: [0.6, 0.8], sy: [0.8, 0.7], sink: 1.5, max: 70, step: 18, rate: 0.6, reach: [16, 170], ny: [0.3, 0.8], gap: 24,
+    fan: { names: ['boulder_a', 'boulder_b', 'boulder_c'], per: 4, sc: [0.6, 1.0], reach: 22 } },
+};
 const _n = new THREE.Vector3(), _pq = {};
