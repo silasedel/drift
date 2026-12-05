@@ -1,6 +1,6 @@
 // [mblur] Motion-blur captures and the blur's GPU cost. For dev/render_bench.mjs --script (body of an async function, MAP = map id):
 //   node dev/render_bench.mjs --maps lot,sakura,city --tag before --script dev/mblur_cap.js --out <dir> --port 5308 --dpr 1 --size 1440x810
-// Per tier (medium, mhigh, high; --q "mbtiers=mhigh" for fewer): the car at speed down the course (fast_i) and mid-slide after a
+// Per tier (medium, mhigh, high; --q "mbtiers=mhigh" for fewer): the car at speed down the course with the bot driving (fast_i) and mid-slide after a
 // handbrake flick (drift_i) at fixed course points, each grabbed straight after a real game step (a re-render of an unchanged
 // frame has no motion and no blur). Then the motion blur's GPU ms: whole frames with it on and off at the same
 // point (alternating rounds, medians; pipe.profile's per-stage timer read nonsense in headless), plus the calibration pass (pipe.calibrate) to normalise for the shared GPU's load.
@@ -23,7 +23,7 @@ for (const tier of tiers) {
   W.at(len * 0.3, 0, 40); W.drive(0.5, () => ({ throttle: 1 }));
   if (shotTiers.includes(tier)) {
     pts.forEach(([a, b], i) => {
-      W.at(len * a, 0, 44); W.drive(0.7, () => ({ throttle: 1 })); images[`${tier}_fast${i}`] = grab();
+      W.at(len * a, 0, 34); W.bot(1.4); images[`${tier}_fast${i}`] = grab();   // the centre-line bot at its own pace (up to ~165 km/h)
       W.slide(len * b, 0.95, 30); images[`${tier}_drift${i}`] = grab();
     });
   }

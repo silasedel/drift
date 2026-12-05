@@ -515,7 +515,7 @@ const TILE_FS = /* glsl */`
   uniform sampler2D tSrc; uniform vec3 uTile;                   // K, source size along the pass
   void main(){
     ivec2 o = ivec2(gl_FragCoord.xy); int K = int(uTile.x), n = int(uTile.y);
-    vec2 best = vec2(0.0); float bl = -1.0;
+    vec2 best = vec2(0.0); float bl = -1.0, mn = 1.0e9;
     for (int i = 0; i < 128; i++) {
       if (i >= K) break;
       #ifdef TILE_X
@@ -523,22 +523,27 @@ const TILE_FS = /* glsl */`
       #else
         ivec2 p = ivec2(o.x, o.y * K + i); if (p.y >= n) break;
       #endif
-      vec2 v = texelFetch(tSrc, p, 0).xy; float l = dot(v, v); if (l > bl) { bl = l; best = v; }
+      vec4 t = texelFetch(tSrc, p, 0); float l = dot(t.xy, t.xy); if (l > bl) { bl = l; best = t.xy; }
+      #ifdef TILE_X
+        mn = min(mn, l);
+      #else
+        mn = min(mn, t.z);
+      #endif
     }
-    gl_FragColor = vec4(best, 0.0, 1.0);
+    gl_FragColor = vec4(best, mn, 1.0);                         // longest motion, shortest (squared length)
   }
 `;
 const NEIGH_FS = /* glsl */`
   uniform sampler2D tSrc;
   void main(){
-    ivec2 o = ivec2(gl_FragCoord.xy), n = textureSize(tSrc, 0) - 1; vec2 best = vec2(0.0); float bl = -1.0;
+    ivec2 o = ivec2(gl_FragCoord.xy), n = textureSize(tSrc, 0) - 1; vec2 best = vec2(0.0); float bl = -1.0, mn = 1.0e9;
     for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
-      vec2 v = texelFetch(tSrc, clamp(o + ivec2(x, y), ivec2(0), n), 0).xy;
+      vec4 t = texelFetch(tSrc, clamp(o + ivec2(x, y), ivec2(0), n), 0); vec2 v = t.xy; mn = min(mn, t.z);
       // a diagonal tile only counts when its motion points toward this one (its streak can reach it)
       if (x != 0 && y != 0 && dot(v, -vec2(float(x), float(y))) < 0.7071 * length(v) * 1.4142) continue;
       float l = dot(v, v); if (l > bl) { bl = l; best = v; }
     }
-    gl_FragColor = vec4(best, 0.0, 1.0);
+    gl_FragColor = vec4(best, sqrt(mn), 1.0);                   // longest motion around, shortest motion anywhere in the 3 x 3 tiles
   }
 `;
 const RECON_FS = /* glsl */`
@@ -568,11 +573,19 @@ const RECON_FS = /* glsl */`
       }
     }
     #endif
-    vec2 vn = texture2D(tNeigh, vUv + (vec2(rnd, fract(rnd * 7.31)) - 0.5) * uRc.z * uPx).xy; float ln = length(vn);   // jittered: no tile-shaped seams
+    vec3 nb = texture2D(tNeigh, vUv + (vec2(rnd, fract(rnd * 7.31)) - 0.5) * uRc.z * uPx).xyz; vec2 vn = nb.xy; float ln = length(vn);   // jittered: no tile-shaped seams
     if (ln < 0.5) { gl_FragColor = vec4(c0, 1.0); return; }
+    float np = clamp(ceil(ln / 2.5), 2.0, uRc.x);              // a tap every ~2.5 px each way, up to the tier's count
+    if (nb.z > 0.85 * ln) {                                     // everything around moves alike (open road, the sky): a plain streak, no depth test needed
+      vec3 a = c0;
+      for (int i = 0; i < MB_P; i++) {
+        if (float(i) >= np) break;
+        vec2 o = vn * ((float(i) + rnd) / np) * uPx; a += texture2D(tSrc, vUv + o).rgb + texture2D(tSrc, vUv - o).rgb;
+      }
+      gl_FragColor = vec4(san(a / (2.0 * np + 1.0)), 1.0); return;
+    }
     vec2 vc = g0.xy; float lc = length(vc), zc = g0.z, sz = 1.0 / (0.05 + 0.02 * zc);
     vec2 dn = vn / ln, dc = lc > 1.0 ? vc / lc : dn;
-    float np = clamp(ceil(ln / 2.5), 2.0, uRc.x);              // a tap every ~2.5 px each way, up to the tier's count
     vec4 acc = vec4(0.0);
     for (int i = 0; i < MB_P; i++) {
       if (float(i) >= np) break;
