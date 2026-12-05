@@ -81,6 +81,7 @@ class Tree:
             nd = (Quaternion(ax, F['spread'][lvl] * R.uniform(0.7, 1.25)) @ dend).normalized()
             dl = lvl < F['levels'] - 1 and R.random() < F['deadP'][lvl]
             j0 = -2 if lvl < 2 and len(pts) > 2 else -1   # big forks start a segment down inside the parent: its open end stays hidden in the children
+            if j0 == -2: rad[-1] = min(rad[-1], rad[-2] * 0.6)   # and the parent necks in over that segment, inside the children (no shoulder)
             s.grow(pts[j0], nd, L * F['shrink'][lvl] * R.uniform(0.78, 1.15) * (0.55 if dl else 1) + (pts[-1] - pts[j0]).length, rad[j0] * R.uniform(0.72, 0.86), lvl + 1, dl)
         # side branches along the limb's upper part
         ns = R.randint(*F['side'][lvl])
@@ -107,6 +108,7 @@ class Tree:
             ax = s.perp(dend); ax.rotate(Quaternion(dend, 2 * math.pi * k / nl + R.uniform(-0.4, 0.4)))
             nd = (Quaternion(ax, F['spread0'] * R.uniform(0.75, 1.2)) @ dend).normalized()
             j0 = -2 if fh > 4 else -1   # the twin's two trunks rise from the low fork itself
+            if j0 == -2: rad[-1] = min(rad[-1], rad[-2] * 0.6)   # the trunk necks in inside the leaders
             s.grow(pts[j0], nd, rest * F['leadL'] * R.uniform(0.85, 1.1) + (pts[-1] - pts[j0]).length, rad[j0] * R.uniform(0.84, 0.92) * (1.0 if nl == 2 else 0.92), 1, F.get('dead', False))   # from a segment down: the trunk's end hides inside the leaders
         return s
 

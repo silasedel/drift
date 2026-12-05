@@ -178,7 +178,7 @@ async function koalas(level, A, topRecs, camps) {
     const pr = tr.project(r.x, r.z, -1, _p), road = new THREE.Vector3(tr.x(pr.s) - r.x, 0, tr.z(pr.s) - r.z).normalize();
     let pos, face, lh;
     if (rnd() < 0.55) {   // in the first fork, facing the road
-      const f = tk[tk.length - 1]; lh = f[1]; pos = v.set(f[0], f[1], f[2]).applyMatrix4(m4).clone().addScaledVector(road, f[3] * r.sc * 0.6); pos.y -= 0.12; face = road.clone();
+      const f = tk[tk.length - 1]; lh = f[1]; pos = v.set(f[0], f[1], f[2]).applyMatrix4(m4).clone().addScaledVector(road, f[3] * r.sc * 1.4 + 0.08); pos.y -= 0.05; face = road.clone();
     } else {              // holding onto the trunk, side-on to the road
       const h = (2.5 + rnd() * 2) / (r.sc * r.sy); let k = 1; while (k < tk.length - 1 && tk[k][1] < h) k++;
       const a = tk[k - 1], b = tk[k], t = Math.min(1, Math.max(0, (h - a[1]) / Math.max(0.01, b[1] - a[1]))), rad = (a[3] + (b[3] - a[3]) * t) * r.sc;
