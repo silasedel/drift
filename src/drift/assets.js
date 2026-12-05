@@ -476,6 +476,7 @@ PROPS.push(
 // [polishU]-BEGIN older-map polish pass (tools/env/scripts/build_polishu_props.py)
 PROPS.push(
   {"name": "af_tower", "size": [7.93, 24.0, 7.93], "tris": 5204, "tags": ["airfield", "building"], "kb": 1482, "credit": "Control Tower 2 - Southline Models library (user's licensed library)"},
+  {"name": "hb_semi", "size": [2.2, 3.1, 7.2], "tris": 8802, "tags": ["harbor", "vehicle"], "kb": 454, "credit": "Truck 5 - Long-Nose Semi Tractor - Southline Models library (user's licensed library)"},
 );
 // [polishU]-END
 const propIndex = new Map(PROPS.map((p) => [p.name, p]));
