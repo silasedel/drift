@@ -140,7 +140,7 @@ GROUND.karst = { ...GROUND.valley, sets: ['karst_cliff', 'scree', 'grass', 'verg
 GROUND.city = { ...GROUND.lot, sets: ['concrete', 'concrete', 'concrete', 'concrete', 'concrete', 'concrete'], unique: 1, tint: [[0.62, 0.61, 0.6], [0.62, 0.61, 0.6], [0.66, 0.65, 0.63], [0.66, 0.65, 0.63], [0.66, 0.65, 0.63], [0.66, 0.65, 0.63]], wet: 0 };
 LAYERS.city = LAYERS.lot; REAL_PAL.city = REAL_PAL.lot;
 // [vine] Vineyard Hills: sun-dried late-summer turf, worked vineyard earth for the litter layer
-GROUND.vine = { ...GROUND.cota, sets: ['rock', 'scree', 'grass', 'verge', 'gravel_pale', 'vine_soil'], tint: [[1.08, 1.0, 0.9], [1.02, 0.96, 0.86], [1.06, 1.0, 0.6], [1.02, 0.95, 0.78], [0.98, 0.94, 0.86], [1.0, 0.95, 0.88]], varA: [1.12, 1.02, 0.72], varB: [0.9, 1.0, 0.8], rockLo: 0.56, rockHi: 0.72, shape: null };   // soft clay hills: no cliff bands
+GROUND.vine = { ...GROUND.cota, sets: ['rock', 'scree', 'grass', 'verge', 'gravel_pale', 'vine_soil'], tint: [[0.8, 0.75, 0.64], [0.84, 0.78, 0.66], [1.06, 1.0, 0.6], [1.02, 0.95, 0.78], [0.98, 0.94, 0.86], [1.0, 0.95, 0.88]], varA: [1.12, 1.02, 0.72], varB: [0.9, 1.0, 0.8], rockLo: 0.56, rockHi: 0.72, shape: null };   // soft clay hills: no cliff bands. [vine2] rock / scree a shade darker and browner (the cut outside the borgo sweeper read as a pale bare slab)
 LAYERS.vine = LAYERS.valley; REAL_PAL.vine = REAL_PAL.valley;
 GROUND.pg = GROUND.circuit; LAYERS.pg = LAYERS.valley; REAL_PAL.pg = REAL_PAL.valley;   // [pg] mown turf round the proving ground
 GROUND.harbor = GROUND.lot; LAYERS.harbor = LAYERS.lot; REAL_PAL.harbor = REAL_PAL.lot;

@@ -66,11 +66,15 @@ for layer, n, dark in ((0, 34, 0.55), (1, 46, 1.0)):
             a = np.array(p['img']).astype(float); a[..., :3] *= dark; p = { 'img': Image.fromarray(a.astype(np.uint8)) }
         put(p, rng.uniform(0, N), rng.uniform(0.08, 0.7) * H, s, rng.uniform(-35, 35), rng.random() < 0.5)   # the bottom of the canopy stays open: bunches hang there
 for i in range(18):   # the fruit zone: just above the cordon (the band's lower third)
-    p = rng.choice(bunch); put(p, rng.uniform(0, N), rng.uniform(0.66, 0.86) * H, rng.uniform(0.5, 0.72), rng.uniform(-12, 12), rng.random() < 0.5)
+    p = rng.choice(bunch)
+    if p['red'] > 0.4 and rng.random() < 0.8: p = rng.choice([b for b in bunch if b['red'] <= 0.4])   # the all-red autumn piece: rarely
+    put(p, rng.uniform(0, N), rng.uniform(0.66, 0.86) * H, rng.uniform(0.5, 0.72), rng.uniform(-12, 12), rng.random() < 0.5)
 for i in range(16):
     p = rng.choice(leafy); put(p, rng.uniform(0, N), rng.uniform(0.1, 0.55) * H, rng.uniform(0.55, 0.8), rng.uniform(-40, 40), rng.random() < 0.5)
 cb = band.crop((N, 0, 2 * N, H))
 a = np.array(cb).astype(float)
+r_, g_, b_ = a[..., 0], a[..., 1], a[..., 2]; redm = np.clip((r_ - g_ * 1.15) / 80, 0, 1) * (r_ > b_ * 1.3)   # red leaves pulled most of the way to olive-bronze: late summer, not autumn
+a[..., 0] = r_ * (1 - 0.35 * redm); a[..., 1] = g_ + (r_ - g_) * 0.45 * redm
 al = a[..., 3]
 al = np.clip((al - 60) * 255 / 160, 0, 255)                  # tighten the soft cut-out edge
 # bleed colour into the transparent pixels (a few passes of a masked box blur), so mips carry leaf colour, not black
