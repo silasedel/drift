@@ -191,6 +191,7 @@ export async function run(mode, o = {}) {
   if (mode === 'railinfo') return railinfo(L, G, o);
   if (mode === 'mods') return mods(L, G, o);
   if (mode === 'nosein') return nosein(L, G, o);
+  if (mode === 'seam') return seam(L, G, o);
   if (mode === 'carplan') { const t = await (await import('/dev/hitbox/carplan.js')).measure(o.cars ? String(o.cars).split('+') : null); return { summary: { cars: Object.keys(t).length }, table: t }; }
   throw new Error('mode? ' + mode);
 }
@@ -495,4 +496,24 @@ async function nosein(L, G, o) {
   const hit = cases.filter((c) => c.hit && !c.fell).length;
   const byEsc = {}; for (const c of cases) if (!c.stuck) byEsc[c.esc] = (byEsc[c.esc] || 0) + 1;   // the first way out that worked (left lock, right lock, reverse)
   return { summary: { slides: cases.length, hitAWall: hit, fell: cases.filter((c) => c.fell).length, stuck: out.length, firstWayOut: byEsc, examples: out.slice(0, 12) }, stuck: out };
+}
+
+// ------------------------------------------------------------------ across a closed lap's line (the Ring's wrap seam): straight
+// runs at o.kmh along lanes o.lanes ('t:t:t'), 60 m before the line to 60 m after; max lift over the road, roll, speed lost, hits
+async function seam(L, G, o) {
+  const r = L.road, tr = L.track, v = G.veh, S = {}, out = [];
+  if (!r.loop) return { summary: 'not a closed lap' };
+  const sEnd = r.sLine + r.lapLength, lanes = String(o.lanes || '-6:-3:0:3:6').split(':').map(Number);
+  for (const t of lanes) for (const kmh of String(o.kmh || '60:140').split(':').map(Number)) {
+    const s0 = sEnd - 60, p = r.pose(s0, t, {}); if (G.run) { G.run.fall = null; G.run.sink = null; }
+    v.reset(p.x, p.z, p.h, kmh / 3.6); v.hintS = s0; v.y = r.surface(p.x, p.z, s0, S).y; G._air = null; G._sw = null; focus(L, s0);
+    let lift = 0, roll = 0, imp = 0, minSp = 99, wraps = 0, x0 = v.x;
+    const inp = { steer: 0, throttle: 0.6, brake: 0, handbrake: 0, clutch: false, shiftUp: false, shiftDown: false };
+    for (let k = 0; k < 240 * (120 / (kmh / 3.6)); k++) {
+      const px = v.x; G.acc = 0; G.simulate(1 / 240, inp, false); if (Math.abs(v.x - px) > 50) wraps++;
+      r.surface(v.x, v.z, v.hintS, S); lift = Math.max(lift, (v.y ?? S.y) - S.y); roll = Math.max(roll, Math.abs(v.slopeR || 0)); imp = Math.max(imp, v.lastImpact || 0); minSp = Math.min(minSp, v.speed);
+    }
+    out.push({ t, kmh, wraps, lift: +lift.toFixed(3), roll: +roll.toFixed(3), imp: +imp.toFixed(2), minKmh: Math.round(minSp * 3.6), endKmh: Math.round(v.speed * 3.6), dx: Math.round(v.x - x0) });
+  }
+  return { summary: out };
 }

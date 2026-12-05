@@ -8,7 +8,7 @@ import fs from 'node:fs';
 
 const ARG = process.argv.slice(2), pos = ARG.filter((a) => !a.startsWith('--'));
 const flag = (k, d) => { const a = ARG.find((x) => x.startsWith('--' + k + '=')); return a ? a.slice(k.length + 3) : d; };
-export const ALL = ['lot', 'airfield', 'circuit', 'cota', 'harbor', 'valley', 'heights', 'coast', 'redrock', 'city', 'island', 'sakura', 'pg', 'vine', 'highland', 'outback', 'karst'];
+export const ALL = ['lot', 'airfield', 'circuit', 'cota', 'harbor', 'valley', 'heights', 'coast', 'redrock', 'city', 'island', 'sakura', 'pg', 'vine', 'highland', 'outback', 'karst', 'ring'];
 const maps = (pos[0] || 'lot') === 'all' ? ALL : pos[0].split(','), modes = (pos[1] || 'edges').split(','), port = flag('port', '5187');
 const opt = {}; for (const a of ARG.filter((x) => x.startsWith('--opt='))) { const q = a.slice(6), c = q.indexOf(':'), k = q.slice(0, c), v = q.slice(c + 1); opt[k] = isNaN(+v) ? (v === 'true' ? true : v === 'false' ? false : v) : +v; }
 if (flag('car')) opt.car = flag('car');
