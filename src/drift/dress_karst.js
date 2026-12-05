@@ -174,6 +174,13 @@ export async function dressKarst(level, A) {
     g.near.name = 'karst:field-near'; g.far.name = 'karst:field-far';
     g.mats = g.items.map((q) => { M4.compose(V3.set(q.x, q.y, q.z), Q.setFromAxisAngle(UP, q.yaw), SC.set(q.sc, q.ys, q.sc)); return M4.clone(); });
     g.items.forEach((q, i) => { COL.setScalar(q.tint); });
+    // [karstv2] the car's reflection probe sees every column through its far version (reflect.js layers): the near
+    // columns' full detail cost ~3.8 M triangles in each probe face (docs/PERF.md)
+    g.near.userData.noProbe = g.nearCap.userData.noProbe = g.far.userData.noProbe = g.farCap.userData.noProbe = true;
+    g.probe = g.mk(g.v.far, mRock, n, false); g.probeCap = g.mk(g.v.capFar, mCanopyF, n, false);
+    g.probe.userData.probeOnly = g.probeCap.userData.probeOnly = true; g.probe.name = 'karst:field-probe'; g.probeCap.name = 'karst:field-probe-cap';
+    g.items.forEach((q, i) => { g.probe.setMatrixAt(i, g.mats[i]); g.probeCap.setMatrixAt(i, g.mats[i]); COL.setScalar(q.tint); g.probe.setColorAt(i, COL); g.probeCap.setColorAt(i, COL.setScalar(0.85 + (q.tint - 0.86) * 0.8)); });
+    g.probe.count = g.probeCap.count = n;
   }
   // ---------------------------------------------------------------- forests on the crowns of the columns near the road
   // (real trees, with the clustered far versions instProp makes; on the dome, thinning toward the brow)

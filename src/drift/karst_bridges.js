@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { columnGeo, capGeo, ledgeGeo, mergeGeos, genome, natR, KN } from './karst_pillars.js';
 import { chainCompile } from '../run/atmos.js';
+import { carvedMaterial, postGeo, panelGeo, cPostGeo, cRailGeo, lanternGeo, railRun, instanced, mergeParts } from './karst_kit.js';
 import { karstFloor } from './karst_terrain.js';
 
 const merge = (list) => { const out = []; for (const g of [...list].sort((a, b) => a.s0 - b.s0)) { const p = out[out.length - 1]; if (p && g.s0 <= p.s1 + 1) p.s1 = Math.max(p.s1, g.s1); else out.push({ s0: g.s0, s1: g.s1, tag: g.tag }); } return out; };
@@ -40,27 +41,36 @@ export async function buildKarstBridges(level, A, ctx) {
   const iOf = (s) => Math.round(s / ds);
   const rwAt = (s) => tr.val('rw', s);
   const add = (geo, mat, name, cast = true) => { const m = new THREE.Mesh(geo, mat); m.name = name; m.castShadow = cast; m.receiveShadow = true; level.root.add(m); return m; };
-  const [stoneT, concT] = await Promise.all([A.loadTexSet('karst_stone'), A.loadTexSet('concrete')]);
-  const mStone = new THREE.MeshStandardMaterial({ map: stoneT.map, normalMap: stoneT.normalMap, roughnessMap: stoneT.armMap, aoMap: null, color: 0xd8d6d0, roughness: 1, metalness: 0, vertexColors: true, side: THREE.DoubleSide }); mStone.name = 'karst:stone';
-  mStone.normalScale.setScalar(1.5);
+  const [stoneT, concT, ashT, detT] = await Promise.all([A.loadTexSet('karst_stone', { aniso: 12 }), A.loadTexSet('concrete'), A.loadTexSet('karst_ashlar', { aniso: 12 }), A.loadTexSet('karst_rockd', { aniso: 12 })]);
+  // [karstv2] the arch's spandrels in coursed grey-green stone (castle_wall_varriation), the plinths, copings and curbs in
+  // dressed ashlar; both with the weathering below (and the drain spouts' stains on the spandrels)
+  const stoneMat = (T, name) => { const m = new THREE.MeshStandardMaterial({ map: T.map, normalMap: T.normalMap, roughnessMap: T.armMap, aoMap: null, color: 0xd8d6d0, roughness: 1, metalness: 0, vertexColors: true, side: THREE.DoubleSide }); m.name = name; m.normalScale.setScalar(1.5); return m; };
+  const mStone = stoneMat(stoneT, 'karst:stone'), mAsh = stoneMat(ashT, 'karst:ashlar');
+  // [karstv2] carved granite (balustrades, lanterns, spouts) and cast concrete (decks, piers, railings): world-space triplanar
+  const mCarved = carvedMaterial(detT, { name: 'karst:carved', tile: 1.4, tint: 0x6e706a });
+  const mCRail = carvedMaterial(concT, { name: 'karst:conc-rail', tile: 2.2, tint: 0x8a8984, mossK: 0.7, streakK: 1.2 });
   // [karst] weathering: dark rain stains running down from the coping and the joints, green algae and moss low on the faces
   // and on everything that faces up (the coping, the vault's crown, the ledges of the ring), lichen blotches, damp toward
   // the springings
-  chainCompile(mStone, (sh) => {
+  for (const mS of [mStone, mAsh]) chainCompile(mS, (sh) => {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vKW; varying vec3 vKN;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvKW = (modelMatrix * vec4(transformed, 1.0)).xyz; vKN = normalize(mat3(modelMatrix) * objectNormal);');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vKW; varying vec3 vKN;\n' + KN)
+    sh.uniforms.uKSpout = mS.userData.spout || (mS.userData.spout = { value: 0 }); sh.uniforms.uKSpoutOn = { value: mS === mStone ? 1 : 0 };
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vKW; varying vec3 vKN; uniform float uKSpout, uKSpoutOn;\n' + KN)
       .replace('#include <map_fragment>', `#include <map_fragment>
         { vec3 n = normalize(vKN); float h = dot(vKW.xz, vec2(0.7, 0.7));
           float streak = kF(vec2(h * 0.9 + vKW.y * 0.02, vKW.y * 0.035)) * (1.0 - abs(n.y));
           diffuseColor.rgb *= mix(1.0, 0.45, smoothstep(0.52, 0.8, streak));
+          // [karstv2] the drain spouts (every 8 m of road, karst_bridges.js) each leave a black-green stain down the face
+          { float sp = mod(vMapUv.x * 4.2 + 4.0, 8.0) - 4.0, sw = exp(-sp * sp / (0.09 + 0.02 * kF(vKW.xz + vKW.y * 0.3))) * step(0.3, 1.0 - abs(n.y));
+            diffuseColor.rgb *= 1.0 - 0.6 * sw * smoothstep(0.35, 0.6, kF(vec2(sp * 3.0, vKW.y * 0.12)) + 0.3) * (1.0 - smoothstep(4.0, 26.0, uKSpout - vKW.y)) * uKSpoutOn; }
           float moss = clamp(smoothstep(0.35, 0.8, n.y) * 0.9 + (1.0 - abs(n.y)) * smoothstep(0.55, 0.85, kF(vKW.xz * 0.2 + vKW.y * 0.15)) * 0.7, 0.0, 1.0);
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.16, 0.22, 0.07) * (0.7 + 0.6 * kF(vKW.xz * 1.3 + vKW.y)), moss * 0.85);
           float lich = smoothstep(0.62, 0.72, kF(vKW.xz * 0.9 + vKW.y * 0.8 + 11.0));
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.55, 0.56, 0.5), lich * 0.4);
           diffuseColor.rgb *= 0.78; }`);
-  }, 'karst-stone');
-  const mConc = new THREE.MeshStandardMaterial({ map: concT.map, normalMap: concT.normalMap, roughnessMap: concT.armMap, color: 0xc4c4bc, roughness: 1, metalness: 0, vertexColors: true, side: THREE.DoubleSide }); mConc.name = 'karst:concrete';
+  }, 'karst-stone-v2');
+  const mConc = carvedMaterial(concT, { name: 'karst:concrete', tile: 3.2, tint: 0x7e7e78, mossK: 0.8, streakK: 1.3, vertexColors: true }); mConc.side = THREE.DoubleSide;   // [karstv2] triplanar: the piers' and decks' concrete no longer stretched over a 300 m box
   const mSteel = new THREE.MeshStandardMaterial({ color: 0x5d6266, roughness: 0.5, metalness: 0.7 }); mSteel.name = 'karst:steel';
   const mPaint = new THREE.MeshStandardMaterial({ color: 0xd8d4c4, roughness: 0.55, metalness: 0.3 }); mPaint.name = 'karst:rail-paint';
   const boxes = [];   // [x, y, z, sx, sy, sz, yaw, mat]
@@ -76,18 +86,24 @@ export async function buildKarstBridges(level, A, ctx) {
     const ein = (s) => rwAt(s) + 0.25, eout = (s) => ein(s) + 0.55, PH = 0.95;
     const sa = sA - 10, sb = (gate ? gate.s0 : sB) + 2;
     const grime = (y, yr) => 0.62 + 0.38 * ss(yr - 60, yr - 4, y);
-    const faces = [];
+    const faces = [], vfaces = [], plinth = [];
     for (const sd of [-1, 1]) {
-      // spandrel face: from under the coping down to the vault (or deep into the rock past the springings)
-      faces.push(face((s) => { const yr = yD(s), e = eout(s), y0 = Math.max(yI(s), ySpring - 40), top = [sd * e, yr + 0.72, 0.9], bot = [sd * e, y0, grime(y0, yr)]; return sd < 0 ? [top, bot] : [bot, top]; }, 'y'));
-      // the ring of voussoirs standing 15 cm proud of the face along the vault
-      faces.push(face((s) => { const u = (s - sm) / (L / 2); if (Math.abs(u) > 0.995) return null; const y = yI(s), e = eout(s) + 0.16, sh = 0.78; const r = [[sd * (e - 0.16), y + 2.1, sh], [sd * e, y + 2.0, sh], [sd * e, y - 0.02, sh * 0.8], [sd * (e - 0.16), y - 0.02, sh * 0.7]]; return sd < 0 ? r : r.reverse(); }, 'y'));
-      // parapet: outer face, coping, inner face
-      faces.push(face((s) => { const yr = yD(s), a = ein(s), b = eout(s); const r = [[sd * b, yr + 0.72, 0.85], [sd * (b + 0.08), yr + 0.8, 0.9], [sd * (b + 0.06), yr + PH, 1], [sd * (a - 0.06), yr + PH, 1], [sd * (a - 0.04), yr + PH - 0.12, 0.95], [sd * a, yr + PH - 0.16, 0.92], [sd * a, yr - 0.04, 0.72]]; return sd < 0 ? r.reverse() : r; }, 'y'));
+      // spandrel face: from under the string course down to the vault (or deep into the rock past the springings)
+      faces.push(face((s) => { const yr = yD(s), e = eout(s), y0 = Math.max(yI(s), ySpring - 40), top = [sd * e, yr - 0.3, 0.9], bot = [sd * e, y0, grime(y0, yr)]; return sd < 0 ? [top, bot] : [bot, top]; }, 'y'));
+      // [karstv2] the ring of voussoirs standing 20 cm proud of the face along the vault, 2.3 m deep (its joints drawn by
+      // the voussoir material at equal angles round the ellipse, the keystone at the crown)
+      vfaces.push(face((s) => { const u = (s - sm) / (L / 2); if (Math.abs(u) > 0.995) return null; const y = yI(s), e = eout(s) + 0.2, sh = 0.85; const r = [[sd * (e - 0.2), y + 2.4, sh], [sd * (e - 0.02), y + 2.36, sh], [sd * e, y + 2.25, sh], [sd * e, y - 0.02, sh * 0.85], [sd * (e - 0.2), y - 0.02, sh * 0.75]]; return sd < 0 ? r : r.reverse(); }, 'y'));
+      // [karstv2] a string course at deck level (projecting 12 cm), the ashlar plinth the balustrade stands on; its inner
+      // face (ein) is the wall
+      plinth.push(face((s) => { const yr = yD(s), a = ein(s), b = eout(s); const r = [[sd * b, yr - 0.32, 0.8], [sd * (b + 0.12), yr - 0.29, 0.85], [sd * (b + 0.12), yr - 0.07, 0.95], [sd * b, yr - 0.04, 0.9], [sd * b, yr + 0.24, 0.95], [sd * (b - 0.03), yr + 0.27, 1], [sd * (a + 0.03), yr + 0.27, 1], [sd * a, yr + 0.24, 0.95], [sd * a, yr - 0.04, 0.72]]; return sd < 0 ? r.reverse() : r; }, 'y'));
     }
-    // the vault's underside, across between the faces
-    faces.push(face((s) => { const u = (s - sm) / (L / 2); if (Math.abs(u) > 0.995) return null; const y = yI(s), e = eout(s), sh = 0.55; return [[-e, y, sh], [0, y + 0.05, sh * 0.9], [e, y, sh]]; }));
+    // the vault's underside (the soffit), across between the faces
+    vfaces.push(face((s) => { const u = (s - sm) / (L / 2); if (Math.abs(u) > 0.995) return null; const y = yI(s), e = eout(s), sh = 0.6; return [[-e, y, sh], [-e * 0.5, y + 0.03, sh * 0.85], [0, y + 0.05, sh * 0.8], [e * 0.5, y + 0.03, sh * 0.85], [e, y, sh]]; }));
     add(sweepFaces(tr, sa, sb, 1, faces, 1 / 4.2), mStone, 'karst:arch');
+    mStone.userData.spout = mStone.userData.spout || { value: 0 }; mStone.userData.spout.value = yD(sm) - 0.45;
+    const mVouss = carvedMaterial(detT, { name: 'karst:voussoir', tile: 1.3, tint: 0x8c8d86, mossK: 0.8, vouss: { sm, half: L / 2, rise, ySpring, uvS: 1 / 4.2, n: 170 } });
+    { const vg = sweepFaces(tr, sa, sb, 1, vfaces, 1 / 4.2); vg.setAttribute('kUv', vg.attributes.uv); add(vg, mVouss, 'karst:arch-ring'); }
+    add(sweepFaces(tr, sa, sb, 1, plinth, 1 / 2.4), mAsh, 'karst:arch-plinth');
     // the springing on the mountain side grows out of a rock buttress (the far one lands on the gate pillar)
     { const p = pose(sA - 6, 0), Gb = genome(55), yTb = yD(sA) - 3, yBb = floorAt(p.x, p.z) - 10, bc = columnGeo(Gb, 13, yBb, yTb, 48, 1.8);
       add(bc.geo, ctx.mRock, 'karst:arch-buttress').position.set(p.x, 0, p.z); ctx.hero.push({ x: p.x, z: p.z, r: 24 }); ctx.heroColsX = { x: p.x, z: p.z, G: Gb, R: 13, y0: yBb + 30, yT: yTb - 6 }; }
@@ -97,7 +113,7 @@ export async function buildKarstBridges(level, A, ctx) {
       const h = tr.heading(s), ob = Math.atan2(Math.sin(h) * sd, -Math.cos(h) * sd);   // outward bearing (atan2(z, x) of the outward normal)
       const r1 = Math.sin(s * 12.9898 + sd * 78.233) * 43758.5453, u = r1 - Math.floor(r1), r2 = (Math.sin(s * 3.3 + sd) * 9137.1) % 1, v = Math.abs(r2);
       const y0 = Math.max(yI(s), ySpring), yr = yD(s);
-      if (u < 0.45) { const p = pose(s, sd * (eout(s) - 0.15)); ctx.archCling.push([p.x, yr + 0.78, p.z, ob, 1, 1.6 + v * 1.2, 1.3 + v * 0.4]); }   // ferns over the coping
+      if (u < 0.3) { const p = pose(s, sd * (eout(s) - 0.08)); ctx.archCling.push([p.x, yr + 0.22, p.z, ob, 1, 1.2 + v * 1.0, 1.4 + v * 0.4]); }   // ferns out of the plinth's outer edge, hanging over the string course ([karstv2] the balustrade stands on it)
       if (u > 0.6) { const y = y0 + 1 + v * (yr - y0 - 2), p = pose(s, sd * (eout(s) - 0.2)); ctx.archCling.push([p.x, y, p.z, ob, v < 0.6 ? 0 : 1, v < 0.6 ? 1.2 + v * 1.4 : 1.6 + v * 1.2, 0.4 + v * 0.5]); }
     }
     // the deck slab under the road between the parapets (covers the gap to the road's skirt)
@@ -116,8 +132,8 @@ export async function buildKarstBridges(level, A, ctx) {
     cap.computeVertexNormals(); add(cap, ctx.mCanopy, 'karst:gate-cap').position.set(c.x, 0, c.z);
     // parapets carried on across the top (low stone walls), the walls for the car
     const faces = [];
-    for (const sd of [-1, 1]) faces.push(face((s) => { const yr = tr.y(s), a = rwAt(s) + 0.25, b = a + 0.5, r = [[sd * b, yr - 0.6, 0.7], [sd * b, yr + 0.8, 0.9], [sd * a, yr + 0.8, 0.95], [sd * a, yr - 0.04, 0.7]]; return sd < 0 ? r.reverse() : r; }, 'y'));
-    add(sweepFaces(tr, gate.s0 - 2, gate.s1 + 1, 1, faces, 1 / 2.6), mStone, 'karst:gate-walls');
+    for (const sd of [-1, 1]) faces.push(face((s) => { const yr = tr.y(s), a = rwAt(s) + 0.25, b = a + 0.55, r = [[sd * b, yr - 0.6, 0.7], [sd * b, yr + 0.24, 0.9], [sd * (b - 0.03), yr + 0.27, 1], [sd * (a + 0.03), yr + 0.27, 1], [sd * a, yr + 0.24, 0.95], [sd * a, yr - 0.04, 0.7]]; return sd < 0 ? r.reverse() : r; }, 'y'));   // [karstv2] the ashlar plinth carried on over the gate (the balustrade on it)
+    add(sweepFaces(tr, gate.s0 - 2, gate.s1 + 1, 1, faces, 1 / 2.4), mAsh, 'karst:gate-walls');
     road.wallLine(Math.floor((gate.s0 - 2) / ds), Math.ceil((gate.s1 + 1) / ds) + 1, (i) => road.rw[i] + 0.25);   // [hitbox] to the walls' drawn ends: the line stopped a sample short (the needle's open edge after it drops the last segment) and the last 3.5 m of stone had no collider
     // the fins: two rock towers either side of the road, 24-36 m over it
     out.gate = { R, fins: [] };
@@ -133,7 +149,29 @@ export async function buildKarstBridges(level, A, ctx) {
     ctx.gate = { x: c.x, z: c.z, R, yT, yB, G, h, rim: col.rim, clear: (x, z) => Math.abs((x - c.x) * rx + (z - c.z) * rz) < rwAt(sm) + 2.2 };
   }
 
+  // ---------------------------------------------------------------- [karstv2] the stone balustrade, lanterns and spouts
+  // One run each side from the arch's mountain end over the gate: posts with lotus-bud caps every ~2 m, carved panels with
+  // a rounded hand rail between them, a stone lantern at each end of the bridge and at the gate's mouth (in place of a
+  // post); drain spouts every 8 m under the string course. All of it stands outside the wall line (the plinth's inner face).
+  if (arch) {
+    const s0 = arch.s0 - 8.5, s1 = gate ? gate.s1 - 0.2 : arch.s1 + 1, a = (s) => rwAt(s) + 0.25, posts = [], panels = [], lamps = [], spouts = [];
+    for (const sd of [-1, 1]) {
+      const run = railRun(tr, road, s0, s1, sd, a, (s) => tr.y(s), { step: 2.05, base: 0.27 }), N = run.stations.length;
+      const lampAt = new Set([1, N - 2]);   // (one post in from each end: inside the wall line's reach) if (gate) { let bi = 0, bd = 1e9; run.stations.forEach((st, i) => { const d = Math.abs(st[4] - gate.s0); if (d < bd) { bd = d; bi = i; } }); lampAt.add(bi); }
+      run.post.forEach((m, i) => { if (!lampAt.has(i)) posts.push(m); });
+      panels.push(...run.panel);
+      for (const i of lampAt) { const [, , , h, s] = run.stations[i], p = pose(s, sd * (a(s) + 0.33)); lamps.push(new THREE.Matrix4().compose(new THREE.Vector3(p.x, tr.y(s) + 0.27, p.z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), h), new THREE.Vector3(1, 1, 1))); }
+      for (let s = Math.ceil(arch.s0 / 8) * 8; s < arch.s1; s += 8) { const p = pose(s, sd * (rwAt(s) + 0.25 + 0.55 + 0.12 + 0.16)); spouts.push(new THREE.Matrix4().compose(new THREE.Vector3(p.x, tr.y(s) - 0.42, p.z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), tr.heading(s)), new THREE.Vector3(1, 1, 1))); }
+    }
+    instanced(level, postGeo(), mCarved, posts, 'karst:balustrade-post');
+    instanced(level, panelGeo(), mCarved, panels, 'karst:balustrade-panel');
+    instanced(level, lanternGeo(), mCarved, lamps, 'karst:lantern');
+    instanced(level, mergeParts([new THREE.BoxGeometry(0.42, 0.07, 0.2).translate(0, -0.045, 0), new THREE.BoxGeometry(0.42, 0.09, 0.05).translate(0, 0.035, -0.075), new THREE.BoxGeometry(0.42, 0.09, 0.05).translate(0, 0.035, 0.075)]), mCarved, spouts, 'karst:spout', false);   // a stone channel (a trough), across the face
+    out.balustrade = { posts: posts.length, panels: panels.length, lanterns: lamps.length, spouts: spouts.length };
+  }
+
   // ---------------------------------------------------------------- concrete decks: the Needle, the Cloud Viaduct, the Sky Bridge
+  const crail = { post: [], rail: [] };
   const deck = (R0, name, { lip = false, rails = false, depth = 1.8, pierEvery = 46, archRibs = false } = {}) => {
     const sa = R0.s0 - 4, sb = R0.s1 + 4, e = (s) => rwAt(s) + (rails ? 0.55 : 0.18);
     const faces = [face((s) => { const y = tr.y(s), E = e(s), r = [[-E, y - 0.04, 0.8], [-E, y - 0.45, 0.75], [-E + 0.25, y - depth, 0.6], [E - 0.25, y - depth, 0.6], [E, y - 0.45, 0.75], [E, y - 0.04, 0.8]]; return r; })];
@@ -149,11 +187,16 @@ export async function buildKarstBridges(level, A, ctx) {
       for (let y = yTop - 60; y > yB + 30; y -= 70) box(c.x, y, c.z, 2 * rwAt(s) - 1.4, 1.4, 1.2, c.h, mConc);   // tie beams
       np++;
     }
-    if (rails) {   // steel railings: posts every 2 m, three rails; the inner face is the wall
-      for (const sd of [-1, 1]) for (const [y0, hh] of [[1.02, 0.1], [0.66, 0.07], [0.32, 0.07]]) {
-        add(sweepFaces(tr, sa, sb, 1, [face((s) => { const y = tr.y(s), t = sd * (rwAt(s) + 0.3), r = [[t - 0.05, y + y0], [t - 0.05, y + y0 + hh], [t + 0.05, y + y0 + hh], [t + 0.05, y + y0], [t - 0.05, y + y0]]; return sd < 0 ? r : r.reverse(); }, 'y')], 1), mPaint, name + '-rail', true);
+    if (rails) {   // [karstv2] a mountain-road concrete railing: a curb upstand (its inner face is the wall), square posts every ~2.3 m, two rails
+      const a = (s) => rwAt(s) + 0.24;
+      // not over the first / last metres a coil or a ledge shares with the deck: their outer edge is open (no wall there)
+      const cutNear = (s) => tr.tags.some((g) => (g.tag === 'spiral' || g.tag === 'wrap') && s > g.s0 - 7 && s < g.s1 + 7);
+      let ra = sa, rb = sb; while (ra < rb && cutNear(ra)) ra += 1; while (rb > ra && cutNear(rb)) rb -= 1;
+      for (const sd of [-1, 1]) {
+        add(sweepFaces(tr, ra, rb, 1, [face((s) => { const y = tr.y(s), A0 = a(s), r = [[sd * A0, y - 0.04, 0.8], [sd * A0, y + 0.27, 0.9], [sd * (A0 + 0.03), y + 0.3, 1], [sd * (A0 + 0.3), y + 0.3, 1], [sd * (A0 + 0.33), y + 0.27, 0.9], [sd * (A0 + 0.33), y - 0.5, 0.75]]; return sd < 0 ? r.reverse() : r; }, 'y')], 1 / 2.2), mCRail, name + '-curb', true);
+        const run = railRun(tr, road, ra, rb, sd, a, (s) => tr.y(s), { step: 2.3, base: 0.3, pw: 0.2, L0: 2.3 });
+        (crail.post).push(...run.post); crail.rail.push(...run.panel);
       }
-      for (let s = sa; s <= sb; s += 2) for (const sd of [-1, 1]) { const p = pose(s, sd * (rwAt(s) + 0.3)); box(p.x, tr.y(s) + 0.56, p.z, 0.08, 1.12, 0.08, tr.heading(s), mPaint); }
       road.wallLine(iOf(sa), iOf(sb), (i) => road.rw[i] + 0.24);
     } else {
       // open: no rail (railMode 'open'); the deck's flat top out to its edge is the ground, then the drop
@@ -163,9 +206,11 @@ export async function buildKarstBridges(level, A, ctx) {
     return { len: Math.round(sb - sa), piers: np };
   };
   // [karst] every deck of each kind (the course has two needles and two viaducts)
+  // ([karstv2] the concrete railings' parts collected over every deck, drawn as two instanced meshes below)
   out.needle = tags('needle').map((R0) => deck(R0, 'karst:needle', { lip: true, depth: 1.5, pierEvery: 52 }));
   out.viaduct = tags('viaduct').map((R0) => deck(R0, 'karst:viaduct', { rails: true, depth: 2.0, pierEvery: 44 }));
   out.sky = tags('sky').map((R0) => deck(R0, 'karst:sky', { rails: true, depth: 2.2, pierEvery: 60 }));
+  instanced(level, cPostGeo(0.82), mCRail, crail.post, 'karst:rail-post'); instanced(level, cRailGeo(2.3), mCRail, crail.rail, 'karst:rail-bars');
 
   // ---------------------------------------------------------------- the coil's and the ledge's edges
   // inside: the rock wall (karst_pillars.js cuts it at rw + curbW); outside: a low stone curb on the coil's first and last

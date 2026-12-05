@@ -55,7 +55,7 @@ export const ATMOS_GLSL = /* glsl */`
     if (B.x <= 0.0) return 0.0;
     float y0 = cam.y, y1 = cam.y + rd.y * dist, dy = y1 - y0, h = B.z;
     // banks: the noise where the ray is nearest the band's centre (two octaves, drifting)
-    float k = abs(dy) < 0.5 ? 0.5 : clamp((B.y - y0) / dy, 0.0, 1.0);
+    float k = clamp(0.5 + ((B.y - y0) - 0.5 * dy) * dy / (dy * dy + h * h * 0.25), 0.0, 1.0);   // [karstv2] continuous across the horizon (the switch at |dy| 0.5 drew a hard line at eye level)
     vec2 q = (cam.xz + rd.xz * dist * k + uAtBandW.xy) * uAtBandW.z;
     float n = atBN(q) * 0.65 + atBN(q * 2.7 + 5.3) * 0.35;
     // [karstv2] the band's centre heaves up and down over the land (uAtBandW.w m): no flat cloud floor seen edge-on
