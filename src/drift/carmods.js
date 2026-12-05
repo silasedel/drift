@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 // [career] wheel models (public/drift/parts): the Southline "Rim 1" five-spoke (dev/rim_export.py: subdivision 1, 12.4k
-// tris, axle along +Y, 1.79 m across x 0.758 m deep in its own units). Loaded on first use; dressCar fits it into each wheel.
+// tris, axle along glTF Z, 1.79 m across x 0.758 m deep in its own units). Loaded on first use; dressCar fits it into each wheel.
 const RIM_MODELS = { '5spoke': { file: 'rim_5spoke.glb', dia: 1.7895, depth: 0.7579 } };
 const RIM_GEO = {}, RIM_P = {};
 const PARTS_BASE = ((import.meta.env && import.meta.env.BASE_URL) || './') + 'drift/parts/';
@@ -17,7 +17,7 @@ export function loadRim(kind) {
   if (RIM_GEO[kind]) return Promise.resolve(RIM_GEO[kind]);
   return RIM_P[kind] || (RIM_P[kind] = new GLTFLoader().loadAsync(PARTS_BASE + M.file).then((g) => {
     let geo = null; g.scene.traverse((o) => { if (o.isMesh && !geo) { geo = o.geometry; o.updateWorldMatrix(true, false); geo.applyMatrix4(o.matrixWorld); } });
-    if (geo) { geo.rotateZ(-Math.PI / 2); geo.computeBoundingBox(); }   // axle +Y -> +X (the car's axle)
+    if (geo) { geo.rotateY(Math.PI / 2); geo.computeBoundingBox(); }   // axle +Z (Blender's Y) -> +X (the car's axle); the spokes sit toward its -Z face
     return (RIM_GEO[kind] = geo);
   }).catch((e) => { console.warn('[career] rim', e); return null; }));
 }
@@ -235,11 +235,15 @@ function setRims(model, rim, kind) {
       w.updateWorldMatrix(true, true); _wm.copy(w.matrixWorld).invert(); const box = new THREE.Box3();
       for (const o of rims) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); _bb.copy(o.geometry.boundingBox).applyMatrix4(new THREE.Matrix4().multiplyMatrices(_wm, o.matrixWorld)); box.union(_bb); }
       const sz = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3()), M = RIM_MODELS[kind];
-      const dia = Math.max(sz.y, sz.z) * 0.98, depth = Math.max(0.12, sz.x * 0.92);
+      const dia = Math.max(sz.y, sz.z) * 0.98, depth = Math.max(0.07, sz.x * 0.5);   // the model's spokes sit mid-barrel: a shallow barrel, pushed out to the old rim's face, puts them near the face
       const mat = new THREE.MeshPhysicalMaterial({ name: 'rim:mod', color: (rim && rim[0]) || '#d8dadd', metalness: rim ? rim[1] : 1, roughness: rim ? rim[2] : 0.08, clearcoat: 0.6, clearcoatRoughness: 0.08, side: THREE.DoubleSide });
       const m = new THREE.Mesh(geo, mat); m.name = 'mod_rim'; m.userData._modRim = true; m.castShadow = true; m.receiveShadow = true;
-      const out = (model.hubs && model.hubs[i] ? Math.sign(model.hubs[i].position.x) : (i % 2 ? 1 : -1)) || 1;   // spokes face outward on both sides
-      m.scale.set(-depth / M.depth * out, dia / M.dia, dia / M.dia);   // (the model's spoke face is at its -Y end) m.position.copy(c);
+      // spokes face outward on both sides: the side of the car, and whether this wheel node's own X axis points along the car's
+      // (a front wheel's node can be turned 180 degrees in the GLB); the model's spoke face is at its -X end once turned
+      const side = (model.hubs && model.hubs[i] ? Math.sign(model.hubs[i].position.x) : (i % 2 ? 1 : -1)) || 1;
+      const ax = new THREE.Vector3(1, 0, 0).transformDirection(w.matrixWorld), rx = new THREE.Vector3(1, 0, 0).transformDirection(model.root.matrixWorld);
+      const out = side * (ax.dot(rx) < 0 ? -1 : 1);
+      m.scale.set(-depth / M.depth * out, dia / M.dia, dia / M.dia); m.position.copy(c); m.position.x += out * Math.max(0, sz.x * 0.47 - depth / 2);
       w.add(m); w.userData._rimNew.push(m);
       for (const o of rims) { o.userData._rimHidden0 = o.userData._rimHidden0 ?? o.visible; o.visible = false; }
       return;
@@ -271,7 +275,7 @@ export function dressCar(model, car, L = {}) {
   if (L.drop && F) {   // the gap between each fender lip and the top of its tire as drawn (the wheel meshes' own height, not the nominal radius)
     model.root.updateMatrixWorld(true); body.position.y = 0; body.updateMatrixWorld(true);
     const gap = Math.min(...F.arch.map((a, j) => { const w = model.wheels && model.wheels[j]; if (!w || a > 5) return 9; const top = new THREE.Box3().setFromObject(w).max.y; return body.localToWorld(_v.set(0, a, 0)).y - top; }));
-    drop = Math.max(0, Math.min(L.drop, (Number.isFinite(gap) ? gap : L.drop) - 0.006));
+    drop = Math.max(0, Math.min(L.drop, (Number.isFinite(gap) ? gap : L.drop) + 0.025));   // up to 2.5 cm of tuck: the tire top slips behind the fender lip, as on a stanced car
   }
   model.rideDrop = drop;
   if (body !== model.root) body.position.y = -drop;   // (CarFX re-sets it every frame: heave - rideDrop)
