@@ -149,7 +149,9 @@ export function ledgeGeo(G, R, y0, yT, seed, { detail = 0, rate = 1, max = 140 }
       const th0 = r() * TAU, run = 1 + Math.floor(r() * 4);   // a run of shrubs along the ledge
       for (let q = 0; q < run; q++) {
         const th = th0 + q * (0.05 + r() * 0.06), rr = natR(G, R, th, y, y0, yT), sz = 1.8 + r() * 3.6 * Math.min(1.3, dep + 0.3);
-        add(Math.cos(th) * (rr + sz * 0.1), y + sz * 0.3, Math.sin(th) * (rr + sz * 0.1), sz * (1.1 + r() * 0.8), sz * (0.45 + r() * 0.35), sz * (0.8 + r() * 0.5), th, 0.7 + 0.3 * r());
+        // [karst] a clump half sunk in the rock (no flat plates standing off the face), a smaller one hanging under it
+        const em = rr - sz * 0.35; add(Math.cos(th) * em, y + sz * 0.25, Math.sin(th) * em, sz * (0.55 + r() * 0.3), sz * (0.75 + r() * 0.4), sz * (0.55 + r() * 0.3), th, 0.62 + 0.3 * r());
+        if (r() < 0.6) { const s2 = sz * (0.45 + r() * 0.3), e2 = rr - s2 * 0.3; add(Math.cos(th + 0.02) * e2, y - s2 * 0.6, Math.sin(th + 0.02) * e2, s2 * 0.5, s2 * 1.1, s2 * 0.5, th, 0.5 + 0.25 * r()); }
       }
     }
   }

@@ -30,8 +30,8 @@ export async function dressKarst(level, A) {
     const yTop = tr.y(coil.s0) + 26, c0 = { x: tr.x((coil.s0 + coil.s1) / 2), z: tr.z((coil.s0 + coil.s1) / 2) };
     const P = cutPillar(level, { s0: coil.s0, s1: coil.s1, ext: 60, ceil: 6.2, yTop, yBase: floorAt(c0.x, c0.z) - 20, seed: 11 + k * 31, J: 200 });
     addMesh(P.geo, mRock, 'karst:coil');
-    const cap = addMesh(mergeGeos([capGeo(P.rim, yTop, 5 + k, { crown: 1.5, drape: 8, dome: 1, surf: (th, d) => natR(P.G, P.Rn, th, yTop - d, P.yBase, yTop) }), ledgeGeo(P.G, P.Rn, P.yBase, P.yTop - 40, 6 + k, { rate: 1.6, detail: 1, max: 320 })]), mCanopy, 'karst:coil-cap'); cap.position.set(P.C.x, 0, P.C.z);
-    hero.push({ x: P.C.x, z: P.C.z, r: P.Rn * 1.4 + 8 }); tops.push({ x: P.C.x, z: P.C.z, rim: P.rim, y: yTop + 1.2, dome: 1 });
+    const cap = addMesh(capGeo(P.rim, yTop, 5 + k, { crown: 1.5, drape: 8, dome: P.Rn * 0.22, surf: (th, d) => natR(P.G, P.Rn, th, yTop - d, P.yBase, yTop) }), mCanopy, 'karst:coil-cap'); cap.position.set(P.C.x, 0, P.C.z);
+    hero.push({ x: P.C.x, z: P.C.z, r: P.Rn * 1.4 + 8 }); tops.push({ x: P.C.x, z: P.C.z, rim: P.rim, y: yTop + 1.2, dome: P.Rn * 0.22, R: P.Rn * 0.64, dense: true });
     (stats.coils || (stats.coils = [])).push({ R: +P.Rc.toFixed(1), pitch: +P.P.toFixed(2), tris: P.geo.index.count / 3 });
     level.karstCuts.push({ R: coil, P, curb: [[0, 0.28], [0.74, 1]] }); heroCols.push({ x: P.C.x, z: P.C.z, G: P.G, R: P.Rn, y0: P.yBase + 40, yT: P.yTop, seed: 61 + k, n: 140 });
   });
@@ -39,8 +39,8 @@ export async function dressKarst(level, A) {
     const yR = tr.y(wrap.s0), yTop = yR + 34, c0 = { x: tr.x((wrap.s0 + wrap.s1) / 2), z: tr.z((wrap.s0 + wrap.s1) / 2) };
     const P = cutPillar(level, { s0: wrap.s0, s1: wrap.s1, ext: 70, ceil: 0, P: 60, yTop, yBase: floorAt(c0.x, c0.z) - 20, seed: 23 + k * 29, J: 180 });
     addMesh(P.geo, mRock, 'karst:wrap');
-    const cap = addMesh(mergeGeos([capGeo(P.rim, yTop, 9 + k, { crown: 1.5, drape: 8, dome: 1, surf: (th, d) => natR(P.G, P.Rn, th, yTop - d, P.yBase, yTop) }), ledgeGeo(P.G, P.Rn, P.yBase, P.yTop - 40, 8 + k, { rate: 1.6, detail: 1, max: 320 })]), mCanopy, 'karst:wrap-cap'); cap.position.set(P.C.x, 0, P.C.z);
-    hero.push({ x: P.C.x, z: P.C.z, r: P.Rn * 1.4 + 8 }); tops.push({ x: P.C.x, z: P.C.z, rim: P.rim, y: yTop + 1.2, dome: 1 });
+    const cap = addMesh(capGeo(P.rim, yTop, 9 + k, { crown: 1.5, drape: 8, dome: P.Rn * 0.22, surf: (th, d) => natR(P.G, P.Rn, th, yTop - d, P.yBase, yTop) }), mCanopy, 'karst:wrap-cap'); cap.position.set(P.C.x, 0, P.C.z);
+    hero.push({ x: P.C.x, z: P.C.z, r: P.Rn * 1.4 + 8 }); tops.push({ x: P.C.x, z: P.C.z, rim: P.rim, y: yTop + 1.2, dome: P.Rn * 0.22, R: P.Rn * 0.64, dense: true });
     (stats.wraps || (stats.wraps = [])).push({ R: +P.Rc.toFixed(1), tris: P.geo.index.count / 3 });
     level.karstCuts.push({ R: wrap, P, curb: [] }); heroCols.push({ x: P.C.x, z: P.C.z, G: P.G, R: P.Rn, y0: P.yBase + 40, yT: P.yTop, seed: 81 + k, n: 120 });
   });
@@ -56,11 +56,11 @@ export async function dressKarst(level, A) {
   {
     const R2 = rng(77), kinds = [['oak', 0.8, 1.2], ['oak_big', 0.6, 0.9], ['oak', 0.6, 1.0], ['pine_c', 0.7, 1.1], ['oak_big', 0.5, 0.75]], lists = new Map(), bush = [];
     for (const tp of tops) {
-      const Rm = tp.rim.reduce((a, q) => a + q[1], 0) / tp.rim.length, n = Math.round(Rm * Rm / 9);
+      const Rm = tp.R || tp.rim.reduce((a, q) => a + q[1], 0) / tp.rim.length, n = Math.round(Rm * Rm / (tp.dense ? 3.2 : 9));   // the road's pillars: a dense forest over the whole domed top
       for (let k = 0; k < n * 3 && (lists.size ? [...lists.values()].reduce((a, l) => a + l.length, 0) : 0) < 1400; k++) {
-        const a = R2() * Math.PI * 2, j = Math.floor(a / (Math.PI * 2) * tp.rim.length) % tp.rim.length, d = Math.sqrt(R2()) * (tp.rim[j][1] - 2.2), x = tp.x + Math.cos(a) * d, z = tp.z + Math.sin(a) * d;
+        const a = R2() * Math.PI * 2, j = Math.floor(a / (Math.PI * 2) * tp.rim.length) % tp.rim.length, d = Math.sqrt(R2()) * ((tp.R || tp.rim[j][1]) - 2.2), x = tp.x + Math.cos(a) * d, z = tp.z + Math.sin(a) * d;
         if (tp.clear && tp.clear(x, z)) continue;
-        if (R2() < 0.45) { const rf = Math.hypot(x - tp.x, z - tp.z) / Math.max(1, Rm); bush.push([x, tp.y - 0.4 + (tp.dome || 0) * (1 - rf * rf), z, R2() * 6.28, 0.9 + R2() * 1.2]); continue; }
+        if (R2() < (tp.dense ? 0.3 : 0.45)) { const rf = Math.hypot(x - tp.x, z - tp.z) / Math.max(1, Rm); bush.push([x, tp.y - 0.4 + (tp.dome || 0) * (1 - rf * rf), z, R2() * 6.28, 0.9 + R2() * 1.2]); continue; }
         const [name, lo, hi] = kinds[Math.floor(R2() * kinds.length)]; if (!lists.has(name)) lists.set(name, []);
         const rf = Math.hypot(x - tp.x, z - tp.z) / Math.max(1, Rm); lists.get(name).push([x, tp.y - 0.6 + (tp.dome || 0) * (1 - rf * rf), z, R2() * 6.28, lo + R2() * (hi - lo)]);
       }
@@ -156,7 +156,7 @@ export async function dressKarst(level, A) {
       for (const sp of spots[q.v]) { tmp.set(sp[0], sp[1], sp[2]).applyMatrix4(g.mats[i]); const k = Math.floor(RT() * kinds.length), K = kinds[k]; lists[k].push([tmp.x, tmp.y - 0.5, tmp.z, RT() * 6.28, K[1] + RT() * (K[2] - K[1])]); }
     });
     stats.crownTrees = 0;
-    for (let k = 0; k < kinds.length; k++) if (lists[k].length) stats.crownTrees += await instProp(level, A, kinds[k][0], lists[k], { chunk: true, far: Math.round(1300 * LK), lodDist: Math.round(170 * LK), cast: false }).catch(() => 0);
+    for (let k = 0; k < kinds.length; k++) if (lists[k].length) stats.crownTrees += await instProp(level, A, kinds[k][0], lists[k], { chunk: true, far: Math.round((LK < 0.9 ? 820 : 1300) * LK), lodDist: Math.round(150 * LK), cast: false }).catch(() => 0);
   }
   // ---------------------------------------------------------------- plants rooted in every ledge and cleft
   {
