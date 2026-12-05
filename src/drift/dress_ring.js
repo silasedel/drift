@@ -815,7 +815,7 @@ export async function dressRing(level, A, put, at, rng) {
         const g3 = gridGeo(1, levels.length - 1, (u, v, i, j) => { const h = Math.max(6, levels[j]), st = RAD / (RAD - h), w = (u - 0.5) * 1.4; return [S.x + (c * r - s * w) * st, Y0 + h, S.z + s * r + c * w, c, 0, s, u, v, CY[0], CY[1], CY[2]]; });
         add(g3, glow, 'ring:spokelight');
       }
-      const foot = new Part(); for (let q = 0; q < 24; q++) { const a = q * TAU / 24, r = S.r * 1.25; foot.box('glow', Math.cos(a) * r - 0.4, 0.5, Math.sin(a) * r - 0.4, Math.cos(a) * r + 0.4, 0.8, Math.sin(a) * r + 0.4, { col: AM, skip: '-y' }); }
+      const foot = new Part(); for (let q = 0; q < 24; q++) { const a = q * TAU / 24, r = S.r + 2; foot.box('glow', Math.cos(a) * r - 0.4, 0.5, Math.sin(a) * r - 0.4, Math.cos(a) * r + 0.4, 0.8, Math.sin(a) * r + 0.4, { col: AM, skip: '-y' }); }
       W.emit(foot, frame(S.x, Y0, S.z, 1, 0));
     }
   }
@@ -939,7 +939,7 @@ export async function dressRing(level, A, put, at, rng) {
   // the planet, a gas giant hanging in the window; follows the camera, turns with the sky
   buildPlanet2(level);
   patchScene(sc);
-  level.ringStats = { spokes: spokes.map((S) => [S.x.toFixed(0), S.z.toFixed(0), S.r.toFixed(1), S.hair]), towers: towerSpots.length, trees: trees.length, tanks: tankSpots.length, draws: W.draws };
+  level.ringStats = { bulks: bulks.map((b) => [b.x.toFixed(0), (b.s - road.sLine).toFixed(0)]), spokes: spokes.map((S) => [S.x.toFixed(0), S.z.toFixed(0), S.r.toFixed(1), S.hair]), towers: towerSpots.length, trees: trees.length, tanks: tankSpots.length, draws: W.draws };
 }
 
 // [ring2] clean painted deck plates, one tile = 4 x 4 plates: soft tone steps between plates, recessed seams (normal map),

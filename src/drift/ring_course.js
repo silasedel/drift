@@ -21,12 +21,12 @@ export const RING_SEGS = course([
   S(150, { tag: 'bulkA' }),                                                       // BULKHEAD A: the tunnel through the frame
   A(60, -50, { tag: 'habitat' }), A(55, 100), A(60, -50),                         // 18-20 Main Street: S-bend between the towers
   S(240), A(34, -88), S(70), A(34, 88),                                           // 21-22 The Square: two square corners round the plaza
-  S(160), A(80, 55), S(60), A(75, -55),                                            // 23-24 Arcade
+  S(180), A(80, 55), S(60), A(75, -55),                                            // 23-24 Arcade
   S(70), A(38, 90), S(30), A(40, -90),                                            // 25-26 Tower Row: across the block and on
   S(120),
   A(200, -5, { tag: 'deck' }), S(160, { g: 5 }), A(160, 35, { g: 0 }),            // 27 the ramp onto the mezzanine
-  S(150), A(110, -65), S(40), A(110, 35), S(100), S(40, { g: -2 }),                 // 28-29 SKYWAY: the fast sweepers on the deck
-  S(160, { g: -5 }), S(110, { g: 0 }),                                          // down off the deck
+  S(150), A(110, -65), S(40), A(110, 35), S(100), S(40, { g: -2.5 }),                 // 28-29 SKYWAY: the fast sweepers on the deck
+  S(140, { g: -5 }), S(110, { g: 0 }),                                          // down off the deck
   S(80), A(42, -115, { tag: 'spoke2' }), A(34, 230, { rw: 5.6 }), A(42, -115, { rw: 5 }),   // 30-32 THE OMEGA: in left, 230 deg right round the second spoke's foot, out left
   S(110), A(90, -30), A(90, 30), S(60),
   S(150, { tag: 'bulkB' }),                                                       // BULKHEAD B
