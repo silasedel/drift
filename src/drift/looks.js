@@ -257,6 +257,7 @@ for (const k in SHADE) if (LOOKS[k]) Object.assign(LOOKS[k], SHADE[k]);
 // more contrast so the walls model instead of glowing
 const POLISH_GRADE = {
   valley: { saturation: 0.96, vibrance: 0.08, contrast: 1.1 },
+  redrock: { saturation: 0.95, vibrance: 0.08, contrast: 1.2 },
 };
 for (const k in POLISH_GRADE) if (LOOKS[k]) Object.assign(LOOKS[k], POLISH_GRADE[k]);
 // [highland] Highland Pass: a moody autumn afternoon in the West Highlands. A heavy slate cloud deck torn open round the sun
