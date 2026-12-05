@@ -190,6 +190,6 @@ markings and textures (`tools/driver/racer_build.py`); the formula car's driver 
 
 All CC0 from Poly Haven (polyhaven.com), downloaded Dec 5 2026; build scripts in `tools/env/scripts`.
 - Ground layers `red_earth`, `red_dust`, `gold_grass` (`build_outback_tex.py`): red_laterite_soil_stones, red_sand, aerial_grass_rock, recoloured.
-- Gum trees `gum_a`, `gum_b`, `gum_c`: procedural (`bl_gum_trees.py`); bark from bark_bluegum, recoloured; leaf sprays painted by `build_outback_tex.py`.
+- Gum trees `gum_a`, `gum_b`, `gum_c` and the dead stag `gum_dead`: procedural (`bl_gum_trees.py`); bark from bark_bluegum, recoloured; leaf sprays painted by `build_outback_tex.py`.
 - Rocks and logs `koora_outcrop`, `koora_boulder`, `koora_slab`, `koora_log` (`bl_outback_rocks.py`): namaqualand_cliff_02, namaqualand_boulder_04, namaqualand_boulder_02, dead_tree_trunk_02, decimated.
 - Sky `public/drift/art/sky_outback.jpg`: qwantani_late_afternoon_puresky (tonemapped JPG), sun moved to the centre column.

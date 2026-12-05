@@ -71,6 +71,9 @@ delivered:
   `dress_outback.js`). Medal targets are scaled from the drift bot's ratio against Skyreach; `lapRef` (reference lap
   times for lap-paid circuits) is estimated from the tidy-driver rig. Gum trees are procedural (`bl_gum_trees.py`): a
   real scanned eucalypt would look better close up if one turns up.
+  Refinement (Dec 5): a massif with drops beside the climb and descent, a summit and an escarpment over the top
+  (terrain.js side.flanks / side.peaks / rough channel), irregular woodland (dress.js F.patch, N.treeScale, N.lean, N.stag),
+  camps, spinifex. Not done from the review: painted run-off, crowds, a footbridge on the top section.
 
 ## Not built yet (the user's ideas)
 
