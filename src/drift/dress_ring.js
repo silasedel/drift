@@ -1008,7 +1008,7 @@ export async function dressRing(level, A, put, at, rng) {
   await ringInstances(level, root, 'navy_destroyer', shipList, {});
   // library models: low-rise blocks in the park, works buildings and water towers at the reactor
   { const byKind = {}; for (const [x, z, fr, name] of thin(libSpots, 8)) (byKind[name] || (byKind[name] = [])).push([x, Y0 - 0.05, z, R() < 0.5 ? 0 : Math.PI / 2, name === 'water_tower' ? 1.6 : name === 'factory_plant' ? 0.8 : 1]);
-    for (const name in byKind) await ringInstances(level, root, name, byKind[name], { glow: 0 }); }
+    for (const name in byKind) await ringInstances(level, root, name, byKind[name], { glow: 0, bucket: 1200 }); }
   // shuttle pads: a lit landing square, a hangar behind it, a turboprop shuttle on the pad
   { const pads = thin(padSpots, 30), hang = [], ships = [];
     for (const [x, z] of pads) {
@@ -1019,7 +1019,7 @@ export async function dressRing(level, A, put, at, rng) {
       W.emit(PD, frame(x, Y0, z, 1, 0));
       ships.push([x, Y0 + 0.05, z, h + R() * 0.6 - 0.3, 1]); hang.push([x - Math.cos(h) * 50, Y0 - 0.05, z, h + Math.PI / 2, 1]);
     }
-    await ringInstances(level, root, 'turboprop', ships, {}); await ringInstances(level, root, 'hangar_arch', hang, {}); level.ringPads = pads.length; }
+    await ringInstances(level, root, 'turboprop', ships, { cast: false }); await ringInstances(level, root, 'hangar_arch', hang, { cast: false }); level.ringPads = pads.length; }
   { const byKind = {}; for (const [x, z, fr, name] of thin(propTowers, 10)) (byKind[name] || (byKind[name] = [])).push([x, Y0 - 0.1, z, R() < 0.5 ? 0 : Math.PI / 2, 1]);   // the habitat's towers (photo-textured buildings)
     for (const name in byKind) await instProp(level, A, name, byKind[name], { glow: 0.09, glowColor: 0xffd8b0 }); level.ringTowers = Object.values(byKind).reduce((n, l) => n + l.length, 0); }
   // the habitat's trees stand in rows of tree pits: no tree inside another tower's footprint
@@ -1029,7 +1029,7 @@ export async function dressRing(level, A, put, at, rng) {
   { const mix = [['oak_big', 3, 1.1, 1.6], ['oak', 2, 1.0, 1.5], ['city_oak_b', 1.4, 1.2, 1.6], ['birch_autumn', 1, 1.0, 1.4], ['pine_a', 0.5, 0.8, 1.1]], tot = mix.reduce((a, m) => a + m[1], 0);
     let n = 0; for (const [x, z] of trees.slice(0, lite ? 260 : 900)) {
       let r = R() * tot, m = mix[0]; for (const q of mix) { r -= q[1]; if (r <= 0) { m = q; break; } }
-      tr.project(x, z, -1, _pr); if (await put(m[0], _pr.s, x, z, R() * TAU, rr(m[2], m[3]), { y: Y0 - 0.1, range: 700, back: 350, clear: 1, lodDist: 160 })) n++;
+      tr.project(x, z, -1, _pr); if (await put(m[0], _pr.s, x, z, R() * TAU, rr(m[2], m[3]), { y: Y0 - 0.1, range: 480, back: 240, clear: 1, lodDist: 120 })) n++;
       for (let k = 0, nb = R() < 0.5 ? 0 : 1 + (R() * 3 | 0); k < nb; k++) { const a = R() * TAU, d = 4 + R() * 4; await put(R() < 0.7 ? 'bush' : 'flower_bush', _pr.s, x + Math.cos(a) * d, z + Math.sin(a) * d, R() * TAU, rr(1.4, 2.4), { y: Y0 - 0.1, range: 250, back: 120, clear: 1, cast: false }); }
     }
     level.ringTrees = n; }
@@ -1038,7 +1038,7 @@ export async function dressRing(level, A, put, at, rng) {
   const rtg = []; for (const [x, z] of boxes) { const h = R() < 0.5 ? 0 : Math.PI / 2, ch = Math.cos(h), sh = Math.sin(h); rtg.push([x, Y0, z, h - Math.PI / 2, 1.3]); if (R() < 0.6) rtg.push([x + ch * 14, Y0, z + sh * 14, h - Math.PI / 2, 1.3]); const MK = new Part(); for (const [a0, a1, b0, b1] of [[-23, 23, -11, -10.6], [-23, 23, 10.6, 11], [-23, -22.6, -11, 11], [22.6, 23, -11, 11]]) MK.box('glow', a0, -0.125, b0, a1, -0.12, b1, { col: [0.7, 0.52, 0.08], skip: '-y' }); W.emit(MK, frame(x, Y0, z, ch, sh)); for (let row = -3; row <= 3; row++) for (let a = -3; a < 3; a++) for (let b = 0; b < 1 + (R() * 4 | 0); b++) clist.push([x + ch * a * 6.2 - sh * row * 2.6, Y0 + b * 2.6, z + sh * a * 6.2 + ch * row * 2.6, h + Math.PI / 2, 1]); }   // (a container's long side is its local z)
   const cKinds = ['container_a', 'container_b', 'container_q', 'container_qb'];
   if (rtg.length) await instProp(level, A, 'harbor_rtg', rtg, { chunk: true, far: 900 });   // rubber-tyred gantries straddling the stacks
-  await ringInstances(level, root, 'lamp_twin', lampSpots.map(([x, z]) => [x, Y0 - 0.1, z, Math.PI / 2, 1]), { cast: false });   // lamps along the park paths
+  await ringInstances(level, root, 'lamp_twin', lampSpots.map(([x, z]) => [x, Y0 - 0.1, z, Math.PI / 2, 1]), { cast: false, bucket: 1900 });   // lamps along the park paths
   for (let k = 0; k < cKinds.length; k++) await instProp(level, A, cKinds[k], clist.filter((_, i) => i % cKinds.length === k), { chunk: true, far: 600 });
 
   // ---------------------------------------------------------------- the start: lap board and pit buildings
@@ -1063,8 +1063,8 @@ export async function dressRing(level, A, put, at, rng) {
     train.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.frustumCulled = false; } });
     level.updaters.push((dt, t) => { train.position.set(X0 + ((t * 62) % P), Y0, ZM); });
   }
-  await ringInstances(level, root, 'strip_office', wallMods, { glow: 0.07, glowColor: 0xffd9b0, cast: false });
-  await ringInstances(level, root, 'grid_block', wallMods2, { glow: 0.05, glowColor: 0xffd9b0, cast: false }); await ringInstances(level, root, 'stepped_midrise', wallMods3, { glow: 0.05, glowColor: 0xffe0c0, cast: false });
+  await ringInstances(level, root, 'strip_office', wallMods, { glow: 0.07, glowColor: 0xffd9b0, cast: false, bucket: 1900 });
+  await ringInstances(level, root, 'grid_block', wallMods2, { glow: 0.05, glowColor: 0xffd9b0, cast: false, bucket: 1900 }); await ringInstances(level, root, 'stepped_midrise', wallMods3, { glow: 0.05, glowColor: 0xffe0c0, cast: false, bucket: 1900 });
   // the service roads: pipe bridges over them in the works, vans and pickups parked along them, benches along the park paths
   { const veh = [], vans = [], benches = [];
     for (const l of [-150, 150]) for (let x = X0 + 30; x < X0 + P; x += 40) {
