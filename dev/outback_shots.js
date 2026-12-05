@@ -24,4 +24,7 @@ if (want('ob_l_falls')) await look('ob_l_falls', 3010, 15, 5, 2900, 0, 6, 55);
 if (want('ob_m_plain')) await look('ob_m_plain', 2620, -8, 3, 300, 0, -20, 55);
 if (want('ob_n_stand')) await look('ob_n_stand', 40, 30, 10, 220, -10, 2, 55);
 if (want('ob_o_notch')) await look('ob_o_notch', 1700, 12, 7, 1810, 0, 10, 60);
+if (want('ob_p_massif')) await look('ob_p_massif', 120, 60, 30, 2750, 0, 90, 50);
+if (want('ob_q_descent')) await look('ob_q_descent', 3560, -3, 3.5, 3800, 8, 0, 60);
+if (want('ob_r_camp')) { const c = g.level.natOutback; await look('ob_r_camp', 2050, -30, 40, 2350, -60, 0, 55); }
 return out;
