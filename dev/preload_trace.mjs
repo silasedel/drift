@@ -38,6 +38,7 @@ try {
       if (n !== pr) { if (pr >= 0) { const nw = L.filter((x) => !P.seen.has(x)); P.progs.push([t, n - pr, dt, nw.map((x) => who(g, x)).join('|')]); } pr = n; if (L) P.seen = new Set(L); }
       requestAnimationFrame(loop);
     }; requestAnimationFrame(loop);
+    { const ce = console.error.bind(console); P.errs = []; console.error = (...a) => { try { const g = window.__game; P.errs.push([Math.round(performance.now()), g ? g.state : '-', String(a[0]).replace(/\s+/g, ' ').slice(0, 90)]); } catch (e) { /* */ } ce(...a); }; }
     try { new PerformanceObserver((l) => { for (const e of l.getEntries()) P.long.push([e.startTime, e.duration]); }).observe({ type: 'longtask', buffered: true }); } catch (e) { /* */ }
   });
   const t0 = Date.now();
@@ -66,7 +67,8 @@ try {
       const first = performance.now() - t;
       await new Promise((r) => setTimeout(r, 2500));
       const gaps = P.gaps.filter(([x]) => x > t && x < t + 2500).map(([, d]) => d);
-      return { first: Math.round(first), hitch: Math.round(Math.max(0, ...gaps)), long: gaps.filter((d) => d > 50).length, tl };
+      const pr = P.progs.filter(([x]) => x > t && x < t + 2500);
+      return { first: Math.round(first), hitch: Math.round(Math.max(0, ...gaps)), long: gaps.filter((d) => d > 50).length, tl, progs: pr.reduce((a, [, n]) => a + n, 0), nm: pr.map((x) => x[3]).join('|').slice(0, 300) };
     });
     log('garageOpen', open);
     const sw = await p.evaluate(async (n) => {
@@ -166,6 +168,12 @@ try {
         return { state: g.state, worst: Math.round(Math.max(0, ...gaps)), long: gaps.filter((d) => d > 50).length, progs: g.renderer.gl.info.programs.length - pr0, nm: P.progs.filter(([x]) => x > t).map((x) => x[3]).filter(Boolean).join('|').slice(0, 160) };
       });
       log('map_' + id, { load: r.load, ...d, results: res });
+      if (A.keys) log('keys_' + id, await p.evaluate((pat) => {   // --keys <pattern>: how the programs of one material differ (fields of the cache key)
+        const L = window.__game.renderer.gl.info.programs.filter((x) => String(x.cacheKey).includes(pat)).map((x) => String(x.cacheKey).split(','));
+        if (L.length < 2) return { n: L.length };
+        const n = Math.max(...L.map((x) => x.length)), diff = []; for (let i = 0; i < n; i++) { const v = new Set(L.map((x) => x[i])); if (v.size > 1) diff.push(i + ':' + [...v].join('/')); }
+        return { n: L.length, diff: diff.slice(0, 30) };
+      }, A.keys));
       await p.evaluate(() => { try { window.__game.toMenu(); } catch (e) { /* */ } });
       await p.waitForTimeout(2000);
     }
@@ -178,6 +186,7 @@ try {
     return by;
   });
   log('requestsByState', net);
+  log('errorsAt', await p.evaluate(() => window.__perf.errs.slice(0, 12)));
   const pf = await p.evaluate(() => (window.__prefetch ? { stats: window.__prefetch.stats(), duringRace: window.__prefetch.duringRace } : null));
   if (pf) log('prefetchEnd', pf);
 } finally { await b.close(); fs.rmSync(prof, { recursive: true, force: true }); console.log('ERRORS', errs.length); for (const e of errs.slice(0, 10)) console.log(' ', e); }
