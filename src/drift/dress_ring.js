@@ -624,6 +624,7 @@ function lapBoard(level) {
 import { BEND, setBend, patchScene } from './ringbend.js';
 import { instProp } from './dress_kit.js';
 import { planetUniforms, PLANET_VS, PLANET_FS } from './ring_planet.js';
+import { ringInstances } from './ring_models.js';
 
 const _pr = {};
 const SKY_SUN = new THREE.Vector3(0.06, 0.15, 0.987).normalize();     // the sun, fixed in space: close to the ring's axis, out past the open rim
@@ -691,7 +692,7 @@ export async function dressRing(level, A, put, at, rng) {
     try {
       const pm = level.pmrem || (level.pmrem = new THREE.PMREMGenerator(level.renderer.gl)), x = cam.position.x;
       BEND.x = x; BEND.w = 1;
-      const rt = pm.fromScene(sc, 0.02, 1, 6000, { size: 256, position: new THREE.Vector3(x, Y0 + 40, 0) });
+      const rt = pm.fromScene(sc, 0.02, 1, 6000, { size: 256, position: new THREE.Vector3(x, Y0 + 9, 0) });
       BEND.w = 0; if (envMine) envMine.dispose(); envMine = rt; sc.environment = rt.texture; level.ringEnv = (level.ringEnv || 0) + 1;
     } catch (e) { BEND.w = 0; envMine = { texture: sc.environment, dispose() {} }; console.warn('[ring2] interior environment capture failed', e); }
   });
@@ -735,7 +736,7 @@ export async function dressRing(level, A, put, at, rng) {
   const blink = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }); blink.name = 'ring:blink';
   const screen = new THREE.MeshBasicMaterial({ map: TX.chev, color: new THREE.Color(2.4, 2.4, 2.4), toneMapped: false }); screen.name = 'ring:screen';
   let pathM = null; try { pathM = macro(await A.texMaterial('gravel_pale', { vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), 0.2, 0.1); } catch (e) { pathM = floorM; }
-  const lampSpots = [];
+  const lampSpots = [], wallMods = [];
   const water = new THREE.MeshStandardMaterial({ color: 0x18242c, roughness: 0.03, metalness: 0.3, envMapIntensity: 2.2, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }); water.name = 'ring:water';
   const glass = new THREE.MeshStandardMaterial({ color: 0xa8c4e4, transparent: true, opacity: 0.07, roughness: 0.03, metalness: 0.4, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 0.7 }); glass.name = 'ring:glass';
   const LB = lapBoard(level), mats = { hull, dark: darkM, trim, glow, blink, screen, lap: LB.mat };
@@ -831,8 +832,10 @@ export async function dressRing(level, A, put, at, rng) {
     for (let k = 0; k < 3; k++) { const x = L0 + 8 + k * 17, y = 180 + (k % 2) * 8; bay.decal('louv', [x, y, 0.08], [x + 9, y, 0.08], [x + 9, y + 6, 0.08], [x, y + 6, 0.08], 0, 1.5, [0, 0, 1]); }
     for (let k = 0; k < 120; k++) {
       const x = X0 + k * rib;
+      if (k === 0) wallMods.length = 0;
       emitAt(T1[k % 4], x, Y0, ZW, 0, { tint: 0.9 + 0.2 * R() }); emitAt(T2[k % 2], x, Y0, ZW, 0); emitAt(T3, x, Y0, ZW, 0);
       emitAt(ribP, x, Y0, ZW, 0); emitAt(bay, x, Y0, ZW, 0);
+      for (const [lv, dz] of [[13, 8], [27, 6.5], [41, 5]]) wallMods.push([x + rib / 2 + (R() - 0.5) * 6, Y0 + lv, ZW + dz, Math.PI / 2 + (R() < 0.5 ? 0 : Math.PI), 1]);   // stacked office/home modules on the terraces
     }
     // the open rim: a parapet, then glass in a frame up to HG
     const HG = 150, mul = P / 240, rimP = new Part(), mulP = new Part();
@@ -952,7 +955,7 @@ export async function dressRing(level, A, put, at, rng) {
   const free = (x, z, foot, need = 6) => z - foot > ZW + 42 && z + foot < ZO - 10 && !inBulk(x, foot) && !nearSpoke(x, z, foot) && dTrack(x, z) > 8 + need + foot;
   const towerP = [], tankP = [];
   // habitat: towers of lit windows, low blocks, trees in planters
-  const towerSpots = [], treeSpots = [], tankSpots = [], craneSpots = [], boxSpots = [], propTowers = [];
+  const towerSpots = [], treeSpots = [], tankSpots = [], craneSpots = [], boxSpots = [], propTowers = [], libSpots = [], moundSpots = [], pondSpots = [], padSpots = [];
   const TOWERS = [['tower_glass', 61, 44], ['tower_ribbed', 70, 43], ['tower_slim', 67, 51], ['tower_dark', 68, 59], ['tower_blue', 60, 51], ['bld_off11', 56, 40], ['bld_off7', 43, 43], ['bld_off6', 32, 33], ['bld_hotel', 68, 45], ['bld_gridtower', 61, 97]];
   for (let x = X0; x < X0 + P; x += 9) {
     const zn = zoneOf(x);
@@ -960,11 +963,15 @@ export async function dressRing(level, A, put, at, rng) {
       const z = rr(ZW + 30, ZO - 20), r = R();
       if (zn === 'habitat' || zn === 'deck') {
         if (r < 0.06) { const T = TOWERS[Math.floor(R() * TOWERS.length)], fr = Math.hypot(T[1], T[2]) / 2; if (free(x, z, fr + 2, 4)) propTowers.push([x, z, fr, T[0]]); }
+        else if (r < 0.09) { const k = Math.floor(R() * 3); if (free(x, z, [22, 26, 21][k], 4)) libSpots.push([x, z, [22, 26, 21][k], ['grid_block', 'stepped_midrise', 'strip_office'][k]]); }   // low-rise blocks between the towers
+        else if (r < 0.1) { const rad = rr(20, 42); if (free(x, z, rad + 3, 6)) moundSpots.push([x, z, rad]); }
+        else if (r < 0.103) { if (free(x, z, 34, 8)) pondSpots.push([x, z, rr(22, 30)]); }
         else if (r < 0.62 && hash(Math.floor(x / 60) * 3.1 + Math.floor(z / 60) * 7.7) > 0.3) { if (free(x, z, 3, 2)) treeSpots.push([x, z]); }   // groves, not an orchard
       } else if (zn === 'reactor' || zn === 'misc') {
         if (r < 0.012) { if (free(x, z, 26, 6)) craneSpots.push([x, z, 26, 'cool']); }
         else if (r < 0.05) { const rad = rr(6, 14); if (free(x, z, rad + 2, 4)) tankSpots.push([x, z, rad]); }
-        else if (r < 0.06) { const w = rr(20, 40), d = rr(20, 40); if (free(x, z, Math.max(w, d) * 0.6, 4)) towerSpots.push([x, z, w, d, rr(12, 40), 'plat']); }
+        else if (r < 0.065) { if (free(x, z, 36, 5)) libSpots.push([x, z, 36, 'factory_plant']); }                  // works buildings (library model)
+        else if (r < 0.07) { if (free(x, z, 9, 3)) libSpots.push([x, z, 9, 'water_tower']); }
         else if (r < 0.075) { if (free(x, z, 5, 3)) craneSpots.push([x, z, 5, 'stack']); }
         else if (r < 0.095) { if (free(x, z, 6, 3)) craneSpots.push([x, z, 6, 'rad']); }
       } else if (zn === 'dock') {
@@ -972,6 +979,7 @@ export async function dressRing(level, A, put, at, rng) {
         else if (r < 0.22) { if (free(x, z, 24, 4)) boxSpots.push([x, z]); }
       } else if (zn === 'glass') {
         if (r < 0.08 && z > 120) { if (free(x, z, 2, 3)) treeSpots.push([x, z]); }
+        else if (r < 0.1 && z < 110) { if (free(x, z, 40, 6)) padSpots.push([x, z]); }                                      // shuttle pads and hangars
       }
     }
   }
@@ -979,14 +987,30 @@ export async function dressRing(level, A, put, at, rng) {
   const thin = (list, d) => { const out = []; for (const p of list) if (!out.some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < d + (p[2] || 0) + (q[2] || 0))) out.push(p); return out; };
   for (const [x, z, w, d, h, kind] of thin(towerSpots, 14)) emitAt(megaPart(w, d, h, R, { kind: kind || (h > 70 ? 'tower' : null), lite }), x, Y0, z, R() < 0.5 ? 0 : Math.PI / 2);
   for (const [x, z, r] of thin(tankSpots, 8)) emitAt(tankPart(r, rr(8, 22), R), x, Y0, z, R() * TAU);
+  const shipList = [];
   for (const [x, z, r, kind] of thin(craneSpots, 10)) {
-    if (kind === 'ship') { const h = R() < 0.5 ? 0 : Math.PI; W.emit(shipPart(R), frame(x, Y0, z, Math.cos(h), Math.sin(h)).multiply(new THREE.Matrix4().makeScale(1.9, 1.9, 1.9))); }   // freighters at 120 m
+    if (kind === 'ship') { const h = R() < 0.5 ? 0 : Math.PI; W.emit(cradlePart(), frame(x, Y0, z, Math.cos(h), Math.sin(h))); shipList.push([x, Y0 + 5.4, z, h + Math.PI / 2, 0.82]); }   // a 127 m warship-turned-freighter (library model) on its cradles
     else if (kind === 'stack') emitAt(stackPart(R), x, Y0, z, R() * TAU);
     else if (kind === 'cool') emitAt(coolerPart(R), x, Y0, z, R() * TAU);
     else emitAt(radiatorPart(R), x, Y0, z, R() * TAU);
   }
+  await ringInstances(level, root, 'navy_destroyer', shipList, {});
+  // library models: low-rise blocks in the park, works buildings and water towers at the reactor
+  { const byKind = {}; for (const [x, z, fr, name] of thin(libSpots, 8)) (byKind[name] || (byKind[name] = [])).push([x, Y0 - 0.05, z, R() < 0.5 ? 0 : Math.PI / 2, name === 'water_tower' ? 1.6 : name === 'factory_plant' ? 0.8 : 1]);
+    for (const name in byKind) await ringInstances(level, root, name, byKind[name], { glow: name === 'factory_plant' || name === 'water_tower' ? 0 : 0.18 }); }
+  // shuttle pads: a lit landing square, a hangar behind it, a turboprop shuttle on the pad
+  { const pads = thin(padSpots, 30), hang = [], ships = [];
+    for (const [x, z] of pads) {
+      const h = R() < 0.5 ? 0 : Math.PI, PD = new Part();
+      PD.box('dark', -18, -0.12, -18, 18, -0.02, 18, { col: tone(0.3), skip: '-y' });
+      for (const [a0, a1, b0, b1] of [[-17, 17, -17, -16.5], [-17, 17, 16.5, 17], [-17, -16.5, -17, 17], [16.5, 17, -17, 17]]) PD.box('glow', a0, -0.02, b0, a1, 0.0, b1, { col: [2.2, 1.6, 0.4], skip: '-y' });
+      for (let q = 0; q < 16; q++) { const a = q * TAU / 16; PD.box('glow', Math.cos(a) * 11 - 0.3, -0.02, Math.sin(a) * 11 - 0.3, Math.cos(a) * 11 + 0.3, 0.02, Math.sin(a) * 11 + 0.3, { col: CY, skip: '-y' }); }
+      W.emit(PD, frame(x, Y0, z, 1, 0));
+      ships.push([x, Y0 + 0.05, z, h + R() * 0.6 - 0.3, 1]); hang.push([x - Math.cos(h) * 50, Y0 - 0.05, z, h + Math.PI / 2, 1]);
+    }
+    await ringInstances(level, root, 'turboprop', ships, {}); await ringInstances(level, root, 'hangar_arch', hang, {}); level.ringPads = pads.length; }
   { const byKind = {}; for (const [x, z, fr, name] of thin(propTowers, 10)) (byKind[name] || (byKind[name] = [])).push([x, Y0 - 0.1, z, R() < 0.5 ? 0 : Math.PI / 2, 1]);   // the habitat's towers (photo-textured buildings)
-    for (const name in byKind) await instProp(level, A, name, byKind[name], {}); level.ringTowers = Object.values(byKind).reduce((n, l) => n + l.length, 0); }
+    for (const name in byKind) await instProp(level, A, name, byKind[name], { glow: 0.09, glowColor: 0xffd8b0 }); level.ringTowers = Object.values(byKind).reduce((n, l) => n + l.length, 0); }
   // the habitat's trees stand in rows of tree pits: no tree inside another tower's footprint
   const trees = thin(treeSpots.filter(([x, z]) => !propTowers.some((T) => Math.hypot(T[0] - x, T[1] - z) < T[2] + 4)), 11);
   // [ring2] (visual pass) the park's trees: scanned oaks and birches through the nature shader (leaf tint, translucency), in
@@ -1003,7 +1027,7 @@ export async function dressRing(level, A, put, at, rng) {
   const rtg = []; for (const [x, z] of boxes) { const h = R() < 0.5 ? 0 : Math.PI / 2, ch = Math.cos(h), sh = Math.sin(h); rtg.push([x, Y0, z, h - Math.PI / 2, 1.3]); if (R() < 0.6) rtg.push([x + ch * 14, Y0, z + sh * 14, h - Math.PI / 2, 1.3]); const MK = new Part(); for (const [a0, a1, b0, b1] of [[-23, 23, -11, -10.6], [-23, 23, 10.6, 11], [-23, -22.6, -11, 11], [22.6, 23, -11, 11]]) MK.box('glow', a0, -0.125, b0, a1, -0.12, b1, { col: [0.7, 0.52, 0.08], skip: '-y' }); W.emit(MK, frame(x, Y0, z, ch, sh)); for (let row = -3; row <= 3; row++) for (let a = -3; a < 3; a++) for (let b = 0; b < 1 + (R() * 4 | 0); b++) clist.push([x + ch * a * 6.2 - sh * row * 2.6, Y0 + b * 2.6, z + sh * a * 6.2 + ch * row * 2.6, h + Math.PI / 2, 1]); }   // (a container's long side is its local z)
   const cKinds = ['container_a', 'container_b', 'container_q', 'container_qb'];
   if (rtg.length) await instProp(level, A, 'harbor_rtg', rtg, { chunk: true, far: 900 });   // rubber-tyred gantries straddling the stacks
-  if (lampSpots.length) await instProp(level, A, 'st_lamp', lampSpots.map(([x, z]) => [x, Y0 - 0.1, z, Math.PI / 2, 1]), { chunk: true, far: 500 });   // lamps along the park paths
+  await ringInstances(level, root, 'lamp_twin', lampSpots.map(([x, z]) => [x, Y0 - 0.1, z, Math.PI / 2, 1]), { cast: false });   // lamps along the park paths
   for (let k = 0; k < cKinds.length; k++) await instProp(level, A, cKinds[k], clist.filter((_, i) => i % cKinds.length === k), { chunk: true, far: 600 });
 
   // ---------------------------------------------------------------- the start: lap board and pit buildings
@@ -1013,6 +1037,41 @@ export async function dressRing(level, A, put, at, rng) {
   { const ST = new Part(); ST.box('glow', -0.9, 0, -0.04, 0.9, 0.09, 0.04, { col: CY.map((v) => v * 0.8), skip: '' });
     for (let i = iA; i < iA + NL; i += 6) { const s = i * ds; if (bulks.some((b) => Math.abs(s - b.s) < 22)) continue; for (const side of [-1, 1]) { const p = tr.point(s, side * (railT(s) + 0.15)); emitAt(ST, p.x, tr.y(s) + 1.05, p.z, -tr.heading(s) + Math.PI / 2); } } }
 
+  // [ring2] the maglev: a beam 14 m up on pylons right round the ring beside the closed wall, and an eight-car train that
+  // laps the station every two minutes (it passes over the race road where the two meet)
+  { const ZM = ZW + 41, HM = 14, BEAM = new Part(), PY = new Part();
+    BEAM.cbox('hull', 0, HM - 1.6, -1.6, P / 120, HM, 1.6, 0.2, { col: tone(0.55), t: 6 }); BEAM.box('glow', 0, HM - 1.62, -1.2, P / 120, HM - 1.6, 1.2, { col: CY.map((v) => v * 0.4), skip: '+y' });
+    PY.cbox('hull', -1.1, 0, -1.1, 1.1, HM - 1.6, 1.1, 0.2, { col: tone(0.6), t: 6 }); PY.cbox('hull', -1.8, HM - 3, -2.4, 1.8, HM - 1.6, 2.4, 0.2, { col: tone(0.55) });
+    for (let k = 0; k < 120; k++) { const x = X0 + k * P / 120; emitAt(BEAM, x, Y0, ZM, 0); for (const f of [0, 0.5]) { const px = x + f * P / 120; if (dTrack(px, ZM) > railT(0) + 4 && !inBulk(px, 2)) emitAt(PY, px, Y0, ZM, 0); } }
+    const TW = new Build(), car = new Part(), nose = new Part();
+    car.cbox('hull', 0.4, 0.6, -1.6, 21.6, 4.0, 1.6, 0.5, { col: tone(0.88), t: 6, skip: '' }); car.box('glow', 1.5, 2.3, -1.62, 20.5, 3.1, 1.62, { col: [1.6, 1.5, 1.2], skip: '' });
+    car.box('dark', 0.4, 0.0, -1.3, 21.6, 0.6, 1.3, { col: tone(0.25), skip: '' }); car.box('glow', 0.4, 0.05, -1.32, 21.6, 0.15, 1.32, { col: CY, skip: '' });
+    nose.cbox('hull', 0.4, 0.6, -1.6, 8, 4.0, 1.6, 0.5, { col: tone(0.88), t: 6, skip: '' }); nose.cbox('hull', 8, 0.6, -1.5, 13, 2.8, 1.5, 0.9, { col: tone(0.85), skip: '' }); nose.box('dark', 7.5, 2.6, -1.62, 10.8, 3.6, 1.62, { col: tone(0.12), skip: '' }); nose.box('glow', 12.9, 1.2, -0.8, 13.05, 1.6, 0.8, { col: WH, skip: '' });
+    for (let c = 0; c < 8; c++) TW.emit(c === 7 ? nose : car, frame(c * 22, HM, 0, 1, 0));
+    const train = new THREE.Group(); train.name = 'ring:maglev'; TW.build(train, mats); root.add(train);
+    train.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.frustumCulled = false; } });
+    level.updaters.push((dt, t) => { train.position.set(X0 + ((t * 62) % P), Y0, ZM); });
+  }
+  await ringInstances(level, root, 'strip_office', wallMods, { glow: 0.16, glowColor: 0xffd9b0 });
+  // the service roads: pipe bridges over them in the works, vans and pickups parked along them, benches along the park paths
+  { const veh = [], vans = [], benches = [];
+    for (const l of [-150, 150]) for (let x = X0 + 30; x < X0 + P; x += 40) {
+      const zn = zoneOf(x); if (dTrack(x, l) < 26 || inBulk(x, 10) || nearSpoke(x, l, 10)) continue;
+      if ((zn === 'reactor' || zn === 'misc') && hash(x * 0.37 + l) < 0.28) emitAt(pipeBridgePart(5.5), x, Y0, l, Math.PI / 2);
+      else if (hash(x * 0.71 + l * 0.3) < 0.22) (R() < 0.5 ? vans : veh).push([x + rr(-6, 6), Y0 - 0.05, l + (R() < 0.5 ? -6.5 : 6.5), R() < 0.5 ? Math.PI / 2 : -Math.PI / 2, 1]);
+    }
+    for (const [x, z] of lampSpots) if (R() < 0.6) benches.push([x + 6, Y0 - 0.1, z - 1.2, 0, 1]);
+    await instProp(level, A, 'car_van', vans, { chunk: true, far: 500 }); await instProp(level, A, 'car_suv', veh, { chunk: true, far: 500 }); await instProp(level, A, 'fu_bench', benches, { chunk: true, far: 250, cast: false }); }   // ~360 homes and offices stacked up the wall
+  // the park's mounds (gentle grassed hills) and ponds
+  for (const [x, z, rad] of thin(moundSpots, 10).slice(0, 40)) {
+    const hh = rad * rr(0.06, 0.11);
+    add(gridGeo(20, 5, (u, v) => { const a = u * TAU, r = v * rad, y = hh * Math.pow(Math.cos(v * Math.PI / 2), 2), sl = Math.PI / 2 * hh / rad * Math.sin(v * Math.PI) ; const c = Math.cos(a), sn = Math.sin(a), nl = Math.hypot(sl, 1); return [x + c * r, Y0 - 0.15 + y, z + sn * r, c * sl / nl, 1 / nl, sn * sl / nl, (x + c * r) / 7, (z + sn * r) / 7, 0.85, 0.95, 0.8]; }), grassM || floorM, 'ring:mound', { receive: true });
+  }
+  for (const [x, z, rad] of thin(pondSpots, 40).slice(0, 4)) {
+    add(gridGeo(28, 1, (u, v) => { const a = u * TAU, r = v * rad * (1 + 0.12 * Math.sin(a * 3 + x)); return [x + Math.cos(a) * r, Y0 - 0.1, z + Math.sin(a) * r, 0, 1, 0, u, v, 1, 1, 1]; }), water, 'ring:pond');
+    const K = new Part(); for (let q = 0; q < 28; q++) { const a = q * TAU / 28, r = rad * (1 + 0.12 * Math.sin(a * 3 + x)) + 0.6; K.cbox('hull', Math.cos(a) * r - 1.3, -0.2, Math.sin(a) * r - 1.3, Math.cos(a) * r + 1.3, 0.25, Math.sin(a) * r + 1.3, 0.15, { col: tone(0.72), t: 3 }); }
+    W.emit(K, frame(x, Y0, z, 1, 0));
+  }
   W.build(root, mats);
   // the planet, a gas giant hanging in the window; follows the camera, turns with the sky
   buildPlanet2(level);
@@ -1053,6 +1112,18 @@ function coolerPart(R) {
   for (let k = 0; k < 4; k++) { const a = k * TAU / 4 + 0.3; P.box('blink', Math.cos(a) * 18.3 - 0.4, H + 1.2, Math.sin(a) * 18.3 - 0.4, Math.cos(a) * 18.3 + 0.4, H + 2, Math.sin(a) * 18.3 + 0.4, { col: RD, skip: '' }); }
   for (let k = 0; k < 24; k++) { const a = k * TAU / 24; P.box('glow', Math.cos(a) * 23.2 - 0.5, 3.0, Math.sin(a) * 23.2 - 0.5, Math.cos(a) * 23.2 + 0.5, 3.4, Math.sin(a) * 23.2 + 0.5, { col: AM, skip: '' }); }
   P.tube('dark', [24, 3, 0], [40, 3, 0], 1.6, { m: 12, cap: 3, col: tone(0.5) });
+  return P;
+}
+
+// [ring2] the cradles a docked ship rests on: three hazard-striped saddles 10 m apart (the ship itself is a library model)
+function cradlePart() {
+  const P = new Part(), d = tone(0.4), Wd = 13;
+  for (const x of [-40, 0, 40]) {
+    P.cbox('dark', x - 2, 0, -Wd / 2 - 3, x + 2, 5.5, -Wd / 2 + 2, 0.2, { col: d }); P.cbox('dark', x - 2, 0, Wd / 2 - 2, x + 2, 5.5, Wd / 2 + 3, 0.2, { col: d });
+    P.cbox('dark', x - 1.6, 4.6, -Wd / 2 - 3, x + 1.6, 5.5, Wd / 2 + 3, 0.2, { col: d });
+    for (const sz of [-1, 1]) P.decal('haz', [x - 2.02, 0.4, sz * (Wd / 2 + 2.5) - 1.5], [x - 2.02, 0.4, sz * (Wd / 2 + 2.5) + 1.5], [x - 2.02, 2.4, sz * (Wd / 2 + 2.5) + 1.5], [x - 2.02, 2.4, sz * (Wd / 2 + 2.5) - 1.5], 0, 0.4, [-1, 0, 0]);
+    P.box('glow', x - 0.3, 5.5, -Wd / 2 - 3, x + 0.3, 5.6, -Wd / 2 - 2.6, { col: AM, skip: '' }); P.box('glow', x - 0.3, 5.5, Wd / 2 + 2.6, x + 0.3, 5.6, Wd / 2 + 3, { col: AM, skip: '' });
+  }
   return P;
 }
 

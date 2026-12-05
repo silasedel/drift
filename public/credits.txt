@@ -74,3 +74,4 @@ Real-world car specifications: docs/car_specs.json in the project (sources per c
 Driver figure: MPFB2 / MakeHuman human (CC0).
 
 THE RING textures: ambientCG MetalPlates013 and Concrete034 (CC0, ambientcg.com). Gas giant: NASA/JPL/Space Science Institute, Cassini map of Jupiter PIA07782 (public domain).
+THE RING buildings, ships, shuttles, hangars and lamps: the user's licensed Southline model library.
