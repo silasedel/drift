@@ -13,6 +13,7 @@ import * as THREE from 'three';
 import { PARTS, looks } from './career.js';
 import { loadRim } from './carmods.js';
 import { impactsFor } from './impacts.js';
+import { poolStandIns } from './dress_kit.js';
 
 let rt = null;
 const target = () => rt || (rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType }));
@@ -110,6 +111,7 @@ export function prepareFirsts(g) {
   try {
     if (L.road && typeof document !== 'undefined') {
       const I = impactsFor(L), S = I && I._scuffs ? I._scuffs() : null;
+      if (S && S.im) poolStandIns(L, S.im);   // the street-lamp pool's patch, which the decals otherwise got later ('|poolLit': rebuilt in the countdown)
       // one invisible (zero-scale) decal while the loading card draws its frames, so the scuffs compile in the state the
       // run draws them in (compiled apart from those frames, they were still rebuilt at their first draw: 60-310 ms in the
       // countdown on Sakura, Night City and Karst); warmHidden() takes it away again
