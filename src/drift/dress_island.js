@@ -263,7 +263,10 @@ async function buildJetty(level, A, seaY) {
     return Math.max(yT, yRoad - STEP - NOSE - (d - OUT) * 12);
   };
   road.opts.edgeFallAt = (s) => (s >= sA && s <= sB ? WALK - 0.4 : 0.35);   // [isl4] only on the jetty (the trestle and the ledges have no walkway)   // [isl4] waterfall.js overWater: the car's middle past the lip before it tips into the sea
-  road.opts.edgeLipU = (s, d) => { if (s < sA || s > sB) return null; const u = (d - LIP0) / LIPW; return u > 0 && u < 1 ? u : -1; };   // [isl4]
+  // [brgwall] the wheel guard is a wall: the car's outline stops at its inner face (road.wallLine) instead of the wheels hopping it
+  // at speed and the car rolling over the nosing into the sea; no lip hop on the deck (edgeLipU -1)
+  road.wallLine(ia, ib, (i) => tr.ch.rw[i] + LIP0 + 0.03);
+  road.opts.edgeLipU = (s, d) => (s < sA || s > sB ? null : -1);   // [isl4]
   // steel finger joints across the deck over every second bent; bolt heads along the wheel guards
   const BENT = 9, boxes = { cap: [], girder: [], steel: [] }, piles = [], foam = [], ladders = [];
   const yAt = (i) => tr.py[i];

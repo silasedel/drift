@@ -599,7 +599,9 @@ async function buildBridge(level, A) {
   for (const R of runs) {
     const AP = 16;   // [coll] the parapet runs 16 m onto each approach (overlapping its end by a metre) to meet the guardrail (maps.js sakuraRail): no gap at the ends
     const list = []; for (let s = R.s0 - AP; s < R.s1 + AP; s += 1) list.push(s); list.push(R.s1 + AP);
-    const sm = (R.s0 + R.s1) / 2, e = E(sm) + 0.3, rw = tr.val('rw', sm);   // [gapB] the parapet's inner face exactly on the barrier line (E): a wheel stops at the curb face, not 10 cm inside it
+    const sm = (R.s0 + R.s1) / 2, e = E(sm) + 0.3, rw = tr.val('rw', sm);
+    if (level.road) level.road.wallLine(Math.round((R.s0 - AP) / tr.ds), Math.round((R.s1 + AP) / tr.ds), () => e - 0.3); if (level.road) level.road.deckEdge(R.s0 - AP, R.s1 + AP, e + 0.6);   // [brgwall] the parapet's inner face is the wall along its whole run (the line followed rw + 1.1, off the constant-width parapet where rw changes on the approaches)
+    // [gapB] the parapet's inner face exactly on the barrier line (E): a wheel stops at the curb face, not 10 cm inside it
     // the span over the gorge (track channel gap): the deck's own ends are the abutments there
     let G0 = R.s1, G1 = R.s0; for (let s = R.s0; s <= R.s1; s += 0.5) if (tr.val('gap', s) > 0.5) { G0 = Math.min(G0, s); G1 = Math.max(G1, s); }
     if (G0 > G1) { G0 = R.s0 + 20; G1 = R.s1 - 20; }

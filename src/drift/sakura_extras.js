@@ -374,6 +374,7 @@ function buildArch(level, R, G) {
   const red = new THREE.MeshStandardMaterial({ map: redSteelTex(), color: 0xffffff, roughness: 0.5, metalness: 0.35, side: THREE.DoubleSide }); red.name = 'gapB:arch-red';
   const mC = new THREE.MeshStandardMaterial({ map: concreteTex(14), roughness: 0.9, metalness: 0, side: THREE.DoubleSide }); mC.name = 'gapB:arch-concrete';
   const list = []; for (let s = R.s0 - 1; s <= R.s1 + 1; s += 1) list.push(s);
+  road.wallLine(Math.round((R.s0 - 1) / ds), Math.round((R.s1 + 1) / ds), () => e - 0.17); road.deckEdge(R.s0 - 1, R.s1 + 1, e);   // [brgwall] the railings' inner face is the wall (the line was the guardrail's, rw + 1.1: half a metre outside the railing, past the deck's edge)
   // the deck: slab edges, fascia beams, the soffit
   mesh(level, ribbon(level, list, [[-rw0 - 0.02, -0.03], [-e, -0.03], [-e, -1.1], [-e + 0.6, -1.5], [e - 0.6, -1.5], [e, -1.1], [e, -0.03], [rw0 + 0.02, -0.03]], 4), mC, 'gapB:arch-deck');
   // railings: a top rail and a mid rail (ribbons), posts every 2 m (instanced)
@@ -461,6 +462,7 @@ function buildLoop(level, R) {
   const rwAt = (s) => road.rw[Math.max(0, Math.min(road.n - 1, Math.round(s / ds)))];
   const list = []; for (let s = R.s0 - 2; s <= R.s1 + 2; s += 1) list.push(s);
   const e = rwAt((R.s0 + R.s1) / 2) + 1.6, r0 = rwAt((R.s0 + R.s1) / 2);
+  road.deckEdge(R.s0 - 2, R.s1 + 2, e);   // [brgwall] the deck's flat top out to its edge (outside the guardrail) is the car's ground
   const mC = new THREE.MeshStandardMaterial({ map: concreteTex(10), roughness: 0.9, metalness: 0, side: THREE.DoubleSide }); mC.name = 'gapB:loop-concrete';
   const prof = [[-r0 - 0.02, -0.03], [-e, -0.03], [-e, -1.0], [-e + 1.0, -1.9], [e - 1.0, -1.9], [e, -1.0], [e, -0.03], [r0 + 0.02, -0.03]];
   mesh(level, ribbon(level, list, prof, 4), mC, 'gapB:loop-deck');

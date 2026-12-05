@@ -927,6 +927,25 @@ export class Road {
     }
     for (const c of this.caps) cb(c.ax, c.az, c.bx, c.bz, c.nx, c.nz);
   }
+  // [brgwall] a structure's own edge is the collision line: samples i0..i1 on the given sides (0 left, 1 right) get their barrier
+  // line at tOf(i) metres from the centre line, and are closed (railOpen cleared). The car's outline then meets the drawn curb,
+  // wheel guard or railing face like a wall (game.js barriers), instead of a wheel riding up a low curb and the car rolling over
+  // it, or a line half a metre off the drawn railing. Neighbouring samples join it with one straight segment: no gap at the ends.
+  wallLine(i0, i1, tOf, sides = [0, 1]) {
+    if (!this.rails || !this.rails[0]) return;
+    const p = {};
+    for (const sd of sides) for (let i = Math.max(0, i0); i <= Math.min(this.n - 1, i1); i++) {
+      this.pt(i, (sd ? 1 : -1) * tOf(i), 0, p); this.rails[sd][i * 2] = p.x; this.rails[sd][i * 2 + 1] = p.z;
+      if (this.railOpen) this.railOpen[sd][i] = 0;
+    }
+  }
+  // [brgwall] a bridge deck's flat top out to tMax metres from the centre line (to the parapet and under it), between s0 and s1:
+  // the car's ground there is the deck in the road's plane, not the shoulder's fall-away (which sank the outer wheels into the
+  // drawn deck and rolled the car ~10 deg against the parapet, and over a gorge was a hole down to the valley floor)
+  deckEdge(s0, s1, tMax) {
+    const prev = this.opts.edgeY, tr = this.track;
+    this.opts.edgeY = (s, d, yRoad, trk, T, x, z) => (s >= s0 && s <= s1 && tr.val('rw', s) + d < tMax ? yRoad : prev ? prev(s, d, yRoad, trk, T, x, z) : null);
+  }
   // [td] closed circuits: fold a distance back into the lap once it is 8 m past the line (hysteresis, so it cannot flutter).
   // Returns s unchanged on an open road. Positions do not move when s wraps: the arrays overlap exactly.
   wrapS(s) { if (!this.loop) return s; const L = this.lapLength; return s >= this.sLine + L + 8 ? s - L : s < this.sLine - 8 ? s + L : s; }
