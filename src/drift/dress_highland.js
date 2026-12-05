@@ -53,6 +53,7 @@ export async function dressHighland(level, A) {
   try { if (stats.castle) stats.castle.rocks = await castleRocks(level, A, stats.castle, lochY); } catch (e) { console.warn('[highland] islet rocks', e); }
   try { stats.ranges = !!farMountains(level, { foot: 220, peak: 900, tree: 120, snow: 1e6, forest: 0x2e2622, forest2: 0x3e3226, meadow: 0x6a5c42, rock: 0x55575a, air: 2600, seed: 5.3 }); } catch (e) { console.warn('[highland] ranges', e); }
   try { stats.fog = hillFog(level); } catch (e) { console.warn('[highland] hill fog', e); }
+  try { stats.signs = ukSigns(level); } catch (e) { console.warn('[highland] signs', e); }
   rules(level);
   level.highland = stats;
   return stats;
@@ -106,7 +107,8 @@ function wallRun(level, run, sd, side, B, cope, H) {
     const yr = road.surface(p.x - p.nx * 0.05, p.z - p.nz * 0.05, p.s, {}).y;
     p.yIn = Math.min(yr, T.height(p.x, p.z)); p.yOut = T.height(p.x + p.nx * DYKE.base, p.z + p.nz * DYKE.base);
     const base = Math.max(yr, (T.height(p.x, p.z) + p.yOut) / 2);
-    const wob = (hash(Math.floor(acc / 1.7) + sd * 977 + run[0]) - 0.5) * 0.1 + (hash(Math.floor(acc / 0.5) * 3.1 + sd) - 0.5) * 0.04;
+    const sw = (f) => { const a = acc / f, i0 = Math.floor(a), u = a - i0, e = u * u * (3 - 2 * u); return hash(i0 + sd * 977 + run[0]) * (1 - e) + hash(i0 + 1 + sd * 977 + run[0]) * e - 0.5; };
+    const wob = sw(9) * 0.22 + sw(2.3) * 0.08 + (hash(Math.floor(acc / 0.5) * 3.1 + sd) - 0.5) * 0.05;   // the top line sags and rises over a few metres, uneven stone to stone
     p.top = base + H + wob;
   }
   const bat = (DYKE.base - DYKE.top) / 2, U = 2.5;
@@ -358,6 +360,7 @@ function buildSheep(level, lochY) {
     }
   }
   if (!list.length) return 0;
+  level._hlSheep = list.slice(0, 8);   // (dev shots)
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 }); m.name = 'highland:sheep';
   const im = new THREE.InstancedMesh(sheepGeo(), m, list.length), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), V = new THREE.Vector3(), S = new THREE.Vector3();
   list.forEach((c, i) => { Q.setFromAxisAngle(UP, c[3]); Q2.setFromUnitVectors(UP, V.set(c[5] * 0.6, 1, c[6] * 0.6).normalize()); Q2.multiply(Q); M.compose(V.set(c[0], c[1] - 0.04, c[2]), Q2, S.setScalar(c[4])); im.setMatrixAt(i, M); });
@@ -429,6 +432,41 @@ async function castleRocks(level, A, c, lochY) {
   const list = []; let seed = 77; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   for (let k = 0; k < 26; k++) { const a = rnd() * 6.283, r = 18 + rnd() * 9; list.push([c.x + Math.cos(a) * r, lochY - 0.6 - rnd() * 0.8, c.z + Math.sin(a) * r, rnd() * 6.283, 1.2 + rnd() * 2.2]); }
   return await instProp(level, A, 'boulder_moss', list, { cast: true });
+}
+
+// ---------------------------------------------------------------------------------------------------------------- signs
+// UK warning signs (red-bordered triangles, black symbols, on grey posts), each standing behind the wall or rail line so the
+// barrier is what the car meets: HUMP BRIDGE before each humpback, DOUBLE BEND before the ladder, a road-narrows-free SLOW
+// (the road marking) is not drawn. The faces are drawn on one canvas: hump bridge | double bend (first to the right / left).
+function signFaces() {
+  const W = 256, c = document.createElement('canvas'); c.width = W * 3; c.height = W; const g = c.getContext('2d');
+  for (let k = 0; k < 3; k++) {
+    const x0 = k * W, tri = (m) => { g.beginPath(); g.moveTo(x0 + W / 2, m + 8); g.lineTo(x0 + W - m - 4, W - m - 22); g.lineTo(x0 + m + 4, W - m - 22); g.closePath(); };
+    g.fillStyle = '#efefe8'; tri(0); g.fill(); g.fillStyle = '#c0161d'; tri(4); g.fill(); g.fillStyle = '#f4f4ee'; tri(34); g.fill();
+    g.strokeStyle = '#151515'; g.fillStyle = '#151515'; g.lineWidth = 14; g.lineCap = 'round';
+    if (k === 0) { g.beginPath(); g.moveTo(x0 + 70, 190); g.quadraticCurveTo(x0 + 128, 108, x0 + 186, 190); g.lineTo(x0 + 70, 190); g.fill(); }   // the hump
+    else { const d = k === 1 ? 1 : -1; g.beginPath(); g.moveTo(x0 + 128 - 6 * d, 200); g.bezierCurveTo(x0 + 128 - 6 * d, 160, x0 + 128 + 34 * d, 160, x0 + 128 + 30 * d, 128); g.bezierCurveTo(x0 + 128 + 26 * d, 98, x0 + 128 - 30 * d, 104, x0 + 128 - 26 * d, 74); g.stroke();
+      g.beginPath(); g.moveTo(x0 + 128 - 26 * d - 16, 82); g.lineTo(x0 + 128 - 26 * d, 58); g.lineTo(x0 + 128 - 26 * d + 16, 82); g.fill(); }
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+}
+function ukSigns(level) {
+  const tr = level.track, road = level.road, T = level.terrain, railOff = level.def.road.railOffset ?? 1.1, list = [];
+  const put = (s, side, face) => { const rw = tr.val('rw', s), p = road.pose(s, side * (rw + railOff + DYKE.base + 0.7), {}); list.push({ x: p.x, z: p.z, y: T.height(p.x, p.z), h: p.h, face }); };
+  for (const g of (tr.tags || []).filter((q) => q.tag === 'hump')) put(g.s0 - 70, -1, 0);
+  const lad = (tr.tags || []).filter((q) => q.tag === 'ladder'); if (lad.length) put(lad[0].s0 - 32, -1, 1);
+  if (!list.length) return 0;
+  const tex = signFaces(), faceM = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.45, metalness: 0, alphaTest: 0.5, transparent: false }), postM = new THREE.MeshStandardMaterial({ color: 0x7c7f82, roughness: 0.5, metalness: 0.6 });
+  const backM = new THREE.MeshStandardMaterial({ color: 0x6a6c6e, roughness: 0.6, metalness: 0.5 });
+  for (const q of list) {
+    const grp = new THREE.Group(); grp.position.set(q.x, q.y, q.z); grp.rotation.y = q.h + Math.PI;   // the face toward the oncoming car
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 2.35, 8), postM); post.position.y = 1.15; grp.add(post);
+    const fg = new THREE.PlaneGeometry(0.9, 0.9); const uv = fg.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, (q.face + uv.getX(i)) / 3); 
+    const face = new THREE.Mesh(fg, faceM); face.position.set(0, 1.95, 0.045); grp.add(face);
+    const back = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.9), backM); back.rotation.y = Math.PI; back.position.set(0, 1.95, 0.035); grp.add(back);
+    grp.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); grp.name = 'highland:sign'; level.root.add(grp);
+  }
+  return list.length;
 }
 
 // ---------------------------------------------------------------------------------------------------------------- hill fog
