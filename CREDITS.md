@@ -295,6 +295,13 @@ required), high-passed at 380 Hz to drop the engine under it, faded, peak-normal
 
 The procedural buildings' wall finishes (`public/drift/tex/city_facade_alb.jpg`, `city_facade_nrm.jpg`, 1k layers): Poly Haven (https://polyhaven.com, CC0) `large_sandstone_blocks_01`, `precast_concrete_wall`, `white_stucco_02` (diffuse + normal GL, 1k), plus the existing `red_brick_03`; the roll-down shutters are the user's Southline library (`Models/Storefronts/Shutter 1`, via `public/assets/models/shops/shutter_plain.webp`, `shutter_graffiti.webp`). Shop and blade-sign names are made up / generic words, drawn in code.
 
+## Night City round 2 (Dec 5 2026, `[cityv2]`)
+
+- `public/drift/props/bld_v3_oldbrick.glb`: "old-brick-building" (Sketchfab download delivered by the user; the archive has no licence or author file: check before shipping). FBX converted in Blender, textures 2K.
+- `public/drift/props/bld_v3_citadel.glb`: "art-deco-citadel" (Sketchfab download delivered by the user; no licence or author file in the archive: check before shipping). Scaled to an 82 m tower, textures 2K.
+- `public/drift/art/backdrop_city.png`: the user's generated LA night skyline (ChatGPT image, Dec 5), bottom half of the cut-out.
+- `public/drift/art/city_ads_gpt.jpg`: the user's generated billboard ads (ChatGPT image, Dec 5: invented brands VALMORE, VORTEX, TERRAINEX, NIGHTWAVE RADIO).
+- Delivered but not used: downtown-brick-building (Collada: axis and material slots lost in conversion, 234k triangles), fenton-movie-theater-by-papermau (textures 300 px or less, real 1931 film posters), low-poly-brick-building (textures under 200 px), super-low-poly-background-buildings (the procedural far field already covers it), garage (a mechanic's workshop interior, 920k triangles, not a parking structure).
 ## THE RING v2, the station's tech look (Dec 5) — `src/drift/dress_ring.js` [ringv2]
 User-supplied downloads (copied from ~/Downloads to `dw_overnight/downloads/ring_v2/`; the user says they checked the licenses are free to use; the archives hold no license or readme file, and no author is named in them):
 - "Sci-Fi Floor Section KB014", "KB017", "KB018" (Sketchfab-style downloads `sci-fi-floor-section-kb014/017/018.zip`, untextured high-poly OBJ, Blender 2.78 exports). Author and license: not stated in the archives. One tile of each baked top-down in Blender (headless Cycles: world normal, height, ambient occlusion) and turned into PBR sets with a derived painted-steel albedo: `public/drift/tex/ringfloor_*` (KB014, turned a quarter), `ringpad_*` (KB017), `ringcircuit_*` (KB018), 2048 px.
