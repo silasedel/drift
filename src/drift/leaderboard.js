@@ -17,6 +17,11 @@ const tidy = (rows, n) => (Array.isArray(rows) ? rows : [])
   .sort((a, b) => b.score - a.score || String(a.created_at).localeCompare(String(b.created_at)))
   .slice(0, n);
 
+// [lbm] online rows + this device's rows, one entry per (name, score): a run that never reached the shared store (offline,
+// rate-limited, an older build) still shows on the board, and is sent up with the next post
+const rowKey = (r) => r.name + '|' + Math.round(Number(r.score));
+function mergeRows(a, b, n) { const seen = new Set(), out = []; for (const r of [...(a || []), ...(b || [])]) { const k = rowKey(r); if (!seen.has(k)) { seen.add(k); out.push(r); } } return tidy(out, n); }
+
 // ---------------------------------------------------------------- local (this device only)
 const local = {
   kind: 'local',
@@ -73,6 +78,7 @@ const sharedStore = {
   async submit(row) {
     const d = await this.load(true), list = Array.isArray(d.maps[row.map]) ? d.maps[row.map] : [];
     list.push({ name: row.name, score: row.score, car: row.car, created_at: new Date().toISOString() });
+    { const have = new Set(list.map((r) => r && r.name + '|' + Math.round(Number(r.score)))); for (const r of (local.read()[row.map] || [])) if (r && !have.has(r.name + '|' + Math.round(Number(r.score)))) list.push({ name: r.name, score: r.score, car: r.car, created_at: r.created_at || '' }); }   // [lbm] this device's unsent runs go up too
     list.sort((a, b) => b.score - a.score); d.maps[row.map] = list.filter((r) => r && Number(r.score) > 0 && Number(r.score) <= SCORE_MAX).slice(0, KEEP);
     await sreq({ method: 'PUT', body: JSON.stringify({ name: 'driftworld-leaderboard-v1', data: d }) });
     cache = d; cacheT = Date.now(); local.submit(row).catch(() => {});   // a copy on this device too
@@ -113,7 +119,7 @@ export const leaderboard = {
   async top(mapId, n = 5) {
     n = Math.max(1, Math.min(100, n | 0));
     if (backend === local) return local.top(String(mapId), n);
-    try { const r = await backend.top(String(mapId), n); fellBack = false; return r; }
+    try { const r = await backend.top(String(mapId), KEEP); fellBack = false; return mergeRows(r, await local.top(String(mapId), KEEP), n); }
     catch (e) { fellBack = true; return local.top(String(mapId), n); }
   },
   /** would this score make the top n of the given list? */
@@ -131,6 +137,13 @@ export const leaderboard = {
     if (backend === local) return local.submit(row);
     try { const r = await backend.submit(row); fellBack = false; return r; }
     catch (e) { fellBack = true; return local.submit(row); }   // kept on this device when the online board is down
+  },
+  /** [lbm] a personal best from before the board existed (or never posted): keep it on this device's board under the player's name */
+  seed(map, name, score, car = '') {
+    if (!map || !name || !(score > 0) || NO_BOARD.has(String(map).replace(/_lap$/, ''))) return;
+    const all = local.read(), list = Array.isArray(all[map]) ? all[map] : [];
+    if (list.some((r) => r && r.name === name && Math.round(Number(r.score)) === Math.round(score))) return;
+    local.submit({ map, name, score: Math.round(score), car }).catch(() => {});
   },
   lastName() { try { return localStorage.getItem(NAME_KEY) || ''; } catch (e) { return ''; } },
   rememberName(n) { try { localStorage.setItem(NAME_KEY, n); } catch (e) { /* private mode */ } },

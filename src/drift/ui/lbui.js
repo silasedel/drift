@@ -60,6 +60,8 @@ export function resultsBoard(M, panel, r, before) {
     r._lb = { list, rank, mine, achieved };
     ranked(list, rank, mine);
   };
+  { const nm = cleanName(lb.lastName()), b = !r.lapMode && M.g && M.g.save && M.g.save.bests && M.g.save.bests[r.map];   // [lbm] the personal best is on the board too
+    if (nm.ok && b && b.score > 0) lb.seed(r.map, nm.name, b.score, carNameOf(M, b.car)); }
   if (cleanName(lb.lastName()).ok) { auto(); return; }
   if (r._lb) { board(r._lb.list, r._lb.mine); return; }   // results shown again for the same run
   note('LOADING…');
