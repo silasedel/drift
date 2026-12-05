@@ -17,14 +17,14 @@ const SHOWROOM_VIEWS = new Set(['garage', 'cargrid', 'shop', 'paint', 'tune']); 
 
 const DIRS = { ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1], ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0] };
 const TIERS = ['bronze', 'silver', 'gold'];
-const HIDDEN_MAPS = new Set(['ring']);   // [lb] in the game files but not offered to players (map select, NEXT MAP, leaderboards)
+const HIDDEN_MAPS = new Set([]);     // [lb] in the game files but not offered to players (map select, NEXT MAP, leaderboards)
 const DIFFS = ['PRACTICE', 'EASY', 'MEDIUM', 'HARD', 'EXTREME'];
 // [lead] map select: one column per group, two maps stacked in each. Built maps go by id; planned ones show greyed IN PROGRESS.
 const MAP_GROUPS = [
   { k: 'PRACTICE', maps: ['pg', 'lot', { id: 'airfield', name: 'AIRFIELD', sub: 'Runway and hangars' }] },
   { k: 'EASY', maps: [{ id: 'harbor', name: 'HARBOR YARD', sub: 'Foggy container port' }, 'valley', 'vine'] },   // [vine]
   { k: 'MEDIUM', maps: ['heights', { id: 'coast', name: 'COASTAL CLIFFS', sub: 'Sunset coast road' }, 'highland'] },   // [highland]
-  { k: 'HARD', maps: ['redrock', { id: 'city', name: 'NIGHT CITY', sub: 'Downtown at night' }] },
+  { k: 'HARD', maps: ['redrock', { id: 'city', name: 'NIGHT CITY', sub: 'Downtown at night' }, 'ring'] },   // [ring2]
   { k: 'EXTREME', maps: [{ id: 'sakura', name: 'SAKURA PASS', sub: 'Cherry-blossom touge' }, { id: 'island', name: 'VOLCANO ISLAND', sub: 'Lava fields, sea cliffs' }, { id: 'karst', name: 'KARST PEAKS', sub: 'Misty pillar mountain road' }] },   // [karst]
   { k: 'CIRCUIT', maps: ['circuit', { id: 'cota', name: 'LONE STAR CIRCUIT', sub: 'Texas GP circuit' }, 'outback'] },   // [outback]
 ];

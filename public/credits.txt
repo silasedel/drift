@@ -87,3 +87,6 @@ Mount Koora Circuit [outback]
 
 Highland Pass textures and sky: Poly Haven (CC0) scans mossy_rock, grass_ground, forest_leaves_02, brown_mud_02, castle_wall_slates, mossy_stone_wall and the HDRI kloppenheim_03_puresky, graded / recoloured.
 Skyreach Valley and Glacier Pass terrain textures: Poly Haven (CC0) scans aerial_rocks_02, gray_rocks and snow_02, graded.
+
+THE RING textures: ambientCG MetalPlates013 and Concrete034 (CC0, ambientcg.com). Gas giant: NASA/JPL/Space Science Institute, Cassini map of Jupiter PIA07782 (public domain).
+THE RING buildings, ships, shuttles, hangars and lamps: the user's licensed Southline model library.

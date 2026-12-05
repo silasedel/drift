@@ -52,10 +52,14 @@ export const LOOKS = legacy ? {} : {
     bloom: [0.08, 0.6, 1.2], exposure: 0.8, saturation: 1.08, contrast: 1.12, ae: 0.5, aeRef: 0.2, aeMin: 0.6, aeMax: 1.6, flare: 0.9,
     cloudOver: 0.22, cloudOverScale: 1.1, cloudOverSpeed: 0.0025, panoDrift: 0.0003, skyCloudLit: 0xfffaf2, skyCloudDark: 0xa8b0c0,
     envTint: [0.9, 0.97, 1.08], envSat: 0.8, sunRays: 0.8, rayAir: 160, roadGloss: 0.2, shadowTint: [-0.006, 0.002, 0.012], highTint: [0.02, 0.01, -0.01] },
-  // orbital station: one hard white sun, no air (no haze), shadows only lifted by starlight and hull bounce, glossy deck
-  ring: { ...NEUTRAL, sunDir: sun(52, 38), panoLift: 22, sunIntensity: 5.6, sunColor: 0xfff6ec, ambient: 0.6, hemiSky: 0x8c9cc8, hemiGround: 0x6a707e, envIntensity: 0.7,
-    fogDensity: 0.00003, fogUniform: 0, haze: 0.55, bloom: [0.2, 0.62, 1.0], bloomClamp: 20, exposure: 0.8, saturation: 1.08, contrast: 1.14, wetReflect: 1, roadWet: 0, roadGloss: 0.5,
-    ae: 0.4, aeRef: 0.06, aeMin: 0.6, aeMax: 1.8, flare: 1.2, flareStreak: 1.0, flareLamps: 0.5 },
+  // [ring2] inside the ring station: the light keeps one local direction all round the ring (ringbend.js turns it per fragment),
+  // in through the open rim at 36 deg; the air in the ring hazes the far side blue-grey; the sky is space (no flare off a sun that is not there)
+  // (visual pass) a harder, warmer sun and a dimmer, neutral fill for contrast; the haze thickens with distance so the far
+  // side of the ring, 1-2.4 km away and overhead, fades into pale blue air like O'Neill-cylinder concept art
+  ring: { ...NEUTRAL, sunDir: sun(25, 36), sunIntensity: 6.6, sunColor: 0xffeedc, ambient: 1.05, hemiSky: 0xb4b6bc, hemiGround: 0x8c8274, envIntensity: 0.4,
+    fogColor: 0xa9bcd8, fogSun: 0xe8e2d4, fogDensity: 0, fogFalloff: 0.00001, fogUniform: 0.0005, fogSunAmt: 0.35, fogSunPow: 5, fogMax: 0.9, haze: 0.8, hazeIso: 0.2, hazeFar: 380, rays: 0,
+    bloom: [0.32, 0.6, 1.0], bloomClamp: 24, exposure: 0.9, saturation: 1.1, contrast: 1.18, shadowTint: [0.006, 0.004, 0.0], highTint: [0.015, 0.008, -0.005], wetReflect: 0, roadWet: 0, roadGloss: 0.15,
+    ae: 0.45, aeRef: 0.07, aeMin: 0.6, aeMax: 1.6, flare: 0, flareStreak: 0, flareLamps: 0.5 },
   // race day at the circuit (shares the valley's terrain): a clear bright afternoon, high sun, crisp shadows, blue sky fill,
   // light summer haze. No sky photo exists for it, so the procedural sky is set here too.
   circuit: { ...NEUTRAL, sunDir: sun(35, 52), sunIntensity: 6.2, sunColor: 0xfff1dc, ambient: 1.2, hemiSky: 0xa9c4ee, hemiGround: 0x6d6a58, envIntensity: 0.55,

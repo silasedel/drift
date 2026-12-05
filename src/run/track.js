@@ -98,7 +98,11 @@ export class Track {
   // The arrays hold the lap PLUS an exact copy of its last `overlap` metres before s0 and of its first `overlap` metres
   // after s1, so everything that reads the path as an open line (terrain bake, scatter, look-ahead) works unchanged and
   // sees coincident geometry at the join. Lap = [s0, s1), s1 - s0 = lapLength; wrap(s) folds any distance into it.
+  // [ring2] def.period = P (m): a lap that closes one period further along +x instead of on itself (THE RING, drawn bent onto a
+  // cylinder of circumference P by ringbend.js): it turns through 0 deg in total, the fit straights close it onto start + (P, 0),
+  // and the overlap copies are shifted by -P / +P in x.
   _loop(def) {
+    const P = this.period = def.period || 0;
     const ds = this.ds, segs = def.segs.map((s) => ({ ...s })), R = Math.max(2, Math.round((def.smooth || 110) / ds));
     const fit = []; segs.forEach((s, k) => { if (s.fit && !s.turn) fit.push(k); });
     const wrapSmooth = (a, r, passes = 2) => {
@@ -121,15 +125,15 @@ export class Track {
         const d = -(sg.turn || 0) * DEG / cnts[q], sl = (sg.dy || 0) / sg.len; turn += d * cnts[q];
         for (let j = 0; j < cnts[q]; j++, i++) { dh[i] = d; slope[i] = sl; segAt[i] = q; for (const k of CH_NAMES) ch[k][i] = cur[k]; }
       });
-      const lapTurn = Math.sign(turn || 1) * Math.PI * 2, eh = (lapTurn - turn) / N;       // exactly one revolution
-      if (Math.abs(lapTurn - turn) > 0.02) console.warn(`[track] loop turns ${(turn / DEG).toFixed(1)} deg, not 360: spreading the difference`);
+      const lapTurn = P ? 0 : Math.sign(turn || 1) * Math.PI * 2, eh = (lapTurn - turn) / N;       // exactly one revolution
+      if (Math.abs(lapTurn - turn) > 0.02) console.warn(`[track] loop turns ${(turn / DEG).toFixed(1)} deg, not ${P ? 0 : 360}: spreading the difference`);
       for (let k = 0; k < N; k++) dh[k] += eh;
       const dhs = wrapSmooth(dh, R), sls = wrapSmooth(slope, R); let ms = 0; for (let k = 0; k < N; k++) ms += sls[k]; ms /= N;
       const head = new Float32Array(N + 1), px = new Float32Array(N + 1), pz = new Float32Array(N + 1), py = new Float32Array(N + 1);
       let h = (def.start.heading || 0) * DEG, x = def.start.x || 0, z = def.start.z || 0, y = def.start.y || 0;
       for (let k = 0; k <= N; k++) { h += dhs[k % N]; head[k] = h; px[k] = x; pz[k] = z; py[k] = y; x += Math.sin(h) * ds; z += Math.cos(h) * ds; y += (sls[k % N] - ms) * ds; }
       const chs = {}; for (const k of CH_NAMES) chs[k] = wrapSmooth(ch[k], R);
-      return { N, cnts, head, px, pz, py, ch: chs, lapTurn, segAt, ex: px[N] - px[0], ez: pz[N] - pz[0] };
+      return { N, cnts, head, px, pz, py, ch: chs, lapTurn, segAt, ex: px[N] - px[0] - P, ez: pz[N] - pz[0] };
     };
     L = lay();
     if (fit.length >= 2) for (let it = 0; it < 12 && Math.hypot(L.ex, L.ez) > ds * 0.75; it++) {
@@ -151,7 +155,7 @@ export class Track {
     this.riverT = new Float32Array(n);
     for (let i = 0; i < n; i++) {
       const q = i - ov, lap = Math.floor(q / N), k = q - lap * N;
-      this.head[i] = L.head[k] + lap * L.lapTurn; this.px[i] = L.px[k]; this.py[i] = L.py[k]; this.pz[i] = L.pz[k];
+      this.head[i] = L.head[k] + lap * L.lapTurn; this.px[i] = L.px[k] + lap * P; this.py[i] = L.py[k]; this.pz[i] = L.pz[k];
       for (const c of CH_NAMES) this.ch[c][i] = L.ch[c][k];
       const a = k / N * Math.PI * 2;
       this.riverT[i] = (def.riverSide ?? 0) * (this.ch.w[i] + this.ch.river[i]) + (Math.sin(a * 3 + 1.3) * 0.6 + Math.sin(a * 7 + 4.1) * 0.4) * this.ch.w[i] * this.ch.meander[i];

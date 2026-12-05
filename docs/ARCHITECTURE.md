@@ -69,6 +69,12 @@ off-track timers, `finished`). `finish()` and `finishLaps()` end it and show res
   `island_near` / `island_far` (image impostor islands on the horizon).
 - **`sakura_*.js`** (Sakura Pass): `sakura_extras` (gutter hairpins, the Staircase, the dam crossing, cherry petals,
   per-step hook) and `sakura_town` (the Japanese coastal town).
+- **THE RING** (`[ring2]`): `maps_ring.js` (the map), `ring_course.js` (the lap), `dress_ring.js` (the station) and
+  `ringbend.js`. Physics, road and scenery live in a flat unrolled frame (x along the circumference, `track.period` =
+  2πR, a closed lap that ends one period along x); `ringbend.js` bends the drawing onto the cylinder around the camera in
+  the vertex shaders (three's chunks patched once at import behind a uniform gate, ShaderMaterials rewritten, culling
+  spheres bent), and keeps the sun and sky light local all round the ring. `game.ringWrap()` moves the car back one
+  period at the line. Check the layout with `node dev/ring_layout.mjs -v`, shots and perf with `dev/ring_shot.mjs`.
 - `assets.js` loads texture sets, props (`public/drift/props/manifest.json`) and skies. Its `PROPS.push` blocks are written
   by the tools in `tools/env/scripts`.
 

@@ -7,6 +7,7 @@ import { sculptSteps } from './sakura_extras.js';   // [gapB] Sakura Pass: the d
 import { sculptChasm } from './island_chasm.js';   // [isl5] and the chasm on the final straight
 import { sculptBridgeJump, bridgeJumpRail } from './city_jump.js';   // [cjump] Night City's broken joint on the viaduct
 import { defineKarst } from './maps_karst.js';   // [karst] Karst Peaks (Zhangjiajie pillars): its own module
+import { RING_MAP } from './maps_ring.js';   // [ring2] THE RING
 import { vineMap } from './maps_vine.js';   // [vine] Vineyard Hills (its own module)
 import { pgMap } from './maps_pg.js';   // [pg] Proving Ground (its own module)
 import { makeOutback } from './maps_outback.js';   // [outback] Mount Koora Circuit
@@ -142,42 +143,8 @@ export const MAPS = {
         ...POST.redrock]); })() },
     targets: { bronze: 5000, silver: 10000, gold: 19000 },   // [hd]
   },
-  // ---------------------------------------------------------------- extreme: orbital station trench
-  ring: {
-    laps: 2,   // [lead] a race: two laps, then the results show the total time and score
-    id: 'ring', name: 'THE RING', sub: 'Orbital drift deck', difficulty: 'EXTREME', song: 'ring',
-    env: { ...LEVELS.ring.env, weather: 'none', sunDir: sun(52, 34), sunColor: 0xfff4e6, sunIntensity: 5.2, ambient: 0.9, hemiSky: 0x8c9cc8, hemiGround: 0x3c4250, fogDensity: 0.00004, fogUniform: 0, rays: 0.15, bloom: [0.3, 0.5, 1.0] },
-    biome: { ...LEVELS.ring.biome, ...common, city: null, warp: 0, micro: 0, floorBump: 0, terraceH: 6, wallK: 2, mtnAmp: 0, tree: { thresh: 2, slopeMax: 0, line: 0 } },
-    terrain, shadowExtent: 60, hull: 1,
-    road: { barrier: 'metal', railOffset: 0.55, shoulder: 'metal', surface: 'road', centre: 'dash', lineColor: 0x9fe8ff, kerbs: true, startOffset: 20, kerbColors: [0xc98a1e, 0x23262b], tex: { asphalt: 'deck', metal: 'metal_rail' } },
-    track: { stats: { km: 3.61, corners: 22 }, loop: true, ds: 2, smooth: 9, overlap: 160, start: { x: 0, z: 0, y: 80, heading: 90 }, defaults: { w: 70, rw: 5.6, rim: 2, run: 120, river: 0, mamp: 0, rough: 0, terrace: 0, meander: 0 },
-      // [td] EXTREME, a closed 3.6 km lap, 22 corners and no two alike, 8.8 m between steel walls. Radii run from 15 m to 110 m;
-      // one tight hairpin (Airlock) and one long banked keyhole (Reactor); the upper deck (5-9) is 6.7 m above the hull, reached by
-      // a ramp that crests into a corner and left by downhill esses. The two straights marked fit are sized by the engine.
-      segs: course([
-        S(190),                                                                       // pit straight (start/finish line 23 m in)
-        A(120, 55), A(70, 40), A(34, 65),                                             // 1 ANVIL: flat-out entry that keeps tightening, 120 -> 34 m
-        S(120), A(32, -55), A(34, 60), S(70),                                         // 2-3 Switchgear: left-right flick
-        A(110, -130, { bank: -0.05, rw: 6.4 }),                                         // 4 THE LONG LEFT: 130 deg banked sweeper, the fastest corner on the hull
-        S(210, { bank: 0, rw: 5.6, g: 3.2 }),                                         // the ramp to the upper deck
-        A(80, 40, { g: 0 }), S(140),                                                  // 5 Crest: right-hander over the top of the ramp
-        A(24, 160, { rw: 7 }), S(110, { rw: 5.6 }),                                                           // 6 Airlock: the one tight hairpin, hard on the brakes
-        A(50, -70), S(40), A(42, -75),                                                // 7-8 Twin Docks: double-apex left
-        S(40, { g: -3.2 }), A(70, 45), A(60, -60), A(75, 40),                         // 9-11 Downshaft: esses falling back to the hull
-        S(280, { g: 0 }),                                                             // back straight
-        A(30, -30), A(36, 30), A(40, 180, { bank: 0.06, rw: 6.6 }), A(36, 30, { bank: 0, rw: 5.6 }), A(30, -30),   // 12-13 REACTOR: banked 240 deg keyhole round the core
-        A(60, -25),
-        S(230),                                                                       // the Spine, first part
-        A(70, -50), A(55, 100, { rw: 6.4 }), A(80, -50, { rw: 5.6 }),                   // 14-16 Bulkhead: fast left, long right, fast left around an obstruction
-        S(150, { fit: true }),                                                        // the Spine, second part: the fastest point of the lap
-        A(36, -45), A(36, 90), A(36, -45),                                            // 17-19 Bus Stop: chicane from top speed
-        S(120),
-        A(60, -60), A(45, 90),                                                        // 20-21 Sternpost: opening left into a tighter right
-        S(60), A(48, 60, { bank: 0.05 }),                                             // 22 Homecoming: banked right onto the pit straight
-        S(150, { bank: 0, fit: true }),                                               // pit straight, first part
-      ]) },
-    targets: { bronze: 4000, silver: 8000, gold: 17000 },   // [hd] per lap
-  },
+  // ---------------------------------------------------------------- [ring2] hard: once round the inside of a ring station
+  ring: RING_MAP,   // maps_ring.js (course: ring_course.js, scenery: dress_ring.js, the bend: ringbend.js)
 };
 // ---------------------------------------------------------------- [td] closed circuit: a purpose-built drift / race track
 // It borrows the valley's sky and ground until it has its own set (looks.js, ground.js LAYERS, dress.js and backdrop.js key on the id).
