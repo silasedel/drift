@@ -28,7 +28,7 @@ import { Scoring } from './scoring.js';
 import { DriveInput, isTouchDevice, setDevicePref, onDeviceChange } from './input.js';
 import { DriftRemote } from './remote.js';
 import { Reflections } from './reflect.js';
-import { Career, carInfo, modSpec, voiceMod, looks, carPrice, driftPay, lapPay, factoryPaint } from './career.js';   // [career]
+import { Career, carInfo, modSpec, voiceMod, looks, carPrice, driftPay, lapPay, factoryPaint, swapOf, revCurve, REV_SECONDS } from './career.js';   // [career]
 import { CAR_REAL } from './carspecs.js';
 import { dressCar, loadRim, rimReady } from './carmods.js';
 
@@ -205,8 +205,11 @@ export class Game {
       if (sp.torqueNm) real.nm = sp.torqueNm;
       const md = this.modRate(c);   // [career] with parts fitted: the bars and figures move by what the test programme measures
       if (md) Object.assign(real, md.real);
+      const sw = this.career && swapOf(this.career.installed(c.id));   // [career] an engine swap shows as the car's engine
+      const info = sw ? { ...(c.info || {}), engine: sw.full, powerRpm: Math.round(sw.rl * (sw.tune.powerPeak || 0.86) / 100) * 100, torqueRpm: Math.round(sw.rl * (sw.tune.torquePeak || 0.56) / 100) * 100 } : c.info || null;
+      const spX = md ? { ...sp, torqueNm: Math.round(c._spec.torqueNm), topKmh: real.topKmh || sp.topKmh } : sp;
       return { id: c.id, name: c.name, class: c.class, resembles: '', blurb: c.blurb || '', drivetrain: c._spec.drivetrain, stats: md ? md.stats : c._rate.stats, stats0: c._rate.stats, real, measured: m, modded: !!md,
-        spec: sp, info: c.info || null, layout: c._spec.layout, gears: (c._spec.gears || []).length, paints: c.paints || [], paintInfo: c.paintInfo || [], locked: !this.career.owns(c.id), owned: this.career.owns(c.id), price: carPrice(c.id) };
+        spec: spX, info, layout: c._spec.layout, gears: (c._spec.gears || []).length, paints: c.paints || [], paintInfo: c.paintInfo || [], locked: !this.career.owns(c.id), owned: this.career.owns(c.id), price: carPrice(c.id) };
     });
   }
   // [cargrid] a fixed 3/4-front photo of a car on the garage turntable (car grid thumbnails that have no thumb.webp yet).
@@ -352,7 +355,7 @@ export class Game {
   // ---------------------------------------------------------------------------------------------- [career]
   // spec with the parts fitted in the current mode (career / creative); refitCar rebuilds one car (and the driven car's
   // physics, sound and looks when it is the one on show)
-  specFor(c, inst) { return Object.keys(inst || {}).length ? buildSpec(c, modSpec(c, inst, c._spec0, c._info)) : c._spec0; }
+  specFor(c, inst, tv) { return Object.keys(inst || {}).length ? buildSpec(c, modSpec(c, inst, c._spec0, c._info, tv || (this.career && this.career.tuneOf(c.id)) || null)) : c._spec0; }
   refitCar(id, live = true) {
     const c = this.carOf(id); if (!c || c === FALLBACK_CAR || !c._spec0) return;
     c._spec = this.specFor(c, this.career.installed(id));
@@ -362,22 +365,41 @@ export class Game {
   dress(model, car, inst) {
     const p = this.paintOf(car.id); model.setPaint && model.setPaint(p.hex, p.finish);
     const L = looks(inst || this.career.installed(car.id));
+    const tv = this.career.tuneOf(car.id); if (L.drop && tv.ride != null) L.drop = Math.abs(tv.ride);   // [career] the tuned ride height
     dressCar(model, car, L);
     // a wheel model still loading: fitted once it is in, if the same car (and the same choice) is still on show
     if (L.rimModel && !rimReady(L.rimModel)) loadRim(L.rimModel).then(() => { if (this.model === model && (!inst || this._lastDress === inst)) { try { dressCar(model, car, inst ? looks(inst) : looks(this.career.installed(car.id))); } catch (e) { /* */ } } });
     this._lastDress = inst || null;
   }
   voiceCar(car) {
-    const S = car._spec, vm = voiceMod(this.career ? this.career.installed(car.id) : null);
+    this.voiceFor(car, car._spec, voiceMod(this.career ? this.career.installed(car.id) : null));
+  }
+  // [career] the engine voice for a spec and its parts (an engine swap brings the voice of a car that has that engine)
+  voiceFor(car, S, vm) {
     this._popK = vm ? Math.min(1.6, vm.pops * vm.crackle) : 1;   // [career] a tune / open pipe: more bangs on the upshift
-    this.audio.setCar && this.audio.setCar({ id: car.id, engine: S.engine, cylinders: S.cylinders, idle: S.idle, redline: S.redline, turbo: S.turbo, resembles: car.resembles, name: car.name, sound: car.sound || (car.spec && car.spec.sound), eShift: S.eShift || null, mod: vm });   // [eng] resembles/name/sound: engine profile for cars without their own; [career] mod: exhaust, turbo, blower, tune
+    const w = vm && vm.swap;
+    this.audio.setCar && this.audio.setCar({ id: w ? w.sound : car.id, engine: S.engine, cylinders: S.cylinders, idle: S.idle, redline: S.redline, turbo: S.turbo, resembles: w ? w.name : car.resembles, name: w ? w.name : car.name, sound: w ? w.sound : car.sound || (car.spec && car.spec.sound), eShift: S.eShift || null, mod: vm });
+  }
+  // [career] the shop's sound preview: a short scripted rev of the car as it would be with `inst` fitted. Only on a click;
+  // the world gate opens for it (garage and menus are otherwise silent), then the car's own voice is put back.
+  previewRev(inst) {
+    const id = this.modelId || this.save.car, car = this.carOf(id); if (!car || !this.audio.update) return;
+    const S = inst ? this.specFor(car, inst) : car._spec;
+    this.voiceFor(car, S, voiceMod(inst || this.career.installed(id)));
+    this._rev = { t: 0, S, car }; try { this.audio.init && this.audio.init(); } catch (e) { /* later */ }
+  }
+  revStep(dt) {
+    const R = this._rev; R.t += dt;
+    if (R.t > REV_SECONDS) { this._rev = null; this.voiceCar(R.car); return; }
+    const q = revCurve(R.t, R.S.idle || 900, R.S.redline || 7000);
+    this.audio.update(dt, { rpm: q.rpm, motorRpm: q.rpm, throttle: q.throttle, load: q.throttle, speed: 0, slip: [0, 0, 0, 0], surface: 'road', limiter: false, boost: R.S.turbo ? q.boost : q.throttle, inside: false });   // [eng] resembles/name/sound: engine profile for cars without their own; [career] mod: exhaust, turbo, blower, tune
   }
   // the garage bars and headline figures with parts fitted: the car's own bars + what the test programme measures changed
-  modRate(c, inst = this.career && this.career.installed(c.id)) {
+  modRate(c, inst = this.career && this.career.installed(c.id), tv = this.career && this.career.tuneOf(c.id)) {
     const keys = Object.keys(inst || {}); if (!keys.length || !c._spec0) return null;
-    const key = keys.sort().map((k) => inst[k]).join('+'), memo = c._mr || (c._mr = {});
+    const key = keys.sort().map((k) => inst[k]).join('+') + JSON.stringify(tv || {}), memo = c._mr || (c._mr = {});
     if (memo[key]) return memo[key];
-    const S = this.specFor(c, inst);
+    const S = this.specFor(c, inst, tv);
     const r0 = c._r0 || (c._r0 = ratings({ ...c._spec0, id: c.id + '#stock' })), r1 = ratings({ ...S, id: c.id + '#' + key }), b = c._rate.stats, out = {};
     for (const k of Object.keys(b)) out[k] = Math.round(Math.min(9.8, Math.max(0.5, b[k] + (r1.stats[k] - r0.stats[k]))) * 10) / 10;
     const sp = c.spec || {}, real = { hp: Math.round(S.powerKW * 1.341), kg: Math.round(S.mass), nm: Math.round(S.torqueNm) };
@@ -657,7 +679,8 @@ export class Game {
     if (this.input.trig && this.input.trig.transmission) { this.input.trig.transmission = false; this.saveSoon(); }   // touch layer flipped auto/manual
     // the engine is heard only while driving. [garage] the garage is silent but for the menu song and the UI ticks (the
     // world gate stays shut: no idle, no revs, no engine start on a car swap)
-    const aud = this.state === 'play' || this.state === 'countdown';
+    const aud = this.state === 'play' || this.state === 'countdown' || !!this._rev;   // [career] or a shop sound preview
+    if (this._rev && this.state !== 'play' && this.state !== 'countdown') this.revStep(dt);
     if (aud !== this._aud) { this._aud = aud; this.audio.suspend && this.audio.suspend(!aud); }
     // [intro] nothing while the title waits for PRESS ANY KEY: the intro starts the menu song itself, on the press
     // [music] three slots: menu (title, map select), garage (car select), drive (countdown → the finish; the results fade it out); loading keeps what plays

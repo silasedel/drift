@@ -38,12 +38,12 @@ const RACE = new Set(['gt', 'prototype', 'formula']);
 const WINGED = new Set(['a90', 'amggt3', 'gr86', 'markii', 'm4gt3', 'missile', 'r35', 'ronin', 's13', 's2000', 'sturm', 'skoll', 'sti', 'veloce', 'viper', 'spindle', 'lc70', 'r18', 'f1', 'zgt4', 'tempesta', 'delta']);
 
 // ---------------------------------------------------------------------------------------------------- payouts
-// Drift maps: $1 per 10 points, more on the harder maps; a new personal best pays 25% on top. Practice maps: nothing.
+// Drift maps: $0.15 per point (dev/economy.mjs: a typical player earns ~$20k an hour, a mid-tier car in ~1.7 h), more on the harder maps; a new personal best pays 25% on top. Practice maps: nothing.
 // Circuits: no drift points. Every timed lap pays, more the closer it gets to the lap-time targets (from dev/laptime.mjs:
 // a tidy driver in the stock 180SX makes bronze, silver needs a committed lap or a faster car, gold a fast car well driven).
-export const PAY = { perPoint: 0.1, diff: { EASY: 1, MEDIUM: 1.25, HARD: 1.5, EXTREME: 2 }, best: 0.25 };
+export const PAY = { perPoint: 0.15, diff: { EASY: 1, MEDIUM: 1.25, HARD: 1.5, EXTREME: 2 }, best: 0.25 };
 export const LAP_TARGETS = { circuit: { gold: 92, silver: 100, bronze: 110 }, cota: { gold: 113, silver: 123, bronze: 135 } };
-export const LAP_PAY = { lap: 150, bronze: 300, silver: 550, gold: 900 };
+export const LAP_PAY = { lap: 200, bronze: 450, silver: 800, gold: 1300 };
 const round10 = (x) => Math.max(0, Math.round(x / 10) * 10);
 export function lapTier(mapId, t) { const T = LAP_TARGETS[mapId]; if (!T || !(t > 0)) return null; return t <= T.gold ? 'gold' : t <= T.silver ? 'silver' : t <= T.bronze ? 'bronze' : 'lap'; }
 /** a drift map's payout: { lines: [[label, $]], total } */
@@ -70,7 +70,7 @@ export const SLOTS = {
   lsd: 'DIFFERENTIAL', clutch: 'CLUTCH', shifter: 'SHIFTER', final: 'FINAL DRIVE', tires: 'TIRES', susp: 'SUSPENSION',
   angle: 'STEERING ANGLE', brakes: 'BRAKES', weight: 'WEIGHT', wing: 'REAR WING', lip: 'FRONT LIP', skirts: 'SIDE SKIRTS',
   diffuser: 'DIFFUSER', rims: 'WHEELS', tip: 'EXHAUST TIPS', roof: 'ROOF', tint: 'WINDOW TINT', tails: 'TAIL LIGHTS', hooks: 'TOW HOOKS',
-  flaps: 'MUD FLAPS', glow: 'UNDERGLOW',
+  flaps: 'MUD FLAPS', glow: 'UNDERGLOW', hood: 'HOOD',
 };
 export const CATS = [
   { id: 'swap', name: 'ENGINE SWAP', slots: ['swap'] },
@@ -79,7 +79,7 @@ export const CATS = [
   { id: 'drive', name: 'DRIVETRAIN', slots: ['lsd', 'clutch', 'shifter', 'final'] },
   { id: 'tires', name: 'TIRES', slots: ['tires'] },
   { id: 'chassis', name: 'SUSPENSION & BRAKES', slots: ['susp', 'angle', 'brakes', 'weight'] },
-  { id: 'aero', name: 'AERO', slots: ['wing', 'roof', 'lip', 'skirts', 'diffuser'] },
+  { id: 'aero', name: 'AERO & BODY', slots: ['wing', 'roof', 'hood', 'lip', 'skirts', 'diffuser'] },
   { id: 'looks', name: 'WHEELS & STYLE', slots: ['rims', 'tip', 'tint', 'tails', 'hooks', 'flaps', 'glow'] },
 ];
 // ---------------------------------------------------------------------------------------------------- engine swaps
@@ -192,6 +192,7 @@ export const PARTS = [
 PARTS.push(
   { id: 'vortex', slot: 'roof', name: 'Vortex Generators', desc: 'A row of carbon fins on the roof\'s trailing edge: cleaner air to the wing.', price: 350, ok: road, fx: { look: 'vortex', cl: 0.02, clR: 1 } },
   { id: 'roofwing', slot: 'roof', name: 'Roof Spoiler', desc: 'A carbon blade over the rear window.', price: 450, ok: road, fx: { look: 'roofwing', cl: 0.04, clR: 1, cd: 0.005 } },
+  { id: 'vent', slot: 'hood', name: 'Vented Hood Panel', desc: 'A carbon louver set into the hood: hot air out of the engine bay.', price: 650, ok: (I) => road(I) && I.front, fx: { look: 'vent' } },
   { id: 'tint20', slot: 'tint', name: 'Window Tint 20%', desc: 'Light smoke on the side and rear glass.', price: 250, ok: road, fx: { tint: 0.45 } },
   { id: 'tint5', slot: 'tint', name: 'Limo Tint 5%', desc: 'Near-black glass all round (not the windshield).', price: 300, ok: road, fx: { tint: 0.85 } },
   { id: 'smoked', slot: 'tails', name: 'Smoked Tail Lights', desc: 'A dark tint over the tail-light lenses.', price: 220, ok: (I) => !I.race, fx: { tails: 'smoked' } },

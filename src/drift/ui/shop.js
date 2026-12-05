@@ -3,7 +3,9 @@
 // keyboard / gamepad / touch work as everywhere else. All state lives in game.career (career.js); this file only draws it.
 import './shop.css';
 import { h, esc, num, clamp, ICON } from './pedals.js';
-import { CATS, SLOTS, PART, partsFor, partPrice, stockText, carPrice, FINISHES, PALETTE, paintCost, factoryPaint, paintKey } from '../career.js';
+import { CATS, SLOTS, PART, partsFor, partPrice, stockText, carPrice, FINISHES, PALETTE, paintCost, factoryPaint, paintKey, infoFor, TUNES, tuneDefaults } from '../career.js';
+const PLAY = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l12.5-7.5z"/></svg>';
+const SOUND_SLOTS = new Set(['swap', 'intake', 'exhaust', 'ecu', 'cams', 'build', 'fi']);   // parts with a voice: a preview button
 
 const LOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><rect x="5" y="11" width="14" height="10" rx="1.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
 const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
@@ -48,8 +50,8 @@ export function buyCar(M, c, done) {
 
 // ---------------------------------------------------------------------------------------------- figures with parts
 function stockReal(c) { const sp = c.spec || {}, r = (c._rate && c._rate.real) || {}; return { hp: Math.round((sp.powerKW || 0) * 1.341) || r.hp, kg: Math.round(sp.massKg || r.kg || 0), zeroTo100: sp.zeroTo100 || r.zeroTo100, topKmh: sp.topKmh || r.topKmh }; }
-function figsFor(g, c, inst) {
-  const md = Object.keys(inst).length ? g.modRate(c, inst) : null;
+function figsFor(g, c, inst, tv) {
+  const md = Object.keys(inst).length ? g.modRate(c, inst, tv === undefined ? g.career.tuneOf(c.id) : tv) : null;
   return { stats: md ? md.stats : c._rate.stats, real: { ...stockReal(c), ...(md ? md.real : {}) } };
 }
 function statsCard(M, parent) {
@@ -72,6 +74,43 @@ function statsCard(M, parent) {
   return el;
 }
 
+const PARTS_ALL = (I) => { const out = new Set(partsFor(I)); for (const w of ['sr20', '2jz', 'ls3', '13b']) for (const q of partsFor(infoFor(I, { swap: 'sw_' + w }))) out.add(q); return [...out]; };
+
+// ---------------------------------------------------------------------------------------------- TUNING
+// [career] sliders for what the fitted parts make adjustable (career.js TUNES), saved per car; the bars compare the
+// parts' own setup (before) with this tune (after). A change is applied to the car (physics, ride height) on release.
+export function tunePage(M) {
+  M.view = 'tune';
+  const g = M.g, C = g.career, id = g.save.car, car = g.carOf(id), I = car._info || {};
+  const { p, head, body } = M.pageShell('TUNING', { clear: true, sub: esc(car.name) });
+  p.classList.add('fm-shop', 'fm-tune');
+  moneyChip(M, head);
+  const left = h('div', 'sh-cats tn-note', body), stage = h('div', 'sh-stage', body), right = h('div', 'sh-right', body);
+  const listEl = h('div', 'sh-list tn-list', right), stats = statsCard(M, right);
+  const inst = C.installed(id), Jn = infoFor(I, inst), defs = tuneDefaults(inst, car._spec0);
+  const rows = TUNES.filter((T) => T.need(inst, Jn));
+  left.innerHTML = `<div class="tn-k">SETUP</div><p>${rows.length ? 'Each setting comes with the part that makes it adjustable. Changes apply to the car when you let go of a slider.' : 'Fit parts in the MOD SHOP to unlock settings: coilovers (alignment, ride, springs), an LSD, an angle kit, brakes, a final drive, an ECU on a turbo car.'}</p>`;
+  const reset = M.b(left, 'RESET ALL', () => { C.resetTune(id); g.modsChanged(id); M.render(); }, 'tn-reset');
+  const base = () => figsFor(g, car, inst, {}), cur = () => figsFor(g, car, inst, C.tuneOf(id));
+  const show = () => stats.show(base(), cur());
+  let grp = null;
+  for (const T of rows) {
+    if (T.g !== grp) { grp = T.g; h('div', 'sh-slot', listEl, `<b>${esc(grp)}</b><span></span>`); }
+    const max = T.k === 'boost' && (inst.build === 'build1' || inst.build === 'build2') ? T.maxBuilt : T.max;
+    const v0 = C.tuneOf(id)[T.k] ?? defs[T.k] ?? T.min;
+    const r = h('div', 'st-row tn-row', listEl, `<label>${esc(T.label)}${T.hint ? `<small>${esc(T.hint)}</small>` : ''}</label>`);
+    const val = h('div', 'st-val', r), i = document.createElement('input');
+    i.type = 'range'; i.className = 'st-sl'; i.min = T.min; i.max = max; i.step = T.step; i.value = v0; i.dataset.nav = ''; r.appendChild(i);
+    const paint = () => { const v = parseFloat(i.value); val.textContent = T.fmt(v); i.style.setProperty('--p', ((v - T.min) / (max - T.min) * 100).toFixed(1) + '%'); r.classList.toggle('chg', Math.abs(v - (defs[T.k] ?? v)) > 1e-6); };
+    i.oninput = paint;
+    i.onchange = () => { C.setTune(id, T.k, parseFloat(i.value)); g.modsChanged(id); show(); M.sfx('ui'); };
+    paint();
+  }
+  if (!rows.length) h('div', 'sh-none', listEl, 'Nothing to adjust yet.');
+  M.pageKey = (dx, dy) => { const f = M.focusEl; if (dx && f && f.type === 'range') { f.value = clamp(parseFloat(f.value) + dx * parseFloat(f.step), parseFloat(f.min), parseFloat(f.max)); f.oninput(); f.onchange(); return true; } return false; };
+  show(); void stage; void reset;
+}
+
 // ---------------------------------------------------------------------------------------------- MOD SHOP
 export function modShopPage(M) {
   M.view = 'shop';
@@ -79,10 +118,20 @@ export function modShopPage(M) {
   const { p, head, body } = M.pageShell('MOD SHOP', { clear: true, sub: esc(car.name) });
   p.classList.add('fm-shop');
   moneyChip(M, head);
-  M.keyhint(head, [['Q E', 'CATEGORY'], ['ENTER', C.creative ? 'FIT' : 'BUY / FIT']]);
-  const avail = partsFor(I), cats = CATS.filter((k) => k.slots.some((s) => avail.some((q) => q.slot === s)));
+  M.keyhint(head, [['Q E', 'CATEGORY'], ['ENTER', C.creative ? 'FIT' : 'BUY / FIT'], ['T', 'TUNING']]);
+  const J = () => infoFor(I, C.installed(id));   // [career] what fits now (a swap changes it)
+  let avail = partsFor(J());
+  const cats = CATS.filter((k) => k.slots.some((s) => PARTS_ALL(I).some((q) => q.slot === s)));
   const catsEl = h('div', 'sh-cats', body), stage = h('div', 'sh-stage', body), right = h('div', 'sh-right', body);
-  const listEl = h('div', 'sh-list', right), stats = statsCard(M, right);
+  const sum = h('div', 'sh-sum', right), listEl = h('div', 'sh-list', right), stats = statsCard(M, right);
+  // [career] the build so far: parts fitted, money spent on this car, power to weight, and the TUNING page and a sound check
+  const drawSum = () => {
+    const ins = inst(), f = now(), n = Object.keys(ins).length, pw = f.real.kg ? Math.round(f.real.hp / f.real.kg * 1000) : 0;
+    sum.innerHTML = `<div class="sh-sum-f"><div><span>PARTS</span><b>${n}</b></div><div><span>SPENT</span><b>${C.creative ? '–' : money(C.spentOn(id))}</b></div><div><span>HP / TONNE</span><b>${pw}</b></div></div>`;
+    const bx = h('div', 'sh-sum-b', sum);
+    const tb = M.b(bx, 'TUNING', () => M.push(() => tunePage(M)), 'sh-tuneb'); tb.classList.toggle('off', !n); tb._key = 'tune';
+    const hb = M.b(bx, PLAY + 'HEAR IT', () => { g.previewRev(null); }, 'sh-hear'); hb._key = 'hear';
+  };
   if (!cats.length) { h('div', 'sh-none', listEl, 'This is a race car, built to its rules: no parts to fit. Paint it in the paint shop.'); }
   let cat = cats.find((k) => k.id === M._shopCat) || cats[0];
   const inst = () => ({ ...C.installed(id) });
@@ -97,7 +146,7 @@ export function modShopPage(M) {
     const b = M.b(catsEl, `<i>${esc(k.name)}</i><em></em>`, () => setCat(k), 'sh-cat'); b._cat = k; return b;
   });
   const drawCats = () => { const ins = inst(); for (const b of catBtns) { const n = b._cat.slots.filter((s) => ins[s]).length; b.querySelector('em').textContent = n ? n : ''; b.classList.toggle('on', b._cat === cat); } };
-  const fit = (part) => { C.install(id, part.id); g.modsChanged(id); M.sfx('uiSelect'); draw(); };
+  const fit = (part) => { C.install(id, part.id, I); g.modsChanged(id); M.sfx('uiSelect'); draw(); };
   const act = (part) => {
     if (C.installed(id)[part.slot] === part.id) return;
     if (C.creative || C.ownsPart(id, part.id)) { fit(part); return; }
@@ -112,11 +161,11 @@ export function modShopPage(M) {
   };
   const draw = () => {
     const keep = M.focusEl && M.focusEl._key;
-    listEl.innerHTML = ''; drawCats();
-    const ins = inst();
+    listEl.innerHTML = ''; drawCats(); drawSum();
+    const ins = inst(); avail = partsFor(J());
     for (const slot of cat ? cat.slots : []) {
-      const parts = avail.filter((q) => q.slot === slot); if (!parts.length) continue;
-      h('div', 'sh-slot', listEl, `<b>${esc(SLOTS[slot])}</b><span>${esc(stockText(slot, I))}</span>`);
+      const parts = avail.filter((q) => q.slot === slot).sort((a, b) => a.price - b.price); if (!parts.length) continue;   // cheapest first
+      h('div', 'sh-slot', listEl, `<b>${esc(SLOTS[slot])}</b><span>${esc(stockText(slot, J()))}</span>`);
       const row = h('div', 'sh-row', listEl);
       const stockCard = h('button', 'sh-part stock' + (!ins[slot] ? ' on' : ''), row, `<div class="nm">STOCK</div><div class="st">${!ins[slot] ? CHECK + 'FITTED' : 'REMOVE'}</div>`);
       stockCard.dataset.nav = ''; stockCard._key = slot + ':stock';
@@ -130,6 +179,10 @@ export function modShopPage(M) {
         card.dataset.nav = ''; card._key = part.id;
         card._onFocus = () => preview(on ? null : { part });
         card.onclick = (e) => { e.stopPropagation(); act(part); };
+        if (SOUND_SLOTS.has(slot) && !J().ev) {   // [career] HEAR: a short rev of the car with this part (only on a click)
+          const hb = h('span', 'sh-play', card, PLAY); hb.title = 'Hear it';
+          hb.onclick = (e) => { e.stopPropagation(); const c1 = { ...inst(), [part.slot]: part.id }; g.previewRev(c1); hb.classList.remove('on'); void hb.offsetWidth; hb.classList.add('on'); };
+        }
       }
     }
     const it = keep && [...listEl.querySelectorAll('[data-nav]')].find((x) => x._key === keep);
@@ -137,6 +190,7 @@ export function modShopPage(M) {
   };
   const setCat = (k) => { cat = k; M._shopCat = k.id; draw(); const first = listEl.querySelector('.sh-part.on') || listEl.querySelector('[data-nav]'); if (first) M.setFocus(first, true); };
   M.pageKey = (dx, dy, force) => { if (!force || !cats.length) return false; const i = cats.indexOf(cat); setCat(cats[(i + dx + cats.length) % cats.length]); M.sfx('ui'); return true; };
+  M.pageAlt = null; M.pageTune = () => { if (Object.keys(inst()).length) M.push(() => tunePage(M)); };
   M._leave = () => { try { g.dress(g.model, car); } catch (e) { /* */ } };
   draw();
   const first = listEl.querySelector('.sh-part.on') || listEl.querySelector('[data-nav]'); if (first) first.dataset.autofocus = '';

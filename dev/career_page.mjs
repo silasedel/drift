@@ -11,7 +11,7 @@ try {
   p.on('pageerror', (e) => errs.push(String(e.stack || e).slice(0, 500))); p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text().slice(0, 300)); if (m.type() === 'log' && /\[career\]/.test(m.text())) console.log(m.text()); });
   if (mode === 'sound') {
     await p.goto(`${BASE}/package.json`);
-    const rows = await p.evaluate(async (smp) => { const m = await import('/dev/modsound.js'); return await m.run(!!smp); }, arg === 'samples');
+    const rows = await p.evaluate(async ([smp, fn]) => { const m = await import('/dev/modsound.js'); return await m[fn](!!smp); }, [arg === 'samples', process.env.FN || 'run']);
     for (const r of rows) console.log(JSON.stringify(r));
   } else if (mode === 'shots') {
     const out = arg || '.', fs = await import('node:fs');
