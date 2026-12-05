@@ -73,7 +73,7 @@ export async function dressHighland(level, A) {
   try { if (stats.castle && stats.castle.model && level._hlDonanRubble && level._hlDonanRubble.length) stats.castle.rocks = await instProp(level, A, 'boulder_a', level._hlDonanRubble, { chunk: 300, far: 2500, cast: false, tintAll: 0x7a7c76 }); } catch (e) { console.warn('[highland] donan rubble', e); }   // [hlpolish] rubble along the skirt's foot
   try { if (stats.castle && !stats.castle.model) stats.castle.rocks = await castleRocks(level, A, stats.castle, lochY); } catch (e) { console.warn('[highland] islet rocks', e); }
   try { stats.ranges = !!farMountains(level, { foot: 320, peak: 1250, tree: 160, snow: 1e6, forest: 0x1f2618, forest2: 0x302a20, meadow: 0x3f3e29, rock: 0x4c4e50, rock2: 0x36383a, seed: 5.3, strata: 0, mottle: [0x3a2c2c, 0x2f3a22, 260],
-    fog: 1, rect: true, rstep: 1.016, shore: Number.isFinite(lochY) ? { y: lochY, band: 5 } : null, mirror: Number.isFinite(lochY) ? { y: lochY } : null }); } catch (e) { console.warn('[highland] ranges', e); }   // [bgv2] the far shores in the map's own air (fog: 1), a wet line at the water
+    fog: 1, rect: true, rstep: 1.016, smooth: 3, shore: Number.isFinite(lochY) ? { y: lochY, band: 5 } : null, mirror: Number.isFinite(lochY) ? { y: lochY } : null }); } catch (e) { console.warn('[highland] ranges', e); }   // [bgv2] the far shores in the map's own air (fog: 1), a wet line at the water
   try { stats.fog = hillFog(level); } catch (e) { console.warn('[highland] hill fog', e); }
   try { stats.shafts = sunShafts(level); } catch (e) { console.warn('[highland] sun shafts', e); }   // [hlpolish] light shafts through the cloud gaps (the card art)
   try { stats.signs = ukSigns(level); } catch (e) { console.warn('[highland] signs', e); }
