@@ -15,7 +15,7 @@ const table = (rows) => { if (!rows.length) return; const ks = Object.keys(rows[
 if (FLAG('node', false)) {
   process.argv.splice(2, process.argv.length, '__none__');   // driftrig runs a CLI command on import; give it none
   const R = await import('./driftrig.mjs');
-  const mapId = FLAG('map', 'ring'), sim = new R.Sim(car, mapId, { assist: 0.65 }), s = findStraight(sim.road, sim.track);
+  const mapId = FLAG('map', 'ring'), sim = new R.Sim(car, mapId, { assist: 0.65 }), s = findStraight(sim.road, sim.track, 60, null, sim.v);
   const env = { v: sim.v, road: sim.road, sc: sim.sc, H: R.H, step: (inp) => sim.step(inp) };
   const rows = CASES.map((c) => runCase(env, c, s)); fails += rows.filter((r) => r.ok !== 'PASS').length;
   console.log(`node Sim, map ${mapId}, car ${car}, straight at s=${Math.round(s - sim.road.sStart)}`); table(rows);
@@ -45,7 +45,7 @@ if (FLAG('node', false)) {
         // one physics step per call: the game's own frame step at 1/240 s (input, simulate with scoring, HUD popups)
         const env = { v: g.veh, road: g.level.road, sc: g.scoring, H, step: (inp) => { cur = inp; g.acc = 0; g.step(H); } };
         const sol = g.level.solids || [], blocked = (x, z) => sol.some((o) => !o.down && Math.hypot(o.x - x, o.z - z) < (o.r ?? Math.hypot(o.hx || 0, o.hz || 0)) + 2.5);
-        const s = C.findStraight(g.level.road, g.level.track, 60, blocked), rows = [];
+        const s = C.findStraight(g.level.road, g.level.track, 60, blocked, g.veh), rows = [];
         for (const c of C.CASES) { if (TR && c.name !== TR) continue; pops.length = 0; env.trace = TR ? [] : null; const r = C.runCase(env, c, s); if (TR) console.log('TRACE\n' + env.trace.join('\n')); r.hud = pops.filter((t) => /WALL TAP|SCRAPE|CRASH/.test(t)).join(' | ') || '-'; rows.push(r); }
         g.input.update = orig; g.run.free = free0;
         // the drift bot (dev/driftbot.js) drives the map from near the start: its score and its contact verdicts

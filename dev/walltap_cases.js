@@ -62,16 +62,19 @@ function railRight(road, p) {
 // a straight with a right-hand barrier within 9 m of the center line (else 100 m: THE LOT's pad is 176 m wide), bending less than 1/700 over -40..+60 m, the
 // barrier parallel to the road (the same distance within 5 cm from -10 to +40 m: no flare, gate or run end) and, given
 // blocked(x, z) (the page: a solid near that point), nothing standing in the 6 m strip along the barrier
-export function findStraight(road, track, from = 60, blocked = null) { return straightIn(road, track, from, blocked, 9) ?? straightIn(road, track, from, blocked, 100); }
-function straightIn(road, track, from, blocked, far) {
+// probe (a Vehicle): the car must really be placeable there (a trial pose lands 0.2 m off that barrier)
+// (a map with no such straight, Karst Ridge's all-bends road: the gentlest stretch bending under 1/250)
+export function findStraight(road, track, from = 60, blocked = null, probe = null) { for (const [far, k] of [[9, 700], [100, 700], [9, 250]]) { const s = straightIn(road, track, from, blocked, far, probe, k); if (s != null) return s; } return null; }
+function straightIn(road, track, from, blocked, far, probe, kMax) {
   for (let s = road.sStart + from; s < road.sFinish - 80; s += 5) {
-    let ok = true; for (let d = -40; d <= 60; d += 5) if (Math.abs(track.curvature(s + d)) > 1 / 700) { ok = false; break; }
+    let ok = true; for (let d = -40; d <= 60; d += 5) if (Math.abs(track.curvature(s + d)) > 1 / kMax) { ok = false; break; }
     if (!ok) continue;
     const d0 = railRight(road, road.pose(s, 0, {})); if (d0 > far) continue;
     for (let d = -10; d <= 40 && ok; d += 2) {
       if (Math.abs(railRight(road, road.pose(s + d, 0, {})) - d0) > 0.05) ok = false;
       else if (blocked) for (let t = d0 - 6; t < d0 && ok; t += 1) { const p = road.pose(s + d, t, {}); if (blocked(p.x, p.z)) ok = false; }
     }
+    if (ok && probe) { place(probe, road, s, { beta: 0, psi: 0, kmh: 10, gap: 0.2, nose: true }); ok = Math.abs(Math.min(...rightGaps(probe, road)) - 0.2) < 0.02; }
     if (ok) return s;
   }
   return null;
@@ -92,12 +95,13 @@ export function runCase(env, c, s) {
   const v = env.v, sc = env.sc, road = env.road, slide = c.beta >= 18 && !c.nose;
   place(v, road, s, c);
   sc.reset(); sc.drifting = slide; sc.driftAgo = slide ? 0 : 9;   // (as if the slide was already on)
-  const p0 = road.pose(s, 0, {}), rx = -Math.cos(p0.h), rz = Math.sin(p0.h), steps = Math.round((c.secs || 1.4) / env.H);
+  let rx = 0, rz = 0; const across = () => { const p = road.pose(v.hintS, 0, {}); rx = -Math.cos(p.h); rz = Math.sin(p.h); };   // the road's right, where the car is
+  const steps = Math.round((c.secs || 1.4) / env.H);
   const inp = { steer: c.steer ?? 0, throttle: c.throttle ?? (slide ? 0.75 : 0.35), brake: 0, handbrake: 0, clutch: false, shiftUp: false, shiftDown: false };
   const hold = (w) => { const vl = v.vx * rx + v.vz * rz; v.vx += (w - vl) * rx; v.vz += (w - vl) * rz; };
   let touched = false, quiet = 0;
   for (let i = 0; i < steps; i++) {
-    if (c.close != null && !touched) hold(c.close);   // the bend: closing on the wall at `close` m/s
+    across(); if (c.close != null && !touched) hold(c.close);   // the bend: closing on the wall at `close` m/s
     env.step(inp);
     if (c.ride && touched && v.vx * rx + v.vz * rz < 0.4) hold(0.4);   // the wall ride: the bend keeps carrying the car onto the wall
     if (env.trace && (i % 6 === 0 || v.cl.n > 0)) { const g = rightGaps(v, road); env.trace.push([+(i * env.H).toFixed(3), Math.round(v.beta / DEG), Math.round(v.speed * 3.6), +v.r.toFixed(2), g.map((x) => +x.toFixed(2)).join(' '), +((v.vx * rx + v.vz * rz)).toFixed(2), v.cl.n ? `n${v.cl.n} vn ${v.cl.vn.toFixed(2)} r ${v.cl.rear.toFixed(2)} s ${v.cl.side.toFixed(2)} f ${v.cl.front.toFixed(2)} raw ${v.cl.raw.toFixed(2)}` : '', +v.hintS.toFixed(1)].join('  ')); }
