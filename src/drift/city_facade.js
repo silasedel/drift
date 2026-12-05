@@ -20,7 +20,7 @@
 import * as THREE from 'three';
 
 const ROOT = () => ((import.meta.env && import.meta.env.DEV) ? '/' : ((import.meta.env && import.meta.env.BASE_URL) || './'));
-// the layers of public/drift/tex/city_facade_alb.jpg (a vertical strip of 1024 px squares) and their tile in metres
+// the layers of public/drift/tex/city_facade_alb.jpg (a vertical strip of 1024 px squares) and their tile in meters
 export const LAYER = { brick: 0, stone: 1, concrete: 2, stucco: 3, shutter: 4, shutterTag: 5 };
 const TILE = [2.4, 3.2, 3.0, 2.2, 1, 1];
 
@@ -29,7 +29,7 @@ function stripToArray(img, layers, srgb) {
   const S = img.width, c = document.createElement('canvas'); c.width = S; c.height = S * layers;
   const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0);
   const px = g.getImageData(0, 0, S, S * layers).data, avg = [];
-  for (let l = 0; l < layers; l++) {   // the layer's mean colour (linear), so a tint can set a building's colour without losing the scan's detail
+  for (let l = 0; l < layers; l++) {   // the layer's mean color (linear), so a tint can set a building's color without losing the scan's detail
     let r = 0, gg = 0, b = 0, n = 0; for (let i = l * S * S * 4; i < (l + 1) * S * S * 4; i += 4 * 97) { r += px[i]; gg += px[i + 1]; b += px[i + 2]; n++; }
     const lin = (v) => Math.pow(v / n / 255, 2.2); avg.push(new THREE.Vector3(lin(r), lin(gg), lin(b)));
   }
@@ -88,7 +88,7 @@ export function facadeMaterial2(arr, far = false) {
         vSz = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));
         vL = position * vSz; vNl = normal; vB = aB; vCol = aC; vG = aG;
         mat4 mLoc = modelMatrix * instanceMatrix;
-        vVL = (position - (inverse(mLoc) * vec4(cameraPosition, 1.0)).xyz) * vSz;   // the view ray in the box's own frame, metres
+        vVL = (position - (inverse(mLoc) * vec4(cameraPosition, 1.0)).xyz) * vSz;   // the view ray in the box's own frame, meters
         vec3 uL = abs(normal.x) > 0.5 ? vec3(0.0, 0.0, sign(normal.x)) : abs(normal.z) > 0.5 ? vec3(-sign(normal.z), 0.0, 0.0) : vec3(1.0, 0.0, 0.0);
         vTv = normalize(mat3(viewMatrix) * normalize(mat3(mLoc) * uL));
         vUpv = normalize(mat3(viewMatrix) * (abs(normal.y) > 0.5 ? normalize(mat3(mLoc) * vec3(0.0, 0.0, 1.0)) : vec3(0.0, 1.0, 0.0)));`);
@@ -133,7 +133,7 @@ export function facadeMaterial2(arr, far = false) {
         return v * (1.0 - 0.5 * hp.z);
       }`)
       .replace('#include <map_fragment>', `#include <map_fragment>
-        float fGlass = 0.0, fRough = 0.85, fMetal = 0.0, fWall = 1.0; vec3 fEmis = vec3(0.0); vec3 fTN = vec3(0.0, 0.0, 1.0); float fNs = 0.0, fGy = 0.0, fSide = 0.0;
+        float fGlass = 0.0, fRough = 0.85, fMetal = 0.0, fWall = 1.0; vec3 fEmis = vec3(0.0); vec3 fTN = vec3(0.0, 0.0, 1.0); float fNs = 0.0, fGy = 0.0, fSide = 0.0, fRoofGlow = 0.0;
         {
           float style = vB.x, seed = vB.y, FH = vB.z, BW = vB.w;
           int st = int(style + 0.5);
@@ -146,13 +146,38 @@ export function facadeMaterial2(arr, far = false) {
             vec3 tx = texture(uAlb, vec3(ruv, 3.0)).rgb;
             float n = vn(vL.xz * 0.35 + seed) * 0.6 + vn(vL.xz * 2.1) * 0.4;
             vec3 col = under ? vCol * 0.45 : mix(vec3(0.11, 0.11, 0.115), vec3(0.2, 0.19, 0.18), n) * (0.6 + 0.8 * dot(tx, vec3(0.333)));
+            float edge0 = min(vSz.x * 0.5 - abs(vL.x), vSz.z * 0.5 - abs(vL.z));
+            if (roof && (st <= 6 || st == 7)) {   // (st 7: a coping / cornice box covers its whole building, so its top IS the roof)
+              // [cityv2] round 2: a real roof instead of a black slab. Kind per building: light-grey gravel ballast, a white / gray
+              // membrane in rolled sheets with lapped seams, or old tar; tonal patches (repairs, sun-faded sheets), dark ponding
+              // where water stands (smoother, so it catches the sky), a lighter coping along the parapet with a dark gutter inside;
+              // the parking decks' top level is asphalt with stall stripes. Far: the same colors without the detail terms.
+              float rk = fh1(vec2(seed, 41.0));
+              vec3 base = rk < 0.4 ? vec3(0.27, 0.26, 0.245) : rk < 0.75 ? vec3(0.35, 0.35, 0.34) : vec3(0.12, 0.115, 0.11);
+              if (st == 6) base = vec3(0.16, 0.16, 0.165);
+              float grav = dot(tx, vec3(0.333));
+              col = base * (0.7 + 0.6 * grav) * (0.82 + 0.3 * n);
+              float patchN = vn(vL.xz * 0.12 + seed * 3.0);
+              col *= 1.0 + 0.18 * (step(0.7, patchN) - step(patchN, 0.25));
+              float pond = smoothstep(0.62, 0.7, vn(vL.xz * 0.08 + seed * 9.0)) * step(edge0, 1e3);
+              #ifndef FAR
+                if (rk >= 0.4 && rk < 0.75 && st != 6) col *= 1.0 - 0.18 * box1(fract(vL.x / 0.95 + seed), 0.0, 0.05, 0.01);   // membrane seams
+                if (rk >= 0.75) col *= 0.85 + 0.3 * vn(vL.xz * 1.7);
+                if (st == 6) { float stall = box1(fract(vL.x / 2.7), 0.0, 0.03, 0.004) * step(2.5, abs(vL.z)) * step(abs(vL.z), vSz.z * 0.5 - 1.0); col = mix(col, vec3(0.6, 0.6, 0.56), stall * 0.8); }
+              #endif
+              col = mix(col, col * 0.45, pond);
+              fRough = mix(0.9, 0.25, pond);
+              col = mix(col, vCol * 0.75 + 0.12, smoothstep(0.32, 0.18, edge0) * (1.0 - step(edge0, 0.0)));   // the coping
+              col *= 1.0 - 0.3 * box1(edge0, 0.32, 0.6, 0.04);                                                  // the gutter inside it
+              diffuseColor.rgb = col;
+              fRoofGlow = 1.0;
+            }
             if (st == 7 && under) {   // the cornice's soffit: modillions in a row
               float a = abs(vNl.x) > 0.5 ? vL.z : vL.x; col *= 0.55 + 0.45 * step(0.5, fract(a / 0.7));
             }
             if (st == 7 || st == 8) col = mix(col, vCol * 0.7, roof ? 0.6 : 0.0);
             float edge = min(vSz.x * 0.5 - abs(vL.x), vSz.z * 0.5 - abs(vL.z));
-            col *= mix(0.7, 1.0, smoothstep(0.0, 0.9, edge));
-            diffuseColor.rgb = col; fRough = 0.92;
+            if (!(roof && (st <= 6 || st == 7))) { col *= mix(0.7, 1.0, smoothstep(0.0, 0.9, edge)); diffuseColor.rgb = col; fRough = 0.92; }
           } else {
             bool sx = abs(vNl.x) > 0.5;
             vec3 U = sx ? vec3(0.0, 0.0, sign(vNl.x)) : vec3(-sign(vNl.z), 0.0, 0.0);
@@ -283,9 +308,9 @@ export function facadeMaterial2(arr, far = false) {
               // [cityv2] blinds at every height (offices: venetian slats from the head down to a different level in every window;
               // homes: drapes drawn in from the sides by different amounts, a roller shade); they also show on the unlit windows
               float wy = clamp((gf.y - R.z) / max(R.w - R.z, 0.01), 0.0, 1.0), h5 = fh1(key + 11.3), h6 = fh1(key + 17.9);
-              float cover = kind > 0.5 && kind < 2.5 ? step(0.35, h5) * step(1.0 - mix(0.12, 0.95, h6), wy) * (0.75 + 0.25 * step(0.45, fract(gf.y * 30.0)))
+              float cover = kind > 0.5 && kind < 2.5 ? step(st == 0 ? 0.8 : 0.35, h5) * step(1.0 - mix(0.12, 0.95, h6), wy) * (0.75 + 0.25 * step(0.45, fract(gf.y * 30.0)))
                           : kind < 0.5 ? max(step(0.4, h5) * smoothstep(mix(0.42, 0.1, h6), mix(0.42, 0.1, h6) + 0.03, abs(gf.x - 0.5)), step(0.8, h6) * step(1.0 - mix(0.2, 0.7, h5), wy)) : 0.0;
-              vec3 blindC = kind > 0.5 ? vec3(0.42, 0.42, 0.4) : mix(vec3(0.5, 0.38, 0.26), vec3(0.62, 0.6, 0.55), h5);
+              vec3 blindC = kind > 0.5 ? (st == 0 ? vec3(0.16, 0.16, 0.15) : vec3(0.42, 0.42, 0.4)) : mix(vec3(0.5, 0.38, 0.26), vec3(0.62, 0.6, 0.55), h5);
               float board = (st == 2 ? step(0.968, fh1(key + 21.7)) : st == 4 ? step(0.985, fh1(key + 21.7)) : 0.0) * (1.0 - step(nFull - 0.5, cell.y + 0.0) * 0.0);
               if (board > 0.5) on = 0.0;
               vec3 lit = lc * rl * (1.0 - blind * 0.8) * (0.6 + 0.8 * hh.w) * tv;
@@ -304,7 +329,7 @@ export function facadeMaterial2(arr, far = false) {
                 if (shut > 0.5) {
                   float sU = box1(sf, 0.03, 0.97, 0.004) * box1(y, 0.02, gH - 1.05, 0.008);
                   vec3 sc = texture(uAlb, vec3(1.0 - sf, 1.0 - y / (gH - 1.05), fh1(vec2(bay, seed)) < 0.45 ? 5.0 : 4.0)).rgb;
-                  sc *= 0.3 * (0.7 + 0.3 * step(0.2, fract(y / 0.085))) * (0.75 + 0.5 * vn(vec2(fu * 0.8, y * 1.5) + seed));   // dull galvanised steel, grimy
+                  sc *= 0.3 * (0.7 + 0.3 * step(0.2, fract(y / 0.085))) * (0.75 + 0.5 * vn(vec2(fu * 0.8, y * 1.5) + seed));   // dull galvanized steel, grimy
                   wall = mix(wall, sc, sU); fMetal = mix(fMetal, 0.5, sU); gl = 0.0;
                 }
                 wall = mix(wall, vec3(0.08, 0.08, 0.085), box1(y, 0.0, 0.5, 0.004) * box1(sf, 0.05, 0.95, 0.004) * (1.0 - shut));   // kickplate
@@ -337,14 +362,15 @@ export function facadeMaterial2(arr, far = false) {
               // ---- reflections in the glass: the night sky glow above, the lit city below the horizon (specks of other windows
               // and lamps), each pane slightly bowed so a curtain wall's reflection breaks up panel by panel; Fresnel-weighted
               vec3 vdir = normalize(vVL);
-              vec3 nn = vNl + U * (fh1(cell + seed) - 0.5) * 0.06 + vec3(0.0, (fh1(cell + seed + 4.0) - 0.5) * 0.05, 0.0);
+              float bow = st == 0 ? 0.012 : 0.05;   // [cityv2] round 2: the towers' panes barely bowed (0.06 made a checkerboard of pink sky glow)
+              vec3 nn = vNl + U * (fh1(cell + seed) - 0.5) * bow + vec3(0.0, (fh1(cell + seed + 4.0) - 0.5) * bow, 0.0);
               vec3 rr = reflect(vdir, normalize(nn));
               float cosI = clamp(-dot(vdir, vNl), 0.0, 1.0), fres = 0.04 + 0.96 * pow(1.0 - cosI, 5.0);
               vec3 skyR = mix(vec3(0.26, 0.13, 0.07), vec3(0.03, 0.03, 0.05), smoothstep(0.0, 0.5, rr.y));
               float az = atan(rr.x, rr.z);
               float specks = step(0.86, vn(vec2(az * 140.0, rr.y * 260.0) + seed)) * step(rr.y, 0.1) * step(-0.35, rr.y) * (0.3 + 0.7 * vn(vec2(az * 9.0, rr.y * 20.0)));
               vec3 cityR = vec3(0.05, 0.035, 0.03) * (1.0 - smoothstep(-0.4, 0.0, -rr.y) * 0.5) + vec3(1.0, 0.72, 0.42) * specks * 0.9;
-              vec3 refl = (rr.y > 0.02 ? skyR : cityR) * (0.12 + 1.4 * fres) * (st == 0 ? 1.3 : 1.0);
+              vec3 refl = (rr.y > 0.02 ? skyR : cityR) * (0.12 + 1.4 * fres) * (st == 0 ? 0.8 : 1.0);
               // ---- compose
               wall = mix(wall, wall * 0.45, reveal);
               if (st != 0 || gH > 0.0 && y < gH) diffuseColor.rgb = mix(wall, vec3(0.02, 0.022, 0.026), seeGlass);
@@ -375,6 +401,7 @@ export function facadeMaterial2(arr, far = false) {
         if (fNs > 0.001) { vec3 bv = normalize(vUpv - dot(vUpv, normal) * normal); vec3 tv = normalize(cross(bv, normal)) * sign(dot(cross(bv, normal), vTv)); normal = normalize(normal * fTN.z + (tv * fTN.x + bv * fTN.y) * fNs); }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         totalEmissiveRadiance += fEmis;
+        totalEmissiveRadiance += diffuseColor.rgb * vec3(0.12, 0.105, 0.11) * fRoofGlow;   // [cityv2] the city glow on the roofs (they went pure black)
         if (fSide > 0.5) {
           vec3 nW = inverseTransformDirection(normal, viewMatrix);
           float ori = 0.5 + 0.5 * dot(normalize(nW.xz + vec2(1e-4)), vec2(0.55, -0.835));

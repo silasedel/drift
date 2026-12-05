@@ -140,7 +140,7 @@ GROUND.karst = { ...GROUND.valley, sets: ['karst_cliff', 'scree', 'grass', 'verg
 GROUND.city = { ...GROUND.lot, sets: ['concrete', 'concrete', 'concrete', 'concrete', 'concrete', 'concrete'], unique: 1, tint: [[0.62, 0.61, 0.6], [0.62, 0.61, 0.6], [0.66, 0.65, 0.63], [0.66, 0.65, 0.63], [0.66, 0.65, 0.63], [0.66, 0.65, 0.63]], wet: 0 };
 LAYERS.city = LAYERS.lot; REAL_PAL.city = REAL_PAL.lot;
 // [vine] Vineyard Hills: sun-dried late-summer turf, worked vineyard earth for the litter layer
-GROUND.vine = { ...GROUND.cota, sets: ['rock', 'scree', 'grass', 'verge', 'gravel_pale', 'vine_soil'], tint: [[1.08, 1.0, 0.9], [1.02, 0.96, 0.86], [1.06, 1.0, 0.6], [1.02, 0.95, 0.78], [0.98, 0.94, 0.86], [1.0, 0.95, 0.88]], varA: [1.12, 1.02, 0.72], varB: [0.9, 1.0, 0.8], rockLo: 0.56, rockHi: 0.72, shape: null };   // soft clay hills: no cliff bands
+GROUND.vine = { ...GROUND.cota, sets: ['rock', 'scree', 'grass', 'verge', 'gravel_pale', 'vine_soil'], tint: [[0.8, 0.75, 0.64], [0.84, 0.78, 0.66], [1.06, 1.0, 0.6], [1.02, 0.95, 0.78], [0.98, 0.94, 0.86], [1.0, 0.95, 0.88]], varA: [1.12, 1.02, 0.72], varB: [0.9, 1.0, 0.8], rockLo: 0.56, rockHi: 0.72, shape: null };   // soft clay hills: no cliff bands. [vine2] rock / scree a shade darker and browner (the cut outside the borgo sweeper read as a pale bare slab)
 LAYERS.vine = LAYERS.valley; REAL_PAL.vine = REAL_PAL.valley;
 GROUND.pg = GROUND.circuit; LAYERS.pg = LAYERS.valley; REAL_PAL.pg = REAL_PAL.valley;   // [pg] mown turf round the proving ground
 GROUND.harbor = GROUND.lot; LAYERS.harbor = LAYERS.lot; REAL_PAL.harbor = REAL_PAL.lot;
@@ -164,11 +164,11 @@ LAYERS.outback = LAYERS.redrock; REAL_PAL.outback = REAL_PAL.redrock;
 // scree below them, black peat in the wet hollows (the cover layer, where the tree mask is high: there are few trees, so it
 // lies in the boggy patches), a pale gravel shoulder
 GROUND.highland = { ...GROUND.valley,
-  sets: ['hl_rock', 'scree', 'hl_grass', 'hl_heather', 'verge', 'hl_peat'],
-  tile: [7, 3.2, 2.6, 2.8, 2.2, 3.0],
-  tint: [[0.92, 0.94, 0.96], [0.8, 0.8, 0.82], [0.9, 0.86, 0.8], [1.06, 0.98, 1.06], [0.82, 0.81, 0.8], [0.9, 0.86, 0.82]],
+  sets: ['hl_rock', 'scree', 'hl_grass', 'hl_heather', 'gravel_pale', 'hl_peat'],   // [hlpolish] shoulder: grey road gravel (the red-brown earth read as a dirt band along every edge)
+  tile: [7, 3.2, 2.6, 2.8, 1.6, 3.0],
+  tint: [[0.92, 0.94, 0.96], [0.8, 0.8, 0.82], [0.9, 0.86, 0.8], [1.06, 0.98, 1.06], [0.7, 0.7, 0.69], [0.9, 0.86, 0.82]],
   varA: [1.0, 0.96, 0.9], varB: [0.88, 0.88, 0.86], rockLo: 0.56, rockHi: 0.8, scree: 0.7, alt: 0.85, litter: 0.9, wet: 0.6, normal: 1.5, feather: true,   // [highland2] TG_FEATHER: feathered, slope-streaked patch edges
-  shoulder: [0.9, 1.1], water: undefined, mtnRamp: undefined,
+  shoulder: [0.6, 1.6], water: undefined, mtnRamp: undefined,   // [hlpolish] a narrow gravel strip feathering out into the grass
   shape: { band: 16, benchGrade: 0.7, benchShare: 0.42, banded: 0.4, warp: 34, tilt: 0.1, flute: 2.2, fluteGap: 10, gully: 9, steepLo: 0.5, steepHi: 0.95, rough: 0.8,
     ribs: [4, 40, 8, 1.4] } };   // [highland2] crags: rock bands and buttresses, gullies and scree on the steep faces (was smooth)
 LAYERS.highland = LAYERS.valley; REAL_PAL.highland = REAL_PAL.valley;

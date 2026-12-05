@@ -22,7 +22,7 @@ import { atmosInject, chainCompile } from './atmos.js';
 import { clusterLod, triCount } from '../core/lod.js';
 
 const CHUNK = 128;
-const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _n = new THREE.Vector3(), _c = new THREE.Color();
+const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _n = new THREE.Vector3(), _nF = new THREE.Vector3(), _c = new THREE.Color();
 const UP = new THREE.Vector3(0, 1, 0);
 
 // [atmo] crown shading shared by the tree leaf shader (natInject) and the impostor bake (dress_util.bakeImpostors).
@@ -107,7 +107,12 @@ function natInject(sh, fx, mat) {
     float natG = sin(uNatTime * 1.15 + natPh) * 0.55 + sin(uNatTime * 2.7 + natPh * 1.9) * 0.3 + 0.35;
     float natF = sin(uNatTime * 5.3 + dot(transformed, vec3(1.7, 2.3, 1.1)) + natPh) * ${f1(wind[2] || 0)};
     transformed.xz += vec2(0.82, 0.48) * (natG * ${f1(wind[0])} * min(natH * natH, 2.5)) + vec2(natF, natF * 0.7) * min(natH, 1.0); }\n`;
-  if (fade) body += `  { float natD = distance(cameraPosition.xz, natO.xz); vNatFade = smoothstep(uNatFade.x, uNatFade.y, natD) * (1.0 - smoothstep(uNatFade.z, uNatFade.w, natD));${fx.shrink ? ' transformed *= vNatFade;' : ''} }\n`;
+  // [hlpolish] fx.thin (with fx.shrink): density LOD instead of a band. Each instance has its own end distance, spread over
+  // [out0, out1] (by a hash of its position), and shrinks away over the last ~7 m before it: the planting thins out with
+  // distance tuft by tuft, so no ring of growing cards travels ahead of the car
+  if (fade && fx.thin) body += `  { float natD = distance(cameraPosition.xz, natO.xz), natSd = fract(sin(dot(floor(natO.xz * 3.0), vec2(12.9898, 78.233))) * 43758.5453);
+    float natE = mix(uNatFade.z, uNatFade.w, natSd * natSd); vNatFade = smoothstep(uNatFade.x, uNatFade.y, natD) * (1.0 - smoothstep(natE - 7.0, natE, natD)); transformed *= vNatFade; }\n`;
+  else if (fade) body += `  { float natD = distance(cameraPosition.xz, natO.xz); vNatFade = smoothstep(uNatFade.x, uNatFade.y, natD) * (1.0 - smoothstep(uNatFade.z, uNatFade.w, natD));${fx.shrink ? ' transformed *= vNatFade;' : ''} }\n`;
   // [gapB] fx.pop: no stipple at all. Each instance switches whole at its own point inside the band (a per-instance threshold
   // from its position), so a mesh / impostor hand-over is spread over the band tree by tree instead of dissolving every
   // tree into a screen-door pattern (which reads as dots wherever TAA cannot hide it: in motion, on the tiers without TAA)
@@ -236,7 +241,7 @@ export class Scatter {
         if (fx && fx.fade) mat.userData.natFade = new THREE.Vector4(...fx.fade);
         // [atmo] a tree's leaf material (translucent, not a card impostor, crown wider than 1.5 m) gets crown shading
         if (fx && fx.transl && !fx.nmap && src.lods && src.lods[0] && src.lods[0].geometry) { const cr = crownOf(src.lods[0].geometry); if (cr) mat.userData.natCrown = cr; }
-        chainCompile(mat, (sh) => { atmosInject(sh); if (isFlora) sh.fragmentShader = sh.fragmentShader.replace('float atVis = atSunVis(vAtW);', 'float atVis = atSunVis(vAtW); floraShade *= atVis;'); if (fx) natInject(sh, fx, mat); }, (isFlora ? 'atmosF' : 'atmos') + (fx ? '|nat2' + JSON.stringify([fx.wind || 0, fx.transl || 0, fx.snow || 0, !!fx.fade, fx.solid ?? 0.32, !!fx.shrink, !!fx.pop, !!fx.nmap, !!mat.userData.natCrown]) : ''));
+        chainCompile(mat, (sh) => { atmosInject(sh); if (isFlora) sh.fragmentShader = sh.fragmentShader.replace('float atVis = atSunVis(vAtW);', 'float atVis = atSunVis(vAtW); floraShade *= atVis;'); if (fx) natInject(sh, fx, mat); }, (isFlora ? 'atmosF' : 'atmos') + (fx ? '|nat2' + JSON.stringify([fx.wind || 0, fx.transl || 0, fx.snow || 0, !!fx.fade, fx.solid ?? 0.32, !!fx.shrink, !!fx.pop, !!fx.nmap, !!mat.userData.natCrown, !!fx.thin]) : ''));
         mat.userData.atmosChained = true;
       }
       // [perf] a heavy single-LOD piece placed by chunk (the roadside boulder scans: 6k triangles each on Volcano Island) gets a
@@ -283,7 +288,7 @@ export class Scatter {
       const vs = sp(name), vi = Math.floor(r.next() * vs.length), S = vs[vi];
       const y = terrain.height(x, z);
       terrain.normal(x, z, _n, 6);
-      const slope = 1 - _n.y;
+      const slope = Math.max(1 - _n.y, 1 - terrain.normal(x, z, _nF, 1.5).y);   // [karstv3] and the local slope (a 6 m normal averaged a cut bank's face with the verge: grass stood out from the face, half in the air)
       if (S.slope && (slope < S.slope[0] || slope > S.slope[1])) return false;
       const k = this.key(name + ':' + vi, S, { range, cast, lodDist });
       const sc = smin + (smax - smin) * r.next();

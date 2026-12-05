@@ -68,7 +68,7 @@ function scan(model, car) {
   // the roof: its top, and the trailing edge (the last slice still within 4 cm of the top)
   let rTop = -9, rk = 0; for (let k = 0; k < RN; k++) if (roof[k] > rTop) { rTop = roof[k]; rk = k; }
   let re = rk; while (re < RN - 1 && roof[re + 1] > rTop - 0.04) re++;
-  const fit = { W, front, rear, fz, fyb, deck, deckN, rb, sx, sy, sillX, s0, s1, arch, zF, zR, r, roofY: roof[re], roofZ: L0 + (re + 1) / RN * LL, roofTop: rTop, roofP: roof, RN, L0, LL };
+  const fit = { W, front, rear, fz, fyb, deck, deckN, rb, sx, sy, sillX, s0, s1, arch, zF, zR, r, roofY: roof[re], roofZ: L0 + (re + 1) / RN * LL, roofTop: rTop, roofTopZ: L0 + (rk + 0.5) / RN * LL, rc: new Map(), roofP: roof, RN, L0, LL };
   FIT.set(key, fit); return fit;
 }
 const binX = (b, W) => ((b + 0.5) / NB - 0.5) * W;
@@ -140,39 +140,183 @@ function strip(pts, w) {
   }
   return new THREE.Shape(L.concat(R.reverse()));
 }
-// GT wing (aluminum plate stands), swan neck (the blade hung from carbon necks over its top) or a low street wing
-function buildWing(F, kind) {
-  const G = new THREE.Group(); G.name = 'mod_wing';
-  const e = deckEdge(F), swan = kind === 'swan', street = kind === 'street';
-  // the deck's own width where the wing stands (bins still within 12 cm of the deck's top), end plates inside the body line
-  let bx0 = NB, bx1 = -1; for (let b = 0; b < NB; b++) if (F.deck[b * F.deckN + e.k] > e.y - 0.12) { bx0 = Math.min(bx0, b); bx1 = Math.max(bx1, b); }
-  const deckW = bx1 >= bx0 ? (bx1 - bx0 + 1) / NB * F.W : F.W * 0.8;
-  const span = Math.min(deckW * (street ? 0.8 : 0.9) - 0.04, F.W * 0.86, 1.65), chord = swan ? 0.3 : street ? 0.2 : 0.26, rise = swan ? 0.3 : street ? 0.13 : 0.22, aoa = street ? 0.08 : 0.13;
-  const zW = Math.min(e.z - chord * 0.6, F.rear + 0.03 - chord), yW = e.y + rise;   // the blade over the tail, its trailing edge about level with the bumper
-  const blade = sideways(airfoil(chord, 0.12, street ? 0.04 : 0.06), span, { bevel: true }); blade.rotateX(-aoa);
-  const bl = mesh(blade, carbon(), 'mod_wing_blade'); bl.position.set(0, yW, zW); G.add(bl);
-  for (const sgn of [-1, 1]) {   // end plates
-    const s = new THREE.Shape([new THREE.Vector2(-0.03, -0.065), new THREE.Vector2(chord + 0.03, -0.035), new THREE.Vector2(chord + 0.02, street ? 0.05 : 0.075), new THREE.Vector2(0.02, street ? 0.04 : 0.055)]);
-    const p = mesh(plate(s, 0.006), carbon(), 'mod_wing_plate'); p.position.set(sgn * (span / 2 + 0.003), yW, zW); G.add(p);
+// ---- [modshop] rear wings v3: modeled like aftermarket parts (structure after the common time-attack / GT patterns, no
+// brands): a cambered airfoil main plane with a thick leading edge, a thin trailing edge and a Gurney lip on the pressure
+// side; shaped carbon endplates with rounded corners and a cutout, bevelled so they catch light; CNC uprights in satin
+// black anodized aluminum with lightening holes, on base plates bolted to the trunk lid (pedestal); swan-neck uprights that
+// rise ahead of the wing, arch over it and bolt onto its top through brackets; a dual-element time-attack wing (a flap
+// over the main plane's trailing edge, a slot between). The ducktail and the lip spoiler are body-colored and grow out of
+// the trunk lid's own curve. Every foot / edge is seated by rays on the real lid (footY); sizes follow the deck's width
+// (endplates just inside the body line). About 2-6k triangles a wing.
+let SATIN = null, BOLT = null, CNRM = null;
+const satin = () => SATIN || (SATIN = new THREE.MeshPhysicalMaterial({ name: 'metal:anodized', color: 0x17181b, metalness: 0.55, roughness: 0.42, clearcoat: 0.25, clearcoatRoughness: 0.4 }));
+const boltM = () => BOLT || (BOLT = new THREE.MeshPhysicalMaterial({ name: 'metal:bolt', color: 0xb8bcc2, metalness: 1, roughness: 0.25 }));
+// a weave normal map for the carbon (each tow a soft ridge), made once
+function carbonNormal() {
+  if (CNRM || typeof document === 'undefined') return CNRM;
+  const S = 128, n = 8, t = S / n, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d'), img = g.createImageData(S, S);
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const cx = Math.floor(x / t), cy = Math.floor(y / t), hor = ((cx + cy) >> 1) % 2 === 0, u = (x % t) / t - 0.5, v = (y % t) / t - 0.5;
+    const nx = hor ? 0 : -Math.sin(u * Math.PI) * 0.55, ny = hor ? -Math.sin(v * Math.PI) * 0.55 : 0, k = (y * S + x) * 4;
+    img.data[k] = 128 + nx * 127; img.data[k + 1] = 128 + ny * 127; img.data[k + 2] = 255; img.data[k + 3] = 255;
+  }
+  g.putImageData(img, 0, 0); CNRM = new THREE.CanvasTexture(c); CNRM.wrapS = CNRM.wrapT = THREE.RepeatWrapping; CNRM.repeat.set(10, 10);
+  return CNRM;
+}
+let WCARB = null;
+const wingCarbon = () => { if (WCARB) return WCARB; WCARB = carbon().clone(); WCARB.name = 'carbon:wing'; const n = carbonNormal(); if (n) { WCARB.normalMap = n; WCARB.normalScale = new THREE.Vector2(0.35, 0.35); } return WCARB; };
+// box-mapped UVs (meters x 3) so the weave keeps its scale on any part
+function boxUV(g, k = 3) {
+  const P = g.attributes.position, N = g.attributes.normal || (g.computeVertexNormals(), g.attributes.normal), uv = new Float32Array(P.count * 2);
+  for (let i = 0; i < P.count; i++) { const ax = Math.abs(N.getX(i)), ay = Math.abs(N.getY(i)), az = Math.abs(N.getZ(i)); const [a, b] = ax > ay && ax > az ? [P.getZ(i), P.getY(i)] : ay > az ? [P.getX(i), P.getZ(i)] : [P.getX(i), P.getY(i)]; uv[i * 2] = a * k; uv[i * 2 + 1] = b * k; }
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); return g;
+}
+// an extruded plate across X with bevelled edges (profile in the car's ZY plane)
+function plateB(shape, th, bev = 0.002) { const g = new THREE.ExtrudeGeometry(shape, { depth: th, bevelEnabled: true, bevelThickness: bev, bevelSize: bev, bevelSegments: 2, curveSegments: 8 }); g.rotateY(-Math.PI / 2); g.translate(th / 2, 0, 0); return boxUV(g); }
+function rrect(x0, y0, x1, y1, r) { const s = new THREE.Shape(); s.moveTo(x0 + r, y0); s.lineTo(x1 - r, y0); s.quadraticCurveTo(x1, y0, x1, y0 + r); s.lineTo(x1, y1 - r); s.quadraticCurveTo(x1, y1, x1 - r, y1); s.lineTo(x0 + r, y1); s.quadraticCurveTo(x0, y1, x0, y1 - r); s.lineTo(x0, y0 + r); s.quadraticCurveTo(x0, y0, x0 + r, y0); return s; }
+function rpath(x0, y0, x1, y1, r) { const p = new THREE.Path(); p.moveTo(x0 + r, y0); p.lineTo(x1 - r, y0); p.quadraticCurveTo(x1, y0, x1, y0 + r); p.lineTo(x1, y1 - r); p.quadraticCurveTo(x1, y1, x1 - r, y1); p.lineTo(x0 + r, y1); p.quadraticCurveTo(x0, y1, x0, y1 - r); p.lineTo(x0, y0 + r); p.quadraticCurveTo(x0, y0, x0 + r, y0); return p; }
+// the main plane's section: a cambered airfoil (inverted: downforce), the Gurney tab on its trailing edge's top
+function wingSection(chord, t, camber, gurney) {
+  const N = 22, up = [], lo = [];
+  for (let i = 0; i <= N; i++) {
+    const x = (1 - Math.cos(i / N * Math.PI)) / 2, yt = 5 * t * (0.2969 * Math.sqrt(x) - 0.126 * x - 0.3516 * x * x + 0.2843 * x ** 3 - 0.1015 * x ** 4), yc = -camber * 4 * x * (1 - x);
+    up.push(new THREE.Vector2(x * chord, (yc + yt) * chord)); lo.push(new THREE.Vector2(x * chord, (yc - yt) * chord));
+  }
+  const te = up[N].y, pts = up.slice(0, N);
+  if (gurney) pts.push(new THREE.Vector2(chord - 0.004, te + 0.0015), new THREE.Vector2(chord - 0.004, te + gurney), new THREE.Vector2(chord + 0.001, te + gurney), new THREE.Vector2(chord + 0.001, te - 0.001));
+  else pts.push(up[N]);
+  return new THREE.Shape(pts.concat(lo.reverse().slice(1)));
+}
+function blade(chord, span, t, camber, gurney, mat, name) {
+  const g = new THREE.ExtrudeGeometry(wingSection(chord, t, camber, gurney), { depth: span, bevelEnabled: true, bevelThickness: 0.0025, bevelSize: 0.0015, bevelSegments: 2, curveSegments: 12, steps: 1 });
+  g.rotateY(-Math.PI / 2); g.translate(span / 2, 0, 0); boxUV(g);
+  return mesh(g, mat, name);
+}
+const bolt = (r = 0.006) => { const g = new THREE.CylinderGeometry(r, r, 0.006, 6); return mesh(g, boltM(), 'mod_wing_bolt'); };
+// one wing, full (detail) or light
+function wingParts(F, kind, e, span, footY, paintM, detail, hAt) {
+  const G = new THREE.Group(), CARB = wingCarbon(), AN = satin();
+  if (kind === 'street' || kind === 'duck') {
+    // body-colored, grown out of the lid: a profile along the car, bent across to the deck's crown and along to its fall
+    const duck = kind === 'duck', L = duck ? 0.26 : 0.1, rise = duck ? 0.062 : 0.026, w = span;
+    const s = new THREE.Shape(); s.moveTo(-L, -0.004);
+    if (duck) { s.bezierCurveTo(-L * 0.55, 0.002, -0.06, rise * 0.55, 0.004, rise); s.lineTo(0.018, rise + 0.004); s.lineTo(0.022, rise - 0.006); s.bezierCurveTo(0.012, rise * 0.4, 0.004, 0.012, -0.004, -0.004); }
+    else { s.bezierCurveTo(-L * 0.4, 0.0, -0.02, rise * 0.6, 0.006, rise); s.lineTo(0.016, rise - 0.004); s.bezierCurveTo(0.01, rise * 0.4, 0.002, 0.004, -0.004, -0.004); }
+    s.closePath();
+    const g = new THREE.ExtrudeGeometry(s, { depth: w, bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.003, bevelSegments: 2, curveSegments: 10, steps: 24 });
+    g.rotateY(-Math.PI / 2); g.translate(w / 2, 0, 0);
+    // seat: each vertex follows the lid under it (x across, z along); the ends taper down into the lid
+    const P = g.attributes.position;
+    for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i), y = P.getY(i), end = Math.min(1, (w / 2 - Math.abs(x)) / 0.09); let d = hAt ? hAt(x, z) : deckY(F, x, e.z + z); if (!(d > e.y - 0.25 && d < e.y + 0.12)) d = e.y; P.setY(i, d - e.y + (y > 0.002 ? y * (0.35 + 0.65 * end) : y)); }   // (a bin the scan left empty: the edge's height)
+    P.needsUpdate = true; g.computeVertexNormals(); boxUV(g);
+    const m = mesh(g, paintM || CARB, duck ? 'mod_ducktail' : 'mod_lipspoiler'); m.position.set(0, e.y, e.z - 0.005); G.add(m);
+    return G;
+  }
+  const swan = kind === 'swan' || kind === 'twin', twin = kind === 'twin';
+  const chord = twin ? 0.29 : swan ? 0.3 : 0.27, rise = twin ? 0.3 : swan ? 0.27 : 0.21, aoa = twin ? 0.1 : 0.12;
+  const zW = Math.min(e.z - chord * 0.55, F.rear + 0.04 - chord), yW = e.y + rise;
+  // the main plane
+  const mp = blade(chord, span, 0.115, 0.065, 0.013, CARB, 'mod_wing_blade'); mp.rotation.x = -aoa; mp.position.set(0, yW, zW); G.add(mp);
+  if (twin) { const fl = blade(0.13, span, 0.1, 0.08, 0.008, CARB, 'mod_wing_flap'); fl.rotation.x = -0.42; fl.position.set(0, yW + 0.045, zW + chord * 0.82); G.add(fl); }
+  // endplates: rounded, a slot cut out at the back, bevelled carbon
+  const ex0 = -0.04, ex1 = chord + (twin ? 0.12 : 0.05), ey0 = -0.065, ey1 = twin ? 0.13 : 0.075;
+  for (const sgn of [-1, 1]) {
+    // a swept endplate: short at the leading edge, its top rising toward the trailing edge, every corner rounded, a slot
+    const s = new THREE.Shape(); s.moveTo(ex0 + 0.02, ey0); s.lineTo(ex1 - 0.03, ey0); s.quadraticCurveTo(ex1, ey0, ex1, ey0 + 0.03); s.lineTo(ex1, ey1 - 0.02);
+    s.quadraticCurveTo(ex1, ey1 + 0.01, ex1 - 0.04, ey1); s.quadraticCurveTo((ex0 + ex1) * 0.45, ey1 - 0.02, ex0, ey0 + (ey1 - ey0) * 0.55); s.lineTo(ex0, ey0 + 0.02); s.quadraticCurveTo(ex0, ey0, ex0 + 0.02, ey0);
+    if (detail) s.holes.push(rpath(chord * 0.62, ey0 + 0.025, ex1 - 0.03, ey0 + 0.048, 0.01));
+    const p = mesh(plateB(s, 0.006), CARB, 'mod_wing_plate'); p.position.set(sgn * (span / 2 + 0.004), yW, zW); p.rotation.x = -aoa * 0.4; G.add(p);
   }
   for (const sgn of [-1, 1]) {
     const x = sgn * span * 0.3;
-    if (!swan) {   // tapered plates from the deck to the blade's underside
-      const zs = zW + chord * 0.25, yb = deckY(F, x, zs), h = yW - yb - 0.01;
-      const s = new THREE.Shape([new THREE.Vector2(-0.06, -0.01), new THREE.Vector2(0.07, -0.01), new THREE.Vector2(0.05, h), new THREE.Vector2(-0.03, h)]);
-      const st = mesh(plate(s, 0.008), alu(), 'mod_wing_stand'); st.position.set(x, yb, zs); G.add(st);
-      const foot = mesh(new THREE.BoxGeometry(0.03, 0.012, 0.15), alu(), 'mod_wing_foot'); foot.position.set(x, yb + 0.002, zs + 0.005); G.add(foot);
-    } else {       // goose necks: up from the deck ahead of the blade, over its top, down onto the upper surface
-      const zb = zW - 0.06, yb = deckY(F, x, zb), top = yW - yb, zt = chord * 0.42 + 0.06, pts = [];
-      for (let i = 0; i <= 24; i++) { const t = i / 24, u = 1 - t;   // cubic bezier (0,0) (0.01, 0.75 top) (zt-0.05, top+0.16) (zt, top+0.02)
-        pts.push(new THREE.Vector2(3 * u * u * t * 0.01 + 3 * u * t * t * (zt - 0.05) + t * t * t * zt, 3 * u * u * t * top * 0.75 + 3 * u * t * t * (top + 0.16) + t * t * t * (top + 0.02))); }
-      const st = mesh(plate(strip(pts, 0.032), 0.01), carbon(), 'mod_wing_neck'); st.position.set(x, yb, zb); G.add(st);
-      const foot = mesh(new THREE.BoxGeometry(0.035, 0.012, 0.09), alu(), 'mod_wing_foot'); foot.position.set(x, yb + 0.002, zb); G.add(foot);
+    if (!swan) {
+      // pedestal: a CNC plate from the base to the blade's underside, lightening holes, a base plate with four bolts
+      let zs = null, yb = null; for (const dz of [0, -0.04, -0.08]) { yb = footY(x, zW + chord * 0.3 + dz); if (yb !== null) { zs = zW + chord * 0.3 + dz; break; } }
+      if (yb === null) return null;
+      const h = yW - yb - 0.012, s = new THREE.Shape(); s.moveTo(-0.075, 0); s.lineTo(0.085, 0); s.bezierCurveTo(0.06, h * 0.4, 0.05, h * 0.8, 0.045, h); s.lineTo(-0.03, h); s.bezierCurveTo(-0.04, h * 0.7, -0.06, h * 0.35, -0.075, 0);
+      if (detail && h > 0.12) { s.holes.push(rpath(-0.03, h * 0.22, 0.035, h * 0.42, 0.018)); s.holes.push(rpath(-0.022, h * 0.52, 0.03, h * 0.72, 0.016)); }
+      const st = mesh(plateB(s, 0.01, 0.0025), AN, 'mod_wing_stand'); st.position.set(x, yb, zs); G.add(st);
+      const base = mesh(boxUV(new THREE.BoxGeometry(0.05, 0.008, 0.19)), AN, 'mod_wing_base'); base.position.set(x, yb + 0.004, zs + 0.005); G.add(base);
+      if (detail) for (const [bx, bz] of [[-0.016, -0.07], [0.016, -0.07], [-0.016, 0.08], [0.016, 0.08]]) { const b = bolt(); b.position.set(x + bx, yb + 0.011, zs + bz); G.add(b); }
+    } else {
+      // swan neck: up ahead of the blade, arching over it, down onto its top, a bracket bolted through the main plane
+      let zb = null, yb = null; for (const dz of [0, -0.04, -0.08]) { yb = footY(x, zW - 0.02 + dz); if (yb !== null) { zb = zW - 0.02 + dz; break; } }
+      if (yb === null) return null;
+      const top = yW - yb, zt = chord * 0.45 + 0.02, pts = [];
+      for (let i = 0; i <= 30; i++) { const t = i / 30, u = 1 - t; pts.push(new THREE.Vector2(3 * u * t * t * (zt + 0.03) + t * t * t * zt + 3 * u * u * t * -0.02, 3 * u * u * t * top * 0.9 + 3 * u * t * t * (top + 0.2) + t * t * t * (top + 0.035))); }
+      const st = mesh(plateB(strip(pts, 0.04), 0.012, 0.0025), AN, 'mod_wing_neck'); st.position.set(x, yb, zb); G.add(st);
+      const base = mesh(boxUV(new THREE.BoxGeometry(0.05, 0.008, 0.12)), AN, 'mod_wing_base'); base.position.set(x, yb + 0.004, zb); G.add(base);
+      const br = mesh(boxUV(new THREE.BoxGeometry(0.045, 0.012, 0.07)), AN, 'mod_wing_bracket'); br.position.set(x, yW + 0.03, zb + zt + 0.005); br.rotation.x = -aoa; G.add(br);
+      if (detail) for (const [bx, bz] of [[-0.013, -0.02], [0.013, -0.02], [-0.013, 0.025], [0.013, 0.025]]) { const b = bolt(0.005); b.position.set(x + bx, yW + 0.038, zb + zt + bz); b.rotation.x = -aoa; G.add(b); }
+      if (detail) for (const [bx, bz] of [[-0.016, -0.04], [0.016, -0.04], [-0.016, 0.04], [0.016, 0.04]]) { const b = bolt(); b.position.set(x + bx, yb + 0.011, zb + bz); G.add(b); }
     }
   }
   return G;
 }
-function buildLip(F) {
+function buildWing(F, kind, cast, paintM) {
+  const e = deckEdge(F);
+  // the uprights / the spoiler's edge stand on the trunk lid as drawn: a ray down must meet paint (or trim), not glass, near
+  // the deck height the scan found; else no wing on this car
+  const footY = (x, z) => { if (!cast) return deckY(F, x, z); const h = down(cast, x, z); if (h && h.role !== 'glass' && Math.abs(h.p.y - e.y) < 0.15) return h.p.y; F.wingWhy = `${kind} foot at x ${x.toFixed(2)} z ${z.toFixed(2)}: ${h ? `${h.role} y ${h.p.y.toFixed(2)} vs deck ${e.y.toFixed(2)}` : 'no hit'}`; return null; };
+  let bx0 = NB, bx1 = -1; for (let b = 0; b < NB; b++) if (F.deck[b * F.deckN + e.k] > e.y - 0.12) { bx0 = Math.min(bx0, b); bx1 = Math.max(bx1, b); }
+  const deckW = bx1 >= bx0 ? (bx1 - bx0 + 1) / NB * F.W : F.W * 0.8;
+  const body = kind === 'street' || kind === 'duck';
+  const span = body ? Math.min(deckW * 0.94 - 0.02, F.W * 0.9) : Math.min(deckW * 0.92 - 0.04, F.W * 0.86, kind === 'twin' ? 1.7 : 1.62);
+  if (body) for (const x of [-span * 0.42, 0, span * 0.42]) if (footY(x, e.z - 0.04) === null) return null;   // the lid is there, all across
+  // the lid's height for the body-colored spoilers: a grid of rays (smooth; a cell the rays miss takes the edge's height)
+  let hAt = null;
+  if (body && cast) {
+    const XS = [-0.5, -0.33, -0.17, 0, 0.17, 0.33, 0.5].map((k) => k * span), ZS = [-0.3, -0.2, -0.1, -0.04, 0.0, 0.03], G2 = XS.map((x) => ZS.map((z) => { const h = down(cast, x, e.z + z); return h && h.role !== 'glass' && Math.abs(h.p.y - e.y) < 0.14 ? h.p.y : e.y; }));
+    const li = (arr, v) => { if (v <= arr[0]) return [0, 0]; for (let i = 0; i < arr.length - 1; i++) if (v <= arr[i + 1]) return [i, (v - arr[i]) / (arr[i + 1] - arr[i])]; return [arr.length - 2, 1]; };
+    hAt = (x, z) => { const [i, a] = li(XS, x), [j, b] = li(ZS, z); const v00 = G2[i][j], v10 = G2[i + 1][j], v01 = G2[i][j + 1], v11 = G2[i + 1][j + 1]; return (v00 * (1 - a) + v10 * a) * (1 - b) + (v01 * (1 - a) + v11 * a) * b; };
+  }
+  const G = wingParts(F, kind, e, span, footY, paintM, true, hAt); if (!G) return null;
+  G.name = 'mod_wing'; return G;
+}
+let LIPM = null;
+const lipMat = () => LIPM || (LIPM = Object.assign(carbon().clone(), { name: 'carbon:lip', side: THREE.DoubleSide }));   // both faces: the underside shows
+// [modshop] front lip: a thin splitter under the bumper's lower edge, found by rays like the skirts: across the car, a ray
+// from in front just above the bumper's bottom meets its face, a ray from below meets its underside. The lip runs only as
+// wide as the bumper face is there (it stops where the face wraps back into the wheel arch), stands 4.5 cm proud of the face
+// at most, its underside a couple of millimeters under the bumper's, and its ends turn up a little (end fences). Without
+// rays (no body to cast at) the old bin-based lip is used.
+function buildLip(F, cast) {
+  if (!cast) return buildLipBins(F);
+  const yC = lerpBins(F.fyb, 0, F.W, (v) => v > 5), zC = lerpBins(F.fz, 0, F.W, (v) => v > 5); if (!(yC < 1) || !(zC < 5)) return null;
+  // per bin: the bumper's front face z and its bottom y (scan); a station is part of the bumper while its face is within
+  // 15 cm of the nose and its bottom within the bumper's band (past that the face wraps back into the wheel arch)
+  const med3 = (arr) => Array.from(arr, (_, i) => { const w = [arr[Math.max(0, i - 1)], arr[i], arr[Math.min(NB - 1, i + 1)]].filter((v) => v < 5).sort((a, b) => a - b); return w.length ? w[w.length >> 1] : 9; });
+  const fzS = med3(F.fz), fyS = med3(F.fyb);
+  const N = 28, pts = [], zC2 = lerpBins(fzS, 0, F.W, (v) => v > 5), yC2 = lerpBins(fyS, 0, F.W, (v) => v > 5);   // (the smoothed center is the reference)
+  for (let i = 0; i <= N; i++) { const x = (i / N - 0.5) * F.W * 0.98, z = lerpBins(fzS, x, F.W, (v) => v > 5), y = lerpBins(fyS, x, F.W, (v) => v > 5); pts.push({ x, z: z < zC2 + 0.22 ? z : null, y: y < yC2 + 0.07 && y > yC2 - 0.09 ? y : null }); }
+  const c = N / 2; if (pts[c].z === null || pts[c].y === null) { F.lipWhy = 'no bumper face / bottom at the center'; return null; }
+  let i0 = c, i1 = c;
+  const good = (a, b) => b.z !== null && b.y !== null && Math.abs(b.z - a.z) < 0.12 && Math.abs(b.y - a.y) < 0.06;   // a pointed nose recedes fast
+  while (i0 > 0 && good(pts[i0], pts[i0 - 1])) i0--; while (i1 < N && good(pts[i1], pts[i1 + 1])) i1++;
+  const run = pts.slice(i0, i1 + 1); if (run.length < 8 || run[run.length - 1].x - run[0].x < 0.8) { F.lipWhy = `bumper face only ${(run[run.length - 1].x - run[0].x).toFixed(2)} m wide`; return null; }
+  void cast;
+  // smoothed (3-tap median) face and underside, then the outline: 4.5 cm proud, 9 cm tucked under, 4 cm in from the ends
+  const med = (k, key) => { const w = [run[Math.max(0, k - 1)][key], run[k][key], run[Math.min(run.length - 1, k + 1)][key]].sort((a, b) => a - b); return w[1]; };
+  const S = run.map((p, k) => ({ x: p.x, z: med(k, 'z'), y: med(k, 'y') }));
+  // symmetric: as wide as the narrower side allows
+  const hw = Math.min(-S[0].x, S[S.length - 1].x) - 0.04, x0 = -hw, x1 = hw, at = (x, key) => { for (let k = 0; k < S.length - 1; k++) if (x <= S[k + 1].x) { const t = Math.max(0, Math.min(1, (x - S[k].x) / (S[k + 1].x - S[k].x))); return S[k][key] + (S[k + 1][key] - S[k][key]) * t; } return S[S.length - 1][key]; };
+  const M = 40, proud = 0.045, tuck = 0.09, th = 0.007, rise = 0.016, endL = 0.07;
+  const P = [], I = [];   // a lofted strip: per station, the profile (front-top, back-top, back-bottom, front-bottom, nose tip)
+  for (let i = 0; i <= M; i++) {
+    const x = x0 + (x1 - x0) * i / M, zf = at(x, 'z'), y = at(x, 'y') - 0.003, e = Math.min(x - x0, x1 - x) / endL, up = e < 1 ? rise * (1 - e) * (1 - e) : 0;
+    const zt = zf - proud * (e < 1 ? 0.6 + 0.4 * e : 1);
+    P.push(x, y + up, zt + 0.004, x, y, zf + tuck, x, y - th, zf + tuck, x, y - th + up, zt + 0.004, x, y - th * 0.5 + up, zt);
+  }
+  const K = 5; for (let i = 0; i < M; i++) for (let k = 0; k < K; k++) { const a = i * K + k, b = i * K + (k + 1) % K, c2 = (i + 1) * K + k, d = (i + 1) * K + (k + 1) % K; I.push(a, c2, b, b, c2, d); }
+  for (const i of [0, M]) { const o = i * K; if (i === 0) I.push(o, o + 1, o + 2, o, o + 2, o + 3, o, o + 3, o + 4); else I.push(o, o + 2, o + 1, o, o + 3, o + 2, o, o + 4, o + 3); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals();
+  // the carbon's weave needs UVs: a planar map from above
+  const uv = []; for (let i = 0; i < P.length; i += 3) uv.push(P[i] * 2, P[i + 2] * 2); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  const G = new THREE.Group(); G.name = 'mod_lip'; G.add(mesh(g, lipMat(), 'mod_lip_plate'));
+  F.lipInfo = { w: +(x1 - x0).toFixed(2), half: +Math.max(-x0, x1).toFixed(2) };
+  return G;
+}
+function buildLipBins(F) {
   const xs = [], half = F.W / 2;
   const yC = lerpBins(F.fyb, 0, F.W, (v) => v > 5), ok = (x) => lerpBins(F.fyb, x, F.W, (v) => v > 5) < yC + 0.05;
   for (let i = 0; i <= 20; i++) { const x = -half + i / 20 * F.W; if (ok(x)) xs.push(x); }
@@ -188,13 +332,23 @@ function buildLip(F) {
   conform(g, (x) => yb(Math.max(xs[0], Math.min(xs[xs.length - 1], x))) - 0.002);
   const G = new THREE.Group(); G.name = 'mod_lip'; G.add(mesh(g, carbon(), 'mod_lip_plate')); return G;
 }
-function buildSkirts(F) {
+function buildSkirts(F, cast) {
   const G = new THREE.Group(), len = F.s1 - F.s0; G.name = 'mod_skirts';
   if (!(len > 0.6)) return null;
-  const yb = Math.min(...Array.from(F.sy).filter((v) => v < 5)), x0 = F.sillX;
+  const yb = Math.min(...Array.from(F.sy).filter((v) => v < 5)), x0 = F.sillX, N = F.sx.length;
+  // [modshop] the sill's own line (its outer face and bottom edge per slice): the skirt bends to follow it
+  const at = (arr, z, bad) => { const f = (z - F.s0) / len * N - 0.5, i = Math.max(0, Math.min(N - 2, Math.floor(f))), t = Math.max(0, Math.min(1, f - i)); let a = arr[i], c = arr[i + 1]; if (bad(a)) a = c; if (bad(c)) c = a; return a + (c - a) * t; };
+  const sxAt = (z) => Math.max(x0 - 0.05, Math.min(x0, at(F.sx, z, (v) => !(v > 0)))), syAt = (z) => Math.min(yb + 0.05, Math.max(yb, at(F.sy, z, (v) => v > 5)));
   for (const sgn of [-1, 1]) {
-    const s = new THREE.Shape([new THREE.Vector2(0, 0.035), new THREE.Vector2(len, 0.035), new THREE.Vector2(len - 0.04, -0.035), new THREE.Vector2(0.04, -0.035)]);
-    const g = plate(s, 0.028); const m = mesh(g, carbon(), 'mod_skirt'); m.position.set(sgn * (x0 + 0.004), yb + 0.005, F.s0); G.add(m);
+    // checked: a ray from outside, a little above the sill's bottom, at three points along it, must meet the body near the line
+    if (cast) { let bad = 0; for (const t of [0.25, 0.5, 0.75]) { const z = F.s0 + len * t, h = cast([sgn * (F.W / 2 + 0.4), syAt(z) + 0.07, z], [-sgn, 0, 0], 1.2); if (!h || Math.abs(Math.abs(h.p.x) - sxAt(z)) > 0.1) { bad++; F.skirtWhy = h ? `sill ${Math.abs(h.p.x).toFixed(2)} vs line ${sxAt(z).toFixed(2)} (${h.role})` : 'no sill hit'; } } if (bad > 1) return null; }
+    const s = new THREE.Shape([new THREE.Vector2(0, 0.04), new THREE.Vector2(len, 0.04), new THREE.Vector2(len - 0.05, -0.03), new THREE.Vector2(len - 0.08, -0.036), new THREE.Vector2(0.08, -0.036), new THREE.Vector2(0.05, -0.03)]);
+    const g = new THREE.ExtrudeGeometry(s, { depth: 0.026, bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.004, bevelSegments: 2, steps: 1, curveSegments: 4 });
+    g.rotateY(-Math.PI / 2); g.translate(0.013, 0, 0);   // shape x -> car z (0..len), extrusion -> x
+    const P = g.attributes.position;
+    for (let i = 0; i < P.count; i++) { const z = P.getZ(i); P.setX(i, P.getX(i) + sgn * (sxAt(F.s0 + z) + 0.008)); P.setY(i, P.getY(i) + syAt(F.s0 + z) + 0.008); }
+    P.needsUpdate = true; g.computeVertexNormals();
+    const m = mesh(g, carbon(), 'mod_skirt'); m.position.set(0, 0, F.s0); G.add(m);
   }
   return G;
 }
@@ -203,7 +357,7 @@ function buildDiffuser(F, exhausts) {
   const G = new THREE.Group(); G.name = 'mod_diffuser';
   // a carbon tray under the bumper whose rear third kicks up (the expansion ramp), with strakes standing 7 cm below the
   // bumper line at the back: what is seen from behind is the ramp's mouth and the fins, like a real bolt-on diffuser
-  const depth = 0.42, z1 = F.rear - 0.015, z0 = z1 - depth, low = 0.075, yT = yC - 0.012;
+  const depth = 0.34, z1 = F.rear - 0.03, z0 = z1 - depth, low = Math.max(0.02, Math.min(0.06, yC - 0.05)), yT = yC - 0.012;   // [modshop] tucked under the bumper, strakes stop 3.5 cm off the ground   // [modshop] the strakes stop 3.5 cm off the ground
   const prof = new THREE.Shape([new THREE.Vector2(0, -0.035), new THREE.Vector2(depth * 0.55, -0.035), new THREE.Vector2(depth, 0.0), new THREE.Vector2(depth, 0.008), new THREE.Vector2(depth * 0.55, -0.027), new THREE.Vector2(0, -0.027)]);
   const tray = mesh(sideways(prof, half * 2, { steps: 1 }), carbon(), 'mod_diff_tray'); tray.position.set(0, yT, z0); G.add(tray);
   const ex = (exhausts || []).map((e) => e[0]);
@@ -214,26 +368,101 @@ function buildDiffuser(F, exhausts) {
   }
   return G;
 }
-// [career] roof parts at the roof's trailing edge: vortex generators (a row of small fins) or a roof spoiler blade
-function buildRoof(F, kind) {
-  if (!(F.roofY > 0.5)) return null;
-  const G = new THREE.Group(), w = Math.min(F.W * 0.62, 1.2); G.name = 'mod_roof';
+// ---- [modshop] raycasts onto the car's own skin (body space; results cached per car in F.rc, the GLB is the same for
+// every instance). The parts are seated where a ray from above (or from outside) meets the real paint / trim, so they sit on
+// the roof, the deck, the sill as drawn, and a part whose mount points find no body where they should is not shown.
+const _ray = new THREE.Raycaster(), _rq = new THREE.Quaternion(), _rp = new THREE.Vector3(), _rs = new THREE.Vector3();
+_ray.layers.enableAll();   // the car's meshes may sit on render layers other than 0 (reflection / small-prop layers, set by tier)
+const RAY_ROLES = /^(paint|paint2|plastic|carbon|coloured|textured|grille|glass|chrome|misc)$/;
+function rayCtx(model, body, F) {
+  body.updateMatrixWorld(true);
+  const ud = model.userData || (model.userData = {});
+  const meshes = ud._skinM || (ud._skinM = (() => { const out = []; body.traverse((o) => { if (o.isMesh && o.geometry && !/^mod_/.test(o.name || '') && [].concat(o.material || []).some((m) => m && RAY_ROLES.test((m.userData && m.userData.role) || String(m.name || '').split(':')[0]))) out.push(o); }); return out; })());
+  const inv = new THREE.Matrix4().copy(body.matrixWorld).invert(); body.matrixWorld.decompose(_rp, _rq, _rs);
+  /** the first hit from a body-space point along a body-space direction: { p: Vector3 (body space), role } or null */
+  return (o, dir, far = 4) => {
+    const key = o.map((v) => v.toFixed(3)).join(',') + '|' + dir.join(','); if (F.rc.has(key)) return F.rc.get(key);
+    _ray.set(new THREE.Vector3(o[0], o[1], o[2]).applyMatrix4(body.matrixWorld), new THREE.Vector3(dir[0], dir[1], dir[2]).applyQuaternion(_rq).normalize()); _ray.far = far * _rs.x;
+    const h = _ray.intersectObjects(meshes, false)[0];
+    let r = null;
+    if (h) { const mats = [].concat(h.object.material), m = mats[(h.face && h.face.materialIndex) || 0] || mats[0]; r = { p: h.point.clone().applyMatrix4(inv), role: (m && m.userData && m.userData.role) || String((m && m.name) || '').split(':')[0] }; }
+    F.rc.set(key, r); return r;
+  };
+}
+const down = (cast, x, z) => cast([x, 3, z], [0, -1, 0], 6);
+// the roof's trailing edge: from the roof's top rearwards along the center line, the last painted point before the rear
+// glass (or before the surface steps down), then the roof's height across the car there and its slope
+function roofEdge(F, cast) {
+  if (F.roofE !== undefined) return F.roofE;
+  const no = (why) => { F.roofWhy = why; return (F.roofE = null); };
+  let last = null, n = 0; const seen = new Set();
+  let kTop = 0, yTop = -9; for (let k = Math.floor(F.RN * 0.25); k < Math.ceil(F.RN * 0.72); k++) if (F.roofP[k] > yTop) { yTop = F.roofP[k]; kTop = k; }   // the roof's top within the cabin's span (a car's own wing is often the highest point)
+  const zTop = F.L0 + (kTop + 0.5) / F.RN * F.LL;
+  for (let z = zTop - 0.05; z < F.rear - 0.25; z += 0.025) {
+    const h = down(cast, 0, z); if (!h) break; seen.add(h.role);
+    if (!/^(paint|paint2|plastic|carbon|coloured|textured)$/.test(h.role)) { if (h.role === 'glass' && n >= 4) break; continue; }   // an antenna, a fin: step past it
+    if (last && last.y - h.p.y > 0.045) break;   // a step down: the roof ended (a hatch lip, a window frame)
+    last = { z, y: h.p.y }; n++;
+  }
+  if (!last || n < 4) return no(`roof: ${n} painted samples on the center line (saw ${[...seen].join('/')}; top z ${zTop.toFixed(2)})`);
+  const z = last.z - 0.015, zw = last.z - 0.07, ys = [], N = 24;   // the width and crown are read 7 cm ahead of the edge, on the roof itself
+  for (let i = 0; i <= N; i++) { const x = (i / N - 0.5) * F.W * 0.9, h = down(cast, x, zw); ys.push([x, h && /^(paint|paint2|plastic|carbon|coloured|textured)$/.test(h.role) && h.p.y > last.y - 0.2 && h.p.y < last.y + 0.05 ? h.p.y : null]); }
+  const c = N / 2; if (ys[c][1] === null) return no('roof: no center hit at the edge');
+  let i0 = c, i1 = c; while (i0 > 0 && ys[i0 - 1][1] !== null) i0--; while (i1 < N && ys[i1 + 1][1] !== null) i1++;
+  const w = (ys[i1][0] - ys[i0][0]) * 0.94; if (w < 0.55) return no(`roof: ${w.toFixed(2)} m wide at the edge`);
+  const run = ys.slice(i0, i1 + 1);
+  const yAt = (x) => { if (x <= run[0][0]) return run[0][1]; for (let k = 0; k < run.length - 1; k++) if (x <= run[k + 1][0]) { const t = (x - run[k][0]) / (run[k + 1][0] - run[k][0]); return run[k][1] + (run[k + 1][1] - run[k][1]) * t; } return run[run.length - 1][1]; };
+  const ahead = down(cast, 0, z - 0.12), slope = ahead && ahead.role !== 'glass' ? Math.atan2(ahead.p.y - last.y, 0.105) : 0.08;   // the roof's fall toward the tail (radians, + = falling)
+  F.roofWhy = ''; return (F.roofE = { z, y: last.y, w: Math.min(w, 1.3), yAt, slope });
+}
+// roof spoiler: a body-colored blade carrying the roof line on over the rear glass, an upturned lip on its trailing edge
+// and end caps; vortex generators: bevelled carbon fins standing on a thin base strip, ahead of the trailing edge
+function buildRoof(F, kind, cast, paintM) {
+  if (!cast) return null;
+  const E = roofEdge(F, cast); if (!E) return null;
+  const G = new THREE.Group(); G.name = 'mod_roof';
   if (kind === 'vortex') {
-    for (let i = 0; i < 9; i++) {
-      const x = -w / 2 + i * w / 8, s = new THREE.Shape([new THREE.Vector2(-0.1, 0), new THREE.Vector2(0.03, 0), new THREE.Vector2(0.03, 0.055)]);
-      const fin = mesh(plate(s, 0.004), carbon(), 'mod_vortex'); fin.position.set(x, F.roofY - 0.004, F.roofZ - 0.03); fin.rotation.y = (i % 2 ? 1 : -1) * 0.2; G.add(fin);
-    }
-  } else {
-    const s = new THREE.Shape([new THREE.Vector2(-0.04, 0), new THREE.Vector2(0.17, -0.035), new THREE.Vector2(0.18, -0.026), new THREE.Vector2(-0.03, 0.012)]);
-    const b = mesh(sideways(s, w * 1.05, { bevel: true }), carbon(), 'mod_roofwing'); b.position.set(0, F.roofY - 0.006, F.roofZ - 0.02); G.add(b);
+    const w = Math.min(E.w * 0.86, 1.05), zB = E.z - 0.1, n = 9;
+    const base = new THREE.BoxGeometry(w + 0.04, 0.004, 0.07, 24, 1, 1); conform(base, (x) => E.yAt(x) - E.y);
+    const b = mesh(base, carbon(), 'mod_vortex_base'); b.position.set(0, E.y + 0.002, zB); b.rotation.x = E.slope * 0.6; G.add(b);
+    const fin = new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(0.085, 0), new THREE.Vector2(0.085, 0.006), new THREE.Vector2(0.07, 0.042), new THREE.Vector2(0.058, 0.042)]);
+    const fg = new THREE.ExtrudeGeometry(fin, { depth: 0.003, bevelEnabled: true, bevelThickness: 0.0012, bevelSize: 0.0012, bevelSegments: 2, curveSegments: 4 });
+    fg.rotateY(-Math.PI / 2); fg.translate(0.0015, 0, -0.045);
+    for (let i = 0; i < n; i++) { const x = -w / 2 + i * w / (n - 1), m = mesh(fg, carbon(), 'mod_vortex'); m.position.set(x, E.yAt(x) + 0.003, zB); m.rotation.set(E.slope * 0.6, (i % 2 ? 1 : -1) * 0.16, 0); G.add(m); }
+    return G;
+  }
+  const L = 0.2, th = 0.016, w = E.w;   // the blade: overlaps the roof 4 cm, runs on 16 cm, a 1.6 cm gurney at the end
+  const prof = new THREE.Shape([new THREE.Vector2(-0.04, 0.002), new THREE.Vector2(L - 0.02, -0.01), new THREE.Vector2(L, 0.004), new THREE.Vector2(L + 0.004, 0.016), new THREE.Vector2(L - 0.012, 0.012), new THREE.Vector2(L * 0.45, th), new THREE.Vector2(-0.04, th * 0.55)]);
+  const g = sideways(prof, w, { bevel: true, seg: 4 }); conform(g, (x) => E.yAt(Math.max(-w / 2, Math.min(w / 2, x))) - E.y);
+  const blade = mesh(g, paintM || carbon(), 'mod_roofwing'); blade.position.set(0, E.y - 0.002, E.z); blade.rotation.x = -E.slope * 0.35; G.add(blade);
+  for (const sgn of [-1, 1]) {   // end caps
+    const cap = new THREE.Shape([new THREE.Vector2(-0.03, -0.004), new THREE.Vector2(L + 0.004, -0.014), new THREE.Vector2(L + 0.008, 0.024), new THREE.Vector2(L * 0.4, 0.024), new THREE.Vector2(-0.03, 0.01)]);
+    const m = mesh(plate(cap, 0.006), paintM || carbon(), 'mod_roofwing_cap'); m.position.set(sgn * (w / 2 + 0.003), E.yAt(sgn * w / 2) - 0.002, E.z); m.rotation.x = -E.slope * 0.35; G.add(m);
   }
   return G;
 }
+
 // [career] a vented hood: a carbon louver panel let into the hood's center, laid on the hood's own slope (the body's
 // center-line profile between the front axle and the windshield)
-function buildVent(F) {
-  const hz = (z) => { const f = (z - F.L0) / F.LL * F.RN - 0.5, i = Math.max(0, Math.min(F.RN - 2, Math.floor(f))), t = Math.max(0, Math.min(1, f - i)); return F.roofP[i] + (F.roofP[i + 1] - F.roofP[i]) * t; };
-  const z0 = F.zF + 0.12, z1 = z0 + 0.34, y0 = hz(z0), y1 = hz(z1); if (!(y0 > 0.4 && y1 > 0.4) || Math.abs(y1 - y0) > 0.25) return null;
+function buildVent(F, cast) {
+  let hz = (z) => { const f = (z - F.L0) / F.LL * F.RN - 0.5, i = Math.max(0, Math.min(F.RN - 2, Math.floor(f))), t = Math.max(0, Math.min(1, f - i)); return F.roofP[i] + (F.roofP[i + 1] - F.roofP[i]) * t; };
+  // [modshop] the hood as drawn (rays from above), not the center-line maximum (which a hood scoop or bulge pulls up)
+  let z0 = F.zF + 0.12, z1 = z0 + 0.34;
+  if (cast) {
+    // a 34 cm panel on the hood's center, tried from just behind the front axle forward (on a short hood the rear spots end
+    // on the cowl or the windshield): the first spot where the hood is painted, flat across and straight along wins
+    const P = /^(paint|paint2|carbon|plastic)$/, hit = (x, z) => { const h = down(cast, x, z); return h && P.test(h.role) ? h.p.y : null; };
+    let ok = null;
+    for (const a of [0.12, 0.02, -0.08, -0.18]) {
+      const q0 = F.zF + a, q1 = q0 + 0.34, c0 = hit(0, q0), c1 = hit(0, q1), cm = hit(0, (q0 + q1) / 2), l = hit(-0.2, (q0 + q1) / 2), r = hit(0.2, (q0 + q1) / 2);
+      if ([c0, c1, cm, l, r].some((v) => v === null)) { F.ventWhy = `no hood under the panel (${[c0, c1, cm, l, r].map((v) => (v === null ? '-' : v.toFixed(2))).join(' ')})`; continue; }
+      if (Math.abs(l - cm) > 0.06 || Math.abs(r - cm) > 0.06 || Math.abs(cm - (c0 + c1) / 2) > 0.04) { F.ventWhy = `hood too curved here (${[c0, cm, c1, l, r].map((v) => v.toFixed(3)).join(' ')})`; continue; }
+      ok = [q0, q1, c0, c1]; break;
+    }
+    if (!ok) return null;
+    [z0, z1] = ok; const [, , c0, c1] = ok; hz = (z) => c0 + (c1 - c0) * (z - z0) / (z1 - z0);
+  }
+  const y0 = hz(z0), y1 = hz(z1); if (!(y0 > 0.4 && y1 > 0.4) || Math.abs(y1 - y0) > 0.25) return null;
   const G = new THREE.Group(), w = 0.46, len = z1 - z0; G.name = 'mod_vent';
   const base = mesh(new THREE.BoxGeometry(w, 0.008, len), carbon(), 'mod_vent_base'); G.add(base);
   const dark = new THREE.MeshStandardMaterial({ name: 'plastic:vent', color: 0x050506, roughness: 0.9 });
@@ -252,65 +481,40 @@ function fmicMat() {
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(10, 3); t.colorSpace = THREE.SRGBColorSpace;
   return (FMIC_MAT = new THREE.MeshPhysicalMaterial({ name: 'metal:fmic', map: t, metalness: 0.85, roughness: 0.42 }));
 }
-function buildFmic(F) {
+// [modshop] the front-mount intercooler is seen through the bumper's opening, so it is sized to that opening: rays from in
+// front of the car (body space +z) find where the lower bumper is open (no skin within 12 cm of the nose: a grille, an
+// intake, an empty hole) as a band of rows at the center, then how far that band reaches left and right. The core stands
+// 9 cm behind the face, as wide and tall as the opening (inside its edges by 2 cm); the end tanks are kept only where
+// the bumper's skin covers them (a ray at the tank meets paint / trim ahead of it), else the core is narrowed until it
+// is. No opening (a closed bumper) -> no intercooler on this car.
+function buildFmic(F, cast) {
   const yC = lerpBins(F.fyb, 0, F.W, (v) => v > 5), zC = lerpBins(F.fz, 0, F.W, (v) => v > 5); if (!(yC < 1) || !(zC < 5)) return null;
-  const G = new THREE.Group(), w = F.W * 0.6, hgt = 0.17; G.name = 'mod_fmic';
-  const core = mesh(new THREE.BoxGeometry(w, hgt, 0.06), fmicMat(), 'mod_fmic_core'); core.position.set(0, yC + 0.05 + hgt / 2, zC + 0.11); G.add(core);
-  for (const sgn of [-1, 1]) { const tank = mesh(new THREE.BoxGeometry(0.07, hgt + 0.02, 0.07), alu(), 'mod_fmic_tank'); tank.position.set(sgn * (w / 2 + 0.035), core.position.y, core.position.z); G.add(tank); }
+  if (!cast) return null;
+  const SK = /^(paint|paint2|plastic|carbon|coloured|textured)$/;
+  const fr = (x, y) => cast([x, y, F.front - 0.6], [0, 0, 1], 1.4);
+  const open = (x, y) => { const h = fr(x, y); return !h || !SK.test(h.role) || h.p.z > zC + 0.12; };
+  // the band: rows from just above the bumper's bottom up to 36 cm, open at the center and 12 cm either side
+  const rows = []; for (let y = yC + 0.035; y < yC + 0.38; y += 0.025) rows.push(y);
+  const ok = rows.map((y) => open(0, y) && open(-0.12, y) && open(0.12, y));
+  let best = null; for (let i = 0; i < rows.length; i++) { if (!ok[i]) continue; let j = i; while (j + 1 < rows.length && ok[j + 1]) j++; if (!best || j - i > best[1] - best[0]) best = [i, j]; i = j; }
+  if (!best || best[1] - best[0] < 2) { F.fmicWhy = 'no opening in the lower bumper'; return null; }
+  const y0 = rows[best[0]], y1 = rows[best[1]], ym = (y0 + y1) / 2, hgt = Math.min(0.22, y1 - y0 + 0.01);
+  // how far the opening reaches across, at its middle and near its top and bottom (the narrowest wins)
+  const reach = (y, sgn) => { let x = 0.12; while (x < F.W * 0.42 && open(sgn * (x + 0.04), y)) x += 0.04; return x; };
+  let half = Math.min(...[ym, y0 + 0.01, y1 - 0.01].flatMap((y) => [reach(y, -1), reach(y, 1)])) - 0.02;
+  if (half < 0.15) { F.fmicWhy = `opening only ${(half * 2).toFixed(2)} m wide`; return null; }
+  const zCore = zC + 0.09;
+  // end tanks behind the bumper skin: narrow the core until the skin covers them
+  const covered = (x) => [ym - hgt * 0.3, ym, ym + hgt * 0.3].every((y) => { const h = fr(x, y); return h && SK.test(h.role) && h.p.z < zCore - 0.01; });
+  let tanks = false; for (let k = 0; k < 4 && !tanks; k++) { if (covered(half + 0.035) && covered(-half - 0.035)) tanks = true; else half -= 0.03; }
+  if (half < 0.15) { F.fmicWhy = 'no room for the core behind the opening'; return null; }
+  const G = new THREE.Group(); G.name = 'mod_fmic';
+  const core = mesh(new THREE.BoxGeometry(half * 2, hgt, 0.055), fmicMat(), 'mod_fmic_core'); core.position.set(0, ym, zCore + 0.028); G.add(core);
+  if (tanks) for (const sgn of [-1, 1]) { const tank = mesh(new THREE.BoxGeometry(0.065, hgt + 0.02, 0.065), alu(), 'mod_fmic_tank'); tank.position.set(sgn * (half + 0.033), ym, zCore + 0.028); G.add(tank); }
+  F.fmicInfo = { w: +(half * 2).toFixed(2), h: +hgt.toFixed(2), tanks };
   return G;
 }
-// [career] tow straps (front right, rear left) and mud flaps behind each wheel
-function buildHooks(F) {
-  const G = new THREE.Group(), red = new THREE.MeshPhysicalMaterial({ name: 'misc:towstrap', color: 0xd0141c, roughness: 0.75, sheen: 0.6 }); G.name = 'mod_hooks';
-  const yF = lerpBins(F.fyb, F.W * 0.22, F.W, (v) => v > 5), zF = lerpBins(F.fz, F.W * 0.22, F.W, (v) => v > 5), yR = lerpBins(F.rb, -F.W * 0.22, F.W, (v) => v > 5);
-  const strap = () => { const g = new THREE.TorusGeometry(0.05, 0.007, 6, 18); g.scale(0.55, 1, 1.6); g.rotateY(Math.PI / 2); return g; };
-  if (yF < 1 && zF < 5) { const m = mesh(strap(), red, 'mod_hook'); m.position.set(F.W * 0.22, yF + 0.02, zF - 0.025); G.add(m); }
-  if (yR < 1) { const m = mesh(strap(), red, 'mod_hook'); m.position.set(-F.W * 0.22, yR + 0.02, F.rear + 0.02); G.add(m); }
-  return G;
-}
-function buildFlaps(F, car) {
-  const G = new THREE.Group(), mat = new THREE.MeshPhysicalMaterial({ name: 'plastic:flap', color: 0x111113, roughness: 0.8 }); G.name = 'mod_flaps';
-  const ww = (car.dims && car.dims.wheelWidth) || 0.24, top = Math.min(...Array.from(F.sy).filter((v) => v < 5)) + 0.03;
-  (car.wheels || []).forEach((w) => {
-    const hgt = Math.min(0.32, Math.max(0.22, top + 0.1 - 0.08)); if (!(top < 0.6)) return;
-    const m = mesh(new THREE.BoxGeometry(ww + 0.03, hgt, 0.006), mat, 'mod_flap'); m.position.set(w[0] + Math.sign(w[0]) * 0.01, 0.08 + hgt / 2, w[2] + F.r + 0.06); G.add(m);
-  });
-  return G;
-}
-// [career] underglow: a soft additive pool of light on the ground under the car (no light source: free on every tier)
-let GLOW_TEX = null;
-function buildGlow(car, hex) {
-  if (typeof document === 'undefined') return null;
-  if (!GLOW_TEX) { const S = 64, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d'), img = g.createImageData(S, S);
-    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const u = Math.abs((x + 0.5) / S * 2 - 1), v = Math.abs((y + 0.5) / S * 2 - 1), q = Math.max(0, 1 - Math.hypot(Math.max(0, u - 0.45) / 0.55, Math.max(0, v - 0.55) / 0.45)), a = Math.round(255 * q * q); const o = (y * S + x) * 4; img.data[o] = img.data[o + 1] = img.data[o + 2] = 255; img.data[o + 3] = a; }
-    g.putImageData(img, 0, 0); GLOW_TEX = new THREE.CanvasTexture(c); }
-  const d = car.dims || {}, geo = new THREE.PlaneGeometry((d.width || 1.8) * 1.25, (d.length || 4.5) * 1.05); geo.rotateX(-Math.PI / 2);
-  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: GLOW_TEX, color: new THREE.Color(hex).multiplyScalar(1.3), transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false }));
-  m.name = 'mod_glow'; m.position.y = 0.025; m.renderOrder = 2; m.castShadow = false; m.receiveShadow = false; m.userData.noShadow = true; m.raycast = () => {};
-  return m;
-}
-// [career] window tint (per-instance copies of the car's glass, darker) and smoked tail lights (the lamp lenses darkened in place)
-function setTint(model, t) {
-  model.body && model.body.traverse((o) => {
-    if (!o.isMesh || !o.material) return;
-    const mats = [].concat(o.material); if (!mats.some((m) => m && m.userData && m.userData.role === 'glass')) return;
-    if (!o.userData._glass0) o.userData._glass0 = o.material;
-    if (o.userData._glassM) { for (const m of [].concat(o.userData._glassM)) if (!mats.includes(m) || true) m !== o.userData._glass0 && m.dispose && m.dispose(); o.userData._glassM = null; }
-    if (!t) { o.material = o.userData._glass0; return; }
-    const out = [].concat(o.userData._glass0).map((m) => { if (!m || !m.userData || m.userData.role !== 'glass') return m; const c = m.clone(); c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; c.userData = { ...m.userData };
-      c.opacity = Math.min(0.97, m.opacity + (0.97 - m.opacity) * t); c.color.multiplyScalar(1 - 0.6 * t); return c; });
-    o.userData._glassM = Array.isArray(o.userData._glass0) ? out : out[0]; o.material = o.userData._glassM;
-  });
-}
-function setTails(model, smoked) {
-  const L = model.lightMaterials || {};
-  for (const m of [...(L.tail || []), ...(L.redGlass || [])]) {
-    if (!m || !m.color) continue;
-    if (!m.userData._c0) m.userData._c0 = { c: m.color.clone(), o: m.opacity };
-    m.color.copy(m.userData._c0.c); m.opacity = m.userData._c0.o;
-    if (smoked) { m.color.multiplyScalar(0.22); if (m.transparent) m.opacity = Math.min(0.92, m.userData._c0.o + 0.3); }
-  }
-}
+// [modshop] tow hooks, mud flaps, underglow, window tint and smoked tails were taken out of the shop (career.js RETIRED)
 function buildTips(car, kind) {
   const G = new THREE.Group(), big = kind === 'big', R = big ? 0.052 : 0.044, L = big ? 0.16 : 0.13; G.name = 'mod_tips';
   for (const e of car.exhausts || []) {
@@ -368,12 +572,104 @@ function setRims(model, rim, kind) {
   });
 }
 
+// [modshop] big brakes show: painted calipers in the wheels. A model with its own caliper meshes has them repainted (a
+// per-instance copy of the material); one without gets a caliper modelled for it, an arc of a four- or six-piston body
+// around the rear-top of each brake disc, on the node that steers but does not spin (the disc's parent's parent)
+const _cb = new THREE.Box3(), _cm = new THREE.Matrix4();
+function setCalipers(model, color) {
+  const ud = model.userData || (model.userData = {});
+  for (const o of ud._calM || []) { o.removeFromParent(); o.geometry.dispose(); }
+  ud._calM = [];
+  for (const [o, m0] of ud._cal0 || []) { if (o.material !== m0) { o.material.dispose && o.material.dispose(); o.material = m0; } }
+  ud._cal0 = [];
+  if (!color) return;
+  const own = []; model.root.traverse((o) => { if (o.isMesh && [].concat(o.material || []).some((m) => m && m.userData && m.userData.role === 'caliper')) own.push(o); });
+  if (own.length) {
+    for (const o of own) { const m0 = o.material, c = (Array.isArray(m0) ? m0 : [m0]).map((m) => { if (!m || !m.userData || m.userData.role !== 'caliper') return m; const k = m.clone(); k.onBeforeCompile = m.onBeforeCompile; k.customProgramCacheKey = m.customProgramCacheKey; k.color = new THREE.Color(color); k.map = null; return k; }); ud._cal0.push([o, m0]); o.material = Array.isArray(m0) ? c : c[0]; }
+    return;
+  }
+  const mat = new THREE.MeshPhysicalMaterial({ name: 'caliper:mod', color, metalness: 0.2, roughness: 0.35, clearcoat: 0.8, clearcoatRoughness: 0.12 });
+  for (const w of model.wheels || []) {
+    if (!w || !w.parent) continue;
+    let disc = null; w.traverse((o) => { if (!disc && o.isMesh && [].concat(o.material || []).some((m) => m && m.userData && m.userData.role === 'disc')) disc = o; });
+    const host = w.parent; host.updateMatrixWorld(true);
+    let R, cx, cy, cz, th;
+    if (disc) {
+      disc.updateMatrixWorld(true); _cm.copy(host.matrixWorld).invert().multiply(disc.matrixWorld);
+      disc.geometry.computeBoundingBox(); _cb.copy(disc.geometry.boundingBox).applyMatrix4(_cm);
+      R = (_cb.max.y - _cb.min.y) / 2; cx = (_cb.min.x + _cb.max.x) / 2; cy = (_cb.min.y + _cb.max.y) / 2; cz = (_cb.min.z + _cb.max.z) / 2; th = Math.max(0.035, (_cb.max.x - _cb.min.x) + 0.02);
+    } else {
+      // [modshop] no disc in the model: the caliper sits inside the wheel, sized from the wheel itself (a rotor ~ 0.55 x the tire)
+      _cb.setFromObject(w); const inv = new THREE.Matrix4().copy(host.matrixWorld).invert(); _cb.applyMatrix4(inv);
+      const rt = (_cb.max.y - _cb.min.y) / 2; R = rt * 0.55; cy = (_cb.min.y + _cb.max.y) / 2; cz = (_cb.min.z + _cb.max.z) / 2; th = 0.045;
+      cx = (_cb.min.x + _cb.max.x) / 2 + (w.position.x > 0 ? -1 : 1) * (_cb.max.x - _cb.min.x) * 0.18;   // inboard of the spokes
+    }
+    if (!(R > 0.08 && R < 0.3)) continue;
+    const shape = new THREE.Shape(); const r0 = R * 0.62, r1 = R * 1.02, a0 = -0.55, a1 = 0.55;   // a curved block over the disc's edge
+    shape.absarc(0, 0, r1, a0, a1, false); shape.absarc(0, 0, r0, a1, a0, true);
+    const g = new THREE.ExtrudeGeometry(shape, { depth: th, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.006, bevelSegments: 2, curveSegments: 10 });
+    g.translate(0, 0, -th / 2); g.rotateY(Math.PI / 2);   // the arc in the wheel's plane (axle = x)
+    const m = new THREE.Mesh(g, mat); m.name = 'mod_caliper'; m.castShadow = false; m.receiveShadow = true;
+    m.position.set(cx, cy, cz); m.rotation.x = Math.PI * 0.8;   // toward the rear-top of the disc
+    host.add(m); ud._calM.push(m);
+  }
+}
+
+// [modshop] tires and stance you can see. A tire step changes the sidewall: the tire's inner (bead) radius moves out toward
+// its tread while the outer radius stays (a lower profile), and the rims grow to meet it (a bigger wheel in the same
+// tire diameter); the tread's look follows the compound (a semi-slick is nearly smooth and a little glossier). Coilovers
+// add negative camber (hub z rotation, the top of each wheel leaning in). Per instance: the shared GLB geometry is cloned
+// before it is bent and put back when the step comes off.
+const TIRE_LOOK = { sport: { k: 0.2, rough: 0.92, nrm: 0.9 }, drift: { k: 0.12, rough: 0.8, nrm: 0.75 }, semi: { k: 0.36, rough: 0.62, nrm: 0.25 }, street: { k: -0.08, rough: 1, nrm: 1 } };
+const roleOf = (m) => (m && m.userData && m.userData.role) || String((m && m.name) || '').split(':')[0];
+function setStance(model, tire, camber) {
+  const ud = model.userData || (model.userData = {});
+  // undo the last look
+  for (const [o, g0, m0] of ud._tire0 || []) { if (o.geometry !== g0) { o.geometry.dispose(); o.geometry = g0; } if (m0 && o.material !== m0) { o.material.dispose && o.material.dispose(); o.material = m0; } }
+  for (const [o, s0] of ud._rimS || []) o.scale.copy(s0);
+  ud._tire0 = []; ud._rimS = [];
+  for (const h of model.hubs || []) if (h) h.rotation.z = 0;
+  const T = TIRE_LOOK[tire]; ud._tireK = 1;
+  if (T) for (const w of model.wheels || []) {
+    if (!w) continue;
+    const tires = [], rims = []; w.traverse((o) => { if (!o.isMesh) return; const r = [].concat(o.material || []).map(roleOf); if (r.includes('tire')) tires.push(o); else if (r.includes('rim') || /^mod_rim/.test(o.name || '')) rims.push(o); });
+    for (const o of tires) {
+      const g0 = o.geometry, P0 = g0.attributes.position; let R = 0, r0 = 9;
+      for (let i = 0; i < P0.count; i++) { const rr = Math.hypot(P0.getY(i), P0.getZ(i)); if (rr > R) R = rr; if (rr < r0) r0 = rr; }
+      if (!(R > 0.15 && r0 > 0.05 && R - r0 > 0.03)) continue;
+      const r1 = Math.max(r0 * 0.85, Math.min(R - 0.03, r0 + (R - r0) * T.k)), g = g0.clone(), P = g.attributes.position;
+      for (let i = 0; i < P.count; i++) { const y = P.getY(i), z = P.getZ(i), rr = Math.hypot(y, z); if (rr < 1e-6) continue; const s = (rr - r0) / (R - r0), n = r1 + s * (R - r1), f = n / rr; P.setY(i, y * f); P.setZ(i, z * f); }
+      P.needsUpdate = true; g.computeVertexNormals();
+      const m0 = o.material, mats = [].concat(m0).map((m) => { if (roleOf(m) !== 'tire') return m; const c = m.clone(); c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; c.roughness = Math.min(1, (m.roughness ?? 0.9) * T.rough); if (c.normalScale) c.normalScale = m.normalScale.clone().multiplyScalar(T.nrm); return c; });
+      ud._tire0.push([o, g0, m0]); o.geometry = g; o.material = Array.isArray(m0) ? mats : mats[0];
+      ud._tireK = r1 / r0;
+    }
+    if (ud._tireK && ud._tireK !== 1) for (const o of rims) { ud._rimS.push([o, o.scale.clone()]); o.scale.y *= ud._tireK; o.scale.z *= ud._tireK; }
+  }
+  if (camber) (model.hubs || []).forEach((h, j) => { if (!h) return; const side = Math.sign(h.position.x) || (j % 2 ? 1 : -1); h.rotation.z = side * camber * Math.PI / 180; });
+}
+/** [modshop] a short signature of what the car shows (the parts added, ride height, camber, tires, rims, calipers): the MOD
+ *  SHOP compares it before / after a step to say "no visible change on this car", the visual audit to list such steps */
+export function visualSig(model) {
+  if (!model) return '';
+  const ud = model.userData || {}, out = [];
+  for (const o of ud._modParts || []) { let n = 0; o.traverse((m) => { if (m.isMesh) n++; }); out.push(o.name + ':' + n); }
+  out.push('drop:' + (model.rideDrop || 0).toFixed(3));
+  out.push('cam:' + (model.hubs || []).map((h) => (h ? h.rotation.z : 0).toFixed(3)).join(','));
+  out.push('tire:' + (ud._tire0 || []).length + ':' + (ud._tireK || 1).toFixed(3));
+  out.push('cal:' + (ud._calM || []).length + ':' + (ud._cal0 || []).length);
+  const rims = []; (model.wheels || []).forEach((w) => w && w.traverse((o) => { if (o.isMesh && (/^mod_rim/.test(o.name || '') || [].concat(o.material || []).some((m) => roleOf(m) === 'rim'))) rims.push((o.visible ? 1 : 0) + [].concat(o.material).map((m) => (m && m.color ? m.color.getHexString() : '')).join('')); }));
+  out.push('rim:' + rims.slice(0, 6).join('|'));
+  return out.join(' ');
+}
+
 export function dressCar(model, car, L = {}) {
   if (!model || !model.root || !car || car.id === 'proto') return;
   const body = model.body || model.root, ud = model.userData || (model.userData = {});
   for (const o of ud._modParts || []) { o.removeFromParent(); o.traverse((m) => { if (m.isMesh) m.geometry.dispose(); }); }
   ud._modParts = [];
-  let F = null; const need = L.wing || L.lip || L.skirts || L.diffuser || L.drop || L.roof || L.fmic || L.hooks || L.flaps || L.hood;
+  setStance(model, null, 0);   // [modshop] the last tire / camber look comes off first (the rims are measured unscaled)
+  let F = null; const need = L.wing || L.lip || L.skirts || L.diffuser || L.drop || L.roof || L.fmic || L.hood;
   if (need) { try { F = scan(model, car); } catch (e) { console.warn('[career] fit', e); } }
   // ride height: the body drops, the wheels stay on the road; never more than the gap over the tires allows
   let drop = 0;
@@ -385,20 +681,21 @@ export function dressCar(model, car, L = {}) {
   model.rideDrop = drop;
   if (body !== model.root) body.position.y = -drop;   // (CarFX re-sets it every frame: heave - rideDrop)
   const add = (o) => { if (o) { body.add(o); ud._modParts.push(o); } };
+  let cast = null; if (F && (L.wing || L.roof || L.skirts || L.hood || L.lip || L.fmic)) { try { cast = rayCtx(model, body, F); } catch (e) { console.warn('[modshop] ray', e); } }
+  ud._modMiss = [];   // [modshop] parts asked for that could not be fitted well on this car (hidden): the audit reads this
+  const want = (k, o) => { if (!o) ud._modMiss.push(k); add(o); };
   if (F) {
-    if (L.wing) add(buildWing(F, L.wing));
-    if (L.lip) add(buildLip(F));
-    if (L.skirts) add(buildSkirts(F));
-    if (L.diffuser) add(buildDiffuser(F, car.exhausts));
-    if (L.roof) add(buildRoof(F, L.roof));
-    if (L.hood) add(buildVent(F));
-    if (L.fmic) add(buildFmic(F));
-    if (L.hooks) add(buildHooks(F));
-    if (L.flaps) add(buildFlaps(F, car));
+    if (L.wing) want('wing', buildWing(F, L.wing, cast, (model.paintMaterials || [])[0]));
+    if (L.lip) want('lip', buildLip(F, cast));
+    if (L.skirts) want('skirts', buildSkirts(F, cast));
+    if (L.diffuser) want('diffuser', buildDiffuser(F, car.exhausts));
+    if (L.roof) want('roof', buildRoof(F, L.roof, cast, (model.paintMaterials || [])[0]));
+    if (L.hood) want('hood', buildVent(F, cast));
+    if (L.fmic) want('fmic', buildFmic(F, cast));
   }
-  if (L.glow) { const gm = buildGlow(car, L.glow); if (gm) { model.root.add(gm); ud._modParts.push(gm); } }   // on the root: it stays on the ground, not on the sprung body
-  setTint(model, L.tint || 0); setTails(model, L.tails === 'smoked');
   if (L.tip && typeof document !== 'undefined') add(buildTips(car, L.tip));
   setRims(model, L.rim || null, L.rimModel && RIM_GEO[L.rimModel] ? L.rimModel : null);
+  setCalipers(model, L.caliper || null);   // [modshop]
+  setStance(model, L.tire || null, L.camber || 0);   // [modshop] tire profile / tread, camber
   ud._modDirty = true;
 }

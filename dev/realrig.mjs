@@ -35,7 +35,7 @@ export class Hands {
   constructor(dev) { this.dev = dev; this.c = 0; this.ks = 0; this.key = 0; this.keyT = 0; }
   input(v, delta, dt) {
     // closed loop on the road wheels: wheels left of where the hands want them (v.steer > delta) -> more right input (+)
-    const e = clamp((v.steer - delta) / Math.max(v.S.steerLock, 0.3), -1, 1);
+    const e = clamp((v.steer - delta) / Math.max(v.S.rackLock ?? v.S.steerLock, 0.3), -1, 1);
     this.w = clamp((this.w ?? 0) + e * 9 * dt, -1, 1); const want = clamp(this.w + e * 0.6, -1, 1);
     if (this.dev !== 'keys') { this.c += clamp(want - this.c, -6 * dt, 6 * dt); return { steer: this.c, digital: false }; }
     this.keyT -= dt;
