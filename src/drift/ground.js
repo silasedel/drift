@@ -172,6 +172,9 @@ LAYERS.highland = LAYERS.valley; REAL_PAL.highland = REAL_PAL.valley;
 // pass's feathered, slope-streaked patch edges between meadow, bare earth and leaf litter
 GROUND.valley = { ...GROUND.valley, sets: ['vl_cliff', 'vl_scree', 'grass', 'verge', 'gravel_pale', 'forest_floor'], tile: [8.5, 3.0, 2.6, 3.4, 2.2, 3.0],
   tint: [[0.96, 0.95, 0.9], [0.92, 0.9, 0.86], ...GROUND.valley.tint.slice(2)], feather: true, normal: 1.25 };
+// Glacier Pass: the snow cover keeps its clean albedo but carries the relief of a real wind-packed snow scan (gp_snow: Poly Haven
+// snow_02 normal / height; the generated set read as a flat white sheet in the low sun), a step more normal detail overall
+GROUND.heights = { ...GROUND.heights, sets: ['rock', 'scree', 'grass_dry', 'verge', 'snow_dirty', 'gp_snow'], tile: [7.5, 3.2, 2.8, 3.4, 3.2, 3.6], normal: 1.4 };
 const loadImg = (src) => new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
 
 // Loads the layer images for a map and attaches them to def.biome.ground; Terrain packs them into two texture arrays.
