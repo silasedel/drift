@@ -55,6 +55,7 @@ Everything else is CC0 1.0 (public domain dedication) or under the Pixabay Conte
 - body_car_hit_01.ogg, body_car_hit_02.ogg, body_car_hit_03.ogg, body_car_hit_04.ogg — "HARD Impact" / "Hard Punch" (some layered with "Large Metal Hit"), Pixabay Content License (from the owner's downloads; uploader not recorded)
 - crash_heavy_03.ogg, crash_heavy_05.ogg — heavy hits layered for Drift World (body thump + metal crunch, 1.5-1.7 s with a natural tail): "HARD Impact" / "Hard Punch" and "Large Metal Hit" as above, with "Car Hit Stuff" / "Car Hits Thing" from the owner's SFX pack (~/Downloads/SFX, 02_Diegetic Sounds; licensed by the owner). They replace two band-limited (nothing above ~5 kHz), noisy 2.4-3 s takes whose crunch and skid ran on long after the hit.
 - bed_industrial_01.ogg — "Ominus Indrustrial Ambience", Pixabay Content License (from the owner's downloads; uploader not recorded)
+- flutter_01.ogg, flutter_02.ogg, flutter_03.ogg — "Off Road 4cyl Hybrid Turbo" (249824), garrettgoolsby, Pixabay Content License — https://pixabay.com/sound-effects/city-off-road-4cyl-hybrid-turbo-249824/ (three compressor-surge flutters after lifts at 12.74 s, 5.79 s and 17.15 s, high-passed at 380 Hz, faded, peak -1.5 dBFS; tools/audio/sfx_cut.sh) [sfx]
 
 ## Car-specific engine loops (cut for Drift World from Wikimedia Commons recordings, all CC BY 3.0)
 Steady-rpm segments were cut, crossfade-looped and level-matched; in the game they are pitch-shifted and equalized.

@@ -250,3 +250,13 @@ Copied (not moved) from the user's licensed Southline library (`Southline/public
 - `pn_liveoak_a/b/c` (coast live oaks, a few evergreen oaks in Skyreach Valley): the user's library, Models/Trees "Oak Tree 1 - Row Of Dense Oaks" (catalog: source / licence unknown), via Southline's optimized `liveoak_*_lod1.glb` with its LOD0 textures, KTX2 decoded to PNG / JPEG (`dev/ktx2_to_png_glb.js`, `tools/env/scripts/glb_png_to_jpg.py`, `bl_recenter.py`).
 
 - `public/drift/props/hb_semi.glb` (Harbor Yard container trucks): Southline model library, 'Truck 5 - Long-Nose Semi Tractor' (Models/Cars/Trucks/Truck 5; catalog: source unknown, used as the user's licensed library). Converted with conv.py (7.2 m, 8.8k tris, 1K textures).
+
+## Turbo flutter one-shots (Dec 5) — `tools/audio/sfx_cut.sh` [sfx]
+
+Compressor-surge flutter for fitted turbos (career turbo kits, hybrid and big single turbos), played on a lift in
+`src/drift/audio.js` `_blowoff`. Cut from one Pixabay recording (Pixabay Content License: free for use, no attribution
+required), high-passed at 380 Hz to drop the engine under it, faded, peak-normalized to -1.5 dBFS, Ogg Opus mono 64 kbps:
+
+- `public/drift/audio/flutter_01.ogg` (12.74–13.75 s), `flutter_02.ogg` (5.79–6.85 s), `flutter_03.ogg` (17.15–17.95 s) —
+  "Off Road 4cyl Hybrid Turbo" by garrettgoolsby, Pixabay Content License —
+  https://pixabay.com/sound-effects/city-off-road-4cyl-hybrid-turbo-249824/
