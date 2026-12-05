@@ -101,3 +101,4 @@ Coastal Cliffs and Skyreach Valley oaks: the user's model library (Oak Tree 1 - 
 Harbor Yard container trucks: Southline model library, Truck 5 - Long-Nose Semi Tractor (the user's licensed library).
 
 Turbo flutter sounds (flutter_01-03.ogg): "Off Road 4cyl Hybrid Turbo" by garrettgoolsby, Pixabay Content License (pixabay.com/sound-effects/city-off-road-4cyl-hybrid-turbo-249824/).
+Night City facades: Poly Haven (polyhaven.com), CC0: large_sandstone_blocks_01, precast_concrete_wall, white_stucco_02; roll-down shutters from the user's Southline model library (Shutter 1).

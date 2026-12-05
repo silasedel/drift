@@ -13,28 +13,32 @@ import { usSigns } from './city_signs.js';   // [city2] MUTCD curve warnings, ch
 import { tunnelBars, tunnelLight } from './tunnel_lights.js';   // [tunlights]
 import { roofPlant } from './city_roofs.js';   // [polishU]
 import { streetDetail } from './city_street.js';   // [polishU]
+import { atmosInject } from '../run/atmos.js';   // [cityv2]
 
 const SODIUM = 0xffb060, LED = 0xe4ecff, LAMP = 0xffe2bc;   // street lamps: warm-white LED retrofits (LA), sodium left on the viaduct and in the tunnel
 const SW = 4.6, CURB = 0.15;                                                              // sidewalk width, curb height
 // street-wall buildings: footprint along the street (w) and back from it (d) once turned to face the street; yaw: model
 // turn that puts its main facade on +Z; glass: albedo luminance below which a facade texel counts as glass
+// [cityv2] wall: false: no longer stood in the route's street wall (the library's plain 1990s office blocks read "generic and
+// lame" there); the district still uses them now and then further back
 const STREET = [
-  { name: 'bld_off4', w: 32.0, d: 31.4, yaw: 0, glass: 0.16, k: 3 },
-  { name: 'bld_off6', w: 32.0, d: 33.3, yaw: 0, glass: 0.16, k: 2 },
-  { name: 'bld_off9', w: 36.1, d: 15.1, yaw: Math.PI / 2, glass: 0.3, k: 2 },
+  { name: 'bld_off4', w: 32.0, d: 31.4, yaw: 0, glass: 0.16, k: 3, wall: false },
+  { name: 'bld_off6', w: 32.0, d: 33.3, yaw: 0, glass: 0.16, k: 2, wall: false },
+  { name: 'bld_off9', w: 36.1, d: 15.1, yaw: Math.PI / 2, glass: 0.3, k: 2, wall: false },
   { name: 'bld_off7', w: 43.2, d: 43.2, yaw: 0, glass: 0.14, k: 2 },
   { name: 'bld_b28', w: 31.3, d: 23.6, yaw: 0, glass: 0.1, k: 1 },
   { name: 'bld_sf6', w: 9.0, d: 12.3, yaw: 0, glass: 0.12, k: 2 },
-  { name: 'bld_off5', w: 65.5, d: 56.6, yaw: 0, glass: 0.14, k: 1 },
-  { name: 'bld_b23', w: 19.2, d: 21.9, yaw: 0, glass: 0.2, k: 2 },
-  { name: 'bld_off4', w: 32.0, d: 31.4, yaw: 0, glass: 0.16, k: 3 },
+  { name: 'bld_off5', w: 65.5, d: 56.6, yaw: 0, glass: 0.14, k: 1, wall: false },
+  { name: 'bld_b23', w: 19.2, d: 21.9, yaw: 0, glass: 0.2, k: 2, wall: false },
+  { name: 'bld_off4', w: 32.0, d: 31.4, yaw: 0, glass: 0.16, k: 3, wall: false },
   { name: 'SHOPS' },                                                                       // a run of small shopfronts
   // [assets] more of the other game's library (pages-gta6 web set, converted): an old brick mid-rise pair, a strip diner, a gas
   // station on its forecourt, a two-storey motel round its parking lot
   { name: 'bld_oldbrick', w: 24.7, d: 40.0, yaw: 0, glass: 0.18, k: 2 },
-  { name: 'bld_diner', w: 31.5, d: 11.2, yaw: 0, glass: 0.2, k: 1 },
-  { name: 'bld_gas', w: 48.4, d: 24.5, yaw: 0, glass: 0.2, k: 1 },
-  { name: 'bld_motel', w: 50.3, d: 42.6, yaw: 0, glass: 0.18, k: 1 },
+  // [cityv2] the diner, the gas station and the motel are suburban, not downtown LA: their lots (and more) are the district's
+  // procedural historic-core mid-rises now (city_district.js procFront: Beaux-Arts, brick lofts, stucco, shops on the street floor)
+  { name: 'PROC', w: 22, d: 24 }, { name: 'PROC', w: 16, d: 20 }, { name: 'PROC', w: 28, d: 26 },
+  { name: 'PROC', w: 18, d: 22 }, { name: 'PROC', w: 24, d: 24 }, { name: 'PROC', w: 14, d: 18 },
   { name: 'bld_oldbrick', w: 24.7, d: 40.0, yaw: 0, glass: 0.18, k: 2 },
   { name: 'PARKING', w: 40, d: 32, yaw: 0 },                                                // [assets] a multi-storey parking deck (built here: there is no deck model in the library)
   { name: 'SHOPS' },
@@ -226,7 +230,8 @@ function lampCones(level, list) {
   const n = list.length, im = new THREE.InstancedMesh(geo, null, n), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), S = new THREE.Vector3(), C = new THREE.Color();
   list.forEach((c, i) => { const h = c[3] - 0.25, r = c[5] ? h * 0.42 : h * 0.62; M.compose(V.set(c[0], c[1] - 0.25, c[2]), Q.identity(), S.set(r, h, r)); im.setMatrixAt(i, M); im.setColorAt(i, C.set(c[4])); });
   const mat = new THREE.ShaderMaterial({
-    uniforms: { uGain: { value: 0.22 }, uNear: { value: 3.0 }, uFar: { value: 260 } },
+    uniforms: { uGain: { value: 0.15 },   // [cityv2] 0.22: the cones and the halo together read as fog; downtown LA's air is clear
+    uNear: { value: 3.0 }, uFar: { value: 260 } },
     vertexShader: /* glsl */`
       varying float vT; varying vec3 vCol; varying float vRim; varying float vFade;
       uniform float uNear, uFar;
@@ -279,6 +284,7 @@ export async function dressCity(level, A) {
   // turn, so corner-based placements could land on the asphalt): anything of these kinds closer than 0.15 m to the wall is dropped
   const POLE = /^(st_signal|st_lamp|lamp_arm|sg_|fu_(?!stormdrain)|st_hydrant|st_meter|st_shelter|palm_|city_)/;   // [new2] + street trees
   let dropped = 0; const put = (name, x, y, z, yaw, sc = 1, hex = null) => { if (POLE.test(name) && !clearOf(x, z, 0.15)) { dropped++; return; } (lists[name] || (lists[name] = [])).push([x, y, z, yaw, sc, hex]); };
+  const procFronts = [];   // [cityv2]
   const boxes = [], glows = [], cones = [], spots = [], decals = [], asphalt = [], walks = [], backs = [], backBld = [], shopFronts = [], foot = [];   // foot: [city2] footprints of the street wall, for the district
   const box = (x, y, z, sx, sy, sz, yaw, hex, k = 1) => boxes.push([x, y, z, sx, sy, sz, yaw, hex, k]);
   const sA = road.iMin * ds - 120, sB = road.iMax * ds + 160;
@@ -352,6 +358,7 @@ export async function dressCity(level, A) {
   // ---- street walls: buildings at the back of the sidewalk, fronts to the street
   const mats = new Map();
   const bl = { }; for (const b of STREET) bl[b.name] = b;
+  const WALLP = STREET.filter((b) => b.wall !== false);   // [cityv2]
   for (const side of [-1, 1]) {
     const pts = [];
     for (let i = 2; i < n - 2; i++) { const h = tr.head[i], t = side * (road.rw[i] + road.railOff + SW + 0.6); pts.push([tr.px[i] - Math.cos(h) * t, tr.pz[i] + Math.sin(h) * t, i * ds, h]); }
@@ -360,7 +367,7 @@ export async function dressCity(level, A) {
     let d = dAt(sA), lot = 0, shopRun = 0; const dEnd = dAt(sB);
     while (d < dEnd) {
       lot++;
-      let pick = STREET[Math.floor(hash(lot * 7.31 + side * 3.3) * STREET.length)], isShop = false;
+      let pick = WALLP[Math.floor(hash(lot * 7.31 + side * 3.3) * WALLP.length)], isShop = false;
       if (pick.name === 'SHOPS' || shopRun > 0) { isShop = true; if (shopRun <= 0) shopRun = 3 + Math.floor(hash(lot * 1.9) * 4); pick = SHOPS[Math.floor(hash(lot * 3.7 + side) * SHOPS.length)]; shopRun--; }
       const sc = pick.back ? 1.0 : 0.9 + hash(lot * 2.9 + side) * 0.22, w = pick.w * sc;
       const ch = walk(pts, d, w); if (!ch) { d += 6; continue; }
@@ -373,7 +380,12 @@ export async function dressCity(level, A) {
       for (const [fa, fb] of [[-0.5, 0], [0.5, 0], [0, 0], [-0.5, 0.5], [0.5, 0.5], [-0.5, 1], [0.5, 1], [0, 1]]) { const x = cx + ux * w * fa - nx * dd * (fb - 0.5), z = cz + uz * w * fa - nz * dd * (fb - 0.5); if (!clearOf(x, z, SW + 0.2)) { ok = false; break; } }
       if (!ok) { d += 6; continue; }
       foot.push({ x: cx, z: cz, w, d: dd + (pick.back ? pick.back[1] : 0) * 2, yaw });
-      if (pick.name === 'PARKING') { parkingDeck(cx, yAt(sMid) + CURB - 0.05, cz, yaw, w, dd, lot); d += w + 0.6; continue; }
+      if (pick.name === 'PARKING') { procFronts.push({ x: cx, y: yAt(sMid) + CURB - 0.05, z: cz, w, d: dd, yaw, seed: lot * 5.3 + 0.21, style: 6 }); d += w + 0.6; continue; }   // [cityv2] the district's parking structure facade (was flat grey boxes)
+      if (pick.name === 'PROC') {   // [cityv2] a procedural historic-core block (built by the district with the other facades)
+        procFronts.push({ x: cx, y: yAt(sMid) + CURB - 0.05, z: cz, w, d: dd, yaw, seed: lot * 7.7 + side * 3.1 + 0.37 });
+        for (let u = -w / 2 + 4.5, k = 0; u < w / 2 - 3; u += 7 + hash(lot + u) * 3, k++) shopFronts.push({ x: (a[0] + b[0]) / 2 + Math.cos(yaw) * u, z: (a[1] + b[1]) / 2 - Math.sin(yaw) * u, y: yAt(sMid) + CURB, yaw, w: 5.5, lot: lot * 13 + k * 2 + (side > 0 ? 1 : 0), s: sMid });
+        d += w + 0.05; continue;
+      }
       put(pick.name, cx, yAt(sMid) + CURB - 0.05, cz, yaw + pick.yaw, sc);
       if (isShop) shopFronts.push({ x: (a[0] + b[0]) / 2, z: (a[1] + b[1]) / 2, y: yAt(sMid) + CURB, yaw, w, lot: lot * 2 + (side > 0 ? 1 : 0), s: sMid });   // [new2] neon signs
       if (pick.back) { const [bh, bd] = pick.back, bx = cx - nx * (dd / 2 + bd / 2), bz = cz - nz * (dd / 2 + bd / 2); backBld.push([bx, yAt(sMid) + CURB + bh / 2 - 0.1, bz, w + 0.02, bh, bd, yaw, [0xd8ccc4, 0xb8aca4, 0x9c9894][lot % 3], 0.9]); }   // [polishU] brick (was a flat brown box)
@@ -386,7 +398,7 @@ export async function dressCity(level, A) {
   for (const x of X) {
     const b = bl.bld_off4, sc = 0.95, fx = x.f0, fy = [-x.f1[0], -x.f1[1]], off0 = x.rw + 0.3 + SW + 0.6 + b.d * sc / 2, off1 = x.rw + 0.3 + SW + 0.6 + b.w * sc / 2;
     const cx = x.V[0] + fx[0] * off1 + fy[0] * off0, cz = x.V[1] + fx[1] * off1 + fy[1] * off0;
-    if (clearOf(cx, cz, SW + 14)) { put(b.name, cx, x.y + CURB - 0.05, cz, Math.atan2(x.f1[0], x.f1[1]), sc); foot.push({ x: cx, z: cz, w: b.w * sc, d: b.d * sc, yaw: Math.atan2(x.f1[0], x.f1[1]) }); }
+    if (clearOf(cx, cz, SW + 14)) { procFronts.push({ x: cx, y: x.y + CURB - 0.05, z: cz, w: b.w * sc, d: b.d * sc, yaw: Math.atan2(x.f1[0], x.f1[1]), seed: cx * 0.13 + 0.71 }); foot.push({ x: cx, z: cz, w: b.w * sc, d: b.d * sc, yaw: Math.atan2(x.f1[0], x.f1[1]) }); }
   }
   // [city2] the skyline is the district's now (towers on whole blocks, city_district.js); the old random towers stood in its streets
 
@@ -599,13 +611,13 @@ export async function dressCity(level, A) {
   };
   // [city2] the district: grid streets, blocks, buildings, lots, parks, the hill over the tunnel, the ramp's walls, the viaduct deck
   {
-    const lib = STREET.filter((b) => b.w && !/PARKING|SHOPS|bld_b23|bld_motel|bld_gas|bld_sf6|bld_diner/.test(b.name) && b.d < 50)   // (the heaviest models stay on the route's own street).map((b) => ({ name: b.name, w: b.yaw ? b.d : b.w, d: b.yaw ? b.w : b.d, yaw: b.yaw }));
+    const lib = STREET.filter((b) => b.w && !/PROC|PARKING|SHOPS|bld_b23|bld_motel|bld_gas|bld_sf6|bld_diner/.test(b.name) && b.d < 50)   // (the heaviest models stay on the route's own street).map((b) => ({ name: b.name, w: b.yaw ? b.d : b.w, d: b.yaw ? b.w : b.d, yaw: b.yaw }));
     const towersLib = A && A.propInfo ? SKY.filter((q) => /^(tower_slim|tower_glass|tower_dark|bld_off11|bld_concrete)$/.test(q.name)).map((q) => { const i = A.propInfo(q.name); return i ? { name: q.name, w: i.size[0], d: i.size[2] } : null; }).filter(Boolean) : [];
     const rampArc = tag('ramp').find((g) => g.seg && Math.abs(g.seg.turn) > 200); let loop = null;
     if (rampArc) { for (const sd of [-1, 1]) { const cs = []; for (let s = rampArc.s0 + 10; s < rampArc.s1 - 10; s += 8) { const p = P(s, sd * 48); cs.push([p.x, p.z]); } const mx = cs.reduce((a, c) => a + c[0], 0) / cs.length, mz = cs.reduce((a, c) => a + c[1], 0) / cs.length, sp = cs.reduce((a, c) => a + Math.hypot(c[0] - mx, c[1] - mz), 0) / cs.length; if (!loop || sp < loop.sp) loop = { x: mx, z: mz, r: 48 - E(rampArc.s0 + 50) - 6.5, sp }; } }
     const vd = tag('viaduct')[0], vm = vd ? P((vd.s0 + vd.s1) / 2, 0) : null, cx = (tr.px[road.iMin] + tr.px[road.iMax]) / 2, cz = (tr.pz[road.iMin] + tr.pz[road.iMax]) / 2;
     const core = [[cx, cz, 380]]; if (vm) { const p = P((vd.s0 + vd.s1) / 2, 300); core.push([p.x, p.z, 300]); const q = P((vd.s0 + vd.s1) / 2, -320); core.push([q.x, q.z, 260]); }
-    await dressDistrict(level, A, { G, put, foot, asph: asphalt, walks, LAMP, lib, towersLib, core, loop, pools, cones });
+    await dressDistrict(level, A, { G, put, foot, asph: asphalt, walks, LAMP, lib, towersLib, core, loop, pools, cones, procFronts });
     level.citySigns = usSigns(level, { G, P, E, tr, road, X, SIDE, raised, inTag, clearOf });
   }
   for (const [k, l] of Object.entries(closureProps(level))) for (const c of l) put(k, ...c);   // the two ends of the route
@@ -681,6 +693,18 @@ export async function dressCity(level, A) {
     if (im) im.userData.polishU = backBld.length;
   } glowMesh(level, glows); lampCones(level, cones);
   lampPool(level, spots, 0xffe6c8, 1500, 6, 40, 80, 150);
+  // [cityv2] one fog model for every layer. The game's atmosphere (fog, mist, far fade, sun / lamp visibility) is injected by
+  // the Material prototype's onBeforeCompile; every city material that set its own onBeforeCompile (the facades, the library
+  // buildings' night glass, streets, sidewalks, pads, brick backs...) replaced it, so those fell back to three's plain fog
+  // in a different colour (a pale lavender veil on the buildings and the ground pieces, nothing like the night sky glow the
+  // rest fogs to). Chain the injection back onto them (it is idempotent; each keeps its own program key).
+  { let n = 0; const seen = new Set();
+    level.root.traverse((o) => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; for (const m of ms) {
+      if (!m || seen.has(m) || m.isShaderMaterial || m.isPointsMaterial || m.isSpriteMaterial || m.isLineBasicMaterial || !Object.prototype.hasOwnProperty.call(m, 'onBeforeCompile')) continue;
+      seen.add(m); const prev = m.onBeforeCompile, k0 = m.customProgramCacheKey();
+      m.onBeforeCompile = function (sh, r) { prev.call(this, sh, r); atmosInject(sh); }; m.customProgramCacheKey = () => k0 + '|atm'; m.needsUpdate = true; n++;
+    } });
+    level.cityAtmos = n; }
   level.cityStats = { droppedOnRoad: dropped, objects: nObj, buildings: Object.entries(lists).filter(([k]) => /^bld_|^tower_/.test(k)).reduce((a, [, l]) => a + l.length, 0), sideStreets: SIDE.length, intersections: X.length, boxes: boxes.length, decals: decals.length, lamps: level.lampHeads.length };
 }
 

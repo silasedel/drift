@@ -243,7 +243,7 @@ const PHOTO = {
     roadWear: 0.18, fogFromSky: 1.0, probeSat: 0.4, probeGain: 0.8, fogMax: 0.72,
     fogStrip: true, fogSkyFar: [4200, 8600], skyHazeBand: 2.4 },   // [sak] far fog and the sky's horizon from one blurred strip of the photo's horizon; full haze at the far clip   // the far plain and sea fade into the photo's own horizon colours; car paint keeps its colour
   harbor: { roadWear: 0.6 },
-  city: { roadWear: 0.5, mist: 0.0006, halo: 0.32 },
+  city: { roadWear: 0.5, mist: 0.0004, halo: 0.26, panoGain: 0.72, panoSat: 0.6 },   // [cityv2] the light-pollution band duller and browner (it read as a red sunset over downtown)
 };
 for (const k in PHOTO) if (LOOKS[k]) Object.assign(LOOKS[k], PHOTO[k]);
 // [gapC] shade that keeps its color. Skyreach Valley: the canyon shade went flat gray (sky fill desaturated, gray mist, weak

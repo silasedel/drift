@@ -266,3 +266,7 @@ required), high-passed at 380 Hz to drop the engine under it, faded, peak-normal
 - `public/drift/audio/flutter_01.ogg` (12.74–13.75 s), `flutter_02.ogg` (5.79–6.85 s), `flutter_03.ogg` (17.15–17.95 s) —
   "Off Road 4cyl Hybrid Turbo" by garrettgoolsby, Pixabay Content License —
   https://pixabay.com/sound-effects/city-off-road-4cyl-hybrid-turbo-249824/
+
+## Night City facades (Dec 5 2026, `[cityv2]`)
+
+The procedural buildings' wall finishes (`public/drift/tex/city_facade_alb.jpg`, `city_facade_nrm.jpg`, 1k layers): Poly Haven (https://polyhaven.com, CC0) `large_sandstone_blocks_01`, `precast_concrete_wall`, `white_stucco_02` (diffuse + normal GL, 1k), plus the existing `red_brick_03`; the roll-down shutters are the user's Southline library (`Models/Storefronts/Shutter 1`, via `public/assets/models/shops/shutter_plain.webp`, `shutter_graffiti.webp`). Shop and blade-sign names are made up / generic words, drawn in code.
