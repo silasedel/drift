@@ -11,15 +11,22 @@
 import * as THREE from 'three';
 import { lavaMaterial } from './island_jump.js';
 
-const HALF = 4.4, DEPTH = 9, LAVA = 5.0;   // [isl5] round 5: wider (was 3.6)
+const HALF = 9.0, DEPTH = 6.5, LAVA = 5.0, LANE = 3.6;   // [isl5] round 6: a corner, not a slot: 18 m across (was 8.8), the lanes bent out round it, 3.6 m wide at the outside
 const rnd = (k) => { const x = Math.sin(k * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 
 export function sculptChasm(tr) {
   const g = (tr.tags || []).find((q) => q.tag === 'chasm'); if (!g) return;
-  const s0 = g.s0 + 8, s1 = g.s1 - 8, mid = (s0 + s1) / 2, hl = (s1 - s0) / 2;
-  const half = (s) => { const u = (tr.wrap(s) - mid) / hl; return Math.abs(u) >= 1 ? 0 : HALF * Math.pow(1 - u * u, 0.55); };
+  const s0 = g.s0 + 24, s1 = g.s1 - 24, mid = (s0 + s1) / 2, hl = (s1 - s0) / 2;   // [isl5] round 6: shorter (~48 m)
+  const half = (s) => { const u = (tr.wrap(s) - mid) / hl; return Math.abs(u) >= 1 ? 0 : HALF * Math.pow(1 - u * u, 0.45); };
   tr.holes = tr.holes || [];
   tr.holes.push({ s0, s1, i0: Math.ceil(s0 / tr.ds), i1: Math.floor(s1 / tr.ds), t0: -HALF, t1: HALF, half, depth: DEPTH, pit: true, lavaDepth: LAVA, back: s0 - 34, sR: s0 - 34 });
+  // [isl5] round 6: the lanes bend out round it. The road's half-width follows the rift plus one narrow lane, eased in and
+  // out over ~26 m either side, so each lane is a real curve (and the shove of the eruption reads in the road's outline)
+  for (let i = Math.floor((s0 - 30) / tr.ds); i <= Math.ceil((s1 + 30) / tr.ds); i++) {
+    const s = i * tr.ds, u = s < s0 ? (s0 - s) / 26 : s > s1 ? (s - s1) / 26 : 0, e = u >= 1 ? 0 : (1 - u) * (1 - u) * (1 + 2 * u);
+    const lens = s >= s0 && s <= s1 ? half(s) : 0, want = Math.max(lens + LANE, (HALF * 0.35 + LANE) * e);
+    tr.ch.rw[i] = Math.max(tr.ch.rw[i], tr.ch.rw[i] + (want - tr.ch.rw[i]) * Math.min(1, e + (lens > 0 ? 1 : 0)));
+  }
   tr.chasm = { s0, s1, half, mid };
 }
 
