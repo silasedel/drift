@@ -19,6 +19,7 @@ import * as THREE from 'three';
 import { hash, instProp } from './dress_kit.js';
 import { dressBridgeJump } from './city_jump.js';   // [cjump]
 import { facadeArrays, facadeMaterial2, facadeTick } from './city_facade.js';   // [cityv2]
+import { rooftopBillboards } from './city_billboards.js';   // [cityv2]
 
 const SW = 4.6, CURB = 0.15;
 // bits of the planning raster (2 m cells in grid coordinates)
@@ -279,7 +280,7 @@ export async function dressDistrict(level, A, ctx) {
   const streetsI = [], padsI = [], lotsI = [], grassI = [], gravelI = [], paint = [], curbs = [];
   const fac = [];   // [x, y, z, w, h, d, yaw, style, seed, floorH, bayW, colorHex, lit, shops, cool, baseOff]
   const roofBox = [], tanks = [], heli = [], dots = [];
-  const steel = [], blades = [];   // [cityv2] fire-escape steel ([x, y, z, sx, sy, sz, yaw, roll]), blade signs
+  const steel = [], blades = [], boards = [];   // [cityv2] fire-escape steel ([x, y, z, sx, sy, sz, yaw, roll]), blade signs
   const trees = { city_lime: [], city_oak: [], palm_mex_tall: [] };   // (two broadleaf kinds and one palm: each kind is its own set of draws)
   const tree = (n) => trees[/^palm/.test(n) ? 'palm_mex_tall' : /oak/.test(n) ? 'city_oak' : 'city_lime'];
   const cars = { car_sedan: [], car_suv: [] }, CARS = Object.keys(cars), PAINT = [0x101214, 0xd8d8d6, 0x6a6e72, 0x2a3e64, 0x5a1414, 0x1e2a22, 0xb8b6b0, 0x3a3a3e, 0x8a8478];
@@ -441,6 +442,10 @@ export async function dressDistrict(level, A, ctx) {
       if (style === 2 && hash(seed * 31) < 0.6) fireEscape(x, y, z, fyaw, fw, fd, style, FH, bay, gH, Math.floor((H - topM - gH) / FH + 0.02), seed);
       if (H > 16 && hash(seed * 33) < 0.3) blade(x, y, z, fyaw, fw, fd, gH, H, seed);
     }
+    if (!lowOnly && dr < 320 && dr > 20 && H < 22 && Math.min(w, d) >= 15 && style !== 0 && style !== 6 && hash(seed * 43) < 0.16) {   // [cityv2] a rooftop billboard facing the street
+      const fyaw = Math.atan2(G.a[0] * outN[0] + G.b[0] * outN[1], G.a[1] * outN[0] + G.b[1] * outN[1]), fd = Math.abs(outN[1]) > 0.5 ? d : w, fw = Math.abs(outN[1]) > 0.5 ? w : d;
+      boards.push({ x: x - Math.sin(fyaw) * (fd / 2 - 3.5), y: y + H, z: z - Math.cos(fyaw) * (fd / 2 - 3.5), yaw: fyaw, w: Math.min(14.6, fw - 1) });
+    }
     return H;
   };
   // [cityv2] the route's own street wall: dress_city hands over lots (centre, frontage w, depth d, yaw with the front on +Z) where
@@ -460,6 +465,7 @@ export async function dressDistrict(level, A, ctx) {
     const nFl = Math.floor((H - topM - gH) / FH + 0.02);
     if (style === 2 && hash(seed * 31) < 0.7) fireEscape(x, y, z, yaw, w, d, style, FH, bay, gH, nFl, seed);
     if ((style === 5 || style === 2) && H > 16 && hash(seed * 33) < 0.55) blade(x, y, z, yaw, w, d, gH, H, seed);
+    if (H < 20 && w >= 15 && d >= 10 && style !== 6 && hash(seed * 43) < 0.45) boards.push({ x: x - Math.sin(yaw) * (d / 2 - 3.5), y: y + H, z: z - Math.cos(yaw) * (d / 2 - 3.5), yaw, w: Math.min(14.6, w - 1) });   // [cityv2] a rooftop billboard over the street
     return { H, style, FH, gH, bay };
   };
   for (const f of ctx.procFronts || []) f.out = procFront(f.x, f.y, f.z, f.w, f.d, f.yaw, f.seed, f.style ?? -1);
@@ -824,6 +830,7 @@ export async function dressDistrict(level, A, ctx) {
     im.frustumCulled = false; im.name = 'city2:fire_escapes'; im.userData.noProbe = true; level.root.add(im);
   }
   if (blades.length && typeof document !== 'undefined') bladeSigns(level, blades);
+  stats.billboards = rooftopBillboards(level, boards);
   if (roofBox.length) {
     const im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ roughness: 0.8, metalness: 0.2, envMapIntensity: 0.4 }), roofBox.length);
     roofBox.forEach((b, i) => { M4.compose(V3.set(b[0], b[1], b[2]), Q.setFromAxisAngle(UP, b[6]), S3.set(b[3], b[4], b[5])); im.setMatrixAt(i, M4); im.setColorAt(i, COL.set(b[7])); });
