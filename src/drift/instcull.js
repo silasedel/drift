@@ -26,6 +26,7 @@ export function setOccluders(level) {
   level.root.traverse((o) => {
     if (!o.isMesh || !o.visible || !re.test(o.name || '') || Array.isArray(o.material)) return;
     const m = o.material; if (m.transparent || m.alphaTest > 0 || m.depthWrite === false || m.isShaderMaterial || !m.depthTest) return;
+    if (m.onBeforeCompile && /transformed\s*[-+*]?=|transformed\.[xyz]+\s*[-+*]?=|gl_Position/.test(String(m.onBeforeCompile))) return;   // moved in its vertex shader: the depth-only copy would not match
     const geo = o.geometry; if (!geo.boundingSphere) geo.computeBoundingSphere();
     let sc = 1; if (o.isInstancedMesh) { const a = o.instanceMatrix.array; let m2 = 0; for (let i = 0; i < o.count; i++) { const k = i * 16; m2 = Math.max(m2, a[k] * a[k] + a[k + 1] * a[k + 1] + a[k + 2] * a[k + 2]); } sc = Math.sqrt(m2) || 1; }
     if (geo.boundingSphere.radius * sc * o.matrixWorld.getMaxScaleOnAxis() >= 6) occ.push(o);

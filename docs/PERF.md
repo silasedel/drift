@@ -190,6 +190,36 @@ The Lot 2.0x, so on those Auto will often take the deferred step to medium after
 1.3x at medium (3.2x to 2.2x at mhigh) and is now in the valley's group there.
 
 
+## Pass 2 (Dec 5, later): Night City, Vineyard, THE RING, The Lot
+
+The pass-1 "after" run against a sweep of the touched maps with the pass-2 changes (`perf_after2.jsonl`, same harness,
+Skyreach Valley in the same batch). Draw calls are exact; GPU ratios move by +-0.2 between runs on this shared GPU, so the
+same-page A/B numbers in "What changed" are the cleaner measure. Night City's draw calls go up by ~100: the prepass's own
+depth-only draws.
+
+| map | tier @ size | raw x valley before -> after | GPU ms before -> after | calls before -> after | shadow calls | casters |
+|---|---|---|---|---|---|---|
+| valley | medium @ 1280x720 | 1.00 -> 1.00 | 3.91 -> 4.32 | 354 -> 354 | 60 -> 60 | 133 -> 133 |
+| valley | medium @ 1600x900 | 1.00 -> 1.00 | 5.37 -> 6.43 | 343 -> 343 | 60 -> 60 | 133 -> 133 |
+| valley | mhigh @ 1280x720 | 1.00 -> 1.00 | 3.12 -> 3.59 | 357 -> 357 | 60 -> 60 | 133 -> 133 |
+| valley | mhigh @ 1600x900 | 1.00 -> 1.00 | 4.2 -> 5.14 | 352 -> 352 | 60 -> 60 | 133 -> 133 |
+| lot | medium @ 1280x720 | 1.66 -> 1.53 | 6.51 -> 6.59 | 478 -> 478 | 0 -> 0 | 135 -> 135 |
+| lot | medium @ 1600x900 | 1.23 -> 1.05 | 6.62 -> 6.75 | 476 -> 476 | 0 -> 0 | 135 -> 135 |
+| lot | mhigh @ 1280x720 | 2.40 -> 2.16 | 7.72 -> 7.74 | 663 -> 663 | 167 -> 167 | 135 -> 135 |
+| lot | mhigh @ 1600x900 | 2.03 -> 1.63 | 8.49 -> 8.39 | 663 -> 661 | 167 -> 167 | 135 -> 135 |
+| city | medium @ 1280x720 | 2.62 -> 2.19 | 10.3 -> 9.44 | 568 -> 673 | 0 -> 0 | 90 -> 90 |
+| city | medium @ 1600x900 | 2.36 -> 1.75 | 12.74 -> 11.23 | 568 -> 657 | 0 -> 0 | 90 -> 90 |
+| city | mhigh @ 1280x720 | 3.39 -> 3.22 | 10.89 -> 11.56 | 603 -> 671 | 22 -> 22 | 90 -> 90 |
+| city | mhigh @ 1600x900 | 3.29 -> 2.38 | 13.77 -> 12.21 | 582 -> 671 | 22 -> 22 | 90 -> 90 |
+| ring | medium @ 1280x720 | 0.83 -> 0.78 | 3.28 -> 3.35 | 1563 -> 736 | 124 -> 118 | 662 -> 356 |
+| ring | medium @ 1600x900 | 0.75 -> 0.65 | 4.04 -> 4.2 | 1065 -> 736 | 124 -> 118 | 662 -> 356 |
+| ring | mhigh @ 1280x720 | 1.06 -> 1.01 | 3.41 -> 3.62 | 1064 -> 735 | 124 -> 118 | 662 -> 356 |
+| ring | mhigh @ 1600x900 | 1.02 -> 0.83 | 4.25 -> 4.27 | 1064 -> 735 | 124 -> 118 | 662 -> 356 |
+| vine | medium @ 1280x720 | 0.83 -> 0.79 | 3.27 -> 3.43 | 893 -> 457 | 136 -> 124 | 485 -> 260 |
+| vine | medium @ 1600x900 | 0.71 -> 0.63 | 3.83 -> 4.04 | 878 -> 421 | 136 -> 124 | 485 -> 260 |
+| vine | mhigh @ 1280x720 | 0.94 -> 1.07 | 3.02 -> 3.84 | 921 -> 502 | 133 -> 121 | 483 -> 262 |
+| vine | mhigh @ 1600x900 | 0.84 -> 0.87 | 3.53 -> 4.48 | 921 -> 447 | 133 -> 121 | 483 -> 262 |
+
 ## The safety nets (verified Dec 5)
 
 | Net | Where | What it does | Verified |
@@ -212,12 +242,14 @@ is a guess: it went up after the 8 s cool-down, was slow again half a second lat
 missed 60. Now a step up that is slow again within 3 s doubles the next wait (8, 16, 32, 60 s) and one that holds halves it:
 11 changes, 0.9 % missed. With timer queries nothing changed (2 changes, settles at 0.8).
 
-Known limits (not changed):
-- A tier drop changes the renderer at once but the level keeps the scatter density / LOD it was built with until a
-  different map loads (`loadMap` returns early for the same map). Medium's level (scatter 0.65, lodK 0.7) only arrives
-  with the next map.
-- Dynamic resolution only scales pixel work. Draw calls, triangles and shadow / probe passes do not shrink with it, so a map
-  whose cost is mostly geometry (Karst, Night City's probe faces) gains less from 0.7 than the pixel share suggests.
+**Fixed (pass 2): a tier drop now rebuilds the level's density.** Auto's deferred step down used to change the renderer
+only; the same map kept the scatter density and LOD reach it was built with until another map loaded. `game.loadMap` now
+rebuilds the same map when its level quality (`LEVEL_QUALITY`) no longer matches the tier, behind the loading card that
+`start()` already shows. Checked: Skyreach Valley built at mhigh (scatter 1.0, lodK 0.8), `_tierDue = medium`, start again:
+rebuilt at 0.65 / 0.7 in 2.0 s, countdown reached, no errors; a second start kept it (0.3 s).
+
+Known limit: dynamic resolution only scales pixel work. Draw calls, triangles and shadow / probe passes do not shrink with
+it, so a map whose cost is mostly geometry (Karst, the probe faces) gains less from 0.7 than the pixel share suggests.
 
 ## Where the frame goes on the heavy maps
 
@@ -254,19 +286,23 @@ Each was measured in the same page against the old behaviour (alternating rounds
 | Night City's ground clipmap drawn after the other opaques | `run/terrain.js` | Night City GPU 12.08 -> 11.29 ms, identical stills |
 | Dynamic resolution backs off a failed step up | `core/renderer.js` | no-timer browsers: 77 -> 11 scale changes in 3 min, 6.1 -> 0.9 % missed frames |
 | Dev: `?gpuload=K` | `core/photoreal.js` | test hook only |
+| Pass 2: Night City occluder depth prepass (`def.occluders`, 99 meshes: blocks, library buildings, streets, viaduct / tunnel shells) | `core/photoreal.js occPrepass`, `instcull.js setOccluders`, `maps.js` | same page: GPU 11.54 -> 10.29 ms, p90 14.1 -> 12.4; fresh pages: 10.68 -> 6.07 and 7.27 -> 6.11 ms; stills identical |
+| Pass 2: Vineyard far band one instanced draw per variant and part (`?nofarmerge` = old) | `vine_geo.js lodInstances` | draw calls 627 -> 357 (p90 858 -> 468), main view 471 -> 196; GPU unchanged within noise; stills identical |
+| Pass 2: THE RING chunk meshes merged per 600 m of circumference (`?nomerge` = old) | `instcull.js mergeStatic`, `dress_ring.js` | meshes 1188 -> 310, draw calls 688 -> 523 (p90 1624 -> 1013), main 473 -> 333; stills and look-up shots identical |
+| Pass 2: tier drop rebuilds the level | `game.js loadMap` | see the safety nets |
 
-## Open, by map (cheapest next wins, for the map owners)
+## Open, by map (after pass 2)
 
-- **Night City** (heaviest): fragment-bound; see polishU's breakdown in ROADMAP.md (district facades, street props, library
-  buildings, lamp pool). Its map-wide merged instanced sets cannot be culled by camera; splitting `city2:buildings` and the
-  street props into ~200 m cells would let the probe faces and the shadow map skip most of them.
-- **Karst Peaks**: geometry-bound (4.6 M triangles a frame at medium, 8.4 M with a probe face). The pillars draw their near
-  geometry in the probe faces; a probe-only far LOD (or `userData.noProbe` on the near column meshes with the far set
-  taking their place in the probe) would cut ~3.8 M triangles from every other frame. Left to the karst work stream.
-- **The Lot**: the wet-road mirror is the big cost (+3-5 ms a mirror frame at medium); `planar` 0.35 -> 0.25 or
-  `planarEvery` 3 on medium are the knobs if the look allows.
-- **Vineyard**: ~590 main-view draw calls; the cypress lines and the far LOD sets (`vine_geo.js lodInstances`, 1-3
-  instances per chunk mesh) would draw in a handful of calls as one instanced mesh per variant and band, re-filled when the
-  camera crosses a chunk.
-- **THE RING**: ~460 main + ~530 per probe face; the ring parts (service road, hull, rails, glow) per segment could be
-  merged per ~100 m, and its kit towers would benefit from the instanced culling once checked against the bend.
+- **Night City**: still the heaviest, but the occluder prepass took the overdraw out. Tried and dropped: splitting its
+  map-wide instanced sets into 160 m cells (80 sets -> 4182 cells, draw calls 466 -> 2303, GPU unchanged). What is left is
+  the shading of visible pixels (facades, street props, the lamp pool): cheaper facade shaders or fewer pool fixtures
+  per cell would change the look, so they are the map owner's call.
+- **The Lot**: the wet-road mirror frame costs ~3-5 ms more than a plain one, but not in pixels: a 0.7x smaller mirror
+  target measured 7.29 -> 7.53 ms (no gain), and a redraw every third frame lowered the median (7.27 -> 5.55) but doubled
+  p90 (8.2 -> 13.8: every sixth frame draws the probe face and the mirror together). Both would change the look, neither is a
+  clean win, so the tier settings are unchanged. The mirror's cost is its draw calls (~150-200 a mirror frame).
+- **Karst Peaks**: geometry-bound (4.6 M triangles a frame at medium, 8.4 M with a probe face); a probe-only far LOD for the
+  pillars would cut ~3.8 M triangles from every other frame. Left to the karst work stream.
+- **Vineyard / THE RING**: done in pass 2. The Ring's kit towers are still excluded from the instanced culling (bend).
+- **Other maps**: the occluder prepass is generic (any map can set `def.occluders`); Harbor Yard's container stacks and
+  Sakura's towns are the next candidates to measure.
