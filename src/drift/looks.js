@@ -141,12 +141,14 @@ if (LOOKS.circuit) LOOKS.cota = { ...LOOKS.circuit, sunDir: sun(-70, 17), cloudO
 // earth bouncing warm light into the shade, and a dry dusty haze that turns the plain below the mountain into blue-gold layers.
 if (LOOKS.circuit) LOOKS.outback = { ...LOOKS.circuit, sunDir: sun(-60, 21), sunDisc: 0, panoYaw: 0, panoLift: 0, panoSat: 1.0, panoGain: 1.0, panoDrift: 0,
   cloudOver: 0.08, cloudOverScale: 1.1, cloudOverSpeed: 0.0015, skyCloudLit: 0xfff0dc, skyCloudDark: 0xa8b0c0,
-  sunIntensity: 7.6, sunColor: 0xffd7a6, ambient: 0.66, hemiSky: 0x9fb4d6, hemiGround: 0x8a5638, envIntensity: 0.4, envTint: [0.94, 0.98, 1.05], envSat: 0.7,
+  sunIntensity: 7.4, sunColor: 0xffe0bc, ambient: 0.66, hemiSky: 0x9fb4d6, hemiGround: 0x7a6450, envIntensity: 0.4, envTint: [0.94, 0.98, 1.05], envSat: 0.7,
   fogColor: 0xc9c2b4, fogSun: 0xffd29a, fogDensity: 0.00009, fogFalloff: 0.006, fogUniform: 0.000022, fogSunAmt: 0.95, fogSunPow: 7, fogMax: 0.66, haze: 1.4, hazeIso: 0.13,
   mist: 0.0004, mistFall: 0.03, mistBase: -40, mistColor: 0xd6c2a6, hazeNoise: 0.35, hazeNoiseScale: 30, sunRays: 1.3, rayAir: 150, skyAureole: 0.35, skyAureoleW: 7,
   bloom: [0.1, 0.62, 1.1], exposure: 0.8, ae: 0.3, aeRef: 0.16, aeMin: 0.6, aeMax: 1.6, flare: 0.75, flareStreak: 0.4,
-  contrast: 1.14, saturation: 1.04, vibrance: 0.14, roadTone: 0.76, roadWear: 0.4, roadGloss: 0.3,
-  shadowTint: [-0.003, 0.001, 0.007], highTint: [0.026, 0.012, -0.012], farShadowExtent: 380 };
+  // [outback] graded muted (photo reference: the Flinders Ranges, the Bathurst hills in late light): less saturation and vibrance,
+  // a gentler look curve saturation, a warm but not orange highlight tint
+  contrast: 1.12, saturation: 0.9, vibrance: 0.02, lookSat: 1.06, roadTone: 0.76, roadWear: 0.4, roadGloss: 0.3,
+  shadowTint: [-0.002, 0.001, 0.005], highTint: [0.014, 0.006, -0.006], farShadowExtent: 380 };
 // [atmo] Atmosphere pass, every map. The volumetric haze pass (photoreal.js) now also scatters sunlight in a low mist layer
 // (atmos.js mist / mistFall / mistBase / mistColor: valley mist, sea fog, low cloud lying below the road) and, on high / ultra,
 // through drifting density (hazeNoise, hazeNoiseScale m, hazeWind m/s): shafts break into banks and wisps instead of an even

@@ -82,13 +82,13 @@ NATURE.airfield = { ...NATURE.cota, stands: NATURE.circuit.stands, leafTint: nul
 NATURE.outback = { ...NATURE.cota, noInfield: false, keepOut: 13, bushClear: 9, avoid: outbackAvoid,
   // three gum forms (procedural, bl_gum_trees.py): ghost gums and mallee on the upper slopes, broad red gums low down and in the hollows
   stands: [[-0.25, [['gum_b', 2.5], ['gum_a', 1]]], [0.3, [['gum_a', 3], ['gum_c', 1.6], ['gum_b', 1]]], [9, [['gum_c', 2.6], ['gum_a', 1.4]]]],
-  standJitter: 0.35, spacing: { gum_a: 4.2, gum_b: 6.0, gum_c: 3.2, gum_dead: 3.5 }, heavyAt: 4500, leafTint: { gum_a: [0.92, 0.95, 0.92], gum_b: [0.86, 0.9, 0.84], gum_c: [0.94, 0.96, 0.9] },
-  forest: { base: 0.03, mask: 0.5, near: 0.03, farT: 620, minNy: 0.62, steepNy: 0.48, patch: 2.4 },   // clumps and open clearings
+  standJitter: 0.35, spacing: { gum_a: 3.2, gum_b: 4.6, gum_c: 2.6, gum_dead: 3.5 }, heavyAt: 4500, leafTint: { gum_a: [0.78, 0.8, 0.77], gum_b: [0.72, 0.75, 0.71], gum_c: [0.8, 0.81, 0.76] },   // dusty olive-grey, the crowns darker inside
+  forest: { base: 0.05, mask: 0.8, near: 0.03, farT: 620, minNy: 0.62, steepNy: 0.48, patch: 3.2 },   // dense clumps (crowns overlapping) and open clearings
   // young saplings to a few huge old gums (most mid-aged), a lean on every trunk, one dead stag in ~14
   treeScale: (r, name) => { const u = r.next(); return u < 0.22 ? 0.38 + r.next() * 0.22 : u < 0.9 ? 0.62 + r.next() * 0.5 : 1.2 + r.next() * 0.45; },
   lean: 0.09, stag: { name: 'gum_dead', rate: 0.07 },
-  bush: { ...NATURE.circuit.bush, rate: 0.35, tints: [[0.78, 0.8, 0.66], [0.9, 0.84, 0.62], [0.7, 0.74, 0.62], [1.0, 0.86, 0.6]], dry: 0.6, fern: 0 },   // saltbush grey-green and dry scrub
-  grass: { ...NATURE.circuit.grass, tint: [1.34, 1.1, 0.6], dry: [1.4, 1.16, 0.66], field: 0.5, band: 34 } };
+  bush: { ...NATURE.circuit.bush, rate: 0.35, tints: [[0.7, 0.72, 0.64], [0.8, 0.77, 0.64], [0.64, 0.68, 0.6], [0.86, 0.8, 0.64]], dry: 0.6, fern: 0 },   // saltbush grey-green and dry scrub
+  grass: { ...NATURE.circuit.grass, tint: [1.16, 1.06, 0.78], dry: [1.24, 1.12, 0.84], field: 0.5, band: 34 } };   // pale straw / khaki
 // [isl] Coastal Cliffs: open dry grassland on the cliff top, wind-shaped live oaks in groves, coyote brush, lichen-grey boulders.
 // [cc] Big Sur / PCH: the hillside above the road is coastal sage scrub (grey-green and olive bushes in drifts over golden
 // grass), Mexican fan palms in loose groves (dress_coast.js adds the roadside ones and those round the houses), a few dark live oaks

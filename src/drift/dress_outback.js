@@ -52,7 +52,7 @@ export async function dressOutback(level, A, put, at, rng, ctx = {}) {
   // ---- sandstone: jointed outcrops on the steep ground of the mountain (the scanned 20 m stack, laid along the contour and
   // sunk into the slope), boulder fields below them, slabs; fallen gum limbs on the gentler ground. All beyond the barriers.
   const n = new THREE.Vector3(), b = tr.bounds, ox = b.minX - 300, oz = b.minZ - 300, sx = b.maxX - b.minX + 600, sz = b.maxZ - b.minZ + 600;
-  const SAND = [1.18, 0.86, 0.66], spots = [], _p = {}, sOf = (x, z) => tr.project(x, z, -1, _p).s;   // scatter chunk: the nearest point of the course
+  const SAND = [1.0, 0.88, 0.76], spots = [], _p = {}, sOf = (x, z) => tr.project(x, z, -1, _p).s;   // scatter chunk: the nearest point of the course
   for (let k = 0; k < 9000 && out.outcrops < 46; k++) {
     const x = ox + rng.next() * sx, z = oz + rng.next() * sz; T.normal(x, z, n, 6);
     if (n.y > 0.86 || n.y < 0.5 || clearance(x, z, 60) < railOff + 9) continue;
@@ -100,7 +100,7 @@ export async function dressOutback(level, A, put, at, rng, ctx = {}) {
     const t = sd * (tr.val('rw', s) + ro(s) + 4 + Math.pow(rng.next(), 1.4) * 60), p = at(s, t);
     T.normal(p.x, p.z, n, 2); if (n.y < 0.8) continue;
     const sc = 0.8 + rng.next() * 0.9;
-    if (await put('bush_dry', s, p.x, p.z, rng.next() * 6.283, sc, { sink: 0.08, sy: 0.42 + rng.next() * 0.2, rgb: [1.02, 0.98, 0.6], tint: 0.85 + rng.next() * 0.3, range: 500, dist: [0, 240], cast: false, clear: ro(s) + 3 })) out.spinifex++;
+    if (await put('bush_dry', s, p.x, p.z, rng.next() * 6.283, sc, { sink: 0.08, sy: 0.42 + rng.next() * 0.2, rgb: [0.9, 0.88, 0.66], tint: 0.85 + rng.next() * 0.3, range: 500, dist: [0, 240], cast: false, clear: ro(s) + 3 })) out.spinifex++;
   }
   // ---- campers on the mountain: the race-weekend camps in the flat clearings below and behind the top section (parked
   // cars, dome tents, a gazebo), well back from the fence

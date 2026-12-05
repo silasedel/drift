@@ -73,6 +73,8 @@ Object.assign(TEX_SETS, {
   red_earth: { tile: 3.2, px: 1024, h: true },   // red laterite soil with ironstone gravel (red_laterite_soil_stones)
   red_dust: { tile: 3.6, px: 1024, h: true },   // fine red bulldust (red_sand)
   gold_grass: { tile: 3.0, px: 1024, h: true },   // sun-cured dry grass over stony ground (aerial_grass_rock, graded to gold)
+  koora_cliff: { tile: 8, px: 1024, h: true },   // weathered grey-buff sandstone with ochre bands and seep streaks (navajo_cliff regraded)
+  koora_scree: { tile: 3.4, px: 1024, h: true },   // grey-brown sandstone rubble (scree_red regraded)
 });
 
 const texLoader = new THREE.TextureLoader();

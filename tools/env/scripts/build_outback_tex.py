@@ -57,8 +57,24 @@ def ground(name, src, target, keep=0.35, contrast=1.0, rough=0.9, flat=0.6):
 T = DL + '/tex'
 ground('red_earth', T + '/red_laterite_soil_stones', [0.52, 0.31, 0.21], keep=0.45, contrast=1.05, rough=0.92, flat=0.65)
 ground('red_dust', T + '/red_sand', [0.60, 0.40, 0.29], keep=0.35, contrast=0.95, rough=0.95, flat=0.7)
-ground('gold_grass', T + '/aerial_grass_rock', [0.70, 0.62, 0.44], keep=0.6, contrast=1.15, rough=0.9, flat=0.4)   # pale straw, patchy
+ground('gold_grass', T + '/aerial_grass_rock', [0.66, 0.62, 0.50], keep=0.5, contrast=1.1, rough=0.9, flat=0.55)   # pale straw and khaki
 
+# ---- [outback] weathered sandstone for the escarpment and the rubble, from the project's own Red Rock sets (navajo_cliff,
+# scree_red): the Navajo orange taken down to a grey-buff with ochre bands, dark seep streaks running down the face
+def weathered(src, name, keep_red, streaks):
+    c = load(TEX + '/' + src + '_col.jpg'); L = lin(c) @ np.array([0.2126, 0.7152, 0.0722], np.float32)
+    grey = lin(np.array([0.60, 0.57, 0.52])) * (L / L.mean())[..., None]
+    band = vnoise(3, 7, 9)[..., None]                                  # ochre bands across the face (v runs up it)
+    ochre = lin(np.array([0.66, 0.52, 0.38])) * (L / L.mean())[..., None]
+    out = grey * (1 - band * keep_red) + ochre * band * keep_red
+    out = out * 0.75 + lin(c) * 0.25 * keep_red
+    if streaks:                                                        # dark water streaks: thin vertical runs, broken
+        sx = np.random.default_rng(5).random(1024).astype(np.float32); sx = np.asarray(Image.fromarray((sx[None, :] * 255).astype(np.uint8)).resize((1024, 1024), Image.BICUBIC), np.float32) / 255
+        st = np.clip((sx - 0.72) * 4, 0, 1) * vnoise(5, 11, 2); out *= (1 - 0.45 * st)[..., None]
+    save(srgb(out), f'{TEX}/{name}_col.jpg')
+    for k in ('nrm', 'arm'): Image.open(f'{TEX}/{src}_{k}.jpg').save(f'{TEX}/{name}_{k}.jpg', quality=90)
+    Image.open(f'{TEX}/{src}_h.jpg').save(f'{TEX}/{name}_h.jpg', quality=90)
+    print(name, 'mean', np.round(srgb(out).reshape(-1, 3).mean(0), 3))
 # ---- gum bark: the blue gum scan's relief, its colour moved to a pale smooth gum (cream-grey with salmon and grey-green
 # patches where the old bark has just shed), the dark rough flakes kept but lighter
 b = load(T + '/bark_bluegum/diff.jpg', 'RGB', 1024)
@@ -79,12 +95,14 @@ nb = load(T + '/bark_bluegum/nor.jpg', 'RGB', 1024); nb = (nb - 0.5) * np.array(
 save(nb, SRC + '/gum_bark_nrm.jpg')
 ab = load(T + '/bark_bluegum/arm.jpg', 'RGB', 1024); ab[..., 1] = np.clip(ab[..., 1] * 0.5 + 0.38, 0, 1); ab[..., 2] = 0
 save(ab, SRC + '/gum_bark_arm.jpg')
+weathered('navajo_cliff', 'koora_cliff', 0.45, True)
+weathered('scree_red', 'koora_scree', 0.6, False)
 print('gum bark', np.round(srgb(col).reshape(-1, 3).mean(0), 3))
 
 # ---- gum leaves: 2x2 atlas of hanging sprays (each cell = one card, the twig enters at the top edge)
 R = random.Random(11); SS = 2048; C = SS // 2
 img = Image.new('RGBA', (SS, SS), (0, 0, 0, 0)); dr = None
-PAL = [(88, 104, 74), (96, 112, 82), (104, 118, 92), (82, 98, 80), (110, 120, 86), (92, 108, 96), (120, 126, 88), (76, 92, 70)]
+PAL = [(92, 100, 84), (100, 106, 90), (106, 112, 98), (88, 96, 88), (112, 114, 94), (96, 104, 100), (118, 118, 96), (84, 92, 80)]   # dusty olive-grey (was greener)
 def leaf(cx, cy, ang, ln, wd, colr):
     # sickle-shaped lanceolate leaf: base at (cx, cy), pointing along ang (rad, 0 = down), curved a little
     pts_l, pts_r = [], []; bend = R.uniform(-0.35, 0.35)
