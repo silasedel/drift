@@ -16,10 +16,10 @@
 const ALLOWED = new Set(['menu', 'results']);   // past the title, not loading, not driving, not paused mid-run
 const CONC = 2;
 
-/** bytes kept for car GLBs: ~200 MB on an 8 GB+ machine, less on smaller ones, a little on phones (Safari reports nothing) */
+/** bytes kept for car GLBs: 160 MB on an 8 GB+ machine, less on smaller ones, a little on phones (Safari reports nothing) */
 function memBudget(touch) {
   const dm = typeof navigator !== 'undefined' ? navigator.deviceMemory : undefined;
-  if (dm) return dm >= 8 ? 200e6 : dm >= 4 ? 96e6 : 32e6;
+  if (dm) return dm >= 8 ? 160e6 : dm >= 4 ? 96e6 : 32e6;
   return touch ? 48e6 : 128e6;
 }
 function netMode() {
@@ -108,9 +108,12 @@ export class Prefetcher {
     const url = this.abs(job.url), ctl = new AbortController();
     if (!this.allowed()) this.duringRace++;
     this.issued.add(url);
+    // a car GLB is kept as an ArrayBuffer; anything else is only read through (small chunks, collected at once) so the HTTP
+    // cache has it and the JS heap does not hold it
+    const drain = async (r) => { if (!r.body || !r.body.getReader) { const b = await r.arrayBuffer(); return b.byteLength; } const rd = r.body.getReader(); let n = 0; for (;;) { const { done, value } = await rd.read(); if (done) return n; n += value.byteLength; } };
     const p = fetch(url, { signal: ctl.signal, priority: 'low', credentials: 'same-origin' })
-      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('http ' + r.status))))
-      .then((buf) => { this.n.done++; this.n.bytes += buf.byteLength; if (job.keep) this.put(url, buf, false); return buf; })
+      .then((r) => (!r.ok ? Promise.reject(new Error('http ' + r.status)) : job.keep ? r.arrayBuffer() : drain(r)))
+      .then((res) => { const keep = typeof res !== 'number', n = keep ? res.byteLength : res; this.n.done++; this.n.bytes += n; if (keep && job.keep) { this.put(url, res, false); return res; } return null; })
       .catch((e) => { if (e && e.name === 'AbortError') return null; this.n.failed++; return null; })
       .finally(() => { if (this.fly.get(job.url) && this.fly.get(job.url).ctl === ctl) this.fly.delete(job.url); setTimeout(() => this.pump(), 0); });
     this.fly.set(job.url, { ctl, p, job, url });

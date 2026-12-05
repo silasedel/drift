@@ -58,6 +58,16 @@ export async function prewarmMods(g) {
   }
 }
 
+/** make every hidden mesh visible for a compile, but leave the lights as they are: a hidden lamp or car spot made visible
+ *  adds a shadow map to every lit program (a variant never drawn, and on Karst Spires one past 16 texture units: karst:rock
+ *  failed to validate). Returns the function that puts everything back. */
+export function unhide(root) {
+  const lit = new Set(); root.traverseVisible((o) => { if (o.isLight) lit.add(o); });
+  const shown = []; root.traverse((o) => { if (!o.visible && !o.isLight) { shown.push(o); o.visible = true; } });
+  const dark = []; root.traverse((o) => { if (o.isLight && o.visible && !lit.has(o)) { dark.push(o); o.visible = false; } });
+  return () => { for (const o of shown) o.visible = false; for (const o of dark) o.visible = true; };
+}
+
 /** the particle stage's programs, behind the loading card (game.warmShaders) */
 export async function warmStage(g, cam) {
   const gl = g.renderer && g.renderer.gl, st = g.fxw && g.fxw.stage; if (!gl || !st || !gl.compileAsync) return;
@@ -103,9 +113,8 @@ export function prepareFirsts(g) {
  *  in that final state */
 export async function warmHidden(g) {
   const gl = g.renderer && g.renderer.gl; if (!gl || !gl.compileAsync || !g.scene) return;
-  const hidden = []; g.scene.traverse((o) => { if (!o.visible) { hidden.push(o); o.visible = true; } });
-  const prev = gl.getRenderTarget(); let p = null;
+  const back = unhide(g.scene), prev = gl.getRenderTarget(); let p = null;
   try { gl.setRenderTarget(target()); p = gl.compileAsync(g.scene, g.camera); } catch (e) { /* drawn on first use */ }
-  finally { gl.setRenderTarget(prev); for (const o of hidden) o.visible = false; }
+  finally { gl.setRenderTarget(prev); back(); }
   try { await p; } catch (e) { /* */ }
 }

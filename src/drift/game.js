@@ -650,8 +650,10 @@ export class Game {
   // shadow, depth and post-processing variants are built as well.
   async warmShaders(progress) {
     const r = this.renderer, gl = r.gl, sc = this.scene, cam = this.camera, tr = this.level && this.level.track;
-    try { (await import('./prewarm.js')).prepareFirsts(this); } catch (e) { /* built on first use */ }   // [preload] the wall-scuff decals
-    const hidden = []; sc.traverse((o) => { if (!o.visible) { hidden.push(o); o.visible = true; } });
+    let W = null; try { W = await import('./prewarm.js'); W.prepareFirsts(this); } catch (e) { /* built on first use */ }   // [preload] the wall-scuff decals
+    // [preload] hidden meshes made visible to compile, the lights left as they are (prewarm.js unhide: a hidden light made
+    // visible compiled every lit material with an extra shadow map, a variant never drawn)
+    const show = W ? W.unhide(sc) : (() => { const h = []; sc.traverse((o) => { if (!o.visible) { h.push(o); o.visible = true; } }); return () => { for (const o of h) o.visible = false; }; })();
     progress && progress(0); await painted();
     // compile in slices (one top-level group at a time, a painted frame between) so the bar keeps moving
     try {
@@ -661,8 +663,8 @@ export class Game {
         if (gl.compileAsync) await gl.compileAsync(o, cam, sc); else gl.compile(o, cam, sc);
         if (i % 3 === 2 || i === parts.length - 1) { progress && progress(0.4 * (i + 1) / n); await tick(); }
       }
-    } finally { for (const o of hidden) o.visible = false; }
-    try { const W = await import('./prewarm.js'); await W.warmStage(this, cam); await W.warmPasses(this, cam); } catch (e) { /* first particles compile instead */ }   // [preload] smoke, sparks, plumes, motion blur
+    } finally { show(); }
+    try { if (W) await W.warmStage(this, cam); } catch (e) { /* first particles compile instead */ }   // [preload] smoke, sparks, plumes
     progress && progress(0.4);
     if (!tr) { progress && progress(1); return; }
     const p0 = cam.position.clone(), q0 = cam.quaternion.clone(), N = 12, a = tr.s0 ?? 0, b = tr.s1 ?? tr.length;
@@ -675,6 +677,7 @@ export class Game {
         r.render(1 / 60, this.time); progress && progress(0.4 + 0.6 * (k + 1) / N); await tick();
       }
     } finally { if (st) delete st.active; if (pp) pp.carSpeed = sp0; }
+    try { if (W) await W.warmPasses(this, cam); } catch (e) { /* first use compiles */ }   // [preload] passes not drawn above (motion blur), after these frames: they apply a tier change's new pass defines
     cam.position.copy(p0); cam.quaternion.copy(q0); cam.updateMatrixWorld(); r.pipe && r.pipe.resetHistory(); this.cam.init = false;
   }
   // [perf] a tier change held over from the last run lands here: its new shader variants are compiled behind the loading card
