@@ -191,6 +191,9 @@ markings and textures (`tools/driver/racer_build.py`); the formula car's driver 
 Poly Haven (https://polyhaven.com, CC0), 2K JPG sets (diffuse, normal GL, ARM, displacement), recoloured for the map:
 - `karst_rock` / `karst_cliff`: cliff_side (James Ray Cock, Dario Barresi; processing Jenelle van Heerden), recoloured to pale grey-buff quartz sandstone.
 - `karst_lichen`: lichen_rock. `karst_moss`: mossy_rock. `karst_stone` (the stone arch bridge): japanese_stone_wall.
+- [karstv2] v2 (`tools/env/scripts/build_karst_tex2.py`, Poly Haven CC0): `karst_rock` / `karst_cliff` now aerial_rocks_02 (moss toned
+  to a damp deep green), `karst_rockd` (close-up detail, balustrades, lanterns, voussoirs): rock_face_03 in grey, `karst_stone`
+  (the arch's spandrels): castle_wall_varriation, `karst_ashlar` (plinths, curbs): stone_wall_04.
 - `ks_fern` (Karst Peaks' hanging ferns): the user's Southline library, "Fern 1 - Four Lush Fern Plants With Alpha Cards"
   (Poly Haven fern_02, CC0), textures reduced to 768 px by `tools/env/scripts/bl_karst_plants.py`.
 
@@ -199,7 +202,7 @@ Poly Haven (https://polyhaven.com, CC0), 2K JPG sets (diffuse, normal GL, ARM, d
 
 ## Vineyard Hills (Dec 5) — `src/drift/dress_vine.js`, `src/drift/vine_geo.js` [vine]
 
-- Textures (CC0, Poly Haven, 2k downloads reduced to 1k): `stone_wall` (dry-stone road walls, bridge) → `vine_stone`, `yellow_stone_wall` (borgo walls, aqueduct) → `vine_ashlar`, `clay_roof_tiles_02` → `vine_roof`, `patterned_clay_plaster` → `vine_plaster`, `farm_soil` → `vine_soil` (terrain layer).
+- Textures (CC0, Poly Haven, 2k downloads reduced to 1k): `stone_wall` (dry-stone road walls, bridge) → `vine_stone`, `yellow_stone_wall` (borgo walls, aqueduct) → `vine_ashlar`, `clay_roof_tiles_02` → `vine_roof`, `patterned_clay_plaster` → `vine_plaster`, `farm_soil` → `vine_soil` (terrain layer). [vine2] Poly Haven `old_stone_wall` (CC0, 2k) → `vine_rubble` (the Ponte Vecchio's rubble masonry and parapets).
 - Grape canopy atlas `vine_leaf_col.png` / `vine_leaf_nrm.jpg`: composited from ambientCG `LeafSet010` (CC0) leaves, plus generated grapes, vine stocks, soil and post wood.
 - `public/drift/props/vine_barrel.glb`: the user's library model "Barrel 2 - Closed Wooden Wine Barrel" (Southline Models/Barrels; Sketchfab download wooden-wine-barrel.zip, no license file in the zip), textures reduced to 1k; source copied to `source-models/vine/`.
 - Cypresses, olive trees, hay bales, buildings, the bridge and the aqueduct are procedural.
@@ -211,6 +214,18 @@ All CC0 from Poly Haven (polyhaven.com), downloaded Dec 5 2026; build scripts in
 - Gum trees `gum_a`, `gum_b`, `gum_c` and the dead stag `gum_dead`: procedural (`bl_gum_trees.py`); bark from bark_bluegum, recoloured; leaf sprays painted by `build_outback_tex.py`.
 - Rocks and logs `koora_outcrop`, `koora_boulder`, `koora_slab`, `koora_log` (`bl_outback_rocks.py`): namaqualand_cliff_02, namaqualand_boulder_04, namaqualand_boulder_02, dead_tree_trunk_02, decimated.
 - Sky `public/drift/art/sky_outback.jpg`: qwantani_late_afternoon_puresky (tonemapped JPG), sun moved to the centre column.
+- [gum] Eucalypts `gum2_young`, `gum2_mature`, `gum2_tall`, `gum2_twin`, `gum2_lean`, `gum2_stag` (+ `_mid` LODs), which replace
+  `gum_a`-`gum_dead` on the map: procedural (`bl_gum_trees2.py`, `glb_gum_post.py`). Their bark and leaf-spray textures
+  (`public/drift/props/gumtex/`, `build_gum_tex.py`) are made from two images the owner generated with ChatGPT
+  (`gum_bark.png`, `gum_leaf_atlas.png`): the owner's own images, free to use. The rough "sock" bark is procedural.
+- [gum] Koala `koala`: "curious-koala" (Sketchfab-style download `curious-koala.zip`, `source/model.glb`), licensed by the user
+  (author / licence page not included in the zip); welded, decimated to 5.9k triangles and re-baked (`bl_koala.py`).
+- [koora2] Kangaroo `roo`: "kangaroo" (Sketchfab-style download `kangaroo.zip`, `source/model.glb`), licensed by the user (author /
+  licence page not included in the zip); welded, decimated from 19.7k to 5k triangles and re-baked (`bl_koala.py`); animated
+  procedurally (`koora_animals.js`). Not used: `kangaroo (1).zip` (untextured multi-part OBJ / FBX), `kangaroo (2).zip` (stylised).
+- [koora2] Shrubs `koora_broom`, `koora_scrub`, `koora_thicket` and dead trees `koora_deadoak`, `koora_deadlocust`: the summer Broom,
+  Scrub, Thicket, Bare oak and Bare locust of "gravel-rally-tree-pack-27-trees-3-seasons" (user download, licensed by the user;
+  author / licence page not included in the zip), exported singly (`bl_koora_pack.py`), tinted in the game.
 
 ## Highland Pass (Dec 5) — `tools/env/scripts/build_highland_tex.py` [highland]
 
@@ -260,3 +275,22 @@ required), high-passed at 380 Hz to drop the engine under it, faded, peak-normal
 - `public/drift/audio/flutter_01.ogg` (12.74–13.75 s), `flutter_02.ogg` (5.79–6.85 s), `flutter_03.ogg` (17.15–17.95 s) —
   "Off Road 4cyl Hybrid Turbo" by garrettgoolsby, Pixabay Content License —
   https://pixabay.com/sound-effects/city-off-road-4cyl-hybrid-turbo-249824/
+
+## Night City facades (Dec 5 2026, `[cityv2]`)
+
+The procedural buildings' wall finishes (`public/drift/tex/city_facade_alb.jpg`, `city_facade_nrm.jpg`, 1k layers): Poly Haven (https://polyhaven.com, CC0) `large_sandstone_blocks_01`, `precast_concrete_wall`, `white_stucco_02` (diffuse + normal GL, 1k), plus the existing `red_brick_03`; the roll-down shutters are the user's Southline library (`Models/Storefronts/Shutter 1`, via `public/assets/models/shops/shutter_plain.webp`, `shutter_graffiti.webp`). Shop and blade-sign names are made up / generic words, drawn in code.
+
+## THE RING v2, the station's tech look (Dec 5) — `src/drift/dress_ring.js` [ringv2]
+User-supplied downloads (copied from ~/Downloads to `dw_overnight/downloads/ring_v2/`; the user says they checked the licenses are free to use; the archives hold no license or readme file, and no author is named in them):
+- "Sci-Fi Floor Section KB014", "KB017", "KB018" (Sketchfab-style downloads `sci-fi-floor-section-kb014/017/018.zip`, untextured high-poly OBJ, Blender 2.78 exports). Author and license: not stated in the archives. One tile of each baked top-down in Blender (headless Cycles: world normal, height, ambient occlusion) and turned into PBR sets with a derived painted-steel albedo: `public/drift/tex/ringfloor_*` (KB014, turned a quarter), `ringpad_*` (KB017), `ringcircuit_*` (KB018), 2048 px.
+- "Free Sci-Fi Kitbash" (`free-sci-fi-kitbash.zip`, `Kitbash1.fbx`, high- and low-poly sets). Author and license: not stated in the archive. Four low-poly assemblies exported untextured to `public/drift/props/ring/kb_cell.glb`, `kb_pump.glb`, `kb_unit.glb`, `kb_clamp.glb`.
+- "Kitbash Series 1" (`kitbash_series1.zip`, OBJ): copied and inspected, not used.
+The Southline library models of the earlier rebuild (destroyers, office blocks, turboprops, arched hangars, lamps, works) are no longer drawn on THE RING (their GLBs stay in `public/drift/props/ring/`).
+
+## Highland Pass models and art (the user's downloads, Dec 5) [bgv2]
+
+- Eilean Donan castle on the loch (`public/drift/props/hl_eilean_donan.glb`): Sketchfab, 'Eilean Donan Castle' (eilean-donan-castle.zip, a photogrammetry scan). Author/license: not stated in the archive. Water skirt cut, decimated 1.38M -> 60k triangles, the two 8K UDIM tiles packed into one 4096 x 2048 atlas.
+- Highland cattle (`hl_cow.glb`): Sketchfab, 'Realistic Cow 3D Model (Free)' (realistic-cow-3d-model-free.zip, a Tripo-generated mesh). Author/license: not stated in the archive. Decimated 19.5k -> 9k triangles, texture 4096 -> 1024.
+- Sheep (`hl_sheep.glb`): Sketchfab, 'Sheep' (sheep.zip, rigged). Author/license: not stated in the archive. Static mesh (animated in the shader), textures 2048 -> 1024. (sheep-test-non-commercial.zip was NOT used: non-commercial license.)
+- Moor cover atlas (`public/drift/tex/hl_moor_atlas.png`): the user's ChatGPT-generated heather / bracken / moor-grass atlas, fringe cleaned.
+- [ringv3] `public/drift/tex/ringhull_*`: the user's own generated image `source-models/incoming/ring_gpt/ring_hull_plating.png` (made by the user with ChatGPT from a prompt Claude wrote), upscaled to 2048 px with normal / AO / roughness / metal derived in Blender (headless).

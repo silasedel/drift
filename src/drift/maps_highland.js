@@ -43,7 +43,7 @@ export function highlandMap({ S, A, course, ends, terrain, common, sun, LEVELS, 
   const hump = (o) => ({ tag: 'hump', gap: 1, dropL: HB.gully, dropR: HB.gully, cliffW: 8, ...o });
   const off = { gap: 0, dropL: 0, dropR: 0, cliffW: 18 };
   const M = {
-    id: 'highland', name: 'HIGHLAND PASS', sub: 'Scottish mountain pass', difficulty: 'MEDIUM', song: null, like: 'sakura', audioLike: 'heights', backdrop: 'none',
+    id: 'highland', name: 'HIGHLAND PASS', sub: 'Scottish mountain pass', difficulty: 'MEDIUM', song: null, like: 'sakura', audioLike: 'heights', backdrop: 'highland',   // [art] the user's strip (backdrop.js)
     respawnOff: { far: 18, time: 1.4 },   // off the road into the loch or far over the moor: fade and back on the course
     env: { ...MAPS.valley.env, skyPhoto: 'highland' },
     biome: { ...MAPS.valley.biome, ...common, micro: 1.4, floorBump: 1.6, warp: 0.08,   // [highland2] hummocky micro-relief wallRough: 6, terraceH: 0, mtnAmp: 0, rimFar: 150, riverDepth: 0,
@@ -52,7 +52,7 @@ export function highlandMap({ S, A, course, ends, terrain, common, sun, LEVELS, 
       side: { up: [0, -1], rise: 0.9, fall: 0.6, crest: 430, floor: 0, cut: 0.75, fill: 0.7, shoulder: 2.4, detail: 34, spur: 16, edge: 0, basin: lochBasin, gorge: [12, 26] },   // [highland2] gorge: the bridges' burn gullies reach 12-26 m out (a 90 m pit read as a crater)
       water: { shallow: 0x2c3328, deep: 0x070b0c, foam: 0xb9bbb4, flow: 0.25, bed: 0x1d1a14, reflSat: 0.8, reflTint: [0.8, 0.88, 0.98] },   // [artd] the overcast in the loch pulled to steel grey (it read lavender)
       sea: { level: 0, reach: 9000, glitter: { amp: 0.26, spark: 0.18, rough: 0.52 } } },   // [artd] calmer, softer chop (it read as crumpled foil)   // level: set from the shore road (sculptHighland)
-    terrain: { ...terrain, margin: 560, extendEnds: false }, shadowExtent: 70,   // [highland2] no straight run-out bench past the ends (it striped the far flats)
+    terrain: { ...terrain, margin: 560, extendEnds: false, edgeSink: 0.6 },   // [bgv2] the ground past the bake falls away under the far shores / the loch shadowExtent: 70,   // [highland2] no straight run-out bench past the ends (it striped the far flats)
     road: { closureProps: false, barrier: 'guardrail', railOffset: 1.1, shoulder: 'grass', centre: 'dash', lineColor: 0xe9e9e4, kerbs: false, cornerMaxR: 160,
       ...ends(PRE, POST), tex: { asphalt: 'asphalt_worn', rail: 'metal_rail', concrete: 'concrete' },
       railMode: highlandRail, railPaint: 0xd9dcde, fallOff: true, railTidy: { minRun: 30, fillGap: 24, end: 6 } },

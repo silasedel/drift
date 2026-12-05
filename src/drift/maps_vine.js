@@ -3,9 +3,11 @@
 // Its scenery is dress_vine.js (vine rows, cypresses, olives, the borgo, the farms, the bridge, the aqueduct).
 //
 // Driving reasons (EASY: wide, flat or a steady grade, no sharp corner, nothing under 110 m radius):
-//   VIGNA ALTA      three long sweepers that roll over gentle crests between the vine rows: the car goes light over each top
-//   PONTE VECCHIO   a straight stone bridge over the river ravine (parapets are the walls), then the olive-grove esses
-//   VIALE DEI CIPRESSI  a 420 m cypress avenue on a steady climb that ends in one big constant 120 deg sweeper
+//   VIGNA ALTA      three linked sweepers (40-48 deg) that roll over gentle crests between the vine rows: light over each top
+//   PONTE VECCHIO   a right-left S down to a straight stone bridge over the river ravine (parapets are the walls), then the olive-grove esses
+//   VIALE DEI CIPRESSI  a cypress avenue that snakes up the hill (three 270-280 m sweepers), into one big constant 120 deg sweeper
+//   [vine2] no straight longer than ~120 m anywhere (dev/straights.mjs): the old 420 m avenue, the 180 m grid run, the run
+//   down to the river and the run off the borgo hill are S-bends now
 //   ACQUEDOTTO      under an old aqueduct arch
 //   IL BORGO        a 170 deg constant sweeper round the outside of the hilltop village walls, the valley dropping away outside
 //   DISCESA         the run down to the line over one last crest
@@ -18,7 +20,11 @@ export const VINE_BRIDGE = { len: 44, drop: 12, bank: 22 };   // [vine] the deep
 export const VINE_LOOK = {
   skyPhoto: 'cota', sunIntensity: 7.4, sunColor: 0xffc890, ambient: 0.9, hemiSky: 0x9fb2cc, hemiGround: 0x8a7650, envIntensity: 0.46,
   envTint: [0.93, 0.98, 1.05], envSat: 0.55, sunRays: 1.7, rayAir: 180, panoDrift: 0.0002,
-  fogColor: 0xb7b6b4, fogSun: 0xffbe78, fogDensity: 0.00016, fogFalloff: 0.008, fogUniform: 0.00005, fogSunAmt: 2.1, fogSunPow: 5, fogMax: 0.8, haze: 2.8, hazeIso: 0.16,
+  fogColor: 0xc2b9a8, fogSun: 0xffc690, fogDensity: 0.00013, fogFalloff: 0.008, fogUniform: 0.00004, fogSunAmt: 1.25, fogSunPow: 6, fogMax: 0.78, haze: 1.7, hazeIso: 0.12,
+  // [vine2] far fog takes the sky photo's own horizon colour in each direction (one blurred strip, shared with the sky's horizon
+  // haze), so the far hills fade into the sky they stand against instead of a flat grey-white; the in-scatter (haze) and the
+  // sun-side glow were cut (2.8 -> 1.7, 2.1 -> 1.25): they laid a pale veil over everything past ~150 m
+  fogFromSky: 0.8, fogStrip: true,
   mist: 0.0022, mistFall: 0.03, mistBase: -16, mistColor: 0xd8c4a4, hazeNoise: 0.5, hazeNoiseScale: 30, hazeWind: [0.8, 0.3],
   skyCloudLit: 0xffe2bc, skyCloudDark: 0x8e8a9a, cloudOver: 0.25, cloudOverScale: 1.1, cloudOverSpeed: 0.003, skyAureole: 0.45, skyAureoleW: 8,
   bloom: [0.16, 0.7, 0.98], bloomClamp: 14, exposure: 0.86, ae: 0.35, aeRef: 0.12, aeMin: 0.6, aeMax: 1.6, flare: 0.7, flareStreak: 0.3,
@@ -34,36 +40,44 @@ export function vineMap({ S, A, course, ends, terrain, common, sun, LEVELS, MAPS
   const borgo = { w: 13, rim: 21, run: 40, mamp: 0, rough: 0.2, dropR: 9, cliffW: 26 };
   const open = { w: 16, rim: 26, run: 150, mamp: 0.35, rough: 0.4, dropR: 0, cliffW: 4 };
   return {
-    id: 'vine', name: 'VINEYARD HILLS', sub: 'Tuscan wine country', difficulty: 'EASY', song: null, like: 'valley', audioLike: 'valley', backdrop: 'none',
+    id: 'vine', name: 'VINEYARD HILLS', sub: 'Tuscan wine country', difficulty: 'EASY', song: null, like: 'valley', audioLike: 'valley', backdrop: 'vine',   // [art] the user's strip (backdrop.js)
     env: { ...MAPS.valley.env, skyPhoto: 'cota', sunDir: sun(-62, 17) },
     biome: { ...MAPS.valley.biome, ...common, warp: 0.1, wallRough: 2.2, terraceH: 0, mtnAmp: 150, rimFar: 70, riverDepth: 0, tree: { thresh: 2, slopeMax: 0, line: 0 } },
     terrain: { ...terrain, margin: 460 }, shadowExtent: 75,
     road: { closureProps: false, barrier: 'guardrail', railOffset: 2.4, railMode: () => 'hide', shoulder: 'grass', centre: 'dash', lineColor: 0xe6e2d6, kerbs: false, cornerMaxR: 130,
       ...ends(PRE, POST), tex: { asphalt: 'asphalt', rail: 'metal_rail', concrete: 'concrete' } },
-    track: { stats: { km: 3.4, corners: 14 }, ds: 2, smooth: 16, lead: 40, tail: 60, start: { x: 0, z: 0, y: 60, heading: 10 },
+    track: { stats: { km: 3.3, corners: 17 }, ds: 2, smooth: 16, lead: 40, tail: 60, start: { x: 0, z: 0, y: 60, heading: 10 },
       defaults: { w: 16, rw: 7, rim: 26, run: 150, river: 0, mamp: 0.35, rough: 0.4, meander: 0, terrace: 0 },
       // EASY, 3.4 km, 14 corners: every one long and constant-radius (110-220 m), 19 m of tarmac, grades within +-3 %.
       segs: course([...PRE,
-        S(70, { g: 1, rw: 8.4 }), S(110, { rw: 7 }),                                  // staging apron and grid between the first vine rows
-        A(210, -32, { g: 3 }), S(40, { g: -3 }),                                      // 1 VIGNA ALTA I: long left up to the first crest
-        A(180, 38, { g: -3 }), S(60, { g: 2.5 }),                                     // 2 VIGNA ALTA II: right over the top, down through the rows
-        A(200, -30, { g: 3 }), S(50, { g: -3 }),                                      // 3 VIGNA ALTA III: left over the last crest
-        S(80, { g: -2.6 }), A(160, 26, { g: -2 }), S(70, { g: -0.8 }),                // the run down to the river
+        // [vine2] "There's so many freaking straightaways ... throw a turn in it": every straight longer than ~50 m became a
+        // pair or a triple of opposite sweepers of the same length and zero net turn (the course keeps its shape), so the
+        // road always flows from one slide into the next. The bridge deck stays straight (an old stone bridge is), 88 m.
+        S(60, { g: 1, rw: 8.4 }),                                                     // grid between the first vine rows
+        A(300, 10, { rw: 7 }), A(300, -10),                                           // a lazy S off the grid
+        A(210, -40, { g: 3 }), S(30, { g: -3 }),                                      // 1 VIGNA ALTA I: long left up to the first crest
+        A(180, 48, { g: -3 }), S(30, { g: 2.5 }),                                     // 2 VIGNA ALTA II: right over the top, down through the rows
+        A(200, -38, { g: 3 }), S(25, { g: -3 }),                                      // 3 VIGNA ALTA III: left over the last crest
+        A(220, 20, { g: -2.6 }), A(200, -20, { g: -2.4 }), A(160, 26, { g: -2 }),     // the run down to the river: a right-left S, then the right
+        A(200, -11, { g: -0.8 }), A(200, 11, { g: -0.3 }),                            // a last flick lines the car up with the bridge
         // PONTE VECCHIO over the river: the ravine's banks step down under the approach spans (sloped, not sheer), 12 m at the river
         S(11, { g: 0, tag: 'bridge', gap: 1, dropL: 3, dropR: 3, cliffW: 10 }), S(11, { tag: 'bridge', dropL: 7, dropR: 7 }),
         S(B.len, { tag: 'bridge', dropL: B.drop, dropR: B.drop }),
         S(11, { tag: 'bridge', dropL: 7, dropR: 7 }), S(11, { tag: 'bridge', dropL: 3, dropR: 3 }),
-        S(60, { g: 1.2, gap: 0, dropL: 0, dropR: 0, cliffW: 4 }),
-        A(140, 45, { g: 1.5 }), S(60), A(150, -50, { g: 1 }),                         // 4-5 OLIVETO: right-left esses through the olive groves
-        A(240, -18, { g: 2.2 }), S(420, { tag: 'cypress' }),                          // VIALE DEI CIPRESSI: the avenue climbs steadily
+        S(18, { g: 1.2, gap: 0, dropL: 0, dropR: 0, cliffW: 4 }),
+        A(165, 45, { g: 1.5 }), S(30), A(170, -50, { g: 1 }),                         // 4-5 OLIVETO: right-left esses through the olive groves
+        A(240, -18, { g: 2.2 }),
+        A(280, 24, { tag: 'cypress' }), A(270, -48, { tag: 'cypress' }), A(280, 24, { tag: 'cypress' }),   // VIALE DEI CIPRESSI: the avenue snakes up the hill
         A(115, 120, { g: 0.6 }),                                                      // 6 the big constant sweeper at the avenue's end
-        S(90, { g: 1.2 }), S(60, { tag: 'arch' }), A(170, -35),                       // 7 ACQUEDOTTO: under the arch, then an easy left
-        S(60, { g: 1, ...borgo }),
-        A(125, -170, { g: 0.5, tag: 'borgo' }),                                                     // 8 IL BORGO: 170 deg round the village walls
-        S(60, { g: -1, ...open }),
-        S(110, { g: -2.6 }), A(180, 30, { g: -2.4 }), S(50, { g: 2 }),               // 9 DISCESA: down off the hill, a dip and a crest
-        A(200, -28, { g: -2 }), S(140, { g: -1 }),                                    // 10 the last sweeper onto the line
+        A(240, 11, { g: 1.2 }), A(240, -11),                                          // a kink through the fields
+        S(46, { tag: 'arch' }), A(170, -35),                                          // 7 ACQUEDOTTO: under the arch, then an easy left
+        S(36, { g: 1, ...borgo }),
+        A(125, -170, { g: 0.5, tag: 'borgo' }),                                       // 8 IL BORGO: 170 deg round the village walls
+        S(30, { g: -1, ...open }),
+        A(230, 14, { g: -2.6 }), A(230, -14, { g: -2.6 }),                            // 9 DISCESA: an S down off the hill,
+        A(180, 30, { g: -2.4 }), S(35, { g: 2 }),                                     //   a dip and a crest
+        A(200, -28, { g: -2 }), A(280, 13, { g: -1 }), A(280, -13, { g: -1 }),        // 10 the last sweeper, and an S onto the line
         ...POST]) },
-    targets: { bronze: 2500, silver: 6500, gold: 16000 },   // [vine] dev/driftrig.mjs targets (6 cars x 3 drivers): suggests 2500 / 4000 / 6500, but its bots barely slide on 115-240 m sweepers (valley's run in the same pass suggests 8500 / 13500 / 21500 against its 3500 / 8000 / 20000), so silver and gold are set for a human holding slides
+    targets: { bronze: 3000, silver: 7500, gold: 18000 },   // [vine2] after the layout rework (no straights): dev/driftrig.mjs targets (6 cars x 3 drivers) suggests 3000 / 5000 / 8000 (was 2500 / 4000 / 6500 before the rework: more corners, more slide), but its bots barely hold slides on 115-280 m sweepers (Skyreach Valley in the same pass: 8000 / 13000 / 21000 against its 3500 / 8000 / 20000), so silver and gold stay set for a human holding slides, raised in step
   };
 }

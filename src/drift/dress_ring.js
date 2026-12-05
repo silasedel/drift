@@ -9,6 +9,9 @@ import { ATMOS, chainCompile } from '../run/atmos.js';
 
 const CELL = 150, WHITE = [1, 1, 1], TAU = Math.PI * 2;
 const CY = [0.3, 1.9, 2.5], RD = [3.4, 0.3, 0.14], AM = [3.0, 1.55, 0.3], WH = [2.7, 2.7, 2.5];
+// [ringv3] the station's paint: off-white hull panels, slate blue-grey, graphite, a pale steel blue; safety orange / yellow accents
+const PAL = { white: [1.04, 1.03, 1.0], slate: [0.6, 0.67, 0.78], graphite: [0.36, 0.38, 0.43], steel: [0.78, 0.84, 0.92], orange: [1.25, 0.55, 0.2], yellow: [1.2, 0.92, 0.3], sand: [0.9, 0.86, 0.78] };
+const pick = (r, list) => PAL[list[Math.floor(r * list.length) % list.length]];
 let TEXC = null; // generated textures, made once and kept across map loads (level.dispose() frees materials, not these)
 let QD = 2;      // detail level of the part builders: 0 low, 1 medium, 2 high (set from level.q in dressRing)
 const hash = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
@@ -135,12 +138,12 @@ class Build {
     let C2 = this.cells.get(key2); if (!C2) this.cells.set(key2, C2 = {});
     const nm = this.n3.getNormalMatrix(M).elements, tint = o.tint || 1, uo = o.uo || 0, vo = o.vo || 0;
     for (const k in part.m) {
-      const sh = k === 'hull' || k === 'dark', CC = sh ? C : C2, S = part.m[k], D = CC[k] || (CC[k] = { p: [], n: [], u: [], c: [], i: [] }), base = D.p.length / 3, nv = S.p.length / 3, tn = sh ? tint : 1;
+      const sh = k === 'hull' || k === 'dark', CC = sh ? C : C2, S = part.m[k], D = CC[k] || (CC[k] = { p: [], n: [], u: [], c: [], i: [] }), base = D.p.length / 3, nv = S.p.length / 3, tn = sh ? tint : 1, pt = k === 'hull' && o.paint ? o.paint : WHITE;   // [ringv3] o.paint: the hull panels' paint colour
       for (let i = 0; i < nv; i++) {
         const x = S.p[i * 3], y = S.p[i * 3 + 1], z = S.p[i * 3 + 2], a = S.n[i * 3], b = S.n[i * 3 + 1], c = S.n[i * 3 + 2];
         D.p.push(e[0] * x + e[4] * y + e[8] * z + e[12], e[1] * x + e[5] * y + e[9] * z + e[13], e[2] * x + e[6] * y + e[10] * z + e[14]);
         const nx = nm[0] * a + nm[3] * b + nm[6] * c, ny = nm[1] * a + nm[4] * b + nm[7] * c, nz = nm[2] * a + nm[5] * b + nm[8] * c, l = Math.hypot(nx, ny, nz) || 1;
-        D.n.push(nx / l, ny / l, nz / l); D.u.push(S.u[i * 2] + (sh ? uo : 0), S.u[i * 2 + 1] + (sh ? vo : 0)); D.c.push(S.c[i * 3] * tn, S.c[i * 3 + 1] * tn, S.c[i * 3 + 2] * tn);
+        D.n.push(nx / l, ny / l, nz / l); D.u.push(S.u[i * 2] + (sh ? uo : 0), S.u[i * 2 + 1] + (sh ? vo : 0)); D.c.push(S.c[i * 3] * tn * pt[0], S.c[i * 3 + 1] * tn * pt[1], S.c[i * 3 + 2] * tn * pt[2]);
       }
       for (let i = 0; i < S.i.length; i++) D.i.push(S.i[i] + base);
       this.tris += S.i.length / 3;
@@ -729,28 +732,82 @@ export async function dressRing(level, A, put, at, rng) {
   let hull = null; try { hull = macro(await A.texMaterial('ringwall', { repeat: 0.5, vertexColors: true, envMapIntensity: 0.8 }), 0.18, 0.2); } catch (e) { /* below */ }
   if (!hull) hull = plateMat(1); hull.name = 'ring:hull'; hull.userData.cast = true;
   if (!hull) hull = new THREE.MeshStandardMaterial({ map: HX.map, normalMap: HX.normalMap, roughnessMap: HX.orm, metalnessMap: HX.orm, aoMap: HX.orm, roughness: 1, metalness: 1, vertexColors: true }); hull.name = 'ring:hull'; hull.userData.cast = true;
-  let grassM = null; try { grassM = macro(await A.texMaterial('grass', { vertexColors: true, envMapIntensity: 0.4 }), 0.42, 0.15); grassM.name = 'ring:lawn'; } catch (e) { /* the habitat keeps the deck */ }
+  const grassM = null;   // [ringv2] no lawns: the whole floor is deck plating
   let floorM = null, darkM = null, deckM = null;
-  try { floorM = macro(await A.texMaterial('ringdeck', { vertexColors: true, envMapIntensity: 0.7 }), 0.38, 0.3); floorM.name = 'ring:floor'; } catch (e) { floorM = plateMat(1); }
+  // [ringv2] the deck: the user's sci-fi floor sections baked to PBR sets (rails and machinery strips run along the ring;
+  // the data core on conduit / cell plating). The floor's UVs are metres / 16, so repeat = 16 / the tile's size.
+  const FREP = [16 / 10.1, 16 / 10.9], CREP = [2, 2];
+  try { floorM = macro(await A.texMaterial('ringfloor', { repeat: FREP, vertexColors: true, envMapIntensity: 0.9 }), 0.3, 0.3); floorM.name = 'ring:floor'; } catch (e) { floorM = plateMat(1); }
+  let circM = null; try { circM = macro(await A.texMaterial('ringcircuit', { repeat: CREP, vertexColors: true, envMapIntensity: 0.9 }), 0.3, 0.3); circM.name = 'ring:floor'; } catch (e) { circM = null; }
   if (!floorM) floorM = hull.clone(); floorM.name = 'ring:floor';
-  try { darkM = await A.texMaterial('metal_rail', { color: 0x80858e, metalness: 0.85, vertexColors: true }); } catch (e) { /* below */ }
+  // [ringv2] light seams in the deck: a grid of panel joints (48 m along the ring, 32 m across) where about a third of the
+  // runs carry a thin lit strip (cyan, a few amber), a slow pulse running along them; faded out where a strip gets thinner
+  // than a pixel (no shimmer up the arch). The floor's UVs are metres / 16 (u along the ring, v across from the wall).
+  const seamT = { value: 0 }; level.updaters.push((dt, t) => { seamT.value = t; });
+  const seams = (mat, rp) => chainCompile(mat, (sh) => {
+    sh.uniforms.uSeamT = seamT;
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+      uniform float uSeamT;
+      float rsH(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+      #ifdef USE_MAP
+      {   // [ringv3] deck panels in slightly different tints per 48 x 32 m bay; grime gathered along the closed wall and the glass
+        vec2 q = vMapUv / vec2(${rp[0].toFixed(5)}, ${rp[1].toFixed(5)}) * 16.0, c = floor(q / vec2(48.0, 32.0)); float h = rsH(c + 7.7);
+        vec3 tn = h < 0.32 ? vec3(1.0) : h < 0.56 ? vec3(0.84, 0.9, 1.0) : h < 0.74 ? vec3(1.02, 0.96, 0.88) : h < 0.9 ? vec3(0.66, 0.68, 0.72) : vec3(1.1, 1.1, 1.08);
+        float gr = (1.0 - smoothstep(0.0, 36.0, q.y)) * 0.5 + (1.0 - smoothstep(0.0, 22.0, ${(ZO - ZW).toFixed(1)} - q.y)) * 0.35;
+        gr *= 0.7 + 0.3 * sin(q.x * 0.071) * sin(q.x * 0.023 + 1.3);
+        diffuseColor.rgb *= tn * (1.0 - gr);
+      }
+      #endif`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      #ifdef USE_MAP
+      {
+        vec2 q = vMapUv / vec2(${rp[0].toFixed(5)}, ${rp[1].toFixed(5)}) * 16.0, G = vec2(48.0, 32.0), c = floor(q / G), f = q - c * G, d = min(f, G - f);
+        vec2 fw = fwidth(q); float px = max(fw.x, fw.y), fade = 1.0 - smoothstep(0.35, 1.1, px);
+        if (fade > 0.0) {
+          float hw = 0.07;
+          float lz = (1.0 - smoothstep(hw, hw + fw.y * 1.2, d.y)) * step(0.62, rsH(vec2(c.x, floor((q.y + G.y * 0.5) / G.y)) + 3.7));   // seams along the ring
+          float lx = (1.0 - smoothstep(hw, hw + fw.x * 1.2, d.x)) * step(0.66, rsH(vec2(floor((q.x + G.x * 0.5) / G.x), c.y) + 9.1));   // seams across it
+          float amb = step(0.86, rsH(c + 1.3)), run = 0.55 + 0.45 * sin(q.x * 0.045 - uSeamT * 1.6 + c.y * 1.7);
+          vec3 sc = mix(vec3(0.25, 1.5, 2.1), vec3(2.2, 1.1, 0.25), amb);
+          totalEmissiveRadiance += sc * max(lz, lx) * run * fade * 1.3;
+        }
+      }
+      #endif`);
+  }, 'ringv2seams' + rp.join(','));
+  seams(floorM, FREP); if (circM) seams(circM, CREP); else circM = floorM;
+  try { darkM = await A.texMaterial('metal_rail', { color: 0x5d636c, metalness: 0.92, vertexColors: true, envMapIntensity: 1.35 }); /* [ringv3] gunmetal: dark, wet specular */ } catch (e) { /* below */ }
   if (!darkM) darkM = new THREE.MeshStandardMaterial({ color: 0x565b64, roughness: 0.45, metalness: 0.85, vertexColors: true }); darkM.userData.cast = true;
   try { deckM = await A.texMaterial('deck', { color: 0xb8bcc4, vertexColors: true }); } catch (e) { deckM = darkM; }
   const trim = new THREE.MeshStandardMaterial({ map: TR.map, emissiveMap: TR.emissiveMap, emissive: 0xffffff, emissiveIntensity: 1.9, alphaTest: 0.5, roughness: 0.62, metalness: 0.1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); trim.name = 'ring:trim';
   const glow = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }); glow.name = 'ring:glow';
   const blink = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }); blink.name = 'ring:blink';
   const screen = new THREE.MeshBasicMaterial({ map: TX.chev, color: new THREE.Color(2.4, 2.4, 2.4), toneMapped: false }); screen.name = 'ring:screen';
-  let pathM = null; try { pathM = macro(await A.texMaterial('gravel_pale', { vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), 0.2, 0.1); } catch (e) { pathM = floorM; }
-  // [ring5] the park's paving, clipped hedges and plain painted bits (flower beds, umbrellas)
-  let paveM = null; try { paveM = macro(await A.texMaterial('sidewalk', { vertexColors: true, envMapIntensity: 0.6, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -3 }), 0.16, 0.12); } catch (e) { paveM = pathM; } paveM.name = 'ring:pave';
-  let hedgeM = null; try { hedgeM = await A.texMaterial('karst_moss', { vertexColors: true, envMapIntensity: 0.3 }); } catch (e) { hedgeM = grassM || floorM; } hedgeM.name = 'ring:hedge'; hedgeM.userData.cast = true;
-  const plainM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0 }); plainM.name = 'ring:plain';
+  const paveM = null, hedgeM = null;   // [ringv2] (the park's paving and hedges are gone)
+  const plainM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -3 }); plainM.name = 'ring:plain';   // [ringv3] (floor paint: offset)
   const lampSpots = [], wallMods = [], wallMods2 = [], wallMods3 = [], lawnCh = [];   // [ring5] lawnCh: floor chunks (P / 40) that are park
   const isPark = (x) => lawnCh.includes(((Math.floor((x - X0) / (P / 40)) % 40) + 40) % 40);
   const water = new THREE.MeshStandardMaterial({ color: 0x18242c, roughness: 0.03, metalness: 0.3, envMapIntensity: 2.2, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }); water.name = 'ring:water';
   const glass = new THREE.MeshStandardMaterial({ color: 0xa8c4e4, transparent: true, opacity: 0.07, roughness: 0.03, metalness: 0.4, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 0.7 }); glass.name = 'ring:glass';
   const pool = new THREE.MeshBasicMaterial({ map: TX.pool || (TX.pool = poolTex()), vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }); pool.name = 'ring:pool';
-  const LB = lapBoard(level), mats = { hull, dark: darkM, trim, glow, blink, screen, lap: LB.mat, pave: paveM, hedge: hedgeM, plain: plainM, water, pool };
+  // [ringv2] the structures (terraces, ribs, towers, hangars, the reactor, the trench walls) in the pale ceramic hull plating
+  // with fasteners and bare service plates (hull, 4 m tile), a little metallic, broad tone variation: a station, not concrete
+  let techM = null; try { techM = macro(await A.texMaterial('ringhull', { repeat: 0.5, vertexColors: true, envMapIntensity: 1.0 }), 0.2, 0.22); /* [ringv3] the user's hull plating: painted panels matte, gunmetal panels metallic (ARM) */ techM.name = 'ring:tech'; techM.userData.cast = true; } catch (e) { techM = hull; }
+  // [ringv3] at mid distance the plating's white / gunmetal blocks turn into camouflage: once a pixel covers more than a few
+  // texels, the albedo and the metal / roughness relax toward the panels' mean (the structure then reads as a painted mass,
+  // its bands, risers and lit strips carry the detail), as a real camera's eye averages a panel field
+  chainCompile(techM, (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      #ifdef USE_MAP
+        { vec2 fw = fwidth(vMapUv) * 2048.0; float far = smoothstep(1.5, 8.0, max(fw.x, fw.y)) * 0.75;
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.34, 0.35, 0.37), far); }
+      #endif`);
+  }, 'ringv3far');
+  const holo = new THREE.MeshBasicMaterial({ map: TX.holo || (TX.holo = holoTex()), vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, fog: false }); holo.name = 'ring:holo';
+  const pulse = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }); pulse.name = 'ring:pulse';
+  level.updaters.push((dt, t) => { const f = Math.sin(t * 9.3) * Math.sin(t * 3.1) > 0.92 ? 0.55 : 1; holo.color.setScalar((1.5 + 0.12 * Math.sin(t * 2.3)) * f); pulse.color.setScalar(0.75 + 0.35 * Math.sin(t * 1.7)); });
+  let padM = null; try { padM = await A.texMaterial('ringpad', { vertexColors: true, envMapIntensity: 1.0 }); padM.name = 'ring:pad'; padM.userData.cast = false; } catch (e) { padM = darkM; }
+  const LB = lapBoard(level), mats = { padm: padM, hull: techM, dark: darkM, trim, glow, blink, screen, lap: LB.mat, plain: plainM, water, pool, holo, pulse };
   level.updaters.push((dt, t) => { blink.color.setScalar(Math.sin(t * 2.4) > 0.55 ? 1 : 0.06); });
   const W = new Build(); const emitAt = (part, x, y, z, h, o) => W.emit(part, frame(x, y, z, Math.cos(h), Math.sin(h)), o);   // h: yaw of the part's +X axis from +x toward +z
   const root = new THREE.Group(); root.name = 'ring2'; level.root.add(root);
@@ -782,11 +839,11 @@ export async function dressRing(level, A, put, at, rng) {
       if (lawn) { lawnCh.push(c); continue; }                                            // [ring5] the park's ground is laid out below (relief, paths, plazas)
       const g = gridGeo(NU, zs.length - 1, (u, v, i, j) => {
         const x = X0 + (c + u) * CL, z = zs[j], px = Math.floor((x - X0) / (P / 314)), pz = Math.floor((z - ZW) / 24);
-        let k = 0.6 + 0.1 * hash(px * 7.1 + pz * 13.7) + 0.06 * hash(px * 0.37 + pz * 3.1);
+        let k = 0.7 + 0.12 * hash(px * 7.1 + pz * 13.7) + 0.08 * hash(px * 0.37 + pz * 3.1);
         if (z < ZW + 18 || z > ZO - 14) k *= 0.7;                                         // the gutters at the walls
         return [x, Y0 - 0.14, z, 0, 1, 0, (c + u) * TU / NCH, (z - ZW) / 16, k, k, k * 1.03];
       });
-      add(g, floorM, 'ring:floor', { receive: true });
+      add(g, zn === 'habitat' || zn === 'deck' ? circM : floorM, 'ring:floor', { receive: true });   // [ringv2] the data core on its conduit plating
     }
     // light rows in the floor: dots every 25 m along the four service lanes (they converge up the arch: scale)
     // service roads: two 9 m strips of dark deck that run right round, yellow edge lines, white dashes (they converge up the arch)
@@ -805,9 +862,11 @@ export async function dressRing(level, A, put, at, rng) {
     const NCH = 60, CL = P / NCH, NU = 8, HW = 210, rib = P / 120;
     // sheer wall: hull plating, the texture's tiles kept square at every height (the wall is an annulus: it narrows going up)
     for (let c = 0; c < NCH; c++) {
-      const hs = [0, 14, 28, 42, 70, 110, 150, 190, HW];
-      const g = gridGeo(NU, hs.length - 1, (u, v, i, j) => { const x = X0 + (c + u) * CL, h = hs[j], k = 0.82 - 0.2 * (h / HW) + 0.08 * hash(Math.floor(x / 31.4) + j * 3.3); return [x, Y0 + h, ZW, 0, 0, 1, (x - X0) / 8 * (RAD - h) / RAD, h / 8, k, k, k * 1.04]; });
-      add(g, hull, 'ring:wall', { cast: false });
+      // [ringv3] painted bands with hard edges (rows doubled at each band line): graphite-slate base, off-white, slate blue, graphite, off-white crown
+      const hs = [0, 14, 28, 42, 70, 70, 110, 110, 150, 150, 190, 190, HW], bc = [0, 0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4];
+      const BAND = [[0.4, 0.44, 0.52], [0.8, 0.8, 0.79], [0.5, 0.58, 0.7], [0.33, 0.35, 0.4], [0.72, 0.72, 0.72]];
+      const g = gridGeo(NU, hs.length - 1, (u, v, i, j) => { const x = X0 + (c + u) * CL, h = hs[j], b = BAND[bc[j]], k = 1 - 0.12 * (h / HW) + 0.1 * hash(Math.floor(x / 31.4) + bc[j] * 3.3); return [x, Y0 + h, ZW, 0, 0, 1, (x - X0) / 8 * (RAD - h) / RAD, h / 8, b[0] * k, b[1] * k, b[2] * k]; });
+      add(g, techM, 'ring:wall', { cast: false });
     }
     // terraces at the foot of the wall: three stepped tiers of lit windows, a rib every 63 m, a light band every 40 m above
     const tier = (D, H, u0) => { const Pt = new Part(); Pt.cbox('hull', 0, 0, 0, rib, H, D, 0.4, { col: tone(0.7), t: 8, skip: '-y' }); Pt.box('glow', 0.5, H - 0.6, D - 0.1, rib - 0.5, H - 0.35, D + 0.15, { col: WH.map((v) => v * 0.6), skip: '' }); return Pt; };
@@ -861,8 +920,8 @@ export async function dressRing(level, A, put, at, rng) {
     for (let k = 0; k < 120; k++) {
       const x = X0 + k * rib;
       if (k === 0) wallMods.length = 0;
-      emitAt(T1[k % 4], x, Y0, ZW, 0, { tint: 0.9 + 0.2 * R() }); emitAt(T2[k % 2], x, Y0, ZW, 0); emitAt(T3, x, Y0, ZW, 0);
-      emitAt(ribP, x, Y0, ZW, 0); emitAt(bay, x, Y0, ZW, 0); emitAt(balc[k % balc.length], x, Y0, ZW, 0); emitAt(crown, x, Y0, ZW, 0); if (k % 7 === 3) emitAt(gcrane, x + rib * (0.25 + 0.5 * hash(k)), Y0, ZW, 0);   // [ring5]
+      emitAt(T1[k % 4], x, Y0, ZW, 0, { tint: 0.9 + 0.2 * R(), paint: pick(hash(k * 1.7), ['slate', 'white', 'slate', 'steel']) }); emitAt(T2[k % 2], x, Y0, ZW, 0, { paint: pick(hash(k * 2.9), ['white', 'graphite', 'slate']) }); emitAt(T3, x, Y0, ZW, 0, { paint: PAL.white });
+      emitAt(ribP, x, Y0, ZW, 0, { paint: k % 2 ? PAL.graphite : PAL.white }); emitAt(bay, x, Y0, ZW, 0); emitAt(balc[k % balc.length], x, Y0, ZW, 0); emitAt(crown, x, Y0, ZW, 0); if (k % 7 === 3) emitAt(gcrane, x + rib * (0.25 + 0.5 * hash(k)), Y0, ZW, 0);   // [ring5]
       { const xm = x + rib / 2 + (R() - 0.5) * 6, f = Math.PI / 2 + (R() < 0.5 ? 0 : Math.PI), r = R();   // the terraces' homes and offices: a different stack per bay
         if (r < 0.45) for (const [lv, dz] of [[13, 8], [27, 6.5], [41, 5]]) wallMods.push([xm, Y0 + lv, ZW + dz, f, 1]);
         else if (r < 0.75) { wallMods2.push([xm, Y0 + 13, ZW + 7.5, f, [0.42, 0.75, 0.95]]); wallMods.push([xm + (R() - 0.5) * 10, Y0 + 31, ZW + 5, f, 1]); }
@@ -890,24 +949,24 @@ export async function dressRing(level, A, put, at, rng) {
   {
     const hH = RAD - HUB_R, NCH = 24;
     for (let c = 0; c < NCH; c++) {
-      const g = gridGeo(32, 6, (u, v) => { const x = X0 + (c + u) * P / NCH, z = -HUB_L + v * 2 * HUB_L, k = 0.75 + 0.15 * hash(Math.floor(z / 40) * 5.1 + c); return [x, Y0 + hH, z, 0, -1, 0, (c + u) * 2 * Math.PI * HUB_R / NCH / 10, z / 10, k, k, k]; });
-      add(g, hull, 'ring:hub');
+      const g = gridGeo(32, 6, (u, v) => { const x = X0 + (c + u) * P / NCH, z = -HUB_L + v * 2 * HUB_L, k = 0.38 + 0.12 * hash(Math.floor(z / 40) * 5.1 + c); return [x, Y0 + hH, z, 0, -1, 0, (c + u) * 2 * Math.PI * HUB_R / NCH / 10, z / 10, k, k * 1.03, k * 1.1]; });
+      add(g, techM, 'ring:hub');
       for (const sz of [-1, 1]) {
         const g2 = gridGeo(32, 4, (u, v) => { const x = X0 + (c + u) * P / NCH, h = hH + v * (HUB_R - 2); return [x, Y0 + h, sz * HUB_L, 0, 0, sz, (c + u) * 4, v * 4, 0.6, 0.6, 0.62]; });
-        add(g2, hull, 'ring:hubcap');
+        add(g2, techM, 'ring:hubcap');
       }
     }
     const HB = new Part(); for (const z of [-150, -90, -30, 30, 90, 150]) HB.box('glow', 0, -0.4, z - 1.2, P / 48, 0, z + 1.2, { col: z % 60 ? WH : CY, skip: '+y' });
     for (let k = 0; k < 48; k++) W.emit(HB, frame(X0 + k * P / 48, Y0 + hH, 0, 1, 0));
     // spokes: tubes from the floor to the hub, their width pre-stretched along x so the bend draws them straight-sided
-    const SN = 20, levels = [0, 4, 10, 18, 30, 60, 120, 220, 340, 480, 620, 760, 880, 980, 1060, hH];
+    const SN = 20, levels = [0, 4, 10, 18, 30, 60, 120, 220, 340, 480, 620, 760, 880, 980, 1060].filter((h) => h < hH - 20).concat([hH]);   // [ringv3] (any ring radius)
     for (const S of spokes) {
       const rad = (h) => (h < 30 ? S.r * (1 + 0.2 * Math.pow(1 - h / 30, 2)) : S.r) * 0.92;
       const g = gridGeo(SN, levels.length - 1, (u, v, i, j) => {
         const a = u * TAU, h = levels[j], r = rad(h), st = RAD / (RAD - h), c = Math.cos(a), s = Math.sin(a), k = 0.82 + 0.1 * ((i % 4) === 0 ? -1 : 0);
         return [S.x + c * r * st, Y0 + h, S.z + s * r, c, 0, s, u * TAU * r / 8, h / 8, k, k, k * 1.02];
       });
-      add(g, hull, 'ring:spoke', { cast: true });
+      add(g, techM, 'ring:spoke', { cast: true });
       // bands every 120 m, lit elevator tracks up four sides, a ring of lights round the foot
       for (let j = 4; j < levels.length - 1; j++) {
         const h = levels[j], r = S.r * 0.92 + 1.2, st = RAD / (RAD - h), g2 = gridGeo(SN, 1, (u, v) => { const a = u * TAU, c = Math.cos(a), s = Math.sin(a); return [S.x + c * r * st, Y0 + h + v * 4, S.z + s * r, c, 0, s, u * 6, v, 0.4, 0.4, 0.42]; });
@@ -939,12 +998,12 @@ export async function dressRing(level, A, put, at, rng) {
       B.decal('haz', [sx * (hx + 0.05), HT + 1.6, -wo - 1.4 * sx], [sx * (hx + 0.05), HT + 1.6, wo + 1.4 * sx], [sx * (hx + 0.05), HT + 4.2, wo + 1.4 * sx], [sx * (hx + 0.05), HT + 4.2, -wo - 1.4 * sx], 0, (2 * wo + 2.8) / 6, [sx, 0, 0]);
       for (let z = ZW - zr + 20; z < ZO - zr - 20; z += 40) B.box('glow', sx * (hx + 0.3) - 0.1, HB - 6, z - 6, sx * (hx + 0.3) + 0.1, HB - 5.4, z + 6, { col: WH.map((v) => v * 0.7), skip: '' });
     }
-    W.emit(B, frame(xb, Y0, zr, 1, 0));
+    W.emit(B, frame(xb, Y0, zr, 1, 0), { paint: PAL.graphite });
     // the tunnel's own lining follows the road exactly (its walls stand just behind the rails)
     const s0 = sm - TB / 2 - 1, s1 = sm + TB / 2 + 1, n = Math.ceil((s1 - s0) / 2);
     for (const side of [-1, 1]) {
       const g = gridGeo(n, 3, (u, v, i, j) => { const s = s0 + u * (s1 - s0), t = side * (railT(s) + 0.35), p = tr.point(s, t), h = [0, 1.1, HT, HT + 1.6][j], hh = tr.heading(s), nx = Math.cos(hh) * side, nz = -Math.sin(hh) * side; return [p.x, tr.y(s) + h, p.z, nx, 0, nz, s / 4, h / 4, 0.7, 0.7, 0.72]; });
-      add(g, hull, 'ring:tunnelwall', { cast: true });
+      add(g, techM, 'ring:tunnelwall', { cast: true });
     }
     const gc = gridGeo(n, 4, (u, v) => { const s = s0 + u * (s1 - s0), t = (v - 0.5) * 2 * (railT(s) + 0.35), p = tr.point(s, t); return [p.x, tr.y(s) + HT, p.z, 0, -1, 0, s / 4, t / 4, 0.55, 0.55, 0.58]; });
     add(gc, darkM, 'ring:tunnelroof');
@@ -964,7 +1023,7 @@ export async function dressRing(level, A, put, at, rng) {
       for (const side of [-1, 1]) {
         const n = Math.ceil((sDeck1 - sDeck0) / 2);
         const g = gridGeo(n, 2, (u, v, i, j) => { const s = sDeck0 + u * (sDeck1 - sDeck0), t = side * (railT(s) + 0.42), p = tr.point(s, t), y = tr.y(s), h = [-Math.min(1.6, lift(s)), -0.05, 0.02][j], hh = tr.heading(s); return [p.x, y + h, p.z, Math.cos(hh) * side, 0, -Math.sin(hh) * side, s / 4, h, 0.62, 0.62, 0.65]; });
-        add(g, hull, 'ring:fascia', { cast: true });
+        add(g, techM, 'ring:fascia', { cast: true });
       }
       const n = Math.ceil((sDeck1 - sDeck0) / 2);
       const gu = gridGeo(n, 4, (u, v) => { const s = sDeck0 + u * (sDeck1 - sDeck0), t = (v - 0.5) * 2 * (railT(s) + 0.42), p = tr.point(s, t); return [p.x, tr.y(s) - Math.min(1.6, lift(s)), p.z, 0, -1, 0, s / 4, t / 4, 0.5, 0.5, 0.52]; });
@@ -981,418 +1040,303 @@ export async function dressRing(level, A, put, at, rng) {
     }
   }
 
-  // ---------------------------------------------------------------- districts
   // a free spot beside the road: clear of every leg by `need` metres plus the footprint, on the floor, off the spoke feet and bulkheads
   const free = (x, z, foot, need = 6) => z - foot > ZW + 42 && z + foot < ZO - 10 && !inBulk(x, foot) && !nearSpoke(x, z, foot) && dTrack(x, z) > 8 + need + foot;
-  const towerP = [], tankP = [];
-  // habitat: towers of lit windows, low blocks, trees in planters
-  const towerSpots = [], treeSpots = [], tankSpots = [], craneSpots = [], boxSpots = [], propTowers = [], libSpots = [], moundSpots = [], pondSpots = [], padSpots = [];
-  const TOWERS = [['tower_glass', 61, 44], ['tower_ribbed', 70, 43], ['tower_slim', 67, 51], ['tower_dark', 68, 59], ['tower_blue', 60, 51], ['bld_off11', 56, 40], ['bld_off7', 43, 43], ['bld_off6', 32, 33], ['bld_hotel', 68, 45], ['bld_gridtower', 61, 97]];
-  for (let x = X0; x < X0 + P; x += 9) {
-    const zn = zoneOf(x);
-    for (let k = 0, nk = zn === 'habitat' || zn === 'deck' ? 6 : 3; k < nk; k++) {
-      const z = rr(ZW + 30, ZO - 20), r = R();
-      if (zn === 'habitat' || zn === 'deck') {
-        if (r < 0.06) { const T = TOWERS[Math.floor(R() * TOWERS.length)], fr = Math.hypot(T[1], T[2]) / 2; if (free(x, z, fr + 2, 4)) propTowers.push([x, z, fr, T[0]]); }
-        else if (r < 0.09) { const k = Math.floor(R() * 3); if (free(x, z, [22, 26, 21][k], 4)) libSpots.push([x, z, [22, 26, 21][k], ['grid_block', 'stepped_midrise', 'strip_office'][k]]); }   // low-rise blocks between the towers
-        else if (r < 0.1) { const rad = rr(20, 42); if (free(x, z, rad + 3, 6)) moundSpots.push([x, z, rad]); }
-        else if (r < 0.103) { if (free(x, z, 34, 8)) pondSpots.push([x, z, rr(22, 30)]); }
-        else if (r < 0.62 && hash(Math.floor(x / 60) * 3.1 + Math.floor(z / 60) * 7.7) > 0.3) { if (free(x, z, 3, 2)) treeSpots.push([x, z]); }   // groves, not an orchard
-      } else if (zn === 'reactor' || zn === 'misc') {
-        if (r < 0.012) { if (free(x, z, 26, 6)) craneSpots.push([x, z, 26, 'cool']); }
-        else if (r < 0.05) { const rad = rr(6, 14); if (free(x, z, rad + 2, 4)) tankSpots.push([x, z, rad]); }
-        else if (r < 0.065) { if (free(x, z, 36, 5)) libSpots.push([x, z, 36, 'factory_plant']); }                  // works buildings (library model)
-        else if (r < 0.07) { if (free(x, z, 9, 3)) libSpots.push([x, z, 9, 'water_tower']); }
-        else if (r < 0.075) { if (free(x, z, 5, 3)) craneSpots.push([x, z, 5, 'stack']); }
-        else if (r < 0.095) { if (free(x, z, 6, 3)) craneSpots.push([x, z, 6, 'rad']); }
-      } else if (zn === 'dock') {
-        if (r < 0.05) { if (free(x, z, 64, 6)) craneSpots.push([x, z, 64, 'ship']); }
-        else if (r < 0.22) { if (free(x, z, 24, 4)) boxSpots.push([x, z]); }
-      } else if (zn === 'glass') {
-        if (r < 0.08 && z > 120) { if (free(x, z, 2, 3)) treeSpots.push([x, z]); }
-        else if (r < 0.1 && z < 110) { if (free(x, z, 40, 6)) padSpots.push([x, z]); }                                      // shuttle pads and hangars
-      }
-    }
-  }
-  // keep spots apart
+  // ---------------------------------------------------------------- [ringv2] districts: the station's working floor
+  // Every stretch of floor is a part of a working station, dressed from the tech kit (no lawns, trees, city towers or
+  // containers): the SPACEPORT (dock: freighters in cradles with service towers, landing pads with shuttles, numbered
+  // hangars along the road), the SENSOR ARRAY (glass: dishes tipped at the window, antenna masts, pads), the DATA CORE (habitat
+  // and the skyway deck: tech towers with holo signs on lit plinths, server stacks under lit frames, conduit racks along the
+  // service roads), the REACTOR (the containment vessel, tank farms, stacks, radiator fins, pipe bridges). Everything stands
+  // clear of the race road's centre line by its footprint plus 14 m or more (behind the barriers).
   const thin = (list, d) => { const out = []; for (const p of list) if (!out.some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < d + (p[2] || 0) + (q[2] || 0))) out.push(p); return out; };
-  for (const [x, z, w, d, h, kind] of thin(towerSpots, 14)) emitAt(megaPart(w, d, h, R, { kind: kind || (h > 70 ? 'tower' : null), lite }), x, Y0, z, R() < 0.5 ? 0 : Math.PI / 2);
-  for (const [x, z, r] of thin(tankSpots, 8)) emitAt(tankPart(r, rr(8, 22), R), x, Y0, z, R() * TAU);
-  const shipList = [];
-  for (const [x, z, r, kind] of thin(craneSpots, 10)) {
-    if (kind === 'ship') { const h = R() < 0.5 ? 0 : Math.PI; W.emit(cradlePart(), frame(x, Y0, z, Math.cos(h), Math.sin(h))); shipList.push([x, Y0 + 5.4, z, h + Math.PI / 2, 0.82]); }   // a 127 m warship-turned-freighter (library model) on its cradles
-    else if (kind === 'stack') emitAt(stackPart(R), x, Y0, z, R() * TAU);
-    else if (kind === 'cool') emitAt(coolerPart(R), x, Y0, z, R() * TAU);
-    else emitAt(radiatorPart(R), x, Y0, z, R() * TAU);
+  const wrapD = (dx) => ((dx % P) + P * 1.5) % P - P / 2;
+  const onSvc = (z, foot) => Math.abs(Math.abs(z) - 150) < 5.5 + foot;   // the two service roads
+  const used = [], clear = (x, z, r) => !used.some((q) => Math.hypot(wrapD(q[0] - x), q[1] - z) < q[2] + r);
+  const place = (x, z, r, need = 6, svc = true) => (free(x, z, r, need) && (!svc || !onSvc(z, r)) && clear(x, z, r) ? (used.push([x, z, r]), true) : false);
+  const zC = new Map(), zoneAt = (x) => { const k = Math.floor(((((x - X0) % P) + P) % P) / 8); if (!zC.has(k)) zC.set(k, zoneOf(X0 + k * 8 + 4)); return zC.get(k); };
+  const zoneSpan = (k) => { const sp = zones[k]; if (!sp) return null; let xa = 1e9, xb = -1e9; for (let s = sp[0]; s <= sp[1]; s += 10) { const x = tr.x(s); xa = Math.min(xa, x); xb = Math.max(xb, x); } return [xa, xb]; };
+  const toRoad = (x, z) => { tr.project(x, z, -1, _pr); const p = tr.point(_pr.s, 0), dx = p.x - x, dz = p.z - z, l = Math.hypot(dx, dz) || 1; return [dx / l, dz / l, _pr.s]; };
+  const faceTo = (part, x, y, z, nx, nz, o) => W.emit(part, frame(x, y, z, nz, -nx), o);   // the part's +Z toward (nx, nz)
+  const isTech = (zn) => zn === 'habitat' || zn === 'deck';
+  const tankSpots = [], shipList = [], stats = { towers: 0, servers: 0, pads: 0, ships: 0, hangars: 0, holo: 0, antennas: 0, dishes: 0, tanks: 0, reactors: 0, masts: 0, racks: 0 };
+  const poolP = poolPart(18, [0.2, 0.19, 0.17]), mastP = lightMastPart(16), reactorAt = [], padAt = [];
+  const mastAt = (x, z) => { emitAt(mastP, x, Y0, z, 0); emitAt(poolP, x, Y0, z, 0); stats.masts++; };
+
+  // ---- the reactor: the containment vessel where the reactor district has room for it, a ring of tank farms round it
+  { const zs = zoneSpan('reactor');
+    if (zs) for (let x = zs[0] + 60; x < zs[1] - 60 && stats.reactors < 1; x += 12) for (const z of [-60, 60, -20, 20, 100, -100]) {
+      if (!place(x, z, 52, 6)) continue;
+      emitAt(reactorPart(), x, Y0, z, 0.3); stats.reactors++; reactorAt.push([x, z, 0.3]);
+      emitAt(holoPart(HOLO.reactor, 8, 9), x + 30, Y0, z + 30, Math.PI / 4);
+      break;
+    } }
+  // ---- the spaceport: freighters in their cradles with a service tower at the bow and stern, pads with shuttles, hangars
+  let nPad = 0, nHangar = 0;
+  for (let x = X0; x < X0 + P; x += 7) {
+    const zn = zoneAt(x);
+    for (let k = 0, nk = zn === 'misc' ? 2 : 4; k < nk; k++) {
+      const z = rr(ZW + 46, ZO - 14), r = R();
+      if (zn === 'dock') {
+        if (r < 0.07) { if (place(x, z, 40, 8)) { const h = R() < 0.5 ? 0 : Math.PI; W.emit(shipPart(R), frame(x, Y0, z, Math.cos(h), Math.sin(h))); shipList.push([x, z]); stats.ships++;
+          for (const dx of [-26, 26]) { const sz = R() < 0.5 ? -1 : 1; faceTo(serviceTowerPart(5, 24 + R() * 6), x + dx, Y0, z + sz * 15, 0, -sz); }
+          for (const dx of [-60, 0, 60]) for (const sz of [-1, 1]) if (free(x + dx, z + sz * 26, 2, 6) && !onSvc(z + sz * 26, 2)) mastAt(x + dx, z + sz * 26); } }
+        else if (r < 0.16) { if (place(x, z, 22, 6)) { emitAt(padPart(++nPad), x, Y0 - 0.1, z, 0); padAt.push([x, z]); if (R() < 0.75) emitAt(shuttlePart(R), x, Y0 + 0.2, z, R() * TAU); stats.pads++; } }
+        else if (r < 0.26) { const n = 2 + (R() * 3 | 0), rad = rr(5, 9); if (place(x, z, rad * n * 0.7 + 4, 6)) { const yw = R() * TAU; for (let q = 0; q < n; q++) { const qx = x + Math.cos(yw) * (q - (n - 1) / 2) * (rad * 2 + 1.5), qz = z + Math.sin(yw) * (q - (n - 1) / 2) * (rad * 2 + 1.5); emitAt(tankPart(rad, rr(10, 18), R), qx, Y0, qz, yw, { paint: pick(R(), ['white', 'white', 'orange', 'slate']) }); stats.tanks++; } } }
+      } else if (zn === 'glass') {
+        if (z > 20 && r < 0.07) { if (place(x, z, 16, 6)) { emitAt(dishPart(R), x, Y0, z, 0); stats.dishes++; } }
+        else if (r < 0.06) { if (place(x, z, 6, 6)) { emitAt(antennaPart(R), x, Y0, z, R() * TAU); stats.antennas++; } }
+        else if (z < 120 && r < 0.1) { if (place(x, z, 22, 6)) { emitAt(padPart(++nPad), x, Y0 - 0.1, z, 0); padAt.push([x, z]); if (R() < 0.7) emitAt(shuttlePart(R), x, Y0 + 0.2, z, R() * TAU); stats.pads++; } }
+      } else if (zn === 'reactor' || zn === 'misc') {
+        if (r < 0.03) { const rad = rr(6, 12); if (place(x, z, rad + 2, 5)) { emitAt(tankPart(rad, rr(10, 22), R), x, Y0, z, R() * TAU, { paint: pick(R(), ['white', 'yellow', 'slate']) }); stats.tanks++; } }
+        else if (r < 0.045) { if (place(x, z, 5, 4)) emitAt(stackPart(R), x, Y0, z, R() * TAU); }
+        else if (r < 0.075) { if (place(x, z, 6, 4)) emitAt(radiatorPart(R), x, Y0, z, R() * TAU); }
+        else if (r < 0.085) { if (place(x, z, 6, 6)) { emitAt(antennaPart(R), x, Y0, z, R() * TAU); stats.antennas++; } }
+        else if (r < 0.1) { if (place(x, z, 12, 6)) { const n = 3 + (R() * 2 | 0); for (let q = 0; q < n; q++) emitAt(serverPart(R, 12), x, Y0, z + (q - (n - 1) / 2) * 4.2, 0); stats.servers += n; } }
+        else if (r < 0.115) { const rad = rr(5, 8); if (place(x, z, rad * 2.2 + 2, 5)) { for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) emitAt(tankPart(rad, rr(9, 16), R), x + dx * (rad + 0.8), Y0, z + dz * (rad + 0.8), R() * TAU); stats.tanks += 4; } }
+      }
+    }
   }
-  // [ring5] the destroyers' library paint is a dark navy grey with no specular at all (KHR_materials_specular 0, roughness 1):
-  // under the station's light they read as black cut-outs. Lighter, satin paint that takes the interior's reflections, and a
-  // little of their own texture as glow (floodlit hulls)
-  await ringInstances(level, root, 'navy_destroyer', shipList, { glow: 0.3, glowColor: 0xe8eef6, mat: (m) => { m.color.setScalar(2.5); m.roughness = 0.55; m.metalness = 0.25; if ('specularIntensity' in m) m.specularIntensity = 0.6; m.envMapIntensity = 1.3; } });
-  // library models: low-rise blocks in the park, works buildings and water towers at the reactor
-  { const byKind = {}; for (const [x, z, fr, name] of thin(libSpots, 8)) { const yw = R() < 0.5 ? 0 : Math.PI / 2; if (isPark(x)) continue; (byKind[name] || (byKind[name] = [])).push([x, Y0 - 0.05, z, yw, name === 'water_tower' ? 1.6 : name === 'factory_plant' ? 0.8 : 1]); }   // [ring5] the park's own layout replaces its scattered blocks
-    for (const name in byKind) await ringInstances(level, root, name, byKind[name], { glow: 0, bucket: 1200 }); }
-  // shuttle pads: a lit landing square, a hangar behind it, a turboprop shuttle on the pad
-  { const pads = thin(padSpots, 30), hang = [], ships = [];
-    for (const [x, z] of pads) {
-      const h = R() < 0.5 ? 0 : Math.PI, PD = new Part();
-      PD.box('dark', -18, -0.12, -18, 18, -0.02, 18, { col: tone(0.3), skip: '-y' });
-      for (const [a0, a1, b0, b1] of [[-17, 17, -17, -16.5], [-17, 17, 16.5, 17], [-17, -16.5, -17, 17], [16.5, 17, -17, 17]]) PD.box('glow', a0, -0.02, b0, a1, 0.0, b1, { col: [2.2, 1.6, 0.4], skip: '-y' });
-      for (let q = 0; q < 16; q++) { const a = q * TAU / 16; PD.box('glow', Math.cos(a) * 11 - 0.3, -0.02, Math.sin(a) * 11 - 0.3, Math.cos(a) * 11 + 0.3, 0.02, Math.sin(a) * 11 + 0.3, { col: CY, skip: '-y' }); }
-      W.emit(PD, frame(x, Y0, z, 1, 0));
-      ships.push([x, Y0 + 0.05, z, h + R() * 0.6 - 0.3, 1]); hang.push([x - Math.cos(h) * 50, Y0 - 0.05, z, h + Math.PI / 2, 1]);
+  // ---- hangars along the road in the spaceport and on the inner side of the glass mile: numbered doors open to the road
+  for (const key of ['dock', 'glass']) {
+    const sp = zones[key]; if (!sp) continue;
+    for (let s = sp[0] + 20; s < sp[1] - 20; s += 6) for (const side of [-1, 1]) {
+      if (Math.abs(tr.curvature ? tr.curvature(s) : 0) > 0.012) continue;
+      const off = railT(s) + 8, hD = 20, h = tr.heading(s), nx = -Math.cos(h) * side, nz = Math.sin(h) * side;   // (nx, nz): out from the road on this side
+      const p = tr.point(s, side * off), cx = p.x + nx * hD / 2, cz = p.z + nz * hD / 2, fx = Math.sin(h), fz = Math.cos(h);
+      if (key === 'glass' && cz > 110) continue;
+      const pts = [[-15, 0], [15, 0], [0, 0], [-15, hD], [15, hD], [0, hD]].map(([u, v]) => [p.x + fx * u + nx * v, p.z + fz * u + nz * v, v]);
+      if (!pts.every(([x, z, v]) => dTrack(x, z) > off + v - 1.5 && z > ZW + 46 && z < ZO - 12 && !onSvc(z, 0) && !inBulk(x, 4) && !nearSpoke(x, z, 4))) continue;
+      if (!clear(cx, cz, 19)) continue; used.push([cx, cz, 19]);
+      faceTo(hangarPart(R, 10 + (++nHangar)), p.x, Y0 - 0.05, p.z, -nx, -nz, { tint: 0.94 + R() * 0.1, paint: pick(R(), ['white', 'slate', 'white', 'sand']) }); stats.hangars++;
     }
-    await ringInstances(level, root, 'turboprop', ships, { cast: false }); await ringInstances(level, root, 'hangar_arch', hang, { cast: false }); level.ringPads = pads.length; }
-  // ================================================================ [ring5] the habitat as a designed city park
-  // The park chunks (lawnCh) are laid out rather than scattered: the two service roads are its streets (paved sidewalks,
-  // curbs, lamps, street trees in pits), the towers stand in rows along them on paved forecourts with a lit street level
-  // (storefronts, canopies, signs, planters, cafe umbrellas, bollards); between the streets the lawn rolls (mounds and a low
-  // swell, flat wherever something is built) and carries meandering gravel paths, cross paths, two paved promenades (canal
-  // and window), fountain plazas ringed by flower beds, ponds, clipped hedges and dense groves with an understorey. All of
-  // it stays behind the race road's barriers (clear of its centre line by 10 m or more): nothing here can be driven into.
-  const parkBenches = [], parkTrees = [], parkShrubs = [], parkTowers = [], parkLamps = [], streetLamps = [], planters = [], bollards = [], bins = [];
-  {
-    let seed = 0x5a17e5;
-    const R5 = () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-    const r5 = (a, b) => a + (b - a) * R5(), sst = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
-    const wrapD = (dx) => ((dx % P) + P * 1.5) % P - P / 2;
-    // distance grids on a 4 m lattice over the whole floor (periodic in x): to the road's centre line, and to anything flat
-    const G4 = 4, GNX = Math.ceil(P / G4), GNZ = Math.ceil((ZO + 24 - ZW) / G4) + 1;
-    const gridNew = (v) => new Float32Array(GNX * GNZ).fill(v);
-    const splat = (G, x, z, r0, reach) => {   // min-distance of a disc (centre, radius r0) into the grid out to `reach`
-      const i0 = Math.floor((x - X0 - r0 - reach) / G4), i1 = Math.ceil((x - X0 + r0 + reach) / G4), j0 = Math.max(0, Math.floor((z - ZW - r0 - reach) / G4)), j1 = Math.min(GNZ - 1, Math.ceil((z - ZW + r0 + reach) / G4));
-      for (let i = i0; i <= i1; i++) { const ii = ((i % GNX) + GNX) % GNX, gx = X0 + i * G4; for (let j = j0; j <= j1; j++) { const d = Math.hypot(gx - x, ZW + j * G4 - z) - r0, k = ii * GNZ + j; if (d < G[k]) G[k] = d; } }
-    };
-    const samp = (G, x, z) => {
-      const fx = (((x - X0) % P) + P) % P / G4, fz = Math.min(GNZ - 1.001, Math.max(0, (z - ZW) / G4)), i = Math.floor(fx), j = Math.floor(fz), a = fx - i, b = fz - j, i1 = (i + 1) % GNX;
-      return (G[i * GNZ + j] * (1 - a) + G[i1 * GNZ + j] * a) * (1 - b) + (G[i * GNZ + j + 1] * (1 - a) + G[i1 * GNZ + j + 1] * a) * b;
-    };
-    const RD = gridNew(80); for (let i = iA; i < iA + NL; i++) splat(RD, tr.px[i], tr.pz[i], 0, 60);
-    const dRoad = (x, z) => samp(RD, x, z);
-    const FL = gridNew(60), dFlat = (x, z) => Math.min(samp(FL, x, z), Math.abs(Math.abs(z) - 150) - 9.5);
-    const rects = [];   // flat, built-on rectangles [x0, z0, x1, z1] (tower forecourts)
-    const inRect = (x, z, pad) => rects.some((q) => wrapD(x - (q[0] + q[2]) / 2) > -(q[2] - q[0]) / 2 - pad && wrapD(x - (q[0] + q[2]) / 2) < (q[2] - q[0]) / 2 + pad && z > q[1] - pad && z < q[3] + pad);
-    // the park's stretches along x (contiguous lawn chunks)
-    const CLc = P / 40, chs = [...lawnCh].sort((a, b) => a - b), runs = [];
-    for (const c of chs) { const L = runs[runs.length - 1]; if (L && L[1] === c - 1) L[1] = c; else runs.push([c, c]); }
-    const spans = runs.map(([a, b]) => [X0 + a * CLc, X0 + (b + 1) * CLc]);
-    const okRoad = (x, z, need) => dRoad(x, z) > need && !inBulk(x, 6) && !nearSpoke(x, z, 4);
-    const clearRect = (q, need) => { for (let x = q[0]; x <= q[2] + 0.1; x += 4) for (let z = q[1]; z <= q[3] + 0.1; z += 4) if (!okRoad(Math.min(x, q[2]), Math.min(z, q[3]), need)) return false; return true; };   // the whole forecourt stays behind the barriers
-
-    // ---- towers in rows along both sides of both streets, on paved forecourts
-    const TW5 = [['tower_glass', 61, 44, 3], ['tower_ribbed', 70, 43, 2], ['tower_slim', 67, 51, 2], ['tower_dark', 60, 52, 2], ['tower_blue', 60, 51, 1], ['bld_off11', 56, 40, 3], ['bld_off7', 43, 43, 2], ['bld_off6', 32, 33, 2], ['bld_hotel', 68, 45, 2], ['bld_gridtower', 61, 97, 1]];
-    const twTot = TW5.reduce((a, t) => a + t[3], 0), pickTw = () => { let r = R5() * twTot; for (const t of TW5) { r -= t[3]; if (r <= 0) return t; } return TW5[0]; };
-    const SWO = 9.5, FC = 10;   // sidewalk outer edge (from the street's centre line), forecourt depth
-    for (const [xa, xb] of spans) for (const l of [-150, 150]) for (const sg of [-1, 1]) {
-      for (let x = xa + r5(5, 40); x < xb - 30;) {
-        const T = pickTw(), rot = R5() < 0.5, fw = rot ? T[2] : T[1], fd = rot ? T[1] : T[2];
-        const cx = x + fw / 2, cz = l + sg * (SWO + FC + fd / 2), q = [cx - fw / 2 - FC, cz - fd / 2 - FC, cx + fw / 2 + FC, cz + fd / 2 + FC];
-        const fits = cz - fd / 2 > ZW + 50 && cz + fd / 2 < ZO - 26 && q[2] < xb && [[q[0], q[1]], [q[2], q[1]], [q[0], q[3]], [q[2], q[3]], [cx, cz], [cx, q[1]], [cx, q[3]], [q[0], cz], [q[2], cz]].every(([a, b]) => okRoad(a, b, 12)) && !inRect(cx, cz, Math.max(fw, fd) / 2 + 12) && clearRect(q, 8);
-        if (fits && (parkTowers.length < (lite ? 28 : 46))) { parkTowers.push({ name: T[0], x: cx, z: cz, fw, fd, yaw: rot ? Math.PI / 2 : 0, front: -sg }); rects.push(q); x += fw + r5(24, 70); }
-        else x += r5(14, 30);
-      }
-    }
-    for (const q of rects) for (let x = q[0]; x <= q[2]; x += 6) for (let z = q[1]; z <= q[3]; z += 6) splat(FL, x, z, 3, 26);
-
-    // ---- paths: meandering ones down the park, cross paths street to street, promenades by the canal and the window
-    const paths = [];   // { pts: [[x, z], ...], w, pave }
-    const addPath = (pts, w, pave) => {   // cut where the road (or a forecourt, a spoke, a bulkhead) is in the way; keep the runs
-      let cur = [];
-      const flush = () => { if (cur.length > 6) paths.push({ pts: cur, w, pave }); cur = []; };
-      for (const p of pts) { if (okRoad(p[0], p[1], w / 2 + 9) && !inRect(p[0], p[1], w / 2 + 1)) cur.push(p); else flush(); }
-      flush();
-    };
-    for (const [xa, xb] of spans) {
-      for (const [zc, A, lam] of [[-75, 30, r5(330, 430)], [72, 26, r5(300, 400)]]) { const ph = R5() * TAU, pts = []; for (let x = xa + 8; x < xb - 8; x += 3) pts.push([x, zc + A * Math.sin((x - xa) / lam * TAU + ph) + 6 * Math.sin((x - xa) / 97 + ph * 2)]); addPath(pts, 3.6, false); }
-      for (let x0 = xa + r5(60, 120); x0 < xb - 40; x0 += r5(150, 230)) { const B = r5(-22, 22), pts = []; for (let z = -140; z <= 140; z += 3) pts.push([x0 + B * Math.sin((z + 140) / 280 * Math.PI), z]); addPath(pts, 3.2, false); }
-      for (const [zc, w] of [[ZW + 52, 6], [ZO - 16, 6.5]]) { const pts = []; for (let x = xa + 4; x < xb - 4; x += 3) pts.push([x, zc]); addPath(pts, w, true); }
-    }
-    for (const pa of paths) for (let i = 0; i < pa.pts.length; i += 2) splat(FL, pa.pts[i][0], pa.pts[i][1], pa.w / 2, 24);
-    // fountain plazas on the meandering paths, where there is room
-    const plazas = [];
-    for (const pa of paths) if (!pa.pave && pa.pts.length > 60) for (let i = 20; i < pa.pts.length - 20; i += 45 + (R5() * 30 | 0)) {
-      const [x, z] = pa.pts[i]; if (okRoad(x, z, 30) && !inRect(x, z, 24) && !plazas.some((q) => Math.hypot(wrapD(q[0] - x), q[1] - z) < 100)) { plazas.push([x, z, r5(13, 17)]); splat(FL, x, z, plazas[plazas.length - 1][2], 26); }
-    }
-    // ponds in the open lawn
-    const ponds = [];
-    for (const [xa, xb] of spans) for (let k = 0; k < 40 && ponds.length < 5; k++) {
-      const x = r5(xa + 40, xb - 40), z = r5(-125, 125), rad = r5(20, 32);
-      if (okRoad(x, z, rad + 22) && samp(FL, x, z) > rad + 6 && !ponds.some((q) => Math.hypot(wrapD(q[0] - x), q[1] - z) < q[2] + rad + 60)) { ponds.push([x, z, rad]); splat(FL, x, z, rad + 3, 24); }
-    }
-    // relief: mounds and a low swell, faded out near the road, the walls and anything flat
-    const mounds = [];
-    for (const [xa, xb] of spans) for (let k = 0; k < (xb - xa) / 60; k++) { const x = r5(xa, xb), z = r5(-215, 225), rad = r5(22, 50); if (okRoad(x, z, rad * 0.6 + 16)) mounds.push([x, z, rad, rad * r5(0.07, 0.13)]); }
-    const HM = (x, z) => {
-      const m = sst(14, 38, dRoad(x, z)) * sst(3, 16, dFlat(x, z)) * sst(ZW + 46, ZW + 66, z) * (1 - sst(ZO - 44, ZO - 26, z)); if (m <= 0) return 0;
-      let h = 0.45 * Math.sin(x * 0.019 + 1.3) * Math.sin(z * 0.023 + 0.4) + 0.3 * Math.sin(x * 0.043 + z * 0.031 + 2.1) + 0.3;
-      for (const [mx, mz, r, hh] of mounds) { const dx = wrapD(x - mx), dz = z - mz; if (Math.abs(dx) < r * 2 && Math.abs(dz) < r * 2) h += hh * Math.exp(-(dx * dx + dz * dz) / (r * r)); }
-      return Math.max(0, h) * m;
-    };
-    // groves: clusters of trees with shrubs, ferns and junipers under them; their ground darkens (leaf shade)
-    const groves = [];
-    for (const [xa, xb] of spans) for (let x = xa + r5(10, 30); x < xb; x += r5(24, 44)) for (let k = 0, nk = 1 + (R5() * 2.6 | 0); k < nk; k++) {
-      const z = R5() < 0.72 ? r5(-132, 132) : R5() < 0.5 ? r5(ZW + 62, -166) : r5(166, ZO - 44), rad = r5(11, 24), gx = x + r5(-20, 20);
-      if (okRoad(gx, z, 15) && samp(FL, gx, z) > 4 && !inRect(gx, z, 4)) groves.push([gx, z, rad]);
-    }
-    const shade = (x, z) => { let s = 0; for (const [gx, gz, r] of groves) { const dx = wrapD(x - gx), dz = z - gz; if (Math.abs(dx) < r + 8 && Math.abs(dz) < r + 8) s = Math.max(s, 1 - sst(r * 0.55, r + 7, Math.hypot(dx, dz))); } return s; };
-    const TREES5 = [['oak_big', 2, 1.0, 1.5], ['oak', 1.6, 0.95, 1.4], ['city_oak_b', 2, 1.1, 1.6], ['city_lime', 2, 1.1, 1.5], ['birch_autumn', 1.4, 1.0, 1.4], ['city_oak', 1.5, 1.1, 1.5], ['pine_a', 0.5, 0.7, 1.0]];
-    const trTot = TREES5.reduce((a, m) => a + m[1], 0), pickTree = () => { let r = R5() * trTot; for (const m of TREES5) { r -= m[1]; if (r <= 0) return m; } return TREES5[0]; };
-    const cap = lite ? 220 : 560;
-    for (const [gx, gz, rad] of groves) {
-      const n = Math.round(rad * rad / 26), mine = [];
-      for (let k = 0; k < n * 3 && mine.length < n && parkTrees.length < cap; k++) {
-        const a = R5() * TAU, d = Math.sqrt(R5()) * rad, x = gx + Math.cos(a) * d, z = gz + Math.sin(a) * d;
-        if (!okRoad(x, z, 11) || samp(FL, x, z) < 3 || inRect(x, z, 2) || mine.some((q) => Math.hypot(q[0] - x, q[1] - z) < 5.5)) continue;
-        mine.push([x, z]); const m = pickTree(); parkTrees.push([m[0], x, z, R5() * TAU, r5(m[2], m[3]) * (d < rad * 0.5 ? 1.08 : 0.92)]);
-      }
-      for (let k = 0, nb = Math.round(rad * 0.9); k < nb; k++) {   // understorey: shrubs, junipers and ferns under the canopy, a fringe at the edge
-        const a = R5() * TAU, d = Math.sqrt(R5()) * (rad + 3), x = gx + Math.cos(a) * d, z = gz + Math.sin(a) * d;
-        if (!okRoad(x, z, 10) || samp(FL, x, z) < 2 || inRect(x, z, 1)) continue;
-        const r = R5(); parkShrubs.push([r < 0.45 ? 'bush' : r < 0.62 ? 'juniper' : r < 0.85 ? 'fern' : 'flower_bush', x, z, R5() * TAU, r < 0.45 ? r5(1.2, 2.2) : r < 0.62 ? r5(0.7, 1.1) : r < 0.85 ? r5(2.2, 3.6) : r5(1.1, 1.8)]);
-      }
-    }
-    // solitary specimen trees on the open lawn
-    for (const [xa, xb] of spans) for (let k = 0; k < (xb - xa) / 45 && parkTrees.length < cap + 40; k++) { const x = r5(xa, xb), z = r5(-210, 225); if (okRoad(x, z, 14) && samp(FL, x, z) > 8 && !inRect(x, z, 4)) { const m = pickTree(); parkTrees.push([m[0], x, z, R5() * TAU, r5(m[2], m[3]) * 1.1]); } }
-
-    // ---- the ground: lawn with relief, mowing stripes by the streets, dry patches, darker under the groves
-    const vn = (x, z, s) => { const X = x / s, Z = z / s, i = Math.floor(X), j = Math.floor(Z), a = X - i, b = Z - j, u = a * a * (3 - 2 * a), v = b * b * (3 - 2 * b), h2 = (p, q) => hash(p * 17.3 + q * 131.7); return (h2(i, j) * (1 - u) + h2(i + 1, j) * u) * (1 - v) + (h2(i, j + 1) * (1 - u) + h2(i + 1, j + 1) * u) * v; };
-    const zr = []; for (let z = ZW; z < ZO + 16; z += 6) zr.push(z); zr.push(ZO + 16);
-    const NUc = lite ? 36 : 64;
-    for (const c of chs) {
-      const g = gridGeo(NUc, zr.length - 1, (u, v, i, j) => {
-        const x = X0 + (c + u) * CLc, z = zr[j], h = HM(x, z), e = 1.5, hx = (HM(x + e, z) - HM(x - e, z)) / (2 * e), hz = (HM(x, z + e) - HM(x, z - e)) / (2 * e), nl = Math.hypot(hx, 1, hz);
-        const n1 = vn(x, z, 23), n2 = vn(x + 900, z, 71), df = dFlat(x, z), sh = shade(x, z);
-        let k = 0.8 + 0.26 * n1, r = 0.9, gg = 1, b = 0.82;
-        if (n2 > 0.62) { const t = Math.min(1, (n2 - 0.62) * 3); r += 0.16 * t; b -= 0.08 * t; }                     // dry, yellower patches
-        const formal = 1 - sst(20, 46, df); k *= 1 + formal * ((Math.floor((x - X0) / 5.5) & 1) ? 0.07 : -0.05);          // mowing stripes near streets and plazas
-        k *= 1 - 0.34 * sh; r *= 1 - 0.1 * sh; b *= 1 + 0.05 * sh; k *= 1 + 0.05 * Math.min(1, h / 3);                   // leaf shade under the groves, lighter crowns
-        return [x, Y0 - 0.14 + h, z, -hx / nl, 1 / nl, -hz / nl, (x - X0) / 7, (z - ZW) / 7, r * k, gg * k, b * k];
-      });
-      add(g, grassM, 'ring:lawn', { receive: true });
-      // a canal along the foot of the closed wall: still water between stone kerbs
-      add(gridGeo(24, 1, (u, v) => { const x = X0 + (c + u) * CLc; return [x, Y0 - 0.12, ZW + 22 + v * 16, 0, 1, 0, u, v, 1, 1, 1]; }), water, 'ring:canal');
-      const K = new Part(); for (const z0 of [ZW + 21, ZW + 38]) K.cbox('hull', 0, -0.2, z0, CLc, 0.35, z0 + 1, 0.1, { col: tone(0.7), t: 4 });
-      W.emit(K, frame(X0 + c * CLc, Y0, 0, 1, 0));
-      // sidewalks along both streets: pavers, a granite curb at the road edge, a paler band at the back
+  }
+  // ---- the data core: tech towers in rows along both service roads, server yards between them, conduit racks
+  { const towersAt = [];
+    for (let x = X0; x < X0 + P; x += 1) {
+      if (!isTech(zoneAt(x))) { x += 20; continue; }
       for (const l of [-150, 150]) for (const sg of [-1, 1]) {
-        const za = l + sg * 4.5, zb = l + sg * SWO;
-        add(gridGeo(24, 1, (u, v) => { const x = X0 + (c + u) * CLc, z = za + (zb - za) * v; return [x, Y0 - 0.1, z, 0, 1, 0, (x - X0) / 3, (z - za) / 3, 0.92, 0.9, 0.86]; }), paveM, 'ring:sidewalk');
-        const C = new Part(); C.box('hull', 0, -0.14, Math.min(za, za + sg * 0.3), CLc, 0.06, Math.max(za, za + sg * 0.3), { col: tone(0.78), skip: '-y-x+x', t: 2 }); W.emit(C, frame(X0 + c * CLc, Y0, 0, 1, 0));
+        if (R() > 0.06) continue;
+        const w = rr(24, 40), d = rr(22, 34), h = rr(48, lite ? 90 : 150), cz = l + sg * (10 + d / 2 + 4), rad = Math.hypot(w, d) / 2 + 4;
+        if (cz - d / 2 < ZW + 48 || cz + d / 2 > ZO - 14 || !place(x, cz, rad, 8, false)) continue;
+        towersAt.push([x, cz, w, d, h, -sg]);
       }
     }
-    // street lamps (staggered, every 32 m), street trees in grated pits between them, bollards at the forecourts
-    const pit = new Part(); pit.box('dark', -0.9, -0.1, -0.9, 0.9, -0.07, 0.9, { col: tone(0.25), skip: '-y' }); for (const [a, b] of [[-0.95, -0.85], [0.85, 0.95]]) { pit.box('dark', a, -0.1, -0.95, b, -0.05, 0.95, { col: tone(0.5), skip: '-y' }); pit.box('dark', -0.95, -0.1, a, 0.95, -0.05, b, { col: tone(0.5), skip: '-y' }); }
-    for (const [xa, xb] of spans) for (const l of [-150, 150]) for (const sg of [-1, 1]) for (let x = xa + (sg > 0 ? 6 : 22); x < xb - 4; x += 32) {
-      const z = l + sg * 5.6; if (!okRoad(x, z, 10)) continue;
-      streetLamps.push([x, Y0 - 0.1, z, sg > 0 ? Math.PI : 0, 1]);
-      const xt = x + 16, zt = l + sg * 7.2; if (x + 16 < xb - 4 && okRoad(xt, zt, 11)) { emitAt(pit, xt, Y0, zt, 0); const m = R5() < 0.5 ? 'city_lime' : 'city_oak'; parkTrees.push([m, xt, zt, R5() * TAU, r5(1.0, 1.2)]); }
+    const kinds = [HOLO.core, HOLO.sector, HOLO.ring, HOLO.core, HOLO.warn];
+    for (const [x, z, w, d, h, front] of towersAt) {
+      const T = megaPart(w, d, h, R, { kind: 'tower', lite, t: 6 });
+      T.cbox('dark', -w / 2 - 4, 0, -d / 2 - 4, w / 2 + 4, 0.9, d / 2 + 4, 0.15, { col: tone(0.22) });                     // plinth with lit edges
+      for (const sz of [-1, 1]) { T.box('glow', -w / 2 - 4, 0.85, sz * (d / 2 + 4) - 0.06, w / 2 + 4, 0.95, sz * (d / 2 + 4) + 0.06, { col: CY.map((v) => v * 0.8), skip: '' }); T.box('glow', sz * (w / 2 + 4) - 0.06, 0.85, -d / 2 - 4, sz * (w / 2 + 4) + 0.06, 0.95, d / 2 + 4, { col: CY.map((v) => v * 0.8), skip: '' }); }
+      for (const sx of [-1, 1]) { T.cbox('dark', sx * w / 2 - 1.6, 0.9, d / 2 - 0.2, sx * w / 2 + 0.4, 7, d / 2 + 2.2, 0.1, { col: tone(0.3) }); }   // entrance piers
+      T.box('glow', -w / 2 + 2, 6.2, d / 2 + 0.06, w / 2 - 2, 6.5, d / 2 + 0.12, { col: WH.map((v) => v * 0.7), skip: '' });
+      // [ringv3] break the block up: gunmetal bands wrapping the shaft (a lit strip under every other one), vertical service
+      // risers proud of the faces, hazard paint on the entrance piers, the tower's number stencilled big near the top
+      for (let y = rr(12, 16), q = 0; y < h * 0.88; y += rr(10, 17), q++) {
+        T.box('dark', -w / 2 - 0.3, y, -d / 2 - 0.3, w / 2 + 0.3, y + 1.1, d / 2 + 0.3, { col: tone(0.42), skip: '' });
+        if (q % 2 === 0) T.box('glow', -w / 2 - 0.32, y - 0.14, -d / 2 - 0.32, w / 2 + 0.32, y - 0.02, d / 2 + 0.32, { col: (R() < 0.6 ? CY : [2.2, 1.5, 0.8]).map((v) => v * 0.7), skip: '+y-y' });
+      }
+      for (const [ax, sg] of [['z', 1], ['z', -1], ['x', 1], ['x', -1]]) for (let k = 0, n = 1 + (R() * 3 | 0); k < n; k++) {
+        const L = ax === 'z' ? w : d, u = (R() - 0.5) * (L - 6), y1 = h * (0.35 + 0.55 * R()), e = ax === 'z' ? d / 2 : w / 2;
+        if (ax === 'z') T.box('dark', u - 0.45, 1, sg * e - (sg < 0 ? 0.5 : 0), u + 0.45, y1, sg * e + (sg > 0 ? 0.5 : 0), { col: tone(0.34), skip: '-y' });
+        else T.box('dark', sg * e - (sg < 0 ? 0.5 : 0), 1, u - 0.45, sg * e + (sg > 0 ? 0.5 : 0), y1, u + 0.45, { col: tone(0.34), skip: '-y' });
+      }
+      for (const sx of [-1, 1]) T.decal('haz', [sx * w / 2 - 1.6, 1.2, d / 2 + 2.22], [sx * w / 2 + 0.4, 1.2, d / 2 + 2.22], [sx * w / 2 + 0.4, 2.6, d / 2 + 2.22], [sx * w / 2 - 1.6, 2.6, d / 2 + 2.22], 0, 0.3, [0, 0, 1]);
+      { const num = 10 + stats.towers % 90, dh = Math.min(7, w * 0.18); for (const [dg, k] of [[Math.floor(num / 10), 0], [num % 10, 1]]) T.digit(dg, -w / 2 + 2.5 + k * dh * 0.56, h - dh - 6, dh * 0.5, dh, d / 2 + 0.1); }
+      const hs = Math.min(16, w * 0.5), hy = Math.min(h * 0.55, 46);                                                     // a holo sign hung off the face
+      T.quad('holo', [-hs / 2, hy, d / 2 + 2.5], [hs / 2, hy, d / 2 + 2.5], [hs / 2, hy + hs, d / 2 + 2.5], [-hs / 2, hy + hs, d / 2 + 2.5], { uv: holoUV(kinds[(stats.towers) % kinds.length]), out: [0, 0, 1] });
+      for (const sx of [-1, 1]) T.tube('dark', [sx * hs / 2, hy + hs * 0.5, d / 2], [sx * hs / 2, hy + hs * 0.5, d / 2 + 2.5], 0.12, { m: 5 });
+      W.emit(T, frame(x, Y0, z, front > 0 ? 1 : -1, 0), { uo: R(), vo: R(), tint: 0.92 + R() * 0.14, paint: pick(R(), ['white', 'slate', 'graphite', 'steel', 'white', 'sand']) }); stats.towers++; stats.holo++;
+      emitAt(poolPart(12, [0.34, 0.23, 0.12]), x, Y0, z + front * (d / 2 + 9), 0);   // warm light spilling out of the lobby
     }
-    // ---- the towers' street level
-    const WARM = [1.7, 1.3, 0.85], COOL = [1.2, 1.45, 1.7];
-    for (const T of parkTowers) {
-      const L = new Part(), hx = T.fw / 2 + 0.9, hz = T.fd / 2 + 0.9, H = 6.2, fz = T.front;
-      // forecourt pavers
-      L.box('pave', -T.fw / 2 - FC, -0.11, -T.fd / 2 - FC, T.fw / 2 + FC, -0.095, T.fd / 2 + FC, { skip: '-y-x+x-z+z', t: 3, col: [0.95, 0.93, 0.9] });
-      // storefront bays on all four faces: lit or dark glass between mullions, a stone transom over them, a dark plinth
-      const face = (ax, s, len) => {
-        const nb = Math.max(2, Math.round(len / 3.4)), bw = len / nb;
-        for (let b = 0; b < nb; b++) {
-          const u0 = -len / 2 + b * bw + 0.14, u1 = u0 + bw - 0.28, lit = R5(), base = lit > 0.82 ? COOL : WARM, door = Math.abs((u0 + u1) / 2) < bw * 0.6 && ((ax === 'z' && s === fz) || R5() < 0.15);
-          // a storefront bay: the interior seen through the glass (dim, a brighter band of ceiling light along its top, shelves or
-          // tables as darker bands), lit or closed per bay
-          const k = lit < 0.22 ? 0.012 : door ? 0.16 : 0.05 + 0.1 * lit, bands = [[0.3, 1.1, k * 0.6], [1.1, 2.6, k], [2.6, H - 1.9, k * 0.75], [H - 1.9, H - 1.5, lit < 0.22 ? 0.02 : k * 3.2]];
-          for (const [y0, y1, kk] of bands) {
-            const col = base.map((v) => v * kk);
-            if (ax === 'z') L.box('glow', u0, y0, s * hz - 0.04, u1, y1, s * hz + 0.04, { col, skip: '-y+y-x+x' }); else L.box('glow', s * hx - 0.04, y0, u0, s * hx + 0.04, y1, u1, { col, skip: '-y+y-z+z' });
-          }
-          if (ax === 'z') L.box('dark', u0 - 0.14, 0, s * hz - 0.16, u0 + 0.14, H - 1.2, s * hz + 0.16, { col: tone(0.3), skip: '-y' }); else L.box('dark', s * hx - 0.16, 0, u0 - 0.14, s * hx + 0.16, H - 1.2, u0 + 0.14, { col: tone(0.3), skip: '-y' });
+    // server yards: rows of stacks under a lit frame
+    for (let x = X0; x < X0 + P; x += 5) {
+      if (!isTech(zoneAt(x)) || R() > 0.22) continue;
+      const z = rr(ZW + 50, ZO - 20), n = 3 + (R() * 3 | 0), L = 14, Dz = n * 4.4;
+      if (!place(x, z, Math.hypot(L, Dz) / 2 + 3, 6)) continue;
+      const F = new Part(), hx = L / 2 + 2, hz = Dz / 2 + 1;
+      for (let q = 0; q < n; q++) emitAt(serverPart(R, L), x, Y0, z + (q - (n - 1) / 2) * 4.4, 0);
+      for (const [px, pz] of [[-hx, -hz], [hx, -hz], [-hx, hz], [hx, hz]]) F.cbox('hull', px - 0.3, 0, pz - 0.3, px + 0.3, 8, pz + 0.3, 0.06, { col: tone(0.6) });
+      for (const pz of [-hz, hz]) F.cbox('dark', -hx - 0.3, 7.6, pz - 0.25, hx + 0.3, 8.2, pz + 0.25, 0.05, { col: tone(0.4) });
+      for (let q = 0; q <= n; q++) { const pz = -hz + q * (2 * hz / n); F.cbox('dark', -hx, 7.7, pz - 0.15, hx, 8.0, pz + 0.15, 0.03, { col: tone(0.35) }); F.box('glow', -hx + 0.5, 7.62, pz - 0.08, hx - 0.5, 7.7, pz + 0.08, { col: WH.map((v) => v * 0.6), skip: '+y' }); }
+      F.box('blink', -0.2, 8.2, -hz - 0.2, 0.2, 8.5, -hz + 0.2, { col: RD, skip: '' });
+      W.emit(F, frame(x, Y0, z, 1, 0)); stats.servers += n;
+    }
+    // antenna masts and light masts between them
+    for (let x = X0; x < X0 + P; x += 9) { const zn = zoneAt(x); if (!isTech(zn) && zn !== 'reactor') continue; const z = rr(ZW + 50, ZO - 20), r = R();
+      if (r < 0.05) { if (place(x, z, 6, 6)) { emitAt(antennaPart(R), x, Y0, z, R() * TAU); stats.antennas++; } }
+      else if (r < 0.1) { if (place(x, z, 3, 6)) mastAt(x, z); } }
+  }
+  // conduit racks along the service roads through the data core and the reactor: posts every 12 m, coolant pipes and cable trays
+  { const CP = conduitPart(12);
+    for (const l of [-150, 150]) for (const sg of [l < 0 ? 1 : -1]) { const z = l + sg * 7.5;   // (the side toward the middle of the floor)
+      for (let x = X0; x < X0 + P; x += 12) { const zn = zoneAt(x); if (!(isTech(zn) || zn === 'reactor')) continue;
+        if (!(dTrack(x, z) > 14 && dTrack(x + 12, z) > 14 && dTrack(x + 6, z) > 14) || inBulk(x, 4) || inBulk(x + 12, 4) || nearSpoke(x, z, 4) || nearSpoke(x + 12, z, 4)) continue;
+        emitAt(CP, x, Y0, z, 0); stats.racks++; } } }
+  // holo signs on emitter pylons beside the road, facing it, every ~150 m (the district's name, sector numbers, arrows)
+  { let last = -1e9;
+    for (let i = iA; i < iA + NL; i += 3) {
+      const s = i * ds; if (s - last < 150 || inBulk(tr.x(s), 30)) continue;
+      const zn = zoneAt(tr.x(s)), kind = zn === 'reactor' ? (R() < 0.5 ? HOLO.reactor : HOLO.cool) : zn === 'dock' ? HOLO.dock : isTech(zn) ? (R() < 0.5 ? HOLO.core : HOLO.sector) : zn === 'glass' ? HOLO.ring : HOLO.sector;
+      if (Math.abs(tr.y(s) - Y0) > 0.3) continue;
+      const side = R() < 0.5 ? -1 : 1, off = railT(s) + 4.6, p = tr.point(s, side * off), h = tr.heading(s), nx = Math.cos(h) * side, nz = -Math.sin(h) * side;
+      if (dTrack(p.x, p.z) < off - 0.5 || nearSpoke(p.x, p.z, 3) || !clear(p.x, p.z, 3)) continue;
+      used.push([p.x, p.z, 3]); faceTo(holoPart(kind, 5.5, 4.6), p.x, Y0, p.z, nx, nz); emitAt(poolPart(7, kind === HOLO.reactor || kind === HOLO.warn ? [0.3, 0.17, 0.04] : kind === HOLO.arrows ? [0.3, 0.06, 0.03] : [0.04, 0.2, 0.28]), p.x, Y0, p.z, 0); stats.holo++; last = s;
+    } }
+  // airlocks in the face of the wall's lowest terrace (every few ribs), lit for the docks
+  { const AL = airlockPart(12, 7.5); for (let k = 2; k < 120; k += 5) { const x = X0 + (k + 0.5) * (P / 120); emitAt(AL, x, Y0, ZW + 14, 0); } }
+  // ---- [ringv2] the user's sci-fi kitbash (low-poly set of the free sci-fi kitbash): fuel cells, coolant pump columns,
+  // machinery units and clamps, scaled up to station size, drawn instanced in painted steel with the hull plating projected
+  // onto them (they carry no UVs). Pump columns stand at the ends of the reactor's coolant lines, cells round its foot.
+  const KIT = { cell: [], pump: [], unit: [], clamp: [] }, KS = { cell: 30, pump: 43, unit: 38, clamp: 38 };
+  const kit = (k, x, z, yaw, f = 1) => KIT[k].push([x, Y0 - 0.05, z, yaw, KS[k] * f]);
+  for (const [x, z, yw] of reactorAt) {
+    for (let k = 0; k < 4; k++) { const a = yw + k * TAU / 4, d = 24 + 23.5; kit('pump', x + Math.cos(a) * d, z + Math.sin(a) * d, -a); }
+    for (let k = 0; k < 4; k++) for (const da of [-0.12, 0.12]) { const a = yw + TAU / 8 + k * TAU / 4 + da, d = 39; kit('cell', x + Math.cos(a) * d, z + Math.sin(a) * d, R() * TAU); }
+  }
+  for (const [x, z] of padAt) { const a = R() * TAU; kit('cell', x + Math.cos(a) * 21.5, z + Math.sin(a) * 21.5, R() * TAU, 0.8); kit('cell', x + Math.cos(a + 0.24) * 21.5, z + Math.sin(a + 0.24) * 21.5, R() * TAU, 0.8); }
+  for (let x = X0; x < X0 + P; x += 11) {
+    const zn = zoneAt(x), z = rr(ZW + 50, ZO - 18), r = R();
+    if (zn === 'reactor' || zn === 'misc') {
+      if (r < 0.05) { if (place(x, z, 5, 5)) kit('unit', x, z, R() * TAU); }
+      else if (r < 0.08) { if (place(x, z, 8, 5)) { const yw = R() * TAU; for (let q = 0; q < 3; q++) kit('pump', x + Math.cos(yw) * (q - 1) * 5, z + Math.sin(yw) * (q - 1) * 5, yw); } }
+      else if (r < 0.11) { if (place(x, z, 8, 5)) for (let q = 0; q < 4; q++) kit('cell', x + (q % 2 - 0.5) * 6.5, z + ((q >> 1) - 0.5) * 6.5, R() * TAU); }
+    } else if (isTech(zn)) {
+      if (r < 0.035) { if (place(x, z, 5, 5)) kit('unit', x, z, R() * TAU); }
+      else if (r < 0.06) { if (place(x, z, 4, 5)) kit('pump', x, z, R() * TAU); }
+    } else if (zn === 'dock' || zn === 'glass') {
+      if (r < 0.04) { if (place(x, z, 4, 5)) kit('clamp', x, z, R() * TAU); }
+      else if (r < 0.07) { if (place(x, z, 6, 5)) for (let q = 0; q < 3; q++) kit('cell', x + (q - 1) * 6, z, R() * TAU, 0.9); }
+    }
+  }
+  { const tm = techM.map, kitMat = (col, rough, metal, uk) => (m) => {
+      m.color = new THREE.Color(col); m.roughness = rough; m.metalness = metal; m.envMapIntensity = 1.1; m.vertexColors = false;
+      chainCompile(m, (sh) => {
+        sh.uniforms.uKitMap = { value: tm }; sh.uniforms.uKS = { value: uk };
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vKP; varying vec3 vKN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvKP = position; vKN = normal;');
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uKitMap; uniform float uKS; varying vec3 vKP; varying vec3 vKN;')
+          .replace('#include <color_fragment>', `#include <color_fragment>
+            { vec3 bw = pow(abs(normalize(vKN)), vec3(4.0)); bw /= (bw.x + bw.y + bw.z + 1e-5);
+              vec3 tc = texture2D(uKitMap, vKP.yz * uKS).rgb * bw.x + texture2D(uKitMap, vKP.xz * uKS).rgb * bw.y + texture2D(uKitMap, vKP.xy * uKS).rgb * bw.z;
+              diffuseColor.rgb *= tc * 1.4; }`);
+      }, 'ringv2kit' + uk);
+    };
+    if (tm) {
+      await ringInstances(level, root, 'kb_cell', KIT.cell, { bucket: 600, mat: kitMat(0xd9dbe0, 0.42, 0.35, 7.5) });
+      await ringInstances(level, root, 'kb_pump', KIT.pump, { bucket: 600, mat: kitMat(0x7a8088, 0.38, 0.75, 10) });
+      await ringInstances(level, root, 'kb_unit', KIT.unit, { bucket: 600, mat: kitMat(0xc2c6cc, 0.45, 0.45, 9) });
+      await ringInstances(level, root, 'kb_clamp', KIT.clamp, { bucket: 600, mat: kitMat(0xc9a227, 0.5, 0.3, 9) });
+    }
+    stats.kit = { cell: KIT.cell.length, pump: KIT.pump.length, unit: KIT.unit.length, clamp: KIT.clamp.length }; }
+  level.ringTech = stats;
+  // ---------------------------------------------------------------- [ringv2] the road's own edge: the old ring's trench kit
+  // Back from the first ring: trench walls (hull modules with neon bars, pipe runs, louvred vents, section numbers) on the
+  // outside of the corners and down the docking trench off the grid, chevron screens on the outside of the hard corners,
+  // numbered gantries over the straights, pipe bridges over the reactor's road, amber floor lights on the way into corners.
+  // All of it stands behind the barrier (the walls' foot 1.7 m behind the rail line, gantry legs 1.15 m): the rails are the
+  // colliders, nothing here reaches into the corridor.
+  {
+    const HT = 10.5, HM = 6.5, D = 3.2, nS = tr.n, lapL = tr.lapLength;
+    const home = (i) => iA + ((((i - iA) % NL) + NL) % NL), idx = (s) => Math.round(s / ds);
+    const offAt = (s) => railT(s) + 1.7, flat = (s) => Math.abs(tr.y(s) - Y0) < 0.25;
+    const turn = new Int8Array(nS), sharp = new Uint8Array(nS), corners = [], seen = new Set();
+    for (const c of road.corners || []) {
+      if (c.angle > 0.55) for (let i = c.i0 - 3; i <= c.i1 + 3; i++) { const j = home(i); turn[j] = c.dir === 'R' ? 1 : -1; sharp[j] = c.angle > 1.2 ? 1 : 0; }
+      const a = home(c.apex); if (seen.has(a)) continue; seen.add(a); corners.push(c);
+    }
+    const nearLine = (s, m) => { const d = ((s - sLine) % lapL + lapL) % lapL; return d < m || lapL - d < m; };
+    // which wall each side gets per 2 m sample: 0 none, 2 mid wall, 3 trench wall
+    const want = (i, side) => {
+      const s = i * ds, x = tr.x(s);
+      if (nearLine(s, 70) || !flat(s) || inBulk(x, 12)) return 0;                        // the grid, the lap board, the raised deck, the bulkheads
+      if (turn[i] === side) return 0;                                                       // the inside of a corner stays open: you see across it
+      if (turn[i] === -side) return sharp[i] ? 3 : 2;                                       // the outside of a corner: the wall that carries the arrows
+      const dn = zoneAt(x), k = hash(Math.floor((s - sLine) / 48) * 2 + (side > 0 ? 1 : 0));
+      if (dn === 'misc' && lapF(s) < 0.06 * lapL) return 3;                                       // the docking trench off the grid: walled in on both sides
+      if (dn === 'reactor') return k < 0.45 ? 3 : k < 0.7 ? 2 : 0;
+      if (dn === 'misc') return k < 0.3 ? 2 : 0;
+      return 0;
+    };
+    const typ = [new Int8Array(nS), new Int8Array(nS)];
+    for (let sd = 0; sd < 2; sd++) {
+      const side = sd ? 1 : -1, T = typ[sd];
+      for (let i = iA; i < iA + NL; i++) {
+        const s = i * ds, off = offAt(s); let w = want(i, side); if (!w) continue;
+        const p = tr.point(s, side * (off + D)), q = tr.point(s, side * (off + 0.2));
+        if (dTrack(p.x, p.z) < off + D - 0.7 || dTrack(q.x, q.z) < off - 0.2 || nearSpoke(p.x, p.z, 2)) w = 0;
+        T[i] = w;
+      }
+      for (let i = iA; i < iA + NL;) { let j = i; while (j < iA + NL && T[j] === T[i]) j++; if (T[i] && j - i < 6) for (let k = i; k < j; k++) T[k] = 0; i = j; }
+    }
+    const wallP = { 3: [0, 1, 2, 3].map((v) => wallPart(HT, v, R)), 2: [0, 1, 2, 3].map((v) => wallPart(HM, v, R)) };
+    const buttP = { 3: [buttressPart(HT, D, 0), buttressPart(HT, D, 1)], 2: [buttressPart(HM, D, 0), buttressPart(HM, D, 1)] }, pylP = { 3: pylonPart(HT, D), 2: pylonPart(HM, D) };
+    const pentP = [0, 1, 2].map(() => penthousePart(HT, R)), barsP = { cy: barsPart(CY), rd: barsPart(RD) };
+    const digP = [2.0, 1.3].map((dh) => Array.from({ length: 16 }, (_, n) => new Part().digit(n, 0, 0, dh * 0.5, dh, 0)));
+    let nMod = 0; const poolCy = poolPart(3.2, [0.03, 0.15, 0.21]), poolRd = poolPart(3.2, [0.25, 0.03, 0.02]);
+    const buildRun = (side, type, sa, sb) => {
+      const pts = []; let len = 0;
+      for (let s = sa; ; s += 1) { const ss = Math.min(s, sb), p = tr.point(ss, side * offAt(ss)); if (pts.length) len += Math.hypot(p.x - pts[pts.length - 1].x, p.z - pts[pts.length - 1].z); pts.push({ x: p.x, z: p.z, l: len, s: ss }); if (ss >= sb) break; }
+      if (len < 6) return;
+      const n = Math.max(1, Math.round(len / 6)), ml = len / n, Q = []; let k = 0;
+      for (let m = 0; m <= n; m++) { const l = m * ml; while (k < pts.length - 2 && pts[k + 1].l < l) k++; const a = pts[k], b = pts[k + 1], f = Math.min(1, Math.max(0, (l - a.l) / Math.max(1e-6, b.l - a.l))); Q.push({ x: a.x + (b.x - a.x) * f, z: a.z + (b.z - a.z) * f, s: a.s + (b.s - a.s) * f }); }
+      const y = Y0 - 0.08, dirs = [], runPaint = pick(hash(sa * 0.013 + side), ['white', 'slate', 'white', 'graphite', 'steel']);
+      for (let m = 0; m < n; m++) {
+        let a = Q[m], b = Q[m + 1]; const sm = (a.s + b.s) / 2, i = home(idx(sm)); if (side > 0) [a, b] = [b, a];
+        const dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l, M = frame(a.x, y, a.z, ux, uz, l / 6);
+        dirs.push([ux, uz]); nMod++;
+        const red = turn[i] === -side, H = type === 3 ? HT : HM, seg = Math.floor((sm - sLine) / 48) * 2 + (side > 0 ? 1 : 0);
+        const v = zoneAt(a.x) === 'reactor' ? (hash(seg + m * 0.61) < 0.75 ? 0 : 3) : Math.floor(hash(seg * 3.7 + m * 0.37 + 5) * 4);
+        W.emit(wallP[type][v], M, { uo: Math.floor(R() * 8) / 8, vo: Math.floor(R() * 4) / 4, tint: 0.93 + R() * 0.12, paint: runPaint });
+        W.emit(barsP[red ? 'rd' : 'cy'], M);
+        if (m % 2 === 0) W.emit(red ? poolRd : poolCy, frame(a.x + ux * l / 2 - uz * 0.2, y + 0.08, a.z + uz * l / 2 + ux * 0.2, 1, 0));   // [ringv3] the neon's spill on the floor at the wall's foot
+        if (v === 2) {   // section number: counts up round the lap, 120 m to a section
+          const num = 1 + Math.floor(lapF(sm) / 120) % 99, kk = type === 3 ? 0 : 1, dh = kk ? 1.3 : 2.0, dy = kk ? 4.3 : 5.4;
+          for (const [dg, lx] of [[Math.floor(num / 10), 1.5], [num % 10, 1.5 + dh * 0.52]]) W.emit(digP[kk][dg], frame(a.x + ux * lx * l / 6 - uz * -0.79, y + dy, a.z + uz * lx * l / 6 + ux * -0.79, ux, uz));
         }
-        if (ax === 'z') { L.cbox('hull', -len / 2 - 0.2, H - 1.5, s * hz - 0.3, len / 2 + 0.2, H + 0.3, s * hz + 0.3, 0.08, { col: tone(0.82), t: 3 }); L.box('dark', -len / 2, 0, s * hz - 0.2, len / 2, 0.3, s * hz + 0.2, { col: tone(0.22) }); }
-        else { L.cbox('hull', s * hx - 0.3, H - 1.5, -len / 2 - 0.2, s * hx + 0.3, H + 0.3, len / 2 + 0.2, 0.08, { col: tone(0.82), t: 3 }); L.box('dark', s * hx - 0.2, 0, -len / 2, s * hx + 0.2, 0.3, len / 2, { col: tone(0.22) }); }
-      };
-      face('z', 1, 2 * hx); face('z', -1, 2 * hx); face('x', 1, 2 * hz); face('x', -1, 2 * hz);
-      // roof ring over the bays (meets the tower's own facade)
-      L.box('hull', -hx, H + 0.3, T.fd / 2 - 0.4, hx, H + 0.55, hz + 0.3, { col: tone(0.7), skip: '-y' }); L.box('hull', -hx, H + 0.3, -hz - 0.3, hx, H + 0.55, -T.fd / 2 + 0.4, { col: tone(0.7), skip: '-y' });
-      L.box('hull', T.fw / 2 - 0.4, H + 0.3, -hz, hx + 0.3, H + 0.55, hz, { col: tone(0.7), skip: '-y' }); L.box('hull', -hx - 0.3, H + 0.3, -hz, -T.fw / 2 + 0.4, H + 0.55, hz, { col: tone(0.7), skip: '-y' });
-      // entrance canopy toward the street: a thin slab on two posts, downlights under it, a lit sign band on its edge
-      const cw = Math.min(16, T.fw * 0.42), z0 = fz * hz, z1 = fz * (hz + 4.2);
-      L.cbox('hull', -cw / 2, 4.3, Math.min(z0, z1), cw / 2, 4.62, Math.max(z0, z1), 0.06, { col: tone(0.88), skip: '' });
-      for (let x = -cw / 2 + 1; x < cw / 2 - 0.5; x += 2) L.box('glow', x - 0.25, 4.27, (z0 + z1) / 2 - 0.25, x + 0.25, 4.3, (z0 + z1) / 2 + 0.25, { col: WH, skip: '+y' });
-      L.box('glow', -cw / 2 + 0.4, 4.36, z1 + fz * 0.01 - 0.03, cw / 2 - 0.4, 4.56, z1 + fz * 0.01 + 0.03, { col: R5() < 0.5 ? CY : AM, skip: '' });
-      for (const sx of [-1, 1]) L.box('dark', sx * (cw / 2 - 0.6) - 0.12, 0, z1 - fz * 0.5 - 0.12, sx * (cw / 2 - 0.6) + 0.12, 4.3, z1 - fz * 0.5 + 0.12, { col: tone(0.3) });
-      // a cafe terrace at one front corner: tables under umbrellas
-      const tx = (R5() < 0.5 ? -1 : 1) * (T.fw / 2 - 4), umb = [[0.85, 0.82, 0.74], [0.55, 0.12, 0.1], [0.2, 0.32, 0.4], [0.9, 0.9, 0.88]][R5() * 4 | 0];
-      for (let k = 0; k < 3; k++) { const ux = tx + (k - 1) * 4.2, uz = fz * (hz + 2.6 + (k & 1) * 2.4); L.tube('dark', [ux, 0, uz], [ux, 2.5, uz], 0.04, { m: 4 }); L.tube('plain', [ux, 2.05, uz], [ux, 2.6, uz], 1.5, { r1: 0.05, m: 8, col: umb }); L.tube('dark', [ux, 0.72, uz], [ux, 0.76, uz], 0.45, { m: 8, cap: 1, col: tone(0.35) }); }
-      // low hedges along the forecourt's sides
-      for (const sx of [-1, 1]) L.cbox('hedge', sx * (T.fw / 2 + FC - 1.6) - 0.5, -0.1, -T.fd / 2 - 2, sx * (T.fw / 2 + FC - 1.6) + 0.5, 1.0, T.fd / 2 + 2, 0.3, { col: [0.62, 0.78, 0.55], t: 2 });
-      W.emit(L, frame(T.x, Y0, T.z, 1, 0));
-      // planters and bollards on the street edge (the door gap left open), litter bins by the door
-      const ez = T.z + fz * (T.fd / 2 + FC - 0.8);
-      for (let x = T.x - T.fw / 2 - FC + 2; x < T.x + T.fw / 2 + FC - 1; x += 4.5) { if (Math.abs(x - T.x) < cw / 2 + 1) continue; planters.push([x, Y0 - 0.1, ez, 0, 1.7]); }
-      for (let x = T.x - T.fw / 2 - FC + 1; x < T.x + T.fw / 2 + FC; x += 2.4) bollards.push([x, Y0 - 0.1, T.z + fz * (T.fd / 2 + FC + 0.3), 0, 1]);
-      for (const sx of [-1, 1]) bins.push([T.x + sx * (cw / 2 + 1.2), Y0 - 0.1, T.z + fz * (hz + 1.2), 0, 1]);
-    }
-    // ---- path ribbons (gravel, a darker edge), paved promenades; lamps and benches along them
-    for (const pa of paths) {
-      const n = pa.pts.length, hw = pa.w / 2, cs = [-hw - 0.25, -hw + 0.1, hw - 0.1, hw + 0.25];
-      const g = gridGeo(n - 1, 3, (u, v, i, j) => {
-        const p = pa.pts[i], q = pa.pts[Math.min(n - 1, i + 1)], o = pa.pts[Math.max(0, i - 1)], dx = q[0] - o[0], dz = q[1] - o[1], dl = Math.hypot(dx, dz) || 1, nx = -dz / dl, nz = dx / dl, t = cs[j], ed = j === 0 || j === 3;
-        const k = ed ? 0.62 : 0.95;
-        return [p[0] + nx * t, Y0 - 0.1, p[1] + nz * t, 0, 1, 0, i * 3 / 3, t / 3, k, k * 0.98, k * 0.94];
-      });
-      add(g, pa.pave ? paveM : pathM, pa.pave ? 'ring:promenade' : 'ring:path');
-      const win = pa.pave && pa.pts[0][1] > 0, step = pa.pave ? 10 : 9;
-      for (let i = 4, side = 1; i < n - 4; i += step, side = -side) {
-        const p = pa.pts[i], q = pa.pts[i + 1], dx = q[0] - p[0], dz = q[1] - p[1], dl = Math.hypot(dx, dz) || 1, nx = -dz / dl * side, nz = dx / dl * side;
-        if (pa.pave) parkLamps.push([p[0], p[1] + (win ? -hw - 0.6 : hw + 0.6)]);
-        else parkLamps.push([p[0] + nx * (hw + 0.7), p[1] + nz * (hw + 0.7)]);
-        const b = pa.pts[Math.min(n - 1, i + (step >> 1))];
-        if (win) parkBenches.push([b[0], Y0 - 0.1, b[1] + hw - 0.9, Math.PI / 2, 1]);                         // benches facing the window
-        else if (R5() < (pa.pave ? 0.5 : 0.45)) parkBenches.push([b[0] - nx * (hw + 0.9), Y0 - 0.1, b[1] - nz * (hw + 0.9), Math.atan2(dx, dz), 1]);
+        if (!lite && type === 3 && !turn[i] && hash(seg * 1.3 + 9) < 0.4) W.emit(pentP[m % 3], M, { uo: R(), tint: 0.9 + R() * 0.15 });
       }
-      if (pa.pave && pa.pts[0][1] > 0) {   // the window promenade: a clipped hedge between it and the lawn
-        const Hd = new Part(), x0 = pa.pts[0][0], z0 = pa.pts[0][1], x1 = pa.pts[n - 1][0];
-        for (let x = 0; x < x1 - x0 - 6; x += 14) Hd.cbox('hedge', x, -0.1, -hw - 2.1, x + 11, 1.25, -hw - 1.1, 0.3, { col: [0.6, 0.76, 0.52], t: 2 });
-        W.emit(Hd, frame(x0, Y0, z0, 1, 0));
-      }
-    }
-    // ---- fountain plazas: paved round, a stone basin with a two-tier fountain, flower beds round the rim, benches
-    const UPN = [0, 1, 0], FLW = [[0.85, 0.12, 0.14], [0.95, 0.75, 0.15], [0.92, 0.9, 0.86], [0.62, 0.25, 0.7], [0.95, 0.45, 0.6], [0.95, 0.5, 0.12]];
-    const bed = (B, cx, cz, a0, a1, r0, r1) => {   // an annular flower bed: dark soil, raised edge, a carpet of blooms
-      const n = Math.max(4, Math.round((a1 - a0) * (r0 + r1) / 2 / 1.2));
-      for (let k = 0; k < n; k++) { const a = a0 + (a1 - a0) * (k + 0.5) / n, da = (a1 - a0) / n / 2, rm = (r0 + r1) / 2, c = Math.cos(a), s = Math.sin(a);
-        B.quad('plain', [cx + Math.cos(a - da) * r0, 0.06, cz + Math.sin(a - da) * r0], [cx + Math.cos(a + da) * r0, 0.06, cz + Math.sin(a + da) * r0], [cx + Math.cos(a + da) * r1, 0.06, cz + Math.sin(a + da) * r1], [cx + Math.cos(a - da) * r1, 0.06, cz + Math.sin(a - da) * r1], { out: [0, 1, 0], col: [0.16, 0.11, 0.08] });
-        B.box('hull', cx + c * r1 - 0.3, -0.1, cz + s * r1 - 0.3, cx + c * r1 + 0.3, 0.14, cz + s * r1 + 0.3, { col: tone(0.75), skip: '-y' });
-        for (let m = 0; m < 6; m++) { const rr2 = r0 + 0.3 + (r1 - r0 - 0.6) * R5(), aa = a + (R5() - 0.5) * da * 2, fx = cx + Math.cos(aa) * rr2, fz2 = cz + Math.sin(aa) * rr2, col = R5() < 0.3 ? [0.18, 0.4, 0.12] : FLW[(k / 3 | 0) % FLW.length], sz = 0.22 + R5() * 0.16;
-          B.box('plain', fx - sz, 0.1, fz2 - sz, fx + sz, 0.28 + R5() * 0.2, fz2 + sz, { col, skip: '-y' }); }
+      for (let m = 0; m <= n; m++) {
+        const a = dirs[Math.max(0, m - 1)], b = dirs[Math.min(n - 1, m)]; let ux = a[0] + b[0], uz = a[1] + b[1]; const l = Math.hypot(ux, uz) || 1; ux /= l; uz /= l;
+        const p = Q[m], end = m === 0 || m === n;
+        W.emit(end ? pylP[type] : buttP[type][m % 2], frame(p.x, y, p.z, ux, uz), { uo: R(), vo: R(), tint: 0.95 + R() * 0.1 });
       }
     };
-    for (const [x, z, r] of plazas) {
-      const F = new Part(), nr = 40;
-      for (let k = 0; k < nr; k++) { const a0 = k * TAU / nr, a1 = (k + 1) * TAU / nr; F.tri('pave', [0, -0.085, 0], [Math.cos(a0) * r, -0.085, Math.sin(a0) * r], [Math.cos(a1) * r, -0.085, Math.sin(a1) * r], { col: [0.94, 0.92, 0.88], t: 3 }, UPN, UPN, UPN); }
-      for (let k = 0; k < 24; k++) { const a = k * TAU / 24, c = Math.cos(a), s = Math.sin(a), rb = 6.4; F.cbox('hull', c * rb - 1.0, -0.1, s * rb - 1.0, c * rb + 1.0, 0.6, s * rb + 1.0, 0.12, { col: tone(0.86), t: 2 }); }
-      for (let k = 0; k < 24; k++) { const a0 = k * TAU / 24, a1 = (k + 1) * TAU / 24; F.tri('water', [0, 0.42, 0], [Math.cos(a0) * 6.2, 0.42, Math.sin(a0) * 6.2], [Math.cos(a1) * 6.2, 0.42, Math.sin(a1) * 6.2], {}, UPN, UPN, UPN); }
-      F.tube('hull', [0, 0, 0], [0, 1.6, 0], 0.7, { m: 12, col: tone(0.84) }); F.tube('hull', [0, 1.6, 0], [0, 1.85, 0], 2.3, { r1: 2.4, m: 16, cap: 3, col: tone(0.86) }); F.tube('hull', [0, 1.85, 0], [0, 3.1, 0], 0.35, { m: 10, col: tone(0.84) }); F.tube('hull', [0, 3.1, 0], [0, 3.3, 0], 1.1, { m: 12, cap: 3, col: tone(0.86) });
-      F.tube('glow', [0, 3.3, 0], [0, 4.6, 0], 0.16, { r1: 0.04, m: 6, col: [1.3, 1.45, 1.6] });
-      for (let k = 0; k < 4; k++) { const a = k * TAU / 4 + 0.4; bed(F, 0, 0, a, a + TAU / 4 - 0.8, r + 0.6, r + 3.4); }
-      W.emit(F, frame(x, Y0, z, 1, 0));
-      for (let k = 0; k < 6; k++) { const a = k * TAU / 6 + 0.2; parkBenches.push([x + Math.cos(a) * (r - 2.2), Y0 - 0.1, z + Math.sin(a) * (r - 2.2), -a, 1]); }
-      for (let k = 0; k < 4; k++) { const a = k * TAU / 4 + 1.2; parkLamps.push([x + Math.cos(a) * (r - 0.8), z + Math.sin(a) * (r - 0.8)]); }
+    for (let sd = 0; sd < 2; sd++) {
+      const T = typ[sd];
+      for (let i = iA; i < iA + NL;) { const t0 = T[i]; let j = i; while (j < iA + NL && T[j] === t0) j++; if (t0 > 0) buildRun(sd ? 1 : -1, t0, i * ds - 1, (j - 1) * ds + 1); i = j; }
     }
-    // flower beds along the paths (long kidney beds beside them) and at the cross paths' ends
-    for (const pa of paths) if (!pa.pave) for (let i = 12; i < pa.pts.length - 12; i += 26 + (R5() * 18 | 0)) {
-      const p = pa.pts[i], q = pa.pts[i + 1], dx = q[0] - p[0], dz = q[1] - p[1], dl = Math.hypot(dx, dz) || 1, sd = R5() < 0.5 ? -1 : 1, off = pa.w / 2 + 4.2;
-      const cx = p[0] - dz / dl * off * sd, cz = p[1] + dx / dl * off * sd; if (!okRoad(cx, cz, 14) || inRect(cx, cz, 4)) continue;
-      const B = new Part(), a = Math.atan2(dz, dx) + (sd > 0 ? Math.PI / 2 : -Math.PI / 2); bed(B, 0, 0, a - 0.55, a + 0.55, 1.2, 4.4); W.emit(B, frame(cx - Math.cos(a) * 2.8, Y0, cz - Math.sin(a) * 2.8, 1, 0));
-    }
-    for (const pa of paths) if (!pa.pave) for (const e of [0, pa.pts.length - 1]) { const [x, z] = pa.pts[e]; if (okRoad(x, z, 18) && !inRect(x, z, 6)) { const B = new Part(), sg = e ? 1 : -1; bed(B, 0, 0, -1.1, 1.1, 3.2, 6.4); bed(B, 0, 0, Math.PI - 1.1, Math.PI + 1.1, 3.2, 6.4); W.emit(B, frame(x, Y0, z, 1, 0)); } }
-    // ponds: still water, a stone edge, reeds and shrubs round the bank
-    for (const [x, z, rad] of ponds) {
-      const sh2 = (a) => rad * (1 + 0.14 * Math.sin(a * 3 + x) + 0.07 * Math.sin(a * 5 + z));
-      add(gridGeo(36, 1, (u, v) => { const a = u * TAU, r = v * sh2(a); return [x + Math.cos(a) * r, Y0 - 0.1, z + Math.sin(a) * r, 0, 1, 0, u, v, 1, 1, 1]; }), water, 'ring:pond');
-      const K = new Part(); for (let q = 0; q < 36; q++) { const a = q * TAU / 36, r = sh2(a) + 0.5; K.cbox('hull', Math.cos(a) * r - 1.2, -0.2, Math.sin(a) * r - 1.2, Math.cos(a) * r + 1.2, 0.22, Math.sin(a) * r + 1.2, 0.15, { col: tone(0.7 + 0.08 * hash(q + x)), t: 3 }); }
-      W.emit(K, frame(x, Y0, z, 1, 0));
-      for (let q = 0; q < 16; q++) { const a = q * TAU / 16 + R5() * 0.3, r = sh2(a) + 2.6 + R5() * 2; parkShrubs.push([R5() < 0.55 ? 'fern' : 'bush', x + Math.cos(a) * r, z + Math.sin(a) * r, R5() * TAU, R5() < 0.55 ? r5(2.6, 4) : r5(1.2, 2)]); }
-    }
-    // ---- planting and furniture through the scatter / instancing paths
-    let nt = 0;
-    for (const [name, x, z, yaw, sc] of parkTrees) { tr.project(x, z, -1, _pr); if (await put(name, _pr.s, x, z, yaw, sc, { y: Y0 - 0.12 + HM(x, z), range: 480, back: 240, clear: 1, lodDist: 120 })) nt++; }
-    for (const [name, x, z, yaw, sc] of parkShrubs) { tr.project(x, z, -1, _pr); await put(name, _pr.s, x, z, yaw, sc, { y: Y0 - 0.12 + HM(x, z), range: 260, back: 130, clear: 1, cast: false }); }
-    for (const [x, z] of parkLamps) lampSpots.push([x, z]);
-    const byKind = {}; for (const T of parkTowers) (byKind[T.name] || (byKind[T.name] = [])).push([T.x, Y0 - 0.1, T.z, T.yaw, 1]);
-    for (const name in byKind) await instProp(level, A, name, byKind[name], { glow: 0.09, glowColor: 0xffd8b0 });
-    await instProp(level, A, 'lamp_arm', streetLamps, { chunk: true, far: 700, cast: false });
-    await instProp(level, A, 'fu_planter', planters, { chunk: true, far: 300, cast: false });
-    await instProp(level, A, 'bollard_steel', bollards, { chunk: true, far: 160, cast: false });
-    await instProp(level, A, 'fu_trashcan', bins, { chunk: true, far: 160, cast: false });
-    level.ringTowers = parkTowers.length; level.ringPark = { trees: nt, shrubs: parkShrubs.length, paths: paths.length, plazas: plazas.length, ponds: ponds.length, groves: groves.length, mounds: mounds.length };
-  }
-  // the trees out on the glass mile (the park plants its own above)
-  const trees = thin(treeSpots.filter(([x]) => !isPark(x)), 11);
-  { const mix = [['oak_big', 3, 1.1, 1.6], ['oak', 2, 1.0, 1.5], ['city_oak_b', 1.4, 1.2, 1.6], ['birch_autumn', 1, 1.0, 1.4], ['pine_a', 0.5, 0.8, 1.1]], tot = mix.reduce((a, m) => a + m[1], 0);
-    let n = 0; for (const [x, z] of trees.slice(0, lite ? 120 : 300)) {
-      let r = R() * tot, m = mix[0]; for (const q of mix) { r -= q[1]; if (r <= 0) { m = q; break; } }
-      tr.project(x, z, -1, _pr); if (await put(m[0], _pr.s, x, z, R() * TAU, rr(m[2], m[3]), { y: Y0 - 0.1, range: 480, back: 240, clear: 1, lodDist: 120 })) n++;
-      for (let k = 0, nb = R() < 0.5 ? 0 : 1 + (R() * 3 | 0); k < nb; k++) { const a = R() * TAU, d = 4 + R() * 4; await put(R() < 0.7 ? 'bush' : 'flower_bush', _pr.s, x + Math.cos(a) * d, z + Math.sin(a) * d, R() * TAU, rr(1.4, 2.4), { y: Y0 - 0.1, range: 250, back: 120, clear: 1, cast: false }); }
-    }
-    level.ringTrees = n + level.ringPark.trees; }
-  // [ring5] the docks: a dense container terminal packed along the road. Blocks of stacked boxes (5 bays x 6 rows, one to
-  // five high, a ragged skyline) on a regular grid with painted slot lines, block numbers and lane markings, rubber-tyred
-  // gantries over every other block, light masts with lamp heads and pools of light at the lane crossings, a rail spur and a
-  // pipe rack along the wall side, rooftop vent units and floor grilles; the ships' berths keep a lit apron clear round them.
-  // Everything keeps 12 m or more from the road's centre line (behind its barriers).
-  {
-    let seed = 0x0d0c45;
-    const R6 = () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-    const sp = zones.dock || [sLine + 300, sLine + 1300];
-    let xa = 1e9, xb = -1e9; for (let s = sp[0]; s <= sp[1]; s += 10) { const x = tr.x(s); xa = Math.min(xa, x); xb = Math.max(xb, x); }
-    xa -= 60; xb += 40;
-    const wrapD = (dx) => ((dx % P) + P * 1.5) % P - P / 2;
-    const okR = (x, z, need) => dTrack(x, z) > need && !inBulk(x, 8) && !nearSpoke(x, z, 6) && !isPark(x);
-    const nearShip = (x, z, pad) => shipList.some((S) => Math.abs(wrapD(x - S[0])) < 66 + pad && Math.abs(z - S[2]) < 9 + pad);
-    const BX = 5, BR = 6, BL = BX * 6.4, BW = BR * 2.6, PX = BL + 9, PZ = BW + 13;   // block: 5 bays of 6.4 m along x, 6 rows of 2.6 m across
-    const near = [], far = [], rtg2 = [], masts = [], blocks = [];
-    const paint = (k) => ({ col: k, skip: '-y-x+x-z+z' });
-    for (let zc = ZW + 70; zc < ZO - 50; zc += PZ) for (let xc = xa + BL / 2; xc < xb; xc += PX) {
-      const cs = [[xc - BL / 2 - 2, zc - BW / 2 - 2], [xc + BL / 2 + 2, zc - BW / 2 - 2], [xc - BL / 2 - 2, zc + BW / 2 + 2], [xc + BL / 2 + 2, zc + BW / 2 + 2], [xc, zc]];
-      if (!cs.every(([x, z]) => okR(x, z, 12)) || nearShip(xc, zc, BW / 2 + 12)) continue;
-      { let ok = true; for (let x = xc - BL / 2 - 2; x <= xc + BL / 2 + 2 && ok; x += 4) for (let z = zc - BW / 2 - 2; z <= zc + BW / 2 + 2; z += 4) if (dTrack(x, z) < 10) { ok = false; break; } if (!ok) continue; }
-      const dmin = Math.min(...cs.map(([x, z]) => dTrack(x, z)));
-      if (dmin > 175 && R6() < 0.75) continue;                                                     // dense along the road, thinning out away from it
-      blocks.push([xc, zc]);
-      const fill = 0.55 + 0.4 * R6(), tall = 1 + (R6() * 4.2 | 0);
-      for (let b = 0; b < BX; b++) for (let r = 0; r < BR; r++) {
-        if (R6() > fill + 0.3) continue;
-        const nt = Math.max(1, Math.min(5, tall + (R6() * 3 | 0) - 1)), x = xc - BL / 2 + 3.2 + b * 6.4, z = zc - BW / 2 + 1.3 + r * 2.6;
-        for (let t = 0; t < nt; t++) (dmin < 45 ? near : far).push([x, Y0 - 0.12 + t * 2.6, z, Math.PI / 2 + (R6() < 0.5 ? 0 : Math.PI), 1]);
+    // chevron screens on the outside of the corners (on the wall where there is one, on posts where there is not)
+    const boardP = { w0: boardPart(false, false), w1: boardPart(true, false), p0: boardPart(false, true), p1: boardPart(true, true) };
+    let nB = 0;
+    for (const c of corners) {
+      if (c.angle < 0.9) continue;
+      const side = c.dir === 'R' ? -1 : 1, sd = side > 0 ? 1 : 0, nb = c.angle > 2 ? 4 : c.angle > 1.3 ? 3 : 2;
+      for (let k = 0; k < nb; k++) {
+        const i = home(Math.round(c.i0 + (c.i1 - c.i0) * (0.16 + 0.68 * k / Math.max(1, nb - 1)))), s = i * ds; if (!flat(s) || inBulk(tr.x(s), 6)) continue;
+        const off = offAt(s), wall = typ[sd][i] >= 2;
+        const p = tr.point(s, side * (off + (wall ? 0.2 : 0.25))), h = tr.heading(s); if (dTrack(p.x, p.z) < off - 0.2 || nearSpoke(p.x, p.z, 1)) continue;
+        const ux = side > 0 ? -Math.sin(h) : Math.sin(h), uz = side > 0 ? -Math.cos(h) : Math.cos(h);
+        W.emit(boardP[(wall ? 'w' : 'p') + (side > 0 ? 1 : 0)], frame(p.x, wall ? Y0 - 0.08 + (typ[sd][i] === 3 ? 5.75 : HM + 0.1) : Y0 - 0.08, p.z, ux, uz)); nB++;
       }
-      if (blocks.length % 2 === 0) rtg2.push([xc + (R6() - 0.5) * BL * 0.6, Y0 - 0.1, zc, Math.PI / 2, 1.3]);
-      // painted slot lines, the block's number, a lane edge line and a dashed lane centre line
-      const M = new Part(), W2 = [0.82, 0.82, 0.78], YL = [0.78, 0.6, 0.12];
-      for (let r = 0; r <= BR; r++) { const z = -BW / 2 + r * 2.6; M.box('plain', -BL / 2, -0.115, z - 0.06, BL / 2, -0.11, z + 0.06, paint(W2)); }
-      for (let b = 0; b <= BX; b++) { const x = -BL / 2 + b * 6.4; M.box('plain', x - 0.06, -0.115, -BW / 2, x + 0.06, -0.11, BW / 2, paint(W2)); }
-      for (const sz of [-1, 1]) M.box('plain', -BL / 2 - 3, -0.115, sz * (BW / 2 + 1.2) - 0.1, BL / 2 + 3, -0.11, sz * (BW / 2 + 1.2) + 0.1, paint(YL));
-      for (let x = -BL / 2 - 4; x < BL / 2 + 4; x += 6) M.box('plain', x, -0.115, BW / 2 + 6.4, x + 3, -0.11, BW / 2 + 6.6, paint(YL));
-      const num = blocks.length; for (let d = 0, nn = String(num).padStart(2, '0'); d < 2; d++) { const n = +nn[d], u0 = (n % 16) / 16 + 0.004, u1 = (n % 16 + 1) / 16 - 0.004, x0 = -BL / 2 - 2.6, z0 = -2.2 + d * 2.2; M.decal('dig', [x0, -0.105, z0 + 2], [x0, -0.105, z0], [x0 - 2.2, -0.105, z0], [x0 - 2.2, -0.105, z0 + 2], u0, u1, [0, 1, 0]); }
-      M.decal('haz', [-BL / 2 - 0.6, -0.105, -BW / 2], [-BL / 2 - 0.6, -0.105, BW / 2], [-BL / 2 - 1.6, -0.105, BW / 2], [-BL / 2 - 1.6, -0.105, -BW / 2], 0, BW / 3, [0, 1, 0]);
-      // amber floor lights along the lane, a floor grille, a vent unit at one block end
-      for (let x = -BL / 2; x <= BL / 2; x += 8) M.box('glow', x - 0.45, -0.11, -BW / 2 - 3.3, x + 0.45, -0.1, -BW / 2 - 3.15, { col: AM, skip: '-y' });
-      M.decal('louv', [BL / 2 + 1, -0.105, -1.2], [BL / 2 + 1, -0.105, 1.2], [BL / 2 + 2.4, -0.105, 1.2], [BL / 2 + 2.4, -0.105, -1.2], 0, 1, [0, 1, 0]);
-      if (R6() < 0.5) { const vx = BL / 2 + 4.5, vz = (R6() - 0.5) * BW * 0.6; M.cbox('dark', vx - 1.4, 0, vz - 1.4, vx + 1.4, 2.2, vz + 1.4, 0.1, { col: tone(0.55) }); M.decal('louv', [vx + 1.41, 0.3, vz - 1.1], [vx + 1.41, 0.3, vz + 1.1], [vx + 1.41, 1.9, vz + 1.1], [vx + 1.41, 1.9, vz - 1.1], 0, 1, [1, 0, 0]); M.tube('dark', [vx, 2.2, vz], [vx, 2.6, vz], 1.0, { m: 10, cap: 1, col: tone(0.4) }); M.box('glow', vx - 0.6, 2.62, vz - 0.05, vx + 0.6, 2.64, vz + 0.05, { col: [0.6, 0.6, 0.6], skip: '-y' }); }
-      W.emit(M, frame(xc, Y0, zc, 1, 0));
-      if (blocks.length % 3 === 1) masts.push([xc + BL / 2 + 4.5, zc - BW / 2 - 6.5]);
+      for (let k = 1; k <= 11; k++) for (const sgn of [-1, 1]) {   // amber floor lights on the way in
+        const j = home(c.i0 - Math.round(k * 3 / ds)), s = j * ds, p = tr.point(s, sgn * (tr.val('rw', s) - 0.3)), h = tr.heading(s);
+        W.emit(floorLightPart(AM), frame(p.x, tr.y(s) + 0.012, p.z, Math.sin(h), Math.cos(h)));
+      }
     }
-    // light masts at the lane crossings and round each ship's berth: lamp heads and a soft pool of light under them
-    for (const S of shipList) for (const dx of [-46, 0, 46]) for (const sz of [-1, 1]) { const x = S[0] + dx, z = S[2] + sz * 17; if (okR(x, z, 10)) masts.push([x, z]); }
-    const MH = new Part(); for (const sx of [-1, 1]) { MH.box('glow', sx * 1.05 - 0.55, 17.1, -0.42, sx * 1.05 + 0.55, 17.75, 0.42, { col: [3.2, 2.9, 2.4], skip: '+y' }); }
-    for (const [x, z] of masts) { emitAt(MH, x, Y0, z, 0); emitAt(poolPart(16, [0.22, 0.19, 0.14]), x, Y0, z, 0); }
-    // apron round each ship: a lit cradle edge, bollards' line and a fuel line on low supports to the pipe rack
-    const ZR = ZW + 60;
-    for (const S of shipList) {
-      const A2 = new Part();
-      for (const sz of [-1, 1]) { A2.box('plain', -70, -0.115, sz * 13 - 0.12, 70, -0.11, sz * 13 + 0.12, paint([0.78, 0.6, 0.12])); for (let x = -66; x <= 66; x += 6) A2.box('glow', x - 0.4, -0.11, sz * 12.4 - 0.08, x + 0.4, -0.1, sz * 12.4 + 0.08, { col: AM, skip: '-y' }); }
-      const zl = ZR - S[2]; if (zl < -14) { for (let z = zl; z < -14; z += 6) A2.box('dark', -0.3, 0, z - 0.2, 0.3, 0.6, z + 0.2, { col: tone(0.4) }); A2.tube('dark', [0, 0.9, zl], [0, 0.9, -14], 0.32, { m: 8, col: [0.7, 0.55, 0.12] }); A2.tube('dark', [0.8, 0.9, zl], [0.8, 0.9, -14], 0.24, { m: 8, col: tone(0.5) }); }
-      W.emit(A2, frame(S[0], Y0, S[2], 1, 0));
+    // gantries (numbered round the lap) over the straights, pipe bridges over the reactor's road
+    const legsClear = (s, extra) => [-1, 1].every((side) => { const t = railT(s) + extra, p = tr.point(s, side * t); return dTrack(p.x, p.z) > t - 0.35 && !nearSpoke(p.x, p.z, 2); });
+    const walled = (s, m) => { for (let q = s - m; q <= s + m; q += ds) { const i = home(idx(q)); if (typ[0][i] || typ[1][i]) return true; } return false; };
+    const straightAt = (s, m) => { for (let q = s - m; q <= s + m; q += ds) if (turn[home(idx(q))]) return false; return true; };
+    const across = (s) => { const p = tr.point(s, 0), h = tr.heading(s); return frame(p.x, tr.y(s) - 0.05, p.z, -Math.cos(h), Math.sin(h)); };
+    const spans = [], freeS = (s, m) => spans.every((q) => { const d = Math.abs(q - s) % lapL; return Math.min(d, lapL - d) > m; });
+    let nG = 0, nPB = 0;
+    for (let s = iA * ds + 20; s < (iA + NL) * ds - 10; s += 10) {
+      if (nearLine(s, 60) || !flat(s) || inBulk(tr.x(s), 40) || !legsClear(s, 1.15)) continue;
+      const rx = zoneAt(tr.x(s)) === 'reactor';
+      if (rx && freeS(s, 90) && legsClear(s, 5.4) && !walled(s, 4)) { W.emit(pipeBridgePart(railT(s) + 1.15), across(s), { tint: 0.9 + R() * 0.2 }); spans.push(s); nPB++; }
+      else if (freeS(s, 330) && straightAt(s, 10)) { nG++; W.emit(gantryPart(railT(s) + 1.15, CY, Math.floor(nG / 10) % 10, nG % 10), across(s)); spans.push(s); }
     }
-    // the wall side of the terminal: a pipe rack (posts, cross beams, five runs of pipe) and a rail spur beside it
-    { const PR = new Part(), L = 12;
-      PR.cbox('dark', -0.25, 0, -2.6, 0.25, 6.2, -2.2, 0.05, { col: tone(0.42) }); PR.cbox('dark', -0.25, 0, 2.2, 0.25, 6.2, 2.6, 0.05, { col: tone(0.42) });
-      for (const y of [3.6, 6.0]) PR.cbox('dark', -0.2, y, -2.8, 0.2, y + 0.35, 2.8, 0.05, { col: tone(0.45) });
-      const pipes = [[-1.9, 4.35, 0.42, [0.62, 0.62, 0.6]], [-0.8, 4.4, 0.5, [0.75, 0.58, 0.12]], [0.5, 4.3, 0.36, [0.35, 0.5, 0.42]], [1.6, 4.45, 0.55, tone(0.55)], [-1.2, 6.65, 0.3, [0.55, 0.22, 0.16]], [1.0, 6.7, 0.36, tone(0.6)]];
-      for (const [z, y, r, col] of pipes) PR.tube('dark', [0, y, z], [L, y, z], r, { m: 10, col });
-      const RL = new Part(); for (const z of [-0.75, 0.75]) RL.box('dark', 0, -0.14, z - 0.04, L, 0.02, z + 0.04, { col: [0.9, 0.9, 0.92] });
-      for (let x = 0.3; x < L; x += 0.65) RL.box('plain', x - 0.12, -0.13, -1.25, x + 0.12, -0.06, 1.25, { col: [0.3, 0.27, 0.24], skip: '-y' });
-      for (let x = xa; x < xb; x += L) { if (okR(x + L / 2, ZR, 10) && okR(x, ZR, 10) && okR(x + L, ZR, 10)) emitAt(PR, x, Y0, ZR, 0); if (okR(x, ZR + 7, 8) && okR(x + L, ZR + 7, 8)) emitAt(RL, x, Y0, ZR + 7, 0); }
-      const VL = new Part(); VL.tube('dark', [0, 0, 0], [0, 6.8, 0], 0.45, { m: 10, col: [0.75, 0.58, 0.12] }); VL.tube('dark', [0, 6.8, 0], [0, 7.4, 0], 0.7, { m: 10, cap: 1, col: tone(0.4) }); VL.box('blink', -0.15, 7.4, -0.15, 0.15, 7.7, 0.15, { col: RD, skip: '' });
-      for (let x = xa + 30; x < xb; x += 90) if (okR(x, ZR - 3.4, 10)) emitAt(VL, x, Y0, ZR - 3.4, 0); }
-    level.ringDocks = { blocks: blocks.length, boxes: near.length + far.length, rtg: rtg2.length, masts: masts.length };
-    const fk = ['container_q', 'container_qg', 'container_qw', 'container_qb', 'container_20', 'container_20b'], nk = ['container_a', 'container_b', 'container_q', 'container_qb'];
-    for (let k = 0; k < nk.length; k++) await instProp(level, A, nk[k], near.filter((_, i) => i % nk.length === k), { chunk: true, far: 700 });
-    for (let k = 0; k < fk.length; k++) await instProp(level, A, fk[k], far.filter((_, i) => i % fk.length === k), { chunk: true, far: 1400 });
-    if (rtg2.length) await instProp(level, A, 'harbor_rtg', rtg2, { chunk: true, far: 1100 });   // rubber-tyred gantries straddling the blocks
-    await instProp(level, A, 'light_mast', masts.map(([x, z]) => [x, Y0 - 0.1, z, 0, 1]), { chunk: true, far: 1400, cast: false });
+    level.ringRoadside = { modules: nMod, boards: nB, gantries: nG, pipeBridges: nPB };
   }
-  await ringInstances(level, root, 'lamp_twin', lampSpots.map(([x, z]) => [x, Y0 - 0.1, z, Math.PI / 2, 1]), { cast: false, bucket: 1900 });   // lamps along the park paths
 
   // ---------------------------------------------------------------- the start: lap board and pit buildings
   { const sB = sLine + 30, p = tr.point(sB, railT(sB) + 6); emitAt(LB.part, p.x, Y0, p.z, -tr.heading(sB) + Math.PI); }
@@ -1416,17 +1360,35 @@ export async function dressRing(level, A, put, at, rng) {
     train.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.frustumCulled = false; } });
     level.updaters.push((dt, t) => { train.position.set(X0 + ((t * 62) % P), Y0, ZM); });
   }
-  await ringInstances(level, root, 'strip_office', wallMods, { glow: 0.07, glowColor: 0xffd9b0, cast: false, bucket: 1900 });
-  await ringInstances(level, root, 'grid_block', wallMods2, { glow: 0.05, glowColor: 0xffd9b0, cast: false, bucket: 1900 }); await ringInstances(level, root, 'stepped_midrise', wallMods3, { glow: 0.05, glowColor: 0xffe0c0, cast: false, bucket: 1900 });
-  // the service roads: pipe bridges over them in the works, vans and pickups parked along them, benches along the park paths
-  { const veh = [], vans = [], benches = [];
-    for (const l of [-150, 150]) for (let x = X0 + 30; x < X0 + P; x += 40) {
-      const zn = zoneOf(x); if (dTrack(x, l) < 26 || inBulk(x, 10) || nearSpoke(x, l, 10)) continue;
-      if ((zn === 'reactor' || zn === 'misc') && hash(x * 0.37 + l) < 0.28) emitAt(pipeBridgePart(5.5), x, Y0, l, Math.PI / 2);
-      else if (hash(x * 0.71 + l * 0.3) < 0.22) (R() < 0.5 ? vans : veh).push([x + rr(-6, 6), Y0 - 0.05, l + (R() < 0.5 ? -1 : 1) * (isPark(x) ? 3.1 : 6.5), R() < 0.5 ? Math.PI / 2 : -Math.PI / 2, 1]);   // [ring5] in the park: at the curb, not on the sidewalk
+  // [ringv2] the terraces at the foot of the wall carry station modules (labs, control rooms, crew quarters: plated blocks
+  // with lit window bands and roof plant), not the library's office buildings
+  for (const list of [wallMods, wallMods2, wallMods3]) for (const [x, y, z, f, s] of list) {
+    const big = list !== wallMods, w = big ? rr(14, 22) : rr(9, 15), d = big ? rr(6, 9) : rr(4.5, 7), h = big ? rr(8, 16) : rr(4, 9);
+    emitAt(megaPart(w, d, h, R, { small: true, lite }), x, y - 0.05, z, f === Math.PI / 2 ? 0 : Math.PI, { tint: 0.88 + R() * 0.2 });
+  }
+  // the service roads: pipe bridges over them in the reactor and the works
+  for (const l of [-150, 150]) for (let x = X0 + 30; x < X0 + P; x += 40) {
+    const zn = zoneOf(x); if (dTrack(x, l) < 26 || inBulk(x, 10) || nearSpoke(x, l, 10)) continue;
+    if ((zn === 'reactor' || zn === 'misc') && hash(x * 0.37 + l) < 0.28) emitAt(pipeBridgePart(5.5), x, Y0, l, Math.PI / 2);
+  }
+  // [ringv3] rubber laid down on the road: two worn bands and streaks along the lap (alpha texture over a near-black
+  // decal ribbon on the road surface), and painted walkway dashes along the closed wall and the glass
+  {
+    const [cv, g] = canvas(512, 128); g.fillStyle = '#000'; g.fillRect(0, 0, 512, 128);
+    for (const [v0, w0, a] of [[0.36, 0.16, 0.55], [0.64, 0.16, 0.55], [0.5, 0.62, 0.16]]) { const gr = g.createLinearGradient(0, (v0 - w0 / 2) * 128, 0, (v0 + w0 / 2) * 128); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(0.5, `rgba(255,255,255,${a})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, (v0 - w0 / 2) * 128, 512, w0 * 128); }
+    for (let k = 0; k < 220; k++) { const y = 20 + R() * 88, x = R() * 512, L = 40 + R() * 260; g.fillStyle = `rgba(255,255,255,${0.05 + R() * 0.18})`; g.fillRect(x, y, L, 1 + R() * 2); g.fillRect(x - 512, y, L, 1 + R() * 2); }
+    const rt = tex(cv, false); rt.anisotropy = 8;
+    const rub = new THREE.MeshBasicMaterial({ color: 0x060606, alphaMap: rt, transparent: true, opacity: 0.62, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }); rub.name = 'ring:skidrubber';
+    const pt = {};
+    for (let i0 = iA; i0 < iA + NL; i0 += 300) {
+      const n = Math.min(300, iA + NL - i0), pos = [], uv = [], idx = [];
+      for (let k = 0; k <= n; k++) { const i = i0 + k, hw = road.rw[i] - 0.5; for (const sg of [-1, 1]) { road.pt(i, sg * hw, 0.012, pt); pos.push(pt.x, pt.y, pt.z); uv.push(i * ds / 14, sg > 0 ? 1 : 0); } if (k < n) { const a = k * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); } }
+      const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); gg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); gg.setIndex(idx); gg.computeVertexNormals(); gg.computeBoundingSphere();
+      const m = add(gg, rub, 'ring:skidrubber', { receive: false }); m.renderOrder = 1;
     }
-    for (const b of parkBenches) benches.push(b);   // [ring5] benches along the park's paths, round its plazas, facing the window
-    await instProp(level, A, 'car_van', vans, { chunk: true, far: 500 }); await instProp(level, A, 'car_suv', veh, { chunk: true, far: 500 }); await instProp(level, A, 'fu_bench', benches, { chunk: true, far: 250, cast: false }); }   // ~360 homes and offices stacked up the wall
+    const WK = new Part(); WK.box('plain', 0, -0.115, -0.14, 3, -0.11, 0.14, { col: [0.75, 0.58, 0.12], skip: '-y-x+x-z+z' });
+    for (const z of [ZW + 47, ZO - 12]) for (let x = X0; x < X0 + P; x += 6) if (dTrack(x, z) > 9 && dTrack(x + 3, z) > 9 && !inBulk(x, 4) && !nearSpoke(x, z, 3)) emitAt(WK, x, Y0, z, 0);
+  }
   W.build(root, mats);
   // [perf] the chunk meshes (floor, service roads, paint, hull / dark / glow strips per 150-300 m cell) merged per 600 m of
   // circumference and part: the same triangles in far fewer draws (instcull.js mergeStatic; ?nomerge to compare)
@@ -1434,7 +1396,7 @@ export async function dressRing(level, A, put, at, rng) {
   // the planet, a gas giant hanging in the window; follows the camera, turns with the sky
   buildPlanet2(level);
   patchScene(sc);
-  level.ringStats = { bulks: bulks.map((b) => [b.x.toFixed(0), (b.s - road.sLine).toFixed(0)]), spokes: spokes.map((S) => [S.x.toFixed(0), S.z.toFixed(0), S.r.toFixed(1), S.hair]), towers: towerSpots.length, trees: trees.length, tanks: tankSpots.length, draws: W.draws };
+  level.ringStats = { bulks: bulks.map((b) => [b.x.toFixed(0), (b.s - road.sLine).toFixed(0)]), spokes: spokes.map((S) => [S.x.toFixed(0), S.z.toFixed(0), S.r.toFixed(1), S.hair]), tech: level.ringTech, roadside: level.ringRoadside, draws: W.draws };
 }
 
 // [ring2] clean painted deck plates, one tile = 4 x 4 plates: soft tone steps between plates, recessed seams (normal map),
@@ -1530,4 +1492,199 @@ function buildPlanet2(level) {
   const mesh = new THREE.Mesh(geo, mat); mesh.name = 'RingPlanet'; mesh.frustumCulled = false; mesh.renderOrder = -50; mesh.userData.noBend = true;
   level.root.add(mesh);
   level.updaters.push((dt, t, cam) => { if (!cam) return; mesh.position.copy(cam.position); mesh.rotation.copy(level.sky.mesh.rotation); mat.uniforms.uTime.value = t; });
+}
+
+// ================================================================================================ [ringv2] the station's tech kit
+// The user: "I want it more space like it was before, with like all the weird techie futuristic type stuff." The park lawns,
+// trees, city towers, container terminal and warships are gone; the floor is dressed with these instead (all procedural,
+// merged per cell like the rest of the kit): holographic signs, server stacks, a reactor, antenna masts and dishes, landing
+// pads with shuttles, service towers, conduit racks, airlocks and the old trench walls / gantries / pipe bridges.
+
+// holographic sign atlas: 4 x 2 cells of 256 px, cyan / amber line art on black (drawn additive, so black is clear)
+const HOLO = { core: 0, sector: 1, reactor: 2, dock: 3, arrows: 4, ring: 5, cool: 6, warn: 7 };
+const holoUV = (k) => { const c = k % 4, r = k >> 2; return [c / 4 + 0.004, 1 - (r + 1) / 2 + 0.006, (c + 1) / 4 - 0.004, 1 - r / 2 - 0.006]; };
+function holoTex() {
+  const S = 256, [cv, g] = canvas(S * 4, S * 2);
+  g.fillStyle = '#000'; g.fillRect(0, 0, S * 4, S * 2); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'miter';
+  const cell = (k, col, fn) => { const x = (k % 4) * S, y = (k >> 2) * S; g.save(); g.translate(x, y); g.beginPath(); g.rect(0, 0, S, S); g.clip(); g.strokeStyle = col; g.fillStyle = col; g.shadowColor = col; g.shadowBlur = 14; fn(); g.restore(); };
+  const frameIt = () => { g.lineWidth = 4; g.strokeRect(10, 10, S - 20, S - 20); g.lineWidth = 2; for (const [a, b] of [[10, 10], [S - 10, 10], [10, S - 10], [S - 10, S - 10]]) { g.beginPath(); g.arc(a, b, 7, 0, 7); g.stroke(); } };
+  const txt = (t, y, f) => { g.font = `700 ${f}px "Arial Narrow", Arial, sans-serif`; g.fillText(t, S / 2, y, S - 40); };
+  const bars = (y, n) => { for (let i = 0; i < n; i++) g.fillRect(30 + i * ((S - 60) / n), y, (S - 60) / n - 4, 6 + ((i * 37) % 11)); };
+  const C = '#5fe3ff', A = '#ffb43a', Rr = '#ff5a3c';
+  cell(HOLO.core, C, () => { frameIt(); txt('DATA CORE', 70, 40); txt('NODE 04', 118, 30); bars(160, 12); txt('SYNC 99.7%', 214, 22); });
+  cell(HOLO.sector, C, () => { frameIt(); txt('SECTOR', 76, 44); g.font = '900 96px Impact, "Arial Narrow", sans-serif'; g.fillText('07', S / 2, 162); });
+  cell(HOLO.reactor, A, () => { frameIt(); g.lineWidth = 6; g.beginPath(); g.arc(S / 2, 104, 50, 0, 7); g.stroke(); for (let k = 0; k < 3; k++) { const a = k * 2.094 - 1.57; g.beginPath(); g.moveTo(S / 2, 104); g.arc(S / 2, 104, 44, a - 0.5, a + 0.5); g.closePath(); g.fill(); } g.beginPath(); g.arc(S / 2, 104, 10, 0, 7); g.fill(); txt('REACTOR', 192, 38); txt('CORE TEMP NOMINAL', 226, 18); });
+  cell(HOLO.dock, C, () => { frameIt(); txt('DOCK', 70, 40); g.font = '900 92px Impact, "Arial Narrow", sans-serif'; g.fillText('C-7', S / 2, 150); txt('BERTHS 1-12 >>', 222, 22); });
+  cell(HOLO.arrows, Rr, () => { g.lineWidth = 22; for (let k = 0; k < 3; k++) { const x = 64 + k * 64; g.beginPath(); g.moveTo(x - 24, 70); g.lineTo(x + 24, 128); g.lineTo(x - 24, 186); g.stroke(); } });
+  cell(HOLO.ring, C, () => { g.lineWidth = 3; for (const r of [96, 78, 60]) { g.beginPath(); g.arc(S / 2, S / 2, r, 0.2, 5.6); g.stroke(); } for (let k = 0; k < 24; k++) { const a = k * 0.2618; g.fillRect(S / 2 + Math.cos(a) * 106 - 2, S / 2 + Math.sin(a) * 106 - 2, 4, 4); } txt('RING', 116, 30); txt('STATION', 148, 22); });
+  cell(HOLO.cool, C, () => { frameIt(); txt('COOLANT', 64, 36); for (let i = 0; i < 5; i++) { g.lineWidth = 3; g.strokeRect(34 + i * 40, 96, 28, 110); g.fillRect(38 + i * 40, 206 - 20 - ((i * 53) % 80), 20, 16 + ((i * 53) % 80)); } });
+  cell(HOLO.warn, A, () => { frameIt(); g.lineWidth = 8; g.beginPath(); g.moveTo(S / 2, 34); g.lineTo(S / 2 + 72, 160); g.lineTo(S / 2 - 72, 160); g.closePath(); g.stroke(); g.font = '900 70px Impact, sans-serif'; g.fillText('!', S / 2, 116); txt('HIGH VOLTAGE', 200, 26); txt('AUTHORIZED CREW', 230, 18); });
+  for (let y = 0; y < S * 2; y += 3) { g.fillStyle = 'rgba(0,0,0,0.38)'; g.fillRect(0, y, S * 4, 1); }   // scan lines
+  const t = tex(cv, true, false); t.anisotropy = 8; return t;
+}
+// a holo panel standing on an emitter pylon (+Z faces the viewer), h: panel bottom, s: panel size
+function holoPart(kind, h = 5, s = 4.5, col = [1, 1, 1]) {
+  const P = new Part(), uv = holoUV(kind);
+  P.cbox('dark', -0.35, 0, -0.35, 0.35, h - 0.4, 0.35, 0.06, { col: tone(0.32) }); P.cbox('dark', -0.9, 0, -0.9, 0.9, 0.5, 0.9, 0.1, { col: tone(0.25) });
+  P.cbox('dark', -s / 2 - 0.2, h - 0.6, -0.3, s / 2 + 0.2, h - 0.2, 0.3, 0.06, { col: tone(0.3) });
+  P.box('glow', -s / 2, h - 0.25, -0.12, s / 2, h - 0.2, 0.12, { col: CY, skip: '-y' });
+  P.box('glow', -0.08, 0.6, 0.35, 0.08, h - 0.7, 0.38, { col: CY.map((v) => v * 0.6), skip: '' });
+  P.quad('holo', [-s / 2, h, 0], [s / 2, h, 0], [s / 2, h + s, 0], [-s / 2, h + s, 0], { uv, out: [0, 0, 1], col });
+  return P;
+}
+// a row of server stacks: L m long, racks of 1.2 m, LED columns in the doors, a cable tray along the top, a lit plinth
+function serverPart(R, L = 14, H = 5.2) {
+  const P = new Part(), D = 1.6, n = Math.round(L / 1.2), w = L / n;
+  P.cbox('dark', -L / 2 - 0.3, 0, -D / 2 - 0.3, L / 2 + 0.3, 0.35, D / 2 + 0.3, 0.06, { col: tone(0.2) });
+  P.box('glow', -L / 2 - 0.3, 0.3, D / 2 + 0.3, L / 2 + 0.3, 0.36, D / 2 + 0.32, { col: CY.map((v) => v * 0.7), skip: '' });
+  P.box('glow', -L / 2 - 0.3, 0.3, -D / 2 - 0.32, L / 2 + 0.3, 0.36, -D / 2 - 0.3, { col: CY.map((v) => v * 0.7), skip: '' });
+  for (let k = 0; k < n; k++) {
+    const x0 = -L / 2 + k * w + 0.04, x1 = x0 + w - 0.08, t = 0.14 + 0.06 * R();
+    P.box('dark', x0, 0.35, -D / 2, x1, H, D / 2, { col: tone(t), skip: '-y', t: 2 });
+    for (const sz of [-1, 1]) {   // two LED columns per door, a status light, a vent band
+      const z = sz * (D / 2 + 0.012), hot = R() < 0.12, c = hot ? AM : R() < 0.7 ? CY : [0.4, 2.2, 0.9];
+      const card = (k, xa, ya, xb, yb, col) => P.quad(k, [xa, ya, z], [xb, ya, z], [xb, yb, z], [xa, yb, z], { col, out: [0, 0, sz] });
+      for (const xx of [x0 + 0.2, x0 + 0.42]) { const y0 = 0.9 + R() * 0.8, y1 = y0 + 1.2 + R() * (H - y0 - 1.9); card(R() < 0.25 ? 'blink' : 'glow', xx, y0, xx + 0.07, y1, c.map((v) => v * 0.8)); }
+      card('glow', x1 - 0.3, 0.6, x1 - 0.16, 0.7, R() < 0.2 ? RD : [0.4, 2.2, 0.9]);
+    }
+  }
+  P.cbox('dark', -L / 2, H, -0.5, L / 2, H + 0.25, 0.5, 0.04, { col: tone(0.35) });                        // cable tray
+  for (let k = 0; k < 5; k++) P.tube('dark', [-L / 2, H + 0.42, -0.36 + k * 0.18], [L / 2, H + 0.42, -0.36 + k * 0.18], 0.07, { m: 5, col: k === 2 ? [0.55, 0.12, 0.08] : tone(0.12) });
+  for (const sx of [-1, 1]) P.cbox('hull', sx * L / 2 - 0.25, 0, -D / 2 - 0.25, sx * L / 2 + 0.25, H + 0.7, D / 2 + 0.25, 0.06, { col: tone(0.62) });
+  return P;
+}
+// the reactor: a containment vessel with lit core bands, a dome, buttresses, four coolant lines out to the floor
+function reactorPart() {
+  const P = new Part(), r = 24, H = 46, c = tone(0.7);
+  P.cbox('dark', -r - 10, 0, -r - 10, r + 10, 2.4, r + 10, 0.4, { col: tone(0.24) });
+  for (let k = 0; k < 4; k++) { const a = k * TAU / 4 + TAU / 8; P.box('glow', Math.cos(a) * (r + 9.6) - 1.4, 2.35, Math.sin(a) * (r + 9.6) - 1.4, Math.cos(a) * (r + 9.6) + 1.4, 2.5, Math.sin(a) * (r + 9.6) + 1.4, { col: AM, skip: '-y' }); }
+  P.tube('hull', [0, 2, 0], [0, H, 0], r, { m: 36, col: c, t: 8 });
+  P.tube('hull', [0, H, 0], [0, H + 7, 0], r, { r1: r * 0.72, m: 36, col: tone(0.64), t: 8 }); P.tube('hull', [0, H + 7, 0], [0, H + 11, 0], r * 0.72, { r1: r * 0.3, m: 36, col: tone(0.6), t: 8, cap: 1 });
+  for (const [y, hh] of [[9, 3.2], [22, 2.2], [33, 3.2]]) {   // the core seen through slotted windows: emissive bands with dark mullions
+    P.tube('pulse', [0, y, 0], [0, y + hh, 0], r + 0.08, { m: 36, col: [0.6, 2.6, 3.4] });
+    for (let k = 0; k < 18; k++) { const a = k * TAU / 18; P.box('dark', Math.cos(a) * (r + 0.1) - 0.5, y - 0.2, Math.sin(a) * (r + 0.1) - 0.5, Math.cos(a) * (r + 0.1) + 0.5, y + hh + 0.2, Math.sin(a) * (r + 0.1) + 0.5, { col: tone(0.3) }); }
+    P.tube('dark', [0, y - 0.6, 0], [0, y - 0.2, 0], r + 0.6, { m: 36, col: tone(0.35) }); P.tube('dark', [0, y + hh + 0.2, 0], [0, y + hh + 0.6, 0], r + 0.6, { m: 36, col: tone(0.35) });
+  }
+  for (let k = 0; k < 12; k++) { const a = k * TAU / 12, cx = Math.cos(a), sx = Math.sin(a), e = 0.6;   // buttresses (two faces each)
+    for (const sg of [-1, 1]) { const ox = -sx * e * sg, oz = cx * e * sg;
+      P.quad('dark', [cx * r + ox, 2, sx * r + oz], [cx * (r + 7) + ox, 2, sx * (r + 7) + oz], [cx * (r + 0.5) + ox, 30, sx * (r + 0.5) + oz], [cx * r + ox, 30, sx * r + oz], { col: tone(0.42), out: [-sx * sg, 0, cx * sg] }); }
+    P.quad('dark', [cx * (r + 7) - sx * e, 2, sx * (r + 7) + cx * e], [cx * (r + 7) + sx * e, 2, sx * (r + 7) - cx * e], [cx * (r + 0.5) + sx * e, 30, sx * (r + 0.5) - cx * e], [cx * (r + 0.5) - sx * e, 30, sx * (r + 0.5) + cx * e], { col: tone(0.5), out: [cx, 0.25, sx] }); }
+  for (let k = 0; k < 4; k++) { const a = k * TAU / 4, cx = Math.cos(a), sx = Math.sin(a), y = 6;   // coolant lines
+    P.tube('dark', [cx * (r - 1), y, sx * (r - 1)], [cx * (r + 22), y, sx * (r + 22)], 1.8, { m: 14, col: [0.62, 0.5, 0.14] });
+    for (let d = r + 3; d < r + 22; d += 5) { P.tube('dark', [cx * d, y, sx * d], [cx * (d + 0.5), y, sx * (d + 0.5)], 2.05, { m: 14, cap: 3, col: tone(0.35) }); P.cbox('dark', cx * d - 1, 0, sx * d - 1, cx * d + 1, y - 1.6, sx * d + 1, 0.1, { col: tone(0.3) }); }
+    P.box('glow', cx * (r + 12) - 0.3, y + 1.8, sx * (r + 12) - 0.3, cx * (r + 12) + 0.3, y + 1.9, sx * (r + 12) + 0.3, { col: CY, skip: '' }); }
+  P.tube('dark', [0, H + 11, 0], [0, H + 34, 0], 0.6, { r1: 0.15, m: 6 }); P.box('blink', -0.5, H + 34, -0.5, 0.5, H + 35, 0.5, { col: RD, skip: '' });
+  for (let k = 0; k < 8; k++) { const a = k * TAU / 8; P.box('blink', Math.cos(a) * (r * 0.72) - 0.4, H + 7, Math.sin(a) * (r * 0.72) - 0.4, Math.cos(a) * (r * 0.72) + 0.4, H + 7.8, Math.sin(a) * (r * 0.72) + 0.4, { col: RD, skip: '' }); }
+  return P;
+}
+// a lattice antenna mast with dishes and cross arms
+function antennaPart(R) {
+  const P = new Part(), h = 34 + R() * 26, b = 2.2, dk = tone(0.5);
+  P.cbox('dark', -3, 0, -3, 3, 1.2, 3, 0.15, { col: tone(0.3) });
+  const L = [[-b, -b], [b, -b], [b, b], [-b, b]], top = 0.35;
+  for (const [x, z] of L) P.tube('dark', [x, 1.2, z], [x * top, h, z * top], 0.16, { m: 5, col: dk });
+  for (let y = 4; y < h - 5; y += 5) { const k0 = 1 - (1 - top) * (y - 1.2) / (h - 1.2), k1 = 1 - (1 - top) * (y + 5 - 1.2) / (h - 1.2);
+    for (let i = 0; i < 4; i++) { const a = L[i], c = L[(i + 1) % 4]; P.tube('dark', [a[0] * k0, y, a[1] * k0], [c[0] * k1, y + 5, c[1] * k1], 0.06, { m: 4, flat: 1, col: dk }); P.tube('dark', [a[0] * k0, y, a[1] * k0], [c[0] * k0, y, c[1] * k0], 0.06, { m: 4, flat: 1, col: dk }); } }
+  for (let k = 0, n = 2 + (R() * 3 | 0); k < n; k++) {   // dishes facing out at different heights
+    const y = h * (0.45 + 0.45 * R()), a = R() * TAU, ca = Math.cos(a), sa = Math.sin(a), rd = 1.4 + R() * 2.2, d0 = b * 0.7 + 0.6;
+    P.tube('hull', [ca * d0, y, sa * d0], [ca * (d0 + rd * 0.55), y + rd * 0.2, sa * (d0 + rd * 0.55)], 0.25, { r1: rd, m: 16, col: tone(0.86) });
+    P.tube('dark', [ca * (d0 + rd * 0.3), y + rd * 0.1, sa * (d0 + rd * 0.3)], [ca * (d0 + rd * 1.1), y + rd * 0.35, sa * (d0 + rd * 1.1)], 0.05, { m: 4 });
+  }
+  for (const y of [h * 0.6, h - 1]) P.cbox('dark', -b * 0.9, y, -0.12, b * 0.9, y + 0.25, 0.12, 0.04, { col: dk });
+  P.tube('dark', [0, h, 0], [0, h + 9, 0], 0.12, { m: 5 }); P.box('blink', -0.25, h + 9, -0.25, 0.25, h + 9.5, 0.25, { col: RD, skip: '' });
+  P.box('blink', -0.2, h * 0.6, b * 0.6, 0.2, h * 0.6 + 0.4, b * 0.6 + 0.3, { col: RD, skip: '' });
+  return P;
+}
+// a big dish on a turret, tipped toward +Z (out through the glass)
+function dishPart(R) {
+  const P = new Part(), rd = 9 + R() * 5, h = 9 + R() * 4, tilt = 0.7 + R() * 0.3;
+  P.cbox('hull', -4, 0, -4, 4, 2, 4, 0.3, { col: tone(0.6) }); P.tube('hull', [0, 2, 0], [0, h, 0], 2.4, { r1: 1.8, m: 16, col: tone(0.7), cap: 1 });
+  const ax = [0, Math.cos(tilt), Math.sin(tilt)], c = [0, h + 1.5, 0], e = (k) => [c[0] + ax[0] * k, c[1] + ax[1] * k, c[2] + ax[2] * k];
+  P.tube('hull', e(-0.5), e(rd * 0.32), 1.2, { r1: rd, m: 28, col: tone(0.88), cap: 2 });
+  P.tube('dark', e(rd * 0.32), e(rd * 0.36), rd + 0.25, { m: 28, col: tone(0.4) });
+  const q = e(rd * 0.32), u = [1, 0, 0], v = [0, -ax[2], ax[1]];
+  for (let k = 0; k < 3; k++) { const a = k * TAU / 3 + 0.5, cu = Math.cos(a) * rd * 0.9, cv = Math.sin(a) * rd * 0.9; P.tube('dark', [q[0] + u[0] * cu + v[0] * cv, q[1] + u[1] * cu + v[1] * cv, q[2] + u[2] * cu + v[2] * cv], e(rd * 0.95), 0.12, { m: 4 }); }
+  const f = e(rd * 0.95); P.tube('dark', e(rd * 0.9), e(rd * 1.05), 0.7, { m: 8, cap: 3, col: tone(0.3) }); P.box('blink', f[0] - 0.25, f[1] + 0.6, f[2] - 0.25, f[0] + 0.25, f[1] + 1.1, f[2] + 0.25, { col: RD, skip: '' });
+  P.box('glow', -4.05, 1.2, -2, -4.0, 1.4, 2, { col: CY, skip: '' }); P.box('glow', 4.0, 1.2, -2, 4.05, 1.4, 2, { col: CY, skip: '' });
+  return P;
+}
+// a shuttle on its landing legs: +X is its nose (28 m long)
+function shuttlePart(R) {
+  const P = new Part(), c = tone(0.82 + R() * 0.1), y0 = 3.2, L = 28;
+  P.cbox('hull', -L / 2, y0, -2.6, L / 2 - 6, y0 + 4.6, 2.6, 0.9, { col: c, t: 6, skip: '' });
+  P.cbox('hull', L / 2 - 6, y0 + 0.6, -2.1, L / 2 - 1, y0 + 3.6, 2.1, 1.0, { col: c, t: 6, skip: '' });
+  P.cbox('dark', L / 2 - 4.5, y0 + 2.6, -1.7, L / 2 - 1.6, y0 + 3.4, 1.7, 0.3, { col: tone(0.1), skip: '' });
+  P.box('glow', L / 2 - 4.4, y0 + 2.62, -1.72, L / 2 - 1.7, y0 + 2.7, 1.72, { col: CY.map((v) => v * 0.6), skip: '' });
+  for (const sz of [-1, 1]) {   // swept wings with lit tips, a fin, twin engines
+    P.quad('hull', [-L / 2 + 2, y0 + 1.4, sz * 2.6], [2, y0 + 1.4, sz * 2.6], [-6, y0 + 1.4, sz * 11], [-L / 2 + 1, y0 + 1.4, sz * 11], { col: tone(0.78), out: [0, 1, 0] });
+    P.quad('dark', [-L / 2 + 2, y0 + 1.1, sz * 2.6], [2, y0 + 1.1, sz * 2.6], [-6, y0 + 1.1, sz * 11], [-L / 2 + 1, y0 + 1.1, sz * 11], { col: tone(0.3), out: [0, -1, 0] });
+    P.box('blink', -L / 2 + 1, y0 + 1.0, sz * 11 - 0.3, -L / 2 + 2.6, y0 + 1.5, sz * 11 + 0.3, { col: sz > 0 ? [0.3, 3, 0.6] : RD, skip: '' });
+    P.quad('hull', [-L / 2 + 1, y0 + 4.6, sz * 1.2], [-L / 2 + 6, y0 + 4.6, sz * 1.2], [-L / 2 + 2, y0 + 9, sz * 2.6], [-L / 2, y0 + 9, sz * 2.6], { col: tone(0.75), out: [0, 0, sz] });
+    const z = sz * 1.5; P.tube('dark', [-L / 2 + 0.4, y0 + 2.2, z], [-L / 2 - 2.4, y0 + 2.2, z], 1.1, { r1: 1.35, m: 12, col: tone(0.3) });
+    P.tube('glow', [-L / 2 - 2.3, y0 + 2.2, z], [-L / 2 - 2.4, y0 + 2.2, z], 1.2, { m: 12, col: [0.8, 2.0, 3.2], cap: 2 });
+  }
+  for (const [x, z] of [[-8, -2.2], [-8, 2.2], [8, 0]]) { P.tube('dark', [x, y0 + 0.2, z], [x, 0.4, z * 1.3], 0.22, { m: 6 }); P.cbox('dark', x - 0.7, 0, z * 1.3 - 0.7, x + 0.7, 0.4, z * 1.3 + 0.7, 0.08, { col: tone(0.3) }); }
+  for (let k = 0; k < 5; k++) P.decal(k % 2 ? 'win' : 'red', [-10 + k * 4, y0 + 3, 2.62], [-7 + k * 4, y0 + 3, 2.62], [-7 + k * 4, y0 + 3.9, 2.62], [-10 + k * 4, y0 + 3.9, 2.62], R(), R() + 0.3, [0, 0, 1]);
+  return P;
+}
+// a landing pad: octagonal deck with a lit rim, beacon posts, a painted circle and the pad's number
+function padPart(num, r = 19) {
+  const P = new Part(), n = 8, UP = [0, 1, 0];
+  for (let k = 0; k < n; k++) { const a0 = (k + 0.5) * TAU / n, a1 = (k + 1.5) * TAU / n;
+    P.tri('padm', [0, 0.3, 0], [Math.cos(a0) * r, 0.3, Math.sin(a0) * r], [Math.cos(a1) * r, 0.3, Math.sin(a1) * r], { col: tone(1), t: 2 * r * 0.9239 / 0.96, uo: 0.5, vo: 0.5 }, UP, UP, UP);
+    P.quad('dark', [Math.cos(a0) * r, -0.1, Math.sin(a0) * r], [Math.cos(a1) * r, -0.1, Math.sin(a1) * r], [Math.cos(a1) * r, 0.3, Math.sin(a1) * r], [Math.cos(a0) * r, 0.3, Math.sin(a0) * r], { col: tone(0.4), out: [Math.cos((a0 + a1) / 2), 0, Math.sin((a0 + a1) / 2)] });
+    P.box('glow', Math.cos(a0) * (r - 0.4) - 0.25, 0.3, Math.sin(a0) * (r - 0.4) - 0.25, Math.cos(a0) * (r - 0.4) + 0.25, 1.0, Math.sin(a0) * (r - 0.4) + 0.25, { col: AM, skip: '-y' });
+    P.box('blink', Math.cos(a0) * (r - 0.4) - 0.18, 1.0, Math.sin(a0) * (r - 0.4) - 0.18, Math.cos(a0) * (r - 0.4) + 0.18, 1.3, Math.sin(a0) * (r - 0.4) + 0.18, { col: RD, skip: '-y' }); }
+  for (let k = 0; k < 48; k += 2) { const a = k * TAU / 48; P.box('glow', Math.cos(a) * 12 - 0.35, 0.3, Math.sin(a) * 12 - 0.35, Math.cos(a) * 12 + 0.35, 0.34, Math.sin(a) * 12 + 0.35, { col: CY, skip: '-y' }); }
+  for (let k = 0; k < 64; k++) { const a0 = k * TAU / 64, a1 = (k + 1) * TAU / 64, q = r - 2.4; P.quad('plain', [Math.cos(a0) * q, 0.33, Math.sin(a0) * q], [Math.cos(a1) * q, 0.33, Math.sin(a1) * q], [Math.cos(a1) * (q + 0.5), 0.33, Math.sin(a1) * (q + 0.5)], [Math.cos(a0) * (q + 0.5), 0.33, Math.sin(a0) * (q + 0.5)], { col: [0.8, 0.62, 0.14], out: UP }); }
+  const d0 = Math.floor(num / 10) % 10, d1 = num % 10;
+  for (const [dg, k] of [[d0, 0], [d1, 1]]) { const u0 = (dg % 16) / 16 + 0.004, u1 = (dg % 16 + 1) / 16 - 0.004, z0 = -3.2 + k * 3.2; P.decal('dig', [-r + 8.5, 0.35, z0 + 3], [-r + 8.5, 0.35, z0], [-r + 3.5, 0.35, z0], [-r + 3.5, 0.35, z0 + 3], u0, u1, UP); }
+  return P;
+}
+// a service tower beside a berth: a lit lift shaft, a boom over the ship (+Z), an umbilical
+function serviceTowerPart(reach = 12, h = 26) {
+  const P = new Part();
+  P.cbox('hull', -2.4, 0, -2.4, 2.4, h, 2.4, 0.3, { col: tone(0.6), t: 6 }); P.box('glow', -0.3, 3, 2.42, 0.3, h - 3, 2.5, { col: CY.map((v) => v * 0.7), skip: '' });
+  for (let y = 6; y < h; y += 6) P.cbox('dark', -2.7, y, -2.7, 2.7, y + 0.5, 2.7, 0.08, { col: tone(0.35) });
+  P.cbox('dark', -1.1, h - 4, 0, 1.1, h - 2.6, reach + 2.4, 0.15, { col: tone(0.42) });
+  for (let z = 3; z < reach + 1; z += 1.6) P.tube('dark', [0, h - 4, z], [0, h - 5.6, z + 1.6], 0.06, { m: 4 });
+  P.tube('dark', [0, h - 4, reach], [0, h - 11, reach + 0.4], 0.35, { m: 8, col: [0.7, 0.55, 0.12] });
+  P.box('glow', -0.9, h - 4.12, 2.4, 0.9, h - 4.02, reach + 2.2, { col: AM.map((v) => v * 0.6), skip: '+y' });
+  P.box('blink', -0.3, h, -0.3, 0.3, h + 0.5, 0.3, { col: RD, skip: '' });
+  P.decal('haz', [-2.42, 0.5, -2.4], [-2.42, 0.5, 2.4], [-2.42, 1.6, 2.4], [-2.42, 1.6, -2.4], 0, 0.6, [-1, 0, 0]);
+  return P;
+}
+// an airlock in a wall face (+Z out of the wall): a recessed door in a hazard frame, lit jambs, a sign over it
+function airlockPart(W = 14, H = 10) {
+  const P = new Part();
+  P.box('dark', -W / 2, 0, -0.6, W / 2, H, -0.5, { col: tone(0.18), skip: '' });
+  P.quad('dark', [-W / 2 + 0.5, 0, -0.45], [0, 0, -0.45], [0, H - 0.5, -0.45], [-W / 2 + 0.5, H - 0.5, -0.45], { col: tone(0.4), out: [0, 0, 1] });
+  P.quad('dark', [0, 0, -0.42], [W / 2 - 0.5, 0, -0.42], [W / 2 - 0.5, H - 0.5, -0.42], [0, H - 0.5, -0.42], { col: tone(0.44), out: [0, 0, 1] });
+  P.box('glow', -0.06, 0.2, -0.42, 0.06, H - 0.6, -0.35, { col: AM, skip: '' });
+  for (const sx of [-1, 1]) { P.cbox('hull', sx * (W / 2 + 0.6) - 0.6, 0, -0.6, sx * (W / 2 + 0.6) + 0.6, H + 1.2, 0.6, 0.12, { col: tone(0.62) }); P.box('glow', sx * (W / 2 + 0.6) - 0.1, 0.4, 0.6, sx * (W / 2 + 0.6) + 0.1, H, 0.66, { col: CY, skip: '' }); }
+  P.cbox('hull', -W / 2 - 1.2, H, -0.6, W / 2 + 1.2, H + 1.2, 0.6, 0.12, { col: tone(0.62) });
+  P.decal('haz', [-W / 2, H + 0.15, 0.62], [W / 2, H + 0.15, 0.62], [W / 2, H + 1.05, 0.62], [-W / 2, H + 1.05, 0.62], 0, W / 8, [0, 0, 1]);
+  const s = 2.6; P.decal('sign', [-s / 2, H + 1.6, 0.05], [s / 2, H + 1.6, 0.05], [s / 2, H + 1.6 + s, 0.05], [-s / 2, H + 1.6 + s, 0.05], 2 / 8 + 0.008, 3 / 8 - 0.008, [0, 0, 1]);
+  P.box('blink', -W / 2 - 0.4, H + 1.3, 0.5, -W / 2 + 0.2, H + 1.8, 0.8, { col: AM, skip: '' }); P.box('blink', W / 2 - 0.2, H + 1.3, 0.5, W / 2 + 0.4, H + 1.8, 0.8, { col: AM, skip: '' });
+  return P;
+}
+// a conduit rack: a T post carrying cable trays and coolant pipes for L m along +X
+function conduitPart(L = 12, y = 5.5) {
+  const P = new Part();
+  P.box('dark', -0.22, 0, -0.22, 0.22, y + 0.2, 0.22, { col: tone(0.4) }); P.box('dark', -0.2, y, -2.2, 0.2, y + 0.3, 2.2, { col: tone(0.42), skip: '' });
+  P.box('dark', -0.35, 0, -0.35, 0.35, 0.6, 0.35, { col: tone(0.3) });
+  for (const [z, r, col] of [[-1.6, 0.42, [0.62, 0.5, 0.14]], [-0.7, 0.3, tone(0.62)], [1.3, 0.5, tone(0.55)]]) P.tube('dark', [0, y + 0.3 + r, z], [L, y + 0.3 + r, z], r, { m: 10, col });
+  P.box('dark', 0, y + 0.3, 0.05, L, y + 0.5, 0.75, { col: tone(0.25), skip: '-x+x' });
+  for (let k = 0; k < 4; k++) P.tube('dark', [0, y + 0.6, 0.15 + k * 0.17], [L, y + 0.6, 0.15 + k * 0.17], 0.065, { m: 4, flat: 1, col: k === 1 ? [0.5, 0.1, 0.08] : tone(0.1) });
+  P.box('glow', 0, y + 0.26, 0.2, L, y + 0.3, 0.6, { col: CY.map((v) => v * 0.6), skip: '+y' });
+  return P;
+}
+// a light mast with a lamp head (a pool of light on the floor under it is emitted separately)
+function lightMastPart(h = 16) {
+  const P = new Part();
+  P.cbox('dark', -0.8, 0, -0.8, 0.8, 0.7, 0.8, 0.08, { col: tone(0.3) }); P.tube('dark', [0, 0.6, 0], [0, h, 0], 0.32, { r1: 0.18, m: 8, col: tone(0.55) });
+  P.cbox('dark', -1.6, h - 0.1, -0.5, 1.6, h + 0.5, 0.5, 0.08, { col: tone(0.4) });
+  for (const sx of [-1, 1]) P.box('glow', sx * 0.9 - 0.6, h - 0.15, -0.38, sx * 0.9 + 0.6, h - 0.1, 0.38, { col: [3.2, 3.1, 2.8], skip: '+y' });
+  P.box('blink', -0.15, h + 0.5, -0.15, 0.15, h + 0.8, 0.15, { col: RD, skip: '' });
+  return P;
 }
