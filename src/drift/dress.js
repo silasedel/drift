@@ -17,6 +17,7 @@ import { dressIsland, islandAvoid } from './dress_island.js';
 import { dressCoast } from './dress_coast.js';
 import { dressRedrock } from './dress_redrock.js';   // [rr2]
 import { dressSakura } from './dress_sakura.js';
+import { dressKarst } from './dress_karst.js';   // [karst]
 import { dressVine, VINE_NATURE } from './dress_vine.js';   // [vine]
 import { dressPG } from './dress_pg.js';   // [pg]
 import { dressHighland, HIGHLAND_NATURE } from './dress_highland.js';   // [highland]
@@ -136,6 +137,16 @@ NATURE.sakura = {
 };
 // [isl] Volcano Island: palm groves and broadleaf rainforest on the lower flanks (real meshes near, baked impostors far, as on
 // the valley), tropical scrub and ferns, lush turf, half-buried basalt boulders. The forest stops at the ash line (biome.tree.line).
+// [karst] Karst Peaks: subtropical evergreen forest on the massif (Masson pines, broadleaf evergreens, dense shrubs and
+// ferns), wet green turf; nothing on the structures (the pillars carry their own planting: dress_karst.js)
+NATURE.karst = { ...NATURE.sakura, snow: 0,
+  stands: [[-0.25, [['pine_c', 1.6], ['oak', 1.4], ['pine_b', 0.8]]], [0.3, [['oak_big', 2], ['oak', 2], ['pine_c', 0.6]]], [9, [['oak', 2], ['oak_big', 1.6], ['pine_c', 0.5]]]],
+  spacing: { pine_a: 3.0, pine_b: 3.8, pine_c: 2.6, oak_big: 5, oak: 4.2 }, forest: { base: 0.55, mask: 0.35, near: 0.55, farT: 600, minNy: 0.5, steepNy: 0.42 },
+  leafTint: { oak_big: [0.34, 0.6, 0.24], oak: [0.38, 0.62, 0.26], pine_a: [0.52, 0.68, 0.44], pine_b: [0.5, 0.66, 0.42], pine_c: [0.54, 0.7, 0.46] },
+  saplings: [['oak', 2], ['pine_c', 0.6]], bush: { rate: 2.4, tints: [[0.36, 0.58, 0.22], [0.3, 0.5, 0.2], [0.44, 0.64, 0.26]], dry: 0, fern: 2.0, snow: 0 },
+  grass: { tint: [0.66, 0.9, 0.46], dry: [0.86, 0.94, 0.56], vary: 0.18, verge: 2.0, field: 0.6, band: 30, kinds: [['tuft', 5], ['tall', 2.6], ['weed', 1.6], ['seed', 1]] },
+  rocks: 0.3, rockSet: ['boulder_a', 'boulder_b', 'boulder_a'], logs: 0.2,
+  avoid: (level, x, z) => { const tr = level.track, q = tr.project(x, z, -1, _pq); return (tr.tags || []).some((g) => ['arch', 'gate', 'needle', 'spiral', 'viaduct', 'wrap', 'sky'].includes(g.tag) && q.s > g.s0 - 30 && q.s < g.s1 + 30 && q.d < 140); } };
 NATURE.island = {
   stands: [
     [-0.12, [['palm_coconut', 3], ['palm_green', 2.2]]],
@@ -758,6 +769,7 @@ export async function dressRoadside(level, A, progress) {
   if (id === 'coast') await dressCoast(level, A);   // [td]
   if (id === 'redrock') { try { await dressRedrock(level, A); } catch (e) { console.warn('[rr2] Utah dressing failed', e); } }
   if (id === 'sakura') await dressSakura(level, A);   // [td]
+  if (id === 'karst') { try { await dressKarst(level, A); } catch (e) { console.error('[karst] scenery failed', e); } }   // [karst]
   if (id === 'pg') { try { await dressPG(level, A); } catch (e) { console.warn('[pg] dressing failed', e); } }   // [pg]
   if (id === 'vine') { try { await dressVine(level, A); } catch (e) { console.warn('[vine] dressing failed', e); } }   // [vine]
   if (id === 'highland') { try { await dressHighland(level, A); } catch (e) { console.warn('[highland] dressing failed', e); } }   // [highland]

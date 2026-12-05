@@ -6,6 +6,7 @@ import { sculptJump } from './island_jump.js';   // [isl4] Volcano Island's fiss
 import { sculptSteps } from './sakura_extras.js';   // [gapB] Sakura Pass: the drops on and off the dam
 import { sculptChasm } from './island_chasm.js';   // [isl5] and the chasm on the final straight
 import { sculptBridgeJump, bridgeJumpRail } from './city_jump.js';   // [cjump] Night City's broken joint on the viaduct
+import { defineKarst } from './maps_karst.js';   // [karst] Karst Peaks (Zhangjiajie pillars): its own module
 import { vineMap } from './maps_vine.js';   // [vine] Vineyard Hills (its own module)
 import { pgMap } from './maps_pg.js';   // [pg] Proving Ground (its own module)
 import { makeOutback } from './maps_outback.js';   // [outback] Mount Koora Circuit
@@ -604,7 +605,8 @@ MAPS.airfield = {
 MAPS.vine = vineMap({ S, A, course, ends, terrain, common, sun, LEVELS, MAPS });   // [vine]
 MAPS.pg = pgMap({ segs, terrain, MAPS, CIRCUIT_BIOME });   // [pg]
 MAPS.highland = highlandMap({ S, A, course, ends, terrain, common, sun, LEVELS, MAPS });   // [highland]
-export const MAP_ORDER = ['pg', 'lot', 'airfield', 'circuit', 'cota', 'outback', 'harbor', 'valley', 'vine', 'heights', 'coast', 'highland', 'redrock', 'city', 'ring', 'island', 'sakura'];   // menu order: practice, then the circuits, then the levels easy → extreme, Sakura Pass last; NEXT MAP follows it
+MAPS.karst = defineKarst(MAPS);   // [karst]
+export const MAP_ORDER = ['pg', 'lot', 'airfield', 'circuit', 'cota', 'outback', 'harbor', 'valley', 'vine', 'heights', 'coast', 'highland', 'redrock', 'city', 'ring', 'island', 'sakura', 'karst'];   // menu order: practice, then the circuits, then the levels easy → extreme, Sakura Pass last; NEXT MAP follows it
 
 // [lead] wider roads everywhere but the open lot: every paved half-width (rw) and the shelf cut for it (w) × ROAD_WIDEN.
 // Done once here so per-corner widening keeps its proportions; shared option objects are scaled only once.

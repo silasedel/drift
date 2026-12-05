@@ -13,6 +13,10 @@ export const ATMOS = {
     // [atmo] a second, low layer: valley mist / sea fog / low cloud that lies in the hollows (exponential in height, its own colour)
     uAtMist: { value: new THREE.Vector4(0, 0.02, 0, 0.97) },   // density at the base (1/m), height falloff (1/m), base altitude, max opacity
     uAtMistCol: { value: new THREE.Color(0.8, 0.84, 0.9) },
+    // [karst] up to two cloud bands lying between given heights (gaussian in height, integrated along the ray), broken into
+    // banks by a slow drifting noise where the ray crosses each band; density 0 = off (every map but Karst Peaks)
+    uAtBand: { value: new THREE.Vector4(0, 0, 1, 0) }, uAtBand2: { value: new THREE.Vector4(0, 0, 1, 0) },   // density (1/m), centre altitude, half-thickness (m), noise amount 0..1
+    uAtBandW: { value: new THREE.Vector4(0, 0, 0.0016, 0) },   // drift offset x, z (m), noise frequency (1/m), -
     // [atmo] far fog takes the sky photo's own horizon colour in each direction (no hard seam where the land or sea meets
     // the photo): the panorama, and amount, its rotation (rad), its lift (rad), gain; amount 0 = off (level.update keeps it in step)
     tAtSky: { value: null }, uAtSky: { value: new THREE.Vector4(0, 0, 0, 1) },
@@ -34,7 +38,7 @@ export const ATMOS = {
 // Shared GLSL (also used by custom ShaderMaterials such as water). Needs `cameraPosition`.
 export const ATMOS_GLSL = /* glsl */`
   uniform vec3 uAtSunDir; uniform vec3 uAtSunCol; uniform vec3 uAtFogCol;
-  uniform vec4 uAtFog; uniform vec4 uAtFog2; uniform vec4 uAtMist; uniform vec3 uAtMistCol; uniform sampler2D tAtSky; uniform vec4 uAtSky; uniform vec2 uAtSkyFar; uniform sampler2D tAtShadow; uniform vec4 uAtMap; uniform vec4 uAtShadow;
+  uniform vec4 uAtFog; uniform vec4 uAtFog2; uniform vec4 uAtMist; uniform vec3 uAtMistCol; uniform vec4 uAtBand; uniform vec4 uAtBand2; uniform vec4 uAtBandW; uniform sampler2D tAtSky; uniform vec4 uAtSky; uniform vec2 uAtSkyFar; uniform sampler2D tAtShadow; uniform vec4 uAtMap; uniform vec4 uAtShadow;
   float atSunVis(vec3 wp) {
     if (uAtShadow.x < 0.5) return 1.0;
     vec2 uv = (wp.xz - uAtMap.xy) * uAtMap.zw;
@@ -42,6 +46,21 @@ export const ATMOS_GLSL = /* glsl */`
     float edge = step(0.0, uv.x) * step(uv.x, 1.0) * step(0.0, uv.y) * step(uv.y, 1.0);
     float v = smoothstep(S - uAtShadow.z, S + uAtShadow.z * 1.6, wp.y);
     return mix(1.0, v, edge);
+  }
+  float atErf(float x){ float t = 1.0 / (1.0 + 0.47047 * abs(x)); float y = 1.0 - t * (0.3480242 + t * (-0.0958798 + t * 0.7478556)) * exp(-x * x); return sign(x) * y; }
+  float atBH(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+  float atBN(vec2 x){ vec2 i = floor(x), f = fract(x); vec2 u = f * f * (3.0 - 2.0 * f); return mix(mix(atBH(i), atBH(i + vec2(1, 0)), u.x), mix(atBH(i + vec2(0, 1)), atBH(i + vec2(1, 1)), u.x), u.y); }
+  // optical depth of one band along cam -> wp (dist m, direction rd)
+  float atBand(vec4 B, vec3 cam, vec3 rd, float dist) {
+    if (B.x <= 0.0) return 0.0;
+    float y0 = cam.y, y1 = cam.y + rd.y * dist, dy = y1 - y0, h = B.z;
+    float tau = abs(dy) < 0.5 ? B.x * dist * exp(-pow((0.5 * (y0 + y1) - B.y) / h, 2.0))
+                              : B.x * dist * 0.886227 * h / dy * (atErf((y1 - B.y) / h) - atErf((y0 - B.y) / h));
+    // banks: the noise where the ray is nearest the band's centre (two octaves, drifting)
+    float k = abs(dy) < 0.5 ? 0.5 : clamp((B.y - y0) / dy, 0.0, 1.0);
+    vec2 q = (cam.xz + rd.xz * dist * k + uAtBandW.xy) * uAtBandW.z;
+    float n = atBN(q) * 0.65 + atBN(q * 2.7 + 5.3) * 0.35;
+    return max(tau, 0.0) * mix(1.0, smoothstep(0.25, 0.75, n) * 2.0, B.w);
   }
   vec4 atFog(vec3 wp, vec3 cam) {
     vec3 rd = wp - cam; float dist = length(rd); rd /= max(dist, 1e-3);
@@ -57,6 +76,11 @@ export const ATMOS_GLSL = /* glsl */`
       float fm = min(1.0 - exp(-max(hm, 0.0)), uAtMist.w);
       vec3 mc = mix(uAtMistCol, uAtSunCol, s * uAtFog2.z * 0.6 * (1.0 - uAtFog2.w));
       c = (c * f + mc * fm) / max(f + fm, 1e-4); f = f + fm - f * fm;
+    }
+    if (uAtBand.x > 0.0) {   // [karst] the cloud bands, mixed in like the mist
+      float tb = atBand(uAtBand, cam, rd, dist) + atBand(uAtBand2, cam, rd, dist), fb = 1.0 - exp(-tb);
+      vec3 bc = mix(uAtMistCol, uAtSunCol, s * uAtFog2.z * 0.5 * (1.0 - uAtFog2.w));
+      c = (c * f + bc * fb) / max(f + fb, 1e-4); f = f + fb - f * fb;
     }
     if (uAtSky.x > 0.0) {
       if (uAtSkyFar.y > 0.0) f = max(f, smoothstep(uAtSkyFar.x, uAtSkyFar.y, dist));
@@ -152,6 +176,8 @@ export function setAtmosphere(env) {
   // [atmo] mist: density at its base (1/m, 0 = none), mistFall (1/m), mistBase (m above the lowest point of the road), mistMax, mistColor
   u.uAtMist.value.set(env.mist ?? 0, env.mistFall ?? 0.02, env.mistBase ?? 0, env.mistMax ?? 0.97);
   u.uAtMistCol.value.set(env.mistColor ?? env.fogColor ?? 0xc8d0dc);
+  const B = env.bands || [];   // [karst] [[density, centre altitude, half-thickness, noise], ...] (altitudes absolute)
+  u.uAtBand.value.set(...(B[0] || [0, 0, 1, 0])); u.uAtBand2.value.set(...(B[1] || [0, 0, 1, 0])); u.uAtBandW.value.z = env.bandScale ?? 0.0016;
   u.uAtSky.value.x = 0;
   if (u.uAtSkyFar) u.uAtSkyFar.value.set(...(env.fogSkyFar || [0, 0]));
 }

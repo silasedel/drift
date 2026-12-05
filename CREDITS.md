@@ -186,6 +186,14 @@ markings and textures (`tools/driver/racer_build.py`); the formula car's driver 
 
 - `public/drift/art/near_islands.webp`: cut-outs of the user's own generated island images (`source-models/incoming/islands_gpt`: `island_jungle.webp`, `islets_rocky.webp`), packed as image impostors for the islands 3-7 km out (`src/drift/island_near.js`).
 
+## Karst Peaks textures (Dec 5) — `tools/env/scripts/build_karst_tex.py` [karst]
+
+Poly Haven (https://polyhaven.com, CC0), 2K JPG sets (diffuse, normal GL, ARM, displacement), recoloured for the map:
+- `karst_rock` / `karst_cliff`: cliff_side (James Ray Cock, Dario Barresi; processing Jenelle van Heerden), recoloured to pale grey-buff quartz sandstone.
+- `karst_lichen`: lichen_rock. `karst_moss`: mossy_rock. `karst_stone` (the stone arch bridge): japanese_stone_wall.
+- `ks_fern` (Karst Peaks' hanging ferns): the user's Southline library, "Fern 1 - Four Lush Fern Plants With Alpha Cards"
+  (Poly Haven fern_02, CC0), textures reduced to 768 px by `tools/env/scripts/bl_karst_plants.py`.
+
 ## Career wheel model (Dec 5) [career]
 - 5-spoke wheels (career shop): Southline model library, 'Rim 1 - Chrome Five-Spoke Rim' (Models/Wheels/Rim 1, Sketchfab download shiny-rim.zip, catalog: user-verified free for any use). Copied to source-models/career_rim1/, exported by dev/rim_export.py to public/drift/parts/rim_5spoke.glb (subdivision 1, 12.4k tris, no materials).
 

@@ -128,6 +128,13 @@ LAYERS.coast = LAYERS.valley; REAL_PAL.coast = REAL_PAL.valley;
 GROUND.sakura = { ...GROUND.valley, scree3: true, rockLo: 0.31, rockHi: 0.45,   // [cut2] the road cuts' faces: rock a little sooner, and the scree three-way projected (no smear)
   shoulder: [2.0, 2.6], dust: { amount: 0.34, alt: 300, soft: 60, sparkle: 1 },   // [gapB] a sparse late-season dusting (was 0.75), the gravel shoulder blending wider into the verge
   water: { shallow: 0x2e5a60, deep: 0x0c2634, bed: 0x3a3a34, foam: 0xdfe4e4, wall: 0x3a3c3a, flow: 0 } }; LAYERS.sakura = LAYERS.valley; REAL_PAL.sakura = REAL_PAL.valley;   // [td] sakura pass: the valley's green slopes
+// [karst] Karst Peaks: the massif in the same pale quartz sandstone as the pillars (karst_cliff), stepped in vertical bands with
+// wooded benches between (shape), lush wet green turf and leaf litter on the benches, no snow dust
+GROUND.karst = { ...GROUND.valley, sets: ['karst_cliff', 'scree', 'grass', 'verge', 'gravel_pale', 'forest_floor'], scree3: true, rockLo: 0.3, rockHi: 0.44,
+  tint: [[0.7, 0.74, 0.68], [0.66, 0.7, 0.62], [0.6, 0.84, 0.46], [0.78, 0.84, 0.72], [0.86, 0.86, 0.84], [0.9, 1.0, 0.8]],
+  varA: [0.9, 1.04, 0.72], varB: [0.76, 0.94, 0.7], shoulder: [1.6, 1.8], streak: 0.8, wet: 0.8, litter: 0.8, normal: 1.15,
+  shape: { band: 38, benchGrade: 0.45, benchShare: 0.36, banded: 0.55, warp: 40, tilt: 0.03, flute: 2.4, fluteGap: 11, gully: 9, steepLo: 0.45, steepHi: 1.0, rough: 0.5, ribs: [4, 38, 8, 1.4] },
+  water: { shallow: 0x2e5a50, deep: 0x0c2a26, bed: 0x3a3a34, foam: 0xdfe4e4, wall: 0x3a3c3a, flow: 0.4 } }; LAYERS.karst = LAYERS.valley; REAL_PAL.karst = REAL_PAL.valley;
 // [city2] night city: what little terrain still shows near the road at street level (inside corners, under the closures) is
 // plain cast concrete in the pads' tone, not the stained / cracked apron of the lot
 GROUND.city = { ...GROUND.lot, sets: ['concrete', 'concrete', 'concrete', 'concrete', 'concrete', 'concrete'], unique: 1, tint: [[0.62, 0.61, 0.6], [0.62, 0.61, 0.6], [0.66, 0.65, 0.63], [0.66, 0.65, 0.63], [0.66, 0.65, 0.63], [0.66, 0.65, 0.63]], wet: 0 };

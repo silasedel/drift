@@ -11,6 +11,7 @@
 //   reflections (reflect.js): probeGain, wetReflect (1 = planar road mirror), roadWet (visual wetness 0..1), roadGloss (dry sheen 0..1), haloMirror
 // sunDir also drives the baked terrain shadow.
 import * as THREE from 'three';
+import { karstLook } from './looks_karst.js';   // [karst]
 import { VINE_LOOK } from './maps_vine.js';   // [vine]
 import { PG_LOOK } from './maps_pg.js';   // [pg]
 const sun = (az, el) => { const a = az * Math.PI / 180, e = el * Math.PI / 180; return new THREE.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)); };
@@ -265,6 +266,7 @@ if (!legacy) LOOKS.highland = { ...NEUTRAL, sunDir: sun(8, 27), sunIntensity: 5.
   shadowTint: [-0.003, 0.0, 0.008], highTint: [0.01, 0.006, -0.002], whiteBalance: [0.97, 0.99, 1.04], roadWear: 0.45, roadTone: 0.66, roadGloss: 0.55, roadWet: 0.4, sharpen: 0.14,
   fogFromSky: 0.8, probeSat: 0.5, probeGain: 0.85, farShadowExtent: 380 };
 export { sun as sunDirection };
+if (!legacy) karstLook(LOOKS, sun);   // [karst] Karst Peaks: misty overcast (looks_karst.js)
 if (!legacy) LOOKS.pg = { ...NEUTRAL, ...PG_LOOK, sunDir: sun(40, 50) };   // [pg] Proving Ground (maps_pg.js)
 if (!legacy) LOOKS.vine = { ...NEUTRAL, ...VINE_LOOK, sunDir: sun(-62, 17) };   // [vine] Vineyard Hills (maps_vine.js)
 // [cine] the look curve darkens the midtones: lift each map's exposure so its tuned brightness holds

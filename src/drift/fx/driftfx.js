@@ -181,6 +181,7 @@ export class DriftFX {
     const g = this.game, v = g.veh, L = g.level, road = L && L.road, smoke = g.smoke, ex = g.exhaust, M = this.M || {};
     this._tierApply();
     if (!road || !v || !this.mapId) return;
+    if (road.terrain && !road.terrain.heights) return;   // [karst] the old level is torn down while the next map loads (a slow load ran the wet lot's puddles on a disposed terrain)
     this.time += dt;
     const live = dt > 0 && (g.state === 'play' || g.state === 'countdown' || g.state === 'results');
     // car glass tints the smoke seen through it (the panes are re-collected when the model changes)

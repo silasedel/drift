@@ -28,7 +28,7 @@ import { Road } from '../src/drift/road.js';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2), VERBOSE0 = args.includes('-v'), PNG = args.includes('--png');
 const ids = args.filter((a) => !a.startsWith('-'));
-const TARGET = { highland: 4600, valley: 3300, heights: 2900, redrock: 3800, ring: 3600, circuit: 3350, cota: 3750, outback: 5800, harbor: 2400, city: 2700, island: 3900, coast: 3000, sakura: 8500 };   // [gapB] Sakura Pass lengthened (and narrowed)   // wave 2 brief: hard maps doubled, the others lengthened
+const TARGET = { highland: 4600, valley: 3300, heights: 2900, redrock: 3800, ring: 3600, circuit: 3350, cota: 3750, outback: 5800, harbor: 2400, city: 2700, island: 3900, coast: 3000, sakura: 8500, karst: 8000 };   // [gapB] Sakura Pass lengthened (and narrowed)   // wave 2 brief: hard maps doubled, the others lengthened
 const FAR_ARC = 130, MIN_FAR = 45, G = 9.81;
 const deg = (r) => r * 180 / Math.PI;
 
@@ -47,7 +47,7 @@ export function analyse(id, def = MAPS[id]) {
   let far = { d: 1e9 }, throat = { d: 1e9, need: 0 }, dy = { v: 0 };
   const railOff = road.railOff;
   const a0 = loop ? Math.round(tr.s0 / ds) : 0, a1 = loop ? a0 + N : tr.n;            // a closed circuit is scanned over one lap, distances along it both ways round
-  const inLoop = (s) => (tr.tags || []).some((g) => g.tag === 'loop' && s > g.s0 - 100 && s < g.s1 + 100);   // (its approach and exit pass under and over it too)
+  const inLoop = (s) => (tr.tags || []).some((g) => (g.tag === 'loop' || g.tag === 'spiral') && s > g.s0 - 100 && s < g.s1 + 100);   // (its approach and exit pass under and over it too)
   for (let i = a0; i < a1; i += 2) for (let j = i + Math.ceil(40 / ds); j < a1; j += 2) {
     const d = Math.hypot(tr.px[i] - tr.px[j], tr.pz[i] - tr.pz[j]), arc = (loop ? Math.min(j - i, N - (j - i)) : j - i) * ds;
     if (arc < 40) continue;
