@@ -45,7 +45,8 @@ export function makeOutback(MAPS) {
       side: { up: [0, -1], rise: 0.5, fall: 0.45, crest: 150, floor: 34, cut: 0.62, fill: 0.55, shoulder: 9, detail: 9, spur: 0, edge: 320, edgeY: 34, benchFly: true, blur: 40,
         flanks: { rate: 0.42, reach: 130 },   // [outback] a massif: drops beside the climb and the descent
         peaks: [[110, -2010, 135, 230], [440, -1890, 70, 150], [-330, -2010, 55, 170]] } },   // the summit right above the top section, two shoulders
-    terrain: { cell: 1, margin: 600, fieldR: 620, smoothFar: 1 }, shadowExtent: 75, riverSide: -1,
+    terrain: { cell: 1, margin: 600, fieldR: 620, smoothFar: 1, edgeSink: 0.6 },   // [bgv2] edgeSink: the plain past the bake is the far ranges' (far_scenery rect)
+    shadowExtent: 75, riverSide: -1,
     road: { barrier: 'circuit', railOffset: OUTBACK_RUNOFF, railOffAt, shoulder: 'grass', centre: 'none', kerbs: true, startOffset: 60, kerbWidth: [1.6, 2.1], gridSlots: 20, cornerMaxR: 200, detail: 1,   // [outback] anti-tiled tarmac with racing-line rubber, patches, cracks (road.js)
       tex: { asphalt: 'asphalt', concrete: 'concrete' } },
     track: { stats: { km: 5.65, corners: 16 }, loop: true, ds: 2, smooth: 14, overlap: 160, start: { x: 0, z: 0, y: 40, heading: 90 },
