@@ -1,6 +1,6 @@
 // [td] Headless road tests for the drift maps (Node; uses the handling rig's Sim, which steps the real Vehicle + Road).
 //   node dev/td_drive.mjs run                    everything below, every map
-//   node dev/td_drive.mjs run --map=ring --car=kite,sturm
+//   node dev/td_drive.mjs run --map=ring --car=ae86,sturm
 // 1. LAP     a tidy centre-line driver (brakes for what is coming, no drifting) completes the course: time, wall hits,
 //            hardest impact, time off the tarmac, resets. On closed circuits it drives two laps through the join.
 // 2. WALLS   every 14 m, on both sides, a car is thrown at the barrier at 35 deg and 80 km/h: it must stay inside
@@ -11,7 +11,7 @@
 import { Sim, specOf, H, MAPS, MAP_ORDER } from './driftrig.mjs';
 
 const ARG = process.argv.slice(2), FLAG = (k, d) => { const a = ARG.find((x) => x.startsWith('--' + k + '=')); return a ? a.split('=')[1] : d; };
-const maps = FLAG('map', MAP_ORDER.filter((m) => m !== 'lot').join(',')).split(','), cars = FLAG('car', 'kite,brawler,skoll').split(',');
+const maps = FLAG('map', MAP_ORDER.filter((m) => m !== 'lot').join(',')).split(','), cars = FLAG('car', 'ae86,rtr,skoll').split(',');
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const IN = (o) => ({ steer: 0, throttle: 0, brake: 0, handbrake: 0, clutch: false, shiftUp: false, shiftDown: false, ...o });
 let bad = 0; const fail = (m) => { bad++; console.log('   FAIL  ' + m); };

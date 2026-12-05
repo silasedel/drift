@@ -39,8 +39,10 @@ const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 
 // the garage's own grade: neutral white light, a little contrast, no haze, no sun
-export const GARAGE_LOOK = { exposure: 0.92, tone: 'agx', ao: 1.0, aoPower: 1.5, aoRadius: 0.7, aoDist: 30, haze: 0, halo: 0, sunRays: 0, flare: 0, flareLamps: 0,
-  ae: 0.0, aeRef: 0.16, aeMin: 1, aeMax: 1, grain: 0.004, vignette: 0.82, sharpen: 0.12, shutter: 0, toe: 0.02, vibrance: 0.05 };
+// [carlook] 'cine' (AgX with the maps' look) instead of the bare AgX curve: bare AgX drained the paint (a gloss red read as salmon,
+// yellow as cream, a matte blue as pastel). Exposure carries the look's midtone power (the maps' cineGain 1.18).
+export const GARAGE_LOOK = { exposure: 1.06, tone: 'cine', lookPower: 1.2, lookSat: 1.18, ao: 1.0, aoPower: 1.5, aoRadius: 0.7, aoDist: 30, haze: 0, halo: 0, sunRays: 0, flare: 0, flareLamps: 0,
+  ae: 0.0, aeRef: 0.16, aeMin: 1, aeMax: 1, grain: 0.004, vignette: 0.82, sharpen: 0.12, shutter: 0, toe: 0.02, vibrance: 0.1 };
 
 // ------------------------------------------------------------------------------------------------ geometry batching
 // static parts are collected per material and merged into one mesh each
@@ -258,7 +260,9 @@ export class Garage {
     // [refl] probeRoom: the car probe's reflections are box-projected onto the room itself (walls, floor, and the light level:
     // the hex grid and the fixtures hang at 3.3-3.6 m), so the lights and doors sit where they are in the paint and the glass
     // from every orbit angle (reflect.js PARALLAX_CHUNK)
-    this.proxy = { scene: S, sun: sp, sky: null, env: { probeRoom: [[-RX, 0, -RZ], [RX, HEX_Y, RZ]] }, root: S, _xsHold: false };
+    // [carlook] probeSize: the room never moves and the car stands still, so its probe is drawn once (until it converges) and can
+    // be sharp: 512 px faces instead of the tier's 128-256 (mip 0 is what the clear coat reads; 16 MB, only while the garage is open)
+    this.proxy = { scene: S, sun: sp, sky: null, env: { probeRoom: [[-RX, 0, -RZ], [RX, HEX_Y, RZ]], probeSize: 512 }, root: S, _xsHold: false };
 
     S.traverse((o) => { if (o.isMesh) o.matrixAutoUpdate = false; o.updateMatrix && o.updateMatrix(); });
     S.updateMatrixWorld(true);

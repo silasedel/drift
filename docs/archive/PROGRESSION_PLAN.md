@@ -1,4 +1,4 @@
-> **Historical.** This is a plan the user marked LATER, and it has not been built. See [ROADMAP.md](ROADMAP.md) for the current state.
+> **Historical.** An older plan. The career that was built (Dec 5) differs from it: see ARCHITECTURE.md → Career.
 
 # DRIFT WORLD — Cash, Upgrades & Unlocks (plan)
 

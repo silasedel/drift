@@ -42,5 +42,29 @@ navajo_cliff   1024px  tile 8 m  <- Poly Haven cliff_side, recoloured to Navajo 
 desert_pave    1024px  tile 3 m  <- Poly Haven dry_ground_rocks, warmed  [desert pavement]
 mud_cracked    1024px  tile 3.5 m  <- Poly Haven mud_cracked_dry_03, warmed  [cracked clay pans]
 desert_gravel  1024px  tile 2.4 m  <- Poly Haven rock_04  [coarse grit, road shoulders]
+
+Vineyard Hills [vine] (downloaded Dec 5 2026 to /Users/silasedel/dw_overnight/downloads/vine, all CC0):
+vine_stone     1024px  tile 2.2 m  <- Poly Haven stone_wall (https://polyhaven.com/a/stone_wall)  [dry-stone rubble walls]
+vine_ashlar    1024px  tile 2.6 m  <- Poly Haven yellow_stone_wall (https://polyhaven.com/a/yellow_stone_wall)  [warm limestone blocks]
+vine_roof      1024px  tile 2.2 m  <- Poly Haven clay_roof_tiles_02 (https://polyhaven.com/a/clay_roof_tiles_02)  [terracotta coppi]
+vine_plaster   1024px  tile 3 m    <- Poly Haven patterned_clay_plaster (https://polyhaven.com/a/patterned_clay_plaster)  [lime plaster, tinted per building]
+vine_soil      1024px  tile 3 m    <- Poly Haven farm_soil (https://polyhaven.com/a/farm_soil), _h from its displacement  [worked vineyard earth]
+vine_leaf2_col.png / _nrm.jpg  1024px atlas v2 <- ambientCG LeafSet010 (CC0) leaves composited see-through with grapes; stocks and cordon generated; inter-row ground from Poly Haven farm_soil + grass_dry (worked soil under the row, dry grass and tractor ruts between)
+vine_cypress2_col.png / _nrm.jpg  512px card <- generated (fine scale-leaf sprays packed into a feathered clump) [Italian cypress foliage]
+vine_olive_col.png / _nrm.jpg    512px card <- generated (narrow lanceolate leaves, dark tops, silver undersides) [olive foliage]
+vine_flowers2_col.png  1024x256, 8 cells <- generated (single stems: poppies / chamomile / yellow / violet, a few blades) [verge wildflowers]
+vine_edge_col.png     1024x128 <- generated (dust and grit, crumbled edge alpha) [road edge wear, also used on the Proving Ground]
+Mount Koora layer sets [outback] (tools/env/scripts/build_outback_tex.py; Poly Haven, CC0, downloaded Dec 5 2026 from polyhaven.com):
+red_earth      1024px  tile 3.2 m  <- Poly Haven red_laterite_soil_stones, graded darker  [red laterite with ironstone gravel]
+red_dust       1024px  tile 3.6 m  <- Poly Haven red_sand  [fine red bulldust: cover / litter]
+gold_grass     1024px  tile 3.0 m  <- Poly Haven aerial_grass_rock, graded to sun-cured gold  [dry grass over stony ground]
+Highland Pass sets (tools/env/scripts/build_highland_tex.py; Poly Haven scans, CC0, https://polyhaven.com, 2K JPG downloads) [highland]:
+hl_rock        1024px  tile 7 m    <- Poly Haven mossy_rock (CC0)  [grey gneiss, lichen, moss: crags and road cuts]
+hl_grass       1024px  tile 2.6 m  <- Poly Haven grass_ground (CC0), graded to tawny moor grass
+hl_heather     1024px  tile 2.8 m  <- Poly Haven forest_leaves_02 (CC0), recoloured to ling heather
+hl_peat        1024px  tile 3 m    <- Poly Haven brown_mud_02 (CC0)  [black-brown peat]
+hl_drystone    2048px  tile 2.5 m  <- Poly Haven castle_wall_slates (CC0), lime joints darkened to dry gaps  [dry-stone walling]
+hl_mossstone   2048px  tile 3 m    <- Poly Haven mossy_stone_wall (CC0)  [dark mossy rubble masonry]
+../art/sky_highland.jpg 2048x1024 <- Poly Haven HDRI kloppenheim_03_puresky (CC0) tonemapped JPG, re-projected (sun 59 -> 30 deg) and graded
 ringdeck       2048px  tile 16 m  <- ambientCG MetalPlates013 (CC0, https://ambientcg.com/view?id=MetalPlates013) + generated plates, paint wear, grates, hazard paint, oil and tire marks (tools/env/scripts/build_ring_tex.py)  [THE RING deck]
 ringwall       2048px  tile 12 m  <- ambientCG Concrete034 (CC0, https://ambientcg.com/view?id=Concrete034) + generated plating, seams, grime streaks (build_ring_tex.py)  [THE RING walls]

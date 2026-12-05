@@ -273,6 +273,7 @@ export async function dressCity(level, A) {
         const s = i * ds;
         if (s < sA || s > sB || raised(s, 6) || outsideX(s, side) || inSide(s, side)) { prev = -1; continue; }
         const rw = road.rw[i], y = tr.py[i] + road.lift[i], base = pos.length / 3;
+        if (road.railCurb) road.railCurb[side < 0 ? 0 : 1][i] = 1;   // [hitbox] a kerbstone on the barrier line here: the tires meet it
         // gutter (road level, concrete) | curb face | curb top | sidewalk slab to the building line
         const prof = [[rw - 0.02, -0.01, 0.62], [rw + 0.3, 0.012, 0.66], [rw + 0.3, CURB, 0.8], [rw + 0.52, CURB + 0.005, 0.92], [rw + SW + 0.3, CURB + 0.03, 1.0], [rw + SW + 0.3, -0.6, 0.6]];
         for (const [t, dy, c] of prof) { road.pt(i, side * t, 0, p); pos.push(p.x, y + dy, p.z); uv.push(t / 2.4, s / 2.4); col.push(c, c, c); }
@@ -369,11 +370,11 @@ export async function dressCity(level, A) {
     // crosswalk across the side street just in from the main road; centre lines down it
     for (let k = -Math.floor(q.w / 2) + 1; k <= Math.floor(q.w / 2) - 1; k++) decals.push([tr.px[i] + nx * (e + 2.2) + fx * k, y + 0.012, tr.pz[i] + nz * (e + 2.2) + fz * k, 0.5, 3.0, h + Math.PI / 2, 1]);
     for (let u = 7; u < L; u += 1) for (const o of [-0.14, 0.14]) if ((u % 1) === 0) decals.push([tr.px[i] + nx * (e + u) + fx * o, y + 0.012, tr.pz[i] + nz * (e + u) + fz * o, 0.1, 1.02, Math.atan2(nx, nz), 2]);
-    const [ux, uz] = closeLine(tr.px[i] + nx * (e + 0.6), tr.pz[i] + nz * (e + 0.6), h, q.w, y, s);
+    const [ux, uz] = closeLine(tr.px[i] + nx * (e + 0.35), tr.pz[i] + nz * (e + 0.35), h, q.w, y, s);   // [hitbox] the barriers' face on the street's edge line (0.6 left a 25 cm gap)
     { const ps = [tr.px[i] + nx * (e + 0.9) - fx * (q.w / 2 + 0.9), tr.pz[i] + nz * (e + 0.9) - fz * (q.w / 2 + 0.9)], pd = [tr.px[i] + nx * (e + 1.2) + fx * (q.w / 2 + 0.9), tr.pz[i] + nz * (e + 1.2) + fz * (q.w / 2 + 0.9)];
       put('sg_stop', ps[0], y + CURB, ps[1], Math.atan2(nx, nz));                              // for traffic coming out of the side street
       put(hash(s * 4.3) < 0.5 ? 'sg_donotenter' : 'sg_nouturn', pd[0], y + CURB, pd[1], Math.atan2(-nx, -nz)); }   // facing the route
-    for (let k = 0; k < 4; k++) put('cone_plain', tr.px[i] + nx * (e + 0.2) + fx * ((k - 1.5) * 2.6), y, tr.pz[i] + nz * (e + 0.2) + fz * ((k - 1.5) * 2.6), hash(s + k) * 6);
+    for (let k = 0; k < 4; k++) put('cone_plain', tr.px[i] + nx * (e - 0.35) + fx * ((k - 1.5) * 2.6), y, tr.pz[i] + nz * (e - 0.35) + fz * ((k - 1.5) * 2.6), hash(s + k) * 6);   // [hitbox] in front of the line: loose cones the car can knock away
     const car = CARS[Math.floor(hash(s * 0.13) * CARS.length)], cyaw = Math.atan2(nx, nz) + Math.PI / 2 + (hash(s) - 0.5) * 0.5;
     parked.push([car, tr.px[i] + nx * (e + 7.5), y, tr.pz[i] + nz * (e + 7.5), cyaw, PAINT[Math.floor(hash(s * 1.7) * PAINT.length)]]);
     if (hash(s * 2.9) < 0.6) parked.push([CARS[Math.floor(hash(s * 0.71) * CARS.length)], cx + nx * 6 + fx * (q.w / 2 - 1.6), y, cz + nz * 6 + fz * (q.w / 2 - 1.6), Math.atan2(nx, nz) + (hash(s * 3) < 0.5 ? 0 : Math.PI), PAINT[Math.floor(hash(s * 3.7) * PAINT.length)]]);   // parked at the curb down the street
