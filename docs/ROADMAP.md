@@ -56,6 +56,17 @@ delivered:
   cars before a map loads. Test it with `WEBGL_lose_context`, then merge it or delete it. It is not on `main`.
 - **Night City:** only the trees under the viaduct were checked for clipping. Other road-side plants have not been audited.
 
+- **Drift exit tuning** (`9027c7f`): the slide damper fades out over about 10–20° of rear slip while the angle is falling. If the
+  end of a drift still feels sticky, raise `slideDampOutA` toward 0.22. The cost: shallow holds die (the R35 settles at about
+  20° instead of 26°, and the S15's keyboard handbrake-tap drift drops out). Check with `dev/exitend.mjs`, `dev/exitrig.mjs`
+  and `dev/countersteer.mjs`.
+- **Bridges** (`16ec26b`): their edges are walls now (`road.wallLine`, `road.deckEdge`), so you can no longer fall off the
+  island jetty or the trestles. The island's 10 cm concrete lip along ordinary road edges can still be hopped at speed.
+  Test with `dev/brgtest.js`.
+- **Sakura dam** (`cfbaa35`): beside one end of the crest, on the reservoir side, there is a dark cut-out in the water surface.
+  Near that same end, a crawling car can roll onto the real rock beside the crest. Test with `dev/damtest.js`, run through
+  `dev/run_page.mjs`.
+
 ## Not built yet (the user's ideas)
 
 - More Sakura Pass features: a torii gate run, a snow-shed tunnel and a lantern section.
