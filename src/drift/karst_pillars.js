@@ -281,7 +281,8 @@ function roadAround(tr, road, s0, s1, c) {
   for (let s = s0; s <= s1; s += 1) {
     const x = tr.x(s) - c.x, z = tr.z(s) - c.z, a = Math.atan2(z, x);
     if (prev !== null) { let d = a - prev; d = Math.atan2(Math.sin(d), Math.cos(d)); acc += d; } else acc = a;
-    prev = a; out.push({ s, a: acc, d: Math.hypot(x, z), y: tr.y(s), rw: tr.val('rw', s) });
+    const dd = Math.hypot(x, z), h = tr.heading(s), cb = (Math.sin(h) * x + Math.cos(h) * z) / Math.max(dd, 1e-3), sb = Math.sqrt(Math.max(0, 1 - cb * cb));
+    prev = a; if (sb > 0.55) out.push({ s, a: acc, d: dd, y: tr.y(s), rw: tr.val('rw', s) / Math.max(sb, 0.25) });   // (where the road runs nearly radially it has left the pillar: bearing no longer maps to one place on it)   // [karst] the half-width along the radius: wider where the road runs out of the pillar on its tangent
   }
   // orient: psi increases upward
   const up = out[out.length - 1].y > out[0].y ? 1 : -1, dir = Math.sign(out[out.length - 1].a - out[0].a) * up;
@@ -324,7 +325,7 @@ export function cutPillar(level, o) {
   const W = [0, 0.04, 0.8, 1.8, 3.0, 4.2, ceil - 0.6, ceil, ceil + 0.08, ceil + 0.7];
   for (let w = ceil + 2.2; w < P - 6.5; w += 1.6) W.push(w);
   W.push(P - 6, P - 3.4, P - 1.6, P - 0.7, P - 0.08);
-  const Wf = W.filter((w, i) => w < P - 0.01 && (i === 0 || w > W[i - 1] + 0.02));
+  const Wf = []; for (const w of [...W].sort((a, b) => a - b)) if (w >= 0 && w < P - 0.01 && (!Wf.length || w > Wf[Wf.length - 1] + 0.02)) Wf.push(w);   // rows strictly rising (the open ledge's list folded back on itself: a slab across the road)
   const cutAO = { v: 1 };
   const atV = (psi, w) => {
     // rows follow the road's real height: this turn's deck at w = 0, the next turn's deck at w = P
@@ -340,9 +341,10 @@ export function cutPillar(level, o) {
     if (here) {   // the gallery: from the deck line up to the ceiling (or the sky) the face stands at the road's inner edge
       const rin = here.d - here.rw - curbW, open = ceil <= 0, hc = open ? 1e9 : ceil;
       const hcv = open ? hc : hc + (fbm2(psi * 3.1, 7.7, 2) - 0.5) * 1.6;   // a ragged ceiling line
-      if (w > 0.02 && w <= hcv + 0.01 && rin < r + 4) {   // (the wall stands at the inner edge even where the face falls back up to 4 m behind it: no invisible wall; not where the road runs out of the pillar on its tangent)
+      const cutCol = rin < nat(psi, here.y + 1.5) + 4;   // one decision a column (rows that disagreed made slanted faces across the road at the tangent exits)
+      if (w > 0.02 && w <= hcv + 0.01 && cutCol) {   // (the wall stands at the inner edge even where the face falls back up to 4 m behind it: no invisible wall; not where the road runs out of the pillar on its tangent)
          r = rin - (w > 0.5 && w < hc - 0.4 ? Math.max(0, (fbm2(psi * 14, w * 0.9, 3) - 0.35)) * 0.9 + (fbm2(psi * 40, w * 2.3, 2) - 0.5) * 0.12 + 0.1 : 0); cutAO.v = 0.45 + 0.3 * Math.min(1, w / hc); }
-      if (w <= 0.02 && rin < r + 4) r = Math.max(Math.min(r, here.d + here.rw + curbW), rin);   // the floor under the deck (not where the road has left the pillar on its tangent)
+      if (w <= 0.02 && cutCol) r = Math.max(Math.min(r, here.d + here.rw + curbW), rin);   // the floor under the deck (not where the road has left the pillar on its tangent)
     }
     if (above && w >= P - 6.01) {   // the ledge under the next deck: flush with its outer curb at the top, back to the face below
       const rout = above.d + above.rw + curbW, k = ss(P - 6, P - 0.6, w);
