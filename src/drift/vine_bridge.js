@@ -56,14 +56,14 @@ function qOut(M, a, b, c, d, uv, col, ref) {
   M.quad(a, b, c, d, uv, col, n);
 }
 /** a six-sided block from 8 corners: bottom face a0..a3, top face b0..b3 (same order); UVs in metres / tile from a random offset */
-function block(M, A, Bv, tile, col, seed) {
+export function block(M, A, Bv, tile, col, seed) {
   const ref = [0, 0, 0]; for (const p of [...A, ...Bv]) { ref[0] += p[0] / 8; ref[1] += p[1] / 8; ref[2] += p[2] / 8; }
   const o = [hash(seed * 3.1) * 7, hash(seed * 5.7) * 7], L = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) / tile;
   const face = (p0, p1, p2, p3) => { const w = L(p0, p1), h = L(p0, p3); qOut(M, p0, p1, p2, p3, [[o[0], o[1]], [o[0] + w, o[1]], [o[0] + w, o[1] + h], [o[0], o[1] + h]], col, ref); };
   face(A[0], A[1], A[2], A[3]); face(Bv[0], Bv[1], Bv[2], Bv[3]);
   for (let k = 0; k < 4; k++) { const j = (k + 1) % 4; face(A[k], A[j], Bv[j], Bv[k]); }
 }
-const tone = (seed, base = [1, 1, 1], spread = 0.16) => { const f = 1 - spread / 2 + spread * hash(seed), w = (hash(seed * 7.3) - 0.5) * 0.06; return [base[0] * f * (1 + w), base[1] * f, base[2] * f * (1 - w)]; };
+export const tone = (seed, base = [1, 1, 1], spread = 0.16) => { const f = 1 - spread / 2 + spread * hash(seed), w = (hash(seed * 7.3) - 0.5) * 0.06; return [base[0] * f * (1 + w), base[1] * f, base[2] * f * (1 - w)]; };
 
 /** dressed voussoirs round one face of a semicircular arch: centre (cx, cy), intrados radius r, ring depth t, face plane z = zf,
  *  the solid on the side -side (side = +1: the face looks toward +z). Long and short stones alternate; a proud keystone. */
@@ -143,7 +143,7 @@ export function buildBridge({ c, half, wd, drop, waterY, deckLen, rubbleM, ashla
   for (const xc of [-23.5, 23.5]) for (const e of [-1, 1]) band(D, xc - 1.2, xc + 1.2, -drop + 3, yTop - 0.3, e * zf - e * 0.05, e * zf + e * 0.42, 9, T, xc + e, [0.96, 0.92, 0.86]);
   // the string course along both faces, and the coping stones on the parapets (the barrier walls) the length of the deck
   for (const e of [-1, 1]) band(D, -half, half, yTop - 0.42, yTop - 0.06, e * zf - e * 0.08, e * zf + e * 0.24, 1.35, T, 400 + e * 50, [1.0, 0.96, 0.88]);
-  for (const e of [-1, 1]) band(D, -deckLen / 2, deckLen / 2, 0.97, 1.16, e * (zf - 0.55), e * (zf + 0.07), 1.05, T, 600 + e * 70, [1.02, 0.98, 0.9]);
+  if (deckLen > 0) for (const e of [-1, 1]) band(D, -deckLen / 2, deckLen / 2, 0.97, 1.16, e * (zf - 0.55), e * (zf + 0.07), 1.05, T, 600 + e * 70, [1.02, 0.98, 0.9]);   // (dress_vine lays the coping on the barrier line itself: deckLen 0)
   const det = new THREE.Mesh(D.geometry(), ashlarM); det.castShadow = true; det.receiveShadow = true; det.name = 'vine:bridge-stone'; G.add(det);
   // ivy: curtains of small leaf cards hanging from the string course over the spandrels and down the piers
   if (leafM) {

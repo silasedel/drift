@@ -11,7 +11,7 @@ import { frame, hash, boxesMesh, instProp } from './dress_kit.js';
 import { foliageMaterial } from './coast_rocks.js';
 import { Mesher, VINE_SEG, lodInstances, vineSegmentGeo2, cypressGeo2, oliveGeo2, leafMaterial, drapeMaterial, drapeLeaf, ROW_PITCH, oliveGeo3, archWallGeo, archOpeningGeo, withAtmos, endPostGeo, roseGeo } from './vine_geo.js';
 import { VINE_BRIDGE } from './maps_vine.js';
-import { buildBridge, weatheredStone, riverMaterial, archRing, archSoffit, band, barkMaterial } from './vine_bridge.js';   // [vine2]
+import { buildBridge, weatheredStone, riverMaterial, archRing, archSoffit, band, barkMaterial, block, tone } from './vine_bridge.js';   // [vine2]
 import { cableGeo } from './dress_util.js';
 import { roadWear } from './road_decals.js';
 
@@ -80,9 +80,9 @@ export async function dressVine(level, A) {
   const { tr, P, E, ground } = frame(level), road = level.road, terrain = level.terrain, K = keepOut(level), q = Math.min(1.3, Math.max(0.4, level.q.scatter || 1));
   const stats = level.vineStats = {}, T0 = performance.now();
   const openings = [];
-  let bridgeRubble = null;   // [vine2] the parapet walls on the deck are drawn in the bridge's material
+  let bridgeRubble = null, bridgeAshlar = null;   // [vine2] the parapet walls on the deck are drawn in the bridge's material
   const [stoneM, ashlarM, roofM, plasterM] = await Promise.all([pbr(A, 'vine_stone'), pbr(A, 'vine_ashlar'), pbr(A, 'vine_roof'), pbr(A, 'vine_plaster')]);
-  const walls = new Mesher(), bwalls = new Mesher(), ashlar = new Mesher(), roofs = new Mesher(), plaster = new Mesher(), boxes = [];
+  const walls = new Mesher(), bwalls = new Mesher(), coping = new Mesher(), ashlar = new Mesher(), roofs = new Mesher(), plaster = new Mesher(), boxes = [];
   const H = (x, z) => terrain.height(x, z);
   const clr = level.natClearance || (() => 1e9);
   const railOff = level.def.road.railOffset ?? 2.4;
@@ -116,7 +116,13 @@ export async function dressVine(level, A) {
         const A5 = [a.x + a.ox * w, a.bot, a.z + a.oz * w], B5 = [b.x + b.ox * w, b.bot, b.z + b.oz * w];
         const u0 = u / T, u1 = (u + L) / T; u += L;
         const fl = sd === 0;   // keep the faces wound toward the outside of each strip
-        const WM = onDeck(a.s) && onDeck(b.s) ? bwalls : walls;   // [vine2] the bridge's parapets: the bridge's own rubble masonry
+        const WM = onDeck(a.s) && onDeck(b.s) ? bwalls : walls;
+        if (WM === bwalls) for (let h = 0; h < 2; h++) {   // [vine2] coping stones on the parapet, laid on the barrier line itself (flush with its road face)
+          const f0 = h / 2 + 0.006, f1 = (h + 1) / 2 - 0.006, L = (q, f) => q + (f - 0) * 0, ax = a.x + (b.x - a.x) * f0, az = a.z + (b.z - a.z) * f0, bx = a.x + (b.x - a.x) * f1, bz = a.z + (b.z - a.z) * f1;
+          const ty = a.top + (b.top - a.top) * (f0 + f1) / 2, y0 = ty + 0.03, y1 = ty + 0.22, oxA = a.ox, ozA = a.oz, oxB = b.ox, ozB = b.oz, wo = w + 0.07; void L;
+          const P4 = (y) => [[ax, y, az], [bx, y, bz], [bx + oxB * wo, y, bz + ozB * wo], [ax + oxA * wo, y, az + ozA * wo]];
+          block(coping, P4(y0), P4(y1), 2.6, tone(i * 2 + h + sd * 977, [1.02, 0.98, 0.9]), i * 2 + h + sd * 977);
+        }   // [vine2] the bridge's parapets: the bridge's own rubble masonry
         const Q = (p0, p1, p2, p3, uv) => (fl ? WM.quad(p1, p0, p3, p2, [uv[1], uv[0], uv[3], uv[2]], col) : WM.quad(p0, p1, p2, p3, uv, col));
         Q(B0, A0, A1, B1, [[u1, va(b.bot)], [u0, va(a.bot)], [u0, va(a.top)], [u1, va(b.top)]]);
         Q(B1, A1, A2, B2, [[u1, 0.1], [u0, 0.1], [u0, 0.16], [u1, 0.16]]);
@@ -134,8 +140,8 @@ export async function dressVine(level, A) {
     // [vine2] the bridge itself: vine_bridge.js (rubble spandrels and piers, voussoir arches, cutwaters, string course, coping, ivy)
     const wY = c.y - B.drop + 1.6, leafM = leafMaterial(await loadTex('vine_leaf2_col.png', true), null, { color: 0x6f8a58, sunDir: (level.def.env && level.def.env.sunDir) || new THREE.Vector3(0, 1, 0), transl: 0.35, alphaTest: 0.45 });
     const rubB = weatheredStone(await pbr(A, 'vine_rubble'), { waterY: wY, top: c.y - 0.9, moss: 0.9 }), ashB = weatheredStone(await pbr(A, 'vine_ashlar'), { waterY: wY, top: c.y + 1.2, moss: 0.7, macro: 0.8 });
-    bridgeRubble = rubB;
-    level.root.add(buildBridge({ c, half, wd, drop: B.drop, waterY: wY, deckLen: bridge.s1 - bridge.s0 + 12, rubbleM: rubB, ashlarM: ashB, leafM }));
+    bridgeRubble = rubB; bridgeAshlar = ashB;
+    level.root.add(buildBridge({ c, half, wd, drop: B.drop, waterY: wY, deckLen: 0, rubbleM: rubB, ashlarM: ashB, leafM }));
     void yaw; void yD; void yBed;
     const riverT = { value: 0 }; level.updaters.push((dt) => { riverT.value += dt || 0.016; });   // [vine2] the ripples drift
     const water = new THREE.Mesh(new THREE.PlaneGeometry(B.len + 150, 1800, 1, 1), riverMaterial(riverT));
@@ -580,7 +586,7 @@ export async function dressVine(level, A) {
   // the strada provinciale's wear: crumbled dusty edges, cut-in repair patches, tar snakes along and across the lanes
   try { stats.wear = await roadWear(level, A, { s0: road.sStart - 160, s1: road.sFinish + 200, edge: true, patches: 110, patchColor: 0x8a8784, snakes: 320, seed: 3 }); } catch (e) { console.warn('[vine] road wear failed', e); }   // [artd] patches a shade lighter (one beside the car read as a hole in low sun)
   // ================================================================ build the merged meshes
-  for (const [M, mat, name] of [[bwalls, bridgeRubble || stoneM, 'vine:bridge-parapet'], [walls, stoneM, 'vine:walls'], [ashlar, ashlarM, 'vine:ashlar'], [roofs, roofM, 'vine:roofs'], [plaster, plasterM, 'vine:plaster']]) for (const m of M.meshes(mat, name)) level.root.add(m);
+  for (const [M, mat, name] of [[coping, bridgeAshlar || ashlarM, 'vine:bridge-coping'], [bwalls, bridgeRubble || stoneM, 'vine:bridge-parapet'], [walls, stoneM, 'vine:walls'], [ashlar, ashlarM, 'vine:ashlar'], [roofs, roofM, 'vine:roofs'], [plaster, plasterM, 'vine:plaster']]) for (const m of M.meshes(mat, name)) level.root.add(m);
   if (boxes.length) boxesMesh(level, boxes, { name: 'vine:details', roughness: 0.75, metalness: 0 });
   stats.boxes = boxes.length; stats.ms = Math.round(performance.now() - T0);
 }
