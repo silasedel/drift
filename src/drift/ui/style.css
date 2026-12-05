@@ -1328,6 +1328,9 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
 .mp-badge { position: fixed; top: 14px; right: 16px; z-index: 60; display: flex; align-items: center; gap: 8px; padding: 7px 12px 7px 10px; border-radius: 999px;
   background: rgba(10, 12, 16, 0.72); border: 1px solid rgba(255, 255, 255, 0.14); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
   color: #e9edf2; font: 600 12px/1 system-ui, -apple-system, 'Segoe UI', sans-serif; letter-spacing: 0.06em; cursor: pointer; user-select: none; max-width: 46vw; white-space: nowrap; overflow: hidden; }
+/* [hudfit] the badge is toggled with the `hidden` attribute, which the display: flex above overrode: an empty, padded, bordered
+   pill sat in the top-right corner of every screen (menus, garage, over the HUD's SCORE) whenever no lobby was open */
+.mp-badge[hidden] { display: none !important; }
 .mp-badge b { font-weight: 800; color: #fff; }
 .mp-badge span { color: #aab3bd; overflow: hidden; text-overflow: ellipsis; text-transform: none; letter-spacing: 0.02em; }
 .mp-badge em { font-style: normal; font-weight: 800; color: #ff4b3e; margin-left: 2px; letter-spacing: 0.14em; }
