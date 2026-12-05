@@ -78,7 +78,7 @@ Karst Peaks hanging ferns: Fern 1 (Poly Haven fern_02, CC0) from the user's Sout
 
 Career 5-spoke wheels: Southline model library, Rim 1 - Chrome Five-Spoke Rim (Sketchfab download, free for any use).
 
-Vineyard Hills: textures from Poly Haven (CC0: stone_wall, yellow_stone_wall, clay_roof_tiles_02, patterned_clay_plaster, farm_soil, old_stone_wall) and ambientCG (CC0: LeafSet010). Wine barrel: user library model 'Closed Wooden Wine Barrel' (Sketchfab download, license not stated in the archive).
+Vineyard Hills: textures from Poly Haven (CC0: stone_wall, yellow_stone_wall, clay_roof_tiles_02, patterned_clay_plaster, farm_soil, old_stone_wall) and ambientCG (CC0: LeafSet010). Wine barrel: user library model 'Closed Wooden Wine Barrel' (Sketchfab download, license not stated in the archive). Vine canopy from the user's own generated grapevine sheet.
 
 Mount Koora Circuit [outback]
 
