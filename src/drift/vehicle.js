@@ -581,8 +581,15 @@ export class Vehicle {
     // angle, less (none, or the turn-in held) lets it keep rotating, progressively (slideTurn rad/s per unit of input short
     // of the balance, ~3 deg/s with the wheel straight, ~15 deg/s with the turn-in held: a spin in 2-3 s), and more
     // countersteer straightens it on top of what the front tires do. Off the gas the into-rotation is mostly gone.
+    // [exit2] on the way OUT of a slide (the angle falling faster than the input asks) the damper lets go as the rears come
+    // back toward their grip peak: it fades over ~10-20 deg of rear slip (slideDampOutA) instead of ~8-18 deg. It stands for
+    // the SLIDING tires' relaxation and aligning moment; once the rears grip again their own cornering stiffness (the tire
+    // model) damps the yaw, and the extra damper only held the nose in the corner for the last few degrees of every exit
+    // (the user: "keeps going in ... you have to countersteer too much at the end"). Growing slides (entries, swings,
+    // catches) and an established drift (past ~20 deg) are damped exactly as before.
     if (S.slideDamp) {
       const dw = ss((aRear - (S.slideDampA ?? 0.14)) / (S.slideDampW ?? 0.17));
+      const dwOut = ss((aRear - (S.slideDampOutA ?? 0.18)) / (S.slideDampW ?? 0.17));   // [exit2] the falling side's fade
       let bdW = 0, growK = S.slideDampGrow ?? 1;
       if (dw > 0 && u > 0) {
         const sbD = Math.sign(this.beta) || 1, cIn = clamp(inp.steer || 0, -1, 1) * sbD, bal = S.slideBal ?? 0.3;   // cIn + = countersteer
@@ -593,7 +600,7 @@ export class Vehicle {
         growK = lerp(growK, lerp(S.slideGrowFree ?? 1, growK, clamp((cIn - bal) / 0.15, 0, 1)), est);
       }
       const bdE = this.betaDot - bdW;
-      this.r -= bdE * S.slideDamp * dw * (this.beta * bdE > 0 ? growK : 1) * dt;   // (growK: how much of it acts while the angle grows faster than asked)
+      this.r -= bdE * S.slideDamp * (this.beta * bdE > 0 ? dw * growK : dwOut) * dt;   // (growK: how much of it acts while the angle grows faster than asked)
     }
     this.x += this.vx * dt; this.z += this.vz * dt; this.h += this.r * dt;
     // creep to a halt ([slope] not where the ground's slope pulls harder than the wheels roll against it, unless braked: a car
