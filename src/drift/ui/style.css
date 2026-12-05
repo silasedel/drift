@@ -1333,7 +1333,9 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
 .mp-badge em { font-style: normal; font-weight: 800; color: #ff4b3e; margin-left: 2px; letter-spacing: 0.14em; }
 .mp-badge .dot { width: 8px; height: 8px; border-radius: 50%; background: #3ddc84; box-shadow: 0 0 8px #3ddc84; flex: none; }
 .mp-badge.off .dot { background: #f5b83d; box-shadow: 0 0 8px #f5b83d; }
-.mp-badge.ingame { pointer-events: none; opacity: 0.82; top: auto; bottom: 14px; right: auto; left: 50%; transform: translateX(-50%); }
+/* [mpb] in a run: the middle of the left edge, which no HUD uses (time top left, score top right, drift block top center,
+   coach and hints bottom center, minimap bottom left, dash bottom right) */
+.mp-badge.ingame { pointer-events: none; opacity: 0.82; top: 50%; bottom: auto; right: auto; left: calc(env(safe-area-inset-left, 0px) + 12px); transform: translateY(-50%); max-width: min(17rem, 30vw); }
 .mp-tags { position: fixed; inset: 0; pointer-events: none; z-index: 55; overflow: hidden; }
 .mp-tag { position: absolute; left: 0; top: 0; padding: 4px 9px; border-radius: 6px; background: rgba(10, 12, 16, 0.66); color: #fff; white-space: nowrap;
   font: 800 13px/1 system-ui, -apple-system, 'Segoe UI', sans-serif; letter-spacing: 0.04em; transform-origin: 50% 100%; border-bottom: 2px solid #ff4b3e; }

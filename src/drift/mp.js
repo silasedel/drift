@@ -31,7 +31,7 @@ export class Multiplayer {
     this.tags = document.createElement('div'); this.tags.className = 'mp-tags';
     document.body.append(this.tags, this.badge);
     let saved = ''; try { saved = localStorage.getItem(CODE_KEY) || ''; } catch (e) { /* private mode */ }
-    if (normCode(saved).length >= 4) this.join(saved);
+    if (normCode(saved).length >= 4) this.join(saved, true);   // [mpb] back into the last lobby quietly: no badge until someone else is there
     addEventListener('pagehide', () => this.send({ t: 'bye' }));
   }
   get name() { return leaderboard.lastName() || 'PLAYER'; }
@@ -48,8 +48,9 @@ export class Multiplayer {
     this.restyle(); this.sendT = 0; this.changed(); return true;
   }
   restyle() { for (const p of this.peers.values()) if (p.ghost && p.ghost.style !== this.mode) this.dropGhost(p, true); }
-  join(code) {
+  join(code, auto = false) {
     code = normCode(code); if (code.length < 4) return false;
+    if (!auto) this.explicit = true;   // [mpb] joined or created from the lobby panel this session
     if (code === this.code) return true;
     this.leave(true);
     this.code = code; this.topic = NS + code + '/all';
@@ -64,7 +65,7 @@ export class Multiplayer {
     this.send({ t: 'bye' });
     const bs = this.brokers; this.brokers = []; setTimeout(() => bs.forEach((b) => b.close()), 250);
     for (const p of this.peers.values()) this.dropGhost(p);
-    this.peers.clear(); this.seen.clear(); this.code = null; this.host = false; this.group = null; this.tags.innerHTML = '';
+    this.peers.clear(); this.seen.clear(); this.code = null; this.host = false; this.group = null; this.tags.innerHTML = ''; if (!quiet) this.explicit = false;
     this.badge.hidden = true; this.badge.innerHTML = '';   // [mp] gone from the lobby at once, not on the next frame
     const R = this.g.run; if (R && R.hold) { R.hold = false; this.g.hud && this.g.hud.banner && this.g.hud.banner(''); }
     if (!quiet) { try { localStorage.removeItem(CODE_KEY); localStorage.removeItem(HOST_KEY); } catch (e) { /* private mode */ } }
@@ -173,6 +174,9 @@ export class Multiplayer {
 
   drawBadge(inRun) {
     const B = this.badge, ps = this.list(), on = this.connected;
+    // [mpb] only while really in a lobby: joined from the panel this session, or others are there. A lobby rejoined quietly
+    // from the last session with nobody in it shows nothing
+    if (!this.explicit && !ps.length) { B.hidden = true; return; }
     B.hidden = false; B.classList.toggle('ingame', inRun); B.classList.toggle('off', !on);
     const with_ = ps.length ? ps.map((p) => p.name).slice(0, 3).join(', ') + (ps.length > 3 ? ` +${ps.length - 3}` : '') : '';
     const where = inRun ? 'IN GAME' : 'IN LOBBY';
