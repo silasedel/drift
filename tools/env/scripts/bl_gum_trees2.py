@@ -108,7 +108,7 @@ class Tree:
             s.grow(pts[-1], nd, rest * F['leadL'] * R.uniform(0.85, 1.1), rad[-1] * R.uniform(0.8, 0.9) * (1.0 if nl == 2 else 0.9), 1, F.get('dead', False))
         return s
 
-def tube(bm, uvl, pts, rad, sides, ringStep, flare=0.0, sock=0.0, R=None, sockFaces=None):
+def tube(bm, uvl, pts, rad, sides, ringStep, flare=0.0, sock=0.0, R=None, cap=False):
     # rings along the polyline (re-sampled to ringStep), parallel-transport frames; u round the limb, v along it (1.1 m tile)
     P, Rr = [pts[0]], [rad[0]]
     for i in range(1, len(pts)):
@@ -143,7 +143,9 @@ def tube(bm, uvl, pts, rad, sides, ringStep, flare=0.0, sock=0.0, R=None, sockFa
             for lp, u, v in zip(f.loops, us, vs): lp[uvl].uv = (u, v)
             if sl is not None and (P[i].z + P[i + 1].z) / 2 < sl[j]: f.material_index = 1
             f.smooth = True
-    # cap the open end of thick broken limbs
+    if cap and Rr[-1] > 0.02:   # the broken end of a dead limb or stub: a closed, pale stump face (no hole into the tube)
+        f = bm.faces.new(rings[-1]); f.smooth = False   # ring order winds round +t: faces out of the end
+        for lp in f.loops: d = lp.vert.co - P[-1]; lp[uvl].uv = (0.5 + d.x * 0.8, 0.5 + d.y * 0.8)
     return rings
 
 SIDES = {0: [14, 9, 6, 4, 3, 3], 1: [8, 5, 4, 3, 3, 3]}
@@ -161,7 +163,7 @@ def emit(T, name, lod, mats):
         if b['rad'][0] < 0.015: sides = 3
         step = max(0.5, b['rad'][0] * 6) * (1.0 if lod == 0 else 2.5)
         if b['trunk']: step = 0.6 if lod == 0 else 1.6
-        tube(bm, uvl, b['pts'], b['rad'], sides, step, b.get('flare', 0), b.get('sock', 0) if lod == 0 or True else 0, R)
+        tube(bm, uvl, b['pts'], b['rad'], sides, step, b.get('flare', 0), b.get('sock', 0), R, b['dead'])
     bm.to_mesh(me); bm.free()
     me.materials.append(mats['bark']); me.materials.append(mats['bark_sock'])
     ob = bpy.data.objects.new(name + '_bark', me); bpy.context.collection.objects.link(ob)
