@@ -70,7 +70,18 @@ delivered:
 ## Not built yet (the user's ideas)
 
 - More Sakura Pass features: a torii gate run, a snow-shed tunnel and a lantern section.
-- Career and progression: coins, upgrades, unlocks. Planned, not built (`docs/archive/PROGRESSION_PLAN.md`).
+
+## Career (branch `[career]`, Dec 5)
+
+Built: money, car prices, parts and paint, Career / Creative. See ARCHITECTURE.md → Career. Follow-ups:
+- **Tune the economy by playing.** Drift maps pay $1 per 10 points × EASY 1 / MEDIUM 1.25 / HARD 1.5 / EXTREME 2,
+  plus 25% for a new personal best; circuits pay per timed lap ($150 / bronze $300 / silver $550 / gold $900 against
+  `LAP_TARGETS` in `career.js`, from `dev/laptime.mjs`). Prices are in `CAR_PRICE` and `PARTS`.
+- The visible parts (wing, lip, skirts, diffuser) are procedural and fitted to each body by a vertex scan
+  (`carmods.js`). Check them car by car; a car whose body already has a wing is in `WINGED` (no wing offered).
+- Wheels change finish only (no new rim models yet; the Southline library has one usable rim, Rim 1).
+- Multiplayer ghosts show other players' cars stock (parts and paint are not sent).
+- Leaderboards stay per map and record the car id, not its parts (a modded car can top a board).
 
 ## Older open items (verify first)
 

@@ -28,6 +28,9 @@ import { Scoring } from './scoring.js';
 import { DriveInput, isTouchDevice, setDevicePref, onDeviceChange } from './input.js';
 import { DriftRemote } from './remote.js';
 import { Reflections } from './reflect.js';
+import { Career, carInfo, modSpec, voiceMod, looks, carPrice, driftPay, lapPay, factoryPaint } from './career.js';   // [career]
+import { CAR_REAL } from './carspecs.js';
+import { dressCar, loadRim, rimReady } from './carmods.js';
 
 const H = 1 / 240;                                  // physics step
 const OFF_DIST = 8, OFF_TIME = 1.0;                  // [off] metres from the drivable surface, seconds sustained: back on the road
@@ -152,13 +155,18 @@ export class Game {
     // cars
     try { this.carList = mCar ? await mCar.listCars() : []; } catch (e) { this.carList = []; }
     if (!this.carList.length) this.carList = [FALLBACK_CAR];
-    for (const c of this.carList) { c._spec = buildSpec(c); c._rate = ratings(c._spec); }
+    for (const c of this.carList) { c._spec = c._spec0 = buildSpec(c); c._rate = ratings(c._spec); c._info = carInfo(c, CAR_REAL[c.id] || {}); }
+    // [career] money, owned cars and fitted parts (career.js); every car's spec is rebuilt with the parts fitted in this mode
+    this.career = new Career(this.save, this.carList.map((c) => c.id));
+    this.career.welcome(MAP_ORDER.map((id) => MAPS[id]).filter(Boolean));
+    for (const c of this.carList) this.refitCar(c.id, false);
     const devCar = P.get('car'), devMap = P.get('map');
     if (!this.carList.find((c) => c.id === this.save.car)) this.save.car = (this.carList.find((c) => c.id === (this.carStarter || 'ae86')) || this.carList.find((c) => c.id === 'missile') || this.carList[0]).id;   // [roster] new players start in the starter (manifest.starter: the AE86)
+    if (!this.career.owns(this.save.car)) this.save.car = this.save.career.car;   // [career] the car you drive is one you own (a new player: the 180SX)
     if (devCar && this.carList.find((c) => c.id === devCar)) this.save.car = devCar;
     this.veh = new Vehicle(this.carOf(this.save.car)._spec);
     { const v = this.veh, c0 = v.contact; v.contact = (px, pz, nx, nz, pen, e, f) => { const h = c0.call(v, px, pz, nx, nz, pen, e, f); if (h > 0.12 && this.damage && this.state === 'play') this.damage.hit(px, pz, nx, nz, h, v); return h; }; }   // [dmg] every wall / prop / bank / car contact can mark the body
-    this.veh.events.shift = (d) => { this.audio.play('shift', { dir: d }); if (this.veh.rpm > this.veh.S.redline * 0.7 && !this.veh.S.noPops && this.exhaust && Math.random() < 0.6) { this.exhaust.pop(0.5); this.audio.play('pop', { intensity: 0.5 }); } };
+    this.veh.events.shift = (d) => { this.audio.play('shift', { dir: d }); if (this.veh.rpm > this.veh.S.redline * 0.7 && !this.veh.S.noPops && this.exhaust && Math.random() < Math.min(0.95, 0.6 * (this._popK || 1))) { this.exhaust.pop(0.5); this.audio.play('pop', { intensity: 0.5 }); } };
     await this.loadMap(devMap && MAPS[devMap] ? devMap : (MAPS[this.save.map] ? this.save.map : 'lot'));
     this.boot_.set(0.9, 'Rolling the car out');
     await this.loadCarModel(this.save.car);
@@ -195,8 +203,10 @@ export class Game {
       if (sp.zeroTo100) real.zeroTo100 = sp.zeroTo100;
       if (sp.topKmh) real.topKmh = sp.topKmh;
       if (sp.torqueNm) real.nm = sp.torqueNm;
-      return { id: c.id, name: c.name, class: c.class, resembles: '', blurb: c.blurb || '', drivetrain: c._spec.drivetrain, stats: c._rate.stats, real, measured: m,
-        spec: sp, info: c.info || null, layout: c._spec.layout, gears: (c._spec.gears || []).length, paints: c.paints || [], paintInfo: c.paintInfo || [], locked: false, price: c.price || 0 };
+      const md = this.modRate(c);   // [career] with parts fitted: the bars and figures move by what the test programme measures
+      if (md) Object.assign(real, md.real);
+      return { id: c.id, name: c.name, class: c.class, resembles: '', blurb: c.blurb || '', drivetrain: c._spec.drivetrain, stats: md ? md.stats : c._rate.stats, stats0: c._rate.stats, real, measured: m, modded: !!md,
+        spec: sp, info: c.info || null, layout: c._spec.layout, gears: (c._spec.gears || []).length, paints: c.paints || [], paintInfo: c.paintInfo || [], locked: !this.career.owns(c.id), owned: this.career.owns(c.id), price: carPrice(c.id) };
     });
   }
   // [cargrid] a fixed 3/4-front photo of a car on the garage turntable (car grid thumbnails that have no thumb.webp yet).
@@ -217,7 +227,7 @@ export class Game {
     } catch (e) { console.warn('carThumb', id, e); return null; } finally {
       this.cam.pose = null; this.cam.init = false;
       if (prev && prev !== this.save.car) { try { await this.selectCar(prev); } catch (e) { /* keep going */ } }
-      if (prevPaint !== this.save.paint) { this.save.paint = prevPaint; if (prevPaint !== null && prevPaint !== undefined) this.setPaint(prevPaint); else this.saveSoon(); }
+      if (prevPaint !== this.save.paint) { this.save.paint = prevPaint; this.saveSoon(); }   // [career] the car reloads in its own saved paint (paintOf)
     }
   }
   maps() { return MAP_ORDER.map((id) => { const m = MAPS[id], st = m.track.stats; let L = 0; for (const s of m.track.segs) L += s.len || 0; return { id, name: m.name, sub: m.sub, difficulty: m.difficulty, like: m.like || null, loop: !!m.track.loop, laps: m.laps || 0, lengthKm: st ? +(+st.km).toFixed(2) : +(L / 1000).toFixed(2), corners: st ? st.corners : m.track.segs.filter((s) => Math.abs(s.turn) > 30).length, best: m.free || m.difficulty === 'PRACTICE' ? null : this.save.bests[id] || null, practice: !!(m.free || m.difficulty === 'PRACTICE'), targets: null }; }); }   // [ui] practice maps: no scores anywhere
@@ -240,7 +250,7 @@ export class Game {
   // the car could not be loaded or built in the garage (the old car stays on show). opts.paint: the paint to load it in.
   async loadCarModel(id, opts = {}) {
     const car = this.carOf(id), token = (this._carTok = (this._carTok || 0) + 1);
-    const paint = 'paint' in opts ? opts.paint : this.save.paint;
+    const cp = this.paintOf(id), paint = 'paint' in opts && opts.paint != null ? opts.paint : cp.hex;   // [career] each car keeps its own paint
     let model = null, loadErr = null;
     // [roster] in the garage the car on the turntable is swapped only once its GLB is parsed, uploaded and compiled for the
     // garage's lights (in idle slices, the old car stays on show meanwhile): an unwarmed car used to stall one frame 0.3-1.3 s
@@ -249,6 +259,7 @@ export class Game {
     if (token !== this._carTok) { model && model.dispose && model.dispose(); return false; }
     if (!model && loadErr && this.garageOn) throw loadErr;                       // [garage] a failed pick keeps the shown car (the garage offers a retry); elsewhere the stand-in drives
     if (!model) model = this.protoModel(car);
+    try { this.dress(model, car); } catch (e) { console.warn('[career] dress', e); }   // [career] paint finish, ride height, aero, rims, tips (before anything is compiled)
     let fx = null, damage = null, beams = null;
     try {
     // [driver] the driver posed for this car before anything is built: CarFX puts him in the car in the same step as the car
@@ -283,7 +294,7 @@ export class Game {
     this.model = model; this.modelId = id; if (!inG) this.scene.add(model.root);
     this.veh.setSpec(car._spec);
     if (this.exhaust) this.exhaust.attach(model.body || model.root, model.exhausts || []);   // [car] on the sprung body: tips roll / pitch / squat with it
-    this.audio.setCar && this.audio.setCar({ id: car.id, engine: car._spec.engine, cylinders: car._spec.cylinders, idle: car._spec.idle, redline: car._spec.redline, turbo: car._spec.turbo, resembles: car.resembles, name: car.name, sound: car.sound || (car.spec && car.spec.sound), eShift: car._spec.eShift || null });   // [eng] resembles/name/sound: engine profile for cars without their own
+    this.voiceCar(car);
     // headlights for night maps (carfx.js replaces them with cookie beams + a tail light on every manifest car)
     for (const l of this.headL) { l.parent && l.parent.remove(l); l.target.parent && l.target.parent.remove(l.target); }
     this.headL = fx ? [] : (model.headlights || []).slice(0, 2).map((p) => { const L = new THREE.SpotLight(0xfff4e0, 0, 110, 0.5, 0.65, 1.6); L.position.copy(p); L.target.position.set(p.x * 0.6, p.y - 0.9, p.z - 30); model.root.add(L); model.root.add(L.target); return L; });
@@ -322,13 +333,67 @@ export class Game {
     let ok = false;
     try { ok = await ld; } finally { if (this._carPend === ld) { this._carPend = null; if (this.mCar && this.mCar.hurryCar) this.mCar.hurryCar(null); } }
     if (!ok) return false;
-    this.save.car = id; this.save.paint = null; this.saveSoon();
+    this.save.car = id; this.save.paint = this.paintOf(id).hex; if (this.career && this.career.ownsCareer(id) && !this.career.creative) this.save.career.car = id; this.saveSoon();
     if (this.state === 'menu' || this.state === 'title') this.parkCar();         // [qa] a slow car load must not re-park the car mid-run
     this.warmCars();
     try { this.menus && this.menus.onCarShown && this.menus.onCarShown(id); } catch (e) { console.warn(e); }
     return true;
   }
-  setPaint(hex) { this.save.paint = hex; this.saveSoon(); this.model && this.model.setPaint && this.model.setPaint(hex); }
+  // [career] paint is kept per car (and per mode): { hex, finish }; null = the factory paint
+  setPaint(hex, finish) {
+    const id = this.modelId || this.save.car, car = this.carOf(id), f = factoryPaint(car);
+    if (!finish) { const pi = (car.paintInfo || []).find((p) => String(p.hex).toLowerCase() === String(hex).toLowerCase()); finish = (pi && pi.finish) || f.finish; }
+    this.career && this.career.setPaint(id, hex, finish); this.save.paint = hex; this.saveSoon();
+    this.model && this.model.setPaint && this.model.setPaint(hex, finish);
+  }
+  paintOf(id) { const car = this.carOf(id), p = this.career && this.career.paint(id); return p && p.hex ? { hex: p.hex, finish: p.finish || factoryPaint(car).finish } : factoryPaint(car); }
+  // [career] a preview paint on the shown car (paint shop): not saved
+  previewPaint(hex, finish) { if (!this.model || !this.model.setPaint) return; if (hex == null) { const p = this.paintOf(this.modelId); this.model.setPaint(p.hex, p.finish); } else this.model.setPaint(hex, finish); }
+  // ---------------------------------------------------------------------------------------------- [career]
+  // spec with the parts fitted in the current mode (career / creative); refitCar rebuilds one car (and the driven car's
+  // physics, sound and looks when it is the one on show)
+  specFor(c, inst) { return Object.keys(inst || {}).length ? buildSpec(c, modSpec(c, inst, c._spec0, c._info)) : c._spec0; }
+  refitCar(id, live = true) {
+    const c = this.carOf(id); if (!c || c === FALLBACK_CAR || !c._spec0) return;
+    c._spec = this.specFor(c, this.career.installed(id));
+    if (live && this.modelId === id && this.model) { this.veh.setSpec(c._spec); this.voiceCar(c); try { this.dress(this.model, c); } catch (e) { console.warn('[career] dress', e); } }
+  }
+  refitAll() { for (const c of this.carList) this.refitCar(c.id, false); if (this.model && this.modelId) this.refitCar(this.modelId, true); }
+  dress(model, car, inst) {
+    const p = this.paintOf(car.id); model.setPaint && model.setPaint(p.hex, p.finish);
+    const L = looks(inst || this.career.installed(car.id));
+    dressCar(model, car, L);
+    // a wheel model still loading: fitted once it is in, if the same car (and the same choice) is still on show
+    if (L.rimModel && !rimReady(L.rimModel)) loadRim(L.rimModel).then(() => { if (this.model === model && (!inst || this._lastDress === inst)) { try { dressCar(model, car, inst ? looks(inst) : looks(this.career.installed(car.id))); } catch (e) { /* */ } } });
+    this._lastDress = inst || null;
+  }
+  voiceCar(car) {
+    const S = car._spec, vm = voiceMod(this.career ? this.career.installed(car.id) : null);
+    this._popK = vm ? Math.min(1.6, vm.pops * vm.crackle) : 1;   // [career] a tune / open pipe: more bangs on the upshift
+    this.audio.setCar && this.audio.setCar({ id: car.id, engine: S.engine, cylinders: S.cylinders, idle: S.idle, redline: S.redline, turbo: S.turbo, resembles: car.resembles, name: car.name, sound: car.sound || (car.spec && car.spec.sound), eShift: S.eShift || null, mod: vm });   // [eng] resembles/name/sound: engine profile for cars without their own; [career] mod: exhaust, turbo, blower, tune
+  }
+  // the garage bars and headline figures with parts fitted: the car's own bars + what the test programme measures changed
+  modRate(c, inst = this.career && this.career.installed(c.id)) {
+    const keys = Object.keys(inst || {}); if (!keys.length || !c._spec0) return null;
+    const key = keys.sort().map((k) => inst[k]).join('+'), memo = c._mr || (c._mr = {});
+    if (memo[key]) return memo[key];
+    const S = this.specFor(c, inst);
+    const r0 = c._r0 || (c._r0 = ratings({ ...c._spec0, id: c.id + '#stock' })), r1 = ratings({ ...S, id: c.id + '#' + key }), b = c._rate.stats, out = {};
+    for (const k of Object.keys(b)) out[k] = Math.round(Math.min(9.8, Math.max(0.5, b[k] + (r1.stats[k] - r0.stats[k]))) * 10) / 10;
+    const sp = c.spec || {}, real = { hp: Math.round(S.powerKW * 1.341), kg: Math.round(S.mass), nm: Math.round(S.torqueNm) };
+    if (sp.zeroTo100) real.zeroTo100 = Math.round(sp.zeroTo100 * r1.real.zeroTo100 / r0.real.zeroTo100 * 10) / 10;
+    if (sp.topKmh) real.topKmh = Math.round(sp.topKmh * r1.real.topKmh / r0.real.topKmh);
+    return (memo[key] = { stats: out, real });
+  }
+  // the parts / mode changed from the shop or settings
+  modsChanged(id) { this.refitCar(id, true); this.saveSoon(); }
+  setMode(mode) {
+    this.settings.mode = mode === 'creative' ? 'creative' : 'career'; this.refitAll(); this.saveSoon();
+    if (!this.career.owns(this.save.car)) { const pr = this.selectCar(this.save.career.car); if (pr && pr.catch) pr.catch((e) => console.warn(e)); }
+    else if (this.model && this.modelId) { try { this.dress(this.model, this.carOf(this.modelId)); } catch (e) { /* stand-in */ } }
+  }
+  // garage exit / a run start: never drive a car you do not own (career)
+  async ensureOwned() { if (this.career && !this.career.owns(this.save.car)) { try { await this.selectCar(this.save.career.car); } catch (e) { console.warn(e); } } }
   showroom(on) { this.showroomOn = !!on; this.cam.init = false; this.syncGarage(); if (on) this.warmCars(); }
   // [garage] the cars are shown in their own garage scene (src/drift/garage.js), not on the last map. It loads in the
   // background after boot (props, textures, room environment map, shaders compiled for the shown car); until it is ready
@@ -396,6 +461,7 @@ export class Game {
     this._loadScale = 0.7;   // [ui] map load fills the bar to 70%; then streaming (70-80), shaders (80-96), first frames (96-99.5): 100% means ready
     try { await this.loadMap(mapId); } catch (e) { this._loadScale = 1; console.error(e); this.menus.loading(false); this.state = 'menu'; this.menus.showMain(); this.menus.toastModal && this.menus.toastModal('Could not load that map.'); return; }
     if (this._carLoad) { try { await this._carLoad; } catch (e) { /* falls back to the current model */ } }   // [qa] wait for a car picked in the garage that is still loading
+    await this.ensureOwned();   // [career] a car only looked at in the garage is put back for the one you own
     this._loadScale = 1;
     // [ui] the card stays up until everything is in: queued texture / model loads, the sky panorama and the environment
     // map lit from it, every texture uploaded to the GPU, shaders compiled, then a few steady frames from the start line
@@ -527,6 +593,7 @@ export class Game {
     this.saveSoon();
     const i = MAP_ORDER.indexOf(this.mapId);
     this.results = { practice: !!R.free, map: this.mapId, mapName: def.name, car: this.save.car, score, laps: R.loop ? R.laps.slice() : undefined, best: prev ? prev.score : null, isBest, stars, targets: def.targets, time: sc.stats.time, longestChain: sc.stats.longestChain, bestAngle: Math.round(sc.stats.bestAngle), topSpeedKmh: Math.round(sc.stats.topSpeed), hits: sc.stats.hits, drifts: sc.stats.drifts, wallTaps: sc.stats.wallTaps, links: sc.stats.links, next: MAP_ORDER[i + 1] || null };   // [lb] score + laps
+    this.payRun(R.free ? null : driftPay(def, score, isBest));   // [career]
     this.audio.play('bank', { intensity: 1 }); this.hud.toast(R.free ? 'SESSION OVER' : 'RUN COMPLETE', R.free ? '' : score.toLocaleString('en-US') + ' PTS', 2.2);   // [lb] score ([ui] none on practice maps)
   }
 
@@ -536,9 +603,18 @@ export class Game {
     const isBest = best !== null && (prev === null || best < prev), i = MAP_ORDER.indexOf(this.mapId);
     this.saveSoon();
     this.results = { lapMode: true, practice: false, map: this.mapId, mapName: def.name, car: this.save.car, score: 0, bestLap: best, lastLap: times.length ? times[times.length - 1] : null, prevBestLap: prev, laps: R.laps.slice(), isBest, stars: 0, time: sc.stats.time, longestChain: sc.stats.longestChain, bestAngle: Math.round(sc.stats.bestAngle), topSpeedKmh: Math.round(sc.stats.topSpeed), hits: sc.stats.hits, drifts: sc.stats.drifts, wallTaps: sc.stats.wallTaps, links: sc.stats.links, next: MAP_ORDER[i + 1] || null };
+    this.payRun(lapPay(this.mapId, times));   // [career] circuits pay by lap time against the targets, not by drift points
     this.audio.play('bank', { intensity: 1 }); this.hud.toast('SESSION OVER', best !== null ? 'BEST LAP ' + fmtLap(best) : '', 2.2);
   }
 
+  // [career] money for the run (career mode only): results.pay = { lines, total, money } for the results card
+  payRun(p) {
+    if (!this.results || !this.career) return;
+    if (this.career.creative) { this.results.pay = { creative: true }; return; }
+    if (!p) { this.results.pay = null; return; }
+    this.career.earn(p.total); this.saveSoon();
+    this.results.pay = { lines: p.lines, total: p.total, money: this.career.money };
+  }
   // a lap of a closed circuit: there is no finish, every lap is scored on its own and the best one is kept
   lapDone() {
     const R = this.run, sc = this.scoring, def = MAPS[this.mapId], total = sc.score + Math.round(sc.chain);

@@ -25,7 +25,15 @@ const { Scoring } = await import(SRC + 'scoring.js');
 const INPUT = BASE ? (FLAG('base') === '2' ? await import('./hd_base2/drift/input.js') : null) : await import('../src/drift/input.js').catch(() => null);
 const manifest = JSON.parse(readFileSync(new URL('../public/drift/cars/manifest.json', import.meta.url)));
 const CAR_IDS = manifest.cars.map((c) => c.id);
-export const specOf = (id) => CARS.buildSpec(manifest.cars.find((c) => c.id === id));
+// [career] --mods=s13:turboL+tSemi+angle2,ae86:intake (or env DW_MODS=..., for rigs that hide their argv) runs those cars with career parts fitted (career.js PARTS ids)
+const CAREER = await import('../src/drift/career.js'), { CAR_REAL } = await import('../src/drift/carspecs.js');
+const MODS = Object.fromEntries(String(process.env.DW_MODS || FLAG('mods', '') || '').split(',').filter((x) => x.includes(':')).map((x) => { const [id, l] = x.split(':'); return [id, l.split('+').filter((p) => CAREER.PART[p])]; }));
+export const modsOf = (id) => MODS[id] || null;
+export const specOf = (id, parts = MODS[id]) => {
+  const car = manifest.cars.find((c) => c.id === id); if (!parts || !parts.length) return CARS.buildSpec(car);
+  const inst = Object.fromEntries(parts.map((p) => [CAREER.PART[p].slot, p]));
+  return CARS.buildSpec(car, CAREER.modSpec(car, inst, CARS.buildSpec(car), CAREER.carInfo(car, CAR_REAL[id])));
+};
 
 export const H = 1 / 240, DEG = Math.PI / 180, KMH = 3.6;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));

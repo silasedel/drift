@@ -1,0 +1,140 @@
+/* =====================================================================================
+   [career] money, buying, the MOD SHOP and the PAINT SHOP (ui/shop.js). Money is gold (--gold); owned / fitted is the
+   accent; a car or part you cannot buy yet is dimmed, never hidden. Loaded after style.css (imported by shop.js).
+   ===================================================================================== */
+@keyframes sh-kick { 0% { transform: skewX(-12deg) scale(1.25); box-shadow: 0 0 1.6rem rgba(255, 207, 74, 0.6); } 100% { transform: skewX(-12deg) scale(1); } }
+.fm-money { flex: none; display: inline-flex; align-items: center; gap: 0.45rem; height: 2.3rem; padding: 0 1rem 0 0.75rem; border: 1px solid rgba(255, 207, 74, 0.45); background: linear-gradient(180deg, rgba(40, 34, 18, 0.85), rgba(14, 12, 8, 0.9)); transform: skewX(-12deg); pointer-events: auto; }
+.fm-money > * { transform: skewX(12deg); }
+.fm-money i { display: inline-flex; align-items: center; justify-content: center; width: 1.35rem; height: 1.35rem; border-radius: 50%; font-style: normal; font-weight: 800; font-size: 0.85rem; color: var(--ink); background: var(--gold); }
+.fm-money b { font-family: var(--disp); font-style: italic; font-weight: 800; font-size: 1.35rem; letter-spacing: 0.02em; color: var(--gold); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fm-money.creative { border-color: rgba(125, 255, 176, 0.45); background: linear-gradient(180deg, rgba(16, 36, 26, 0.85), rgba(8, 14, 10, 0.9)); }
+.fm-money.creative i { background: var(--ok); font-size: 1rem; }
+.fm-money.creative b { color: var(--ok); font-size: 1.05rem; letter-spacing: 0.16em; }
+.fm-money.kick { animation: sh-kick 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.fm-money.corner { position: absolute; z-index: 2; top: calc(var(--st) + 1.3rem); right: calc(var(--sr) + 1.8rem); height: 2.7rem; }
+.fm-money.corner b { font-size: 1.6rem; }
+/* garage: the price plate of a car for sale, the buy button, the dimmed shop buttons */
+.fg-sale { position: relative; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; align-items: center; gap: 0 0.7rem; margin-top: 0.75rem; padding: 0.55rem 0.8rem; border: 1px solid rgba(255, 207, 74, 0.5); background: linear-gradient(100deg, rgba(255, 207, 74, 0.16), rgba(255, 207, 74, 0.02) 70%); }
+.fg-sale svg { grid-row: 1 / 3; width: 1.7rem; height: 1.7rem; color: var(--gold); filter: drop-shadow(0 0 0.5rem rgba(255, 207, 74, 0.5)); }
+.fg-sale span { font-weight: 700; font-size: 0.62rem; letter-spacing: 0.3em; color: var(--gold); }
+.fg-sale b { font-family: var(--disp); font-style: italic; font-weight: 800; font-size: 1.7rem; line-height: 1; color: #fff; font-variant-numeric: tabular-nums; }
+.fg-sale em { position: absolute; right: 0.7rem; top: 0.55rem; font-style: normal; font-weight: 700; font-size: 0.6rem; letter-spacing: 0.16em; color: var(--acc-hi); }
+.fg-modded { display: inline-flex; align-items: center; gap: 0.4rem; margin-top: 0.6rem; padding: 0.2rem 0.6rem; border: 1px solid rgba(255, 255, 255, 0.22); font-weight: 700; font-size: 0.6rem; letter-spacing: 0.26em; color: var(--acc-hi); }
+.fg-modded svg { width: 0.9rem; height: 0.9rem; }
+#ui .fm-b.buy { color: var(--ink); background: var(--gold); border-color: var(--gold); }
+#ui .fm-b.buy.focus { color: var(--ink); background: #ffe08a; border-color: #fff; box-shadow: 0 0 1.4rem rgba(255, 207, 74, 0.55); }
+.fm-b.buy svg { width: 1em; height: 1em; }
+.fm-b.poor { opacity: 0.6; }
+.fm-b.off { opacity: 0.4; }
+.fm-b.fg-shopb svg { width: 1.05em; height: 1.05em; }
+.fm-garage.forsale .fg-stage::after { content: 'FOR SALE'; position: absolute; left: 50%; top: 0.4rem; transform: translateX(-50%) skewX(-12deg); padding: 0.2rem 1rem; font-family: var(--disp); font-style: italic; font-weight: 800; font-size: 0.95rem; letter-spacing: 0.3em; color: var(--ink); background: var(--gold); pointer-events: none; }
+.fg-sw.shop { display: inline-flex; align-items: center; justify-content: center; padding: 0.45rem; color: #fff; border-style: dashed; }
+.fg-sw.shop svg { width: 100%; height: 100%; }
+.fg-sw.shop.off { opacity: 0.35; }
+.fg-sw.matte i { box-shadow: inset 0 -0.3rem 0.4rem rgba(0, 0, 0, 0.3); }
+/* car grid: a car you do not own is half see-through and half saturated, with a lock and its price */
+#ui .cg-card.locked .cg-thumb img, #ui .cg-card.locked:hover .cg-thumb img, #ui .cg-card.locked.focus .cg-thumb img { opacity: 0.5; filter: saturate(0.5); }
+#ui .cg-card.locked .cg-lock { display: flex; align-items: flex-end; justify-content: flex-end; padding: 0.45rem; background: linear-gradient(160deg, transparent 45%, rgba(8, 8, 10, 0.55)); }
+.cg-tag { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.25rem 0.7rem 0.25rem 0.5rem; border: 1px solid rgba(255, 207, 74, 0.7); background: rgba(10, 9, 6, 0.82); transform: skewX(-12deg); box-shadow: 0 0.3rem 1rem rgba(0, 0, 0, 0.5); }
+.cg-tag > * { transform: skewX(12deg); }
+#ui .cg-tag svg { width: 1rem; height: 1rem; color: var(--gold); filter: drop-shadow(0 0 0.35rem rgba(255, 207, 74, 0.6)); }
+#ui .cg-tag b { font-size: 1.05rem; color: var(--gold); }
+.cg-card.locked .cg-in { opacity: 0.75; }
+.cg-card.locked:hover .cg-tag, .cg-card.locked.focus .cg-tag { border-color: var(--gold); box-shadow: 0 0 1.2rem rgba(255, 207, 74, 0.45); }
+/* modals */
+.sh-buy { min-width: min(28rem, 80vw); }
+.sh-buy-k { font-weight: 700; font-size: 0.66rem; letter-spacing: 0.3em; color: var(--gold); }
+.sh-buy h3 { margin: 0.2rem 0 0.4rem; }
+.sh-buy p { margin: 0 0 0.6rem; color: var(--mute); }
+.sh-buy-rows { display: grid; gap: 0.2rem; margin: 0.6rem 0 1rem; }
+.sh-buy-rows > div { display: flex; justify-content: space-between; align-items: baseline; padding: 0.3rem 0; border-top: 1px solid var(--line); }
+.sh-buy-rows span { font-weight: 700; font-size: 0.7rem; letter-spacing: 0.22em; color: var(--mute); }
+.sh-buy-rows b { font-family: var(--disp); font-style: italic; font-weight: 800; font-size: 1.4rem; font-variant-numeric: tabular-nums; }
+.sh-buy-rows .after b { color: var(--gold); }
+.sh-big { font-family: var(--disp); font-style: italic; font-size: 1.3rem; }
+/* MOD SHOP: categories left, the car in the middle, the parts and the before / after bars right */
+#ui .fm-shop .fm-body, #ui .fm-paintshop .fm-body { display: grid; grid-template-columns: 15rem minmax(0, 1fr) minmax(24rem, 29rem); gap: 1rem; min-height: 0; overflow: visible; }
+#ui .fm-paintshop .fm-body { grid-template-columns: minmax(0, 1fr) minmax(24rem, 30rem); }
+.sh-stage { min-width: 0; pointer-events: none; }
+.sh-cats { align-self: center; display: flex; flex-direction: column; gap: 0.45rem; }
+#ui .sh-cat { justify-content: space-between; height: 2.9rem; padding: 0 0.9rem 0 1rem; text-align: left; background: var(--glass); border-color: var(--line); border-left: 0.25rem solid transparent; animation: fm-slide 0.3s ease both; }
+.sh-cat > span { width: 100%; justify-content: space-between; font-size: 0.98rem; }
+.sh-cat i { font-style: italic; white-space: nowrap; }
+.sh-cat em { min-width: 1.3rem; height: 1.3rem; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; font-style: normal; font-size: 0.72rem; color: var(--ink); background: var(--acc-hi); }
+.sh-cat em:empty { visibility: hidden; }
+#ui .sh-cat.on { border-left-color: var(--acc); background: rgba(255, 45, 85, 0.16); border-color: rgba(255, 45, 85, 0.5); }
+#ui .sh-cat.focus { background: var(--acc); border-color: var(--acc); }
+.sh-right { min-height: 0; display: flex; flex-direction: column; gap: 0.7rem; }
+.sh-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 0.2rem 0.5rem 0.4rem 0.2rem; scrollbar-width: thin; animation: fm-rise 0.25s ease both; pointer-events: auto; }
+.sh-none { padding: 1rem; color: var(--mute); background: var(--glass); }
+.sh-slot { display: flex; align-items: baseline; justify-content: space-between; gap: 0.8rem; margin: 0.7rem 0 0.35rem; padding: 0.25rem 0.4rem; border-bottom: 1px solid var(--line); background: linear-gradient(90deg, rgba(8, 8, 10, 0.75), rgba(8, 8, 10, 0.2)); }
+.sh-slot:first-child { margin-top: 0; }
+.sh-slot b { font-weight: 700; font-size: 0.74rem; letter-spacing: 0.28em; color: var(--acc-hi); }
+.sh-slot span { font-weight: 600; font-size: 0.72rem; letter-spacing: 0.06em; color: #c4c4cc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sh-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.45rem; }
+.sh-part { position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 0.25rem; min-height: 5.4rem; margin: 0; padding: 0.55rem 0.7rem 0.5rem; border: 1px solid var(--line); color: #fff; text-align: left; cursor: pointer; background: linear-gradient(180deg, rgba(28, 28, 34, 0.94), rgba(12, 12, 15, 0.96)); transition: transform 0.12s, border-color 0.12s; }
+.sh-part .nm { font-family: var(--disp); font-style: italic; font-weight: 800; font-size: 1.05rem; line-height: 1.05; letter-spacing: 0.02em; text-transform: uppercase; padding-right: 1.6rem; }
+.sh-part .ds { flex: 1; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-weight: 500; font-size: 0.72rem; line-height: 1.2; color: var(--mute); }
+.sh-part .st { display: inline-flex; align-items: center; gap: 0.3rem; font-family: var(--disp); font-style: italic; font-weight: 800; font-size: 1rem; color: var(--gold); font-variant-numeric: tabular-nums; }
+.sh-part .st svg { width: 0.95rem; height: 0.95rem; }
+.sh-part .sw { position: absolute; right: 0.6rem; top: 0.55rem; width: 1.2rem; height: 1.2rem; border-radius: 50%; background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.6), transparent 45%), var(--c); box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.2); }
+.sh-part.stock { min-height: 0; justify-content: center; }
+.sh-part.stock .nm { font-size: 0.95rem; color: var(--mute); }
+.sh-part.stock .st { font-size: 0.85rem; color: var(--mute); }
+.sh-part.owned .st { color: #fff; }
+.sh-part.poor .st { color: var(--acc-hi); opacity: 0.85; }
+.sh-part.on { border-color: rgba(255, 45, 85, 0.7); background: linear-gradient(180deg, rgba(64, 18, 30, 0.94), rgba(22, 10, 14, 0.96)); }
+.sh-part.on .st, .sh-part.stock.on .st, .sh-part.stock.on .nm { color: var(--acc-hi); }
+.sh-part:hover { border-color: rgba(255, 255, 255, 0.5); transform: translateY(-0.12rem); }
+.sh-part.focus { border-color: var(--acc); box-shadow: 0 0 0 1px var(--acc), 0 0 1.2rem rgba(255, 45, 85, 0.35); transform: translateY(-0.12rem); }
+.sh-stats { flex: none; padding: 0.7rem 1rem 0.85rem; background: var(--glass); border: 1px solid var(--line); border-top: 0.2rem solid var(--acc); }
+.sh-stats .fg-stat { margin-top: 0.35rem; }
+.sh-stats .fg-stat .bar { height: 0.4rem; }
+.sh-stats .fg-stat .bar u { transition: transform 0.25s; }
+.sh-fig { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.6rem; padding-bottom: 0.45rem; margin-bottom: 0.15rem; border-bottom: 1px solid var(--line); }
+.sh-fig > div { display: flex; flex-direction: column; gap: 0.05rem; min-width: 0; }
+.sh-fig span { font-weight: 700; font-size: 0.58rem; letter-spacing: 0.2em; color: var(--mute); white-space: nowrap; }
+.sh-fig b { font-family: var(--disp); font-style: italic; font-weight: 800; font-size: 1.2rem; line-height: 1.05; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sh-fig b u { margin-left: 0.2em; font-family: var(--body); font-style: normal; font-size: 0.55rem; letter-spacing: 0.1em; text-decoration: none; color: var(--mute); }
+.sh-fig em, .sh-stats em { font-style: normal; font-weight: 700; font-size: 0.7rem; font-variant-numeric: tabular-nums; }
+.sh-fig em.up, .sh-stats em.up { color: var(--ok); }
+.sh-fig em.dn, .sh-stats em.dn { color: var(--acc-hi); }
+/* PAINT SHOP */
+.ps-right { min-height: 0; display: flex; flex-direction: column; gap: 0.8rem; padding: 0.9rem 1rem; overflow-y: auto; background: var(--glass); border: 1px solid var(--line); border-top: 0.2rem solid var(--acc); animation: fm-rise 0.3s ease both; pointer-events: auto; }
+.ps-k { margin-bottom: 0.45rem; font-weight: 700; font-size: 0.68rem; letter-spacing: 0.28em; color: var(--acc-hi); }
+#ui .ps-fin .fm-seg button { display: inline-flex; flex-direction: column; justify-content: center; height: 2.6rem; line-height: 1.05; }
+.ps-fin .fm-seg button small { font-size: 0.6rem; letter-spacing: 0.06em; color: var(--gold); }
+.ps-fin .fm-seg button.on small { color: #6b5410; }
+.ps-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(4.6rem, 1fr)); gap: 0.55rem 0.4rem; }
+.ps-sw { display: flex; flex-direction: column; align-items: center; gap: 0.3rem; margin: 0; padding: 0.3rem 0.1rem; border: 1px solid transparent; color: #fff; background: none; cursor: pointer; }
+.ps-sw i { position: relative; width: 2.6rem; height: 2.6rem; border-radius: 50%; background: var(--c); box-shadow: inset 0 -0.4rem 0.6rem rgba(0, 0, 0, 0.45), inset 0 0.3rem 0.4rem rgba(255, 255, 255, 0.45), 0 0 0 2px rgba(255, 255, 255, 0.16); transition: transform 0.12s; }
+.ps-sw span { max-width: 100%; font-weight: 700; font-size: 0.56rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--mute); text-align: center; line-height: 1.1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ps-sw.own i::after { content: ''; position: absolute; right: -0.15rem; bottom: -0.15rem; width: 0.75rem; height: 0.75rem; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 2px var(--ink); }
+.ps-sw.on i { box-shadow: inset 0 -0.4rem 0.6rem rgba(0, 0, 0, 0.45), inset 0 0.3rem 0.4rem rgba(255, 255, 255, 0.45), 0 0 0 3px #fff; }
+.ps-sw.on span { color: #fff; }
+.ps-sw.focus { border-color: var(--acc); }
+.ps-sw.focus i { transform: scale(1.1); }
+.ps-foot { position: sticky; bottom: -0.9rem; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0.5rem 0.8rem; margin: auto -1rem -0.9rem; padding: 0.8rem 1rem; background: rgba(10, 10, 12, 0.96); border-top: 1px solid var(--line); }
+.ps-sel { display: flex; align-items: center; gap: 0.7rem; min-width: 0; }
+.ps-sel i { flex: none; width: 2.2rem; height: 2.2rem; border-radius: 50%; background: var(--c); box-shadow: inset 0 -0.35rem 0.5rem rgba(0, 0, 0, 0.4), inset 0 0.25rem 0.35rem rgba(255, 255, 255, 0.4), 0 0 0 2px #fff; }
+.ps-sel b { display: block; font-family: var(--disp); font-style: italic; font-weight: 800; font-size: 1.2rem; line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ps-sel span { font-weight: 700; font-size: 0.62rem; letter-spacing: 0.26em; color: var(--acc-hi); }
+.ps-price { display: inline-flex; align-items: center; gap: 0.3rem; font-family: var(--disp); font-style: italic; font-weight: 800; font-size: 1.4rem; color: var(--gold); white-space: nowrap; }
+.ps-price svg { width: 1rem; height: 1rem; color: var(--ok); }
+.ps-foot .fm-b { grid-column: 1 / -1; width: 100%; }
+/* results: the run's pay under the score */
+.rs-pay { margin-top: 0.9rem; padding: 0.6rem 0.8rem 0.65rem; border: 1px solid rgba(255, 207, 74, 0.35); background: linear-gradient(180deg, rgba(40, 34, 18, 0.55), rgba(14, 12, 8, 0.6)); animation: fm-rise 0.4s 0.3s ease both; }
+.rs-pay .k { font-weight: 700; font-size: 0.66rem; letter-spacing: 0.32em; color: var(--gold); margin-bottom: 0.2rem; }
+.rs-pay p { margin: 0.2rem 0 0; font-size: 0.8rem; color: var(--mute); }
+.rs-pay .ln, .rs-pay .tot, .rs-pay .bal { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; padding: 0.12rem 0; }
+.rs-pay .ln span { font-weight: 700; font-size: 0.68rem; letter-spacing: 0.12em; color: #dcdce4; }
+.rs-pay .ln b { font-weight: 700; font-size: 0.9rem; color: var(--gold); font-variant-numeric: tabular-nums; }
+.rs-pay .tot { margin-top: 0.2rem; padding-top: 0.3rem; border-top: 1px solid rgba(255, 207, 74, 0.3); }
+.rs-pay .tot span, .rs-pay .bal span { font-weight: 700; font-size: 0.66rem; letter-spacing: 0.26em; color: var(--mute); }
+.rs-pay .tot b { font-family: var(--disp); font-style: italic; font-weight: 800; font-size: 1.9rem; line-height: 1; color: var(--gold); font-variant-numeric: tabular-nums; }
+.rs-pay .bal b { font-family: var(--disp); font-style: italic; font-weight: 800; font-size: 1.1rem; color: #fff; font-variant-numeric: tabular-nums; }
+.rs-pay.done .tot b { text-shadow: 0 0 1rem rgba(255, 207, 74, 0.55); }
+.rs-pay.creative { border-color: rgba(125, 255, 176, 0.35); background: rgba(10, 24, 16, 0.5); }
+.rs-pay.creative .k { color: var(--ok); }
+.st-cheat .lb-form { margin-left: auto; }
+.st-cheat .lb-in { width: 9rem; height: 2.2rem; }

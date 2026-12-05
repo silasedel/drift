@@ -101,6 +101,24 @@ off-track timers, `finished`). `finish()` and `finishLaps()` end it and show res
   (`hitOffset`/`bpm` in `MUSIC_LISTS.menu`) triggers the punch-in, flash and streak, and the logo and menu swoop in.
   `syncMusicHit()` is the single place the visual hit is tied to the music.
 
+## Career (`[career]`)
+
+- **`career.js`**: data and pure functions. `CAR_PRICE` (rough market values), the `PARTS` catalog by slot (`SLOTS`,
+  `CATS`; each part has `ok(carInfo)` for which cars it fits), `modSpec()` (parts -> the mods object for
+  `cars.js buildSpec(car, mods)`), `voiceMod()` (parts -> `audio.setCar({ mod })`), `looks()` (parts -> `carmods.js`),
+  the paint shop (`FINISHES`, `PALETTE`, `paintCost`), payouts (`driftPay`, `lapPay`, `LAP_TARGETS`) and the `Career`
+  save wrapper. Save: `settings.mode` ('career' | 'creative'), `save.career` { money, owned, car, cars: { id: { mods,
+  parts, paint, paints } } }, `save.creative` { cars } (kept apart so toggling never touches career progress). An old
+  save starts in career with the 180SX and $5,000 plus one payout for every personal best it already had.
+- **`cars.js buildSpec(car, mods)`**: parts change only the real-spec inputs (manifest power / torque / boost curve /
+  redline / mass, `CAR_REAL` compound / diff / angle kit) and relative trims in two hooks (`grip`, `post`). The stock
+  drag and gear ratios are kept, so more power means a higher top speed. Rigs: `DW_MODS=s13:turboL+tSemi node dev/rate.mjs`.
+- **`carmods.js`**: ride height (capped by the measured gap over each tire), wings / lip / skirts / diffuser fitted to
+  the body's own contours, rim finish, exhaust tips. `game.dress(model, car)` runs before a car is compiled.
+- **`audio.js modVoice()`**: exhaust gain and rasp, crackle, intake, cam lope, turbo whistle and blow-off, blower whine.
+  `dev/modsound.js` measures it offline.
+- **`ui/shop.js`**: money chip, buying cars, MOD SHOP, PAINT SHOP, results earnings, Settings → GAME MODE.
+
 ## Online
 
 - **`leaderboard.js`** + **`leaderboard.config.js`**: `top(mapId, n)` and `submit(...)`. With `supabaseUrl` and
