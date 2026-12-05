@@ -19,7 +19,7 @@ try {
   await p.goto(`http://127.0.0.1:${port}/?mute&dev`, { waitUntil: 'load' });
   await p.waitForFunction(() => window.__game, null, { timeout: 90000 });
   const t0 = Date.now();
-  await p.evaluate(() => window.__game.start('karst'));
+  await p.evaluate((m) => window.__game.start(m), process.env.KARST_MAP || 'karst');
   await p.waitForFunction(() => !['loading', 'menu', 'boot', 'title'].includes(window.__game.state), null, { timeout: 240000 });
   console.log('load', ((Date.now() - t0) / 1000).toFixed(1), 's');
   const out = await p.evaluate(async ({ list, tier }) => {
