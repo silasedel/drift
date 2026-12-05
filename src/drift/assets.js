@@ -483,6 +483,22 @@ PROPS.push(
   {"name": "hb_semi", "size": [2.2, 3.1, 7.2], "tris": 8802, "tags": ["harbor", "vehicle"], "kb": 454, "credit": "Truck 5 - Long-Nose Semi Tractor - Southline Models library (user's licensed library)"},
 );
 // [polishU]-END
+// [gum]-BEGIN Mount Koora eucalypts, full and mid LOD (tools/env/scripts/register_gum_props.py)
+PROPS.push(
+  {"name": "gum2_young", "size": [7.98, 11.15, 6.06], "tris": 4642, "tags": ["outback", "tree"], "alpha": "test", "alphaTest": 0.35, "kb": 203, "credit": "young eucalypt pole (procedural: tools/env/scripts/bl_gum_trees2.py; textures from the owner's own ChatGPT-generated gum bark and leaf-sprig images (source-models/incoming/gum_gpt), processed by build_gum_tex.py)", "note": "materials bark / bark_sock / leaves (alpha-tested sprays); textures shared from props/gumtex/ (external URIs, deduplicated in assets.js)", "trunkR": 0.159},
+  {"name": "gum2_young_mid", "size": [7.87, 11.57, 5.91], "tris": 1538, "tags": ["outback", "tree", "lod"], "alpha": "test", "alphaTest": 0.35, "kb": 70, "credit": "young eucalypt pole (mid LOD) (procedural: tools/env/scripts/bl_gum_trees2.py; textures from the owner's own ChatGPT-generated gum bark and leaf-sprig images (source-models/incoming/gum_gpt), processed by build_gum_tex.py)", "note": "materials bark / bark_sock / leaves (alpha-tested sprays); textures shared from props/gumtex/ (external URIs, deduplicated in assets.js)", "lodOf": "gum2_young"},
+  {"name": "gum2_mature", "size": [12.57, 21.14, 13.6], "tris": 9140, "tags": ["outback", "tree"], "alpha": "test", "alphaTest": 0.35, "kb": 454, "credit": "mature eucalypt, high fork (procedural: tools/env/scripts/bl_gum_trees2.py; textures from the owner's own ChatGPT-generated gum bark and leaf-sprig images (source-models/incoming/gum_gpt), processed by build_gum_tex.py)", "note": "materials bark / bark_sock / leaves (alpha-tested sprays); textures shared from props/gumtex/ (external URIs, deduplicated in assets.js)", "trunkR": 0.359},
+  {"name": "gum2_mature_mid", "size": [12.36, 21.11, 13.23], "tris": 3274, "tags": ["outback", "tree", "lod"], "alpha": "test", "alphaTest": 0.35, "kb": 168, "credit": "mature eucalypt, high fork (mid LOD) (procedural: tools/env/scripts/bl_gum_trees2.py; textures from the owner's own ChatGPT-generated gum bark and leaf-sprig images (source-models/incoming/gum_gpt), processed by build_gum_tex.py)", "note": "materials bark / bark_sock / leaves (alpha-tested sprays); textures shared from props/gumtex/ (external URIs, deduplicated in assets.js)", "lodOf": "gum2_mature"},
+  {"name": "gum2_tall", "size": [18.0, 32.53, 15.01], "tris": 15324, "tags": ["outback", "tree"], "alpha": "test", "alphaTest": 0.35, "kb": 717, "credit": "tall emergent eucalypt (procedural: tools/env/scripts/bl_gum_trees2.py; textures from the owner's own ChatGPT-generated gum bark and leaf-sprig images (source-models/incoming/gum_gpt), processed by build_gum_tex.py)", "note": "materials bark / bark_sock / leaves (alpha-tested sprays); textures shared from props/gumtex/ (external URIs, deduplicated in assets.js)", "trunkR": 0.501},
+  {"name": "gum2_tall_mid", "size": [17.65, 32.26, 15.35], "tris": 4288, "tags": ["outback", "tree", "lod"], "alpha": "test", "alphaTest": 0.35, "kb": 219, "credit": "tall emergent eucalypt (mid LOD) (procedural: tools/env/scripts/bl_gum_trees2.py; textures from the owner's own ChatGPT-generated gum bark and leaf-sprig images (source-models/incoming/gum_gpt), processed by build_gum_tex.py)", "note": "materials bark / bark_sock / leaves (alpha-tested sprays); textures shared from props/gumtex/ (external URIs, deduplicated in assets.js)", "lodOf": "gum2_tall"},
+  {"name": "gum2_twin", "size": [18.25, 20.43, 18.88], "tris": 11554, "tags": ["outback", "tree"], "alpha": "test", "alphaTest": 0.35, "kb": 577, "credit": "twin-trunk eucalypt (procedural: tools/env/scripts/bl_gum_trees2.py; textures from the owner's own ChatGPT-generated gum bark and leaf-sprig images (source-models/incoming/gum_gpt), processed by build_gum_tex.py)", "note": "materials bark / bark_sock / leaves (alpha-tested sprays); textures shared from props/gumtex/ (external URIs, deduplicated in assets.js)", "trunkR": 0.43},
+  {"name": "gum2_twin_mid", "size": [18.9, 20.58, 19.18], "tris": 3338, "tags": ["outback", "tree", "lod"], "alpha": "test", "alphaTest": 0.35, "kb": 186, "credit": "twin-trunk eucalypt (mid LOD) (procedural: tools/env/scripts/bl_gum_trees2.py; textures from the owner's own ChatGPT-generated gum bark and leaf-sprig images (source-models/incoming/gum_gpt), processed by build_gum_tex.py)", "note": "materials bark / bark_sock / leaves (alpha-tested sprays); textures shared from props/gumtex/ (external URIs, deduplicated in assets.js)", "lodOf": "gum2_twin"},
+  {"name": "gum2_lean", "size": [12.89, 18.09, 10.3], "tris": 8398, "tags": ["outback", "tree"], "alpha": "test", "alphaTest": 0.35, "kb": 416, "credit": "leaning eucalypt (procedural: tools/env/scripts/bl_gum_trees2.py; textures from the owner's own ChatGPT-generated gum bark and leaf-sprig images (source-models/incoming/gum_gpt), processed by build_gum_tex.py)", "note": "materials bark / bark_sock / leaves (alpha-tested sprays); textures shared from props/gumtex/ (external URIs, deduplicated in assets.js)", "trunkR": 0.326},
+  {"name": "gum2_lean_mid", "size": [13.39, 18.17, 11.18], "tris": 3042, "tags": ["outback", "tree", "lod"], "alpha": "test", "alphaTest": 0.35, "kb": 150, "credit": "leaning eucalypt (mid LOD) (procedural: tools/env/scripts/bl_gum_trees2.py; textures from the owner's own ChatGPT-generated gum bark and leaf-sprig images (source-models/incoming/gum_gpt), processed by build_gum_tex.py)", "note": "materials bark / bark_sock / leaves (alpha-tested sprays); textures shared from props/gumtex/ (external URIs, deduplicated in assets.js)", "lodOf": "gum2_lean"},
+  {"name": "gum2_stag", "size": [8.21, 17.79, 5.31], "tris": 1968, "tags": ["outback", "tree"], "alpha": "test", "alphaTest": 0.35, "kb": 54, "credit": "dead eucalypt stag (procedural: tools/env/scripts/bl_gum_trees2.py; textures from the owner's own ChatGPT-generated gum bark and leaf-sprig images (source-models/incoming/gum_gpt), processed by build_gum_tex.py)", "note": "materials bark / bark_sock / leaves (alpha-tested sprays); textures shared from props/gumtex/ (external URIs, deduplicated in assets.js)", "trunkR": 0.344},
+  {"name": "gum2_stag_mid", "size": [8.21, 17.79, 5.31], "tris": 1200, "tags": ["outback", "tree", "lod"], "alpha": "test", "alphaTest": 0.35, "kb": 35, "credit": "dead eucalypt stag (mid LOD) (procedural: tools/env/scripts/bl_gum_trees2.py; textures from the owner's own ChatGPT-generated gum bark and leaf-sprig images (source-models/incoming/gum_gpt), processed by build_gum_tex.py)", "note": "materials bark / bark_sock / leaves (alpha-tested sprays); textures shared from props/gumtex/ (external URIs, deduplicated in assets.js)", "lodOf": "gum2_stag"},
+);
+// [gum]-END
 const propIndex = new Map(PROPS.map((p) => [p.name, p]));
 
 /** → [{ name, size:[x,y,z] (m), tris, tags, kb, credit, and when relevant: lod (name of the cheap far version),
@@ -503,6 +519,7 @@ export function propMaterials(object, name) {
 const gltfLoader = new GLTFLoader();
 const propCache = new Map();
 const meshCache = new Map();
+const SHARED_TEX = new Map();   // [gum] 'share:*' textures across props
 
 function tune(scene, info) {
   let tris = 0;
@@ -516,7 +533,13 @@ function tune(scene, info) {
     const g = o.geometry; tris += (g.index ? g.index.count : g.attributes.position.count) / 3;
     for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
       if (!m || m.userData._tuned) continue; m.userData._tuned = true;
-      for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap', 'alphaMap']) if (m[k]) m[k].anisotropy = 4;
+      for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap', 'alphaMap']) if (m[k]) {
+        // [gum] textures named 'share:*' (several GLBs pointing at the same external file, e.g. the eucalypts' props/gumtex/) are one
+        // texture on the GPU: the first one loaded is kept for every later prop that names it
+        const nm = m[k].name || '';
+        if (nm.startsWith('share:')) { const key = nm + '|' + m[k].colorSpace + '|' + m[k].channel; const c = SHARED_TEX.get(key); if (c && c !== m[k]) { m[k].dispose(); m[k] = c; } else SHARED_TEX.set(key, m[k]); }
+        m[k].anisotropy = 4;
+      }
       // foliage cards: hard alpha-test (sorts correctly, writes depth, casts cut-out shadows, lights both faces);
       // fine wire mesh (manifest alpha: 'blend') keeps real blending because alpha-test mips eat thin wires at distance
       if (m.alphaTest > 0 || m.transparent) {

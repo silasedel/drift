@@ -1,0 +1,146 @@
+{
+ "gum2_young": {
+  "tris": 4642,
+  "bark": 2770,
+  "leaves": 1872,
+  "size": [
+   7.98,
+   11.15,
+   6.06
+  ],
+  "cards": 71,
+  "trunkR": 0.159
+ },
+ "gum2_young_mid": {
+  "tris": 1538,
+  "bark": 1122,
+  "leaves": 416,
+  "size": [
+   7.87,
+   11.57,
+   5.91
+  ],
+  "cards": 71,
+  "trunkR": 0.159
+ },
+ "gum2_mature": {
+  "tris": 9140,
+  "bark": 3908,
+  "leaves": 5232,
+  "size": [
+   12.57,
+   21.14,
+   13.6
+  ],
+  "cards": 173,
+  "trunkR": 0.359
+ },
+ "gum2_mature_mid": {
+  "tris": 3274,
+  "bark": 2056,
+  "leaves": 1218,
+  "size": [
+   12.36,
+   21.11,
+   13.23
+  ],
+  "cards": 173,
+  "trunkR": 0.359
+ },
+ "gum2_tall": {
+  "tris": 15324,
+  "bark": 7712,
+  "leaves": 7612,
+  "size": [
+   18.0,
+   32.53,
+   15.01
+  ],
+  "cards": 290,
+  "trunkR": 0.501
+ },
+ "gum2_tall_mid": {
+  "tris": 4288,
+  "bark": 2630,
+  "leaves": 1658,
+  "size": [
+   17.65,
+   32.26,
+   15.35
+  ],
+  "cards": 290,
+  "trunkR": 0.501
+ },
+ "gum2_twin": {
+  "tris": 11554,
+  "bark": 5002,
+  "leaves": 6552,
+  "size": [
+   18.25,
+   20.43,
+   18.88
+  ],
+  "cards": 216,
+  "trunkR": 0.43
+ },
+ "gum2_twin_mid": {
+  "tris": 3338,
+  "bark": 1828,
+  "leaves": 1510,
+  "size": [
+   18.9,
+   20.58,
+   19.18
+  ],
+  "cards": 216,
+  "trunkR": 0.43
+ },
+ "gum2_lean": {
+  "tris": 8398,
+  "bark": 3602,
+  "leaves": 4796,
+  "size": [
+   12.89,
+   18.09,
+   10.3
+  ],
+  "cards": 182,
+  "trunkR": 0.326
+ },
+ "gum2_lean_mid": {
+  "tris": 3042,
+  "bark": 2002,
+  "leaves": 1040,
+  "size": [
+   13.39,
+   18.17,
+   11.18
+  ],
+  "cards": 182,
+  "trunkR": 0.326
+ },
+ "gum2_stag": {
+  "tris": 1968,
+  "bark": 1968,
+  "leaves": 0,
+  "size": [
+   8.21,
+   17.79,
+   5.31
+  ],
+  "cards": 0,
+  "trunkR": 0.344
+ },
+ "gum2_stag_mid": {
+  "tris": 1200,
+  "bark": 1200,
+  "leaves": 0,
+  "size": [
+   8.21,
+   17.79,
+   5.31
+  ],
+  "cards": 0,
+  "trunkR": 0.344
+ }
+}

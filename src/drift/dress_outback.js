@@ -42,6 +42,26 @@ export function outbackAvoid(level, x, z) {
   return dd < 380;
 }
 
+// [gum] The eucalypts (tools/env/scripts/bl_gum_trees2.py, textures build_gum_tex.py from the owner's two ChatGPT images) in
+// place of the old painted-card gums (gum_a-c, gum_dead). Six forms at their real size (young 11 m, mature 21 m, tall emergent
+// 32 m, twin-trunk 20 m, leaning 18 m, dead stag 18 m), each with a mid LOD (gum2_*_mid: no twigs, fewer sides, about half the
+// sprays at 1.4x) between the full mesh (within nearMesh m) and the baked impostor. Same stands and the same random draws as
+// before (the old names map onto the new mixes), so every other prop on the map stays where it was. Spread into NATURE.outback.
+export function gumNature(base) {
+  const ts = base.treeScale, MAX = { gum2_tall: 1.12, gum2_mature: 1.45, gum2_twin: 1.4, gum2_lean: 1.3, gum2_stag: 1.3, gum2_young: 1.6 };
+  return {
+    stands: [[-0.25, [['gum2_twin', 1.4], ['gum2_lean', 1.1], ['gum2_mature', 1]]],                          // broad, spreading gums low down and in the hollows
+      [0.3, [['gum2_mature', 2.2], ['gum2_tall', 0.8], ['gum2_young', 1.6], ['gum2_twin', 0.6], ['gum2_lean', 0.5]]],
+      [9, [['gum2_young', 2.6], ['gum2_mature', 1.4]]]],                                                          // younger regrowth on the upper slopes
+    spacing: { gum2_young: 2.4, gum2_mature: 3.6, gum2_tall: 4.4, gum2_twin: 4.4, gum2_lean: 3.6, gum2_stag: 3.0 },
+    leafTint: { gum2_young: [0.9, 1.0, 1.02], gum2_mature: [0.86, 0.97, 1.02], gum2_tall: [0.84, 0.95, 1.02], gum2_twin: [0.88, 0.97, 0.98], gum2_lean: [0.9, 0.98, 0.98] },   // blue-grey: the late sun warms them
+    stag: { name: 'gum2_stag', rate: base.stag ? base.stag.rate : 0.07 },
+    treeScale: (r, name) => Math.min(ts(r, name), MAX[name] || 1.5),                                               // same draws; the 32 m emergent never past ~36 m
+    trunkR: { gum2_young: 0.16, gum2_mature: 0.36, gum2_tall: 0.5, gum2_twin: 0.43, gum2_lean: 0.33, gum2_stag: 0.34 },   // trunk radius at bumper height (the colliders)
+    midLod: '_mid', nearMesh: 45, heavyAt: 1e9,                                                                   // the mid LOD carries the range, not the heavy-tree cut
+  };
+}
+
 export async function dressOutback(level, A, put, at, rng, ctx = {}) {
   const tr = level.track, T = level.terrain, top = (s) => outbackTop(s, tr) > 0.02, clearance = ctx.clearance || (() => Infinity), railOff = ctx.railOff ?? 6;
   const stats = await dressCircuit(level, A, put, at, rng, { ...ctx, banners: boards(), skip: top });
@@ -77,8 +97,8 @@ export async function dressOutback(level, A, put, at, rng, ctx = {}) {
     if (await put('koora_log', sOf(x, z), x, z, rng.next() * 6.283, sc, { sink: 0.12 * sc, tint: 1.05 + rng.next() * 0.2, rgb: [1.1, 1.06, 1.0], range: 400, dist: [0, 260], cast: false, clear: railOff + 3 })) out.logs++;
   }
   // ---- the top: gums crowd the walls (the forest pass keeps 13 m off every edge): a line of trees 3-9 m behind the close
-  // walls on both sides, trunks behind the catch fence, crowns over it. Real meshes only, near the top (they are not in the
-  // impostor bake); nothing the car can reach (the wall is the edge).
+  // walls on both sides, trunks behind the catch fence, crowns over it. [gum] Planted like the forest (full mesh, mid LOD,
+  // impostor); nothing the car can reach (the wall is the edge).
   out.topTrees = 0;
   const L = tr.lapLength, s0 = tr.s0, ro = (s) => (level.road.ro ? level.road.ro[Math.round(s / tr.ds)] : railOff);
   for (let s = s0; s < s0 + L; s += 7 + rng.next() * 9) {
@@ -88,8 +108,11 @@ export async function dressOutback(level, A, put, at, rng, ctx = {}) {
       const t = sd * (tr.val('rw', s) + ro(s) + 3 + rng.next() * 6), p = at(s, t);
       if (clearance(p.x, p.z, 30) < ro(s) + 2.6) continue;
       T.normal(p.x, p.z, n, 3); if (n.y < 0.6) continue;
-      const name = rng.next() < 0.6 ? 'gum_a' : 'gum_c', sc = 0.55 + rng.next() * 0.4;
-      if (await put(name, s, p.x, p.z, rng.next() * 6.283, sc, { sink: 0.25 * sc, tint: 0.85 + rng.next() * 0.25, sy: 0.9 + rng.next() * 0.2, range: 1e7, back: 1e7, dist: [0, 340], clear: ro(s) + 2.5, maxInst: 400 })) out.topTrees++;
+      const name = rng.next() < 0.6 ? 'gum2_mature' : 'gum2_young', sc = 0.55 + rng.next() * 0.4;   // [gum] (were gum_a / gum_c)
+      const yaw = rng.next() * 6.283, tv = 0.85 + rng.next() * 0.25, sy = 0.9 + rng.next() * 0.2;   // the same draws in the same order
+      // [gum] through the forest's own hand-over (full mesh, mid LOD, impostor; wind and fades), else as a plain prop
+      if (level.natPlant ? await level.natPlant({ name, ss: s, x: p.x, z: p.z, yaw, sc, tv, sy, clear: ro(s) + 2.5 })
+        : await put(name, s, p.x, p.z, yaw, sc, { sink: 0.25 * sc, tint: tv, sy, range: 1e7, back: 1e7, dist: [0, 340], clear: ro(s) + 2.5, maxInst: 400 })) out.topTrees++;
     }
   }
   // ---- spinifex: low hummocks of spiky grass in loose colonies on the open, stony ground near the track (the generic grass
