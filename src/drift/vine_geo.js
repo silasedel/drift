@@ -490,3 +490,36 @@ export function lodInstances(level, name, items, variants, { chunk = 96, near = 
   level.updaters.push((dt, t, cam) => { if (!cam) return; acc += dt || 0.016; if (acc < 0.2 && last.distanceToSquared(cam.position) < 25) return; acc = 0; update(cam); });
   return { chunks: chunks.length, count: items.length, update };
 }
+
+/** [vine2] the ground between the vine rows (the near strips): it sampled the canopy atlas's painted soil band, a set of
+ *  horizontal stripes that read as streaks smeared along every row. Now real textures in world meters: tilled soil (vine_soil,
+ *  Poly Haven farm_soil) under the row and a grassed alley (grass + dry grass) between rows, the alley's tractor tracks
+ *  pressed into it (bare, darker), weeds breaking into the soil, all with low-frequency patchiness.
+ *  The strip's v runs across it (g0..g1 = alley middle, row, alley middle): the band the old UVs used. */
+export function rowGroundMaterial(terrain, soil, grass, dry, g0, g1) {
+  const m = drapeMaterial(terrain, { map: soil.map, roughness: 0.97, color: 0xffffff }, 0.04);
+  const ob = m.onBeforeCompile;
+  m.onBeforeCompile = (sh, r) => {
+    ob.call(m, sh, r);
+    sh.uniforms.tGr = { value: grass.map }; sh.uniforms.tDry = { value: dry.map }; sh.uniforms.uBand = { value: new THREE.Vector2(g0, g1) };
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+      uniform sampler2D tGr, tDry; uniform vec2 uBand;
+      float rgH(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float rgN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(rgH(i), rgH(i + vec2(1, 0)), f.x), mix(rgH(i + vec2(0, 1)), rgH(i + vec2(1, 1)), f.x), f.y); }`)
+      .replace('#include <map_fragment>', `{
+        vec2 wp = vAtW.xz; float acr = abs(clamp((vMapUv.y - uBand.x) / (uBand.y - uBand.x), 0.0, 1.0) - 0.5) * 2.0;   // 0 under the row, 1 at the alley's middle
+        vec3 so = texture2D(map, wp / 3.0).rgb, gr = texture2D(tGr, wp / 2.2 + 0.31).rgb, dr = texture2D(tDry, wp / 2.6 + 0.73).rgb;
+        float pn = rgN(wp * 0.35) * 0.6 + rgN(wp * 1.3) * 0.4;
+        float grassW = smoothstep(0.38, 0.62, acr + (pn - 0.5) * 0.5);                                   // the grassed alley, a ragged edge
+        float track = 1.0 - smoothstep(0.05, 0.13, abs(acr - 0.6 + (rgN(wp * 0.7) - 0.5) * 0.05));    // a tractor wheel track 0.55 m off the alley's middle
+        float weeds = smoothstep(0.72, 0.9, rgN(wp * 0.9 + 7.0)) * (1.0 - grassW);
+        vec3 g = mix(gr, dr, smoothstep(0.3, 0.75, rgN(wp * 0.22 + 3.0)));
+        vec3 c = mix(so, g, max(grassW * (1.0 - track * 0.85), weeds * 0.8));
+        c = mix(c, so * vec3(0.72, 0.68, 0.64), track * 0.75);                                         // compacted, darker earth in the track
+        c *= 0.86 + 0.28 * pn;
+        diffuseColor.rgb *= c;
+      }`);
+  };
+  m.customProgramCacheKey = () => 'vinerowground';
+  return m;
+}
