@@ -4267,6 +4267,60 @@
    "credit": "namaqualand_cliff_02 - Poly Haven (CC0), koora_outcrop decimated to 2.4k (bl_polish_rocks.py) [polishN]"
   },
   {
+   "name": "pn_liveoak_a",
+   "size": [
+    15.68,
+    13.6,
+    15.06
+   ],
+   "tris": 6206,
+   "tags": [
+    "coast",
+    "valley",
+    "tree"
+   ],
+   "alpha": "test",
+   "alphaTest": 0.4,
+   "kb": 1289,
+   "credit": "Oak Tree 1 - Row Of Dense Oaks, tree A (Southline Models library; its optimized LOD1 liveoak_a_lod1.glb with the LOD0 textures, KTX2 decoded to PNG / JPEG by dev/ktx2_to_png_glb.js) [polishN]"
+  },
+  {
+   "name": "pn_liveoak_b",
+   "size": [
+    13.06,
+    10.71,
+    14.37
+   ],
+   "tris": 6312,
+   "tags": [
+    "coast",
+    "valley",
+    "tree"
+   ],
+   "alpha": "test",
+   "alphaTest": 0.4,
+   "kb": 1302,
+   "credit": "Oak Tree 1 - Row Of Dense Oaks, tree B (Southline Models library; its optimized LOD1 liveoak_b_lod1.glb with the LOD0 textures, KTX2 decoded to PNG / JPEG by dev/ktx2_to_png_glb.js) [polishN]"
+  },
+  {
+   "name": "pn_liveoak_c",
+   "size": [
+    15.68,
+    9.98,
+    14.63
+   ],
+   "tris": 6175,
+   "tags": [
+    "coast",
+    "valley",
+    "tree"
+   ],
+   "alpha": "test",
+   "alphaTest": 0.4,
+   "kb": 1287,
+   "credit": "Oak Tree 1 - Row Of Dense Oaks, tree C (Southline Models library; its optimized LOD1 liveoak_c_lod1.glb with the LOD0 textures, KTX2 decoded to PNG / JPEG by dev/ktx2_to_png_glb.js) [polishN]"
+  },
+  {
    "name": "koora_log",
    "size": [
     4.04,

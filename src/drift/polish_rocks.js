@@ -42,12 +42,14 @@ export async function cliffOutcrops(level, A, put, clearance, rng, o) {
     if (spots.some((p) => Math.hypot(p.x - x, p.z - z) < (o.gap ?? 24) * Math.max(sc, p.sc))) continue;
     const yaw = Math.atan2(_n.x, _n.z) + Math.PI / 2 + (rng.next() - 0.5) * 0.4, y = T.height(x, z);   // long axis along the contour
     const gx = _n.x, gz = _n.z, gl = Math.hypot(gx, gz) || 1;
-    { // no overhang: under the stack's footprint (20 x 6.6 m at scale 1, model x along rotation.y = yaw) the ground may fall at
-      // most ~2 m (x scale) below its sunk base, or it hangs over a terrace lip in the air (it did, seen from the plain below)
-      const base = y - ((o.sink ?? 1.6) * sc + 0.6) - 2 * sc, c = Math.cos(yaw), si = Math.sin(yaw); let hang = false;
+    { // no overhang: under the stack's footprint (20 x 6.6 m at scale 1, model x along rotation.y = yaw) the ground may not fall
+      // away more than ~2 m (x scale) below the slope's own plane (at the foot of a wall: below the level ground), or the stack
+      // hangs over a terrace lip in the air (it did, seen from the plain below); an even slope keeps its stacks
+      const base = (o.sink ?? 1.6) * sc + 0.6 + 2 * sc, c = Math.cos(yaw), si = Math.sin(yaw), ny = Math.max(0.2, _n.y); let hang = false;
       for (const [u, v] of [[-1, -1], [0, -1], [1, -1], [-1, 1], [0, 1], [1, 1], [-1, 0], [1, 0]]) {
-        const px = x + c * u * 10 * sc + si * v * 3.3 * sc, pz = z - si * u * 10 * sc + c * v * 3.3 * sc;
-        if (T.height(px, pz) < base) { hang = true; break; }
+        const dx = c * u * 10 * sc + si * v * 3.3 * sc, dz = -si * u * 10 * sc + c * v * 3.3 * sc;
+        const plane = o.foot ? y : y - (_n.x * dx + _n.z * dz) / ny;
+        if (T.height(x + dx, z + dz) < plane - base) { hang = true; break; }
       }
       if (hang) continue;
     }
@@ -60,6 +62,12 @@ export async function cliffOutcrops(level, A, put, clearance, rng, o) {
     const sc = F.sc[0] + rng.next() * F.sc[1];
     if (await put(F.names[Math.floor(rng.next() * F.names.length)], p.s, x, z, rng.next() * 6.283, sc, { sink: 0.3 * sc, rgb: F.rgb, tint: 0.78 + rng.next() * 0.3, range: 700, dist: [0, 420], cast: sc > 1.1, clear: o.fanClear ?? railOff + 14.5 })) out.blocks++;
   }
+  const SH = o.shrubs; if (SH) { out.shrubs = 0; for (const p of spots) for (let j = 0; j < SH.per; j++) {   // o.shrubs: a few small dark shrubs rooted in the cracks round each stack
+    const a = rng.next() * 6.283, d = 5 + rng.next() * 14, x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d; T.normal(x, z, _n, 2); if (_n.y < 0.4 || _n.y > 0.85) continue;
+    const sc = SH.sc[0] + rng.next() * SH.sc[1], rgb = SH.tints[Math.floor(rng.next() * SH.tints.length)];
+    if (await put(SH.name, p.s, x, z, rng.next() * 6.283, sc, { sink: 0.15 * sc, rgb, tint: 0.8 + rng.next() * 0.3, sy: 0.7 + rng.next() * 0.4, range: 700, dist: [0, 380], cast: false, clear: railOff + 14.5,
+      fx: { wind: [0.05, 1.0, 0.012], transl: 0.5, fade: [-2, -1, 300, 380], shrink: true } })) out.shrubs++;
+  } }
   (level.polishRocks || (level.polishRocks = [])).push(out);
   return out;
 }

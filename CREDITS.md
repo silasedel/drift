@@ -219,3 +219,4 @@ Poly Haven scans (CC0, https://polyhaven.com), 2K JPG downloads, graded:
 - `gp_snow` (Glacier Pass snow): the normal, height and roughness maps of snow_02 under the old generated snow colour.
 - Coastal Cliffs scrub reuses the wild_rooibos_bush scans (Poly Haven, CC0) already in the props.
 - `pn_outcrop` (cliff stacks on the Skyreach Valley, Glacier Pass and Red Rock walls): Poly Haven namaqualand_cliff_02 (CC0), the Mount Koora `koora_outcrop` decimated to 2.4k triangles (`tools/env/scripts/bl_polish_rocks.py`).
+- `pn_liveoak_a/b/c` (coast live oaks, a few evergreen oaks in Skyreach Valley): the user's library, Models/Trees "Oak Tree 1 - Row Of Dense Oaks" (catalog: source / licence unknown), via Southline's optimized `liveoak_*_lod1.glb` with its LOD0 textures, KTX2 decoded to PNG / JPEG (`dev/ktx2_to_png_glb.js`, `tools/env/scripts/glb_png_to_jpg.py`, `bl_recenter.py`).
