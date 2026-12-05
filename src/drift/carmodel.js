@@ -24,6 +24,16 @@ let manifestP = null;
 const gltfCache = new Map();       // url -> Promise<{ scene, mats: Map<srcMaterial, upgraded> }>
 const loader = new GLTFLoader();
 
+// [preload] car GLB bytes come through prefetch.js when the game wires it in (memory cache, joins a background download
+// in flight); without it, the loader fetches as before
+let byteSource = null;
+export function setByteSource(fn) { byteSource = fn || null; }
+function loadGlb(url) {
+  if (!byteSource) return loader.loadAsync(url);
+  const abs = new URL(url, document.baseURI).href, path = abs.slice(0, abs.lastIndexOf('/') + 1);
+  return Promise.resolve(byteSource(abs)).then((buf) => (buf ? loader.parseAsync(buf, path) : loader.loadAsync(url)), () => loader.loadAsync(url));
+}
+
 export async function listCars() {
   if (!manifestP) {
     manifestP = fetch(CARS_BASE + 'manifest.json').then((r) => { if (!r.ok) throw new Error('cars manifest ' + r.status); return r.json(); })
@@ -58,7 +68,7 @@ function srcOf(g) {
 export async function loadCarFromUrl(url, entry = {}, { paint } = {}) {
   let p = gltfCache.get(url);
   if (!p) {
-    p = loader.loadAsync(url).then(srcOf);
+    p = loadGlb(url).then(srcOf);
     gltfCache.set(url, p); p.catch(() => gltfCache.delete(url));
   }
   const src = await p;
@@ -901,8 +911,12 @@ const idle = () => new Promise((r) => (typeof requestIdleCallback === 'function'
 // (with the garage drawing every frame, idle slices often wait for their 120 ms timeout)
 let hurry = null, fastT = 0;
 export function hurryCar(id) { hurry = id || null; }
-const fast = () => new Promise((r) => { if (performance.now() - fastT < 5) { r(); return; } requestAnimationFrame(() => setTimeout(() => { fastT = performance.now(); r(); }, 0)); });
-const idleBg = idle;
+const fast = () => new Promise((r) => { if (performance.now() - fastT < 8) { r(); return; } requestAnimationFrame(() => setTimeout(() => { fastT = performance.now(); r(); }, 0)); });   // [preload] 8 ms of work per frame for the car the player waits for (was 5)
+// [preload] background warming keeps going for up to 4 ms once an idle callback fires (it took ONE small step per idle
+// callback: with the garage drawing every frame those often waited for their 120 ms timeout, so warming one neighbor took
+// several seconds and the first next / previous press after opening the garage found it cold)
+let bgT = 0;
+const idleBg = () => (performance.now() - bgT < 4 ? Promise.resolve() : new Promise((r) => (typeof requestIdleCallback === 'function' ? requestIdleCallback(() => { bgT = performance.now(); r(); }, { timeout: 120 }) : setTimeout(() => { bgT = performance.now(); r(); }, 16))));
 const warming = new Map();
 let warmRT = null, warmScene = null;
 const busy = new Map();   // [stab] id -> preloads in flight (never evicted meanwhile)
@@ -915,7 +929,7 @@ export function preloadCar(id, ctx = {}) {
     const cars = await listCars(); const entry = cars.find((c) => c.id === id); if (!entry) return false;
     const url = CARS_BASE + id + '/car.glb';
     let sp = gltfCache.get(url);
-    if (!sp) { await idle(); sp = loader.loadAsync(url).then(srcOf); gltfCache.set(url, sp); sp.catch(() => gltfCache.delete(url)); }
+    if (!sp) { await idle(); sp = loadGlb(url).then(srcOf); gltfCache.set(url, sp); sp.catch(() => gltfCache.delete(url)); }
     const src = await sp; src.used = performance.now();
     if (src.gone) { warming.delete(key); busy.set(id, busy.get(id) - 1); return preloadCar(id, ctx).finally(() => busy.set(id, (busy.get(id) || 0) + 1)); }   // [stab] evicted meanwhile: start over
     const r = ctx.renderer; if (!r) return true;
@@ -1001,6 +1015,19 @@ export async function preloadAll(id, ctx = {}) {
   }
   if (gen === warmGen) await evictCars(order, WARM_KEEP);
 }
+/** [preload] warm `ids` in order (ALL CARS: the hovered card, then its neighbors) and keep at most WARM_KEEP cached, never
+ *  dropping `keepIds` or a car on show; a newer call (or a garage re-centre) stops this one */
+export async function preloadSet(ids, ctx = {}, keepIds = ids) {
+  const gen = ++warmGen;
+  await evictCars(keepIds, WARM_KEEP);
+  for (const c of ids) {
+    if ((ctx.stop && ctx.stop()) || gen !== warmGen) return;
+    await preloadCar(c, ctx);
+  }
+  if (gen === warmGen) await evictCars(keepIds, WARM_KEEP);
+}
+/** [preload] how many car GLBs are parsed (and warm) now: dev/preload_trace.mjs checks the warm set stays bounded */
+export function cacheStats() { let n = 0, warm = 0; for (const [url] of gltfCache) if (url.startsWith(CARS_BASE)) n++; for (const k of warming.keys()) if (k.endsWith(':garage')) warm++; return { glbs: n, warmGarage: warm, parked: parked.length }; }
 export async function preloadNeighbors(id, ctx = {}, keep = 4) {
   const cars = await listCars(), i = cars.findIndex((c) => c.id === id); if (i < 0) return;
   const ids = [cars[(i + 1) % cars.length].id, cars[(i - 1 + cars.length) % cars.length].id].filter((x, k, a) => x !== id && a.indexOf(x) === k);

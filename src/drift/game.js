@@ -370,6 +370,8 @@ export class Game {
     this.save.car = id; this.save.paint = this.paintOf(id).hex; if (this.career && this.career.ownsCareer(id) && !this.career.creative) this.save.career.car = id; this.saveSoon();
     if (this.state === 'menu' || this.state === 'title') this.parkCar();         // [qa] a slow car load must not re-park the car mid-run
     this.warmCars();
+    this.prefetch && this.prefetch.hintCar();   // [preload] the cars around this one download first
+    if (this.garageOn) this.prewarmModsSoon();   // [preload] the mod shop's part previews for this car
     try { this.menus && this.menus.onCarShown && this.menus.onCarShown(id); } catch (e) { console.warn(e); }
     if (!this.garageOn) setTimeout(() => this.prewarmGarage(), 300);   // [uiv2] a car picked outside the garage: its garage programs now
     return true;
@@ -502,11 +504,22 @@ export class Game {
     finally { mats.forEach((m, i) => { m.envMap = was[i]; }); gl.setRenderTarget(prev); G.leave(this); }
     return (this._gwP = Promise.resolve(p).catch(() => {}));
   }
+  // [preload] prewarm.js: the part previews compiled once the garage has been idle a moment (the warm window goes first)
+  prewarmModsSoon(ms = 1500) { clearTimeout(this._pmT); this._pmT = setTimeout(() => { import('./prewarm.js').then((W) => W.prewarmMods(this)).catch((e) => console.warn('[preload] mods', e)); }, ms); }
+  // [preload] prefetch.js: every car's files and the likely next maps into the HTTP cache while the player is on the menus
+  startPrefetch() {
+    this._pfOn = true;
+    import('./prefetch.js').then((m) => {
+      this.prefetch = new m.Prefetcher(this);
+      if (this.mCar && this.mCar.setByteSource && this.prefetch.mode !== 'off') this.mCar.setByteSource((u) => this.prefetch.bytes(u));
+      return this.prefetch.start();
+    }).catch((e) => console.warn('[preload] off', e));
+  }
   syncGarage() {
     const want = this.state === 'menu' && !!this.showroomOn, G = this.garage;
     if (want && !G) this.loadGarage();
     const on = want && !!G && G.ready;
-    if (on !== !!this.garageOn) { this.garageOn = on; if (on) G.enter(this); else G.leave(this); this.cam.init = false; if (this.renderer.pipe) this.renderer.pipe.resetHistory(); if (on) this.warmCars(); }
+    if (on !== !!this.garageOn) { this.garageOn = on; if (on) G.enter(this); else G.leave(this); this.cam.init = false; if (this.renderer.pipe) this.renderer.pipe.resetHistory(); if (on) { this.warmCars(); this.prewarmModsSoon(); } }   // [preload] prewarmModsSoon
     if (on && this.model) G.attach(this.model);
   }
   syncShowroomRes() { const want = this.state === 'menu' && !!this.showroomOn; if (want !== this._srRes) { this._srRes = want; this.renderer.setShowroom && this.renderer.setShowroom(want); } }   // [lead] full-res garage
@@ -549,6 +562,7 @@ export class Game {
   async start(mapId) {
     if (!MAPS[mapId]) mapId = 'lot';
     if (this.bootDone && !this._booted) { this._startPending = true; await this.bootDone; this._startPending = false; }   // [boot] see boot()
+    this.prefetch && this.prefetch.pause();   // [preload] the map gets the whole connection: background downloads stop (resumed on the menus)
     this.audio.init && this.audio.init(); this.applySettings();
     this.state = 'loading'; this.hud.show(false); this.touch.show(false); this.menus.hideAll(); this.showroomOn = false;
     this.tip = TIPS[Math.floor(Math.random() * TIPS.length)];
@@ -634,14 +648,18 @@ export class Game {
         if (i % 3 === 2 || i === parts.length - 1) { progress && progress(0.4 * (i + 1) / n); await tick(); }
       }
     } finally { for (const o of hidden) o.visible = false; }
+    try { const W = await import('./prewarm.js'); await W.warmStage(this, cam); } catch (e) { /* first particles compile instead */ }   // [preload] smoke, sparks, plumes
     progress && progress(0.4);
     if (!tr) { progress && progress(1); return; }
     const p0 = cam.position.clone(), q0 = cam.quaternion.clone(), N = 12, a = tr.s0 ?? 0, b = tr.s1 ?? tr.length;
-    for (let k = 0; k < N; k++) {
-      const s = a + (b - a) * (k + 0.5) / N, x = tr.x(s), z = tr.z(s), y = tr.y(s);
-      cam.position.set(x, y + 2.5, z); cam.lookAt(tr.x(s + 10), y + 1.2, tr.z(s + 10)); cam.updateMatrixWorld();
-      r.render(1 / 60, this.time); progress && progress(0.4 + 0.6 * (k + 1) / N); await tick();
-    }
+    const st = this.fxw && this.fxw.stage; if (st) st.active = () => true;   // [preload] the particle stage draws (empty) in these frames: its passes compile here, not at the first puff of smoke
+    try {
+      for (let k = 0; k < N; k++) {
+        const s = a + (b - a) * (k + 0.5) / N, x = tr.x(s), z = tr.z(s), y = tr.y(s);
+        cam.position.set(x, y + 2.5, z); cam.lookAt(tr.x(s + 10), y + 1.2, tr.z(s + 10)); cam.updateMatrixWorld();
+        r.render(1 / 60, this.time); progress && progress(0.4 + 0.6 * (k + 1) / N); await tick();
+      }
+    } finally { if (st) delete st.active; }
     cam.position.copy(p0); cam.quaternion.copy(q0); cam.updateMatrixWorld(); r.pipe && r.pipe.resetHistory(); this.cam.init = false;
   }
   // [perf] a tier change held over from the last run lands here: its new shader variants are compiled behind the loading card
@@ -769,6 +787,7 @@ export class Game {
     // [uiv2] off the garage on a menu: keep its first frame compiled for the car and tier now on show (Auto may change the
     // tier a few seconds after boot; prewarmGarage returns at once while nothing changed)
     if (!this.garageOn && (this.state === 'menu' || this.state === 'title') && this.garage && this.time - (this._gwT || 0) > 1) { this._gwT = this.time; this.prewarmGarage(); }
+    if (this.state === 'menu' && !this._pfOn) this.startPrefetch();   // [preload] past the title: the background download starts
     // menu pages that sit on the title art need no 3D frame at all
     const covered = ((this.state === 'menu' || this.state === 'title' || this.state === 'boot') && !this.showroomOn) || this.state === 'loading';   // [lead] nothing to draw behind the loading card: the load gets the whole frame
     if (covered !== this.covered) { this.covered = covered; this.boot_ && this.boot_.setArt(covered); if (!covered) this.cam.init = false; }
