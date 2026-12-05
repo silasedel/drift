@@ -20,4 +20,8 @@ if (want('ob_h_aerial')) await look('ob_h_aerial', -300, -250, 160, 1500, 0, 40,
 if (want('ob_i_gums')) await look('ob_i_gums', 700, -14, 2.5, 760, -40, 6, 60);
 if (want('ob_j_mountain')) await look('ob_j_mountain', 200, 40, 14, 1700, 0, 70, 55);
 if (want('ob_k_outcrop')) await look('ob_k_outcrop', 2200, 4, 30, 2000, -260, 60, 60);
+if (want('ob_l_falls')) await look('ob_l_falls', 3010, 15, 5, 2900, 0, 6, 55);
+if (want('ob_m_plain')) await look('ob_m_plain', 2620, -8, 3, 300, 0, -20, 55);
+if (want('ob_n_stand')) await look('ob_n_stand', 40, 30, 10, 220, -10, 2, 55);
+if (want('ob_o_notch')) await look('ob_o_notch', 1700, 12, 7, 1810, 0, 10, 60);
 return out;

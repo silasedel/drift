@@ -886,7 +886,7 @@ export class Menus {
     const byId = new Map(maps.map((m) => [m.id, m])), cols = [];
     for (const G of MAP_GROUPS) { const list = G.maps.map((x) => (typeof x === 'string' ? byId.get(x) : byId.get(x.id) || { ...x, wip: true })).filter(Boolean); if (list.length) cols.push({ k: G.k, list }); }
     for (const m of maps) if (!HIDDEN_MAPS.has(m.id) && !cols.some((c) => c.list.includes(m))) cols.push({ k: String(m.difficulty || 'MORE').toUpperCase(), list: [m] });   // anything new not placed yet
-    const colEl = {}; for (const c of cols) { const el = h('div', 'mp-col', row); colEl[c.k] = el; for (const m of c.list) m._col = el; }
+    const colEl = {}; for (const c of cols) { const el = h('div', 'mp-col' + (c.list.length > 2 ? ' tri' : ''), row);   /* [outback] three maps: compact cards */ colEl[c.k] = el; for (const m of c.list) m._col = el; }
     let sel = maps.find((m) => m.id === g.save.map) || maps[0];
     const startBtn = null;   // [lead] each card has its own PLAY button
     const garageBtn = this.b(foot, `<b>GARAGE</b><small>${car ? esc(car.name) : ''}</small>`, () => this.push(() => this.garagePage()), 'big two');

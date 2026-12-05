@@ -52,28 +52,28 @@ export async function dressOutback(level, A, put, at, rng, ctx = {}) {
   // sunk into the slope), boulder fields below them, slabs; fallen gum limbs on the gentler ground. All beyond the barriers.
   const n = new THREE.Vector3(), b = tr.bounds, ox = b.minX - 300, oz = b.minZ - 300, sx = b.maxX - b.minX + 600, sz = b.maxZ - b.minZ + 600;
   const SAND = [1.18, 0.86, 0.66], spots = [], _p = {}, sOf = (x, z) => tr.project(x, z, -1, _p).s;   // scatter chunk: the nearest point of the course
-  for (let k = 0; k < 9000 && out.outcrops < 70; k++) {
+  for (let k = 0; k < 9000 && out.outcrops < 46; k++) {
     const x = ox + rng.next() * sx, z = oz + rng.next() * sz; T.normal(x, z, n, 6);
     if (n.y > 0.86 || n.y < 0.5 || clearance(x, z, 60) < railOff + 9) continue;
     const y = T.height(x, z); if (y < 70) continue;
     const yaw = Math.atan2(n.x, n.z) + Math.PI / 2 + (rng.next() - 0.5) * 0.5, sc = 0.55 + rng.next() * 0.7;
     if (spots.some((p) => Math.hypot(p.x - x, p.z - z) < 26 * sc + 10)) continue;
-    if (await put('koora_outcrop', sOf(x, z), x, z, yaw, sc, { y, sink: 1.6 * sc + 0.8, rgb: SAND, tint: 0.85 + rng.next() * 0.25, range: 1e7, back: 1e7, sy: 0.8 + rng.next() * 0.5, clear: railOff + 6 })) { spots.push({ x, z }); out.outcrops++; }
+    if (await put('koora_outcrop', sOf(x, z), x, z, yaw, sc, { y, sink: 1.6 * sc + 0.8, rgb: SAND, tint: 0.85 + rng.next() * 0.25, range: 1e7, back: 1e7, dist: [0, 2400], sy: 0.8 + rng.next() * 0.5, clear: railOff + 6 })) { spots.push({ x, z }); out.outcrops++; }
   }
-  for (const p of spots) for (let j = 0; j < 7; j++) {                                                             // rubble and boulders below each outcrop
+  for (const p of spots) for (let j = 0; j < 5; j++) {                                                             // rubble and boulders below each outcrop
     const a = rng.next() * 6.283, d = 8 + rng.next() * 26, x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d; T.normal(x, z, n, 3); if (n.y < 0.6) continue;
     const big = rng.next() < 0.45, sc = big ? 0.7 + rng.next() * 1.1 : 0.6 + rng.next() * 0.9;
-    if (await put(big ? 'koora_boulder' : 'koora_slab', sOf(x, z), x, z, rng.next() * 6.283, sc, { sink: 0.3 * sc, rgb: SAND, tint: 0.8 + rng.next() * 0.3, range: 900, clear: railOff + 2 })) out.boulders++;
+    if (await put(big ? 'koora_boulder' : 'koora_slab', sOf(x, z), x, z, rng.next() * 6.283, sc, { sink: 0.3 * sc, rgb: SAND, tint: 0.8 + rng.next() * 0.3, range: 700, dist: [0, 420], cast: sc > 1.1, clear: railOff + 2 })) out.boulders++;
   }
-  for (let k = 0; k < 4000 && out.boulders < 420; k++) {                                                            // loose boulders over the slopes and the plain
+  for (let k = 0; k < 4000 && out.boulders < 300; k++) {                                                            // loose boulders over the slopes and the plain
     const x = ox + rng.next() * sx, z = oz + rng.next() * sz; T.normal(x, z, n, 3); if (n.y < 0.7 || rng.next() < 0.4) continue;
     const sc = 0.4 + rng.next() * 0.9;
-    if (await put(rng.next() < 0.5 ? 'koora_boulder' : 'koora_slab', sOf(x, z), x, z, rng.next() * 6.283, sc, { sink: 0.3 * sc, rgb: SAND, tint: 0.75 + rng.next() * 0.3, range: 700, clear: railOff + 2.5 })) out.boulders++;
+    if (await put(rng.next() < 0.5 ? 'koora_boulder' : 'koora_slab', sOf(x, z), x, z, rng.next() * 6.283, sc, { sink: 0.3 * sc, rgb: SAND, tint: 0.75 + rng.next() * 0.3, range: 500, dist: [0, 320], cast: sc > 1.0, clear: railOff + 2.5 })) out.boulders++;
   }
   for (let k = 0; k < 3000 && out.logs < 90; k++) {                                                                // fallen gum limbs, bleached
     const x = ox + rng.next() * sx, z = oz + rng.next() * sz; T.normal(x, z, n, 3); if (n.y < 0.85) continue;
     const sc = 0.7 + rng.next() * 0.7;
-    if (await put('koora_log', sOf(x, z), x, z, rng.next() * 6.283, sc, { sink: 0.12 * sc, tint: 1.05 + rng.next() * 0.2, rgb: [1.1, 1.06, 1.0], range: 600, clear: railOff + 3 })) out.logs++;
+    if (await put('koora_log', sOf(x, z), x, z, rng.next() * 6.283, sc, { sink: 0.12 * sc, tint: 1.05 + rng.next() * 0.2, rgb: [1.1, 1.06, 1.0], range: 400, dist: [0, 260], cast: false, clear: railOff + 3 })) out.logs++;
   }
   // ---- the top: gums crowd the walls (the forest pass keeps 13 m off every edge): a line of trees 3-9 m behind the close
   // walls on both sides, trunks behind the catch fence, crowns over it. Real meshes only, near the top (they are not in the
@@ -88,7 +88,7 @@ export async function dressOutback(level, A, put, at, rng, ctx = {}) {
       if (clearance(p.x, p.z, 30) < ro(s) + 2.6) continue;
       T.normal(p.x, p.z, n, 3); if (n.y < 0.6) continue;
       const name = rng.next() < 0.6 ? 'gum_a' : 'gum_c', sc = 0.55 + rng.next() * 0.4;
-      if (await put(name, s, p.x, p.z, rng.next() * 6.283, sc, { sink: 0.25 * sc, tint: 0.85 + rng.next() * 0.25, sy: 0.9 + rng.next() * 0.2, range: 1e7, back: 1e7, dist: [0, 520], clear: ro(s) + 2.5, maxInst: 400 })) out.topTrees++;
+      if (await put(name, s, p.x, p.z, rng.next() * 6.283, sc, { sink: 0.25 * sc, tint: 0.85 + rng.next() * 0.25, sy: 0.9 + rng.next() * 0.2, range: 1e7, back: 1e7, dist: [0, 340], clear: ro(s) + 2.5, maxInst: 400 })) out.topTrees++;
     }
   }
   return out;

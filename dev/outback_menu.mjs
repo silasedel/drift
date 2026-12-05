@@ -8,7 +8,9 @@ try {
   p.on('pageerror', (e) => errs.push(String(e).slice(0, 300)));
   await p.goto(`http://localhost:${port}/?mute&dev`, { waitUntil: 'load' });
   await p.waitForFunction(() => window.__game && window.__game.menus && !['boot', 'loading'].includes(window.__game.state), null, { timeout: 120000 });
-  await p.evaluate(() => { const g = window.__game; g.save.map = 'outback'; g.menus.mapsPage(); });
+  await p.waitForTimeout(1500);
+  if (await p.$('.lb-in')) { await p.fill('.lb-in', 'TESTER'); const sb = await p.$('.fm-modal .fm-b.primary, .fm-b.primary'); if (sb) await sb.click(); await p.waitForTimeout(500); }
+  await p.evaluate(() => { const g = window.__game; g.save.map = 'outback'; document.querySelectorAll('.fm-modal, .modal').forEach((m) => m.remove()); g.menus.mapsPage(); });
   await p.waitForTimeout(2500);
   await p.screenshot({ path: out });
   const cards = await p.evaluate(() => [...document.querySelectorAll('.mp-col')].map((c) => [...c.querySelectorAll('.mp-name')].map((n) => n.textContent).join(' | ')));
