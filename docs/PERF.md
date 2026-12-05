@@ -322,3 +322,60 @@ alone (min of 5 x 20 runs). Sakura at 1440x810, driving at ~160 km/h, M3 Max (ca
 
 Roughly 1.5 ms on a base Air at full scale for mhigh (x5). The gather takes the fast path (a plain streak) wherever the
 3 x 3 tiles all move alike; whole-frame on/off A/B on the shared GPU was too noisy to use (±20 ms swings).
+
+## Loading hitches (Dec 5, `[preload]`)
+
+The user: no lag or loading hitches. Loading everything at startup is not possible (about 900 MB of files; all 18 maps and
+51 cars on the GPU at once would crash a MacBook Air tab or a phone), so three things instead:
+
+1. **Background download after the title** (`src/drift/prefetch.js`). On the menus and the results card only, two
+   low-priority `fetch`es at a time put every car's `car.glb` + `thumb.webp`, the shared engine / tire / impact samples and
+   wheel parts, and the likely next maps (the card highlighted in SELECT MAP, the selected map, NEXT MAP after it) into the
+   HTTP cache. Nothing is decoded or uploaded. `game.start()` aborts whatever is in flight (re-queued at the front) and a
+   500 ms watchdog stops it in any other state, so a run never shares the connection. Off with Data Saver, 2G or
+   `?noprefetch`; 3G / cellular: the hinted maps and the nearest cars only. GitHub Pages sends `max-age=600` + ETag (after 10
+   minutes every use is a 304 round trip), so car GLBs are also kept in memory (LRU, 160 MB on 8 GB+ devices, 96 / 32 MB on
+   smaller ones, 48 MB on phones that do not report memory) and `carmodel.js` parses them from there (`setByteSource`); a
+   car still downloading is joined, not fetched twice. The per-map lists are `public/drift/preload.json`, written by
+   `dev/preload_manifest.mjs` (re-run it when a map's files change; a stale entry only wastes a download).
+2. **Warm garage neighbors** (`carmodel.js`, `ui/menus.js`). The garage keeps the shown car ±2 warm (parsed, uploaded,
+   compiled for the garage's lights); in ALL CARS the hovered card and the cards either side of it in the order shown
+   (`preloadSet`). `WARM_KEEP` (6 GLBs) bounds it. Fixed on the way: the warm compiles used the menu's stale probe (wrong mip
+   count), so a warm neighbor could still be recompiled when shown (`game.garageEnv()` + `withEnv`); background warming did
+   one tiny step per idle callback (often its 120 ms timeout) and now works ~4 ms per callback; the shadow casters
+   reflect.js builds per car instance and the baked driver pose per car were never freed (~20 GPU geometries a car).
+3. **Graphics prepared ahead** (`src/drift/prewarm.js`, hooks in `game.warmShaders` / `start`): the particle stage and the
+   driving-only post passes (motion-blur reconstruction, tile max) through their own full-screen quads, after the warm
+   frames so a tier change's pass defines are in; hidden car parts (spoke smear, brake glow) once the car probe is bound;
+   the wall-scuff decals built before the compile, with a zero-scale stand-in drawn in the first frames; the mod shop's part
+   looks (every distinct `looks()` kind) fitted to the shown car for one synchronous step and compiled in idle time. Hidden
+   meshes are made visible to compile, hidden lights are not (a hidden light adds a shadow map to every lit program).
+
+Measured with `dev/preload_trace.mjs` (muted headless, 1600x900, production builds on one port, a fresh on-disk profile;
+frames over 50 ms are long). Before = `main` 4ce26d2, after = this work merged with it, same steps. One shared M3 Max, so
+single frames are noisy. Raw logs: `dw_overnight/preload_before2.txt`, `preload_after3.txt`, `preload_net_*.txt`.
+
+| | before | after |
+|---|---|---|
+| garage open, first frame / longest frame | 483 / 468 ms | 473 / 459 ms (unchanged: the full-res showroom frame) |
+| next / prev car (16 presses), median / worst call | 37 / 374 ms | 58 / 86 ms |
+| next / prev car, worst frame | 50 ms | 50 ms |
+| a far car, localhost | 467 ms | 482 ms |
+| a far car, 100 Mbit/s and 40 ms RTT | 1740 ms | 465 ms (from memory) |
+| mod shop previews (24 parts): worst frame, long frames | 283 ms, 7 | 50 ms, 0 |
+| all 51 cars in a row: median / worst call | 97 / 961 ms | 66 / 106 ms |
+| The Lot: worst frame in the first 5 s after GO; long frames in 12 s driving | 50 ms; 0 | 51 ms; 1 |
+| Sakura Pass | 458 ms; 3 | 34 ms; 0 |
+| Night City | 333 ms; 3 | 49 ms; 0 |
+| Karst | 357 ms; 13 | 42 ms; 0 |
+| results card, worst frame (4 maps) | 9-26 ms | 9-26 ms |
+
+What compiled mid-drive before: the wheels' spoke smear (300-360 ms ~1.5 s after GO, every map), the wall scuffs at the
+first wall contact (370-550 ms), the motion-blur passes (130-170 ms ~0.9 s after GO), the particle stage (~200 ms at the
+first smoke). Memory: textures stay flat (~390-445) through the 51-car cycle and 4 maps in both; GPU geometries over the
+cycle 1059 -> 2224 before, 807 -> 1170 after (6-7 car GLBs parsed at any time, ~90-200 MB of their textures); JS heap after
+the 4 maps 937 MB before, 1068 MB after (the 160 MB car-bytes cache). Network: the prefetcher started 0 requests outside the
+menus; ~366 MB of cars plus two maps took ~27 s at 100 Mbit/s.
+
+Open: the garage's first frame still builds ~20-40 programs (showroom pass variants and a 512 px probe variant of the car's
+materials); Karst logs `karst:rock` VALIDATE_STATUS errors when it loads after Night City in one session, on `main` too.
