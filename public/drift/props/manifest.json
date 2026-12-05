@@ -4334,6 +4334,36 @@
    ],
    "kb": 645,
    "credit": "dead_tree_trunk_02 - Poly Haven (CC0), decimated (bl_outback_rocks.py)"
+  },
+  {
+   "name": "bld_v3_oldbrick",
+   "size": [
+    17.45,
+    8.08,
+    17.45
+   ],
+   "tris": 16842,
+   "origin": "ground-centre",
+   "tags": [
+    "city"
+   ],
+   "kb": 5231,
+   "credit": "old-brick-building (Sketchfab download delivered by the user, Dec 5 2026; licence not stated in the archive) [cityv2]"
+  },
+  {
+   "name": "bld_v3_citadel",
+   "size": [
+    40.29,
+    82.0,
+    40.29
+   ],
+   "tris": 33632,
+   "origin": "ground-centre",
+   "tags": [
+    "city"
+   ],
+   "kb": 4123,
+   "credit": "art-deco-citadel (Sketchfab download delivered by the user, Dec 5 2026; licence not stated in the archive) [cityv2]"
   }
  ],
  "credits": [

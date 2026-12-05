@@ -449,7 +449,7 @@ export async function dressDistrict(level, A, ctx) {
     }
     if (!lowOnly && dr < 320 && dr > 20 && H < 22 && Math.min(w, d) >= 15 && style !== 0 && style !== 6 && hash(seed * 43) < 0.16) {   // [cityv2] a rooftop billboard facing the street
       const fyaw = Math.atan2(G.a[0] * outN[0] + G.b[0] * outN[1], G.a[1] * outN[0] + G.b[1] * outN[1]), fd = Math.abs(outN[1]) > 0.5 ? d : w, fw = Math.abs(outN[1]) > 0.5 ? w : d;
-      boards.push({ x: x - Math.sin(fyaw) * (fd / 2 - 3.5), y: y + H, z: z - Math.cos(fyaw) * (fd / 2 - 3.5), yaw: fyaw, w: Math.min(14.6, fw - 1) });
+      boards.push({ x: x - Math.sin(fyaw) * (fd / 2 - 3.5), y: y + H, z: z - Math.cos(fyaw) * (fd / 2 - 3.5), yaw: fyaw, w: Math.min(14.6, fw - 1), gpt: hash(seed * 61) < 0.4 ? boards.length % 4 : undefined });
     }
     return H;
   };
@@ -471,7 +471,7 @@ export async function dressDistrict(level, A, ctx) {
     if (style === 2 && hash(seed * 31) < 0.7) fireEscape(x, y, z, yaw, w, d, style, FH, bay, gH, nFl, seed);
     relief(x, y, z, yaw, w, d, style, FH, bay, gH, H, topM, nFl, seed, col);
     if ((style === 5 || style === 2) && H > 16 && hash(seed * 33) < 0.55) blade(x, y, z, yaw, w, d, gH, H, seed);
-    if (H < 20 && w >= 15 && d >= 10 && style !== 6 && hash(seed * 43) < 0.45) boards.push({ x: x - Math.sin(yaw) * (d / 2 - 3.5), y: y + H, z: z - Math.cos(yaw) * (d / 2 - 3.5), yaw, w: Math.min(14.6, w - 1) });   // [cityv2] a rooftop billboard over the street
+    if (H < 20 && w >= 15 && d >= 10 && style !== 6 && hash(seed * 43) < 0.45) boards.push({ x: x - Math.sin(yaw) * (d / 2 - 3.5), y: y + H, z: z - Math.cos(yaw) * (d / 2 - 3.5), yaw, w: Math.min(14.6, w - 1), gpt: hash(seed * 61) < 0.45 ? boards.length % 4 : undefined });   // [cityv2] a rooftop billboard over the street
     return { H, style, FH, gH, bay };
   };
   for (const f of ctx.procFronts || []) f.out = procFront(f.x, f.y, f.z, f.w, f.d, f.yaw, f.seed, f.style ?? -1);
@@ -585,7 +585,7 @@ export async function dressDistrict(level, A, ctx) {
     const bu0 = cu0 + SW, bu1 = cu1 - SW, bv0 = cv0 + SW, bv1 = cv1 - SW;
     if (hash(seed * 3.9) < 0.06 && !R.anyUV(bu0, bu1, bv0, bv1, NOBLD | BLD) && dr < 500) { park(bu0, bu1, bv0, bv1, seed, true); R.rectUV(bu0, bu1, bv0, bv1, BLD); stats.parks++; continue; }
     // a landmark tower from the library in the middle of some downtown blocks (the parcels fill round it)
-    if (ctx.towersLib && coreAt(bx, bz) > 0.28 && dr > 30 && hash(seed * 5.1) < 0.55) {
+    if (ctx.towersLib && ctx.towersLib.length && (stats.towers || 0) < 3 && coreAt(bx, bz) > 0.28 && dr > 30 && hash(seed * 5.1) < 0.55) {   // [cityv2] at most three landmark towers (one model)
       const fw = bu1 - bu0 - 6, fd = bv1 - bv0 - 6, ok = [];
       for (const t of ctx.towersLib) for (const rot of [0, 1]) { const tw = rot ? t.d : t.w, td = rot ? t.w : t.d; if (tw * 0.8 <= fw && td * 0.8 <= fd) ok.push([t, rot, Math.min(1.05, fw / tw, fd / td)]); }
       if (ok.length) {

@@ -14,7 +14,7 @@ const SETUP = {
   sakura: { repeats: 4, base: 0.88, gain: 1.0, haze: 0.3, lift: 0.5 },   // [td] backdrop_sakura.png: forested ridges, blossom, mist, a bay
   coast: { repeats: 4, base: 0.9, gain: 1.0, haze: 0.25, lift: 0.0 },   // [td] backdrop_coast.png: headlands and sea at sunset
   island: { repeats: 4, base: 0.9, gain: 1.0, haze: 0.2, lift: 0.0 },   // [td] backdrop_island.png: open ocean and far islands
-  city: { repeats: 4, base: 0.9, gain: 1.1, haze: 0.15, lift: 0.4 },   // [td] backdrop_city.png: the skyline
+  city: { repeats: 4, base: 0.8, gain: 0.85, haze: 0.22, lift: 0.0 },   // [cityv2] backdrop_city.png: the user's generated LA skyline (Dec 5; the bottom half of a 1536 x 1024 cut-out), its building bases at eye level, dimmed and hazed to sit behind the 3D tower field
   harbor: { repeats: 4, base: 0.9, gain: 1.0, haze: 0.0, lift: 0.0, hills: [[0.09, 0x7a8489, 0.78], [0.055, 0x6a7479, 0.62], [0.03, 0x5c656a, 0.46]] },   // [td] the far shore of the bay, low ridges lost in the sea fog (drawn: no photo strip)
   // [td] circuits have no photo strip: `hills` draws one, as soft ridge lines one behind another, each paler than the one in front.
   // Each entry: [height of the ridge as a fraction of the strip, colour, how far it has faded into the haze 0..1]

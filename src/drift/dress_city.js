@@ -32,6 +32,7 @@ const STREET = [
   { name: 'bld_b23', w: 19.2, d: 21.9, yaw: 0, glass: 0.2, k: 2, wall: false },
   { name: 'bld_off4', w: 32.0, d: 31.4, yaw: 0, glass: 0.16, k: 3, wall: false },
   { name: 'SHOPS' },                                                                       // a run of small shopfronts
+  { name: 'bld_v3_oldbrick', w: 17.45, d: 17.45, yaw: 0, glass: 0.1, k: 2 },   // [cityv2] round 2: the user's old brick-and-stone two-storey block (old-brick-building), a hero piece on the route
   // [assets] more of the other game's library (pages-gta6 web set, converted): an old brick mid-rise pair, a strip diner, a gas
   // station on its forecourt, a two-storey motel round its parking lot
   { name: 'bld_oldbrick', w: 24.7, d: 40.0, yaw: 0, glass: 0.18, k: 2 },
@@ -51,7 +52,7 @@ const SHOPS = [
 const SKY = [
   { name: 'tower_dark', r: 40, glass: 0.16 }, { name: 'tower_glass', r: 38, glass: 0.22 }, { name: 'tower_slim', r: 38, glass: 0.18 },
   { name: 'tower_ribbed', r: 40, glass: 0.18 }, { name: 'tower_blue', r: 36, glass: 0.22 }, { name: 'bld_off11', r: 36, glass: 0.16 }, { name: 'bld_b18', r: 48, glass: 0.16 },
-  { name: 'bld_gridtower', r: 56, glass: 0.2 }, { name: 'bld_redband', r: 42, glass: 0.18 }, { name: 'bld_podium', r: 66, glass: 0.18 }, { name: 'bld_concrete', r: 34, glass: 0.2 }, { name: 'bld_hotel', r: 42, glass: 0.18 },   // [assets]
+  { name: 'bld_gridtower', r: 56, glass: 0.2 }, { name: 'bld_v3_citadel', r: 30, glass: 0.1 },   // [cityv2] the user's art-deco-citadel, scaled to an 82 m tower { name: 'bld_redband', r: 42, glass: 0.18 }, { name: 'bld_podium', r: 66, glass: 0.18 }, { name: 'bld_concrete', r: 34, glass: 0.2 }, { name: 'bld_hotel', r: 42, glass: 0.18 },   // [assets]
 ];
 
 // Night facade: lit rooms behind the glass. [gapC] The room grid is the building's own: each model's floor height, bay width and
@@ -616,7 +617,7 @@ export async function dressCity(level, A) {
     const lib = STREET.filter((b) => b.w && !/PROC|PARKING|SHOPS|bld_b23|bld_motel|bld_gas|bld_sf6|bld_diner/.test(b.name) && b.d < 50)   // (the heaviest models stay on the route's own street).map((b) => ({ name: b.name, w: b.yaw ? b.d : b.w, d: b.yaw ? b.w : b.d, yaw: b.yaw }));
     // [cityv2] round 2: no library towers in the district any more (their baked daytime facades read flat at night next to the
     // procedural blocks); the core blocks get procedural towers with set-backs and crowns instead
-    const towersLib = false && A && A.propInfo ? SKY.filter((q) => /^(tower_slim|tower_glass|tower_dark|bld_off11|bld_concrete)$/.test(q.name)).map((q) => { const i = A.propInfo(q.name); return i ? { name: q.name, w: i.size[0], d: i.size[2] } : null; }).filter(Boolean) : [];
+    const towersLib = A && A.propInfo ? SKY.filter((q) => /^(bld_v3_citadel)$/.test(q.name)).map((q) => { const i = A.propInfo(q.name); return i ? { name: q.name, w: i.size[0], d: i.size[2] } : null; }).filter(Boolean) : [];
     const rampArc = tag('ramp').find((g) => g.seg && Math.abs(g.seg.turn) > 200); let loop = null;
     if (rampArc) { for (const sd of [-1, 1]) { const cs = []; for (let s = rampArc.s0 + 10; s < rampArc.s1 - 10; s += 8) { const p = P(s, sd * 48); cs.push([p.x, p.z]); } const mx = cs.reduce((a, c) => a + c[0], 0) / cs.length, mz = cs.reduce((a, c) => a + c[1], 0) / cs.length, sp = cs.reduce((a, c) => a + Math.hypot(c[0] - mx, c[1] - mz), 0) / cs.length; if (!loop || sp < loop.sp) loop = { x: mx, z: mz, r: 48 - E(rampArc.s0 + 50) - 6.5, sp }; } }
     const vd = tag('viaduct')[0], vm = vd ? P((vd.s0 + vd.s1) / 2, 0) : null, cx = (tr.px[road.iMin] + tr.px[road.iMax]) / 2, cz = (tr.pz[road.iMin] + tr.pz[road.iMax]) / 2;
