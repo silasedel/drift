@@ -280,87 +280,134 @@ export const KN = /* glsl */`
   float kN(vec2 x){ vec2 i = floor(x), f = fract(x); vec2 u = f * f * (3.0 - 2.0 * f); return mix(mix(kH(i), kH(i + vec2(1, 0)), u.x), mix(kH(i + vec2(0, 1)), kH(i + vec2(1, 1)), u.x), u.y); }
   float kF(vec2 x){ return 0.5 * kN(x) + 0.25 * kN(x * 2.03 + 7.1) + 0.125 * kN(x * 4.1 + 3.3) + 0.0625 * kN(x * 8.3 + 1.7); }
 `;
-// T: { rock, lichen, moss } texture sets (assets.loadTexSet)
+// [karstv2] T: { rock (macro: aerial_rocks_02, fractured grey quartzite blocks with moss in the joints), det (close-up
+// detail: rock_face_03 in grey), lichen, moss } texture sets (assets.loadTexSet). The faces are shaded in three scales so
+// nothing reads as a repeat: a 70 m tone field and bedding bands (procedural), the macro scan (~16 m a repeat, two
+// differently scaled and mirrored copies swapped by a slow noise with a variance-preserving, height-led blend: no visible
+// tiling), and the detail scan (~3.5 m) near the camera. Then the weathering the reference photos show: black-green wet
+// streaks hanging from every parting, damp moss and darkness in the fissures (the mesh's vertex AO), moss and soil on
+// every ledge, pale bleached dry ribs, rust-buff iron stains, a damper greener foot down in the mist.
 export function rockMaterial(T, o = {}) {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, vertexColors: true, envMapIntensity: 0.9 });
   m.name = o.name || 'karst:rock';
-  const U = { tKRock: { value: T.rock.map }, tKRockN: { value: T.rock.normalMap }, tKLich: { value: T.lichen.map }, tKMoss: { value: T.moss.map },
-    uKTile: { value: new THREE.Vector4(o.tile ?? 19, 53, o.lichen ?? 0.55, o.moss ?? 1) }, uKTint: { value: new THREE.Color(o.tint ?? 0xffffff) }, uKFloor: { value: o.floor ?? 150 } };
+  const det = T.det || T.rock;
+  const U = { tKRock: { value: T.rock.map }, tKRockN: { value: T.rock.normalMap }, tKRockA: { value: T.rock.armMap }, tKDet: { value: det.map }, tKDetN: { value: det.normalMap },
+    tKLich: { value: T.lichen.map }, tKMoss: { value: T.moss.map },
+    uKTile: { value: new THREE.Vector4(o.tile ?? 16, o.detTile ?? 3.6, o.lichen ?? 0.6, o.moss ?? 1) }, uKTint: { value: new THREE.Color(o.tint ?? 0xffffff) }, uKFloor: { value: o.floor ?? 150 } };
   m.userData.k = U;
   chainCompile(m, (sh) => {
     Object.assign(sh.uniforms, U);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vKW; varying vec3 vKN;' + CROWN_GLSL)
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vKW; varying vec3 vKN; varying float vKAO;' + CROWN_GLSL)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         #ifdef USE_INSTANCING
         transformed.y = kCrownY(transformed.y, length(instanceMatrix[1].xyz));   // [karst4] the field's crowns stay low
         #endif
         { vec4 kp = vec4(transformed, 1.0); vec3 kn = objectNormal;
           #ifdef USE_INSTANCING
-          kp = instanceMatrix * kp; kn = mat3(instanceMatrix) * kn;
+          vec3 ksc = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));
+          kp = instanceMatrix * kp; kn = mat3(instanceMatrix) * (kn / max(ksc * ksc, vec3(1e-4)));   // [karstv2] the inverse transpose (stretched columns' faces stay upright)
           #endif
-          vKW = (modelMatrix * kp).xyz; vKN = normalize(mat3(modelMatrix) * kn); }`);
+          vKW = (modelMatrix * kp).xyz; vKN = normalize(mat3(modelMatrix) * kn); }
+        #ifdef USE_COLOR
+        vKAO = color.r;
+        #else
+        vKAO = 1.0;
+        #endif`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-        varying vec3 vKW; varying vec3 vKN; uniform sampler2D tKRock, tKRockN, tKLich, tKMoss; uniform vec4 uKTile; uniform vec3 uKTint; uniform float uKFloor;
+        varying vec3 vKW; varying vec3 vKN; varying float vKAO;
+        uniform sampler2D tKRock, tKRockN, tKRockA, tKDet, tKDetN, tKLich, tKMoss; uniform vec4 uKTile; uniform vec3 uKTint; uniform float uKFloor;
         ${KN}
-        float kWet, kMoss, kRough;`)
+        float kWet, kMoss, kRough, kAOt; vec3 kWN;
+        // [karstv2] anti-tiling: the scan and a mirrored copy at 0.61 scale, swapped by a slow noise; where they meet, the
+        // higher (lighter) one wins (a rock edge, not a cross-fade), and the variance is kept (no washed-out blend zones)
+        const vec3 kMean = vec3(0.168, 0.172, 0.158);
+        vec2 kUV2(vec2 uv){ return vec2(-uv.x, uv.y) * 0.613 + vec2(0.371, 0.137); }
+        float kBlend(float b, vec3 a, vec3 c){ return clamp((b - 0.5) * 3.0 + (dot(c - a, vec3(0.33)) * 4.0) + 0.5, 0.0, 1.0); }
+        vec3 kAT(vec2 uv, float b, out float bw){ vec3 a = texture2D(tKRock, uv).rgb, c = texture2D(tKRock, kUV2(uv)).rgb; bw = kBlend(b, a, c);
+          return kMean + (mix(a, c, bw) - kMean) * inversesqrt(bw * bw + (1.0 - bw) * (1.0 - bw)) * 0.85; }
+        vec3 kATN(vec2 uv, float bw){ vec3 a = texture2D(tKRockN, uv).xyz * 2.0 - 1.0; if (bw < 0.01) return a; vec3 c = texture2D(tKRockN, kUV2(uv)).xyz * 2.0 - 1.0; c.x = -c.x; return mix(a, c, bw); }
+        float kATR(vec2 uv, float bw){ return mix(texture2D(tKRockA, uv).g, texture2D(tKRockA, kUV2(uv)).g, bw); }
+        vec3 kWO(vec3 t, vec3 n, int ax){ // whiteout blend of a tangent-space normal into the world normal for projection ax (0 x: zy, 1 y: xz, 2 z: xy)
+          if (ax == 0) { t = vec3(t.xy + n.zy, abs(t.z) * n.x); return t.zyx; }
+          if (ax == 1) { t = vec3(t.xy + n.xz, abs(t.z) * n.y); return t.xzy; }
+          t = vec3(t.xy + n.xy, abs(t.z) * n.z); return t; }`)
       .replace('#include <map_fragment>', `
         vec3 kNw = normalize(vKN), kA = abs(kNw);
-        // biplanar: the two dominant projections (vertical faces: x and z; ledges and tops bring in y)
-        vec2 kUx = vKW.yz * vec2(0.55, 1.0) / uKTile.x, kUz = vKW.yx * vec2(0.55, 1.0) / uKTile.x, kUy = vKW.xz / uKTile.x;   // [karst] the scan turned on end: its beds become the vertical joints
-        vec3 kw3 = pow(kA, vec3(4.0)); kw3 /= (kw3.x + kw3.y + kw3.z);
-        vec3 kc = texture2D(tKRock, kUx).rgb * kw3.x + texture2D(tKRock, kUz).rgb * kw3.z + texture2D(tKRock, kUy * 0.7).rgb * kw3.y;
-        // the larger rotated copy, swapped in by a slow noise: no repeat reads across a 300 m face
-        vec2 kM = vec2(vKW.y * 0.5, dot(vKW.xz, vec2(0.80, 0.60))) / uKTile.y;
-        vec3 kc2 = texture2D(tKRock, kM + vec2(0.37, 0.11)).rgb;
-        float kMac = kF(vKW.xz * 0.006 + vKW.y * 0.004);
-        kc = mix(kc, kc2, smoothstep(0.3, 0.7, kMac) * 0.6);
-        kc = mix(vec3(dot(kc, vec3(0.333))) * vec3(1.02, 1.0, 0.96), kc, 0.75); kc = mix(vec3(0.40, 0.39, 0.36), kc, 0.55);   // flatter: the scan's beds are strong for a 300 m face
-        // the faces are stained in vertical bands (water, algae, iron): dark grey-brown curtains, pale dry ribs between
-        float kB = kN(vec2((vKW.x * 0.7 + vKW.z * 0.7) * 0.09, vKW.y * 0.0025)) * kA.z + kN(vec2((vKW.z * 0.7 - vKW.x * 0.7) * 0.09 + 13.0, vKW.y * 0.0025)) * kA.x;
+        float kD = length(vKW - cameraPosition), kTl = 1.0 / uKTile.x;
+        vec3 kw3 = kA * kA; kw3 *= kw3; kw3 /= (kw3.x + kw3.y + kw3.z); kw3 = max(kw3 - 0.02, 0.0); kw3 /= (kw3.x + kw3.y + kw3.z);
+        vec2 kUx = vKW.zy * kTl, kUy = vKW.xz * kTl * 0.8, kUz = vKW.xy * kTl;
+        // the swap noise (~45 m blobs) and the huge-scale tone field
+        float kSw = kF(vKW.xz * 0.021 + vKW.y * 0.017 + 4.0), kMac = kF(vKW.xz * 0.0045 + vKW.y * 0.003);
+        vec3 kc = vec3(0.0), kNt = vec3(0.0); float kRg = 0.0, bw;
+        if (kw3.x > 0.0) { kc += kAT(kUx, kSw, bw) * kw3.x; kNt += kWO(kATN(kUx, bw), kNw, 0) * kw3.x; kRg += kATR(kUx, bw) * kw3.x; }
+        if (kw3.z > 0.0) { kc += kAT(kUz, kSw, bw) * kw3.z; kNt += kWO(kATN(kUz, bw), kNw, 2) * kw3.z; kRg += kATR(kUz, bw) * kw3.z; }
+        if (kw3.y > 0.0) { kc += kAT(kUy, kSw, bw) * kw3.y; kNt += kWO(kATN(kUy, bw), kNw, 1) * kw3.y; kRg += kATR(kUy, bw) * kw3.y; }
+        // the close-up detail scan (cracks, pits, grain), faded in under ~80 m; its relief added to the macro's
+        float kDw = 1.0 - smoothstep(35.0, 85.0, kD);
+        if (kDw > 0.0) {
+          float dT = uKTile.x / uKTile.y; vec3 dc = vec3(0.0), dn = vec3(0.0);
+          if (kw3.x > 0.0) { dc += texture2D(tKDet, kUx * dT).rgb * kw3.x; dn += kWO((texture2D(tKDetN, kUx * dT).xyz * 2.0 - 1.0) * vec3(1.4, 1.4, 1.0), kNw, 0) * kw3.x; }
+          if (kw3.z > 0.0) { dc += texture2D(tKDet, kUz * dT).rgb * kw3.z; dn += kWO((texture2D(tKDetN, kUz * dT).xyz * 2.0 - 1.0) * vec3(1.4, 1.4, 1.0), kNw, 2) * kw3.z; }
+          if (kw3.y > 0.0) { dc += texture2D(tKDet, kUy * dT).rgb * kw3.y; dn += kWO((texture2D(tKDetN, kUy * dT).xyz * 2.0 - 1.0) * vec3(1.4, 1.4, 1.0), kNw, 1) * kw3.y; }
+          kc *= mix(vec3(1.0), clamp(dc / 0.2, 0.4, 1.8), 0.55 * kDw);
+          kNt = normalize(kNt) + (dn - kNw) * 0.8 * kDw;
+        }
+        kWN = normalize(kNt);
+        kAOt = 1.0;
+        // stone tone: the scan's own greys pulled toward a cool grey quartzite; a little warm buff in broad patches
+        kc = mix(vec3(dot(kc, vec3(0.3, 0.55, 0.15))), kc, 0.8);
+        kc *= mix(vec3(0.86, 0.9, 0.95), vec3(1.1, 1.04, 0.94), smoothstep(0.3, 0.75, kMac));
+        // bedding: thin beds of slightly different stone, a few metres each, wandering a little
+        float kBed = kN(vec2(vKW.y * 0.33 + kF(vKW.xz * 0.03) * 3.0, 0.5)), kBed2 = kN(vec2(vKW.y * 0.09 + 13.0 + kF(vKW.xz * 0.011) * 2.0, 1.5));
+        kc *= mix(0.86, 1.1, kBed * 0.5 + kBed2 * 0.5) * mix(1.0, 0.92, (1.0 - kA.y) * smoothstep(0.6, 0.9, kBed2));
+        // vertical banding of the faces (algae curtains and pale ribs, tens of metres)
+        float kB = kN(vec2((vKW.x * 0.7 + vKW.z * 0.7) * 0.07, vKW.y * 0.0022)) * kA.z + kN(vec2((vKW.z * 0.7 - vKW.x * 0.7) * 0.07 + 13.0, vKW.y * 0.0022)) * kA.x;
         kB = kB / max(kA.x + kA.z, 0.3);
-        kc *= mix(vec3(0.62, 0.62, 0.6), vec3(1.08, 1.05, 0.98), smoothstep(0.2, 0.8, kB));
-        kc *= mix(vec3(0.9, 0.93, 0.95), vec3(1.05, 1.0, 0.92), kF(vKW.xz * 0.0012 + 3.0));
-        // run-off: dark, wet, lichen-blotched streaks hanging down the faces from the partings
-        float kS = kF(vec2((vKW.x + vKW.z) * 0.33, vKW.y * 0.012)) * kA.z + kF(vec2((vKW.z - vKW.x) * 0.33 + 9.0, vKW.y * 0.012)) * kA.x;
-        kS = mix(kS, kF(vec2(vKW.x * 0.33, vKW.y * 0.012 + 5.0)), kA.y);
-        kWet = smoothstep(0.5, 0.72, kS + 0.12 * (kF(vKW.xz * 0.02) - 0.5)) * uKTile.z;
-        vec3 kl = texture2D(tKLich, (kA.x > kA.z ? kUx : kUz) * 1.3).rgb;
-        kc = mix(kc, kl * vec3(0.8, 0.86, 0.82), kWet * 0.85);
-        // moss: on ledges and tops, in the partings' shelter, thicker toward the damp foot in the mist
-        float kLow = 1.0 - smoothstep(uKFloor + 30.0, uKFloor + 160.0, vKW.y);
-        kMoss = clamp(smoothstep(0.3, 0.7, kNw.y) + kLow * 0.35 * smoothstep(0.45, 0.7, kF(vKW.xz * 0.05 + vKW.y * 0.03)), 0.0, 1.0) * uKTile.w;
-        kMoss *= smoothstep(0.25, 0.55, kF(vKW.xz * 0.11 + vKW.y * 0.05) + kNw.y * 0.4);
+        kc *= mix(vec3(0.6, 0.62, 0.62), vec3(1.12, 1.1, 1.05), smoothstep(0.18, 0.82, kB));
+        // run-off: black-green wet streaks hanging down the faces from the partings (narrow, long, broken)
+        float kHz = (vKW.x + vKW.z) * kA.z + (vKW.z - vKW.x + 9.0) * kA.x + vKW.x * kA.y;
+        float kS = kF(vec2(kHz * 0.42, vKW.y * 0.011)) * 0.7 + kN(vec2(kHz * 1.9, vKW.y * 0.04)) * 0.3;
+        kWet = smoothstep(0.5, 0.7, kS + 0.12 * (kF(vKW.xz * 0.02) - 0.5) + (1.0 - vKAO) * 0.35) * uKTile.z * (1.0 - kA.y * 0.6);
+        vec3 kl = texture2D(tKLich, (kA.x > kA.z ? kUx : kUz) * 3.0).rgb;
+        kc = mix(kc, kl * vec3(0.55, 0.62, 0.58), kWet * 0.75);
+        kc *= 1.0 - 0.45 * kWet * smoothstep(0.62, 0.8, kS);   // the darkest cores of the streaks
+        // iron stains: rare rust-buff tongues under the partings
+        float kIr = smoothstep(0.7, 0.85, kF(vec2(kHz * 0.25 + 31.0, vKW.y * 0.02))) * (1.0 - kA.y);
+        kc = mix(kc, kc * vec3(1.35, 1.05, 0.7), kIr * 0.6);
+        // bleached dry ribs (high, proud, sunward faces): paler, cooler
+        float kBl = smoothstep(0.55, 0.75, kF(vec2(kHz * 0.11 + 5.0, vKW.y * 0.004))) * (1.0 - kWet) * smoothstep(uKFloor + 80.0, uKFloor + 260.0, vKW.y);
+        kc = mix(kc, vec3(dot(kc, vec3(0.33))) * vec3(1.45, 1.45, 1.42), kBl * 0.45);
+        // the fissures and partings (the mesh's AO): dark, damp, moss-lined
+        float kCr = clamp((1.0 - vKAO) * 1.6, 0.0, 1.0);
+        // moss: on ledges and tops, in the fissures, thicker toward the damp foot in the mist
+        float kLow = 1.0 - smoothstep(uKFloor + 30.0, uKFloor + 170.0, vKW.y);
+        kMoss = clamp(smoothstep(0.32, 0.65, kNw.y + (kF(vKW.xz * 0.3) - 0.5) * 0.3) + kLow * 0.4 * smoothstep(0.45, 0.7, kF(vKW.xz * 0.05 + vKW.y * 0.03)) + kCr * 0.55 * smoothstep(0.35, 0.6, kF(vKW.xz * 0.4 + vKW.y * 0.2)), 0.0, 1.0) * uKTile.w;
+        kMoss *= smoothstep(0.22, 0.5, kF(vKW.xz * 0.11 + vKW.y * 0.05) + kNw.y * 0.4 + kCr * 0.3);
         // green curtains: moss, ferns and creepers hanging down the faces under the ledges
-        float kCur = kF(vec2((vKW.x - vKW.z) * 0.21 + 31.0, vKW.y * 0.02)) * (1.0 - kA.y);
-        kMoss = max(kMoss, smoothstep(0.48, 0.68, kCur + 0.18 * kLow) * 0.92 * uKTile.w);
-        vec3 km = texture2D(tKMoss, kUy * 2.2 + kUx * 0.0).rgb;
-        kc = mix(kc, km * vec3(0.85, 1.0, 0.75), kMoss);
-        // tone: a little warm buff high up where it dries, cooler and darker low in the damp; per-instance tint
-        kc *= mix(vec3(0.82, 0.86, 0.86), vec3(1.04, 1.0, 0.94), smoothstep(uKFloor + 40.0, uKFloor + 260.0, vKW.y)) * uKTint;
-        kc *= mix(vec3(1.0), vec3(0.72, 0.82, 0.7), smoothstep(300.0, 1400.0, length(vKW - cameraPosition)));   // far columns: darker, green-grey (moss and scrub on every ledge), not pale towers
-        diffuseColor.rgb *= kc * vec3(0.76, 0.79, 0.8);
-        kRough = mix(0.92, 0.55, kWet) * mix(1.0, 1.04, kMoss);`)
-      .replace('#include <roughnessmap_fragment>', `float roughnessFactor = roughness * kRough;
-        roughnessFactor *= mix(0.9, 1.08, kMac);`)
+        float kCur = kF(vec2((vKW.x - vKW.z) * 0.19 + 31.0, vKW.y * 0.018)) * (1.0 - kA.y);
+        kCur *= smoothstep(0.35, 0.65, kF(vec2(kHz * 0.9 + 17.0, vKW.y * 0.06)));   // broken into tongues and clumps, not stripes
+        kMoss = max(kMoss, smoothstep(0.42, 0.62, kCur + 0.16 * kLow + kCr * 0.15) * 0.8 * uKTile.w);
+        if (kMoss > 0.01) { vec3 km = texture2D(tKMoss, (kA.y > 0.5 ? kUy : (kA.x > kA.z ? kUx : kUz)) * 5.0).rgb;
+          km *= mix(vec3(0.42, 0.55, 0.34), vec3(0.62, 0.76, 0.44), kF(vKW.xz * 0.7 + vKW.y * 0.3));   // deep damp greens, a few brighter clumps
+          kc = mix(kc, km, kMoss * 0.9); }
+        kc *= mix(1.0, 0.55, kCr * (1.0 - kMoss * 0.5));
+        // tone: warmer and drier high up, cooler, darker and greener low in the damp; per-instance tint
+        kc *= mix(vec3(0.8, 0.86, 0.84), vec3(1.03, 1.0, 0.96), smoothstep(uKFloor + 40.0, uKFloor + 260.0, vKW.y)) * uKTint;
+        kc *= mix(vec3(1.0), vec3(0.74, 0.84, 0.74), smoothstep(300.0, 1400.0, kD));   // far columns: darker, green-grey (scrub on every ledge)
+        diffuseColor.rgb *= kc * 1.3;
+        kRough = mix(clamp(kRg * 1.05, 0.6, 1.0), 0.45, kWet * 0.8) * mix(1.0, 1.05, kMoss);`)
+      .replace('#include <roughnessmap_fragment>', `float roughnessFactor = roughness * kRough;`)
       .replace('#include <normal_fragment_maps>', `{
-        // biplanar normal map (whiteout blend), then into view space for the lights
-        vec3 tX = texture2D(tKRockN, kUx).xyz * 2.0 - 1.0, tZ = texture2D(tKRockN, kUz).xyz * 2.0 - 1.0, tY = texture2D(tKRockN, kUy * 0.7).xyz * 2.0 - 1.0;
-        float kNs = mix(1.15, 0.5, kMoss);
-        tX.xy *= kNs; tZ.xy *= kNs; tY.xy *= kNs;
-        tX = vec3(tX.xy + kNw.zy, abs(tX.z) * kNw.x);
-        tZ = vec3(tZ.xy + kNw.xy, abs(tZ.z) * kNw.z);
-        tY = vec3(tY.xy + kNw.xz, abs(tY.z) * kNw.y);
-        vec3 kWN = normalize(tX.zyx * kw3.x + tY.xzy * kw3.y + tZ.xyz * kw3.z);
-        // fluting: vertical ribs and grooves a metre or two apart, running down the faces (relief in the normal: the field's
-        // columns are too far for it in the mesh)
+        // fluting: vertical ribs and grooves a metre or two apart down the faces (relief the far columns' mesh cannot carry)
+        vec3 kNw = normalize(vKN), kA = abs(kNw);
         { vec3 kT = normalize(cross(vec3(0.0, 1.0, 0.0), kNw) + vec3(1e-4)); float hc = dot(vKW, kT) + kF(vec2(vKW.y * 0.01, 3.0)) * 6.0;
           float f0 = kF(vec2(hc * 0.42, vKW.y * 0.006)), f1 = kF(vec2((hc + 0.35) * 0.42, vKW.y * 0.006));
-          float g0 = kN(vec2(hc * 1.7, vKW.y * 0.02)), g1 = kN(vec2((hc + 0.35) * 1.7, vKW.y * 0.02));
-          float dfl = ((f1 - f0) * 2.6 + (g1 - g0) * 0.6) * (1.0 - kA.y) * (1.0 - kMoss * 0.6);
-          kWN = normalize(kWN - kT * dfl * 1.1); }
+          float dfl = (f1 - f0) * 2.4 * (1.0 - kA.y) * (1.0 - kMoss * 0.6);
+          kWN = normalize(kWN - kT * dfl * 0.9); }
+        kWN = normalize(mix(kWN, kNw, kMoss * 0.35));
         normal = normalize((viewMatrix * vec4(kWN, 0.0)).xyz);
       }`);
-  }, 'karst-rock');
+  }, 'karst-rock-v2');
   return m;
 }
 // the forest canopy: deep greens in crowns, a sunlit top, dark gaps; bumped by a noise in world space

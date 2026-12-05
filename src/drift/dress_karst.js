@@ -17,8 +17,8 @@ export async function dressKarst(level, A) {
   const tr = level.track, road = level.road, T = level.terrain, tags = (n) => merge((tr.tags || []).filter((g) => g.tag === n));
   const stats = level.karst = { t0: performance.now() };
   const floor = KARST_FLOOR, floorAt = (x, z) => karstFloor(x, z, floor);
-  const [rock, lichen, moss] = await Promise.all(['karst_rock', 'karst_lichen', 'karst_moss'].map((n) => A.loadTexSet(n)));
-  const tex = { rock, lichen, moss };
+  const [rock, lichen, moss, det] = await Promise.all(['karst_rock', 'karst_lichen', 'karst_moss', 'karst_rockd'].map((n) => A.loadTexSet(n, { aniso: 12 })));   // [karstv2] + the close-up detail scan
+  const tex = { rock, lichen, moss, det };
   const mRock = rockMaterial(tex, { floor }), mCanopy = canopyMaterial(), mCanopyF = canopyMaterial({ comp: true });
   const hero = [], heroCols = [], heroCrowns = [];   // { x, z, r } footprints the field keeps clear of; [karst4] heroCrowns: { x, z, yT, surf, brow, spots, spill } the forested tops near the road
   const addMesh = (geo, mat, name, cast = true) => { const m = new THREE.Mesh(geo, mat); m.name = name; m.castShadow = cast; m.receiveShadow = true; level.root.add(m); return m; };
@@ -215,19 +215,46 @@ export async function dressKarst(level, A) {
     stats.cling = await clingPlants(level, A, cling, { far: Math.round(430 * Math.min(1, LK + 0.1)) }).catch((e) => { console.warn('[karst] cling plants failed', e); return 0; });
   }
   // ---------------------------------------------------------------- mist banks in the open air between the columns
+  // [karstv2] banks at a few preferred heights (a low blanket on the floor, the middle layer through the columns, a broken
+  // high layer under the bridges), wisps rising out of the gorges, collars of mist round the columns (karst_mist.js kinds)
   {
-    const RM = rng(919), cards = [], quality = (level.q && level.q.name) || 'high';
-    const want = Math.round(200 * Math.min(1, LK));
-    for (let k = 0; k < 4000 && cards.length < want; k++) {
-      const x = b.minX - 1200 + RM() * (b.maxX - b.minX + 2400), z = b.minZ - 1200 + RM() * (b.maxZ - b.minZ + 2400), fl = floorAt(x, z), side = sideAt(x, z);
-      if (side !== null && side > fl + 60) continue;
-      let gap = 140; for (const q of list) { const d = Math.hypot(x - q.x, z - q.z) - q.r * 0.8; if (d < gap) gap = d; } for (const h of hero) gap = Math.min(gap, Math.hypot(x - h.x, z - h.z) - h.r * 0.75);
-      if (gap < 22) continue;
-      const y = fl + 25 + Math.pow(RM(), 1.6) * 250, r = Math.min(110, gap * 1.05) * (0.7 + RM() * 0.4);
-      cards.push({ x, y, z, r, seed: RM(), flat: 0.3 + RM() * 0.25 });
+    const RM = rng(919), cards = [], LKm = Math.min(1, LK);
+    const gapAt = (x, z, lim = 160) => { let gap = lim; for (const q of list) { const d = Math.hypot(x - q.x, z - q.z) - q.r * 0.8; if (d < gap) gap = d; } for (const h of hero) gap = Math.min(gap, Math.hypot(x - h.x, z - h.z) - h.r * 0.75); return gap; };
+    const spot = () => { const x = b.minX - 1200 + RM() * (b.maxX - b.minX + 2400), z = b.minZ - 1200 + RM() * (b.maxZ - b.minZ + 2400), fl = floorAt(x, z), side = sideAt(x, z); return (side !== null && side > fl + 60) ? null : { x, z, fl }; };
+    const nBank = Math.round(190 * LKm), nWisp = Math.round(80 * LKm), nWrap = Math.round(240 * LKm);
+    for (let k = 0, n = 0; k < 5000 && n < nBank; k++) {
+      const p = spot(); if (!p) continue; const gap = gapAt(p.x, p.z) - 10; if (gap < 20) continue;   // (10 m: the banks sway on the wind)
+      const u = RM(), y = u < 0.4 ? p.fl + 18 + RM() * 45 : u < 0.82 ? 236 + RM() * 70 : 360 + RM() * 60;
+      const r = Math.min(150, gap) * (0.6 + RM() * 0.45);
+      cards.push({ x: p.x, y, z: p.z, r, seed: RM(), flat: u < 0.4 ? 0.2 + RM() * 0.15 : 0.22 + RM() * 0.3, kind: 0, op: 0.7 + RM() * 0.5 }); n++;
     }
-    karstMist(level, cards, { opacity: 0.55 });
-    stats.mist = cards.length;
+    for (let k = 0, n = 0; k < 4000 && n < nWisp; k++) {
+      const p = spot(); if (!p) continue; const gap = gapAt(p.x, p.z, 60); if (gap < 12) continue;
+      const r = Math.min(40, gap * 0.85) * (0.6 + RM() * 0.4), flat = 2.0 + RM() * 1.8;
+      cards.push({ x: p.x, y: p.fl + r * flat * (0.75 + RM() * 0.5), z: p.z, r, seed: RM(), flat, kind: 1, op: 0.45 + RM() * 0.35 }); n++;
+    }
+    // the collars: columns within sight of the road, standing clear of their neighbours (the card stands out toward the
+    // camera by the column's widest radius; a neighbour inside the card's reach would cut it)
+    const cand = list.filter((q) => !q.far && !q.sat && roadDist(q.x, q.z, 1900) < 1900);
+    for (let i = cand.length - 1; i > 0; i--) { const j = Math.floor(RM() * (i + 1)); [cand[i], cand[j]] = [cand[j], cand[i]]; }
+    let nw = 0;
+    for (const q of cand) {
+      if (nw >= nWrap) break;
+      const Rc = R0 * q.sc, push = Rc * 1.4 + 5, top = q.y + H0 * q.ys * 0.92;
+      let clear = true; for (const o of list) { if (o === q) continue; const d = Math.hypot(o.x - q.x, o.z - q.z); if (d < Rc * 2.6 + o.r * 0.75 + push) { clear = false; break; } }
+      if (!clear) continue;
+      for (let c = 0, nc = RM() < 0.35 ? 2 : 1; c < nc; c++) {
+        const lo = q.y + 30, hi = Math.min(top - 25, 430); if (hi < lo + 10) break;
+        const u = RM(), y = u < 0.5 ? Math.min(hi, Math.max(lo, 236 + RM() * 70)) : lo + RM() * (hi - lo);
+        cards.push({ x: q.x, y, z: q.z, r: Rc * (1.7 + RM() * 0.9), seed: RM(), flat: 0.16 + RM() * 0.16, kind: 2, push, op: 0.65 + RM() * 0.35 }); nw++;
+      }
+    }
+    for (const h of hero) {   // the road's pillars: collars below the road
+      const fl = floorAt(h.x, h.z); if (h.r < 20) continue;
+      for (const y of [fl + 40 + RM() * 40, 250 + RM() * 50]) cards.push({ x: h.x, y, z: h.z, r: h.r * (1.1 + RM() * 0.4), seed: RM(), flat: 0.2 + RM() * 0.12, kind: 2, push: h.r * 0.8 + 4, op: 0.8 });
+    }
+    karstMist(level, cards, { opacity: 0.6 });
+    stats.mist = cards.length; stats.mistKinds = [0, 1, 2].map((kd) => cards.filter((c) => c.kind === kd).length);
   }
   const NEAR = Math.round(480 * Math.min(1, LK + 0.1)); let tAcc = 1;
   const resort = (cam) => {
@@ -247,7 +274,7 @@ export async function dressKarst(level, A) {
   level.updaters.push((dt, t, cam) => { tAcc += dt || 0.016; if (!cam) return; if (tAcc > 0.5 || cam.position.distanceTo(last) > 60) { tAcc = 0; last.copy(cam.position); resort(cam.position); } });
   resort(new THREE.Vector3(tr.x(road.sStart), 0, tr.z(road.sStart)));
   // [karst] the cloud bands drift with the wind (atmos.js uAtBandW)
-  { const { ATMOS } = await import('../run/atmos.js'); const W = ATMOS.uniforms.uAtBandW; level.updaters.push((dt, t) => { if (W) W.value.set((t || 0) * 2.2, (t || 0) * 0.9, W.value.z, 0); }); }
+  { const { ATMOS } = await import('../run/atmos.js'); const W = ATMOS.uniforms.uAtBandW; level.updaters.push((dt, t) => { if (W) W.value.set((t || 0) * 2.2, (t || 0) * 0.9, W.value.z, W.value.w); }); }
   stats.tags = merge(tr.tags || []).length && ['ledge', 'ladder', 'arch', 'gate', 'needle', 'spiral', 'viaduct', 'wrap', 'sky'].map((n) => [n, ...tags(n).map((g) => [Math.round(g.s0 - road.sStart), Math.round(g.s1 - road.sStart)])]);
   stats.ms = Math.round(performance.now() - stats.t0); delete stats.t0;
   console.log('[karst] scenery', JSON.stringify(stats));
