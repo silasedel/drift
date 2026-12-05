@@ -141,6 +141,10 @@ export const PARTS = [
   { id: 'rWhite', slot: 'rims', name: 'White', desc: 'Gloss white, very nineties.', price: 1200, ok: () => true, fx: { rim: ['#e8e8e4', 0.2, 0.3] } },
   { id: 'rGold', slot: 'rims', name: 'Gold', desc: 'Polished gold.', price: 1500, ok: () => true, fx: { rim: ['#b8902e', 1, 0.22] } },
   { id: 'rChrome', slot: 'rims', name: 'Chrome', desc: 'Mirror chrome.', price: 2000, ok: () => true, fx: { rim: ['#d8dadd', 1, 0.06] } },
+  // new wheels (a real wheel model in place of the car's own rims; the tires stay)
+  { id: 'r5Chrome', slot: 'rims', name: '5-Spoke Chrome Wheels', desc: 'A set of deep-dish five-spoke wheels in polished chrome.', price: 2800, ok: (I) => !I.race, fx: { rimModel: '5spoke', rim: ['#dcdfe2', 1, 0.07] } },
+  { id: 'r5Black', slot: 'rims', name: '5-Spoke Black Wheels', desc: 'The same five-spoke wheels in satin black.', price: 2600, ok: (I) => !I.race, fx: { rimModel: '5spoke', rim: ['#18181b', 0.55, 0.34] } },
+  { id: 'r5Bronze', slot: 'rims', name: '5-Spoke Bronze Wheels', desc: 'Five-spoke wheels in drift-car bronze.', price: 2600, ok: (I) => !I.race, fx: { rimModel: '5spoke', rim: ['#7d5427', 0.9, 0.3] } },
   { id: 'tipTi', slot: 'tip', name: 'Burnt Titanium Tips', desc: 'Blued and gold heat-tinted titanium.', price: 150, ok: (I) => !I.ev, fx: { tip: 'ti' } },
   { id: 'tipBlack', slot: 'tip', name: 'Black Ceramic Tips', desc: 'Matte black coated.', price: 150, ok: (I) => !I.ev, fx: { tip: 'black' } },
   { id: 'tipBig', slot: 'tip', name: 'Polished 4-inch Tips', desc: 'Big, bright, polished stainless.', price: 150, ok: (I) => !I.ev, fx: { tip: 'big' } },
@@ -231,7 +235,7 @@ export function looks(installed) {
     const f = PART[id] && PART[id].fx; if (!f) continue;
     if (f.drop) L.drop = f.drop;
     if (f.look) L[PART[id].slot] = f.look;
-    if (f.rim) L.rim = f.rim;
+    if (f.rim) L.rim = f.rim; if (f.rimModel) L.rimModel = f.rimModel;
     if (f.tip) L.tip = f.tip;
   }
   return L;

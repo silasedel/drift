@@ -185,3 +185,6 @@ markings and textures (`tools/driver/racer_build.py`); the formula car's driver 
 ## Volcano Island near-horizon islands (Dec 4) — `tools/env/scripts/build_near_islands.py` [isl5]
 
 - `public/drift/art/near_islands.webp`: cut-outs of the user's own generated island images (`source-models/incoming/islands_gpt`: `island_jungle.webp`, `islets_rocky.webp`), packed as image impostors for the islands 3-7 km out (`src/drift/island_near.js`).
+
+## Career wheel model (Dec 5) [career]
+- 5-spoke wheels (career shop): Southline model library, 'Rim 1 - Chrome Five-Spoke Rim' (Models/Wheels/Rim 1, Sketchfab download shiny-rim.zip, catalog: user-verified free for any use). Copied to source-models/career_rim1/, exported by dev/rim_export.py to public/drift/parts/rim_5spoke.glb (subdivision 1, 12.4k tris, no materials).

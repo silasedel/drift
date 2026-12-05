@@ -72,3 +72,5 @@ Car models, batch 3 [c3]
 Real-world car specifications: docs/car_specs.json in the project (sources per car).
 
 Driver figure: MPFB2 / MakeHuman human (CC0).
+
+Career 5-spoke wheels: Southline model library, Rim 1 - Chrome Five-Spoke Rim (Sketchfab download, free for any use).

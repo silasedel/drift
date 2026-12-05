@@ -5,9 +5,29 @@
 // and the parts are shaped to those contours, so a wing sits on the deck and a lip follows the bumper.
 // looks (career.js looks()): { drop: m, wing: 'duck'|'gt'|'swan', lip, skirts, diffuser, rim: [hex, metalness, roughness], tip: 'ti'|'black'|'big' }
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+// [career] wheel models (public/drift/parts): the Southline "Rim 1" five-spoke (dev/rim_export.py: subdivision 1, 12.4k
+// tris, axle along +Y, 1.79 m across x 0.758 m deep in its own units). Loaded on first use; dressCar fits it into each wheel.
+const RIM_MODELS = { '5spoke': { file: 'rim_5spoke.glb', dia: 1.7895, depth: 0.7579 } };
+const RIM_GEO = {}, RIM_P = {};
+const PARTS_BASE = ((import.meta.env && import.meta.env.BASE_URL) || './') + 'drift/parts/';
+export function loadRim(kind) {
+  const M = RIM_MODELS[kind]; if (!M) return Promise.resolve(null);
+  if (RIM_GEO[kind]) return Promise.resolve(RIM_GEO[kind]);
+  return RIM_P[kind] || (RIM_P[kind] = new GLTFLoader().loadAsync(PARTS_BASE + M.file).then((g) => {
+    let geo = null; g.scene.traverse((o) => { if (o.isMesh && !geo) { geo = o.geometry; o.updateWorldMatrix(true, false); geo.applyMatrix4(o.matrixWorld); } });
+    if (geo) { geo.rotateZ(-Math.PI / 2); geo.computeBoundingBox(); }   // axle +Y -> +X (the car's axle)
+    return (RIM_GEO[kind] = geo);
+  }).catch((e) => { console.warn('[career] rim', e); return null; }));
+}
+export const rimReady = (kind) => !kind || !!RIM_GEO[kind];
 
 const FIT = new Map();   // car id -> body contours (the GLB is the same for every instance of a car)
 const EXCL = /interior|under|engine|glass|driver|lens|lamp|plate|caster|mirror/i;
+// only the body's outer skin counts (paint, bumpers, trim): exhaust pipes, mufflers, tow hooks and the floor pan never do
+const SKIN = /^(paint|paint2|plastic|carbon|coloured|textured|grille)$/;
+const skin = (o) => [].concat(o.material || []).some((m) => m && SKIN.test((m.userData && m.userData.role) || String(m.name || '').split(':')[0]));
 const _m = new THREE.Matrix4(), _inv = new THREE.Matrix4(), _v = new THREE.Vector3();
 const NB = 24;           // bins across the width
 
@@ -22,9 +42,9 @@ function scan(model, car) {
   const sillN = 12, sx = new Float32Array(sillN).fill(0), sy = new Float32Array(sillN).fill(9);   // sill outer |x| and its bottom, between the wheels
   const wz = (car.wheels || []).map((w) => w[2]), zF = Math.min(...(wz.length ? wz : [-1.3])), zR = Math.max(...(wz.length ? wz : [1.3])), r = d.wheelRadius || 0.32;
   const s0 = zF + r + 0.12, s1 = zR - r - 0.12;
-  const arch = (car.wheels || []).map(() => 9);
+  const arch = (car.wheels || []).map(() => 9), ww = d.wheelWidth || 0.24;
   body.traverse((o) => {
-    if (!o.isMesh || !o.geometry || !o.geometry.attributes.position || EXCL.test(o.name || '') || (o.material && EXCL.test((Array.isArray(o.material) ? o.material[0] : o.material).name || ''))) return;
+    if (!o.isMesh || !o.geometry || !o.geometry.attributes.position || EXCL.test(o.name || '') || !skin(o)) return;
     _m.multiplyMatrices(_inv, o.matrixWorld);
     const P = o.geometry.attributes.position;
     for (let i = 0; i < P.count; i++) {
@@ -33,13 +53,13 @@ function scan(model, car) {
       if (z > rear - 0.8) { const k = Math.min(deckN - 1, Math.floor((z - (rear - 0.8)) / 0.8 * deckN)); if (y > deck[b * deckN + k]) deck[b * deckN + k] = y; }
       if (z > rear - 0.3 && y < rb[b]) rb[b] = y;
       if (z > s0 && z < s1 && y < 0.45) { const k = Math.min(sillN - 1, Math.floor((z - s0) / (s1 - s0) * sillN)); const ax = Math.abs(x); if (ax > sx[k]) sx[k] = ax; }
-      (car.wheels || []).forEach((w, j) => { if (Math.abs(z - w[2]) < 0.12 && Math.abs(Math.abs(x) - Math.abs(w[0])) < 0.08 && Math.sign(x) === Math.sign(w[0]) && y > w[1] + r * 0.5 && y < arch[j]) arch[j] = y; });
+      (car.wheels || []).forEach((w, j) => { if (Math.abs(z - w[2]) < 0.06 && Math.abs(x) > Math.abs(w[0]) + ww * 0.35 && Math.abs(x) < Math.abs(w[0]) + ww * 0.5 + 0.07 && Math.sign(x) === Math.sign(w[0]) && y > w[1] + r * 0.6 && y < arch[j]) arch[j] = y; });
     }
   });
   // the sills' bottom edge: lowest vertex near the outer sill line
   const sillX = Math.max(...sx.filter((v) => v > 0)) || W / 2 - 0.05;
   body.traverse((o) => {
-    if (!o.isMesh || !o.geometry || !o.geometry.attributes.position || EXCL.test(o.name || '')) return;
+    if (!o.isMesh || !o.geometry || !o.geometry.attributes.position || EXCL.test(o.name || '') || !skin(o)) return;
     _m.multiplyMatrices(_inv, o.matrixWorld); const P = o.geometry.attributes.position;
     for (let i = 0; i < P.count; i++) { _v.fromBufferAttribute(P, i).applyMatrix4(_m); { const b = xb(_v.x); if (_v.z < front + 0.28 && _v.y < fyb[b] + 0.1 && _v.z < fz[b]) fz[b] = _v.z; } if (_v.z > s0 && _v.z < s1 && Math.abs(_v.x) > sillX - 0.07) { const k = Math.min(sillN - 1, Math.floor((_v.z - s0) / (s1 - s0) * sillN)); if (_v.y < sy[k]) sy[k] = _v.y; } }
   });
@@ -173,7 +193,7 @@ function buildSkirts(F) {
 function buildDiffuser(F, exhausts) {
   const half = F.W * 0.34, yC = lerpBins(F.rb, 0, F.W, (v) => v > 5); if (!(yC < 1)) return null;
   const G = new THREE.Group(); G.name = 'mod_diffuser';
-  const depth = 0.36, drop = 0.065, z1 = F.rear + 0.04, z0 = z1 - depth;   // it stands out a few cm behind the bumper, so its strakes show from behind
+  const depth = 0.34, drop = 0.05, z1 = F.rear - 0.03, z0 = z1 - depth;   // tucked under the bumper's bottom edge, flush with its back
   // the floor panel: flat ahead, kicking up toward the tail; strakes and end walls stand between it and the bumper
   const base = new THREE.Shape([new THREE.Vector2(-half, 0), new THREE.Vector2(half, 0), new THREE.Vector2(half, depth), new THREE.Vector2(-half, depth)]);
   const g = new THREE.ExtrudeGeometry(base, { depth: 0.008, bevelEnabled: false }); g.rotateX(Math.PI / 2); g.rotateX(-0.1);
@@ -200,20 +220,42 @@ function buildTips(car, kind) {
   return G;
 }
 
-function setRims(model, rim) {
-  for (const w of model.wheels || []) w.traverse((o) => {
-    if (!o.isMesh) return;
-    const mats = Array.isArray(o.material) ? o.material : [o.material];
-    if (!mats.some((m) => /^rim/i.test((m && m.userData && m.userData.role) || '') || /rim/i.test(o.name))) return;
-    if (!o.userData._rim0) o.userData._rim0 = o.material;
-    if (!rim) { if (o.userData._rimM) { for (const m of [].concat(o.userData._rimM)) m.dispose(); o.userData._rimM = null; } o.material = o.userData._rim0; return; }
-    const src = [].concat(o.userData._rim0), out = src.map((m) => {
-      if (!m || !(/^rim/i.test((m.userData && m.userData.role) || '') || /rim/i.test(o.name))) return m;
-      const c = m.clone(); c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; c.userData = { ...m.userData };
-      c.color.set(rim[0]); c.metalness = rim[1]; c.roughness = rim[2]; if (c.metalnessMap) c.metalnessMap = null; if (c.roughnessMap) c.roughnessMap = null; return c;
-    });
-    if (o.userData._rimM) for (const m of [].concat(o.userData._rimM)) m.dispose();
-    o.userData._rimM = Array.isArray(o.userData._rim0) ? out : out[0]; o.material = o.userData._rimM;
+const isRim = (o, m) => /^rim/i.test((m && m.userData && m.userData.role) || '') || /rim/i.test(o.name || '');
+const _bb = new THREE.Box3(), _wm = new THREE.Matrix4();
+function setRims(model, rim, kind) {
+  const geo = kind ? RIM_GEO[kind] : null;
+  (model.wheels || []).forEach((w, i) => {
+    // a fitted wheel model: the original rims are hidden (the tire, disc and caliper stay), the new one scaled to their size
+    for (const o of w.userData._rimNew || []) { o.removeFromParent(); for (const m of [].concat(o.material)) m.dispose(); }
+    w.userData._rimNew = [];
+    const rims = []; w.traverse((o) => { if (o.isMesh && !o.userData._modRim && [].concat(o.material).some((m) => isRim(o, m))) rims.push(o); });
+    for (const o of rims) o.visible = o.userData._rimHidden0 ?? o.visible;
+    const pure = rims.every((o) => [].concat(o.material).every((m) => isRim(o, m)));   // (a mesh that also holds the tire keeps its rim and gets a refinish)
+    if (geo && rims.length && pure) {
+      w.updateWorldMatrix(true, true); _wm.copy(w.matrixWorld).invert(); const box = new THREE.Box3();
+      for (const o of rims) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); _bb.copy(o.geometry.boundingBox).applyMatrix4(new THREE.Matrix4().multiplyMatrices(_wm, o.matrixWorld)); box.union(_bb); }
+      const sz = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3()), M = RIM_MODELS[kind];
+      const dia = Math.max(sz.y, sz.z) * 0.98, depth = Math.max(0.12, sz.x * 0.92);
+      const mat = new THREE.MeshPhysicalMaterial({ name: 'rim:mod', color: (rim && rim[0]) || '#d8dadd', metalness: rim ? rim[1] : 1, roughness: rim ? rim[2] : 0.08, clearcoat: 0.6, clearcoatRoughness: 0.08, side: THREE.DoubleSide });
+      const m = new THREE.Mesh(geo, mat); m.name = 'mod_rim'; m.userData._modRim = true; m.castShadow = true; m.receiveShadow = true;
+      const out = (model.hubs && model.hubs[i] ? Math.sign(model.hubs[i].position.x) : (i % 2 ? 1 : -1)) || 1;   // spokes face outward on both sides
+      m.scale.set(-depth / M.depth * out, dia / M.dia, dia / M.dia);   // (the model's spoke face is at its -Y end) m.position.copy(c);
+      w.add(m); w.userData._rimNew.push(m);
+      for (const o of rims) { o.userData._rimHidden0 = o.userData._rimHidden0 ?? o.visible; o.visible = false; }
+      return;
+    }
+    // a refinish: the car's own rims in a new color (per-instance copies of their materials)
+    for (const o of rims) {
+      if (!o.userData._rim0) o.userData._rim0 = o.material;
+      if (o.userData._rimM) { for (const m of [].concat(o.userData._rimM)) m.dispose(); o.userData._rimM = null; }
+      if (!rim) { o.material = o.userData._rim0; continue; }
+      const out = [].concat(o.userData._rim0).map((m) => {
+        if (!m || !isRim(o, m)) return m;
+        const c = m.clone(); c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; c.userData = { ...m.userData };
+        c.color.set(rim[0]); c.metalness = rim[1]; c.roughness = rim[2]; if (c.metalnessMap) c.metalnessMap = null; if (c.roughnessMap) c.roughnessMap = null; return c;
+      });
+      o.userData._rimM = Array.isArray(o.userData._rim0) ? out : out[0]; o.material = o.userData._rimM;
+    }
   });
 }
 
@@ -226,7 +268,11 @@ export function dressCar(model, car, L = {}) {
   if (need) { try { F = scan(model, car); } catch (e) { console.warn('[career] fit', e); } }
   // ride height: the body drops, the wheels stay on the road; never more than the gap over the tires allows
   let drop = 0;
-  if (L.drop && F) { const gap = Math.min(...F.arch.map((a, j) => a - (car.wheels[j][1] + F.r))); drop = Math.max(0, Math.min(L.drop, (Number.isFinite(gap) ? gap : L.drop) - 0.008)); }
+  if (L.drop && F) {   // the gap between each fender lip and the top of its tire as drawn (the wheel meshes' own height, not the nominal radius)
+    model.root.updateMatrixWorld(true); body.position.y = 0; body.updateMatrixWorld(true);
+    const gap = Math.min(...F.arch.map((a, j) => { const w = model.wheels && model.wheels[j]; if (!w || a > 5) return 9; const top = new THREE.Box3().setFromObject(w).max.y; return body.localToWorld(_v.set(0, a, 0)).y - top; }));
+    drop = Math.max(0, Math.min(L.drop, (Number.isFinite(gap) ? gap : L.drop) - 0.006));
+  }
   model.rideDrop = drop;
   if (body !== model.root) body.position.y = -drop;   // (CarFX re-sets it every frame: heave - rideDrop)
   const add = (o) => { if (o) { body.add(o); ud._modParts.push(o); } };
@@ -237,6 +283,6 @@ export function dressCar(model, car, L = {}) {
     if (L.diffuser) add(buildDiffuser(F, car.exhausts));
   }
   if (L.tip && typeof document !== 'undefined') add(buildTips(car, L.tip));
-  setRims(model, L.rim || null);
+  setRims(model, L.rim || null, L.rimModel && RIM_GEO[L.rimModel] ? L.rimModel : null);
   ud._modDirty = true;
 }

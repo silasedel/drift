@@ -30,7 +30,7 @@ import { DriftRemote } from './remote.js';
 import { Reflections } from './reflect.js';
 import { Career, carInfo, modSpec, voiceMod, looks, carPrice, driftPay, lapPay, factoryPaint } from './career.js';   // [career]
 import { CAR_REAL } from './carspecs.js';
-import { dressCar } from './carmods.js';
+import { dressCar, loadRim, rimReady } from './carmods.js';
 
 const H = 1 / 240;                                  // physics step
 const OFF_DIST = 8, OFF_TIME = 1.0;                  // [off] metres from the drivable surface, seconds sustained: back on the road
@@ -361,7 +361,11 @@ export class Game {
   refitAll() { for (const c of this.carList) this.refitCar(c.id, false); if (this.model && this.modelId) this.refitCar(this.modelId, true); }
   dress(model, car, inst) {
     const p = this.paintOf(car.id); model.setPaint && model.setPaint(p.hex, p.finish);
-    dressCar(model, car, looks(inst || this.career.installed(car.id)));
+    const L = looks(inst || this.career.installed(car.id));
+    dressCar(model, car, L);
+    // a wheel model still loading: fitted once it is in, if the same car (and the same choice) is still on show
+    if (L.rimModel && !rimReady(L.rimModel)) loadRim(L.rimModel).then(() => { if (this.model === model && (!inst || this._lastDress === inst)) { try { dressCar(model, car, inst ? looks(inst) : looks(this.career.installed(car.id))); } catch (e) { /* */ } } });
+    this._lastDress = inst || null;
   }
   voiceCar(car) {
     const S = car._spec, vm = voiceMod(this.career ? this.career.installed(car.id) : null);
