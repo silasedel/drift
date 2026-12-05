@@ -118,6 +118,19 @@ export async function dressKarst(level, A) {
     if (roadDist(x, z, r + 60) < r + 14) return null;
     const q = { x, z, r, sc, ys, far: !!o.far, y: fl - 12, sat: !!o.sat, kind: o.kind || 'col' }; list.push(q); return q;
   };
+  // [karst4] the exact clearance of a field column (variant v at x, z, base y0, scale sc across, ys up) from the road: its
+  // widest radius over all bearings at the road's height (+6 m for the plants and the trees leaning off the crown), plus
+  // half the road and a margin; over the top, the crown's spread up to 20 m above it
+  const prof = variants.map((v) => { const out = []; for (let h = 0; h <= H0; h += 2) { let m = 0; for (let k = 0; k < 24; k++) m = Math.max(m, natR(v.G, R0, k * TAU0 / 24, h, 0, H0)); out.push(m); } return out; });
+  const clash = (x, z, y0, sc, ys, v) => {
+    const lim = R0 * sc * 1.6 + 20;
+    for (let i = Math.floor((x - lim) / B); i <= Math.floor((x + lim) / B); i++) for (let j = Math.floor((z - lim) / B); j <= Math.floor((z + lim) / B); j++) for (const [px, pz, py] of bins.get(key(i, j)) || []) {
+      const h = (py - y0) / ys; if (h < -2 || py > y0 + H0 * ys + 20) continue;
+      const rad = prof[v][Math.min(prof[v].length - 1, Math.max(0, Math.round(h / 2)))] * sc + 6;
+      if (Math.hypot(px - x, pz - z) < rad + 6) return true;
+    }
+    return false;
+  };
   // the near field in stands (a slow noise opens valleys between them): thin needles, massive blocky towers, ordinary
   // columns, and fused groups of two to five; then a sparse far ring of silhouettes
   for (let gx = b.minX - 1400; gx < b.maxX + 1400; gx += 150) for (let gz = b.minZ - 1400; gz < b.maxZ + 1400; gz += 150) {
@@ -134,17 +147,21 @@ export async function dressKarst(level, A) {
   }
   // the massif's own edge breaks into columns: where the baked slope is steep, towers stand against the face (they also
   // hide the height field's stretched cliffs)
-  if (S) for (let j = 2; j < S.h - 2; j += 7) for (let i = 2; i < S.w - 2; i += 7) {
+  if (S) for (let j = 2; j < S.h - 2; j += 9) for (let i = 2; i < S.w - 2; i += 9) {   // [karst4] (9: with the call back in, 7 placed 206 columns)
     const x = S.ox + (i + (R() - 0.5) * 5) * S.cell, z = S.oz + (j + (R() - 0.5) * 5) * S.cell, ii = Math.round((x - S.ox) / S.cell), jj = Math.round((z - S.oz) / S.cell);
     if (ii < 1 || jj < 1 || ii >= S.w - 1 || jj >= S.h - 1) continue;
     const gx = (S.data[jj * S.w + ii + 1] - S.data[jj * S.w + ii - 1]) / (2 * S.cell), gz = (S.data[(jj + 1) * S.w + ii] - S.data[(jj - 1) * S.w + ii]) / (2 * S.cell), g = Math.hypot(gx, gz);
     const fl = floorAt(x, z), M = S.data[jj * S.w + ii]; if (g < 0.9 || M < fl + 60) continue;
     if (roadDist(x, z, 900) >= 900) continue;
     let up = M; for (let dj = -6; dj <= 6; dj += 2) for (let di = -6; di <= 6; di += 2) { const q = S.data[Math.min(S.h - 1, Math.max(0, jj + dj)) * S.w + Math.min(S.w - 1, Math.max(0, ii + di))]; if (q > up) up = q; }
-    const sc = 0.8 + R() * 0.6, top = Math.min(up + 4 + R() * 16, M + 140);   // up to the brow of the face it stands against (it hides the stretched cliff) tryPlace(x, z, sc, Math.max(0.3, (top - (fl - 12)) / (H0 * 0.95)), { edge: true, kind: 'edge' });
+    const sc = 0.8 + R() * 0.6, top = Math.min(up + 4 + R() * 16, M + 140), ys = Math.max(0.3, (top - (fl - 12)) / (H0 * 0.95));   // up to the brow of the face it stands against (it hides the stretched cliff)
+    // [karst4] back in (c6ccb6b's comment had swallowed the call): only where the column, its crown and what hangs off it
+    // stay clear of the road at every height (the road climbs the massif above some of them)
+    if (!clash(x, z, fl - 12, sc, ys, list.length % VAR)) { if (tryPlace(x, z, sc, ys, { edge: true, kind: 'edge' })) stats.edge = (stats.edge || 0) + 1; } else stats.edgeClear = (stats.edgeClear || 0) + 1;
   }
   for (let k = 0; k < 170; k++) { const a = R() * TAU0, d = 2600 + R() * 4200; tryPlace(cxm + Math.cos(a) * d, czm + Math.sin(a) * d, 0.8 + R() * 1.0, 0.5 + R() * 0.6, { far: true }); }
   stats.field = list.length;
+  stats.fieldClash = list.filter((q, i) => clash(q.x, q.z, q.y, q.sc, q.ys, i % VAR)).length;   // [karst4] (should be 0: dev check)
   // instanced: per variant a near and a far mesh (and caps), the instances re-sorted round the camera every half second
   const groups = variants.map((v) => {
     const mk = (geo, mat, n, cast) => { const im = new THREE.InstancedMesh(geo, mat, Math.max(1, n)); im.count = 0; im.frustumCulled = false; im.castShadow = cast; im.receiveShadow = true; level.root.add(im); return im; };
@@ -165,7 +182,7 @@ export async function dressKarst(level, A) {
     const RT = rng(515), lists = [], Qy = new THREE.Quaternion();
     for (const g of groups) g.items.forEach((q, i) => {
       if (q.far || roadDist(q.x, q.z, 750) >= 750) return;
-      const v = variants[q.v], kb = Math.min(1.2, Math.max(0.6, Math.sqrt(q.sc))), m = Math.round(v.spots.length * Math.min(1, Math.max(0.25, (q.sc / kb) ** 2 * 0.75)));
+      const v = variants[q.v], kb = Math.min(1.2, Math.max(0.6, Math.sqrt(q.sc))), m = Math.round(v.spots.length * Math.min(1, Math.max(0.25, (q.sc / kb) ** 2 * 0.75)) * (q.kind === 'edge' ? 0.25 : 1));   // the massif's edge columns: a wall of crowns, the blobs carry it
       crownTreeItems(v.spots, g.mats[i], Qy.setFromAxisAngle(UP, q.yaw), lists, RT, { k: kb, m, yTop: H0, drop: 0.3 });
     });
     stats.crownTrees = 0;
@@ -179,8 +196,9 @@ export async function dressKarst(level, A) {
     for (const [k, v] of variants.entries()) for (const a of crownClingAnchors(v.surf, v.brow, 950 + k, { n: Math.round(22 * Math.min(1, LK + 0.1)), depth: 22 })) local[k].push([a[0], a[1] + H0, a[2], a[3], a[4], a[5], a[6]]);
     for (const g of groups) g.items.forEach((q, i) => {
       if (q.far || roadDist(q.x, q.z, 650) >= 650) return;
-      const Mi = g.mats[i];
-      for (const a of local[q.v]) {
+      if (q.kind === 'edge') return;   // [karst4] the massif's edge columns: their crown's own hanging clumps, no instanced plants
+      const Mi = g.mats[i], la = local[q.v];
+      for (const a of la) {
         tmp.set(a[0], a[1], a[2]).applyMatrix4(Mi); tmp2.set(a[0] + Math.cos(a[3]), a[1], a[2] + Math.sin(a[3])).applyMatrix4(Mi);
         if (tmp.y < floor + 40) continue;
         cling.push([tmp.x, tmp.y, tmp.z, Math.atan2(tmp2.z - tmp.z, tmp2.x - tmp.x), a[4], a[5] * (0.8 + 0.4 * ((i * 7 + a[1]) % 1)), a[6]]);
