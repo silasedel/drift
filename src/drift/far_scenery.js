@@ -35,14 +35,14 @@ export function farMountains(level, o = {}) {
   // the clipmap's clamped edge rows, a striped plain, between the terrain and the ranges at the middle of each side, and cut
   // into the terrain at its corners). Pair it with the terrain's edgeSink so the ground past the edge falls away under them.
   const Rin = new Float32Array(NA).fill(R0);
-  if (o.rect) for (let i = 0; i < NA; i++) { const a = i / NA * Math.PI * 2, c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a)); Rin[i] = Math.min(c > 1e-6 ? T.sx / 2 / c : 1e9, s > 1e-6 ? T.sz / 2 / s : 1e9) * (o.rect === true ? 0.985 : o.rect); }
+  if (o.rect) for (let i = 0; i < NA; i++) { const a = i / NA * Math.PI * 2, c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a)); Rin[i] = Math.min(c > 1e-6 ? T.sx / 2 / c : 1e9, s > 1e-6 ? T.sz / 2 / s : 1e9) * (o.rect === true ? 0.995 : o.rect); }
   const rAt = (i, r) => Rin[i] + (r - R0) / (R1 - R0) * (R1 - Rin[i]);   // ring radius r (between R0 and R1) at angle i
   // the ground the ranges rise from: the terrain's own rim height where it ends (sampled round the edge, smoothed)
   const rim = new Float32Array(NA);
   for (let i = 0; i < NA; i++) { const a = i / NA * Math.PI * 2, r = Rin[i] * 0.98; let y = 0, k = 0; for (const f of [0.9, 0.95, 1.0]) { const x = cx + Math.cos(a) * r * f, z = cz + Math.sin(a) * r * f; const h = T.height(x, z); if (Number.isFinite(h)) { y += h; k++; } } rim[i] = k ? y / k : tr.bounds ? tr.bounds.minY : 0; }
   const rimS = new Float32Array(NA); for (let i = 0; i < NA; i++) { let s = 0; for (let k = -12; k <= 12; k++) s += rim[(i + k + NA) % NA]; rimS[i] = s / 25; }
   const base = (o.base ?? Math.min(...rimS)) - 20;
-  const radii = []; for (let r = R0; r < R1; r *= 1.026) radii.push(r); radii.push(R1);
+  const radii = []; for (let r = R0; r < R1; r *= (o.rstep ?? 1.026)) radii.push(r); radii.push(R1);   // [hlpolish] o.rstep: finer rows where the ranges come close to the road
   const NR = radii.length, foot = o.foot ?? 260, peak = o.peak ?? 1500, kS = 1 / 2400;
   const H = (a, r0, i) => {
     const r = rAt(i, r0), x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r, kx = x * kS + seed, kz = z * kS - seed;
@@ -54,7 +54,7 @@ export function farMountains(level, o = {}) {
     if (o.clear) for (const [a0, a1, k] of o.clear) { const da = Math.abs(((a - (a0 + a1) / 2 + Math.PI * 3) % (Math.PI * 2)) - Math.PI), w = (a1 - a0) / 2; rel *= 1 - (k ?? 0.6) * (1 - sm(w * 0.6, w * 1.2, da)) * (1 - sm(0.4, 0.8, d)); }
     if (rel > peak * 0.9) rel = peak * 0.9 + (rel - peak * 0.9) * 0.5;      // the highest summits rounded off
     // the inner edge sinks to the terrain's own rim so the ranges grow out of the map's ground, no seam or step
-    const y0 = (o.rect ? Math.min(rim[i], rimS[i]) : rimS[i]) - 6 + (base - rimS[i]) * sm(0.0, 0.06, d);
+    const y0 = (o.rect ? Math.min(rim[i], rimS[i]) - 1.2 : rimS[i] - 6) + (base - rimS[i]) * sm(0.0, 0.06, d);   // [hlpolish] rect: the first row just under the ground's own edge (6 m under it left a trench, a cut-off band, where the ground sinks past the bake)
     return y0 + rel * sm(0.0, 0.04, d);
   };
   const pos = new Float32Array(NA * NR * 3), col = new Float32Array(NA * NR * 3), idx = [], hs = new Float32Array(NA * NR);

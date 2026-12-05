@@ -20,7 +20,8 @@ import { highlandRail, wallAt } from './maps_highland.js';
 import { hash, instProp } from './dress_kit.js';
 import { farMountains } from './far_scenery.js';
 import { cableGeo } from './dress_util.js';
-import { buildDonan, buildHerds } from './highland_life.js';   // [bgv2]
+import { buildDonan, buildHerds } from './highland_life.js';
+import { chainCompile } from '../run/atmos.js';   // [hlpolish]   // [bgv2]
 import { buildMoor } from './highland_moor.js';   // [bgv2]
 import { edgePosts } from './highland_edge.js';   // [hlpolish]
 import { sunShafts } from './highland_rays.js';   // [hlpolish]
@@ -47,6 +48,16 @@ export async function dressHighland(level, A) {
   const lochY = tr.lochY ?? (def.biome.sea ? def.biome.sea.level : -1e9);
   const [stone, moss] = await Promise.all([A.texMaterial('hl_drystone', { repeat: 1 }), A.texMaterial('hl_mossstone', { repeat: 1 })]);
   stone.name = 'highland:drystone'; moss.name = 'highland:mossstone';
+  // [hlpolish] the dry stone up close: moss in patches and lichen in crusts over the photo texture (world-space noise, so no
+  // two metres of wall carry the same marks), on the dykes, the bridges and the cope
+  for (const m of [stone, moss]) chainCompile(m, (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      { vec3 q = vAtW * vec3(1.0, 1.6, 1.0);
+        float n1 = fract(sin(dot(floor(q * 1.7), vec3(12.99, 78.23, 37.71))) * 43758.55), n2 = fract(sin(dot(floor(q * 6.5), vec3(39.35, 11.13, 83.17))) * 24634.63);
+        float mossW = smoothstep(0.62, 0.9, n1 * 0.7 + n2 * 0.3), lich = step(0.86, n2) * (0.5 + 0.5 * n1);
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.55, 0.72, 0.38), mossW * 0.65);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.62, 0.5), lich * 0.45); }`);
+  }, 'hl-stone-moss');
   try { stats.bridges = buildBridges(level, moss, stone); } catch (e) { console.warn('[highland] bridges', e); }
   try { stats.dykes = buildDykes(level, stone); } catch (e) { console.warn('[highland] dykes', e); }
   try { stats.castle = await buildDonan(level, lochY); } catch (e) { console.warn('[highland] donan', e); }   // [bgv2] Eilean Donan (the user's scan); the procedural ruin if it fails
@@ -62,7 +73,7 @@ export async function dressHighland(level, A) {
   try { if (stats.castle && stats.castle.model && level._hlDonanRubble && level._hlDonanRubble.length) stats.castle.rocks = await instProp(level, A, 'boulder_a', level._hlDonanRubble, { chunk: 300, far: 2500, cast: false, tintAll: 0x7a7c76 }); } catch (e) { console.warn('[highland] donan rubble', e); }   // [hlpolish] rubble along the skirt's foot
   try { if (stats.castle && !stats.castle.model) stats.castle.rocks = await castleRocks(level, A, stats.castle, lochY); } catch (e) { console.warn('[highland] islet rocks', e); }
   try { stats.ranges = !!farMountains(level, { foot: 320, peak: 1250, tree: 160, snow: 1e6, forest: 0x1f2618, forest2: 0x302a20, meadow: 0x3f3e29, rock: 0x4c4e50, rock2: 0x36383a, seed: 5.3, strata: 0, mottle: [0x3a2c2c, 0x2f3a22, 260],
-    fog: 1, rect: true, shore: Number.isFinite(lochY) ? { y: lochY, band: 5 } : null, mirror: Number.isFinite(lochY) ? { y: lochY } : null }); } catch (e) { console.warn('[highland] ranges', e); }   // [bgv2] the far shores in the map's own air (fog: 1), a wet line at the water
+    fog: 1, rect: true, rstep: 1.016, shore: Number.isFinite(lochY) ? { y: lochY, band: 5 } : null, mirror: Number.isFinite(lochY) ? { y: lochY } : null }); } catch (e) { console.warn('[highland] ranges', e); }   // [bgv2] the far shores in the map's own air (fog: 1), a wet line at the water
   try { stats.fog = hillFog(level); } catch (e) { console.warn('[highland] hill fog', e); }
   try { stats.shafts = sunShafts(level); } catch (e) { console.warn('[highland] sun shafts', e); }   // [hlpolish] light shafts through the cloud gaps (the card art)
   try { stats.signs = ukSigns(level); } catch (e) { console.warn('[highland] signs', e); }
@@ -157,9 +168,9 @@ function wallRun(level, run, sd, side, B, cope, H, seed0 = run[0], acc0 = 0, hea
   // cope stones: slabs set on edge across the top, packed tight (three to each 0.5 m point), leaning a little
   for (let k = 0; k + 1 < P.length; k++) {
     const p = P[k], q = P[k + 1], yaw = Math.atan2(p.nx, p.nz);
-    for (let j = 0; j < 2; j++) {
-      const f = (j + 0.5) / 2, h = hash(k * 3.17 + j * 1.31 + sd * 7 + run[0]), x = p.x + (q.x - p.x) * f, z = p.z + (q.z - p.z) * f, top = p.top + (q.top - p.top) * f;
-      cope.push([x + p.nx * DYKE.base / 2, top + 0.02, z + p.nz * DYKE.base / 2, yaw, 0.24 + h * 0.1, 0.14 + hash(h * 91) * 0.12, DYKE.base * (0.7 + hash(h * 37) * 0.25), (hash(h * 53) - 0.5) * 0.3]);   // [hlpolish] packed tight (they overlap: no battlement gaps), uneven heights and lean
+    for (let j = 0; j < 3; j++) {
+      const f = (j + 0.5) / 3, h = hash(k * 3.17 + j * 1.31 + sd * 7 + run[0]), x = p.x + (q.x - p.x) * f, z = p.z + (q.z - p.z) * f, top = p.top + (q.top - p.top) * f;
+      cope.push([x + p.nx * DYKE.base / 2, top + 0.0, z + p.nz * DYKE.base / 2, yaw, 0.2 + h * 0.08, 0.15 + hash(h * 91) * 0.05, DYKE.base * (0.72 + hash(h * 37) * 0.2), (hash(h * 53) - 0.5) * 0.16]);   // [hlpolish] packed tight (they overlap: no gaps), heights within 5 cm (taller odd ones read as battlements), a little lean
     }
   }
   return acc;

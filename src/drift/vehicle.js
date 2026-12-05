@@ -584,15 +584,15 @@ export class Vehicle {
     const n = this.normal || (this.normal = [0, 1, 0]);
     const gx = G * n[0] * n[1], gz = G * n[2] * n[1];
     let ax = aF * fx + aR * rx + gx, az = aF * fz + aR * rz + gz;
-    // [hlpolish] off the tarmac on a slope steeper than the ground can hold a car (tan(slope) past ~1.1x the surface grip:
-    // ~25 deg on grass), it slides down. At a crawl the tyre model's low-speed slip (normalised by >= 2.2 m/s) held such a car
+    // [hlpolish] off the tarmac on a slope steeper than the ground can hold a car (tan(slope) past ~0.95x the surface grip:
+    // ~23 deg on grass), it slides down. At a crawl the tyre model's low-speed slip (normalised by >= 2.2 m/s) held such a car
     // in a slow creep (the user: "slowly rolls downhill"); the part of gravity the ground cannot hold is applied here, fading
     // out by 6 m/s where the tyres' own sliding forces take over. Only with all four wheels off the paved surfaces.
     {
       const sr = this.surf, soft = (k) => k !== 'road' && k !== 'kerb' && k !== 'concrete' && k !== 'metal';
       const sl = Math.hypot(n[0], n[2]);
       if (sl > 0.2 && speed < 6 && soft(sr[0]) && soft(sr[1]) && soft(sr[2]) && soft(sr[3])) {
-        const tanT = sl / Math.max(n[1], 0.2), muS = 1.1 * (gE[0] + gE[1] + gE[2] + gE[3]) / 4, ex = G * n[1] * sl * clamp(1 - muS / tanT, 0, 1) * clamp(1 - speed / 6, 0, 1);
+        const tanT = sl / Math.max(n[1], 0.2), muS = 0.95 * (gE[0] + gE[1] + gE[2] + gE[3]) / 4, ex = G * n[1] * sl * clamp(1 - muS / tanT, 0, 1) * clamp(1 - speed / 6, 0, 1);
         if (ex > 0) { ax += ex * n[0] / sl; az += ex * n[2] / sl; }
       }
     }

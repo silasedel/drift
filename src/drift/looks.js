@@ -295,8 +295,10 @@ if (!legacy) LOOKS.highland = { ...NEUTRAL, sunDir: sun(8, 27), sunIntensity: 5.
   mist: 0.00015, mistFall: 0.03, mistBase: -30, mistColor: 0x949fab,
   haze: 1.5, hazeIso: 0.16, hazeNoise: 0.5, hazeNoiseScale: 30, hazeWind: [1.4, 0.5],
   sunRays: 1.9, rayAir: 220, bloom: [0.1, 0.7, 1.0], bloomClamp: 14, flare: 0.5, flareStreak: 0.4,
-  exposure: 0.8, ae: 0.35, aeRef: 0.12, aeMin: 0.6, aeMax: 1.7, contrast: 1.15, saturation: 0.96, vibrance: 0.08, lookSat: 1.1,
-  shadowTint: [-0.003, 0.0, 0.008], highTint: [0.01, 0.006, -0.002], whiteBalance: [0.97, 0.99, 1.04], roadWear: 0.45, roadTone: 0.66, roadGloss: 0.55, roadWet: 0.4, sharpen: 0.14,
+  // [hlpolish] the grade toward the card art (load_highland.jpg): deeper contrast, the heather and bracken colour back, warm
+  // light on the hills against cool slate shadows
+  exposure: 0.8, ae: 0.35, aeRef: 0.12, aeMin: 0.6, aeMax: 1.7, contrast: 1.22, saturation: 1.03, vibrance: 0.15, lookSat: 1.14,
+  shadowTint: [-0.004, 0.0, 0.011], highTint: [0.018, 0.009, -0.006], whiteBalance: [0.97, 0.99, 1.04], roadWear: 0.45, roadTone: 0.66, roadGloss: 0.55, roadWet: 0.4, sharpen: 0.14,
   fogFromSky: 0.8, probeSat: 0.5, probeGain: 0.85, farShadowExtent: 380 };
 export { sun as sunDirection };
 if (!legacy) karstLook(LOOKS, sun);   // [karst] Karst Peaks: misty overcast (looks_karst.js)
