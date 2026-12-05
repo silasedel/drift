@@ -66,6 +66,14 @@ export function finishOf(name) {
   return metal ? { finish: 'metallic', metal: false } : null;
 }
 
+// [carlook] COAT.gain: how strongly the clear coat shows its environment (the car probe), shared by every paint material.
+// The garage keeps 1 (its probe holds bright emitters in a dark room and already reads right). On a map reflect.js sets
+// env.coatGain ?? TRACK_COAT_GAIN: a lit sky at 4 % Fresnel under a sunlit diffuse base all but vanished, so the paint
+// read as plastic; racing-game lacquer needs the sky, the treeline and the horizon to show on the roof, bonnet and upper
+// sides. Gloss finishes take the full gain, matte none (patchPaint fades it out with the clear coat's roughness).
+export const TRACK_COAT_GAIN = 3.0;
+export const COAT = { gain: { value: 1 } };
+
 // paint albedo bounds (linear): pigments never reach a perfect black or white
 const ALB_MIN = 0.012, ALB_MAX = 0.86;
 const _hsl = { h: 0, s: 0, l: 0 };
