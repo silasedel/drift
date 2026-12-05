@@ -35,7 +35,8 @@ try {
       for (let i = 0; i < 6; i++) { L.update(0.016, g.time, g.camera, g.camera.position.clone()); L.scatter && L.scatter.update(r.sStart + q.s, true); g.renderer.render(0.016, g.time); }
       const out = await C.shot(q.name, q.w || 1280); for (const o of hid) o.visible = true; return out;
     };
-    for (const q of list) if (q.car != null) res.push(await camAt(q)); else if (q.w) { await S.cam(q.name, q.s, q.t || 0, q.up ?? 1.6, q.yaw || 0, q.pitch || 0, q.fov || 60); res.push(await C.shot(q.name, q.w)); } else res.push(q.perf ? await S.perf(q.perf) : q.chase != null ? await S.chase(q.name, q.chase, q.t || 0) : await S.cam(q.name, q.s, q.t || 0, q.up ?? 1.6, q.yaw || 0, q.pitch || 0, q.fov || 60));
+    // [karstv2] q.js: page code run before the still (alone, without a name: just run it)
+    for (const q of list) if (q.js && (await (async () => { await (new Function('g', 'return (async () => {' + q.js + '})()'))(window.__game); return !q.name; })())) continue; else if (q.car != null) res.push(await camAt(q)); else if (q.w) { await S.cam(q.name, q.s, q.t || 0, q.up ?? 1.6, q.yaw || 0, q.pitch || 0, q.fov || 60); res.push(await C.shot(q.name, q.w)); } else res.push(q.perf ? await S.perf(q.perf) : q.chase != null ? await S.chase(q.name, q.chase, q.t || 0) : await S.cam(q.name, q.s, q.t || 0, q.up ?? 1.6, q.yaw || 0, q.pitch || 0, q.fov || 60));
     const g = window.__game; return { res, info: g.level.karst || null, tier: g.renderer.qualityName };
   }, { list, tier });
   console.log(JSON.stringify(out));

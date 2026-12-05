@@ -43,12 +43,14 @@ desert_pave    1024px  tile 3 m  <- Poly Haven dry_ground_rocks, warmed  [desert
 mud_cracked    1024px  tile 3.5 m  <- Poly Haven mud_cracked_dry_03, warmed  [cracked clay pans]
 desert_gravel  1024px  tile 2.4 m  <- Poly Haven rock_04  [coarse grit, road shoulders]
 
-Karst Peaks (tools/env/scripts/build_karst_tex.py; Poly Haven CC0, https://polyhaven.com/a/<name>, 2K JPG) [karst]:
-karst_rock     2048px  tile 19 m (biplanar)  <- Poly Haven cliff_side, recoloured to pale grey-buff quartz sandstone  [the pillars]
-karst_cliff    1024px  terrain layer 0        <- the same at terrain size (+ _h from its displacement)  [the massif faces]
-karst_lichen   1024px                          <- Poly Haven lichen_rock, darkened  [wet streaks on the pillars]
-karst_moss     1024px                          <- Poly Haven mossy_rock  [moss on ledges and toward the damp foot]
-karst_stone    2048px  tile 2.6 m             <- Poly Haven japanese_stone_wall, cooler grey  [the stone arch bridge, parapets, curbs]
+Karst Peaks v2 (tools/env/scripts/build_karst_tex2.py; Poly Haven CC0, https://polyhaven.com/a/<name>, 4K/2K JPG sources) [karstv2]:
+karst_rock     2048px  tile 16 m (biplanar, anti-tiled)  <- Poly Haven aerial_rocks_02 (4K), moss toned to a damp deep green  [the pillars: macro layer]
+karst_rockd    2048px  tile 3.6 m (near only)            <- Poly Haven rock_face_03, neutral grey  [the pillars: close-up detail layer]
+karst_cliff    1024px  terrain layer 0        <- aerial_rocks_02 at terrain size (+ _h from its displacement)  [the massif faces]
+karst_lichen   1024px                          <- Poly Haven lichen_rock, darkened  [wet streaks on the pillars] (build_karst_tex.py)
+karst_moss     1024px                          <- Poly Haven mossy_rock  [moss on ledges and toward the damp foot] (build_karst_tex.py)
+karst_stone    2048px  tile 4.2 m             <- Poly Haven castle_wall_varriation, rust toned to grey-green  [the arch's spandrels, gate walls]
+karst_ashlar   2048px  tile 2.4 m             <- Poly Haven stone_wall_04, weathered grey granite  [voussoirs, coping, balustrades, curbs]
 
 Vineyard Hills [vine] (downloaded Dec 5 2026 to /Users/silasedel/dw_overnight/downloads/vine, all CC0):
 vine_stone     1024px  tile 2.2 m  <- Poly Haven stone_wall (https://polyhaven.com/a/stone_wall)  [dry-stone rubble walls]
