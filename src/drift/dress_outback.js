@@ -49,16 +49,19 @@ export function outbackAvoid(level, x, z) {
 // sprays at 1.4x) between the full mesh (within nearMesh m) and the baked impostor. Same stands and the same random draws as
 // before (the old names map onto the new mixes), so every other prop on the map stays where it was. Spread into NATURE.outback.
 export function gumNature(base) {
+  // [gum] v2: a mature forest (the key art: big gums framing the track) - mostly mature and tall gums, broad twin / leaning ones in
+  // the hollows, young regrowth only as an understorey share; no tree of a mature form below 70 % of its size (same draws)
   const ts = base.treeScale, MAX = { gum2_tall: 1.12, gum2_mature: 1.45, gum2_twin: 1.4, gum2_lean: 1.3, gum2_stag: 1.3, gum2_young: 1.6 };
+  const MIN = { gum2_tall: 0.72, gum2_mature: 0.7, gum2_twin: 0.7, gum2_lean: 0.7, gum2_stag: 0.6 };
   return {
-    stands: [[-0.25, [['gum2_twin', 1.4], ['gum2_lean', 1.1], ['gum2_mature', 1]]],                          // broad, spreading gums low down and in the hollows
-      [0.3, [['gum2_mature', 2.2], ['gum2_tall', 0.8], ['gum2_young', 1.6], ['gum2_twin', 0.6], ['gum2_lean', 0.5]]],
-      [9, [['gum2_young', 2.6], ['gum2_mature', 1.4]]]],                                                          // younger regrowth on the upper slopes
-    spacing: { gum2_young: 2.4, gum2_mature: 3.6, gum2_tall: 4.4, gum2_twin: 4.4, gum2_lean: 3.6, gum2_stag: 3.0 },
-    leafTint: { gum2_young: [0.9, 1.0, 1.02], gum2_mature: [0.86, 0.97, 1.02], gum2_tall: [0.84, 0.95, 1.02], gum2_twin: [0.88, 0.97, 0.98], gum2_lean: [0.9, 0.98, 0.98] },   // blue-grey: the late sun warms them
-    stag: { name: 'gum2_stag', rate: base.stag ? base.stag.rate : 0.07 },
-    treeScale: (r, name) => Math.min(ts(r, name), MAX[name] || 1.5),                                               // same draws; the 32 m emergent never past ~36 m
-    trunkR: { gum2_young: 0.16, gum2_mature: 0.36, gum2_tall: 0.5, gum2_twin: 0.43, gum2_lean: 0.33, gum2_stag: 0.34 },   // trunk radius at bumper height (the colliders)
+    stands: [[-0.25, [['gum2_twin', 1.4], ['gum2_lean', 1.0], ['gum2_mature', 1.2], ['gum2_tall', 0.5]]],      // broad, spreading gums low down and in the hollows
+      [0.3, [['gum2_mature', 2.4], ['gum2_tall', 1.4], ['gum2_twin', 0.8], ['gum2_lean', 0.6], ['gum2_young', 0.6]]],
+      [9, [['gum2_mature', 1.8], ['gum2_young', 1.0], ['gum2_tall', 0.6]]]],                                       // the upper slopes: some regrowth
+    spacing: { gum2_young: 2.4, gum2_mature: 3.8, gum2_tall: 5.0, gum2_twin: 4.6, gum2_lean: 3.8, gum2_stag: 3.0 },
+    leafTint: { gum2_young: [0.99, 1.05, 1.08], gum2_mature: [0.97, 1.04, 1.08], gum2_tall: [0.95, 1.03, 1.08], gum2_twin: [0.97, 1.04, 1.07], gum2_lean: [0.98, 1.04, 1.07] },   // the atlas is blue-grey-green already; the late sun warms it
+    stag: { name: 'gum2_stag', rate: 0.035 },                                                                     // half as many dead stags
+    treeScale: (r, name) => Math.max(MIN[name] || 0, Math.min(ts(r, name), MAX[name] || 1.5)),                    // same draws
+    trunkR: { gum2_young: 0.18, gum2_mature: 0.46, gum2_tall: 0.65, gum2_twin: 0.52, gum2_lean: 0.41, gum2_stag: 0.34 },   // trunk radius at bumper height (gum2_report.json trunkR: the colliders)
     midLod: '_mid', nearMesh: 45, heavyAt: 1e9,                                                                   // the mid LOD carries the range, not the heavy-tree cut
   };
 }
@@ -109,7 +112,7 @@ export async function dressOutback(level, A, put, at, rng, ctx = {}) {
       const t = sd * (tr.val('rw', s) + ro(s) + 3 + rng.next() * 6), p = at(s, t);
       if (clearance(p.x, p.z, 30) < ro(s) + 2.6) continue;
       T.normal(p.x, p.z, n, 3); if (n.y < 0.6) continue;
-      const name = rng.next() < 0.6 ? 'gum2_mature' : 'gum2_young', sc = 0.55 + rng.next() * 0.4;   // [gum] (were gum_a / gum_c)
+      const u = rng.next(), name = u < 0.42 ? 'gum2_mature' : u < 0.68 ? 'gum2_tall' : u < 0.84 ? 'gum2_twin' : 'gum2_young', sc = 0.72 + rng.next() * 0.4;   // [gum] v2: big gums frame the top (same draws; were gum_a / gum_c)
       const yaw = rng.next() * 6.283, tv = 0.85 + rng.next() * 0.25, sy = 0.9 + rng.next() * 0.2;   // the same draws in the same order
       // [gum] through the forest's own hand-over (full mesh, mid LOD, impostor; wind and fades), else as a plain prop
       if (level.natPlant ? await level.natPlant({ name, ss: s, x: p.x, z: p.z, yaw, sc, tv, sy, clear: ro(s) + 2.5 })

@@ -90,7 +90,7 @@ fib = pnoise(N, 60, 6, 5, 3)                   # fibre grain
 blot = pnoise(N, 3, 3, 9, 3)
 crack = np.maximum(np.clip(1 - np.abs(fis) / 0.16, 0, 1), np.clip(1 - np.abs(fis2) / 0.08, 0, 1) * 0.8) ** 1.3
 hs = np.clip(np.abs(fis), 0, 1.2) ** 0.45 * 0.7 + fib * 0.05 + blot * 0.05 - crack * 0.45
-c_plate = np.array([104, 92, 80], np.float32); c_dark = np.array([46, 40, 35], np.float32); c_warm = np.array([118, 96, 74], np.float32)
+c_plate = np.array([104, 92, 80], np.float32); c_dark = np.array([46, 40, 35], np.float32); c_warm = np.array([108, 95, 82], np.float32)
 t = np.clip(blot * 0.35 + 0.5, 0, 1)[..., None]
 sc = c_plate * (1 - t) + c_warm * t
 sc = sc * (0.78 + 0.3 * np.clip(hs, 0, 1))[..., None] + fib[..., None] * 7
@@ -122,17 +122,19 @@ core = alpha >= 200
 idx = nd.distance_transform_edt(~core, return_distances=False, return_indices=True)
 rgb = a[..., :3][idx[0], idx[1]]
 # per-sprig hue: blue-green .. olive, two with red-brown tips (new growth at the end of the spray)
-HUE = [(0.93, 1.0, 1.07), (1.05, 1.02, 0.86), (0.96, 1.0, 1.04), (1.0, 1.0, 0.95), (1.06, 1.0, 0.84), (0.92, 0.99, 1.08), (1.03, 1.0, 0.9), (0.98, 1.0, 1.0)]
+# [gum] v2: cooler, glaucous (Blue Mountains gums read blue-grey-green, the late sun warms them enough): mostly blue-green, two grey-olive
+HUE = [(0.9, 0.99, 1.1), (1.0, 1.0, 0.92), (0.92, 1.0, 1.08), (0.95, 1.0, 1.03), (1.02, 1.0, 0.9), (0.88, 0.98, 1.1), (0.96, 1.0, 1.0), (0.93, 1.0, 1.06)]
+GLAUC = 0.16   # pull toward grey (the waxy bloom on eucalypt leaves)
 RED = {3, 6}
 # shelf-pack at one common scale (leaves stay the same size on every card)
-A = 2048; gap = 10
+A = 2048; AH = 1024; gap = 10   # [gum] v2: the sprays in the top half, composited foliage masses (clump cards) in the bottom half
 def pack(s):
     order = sorted(range(len(sprigs)), key=lambda k: -(sprigs[k]['box'][3] - sprigs[k]['box'][1]))
     x = y = shelf = 0; pos = {}
     for k in order:
         x0, y0, x1, y1 = sprigs[k]['box']; w, h = int((x1 - x0) * s) + gap, int((y1 - y0) * s) + gap
         if x + w > A: x, y, shelf = 0, y + shelf, 0
-        if y + h > A or w > A: return None
+        if y + h > AH or w > A: return None
         pos[k] = (x, y); x += w; shelf = max(shelf, h)
     return pos
 lo, hi = 1.0, 3.0
@@ -141,12 +143,13 @@ for _ in range(30):
     if pack(mid): lo = mid
     else: hi = mid
 s = lo; pos = pack(s); print('leaf atlas scale', round(s, 3))
-outc = np.zeros((A, A, 3), np.float32); outa = np.zeros((A, A), np.float32); cells = []
+outc = np.zeros((A, A, 3), np.float32); outa = np.zeros((A, A), np.float32); cells = []; SPR = []
 for k, sp in enumerate(sprigs):
     x0, y0, x1, y1 = sp['box']; w, h = int((x1 - x0) * s), int((y1 - y0) * s)
     c = rgb[y0:y1, x0:x1].copy(); al = alpha[y0:y1, x0:x1] * sp['mask']
     hue = np.array(HUE[k % len(HUE)], np.float32)
     c *= hue
+    lm = lum(c)[..., None]; c = c * (1 - GLAUC) + lm * GLAUC * np.array([0.97, 1.0, 1.06], np.float32)
     if k in RED:   # red-brown toward the free end of the spray (away from the stem)
         yy, xx = np.mgrid[y0:y1, x0:x1]; ax, ay = sp['attach']; d = np.hypot(xx - ax, yy - ay); d = np.clip((d / d.max() - 0.55) / 0.45, 0, 1) ** 1.5
         d *= np.clip(nd.gaussian_filter(np.random.default_rng(k).normal(size=d.shape), 18) * 8 + 0.6, 0, 1)
@@ -154,11 +157,41 @@ for k, sp in enumerate(sprigs):
     ci = Image.fromarray(np.clip(c, 0, 255).astype(np.uint8)).resize((w, h), Image.LANCZOS)
     ai = Image.fromarray(np.clip(al, 0, 255).astype(np.uint8)).resize((w, h), Image.LANCZOS)
     px, py = pos[k]; px += gap // 2; py += gap // 2
-    outc[py:py + h, px:px + w] = np.array(ci); outa[py:py + h, px:px + w] = np.array(ai)
+    outc[py:py + h, px:px + w] = np.array(ci); outa[py:py + h, px:px + w] = np.array(ai); SPR.append((np.array(ci).astype(np.float32), np.array(ai).astype(np.float32), ((sp['attach'][0] - x0) / (x1 - x0), (sp['attach'][1] - y0) / (y1 - y0)), (x0, y0, x1, y1)))   # attach as fractions, y down
     ax, ay = sp['attach']
     # glTF UV: u right, v DOWN from the top-left of the image (Blender flips on export; this json is read by the Blender script, v up)
     cells.append(dict(uv=[px / A, 1 - (py + h) / A, (px + w) / A, 1 - py / A], size=[(x1 - x0), (y1 - y0)],
-                      attach=[(ax - x0) / (x1 - x0), 1 - (ay - y0) / (y1 - y0)], red=k in RED))
+                      attach=[(ax - x0) / (x1 - x0), 1 - (ay - y0) / (y1 - y0)], red=k in RED, kind='sprig'))
+# [gum] v2 foliage masses: four 1024x512 cells, each a drooping clump of ~18 sprays composited in three layers (the back ones in the
+# clump's own shade: darker, a little bluer), so one card carries a whole layered mass: gums from 30-150 m read as olive-grey clouds
+# with sky gaps, not as single sprigs. Every spray lies wholly inside its cell (no cut edges). Physical size about 2.2 x 1.1 m.
+CW, CH = 1024, 512
+crng = np.random.default_rng(23)
+mw = np.mean([sp[0].shape[1] for sp in SPR])
+for ci_ in range(4):
+    cx0, cy0 = (ci_ % 2) * CW, AH + (ci_ // 2) * CH
+    accC = np.zeros((CH, CW, 3), np.float32); accA = np.zeros((CH, CW), np.float32)
+    for layer, (n, shade) in enumerate(((6, 0.72), (6, 0.87), (6, 1.0))):
+        for _ in range(n):
+            for tries in range(40):
+                k = int(crng.integers(len(SPR))); col, al, (ax, ay), _b = SPR[k]
+                f = crng.uniform(0.62, 0.86) * 300 / mw
+                w, h = max(8, int(col.shape[1] * f)), max(8, int(col.shape[0] * f))
+                flip = crng.random() < 0.5
+                axp = (1 - ax) if flip else ax
+                X = CW / 2 + crng.normal(0, CW * 0.2); Y = CH * 0.06 + abs(crng.normal(0, CH * 0.12)) + layer * CH * 0.04
+                x0_, y0_ = int(X - axp * w), int(Y - ay * h)
+                if x0_ >= 2 and y0_ >= 2 and x0_ + w <= CW - 2 and y0_ + h <= CH - 2: break
+            else: continue
+            c2 = np.array(Image.fromarray(np.clip(col, 0, 255).astype(np.uint8)).resize((w, h), Image.LANCZOS)).astype(np.float32)
+            a2 = np.array(Image.fromarray(np.clip(al, 0, 255).astype(np.uint8)).resize((w, h), Image.LANCZOS)).astype(np.float32) / 255.0
+            if flip: c2 = c2[:, ::-1]; a2 = a2[:, ::-1]
+            c2 = c2 * shade * np.array([1.0 - 0.06 * (1 - shade), 1.0, 1.0 + 0.1 * (1 - shade)], np.float32)
+            sl = (slice(y0_, y0_ + h), slice(x0_, x0_ + w))
+            accC[sl] = accC[sl] * (1 - a2[..., None]) + c2 * a2[..., None]; accA[sl] = accA[sl] + a2 * (1 - accA[sl])
+    outc[cy0:cy0 + CH, cx0:cx0 + CW] = accC; outa[cy0:cy0 + CH, cx0:cx0 + CW] = np.clip(accA * 255, 0, 255)
+    cells.append(dict(uv=[cx0 / A, 1 - (cy0 + CH) / A, (cx0 + CW) / A, 1 - cy0 / A], size=[1760, 880], attach=[0.5, 0.95], red=False, kind='clump'))
+
 # bleed the packed colour under every transparent texel (push-pull), then a small alpha clean-up
 solid = outa >= 160
 idx = nd.distance_transform_edt(~solid, return_distances=False, return_indices=True)

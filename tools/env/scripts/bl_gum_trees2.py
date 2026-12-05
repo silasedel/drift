@@ -19,6 +19,7 @@ PREV = None
 if '--preview' in argv: PREV = argv[argv.index('--preview') + 1]
 ONLY = [a for a in argv[2:] if not a.startswith('--') and a != PREV]
 CELLS = json.load(open(TEXD + '/gum_leaf_cells.json'))['cells']
+SP = [c for c in CELLS if c.get('kind', 'sprig') == 'sprig']; CL = [c for c in CELLS if c.get('kind') == 'clump'] or SP   # [gum] v2: sprays / foliage masses
 PX = 0.00125   # metres per source pixel of the sprig images: a 500 px spray is 0.62 m, its leaves 15-25 cm (real E. leaves)
 
 def img(name, data=False):
@@ -177,17 +178,23 @@ def emit(T, name, lod, mats):
         ctr = sum((c[0] for c in T.clumps), Vector()) / len(T.clumps); ctr.z -= 1.0
         R = random.Random(7)
         for (p, d, lvl, r) in T.clumps:
-            nC = R.randint(*F['cards'])
-            for k in range(nC):
-                if lod == 1 and R.random() < 0.55: R.random(); continue
-                ci = R.randrange(len(CELLS)); C = CELLS[ci]
-                sz = PX * R.uniform(0.85, 1.2) * F['cardK'] * (1.4 if lod == 1 else 1.0)
+            nC = R.randint(*F['cards']); nK = R.randint(*F['mass']); yk = R.uniform(0, math.pi)
+            # [gum] v2: first the foliage masses (clump cards: ~18 sprays composited in layers, 1.6-2.6 m), crossed round the twig end,
+            # then single sprays round them for the ragged edge. The mid LOD keeps every mass (same crown) and ~40 % of the sprays.
+            for kind, k in [('mass', i) for i in range(nK)] + [('spray', i) for i in range(nC)]:
+                if kind == 'spray' and lod == 1 and R.random() < 0.6: R.random(); continue
+                pool = CL if kind == 'mass' else SP; C = pool[R.randrange(len(pool))]
+                sz = PX * (R.uniform(0.72, 1.12) if kind == 'mass' else R.uniform(0.85, 1.2) * (1.4 if lod == 1 else 1.0)) * F['cardK']
                 w, h = C['size'][0] * sz, C['size'][1] * sz
                 ax_, ay_ = C['attach']
                 outv = (p - ctr); outv.z *= 0.35; outv = outv.normalized() if outv.length > 0.01 else Vector((1, 0, 0))
-                # attach point: round the twig end, a little out and down; the spray faces roughly away from the crown's centre
-                A = p + Vector((R.uniform(-1, 1), R.uniform(-1, 1), R.uniform(-0.6, 0.4))) * F['clumpR'] + outv * R.uniform(0, 0.25)
-                yaw = math.atan2(outv.y, outv.x) + math.pi / 2 + R.uniform(-1.0, 1.0)
+                if kind == 'mass':   # hung from just above the twig end, the masses crossed at even angles
+                    A = p + Vector((R.uniform(-1, 1), R.uniform(-1, 1), 0)) * F['clumpR'] * 0.5 + Vector((0, 0, R.uniform(0.15, 0.45)))
+                    yaw = yk + math.pi * k / nK + R.uniform(-0.25, 0.25)
+                else:
+                    # attach point: round the twig end, a little out and down; the spray faces roughly away from the crown's centre
+                    A = p + Vector((R.uniform(-1, 1), R.uniform(-1, 1), R.uniform(-0.6, 0.4))) * F['clumpR'] + outv * R.uniform(0, 0.25)
+                    yaw = math.atan2(outv.y, outv.x) + math.pi / 2 + R.uniform(-1.0, 1.0)
                 X = Vector((math.cos(yaw), math.sin(yaw), 0))
                 if R.random() < 0.5: X = -X                                           # mirror half the sprays
                 Nn = X.cross(Vector((0, 0, 1))).normalized()
@@ -265,22 +272,22 @@ MATS = dict(bark=mat_tex('bark', 'gum_bark_col.jpg', 'gum_bark_nrm.jpg', rough=0
 BASE = dict(levels=4, taper=[0.62, 0.5, 0.45, 0.4, 0.35], taperT=0.8, wander=[0.04, 0.07, 0.11, 0.15, 0.2], up=[0.0, 0.05, 0.02, -0.01, -0.05],
             droop=[0, 0, -0.25, -0.6, -0.9], outward=[0, 0.08, 0.12, 0.08, 0.0], kids=[[2], [2, 2, 3], [2, 3], [2, 3], [2]], spread=[0.4, 0.45, 0.6, 0.75, 0.8],
             shrink=[0.7, 0.62, 0.58, 0.55, 0.5], side=[(0, 0), (1, 3), (1, 3), (1, 2), (0, 0)], sideT=[0, 0.35, 0.3, 0.25, 0], sideA=[0, 0.85, 0.95, 1.0, 0],
-            sideL=[0, 0.42, 0.5, 0.55, 0], deadP=[0, 0.1, 0.07, 0.03, 0], minL=0.55, clump2=0.85, cards=(6, 9), cardK=1.1, clumpR=0.48,
+            sideL=[0, 0.42, 0.5, 0.55, 0], deadP=[0, 0.1, 0.07, 0.03, 0], minL=0.55, clump2=0.85, cards=(3, 5), mass=(2, 3), cardK=1.1, clumpR=0.48,
             spread0=0.38, leadL=0.62, leaders=[2, 3], stubs=(2, 5), flare=0.35, lean=0.03)
 FORMS = {
-    'gum2_young':  dict(BASE, H=10.0, forkH=5.2, r0=0.15, levels=3, leaders=[2, 3], leadL=0.66, stubs=(1, 3), cards=(5, 8), spread0=0.32, flare=0.25, seed=12),
-    'gum2_mature': dict(BASE, H=20.0, forkH=9.5, r0=0.33, leaders=[3], stubs=(3, 6), sock=1.6, cards=(5, 7), side=[(0, 0), (1, 2), (1, 2), (0, 2), (0, 0)], seed=5),
-    'gum2_tall':   dict(BASE, H=30.0, forkH=16.0, r0=0.46, leaders=[3], leadL=0.72, spread0=0.42, stubs=(4, 7), cards=(5, 8), seed=27,
-                        side=[(0, 0), (1, 2), (1, 2), (1, 2), (0, 0)]),
-    'gum2_twin':   dict(BASE, H=22.0, forkH=2.6, r0=0.4, leaders=[2], spread0=0.3, leadL=0.72, sock=1.1, flare=0.3, seed=9,
+    'gum2_young':  dict(BASE, H=10.0, forkH=5.2, r0=0.17, levels=3, leaders=[2, 3], leadL=0.66, stubs=(1, 3), cards=(3, 5), mass=(1, 2), cardK=0.95, spread0=0.32, flare=0.25, seed=12),
+    'gum2_mature': dict(BASE, H=20.0, forkH=8.5, r0=0.42, leaders=[3], stubs=(3, 6), sock=1.6, leadL=0.7, spread0=0.45, side=[(0, 0), (1, 2), (1, 2), (0, 2), (0, 0)], seed=8),
+    'gum2_tall':   dict(BASE, H=30.0, forkH=13.0, r0=0.6, leaders=[3], leadL=0.8, spread0=0.34, stubs=(4, 7), seed=14, cardK=1.2,   # [gum] v2: a crown in proportion
+                        side=[(0, 0), (1, 3), (1, 2), (1, 2), (0, 0)], shrink=[0.7, 0.6, 0.56, 0.55, 0.5]),
+    'gum2_twin':   dict(BASE, H=22.0, forkH=2.6, r0=0.48, leaders=[2], spread0=0.32, leadL=0.78, sock=1.1, flare=0.3, seed=9,
                         up=[0.0, 0.06, 0.02, -0.01, -0.05], wander=[0.02, 0.035, 0.1, 0.14, 0.2]),
-    'gum2_lean':   dict(BASE, H=18.0, forkH=8.5, r0=0.3, lean=0.24, up=[0.022, 0.05, 0.02, -0.01, -0.05], stubs=(2, 4), seed=31,
-                        side=[(0, 0), (1, 2), (1, 2), (0, 2), (0, 0)], cards=(5, 8)),
+    'gum2_lean':   dict(BASE, H=18.0, forkH=8.0, r0=0.38, lean=0.24, up=[0.022, 0.05, 0.02, -0.01, -0.05], stubs=(2, 4), seed=31,
+                        side=[(0, 0), (1, 2), (1, 2), (0, 2), (0, 0)]),
     'gum2_stag':   dict(BASE, H=16.0, forkH=7.5, r0=0.32, levels=2, bare=True, leaders=[2, 3], stubs=(4, 7), flare=0.3, seed=19, minL=1.2,
                         deadP=[0, 0.45, 0.6, 0, 0], taper=[0.6, 0.45, 0.4, 0.4, 0.4], side=[(0, 0), (1, 2), (0, 1), (0, 0), (0, 0)], leadL=0.75, spread0=0.5),
 }
 # twin: the leaders are the two trunks (level 1 behaves like a trunk: thick, straight, long) and fork again high up
-FORMS['gum2_twin'].update(taper=[0.9, 0.55, 0.45, 0.4, 0.35], shrink=[0.7, 0.58, 0.58, 0.55, 0.5], side=[(0, 0), (1, 2), (1, 3), (1, 2), (0, 0)], sideT=[0, 0.6, 0.3, 0.25, 0])
+FORMS['gum2_twin'].update(taper=[0.9, 0.55, 0.45, 0.4, 0.35], shrink=[0.7, 0.68, 0.6, 0.55, 0.5], side=[(0, 0), (1, 2), (1, 3), (1, 2), (0, 0)], sideT=[0, 0.6, 0.3, 0.25, 0])
 os.makedirs(OUT, exist_ok=True)
 report = {}
 for name, F in FORMS.items():
