@@ -1,6 +1,6 @@
 // [render] GPU cost per map and tier plus matching stills, in one headless Chromium session (muted, under the headless lock).
 //   node dev/render_bench.mjs --maps sakura,island --tiers medium,mhigh,high --tag before [--port 5189] [--dpr 2] [--size 1440x900]
-//        [--shots mhigh] [--points 0.22,0.58] [--out dir] [--frames 16] [--nobench] [--q "extra=1&url=2"] [--script file.js]
+//        [--quality medium] [--shots mhigh] [--points 0.22,0.58] [--out dir] [--frames 16] [--nobench] [--q "extra=1&url=2"] [--script file.js]
 // --script: instead of the bench and stills, run the file's body in the page as an async function (MAP is the map id); a
 // returned { images: { name: dataURL } } is written to <out>/<tag>_<map>_<name>.jpg, the rest printed as JSON.
 // Per map: a fresh page (?mute&dev), the map started and the countdown run out, then dev/perf_bench.js run() at the tiers'
@@ -28,6 +28,8 @@ const b = await chromium.launch({ args: ['--use-angle=metal', '--enable-gpu', '-
 try {
   for (const id of maps) {
     const ctx = await b.newContext({ viewport: { width: vw, height: vh }, deviceScaleFactor: dpr });
+    // [perf] --quality <tier>: Settings > quality before the page loads, so the level builds its density / LOD for that tier
+    if (A.quality) await ctx.addInitScript((q) => { try { const K = 'driftworld.save.v1', s = JSON.parse(localStorage.getItem(K) || '{}'); s.settings = { ...(s.settings || {}), quality: q }; s.assistV3 = 1; localStorage.setItem(K, JSON.stringify(s)); } catch (e) { /* private */ } }, A.quality);
     const p = await ctx.newPage(); const errs = [];
     p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text().slice(0, 300)); });
     p.on('pageerror', (e) => errs.push('PAGEERR ' + String(e.stack || e).slice(0, 500)));

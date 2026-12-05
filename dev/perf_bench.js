@@ -13,11 +13,12 @@
 // gpuScale: report what autoScale / benchmarkTier would pick if the GPU were this many times slower (tier selection check).
 const _mc = new MessageChannel(), _q = []; _mc.port1.onmessage = () => { const f = _q.shift(); f && f(); };
 const yieldTask = () => new Promise((r) => { _q.push(r); _mc.port2.postMessage(0); });
-export async function run({ tiers = ['high'], frames = 20, points = [0.1, 0.3, 0.5, 0.7, 0.9], speed = 22, pr = 1, stages = true } = {}) {
+export async function run({ tiers = ['high'], frames = 20, points = [0.1, 0.3, 0.5, 0.7, 0.9], speed = 22, pr = 1, stages = true, calibEach = false } = {}) {
   const g = window.__game, R = g.renderer, gl = R.gl, ctx = gl.getContext(), ext = ctx.getExtension('EXT_disjoint_timer_query_webgl2'), W = (await import('/dev/wave.js')).W;
   const road = g.level.road, len = road.sFinish - road.sStart, drs = R.drs.on, tier0 = R.qualityName, timer = R.pipe.autoTimer;
   R.drs.on = false; R.pipe.autoTimer = false; R.pipe.setScale(1);
-  const wait = async (qs) => { const out = []; for (let n = 0; n < 20000 && qs.length; n++) { await yieldTask(); for (let i = qs.length - 1; i >= 0; i--) if (ctx.getQueryParameter(qs[i], ctx.QUERY_RESULT_AVAILABLE)) { out.push(ctx.getQueryParameter(qs[i], ctx.QUERY_RESULT) / 1e6); ctx.deleteQuery(qs[i]); qs.splice(i, 1); } } return out; };
+  // [perf] time-based wait (15 s cap): on a busy shared GPU 20000 yields ran out before the queries came back (gpu null)
+  const wait = async (qs) => { const out = [], t0 = performance.now(); for (let n = 0; performance.now() - t0 < 15000 && qs.length; n++) { await (n < 400 ? yieldTask() : new Promise((r) => setTimeout(r, 10))); for (let i = qs.length - 1; i >= 0; i--) if (ctx.getQueryParameter(qs[i], ctx.QUERY_RESULT_AVAILABLE)) { out.push(ctx.getQueryParameter(qs[i], ctx.QUERY_RESULT) / 1e6); ctx.deleteQuery(qs[i]); qs.splice(i, 1); } } return out; };
   const avg = (a) => a.length ? +(a.reduce((x, y) => x + y, 0) / a.length).toFixed(2) : null;
   const pct = (a, p = 0.5) => { const b = a.slice().sort((x, y) => x - y); return b.length ? +b[Math.min(b.length - 1, Math.floor(b.length * p))].toFixed(2) : null; };
   // timing wrappers round the parts of a frame
@@ -30,7 +31,7 @@ export async function run({ tiers = ['high'], frames = 20, points = [0.1, 0.3, 0
       R.applyQuality(tier); if (pr) { R.q.pixelRatio = pr; R.resize(); } g.level.setupShadows(R.q);
       W.at(len * points[0], 0, speed); W.step(10); if (g.warmShaders) await g.warmShaders(); W.at(len * points[0], 0, speed); W.step(10);   // build targets, compile what the tier needs (as the game does behind the loading card)
       const c0 = ext ? await R.pipe.calibrate(4) : null;
-      const gpu = [], cpu = [], part = {}; let calls = 0, tris = 0, heap = 0, heapN = 0; const st = {};
+      const cal = c0 ? [c0] : [], gpu = [], cpu = [], part = {}; let calls = 0, tris = 0, heap = 0, heapN = 0; const st = {};
       for (const k in acc) part[k] = [];
       for (const f of points) {
         W.at(len * f, 0, speed); W.step(4);
@@ -45,6 +46,7 @@ export async function run({ tiers = ['high'], frames = 20, points = [0.1, 0.3, 0
         const h1 = performance.memory ? performance.memory.usedJSHeapSize : 0; if (h1 > h0) { heap += h1 - h0; heapN += frames; }
         ctx.flush(); if (ext) gpu.push(...await wait(qs));
         gl.info.autoReset = false; gl.info.reset(); g.step(1 / 60); calls = Math.max(calls, gl.info.render.calls); tris = Math.max(tris, gl.info.render.triangles); gl.info.autoReset = true;
+        if (calibEach && ext) { const c = await R.pipe.calibrate(4); if (c) cal.push(c); }   // [perf] the reference pass at every point: one sample before the tier swung 2x on a shared GPU
         if (stages && ext) { R.pipe.profile(true); for (let i = 0; i < 6; i++) g.step(1 / 60); const s = await R.pipe.profile(false); for (const k in s || {}) (st[k] = st[k] || []).push(s[k]); }
       }
       const cpuParts = {}; for (const k in part) cpuParts[k] = pct(part[k]);
@@ -53,7 +55,7 @@ export async function run({ tiers = ['high'], frames = 20, points = [0.1, 0.3, 0
       if (T) for (const t of [T.scene, T.ah, T.ah2, T.ldr, T.geo, T.lens, ...(T.hist || []), ...T.down, ...T.up]) if (t) rtMB += t.width * t.height * (t === T.ldr ? 4 : t === T.scene ? 4 + 4 : 8) * Math.max(1, t.samples || 1);
       let texMB = 0; const seen = new Set();
       g.scene.traverse((o) => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; for (const m of ms) for (const k in m) { const v = m[k]; if (v && v.isTexture && !seen.has(v)) { seen.add(v); const im = v.image; const w = (im && (im.width || im.videoWidth)) || 0, h = (im && (im.height || im.videoHeight)) || 0; texMB += w * h * (v.isCompressedTexture ? 1 : 4) * (v.generateMipmaps !== false || v.mipmaps?.length ? 1.33 : 1); } } });
-      res.tiers[tier] = { size: [R.pipe.w, R.pipe.h], gpu: pct(gpu), gpuP90: pct(gpu, 0.9), cpu: pct(cpu), cpuP90: pct(cpu, 0.9), gpuAvg: avg(gpu), cpuAvg: avg(cpu), parts: cpuParts, calls, tris, programs: gl.info.programs ? gl.info.programs.length : null, textures: gl.info.memory.textures, geometries: gl.info.memory.geometries, texMB: +(texMB / 1048576).toFixed(0), rtMB: +(rtMB / 1048576).toFixed(0), heapKBperFrame: heapN ? +(heap / heapN / 1024).toFixed(1) : null, calib: c0, stages: stg };
+      res.tiers[tier] = { size: [R.pipe.w, R.pipe.h], gpu: pct(gpu), gpuP90: pct(gpu, 0.9), cpu: pct(cpu), cpuP90: pct(cpu, 0.9), gpuAvg: avg(gpu), cpuAvg: avg(cpu), parts: cpuParts, calls, tris, programs: gl.info.programs ? gl.info.programs.length : null, textures: gl.info.memory.textures, geometries: gl.info.memory.geometries, texMB: +(texMB / 1048576).toFixed(0), rtMB: +(rtMB / 1048576).toFixed(0), heapKBperFrame: heapN ? +(heap / heapN / 1024).toFixed(1) : null, calib: calibEach ? pct(cal) : c0, calibN: cal.length, stages: stg };
     }
   } finally {
     for (const k in orig) { const [o, m] = parts[k]; o[m] = orig[k]; }
@@ -94,7 +96,7 @@ export function passes({ top = 12, keepFrame = false } = {}) {
 export async function ab({ tier = 'medium', pr = 1, frames = 16, points = [0.2, 0.5, 0.8], speed = 22 } = {}) {
   const g = window.__game, R = g.renderer, gl = R.gl, ctx = gl.getContext(), ext = ctx.getExtension('EXT_disjoint_timer_query_webgl2'), W = (await import('/dev/wave.js')).W;
   const road = g.level.road, len = road.sFinish - road.sStart; R.drs.on = false; R.pipe.autoTimer = false;
-  const wait = async (qs) => { const out = []; for (let n = 0; n < 20000 && qs.length; n++) { await yieldTask(); for (let i = qs.length - 1; i >= 0; i--) if (ctx.getQueryParameter(qs[i], ctx.QUERY_RESULT_AVAILABLE)) { out.push(ctx.getQueryParameter(qs[i], ctx.QUERY_RESULT) / 1e6); ctx.deleteQuery(qs[i]); qs.splice(i, 1); } } return out; };
+  const wait = async (qs) => { const out = [], t0 = performance.now(); for (let n = 0; performance.now() - t0 < 15000 && qs.length; n++) { await (n < 400 ? yieldTask() : new Promise((r) => setTimeout(r, 10))); for (let i = qs.length - 1; i >= 0; i--) if (ctx.getQueryParameter(qs[i], ctx.QUERY_RESULT_AVAILABLE)) { out.push(ctx.getQueryParameter(qs[i], ctx.QUERY_RESULT) / 1e6); ctx.deleteQuery(qs[i]); qs.splice(i, 1); } } return out; };
   const med = (a) => { const b = a.slice().sort((x, y) => x - y); return +b[b.length >> 1].toFixed(2); };
   const offs = { none: () => {}, probe: (q) => { q.photo.probe = 0; }, planar: (q) => { q.photo.planar = 0; }, ao: (q) => { q.photo.ao = 0; }, haze: (q) => { q.photo.haze = 0; }, rays: (q) => { q.photo.rays = 0; }, mb: (q) => { q.photo.mb = 0; }, bloom: (q) => { q.bloom = false; },
     taa: (q) => { q.photo.taa = false; q.photo.fxaa = true; }, shadows: (q) => { q.shadows = false; }, farShadow: (q) => { q.photo.farShadow = 0; }, lampShadow: (q) => { q.photo.lampShadow = 0; }, fx: () => { R.pipe._fxSave = R.pipe.fxPass; R.pipe.fxPass = null; } };
