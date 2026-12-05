@@ -7,6 +7,7 @@ import { sculptSteps } from './sakura_extras.js';   // [gapB] Sakura Pass: the d
 import { sculptChasm } from './island_chasm.js';   // [isl5] and the chasm on the final straight
 import { sculptBridgeJump, bridgeJumpRail } from './city_jump.js';   // [cjump] Night City's broken joint on the viaduct
 import { vineMap } from './maps_vine.js';   // [vine] Vineyard Hills (its own module)
+import { pgMap } from './maps_pg.js';   // [pg] Proving Ground (its own module)
 const sun = (az, el) => { const a = az * Math.PI / 180, e = el * Math.PI / 180; return new THREE.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)); };
 
 // [length m, turn deg (+ right), options]
@@ -598,7 +599,8 @@ MAPS.airfield = {
   targets: { bronze: 5000, silver: 11000, gold: 25000 }, timeLimit: 0,
 };
 MAPS.vine = vineMap({ S, A, course, ends, terrain, common, sun, LEVELS, MAPS });   // [vine]
-export const MAP_ORDER = ['lot', 'airfield', 'circuit', 'cota', 'harbor', 'valley', 'vine', 'heights', 'coast', 'redrock', 'city', 'ring', 'island', 'sakura'];   // menu order: practice, then the circuits, then the levels easy → extreme, Sakura Pass last; NEXT MAP follows it
+MAPS.pg = pgMap({ segs, terrain, MAPS, CIRCUIT_BIOME });   // [pg]
+export const MAP_ORDER = ['pg', 'lot', 'airfield', 'circuit', 'cota', 'harbor', 'valley', 'vine', 'heights', 'coast', 'redrock', 'city', 'ring', 'island', 'sakura'];   // menu order: practice, then the circuits, then the levels easy → extreme, Sakura Pass last; NEXT MAP follows it
 
 // [lead] wider roads everywhere but the open lot: every paved half-width (rw) and the shelf cut for it (w) × ROAD_WIDEN.
 // Done once here so per-corner widening keeps its proportions; shared option objects are scaled only once.

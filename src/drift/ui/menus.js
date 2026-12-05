@@ -18,7 +18,7 @@ const HIDDEN_MAPS = new Set(['ring']);   // [lb] in the game files but not offer
 const DIFFS = ['PRACTICE', 'EASY', 'MEDIUM', 'HARD', 'EXTREME'];
 // [lead] map select: one column per group, two maps stacked in each. Built maps go by id; planned ones show greyed IN PROGRESS.
 const MAP_GROUPS = [
-  { k: 'PRACTICE', maps: ['lot', { id: 'airfield', name: 'AIRFIELD', sub: 'Runway and hangars' }] },
+  { k: 'PRACTICE', maps: ['pg', 'lot', { id: 'airfield', name: 'AIRFIELD', sub: 'Runway and hangars' }] },
   { k: 'EASY', maps: [{ id: 'harbor', name: 'HARBOR YARD', sub: 'Foggy container port' }, 'valley', 'vine'] },   // [vine]
   { k: 'MEDIUM', maps: ['heights', { id: 'coast', name: 'COASTAL CLIFFS', sub: 'Sunset coast road' }] },
   { k: 'HARD', maps: ['redrock', { id: 'city', name: 'NIGHT CITY', sub: 'Downtown at night' }] },
