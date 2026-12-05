@@ -13,6 +13,7 @@ import { usSigns } from './city_signs.js';   // [city2] MUTCD curve warnings, ch
 import { tunnelBars, tunnelLight } from './tunnel_lights.js';   // [tunlights]
 import { roofPlant } from './city_roofs.js';   // [polishU]
 import { streetDetail } from './city_street.js';   // [polishU]
+import { atmosInject } from '../run/atmos.js';   // [cityv2]
 
 const SODIUM = 0xffb060, LED = 0xe4ecff, LAMP = 0xffe2bc;   // street lamps: warm-white LED retrofits (LA), sodium left on the viaduct and in the tunnel
 const SW = 4.6, CURB = 0.15;                                                              // sidewalk width, curb height
@@ -379,7 +380,7 @@ export async function dressCity(level, A) {
       for (const [fa, fb] of [[-0.5, 0], [0.5, 0], [0, 0], [-0.5, 0.5], [0.5, 0.5], [-0.5, 1], [0.5, 1], [0, 1]]) { const x = cx + ux * w * fa - nx * dd * (fb - 0.5), z = cz + uz * w * fa - nz * dd * (fb - 0.5); if (!clearOf(x, z, SW + 0.2)) { ok = false; break; } }
       if (!ok) { d += 6; continue; }
       foot.push({ x: cx, z: cz, w, d: dd + (pick.back ? pick.back[1] : 0) * 2, yaw });
-      if (pick.name === 'PARKING') { parkingDeck(cx, yAt(sMid) + CURB - 0.05, cz, yaw, w, dd, lot); d += w + 0.6; continue; }
+      if (pick.name === 'PARKING') { procFronts.push({ x: cx, y: yAt(sMid) + CURB - 0.05, z: cz, w, d: dd, yaw, seed: lot * 5.3 + 0.21, style: 6 }); d += w + 0.6; continue; }   // [cityv2] the district's parking structure facade (was flat grey boxes)
       if (pick.name === 'PROC') {   // [cityv2] a procedural historic-core block (built by the district with the other facades)
         procFronts.push({ x: cx, y: yAt(sMid) + CURB - 0.05, z: cz, w, d: dd, yaw, seed: lot * 7.7 + side * 3.1 + 0.37 });
         for (let u = -w / 2 + 4.5, k = 0; u < w / 2 - 3; u += 7 + hash(lot + u) * 3, k++) shopFronts.push({ x: (a[0] + b[0]) / 2 + Math.cos(yaw) * u, z: (a[1] + b[1]) / 2 - Math.sin(yaw) * u, y: yAt(sMid) + CURB, yaw, w: 5.5, lot: lot * 13 + k * 2 + (side > 0 ? 1 : 0), s: sMid });
@@ -692,6 +693,18 @@ export async function dressCity(level, A) {
     if (im) im.userData.polishU = backBld.length;
   } glowMesh(level, glows); lampCones(level, cones);
   lampPool(level, spots, 0xffe6c8, 1500, 6, 40, 80, 150);
+  // [cityv2] one fog model for every layer. The game's atmosphere (fog, mist, far fade, sun / lamp visibility) is injected by
+  // the Material prototype's onBeforeCompile; every city material that set its own onBeforeCompile (the facades, the library
+  // buildings' night glass, streets, sidewalks, pads, brick backs...) replaced it, so those fell back to three's plain fog
+  // in a different colour (a pale lavender veil on the buildings and the ground pieces, nothing like the night sky glow the
+  // rest fogs to). Chain the injection back onto them (it is idempotent; each keeps its own program key).
+  { let n = 0; const seen = new Set();
+    level.root.traverse((o) => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; for (const m of ms) {
+      if (!m || seen.has(m) || m.isShaderMaterial || m.isPointsMaterial || m.isSpriteMaterial || m.isLineBasicMaterial || !Object.prototype.hasOwnProperty.call(m, 'onBeforeCompile')) continue;
+      seen.add(m); const prev = m.onBeforeCompile, k0 = m.customProgramCacheKey();
+      m.onBeforeCompile = function (sh, r) { prev.call(this, sh, r); atmosInject(sh); }; m.customProgramCacheKey = () => k0 + '|atm'; m.needsUpdate = true; n++;
+    } });
+    level.cityAtmos = n; }
   level.cityStats = { droppedOnRoad: dropped, objects: nObj, buildings: Object.entries(lists).filter(([k]) => /^bld_|^tower_/.test(k)).reduce((a, [, l]) => a + l.length, 0), sideStreets: SIDE.length, intersections: X.length, boxes: boxes.length, decals: decals.length, lamps: level.lampHeads.length };
 }
 

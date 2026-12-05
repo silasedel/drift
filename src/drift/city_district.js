@@ -279,6 +279,7 @@ export async function dressDistrict(level, A, ctx) {
   const streetsI = [], padsI = [], lotsI = [], grassI = [], gravelI = [], paint = [], curbs = [];
   const fac = [];   // [x, y, z, w, h, d, yaw, style, seed, floorH, bayW, colorHex, lit, shops, cool, baseOff]
   const roofBox = [], tanks = [], heli = [], dots = [];
+  const steel = [], blades = [];   // [cityv2] fire-escape steel ([x, y, z, sx, sy, sz, yaw, roll]), blade signs
   const trees = { city_lime: [], city_oak: [], palm_mex_tall: [] };   // (two broadleaf kinds and one palm: each kind is its own set of draws)
   const tree = (n) => trees[/^palm/.test(n) ? 'palm_mex_tall' : /oak/.test(n) ? 'city_oak' : 'city_lime'];
   const cars = { car_sedan: [], car_suv: [] }, CARS = Object.keys(cars), PAINT = [0x101214, 0xd8d8d6, 0x6a6e72, 0x2a3e64, 0x5a1414, 0x1e2a22, 0xb8b6b0, 0x3a3a3e, 0x8a8478];
@@ -435,25 +436,67 @@ export async function dressDistrict(level, A, ctx) {
     else if (style === 4) trim(x, y + H - 0.15, z, w, 0.32, d, 0.08, seed, palFor(4, seed * 2.9), false);
     else if (style === 1 || style === 3 || style === 6) trim(x, y + H - 0.2, z, w, 0.4, d, 0.06, seed, palFor(1, seed * 2.3), false);
     roofTop(x, y + H, z, w, d, seed, H, style);
+    if (!lowOnly && dr < 260 && (style === 2 || style === 5)) {   // [cityv2] a fire escape / a blade sign on the street front
+      const fyaw = Math.atan2(G.a[0] * outN[0] + G.b[0] * outN[1], G.a[1] * outN[0] + G.b[1] * outN[1]), alongU = Math.abs(outN[1]) > 0.5, fw = alongU ? w : d, fd = alongU ? d : w;
+      if (style === 2 && hash(seed * 31) < 0.6) fireEscape(x, y, z, fyaw, fw, fd, style, FH, bay, gH, Math.floor((H - topM - gH) / FH + 0.02), seed);
+      if (H > 16 && hash(seed * 33) < 0.3) blade(x, y, z, fyaw, fw, fd, gH, H, seed);
+    }
     return H;
   };
   // [cityv2] the route's own street wall: dress_city hands over lots (centre, frontage w, depth d, yaw with the front on +Z) where
   // it used to stand a library motel, gas station or diner (not downtown LA). Here they become the historic core's mid-rises:
   // Beaux-Arts and brick blocks of 3-12 floors, shops on every street floor, cornices, a fire escape on some brick fronts.
-  const procFront = (x, y, z, w, d, yaw, seed) => {
-    const r = hash(seed * 1.37), style = [5, 5, 2, 2, 2, 4, 1, 5, 2, 3][Math.floor(hash(seed * 2.1) * 10)];
-    const floors = style === 4 ? 1 + Math.floor(r * 3) : 3 + Math.floor(r * r * 10), FH = FHof(style, seed), bay = BAYof(style, seed), col = palFor(style, seed);
-    const gH = Math.max(4.4, FH * 1.3), topM = style === 5 ? 2.6 : style === 2 ? 1.8 : 1.1, H = gH + floors * FH + topM, stone = palFor(5, seed * 1.3);
+  const procFront = (x, y, z, w, d, yaw, seed, force = -1) => {
+    const r = hash(seed * 1.37), style = force >= 0 ? force : [5, 5, 2, 2, 2, 4, 1, 5, 2, 3][Math.floor(hash(seed * 2.1) * 10)];
+    const floors = style === 6 ? 4 + Math.floor(r * 2) : style === 4 ? 1 + Math.floor(r * 3) : 3 + Math.floor(r * r * 10), FH = FHof(style, seed), bay = BAYof(style, seed), col = palFor(style, seed);
+    const gH = style === 6 ? 0 : Math.max(4.4, FH * 1.3), topM = style === 5 ? 2.6 : style === 2 ? 1.8 : 1.1, H = gH + floors * FH + topM, stone = palFor(5, seed * 1.3);
     const lit = style === 1 || style === 3 ? 0.18 + hash(seed * 5) * 0.2 : 0.3 + hash(seed * 5) * 0.25;
-    fac.push([x, y, z, w, H, d, yaw, style, seed, FH, bay, col, lit, 1, style === 4 ? 0.35 : 0.2, 0]);
+    fac.push([x, y, z, w, H, d, yaw, style, seed, FH, bay, col, style === 6 ? 1 : lit, style === 6 ? 0 : 1, style === 4 ? 0.35 : 0.2, 0]);
     if (style === 5) { trim(x, y + H - 0.7, z, w, 1.25, d, 0.75, seed, stone, true, yaw); trim(x, y + gH - 0.1, z, w, 0.5, d, 0.2, seed + 1, stone, false, yaw); }
     else if (style === 2) trim(x, y + H - 0.55, z, w, 0.85, d, 0.5, seed, hash(seed * 22) < 0.5 ? stone : 0x5a5450, hash(seed * 23) < 0.6, yaw);
     else trim(x, y + H - 0.15, z, w, 0.32, d, 0.08, seed, palFor(1, seed * 2.9), false, yaw);
     roofTop(x, y + H, z, w, d, seed, H, style, yaw);
     stats.front = (stats.front || 0) + 1;
+    const nFl = Math.floor((H - topM - gH) / FH + 0.02);
+    if (style === 2 && hash(seed * 31) < 0.7) fireEscape(x, y, z, yaw, w, d, style, FH, bay, gH, nFl, seed);
+    if ((style === 5 || style === 2) && H > 16 && hash(seed * 33) < 0.55) blade(x, y, z, yaw, w, d, gH, H, seed);
     return { H, style, FH, gH, bay };
   };
-  for (const f of ctx.procFronts || []) f.out = procFront(f.x, f.y, f.z, f.w, f.d, f.yaw, f.seed);
+  for (const f of ctx.procFronts || []) f.out = procFront(f.x, f.y, f.z, f.w, f.d, f.yaw, f.seed, f.style ?? -1);
+  // [cityv2] a steel fire escape down a brick front (the box's +Z face after yaw): a landing at every floor over two bays,
+  // railings, the stair flights zig-zagging between them, a counterweighted drop ladder over the sidewalk. Matches the
+  // facade shader's grid (corner piers, whole bays) so the landings sit under the windows.
+  function fireEscape(x, y, z, yaw, w, d, style, FH, BW, gH, nFl, seed) {
+    if (nFl < 2) return;
+    const PIER = Math.min(style === 5 ? 1.2 : 0.75, w * 0.08), Wi = w - 2 * PIER, nb = Math.max(1, Math.floor(Wi / BW + 0.5)), bw = Wi / nb; if (nb < 3) return;
+    const k = 1 + Math.floor(hash(seed * 35) * (nb - 2)), uc = -w / 2 + PIER + bw * k, half = Math.min(bw * 0.95, 2.4);
+    const ax = Math.cos(yaw), az = -Math.sin(yaw), nx = Math.sin(yaw), nz = Math.cos(yaw), at = (u, n) => [x + ax * u + nx * (d / 2 + n), z + az * u + nz * (d / 2 + n)];
+    const DEP = 1.15;
+    for (let L = 0; L < nFl; L++) {
+      const fy = y + gH + L * FH + 0.06;
+      let [px, pz] = at(uc, DEP / 2); steel.push([px, fy, pz, 2 * half, 0.07, DEP, yaw, 0]);                       // the landing grate
+      [px, pz] = at(uc, DEP - 0.02); steel.push([px, fy + 1.0, pz, 2 * half, 0.05, 0.05, yaw, 0]); steel.push([px, fy + 0.5, pz, 2 * half, 0.03, 0.03, yaw, 0]);   // top and mid rails
+      for (const sd of [-1, 1]) { [px, pz] = at(uc + sd * (half - 0.02), DEP / 2); steel.push([px, fy + 1.0, pz, 0.05, 0.05, DEP, yaw, 0]); [px, pz] = at(uc + sd * (half - 0.02), DEP - 0.02); steel.push([px, fy + 0.5, pz, 0.05, 1.0, 0.05, yaw, 0]); }
+      for (let q = -half + 0.5; q < half - 0.3; q += 0.9) { [px, pz] = at(uc + q, DEP - 0.02); steel.push([px, fy + 0.5, pz, 0.025, 1.0, 0.025, yaw, 0]); }   // balusters
+      if (L < nFl - 1) {   // the flight up to the next landing, alternating direction
+        const run = 2 * half - 0.7, rise = FH, len = Math.hypot(run, rise), dir = L % 2 ? 1 : -1, ang = Math.atan2(rise, run) * dir;
+        [px, pz] = at(uc, DEP * 0.55); steel.push([px, fy + rise / 2, pz, len, 0.09, 0.62, yaw, ang]);
+        [px, pz] = at(uc, DEP * 0.55 + 0.31); steel.push([px, fy + rise / 2 + 0.85, pz, len, 0.04, 0.04, yaw, ang]);
+      }
+    }
+    const [lx, lz] = at(uc + half - 0.5, DEP - 0.25), ly = y + gH + 0.06;   // the drop ladder, raised: its foot ~3 m over the sidewalk
+    for (const o of [-0.22, 0.22]) steel.push([lx + ax * o, ly - 0.75, lz + az * o, 0.05, 1.5, 0.05, yaw, 0]);
+    for (let r = 0; r < 5; r++) steel.push([lx, ly - 1.4 + r * 0.3, lz, 0.44, 0.03, 0.03, yaw, 0]);
+    stats.escapes = (stats.escapes || 0) + 1;
+  }
+  // [cityv2] Broadway's vertical blade signs: a tall double-faced sign off a corner of the front, hotel or theatre names in
+  // neon letters stacked down it, a chaser-bulb border (canvas atlas, one draw)
+  function blade(x, y, z, yaw, w, d, gH, H, seed) {
+    const ax = Math.cos(yaw), az = -Math.sin(yaw), nx = Math.sin(yaw), nz = Math.cos(yaw), sd = hash(seed * 37) < 0.5 ? -1 : 1;
+    const u = sd * (w / 2 - 1.6), h = Math.min(H - gH - 1.5, 6 + hash(seed * 39) * 6), y0 = y + gH + 0.6;
+    if (h < 4) return;
+    blades.push({ x: x + ax * u + nx * (d / 2 + 0.95), y: y0 + h / 2, z: z + az * u + nz * (d / 2 + 0.95), yaw, h, k: Math.floor(hash(seed * 41) * 8) });
+  }
   // roof plant: AC units and ducts, a stair / lift penthouse, old water tanks on the 1920s blocks, antennas with red lights on
   // the tall ones, a helipad on some towers
   function roofTop(x, y, z, w, d, seed, H, style = -1, yawIn = null) {
@@ -775,6 +818,12 @@ export async function dressDistrict(level, A, ctx) {
     geo.setAttribute('aB', new THREE.InstancedBufferAttribute(aB, 4)); geo.setAttribute('aC', new THREE.InstancedBufferAttribute(aC, 3)); geo.setAttribute('aG', new THREE.InstancedBufferAttribute(aG, 4));
     im.castShadow = false; im.receiveShadow = true; im.frustumCulled = false; im.name = 'city2:buildings' + (far ? '-far' : ''); im.userData.noProbe = far; level.root.add(im);
   }
+  if (steel.length) {   // [cityv2] fire escapes: one instanced draw of black-painted steel
+    const im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0x1a1a1c, roughness: 0.55, metalness: 0.6, envMapIntensity: 0.5 }), steel.length), E3 = new THREE.Euler();
+    steel.forEach((b, i) => { E3.set(0, b[6], b[7], 'YXZ'); M4.compose(V3.set(b[0], b[1], b[2]), Q.setFromEuler(E3), S3.set(b[3], b[4], b[5])); im.setMatrixAt(i, M4); });
+    im.frustumCulled = false; im.name = 'city2:fire_escapes'; im.userData.noProbe = true; level.root.add(im);
+  }
+  if (blades.length && typeof document !== 'undefined') bladeSigns(level, blades);
   if (roofBox.length) {
     const im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ roughness: 0.8, metalness: 0.2, envMapIntensity: 0.4 }), roofBox.length);
     roofBox.forEach((b, i) => { M4.compose(V3.set(b[0], b[1], b[2]), Q.setFromAxisAngle(UP, b[6]), S3.set(b[3], b[4], b[5])); im.setMatrixAt(i, M4); im.setColorAt(i, COL.set(b[7])); });
@@ -904,4 +953,39 @@ function mergeGeos(list) {
   const pos = [], nrm = [], idx = []; let base = 0;
   for (const g of list) { const p = g.attributes.position.array, n = g.attributes.normal.array; for (let i = 0; i < p.length; i++) { pos.push(p[i]); nrm.push(n[i]); } const ix = g.index ? g.index.array : [...Array(p.length / 3).keys()]; for (const i of ix) idx.push(i + base); base += p.length / 3; }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3)); g.setIndex(idx); return g;
+}
+
+// [cityv2] the blade signs' geometry and atlas: 8 vertical names (hotels and made-up theatres), letters in neon tubes down a
+// dark enamel panel inside a border of chaser bulbs; both faces of every sign in one merged mesh, the frames dark steel
+const BLADES = [['HOTEL', '#ff3a2a'], ['BIJOU', '#ffd23a'], ['CAMEO', '#40e0ff'], ['LYRIC', '#ff4fd8'], ['VOGUE', '#ffffff'], ['HOTEL', '#7dff6a'], ['MONARCH', '#ffb030'], ['EMBASSY', '#ff3a2a']];
+function bladeSigns(level, list) {
+  const CW = 128, CH = 1024, c = document.createElement('canvas'); c.width = CW * BLADES.length; c.height = CH; const g = c.getContext('2d');
+  BLADES.forEach(([name, col], i) => {
+    const x0 = i * CW; g.fillStyle = '#120a08'; g.fillRect(x0, 0, CW, CH); g.strokeStyle = '#3a2418'; g.lineWidth = 6; g.strokeRect(x0 + 8, 8, CW - 16, CH - 16);
+    for (let y = 24; y < CH - 16; y += 26) for (const bx of [x0 + 18, x0 + CW - 18]) { g.fillStyle = '#ffe6a0'; g.shadowColor = '#ffb040'; g.shadowBlur = 8; g.beginPath(); g.arc(bx, y, 5, 0, Math.PI * 2); g.fill(); }
+    g.shadowBlur = 0; const n = name.length, step = (CH - 120) / n, fs = Math.min(96, step * 0.82);
+    g.font = `900 ${fs}px "Arial Black", Impact, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    for (let k = 0; k < n; k++) { const cy = 60 + step * (k + 0.5); g.strokeStyle = col; g.shadowColor = col; g.shadowBlur = 18; g.lineWidth = 7; g.strokeText(name[k], x0 + CW / 2, cy); g.shadowBlur = 0; g.lineWidth = 2.5; g.strokeStyle = 'rgba(255,255,255,0.9)'; g.strokeText(name[k], x0 + CW / 2, cy); }
+  });
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+  const pos = [], uv = [], idx = [], ep = [], ei = [];
+  const slab = (pts) => { const k = ep.length / 3; for (const p of pts) ep.push(...p); for (const [a, b, c2, d] of [[0, 2, 4, 6], [1, 7, 5, 3], [0, 1, 3, 2], [4, 5, 7, 6], [2, 3, 5, 4], [6, 7, 1, 0]]) ei.push(k + a, k + b, k + c2, k + a, k + c2, k + d); };
+  for (const b of list) {
+    const ax = Math.cos(b.yaw), az = -Math.sin(b.yaw), nx = Math.sin(b.yaw), nz = Math.cos(b.yaw), W = 1.3, T = 0.22, u0 = b.k / BLADES.length, u1 = (b.k + 1) / BLADES.length;
+    // the sign stands out from the wall along the front's normal (n); its two faces look along the street (+-a)
+    const P = (dn, dy, da) => [b.x + nx * dn + ax * da, b.y + dy, b.z + nz * dn + az * da];
+    for (const sd of [-1, 1]) {
+      const k = pos.length / 3, q = sd > 0 ? [P(-W / 2, -b.h / 2, T / 2), P(W / 2, -b.h / 2, T / 2), P(W / 2, b.h / 2, T / 2), P(-W / 2, b.h / 2, T / 2)] : [P(W / 2, -b.h / 2, -T / 2), P(-W / 2, -b.h / 2, -T / 2), P(-W / 2, b.h / 2, -T / 2), P(W / 2, b.h / 2, -T / 2)];
+      for (const p of q) pos.push(...p); uv.push(u0, 0, u1, 0, u1, 1, u0, 1); idx.push(k, k + 1, k + 2, k, k + 2, k + 3);
+    }
+    const box = (n0, n1, y0, y1, a) => slab([P(n0, y0, -a), P(n0, y0, a), P(n1, y0, -a), P(n1, y0, a), P(n1, y1, -a), P(n1, y1, a), P(n0, y1, -a), P(n0, y1, a)]);
+    box(-W / 2 - 0.06, W / 2 + 0.06, -b.h / 2 - 0.12, b.h / 2 + 0.12, T * 0.47);                 // the sign's steel case
+    for (const yy of [b.h * 0.32, -b.h * 0.32]) box(-W / 2 - 0.95, -W / 2, yy - 0.06, yy + 0.06, 0.05);   // two struts back to the wall
+  }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx);
+  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(2.2, 2.2, 2.2), toneMapped: false, fog: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
+  m.name = 'city2:blades'; m.frustumCulled = false; m.renderOrder = 3; level.root.add(m);
+  const eg = new THREE.BufferGeometry(); eg.setAttribute('position', new THREE.Float32BufferAttribute(ep, 3)); eg.setIndex(ei); eg.computeVertexNormals();
+  const em = new THREE.Mesh(eg, new THREE.MeshStandardMaterial({ color: 0x18120e, roughness: 0.6, metalness: 0.5, side: THREE.DoubleSide })); em.name = 'city2:blade_frames'; em.frustumCulled = false; level.root.add(em);
+  level.cityBlades = list.length; level.cityBladeList = list;
 }
