@@ -179,22 +179,18 @@ export async function dressExtras(level, A) {
     const s = v.hintS;
     // the Staircase: consecutive switchbacks drifted through their apex in one unbroken chain pay a rising combo, each tier as
     // it is reached; an apex counts once per run (new ground only: backing up or a reset never pays it again)
+    st.t = (st.t || 0) + H; if (sc.drifting) st.driftT = st.t; else if (st.driftT === undefined) st.driftT = -1e9;
     if (stairApex.length >= 2) {
       while (st.stairNext < stairApex.length && s > stairApex[st.stairNext]) {
         const k = st.stairNext++; if (k < st.stairDone) continue; st.stairDone = k + 1;
         if (s - stairApex[k] > 30) { st.stairN = 0; continue; }   // (a jump past it, a respawn ahead: not driven)
-        if (sc.drifting && sc.chain > 0) st.stairN++; else st.stairN = 0;
+        if (st.t - st.driftT < 0.5) st.stairN++; else st.stairN = 0;   // drifted through it (within half a second of the apex)
         const T = STAIR_TIERS[st.stairN]; if (T) { sc.score += T[1]; sc.push(`${T[0]} +${T[1].toLocaleString('en-US')}`, 'bank'); }
       }
-      if (st.stairN > 0 && sc.chain === 0 && !sc.drifting) st.stairN = 0;   // the chain broke between hairpins
+      if (st.stairN > 0 && stairApex[st.stairNext] !== undefined && s > stairApex[st.stairNext] - 5 && st.t - st.driftT > 3.5) st.stairN = 0;   // the link window: the legs between them are ~3 s, longer than the scoring's 1 s bank, so the combo holds across them; straight-lined through one (no drift for 3.5 s into its apex) it breaks
       if (s < stairApex[0] - 60) st.stairNext = 0;
     }
-    // DAM DRIFT: most of the crest in a drift
-    if (dam) {
-      if (s > dam.s0 && s < dam.s1) { st.damIn += H; if (sc.drifting) st.damDrift += H; }
-      else if (s >= dam.s1 && !st.damDone && st.damIn > 1.5) { st.damDone = true; if (st.damDrift / st.damIn > 0.7) { sc.score += 1500; sc.push('DAM DRIFT +1,500', 'bank'); } }
-      else if (s < dam.s0 - 20) { st.damIn = 0; st.damDrift = 0; st.damDone = false; }
-    }
+    // (DAM DRIFT is scoring.js's x2 on the 'dam' tag now; game.js sets extrasState.damDone)
     // LOOP BRIDGE: both turns of the loop in a drift (most of the way), without touching the rails
     if (loopR) {
       const imp = v.lastImpact || 0;
