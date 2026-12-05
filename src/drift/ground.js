@@ -177,8 +177,8 @@ LAYERS.highland = LAYERS.valley; REAL_PAL.highland = REAL_PAL.valley;
 // Skyreach Valley: jointed granite with moss and grass in its joints on the walls (Poly Haven aerial_rocks_02; was the pale,
 // even grey cliff photo that read as a flat sheet in the sunset), angular grey talus below (gray_rocks), and the Highland
 // pass's feathered, slope-streaked patch edges between meadow, bare earth and leaf litter
-GROUND.valley = { ...GROUND.valley, sets: ['vl_cliff', 'vl_scree', 'grass', 'verge', 'gravel_pale', 'forest_floor'], tile: [8.5, 3.0, 2.6, 3.4, 2.2, 3.0],
-  tint: [[0.96, 0.95, 0.9], [0.92, 0.9, 0.86], ...GROUND.valley.tint.slice(2)], feather: true, normal: 1.25 };
+GROUND.valley = { ...GROUND.valley, sets: ['vl_cliff', 'vl_scree', 'grass', 'verge', 'gravel_pale', 'forest_floor'], tile: [8.5, 4.4, 2.6, 3.4, 2.2, 3.0],
+  tint: [[0.96, 0.95, 0.9], [0.92, 0.9, 0.86], ...GROUND.valley.tint.slice(2)], feather: true, normal: 1.5, rockVar: true };   // [polishN] pass 2: deeper relief in the walls (1.25 -> 1.5), Glacier Pass's tone drift, beds and seeps on the faces
 // Glacier Pass: the snow cover keeps its clean albedo but carries the relief of a real wind-packed snow scan (gp_snow: Poly Haven
 // snow_02 normal / height; the generated set read as a flat white sheet in the low sun), a step more normal detail overall
 GROUND.heights = { ...GROUND.heights, sets: ['rock', 'scree', 'grass_dry', 'verge', 'snow_dirty', 'gp_snow'], tile: [7.5, 3.2, 2.8, 3.4, 3.2, 3.6], normal: 1.4 };

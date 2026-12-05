@@ -192,7 +192,7 @@ export function tideLine(mat, seaY) {
 export function surfFoam(level, list, seaY) {
   if (!list.length) return null;
   const g = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
-  const m = new THREE.MeshStandardMaterial({ color: 0xf4f1ea, roughness: 0.85, metalness: 0, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });
+  const m = new THREE.MeshStandardMaterial({ color: 0xe8e9e4, roughness: 0.85, metalness: 0, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });
   const U = { uT: { value: 0 } };
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uT = U.uT;
@@ -208,14 +208,16 @@ export function surfFoam(level, list, seaY) {
         vec2 fw = vFw.xz + vec2(sin(uT * 0.3 + vFw.z * 0.2), cos(uT * 0.27 + vFw.x * 0.2)) * 0.6;
         float n1 = fN(fw * 0.35 + uT * 0.05), n2 = fN(fw * 1.4 - uT * 0.11), n3 = fN(fw * 4.2 + uT * 0.21), n4 = fN(fw * 9.0 - uT * 0.3);
         float lace = smoothstep(0.42, 0.62, n2 * 0.5 + n3 * 0.35 + n4 * 0.15);          // foam is lace and streaks, never a solid sheet
-        float hug = 1.0 - smoothstep(0.85, 1.05 + 0.2 * sw + 0.25 * n1, fr);
-        float wash = (1.0 - smoothstep(1.0, 1.7 + 0.35 * sw, fr)) * smoothstep(0.5, 0.75, n1 * 0.5 + n2 * 0.5);
-        float ring = smoothstep(0.7, 0.95, sin(fr * 7.0 - uT * 1.4 + n1 * 5.0) * 0.5 + 0.5) * (1.0 - smoothstep(1.0, 1.9, fr)) * 0.45;
-        float fa = clamp(hug * mix(0.35, 1.0, lace) + (wash * 0.6 + ring) * lace, 0.0, 1.0);
-        fa *= 1.0 - smoothstep(1.7, 2.15, fr);
-        diffuseColor.a *= fa * 0.8;`);
+        // [polishN] a band at the rock's waterline (nothing inside it: where a footprint is rounder than its rock the old
+        // solid hug read from the cliff road as a flat white disc), streaky marbled foam outside it, all of it thinner
+        float hug = (1.0 - smoothstep(0.92, 1.02 + 0.14 * sw + 0.16 * n1, fr)) * smoothstep(0.5, 0.82, fr + 0.12 * n2);
+        float wash = (1.0 - smoothstep(1.0, 1.6 + 0.3 * sw, fr)) * smoothstep(0.55, 0.8, n1 * 0.5 + n2 * 0.5);
+        float ring = smoothstep(0.72, 0.95, sin(fr * 7.0 - uT * 1.4 + n1 * 5.0) * 0.5 + 0.5) * (1.0 - smoothstep(1.0, 1.8, fr)) * 0.35;
+        float fa = clamp(hug * mix(0.2, 1.0, lace) + (wash * 0.4 + ring) * lace, 0.0, 1.0);
+        fa *= 1.0 - smoothstep(1.6, 2.1, fr);
+        diffuseColor.a *= fa * 0.55;`);
   };
-  m.customProgramCacheKey = () => 'coastfoam-v1';
+  m.customProgramCacheKey = () => 'coastfoam-v2';
   const im = new THREE.InstancedMesh(g, m, list.length), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), P = new THREE.Vector3();
   list.forEach(([x, z, r], i) => { M.compose(P.set(x, seaY + 0.06, z), Q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), i * 1.7), S.setScalar(r * 4.4)); im.setMatrixAt(i, M); });
   im.renderOrder = 2; im.frustumCulled = false; im.castShadow = false; im.receiveShadow = true; im.name = 'coast:surf';
