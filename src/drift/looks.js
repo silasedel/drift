@@ -263,7 +263,8 @@ for (const k in SHADE) if (LOOKS[k]) Object.assign(LOOKS[k], SHADE[k]);
 // specular too, dress_kit.js), a few puddles in the low spots.
 const POLISH = {
   harbor: { fogDensity: 0.002, fogFalloff: 0.05, mist: 0.009, mistFall: 0.12, mistMax: 0.92, hazeNoise: 0.85, hazeNoiseScale: 34, roadWet: 0.045 },
-  city: { roadWet: 0.045, roadGloss: 0.5 },   // (roadWet stays under 0.05: above it the tires throw spray and less smoke, fx/driftfx.js)
+  city: { roadWet: 0.045, roadGloss: 0.5, shadowMinSize: 2048 },
+  lot: { shadowMinSize: 2048 },   // [polishU] perf: no moonlight shadow map on low / medium (the floods and lamps carry these maps; AO keeps the contact shade)   // (roadWet stays under 0.05: above it the tires throw spray and less smoke, fx/driftfx.js)
 };
 for (const k in POLISH) if (LOOKS[k]) Object.assign(LOOKS[k], POLISH[k]);
 // [highland] Highland Pass: a moody autumn afternoon in the West Highlands. A heavy slate cloud deck torn open round the sun

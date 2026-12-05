@@ -139,6 +139,22 @@ const GLOW_FS = /* glsl */`
   void main(){ float r2 = dot(vUv, vUv); if (r2 >= 1.0) discard; float v = exp(-r2 * 9.0) + 0.12 * exp(-r2 * 2.5) * (1.0 - r2); gl_FragColor = vec4(vCol * v, 1.0); }`;
 const BIAS = new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
 
+// [polishU] Vertex clustering for the car's shadow caster: positions snapped to a `cell` grid share one vertex, triangles that
+// collapse are dropped. The merged caster was ~157k triangles (the visual mesh) and drawn into every shadow map every frame
+// (The Lot: 405k caster triangles a frame); at a shadow-map texel of ~4 cm the clustered silhouette is the same.
+function clusterCaster(pos, idx, cell) {
+  const n = pos.length / 3, remap = new Int32Array(n), cells = new Map(), out = [];
+  for (let i = 0; i < n; i++) {
+    const qx = Math.round(pos[i * 3] / cell), qy = Math.round(pos[i * 3 + 1] / cell), qz = Math.round(pos[i * 3 + 2] / cell);
+    const key = ((qx + 1024) * 2048 + (qy + 1024)) * 2048 + (qz + 1024);
+    let k = cells.get(key); if (k === undefined) { k = out.length / 3; cells.set(key, k); out.push(qx * cell, qy * cell, qz * cell); } remap[i] = k;
+  }
+  const I = []; for (let t = 0; t < idx.length; t += 3) { const a = remap[idx[t]], b = remap[idx[t + 1]], c = remap[idx[t + 2]]; if (a !== b && b !== c && a !== c) I.push(a, b, c); }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(out, 3));
+  geo.setIndex(out.length / 3 > 65535 ? new THREE.Uint32BufferAttribute(I, 1) : new THREE.Uint16BufferAttribute(I, 1)); geo.computeBoundingSphere();
+  geo.userData.clustered = [idx.length / 3, I.length / 3];
+  return geo;
+}
 export class Reflections {
   constructor(renderer, level) {
     this.renderer = renderer; this.gl = renderer.gl; this.level = level; this.scene = level.scene;
@@ -222,7 +238,7 @@ export class Reflections {
           pos[pv * 3] = (e[0] * x + e[4] * y + e[8] * z + e[12]) * w; pos[pv * 3 + 1] = (e[1] * x + e[5] * y + e[9] * z + e[13]) * w; pos[pv * 3 + 2] = (e[2] * x + e[6] * y + e[10] * z + e[14]) * w; } }
         if (g.index) { const I = g.index.array; for (let i = 0; i < g.index.count; i++) idx[pi++] = base + I[i]; } else for (let i = 0; i < P.count; i++) idx[pi++] = base + i;
       }
-      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setIndex(new THREE.BufferAttribute(idx, 1)); geo.computeBoundingSphere();
+      const geo = clusterCaster(pos, idx, node === body ? 0.035 : 0.02);   // [polishU] vertex-clustered (a shadow-map texel is ~4 cm)
       const mesh = new THREE.Mesh(geo, Reflections.casterMat || (Reflections.casterMat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, shadowSide: THREE.BackSide })));   // [shadow] the far side of the body goes into the map: the lit panels never shadow themselves (the cross-hatched acne on doors grazing the sun)
       mesh.name = 'CarShadowCaster'; mesh.castShadow = true; mesh.receiveShadow = false; mesh.layers.set(CASTER_LAYER); mesh.raycast = () => {};
       for (const o of parts) o.castShadow = false;

@@ -47,7 +47,10 @@ try {
     if (flag('cost')) {   // [polishU] GPU ms per scene group (hidden one at a time) and the heaviest meshes
       const G = { lot: { set: 'LotSet', skyline: 'far:skyline', tires: 'tires|tyre|Rubber', wear: 'wear:', glow: 'Halo|Glow|halo|glow', terrain: 'errain', road: 'Road|road', car: 'body_|CarShadow|wheel|tire_', beams: 'lampBeam', inst: '^inst' },
         city: { bld: 'city:bld_|city:tower_', district: 'city2:', roofs: 'roofplant|roofmembrane|backs', trees: 'palm|oak|lime', cones: 'lampCones|lightpools', lampArm: 'lamp_arm', props: 'city:(st_|fu_|sg_|car_)|kit:', terrain: 'errain', road: 'Road|road', beams: 'lampBeam', glow: 'Halo|Glow|halo|glow', tunnel: 'tun' } }[mapId] || {};
-      const r = await p.evaluate(async (groups) => { const C = await import('/dev/polishu_cost.js'); return { c: await C.cost({ groups }), h: C.heavy(25) }; }, G);
+      const X = { terrainMesh: "const L = []; g.scene.traverse((o) => { if (o.isMesh && o.visible && o.material && o.material.customProgramCacheKey && /terrain/.test(o.material.customProgramCacheKey())) { o.visible = false; L.push(o); } }); return () => L.forEach((o) => { o.visible = true; });",
+        pool: "const K = await import('/src/drift/dress_kit.js'); const v = K.POOL.on.value; K.POOL.on.value = 0; return () => { K.POOL.on.value = v; };",
+        lights: "const L = []; g.scene.traverse((o) => { if ((o.isPointLight || o.isSpotLight) && o.intensity > 0) { L.push([o, o.intensity]); o.intensity = 0; } }); return () => L.forEach(([o, i]) => { o.intensity = i; });" };
+      const r = await p.evaluate(async ([groups, extra]) => { const C = await import('/dev/polishu_cost.js'); return { c: await C.cost({ groups, extra }), h: C.heavy(25) }; }, [G, X]);
       console.log('COST', mapId, JSON.stringify(r.c)); for (const l of r.h) console.log('HEAVY', mapId, l);
     }
     console.log('ERRORS', errs.length); errs.slice(0, 8).forEach((e) => console.log('  ', e));

@@ -73,6 +73,6 @@ export async function shoot(id, names) {
   W = (await import('/dev/wave.js')).W; await W.ready(); const g = window.__game; g.muted = true; W.play();
   const set = V[id] || {}, img = {}, info = {};
   for (const k of names || Object.keys(set)) { if (!set[k]) continue; try { img[k] = set[k](); } catch (e) { info[k] = String(e).slice(0, 200); } }
-  info.len = Math.round(g.level.road.sFinish - g.level.road.sStart); for (const k of ['cityRoofs', 'harborWear', 'airfieldAge', 'lotWear', 'harborYard']) if (g.level[k]) info[k] = g.level[k]; info.q = g.renderer.qualityName;
+  info.len = Math.round(g.level.road.sFinish - g.level.road.sStart); for (const k of ['cityRoofs', 'harborWear', 'airfieldAge', 'lotWear', 'harborYard', 'cityStreet']) if (g.level[k]) info[k] = g.level[k]; info.q = g.renderer.qualityName;
   return { img, info };
 }
