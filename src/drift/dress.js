@@ -9,7 +9,7 @@ import { crownOf } from '../run/scatter.js';
 import { dressLot } from './dress_lot.js';
 import { dressRing } from './dress_ring.js';
 import { dressCircuit } from './dress_circuit.js';
-import { dressOutback } from './dress_outback.js';   // [outback]
+import { dressOutback, outbackAvoid } from './dress_outback.js';   // [outback]
 import { dressHarbor } from './dress_harbor.js';
 import { dressAirfield } from './dress_airfield.js';
 import { dressCity } from './dress_city.js';
@@ -79,7 +79,13 @@ NATURE.cota = { ...NATURE.circuit, forest: { ...NATURE.circuit.forest, base: 0.0
 // [td] Airfield: dry grass all round the pad, nothing on it (the pad is 108 m either side of the centre line), almost no trees
 NATURE.airfield = { ...NATURE.cota, stands: NATURE.circuit.stands, leafTint: null, forest: { ...NATURE.circuit.forest, base: 0.04, mask: 0.85 }, keepOut: 178, bushClear: 172, noInfield: false, bush: { ...NATURE.circuit.bush, rate: 0.2 }, grass: { ...NATURE.circuit.grass, tint: [1.3, 1.08, 0.55], dry: [1.35, 1.12, 0.6], field: 0.6, band: 60, minClear: 112 } };
 // [outback] Mount Koora: dry open woodland of gum trees on the mountain, golden grass, red earth
-NATURE.outback = { ...NATURE.cota, noInfield: false, keepOut: 14, bushClear: 10 };
+NATURE.outback = { ...NATURE.cota, noInfield: false, keepOut: 13, bushClear: 9, avoid: outbackAvoid,
+  // three gum forms (procedural, bl_gum_trees.py): ghost gums and mallee on the upper slopes, broad red gums low down and in the hollows
+  stands: [[-0.25, [['gum_b', 2.5], ['gum_a', 1]]], [0.3, [['gum_a', 3], ['gum_c', 1.6], ['gum_b', 1]]], [9, [['gum_c', 2.6], ['gum_a', 1.4]]]],
+  standJitter: 0.35, spacing: { gum_a: 4.2, gum_b: 6.0, gum_c: 3.2 }, heavyAt: 4000, leafTint: { gum_a: [0.92, 0.95, 0.92], gum_b: [0.86, 0.9, 0.84], gum_c: [0.94, 0.96, 0.9] },
+  forest: { base: 0.022, mask: 0.42, near: 0.03, farT: 620, minNy: 0.62, steepNy: 0.48 },
+  bush: { ...NATURE.circuit.bush, rate: 0.35, tints: [[0.78, 0.8, 0.66], [0.9, 0.84, 0.62], [0.7, 0.74, 0.62], [1.0, 0.86, 0.6]], dry: 0.6, fern: 0 },   // saltbush grey-green and dry scrub
+  grass: { ...NATURE.circuit.grass, tint: [1.34, 1.1, 0.6], dry: [1.4, 1.16, 0.66], field: 0.5, band: 34 } };
 // [isl] Coastal Cliffs: open dry grassland on the cliff top, wind-shaped live oaks in groves, coyote brush, lichen-grey boulders.
 // [cc] Big Sur / PCH: the hillside above the road is coastal sage scrub (grey-green and olive bushes in drifts over golden
 // grass), Mexican fan palms in loose groves (dress_coast.js adds the roadside ones and those round the houses), a few dark live oaks

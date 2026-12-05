@@ -4141,6 +4141,114 @@
    "kb": 1172,
    "credit": "periphery pack (periphery_sketchfab.glb, c20ot; owner names and emblems painted out) (user download, licensed by the user)",
    "origin": "ground-centre"
+  },
+  {
+   "name": "gum_a",
+   "size": [
+    12.91,
+    17.4,
+    9.39
+   ],
+   "tris": 2794,
+   "tags": [
+    "outback",
+    "tree"
+   ],
+   "kb": 1991,
+   "credit": "gum tree, ghost gum form (procedural: tools/env/scripts/bl_gum_trees.py; bark: Poly Haven bark_bluegum (CC0), recoloured; leaves painted (build_outback_tex.py))",
+   "note": "leaf cards: material leaves, alpha-tested"
+  },
+  {
+   "name": "gum_b",
+   "size": [
+    13.94,
+    11.3,
+    14.93
+   ],
+   "tris": 3420,
+   "tags": [
+    "outback",
+    "tree"
+   ],
+   "kb": 2026,
+   "credit": "gum tree, river red gum form (procedural: bl_gum_trees.py; bark: Poly Haven bark_bluegum (CC0), recoloured; leaves painted (build_outback_tex.py))",
+   "note": "leaf cards: material leaves, alpha-tested"
+  },
+  {
+   "name": "gum_c",
+   "size": [
+    7.48,
+    9.28,
+    7.09
+   ],
+   "tris": 2556,
+   "tags": [
+    "outback",
+    "tree"
+   ],
+   "kb": 1975,
+   "credit": "gum tree, multi-stem mallee form (procedural: bl_gum_trees.py; bark: Poly Haven bark_bluegum (CC0), recoloured; leaves painted (build_outback_tex.py))",
+   "note": "leaf cards: material leaves, alpha-tested"
+  },
+  {
+   "name": "koora_boulder",
+   "size": [
+    2.52,
+    1.9,
+    2.49
+   ],
+   "tris": 2399,
+   "tags": [
+    "outback",
+    "rock"
+   ],
+   "kb": 524,
+   "credit": "namaqualand_boulder_04 - Poly Haven (CC0), decimated (bl_outback_rocks.py)"
+  },
+  {
+   "name": "koora_slab",
+   "size": [
+    2.51,
+    0.88,
+    1.24
+   ],
+   "tris": 1598,
+   "tags": [
+    "outback",
+    "rock"
+   ],
+   "kb": 622,
+   "credit": "namaqualand_boulder_02 - Poly Haven (CC0), decimated (bl_outback_rocks.py)"
+  },
+  {
+   "name": "koora_outcrop",
+   "size": [
+    20.21,
+    7.19,
+    6.61
+   ],
+   "tris": 6999,
+   "tags": [
+    "outback",
+    "rock"
+   ],
+   "kb": 732,
+   "credit": "namaqualand_cliff_02 - Poly Haven (CC0), decimated (bl_outback_rocks.py)"
+  },
+  {
+   "name": "koora_log",
+   "size": [
+    4.04,
+    1.05,
+    1.03
+   ],
+   "tris": 1500,
+   "tags": [
+    "outback",
+    "rock"
+   ],
+   "kb": 645,
+   "credit": "dead_tree_trunk_02 - Poly Haven (CC0), decimated (bl_outback_rocks.py)"
   }
  ],
  "credits": [

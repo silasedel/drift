@@ -39,10 +39,10 @@ export function makeOutback(MAPS) {
     id: 'outback', name: 'MOUNT KOORA CIRCUIT', sub: 'Australian mountain circuit', difficulty: 'CIRCUIT', song: 'hub', loop: true, like: 'circuit', audioLike: 'circuit', backdrop: 'none',
     env: { ...MAPS.valley.env },
     biome: { ...MAPS.valley.biome, warp: 0, floorBump: 0, wallRough: 2, mtnAmp: 0, rimFar: 0, terraceH: 0,
-      // [outback] the mountainside: up the slope is +z (the top section lies north of the pit straight); the summit ridge saturates
-      // ~95 m above the top, the plain below the pit straight is a soft floor 6 m under it (floor), flat to the horizon (edgeY)
-      side: { up: [0, 1], rise: 0.42, fall: 0.06, crest: 95, floor: 34, cut: 0.62, fill: 0.55, shoulder: 9, detail: 9, spur: 0, edge: 380, edgeY: 34, benchFly: true, blur: 40 } },
-    terrain: { cell: 1, margin: 420, fieldR: 520, smoothFar: 1 }, shadowExtent: 75, riverSide: -1,
+      // [outback] the mountainside: up the slope is -z (the top section lies on that side of the pit straight; the loop's infield); the summit ridge saturates
+      // ~95 m above the top, the face below the top falls away (fall), the plain below the pit straight is a soft floor 6 m under it (floor), flat to the horizon (edgeY)
+      side: { up: [0, -1], rise: 0.5, fall: 0.45, crest: 150, floor: 34, cut: 0.62, fill: 0.55, shoulder: 9, detail: 9, spur: 0, edge: 320, edgeY: 34, benchFly: true, blur: 40 } },
+    terrain: { cell: 1, margin: 600, fieldR: 620, smoothFar: 1 }, shadowExtent: 75, riverSide: -1,
     road: { barrier: 'circuit', railOffset: OUTBACK_RUNOFF, railOffAt, shoulder: 'grass', centre: 'none', kerbs: true, startOffset: 60, kerbWidth: [1.6, 2.1], gridSlots: 20, cornerMaxR: 200,
       tex: { asphalt: 'asphalt', concrete: 'concrete' } },
     track: { stats: { km: 5.8, corners: 20 }, loop: true, ds: 2, smooth: 14, overlap: 160, start: { x: 0, z: 0, y: 40, heading: 90 },

@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { dressCircuit } from './dress_circuit.js';
 import { outbackTop } from './maps_outback.js';
+import { farMountains } from './far_scenery.js';
 
 const cv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; };
 
@@ -30,9 +31,49 @@ function boards() {
   ];
 }
 
+// planting keep-out (dress.js NATURE.outback.avoid): the pit straight's paddock, pit building and grandstand (both sides, 95 m
+// out, 380 m either side of the line) stay clear of trees, bushes and long grass
+const _q = {};
+export function outbackAvoid(level, x, z) {
+  const tr = level.track, r = level.road; if (!r) return false;
+  const q = tr.project(x, z, -1, _q); if (q.d > 95) return false;
+  const L = tr.lapLength, d = ((((q.s - r.sLine) % L) + L) % L), dd = Math.min(d, L - d);
+  return dd < 380;
+}
+
 export async function dressOutback(level, A, put, at, rng, ctx = {}) {
-  const tr = level.track, top = (s) => outbackTop(s, tr) > 0.02;
+  const tr = level.track, T = level.terrain, top = (s) => outbackTop(s, tr) > 0.02, clearance = ctx.clearance || (() => Infinity), railOff = ctx.railOff ?? 6;
   const stats = await dressCircuit(level, A, put, at, rng, { ...ctx, banners: boards(), skip: top });
-  level.natOutback = { circuit: stats };
-  return level.natOutback;
+  const out = level.natOutback = { circuit: stats, outcrops: 0, boulders: 0, logs: 0 };
+  // ---- the plain to the horizon, low worn ranges far out (flat-topped, red-ochre, blue with distance), a clear view south
+  out.far = farMountains(level, { r1: 16000, inner: 0.95, foot: 4, peak: 420, tree: 1e5, snow: 1e9, air: 5200, airMax: 0.8, mistTop: 40, seed: 7.1,
+    forest: 0x6e5a3c, forest2: 0x7d6a44, meadow: 0x8c7448, rock: 0x7a4632, rock2: 0x5e3a2c, clear: [[0.9, 2.3, 0.85]] });
+  // ---- sandstone: jointed outcrops on the steep ground of the mountain (the scanned 20 m stack, laid along the contour and
+  // sunk into the slope), boulder fields below them, slabs; fallen gum limbs on the gentler ground. All beyond the barriers.
+  const n = new THREE.Vector3(), b = tr.bounds, ox = b.minX - 300, oz = b.minZ - 300, sx = b.maxX - b.minX + 600, sz = b.maxZ - b.minZ + 600;
+  const SAND = [1.18, 0.86, 0.66], spots = [], _p = {}, sOf = (x, z) => tr.project(x, z, -1, _p).s;   // scatter chunk: the nearest point of the course
+  for (let k = 0; k < 9000 && out.outcrops < 70; k++) {
+    const x = ox + rng.next() * sx, z = oz + rng.next() * sz; T.normal(x, z, n, 6);
+    if (n.y > 0.86 || n.y < 0.5 || clearance(x, z, 60) < railOff + 9) continue;
+    const y = T.height(x, z); if (y < 70) continue;
+    const yaw = Math.atan2(n.x, n.z) + Math.PI / 2 + (rng.next() - 0.5) * 0.5, sc = 0.55 + rng.next() * 0.7;
+    if (spots.some((p) => Math.hypot(p.x - x, p.z - z) < 26 * sc + 10)) continue;
+    if (await put('koora_outcrop', sOf(x, z), x, z, yaw, sc, { y, sink: 1.6 * sc + 0.8, rgb: SAND, tint: 0.85 + rng.next() * 0.25, range: 1e7, back: 1e7, sy: 0.8 + rng.next() * 0.5, clear: railOff + 6 })) { spots.push({ x, z }); out.outcrops++; }
+  }
+  for (const p of spots) for (let j = 0; j < 7; j++) {                                                             // rubble and boulders below each outcrop
+    const a = rng.next() * 6.283, d = 8 + rng.next() * 26, x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d; T.normal(x, z, n, 3); if (n.y < 0.6) continue;
+    const big = rng.next() < 0.45, sc = big ? 0.7 + rng.next() * 1.1 : 0.6 + rng.next() * 0.9;
+    if (await put(big ? 'koora_boulder' : 'koora_slab', sOf(x, z), x, z, rng.next() * 6.283, sc, { sink: 0.3 * sc, rgb: SAND, tint: 0.8 + rng.next() * 0.3, range: 900, clear: railOff + 2 })) out.boulders++;
+  }
+  for (let k = 0; k < 4000 && out.boulders < 420; k++) {                                                            // loose boulders over the slopes and the plain
+    const x = ox + rng.next() * sx, z = oz + rng.next() * sz; T.normal(x, z, n, 3); if (n.y < 0.7 || rng.next() < 0.4) continue;
+    const sc = 0.4 + rng.next() * 0.9;
+    if (await put(rng.next() < 0.5 ? 'koora_boulder' : 'koora_slab', sOf(x, z), x, z, rng.next() * 6.283, sc, { sink: 0.3 * sc, rgb: SAND, tint: 0.75 + rng.next() * 0.3, range: 700, clear: railOff + 2.5 })) out.boulders++;
+  }
+  for (let k = 0; k < 3000 && out.logs < 90; k++) {                                                                // fallen gum limbs, bleached
+    const x = ox + rng.next() * sx, z = oz + rng.next() * sz; T.normal(x, z, n, 3); if (n.y < 0.85) continue;
+    const sc = 0.7 + rng.next() * 0.7;
+    if (await put('koora_log', sOf(x, z), x, z, rng.next() * 6.283, sc, { sink: 0.12 * sc, tint: 1.05 + rng.next() * 0.2, rgb: [1.1, 1.06, 1.0], range: 600, clear: railOff + 3 })) out.logs++;
+  }
+  return out;
 }

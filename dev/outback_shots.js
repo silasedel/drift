@@ -17,4 +17,7 @@ const list = [['ob_a_pit', 120, 2], ['ob_b_climb', 900, 0], ['ob_c_notch', 1720,
 for (const [n, s, t] of list) { if (!want(n)) continue; W.at(s, t, 18); W.drive(0.6, () => ({ throttle: 0.3 })); for (let i = 0; i < 4; i++) g.renderer.render(0.016, g.time); await save(n); }
 if (want('ob_g_view')) await look('ob_g_view', 2380, 0, 4, 400, 0, 0, 60);
 if (want('ob_h_aerial')) await look('ob_h_aerial', -300, -250, 160, 1500, 0, 40, 60);
+if (want('ob_i_gums')) await look('ob_i_gums', 700, -14, 2.5, 760, -40, 6, 60);
+if (want('ob_j_mountain')) await look('ob_j_mountain', 200, 40, 14, 1700, 0, 70, 55);
+if (want('ob_k_outcrop')) await look('ob_k_outcrop', 2200, 4, 30, 2000, -260, 60, 60);
 return out;
