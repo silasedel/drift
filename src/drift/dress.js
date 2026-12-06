@@ -301,7 +301,7 @@ async function buildGrass(level, A, rng, N, noise, rockSpots) {
   }
   const { track: tr, terrain, def, scatter, road } = level, q = Math.min(1.3, level.q.scatter), D = Math.max(G.far ? G.far * (0.75 + 0.25 * q) : 55 + 55 * q, POP.grass[0] + POP.grass[1] * q);   // [hlpolish] G.far: a map's own reach (m)   [polishN] never nearer than POP.grass: no grass growing out of the ground in front of the car
   const sA = tr.loop ? tr.s0 : 0, sB = tr.loop ? tr.s1 : tr.length;   // a closed lap is planted once: the copies at the join would double everything
-  const fx = { wind: [0.055, 0.45, 0.012], transl: 0.8, solid: COVER_MIPS.on ? COVER_SOLID : 0.25, fade: [-2, -1, D * 0.45, D], shrink: true, thin: true }, opts = { range: D + 400, back: D + 400, dist: [0, D + 2], maxInst: 14000,   /* [polishN] every map thins its grass tuft by tuft over a long band (was a ring of growing cards at 0.6 D on most maps), more instances for the longer reach */ cast: false, fx }, clearance = level.natClearanceK || level.natClearance || (() => Infinity), railOff = def.road.railOffset ?? 1.2;   // [hlpolish] G.thin: thinned with distance (scatter fx.thin)
+  const fx = { trample: true, wind: [0.055, 0.45, 0.012], transl: 0.8, solid: COVER_MIPS.on ? COVER_SOLID : 0.25, fade: [-2, -1, D * 0.45, D], shrink: true, thin: true }, opts = { range: D + 400, back: D + 400, dist: [0, D + 2], maxInst: 14000,   /* [polishN] every map thins its grass tuft by tuft over a long band (was a ring of growing cards at 0.6 D on most maps), more instances for the longer reach */ cast: false, fx }, clearance = level.natClearanceK || level.natClearance || (() => Infinity), railOff = def.road.railOffset ?? 1.2;   // [hlpolish] G.thin: thinned with distance (scatter fx.thin)
   const col = new THREE.Color(), nrm = new THREE.Vector3(), rw0 = (s) => tr.val('rw', s);
   const one = (s, x, z, kind, scale, dryness) => {
     const cK = clearance(x, z, 18); if (cK < (G.minClear ?? 0.4)) return;   // never on the tarmac or the curbs of any leg of the course
@@ -537,8 +537,8 @@ export async function dressRoadside(level, A, progress) {
   if (N && (N.bush || N.saplings)) {
     // ---- undergrowth between the grass and the trees: bushes in clumps, ferns near the road, saplings
     const B = N.bush, D = Math.max(Math.min(lod + 60, 230), POP.bush[0] + POP.bush[1] * q), o = { range: D + 400, back: D + 400, dist: [0, D + 2], maxInst: 7000 };   // [polishN] POP.bush: shrubs reach far enough that they never rise out of the ground in view of the car
-    const fxB = { wind: [0.05, 1.0, 0.012], transl: 0.5, snow: (B && B.snow) || 0, fade: [-2, -1, D * 0.6, D], shrink: true, ...(COVER_MIPS.on ? { solid: COVER_SOLID } : {}) };
-    const fxFern = { wind: [0.03, 0.3, 0.008], transl: 0.6, fade: [-2, -1, POP.fern * 0.7, POP.fern], shrink: true, ...(COVER_MIPS.on ? { solid: COVER_SOLID } : {}) };   // [polishN] ferns out to POP.fern (was 55-75 m)
+    const fxB = { trample: true, wind: [0.05, 1.0, 0.012], transl: 0.5, snow: (B && B.snow) || 0, fade: [-2, -1, D * 0.6, D], shrink: true, ...(COVER_MIPS.on ? { solid: COVER_SOLID } : {}) };
+    const fxFern = { trample: true, wind: [0.03, 0.3, 0.008], transl: 0.6, fade: [-2, -1, POP.fern * 0.7, POP.fern], shrink: true, ...(COVER_MIPS.on ? { solid: COVER_SOLID } : {}) };   // [polishN] ferns out to POP.fern (was 55-75 m)
     for (let s = sA; s < sB; s += 2.2) for (const side of [-1, 1]) {
       const u = rng.next(), off = (N.bushClear ?? 1.6) + Math.pow(u, 1.5) * 46, ss = s + (rng.next() - 0.5) * 2.2, tt = side * (railT(ss) + off);
       if (inRiver(ss, tt)) continue;   // [isl4] bushClear: the crowns kept off the rail
@@ -609,7 +609,7 @@ export async function dressRoadside(level, A, progress) {
   // brush are now the user's dried-sagebrush clumps (rr_sagebrush), with the odd young cactus near the road; the saguaros and
   // junipers themselves are planted as trees (NATURE.redrock.stands: meshes near, impostors far).
   if (id === 'redrock') {
-    const D = POP.scrub, o = { range: D + 400, back: D + 400, dist: [0, D + 2], maxInst: 6000 }, fxS = { wind: [0.03, 1.0, 0.01], transl: 0.2, fade: [-2, -1, D * 0.6, D], shrink: true, ...(COVER_MIPS.on ? { solid: COVER_SOLID } : {}) }, fxC = { fade: [-2, -1, D * 0.75, D], shrink: true };
+    const D = POP.scrub, o = { range: D + 400, back: D + 400, dist: [0, D + 2], maxInst: 6000 }, fxS = { trample: true, wind: [0.03, 1.0, 0.01], transl: 0.2, fade: [-2, -1, D * 0.6, D], shrink: true, ...(COVER_MIPS.on ? { solid: COVER_SOLID } : {}) }, fxC = { fade: [-2, -1, D * 0.75, D], shrink: true };
     const oS = { ...o, dist: [0, 262], maxInst: 5000 }, fxSS = { ...fxS, fade: [-2, -1, 170, 260] };   // [polishN] out to 260 m (was 150: they rose out of the ground ahead)   // [imp] the sagebrush clumps (1.1k tris) only out to 150 m
     const plants = [['sage', 5], ['ephedra', 3], ['ephedra_lo', 2.4], ['black', 2.2], ['dead', 1.6], ['yucca', 0.5]];   // [rr2] Utah agave only now and then; the cacti (prickly pear, cholla) and banana yucca are dress_redrock.js (no saguaro look-alikes)
     for (let s = sA; s < sB; s += 2.0) for (const side of [-1, 1]) for (let rep2 = 0; rep2 < 2; rep2++) {
