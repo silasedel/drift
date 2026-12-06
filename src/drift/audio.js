@@ -861,7 +861,9 @@ export class DriftAudio {
         this._one('backfire', E.out, kk * 0.45, 0.78 + 0.22 * R(), 0.2, t); this._one('crackle', E.out, kk * 0.9, 0.7 + 0.2 * R(), 0.2, t); this._one('crackle', E.out, kk * 0.8, 0.9 + 0.3 * R(), 0.2, t + 0.08 + 0.05 * R());
         return true; }
       case 'crash': { const kk = k * K.impacts, b = this._impact(o && o.pan, k);
-        if (wall === 'tire') { this._one('body', b, 1.0 * kk, 0.72 + 0.15 * R(), 0.1, t, 1500); if (k > 0.6) this._one('body', b, 0.45 * kk, 0.5 + 0.1 * R(), 0.1, t + 0.1, 700); }
+        if (wall === 'tire') {   // [pg2] a heavy rubbery thump: the recorded body hit pitched down, under it a low sine drop (the stack's mass) and the rubber's soft slap; the stack shuffles after a hard one
+          this._one('body', b, 1.0 * kk, 0.66 + 0.12 * R(), 0.1, t, 1300); this._tone(b, t, 74, 38, 'sine', 0.006, 0.26, 0.75 * kk, 0.05); this._noise(b, t, 'bandpass', 380, 200, 1.3, 0.005, 0.1, 0.55 * kk, 0.1);
+          if (k > 0.45) this._one('body', b, 0.45 * kk, 0.48 + 0.1 * R(), 0.1, t + 0.09 + 0.04 * R(), 700); }
         else if (wall === 'concrete') { this._one('body', b, 1.0 * kk, 0.82 + 0.2 * R(), 0.2, t, 3200); this._one(k > 0.7 ? 'crashM' : 'crashL', b, 0.4 * kk, 0.72 + 0.1 * R(), 0.2, t, 1900); }
         else if (wall === 'steel') { this._one('metal', b, 0.85 * kk, 0.88 + 0.22 * R(), 0.3, t); this._one('crashL', b, 0.5 * kk, 0.78 + 0.1 * R(), 0.2, t); }
         else { this._one(k < 0.4 ? 'crashL' : k < 0.75 ? 'crashM' : 'crashH', b, (0.45 + 0.4 * k) * K.impacts, 0.92 + 0.16 * R(), 0.25, t); if (k > 0.55) this._one('debris', b, 0.4 * kk, 0.9 + 0.2 * R(), 0.2, t + 0.15 + 0.2 * R()); }
@@ -1683,7 +1685,18 @@ export class DriftAudio {
     T.sprayG = this._gain(0, this.tireBus);
     T.noise.connect(this._biquad('highpass', 3200, 0.5, this._gain(0.5, T.sprayG)));
     T.amb.connect(this._biquad('bandpass', 1100, 0.6, this._gain(0.55, T.sprayG)));
+    // [water] standing water under the tires (fx/puddles.js -> setWater): the wash and slosh of the tread through it, the
+    // fine hiss of the spray at speed, and a slap as a tire goes in
+    T.waterG = this._gain(0, this.tireBus);
+    T.noise.connect(this._biquad('bandpass', 650, 0.7, this._gain(0.8, T.waterG)));
+    T.amb.connect(this._biquad('lowpass', 320, 0.8, this._gain(0.6, T.waterG)));
+    T.waterH = this._gain(0, this.tireBus);
+    T.noise.connect(this._biquad('highpass', 2600, 0.6, this._gain(0.5, T.waterH)));
   }
+
+  /** [water] fx/puddles.js, every frame on a map with standing water: level 0..1 (water under the tires x speed), speed
+   *  (m/s), entry 0..1 (a tire has just gone into the water: the slap). Muted like everything else under ?mute. */
+  setWater(level, speed, entry) { this._water = +level || 0; this._waterV = +speed || 0; if (entry > 0.12) this._waterIn = Math.max(this._waterIn || 0, entry); }
 
   // ---------------------------------------------------------------- per-frame update (allocation-free)
   _setp(c, i, p, v, tc) {   // _set against a private cache (the recorded-engine bands)
@@ -1882,6 +1895,12 @@ export class DriftAudio {
     // wet tarmac: spray grows with speed, more when the tires are sliding through it
     const savg = (fl + fr + rl + rr) * 0.25;
     this._set(SPRAY_G, T.sprayG.gain, wet * tar * (Math.pow(clamp(v / 32, 0, 1.2), 1.6) * 0.12 + savg * vf * 0.09) * K.spray * sy, 0.1);
+    if (T.waterG) {   // [water] puddles: wash + slosh with the water and the speed, a hiss at speed, a slap on the way in
+      const wl = this._water || 0, wv = clamp((this._waterV || 0) / 25, 0, 1.3), c = this._wc || (this._wc = new Float32Array([UNSET, UNSET]));
+      const slap = this._waterIn || 0; this._waterIn = 0;
+      this._setp(c, 0, T.waterG.gain, (wl * (0.3 + 0.5 * wv) + slap * 0.55) * K.spray, slap ? 0.012 : 0.07);
+      this._setp(c, 1, T.waterH.gain, wl * wv * wv * 0.28 * K.spray, 0.08);
+    }
     // kerb rumble: wheels on the ridges, pitch from ground speed
     const nk = cnt[5];
     if (nk) {

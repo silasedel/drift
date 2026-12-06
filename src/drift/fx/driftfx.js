@@ -133,7 +133,7 @@ export class DriftFX {
       const RU = road.uniforms || {}; const rs = env.roadSnow || [0, 0, 0]; if (RU.uSnow) RU.uSnow.value.set(rs[0], rs[1], rs[2], 0); if (RU.uWear) RU.uWear.value = env.roadWear || 0; if (RU.uRoadTone) RU.uRoadTone.value = env.roadTone ?? 1;
       if (RU.uSnowCov) { const tn = []; for (const t of (tr && tr.tags ? tr.tags : []).filter((x) => x.tag === 'tunnel').sort((a, b) => a.s0 - b.s0)) { const q = tn[tn.length - 1]; if (q && t.s0 <= q.s1 + 1) q.s1 = Math.max(q.s1, t.s1); else tn.push({ s0: t.s0, s1: t.s1 }); }   /* one span per bore */ RU.uSnowCov.value.forEach((v, i) => tn[i] ? v.set(tn[i].s0, tn[i].s1) : v.set(-1e9, -1e9)); } }   // [atmo] snow banks, dusting, blowing powder on the tarmac (road.js)
     this._tier = null; this._tierApply();
-    this.puddles.setMap(road, { sunDir: env.sunDir, sunColor, ambient, wind, lamps, rain: M.air === 'rain' });   // [pud]
+    this.puddles.setMap(road, { sunDir: env.sunDir, sunColor, ambient, wind, lamps, rain: M.air === 'rain', damp: M.wet || 0 });   // [pud] [water] damp: the whole road wet
     // ruts take the color of the shoulder
     const sk = SURF[road.shoulderKind];
     if (sk) { this.ruts.uniforms.uRubber.value.copy(sk.rut); this.ruts.uniforms.uOpacity.value = sk.rutOp; }
@@ -245,20 +245,11 @@ export class DriftFX {
                 // a thin short-lived SHEET right at the tire (small puffs, ~0.25 s), and only a faint fine MIST in the wake
                 // at speed. Karst Peaks and the wet lot use the same code.
                 _v.set(px, py + 0.06, pz); _v2.set(v.vx * 0.5 - sh * spin * 0.3, 0.6 + amt * 1.0, v.vz * 0.5 - ch * spin * 0.3);
-                this.plume.emit(_v, _v2, Math.min(1, amt * 0.8), { dt, tint: _c.setRGB(0.8, 0.84, 0.9), opacity: 0.42, life: 0.2, size: 0.28 });
-                const side = (i % 2 ? 1 : -1) * (2.2 + speed * 0.16 + sv * 0.25);   // [car] the fan thrown sideways out of the contact patch
+                this.plume.emit(_v, _v2, Math.min(1, amt * 0.8), { dt, tint: _c.setRGB(0.8, 0.84, 0.9), opacity: 0.3, life: 0.2, size: 0.28 });   // [water] fainter
                 if (i >= 2 && speed > 12) { _v.set(px, py + 0.2, pz); _v2.set(v.vx * 0.3, 0.35, v.vz * 0.3); this.plume.emit(_v, _v2, Math.min(1, amt * 0.4), { dt, tint: _c.setRGB(0.76, 0.8, 0.87), opacity: 0.12, life: 0.55, size: 0.5 }); }   // a faint fine mist in the wake
-                const DR = this.low ? 0.5 : 1;
-                if ((this._acc[i] += dt * (speed * 4.2 + sv * 6) * DR) >= 1) {   // the rooster tail: up and back out of the tread
-                  const n = Math.min(24, this._acc[i] | 0); this._acc[i] -= n;
-                  _v2.set(v.vx * 0.5 - sh * (spin * 0.35 + speed * 0.14), 1.6 + speed * 0.07, v.vz * 0.5 - ch * (spin * 0.35 + speed * 0.14));
-                  this.bits.spawn(DROP, _v, _v2, { n, spread: 0.9 + speed * 0.05, up: 1.1, size: 0.006 + 0.004 * amt, life: 0.5, color: _c.setRGB(0.62, 0.67, 0.74), jitter: 0.8 });
-                }
-                if ((this._acc[i + 4] += dt * (speed * 2.2 + sv * 3) * DR) >= 1) {   // the side fan: low and flat out of the contact patch
-                  const n = Math.min(16, this._acc[i + 4] | 0); this._acc[i + 4] -= n;
-                  _v2.set(v.vx * 0.3 + ch * side, 0.5 + amt * 0.8, v.vz * 0.3 - sh * side);
-                  this.bits.spawn(DROP, _v, _v2, { n, spread: 0.8 + speed * 0.04, up: 0.6, size: 0.005 + 0.003 * amt, life: 0.35, color: _c.setRGB(0.6, 0.65, 0.72), jitter: 0.6 });
-                }
+                // [water] no Bits drops here any more: on the FX stage (a third of the screen's resolution on medium) they were
+                // the white "confetti" over the road round the car. The drops off a wet tire are full-resolution ones from
+                // fx/puddles.js (a light fling off every tire on a damp road, more just out of a puddle).
               }
             } else {
               // ---- dry tar: marbles of rubber off a hot sliding tire, dust where the edge of the road is dirty

@@ -371,6 +371,8 @@ export class Game {
     this.save.car = id; this.save.paint = this.paintOf(id).hex; if (this.career && this.career.ownsCareer(id) && !this.career.creative) this.save.career.car = id; this.saveSoon();
     if (this.state === 'menu' || this.state === 'title') this.parkCar();         // [qa] a slow car load must not re-park the car mid-run
     this.warmCars();
+    this.prefetch && this.prefetch.hintCar();   // [preload] the cars around this one download first
+    if (this.garageOn) this.prewarmModsSoon();   // [preload] the mod shop's part previews for this car
     try { this.menus && this.menus.onCarShown && this.menus.onCarShown(id); } catch (e) { console.warn(e); }
     if (!this.garageOn) setTimeout(() => this.prewarmGarage(), 300);   // [uiv2] a car picked outside the garage: its garage programs now
     return true;
@@ -492,13 +494,7 @@ export class Game {
     // count, whether or not a probe exists on this screen yet; a stand-in cube with the same flags stands for it here
     // (the tier's probeSize, as reflect.js update() will use it: a probe made under an earlier tier can be stale, e.g. 256 on
     // the menu while the garage rebuilds it at the tier's 512)
-    const R = this.reflect, Q = (this.renderer.q && this.renderer.q.photo) || {}, lod = Q.probeSize || 256;
-    let env = R && R.probe && R.probe.lodRef === lod ? R.probe.env : null;
-    if (!env && (Q.probe | 0) > 0) {
-      env = this._gwEnv && this._gwEnv.userData.lod === lod ? this._gwEnv : (this._gwEnv = new THREE.CubeTexture());
-      env.userData.lod = lod; env.isRenderTargetTexture = true; env.isPMREMTexture = true; env.mapping = THREE.CubeReflectionMapping; env.type = THREE.HalfFloatType; env.generateMipmaps = false;
-      if (!env.mipmaps.length) for (let w = lod; w >= 1; w >>= 1) env.mipmaps.push({ width: w, height: w });
-    }
+    const R = this.reflect, env = this.garageEnv();
     const mats = env && R && R.mats ? R.mats.filter((m) => m && m.isMeshStandardMaterial) : [], was = mats.map((m) => m.envMap);
     const prev = gl.getRenderTarget(); let p = null;
     try { G.enter(this); gl.setRenderTarget(rt); for (const m of mats) m.envMap = env; p = gl.compileAsync(G.scene, this.camera); }
@@ -506,11 +502,36 @@ export class Game {
     finally { mats.forEach((m, i) => { m.envMap = was[i]; }); gl.setRenderTarget(prev); G.leave(this); }
     return (this._gwP = Promise.resolve(p).catch(() => {}));
   }
+  // [preload] prewarm.js: the part previews compiled once the garage has been idle a moment (the warm window goes first)
+  prewarmModsSoon(ms = 1500) { clearTimeout(this._pmT); this._pmT = setTimeout(() => { import('./prewarm.js').then((W) => W.prewarmMods(this)).catch((e) => console.warn('[preload] mods', e)); }, ms); }
+  // [preload] prefetch.js: every car's files and the likely next maps into the HTTP cache while the player is on the menus
+  startPrefetch() {
+    this._pfOn = true;
+    import('./prefetch.js').then((m) => {
+      this.prefetch = new m.Prefetcher(this);
+      if (this.mCar && this.mCar.setByteSource && this.prefetch.mode !== 'off') this.mCar.setByteSource((u) => this.prefetch.bytes(u));
+      return this.prefetch.start();
+    }).catch((e) => console.warn('[preload] off', e));
+  }
+  // [uiv2] the car probe as the garage will have it (the tier's probeSize; one made under an earlier tier can be stale), or a
+  // stand-in cube with the same flags: programs compiled against it match the garage's real frames
+  // [preload] also used for the warm window's compiles in the garage (warmCtx): against the stale probe every neighbor was
+  // compiled for the wrong mip count and recompiled when shown (5-9 programs, 0.6-1.6 s, on the first presses)
+  garageEnv() {
+    const R = this.reflect, Q = (this.renderer.q && this.renderer.q.photo) || {}, lod = Q.probeSize || 256;
+    let env = R && R.probe && R.probe.lodRef === lod ? R.probe.env : null;
+    if (!env && (Q.probe | 0) > 0) {
+      env = this._gwEnv && this._gwEnv.userData.lod === lod ? this._gwEnv : (this._gwEnv = new THREE.CubeTexture());
+      env.userData.lod = lod; env.isRenderTargetTexture = true; env.isPMREMTexture = true; env.mapping = THREE.CubeReflectionMapping; env.type = THREE.HalfFloatType; env.generateMipmaps = false;
+      if (!env.mipmaps.length) for (let w = lod; w >= 1; w >>= 1) env.mipmaps.push({ width: w, height: w });
+    }
+    return env;
+  }
   syncGarage() {
     const want = this.state === 'menu' && !!this.showroomOn, G = this.garage;
     if (want && !G) this.loadGarage();
     const on = want && !!G && G.ready;
-    if (on !== !!this.garageOn) { this.garageOn = on; if (on) G.enter(this); else G.leave(this); this.cam.init = false; if (this.renderer.pipe) this.renderer.pipe.resetHistory(); if (on) this.warmCars(); }
+    if (on !== !!this.garageOn) { this.garageOn = on; if (on) G.enter(this); else G.leave(this); this.cam.init = false; if (this.renderer.pipe) this.renderer.pipe.resetHistory(); if (on) { this.warmCars(); this.prewarmModsSoon(); } }   // [preload] prewarmModsSoon
     if (on && this.model) G.attach(this.model);
   }
   syncShowroomRes() { const want = this.state === 'menu' && !!this.showroomOn; if (want !== this._srRes) { this._srRes = want; this.renderer.setShowroom && this.renderer.setShowroom(want); } }   // [lead] full-res garage
@@ -522,7 +543,7 @@ export class Game {
     else m.preloadNeighbors(this._carPend && this._carWant ? this._carWant : this.save.car, this.warmCtx());
   }
   // [car] ctx.prepare runs the hidden copy through the same material wrapping as a shown car (reflect.setCar + level.polish), then hands the probe back
-  warmCtx() { return { renderer: this.renderer.gl, scene: this.garageOn && this.garage ? this.garage.scene : this.scene, camera: this.camera, envMap: this.reflect && this.reflect.probe ? this.reflect.probe.env : null,
+  warmCtx() { return { renderer: this.renderer.gl, scene: this.garageOn && this.garage ? this.garage.scene : this.scene, camera: this.camera, envMap: this.garageOn ? this.garageEnv() : this.reflect && this.reflect.probe ? this.reflect.probe.env : null,   // [preload] garageEnv
     prepare: (inst) => { const cur = this.model; if (!this.reflect || !cur) return; inst.root.visible = false; this.scene.add(inst.root); try { this.reflect.setCar(inst); } finally { this.scene.remove(inst.root); inst.root.visible = true; this.reflect.setCar(cur); } } }; }
 
   async loadMap(id) {
@@ -553,6 +574,7 @@ export class Game {
   async start(mapId) {
     if (!MAPS[mapId]) mapId = 'lot';
     if (this.bootDone && !this._booted) { this._startPending = true; await this.bootDone; this._startPending = false; }   // [boot] see boot()
+    this.prefetch && this.prefetch.pause();   // [preload] the map gets the whole connection: background downloads stop (resumed on the menus)
     this.audio.init && this.audio.init(); this.applySettings();
     this.state = 'loading'; this.hud.show(false); this.touch.show(false); this.menus.hideAll(); this.showroomOn = false;
     this.tip = TIPS[Math.floor(Math.random() * TIPS.length)];
@@ -574,6 +596,7 @@ export class Game {
     // leave the garage view and settle the render size behind the card too, then show one finished frame at 100%
     this.syncGarage && this.syncGarage(); this.syncShowroomRes && this.syncShowroomRes();
     try { await this.firstFrames((f) => this.menus.loading(true, 'FINAL TOUCHES', this.tip, 0.96 + 0.035 * f)); } catch (e) { console.warn('[load] first frames', e); }
+    try { await (await import('./prewarm.js')).warmHidden(this); } catch (e) { /* first use compiles */ }   // [preload] hidden parts in their final (probe-bound) state
     // [ui] 100% only now: the bar runs the last 3%, the run begins under the card, and the card is cut on the first frame
     // the world has been drawn (no fade, so neither the menu nor the title art can show through)
     await this.menus.loadingCut(() => { this.save.map = mapId; this.saveSoon(); this.begin(); }, () => !this.covered);
@@ -627,7 +650,10 @@ export class Game {
   // shadow, depth and post-processing variants are built as well.
   async warmShaders(progress) {
     const r = this.renderer, gl = r.gl, sc = this.scene, cam = this.camera, tr = this.level && this.level.track;
-    const hidden = []; sc.traverse((o) => { if (!o.visible) { hidden.push(o); o.visible = true; } });
+    let W = null; try { W = await import('./prewarm.js'); W.prepareFirsts(this); } catch (e) { /* built on first use */ }   // [preload] the wall-scuff decals
+    // [preload] hidden meshes made visible to compile, the lights left as they are (prewarm.js unhide: a hidden light made
+    // visible compiled every lit material with an extra shadow map, a variant never drawn)
+    const show = W ? W.unhide(sc) : (() => { const h = []; sc.traverse((o) => { if (!o.visible) { h.push(o); o.visible = true; } }); return () => { for (const o of h) o.visible = false; }; })();
     progress && progress(0); await painted();
     // compile in slices (one top-level group at a time, a painted frame between) so the bar keeps moving
     try {
@@ -637,15 +663,21 @@ export class Game {
         if (gl.compileAsync) await gl.compileAsync(o, cam, sc); else gl.compile(o, cam, sc);
         if (i % 3 === 2 || i === parts.length - 1) { progress && progress(0.4 * (i + 1) / n); await tick(); }
       }
-    } finally { for (const o of hidden) o.visible = false; }
+    } finally { show(); }
+    try { if (W) await W.warmStage(this, cam); } catch (e) { /* first particles compile instead */ }   // [preload] smoke, sparks, plumes
     progress && progress(0.4);
     if (!tr) { progress && progress(1); return; }
     const p0 = cam.position.clone(), q0 = cam.quaternion.clone(), N = 12, a = tr.s0 ?? 0, b = tr.s1 ?? tr.length;
-    for (let k = 0; k < N; k++) {
-      const s = a + (b - a) * (k + 0.5) / N, x = tr.x(s), z = tr.z(s), y = tr.y(s);
-      cam.position.set(x, y + 2.5, z); cam.lookAt(tr.x(s + 10), y + 1.2, tr.z(s + 10)); cam.updateMatrixWorld();
-      r.render(1 / 60, this.time); progress && progress(0.4 + 0.6 * (k + 1) / N); await tick();
-    }
+    const st = this.fxw && this.fxw.stage; if (st) st.active = () => true;   // [preload] the particle stage draws (empty) in these frames: its passes compile here, not at the first puff of smoke
+    const pp = r.pipe, sp0 = pp ? pp.carSpeed : 0; if (pp) pp.carSpeed = 30;   // [preload] and the driving-only motion blur passes (they compiled ~1 s after GO)
+    try {
+      for (let k = 0; k < N; k++) {
+        const s = a + (b - a) * (k + 0.5) / N, x = tr.x(s), z = tr.z(s), y = tr.y(s);
+        cam.position.set(x, y + 2.5, z); cam.lookAt(tr.x(s + 10), y + 1.2, tr.z(s + 10)); cam.updateMatrixWorld();
+        r.render(1 / 60, this.time); progress && progress(0.4 + 0.6 * (k + 1) / N); await tick();
+      }
+    } finally { if (st) delete st.active; if (pp) pp.carSpeed = sp0; }
+    try { if (W) await W.warmPasses(this); } catch (e) { /* first use compiles */ }   // [preload] passes not drawn above (motion blur), after these frames: they apply a tier change's new pass defines
     cam.position.copy(p0); cam.quaternion.copy(q0); cam.updateMatrixWorld(); r.pipe && r.pipe.resetHistory(); this.cam.init = false;
   }
   // [perf] a tier change held over from the last run lands here: its new shader variants are compiled behind the loading card
@@ -775,6 +807,7 @@ export class Game {
     // [uiv2] off the garage on a menu: keep its first frame compiled for the car and tier now on show (Auto may change the
     // tier a few seconds after boot; prewarmGarage returns at once while nothing changed)
     if (!this.garageOn && (this.state === 'menu' || this.state === 'title') && this.garage && this.time - (this._gwT || 0) > 1) { this._gwT = this.time; this.prewarmGarage(); }
+    if (this.state === 'menu' && !this._pfOn) this.startPrefetch();   // [preload] past the title: the background download starts
     // menu pages that sit on the title art need no 3D frame at all
     const covered = ((this.state === 'menu' || this.state === 'title' || this.state === 'boot') && !this.showroomOn) || this.state === 'loading';   // [lead] nothing to draw behind the loading card: the load gets the whole frame
     if (covered !== this.covered) { this.covered = covered; this.boot_ && this.boot_.setArt(covered); if (!covered) this.cam.init = false; }
@@ -1272,6 +1305,7 @@ export class Game {
     else if (!(this.run && this.run.fall)) v.y = this._air && this._air.live ? this._air.y : damp(v.y ?? v.groundY, v.groundY ?? 0, 30, dt);   // [coll] (the fall sets its own height); [isl4] the vertical model's height on `air` maps
     if (this._air && this._air.live) this.airFrame(dt, v);
     // feedback
+    if (v.propJolt) { this.shake = Math.max(this.shake, v.propJolt); if (v.propJolt > 0.2 && this.remote && this.remote.haptic) this.remote.haptic(Math.round(30 + v.propJolt * 160)); v.propJolt = 0; }   // [pg2] a heavy tire stack hit (propphys.js _carHit): a short jolt
     if (impactMax > 0.5) { this.shake = Math.max(this.shake, clamp(impactMax / 6, 0.15, 1)); this.audio.play(impactMax > 3 ? 'crash' : 'scrape', { intensity: clamp(impactMax / 8, 0.1, 1), wall: (MAPS[this.mapId].road || {}).barrier, pos: { x: this._hitX ?? v.x, y: (v.y || 0) + 0.4, z: this._hitZ ?? v.z } }); this._hitX = this._hitZ = undefined; this._woke && navigator.vibrate && navigator.vibrate(impactMax > 3 ? 80 : 20); }
     { // [hx] the phone controller: a hit is one jolt sized by the impact (at most 4 a second unless a harder one comes); a wall
       // scrape is a grind (wl) and wheels on a kerb a patter (kb), both streamed with the dash below
@@ -1282,7 +1316,7 @@ export class Game {
     for (const e of sc.events) { if (!this.run.free) this.hud.popup(e.text, e.kind); if (e.kind !== 'info') this.audio.play(e.kind === 'bank' || e.kind === 'bonus' ? 'bank' : e.kind === 'fail' ? 'fail' : 'combo', { intensity: clamp(sc.mult / 4, 0.25, 1) }); }   // [tap] SCRAPE ('info') is silent
     sc.events.length = 0;
     this.level.onSoftHit = (k, broke) => this.audio.play('cone', { intensity: broke ? 0.75 : 0.22 + 0.3 * k, pos: { x: v.x, y: (v.y || 0) + 0.3, z: v.z } });
-    this.level.onPropHit = (kind, k, b) => { if (kind === 'stack' || kind === 'tire') this.audio.play('tirewall', { intensity: 0.15 + 0.5 * k, pos: { x: b.x, y: b.cy, z: b.z } }); };   // [props] a tire stack's rubbery thump (cones: the cone callback below; barriers: the car's impact thud)
+    this.level.onPropHit = (kind, k, b) => { if (kind === 'stack' || kind === 'tire') this.audio.play('tirewall', { intensity: kind === 'stack' ? 0.22 + 0.78 * k : 0.12 + 0.55 * k, pos: { x: b.x, y: b.cy, z: b.z } }); };   // [pg2] heavier for a stack; [props] a tire stack's rubbery thump (cones: the cone callback below; barriers: the car's impact thud)
     updateCones(this.level, dt, v, () => { this.audio.play('cone', { intensity: 0.7 }); });   // [score2] no CONE bonus popup: only named bonuses and multipliers pop up
     this.syncCar(dt);
     // exhaust + audio

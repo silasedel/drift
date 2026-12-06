@@ -318,6 +318,13 @@ export function prepareDriver(entry) {
   posing.set(entry.id, p);
   return p;
 }
+/** [preload] free a car's baked pose (its own geometry) when the car itself is unloaded (carmodel.js unloadCar): kept for
+ *  every car ever shown, it grew the GPU geometry count by ~5 a car through a garage cycle */
+export function releaseDriver(id) {
+  const parts = baked.get(id); if (!parts || posing.has(id)) return;
+  baked.delete(id); info.delete(id);
+  const geos = new Set(parts.map((p) => p.geo)); for (const g of geos) if (g && g.dispose) g.dispose();
+}
 /** the posed driver meshes for a car, or null if prepareDriver has not finished for it */
 export function driverMeshes(id) {
   const parts = baked.get(id); if (!parts || !srcV) return null;

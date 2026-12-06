@@ -41,6 +41,39 @@ The user's rules for any physics change:
 - **Flags**: `noclutch` (automatic, DCT, PDK, EV: no clutch kick) and `electric` (motor torque, EV front motor at the front
   wheels' speed). `noAbs` cars lock up. GT3/GT4 race cars and the F1 have no handbrake.
 
+## The end of a drift (why it used to swing into the other side)
+
+`dev/exitswing.mjs` traces a drift exit the way a player does it (keys and stick; countersteer let go, unwound, or held
+until the car is straight and let go after a 0.2 s reaction; gas kept, eased or lifted) and logs, every 25 ms, rear and
+body slip, yaw rate, wheel angle, input, both axles' lateral forces and their yaw accelerations, and the slide damper's
+(`--trace`; `vehicle.dbg` holds them when a rig sets it).
+
+What the trace showed (S13, 65 km/h, 35 deg, countersteer key held until straight): the rears stay on their sliding
+plateau (-7.9 kN) from 34 deg down to ~5 deg of rear slip and turn the car back out at ~240 deg/s^2; that part is the tires
+and is right. At ~20 deg of rear slip the wheel then wound from -24 to -35 deg in 50 ms **with no change of input**: the
+countersteer law (`vehicle.js [cnt]`: in a slide the input sets the wheels against the front axle's path, the hands and the
+front wheels' self-aligning torque pointing them down the slide) handed over to the plain rack at a fixed 15-22 deg of rear
+slip, where the rears were still at ~3x their peak slip, fully sliding. Below it the held countersteer meant the
+grip-limited opposite lock of a gripping car (the front path plus 1.6x the fronts' peak slip), so the fronts swung from
+-1 to +11 kN, added ~280 deg/s^2 the other way and the car came out at ~105 deg/s of yaw, 5-10 deg of rear slip the other
+way (the GT500 into a drift the other way), its path swinging 20-30 deg past straight. Tire relaxation (longer is worse:
+0.4 m gave 46 deg of swing on the GT500), the peak shape, the slide damper and the steering rate move it by little.
+
+The fix keeps the law in charge for as long as the slide physically lasts: **while the car rotates back out of the slide,
+the law reaches down to this car's rear peak slip angle** (`slipPeakA x rearPeakK`, ~6 deg on a street radial: in charge
+from 1.25x, out by 0.5x; `cntGateOut`, `cntFromOut`, `cntFromWOut` in `cars.js`). Growing slides, holds and quick changes of
+direction (the car still turning into the old way) keep the old hand-over. A deliberate flick keeps it too, so feints still
+swing the car: a stick in its last 20% (the catch zone) or, on the all-or-nothing keys, a countersteer key held with the gas
+lifted (the lift-and-flick). Nothing adds force or yaw; the change is only what a held input means to the rack.
+
+On the keys the intent shows over time (`vehicle.js [lift2]`). A countersteer key that was **already down when the gas came
+off** (held for at least `cntKeyHoldT`, 0.25 s) is a driver holding the wheel steady through the end of the drift while the
+caster self-centers it down the slide, so the slide's mapping carries on to the rear regrip as on the gas. A countersteer
+press that comes **with or after** the lift (a fresh press, a re-press, a press after a tap of the other key) is the
+lift-and-flick and keeps the old hand-over. When the slide's mapping lets go at the end of a slide it does so over the
+steering system's time constant (`rackTau`, 0.05 s), not in one step. Check with `dev/exitswing.mjs` (`kk:` = the keys
+drift with the countersteer key held, its exits and scripted feints) and `node dev/realrig.mjs switch --dev=keys`.
+
 ## Ratings
 
 The garage bars are **speed, accel, control, drift and braking**, each from 0.5 to 9.8, read from the `STATS` table in
@@ -65,6 +98,7 @@ code. Read each file's header before relying on its numbers.
 | `node dev/realrig.mjs all` | Closed-loop "hands" on pad and keys: entries, holds, transitions |
 | `node dev/character.mjs run`, `dev/sideways.mjs` | How each car drifts (start, hold, power, lift), with the bot on real maps |
 | `node dev/gripturn.mjs run`, `tightturn.mjs`, `hsradius.mjs`, `turnin.mjs`, `repeat.mjs` | Grip cornering: radius, lateral g, consistency |
+| `node dev/exitswing.mjs run [--trace]` | The end of a drift the way a player does it: overshoot, yaw the other way, path swing, flicks; full trace |
 | `node dev/turncircle.mjs run [--cars=..] [--dev=key\|pad]` | Turning circle at walking pace (vs real) and the full-input radius at 30 / 60 / 100 km/h |
 | `node dev/cornercheck.mjs run`, `td_drive.mjs run` | Can the keyboard make each map's tightest corners; headless road tests on maps |
 | `node dev/carspecs.mjs` | Rebuild `src/drift/carspecs.js` from `docs/car_specs.json` |
