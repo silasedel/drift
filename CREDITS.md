@@ -200,6 +200,10 @@ Poly Haven (https://polyhaven.com, CC0), 2K JPG sets (diffuse, normal GL, ARM, d
   Sketchfab license and author must be confirmed before publishing (none is marked NC in what was downloaded).
   `karst_pine_atlas.png`: the user's own ChatGPT-generated Huangshan pine atlas (source-models/incoming/karst_gpt), cleaned
   and upscaled.
+- [karstv5] Karst Peaks v5, the user's assets: `karst_bamboo_008/010/013/016.glb` from the Sketchfab "free bamboo set"
+  (user-supplied download, no license file; exported by `tools/env/scripts/bl_karst_bamboo.py`, materials rebuilt from the
+  set's textures); `karst_bamboo_bridge.glb`: "Old dry bamboo bridge" (user-supplied download, no license file; textures
+  resized to 1024); `karst_bamboo_atlas.png` and `karst_trees_atlas.png`: made by the user (ChatGPT), cleaned and upscaled.
 - `ks_fern` (Karst Peaks' hanging ferns): the user's Southline library, "Fern 1 - Four Lush Fern Plants With Alpha Cards"
   (Poly Haven fern_02, CC0), textures reduced to 768 px by `tools/env/scripts/bl_karst_plants.py`.
 
