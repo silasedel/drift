@@ -21,7 +21,7 @@ export const RING_MAP = {
   road: { barrier: 'metal', railOffset: 0.6, shoulder: 'metal', surface: 'road', centre: 'dash', lineColor: 0x9fe8ff, kerbs: true, startOffset: 40, kerbColors: [0xc98a1e, 0x23262b], closureProps: false, tex: { asphalt: 'asphalt', metal: 'metal_rail' },
     // [ring2] (void round) no barrier along the Breach's catwalk nor on the sky hairpin's outside (ring_void.js); past an open edge the ground is what lies below
     railMode: (side, s, fall, tr) => { const V = tr && ringVoid(tr, RING, RING_SEGS); return V && (V.inVoid(s) || V.skyOpen(side, s)) ? 'open' : 'rail'; }, fallOff: true },
-  track: { stats: { km: 5.9, corners: 51 }, loop: true, period: RING.P, ds: 2, smooth: 9, overlap: 200, start: { x: 0, z: 0, y: RING.Y0, heading: 90 },
+  track: { stats: { km: 5.8, corners: 51 }, loop: true, period: RING.P, ds: 2, smooth: 9, overlap: 200, start: { x: 0, z: 0, y: RING.Y0, heading: 90 },
     defaults: { w: 40, rw: 5, rim: 0, run: 60, river: 0, mamp: 0, rough: 0, terrace: 0, meander: 0 }, segs: RING_SEGS },
   // [ring5] the station's floor is flat (y0) right round, and the raised deck stands on piers: the baked ground is levelled to
   // the floor before the road is laid, so the trench walls, the shoulders and their blend strips sit on the floor everywhere
