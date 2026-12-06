@@ -43,6 +43,19 @@ node dev/hitbox/wallrig.mjs --cars=s13,chaser --kinds=concrete,guardrail      # 
 For a new map: run `edges,solids,objects`, read `ghostTop`, `invisibleTop`, `byWhat` and `byName`, look at the worst spots with
 `view`, then fix at the right layer (the barrier kind in `road.js`, the map's solids in its dress file) and run it again.
 
+## Respawn (`dev/respawn/`)
+
+Off the course, the car goes back on the center line 10 m before the last point it was on the course (`src/drift/respawn.js`).
+
+```bash
+node dev/respawn/node.mjs                              # Node, every map, every 4 m: 10 m back, center line, wheels on the surface, level, lap fold
+node dev/respawn/run.mjs all --port=5187 [--n=24]      # browser (takes the headless lock, muted): off into a void, sideways, into a wall, R key
+```
+
+The browser rig drives the real game step on each map at even points and the hard places (tight corners, banking, grades,
+stacked sections, bridges, tunnels, holes, the start/finish line) and checks each respawn and the 2 s after it (no second
+respawn, no lap or score gained). Full rows go to `dev/shots/respawn/<map>.json`.
+
 ## Headless smoke suite (`dev/smoke/`)
 
 | Script | Checks |
