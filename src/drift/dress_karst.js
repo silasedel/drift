@@ -33,13 +33,13 @@ export async function dressKarst(level, A) {
   let overKeep = () => false;
   if (T.kVerge) {
     const cliff = await A.loadTexSet('karst_cliff', { aniso: 12 });
-    const mOver = rockMaterial({ rock: cliff, lichen, moss, det }, { floor, name: 'karst:overhang-rock', tile: 8.5, detTile: 3.2, tint: 0xe8dccb, flute: 0.25, moss: 0.55 });
+    const mOver = rockMaterial({ rock: cliff, lichen, moss, det }, { floor, name: 'karst:overhang-rock', tile: 8.5, detTile: 3.2, tint: 0x949a90, flute: 0.25, moss: 0.55 });
     const O = karstOverhangs(level, T.kVerge, mOver), keeps = [];
     if (O) { keeps.push(O.keep); stats.overhangs = { zones: O.zones, skipped: O.skipped, tris: O.tris, colliders: O.colliders, plants: O.plants.length }; if (O.plants.length) clingPlants(level, A, O.plants, { far: 300 }).catch(() => 0); }
     // [karstv7] the Hanging Gallery (maps_karst.js KARST_GALLERY)
-    if (KARST_GALLERY) { const mIn = rockMaterial({ rock: cliff, lichen, moss, det }, { floor, name: 'karst:gallery-rock', tile: 8.5, detTile: 3.2, tint: 0x6a6258, flute: 0.2, moss: 0.35 });   // the gallery's inside: out of the sky, dark and damp
+    if (KARST_GALLERY) { const mIn = rockMaterial({ rock: cliff, lichen, moss, det }, { floor, name: 'karst:gallery-rock', tile: 8.5, detTile: 3.2, tint: 0x5e625a, flute: 0.2, moss: 0.35 });   // the gallery's inside: out of the sky, dark and damp
       // ([karstv8] its outside in the terrain cliff's own cooler gray-buff and moss, so the two read as one rock)
-      const mFace = rockMaterial({ rock: cliff, lichen, moss, det }, { floor, name: 'karst:gallery-face', tile: 8.5, detTile: 3.2, tint: 0xb2ab9c, flute: 0.6, moss: 0.8 });
+      const mFace = rockMaterial({ rock: cliff, lichen, moss, det }, { floor, name: 'karst:gallery-face', tile: 8.5, detTile: 3.2, tint: 0x949a90, flute: 0.6, moss: 0.6 });   // [karstv10] the cliff's own gray (the warm buff read as a panel against it)
       const Gm = karstGallery(level, KARST_GALLERY, mFace, mIn); keeps.push(Gm.keep); if (Gm.plants.length) clingPlants(level, A, Gm.plants, { far: 420 }).catch(() => 0); stats.gallery = { tris: Gm.tris, colliders: Gm.colliders, windows: Gm.windows, plants: Gm.plants.length }; }
     overKeep = (x, z) => keeps.some((k) => k(x, z));
     stats.verge = T.kVerge.zones.reduce((a, z) => { a[z.kind] = (a[z.kind] || 0) + 1; return a; }, {});

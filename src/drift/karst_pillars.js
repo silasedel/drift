@@ -545,7 +545,11 @@ export function cutPillar(level, o) {
   // stays 3 m clear of the gallery's ceiling; an open ledge (ceil 0) keeps its 4 m (its cut wall stands to the top)
   G.brow = (o.ceil ?? 6) > 0 ? Math.max(4, Math.min(G.brow, 10, o.yTop - yRoadMax - (o.ceil ?? 6) - 3)) : Math.min(G.brow, 4);
   { const rr = rng((o.seed || 7) + 5); for (let i = 0; i < 24; i++) G.fins.push([rr() * TAU, 0.025 + rr() * 0.045, 0.04 + rr() * 0.035, rr() * 10]); for (let i = 0; i < 14; i++) G.fis.push([rr() * TAU, 0.05 + rr() * 0.07, 0.03 + rr() * 0.03, rr() * 10, 0]); }   // [karstv9] more and deeper buttresses and joints down the pillar   // the road's pillars are seen close: real flutes and clefts in the mesh
-  G.taper *= 0.3; G.flare *= 0.5; for (const st of G.steps) { st[1] = 0.9 + (st[1] - 0.87) * 0.3; st[2] *= 0.25; st[3] *= 0.25; }   // the road's pillar keeps its girth where the road is cut in
+  G.taper *= 0.3; G.flare *= 0.5; for (const st of G.steps) { st[1] = 0.9 + (st[1] - 0.87) * 0.55; st[2] *= 0.6; st[3] *= 0.6; }
+  // [karstv10] the coils' pillars read as 'too much of a perfect circle': a blockier plan, stronger lobes that wander with height,
+  // bigger bulges and waists, more beds (ledges for the plants)
+  G.block = Math.max(G.block, 0.62); for (const h of G.harm) { h[1] *= 2.2; h[3] *= 2.5; } if (G.swells) for (const w of G.swells) w[0] *= 1.6;
+  { const rb = rng((o.seed || 7) + 9); for (let y = 4; y < 700; y += 7 + rb() * 12) G.beds.push([y, rb() < 0.4 ? 0.8 + rb() * 1.4 : 0.2 + rb() * 0.4, 0.5 + rb() * 1.4]); G.beds.sort((a, b) => a[0] - b[0]); }   // the road's pillar keeps its girth where the road is cut in
   const yTop = o.yTop, yBase = o.yBase, ceil = o.ceil ?? 6, curbW = o.curbW ?? 0.4, FLOOR = 0.3;
   const inRoad = (psi) => psi >= psi0 && psi <= psi1;
   const nat = (psi, y) => natR(G, Rn, sgn * psi, y, yBase, yTop);
@@ -574,12 +578,17 @@ export function cutPillar(level, o) {
          r = rin - (w > 0.5 && w < hc - 0.4 ? Math.max(0, (fbm2(psi * 14, w * 0.9, 3) - 0.35)) * 0.9 + (fbm2(psi * 40, w * 2.3, 2) - 0.5) * 0.12 + 0.1 : 0); cutAO.v = 0.45 + 0.3 * Math.min(1, w / hc); }
       if (w <= 0.02 && cutCol) r = Math.max(Math.min(r, here.d + here.rw + curbW), rin);   // the floor under the deck (not where the road has left the pillar on its tangent)
     }
+    let yAdj = 0;
     if (above && w >= P - 6.01) {   // the ledge under the next deck: flush with its outer curb at the top, back to the face below
-      const rout = above.d + above.rw + curbW, k = ss(P - 6, P - 0.6, w);
+      // [karstv10] its underside fractured (it hung over the road as one plane, "a tabletop"): the outer edge runs out 0.2-1.8 m
+      // past the deck's curb in ragged lobes, the rows under it stepped up and down, fins hanging from it here and there
+      const nF = fbm2(psi * 7.3 + 11, w * 0.4 + 3, 3), rout = above.d + above.rw + curbW + 0.2 + nF * 1.6, k = ss(P - 6, P - 0.6, w);
       if (above.d - above.rw - curbW < nat(psi + TAU, y + 1)) r = lerp(r, rout, k);
+      if (w < P - 0.65) { const st = Math.floor(fbm2(psi * 2.3 + 4, 5.5, 2) * 4) / 4 - 0.5, fin = Math.max(0, fbm2(psi * 13 + 2, 7.1, 2) - 0.58) * 3.5;
+        yAdj = (st * 0.9 - fin * (w < P - 2 ? 1 : 0.3)) * ss(P - 6, P - 3.4, w); }
       cutAO.v *= 0.85;
     }
-    return { r, y, ao: cutAO.v };
+    return { r, y: Math.min(yTop, y + yAdj), ao: cutAO.v };
   };
   const psiLo = o.P ? psi0 - TAU * (Math.ceil((at(psi0).y - yBase) / P) + 1) : (yBase - yaRef) / P * TAU - TAU, psiHi = o.P ? psi0 + TAU * (Math.ceil((yTop - at(psi0).y) / P) + 1) : (yTop - yaRef) / P * TAU + TAU;
   const geo = ribbonGeo({ P, W: Wf, J: o.J || 120, psiLo, psiHi, sgn, cx: C.x, cz: C.z, at: atV });

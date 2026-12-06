@@ -37,7 +37,8 @@ import { trackLastOn, respawnS, placeOnRoad } from './respawn.js';   // [respawn
 import { hoodEye, bodyToWorld, insideGlass } from './hoodcam.js';   // [cam]
 
 const H = 1 / 240;                                  // physics step
-const OFF_DIST = 8, OFF_TIME = 1.0;                  // [off] metres from the drivable surface, seconds sustained: back on the roadconst KEY = 'driftworld.save.v1';
+const OFF_DIST = 8, OFF_TIME = 1.0;                  // [off] metres from the drivable surface, seconds sustained: back on the road
+const KEY = 'driftworld.save.v1';   // [modshop] (restored: it had run into the comment above, so no save was ever written or read)
 const DEFAULT_SETTINGS = { quality: 'auto', transmission: 'auto', steerAssist: 0, camera: 'chase', units: 'mph', master: 0.8, engine: 0.8, tires: 0.8, sfx: 0.9, gyroSens: 1, shake: 1, smoke: 'high' };
 const TIPS = [
   'Flick the car in, then hold the slide on the throttle — steering sets the angle, throttle holds it.',
@@ -381,11 +382,12 @@ export class Game {
     return true;
   }
   // [career] paint is kept per car (and per mode): { hex, finish }; null = the factory paint
-  setPaint(hex, finish) {
+  setPaint(hex, finish, sweep = false) {   // [modshop] sweep: the paint shop's spray animation (carmodel.js paintSweep)
     const id = this.modelId || this.save.car, car = this.carOf(id), f = factoryPaint(car);
     if (!finish) { const pi = (car.paintInfo || []).find((p) => String(p.hex).toLowerCase() === String(hex).toLowerCase()); finish = (pi && pi.finish) || f.finish; }
     this.career && this.career.setPaint(id, hex, finish); this.save.paint = hex; this.saveSoon();
-    this.model && this.model.setPaint && this.model.setPaint(hex, finish);
+    if (!this.model) return;
+    if (sweep && this.model.paintSweep) this.model.paintSweep(hex, finish); else if (this.model.setPaint) this.model.setPaint(hex, finish);
   }
   paintOf(id) { const car = this.carOf(id), p = this.career && this.career.paint(id); return p && p.hex ? { hex: p.hex, finish: p.finish || factoryPaint(car).finish } : factoryPaint(car); }
   // [career] a preview paint on the shown car (paint shop): not saved
@@ -432,7 +434,8 @@ export class Game {
   previewRev(inst) {
     const id = this.modelId || this.save.car, car = this.carOf(id); if (!car || !this.audio.update) return;
     const S = inst ? this.specFor(car, inst) : car._spec;
-    this.voiceFor(car, S, voiceMod(inst || this.career.installed(id)));
+    const vm = voiceMod(inst || this.career.installed(id)); this._revMod = vm;   // [modshop] (qa_career reads which exhaust level the preview played)
+    this.voiceFor(car, S, vm);
     this._rev = { t: 0, S, car }; try { this.audio.init && this.audio.init(); } catch (e) { /* later */ }
   }
   revStep(dt) {
@@ -1008,9 +1011,8 @@ export class Game {
       v.slopeF = ((wy[0] + wy[1]) - (wy[2] + wy[3])) / 2 / v.S.wheelbase; v.slopeR = ((wy[1] + wy[3]) - (wy[0] + wy[2])) / 2 / v.S.track; v.groundY = (wy[0] + wy[1] + wy[2] + wy[3]) / 4;
     }
     const g = v.groundY, A = this._air || (this._air = {});
-    if (!A.live || Math.hypot(v.x - A.x, v.z - A.z) > 3 || !Number.isFinite(A.y)) Object.assign(A, { live: true, y: g, vy: (v.slopeF || 0) * (v.u || 0), gv: 0, gPrev: g, on: false, t: 0, sF: v.slopeF, sR: v.slopeR, land: 0, ax: false });
+    if (!A.live || Math.hypot(v.x - A.x, v.z - A.z) > 3 || !Number.isFinite(A.y)) Object.assign(A, { live: true, y: g, vy: (v.slopeF || 0) * (v.u || 0), gv: 0, gPrev: g, on: false, t: 0, sF: v.slopeF, sR: v.slopeR, land: 0 });
     A.x = v.x; A.z = v.z;
-    if (!def.air) return this.axleAir(v, A);   // [ledge] terrain maps: the body on its two axles (the jump maps keep their tuned model below)
     const PIT = road.holes ? road.inHole(v.hintS, v.t || 0) : null; A.pit = !!(PIT && PIT.pit); A.pitNear = A.pit || this.inPit(v.hintS, v.t || 0, 1.8);   // [isl5] over the chasm: nothing holds the car up (no hanging wheels, no touchdown on the lanes' plane)
     if (A.pit && !A.on) { A.on = true; A.t = 0; A.sF = v.slopeF; A.sR = v.slopeR; A.vy = Math.min(A.vy, 0); }
     // the ground's vertical speed under the car: differenced, except across a step in it (the edge of the crack, a wheel
@@ -1032,49 +1034,6 @@ export class Game {
       const sp = Math.max(4, v.speed), path = clamp(A.vy / sp, -0.6, 0.6); A.sF += (path * 0.6 - A.sF) * Math.min(1, H * 1.2); A.sR *= 1 - H * 0.8;   // the nose eases down the flight path
       v.slopeF = A.sF; v.slopeR = A.sR;
     }
-    return A;
-  }
-  // [ledge] The body on its two axles, on every terrain map without its own jump model: two degrees of freedom the planar
-  // model leaves out, the height (A.y, under the center of mass) and the pitch (A.pa, + nose up, A.pw its rate), under
-  // gravity, with each axle held out of the ground by a contact that can only push (an impulse that stops the axle sinking
-  // into the ground, at most the ground's own vertical speed under it). Over a crest the ground falls away under an axle
-  // faster than gravity can follow: the tires go light and leave it. Off a ledge the front axle leaves first and the body
-  // pivots nose-down about the rear axle under its own weight (m g lr against the pitch inertia about that axle), then
-  // flies at the pitch rate it left with; it lands on whichever axle meets the ground first, the impulse there pitching it
-  // back (a thump scaled by the closing speed), or, landing on its nose or tail past ~57 deg off the ground, it goes over
-  // (rollover.js tumble). The wheels of an axle in the air have no grip. Before, the height was the ground's (a car drove
-  // down a 45 deg face glued to it at 20 km/h and never left a crest) unless the ground fell 6 cm under the ballistic path
-  // in one step, and in the air the nose eased toward the flight path.
-  axleAir(v, A) {
-    const S = v.S, L = S.wheelbase, lf = v.lf, lr = v.lr, m = S.mass, kP2 = ((S.length || 4.4) ** 2 + 1.2 ** 2) / 12 * 0.9;   // pitch radius of gyration^2 (a box of the car's length, mass toward the middle)
-    const wy = this._wy, gF = (wy[0] + wy[1]) / 2, gR = (wy[2] + wy[3]) / 2, gP = Math.atan((gF - gR) / L);
-    if (!A.ax) Object.assign(A, { ax: true, pa: gP, pw: 0, vy: 0, y: gR + (gF - gR) * lr / L, gF, gR, vF: 0, vR: 0, cF: true, cR: true });
-    const vgF = (gF - A.gF) / H, vgR = (gR - A.gR) / H; A.gF = gF; A.gR = gR;   // the ground's vertical speed under each axle (low-passed: no kicks from wheel-height noise)
-    A.vF += ((Math.abs(vgF) < 12 ? vgF : A.vF) - A.vF) * 0.3; A.vR += ((Math.abs(vgR) < 12 ? vgR : A.vR) - A.vR) * 0.3;
-    A.vy -= 9.81 * H;
-    const cs = Math.cos(A.pa), sn = Math.sin(A.pa), dF = lf * cs, dR = -lr * cs, iM = 1 / m, iI = 1 / (m * kP2);
-    const meF = 1 / (iM + dF * dF * iI), meR = 1 / (iM + dR * dR * iI);
-    let lF = 0, lR = 0;
-    for (let it = 0; it < 4; it++) {   // the contacts: each axle may not sink into the ground (sequential impulses, push only)
-      const vF = A.vy + dF * A.pw, vR = A.vy + dR * A.pw;
-      if (A.y + lf * sn + vF * H <= gF + A.vF * H + 0.005 && vF < A.vF) { const d = (A.vF - vF) * meF; lF += d; A.vy += d * iM; A.pw += dF * d * iI; }
-      const vR2 = A.vy + dR * A.pw;
-      if (A.y - lr * sn + vR2 * H <= gR + A.vR * H + 0.005 && vR2 < A.vR) { const d = (A.vR - vR2) * meR; lR += d; A.vy += d * iM; A.pw += dR * d * iI; }
-    }
-    A.y += A.vy * H; A.pa += A.pw * H;
-    for (const [d, gq, me, arm] of [[dF, gF, meF, lf], [dR, gR, meR, -lr]]) {   // and no sinking in by position either (the same split)
-      const pen = gq - (A.y + arm * Math.sin(A.pa)); if (pen > 0) { const s = pen * me; A.y += s * iM; A.pa += d * s * iI; }
-    }
-    const sepF = A.y + lf * Math.sin(A.pa) - gF, sepR = A.y - lr * Math.sin(A.pa) - gR;
-    A.cF = sepF < 0.04; A.cR = sepR < 0.04;
-    const wasOn = A.on; A.on = !A.cF && !A.cR; A.t = A.on ? (wasOn ? A.t + H : 0) : 0;
-    const dvL = (lF + lR) * iM - 9.81 * H; if (dvL > 0.5) A.land = Math.max(A.land, dvL);   // a landing (beyond the steady support)
-    // landing on its nose or tail: the bumper meets the ground before the wheels can take it, and it goes over
-    if (dvL > 1.5 && Math.abs(A.pa - gP) > 1.0 && this.run) { const R = this.run.roll || (this.run.roll = RO.makeRoll()); if (!R.tumble) RO.startTumble(R, v, { pitch: A.pa, pw: A.pw, vy: A.vy, y: A.y }); }
-    for (let i = 0; i < 4; i++) if (i < 2 ? !A.cF : !A.cR) { v.wheelGrip[i] = 0.02; v.surf[i] = 'road'; }   // no grip, no rolling drag on the wheels of an axle in the air
-    if (A.on && v.normal) { v.normal[0] = 0; v.normal[1] = 1; v.normal[2] = 0; }                               // in the air gravity pulls straight down
-    if (!(A.cF && A.cR)) { v.slopeF = Math.tan(clamp(A.pa, -1.45, 1.45)); if (A.on) v.slopeR = A.sR = (A.sR ?? v.slopeR) * (1 - H * 0.8); }
-    A.sF = v.slopeF; A.pF = v.slopeF; A.pR = v.slopeR;
     return A;
   }
   airPost(v, road, A, x0, z0) {

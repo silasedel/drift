@@ -87,7 +87,7 @@ try {
       const want = !ECON || id === 'pg' ? 0 : id === 'vine' ? 1800 + 450 : id === 'highland' ? 2250 + 560 : 200 + 450 + 800 + 1300;
       console.log(`      ${id}: pay ${JSON.stringify(r.pay && r.pay.lines)} total ${r.pay ? r.pay.total : null}, money ${m0} -> ${r.money}, best ${JSON.stringify(r.best)}, next ${r.next}`);
       ok((r.pay ? r.pay.total || 0 : 0) === want && r.money - m0 === want, `${id}: earns $${want} (got ${r.pay ? r.pay.total : 0}, balance +${r.money - m0})`);
-      ok(id === 'pg' ? !r.earn : ECON ? /EARNINGS/.test(r.earn) : /REP/.test(r.earn) && !/\$/.test(r.earn), `${id}: ${id === 'pg' ? 'no card (practice)' : ECON ? 'earnings card' : 'REP card, no money'}: ${r.earn.replace(/\s+/g, ' ').slice(0, 60)}`);
+      ok(id === 'pg' || !ECON ? !r.earn : /EARNINGS/.test(r.earn), `${id}: ${id === 'pg' ? 'no card (practice)' : ECON ? 'earnings card' : 'no money, no REP / level card'}: ${(r.earn || '').replace(/\s+/g, ' ').slice(0, 60)}`);
       ok(id === 'pg' || !!r.best, `${id}: personal best saved`);
       ok(r.next === expectNext[id], `${id}: NEXT MAP -> ${r.next} (MAP_ORDER says ${expectNext[id]})`);
       await p.evaluate(() => window.__game.menus.leaveTo(null)); await p.waitForTimeout(1500);
@@ -133,10 +133,9 @@ try {
     ok(!(await p.evaluate(() => /\$/.test((document.querySelector('.ms-shop') || {}).textContent || ''))), 'no money: no prices in the mod shop');
     const fitted = await p.evaluate(() => window.__game.career.installed('ae86'));
     ok(Object.keys(fitted).length >= 1 && (await p.evaluate(() => !!document.querySelector('.ms-opt.on:not(.stock)'))), `shop: fitted the step "${name}" -> ${JSON.stringify(fitted)}`);
-    // a locked step (above the REP level) is shown with its level and cannot be fitted
-    const lockTxt = await p.evaluate(() => { const l = document.querySelector('.ms-opt.lock'); if (!l) return null; const t = l.querySelector('.st').textContent; l.click(); return t; });
-    await p.waitForTimeout(400); await p.evaluate(() => { const m = document.querySelector('.fm-modal'); if (m) { const b = m.querySelector('button'); b && b.click(); } });
-    ok(lockTxt === null || (/LEVEL \d/.test(lockTxt) && JSON.stringify(await p.evaluate(() => window.__game.career.installed('ae86'))) === JSON.stringify(fitted)), `REP lock: ${lockTxt || 'none on this row'}`);
+    // [modshop] no levels, no class, no helper lines: nothing locked, no LEVEL / CLASS / REP text, no option sub-lines
+    const clean = await p.evaluate(() => { const t = (document.querySelector('.ms-shop') || {}).textContent || ''; return { lock: document.querySelectorAll('.ms-opt.lock').length, words: (t.match(/LEVEL \d|CLASS|REP\b|No visible change|Rest on/gi) || []).join(','), subs: document.querySelectorAll('.ms-opt .tx span').length }; });
+    ok(!clean.lock && !clean.words && !clean.subs, `no locks / class / level / hint text in the shop: ${JSON.stringify(clean)}`);
     // LOOKS: resting on a wing previews it on the car and frames the rear
     const look = await p.evaluate(async () => { const g = window.__game, M = g.menus; document.querySelector('.ms-tab[data-tab="looks"]').click(); await new Promise((r) => setTimeout(r, 300));
       document.querySelector('.ms-row[data-row="wing"]').click(); await new Promise((r) => setTimeout(r, 300));
@@ -150,11 +149,21 @@ try {
     const play = await p.$('.ms-hear'); if (play) { await play.click(); await p.waitForTimeout(400); }
     const rev = await p.evaluate(() => !!window.__game._rev); ok(!!play && rev, 'shop: the HEAR button starts the sound preview (muted)');
     await p.waitForTimeout(3800); ok(!(await p.evaluate(() => !!window.__game._rev)), 'shop: the preview ends and the car voice is restored');
+    // [modshop] the EXHAUST row: each choice's HEAR plays its exhaust level (career.js exhaustOf), fitting one plays it too
+    const exh = await p.evaluate(async () => { const out = {}; document.querySelector('.ms-row[data-row="exhaust"]').click(); await new Promise((r) => setTimeout(r, 400));
+      for (const [opt, want] of [['x1', 'catback'], ['x2', 'ti'], ['x3', 'straight']]) { const el = document.querySelector(`.ms-opt[data-opt="${opt}"]`); if (!el) { out[want] = 'missing'; continue; } const hb = el.querySelector('.ms-hear'); window.__game._revMod = null; hb && hb.click(); await new Promise((r) => setTimeout(r, 200)); out[want] = (window.__game._revMod || {}).exhaust || 'stock'; }
+      const el = document.querySelector('.ms-opt[data-opt="x3"]'); window.__game._revMod = null; el.click(); await new Promise((r) => setTimeout(r, 300)); out.fitted = (window.__game._revMod || {}).exhaust || 'none'; out.inst = window.__game.career.installed('ae86').exhaust;
+      return out; });
+    ok(exh.catback === 'catback' && exh.ti === 'ti' && exh.straight === 'straight' && exh.fitted === 'straight' && exh.inst === 'straight', `shop: the exhaust previews play their own sound level: ${JSON.stringify(exh)}`);
+    await p.waitForTimeout(3800);
     await shot(p, 'qa_shop');
     // paint through the paint shop
     await p.evaluate(async () => { const M = window.__game.menus; M.back(); const m = await import('/src/drift/ui/shop.js'); M.push(() => m.paintShopPage(M)); }); await p.waitForTimeout(2000);
-    await p.evaluate(() => { const sw = [...document.querySelectorAll('.ps-sw')].find((x) => x._hex === '#1c4ea0'); sw.click(); const f = [...document.querySelectorAll('.ps-fin button')].find((x) => x._f === 'pearl'); f.click(); });
-    await p.click('.ps-foot .fm-b'); await p.waitForTimeout(500); const modal = await p.$('.fm-modal .fm-b.primary'); if (modal) await modal.click(); await p.waitForTimeout(800);
+    // [modshop] a click on a swatch sets the paint and sprays it on (the coat's sweep runs ~1 s); no hover preview, no APPLY
+    const sweep = await p.evaluate(async () => { const sw = [...document.querySelectorAll('.ps-sw')].find((x) => x._hex === '#1c4ea0'); sw.click(); await new Promise((r) => setTimeout(r, 300));
+      const m = (window.__game.model.paintMaterials || [])[0], on = !!(m && m.userData.sweep && m.userData.sweep.uSweep.value.z > 0.5); const f = [...document.querySelectorAll('.ps-fin button')].find((x) => x._f === 'pearl'); f.click(); return on; });
+    ok(sweep, 'paint: a click sprays the new color on (the sweep is running)');
+    await p.waitForTimeout(500); const apply = await p.$('.ps-foot .fm-b:not([style*="none"])'); if (apply) { await apply.click(); await p.waitForTimeout(500); const modal = await p.$('.fm-modal .fm-b.primary'); if (modal) await modal.click(); } await p.waitForTimeout(1500);
     const paint = await p.evaluate(() => window.__game.paintOf('ae86')); ok(paint.hex === '#1c4ea0' && paint.finish === 'pearl', `paint: ${JSON.stringify(paint)}`);
     await shot(p, 'qa_paint');
     // drive Vineyard in it, finish, back to the garage
