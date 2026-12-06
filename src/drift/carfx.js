@@ -23,7 +23,7 @@ const BODY = {
   kaiju: { roll: 1.0, pitch: 1.05, squat: 0.004, heaveK: 0.65 }, rival: { roll: 0.6, pitch: 0.65, squat: 0.014, heaveK: 0.5 },
   roan: { roll: 1.6, pitch: 1.6, squat: 0.0, heaveK: 0.9 }, lama: { roll: 0.85, pitch: 0.9, squat: 0.006, heaveK: 0.55 }, tempesta: { roll: 0.55, pitch: 0.6, squat: 0.02, heaveK: 0.45 },
 };
-const DUST = { valley: 0x7a6650, redrock: 0x9a5a3c, heights: 0xcfd6de, lot: 0x3a3a40, ring: 0x6a6c72 };
+const DUST = { valley: 0x7a6650, redrock: 0x9a5a3c, heights: 0x8e8c88, lot: 0x3a3a40, ring: 0x6a6c72 };   // [grime] heights: gray road slush, not white snow over the paint
 
 // ---------------------------------------------------------------------------------------------------- textures
 let _cookie = null, _ring = null, _smear = null;
@@ -263,10 +263,12 @@ export class CarFX {
     const fxu = M.fx;
     if (fxu) {
       let off = 0; if (v.surf) for (let i = 0; i < 4; i++) if (v.surf[i] && v.surf[i] !== 'road' && v.surf[i] !== 'kerb') off++;
-      const rate = (off / 4) * Math.min(1, speed / 12) * 0.22 + Math.min(1, speed / 40) * 0.0015;     // a little road film on any long run
-      this.dust = clamp(this.dust + rate * dt, 0, ctx.map === 'lot' || ctx.map === 'ring' ? 0.12 : 0.85);
+      // [grime] the user: the film over the whole body read as faded and artificial. Dust now only comes from driving off the
+      // tarmac, stays low (sills, arches, bumper bottoms) and tops out light; nothing builds up on the road in a single run
+      const rate = (off / 4) * Math.min(1, speed / 12) * 0.12;
+      this.dust = clamp(this.dust + rate * dt, 0, ctx.map === 'lot' || ctx.map === 'ring' ? 0.08 : 0.45);
       if (ctx.resetDust) this.dust = 0;
-      fxu.uGrime.value.x = show ? 0 : this.dust; fxu.uGrime.value.y = 0.5 + this.dust * 0.25;
+      fxu.uGrime.value.x = show ? 0 : this.dust; fxu.uGrime.value.y = 0.26 + this.dust * 0.12;
       if (ctx.map && this._map !== ctx.map) { this._map = ctx.map; fxu.uDust.value.set(DUST[ctx.map] || 0x6b5a48); }
     }
 
