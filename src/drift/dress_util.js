@@ -203,3 +203,44 @@ export function makeInside(tr, step = 6) {
   const n = X.length;
   return (x, z) => { let c = false; for (let i = 0, j = n - 1; i < n; j = i++) if ((Z[i] > z) !== (Z[j] > z) && x < (X[j] - X[i]) * (z - Z[i]) / (Z[j] - Z[i]) + X[i]) c = !c; return c; };
 }
+
+// [polishN] Alpha-coverage-preserving mip chain for an alpha-tested foliage texture (generalized from Mount Koora's
+// kooraLeafMips, dress_outback.js). Box-filtered alpha averages down the chain until most of a card falls under the cut-off and a
+// plant thins into dots with distance; here every level's alpha is scaled until the share of texels that pass the test matches
+// the full-size texture's, so a bush or a crown keeps its body at every distance without the shader's per-pixel alpha gain on
+// top (that gain amplified the noisy mips into grain: fx.solid can drop to ~0.06). Returns a clone carrying the chain (the
+// source is left as it is: maps that do not opt in keep their look), or the texture itself if it cannot be read. Cached.
+const COVER = new Map();
+export function coverageMips(tex, cut = 0.4) {
+  if (!tex || !tex.image) return tex;
+  const key = tex.uuid + '|' + cut; if (COVER.has(key)) return COVER.get(key);
+  const tc0 = performance.now();
+  try {
+    const im = tex.image, W = im.width, H = im.height; if (!W || !H) return tex;
+    let base;
+    if (im.data && im.data.length === W * H * 4) base = { width: W, height: H, data: im.data };
+    else { if (typeof document === 'undefined') return tex; const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0); base = g.getImageData(0, 0, W, H); }
+    const C = Math.round(cut * 255); let n0 = 0; for (let i = 3; i < base.data.length; i += 4) if (base.data[i] > C) n0++;
+    const target = n0 / (W * H), levels = [{ width: W, height: H, data: new Uint8Array(base.data.buffer, base.data.byteOffset, base.data.length) }];
+    let cur = base;
+    while (cur.width > 1 || cur.height > 1) {
+      const w = Math.max(1, cur.width >> 1), h = Math.max(1, cur.height >> 1), s = cur.data, sw = cur.width, sh = cur.height, d = new Uint8Array(w * h * 4);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const x0 = Math.min(sw - 1, x * 2), x1 = Math.min(sw - 1, x * 2 + 1), y0 = Math.min(sh - 1, y * 2), y1 = Math.min(sh - 1, y * 2 + 1);
+        const a = (y0 * sw + x0) * 4, b = (y0 * sw + x1) * 4, e = (y1 * sw + x0) * 4, f = (y1 * sw + x1) * 4, o = (y * w + x) * 4;
+        for (let k = 0; k < 4; k++) d[o + k] = (s[a + k] + s[b + k] + s[e + k] + s[f + k] + 2) >> 2;
+      }
+      const hist = new Uint32Array(256); for (let i = 3; i < d.length; i += 4) hist[d[i]]++;
+      const cov = (k) => { let n = 0; for (let v = 0; v < 256; v++) if (v * k > C) n += hist[v]; return n / (w * h); };
+      let lo = 0.5, hi = 6; for (let it = 0; it < 18; it++) { const mid = (lo + hi) / 2; if (cov(mid) < target) lo = mid; else hi = mid; }
+      const k = (lo + hi) / 2; for (let i = 3; i < d.length; i += 4) d[i] = Math.min(255, Math.round(d[i] * k));
+      cur = { width: w, height: h, data: d }; levels.push(cur);
+    }
+    const t = new THREE.DataTexture(levels[0].data, W, H, THREE.RGBAFormat);
+    t.mipmaps = levels; t.generateMipmaps = false; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter;
+    t.colorSpace = tex.colorSpace; t.flipY = tex.isDataTexture ? tex.flipY : false; t.wrapS = tex.wrapS; t.wrapT = tex.wrapT; t.repeat.copy(tex.repeat); t.offset.copy(tex.offset); t.channel = tex.channel;
+    t.anisotropy = Math.max(tex.anisotropy || 1, 8); t.name = (tex.name || 'tex') + ':cover'; t.userData.cover = +target.toFixed(3); t.needsUpdate = true;
+    COVER.set(key, t); COVER_STATS.n++; COVER_STATS.ms += performance.now() - tc0; return t;
+  } catch (e) { return tex; }
+}
+export const COVER_STATS = { n: 0, ms: 0 };   // [polishN] how many textures got coverage mips this session, and the CPU time it took
