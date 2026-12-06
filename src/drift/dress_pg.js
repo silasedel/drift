@@ -4,10 +4,11 @@
 // The handling loop's corners have tire-stack walls (rigid bodies: propphys.js), the exercise names are painted on the
 // tarmac in front of each one. Control tower, garages, flags, light masts and a tree line stand beyond the tire wall.
 import * as THREE from 'three';
-import { frame, hash, boxesMesh, instProp, scatterTrees } from './dress_kit.js';
+import { frame, hash, boxesMesh, instProp } from './dress_kit.js';
 import { addTireStack } from './propphys.js';
 import { PG, LANE_SECTIONS, zigPath, zigCones } from './maps_pg.js';
 import { roadWear } from './road_decals.js';
+import { edgeGround, serviceRoad, treeClumps, padTone } from './pg_edge.js';   // [pg3]
 import { Kit, placeKit, kitMaterials, signTex, floodMast, raceControl, gantry, garages, canopy, marshalHut, lightbar } from './pg_kit.js';   // [pg2]
 
 const D2R = Math.PI / 180, TAU = Math.PI * 2;
@@ -188,6 +189,21 @@ export async function dressPG(level, A) {
     const m = new THREE.Mesh(g2, new THREE.MeshStandardMaterial({ map: aset && aset.map, normalMap: aset && aset.normalMap, normalScale: new THREE.Vector2(0.45, 0.45), color: 0x58585a, roughness: 0.3, metalness: 0, envMapIntensity: 0.6, alphaMap: fe, transparent: true, opacity: 0.85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));   // [pg2] polished, not a blue pond: rougher, less sky in it
     m.receiveShadow = true; m.renderOrder = DECAL_ORDER; m.name = 'pg:sealed'; level.root.add(m); stats.sealed = sealed.length;
   }
+  // [pg3] the pad's large-scale variation (pg_edge.js padTone): slab sections in slightly different batches, sealed seams, soft
+  // mottling, and old rubber polished into the drill areas (rubberAt: 0..1 near the skidpad and figure-eight rings, the slalom
+  // lanes, the drift arc and the drift slaloms' lines)
+  { const zigS = PG.zig.map((z) => zigPath(z, 2)), D = PG.drift;
+    const ring = (s, t, cs, ct, r, w) => Math.max(0, 1 - Math.abs(Math.hypot(s - cs, t - ct) - r) / w);
+    const rubberAt = (s, t) => {
+      let v = 0; for (const sk of PG.skid) v = Math.max(v, ring(s, t, sk.s, sk.t, sk.r, 9));
+      for (const e of [-1, 1]) v = Math.max(v, ring(s, t, PG.eight.s + e * PG.eight.r, PG.eight.t, PG.eight.r, 6) * 0.8);
+      for (const sl of PG.slalom) if (s > sl.s0 - 15 && s < sl.s0 + (sl.n - 1) * sl.step + 15) v = Math.max(v, Math.max(0, 1 - Math.abs(t - sl.t) / 6) * 0.7);
+      { const a = Math.atan2(t - D.t, s - D.s) / D2R, aa = a < 0 ? a + 360 : a; if (aa > D.a0 - 10 && aa < D.a1 + 10) v = Math.max(v, ring(s, t, D.s, D.t, D.r, 8) * 0.8); }
+      for (const path of zigS) for (const q of path) { const d = Math.hypot(s - q.s, t - q.t); if (d < 7) v = Math.max(v, 1 - d / 7); }
+      return v;
+    };
+    const seamMat = new THREE.MeshBasicMaterial({ color: 0x050505, transparent: true, opacity: 0.55, alphaMap: am, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide });
+    const pt = padTone(level, { W, s0: 30, s1: 888, half: PG.half - 0.3, rubberAt, seamMat, order: DECAL_ORDER }); stats.padSections = pt.sections; stats.padToneTris = pt.tris; }
   stats.decals = (white.idx.length + yellow.idx.length + red.idx.length + blue.idx.length + rubber.idx.length + gloss.idx.length) / 3;
 
   // ================================================================ [pg] the venue: on the pad's right-hand side by the start, framing the view
@@ -276,9 +292,10 @@ export async function dressPG(level, A) {
   stats.tirePiles = await instProp(level, A, 'tyre_stack_tall', piles, {});
   const wb = []; for (let k = 0; k < 10; k++) { const s = 44 + k * 2.15, p = P(s, 80); solidBox(s, 80, 2.12, 0.52, Math.PI / 2); wb.push([p.x, y0, p.z, p.h + Math.PI / 2, 1]); }
   await instProp(level, A, 'barrier_water_red', wb.filter((_, i) => i % 2 === 0), {}); await instProp(level, A, 'barrier_water_white', wb.filter((_, i) => i % 2 === 1), {});
-  // floodlight masts on the paddock and by the grandstand (footings: walls), the rest round the pad outside the tire wall
-  const masts = []; for (const [s, t] of [[58, 90], [135, 84], [200, 84], [52, -98], [170, -98]]) { masts.push(at(s, t)); pole(s, t, 0.8); }
-  for (let s = 260; s < 830; s += 95) for (const e of [-1, 1]) { const p = P(s, e * (edge + 5)); masts.push([p.x, G0(s, e * (edge + 5)), p.z, p.h + face(e)]); }
+  // floodlight masts: all of them beyond the tire wall, every 95 m both sides, the venue lit from behind its buildings. [pg3] No
+  // mast on the apron or in the run-off, where a car could reach one at speed without a barrier in front of it
+  const masts = [];
+  for (let s = 70; s < 900; s += 95) for (const e of [-1, 1]) { const p = P(s, e * (edge + 5)); masts.push([p.x, G0(s, e * (edge + 5)), p.z, p.h + face(e)]); }
   stats.mastTris = placeKit(level, floodMast(KM), 'pg:masts', masts, { instanced: true }); stats.masts = masts.length;
   // marshal posts on the run-off by the drills, each a solid
   { const huts = []; for (const [s, e] of [[300, -1], [470, 1], [620, -1], [770, 1]]) { const t = e * (PG.half + 8); huts.push([...at(s, t).slice(0, 1), G0(s, t), ...at(s, t).slice(2)]); solidBox(s, t, 3.0, 2.8); }
@@ -297,19 +314,12 @@ export async function dressPG(level, A) {
   }
   level.updaters.push((dt, t) => { for (const [i, f] of flagMeshes.entries()) { const P2 = f.geometry.attributes.position, Bb = f.userData.base; for (let v = 0; v < P2.count; v++) { const x = Bb[v * 3]; P2.setZ(v, Math.sin(x * 2.4 - t * 6 - i) * 0.12 * x + Math.sin(x * 5.1 - t * 9) * 0.03 * x); } P2.needsUpdate = true; } });
   // a chain-link fence further out, then a tree line round the facility
-  const fence = []; for (let s = 40; s < 850; s += 3.2) for (const e of [-1, 1]) { const p = P(s, e * (edge + 30)); fence.push([p.x, G0(s, e * (edge + 30)) - 0.05, p.z, p.h + Math.PI / 2, 1]); }
+  const fence = []; for (let s = 22; s < 898; s += 3.2) for (const e of [-1, 1]) { const p = P(s, e * (edge + 30)); fence.push([p.x, G0(s, e * (edge + 30)) - 0.05, p.z, p.h + Math.PI / 2, 1]); }
   stats.fence = await instProp(level, A, 'fence_chainlink', fence, { chunk: 200, far: 900 });
-  // landscaped berms beyond the fence both sides: grassed earth mounds (3.4 m), trees along their crests
-  { const gs = await A.loadTexSet('grass').catch(() => null); if (gs) for (const t of [gs.map, gs.normalMap]) t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    const prof = [[0, 0], [3, 1.4], [6, 3.0], [9, 3.4], [12, 3.0], [15, 1.4], [18, -0.2]], pos = [], uv = [], idx = []; let n = 0;
-    for (const e of [-1, 1]) { const base = n; let rows = 0;
-      for (let s = 20; s <= 880; s += 4, rows++) for (const [o, hgt] of prof) { const t = e * (edge + 36 + o), p = P(s, t); pos.push(p.x, G0(s, t) + hgt - 0.15, p.z); uv.push(t / 3, s / 3); n++; }
-      const C = prof.length; for (let r = 0; r < rows - 1; r++) for (let c = 0; c < C - 1; c++) { const a0 = base + r * C + c, b0 = a0 + C; if (e > 0) idx.push(a0, b0, a0 + 1, a0 + 1, b0, b0 + 1); else idx.push(a0, a0 + 1, b0, a0 + 1, b0 + 1, b0); } }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
-    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: gs && gs.map, normalMap: gs && gs.normalMap, color: 0xc8d4a8, roughness: 0.95, side: THREE.DoubleSide })); m.receiveShadow = true; m.castShadow = true; m.name = 'pg:berms'; level.root.add(m);
-    const crest = []; for (let s = 30; s < 870; s += 9) for (const e of [-1, 1]) { if (hash(s * 0.7 + e) < 0.35) continue; const t = e * (edge + 45 + (hash(s + e) - 0.5) * 4), p = P(s, t); crest.push([p.x, G0(s, t) + 3.1, p.z, hash(s) * 6.28, 0.6 + hash(s * 3 + e) * 0.4]); }
-    stats.bermTrees = await instProp(level, A, 'oak_big', crest.filter((_, i) => i % 3 !== 2), { chunk: 250, far: 1500 }) + await instProp(level, A, 'pine_b', crest.filter((_, i) => i % 3 === 2), { chunk: 250, far: 1500 }); }
-  stats.trees = await scatterTrees(level, A, [['oak_big', 0.7, 1.1], ['oak', 0.8, 1.2], ['pine_b', 0.5, 0.8]], { step: 22, chance: 0.75, tMin: 75, tMax: 260, far: 1500 });
+  // [pg3] the edge beyond the tire wall (pg_edge.js): mown verge and rough grass with a low berm in one draped surface, the
+  // perimeter service road, tree lines in clumps
+  { const eo = { P, G0, edge }, eg = await edgeGround(level, A, eo); stats.edgeTris = eg.tris; stats.roadTris = await serviceRoad(level, A, eo);
+    const tc = await treeClumps(level, A, { ...eo, hAt: eg.hAt }); stats.trees = tc.trees; stats.clumps = tc.clumps; }
   try { stats.farHills = await farHills(level, A, y0); } catch (e) { console.warn('[pg] far hills failed', e); }
 }
 
