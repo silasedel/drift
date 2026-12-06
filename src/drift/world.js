@@ -69,6 +69,7 @@ export async function buildDriftContent(level, progress) {
   progress(0.7, 'Dressing the roadside'); await tick();
   const scatter = level.scatter = new Scatter(level, level.q);
   if (def.biome.flora) scatter.buildFlora(def.biome.flora);
+  level.miniXY = null;   // [mm] the Level object is reused: a map's own minimap projection (THE RING) must not carry over to the next map
   level.cones = []; level.solids = []; level.softPosts = []; level.instSets = []; level.bendRanges = []; level.impacts = null; level.props = null; level.farPlane = 0; level.lampHeads = []; level.lamps = [];   // [hd] softPosts
   // far scenery wrapped around the horizon
   const backdrop = await loadBackdrop(def.backdrop || def.like || def.id, env);   // [td] def.backdrop: a map can name its own horizon
