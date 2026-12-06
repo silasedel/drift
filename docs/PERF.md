@@ -479,8 +479,15 @@ program of the same material). The raw trace is written to `/tmp/dw_trace_<map>.
   THE RING's load. When a program is compiled behind the loading card but first drawn after it, that wait lands in the
   countdown. Fix: the last step behind the card (`prewarm.js drawAll`, after `warmHidden`) draws one frame of the whole scene
   with hidden meshes shown and nothing culled, into the real pipeline, then reads one pixel back, which waits until the GPU has
-  finished all of it. THE RING's countdown worst frame: 1.7-3.2 s in the earlier runs -> 366 ms in this one (production
-  build; the 350 ms gap that remains has both the page and the GPU thread idle).
+  finished all of it. Re-measured with both headless slots free at the start (`dev/bg_quiet.mjs`): it does NOT remove THE
+  RING's freeze on the map's first load (countdown worst frame 1668 ms on main, 1716 ms with it; the 366 ms of the first
+  measurement was run-to-run variance), while a second and third load of THE RING in the same session have none (10 ms, 10
+  ms, on main too). What does change: the worst frame in the first 5 s after GO (main -> this branch, first loads): Karst
+  193 -> 59, Night City 492 -> 51, THE RING 192 -> 18 ms. The step costs 278 ms (Karst), 50 ms (Night City), 371 ms (THE
+  RING), 422 ms (The Lot) of loading card on a first load and ~20 ms on a reload.
+- Car switching in the garage, quiet runs, main -> this branch (two runs each): median call 279 / 284 -> 37 / 37 ms, worst
+  call 1087 / 1158 -> 68 / 72 ms, worst frame 1192 / 1192 -> 42 / 43 ms; far car 1021 / 1050 -> 704 / 495 ms. The 1190 ms
+  frame of the earlier run is main's own first switch after opening the garage (both quiet main runs have it).
 - **Garage first frame** (`--gprog diffs`), 43 -> 30 programs at the opening:
   - the floor mirror draws the car with its own env map, not the probe: `prewarmGarage` now also compiles without the stand-in
     probe (the 11 mirror programs are gone);
