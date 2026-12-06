@@ -38,7 +38,7 @@ import { hoodEye, bodyToWorld, insideGlass } from './hoodcam.js';   // [cam]
 
 const H = 1 / 240;                                  // physics step
 const OFF_DIST = 8, OFF_TIME = 1.0;                  // [off] metres from the drivable surface, seconds sustained: back on the road
-const KEY = 'driftworld.save.v1';
+const KEY = 'driftworld.save.v1';   // [modshop] (restored: it had run into the comment above, so no save was ever written or read)
 const DEFAULT_SETTINGS = { quality: 'auto', transmission: 'auto', steerAssist: 0, camera: 'chase', units: 'mph', master: 0.8, engine: 0.8, tires: 0.8, sfx: 0.9, gyroSens: 1, shake: 1, smoke: 'high' };
 const TIPS = [
   'Flick the car in, then hold the slide on the throttle — steering sets the angle, throttle holds it.',
@@ -382,11 +382,12 @@ export class Game {
     return true;
   }
   // [career] paint is kept per car (and per mode): { hex, finish }; null = the factory paint
-  setPaint(hex, finish) {
+  setPaint(hex, finish, sweep = false) {   // [modshop] sweep: the paint shop's spray animation (carmodel.js paintSweep)
     const id = this.modelId || this.save.car, car = this.carOf(id), f = factoryPaint(car);
     if (!finish) { const pi = (car.paintInfo || []).find((p) => String(p.hex).toLowerCase() === String(hex).toLowerCase()); finish = (pi && pi.finish) || f.finish; }
     this.career && this.career.setPaint(id, hex, finish); this.save.paint = hex; this.saveSoon();
-    this.model && this.model.setPaint && this.model.setPaint(hex, finish);
+    if (!this.model) return;
+    if (sweep && this.model.paintSweep) this.model.paintSweep(hex, finish); else if (this.model.setPaint) this.model.setPaint(hex, finish);
   }
   paintOf(id) { const car = this.carOf(id), p = this.career && this.career.paint(id); return p && p.hex ? { hex: p.hex, finish: p.finish || factoryPaint(car).finish } : factoryPaint(car); }
   // [career] a preview paint on the shown car (paint shop): not saved
@@ -433,7 +434,8 @@ export class Game {
   previewRev(inst) {
     const id = this.modelId || this.save.car, car = this.carOf(id); if (!car || !this.audio.update) return;
     const S = inst ? this.specFor(car, inst) : car._spec;
-    this.voiceFor(car, S, voiceMod(inst || this.career.installed(id)));
+    const vm = voiceMod(inst || this.career.installed(id)); this._revMod = vm;   // [modshop] (qa_career reads which exhaust level the preview played)
+    this.voiceFor(car, S, vm);
     this._rev = { t: 0, S, car }; try { this.audio.init && this.audio.init(); } catch (e) { /* later */ }
   }
   revStep(dt) {
