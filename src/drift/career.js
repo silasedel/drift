@@ -60,6 +60,10 @@ const RACE = new Set(['gt', 'prototype', 'formula']);
 // [uiv2] not the s13 any more: the starter is a stock street 180SX, its model's GT wing is hidden (carmods.js BAKED) and the
 // wing parts fit it like any other road car
 const WINGED = new Set(['a90', 'amggt3', 'gr86', 'markii', 'm4gt3', 'missile', 'r35', 'ronin', 's2000', 'sturm', 'skoll', 'sti', 'veloce', 'viper', 'spindle', 'lc70', 'r18', 'f1', 'zgt4', 'tempesta', 'delta']);
+// [modshop] a factory spoiler or wing the body-colored spoilers cannot replace: the P930's whale tail (body work: a lip spoiler or
+// ducktail on it changes nothing), the E30 M3's mid-lid spoiler, the RTR's carbon lip and the factory carbon wings of the LC500,
+// GT500, Taycan, Nevera and Rival (a ducktail lands on top of them, floating). Lip spoiler and ducktail are not offered on these.
+const TAILED = new Set(['p930', 'e30', 'rtr', 'lc500', 'gt500', 'taycan', 'nevera', 'rival']);
 
 // ---------------------------------------------------------------------------------------------------- payouts
 // Drift maps: $0.15 per point (dev/economy.mjs: a typical player earns ~$20k an hour, a mid-tier car in ~1.7 h), more on the harder maps; a new personal best pays 25% on top. Practice maps: nothing.
@@ -146,7 +150,7 @@ export function carInfo(car, real = {}) {
   const txt = `${car.resembles || ''} ${(car.info && car.info.engine) || ''}`, orig = (ORIG.find(([re]) => re.test(txt)) || [])[1] || null;
   const front = !/mid|rear/i.test(String(sp.layout || '')) && !/super|hyper/.test(cls);
   return { id: car.id, ev, race: RACE.has(cls) || car.id === 'hoonicorn', turbo: !!sp.turbo, sc: car.id === 'c6' || car.id === 'gt500', rotary: sp.engine === 'rotary', orig, front, layout: sp.layout || 'front', wf: real.wf,
-    diesel: car.id === 'r18', noclutch: !!real.noclutch || ev, diff: real.diff || 'open', kit: real.kit || 0, cmp: real.cmp || 'summer', awd: sp.drivetrain === 'AWD', winged: WINGED.has(car.id), cls };
+    diesel: car.id === 'r18', noclutch: !!real.noclutch || ev, diff: real.diff || 'open', kit: real.kit || 0, cmp: real.cmp || 'summer', awd: sp.drivetrain === 'AWD', winged: WINGED.has(car.id), tailed: TAILED.has(car.id), cls };
 }
 const road = (I) => !I.race, ice = (I) => !I.race && !I.ev;
 // Each part: id, slot, name, desc, price (x partScale), ok(I) = offered on this car, fx = what it does (see modSpec / voiceMod / looks)
@@ -191,8 +195,8 @@ export const PARTS = [
   { id: 'w2', slot: 'weight', name: 'Carbon Panels', desc: 'Stripped, carbon hood and trunk, lighter seats. About 8% lighter.', price: 2500, ok: road, fx: { mass: 0.92, cg: 0.005 } },
   { id: 'w3', slot: 'weight', name: 'Full Race Diet', desc: 'Carbon doors, polycarbonate windows, no comfort at all. About 12% lighter.', price: 6000, ok: road, fx: { mass: 0.88, cg: 0.01 } },
   // ---- aero (visible on the car)
-  { id: 'streetwing', slot: 'wing', name: 'Lip Spoiler', desc: 'A subtle body-colored lip along the trunk lid\'s edge.', price: 600, ok: (I) => road(I) && !I.winged, fx: { look: 'street', cl: 0.05, clR: 1, cd: 0.004 } },
-  { id: 'ducktail', slot: 'wing', name: 'Ducktail', desc: 'A sculpted body-colored ducktail grown out of the trunk lid.', price: 800, ok: (I) => road(I) && !I.winged, fx: { look: 'duck', cl: 0.1, clR: 1, cd: 0.01 } },
+  { id: 'streetwing', slot: 'wing', name: 'Lip Spoiler', desc: 'A subtle body-colored lip along the trunk lid\'s edge.', price: 600, ok: (I) => road(I) && !I.winged && !I.tailed, fx: { look: 'street', cl: 0.05, clR: 1, cd: 0.004 } },
+  { id: 'ducktail', slot: 'wing', name: 'Ducktail', desc: 'A sculpted body-colored ducktail grown out of the trunk lid.', price: 800, ok: (I) => road(I) && !I.winged && !I.tailed, fx: { look: 'duck', cl: 0.1, clR: 1, cd: 0.01 } },
   { id: 'gtwing', slot: 'wing', name: 'GT Wing', desc: 'A carbon wing on aluminum stands. Real rear downforce at speed.', price: 900, ok: (I) => road(I) && !I.winged, fx: { look: 'gt', cl: 0.3, clR: 1, cd: 0.03 } },
   { id: 'swan', slot: 'wing', name: 'Swan-Neck Wing', desc: 'A big time-attack wing hung from the top. The most downforce.', price: 1400, ok: (I) => road(I) && !I.winged, fx: { look: 'swan', cl: 0.42, clR: 1, cd: 0.04 } },
   { id: 'twinwing', slot: 'wing', name: 'Time-Attack Wing', desc: 'A dual-element wing on swan necks: a flap over the main plane. The most downforce.', price: 2200, ok: (I) => road(I) && !I.winged, fx: { look: 'twin', cl: 0.5, clR: 1, cd: 0.05 } },
