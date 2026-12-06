@@ -37,7 +37,8 @@ import { trackLastOn, respawnS, placeOnRoad } from './respawn.js';   // [respawn
 import { hoodEye, bodyToWorld, insideGlass } from './hoodcam.js';   // [cam]
 
 const H = 1 / 240;                                  // physics step
-const OFF_DIST = 8, OFF_TIME = 1.0;                  // [off] metres from the drivable surface, seconds sustained: back on the roadconst KEY = 'driftworld.save.v1';
+const OFF_DIST = 8, OFF_TIME = 1.0;                  // [off] metres from the drivable surface, seconds sustained: back on the road
+const KEY = 'driftworld.save.v1';   // [modshop] (restored: it had run into the comment above, so no save was ever written or read)
 const DEFAULT_SETTINGS = { quality: 'auto', transmission: 'auto', steerAssist: 0, camera: 'chase', units: 'mph', master: 0.8, engine: 0.8, tires: 0.8, sfx: 0.9, gyroSens: 1, shake: 1, smoke: 'high' };
 const TIPS = [
   'Flick the car in, then hold the slide on the throttle — steering sets the angle, throttle holds it.',

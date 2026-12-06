@@ -633,7 +633,8 @@ function findOutlets(model, body, F, car, cast) {
     const across = (q) => (sd ? [q[2], q[1]] : [q[0], q[1]]), depth = (q) => (sd ? q[0] * sx : q[2]);
     const me = sd ? [e[2], e[1]] : [e[0], e[1]], others = ex.filter((o2) => o2 !== e && side(o2) === sd && (!sd || Math.sign(o2[0]) === sx)).map((o2) => (sd ? [o2[2], o2[1]] : [o2[0], o2[1]]));
     const d2 = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2;
-    let own = faces.filter((q) => { const a = across(q); if (Math.abs(a[0] - me[0]) > 0.22 || Math.abs(a[1] - me[1]) > 0.16) return false; if (sd && Math.sign(q[0]) !== sx) return false; const dm = d2(a, me); return others.every((o2) => dm <= d2(a, o2)); });
+    const measure = (me) => {
+    const own = faces.filter((q) => { const a = across(q); if (Math.abs(a[0] - me[0]) > 0.22 || Math.abs(a[1] - me[1]) > 0.16) return false; if (sd && Math.sign(q[0]) !== sx) return false; const dm = d2(a, me); return others.every((o2) => dm <= d2(a, o2)); });
     let o = null;
     if (own.length >= 6) {
       // the outlet itself: the last few cm of metal at its open end (a muffler or the pipe further in is not the tip)
@@ -645,6 +646,14 @@ function findOutlets(model, body, F, car, cast) {
       // metal found well away from where the car's exit is (a tow hook, a muffler bracket): not this outlet
       if (Math.hypot(o.cx - me[0], o.cy - me[1]) > 0.1) o = { side: sd ? sx : 0, cx: me[0], cy: me[1], rx: 0, ry: 0, end: sd ? Math.abs(e[0]) : e[2], box: null, how: 'cut-out (metal found too far off)' };
     } else o = { side: sd ? sx : 0, cx: me[0], cy: me[1], rx: 0, ry: 0, end: sd ? Math.abs(e[0]) : e[2], box: null, how: 'cut-out' };
+    return o;
+    };
+    let o = measure(me);
+    // a manifest point on the wrong side (the Laurel's says right, its pipe is on the left): when this side has no real
+    // outlet and the mirrored spot has one that no other exit claims, the tip goes there
+    if (!sd && (o.how !== 'model' || o.rx < 0.03) && !ex.some((o2) => o2 !== e && Math.hypot(o2[0] + e[0], o2[1] - e[1]) < 0.15)) {
+      const m = measure([-me[0], me[1]]); if (m.how === 'model' && m.rx >= 0.03) { m.how = 'model (mirror of the manifest point)'; o = m; }
+    }
     // the bumper's cut-out around it (rays from behind): how far the opening reaches across and up, where the bumper's face is
     if (cast && !sd) {
       const ray = (x, y) => cast([x, y, F.rear + 0.6], [0, 0, -1], 1.2);
