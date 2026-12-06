@@ -4939,6 +4939,456 @@
    ],
    "kb": 702,
    "credit": "gravel-rally-tree-pack-27-trees-3-seasons (Bare locust, summer; user download, licensed by the user; licence page not in the zip)"
+  },
+  {
+   "name": "ggbb_a",
+   "size": [
+    12.03,
+    16.3,
+    12.03
+   ],
+   "tris": 4,
+   "tags": [
+    "outback",
+    "tree"
+   ],
+   "kb": 3,
+   "credit": "river red gum billboard (far) - textures from the user's own ChatGPT gum atlas (tools/env/scripts/build_ghostgum_tex.py, bl_ghost_gum.py)",
+   "note": "materials bark / bark_dead / bark_strip / leaves / litter; textures shared from props/ggumtex/ (external URIs, deduplicated in assets.js)",
+   "alpha": "test",
+   "alphaTest": 0.4
+  },
+  {
+   "name": "ggbb_b",
+   "size": [
+    13.95,
+    18.3,
+    13.95
+   ],
+   "tris": 4,
+   "tags": [
+    "outback",
+    "tree"
+   ],
+   "kb": 3,
+   "credit": "river red gum billboard (far) - textures from the user's own ChatGPT gum atlas (tools/env/scripts/build_ghostgum_tex.py, bl_ghost_gum.py)",
+   "note": "materials bark / bark_dead / bark_strip / leaves / litter; textures shared from props/ggumtex/ (external URIs, deduplicated in assets.js)",
+   "alpha": "test",
+   "alphaTest": 0.4
+  },
+  {
+   "name": "ggbb_c",
+   "size": [
+    9.35,
+    15.3,
+    9.35
+   ],
+   "tris": 4,
+   "tags": [
+    "outback",
+    "tree"
+   ],
+   "kb": 3,
+   "credit": "river red gum billboard (far) - textures from the user's own ChatGPT gum atlas (tools/env/scripts/build_ghostgum_tex.py, bl_ghost_gum.py)",
+   "note": "materials bark / bark_dead / bark_strip / leaves / litter; textures shared from props/ggumtex/ (external URIs, deduplicated in assets.js)",
+   "alpha": "test",
+   "alphaTest": 0.4
+  },
+  {
+   "name": "ggum_a",
+   "size": [
+    13.74,
+    13.82,
+    12.6
+   ],
+   "tris": 8094,
+   "tags": [
+    "outback",
+    "tree"
+   ],
+   "kb": 238,
+   "credit": "ghost gum - Ghost gum tree model (user-supplied download, 2015), textures from the user's own ChatGPT gum atlas and the model's branch maps (tools/env/scripts/build_ghostgum_tex.py, bl_ghost_gum.py)",
+   "note": "materials bark / bark_dead / bark_strip / leaves / litter; textures shared from props/ggumtex/ (external URIs, deduplicated in assets.js)",
+   "alpha": "test",
+   "alphaTest": 0.4,
+   "trunkR": 0.611,
+   "trunk": [
+    [
+     0.03,
+     0.5,
+     -0.0,
+     0.529
+    ],
+    [
+     -0.17,
+     1.3,
+     -0.0,
+     0.423
+    ],
+    [
+     -0.32,
+     2.1,
+     0.0,
+     0.321
+    ],
+    [
+     -0.37,
+     2.9,
+     -0.06,
+     0.413
+    ]
+   ]
+  },
+  {
+   "name": "ggum_a_far",
+   "size": [
+    15.03,
+    14.91,
+    13.31
+   ],
+   "tris": 1247,
+   "tags": [
+    "outback",
+    "tree",
+    "lod"
+   ],
+   "kb": 48,
+   "credit": "ghost gum (far LOD) - Ghost gum tree model (user-supplied download, 2015), textures from the user's own ChatGPT gum atlas and the model's branch maps (tools/env/scripts/build_ghostgum_tex.py, bl_ghost_gum.py)",
+   "note": "materials bark / bark_dead / bark_strip / leaves / litter; textures shared from props/ggumtex/ (external URIs, deduplicated in assets.js)",
+   "alpha": "test",
+   "alphaTest": 0.4,
+   "lodOf": "ggum_a"
+  },
+  {
+   "name": "ggum_a_mid",
+   "size": [
+    14.03,
+    14.28,
+    13.32
+   ],
+   "tris": 3236,
+   "tags": [
+    "outback",
+    "tree",
+    "lod"
+   ],
+   "kb": 105,
+   "credit": "ghost gum (mid LOD) - Ghost gum tree model (user-supplied download, 2015), textures from the user's own ChatGPT gum atlas and the model's branch maps (tools/env/scripts/build_ghostgum_tex.py, bl_ghost_gum.py)",
+   "note": "materials bark / bark_dead / bark_strip / leaves / litter; textures shared from props/ggumtex/ (external URIs, deduplicated in assets.js)",
+   "alpha": "test",
+   "alphaTest": 0.4,
+   "lodOf": "ggum_a"
+  },
+  {
+   "name": "ggum_b",
+   "size": [
+    13.56,
+    15.48,
+    12.6
+   ],
+   "tris": 7696,
+   "tags": [
+    "outback",
+    "tree"
+   ],
+   "kb": 222,
+   "credit": "ghost gum, mirrored, sparser and taller - Ghost gum tree model (user-supplied download, 2015), textures from the user's own ChatGPT gum atlas and the model's branch maps (tools/env/scripts/build_ghostgum_tex.py, bl_ghost_gum.py)",
+   "note": "materials bark / bark_dead / bark_strip / leaves / litter; textures shared from props/ggumtex/ (external URIs, deduplicated in assets.js)",
+   "alpha": "test",
+   "alphaTest": 0.4,
+   "trunkR": 0.611,
+   "trunk": [
+    [
+     0.05,
+     0.5,
+     -0.0,
+     0.494
+    ],
+    [
+     0.13,
+     1.3,
+     -0.0,
+     0.414
+    ],
+    [
+     0.28,
+     2.1,
+     -0.0,
+     0.379
+    ],
+    [
+     0.4,
+     2.9,
+     -0.03,
+     0.364
+    ],
+    [
+     0.38,
+     3.7,
+     -0.08,
+     0.437
+    ]
+   ]
+  },
+  {
+   "name": "ggum_b_far",
+   "size": [
+    14.29,
+    16.7,
+    12.95
+   ],
+   "tris": 1139,
+   "tags": [
+    "outback",
+    "tree",
+    "lod"
+   ],
+   "kb": 44,
+   "credit": "ghost gum, mirrored, sparser and taller (far LOD) - Ghost gum tree model (user-supplied download, 2015), textures from the user's own ChatGPT gum atlas and the model's branch maps (tools/env/scripts/build_ghostgum_tex.py, bl_ghost_gum.py)",
+   "note": "materials bark / bark_dead / bark_strip / leaves / litter; textures shared from props/ggumtex/ (external URIs, deduplicated in assets.js)",
+   "alpha": "test",
+   "alphaTest": 0.4,
+   "lodOf": "ggum_b"
+  },
+  {
+   "name": "ggum_b_mid",
+   "size": [
+    13.88,
+    15.99,
+    13.39
+   ],
+   "tris": 3029,
+   "tags": [
+    "outback",
+    "tree",
+    "lod"
+   ],
+   "kb": 97,
+   "credit": "ghost gum, mirrored, sparser and taller (mid LOD) - Ghost gum tree model (user-supplied download, 2015), textures from the user's own ChatGPT gum atlas and the model's branch maps (tools/env/scripts/build_ghostgum_tex.py, bl_ghost_gum.py)",
+   "note": "materials bark / bark_dead / bark_strip / leaves / litter; textures shared from props/ggumtex/ (external URIs, deduplicated in assets.js)",
+   "alpha": "test",
+   "alphaTest": 0.4,
+   "lodOf": "ggum_b"
+  },
+  {
+   "name": "ggum_barkpile",
+   "size": [
+    2.08,
+    0.89,
+    1.85
+   ],
+   "tris": 288,
+   "tags": [
+    "outback",
+    "plant"
+   ],
+   "kb": 22,
+   "credit": "shed bark ribbons round a gum's foot (procedural) - textures from the user's own ChatGPT gum atlas (tools/env/scripts/build_ghostgum_tex.py, bl_ghost_gum.py)",
+   "note": "materials bark / bark_dead / bark_strip / leaves / litter; textures shared from props/ggumtex/ (external URIs, deduplicated in assets.js)"
+  },
+  {
+   "name": "ggum_c",
+   "size": [
+    16.74,
+    12.99,
+    15.58
+   ],
+   "tris": 8302,
+   "tags": [
+    "outback",
+    "tree"
+   ],
+   "kb": 247,
+   "credit": "ghost gum, broad and heavy (older) - Ghost gum tree model (user-supplied download, 2015), textures from the user's own ChatGPT gum atlas and the model's branch maps (tools/env/scripts/build_ghostgum_tex.py, bl_ghost_gum.py)",
+   "note": "materials bark / bark_dead / bark_strip / leaves / litter; textures shared from props/ggumtex/ (external URIs, deduplicated in assets.js)",
+   "alpha": "test",
+   "alphaTest": 0.4,
+   "trunkR": 0.581,
+   "trunk": [
+    [
+     0.04,
+     0.5,
+     -0.0,
+     0.646
+    ],
+    [
+     -0.23,
+     1.3,
+     -0.0,
+     0.477
+    ],
+    [
+     -0.48,
+     2.1,
+     0.0,
+     0.446
+    ],
+    [
+     -0.45,
+     2.9,
+     -0.07,
+     0.473
+    ],
+    [
+     -0.46,
+     3.7,
+     -0.09,
+     0.649
+    ]
+   ]
+  },
+  {
+   "name": "ggum_c_far",
+   "size": [
+    18.34,
+    13.53,
+    15.62
+   ],
+   "tris": 1365,
+   "tags": [
+    "outback",
+    "tree",
+    "lod"
+   ],
+   "kb": 53,
+   "credit": "ghost gum, broad and heavy (older) (far LOD) - Ghost gum tree model (user-supplied download, 2015), textures from the user's own ChatGPT gum atlas and the model's branch maps (tools/env/scripts/build_ghostgum_tex.py, bl_ghost_gum.py)",
+   "note": "materials bark / bark_dead / bark_strip / leaves / litter; textures shared from props/ggumtex/ (external URIs, deduplicated in assets.js)",
+   "alpha": "test",
+   "alphaTest": 0.4,
+   "lodOf": "ggum_c"
+  },
+  {
+   "name": "ggum_c_mid",
+   "size": [
+    17.48,
+    13.05,
+    16.34
+   ],
+   "tris": 3347,
+   "tags": [
+    "outback",
+    "tree",
+    "lod"
+   ],
+   "kb": 110,
+   "credit": "ghost gum, broad and heavy (older) (mid LOD) - Ghost gum tree model (user-supplied download, 2015), textures from the user's own ChatGPT gum atlas and the model's branch maps (tools/env/scripts/build_ghostgum_tex.py, bl_ghost_gum.py)",
+   "note": "materials bark / bark_dead / bark_strip / leaves / litter; textures shared from props/ggumtex/ (external URIs, deduplicated in assets.js)",
+   "alpha": "test",
+   "alphaTest": 0.4,
+   "lodOf": "ggum_c"
+  },
+  {
+   "name": "ggum_limb",
+   "size": [
+    5.53,
+    0.67,
+    1.79
+   ],
+   "tris": 388,
+   "tags": [
+    "outback",
+    "rock"
+   ],
+   "kb": 29,
+   "credit": "fallen gum limb (procedural) - textures from the user's own ChatGPT gum atlas (tools/env/scripts/build_ghostgum_tex.py, bl_ghost_gum.py)",
+   "note": "materials bark / bark_dead / bark_strip / leaves / litter; textures shared from props/ggumtex/ (external URIs, deduplicated in assets.js)"
+  },
+  {
+   "name": "ggum_litter",
+   "size": [
+    2.0,
+    0.03,
+    2.0
+   ],
+   "tris": 20,
+   "tags": [
+    "outback",
+    "plant"
+   ],
+   "kb": 4,
+   "credit": "gum leaf litter disc - textures from the user's own ChatGPT gum atlas (tools/env/scripts/build_ghostgum_tex.py, bl_ghost_gum.py)",
+   "note": "materials bark / bark_dead / bark_strip / leaves / litter; textures shared from props/ggumtex/ (external URIs, deduplicated in assets.js)",
+   "alpha": "test",
+   "alphaTest": 0.4
+  },
+  {
+   "name": "ggum_stag",
+   "size": [
+    13.53,
+    13.79,
+    11.68
+   ],
+   "tris": 6024,
+   "tags": [
+    "outback",
+    "tree"
+   ],
+   "kb": 151,
+   "credit": "dead ghost gum (stag) - Ghost gum tree model (user-supplied download, 2015), textures from the user's own ChatGPT gum atlas and the model's branch maps (tools/env/scripts/build_ghostgum_tex.py, bl_ghost_gum.py)",
+   "note": "materials bark / bark_dead / bark_strip / leaves / litter; textures shared from props/ggumtex/ (external URIs, deduplicated in assets.js)",
+   "trunkR": 0.66,
+   "trunk": [
+    [
+     0.0,
+     0.5,
+     -0.0,
+     0.541
+    ],
+    [
+     -0.08,
+     1.3,
+     -0.0,
+     0.436
+    ],
+    [
+     -0.28,
+     2.1,
+     -0.0,
+     0.386
+    ],
+    [
+     -0.43,
+     2.9,
+     -0.03,
+     0.414
+    ]
+   ]
+  },
+  {
+   "name": "ggum_stag_far",
+   "size": [
+    12.97,
+    13.46,
+    11.7
+   ],
+   "tris": 662,
+   "tags": [
+    "outback",
+    "tree",
+    "lod"
+   ],
+   "kb": 23,
+   "credit": "dead ghost gum (stag) (far LOD) - Ghost gum tree model (user-supplied download, 2015), textures from the user's own ChatGPT gum atlas and the model's branch maps (tools/env/scripts/build_ghostgum_tex.py, bl_ghost_gum.py)",
+   "note": "materials bark / bark_dead / bark_strip / leaves / litter; textures shared from props/ggumtex/ (external URIs, deduplicated in assets.js)",
+   "lodOf": "ggum_stag"
+  },
+  {
+   "name": "ggum_stag_mid",
+   "size": [
+    13.35,
+    13.8,
+    11.68
+   ],
+   "tris": 2167,
+   "tags": [
+    "outback",
+    "tree",
+    "lod"
+   ],
+   "kb": 60,
+   "credit": "dead ghost gum (stag) (mid LOD) - Ghost gum tree model (user-supplied download, 2015), textures from the user's own ChatGPT gum atlas and the model's branch maps (tools/env/scripts/build_ghostgum_tex.py, bl_ghost_gum.py)",
+   "note": "materials bark / bark_dead / bark_strip / leaves / litter; textures shared from props/ggumtex/ (external URIs, deduplicated in assets.js)",
+   "lodOf": "ggum_stag"
   }
  ],
  "credits": [

@@ -226,6 +226,12 @@ All CC0 from Poly Haven (polyhaven.com), downloaded Dec 5 2026; build scripts in
 - [koora2] Shrubs `koora_broom`, `koora_scrub`, `koora_thicket` and dead trees `koora_deadoak`, `koora_deadlocust`: the summer Broom,
   Scrub, Thicket, Bare oak and Bare locust of "gravel-rally-tree-pack-27-trees-3-seasons" (user download, licensed by the user;
   author / licence page not included in the zip), exported singly (`bl_koora_pack.py`), tinted in the game.
+- [koora-gum] Gum woodland `ggum_a`, `ggum_b`, `ggum_c`, `ggum_stag` (+ `_mid` / `_far` LODs), which replace the `gum2_*` forms on
+  the map: Ghost gum tree model (user-supplied download, 2015; `TH_Complete_Full_Ghoast_Gum.fbx`), rescaled, re-mapped and
+  re-graded, its branch cards kept (`bl_ghost_gum.py`, `glb_ghostgum_post.py`). The bark, the drooping sprays added to the crowns,
+  the far billboards `ggbb_a`-`ggbb_c` and the woodland floor (`ggum_litter`, `ggum_barkpile`, `ggum_limb`, procedural) are made
+  from the gum atlas the user made with ChatGPT (`gum_atlas.webp`: the user's own image) and the model's branch maps
+  (`public/drift/props/ggumtex/`, `build_ghostgum_tex.py`).
 
 ## Highland Pass (Dec 5) — `tools/env/scripts/build_highland_tex.py` [highland]
 

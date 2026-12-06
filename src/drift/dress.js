@@ -385,7 +385,7 @@ export async function dressRoadside(level, A, progress) {
     const parts = await source(A, name, SRC); if (!parts.length) return false;
     if (opts.dry) return true;                                     // [lead] placement checked only; the caller draws it (bendable posts)
     const y = (opts.y ?? terrain.height(x, z)) - (opts.sink ?? 0);
-    const tc = (N && N.leafTint && N.leafTint[name]) || LEAF_TINT[name], tv = opts.tint ?? 1, rgb = opts.rgb;   // [isl] N.leafTint: a map's own foliage colour
+    const tc = opts.leafRgb || (N && N.leafTint && N.leafTint[name]) || LEAF_TINT[name], tv = opts.tint ?? 1, rgb = opts.rgb;   // [isl] N.leafTint: a map's own foliage colour   [koora-gum] opts.leafRgb: one tree's own
     parts.forEach((src, i) => {
       const leaf = LEAF.test(src.material.name || ''), fx = typeof opts.fx === 'function' ? opts.fx(leaf) : (opts.fx || null);
       scatter.addRock('prop:' + name + ':' + i + (opts.tag || ''), src, s, x, y, z, yaw, scale, tc && leaf ? _c.setRGB(tc[0] * tv, tc[1] * tv, tc[2] * tv) : rgb ? _c.setRGB(rgb[0] * tv, rgb[1] * tv, rgb[2] * tv) : white(tv), null, 0,
@@ -450,6 +450,7 @@ export async function dressRoadside(level, A, progress) {
       if (level.waterY && y < level.waterY(p.x, p.z, ss) + 0.4) return;
       let name = pick(standOf(p.x, p.z), rng.next()), sc = N.treeScale ? N.treeScale(rng, name) : 0.62 + rng.next() * 0.52, tv = 0.82 + rng.next() * 0.3, yaw = rng.next() * 6.283, sy = N.treeSy ? N.treeSy[0] + rng.next() * N.treeSy[1] : 0.92 + rng.next() * 0.18;   // [polishN] N.treeSy: a squatter form (Utah junipers)   // [outback] N.treeScale: a map's own age spread
       if (N.stag && rng.next() < N.stag.rate) { name = N.stag.name; sc *= 0.9; }   // [outback] dead stags among the living
+      if (far && N.farSwap && cr >= N.farSwap.minCr && N.farSwap.hash(p.x, p.z, 7) < N.farSwap.rate) name = N.farSwap.names[Math.floor(N.farSwap.hash(p.x, p.z, 8) * N.farSwap.names.length)];   // [koora-gum] N.farSwap: far woodland out of reach of every road as other (billboard) species; no random draw
       const rot = N.lean ? new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(Math.cos(yaw), 0, Math.sin(yaw)), (rng.next() - 0.5) * 2 * N.lean) : null;   // [outback] trunks lean
       if (N.keepOutBy && cr < (N.keepOutBy[name] ?? 0) * Math.max(1, sc)) return;
       if (N.flatBy && N.flatBy[name]) { terrain.normal(p.x, p.z, _n, 8); if (_n.y < N.flatBy[name]) return; }   // [polishN] N.flatBy: species whose canopy hangs below the trunk foot only on gentle ground (no leaves buried uphill)   // [polishN] N.keepOutBy: species whose low limbs spread wide stand further back (no limb over the run-off; after every draw of the random sequence, so the rest of the forest stays as it was)
@@ -459,7 +460,7 @@ export async function dressRoadside(level, A, progress) {
         for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) for (const o of spGrid.get((gx + i) + ',' + (gz + j)) || []) { const d = Math.hypot(o.x - p.x, o.z - p.z), need = (o.r + r) * (o.name === name ? 0.55 : 1.0); if (d < need) return; }
         const key = gx + ',' + gz; if (!spGrid.has(key)) spGrid.set(key, []); spGrid.get(key).push({ x: p.x, z: p.z, r, name });
       }
-      recs.push({ name, ss, tt, x: p.x, y, z: p.z, yaw, sc, tv, sy, rot, far, cr });
+      recs.push({ name, ss, tt, x: p.x, y, z: p.z, yaw, sc, tv, sy, rot, far, cr, lv: N.leafVar ? N.leafVar(p.x, p.z, name) : null });   // [koora-gum] lv: N.leafVar, a foliage colour per tree
       if (cr < railOff + 14) solids.push({ x: p.x, z: p.z, r: ((N.trunkR && N.trunkR[name]) || 0.35) * sc });   // [gum] N.trunkR: the model's trunk radius at bumper height   // [hitbox] 14 (was 8): past an open edge the car reaches the trees further out
     };
     const gF = 7.5 / Math.sqrt(Math.min(1.3, Math.max(0.4, q)));     // fine enough to find the ledges on the walls
@@ -499,15 +500,16 @@ export async function dressRoadside(level, A, progress) {
     const fxMidF = (Ln, L) => (leaf) => popFx({ ...(leaf ? leafFx : FXDEF.bark)(L, N && N.snow), fade: [Ln - 0.01, Ln, L - 0.01, L] });
     const fxFar = (L, F) => (leaf) => popFx({ ...(leaf ? leafFx : FXDEF.bark)(F, N && N.snow), fade: [L - 0.01, L, F - xBand(F), F] });
     level.natForest.farRange = farR;
+    const impHue = (lv, v) => { const m = (lv[0] + lv[1] + lv[2]) / 3; return _c.setRGB((1 + (lv[0] / m - 1) * 0.6) * v, (1 + (lv[1] / m - 1) * 0.6) * v, (1 + (lv[2] / m - 1) * 0.6) * v); };   // [koora-gum] the tree's hue on its impostor
     const plant = async (r) => {   // [gum] one tree: its meshes and its impostor (also level.natPlant, for a map's own extra trees)
       const hv = heavy(r.name), L = hv ? lodHT : lodT, sink = (r.name.startsWith('pine') ? 1.0 : 0.25) * r.sc;   // the scanned pines flare out at the root: bury the flare
-      const mid = midOf(r.name), Ln = Math.min(nearL, L - 20), o = { y: r.y, sink, tint: r.tv, sy: r.sy, ...wide, clear: r.clear ?? railOff + 3.3, rot: r.rot };
+      const mid = midOf(r.name), Ln = Math.min(nearL, L - 20), o = { y: r.y, sink, tint: r.tv, sy: r.sy, ...wide, clear: r.clear ?? railOff + 3.3, rot: r.rot, leafRgb: r.lv };   // [koora-gum] leafRgb
       let ok;
       const far = farOf(r.name), F = far && farR > L + 40 ? farR : 0;   // [koora2]
       if (mid && Ln > 20) { ok = await put(r.name, r.ss, r.x, r.z, r.yaw, r.sc, { ...o, dist: [0, Ln + 2], fx: fxNear(Ln) }); await put(mid, r.ss, r.x, r.z, r.yaw, r.sc, { ...o, dist: [Ln - 4, F ? L + 2 : L + 26], fx: F ? fxMidF(Ln, L) : fxMid(Ln, L) }); }
       else ok = await put(r.name, r.ss, r.x, r.z, r.yaw, r.sc, { ...o, dist: [0, L + 26], fx: hv ? fxTH : fxT });
       if (F) await put(far, r.ss, r.x, r.z, r.yaw, r.sc, { ...o, maxInst: 8000, cast: false, dist: [L - 4, F + 26], fx: fxFar(L, F) });   // (no shadow: the far sun shadow map does not reach most of them)   // [koora2] the far mesh to F, swapped in whole at L
-      if (imp && impGeo[r.name]) scatter.addRock('imp:' + r.name, { ...impGeo[r.name], material: hv ? impH : impM }, r.ss, r.x, r.y - sink, r.z, r.yaw, r.sc, white(r.tv * IMPK * (r.name.startsWith('pine') ? IMPK_PINE : r.name.startsWith('cherry') ? IMPK_BLOSSOM : 1)), null, 0,
+      if (imp && impGeo[r.name]) scatter.addRock('imp:' + r.name, { ...impGeo[r.name], material: hv ? impH : impM }, r.ss, r.x, r.y - sink, r.z, r.yaw, r.sc, (r.lv ? impHue(r.lv, r.tv * IMPK) : white(r.tv * IMPK * (r.name.startsWith('pine') ? IMPK_PINE : r.name.startsWith('cherry') ? IMPK_BLOSSOM : 1))), null, 0,
         { range: 1e7, back: 1e7, cast: false, sy: r.sy, fx: popFx(fxImp(F || L)), dist: [(F || L) - 62, treeRange + 10], rot: r.rot });   // [koora2] beyond the far mesh when there is one
       return ok;
     };
