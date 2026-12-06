@@ -435,7 +435,12 @@ export class Scatter {
         }
         return w - at;
       };
-      for (let j = c0; j <= c1; j++) {
+      // [polishN] nearest chunks first (the one the car is in, then ahead and behind alternately, ahead first): when a key hits
+      // its instance cap, what drops out is the farthest planting, not the chunks ahead in track order (plants that then popped
+      // in as the car got there)
+      const cc = Math.min(c1, Math.max(c0, c));
+      for (let r2 = 0; r2 <= c1 - c0; r2++) for (const j of r2 ? [cc + r2, cc - r2] : [cc]) {
+        if (j < c0 || j > c1) continue;
         const ch = k.chunks[j]; if (!ch.n) continue;
         if (j <= nearC && j >= nearB) n0 += put(k.mesh0, n0, ch); else n1 += put(k.mesh1, n1, ch);
       }

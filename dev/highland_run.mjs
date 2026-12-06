@@ -6,11 +6,11 @@ import fs from 'node:fs';
 const [mapId, file, outDir = '.', port = '5185', size = '1280x720', quality = ''] = process.argv.slice(2);
 const [VW, VH] = size.split('x').map(Number);
 const body = fs.readFileSync(file, 'utf8');
-const lock = '/tmp/dw_headless.lock';
-const t0 = Date.now(); while (true) { try { fs.mkdirSync(lock); break; } catch (e) { if (Date.now() - t0 > 120 * 60e3) throw new Error("lock timeout"); await new Promise((r) => setTimeout(r, 400)); } }
+let lock = null;   // two machine-wide slots: /tmp/dw_headless.lock and /tmp/dw_headless.lock2 (take a free one, never both)
+const t0 = Date.now(); while (!lock) { for (const L of ['/tmp/dw_headless.lock', '/tmp/dw_headless.lock2']) { try { fs.mkdirSync(L); lock = L; break; } catch (e) {} } if (lock) break; if (Date.now() - t0 > 120 * 60e3) throw new Error("lock timeout"); await new Promise((r) => setTimeout(r, 400)); }
 console.log('lock after', ((Date.now() - t0) / 1000).toFixed(0), 's');
 const release = () => { try { fs.rmdirSync(lock); } catch (e) {} };
-process.on('exit', release); process.on('SIGINT', () => { release(); process.exit(1); });
+process.on('exit', release); for (const sg of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sg, () => { release(); process.exit(1); });
 const b = await chromium.launch({ args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] });
 try {
   const p = await b.newPage({ viewport: { width: VW, height: VH } });

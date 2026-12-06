@@ -22,10 +22,23 @@ const lerp = (a, b, t) => a + (b - a) * t;
 // with a corner in it as the slip angle passes a threshold (a drift fades back to grip without a step in yaw or steering)
 const ss = (x) => { x = x < 0 ? 0 : x > 1 ? 1 : x; return x * x * (3 - 2 * x); };
 // rolling drag by surface (fraction of the wheel's load): soft ground is slow
-const SURF_DRAG = { road: 0.014, kerb: 0.018, concrete: 0.016, metal: 0.014, dirt: 0.075, grass: 0.13, sand: 0.16, snow: 0.07 };
-// [hlpolish] and on soft ground a share that grows with speed (tyres pushing through grass and heather, sinking into the turf),
-// per m/s: at 60 km/h on grass ~0.21 g of drag in all (~2 m/s2 coasting), on tarmac nothing changes
-const SURF_DRAG_V = { dirt: 0.0025, grass: 0.005, sand: 0.008, snow: 0.004 };
+const SURF_DRAG = { road: 0.014, kerb: 0.018, concrete: 0.016, metal: 0.014 };
+// [offroad] the loose ground in absolute terms: a road tire's real peak friction there (mu), its rolling resistance (crr, a
+// fraction of the wheel's load) and the share that grows with speed (crrV per m/s: the tire pushing through turf and
+// throwing gravel and sand). Not a share of the game's tarmac grip, which is scaled up ~2x for steering: as a share, grass
+// came out at ~1 g of absolute friction, a car braked on it as on tarmac and held a 35 deg dirt slope on its brakes.
+// Real references: peak friction dry grass 0.4-0.55, gravel and dry dirt 0.55-0.7, sand 0.4-0.5, packed snow 0.2-0.35;
+// rolling resistance gravel / unpaved 0.02-0.06, turf 0.06-0.10 (long grass ~0.15), loose sand 0.15-0.3, snow 0.03-0.05.
+// Coasting at 100 km/h that is ~0.13 g on grass, ~0.08 g on gravel, ~0.28 g in sand (with the air).
+// (grass and snow: a sliding tire keeps less of its peak, the turf and snow polish under it; gravel and sand pile up in
+// front of it and keep all of it: slide, the share of the peak kept fully sliding, for the tire curve)
+// plow: a tire sliding SIDEWAYS over loose ground digs in and pushes a berm of soil in front of it; the soil's resistance
+// grows with the square of the sideways speed past ~2 m/s (plow x (v - 2)^2, a share of the wheel's load, at most 2x): sliding
+// sideways at ~40 km/h into sand that is ~1 g on top of the friction, the soil-trip that rolls cars over (rollover.js); in
+// turf about half that. Rolling straight it is nothing.
+export const SOFT = { dirt: { mu: 0.62, crr: 0.045, crrV: 0.0006, slide: 0.95, plow: 0.012 }, grass: { mu: 0.5, crr: 0.08, crrV: 0.0015, slide: 0.8, plow: 0.008 }, sand: { mu: 0.42, crr: 0.2, crrV: 0.002, slide: 1.0, plow: 0.016 }, snow: { mu: 0.28, crr: 0.04, crrV: 0.0006, slide: 0.8, plow: 0.006 } };
+const plowOf = (k, vy, Fz) => { const q = SOFT[k], a = Math.abs(vy) - 2; return q && q.plow && a > 0 ? -Math.sign(vy) * Fz * Math.min(2, q.plow * a * a) : 0; };
+const crrOf = (k, v) => { const q = SOFT[k]; return q ? q.crr + q.crrV * v : SURF_DRAG[k] ?? 0.014; };
 
 // normalized tire curve: rises to 1 at s = 1, then eases down to `slide` for large slip
 // [exit] past the peak the fall-off eases in over the first 30% of slip (ss), so the curve has no corner at the peak: a
@@ -493,7 +506,7 @@ export class Vehicle {
     // [brk2] the pedal's split: the car's bias while gripping; with the rears sliding more of it goes to the rear (slideBrakeRear):
     // dragging the sliding rears and loading the nose is what makes a brake mid-drift add angle
     const biasF = 1 - lerp(1 - S.brakeBias, S.slideBrakeRear ?? (1 - S.brakeBias), sideK);
-    let Ff = 0, Fr = 0, tau = 0, rollF = 0;
+    let Ff = 0, Fr = 0, tau = 0, rollF = 0, plowR = 0;   // ([offroad] plowR: the soil's sideways push, car frame)
     const slideK = S.tyreSlide, fall = S.tyreFall ?? 0.9, muX = S.muLong ?? 1.08, rk = this._rk;
     // [drift] the rear tires' drive-direction grip (muLongR): the tire grip is scaled up ~1.7x over a real car's for steering,
     // and with the cars on their real (stock) power the engine could no longer spin the rears: no clutch kick, no power-over
@@ -507,7 +520,7 @@ export class Vehicle {
     // frame: the surface grip the tire works with follows the sampled one over ~0.2 m of travel. (A wheel riding the edge
     // line in a turn flipped 1.0 <-> 0.6 from frame to frame: a buzz in the yaw.)
     const gE = this._gE || (this._gE = this.wheelGrip.slice()), kG = Math.min(1, (speed * dt + 0.002) / (S.patchLen ?? 0.2));
-    for (let i = 0; i < 4; i++) gE[i] += (this.wheelGrip[i] - gE[i]) * kG;
+    for (let i = 0; i < 4; i++) { const q = SOFT[this.surf[i]]; gE[i] += ((q ? q.mu / (i < 2 ? S.muF : S.muR) : this.wheelGrip[i]) - gE[i]) * kG; }   // [offroad] loose ground: its own friction
     for (let i = 0; i < 4; i++) {
       const pf = this.wp[i][0], pr = this.wp[i][1], front = i < 2;
       const uw = u + this.r * pr, vw = vl - this.r * pf;           // contact velocity (forward, right) in car frame
@@ -525,9 +538,9 @@ export class Vehicle {
       // (S13, AE86) runs out of rear first and slides out on a hard high-speed turn-in, grippier cars carve. 0 below 80 km/h:
       // drift speeds and the drift builds' feel are untouched.
       const hsF = 1 + (front ? (S.hsFront ?? 0.5) : (S.hsRear ?? 0.4)) * ss((speed - 22.2) / (S.hsRamp ?? 12)) * hsHold;
-      const cap = Math.max(0, mu * hsF * Fz[i]);
+      const qS = SOFT[this.surf[i]], cap = Math.max(0, (qS ? (front ? S.muF : S.muR) * gE[i] * (1 - S.loadSens * (Fz[i] / (S.fz0 || m * G * 0.25) - 1)) : mu * hsF) * Fz[i]);   // [offroad] loose ground: its own friction and the load sensitivity, none of the tarmac steering boosts (midGrip, the high-speed bite, lowFront)
       const den = Math.max(Math.abs(vxw), 2.2);
-      rollF += ((SURF_DRAG[this.surf[i]] ?? 0.014) + (SURF_DRAG_V[this.surf[i]] ?? 0) * speed) * Fz[i];
+      rollF += crrOf(this.surf[i], speed) * Fz[i];
       if (!front) { const k = rk[i - 2]; k[0] = vxw; k[1] = vyw; k[2] = cap * (1 - (1 - (S.hbGripK ?? 1)) * clamp(this.handbrake, 0, 1)) * (1 - (1 - (S.lockMu ?? 1)) * clamp(1 - Math.abs(this.wRear * wR) / Math.max(Math.abs(vxw) * 0.3, 0.5), 0, 1)); k[3] = den; continue; }   // [hb] a locked rear slides on less (hbGripK): a tap starts the slide without bleeding the speed away
       const syn = (vyw / den) / S.slipPeakA;
       // non-driven (or part-driven) front: longitudinal force is commanded, lateral takes what is left of the ellipse
@@ -538,7 +551,7 @@ export class Vehicle {
       const capX = cap * muX, absK = cmd * vxw < 0 ? 1 - (S.absLat ?? 0.4) * Math.min(1, Math.abs(syn)) : 1;
       let Fxw = clamp(cmd, -capX * absK, capX * absK);
       const al = Math.abs(syn);
-      let lat = cap * Math.sqrt(Math.max(0, 1 - (Fxw / (capX || 1)) ** 2)), Fyw = -Math.sign(syn) * lat * tyreCurve(al, S.slideF ?? slideK, fall);
+      let lat = cap * Math.sqrt(Math.max(0, 1 - (Fxw / (capX || 1)) ** 2)), Fyw = -Math.sign(syn) * lat * tyreCurve(al, SOFT[this.surf[i]]?.slide ?? S.slideF ?? slideK, fall);
       // [abs] no ABS (S.noAbs, the F40): nothing keeps a share of the tire for the turn. Braking asks the tire for what its
       // cornering leaves (at the cornering peak half of its straight-line grip: the slip ratio rises before the wheel stops); ask more and the wheel LOCKS: it skids along its own path on lockMu of the
       // sliding grip, with no steering, until the pedal comes back under ~80% of that.
@@ -551,6 +564,7 @@ export class Vehicle {
       const lk = S.noAbs && this.fLock && this.fLock[i]; this.spin[i] = lk ? 0 : vxw / wR; this.wFront[i] = this.spin[i];
       this.slipV[i] = lk ? Math.hypot(vxw, vyw) : Math.abs(vyw) * (al > 0.9 ? 1 : al) + (Math.abs(Fxw) >= capX * 0.98 ? Math.abs(vxw) * 0.5 : 0);
       this.slip[i] = al;
+      { const pl = plowOf(this.surf[i], vyw0, Fz[i]); if (pl) { Fyw += pl; plowR += pl * c; } }   // [offroad] the soil a sideways slide digs into
       const fF = Fxw * c + Fyw * s, fR = -Fxw * s + Fyw * c;
       Ff += fF; Fr += fR; tau += pr * fF - pf * fR;
     }
@@ -583,7 +597,7 @@ export class Vehicle {
         let Fx = 0, stiff = 0;
         for (let j = 0; j < 2; j++) {
           const q = rk[j], sxn = ((w * wR - q[0]) / q[3]) / S.slipPeakK, syn = (q[1] / q[3]) / (S.slipPeakA * (S.rearPeakK ?? 0.72)), sl = Math.hypot(sxn, syn);
-          if (sl > 1e-6) Fx += q[2] * muXR * tyreCurve(sl, slR, fallR) * sxn / sl;
+          if (sl > 1e-6) Fx += q[2] * muXR * tyreCurve(sl, SOFT[this.surf[j + 2]]?.slide ?? slR, fallR) * sxn / sl;
           stiff += q[2] * muXR * 1.6 * wR / (q[3] * S.slipPeakK) / Math.max(1, sl);
         }
         let wn = w + (Tdrive - Fx * wR) * hdt / (I + stiff * wR * hdt);
@@ -596,11 +610,12 @@ export class Vehicle {
       for (let j = 0; j < 2; j++) {
         const i = j + 2, q = rk[j], pf = this.wp[i][0], pr = this.wp[i][1];
         const sxn = ((this.wRear * wR - q[0]) / q[3]) / S.slipPeakK, syn = (q[1] / q[3]) / (S.slipPeakA * (S.rearPeakK ?? 0.72)), sl = Math.hypot(sxn, syn);
-        const F = q[2] * tyreCurve(sl, slR, fallR);
+        const F = q[2] * tyreCurve(sl, SOFT[this.surf[i]]?.slide ?? slR, fallR);
         let Fxw = 0, Fyw = 0;
         if (sl > 1e-6) { Fxw = F * muXR * sxn / sl; Fyw = -F * syn / sl; }
         this.spin[i] = this.wRear; this.slip[i] = sl;
         this.slipV[i] = Math.hypot(this.wRear * wR - q[0], q[1]);
+        { const pl = plowOf(this.surf[i], q[1], Fz[i]); if (pl) { Fyw += pl; plowR += pl * cdR; } }   // [offroad]
         const fF = Fxw * cdR + Fyw * sdR, fR = -Fxw * sdR + Fyw * cdR;   // (rear steer: wheel frame -> car frame, as the fronts)
         Ff += fF; Fr += fR; tau += pr * fF - pf * fR;
       }
@@ -611,7 +626,9 @@ export class Vehicle {
     const roll = rollF * (speed > 0.3 ? 1 : speed / 0.3);
     const dirU = speed > 0.01 ? u / speed : 0, dirV = speed > 0.01 ? vl / speed : 0;
     if (this.dbg) { const D = this.dbg; D.tauF = tauF0; D.tauR = tau - tauF0; D.FyF = FrF0; D.FyR = Fr - FrF0; D.Iz = this.Iz; }   // [dbg]
+    this.plowAy = plowR / m;   // [offroad] (rollover.js: the soil-trip's share of the sideways load)
     const aF = (Ff - (drag * speed + roll) * dirU) / m, aR = (Fr - (drag * speed + roll) * dirV) / m;
+    this.ayRaw = aR;   // [offroad] this step's sideways acceleration from the ground (rollover.js)
     // slope: gravity along the surface. [grav] g minus its part into the ground, (0,-g,0) - ((0,-g,0).n) n, whose horizontal part
     // is +g n_y (n_x, n_z): downhill (the normal leaning the way the road falls) speeds the car up, uphill slows it, a banked or
     // cambered surface pulls toward its low side. (It was -g (n_x, n_z): the wrong way round, so a climb pushed the car on, a
@@ -627,7 +644,7 @@ export class Vehicle {
       const sr = this.surf, soft = (k) => k !== 'road' && k !== 'kerb' && k !== 'concrete' && k !== 'metal';
       const sl = Math.hypot(n[0], n[2]);
       if (sl > 0.2 && speed < 6 && soft(sr[0]) && soft(sr[1]) && soft(sr[2]) && soft(sr[3])) {
-        const tanT = sl / Math.max(n[1], 0.2), muS = 0.95 * (gE[0] + gE[1] + gE[2] + gE[3]) / 4, ex = G * n[1] * sl * clamp(1 - muS / tanT, 0, 1) * clamp(1 - speed / 6, 0, 1);
+        const tanT = sl / Math.max(n[1], 0.2), muS = 0.95 * ((SOFT[sr[0]]?.mu ?? 1) + (SOFT[sr[1]]?.mu ?? 1) + (SOFT[sr[2]]?.mu ?? 1) + (SOFT[sr[3]]?.mu ?? 1)) / 4, ex = G * n[1] * sl * clamp(1 - muS / tanT, 0, 1) * clamp(1 - speed / 6, 0, 1);
         if (ex > 0) { ax += ex * n[0] / sl; az += ex * n[2] / sl; }
       }
     }
@@ -667,7 +684,7 @@ export class Vehicle {
     this.x += this.vx * dt; this.z += this.vz * dt; this.h += this.r * dt;
     // creep to a halt ([slope] not where the ground's slope pulls harder than the wheels roll against it, unless braked: a car
     // left on a steep bank rolls / slides down instead of being held there)
-    if (speed < 0.35 && this.throttle < 0.05 && Math.abs(driveT) < 30 && G * Math.hypot(n[0], n[2]) * n[1] < 2.5 * (SURF_DRAG[this.surf[0]] ?? 0.014) * G + (this.brake + this.handbrake > 0.2 ? 9 : 0)) { const f = 1 - Math.min(1, dt * 6); this.vx *= f; this.vz *= f; this.r *= f; }
+    if (speed < 0.35 && this.throttle < 0.05 && Math.abs(driveT) < 30 && G * Math.hypot(n[0], n[2]) * n[1] < (SOFT[this.surf[0]] ? (crrOf(this.surf[0], 0) + (this.brake + this.handbrake > 0.2 ? SOFT[this.surf[0]].mu : 0)) * G * n[1] * n[1] : 2.5 * crrOf(this.surf[0], 0) * G + (this.brake + this.handbrake > 0.2 ? 9 : 0))) { const f = 1 - Math.min(1, dt * 6); this.vx *= f; this.vz *= f; this.r *= f; }
     const k = Math.min(1, dt * (S.loadRate ?? 14));
     this.axF += (aF - this.axF) * k; this.ayF += (aR - this.ayF) * k;
     const beta = speed > 3 ? Math.atan2(vl, Math.abs(u)) : 0;        // body slip angle: + = sliding to the right

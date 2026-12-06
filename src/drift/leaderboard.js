@@ -1,90 +1,141 @@
 // DRIFT WORLD — leaderboard store: top(mapId, n) and submit({ map, name, score, car }).
-// With leaderboard.config.js filled in it talks to Supabase's REST API (PostgREST) with plain fetch; otherwise it keeps
-// a per-device board in localStorage. Both return rows { name, score, car, created_at } sorted best first, and both
-// reject on failure so the UI can show "Leaderboard offline". Names are re-checked on the way out (bad ones read PLAYER).
+// [lb2] One public board per map that every player reads and posts to. Backends, first that is set up wins:
+//   supabase  leaderboard.config.js has supabaseUrl + supabaseAnonKey (docs/LEADERBOARD_SETUP.md): a real table, one
+//             INSERT per run, no read-modify-write race, no daily cap worth mentioning. The sturdy option.
+//   shared    leaderboard.config.js has sharedObjectId: one JSON object on the free, no-account api.restful-api.dev. It caps
+//             every internet address at 50 requests a day and every post is read-modify-write, so this backend is frugal
+//             (boards cached for minutes, here and in localStorage; only a player's new best on a map is posted) and patient
+//             (failed or overwritten posts wait in an outbox on this device and go up later; errors back off for a while).
+//   local     neither, or an automated browser: this device only.
+// Every run is also kept on this device's board, so a player always sees their own runs. Boards list each player once
+// (their best), best first: rows { name, score, car, created_at }. Names are re-checked on the way out (bad ones read PLAYER).
 import config from './leaderboard.config.js';
 import { cleanName, displayName } from './namefilter.js';
 
 export const SCORE_MAX = 1000000;   // must match the check constraint in docs/LEADERBOARD_SETUP.md
-const LOCAL_KEY = 'driftworld.lb.v1', NAME_KEY = 'driftworld.lb.name', KEEP = 50, TIMEOUT = 6000, MIN_GAP = 5000;
+const LOCAL_KEY = 'driftworld.lb.v1', NAME_KEY = 'driftworld.lb.name', OUTBOX_KEY = 'driftworld.lb.outbox', CACHE_KEY = 'driftworld.lb.cache', BACKOFF_KEY = 'driftworld.lb.backoff', MIGRATED_KEY = 'driftworld.lb.v2';
+const KEEP = 50, PER_PLAYER = 3, TIMEOUT = 8000, MIN_GAP = 5000;
+const FRESH = 3 * 60e3;          // a shared-board read is reused this long (memory and localStorage): page reloads cost nothing
+const BACKOFF = 20 * 60e3;       // after an error (quota, outage), leave the online board alone this long
+const RESEND = 2 * 60e3;         // a post not on the board this long after it was sent (lost to another player's write) goes again
+const OUTBOX_MAX = 60, OUTBOX_AGE = 30 * 86400e3;
 
 const url = String((config && config.supabaseUrl) || '').trim().replace(/\/+$/, '');
 const key = String((config && config.supabaseAnonKey) || '').trim();
+const shared = String((config && config.sharedObjectId) || '').trim(), SHARED_API = 'https://api.restful-api.dev/objects/';
 
-const tidy = (rows, n) => { const seen = new Set(); return (Array.isArray(rows) ? rows : [])
-  .filter((r) => { if (!r || !Number.isFinite(Number(r.score))) return false; const k = String(r.name) + '|' + Math.round(Number(r.score)); if (seen.has(k)) return false; seen.add(k); return true; })   // [lbm] one row per (name, score): a run is never listed twice
-  .map((r) => ({ name: displayName(r.name), score: Math.round(Number(r.score)), car: String(r.car || '').slice(0, 40), created_at: r.created_at || '' }))
-  .sort((a, b) => b.score - a.score || String(a.created_at).localeCompare(String(b.created_at)))
-  .slice(0, n); };
+const ls = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } },
+};
+const nkey = (n) => String(n || '').trim().toLowerCase();
+const rowKey = (r) => nkey(r.name) + '|' + Math.round(Number(r.score));
+const valid = (r) => r && Number.isFinite(Number(r.score)) && Number(r.score) > 0 && Number(r.score) <= SCORE_MAX && typeof r.name === 'string' && r.name;
+const byScore = (a, b) => Number(b.score) - Number(a.score) || String(a.created_at || '').localeCompare(String(b.created_at || ''));
 
-// [lbm] online rows + this device's rows, one entry per (name, score): a run that never reached the shared store (offline,
-// rate-limited, an older build) still shows on the board, and is sent up with the next post
-const rowKey = (r) => r.name + '|' + Math.round(Number(r.score));
-const uniq = (list) => { const seen = new Set(); return list.filter((r) => { if (!r) return false; const k = rowKey(r); if (seen.has(k)) return false; seen.add(k); return true; }); };   // stored lists are cleaned of repeats on every write
-function mergeRows(a, b, n) { const seen = new Set(), out = []; for (const r of [...(a || []), ...(b || [])]) { const k = rowKey(r); if (!seen.has(k)) { seen.add(k); out.push(r); } } return tidy(out, n); }
+/** for display: each player once (their best), best first, names re-checked */
+const tidy = (rows, n) => { const seen = new Set(), out = [];
+  for (const r of (Array.isArray(rows) ? rows : []).filter(valid).slice().sort(byScore)) { const k = nkey(r.name); if (seen.has(k)) continue; seen.add(k); out.push({ name: displayName(r.name), score: Math.round(Number(r.score)), car: String(r.car || '').slice(0, 40), created_at: r.created_at || '' }); if (out.length >= n) break; }
+  return out; };
+/** for storage: valid rows, one per (name, score), at most PER_PLAYER per player, the best KEEP */
+const trim = (rows) => { const seen = new Set(), per = new Map(), out = [];
+  for (const r of (Array.isArray(rows) ? rows : []).filter(valid).slice().sort(byScore)) { const k = rowKey(r), p = nkey(r.name); if (seen.has(k) || (per.get(p) || 0) >= PER_PLAYER) continue; seen.add(k); per.set(p, (per.get(p) || 0) + 1); out.push({ name: String(r.name).slice(0, 12), score: Math.round(Number(r.score)), car: String(r.car || '').slice(0, 40), created_at: r.created_at || '' }); if (out.length >= KEEP) break; }
+  return out; };
+const bestOf = (rows, name) => { let b = 0; for (const r of rows || []) if (r && nkey(r.name) === nkey(name)) b = Math.max(b, Number(r.score) || 0); return b; };
 
 // ---------------------------------------------------------------- local (this device only)
 const local = {
   kind: 'local',
-  read() { try { const o = JSON.parse(localStorage.getItem(LOCAL_KEY) || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } },
+  read() { const o = ls.get(LOCAL_KEY, {}); return o && typeof o === 'object' ? o : {}; },
   async top(map, n) { return tidy(this.read()[map], n); },
   async submit(row) {
     const all = this.read(), list = Array.isArray(all[row.map]) ? all[row.map] : [];
-    if (list.some((r) => r && r.name === row.name && Math.round(Number(r.score)) === Math.round(Number(row.score)))) return true;   // [lbm] already here
-    list.push({ ...row, created_at: new Date().toISOString() });
-    list.sort((a, b) => b.score - a.score); all[row.map] = uniq(list).slice(0, KEEP);
-    try { localStorage.setItem(LOCAL_KEY, JSON.stringify(all)); } catch (e) { throw new Error('storage unavailable'); }
+    if (list.some((r) => r && rowKey(r) === rowKey(row))) return true;
+    list.push({ name: row.name, score: row.score, car: row.car, created_at: row.created_at || new Date().toISOString() });
+    all[row.map] = trim(list);
+    if (!ls.set(LOCAL_KEY, all)) throw new Error('storage unavailable');
     return true;
   },
 };
 
-// ---------------------------------------------------------------- Supabase (PostgREST, no SDK)
-async function req(path, opts = {}) {
+// ---------------------------------------------------------------- outbox: posts that have not (yet) been seen on the online board
+// entries { map, name, score, car, created_at, sent }: sent = when it last went up (0 = waiting)
+const outbox = {
+  read() { const a = ls.get(OUTBOX_KEY, []); return Array.isArray(a) ? a.filter((e) => valid(e) && e.map && Date.now() - (Date.parse(e.created_at) || Date.now()) < OUTBOX_AGE) : []; },
+  write(a) { a.sort(byScore); ls.set(OUTBOX_KEY, a.slice(0, OUTBOX_MAX)); },
+  add(row) { const a = this.read(); if (a.some((e) => e.map === row.map && rowKey(e) === rowKey(row))) return; a.push({ map: row.map, name: row.name, score: Math.round(row.score), car: row.car || '', created_at: row.created_at || new Date().toISOString(), sent: 0 }); this.write(a); },
+  pending() { return this.read().filter((e) => !e.sent); },
+  /** drop what a board already shows (or what the same player beat there, or what cannot make a full board); re-queue what was
+   *  sent before `seenAt - RESEND` and is still missing (another player's write replaced it). maps: { map: rows } read at seenAt */
+  reconcile(maps, seenAt, only) {
+    const a = this.read(); let ch = false;
+    const keep = a.filter((e) => {
+      if (only && e.map !== only) return true;
+      const list = (maps && maps[e.map]) || [];
+      const there = list.some((r) => r && rowKey(r) === rowKey(e)) || bestOf(list, e.name) >= e.score || (list.length >= KEEP && Number(list[list.length - 1].score) >= e.score);
+      if (there) { ch = true; return false; }
+      if (e.sent && seenAt - e.sent > RESEND) { e.sent = 0; ch = true; }
+      return true;
+    });
+    if (ch) this.write(keep);
+  },
+  mark(sent, t) { const ks = new Set(sent.map((e) => e.map + '#' + rowKey(e))), a = this.read(); for (const e of a) if (ks.has(e.map + '#' + rowKey(e))) e.sent = t; this.write(a); },
+  drop(sent) { const ks = new Set(sent.map((e) => e.map + '#' + rowKey(e))); this.write(this.read().filter((e) => !ks.has(e.map + '#' + rowKey(e)))); },
+};
+
+const backoff = { until() { return Number(ls.get(BACKOFF_KEY, 0)) || 0; }, active() { return Date.now() < this.until(); }, hit() { ls.set(BACKOFF_KEY, Date.now() + BACKOFF); }, clear() { if (this.until()) ls.set(BACKOFF_KEY, 0); } };
+
+async function fetchT(u, opts = {}) {
   const ctl = typeof AbortController === 'function' ? new AbortController() : null, t = ctl && setTimeout(() => ctl.abort(), TIMEOUT);
-  try {
-    const res = await fetch(url + '/rest/v1/' + path, { ...opts, signal: ctl && ctl.signal, headers: { apikey: key, Authorization: 'Bearer ' + key, ...(opts.headers || {}) } });
-    if (!res.ok) throw new Error('leaderboard HTTP ' + res.status);
-    return res;
-  } finally { if (t) clearTimeout(t); }
+  try { const res = await fetch(u, { ...opts, signal: ctl && ctl.signal }); if (!res.ok) { const e = new Error('leaderboard HTTP ' + res.status); e.status = res.status; throw e; } return res; }
+  finally { if (t) clearTimeout(t); }
 }
+
+// ---------------------------------------------------------------- Supabase (PostgREST, no SDK)
+const sbHead = (h) => ({ apikey: key, ...(/^eyJ/.test(key) ? { Authorization: 'Bearer ' + key } : {}), ...(h || {}) });   // a legacy anon JWT also rides as the bearer; a new sb_publishable_ key goes in apikey alone
+let sbView = true;   // the scores_best view (one row per player); the plain table if the view was not created
 const remote = {
   kind: 'supabase',
   async top(map, n) {
-    const q = `scores?select=name,score,car,created_at&map=eq.${encodeURIComponent(map)}&order=score.desc,created_at.asc&limit=${n}`;
-    return tidy(await (await req(q)).json(), n);
+    const q = (t) => `${url}/rest/v1/${t}?select=name,score,car,created_at&map=eq.${encodeURIComponent(map)}&order=score.desc,created_at.asc&limit=${n}`;
+    let rows;
+    if (sbView) { try { rows = await (await fetchT(q('scores_best'), { headers: sbHead() })).json(); } catch (e) { if (e.status === 404 || e.status === 400) sbView = false; else throw e; } }
+    if (!rows) rows = await (await fetchT(q('scores'), { headers: sbHead() })).json();
+    outbox.reconcile({ [map]: rows }, Date.now(), map);
+    return rows;
   },
-  async submit(row) {
-    await req('scores', { method: 'POST', headers: { 'Content-Type': 'application/json', Prefer: 'return=minimal' }, body: JSON.stringify(row) });
-    return true;
+  async post(rows) {   // one INSERT for any number of rows
+    await fetchT(url + '/rest/v1/scores', { method: 'POST', headers: sbHead({ 'Content-Type': 'application/json', Prefer: 'return=minimal' }), body: JSON.stringify(rows.map((r) => ({ map: r.map, name: r.name, score: r.score, car: r.car || '' }))) });
+    outbox.drop(rows);   // an insert is durable: nothing to confirm later
   },
 };
 
-// ---------------------------------------------------------------- [lead] shared board on a free no-account JSON store
-// One record holds every map's top KEEP rows ({ v, maps: { valley: [...] } }); submit reads it, merges, writes it back.
-// It needs no sign-up, keeps working without anything running here, and rate-limits each player to 50 requests a day,
-// far more than a session uses. It is a free public test service: if it ever resets, the board starts empty again.
-const shared = String((config && config.sharedObjectId) || '').trim(), SHARED_API = 'https://api.restful-api.dev/objects/';
-let cache = null, cacheT = 0;
-async function sreq(opts = {}) {
-  const ctl = typeof AbortController === 'function' ? new AbortController() : null, t = ctl && setTimeout(() => ctl.abort(), TIMEOUT);
-  try {
-    const res = await fetch(SHARED_API + shared, { ...opts, signal: ctl && ctl.signal, headers: { 'Content-Type': 'application/json', ...(opts.headers || {}) } });
-    if (!res.ok) throw new Error('leaderboard HTTP ' + res.status);
-    return res.json();
-  } finally { if (t) clearTimeout(t); }
-}
+// ---------------------------------------------------------------- shared board on the free no-account JSON store
+// One record holds every board's top KEEP rows: { v, maps: { valley: [...], circuit_lap: [...] } }. Posting reads it fresh,
+// merges, writes it back; a write that lands between another player's read and write can be replaced, which the outbox repairs.
+let mem = null, memT = 0;
 const sharedStore = {
   kind: 'shared',
-  async load(fresh) { if (!fresh && cache && Date.now() - cacheT < 120000) return cache; const o = await sreq(); cache = (o && o.data && typeof o.data.maps === 'object') ? o.data : { v: 1, maps: {} }; cacheT = Date.now(); return cache; },
-  async top(map, n) { return tidy((await this.load()).maps[map], n); },
-  async submit(row) {
-    const d = await this.load(true), list = Array.isArray(d.maps[row.map]) ? d.maps[row.map] : [];
-    list.push({ name: row.name, score: row.score, car: row.car, created_at: new Date().toISOString() });
-    { const have = new Set(list.map((r) => r && r.name + '|' + Math.round(Number(r.score)))); for (const r of (local.read()[row.map] || [])) if (r && !have.has(r.name + '|' + Math.round(Number(r.score)))) list.push({ name: r.name, score: r.score, car: r.car, created_at: r.created_at || '' }); }   // [lbm] this device's unsent runs go up too
-    list.sort((a, b) => b.score - a.score); d.maps[row.map] = uniq(list).filter((r) => r && Number(r.score) > 0 && Number(r.score) <= SCORE_MAX).slice(0, KEEP);
-    await sreq({ method: 'PUT', body: JSON.stringify({ name: 'driftworld-leaderboard-v1', data: d }) });
-    cache = d; cacheT = Date.now(); local.submit(row).catch(() => {});   // a copy on this device too
-    return true;
+  cached() { if (mem) return { data: mem, t: memT }; const c = ls.get(CACHE_KEY, null); if (c && c.data && typeof c.data.maps === 'object') { mem = c.data; memT = Number(c.t) || 0; return { data: mem, t: memT }; } return null; },
+  keep(d) { mem = d; memT = Date.now(); ls.set(CACHE_KEY, { t: memT, data: d }); outbox.reconcile(d.maps, memT); },
+  async load(fresh) {
+    const c = this.cached();
+    if (!fresh && c && Date.now() - c.t < FRESH) return c.data;
+    if (backoff.active()) { if (c && !fresh) return c.data; throw new Error('leaderboard resting'); }
+    try {
+      const o = await (await fetchT(SHARED_API + shared)).json();
+      const d = o && o.data && typeof o.data.maps === 'object' ? o.data : null;
+      if (!d) throw new Error('leaderboard: unexpected record');   // never treat a bad read as an empty board (a post would wipe it)
+      this.keep(d); return d;
+    } catch (e) { backoff.hit(); if (c && !fresh) return c.data; throw e; }
+  },
+  async top(map) { return (await this.load()).maps[map] || []; },
+  async post(rows) {
+    const d = await this.load(true), t = Date.now();
+    for (const r of rows) { const list = Array.isArray(d.maps[r.map]) ? d.maps[r.map] : []; list.push({ name: r.name, score: r.score, car: r.car || '', created_at: r.created_at || new Date().toISOString() }); d.maps[r.map] = trim(list); }
+    try { await fetchT(SHARED_API + shared, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'driftworld-leaderboard-v1', data: d }) }); }
+    catch (e) { backoff.hit(); throw e; }
+    outbox.mark(rows, t); mem = d; memT = t; ls.set(CACHE_KEY, { t, data: d });   // confirmed (and dropped) by a later read
   },
 };
 
@@ -104,32 +155,57 @@ export const fmtLap = (t) => {
   return `${m}:${sec < 10 ? '0' : ''}${sec}.${c < 10 ? '0' : ''}${c}`;
 };
 
-// [lead] automated browsers (the headless test runs: navigator.webdriver) never touch the shared board: the free store allows
-// 50 requests a day per internet address, and test runs on the same machine used up the player's own allowance
-const automated = typeof navigator !== 'undefined' && !!navigator.webdriver;
-const backend = url && key ? remote : shared && !automated ? sharedStore : local;
-let lastSubmit = 0;
-const NO_BOARD = new Set(['lot', 'airfield', 'pg']);   // [pg]   // [ui] practice maps (difficulty PRACTICE / free): never posted, whatever the caller does
+// [lead] automated browsers (the headless test runs: navigator.webdriver) never touch an online board: the free store allows
+// 50 requests a day per internet address, shared with the player on the same machine. Tests that mock the network can opt in
+// with globalThis.__LB_ONLINE_IN_TESTS = true before this module loads.
+const automated = typeof navigator !== 'undefined' && !!navigator.webdriver && !globalThis.__LB_ONLINE_IN_TESTS;
+const backend = url && key && !automated ? remote : shared && !automated ? sharedStore : local;
+let lastSubmit = 0, lastFlush = 0, fellBack = false;
+const NO_BOARD = new Set(['lot', 'airfield', 'pg']);   // practice maps (difficulty PRACTICE / free roam): no score to rank, never posted
 
-// [lb] when the online board can't be reached, fall back to this device's board instead of showing "offline";
-// the next successful call switches back to the online board.
-let fellBack = false;
-// [lbm] one-time clean-up of repeats already stored on this device (from the brief double-post bug)
-try { const raw = typeof localStorage !== 'undefined' && localStorage.getItem(LOCAL_KEY); if (raw) { const all = JSON.parse(raw); let ch = false; for (const m of Object.keys(all || {})) if (Array.isArray(all[m])) { const u = uniq(all[m]); if (u.length !== all[m].length) { all[m] = u; ch = true; } } if (ch) localStorage.setItem(LOCAL_KEY, JSON.stringify(all)); } } catch (e) { /* keep going */ }
+/** send whatever waits in the outbox (one request for supabase, one read + one write for the shared store) */
+async function flush(force) {
+  if (backend === local) return false;
+  const rows = outbox.pending();
+  if (!rows.length) return true;
+  if (backoff.active()) { fellBack = true; return false; }
+  if (!force && Date.now() - lastFlush < RESEND) return false;
+  lastFlush = Date.now();
+  try { await backend.post(rows); backoff.clear(); fellBack = false; return true; } catch (e) { fellBack = true; return false; }
+}
+
+// [lb2] once per device: this device's own runs that never reached the online board (offline, quota, older builds) are queued,
+// each player's best per board; ones the board already has are dropped at the first read
+try {
+  if (typeof localStorage !== 'undefined' && !ls.get(MIGRATED_KEY, false) && backend !== local) {
+    const all = local.read();
+    for (const m of Object.keys(all)) if (!NO_BOARD.has(m.replace(/_lap$/, ''))) { const seen = new Set(); for (const r of trim(all[m])) { const k = nkey(r.name); if (seen.has(k) || !cleanName(r.name).ok) continue; seen.add(k); outbox.add({ ...r, map: m }); } }
+    ls.set(MIGRATED_KEY, true);
+  }
+} catch (e) { /* keep going */ }
 
 export const leaderboard = {
   get kind() { return fellBack ? 'local' : backend.kind; },
   get online() { return backend.kind !== 'local' && !fellBack; },
-  /** best n rows for a map, best first */
+  /** '' online, 'THIS DEVICE' with no online board; 'SAVED COPY' when the online board is resting and an earlier read is shown */
+  get label() { return backend === local || (fellBack && !(backend === sharedStore && sharedStore.cached())) ? 'THIS DEVICE' : fellBack || backoff.active() ? 'SAVED COPY' : ''; },
+  get pending() { return outbox.read().length; },
+  /** best n rows for a map (each player once), best first: the online board plus this device's own runs */
   async top(mapId, n = 5) {
-    n = Math.max(1, Math.min(100, n | 0));
-    if (backend === local) return local.top(String(mapId), n);
-    try { const r = await backend.top(String(mapId), KEEP); fellBack = false; return mergeRows(r, await local.top(String(mapId), KEEP), n); }
-    catch (e) { fellBack = true; return local.top(String(mapId), n); }
+    n = Math.max(1, Math.min(100, n | 0)); const map = String(mapId);
+    const mine = local.read()[map] || [];
+    if (backend === local) return tidy(mine, n);
+    try {
+      const r = await backend.top(map, KEEP);
+      fellBack = backend === sharedStore && backoff.active();
+      if (outbox.pending().length && !backoff.active()) flush().catch(() => {});
+      return tidy([...r, ...mine], n);
+    } catch (e) { fellBack = true; return tidy(mine, n); }
   },
   /** would this score make the top n of the given list? */
   places(list, score, n = 5) { return score > 0 && (list.length < n || score > list[n - 1].score); },
-  /** add a score; rejects with a readable message when the name or score is not accepted */
+  /** add a score. It is always kept on this device; online it goes up when it is the player's best there. Rejects with a
+   *  readable message when the name or score is not accepted. Resolves { online } (false: kept here, sent later). */
   async submit({ map, name, score, car }) {
     const c = cleanName(name);
     if (!c.ok) throw new Error(c.reason);
@@ -138,19 +214,29 @@ export const leaderboard = {
     if (!map || NO_BOARD.has(String(map).replace(/_lap$/, ''))) throw new Error('This map has no leaderboard.');
     const now = Date.now(); if (now - lastSubmit < MIN_GAP) throw new Error('Please wait a moment.');
     lastSubmit = now;
-    const row = { map: String(map), name: c.name, score, car: String(car || '').slice(0, 40) };
-    if (backend === local) return local.submit(row);
-    try { const r = await backend.submit(row); fellBack = false; return r; }
-    catch (e) { fellBack = true; return local.submit(row); }   // kept on this device when the online board is down
+    const row = { map: String(map), name: c.name, score, car: String(car || '').slice(0, 40), created_at: new Date().toISOString() };
+    await local.submit(row);
+    if (backend === local) return { online: false };
+    // only a new best for this player on this board goes up (the board lists each player once); the shared store's last read
+    // tells, a fresh read is not spent on it
+    const seen = backend === sharedStore && sharedStore.cached();
+    if (seen && bestOf(seen.data.maps[row.map], row.name) >= score) return { online: true };
+    outbox.add(row);
+    const ok = await flush(true);
+    return { online: ok };
   },
-  /** [lbm] a personal best from before the board existed (or never posted): keep it on this device's board under the player's name */
+  /** [lbm] a personal best from before the board existed (or never posted): keep it on this device's board and queue it */
   seed(map, name, score, car = '') {
-    if (!map || !name || !(score > 0) || NO_BOARD.has(String(map).replace(/_lap$/, ''))) return;
+    if (!map || !name || !(score > 0) || NO_BOARD.has(String(map).replace(/_lap$/, '')) || !cleanName(name).ok) return;
     const all = local.read(), list = Array.isArray(all[map]) ? all[map] : [];
-    if (list.some((r) => r && r.name === name && Math.round(Number(r.score)) === Math.round(score))) return;
-    local.submit({ map, name, score: Math.round(score), car }).catch(() => {});
+    if (list.some((r) => r && rowKey(r) === rowKey({ name, score }))) return;
+    const row = { map, name, score: Math.round(score), car };
+    local.submit(row).catch(() => {});
+    if (backend !== local) outbox.add(row);
   },
   lastName() { try { return localStorage.getItem(NAME_KEY) || ''; } catch (e) { return ''; } },
   rememberName(n) { try { localStorage.setItem(NAME_KEY, n); } catch (e) { /* private mode */ } },
+  /** for tests and the console: what is waiting, whether the online board is resting */
+  debug() { return { backend: backend.kind, outbox: outbox.read(), backoffUntil: backoff.until(), cachedAt: (sharedStore.cached() || {}).t || 0 }; },
 };
 export default leaderboard;

@@ -32,6 +32,7 @@ import { Reflections } from './reflect.js';
 import { START_CAR, runRep, Career, carInfo, modSpec, voiceMod, looks, carPrice, driftPay, lapPay, factoryPaint, swapOf, revCurve, REV_SECONDS } from './career.js';   // [career]
 import { CAR_REAL } from './carspecs.js';
 import { dressCar, loadRim, rimReady } from './carmods.js';
+import * as RO from './rollover.js';   // [offroad] the body rolling onto two wheels, over, and the tumble
 import { trackLastOn, respawnS, placeOnRoad } from './respawn.js';   // [respawn] 10 m before the last point on the course
 import { hoodEye, bodyToWorld, insideGlass } from './hoodcam.js';   // [cam]
 
@@ -47,6 +48,7 @@ const TIPS = [
   'Steering assist (Settings) adds countersteer for you — turn it down as you improve.',
 ];
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), _S = {}, _c8 = new Float32Array(8), _ci8 = new Float32Array(8), _T = [], _TO = [], _VH = {};
+const _SR = {}, _m4r = new THREE.Matrix4(), _v3a = new THREE.Vector3(), _v3b = new THREE.Vector3(), _v3c = new THREE.Vector3();   // [offroad] rollover scratch
 const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 const noop = () => {};
 const stubHud = new Proxy({}, { get: () => noop });
@@ -554,6 +556,7 @@ export class Game {
     // here, behind the loading card that start() already shows, so the lighter level arrives with the lighter tier
     const wantQ = (this.renderer.qualityName === 'mhigh' && qn === 'high' ? LEVEL_QUALITY.mhigh : LEVEL_QUALITY[qn]) || LEVEL_QUALITY.high;
     if (this.mapId === id && this.level.terrain && (!this.level.q || this.level.q === wantQ)) return;
+    try { (await import('./assets.js')).setTexQuality(this.renderer.qualityName); } catch (e) { /* the default */ }   // [texres] surface anisotropy for this tier
     const def = await prepareMap(MAPS[id]);
     await this.level.load(def, qn, this.renderer.q, (p, msg) => (this.booting ? this.boot_.set(0.06 + p * 0.82, msg || 'Loading') : this.menus.loading(true, (msg || 'LOADING').toUpperCase(), this.tip || TIPS[0], p * (this._loadScale ?? 1))));
     this.mapId = id;
@@ -671,13 +674,21 @@ export class Game {
     const p0 = cam.position.clone(), q0 = cam.quaternion.clone(), N = 12, a = tr.s0 ?? 0, b = tr.s1 ?? tr.length;
     const st = this.fxw && this.fxw.stage; if (st) st.active = () => true;   // [preload] the particle stage draws (empty) in these frames: its passes compile here, not at the first puff of smoke
     const pp = r.pipe, sp0 = pp ? pp.carSpeed : 0; if (pp) pp.carSpeed = 30;   // [preload] and the driving-only motion blur passes (they compiled ~1 s after GO)
+    // [preload3] and a frame inside every tagged section of the road (tunnels, the island's glass tube, THE RING's void, Karst's
+    // gallery ...), with the level's per-frame update run for that camera first: what those sections show only when the camera
+    // is in them (the tube's sea, the void's sky, lights, LOD) is switched on, compiled and uploaded here, not on arrival
+    const ss = []; for (let k = 0; k < N; k++) ss.push(a + (b - a) * (k + 0.5) / N);
+    for (const t of (tr.tags || []).slice(0, 40)) { const m = (t.s0 + t.s1) / 2; if (m > a && m < b && !ss.some((x) => Math.abs(x - m) < 40)) ss.push(m); }
+    const L = this.level;
     try {
-      for (let k = 0; k < N; k++) {
-        const s = a + (b - a) * (k + 0.5) / N, x = tr.x(s), z = tr.z(s), y = tr.y(s);
+      for (let k = 0; k < ss.length; k++) {
+        const s = ss[k], x = tr.x(s), z = tr.z(s), y = tr.y(s);
         cam.position.set(x, y + 2.5, z); cam.lookAt(tr.x(s + 10), y + 1.2, tr.z(s + 10)); cam.updateMatrixWorld();
-        r.render(1 / 60, this.time); progress && progress(0.4 + 0.6 * (k + 1) / N); await tick();
+        if (k >= N && L && L.update) { try { L.update(0, this.time, cam, cam.position); } catch (e) { /* drawn as it is */ } }
+        r.render(1 / 60, this.time); progress && progress(0.4 + 0.6 * (k + 1) / ss.length); await tick();
       }
     } finally { if (st) delete st.active; if (pp) pp.carSpeed = sp0; }
+    if (L && L.update && ss.length > N) { try { const v = this.veh; cam.position.copy(p0); cam.updateMatrixWorld(); L.update(0, this.time, cam, v ? new THREE.Vector3(v.x, v.y || 0, v.z) : p0); } catch (e) { /* the first frame sets it */ } }
     try { if (W) await W.warmPasses(this); } catch (e) { /* first use compiles */ }   // [preload] passes not drawn above (motion blur), after these frames: they apply a tier change's new pass defines
     cam.position.copy(p0); cam.quaternion.copy(q0); cam.updateMatrixWorld(); r.pipe && r.pipe.resetHistory(); this.cam.init = false;
   }
@@ -874,7 +885,7 @@ export class Game {
 
   resetCar() {
     // [respawn] the R key: the same rule as an off-track respawn (respawnS: 10 m before the last point on the course)
-    const R = this.run; if (R) { R.sink = null; R.fall = null; R.offT = 0; R.stuckT = 0; R.near = null; R.stk = null; R.lava = null; R.onJump = null; }   // [qa] R while sinking / fading off the edge: the pending respawn must not drag the car back down
+    const R = this.run; if (R) { R.sink = null; R.fall = null; R.roll = null; R.offT = 0; R.stuckT = 0; R.near = null; R.stk = null; R.lava = null; R.onJump = null; }   // [qa] R while sinking / fading off the edge: the pending respawn must not drag the car back down
     this.placeOnRoad(this.respawnS()); this.scoring.lose('RESET'); this.cam.init = false; this.fade = 0.6;
     this.skids && [0, 1, 2, 3].forEach((i) => this.skids.lift(i));
     this.damage && this.damage.reset();   // [dmg] R: a fresh car
@@ -904,6 +915,8 @@ export class Game {
     const WF = def.waterFall;
     // [coll] now a rigid-body fall: over the edge it tips, falls, splashes and sinks (waterfall.js); the old sink below stays for safety
     if (watchFall(this, dt)) return;
+    // [offroad] rolled over: once it has come to rest (still 1 s, or 6 s at most) a short fade and back on the course
+    if (R.roll && R.roll.tumble) { const T = R.roll.tumble; this.fade = Math.max(this.fade, Math.min(1, Math.max((T.still - 0.5) / 0.5, (T.t - 5.5) / 0.5))); if (R.roll.done) this.respawnToTrack(); return; }
     if (WF && R.sink == null) { const wY = overWater(this, WF); if (wY !== null) { startFall(this, wY); return; } }
     if (WF && R.sink == null && beyond > 0 && below > (WF.below ?? 2.4) && (!WF.where || WF.where(v.hintS, this.level.track))) {   // [isl2] where(s, track): only over water there (Volcano Island: the jetty, not the cliff top)
       R.sink = 0; R.sinkS = v.hintS; R.sinkY = v.y ?? 0; R.offT = 0;
@@ -995,8 +1008,9 @@ export class Game {
       v.slopeF = ((wy[0] + wy[1]) - (wy[2] + wy[3])) / 2 / v.S.wheelbase; v.slopeR = ((wy[1] + wy[3]) - (wy[0] + wy[2])) / 2 / v.S.track; v.groundY = (wy[0] + wy[1] + wy[2] + wy[3]) / 4;
     }
     const g = v.groundY, A = this._air || (this._air = {});
-    if (!A.live || Math.hypot(v.x - A.x, v.z - A.z) > 3 || !Number.isFinite(A.y)) Object.assign(A, { live: true, y: g, vy: (v.slopeF || 0) * (v.u || 0), gv: 0, gPrev: g, on: false, t: 0, sF: v.slopeF, sR: v.slopeR, land: 0 });
+    if (!A.live || Math.hypot(v.x - A.x, v.z - A.z) > 3 || !Number.isFinite(A.y)) Object.assign(A, { live: true, y: g, vy: (v.slopeF || 0) * (v.u || 0), gv: 0, gPrev: g, on: false, t: 0, sF: v.slopeF, sR: v.slopeR, land: 0, ax: false });
     A.x = v.x; A.z = v.z;
+    if (!def.air) return this.axleAir(v, A);   // [ledge] terrain maps: the body on its two axles (the jump maps keep their tuned model below)
     const PIT = road.holes ? road.inHole(v.hintS, v.t || 0) : null; A.pit = !!(PIT && PIT.pit); A.pitNear = A.pit || this.inPit(v.hintS, v.t || 0, 1.8);   // [isl5] over the chasm: nothing holds the car up (no hanging wheels, no touchdown on the lanes' plane)
     if (A.pit && !A.on) { A.on = true; A.t = 0; A.sF = v.slopeF; A.sR = v.slopeR; A.vy = Math.min(A.vy, 0); }
     // the ground's vertical speed under the car: differenced, except across a step in it (the edge of the crack, a wheel
@@ -1018,6 +1032,49 @@ export class Game {
       const sp = Math.max(4, v.speed), path = clamp(A.vy / sp, -0.6, 0.6); A.sF += (path * 0.6 - A.sF) * Math.min(1, H * 1.2); A.sR *= 1 - H * 0.8;   // the nose eases down the flight path
       v.slopeF = A.sF; v.slopeR = A.sR;
     }
+    return A;
+  }
+  // [ledge] The body on its two axles, on every terrain map without its own jump model: two degrees of freedom the planar
+  // model leaves out, the height (A.y, under the center of mass) and the pitch (A.pa, + nose up, A.pw its rate), under
+  // gravity, with each axle held out of the ground by a contact that can only push (an impulse that stops the axle sinking
+  // into the ground, at most the ground's own vertical speed under it). Over a crest the ground falls away under an axle
+  // faster than gravity can follow: the tires go light and leave it. Off a ledge the front axle leaves first and the body
+  // pivots nose-down about the rear axle under its own weight (m g lr against the pitch inertia about that axle), then
+  // flies at the pitch rate it left with; it lands on whichever axle meets the ground first, the impulse there pitching it
+  // back (a thump scaled by the closing speed), or, landing on its nose or tail past ~57 deg off the ground, it goes over
+  // (rollover.js tumble). The wheels of an axle in the air have no grip. Before, the height was the ground's (a car drove
+  // down a 45 deg face glued to it at 20 km/h and never left a crest) unless the ground fell 6 cm under the ballistic path
+  // in one step, and in the air the nose eased toward the flight path.
+  axleAir(v, A) {
+    const S = v.S, L = S.wheelbase, lf = v.lf, lr = v.lr, m = S.mass, kP2 = ((S.length || 4.4) ** 2 + 1.2 ** 2) / 12 * 0.9;   // pitch radius of gyration^2 (a box of the car's length, mass toward the middle)
+    const wy = this._wy, gF = (wy[0] + wy[1]) / 2, gR = (wy[2] + wy[3]) / 2, gP = Math.atan((gF - gR) / L);
+    if (!A.ax) Object.assign(A, { ax: true, pa: gP, pw: 0, vy: 0, y: gR + (gF - gR) * lr / L, gF, gR, vF: 0, vR: 0, cF: true, cR: true });
+    const vgF = (gF - A.gF) / H, vgR = (gR - A.gR) / H; A.gF = gF; A.gR = gR;   // the ground's vertical speed under each axle (low-passed: no kicks from wheel-height noise)
+    A.vF += ((Math.abs(vgF) < 12 ? vgF : A.vF) - A.vF) * 0.3; A.vR += ((Math.abs(vgR) < 12 ? vgR : A.vR) - A.vR) * 0.3;
+    A.vy -= 9.81 * H;
+    const cs = Math.cos(A.pa), sn = Math.sin(A.pa), dF = lf * cs, dR = -lr * cs, iM = 1 / m, iI = 1 / (m * kP2);
+    const meF = 1 / (iM + dF * dF * iI), meR = 1 / (iM + dR * dR * iI);
+    let lF = 0, lR = 0;
+    for (let it = 0; it < 4; it++) {   // the contacts: each axle may not sink into the ground (sequential impulses, push only)
+      const vF = A.vy + dF * A.pw, vR = A.vy + dR * A.pw;
+      if (A.y + lf * sn + vF * H <= gF + A.vF * H + 0.005 && vF < A.vF) { const d = (A.vF - vF) * meF; lF += d; A.vy += d * iM; A.pw += dF * d * iI; }
+      const vR2 = A.vy + dR * A.pw;
+      if (A.y - lr * sn + vR2 * H <= gR + A.vR * H + 0.005 && vR2 < A.vR) { const d = (A.vR - vR2) * meR; lR += d; A.vy += d * iM; A.pw += dR * d * iI; }
+    }
+    A.y += A.vy * H; A.pa += A.pw * H;
+    for (const [d, gq, me, arm] of [[dF, gF, meF, lf], [dR, gR, meR, -lr]]) {   // and no sinking in by position either (the same split)
+      const pen = gq - (A.y + arm * Math.sin(A.pa)); if (pen > 0) { const s = pen * me; A.y += s * iM; A.pa += d * s * iI; }
+    }
+    const sepF = A.y + lf * Math.sin(A.pa) - gF, sepR = A.y - lr * Math.sin(A.pa) - gR;
+    A.cF = sepF < 0.04; A.cR = sepR < 0.04;
+    const wasOn = A.on; A.on = !A.cF && !A.cR; A.t = A.on ? (wasOn ? A.t + H : 0) : 0;
+    const dvL = (lF + lR) * iM - 9.81 * H; if (dvL > 0.5) A.land = Math.max(A.land, dvL);   // a landing (beyond the steady support)
+    // landing on its nose or tail: the bumper meets the ground before the wheels can take it, and it goes over
+    if (dvL > 1.5 && Math.abs(A.pa - gP) > 1.0 && this.run) { const R = this.run.roll || (this.run.roll = RO.makeRoll()); if (!R.tumble) RO.startTumble(R, v, { pitch: A.pa, pw: A.pw, vy: A.vy, y: A.y }); }
+    for (let i = 0; i < 4; i++) if (i < 2 ? !A.cF : !A.cR) { v.wheelGrip[i] = 0.02; v.surf[i] = 'road'; }   // no grip, no rolling drag on the wheels of an axle in the air
+    if (A.on && v.normal) { v.normal[0] = 0; v.normal[1] = 1; v.normal[2] = 0; }                               // in the air gravity pulls straight down
+    if (!(A.cF && A.cR)) { v.slopeF = Math.tan(clamp(A.pa, -1.45, 1.45)); if (A.on) v.slopeR = A.sR = (A.sR ?? v.slopeR) * (1 - H * 0.8); }
+    A.sF = v.slopeF; A.pF = v.slopeF; A.pR = v.slopeR;
     return A;
   }
   airPost(v, road, A, x0, z0) {
@@ -1146,7 +1203,7 @@ export class Game {
   // Public: dev rigs and the island crack reuse it.
   respawnToTrack(s) {
     const road = this.level.road, R = this.run; if (!road) return;
-    if (R) { R.fall = null; R.near = null; R.lava = null; R.sink = null; R.offT = 0; R.stuckT = 0; R.stk = null; R.onJump = null; }   // [coll] [off]; [isl5] out of the chasm's melt; [respawn] every pending trigger starts over
+    if (R) { R.fall = null; R.near = null; R.lava = null; R.sink = null; R.offT = 0; R.stuckT = 0; R.stk = null; R.onJump = null; R.roll = null; }   // [offroad] R.roll; [coll] [off]; [isl5] out of the chasm's melt; [respawn] every pending trigger starts over
     const S = this.placeOnRoad(this.respawnS(s));
     if (this.scoring && R && !R.free) this.scoring.lose('OFF TRACK');
     this.skids && [0, 1, 2, 3].forEach((k) => this.skids.lift(k)); this.cam.init = false; this.fade = 1; this.damage && this.damage.reset(); this.syncCar(0);   // [dmg] respawned clean
@@ -1215,6 +1272,8 @@ export class Game {
         v.throttle = 0; v.brake = 0; v.speed = Math.hypot(v.vx, v.vz); v.rpm = v.S.idle;
         continue;
       }
+      const RL = this.run ? (this.run.roll || (this.run.roll = RO.makeRoll())) : null, gAt = this._gAt || (this._gAt = (x, z) => this.level.road.surface(x, z, this.veh.hintS, _SR).y);
+      if (RL && RL.tumble) { RO.postStep(RL, v, gAt, H); continue; }   // [offroad] rolled over: a rigid body on the ground until it rests (watchOffTrack puts it back)
       const sh = Math.sin(v.h), ch = Math.cos(v.h);
       road.surface(v.x, v.z, v.hintS, _S); v.hintS = _S.s; v.s = _S.s; v.t = _S.t;
       if (road.loop) { const w = road.wrapS(v.hintS); if (w !== v.hintS) { if (this.run) this.run.cross += w < v.hintS ? 1 : -1; if (road.track.period) this.ringWrap(w < v.hintS ? -road.track.period : road.track.period); v.hintS = w; } }   // [ring2] THE RING: the lap closes one circumference along x, so the car is moved back by it   // closed circuit: fold past the line
@@ -1230,11 +1289,13 @@ export class Game {
       const nx = -(sF * sh + sR * -ch), nz = -(sF * ch + sR * sh), nl = 1 / Math.hypot(nx, 1, nz);
       v.normal = v.normal || [0, 1, 0]; v.normal[0] = nx * nl; v.normal[1] = nl; v.normal[2] = nz * nl;
       v.slopeF = sF; v.slopeR = sR; v.groundY = (wy[0] + wy[1] + wy[2] + wy[3]) / 4;
-      const AIR = this.airStep ? this.airStep(v, road) : null, x0 = v.x, z0 = v.z;   // [isl4] maps with `air`: the body can leave the ground (jumps, the edge lip)
+      const AIR = this.airStep ? this.airStep(v, road) : null, x0 = v.x, z0 = v.z;
+      if (RL) RO.preStep(RL, v, wy, H);   // [offroad] the ground's roll under the wheels   // [isl4] maps with `air`: the body can leave the ground (jumps, the edge lip)
       const thr0 = v.throttle;
       v.lastImpact = 0; v.clearContacts();   // [tap] this step's body contacts (scoring's contact judge)
       if (opt.assist > 0) edgeRisk(v, road, this.level.track, opt); else opt.edgeRisk = 0;   // [hs] the drift assist keeps a wide slide on the road
       v.step(H, inp, null, opt);
+      if (RL) { RO.postStep(RL, v, gAt, H, !!(AIR && AIR.on)); if (RL.land > 1.2) { this.shake = Math.max(this.shake || 0, Math.min(0.6, RL.land * 0.15)); this.audio.play && this.audio.play('crash', { intensity: Math.min(0.8, RL.land * 0.2), pos: { x: v.x, y: v.y || 0, z: v.z } }); } RL.land = 0; }   // [offroad] two wheels, a trip, over
       const cx0 = v.x, cz0 = v.z;   // [stuck] any push-back below = touching a wall, post or rock
       // barriers
       v.corners(_c8); v.cornersIn(_ci8); const rcK = v.ol.rc; let nT = 0;   // [hitbox] the rounded outline: arc centres + radius
@@ -1345,8 +1406,10 @@ export class Game {
   syncCar(dt) {
     const v = this.veh, M = this.model; if (!M) return;
     const pitch = Math.atan(v.slopeF || 0), roll = Math.atan(v.slopeR || 0);
-    M.root.position.set(v.x, (v.y ?? 0), v.z);
-    _e.set(pitch, v.h + Math.PI, roll, 'YXZ'); M.root.quaternion.setFromEuler(_e);
+    const RL = this.run && this.run.roll, ph = RL && !RL.tumble ? RL.phi : 0;   // [offroad] + = the left side up
+    M.root.position.set(v.x, (v.y ?? 0) + (ph ? v.S.track / 2 * Math.abs(Math.sin(ph)) : 0), v.z);
+    _e.set(pitch, v.h + Math.PI, roll - ph, 'YXZ'); M.root.quaternion.setFromEuler(_e);
+    if (RL && RL.tumble) { const [f, up, r] = RL.tumble.M, c = RL.tumble.c, h = v.S.cgH ?? 0.47; _m4r.makeBasis(_v3a.set(r[0], r[1], r[2]), _v3b.set(up[0], up[1], up[2]), _v3c.set(-f[0], -f[1], -f[2])); M.root.quaternion.setFromRotationMatrix(_m4r); M.root.position.set(c[0] - up[0] * h, c[1] - up[1] * h, c[2] - up[2] * h); }
     if (M.body) { M.body.rotation.x = -v.pitch; M.body.rotation.z = v.roll; }
     if (this.run && this.run.fall) syncFall(this);   // [coll] tumbling / sinking attitude
     for (let i = 0; i < 4; i++) { this.wheelAng[i] -= v.spin[i] * dt; if (M.wheels[i]) M.wheels[i].rotation.x = this.wheelAng[i]; }

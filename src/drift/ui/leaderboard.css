@@ -81,3 +81,9 @@
 .rs-lbp .lb-note { margin: 0.4rem 0.3rem; }
 .rs-lbp .lb-form { margin: 0.2rem 0.3rem; }
 @media (max-aspect-ratio: 3/2) { .rs-main.has-lb { grid-template-columns: minmax(0, 1fr) minmax(15rem, 21rem); } .rs-main.has-lb .rs-lbp { grid-column: 1 / -1; order: 9; } }
+/* [lb2] LEADERBOARDS page: car and date columns (the date drops first, then the car, on narrow screens) */
+.lb-row { grid-template-columns: 2.6rem minmax(0, 1fr) minmax(0, 0.9fr) 4.2rem 7.5rem; }
+.lb-row .d { font-weight: 700; font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--mute); white-space: nowrap; text-align: right; }
+.lb-row.hd .c, .lb-row.hd .d { font-family: var(--body); font-style: normal; font-weight: 700; font-size: 0.66rem; letter-spacing: 0.24em; color: var(--mute); }
+@media (max-width: 640px) { .lb-row { grid-template-columns: 2.2rem minmax(0, 1fr) minmax(0, 0.8fr) 6rem; } .lb-row .d { display: none; } }
+@media (max-width: 420px) { .lb-row { grid-template-columns: 2.2rem minmax(0, 1fr) 6rem; } .lb-row .c { display: none; } }

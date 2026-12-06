@@ -5,8 +5,9 @@ import { chromium } from 'playwright-core';
 import fs from 'node:fs';
 const [port = '5182', tier = 'high', file] = process.argv.slice(2);
 const list = file ? JSON.parse(fs.readFileSync(file, 'utf8')) : [{ name: 'karst_chase0', chase: 60 }];
-while (true) { try { fs.mkdirSync('/tmp/dw_headless.lock'); break; } catch (e) { await new Promise((r) => setTimeout(r, 300)); } }
-const unlock = () => { try { fs.rmdirSync('/tmp/dw_headless.lock'); } catch (e) { /* gone */ } };
+// [slots] either of the two headless slots, whichever is free (never both)
+let SLOT = null; while (!SLOT) { for (const L of ['/tmp/dw_headless.lock', '/tmp/dw_headless.lock2']) { try { fs.mkdirSync(L); SLOT = L; break; } catch (e) { /* taken */ } } if (!SLOT) await new Promise((r) => setTimeout(r, 300)); }
+const unlock = () => { try { fs.rmdirSync(SLOT); } catch (e) { /* gone */ } };
 process.on('exit', unlock); process.on('SIGINT', () => { unlock(); process.exit(1); });
 const VW = +(process.env.KARST_VW || 1280), VH = Math.round(VW * 9 / 16);
 const b = await chromium.launch({ args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] });
