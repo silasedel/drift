@@ -4,14 +4,14 @@ import * as THREE from 'three';
 import { rockMaterial, canopyMaterial, columnGeo, capGeo, ledgeGeo, mergeGeos, cutPillar, genome, natR, rng, crownSpots, crownGeo, crownY } from './karst_pillars.js';
 import { fbm2 } from './karst_terrain.js';
 import { karstFloor } from './karst_terrain.js';
-import { KARST_FLOOR } from './maps_karst.js';
+import { KARST_FLOOR, KARST_GALLERY } from './maps_karst.js';
 import { buildKarstBridges } from './karst_bridges.js';
 import { instProp } from './dress_kit.js';
 import { karstMist, karstCloudSea } from './karst_mist.js';
 import { karstPines } from './karst_pines.js';
 import { karstBamboo } from './karst_bamboo.js';
 import { karstBambooBridge, karstAtlasForest } from './karst_extras.js';
-import { karstOverhangs } from './karst_overhang.js';
+import { karstOverhangs, karstGallery } from './karst_overhang.js';
 const KARST_BAMBOO = true;   // [karstv4] see the bamboo groves below ([karstv5] on: the set bulked out with the user's atlas)
 import { clingAnchors, clingPlants, crownTreeItems, crownClingAnchors, interleave, CROWN_KINDS } from './karst_flora.js';
 
@@ -33,8 +33,12 @@ export async function dressKarst(level, A) {
   if (T.kVerge) {
     const cliff = await A.loadTexSet('karst_cliff', { aniso: 12 });
     const mOver = rockMaterial({ rock: cliff, lichen, moss, det }, { floor, name: 'karst:overhang-rock', tile: 8.5, detTile: 3.2, tint: 0xe8dccb, flute: 0.25, moss: 0.55 });
-    const O = karstOverhangs(level, T.kVerge, mOver);
-    if (O) { overKeep = O.keep; stats.overhangs = { zones: O.zones, skipped: O.skipped, tris: O.tris, colliders: O.colliders }; }
+    const O = karstOverhangs(level, T.kVerge, mOver), keeps = [];
+    if (O) { keeps.push(O.keep); stats.overhangs = { zones: O.zones, skipped: O.skipped, tris: O.tris, colliders: O.colliders, plants: O.plants.length }; if (O.plants.length) clingPlants(level, A, O.plants, { far: 300 }).catch(() => 0); }
+    // [karstv7] the Hanging Gallery (maps_karst.js KARST_GALLERY)
+    if (KARST_GALLERY) { const mIn = rockMaterial({ rock: cliff, lichen, moss, det }, { floor, name: 'karst:gallery-rock', tile: 8.5, detTile: 3.2, tint: 0x6a6258, flute: 0.2, moss: 0.35 });   // the gallery's inside: out of the sky, dark and damp
+      const Gm = karstGallery(level, KARST_GALLERY, mOver, mIn); keeps.push(Gm.keep); stats.gallery = { tris: Gm.tris, colliders: Gm.colliders, windows: Gm.windows }; }
+    overKeep = (x, z) => keeps.some((k) => k(x, z));
     stats.verge = T.kVerge.zones.reduce((a, z) => { a[z.kind] = (a[z.kind] || 0) + 1; return a; }, {});
   }
   level.karstOverKeep = (x, z) => overKeep(x, z);
@@ -372,6 +376,9 @@ export async function dressKarst(level, A) {
       for (const g of groves) if (roadDist(g.x, g.z, 18) < 18) level.solids.push({ x: g.x, z: g.z, r: 3.5, rigid: true });   // [hitbox] a grove near the road is solid (its clumps' footprint)
       stats.bamboo = await karstBamboo(level, groves, { far: Math.round(560 * Math.min(1, LK + 0.1)) }).catch((e) => { console.warn('[karst] bamboo failed', e); return 0; });
     }
+    // [karstv7] a pine within reach of the road is solid at its trunk (the varied verges put more of them on the walls and
+    // terraces beside it: the audit found 65 drawn only)
+    { let nc = 0; for (const it of pineItems) { const rd = roadDist(it[0], it[2], 18); if (rd >= 18 || rd < 6.5) continue; level.solids.push({ x: it[0], z: it[2], r: Math.max(0.3, 0.45 * (it[4] || 1)), rigid: true }); nc++; } stats.pineColliders = nc; }   // (none within 6.5 m of a line: never on the road)
     stats.pines = karstPines(level, pineItems, mCanopy, { far: Math.round((LK < 0.9 ? 760 : 1100) * LK) });
   }
   // ---------------------------------------------------------------- [karstv5] the user's bamboo bridge and atlas forest
@@ -405,14 +412,14 @@ export async function dressKarst(level, A) {
           if (RF2() < 0.55) {   // ferns on the cuttings and verges (beyond the shoulder, grounded on gentle-enough ground)
             const off = tr.val('rw', s0) + 2.2 + RF2() * 6, p = road.pose(s0, sd * off), h = T.height(p.x, p.z), yr = tr.y(s0);
             const g = Math.hypot(T.height(p.x + 1, p.z) - T.height(p.x - 1, p.z), T.height(p.x, p.z + 1) - T.height(p.x, p.z - 1)) / 2;
-            if (g < 0.9 && h > yr - 0.6 && road.railOpen && h < yr + 6) ferns.push([p.x, h - 0.08 - g * 0.25, p.z, Math.floor(RF2() * 4), 0.9 + RF2() * 1.1, RF2() * 6.283]);
+            if (g < 0.9 && h > yr - 0.6 && road.railOpen && h < yr + 6 && !overKeep(p.x, p.z)) ferns.push([p.x, h - 0.08 - g * 0.25, p.z, Math.floor(RF2() * 4), 0.9 + RF2() * 1.1, RF2() * 6.283]);
           }
         }
       }
       // [karstv6] ferns and undergrowth over the terraces' flats (the user: "flat ledges ... with grass, shrubs and bamboo")
       for (const zn of terraces) for (let s0 = zn.s0 + 4; s0 < zn.s1 - 4; s0 += 2.2) { const bench = vergeBench(zn.side, s0), rw = tr.val('rw', s0); if (bench < 2.5) continue;
         for (let k = 0; k < 2; k++) { if (RF2() < 0.35) continue; const u = rw + 2.6 + RF2() * (bench - 0.6), p = road.pose(s0 + RF2() * 2, zn.side * u), h = T.height(p.x, p.z), yr = tr.y(s0);
-          if (Math.abs(h - yr) < 1.2) ferns.push([p.x, h - 0.08, p.z, Math.floor(RF2() * 4), 0.9 + RF2() * 1.5, RF2() * 6.283]); } }
+          if (Math.abs(h - yr) < 1.2 && !overKeep(p.x, p.z)) ferns.push([p.x, h - 0.08, p.z, Math.floor(RF2() * 4), 0.9 + RF2() * 1.5, RF2() * 6.283]); } }
       stats.atlasForest = karstAtlasForest(level, { trees, ferns }, { farTrees: Math.round(600 * Math.min(1, LK + 0.1)), farFerns: 240 });
     }
   }

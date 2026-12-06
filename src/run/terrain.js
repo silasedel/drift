@@ -758,8 +758,8 @@ export class Terrain {
       hDef = { ...(hDef || {}), TG_SIDE: 1, TG_GORGE0: (B.side.gorge ? B.side.gorge[0] : 30).toFixed(1), TG_GORGE1: (B.side.gorge ? B.side.gorge[1] : 90).toFixed(1) }; this._sideTex = st; this.side = S;   // [highland] side.gorge: how far from the road a bridge's gorge reaches (Highland Pass: a narrow burn gully, not a 90 m pit)
       if (B.side.benchFly) hDef.TG_BENCHFLY = 1;   // [outback]
       if (B.side.vary) {   // [karstv6] a map's verge plan (karst_terrain.js karstVerge): bench, cut and fill slopes per side and station
-        const K = B.side.vary(this, B.side, S), kt = new THREE.DataTexture(K.data, K.n, K.data.length / (K.n * 4), THREE.RGBAFormat, THREE.FloatType); kt.needsUpdate = true;
-        U.tKVary = { value: kt }; U.uKVary = { value: new THREE.Vector4(K.ds, K.n, 0, 0) }; hDef.TG_KVARY = 1; this.kVerge = K; this._kvTex = kt; }
+        const K = B.side.vary(this, B.side, S), kt = new THREE.DataTexture(K.data, K.tw, K.data.length / (K.tw * 4), THREE.RGBAFormat, THREE.FloatType); kt.needsUpdate = true;
+        U.tKVary = { value: kt }; U.uKVary = { value: new THREE.Vector4(K.tds, K.tw, 0, 0) }; hDef.TG_KVARY = 1; this.kVerge = K; this._kvTex = kt; }
       if (B.side.crumble) { U.uSide3 = { value: new THREE.Vector4(...B.side.crumble) }; hDef.TG_CRUMBLE = 1; }   // [cc2] coastal bluff brow
     }
     // --- 2. height (R32F)

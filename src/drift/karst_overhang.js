@@ -1,11 +1,12 @@
 // [karstv6] Karst Peaks' overhangs (the user: "even an overhang"): where the verge plan (karst_terrain.js karstVerge) puts an
 // 'over' zone, the road runs under a roof of quartzite, the way the Guoliang and Tianmen roads are cut under the rock. A
 // heightmap cannot lean out, so the terrain only opens a 3 m alcove at road level there (its back wall steep); this
-// module lays the roof over it: a swept rock shell from inside the wall, along an arched underside 4.6-6.5 m up, out to a lip
-// over the shoulder (never lower than 5.2 m over the road, and no further in than 0.3 m short of the lane's edge), then
-// back up the outer face into the cliff. The cross-section is measured from the baked ground at every metre (the alcove's
-// back wall wherever it actually stands), shrinks into the wall at both ends, and is broken up in blocks, lumps and a
-// wandering lip. The car meets the terrain's wall under the roof; nothing it can reach is mesh-only.
+// module lays the roof over it: a swept rock shell from under the road's level up the alcove's back wall, along a dark
+// undercut, out to a lip and back up the outer face into the cliff. [karstv7] Made dramatic: the lip juts out over the
+// inside lane to about the centre line, 5.4-6.8 m up, the undercut domed to ~8 m, 5 m of headroom anywhere a car can be;
+// ferns hang from the lip. The cross-section is measured from the baked ground at every metre (the alcove's back wall
+// wherever it actually stands), shrinks into the wall at both ends, and is broken up in blocks, lumps and a wandering lip.
+// The car meets the back wall's colliders under the roof; nothing it can reach is mesh-only.
 import * as THREE from 'three';
 import { fbm2 } from './karst_terrain.js';
 
@@ -15,11 +16,11 @@ const ss = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a)));
 export function karstOverhangs(level, K, mat) {
   const tr = level.track, T = level.terrain, zones = K.zones.filter((z) => z.kind === 'over');
   if (!zones.length) return null;   // (built below; zones without a wall to hang from are skipped)
-  const P = [], C = [], I = [], segs = []; let built = 0, skipped = 0, ncol = 0;
+  const P = [], C = [], I = [], segs = [], plants = []; let built = 0, skipped = 0, ncol = 0;
   const rwAt = (s) => tr.val('rw', s);
   const benchAt = (side, s) => { const row = K.rows[side > 0 ? 1 : 0], f = Math.min(K.n - 1.001, Math.max(0, s / K.ds)), i = Math.floor(f), u = f - i; return row[i * 4] * (1 - u) + row[(i + 1) * 4] * u; };
   for (const zn of zones) {
-    const sd = zn.side, sA = zn.s0 - 10, sB = zn.s1 + 10, rows = [], zsegs = [], zcol = []; let miss = 0, tot = 0;
+    const sd = zn.side, sA = zn.s0 - 10, sB = zn.s1 + 10, rows = [], zsegs = [], zcol = [], zplants = []; let miss = 0, tot = 0;
     for (let s = sA; s <= sB; s += 1) {
       const x0 = tr.x(s), z0 = tr.z(s), y0 = tr.y(s), h = tr.heading(s), lx = -Math.cos(h) * sd, lz = Math.sin(h) * sd, rw = rwAt(s);
       // the alcove's back wall: where the ground first stands 1 m over the road, searched outward from the shoulder
@@ -30,16 +31,18 @@ export function karstOverhangs(level, K, mat) {
       tot++; if (!found) miss++;
       const f = found ? ss(0.6, 2.7, benchAt(sd, s)) : 0;   // 0 at the ends (no alcove): the shell shrinks into the wall
       const n1 = fbm2(s * 0.07 + sd * 13, 3.1, 3), n2 = fbm2(s * 0.11 - 7, 9.4 + sd, 3), n3 = fbm2(s * 0.035 + 21, -4 + sd, 2);
-      const lipFull = rw + 0.3 + (0.4 - n1 * 0.8) * 0.9, lip = xb + 0.2 - f * (xb + 0.2 - Math.max(rw + 0.3, Math.min(lipFull, xb - 0.6)));
-      const hL = 5.2 + n2 * 1.2 + n3 * 0.6;   // the lip's height over the road: 5.2-7 m
+      // [karstv7] the roof juts out over the inside lane to about the centre line (it reached only the shoulder), the lip 5.4-6.8 m
+      // up, a dark undercut domed up to ~8 m between the lip and the back wall, a 2.5 m thick brow over the lip
+      const lipFull = -0.5 + (0.5 - n1) * 1.4, lip = xb + 0.2 - f * (xb + 0.2 - Math.min(lipFull, xb - 0.6));
+      const hL = 5.4 + n2 * 1.0 + n3 * 0.4;   // the lip's height over the road
       const mid = (xb + lip) / 2;
       // [u, y, ao]: the section, in from the rock behind the wall, under the roof to the lip, up the outer face, back in
       // ([karstv6] the alcove's back wall too, from under the road's level: the terrain's steep toe on the 1 m grid was a row of
       // dark spikes; colliders stand along its face below)
-      const sec = [[xb + 4.2, -0.8, 0.5], [xb - 0.85, -0.8, 0.35], [xb - 0.7, 1.4, 0.38], [xb - 0.45, 3.2, 0.4], [xb + 0.2, 4.5, 0.4], [mid + 0.3, hL + 0.8 + n3 * 0.5, 0.45], [lip + 0.5, hL + 0.35, 0.55], [lip, hL, 0.7],
-        [lip - 0.25, hL + 0.7, 0.85], [lip + 0.1, hL + 1.9, 0.95], [lip + 0.8, hL + 4.4, 1], [mid + 1.0, hL + 7.6, 1], [xb + 1.4, hL + 10.8, 0.9], [xb + 4.2, hL + 11, 0.6]];
-      // twice as many points (midpoints), each tagged: 0 hidden in the rock, 1 the underside, 2 the lip, 3 the outer face
-      const kindOf = [0, 4, 4, 4, 1, 1, 1, 2, 2, 3, 3, 3, 3, 0], dense = [];
+      const sec = [[xb + 4.2, -0.8, 0.5], [xb - 0.85, -0.8, 0.3], [xb - 0.7, 1.4, 0.3], [xb - 0.45, 3.4, 0.28], [xb + 0.1, 5.3, 0.22], [xb - 1.2, 6.8 + n3, 0.2], [mid, hL + 1.8 + n3 * 0.8, 0.2], [lip + 1.1, hL + 0.7, 0.3], [lip, hL, 0.55],
+        [lip - 0.35, hL + 1.0, 0.75], [lip - 0.1, hL + 2.6, 0.9], [lip + 0.9, hL + 5.2, 1], [mid + 1.0, hL + 9.4, 1], [xb + 1.4, hL + 13, 0.9], [xb + 4.2, hL + 13.2, 0.6]];
+      // twice as many points (midpoints), each tagged: 0 hidden in the rock, 4 the back wall, 1 the underside, 2 the lip, 3 the outer face
+      const kindOf = [0, 4, 4, 4, 1, 1, 1, 1, 2, 2, 2, 3, 3, 3, 0], dense = [];
       for (let k = 0; k < sec.length; k++) { dense.push([...sec[k], kindOf[k]]); if (k < sec.length - 1) { const a = sec[k], b = sec[k + 1]; dense.push([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, kindOf[k] && kindOf[k + 1] ? Math.max(kindOf[k], kindOf[k + 1]) : 0]); } }
       // shrink toward a point inside the rock at the ends
       const cx = xb + 3.2, cy = hL + 4, lean = (fbm2(s * 0.045 + 3, sd * 7, 3) - 0.5) * 1.6;   // the outer face leans in and out along the road
@@ -47,21 +50,25 @@ export function karstOverhangs(level, K, mat) {
         const g = 0.25 + 0.75 * f; let uu = cx + (u - cx) * g, yy = cy + (y - cy) * g;
         if (kd) {   // lumps and blocks on the exposed faces: quartzite breaks in blocks a few metres across
           const b = fbm2(s * 0.23 + k * 0.85, k * 0.45 + sd * 5, 3) - 0.5, bl = Math.round(fbm2(s * 0.08 + k * 0.5, k * 1.05, 2) * 3) / 3 - 0.5;
-          const amp = kd === 3 ? 1.0 : kd === 2 ? 0.45 : kd === 4 ? 0.18 : 0.5;
+          const amp = kd === 3 ? 1.0 : kd === 2 ? 0.5 : kd === 4 ? 0.18 : 0.7;
           uu += ((b * 0.8 + bl * 0.8) * amp + (kd === 3 ? lean * Math.min(1, (y - hL) / 6) : 0)) * f + (kd === 4 ? Math.abs(b) * 0.25 : 0);   // (the back wall only ever further back: its colliders hold its line)
-          yy += (fbm2(s * 0.19 - k * 0.5, k * 0.65 + 2, 2) - 0.5) * (kd === 3 ? 1.0 : 0.4) * f;
+          yy += (fbm2(s * 0.19 - k * 0.5, k * 0.65 + 2, 2) - 0.5) * (kd === 3 ? 1.0 : kd === 1 ? 0.9 : 0.4) * f;
         }
-        if (kd === 2 || kd === 1) yy = Math.max(yy, kd === 2 ? 5.2 : 4.6);   // headroom: the lip never under 5.2 m, the roof over the alcove 4.6 m
+        if (kd === 2 || kd === 1) yy = Math.max(yy, kd === 2 ? 5.3 : 5.0);   // headroom: 5 m under the roof anywhere a car can be, the lip 5.3 m
         return [x0 + lx * uu, y0 + yy, z0 + lz * uu, ao * (0.85 + 0.3 * fbm2(s * 0.3 + k, k, 2))];
       });
+      // ferns hanging from the lip (out over the lane), a shrub or a fern on the brow above it
+      if (f > 0.7 && fbm2(s * 0.9, sd * 3 + 1, 2) > 0.42) { const p = ring[16], bo = Math.atan2(-lz, -lx), r1 = fbm2(s * 1.7, 5, 2);
+        zplants.push([p[0], p[1] + 0.15, p[2], bo, 1, 1.3 + r1 * 1.4, 2.35 + r1 * 0.5]);
+        if (r1 > 0.55) { const q = ring[20]; zplants.push([q[0], q[1] - 0.2, q[2], bo, r1 > 0.7 ? 0 : 1, 1.0 + r1, 0.5 + r1 * 0.4]); } }
       rows.push(ring);
       if (f > 0.05) zsegs.push([x0, z0, y0, lx, lz, xb, lip]);
       if (f > 0.3) { const g = 0.25 + 0.75 * f, uc = (xb + 3.2) + (xb - 0.85 - (xb + 3.2)) * g + 1.0; zcol.push({ x: x0 + lx * uc, z: z0 + lz * uc, r: 1.0, rigid: true }); }   // the back wall's face: a row of 1 m circles every metre
     }
     if (miss > tot * 0.15) { skipped++; continue; }   // no wall to hang it from over too much of the zone: none
-    segs.push(...zsegs); built++; level.solids.push(...zcol); ncol += zcol.length;
+    segs.push(...zsegs); built++; level.solids.push(...zcol); ncol += zcol.length; plants.push(...zplants);
     const nr = rows[0].length, mid0 = rows[Math.floor(rows.length / 2)], mid1 = rows[Math.floor(rows.length / 2) + 1];
-    // winding: the roof's underside (section points 4 -> 5) must face down
+    // winding: the roof's underside by the lip (section points 7 -> 8) must face down
     const a0 = mid0[14], b0 = mid0[16], c0 = mid1[14], ny = (b0[2] - a0[2]) * (c0[0] - a0[0]) - (b0[0] - a0[0]) * (c0[2] - a0[2]), flip = ny > 0;
     for (let r = 0; r < rows.length; r++) {
       const base = P.length / 3;
@@ -81,5 +88,72 @@ export function karstOverhangs(level, K, mat) {
   const keep = (x, z) => {
     for (const [x0, z0, , lx, lz, xb, lip] of segs) { const dx = x - x0, dz = z - z0; if (dx * dx + dz * dz > 400) continue; const u = dx * lx + dz * lz, v = Math.abs(dx * lz - dz * lx); if (v < 1.2 && u > lip - 1 && u < xb + 6) return true; }
     return false; };
-  return { mesh: m, tris: I.length / 3, zones: built, skipped, colliders: ncol, keep };
+  return { mesh: m, tris: I.length / 3, zones: built, skipped, colliders: ncol, keep, plants };
+}
+
+// [karstv7] the Hanging Gallery (maps_karst.js KARST_GALLERY): like the Guoliang tunnel road, the road runs 46 m through the
+// cliff in a rough-hewn gallery: the cliff side its inner wall, a vaulted ceiling 6 m up (never under 5.2 m), and on the
+// drop side a rock wall 1.7 m thick with window openings 4.4 m wide, sill 1.15 m, lintel 4.9 m, onto the valley. Pieces:
+// the shell (inner wall, vault, the rock over the lintels and up into the cliff), the sill wall under the windows, the
+// pillars between them; the portals are the shell's cut ends. Collision: a row of 1 m circles along the inner wall; the
+// window wall is the road's own edge line ('hide' in karstRail: an invisible wall at rw + 0.55, the sill's face at rw + 0.62).
+// G: { s0, s1, side } (side: the cliff side, -1 left); returns { mesh, keep(x, z), colliders, windows }
+export function karstGallery(level, G, mat, matIn = mat) {
+  const tr = level.track, sg = G.side, rwAt = (s) => tr.val('rw', s);
+  const geoOut = { P: [], C: [], I: [] }, geoIn = { P: [], C: [], I: [] };
+  // place a section point (w across: + toward the cliff, y up) at s
+  const at = (s, w, y) => { const h = tr.heading(s), t = sg * w; return [tr.x(s) - Math.cos(h) * t, tr.y(s) + y, tr.z(s) + Math.sin(h) * t]; };
+  // sweep a closed section fn(s) -> [[w, y, ao], ...] from sA to sB (step), into geo, capped at the ends where asked
+  const sweep = (geo, sA, sB, fn, step = 0.5, caps = [true, true]) => {
+    const rings = []; for (let s = sA; s <= sB + 1e-6; s += step) rings.push({ s, sec: fn(s) });
+    const nr = rings[0].sec.length, base0 = geo.P.length / 3;
+    for (const { s, sec } of rings) for (const [w, y, ao] of sec) { geo.P.push(...at(s, w, y)); geo.C.push(ao, ao, ao); }
+    let area = 0; const r0 = rings[0].sec; for (let k = 0; k < nr; k++) { const a = r0[k], b = r0[(k + 1) % nr]; area += a[0] * b[1] - b[0] * a[1]; }
+    const flip = (area > 0) !== (sg < 0);
+    for (let r = 0; r < rings.length - 1; r++) for (let k = 0; k < nr; k++) {
+      const a = base0 + r * nr + k, b = base0 + r * nr + (k + 1) % nr, c = a + nr, d = b + nr;
+      if (flip) geo.I.push(a, b, c, b, d, c); else geo.I.push(a, c, b, b, c, d);
+    }
+    for (const [r, dir, on] of [[0, -1, caps[0]], [rings.length - 1, 1, caps[1]]]) { if (!on) continue;
+      const sec = rings[r].sec, tri = THREE.ShapeUtils.triangulateShape(sec.map(([w, y]) => new THREE.Vector2(w, y)), []), b = base0 + r * nr;
+      for (const [i, j, k] of tri) { if ((dir > 0) !== flip) geo.I.push(b + i, b + j, b + k); else geo.I.push(b + i, b + k, b + j); } }
+  };
+  const nz = (s, k, a) => (fbm2(s * 0.37 + k * 1.3, k * 0.71 + 3, 3) - 0.5) * 2 * a;   // rough-hewn
+  const nb = (s, k, a) => (fbm2(s * 0.13 + k * 2.1, k * 0.53 - 4, 3) - 0.5) * 2 * a;   // broad lumps
+  const S0 = G.s0, S1 = G.s1;
+  // the pillars between the windows: a 5 m portal pier at each end, windows 4.4 m, piers 3.4-4.2 m
+  const piers = [], wins = []; { let s = S0; piers.push([s - 0.5, s + 5]); s += 5;
+    while (s + 4.4 + 5 < S1) { wins.push([s, s + 4.4]); s += 4.4; const p = 3.4 + fbm2(s * 0.3, 7, 2) * 0.8; if (s + p + 5 > S1) break; piers.push([s, s + p]); s += p; }
+    piers.push([s, S1 + 0.5]); }
+  // each window hewn as a low arch: its head 3.9 m at the jambs, 4.7-5.0 m at the crown; the sill dips a little in the middle
+  const arch = (s) => { for (const [a, b] of wins) if (s > a - 0.3 && s < b + 0.3) { const u = Math.min(1, Math.max(0, (s - a) / (b - a))); return 3.9 + (0.8 + fbm2(a, 3, 2) * 0.3) * Math.pow(Math.sin(Math.PI * u), 0.6); } return 4.9; };
+  const sill = (s) => { for (const [a, b] of wins) if (s > a && s < b) { const u = (s - a) / (b - a); return 1.15 - 0.12 * Math.sin(Math.PI * u); } return 1.15; };
+  // the inside (dark, its own material): the inner wall, the vault, the lintels' undersides, into the rock over them
+  sweep(geoIn, S0, S1, (s) => { const rw = rwAt(s);
+    return [[rw + 9, -0.6, 0.4], [rw + 1.25 + Math.abs(nz(s, 1, 0.2)), -0.6, 0.3], [rw + 1.25 + Math.abs(nz(s, 2, 0.5)) + Math.abs(nb(s, 2, 0.4)), 2.6, 0.22], [rw + 0.9 + Math.abs(nz(s, 3, 0.6)), 4.8, 0.18],
+      [rw * 0.35 + nb(s, 4, 0.6), Math.max(5.6, 6.2 + nz(s, 4, 0.6) + nb(s, 4, 0.4)), 0.16], [-rw * 0.3 + nb(s, 5, 0.6), Math.max(5.6, 6.2 + nz(s, 5, 0.6) + nb(s, 5, 0.4)), 0.18], [-(rw + 0.62) - Math.abs(nz(s, 6, 0.15)), Math.max(5.2, 5.5 + nz(s, 6, 0.3)), 0.3],
+      [-(rw + 0.62) - Math.abs(nz(s, 7, 0.1)), arch(s), 0.4], [-(rw + 1.5), arch(s) + 0.05, 0.5], [-(rw + 1.5), 7.2, 0.5], [rw + 9, 7.2, 0.4]]; }, 0.5);
+  // the outside: the lintels' faces, the cliff face over the windows (leaning back, blocky), the bluff top, back into the rock
+  const face = (s, e) => { const rw = rwAt(s);
+    return [[-(rw + 1.5), arch(s) + 0.05, 0.6], [-(rw + 2.3) + nz(s, 8, 0.25), arch(s) + nz(s, 8, 0.15), 0.7], [-(rw + 2.8) + nz(s, 9, 0.5) + nb(s, 9, 0.8), 8 + nz(s, 9, 0.6), 0.95], [-(rw + 2.5) + nb(s, 10, 1.3), 14, 1],
+      [-(rw + 1.9) + nb(s, 11, 1.5), 19 + nz(s, 11, 1.2), 1], [-(rw * 0.5) + nb(s, 12, 1.6), 21 + e + nz(s, 12, 1.2), 0.95], [rw + 3 + nb(s, 13, 1.2), 19 + nz(s, 13, 1.0), 0.9], [rw + 8.5, 23, 0.6], [rw + 9, 7.2, 0.4], [-(rw + 1.5), 7.2, 0.5]]; };   // (its top dives into the bluff behind: the terrain stands 26 m up 8 m in)
+  sweep(geoOut, S0, S1, (s) => face(s, 0), 0.5);
+  // the brows over the portals: the cliff face runs on past each end and folds back into the slope over 12 m
+  for (const [a, b, d] of [[S0 - 12, S0, -1], [S1, S1 + 12, 1]]) sweep(geoOut, a, b, (s) => { const k = d < 0 ? (S0 - s) / 12 : (s - S1) / 12, g = 1 - 0.85 * k, sec = face(d < 0 ? S0 : S1, 0).slice(2, 7);
+    const cw = rwAt(s) + 9, cy = 22; return sec.map(([w, y, ao], i) => [cw + (w - cw) * g + nz(s, 40 + i, 0.7), Math.max(6.2 + Math.abs(nz(s, 60 + i, 1.0)), cy + (y - cy) * g + nz(s, 50 + i, 0.8)), ao]).concat([[cw, 6.4 + 12 * k, 0.5]]); }, 0.5, d < 0 ? [true, false] : [false, true]);
+  // the sill wall under the windows (and down into the cliff)
+  sweep(geoOut, S0, S1, (s) => { const rw = rwAt(s);
+    return [[-(rw + 0.62), -0.4, 0.5], [-(rw + 0.62) - Math.abs(nz(s, 20, 0.08)), sill(s) + nz(s, 21, 0.06), 0.6], [-(rw + 2.3) + nz(s, 22, 0.25), sill(s) - 0.1 + nz(s, 22, 0.12), 0.75], [-(rw + 2.8) + nz(s, 23, 0.3), -2, 0.9], [-(rw + 3.4) + nz(s, 24, 0.5), -8, 0.8], [-(rw + 0.9), -8, 0.5]]; }, 0.5);
+  for (const [a, b] of piers) sweep(geoOut, a, b, (s) => { const rw = rwAt(s), e = Math.min(s - a, b - s), j = e < 0.6 ? (0.6 - e) * 0.5 : 0;   // the jambs rounded off
+    return [[-(rw + 0.62) - Math.abs(nz(s, 30, 0.1)), 0.9, 0.55], [-(rw + 1.5) + nz(s, 32, 0.2), 0.9, 0.6], [-(rw + 2.45) + nz(s, 33, 0.3) + j, 0.9, 0.7], [-(rw + 2.6) + nz(s, 34, 0.35) + j, 3.0, 0.75],
+      [-(rw + 2.45) + nz(s, 35, 0.3) + j, 5.0, 0.7], [-(rw + 1.5) + nz(s, 36, 0.2), 5.0, 0.6], [-(rw + 0.62) - Math.abs(nz(s, 31, 0.12)) - j * 0.3, 5.0, 0.5], [-(rw + 0.62) - Math.abs(nz(s, 37, 0.15)) - j * 0.6, 3.0, 0.5]]; }, 0.25);
+  const mk = (geo, mt, name) => { const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(geo.P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(geo.C, 3)); g.setIndex(geo.I);
+    g.computeVertexNormals(); g.computeBoundingSphere(); const m = new THREE.Mesh(g, mt); m.name = name; m.castShadow = true; m.receiveShadow = true; level.root.add(m); return geo.I.length / 3; };
+  const tris = mk(geoOut, mat, 'karst:gallery') + mk(geoIn, matIn, 'karst:gallery-in');
+  // collision along the inner wall (its face at rw + 1.25: the circles' road-side edge on it)
+  let ncol = 0; for (let s = S0 - 1; s <= S1 + 1; s += 1) { const p = at(s, rwAt(s) + 2.25, 0); level.solids.push({ x: p[0], z: p[2], r: 1.0, rigid: true }); ncol++; }
+  const x0 = tr.x((S0 + S1) / 2), z0 = tr.z((S0 + S1) / 2), R2 = ((S1 - S0) / 2 + 24) ** 2, pr = { x: 0, z: 0 };
+  const keep = (x, z) => { if ((x - x0) ** 2 + (z - z0) ** 2 > R2) return false; const q = tr.project ? tr.project(x, z, -1, pr) : null; if (!q) return true; return q.s > S0 - 14 && q.s < S1 + 14 && sg * q.t > -(rwAt(q.s) + 5) && sg * q.t < rwAt(q.s) + 14; };
+  return { tris, colliders: ncol, windows: wins.length, keep };
 }

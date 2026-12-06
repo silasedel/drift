@@ -11,6 +11,7 @@ import { columnGeo, capGeo, ledgeGeo, mergeGeos, genome, natR, KN } from './kars
 import { chainCompile } from '../run/atmos.js';
 import { carvedMaterial, postGeo, panelGeo, cPostGeo, cRailGeo, lanternGeo, railRun, instanced, mergeParts } from './karst_kit.js';
 import { karstFloor } from './karst_terrain.js';
+import { KARST_GALLERY } from './maps_karst.js';
 
 const merge = (list) => { const out = []; for (const g of [...list].sort((a, b) => a.s0 - b.s0)) { const p = out[out.length - 1]; if (p && g.s0 <= p.s1 + 1) p.s1 = Math.max(p.s1, g.s1); else out.push({ s0: g.s0, s1: g.s1, tag: g.tag }); } return out; };
 const ss = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
@@ -304,8 +305,9 @@ export async function buildKarstBridges(level, A, ctx) {
     for (const sdi of [0, 1]) {
       const sd = sdi ? 1 : -1, OP = road.railOpen[sdi];
       for (let i = i0; i <= i1; i++) {
-        if (OP[i] || inTag(i * ds, STRUCT)) continue;
-        let j = i; while (j + 1 <= i1 && !OP[j + 1] && !inTag((j + 1) * ds, STRUCT)) j++;
+        const gal = (q) => sd === -KARST_GALLERY.side && q * ds > KARST_GALLERY.s0 - 1.5 && q * ds < KARST_GALLERY.s1 + 1.5;   // [karstv7] the gallery's window wall is its edge
+        if (OP[i] || inTag(i * ds, STRUCT) || gal(i)) continue;
+        let j = i; while (j + 1 <= i1 && !OP[j + 1] && !inTag((j + 1) * ds, STRUCT) && !gal(j + 1)) j++;
         const s0 = i * ds, s1 = j * ds; i = j; if (s1 - s0 < 3) continue;
         total += s1 - s0;
         const scenic = inTag((s0 + s1) / 2, ['ledge', 'ladder'], 20), a = (s) => rwAt(s) + ro;

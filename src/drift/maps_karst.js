@@ -27,8 +27,15 @@ const PRE = [S(50, { g: -2 }), A(150, 20), S(36)], POST = [S(130, { g: -1 }), A(
 // edgeParapets: a stone balustrade on the old scenic ledges and ladders, a concrete post-and-rail railing elsewhere; the road's
 // own W-beam is never shown, barrierShow below); railTidy lengthens stubs and fills short gaps. The structures (bridges, the
 // gate, the needles, the coils) draw their own railings / parapets and set their own wall lines ('hide').
+// [karstv7] the Hanging Gallery: 46 m of the first cliff ledge cut into the rock like the Guoliang tunnel road, the cliff on
+// the left (inside), a rock wall with window openings onto the drop on the right (karst_overhang.js karstGallery). Absolute
+// track s (the course starts track.lead + lenOf(PRE) + 16 m in). Its outer wall is the edge: the road's collision line stands on it, no
+// railing drawn.
+const GAL0 = 40 + lenOf(PRE) + 16;   // (track.lead 40 m, then the course's own start offset)
+export const KARST_GALLERY = { s0: GAL0 + 1690, s1: GAL0 + 1736, side: -1 };
 const karstRail = (side, s, fall, tr) => {
   if (!tr) return 'rail';
+  if (side > 0 && s > KARST_GALLERY.s0 - 1 && s < KARST_GALLERY.s1 + 1) return 'hide';   // [karstv7] the gallery's window wall
   const at = (tags, pad = 0) => tr.tags.some((g) => tags.includes(g.tag) && s > g.s0 - pad && s < g.s1 + pad);
   if (at(['arch', 'gate', 'viaduct', 'sky', 'needle', 'spiral', 'wrap'], 1)) return 'hide';
   let dh = tr.heading(s + 8) - tr.heading(Math.max(0, s - 8)); dh = Math.atan2(Math.sin(dh), Math.cos(dh));
@@ -49,7 +56,7 @@ export function defineKarst(MAPS) {
     respawnOff: { far: 16, time: 1.4 },
     env: { ...base.env },
     biome: { ...base.biome, warp: 0.08, wallRough: 8, terraceH: 12, mtnAmp: 0, rimFar: 150, sea: null,
-      side: { up: [-0.8, 0.6], rise: 0.62, fall: 1.15, crest: 240, floor: KARST_FLOOR, cut: 1.9, fill: 1.25, shoulder: 1.8, detail: 18, spur: 16, edge: 360, surface: karstSurface, vary: karstVerge, sky: KARST_SKY } },
+      side: { up: [-0.8, 0.6], rise: 0.62, fall: 1.15, crest: 240, floor: KARST_FLOOR, cut: 1.9, fill: 1.25, shoulder: 1.8, detail: 18, spur: 16, edge: 360, surface: karstSurface, vary: karstVerge, gallery: KARST_GALLERY, sky: KARST_SKY } },
     terrain: { cell: 1, margin: 520, fieldR: 440, smoothFar: 1 }, shadowExtent: 70,
     road: { closureProps: false, barrier: 'guardrail', railOffset: 0.55, barrierShow: ['karst-drawn-by-dress'], shoulder: 'grass', centre: 'none', lineColor: 0xd8d4c4, kerbs: false, ...ends(PRE, POST),
       tex: { asphalt: 'asphalt_worn', rail: 'metal_rail', concrete: 'concrete' }, detail: 1,

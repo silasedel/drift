@@ -24,7 +24,7 @@ const SETUP = {
   // [art] the user's generated strips (Dec 5): cut-outs of far scenery; base puts the eye-level row a few degrees under the skyline
   vine: { repeats: 6, base: 0.509, gain: 1.0, haze: 0.22, lift: 0.0 },       // backdrop_vine.png: Tuscan hills, cypress lines, a far hill town
   highland: { repeats: 4, base: 0.47, gain: 1.0, haze: 1.0, lift: 0.0, atmo: 12000, foot: 0.12, sat: 0.9 },      // backdrop_highland.png: Highland ridges, a sea loch, cloud in the glens; [bgv2] in the map's air 12 km out, its foot lost in it
-  karst: { repeats: 4, base: 0.391, gain: 1.0, haze: 0.42, lift: 0.0 },       // backdrop_karst.png: far pillar forest standing in a sea of cloud
+  karst: { repeats: 4, base: 0.391, gain: 1.0, haze: 0.85, lift: 0.0, atmo: 2600, foot: 0.1, sat: 0.95 },       // backdrop_karst.png: far pillar forest standing in a sea of cloud; [karstv7] in the map's own air 2.6 km out (with a flat 42 % haze it stood clearer than the 3D mountains 1-3 km off, which the cloud bands had washed to flat pale shapes in front of it)
   outback: { repeats: 6, base: 0.405, gain: 1.0, haze: 1.0, lift: 0.0, atmo: 12000 },   // [bgv2] atmo     // backdrop_outback.png: gum-forest ranges, a sandstone escarpment
   pg: { repeats: 6, base: 0.436, gain: 1.0, haze: 0.8, lift: 0.0, atmo: 9000 },   // [bgv2] atmo          // backdrop_pg.png: the far edge of the plain, low hills
   cota: { repeats: 4, base: 0.9, gain: 1.0, haze: 0.2, lift: 0.0, hills: [[0.2, 0x8a8468, 0.75], [0.14, 0x7d7650, 0.55], [0.09, 0x6f6a3e, 0.32]] },
