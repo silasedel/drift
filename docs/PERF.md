@@ -470,3 +470,21 @@ program of the same material). The raw trace is written to `/tmp/dw_trace_<map>.
   from the road; the audit's 12 / 29-35 px/m came from a bounding-sphere distance, and at their real distance the texture is
   near the screen's own density, so the grain did not show) and Sakura's reservoir bed (already a dirt texture, under water:
   no visible change). Karst left to the Karst agents.
+
+## Round 5 (`[preload5]`): shader links before GO, two garage variants
+
+- **ANGLE trace** (`--cdpmap ring`, categories `gpu.angle`): the GPU main thread's long waits are
+  `Program::MainLinkLoadEvent::wait` (Metal: the program's MSL libraries, built on worker threads by
+  `ProgramMtl::compileMslShaderLibs`, waited for at the program's first use): 3.2 s for 48 programs and 2.5 s for 28 during
+  THE RING's load. When a program is compiled behind the loading card but first drawn after it, that wait lands in the
+  countdown. Fix: the last step behind the card (`prewarm.js drawAll`, after `warmHidden`) draws one frame of the whole scene
+  with hidden meshes shown and nothing culled, into the real pipeline, then reads one pixel back, which waits until the GPU has
+  finished all of it. THE RING's countdown worst frame: 1.7-3.2 s in the earlier runs -> 366 ms in this one (production
+  build; the 350 ms gap that remains has both the page and the GPU thread idle).
+- **Garage first frame** (`--gprog diffs`), 43 -> 30 programs at the opening:
+  - the floor mirror draws the car with its own env map, not the probe: `prewarmGarage` now also compiles without the stand-in
+    probe (the 11 mirror programs are gone);
+  - 24 programs come from the warm window re-compiling the shown car's hidden warm copy at the opening, with one more car's
+    lamps in the light count (5 point / 5 spot / 4 light-mapped spots instead of 4 / 3 / 2) than any frame draws. Keeping the
+    copy's own lamps out of that compile (`carmodel.js withEnv`) did not change it: where the extra lamps come from is not
+    found yet.
