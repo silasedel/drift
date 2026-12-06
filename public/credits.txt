@@ -73,7 +73,7 @@ Real-world car specifications: docs/car_specs.json in the project (sources per c
 
 Driver figure: MPFB2 / MakeHuman human (CC0).
 
-Karst Peaks rock, moss and bridge-stone textures: Poly Haven (polyhaven.com), CC0: aerial_rocks_02, rock_face_03, castle_wall_varriation, stone_wall_04, lichen_rock, mossy_rock.
+Karst Peaks rock, moss and bridge-stone textures: Poly Haven (polyhaven.com), CC0: aerial_rocks_02, rock_face_03, castle_wall_varriation, stone_wall_04, lichen_rock, mossy_rock, marble_cliff_03 (Amal Kumar: the road's cliffs and overhangs).
 Karst Peaks pagoda and pavilion: Sketchfab models "Chinese Buddhist Pagoda" and "Chinese pavilion" (user-provided; license to confirm).
 Karst Peaks bamboo: "free bamboo set" (user-supplied download). Old dry bamboo bridge (user-supplied download).
 Karst Peaks hanging ferns: Fern 1 (Poly Haven fern_02, CC0) from the user's Southline model library.

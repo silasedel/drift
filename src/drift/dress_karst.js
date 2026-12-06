@@ -11,6 +11,7 @@ import { karstMist, karstCloudSea } from './karst_mist.js';
 import { karstPines } from './karst_pines.js';
 import { karstBamboo } from './karst_bamboo.js';
 import { karstBambooBridge, karstAtlasForest } from './karst_extras.js';
+import { karstOverhangs } from './karst_overhang.js';
 const KARST_BAMBOO = true;   // [karstv4] see the bamboo groves below ([karstv5] on: the set bulked out with the user's atlas)
 import { clingAnchors, clingPlants, crownTreeItems, crownClingAnchors, interleave, CROWN_KINDS } from './karst_flora.js';
 
@@ -26,6 +27,19 @@ export async function dressKarst(level, A) {
   const mRock = rockMaterial(tex, { floor }), mCanopy = canopyMaterial(), mCanopyF = canopyMaterial({ comp: true });
   const hero = [], heroCols = [], heroCrowns = [], pineItems = [];   // [karstv3] pineItems: the cliff pines (karst_pines.js)   // { x, z, r } footprints the field keeps clear of; [karst4] heroCrowns: { x, z, yT, surf, brow, spots, spill } the forested tops near the road
   const addMesh = (geo, mat, name, cast = true) => { const m = new THREE.Mesh(geo, mat); m.name = name; m.castShadow = cast; m.receiveShadow = true; level.root.add(m); return m; };
+  // [karstv6] the overhangs over the verge plan's alcoves (karst_overhang.js), in the road's own rock (the terrain's cliff
+  // layer, karst_cliff, so the roof and the wall under it are one stone); overKeep(x, z): no scenery through the roof
+  let overKeep = () => false;
+  if (T.kVerge) {
+    const cliff = await A.loadTexSet('karst_cliff', { aniso: 12 });
+    const mOver = rockMaterial({ rock: cliff, lichen, moss, det }, { floor, name: 'karst:overhang-rock', tile: 8.5, detTile: 3.2, tint: 0xe8dccb, flute: 0.25 });
+    const O = karstOverhangs(level, T.kVerge, mOver);
+    if (O) { overKeep = O.keep; stats.overhangs = { zones: O.zones, skipped: O.skipped, tris: O.tris }; }
+    stats.verge = T.kVerge.zones.reduce((a, z) => { a[z.kind] = (a[z.kind] || 0) + 1; return a; }, {});
+  }
+  level.karstOverKeep = (x, z) => overKeep(x, z);
+  const KV = T.kVerge, vergeBench = (side, s) => { if (!KV) return 0; const row = KV.rows[side > 0 ? 1 : 0], f = Math.min(KV.n - 1.001, Math.max(0, s / KV.ds)), i = Math.floor(f), u = f - i; return row[i * 4] * (1 - u) + row[(i + 1) * 4] * u; };
+  const terraces = KV ? KV.zones.filter((z) => z.kind === 'terrace') : [];
 
   // ---------------------------------------------------------------- the Dragon Coil and the Hanging Ledge
   // [karst] every coil and every ledge on the course (the Dragon Coil, the Serpent Coil, the Hanging Ledge): level.karstCuts
@@ -302,7 +316,7 @@ export async function dressKarst(level, A) {
           if (RP() > 0.5) continue;
           const off = tr.val('rw', s0) + 9 + Math.pow(RP(), 1.4) * 40, p = road.pose(s0, sd * off), h = T.height(p.x, p.z), yr = tr.y(s0);
           if (!(h > yr + 4 || h < yr - 4)) continue;
-          if (roadDist(p.x, p.z, 7) < 7) continue;   // (another leg of the road)
+          if (roadDist(p.x, p.z, 7) < 7 || overKeep(p.x, p.z)) continue;   // (another leg of the road; [karstv6] an overhang's roof)
           const gx = T.height(p.x + 2, p.z) - T.height(p.x - 2, p.z), gz = T.height(p.x, p.z + 2) - T.height(p.x, p.z - 2), g = Math.hypot(gx, gz) / 4;
           if (g < 0.2 || g > 1.6) continue;
           const out = road.pose(s0, sd * (off + 5)), awayB = Math.atan2(out.z - p.z, out.x - p.x);
@@ -319,7 +333,7 @@ export async function dressKarst(level, A) {
         if (tr.tags.some((g) => SKY.includes(g.tag) && s0 > g.s0 - 25 && s0 < g.s1 + 25)) continue;
         for (const sd of [-1, 1]) {
           const off = tr.val('rw', s0) + 8 + Math.pow(RP(), 1.2) * 60, p = road.pose(s0, sd * off), h = T.height(p.x, p.z), yr = tr.y(s0);
-          if (!(h > yr + 4 || h < yr - 6) || roadDist(p.x, p.z, 8) < 8) continue;
+          if (!(h > yr + 4 || h < yr - 6) || roadDist(p.x, p.z, 8) < 8 || overKeep(p.x, p.z)) continue;
           const gx = T.height(p.x + 2, p.z) - T.height(p.x - 2, p.z), gz = T.height(p.x, p.z + 2) - T.height(p.x, p.z - 2), g = Math.hypot(gx, gz) / 4;
           if (g < 1.0 || g > 4.5) continue;   // the faces
           const down = Math.atan2(-gz, -gx), u = RP();
@@ -338,7 +352,7 @@ export async function dressKarst(level, A) {
       // road, at the approaches to the arch, round the pavilion. Never in reach without a collider: off the road by 7 m+, and
       // a grove within 16 m of any leg gets a solid circle the size of its clumps' footprint
       const RB = rng(7373), SKY = ['arch', 'gate', 'needle', 'spiral', 'viaduct', 'wrap', 'sky'], groves = [], yLow = Math.min(tr.y(road.sStart), tr.y(road.sFinish)) + 170;
-      const add = (x, z) => { const h = T.height(x, z); if (!(h > -1e5) || roadDist(x, z, 10.5) < 10.5) return false; for (const g of groves) if (Math.hypot(g.x - x, g.z - z) < 7) return false; groves.push({ x, y: h, z }); return true; };
+      const add = (x, z) => { const h = T.height(x, z); if (!(h > -1e5) || roadDist(x, z, 10.5) < 10.5 || overKeep(x, z)) return false; for (const g of groves) if (Math.hypot(g.x - x, g.z - z) < 7) return false; groves.push({ x, y: h, z }); return true; };
       const gully = (x, z, h) => (T.height(x + 12, z) + T.height(x - 12, z) + T.height(x, z + 12) + T.height(x, z - 12)) / 4 - h;   // > 0: a hollow
       const cliffFoot = (x, z, h) => { let m = 0; for (let k = 0; k < 6; k++) { const a = k * 1.047; m = Math.max(m, T.height(x + Math.cos(a) * 10, z + Math.sin(a) * 10) - h); } return m > 6; };
       for (let s0 = road.sStart; s0 < road.sFinish; s0 += 8) {
@@ -353,6 +367,8 @@ export async function dressKarst(level, A) {
       }
       const arch = tags('arch')[0]; if (arch) for (let s0 = arch.s0 - 90; s0 < arch.s0 - 15; s0 += 9) for (const sd of [-1, 1]) if (RB() < 0.6) { const p = road.pose(s0, sd * (tr.val('rw', s0) + 8 + RB() * 14)); add(p.x, p.z); }   // the approach to the arch and the gate
       if (stats.pavilion) { const [px, py, pz] = stats.pavilion; for (let k = 0; k < 12; k++) { const a = RB() * 6.283, d = 14 + RB() * 30, x = px + Math.cos(a) * d, z = pz + Math.sin(a) * d; if (Math.abs(T.height(x, z) - py) < 10) add(x, z); } }
+      // [karstv6] the verge plan's terraces: a grove against the wall at the back of every wide one, 20-40 m apart
+      for (const zn of terraces) for (let s0 = zn.s0 + 8; s0 < zn.s1 - 8; s0 += 20 + RB() * 20) { const bench = vergeBench(zn.side, s0), u = tr.val('rw', s0) + 1.8 + bench - 1.8; if (bench < 4 || u < 10.6) continue; const p = road.pose(s0, zn.side * u); add(p.x, p.z); }
       for (const g of groves) if (roadDist(g.x, g.z, 18) < 18) level.solids.push({ x: g.x, z: g.z, r: 3.5, rigid: true });   // [hitbox] a grove near the road is solid (its clumps' footprint)
       stats.bamboo = await karstBamboo(level, groves, { far: Math.round(560 * Math.min(1, LK + 0.1)) }).catch((e) => { console.warn('[karst] bamboo failed', e); return 0; });
     }
@@ -383,7 +399,7 @@ export async function dressKarst(level, A) {
             const off = tr.val('rw', s0) + 26 + Math.pow(RF2(), 1.2) * 110, p = road.pose(s0, sd * off), h = T.height(p.x, p.z);
             if (!(h > floor - 10) || roadDist(p.x, p.z, 16) < 16) continue;
             const g = Math.hypot(T.height(p.x + 3, p.z) - T.height(p.x - 3, p.z), T.height(p.x, p.z + 3) - T.height(p.x, p.z - 3)) / 6; if (g > 1.1) continue;
-            const fir = g > 0.45 ? RF2() < 0.75 : RF2() < 0.25;
+            const fir = g > 0.45 ? RF2() < 0.4 : RF2() < 0.12;   // [karstv6] camphors the most (the firs' cones read as Western spruce in number)
             trees.push([p.x, h, p.z, (fir ? 2 : 0) + (RF2() < 0.5 ? 1 : 0), fir ? 14 + RF2() * 10 : 11 + RF2() * 7, RF2() * 6.283]);
           }
           if (RF2() < 0.55) {   // ferns on the cuttings and verges (beyond the shoulder, grounded on gentle-enough ground)
@@ -393,6 +409,10 @@ export async function dressKarst(level, A) {
           }
         }
       }
+      // [karstv6] ferns and undergrowth over the terraces' flats (the user: "flat ledges ... with grass, shrubs and bamboo")
+      for (const zn of terraces) for (let s0 = zn.s0 + 4; s0 < zn.s1 - 4; s0 += 2.2) { const bench = vergeBench(zn.side, s0), rw = tr.val('rw', s0); if (bench < 2.5) continue;
+        for (let k = 0; k < 2; k++) { if (RF2() < 0.35) continue; const u = rw + 2.6 + RF2() * (bench - 0.6), p = road.pose(s0 + RF2() * 2, zn.side * u), h = T.height(p.x, p.z), yr = tr.y(s0);
+          if (Math.abs(h - yr) < 1.2) ferns.push([p.x, h - 0.08, p.z, Math.floor(RF2() * 4), 0.9 + RF2() * 1.5, RF2() * 6.283]); } }
       stats.atlasForest = karstAtlasForest(level, { trees, ferns }, { farTrees: Math.round(600 * Math.min(1, LK + 0.1)), farFerns: 240 });
     }
   }

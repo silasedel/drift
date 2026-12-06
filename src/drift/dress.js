@@ -147,9 +147,12 @@ NATURE.karst = { ...NATURE.sakura, snow: 0, keepOut: 7.5, rockFit: true,   // [k
   // crowns, dark (camphor / evergreen oak); the cliff pines are the map's own (dress_karst.js, the user's pine atlas)
   // [karstv5] the oaks read European: evergreen live oaks (the library's Southline Oak Tree 1: dense dark crowns on twisting
   // limbs, the nearest match for camphor / evergreen oak), a few broad oak_big; the cliff pines and the ferns do the rest
-  stands: [[-0.25, [['pn_liveoak_a', 1.6], ['pn_liveoak_c', 1.4], ['oak_big', 0.5]]], [0.3, [['pn_liveoak_b', 1.6], ['pn_liveoak_a', 1.2], ['oak_big', 0.6]]], [9, [['pn_liveoak_c', 1.6], ['pn_liveoak_b', 1.2], ['oak_big', 0.5]]]],
-  spacing: { pine_a: 3.0, pine_b: 3.8, pine_c: 2.6, oak_big: 5, oak: 4.2, pn_liveoak_a: 6.0, pn_liveoak_b: 5.4, pn_liveoak_c: 5.8 }, forest: { base: 0.55, mask: 0.35, near: 0.55, farT: 600, minNy: 0.5, steepNy: 0.42 },
-  leafTint: { pn_liveoak_a: [0.36, 0.56, 0.3], pn_liveoak_b: [0.34, 0.54, 0.28], pn_liveoak_c: [0.38, 0.58, 0.3], oak_big: [0.3, 0.52, 0.24], oak: [0.32, 0.54, 0.26], pine_a: [0.52, 0.68, 0.44], pine_b: [0.5, 0.66, 0.42], pine_c: [0.54, 0.7, 0.46] },
+  // [karstv6] still "not the right type" (the user): no oaks at all. The 3D broadleaf by the road is the Chinese banyan (Ficus
+  // microcarpa: the big evergreen of the South China karst villages); camphors and Chinese firs from the user's atlas stand
+  // beyond (dress_karst.js), the cliff pines on the rock, bamboo in the gullies and on the terraces
+  stands: [[9, [['banyan', 1]]]],
+  spacing: { banyan: 8 }, forest: { base: 0.4, mask: 0.35, near: 0.4, farT: 600, minNy: 0.5, steepNy: 0.42 },
+  leafTint: { banyan: [0.34, 0.52, 0.3] },
   saplings: null, bush: { rate: 3.0, tints: [[0.36, 0.58, 0.22], [0.3, 0.5, 0.2], [0.44, 0.64, 0.26]], dry: 0, fern: 3.2, snow: 0 },
   grass: { tint: [0.66, 0.9, 0.46], dry: [0.86, 0.94, 0.56], vary: 0.18, verge: 2.0, field: 0.6, band: 30, kinds: [['tuft', 5], ['tall', 2.6], ['weed', 1.6], ['seed', 1]], minNy: 0.8, sinkSlope: 0.9 },   // [karstv4] no grass on faces steeper than ~37 deg, sunk on slopes (floating tufts on the cuttings)
   rocks: 0.3, rockSet: ['boulder_a', 'boulder_b', 'boulder_a'], logs: 0.2,
@@ -196,11 +199,11 @@ NATURE.coast.stands = [
 ];
 NATURE.coast.spacing = { ...NATURE.coast.spacing, pn_liveoak_a: 6.5, pn_liveoak_b: 5.8, pn_liveoak_c: 6.2 };
 const LIVEOAK_OUT = { pn_liveoak_a: 20, pn_liveoak_b: 18, pn_liveoak_c: 16 };   // their low limbs reach 6-9.5 m out from the trunk: kept clear of the run-off and the hitbox corridor
-NATURE.coast.keepOutBy = LIVEOAK_OUT; NATURE.valley.keepOutBy = LIVEOAK_OUT; NATURE.karst.keepOutBy = LIVEOAK_OUT;   // [karstv5]
+NATURE.coast.keepOutBy = LIVEOAK_OUT; NATURE.valley.keepOutBy = LIVEOAK_OUT; NATURE.karst.keepOutBy = { banyan: 15 };   // [karstv5] [karstv6] the banyan's crown reaches 6 m out
 // their lowest leaves hang 1.2-2.6 m below the trunk foot within a few metres of it: on ground steeper than ~15 deg (over 8 m)
 // the uphill side of the canopy is buried, so they stand only on gentle ground
 const LIVEOAK_FLAT = { pn_liveoak_a: 0.966, pn_liveoak_b: 0.966, pn_liveoak_c: 0.966 };
-NATURE.coast.flatBy = LIVEOAK_FLAT; NATURE.valley.flatBy = LIVEOAK_FLAT; NATURE.karst.flatBy = LIVEOAK_FLAT;   // [karstv5] (on the steep ground oak_big and the cliff pines stand instead)
+NATURE.coast.flatBy = LIVEOAK_FLAT; NATURE.valley.flatBy = LIVEOAK_FLAT; NATURE.karst.flatBy = { banyan: 0.9 };   // [karstv5] (on the steep ground oak_big and the cliff pines stand instead)
 NATURE.coast.leafTint = { ...NATURE.coast.leafTint, pn_liveoak_a: [0.62, 0.68, 0.5], pn_liveoak_b: [0.6, 0.66, 0.48], pn_liveoak_c: [0.64, 0.68, 0.5] };
 // Red Rock: Utah junipers at their real size and form (2-4 m tall and as broad, squat (treeSy), dusty grey-green; they were
 // 1.4-2.6 m dark-green cones and read as dots), a little denser and in loose clumps; the pinyons broader and squatter (they

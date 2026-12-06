@@ -95,3 +95,76 @@ export function karstSurface(T, o) {
   for (let c = 0; c < w * h; c++) { const d = D[c]; let y = M0[c] + (MB[c] - M0[c]) * ss(10, 28, d); y += (MB2[c] - y) * ss(60, 220, d) * 0.6; if (MT[c] > y) y = MT[c]; if (SK[c] > 0) y += (FL[c] - 90 - y) * SK[c]; M[c] = y; }
   return { data: M, w, h, ox, oz, cell };
 }
+
+// [karstv6] the verge plan (the user: "it's lame with the consistent angle towards the road ... some parts flat, some parts
+// more of a cliff, some parts up, and even an overhang"). The road used to meet the ground at one cut and one fill slope all
+// the way down the mountain. Now each side of the road changes every 50-200 m between
+//   cut      the old cut bank / fill bank
+//   wall     a quartzite wall straight up from the inside edge (cut slope x5, its foot wandering a metre or so)
+//   gentle   a forested slope that rises (or falls) at a third of the angle
+//   terrace  a flat ledge 5-11 m wide (3-5 m on the drop side) before a wall or a sheer drop: grass, shrubs, bamboo
+//   drop     a sheer fall on the outside of the road
+//   over     an overhang: a 3.4 m alcove at road level under a rock roof (karst_overhang.js draws the roof; the alcove's back
+//            wall is the terrain, so the car meets solid ground exactly where the rock is)
+// Per side and station: [extra bench (m), cut slope x, fill slope x, foot wander (m)] and [rise (m), reach (m), -, -]: the
+// slope surface lifted to at least `rise` over the road out to `reach` m from the line (a wall that really stands up, a bluff
+// over an overhang), or, negative, sunk that far under it (a deeper sheer drop); all ramped over 12-24 m between zones.
+// Returns { data: 4 texture rows [t < 0, t > 0, their rises], rows, zones: [{ side, s0, s1, kind }] } (terrain.js TG_KVARY).
+export const VERGE_KINDS = { cut: [0, 1, 1, 0], wall: [0.5, 5.2, 1, 1.4], gentle: [1.5, 0.3, 0.42, 0], terrace: [7, 2.4, 4, 2.2], drop: [0.2, 1, 7, 0.6], over: [3.4, 7, 1, 0.3] };
+export function karstVerge(T, o, S) {
+  const tr = T.track, n = tr.n, ds = tr.ds, rwA = tr.ch.rw;
+  let seed = (o.vergeSeed ?? 6061) >>> 0; const R = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  const Mat = (x, z) => { const fx = Math.min(S.w - 1.001, Math.max(0, (x - S.ox) / S.cell)), fz = Math.min(S.h - 1.001, Math.max(0, (z - S.oz) / S.cell)), i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, D = S.data, w = S.w;
+    return (D[j * w + i] * (1 - u) + D[j * w + i + 1] * u) * (1 - v) + (D[(j + 1) * w + i] * (1 - u) + D[(j + 1) * w + i + 1] * u) * v; };
+  const at = (i, t) => [tr.px[i] - Math.cos(tr.head[i]) * t, tr.pz[i] + Math.sin(tr.head[i]) * t];   // the path field's lateral (terrain.js: t > 0 along (-cos h, sin h))
+  const tags = tr.tags || [], inTag = (s, names, pad) => tags.some((g) => names.includes(g.tag) && s > g.s0 - pad && s < g.s1 + pad);
+  const SKY = o.sky || [];
+  // other legs near a station (the ladders' switchbacks, the coils): no overhang there
+  const B = 32, bins = new Map(); for (let i = 0; i < n; i += 2) { const k = Math.floor(tr.px[i] / B) * 100003 + Math.floor(tr.pz[i] / B); if (!bins.has(k)) bins.set(k, []); bins.get(k).push(i); }
+  const otherLeg = (i, r) => { const x = tr.px[i], z = tr.pz[i]; for (let a = Math.floor((x - r) / B); a <= Math.floor((x + r) / B); a++) for (let b = Math.floor((z - r) / B); b <= Math.floor((z + r) / B); b++) for (const k of bins.get(a * 100003 + b) || []) if (Math.abs(k - i) * ds > 160 && Math.hypot(tr.px[k] - x, tr.pz[k] - z) < r) return true; return false; };
+  const rows = [new Float32Array(n * 4), new Float32Array(n * 4)], lifts = [new Float32Array(n * 4), new Float32Array(n * 4)], zones = [];
+  let nOver = 0;
+  for (let side = 0; side < 2; side++) {
+    const sd = side ? 1 : -1, row = rows[side], lift = lifts[side]; let i = 0, prev = '';
+    while (i < n) {
+      const L = Math.round((50 + R() * 150) / ds), i1 = Math.min(n, i + L), s0 = i * ds, s1 = (i1 - 1) * ds;
+      let up = 0, upFar = 1e9, keep = 0, cnt = 0, nearEnds = false, cliffSide = 0;
+      for (let k = i; k < i1; k += 2) {
+        const s = k * ds, rw = rwA ? rwA[k] : 3, [x, z] = at(k, sd * (rw + 14)), [x2, z2] = at(k, sd * (rw + 30));
+        up += Mat(x, z) - tr.py[k]; upFar = Math.min(upFar, Mat(x2, z2) - tr.py[k]); cnt++;
+        if (inTag(s, SKY, 40) || inTag(s, ['ladder'], 24) || s < 40 || s > (n - 1) * ds - 60) keep++;
+        if (s < 330 || s > (n - 1) * ds - 430) nearEnds = true;   // (the start grid and the finish: no roof over them)
+        const dA = sd < 0 ? tr.ch.dropL : tr.ch.dropR; if (dA && dA[k] > 0.5) cliffSide++;   // (a cliff ledge's drop side: the track's channel forces the fall)
+      }
+      up /= Math.max(1, cnt);
+      if (cliffSide) up = Math.min(up, -4);   // never a wall, a terrace or a roof over a forced drop
+      let kind = 'cut';
+      if (keep < cnt * 0.3) {
+        const pick = (w) => { let t = 0; for (const k in w) if (k !== prev) t += w[k]; let r = R() * t; for (const k in w) { if (k === prev) continue; r -= w[k]; if (r <= 0) return k; } return 'cut'; };
+        if (up > 3) {
+          const canOver = nOver < 7 && upFar > 4 && !nearEnds && !otherLeg(Math.floor((i + i1) / 2), 55);
+          kind = pick({ wall: 0.3, gentle: 0.2, terrace: 0.18, cut: 0.08, ...(canOver ? { over: 0.4 } : {}) });
+        } else if (up < -3) kind = pick({ drop: 0.4, gentle: 0.22, terrace: 0.16, cut: 0.18 });
+        else kind = pick({ gentle: 0.32, terrace: 0.3, wall: 0.2, cut: 0.18 });
+      }
+      let i1z = i1;
+      if (kind === 'over') { i1z = Math.min(i1, i + Math.round((45 + R() * 45) / ds)); nOver++; }   // the roof 45-90 m long; the rest of the zone a wall
+      const P = VERGE_KINDS[kind];
+      const v = kind === 'over' ? P.slice() : P.map((a, k) => (k === 0 || k === 3 ? a * (0.7 + R() * 0.6) : 1 + (a - 1) * (0.8 + R() * 0.4)));
+      if (kind === 'terrace' && up < -3) v[0] = 3 + R() * 2;
+      // the rise: walls 16-32 m, a bluff of 26-34 m over an overhang, 12-22 m behind a terrace; drops 20-45 m deeper
+      const lv = kind === 'over' ? [26 + R() * 8, 24 + R() * 8, 0, 0] : kind === 'wall' ? [16 + R() * 16, 24 + R() * 16, 0, 0] : kind === 'terrace' && up > -3 ? [12 + R() * 10, 28 + R() * 10, 0, 0]
+        : kind === 'drop' ? [-(20 + R() * 25), 30 + R() * 12, 0, 0] : [0, 30, 0, 0];
+      for (let k = i; k < i1z; k++) { row.set(v, k * 4); lift.set(lv, k * 4); }
+      if (i1z < i1) { const wv = VERGE_KINDS.wall, wl = [16 + R() * 12, 26, 0, 0]; for (let k = i1z; k < i1; k++) { row.set(wv, k * 4); lift.set(wl, k * 4); } }
+      zones.push({ side: sd, s0, s1: (i1z - 1) * ds, kind });
+      if (i1z < i1) zones.push({ side: sd, s0: i1z * ds, s1, kind: 'wall' });
+      prev = kind; i = i1;
+    }
+    // ramps between zones: 12 m box filter (twice: a smooth start and end)
+    const box = (arr, r) => { for (let pass = 0; pass < 2; pass++) { const src = arr.slice(); for (let k = 0; k < n; k++) for (let c = 0; c < 4; c++) { let a = 0, m = 0; for (let q = -r; q <= r; q++) { const kk = Math.min(n - 1, Math.max(0, k + q)); a += src[kk * 4 + c]; m++; } arr[k * 4 + c] = a / m; } } };
+    box(row, Math.round(6 / ds)); box(lift, Math.round(12 / ds));
+  }
+  const data = new Float32Array(n * 4 * 4); data.set(rows[0], 0); data.set(rows[1], n * 4); data.set(lifts[0], n * 8); data.set(lifts[1], n * 12);
+  return { data, n, ds, rows, lifts, zones };
+}

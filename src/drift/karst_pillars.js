@@ -331,7 +331,7 @@ export function rockMaterial(T, o = {}) {
   const det = T.det || T.rock;
   const U = { tKRock: { value: T.rock.map }, tKRockN: { value: T.rock.normalMap }, tKRockA: { value: T.rock.armMap }, tKDet: { value: det.map }, tKDetN: { value: det.normalMap },
     tKLich: { value: T.lichen.map }, tKMoss: { value: T.moss.map },
-    uKTile: { value: new THREE.Vector4(o.tile ?? 16, o.detTile ?? 3.6, o.lichen ?? 0.6, o.moss ?? 1) }, uKTint: { value: new THREE.Color(o.tint ?? 0xffffff) }, uKFloor: { value: o.floor ?? 150 } };
+    uKTile: { value: new THREE.Vector4(o.tile ?? 16, o.detTile ?? 3.6, o.lichen ?? 0.6, o.moss ?? 1) }, uKTint: { value: new THREE.Color(o.tint ?? 0xffffff) }, uKFloor: { value: o.floor ?? 150 }, uKFlute: { value: o.flute ?? 1 } };   // [karstv6] flute: the fluting's strength (an overhang's leaning faces: it striped them)
   m.userData.k = U;
   chainCompile(m, (sh) => {
     Object.assign(sh.uniforms, U);
@@ -353,7 +353,7 @@ export function rockMaterial(T, o = {}) {
         #endif`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
         varying vec3 vKW; varying vec3 vKN; varying float vKAO;
-        uniform sampler2D tKRock, tKRockN, tKRockA, tKDet, tKDetN, tKLich, tKMoss; uniform vec4 uKTile; uniform vec3 uKTint; uniform float uKFloor;
+        uniform sampler2D tKRock, tKRockN, tKRockA, tKDet, tKDetN, tKLich, tKMoss; uniform vec4 uKTile; uniform vec3 uKTint; uniform float uKFloor, uKFlute;
         ${KN}
         float kWet, kMoss, kRough, kAOt; vec3 kWN;
         // [karstv2] anti-tiling: the scan and a mirrored copy at 0.61 scale, swapped by a slow noise; where they meet, the
@@ -441,7 +441,7 @@ export function rockMaterial(T, o = {}) {
         vec3 kNw = normalize(vKN), kA = abs(kNw);
         { vec3 kT = normalize(cross(vec3(0.0, 1.0, 0.0), kNw) + vec3(1e-4)); float hc = dot(vKW, kT) + kF(vec2(vKW.y * 0.01, 3.0)) * 6.0;
           float f0 = kF(vec2(hc * 0.42, vKW.y * 0.006)), f1 = kF(vec2((hc + 0.35) * 0.42, vKW.y * 0.006));
-          float dfl = (f1 - f0) * 2.4 * (1.0 - kA.y) * (1.0 - kMoss * 0.6);
+          float dfl = (f1 - f0) * 2.4 * uKFlute * (1.0 - kA.y) * (1.0 - kMoss * 0.6);
           kWN = normalize(kWN - kT * dfl * 0.9); }
         kWN = normalize(mix(kWN, kNw, kMoss * 0.35));
         normal = normalize((viewMatrix * vec4(kWN, 0.0)).xyz);
