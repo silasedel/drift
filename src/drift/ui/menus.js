@@ -11,7 +11,7 @@ import { leaderboard as LB, isLapMap } from '../leaderboard.js';
 import { cleanName, NAME_MAX } from '../namefilter.js';
 import { normCode } from '../mp.js';
 import { setDevicePref } from '../input.js';   // [device]
-import { repChip, moneyChip, refreshMoney, buyCar, modShopPage, paintShopPage, resultsPay, settingsMode, money, SHOP_ICON } from './shop.js';   // [career]
+import { moneyChip, refreshMoney, buyCar, modShopPage, paintShopPage, resultsPay, settingsMode, money, SHOP_ICON } from './shop.js';   // [career]
 import { factoryPaint, paintKey, FINISHES, PALETTE } from '../career.js';
 const SHOWROOM_VIEWS = new Set(['garage', 'cargrid', 'shop', 'paint', 'tune']);   // [career] the pages drawn over the 3D garage
 
@@ -585,7 +585,7 @@ export class Menus {
     const g = this.g, cars = this.cars();
     const { p, head, body } = this.pageShell('GARAGE', { clear: true });
     p.classList.add('fm-garage');
-    const C = g.career; moneyChip(this, head); repChip(this, head);   // [career] [modshop] the REP level
+    const C = g.career; moneyChip(this, head);   // [career]
     if (!cars.length) { h('div', 'fm-empty', body, 'NO CARS AVAILABLE'); return; }
     // [garage] shown = the car on the turntable (its name, card, paint row and number are drawn); idx = the latest pick, which
     // may still be loading. Everything is redrawn together in onCarShown, in the step the game swaps the model in.

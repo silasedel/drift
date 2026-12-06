@@ -3,7 +3,7 @@
 // keyboard / gamepad / touch work as everywhere else. All state lives in game.career (career.js); this file only draws it.
 import './shop.css';
 import { h, esc, num, clamp, ICON } from './pedals.js';
-import { modShopPage as msPage, repChip } from './modshop.js';   // [modshop]
+import { modShopPage as msPage } from './modshop.js';   // [modshop]
 import { ECONOMY_ON, PROGRESSION_ON, CATS, SLOTS, PART, partsFor, partPrice, stockText, carPrice, FINISHES, PALETTE, paintCost, factoryPaint, paintKey, infoFor, TUNES, tuneDefaults } from '../career.js';
 const PLAY = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l12.5-7.5z"/></svg>';
 const SOUND_SLOTS = new Set(['swap', 'intake', 'exhaust', 'ecu', 'cams', 'build', 'fi']);   // parts with a voice: a preview button
@@ -90,7 +90,7 @@ export function tunePage(M) {
   const listEl = h('div', 'sh-list tn-list', right), stats = statsCard(M, right);
   const inst = C.installed(id), Jn = infoFor(I, inst), defs = tuneDefaults(inst, car._spec0);
   const rows = TUNES.filter((T) => T.need(inst, Jn));
-  left.innerHTML = `<div class="tn-k">SETUP</div><p>${rows.length ? 'Each setting comes with the part that makes it adjustable. Changes apply to the car when you let go of a slider.' : 'Fit parts in the MOD SHOP to unlock settings: coilovers (alignment, ride, springs), an LSD, an angle kit, brakes, a final drive, an ECU on a turbo car.'}</p>`;
+  left.innerHTML = '<div class="tn-k">SETUP</div>';   // [modshop] no helper text (the user: "stop adding so many little instructions")
   const reset = M.b(left, 'RESET ALL', () => { C.resetTune(id); g.modsChanged(id); M.render(); }, 'tn-reset');
   const base = () => figsFor(g, car, inst, {}), cur = () => figsFor(g, car, inst, C.tuneOf(id));
   const show = () => stats.show(base(), cur());
@@ -99,7 +99,7 @@ export function tunePage(M) {
     if (T.g !== grp) { grp = T.g; h('div', 'sh-slot', listEl, `<b>${esc(grp)}</b><span></span>`); }
     const max = T.k === 'boost' && (inst.build === 'build1' || inst.build === 'build2') ? T.maxBuilt : T.max;
     const v0 = C.tuneOf(id)[T.k] ?? defs[T.k] ?? T.min;
-    const r = h('div', 'st-row tn-row', listEl, `<label>${esc(T.label)}${T.hint ? `<small>${esc(T.hint)}</small>` : ''}</label>`);
+    const r = h('div', 'st-row tn-row', listEl, `<label>${esc(T.label)}</label>`);
     const val = h('div', 'st-val', r), i = document.createElement('input');
     i.type = 'range'; i.className = 'st-sl'; i.min = T.min; i.max = max; i.step = T.step; i.value = v0; i.dataset.nav = ''; r.appendChild(i);
     const paint = () => { const v = parseFloat(i.value); val.textContent = T.fmt(v); i.style.setProperty('--p', ((v - T.min) / (max - T.min) * 100).toFixed(1) + '%'); r.classList.toggle('chg', Math.abs(v - (defs[T.k] ?? v)) > 1e-6); };
@@ -107,15 +107,14 @@ export function tunePage(M) {
     i.onchange = () => { C.setTune(id, T.k, parseFloat(i.value)); g.modsChanged(id); show(); M.sfx('ui'); };
     paint();
   }
-  if (!rows.length) h('div', 'sh-none', listEl, 'Nothing to adjust yet.');
+  if (!rows.length) h('div', 'sh-none', listEl, 'NOTHING TO ADJUST');
   M.pageKey = (dx, dy) => { const f = M.focusEl; if (dx && f && f.type === 'range') { f.value = clamp(parseFloat(f.value) + dx * parseFloat(f.step), parseFloat(f.min), parseFloat(f.max)); f.oninput(); f.onchange(); return true; } return false; };
   show(); void stage; void reset;
 }
 
 // ---------------------------------------------------------------------------------------------- MOD SHOP
-// [modshop] the redesigned shop lives in modshop.js (rows of tiered steps with icons, live preview, REP locks)
+// [modshop] the redesigned shop lives in modshop.js (rows of steps with icons, live preview)
 export function modShopPage(M) { return msPage(M, { statsCard, figsFor, tunePage, paintShopPage }); }
-export { repChip };
 
 // ---------------------------------------------------------------------------------------------- PAINT SHOP
 export function paintShopPage(M) {

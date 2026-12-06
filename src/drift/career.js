@@ -24,8 +24,10 @@
 export const ECONOMY_ON = false;
 // [modshop] THE PROGRESSION SWITCH. true: driving earns REP (drift points, medals, personal bests, timed laps) and REP levels
 // unlock the MOD SHOP's steps (modtiers.js tier: 1 street from the start, 2 sport, 3 race, 4 pro = engine swaps and the
-// biggest power adders). No money is involved. false: every step is open.
-export const PROGRESSION_ON = true;
+// biggest power adders). No money is involved. false: every step is open, and no REP / level is shown anywhere (the user:
+// "go back to being able to do any mods you want"). REP is still counted in the save; true shows the results' REP card again
+// (the mod shop's level locks and REP chip were removed with the switch off, modshop.js).
+export const PROGRESSION_ON = false;
 // REP to reach level 1..4 (STREET, SPORT, RACE, PRO). A drift run pays about its money payout / 10 plus 15 per medal star:
 // ~60-200 a run on the easy maps (dev/economy.mjs: a typical hour is ~100k points), so SPORT after a few runs, RACE after a
 // solid session, PRO after a few hours.

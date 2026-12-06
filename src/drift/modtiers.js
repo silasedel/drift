@@ -9,8 +9,7 @@
 // the closest step is highlighted.
 import { PART, SWAP, infoFor } from './career.js';
 
-// tier: 0 stock, 1 street, 2 sport, 3 race, 4 pro (what REP level unlocks it; see career.js PROGRESSION_ON)
-export const TIER_NAMES = ['STOCK', 'STREET', 'SPORT', 'RACE', 'PRO'];
+// tier: 0 stock, 1 street, 2 sport, 3 race, 4 pro (how big a step it is; nothing is locked)
 
 const pick = (J, ids) => ids.filter((p) => PART[p] && PART[p].ok(J));
 // engine swaps that belong to the car's make (the scene's classic swaps), the universal LS for the rest
@@ -122,7 +121,8 @@ export function withOption(rowId, inst, opt) {
 }
 
 // ---------------------------------------------------------------------------------------------------- performance class
-// [modshop] one number per build from the five garage bars (accel and speed weigh most), and its class letter
+// [modshop] one number per build from the five garage bars (accel and speed weigh most), and its class letter: dev/modbalance.mjs
+// only (the game shows the rating bars alone; the user: "simply just have the ratings")
 export function perfIndex(stats) {
   const s = stats || {}, v = (k) => +s[k] || 0;
   return Math.round(100 + 90 * (v('accel') * 0.3 + v('speed') * 0.25 + v('control') * 0.15 + v('braking') * 0.15 + v('drift') * 0.15));

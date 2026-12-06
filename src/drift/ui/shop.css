@@ -190,21 +190,7 @@
 /* the build strip over the panel: the car's name, its class, the REP level */
 .ms-build { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
 .ms-build .car { flex: 1 1 100%; min-width: 0; font-weight: 700; font-size: 0.66rem; letter-spacing: 0.26em; color: var(--acc-hi); text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ms-build .ms-rep { flex: 1; }
 /* class badge and REP */
-.ms-pi { display: flex; align-items: center; gap: 0.35rem; padding: 0.25rem 0.7rem; background: rgba(8, 8, 10, 0.6); border: 1px solid var(--line); white-space: nowrap; }
-.ms-pi .k { font-weight: 700; font-size: 0.56rem; letter-spacing: 0.24em; color: var(--mute); }
-.ms-pi b { display: inline-flex; align-items: center; justify-content: center; width: 1.6rem; height: 1.6rem; font-family: var(--disp); font-style: italic; font-weight: 800; font-size: 1.05rem; color: #0b0b0e; background: var(--c); transform: skewX(-10deg); }
-.ms-pi em { font-family: var(--disp); font-style: italic; font-weight: 800; font-size: 1.1rem; font-variant-numeric: tabular-nums; }
-.ms-pi em.up, .ms-pi i.up { color: var(--ok); }
-.ms-pi em.dn, .ms-pi i.dn { color: var(--acc-hi); }
-.ms-pi i { font-style: normal; font-size: 0.7rem; }
-.ms-rep { display: grid; grid-template-columns: auto auto 1fr; grid-template-rows: auto auto; align-items: center; gap: 0.1rem 0.45rem; min-width: 11rem; padding: 0.25rem 0.7rem; background: rgba(8, 8, 10, 0.6); border: 1px solid var(--line); }
-.ms-rep b { font-family: var(--disp); font-style: italic; font-weight: 800; font-size: 0.95rem; color: var(--gold); }
-.ms-rep span { font-weight: 700; font-size: 0.62rem; letter-spacing: 0.2em; }
-.ms-rep i { height: 0.35rem; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
-.ms-rep i u { display: block; height: 100%; background: linear-gradient(90deg, #ffcf4a, #ff9f2e); box-shadow: 0 0 0.6rem rgba(255, 207, 74, 0.6); }
-.ms-rep em { grid-column: 1 / -1; font-style: normal; font-weight: 600; font-size: 0.6rem; letter-spacing: 0.08em; color: var(--mute); font-variant-numeric: tabular-nums; }
 /* rows */
 .ms-rows { align-self: stretch; display: flex; flex-direction: column; gap: 0.32rem; min-height: 0; overflow-y: auto; padding: 0.1rem 0.4rem 0.4rem 0.1rem; scrollbar-width: thin; animation: fm-slide 0.25s ease both; }
 .ms-sec { display: flex; align-items: center; gap: 0.6rem; margin: 0.45rem 0 0.1rem; }
@@ -250,8 +236,6 @@
 .ms-opt.on { border-color: rgba(255, 45, 85, 0.75); background: linear-gradient(180deg, rgba(64, 18, 30, 0.95), rgba(22, 10, 14, 0.96)); }
 .ms-opt.on .st { color: var(--acc-hi); }
 .ms-opt.stock .ic { opacity: 0.45; }
-.ms-opt.lock .ic, .ms-opt.lock .tx { opacity: 0.45; }
-.ms-opt.lock .st { color: var(--gold); }
 .ms-opt.shake { animation: ms-shake 0.35s ease; }
 @keyframes ms-shake { 20% { transform: translateX(-0.3rem); } 40% { transform: translateX(0.3rem); } 60% { transform: translateX(-0.18rem); } 80% { transform: translateX(0.1rem); } }
 .ms-opts.swatches .ms-opt { grid-template-columns: 1fr; grid-template-rows: auto auto auto; justify-items: center; text-align: center; min-height: 0; padding: 0.5rem 0.35rem 0.45rem; }
@@ -259,7 +243,6 @@
 .ms-opts.swatches .ms-opt .tx span { display: none; }
 .ms-opts.swatches .ms-opt .tx b { font-size: 0.72rem; }
 .ms-opts.swatches .ms-opt .st { grid-column: 1; }
-.ms-novis { grid-column: 1 / -1; padding: 0.3rem 0.6rem; font-weight: 700; font-size: 0.62rem; letter-spacing: 0.16em; text-transform: uppercase; color: var(--gold); background: rgba(255, 207, 74, 0.08); border-left: 0.18rem solid var(--gold); }
 .ms-note { font-weight: 600; font-size: 0.66rem; color: var(--mute); }
 .ms-note:empty { display: none; }
 .ms-note b { margin-right: 0.4rem; letter-spacing: 0.2em; color: var(--gold); }
@@ -269,11 +252,7 @@
   .ms-tabs { margin-left: 0.5rem; }
   #ui .ms-tab { height: 1.9rem; padding: 0 0.55rem; }
   .ms-tab > span { font-size: 0.62rem; letter-spacing: 0.12em; }
-  .ms-shop .fm-head .fm-keys, .ms-shop .fm-hsub { display: none; }
-  .ms-rep { min-width: 8rem; padding: 0.15rem 0.5rem; }
-  .ms-rep em, .ms-build .car { display: none; }
-  .ms-pi { padding: 0.15rem 0.45rem; }
-  .ms-pi .k { display: none; }
+  .ms-shop .fm-head .fm-keys, .ms-shop .fm-hsub, .ms-build { display: none; }   /* the car name: the garage already shows it */
   .ms-row { grid-template-columns: 1.6rem 1fr auto; padding: 0.28rem 0.5rem 0.28rem 0.4rem; column-gap: 0.45rem; }
   .ms-row .ic { width: 1.6rem; height: 1.6rem; }
   .ms-row .nm { font-size: 0.8rem; }

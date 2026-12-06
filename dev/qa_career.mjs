@@ -87,7 +87,7 @@ try {
       const want = !ECON || id === 'pg' ? 0 : id === 'vine' ? 1800 + 450 : id === 'highland' ? 2250 + 560 : 200 + 450 + 800 + 1300;
       console.log(`      ${id}: pay ${JSON.stringify(r.pay && r.pay.lines)} total ${r.pay ? r.pay.total : null}, money ${m0} -> ${r.money}, best ${JSON.stringify(r.best)}, next ${r.next}`);
       ok((r.pay ? r.pay.total || 0 : 0) === want && r.money - m0 === want, `${id}: earns $${want} (got ${r.pay ? r.pay.total : 0}, balance +${r.money - m0})`);
-      ok(id === 'pg' ? !r.earn : ECON ? /EARNINGS/.test(r.earn) : /REP/.test(r.earn) && !/\$/.test(r.earn), `${id}: ${id === 'pg' ? 'no card (practice)' : ECON ? 'earnings card' : 'REP card, no money'}: ${r.earn.replace(/\s+/g, ' ').slice(0, 60)}`);
+      ok(id === 'pg' || !ECON ? !r.earn : /EARNINGS/.test(r.earn), `${id}: ${id === 'pg' ? 'no card (practice)' : ECON ? 'earnings card' : 'no money, no REP / level card'}: ${(r.earn || '').replace(/\s+/g, ' ').slice(0, 60)}`);
       ok(id === 'pg' || !!r.best, `${id}: personal best saved`);
       ok(r.next === expectNext[id], `${id}: NEXT MAP -> ${r.next} (MAP_ORDER says ${expectNext[id]})`);
       await p.evaluate(() => window.__game.menus.leaveTo(null)); await p.waitForTimeout(1500);
@@ -133,10 +133,9 @@ try {
     ok(!(await p.evaluate(() => /\$/.test((document.querySelector('.ms-shop') || {}).textContent || ''))), 'no money: no prices in the mod shop');
     const fitted = await p.evaluate(() => window.__game.career.installed('ae86'));
     ok(Object.keys(fitted).length >= 1 && (await p.evaluate(() => !!document.querySelector('.ms-opt.on:not(.stock)'))), `shop: fitted the step "${name}" -> ${JSON.stringify(fitted)}`);
-    // a locked step (above the REP level) is shown with its level and cannot be fitted
-    const lockTxt = await p.evaluate(() => { const l = document.querySelector('.ms-opt.lock'); if (!l) return null; const t = l.querySelector('.st').textContent; l.click(); return t; });
-    await p.waitForTimeout(400); await p.evaluate(() => { const m = document.querySelector('.fm-modal'); if (m) { const b = m.querySelector('button'); b && b.click(); } });
-    ok(lockTxt === null || (/LEVEL \d/.test(lockTxt) && JSON.stringify(await p.evaluate(() => window.__game.career.installed('ae86'))) === JSON.stringify(fitted)), `REP lock: ${lockTxt || 'none on this row'}`);
+    // [modshop] no levels, no class, no helper lines: nothing locked, no LEVEL / CLASS / REP text, no option sub-lines
+    const clean = await p.evaluate(() => { const t = (document.querySelector('.ms-shop') || {}).textContent || ''; return { lock: document.querySelectorAll('.ms-opt.lock').length, words: (t.match(/LEVEL \d|CLASS|REP\b|No visible change|Rest on/gi) || []).join(','), subs: document.querySelectorAll('.ms-opt .tx span').length }; });
+    ok(!clean.lock && !clean.words && !clean.subs, `no locks / class / level / hint text in the shop: ${JSON.stringify(clean)}`);
     // LOOKS: resting on a wing previews it on the car and frames the rear
     const look = await p.evaluate(async () => { const g = window.__game, M = g.menus; document.querySelector('.ms-tab[data-tab="looks"]').click(); await new Promise((r) => setTimeout(r, 300));
       document.querySelector('.ms-row[data-row="wing"]').click(); await new Promise((r) => setTimeout(r, 300));
