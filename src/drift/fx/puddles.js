@@ -496,7 +496,7 @@ export class Puddles {
       this.water[i] = W;
       if (!live || jump) continue;
       // ---- a wet tire at speed flings the water out of its tread for a second or two (and a damp road a little all the time)
-      const fling = (this.wet[i] > 0.3 ? Math.exp(-this.outT[i] / 0.7) * smooth(0.3, 0.8, this.wet[i]) : 0) * (W > 0.02 ? 0 : 1) + this.damp * 0.12;
+      const fling = (this.wet[i] > 0.3 ? Math.exp(-this.outT[i] / 0.7) * smooth(0.3, 0.8, this.wet[i]) : 0) * (W > 0.02 ? 0 : 1) + smooth(0.45, 0.85, this.damp) * 0.1;   // [water2] a merely damp road (Highland, Karst) flings nothing; the soaked lot a little
       if (fling > 0.01 && wsp > 6) {
         const n = this._take(i, 7, 220 * fling * T.q * clamp((wsp - 6) / 18, 0, 1.3), dt);
         for (let j = 0; j < n; j++) {

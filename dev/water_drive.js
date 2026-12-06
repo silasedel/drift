@@ -64,6 +64,10 @@ for (const sp of spots) for (const mode of O.modes) for (const kmh of O.speeds) 
     if (hit >= 0 && rearIn < 0 && Math.max(S.water[2], S.water[3]) > 0.25) rearIn = frames;   // stills when a rear tire is in the water
     if (O.shots && rearIn >= 0 && !shot && frames - rearIn >= (kmh > 70 ? 3 : 5)) {
       shot = true; R.render(1 / 60, g.time); out[key + '_chase'] = grab();
+      if (O.layers) {   // which effect is which: the frame without the tire smoke, without the plume pool, without the water
+        const hide = (objs, k) => { const was = objs.map((m) => m && m.visible); objs.forEach((m) => m && (m.visible = false)); R.render(1 / 60, g.time); out[key + k] = grab(); objs.forEach((m, j) => m && (m.visible = was[j])); };
+        hide([g.smoke && g.smoke.mesh], '_noSmoke'); hide([g.fxw.plume.mesh], '_noPlume'); hide([P.spray.mesh, P.mist.mesh], '_noWater');
+      }
       const v = g.veh, c = saveCam(), sh = Math.sin(v.h), ch = Math.cos(v.h), wx = g._wx[2], wz = g._wz[2], wy = g._wy ? g._wy[2] : v.y;
       // low view from the left rear quarter, at the rear left wheel (the splash comes out toward the lens)
       lookAt(wx + ch * 4.2 - sh * 3.2, wy + 0.75, wz - sh * 4.2 - ch * 3.2, wx - sh * 0.6, wy + 0.3, wz - ch * 0.6, 50);

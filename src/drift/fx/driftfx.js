@@ -51,6 +51,10 @@ const MAPFX = {
   harbor:  { air: null, wet: 0, plume: { buoyancy: 0.2, lifeMin: 1.6, lifeMax: 3.6 } },   // damp sea fog: smoke hangs, no rain, no spray
   city:    { air: null, wet: 0, plume: { buoyancy: 0.35, lifeMin: 1.8, lifeMax: 4.0 } },  // dry night downtown
   sakura:  { air: null, snow: 'light', plume: { buoyancy: 0.3, lifeMin: 2.2, lifeMax: 4.5 }, edge: 'grass', cold: 1 },   // [atmo] light snow at sunset (snowfall.js)
+  // [water2] Highland Pass and Karst Peaks are `like: 'sakura'` and so took Sakura's light SNOWFALL (snowfall.js): the short
+  // white dashes falling all round the car and over the road on Highland (drive56). Neither map has snow: their own entries.
+  highland: { air: null, plume: { buoyancy: 0.3, lifeMin: 2.2, lifeMax: 4.5 }, edge: 'grass', cold: 1 },
+  karst:    { air: null, plume: { buoyancy: 0.3, lifeMin: 2.2, lifeMax: 4.5 }, edge: 'grass' },
 };
 // per renderer tier: stage resolution (of the frame), smoke fill budget (full-res screens), share of the air particles
 const TIERS = { low: { scale: 0.25, budget: 3, air: 0 }, medium: { scale: 0.333, budget: 4.5, air: 0.5 }, high: { scale: 0.4, budget: 5, air: 1 }, ultra: { scale: 0.5, budget: 9, air: 1 } };
@@ -237,7 +241,11 @@ export class DriftFX {
           if (tar && live) {
             if (M.wet) {
               // ---- wet pad: spray off every wheel, a mist trail behind, drops in the rooster tail
-              const wetK = clamp(M.wet / 0.6, 0.5, 1.4), amt = (clamp((speed - 3) / 24, 0, 1) * 0.7 + slipAmt * 0.6) * wetK;   // [car] more water with speed, slip and how wet the map is
+              // [water2] only a soaked road (the lot) throws any of this; a merely damp one (Highland 0.24, Karst 0.35) throws none:
+              // on Highland these plume puffs were the "big soft lavender puffs" at the rear tires (drive86), the clouds the user
+              // asked to be rid of. Their tint is now neutral gray-white too (it was blue, which the map grade turned lavender).
+              const soak = clamp((M.wet - 0.5) / 0.3, 0, 1);
+              const wetK = clamp(M.wet / 0.6, 0.5, 1.4), amt = (clamp((speed - 3) / 24, 0, 1) * 0.7 + slipAmt * 0.6) * wetK * soak;   // [car] more water with speed, slip and how wet the map is
               if (amt > 0.03) {
                 // [spray] crisp water, not clouds: the user saw the old spray as "big, low-resolution, unrealistic clouds" (soft
                 // plume puffs ~1 m at birth growing to 2-3 m). Now the water leaves as DROPS (bright short streaks, many of
@@ -245,8 +253,8 @@ export class DriftFX {
                 // a thin short-lived SHEET right at the tire (small puffs, ~0.25 s), and only a faint fine MIST in the wake
                 // at speed. Karst Peaks and the wet lot use the same code.
                 _v.set(px, py + 0.06, pz); _v2.set(v.vx * 0.5 - sh * spin * 0.3, 0.6 + amt * 1.0, v.vz * 0.5 - ch * spin * 0.3);
-                this.plume.emit(_v, _v2, Math.min(1, amt * 0.8), { dt, tint: _c.setRGB(0.8, 0.84, 0.9), opacity: 0.3, life: 0.2, size: 0.28 });   // [water] fainter
-                if (i >= 2 && speed > 12) { _v.set(px, py + 0.2, pz); _v2.set(v.vx * 0.3, 0.35, v.vz * 0.3); this.plume.emit(_v, _v2, Math.min(1, amt * 0.4), { dt, tint: _c.setRGB(0.76, 0.8, 0.87), opacity: 0.12, life: 0.55, size: 0.5 }); }   // a faint fine mist in the wake
+                this.plume.emit(_v, _v2, Math.min(1, amt * 0.8), { dt, tint: _c.setRGB(0.84, 0.85, 0.86), opacity: 0.3, life: 0.2, size: 0.28 });   // [water] fainter
+                if (i >= 2 && speed > 12) { _v.set(px, py + 0.2, pz); _v2.set(v.vx * 0.3, 0.35, v.vz * 0.3); this.plume.emit(_v, _v2, Math.min(1, amt * 0.4), { dt, tint: _c.setRGB(0.8, 0.81, 0.82), opacity: 0.12, life: 0.55, size: 0.5 }); }   // a faint fine mist in the wake
                 // [water] no Bits drops here any more: on the FX stage (a third of the screen's resolution on medium) they were
                 // the white "confetti" over the road round the car. The drops off a wet tire are full-resolution ones from
                 // fx/puddles.js (a light fling off every tire on a damp road, more just out of a puddle).
