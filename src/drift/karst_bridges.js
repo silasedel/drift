@@ -245,7 +245,7 @@ export async function buildKarstBridges(level, A, ctx) {
     if (!R0 || !P) continue;
     const dh = tr.heading(R0.s0 + 20) - tr.heading(R0.s0 + 10), inner = Math.atan2(Math.sin(dh), Math.cos(dh)) > 0 ? 0 : 1, outer = 1 - inner;   // heading rises in a left turn: the inside is the left (sd 0)
     const ia = iOf(R0.s0 - 6), ib = iOf(R0.s1 + 6), cw = P.curbW;
-    road.wallLine(iOf(R0.s0 - 12), ib, (i) => road.rw[i] + cw, [inner]);   // [hitbox] from 12 m before the coil: the cut rock face starts there (a car drove 4 m into it at the Dragon Coil's mouth)
+    road.wallLine(iOf(R0.s0 - 12), ib, (i) => road.rw[i] + cw + 0.3, [inner]);   // [audit] on the drawn rock, not 0.3-0.45 m in front of it on the grass at its foot (an invisible wall round the coils' inside: dev/hitbox edges)   // [hitbox] from 12 m before the coil: the cut rock face starts there (a car drove 4 m into it at the Dragon Coil's mouth)
     if (road.railOpen) for (let i = ia; i <= ib; i++) road.railOpen[outer][i] = 1;
     const sideSign = outer ? 1 : -1, curbFaces = [];
     for (const [f0, f1] of curbParts) {
