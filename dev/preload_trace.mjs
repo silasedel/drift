@@ -64,8 +64,9 @@ try {
       if (btn) btn.click(); else M.push(() => M.garagePage());
       const tl = {}; const mark = (k, v) => { if (v && tl[k] === undefined) tl[k] = Math.round(performance.now() - t); };
       while (!(g.garageOn && g.model && g.garage && g.garage.ready)) { mark('showroom', g.showroomOn); mark('ready', g.garage && g.garage.ready); mark('model', g.model); mark('view', M.view === 'garage'); await new Promise((r) => setTimeout(r, 5)); if (performance.now() - t > 30000) break; }
+      const pre = g._gwStat || null, lc = (sc) => { const n = { point: 0, spot: 0, spotMap: 0, dir: 0 }; sc.traverseVisible((o) => { if (!o.isLight || !o.layers.test(g.camera.layers)) return; if (o.isPointLight) n.point++; else if (o.isSpotLight) { n.spot++; if (o.map) n.spotMap++; } else if (o.isDirectionalLight) n.dir++; }); return n; };
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-      const first = performance.now() - t;
+      const first = performance.now() - t, lightsAt = { prewarm: pre, open: g.garage ? lc(g.garage.scene) : null, night: g.carfx ? g.carfx.night : null, map: g.mapId };
       await new Promise((r) => setTimeout(r, 2500));
       const gaps = P.gaps.filter(([x]) => x > t && x < t + 2500).map(([, d]) => d);
       const pr = P.progs.filter(([x]) => x > t && x < t + 2500);
@@ -77,7 +78,7 @@ try {
         for (const o of twin) { const b = String(o.cacheKey).split(','), d = []; for (let i = 0; i < Math.max(a.length, b.length); i++) if (a[i] !== b[i]) d.push(i + ':' + String(b[i]).slice(0, 14) + '>' + String(a[i]).slice(0, 14)); if (!best || d.length < best.length) best = d; }
         const k = best.join(' '); why[k] = (why[k] || 0) + 1;
       }
-      return { fresh: fresh.length, unmatched, why: Object.entries(why).sort((x, y) => y[1] - x[1]).slice(0, 6), first: Math.round(first), hitch: Math.round(Math.max(0, ...gaps)), long: gaps.filter((d) => d > 50).length, tl, progs: pr.reduce((a, [, n]) => a + n, 0), nm: pr.map((x) => x[3]).join('|').slice(0, 300) };
+      return { lightsAt, fresh: fresh.length, unmatched, why: Object.entries(why).sort((x, y) => y[1] - x[1]).slice(0, 6), first: Math.round(first), hitch: Math.round(Math.max(0, ...gaps)), long: gaps.filter((d) => d > 50).length, tl, progs: pr.reduce((a, [, n]) => a + n, 0), nm: pr.map((x) => x[3]).join('|').slice(0, 300) };
     });
     log('garageOpen', open);
     if (A.gkeys) log('gkeys', await p.evaluate((pat) => {   // --gkeys <material name>: how that material's programs differ after the garage opened

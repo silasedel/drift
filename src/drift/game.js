@@ -33,6 +33,8 @@ import { START_CAR, runRep, Career, carInfo, modSpec, voiceMod, looks, carPrice,
 import { CAR_REAL } from './carspecs.js';
 import { dressCar, loadRim, rimReady } from './carmods.js';
 
+// [preload2] the lights a compile of `scene` would see (dev/preload_trace.mjs compares the garage prewarm with the real first frame)
+export function lightCount(scene, cam) { const n = { point: 0, spot: 0, spotMap: 0, dir: 0 }; scene.traverseVisible((o) => { if (!o.isLight || (cam && !o.layers.test(cam.layers))) return; if (o.isPointLight) n.point++; else if (o.isSpotLight) { n.spot++; if (o.map) n.spotMap++; } else if (o.isDirectionalLight) n.dir++; }); return n; }
 const H = 1 / 240;                                  // physics step
 const OFF_DIST = 8, OFF_TIME = 1.0;                  // [off] metres from the drivable surface, seconds sustained: back on the road
 const KEY = 'driftworld.save.v1';
@@ -501,7 +503,7 @@ export class Game {
     const R = this.reflect, env = this.garageEnv();
     const mats = env && R && R.mats ? R.mats.filter((m) => m && m.isMeshStandardMaterial) : [], was = mats.map((m) => m.envMap);
     const prev = gl.getRenderTarget(); let p = null;
-    try { G.enter(this); gl.setRenderTarget(rt); for (const m of mats) m.envMap = env; p = gl.compileAsync(G.scene, this.camera); }
+    try { G.enter(this); gl.setRenderTarget(rt); for (const m of mats) m.envMap = env; this._gwStat = lightCount(G.scene, this.camera); p = gl.compileAsync(G.scene, this.camera); }
     catch (e) { console.warn('[garage] prewarm', e); }
     finally { mats.forEach((m, i) => { m.envMap = was[i]; }); gl.setRenderTarget(prev); G.leave(this); }
     // [preload2] and the post passes the menus never drew (depth of field, the showroom's composite variants)
