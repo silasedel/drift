@@ -22,7 +22,7 @@ try {
   const flags = process.env.KVEG_FLAGS ? JSON.parse(process.env.KVEG_FLAGS) : {};
   await p.addInitScript(([f, q]) => { Object.assign(window, f); if (q) { try { localStorage.setItem('driftworld.save.v1', JSON.stringify({ settings: { quality: q }, assistV3: 1 })); } catch (e) { /* none */ } } }, [flags, process.env.KARST_Q || null]);
   const MAP = process.env.KVEG_MAP || 'karst';   // (another map for a GPU comparison: KVEG_MAP=valley)
-  await p.goto(`http://127.0.0.1:${port}/?mute&dev&map=${MAP}`, { waitUntil: 'load' });
+  await p.goto(`http://127.0.0.1:${port}/?mute&dev`, { waitUntil: 'load' });
   await p.waitForFunction(() => window.__game, null, { timeout: 90000 });
   const t0 = Date.now();
   await p.evaluate((m) => window.__game.start(m), MAP);
