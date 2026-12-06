@@ -152,8 +152,11 @@ try {
     await shot(p, 'qa_shop');
     // paint through the paint shop
     await p.evaluate(async () => { const M = window.__game.menus; M.back(); const m = await import('/src/drift/ui/shop.js'); M.push(() => m.paintShopPage(M)); }); await p.waitForTimeout(2000);
-    await p.evaluate(() => { const sw = [...document.querySelectorAll('.ps-sw')].find((x) => x._hex === '#1c4ea0'); sw.click(); const f = [...document.querySelectorAll('.ps-fin button')].find((x) => x._f === 'pearl'); f.click(); });
-    await p.click('.ps-foot .fm-b'); await p.waitForTimeout(500); const modal = await p.$('.fm-modal .fm-b.primary'); if (modal) await modal.click(); await p.waitForTimeout(800);
+    // [modshop] a click on a swatch sets the paint and sprays it on (the coat's sweep runs ~1 s); no hover preview, no APPLY
+    const sweep = await p.evaluate(async () => { const sw = [...document.querySelectorAll('.ps-sw')].find((x) => x._hex === '#1c4ea0'); sw.click(); await new Promise((r) => setTimeout(r, 300));
+      const m = (window.__game.model.paintMaterials || [])[0], on = !!(m && m.userData.sweep && m.userData.sweep.uSweep.value.z > 0.5); const f = [...document.querySelectorAll('.ps-fin button')].find((x) => x._f === 'pearl'); f.click(); return on; });
+    ok(sweep, 'paint: a click sprays the new color on (the sweep is running)');
+    await p.waitForTimeout(500); const apply = await p.$('.ps-foot .fm-b:not([style*="none"])'); if (apply) { await apply.click(); await p.waitForTimeout(500); const modal = await p.$('.fm-modal .fm-b.primary'); if (modal) await modal.click(); } await p.waitForTimeout(1500);
     const paint = await p.evaluate(() => window.__game.paintOf('ae86')); ok(paint.hex === '#1c4ea0' && paint.finish === 'pearl', `paint: ${JSON.stringify(paint)}`);
     await shot(p, 'qa_paint');
     // drive Vineyard in it, finish, back to the garage
