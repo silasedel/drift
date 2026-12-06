@@ -25,6 +25,7 @@ try {
       await p.waitForFunction(() => window.__game && window.__game.state !== 'boot', null, { timeout: 120000 });
       await p.evaluate((id) => window.__game.start(id), map);
       await p.waitForFunction(() => !['loading', 'menu', 'boot', 'title'].includes(window.__game.state), null, { timeout: 240000 });
+      const got = await p.evaluate(() => window.__game.mapId); if (got !== map) throw new Error(`asked for map "${map}", the game is on "${got}"`);
       for (const mode of modes) {
         const out = await p.evaluate(async ([m, oo]) => { const A = await import('/dev/hitbox/audit.js'); return A.run(m, oo); }, [mode, o]);
         fs.writeFileSync(`${outDir}/${map}_${mode}.json`, JSON.stringify(out, null, 1));
