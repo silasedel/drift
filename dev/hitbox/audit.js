@@ -555,22 +555,24 @@ async function scrapeTest(L, G, o) {
     const D = new Drawn(L, G); D.build(); const y0 = r.surface(ax, az, s0, S).y;
     // corners / vertices of the marks this run made
     const pts = [];
-    if (I.scrapes) { for (const M of I.scrapes.marks) { if (mk0.includes(M)) continue; const P = M.geo.attributes.position.array, idx = M.geo.index.array, cnt = M.geo.drawRange.count; const used = new Set(); for (let k = 0; k < cnt; k++) used.add(idx[k]); for (const vi of used) pts.push([P[vi * 3], P[vi * 3 + 1], P[vi * 3 + 2]]); } rec.marks = I.scrapes.marks.length - before; }
+    if (I.scrapes) { for (const M of I.scrapes.marks) { if (mk0.includes(M)) continue; const P = M.geo.attributes.position.array, idx = M.geo.index.array, cnt = M.geo.drawRange.count; const used = new Set(); for (let k = 0; k + 2 < cnt; k += 3) if (idx[k] !== idx[k + 1]) { used.add(idx[k]); used.add(idx[k + 1]); used.add(idx[k + 2]); } for (const vi of used) pts.push([P[vi * 3], P[vi * 3 + 1], P[vi * 3 + 2]]); } rec.marks = I.scrapes.marks.length - before; }
+    if (I.scrapes) rec.dbg = I.scrapes.marks.filter((M) => !mk0.includes(M)).slice(0, 4).map((M) => { let okR = 0, q = 0; for (const c of M.cols) for (let k = 0; k < c.ok.length; k++) okR += c.ok[k]; const ix = M.geo.index.array; for (let k = 0; k + 2 < M.geo.drawRange.count; k += 3) if (ix[k] !== ix[k + 1]) q++; const A = M.geo.attributes.aA.array, B = M.geo.attributes.aB.array, P = M.geo.attributes.position.array, j = Math.floor(M.n / 2) * 15 + 7; return { n: M.n, okRows: okR, quads: q, vis: M.mesh.visible && !!M.mesh.parent, mid: [P[j * 3], P[j * 3 + 1], P[j * 3 + 2]].map((x) => +x.toFixed(2)), aA: [...A.slice(j * 4, j * 4 + 4)].map((x) => +x.toFixed(3)), aB: [...B.slice(j * 4, j * 4 + 4)].map((x) => +x.toFixed(3)), u: [+M.cols[0].x.toFixed(1), +M.cols[0].z.toFixed(1)] }; });
     else if (I.scuffs) { const im = I.scuffs.im, M4 = new THREE.Matrix4(), c = new THREE.Vector3(); for (let k = before; k < I.scuffs.k; k++) { im.getMatrixAt(k % I.scuffs.N, M4); for (const [cx, cy] of [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5], [0, 0]]) { c.set(cx, cy, 0).applyMatrix4(M4); pts.push([c.x, c.y, c.z]); } } rec.marks = I.scuffs.k - before; }
     let on = 0, off = 0, past = 0, umin = 1e9, umax = -1e9; const cands = D.near(ax - 30, az - 30, ax + 30, az + 30);
     for (const [x, y, z] of pts) {
-      _o.set(x + nx * 0.5, y, z + nz * 0.5); _d.set(-nx, 0, -nz); const h = D.cast(_o, _d, 1.0, cands);
+      let bn = path[0], bd = 1e9; for (const c of path) { const dd = (c[0] - x) ** 2 + (c[1] - z) ** 2; if (dd < bd) { bd = dd; bn = c; } } const lnx = bn[2], lnz = bn[3];   // the wall's own normal there (a long slide round a bend)
+      _o.set(x + lnx * 0.5, y, z + lnz * 0.5); _d.set(-lnx, 0, -lnz); const h = D.cast(_o, _d, 1.0, cands);
       if (h && Math.abs(h.t - 0.5) < 0.03) on++; else off++;
       const u = (x - ax) * tx + (z - az) * tz; umin = Math.min(umin, u); umax = Math.max(umax, u); if (u < u0 - 0.3 || u > u1 + 0.3) past++;
     }
     rec.points = pts.length; rec.onSurface = pts.length ? +(on / pts.length).toFixed(3) : null; rec.floating = off; rec.pastPath = past; rec.markSpan = pts.length ? +(umax - umin).toFixed(2) : 0;
     rec.yBand = pts.length ? [+(Math.min(...pts.map((p) => p[1])) - y0).toFixed(2), +(Math.max(...pts.map((p) => p[1])) - y0).toFixed(2)] : null;
     // close-ups, the car out of the way
-    const C = G.camera, um = (u0 + u1) / 2, mx = ax + tx * um, mz = az + tz * um; G.model && G.model.root && (G.model.root.visible = false);
-    const views = [['close', [mx + nx * 1.5, y0 + 0.85, mz + nz * 1.5], [mx, y0 + 0.6, mz], 55], ['start', [ax + tx * u0 + nx * 0.9, y0 + 0.7, az + tz * u0 + nz * 0.9], [ax + tx * u0, y0 + 0.6, az + tz * u0], 50], ['along', [ax + tx * (u0 - 2.2) + nx * 0.8, y0 + 1.0, az + tz * (u0 - 2.2) + nz * 0.8], [mx, y0 + 0.55, mz], 50]];
+    const C = G.camera, pm = path[Math.floor(path.length / 2)], mx = pm[0], mz = pm[1], mnx = pm[2], mnz = pm[3], my = r.surface(mx, mz, s0, S).y, dir = u1 > -u0 ? 1 : -1; G.model && G.model.root && (G.model.root.visible = false);
+    const views = [['close', [mx + mnx * 1.5, my + 0.85, mz + mnz * 1.5], [mx, my + 0.6, mz], 55], ['start', [ax + nx * 0.9, y0 + 0.7, az + nz * 0.9], [ax, y0 + 0.6, az], 50], ['along', [ax - tx * dir * 2.2 + nx * 0.8, y0 + 1.0, az - tz * dir * 2.2 + nz * 0.8], [ax + tx * dir * 2.5, y0 + 0.55, az + tz * dir * 2.5], 50]];
     for (const [nm, P, T, fov] of views) {
       C.position.set(...P); C.up.set(0, 1, 0); C.lookAt(...T); C.fov = fov; C.near = 0.05; C.updateProjectionMatrix(); C.updateMatrixWorld(true);
-      for (let k = 0; k < 6; k++) { L.update(0.016, G.time, C, C.position.clone()); G.renderer.render(0.016, G.time); }
+      v.vx = v.vz = v.r = 0; v.speed = 0; if (G.renderer.pipe) G.renderer.pipe.carSpeed = 0; for (let k = 0; k < 24; k++) { L.update(0.016, G.time, C, C.position.clone()); G.renderer.render(0.016, G.time); }
       rec[nm] = await shot(`${tag}${n}${nm}`, 1280);
     }
     G.model && G.model.root && (G.model.root.visible = true); C.near = 0.12;

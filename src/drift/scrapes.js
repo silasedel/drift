@@ -43,12 +43,14 @@ const GLSL_SCRAPE = `
   float pM = smoothstep(0.62 - 0.22 * pz, 0.8 - 0.22 * pz, pst);
   vec4 L = vec4(0.0); float scM = 0.0, scR = 0.0, aa;
   if (kd < 0.5) {   // galvanized / painted steel
-    aa = env * pz * (0.35 + 0.4 * scN(vec2(u * 5.0, h * 70.0)));                      // zinc rubbed dull
-    L.rgb = vec3(0.42, 0.43, 0.44) * aa; L.a = aa; scM = 0.8 * aa; scR = 0.62 * aa;
+    aa = env * pz * (0.45 + 0.45 * scN(vec2(u * 5.0, h * 70.0)));                     // the weathered zinc rubbed back to a lighter, brighter metal
+    L.rgb = vec3(0.66, 0.67, 0.68) * aa; L.a = aa; scM = 0.95 * aa; scR = 0.38 * aa;
+    aa = env * smoothstep(0.6, 0.82, scN(vec2(u * 0.6 + sd * 4.0, h * 22.0))) * (0.5 + 0.5 * pz) * 0.8;   // black smears of bumper plastic and tire rubber
+    L.rgb = L.rgb * (1.0 - aa) + vec3(0.03, 0.03, 0.032) * aa; L.a += aa * (1.0 - L.a); scM = scM * (1.0 - aa); scR = scR * (1.0 - aa) + 0.7 * aa;
     aa = env * pM * 0.92;                                                                // the car's paint on the beam
     L.rgb = L.rgb * (1.0 - aa) + paint * aa; L.a += aa * (1.0 - L.a); scM = scM * (1.0 - aa); scR = scR * (1.0 - aa) + 0.5 * aa;
-    aa = env * line * (0.7 + 0.3 * pz);                                                  // bright scratched zinc and steel
-    L.rgb = L.rgb * (1.0 - aa) + vec3(0.86, 0.87, 0.89) * aa; L.a += aa * (1.0 - L.a); scM = scM * (1.0 - aa) + aa; scR = scR * (1.0 - aa) + 0.2 * aa;
+    aa = env * line * (0.8 + 0.2 * pz);                                                  // bright scratched zinc and steel, cutting through it all
+    L.rgb = L.rgb * (1.0 - aa) + vec3(0.95, 0.95, 0.96) * aa; L.a += aa * (1.0 - L.a); scM = scM * (1.0 - aa) + aa; scR = scR * (1.0 - aa) + 0.14 * aa;
     aa = env * hd * smoothstep(0.58, 0.8, scN(vec2(u * 1.3 + sd, h * 16.0))) * (1.0 - smoothstep(0.12, 0.42, abs(rw - 0.5)));   // a gouge with black bumper plastic in it
     L.rgb = L.rgb * (1.0 - aa) + vec3(0.025) * aa; L.a += aa * (1.0 - L.a); scM = scM * (1.0 - aa); scR = scR * (1.0 - aa) + 0.75 * aa;
   } else {          // concrete (and a tire wall)
@@ -61,10 +63,15 @@ const GLSL_SCRAPE = `
     L.rgb = L.rgb * (1.0 - aa) + paint * aa; L.a += aa * (1.0 - L.a); scR = scR * (1.0 - aa) + 0.55 * aa;
     aa = env * line * 0.55 * (1.0 - rub);                                                // fine grooves cut by the car's hard edges
     L.rgb = L.rgb * (1.0 - aa) + vec3(0.7, 0.68, 0.64) * aa; L.a += aa * (1.0 - L.a); scR = scR * (1.0 - aa) + 0.9 * aa;
-    vec2 cc = floor(vec2(u, h) * 140.0); float ch = scH2(cc + sd);                        // chipped grit: fresh pale chips with a dark lip
-    float chip = (1.0 - rub) * env * step(0.955 - 0.05 * pz - 0.05 * hd, ch) * (1.0 - smoothstep(0.6, 1.2, fwidth(u * 140.0)));
-    vec2 cf = fract(vec2(u, h) * 140.0) - 0.5; float cr = (1.0 - smoothstep(0.25, 0.5, length(cf + vec2(0.0, 0.12))));
-    aa = chip * cr; L.rgb = L.rgb * (1.0 - aa) + vec3(0.74, 0.72, 0.68) * aa; L.a += aa * (1.0 - L.a); scR = scR * (1.0 - aa) + 0.98 * aa;
+    // chipped grit: a few fresh pale flakes knocked out of the face where it pressed hardest, each its own size, place and
+    // shape (stretched along the scrape), a dark broken lip under it; none on a tire wall, gone to a faint speckle far away
+    vec2 cq = vec2(u * 0.35, h) * 60.0, cc = floor(cq); float ch = scH2(cc + sd), cs = scH2(cc + sd + 3.7);
+    vec2 cf = fract(cq) - vec2(0.2 + 0.6 * scH2(cc + 1.3), 0.2 + 0.6 * scH2(cc + 7.1)); cf.x *= 0.45;
+    float crad = 0.06 + 0.16 * cs, chipOn = (1.0 - rub) * env * step(0.93 - 0.08 * pz * pz - 0.04 * hd, ch);
+    float chFar = 1.0 - smoothstep(0.4, 1.0, fwidth(cq.y));
+    float cr = 1.0 - smoothstep(crad * 0.7, crad, length(cf)), lip = (1.0 - smoothstep(crad, crad * 1.35, length(cf + vec2(0.0, 0.03)))) - cr;
+    aa = chipOn * chFar * clamp(lip, 0.0, 1.0) * 0.7; L.rgb = L.rgb * (1.0 - aa) + vec3(0.12, 0.115, 0.11) * aa; L.a += aa * (1.0 - L.a); scR = scR * (1.0 - aa) + 0.95 * aa;
+    aa = chipOn * mix(0.15, 1.0, chFar) * cr; L.rgb = L.rgb * (1.0 - aa) + vec3(0.78, 0.76, 0.71) * aa; L.a += aa * (1.0 - L.a); scR = scR * (1.0 - aa) + 0.98 * aa;
   }
   diffuseColor = vec4(L.a > 1e-4 ? L.rgb / max(L.a, 1e-4) : vec3(0.5), clamp(L.a, 0.0, 1.0));
   float scA = max(L.a, 1e-4); scM = clamp(scM / scA, 0.0, 1.0); scR = clamp(scR / scA, 0.08, 1.0);
