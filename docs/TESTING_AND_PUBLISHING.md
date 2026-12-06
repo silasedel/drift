@@ -47,7 +47,7 @@ For a new map: run `edges,solids,objects`, read `ghostTop`, `invisibleTop`, `byW
 
 | Script | Checks |
 |---|---|
-| `smoke.mjs [mapIds]` | Every map loads to countdown or play. Writes `shot_<id>.jpg` and prints `ERRORS <n>` |
+| `smoke.mjs [mapIds]` | Every map loads to countdown or play. Writes `shot_<id>.jpg` and prints `ERRORS <n>`. With `SMOKE_RES=<file>` it also records which files each map's load requested (for `dev/preload_check.mjs`) |
 | `garage3.mjs` | Garage page, 12 car changes. Prints `showroom true` and `garage errors <n>` |
 | `nextmusic.mjs` | Menu song, then the map song through results and NEXT MAP |
 | `gate2.mjs [patch] [urlSuffix]` | The PRESS ANY KEY gate and the intro hit timing against the music |
@@ -90,7 +90,11 @@ The project rule is to publish after each big change.
    `git clone https://github.com/silasedel/drift.git /tmp/dwbuild && cd /tmp/dwbuild && npm ci`). This keeps other agents'
    uncommitted edits in the working tree out of the build.
 2. It serves that build on port 5195 and runs `smoke.mjs`, `garage3.mjs`, `nextmusic.mjs` and `gate2.mjs` under the headless
-   lock. It aborts unless the output has `ERRORS 0`, `showroom true` and `garage errors 0`.
+   lock. It aborts unless the output has `ERRORS 0`, `showroom true` and `garage errors 0`. Then `dev/preload_check.mjs`
+   compares what each map loaded in that smoke run with `public/drift/preload.json` (the background download's per-map lists,
+   `[preload2]`) and fixes a stale list in the build being deployed; it prints one `PRELOAD ok` / `PRELOAD fixed ...` line
+   and never fails the release. `node dev/preload_manifest.mjs --port <p>` (muted headless, under the lock, ~7 min) rewrites
+   the repo copy completely.
 3. It runs **`git push origin <HEAD>:main`**.
 4. It copies the build into a fresh folder, adds **`.nojekyll`** (so GitHub serves files that start with `_`), commits it as a
    new `gh-pages` root and **force-pushes** it.

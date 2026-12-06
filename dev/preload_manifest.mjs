@@ -47,5 +47,5 @@ for (const [id, l] of Object.entries(lists)) {
 const aud = fs.readdirSync(path.join(PUB, 'drift/audio')).filter((f) => f.endsWith('.ogg') && !f.startsWith('music_')).map((f) => 'drift/audio/' + f);
 const parts = fs.existsSync(path.join(PUB, 'drift/parts')) ? fs.readdirSync(path.join(PUB, 'drift/parts')).filter((f) => /\.(glb|png|jpg|webp|ktx2)$/.test(f)).map((f) => 'drift/parts/' + f) : [];
 const shared = [...parts, ...aud];
-fs.writeFileSync(OUT, JSON.stringify({ v: 1, note: 'written by dev/preload_manifest.mjs [preload]', maps, shared }, null, 0) + '\n');
+fs.writeFileSync(OUT, JSON.stringify({ v: 1, note: 'written by dev/preload_manifest.mjs [preload]; publish.sh fixes stale lists in the deployed build (dev/preload_check.mjs)', maps, shared, common: common.size ? [...common].sort() : (old.common || []) }, null, 0) + '\n');
 console.log('common (boot) files skipped', common.size, '| MB per map', JSON.stringify(mb), '| shared', shared.length, 'files', (shared.reduce((a, u) => a + size(u), 0) / 1e6).toFixed(1), 'MB');

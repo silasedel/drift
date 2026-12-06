@@ -242,6 +242,37 @@ const POOL_ADD = /* glsl */`
     }
   }`;
 const _poolDone = new WeakSet();
+// [preload2] Texture units a program will use, counted from three's program parameters (what onBeforeCompile receives)
+// before anything is compiled: the material's maps (one sampler each, also when two slots share a texture), the env map,
+// transmission, shadow maps, spot-light maps, rect-area LUTs, morph / skin textures, and every texture uniform a patch has
+// added (or will fill: a t* uniform still null), and three's dfgLUT for standard / physical materials. The lamp-pool
+// stand-in adds one more; a material that would then pass the
+// GPU's limit (MAX_TEXTURE_IMAGE_UNITS, 16 on most) is compiled without it. Karst's rock (7 own textures + shadows + probe)
+// sat at 16 and failed to VALIDATE when the pool made it 17 (poolCheck below only dropped the stand-in after the failure).
+const MAP_FLAGS = ['map', 'matcap', 'envMap', 'lightMap', 'aoMap', 'bumpMap', 'normalMap', 'displacementMap', 'emissiveMap', 'metalnessMap', 'roughnessMap',
+  'anisotropyMap', 'clearcoatMap', 'clearcoatNormalMap', 'clearcoatRoughnessMap', 'dispersionMap', 'iridescenceMap', 'iridescenceThicknessMap',
+  'sheenColorMap', 'sheenRoughnessMap', 'specularMap', 'specularColorMap', 'specularIntensityMap', 'transmissionMap', 'thicknessMap', 'gradientMap', 'alphaMap'];
+const STD_TEX = new Set([...MAP_FLAGS, 'dfgLUT', 'envMap', 'transmissionSamplerMap', 'morphTargetsTexture', 'boneTexture', 'batchingTexture', 'batchingIdTexture', 'batchingColorTexture', 'ltc_1', 'ltc_2', 'pointShadowMap', 'directionalShadowMap', 'spotShadowMap', 'spotLightMap']);
+export function samplerEstimate(sh, names) {
+  let n = 0; const add = (k, c = 1) => { n += c; if (names && c) names.push(k + (c > 1 ? 'x' + c : '')); };
+  for (const k of MAP_FLAGS) if (sh[k]) add(k);
+  if (sh.transmission) add('transmission');
+  if (sh.uniforms && 'dfgLUT' in sh.uniforms && (sh.shaderID === 'standard' || sh.shaderID === 'physical')) add('dfgLUT');   // three's split-sum LUT for every standard / physical material (filled at draw time)                                                        // transmissionSamplerMap
+  if (sh.shadowMapEnabled) add('shadows', (sh.numDirLightShadows | 0) + (sh.numSpotLightShadows | 0) + (sh.numPointLightShadows | 0));
+  add('spotMaps', sh.numSpotLightMaps | 0);
+  if ((sh.numRectAreaLights | 0) > 0) add('ltc', 2);                                      // ltc_1, ltc_2
+  if (sh.morphTargets || sh.morphNormals || sh.morphColors) add('morph');
+  if (sh.skinning) add('skin');
+  if (sh.batching) add('batch', 2 + (sh.batchingColor ? 1 : 0));
+  for (const k in sh.uniforms || {}) {                                             // what the patches added
+    if (STD_TEX.has(k)) continue;
+    const v = sh.uniforms[k] && sh.uniforms[k].value;
+    if (v && v.isTexture) add(k);
+    else if (Array.isArray(v) && v.length && v[0] && v[0].isTexture) add(k, v.length);
+    else if (v == null && /^t[A-Z]/.test(k)) add(k);
+  }
+  return n;
+}
 /** After a material has been compiled with the stand-in: if its program now needs more texture units than the GPU has (a few
  *  heavily patched materials sit at the limit already), drop the stand-in for it. Returns how many were dropped. */
 const SAMPLERS = new Set([0x8B5E, 0x8B5F, 0x8B60, 0x8B62, 0x8DC1, 0x8DC4, 0x8DC5, 0x8DCA, 0x8DCB, 0x8DCC, 0x8DCF, 0x8DD2, 0x8DD3, 0x8DD4, 0x8DD7]);
@@ -266,8 +297,13 @@ export function poolStandIns(level, root) {
     for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
       if (!m || !m.isMeshStandardMaterial || _poolDone.has(m)) continue; _poolDone.add(m); n++;
       POOL.patched.push(m);
-      chainCompile(m, function (sh) {
+      chainCompile(m, function (sh, r) {
         if (this.userData.poolSkip) return;                     // see poolCheck: would run out of texture units
+        // [preload2] checked before the compile: the stand-in's one sampler must still fit (decided from the program
+        // parameters alone, so the same cache key always gets the same program)
+        { const max = (r && r.capabilities && r.capabilities.maxTextures) || 16, nm = [], est = samplerEstimate(sh, nm), skip = est + 1 > max;
+          sh.fragmentShader += `\n// poolEst ${est}${skip ? ' skip' : ''} ${nm.join(' ')}\n`;   // dev/preload_trace.mjs --audit reads it back from the compiled program
+          if (skip) return; }
         let fs = sh.fragmentShader.replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin);   // (atmos.js usually expanded it already)
         const GP = 'getPointLightInfo( pointLight, geometryPosition, directLight );';
         if (!fs.includes(GP) || !fs.includes('#include <lights_fragment_end>')) return;

@@ -38,6 +38,7 @@ try {
       if (n !== pr) { if (pr >= 0) { const nw = L.filter((x) => !P.seen.has(x)); P.progs.push([t, n - pr, dt, nw.map((x) => who(g, x)).join('|')]); } pr = n; if (L) P.seen = new Set(L); }
       requestAnimationFrame(loop);
     }; requestAnimationFrame(loop);
+    { const cw = console.warn.bind(console); P.warns = []; console.warn = (...a) => { try { const t = String(a[0]); if (/texture units/.test(t)) { const g = window.__game; P.warns.push([Math.round(performance.now()), g ? g.state : '-', g ? g.mapId : '-', t.slice(0, 80)]); } } catch (e) { /* */ } cw(...a); }; }
     { const ce = console.error.bind(console); P.errs = []; console.error = (...a) => { try { const g = window.__game; P.errs.push([Math.round(performance.now()), g ? g.state : '-', String(a[0]).replace(/\s+/g, ' ').slice(0, 90)]); } catch (e) { /* */ } ce(...a); }; }
     try { new PerformanceObserver((l) => { for (const e of l.getEntries()) P.long.push([e.startTime, e.duration]); }).observe({ type: 'longtask', buffered: true }); } catch (e) { /* */ }
   });
@@ -58,17 +59,26 @@ try {
   // ---------------------------------------------------------------- garage
   if (!SKIP.has('garage')) {
     const open = await p.evaluate(async () => {
-      const g = window.__game, M = g.menus, P = window.__perf, t = performance.now();
+      const g = window.__game, M = g.menus, P = window.__perf, t = performance.now(), before = new Set(g.renderer.gl.info.programs);
       const btn = [...document.querySelectorAll('.fm-list .fm-btn')].find((x) => /GARAGE/.test(x.textContent));
       if (btn) btn.click(); else M.push(() => M.garagePage());
       const tl = {}; const mark = (k, v) => { if (v && tl[k] === undefined) tl[k] = Math.round(performance.now() - t); };
       while (!(g.garageOn && g.model && g.garage && g.garage.ready)) { mark('showroom', g.showroomOn); mark('ready', g.garage && g.garage.ready); mark('model', g.model); mark('view', M.view === 'garage'); await new Promise((r) => setTimeout(r, 5)); if (performance.now() - t > 30000) break; }
+      const pre = g._gwStat || null, lc = (sc) => { const n = { point: 0, spot: 0, spotMap: 0, dir: 0 }; sc.traverseVisible((o) => { if (!o.isLight || !o.layers.test(g.camera.layers)) return; if (o.isPointLight) n.point++; else if (o.isSpotLight) { n.spot++; if (o.map) n.spotMap++; } else if (o.isDirectionalLight) n.dir++; }); return n; };
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-      const first = performance.now() - t;
+      const first = performance.now() - t, lightsAt = { prewarm: pre, open: g.garage ? lc(g.garage.scene) : null, night: g.carfx ? g.carfx.night : null, map: g.mapId };
       await new Promise((r) => setTimeout(r, 2500));
       const gaps = P.gaps.filter(([x]) => x > t && x < t + 2500).map(([, d]) => d);
       const pr = P.progs.filter(([x]) => x > t && x < t + 2500);
-      return { first: Math.round(first), hitch: Math.round(Math.max(0, ...gaps)), long: gaps.filter((d) => d > 50).length, tl, progs: pr.reduce((a, [, n]) => a + n, 0), nm: pr.map((x) => x[3]).join('|').slice(0, 300) };
+      // what the programs built at the opening differ in from an older program of the same material (cache-key fields)
+      const fresh = g.renderer.gl.info.programs.filter((x) => !before.has(x)), why = {}; let unmatched = 0;
+      for (const f of fresh) {
+        const twin = [...before].filter((o) => o.name === f.name && o.name); if (!twin.length) { unmatched++; continue; }
+        const a = String(f.cacheKey).split(','); let best = null;
+        for (const o of twin) { const b = String(o.cacheKey).split(','), d = []; for (let i = 0; i < Math.max(a.length, b.length); i++) if (a[i] !== b[i]) d.push(i + ':' + String(b[i]).slice(0, 14) + '>' + String(a[i]).slice(0, 14)); if (!best || d.length < best.length) best = d; }
+        const k = best.join(' '); why[k] = (why[k] || 0) + 1;
+      }
+      return { lightsAt, fresh: fresh.length, unmatched, why: Object.entries(why).sort((x, y) => y[1] - x[1]).slice(0, 6), first: Math.round(first), hitch: Math.round(Math.max(0, ...gaps)), long: gaps.filter((d) => d > 50).length, tl, progs: pr.reduce((a, [, n]) => a + n, 0), nm: pr.map((x) => x[3]).join('|').slice(0, 300) };
     });
     log('garageOpen', open);
     if (A.gkeys) log('gkeys', await p.evaluate((pat) => {   // --gkeys <material name>: how that material's programs differ after the garage opened
@@ -174,6 +184,22 @@ try {
         return { state: g.state, worst: Math.round(Math.max(0, ...gaps)), long: gaps.filter((d) => d > 50).length, progs: g.renderer.gl.info.programs.length - pr0, nm: P.progs.filter(([x]) => x > t).map((x) => x[3]).filter(Boolean).join('|').slice(0, 160) };
       });
       log('map_' + id, { load: r.load, ...d, results: res, warmPasses: await p.evaluate(() => window.__game._wpN ?? null) });
+      // --audit: texture units of every program built so far (MAX_TEXTURE_IMAGE_UNITS), and how the lamp-pool patch's
+      // pre-compile estimate (dress_kit.js samplerEstimate) compares with what the compiled programs really use
+      if (A.audit) log('audit_' + id, await p.evaluate(() => {
+        const R = window.__game.renderer.gl, max = R.capabilities.maxTextures, SAMP = new Set([0x8B5E, 0x8B5F, 0x8B60, 0x8B62, 0x8DC1, 0x8DC4, 0x8DC5, 0x8DCA, 0x8DCB, 0x8DCC, 0x8DCF, 0x8DD2, 0x8DD3, 0x8DD4, 0x8DD7]);
+        const count = (prog) => { let k = 0, pool = false; const walk = (seq) => { for (const u of seq) { if (u.seq) walk(u.seq); else if (SAMP.has(u.type)) { k += u.size || 1; if (u.id === 'tPool') pool = true; } } }; try { walk(prog.getUniforms().seq); } catch (e) { return null; } return { k, pool }; };
+        const hist = {}; let top = [];
+        for (const pr of R.info.programs) { const c = count(pr); if (!c) continue; hist[c.k] = (hist[c.k] || 0) + 1; if (c.k >= max - 1) top.push(pr.name + ':' + c.k + (c.pool ? '+pool' : '')); }
+        const gl = R.getContext(), diff = {}, skipped = [], under = []; let n = 0;
+        for (const pr of R.info.programs) {
+          let src = ''; try { const sh = gl.getAttachedShaders(pr.program) || []; for (const x of sh) if (gl.getShaderParameter(x, gl.SHADER_TYPE) === gl.FRAGMENT_SHADER) src = gl.getShaderSource(x) || ''; } catch (e) { continue; }
+          const m = /\/\/ poolEst (\d+)( skip)?( [^\n]*)?/.exec(src); if (!m) continue;
+          const c = count(pr); if (!c) continue; const est = +m[1], base = c.k - (c.pool ? 1 : 0), d = est - base; n++; diff[d] = (diff[d] || 0) + 1;
+          if (d < 0) { if (under.length < 2) { const real = []; const walk = (seq) => { for (const u of seq) { if (u.seq) walk(u.seq); else if (SAMP.has(u.type)) real.push(u.id); } }; walk(pr.getUniforms().seq); under.push(pr.name + ':' + est + '<' + base + ' est[' + (m[3] || '').trim() + '] real[' + real.join(' ') + ']'); } else under.push(pr.name + ':' + est + '<' + base); } if (m[2]) skipped.push(pr.name + ':' + base + (base + 1 <= max ? ' (would fit)' : ''));
+        }
+        return { max, hist, atLimit: [...new Set(top)].slice(0, 12), pooled: n, estMinusReal: diff, under: [...new Set(under)].slice(0, 8), skipped: [...new Set(skipped)].slice(0, 8) };
+      }));
       if (A.keys) log('keys_' + id, await p.evaluate((pat) => {   // --keys <pattern>: how the programs of one material differ (fields of the cache key)
         const L = window.__game.renderer.gl.info.programs.filter((x) => String(x.cacheKey).includes(pat)).map((x) => String(x.cacheKey).split(','));
         if (L.length < 2) return { n: L.length };
@@ -193,6 +219,7 @@ try {
   });
   log('requestsByState', net);
   log('errorsAt', await p.evaluate(() => window.__perf.errs.slice(0, 12)));
+  log('unitWarnings', await p.evaluate(() => { const W = window.__perf.warns, by = {}; for (const [, st, m] of W) by[m + '/' + st] = (by[m + '/' + st] || 0) + 1; return { n: W.length, by }; }));
   const pf = await p.evaluate(() => (window.__prefetch ? { stats: window.__prefetch.stats(), duringRace: window.__prefetch.duringRace } : null));
   if (pf) log('prefetchEnd', pf);
 } finally { await b.close(); fs.rmSync(prof, { recursive: true, force: true }); console.log('ERRORS', errs.length); for (const e of errs.slice(0, 10)) console.log(' ', e); }
