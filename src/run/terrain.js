@@ -599,12 +599,13 @@ export class Terrain {
       // lap, so the field has a single seam, and everything that varies along the course is periodic over the lap.
       const stn = [], last = tr.n - 1, lap = !!(tr.loop && tr.lapLength > 0);
       const iA = lap ? Math.round(tr.s0 / tr.ds) : 0, iB = lap ? Math.min(last, Math.round(tr.s1 / tr.ds)) : last;
-      for (let i = iA; i < iB; i += step) stn.push([tr.px[i], tr.pz[i], tr.py[i], tr.head[i], i * tr.ds, 0]);
-      stn.push([tr.px[iB], tr.pz[iB], tr.py[iB], tr.head[iB], iB * tr.ds, 0]);
+      const PY = tr.pyT || tr.py;   // [isl-tube] track.pyT: the height the ground is built round (a road that dives under it keeps the ground at grade)
+      for (let i = iA; i < iB; i += step) stn.push([tr.px[i], tr.pz[i], PY[i], tr.head[i], i * tr.ds, 0]);
+      stn.push([tr.px[iB], tr.pz[iB], PY[iB], tr.head[iB], iB * tr.ds, 0]);
       const gap = Math.hypot(tr.px[iA] - tr.px[iB], tr.pz[iA] - tr.pz[iB]);
       this.loop = lap ? tr.lapLength : (tr.closed || gap < Math.max(6, tr.ds * 3)) ? last * tr.ds + gap : 0;
       this.ends = null;
-      if (this.loop) { if (gap > 0.01) stn.push([tr.px[iA], tr.pz[iA], tr.py[iA], tr.head[iA], iB * tr.ds + gap, 0]); }
+      if (this.loop) { if (gap > 0.01) stn.push([tr.px[iA], tr.pz[iA], PY[iA], tr.head[iA], iB * tr.ds + gap, 0]); }
       else if (this.extendEnds) {
         const ext = this.margin * 2.2, dS = step * tr.ds, k = Math.min(last, Math.max(1, Math.round(30 / tr.ds)));
         const g0 = Math.max(-0.05, Math.min(0.05, (tr.py[k] - tr.py[0]) / (k * tr.ds))), g1 = Math.max(-0.05, Math.min(0.05, (tr.py[last] - tr.py[last - k]) / (k * tr.ds)));
@@ -655,7 +656,8 @@ export class Terrain {
       const s = i * pDs, v = (k) => tr.val(k, s);
       pData.set([v('w'), v('rim'), v('run'), v('river')], i * 4);
       pData.set([v('spires'), v('terrace'), v('mamp'), tr.val('riverT', s)], (pN + i) * 4);
-      pData.set([v('rough'), v('fly'), v('rw'), v('bore')], (2 * pN + i) * 4);   // [sak] bore: tunnel trench (TG_SIDE only)
+      const rwT = tr.rwT ? (() => { const [k, f] = tr._idx(s); return tr.rwT[k] + (tr.rwT[k + 1] - tr.rwT[k]) * f; })() : v('rw');   // [isl-tube] track.rwT: no road band in the ground over a tunnel
+      pData.set([v('rough'), v('fly'), rwT, v('bore')], (2 * pN + i) * 4);   // [sak] bore: tunnel trench (TG_SIDE only)
       pData.set([v('dropL'), v('dropR'), v('cliffW'), v('gap')], (3 * pN + i) * 4);   // [td]
     }
     const pTex = new THREE.DataTexture(pData, pN, 4, THREE.RGBAFormat, THREE.FloatType); pTex.needsUpdate = true;
@@ -777,12 +779,12 @@ export class Terrain {
     //         cuts its way through under the deck, and no hillside pokes up through a road or z-fights with it anywhere.
     if (B.roadCap) {
       const C = B.roadCap, slope = C.slope ?? 4, sh = C.shoulder ?? 1.6, reach = C.reach ?? 40, cap = new Float32Array(nx * nz).fill(1e9);
-      const rwA = tr.ch.rw, bkA = tr.ch.bank, step = cell * 0.5;
+      const rwA = tr.ch.rw, bkA = tr.ch.bank, step = cell * 0.5, PY = tr.pyT || tr.py;   // [isl-tube] (a tunnel under the ground caps nothing)
       for (let i = 0; i < tr.n - 1; i++) {
         const rw = rwA[i]; if (!(rw > 0)) continue;
         const sub = Math.max(1, Math.ceil(tr.ds / step)), bk = Math.abs(Math.tan(bkA ? bkA[i] : 0));
         for (let u = 0; u < sub; u++) {
-          const f = u / sub, x0 = tr.px[i] + (tr.px[i + 1] - tr.px[i]) * f, z0 = tr.pz[i] + (tr.pz[i + 1] - tr.pz[i]) * f, y0 = tr.py[i] + (tr.py[i + 1] - tr.py[i]) * f, h = tr.head[i];
+          const f = u / sub, x0 = tr.px[i] + (tr.px[i + 1] - tr.px[i]) * f, z0 = tr.pz[i] + (tr.pz[i + 1] - tr.pz[i]) * f, y0 = PY[i] + (PY[i + 1] - PY[i]) * f, h = tr.head[i];
           const nxv = Math.cos(h), nzv = -Math.sin(h), T = rw + sh + reach;
           for (let t = -T; t <= T; t += step) {
             const a = Math.abs(t), y = y0 - 0.3 - a * bk + (a <= rw ? 0 : a <= rw + sh ? (a - rw) * 0.2 : sh * 0.2 + (a - rw - sh) * slope);
@@ -802,7 +804,21 @@ export class Terrain {
       hRT.dispose(); hRT = hc; U.tH.value = hRT.texture; ct.dispose();
       this.roadCapped = true;
     }
-
+    // --- 2c''. [isl-tube] biome.terrainEdit(terrain, { tr, ox, oz, cell, nx, nz }) -> { i0, j0, w, h, data: Float32Array(w * h * 4) } or
+    //          null: a map's own ground work over a block of cells (i0, j0 its first cell), per cell (floor, cap, target, weight):
+    //          h = mix(clamp(h, floor, cap), target, weight) (Volcano Island: the tunnel's open cuts, the trough the glass tube lies in)
+    if (B.terrainEdit) {
+      const E = B.terrainEdit(this, { tr, ox, oz, cell, nx, nz });
+      if (E && E.w > 0 && E.h > 0) {
+        const et = new THREE.DataTexture(E.data, E.w, E.h, THREE.RGBAFormat, THREE.FloatType); et.needsUpdate = true;
+        const he = floatRT(nx, nz, { format: THREE.RedFormat });
+        pass(he, `uniform sampler2D tH, tE; uniform ivec2 uE0;
+          void main(){ ivec2 p = ivec2(gl_FragCoord.xy); float h = texelFetch(tH, p, 0).r; ivec2 q = p - uE0, sz = textureSize(tE, 0);
+            if (q.x >= 0 && q.y >= 0 && q.x < sz.x && q.y < sz.y) { vec4 e = texelFetch(tE, q, 0); h = mix(clamp(h, e.x, e.y), e.z, e.w); }
+            gl_FragColor = vec4(h, 0.0, 0.0, 1.0); }`, { tH: U.tH, tE: { value: et }, uE0: { value: new THREE.Vector2(E.i0, E.j0) } });
+        hRT.dispose(); hRT = he; U.tH.value = hRT.texture; et.dispose();
+      }
+    }
     // --- 2d. [tg] mip chain of the heights: far clipmap rings read an area average instead of point samples, so ledges
     //         soften with distance rather than turning into zig-zags (needs filterable float textures; skipped without)
     this.hMips = 0;
@@ -937,7 +953,7 @@ export class Terrain {
   // switchbacks of a climb) the ground between them is a slope instead of a step on the halfway line. 8 m grid.
   _roadSurface(tr, iA, iB, ox, oz, W, H) {
     const cell = 8, w = Math.ceil(W / cell) + 1, h = Math.ceil(H / cell) + 1, st = [];
-    const ys = []; for (let i = iA; i < iB; i += 3) { st.push(tr.px[i], tr.pz[i], tr.py[i]); ys.push(tr.py[i]); }
+    const PY = tr.pyT || tr.py, ys = []; for (let i = iA; i < iB; i += 3) { st.push(tr.px[i], tr.pz[i], PY[i]); ys.push(PY[i]); }   // [isl-tube]
     const ns = st.length / 3, ym = ys.sort((p, q) => p - q)[ys.length >> 1];   // base: the coast road (the median height)
     const B = 100, bins = new Map(), key = (bx, bz) => bx * 65536 + bz;
     for (let k = 0; k < ns; k++) { const kk = key(Math.floor(st[k * 3] / B), Math.floor(st[k * 3 + 1] / B)); if (!bins.has(kk)) bins.set(kk, []); bins.get(kk).push(k); }

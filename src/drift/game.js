@@ -1360,7 +1360,7 @@ export class Game {
       const far = C.mode === 'far', dist = (far ? 9.5 : 5.7) + sp * 0.022 + C.pull, hgt = (far ? 4.1 : 2.05) + Math.abs(slip) * (far ? 0.3 : 0.22);   // [lead] a little higher on both chase views
       _v.set(v.x - Math.sin(C.yaw) * dist, 0, v.z - Math.cos(C.yaw) * dist);
       const ex = fence(_v, 0.6); C.lift = damp(C.lift || 0, Math.min(1.1, ex * 0.45), 6, dt);       // squeezed against a barrier: rise a little instead
-      { const gy = terrain ? terrain.height(_v.x, _v.z) : -1e9, want = Math.max(C.hy + hgt + C.lift, gy + 0.5); C.cy = C.cy == null || !Number.isFinite(C.cy) ? want : damp(C.cy, want, 6, dt); _v.y = Math.max(C.cy, gy + 0.2); }   // [isl5] the camera's clearance over the ground eases instead of stepping with every bump under it
+      { const gy = terrain ? (road && road.opts.camGround ? road.opts.camGround(_v.x, _v.z, terrain) : terrain.height(_v.x, _v.z)) : -1e9, want = Math.max(C.hy + hgt + C.lift, gy + 0.5); C.cy = C.cy == null || !Number.isFinite(C.cy) ? want : damp(C.cy, want, 6, dt); _v.y = Math.max(C.cy, gy + 0.2); }   // [isl5] the camera's clearance over the ground eases instead of stepping with every bump under it   // [isl-tube] road.opts.camGround: a map's own ground for the camera (under a tunnel roof it is the road, not the hill over it)
       cam.position.set(_v.x + sx, _v.y + sy, _v.z);
       const cr = Math.cos(C.yaw), sn = Math.sin(C.yaw); cam.up.set(-cr * Math.sin(C.roll + sr), Math.cos(C.roll + sr), sn * Math.sin(C.roll + sr));
       // look just ahead of the car along the camera line, leaning toward where the nose points as the angle grows

@@ -32,6 +32,10 @@ export const ATMOS = {
     uAtFarC: { value: new THREE.Vector4(0.5, 0.5, 0.001, 0.003) },  // near box centre (far-map uv), lamp map texel (uv), lamp depth bias
     tAtLamp: { value: null }, uAtLampMat: { value: new THREE.Matrix4() },
     uAtLamp: { value: new THREE.Vector4(0, 0, 0, 0) },       // world position of the point light whose shadow tAtLamp holds, strength (0 = off)
+    // [isl-tube] under the sea (Volcano Island's glass tube): x on 0..1, y sea level, z time (s), w caustic strength. The tube the
+    // camera is in (uAtUWa: a point on its axis, its radius; uAtUWd: the axis direction) is air: only the part of a view ray
+    // beyond its glass is water. Off (x = 0) everywhere else.
+    uAtUW: { value: new THREE.Vector4(0, 0, 0, 0) }, uAtUWa: { value: new THREE.Vector4(0, -1e5, 0, 1) }, uAtUWd: { value: new THREE.Vector4(0, 0, 1, 0) },   // uAtUWd.w: the depth the sun's own colour is set for (the map dims and tints the sun to it; deeper is darker from there)
   },
 };
 
@@ -39,6 +43,27 @@ export const ATMOS = {
 export const ATMOS_GLSL = /* glsl */`
   uniform vec3 uAtSunDir; uniform vec3 uAtSunCol; uniform vec3 uAtFogCol;
   uniform vec4 uAtFog; uniform vec4 uAtFog2; uniform vec4 uAtMist; uniform vec3 uAtMistCol; uniform vec4 uAtBand; uniform vec4 uAtBand2; uniform vec4 uAtBandW; uniform sampler2D tAtSky; uniform vec4 uAtSky; uniform vec2 uAtSkyFar; uniform sampler2D tAtShadow; uniform vec4 uAtMap; uniform vec4 uAtShadow;
+  uniform vec4 uAtUW, uAtUWa, uAtUWd;
+  // [isl-tube] metres of a view ray from the camera that run inside the tube (an infinite cylinder round its axis at the camera)
+  float atUWAir(vec3 cam, vec3 rd) {
+    vec3 o = cam - uAtUWa.xyz, a = uAtUWd.xyz; vec3 oc = o - a * dot(o, a), dc = rd - a * dot(rd, a);
+    float A = max(dot(dc, dc), 1e-5), B = dot(oc, dc), C = dot(oc, oc) - uAtUWa.w * uAtUWa.w;
+    if (C > 0.0) return 0.0;
+    return (-B + sqrt(max(B * B - A * C, 0.0))) / A;
+  }
+  // [isl-tube] sunlight under water: absorbed on its way down (red first), and focused into moving caustic nets by the waves
+  float atCaus(vec2 p, float t) {
+    vec2 i = p; float c = 1.0;
+    for (int n = 0; n < 4; n++) { float tt = t * (1.0 - 3.5 / float(n + 1)); i = p + vec2(cos(tt - i.x) + sin(tt + i.y), sin(tt - i.y) + cos(tt + i.x)); c += 1.0 / length(vec2(p.x / (sin(i.x + tt) / 0.005), p.y / (cos(i.y + tt) / 0.005))); }
+    c = 1.17 - pow(c / 4.0, 1.4); return pow(abs(c), 7.0);
+  }
+  vec3 atUWSun(vec3 wp) {
+    if (uAtUW.x <= 0.0 || wp.y > uAtUW.y) return vec3(1.0);
+    float d = uAtUW.y - wp.y; vec2 q = wp.xz + uAtSunDir.xz / max(uAtSunDir.y, 0.2) * d;
+    float cs = atCaus(mod(q * 1.45, 6.2831853) - 250.0, uAtUW.z * 0.55) * 0.6 + atCaus(mod(q * 0.8 + 1.7, 6.2831853) - 250.0, uAtUW.z * 0.4 + 3.0) * 0.4;
+    vec3 att = exp(-vec3(0.25, 0.055, 0.035) * (d - uAtUWd.w) / max(uAtSunDir.y, 0.35));
+    return mix(vec3(1.0), att * (0.62 + cs * uAtUW.w * smoothstep(18.0, 3.0, d)), uAtUW.x);
+  }
   float atSunVis(vec3 wp) {
     if (uAtShadow.x < 0.5) return 1.0;
     vec2 uv = (wp.xz - uAtMap.xy) * uAtMap.zw;
@@ -92,6 +117,11 @@ export const ATMOS_GLSL = /* glsl */`
       vec3 sk = pow(textureLod(tAtSky, puv, 0.0).rgb, vec3(2.2)) * 1.6 * uAtSky.w;
       c = mix(c, sk, uAtSky.x * smoothstep(0.15, 0.8, f));
     }
+    if (uAtUW.x > 0.0 && wp.y < uAtUW.y + 0.05) {   // [isl-tube] water beyond the tube's glass: blue-green, brighter looking up toward the light
+      float wl = max(dist - atUWAir(cam, rd), 0.0), fw = 1.0 - exp(-wl * 0.034);
+      vec3 wc = mix(vec3(0.004, 0.028, 0.04), vec3(0.03, 0.17, 0.2), smoothstep(-0.55, 0.75, rd.y)) * (0.55 + 0.45 * smoothstep(-30.0, -2.0, wp.y - uAtUW.y));
+      c = mix(c, wc, uAtUW.x); f = mix(f, fw, uAtUW.x);
+    }
     return vec4(c, f);
   }
 `;
@@ -126,7 +156,7 @@ const ATMOS_SHADOW_GLSL = /* glsl */`
 `;
 const LIGHTS = THREE.ShaderChunk.lights_fragment_begin.replace(
   'getDirectionalLightInfo( directionalLight, directLight );',
-  'getDirectionalLightInfo( directionalLight, directLight );\n\t\tdirectLight.color *= atVis;'
+  'getDirectionalLightInfo( directionalLight, directLight );\n\t\tdirectLight.color *= atVis * atUWSun(vAtW);'
 ).replace(
   'getPointLightInfo( pointLight, geometryPosition, directLight );',
   'getPointLightInfo( pointLight, geometryPosition, directLight );\n\t\tdirectLight.color *= atLampVis( pointLight.position, vAtW );'

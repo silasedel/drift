@@ -13,7 +13,7 @@ export function overpassSpans(level) {
   const tr = level.track, road = level.road, T = level.terrain, out = [];
   if (!tr || !road || !T) return (level._ovp = out);
   const ds = tr.ds, ia = road.loop ? road.ia : 0, ib = road.loop ? road.ib : road.n - 1;
-  const skip = (tr.tags || []).filter((g) => g.tag === 'bridge' || g.tag === 'bridge2');
+  const skip = (tr.tags || []).filter((g) => g.tag === 'bridge' || g.tag === 'bridge2' || g.tag === 'tube' || g.tag === 'tubeglass');   // [isl-tube] the glass tube is not an overpass
   const holes = road.holes || [];
   const fl = new Uint8Array(road.n), q = {};
   for (let i = ia; i <= ib; i++) {

@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { sculptJump } from './island_jump.js';   // [isl4] Volcano Island's fissure jump
 import { sculptSteps } from './sakura_extras.js';   // [gapB] Sakura Pass: the drops on and off the dam
 import { sculptChasm } from './island_chasm.js';   // [isl5] and the chasm on the final straight
+import { sculptTube, tubeTerrain } from './island_tube.js';   // [isl-tube] the glass tube under the bay
 import { sculptBridgeJump, bridgeJumpRail } from './city_jump.js';   // [cjump] Night City's broken joint on the viaduct
 import { defineKarst } from './maps_karst.js';   // [karst] Karst Peaks (Zhangjiajie pillars): its own module
 import { RING_MAP } from './maps_ring.js';   // [ring2] THE RING
@@ -307,6 +308,7 @@ MAPS.city = {
 // [isl2] the open edges: both sides of the pier deck ('bridge' tag) and the sea side of the cliff-top run ('rim'); rails elsewhere
 const islandRail = (side, s, fall, tr) => {
   if (!tr) return 'rail'; const w = tr.wrap(s);
+  if (tr.tube && w > tr.tube.s0 - 1 && w < tr.tube.s1 + 1) return 'hide';   // [isl-tube] the cut walls, the boxes and the parapets are the edge (island_tube.js wallLine)
   if (tr.tags.some((g) => (g.tag === 'bridge' || g.tag === 'bridge2' || g.tag === 'chasm') && w > g.s0 - 4 && w < g.s1 + 4)) return 'open';   // [isl5] chasm: no rails either side of the split   // [isl4] bridge2: the Old Trestle
   if (side < 0 && tr.tags.some((g) => g.tag === 'ledge' && w > g.s0 + 3 && w < g.s1 - 3)) return 'open';   // [isl4] the narrow ledges: nothing between the road and the drop to the sea
   // [isl4] the cliff-top run keeps its guardrail all the way (it was open there: a rail that stopped and started again on the way up)
@@ -322,13 +324,13 @@ MAPS.island = {
   respawnOff: { far: 16, time: 1.4 },   // [isl2] off the cliff-top run: fade and back on the course (game.js watchOffTrack)
   waterFall: { below: 3.2, where: islandInTag(['bridge', 'bridge2', 'ledge', 'chasm'], 30) },   // [isl4] off the trestle and the ledges too   // [isl2] off the jetty deck (3.4 m above the sea): splash, sink, back where you fell
   env: { ...MAPS.valley.env }, biome: { ...MAPS.valley.biome, warp: 0.03, wallRough: 2, terraceH: 0, mtnAmp: 80, rimFar: 9, riverDepth: 5, sea: { level: 0.9, glitter: { amp: 0.6, spark: 0.3, rough: 0.3 } }, sinkEdge: { floor: -30, w: 200 }, water: { shallow: 0x22bdb2, deep: 0x0b5288, foam: 0xf4f8f8, flow: 0.4, bed: 0x6a6052, surf: 0.85, reflSat: 0.9, reflTint: [0.78, 0.92, 1.06] },
-    volcano: { h: 470, clear: 34, crater: 0.085, craterDepth: 48, gully: 14, profile: 1.8, dem: 'volcano_dem.bin', footM: 4300, turn: 200, craterPx: [8, 60], smoothRoad: 1, shift: [-10, -115] }, tree: { thresh: 0.28, slopeMax: 0.62, line: 150 }, roadCap: { slope: 4, shoulder: 1.6, reach: 40 } },   // [isl5] roadCap: no ground above any leg of the road (terrain.js)   // [isl] the stratovolcano is part of the baked terrain (src/run/terrain.js); [isl2] smoothRoad: the ground between legs at different heights is one smooth surface
+    volcano: { h: 470, clear: 34, crater: 0.085, craterDepth: 48, gully: 14, profile: 1.8, dem: 'volcano_dem.bin', footM: 4300, turn: 200, craterPx: [8, 60], smoothRoad: 1, shift: [-10, -115] }, tree: { thresh: 0.28, slopeMax: 0.62, line: 150 }, roadCap: { slope: 4, shoulder: 1.6, reach: 40 }, terrainEdit: tubeTerrain },   // [isl-tube] terrainEdit: the tube's cuts and trough   // [isl5] roadCap: no ground above any leg of the road (terrain.js)   // [isl] the stratovolcano is part of the baked terrain (src/run/terrain.js); [isl2] smoothRoad: the ground between legs at different heights is one smooth surface
   terrain: { ...terrain, fieldR: 800 }, shadowExtent: 75, riverSide: -1,   // a wide path field: the drop to the sea carries on to the edge of the map
   road: { barrier: 'guardrail', railOffset: 1.0, shoulder: 'sand', centre: 'double', lineColor: 0xe8c860, kerbs: false, startOffset: 60, cornerMaxR: 230, tex: { asphalt: 'asphalt_worn', rail: 'metal_rail', concrete: 'concrete' },
     detail: 1,   // [gapB] anti-tiled asphalt with macro wear: resurfaced runs, wheel paths, cracks, dust and ash on the climb (road.js)
     railMode: islandRail, railTidy: { minRun: 30, fillGap: 14, end: 6, drop: true }, fallOff: true,   // [isl5] railTidy.drop: no rail stubs (runs under 30 m go), short gaps closed
     lip: { h: 0.1, w: 0.42, at: 0.1 } },   // [isl4] lip: a 10 cm rounded concrete lip along the paved edges (road.js buildLip, game.js edgeLip)
-  track: { post: (tr) => { sculptJump(tr); sculptChasm(tr); }, stats: { km: 4.9, corners: 30 }, loop: true, ds: 2, smooth: 11, overlap: 160, start: { x: 0, z: 0, y: 9, heading: 90 }, riverSide: -1, defaults: { w: 16, rw: 4.6, rim: 22, run: 6000, river: 0, mamp: 0.15, rough: 0.2, meander: 0, terrace: 0, dropL: 9.5, cliffW: 14 },
+  track: { post: (tr) => { sculptJump(tr); sculptChasm(tr); sculptTube(tr); }, stats: { km: 5.1, corners: 30 }, loop: true, ds: 2, smooth: 11, overlap: 160, start: { x: 0, z: 0, y: 9, heading: 90 }, riverSide: -1, defaults: { w: 16, rw: 4.6, rim: 22, run: 6000, river: 0, mamp: 0.15, rough: 0.2, meander: 0, terrace: 0, dropL: 9.5, cliffW: 14 },   // [isl-tube] 5.1 km with the glass tube
     // EXTREME: a closed lap, clockwise, 12.4 m of road between guardrails (15.5 m through the hairpins). The two straights marked
     // fit are sized by the engine.
     segs: course([
@@ -343,11 +345,14 @@ MAPS.island = {
       S(100, { tag: 'bridge' }),
       A(40, -90, { g: 3, gap: 0, dropR: 0, dropL: 9.5 }),                             // 8 Quay: left back onto the coast road
       S(70, { g: 4, rw: 3.5, tag: 'ledge', dropL: 11, cliffW: 5 }),                                              // [isl4] THE QUAY LEDGE: 7 m of road on the cliff edge, no rail
-      A(150, 45, { g: 0, cliffW: 36, dropL: 7, rw: 4.6 }),                                           // 9 Black Sand: sweeper onto the beach
-      S(20), A(70, -40, { tag: 'bridge2', gap: 1, dropL: 12, dropR: 12, cliffW: 14, rw: 3.0 }), A(60, 80, { tag: 'bridge2' }), A(70, -40, { tag: 'bridge2' }),   // [isl4] round 3: 6 m between the curbs   // [isl4] THE OLD TRESTLE: off the beach, an S out across the bay on timber, no rails (island_trestle.js)
-      S(20, { gap: 0, dropR: 0, cliffW: 14, dropL: 9.5, rw: 4.6 }),
-      A(110, 45),                                                                     // 10 Reef: right along the south shore
-      S(40),
+      A(150, 15, { g: 0, cliffW: 36, dropL: 7, rw: 4.6 }), A(150, 30, { g: -9.5, tag: 'tube', rw: 3.8 }),   // 9 Black Sand: sweeper onto the beach, [isl-tube] and down into the cut
+      // [isl-tube] THE GLASS TUBE (replaces the Old Trestle): an immersed road tunnel. Down a walled cut at 9.5 %, a cut-and-cover box under
+      // the beach and a rock berm, then a curved glass tube on the sea floor 7 m down that swings out into the open bay in a long right
+      // (R60, 170 deg) and back to the headland; up a covered box and a cut on the far side (island_tube.js). Open water round the
+      // glass: gap 1, the sea floor 18 m under the ground line (the tube's own trough is cut into it: terrainEdit)
+      A(50, -60, { tag: 'tube', dropR: 9.5 }), S(40, { tag: 'tube' }),
+      S(62.3, { g: 0, tag: 'tubeglass', gap: 1, dropL: 18, dropR: 18, cliffW: 14 }), A(60, 170, { tag: 'tubeglass' }), S(15, { tag: 'tubeglass' }), A(50, -10, { tag: 'tubeglass' }),
+      A(50, -100, { g: 9.5, tag: 'tube', gap: 0, dropL: 9.5, dropR: 0, cliffW: 14 }), A(70, 45, { tag: 'tube' }), S(24.4, { tag: 'tube', rw: 4.6 }),   // 10 Reef: up the far cut onto the headland
       // --- the Fumarole Climb: up the flank round a sea inlet (on the left), along its cliff top, back down
       A(38, 90, { g: 7.6, dropL: 14 }), S(20, { dropL: 0 }), A(33, 90),            // 11-12 Ascent: two rights up the flank
       S(33), A(22, 270), S(67), A(25, -90),                                           // 13 [isl5] THE SPIRAL: a 270 deg right loop that climbs over its own approach on a concrete overpass, then a left out of it
@@ -379,7 +384,7 @@ MAPS.island = {
       S(30), S(96, { tag: 'chasm', rw: 6.6 }), S(10, { rw: 4.6 }), A(320, -8, { bank: 0.025 }), A(320, 8, { bank: 0 }),   // [isl5] round 5: wider, the lanes shoved outward; then a last gentle, banked S before the line   // 28 [isl5] THE CHASM: the road torn open down the middle over a pool of lava, two 4-5 m lanes either side, no rails (island_chasm.js)
       S(200, { fit: true }),
     ]) },
-  targets: { bronze: 5000, silver: 10500, gold: 22000 },   // [isl2] per lap: the old lap's targets x1.3, the ratio of `driftrig.mjs targets` new/old (rig suggests 2000/3000/6000 vs 1500/2500/4500 before; 14/20 rig runs finish, 18/20 before)
+  targets: { bronze: 5200, silver: 10900, gold: 22800 },   // [isl-tube] x1.036 for the 176 m longer lap (the tube)   // [isl2] per lap: the old lap's targets x1.3, the ratio of `driftrig.mjs targets` new/old (rig suggests 2000/3000/6000 vs 1500/2500/4500 before; 14/20 rig runs finish, 18/20 before)
 };
 // ---------------------------------------------------------------- [td] medium 2: a shore road at sunset
 const COAST_PRE = [S(50), A(140, 28), S(36)], COAST_POST = [S(130), A(140, -30), S(70)];
