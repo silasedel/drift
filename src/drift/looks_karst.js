@@ -8,8 +8,10 @@ export function karstLook(LOOKS, sun) {
   LOOKS.karst = { ...base, skyPhoto: 'harbor', sunDir: sun(-35, 38), panoYaw: 0, panoLift: 0, panoSat: 0.8, panoGain: 1.0, panoDrift: 0.00025,
     cloudOver: 0.45, cloudOverScale: 0.9, cloudOverSpeed: 0.003, skyCloudLit: 0xe8ecec, skyCloudDark: 0x8a9496, sunDisc: 0, sunGlow: 0.5,
     sunIntensity: 2.4, sunColor: 0xfff2e0, ambient: 1.25, hemiSky: 0xbcc8cc, hemiGround: 0x44543a, envIntensity: 0.85, envTint: [0.95, 1.0, 1.02], envSat: 0.55,
-    fogColor: 0xbfc9c8, fogSun: 0xe6e4da, fogDensity: 0.00042, fogFalloff: 0.0032, fogUniform: 0.00030, fogSunAmt: 0.5, fogSunPow: 4, fogMax: 0.975,
-    mist: 0.02, mistFall: 0.014, mistBase: -150, mistMax: 0.99, mistColor: 0xdfe5e3,
+    // [karstv9] the far layers read as white cut-outs (the user: "too white, an unrealistic amount"): fog and mist a little darker
+    // and greener (0xbfc9c8 / 0xdfe5e3 before), the fog never quite opaque (0.95: the far ranges keep a trace of their own color)
+    fogColor: 0xb4bfbb, fogSun: 0xe2e0d6, fogDensity: 0.00042, fogFalloff: 0.0032, fogUniform: 0.00030, fogSunAmt: 0.5, fogSunPow: 4, fogMax: 0.95,
+    mist: 0.02, mistFall: 0.014, mistBase: -150, mistMax: 0.99, mistColor: 0xc9d2ce,
     // [karst] cloud banks lying between the pillars at two heights (atmos.js bands; absolute altitudes): a thick soft layer
     // through the middle of the columns, a thin broken one just under the bridges, both drifting
     bands: [[0.0016, 226, 42, 1.0], [0.0008, 350, 40, 1.0]], bandScale: 0.0024, bandWarp: 44,   // [karstv2] the bands heave +-44 m over the land (no flat cloud floor); [karstv7] the lower one at 226 +- 42 m (was 262 +- 56: the roads on the lower ledges ran in its core and the mountains by them went flat)
