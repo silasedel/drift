@@ -98,6 +98,15 @@ grip never lifts a wheel); soil plowing and trips are not capped. Past `atan(tra
 rigid box (its mass and inertia, eight corners on the ground with sliding friction) that tumbles and comes to rest; still
 for 1 s (6 s at most) the game puts it back on the course (`respawn.js`). Check with `node dev/offroad.mjs`.
 
+**Height and pitch** (`game.js axleAir`, terrain maps without a jump model of their own): the body on its two axles, the
+height under its center of mass and its pitch (with the pitch inertia of a box of the car's length), under gravity, each
+axle held out of the ground by a contact that can only push. Over a crest the ground falls away under an axle faster than
+gravity can follow and the tires go light or leave it; off a ledge the front axle goes first and the body pivots nose-down
+about the rear axle under its own weight, then flies at the pitch rate it left with and lands on the axle that meets the
+ground first (or, past ~57 deg off the ground, on its nose or tail, and goes over). An axle in the air has no grip. Check in
+the built game with `dev/ledgecheck.mjs` (ledges, `--bumps` for off-road crests; a frame sequence per run) and
+`dev/roadair.mjs` (normal laps: the axles stay on the road).
+
 ## Ratings
 
 The garage bars are **speed, accel, control, drift and braking**, each from 0.5 to 9.8, read from the `STATS` table in

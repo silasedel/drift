@@ -343,8 +343,30 @@ export function modSpec(car, installed, stock, I, tv = null) {
 }
 
 // ---------------------------------------------------------------------------------------------------- parts -> sound
+// [exhaust] the exhaust level and what it does to the voice. The level is read by exhaustOf() from the build's `exhaust`
+// (a level name, or the id of the part fitted in the exhaust slot), so the mod shop's storage / part ids can change
+// without touching the sound: wire a new part by giving it fx.exhaust ('catback' | 'ti' | 'straight') or an id below.
+//   gain dB, raw 0..1 (rasp: upper-mid EQ, the saturation layer), crackle / pops x (overrun crackle, shift bangs),
+//   deep (cat-back: a fuller low end), ring (titanium: a thin-wall metallic ring), edge (straight pipe: hard
+//   saturation that grows with the revs, overrun backfires)
+export const EXHAUST = {
+  stock: null,
+  catback: { gain: 2.5, raw: 0.3, crackle: 1.3, pops: 1.15, deep: 1 },
+  ti: { gain: 4, raw: 0.6, crackle: 1.5, pops: 1.3, ring: 1 },
+  straight: { gain: 4, raw: 1, crackle: 2.2, pops: 1.6, edge: 1 },
+};
+const EXH_ID = { stock: 'stock', catback: 'catback', straight: 'straight', ti: 'ti', titanium: 'ti', tiCatback: 'ti', ticatback: 'ti', catbackTi: 'ti', tiback: 'ti', straightpipe: 'straight', straightPipe: 'straight' };
+/** the exhaust level of a build: 'stock' | 'catback' | 'ti' | 'straight' (installed: the build's slot -> part map) */
+export function exhaustOf(installed) {
+  const v = installed && installed.exhaust; if (!v) return 'stock';
+  const p = PART[v], fx = p && p.fx;
+  if (fx && EXHAUST[fx.exhaust] !== undefined) return fx.exhaust;
+  if (EXH_ID[v]) return EXH_ID[v];
+  const n = p ? p.name + ' ' + p.id : String(v);   // an unknown exhaust part: read its name
+  return /straight|open|decat/i.test(n) ? 'straight' : /titan|\bti\b/i.test(n) ? 'ti' : p && p.slot === 'exhaust' ? 'catback' : 'stock';
+}
 /** audio.js setCar({ mod }): { gain dB, raw 0..1, crackle x, pops x, intake x, lope x, turbo {..} | turboK {..}, sc [ratio, level], scK,
- *  induction 'sc' | 'turbo', blower 'screw' | 'centri' } */
+ *  induction 'sc' | 'turbo', blower 'screw' | 'centri', exhaust level, deep / ring / edge 0..1, popClass } */
 export function voiceMod(installed) {
   const out = { gain: 0, raw: 0, crackle: 1, pops: 1, intake: 1, lope: 1 };
   let any = false;
@@ -356,10 +378,24 @@ export function voiceMod(installed) {
     const fx = PART[id] && PART[id].fx, sn = fx && fx.snd;
     if (fx && (fx.kit === 'sc' || (sn && (sn.sc || sn.scK)))) { out.induction = 'sc'; out.blower = fx.blower || (sn && sn.blower) || out.blower || 'screw'; any = true; }
     else if (fx && (fx.kit === 'small' || fx.kit === 'large' || fx.turbo || (sn && (sn.turbo || sn.turboK))) && out.induction !== 'sc') { out.induction = 'turbo'; any = true; }
+    if (PART[id] && PART[id].slot === 'exhaust') { any = true; continue; }   // [exhaust] the level's voice (EXHAUST), below
     const s = PART[id] && PART[id].fx.snd; if (!s) continue; any = true;
     out.gain += s.gain || 0; out.raw = Math.max(out.raw, s.raw || 0); out.crackle *= s.crackle || 1; out.pops *= s.pops || 1; out.intake *= s.intake || 1; out.lope *= s.lope || 1;
     if (s.turbo) out.turbo = s.turbo; if (s.turboK) out.turboK = s.turboK; if (s.sc) out.sc = s.sc; if (s.scK) out.scK = s.scK;
   }
+  // [exhaust] the exhaust level's voice (a stock exhaust adds nothing)
+  const ex = exhaustOf(installed), X = EXHAUST[ex];
+  if (X) { out.exhaust = ex; out.gain += X.gain; out.raw = Math.max(out.raw, X.raw); out.crackle *= X.crackle; out.pops *= X.pops; out.deep = X.deep || 0; out.ring = X.ring || 0; out.edge = X.edge || 0; any = true; }
+  // [pops] the build's pop class (audio.js POP_POLICY): a straight pipe or a part marked fx.popClass 'race' (a race ECU,
+  // anti-lag) crackles and bangs on the overrun; an ECU tune, a cat-back or titanium system pops now and then on a hard
+  // lift. Nothing fitted: the car's own (factory) class.
+  const RANK = { stock: 1, burble: 2, tuned: 3, race: 4 }; let pc = X ? (ex === 'straight' ? 'race' : 'tuned') : null;
+  for (const id of Object.values(installed || {})) {
+    const P = PART[id], f = P && P.fx; if (!f) continue;
+    const c = f.popClass || (P.slot === 'ecu' && f.snd && f.snd.pops ? 'tuned' : null);
+    if (c && (!pc || RANK[c] > RANK[pc])) pc = c;
+  }
+  if (pc) { out.popClass = pc; any = true; }
   return any ? out : null;
 }
 /** carmods.js: what to show on the car */

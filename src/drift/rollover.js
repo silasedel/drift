@@ -86,17 +86,18 @@ function trip(R, v, groundAt, Ip, h) {
 }
 
 // ---- the tumble: a rigid box under gravity on the ground
-function startTumble(R, v) {
+// o (a landing gone wrong, game.js axleAir): { pitch (rad, + nose up), pw (pitch rate), vy (vertical speed), y (the body's base height) }
+export function startTumble(R, v, o = {}) {
   const S = v.S, h = S.cgH ?? 0.47, sh = Math.sin(v.h), ch = Math.cos(v.h);
   let f = [sh, 0, ch], up = [0, 1, 0], r = [-ch, 0, sh];
-  const pitch = Math.atan(v.slopeF || 0); { const c = Math.cos(pitch), s = Math.sin(pitch); const f2 = add(scale(f, c), scale(up, s)); up = add(scale(up, c), scale(f, -s)); f = f2; }
+  const pitch = o.pitch ?? Math.atan(v.slopeF || 0); { const c = Math.cos(pitch), s = Math.sin(pitch); const f2 = add(scale(f, c), scale(up, s)); up = add(scale(up, c), scale(f, -s)); f = f2; }
   const roll = -(R.bg || 0) + R.phi; { const c = Math.cos(roll), s = Math.sin(roll); const u2 = add(scale(up, c), scale(r, s)); r = add(scale(r, c), scale(up, -s)); up = u2; }
   // the center of mass: above the pivot line's middle by its arm, or simply h along the body's up from the ground
   const y0 = (v.groundY ?? v.y ?? 0);
-  const c = [v.x, y0 + h * Math.cos(R.phi) + (S.track / 2) * Math.abs(Math.sin(R.phi)), v.z];
-  const w = add(scale(f, R.w + (-(R.bgd || 0))), [0, v.r || 0, 0]);
+  const c = [v.x, (o.y ?? y0) + h * Math.cos(R.phi) + (S.track / 2) * Math.abs(Math.sin(R.phi)), v.z];
+  const w = add(add(scale(f, R.w + (-(R.bgd || 0))), [0, v.r || 0, 0]), scale(r, o.pw ?? 0));   // (pitch rate about the right axis: + nose up)
   const m = S.mass, L = S.length || 4.4, W = S.width || 1.8, Hb = ROOF - FLOOR;
-  R.tumble = { c, vel: [v.vx, 0, v.vz], w, M: [f, up, r], m, I: [m * (W * W + Hb * Hb) / 12, v.Iz || m * (L * L + W * W) / 12, m * (L * L + Hb * Hb) / 12],
+  R.tumble = { c, vel: [v.vx, o.vy ?? 0, v.vz], w, M: [f, up, r], m, I: [m * (W * W + Hb * Hb) / 12, v.Iz || m * (L * L + W * W) / 12, m * (L * L + Hb * Hb) / 12],
     ext: [L / 2, -(h - FLOOR), ROOF - h, W / 2], still: 0, t: 0, k: m * G / (4 * 0.025) };
   R.rolled = true;
 }

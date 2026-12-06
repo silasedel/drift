@@ -22,10 +22,10 @@ const r2 = (x) => +x.toFixed(2), r1 = (x) => +x.toFixed(1), r4 = (x) => +x.toFix
 
 // ---------------------------------------------------------------- render
 export const opts = { linear: false, samples: false };   // samples: true = render with the recorded audio   // linear: bypass the master dynamics to read pre-master levels
-export async function render(dur, { car = CARS.i4, vol = null, drive = null, reps = 1, linear = opts.linear, map = null, samples = opts.samples } = {}) {
+export async function render(dur, { car = CARS.i4, vol = null, drive = null, reps = 1, linear = opts.linear, map = null, samples = opts.samples, cls = DriftAudio } = {}) {   // [pops] cls: another DriftAudio build (a before / after comparison)
   const frames = Math.ceil(dur * SR / STEP) * STEP;
   const ctx = new OfflineAudioContext(2, frames, SR);
-  const audio = new DriftAudio({ context: ctx, samples });
+  const audio = new cls({ context: ctx, samples });
   audio.init(); audio.setCar(car); if (map) audio.setMap(map); if (vol) audio.setVolumes(vol);
   if (samples) for (let i = 0; i < 3; i++) { await audio.whenLoaded(); await new Promise((r) => setTimeout(r, 0)); }   // recordings decoded and attached
   if (linear) { audio.comp.ratio.value = 1; audio.limiter.ratio.value = 1; }
