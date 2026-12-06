@@ -1061,7 +1061,7 @@ export class Game {
       R.holeT = (R.holeT || 0) + dt; this.fade = Math.max(this.fade, Math.min(1, R.holeT / 0.45));
       if (R.holeT > 0.5) {   // into the crack: back on the approach, rolling, for another go
         R.holeT = 0; this.respawnToTrack(hole.sR - 6);
-        const p = road.pose(hole.sR - 14, 0, {}); v.reset(p.x, p.z, p.h, 20);   // [isl4] rolling at 72 km/h: the run-up to the wider crack must still reach clearing speed
+        const p = road.pose(hole.sR - 14, 0, {}); v.reset(p.x, p.z, p.h, hole.roll ?? 20);   // [ring2] hole.roll: the speed it is put back at (THE RING's bite: stopped)   // [isl4] rolling at 72 km/h: the run-up to the wider crack must still reach clearing speed
         v.hintS = p.s; v.y = road.surface(p.x, p.z, p.s, _S).y; A.live = false; this.cam.init = false;
         R.lastOnU = p.s + (road.loop ? road.lapLength * (R.cross || 0) : 0);   // [respawn] the run-up is the car's new on-course point
       }
@@ -1102,7 +1102,7 @@ export class Game {
   // [isl5] the chasm's hole at (s, t), its band widened by pad metres; null elsewhere
   inPit(s, t, pad = 0) {
     const road = this.level.road; if (!road || !road.holes) return null; const w = this.level.track.wrap(s);
-    for (const h of road.holes) if (h.pit && w > h.s0 - pad && w < h.s1 + pad && Math.abs(t) < (h.half ? h.half(Math.min(h.s1 - 0.5, Math.max(h.s0 + 0.5, w))) : h.t1) + pad) return h;
+    for (const h of road.holes) if (h.pit && w > h.s0 - pad && w < h.s1 + pad && (h.half || h.t0 == null ? Math.abs(t) < (h.half ? h.half(Math.min(h.s1 - 0.5, Math.max(h.s0 + 0.5, w))) : h.t1) + pad : t > h.t0 - pad && t < h.t1 + pad)) return h;   // [ring2] a one-sided pit (t0..t1, no half): THE RING's bite
     return null;
   }
   // [score2] the scoring zones, each a x2 drift: DOCK DRIFT on a timber deck (Volcano Island's 'bridge2' runs: the Old Trestle
@@ -1125,7 +1125,7 @@ export class Game {
     if ((v.y ?? 0) > this.level.track.y(v.hintS) - 1.0) return;
     R.sink = 0; R.sinkS = H.back; R.sinkY = v.y ?? 0; R.offT = 0; R.lava = { y: v.y ?? 0, vy: this._air ? Math.min(0, this._air.vy) : 0, top: this.level.track.y(v.hintS) - (H.lavaDepth || 5), hit: false };
     this.audio && this.audio.play && this.audio.play('crash', { intensity: 0.6 });
-    if (this.scoring && !R.free) this.scoring.lose('LAVA');
+    if (this.scoring && !R.free) this.scoring.lose(H.lose || 'LAVA');   // [ring2] H.lose: THE RING's bite
   }
   // [respawn] Off the course (a fall, lost, stuck, into the water or the melt): back on the center line RESPAWN_BACK (10 m)
   // before the last point the car was on the course (respawnS / trackLastOn), facing along the road, stopped (placeOnRoad).

@@ -152,7 +152,7 @@ export class Road {
         uv[(r * C + c) * 2] = t / 4; uv[(r * C + c) * 2 + 1] = s / 4;
         road[o] = t; road[o + 1] = s; road[o + 2] = rw;
       }
-      if (i < ib && this.rw[i] > 0.1 && this.rw[i + 1] > 0.1 && !this.holeAt(i)) for (let c = 0; c < C - 1; c++) { const a = r * C + c, b = a + 1, d = a + C, e = d + 1; idx.push(a, b, d, d, b, e); }   // [isl4] no tarmac over a break in the road (holeAt)
+      if (i < ib && this.rw[i] > 0.1 && this.rw[i + 1] > 0.1 && !this.holeAt(i, true)) for (let c = 0; c < C - 1; c++) { if (this.holeCols && this.holeCols(i, (cols[c] + cols[c + 1]) / 2 * rw)) continue; const a = r * C + c, b = a + 1, d = a + C, e = d + 1; idx.push(a, b, d, d, b, e); }   // [ring2] cut: 'cols' holes take out only the strips across them   // [isl4] no tarmac over a break in the road (holeAt)
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
@@ -516,7 +516,9 @@ export class Road {
   lipY(u) { return u <= 0 || u >= 1 ? 0 : this.lip.h * Math.pow(Math.sin(Math.PI * u), 0.7); }
   lipSlope(u) { if (u <= 0.002 || u >= 0.998) return 0; const sn = Math.sin(Math.PI * u); return this.lip.h * 0.7 * Math.pow(sn, -0.3) * Math.cos(Math.PI * u) * Math.PI / this.lip.w; }
   // [isl4] is sample i (the strip from i to i + 1) inside a break in the road? inHole(s): is the distance s?
-  holeAt(i) { if (!this.holes) return false; const s = this.track.wrap((i + 0.5) * this.ds); return this.holes.some((h) => s > h.s0 && s < h.s1); }
+  holeAt(i, mesh) { if (!this.holes) return false; const s = this.track.wrap((i + 0.5) * this.ds); return this.holes.some((h) => s > h.s0 && s < h.s1 && !(mesh && h.cut === 'cols')); }
+  // [ring2] a hole across part of the road (cut: 'cols', THE RING's bite out of its catwalk): is the strip at t of row i in it?
+  holeCols(i, t) { if (!this.holes) return false; const s = this.track.wrap((i + 0.5) * this.ds); return this.holes.some((h) => h.cut === 'cols' && s > h.s0 && s < h.s1 && t > h.t0 && t < h.t1); }
   inHole(s, t) { if (!this.holes) return null; const w = this.track.wrap(s); return this.holes.find((h) => w > h.s0 && w < h.s1 && (h.t0 == null || (t != null && (h.half ? Math.abs(t) < h.half(w) : t > h.t0 && t < h.t1)))) || null; }   // [isl5] t0 / t1: a break across only part of the road (the chasm between two lanes)
   // where across the lip a point d metres past the paved edge is (0..1, or -1 off it): the map's own edge first (the jetty)
   lipU(s, i, sd, d) { if (!this.lip) return -1; if (this.opts.edgeLipU) { const r = this.opts.edgeLipU(s, d); if (r !== null) return r; } if (!this.lipOn(i, sd)) return -1; const u = (d - this.lip.at) / this.lip.w; return u > 0 && u < 1 ? u : -1; }
