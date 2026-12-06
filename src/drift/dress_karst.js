@@ -376,6 +376,9 @@ export async function dressKarst(level, A) {
       for (const g of groves) if (roadDist(g.x, g.z, 18) < 18) level.solids.push({ x: g.x, z: g.z, r: 3.5, rigid: true });   // [hitbox] a grove near the road is solid (its clumps' footprint)
       stats.bamboo = await karstBamboo(level, groves, { far: Math.round(560 * Math.min(1, LK + 0.1)) }).catch((e) => { console.warn('[karst] bamboo failed', e); return 0; });
     }
+    // [karstv7] a pine within reach of the road is solid at its trunk (the varied verges put more of them on the walls and
+    // terraces beside it: the audit found 65 drawn only)
+    { let nc = 0; for (const it of pineItems) { const rd = roadDist(it[0], it[2], 18); if (rd >= 18 || rd < 6.5) continue; level.solids.push({ x: it[0], z: it[2], r: Math.max(0.3, 0.45 * (it[4] || 1)), rigid: true }); nc++; } stats.pineColliders = nc; }   // (none within 6.5 m of a line: never on the road)
     stats.pines = karstPines(level, pineItems, mCanopy, { far: Math.round((LK < 0.9 ? 760 : 1100) * LK) });
   }
   // ---------------------------------------------------------------- [karstv5] the user's bamboo bridge and atlas forest
