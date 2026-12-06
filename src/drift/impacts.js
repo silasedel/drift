@@ -20,7 +20,7 @@ const PROP_RE = /^prop:(lamp|sign|reflector|delineator|cone|bollard|post|snow_po
 export function impactsFor(level) { return level.impacts || (level.impacts = new Impacts(level)); }
 
 export class Impacts {
-  constructor(level) { this.level = level; this.bends = []; this.rails = null; this.scuffs = null; this.blocks = null; this.lastDent = { x: 1e9, z: 1e9, t: 0 }; this.time = 0; this.scatDirty = 0; this._bent = []; }
+  constructor(level) { this.level = level; this.bends = []; this.rails = null; this.scuffs = null; this.blocks = null; this.lastDent = { x: 1e9, z: 1e9, t: 0 }; this.time = 0; this.scatDirty = 0; this._bent = []; this._broken = []; }   // [kveg] _broken: the o.onBreak solids
 
   // ------------------------------------------------------------------ breakaway posts
   _sources() {
@@ -50,8 +50,9 @@ export class Impacts {
     const dv = Math.min(sp, mK * (o.loss ? o.loss[0] + (o.loss[1] - o.loss[0]) * clamp(sp / 30, 0, 1) : sp * (pole ? 0.1 : 0.03) + (pole ? 1.0 : 0.25))), f = sp > 0.01 ? (sp - dv) / sp : 1;   // [gapB] o.loss: [slow, fast] m/s a map sets
     v.vx *= f; v.vz *= f; v.r += -lr * (pole ? 0.35 : 0.12) * Math.min(1, sp / 20);
     if (pole) v.hardHit(2.2 + sp * 0.05); else v.lastImpact = Math.max(v.lastImpact || 0, 0.7 + sp * 0.03);   // the game's thud and a little shake ([tap] a light pole is a crash, a sign post is not)
-    L.onSoftHit && L.onSoftHit(Math.min(1, 0.4 + sp / 30), true);
+    L.onSoftHit && L.onSoftHit(Math.min(1, 0.4 + sp / 30), true, o.sound);   // [kveg] o.sound: a breakable's own (bamboo's crack)
     const tx = sp > 0.1 ? v.vx / sp : Math.sin(v.h), tz = sp > 0.1 ? v.vz / sp : Math.cos(v.h);
+    if (o.onBreak) { o.onBreak(o, v, sp, tx, tz); this._broken.push(o); return; }   // [kveg] a breakable that falls its own way (karst_bamboo.js culms)
     const R = o.hx ? Math.max(0.45, Math.max(o.hx, o.hz) + 0.2) : pole ? 0.6 : 0.45, targets = [];
     let minY = 1e9;
     for (const src of this._sources()) {
@@ -282,6 +283,7 @@ export class Impacts {
   // restart: posts stand again, barriers go home (dents and scrape marks stay: the rail is the same rail)
   reset() {
     for (const B of this._bent) { B.th = 0; this._applyBend(B); B.o.down = false; } this._bent.length = 0; this.bends.length = 0;
+    for (const o of this._broken) o.down = false; this._broken.length = 0; if (this.level.kvegReset) this.level.kvegReset();   // [kveg] the culms stand again
     if (this.scatDirty && this.level.scatter) { this.level.scatter.update(this.level.focusS || 0, true); this.scatDirty = 0; }
   }
 }

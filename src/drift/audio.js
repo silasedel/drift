@@ -699,9 +699,9 @@ const FREQ = 0, LOAD = 1, DRIVE = 2, LPF = 3, LEVEL = 4, INT_F = 5, INT_G = 6, H
 const A_SCR_F = 0, A_SCR_G = 1, A_SQ_F1 = 2, A_SQ_F2 = 3, A_SQ_O = 4, A_SQ_G = 5, A_PAN = 6, A_OSC_G = 7, A_JUD = 8;
 const UNSET = 1e30;
 
-const MIN_GAP = { wood: 0.06, pop: 0.03, backfire: 0.06, crash: 0.08, tirewall: 0.08, scrape: 0.11, cone: 0.04, shift: 0.05, ui: 0.02, combo: 0.03,
+const MIN_GAP = { bamboo: 0.035, wood: 0.06, pop: 0.03, backfire: 0.06, crash: 0.08, tirewall: 0.08, scrape: 0.11, cone: 0.04, shift: 0.05, ui: 0.02, combo: 0.03,
   handbrake: 0.25, handbrakeOff: 0.2, clutch: 0.2 };
-const WORLD_SHOTS = { wood: 1, shift: 1, pop: 1, backfire: 1, crash: 1, tirewall: 1, scrape: 1, cone: 1, handbrake: 1, handbrakeOff: 1, clutch: 1 };
+const WORLD_SHOTS = { bamboo: 1, wood: 1, shift: 1, pop: 1, backfire: 1, crash: 1, tirewall: 1, scrape: 1, cone: 1, handbrake: 1, handbrakeOff: 1, clutch: 1 };
 const COMBO_SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
 
 export class DriftAudio {
@@ -2322,6 +2322,16 @@ export class DriftAudio {
           this._noise(rough, t, 'bandpass', fs, fs * 1.06, steel ? 40 : 24, 0.03, steel ? 0.42 : 0.28, (steel ? 2.6 : 1.8) * kk, steel ? 0.4 : 0.2);
           if (steel) this._noise(rough, t, 'bandpass', fs * 0.52, fs * 0.5, 45, 0.03, 0.45, 2.2 * kk, 0.4);
         }
+        break;
+      }
+      case 'bamboo': {  // [kveg] a culm snapping (karst_bamboo.js): a dry crack, the hollow tube's knock, the leaves' rustle; kept low
+        const kk = k * K.impacts * 0.55; if (!(kk > 0)) break;
+        const b = this._group(this.worldSfx, 1, o && o.pan), f = 330 + 120 * R();
+        this._noise(b, t, 'highpass', 2600 + 1400 * R(), 1800, 0.8, 0.0008, 0.018, 0.9 * kk, 0.08);         // the crack: fibres splitting
+        this._noise(b, t + 0.006, 'bandpass', 1500 + 700 * R(), 900, 2.5, 0.001, 0.05, 0.45 * kk, 0.1);
+        this._tone(b, t + 0.002, f, f * 0.86, 'triangle', 0.001, 0.07, 0.32 * kk, 0.15);                       // the hollow knock
+        this._tone(b, t + 0.002, f * 2.6, f * 2.4, 'sine', 0.001, 0.04, 0.12 * kk, 0.1);
+        this._noise(b, t + 0.05, 'bandpass', 5200 + 1500 * R(), 4200, 0.9, 0.06, 0.45 + 0.2 * R(), 0.16 * kk, 0.25);   // the leaves
         break;
       }
       case 'cone': {    // hollow plastic: two body modes, a dull click, one bounce

@@ -1326,7 +1326,8 @@ export class Game {
     }
     for (const e of sc.events) { if (!this.run.free) this.hud.popup(e.text, e.kind); if (e.kind !== 'info') this.audio.play(e.kind === 'bank' || e.kind === 'bonus' ? 'bank' : e.kind === 'fail' ? 'fail' : 'combo', { intensity: clamp(sc.mult / 4, 0.25, 1) }); }   // [tap] SCRAPE ('info') is silent
     sc.events.length = 0;
-    this.level.onSoftHit = (k, broke) => this.audio.play('cone', { intensity: broke ? 0.75 : 0.22 + 0.3 * k, pos: { x: v.x, y: (v.y || 0) + 0.3, z: v.z } });
+    this.level.onSoftHit = (k, broke, kind) => this.audio.play(kind || 'cone', {   // [kveg] kind: a breakable's own sound
+       intensity: broke ? 0.75 : 0.22 + 0.3 * k, pos: { x: v.x, y: (v.y || 0) + 0.3, z: v.z } });
     this.level.onPropHit = (kind, k, b) => { if (kind === 'stack' || kind === 'tire') this.audio.play('tirewall', { intensity: kind === 'stack' ? 0.22 + 0.78 * k : 0.12 + 0.55 * k, pos: { x: b.x, y: b.cy, z: b.z } }); };   // [pg2] heavier for a stack; [props] a tire stack's rubbery thump (cones: the cone callback below; barriers: the car's impact thud)
     updateCones(this.level, dt, v, () => { this.audio.play('cone', { intensity: 0.7 }); });   // [score2] no CONE bonus popup: only named bonuses and multipliers pop up
     this.syncCar(dt);

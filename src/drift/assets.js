@@ -546,6 +546,17 @@ PROPS.push(
   {"name": "ggum_stag_mid", "size": [13.35, 13.8, 11.68], "tris": 2167, "tags": ["outback", "tree", "lod"], "kb": 60, "credit": "dead ghost gum (stag) (mid LOD) - Ghost gum tree model (user-supplied download, 2015), textures from the user's own ChatGPT gum atlas and the model's branch maps (tools/env/scripts/build_ghostgum_tex.py, bl_ghost_gum.py)", "note": "materials bark / bark_dead / bark_strip / leaves / litter; textures shared from props/ggumtex/ (external URIs, deduplicated in assets.js)", "lodOf": "ggum_stag"},
 );
 // [koora-gum]-END
+// [kveg]-BEGIN Karst Peaks' near and mid trees: real 3D (tools/env/scripts/bl_karst_trees.py; the summer trees of the user's gravel-rally pack)
+PROPS.push(
+  {"name": "kt_blackpine", "size": [7.12, 10.15, 7.13], "tris": 3018, "tags": ["karst", "tree"], "kb": 1111, "credit": "gravel-rally-tree-pack-27-trees-3-seasons (Black pine, summer; user download, licensed by the user; licence page not in the zip)", "alpha": "test", "alphaTest": 0.4},
+  {"name": "kt_tallpine", "size": [8.81, 19.11, 9.15], "tris": 4492, "tags": ["karst", "tree"], "kb": 1214, "credit": "gravel-rally-tree-pack-27-trees-3-seasons (Tall black pine, summer; user download, licensed by the user; licence page not in the zip)", "alpha": "test", "alphaTest": 0.4},
+  {"name": "kt_pine", "size": [5.97, 10.55, 5.01], "tris": 3570, "tags": ["karst", "tree"], "kb": 1144, "credit": "gravel-rally-tree-pack-27-trees-3-seasons (Pine, summer; user download, licensed by the user; licence page not in the zip)", "alpha": "test", "alphaTest": 0.4},
+  {"name": "kt_cypress", "size": [2.46, 11.09, 2.73], "tris": 9612, "tags": ["karst", "tree"], "kb": 1118, "credit": "gravel-rally-tree-pack-27-trees-3-seasons (Cypress, summer; user download, licensed by the user; licence page not in the zip)", "alpha": "test", "alphaTest": 0.4},
+  {"name": "kt_beech", "size": [8.69, 12.0, 7.96], "tris": 6548, "tags": ["karst", "tree"], "kb": 1149, "credit": "gravel-rally-tree-pack-27-trees-3-seasons (Beech, summer; user download, licensed by the user; licence page not in the zip)", "alpha": "test", "alphaTest": 0.4},
+  {"name": "kt_hornbeam", "size": [7.34, 9.25, 7.33], "tris": 4592, "tags": ["karst", "tree"], "kb": 1044, "credit": "gravel-rally-tree-pack-27-trees-3-seasons (Hornbeam, summer; user download, licensed by the user; licence page not in the zip)", "alpha": "test", "alphaTest": 0.4},
+  {"name": "kt_walnut", "size": [10.48, 10.96, 9.61], "tris": 6708, "tags": ["karst", "tree"], "kb": 1291, "credit": "gravel-rally-tree-pack-27-trees-3-seasons (Walnut, summer; user download, licensed by the user; licence page not in the zip)", "alpha": "test", "alphaTest": 0.4},
+);
+// [kveg]-END
 const propIndex = new Map(PROPS.map((p) => [p.name, p]));
 
 /** → [{ name, size:[x,y,z] (m), tris, tags, kb, credit, and when relevant: lod (name of the cheap far version),
