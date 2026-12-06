@@ -49,11 +49,12 @@ try {
         };
         const res = { shots: [] }, n = (v) => `clouds_${tag}_${id}_${v}`;
         if (doShots) {
-          W.at(len * 0.3); W.step(60); res.shots.push(await C.shot(n('chase')));
-          res.shots.push(await camAbs(n('upsun'), 0.3, sunAz + 0.5, 22));
-          res.shots.push(await camAbs(n('upaway'), 0.3, sunAz + Math.PI * 0.8, 28));
+          const F = id === 'island' ? 0.12 : 0.3;   // (Volcano Island's glass tube is at 0.3)
+          W.at(len * F); W.step(60); res.shots.push(await C.shot(n('chase')));
+          res.shots.push(await camAbs(n('upsun'), F, sunAz + 0.5, 22));
+          res.shots.push(await camAbs(n('upaway'), F, sunAz + Math.PI * 0.8, 28));
           res.shots.push(await camAbs(n('horizon'), 0.55, sunAz + 1.2, 4, 1.6, 70));
-          res.shots.push(await camAbs(n('zenith'), 0.3, sunAz + Math.PI * 0.6, 52, 1.6, 75));
+          res.shots.push(await camAbs(n('zenith'), F, sunAz + Math.PI * 0.6, 52, 1.6, 75));
           if (id === 'karst') {
             res.shots.push(await camAbs(n('road_mist'), 0.42, sunAz + 2.2, -3, 1.6, 60));
             res.shots.push(await camAbs(n('road_mist2'), 0.7, sunAz - 1.4, -6, 1.6, 60));
@@ -72,6 +73,7 @@ try {
             for (let k = 0; k < 3; k++) { on.push(med(await S.perf([0.1, 0.3, 0.5, 0.7, 0.9], 12))); if (cl) { cl.enabled = false; off.push(med(await S.perf([0.1, 0.3, 0.5, 0.7, 0.9], 12))); cl.enabled = true; } }
             const lo = (a) => { const v = a.filter((x) => x != null); return v.length ? Math.min(...v) : null; };
             res.perf[t] = { gpu: lo(on), gpuNoClouds: lo(off), runs: [on, off], size: [R.pipe.w, R.pipe.h] };
+            if (cl) { cl.prof = {}; for (let i = 0; i < 20; i++) g.step(1 / 60); res.perf[t].passes = await cl.profRead(); cl.prof = null; }
           }
         }
         res.info = g.renderer.pipe.clouds ? g.renderer.pipe.clouds.info() : null;

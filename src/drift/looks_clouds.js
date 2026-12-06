@@ -20,16 +20,16 @@ const lay = (base, o = {}) => ({ ...base, ...o });
 export const CLOUD_LOOKS = {
   valley: { sky: lay(FRACTUS, { coverage: 0.2 }), wind: [7, 2.5], panoSoft: 0, ms: 0.6 },   // sunset in the canyon: the photo's lit altocumulus above, low cumulus drifting dark across it
   heights: { sky: lay(CUMULUS, { base: 2000, top: 3700, coverage: 0.22 }), wind: [6, 3] },            // clear alpine morning: fair-weather cumulus over the peaks
-  redrock: { sky: lay(CUMULUS, { base: 2600, top: 4200, coverage: 0.24, covVar: 0.8 }), wind: [5, 1] },   // desert noon: a few high-based cumulus
+  redrock: { sky: lay(CUMULUS, { base: 2600, top: 4200, coverage: 0.15, covVar: 0.45 }), wind: [5, 1] },   // desert noon: a few high-based cumulus
   circuit: { sky: lay(CUMULUS, { coverage: 0.26 }), wind: [6, 2] },                                   // fair-weather cumulus field
-  pg: { sky: lay(CUMULUS, { coverage: 0.24 }), wind: [6, 2] },
+  pg: { sky: lay(CUMULUS, { coverage: 0.2 }), wind: [6, 2] },
   island: { sky: lay(CUMULUS, { base: 900, top: 2600, coverage: 0.25, shape: 4200 }), wind: [8, 2] },   // tropical trade-wind cumulus, low bases
   cota: { sky: lay(FRACTUS, { coverage: 0.17 }), wind: [6, 1.5], panoSoft: 0, ms: 0.6 },
   vine: { sky: lay(FRACTUS, { coverage: 0.18 }), wind: [5, 1.5], panoSoft: 0, ms: 0.6 },
   airfield: { sky: lay(FRACTUS, { coverage: 0.15 }), wind: [6, 1], panoSoft: 0, ms: 0.6 },
   coast: { sky: lay(FRACTUS, { coverage: 0.2 }), wind: [7, 2], panoSoft: 0, ms: 0.6 },
   sakura: { sky: lay(FRACTUS, { coverage: 0.15 }), wind: [5, 2], panoSoft: 0, ms: 0.6 },   // the photo's fiery sky stays; low cloud drifts dark across it
-  outback: { sky: lay(CUMULUS, { base: 2400, top: 3900, coverage: 0.2, covVar: 0.8 }), wind: [6, 2] },
+  outback: { sky: lay(CUMULUS, { base: 2400, top: 3900, coverage: 0.16, covVar: 0.45 }), wind: [6, 2] },
   // Harbor Yard: none (sea fog: the sky is the fog; its overcast photo stays as it is)
   highland: { sky: lay(FRACTUS, { base: 600, top: 1500, coverage: 0.22, covVar: 0.7, profile: 0.6 }), wind: [11, 4], panoSoft: 0, ms: 0.7 },   // the photo's slate deck torn open round the sun, low scud racing under it
   // Karst Peaks: a damp overcast morning: a broken stratocumulus deck over the pillars, and the valleys full of cloud and fog
