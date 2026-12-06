@@ -22,6 +22,7 @@
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 import { FXAAShader } from 'three/examples/jsm/shaders/FXAAShader.js';
+import { CloudLayer } from './clouds.js';   // [clouds]
 
 const VS = /* glsl */`varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
 const mk = (fs, uniforms, defines = {}) => new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: fs, uniforms, defines, depthTest: false, depthWrite: false, toneMapped: false, blending: THREE.NoBlending });
@@ -932,7 +933,8 @@ export class PhotoPipeline {
     this.mUpscale = mk(UPSCALE_FS, this.fxaaU);   // [render]
     this.mAH = null; this.targets = null; this.cfg = null;
     this.timing = null;                                         // see profile()
-    this.fx.tFx = this.downU.tFx = { value: FX_NONE }; this.fxPass = null;   // [fx] fxPass.render(gl, cam, pipe) → premultiplied full-res texture | null
+    this.fx.tFx = this.downU.tFx = { value: FX_NONE }; this.fxPass = null;
+    this.clouds = new CloudLayer(this);   // [clouds] volumetric clouds (clouds.js), laid in after the TAA resolve   // [fx] fxPass.render(gl, cam, pipe) → premultiplied full-res texture | null
     // exposure state survives resizes
     const one = (o = {}) => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false, stencilBuffer: false, generateMipmaps: false, ...o });
     this.aeT = [one(), one()]; this.aeI = 0; this.aeFresh = true;
@@ -1291,6 +1293,7 @@ export class PhotoPipeline {
     }
     gl.shadowMap.autoUpdate = prevShadow;
     this.histValid = taa;
+    if (this.clouds.active()) { this.mark('clouds'); resolved = this.clouds.render(resolved, cam, dt) || resolved; }   // [clouds] before exposure, motion blur and bloom
     // ---- exposure metering (and what the sun / the two nearest lamps look like through the depth buffer, for the flare)
     this.mark('expose');
     this.lumU.tSrc.value = resolved.texture; this.pass(this.mLum, this.lumT);
