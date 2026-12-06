@@ -473,12 +473,12 @@ const DOF_FS = /* glsl */`
 // scaled up to ~6x the real motion (speed gain x near boost x frame-edge weight), with as few as one tap every 20 px and a
 // car mask built from the vertex-clustered shadow caster (centimetres off the drawn body): the car's own edges and wheels
 // were treated as road and dragged into long, stepped "strands". Now:
-//   velocity  full res: the motion during the exposure (look.mbShutter seconds, a real shutter), per pixel from depth; the car
-//             (its exact silhouette) by its own rigid motion, so it is as sharp as it really is relative to the chase camera
+//   velocity  full res: the motion during the exposure (look.mbShutter seconds, a real shutter: [cam] 1/100 s), per pixel from
+//             depth; the car (its exact silhouette) by its own rigid motion, so it is as sharp as it really is relative to
+//             the chase camera
 //   tiles     the longest motion in each K x K tile (K = the max blur radius), then over its 3 x 3 neighbours
-//   gather    jittered sample pairs along the neighbourhood's longest motion and the pixel's own, weighted by depth (a nearer
-//             surface blurs over this pixel only as far as its own motion reaches; a farther one shows through only as far as
-//             this pixel's motion reaches), mirrored past a slower foreground and the frame's edge
+//   gather    [cam] two layers: the pixel's own streak (a box exposure, anisotropically filtered taps that join end to end),
+//             then nearer, faster surfaces whose streaks reach over it (depth-aware, never over the car); see RECON_FS
 //   wheels    rims and tyres blurred along their real arc (rotated about the axle in 3D and re-projected), not along a line
 
 // half the exposure's screen motion (px, centre to the streak's end, clamped to the max radius), linear depth (m),
@@ -549,9 +549,15 @@ const NEIGH_FS = /* glsl */`
 const RECON_FS = /* glsl */`
   varying vec2 vUv; ${DEPTH_GLSL} ${SAN_GLSL}
   uniform sampler2D tSrc, tVel, tNeigh; uniform vec2 uPx;        // 1 / size
-  uniform vec4 uRc;                                             // sample pairs at most, frame seed, tile-lookup jitter (px), -
+  uniform vec4 uRc;                                             // taps per side at most, frame seed, tile-lookup jitter (px), px per tap
   uniform mat4 uVP, uCamWorld; uniform vec2 uJitter;            // this frame's (unjittered) view-projection, camera to world
   uniform vec4 uWh[4], uWa[4];
+  // [cam] one tap = the color averaged over foot px of the streak around uv: anisotropic filtering of tSrc (photoreal
+  // anisoSrc: up to 16 probes along the motion, 1 px across it), so taps several px apart still join into one continuous
+  // exposure instead of a string of separate copies (the "stringy" look). Without the extension it is a plain bilinear tap.
+  // (MB_PERP 2: the probes 2 px apart along the streak, half the cost; MAX_LEVEL 0 keeps them on the full-res image, and a
+  // bilinear probe spans 2 px, so they still join)
+  vec3 tap(vec2 uv, vec2 d, float foot){ return textureGrad(tSrc, uv, d * max(foot, 1.0) * uPx, vec2(-d.y, d.x) * (MB_PERP * uPx)).rgb; }
   float wheelHit(vec4 s, float cls, float zp){ return s.a > cls - 0.5 && s.a < cls + 0.5 && abs(s.z - zp) < 0.03 + 0.01 * zp ? 1.0 : 0.0; }
   void main(){
     vec3 c0 = texture2D(tSrc, vUv).rgb; vec4 g0 = texture2D(tVel, vUv);
@@ -575,38 +581,63 @@ const RECON_FS = /* glsl */`
     #endif
     vec3 nb = texture2D(tNeigh, vUv + (vec2(rnd, fract(rnd * 7.31)) - 0.5) * uRc.z * uPx).xyz; vec2 vn = nb.xy; float ln = length(vn);   // jittered: no tile-shaped seams
     if (ln < 0.5) { gl_FragColor = vec4(c0, 1.0); return; }
-    float np = clamp(ceil(ln / 2.5), 2.0, uRc.x);              // a tap every ~2.5 px each way, up to the tier's count
-    if (nb.z > 0.85 * ln) {                                     // everything around moves alike (open road, the sky): a plain streak, no depth test needed
-      vec3 a = c0;
+    vec2 vc = g0.xy; float lc = length(vc);
+    // [cam] Two layers, the same in every part of the frame (no seam where one path hands over to another):
+    //  1. the pixel's own streak: a box exposure along its own motion over [-lc, lc]. Each tap integrates its stretch of the
+    //     streak (tap()), so n taps cover it end to end: smooth, no dots, no noise. A nearer surface that does not move with it
+    //     (the car, a post) or the frame's edge is skipped for the mirror tap, so a streak runs up to a silhouette and nothing of
+    //     the car is pulled into it.
+    //  2. nearer, faster surfaces whose streaks reach over this pixel (a post or the near road passing in front): their color,
+    //     laid over layer 1 by the share of the exposure they cover. Never over the car: the world behind or under it is hidden
+    //     there for the whole exposure (the old gather smeared the near road up over the sills and tires).
+    // The old gather had two paths: tiles whose motion was all alike were streaked along the tiles' LONGEST motion (not their
+    // own), every other pixel spread its taps over that longest motion and kept only about lc / ln of its own blur. Which path a
+    // pixel took depended on its 3 x 3 tiles, so the blur came and went in tile-shaped patches; worst next to anything much
+    // faster, which with the camera low is the near road at the bottom of the frame: curbs, walls, verges and hills beside it
+    // came out nearly sharp against a smeared road ("the blur drops out where the camera goes low").
+    float zc = g0.z, sz = 1.0 / (0.05 + 0.02 * zc);
+    bool mixed = nb.z < 0.5 * ln;                                   // silhouettes and steep changes of motion around
+    vec3 B = c0;
+    if (lc >= 0.5) {
+      float n = clamp(ceil(lc / uRc.w), 1.0, uRc.x), f = lc / n, fp = mixed ? 0.6 * f : f; vec2 d = vc / lc; vec3 a = vec3(0.0); float aw = 0.0;
       for (int i = 0; i < MB_P; i++) {
-        if (float(i) >= np) break;
-        vec2 o = vn * ((float(i) + rnd) / np) * uPx; a += texture2D(tSrc, vUv + o).rgb + texture2D(tSrc, vUv - o).rgb;
+        if (float(i) >= n) break;
+        float off = (float(i) + 0.5) * f; vec2 o = d * off * uPx, uv1 = vUv + o, uv2 = vUv - o;
+        float h1 = 0.0, h2 = 0.0;
+        if (mixed) {
+          vec4 s1 = texture2D(tVel, uv1), s2 = texture2D(tVel, uv2);
+          h1 = clamp(-0.5 - sz * (s1.z - zc), 0.0, 1.0) * (1.0 - clamp(length(s1.xy) - max(off - 1.0, 0.0), 0.0, 1.0));
+          h2 = clamp(-0.5 - sz * (s2.z - zc), 0.0, 1.0) * (1.0 - clamp(length(s2.xy) - max(off - 1.0, 0.0), 0.0, 1.0));
+          h1 = step(0.5, h1); h2 = step(0.5, h2);
+        }
+        if (any(greaterThan(abs(uv1 - 0.5), vec2(0.5)))) h1 = 1.0;
+        if (any(greaterThan(abs(uv2 - 0.5), vec2(0.5)))) h2 = 1.0;
+        if (h1 * h2 > 0.5) continue;
+        vec3 c1 = h1 > 0.5 ? vec3(0.0) : tap(uv1, d, fp), c2 = h2 > 0.5 ? vec3(0.0) : tap(uv2, d, fp);
+        a += (h1 > 0.5 ? c2 : c1) + (h2 > 0.5 ? c1 : c2); aw += 2.0;
       }
-      gl_FragColor = vec4(san(a / (2.0 * np + 1.0)), 1.0); return;
+      B = aw > 0.5 ? a / aw : c0;
     }
-    vec2 vc = g0.xy; float lc = length(vc), zc = g0.z, sz = 1.0 / (0.05 + 0.02 * zc);
-    vec2 dn = vn / ln, dc = lc > 1.0 ? vc / lc : dn;
-    vec4 acc = vec4(0.0);
+    float onCar = step(0.5, g0.a);
+    // (nothing nearer can streak over the car, and nothing around moves much faster than a pixel near the fastest)
+    if (!mixed || onCar > 0.5 || lc > 0.9 * ln) { gl_FragColor = vec4(san(B), 1.0); return; }
+    float np = clamp(ceil(ln / uRc.w), 2.0, uRc.x), f = ln / np; vec2 dn = vn / ln;
+    vec3 F = vec3(0.0); float fa = 0.0;
     for (int i = 0; i < MB_P; i++) {
       if (float(i) >= np) break;
-      float off = (float(i) + rnd) / np * ln;
-      vec2 o = ((i & 1) == 1 ? dc : dn) * off * uPx;            // alternate pairs follow this pixel's own motion (rotation, a post in front)
-      vec2 uv1 = vUv + o, uv2 = vUv - o;
+      float off = (float(i) + rnd) * f; vec2 o = dn * off * uPx, uv1 = vUv + o, uv2 = vUv - o;
       vec4 s1 = texture2D(tVel, uv1), s2 = texture2D(tVel, uv2);
-      vec2 sp1 = clamp(vec2(lc, length(s1.xy)) - max(off - 1.0, 0.0), 0.0, 1.0), sp2 = clamp(vec2(lc, length(s2.xy)) - max(off - 1.0, 0.0), 0.0, 1.0);
-      vec2 dz1 = clamp(0.5 + vec2(sz, -sz) * (s1.z - zc), 0.0, 1.0), dz2 = clamp(0.5 + vec2(sz, -sz) * (s2.z - zc), 0.0, 1.0);
-      float w1 = dot(dz1, sp1), w2 = dot(dz2, sp2);
-      // hidden: a nearer, slower surface (the car, a post) or the frame's edge. The mirror twin stands in for it, so a streak
-      // runs on up to a silhouette instead of stopping short of it (and nothing of the car is pulled into it)
-      float h1 = max(dz1.y * (1.0 - sp1.y) * (1.0 - dz1.x), any(greaterThan(abs(uv1 - 0.5), vec2(0.5))) ? 1.0 : 0.0);
-      float h2 = max(dz2.y * (1.0 - sp2.y) * (1.0 - dz2.x), any(greaterThan(abs(uv2 - 0.5), vec2(0.5))) ? 1.0 : 0.0);
-      vec3 c1 = texture2D(tSrc, uv1).rgb, c2 = texture2D(tSrc, uv2).rgb;
-      float m1 = h1 * (1.0 - h2), m2 = h2 * (1.0 - h1);
-      vec3 e1 = mix(c1, c2, m1), e2 = mix(c2, c1, m2); float f1 = mix(w1, w2, m1) * (1.0 - h1 * h2), f2 = mix(w2, w1, m2) * (1.0 - h1 * h2);
-      acc += vec4(e1 * f1 + e2 * f2, f1 + f2);
+      // nearer than this pixel by more than the depth tolerance, and its own streak reaches back here
+      float w1 = clamp(-0.5 - sz * (s1.z - zc), 0.0, 1.0) * clamp(length(s1.xy) - max(off - 1.0, 0.0), 0.0, 1.0);
+      float w2 = clamp(-0.5 - sz * (s2.z - zc), 0.0, 1.0) * clamp(length(s2.xy) - max(off - 1.0, 0.0), 0.0, 1.0);
+      if (any(greaterThan(abs(uv1 - 0.5), vec2(0.5)))) w1 = 0.0;
+      if (any(greaterThan(abs(uv2 - 0.5), vec2(0.5)))) w2 = 0.0;
+      if (w1 > 0.0) F += tap(uv1, dn, 0.5 * f) * w1;
+      if (w2 > 0.0) F += tap(uv2, dn, 0.5 * f) * w2;
+      fa += w1 + w2;
     }
-    float W = 2.0 * np;
-    gl_FragColor = vec4(san(acc.rgb / W + (1.0 - min(acc.w / W, 1.0)) * c0), 1.0);
+    vec3 o = fa > 1.0e-3 ? mix(B, F / fa, min(1.0, fa / (2.0 * np))) : B;
+    gl_FragColor = vec4(san(o), 1.0);
   }
 `;
 
@@ -1006,7 +1037,7 @@ export class PhotoPipeline {
     this.mComp.defines = d; this.mComp.needsUpdate = true;
     this.mTaa.defines = this.useAH ? (P.ahUp ? { USE_AH: 1, AH_UP: 1 } : { USE_AH: 1 }) : {}; this.mTaa.needsUpdate = true;   // [render] AH_UP: depth-aware upsample of AO / haze
     this.mDof.defines = { DOF_N: Math.max(8, P.dof | 0) }; this.mDof.needsUpdate = true;
-    this.mRec.defines = { MB_P: Math.max(2, Math.ceil((P.mb | 0) / 2)), WHEEL_N: (P.mb | 0) >= 12 ? 12 : 8 }; this.mRec.needsUpdate = true;   // [mblur] P.mb = taps (pairs x 2)
+    this.mRec.defines = { MB_P: Math.max(2, Math.ceil((P.mb | 0) / 2)), WHEEL_N: (P.mb | 0) >= 12 ? 12 : 8, MB_PERP: (P.mb | 0) >= 20 ? '1.0' : '2.0' }; this.mRec.needsUpdate = true;   // [mblur] P.mb = taps (pairs x 2)   // [cam] MB_PERP: probe spacing along the streak (px), 1 on the top tiers
     this.mFxaa.defines.SUBPIX = msaa ? '0.35' : '0.75'; this.mFxaa.needsUpdate = true;
     this.disposeTargets();
     return true;
@@ -1064,6 +1095,20 @@ export class PhotoPipeline {
     this.carry = null;
   }
   pass(mat, target) { const gl = this.gl; this.quad.material = mat; gl.setRenderTarget(target); this.quad.render(gl); }
+  // [cam] the blur's source sampled with anisotropic filtering (RECON_FS tap()): a mip-filtered sampler with only level 0
+  // (TEXTURE_MAX_LEVEL 0, so the render target stays complete without a mip chain) and the GPU's widest anisotropy. Set once
+  // per target; false when the extension is missing (the taps are then plain bilinear, closer together).
+  anisoSrc(rt) {
+    const S = this._aniso || (this._aniso = new WeakSet()), r = this.gl, ctx = r.getContext(), max = r.capabilities.getMaxAnisotropy(), mb = this.P.mb | 0;
+    const an = Math.min(max, mb >= 20 ? 16 : mb > 6 ? 8 : 4);   // probes per tap at most, by tier
+    if (max < 4) return false; if (S.has(rt) && rt.texture.anisotropy === an) return true;
+    const t = rt.texture; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = an; t.generateMipmaps = false;
+    const p = r.properties.get(t); if (!p.__webglTexture) return false;
+    r.state.bindTexture(ctx.TEXTURE_2D, p.__webglTexture);
+    ctx.texParameteri(ctx.TEXTURE_2D, ctx.TEXTURE_MAX_LEVEL, 0); ctx.texParameteri(ctx.TEXTURE_2D, ctx.TEXTURE_MIN_FILTER, ctx.LINEAR_MIPMAP_LINEAR);
+    const ext = ctx.getExtension('EXT_texture_filter_anisotropic'); if (ext) ctx.texParameterf(ctx.TEXTURE_2D, ext.TEXTURE_MAX_ANISOTROPY_EXT, t.anisotropy);
+    p.__currentAnisotropy = t.anisotropy; S.add(rt); return true;
+  }
   // dev profiling: pipe.profile(true) starts GPU timer queries per stage, await pipe.profile(false) returns average ms per stage
   mark(name) {
     const T = this.timing; if (!T) return;
@@ -1261,9 +1306,9 @@ export class PhotoPipeline {
     }
     // ---- [mblur] motion blur (driving): a real shutter. Velocity per pixel from depth (the car by its own rigid motion, so it
     // is only as blurred as it moves against the chase camera), tile / neighbour max, then the reconstruction gather.
-    // Exposure: look.mbShutter seconds (default 1/60 s, a 360 deg shutter at 60 fps) x the Settings strength (P.mbScale).
+    // Exposure: look.mbShutter seconds ([cam] default 1/100 s) x the Settings strength (P.mbScale: low 1/200 s, high 1/50 s).
     let src = resolved;
-    const expo = (L.mbShutter ?? 1 / 60) * (P.mbScale ?? 1) * ((L.shutter ?? 1) > 0 ? 1 : 0), frac = Math.min(2.5, expo / Math.max(dt || 0.016, 1e-3));
+    const expo = (L.mbShutter ?? 1 / 100) * (P.mbScale ?? 1) * ((L.shutter ?? 1) > 0 ? 1 : 0), frac = Math.min(2.5, expo / Math.max(dt || 0.016, 1e-3));
     const mbOn = this.carSpeed * 3.6 > (L.mbMinKmh ?? 15) || (this.shake || 0) > 0.01;   // below ~15 km/h nothing moves far enough to blur: skip the passes
     if (T.vel && mbOn && !dof && !cut && !V.menu && !V.showroom && !V.photo && frac > 0.01 && this.havePrev) {
       this.mark('lens');
@@ -1281,7 +1326,8 @@ export class PhotoPipeline {
       TU.uTile.value.set(K, this.h, 0); TU.tSrc.value = T.tileX.texture; this.pass(this.mTileY, T.tile);
       this.neighU.tSrc.value = T.tile.texture; this.pass(this.mNeigh, T.neigh);
       const U = this.recU; U.tSrc.value = resolved.texture; U.tVel.value = T.vel.texture; U.tNeigh.value = T.neigh.texture; U.uPx.value.set(1 / this.w, 1 / this.h);
-      U.uRc.value.set(Math.max(2, Math.ceil((P.mb | 0) / 2)), (this.frame % 16) * 0.618034, K * 0.5, 0);   // the sample jitter moves every frame: fine grain, never a fixed pattern
+      const an = this.anisoSrc(resolved);   // [cam] taps integrate along the streak: one every ~7 px suffices (else ~2.5 px)
+      U.uRc.value.set(Math.max(2, Math.ceil((P.mb | 0) / 2)), (this.frame % 16) * 0.618034, K * 0.5, an ? 7 : 2.5);   // the sample jitter moves every frame: fine grain, never a fixed pattern
       U.uVP.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
       this.pass(this.mRec, T.lens); src = T.lens;
     }
