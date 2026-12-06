@@ -101,6 +101,9 @@ const HALO_LAYER = 3;                                          // glow sprites o
 // the same instances on PROBE_ONLY: the probe sees cheap rocks.
 const FOLIAGE_LAYER = 5, SMALL_LAYER = 6, CASTER_LAYER = 7, PROBE_ONLY_LAYER = 8, NOPROBE_LAYER = 9;
 const MAIN_MASK = (1 << 0) | (1 << FOLIAGE_LAYER) | (1 << SMALL_LAYER) | (1 << NOPROBE_LAYER), SHADOW_MASK = MAIN_MASK | (1 << CASTER_LAYER);
+/** [preload3] the main view's layer mask as update() sets it each frame (game.prewarmGarage compiles with it: the lights a
+ *  program is built for are the ones on the camera's layers) */
+export const viewMask = (mask) => MAIN_MASK | (mask & ~SHADOW_MASK & ~(1 << HALO_LAYER) & ~(1 << PROBE_ONLY_LAYER));
 const FOLIAGE_RE = /grass|leaf|leaves|foliage|fern|flower|bush|petal|weed|shrub|scrub|clover|hibiscus|reed/i;
 const HALO_VS = /* glsl */`
   #ifndef USE_INSTANCING_COLOR
@@ -420,7 +423,7 @@ export class Reflections {
     // [perf] layers: the main view and the shadow maps see everything (the shadow maps also the car's merged caster, the main
     // view not); the reflections skip foliage cards, and small props too below high
     if (this.reclass && this.reclass.length && this.frame >= this.reclass[0] + (this.frame0 ?? (this.frame0 = this.frame))) { this.reclass.shift(); this.classify(); this.normalsFixed += repairNormals(this.scene); poolStandIns(this.level, this.level.root); }
-    if (camera) camera.layers.mask = MAIN_MASK | (camera.layers.mask & ~SHADOW_MASK & ~(1 << HALO_LAYER) & ~(1 << PROBE_ONLY_LAYER));
+    if (camera) camera.layers.mask = viewMask(camera.layers.mask);
     const reflMask = (1 << 0) | (1 << HALO_LAYER) | (P.reflectSmall === false ? 0 : 1 << SMALL_LAYER);
     this.planarCam.layers.mask = reflMask | (1 << SMALL_LAYER) | (1 << NOPROBE_LAYER);    // the mirror keeps the barriers and posts that line the road at every tier
     for (const L of [sunL, this.level.farSun, this.level.lampSpot]) if (L && L.shadow) L.shadow.camera.layers.mask = SHADOW_MASK;
@@ -579,3 +582,11 @@ export class Reflections {
   dispose() { if (this.contact) { this.contact.removeFromParent(); this.contact.geometry.dispose(); this.contact.material.dispose(); this.contact = null; }
     for (const h of this.halos) { h.removeFromParent(); h.material.dispose(); h.geometry && h.geometry.dispose(); } this.halos = []; this.release(); this.disposeProbe(); if (this.planar) { this.planar.dispose(); this.planar = null; } }
 }
+
+Reflections.prototype.viewMask = viewMask;   // [preload3] game.prewarmGarage
+/** [preload3] the layer masks the floor mirror and the car probe draw with (as update() sets them): lights on other layers
+ *  than the main view's make other program variants there, and game.prewarmGarage compiles those too */
+Reflections.prototype.reflectMasks = function () {
+  const P = (this.renderer.photoreal && this.renderer.q.photo) || {}, reflMask = (1 << 0) | (1 << HALO_LAYER) | (P.reflectSmall === false ? 0 : 1 << SMALL_LAYER);
+  return [reflMask | (1 << SMALL_LAYER) | (1 << NOPROBE_LAYER), reflMask | (1 << PROBE_ONLY_LAYER)];
+};
