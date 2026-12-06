@@ -293,7 +293,7 @@ async function buildGrass(level, A, rng, N, noise, rockSpots) {
   }
   const { track: tr, terrain, def, scatter, road } = level, q = Math.min(1.3, level.q.scatter), D = G.far ? G.far * (0.75 + 0.25 * q) : 55 + 55 * q;   // [hlpolish] G.far: a map's own reach (m)
   const sA = tr.loop ? tr.s0 : 0, sB = tr.loop ? tr.s1 : tr.length;   // a closed lap is planted once: the copies at the join would double everything
-  const fx = { wind: [0.055, 0.45, 0.012], transl: 0.8, solid: 0.25, fade: [-2, -1, G.thin ? D * 0.3 : D * 0.6, D], shrink: true, thin: !!G.thin }, opts = { range: D + 400, back: D + 400, dist: [0, D + 2], maxInst: 6000, cast: false, fx }, clearance = level.natClearanceK || level.natClearance || (() => Infinity), railOff = def.road.railOffset ?? 1.2;   // [hlpolish] G.thin: thinned with distance (scatter fx.thin)
+  const fx = { trample: true, wind: [0.055, 0.45, 0.012], transl: 0.8, solid: 0.25, fade: [-2, -1, G.thin ? D * 0.3 : D * 0.6, D], shrink: true, thin: !!G.thin }, opts = { range: D + 400, back: D + 400, dist: [0, D + 2], maxInst: 6000, cast: false, fx }, clearance = level.natClearanceK || level.natClearance || (() => Infinity), railOff = def.road.railOffset ?? 1.2;   // [hlpolish] G.thin: thinned with distance (scatter fx.thin)
   const col = new THREE.Color(), nrm = new THREE.Vector3(), rw0 = (s) => tr.val('rw', s);
   const one = (s, x, z, kind, scale, dryness) => {
     const cK = clearance(x, z, 18); if (cK < (G.minClear ?? 0.4)) return;   // never on the tarmac or the curbs of any leg of the course
@@ -528,8 +528,8 @@ export async function dressRoadside(level, A, progress) {
   if (N && (N.bush || N.saplings)) {
     // ---- undergrowth between the grass and the trees: bushes in clumps, ferns near the road, saplings
     const B = N.bush, D = Math.min(lod + 60, 230), o = { range: D + 400, back: D + 400, dist: [0, D + 2], maxInst: 3000 };
-    const fxB = { wind: [0.05, 1.0, 0.012], transl: 0.5, snow: (B && B.snow) || 0, fade: [-2, -1, D * 0.75, D], shrink: true };
-    const fxFern = { wind: [0.03, 0.3, 0.008], transl: 0.6, fade: [-2, -1, 55, 75], shrink: true };
+    const fxB = { trample: true, wind: [0.05, 1.0, 0.012], transl: 0.5, snow: (B && B.snow) || 0, fade: [-2, -1, D * 0.75, D], shrink: true };
+    const fxFern = { trample: true, wind: [0.03, 0.3, 0.008], transl: 0.6, fade: [-2, -1, 55, 75], shrink: true };
     for (let s = sA; s < sB; s += 2.2) for (const side of [-1, 1]) {
       const u = rng.next(), off = (N.bushClear ?? 1.6) + Math.pow(u, 1.5) * 46, ss = s + (rng.next() - 0.5) * 2.2, tt = side * (railT(ss) + off);
       if (inRiver(ss, tt)) continue;   // [isl4] bushClear: the crowns kept off the rail
@@ -600,7 +600,7 @@ export async function dressRoadside(level, A, progress) {
   // brush are now the user's dried-sagebrush clumps (rr_sagebrush), with the odd young cactus near the road; the saguaros and
   // junipers themselves are planted as trees (NATURE.redrock.stands: meshes near, impostors far).
   if (id === 'redrock') {
-    const D = 250, o = { range: D + 400, back: D + 400, dist: [0, D + 2], maxInst: 3000 }, fxS = { wind: [0.03, 1.0, 0.01], transl: 0.2, fade: [-2, -1, D * 0.75, D], shrink: true }, fxC = { fade: [-2, -1, D * 0.75, D], shrink: true };
+    const D = 250, o = { range: D + 400, back: D + 400, dist: [0, D + 2], maxInst: 3000 }, fxS = { trample: true, wind: [0.03, 1.0, 0.01], transl: 0.2, fade: [-2, -1, D * 0.75, D], shrink: true }, fxC = { fade: [-2, -1, D * 0.75, D], shrink: true };
     const oS = { ...o, dist: [0, 150], maxInst: 2500 }, fxSS = { ...fxS, fade: [-2, -1, 115, 150] };   // [imp] the sagebrush clumps (1.1k tris) only out to 150 m
     const plants = [['sage', 5], ['ephedra', 3], ['ephedra_lo', 2.4], ['black', 2.2], ['dead', 1.6], ['yucca', 0.5]];   // [rr2] Utah agave only now and then; the cacti (prickly pear, cholla) and banana yucca are dress_redrock.js (no saguaro look-alikes)
     for (let s = sA; s < sB; s += 2.0) for (const side of [-1, 1]) for (let rep2 = 0; rep2 < 2; rep2++) {

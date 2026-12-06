@@ -336,12 +336,24 @@ export class Road {
         float pudRim = step(0.01, uWet) * smoothstep(pudLo - 0.075, pudLo + 0.03, pud + (fine - 0.5) * 0.05 + (rnoise(vec2(rt, rs) * 7.0) - 0.5) * 0.02) * (1.0 - wetM);
         diffuseColor.rgb *= 1.0 - 0.8 * max(max(uWet * 0.88, wetM), pudRim * 0.42);`)   // [rp] wet tarmac is near black: under floodlights it must read as black with highlights, not chalk
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(mix(mix(roughnessFactor * mix(1.0, 0.82, paint), 0.16 + 0.22 * roughnessFactor, uWet * 0.9), 0.3 + 0.2 * roughnessFactor, pudRim * 0.55), 0.045, wetM);\nroughnessFactor *= 1.0 - 0.62 * uGloss;\nroughnessFactor *= 1.0 - dWheel * 0.22;\nroughnessFactor = mix(mix(roughnessFactor, 0.2, rSlush * 0.8), 0.82, rSnow);')
-        .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(mix(normal, nonPerturbedNormal, max(wetM * 0.85, max(rSnow * 0.7, rSlush * 0.5))));')
+        .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(mix(normal, nonPerturbedNormal, max(smoothstep(0.0, 0.6, wetM), max(rSnow * 0.7, rSlush * 0.5))));')   // [water3] a puddle is a flat mirror: the asphalt normal map (two reads crossed at 37 deg, anti-tiling) showed through it as a crosshatch
         // [pud] the water field (fx/puddles.js): ripples and rings bend the puddles' mirror; a wet tire's track on the damp
         // tarmac after a puddle is darker and glossier (a film of water) and breaks up as it dries, the high stones first
         .replace('#include <common>', `#include <common>
         uniform sampler2D tWetField; uniform vec4 uWetField, uWetFieldP; uniform float uPudRain;
         // [water] rain on a puddle: every drop rings the surface (two layers of ~0.3 m cells, each with its own drop, ~0.8 s apart)
+        // [water3] wind on a puddle: seven short wavelets (6-40 cm) at irrational angles and speeds (deep-water dispersion), their
+        // amplitude carried by slow drifting gust patches, so the surface shimmers in places and lies glassy in others
+        vec2 pudWindN(vec2 p, float t) {
+          vec2 g = vec2(0.0); float gust = smoothstep(0.25, 0.85, rnoise(p * 0.21 + vec2(t * 0.35, t * 0.11)) * 0.7 + rnoise(p * 0.9 - t * 0.6) * 0.3);
+          for (int i = 0; i < 7; i++) {
+            float fi = float(i), a = 0.35 + fi * 2.399 + 0.25 * sin(fi * 1.7), lam = 0.06 + 0.34 * fract(fi * 0.618 + 0.13);
+            vec2 d = vec2(cos(a), sin(a)); float k = 6.2832 / lam, w = sqrt(9.81 * k + 0.074 * k * k * k / 1000.0);
+            float amp = lam * 0.0045 * (0.6 + 0.4 * sin(fi * 3.1));   // slopes of a few percent: a light breeze
+            g += d * k * amp * cos(dot(d, p) * k - w * t + fi * 1.3);
+          }
+          return g * (0.15 + 0.85 * gust);
+        }
         vec2 pudRainN(vec2 p, float t) {
           vec2 acc = vec2(0.0);
           for (int l = 0; l < 2; l++) {
@@ -362,11 +374,15 @@ export class Road {
             wfTrail = smoothstep(wfDry * 0.25, wfDry * 0.25 + 0.12, wf.b) * (0.75 + 0.25 * rnoise(vAtW.xz * 31.0)) * wfF * (1.0 - wetM) * uWetFieldP.z;   // [water] (0.45 / 0.2: the break-up ate most of a print)
             wfClear = smoothstep(0.04, 0.22, -wf.r) * wetM * wfF * uWetFieldP.z;   // [water] the trough a tire cuts: the tarmac shows through until the water runs back
             if (wetM > 0.01) { float e = uWetFieldP.x;
-              float gx = texture2D(tWetField, wfUv + vec2(e, 0.0)).r - texture2D(tWetField, wfUv - vec2(e, 0.0)).r;
-              float gz = texture2D(tWetField, wfUv + vec2(0.0, e)).r - texture2D(tWetField, wfUv - vec2(0.0, e)).r;
+              e *= 1.5;   // [water3] over 1.5 texels, axes and diagonals together: no grid-aligned (crosshatch) facets
+              float d1 = texture2D(tWetField, wfUv + vec2(e, e)).r - texture2D(tWetField, wfUv - vec2(e, e)).r;
+              float d2 = texture2D(tWetField, wfUv + vec2(e, -e)).r - texture2D(tWetField, wfUv - vec2(e, -e)).r;
+              float gx = (texture2D(tWetField, wfUv + vec2(e, 0.0)).r - texture2D(tWetField, wfUv - vec2(e, 0.0)).r + 0.5 * (d1 + d2)) * 0.5;
+              float gz = (texture2D(tWetField, wfUv + vec2(0.0, e)).r - texture2D(tWetField, wfUv - vec2(0.0, e)).r + 0.5 * (d1 - d2)) * 0.5;
               wfN = vec3(-gx, 0.0, -gz) * uWetFieldP.y * wetM * wfF; }
           }
         }
+        if (wetM > 0.01) { float rdw = length(vAtW - cameraPosition); if (rdw < 40.0) { vec2 ww = pudWindN(vAtW.xz, uWetFieldP.w); wfN += vec3(ww.x, 0.0, ww.y) * wetM * (1.0 - smoothstep(14.0, 40.0, rdw)); } }   // [water3]
         if (uPudRain > 0.0 && wetM > 0.01) { float rdd = length(vAtW - cameraPosition); if (rdd < 26.0) { vec2 rr = pudRainN(vAtW.xz, uWetFieldP.w); wfN += vec3(rr.x, 0.0, rr.y) * 0.22 * wetM * uPudRain * (1.0 - smoothstep(7.0, 26.0, rdd)); } }   // [water]
         diffuseColor.rgb *= 1.0 - 0.62 * wfTrail;   // [water] a wet print is darker than the tarmac round it (wet asphalt: about half as bright)
         #include <color_fragment>`)
@@ -376,7 +392,7 @@ export class Road {
         .replace('#include <roughnessmap_fragment>', THREE.ShaderChunk.roughnessmap_fragment.replace('texture2D( roughnessMap, vRoughnessMapUv )', 'atTex( roughnessMap, vRoughnessMapUv )'))
         .replace('#include <lights_fragment_maps>', THREE.ShaderChunk.lights_fragment_maps.replace('radiance += iblRadiance;', 'iblRadiance = roadPlanar(iblRadiance, material.roughness, (normal - nonPerturbedNormal).xy, vAtW);\n\tradiance += iblRadiance;'));
     };
-    m.customProgramCacheKey = () => 'drift-road-v13';   // [water]
+    m.customProgramCacheKey = () => 'drift-road-v14';   // [water]
     const mesh = new THREE.Mesh(g, m); mesh.receiveShadow = true; mesh.frustumCulled = false;
     this.surfaceMesh = mesh; this.group.add(mesh);
   }

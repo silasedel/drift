@@ -32,9 +32,9 @@
 //   tires   per tire: `wet` (the tire is wet: rises in the water, dries in ~3-8 s of driving, faster sliding and hot) and
 //           `film` (water held in the tread: gone within ~10-15 m of rolling; it lays the wet prints). A car that clips a
 //           puddle with one side has only that side wet.
-//   grip    veh.wetGrip[i], a pure scale on that wheel's friction in vehicle.js: ~0.78-0.85 in standing water (deeper and
-//           faster is less), mild partial aquaplaning above ~70-100 km/h on deep water (never below 0.66), and while the
-//           tire is still wet after, up to 10% less, blending back to dry as it dries. Dry roads never touch it.
+//   grip    veh.wetGrip[i], a pure scale on that wheel's friction in vehicle.js: in standing water 0.65-0.74 of dry at low
+//           speed, partial hydroplaning from ~42 km/h up to full at the NASA speed (94 km/h at 32 psi) on deep water (see
+//           waterGrip, floor 0.22); while the tire is still wet after, up to 10% less, blending back to dry as it dries.
 //   skids   game.skids.wet = the tires' wetness: a wet tire's skid mark is a thin, smooth, light trace (little rubber);
 //           the dark glossy streak beside it is the field's, and it evaporates.
 //   sound   game.audio.setWater(level, speed, entry): the splash / hiss layer in audio.js.
@@ -95,7 +95,10 @@ const FIELD_FS = /* glsl */`
   void main() {
     vec4 c = rd(vUv);
     float h = c.r, hp = c.g;
-    float lap = rd(vUv + vec2(uTexel, 0.0)).r + rd(vUv - vec2(uTexel, 0.0)).r + rd(vUv + vec2(0.0, uTexel)).r + rd(vUv - vec2(0.0, uTexel)).r - 4.0 * h;
+    // [water3] isotropic 9-point Laplacian (axes 4/6, diagonals 1/6): the 5-point one spreads rings as diamonds and leaves a
+    // grid-aligned crosshatch in the wake; this one keeps them round
+    float lap = (4.0 * (rd(vUv + vec2(uTexel, 0.0)).r + rd(vUv - vec2(uTexel, 0.0)).r + rd(vUv + vec2(0.0, uTexel)).r + rd(vUv - vec2(0.0, uTexel)).r)
+      + rd(vUv + vec2(uTexel, uTexel)).r + rd(vUv - vec2(uTexel, uTexel)).r + rd(vUv + vec2(uTexel, -uTexel)).r + rd(vUv - vec2(uTexel, -uTexel)).r - 20.0 * h) / 6.0;
     float hn = (h + (h - hp) * uKeep + uK * lap) * 0.975;   // [water] the level itself relaxes too (~0.7 s): no standing depressions
     vec2 wp = uWin.xy + (vUv - 0.5) * uWin.z;
     float t;
@@ -137,7 +140,7 @@ class WetField {
   }
   /** A source swept from (ax, az) to (bx, bz) (a point when they are the same): radius (m), push (- = down). */
   impulse(ax, az, bx, bz, radius, push) {
-    if (this.nImp >= IMP) return; const r = Math.max(radius, this.texel * 0.8), H = this.size * 0.5;
+    if (this.nImp >= IMP) return; const r = Math.max(radius, this.texel * 1.8), H = this.size * 0.5;   // [water3] at least ~2 texels: a smaller source rings the grid itself
     if (Math.abs(bx - this.cx) > H || Math.abs(bz - this.cz) > H) return;
     const k = this.nImp++; this.uniforms.uImpA.value[k].set(ax, az, bx, bz); this.uniforms.uImpB.value[k].set(r, push, 0, 0);
   }
@@ -229,6 +232,13 @@ const SP_VERT = /* glsl */`
       float f = clamp(1.0 - d2 / (uSpotPos[i].w * uSpotPos[i].w), 0.0, 1.0);
       vec3 c = uSpotCol[i] * cone * (f * f / (0.3 + d2)) * (iso + (1.0 - iso) * ph(dot(dl / d, V), g));
       if (i < 2) L += c; else Lt += c;
+    }
+    // [water3] a torn sheet is a little mirror at a random tilt: now and then one flashes the sun (a specular glint, the
+    // way splashes sparkle in dashcam footage), and at a grazing angle it reflects the bright sky (Fresnel)
+    if (sheet > 0.5) {
+      vec3 sn = normalize(vec3(hsh(seed * 13.1) - 0.5, hsh(seed * 7.7) * 0.8 + 0.2, hsh(seed * 3.3) - 0.5));
+      float sp = pow(max(dot(sn, normalize(uSunDir + V)), 0.0), 90.0), fr = pow(1.0 - abs(dot(sn, V)), 4.0);
+      L += uSunCol * sp * 14.0 + uAmb * fr * 2.5;
     }
     // the tail lamps only tint: a red rim at most a fifth as bright as everything else lighting the water
     float lum = dot(L, vec3(0.3, 0.5, 0.2)), lt = dot(Lt, vec3(0.3, 0.5, 0.2));
@@ -326,10 +336,20 @@ const TIER = {
 const _P = {}, _P2 = {}, _v = new THREE.Vector3();
 // grip in standing water (scale on the tire's dry friction): see the header. Exported for the rigs and the log.
 export function waterGrip(depth, speed) {
-  const kmh = speed * 3.6;
-  const g = 0.85 - 0.07 * depth - 0.05 * clamp((speed - 8) / 22, 0, 1);                        // 0.85 shallow and slow .. 0.73 deep at 110 km/h
-  const aqua = smooth(0.3, 0.9, depth) * clamp((kmh - (100 - 30 * depth)) / 45, 0, 1) * 0.12;   // partial aquaplaning: deep water, 70-100 km/h up
-  return Math.max(0.66, g - aqua);
+  // [water3] from the physics (the user: "make it more or less whatever it is in real life"):
+  //  - water depth: the puddle's depth share 0..1 is 1.5-9 mm of standing water (a deep puddle on a quay or a car park)
+  //  - wet asphalt under a film of water: friction 0.55-0.75 of dry; here 0.74 for a thin film down to 0.65 at 9 mm
+  //  - full dynamic hydroplaning (NASA, Horne): V = 10.35 x sqrt(tire pressure in psi) mph; 32 psi -> 58.5 mph = 94 km/h,
+  //    in water deeper than the tread can drain. Partial loss starts well below it: here from ~0.45 V (42 km/h), growing
+  //    to full at V, and more of it the deeper the water is than the grooves (2.5-8 mm)
+  //  - floor 0.22: even a fully planing tire keeps some contact (tread edges, the puddle's own unevenness)
+  const h = 1.5 + 7.5 * clamp(depth, 0, 1);
+  const wet0 = 0.74 - 0.012 * (h - 1.5);
+  const Vp = 10.35 * Math.sqrt(32) * 0.44704;
+  const film = smooth(2.5, 8, h);
+  const x = clamp((speed - 0.45 * Vp) / (0.55 * Vp), 0, 1);
+  const lift = Math.pow(x, 1.6) * (0.35 + 0.65 * film);
+  return Math.max(0.22, wet0 * (1 - 0.8 * lift));
 }
 /** grip of a tire that is still wet (wet 1 = just out of the water) on the road after it */
 export const wetTireGrip = (wet) => 1 - 0.1 * Math.pow(clamp(wet, 0, 1), 1.5);

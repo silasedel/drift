@@ -6,6 +6,7 @@
 //   fx.wind  [amp m, refHeight m, flutter m]  vertex sway growing with height (grass, leaves, whole trees)
 //   fx.transl  0..1                           back-lit leaves / grass toward the sun (terrain-shadowed)
 //   fx.snow  0..1                             snow on up-facing surfaces (world normal)
+//   fx.trample true                           [trample] bends away from the car's body, flattened where its wheels ran (fx/trample.js)
 //   fx.solid 0..1 (default 0.32)               alpha gain per mip level on cut-out cards: keeps coverage with distance
 //   fx.shrink true                             with fx.fade: instances shrink into the ground over the band instead of dithering
 //   fx.fade  [in0, in1, out0, out1] metres    per-instance camera-distance cross-fade: a mesh key fading out and an
@@ -20,6 +21,7 @@ import { RNG, clamp } from '../core/noise.js';
 import { floraSpecies, floraUniforms, FLORA_VARIANTS } from './kit/flora.js';
 import { atmosInject, chainCompile } from './atmos.js';
 import { clusterLod, triCount } from '../core/lod.js';
+import { trampleInject } from '../drift/fx/trample.js';   // [trample] grass and shrubs bend away from the car and lie trampled where the wheels ran
 
 const CHUNK = 128;
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _n = new THREE.Vector3(), _nF = new THREE.Vector3(), _c = new THREE.Color();
@@ -241,7 +243,7 @@ export class Scatter {
         if (fx && fx.fade) mat.userData.natFade = new THREE.Vector4(...fx.fade);
         // [atmo] a tree's leaf material (translucent, not a card impostor, crown wider than 1.5 m) gets crown shading
         if (fx && fx.transl && !fx.nmap && src.lods && src.lods[0] && src.lods[0].geometry) { const cr = crownOf(src.lods[0].geometry); if (cr) mat.userData.natCrown = cr; }
-        chainCompile(mat, (sh) => { atmosInject(sh); if (isFlora) sh.fragmentShader = sh.fragmentShader.replace('float atVis = atSunVis(vAtW);', 'float atVis = atSunVis(vAtW); floraShade *= atVis;'); if (fx) natInject(sh, fx, mat); }, (isFlora ? 'atmosF' : 'atmos') + (fx ? '|nat2' + JSON.stringify([fx.wind || 0, fx.transl || 0, fx.snow || 0, !!fx.fade, fx.solid ?? 0.32, !!fx.shrink, !!fx.pop, !!fx.nmap, !!mat.userData.natCrown, !!fx.thin]) : ''));
+        chainCompile(mat, (sh) => { atmosInject(sh); if (isFlora) sh.fragmentShader = sh.fragmentShader.replace('float atVis = atSunVis(vAtW);', 'float atVis = atSunVis(vAtW); floraShade *= atVis;'); if (fx) natInject(sh, fx, mat); if (fx && fx.trample) trampleInject(sh); }, (isFlora ? 'atmosF' : 'atmos') + (fx ? '|nat2' + JSON.stringify([fx.wind || 0, fx.transl || 0, fx.snow || 0, !!fx.fade, fx.solid ?? 0.32, !!fx.shrink, !!fx.pop, !!fx.nmap, !!mat.userData.natCrown, !!fx.thin, !!fx.trample]) : ''));
         mat.userData.atmosChained = true;
       }
       // [perf] a heavy single-LOD piece placed by chunk (the roadside boulder scans: 6k triangles each on Volcano Island) gets a
