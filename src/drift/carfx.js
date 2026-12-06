@@ -248,7 +248,7 @@ export class CarFX {
     // ---- spokes: fade a smear over the dish as the wheel outruns the frame rate
     for (let i = 0; i < 4; i++) {
       const sm = this.smears[i]; if (!sm) continue;
-      const sp = v.spin ? v.spin[i] : 0, w = Math.abs(sp), a = THREE.MathUtils.smoothstep(w, 24, 80) * 0.5;
+      const sp = v.spin ? v.spin[i] : 0, w = Math.abs(sp), a = ctx.spinBlur ? 0 : THREE.MathUtils.smoothstep(w, 24, 80) * 0.5;   // [cam] not with the photoreal motion blur: it blurs the spokes by their real spin
       sm.visible = a > 0.02; sm.material.opacity = a;
       // past ~25 rad/s a 60 Hz frame strobes the spokes (they stall or run backwards): show a capped forward step instead
       const wheel = M.wheels[i];

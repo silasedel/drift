@@ -496,11 +496,11 @@ const VEL_FS = /* glsl */`
     float cls = 0.0; vec4 pc;
     if (d < 0.999999 && carAt(vUv, wp) > 0.5) {
       cls = 1.0;
-      bool spins = uMaskOn < 0.5 || texture2D(tCarMask, vUv).g > 0.5;   // [cam] a caliper or knuckle inside the wheel stays with the body
+      vec4 mk = texture2D(tCarMask, vUv); bool spins = uMaskOn < 0.5 || (mk.g > 0.5 && mk.b < 0.5);   // [cam] a caliper or knuckle inside the wheel stays with the body
       for (int k = 0; k < 4; k++) {
-        if (!spins || uWh[k].w <= 0.0) continue;
-        vec3 a = uWa[k].xyz, dd = wp - uWh[k].xyz; float al = dot(dd, a);
-        if (abs(al) < 0.2 && length(dd - a * al) < uWh[k].w) { cls = 2.0 + float(k); break; }
+        if (uWh[k].w <= 0.0) continue;
+        float hw = length(uWa[k].xyz); vec3 a = uWa[k].xyz / hw, dd = wp - uWh[k].xyz; float al = dot(dd, a);
+        if (abs(al) < (spins ? hw : hw + 0.3) && length(dd - a * al) < uWh[k].w) { cls = (spins ? 2.0 : 6.0) + float(k); break; }   // [cam] 6..9: a still part inside or behind wheel k (caliper, disc, hub, the barrel seen between the spokes)
       }
       pc = uPrevVP * (uCarToPrev * vec4(wp, 1.0));                // the car (and its wheels' hubs) by its own rigid motion
     } else pc = uPrevVPw * vec4(wp, 1.0);
@@ -560,24 +560,44 @@ const RECON_FS = /* glsl */`
   // (MB_PERP 2: the probes 2 px apart along the streak, half the cost; MAX_LEVEL 0 keeps them on the full-res image, and a
   // bilinear probe spans 2 px, so they still join)
   vec3 tap(vec2 uv, vec2 d, float foot){ return textureGrad(tSrc, uv, d * max(foot, 1.0) * uPx, vec2(-d.y, d.x) * (MB_PERP * uPx)).rgb; }
-  float wheelHit(vec4 s, float cls, float zp){ return s.a > cls - 0.5 && s.a < cls + 0.5 && abs(s.z - zp) < 0.03 + 0.01 * zp ? 1.0 : 0.0; }
+  // [cam] what a wheel pixel saw at another moment of the exposure: the same wheel (a spoke, the gap beside it, the tire), or
+  // through a gap, the caliper or knuckle behind the wheel's face; not the fender, the body in front or the road beyond
+  float wheelHit(vec4 s, float cls, float zp){
+    if (s.a > cls - 0.5 && s.a < cls + 0.5) return abs(s.z - zp) < 0.35 ? 1.0 : 0.0;
+    return s.a > 0.5 && (s.a < 1.5 || s.a > 5.5) && s.z > zp - 0.02 && s.z < zp + 0.35 ? 1.0 : 0.0;
+  }
   void main(){
     vec3 c0 = texture2D(tSrc, vUv).rgb; vec4 g0 = texture2D(tVel, vUv);
     float rnd = fract(ign(gl_FragCoord.xy) + uRc.y);
     #if WHEEL_N > 0
-    if (g0.a > 1.5) {                                           // a wheel: the real arc of its spin during the exposure
-      int k = int(g0.a - 1.5); vec4 wh = uWh[k], wa = uWa[k];
-      if (abs(wa.w) > 0.03) {
-        vec3 wp = (uCamWorld * vec4(vPos(vUv + uJitter, g0.z), 1.0)).xyz, a = wa.xyz, dd = wp - wh.xyz; float al = dot(dd, a);
-        vec3 rd = dd - a * al, ctr = wh.xyz + a * al, rx = cross(a, rd); vec4 acc = vec4(c0, 1.0);
-        for (int i = 0; i < WHEEL_N; i++) {
-          float ph = ((float(i) + rnd) / float(WHEEL_N) - 0.5) * wa.w;
-          vec4 cp = uVP * vec4(ctr + rd * cos(ph) + rx * sin(ph), 1.0); if (cp.w <= 0.0) continue;
-          vec2 uv = cp.xy / cp.w * 0.5 + 0.5;
-          float w = wheelHit(texture2D(tVel, uv), g0.a, cp.w);   // still this wheel, and not hidden (by the arch, by the tyre's own edge)
-          acc += vec4(texture2D(tSrc, uv).rgb, 1.0) * w;
+    // [cam] a wheel: the point under this pixel turned through the arc it sweeps during the exposure (angular velocity x shutter,
+    // uWa.w), back-projected; each sample integrates its stretch of the arc's image (tap()), so a fast wheel reads as a smooth
+    // disc, a slow one stays crisp. Spokes take in the gaps between them (the old test wanted the spoke's own depth at every
+    // sample, so spokes only ever averaged with themselves and never blurred).
+    if (g0.a > 1.5) {
+      bool still = g0.a > 5.5; int k = int(still ? g0.a - 5.5 : g0.a - 1.5); float wc = 2.0 + float(k); vec4 wh = uWh[k], wa = uWa[k];
+      if (abs(wa.w) > 0.02) {
+        vec3 wp = (uCamWorld * vec4(vPos(vUv + uJitter, g0.z), 1.0)).xyz, a = normalize(wa.xyz), dd = wp - wh.xyz; float al = dot(dd, a);
+        vec3 rd = dd - a * al, ctr = wh.xyz + a * al, rx = cross(a, rd);
+        vec4 e0 = uVP * vec4(ctr + rd * cos(0.5 * wa.w) - rx * sin(0.5 * wa.w), 1.0), e1 = uVP * vec4(ctr + rd * cos(0.5 * wa.w) + rx * sin(0.5 * wa.w), 1.0);
+        float arcPx = e0.w > 0.0 && e1.w > 0.0 ? length((e1.xy / e1.w - e0.xy / e0.w) * 0.5 / uPx) * (abs(wa.w) * 0.5 / max(sin(abs(wa.w) * 0.5), 1.0e-3)) : 0.0;
+        if (arcPx > 0.75) {
+          float n = clamp(ceil(arcPx / 4.0), 2.0, float(WHEEL_N)), dph = wa.w / n; vec4 acc = vec4(0.0);
+          for (int i = 0; i < WHEEL_N; i++) {
+            if (float(i) >= n) break;
+            float ph = (float(i) + 0.5) * dph - 0.5 * wa.w;
+            vec4 p0 = uVP * vec4(ctr + rd * cos(ph - 0.5 * dph) + rx * sin(ph - 0.5 * dph), 1.0), p1 = uVP * vec4(ctr + rd * cos(ph + 0.5 * dph) + rx * sin(ph + 0.5 * dph), 1.0);
+            vec4 cp = uVP * vec4(ctr + rd * cos(ph) + rx * sin(ph), 1.0); if (cp.w <= 0.0 || p0.w <= 0.0 || p1.w <= 0.0) continue;
+            vec2 uv = cp.xy / cp.w * 0.5 + 0.5, sd = (p1.xy / p1.w - p0.xy / p0.w) * 0.5 / uPx; float fl = length(sd);
+            vec4 s = texture2D(tVel, uv);
+            if (still) {   // [cam] a still part behind the spokes keeps its own image, veiled by the spokes sweeping in front of it
+              bool spoke = s.a > wc - 0.5 && s.a < wc + 0.5 && s.z < g0.z - 0.01;
+              acc += vec4(spoke ? (fl > 0.5 ? tap(uv, sd / fl, fl) : texture2D(tSrc, uv).rgb) : c0, 1.0);
+            } else if (wheelHit(s, wc, cp.w) > 0.0) acc += vec4(fl > 0.5 ? tap(uv, sd / fl, fl) : texture2D(tSrc, uv).rgb, 1.0);
+          }
+          gl_FragColor = vec4(san(acc.w > 0.5 ? acc.rgb / acc.w : c0), 1.0); return;
         }
-        gl_FragColor = vec4(san(acc.rgb / acc.w), 1.0); return;
+        gl_FragColor = vec4(c0, 1.0); return;
       }
     }
     #endif
@@ -815,7 +835,7 @@ const CALIB_FS = /* glsl */`
 `;
 
 const HALTON = [[0.5, 0.3333], [0.25, 0.6667], [0.75, 0.1111], [0.125, 0.4444], [0.625, 0.7778], [0.375, 0.2222], [0.875, 0.5556], [0.0625, 0.8889]];
-const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v4 = new THREE.Vector4(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _v1b = new THREE.Vector3(), _v1c = new THREE.Vector3(), _v1d = new THREE.Vector3(), _box = new THREE.Box3(), _sz = new THREE.Vector3();
+const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v4 = new THREE.Vector4(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _v1b = new THREE.Vector3(), _v1c = new THREE.Vector3(), _v1d = new THREE.Vector3(), _box = new THREE.Box3(), _sz = new THREE.Vector3(), _box2 = new THREE.Box3(), _m2 = new THREE.Matrix4();
 
 // [mblur] an object is drawn when it and every parent up to a scene are visible
 const shown = (o) => { for (; o; o = o.parent) { if (o.visible === false) return false; if (o.isScene) return true; } return false; };
@@ -829,17 +849,20 @@ function carMaskParts(model) {
   const ud = model.userData || (model.userData = {}); if (ud._mbMask && ud._mbMaskRev === ud._modParts) return ud._mbMask;
   if (ud._mbMask) for (const [, g] of ud._mbMask) g.dispose();
   ud._mbMaskRev = ud._modParts;
-  const body = model.body || model.root, rigid = new Set([body, ...(model.hubs || []), ...(model.steer || []), ...(model.wheels || [])]), groups = new Map();
+  const body = model.body || model.root, rigid = new Set([body, ...(model.hubs || []), ...(model.steer || []), ...(model.wheels || [])]), groups = new Map(), wheels = new Set(model.wheels || []);
   model.root.updateWorldMatrix(true, true);
   model.root.traverse((o) => {
     if (!o.isMesh || !o.visible || o.isSkinnedMesh || o.isInstancedMesh || o.morphTargetInfluences || !o.geometry || !o.geometry.attributes.position || !(o.layers.mask & 1) || o.name === 'CarShadowCaster') return;
     const mats = Array.isArray(o.material) ? o.material : [o.material];
     if (!mats.some((m) => m && m.visible !== false && m.colorWrite !== false && !(m.transparent && !m.depthWrite))) return;
     let p = o; while (p && !rigid.has(p)) p = p.parent; if (!p) return;
-    (groups.get(p) || groups.set(p, []).get(p)).push(o);
+    // [cam] a caliper never turns, even where the model hangs it under the wheel node: it gets its own entry, not spinning
+    const cal = mats.some((m) => m && m.userData && m.userData.role === 'caliper') || o.name === 'mod_caliper', key = cal && wheels.has(p) ? o : p;
+    if (!groups.has(key)) groups.set(key, { node: p, spin: wheels.has(p) && !cal, parts: [] });
+    groups.get(key).parts.push(o);
   });
   const out = [], m = new THREE.Matrix4(), inv = new THREE.Matrix4(), v = new THREE.Vector3();
-  for (const [node, parts] of groups) {
+  for (const { node, spin, parts } of groups.values()) {
     inv.copy(node.matrixWorld).invert();
     let nv = 0, ni = 0; for (const o of parts) { const g = o.geometry; nv += g.attributes.position.count; ni += g.index ? g.index.count : g.attributes.position.count; }
     const pos = new Float32Array(nv * 3), idx = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni); let pv = 0, pi = 0;
@@ -851,7 +874,7 @@ function carMaskParts(model) {
       if (g.index) { const I = g.index.array; for (let i = 0; i < g.index.count; i++) idx[pi++] = base + I[i]; } else for (let i = 0; i < P.count; i++) idx[pi++] = base + i;
     }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setIndex(new THREE.BufferAttribute(idx, 1));
-    out.push([node, geo, (model.wheels || []).includes(node)]);
+    out.push([node, geo, spin]);
   }
   return (ud._mbMask = out);
 }
@@ -959,15 +982,17 @@ export class PhotoPipeline {
   // used before is clustered to ~3.5 cm and leaves out single-part nodes: its outline missed the drawn body by several pixels,
   // and those edge pixels were blurred as road (the strands off the car). Built once per car (cached on the model).
   // A plain list of meshes (the old call) still works.
-  // [cam] r: the car; g: a spinning part (wheel, tire, disc, a fitted rim) is the visible surface here (calipers and the
-  // knuckles stay out of the spin blur). Fragments combine by MAX, so the draw order of overlapping parts does not matter.
+  // [cam] r: the car; g: a spinning part (wheel, tire, disc, a fitted rim) is at the visible surface here (a generous depth
+  // match: a rim must never fall out of it in patches); b: a part that does not spin (body, caliper, knuckle) is exactly the
+  // visible surface. A pixel spins when g and not b: a caliper seen between spokes stays still, the spokes in front of it turn.
+  // Fragments combine by MAX, so the draw order of overlapping parts does not matter.
   setCarMask(src) {
     const S = this.maskScene || (this.maskScene = new THREE.Scene());
     const mm = (spin) => new THREE.ShaderMaterial({ uniforms: { tDepth: this.uDepth, uProj: this.uProj, uRes: { value: new THREE.Vector2(1, 1) } }, depthTest: false, depthWrite: false, side: THREE.DoubleSide,
       blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
       vertexShader: 'varying float vZ; void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); vZ = -mv.z; gl_Position = projectionMatrix * mv; }',
       fragmentShader: `varying float vZ; uniform vec2 uRes; ${DEPTH_GLSL} void main(){ float z = linD(rawD(gl_FragCoord.xy / uRes)); if (vZ > z + 0.06 + 0.004 * vZ) discard;
-        gl_FragColor = vec4(1.0, ${spin ? 'step(vZ, z + 0.008 + 0.0015 * vZ)' : '0.0'}, 0.0, 1.0); }` });
+        gl_FragColor = ${spin ? 'vec4(1.0, step(vZ, z + 0.03 + 0.004 * vZ), 0.0, 1.0)' : 'vec4(1.0, 0.0, step(vZ, z + 0.008 + 0.0015 * vZ), 1.0)'}; }` });
     if (!this.maskMat) { this.maskMat = mm(false); this.maskMatSpin = mm(true); this.maskMatSpin.uniforms.uRes = this.maskMat.uniforms.uRes; }
     S.clear(); this.maskMeshes = []; this.maskSrc = src && src.root ? src : null;
     const list = Array.isArray(src) ? src.map((m) => [m, m.geometry, false]) : src && src.root ? carMaskParts(src) : [];
@@ -1002,9 +1027,17 @@ export class PhotoPipeline {
     for (let i = 0; i < 4; i++) {
       const w = wheels && wheels[i];
       if (!w || !w.parent || !spin || !(dt > 0)) { H[i].w = 0; continue; }
-      if (!w.userData.mbR) { _box.setFromObject(w).getSize(_sz); w.userData.mbR = Math.max(0.2, _sz.y / 2) * 1.02; }
-      w.getWorldPosition(_v1b); H[i].set(_v1b.x, _v1b.y, _v1b.z, w.userData.mbR);
-      _v1b.setFromMatrixColumn(w.parent.matrixWorld, 0).normalize();
+      // [cam] measured in the wheel's own frame (spin axis = x): radius, the middle of its width and its half width. A deep dish
+      // or a node origin at the hub face put the spoke face more than the old fixed 0.2 m from the node: those spokes never
+      // counted as wheel and stayed sharp in tile-shaped patches. Again when a fitted rim changes the wheel's children.
+      const U = w.userData; if (!U.mbR || U.mbN !== w.children.length) {
+        w.updateWorldMatrix(true, true); _m.copy(w.matrixWorld).invert(); _box.makeEmpty();
+        w.traverse((o) => { if (o.isMesh && o.visible && o.geometry) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); _box.union(_box2.copy(o.geometry.boundingBox).applyMatrix4(_m2.multiplyMatrices(_m, o.matrixWorld))); } });
+        if (_box.isEmpty()) _box.setFromCenterAndSize(_v1c.set(0, 0, 0), _sz.set(0.25, 0.6, 0.6));
+        _box.getSize(_sz); U.mbR = Math.max(0.2, Math.max(_sz.y, _sz.z) / 2) * 1.02; U.mbX = (_box.min.x + _box.max.x) / 2; U.mbHW = Math.max(0.1, _sz.x / 2) + 0.03; U.mbN = w.children.length;
+      }
+      w.localToWorld(_v1b.set(U.mbX, 0, 0)); H[i].set(_v1b.x, _v1b.y, _v1b.z, U.mbR);
+      _v1b.setFromMatrixColumn(w.parent.matrixWorld, 0).normalize().multiplyScalar(U.mbHW);   // (its length: the half width)
       this.wheelSpin[i] = Number.isFinite(spin[i]) ? spin[i] : 0;
       A[i].set(_v1b.x, _v1b.y, _v1b.z, 0);
     }
@@ -1052,7 +1085,7 @@ export class PhotoPipeline {
     this.mComp.defines = d; this.mComp.needsUpdate = true;
     this.mTaa.defines = this.useAH ? (P.ahUp ? { USE_AH: 1, AH_UP: 1 } : { USE_AH: 1 }) : {}; this.mTaa.needsUpdate = true;   // [render] AH_UP: depth-aware upsample of AO / haze
     this.mDof.defines = { DOF_N: Math.max(8, P.dof | 0) }; this.mDof.needsUpdate = true;
-    this.mRec.defines = { MB_P: Math.max(2, Math.ceil((P.mb | 0) / 2)), WHEEL_N: (P.mb | 0) >= 12 ? 12 : 8, MB_PERP: (P.mb | 0) >= 20 ? '1.0' : '2.0' }; this.mRec.needsUpdate = true;   // [mblur] P.mb = taps (pairs x 2)   // [cam] MB_PERP: probe spacing along the streak (px), 1 on the top tiers
+    this.mRec.defines = { MB_P: Math.max(2, Math.ceil((P.mb | 0) / 2)), WHEEL_N: (P.mb | 0) >= 16 ? 16 : (P.mb | 0) >= 12 ? 12 : 8, MB_PERP: (P.mb | 0) >= 20 ? '1.0' : '2.0' }; this.mRec.needsUpdate = true;   // [mblur] P.mb = taps (pairs x 2)   // [cam] MB_PERP: probe spacing along the streak (px), 1 on the top tiers
     this.mFxaa.defines.SUBPIX = msaa ? '0.35' : '0.75'; this.mFxaa.needsUpdate = true;
     this.disposeTargets();
     return true;

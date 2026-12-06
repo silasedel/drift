@@ -66,5 +66,19 @@ export const K = {
     }
     return { moving, slowShare: +(slow / Math.max(1, moving)).toFixed(3), blurKept: +(keep / Math.max(1, moving)).toFixed(3), halfLost: +(lost / Math.max(1, moving)).toFixed(3) };
   },
+  // dev: the velocity buffer's class (world gray, car red, wheels green) and the car mask's spin (g) / still (b) channels
+  async classImage(name) {
+    const P = g().renderer.pipe, T = P.targets, w = T.vel.width, h = T.vel.height, V = new Uint16Array(w * h * 4), Mk = new Uint8Array(w * h * 4);
+    P.gl.readRenderTargetPixels(T.vel, 0, 0, w, h, V); P.gl.readRenderTargetPixels(T.mask, 0, 0, w, h, Mk);
+    const h2f = (x) => { const e = (x >> 10) & 31, f = x & 1023; return e === 0 ? 0 : Math.pow(2, e - 15) * (1 + f / 1024); };
+    const c = document.createElement('canvas'); c.width = w * 2; c.height = h; const cx = c.getContext('2d'), im = cx.createImageData(w * 2, h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = ((h - 1 - y) * w + x) * 4, cls = h2f(V[i + 3]), o = (y * w * 2 + x) * 4, o2 = (y * w * 2 + x + w) * 4;
+      const col = cls > 5.5 ? [60, 90, 230] : cls > 1.5 ? [40, 220, 60] : cls > 0.5 ? [220, 40, 40] : [60, 60, 60]; im.data.set([...col, 255], o);
+      im.data.set([Mk[i], Mk[i + 1], Mk[i + 2], 255], o2);
+    }
+    cx.putImageData(im, 0, 0);
+    return fetch(location.origin + '/__shot?name=' + name, { method: 'POST', body: c.toDataURL('image/jpeg', 0.92) }).then((r) => (r.ok ? name : 'fail'));
+  },
   log(...x) { console.log('[cam]', ...x.map((v) => (typeof v === 'string' ? v : JSON.stringify(v)))); },
 };

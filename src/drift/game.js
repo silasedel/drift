@@ -1377,7 +1377,7 @@ export class Game {
     const night = MAPS[this.mapId] && MAPS[this.mapId].night;
     M.setLights && M.setLights({ head: !!night, brake: clamp(v.brake * 2 + (v.handbrake > 0.5 ? 0.4 : 0), 0, 1), reverse: v.gear === -1 });
     for (const l of this.headL) l.intensity = night ? 900 : 0;
-    this.carfx && this.carfx.update(dt, v, { night: !!night, wy: this._wy, map: this.mapId, showroom: this.showroomOn && this.state !== 'play', camera: this.camera });   // [car]
+    this.carfx && this.carfx.update(dt, v, { night: !!night, wy: this._wy, map: this.mapId, showroom: this.showroomOn && this.state !== 'play', camera: this.camera, spinBlur: !!(this.renderer.pipe && ((this.renderer.q && this.renderer.q.photo) || {}).mb > 0) });   // [car]   // [cam] spinBlur
     const shown = this.garageOn || (this.showroomOn && this.state !== 'play');
     if (this.damage) { if (shown) this.damage.reset(); this.damage.update(dt); }   // [dmg] the garage always shows the car clean
     if (this.beams) this.beams.update(dt, { env: this.level.env, camera: this.camera, show: shown, night: !!night });   // [beams]
