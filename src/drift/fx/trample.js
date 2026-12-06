@@ -75,7 +75,7 @@ export function trampleInject(sh, opts = {}) {
   else if (tint) dark = `\n  ${tint} *= 1.0 - 0.2 * trT;`;
   sh.vertexShader = sh.vertexShader
     .replace('#include <common>', '#include <common>\nuniform float uTrOn, uTrTime; uniform vec4 uTrCar, uTrSize, uTrWin; uniform sampler2D uTrMap;')
-    .replace('#include <project_vertex>', `{ ${TR_GLSL}${dark} }\n#include <project_vertex>`);
+    .replace('#include <project_vertex>', `{\n${TR_GLSL}${dark}\n}\n#include <project_vertex>`);   // (a preprocessor line must stand alone)
 }
 
 // ---------------------------------------------------------------------------------------------- the trail field (GPU)

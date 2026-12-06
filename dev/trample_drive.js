@@ -21,13 +21,13 @@ const S0 = road.sStart, V = O.kmh / 3.6;
 const pts = [], _m = new (g.level.scene.matrixWorld.constructor)();
 if (g.level.scatter && g.level.scatter.keys) for (const k of g.level.scatter.keys.values()) {
   if (!/grass|shrub|fern|bush|sage|plant|heath|weed|flora/i.test(k.id)) continue;
-  for (const ch of k.chunks) { const L = ch.list; if (!L) continue; for (let i = 0; i < L.length; i += 19) pts.push(L[i + 12], L[i + 14]); }
+  for (const ch of k.chunks) { const L = ch.list || ch.data; if (!L) continue; for (let i = 0; i < L.length; i += 19) pts.push(L[i + 12], L[i + 14]); }
 }
 g.level.scene.traverse((o) => { if (o.isInstancedMesh && /moor|heather|bracken|grass|fern|shrub/i.test(o.name || '')) for (let i = 0; i < o.count; i += 1) { o.getMatrixAt(i, _m); pts.push(_m.elements[12], _m.elements[14]); } });
 // candidate lines: from a plant 1.5-6 m off the tarmac, 14 m along the road: the most plants within 1.2 m of the line
 const S = {}; let best = null;
 for (let j = 0; j < pts.length; j += 2 * Math.max(1, Math.floor(pts.length / 2 / 1500))) {
-  road.surface(pts[j], pts[j + 1], undefined, S); const rw = (tr.val ? tr.val('rw', S.s) : 5) || 5, ad = Math.abs(S.t) - rw;
+  road.nearest(pts[j], g.level.terrain && g.level.terrain.height ? g.level.terrain.height(pts[j], pts[j + 1]) : 0, pts[j + 1], 0, S); const rw = (tr.val ? tr.val('rw', S.s) : 5) || 5, ad = Math.abs(S.t) - rw;   // the whole course (an unhinted project() is garbage)
   if (!(ad > 1.5 && ad < 6) || S.s < S0 + 30) continue;
   let c = 0; const a = road.pose(S.s, S.t, {}), b = road.pose(S.s + 14, S.t, {}), ex = b.x - a.x, ez = b.z - a.z, l2 = ex * ex + ez * ez;
   for (let i = 0; i < pts.length; i += 2) { const px = pts[i] - a.x, pz = pts[i + 1] - a.z, u = (px * ex + pz * ez) / l2; if (u < 0 || u > 1) continue; const dx = px - ex * u, dz = pz - ez * u; if (dx * dx + dz * dz < 1.44) c++; }
@@ -45,15 +45,16 @@ if (best) {
     g.step(1 / 60);
     if (!shot && g.veh.hintS > best.s + 2) {
       shot = true; ab('chase');
-      const v = g.veh, c = saveCam(), sh = Math.sin(v.h), ch = Math.cos(v.h), rx = -ch * side, rz = sh * side, y0 = g._wy ? g._wy[0] : v.y;   // from the outer side, ahead of the car
-      lookAt(v.x + rx * 3.0 + sh * 3.2, y0 + 0.8, v.z + rz * 3.0 + ch * 3.2, v.x - sh * 0.3, y0 + 0.3, v.z - ch * 0.3, 55); ab('side'); restoreCam(c);
+      const v = g.veh, c = saveCam(), sh = Math.sin(v.h), ch = Math.cos(v.h), rx = -ch * side, rz = sh * side, TH = (x, z) => (g.level.terrain && g.level.terrain.height ? g.level.terrain.height(x, z) : v.y);   // from the outer side, ahead of the car, at the ground's own height
+      const cx = v.x + rx * 3.0 + sh * 3.2, cz = v.z + rz * 3.0 + ch * 3.2;
+      lookAt(cx, TH(cx, cz) + 0.9, cz, v.x - sh * 0.3, TH(v.x, v.z) + 0.35, v.z - ch * 0.3, 55); ab('side'); restoreCam(c);
       out.surf = (v.surf || []).join(',');
     }
   }
   g.input.update = orig;
   g.veh.reset(g.veh.x, g.veh.z, g.veh.h, 0); for (let i = 0; i < 20; i++) g.step(1 / 60);
-  const c = saveCam(), a = road.pose(best.s - 8, tC + side * 1.5, {}), b = road.pose(best.s + 10, tC, {});
-  lookAt(a.x, tr.y(best.s) + 2.4, a.z, b.x, tr.y(best.s + 10) - 0.5, b.z, 55); ab('trail'); restoreCam(c);
+  const c = saveCam(), a = road.pose(best.s - 6, tC + side * 1.2, {}), b = road.pose(best.s + 8, tC, {}), TH = (x, z) => (g.level.terrain && g.level.terrain.height ? g.level.terrain.height(x, z) : 0);
+  lookAt(a.x, TH(a.x, a.z) + 1.7, a.z, b.x, TH(b.x, b.z), b.z, 55); ab('trail'); restoreCam(c);
 }
 out.trWin = TRAMPLE.uTrWin.value.toArray().map((x) => +x.toFixed(1));
 return out;

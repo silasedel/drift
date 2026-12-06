@@ -344,8 +344,10 @@ export class Road {
         // [water] rain on a puddle: every drop rings the surface (two layers of ~0.3 m cells, each with its own drop, ~0.8 s apart)
         // [water3] wind on a puddle: seven short wavelets (6-40 cm) at irrational angles and speeds (deep-water dispersion), their
         // amplitude carried by slow drifting gust patches, so the surface shimmers in places and lies glassy in others
+        float pwH(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+        float pwN(vec2 x) { vec2 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(mix(pwH(i), pwH(i + vec2(1, 0)), f.x), mix(pwH(i + vec2(0, 1)), pwH(i + vec2(1, 1)), f.x), f.y); }   // (rnoise is declared after this block)
         vec2 pudWindN(vec2 p, float t) {
-          vec2 g = vec2(0.0); float gust = smoothstep(0.25, 0.85, rnoise(p * 0.21 + vec2(t * 0.35, t * 0.11)) * 0.7 + rnoise(p * 0.9 - t * 0.6) * 0.3);
+          vec2 g = vec2(0.0); float gust = smoothstep(0.25, 0.85, pwN(p * 0.21 + vec2(t * 0.35, t * 0.11)) * 0.7 + pwN(p * 0.9 - t * 0.6) * 0.3);
           for (int i = 0; i < 7; i++) {
             float fi = float(i), a = 0.35 + fi * 2.399 + 0.25 * sin(fi * 1.7), lam = 0.06 + 0.34 * fract(fi * 0.618 + 0.13);
             vec2 d = vec2(cos(a), sin(a)); float k = 6.2832 / lam, w = sqrt(9.81 * k + 0.074 * k * k * k / 1000.0);

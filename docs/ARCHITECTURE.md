@@ -112,9 +112,14 @@ off-track timers, `finished`). `finish()` and `finishLaps()` end it and show res
 - Water (`[water]`, `src/drift/fx/puddles.js`): live on every map whose road draws puddles (road `uWet` > 0.01: the lot,
   Harbor Yard, Highland, Karst). Full-resolution drops and torn sheet in the main scene, a faint mist on the FX stage, a GPU
   water field round the car (bow wave, rings, rain rings, wet tire tracks that evaporate), per-tire wetness (`wet`, `film`)
-  and grip (`veh.wetGrip[i]`: ~0.78-0.85 in standing water, mild aquaplaning on deep water at speed, up to -10% on a tire
-  still wet after; dry roads never touch it), wet skid traces (`skids.wet`) and the splash sound (`audio.setWater`).
+  and grip (`veh.wetGrip[i]`, `waterGrip()`: 0.65-0.74 of dry in 1.5-9 mm of standing water, partial hydroplaning from
+  ~42 km/h to full at the NASA speed, 94 km/h at 32 psi, floor 0.22; up to -10% on a tire still wet after; dry roads never touch it), wet skid traces (`skids.wet`) and the splash sound (`audio.setWater`).
   `node dev/water_run.mjs harbor,lot <outDir> <port>` drives through the deepest puddles and logs grip and wetness.
+- Plants and the car (`[trample]`, `src/drift/fx/trample.js`): grass, ferns, shrubs, heather and sage bend away from the
+  car's outline and lie flattened (a little darker) where a wheel ran off the tarmac, standing back up over ~10-25 s; a
+  brushed shrub thrashes. A 256 px trail texture over 64 m round the car plus an oriented-box test in the vegetation vertex
+  shader (`trampleInject`; scatter keys opt in with `fx.trample`). `DW_SCRIPT=./trample_drive.js node dev/water_run.mjs <maps>
+  <outDir> <port>` drives through the densest roadside plants and grabs each frame with the interaction on and off.
 
 ## Audio: `src/drift/audio.js`
 

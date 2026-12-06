@@ -7,8 +7,9 @@ import fs from 'node:fs';
 const [maps, outDir = '.', port = '5318', optJson = '{}', size = '1280x720'] = process.argv.slice(2);
 const [VW, VH] = size.split('x').map(Number);
 const body = fs.readFileSync(new URL(process.env.DW_SCRIPT || './water_drive.js', import.meta.url), 'utf8');   // DW_SCRIPT=./trample_drive.js: the grass interaction
-const lock = '/tmp/dw_headless.lock';
-const t0 = Date.now(); while (true) { try { fs.mkdirSync(lock); break; } catch (e) { if (Date.now() - t0 > 40 * 60e3) throw new Error('lock timeout'); await new Promise((r) => setTimeout(r, 400)); } }
+// the machine-wide headless lock has two slots: take whichever is free (never both)
+let lock = null;
+const t0 = Date.now(); while (!lock) { for (const L of ['/tmp/dw_headless.lock', '/tmp/dw_headless.lock2']) { try { fs.mkdirSync(L); lock = L; break; } catch (e) {} } if (lock) break; if (Date.now() - t0 > 40 * 60e3) throw new Error('lock timeout'); await new Promise((r) => setTimeout(r, 400)); }
 console.log('lock after', ((Date.now() - t0) / 1000).toFixed(0), 's');
 const release = () => { try { fs.rmdirSync(lock); } catch (e) {} };
 process.on('exit', release); for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => { release(); process.exit(1); });
