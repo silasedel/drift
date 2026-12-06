@@ -296,7 +296,7 @@ export function roseGeo(seed) {
   return { leaves: L.geometry(), blooms: f };
 }
 /** cards on a crown: for each [centre, radius x, radius y] blob, cards facing outward at its surface */
-function crownCards(M, blobs, n, size, seed, dark = 1) {
+function crownCards(M, blobs, n, size, seed, dark = 1, cells = null) {   // [vine3] cells [cols, rows]: each card shows one spray of an atlas (the 2K narrow-leaf sheet is 4 x 2 sprays)
   const r = (k) => { const x = Math.sin(seed * 31.7 + k * 7.3) * 43758.5453; return x - Math.floor(x); }; let k = 0;
   for (const [c, rx, ry] of blobs) for (let i = 0; i < n; i++, k++) {
     const u = r(k), v = r(k + 0.5), th = u * Math.PI * 2, ph = Math.acos(1 - 2 * (0.15 + v * 0.75)), nx = Math.sin(ph) * Math.cos(th), ny = Math.cos(ph), nz = Math.sin(ph) * Math.sin(th);
@@ -305,7 +305,9 @@ function crownCards(M, blobs, n, size, seed, dark = 1) {
     const tx = -Math.sin(th), tz = Math.cos(th), bx = -ny * Math.cos(th), by = Math.sin(ph) + 0.3, bz = -ny * Math.sin(th), bl = Math.hypot(bx, by, bz);
     const ax = tx * s / 2, az = tz * s / 2, ux = bx / bl * s * 0.65, uy = by / bl * s * 0.65, uz = bz / bl * s * 0.65, nn = [nx * 0.7, ny * 0.7 + 0.3, nz * 0.7];
     const shade = dark * (0.75 + 0.25 * (ny * 0.5 + 0.5));
-    M.quad([px - ax - ux, py - uy, pz - az - uz], [px + ax - ux, py - uy, pz + az - uz], [px + ax + ux, py + uy, pz + az + uz], [px - ax + ux, py + uy, pz - az + uz], [[0, 0], [1, 0], [1, 1], [0, 1]], [shade, shade, shade], nn);
+    let uv = [[0, 0], [1, 0], [1, 1], [0, 1]];
+    if (cells) { const ci = Math.floor(r(k + 0.77) * cells[0] * cells[1]), cu = ci % cells[0], cv = Math.floor(ci / cells[0]), u0 = cu / cells[0], v0 = cv / cells[1], du = 1 / cells[0], dv = 1 / cells[1]; uv = [[u0, v0], [u0 + du, v0], [u0 + du, v0 + dv], [u0, v0 + dv]]; }
+    M.quad([px - ax - ux, py - uy, pz - az - uz], [px + ax - ux, py - uy, pz + az - uz], [px + ax + ux, py + uy, pz + az + uz], [px - ax + ux, py + uy, pz - az + uz], uv, [shade, shade, shade], nn);
   }
 }
 /** Italian cypress v2: a dark core (the shaded interior) under feathery sprig cards; unit height */
@@ -330,18 +332,21 @@ export function oliveGeo2(seed, far) {
  *  cores under silver leaf cards) with sky between them */
 export function oliveGeo3(seed, far) {
   const N = new Simplex(seed * 11 + 7), r = (k) => { const x = Math.sin(seed * 23.9 + k * 4.7) * 43758.5453; return x - Math.floor(x); };
-  const wood = [], cores = [], M = new Mesher(), seg = far ? 3 : 7, rad = far ? 4 : 7;
+  const wood = [], cores = [], M = new Mesher(), seg = far ? 3 : 5, rad = far ? 4 : 6;
   const limb = (pts, r0, r1) => {
     const cv = new THREE.CatmullRomCurve3(pts), tg = new THREE.TubeGeometry(cv, seg, 1, rad, false), P = tg.attributes.position, Nn = tg.attributes.normal, ring = rad + 1;
-    for (let i = 0; i < P.count; i++) { const u = Math.floor(i / ring) / seg, c = cv.getPoint(Math.min(1, u)), k = 1 + 0.35 * N.noise3(c.x * 3, c.y * 3, c.z * 3) * (1 - u), rr = (r0 + (r1 - r0) * u) * k; P.setXYZ(i, c.x + Nn.getX(i) * rr, c.y + Nn.getY(i) * rr, c.z + Nn.getZ(i) * rr); }
+    for (let i = 0; i < P.count; i++) { const u = Math.floor(i / ring) / seg, c = cv.getPoint(Math.min(1, u)), k = 1 + 0.5 * N.noise3(c.x * 3, c.y * 3, c.z * 3) * (1 - u * 0.7), rr = (r0 + (r1 - r0) * u) * k; P.setXYZ(i, c.x + Nn.getX(i) * rr, c.y + Nn.getY(i) * rr, c.z + Nn.getZ(i) * rr); }
     tg.deleteAttribute('uv'); wood.push(tg);
   };
+  // [vine3] the bole: short, thick and twisted (a Tuscan olive is all trunk at the base), splitting at ~0.8 m into the leaders
+  { const tw = (r(60) - 0.5) * 0.5; limb([new THREE.Vector3(0, -0.35, 0), new THREE.Vector3(0.08 + tw * 0.2, 0.2, -0.05), new THREE.Vector3(-0.06, 0.55, 0.07 + tw * 0.2), new THREE.Vector3(0.05, 0.85, 0)], 0.34, 0.24);
+    if (!far) limb([new THREE.Vector3(0.18, -0.3, 0.1), new THREE.Vector3(0.24, 0.25, 0.16), new THREE.Vector3(0.16, 0.7, 0.1)], 0.16, 0.1); }   // a second stem fused to the bole (the split, hollow look)
   const leaders = 2 + Math.floor(r(1) * 2), tips = [];
   for (let k = 0; k < leaders; k++) {
     const a = k / leaders * Math.PI * 2 + r(2 + k), lean = 0.35 + r(5 + k) * 0.3, h = 1.6 + r(8 + k) * 0.7;
-    const p0 = new THREE.Vector3(Math.cos(a) * 0.12, -0.3, Math.sin(a) * 0.12), p1 = new THREE.Vector3(Math.cos(a) * 0.3 + (r(11 + k) - 0.5) * 0.3, h * 0.45, Math.sin(a) * 0.3), p2 = new THREE.Vector3(Math.cos(a) * (0.5 + lean), h, Math.sin(a) * (0.5 + lean));
-    limb([p0, p1, p2], 0.22, 0.1);
-    for (let j = 0; j < 3; j++) { const b = a + (j - 1) * 0.9 + (r(20 + k * 3 + j) - 0.5) * 0.4, d = 0.9 + r(30 + k * 3 + j) * 0.9, t = new THREE.Vector3(p2.x + Math.cos(b) * d, h + 0.5 + r(40 + k * 3 + j) * 0.9, p2.z + Math.sin(b) * d); if (!far) limb([p2, p2.clone().lerp(t, 0.5).add(new THREE.Vector3(0, 0.25, 0)), t], 0.08, 0.03); tips.push(t); }
+    const p0 = new THREE.Vector3(Math.cos(a) * 0.1, 0.6, Math.sin(a) * 0.1), p1 = new THREE.Vector3(Math.cos(a) * 0.3 + (r(11 + k) - 0.5) * 0.3, h * 0.45, Math.sin(a) * 0.3), p2 = new THREE.Vector3(Math.cos(a) * (0.5 + lean), h, Math.sin(a) * (0.5 + lean));
+    limb([p0, p1, p2], 0.2, 0.09);
+    for (let j = 0; j < 4; j++) { const b = a + (j - 1.5) * 0.7 + (r(20 + k * 3 + j) - 0.5) * 0.4, d = 0.9 + r(30 + k * 3 + j) * 0.9, t = new THREE.Vector3(p2.x + Math.cos(b) * d, h + 0.5 + r(40 + k * 3 + j) * 0.9, p2.z + Math.sin(b) * d); if (!far) limb([p2, p2.clone().lerp(t, 0.5).add(new THREE.Vector3(0, 0.25, 0)), t], 0.08, 0.03); tips.push(t); }
   }
   const ico = mergeVertices((() => { const q = new THREE.IcosahedronGeometry(1, 1); q.deleteAttribute('normal'); q.deleteAttribute('uv'); return q; })()), blobs = [];
   for (const t of tips) {
@@ -349,12 +354,12 @@ export function oliveGeo3(seed, far) {
     for (let i = 0; i < P.count; i++) P.setXYZ(i, t.x + P.getX(i) * sx * 0.55, t.y + P.getY(i) * sy * 0.55, t.z + P.getZ(i) * sx * 0.55);
     b.computeVertexNormals(); cores.push(b); blobs.push([t, sx * 1.05, sy * 1.1]);
   }
-  crownCards(M, blobs, far ? 6 : 16, far ? 1.3 : 0.85, seed, 1);
+  crownCards(M, blobs, far ? 7 : 26, far ? 1.25 : 0.78, seed, 1, [4, 2]);   // [vine3] a dense, rounded crown, one spray of the 2K atlas per card
   const crown = mergeGeometries(cores), trunk = mergeGeometries(wood); cores.forEach((b) => b.dispose()); wood.forEach((w) => w.dispose()); trunk.computeVertexNormals();
   return { crown, cards: M.geometry(), trunk };
 }
 /** foliage cards: alpha-tested, double-sided, lit through from behind when you look toward the sun (sunDir: world, toward the sun) */
-export function leafMaterial(map, normalMap, { color = 0xffffff, sunDir, sunColor = 0xffc890, transl = 0.55, alphaTest = 0.42, rough = 0.8, vtx = true, shiftV = 0, fade = null } = {}) {
+export function leafMaterial(map, normalMap, { color = 0xffffff, sunDir, sunColor = 0xffc890, transl = 0.55, alphaTest = 0.42, rough = 0.8, vtx = true, shiftV = 0, fade = null, under = 1 } = {}) {   // [vine3] under: the leaves' backs this much lighter (an olive's silver undersides)
   const m = new THREE.MeshStandardMaterial({ map, normalMap, color, alphaTest, side: THREE.DoubleSide, roughness: rough, metalness: 0, vertexColors: vtx });
   const sd = (sunDir || new THREE.Vector3(0, 1, 0)).clone().normalize(), sc = new THREE.Color(sunColor);
   m.onBeforeCompile = (sh) => {
@@ -367,10 +372,11 @@ export function leafMaterial(map, normalMap, { color = 0xffffff, sunDir, sunColo
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vLeafW; uniform vec3 uSunW, uSunC; uniform float uTransl;')
       // [vine2] fade [d0, d1, dir]: a dithered cross-fade with distance (dir -1: gone by d1, the near canopy; +1: in by d1,
       // the far slab drawn under it in the near chunks), so the LOD swap is not a pop; TAA smooths the dither
+      .replace('#include <color_fragment>', '#include <color_fragment>\n' + (under !== 1 ? 'if (!gl_FrontFacing) diffuseColor.rgb *= vec3(' + under.toFixed(2) + ', ' + (under * 1.03).toFixed(2) + ', ' + (under * 1.08).toFixed(2) + ');' : ''))
       .replace('#include <alphatest_fragment>', '#include <alphatest_fragment>\n' + (fade ? '{ float fq = smoothstep(' + fade[0].toFixed(1) + ', ' + fade[1].toFixed(1) + ', length(vLeafW - cameraPosition)); float dz = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); if (' + (fade[2] > 0 ? 'dz > fq' : 'dz < fq') + ') discard; }' : ''))
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{ vec3 vd = normalize(vLeafW - cameraPosition); float bl = pow(max(dot(vd, uSunW), 0.0), 3.0); totalEmissiveRadiance += diffuseColor.rgb * uSunC * (bl * uTransl + 0.04); }');
   };
-  m.customProgramCacheKey = () => 'vineleaf-' + transl + '-' + alphaTest + '-' + shiftV + '-' + (fade ? fade.join('_') : '');
+  m.customProgramCacheKey = () => 'vineleaf-' + transl + '-' + alphaTest + '-' + shiftV + '-' + (fade ? fade.join('_') : '') + '-' + under;
   return m;
 }
 /** [tells] a leaf material (leafMaterial) whose vertices keep their own height over the ground: each one is dropped onto the
