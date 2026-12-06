@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { frame, hash, boxesMesh, instProp } from './dress_kit.js';
 import { foliageMaterial } from './coast_rocks.js';
-import { Mesher, VINE_SEG, lodInstances, vineSegmentGeo2, cypressGeo2, oliveGeo2, leafMaterial, drapeMaterial, drapeLeaf, ROW_PITCH, oliveGeo3, archWallGeo, archOpeningGeo, withAtmos, endPostGeo, roseGeo, rowGroundMaterial } from './vine_geo.js';
+import { Mesher, VINE_SEG, lodInstances, vineSegmentGeo2, cypressGeo2, oliveGeo2, leafMaterial, drapeMaterial, drapeLeaf, ROW_PITCH, oliveGeo3, archWallGeo, archOpeningGeo, withAtmos, endPostGeo, roseGeo, rowGroundMaterial, vineTrunkGeo } from './vine_geo.js';
 import { VINE_BRIDGE } from './maps_vine.js';
 import { buildBridge, weatheredStone, riverMaterial, archRing, archSoffit, band, barkMaterial, block, tone } from './vine_bridge.js';   // [vine2]
 import { cableGeo } from './dress_util.js';
@@ -82,8 +82,14 @@ export async function dressVine(level, A) {
   const stats = level.vineStats = {}, T0 = performance.now();
   const openings = [];
   let bridgeRubble = null, bridgeAshlar = null;   // [vine2] the parapet walls on the deck are drawn in the bridge's material
-  const [stoneM, ashlarM, roofM, plasterM] = await Promise.all([pbr(A, 'vine_stone'), pbr(A, 'vine_ashlar'), pbr(A, 'vine_roof'), pbr(A, 'vine_plaster')]);
+  const [stoneM0, ashlarM0, roofM0, plasterM0] = await Promise.all([pbr(A, 'vine_castlestone', { color: 0xe8d8bc }), pbr(A, 'vine_ashlar'), pbr(A, 'vine_roof'), pbr(A, 'vine_plaster')]);
+  // [vine3] the walls (road walls, stone farmhouses, wells) in the user's 4K castle-wall stone (stone-castle-wall-material-02,
+  // 2K here, warmed), and every masonry material weathered (large-scale colour drift so no tile repeats, rain streaks, moss
+  // low down): the borgo read as one flat texture on boxes
+  const stoneM = weatheredStone(stoneM0, { moss: 0.55, streak: 0.5, macro: 1.1 }), ashlarM = weatheredStone(ashlarM0, { moss: 0.3, streak: 0.9, macro: 1.1 });
+  const roofM = weatheredStone(roofM0, { moss: 0.35, streak: 0.25, macro: 1.2 }), plasterM = weatheredStone(plasterM0, { moss: 0.12, streak: 1.1, macro: 1.25 });
   const walls = new Mesher(), bwalls = new Mesher(), coping = new Mesher(), ashlar = new Mesher(), roofs = new Mesher(), plaster = new Mesher(), boxes = [];
+  ashlar.chamfer = 0.18; plaster.chamfer = 0.14; walls.chamfer = 0.12;   // [vine3] no knife-edge corners on towers, houses and walls
   const H = (x, z) => terrain.height(x, z);
   const clr = level.natClearance || (() => 1e9);
   const railOff = level.def.road.railOffset ?? 2.4;
@@ -102,7 +108,7 @@ export async function dressVine(level, A) {
         let ox = x - c.x, oz = z - c.z; const l = Math.hypot(ox, oz) || 1; ox /= l; oz /= l;
         const s = i * tr.ds, yR = tr.py[i] + road.lift[i];
         const g0 = H(x, z), g1 = H(x + ox * 0.6, z + oz * 0.6), deck = onDeck(s);
-        const top = deck ? yR + 0.95 : Math.max(yR + 0.72, Math.max(g0, g1) + 0.45), bot = deck ? yR - 0.9 : Math.min(yR - 0.35, Math.min(g0, g1) - 0.4);
+        const top = deck ? yR + 0.95 : Math.max(yR + 0.72, Math.max(g0, g1) + 0.45) + 0.11 * Math.sin(i * 0.83 + sd * 2.1) + 0.07 * Math.sin(i * 2.71 + sd) + 0.05 * (hash(i * 1.3 + sd * 7) - 0.5) /* [vine3] the top wanders (laid by hand, settled), not a ruler line */, bot = deck ? yR - 0.9 : Math.min(yR - 0.35, Math.min(g0, g1) - 0.4);
         pts.push({ x, z, ox, oz, top, bot, s });
       }
       // sweep: inner face (on the line), cap (rounded with a coping), outer face; 0.55 m thick; chunks of 40 samples
@@ -199,14 +205,14 @@ export async function dressVine(level, A) {
     lo = Math.min(lo, c.y) - 4 - c.y;
     const sh = new THREE.Shape(); sh.moveTo(ends[0], lo); sh.lineTo(ends[1], lo); sh.lineTo(ends[1], top - c.y); sh.lineTo(ends[0], top - c.y); sh.lineTo(ends[0], lo);
     for (const [x0, x1, spring] of holes) { const r = (x1 - x0) / 2, h = new THREE.Path(), yb = lo + 0.6; h.moveTo(x0, yb); h.lineTo(x1, yb); h.lineTo(x1, spring); h.absarc((x0 + x1) / 2, spring, r, 0, Math.PI, false); h.lineTo(x0, yb); sh.holes.push(h); }
-    const eg = new THREE.ExtrudeGeometry(sh, { depth: 3, bevelEnabled: false, curveSegments: 14 }); eg.translate(0, 0, -1.5); eg.computeVertexNormals();
+    const eg = new THREE.ExtrudeGeometry(sh, { depth: 2.72, bevelEnabled: true, bevelThickness: 0.14, bevelSize: 0.14, bevelSegments: 2, curveSegments: 20 }); eg.translate(0, 0, -1.36); eg.computeVertexNormals();   // [vine3] worn, rounded arrises (it was square-edged)
     const uv = eg.attributes.uv, pos = eg.attributes.position, nr = eg.attributes.normal;
     for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i), nz = Math.abs(nr.getZ(i)), ny = Math.abs(nr.getY(i)); uv.setXY(i, (nz > 0.5 ? x : ny > 0.5 ? x : z) / 2.6, (ny > 0.5 ? z : y) / 2.6); }
     eg.setAttribute('color', new THREE.BufferAttribute(new Float32Array(pos.count * 3).fill(0.95), 3));
     const m = new THREE.Mesh(eg, ashlarM); m.position.set(c.x, c.y, c.z); m.rotation.y = c.h + Math.PI; m.castShadow = true; m.receiveShadow = true; m.name = 'vine:aqueduct'; level.root.add(m);
     { // [vine2] the aqueduct in the bridge's masonry: weathered ashlar, a ring of proud voussoirs round every arch on both faces,
       // an ashlar barrel vault under each, and a string course along both faces under the channel
-      const aqM = weatheredStone(await pbr(A, 'vine_ashlar'), { top, moss: 0.55, streak: 1.2 }); m.material = aqM;
+      const aqM = weatheredStone(await pbr(A, 'vine_castlestone', { color: 0xf2dfc2 }), { top, moss: 0.5, streak: 1.3, macro: 1.15 }); m.material = aqM;   // [vine3] the user's castle-wall stone, warmed
       const D = new Mesher();
       for (const [x0, x1, spring] of holes) { const cx = (x0 + x1) / 2, r = (x1 - x0) / 2, t = 0.42 + 0.05 * r; for (const e of [-1, 1]) archRing(D, cx, spring, r, t, e * 1.5, e, 2.6, cx * 7 + e); archSoffit(D, cx, spring, r, -1.48, 1.48, 2.6, cx * 3, lo + 0.6); }
       for (const e of [-1, 1]) band(D, ends[0], ends[1], top - c.y - 2.15, top - c.y - 1.8, e * 1.5 - e * 0.06, e * 1.5 + e * 0.2, 1.3, 2.6, 90 + e);
@@ -464,7 +470,12 @@ export async function dressVine(level, A) {
       const a0 = hash(i + j * 13) * Math.PI;
       for (let k = 0; k < 26; k++) { const a = (hash(k * 3.3 + i) - 0.5) * 140, b = (Math.floor(hash(k * 7.1 + j) * 5) - 2) * 18 + (hash(k) - 0.5) * 4, x = cc[0] + Math.cos(a0) * a - Math.sin(a0) * b, z = cc[1] + Math.sin(a0) * a + Math.cos(a0) * b, pc = parcelAt(x, z);
         if (pc.i !== i || pc.j !== j || pc.edge < 5 || !okAt(x, z, railOff + 8)) continue; terrain.normal(x, z, _v, 3); if (_v.y < 0.9) continue;
-        bales.push({ x, y: H(x, z) + 0.66, z, yaw: a0 + (hash(k * 1.7) - 0.5) * 0.6, sc: 0.9 + hash(k * 2.9) * 0.2, v: 0 }); }
+        // [vine3] seated on the ground: the bale's flattened underside (0.4 m below its axis) on the terrain, tilted to the slope
+        // (it stood 0.66 m up on its centre: floating on the flat, half buried on the downhill side of a slope)
+        { const sc = 0.9 + hash(k * 2.9) * 0.2, n = new THREE.Vector3(); terrain.normal(x, z, n, 1.2); const gy = Math.min(H(x, z), H(x + 0.5, z), H(x - 0.5, z), H(x, z + 0.5), H(x, z - 0.5));
+          const qq = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), n).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), a0 + (hash(k * 1.7) - 0.5) * 0.6));
+          const pos = new THREE.Vector3(x, gy, z).addScaledVector(n, 0.42 * sc - 0.05);
+          bales.push({ x, y: pos.y, z, m: new THREE.Matrix4().compose(pos, qq, new THREE.Vector3(sc, sc, sc)), v: 0 }); } }
     }
     if (kind === 'field' && clr(cc[0], cc[1], reach + 200) < reach + 60) {
       // [vine2] the open fields were the bare terrain: plowed earth or stubble laid over each (draped, one mesh per kind),
@@ -496,7 +507,9 @@ export async function dressVine(level, A) {
         Y.multiplyScalar(0.9 + 0.22 * hash(x * 0.713 + z * 1.37));   // [vine2] each segment's canopy a little taller or lower: no ruled hedge
         const aa = (x - cc[0]) * ux + (z - cc[1]) * uz; rowSegs.push([aa - len / 2, aa + len / 2, vineItems.length]);
         const m = new THREE.Matrix4().makeBasis(X.clone().multiplyScalar(len / VINE_SEG), Y, Z).setPosition(x, Math.min(hc, (h1 + h2) / 2) - 0.03, z);
-        vineItems.push({ x, y: hc, z, m, v: 0, col: tint });
+        { const hv = hash(x * 0.37 + z * 0.91), cv = 0.93 + 0.14 * hash(x * 1.7 - z * 0.3);   // [vine3] health and color per segment: a few yellowing or thin vines, the rest a shade lighter or darker
+          const tc = tint.clone().multiplyScalar(cv); if (hv < 0.06) tc.multiply(new THREE.Color(1.12, 1.02, 0.7)); else if (hv > 0.96) tc.multiplyScalar(0.82);
+          vineItems.push({ x, y: hc, z, m, v: 0, col: tc }); }
       };
       // [vine2] the row's ends: a stouter end post leaning out on its anchor wire at each (see rowEnds below)
       const flushRow = (bb) => {
@@ -538,10 +551,17 @@ export async function dressVine(level, A) {
   for (const b of K.borgoSlope || []) {   // [artd] the borgo's hillside (see above)
     if (b.kind === 'olive' && !oliveItems.some((o) => Math.abs(o.x - b.x) < 6 && Math.abs(o.z - b.z) < 6)) oliveItems.push({ x: b.x, y: H(b.x, b.z) - 0.05, z: b.z, yaw: hash(b.x + b.z * 0.7) * 6.28, sc: 0.8 + hash(b.x * 0.3 + b.z) * 0.5, v: Math.floor(hash(b.x * 1.7 + b.z) * 3) });
   }
+  // [vine3] no tree through another: a grid of crowns (x, z, r), seeded with the planted woods (level.natTrees, their crown
+  // radius); every cypress and olive keeps its crown clear of every other crown (r1 + r2 apart, 10 % overlap allowed)
+  const TG = new Map(), tgK = (x, z) => Math.floor(x / 8) + ',' + Math.floor(z / 8);
+  const tgAdd = (x, z, r) => { const k = tgK(x, z); if (!TG.has(k)) TG.set(k, []); TG.get(k).push([x, z, r]); };
+  const tgFree = (x, z, r) => { const ci = Math.floor(x / 8), cj = Math.floor(z / 8); for (let j = cj - 2; j <= cj + 2; j++) for (let i = ci - 2; i <= ci + 2; i++) { const L = TG.get(i + ',' + j); if (L) for (const [a, b, q] of L) if ((a - x) ** 2 + (b - z) ** 2 < ((r + q) * 0.9) ** 2) return false; } return true; };
+  for (const t of level.natTrees || []) tgAdd(t.x, t.z, Math.max(1.5, (t.cr || 3) * 0.9));
+  const cypR = (h) => 0.085 * h;   // the column's radius (the model is ~0.15 x its height across)
   // cypresses: the avenue (both sides, every 9 m), pairs at the farms, and lines along ridges and parcel edges
-  const cyp = (x, z, hgt, v) => cypItems.push({ x, y: H(x, z) - 0.15, z, yaw: hash(x + z) * 6.28, sc: hgt, v: v ?? Math.floor(hash(x * 3.1 + z) * 4) });
+  const cyp = (x, z, hgt, v, force) => { if (!force && !tgFree(x, z, cypR(hgt))) return; tgAdd(x, z, cypR(hgt)); cypItems.push({ x, y: Math.min(H(x, z), H(x + 0.6, z), H(x - 0.6, z), H(x, z + 0.6), H(x, z - 0.6)) - 0.12, z, yaw: hash(x + z) * 6.28, sc: hgt, v: v ?? Math.floor(hash(x * 3.1 + z) * 4) }); };   // [vine3] spaced; foot at the lowest ground under the trunk
   const avenue = []; for (const t of (tr.tags || []).filter((t) => t.tag === 'cypress')) { const l = avenue[avenue.length - 1]; if (l && t.s0 - l.s1 < 1) l.s1 = t.s1; else avenue.push({ s0: t.s0, s1: t.s1 }); }   // [vine2] the avenue is three sweepers now: one run of trees
-  for (const g of avenue) for (let s = g.s0 - 60; s <= g.s1 + 30; s += 9) for (const e of [-1, 1]) { const p = P(s, e * (E(s) + 3.2)); if (!kept(K, p.x, p.z)) cyp(p.x, p.z, 15 + hash(s * 0.31 + e) * 4); }
+  for (const g of avenue) for (let s = g.s0 - 60; s <= g.s1 + 30; s += 9) for (const e of [-1, 1]) { const p = P(s, e * (E(s) + 3.2)); if (!kept(K, p.x, p.z)) cyp(p.x, p.z, 15 + hash(s * 0.31 + e) * 4, undefined, true); }   // (the avenue has the right of way)
   for (const f of farmSpots) if (f.hill) {   // [vine2] the zig-zag track down from a hill farm, cypresses both sides
     const path = f.path || [];
     for (let k = 2; k < path.length; k += 2) { const [x0, z0] = path[k - 1], [x1, z1] = path[k], L = Math.hypot(x1 - x0, z1 - z0) || 1, nx = -(z1 - z0) / L, nz = (x1 - x0) / L; for (const e of [-1, 1]) if (hash(k * 1.7 + e + f.k) < 0.85) cyp(x1 + nx * e * 3.4, z1 + nz * e * 3.4, 11 + hash(k + f.k * 2 + e) * 5); }
@@ -552,9 +572,14 @@ export async function dressVine(level, A) {
     const s = road.sStart + hash(k * 4.4) * (road.sFinish - road.sStart), side = hash(k * 1.1) < 0.5 ? -1 : 1, p = P(s, side * (E(s) + 30 + hash(k * 2.2) * 320)), a = hash(k * 6.6) * Math.PI, n = 5 + Math.floor(hash(k * 7.7) * 10);
     for (let m = 0; m < n; m++) { const x = p.x + Math.cos(a) * m * 8, z = p.z + Math.sin(a) * m * 8; if (okAt(x, z, railOff + 4) && parcelAt(x, z).edge < 14) cyp(x, z, 12 + hash(m + k * 3) * 6); }
   }
+  { // [vine3] olives keep clear of the cypresses and the woods, and of each other's crowns
+    const keep = []; for (const o of oliveItems) { const r = 2.0 * o.sc; if (tgFree(o.x, o.z, r)) { tgAdd(o.x, o.z, r); keep.push(o); } }
+    stats.oliveSpaced = oliveItems.length - keep.length; oliveItems.length = 0; for (const o of keep) oliveItems.push(o);
+    for (const o of oliveItems) o.y = Math.min(H(o.x, o.z), H(o.x + 0.5, o.z), H(o.x - 0.5, o.z), H(o.x, o.z + 0.5), H(o.x, o.z - 0.5)) - 0.1; }
   // geometry and materials
+  const narrow = await loadTex('vine_narrowleaves.png', true);   // [vine3]
   const cypMat = foliageMaterial(0x26321c, { spray: 2.6 }), barkMat = barkMaterial(0x5a4a3c), oliveMat = foliageMaterial(0x5a6450, { spray: 2.4 }), oliveBark = barkMaterial(0x7a7062);
-  const cypCard = leafMaterial(cypTex, cypN, { color: 0x8a9a74, sunDir: sunW, sunColor: sunC, transl: 0.45, alphaTest: 0.34, rough: 0.72 }), olCard = leafMaterial(olTex, olN, { color: 0xb8c4a8, sunDir: sunW, sunColor: sunC, transl: 0.4, alphaTest: 0.4, rough: 0.7 });
+  const cypCard = leafMaterial(cypTex, cypN, { color: 0x8a9a74, sunDir: sunW, sunColor: sunC, transl: 0.45, alphaTest: 0.34, rough: 0.72 }), olCard = leafMaterial(narrow || olTex, narrow ? null : olN, { color: 0x9aa68a, sunDir: sunW, sunColor: sunC, transl: 0.4, alphaTest: 0.4, rough: 0.7 });
   cypMat.name = 'vine:cypress'; oliveMat.name = 'vine:olive'; withAtmos(cypMat); withAtmos(oliveMat);   // [vine2] coast_rocks' foliage material sets its own hook: fog it like everything else
   const vn = vineSegmentGeo2(false), vt = vineSegmentGeo2(false, true), vf = vineSegmentGeo2(true);
   // [tells] the far rows' canopy keeps its height over the ground vertex by vertex (drapeLeaf), as their soil strip does: the
@@ -569,6 +594,9 @@ export async function dressVine(level, A) {
   const cypV = [0, 1, 2, 3].map((k) => { const n = cypressGeo2(k + 1, false), f = cypressGeo2(k + 1, true); return { near: [{ geometry: n.core, material: cypMat }, { geometry: n.cards, material: cypCard }, { geometry: n.trunk, material: barkMat }], far: [{ geometry: f.core, material: cypMat }, { geometry: f.cards, material: cypCard }] }; });
   const olV = [0, 1, 2].map((k) => { const n = oliveGeo3(k + 1, false), f = oliveGeo3(k + 1, true); return { near: [{ geometry: n.crown, material: oliveMat }, { geometry: n.cards, material: olCard }, { geometry: n.trunk, material: oliveBark }], far: [{ geometry: f.crown, material: oliveMat }, { geometry: f.cards, material: olCard }] }; });
   { const live = vineItems.filter((v) => !v.dead); stats.vineStubs = vineItems.length - live.length; vineItems.length = 0; for (const v of live) vineItems.push(v);   /* (no spread: 150k+ arguments overflow the stack) */ }
+  { // [vine3] the gnarled trunks and cordon arms in 3D within ~45 m (instanced on the same segment matrices)
+    const tg = vineTrunkGeo(3), tm = barkMaterial(0x6a5a48);
+    stats.vineTrunks = lodInstances(level, 'vine-trunks', vineItems.filter((v) => !v.dead).map((v) => ({ x: v.x, y: v.y, z: v.z, m: v.m, v: 0 })), [{ near: [{ geometry: tg, material: tm }], far: null }], { chunk: 48, near: 46, far: 47, castNear: true }).count; }
   stats.vines = lodInstances(level, 'vines', vineItems, vSeg, { chunk: 100, near: 80 + 25 * q, far: reach + 300, castNear: true, castFar: false });
   { // [vine2] row ends: an end post on every one (the canopy tapers to it: vineSegmentGeo2 taper)
     const posts = [], roses = [], fTex = await loadTex('vine_flowers2_col.png', true), bloomM = leafMaterial(fTex, null, { sunDir: sunW, sunColor: sunC, transl: 0.5, alphaTest: 0.45, vtx: false, color: 0xffd6d6 });
@@ -582,14 +610,29 @@ export async function dressVine(level, A) {
     stats.endPosts = lodInstances(level, 'endposts', posts, [{ near: [{ geometry: pg, material: vineMat }], far: null }], { chunk: 120, near: 160, far: 161, castNear: true }).count;
     stats.roses = roses.length;   // [vine2] (none: see above)
   }
-  stats.olives = lodInstances(level, 'olives', oliveItems, olV, { chunk: 130, near: 110 + 50 * q, far: reach + 300, castNear: true, castFar: false });
+  // [vine3] the user's tree pack: a modelled Italian cypress (9.6k tris, juniper sprays on a 2048 atlas) near the road, and a
+  // modelled olive (the pack's fruit tree on its narrow-leaf atlas, silver-green) within ~60 m; the procedural trees stay
+  // as the mid / far versions. Bark: the fissured world-space bark (the pack's bark maps are 256 px).
+  const pack = async (file, unitH, sx, leafMap, leafOpt) => { try {
+    const gl = await new GLTFLoader().loadAsync(ROOT() + 'drift/props/' + file); gl.scene.updateMatrixWorld(true); const parts = [];
+    gl.scene.traverse((o) => { if (!o.isMesh) return; const g = o.geometry.clone(); g.applyMatrix4(o.matrixWorld); g.applyMatrix4(new THREE.Matrix4().makeScale(sx / unitH, 1 / unitH, sx / unitH));
+      const leaf = /leaves/.test(o.material.name || ''); if (leaf && !leafOpt.vtx) g.deleteAttribute('color');
+      parts.push({ geometry: g, material: leaf ? leafMaterial(leafMap || o.material.map, o.material.normalMap || null, { sunDir: sunW, sunColor: sunC, alphaTest: 0.42, ...leafOpt }) : barkMaterial(leafOpt.bark) }); });
+    return parts; } catch (e) { console.warn('[vine] tree pack', file, e); return null; } };
+  const cypP = await pack('vine_cypress.glb', 11.09, 0.95, null, { color: 0x5f6e4c, transl: 0.4, vtx: true, bark: 0x5a4a3c });   // [vine3] darker, fuller (the pack's summer cypress is a lighter, airier conifer)
+  const olP = await pack('vine_olivetree.glb', 5.63 / 4.3, 0.9, narrow, { color: 0x6a7658, transl: 0.35, vtx: false, bark: 0x7a7062, rough: 0.7 });   // [vine3] olive leaves: dark grey-green over the silver undersides
+  if (olP) {
+    stats.olivesNear = lodInstances(level, 'olives-near', oliveItems, [0, 1, 2].map(() => ({ near: olP, far: null })), { chunk: 60, near: 52, far: 53, castNear: true }).count;
+    stats.olives = lodInstances(level, 'olives', oliveItems, olV, { chunk: 60, near: 110 + 50 * q, far: reach + 300, castNear: true, castFar: false, hideBelow: 52 });
+  } else stats.olives = lodInstances(level, 'olives', oliveItems, olV, { chunk: 130, near: 110 + 50 * q, far: reach + 300, castNear: true, castFar: false });
   if (bales.length) {
     const st = await A.loadTexSet('grass_dry').catch(() => null), bm = new THREE.MeshStandardMaterial({ map: st && st.map, normalMap: st && st.normalMap, color: 0xe8c890, roughness: 0.95 });
     const side = new THREE.MeshStandardMaterial({ color: 0xb89a5c, roughness: 1, map: st && st.map });
     const mk = (seg) => { const g = new THREE.CylinderGeometry(0.75, 0.75, 1.25, seg, 1, false); g.rotateZ(Math.PI / 2); const P = g.attributes.position; for (let i = 0; i < P.count; i++) { const y = P.getY(i); if (y < -0.5) P.setY(i, -0.5 - (y + 0.5) * 0.4); } g.computeVertexNormals(); return g; };   // a little flattened where it sits
     stats.bales = lodInstances(level, 'bales', bales, [{ near: [{ geometry: mk(18), material: bm }], far: [{ geometry: mk(8), material: side }] }], { chunk: 120, near: 150, far: reach + 300, castNear: true, castFar: false }).count;
   }
-  stats.cypress = lodInstances(level, 'cypress', cypItems, cypV, { chunk: 200, near: 160 + 60 * q, far: 2500, castNear: true, castFar: true });
+  if (cypP) { cypV.forEach((V, k) => { V.near = [...cypP, { geometry: cypressGeo2(k + 1, true).core, material: cypMat }]; }); stats.cypress = lodInstances(level, 'cypress', cypItems, cypV, { chunk: 100, near: 105 + 15 * q, far: 2500, castNear: true, castFar: true }); }   // [vine3] the modelled cypress near (a dark column inside it: an Italian cypress is dense to the core)   // [vine3] the modelled cypress near
+  else stats.cypress = lodInstances(level, 'cypress', cypItems, cypV, { chunk: 200, near: 160 + 60 * q, far: 2500, castNear: true, castFar: true });
 
   // ================================================================ life: wildflowers on the verges, farm tracks, poles and wires, farm details
   {

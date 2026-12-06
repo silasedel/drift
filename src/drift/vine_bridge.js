@@ -100,7 +100,7 @@ export function band(M, x0, x1, y0, y1, z0, z1, len, tile, seed, base = [0.98, 0
 export function archedMass(x0, x1, y0, y1, z0, z1, arches, tile) {
   const sh = new THREE.Shape(); sh.moveTo(x0, y0); sh.lineTo(x1, y0); sh.lineTo(x1, y1); sh.lineTo(x0, y1); sh.lineTo(x0, y0);
   for (const a of arches) { const h = new THREE.Path(), yb = a.floor ?? y0 + 0.5; h.moveTo(a.x - a.r, yb); h.lineTo(a.x + a.r, yb); h.lineTo(a.x + a.r, a.spring); h.absarc(a.x, a.spring, a.r, 0, Math.PI, false); h.lineTo(a.x - a.r, yb); sh.holes.push(h); }
-  const g = new THREE.ExtrudeGeometry(sh, { depth: z1 - z0, bevelEnabled: false, curveSegments: 28 }); g.translate(0, 0, z0); g.computeVertexNormals();
+  const bv = 0.12, g = new THREE.ExtrudeGeometry(sh, { depth: z1 - z0 - 2 * bv, bevelEnabled: true, bevelThickness: bv, bevelSize: bv, bevelSegments: 2, curveSegments: 28 }); g.translate(0, 0, z0 + bv); g.computeVertexNormals();   // [vine3] worn, rounded arrises
   const uv = g.attributes.uv, P = g.attributes.position, N = g.attributes.normal;
   for (let i = 0; i < P.count; i++) { const nz = Math.abs(N.getZ(i)), ny = Math.abs(N.getY(i)), x = P.getX(i), y = P.getY(i), z = P.getZ(i); uv.setXY(i, (nz > 0.5 ? x : ny > 0.5 ? x : z + x * 0.37) / tile, (ny > 0.5 ? z : y) / tile); }
   g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(P.count * 3).fill(1), 3));
