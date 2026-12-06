@@ -164,6 +164,9 @@ if (LOOKS.outback) Object.assign(LOOKS.outback, {
   fogColor: 0xb8ab94, fogSun: 0xffc884, fogDensity: 0.00007, fogUniform: 0.00001, fogMax: 0.5, haze: 0.85, hazeIso: 0.07, mist: 0.00015, mistColor: 0xcdb08c,
   panoSat: 1.18, panoGain: 0.9, skyAureole: 0.3, exposure: 0.74, aeMax: 1.35,
   contrast: 1.22, saturation: 1.08, vibrance: 0.16, lookSat: 1.16, shadowTint: [-0.008, -0.001, 0.012], highTint: [0.03, 0.012, -0.016] });
+// [koora-gum] the shade under the gums read nearly black (the leaf litter lost in it): a little more sky and warm red-earth bounce
+// fill, as in the map's card art (open, warm shade), the key and the look curve unchanged
+if (LOOKS.outback) Object.assign(LOOKS.outback, { ambient: 1.5, hemiGround: 0x84583c, envIntensity: 0.5 });   // (was 0.4 / 0.28: the shade at ~6 % of the sunlit ground, now ~11 %)
 // [atmo] Atmosphere pass, every map. The volumetric haze pass (photoreal.js) now also scatters sunlight in a low mist layer
 // (atmos.js mist / mistFall / mistBase / mistColor: valley mist, sea fog, low cloud lying below the road) and, on high / ultra,
 // through drifting density (hazeNoise, hazeNoiseScale m, hazeWind m/s): shafts break into banks and wisps instead of an even
