@@ -12,6 +12,7 @@
 //     a 600 kg rigid body (propphys.js) the car shoves, turns and squashes a little (and scuffs): they slow the car, never stop it like a wall.
 import * as THREE from 'three';
 import { propsFor } from './propphys.js';   // [props] the barriers are rigid bodies there
+import { Scrapes } from './scrapes.js';   // [audit] scrape marks on the barrier face
 
 const _m = new THREE.Matrix4(), _r = new THREE.Matrix4(), _t = new THREE.Matrix4(), _ax = new THREE.Vector3(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color(), UP = new THREE.Vector3(0, 1, 0);
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
@@ -20,7 +21,7 @@ const PROP_RE = /^prop:(lamp|sign|reflector|delineator|cone|bollard|post|snow_po
 export function impactsFor(level) { return level.impacts || (level.impacts = new Impacts(level)); }
 
 export class Impacts {
-  constructor(level) { this.level = level; this.bends = []; this.rails = null; this.scuffs = null; this.blocks = null; this.lastDent = { x: 1e9, z: 1e9, t: 0 }; this.time = 0; this.scatDirty = 0; this._bent = []; }
+  constructor(level) { this.level = level; this.bends = []; this.rails = null; this.scrapes = null; this.blocks = null; this.lastDent = { x: 1e9, z: 1e9, t: 0 }; this.time = 0; this.scatDirty = 0; this._bent = []; }
 
   // ------------------------------------------------------------------ breakaway posts
   _sources() {
@@ -140,7 +141,9 @@ export class Impacts {
       if (hi < 0) continue;
       G.attributes.position.clearUpdateRanges(); G.attributes.position.addUpdateRange(lo * 3, (hi - lo + 1) * 3); G.attributes.position.needsUpdate = true;
       G.computeVertexNormals();
+      if (R.bvh && R.bvhGeo === G) R.bvh.refit();   // [audit] the scrape rays see the bent beam
     }
+    if (this.scrapes) this.scrapes.reproject(px, pz, Rd, this.rails);   // [audit] marks already on it follow the dent
     // the posts nearest the hit lean back from the road (plain instanced: road.js tags them railPosts)
     for (const im of this._posts || []) {
       const A = im.instanceMatrix.array; let any = false;
@@ -153,84 +156,21 @@ export class Impacts {
       if (any) im.instanceMatrix.needsUpdate = true;
     }
   }
-  // [coll] Scrape marks. One instanced quad set over a 4-row atlas: 0 paint smear (white, tinted per instance with the car's
-  // paint), 1 tire rubber, 2 bare galvanised scratches, 3 gouge (black core, torn bright edges). Every contact lays a paint
-  // layer and a second layer chosen by the kind of touch; while the touch lasts the pair is stretched along the path the
-  // contact point actually took, at the height of the part of the car that touched (bumper on a head-on hit, door sill on a
-  // slide). Marks stay for the run (a ring of 480 quads, the oldest go first).
-  _scuffs() {
-    if (this.scuffs) return this.scuffs;
-    const N = 480, W = 512, Hc = 64, c = document.createElement('canvas'); c.width = W; c.height = Hc * 4; const g = c.getContext('2d');
-    const R = Math.random, stroke = (row, n, col, wMin, wMax, spread = 0.36) => {
-      for (let k = 0; k < n; k++) {
-        const y = row * Hc + Hc * (0.5 + (R() - 0.5) * 2 * spread), x0 = R() * W * 0.18, x1 = W * (0.82 + R() * 0.18);
-        g.strokeStyle = col(); g.lineWidth = wMin + R() * (wMax - wMin);
-        g.beginPath(); g.moveTo(x0, y); g.bezierCurveTo(x0 + W * 0.3, y + (R() - 0.5) * 7, x1 - W * 0.3, y + (R() - 0.5) * 7, x1, y + (R() - 0.5) * 5); g.stroke();
-      }
-    };
-    g.clearRect(0, 0, W, Hc * 4);
-    stroke(0, 110, () => `rgba(255,255,255,${0.3 + R() * 0.6})`, 1.5, 8, 0.3);              // paint transfer: soft streaks (tinted)
-    stroke(1, 80, () => `rgba(14,13,12,${0.3 + R() * 0.6})`, 1.5, 8, 0.34);             // rubber
-    stroke(2, 55, () => (R() < 0.7 ? `rgba(225,228,230,${0.25 + R() * 0.55})` : `rgba(40,40,42,${0.3 + R() * 0.4})`), 0.4, 1.4, 0.4);   // bare metal scratches
-    stroke(3, 26, () => `rgba(8,8,9,${0.6 + R() * 0.35})`, 5, 16, 0.12);                  // gouge: black torn core
-    stroke(3, 60, () => `rgba(235,236,238,${0.4 + R() * 0.5})`, 0.6, 2, 0.32);             //        with bright torn metal round it
-    // every cell feathers out at its ends and edges
-    g.globalCompositeOperation = 'destination-out';
-    for (let row = 0; row < 4; row++) {
-      const gx = g.createLinearGradient(0, 0, W, 0); gx.addColorStop(0, 'rgba(0,0,0,1)'); gx.addColorStop(0.1, 'rgba(0,0,0,0)'); gx.addColorStop(0.85, 'rgba(0,0,0,0)'); gx.addColorStop(1, 'rgba(0,0,0,1)'); g.fillStyle = gx; g.fillRect(0, row * Hc, W, Hc);
-      const gy = g.createLinearGradient(0, row * Hc, 0, (row + 1) * Hc); gy.addColorStop(0, 'rgba(0,0,0,1)'); gy.addColorStop(0.18, 'rgba(0,0,0,0)'); gy.addColorStop(0.82, 'rgba(0,0,0,0)'); gy.addColorStop(1, 'rgba(0,0,0,1)'); g.fillStyle = gy; g.fillRect(0, row * Hc, W, Hc);
-    }
-    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-    const geo = new THREE.PlaneGeometry(1, 1), cell = new THREE.InstancedBufferAttribute(new Float32Array(N), 1); geo.setAttribute('aCell', cell);
-    const mat = new THREE.MeshStandardMaterial({ map: tex, transparent: true, depthWrite: false, roughness: 0.4, metalness: 0.45, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, side: THREE.DoubleSide });
-    mat.onBeforeCompile = (sh) => { sh.vertexShader = 'attribute float aCell;\n' + sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n#ifdef USE_MAP\n vMapUv.y = (vMapUv.y + aCell) * 0.25;\n#endif'); };
-    mat.customProgramCacheKey = () => 'scuffAtlas';
-    const im = new THREE.InstancedMesh(geo, mat, N); im.count = 0; im.frustumCulled = false; im.receiveShadow = true; im.castShadow = false; im.name = 'impacts:scuffs';
-    im.setColorAt(0, new THREE.Color(1, 1, 1));
-    this.level.root.add(im);
-    return (this.scuffs = { im, cell, N, k: 0, cur: null });
-  }
-  // the car's paint (linear), mixed toward a dull grey as it smears thin
+  // [audit] Scrape marks: scrapes.js lays each one on the barrier's own drawn face (rays at its meshes), exactly as long as the
+  // contact ran, clipped to the panel (no mark past a run's end, over the beam's top or on a barrier that is not drawn)
+  _scuffs() { return this.scrapes || (this.scrapes = new Scrapes(this.level)); }
+  // the car's paint (linear), dulled a little as it smears thin
   _paint(model) {
     const key = model && model.paint; if (this._pk === key && this._pc) return this._pc;
     this._pk = key; try { this._pc = new THREE.Color(key || '#8a9099'); } catch (e) { this._pc = new THREE.Color(0.5, 0.5, 0.52); }
+    this._pc.lerp(_c.setRGB(0.35, 0.36, 0.38), 0.12);
     return this._pc;
   }
   _scrape(px, pz, nx, nz, dv, vt, v, kind) {
     if (!(dv > 0.25 || vt > 2.5)) return;
-    const S = this._scuffs(), now = this.time, L = this.level, ri = L.road ? Math.max(0, Math.min(L.road.n - 1, Math.round(v.hintS / L.road.ds))) : 0;
-    let y0 = v.y ?? 0;   // the barrier's base: its own line (cambered roads put it above or below the centre), not the car
-    if (L.road && L.road.pt) { const q = L.road.project(px, pz, v.hintS, this._pq || (this._pq = {})), i = Math.max(0, Math.min(L.road.n - 1, q.i ?? ri)); y0 = L.road.pt(i, Math.sign(q.t || 1) * (L.road.rw[i] + L.road.railOff), 0, this._po || (this._po = {})).y; }
-    // only on a barrier that is drawn here (barrierShow / hidden walls get nothing)
-    if (!this.rails.some((R) => px >= R.box.min.x && px <= R.box.max.x && pz >= R.box.min.z && pz <= R.box.max.z)) return;
-    const hard = dv > 1.6, dent = kind === 'guardrail' && hard ? Math.min(0.2, 0.03 + dv * 0.016) : 0;
-    // what touched: a hard hit is the bumper (low, tall mark), a slide is the flank (door / sill height, a thin long line)
-    let yc = y0 + (hard ? 0.42 + Math.random() * 0.08 : 0.36 + Math.random() * 0.22), h = hard ? 0.12 + Math.min(0.2, dv * 0.022) : 0.035 + Math.min(0.09, vt * 0.004) + Math.random() * 0.03;
-    { const band = kind === 'guardrail' ? [0.46, 0.79] : kind === 'metal' ? [0.08, 1.15] : [0.06, 0.8], hh = Math.min(h, band[1] - band[0]) / 2;   // on the face of the barrier: a W-beam is 0.44-0.81 m up
-      h = hh * 2; yc = Math.min(Math.max(yc, y0 + band[0] + hh), y0 + band[1] - hh); }
-    const C = S.cur, ex = (C && now - C.t < 0.2 && C.nx * nx + C.nz * nz > 0.9) ? Math.hypot(px - C.ex, pz - C.ez) : 1e9;
-    if (ex < 1.2 && C.len < 6) {                                   // the same touch, carried on: stretch the streak to the new point
-      C.ex = px; C.ez = pz; C.t = now; C.h = Math.max(C.h, h * 0.9); C.len = Math.hypot(px - C.sx, pz - C.sz); if (hard) C.hard = true;
-      this._place(C); return;
-    }
-    const base = this._paint(this._model), tint = base.clone().lerp(new THREE.Color(0.35, 0.36, 0.38), hard ? 0.12 : 0.22).multiplyScalar(hard ? 0.8 : 1.05);
-    const second = hard ? (dv > 4 ? 3 : 2) : (Math.random() < 0.55 ? 1 : 2);
-    const ids = [S.k % S.N, (S.k + 1) % S.N]; S.k += 2; S.im.count = Math.min(S.N, S.k);
-    S.im.setColorAt(ids[0], tint); S.cell.setX(ids[0], 0);
-    S.im.setColorAt(ids[1], new THREE.Color(1, 1, 1)); S.cell.setX(ids[1], second);
-    S.cell.needsUpdate = true; S.im.instanceColor.needsUpdate = true;
-    S.cur = { ids, sx: px, sz: pz, ex: px, ez: pz, nx, nz, y: yc, h, len: 0, t: now, dent, hard, jy: (Math.random() - 0.5) * 0.02 };
-    this._place(S.cur);
-  }
-  _place(C) {
-    const S = this.scuffs, len = Math.max(C.hard ? 0.35 : 0.25, C.len + (C.hard ? 0.25 : 0.15)), cx = (C.sx + C.ex) / 2, cz = (C.sz + C.ez) / 2;
-    _q.setFromAxisAngle(UP, Math.atan2(C.nx, C.nz));
-    for (let j = 0; j < 2; j++) {
-      const off = 0.025 + j * 0.004, hj = C.h * (j ? (C.hard ? 0.55 : 0.6) : 1);
-      _p.set(cx - C.nx * C.dent + C.nx * off, C.y + (j ? C.jy : 0), cz - C.nz * C.dent + C.nz * off); _s.set(len, hj, 1);
-      _m.compose(_p, _q, _s); S.im.setMatrixAt(C.ids[j], _m);
-    }
-    S.im.instanceMatrix.needsUpdate = true;
+    const L = this.level; let y0 = v.y ?? 0;   // the barrier's foot: its own line (cambered roads put it above or below the centre)
+    if (L.road && L.road.pt) { const q = L.road.project(px, pz, v.hintS, this._pq || (this._pq = {})), ri = Math.round(v.hintS / L.road.ds), i = Math.max(0, Math.min(L.road.n - 1, q.i ?? ri)); y0 = L.road.pt(i, Math.sign(q.t || 1) * (L.road.rw[i] + L.road.railOff), 0, this._po || (this._po = {})).y; }
+    this._scuffs().add(px, pz, nx, nz, dv, vt, v, this.rails, y0, this._paint(this._model), this.time);
   }
 
   // ------------------------------------------------------------------ water-filled plastic barriers (circuits)
