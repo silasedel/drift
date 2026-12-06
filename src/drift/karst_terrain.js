@@ -102,7 +102,7 @@ export function karstSurface(T, o) {
 //   cut      the old cut bank / fill bank
 //   wall     a quartzite wall straight up from the inside edge (cut slope x2.7: ~80 degrees, its foot wandering a metre)
 //   gentle   a forested slope that rises (or falls) at a third of the angle
-//   terrace  a flat ledge 5-11 m wide (3-5 m on the drop side) before a wall or a sheer drop: grass, shrubs, bamboo
+//   terrace  a flat ledge 5-11 m wide before a wall (on the hill side and on level ground): grass, shrubs, bamboo
 //   drop     a sheer fall on the outside of the road
 //   over     an overhang: a 3 m alcove at road level under a rock roof (karst_overhang.js draws the roof; the alcove's back
 //            wall is the terrain, so the car meets solid ground exactly where the rock is)
@@ -144,14 +144,13 @@ export function karstVerge(T, o, S) {
         if (up > 3) {
           const canOver = nOver < 7 && upFar > 4 && !nearEnds && !otherLeg(Math.floor((i + i1) / 2), 55);
           kind = pick({ wall: 0.3, gentle: 0.2, terrace: 0.18, cut: 0.08, ...(canOver ? { over: 0.4 } : {}) });
-        } else if (up < -3) kind = pick({ drop: 0.4, gentle: 0.22, terrace: 0.16, cut: 0.18 });
+        } else if (up < -3) kind = pick({ drop: 0.45, gentle: 0.25, cut: 0.3 });   // (no terrace on the fall side: a car slid along its flat and off its unrailed edge)
         else kind = pick({ gentle: 0.32, terrace: 0.3, wall: 0.2, cut: 0.18 });
       }
       let i1z = i1;
       if (kind === 'over') { i1z = Math.min(i1, i + Math.round((45 + R() * 45) / ds)); nOver++; }   // the roof 45-90 m long; the rest of the zone a wall
       const P = VERGE_KINDS[kind];
       const v = kind === 'over' ? P.slice() : P.map((a, k) => (k === 0 || k === 3 ? a * (0.7 + R() * 0.6) : 1 + (a - 1) * (0.8 + R() * 0.4)));
-      if (kind === 'terrace' && up < -3) v[0] = 3 + R() * 2;
       // the rise: walls 16-32 m, a bluff of 26-34 m over an overhang, 12-22 m behind a terrace; drops 20-45 m deeper
       const lv = kind === 'over' ? [26 + R() * 8, 24 + R() * 8, 0, 0] : kind === 'wall' ? [16 + R() * 16, 24 + R() * 16, 0, 0] : kind === 'terrace' && up > -3 ? [12 + R() * 10, 28 + R() * 10, 0, 0]
         : kind === 'drop' ? [-(20 + R() * 25), 30 + R() * 12, 0, 0] : [0, 30, 0, 0];

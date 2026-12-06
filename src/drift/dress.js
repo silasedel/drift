@@ -142,7 +142,8 @@ NATURE.sakura = {
 // the valley), tropical scrub and ferns, lush turf, half-buried basalt boulders. The forest stops at the ash line (biome.tree.line).
 // [karst] Karst Peaks: subtropical evergreen forest on the massif (Masson pines, broadleaf evergreens, dense shrubs and
 // ferns), wet green turf; nothing on the structures (the pillars carry their own planting: dress_karst.js)
-NATURE.karst = { ...NATURE.sakura, snow: 0, keepOut: 7.5, rockFit: true,   // [karstv4] trunks as far off the road as before the barriers moved in (railOffset 1.0 -> 0.55); [karstv5] 7.5 m: no trunk in reach (the audit found 42 there)
+NATURE.karst = { ...NATURE.sakura, snow: 0, keepOut: 7.5, rockFit: true, rockClear: 1.5,   // [karstv6] rockClear (opt-in): boulders 1.5 m further off the edge (the varied verges brought a few within reach of it)
+    // [karstv4] trunks as far off the road as before the barriers moved in (railOffset 1.0 -> 0.55); [karstv5] 7.5 m: no trunk in reach (the audit found 42 there)
   // [karstv4] no conifers from the library (Florida slash pines: they read as Western spruce by the road); broad evergreen
   // crowns, dark (camphor / evergreen oak); the cliff pines are the map's own (dress_karst.js, the user's pine atlas)
   // [karstv5] the oaks read European: evergreen live oaks (the library's Southline Oak Tree 1: dense dark crowns on twisting
@@ -557,7 +558,7 @@ export async function dressRoadside(level, A, progress) {
       if (inRiver(s, tt)) continue;
       const p = at(s, tt), sc = 0.5 + rng.next() * rng.next() * 1.9, tv = 0.85 + rng.next() * 0.25;
       const nm = names[Math.floor(rng.next() * 3)], yw = rng.next() * 6.283;
-      if (!(await put(nm, s, p.x, p.z, yw, sc, { sink: 0.36 * sc, tint: tv, rgb: N.rockRgb, range: 420, fx: fxR, clear: railOff + 0.4 + 1.2 * sc }))) continue;
+      if (!(await put(nm, s, p.x, p.z, yw, sc, { sink: 0.36 * sc, tint: tv, rgb: N.rockRgb, range: 420, fx: fxR, clear: railOff + 0.4 + 1.2 * sc + (N.rockClear || 0) }))) continue;
       rockSpots.push({ s, x: p.x, z: p.z, r: 1.15 * sc });
       { // [hitbox] a boulder near the road is solid where it stands proud of the ground (it was drawn only: a car off an open edge
         // drove through it): a circle the size of its narrower half-width, if it stands taller than a bumper after sinking

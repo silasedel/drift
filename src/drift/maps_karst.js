@@ -34,6 +34,7 @@ const karstRail = (side, s, fall, tr) => {
   let dh = tr.heading(s + 8) - tr.heading(Math.max(0, s - 8)); dh = Math.atan2(Math.sin(dh), Math.cos(dh));
   const R = 16 / Math.max(Math.abs(dh), 1e-4), outside = (dh > 0) === (side > 0);   // (the heading rises in a left turn: the outside is the right)
   if (at(['arch', 'gate', 'viaduct', 'sky', 'needle', 'spiral', 'wrap'], 30)) return 'rail';   // onto every structure
+  if (side > 0 && tr.tags.some((g) => g.tag === 'ledge' && s > g.s0 - 50 && s < g.s1)) return 'rail';   // [karstv6] and 50 m before it (the rail began where the fall did: a car sliding at it slipped past the end into the gorge)
   if (side > 0 && at(['ledge'])) return 'rail';   // the cliff ledges' drop side (their shelf can be 5-6 m wide before the face: the 3 m fall test missed it)
   if (fall > 2.5) return 'rail';
   if (fall > 1.2 && outside && R < 150) return 'rail';
