@@ -16,11 +16,15 @@ sleep 3
 until mkdir /tmp/dw_headless.lock 2>/dev/null; do sleep 0.3; done
 trap 'rmdir /tmp/dw_headless.lock 2>/dev/null; kill $PV 2>/dev/null' EXIT INT TERM
 cd "$S"
-OUT=$( { node smoke.mjs; node garage3.mjs; node nextmusic.mjs; node gate2.mjs patch ''; } 2>&1 ); echo "$OUT"
+rm -f /tmp/dw_smoke_res.json   # [preload2] smoke.mjs records what each map loads (SMOKE_RES) for the preload.json check below
+OUT=$( { SMOKE_RES=/tmp/dw_smoke_res.json node smoke.mjs; node garage3.mjs; node nextmusic.mjs; node gate2.mjs patch ''; } 2>&1 ); echo "$OUT"
 rmdir /tmp/dw_headless.lock 2>/dev/null || true; kill $PV 2>/dev/null || true
 echo "$OUT" | grep -q "^ERRORS 0" || { echo "FAIL smoke"; exit 1; }
 echo "$OUT" | grep -q "showroom true" || { echo "FAIL garage"; exit 1; }
 echo "$OUT" | grep -q "garage errors 0" || { echo "FAIL garage errors"; exit 1; }
+# [preload2] the background download's per-map lists (public/drift/preload.json) against what the smoke run saw each map
+# load: stale lists are fixed in the build that gets deployed (no browser, a second or two). Never fails the release.
+node "$R/dev/preload_check.mjs" --res /tmp/dw_smoke_res.json --dist /tmp/dwbuild_out --fix 2>&1 || true
 [ "$1" = "test" ] && exit 0
 git -C "$R" push -q origin $H:main
 rm -rf /tmp/ghp; mkdir /tmp/ghp; cp -R /tmp/dwbuild_out/. /tmp/ghp/; cd /tmp/ghp; touch .nojekyll

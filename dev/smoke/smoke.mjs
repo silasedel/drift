@@ -9,9 +9,15 @@ const p = await b.newPage({ viewport: { width: 1280, height: 720 } });
 const errs = [];
 p.on('console', m => { if (m.type() === 'error') errs.push(m.text().slice(0, 1500)); });
 p.on('pageerror', e => errs.push('PAGEERR ' + (e.stack||String(e)).slice(0,1500)));
+// [preload2] SMOKE_RES=<file>: also write which files each map's load requested (dev/preload_check.mjs compares them with
+// public/drift/preload.json; publish.sh uses it). Off by default: nothing else changes.
+const RES = process.env.SMOKE_RES || '', res = { boot: [], maps: {} };
+if (RES) await p.addInitScript(() => { try { performance.setResourceTimingBufferSize(50000); } catch (e) { /* */ } });
+const seenRes = new Set(), newRes = async () => { const all = await p.evaluate(() => ({ names: performance.getEntriesByType('resource').map((e) => e.name.split('#')[0]), pf: window.__prefetch ? [...window.__prefetch.issued] : [] })); const pf = new Set(all.pf), out = []; for (const n of all.names) if (!seenRes.has(n)) { seenRes.add(n); if (!pf.has(n)) out.push(n); } return out; };
 await p.goto(`http://localhost:${PORT}/?mute`, { waitUntil: 'load' });
 await p.waitForFunction(() => window.__game, null, { timeout: 60000 });
 const ids = await p.evaluate(() => window.__game.maps().map(m => m.id));
+if (RES) { await p.waitForFunction(() => window.__game && window.__game.state !== 'boot', null, { timeout: 120000 }).catch(() => {}); res.boot = await newRes(); }
 console.log('maps', ids.join(','));
 for (const id of argv.length ? argv : ids) {
   const t0 = Date.now();
@@ -25,9 +31,11 @@ for (const id of argv.length ? argv : ids) {
     await p.waitForTimeout(1500);
     const st = await p.evaluate(() => window.__game.state);
     await p.screenshot({ path: `shot_${id}.jpg`, quality: 60 });
+    if (RES) res.maps[id] = await newRes();
     console.log(id, st, ((Date.now() - t0) / 1000).toFixed(1) + 's');
   } catch (e) { console.log(id, 'FAIL', String(e).slice(0, 120)); }
   await p.evaluate(() => { try { window.__game.toMenu ? window.__game.toMenu() : 0; } catch (e) {} });
 }
+if (RES) { const fs = await import('node:fs'); fs.writeFileSync(RES, JSON.stringify({ port: PORT, ...res })); }
 console.log('ERRORS', errs.length); errs.slice(0, 15).forEach(e => console.log(' ', e));
 await b.close();
