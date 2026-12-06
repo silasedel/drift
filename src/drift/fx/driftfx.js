@@ -22,6 +22,7 @@ import { Snowfall } from './snowfall.js';
 import { Spindrift } from './spindrift.js';
 import { Dust } from './dust.js';
 import { Puddles } from './puddles.js';
+import { Trample } from './trample.js';   // [trample]
 
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _c = new THREE.Color(), _S = {}, _c8 = new Float32Array(8), _up = new THREE.Vector3(0, 1, 0), _n = new THREE.Vector3();
 const C = (r, g, b) => new THREE.Color(r, g, b);
@@ -89,6 +90,7 @@ export class DriftFX {
     this.spin = new Spindrift(scene);                         // [atmo] snow banners off the ridge crests (spindrift.js), high / ultra
     this.dust = new Dust();                                   // [rr] wind-blown desert dust: soft wisps on the stage (dust.js)
     if (st) { st.add(this.dust.mesh); st.adopt(this.dust.material); } else scene.add(this.dust.mesh);
+    this.trample = new Trample(r && r.gl);                    // [trample] grass and shrubs pushed aside and trampled by the car (trample.js)
     this.puddles = new Puddles(game, st);                     // [pud] standing water: spray, wet tracks, ripples, puddle grip (puddles.js)
     this.ruts = new SkidMarks(scene, { max: low ? 1200 : 3000, opacity: 0.6 });
     this.ruts.mesh.renderOrder = -7;
@@ -112,6 +114,7 @@ export class DriftFX {
     L.fxStage = this.stage;   // [gapE] map effects that need the scene depth (the coast lighthouse beams) draw on the stage
     const road = L.road, night = !!(g.level.def && g.level.def.night) || id === 'lot';
     if (!road) this.puddles.setMap(null);   // [pud]
+    this.trample.reset();   // [trample]
     if (!road) return;   // a scene with no road (nothing to dress with spray, snow or ruts)
     this.night = night;
     const sunColor = new THREE.Color(env.sunColor ?? 0xffffff).multiplyScalar(env.sunIntensity ?? 3), ambient = new THREE.Color(env.hemiSky ?? 0x8899cc).multiplyScalar(env.ambient ?? 1);
@@ -294,6 +297,7 @@ export class DriftFX {
       for (const p of [smoke, this.plume]) p.setLight(4, on ? ex.flashPos : null, on ? _c.setRGB(1.0, 0.5, 0.16).multiplyScalar(f * (this.night ? 0.45 : 0.3)) : null, on ? 3.2 : 0);
     }
     this.puddles.update(dt, live); this.stats.puddles = this.puddles.stats;   // [pud]
+    this.trample.update(dt, g, g.state === 'play' || g.state === 'countdown' || g.state === 'results' || g.state === 'paused');   // [trample]
     this.bits.update(dt);
     this.air.update(dt, this.time);
     this.dust.update(dt, this.time, v.y ?? v.groundY);
@@ -425,7 +429,7 @@ export class DriftFX {
 
   dispose() {
     this.stage && this.stage.detach();
-    for (const o of [this.plume, this.bits, this.air, this.ruts, this.snow, this.spin, this.dust, this.puddles]) o.dispose();
+    for (const o of [this.plume, this.bits, this.air, this.ruts, this.snow, this.spin, this.dust, this.puddles, this.trample]) o.dispose();
     this.stage && this.stage.dispose();
   }
 }

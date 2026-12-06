@@ -66,7 +66,7 @@ export async function cliffOutcrops(level, A, put, clearance, rng, o) {
     const a = rng.next() * 6.283, d = 5 + rng.next() * 14, x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d; T.normal(x, z, _n, 2); if (_n.y < 0.4 || _n.y > 0.85) continue;
     const sc = SH.sc[0] + rng.next() * SH.sc[1], rgb = SH.tints[Math.floor(rng.next() * SH.tints.length)];
     if (await put(SH.name, p.s, x, z, rng.next() * 6.283, sc, { sink: 0.15 * sc, rgb, tint: 0.8 + rng.next() * 0.3, sy: 0.7 + rng.next() * 0.4, range: 700, dist: [0, 380], cast: false, clear: railOff + 14.5,
-      fx: { wind: [0.05, 1.0, 0.012], transl: 0.5, fade: [-2, -1, 300, 380], shrink: true } })) out.shrubs++;
+      fx: { trample: true, wind: [0.05, 1.0, 0.012], transl: 0.5, fade: [-2, -1, 300, 380], shrink: true } })) out.shrubs++;
   } }
   (level.polishRocks || (level.polishRocks = [])).push(out);
   return out;
