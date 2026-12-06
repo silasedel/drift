@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { clamp } from '../core/noise.js';
 
-export const GRIP = { road: 1.0, kerb: 0.96, dirt: 0.62, grass: 0.44, sand: 0.5, snow: 0.42, metal: 0.86, concrete: 0.92 };   // [hlpolish] the soft surfaces nearer real (grass ~0.4x tarmac): a car could climb a 25 deg grass bank at full throttle
+const GRIP = { road: 1.0, kerb: 0.96, dirt: 0.62, grass: 0.44, sand: 0.5, snow: 0.42, metal: 0.86, concrete: 0.92 };   // [hlpolish] the soft surfaces nearer real (grass ~0.4x tarmac): a car could climb a 25 deg grass bank at full throttle
 
 function stdMat(tex, opts = {}) {
   const m = new THREE.MeshStandardMaterial({ color: opts.color ?? 0xffffff, roughness: opts.roughness ?? 1, metalness: opts.metalness ?? 0, envMapIntensity: opts.env ?? 1 });

@@ -74,30 +74,6 @@ lift-and-flick and keeps the old hand-over. When the slide's mapping lets go at 
 steering system's time constant (`rackTau`, 0.05 s), not in one step. Check with `dev/exitswing.mjs` (`kk:` = the keys
 drift with the countersteer key held, its exits and scripted feints) and `node dev/realrig.mjs switch --dev=keys`.
 
-## Off the road (`vehicle.js SOFT`, `rollover.js`)
-
-**Loose ground in absolute terms.** Grass, dirt / gravel, sand and snow carry a road tire's real friction and rolling
-resistance (`SOFT`: mu, crr, crrV per m/s, the share of the peak a sliding tire keeps, and the soil's plowing), not a share
-of the game's tarmac grip, which is scaled up ~2x for steering (as a share, grass came out at ~1 g of absolute friction: a car
-braked on it as on tarmac and held a 35 deg dirt slope on its brakes). The tarmac steering boosts (`midGrip`, the high-speed
-bite, `lowFront`) do not apply there; load sensitivity does. References: peak friction dry grass 0.4-0.55, gravel and dry
-dirt 0.55-0.7, sand 0.4-0.5, packed snow 0.2-0.35; rolling resistance gravel / unpaved 0.02-0.06, turf 0.06-0.10 (long grass
-~0.15), loose sand 0.15-0.3, snow 0.03-0.05. A stopped car stays put on a slope only while the slope is under its rolling
-resistance (free) or its friction (braked), so it rolls back down a grass bank and slides down one steeper than ~27 deg.
-
-**Plowing.** A tire sliding sideways over loose ground pushes a berm of soil: `plow x (v - 2)^2` of its load past 2 m/s of
-sideways slip (at most 2x). Rolling straight it is nothing; sliding sideways it slows the car hard and loads the leading side.
-
-**Rollover.** `rollover.js` adds the degree of freedom the planar model leaves out: the body rolling about one side's tire
-contact line, from the overturning and restoring moments (center of mass height, track, roll inertia about the line), the
-ground rolling under the car (a ridge crossed at an angle lifts one side when the ground falls away faster than gravity),
-and curb trips (a side's wheels sliding sideways into a step a tire cannot roll up, 12 cm: the rim stops that side, the
-impulse spins the body). The tires can overturn the car only with what a real tire has on that ground (tarmac ~1 g, under
-every car's static stability factor of 1.2-1.7, so no car rolls on flat tarmac on its tires alone; the game's extra tarmac
-grip never lifts a wheel); soil plowing and trips are not capped. Past `atan(track / 2 cgH)` the car goes over and becomes a
-rigid box (its mass and inertia, eight corners on the ground with sliding friction) that tumbles and comes to rest; still
-for 1 s (6 s at most) the game puts it back on the course (`respawn.js`). Check with `node dev/offroad.mjs`.
-
 ## Ratings
 
 The garage bars are **speed, accel, control, drift and braking**, each from 0.5 to 9.8, read from the `STATS` table in
