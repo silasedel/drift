@@ -1054,19 +1054,31 @@ export class Game {
   // in one step, and in the air the nose eased toward the flight path.
   axleAir(v, A) {
     const S = v.S, L = S.wheelbase, lf = v.lf, lr = v.lr, m = S.mass, kP2 = ((S.length || 4.4) ** 2 + 1.2 ** 2) / 12 * 0.9;   // pitch radius of gyration^2 (a box of the car's length, mass toward the middle)
-    const wy = this._wy, gF = (wy[0] + wy[1]) / 2, gR = (wy[2] + wy[3]) / 2, gP = Math.atan((gF - gR) / L);
-    if (!A.ax) Object.assign(A, { ax: true, pa: gP, pw: 0, vy: 0, y: gR + (gF - gR) * lr / L, gF, gR, vF: 0, vR: 0, cF: true, cR: true });
+    const wy = this._wy; let gF = (wy[0] + wy[1]) / 2, gR = (wy[2] + wy[3]) / 2;
+    // [axlefix] ground more than 0.5 m above an axle is a wall face (a barrier's base, a parapet, a cliff the car is pressed against),
+    // not ground to lift the car onto: that axle keeps the ground it was on (the walls themselves are colliders and push the car back)
+    if (A.ax) { const sp = Math.sin(A.pa); if (gF - (A.y + v.lf * sp) > 0.5) gF = Math.min(gF, A.gF); if (gR - (A.y - v.lr * sp) > 0.5) gR = Math.min(gR, A.gR); }
+    const gP = Math.atan((gF - gR) / L);
+    if (!A.ax) { const vy0 = Math.tan(gP) * (v.u || 0); Object.assign(A, { ax: true, pa: gP, pw: 0, vy: vy0, y: gR + (gF - gR) * lr / L, gF, gR, vF: vy0, vR: vy0, cF: true, cR: true }); }   // [axlefix] (re)started moving along the ground: a car put down on a slope at speed carries the slope's vertical speed (it started at 0 and flew off every downhill teleport)
+    // [axlefix] a hit on a wall, post or trunk (the last step's impact, m/s): the body slides on it, and that contact's friction
+    // (0.5, the body's) takes up to half the hit off its vertical speed too, so a car climbing a bank into a wall stops climbing
+    // with its forward speed instead of carrying 2.5 m/s up off the bank
+    if (v.lastImpact > 0.3 && A.vy > 0) { const dv = Math.min(A.vy, 0.5 * v.lastImpact); A.vy -= dv; }
     const vgF = (gF - A.gF) / H, vgR = (gR - A.gR) / H; A.gF = gF; A.gR = gR;   // the ground's vertical speed under each axle (low-passed: no kicks from wheel-height noise)
     A.vF += ((Math.abs(vgF) < 12 ? vgF : A.vF) - A.vF) * 0.3; A.vR += ((Math.abs(vgR) < 12 ? vgR : A.vR) - A.vR) * 0.3;
+    // [axlefix] what a contact hands the body is at most the speed a tire rolling up a slope gives (2.5 m/s, and half the road
+    // speed): a step crossed sideways (a curb's face, a barrier's foot) is taken by the suspension and the position projection
+    // below, never as a vertical launch (with the raw rate a 30 cm face met at 80 km/h threw the car 2 m up)
+    const upCap = Math.min(2.5, 0.5 * v.speed), tvF = Math.min(A.vF, upCap), tvR = Math.min(A.vR, upCap);
     A.vy -= 9.81 * H;
     const cs = Math.cos(A.pa), sn = Math.sin(A.pa), dF = lf * cs, dR = -lr * cs, iM = 1 / m, iI = 1 / (m * kP2);
     const meF = 1 / (iM + dF * dF * iI), meR = 1 / (iM + dR * dR * iI);
     let lF = 0, lR = 0;
     for (let it = 0; it < 4; it++) {   // the contacts: each axle may not sink into the ground (sequential impulses, push only)
       const vF = A.vy + dF * A.pw, vR = A.vy + dR * A.pw;
-      if (A.y + lf * sn + vF * H <= gF + A.vF * H + 0.005 && vF < A.vF) { const d = (A.vF - vF) * meF; lF += d; A.vy += d * iM; A.pw += dF * d * iI; }
+      if (A.y + lf * sn + vF * H <= gF + tvF * H + 0.005 && vF < tvF) { const d = (tvF - vF) * meF; lF += d; A.vy += d * iM; A.pw += dF * d * iI; }
       const vR2 = A.vy + dR * A.pw;
-      if (A.y - lr * sn + vR2 * H <= gR + A.vR * H + 0.005 && vR2 < A.vR) { const d = (A.vR - vR2) * meR; lR += d; A.vy += d * iM; A.pw += dR * d * iI; }
+      if (A.y - lr * sn + vR2 * H <= gR + tvR * H + 0.005 && vR2 < tvR) { const d = (tvR - vR2) * meR; lR += d; A.vy += d * iM; A.pw += dR * d * iI; }
     }
     A.y += A.vy * H; A.pa += A.pw * H;
     for (const [d, gq, me, arm] of [[dF, gF, meF, lf], [dR, gR, meR, -lr]]) {   // and no sinking in by position either (the same split)
@@ -1280,7 +1292,8 @@ export class Game {
         continue;
       }
       const RL = this.run ? (this.run.roll || (this.run.roll = RO.makeRoll())) : null, gAt = this._gAt || (this._gAt = (x, z) => this.level.road.surface(x, z, this.veh.hintS, _SR).y);
-      if (RL && RL.tumble) { RO.postStep(RL, v, gAt, H); continue; }   // [offroad] rolled over: a rigid body on the ground until it rests (watchOffTrack puts it back)
+      if (RL && RL.px != null && Math.hypot(v.x - RL.px, v.z - RL.pz) > 2) Object.assign(RL, RO.makeRoll());   // [axlefix] the car was moved further than a step can carry it (a respawn, a test teleport): its roll and any tumble start over; was put somewhere else (a respawn, a test teleport): an old tumble must not carry it off
+      if (RL && RL.tumble) { RO.postStep(RL, v, gAt, H); RL.px = v.x; RL.pz = v.z; continue; }   // [offroad] rolled over: a rigid body on the ground until it rests (watchOffTrack puts it back)
       const sh = Math.sin(v.h), ch = Math.cos(v.h);
       road.surface(v.x, v.z, v.hintS, _S); v.hintS = _S.s; v.s = _S.s; v.t = _S.t;
       if (road.loop) { const w = road.wrapS(v.hintS); if (w !== v.hintS) { if (this.run) this.run.cross += w < v.hintS ? 1 : -1; if (road.track.period) this.ringWrap(w < v.hintS ? -road.track.period : road.track.period); v.hintS = w; } }   // [ring2] THE RING: the lap closes one circumference along x, so the car is moved back by it   // closed circuit: fold past the line
@@ -1302,7 +1315,7 @@ export class Game {
       v.lastImpact = 0; v.clearContacts();   // [tap] this step's body contacts (scoring's contact judge)
       if (opt.assist > 0) edgeRisk(v, road, this.level.track, opt); else opt.edgeRisk = 0;   // [hs] the drift assist keeps a wide slide on the road
       v.step(H, inp, null, opt);
-      if (RL) { RO.postStep(RL, v, gAt, H, !!(AIR && AIR.on)); if (RL.land > 1.2) { this.shake = Math.max(this.shake || 0, Math.min(0.6, RL.land * 0.15)); this.audio.play && this.audio.play('crash', { intensity: Math.min(0.8, RL.land * 0.2), pos: { x: v.x, y: v.y || 0, z: v.z } }); } RL.land = 0; }   // [offroad] two wheels, a trip, over
+      if (RL) { RO.postStep(RL, v, gAt, H, AIR && AIR.on ? AIR : false); RL.px = v.x; RL.pz = v.z; if (RL.land > 1.2) { this.shake = Math.max(this.shake || 0, Math.min(0.6, RL.land * 0.15)); this.audio.play && this.audio.play('crash', { intensity: Math.min(0.8, RL.land * 0.2), pos: { x: v.x, y: v.y || 0, z: v.z } }); } RL.land = 0; }   // [offroad] two wheels, a trip, over
       const cx0 = v.x, cz0 = v.z;   // [stuck] any push-back below = touching a wall, post or rock
       // barriers
       v.corners(_c8); v.cornersIn(_ci8); const rcK = v.ol.rc; let nT = 0;   // [hitbox] the rounded outline: arc centres + radius
@@ -1382,7 +1395,7 @@ export class Game {
     v.updateBody(dt);
     const LP = this.run && this.run.lava;   // [isl5] into the chasm: it drops to the melt, splashes, and sinks slowly into it glowing
     if (LP && this.run.sink != null) { LP.vy = LP.y > LP.top ? LP.vy - 9.81 * dt : -0.45; LP.y += LP.vy * dt; if (!LP.hit && LP.y <= LP.top) { LP.hit = true; this.level._chasmFx && this.level._chasmFx.splash(v.x, LP.top, v.z); this.audio.play && this.audio.play('crash', { intensity: 0.7 }); } v.y = LP.y; v.vx *= Math.exp(-3 * dt); v.vz *= Math.exp(-3 * dt); }
-    else if (!(this.run && this.run.fall)) v.y = this._air && this._air.live ? this._air.y : damp(v.y ?? v.groundY, v.groundY ?? 0, 30, dt);   // [coll] (the fall sets its own height); [isl4] the vertical model's height on `air` maps
+    else if (!(this.run && (this.run.fall || (this.run.roll && this.run.roll.tumble)))) v.y = this._air && this._air.live ? this._air.y : damp(v.y ?? v.groundY, v.groundY ?? 0, 30, dt);   // [coll] (the fall sets its own height); [isl4] the vertical model's height on `air` maps   [axlefix] a tumble sets its own height (the body's): the air model's, frozen, held the car up
     if (this._air && this._air.live) this.airFrame(dt, v);
     // feedback
     if (v.propJolt) { this.shake = Math.max(this.shake, v.propJolt); if (v.propJolt > 0.2 && this.remote && this.remote.haptic) this.remote.haptic(Math.round(30 + v.propJolt * 160)); v.propJolt = 0; }   // [pg2] a heavy tire stack hit (propphys.js _carHit): a short jolt

@@ -43,7 +43,9 @@ export function postStep(R, v, groundAt, dt, airborne = false) {
   const S = v.S, h = S.cgH ?? 0.47, t2 = S.track / 2, m = S.mass;
   const Ip = m * ((S.width * S.width + ROOF * ROOF) / 12 + t2 * t2 + h * h);   // roll inertia about the contact line
   const gn = G * (v.gLoad ?? 1);
-  if (airborne) { R.phi += R.w * dt; if (Math.abs(R.phi) > tipAngle(S)) startTumble(R, v); return; }   // in the air the body keeps its roll rate
+  // in the air the body keeps its roll rate; rolled past the tip in the air, the tumble starts where the car is (its height,
+  // its sink rate and pitch from game.js's air model), not on the ground under it   [axlefix]
+  if (airborne) { R.phi += R.w * dt; if (Math.abs(R.phi) > tipAngle(S)) { const a = typeof airborne === 'object' ? airborne : null; startTumble(R, v, a ? { y: a.y, vy: a.vy, pitch: a.pa, pw: a.pw } : {}); } return; }
   trip(R, v, groundAt, Ip, h);
   // the sideways load toward the right wheels: the tires' part held to a real tire's friction on that ground, plus the soil
   let mu = 0; for (let i = 0; i < 4; i++) mu += SOFT_MU[v.surf[i]] ?? TARMAC_MU; mu /= 4;
@@ -74,7 +76,7 @@ function trip(R, v, groundAt, Ip, h) {
   for (const i of side > 0 ? [1, 3] : [0, 2]) {
     const px = v.x + v.wp[i][0] * sh - v.wp[i][1] * ch, pz = v.z + v.wp[i][0] * ch + v.wp[i][1] * sh;
     const y0 = groundAt(px, pz), y1 = groundAt(px + rx * side * 0.15, pz + rz * side * 0.15);
-    if (y1 - y0 > TRIP_H) {
+    if (y1 - y0 > TRIP_H && y1 - y0 < 0.45) {   // [axlefix] a curb or a rut, not a wall (a wall is a collider: barriers and faces push, they never trip)
       const dv = TRIP_K * vl;                                     // the sideways speed the rim takes out
       v.vx -= dv * rx; v.vz -= dv * rz;                            // (car frame right = (rx, rz))
       const dw = v.S.mass * dv * h / Ip;                            // about that side's contact line: + phi lifts the left side (tipping right)
