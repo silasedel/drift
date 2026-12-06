@@ -129,7 +129,7 @@ class WetField {
   get texture() { return this.rt[this.cur].texture; }
   /** Centre the window on (x, z) (snapped to whole texels, so recentring never blurs what is there). */
   follow(x, z) {
-    const T = this.texel, lim = this.size * 0.16;
+    const T = this.texel, lim = this.size * 0.1;
     if (!this._fresh && Math.abs(x - this.cx) < lim && Math.abs(z - this.cz) < lim) { this.uniforms.uShift.value.set(0, 0); return; }
     const nx = Math.round(x / T) * T, nz = Math.round(z / T) * T;
     this.uniforms.uShift.value.set(this._fresh ? 9 : (nx - this.cx) / this.size, this._fresh ? 9 : (nz - this.cz) / this.size);   // fresh: read nothing (all zero)
@@ -201,7 +201,10 @@ const SP_VERT = /* glsl */`
       vec2 qq = q * w * 2.0;
       pos = a + vec3(dir * qq.x + vec2(-dir.y, dir.x) * qq.y, 0.0);
     } else {
-      vec3 b = (viewMatrix * vec4(p - vel * uShutter * (sheet > 0.5 ? 1.4 : 0.9), 1.0)).xyz;   // one shutter of motion: a drop reads as a short bright streak, as in a photo
+      float vl = length(vel); vec3 vd = vel / max(vl, 1e-4);
+      // one shutter of motion: a drop reads as a short bright streak, as in a photo; a sheet fragment is always drawn out
+      // along its flight at least 3x its width ([water2]: slow ones were round flat flakes, the 'confetti')
+      vec3 b = (viewMatrix * vec4(p - vd * (sheet > 0.5 ? max(vl * uShutter * 1.4, size * 3.0) : vl * uShutter * 0.9), 1.0)).xyz;
       vec3 ax = b - a; float l = length(ax.xy); vec2 dir = l > 1e-5 ? ax.xy / l : vec2(1.0, 0.0);
       pos = a + ax * (q.x + 0.5) + vec3(dir * (q.x * w), 0.0) + vec3(vec2(-dir.y, dir.x) * (q.y * w), 0.0);
     }
@@ -211,7 +214,7 @@ const SP_VERT = /* glsl */`
     // A drop is a lens: it shows the bright sky and surroundings refracted, so it reads clear-white even in shade.
     vec3 V = normalize(cameraPosition - p);
     float g = mix(0.72, 0.6, mist), iso = mix(0.35, 0.5, mist);
-    vec3 L = uAmb * (1.4 + 0.4 * mist);
+    vec3 L = uAmb * (1.4 + 0.4 * mist + 0.6 * sheet);   // [water2] a water sheet shows the bright sky through and off it
     L += uSunCol * (iso + (1.0 - iso) * ph(dot(-uSunDir, V), g));
     for (int i = 0; i < ${LAMPS}; i++) {
       if (i >= uLampN) break;
@@ -229,10 +232,10 @@ const SP_VERT = /* glsl */`
     }
     // the tail lamps only tint: a red rim at most a fifth as bright as everything else lighting the water
     float lum = dot(L, vec3(0.3, 0.5, 0.2)), lt = dot(Lt, vec3(0.3, 0.5, 0.2));
-    L += Lt * min(1.0, 0.2 * lum / max(lt, 1e-4));
+    L += Lt * min(1.0, 0.1 * lum / max(lt, 1e-4));
     vec3 alb = mix(vec3(0.92, 0.95, 1.0), vec3(0.86, 0.89, 0.93), mist);
     // alpha: a drop is nearly opaque (a lens), sheet fragments thin, mist faint; fade in fast, out at the end
-    float a0v = (0.85 * (1.0 - sheet - mist) + 0.42 * sheet + 0.05 * mist) * (0.6 + 0.8 * seed);
+    float a0v = (0.85 * (1.0 - sheet - mist) + 0.26 * sheet + 0.05 * mist) * (0.5 + 1.0 * seed);   // [water2] many thin overlapping fragments make the sheet, none reads alone
     float fade = smoothstep(0.0, 0.02 + 0.12 * mist, age) * (mist > 0.5 ? pow(1.0 - age / life, 1.3) : 1.0 - smoothstep(0.65, 1.0, age / life));
     if (mist < 0.5) a0v *= min(1.0, w / (uPx.x * z) * (kind < 0.5 ? 0.7 : 1.0));         // thinner than a pixel and a bit: dimmed, not widened
     float glint = kind < 0.5 ? 1.0 + 2.5 * pow(hsh(seed * 71.3 + floor(uTime * 20.0 + seed * 7.0)), 10.0) : 1.0;   // a drop catches the light as it tumbles
@@ -247,7 +250,7 @@ const SP_FRAG = /* glsl */`
     if (r2 > 1.0 || vCol.a <= 0.0) discard;
     float sh;
     if (vKind < 0.5) sh = exp(-(vUv.x * vUv.x * 2.2 + vUv.y * vUv.y) * 3.2) * (1.0 - r2);           // a soft round bead
-    else if (vKind < 1.5) sh = exp(-vUv.y * vUv.y * 2.6) * (1.0 - smoothstep(0.2, 1.0, abs(vUv.x)));   // a torn sheet: a tapered streak
+    else if (vKind < 1.5) sh = exp(-vUv.y * vUv.y * 3.2) * (1.0 - smoothstep(0.0, 1.0, abs(vUv.x)));   // a torn sheet: a thin streak, soft along its whole length
     else sh = exp(-r2 * 3.0) * (1.0 - r2);
     float a = vCol.a * sh * fxSoft(vZ, vSoft);
     if (a < 0.002) discard;
@@ -315,10 +318,10 @@ class Spray {
 // per renderer tier: drop pool, mist pool, new particles per frame at most, emission scale, field resolution and size (m)
 // [water] the field is finer (5.5 cm texels on medium, was 10 cm): tire-wide tracks and the bow wave are no longer blobs
 const TIER = {
-  low: { max: 2500, mist: 300, cap: 120, q: 0.45, res: 512, size: 44 },
-  medium: { max: 5000, mist: 500, cap: 230, q: 0.7, res: 1024, size: 56 },
-  high: { max: 7000, mist: 700, cap: 320, q: 0.85, res: 1024, size: 56 },
-  ultra: { max: 9000, mist: 900, cap: 420, q: 1.0, res: 1024, size: 64 },
+  low: { max: 3500, mist: 300, cap: 180, q: 0.55, res: 512, size: 48 },
+  medium: { max: 9000, mist: 500, cap: 440, q: 0.85, res: 1024, size: 64 },
+  high: { max: 11000, mist: 700, cap: 540, q: 0.95, res: 1024, size: 64 },
+  ultra: { max: 13000, mist: 900, cap: 660, q: 1.0, res: 1024, size: 72 },
 };
 const _P = {}, _P2 = {}, _v = new THREE.Vector3();
 // grip in standing water (scale on the tire's dry friction): see the header. Exported for the rigs and the log.
@@ -422,7 +425,7 @@ export class Puddles {
       if (m.taillights) for (let i = 0; i < 2 && i < m.taillights.length; i++) {
         _v.copy(m.taillights[i]); root.localToWorld(_v);
         S.uSpotPos.value[2 + i].set(_v.x, _v.y, _v.z, 6); S.uSpotDir.value[2 + i].set(-sh, -0.25, -ch, 0.2);
-        S.uSpotCol.value[2 + i].setRGB(1, 0.06, 0.03).multiplyScalar((night ? 0.9 : 0.3) + (v.brake || 0) * (night ? 4 : 1.5));   // a glow, not a lamp: the spray must stay water-colored
+        S.uSpotCol.value[2 + i].setRGB(1, 0.06, 0.03).multiplyScalar((night ? 0.9 : 0) + (v.brake || 0) * (night ? 4 : 0.3));   // [water2] by day nothing (the drops behind the car went pink)   // a glow, not a lamp: the spray must stay water-colored
       }
     }
     for (let i = 0; i < SPOTS; i++) { M.uSpotPos.value[i].copy(S.uSpotPos.value[i]); M.uSpotDir.value[i].copy(S.uSpotDir.value[i]); M.uSpotCol.value[i].copy(S.uSpotCol.value[i]); }
@@ -443,7 +446,9 @@ export class Puddles {
     const pipe = g.renderer && g.renderer.pipe, shutter = Math.min(1 / 40, Math.max(1 / 240, (pipe && pipe.look && pipe.look.shutter) || 1 / 90));
     sp.uniforms.uShutter.value = shutter; mi.uniforms.uShutter.value = shutter;
     if (!v.wetGrip) v.wetGrip = [1, 1, 1, 1];
-    if (F) F.follow(v.x, v.z);
+    // [water] the field's window trails the car by a fifth of its size along the way it is going: the wet tracks are behind
+    // the car, so they last ~40 m back (was ~28 m) at the same resolution, and fade out over the window's last ~8 m
+    if (F) { const sv = Math.hypot(v.vx, v.vz), off = sv > 2 ? F.size * 0.2 / sv : 0; F.follow(v.x - v.vx * off, v.z - v.vz * off); }
     if (dt > 0) this._lights(v, dt);
     const R = v.S.wheelR || 0.32, tw = (g.model && g.model.dims && g.model.dims.wheelWidth) || 0.24;
     const heat = (g.fxw && g.fxw.temp) || 0;
@@ -486,12 +491,12 @@ export class Puddles {
       // ---- the wet track it lays after the water (prints rolling, a wide smear sliding)
       if (F && this.has && !jump && moved > 0.01 && W < 0.3 && this.film[i] > 0.03) {
         const slideW = clamp(Math.abs(vlat) / Math.max(wsp, 1), 0, 1) * 0.14;
-        F.track(this.px[i], this.pz[i], px, pz, tw * 0.42 + slideW, Math.min(1, this.filmPrev[i] * 0.95), Math.min(1, this.film[i] * 0.95));
+        F.track(this.px[i], this.pz[i], px, pz, tw * 0.46 + slideW, Math.min(1, this.filmPrev[i] * 0.95), Math.min(1, this.film[i] * 0.95));
       }
       this.water[i] = W;
       if (!live || jump) continue;
       // ---- a wet tire at speed flings the water out of its tread for a second or two (and a damp road a little all the time)
-      const fling = (this.wet[i] > 0.3 ? Math.exp(-this.outT[i] / 0.7) * smooth(0.3, 0.8, this.wet[i]) : 0) * (W > 0.02 ? 0 : 1) + this.damp * 0.12;
+      const fling = (this.wet[i] > 0.3 ? Math.exp(-this.outT[i] / 0.7) * smooth(0.3, 0.8, this.wet[i]) : 0) * (W > 0.02 ? 0 : 1) + smooth(0.45, 0.85, this.damp) * 0.1;   // [water2] a merely damp road (Highland, Karst) flings nothing; the soaked lot a little
       if (fling > 0.01 && wsp > 6) {
         const n = this._take(i, 7, 220 * fling * T.q * clamp((wsp - 6) / 18, 0, 1.3), dt);
         for (let j = 0; j < n; j++) {
@@ -511,23 +516,26 @@ export class Puddles {
       // drops and torn sheet at full resolution; the only soft part is a faint mist above ~45 km/h.
       // the crown splash: sheet and drops fanned out of both sides of the contact patch (mostly outboard: the inboard half
       // goes under the car), low and fast; at 30 km/h about knee high, at 100 km/h above the roof line
-      let n = this._take(i, 0, 820 * k * clamp(wsp / 12, 0.1, 1.6), dt);
+      // [water2] "a big, bright sheet out sideways": dense, larger sheet fragments (3-9 cm, bigger with speed) that overlap
+      // into a fan for the ~0.2 s the sheet holds together, and the drops it breaks into, which fly on
+      let n = this._take(i, 0, 1900 * k * clamp(wsp / 12, 0.1, 1.8), dt);
+      const shK = 0.6 + 0.03 * wsp;
       for (let j = 0; j < n; j++) {
-        const s = rnd() < 0.72 ? out : -out, lat = s * (0.5 + 0.17 * wsp) * (0.4 + 0.8 * rnd()), up = (0.8 + 0.13 * wsp) * (0.25 + 1.0 * rnd()), carry = 0.3 + 0.45 * rnd();
+        const s = rnd() < 0.75 ? out : -out, lat = s * (0.6 + 0.2 * wsp) * (0.45 + 0.8 * rnd()), up = (0.9 + 0.15 * wsp) * (0.25 + 1.0 * rnd()), carry = 0.3 + 0.45 * rnd();
         const fwd = (rnd() - 0.65) * 0.25, x = px + rx * s * tw * 0.5 + fx * fwd, z = pz + rz * s * tw * 0.5 + fz * fwd;
-        const kind = rnd() < 0.42 ? SHEET : DROP;
+        const kind = rnd() < 0.55 ? SHEET : DROP;
         sp.add(t - rnd() * dt, kind, x, py + 0.02, z, wvx * carry + rx * lat + (rnd() - 0.5) * 0.5, up, wvz * carry + rz * lat + (rnd() - 0.5) * 0.5,
-          kind === SHEET ? 0.015 + 0.03 * rnd() : 0.002 + 0.0045 * rnd() * rnd(), kind === SHEET ? 0.16 + 0.2 * rnd() : 0.45 + 0.45 * rnd(), kind === SHEET ? 1.4 + 1.0 * rnd() : 0.5 + 0.6 * rnd(), py);
+          kind === SHEET ? (0.025 + 0.04 * rnd()) * shK : 0.002 + 0.0045 * rnd() * rnd(), kind === SHEET ? 0.12 + 0.16 * rnd() : 0.45 + 0.45 * rnd(), kind === SHEET ? 1.4 + 1.0 * rnd() : 0.5 + 0.6 * rnd(), py);
       }
       // the rooster tail: water carried round by the tread leaves the back of the tire, up and behind (rears mostly, more
       // with wheelspin)
-      n = this._take(i, 1, (i >= 2 ? 1 : 0.45) * 480 * k * clamp((wsp - 4) / 20, 0, 1.4) + 360 * k * clamp((spin - 1.5) / 8, 0, 1.3), dt);
+      n = this._take(i, 1, (i >= 2 ? 1 : 0.45) * 900 * k * clamp((wsp - 4) / 20, 0, 1.4) + 500 * k * clamp((spin - 1.5) / 8, 0, 1.3), dt);
       for (let j = 0; j < n; j++) {
         const lift = (0.08 + 0.13 * rnd()) * Math.max(surf, wsp) + 0.4, back = Math.max(0, spin) * (0.2 + 0.4 * rnd()), carry = 0.55 + 0.35 * rnd();
         const x = px - fx * R * (0.25 + 0.3 * rnd()) + rx * (rnd() - 0.5) * tw, z = pz - fz * R * (0.25 + 0.3 * rnd()) + rz * (rnd() - 0.5) * tw;
-        const spr = 0.45 + 0.05 * wsp, kind = rnd() < 0.8 ? DROP : SHEET;
+        const spr = 0.45 + 0.05 * wsp, kind = rnd() < 0.65 ? DROP : SHEET;
         sp.add(t - rnd() * dt, kind, x, py + R * (0.1 + 0.35 * rnd()), z, wvx * carry - fx * back + (rnd() - 0.5) * spr + rx * out * 0.4 * rnd(), lift, wvz * carry - fz * back + (rnd() - 0.5) * spr + rz * out * 0.4 * rnd(),
-          kind === SHEET ? 0.012 + 0.018 * rnd() : 0.0015 + 0.0035 * rnd(), kind === SHEET ? 0.18 + 0.2 * rnd() : 0.6 + 0.6 * rnd(), kind === SHEET ? 2.0 + rnd() : 0.35 + 0.5 * rnd(), py);
+          kind === SHEET ? (0.02 + 0.035 * rnd()) * shK : 0.0015 + 0.0035 * rnd(), kind === SHEET ? 0.14 + 0.16 * rnd() : 0.6 + 0.6 * rnd(), kind === SHEET ? 2.0 + rnd() : 0.35 + 0.5 * rnd(), py);
       }
       // sliding through: the tire bulldozes a wall of water out in the slide direction (a drift through a puddle)
       n = this._take(i, 2, 1400 * k * clamp((slide - 1.2) / 6, 0, 1.6), dt);
@@ -536,7 +544,7 @@ export class Puddles {
         const x = px + rx * sideDir * tw * 0.55 + fx * (rnd() - 0.5) * 0.3, z = pz + rz * sideDir * tw * 0.55 + fz * (rnd() - 0.5) * 0.3;
         const kind = rnd() < 0.45 ? SHEET : DROP;
         sp.add(t - rnd() * dt, kind, x, py + 0.03, z, rx * sideDir * push + fx * vlong * carry + (rnd() - 0.5) * 1.0, up, rz * sideDir * push + fz * vlong * carry + (rnd() - 0.5) * 1.0,
-          kind === SHEET ? 0.016 + 0.026 * rnd() : 0.0015 + 0.0035 * rnd(), kind === SHEET ? 0.2 + 0.25 * rnd() : 0.5 + 0.55 * rnd(), kind === SHEET ? 1.8 + 1.2 * rnd() : 0.45 + 0.5 * rnd(), py);
+          kind === SHEET ? (0.025 + 0.04 * rnd()) * shK : 0.0015 + 0.0035 * rnd(), kind === SHEET ? 0.14 + 0.16 * rnd() : 0.5 + 0.55 * rnd(), kind === SHEET ? 1.8 + 1.2 * rnd() : 0.45 + 0.5 * rnd(), py);
       }
       // mist: only at speed, a little; short-lived and small (it must never read as a cloud)
       n = this._take(i, 3, 26 * k * clamp((wsp - 12.5) / 15, 0, 1.4) + 14 * k * clamp((slide - 5) / 8, 0, 1), dt);
