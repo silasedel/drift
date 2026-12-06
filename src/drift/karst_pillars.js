@@ -540,11 +540,11 @@ export function cutPillar(level, o) {
   };
   const dOf = (psi) => { const q = Math.min(psi1, Math.max(psi0, psi)); return at(q).y - (yaRef + P * q / TAU); };   // the road's height off the ideal helix (held at its ends)
   const G = genome(o.seed || 7, { poly: true }), Rn = o.R ?? Rc + 3, yRoadMax = pts.reduce((m, q) => Math.max(m, q.y), -1e9);
-  G.poly.w = 0.55;   // [karstv4] the joint-set plan on the road's pillars too (half strength: the gallery wall, the floor and the support ledge are set from the road, below, whatever the plan does)
+  G.poly.w = 0.85;   // [karstv9] (0.55: from the road the coils read as 'too much of a perfect circle')   // [karstv4] the joint-set plan on the road's pillars too (half strength: the gallery wall, the floor and the support ledge are set from the road, below, whatever the plan does)
   // [karst4] the top rounds into the forest (the reference's crowns), as far as the road's top turn leaves room: the brow
   // stays 3 m clear of the gallery's ceiling; an open ledge (ceil 0) keeps its 4 m (its cut wall stands to the top)
   G.brow = (o.ceil ?? 6) > 0 ? Math.max(4, Math.min(G.brow, 10, o.yTop - yRoadMax - (o.ceil ?? 6) - 3)) : Math.min(G.brow, 4);
-  { const rr = rng((o.seed || 7) + 5); for (let i = 0; i < 14; i++) G.fins.push([rr() * TAU, 0.02 + rr() * 0.035, 0.045 + rr() * 0.03, rr() * 10]); for (let i = 0; i < 8; i++) G.fis.push([rr() * TAU, 0.04 + rr() * 0.06, 0.035 + rr() * 0.025, rr() * 10, 0]); }   // the road's pillars are seen close: real flutes and clefts in the mesh
+  { const rr = rng((o.seed || 7) + 5); for (let i = 0; i < 24; i++) G.fins.push([rr() * TAU, 0.025 + rr() * 0.045, 0.04 + rr() * 0.035, rr() * 10]); for (let i = 0; i < 14; i++) G.fis.push([rr() * TAU, 0.05 + rr() * 0.07, 0.03 + rr() * 0.03, rr() * 10, 0]); }   // [karstv9] more and deeper buttresses and joints down the pillar   // the road's pillars are seen close: real flutes and clefts in the mesh
   G.taper *= 0.3; G.flare *= 0.5; for (const st of G.steps) { st[1] = 0.9 + (st[1] - 0.87) * 0.3; st[2] *= 0.25; st[3] *= 0.25; }   // the road's pillar keeps its girth where the road is cut in
   const yTop = o.yTop, yBase = o.yBase, ceil = o.ceil ?? 6, curbW = o.curbW ?? 0.4, FLOOR = 0.3;
   const inRoad = (psi) => psi >= psi0 && psi <= psi1;

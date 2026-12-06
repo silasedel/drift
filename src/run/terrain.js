@@ -235,8 +235,9 @@ const SIDE_FN = /* glsl */`
     #endif
     kUp = mix(kUp, 0.52, face); kDn = mix(kDn, 0.52, face);   // [gapB] a face: the ramps off each leg meet the next leg's halfway, no benches and walls
     #ifdef TG_KVARY
-    float upL = (sqrt(x * x + 4.0) - 2.0) * kUp;   // [karstv6] a rounded foot (over ~3 m): the steep walls' toe was a saw-tooth of cell triangles
-    if (kv.y < 1.0) upL = min((sqrt(x * x + 4.0) - 2.0) * kUp / max(kv.y, 0.05), 1.5 + x * kUp);   // a gentle slope starts behind a 1.5 m cut bank (no ramp for a sliding car to climb)
+    float fa = mix(2.0, 0.3, clamp(kVary(v.s, v.t, 2).z, 0.0, 1.0));   // [karstv9] the plan's rows 2 / 3 .z: a hard foot (an overhang's back wall: its roof needs the rock right behind it)
+    float upL = (sqrt(x * x + fa * fa) - fa) * kUp;   // [karstv6] a rounded foot (over ~3 m): the steep walls' toe was a saw-tooth of cell triangles
+    if (kv.y < 1.0) upL = min((sqrt(x * x + fa * fa) - fa) * kUp / max(kv.y, 0.05), 1.5 + x * kUp);   // a gentle slope starts behind a 1.5 m cut bank (no ramp for a sliding car to climb)
     float h = v.floorY + clamp(M - v.floorY, -x * kDn, upL);
     #else
     float h = v.floorY + clamp(M - v.floorY, -x * kDn, x * kUp);
@@ -1141,7 +1142,7 @@ export class Terrain {
     const city = !!B.city;
     if (pbr) {
       const G = B.ground, tier = this.tier, pad6 = (a, f) => Array.from({ length: 6 }, (_, i) => f(a[Math.min(i, a.length - 1)]));
-      const arr = this.layerArr = packLayers(G.layers, tier === 0 ? 512 : 1024, !!G.metalInH, tier === 0 ? 2 : tier === 1 ? 8 : 16);   // [atmo] sharper ground at grazing angles (16x on high / ultra)
+      const arr = this.layerArr = packLayers(G.layers, tier === 0 ? 512 : 1024, !!G.metalInH, tier === 0 ? 2 : 16);   // [texres] medium / mhigh too (was 8): the ground's grazing-angle blur a few meters ahead   // [atmo] sharper ground at grazing angles (16x on high / ultra)
       const v3 = (a) => ({ value: new THREE.Vector3(a[0], a[1], a[2]) });
       Object.assign(U, {
         tLA: { value: arr.col }, tLN: { value: arr.nrm }, tGM: { value: this.gRT.texture },

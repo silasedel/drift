@@ -45,8 +45,10 @@ export async function prewarmMods(g) {
   if (!gl || !gl.compileAsync || !g.garageOn || !G || !g.model || !g.model.entry || !g.career) return;
   const id = g.modelId, key = id + '|' + g.renderer.qualityName;
   if ((g._pmDone || (g._pmDone = new Set())).has(key)) return; g._pmDone.add(key);
-  try { await loadRim('5spoke'); } catch (e) { /* the preview loads it */ }
   const car = g.carOf(id), passes = passesFor(car._info), stat = (g._pmStat = { car: id, passes: passes.length, done: 0 });   // dev/preload_trace.mjs reads it
+  // [preload3] every wheel model a part can fit (new rims are found through looks(), not named here)
+  const rims = new Set(); for (const inst of passes) { try { const L = looks(inst); if (L.rimModel) rims.add(L.rimModel); } catch (e) { /* */ } }
+  for (const k of rims) { try { await loadRim(k); } catch (e) { /* the preview loads it */ } }
   for (const inst of passes) {
     await idle();
     if (!g.garageOn || g.modelId !== id || g._carPend || g.menus && /shop|tune/i.test(g.menus.view || '')) { g._pmDone.delete(key); return; }   // the car changed, or the player is in a shop already (its own previews draw)
@@ -58,6 +60,7 @@ export async function prewarmMods(g) {
     stat.done++;
   }
 }
+
 
 /** make every hidden mesh visible for a compile, but leave the lights as they are: a hidden lamp or car spot made visible
  *  adds a shadow map to every lit program (a variant never drawn, and on Karst Spires one past 16 texture units: karst:rock
