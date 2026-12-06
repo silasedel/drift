@@ -139,6 +139,9 @@ export const ATMOS_GLSL = /* glsl */`
 
 // Material-only part: the two extra shadow maps (hardware-filtered depth compare, 4 taps).
 const ATMOS_SHADOW_GLSL = /* glsl */`
+  #ifndef DW_FLAT
+  #define DW_FLAT(w) (w)
+  #endif
   uniform sampler2DShadow tAtFar; uniform mat4 uAtFarMat; uniform vec4 uAtFar; uniform vec4 uAtFarC;
   uniform sampler2DShadow tAtLamp; uniform mat4 uAtLampMat; uniform vec4 uAtLamp;
   float atTap4(sampler2DShadow m, vec3 p, float t) {
@@ -181,7 +184,7 @@ export function atmosInject(sh) {
     .replace('#include <fog_vertex>', '#include <fog_vertex>\n\tvAtW = cameraPosition + mvPosition.xyz * mat3(viewMatrix);');
   sh.fragmentShader = sh.fragmentShader
     .replace('#include <common>', '#include <common>\nvarying vec3 vAtW;\n' + ATMOS_GLSL + ATMOS_SHADOW_GLSL)
-    .replace('#include <lights_fragment_begin>', 'float atVis = atSunVis(vAtW);\natVis *= atFarVis(vAtW);\n' + LIGHTS)   // keep the first statement verbatim: scatter.js patches it
+    .replace('#include <lights_fragment_begin>', 'float atVis = atSunVis(vAtW);\natVis *= atFarVis(DW_FLAT(vAtW));\n' + LIGHTS)   // keep the first statement verbatim: scatter.js patches it; [ring2] the far map is looked up in THE RING's flat frame (DW_FLAT: ringbend.js defines it when installed, the identity otherwise)
     .replace('#include <fog_fragment>', /* glsl */`
       #ifdef USE_FOG
         vec4 atF = atFog(vAtW, cameraPosition);

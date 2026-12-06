@@ -13,13 +13,13 @@ export const PLANET_VS = 'varying vec2 vUv; void main(){ vUv = uv; vec4 p = proj
 export const PLANET_FS = /* glsl */`
   uniform vec3 uSun, uRt, uUp, uFw; uniform float uTime; uniform sampler2D tMap; varying vec2 vUv;
   void main(){
-    float r2 = dot(vUv, vUv);
-    vec3 edgeN = normalize(vUv.x * uRt + vUv.y * uUp);
+    vec2 q = vec2(vUv.x, vUv.y / 0.935); float r2 = dot(q, q);   // [ring2] (r4) Jupiter's 6.5 % flattening
+    vec3 edgeN = normalize(q.x * uRt + q.y * uUp);
     if (r2 > 1.0) {   // the atmosphere beyond the disc: a thin bright rim on the lit side, fading out fast
-      float r = sqrt(r2), a = exp(-(r - 1.0) * 70.0) * 0.75, day = smoothstep(-0.35, 0.3, dot(edgeN, uSun));
-      gl_FragColor = vec4(vec3(0.78, 0.82, 0.9) * day * 1.4, a * day); return;
+      float r = sqrt(r2), a = exp(-(r - 1.0) * 55.0) * 0.6, day = smoothstep(-0.35, 0.3, dot(edgeN, uSun));   // a thin hazy limb glow on the lit side
+      gl_FragColor = vec4(vec3(0.86, 0.82, 0.74) * day * 1.2, a * day); return;
     }
-    float zz = sqrt(1.0 - r2); vec3 n = normalize(vUv.x * uRt + vUv.y * uUp + zz * uFw);
+    float zz = sqrt(1.0 - r2); vec3 n = normalize(q.x * uRt + q.y * uUp + zz * uFw);
     vec3 ax = normalize(vec3(0.22, 0.95, 0.2)), e1 = normalize(uFw - ax * dot(uFw, ax)), e2 = cross(ax, e1);
     float lat = asin(clamp(dot(n, ax), -1.0, 1.0)), lon = atan(dot(n, e2), dot(n, e1)) + uTime * 0.0015;
     vec3 col = texture2D(tMap, vec2(fract(lon / 6.2831853 + 0.5), lat / 3.14159265 + 0.5)).rgb;
