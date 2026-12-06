@@ -9,8 +9,9 @@ import path from 'node:path';
 const [outDir, label = 'run', port = '5351', keyArg] = process.argv.slice(2);
 if (!outDir) { console.log('usage: node dev/modsound_render.mjs <outDir> <label> [port] [keys]'); process.exit(1); }
 fs.mkdirSync(outDir, { recursive: true });
-const LOCK = '/tmp/dw_headless.lock';
-while (true) { try { fs.mkdirSync(LOCK); break; } catch (e) { await new Promise((r) => setTimeout(r, 300)); } }
+// the machine-wide headless lock has two slots: take whichever is free (never both), release it when done
+let LOCK = null;
+while (!LOCK) { for (const L of ['/tmp/dw_headless.lock', '/tmp/dw_headless.lock2']) { try { fs.mkdirSync(L); LOCK = L; break; } catch (e) { /* taken */ } } if (!LOCK) await new Promise((r) => setTimeout(r, 300)); }
 const release = () => { try { fs.rmdirSync(LOCK); } catch (e) { /* gone */ } };
 process.on('exit', release); process.on('SIGINT', () => { release(); process.exit(130); });
 function wav(L, R, sr = 48000) {

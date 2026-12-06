@@ -1873,6 +1873,8 @@ export class DriftAudio {
     // [pops] the overrun window: opened only by a hard lift at high revs that wins the car's roll (POP_POLICY)
     const PP = this._popP, pz = this._pz || (this._pz = { hi: -9, thr: 0, win: -9, cool: 0, shown: true });
     if (thr > 0.7) pz.hi = this._t;
+    // back on the throttle: the overrun is over, so the window closes and the cooldown runs from here
+    if (PP && thr > 0.3 && pz.win > this._t) { pz.win = this._t; pz.cool = this._t + PP.cool; }
     if (PP && thr < 0.1 && pz.thr >= 0.1 && this._t - pz.hi < 0.35 && rpm >= PP.minR * car.redline && this._t >= pz.cool) {
       if (this._rand() < PP.lift) { pz.win = this._t + PP.win * (0.7 + 0.6 * this._rand()); pz.cool = pz.win + PP.cool; pz.shown = false; }
       else pz.cool = this._t + 0.8;   // this lift stays quiet; a flutter of the pedal right after does not get a re-roll

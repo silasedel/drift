@@ -353,7 +353,7 @@ export const EXHAUST = {
   stock: null,
   catback: { gain: 2.5, raw: 0.3, crackle: 1.3, pops: 1.15, deep: 1 },
   ti: { gain: 4, raw: 0.6, crackle: 1.5, pops: 1.3, ring: 1 },
-  straight: { gain: 6.5, raw: 1, crackle: 2.2, pops: 1.6, edge: 1 },
+  straight: { gain: 4, raw: 1, crackle: 2.2, pops: 1.6, edge: 1 },
 };
 const EXH_ID = { stock: 'stock', catback: 'catback', straight: 'straight', ti: 'ti', titanium: 'ti', tiCatback: 'ti', ticatback: 'ti', catbackTi: 'ti', tiback: 'ti', straightpipe: 'straight', straightPipe: 'straight' };
 /** the exhaust level of a build: 'stock' | 'catback' | 'ti' | 'straight' (installed: the build's slot -> part map) */

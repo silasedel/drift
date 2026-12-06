@@ -198,24 +198,30 @@ function driftRun(seed) {
   }
   return (time) => { const e = ev.find((x) => time >= x.t0 && time < x.t1) || ev[ev.length - 1]; const k = (time - e.t0) / (e.t1 - e.t0); return e.f(Math.min(1, k), time); };
 }
-export async function renderPops(keys = Object.keys(POP_CARS), seeds = [11, 23, 37]) {
-  const out = {};
+export async function renderPops(keys = Object.keys(POP_CARS), variant = null, seeds = [11, 23]) {   // variant ['main']: the code on main (dev/_cmp copies)
+  const out = {}, old = variant && variant[0] === 'main';
+  const cls = old ? (await import('/dev/_cmp/audio_main.js')).DriftAudio : undefined, VM = old ? (await import('/dev/_cmp/career_main.js')).voiceMod : voiceMod;
   for (const name of keys) {
-    const C = POP_CARS[name], vm = voiceMod(C.inst), car = { ...C.car, mod: vm }, popK = vm ? Math.min(1.6, vm.pops * vm.crackle) : 1;
-    let shots = 0, events = 0, game = 0;
+    let a0cls = '-'; const C = POP_CARS[name], vm = VM(C.inst), car = { ...C.car, mod: vm }, popK = vm ? Math.min(1.6, vm.pops * vm.crackle) : 1;
+    let shots = 0, events = 0, game = 0, wins = 0, lifts = 0;
     for (const seed of seeds) {
       const run = driftRun(seed), log = []; let sRand = seed * 7 + 1; const gr = () => ((sRand = (sRand * 1103515245 + 12345) >>> 0) / 4294967296);
       let thr0 = 0, lastShift = 0;
-      await render(60, { car, vol: ENG, linear: true, samples: true, drive: (a, t) => {
+      await render(60, { car, vol: ENG, linear: true, samples: true, ...(cls ? { cls } : {}), drive: (a, t) => {
         if (t === 0) countShots(a, log);
+        if (t === 0 && a._popP) a0cls = Object.keys(a._popP).length ? JSON.stringify(a._popP).slice(0, 24) : '-';
         const q = run(t), rl = car.redline, rpm = Math.min(q.rpm, rl), st = ST({ rpm, throttle: q.thr, load: q.thr, speed: 25, limiter: !!q.lim, boost: car.turbo ? Math.min(1, q.thr * Math.max(0, (rpm / rl - 0.3) / 0.3)) : 0 });
         if (q.shift && t - lastShift > 0.5) { lastShift = t; a.play('shift', { dir: q.shift });
           if (q.shift > 0 && rpm > rl * 0.7 && car.engine !== 'electric') { const ok = a.popAllow ? a.popAllow('shift') : gr() < Math.min(0.95, 0.6 * popK); if (ok) { game++; a.play('pop', { intensity: 0.5 }); } } }
-        if (thr0 > 0.75 && q.thr < 0.15 && rpm / rl > 0.62 && car.engine !== 'electric') { const ok = a.popAllow ? a.popAllow('lift') : gr() < 0.02; if (ok) { game++; a.play(gr() < 0.3 ? 'backfire' : 'pop', { intensity: 0.4 + 0.5 * gr() }); } }
-        thr0 = q.thr; a.update(DT, st); } });
+        // the lift-off pop: the old game rolled 2% on the frame of a hard lift; game.js now asks popAllow('lift') every
+        // closed-throttle frame after the audio update (it opens the overrun window itself)
+        if (!a.popAllow && thr0 > 0.75 && q.thr < 0.15 && rpm / rl > 0.62 && car.engine !== 'electric' && gr() < 0.02) { game++; a.play(gr() < 0.3 ? 'backfire' : 'pop', { intensity: 0.4 + 0.5 * gr() }); }
+        const w0 = a._pz ? a._pz.win : 0; if (thr0 > 0.7 && q.thr < 0.1 && rpm / rl > 0.6) lifts++;
+        thr0 = q.thr; a.update(DT, st); if (a._pz && a._pz.win > w0 && !a._pz.shown) wins++;
+        if (a.popAllow && q.thr < 0.15 && car.engine !== 'electric' && a.popAllow('lift')) { game++; a.play('pop', { intensity: 0.7 }); } } });
       shots += log.length; let last = -1; for (const x of log.sort((p, q) => p - q)) { if (x - last > 0.15) events++; last = x; }
     }
-    const n = seeds.length; out[name] = { popClass: vm && vm.popClass || '-', shotsPerMin: +(shots / n).toFixed(1), eventsPerMin: +(events / n).toFixed(1), gameCallsPerMin: +(game / n).toFixed(1) };
+    const n = seeds.length; out[name] = { popClass: vm && vm.popClass || '-', shotsPerMin: +(shots / n).toFixed(1), eventsPerMin: +(events / n).toFixed(1), gameCallsPerMin: +(game / n).toFixed(1), hardLiftsPerMin: +(lifts / n).toFixed(1), windowsPerMin: +(wins / n).toFixed(1), cls: a0cls };
   }
   console.table(out); return out;
 }
