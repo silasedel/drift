@@ -235,8 +235,9 @@ const SIDE_FN = /* glsl */`
     #endif
     kUp = mix(kUp, 0.52, face); kDn = mix(kDn, 0.52, face);   // [gapB] a face: the ramps off each leg meet the next leg's halfway, no benches and walls
     #ifdef TG_KVARY
-    float upL = (sqrt(x * x + 4.0) - 2.0) * kUp;   // [karstv6] a rounded foot (over ~3 m): the steep walls' toe was a saw-tooth of cell triangles
-    if (kv.y < 1.0) upL = min((sqrt(x * x + 4.0) - 2.0) * kUp / max(kv.y, 0.05), 1.5 + x * kUp);   // a gentle slope starts behind a 1.5 m cut bank (no ramp for a sliding car to climb)
+    float fa = mix(2.0, 0.3, clamp(kVary(v.s, v.t, 2).z, 0.0, 1.0));   // [karstv9] the plan's rows 2 / 3 .z: a hard foot (an overhang's back wall: its roof needs the rock right behind it)
+    float upL = (sqrt(x * x + fa * fa) - fa) * kUp;   // [karstv6] a rounded foot (over ~3 m): the steep walls' toe was a saw-tooth of cell triangles
+    if (kv.y < 1.0) upL = min((sqrt(x * x + fa * fa) - fa) * kUp / max(kv.y, 0.05), 1.5 + x * kUp);   // a gentle slope starts behind a 1.5 m cut bank (no ramp for a sliding car to climb)
     float h = v.floorY + clamp(M - v.floorY, -x * kDn, upL);
     #else
     float h = v.floorY + clamp(M - v.floorY, -x * kDn, x * kUp);

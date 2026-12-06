@@ -12,6 +12,7 @@ import { karstPines } from './karst_pines.js';
 import { karstBamboo } from './karst_bamboo.js';
 import { karstBambooBridge, karstAtlasForest } from './karst_extras.js';
 import { karstOverhangs, karstGallery } from './karst_overhang.js';
+import { karstWarningSigns, karstBends } from './karst_signs.js';
 const KARST_BAMBOO = true;   // [karstv4] see the bamboo groves below ([karstv5] on: the set bulked out with the user's atlas)
 import { clingAnchors, clingPlants, crownTreeItems, crownClingAnchors, interleave, CROWN_KINDS } from './karst_flora.js';
 
@@ -246,7 +247,7 @@ export async function dressKarst(level, A) {
       const px = x + (RF() - 0.5) * step * 0.9, pz = z + (RF() - 0.5) * step * 0.9, h = T.height(px, pz);
       const fl0 = floorAt(px, pz); if (!(h > fl0 - 5)) continue; if (h < fl0 + 70 && RF() < 0.55) continue;   // [karstv3] the gorge floors forested too (sparser: bigger crowns), not a pale plain under the mist
       const gx = T.height(px + 3, pz) - T.height(px - 3, pz), gz = T.height(px, pz + 3) - T.height(px, pz - 3); if (Math.hypot(gx, gz) / 6 > 0.75) continue;   // the faces stay rock
-      { const rd = roadDist(px, pz, 1300); if (rd < 45 || rd >= 1300) continue; }   // ([karstv5] 45 m: close up the crowns read as faceted green boulders)   // [karstv3] (out to 1.3 km: the mountains beyond read through the mist)
+      { const rd = roadDist(px, pz, 1300); if (rd < 170 || rd >= 1300) continue; }   // ([karstv5] 45 m: close up the crowns read as faceted green boulders; [karstv9] 170 m: still "weird geometric green shapes" to the user driving past; nearer the trees themselves stand)   // [karstv3] (out to 1.3 km: the mountains beyond read through the mist)
       const r = 6.5 + RF() * 5, fl = 0.45 + RF() * 0.25, sh = 0.26 + RF() * 0.34, key = Math.floor(px / CH) * 1000 + Math.floor(pz / CH), rot = RF() * TAU0;
       let c = chunks.get(key); if (!c) chunks.set(key, (c = { pos: [], col: [] }));
       for (let i = 0; i < ip.count; i++) {
@@ -425,6 +426,9 @@ export async function dressKarst(level, A) {
       stats.atlasForest = karstAtlasForest(level, { trees, ferns }, { farTrees: Math.round(600 * Math.min(1, LK + 0.1)), farFerns: 240 });
     }
   }
+  // ---------------------------------------------------------------- [karstv9] China's warning signs before the hairpins and sharp bends
+  { const ST = ['arch', 'gate', 'needle', 'spiral', 'viaduct', 'wrap', 'sky'], skip = (q) => tr.tags.some((g) => ST.includes(g.tag) && q > g.s0 - 25 && q < g.s1 + 25);
+    const bends = karstBends(tr, road, skip); stats.signs = karstWarningSigns(level, bends); stats.bends = bends.map((b) => [Math.round(b.s - road.sStart), b.kind]); }
   // ---------------------------------------------------------------- mist banks in the open air between the columns
   // [karstv2] banks at a few preferred heights (a low blanket on the floor, the middle layer through the columns, a broken
   // high layer under the bridges), wisps rising out of the gorges, collars of mist round the columns (karst_mist.js kinds)
