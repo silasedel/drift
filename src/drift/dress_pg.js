@@ -202,7 +202,7 @@ export async function dressPG(level, A) {
       for (const path of zigS) for (const q of path) { const d = Math.hypot(s - q.s, t - q.t); if (d < 7) v = Math.max(v, 1 - d / 7); }
       return v;
     };
-    const seamMat = new THREE.MeshBasicMaterial({ color: 0x050505, transparent: true, opacity: 0.42, alphaMap: am, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide });
+    const seamMat = new THREE.MeshBasicMaterial({ color: 0x050505, transparent: true, opacity: 0.55, alphaMap: am, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide });
     const pt = padTone(level, { W, s0: 30, s1: 888, half: PG.half - 0.3, rubberAt, seamMat, order: DECAL_ORDER }); stats.padSections = pt.sections; stats.padToneTris = pt.tris; }
   stats.decals = (white.idx.length + yellow.idx.length + red.idx.length + blue.idx.length + rubber.idx.length + gloss.idx.length) / 3;
 

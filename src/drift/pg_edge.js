@@ -28,26 +28,27 @@ export async function edgeGround(level, A, o) {
   const gs = await A.loadTexSet('grass').catch(() => null); if (gs) for (const t of [gs.map, gs.normalMap]) t.wrapS = t.wrapT = THREE.RepeatWrapping;
   const ts = []; for (let t = edge + 0.4; t < edge + 260; ) { ts.push(t); t += t < edge + 62 ? 3 : t < edge + 120 ? 6 : 10; }
   const pos = [], col = [], uv = [], idx = [], C = new THREE.Color(); let n = 0;
-  const MOWN = new THREE.Color(0x8fa060), ROUGH = new THREE.Color(0x98985e), DRY = new THREE.Color(0xb3a56e), WORN = new THREE.Color(0x9c9268);
+  const MOWN = new THREE.Color(1, 1, 1), ROUGH = new THREE.Color(1.0, 0.96, 0.78), DRY = new THREE.Color(1.12, 0.98, 0.66), WORN = new THREE.Color(0.92, 0.84, 0.68), PLAIN = new THREE.Color(1, 1, 1);   // tints over the grass texture (the outer rim: plain, as the terrain beyond)
   for (const e of [-1, 1]) {
     const base = n, cols = ts.length; let rows = 0;
     for (let s = s0; s <= s1 + 0.01; s += 4, rows++) for (const ta of ts) {
       const t = e * ta, p = P(s, t), h = berm(s, t);
       pos.push(p.x, G0(s, t) + 0.07 + h, p.z); uv.push(t / 3, s / 3); n++;
       // inside the fence: mown, 7 m stripes along the pad; beyond it: rough grass, drier on the berm's crest and in patches
-      const mown = 1 - smooth(fence - 2, fence + 4, ta), stripe = Math.floor((s + 1000) / 7) % 2 ? 1.06 : 0.95;
-      C.copy(ROUGH).lerp(MOWN, mown).multiplyScalar(0.84 + 0.3 * fbm(s / 45 + e * 5, t / 45));
+      const mown = 1 - smooth(fence - 2, fence + 4, ta), stripe = Math.floor((s + 1000) / 9) % 2 ? 1.08 : 0.93;
+      C.copy(ROUGH).lerp(MOWN, mown).multiplyScalar(0.86 + 0.26 * fbm(s / 45 + e * 5, t / 45));
       C.multiplyScalar(1 + (stripe - 1) * mown);
       const dry = smooth(0.58, 0.78, fbm(s / 28 + 3 + e, t / 28)) * (0.55 + 0.45 * (1 - mown)) + smooth(0.6, 1.6, h) * 0.45;
       C.lerp(DRY, Math.min(0.75, dry));
       const track = Math.max(0, 1 - Math.abs(ta - road) / 5.5) * (0.5 + 0.5 * vn(s / 9, 2 + e)) + Math.max(0, 1 - Math.abs(ta - (fence - 1.8)) / 1.2) * 0.5;   // worn by the mower and the service vehicles
       C.lerp(WORN, Math.min(0.6, track * 0.7));
+      C.lerp(PLAIN, smooth(edge + 200, edge + 255, ta));
       col.push(C.r, C.g, C.b);
     }
     for (let r = 0; r < rows - 1; r++) for (let c = 0; c < cols - 1; c++) { const a0 = base + r * cols + c, b0 = a0 + cols; if (e > 0) idx.push(a0, a0 + 1, b0, a0 + 1, b0 + 1, b0); else idx.push(a0, b0, a0 + 1, a0 + 1, b0, b0 + 1); }   // (wound to face up: +t runs to world -x)
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
-  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: gs && gs.map, normalMap: gs && gs.normalMap, vertexColors: true, color: 0xd0d8c0, roughness: 0.96, metalness: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }));
+  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: gs && gs.map, normalMap: gs && gs.normalMap, vertexColors: true, color: 0xffffff, roughness: 0.96, metalness: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }));
   m.receiveShadow = true; m.castShadow = true; m.name = 'pg:edgeGround'; level.root.add(m);
   return { tris: idx.length / 3, hAt: (s, t) => G0(s, t) + 0.07 + berm(s, t) };
 }
@@ -114,14 +115,14 @@ export function padTone(level, o) {
     for (let u = 0; u <= ns; u++) for (let v = 0; v <= nt; v++) {
       const s = a + (b - a) * u / ns, t = c + (d - c) * v / nt;
       pos.push(...W(s, t, 0.002)); n++;
-      let val = tone * 0.022 + (fbm(s / 85, t / 85) - 0.5) * 0.07 + (vn(s / 14, t / 14) - 0.5) * 0.018;   // the batch, big soft mottling, a finer grain
-      val -= rubberAt(s, t) * 0.09;   // old rubber polished into the drills
-      const w = val > 0 ? 0.92 : 0; col.push(w, w, w, Math.min(val > 0 ? 0.05 : 0.1, Math.abs(val)));
+      let val = tone * 0.045 + (fbm(s / 85, t / 85) - 0.5) * 0.08 + (vn(s / 14, t / 14) - 0.5) * 0.02;   // the batch, big soft mottling, a finer grain
+      val -= rubberAt(s, t) * 0.12;   // old rubber polished into the drills
+      const w = val > 0 ? 0.92 : 0; col.push(w, w, w, Math.min(val > 0 ? 0.07 : 0.13, Math.abs(val)));
     }
     for (let u = 0; u < ns; u++) for (let v = 0; v < nt; v++) { const k = base + u * (nt + 1) + v; idx.push(k, k + 1, k + nt + 1, k + 1, k + nt + 2, k + nt + 1); }
   }
   // sealed seams between the sections: thin tar lines, a little wavy, worn away in places
-  const line = (pts) => { for (let k = 0; k < pts.length - 1; k++) { if (hash(pts[k][0] * 0.11 + pts[k][1] * 0.7) < 0.12) continue; const [s, t] = pts[k], [s2, t2] = pts[k + 1], L = Math.hypot(s2 - s, t2 - t) || 1, w = 0.05 + 0.03 * hash(s + t * 3), ns = -(t2 - t) / L * w, nt = (s2 - s) / L * w, o2 = seam.pos.length / 3; for (const [ps, pt] of [[s - ns, t - nt], [s2 - ns, t2 - nt], [s2 + ns, t2 + nt], [s + ns, t + nt]]) seam.pos.push(...W(ps, pt, 0.009)); seam.uv.push(s / 2, 0, s2 / 2, 0, s2 / 2, 1, s / 2, 1); seam.idx.push(o2, o2 + 2, o2 + 1, o2, o2 + 3, o2 + 2); } };
+  const line = (pts) => { for (let k = 0; k < pts.length - 1; k++) { if (hash(pts[k][0] * 0.11 + pts[k][1] * 0.7) < 0.12) continue; const [s, t] = pts[k], [s2, t2] = pts[k + 1], L = Math.hypot(s2 - s, t2 - t) || 1, w = 0.07 + 0.04 * hash(s + t * 3), ns = -(t2 - t) / L * w, nt = (s2 - s) / L * w, o2 = seam.pos.length / 3; for (const [ps, pt] of [[s - ns, t - nt], [s2 - ns, t2 - nt], [s2 + ns, t2 + nt], [s + ns, t + nt]]) seam.pos.push(...W(ps, pt, 0.009)); seam.uv.push(s / 2, 0, s2 / 2, 0, s2 / 2, 1, s / 2, 1); seam.idx.push(o2, o2 + 2, o2 + 1, o2, o2 + 3, o2 + 2); } };
   for (const s of sCuts.slice(1, -1)) { const pts = []; for (let t = -half; t <= half; t += 2) pts.push([s + (vn(t / 7, s) - 0.5) * 0.25, t]); line(pts); }
   for (const t of tCuts.slice(1, -1)) { const pts = []; for (let s = s0; s <= s1; s += 2) pts.push([s, t + (vn(s / 7, t) - 0.5) * 0.25]); line(pts); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4)); g.setIndex(idx); g.computeVertexNormals();
