@@ -498,12 +498,31 @@ const VEL_FS = /* glsl */`
       cls = 1.0;
       vec4 mk = texture2D(tCarMask, vUv); bool spins = uMaskOn < 0.5 || (mk.g > 0.5 && mk.b < 0.5);   // [cam] a caliper or knuckle inside the wheel stays with the body
       for (int k = 0; k < 4; k++) {
-        if (uWh[k].w <= 0.0) continue;
+        if (!spins || uWh[k].w <= 0.0) continue;
         float hw = length(uWa[k].xyz); vec3 a = uWa[k].xyz / hw, dd = wp - uWh[k].xyz; float al = dot(dd, a);
-        if (abs(al) < (spins ? hw : hw + 0.3) && length(dd - a * al) < uWh[k].w) { cls = (spins ? 2.0 : 6.0) + float(k); break; }   // [cam] 6..9: a still part inside or behind wheel k (caliper, disc, hub, the barrel seen between the spokes)
+        if (abs(al) < hw + 0.15 && length(dd - a * al) < uWh[k].w) { cls = 2.0 + float(k); break; }   // (the mask says it spins: a little slack across the width)
+      }
+      // (a "still" surface lying on the wheel's outer face itself is the rim seen at a silhouette the mask missed: it turns)
+      for (int k = 0; k < 4; k++) {
+        if (spins || cls > 1.5 || uWh[k].w <= 0.0) continue;
+        float hw = length(uWa[k].xyz); vec3 a = uWa[k].xyz / hw, dd = wp - uWh[k].xyz; float al = dot(dd, a), so = sign(dot(uCamWorld[3].xyz - uWh[k].xyz, a));
+        if (abs(al) < hw && length(dd - a * al) < uWh[k].w * 0.98 && al * so > hw - 0.03) cls = 2.0 + float(k);
       }
       pc = uPrevVP * (uCarToPrev * vec4(wp, 1.0));                // the car (and its wheels' hubs) by its own rigid motion
     } else pc = uPrevVPw * vec4(wp, 1.0);
+    // [cam] 6..9: anything still that is seen through wheel k's face (its view ray crosses the wheel's outer plane inside the
+    // rim before reaching it): the caliper, disc, hub, the barrel, the ground through the openings. The turning wheel sweeps
+    // over it, so it goes with the wheel (veiled by the spin) instead of keeping its own sharp or streaking pieces.
+    if (cls < 1.5 && d < 0.999999 && !(cls > 0.5 && uMaskOn > 0.5 && texture2D(tCarMask, vUv).g > 0.5 && texture2D(tCarMask, vUv).b < 0.5)) {
+      vec3 co = uCamWorld[3].xyz;
+      for (int k = 0; k < 4; k++) {
+        if (uWh[k].w <= 0.0) continue;
+        float hw = length(uWa[k].xyz); vec3 a = uWa[k].xyz / hw; float den = dot(wp - co, a); if (abs(den) < 1.0e-4) continue;
+        vec3 face = uWh[k].xyz + a * hw * sign(dot(co - uWh[k].xyz, a));   // the wheel's face toward the camera
+        float t = dot(face - co, a) / den; vec3 hp = co + (wp - co) * t;
+        if (t > 0.0 && t < 1.0 && length(hp - face) < uWh[k].w * 0.97) { cls = 6.0 + float(k); break; }
+      }
+    }
     vec2 v = pc.w > 1.0e-6 ? uvu - (pc.xy / pc.w * 0.5 + 0.5) : vec2(0.0);
     v += uShk.xy + uShk.z * vec2(-(vUv.y - 0.5), vUv.x - 0.5);
     v *= uMbV.zw * (0.5 * uMbV.x);
@@ -551,6 +570,7 @@ const NEIGH_FS = /* glsl */`
 const RECON_FS = /* glsl */`
   varying vec2 vUv; ${DEPTH_GLSL} ${SAN_GLSL}
   uniform sampler2D tSrc, tVel, tNeigh; uniform vec2 uPx;        // 1 / size
+  uniform sampler2D tCarMask; uniform float uMaskOn;            // [cam] the car mask (r car, g spinning, b still): soft wheel weights
   uniform vec4 uRc;                                             // taps per side at most, frame seed, tile-lookup jitter (px), px per tap
   uniform mat4 uVP, uCamWorld; uniform vec2 uJitter;            // this frame's (unjittered) view-projection, camera to world
   uniform vec4 uWh[4], uWa[4];
@@ -560,20 +580,18 @@ const RECON_FS = /* glsl */`
   // (MB_PERP 2: the probes 2 px apart along the streak, half the cost; MAX_LEVEL 0 keeps them on the full-res image, and a
   // bilinear probe spans 2 px, so they still join)
   vec3 tap(vec2 uv, vec2 d, float foot){ return textureGrad(tSrc, uv, d * max(foot, 1.0) * uPx, vec2(-d.y, d.x) * (MB_PERP * uPx)).rgb; }
-  // [cam] what a wheel pixel saw at another moment of the exposure: the same wheel (a spoke, the gap beside it, the tire), or
-  // through a gap, the caliper or knuckle behind the wheel's face; not the fender, the body in front or the road beyond
-  float wheelHit(vec4 s, float cls, float zp){
-    if (s.a > cls - 0.5 && s.a < cls + 0.5) return abs(s.z - zp) < 0.35 ? 1.0 : 0.0;
-    return s.a > 0.5 && (s.a < 1.5 || s.a > 5.5) && s.z > zp - 0.02 && s.z < zp + 0.35 ? 1.0 : 0.0;
-  }
   void main(){
     vec3 c0 = texture2D(tSrc, vUv).rgb; vec4 g0 = texture2D(tVel, vUv);
     float rnd = fract(ign(gl_FragCoord.xy) + uRc.y);
     #if WHEEL_N > 0
     // [cam] a wheel: the point under this pixel turned through the arc it sweeps during the exposure (angular velocity x shutter,
-    // uWa.w), back-projected; each sample integrates its stretch of the arc's image (tap()), so a fast wheel reads as a smooth
-    // disc, a slow one stays crisp. Spokes take in the gaps between them (the old test wanted the spoke's own depth at every
-    // sample, so spokes only ever averaged with themselves and never blurred).
+    // uWa.w), back-projected. Samples every ~2.5 px of arc, jittered per pixel and frame, each integrating its stretch of the
+    // arc's image (tap()): spokes, the gaps between them, tread and sidewall lettering all smear into one smooth disc, crisp at
+    // walking pace. What each sample shows is weighed softly from the car mask (filtered: no hard class edges, no stair steps):
+    //   spinning model  this wheel's turning surface there counts in full; anything seen through the wheel's face (caliper,
+    //                   disc, barrel, the ground through a gap) counts by its own color; the fender or the body does not
+    //   still model     a caliper or hub keeps its own image, veiled by the spinning surfaces that pass in front of it
+    // and the pixel takes the two by how much of it is a spinning surface (also from the filtered mask).
     if (g0.a > 1.5) {
       bool still = g0.a > 5.5; int k = int(still ? g0.a - 5.5 : g0.a - 1.5); float wc = 2.0 + float(k); vec4 wh = uWh[k], wa = uWa[k];
       if (abs(wa.w) > 0.02) {
@@ -582,20 +600,28 @@ const RECON_FS = /* glsl */`
         vec4 e0 = uVP * vec4(ctr + rd * cos(0.5 * wa.w) - rx * sin(0.5 * wa.w), 1.0), e1 = uVP * vec4(ctr + rd * cos(0.5 * wa.w) + rx * sin(0.5 * wa.w), 1.0);
         float arcPx = e0.w > 0.0 && e1.w > 0.0 ? length((e1.xy / e1.w - e0.xy / e0.w) * 0.5 / uPx) * (abs(wa.w) * 0.5 / max(sin(abs(wa.w) * 0.5), 1.0e-3)) : 0.0;
         if (arcPx > 0.75) {
-          float n = clamp(ceil(arcPx / 4.0), 2.0, float(WHEEL_N)), dph = wa.w / n; vec4 acc = vec4(0.0);
+          vec4 mk0 = texture2D(tCarMask, vUv); float sw0 = uMaskOn > 0.5 ? clamp(mk0.g - mk0.b, 0.0, 1.0) : (still ? 0.0 : 1.0);
+          float n = clamp(ceil(arcPx / 2.5), 3.0, float(WHEEL_N)), dph = wa.w / n, jit = fract(rnd + 0.5 * ign(gl_FragCoord.yx));
+          // per sample: the wheel's turning surface there (its color S, its share cov of the exposure), what lies behind the
+          // wheel's face (B, nearest samples weigh most: the best guess of what this pixel shows between spokes), and for a
+          // still pixel only the turning surface that passes in front of it (SF, covF)
+          vec3 S = vec3(0.0), SF = vec3(0.0); vec4 B = vec4(0.0); float cov = 0.0, covF = 0.0, nS = 0.0;
           for (int i = 0; i < WHEEL_N; i++) {
             if (float(i) >= n) break;
-            float ph = (float(i) + 0.5) * dph - 0.5 * wa.w;
+            float ph = (float(i) + jit) * dph - 0.5 * wa.w;
             vec4 p0 = uVP * vec4(ctr + rd * cos(ph - 0.5 * dph) + rx * sin(ph - 0.5 * dph), 1.0), p1 = uVP * vec4(ctr + rd * cos(ph + 0.5 * dph) + rx * sin(ph + 0.5 * dph), 1.0);
             vec4 cp = uVP * vec4(ctr + rd * cos(ph) + rx * sin(ph), 1.0); if (cp.w <= 0.0 || p0.w <= 0.0 || p1.w <= 0.0) continue;
             vec2 uv = cp.xy / cp.w * 0.5 + 0.5, sd = (p1.xy / p1.w - p0.xy / p0.w) * 0.5 / uPx; float fl = length(sd);
-            vec4 s = texture2D(tVel, uv);
-            if (still) {   // [cam] a still part behind the spokes keeps its own image, veiled by the spokes sweeping in front of it
-              bool spoke = s.a > wc - 0.5 && s.a < wc + 0.5 && s.z < g0.z - 0.01;
-              acc += vec4(spoke ? (fl > 0.5 ? tap(uv, sd / fl, fl) : texture2D(tSrc, uv).rgb) : c0, 1.0);
-            } else if (wheelHit(s, wc, cp.w) > 0.0) acc += vec4(fl > 0.5 ? tap(uv, sd / fl, fl) : texture2D(tSrc, uv).rgb, 1.0);
+            vec4 sv = texture2D(tVel, uv), m = texture2D(tCarMask, uv);
+            float sw = (uMaskOn > 0.5 ? clamp(m.g - m.b, 0.0, 1.0) : 1.0) * step(abs(sv.a - wc), 0.5);   // this wheel turning there
+            float bh = (1.0 - sw) * step(5.5, sv.a) * (1.0 - 0.9 * abs(ph) / max(0.5 * abs(wa.w), 1.0e-3));   // seen through the face, nearest first
+            vec3 col = fl > 0.5 ? tap(uv, sd / fl, fl) : texture2D(tSrc, uv).rgb;
+            S += col * sw; cov += sw; B += vec4(col, 1.0) * bh; nS += 1.0;
+            float f = sw * smoothstep(g0.z - 0.001, g0.z - 0.006, sv.z); SF += col * f; covF += f;
           }
-          gl_FragColor = vec4(san(acc.w > 0.5 ? acc.rgb / acc.w : c0), 1.0); return;
+          nS = max(nS, 1.0); vec3 Sa = cov > 1.0e-3 ? S / cov : c0, Ba = B.w > 1.0e-3 ? B.rgb / B.w : Sa;
+          vec3 spinC = mix(Ba, Sa, clamp(cov / nS, 0.0, 1.0)), stillC = mix(c0, covF > 1.0e-3 ? SF / covF : c0, clamp(covF / nS, 0.0, 1.0));
+          gl_FragColor = vec4(san(mix(stillC, spinC, sw0)), 1.0); return;
         }
         gl_FragColor = vec4(c0, 1.0); return;
       }
@@ -856,10 +882,11 @@ function carMaskParts(model) {
     const mats = Array.isArray(o.material) ? o.material : [o.material];
     if (!mats.some((m) => m && m.visible !== false && m.colorWrite !== false && !(m.transparent && !m.depthWrite))) return;
     let p = o; while (p && !rigid.has(p)) p = p.parent; if (!p) return;
-    // [cam] a caliper never turns, even where the model hangs it under the wheel node: it gets its own entry, not spinning
-    const cal = mats.some((m) => m && m.userData && m.userData.role === 'caliper') || o.name === 'mod_caliper', key = cal && wheels.has(p) ? o : p;
-    if (!groups.has(key)) groups.set(key, { node: p, spin: wheels.has(p) && !cal, parts: [] });
-    groups.get(key).parts.push(o);
+    // [cam] spinning = hung under a wheel node, whatever the part: a model that hangs its caliper there (the C6) turns it with
+    // the wheel on screen, so it must blur as a spinning part (marked still, it showed sharp, jagged red pieces at a new angle
+    // every frame). Calipers under the hub or knuckle, and the shop's fitted ones, are still.
+    if (!groups.has(p)) groups.set(p, { node: p, spin: wheels.has(p), parts: [] });
+    groups.get(p).parts.push(o);
   });
   const out = [], m = new THREE.Matrix4(), inv = new THREE.Matrix4(), v = new THREE.Vector3();
   for (const { node, spin, parts } of groups.values()) {
@@ -944,7 +971,7 @@ export class PhotoPipeline {
     this.tileU = { tSrc: { value: null }, uTile: { value: new THREE.Vector3() } };
     this.mTileX = mk(TILE_FS, this.tileU, { TILE_X: 1 }); this.mTileY = mk(TILE_FS, this.tileU);
     this.neighU = { tSrc: { value: null } }; this.mNeigh = mk(NEIGH_FS, this.neighU);
-    this.recU = { tDepth: tex, uProj: proj, tSrc: { value: null }, tVel: { value: null }, tNeigh: { value: null }, uPx: { value: new THREE.Vector2() }, uRc: { value: new THREE.Vector4() },
+    this.recU = { tDepth: tex, uProj: proj, tSrc: { value: null }, tVel: { value: null }, tNeigh: { value: null }, tCarMask: carU.tCarMask, uMaskOn: carU.uMaskOn, uPx: { value: new THREE.Vector2() }, uRc: { value: new THREE.Vector4() },
       uVP: { value: new THREE.Matrix4() }, uCamWorld: camWorld, uJitter: jitter, uWh: wh, uWa: wa };
     this.mRec = mk(RECON_FS, this.recU, { MB_P: 4, WHEEL_N: 8 });
     this.taaU = { tDepth: tex, uProj: proj, uTexel: texel, tCur: { value: null }, tHist: { value: null }, tAH: this.fx.tAH, uTaa: { value: new THREE.Vector4(0, 0.1, 1, 1) }, uAhSize: { value: new THREE.Vector2(1, 1) }, ...carU };
@@ -982,17 +1009,15 @@ export class PhotoPipeline {
   // used before is clustered to ~3.5 cm and leaves out single-part nodes: its outline missed the drawn body by several pixels,
   // and those edge pixels were blurred as road (the strands off the car). Built once per car (cached on the model).
   // A plain list of meshes (the old call) still works.
-  // [cam] r: the car; g: a spinning part (wheel, tire, disc, a fitted rim) is at the visible surface here (a generous depth
-  // match: a rim must never fall out of it in patches); b: a part that does not spin (body, caliper, knuckle) is exactly the
-  // visible surface. A pixel spins when g and not b: a caliper seen between spokes stays still, the spokes in front of it turn.
-  // Fragments combine by MAX, so the draw order of overlapping parts does not matter.
+  // [cam] r: the car; g: the car's nearest surface here spins (wheel, tire, a disc hung on the wheel, a fitted rim); b: it does
+  // not (body, caliper, knuckle). The mask pass has its own depth buffer, so of a spoke and the caliper 3 cm behind it the
+  // spoke wins exactly (depth tolerances alone could not tell them apart: spokes flickered between turning and still).
   setCarMask(src) {
     const S = this.maskScene || (this.maskScene = new THREE.Scene());
-    const mm = (spin) => new THREE.ShaderMaterial({ uniforms: { tDepth: this.uDepth, uProj: this.uProj, uRes: { value: new THREE.Vector2(1, 1) } }, depthTest: false, depthWrite: false, side: THREE.DoubleSide,
-      blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
+    const mm = (spin) => new THREE.ShaderMaterial({ uniforms: { tDepth: this.uDepth, uProj: this.uProj, uRes: { value: new THREE.Vector2(1, 1) } }, depthTest: true, depthWrite: true, side: THREE.DoubleSide, blending: THREE.NoBlending,
       vertexShader: 'varying float vZ; void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); vZ = -mv.z; gl_Position = projectionMatrix * mv; }',
       fragmentShader: `varying float vZ; uniform vec2 uRes; ${DEPTH_GLSL} void main(){ float z = linD(rawD(gl_FragCoord.xy / uRes)); if (vZ > z + 0.06 + 0.004 * vZ) discard;
-        gl_FragColor = ${spin ? 'vec4(1.0, step(vZ, z + 0.03 + 0.004 * vZ), 0.0, 1.0)' : 'vec4(1.0, 0.0, step(vZ, z + 0.008 + 0.0015 * vZ), 1.0)'}; }` });
+        gl_FragColor = ${spin ? 'vec4(1.0, 1.0, 0.0, 1.0)' : 'vec4(1.0, 0.0, 1.0, 1.0)'}; }` });
     if (!this.maskMat) { this.maskMat = mm(false); this.maskMatSpin = mm(true); this.maskMatSpin.uniforms.uRes = this.maskMat.uniforms.uRes; }
     S.clear(); this.maskMeshes = []; this.maskSrc = src && src.root ? src : null;
     const list = Array.isArray(src) ? src.map((m) => [m, m.geometry, false]) : src && src.root ? carMaskParts(src) : [];
@@ -1085,7 +1110,7 @@ export class PhotoPipeline {
     this.mComp.defines = d; this.mComp.needsUpdate = true;
     this.mTaa.defines = this.useAH ? (P.ahUp ? { USE_AH: 1, AH_UP: 1 } : { USE_AH: 1 }) : {}; this.mTaa.needsUpdate = true;   // [render] AH_UP: depth-aware upsample of AO / haze
     this.mDof.defines = { DOF_N: Math.max(8, P.dof | 0) }; this.mDof.needsUpdate = true;
-    this.mRec.defines = { MB_P: Math.max(2, Math.ceil((P.mb | 0) / 2)), WHEEL_N: (P.mb | 0) >= 16 ? 16 : (P.mb | 0) >= 12 ? 12 : 8, MB_PERP: (P.mb | 0) >= 20 ? '1.0' : '2.0' }; this.mRec.needsUpdate = true;   // [mblur] P.mb = taps (pairs x 2)   // [cam] MB_PERP: probe spacing along the streak (px), 1 on the top tiers
+    this.mRec.defines = { MB_P: Math.max(2, Math.ceil((P.mb | 0) / 2)), WHEEL_N: (P.mb | 0) >= 20 ? 32 : (P.mb | 0) >= 16 ? 24 : (P.mb | 0) >= 12 ? 16 : 10, MB_PERP: (P.mb | 0) >= 20 ? '1.0' : '2.0' }; this.mRec.needsUpdate = true;   // [mblur] P.mb = taps (pairs x 2)   // [cam] MB_PERP: probe spacing along the streak (px), 1 on the top tiers
     this.mFxaa.defines.SUBPIX = msaa ? '0.35' : '0.75'; this.mFxaa.needsUpdate = true;
     this.disposeTargets();
     return true;
@@ -1116,7 +1141,7 @@ export class PhotoPipeline {
       const near = { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }, K = T.mbK = Math.max(8, Math.min(128, Math.round(h * (this.look.mbRadius ?? 0.04)))), tw = Math.ceil(w / K), th = Math.ceil(h / K);
       T.vel = hdr(w, h, near); T.tileX = hdr(tw, h, near); T.tile = hdr(tw, th, near); T.neigh = hdr(tw, th, near);
     }
-    if (this.taaOn || (P.mb | 0) > 0 || this.useAH) T.mask = new THREE.WebGLRenderTarget(w, h, { type: THREE.UnsignedByteType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, stencilBuffer: false, generateMipmaps: false });   // [mb] car silhouette
+    if (this.taaOn || (P.mb | 0) > 0 || this.useAH) T.mask = new THREE.WebGLRenderTarget(w, h, { type: THREE.UnsignedByteType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: true, stencilBuffer: false, generateMipmaps: false });   // [mb] car silhouette
     if ((P.mb | 0) > 0 || (P.dof | 0) > 0) T.lens = hdr(w, h);
     if (q.bloom) {
       const n = Math.max(2, Math.min(P.bloomMips || 6, Math.floor(Math.log2(Math.min(hw, hh))) - 1));
