@@ -464,5 +464,6 @@ program of the same material). The raw trace is written to `/tmp/dw_trace_<map>.
   mean (`k` 0.22-0.35), so a surface keeps its color and large-scale look and gains grain at 410-820 px/m. One more sampler,
   skipped on any material that would pass the texture-unit limit. Night City's downtown blocks (`Material.001` of bld_b18 /
   b23 / v3_citadel: concrete), Sakura's dam faces (concrete) and reservoir bed (dirt), The Lot's hangar aprons (concrete)
-  and shells (rust), Volcano Island's lava flows (basalt). Karst left to the Karst agents. Stills (detail off / on, same
-  frame): `dw_overnight/shots/texres2/`.
+  and shells (rust), Volcano Island's lava flows (basalt). Karst left to the Karst agents. Not yet checked by eye:
+  `dev/detail_shots.mjs` frames from the nearest road point and missed the surfaces (terrain or the road in view), so its
+  stills in `dw_overnight/shots/texres2/` do not show the detail; it needs a camera aimed at the mesh's own surface.
