@@ -23,6 +23,9 @@ try {
   await p.evaluate(() => { const m = document.querySelector('.fm-modal'); if (m) { const bt = m.querySelector('.fm-b.primary') || m.querySelector('button'); bt && bt.click(); } });
   await p.evaluate(() => { const M = window.__game.menus; M.push(() => M.garagePage()); });
   await p.waitForFunction(() => window.__game.garageOn, null, { timeout: 60000 });
+  // main's mod prewarm (prewarm.js) re-dresses the car with its fitted build 1.5 s after it is shown, unless a shop is open;
+  // this audit dresses with the menu hidden, so it is off here
+  await p.evaluate(() => { const g = window.__game; clearTimeout(g._pmT); g.prewarmModsSoon = () => {}; });
   const show = (id) => p.evaluate(async (id) => { const g = window.__game; try { await g.selectCar(id); } catch (e) { return 'fail'; } return g.modelId; }, id);
   if (MODE !== 'sheets') {
     const ids = await p.evaluate(() => window.__game.carList.map((c) => c.id));
@@ -55,9 +58,10 @@ try {
         g.dress(M, car);
         return out;
       }, [id, PARTS]);
-      const why = await p.evaluate(async (id) => { const F = (await import('/src/drift/carmods.js')).FIT.get(id) || {}; return { roof: F.roofWhy, skirts: F.skirtWhy, vent: F.ventWhy, wing: F.wingWhy, lip: F.lipWhy, fmic: F.fmicWhy, fmicInfo: F.fmicInfo, lipInfo: F.lipInfo, W: (window.__game.carOf(id).dims || {}).width }; }, id);
+      const why = await p.evaluate(async (id) => { const F = (await import('/src/drift/carmods.js')).FIT.get(id) || {}; return { roof: F.roofWhy, skirts: F.skirtWhy, vent: F.ventWhy, wing: F.wingWhy, trim: F.wingTrim, lip: F.lipWhy, fmic: F.fmicWhy, fmicInfo: F.fmicInfo, lipInfo: F.lipInfo, W: (window.__game.carOf(id).dims || {}).width }; }, id);
       if (why.lipInfo) console.log(`  ${id} lip: ${why.lipInfo.w} m wide (car ${why.W}), outer edge ${why.lipInfo.half} m from center`);
       if (why.fmicInfo) console.log(`  ${id} fmic: ${why.fmicInfo.w} x ${why.fmicInfo.h} m, tanks ${why.fmicInfo.tanks}`);
+      if (why.trim) console.log(`  ${id} duck/street: bolted on over a ${why.trim} lid`);
       for (const k of ['gt', 'street', 'duck']) if (r[k] && r[k].miss && why.wing) console.log(`  ${id} ${k}: ${why.wing}`);
       for (const k of ['roof', 'skirts', 'vent', 'lip', 'fmic']) if (r[k] && r[k].miss && why[k]) console.log(`  ${id} ${k}: ${why[k]}`);
       if (r.gt && r.gt.aero) console.log(`  ${id} factory aero hidden under an aftermarket wing: ${r.gt.aero} faces`);
