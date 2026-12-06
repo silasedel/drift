@@ -414,7 +414,7 @@ export async function dressRoadside(level, A, progress) {
   const lodH = Math.round(Math.max(50, lod * 0.5));                  // heavy scans (the broadleaf oaks, 1.9-2.9k triangles) hand over to their impostor earlier
   const heavy = (name) => { const i = A.propInfo && A.propInfo(name); return !!i && i.tris > ((N && N.heavyAt) || 1800); };   // [assets] N.heavyAt: maps whose main trees should keep the full mesh range
   const popFx = (fx) => (N && N.popFade ? { ...fx, pop: true } : fx);   // [gapB] whole-tree hand-over to the impostor, no dither (NATURE[id].popFade)
-  const leafFx = (L, snow) => (N && N.leafTransl != null ? { ...FXDEF.leaf(L, snow), transl: N.leafTransl } : FXDEF.leaf(L, snow));   // [koora2] N.leafTransl: a map's own leaf translucency
+  const leafFx = (L, snow) => (N && N.leafTransl != null ? { ...FXDEF.leaf(L, snow), transl: N.leafTransl, ...(N.leafSolid != null ? { solid: N.leafSolid } : {}) } : FXDEF.leaf(L, snow));   // [koora2] N.leafTransl: a map's own leaf translucency   [koora-gum] N.leafSolid: the per-mip alpha gain (fx.solid)
   const treeFxFor = (L) => (leaf) => popFx(leaf ? leafFx(L, N && N.snow) : FXDEF.bark(L, N && N.snow));
   const treeFx = treeFxFor(lod), treeFxH = treeFxFor(lodH);
   const wide = { range: 1e7, back: 1e7, maxInst: 900 };             // tree meshes: picked by true camera distance from the whole map

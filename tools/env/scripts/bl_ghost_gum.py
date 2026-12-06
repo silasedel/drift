@@ -7,7 +7,7 @@
 # What this makes (Y up in the GLB, origin at the trunk's foot, metres):
 #   ggum_a / ggum_b / ggum_c   three gums from the one model: scaled x2.2 (14 m), the bark re-mapped to the atlas bark strip at
 #                              1.6 x 3.4 m per tile (~640 px/m), the cards shrunk to 0.7 about where they join their limb (leaves
-#                              ~0.25 m, not 0.4), and drooping atlas sprays hung at the outer crown. b is the model mirrored with a
+#                              ~0.3 m, not 0.4), and clumps of drooping atlas sprays at the branch ends (v2: 30-42 per tree). b is the model mirrored with a
 #                              sparser crown and a taller form; c is broader and heavier (an older tree). Each has _mid and _far LODs
 #                              (trunk decimated to 36 % / 11 %; half the cards at 1.32x / a sixth at 1.75x, the far one mostly atlas sprays:
 #                              the cards carry a pale limb that read as white blots at range); the game bakes the impostor from the full mesh.
@@ -27,7 +27,7 @@ PREV = argv[argv.index('--preview') + 1] if '--preview' in argv else None
 CELLS = json.load(open(TEXD + '/ggum_cells.json'))
 CELL, TILE = CELLS['cells'], CELLS['bark_tile_m']
 S = 2.2           # model scale: 6.5 m -> 14.3 m (the game scales each tree 0.7-1.45 more)
-CARD_K = 0.74     # the model's cards about their joint: leaves 0.18 m x 2.2 x 0.74 = 0.29 m
+CARD_K = 0.8      # the model's cards about their joint: leaves 0.18 m x 2.2 x 0.8 = 0.32 m
 UVM = 6.0         # metres per UV unit on the model's trunk (measured: uniform, U round, V up)
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -137,6 +137,13 @@ def spray_quad(anchor, out_dir, w, cell, rnd, droop):
         for k in range(2): q.append([pts[r][k], pts[r + 1][k], pts[r + 1][k + 1], pts[r][k + 1]])
     return q
 
+def cap_quad(c, w, cell, rnd):   # a spray lying over a clump, domed, tipped a little: the clump's top seen from below
+    cl = CELL[cell]; u0, v0, u1, v1 = cl['uv']; h = w / cl['aspect'] * 1.6
+    yaw = rnd.uniform(0, 2 * math.pi); ax = Vector((math.cos(yaw), math.sin(yaw), 0)); ay = Vector((-ax.y, ax.x, 0))
+    tq = Quaternion(ax, rnd.uniform(-0.35, 0.35)); ax2, ay2 = tq @ ax, tq @ ay; up = ax2.cross(ay2).normalized()
+    pts = [[(c + ax2 * (w * (fu - 0.5)) + ay2 * (h * (fv - 0.5)) - up * (0.18 * h * ((2 * fu - 1) ** 2 + (2 * fv - 1) ** 2)), Vector((u0 + (u1 - u0) * fu, v0 + (v1 - v0) * fv))) for fu in (0, 0.5, 1)] for fv in (0, 0.5, 1)]
+    return [[pts[r][k], pts[r][k + 1], pts[r + 1][k + 1], pts[r + 1][k]] for r in range(2) for k in range(2)]
+
 def tree(name, seed, mirror=False, xy=1.0, z=1.0, keep=1.0, sprays=40, dead=False, lod=0):
     rnd = random.Random(seed * 101 + lod)
     T = Matrix.Diagonal((S * xy * (-1 if mirror else 1), S * xy, S * z, 1.0))
@@ -149,7 +156,7 @@ def tree(name, seed, mirror=False, xy=1.0, z=1.0, keep=1.0, sprays=40, dead=Fals
     if not dead:
         order = list(range(len(ISL))); r2 = random.Random(seed); r2.shuffle(order)
         kept0 = order[:int(len(ISL) * keep)]                       # this form's crown; the LODs keep the bigger cards of it, larger
-        n_keep = int(len(kept0) * (1.0, 0.5, 0.16)[lod])
+        n_keep = int(len(kept0) * (1.0, 0.5, 0.1)[lod])
         kept = kept0 if not lod else sorted(kept0, key=lambda k: -ISL[k]['area'] * (0.6 + random.Random(k * 13 + seed).random()))[:n_keep]
         grow = (CARD_K, CARD_K * 1.32, CARD_K * 1.75)[lod]
         cf = []
@@ -159,16 +166,28 @@ def tree(name, seed, mirror=False, xy=1.0, z=1.0, keep=1.0, sprays=40, dead=Fals
                 q = [(a + (T @ c - a) * grow, Vector(((uv.x + 1.0) * 0.5, uv.y))) for c, uv in f]
                 cf.append(q[::-1] if mirror else q)
         build(bm, cf, 1, uvl); leaves = len(cf)
-        # the sprays: at the outer tips of this form's crown (the farthest / highest card tips), the same ones at every LOD
-        # (the LODs take the first half / third of them, a little larger)
+        # [koora-gum] v2 foliage clumps (the coordinator: "crowns too thin ... distinct dense clumps of foliage at branch ends, so
+        # you see sky between clumps, not through every clump"): at `sprays` card tips across the crown (outer ones first, kept
+        # 1.7 m apart) a rounded clump of atlas sprays: 4-6 hanging round the tip, each facing out, and a cap lying over the top
+        # (it reads from below). The same clumps at every LOD; the LODs use fewer, larger sprays per clump.
         r3 = random.Random(seed * 7 + 3); names = sorted(n for n in CELL if CELL[n]['kind'] == 'spray' and n != 'spray_a')   # not the one in flower: its cream blossom reads as white blots at range
-        tips = sorted([T @ ISL[k]['att'] + (T @ ISL[k]['tip'] - T @ ISL[k]['att']) * CARD_K * 0.8 for k in kept0], key=lambda t: -(t.xy.length * 0.6 + t.z * 0.4))   # on the shrunk card, inside its spray
-        cand = tips[:max(sprays * 3, 12)]; r3.shuffle(cand)
-        plan = [(t, r3.uniform(1.0, 1.55), r3.choice(names), r3.uniform(0.6, 1.2), r3.random()) for t in cand[:sprays]]
-        ns = int(sprays * (1.0, 0.55, 0.6)[lod]); sp = []
-        for t, w, cell, droop, sd in plan[:ns]:
-            out = Vector((t.x, t.y, 0)); out = out.normalized() if out.length > 0.1 else Vector((1, 0, 0))
-            for q in spray_quad(t, out, w * (1.0, 1.2, 1.5)[lod], cell, random.Random(int(sd * 1e6)), droop): sp.append(q)
+        tips = [T @ ISL[k]['att'] + (T @ ISL[k]['tip'] - T @ ISL[k]['att']) * CARD_K * 0.85 for k in kept0]   # on the shrunk card, inside its spray
+        tips.sort(key=lambda t: -(t.xy.length * 0.55 + t.z * 0.45 + r3.uniform(0, 2.5)))
+        sites = []
+        for t in tips:
+            if len(sites) >= sprays: break
+            if all((t - q).length > 1.7 for q in sites): sites.append(t)
+        sp = []
+        for ci, c in enumerate(sites):
+            rc = random.Random(seed * 1000 + ci); size = rc.uniform(1.05, 1.5); n0 = rc.choice((4, 5, 5, 6))
+            n = (n0, 3, 1)[lod]; grow = (1.0, 1.22, 1.6)[lod]
+            out = Vector((c.x, c.y, 0)); out = out.normalized() if out.length > 0.1 else Vector((1, 0, 0))
+            a0 = math.atan2(out.y, out.x) + rc.uniform(-0.5, 0.5)
+            for k in range(n):
+                ang = a0 + 2 * math.pi * k / n + rc.uniform(-0.35, 0.35); d = Vector((math.cos(ang), math.sin(ang), 0))
+                anc = c + d * size * 0.22 + Vector((0, 0, rc.uniform(-0.1, 0.35) * size))
+                for q in spray_quad(anc, d, size * rc.uniform(0.85, 1.1) * grow, rc.choice(names), rc, rc.uniform(0.5, 1.1)): sp.append(q)
+            for q in cap_quad(c + Vector((0, 0, 0.32 * size)), size * 1.15 * grow, rc.choice(names), rc): sp.append(q)
         build(bm, sp, 1, uvl); leaves += len(sp)
     bmesh.ops.remove_doubles(bm, verts=[v for v in bm.verts], dist=0.0005)
     # trunk decimation for the LODs: on a copy holding the trunk alone, then joined back with the cards
@@ -271,7 +290,8 @@ def size(o):
     vs = [o.matrix_world @ v.co for v in o.data.vertices]
     mn = Vector((min(v.x for v in vs), min(v.y for v in vs), min(v.z for v in vs))); mx = Vector((max(v.x for v in vs), max(v.y for v in vs), max(v.z for v in vs)))
     return [round(mx.x - mn.x, 2), round(mx.z - mn.z, 2), round(mx.y - mn.y, 2)]
-FORMS = {'ggum_a': dict(seed=1, sprays=70), 'ggum_b': dict(seed=2, mirror=True, keep=0.8, z=1.12, sprays=58), 'ggum_c': dict(seed=3, xy=1.22, z=0.94, sprays=96), 'ggum_stag': dict(seed=4, dead=True, z=1.05, xy=1.08)}
+# [koora-gum] v2: sprays = foliage clumps per tree
+FORMS = {'ggum_a': dict(seed=1, sprays=34), 'ggum_b': dict(seed=2, mirror=True, keep=0.85, z=1.12, sprays=30), 'ggum_c': dict(seed=3, xy=1.22, z=0.94, sprays=42), 'ggum_stag': dict(seed=4, dead=True, z=1.05, xy=1.08)}
 objs = {}
 for nm, F in FORMS.items():
     for lod, suf in enumerate(['', '_mid', '_far']):
