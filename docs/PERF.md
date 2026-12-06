@@ -369,6 +369,7 @@ single frames are noisy. Raw logs: `dw_overnight/preload_before2.txt`, `preload_
 | Night City | 333 ms; 3 | 49 ms; 0 |
 | Karst | 357 ms; 13 | 42 ms; 0 |
 | results card, worst frame (4 maps) | 9-26 ms | 9-26 ms |
+| countdown, worst frame: Sakura / Night City / Karst (last fix, `dw_overnight/preload_m5.txt`) | 108 / 309 / 26 ms | 33 / 18 / 16 ms |
 
 What compiled mid-drive before: the wheels' spoke smear (300-360 ms ~1.5 s after GO, every map), the wall scuffs at the
 first wall contact (370-550 ms), the motion-blur passes (130-170 ms ~0.9 s after GO), the particle stage (~200 ms at the
@@ -378,4 +379,6 @@ the 4 maps 937 MB before, 1068 MB after (the 160 MB car-bytes cache). Network: t
 menus; ~366 MB of cars plus two maps took ~27 s at 100 Mbit/s.
 
 Open: the garage's first frame still builds ~20-40 programs (showroom pass variants and a 512 px probe variant of the car's
-materials); Karst logs `karst:rock` VALIDATE_STATUS errors when it loads after Night City in one session, on `main` too.
+materials); Karst logs `karst:rock` VALIDATE_STATUS errors when it loads after Night City in one session, on `main` too
+(the lamp-pool stand-in pushes that material past 16 texture units; `dress_kit.js poolCheck` only drops it after the
+failed compile).
