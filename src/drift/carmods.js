@@ -642,6 +642,8 @@ function findOutlets(model, body, F, car, cast) {
       const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
       o = { side: sd ? sx : 0, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, rx: (x1 - x0) / 2, ry: (y1 - y0) / 2, end, how: 'model', box: sd ? null : { x0: x0 - 0.01, x1: x1 + 0.01, y0: y0 - 0.01, y1: y1 + 0.01, z0: end - 0.3, z1: end + 0.01 } };
       if (o.rx > 0.095 || o.ry > 0.08 || o.rx < 0.015 || o.ry < 0.015) { o.how = 'model (sized by the cut-out)'; o.rx = o.ry = 0; o.box = null; }
+      // metal found well away from where the car's exit is (a tow hook, a muffler bracket): not this outlet
+      if (Math.hypot(o.cx - me[0], o.cy - me[1]) > 0.1) o = { side: sd ? sx : 0, cx: me[0], cy: me[1], rx: 0, ry: 0, end: sd ? Math.abs(e[0]) : e[2], box: null, how: 'cut-out (metal found too far off)' };
     } else o = { side: sd ? sx : 0, cx: me[0], cy: me[1], rx: 0, ry: 0, end: sd ? Math.abs(e[0]) : e[2], box: null, how: 'cut-out' };
     // the bumper's cut-out around it (rays from behind): how far the opening reaches across and up, where the bumper's face is
     if (cast && !sd) {
@@ -649,7 +651,9 @@ function findOutlets(model, body, F, car, cast) {
       const face = [];
       const reach = (dx, dy) => { for (let r = 0.02; r <= 0.16; r += 0.005) { const h = ray(o.cx + dx * r, o.cy + dy * r); if (skin(h) && h.p.z > o.end - 0.08) { face.push(h.p.z); return r; } } return null; };
       const rr = [reach(1, 0), reach(-1, 0), reach(0, 1), reach(0, -1)];
-      const cX = Math.min(...[rr[0], rr[1]].filter((r) => r !== null), 9), cY = Math.min(...[rr[2], rr[3]].filter((r) => r !== null), 9);
+      // a cut-out only where the bumper closes around the outlet on both sides of an axis (a pipe under the bumper's lower edge
+      // has bumper above it only: that is not a cut-out to fit inside)
+      const cX = rr[0] !== null && rr[1] !== null ? Math.min(rr[0], rr[1]) : 9, cY = rr[2] !== null && rr[3] !== null ? Math.min(rr[2], rr[3]) : 9;
       o.cut = [cX < 9 ? cX : null, cY < 9 ? cY : null];
       if (face.length) { face.sort((a, b) => a - b); o.face = face[face.length >> 1]; }
       if (!(o.rx > 0)) {   // no stock tip to measure: center on the cut-out and size to it
@@ -671,6 +675,9 @@ function buildTips(model, body, F, car, kind, cast) {
   const grow = kind === 'ti' ? 0.006 : kind === 'straight' ? -0.002 : 0.004, proud = kind === 'straight' ? 0.028 : kind === 'ti' ? 0.016 : 0.012, len = 0.16;
   for (const o of outs) {
     let rx = o.rx + grow, ry = o.ry + grow;
+    // a real pipe: at least a 2.5-inch straight pipe, a 2.75-inch cat-back tip (unless a cut-out is smaller)
+    const rmin = kind === 'straight' ? 0.032 : kind === 'ti' ? 0.036 : 0.035;
+    rx = Math.max(rx, rmin); ry = Math.max(ry, rmin);
     if (o.cut) { if (o.cut[0] !== null) rx = Math.min(rx, o.cut[0] - 0.004); if (o.cut[1] !== null) ry = Math.min(ry, o.cut[1] - 0.004); }
     if (Math.abs(rx - ry) < 0.006) rx = ry = Math.max(rx, ry);   // round unless the stock tip / cut-out is clearly oval
     rx = Math.max(0.02, rx); ry = Math.max(0.02, ry);
@@ -717,9 +724,9 @@ function setStockTips(model, body, F, hide) {
 // texels the rim's own faces use (its UVs: the texture may be an atlas), so a finish multiplied over it reads the same on a
 // black, white, green or gold rim; small differences (spoke edges, lettering, machined lips) stay
 const RIM_NEUTRAL = new WeakMap();
-function rimNeutral(tex, o) {
+function rimNeutral(tex, o, opaque = true) {
   if (!tex || typeof document === 'undefined') return null;
-  const key = tex.source || tex; if (RIM_NEUTRAL.has(key)) return RIM_NEUTRAL.get(key);
+  const key = tex.source || tex, ck = opaque ? 'o' : 'a', hit = RIM_NEUTRAL.get(key); if (hit && hit[ck]) return hit[ck];
   const im = tex.image, w0 = im && (im.width || im.naturalWidth), h0 = im && (im.height || im.naturalHeight); if (!w0 || !h0) return null;
   const sc = Math.min(1, 1024 / Math.max(w0, h0)), w = Math.max(1, Math.round(w0 * sc)), h = Math.max(1, Math.round(h0 * sc));
   const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const x = cv.getContext('2d', { willReadFrequently: true });
@@ -729,11 +736,13 @@ function rimNeutral(tex, o) {
   if (uv) { const st = Math.max(1, Math.floor(uv.count / 4000)); for (let i = 0; i < uv.count; i += st) { const u = uv.getX(i) - Math.floor(uv.getX(i)), v = uv.getY(i) - Math.floor(uv.getY(i)); for (const vv of [v, 1 - v]) { const L = lum((Math.min(h - 1, Math.floor(vv * h)) * w + Math.min(w - 1, Math.floor(u * w))) * 4); s1 += L; s2 += L * L; n++; } } }
   if (n < 16) for (let i = 0; i < d.length; i += 16) { const L = lum(i); s1 += L; s2 += L * L; n++; }
   const mean = s1 / n, sd = Math.max(0.06, Math.sqrt(Math.max(0, s2 / n - mean * mean)));
-  for (let i = 0; i < d.length; i += 4) { const v = Math.round(255 * Math.max(0.55, Math.min(1, 0.92 + 0.05 * Math.max(-3.5, Math.min(1.6, (lum(i) - mean) / sd))))); d[i] = d[i + 1] = d[i + 2] = v; }
+  // (an opaque material ignores the texture's alpha, but the canvas would premultiply it away: a rim texture that is clear
+  // where it is painted, the Altezza's, came out black; it is written fully opaque)
+  for (let i = 0; i < d.length; i += 4) { const v = Math.round(255 * Math.max(0.55, Math.min(1, 0.92 + 0.05 * Math.max(-3.5, Math.min(1.6, (lum(i) - mean) / sd))))); d[i] = d[i + 1] = d[i + 2] = v; if (opaque) d[i + 3] = 255; }
   x.putImageData(D, 0, 0);
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.flipY = tex.flipY; t.wrapS = tex.wrapS; t.wrapT = tex.wrapT;
   t.repeat.copy(tex.repeat); t.offset.copy(tex.offset); t.rotation = tex.rotation; t.center.copy(tex.center); t.channel = tex.channel || 0; t.anisotropy = tex.anisotropy || 4;
-  RIM_NEUTRAL.set(key, t); return t;
+  RIM_NEUTRAL.set(key, { ...(hit || {}), [ck]: t }); return t;
 }
 // [modshop] under a wheel node, the wheel's own metal counts as rim too: a model may draw its spokes and lip in a chrome or
 // 'wheel' material (the Altezza's chrome spokes kept their color under any finish); tire, disc and caliper never
@@ -776,7 +785,7 @@ function setRims(model, rim, kind) {
       const out = [].concat(o.userData._rim0).map((m) => {
         if (!m || !isRim(o, m)) return m;
         const c = m.clone(); c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; c.userData = { ...m.userData };
-        if (c.map) c.map = rimNeutral(m.map, o) || null;
+        if (c.map) c.map = rimNeutral(m.map, o, !m.transparent && !(m.alphaTest > 0)) || null;
         c.color.set(rim[0]); c.metalness = rim[1]; c.roughness = rim[2]; c.metalnessMap = null; c.roughnessMap = null; c.vertexColors = false;
         if (c.emissive) c.emissive.set(0); c.emissiveMap = null;
         if (c.isMeshPhysicalMaterial) { c.clearcoat = rim[1] < 0.6 ? 0.7 : 0.25; c.clearcoatRoughness = 0.06; c.sheen = 0; c.iridescence = 0; }
@@ -797,7 +806,7 @@ export function rimThumbs(gl, model, opts, env, size = 128) {
   const S = new THREE.Scene(); S.environment = env || null; if ('environmentIntensity' in S) S.environmentIntensity = 1.8; S.add(new THREE.AmbientLight(0xffffff, 1.6));
   const key = new THREE.DirectionalLight(0xffffff, 4.5); key.position.set(0, 2, 1); S.add(key);
   const fill = new THREE.DirectionalLight(0xffffff, 2.2); fill.position.set(0, -1, 2); S.add(fill);
-  const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 10);
+  const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 10); cam.layers.enableAll();   // (the car's meshes may sit on other layers than 0)
   const side = (model.hubs && model.hubs[0] ? Math.sign(model.hubs[0].position.x) : -1) || -1;
   const prev = gl.getRenderTarget(), cc0 = gl.getClearColor(new THREE.Color()), ca0 = gl.getClearAlpha(), px = new Uint8Array(size * size * 4), out = [], ud = model.userData || {};   // (all in one go: no frame is drawn with a thumbnail's wheels on the car)
   const cv = document.createElement('canvas'); cv.width = cv.height = size; const cx = cv.getContext('2d'), img = cx.createImageData(size, size);
