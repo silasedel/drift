@@ -20,7 +20,7 @@ try {
   // --fall: drive off the Breach's catwalk (and the sky hairpin's open edge, and into the bite) and watch the car fall and come back
   if (process.argv.includes('--fall')) {
     await p.waitForFunction(() => window.__game.state === 'play', null, { timeout: 30000 });
-    for (const [label, which, side, ang, sp] of [['catwalk', 'mid', -1, 0.9, 16], ['sky', 'sky', -1, 0.8, 14], ['bite', 'gap', 0, 0, 12]]) {
+    for (const [label, which, side, ang, sp] of (process.argv.includes('--bite') ? [['bite', 'gap', 0, 0, 12]] : [['catwalk', 'mid', -1, 0.9, 16], ['sky', 'sky', -1, 0.8, 14], ['bite', 'gap', 0, 0, 12]])) {
       const r = await p.evaluate(async ([which, side, ang, sp]) => {
         const g = window.__game, road = g.level.road, L = g.level, B = L.ringBreach, v = g.veh;
         let s = which === 'mid' ? road.sLine + (B.catwalk[0] + B.catwalk[1]) / 2 - 20 : which === 'gap' ? road.sLine + B.gap[0] - 20 : null, t = 0;
@@ -28,7 +28,7 @@ try {
         if (which === 'gap') t = 2.2;   // on the right half: straight into the bite
         const p0 = road.pose(s, t, {}); v.reset(p0.x, p0.z, p0.h - side * ang, sp); v.hintS = s; v.y = road.surface(p0.x, p0.z, s, {}).y; g.cam.init = false; g.run.finished = false;
         const y0 = v.y, log = [];
-        for (let k = 0; k < 16; k++) { await new Promise((res) => setTimeout(res, 250)); log.push([+(v.y - y0).toFixed(1), +(g.fade || 0).toFixed(2), Math.round(v.hintS - s)]); }
+        for (let k = 0; k < 16; k++) { await new Promise((res) => setTimeout(res, 250)); log.push([+(v.y - y0).toFixed(1), +(g.fade || 0).toFixed(2), Math.round(v.hintS - s), +(v.t || 0).toFixed(1), g._air ? (g._air.live ? 1 : 0) + '' + (g._air.pit ? 1 : 0) + (g._air.on ? 1 : 0) : '-', (g._wh || []).join('')]); }
         return log;
       }, [which, side, ang, sp]);
       console.log('fall', label, JSON.stringify(r));
