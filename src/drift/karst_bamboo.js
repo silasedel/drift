@@ -37,10 +37,10 @@ export async function karstBamboo(level, groves, { far = 520, seed = 7171 } = {}
   const load = (n) => new Promise((res) => new GLTFLoader().load(root() + 'drift/props/' + n + '.glb', (g) => res(g.scene), undefined, () => res(null)));
   const culm = new THREE.MeshStandardMaterial({ map: tex('karst_bamboo_culm.jpg'), normalMap: tex('karst_bamboo_culm_nrm.jpg', false), color: 0x8e9874, roughness: 0.5 }); culm.name = 'karst:bamboo-culm';
   const branch = new THREE.MeshStandardMaterial({ map: tex('karst_bamboo_branch.jpg'), color: 0x7a8466, roughness: 0.7 }); branch.name = 'karst:bamboo-branch';
-  const leaf = new THREE.MeshStandardMaterial({ map: tex('karst_bamboo_leaf.png'), alphaTest: 0.45, side: THREE.DoubleSide, color: 0x56704a, roughness: 0.62 }); leaf.name = 'karst:bamboo-leaf';   // the set's lime toned to moso green
+  const leaf = new THREE.MeshStandardMaterial({ map: tex('karst_bamboo_leaf.png'), alphaTest: 0.45, side: THREE.DoubleSide, color: 0x56704a, roughness: 0.95, metalness: 0, envMapIntensity: 0.25 }); leaf.name = 'karst:bamboo-leaf';   // the set's lime toned to moso green
   const atlas = tex('karst_bamboo_atlas.png');
   const aCulm = new THREE.MeshStandardMaterial({ map: atlas, color: 0xb8bea8, roughness: 0.45 }); aCulm.name = 'karst:bamboo-aculm';
-  const aLeaf = new THREE.MeshStandardMaterial({ map: atlas, alphaTest: 0.5, side: THREE.DoubleSide, color: 0xb4c0a8, roughness: 0.6 }); aLeaf.name = 'karst:bamboo-spray';
+  const aLeaf = new THREE.MeshStandardMaterial({ map: atlas, alphaTest: 0.5, side: THREE.DoubleSide, color: 0xb4c0a8, roughness: 0.95, metalness: 0, envMapIntensity: 0.25 }); aLeaf.name = 'karst:bamboo-spray';
   const pick = (name) => /alpha/i.test(name) ? leaf : /branch/i.test(name) ? branch : culm;
   // the set's clumps (unit height, base at 0, centred)
   const clumpVars = [];

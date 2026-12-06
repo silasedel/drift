@@ -380,7 +380,7 @@ export async function dressKarst(level, A) {
         if (tr.tags.some((g) => SKY.includes(g.tag) && s0 > g.s0 - 20 && s0 < g.s1 + 20)) continue;
         for (const sd of [-1, 1]) {
           for (let k = 0; k < 3; k++) {   // the mid forest (past ~130 m the cards' crowns blur into blocks: the canopy and the terrain carry it)
-            const off = tr.val('rw', s0) + 18 + Math.pow(RF2(), 1.2) * 115, p = road.pose(s0, sd * off), h = T.height(p.x, p.z);
+            const off = tr.val('rw', s0) + 26 + Math.pow(RF2(), 1.2) * 110, p = road.pose(s0, sd * off), h = T.height(p.x, p.z);
             if (!(h > floor - 10) || roadDist(p.x, p.z, 16) < 16) continue;
             const g = Math.hypot(T.height(p.x + 3, p.z) - T.height(p.x - 3, p.z), T.height(p.x, p.z + 3) - T.height(p.x, p.z - 3)) / 6; if (g > 1.1) continue;
             const fir = g > 0.45 ? RF2() < 0.75 : RF2() < 0.25;

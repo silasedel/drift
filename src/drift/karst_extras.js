@@ -30,23 +30,31 @@ export async function karstBambooBridge(level, a, b, y, { sink = 1.5 } = {}) {
 }
 
 const A = 843;
-const TREES = [[10, 5, 430, 392, 220], [440, 5, 836, 392, 632], [8, 318, 236, 838, 122], [236, 348, 412, 838, 322]];   // [x0, y0, x1, y1, trunk x]: camphor, camphor, fir, fir
-const FERNS = [[414, 408, 618, 592], [624, 372, 832, 602], [418, 606, 618, 818], [632, 606, 836, 822]];
+const TREES = [[10, 5, 430, 392, 220], [440, 5, 836, 392, 632], [8, 318, 236, 838, 122, [392, 8, 188]], [236, 348, 412, 838, 322, [392, 262, 412]]];   // [x0, y0, x1, y1, trunk x, top band?]: camphor, camphor, fir, fir
+const FERNS = [[414, 408, 618, 592], [624, 372, 832, 602, null, [394, 662, 832]], [418, 606, 618, 818], [632, 606, 836, 822]];
+// [x0, y0, x1, y1, tx, [yb, bx0, bx1]]: the rect, its pivot x, and (optional) a narrower x range above atlas row yb. The firs'
+// and one fern clump's rects reach up beside a camphor's trunk; drawn whole, that bit of trunk hung over the tree as a dark
+// "flag" in the sky.
 // crossed cards (two quads at right angles), pivot at the bottom centre (the trunk), 1 m tall; normals up (lit like a canopy)
-function crossCard([x0, y0, x1, y1, tx], sink = 0.04) {
-  const w = (x1 - x0) / (y1 - y0), cx = tx != null ? (tx - x0) / (x1 - x0) : 0.5, P = [], UV = [], N = [], I = [];
+function crossCard([x0, y0, x1, y1, tx, band], sink = 0.04) {
+  const H = y1 - y0, px = tx != null ? tx : (x0 + x1) / 2, P = [], UV = [], N = [], I = [];
+  const parts = band ? [[band[1], y0, band[2], band[0]], [x0, band[0], x1, y1]] : [[x0, y0, x1, y1]];
   for (const rot of [0, Math.PI / 2]) {
-    const c = Math.cos(rot), s = Math.sin(rot), o = P.length / 3;
-    for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { const lx = (u - cx) * w; P.push(lx * c, v - sink, lx * s); UV.push((x0 + (x1 - x0) * u) / A, 1 - (y1 - (y1 - y0) * v) / A); N.push(0, 1, 0); }
-    I.push(o, o + 1, o + 2, o, o + 2, o + 3);
+    const c = Math.cos(rot), s = Math.sin(rot);
+    for (const [ax0, ay0, ax1, ay1] of parts) {
+      const o = P.length / 3;
+      for (const [ax, ay] of [[ax0, ay1], [ax1, ay1], [ax1, ay0], [ax0, ay0]]) { const lx = (ax - px) / H; P.push(lx * c, (y1 - ay) / H - sink, lx * s); UV.push(ax / A, 1 - ay / A); N.push(0, 1, 0); }
+      I.push(o, o + 1, o + 2, o, o + 2, o + 3);
+    }
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setIndex(I); g.computeBoundingSphere(); return g;
 }
 // items: { trees: [[x, y, z, kind 0-3, height, yaw]], ferns: [[x, y, z, kind 0-3, size, yaw]] }
 export function karstAtlasForest(level, items, { farTrees = 600, farFerns = 240 } = {}) {
   const atlas = tex('karst_trees_atlas.png');
-  const mT = new THREE.MeshStandardMaterial({ map: atlas, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.8, color: 0xb8c0b0 }); mT.name = 'karst:tree-cards';
-  const mF = new THREE.MeshStandardMaterial({ map: atlas, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.8, color: 0xb0b8a4 }); mF.name = 'karst:fern-cards';
+  // (no sky sheen: with their normals up, a card seen edge-on from below caught the environment at a grazing angle and went white)
+  const mT = new THREE.MeshStandardMaterial({ map: atlas, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 1, metalness: 0, envMapIntensity: 0.2, color: 0x98a090 }); mT.name = 'karst:tree-cards';
+  const mF = new THREE.MeshStandardMaterial({ map: atlas, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 1, metalness: 0, envMapIntensity: 0.2, color: 0xb0b8a4 }); mF.name = 'karst:fern-cards';
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), S = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
   const sets = [];
   const build = (list, defs, mat, far, wk) => defs.forEach((d, k) => {
