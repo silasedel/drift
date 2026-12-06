@@ -9,8 +9,9 @@ import path from 'node:path';
 const [outDir, label = 'run', port = '5351', keyArg] = process.argv.slice(2);
 if (!outDir) { console.log('usage: node dev/modsound_render.mjs <outDir> <label> [port] [keys]'); process.exit(1); }
 fs.mkdirSync(outDir, { recursive: true });
-const LOCK = '/tmp/dw_headless.lock';
-while (true) { try { fs.mkdirSync(LOCK); break; } catch (e) { await new Promise((r) => setTimeout(r, 300)); } }
+// the machine-wide headless lock has two slots: take whichever is free (never both), release it when done
+let LOCK = null;
+while (!LOCK) { for (const L of ['/tmp/dw_headless.lock', '/tmp/dw_headless.lock2']) { try { fs.mkdirSync(L); LOCK = L; break; } catch (e) { /* taken */ } } if (!LOCK) await new Promise((r) => setTimeout(r, 300)); }
 const release = () => { try { fs.rmdirSync(LOCK); } catch (e) { /* gone */ } };
 process.on('exit', release); process.on('SIGINT', () => { release(); process.exit(130); });
 function wav(L, R, sr = 48000) {
@@ -30,11 +31,14 @@ try {
   await p.goto(`http://127.0.0.1:${port}/package.json?mute`);
   const keys = keyArg ? keyArg.split(',') : null;
   const base = process.env.OV ? JSON.parse(process.env.OV) : null;
-  const res = await p.evaluate(async ([keys, base]) => { const M = await import('/dev/modsound.js?v=' + Date.now()); return M.renderSet(keys || undefined, true, true, base); }, [keys, base]);
+  // [exhaust] FN=renderExh: the exhaust set (keys = car ids; LEVELS=stock,straight to limit the levels)
+  const fn = process.env.FN || 'renderSet', levels = process.env.LEVELS ? process.env.LEVELS.split(',') : null;
+  const res = await p.evaluate(async ([keys, base, fn, levels]) => { const M = await import('/dev/modsound.js?v=' + Date.now());
+    return fn === 'renderSet' ? M.renderSet(keys || undefined, true, true, base) : M[fn](keys || undefined, levels || undefined); }, [keys, base, fn, levels]);
   const rows = [];
   for (const [k, v] of Object.entries(res)) {
-    fs.writeFileSync(path.join(outDir, `${label}_${k}.wav`), wav(f32(v.L), f32(v.R)));
-    rows.push({ build: k, ...v.metrics });
+    if (v.L) fs.writeFileSync(path.join(outDir, `${label}_${k}.wav`), wav(f32(v.L), f32(v.R)));
+    rows.push({ build: k, ...(v.metrics || v) });   // [pops] renderPops: counts only, no audio
   }
   console.table(rows);
   fs.writeFileSync(path.join(outDir, `${label}_metrics.json`), JSON.stringify(rows, null, 1));

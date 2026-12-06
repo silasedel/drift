@@ -5,6 +5,7 @@
 // shades like a mound and never as a flat sheet; each card shrinks away at its own distance between 60 and 170 m, so the cover thins out with distance (no band, no far shimmer).
 import * as THREE from 'three';
 import { chainCompile } from '../run/atmos.js';
+import { trampleInject } from './fx/trample.js';   // [trample]
 import { hash } from './dress_kit.js';
 
 // [u0, v0, u1, v1] in the atlas (v up), with a little room for the wisps
@@ -43,6 +44,7 @@ export async function buildMoor(level, lochY, o = {}) {
         const t = side * (rw + 3 + Math.pow(rnd(), 1.7) * reach), c = road.pose(s, t, {}), x = c.x + (rnd() - 0.5) * 3, z = c.z + (rnd() - 0.5) * 3;
         const y = T.height(x, z); if (!Number.isFinite(y) || y < lochY + 0.7) continue;
         const pr = tr.project(x, z, -1, {}); if (pr.d < tr.val('rw', pr.s) + 2.6) continue;
+        if (o.avoid && o.avoid(level, x, z)) continue;   // [hlpolish3] clear of walls, bridges, buildings
         T.normal(x, z, n3, 1.5); if (n3.y < 0.7) continue;
         const above = y - lochY, r = rnd(), patch = hash(Math.floor(x / 23) * 3.1 + Math.floor(z / 23) * 7.7);   // drifts, not salt and pepper
         const pBr = above < 120 ? 0.25 + 0.5 * (patch < 0.45 ? 1 : 0) : 0.05, pHe = above > 25 ? 0.25 + 0.55 * (patch > 0.4 ? 1 : 0) : 0.15;
@@ -70,9 +72,10 @@ export async function buildMoor(level, lochY, o = {}) {
             transformed.z += sin(uMT * 1.1 + ph * 1.7) * 0.035 * h;
             float sd = fract(sin(dot(floor(io.xz * 3.0), vec2(12.9898, 78.233))) * 43758.5453), de = mix(60.0, 170.0, sd * sd);   // [hlpolish] each clump its own end distance: thinned with distance, no band
             transformed *= 1.0 - smoothstep(de - 8.0, de, dc); }`);
+      trampleInject(sh, { tint: 'vTint' });   // [trample] heather, bracken and grass bend away from the car and lie flattened in its wheel tracks
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vTint;')
         .replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= vTint;');
-    }, 'hl-moor');
+    }, 'hl-moor-tr');
     const im = new THREE.InstancedMesh(g, m, L.length), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), S = new THREE.Vector3();
     L.forEach((p, i) => { const r = RECTS[kind][p[5]], asp = ((r[2] - r[0]) / (r[3] - r[1])); Q.setFromAxisAngle(V.set(0, 1, 0), p[3]); M.compose(V.set(p[0], p[1], p[2]), Q, S.set(p[4], p[4] / asp, p[4])); im.setMatrixAt(i, M); });
     im.name = 'highland:moor-' + kind; im.castShadow = false; im.receiveShadow = true; im.frustumCulled = false; level.root.add(im);

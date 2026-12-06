@@ -90,3 +90,6 @@ city_facade_alb / city_facade_nrm  [cityv2] Night City's procedural facades: ver
               2 Poly Haven precast_concrete_wall (CC0) https://polyhaven.com/a/precast_concrete_wall | 3 Poly Haven white_stucco_02 (CC0) https://polyhaven.com/a/white_stucco_02
               4 / 5 the user's Southline library: public/assets/models/shops/shutter_plain.webp, shutter_graffiti.webp (<- Models/Storefronts/Shutter 1)
   nrm layers: 0-3 the same four materials' OpenGL normal maps (1k)
+Coastal Cliffs / all maps foliage [polishN] (Dec 5 2026, evening round):
+rr_sage, rr_sage_lo (props) leaf atlas and normal map raised from 512 px to 2048 px <- Poly Haven wild_rooibos_bush 2K diff / alpha / nor_gl (CC0, https://polyhaven.com/a/wild_rooibos_bush), the diffuse graded to the old sage tone (tools/env/scripts/glb_replace_images.py)
+Coastal Cliffs houses (src/drift/coast_house.js): procedural, textured with the existing vine_plaster, vine_roof and pier_plank sets

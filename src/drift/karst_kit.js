@@ -7,6 +7,7 @@
 //    rounded hand rail on vase blocks) or a mountain-road concrete railing (square posts, two rails), as instanced parts
 //  - stoneLantern: a stone lantern (plinth, shaft, firebox with its four openings, a hipped cap, a finial)
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { chainCompile } from '../run/atmos.js';
 import { KN } from './karst_pillars.js';
 
@@ -71,6 +72,14 @@ export function carvedMaterial(T, o = {}) {
         cc = mix(cc, vec3(0.07, 0.1, 0.035) * (0.7 + 0.6 * kF(vCW.xz * 6.0 + vCW.y * 3.0)), mo * 0.8);
         float li = smoothstep(0.66, 0.74, kF(vCW.xz * 3.7 + vCW.y * 2.9 + 11.0));
         cc = mix(cc, vec3(0.42, 0.44, 0.38), li * 0.35 * (1.0 - mo));
+        // [karstv9] the tops (the user: "the colors are flat on the top"): every block's top its own tone, damp dark patches where
+        // the rain stands, pale lichen rosettes, moss and grime gathered along the edges and in the hollows
+        { float up = smoothstep(0.55, 0.9, cNw.y); vec3 b2 = floor(vCW * vec3(1.9, 3.0, 1.9));
+          cc *= mix(1.0, 0.8 + 0.4 * kH(b2.xz * 1.7 + b2.y * 3.1), up);
+          float dmp = smoothstep(0.45, 0.75, kF(vCW.xz * 1.6 + 2.0)); cc *= mix(1.0, 0.72, dmp * up * 0.7);
+          float lr = smoothstep(0.64, 0.7, kF(vCW.xz * 11.0 + 5.0)); cc = mix(cc, vec3(0.66, 0.64, 0.55), lr * 0.5 * up * (1.0 - mo));
+          float ed = 1.0 - smoothstep(0.6, 0.85, cNw.y);   // the bevels and sides just under the top
+          cc = mix(cc, vec3(0.09, 0.11, 0.06) * (0.7 + 0.6 * kF(vCW.xz * 7.0)), ed * up * 0.25 + smoothstep(0.6, 0.8, kF(vCW.xz * 4.3 + vCW.y * 5.0)) * up * 0.3 * uCv.y); }
         diffuseColor.rgb *= cc;
         cRough = clamp(cr * uCv.w + jnt * 0.1, 0.35, 1.0) * mix(1.0, 0.85, smoothstep(0.5, 0.75, st));`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = roughness * cRough;')
@@ -80,7 +89,8 @@ export function carvedMaterial(T, o = {}) {
 }
 
 // ---------------------------------------------------------------- parts (unit geometries, metres)
-const box = (sx, sy, sz, x = 0, y = 0, z = 0) => new THREE.BoxGeometry(sx, sy, sz).translate(x, y, z);
+// [karstv9] every block's edges rounded (a 1-2.5 cm bevel: the light catches the arrises; the user found the walls' tops flat)
+const box = (sx, sy, sz, x = 0, y = 0, z = 0) => { const r = Math.min(0.025, 0.2 * Math.min(sx, sy, sz)); return (r > 0.004 ? new RoundedBoxGeometry(sx, sy, sz, 2, r) : new THREE.BoxGeometry(sx, sy, sz)).translate(x, y, z); };
 const lathe = (pts, seg = 10, y = 0) => new THREE.LatheGeometry(pts.map(([r, h]) => new THREE.Vector2(r, h)), seg).translate(0, y, 0);
 export function mergeParts(list) {
   const geos = list.map((g) => { const n = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(n.attributes)) if (k !== 'position' && k !== 'normal') n.deleteAttribute(k); return n; });

@@ -110,7 +110,7 @@ export function karstSurface(T, o) {
 // slope surface lifted to at least `rise` over the road out to `reach` m from the line (a wall that really stands up, a bluff
 // over an overhang), or, negative, sunk that far under it (a deeper sheer drop); all ramped over 12-24 m between zones.
 // Returns { data: 4 texture rows [t < 0, t > 0, their rises], rows, zones: [{ side, s0, s1, kind }] } (terrain.js TG_KVARY).
-export const VERGE_KINDS = { cut: [0, 1, 1, 0], wall: [0.3, 2.9, 1, 0.5], gentle: [1.5, 0.3, 0.42, 0], terrace: [7, 2.2, 4, 0.6], drop: [0.2, 1, 7, 0.6], over: [3.0, 3.3, 1, 0.2] };   // (walls 2.7x the cut: 77-81 degrees, steeper aliases on the 1 m grid)
+export const VERGE_KINDS = { cut: [0, 1, 1, 0], wall: [0.3, 2.9, 1, 0.5], gentle: [1.5, 0.3, 0.42, 0], terrace: [7, 2.2, 4, 0.6], drop: [0.2, 1, 7, 0.6], over: [3.0, 8, 1, 0.1] };   // ([karstv9] an overhang's rock stands straight up behind its alcove: the roof is held by it)   // (walls 2.7x the cut: 77-81 degrees, steeper aliases on the 1 m grid)
 export function karstVerge(T, o, S) {
   const tr = T.track, n = tr.n, ds = tr.ds, rwA = tr.ch.rw;
   let seed = (o.vergeSeed ?? 6061) >>> 0; const R = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
@@ -143,7 +143,7 @@ export function karstVerge(T, o, S) {
         const pick = (w) => { let t = 0; for (const k in w) if (k !== prev) t += w[k]; let r = R() * t; for (const k in w) { if (k === prev) continue; r -= w[k]; if (r <= 0) return k; } return 'cut'; };
         if (up > 3) {
           const G = o.gallery, nearGal = G && s1 > G.s0 - 80 && s0 < G.s1 + 80;
-          const canOver = nOver < 7 && upFar > 4 && !nearEnds && !nearGal && !otherLeg(Math.floor((i + i1) / 2), 55);
+          const canOver = false && nOver < 7 && upFar > 4 && !nearEnds && !nearGal && !otherLeg(Math.floor((i + i1) / 2), 55);   // [karstv10] no more free-standing overhang roofs (they read as panels laid on the cliff; the Hanging Gallery is the road's one roof of rock)
           kind = pick({ wall: 0.3, gentle: 0.2, terrace: 0.18, cut: 0.08, ...(canOver ? { over: 0.4 } : {}) });
         } else if (up < -3) kind = pick({ drop: 0.45, gentle: 0.25, cut: 0.3 });   // (no terrace on the fall side: a car slid along its flat and off its unrailed edge)
         else kind = pick({ gentle: 0.32, terrace: 0.3, wall: 0.2, cut: 0.18 });
@@ -153,7 +153,7 @@ export function karstVerge(T, o, S) {
       const P = VERGE_KINDS[kind];
       const v = kind === 'over' ? P.slice() : P.map((a, k) => (k === 0 || k === 3 ? a * (0.7 + R() * 0.6) : 1 + (a - 1) * (0.8 + R() * 0.4)));
       // the rise: walls 16-32 m, a bluff of 26-34 m over an overhang, 12-22 m behind a terrace; drops 20-45 m deeper
-      const lv = kind === 'over' ? [26 + R() * 8, 24 + R() * 8, 0, 0] : kind === 'wall' ? [16 + R() * 16, 24 + R() * 16, 0, 0] : kind === 'terrace' && up > -3 ? [12 + R() * 10, 28 + R() * 10, 0, 0]
+      const lv = kind === 'over' ? [30 + R() * 6, 26 + R() * 8, 1, 0] : kind === 'wall' ? [16 + R() * 16, 24 + R() * 16, 0, 0] : kind === 'terrace' && up > -3 ? [12 + R() * 10, 28 + R() * 10, 0, 0]
         : kind === 'drop' ? [-(20 + R() * 25), 30 + R() * 12, 0, 0] : [0, 30, 0, 0];
       for (let k = i; k < i1z; k++) { row.set(v, k * 4); lift.set(lv, k * 4); }
       if (i1z < i1) { const wv = VERGE_KINDS.wall, wl = [16 + R() * 12, 26, 0, 0]; for (let k = i1z; k < i1; k++) { row.set(wv, k * 4); lift.set(wl, k * 4); } }

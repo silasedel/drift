@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { clusterLod, triCount } from '../core/lod.js';
 import { chainCompile } from '../run/atmos.js';
+import { bleedTexture, coverageMips } from './dress_util.js';   // [polishN]
 
 export const hash = (k) => { const x = Math.sin(k * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), SC = new THREE.Vector3(), COL = new THREE.Color(), UP = new THREE.Vector3(0, 1, 0);
@@ -31,6 +32,23 @@ export function boxesMesh(level, boxes, opts = {}) {
  *  (every rock of the chunk at full detail, one draw call per chunk and part): the nearest rocks on Volcano Island were 321 x 6k
  *  triangles in every pass. The far version is opts.lod (a prop of its own, e.g. 'palm_mex_lod', no shadow as before) or, for
  *  props over ~800 triangles, a clustered copy at ~12 % made here (it still casts: it is cheap), unless opts.autoLod === false. */
+// [polishN] opts.dither [d0, d1] for instProp: the instances dissolve out between d0 and d1 metres from the camera (a screen-door
+// pattern that moves every frame, so TAA averages it into a fade) instead of vanishing at opts.far: no pop at the end of the range
+const _ditherCache = new Map(), _bled = new Map();
+const bleedOnce = (t) => { if (!_bled.has(t)) _bled.set(t, bleedTexture(t)); return _bled.get(t); };
+function ditherFar(mat, [d0, d1]) {
+  const key = mat.uuid + '|' + d0 + '|' + d1; if (_ditherCache.has(key)) return _ditherCache.get(key);
+  const m = mat.clone(); m.userData = { ...mat.userData };
+  chainCompile(m, (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vPnD;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\n  { vec4 pw = modelMatrix * vec4(transformed, 1.0);\n    #ifdef USE_INSTANCING\n    pw = modelMatrix * instanceMatrix * vec4(transformed, 1.0);\n    #endif\n    vPnD = distance(cameraPosition.xz, pw.xz); }');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vPnD;')
+      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+      { float pnF = 1.0 - smoothstep(${(+d0).toFixed(1)}, ${(+d1).toFixed(1)}, vPnD);
+        if (pnF < 0.996 && pnF < fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard; }`);
+  }, 'pn-dither-' + d0 + '-' + d1);
+  _ditherCache.set(key, m); return m;
+}
 export async function instProp(level, A, name, list, opts = {}) {
   if (!A || !list.length) return 0;
   const parts = await A.loadPropMeshes(name).catch(() => []); if (!parts.length) return 0;
@@ -45,6 +63,10 @@ export async function instProp(level, A, name, list, opts = {}) {
     if (opts.glow) mat = Object.assign(mat.clone(), { emissive: new THREE.Color(opts.glowColor ?? 0xffd9a8), emissiveMap: mat.map || null, emissiveIntensity: opts.glow });   // night buildings: the facade's own pattern glows, brightest where it is palest
     if (opts.matte) mat = Object.assign(mat.clone(), { metalness: 0, roughness: 0.8 });
     if (opts.solid) mat = Object.assign(mat.clone(), { alphaTest: 0, opacity: 1, transparent: false });   // some FBX exports carry a junk alpha that would cut the whole mesh away
+    // [polishN] opts.cover: alpha-tested foliage gets its colour bled under the cut-out edge and alpha-coverage mips (no pale
+    // fringes, no plant thinning to dots with distance), and 8x anisotropic filtering
+    if (opts.cover && mat.map && mat.alphaTest > 0) { const t = coverageMips(bleedOnce(mat.map), mat.alphaTest); if (t !== mat.map) mat = Object.assign(mat.clone(), { map: t }); }
+    if (opts.dither) mat = ditherFar(mat, opts.dither);
     return mat;
   };
   // [karst4] c[6]: an optional full orientation (THREE.Quaternion: a tree leaning out). [qa] Only a quaternion counts: other

@@ -21,6 +21,7 @@ try {
   p.on('pageerror', (e) => errs.push('PAGEERR ' + String(e).slice(0, 200)));
   p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text().slice(0, 200)); });
   if (+A.mbps > 0) { const c = await ctx.newCDPSession(p); await c.send('Network.enable'); await c.send('Network.emulateNetworkConditions', { offline: false, latency: +(A.rtt || 40), downloadThroughput: (+A.mbps * 1e6) / 8, uploadThroughput: 2e6 / 8 }); }
+  if (A.prof) await ctx.addInitScript(() => { window.__profOn = true; });
   await ctx.addInitScript(() => {
     performance.setResourceTimingBufferSize(20000);
     // which object a new program was built for: the scenes searched for a material whose current program it is
@@ -126,6 +127,15 @@ try {
           await new Promise((r) => setTimeout(r, 250));
         }
         try { g.dress(g.model, car); } catch (e) { /* */ }
+        for (const f of ['solid', 'metallic', 'pearl', 'candy', 'satin', 'matte']) {   // [preload3] the paint shop's finishes
+          const pr0 = g.renderer.gl.info.programs.length, t = performance.now();
+          try { g.previewPaint('#2f6fd0', f); } catch (e) { /* */ }
+          await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r))));
+          const gaps = P.gaps.filter(([x]) => x > t && x < performance.now()).map(([, d]) => d);
+          res.push({ id: 'paint:' + f, ms: 0, hitch: Math.round(Math.max(0, ...gaps)), progs: g.renderer.gl.info.programs.length - pr0, nm: '' });
+          await new Promise((r) => setTimeout(r, 250));
+        }
+        try { g.previewPaint(null); } catch (e) { /* */ }
         return res;
       });
       const hs2 = mods.map((x) => x.hitch).sort((a, c) => a - c);
@@ -156,7 +166,14 @@ try {
       const r = await p.evaluate(async ([id, drive]) => {
         const g = window.__game, P = window.__perf, t = performance.now();
         g.start(id);
+        if (window.__profOn) {   // --prof: the longest single call of the big per-frame steps once the run is on (countdown, first seconds)
+          const W = (window.__prof = {}), wrap = (o, k, nm) => { if (!o || typeof o[k] !== 'function' || o[k].__w) return; const f = o[k]; o[k] = function (...a) { const t = performance.now(); try { return f.apply(this, a); } finally { const d = performance.now() - t; if (g.state === 'countdown' || g.state === 'play') { const e = W[nm] || (W[nm] = [0, 0]); e[0] = Math.max(e[0], d); e[1] += d; } } }; o[k].__w = 1; };
+          const hook = () => { wrap(g, 'step', 'game.step'); wrap(g, 'simulate', 'simulate'); wrap(g, 'syncCar', 'syncCar'); wrap(g, 'updateCamera', 'camera'); wrap(g, 'pushHUD', 'hud'); wrap(g.renderer, 'render', 'render'); wrap(g.reflect, 'update', 'reflect'); wrap(g.level, 'update', 'level.update'); wrap(g.fxw, 'update', 'fx'); wrap(g.smoke, 'update', 'smoke');
+            (g.level.updaters || []).forEach((u, i) => { if (!u.__w) { const f = u; g.level.updaters[i] = function (...a) { const t = performance.now(); try { return f.apply(this, a); } finally { const d = performance.now() - t, nm = 'updater' + i + ':' + String(f).slice(0, 40).replace(/\s+/g, ' '); const e = W[nm] || (W[nm] = [0, 0]); e[0] = Math.max(e[0], d); e[1] += d; } }; g.level.updaters[i].__w = 1; } }); };
+          window.__profHook = hook;
+        }
         while (!['countdown', 'play'].includes(g.state)) { await new Promise((r) => setTimeout(r, 20)); if (performance.now() - t > 180000) return { id, fail: g.state }; }
+        if (window.__profHook) window.__profHook();
         const load = performance.now() - t, tc = performance.now(), pc = g.renderer.gl.info.programs.length;
         while (g.state !== 'play') await new Promise((r) => setTimeout(r, 10));
         const tp = performance.now();
@@ -175,6 +192,51 @@ try {
         const lt = P.long.filter(([x]) => x > r.tp && x < now);
         return { countdownWorst: Math.round(Math.max(0, ...cd)), first5Worst: Math.round(Math.max(0, ...f5)), first5Long: f5.filter((d) => d > 50).length, driveFrames: dr.length, driveLong: dr.filter((d) => d > 50).length, driveWorst: Math.round(Math.max(0, ...dr)), progsInRun: pr.reduce((a, [, n]) => a + n, 0), compileFrames: pr.filter(([, n, dt]) => n > 0).map(([x, n, dt, nm]) => `${((x - r.tp) / 1000).toFixed(1)}s+${n}:${Math.round(dt)}ms[${nm}]`).join(' '), longTasks: lt.length };
       }, [r]);
+      // --tour: the zones a run reaches later (each track tag: tunnels, the island's glass tube, THE RING's void, Karst's
+      // gallery ...) and plain respawns: the car is put there with the game's own respawn, then 1.2 s of frames are timed
+      if (A.tour) log('tour_' + id, await p.evaluate(async () => {
+        const g = window.__game, P = window.__perf, tr = g.level.track, stops = [], seen = new Set();
+        for (const t of tr.tags || []) { if (seen.has(t.tag)) continue; seen.add(t.tag); stops.push([t.tag, (t.s0 + t.s1) / 2]); }
+        const a = tr.s0 ?? 0, b = tr.s1 ?? tr.length; for (const f of [0.31, 0.62, 0.87]) stops.push(['respawn', a + (b - a) * f]);
+        const out = [];
+        for (const [tag, s] of stops.slice(0, 16)) {
+          const t = performance.now(), pr0 = g.renderer.gl.info.programs.length;
+          try { g.respawnToTrack(s); } catch (e) { out.push(tag + ':err'); continue; }
+          await new Promise((r) => setTimeout(r, 1200));
+          const gaps = P.gaps.filter(([x]) => x > t && x < t + 1200).map(([, d]) => d), nm = P.progs.filter(([x]) => x > t).map((x) => x[3]).filter(Boolean).join('|').slice(0, 90);
+          out.push(`${tag}@${Math.round(s)}:${Math.round(Math.max(0, ...gaps))}ms/${g.renderer.gl.info.programs.length - pr0}${nm ? '[' + nm + ']' : ''}`);
+        }
+        const worst = Math.max(0, ...out.map((x) => +(/:(\d+)ms/.exec(x) || [0, 0])[1]));
+        return { worst, stops: out };
+      }));
+      // --texaudit: the textures on what stands near the road: texels per meter (from the UVs and the world size), size,
+      // anisotropy; the ones under 150 px/m within 40 m of the road and the anisotropy spread
+      if (A.texaudit) log('tex_' + id, await p.evaluate(() => {
+        const g = window.__game, tr = g.level.track, R = g.renderer.gl, maxA = R.capabilities.getMaxAnisotropy(), near = [], aniso = {};
+        const pts = []; const a = tr.s0 ?? 0, b = tr.s1 ?? tr.length; for (let s = a; s < b; s += 20) pts.push([tr.x(s), tr.z(s)]);
+        const dist = (x, z) => { let d = 1e9; for (const [px, pz] of pts) d = Math.min(d, (px - x) ** 2 + (pz - z) ** 2); return Math.sqrt(d); };
+        const v = new (g.level.root.position.constructor)(), seenM = new Map();
+        g.scene.traverse((o) => {
+          if (!o.isMesh || !o.geometry || !o.geometry.attributes.uv || !o.material) return;
+          const m = Array.isArray(o.material) ? o.material[0] : o.material, t = m && m.map; if (!t || !t.image || !t.image.width) return;
+          o.updateWorldMatrix(true, false); o.geometry.computeBoundingSphere(); const bs = o.geometry.boundingSphere; v.copy(bs.center).applyMatrix4(o.matrixWorld);
+          const d = Math.max(0, dist(v.x, v.z) - bs.radius * o.matrixWorld.getMaxScaleOnAxis());
+          const key = (m.name || o.name || m.type) + '|' + t.uuid; if (seenM.has(key)) return; seenM.set(key, 1);
+          const A2 = t.anisotropy | 0; aniso[A2] = (aniso[A2] || 0) + 1;
+          if (d > 40) return;
+          const P = o.geometry.attributes.position, U = o.geometry.attributes.uv, I = o.geometry.index; let wa = 0, ua = 0; const sc = o.matrixWorld.getMaxScaleOnAxis();
+          const tri = (i) => (I ? I.getX(i) : i), n = Math.min((I ? I.count : P.count) / 3, 400);
+          for (let k = 0; k < n; k++) { const i0 = tri(k * 3), i1 = tri(k * 3 + 1), i2 = tri(k * 3 + 2);
+            const ax = P.getX(i1) - P.getX(i0), ay = P.getY(i1) - P.getY(i0), az = P.getZ(i1) - P.getZ(i0), bx = P.getX(i2) - P.getX(i0), by = P.getY(i2) - P.getY(i0), bz = P.getZ(i2) - P.getZ(i0);
+            wa += 0.5 * Math.hypot(ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx) * sc * sc;
+            ua += 0.5 * Math.abs((U.getX(i1) - U.getX(i0)) * (U.getY(i2) - U.getY(i0)) - (U.getX(i2) - U.getX(i0)) * (U.getY(i1) - U.getY(i0))); }
+          if (!(wa > 0) || !(ua > 0)) return;
+          const up = Math.min(t.image.width, R.capabilities.maxTextureSize), pxm = Math.sqrt(ua * t.repeat.x * t.repeat.y / wa) * up;
+          near.push([Math.round(pxm), (m.name || o.name || '?').slice(0, 28), t.image.width + 'x' + t.image.height, A2, Math.round(d)]);
+        });
+        near.sort((x, y) => x[0] - y[0]);
+        return { maxAniso: maxA, aniso, nearCount: near.length, lowest: near.slice(0, 14).map((r) => r.join(' ')) };
+      }));
       // results: end the run the way the game does and time the first results frames
       const res = await p.evaluate(async () => {
         const g = window.__game, P = window.__perf, pr0 = g.renderer.gl.info.programs.length, t = performance.now();
@@ -184,6 +246,7 @@ try {
         return { state: g.state, worst: Math.round(Math.max(0, ...gaps)), long: gaps.filter((d) => d > 50).length, progs: g.renderer.gl.info.programs.length - pr0, nm: P.progs.filter(([x]) => x > t).map((x) => x[3]).filter(Boolean).join('|').slice(0, 160) };
       });
       log('map_' + id, { load: r.load, ...d, results: res, warmPasses: await p.evaluate(() => window.__game._wpN ?? null) });
+      if (A.prof) log('prof_' + id, await p.evaluate(() => Object.entries(window.__prof || {}).sort((a, b) => b[1][0] - a[1][0]).slice(0, 10).map(([k, [mx, tot]]) => `${k} max ${Math.round(mx)} tot ${Math.round(tot)}`)));
       // --audit: texture units of every program built so far (MAX_TEXTURE_IMAGE_UNITS), and how the lamp-pool patch's
       // pre-compile estimate (dress_kit.js samplerEstimate) compares with what the compiled programs really use
       if (A.audit) log('audit_' + id, await p.evaluate(() => {

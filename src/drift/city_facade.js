@@ -35,7 +35,7 @@ function stripToArray(img, layers, srgb) {
   }
   const t = new THREE.DataArrayTexture(new Uint8Array(px.buffer.slice(0)), S, S, layers);
   t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 16;   // [texres] facade walls at grazing angles (was 8)
   t.needsUpdate = true; return { t, avg };
 }
 const loadImg = (file) => new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = ROOT() + 'drift/tex/' + file; });

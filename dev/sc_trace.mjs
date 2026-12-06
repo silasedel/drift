@@ -7,8 +7,9 @@
 import { chromium } from 'playwright-core';
 import fs from 'node:fs';
 const [carId = 'ae86', partId = 'super', out = '/tmp/sc_trace', port = '5351', cam = 'chase', mapId = 'lot'] = process.argv.slice(2);
-const LOCK = '/tmp/dw_headless.lock';
-while (true) { try { fs.mkdirSync(LOCK); break; } catch (e) { await new Promise((r) => setTimeout(r, 300)); } }
+// the machine-wide headless lock has two slots: take whichever is free (never both), release it when done
+let LOCK = null;
+while (!LOCK) { for (const L of ['/tmp/dw_headless.lock', '/tmp/dw_headless.lock2']) { try { fs.mkdirSync(L); LOCK = L; break; } catch (e) { /* taken */ } } if (!LOCK) await new Promise((r) => setTimeout(r, 300)); }
 const release = () => { try { fs.rmdirSync(LOCK); } catch (e) { /* gone */ } };
 process.on('exit', release); process.on('SIGINT', () => { release(); process.exit(130); });
 const b = await chromium.launch({ args: ['--mute-audio', '--autoplay-policy=no-user-gesture-required', '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
