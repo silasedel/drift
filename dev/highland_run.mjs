@@ -7,7 +7,7 @@ const [mapId, file, outDir = '.', port = '5185', size = '1280x720', quality = ''
 const [VW, VH] = size.split('x').map(Number);
 const body = fs.readFileSync(file, 'utf8');
 const lock = '/tmp/dw_headless.lock';
-const t0 = Date.now(); while (true) { try { fs.mkdirSync(lock); break; } catch (e) { if (Date.now() - t0 > 30 * 60e3) throw new Error('lock timeout'); await new Promise((r) => setTimeout(r, 400)); } }
+const t0 = Date.now(); while (true) { try { fs.mkdirSync(lock); break; } catch (e) { if (Date.now() - t0 > 120 * 60e3) throw new Error("lock timeout"); await new Promise((r) => setTimeout(r, 400)); } }
 console.log('lock after', ((Date.now() - t0) / 1000).toFixed(0), 's');
 const release = () => { try { fs.rmdirSync(lock); } catch (e) {} };
 process.on('exit', release); process.on('SIGINT', () => { release(); process.exit(1); });

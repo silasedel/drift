@@ -38,18 +38,18 @@ export function vineMap({ S, A, course, ends, terrain, common, sun, LEVELS, MAPS
   const B = VINE_BRIDGE;
   // the village hill: the ground inside the sweeper rises 20 m within 40 m of the road shelf (a hilltop), outside it falls away
   const borgo = { w: 13, rim: 20, run: 64, mamp: 0, rough: 0.2, dropR: 9, cliffW: 26 };   // [vine2] run 40 -> 64, rim 21 -> 20: the hill inside the sweeper rose ~52 % and its face read as a bare pale cut from the exit; now ~31 %, a grassed slope (this map's track params only)
-  const open = { w: 16, rim: 26, run: 120, mamp: 0.35, rough: 0.4, dropR: 0, cliffW: 4 };
+  const open = { w: 16, rim: 26, run: 120, mamp: 0.35, rough: 1.0, dropR: 0, cliffW: 4 };
   return {
     id: 'vine', name: 'VINEYARD HILLS', sub: 'Tuscan wine country', difficulty: 'EASY', song: null, like: 'valley', audioLike: 'valley', backdrop: 'vine',   // [art] the user's strip (backdrop.js)
     env: { ...MAPS.valley.env, skyPhoto: 'cota', sunDir: sun(-62, 17) },
-    biome: { ...MAPS.valley.biome, ...common, warp: 0.1, wallRough: 2.2, terraceH: 0, mtnAmp: 70, rimFar: 34, dropSoft: [1, 45, 110, 4],   // [vine2] soft drops (terrain.js): no flattened strip ending in a sheer face
+    biome: { ...MAPS.valley.biome, ...common, warp: 0.55, wallRough: 2.2, terraceH: 0, mtnAmp: 70, rimFar: 34, dropSoft: [1, 45, 110, 4],   // [vine2] soft drops (terrain.js): no flattened strip ending in a sheer face
       riverDepth: 0, tree: { thresh: 2, slopeMax: 0, line: 0 } },
     terrain: { ...terrain, margin: 560, fieldR: 760 },   // [vine2] fieldR 440 -> 760 (as Coastal Cliffs): where the valley field ended, ~440 m out all round, the far ground jumped up in a 45-69 deg ring wall 75-90 m high
     shadowExtent: 75,
     road: { closureProps: false, barrier: 'guardrail', railOffset: 2.4, railMode: () => 'hide', shoulder: 'grass', centre: 'dash', lineColor: 0xe6e2d6, kerbs: false, cornerMaxR: 130,
       ...ends(PRE, POST), tex: { asphalt: 'asphalt', rail: 'metal_rail', concrete: 'concrete' } },
     track: { stats: { km: 3.3, corners: 17 }, ds: 2, smooth: 16, lead: 40, tail: 60, start: { x: 0, z: 0, y: 60, heading: 10 },
-      defaults: { w: 16, rw: 7, rim: 26, run: 120, river: 0, mamp: 0.35, rough: 0.4, meander: 0, terrace: 0 },
+      defaults: { w: 16, rw: 7, rim: 26, run: 120, river: 0, mamp: 0.35, rough: 1.0, meander: 0, terrace: 0 },
       // EASY, 3.4 km, 14 corners: every one long and constant-radius (110-220 m), 19 m of tarmac, grades within +-3 %.
       segs: course([...PRE,
         // [vine2] "There's so many freaking straightaways ... throw a turn in it": every straight longer than ~50 m became a

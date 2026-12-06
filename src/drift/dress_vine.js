@@ -168,6 +168,13 @@ export async function dressVine(level, A) {
       const n = 1 + Math.floor(hash(k * 3.9) * 4);
       for (let j = 0; j < n; j++) { const x = q0.x + (hash(k * 7 + j) - 0.5) * 4, z = q0.z + (hash(k * 9 + j) - 0.5) * 4, g2 = H(x, z); rocks[(k + j) % 3].push([x, Math.max(g2, wy - 0.5) - 0.35, z, hash(k + j * 1.3) * 6.28, 0.35 + Math.pow(hash(k * 5.5 + j), 2) * 1.3]); }
     }
+    // [vine2] the steep parts of the ravine's banks (40-50 deg, 4-13 m): scrub and small rocks on them, so they read as a
+    // stream bank grown over and not a cut
+    for (let k = 0; k < 900; k++) {
+      const along = (hash(k * 3.3 + 0.1) - 0.5) * 2 * (B.len / 2 + 40), d = (hash(k * 2.1 + 0.9) < 0.5 ? -1 : 1) * (13 + Math.pow(hash(k * 5.1), 1.2) * 330), q0 = P(sm + along, d), gy = H(q0.x, q0.z);
+      if (gy < wy + 0.2 || gy > wy + 16) continue; terrain.normal(q0.x, q0.z, _v, 2); if (_v.y > 0.82) continue;
+      if (hash(k * 7.9) < 0.72) bank.push([q0.x, gy - 0.15, q0.z, hash(k) * 6.28, 0.9 + hash(k * 4.3) * 1.3]); else rocks[k % 3].push([q0.x, gy - 0.3, q0.z, hash(k * 1.1) * 6.28, 0.3 + hash(k * 6.3) * 0.6]);
+    }
     stats.bankRocks = (await instProp(level, A, 'boulder_a', rocks[0], { chunk: 200, far: 700 })) + (await instProp(level, A, 'boulder_b', rocks[1], { chunk: 200, far: 700 })) + (await instProp(level, A, 'boulder_c', rocks[2], { chunk: 200, far: 700 }));
     stats.riverBank = (await instProp(level, A, 'bush', bank, { chunk: 200, far: 700 })) + (await instProp(level, A, 'oak', trees, { chunk: 200, far: 900 }));
     stats.bridge = Math.round(sm);
