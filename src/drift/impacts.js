@@ -163,7 +163,7 @@ export class Impacts {
   _paint(model) {
     const key = model && model.paint; if (this._pk === key && this._pc) return this._pc;
     this._pk = key; try { this._pc = new THREE.Color(key || '#8a9099'); } catch (e) { this._pc = new THREE.Color(0.5, 0.5, 0.52); }
-    this._pc.lerp(_c.setRGB(0.35, 0.36, 0.38), 0.12);
+    this._pc.lerp(_c.setRGB(0.35, 0.36, 0.38), 0.2);
     return this._pc;
   }
   _scrape(px, pz, nx, nz, dv, vt, v, kind) {

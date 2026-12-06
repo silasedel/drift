@@ -47,7 +47,7 @@ const GLSL_SCRAPE = `
     L.rgb = vec3(0.66, 0.67, 0.68) * aa; L.a = aa; scM = 0.95 * aa; scR = 0.38 * aa;
     aa = env * smoothstep(0.6, 0.82, scN(vec2(u * 0.6 + sd * 4.0, h * 22.0))) * (0.5 + 0.5 * pz) * 0.8;   // black smears of bumper plastic and tire rubber
     L.rgb = L.rgb * (1.0 - aa) + vec3(0.03, 0.03, 0.032) * aa; L.a += aa * (1.0 - L.a); scM = scM * (1.0 - aa); scR = scR * (1.0 - aa) + 0.7 * aa;
-    aa = env * pM * 0.92;                                                                // the car's paint on the beam
+    aa = env * pM * (0.55 + 0.35 * pz);                                                   // the car's paint on the beam
     L.rgb = L.rgb * (1.0 - aa) + paint * aa; L.a += aa * (1.0 - L.a); scM = scM * (1.0 - aa); scR = scR * (1.0 - aa) + 0.5 * aa;
     aa = env * line * (0.8 + 0.2 * pz);                                                  // bright scratched zinc and steel, cutting through it all
     L.rgb = L.rgb * (1.0 - aa) + vec3(0.95, 0.95, 0.96) * aa; L.a += aa * (1.0 - L.a); scM = scM * (1.0 - aa) + aa; scR = scR * (1.0 - aa) + 0.14 * aa;
@@ -59,15 +59,15 @@ const GLSL_SCRAPE = `
     L.rgb = vec3(0.6, 0.58, 0.54) * aa; L.a = aa; scR = 0.95 * aa;
     aa = env * (rub > 0.5 ? 0.85 : 0.6) * smoothstep(0.5, 0.75, scN(vec2(u * 0.7 + sd * 2.0, h * 9.0))) * mix(1.0 - smoothstep(0.2, 0.42, h), 0.25, rub);   // black tire rubber, low down
     L.rgb = L.rgb * (1.0 - aa) + vec3(0.018, 0.017, 0.016) * aa; L.a += aa * (1.0 - L.a); scR = scR * (1.0 - aa) + 0.72 * aa;
-    aa = env * pM * 0.95;                                                                // paint
+    aa = env * pM * (0.5 + 0.35 * pz);                                                    // paint, thin where it barely touched
     L.rgb = L.rgb * (1.0 - aa) + paint * aa; L.a += aa * (1.0 - L.a); scR = scR * (1.0 - aa) + 0.55 * aa;
     aa = env * line * 0.55 * (1.0 - rub);                                                // fine grooves cut by the car's hard edges
     L.rgb = L.rgb * (1.0 - aa) + vec3(0.7, 0.68, 0.64) * aa; L.a += aa * (1.0 - L.a); scR = scR * (1.0 - aa) + 0.9 * aa;
     // chipped grit: a few fresh pale flakes knocked out of the face where it pressed hardest, each its own size, place and
     // shape (stretched along the scrape), a dark broken lip under it; none on a tire wall, gone to a faint speckle far away
     vec2 cq = vec2(u * 0.35, h) * 60.0, cc = floor(cq); float ch = scH2(cc + sd), cs = scH2(cc + sd + 3.7);
-    vec2 cf = fract(cq) - vec2(0.2 + 0.6 * scH2(cc + 1.3), 0.2 + 0.6 * scH2(cc + 7.1)); cf.x *= 0.45;
-    float crad = 0.06 + 0.16 * cs, chipOn = (1.0 - rub) * env * step(0.93 - 0.08 * pz * pz - 0.04 * hd, ch);
+    vec2 cf = fract(cq) - vec2(0.2 + 0.6 * scH2(cc + 1.3), 0.2 + 0.6 * scH2(cc + 7.1)); cf.x *= 0.7;
+    float crad = 0.05 + 0.13 * cs, chipOn = (1.0 - rub) * env * step(0.975 - 0.03 * pz * pz - 0.025 * hd, ch);
     float chFar = 1.0 - smoothstep(0.4, 1.0, fwidth(cq.y));
     float cr = 1.0 - smoothstep(crad * 0.7, crad, length(cf)), lip = (1.0 - smoothstep(crad, crad * 1.35, length(cf + vec2(0.0, 0.03)))) - cr;
     aa = chipOn * chFar * clamp(lip, 0.0, 1.0) * 0.7; L.rgb = L.rgb * (1.0 - aa) + vec3(0.12, 0.115, 0.11) * aa; L.a += aa * (1.0 - L.a); scR = scR * (1.0 - aa) + 0.95 * aa;
