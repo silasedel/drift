@@ -596,7 +596,7 @@ export async function dressVine(level, A) {
   { const live = vineItems.filter((v) => !v.dead); stats.vineStubs = vineItems.length - live.length; vineItems.length = 0; for (const v of live) vineItems.push(v);   /* (no spread: 150k+ arguments overflow the stack) */ }
   { // [vine3] the gnarled trunks and cordon arms in 3D within ~45 m (instanced on the same segment matrices)
     const tg = vineTrunkGeo(3), tm = barkMaterial(0x6a5a48);
-    stats.vineTrunks = lodInstances(level, 'vine-trunks', vineItems.filter((v) => !v.dead).map((v) => ({ x: v.x, y: v.y, z: v.z, m: v.m, v: 0 })), [{ near: [{ geometry: tg, material: tm }], far: null }], { chunk: 48, near: 46, far: 47, castNear: true }).count; }
+    stats.vineTrunks = lodInstances(level, 'vine-trunks', vineItems.filter((v) => !v.dead).map((v) => ({ x: v.x, y: v.y, z: v.z, m: v.m, v: 0 })), [{ near: [{ geometry: tg, material: tm }], far: null }], { chunk: 40, near: 32, far: 33, castNear: false }).count; }   // (within ~32 m, no shadow: the canopy shades them)
   stats.vines = lodInstances(level, 'vines', vineItems, vSeg, { chunk: 100, near: 80 + 25 * q, far: reach + 300, castNear: true, castFar: false });
   { // [vine2] row ends: an end post on every one (the canopy tapers to it: vineSegmentGeo2 taper)
     const posts = [], roses = [], fTex = await loadTex('vine_flowers2_col.png', true), bloomM = leafMaterial(fTex, null, { sunDir: sunW, sunColor: sunC, transl: 0.5, alphaTest: 0.45, vtx: false, color: 0xffd6d6 });
