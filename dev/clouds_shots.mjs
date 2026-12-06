@@ -66,11 +66,12 @@ try {
           const R = g.renderer;
           for (const t of perfTiers) {
             R.applyQuality(t); R.q.pixelRatio = 1; R.resize(); L.setupShadows(R.q); W.at(len * 0.1); W.step(30);
-            const on = await S.perf([0.1, 0.3, 0.5, 0.7, 0.9], 16);
-            const cl = R.pipe.clouds; let off = null;
-            if (cl) { cl.enabled = false; off = await S.perf([0.1, 0.3, 0.5, 0.7, 0.9], 16); cl.enabled = true; }
-            const med = (a) => { const v = a.map((x) => x.gpuMs).filter((x) => x != null).sort((x, y) => x - y); return v.length ? v[v.length >> 1] : null; };
-            res.perf[t] = { gpu: med(on), gpuNoClouds: off ? med(off) : null, size: [R.pipe.w, R.pipe.h] };
+            // the GPU is shared with other agents' browsers: on / off interleaved 3 times, the lowest median of each kept
+            const cl = R.pipe.clouds, med = (a) => { const v = a.map((x) => x.gpuMs).filter((x) => x != null).sort((x, y) => x - y); return v.length ? v[v.length >> 1] : null; };
+            const on = [], off = [];
+            for (let k = 0; k < 3; k++) { on.push(med(await S.perf([0.1, 0.3, 0.5, 0.7, 0.9], 12))); if (cl) { cl.enabled = false; off.push(med(await S.perf([0.1, 0.3, 0.5, 0.7, 0.9], 12))); cl.enabled = true; } }
+            const lo = (a) => { const v = a.filter((x) => x != null); return v.length ? Math.min(...v) : null; };
+            res.perf[t] = { gpu: lo(on), gpuNoClouds: lo(off), runs: [on, off], size: [R.pipe.w, R.pipe.h] };
           }
         }
         res.info = g.renderer.pipe.clouds ? g.renderer.pipe.clouds.info() : null;

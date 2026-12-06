@@ -25,8 +25,8 @@ export const CLOUD_TIERS = {
   low: { bake: 1 },
   medium: { div: 3, steps: 40, light: 5, blend: 0.12 },
   mhigh: { div: 3, steps: 52, light: 6, blend: 0.12 },
-  high: { div: 2, steps: 64, light: 6, blend: 0.14 },
-  ultra: { div: 2, steps: 96, light: 6, blend: 0.18 },
+  high: { div: 3, steps: 64, light: 6, blend: 0.14 },
+  ultra: { div: 2, steps: 80, light: 6, blend: 0.16 },
 };
 
 // ---- the noise volumes (tileable): shape RGBA = Perlin-Worley, Worley fBm at 4 / 8 / 16 cells; detail RGB = Worley fBm at 2 / 4 / 8
@@ -74,7 +74,7 @@ const MARCH_FS = (atmos) => /* glsl */`
   uniform vec4 uMarch;                         // max steps, light taps, max distance (m), frame
   uniform vec4 uLook;                          // forward g, back g, multiple scattering, powder
   uniform float uR;                            // planet radius (m)
-  uniform vec3 uBakePos; uniform vec2 uFogCap;
+  uniform vec3 uBakePos; uniform vec2 uFogCap; uniform float uBdR;
   uniform vec4 uCovFar;   // coverage added far off (sky, low), from / to (m, horizontal from the camera): valleys full of cloud into the distance   // the air laid over a layer is that of at most this many metres (sky, low)
   float remap(float x, float a, float b, float c, float d){ return c + (x - a) / (b - a) * (d - c); }
   float hg(float c, float g){ float g2 = g * g; return (1.0 - g2) / pow(max(1.0 + g2 - 2.0 * g * c, 1e-4), 1.5); }   // x 4 pi: isotropic = 1
@@ -92,6 +92,7 @@ const MARCH_FS = (atmos) => /* glsl */`
   float den(vec3 p, float hf, vec4 L0, vec4 L1, vec4 L2, vec4 L3, bool full, float cb){
     vec2 wq = (p.xz + uWind.xy * 0.35) * L2.x;
     float wn = texture(tShape, vec3(wq, 0.23)).g * 0.62 + texture(tShape, vec3(wq * 2.9 + 0.37, 0.61)).r * 0.38;
+    wn = smoothstep(0.28, 0.72, wn);   // the full range: clear holes and thick banks, not an even grey
     float cov = clamp(L0.z + cb + (wn - 0.5) * L2.y, 0.0, 1.0);
     if (cov <= 0.0) return 0.0;
     float pr = L1.w;
@@ -143,12 +144,17 @@ const MARCH_FS = (atmos) => /* glsl */`
         od *= ext;
         float sun = (ph0 * exp(-od) + uLook.z * (0.5 * ph1 * exp(-od * 0.4) + 0.25 * ph2 * exp(-od * 0.16)));
         float pw = 1.0 - exp(-dn * uLook.w);
-        sun *= mix(pw, 1.0, 0.35 + 0.65 * smoothstep(-0.2, 0.9, cosT));   // powder: dark sun-facing rims seen from the side / away
+        sun *= mix(pw, 1.0, 0.6 + 0.4 * smoothstep(-0.2, 0.9, cosT));   // powder: dark sun-facing rims seen from the side / away
         #ifndef PANO
         if (L3.z > 0.5) sun *= mix(0.25, 1.0, atSunVis(p));   // the low layer lies in the mountains' shadow
         #endif
-        vec3 amb = (mix(uAmbBot, uAmbHor, smoothstep(0.0, 0.5, hf)) * (1.0 - smoothstep(0.4, 1.0, hf)) + uAmbTop * smoothstep(0.4, 1.0, hf)) * L2.w;
-        amb *= mix(0.38, 1.0, hf) * mix(1.0, 0.8, clamp(dn * 0.7, 0.0, 1.0));
+        // sky light: from above through the cloud over the point (two taps up), from the horizon and the ground below
+        float up1 = (1.0 - hf) * thick;
+        float odU = (hf + 0.2 < 1.0 ? den(p + vec3(0.0, up1 * 0.3, 0.0), hf + (1.0 - hf) * 0.3, L0, L1, L2, L3, false, cb) : 0.0) * 0.45
+                  + (hf + 0.2 < 1.0 ? den(p + vec3(0.0, up1 * 0.7, 0.0), hf + (1.0 - hf) * 0.7, L0, L1, L2, L3, false, cb) : 0.0) * 0.55;
+        odU *= up1 * ext;
+        vec3 amb = (uAmbTop * mix(1.0, exp(-odU * 0.35), 0.7) * (0.6 + 0.4 * hf) + mix(uAmbBot, uAmbHor, 0.35 + 0.4 * hf) * mix(0.6, 0.3, hf)) * L2.w;
+        amb *= mix(1.0, 0.85, clamp(dn * 0.7, 0.0, 1.0));
         vec3 Lr = uSunL * sun + amb;
         float a = 1.0 - exp(-dn * ext * dt);
         sl += tl * Lr * a; wsum += tl * a; wt += tl * a * t; tl *= 1.0 - a;
@@ -182,7 +188,9 @@ const MARCH_FS = (atmos) => /* glsl */`
     #endif
     float cosT = dot(rd, uSunDir);
     vec3 scat = vec3(0.0); float T = 1.0;
-    if (uB0.w > 0.0) layer(ro, rd, tScene, uB0, uB1, uB2, uB3, uMarch.x, jit, cosT, uFogCap.y, uCovFar.y, scat, T);
+    // the low layer lies in front of the painted far scenery's foot too (it stands in the cloud sea, 5.2 km out)
+    float tLow = (uBdR > 0.0 && abs(tScene * length(rd.xz) - uBdR) < 40.0) ? 1e9 : tScene;
+    if (uB0.w > 0.0) layer(ro, rd, tLow, uB0, uB1, uB2, uB3, uMarch.x, jit, cosT, uFogCap.y, uCovFar.y, scat, T);
     if (uA0.w > 0.0 && T > 0.02) layer(ro, rd, tScene, uA0, uA1, uA2, uA3, uMarch.x, jit, cosT, uFogCap.x, uCovFar.x, scat, T);
     gl_FragColor = vec4(max(scat, vec3(0.0)), clamp(T, 0.0, 1.0));
   }`;
@@ -256,13 +264,14 @@ export class CloudLayer {
       uA0: { value: new THREE.Vector4() }, uA1: { value: new THREE.Vector4() }, uA2: { value: new THREE.Vector4() }, uA3: { value: new THREE.Vector4() },
       uB0: { value: new THREE.Vector4() }, uB1: { value: new THREE.Vector4() }, uB2: { value: new THREE.Vector4() }, uB3: { value: new THREE.Vector4() },
       uWind: { value: new THREE.Vector4() }, uMarch: { value: new THREE.Vector4(64, 6, 40000, 0) }, uLook: { value: new THREE.Vector4(0.8, -0.3, 0.6, 6) },
-      uR: { value: 6.36e6 }, uBakePos: { value: new THREE.Vector3() }, uFogCap: { value: new THREE.Vector2(5000, 1e5) }, uCovFar: { value: new THREE.Vector4(0, 0, 1e5, 2e5) },
+      uR: { value: 6.36e6 }, uBakePos: { value: new THREE.Vector3() }, uFogCap: { value: new THREE.Vector2(5000, 1e5) }, uCovFar: { value: new THREE.Vector4(0, 0, 1e5, 2e5) }, uBdR: { value: 0 },
     };
     this.tU = { tDepth: pipe.uDepth, uProj: pipe.uProj, uCamWorld: this.U.uCamWorld, uCamPos: this.U.uCamPos, tCur: { value: null }, tHist: { value: null }, uPrevVP: { value: new THREE.Matrix4() }, uT: { value: new THREE.Vector4() }, uRep: { value: new THREE.Vector2(2000, 300) } };
     this.aU = { tDepth: pipe.uDepth, uProj: pipe.uProj, uCamWorld: this.U.uCamWorld, uCamPos: this.U.uCamPos, tScene: { value: null }, tCloud: { value: null }, uLow: { value: new THREE.Vector2(1, 1) }, uPano: { value: 0 } };
     this.mTemp = mk(TEMP_FS, this.tU); this.mApply = mk(APPLY_FS, this.aU);
     this.mMarch = null; this.mBake = null; this.T = null; this.hi = 0; this.frame = 0;
     this.wind = [0, 0, 0, 0]; this.prevVP = new THREE.Matrix4(); this.havePrev = false; this.prevPos = new THREE.Vector3(); this.prevDir = new THREE.Vector3();
+    this._occ = []; this._occScene = null;
     this.lowOn = false; this.bands = null; this.ground = 0; this.skyKey = null; this.bakeStrip = -1; this.bakeKey = '';
   }
   // the map's look: env.clouds (see looks_clouds.js), or none
@@ -303,13 +312,13 @@ export class CloudLayer {
       v0.set(L.base + g, L.top + g, L.coverage ?? 0.5, L.density ?? 1);
       v1.set(1 / (L.shape ?? 3000), 1 / (L.detail ?? 400), L.erosion ?? 0.35, L.profile ?? 1);
       v2.set(1 / (L.weather ?? 16000), L.covVar ?? 0.6, L.ext ?? 0.035, L.amb ?? 1);
-      v3.set(L.fog ?? 1, L.near ?? 0, L.shadow ? 1 : 0, L.wisp ?? 4);
+      v3.set(L.fog ?? (L === c.sky ? 0.35 : 1), L.near ?? 0, L.shadow ? 1 : 0, L.wisp ?? 4);
     };
     lay(c.sky, U.uA0.value, U.uA1.value, U.uA2.value, U.uA3.value, c.sky && c.sky.rel !== false);
     this.lowOn = !!(c.low && !Q.bake);
     lay(this.lowOn ? c.low : null, U.uB0.value, U.uB1.value, U.uB2.value, U.uB3.value, c.low && c.low.rel);
-    U.uLook.value.set(c.silver ?? 0.8, c.back ?? -0.25, c.ms ?? 0.7, c.powder ?? 6);
-    U.uMarch.value.set(Q.steps || 96, Q.light || 6, c.far ?? 42000, 0); U.uFogCap.value.set(c.fogCap ?? 5000, 1e5);
+    U.uLook.value.set(c.silver ?? 0.8, c.back ?? -0.25, c.ms ?? 0.85, c.powder ?? 6);
+    U.uMarch.value.set(Q.steps || 96, Q.light || 6, c.far ?? 42000, 0); U.uFogCap.value.set(c.fogCap ?? 3000, 1e5);
     { const f = c.covFar || [0, 0, 1e5, 2e5]; U.uCovFar.value.set(f[0], f[1], f[2], f[3]); }
     this.tU.uRep.value.set(U.uA0.value.x, this.lowOn ? (U.uB0.value.x + U.uB0.value.y) / 2 : U.uA0.value.x);
     // the Karst bands give way to the low layer (and come back on the tiers that do not march it)
@@ -380,6 +389,7 @@ export class CloudLayer {
       W[0] = (W[0] + w[0] * k) % (per * 64); W[1] = (W[1] + w[1] * k) % (per * 64); W[2] = (W[2] + w[0] * k * 1.7) % (dper * 64); W[3] = (W[3] + w[1] * k * 1.7) % (dper * 64);
       U.uWind.value.set(W[0], W[1], W[2], W[3]); }
     cam.updateMatrixWorld();
+    this.occluders(cam);
     U.uCamWorld.value.copy(cam.matrixWorld); U.uCamPos.value.setFromMatrixPosition(cam.matrixWorld);
     this.frame++; U.uMarch.value.w = this.frame % 64;
     const prevRT = gl.getRenderTarget();
@@ -409,6 +419,21 @@ export class CloudLayer {
     this.pass(this.mApply, T.out);
     gl.setRenderTarget(prevRT);
     return T.out;
+  }
+  // the painted far scenery (backdrop.js strips, 5.2 km out) is drawn without depth: its cut-out is written into the scene's
+  // depth here (colour masked) so the clouds stand behind the far mountains, not across them
+  occluders(cam) {
+    const P = this.pipe, scene = P.r.worldScene, T = P.targets; if (!scene || !T || !T.scene) return;
+    if (this._occScene !== scene || (!this._occ.length && (this.frame % 90) === 0)) { this._occScene = scene; this._occ = []; scene.traverse((o) => { if (o.isMesh && o.name === 'Backdrop') this._occ.push(o); }); }
+    this.U.uBdR.value = this._occ.length ? 5200 : 0;   // backdrop.js R
+    if (!this._occ.length) return;
+    const gl = this.gl, ac = gl.autoClear; gl.autoClear = false; gl.setRenderTarget(T.scene);
+    for (const m of this._occ) {
+      if (!m.visible || !m.parent) continue;
+      const mat = m.material, cw = mat.colorWrite, dw = mat.depthWrite; mat.colorWrite = false; mat.depthWrite = true;
+      try { gl.render(m, cam); } finally { mat.colorWrite = cw; mat.depthWrite = dw; }
+    }
+    gl.autoClear = ac;
   }
   dispose() { this.freeT(); this.pano && this.pano.dispose(); this.tShape && this.tShape.dispose(); this.tDetail && this.tDetail.dispose(); this.mMarch && this.mMarch.dispose(); this.mBake && this.mBake.dispose(); }
 }

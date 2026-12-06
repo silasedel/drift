@@ -10,33 +10,35 @@
 // and for the whole: panoSoft (0..1, how far the sky photo's own clouds are softened away above the horizon), wind [x, z] m/s, silver (forward phase g), back, ms (multiple scattering), powder, sun (sun gain), far (m).
 // The weather follows each map's light and sky photo: cumulus under a high sun, broken altocumulus lit from below at sunset,
 // a torn stratocumulus deck over the Highlands, overcast and valley cloud in the Karst pillars.
-const CUMULUS = { base: 1500, top: 3300, rel: true, coverage: 0.3, covVar: 0.9, profile: 1, shape: 5200, detail: 800, weather: 22000, erosion: 0.32, ext: 0.06, density: 1, wisp: 4 };
-const ALTOCU = { base: 2700, top: 3700, rel: true, coverage: 0.42, covVar: 0.7, profile: 0.45, shape: 2600, detail: 380, weather: 11000, erosion: 0.5, ext: 0.04, density: 0.85, wisp: 3 };
-const DECK = { base: 1000, top: 2100, rel: true, coverage: 0.72, covVar: 0.55, profile: 0.25, shape: 3200, detail: 460, weather: 13000, erosion: 0.4, ext: 0.03, density: 0.9, wisp: 2.5 };
+const CUMULUS = { base: 1500, top: 3300, rel: true, coverage: 0.24, covVar: 0.45, profile: 1, shape: 5200, detail: 800, weather: 22000, erosion: 0.32, ext: 0.05, density: 1, wisp: 4 };
+const ALTOCU = { base: 2700, top: 3700, rel: true, coverage: 0.38, covVar: 0.55, profile: 0.45, shape: 2600, detail: 380, weather: 11000, erosion: 0.5, ext: 0.04, density: 0.85, wisp: 3 };
+const DECK = { base: 1000, top: 2100, rel: true, coverage: 0.66, covVar: 0.8, profile: 0.25, shape: 3200, detail: 460, weather: 13000, erosion: 0.4, ext: 0.03, density: 0.9, wisp: 2.5 };
+// low scattered cumulus humilis / fractus: at sunset they stand dark against the glowing sky photo with sun-lit rims
+const FRACTUS = { base: 1100, top: 2100, rel: true, coverage: 0.17, covVar: 0.6, profile: 0.85, shape: 3400, detail: 520, weather: 16000, erosion: 0.45, ext: 0.055, density: 1, wisp: 3 };
 const lay = (base, o = {}) => ({ ...base, ...o });
 
 export const CLOUD_LOOKS = {
-  valley: { sky: lay(ALTOCU, { coverage: 0.4 }), wind: [7, 2.5] },                                   // sunset in the canyon: broken altocumulus lit gold from below
-  heights: { sky: lay(CUMULUS, { base: 2000, top: 3700, coverage: 0.3 }), wind: [6, 3] },            // clear alpine morning: fair-weather cumulus over the peaks
+  valley: { sky: lay(FRACTUS, { coverage: 0.2 }), wind: [7, 2.5], panoSoft: 0, ms: 0.6 },   // sunset in the canyon: the photo's lit altocumulus above, low cumulus drifting dark across it
+  heights: { sky: lay(CUMULUS, { base: 2000, top: 3700, coverage: 0.22 }), wind: [6, 3] },            // clear alpine morning: fair-weather cumulus over the peaks
   redrock: { sky: lay(CUMULUS, { base: 2600, top: 4200, coverage: 0.24, covVar: 0.8 }), wind: [5, 1] },   // desert noon: a few high-based cumulus
-  circuit: { sky: lay(CUMULUS, { coverage: 0.38 }), wind: [6, 2] },                                   // fair-weather cumulus field
-  pg: { sky: lay(CUMULUS, { coverage: 0.34 }), wind: [6, 2] },
-  island: { sky: lay(CUMULUS, { base: 900, top: 2600, coverage: 0.34, shape: 3200 }), wind: [8, 2] },   // tropical trade-wind cumulus, low bases
-  cota: { sky: lay(ALTOCU, { coverage: 0.34 }), wind: [6, 1.5] },
-  vine: { sky: lay(ALTOCU, { coverage: 0.36 }), wind: [5, 1.5] },
-  airfield: { sky: lay(ALTOCU, { coverage: 0.3, base: 3000, top: 3900 }), wind: [6, 1] },
-  coast: { sky: lay(ALTOCU, { coverage: 0.42 }), wind: [7, 2] },
-  sakura: { sky: lay(ALTOCU, { coverage: 0.46, base: 2400, top: 3500 }), wind: [5, 2] },
+  circuit: { sky: lay(CUMULUS, { coverage: 0.26 }), wind: [6, 2] },                                   // fair-weather cumulus field
+  pg: { sky: lay(CUMULUS, { coverage: 0.24 }), wind: [6, 2] },
+  island: { sky: lay(CUMULUS, { base: 900, top: 2600, coverage: 0.25, shape: 4200 }), wind: [8, 2] },   // tropical trade-wind cumulus, low bases
+  cota: { sky: lay(FRACTUS, { coverage: 0.17 }), wind: [6, 1.5], panoSoft: 0, ms: 0.6 },
+  vine: { sky: lay(FRACTUS, { coverage: 0.18 }), wind: [5, 1.5], panoSoft: 0, ms: 0.6 },
+  airfield: { sky: lay(FRACTUS, { coverage: 0.15 }), wind: [6, 1], panoSoft: 0, ms: 0.6 },
+  coast: { sky: lay(FRACTUS, { coverage: 0.2 }), wind: [7, 2], panoSoft: 0, ms: 0.6 },
+  sakura: { sky: lay(FRACTUS, { coverage: 0.15 }), wind: [5, 2], panoSoft: 0, ms: 0.6 },   // the photo's fiery sky stays; low cloud drifts dark across it
   outback: { sky: lay(CUMULUS, { base: 2400, top: 3900, coverage: 0.2, covVar: 0.8 }), wind: [6, 2] },
-  harbor: { sky: lay(DECK, { base: 500, top: 1400, coverage: 0.86, covVar: 0.35, density: 1 }), wind: [5, 2], silver: 0.6, panoSoft: 0 },   // foggy port: a low grey stratus deck
-  highland: { sky: lay(DECK, { base: 900, top: 2600, coverage: 0.62, covVar: 0.7, profile: 0.5, density: 1.1 }), wind: [9, 3] },   // a slate deck torn open round the sun
+  // Harbor Yard: none (sea fog: the sky is the fog; its overcast photo stays as it is)
+  highland: { sky: lay(FRACTUS, { base: 600, top: 1500, coverage: 0.22, covVar: 0.7, profile: 0.6 }), wind: [11, 4], panoSoft: 0, ms: 0.7 },   // the photo's slate deck torn open round the sun, low scud racing under it
   // Karst Peaks: a damp overcast morning: a broken stratocumulus deck over the pillars, and the valleys full of cloud and fog
   // banks lying among them (the low layer; absolute altitudes: the valley floor is at 150 m, the bridges at ~300-400 m)
   karst: {
     sky: lay(DECK, { base: 800, top: 1500, coverage: 0.4, covVar: 0.85, profile: 0.45, ext: 0.02, density: 0.8, rel: false }),
     low: { base: 110, top: 390, rel: false, coverage: 0.44, covVar: 0.9, profile: 0.6, shape: 1500, detail: 160, weather: 3200, erosion: 0.5, ext: 0.03, density: 1, wisp: 2, amb: 1.05, fog: 0.75, near: 60, shadow: true },
     covFar: [0, 0.2, 1500, 5000], panoSoft: 0,   // the far valleys fill with cloud (the baked ground ends ~2-3 km out)
-    wind: [2.2, 0.8], silver: 0.7, sun: 1.0,
+    wind: [2.2, 0.8], silver: 0.7, sun: 1.35, ambGain: 1.2,
   },
 };
 
