@@ -55,7 +55,7 @@ export function polyGenome(G, seed) {
   G.over = 0.06 + r() * 0.12;
   G.beds = []; for (let y = 4 + r() * 8; y < 700; y += 5 + r() * 14) G.beds.push([y, r() < 0.5 ? 0.9 + r() * 1.8 : 0.25 + r() * 0.6, 0.5 + r() * 1.4]);
   // joints: the deep ones run the full height, more of them, narrower and deeper
-  G.fis = []; const nj = 5 + Math.floor(r() * 5); for (let i = 0; i < nj; i++) G.fis.push([f[Math.floor(r() * n)][0] + Math.PI / n * (r() - 0.5) * 1.6, 0.12 + r() * 0.3, 0.025 + r() * 0.03, r() * 10, r() < 0.6 ? 0 : r() * 0.7]);
+  G.fis = []; const nj = 5 + Math.floor(r() * 5); for (let i = 0; i < nj; i++) G.fis.push([f[Math.floor(r() * n)][0] + Math.PI / n * (r() - 0.5) * 1.6, 0.08 + r() * 0.18, 0.03 + r() * 0.035, r() * 10, r() < 0.6 ? 0 : r() * 0.7]);   // ([karstv5] shallower, wider: deep narrow ones read as battlements at the brow)
   if (r() < 0.45) { const a = r() * TAU, die = 0.72 + r() * 0.16; G.fis.push([a, 0.55 + r() * 0.2, 0.16 + r() * 0.08, r() * 10, die], [a + Math.PI + (r() - 0.5) * 0.4, 0.55 + r() * 0.2, 0.16 + r() * 0.08, r() * 10, die]); G.split = 1; }   // a split top: two towers
   G.taper = 0.04 + r() * 0.2; G.lump *= 0.6;
 }
@@ -221,7 +221,7 @@ export const CROWN_KINDS = [
   // broadleaf crowns): their blobs in the caps are flat pads too, so the far crowns read as layered pine, not helmets
   ['cliff_pine', 0.3, 0.8, 1.25, 4.0, 1.7, 6.6, 0, null],
   ['cliff_pine2', 0.2, 0.7, 1.1, 3.6, 1.5, 5.6, 0, null],
-  ['oak_big', 0.17, 0.5, 0.85, 5.6, 3.2, 7.6, 0, null],
+  ['banyan', 0.17, 0.45, 0.75, 5.6, 3.2, 7.6, 0, null],   // [karstv6] the Chinese banyan (it was the library's European oak)
   ['pine_c', 0.16, 0.75, 1.2, 2.6, 4.4, 6.0, 1, 'pine_c_lod'],
   ['pine_b', 0.1, 0.55, 0.85, 3.7, 6.6, 9.2, 1, 'pine_b_lod'],
   ['pine_a', 0.07, 0.6, 0.9, 2.8, 8.6, 12.8, 1, 'pine_a_lod'],   // the emergent pines standing over the canopy
@@ -331,7 +331,7 @@ export function rockMaterial(T, o = {}) {
   const det = T.det || T.rock;
   const U = { tKRock: { value: T.rock.map }, tKRockN: { value: T.rock.normalMap }, tKRockA: { value: T.rock.armMap }, tKDet: { value: det.map }, tKDetN: { value: det.normalMap },
     tKLich: { value: T.lichen.map }, tKMoss: { value: T.moss.map },
-    uKTile: { value: new THREE.Vector4(o.tile ?? 16, o.detTile ?? 3.6, o.lichen ?? 0.6, o.moss ?? 1) }, uKTint: { value: new THREE.Color(o.tint ?? 0xffffff) }, uKFloor: { value: o.floor ?? 150 } };
+    uKTile: { value: new THREE.Vector4(o.tile ?? 16, o.detTile ?? 3.6, o.lichen ?? 0.6, o.moss ?? 1) }, uKTint: { value: new THREE.Color(o.tint ?? 0xffffff) }, uKFloor: { value: o.floor ?? 150 }, uKFlute: { value: o.flute ?? 1 } };   // [karstv6] flute: the fluting's strength (an overhang's leaning faces: it striped them)
   m.userData.k = U;
   chainCompile(m, (sh) => {
     Object.assign(sh.uniforms, U);
@@ -353,7 +353,7 @@ export function rockMaterial(T, o = {}) {
         #endif`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
         varying vec3 vKW; varying vec3 vKN; varying float vKAO;
-        uniform sampler2D tKRock, tKRockN, tKRockA, tKDet, tKDetN, tKLich, tKMoss; uniform vec4 uKTile; uniform vec3 uKTint; uniform float uKFloor;
+        uniform sampler2D tKRock, tKRockN, tKRockA, tKDet, tKDetN, tKLich, tKMoss; uniform vec4 uKTile; uniform vec3 uKTint; uniform float uKFloor, uKFlute;
         ${KN}
         float kWet, kMoss, kRough, kAOt; vec3 kWN;
         // [karstv2] anti-tiling: the scan and a mirrored copy at 0.61 scale, swapped by a slow noise; where they meet, the
@@ -441,7 +441,7 @@ export function rockMaterial(T, o = {}) {
         vec3 kNw = normalize(vKN), kA = abs(kNw);
         { vec3 kT = normalize(cross(vec3(0.0, 1.0, 0.0), kNw) + vec3(1e-4)); float hc = dot(vKW, kT) + kF(vec2(vKW.y * 0.01, 3.0)) * 6.0;
           float f0 = kF(vec2(hc * 0.42, vKW.y * 0.006)), f1 = kF(vec2((hc + 0.35) * 0.42, vKW.y * 0.006));
-          float dfl = (f1 - f0) * 2.4 * (1.0 - kA.y) * (1.0 - kMoss * 0.6);
+          float dfl = (f1 - f0) * 2.4 * uKFlute * (1.0 - kA.y) * (1.0 - kMoss * 0.6);
           kWN = normalize(kWN - kT * dfl * 0.9); }
         kWN = normalize(mix(kWN, kNw, kMoss * 0.35));
         normal = normalize((viewMatrix * vec4(kWN, 0.0)).xyz);

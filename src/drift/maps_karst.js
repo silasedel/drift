@@ -6,7 +6,7 @@
 // to a third pillar, a ledge round its outside, a long bridge back to the massif, the Ghost Wall ledge and a last ladder.
 // The pillars, bridges and mist are built by karst_*.js / dress_karst.js; the mountain is the side terrain (terrain.js
 // TG_SIDE) with its own surface (karst_terrain.js: the massif and the valley floor far below).
-import { karstSurface } from './karst_terrain.js';
+import { karstSurface, karstVerge } from './karst_terrain.js';
 
 const S = (len, o) => [len, 0, o];
 const A = (R, deg, o) => [Math.max(8, Math.round(R * Math.abs(deg) * Math.PI / 180)), deg, o];
@@ -34,6 +34,7 @@ const karstRail = (side, s, fall, tr) => {
   let dh = tr.heading(s + 8) - tr.heading(Math.max(0, s - 8)); dh = Math.atan2(Math.sin(dh), Math.cos(dh));
   const R = 16 / Math.max(Math.abs(dh), 1e-4), outside = (dh > 0) === (side > 0);   // (the heading rises in a left turn: the outside is the right)
   if (at(['arch', 'gate', 'viaduct', 'sky', 'needle', 'spiral', 'wrap'], 30)) return 'rail';   // onto every structure
+  if (side > 0 && tr.tags.some((g) => g.tag === 'ledge' && s > g.s0 - 50 && s < g.s1)) return 'rail';   // [karstv6] and 50 m before it (the rail began where the fall did: a car sliding at it slipped past the end into the gorge)
   if (side > 0 && at(['ledge'])) return 'rail';   // the cliff ledges' drop side (their shelf can be 5-6 m wide before the face: the 3 m fall test missed it)
   if (fall > 2.5) return 'rail';
   if (fall > 1.2 && outside && R < 150) return 'rail';
@@ -48,7 +49,7 @@ export function defineKarst(MAPS) {
     respawnOff: { far: 16, time: 1.4 },
     env: { ...base.env },
     biome: { ...base.biome, warp: 0.08, wallRough: 8, terraceH: 12, mtnAmp: 0, rimFar: 150, sea: null,
-      side: { up: [-0.8, 0.6], rise: 0.62, fall: 1.15, crest: 240, floor: KARST_FLOOR, cut: 1.9, fill: 1.25, shoulder: 1.8, detail: 18, spur: 16, edge: 360, surface: karstSurface, sky: KARST_SKY } },
+      side: { up: [-0.8, 0.6], rise: 0.62, fall: 1.15, crest: 240, floor: KARST_FLOOR, cut: 1.9, fill: 1.25, shoulder: 1.8, detail: 18, spur: 16, edge: 360, surface: karstSurface, vary: karstVerge, sky: KARST_SKY } },
     terrain: { cell: 1, margin: 520, fieldR: 440, smoothFar: 1 }, shadowExtent: 70,
     road: { closureProps: false, barrier: 'guardrail', railOffset: 0.55, barrierShow: ['karst-drawn-by-dress'], shoulder: 'grass', centre: 'none', lineColor: 0xd8d4c4, kerbs: false, ...ends(PRE, POST),
       tex: { asphalt: 'asphalt_worn', rail: 'metal_rail', concrete: 'concrete' }, detail: 1,

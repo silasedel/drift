@@ -197,6 +197,10 @@ const SIDE_FN = /* glsl */`
   #ifdef TG_CRUMBLE
   uniform vec4 uSide3;   // [cc2] crumbling sea bluff: how far slumps bite into the brow (m), their spacing (m), talus apron (m), -
   #endif
+  #ifdef TG_KVARY
+  uniform sampler2D tKVary; uniform vec4 uKVary;   // [karstv6] the verge plan per station: rows 0 / 1 the t < 0 / t > 0 side: extra bench (m), cut slope x, fill slope x, foot wander (m); rows 2 / 3: rise (m), reach (m); ds, n
+  vec4 kVary(float s, float t, int r0){ float f = clamp(s / uKVary.x, 0.0, uKVary.y - 1.001); int i = int(f), r = r0 + (t < 0.0 ? 0 : 1); return mix(texelFetch(tKVary, ivec2(i, r), 0), texelFetch(tKVary, ivec2(i + 1, r), 0), f - float(i)); }
+  #endif
   float sideM(vec2 wp){
     vec2 fp = (wp - uSideMap.xy) / uSideMap.z; ivec2 sz = textureSize(tSide, 0); fp = clamp(fp, vec2(0.0), vec2(sz) - 1.001);
     vec2 fl = floor(fp), f = fp - fl; ivec2 i0 = ivec2(fl);
@@ -210,16 +214,33 @@ const SIDE_FN = /* glsl */`
     // spurs and gullies running down the slope, lumps, and a fine break-up nearer the road
     float face = clamp(v.P1.x, 0.0, 1.0);   // [gapB] 'face' segments (the spires channel: side maps have none): stacked switchbacks on one even slope
     M += ((ridged(wp * 0.0042 + 3.0) - 0.45) * uSide2.w * open + (fbm(wp * 0.013 + 7.0, 4) - 0.5) * uSide2.w * 0.55 * open) * (1.0 - 0.85 * face) + (fbm(wp * 0.06 + 2.0, 3) - 0.5) * 1.6 * smoothstep(v.P2.z + 3.0, v.P2.z + 14.0, v.d);
+    #ifdef TG_KVARY
+    { vec4 kr = kVary(v.s, v.t, 2) * (1.0 - v.far); float kf = 1.0 - smoothstep(kr.y, kr.y * 2.0 + 1.0, v.d), kn = 0.75 + 0.5 * fbm(wp * 0.045 + 31.0, 3);   // [karstv6] the plan's rise: a wall that stands up, a bluff over an overhang; or a deeper fall
+      if (kr.x > 0.0) M = max(M, v.floorY + kr.x * kf * kn); else if (kr.x < 0.0) M = min(M, v.floorY + kr.x * kf * kn); }
+    #endif
     #ifdef TG_BENCHFLY
     float bench = v.P2.y;                                                      // [outback] side.benchFly: the bench width per position (the track's fly channel)
     #else
     float bench = uSide2.z;
     #endif
+    #ifdef TG_KVARY
+    vec4 kv = mix(vec4(0.0, 1.0, 1.0, 0.0), kVary(v.s, v.t, 0), 1.0 - v.far);
+    bench += kv.x + kv.w * (fbm(wp * 0.11 + 23.0, 2) - 0.5) * 2.0;   // a wall's foot wanders in and out a little
+    #endif
     float bore = v.P2.w, e0 = v.P2.z + mix(bench, 6.0, bore), x = max(v.d - e0, 0.0);   // the trench stands well clear of the tunnel shell (coarse clipmap rings must not poke through the lining)
     float dr = v.t < 0.0 ? v.P3.x : v.P3.y, cliff = smoothstep(0.5, 6.0, dr) * (1.0 - v.far);
     float kUp = mix(uSide2.x * (0.85 + 0.5 * fbm(wp * 0.02 + 5.0, 2)), 60.0, bore), kDn = mix(mix(uSide2.y, 4.5, cliff), 60.0, bore);
+    #ifdef TG_KVARY
+    kUp *= kv.y; kDn = mix(mix(uSide2.y * kv.z, 4.5, cliff), 60.0, bore);
+    #endif
     kUp = mix(kUp, 0.52, face); kDn = mix(kDn, 0.52, face);   // [gapB] a face: the ramps off each leg meet the next leg's halfway, no benches and walls
+    #ifdef TG_KVARY
+    float upL = (sqrt(x * x + 4.0) - 2.0) * kUp;   // [karstv6] a rounded foot (over ~3 m): the steep walls' toe was a saw-tooth of cell triangles
+    if (kv.y < 1.0) upL = min((sqrt(x * x + 4.0) - 2.0) * kUp / max(kv.y, 0.05), 1.5 + x * kUp);   // a gentle slope starts behind a 1.5 m cut bank (no ramp for a sliding car to climb)
+    float h = v.floorY + clamp(M - v.floorY, -x * kDn, upL);
+    #else
     float h = v.floorY + clamp(M - v.floorY, -x * kDn, x * kUp);
+    #endif
     #ifdef TG_BENCHFLY
     // [outback] an escarpment on the right of the road where the track's rough channel carries its height (m): a sandstone
     // cliff band a little way up the cut bank, its foot and lip wandering, ledges in the face
@@ -734,6 +755,9 @@ export class Terrain {
       U.uSide2 = { value: new THREE.Vector4(B.side.cut ?? 1.1, B.side.fill ?? 0.9, B.side.shoulder ?? 2.2, B.side.detail ?? 14) };
       hDef = { ...(hDef || {}), TG_SIDE: 1, TG_GORGE0: (B.side.gorge ? B.side.gorge[0] : 30).toFixed(1), TG_GORGE1: (B.side.gorge ? B.side.gorge[1] : 90).toFixed(1) }; this._sideTex = st; this.side = S;   // [highland] side.gorge: how far from the road a bridge's gorge reaches (Highland Pass: a narrow burn gully, not a 90 m pit)
       if (B.side.benchFly) hDef.TG_BENCHFLY = 1;   // [outback]
+      if (B.side.vary) {   // [karstv6] a map's verge plan (karst_terrain.js karstVerge): bench, cut and fill slopes per side and station
+        const K = B.side.vary(this, B.side, S), kt = new THREE.DataTexture(K.data, K.n, K.data.length / (K.n * 4), THREE.RGBAFormat, THREE.FloatType); kt.needsUpdate = true;
+        U.tKVary = { value: kt }; U.uKVary = { value: new THREE.Vector4(K.ds, K.n, 0, 0) }; hDef.TG_KVARY = 1; this.kVerge = K; this._kvTex = kt; }
       if (B.side.crumble) { U.uSide3 = { value: new THREE.Vector4(...B.side.crumble) }; hDef.TG_CRUMBLE = 1; }   // [cc2] coastal bluff brow
     }
     // --- 2. height (R32F)
@@ -927,7 +951,7 @@ export class Terrain {
     }
 
     gl.setRenderTarget(prevRT); gl.toneMapping = prevTM; gl.autoClear = prevAuto; gl.setClearColor(prevClear, prevAlpha);
-    fieldRT.dispose(); pTex.dispose(); if (this._sideTex) { this._sideTex.dispose(); this._sideTex = null; }   // [sak]
+    fieldRT.dispose(); pTex.dispose(); if (this._sideTex) { this._sideTex.dispose(); this._sideTex = null; } if (this._kvTex) { this._kvTex.dispose(); this._kvTex = null; }   // [sak] [karstv6]
     this.hRT = hRT; this.sRT = sRT; this.nRT = nRT; this.mRT = mRT; this.gRT = gRT;
 
     // global shadow uniforms

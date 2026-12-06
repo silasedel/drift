@@ -133,7 +133,9 @@ GROUND.sakura = { ...GROUND.valley, scree3: true, rockLo: 0.31, rockHi: 0.45,   
 GROUND.karst = { ...GROUND.valley, sets: ['karst_cliff', 'scree', 'grass', 'verge', 'gravel_pale', 'forest_floor'], scree3: true, rockLo: 0.27, rockHi: 0.5,   // [karstv2] a wider rock/scree blend (the cut banks' toe read as a saw-tooth of triangles)
   tint: [[0.7, 0.74, 0.68], [0.66, 0.7, 0.62], [0.6, 0.84, 0.46], [0.78, 0.84, 0.72], [0.86, 0.86, 0.84], [0.9, 1.0, 0.8]],
   varA: [0.9, 1.04, 0.72], varB: [0.76, 0.94, 0.7], shoulder: [1.6, 1.8], streak: 0.8, wet: 0.8, litter: 0.8, normal: 1.45, rockVar: true,   // [karstv2] deeper relief, tone drift / beds / seeps on the faces (the scanned rock)
-  shape: { band: 38, benchGrade: 0.45, benchShare: 0.36, banded: 0.55, warp: 40, tilt: 0.03, flute: 2.4, fluteGap: 11, gully: 9, steepLo: 0.45, steepHi: 1.0, rough: 0.5, ribs: [4, 38, 8, 1.4] },
+  // [karstv5] the faces were a flat terraced wall in horizontal bands (the user: 'generic flat unrealistic wall'): quartzite
+  // breaks along vertical joints, so no forced banding, few benches, deep vertical flutes and gullies, strong buttresses and crags
+  shape: { band: 24, benchGrade: 0.4, benchShare: 0.16, banded: 0.0, warp: 64, tilt: 0.03, flute: 5.0, fluteGap: 6.5, gully: 15, steepLo: 0.45, steepHi: 1.0, rough: 0.85, ribs: [9, 26, 6, 2.6] },
   water: { shallow: 0x2e5a50, deep: 0x0c2a26, bed: 0x3a3a34, foam: 0xdfe4e4, wall: 0x3a3c3a, flow: 0.4 } }; LAYERS.karst = LAYERS.valley; REAL_PAL.karst = REAL_PAL.valley;
 // [city2] night city: what little terrain still shows near the road at street level (inside corners, under the closures) is
 // plain cast concrete in the pads' tone, not the stained / cracked apron of the lot

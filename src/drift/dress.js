@@ -142,13 +142,19 @@ NATURE.sakura = {
 // the valley), tropical scrub and ferns, lush turf, half-buried basalt boulders. The forest stops at the ash line (biome.tree.line).
 // [karst] Karst Peaks: subtropical evergreen forest on the massif (Masson pines, broadleaf evergreens, dense shrubs and
 // ferns), wet green turf; nothing on the structures (the pillars carry their own planting: dress_karst.js)
-NATURE.karst = { ...NATURE.sakura, snow: 0, keepOut: 5.2,   // [karstv4] trunks as far off the road as before the barriers moved in (railOffset 1.0 -> 0.55)
+NATURE.karst = { ...NATURE.sakura, snow: 0, keepOut: 7.5, rockFit: true, rockClear: 1.5,   // [karstv6] rockClear (opt-in): boulders 1.5 m further off the edge (the varied verges brought a few within reach of it)
+    // [karstv4] trunks as far off the road as before the barriers moved in (railOffset 1.0 -> 0.55); [karstv5] 7.5 m: no trunk in reach (the audit found 42 there)
   // [karstv4] no conifers from the library (Florida slash pines: they read as Western spruce by the road); broad evergreen
   // crowns, dark (camphor / evergreen oak); the cliff pines are the map's own (dress_karst.js, the user's pine atlas)
-  stands: [[-0.25, [['oak_big', 2.2], ['oak', 1.0]]], [0.3, [['oak_big', 2], ['oak', 1.6]]], [9, [['oak', 1.6], ['oak_big', 2]]]],
-  spacing: { pine_a: 3.0, pine_b: 3.8, pine_c: 2.6, oak_big: 5, oak: 4.2 }, forest: { base: 0.55, mask: 0.35, near: 0.55, farT: 600, minNy: 0.5, steepNy: 0.42 },
-  leafTint: { oak_big: [0.3, 0.52, 0.24], oak: [0.32, 0.54, 0.26], pine_a: [0.52, 0.68, 0.44], pine_b: [0.5, 0.66, 0.42], pine_c: [0.54, 0.7, 0.46] },
-  saplings: [['oak', 2]], bush: { rate: 2.4, tints: [[0.36, 0.58, 0.22], [0.3, 0.5, 0.2], [0.44, 0.64, 0.26]], dry: 0, fern: 2.0, snow: 0 },
+  // [karstv5] the oaks read European: evergreen live oaks (the library's Southline Oak Tree 1: dense dark crowns on twisting
+  // limbs, the nearest match for camphor / evergreen oak), a few broad oak_big; the cliff pines and the ferns do the rest
+  // [karstv6] still "not the right type" (the user): no oaks at all. The 3D broadleaf by the road is the Chinese banyan (Ficus
+  // microcarpa: the big evergreen of the South China karst villages); camphors and Chinese firs from the user's atlas stand
+  // beyond (dress_karst.js), the cliff pines on the rock, bamboo in the gullies and on the terraces
+  stands: [[9, [['banyan', 1]]]],
+  spacing: { banyan: 8 }, forest: { base: 0.4, mask: 0.35, near: 0.4, farT: 600, minNy: 0.5, steepNy: 0.42 },
+  leafTint: { banyan: [0.34, 0.52, 0.3] },
+  saplings: null, bush: { rate: 3.0, tints: [[0.36, 0.58, 0.22], [0.3, 0.5, 0.2], [0.44, 0.64, 0.26]], dry: 0, fern: 3.2, snow: 0 },
   grass: { tint: [0.66, 0.9, 0.46], dry: [0.86, 0.94, 0.56], vary: 0.18, verge: 2.0, field: 0.6, band: 30, kinds: [['tuft', 5], ['tall', 2.6], ['weed', 1.6], ['seed', 1]], minNy: 0.8, sinkSlope: 0.9 },   // [karstv4] no grass on faces steeper than ~37 deg, sunk on slopes (floating tufts on the cuttings)
   rocks: 0.3, rockSet: ['boulder_a', 'boulder_b', 'boulder_a'], logs: 0.2,
   avoid: (level, x, z) => { const tr = level.track, q = tr.project(x, z, -1, _pq); return (tr.tags || []).some((g) => ['arch', 'gate', 'needle', 'spiral', 'viaduct', 'wrap', 'sky'].includes(g.tag) && q.s > g.s0 - 30 && q.s < g.s1 + 30 && q.d < 140); } };
@@ -194,11 +200,11 @@ NATURE.coast.stands = [
 ];
 NATURE.coast.spacing = { ...NATURE.coast.spacing, pn_liveoak_a: 6.5, pn_liveoak_b: 5.8, pn_liveoak_c: 6.2 };
 const LIVEOAK_OUT = { pn_liveoak_a: 20, pn_liveoak_b: 18, pn_liveoak_c: 16 };   // their low limbs reach 6-9.5 m out from the trunk: kept clear of the run-off and the hitbox corridor
-NATURE.coast.keepOutBy = LIVEOAK_OUT; NATURE.valley.keepOutBy = LIVEOAK_OUT;
+NATURE.coast.keepOutBy = LIVEOAK_OUT; NATURE.valley.keepOutBy = LIVEOAK_OUT; NATURE.karst.keepOutBy = { banyan: 15 };   // [karstv5] [karstv6] the banyan's crown reaches 6 m out
 // their lowest leaves hang 1.2-2.6 m below the trunk foot within a few metres of it: on ground steeper than ~15 deg (over 8 m)
 // the uphill side of the canopy is buried, so they stand only on gentle ground
 const LIVEOAK_FLAT = { pn_liveoak_a: 0.966, pn_liveoak_b: 0.966, pn_liveoak_c: 0.966 };
-NATURE.coast.flatBy = LIVEOAK_FLAT; NATURE.valley.flatBy = LIVEOAK_FLAT;
+NATURE.coast.flatBy = LIVEOAK_FLAT; NATURE.valley.flatBy = LIVEOAK_FLAT; NATURE.karst.flatBy = { banyan: 0.9 };   // [karstv5] (on the steep ground oak_big and the cliff pines stand instead)
 NATURE.coast.leafTint = { ...NATURE.coast.leafTint, pn_liveoak_a: [0.62, 0.68, 0.5], pn_liveoak_b: [0.6, 0.66, 0.48], pn_liveoak_c: [0.64, 0.68, 0.5] };
 // Red Rock: Utah junipers at their real size and form (2-4 m tall and as broad, squat (treeSy), dusty grey-green; they were
 // 1.4-2.6 m dark-green cones and read as dots), a little denser and in loose clumps; the pinyons broader and squatter (they
@@ -553,14 +559,25 @@ export async function dressRoadside(level, A, progress) {
       const side = rng.next() < 0.5 ? -1 : 1, tt = side * (railT(s) + 2.2 + rng.next() * rng.next() * 30);
       if (inRiver(s, tt)) continue;
       const p = at(s, tt), sc = 0.5 + rng.next() * rng.next() * 1.9, tv = 0.85 + rng.next() * 0.25;
-      if (!(await put(names[Math.floor(rng.next() * 3)], s, p.x, p.z, rng.next() * 6.283, sc, { sink: 0.36 * sc, tint: tv, rgb: N.rockRgb, range: 420, fx: fxR, clear: railOff + 0.4 + 1.2 * sc }))) continue;
+      const nm = names[Math.floor(rng.next() * 3)], yw = rng.next() * 6.283;
+      if (!(await put(nm, s, p.x, p.z, yw, sc, { sink: 0.36 * sc, tint: tv, rgb: N.rockRgb, range: 420, fx: fxR, clear: railOff + 0.4 + 1.2 * sc + (N.rockClear || 0) }))) continue;
       rockSpots.push({ s, x: p.x, z: p.z, r: 1.15 * sc });
       { // [hitbox] a boulder near the road is solid where it stands proud of the ground (it was drawn only: a car off an open edge
         // drove through it): a circle the size of its narrower half-width, if it stands taller than a bumper after sinking
         const sz = (A.propInfo && A.propInfo(names[0]) && A.propInfo(names[0]).size) || [2.2, 1.5, 2.6], up = (sz[1] - 0.36) * sc;
-        if (up > 0.3 && clearance(p.x, p.z, 40) < railOff + 14) solids.push({ x: p.x, z: p.z, r: 0.42 * Math.min(sz[0], sz[2]) * sc, rigid: true });
+        if (up > 0.3 && clearance(p.x, p.z, 40) < railOff + 14) {
+          solids.push({ x: p.x, z: p.z, r: 0.42 * Math.min(sz[0], sz[2]) * sc, rigid: true });
+          if (N.rockFit) {   // [karstv5] (map opt-in) a long boulder gets a circle toward each end too: the middle one left its ends drawn only
+            const fz = (A.propInfo && A.propInfo(nm) && A.propInfo(nm).size) || sz, L = Math.max(fz[0], fz[2]) * sc, Wd = Math.min(fz[0], fz[2]) * sc, rr = 0.42 * Wd, off = Math.max(0, L / 2 - rr) * 0.85;
+            const ax = fz[2] >= fz[0] ? Math.sin(yw) : Math.cos(yw), az = fz[2] >= fz[0] ? Math.cos(yw) : -Math.sin(yw);
+            if (off > 0.2) for (const k of [-1, 1]) solids.push({ x: p.x + ax * off * k, z: p.z + az * off * k, r: rr, rigid: true });
+          }
+        }
       }
-      for (let k = 0, n = Math.floor(rng.next() * 3.2); k < n; k++) { const a = rng.next() * 6.283, d = sc * (1.3 + rng.next() * 1.4), c = sc * (0.14 + rng.next() * 0.22); await put(names[Math.floor(rng.next() * 3)], s, p.x + Math.cos(a) * d, p.z + Math.sin(a) * d, rng.next() * 6.283, c, { sink: 0.3 * c, tint: tv, rgb: N.rockRgb, range: 420, fx: fxR, cast: false }); }
+      for (let k = 0, n = Math.floor(rng.next() * 3.2); k < n; k++) { const a = rng.next() * 6.283, d = sc * (1.3 + rng.next() * 1.4), c = sc * (0.14 + rng.next() * 0.22); const qx = p.x + Math.cos(a) * d, qz = p.z + Math.sin(a) * d; if (await put(names[Math.floor(rng.next() * 3)], s, qx, qz, rng.next() * 6.283, c, { sink: 0.3 * c, tint: tv, rgb: N.rockRgb, range: 420, fx: fxR, cast: false })) {
+        // [karstv5] the satellite stones round a boulder are solid too where they stand above a bumper near the road (they were drawn only)
+        const sz = (A.propInfo && A.propInfo(names[0]) && A.propInfo(names[0]).size) || [2.2, 1.5, 2.6], up = (sz[1] - 0.3) * c;
+        if (up > 0.3 && clearance(qx, qz, 40) < railOff + 14) solids.push({ x: qx, z: qz, r: 0.42 * Math.min(sz[0], sz[2]) * c, rigid: true }); } }
     }
   }
   // ---- dead wood: fallen trunks under the trees
