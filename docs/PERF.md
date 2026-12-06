@@ -495,3 +495,15 @@ program of the same material). The raw trace is written to `/tmp/dw_trace_<map>.
     lamps in the light count (5 point / 5 spot / 4 light-mapped spots instead of 4 / 3 / 2) than any frame draws. Keeping the
     copy's own lamps out of that compile (`carmodel.js withEnv`) did not change it: where the extra lamps come from is not
     found yet.
+
+## Round 6 (`[preload6]`): THE RING's first-load countdown, quiet
+
+Four first loads of THE RING on current main, each in a fresh headless browser started only with both headless slots free
+(`dev/bg_quiet.mjs`): countdown worst frame 17, 10, 10, 16 ms; worst frame in the first 5 s after GO 11, 10, 10, 15 ms. The
+first was cold for the shader links (11.2 s load; `dev/trace_gaps.mjs` on its CDP trace: a 2.9 s gap behind the loading
+card made of `Program::MainLinkLoadEvent::wait` on the GPU thread and ANGLE's MSL compile tasks on the worker threads, nothing
+after it); the later ones loaded in ~3.2 s with Metal's shader cache warm. Every run that showed the 1.7-3.2 s countdown
+freeze had another browser running on the machine (the other headless slot taken during the run): the GPU's shader compiler
+serves every process, so the links ran long enough to reach past the card. No code change: a player's single browser does
+not hit it, and `prewarm.js drawAll` already waits for every link of what it draws. `node dev/trace_gaps.mjs
+/tmp/dw_trace_<map>.json [--min ms]` lists the frame gaps of a `--cdpmap` trace with what each thread did in them.
