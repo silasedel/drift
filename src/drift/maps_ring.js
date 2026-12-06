@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { LEVELS } from '../run/levels.js';
 import { RING_SEGS } from './ring_course.js';
 
-export const RING = { R: 1000, Y0: 60, ZOPEN: 262, ZWALL: -262 };   // [ringv3] R 1200 -> 1000: the lap 9.7 -> ~8.4 km (the user: "slightly shorten the ring")   // radius, floor height, the glass rim and the closed wall (z)
+export const RING = { R: 520, Y0: 60, ZOPEN: 262, ZWALL: -262 };   // [ring2] (void round) R 1000 -> 520: a 3.3 km circumference, the lap twisted into ~5.5 km; radius, floor height, the glass rim and the closed wall (z)
 RING.P = 2 * Math.PI * RING.R;
 const sun = (az, el) => { const a = az * Math.PI / 180, e = el * Math.PI / 180; return new THREE.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)); };
 

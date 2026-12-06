@@ -1,39 +1,59 @@
-// [ring2] THE RING's course ([ringv3] trimmed for R 1000: straights shortened, every corner and feature kept; the hairpins re-spaced onto spokes one sixth of the ring apart) on the unrolled floor (x along the circumference, +z toward the open rim; + turns are right,
+// [ring2] THE RING's course on the unrolled floor (x along the circumference, +z toward the open rim; + turns are right,
 // toward the rim). S(length) is a straight, A(radius, degrees) an arc. The lap turns through 0 deg in total and closes one
 // circumference further along x; the two straights marked fit are sized by the engine (src/run/track.js, def.period).
 // Check with: node dev/ring_layout.mjs -v  and  node dev/trackcheck.js ring -v --png
+// [ring2] (void round) the user: "make the ring size simply shorter, but then add a ton more switchbacks and sharp turns like
+// hairpins, because it's supposed to be hard ... way less straightaways ... make some parts skinnier ... cool parts where there's
+// no rails ... a space to the void ... a hole in it, a gap to the void ... things that go higher up or turn out into the void."
+// A technical lap: switchbacks across the floor (ZIG: out, hairpin, back), square-cornered stairs, esses, a climb to a
+// high deck with a hairpin up there, the omega round the spoke, and THE BREACH: a rail-less catwalk across a hole in the
+// hull (space below), a hairpin turning out over it and a bite out of the deck to keep off. Hairpins with long legs keep
+// R >= 23 m (their legs 46 m apart or more: trackcheck); the tight ones (R 15-18) have short legs. Narrow parts rw 3.6-3.9
+// (7.2-7.8 m of road).
 const S = (len, o) => [len, 0, o];
 const A = (R, deg, o) => [Math.max(8, Math.round(R * Math.abs(deg) * Math.PI / 180)), deg, o];
-const course = (list) => { let g = 0; return list.map(([len, turn, o = {}]) => { const { g: gg, ...rest } = o; if (gg !== undefined) g = gg; return { len, turn, dy: len * g / 100, ...rest }; }); };
+// a switchback across the floor: a quarter turn out (sg +1 toward the rim, -1 toward the wall), L metres, a hairpin back,
+// L metres, a quarter turn onto the ring again
+const ZIG = (sg, L, r, o = {}, rw) => [A(r, 90 * sg, o), S(L, rw ? { rw } : undefined), A(r, -180 * sg), S(L), A(r, 90 * sg)];
+const course = (list) => { let g = 0; return list.flatMap((x) => (Array.isArray(x[0]) ? x : [x])).map(([len, turn, o = {}]) => { const { g: gg, ...rest } = o; if (gg !== undefined) g = gg; return { len, turn, dy: len * g / 100, ...rest }; }); };
 
 export const RING_SEGS = course([
-  S(140, { tag: 'pit' }),                                                         // pit straight (start / finish)
-  A(320, 16), A(320, -16), S(100),                                                // 1 Undock: flat-out kink off the grid
-  A(90, 55, { tag: 'dock' }), S(110), A(90, -55),                                 // 2-3 Cradle: right, left out to the docking bays
-  S(80),
-  A(46, -80), S(36), A(50, 80),                                                   // 4-5 Crane Row: left, right under the gantry cranes
-  S(60), A(70, 60), S(70), A(80, -60),                                            // 6-7 Berth Seven: right round the ship's nose, left along its flank
-  S(100),
-  A(42, -70), A(60, 120), S(30), A(110, -50),                                     // 8-10 The Gantry: tight left, long right up onto the rim road
-  S(100, { tag: 'glass' }), A(300, -22), A(300, 22), S(100), A(260, 24), A(260, -24), S(90), A(320, -18), A(320, 18), S(70),   // 11-14 THE GLASS MILE: flat out along the open rim
-  A(26, -178, { rw: 5.4, tag: "spoke1" }), S(300, { rw: 5 }), A(26, 178, { rw: 5.4 }), S(80, { rw: 5 }),   // 15-16 SPOKE ONE: switchback hairpins round the first spoke's feet
-  A(120, -45), S(100), A(120, 45), S(80),                                         // 17 Frame Drop: fast left-right down the floor
-  S(150, { tag: 'bulkA' }),                                                       // BULKHEAD A: the tunnel through the frame
-  A(60, -50, { tag: 'habitat' }), A(55, 100), A(60, -50),                         // 18-20 Main Street: S-bend between the towers
-  S(120), A(34, -88), S(70), A(34, 88),                                           // 21-22 The Square: two square corners round the plaza
-  S(100), A(80, 55), S(60), A(75, -55),                                            // 23-24 Arcade
-  S(70), A(38, 90), S(30), A(40, -90),                                            // 25-26 Tower Row: across the block and on
-  S(40),
-  A(200, -5, { tag: 'deck' }), S(160, { g: 5 }), A(160, 35, { g: 0 }),            // 27 the ramp onto the mezzanine
-  S(90), A(110, -65), S(40), A(110, 35), S(52), S(40, { g: -2.5 }),                 // 28-29 SKYWAY: the fast sweepers on the deck
-  S(140, { g: -5 }), S(110, { g: 0 }),                                          // down off the deck
-  S(40), A(42, -115, { tag: 'spoke2' }), A(34, 230, { rw: 5.6 }), A(42, -115, { rw: 5 }),   // 30-32 THE OMEGA: in left, 230 deg right round the second spoke's foot, out left
-  S(60), A(90, -30), A(90, 30), S(30),
-  S(150, { tag: 'bulkB' }),                                                       // BULKHEAD B
-  A(65, -50, { tag: 'reactor' }), A(45, 100), A(60, -50),                         // 33-35 Coolant: left, long right, left between the tanks
-  S(120), A(120, -30), A(120, 30), S(130),                                        // 36 Radiator Run
-  A(30, -70), S(20), A(30, 70),                                                   // 37-38 The Valve: chicane off the fast run
-  S(204), A(28, -178, { rw: 5.4 }), S(170, { rw: 5 }), A(28, 178, { rw: 5.4 }), S(160, { rw: 5 }),   // 39-40 TURBINE HALL: switchback round the turbine housings
-  A(140, 40), S(100, { fit: true }), A(140, -40),                                             // 41 Homecoming
-  S(140, { tag: 'pit2', fit: true }),
+  S(100, { tag: 'pit', rw: 5 }),                                                  // pit straight (start / finish)
+  A(45, 40), A(45, -80), A(45, 40),                                               // 1-3 Undock: esses off the grid
+  S(30), A(40, 35), A(40, -70), A(40, 70), A(40, -35),                             // 4-7 the Gantry esses
+  S(15),
+  ZIG(1, 70, 24, { tag: 'dock' }),                                                // 4-6 Cradle: out to the rim, hairpin, back
+  S(25),
+  A(30, -60), S(15), A(20, 110), S(20), A(40, -50),                               // 7-9 Berth: left, tightening right, left
+  S(30), A(80, 40), A(32, -100), A(80, 60),                                      // tightening left after the berth
+  S(30),
+  A(26, 70), A(26, -70),                                                          // 10-11 the Valve chicane
+  S(40, { tag: 'glass', rw: 3.8 }), A(60, -30), A(28, 75), A(60, -45), A(70, 30), A(70, -60), A(70, 30),   // 12-17 Glass esses, narrow along the window
+  S(30, { rw: 5 }),
+  ZIG(-1, 90, 25, { tag: 'spoke1' }),                                             // 15-17 SPOKE ONE switchback toward the wall
+  S(30),
+  S(80, { tag: 'bulkA' }),                                                        // BULKHEAD A
+  A(20, -90, { tag: 'habitat', rw: 3.9 }), S(35), A(20, 90), S(30), A(20, 90), S(35), A(20, -90),   // 18-21 the Stairs: four square corners between the towers, narrow
+  S(25, { rw: 5 }),
+  ZIG(1, 60, 23),                                                                 // the Arcade switchback
+  A(18, 100), S(15), A(18, -100),                                                 // 22-23 Tower Row flick
+  A(25, -90, { tag: 'deck' }), S(20), S(110, { g: 8 }), S(20, { g: 0 }),          // the climb onto the high deck (+8.8 m), toward the wall
+  A(25, 180, { rw: 5.2 }),                                                        // 24 SKY HAIRPIN on the high deck (its outside open to the drop)
+  S(20, { rw: 5 }), S(110, { g: -8 }), S(20, { g: 0 }),                           // down again
+  A(25, -90),                                                                     // 25 onto the ring again
+  A(50, 35), A(50, -70), A(50, 35),                                               // Skyway esses
+  S(30),
+  A(42, -115, { tag: 'spoke2' }), A(34, 230, { rw: 5.4 }), A(42, -115, { rw: 5 }),   // 26-28 THE OMEGA round the second spoke
+  S(30),
+  S(80, { tag: 'bulkB' }),                                                        // BULKHEAD B
+  A(30, -70, { tag: 'reactor' }), S(10), A(30, 70),                               // 29-30 Coolant chicane
+  A(60, 40), A(60, -80), A(60, 40),                                               // Radiator esses
+  ZIG(-1, 60, 23),                                                  // the Pump-house switchback
+  S(25),
+  ZIG(1, 70, 24),                                                                 // 31-33 Turbine switchback
+  S(30, { tag: 'void', rw: 3.8 }), A(26, -60), S(40, { rw: 3.6 }), A(24, 170, { rw: 4 }), S(50, { rw: 3.6 }), A(24, -110, { rw: 4 }),   // 34-36 THE BREACH: catwalk over the hole in the hull
+  S(30, { tag: 'voidEnd', rw: 5 }),
+  A(50, -45), A(50, 90), A(50, -45),                                              // Homecoming esses
+  A(60, -35), S(100, { fit: true }), A(60, 35),                                   // Homecoming
+  S(100, { tag: 'pit2', fit: true }),
 ]);
