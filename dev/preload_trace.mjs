@@ -23,7 +23,7 @@ try {
   if (+A.mbps > 0) { const c = await ctx.newCDPSession(p); await c.send('Network.enable'); await c.send('Network.emulateNetworkConditions', { offline: false, latency: +(A.rtt || 40), downloadThroughput: (+A.mbps * 1e6) / 8, uploadThroughput: 2e6 / 8 }); }
   if (A.prof) await ctx.addInitScript(() => { window.__profOn = true; });
   await ctx.addInitScript(() => {
-    performance.setResourceTimingBufferSize(20000);
+    performance.setResourceTimingBufferSize(20000); Error.stackTraceLimit = 60;
     // which object a new program was built for: the scenes searched for a material whose current program it is
     const who = (g, prog) => {
       const R = g.renderer.gl, props = R.properties; let hit = '';
@@ -40,7 +40,9 @@ try {
       for (const k of ['render', 'compile']) { const f = R[k].bind(R); R[k] = (scene, camera, target) => { const c0 = ctx; ctx = { k, scene, camera, ts: target || null }; try { return f(scene, camera, target); } finally { ctx = c0; } }; }
       const L = R.info.programs, push = L.push.bind(L);
       L.push = (pr) => { try { const c = ctx, rt = R.getRenderTarget(), li = c ? lightsOf(c.k === 'compile' && c.ts ? c.ts : c.scene, c.camera) : null;
-        P.made.push({ t: Math.round(performance.now()), name: pr.name, call: c ? c.k : '?', scene: c && c.scene ? (c.scene.name || c.scene.type) : '?', cam: c && c.camera ? c.camera.type + ':' + c.camera.layers.mask : '?', rt: rt ? (rt.isWebGLCubeRenderTarget ? 'cube' : 'rt') + rt.width : 'screen', li: li ? `${li.p}p${li.s}s${li.sm}m${li.d}d` : '?', state: g.state, garage: !!g.garageOn, key: String(pr.cacheKey) }); } catch (e) { /* */ } return push(pr); };
+        // [preload7] for a compile of one object into another scene: the object's own visible lights too (three adds them)
+        let own = null; if (c && c.k === 'compile' && c.ts && c.scene && c.scene !== c.ts) { const L = []; c.scene.traverseVisible((o) => { if (o.isLight && (!c.camera || o.layers.test(c.camera.layers))) { const path = []; let q = o; while (q && path.length < 4) { path.push(q.name || q.type); q = q.parent; } L.push(o.type + '<' + path.join('<')); } }); own = L.join(' ; ').slice(0, 200) + (L.length ? ' @ ' + String(new Error().stack).split('\n').slice(3, 40).filter((x) => !/three\.module|traverse/.test(x)).slice(0, 6).map((x) => x.trim().replace(/^at /, '').replace(/https?:\/\/[^/]+\//, '').replace(/\?[^:]*/, '')).join(' < ') : ''); }
+        P.made.push({ own, t: Math.round(performance.now()), name: pr.name, call: c ? c.k : '?', scene: c && c.scene ? (c.scene.name || c.scene.type) : '?', cam: c && c.camera ? c.camera.type + ':' + c.camera.layers.mask : '?', rt: rt ? (rt.isWebGLCubeRenderTarget ? 'cube' : 'rt') + rt.width : 'screen', li: li ? `${li.p}p${li.s}s${li.sm}m${li.d}d` : '?', state: g.state, garage: !!g.garageOn, key: String(pr.cacheKey) }); } catch (e) { /* */ } return push(pr); };
       return true; };
     const poll = () => { if (!hookR()) setTimeout(poll, 20); }; poll();
     const loop = (t) => {
@@ -96,6 +98,7 @@ try {
     if (A.gprog) log('gprog', await p.evaluate(() => { const M = window.__perf.made, open = M.filter((x) => x.garage), pre = M.filter((x) => !x.garage && /garage|Scene/i.test(x.scene));
       const sum = (L) => { const o = {}; for (const x of L) { const k = `${x.call} ${x.scene} ${x.cam} ${x.rt} ${x.li}`; o[k] = (o[k] || 0) + 1; } return Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, 10); };
       return { atOpen: open.length, openBy: sum(open), prewarmBy: sum(M.filter((x) => !x.garage && x.state !== 'play')).slice(0, 10), examples: open.slice(0, 6).map((x) => x.name + ' | ' + x.call + ' ' + x.scene + ' ' + x.cam + ' ' + x.rt + ' ' + x.li),
+      ownLights: [...new Set(open.filter((x) => x.own).map((x) => x.scene + ': ' + x.own))].slice(0, 2),
       // each program built at the opening against the closest program of the same material built before it (cache-key fields that differ)
       diffs: (() => { const before = M.filter((x) => !x.garage), out = {}; for (const x of open) { if (!x.name) continue; const a = x.key.split(','); let best = null;
         for (const y of before) { if (y.name !== x.name) continue; const b = y.key.split(','), d = []; for (let i = 0; i < Math.max(a.length, b.length); i++) if (a[i] !== b[i]) d.push(i + ':' + String(b[i]).slice(0, 12) + '>' + String(a[i]).slice(0, 12)); if (!best || d.length < best.d.length) best = { d, ctx: y.call + ' ' + y.scene + ' ' + y.rt }; }

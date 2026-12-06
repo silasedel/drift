@@ -15,6 +15,17 @@ import { loadRim } from './carmods.js';
 import { impactsFor } from './impacts.js';
 import { poolStandIns } from './dress_kit.js';
 
+// [preload7] compileAsync of an object for a scene it already sits in: three gathers the lights of the target scene AND of the
+// object, so the shown car's own lamps were counted twice (5 point / 5 spot lights instead of 4 / 3): the 24 programs the
+// part-preview warm-up built after every garage opening were variants no frame draws (dev/preload_trace.mjs --gprog
+// ownLights). The object leaves its parent for the synchronous part of the compile only (same place afterwards, no events).
+export function compileIn(gl, obj, camera, scene) {
+  let inside = false; for (let q = obj.parent; q; q = q.parent) if (q === scene) { inside = true; break; }
+  if (!inside) return gl.compileAsync(obj, camera, scene);
+  const par = obj.parent, i = par.children.indexOf(obj);
+  par.children.splice(i, 1); obj.parent = null;
+  try { return gl.compileAsync(obj, camera, scene); } finally { par.children.splice(i, 0, obj); obj.parent = par; }
+}
 let rt = null;
 const target = () => rt || (rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType }));
 const idle = () => new Promise((r) => (typeof requestIdleCallback === 'function' ? requestIdleCallback(() => r(), { timeout: 400 }) : setTimeout(r, 50)));
@@ -53,7 +64,7 @@ export async function prewarmMods(g) {
     await idle();
     if (!g.garageOn || g.modelId !== id || g._carPend || g.menus && /shop|tune/i.test(g.menus.view || '')) { g._pmDone.delete(key); return; }   // the car changed, or the player is in a shop already (its own previews draw)
     const prev = gl.getRenderTarget(); let p = null;
-    try { g.dress(g.model, car, { ...g.career.installed(id), ...inst }); gl.setRenderTarget(target()); p = gl.compileAsync(g.model.root, g.camera, G.scene); }
+    try { g.dress(g.model, car, { ...g.career.installed(id), ...inst }); gl.setRenderTarget(target()); p = compileIn(gl, g.model.root, g.camera, G.scene); }   // [preload7] compileIn: the car's lamps counted once
     catch (e) { console.warn('[preload] mods', e); }
     finally { gl.setRenderTarget(prev); try { g.dress(g.model, car); } catch (e) { /* */ } }   // back to what is fitted, before any frame is drawn
     try { await p; } catch (e) { /* drawn on first use */ }
