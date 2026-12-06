@@ -35,6 +35,18 @@ import { dressCar, loadRim, rimReady } from './carmods.js';
 import { trackLastOn, respawnS, placeOnRoad } from './respawn.js';   // [respawn] 10 m before the last point on the course
 import { hoodEye, bodyToWorld, insideGlass } from './hoodcam.js';   // [cam]
 
+// [preload7] compileAsync of one object for a scene it already sits in. three gathers the lights of the target scene AND of
+// the object compiled, so an object inside the scene had its own lamps counted twice (the shown car in the garage: 5 point /
+// 5 spot lights instead of 4 / 3) and every program built for it was a variant no frame draws: 24 of the garage's opening
+// programs (dev/preload_trace.mjs --gprog ownLights), and likewise every top-level group with lights in warmShaders. The
+// object leaves its parent for the synchronous part of the compile only (no events, same place in the children afterwards).
+function compileIn(gl, obj, camera, scene) {
+  let inside = false; for (let q = obj.parent; q; q = q.parent) if (q === scene) { inside = true; break; }
+  if (!inside) return gl.compileAsync(obj, camera, scene);
+  const par = obj.parent, i = par.children.indexOf(obj);
+  par.children.splice(i, 1); obj.parent = null;
+  try { return gl.compileAsync(obj, camera, scene); } finally { par.children.splice(i, 0, obj); obj.parent = par; }
+}
 const H = 1 / 240;                                  // physics step
 const OFF_DIST = 8, OFF_TIME = 1.0;                  // [off] metres from the drivable surface, seconds sustained: back on the road
 const KEY = 'driftworld.save.v1';   // [modshop] (restored: it had run into the comment above, so no save was ever written or read)
@@ -316,7 +328,7 @@ export class Game {
       if (R.probe && R.probe.env) R.bind(R.probe.env);                             // compiled with the probe bound, as it will be drawn
       model.root.traverse((o) => { if (o !== R.contact) { lay.push([o, o.layers.mask]); o.layers.set(31); } });   // in the scene (lights, probe) but not drawn yet
       G.add(model.root); this.garage.placeCar(model);
-      let done = null; try { done = r.compileAsync(model.root, this.camera, G); } catch (e) { /* shown anyway */ }
+      let done = null; try { done = compileIn(r, model.root, this.camera, G); } catch (e) { /* shown anyway */ }   // [preload7] lamps counted once
       R.setCar(swapG);                                                             // the shown car keeps its contact shadow and mask meanwhile
       try { await done; } catch (e) { /* shown anyway */ }
       for (const [o, m] of lay) o.layers.mask = m;
@@ -669,7 +681,7 @@ export class Game {
       const parts = sc.children.slice(), n = parts.length || 1;
       for (let i = 0; i < parts.length; i++) {
         const o = parts[i];
-        if (gl.compileAsync) await gl.compileAsync(o, cam, sc); else gl.compile(o, cam, sc);
+        if (gl.compileAsync) await compileIn(gl, o, cam, sc); else gl.compile(o, cam, sc);   // [preload7] compileIn: the group's own lamps counted once
         if (i % 3 === 2 || i === parts.length - 1) { progress && progress(0.4 * (i + 1) / n); await tick(); }
       }
     } finally { show(); }
