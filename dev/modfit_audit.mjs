@@ -35,7 +35,7 @@ try {
         for (const [k, inst] of Object.entries(PARTS)) {
           g.dress(M, car, inst);
           const ud = M.userData || {}, parts = ud._modParts || [];
-          const res = { miss: (ud._modMiss || []).length > 0, issues: [] };
+          const res = { miss: (ud._modMiss || []).length > 0, issues: [], aero: ud._aeroHidden || 0 };
           body.updateMatrixWorld(true); const inv = body.matrixWorld.clone().invert();
           for (const o of parts) {
             if (o.name === 'mod_glow') continue;
@@ -59,6 +59,7 @@ try {
       if (why.lipInfo) console.log(`  ${id} lip: ${why.lipInfo.w} m wide (car ${why.W}), outer edge ${why.lipInfo.half} m from center`);
       if (why.fmicInfo) console.log(`  ${id} fmic: ${why.fmicInfo.w} x ${why.fmicInfo.h} m, tanks ${why.fmicInfo.tanks}`);
       for (const k of ['roof', 'skirts', 'vent', 'lip', 'fmic']) if (r[k] && r[k].miss && why[k]) console.log(`  ${id} ${k}: ${why[k]}`);
+      if (r.gt && r.gt.aero) console.log(`  ${id} factory aero hidden under an aftermarket wing: ${r.gt.aero} faces`);
       for (const [k, v] of Object.entries(r)) { if (v.miss) (miss[k] = miss[k] || []).push(id); if (v.issues.length) (bad[k] = bad[k] || []).push(`${id}(${v.issues.join(',')})`); }
     }
     console.log('== hidden (could not be seated), per part');
@@ -72,7 +73,7 @@ try {
       if ((await show(id)) !== id) continue;
       for (const [set, [inst, a]] of Object.entries(SETS)) {
         await p.evaluate(([id, inst, a]) => { const g = window.__game; g.dress(g.model, g.carOf(id), inst); g.cam.focus = a; }, [id, inst, a]);
-        await p.waitForTimeout(2200);
+        await p.waitForTimeout(set === Object.keys(SETS)[0] ? 3600 : 2200);   // the first set of a car: the camera comes from the orbit
         fs.writeFileSync(`${OUT}/fitshot_${set}_${id}.jpg`, await p.screenshot({ type: 'jpeg', quality: 82 }));
       }
       await p.evaluate((id) => { const g = window.__game; g.cam.focus = null; g.dress(g.model, g.carOf(id)); }, id);

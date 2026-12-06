@@ -254,7 +254,8 @@ function wingParts(F, kind, e, span, footY, paintM, detail, hAt) {
   return G;
 }
 function buildWing(F, kind, cast, paintM) {
-  const e = deckEdge(F);
+  let e = deckEdge(F);
+  if (cast) { const c = down(cast, 0, e.z - 0.02); if (c && c.role !== 'glass' && c.p.y < e.y + 0.03 && c.p.y > e.y - 0.6) e = { ...e, y: c.p.y }; }   // [modshop] the lid as drawn (the scan's deck top includes a factory wing)
   // the uprights / the spoiler's edge stand on the trunk lid as drawn: a ray down must meet paint (or trim), not glass, near
   // the deck height the scan found; else no wing on this car
   const footY = (x, z) => { if (!cast) return deckY(F, x, z); const h = down(cast, x, z); if (h && h.role !== 'glass' && Math.abs(h.p.y - e.y) < 0.15) return h.p.y; F.wingWhy = `${kind} foot at x ${x.toFixed(2)} z ${z.toFixed(2)}: ${h ? `${h.role} y ${h.p.y.toFixed(2)} vs deck ${e.y.toFixed(2)}` : 'no hit'}`; return null; };
@@ -663,12 +664,76 @@ export function visualSig(model) {
   return out.join(' ');
 }
 
+// [modshop] the car's own spoiler / wing comes off when an aftermarket one goes on. It is found by what it is, not by
+// name: on the rear of the car, above the tail lights, the faces of the outer skin are grouped into connected pieces
+// (vertices welded by position); a piece is factory aero when most of it floats over the trunk lid (a ray down from just
+// under its faces meets the lid 1.5-60 cm below). The lid itself, the rear glass and a ducktail molded into the lid have
+// nothing under them and stay. Per instance: the meshes get their own index (the GLB's buffers are shared), restored
+// when the aftermarket part comes off. The pieces found are cached per car.
+const _ac = new THREE.Vector3(), _am = new THREE.Matrix4();
+function factoryAero(model, body, F, cast) {
+  if (F.aero !== undefined) return F.aero;
+  const out = [];   // [meshName, Set(face)]
+  let lampTop = -9; body.traverse((o) => { if (!o.isMesh || ![].concat(o.material || []).some((m) => roleOf(m) === 'lamp_tail' || roleOf(m) === 'glass_red')) return; o.geometry.computeBoundingBox(); _am.copy(body.matrixWorld).invert().multiply(o.matrixWorld); const b = o.geometry.boundingBox.clone().applyMatrix4(_am); lampTop = Math.max(lampTop, b.max.y); });
+  const yMin = lampTop > 0 ? lampTop + 0.02 : deckEdge(F).y - 0.3, zMin = F.rear - 0.95;
+  for (const o of model.userData._skinM || []) {
+    const g = o.geometry, idx = g.index; if (!idx) continue;
+    const P = g.attributes.position, A = idx.array, nf = A.length / 3;
+    _am.copy(body.matrixWorld).invert().multiply(o.matrixWorld);
+    // faces in the region, then pieces: union-find over welded vertex positions
+    const faces = [], cen = [];
+    for (let f = 0; f < nf; f++) {
+      _ac.set(0, 0, 0); for (let k = 0; k < 3; k++) { const i = A[f * 3 + k]; _ac.x += P.getX(i); _ac.y += P.getY(i); _ac.z += P.getZ(i); }
+      _ac.multiplyScalar(1 / 3).applyMatrix4(_am); if (_ac.z > zMin && _ac.y > yMin) { faces.push(f); cen.push(_ac.x, _ac.y, _ac.z); }
+    }
+    if (faces.length < 6) continue;
+    const key = new Map(), par = []; const find = (a) => { while (par[a] !== a) { par[a] = par[par[a]]; a = par[a]; } return a; };
+    const vid = (i) => { const k = Math.round(P.getX(i) * 2000) + ',' + Math.round(P.getY(i) * 2000) + ',' + Math.round(P.getZ(i) * 2000); let v = key.get(k); if (v === undefined) { v = par.length; par.push(v); key.set(k, v); } return v; };
+    const fv = faces.map((f) => [vid(A[f * 3]), vid(A[f * 3 + 1]), vid(A[f * 3 + 2])]);
+    for (const [a, b, c] of fv) { const ra = find(a), rb = find(b), rc = find(c); par[rb] = ra; par[find(rc)] = ra; }
+    const comp = new Map(); fv.forEach((v, j) => { const r = find(v[0]); (comp.get(r) || comp.set(r, []).get(r)).push(j); });
+    for (const js of comp.values()) {
+      if (js.length < 4 || js.length > faces.length * 0.75) continue;
+      let z0 = 9, z1 = -9; for (const j of js) { const z = cen[j * 3 + 2]; if (z < z0) z0 = z; if (z > z1) z1 = z; }
+      if (z1 - z0 > 0.6) continue;   // a whole trunk lid / hatch is long; a wing, its stands or a spoiler lip are not
+      const step = Math.max(1, Math.floor(js.length / 8)); let n = 0, fl = 0;
+      for (let t = 0; t < js.length && n < 8; t += step) {
+        const j = js[t], x = cen[j * 3], y = cen[j * 3 + 1], z = cen[j * 3 + 2]; n++;
+        const h = cast([x, y - 0.012, z], [0, -1, 0], 0.6); if (h && /^(paint|paint2|plastic|carbon|coloured|textured)$/.test(h.role) && y - h.p.y > 0.015 && h.p.y > yMin - 0.05) fl++;   // what is under it is the lid (at the tail lights' height or above), not the trunk's floor under a lid panel
+      }
+      if (n && fl / n >= 0.6) { let e = out.find((q) => q[0] === o); if (!e) out.push(e = [o, new Set()]); for (const j of js) e[1].add(faces[j]); }
+    }
+  }
+  F.aeroN = out.reduce((a, [, s]) => a + s.size, 0);
+  if (F.aeroN > 6000) { F.aeroN = 0; return (F.aero = []); }   // that much is body (a whale tail, an engine lid), not a bolt-on: keep it
+  return (F.aero = out.map(([o, s]) => [o.name, s]));
+}
+function setFactoryAero(model, body, F, cast, hide) {
+  const ud = model.userData || (model.userData = {});
+  for (const [o, g0] of ud._aero0 || []) if (o.geometry !== g0) o.geometry = g0;
+  ud._aero0 = [];
+  if (!hide || !cast) return 0;
+  const list = factoryAero(model, body, F, cast); if (!list.length) return 0;
+  for (const [name, drop] of list) {
+    const o = (ud._skinM || []).find((m) => m.name === name); if (!o) continue;
+    const g0 = o.geometry, A = g0.index.array, g = new THREE.BufferGeometry();
+    for (const [k, a] of Object.entries(g0.attributes)) g.setAttribute(k, a);
+    const groups = g0.groups.length ? g0.groups : [{ start: 0, count: A.length, materialIndex: 0 }], out = []; let n = 0;
+    for (const gr of groups) { const st = n; for (let f = gr.start / 3; f < (gr.start + gr.count) / 3; f++) if (!drop.has(f)) { out.push(A[f * 3], A[f * 3 + 1], A[f * 3 + 2]); n += 3; } if (n > st) g.addGroup(st, n - st, gr.materialIndex || 0); }
+    g.setIndex(new THREE.BufferAttribute(new (A.constructor)(out), 1));
+    g.boundingSphere = g0.boundingSphere; g.boundingBox = g0.boundingBox;
+    ud._aero0.push([o, g0]); o.geometry = g;
+  }
+  return F.aeroN || 0;
+}
+
 export function dressCar(model, car, L = {}) {
   if (!model || !model.root || !car || car.id === 'proto') return;
   const body = model.body || model.root, ud = model.userData || (model.userData = {});
   for (const o of ud._modParts || []) { o.removeFromParent(); o.traverse((m) => { if (m.isMesh) m.geometry.dispose(); }); }
   ud._modParts = [];
   setStance(model, null, 0);   // [modshop] the last tire / camber look comes off first (the rims are measured unscaled)
+  setFactoryAero(model, body, null, null, false);   // [modshop] and the factory wing comes back until an aftermarket one is fitted again
   let F = null; const need = L.wing || L.lip || L.skirts || L.diffuser || L.drop || L.roof || L.fmic || L.hood;
   if (need) { try { F = scan(model, car); } catch (e) { console.warn('[career] fit', e); } }
   // ride height: the body drops, the wheels stay on the road; never more than the gap over the tires allows
@@ -685,13 +750,15 @@ export function dressCar(model, car, L = {}) {
   ud._modMiss = [];   // [modshop] parts asked for that could not be fitted well on this car (hidden): the audit reads this
   const want = (k, o) => { if (!o) ud._modMiss.push(k); add(o); };
   if (F) {
-    if (L.wing) want('wing', buildWing(F, L.wing, cast, (model.paintMaterials || [])[0]));
+    // [modshop] an aftermarket wing / ducktail / lip spoiler takes the car's own off first (its feet then find the lid)
+    ud._aeroHidden = setFactoryAero(model, body, F, cast, !!L.wing);
+    if (L.wing) { const wg = buildWing(F, L.wing, cast, (model.paintMaterials || [])[0]); want('wing', wg); if (!wg) ud._aeroHidden = setFactoryAero(model, body, F, cast, false); }
     if (L.lip) want('lip', buildLip(F, cast));
     if (L.skirts) want('skirts', buildSkirts(F, cast));
     if (L.diffuser) want('diffuser', buildDiffuser(F, car.exhausts));
     if (L.roof) want('roof', buildRoof(F, L.roof, cast, (model.paintMaterials || [])[0]));
     if (L.hood) want('hood', buildVent(F, cast));
-    if (L.fmic) want('fmic', buildFmic(F, cast));
+    if (L.fmic) { const fm = buildFmic(F, cast); want('fmic', fm); if (!fm && !L.hood) { const v = buildVent(F, cast); if (v) { add(v); ud._modMiss = ud._modMiss.filter((k) => k !== 'fmic'); } } }   // [modshop] closed bumper: the turbo shows as a vented hood
   }
   if (L.tip && typeof document !== 'undefined') add(buildTips(car, L.tip));
   setRims(model, L.rim || null, L.rimModel && RIM_GEO[L.rimModel] ? L.rimModel : null);

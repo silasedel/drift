@@ -47,8 +47,16 @@ off-track timers, `finished`). `finish()` and `finishLaps()` end it and show res
 - **`scoring.js`**: drift scoring (`[score2]`). Points count up at a steady rate (speed-scaled, nothing below 25 km/h) set
   by the angle tier: normal x1, GOOD (35-62 degrees, the gauge's highlighted band) x1.5, INSANE (62+, the hot band at the
   gauge's edge) x2.5. Named multipliers only, each a popup: TRANSITION x2 (a slide linked into the opposite one), DOCK DRIFT
-  x2, DAM DRIFT x2. WALL TAP (a corner-only contact) and the map bonuses are flat. A clean exit banks the drift after 1.0 s,
-  while a crash, spin or leaving the road loses it. **New-ground rule** (`[prog]`):
+  x2, DAM DRIFT x2. WALL TAP and the map bonuses are flat. A clean exit banks the drift after 1.0 s,
+  while a crash, spin or leaving the road loses it.
+  **Wall contact** (`[tap]`): `vehicle.contact()` logs each physics step's body contacts in `vehicle.cl` (which part of the
+  outline touched: rear / side / front 30 %, the touching point's speed into the wall, the speed and yaw rate the contact
+  took). Touches less than 0.25 s apart are one contact event, and each event gets exactly one verdict (`scoring.js TAP`):
+  **CRASH** (front over 1.0 m/s, any part over 2.25 m/s, over 30 % of the speed lost, a yaw kick over 2.8 rad/s, or a spin
+  before it closes: the drift is lost, the HUD says why), **WALL TAP** (rear only, drifting at 18+ degrees and 9+ m/s when it
+  touched, 0.15-2.25 m/s, at most 0.45 s in contact, under 10 % speed loss and 1.8 rad/s yaw kick: +400 / n, the drift goes
+  on) or **SCRAPE** (anything else: no bonus, no crash, no drift points while the body is on the wall). Tires on a curb and
+  movable props are not wall contacts. `node dev/walltap_test.mjs` checks the cases. **New-ground rule** (`[prog]`):
   a slide only scores while it carries the car past its furthest point along the track this run, so donuts and redone corners pay nothing.
 
 ## Maps and scenery
@@ -69,6 +77,11 @@ off-track timers, `finished`). `finish()` and `finishLaps()` end it and show res
   `island_near` / `island_far` (image impostor islands on the horizon).
 - **`sakura_*.js`** (Sakura Pass): `sakura_extras` (gutter hairpins, the Staircase, the dam crossing, cherry petals,
   per-step hook) and `sakura_town` (the Japanese coastal town).
+- **PROVING GROUND** (`[pg]`, `[pg2]`): `maps_pg.js` (the pad's drills as data in (s, t): the R40 skidpad, figure-eight,
+  slaloms, the two drift slaloms `PG.zig` with `zigPath` / `zigCones`, the knock-over cones `PG_CONES`), `dress_pg.js` (paint,
+  rubber and wear decals, all at renderOrder -9 so tire marks draw over them, the venue) and `pg_kit.js` (set pieces built in
+  code: LED floodlight masts, race control, the timing gantry, pit garages and canopy, marshal posts, light bars; a `Kit`
+  merges parts per material and places them once or instanced). Stills: `node dev/pg2_shots.mjs --tag x [--map pg,lot]`.
 - **THE RING** (`[ring2]`): `maps_ring.js` (the map), `ring_course.js` (the lap), `dress_ring.js` (the station) and
   `ringbend.js`. Physics, road and scenery live in a flat unrolled frame (x along the circumference, `track.period` =
   2πR, a closed lap that ends one period along x); `ringbend.js` bends the drawing onto the cylinder around the camera in
