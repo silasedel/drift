@@ -12,7 +12,9 @@ const OFFLINE = 'Leaderboard offline';
 const MEDALS = ['gold', 'silver', 'bronze'];
 const medalHtml = (i, cls) => `<i class="${cls} ${MEDALS[i]}" title="#${i + 1}"><img src="${ART_BASE}medal_${MEDALS[i]}_sm.webp" alt="#${i + 1}" draggable="false"></i>`;
 const pad10 = (list, n) => { const out = list.slice(0, n); while (out.length < n) out.push(null); return out; };
-const where = () => (lb.online ? '' : ' · THIS DEVICE');
+const where = () => (lb.label ? ' · ' + lb.label : '');   // [lb2] '' online; THIS DEVICE / SAVED COPY otherwise
+const same = (a, b) => String(a || '').toLowerCase() === String(b || '').toLowerCase();   // [lb2] a player is one name, any case
+const dateOf = (iso) => { const t = Date.parse(iso); if (!t) return ''; const d = new Date(t); return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); };
 const carNameOf = (M, id) => { const c = M.cars().find((x) => x.id === id); return c ? c.name : String(id || ''); };
 const refocus = (M) => { if (!M.focusEl || !M.focusEl.isConnected) M.focusAuto(); };
 
@@ -30,8 +32,8 @@ export function resultsBoard(M, panel, r, before) {
   const me = () => cleanName(lb.lastName()).name;
   const head = () => `<div class="lbp-h">LEADERBOARD${where() ? `<em>${where().replace(' · ', '')}</em>` : ''}</div>`;
   const note = (t) => { box.innerHTML = head() + `<span class="lb-note">${esc(t)}</span>`; refocus(M); };
-  const rowHtml = (row, i, cls) => `<div class="lbp-r${cls ? ' ' + cls : ''}${row ? '' : ' empty'}">${i < 3 ? medalHtml(i, 'lbp-m') : `<em>${i + 1}</em>`}<span>${row ? esc(row.name) : '—'}</span><b>${row ? val(row.score) : ''}</b></div>`;
-  const rowsHtml = (list, mine) => pad10(list, TOP_RESULTS).map((row, i) => rowHtml(row, i, !row ? '' : i === mine ? 'new' : row.name === me() ? 'mine' : '')).join('');
+  const rowHtml = (row, i, cls) => `<div class="lbp-r${cls ? ' ' + cls : ''}${row ? '' : ' empty'}"${row && row.car ? ` title="${esc(row.car + (dateOf(row.created_at) ? ' · ' + dateOf(row.created_at) : ''))}"` : ''}>${i < 3 ? medalHtml(i, 'lbp-m') : `<em>${i + 1}</em>`}<span>${row ? esc(row.name) : '—'}</span><b>${row ? val(row.score) : ''}</b></div>`;
+  const rowsHtml = (list, mine) => pad10(list, TOP_RESULTS).map((row, i) => rowHtml(row, i, !row ? '' : i === mine ? 'new' : same(row.name, me()) ? 'mine' : '')).join('');
   const board = (list, mine = -1) => {
     if (!box.isConnected) return;
     box.innerHTML = head() + rowsHtml(list, mine);
@@ -40,7 +42,7 @@ export function resultsBoard(M, panel, r, before) {
   const RANKED = 50;
   const ranked = (list, rank, mine) => {
     if (!box.isConnected) return;
-    const you = rank > TOP_RESULTS ? `<div class="lbp-gap"></div><div class="lbp-r new"><em>${rank > RANKED ? '—' : rank}</em><span>${esc(lb.lastName() || 'YOU')}</span><b>${val(Math.round(r.score))}</b></div>` : '';
+    const you = mine < 0 || mine >= TOP_RESULTS ? `<div class="lbp-gap"></div><div class="lbp-r new"><em>${rank > RANKED ? '—' : rank}</em><span>${esc(lb.lastName() || 'YOU')}${r._lbNotBest ? ' · THIS RUN' : ''}</span><b>${val(Math.round(r.score))}</b></div>` : '';   // [lb2] any run not listed as a row
     box.innerHTML = head() + rowsHtml(list, mine) + you;
     refocus(M);
   };
@@ -49,14 +51,15 @@ export function resultsBoard(M, panel, r, before) {
     note('POSTING YOUR RUN…');
     let list = [];
     try { list = await lb.top(r.map, RANKED); } catch (e) { note(OFFLINE); return; }
-    const score = Math.round(r.score), rank = list.filter((x) => x.score > score).length + 1, name = cleanName(lb.lastName()).name;
+    const score = Math.round(r.score), name = cleanName(lb.lastName()).name, rank = list.filter((x) => x.score > score && !same(x.name, name)).length + 1;   // [lb2] each player once: rank among the others
     if (rank <= RANKED && !r._lbSent) {
       r._lbSent = true;
       try { await lb.submit({ map: r.map, name, score, car: carNameOf(M, r.car) }); list = (await lb.top(r.map, RANKED).catch(() => null)) || [...list, { name, score, car: '' }].sort((a, b) => b.score - a.score); }
       catch (e) { r._lbSent = false; }
     }
-    const mine = list.findIndex((x) => x.name === name && x.score === score);
-    const achieved = rank === 1 ? 'NEW #1 ON THIS MAP' : rank <= 5 ? 'TOP 5' : rank <= 10 ? 'TOP 10' : r.isBest ? 'NEW PERSONAL BEST' : '';
+    const mine = list.findIndex((x) => same(x.name, name) && x.score === score);
+    { const pb = list.find((x) => same(x.name, name)); r._lbNotBest = !!pb && pb.score > score; }   // [lb2] the board shows the player's best
+    const achieved = r._lbNotBest ? '' : rank === 1 ? 'NEW #1 ON THIS MAP' : rank <= 5 ? 'TOP 5' : rank <= 10 ? 'TOP 10' : r.isBest ? 'NEW PERSONAL BEST' : '';
     r._lb = { list, rank, mine, achieved };
     ranked(list, rank, mine);
   };
@@ -106,7 +109,7 @@ export function resultsBoard(M, panel, r, before) {
       let fresh = null;
       try { fresh = await lb.top(r.map, TOP_RESULTS); } catch (e) { /* show our own copy below */ }
       if (!fresh) fresh = [...list, { ...row, created_at: '~' }].sort((a, b) => b.score - a.score).slice(0, TOP_RESULTS);
-      const mine = fresh.findIndex((x) => x.name === row.name && x.score === row.score);
+      const mine = fresh.findIndex((x) => same(x.name, row.name) && x.score === row.score);
       r._lb = { list: fresh, mine };
       board(fresh, mine);
     }
@@ -130,8 +133,8 @@ export function boardsPage(M) {
     card.innerHTML = `<div class="fm-card-h"><b>${esc(m.name)}</b><span>${esc(m.difficulty || '')}${m.loop ? (m.laps ? ` · ${m.laps} LAPS` : ' · BEST LAP') : ''}</span></div><div class="lb-note">LOADING…</div>`;
     lb.top(lap ? lapBoard(id) : id, TOP_PAGE).then((list) => {
       if (t !== token || !card.isConnected) return;
-      const rows = pad10(list, TOP_PAGE).map((row, i) => `<div class="lb-row${row && me && row.name === me ? ' me' : ''}${row ? '' : ' empty'}">${i < 3 ? medalHtml(i, 'lb-m') : `<em>${i + 1}</em>`}<span class="n">${row ? esc(row.name) : '—'}</span><b>${!row ? '' : lap ? fmtLap(scoreToLap(row.score)) : num(row.score)}</b></div>`).join('');
-      card.querySelector('.lb-note').outerHTML = `<div class="lb-table"><div class="lb-row hd"><em>#</em><span class="n">NAME</span><b>${lap ? 'LAP TIME' : 'SCORE'}</b></div>${rows}</div>`;   // all 10 places, empty ones dimmed
+      const rows = pad10(list, TOP_PAGE).map((row, i) => `<div class="lb-row${row && me && same(row.name, me) ? ' me' : ''}${row ? '' : ' empty'}">${i < 3 ? medalHtml(i, 'lb-m') : `<em>${i + 1}</em>`}<span class="n">${row ? esc(row.name) : '—'}</span><span class="c">${row ? esc(row.car || '') : ''}</span><span class="d">${row ? esc(dateOf(row.created_at)) : ''}</span><b>${!row ? '' : lap ? fmtLap(scoreToLap(row.score)) : num(row.score)}</b></div>`).join('');
+      card.querySelector('.lb-note').outerHTML = `<div class="lb-table"><div class="lb-row hd"><em>#</em><span class="n">NAME</span><span class="c">CAR</span><span class="d">DATE</span><b>${lap ? 'LAP TIME' : 'SCORE'}</b></div>${rows}</div>`;   // all 10 places, empty ones dimmed
     }).catch(() => { if (t === token && card.isConnected) card.querySelector('.lb-note').textContent = OFFLINE; });
   };
   for (const m of maps) {
