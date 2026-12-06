@@ -252,22 +252,22 @@ const MAP_FLAGS = ['map', 'matcap', 'envMap', 'lightMap', 'aoMap', 'bumpMap', 'n
   'anisotropyMap', 'clearcoatMap', 'clearcoatNormalMap', 'clearcoatRoughnessMap', 'dispersionMap', 'iridescenceMap', 'iridescenceThicknessMap',
   'sheenColorMap', 'sheenRoughnessMap', 'specularMap', 'specularColorMap', 'specularIntensityMap', 'transmissionMap', 'thicknessMap', 'gradientMap', 'alphaMap'];
 const STD_TEX = new Set([...MAP_FLAGS, 'envMap', 'transmissionSamplerMap', 'morphTargetsTexture', 'boneTexture', 'batchingTexture', 'batchingIdTexture', 'batchingColorTexture', 'ltc_1', 'ltc_2', 'pointShadowMap', 'directionalShadowMap', 'spotShadowMap', 'spotLightMap']);
-export function samplerEstimate(sh) {
-  let n = 0;
-  for (const k of MAP_FLAGS) if (sh[k]) n++;
-  if (sh.transmission) n++;                                                        // transmissionSamplerMap
-  if (sh.shadowMapEnabled) n += (sh.numDirLightShadows | 0) + (sh.numSpotLightShadows | 0) + (sh.numPointLightShadows | 0);
-  n += sh.numSpotLightMaps | 0;
-  if ((sh.numRectAreaLights | 0) > 0) n += 2;                                      // ltc_1, ltc_2
-  if (sh.morphTargets || sh.morphNormals || sh.morphColors) n++;
-  if (sh.skinning) n++;
-  if (sh.batching) n += 2 + (sh.batchingColor ? 1 : 0);
+export function samplerEstimate(sh, names) {
+  let n = 0; const add = (k, c = 1) => { n += c; if (names && c) names.push(k + (c > 1 ? 'x' + c : '')); };
+  for (const k of MAP_FLAGS) if (sh[k]) add(k);
+  if (sh.transmission) add('transmission');                                                        // transmissionSamplerMap
+  if (sh.shadowMapEnabled) add('shadows', (sh.numDirLightShadows | 0) + (sh.numSpotLightShadows | 0) + (sh.numPointLightShadows | 0));
+  add('spotMaps', sh.numSpotLightMaps | 0);
+  if ((sh.numRectAreaLights | 0) > 0) add('ltc', 2);                                      // ltc_1, ltc_2
+  if (sh.morphTargets || sh.morphNormals || sh.morphColors) add('morph');
+  if (sh.skinning) add('skin');
+  if (sh.batching) add('batch', 2 + (sh.batchingColor ? 1 : 0));
   for (const k in sh.uniforms || {}) {                                             // what the patches added
     if (STD_TEX.has(k)) continue;
     const v = sh.uniforms[k] && sh.uniforms[k].value;
-    if (v && v.isTexture) n++;
-    else if (Array.isArray(v) && v.length && v[0] && v[0].isTexture) n += v.length;
-    else if (v == null && /^t[A-Z]/.test(k)) n++;
+    if (v && v.isTexture) add(k);
+    else if (Array.isArray(v) && v.length && v[0] && v[0].isTexture) add(k, v.length);
+    else if (v == null && /^t[A-Z]/.test(k)) add(k);
   }
   return n;
 }
@@ -299,8 +299,8 @@ export function poolStandIns(level, root) {
         if (this.userData.poolSkip) return;                     // see poolCheck: would run out of texture units
         // [preload2] checked before the compile: the stand-in's one sampler must still fit (decided from the program
         // parameters alone, so the same cache key always gets the same program)
-        { const max = (r && r.capabilities && r.capabilities.maxTextures) || 16, est = samplerEstimate(sh), skip = est + 1 > max;
-          sh.fragmentShader += `\n// poolEst ${est}${skip ? ' skip' : ''}\n`;   // dev/preload_trace.mjs --audit reads it back from the compiled program
+        { const max = (r && r.capabilities && r.capabilities.maxTextures) || 16, nm = [], est = samplerEstimate(sh, nm), skip = est + 1 > max;
+          sh.fragmentShader += `\n// poolEst ${est}${skip ? ' skip' : ''} ${nm.join(' ')}\n`;   // dev/preload_trace.mjs --audit reads it back from the compiled program
           if (skip) return; }
         let fs = sh.fragmentShader.replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin);   // (atmos.js usually expanded it already)
         const GP = 'getPointLightInfo( pointLight, geometryPosition, directLight );';

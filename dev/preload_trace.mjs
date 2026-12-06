@@ -38,6 +38,7 @@ try {
       if (n !== pr) { if (pr >= 0) { const nw = L.filter((x) => !P.seen.has(x)); P.progs.push([t, n - pr, dt, nw.map((x) => who(g, x)).join('|')]); } pr = n; if (L) P.seen = new Set(L); }
       requestAnimationFrame(loop);
     }; requestAnimationFrame(loop);
+    { const cw = console.warn.bind(console); P.warns = []; console.warn = (...a) => { try { const t = String(a[0]); if (/texture units/.test(t)) { const g = window.__game; P.warns.push([Math.round(performance.now()), g ? g.state : '-', g ? g.mapId : '-', t.slice(0, 80)]); } } catch (e) { /* */ } cw(...a); }; }
     { const ce = console.error.bind(console); P.errs = []; console.error = (...a) => { try { const g = window.__game; P.errs.push([Math.round(performance.now()), g ? g.state : '-', String(a[0]).replace(/\s+/g, ' ').slice(0, 90)]); } catch (e) { /* */ } ce(...a); }; }
     try { new PerformanceObserver((l) => { for (const e of l.getEntries()) P.long.push([e.startTime, e.duration]); }).observe({ type: 'longtask', buffered: true }); } catch (e) { /* */ }
   });
@@ -192,9 +193,9 @@ try {
         const gl = R.getContext(), diff = {}, skipped = [], under = []; let n = 0;
         for (const pr of R.info.programs) {
           let src = ''; try { const sh = gl.getAttachedShaders(pr.program) || []; for (const x of sh) if (gl.getShaderParameter(x, gl.SHADER_TYPE) === gl.FRAGMENT_SHADER) src = gl.getShaderSource(x) || ''; } catch (e) { continue; }
-          const m = /\/\/ poolEst (\d+)( skip)?/.exec(src); if (!m) continue;
+          const m = /\/\/ poolEst (\d+)( skip)?( [^\n]*)?/.exec(src); if (!m) continue;
           const c = count(pr); if (!c) continue; const est = +m[1], base = c.k - (c.pool ? 1 : 0), d = est - base; n++; diff[d] = (diff[d] || 0) + 1;
-          if (d < 0) under.push(pr.name + ':' + est + '<' + base); if (m[2]) skipped.push(pr.name + ':' + base + (base + 1 <= max ? ' (would fit)' : ''));
+          if (d < 0) { if (under.length < 2) { const real = []; const walk = (seq) => { for (const u of seq) { if (u.seq) walk(u.seq); else if (SAMP.has(u.type)) real.push(u.id); } }; walk(pr.getUniforms().seq); under.push(pr.name + ':' + est + '<' + base + ' est[' + (m[3] || '').trim() + '] real[' + real.join(' ') + ']'); } else under.push(pr.name + ':' + est + '<' + base); } if (m[2]) skipped.push(pr.name + ':' + base + (base + 1 <= max ? ' (would fit)' : ''));
         }
         return { max, hist, atLimit: [...new Set(top)].slice(0, 12), pooled: n, estMinusReal: diff, under: [...new Set(under)].slice(0, 8), skipped: [...new Set(skipped)].slice(0, 8) };
       }));
@@ -217,6 +218,7 @@ try {
   });
   log('requestsByState', net);
   log('errorsAt', await p.evaluate(() => window.__perf.errs.slice(0, 12)));
+  log('unitWarnings', await p.evaluate(() => { const W = window.__perf.warns, by = {}; for (const [, st, m] of W) by[m + '/' + st] = (by[m + '/' + st] || 0) + 1; return { n: W.length, by }; }));
   const pf = await p.evaluate(() => (window.__prefetch ? { stats: window.__prefetch.stats(), duringRace: window.__prefetch.duringRace } : null));
   if (pf) log('prefetchEnd', pf);
 } finally { await b.close(); fs.rmSync(prof, { recursive: true, force: true }); console.log('ERRORS', errs.length); for (const e of errs.slice(0, 10)) console.log(' ', e); }
