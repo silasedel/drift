@@ -22,7 +22,7 @@ export function ringVoid(tr, RING, segs) {
     { const list = []; let sA = tr.s0; for (const g of segs || []) { list.push([sA, sA + g.len, g]); sA += Math.max(1, Math.round(g.len / ds)) * ds; }
       const hp = list.findIndex(([a, b, g]) => a >= V.s0 && (g.turn || 0) >= 150);
       const leg = hp >= 0 ? list[hp + 1] : null;
-      if (leg && !leg[2].turn) { const m = (leg[0] + leg[1]) / 2; gap = { s0: m - 6.5, s1: m + 6.5, t0: 0.35, t1: 9, cut: 'cols', roll: 0, sR: leg[0] - 30, back: leg[0] - 40 }; }
+      if (leg && !leg[2].turn) { const m = (leg[0] + leg[1]) / 2; gap = { s0: m - 6.5, s1: m + 6.5, t0: 0.35, t1: 9, cut: 'cols', roll: 0, sR: leg[0] - 30, back: leg[0] - 40, pit: true, lavaDepth: 400, lose: 'INTO THE VOID' }; /* pit: nothing holds the car up over it; it falls and fades (game.js pitFall) */ }
     }
     out = { s0, s1, bay, gap, sky: K ? [K.s0 - 4, K.s1 + 4] : null };
   } else out = { s0: 1e9, s1: -1e9, bay: null, gap: null, sky: K ? [K.s0 - 4, K.s1 + 4] : null };
