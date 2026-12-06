@@ -1898,8 +1898,9 @@ export class DriftAudio {
     if (T.waterG) {   // [water] puddles: wash + slosh with the water and the speed, a hiss at speed, a slap on the way in
       const wl = this._water || 0, wv = clamp((this._waterV || 0) / 25, 0, 1.3), c = this._wc || (this._wc = new Float32Array([UNSET, UNSET]));
       const slap = this._waterIn || 0; this._waterIn = 0;
-      this._setp(c, 0, T.waterG.gain, (wl * (0.3 + 0.5 * wv) + slap * 0.55) * K.spray, slap ? 0.012 : 0.07);
-      this._setp(c, 1, T.waterH.gain, wl * wv * wv * 0.28 * K.spray, 0.08);
+      const WT = 0.22;   // [mix] the user: driving through water "a LOT quieter" (about -13 dB on the wash, hiss and slap)
+      this._setp(c, 0, T.waterG.gain, (wl * (0.3 + 0.5 * wv) + slap * 0.55) * K.spray * WT, slap ? 0.012 : 0.07);
+      this._setp(c, 1, T.waterH.gain, wl * wv * wv * 0.28 * K.spray * WT, 0.08);
     }
     // kerb rumble: wheels on the ridges, pitch from ground speed
     const nk = cnt[5];
