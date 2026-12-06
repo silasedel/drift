@@ -437,3 +437,32 @@ anisotropy):
 - Low texel density close to the road, for the map owners (mesh UV scales, not loader settings): Night City "Material.001"
   (2048 px stretched to ~12 px/m at the road), Sakura's dam faces and stream bed (~26 px/m), The Lot's building
   "Main Ncl1 2" / "Sidewalk Ncl1 2" (29-35 px/m), Karst's "Rock Moss Set 01" (64-73 px/m), Volcano Island "material0" (46 px/m).
+
+## Round 4 (`[preload4]`, `[texres2]`): what the CDP trace showed, and detail on thin surfaces
+
+`node dev/preload_trace.mjs --cdpmap <map>` records a Chrome performance trace (timeline, V8 sampling profile) from the map's
+start to 4 s into the run and breaks the longest main-thread tasks down (`--gprog`: every shader program three builds, with
+the draw or compile call that built it and the lights that call saw, and how its cache key differs from the nearest earlier
+program of the same material). The raw trace is written to `/tmp/dw_trace_<map>.json` (open it in Chrome DevTools).
+
+- **THE RING's countdown freeze (1.7-3.2 s): not on the page's main thread.** The renderer's main thread is idle through the
+  gap; Chrome's GPU main thread spends ~1.65 s in one WebGL command-buffer flush (`CrGpuMain CommandBuffer::Flush > WebGL`)
+  with no texture upload, image decode, GC or JSON parse around it. That is the GPU process executing the first frame's GL
+  calls, most likely ANGLE's Metal backend building render pipeline states for draws it has not seen in this exact form
+  (program x render target format / sample count x blend state), which it does lazily at draw time, not at link. The load
+  itself also blocks for 3.4 s and 6.6 s in `getProgramInfoLog` / `GetProgramiv` (three's `checkMaterialsReady` polling
+  `compileAsync`): on this ANGLE the completion query waits for the link, so the "parallel" compile is synchronous there
+  (behind the loading card). Not fixed yet: the next step is a trace with the `gpu.angle` categories (added to the rig) to
+  name the pipeline builds, then drawing those exact combinations behind the card.
+- **Garage first frame:** the ~40 programs are built in two calls the prewarm does not make: 24 when the warm window
+  re-compiles the shown car's hidden warm copy for the garage (`compile car_<id>`, 4 point / 3 spot / 2 light-mapped spots,
+  into the 4 px target), and 13 in the garage's floor-mirror draw (`render garage`, camera layer mask 1, the 800 px mirror
+  target). The light counts match the prewarm's, so the remaining difference is another cache-key field; the key diff
+  (`--gprog diffs`) was added to the rig but not run before this round ended.
+- **Detail on thin surfaces** (`src/drift/detail.js`, called by `game.loadMap` before the lamp-pool patch): a tiling scan of a
+  matching texture set, sampled in world space on three planes blended by the normal, modulates the albedo around its own
+  mean (`k` 0.22-0.35), so a surface keeps its color and large-scale look and gains grain at 410-820 px/m. One more sampler,
+  skipped on any material that would pass the texture-unit limit. Night City's downtown blocks (`Material.001` of bld_b18 /
+  b23 / v3_citadel: concrete), Sakura's dam faces (concrete) and reservoir bed (dirt), The Lot's hangar aprons (concrete)
+  and shells (rust), Volcano Island's lava flows (basalt). Karst left to the Karst agents. Stills (detail off / on, same
+  frame): `dw_overnight/shots/texres2/`.
