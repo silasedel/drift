@@ -9,8 +9,8 @@ const ARG = process.argv.slice(2), flag = (k, d) => { const a = ARG.find((x) => 
 const port = flag('port', '5187'), outDir = flag('out', 'dev/shots/hitbox');
 const plan = ARG.filter((a) => !a.startsWith('--')).map((q) => { const P = q.split(':'), map = P[0], modes = P[1] || 'edges', opts = P.slice(2).join(':'); const o = {}; for (const kv of opts.split(';').filter(Boolean)) { const e = kv.indexOf('='), k = kv.slice(0, e), v = kv.slice(e + 1); o[k] = isNaN(+v) ? (v === 'true' ? true : v === 'false' ? false : v) : +v; } return { map, modes: modes.split(','), o }; });
 fs.mkdirSync(outDir, { recursive: true });
-const LOCK = '/tmp/dw_headless.lock', t0 = Date.now();
-for (;;) { try { fs.mkdirSync(LOCK); break; } catch (e) { await new Promise((r) => setTimeout(r, 300)); } }
+const t0 = Date.now(); let LOCK = null;   // two machine-wide slots (dev/bg_locked.mjs): whichever is free, never both
+for (; !LOCK;) { for (const l of ['/tmp/dw_headless.lock', '/tmp/dw_headless.lock2']) { try { fs.mkdirSync(l); LOCK = l; break; } catch (e) { /* taken */ } } if (!LOCK) await new Promise((r) => setTimeout(r, 300)); }
 const release = () => { try { fs.rmdirSync(LOCK); } catch (e) { /* gone */ } };
 process.on('exit', release); for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => { release(); process.exit(1); });
 console.log('lock after', ((Date.now() - t0) / 1000).toFixed(0), 's');

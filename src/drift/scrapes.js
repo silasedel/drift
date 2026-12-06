@@ -30,7 +30,7 @@ const GLSL_SCRAPE = `
   float rag = scN(vec2(u * 7.0 + sd * 13.0, sd)) * 0.6 + scN(vec2(u * 31.0, sd * 3.0 + 7.0)) * 0.4;
   float edge = min(rw, 1.0 - rw);
   float env = smoothstep(0.0, 0.22, edge - (rag - 0.5) * 0.16) * fe;
-  if (kd < 0.5) env *= smoothstep(0.034, 0.012, rec); else env *= smoothstep(0.06, 0.02, rec);
+  if (kd < 0.5) env *= (1.0 - smoothstep(0.012, 0.034, rec)); else env *= (1.0 - smoothstep(0.02, 0.06, rec));
   float pz = pr * (0.55 + 0.45 * scN(vec2(u * 1.7 + sd * 5.0, 0.5)));
   // fine scratch lines running along the wall: 3.2 mm lanes, each on and off along its length, its own width and brightness
   float lane = h / 0.0032, lid = floor(lane), lf = fract(lane) - 0.5, lr = scH1(lid + sd * 91.7);
@@ -49,13 +49,13 @@ const GLSL_SCRAPE = `
     L.rgb = L.rgb * (1.0 - aa) + paint * aa; L.a += aa * (1.0 - L.a); scM = scM * (1.0 - aa); scR = scR * (1.0 - aa) + 0.5 * aa;
     aa = env * line * (0.7 + 0.3 * pz);                                                  // bright scratched zinc and steel
     L.rgb = L.rgb * (1.0 - aa) + vec3(0.86, 0.87, 0.89) * aa; L.a += aa * (1.0 - L.a); scM = scM * (1.0 - aa) + aa; scR = scR * (1.0 - aa) + 0.2 * aa;
-    aa = env * hd * smoothstep(0.58, 0.8, scN(vec2(u * 1.3 + sd, h * 16.0))) * smoothstep(0.42, 0.12, abs(rw - 0.5));   // a gouge with black bumper plastic in it
+    aa = env * hd * smoothstep(0.58, 0.8, scN(vec2(u * 1.3 + sd, h * 16.0))) * (1.0 - smoothstep(0.12, 0.42, abs(rw - 0.5)));   // a gouge with black bumper plastic in it
     L.rgb = L.rgb * (1.0 - aa) + vec3(0.025) * aa; L.a += aa * (1.0 - L.a); scM = scM * (1.0 - aa); scR = scR * (1.0 - aa) + 0.75 * aa;
   } else {          // concrete (and a tire wall)
     float rub = kd > 1.5 ? 1.0 : 0.0;
     aa = env * pz * (1.0 - rub) * (0.3 + 0.45 * scN(vec2(u * 6.0, h * 50.0)));             // the face rubbed clean: paler cement
     L.rgb = vec3(0.6, 0.58, 0.54) * aa; L.a = aa; scR = 0.95 * aa;
-    aa = env * (rub > 0.5 ? 0.85 : 0.6) * smoothstep(0.5, 0.75, scN(vec2(u * 0.7 + sd * 2.0, h * 9.0))) * mix(smoothstep(0.42, 0.2, h), 0.25, rub);   // black tire rubber, low down
+    aa = env * (rub > 0.5 ? 0.85 : 0.6) * smoothstep(0.5, 0.75, scN(vec2(u * 0.7 + sd * 2.0, h * 9.0))) * mix(1.0 - smoothstep(0.2, 0.42, h), 0.25, rub);   // black tire rubber, low down
     L.rgb = L.rgb * (1.0 - aa) + vec3(0.018, 0.017, 0.016) * aa; L.a += aa * (1.0 - L.a); scR = scR * (1.0 - aa) + 0.72 * aa;
     aa = env * pM * 0.95;                                                                // paint
     L.rgb = L.rgb * (1.0 - aa) + paint * aa; L.a += aa * (1.0 - L.a); scR = scR * (1.0 - aa) + 0.55 * aa;
@@ -63,7 +63,7 @@ const GLSL_SCRAPE = `
     L.rgb = L.rgb * (1.0 - aa) + vec3(0.7, 0.68, 0.64) * aa; L.a += aa * (1.0 - L.a); scR = scR * (1.0 - aa) + 0.9 * aa;
     vec2 cc = floor(vec2(u, h) * 140.0); float ch = scH2(cc + sd);                        // chipped grit: fresh pale chips with a dark lip
     float chip = (1.0 - rub) * env * step(0.955 - 0.05 * pz - 0.05 * hd, ch) * (1.0 - smoothstep(0.6, 1.2, fwidth(u * 140.0)));
-    vec2 cf = fract(vec2(u, h) * 140.0) - 0.5; float cr = smoothstep(0.5, 0.25, length(cf + vec2(0.0, 0.12)));
+    vec2 cf = fract(vec2(u, h) * 140.0) - 0.5; float cr = (1.0 - smoothstep(0.25, 0.5, length(cf + vec2(0.0, 0.12))));
     aa = chip * cr; L.rgb = L.rgb * (1.0 - aa) + vec3(0.74, 0.72, 0.68) * aa; L.a += aa * (1.0 - L.a); scR = scR * (1.0 - aa) + 0.98 * aa;
   }
   diffuseColor = vec4(L.a > 1e-4 ? L.rgb / max(L.a, 1e-4) : vec3(0.5), clamp(L.a, 0.0, 1.0));

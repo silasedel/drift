@@ -13,8 +13,8 @@ const maps = (pos[0] || 'lot') === 'all' ? ALL : pos[0].split(','), modes = (pos
 const opt = {}; for (const a of ARG.filter((x) => x.startsWith('--opt='))) { const q = a.slice(6), c = q.indexOf(':'), k = q.slice(0, c), v = q.slice(c + 1); opt[k] = isNaN(+v) ? (v === 'true' ? true : v === 'false' ? false : v) : +v; }
 if (flag('car')) opt.car = flag('car');
 fs.mkdirSync('dev/shots/hitbox', { recursive: true });
-const LOCK = '/tmp/dw_headless.lock';
-for (;;) { try { fs.mkdirSync(LOCK); break; } catch (e) { await new Promise((r) => setTimeout(r, 150)); } }
+let LOCK = null;   // [audit] two machine-wide slots (dev/bg_locked.mjs): whichever is free, never both
+for (; !LOCK;) { for (const l of ['/tmp/dw_headless.lock', '/tmp/dw_headless.lock2']) { try { fs.mkdirSync(l); LOCK = l; break; } catch (e) { /* taken */ } } if (!LOCK) await new Promise((r) => setTimeout(r, 150)); }
 const release = () => { try { fs.rmdirSync(LOCK); } catch (e) { /* gone */ } };
 process.on('exit', release); process.on('SIGINT', () => { release(); process.exit(130); });
 const b = await chromium.launch({ args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] });

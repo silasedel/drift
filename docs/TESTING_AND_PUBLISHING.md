@@ -29,6 +29,9 @@ node dev/hitbox/run.mjs <map> probes --port=5187                     # the drivi
 node dev/hitbox/run.mjs <map> view --opt=at:<s>:<t>:<size>+... --opt=side:true   # top-down stills with the colliders drawn on
 node dev/hitbox/run.mjs lot carplan && node dev/hitbox/carplan_write.mjs        # re-measure the cars' plan outlines (new cars)
 node dev/hitbox/wallrig.mjs --cars=s13,chaser --kinds=concrete,guardrail      # Node: wall impacts per car and barrier kind
+node dev/hitbox/plan.mjs 'valley:scrapes:at=640:1:12:60' 'redrock:ride,ground' --port=5187   # several runs, own options each, one lock
+node dev/hitbox/spots.mjs valley,coast                                        # Node: straight stretches with a drawn barrier (scrape spots)
+node dev/hitbox/gantries.mjs                                                  # Node: the start / finish gantries' legs against the barrier line
 ```
 
 | Mode | Reports |
@@ -38,6 +41,9 @@ node dev/hitbox/wallrig.mjs --cars=s13,chaser --kinds=concrete,guardrail      # 
 | `solids` | Every hard solid within reach: rays from its centre at bumper height, drawn surface against collider edge (a pole with no model, a box bigger or smaller than its model, a solid under a deck) |
 | `objects` | Every drawn instance inside the corridor that reaches body height (0.2-1.1 m): is its footprint covered by a collider? Grouped by mesh name |
 | `probes` | Driving: the car thrown at the edge every 25 m (35 deg / 80 km/h, 70 deg / 50 km/h, 12 deg / 120 km/h) with the full game step: `through`, `fell`, `launch`, `tip`, `snag`, `stuck` |
+| `scrapes` | `--opt=at:<s>:<side>:<deg>:<kmh>+...`: the car slid into the barrier, then the marks it left: the share of each mark's points on the drawn barrier face (`onSurface`, 1.0 is right), points past the contact path, the height band, and close-ups (`dev/shots/scrape_<map>_<n>{close,start,along}.jpg`) |
+| `ride` | The car driven down the course in three lanes (`--opt=kmh:110`), steering itself: where it left the ground (`air`), was jolted with nothing to hit (`jolt`), slowed hard without braking (`drag`), or had a wheel on a non-road surface in its lane (`surf`) |
+| `ground` | The physics' ground against the drawn ground across the drivable corridor: `sink` (drawn above it: the wheels sink in), `float`, `none` (nothing drawn under it) |
 | `view` | Top-down stills (`dev/shots/hitbox_<map>_*.jpg`): rails yellow, hard solids red, breakaway solids orange, props cyan, terrain walls magenta |
 
 For a new map: run `edges,solids,objects`, read `ghostTop`, `invisibleTop`, `byWhat` and `byName`, look at the worst spots with

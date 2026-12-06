@@ -28,7 +28,7 @@ function galvanize(m) {
   float galW = smoothstep(0.4, 0.85, galN(vec3(vGalW.x * 0.3, 0.0, vGalW.z * 0.3) + 3.1));
   float galF = 0.0;
 #ifdef USE_MAP
-  galF = smoothstep(0.08, 0.0, vMapUv.y) * (0.6 + 0.4 * galN(vGalW * vec3(3.0, 0.5, 3.0)));
+  galF = (1.0 - smoothstep(0.0, 0.08, vMapUv.y)) * (0.6 + 0.4 * galN(vGalW * vec3(3.0, 0.5, 3.0)));
 #endif
   diffuseColor.rgb *= mix(0.8, 1.12, galM) * mix(1.0, 0.8, galW) * mix(1.0, 0.62, galF);`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = clamp(roughnessFactor + (galM - 0.5) * 0.14 + galW * 0.07 + galF * 0.12, 0.3, 0.78);')
