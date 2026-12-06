@@ -11,7 +11,7 @@ import { leaderboard as LB, isLapMap } from '../leaderboard.js';
 import { cleanName, NAME_MAX } from '../namefilter.js';
 import { normCode } from '../mp.js';
 import { setDevicePref } from '../input.js';   // [device]
-import { repChip, moneyChip, refreshMoney, buyCar, modShopPage, paintShopPage, resultsPay, settingsMode, money, SHOP_ICON } from './shop.js';   // [career]
+import { moneyChip, refreshMoney, buyCar, modShopPage, paintShopPage, resultsPay, settingsMode, money, SHOP_ICON } from './shop.js';   // [career]
 import { factoryPaint, paintKey, FINISHES, PALETTE } from '../career.js';
 const SHOWROOM_VIEWS = new Set(['garage', 'cargrid', 'shop', 'paint', 'tune']);   // [career] the pages drawn over the 3D garage
 
@@ -585,7 +585,7 @@ export class Menus {
     const g = this.g, cars = this.cars();
     const { p, head, body } = this.pageShell('GARAGE', { clear: true });
     p.classList.add('fm-garage');
-    const C = g.career; moneyChip(this, head); repChip(this, head);   // [career] [modshop] the REP level
+    const C = g.career; moneyChip(this, head);   // [career]
     if (!cars.length) { h('div', 'fm-empty', body, 'NO CARS AVAILABLE'); return; }
     // [garage] shown = the car on the turntable (its name, card, paint row and number are drawn); idx = the latest pick, which
     // may still be loading. Everything is redrawn together in onCarShown, in the step the game swaps the model in.
@@ -618,8 +618,9 @@ export class Menus {
     const primLabel = opts.drive ? opts.drive.label + ICON.right : 'DONE';
     const primary = this.b(acts, primLabel, () => { if (locked()) { buyCar(this, cars[shown], () => { cars[shown].locked = false; cars[shown].owned = true; paint(); }); return; } if (opts.drive) opts.drive.fn(); else this.back(); }, 'primary big');
     primary.dataset.autofocus = '';
-    this.keyhint(head, [['G', 'ALL CARS'], ['Q E', 'CHANGE CAR'], ['H', 'PHOTO']]);
-    const photoHint = h('div', 'fg-photohint', p, g.isTouch ? 'TAP TO BRING THE GARAGE BACK' : 'PRESS ANY KEY TO BRING THE GARAGE BACK');
+    // [modshop] no key hints or instructions in the garage (the user: "remove all the stupid instructions"); photo mode still
+    // ends on any key, a tap or a click on the stage
+    const photoHint = h('div', 'fg-photohint', p, '');
     // photo mode: nothing on screen but the car
     const photo = (on) => {
       p.classList.toggle('photo', on);
@@ -637,7 +638,7 @@ export class Menus {
       const c = cars[shown], f = this.figs(c);
       info.innerHTML = `<div class="fg-id"><div class="fg-class">${esc(String(c.class || '').toUpperCase())}<i></i>${esc(c.drivetrain || '')}</div>
         <div class="fg-name">${esc(c.name)}</div>
-        ${c.blurb ? `<div class="fg-res"><small>${esc(c.blurb)}</small></div>` : ''}</div>
+        </div>
         <div class="fg-real">
           <div><span>POWER</span><b>${f.hp}<u>HP</u></b></div>
           <div><span>WEIGHT</span><b>${f.wt}<u>${f.wu}</u></b></div>
@@ -825,7 +826,6 @@ export class Menus {
     const classes = [...new Set(cars.map((c) => String(c.class || 'other').toLowerCase()))].sort((a, b) => (CLASS_ORDER.indexOf(a) + 1 || 99) - (CLASS_ORDER.indexOf(b) + 1 || 99));
     const tabsEl = h('div', 'cg-tabs', head);
     head.insertBefore(tabsEl, head.querySelector('.fm-spacer'));
-    this.keyhint(head, [['Q E', 'CLASS'], ['ENTER', 'SELECT']]);
     const grid = h('div', 'cg-grid', body);
     const cards = [], heads = {};
     let tab = this._gridTab && (this._gridTab === 'all' || classes.includes(this._gridTab)) ? this._gridTab : 'all';

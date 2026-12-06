@@ -112,9 +112,14 @@ off-track timers, `finished`). `finish()` and `finishLaps()` end it and show res
 - Water (`[water]`, `src/drift/fx/puddles.js`): live on every map whose road draws puddles (road `uWet` > 0.01: the lot,
   Harbor Yard, Highland, Karst). Full-resolution drops and torn sheet in the main scene, a faint mist on the FX stage, a GPU
   water field round the car (bow wave, rings, rain rings, wet tire tracks that evaporate), per-tire wetness (`wet`, `film`)
-  and grip (`veh.wetGrip[i]`: ~0.78-0.85 in standing water, mild aquaplaning on deep water at speed, up to -10% on a tire
-  still wet after; dry roads never touch it), wet skid traces (`skids.wet`) and the splash sound (`audio.setWater`).
+  and grip (`veh.wetGrip[i]`, `waterGrip()`: 0.65-0.74 of dry in 1.5-9 mm of standing water, partial hydroplaning from
+  ~42 km/h to full at the NASA speed, 94 km/h at 32 psi, floor 0.22; up to -10% on a tire still wet after; dry roads never touch it), wet skid traces (`skids.wet`) and the splash sound (`audio.setWater`).
   `node dev/water_run.mjs harbor,lot <outDir> <port>` drives through the deepest puddles and logs grip and wetness.
+- Plants and the car (`[trample]`, `src/drift/fx/trample.js`): grass, ferns, shrubs, heather and sage bend away from the
+  car's outline and lie flattened (a little darker) where a wheel ran off the tarmac, standing back up over ~10-25 s; a
+  brushed shrub thrashes. A 256 px trail texture over 64 m round the car plus an oriented-box test in the vegetation vertex
+  shader (`trampleInject`; scatter keys opt in with `fx.trample`). `DW_SCRIPT=./trample_drive.js node dev/water_run.mjs <maps>
+  <outDir> <port>` drives through the densest roadside plants and grabs each frame with the interaction on and off.
 
 ## Audio: `src/drift/audio.js`
 
@@ -161,6 +166,18 @@ off-track timers, `finished`). `finish()` and `finishLaps()` end it and show res
   `node dev/sc_trace.mjs <car> <part|none> <out> [port] [chase|hood] [map]` (muted; logs the blower nodes, records the
   mix before the mute gain) and `tools/audio/sc_lines.py` (how far the whine stands over the mix). Listening set: `node dev/modsound_render.mjs <dir> <label>` (muted headless,
   writes WAVs + metrics, `fiPull` = forced-induction layers vs the engine), then `tools/audio/spec_sheet.py` (spectrograms).
+- **Exhaust levels** [exhaust]: `career.js exhaustOf(installed)` reads the build's `exhaust` (a level name, or the id of the
+  part in the exhaust slot; a part can declare `fx.exhaust`) as 'stock' | 'catback' | 'ti' | 'straight', and `EXHAUST`
+  gives each its voice (gain dB, raw rasp, crackle / pops, deep low end, titanium ring, straight-pipe edge). audio.js keeps
+  the engine's own recording dry and adds: rasp EQ, a 110 Hz pipe boom, two narrow metallic resonances for titanium, a
+  parallel saturation "rasp" layer (high-passed, so only the grit is added; driven harder near the redline on a straight
+  pipe: `EXH`). Listening set: `FN=renderExh node dev/modsound_render.mjs <dir> <label>`.
+- **Pops and crackle** [pops]: `POP_POLICY` per class (stock / burble / tuned / race; none for EVs and the diesel).
+  Overrun pops only after a hard lift (throttle > 0.7 within 0.35 s, then closed, at the class's minimum revs) that wins
+  the class's roll, for a short window, then a cooldown; never on part throttle. The class is the higher of the car's
+  factory one (`FACTORY_POPS`: burble maps such as the M4 / GT500, aftermarket builds, race cars, anti-lag) and the
+  build's (`voiceMod` popClass: an ECU tune or cat-back / titanium 'tuned', a straight pipe 'race', a part's
+  `fx.popClass`). The game's flame + bang asks `audio.popAllow('shift' | 'lift')`. Rates: `FN=renderPops`.
 - **`ui/shop.js`**: money chip, buying cars, MOD SHOP, PAINT SHOP, TUNING, results earnings, Settings → GAME MODE.
 - **Engine swaps** (`career.js SWAPS`): SR20DET, K24, 1JZ-GTE, 13B-REW, LS3, 2JZ-GTE, RB26DETT, 20B-REW, each with book
   figures, its torque curve, dressed weight (the difference moves the weight split) and the voice of a car that has that

@@ -46,6 +46,9 @@ const FOCUS = {
   side: { a: Math.PI / 2 + 0.3, r: 5.9, y: 0.95, f: -0.05, s: 0, ly: 0.48, fov: 46 },
   wheel: { a: 1.05, r: 3.1, y: 0.72, f: 'wheel', s: 'wheel', ly: 0.32, fov: 40 },
   top: { a: 0.45, r: 3.4, y: 2.15, f: 0.42, s: 0, ly: 0.75, fov: 44 },
+  exhaust: { a: Math.PI - 0.5, r: 2.9, y: 0.62, f: -0.95, s: 0, ly: 0.3, fov: 40 },   // [modshop] low behind the tail: the tips
+  under: { a: Math.PI - 0.12, r: 2.6, y: 0.24, f: -0.95, s: 0, ly: 0.26, fov: 44 },    // [modshop] audits: straight behind, from below the bumper
+  nose: { a: 0.0, r: 3.3, y: 0.62, f: 0.95, s: 0, ly: 0.36, fov: 40 },                  // [modshop] audits: the front head-on (an intercooler)
 };
 
 // the garage's own grade: neutral white light, a little contrast, no haze, no sun
