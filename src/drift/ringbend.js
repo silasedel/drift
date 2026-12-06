@@ -38,6 +38,12 @@ vec4 dwBendView( vec4 mv ) {
   vec3 w = ( mv.xyz - viewMatrix[ 3 ].xyz ) * mat3( viewMatrix );
   return vec4( ( viewMatrix * vec4( dwBendW( w ), 1.0 ) ).xyz, 1.0 );
 }
+// [ring2] (r4) drawn -> flat: the inverse of dwBendW (the shadow maps are rendered and looked up in the flat frame)
+vec3 dwUnbendW( vec3 w ) {
+  if ( dwBend.w < 0.5 ) return w;
+  float dx = w.x - dwBend.x, dy = ( dwBend.y + dwBend.z ) - w.y;
+  return vec3( dwBend.x + atan( dx, dy ) * dwBend.z, dwBend.y + dwBend.z - length( vec2( dx, dy ) ), w.z );
+}
 vec3 dwRotW( vec3 v, float th ) { float c = cos( th ), s = sin( th ); return vec3( c * v.x - s * v.y, s * v.x + c * v.y, v.z ); }
 vec3 dwRotV( vec3 v, float th ) { return mat3( viewMatrix ) * dwRotW( v * mat3( viewMatrix ), th ); }
 `;
@@ -46,10 +52,22 @@ let installed = false;
 function install() {
   if (installed) return; installed = true;
   const C = THREE.ShaderChunk;
-  C.common = C.common + '\n' + GLSL;
+  C.common = C.common + '\n' + GLSL + (typeof location !== 'undefined' && /[?&]bentshadow\b/.test(location.search) ? '' : '\n#define DW_FLAT(w) dwUnbendW(w)\n');
   C.project_vertex = C.project_vertex.replace('mvPosition = modelViewMatrix * mvPosition;',
     'mvPosition = modelViewMatrix * mvPosition;\nvDwTh = 0.0;\nif ( dwBend.w > 0.5 ) { vDwTh = dwTheta( ( ( mvPosition.xyz - viewMatrix[ 3 ].xyz ) * mat3( viewMatrix ) ).x ); mvPosition = dwBendView( mvPosition ); }');
   C.worldpos_vertex = C.worldpos_vertex.replace('worldPosition = modelMatrix * worldPosition;', 'worldPosition = modelMatrix * worldPosition;\n\tworldPosition.xyz = dwBendW( worldPosition.xyz );');
+  // [ring2] (r4) shadows in the FLAT frame. Bent round the camera, the casters and the floor moved (sank and turned) a little
+  // every frame as the camera went along, so the shadow map's texels swam and the shadows on the ground flickered back and
+  // forth, however the shadow camera was snapped. The flat world does not move: the shadow passes render it unbent (the
+  // map's render is wrapped in dress_ring.js), and every receiver looks its shadow up at its flat position, its normal
+  // offset turned back into the flat frame. The sun keeps one local direction all round (lights_pars_begin below), which is
+  // exactly a flat world under a fixed sun: the shadows agree with the lighting, and the texel snapping holds them still.
+  const bentShadows = typeof location !== 'undefined' && /[?&]bentshadow\b/.test(location.search);   // ?bentshadow: the old way, to compare
+  if (!bentShadows) C.shadowmap_vertex = C.shadowmap_vertex
+    .replace('vec3 shadowWorldNormal = transformNormalByInverseViewMatrix( transformedNormal, viewMatrix );', 'vec3 shadowWorldNormal = transformNormalByInverseViewMatrix( transformedNormal, viewMatrix );\n\t\tif ( dwBend.w > 0.5 ) shadowWorldNormal = dwRotW( shadowWorldNormal, - vDwTh );')
+    .split('worldPosition + vec4( shadowWorldNormal').join('vec4( dwUnbendW( worldPosition.xyz ), 1.0 ) + vec4( shadowWorldNormal')
+    .replace('shadowWorldPosition = worldPosition;', 'shadowWorldPosition = vec4( dwUnbendW( worldPosition.xyz ), 1.0 );')
+    .replace('vSunShadowWorldPosition = vec4( worldPosition.xyz, - mvPosition.z );', 'vSunShadowWorldPosition = vec4( dwUnbendW( worldPosition.xyz ), - mvPosition.z );');
   C.defaultnormal_vertex = C.defaultnormal_vertex + `
 if ( dwBend.w > 0.5 ) {
   vec4 dwP = vec4( position, 1.0 );
