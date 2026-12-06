@@ -986,6 +986,14 @@ const warming = new Map(), warmDone = new Set();   // [preload] warmDone: keys w
 // [preload] compile with the scene's probe bound to every lit material, as the shown car will be drawn (reflect.js binds it),
 // then put each material's own envMap back: the programs are built in the synchronous part of compileAsync
 function withEnv(root, env, fn) {
+  // [preload5] the hidden copy's own lights (its CarFX night lamps) stay out of the compile: three counts the lights of the
+  // object compiled as well as the scene's, so the copy's programs had two cars' lamps (5 point / 5 spot lights instead of
+  // 4 / 3) and were never drawn; the car it replaces carries the same lamps in the scene (dev/preload_trace.mjs --gprog: 24
+  // of the ~40 programs at the garage's opening)
+  const lit = []; root.traverse((o) => { if (o.isLight && o.visible) { lit.push(o); o.visible = false; } });
+  try { return withEnv0(root, env, fn); } finally { for (const o of lit) o.visible = true; }
+}
+function withEnv0(root, env, fn) {
   if (!env) return fn();
   const was = []; root.traverse((o) => { if (o.isMesh) for (const m of Array.isArray(o.material) ? o.material : [o.material]) if (m && m.isMeshStandardMaterial) { was.push([m, m.envMap]); m.envMap = env; } });
   try { return fn(); } finally { for (const [m, e] of was) m.envMap = e; }

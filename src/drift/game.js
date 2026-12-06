@@ -503,7 +503,10 @@ export class Game {
     const R = this.reflect, env = this.garageEnv();
     const mats = env && R && R.mats ? R.mats.filter((m) => m && m.isMeshStandardMaterial) : [], was = mats.map((m) => m.envMap);
     const prev = gl.getRenderTarget(); let p = null;
-    try { G.enter(this); gl.setRenderTarget(rt); for (const m of mats) m.envMap = env; p = gl.compileAsync(G.scene, this.camera); }
+    try { G.enter(this); gl.setRenderTarget(rt); for (const m of mats) m.envMap = env; p = gl.compileAsync(G.scene, this.camera);
+      // [preload5] and without the probe: the garage's floor mirror draws the car with its own env map, not the probe (dev/preload_trace.mjs
+      // --gprog: 11 of the ~40 programs at the opening were that variant, the nearest earlier one differed only in the target)
+      mats.forEach((m, i) => { m.envMap = was[i]; }); p = Promise.all([p, gl.compileAsync(G.scene, this.camera)]); }
     catch (e) { console.warn('[garage] prewarm', e); }
     finally { mats.forEach((m, i) => { m.envMap = was[i]; }); gl.setRenderTarget(prev); G.leave(this); }
     return (this._gwP = Promise.resolve(p).catch(() => {}));
