@@ -20,6 +20,12 @@ for (const tag of ['viaduct', 'sky', 'needle']) {   // along a railed deck: the 
 }
 { const s = S(0.45), p = road.pose(s, 0, {}), [fx, fz] = fwd(s), y = tr.y(s);   // high over the road, out over the massif
   views.push({ name: 'high', pos: [p.x - fx * 40, y + 140, p.z - fz * 40], at: [p.x + fx * 500, y - 60, p.z + fz * 500] }); }
+for (const nm of ['karst:rail-bars', 'karst:edge-crail']) {   // along a concrete railing from its first part (the same part on any build: chunk 0 starts with it)
+  let im = null; L.root.traverse((o) => { if (!im && o.isInstancedMesh && o.name === nm) im = o; }); if (!im) continue;
+  const M = new im.matrix.constructor(), p = new cam.position.constructor(), ax = new cam.position.constructor(); im.getMatrixAt(0, M); p.setFromMatrixPosition(M); ax.setFromMatrixColumn(M, 0).setY(0).normalize();
+  const sx = ax.z, sz = -ax.x;   // across the rail
+  views.push({ name: 'rail-' + nm.split(':')[1], pos: [p.x - ax.x * 3 + sx * 2.5, p.y + 1.6, p.z - ax.z * 3 + sz * 2.5], at: [p.x + ax.x * 80, p.y + 0.4, p.z + ax.z * 80] });
+}
 const Z = (L.terrain && L.terrain.kVerge && L.terrain.kVerge.zones) || [];
 for (const kind of ['wall', 'terrace', 'gentle']) {   // the cut beside the road, from the far edge of the road
   const z = Z.find((q) => q.kind === kind && q.s1 - q.s0 > 40 && q.s0 > 400); if (!z) continue;

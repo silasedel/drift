@@ -250,7 +250,10 @@ export class Scatter {
       // clustered far copy at ~12 %: full detail only from 60 m behind to 150 m ahead of the car
       let lods = src.lods, autoLod = false;
       if (!dist && lods && lods.length === 1 && lods[0].geometry && triCount(lods[0].geometry) > 2500) { lods = [lods[0], { geometry: clusterLod(lods[0].geometry, Math.max(300, triCount(lods[0].geometry) * 0.12)) }]; lodDist = Math.min(lodDist, 150); autoLod = true; }
-      k = { id, lods, material: mat, chunks: Array.from({ length: this.nChunks }, () => ({ list: [], n: 0 })), cast, range, lodDist, back, dist, maxInst, autoLod };
+      // [kperf] scatter.probeLod (a map's opt-in: NATURE[id].probeLod): a heavy distance-picked piece (Karst's banyans, 17k
+      // triangles a crown) is seen by the car's reflection probe as a clustered copy at ~12 %, as the chunked ones above are
+      const probeGeo = dist && this.probeLod && lods && lods.length === 1 && lods[0].geometry && triCount(lods[0].geometry) > 2500 ? clusterLod(lods[0].geometry, Math.max(300, triCount(lods[0].geometry) * 0.12)) : null;
+      k = { id, lods, material: mat, chunks: Array.from({ length: this.nChunks }, () => ({ list: [], n: 0 })), cast, range, lodDist, back, dist, maxInst, autoLod, probeGeo };
       this.keys.set(id, k);
     }
     return k;
@@ -388,7 +391,8 @@ export class Scatter {
       const two = k.lods.length > 1 && k.lodDist < 1e8;
       k.mesh0 = mk(k.lods[0].geometry, k.cast);
       k.mesh1 = two ? mk(k.lods[k.lods.length - 1].geometry, !!k.autoLod && k.cast) : null;   // [perf] the clustered far rocks still cast (cheap)
-      if (two && k.autoLod) { k.meshP = mk(k.lods[1].geometry, false); k.meshP.userData.probeOnly = true; k.mesh0.userData.noProbe = true; }   // [perf] the car probe sees the near ones as the far copy (reflect.js)
+      if (two && k.autoLod) { k.meshP = mk(k.lods[1].geometry, false); k.meshP.userData.probeOnly = true; k.mesh0.userData.noProbe = true; }
+      if (k.probeGeo && !k.meshP) { k.meshP = mk(k.probeGeo, false); k.meshP.userData.probeOnly = true; k.mesh0.userData.noProbe = true; }   // [kperf]   // [perf] the car probe sees the near ones as the far copy (reflect.js)
     }
     this.level.updaters.push((dt, t, cam) => { floraUniforms.uTime.value = t; NAT.uNatTime.value = t; this.update(this.level.focusS || 0, false, cam); });
     this.level.trees = this;
