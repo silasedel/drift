@@ -654,7 +654,9 @@ function ground(L, G, o) {
         if (S.hole) continue;
         _o.set(P.x, y + 1.5, P.z); _d.set(0, -1, 0); const cands = D.near(P.x - 1, P.z - 1, P.x + 1, P.z + 1);
         let hit = null, oy = y + 1.5; for (let k = 0; k < 4; k++) { _o.y = oy; const h = D.cast(_o, _d, 4.5, cands); if (!h) break; if (h.ny > 0.55) { hit = h; break; } oy -= h.t + 0.02; }
-        const yD = hit ? oy - hit.t : null, d = yD === null ? null : yD - y;
+        let yD = hit ? oy - hit.t : null;
+        if (L.terrain && L.terrain.height) { const yT = L.terrain.height(P.x, P.z); if (Number.isFinite(yT) && yT < y + 1.5 && (yD === null || yT > yD)) { yD = yT; hit = { e: { name: 'terrain' } }; } }   // the terrain is drawn from the same height field
+        const d = yD === null ? null : yD - y;
         const what = d === null ? 'none' : d > tol ? 'sink' : d < -tol ? 'float' : null; if (!what) continue;
         if (what === 'sink' && hitSolid(P.x, P.z)) continue;   // the top of a barrier, a box, a rock: a solid stops the car there, it never drives onto it
         out.push({ s: rel(r, s), side, t: +(side * a).toFixed(1), d: d === null ? -9 : +d.toFixed(2), what: what + ':' + (hit ? hit.e.name : '-') + ':' + kind, kind });
