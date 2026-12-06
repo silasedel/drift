@@ -83,9 +83,9 @@ export function karstBends(tr, road, skip) {
     const hp = turn(s - 35, s + 35), sh = turn(s - 20, s + 20), hair = Math.abs(hp) > 2.4, sharp = Math.abs(sh) > 0.96;
     if (!hair && !sharp) continue;
     let best = s, bk = 0; for (let q = s; q < s + 40; q += ds) { const c = Math.abs(turn(q - 4, q + 4)); if (c > bk) { bk = c; best = q; } }   // the apex: the fastest turning within 40 m on
-    if (best - last < 140) { s = best + 20; continue; }
+    if (best - last < 50) { s = best + 20; continue; }   // (each hairpin of a ladder its own sign: they are 90 m apart)
     const t = turn(best - 30, best + 30), isHair = Math.abs(t) > 2.4, kind = (isHair ? 'hair' : 'curve') + (t > 0 ? 'L' : 'R');   // (the heading rises in a left turn)
-    out.push({ s: best, kind, lead: 55 + Math.min(25, Math.abs(t) * 7) }); last = best; s = best + 40;
+    out.push({ s: best, kind, lead: Math.max(25, Math.min(55 + Math.min(25, Math.abs(t) * 7), best - last - 22)) }); last = best; s = best + 40;   // (on a ladder: on the leg out of the bend before)
   }
   return out;
 }

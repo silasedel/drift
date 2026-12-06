@@ -113,7 +113,7 @@ export function karstGallery(level, G, mat, matIn = mat) {
     const nr = rings[0].sec.length, base0 = geo.P.length / 3;
     for (const { s, sec } of rings) for (const [w, y, ao] of sec) { geo.P.push(...at(s, w, y)); geo.C.push(ao, ao, ao); }
     let area = 0; const r0 = rings[0].sec; for (let k = 0; k < nr; k++) { const a = r0[k], b = r0[(k + 1) % nr]; area += a[0] * b[1] - b[0] * a[1]; }
-    const flip = (area > 0) !== (sg < 0);
+    const flip = (area > 0) === (sg < 0);   // [karstv9] (was inverted: the audit found the shell's signed volume negative, every face turned inward: from outside the user saw its far side, "hollow")
     for (let r = 0; r < rings.length - 1; r++) for (let k = 0; k < nr; k++) {
       const a = base0 + r * nr + k, b = base0 + r * nr + (k + 1) % nr, c = a + nr, d = b + nr;
       if (flip) geo.I.push(a, b, c, b, d, c); else geo.I.push(a, c, b, b, c, d);
@@ -140,11 +140,14 @@ export function karstGallery(level, G, mat, matIn = mat) {
   // the outside ([karstv8] it read as a slab stuck on the cliff: a flat face with a straight top and square ends): one cliff
   // from the lintels to ~40 m, leaning back and buckled in broad buttresses and gullies, its top running on into the bluff
   // behind (the terrain stands 44 m up 8 m in and passes out through it along a ragged line, so there is no top edge)
-  const bt = (s) => nb(s, 70, 1) * 1.6 + nz(s, 71, 0.6);   // buttresses and gullies down the face, a few metres apart along it
+  // ([karstv9] seen from the valley the face read as one flat brown slab: buttresses and gullies twice as deep, sharpened into
+  // ribs (quartzite splits along vertical joints), and each height band of the face set out or back on its own)
+  const bt = (s) => { const r = 1 - Math.abs(fbm2(s * 0.09 + 3, 70, 3) * 2 - 1); return (r * r - 0.35) * 6 + nb(s, 70, 1) * 1.6 + nz(s, 71, 0.8); };
+  const band = (s, k) => (fbm2(s * 0.05 + k * 3.7, 200 + k, 2) - 0.5) * 3.2;
   const face = (s) => { const rw = rwAt(s), b = bt(s);
     return [[-(rw + 1.5), arch(s) + 0.05, 0.75], [-(rw + 2.3) + nz(s, 8, 0.3), arch(s) + nz(s, 8, 0.15), 0.95], [-(rw + 2.8) + nz(s, 9, 0.5) + b * 0.5, 7 + Math.abs(nb(s, 9, 2.2)) + nz(s, 9, 0.6), 1],   // (the lintels' faces: no damp, mossy band along them)
-      [-(rw + 2.7) + nb(s, 10, 1.0) + b, 13 + nz(s, 10, 0.8), 0.95], [-(rw + 2.2) + nb(s, 11, 1.2) + b, 19 + nz(s, 11, 1.0), 1], [-(rw + 1.2) + nb(s, 12, 1.3) + b, 25 + nz(s, 12, 1.2), 1],
-      [nb(s, 13, 1.4) + b, 31 + nz(s, 13, 1.4), 1], [rw + 2.5 + nb(s, 14, 1.4) + b * 0.6, 36 + nz(s, 14, 1.4), 0.95], [rw + 8, 40, 0.8], [rw + 12, 38, 0.6], [rw + 12, 7.2, 0.4], [-(rw + 1.5), 7.2, 0.5]]; };
+      [-(rw + 2.7) + nb(s, 10, 1.0) + b + band(s, 1), 13 + nz(s, 10, 0.8), 0.95], [-(rw + 2.2) + nb(s, 11, 1.2) + b + band(s, 2), 19 + nz(s, 11, 1.0), 1], [-(rw + 1.2) + nb(s, 12, 1.3) + b + band(s, 3), 25 + nz(s, 12, 1.2), 1],
+      [nb(s, 13, 1.4) + b + band(s, 4), 31 + nz(s, 13, 1.4), 1], [rw + 2.5 + nb(s, 14, 1.4) + b * 0.6, 36 + nz(s, 14, 1.4), 0.95], [rw + 8, 40, 0.8], [rw + 12, 38, 0.6], [rw + 12, 7.2, 0.4], [-(rw + 1.5), 7.2, 0.5]]; };
   sweep(geoOut, S0, S1, (s) => face(s), 0.5, [false, false]);
   // the brows: the cliff face runs on past each portal for 24 m and folds back into the bluff there (which stands 30 m on past
   // the portals), its foot first, each point at its own ragged pace; the face itself has no end caps (the brows carry it on)
