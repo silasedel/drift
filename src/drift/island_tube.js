@@ -45,7 +45,8 @@ export function sculptTube(tr) {
   }
   let c0 = s0; for (let i = Math.floor(s0 / ds); i > i0; i--) { if (depth(i) < 0.12) { c0 = i * ds; break; } }
   let c1 = s1; for (let i = Math.ceil(s1 / ds); i < i1; i++) { if (depth(i) < 0.12) { c1 = i * ds; break; } }
-  tr.tube = { s0: c0, s1: c1, pA, pB, g0, g1, i0, i1 };
+  const crv = gl.find((g) => g.seg && Math.abs(g.seg.turn || 0) > 90);   // the long curve out in the bay (TUBE DRIFT, game.js scoreZone)
+  tr.tube = { s0: c0, s1: c1, pA, pB, g0, g1, i0, i1, c0: crv ? crv.s0 : null, c1: crv ? crv.s1 : null };
   // the ground over the boxes and round the glass is not a road verge: no road band in it (terrain.js reads track.rwT)
   const rwT = tr.rwT || tr.ch.rw.slice();
   for (let i = i0; i <= i1; i++) { const s = i * ds, k = smooth(pA - 6, pA + 14, s) * (1 - smooth(pB - 14, pB + 6, s)); rwT[i] = tr.ch.rw[i] * (1 - k); }
@@ -120,21 +121,32 @@ function concreteLook(m, o = {}) {   // board-formed concrete: panel joints, a g
         diffuseColor.rgb *= mot * uCJ.w * (1.0 - joint * 0.45) * (1.0 - foot * 0.38) * (1.0 - st * 0.22); }`);
   }, 'isltube-conc');
 }
+// the glass: thin acrylic panels, nearly clear face-on and mirror-bright at grazing angles (Fresnel), the vault's LED line reflected
+// low along its foot, longitudinal panel seams every 30 deg (a dark gasket between two thick green-cyan panel edges), a film of
+// growth and a few condensation runs and droplets near the foot. aBase: (foot height, 0..1 round the arch, s)
 function glassMaterial() {
-  const m = new THREE.MeshStandardMaterial({ color: new THREE.Color(0.62, 0.86, 0.88), roughness: 0.035, metalness: 0.0, transparent: true, opacity: 1, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 1.6 });
+  const m = new THREE.MeshStandardMaterial({ color: new THREE.Color(0.7, 0.9, 0.92), roughness: 0.03, metalness: 0.0, transparent: true, opacity: 1, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 1.8 });
   return chainCompile(m, (sh) => {
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nfloat gH(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }')
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vGB;\nfloat gH(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat gN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(gH(i), gH(i + vec2(1.0, 0.0)), f.x), mix(gH(i + vec2(0.0, 1.0)), gH(i + vec2(1.0, 1.0)), f.x), f.y); }')
       .replace('#include <dithering_fragment>', `#include <dithering_fragment>
       { vec3 V = normalize(cameraPosition - vAtW); vec3 Nw = normalize(cross(dFdx(vAtW), dFdy(vAtW)));
-        float c = abs(dot(Nw, V)), fr = 0.04 + 0.96 * pow(1.0 - c, 5.0);
-        float low = smoothstep(1.6, 0.0, vAtW.y - vGlassBase);   // a faint film of growth along the foot of the glass
-        float a = clamp(0.05 + fr * 0.85 + low * 0.18, 0.0, 0.92);
-        gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.05, 0.11, 0.09), low * 0.6);
-        gl_FragColor.rgb += vec3(0.32, 0.42, 0.44) * fr * 0.6;   // the vault's lights and the sea's glow caught in it
-        gl_FragColor.a = a; }`)
-      .replace('#include <common>', '#include <common>\nvarying float vGlassBase;');
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aBase; varying float vGlassBase;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlassBase = aBase;');
-  }, 'isltube-glass');
+        float c = abs(dot(Nw, V)), fr = 0.03 + 0.97 * pow(1.0 - c, 5.0);
+        float hgt = vAtW.y - vGB.x, th = vGB.y, s = vGB.z, foot = min(th, 1.0 - th);
+        float low = smoothstep(1.2, 0.0, hgt);                                      // a film of growth along the foot
+        float sd = abs(fract(th * 6.0 + 0.5) - 0.5) / 6.0 * 18.0;                   // metres-ish across to the nearest seam
+        float gasket = 1.0 - smoothstep(0.012, 0.022, sd), edge = (1.0 - smoothstep(0.022, 0.06, sd)) * (1.0 - gasket);
+        float led = exp(-pow((hgt - 0.18) / 0.05, 2.0)) * (0.3 + 0.7 * fr);           // the LED line under it, reflected
+        float run = smoothstep(0.82, 0.97, gN(vec2(s * 9.0, 0.5))) * smoothstep(0.9, 0.0, hgt) * smoothstep(0.0, 0.25, hgt);   // condensation runs
+        float drop = step(0.985, gH(floor(vec2(s * 40.0, th * 160.0)))) * smoothstep(2.0, 0.2, hgt);   // droplets
+        vec3 col = gl_FragColor.rgb + vec3(0.45, 0.58, 0.6) * fr * 0.7 + vec3(0.9, 1.0, 1.0) * led * 0.8;
+        col = mix(col, vec3(0.04, 0.1, 0.08), low * 0.55);
+        col = mix(col, vec3(0.25, 0.75, 0.62), edge * 0.6);                         // the thick acrylic edge, green-cyan
+        col = mix(col, vec3(0.03, 0.035, 0.04), gasket);
+        col += vec3(0.6, 0.75, 0.8) * (run * 0.25 + drop * 0.6);
+        gl_FragColor.rgb = col;
+        gl_FragColor.a = clamp(0.045 + fr * 0.8 + low * 0.16 + edge * 0.45 + gasket + led * 0.5 + run * 0.15 + drop * 0.5, 0.0, 0.95); }`);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aBase; varying vec3 vGB;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGB = aBase;');
+  }, 'isltube-glass2');
 }
 
 // ---------------------------------------------------------------- geometry helpers
@@ -263,9 +275,9 @@ export async function dressTube(level, A, seaY) {
   const glassG = (() => {
     const n = 32, P = [], I = [], B = [], N = []; const rows = ig1 - ig0 + 1;
     for (let i = ig0; i <= ig1; i++) { const h = tr.head[i], rx = -Math.cos(h), rz = Math.sin(h), ap = archPts(a(i), b, TUBE.PARA, n);
-      for (const [t, yy] of ap) { P.push(tr.px[i] + rx * t, y(i) + yy, tr.pz[i] + rz * t); B.push(y(i) + TUBE.PARA); } }
+      ap.forEach(([t, yy], k) => { P.push(tr.px[i] + rx * t, y(i) + yy, tr.pz[i] + rz * t); B.push(y(i) + TUBE.PARA, k / n, i * ds); }); }
     for (let r = 0; r < rows - 1; r++) for (let k = 0; k < n; k++) { const v = r * (n + 1) + k, w = v + n + 1; I.push(v, w, v + 1, v + 1, w, w + 1); }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('aBase', new THREE.Float32BufferAttribute(B, 1)); g.setIndex(I); g.computeVertexNormals(); return g;
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('aBase', new THREE.Float32BufferAttribute(B, 3)); g.setIndex(I); g.computeVertexNormals(); return g;
   })();
   const glass = new THREE.Mesh(glassG, glassMaterial()); glass.name = 'isl-tube:glass'; glass.renderOrder = 6; glass.castShadow = false; glass.receiveShadow = false; gRoot.add(glass);
   // steel ribs every 4 m (a heavier frame every third), just inside the glass; a slim spine along the crown and two purlins
@@ -289,6 +301,13 @@ export async function dressTube(level, A, seaY) {
     };
     const r1 = new THREE.Mesh(build(ribs, 0.16, 0.26), steel), r2 = new THREE.Mesh(build(heavy, 0.34, 0.42), steel);
     for (const m of [r1, r2]) { m.castShadow = true; m.receiveShadow = true; m.name = 'isl-tube:ribs'; gRoot.add(m); }
+    // a black rubber gasket where every rib meets the glass, and bolt heads in two rows along the heavy frames (the segment joints)
+    const gk = new THREE.Mesh(build(ribs.concat(heavy), 0.42, 0.03), new THREE.MeshStandardMaterial({ color: 0x111314, roughness: 0.7, side: THREE.DoubleSide })); gk.name = 'isl-tube:gaskets'; gRoot.add(gk);
+    const bolts = []; for (const s of heavy) { const i = iOf(s), h = tr.heading(s); for (let k = 2; k <= 46; k++) { const th = Math.PI * k / 48, A1 = a(i) - 0.03 - 0.42, B1 = b - 0.03 - 0.42;
+      for (const f of [-0.12, 0.12]) { const t = -A1 * Math.cos(th), yy = TUBE.PARA + B1 * Math.sin(th), p = road.pose(s + f, t, {}); bolts.push([p.x, tr.y(s) + yy, p.z, h, th]); } } }
+    const bg = new THREE.SphereGeometry(0.026, 6, 3, 0, Math.PI * 2, 0, Math.PI / 2), bm = new THREE.InstancedMesh(bg, steel, bolts.length), BM = new THREE.Matrix4();   // dome heads
+    bolts.forEach((q, k) => { BM.makeTranslation(q[0], q[1], q[2]); bm.setMatrixAt(k, BM); });
+    bm.name = 'isl-tube:bolts'; gRoot.add(bm);
     // spine and purlins: round steel tubes along the vault
     const tubeAlong = (th, r) => { const pts = []; for (let i = ig0; i <= ig1; i += 2) { const h = tr.head[i], rx = -Math.cos(h), rz = Math.sin(h), t = -(a(i) - 0.33) * Math.cos(th), yy = TUBE.PARA + (b - 0.33) * Math.sin(th); pts.push(new THREE.Vector3(tr.px[i] + rx * t, y(i) + yy, tr.pz[i] + rz * t)); } return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), pts.length * 2, r, 8, false); };
     for (const [th, r] of [[Math.PI / 2, 0.11], [Math.PI * 0.27, 0.07], [Math.PI * 0.73, 0.07]]) { const m = new THREE.Mesh(tubeAlong(th, r), steel); m.castShadow = true; m.name = 'isl-tube:purlin'; gRoot.add(m); }
@@ -301,7 +320,7 @@ export async function dressTube(level, A, seaY) {
     const um = new THREE.InstancedMesh(new THREE.BoxGeometry(0.22, 0.05, 0.14), ledMat, ups.length), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), U = new THREE.Vector3(0, 1, 0);
     ups.forEach((u, k) => { M.compose(new THREE.Vector3(u[0], u[1], u[2]), Q.setFromAxisAngle(U, u[3]), new THREE.Vector3(1, 1, 1)); um.setMatrixAt(k, M); }); um.name = 'isl-tube:uplights'; gRoot.add(um);
     const spots = []; for (let s = Z.g0 + 8, k = 0; s < Z.g1 - 4; s += 14, k++) { const p = road.pose(s, (k % 2 ? 1 : -1) * (rw(iOf(s)) - 0.5), {}); spots.push(new THREE.Vector3(p.x, tr.y(s) + 3.6, p.z)); }
-    tunnelLight(level, spots, 13, 15, 3);
+    tunnelLight(level, spots, 22, 16, 4);
   }
   // the box lighting: the user's LED tunnel fittings in two rows on the soffit, close-set in the entrance zones
   { const strips = [], spots = [];
@@ -364,12 +383,19 @@ export async function dressTube(level, A, seaY) {
     const m = new THREE.ShaderMaterial({ transparent: true, side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, fog: false, uniforms: { uOn: { value: 1 }, uS: { value: new THREE.Vector2(Z.g0, Z.g1) } },
       vertexShader: 'varying vec2 vUv; varying vec3 vW; void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
       fragmentShader: `varying vec2 vUv; varying vec3 vW; uniform float uOn; uniform vec2 uS;
-        void main(){ float x = abs(vUv.y - 0.5) * 2.0, core = 1.0 - smoothstep(0.55, 1.0, x), crown = exp(-x * x * 40.0);
+        // seen down through clear water: the pale sand bank the tube lies on (turquoise), the glass vault paler still with a bright
+        // crown line, its feet as two dark lines, the ribs faint across it, the ripples of the surface breaking it all up
+        float hh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float nz(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hh(i), hh(i + vec2(1.0, 0.0)), f.x), mix(hh(i + vec2(0.0, 1.0)), hh(i + vec2(1.0, 1.0)), f.x), f.y); }
+        void main(){ float x = abs(vUv.y - 0.5) * 2.0, xe = 0.62;
           float ends = smoothstep(uS.x - 4.0, uS.x + 6.0, vUv.x) * (1.0 - smoothstep(uS.y - 6.0, uS.y + 4.0, vUv.x));
-          float rib = 1.0 - smoothstep(0.03, 0.09, abs(fract(vUv.x / 4.0) - 0.5) * 2.0 - 0.9);
+          float wob = (nz(vW.xz * 0.6) - 0.5) * 0.05; x += wob;
+          float bank = 1.0 - smoothstep(0.5, 1.0, x), vault = 1.0 - smoothstep(xe - 0.04, xe, x), crown = exp(-x * x * 120.0), foot = exp(-pow((x - xe) / 0.03, 2.0));
+          float rib = (1.0 - smoothstep(0.02, 0.06, abs(fract(vUv.x / 4.0 - 0.25) - 0.5) * 2.0 - 0.93)) * vault;
           float d = length(vW - cameraPosition), far = 1.0 - smoothstep(500.0, 1400.0, d);
-          vec3 c = mix(vec3(0.01, 0.07, 0.09), vec3(0.18, 0.4, 0.42), crown * 0.6);
-          gl_FragColor = vec4(c, (core * 0.42 + rib * core * 0.06 + crown * 0.1) * ends * far * uOn); }` });
+          vec3 c = vec3(0.32, 0.86, 0.82); c = mix(c, vec3(0.62, 0.92, 0.92), vault * 0.6); c = mix(c, vec3(0.9, 1.0, 1.0), crown * 0.7); c = mix(c, vec3(0.05, 0.25, 0.3), max(foot, rib * 0.5));
+          float a = (bank * 0.3 + vault * 0.18 + crown * 0.25 + foot * 0.35 + rib * 0.12) * (0.85 + 0.3 * nz(vW.xz * 0.25));
+          gl_FragColor = vec4(c, a * ends * far * uOn); }` });
     veil = new THREE.Mesh(g, m); veil.name = 'isl-tube:from-above'; veil.renderOrder = 3; veil.frustumCulled = false; root.add(veil); }
 
   // ---- under the sea: the dressing round the glass, the light, the surface seen from below
@@ -377,7 +403,7 @@ export async function dressTube(level, A, seaY) {
 
   // ---- the light: the sky fades in the boxes; in the glass the sun comes down through the water (atmos.js uAtUW)
   { const hemi = level.hemi, scn = level.scene, h0 = hemi ? hemi.intensity : 1, hc0 = hemi ? hemi.color.clone() : null, hg0 = hemi ? hemi.groundColor.clone() : null, e0 = scn ? scn.environmentIntensity : 1;
-    const U = ATMOS.uniforms, pq = {}, ax = new THREE.Vector3(), tint = new THREE.Color(0.32, 0.72, 0.78), gtint = new THREE.Color(0.1, 0.22, 0.2); let kSky = 1, kUW = 0, tint0 = null;
+    const U = ATMOS.uniforms, pq = {}, ax = new THREE.Vector3(), tint = new THREE.Color(0.62, 0.9, 0.95), gtint = new THREE.Color(0.22, 0.36, 0.34); let kSky = 1, kUW = 0, tint0 = null;
     // the sun under the sea: dimmed and tinted for the camera's depth (so the car, which is lit by its own shaders, takes it too);
     // the world's materials add the depth difference and the caustic net (atmos.js atUWSun)
     const sun = level.sun, sun0 = sun ? { c: sun.color.clone(), i: sun.intensity } : null, sunC = new THREE.Color();
@@ -407,19 +433,18 @@ export async function dressTube(level, A, seaY) {
       let want = 0; if (cam) { tr.project(cam.position.x, cam.position.z, s, pq); const cw = tr.wrap(pq.s); if (cw > Z.g0 - 14 && cw < Z.g1 + 14 && pq.d < rw(iOf(pq.s)) + W + 1 && cam.position.y < tr.y(pq.s) + TUBE.CROWN + 0.5) want = smooth(Z.g0 - 14, Z.g0 + 2, cw) * (1 - smooth(Z.g1 - 2, Z.g1 + 14, cw)); }
       kSky += (sky - kSky) * Math.min(1, dt * 3); kUW += (want - kUW) * Math.min(1, dt * 4); if (Math.abs(kUW - want) < 0.002) kUW = want;
       const inG = cam && pq.s >= Z.g0 && pq.s <= Z.g1;
-      U.uAtUW.value.set(kUW, seaY, t || 0, 2.4);
+      U.uAtUW.value.set(kUW, seaY, t || 0, 4.6);
       if (kUW > 0 && cam) { const sC = pq.s, h = tr.heading(sC), gr = tr.grade(sC); ax.set(Math.sin(h), gr, Math.cos(h)).normalize(); U.uAtUWd.value.set(ax.x, ax.y, ax.z, Math.max(0, seaY - tr.y(sC) - 1.0)); U.uAtUWa.value.set(tr.x(sC), tr.y(sC) + (inG ? TUBE.PARA + 0.3 : 3.1), tr.z(sC), inG ? 5.9 : 7.6); }
-      if (sun && sun0) {   // the water over the camera: red goes first, then green (8 m: a deep cyan, a third of the light)
-        const d = Math.max(0, seaY - (cam ? cam.position.y : 0)) + 1.5, sy = Math.max(0.35, (level.env && level.env.sunDir ? level.env.sunDir.y : 0.6));
-        sunC.setRGB(Math.exp(-0.25 * d / sy), Math.exp(-0.055 * d / sy), Math.exp(-0.035 * d / sy));
-        sun.color.copy(sun0.c).lerp(sunC.multiply(sun0.c), kUW); sun.intensity = sun0.i * (1 - 0.25 * kUW);
+      if (sun && sun0) {   // clear shallow tropical water: the sun comes through barely cooled (the road and the car keep their colours);
+        // the blue-green belongs to the water outside (the fog beyond the glass) and to whatever lies deeper than the camera
+        sunC.setRGB(0.86, 0.97, 1.0); sun.color.copy(sun0.c).lerp(sunC.multiply(sun0.c), kUW); sun.intensity = sun0.i * (1 - 0.12 * kUW);
       }
       // the car (found by its paint, re-checked every 2 s: a new car swaps the model)
       carLook -= dt; if (carLook <= 0) { carLook = 2; if (!carRoot || !carRoot.parent) { carRoot = null; const sc = level.scene; if (sc) for (const ch of sc.children) { let hit = false; ch.traverse((m) => { if (!hit && m.isMesh && /body_paint/.test(m.name || '')) hit = true; }); if (hit) { carRoot = ch; break; } } } if (carRoot) patchCar(carRoot); }
-      const k = Math.min(kSky, 1 - 0.55 * kUW);
-      if (hemi) { hemi.intensity = h0 * (0.22 + 0.78 * k); if (hc0) { hemi.color.copy(hc0).lerp(tint, kUW * 0.6); hemi.groundColor.copy(hg0).lerp(gtint, kUW * 0.6); } }
+      const k = Math.min(kSky, 1 - 0.2 * kUW);
+      if (hemi) { hemi.intensity = h0 * (0.22 + 0.78 * k); if (hc0) { hemi.color.copy(hc0).lerp(tint, kUW * 0.45); hemi.groundColor.copy(hg0).lerp(gtint, kUW * 0.45); } }
       if (scn) scn.environmentIntensity = e0 * (0.25 + 0.75 * k);
-      const gu = level.renderer && level.renderer.grade && level.renderer.grade.uShadowTint; if (gu) { if (!tint0) tint0 = gu.value.clone(); gu.value.copy(tint0).multiplyScalar(Math.min(kSky, 1 - kUW * 0.6)); }
+      const gu = level.renderer && level.renderer.grade && level.renderer.grade.uShadowTint; if (gu) { if (!tint0) tint0 = gu.value.clone(); gu.value.copy(tint0).multiplyScalar(Math.min(kSky, 1 - kUW * 0.3)); }
       gRoot.visible = !cam || cam.position.y < seaY + 0.3;
       uw.update(dt, t || 0, cam, kUW); if (veil) veil.material.uniforms.uOn.value = cam && cam.position.y > seaY ? 1 : 0;
     });
@@ -449,7 +474,7 @@ async function dressSea(level, A, seaY, tubeRoot, G) {
     if (gy > seaY - 1.5 || gy > tr.y(s) + 0.5) continue; rocks[k % 2].push([p, gy - 0.3 * sc, q, rnd(k * 7.7 + sg) * 6.28, sc, null, 0]); }
   let nRocks = 0; for (const [k, nm] of [[0, 'lavarock_hd'], [1, 'lava_aa2']]) { try { nRocks += await instProp({ ...level, root }, A, nm, rocks[k], { chunk: 60, far: 110, lod: nm + '_lod', lodDist: 24 }); } catch (e) { /* none */ } }
   // weed: ribbon blades in clumps round the rocks and on the sand, swaying with the swell
-  const weed = makeWeed(); { const list = [];
+  const weedMats = []; const weed = makeWeed(); weedMats.push(weed.mat); { const list = [];
     for (const r of rocks[0].concat(rocks[1])) { const n = 3 + Math.floor(rnd(r[0]) * 5); for (let j = 0; j < n; j++) { const a2 = rnd(r[0] + j) * 6.28, d = r[4] * (0.6 + rnd(r[2] + j) * 0.9), x = r[0] + Math.cos(a2) * d, z = r[2] + Math.sin(a2) * d; if (nearTube(x, z) < 7.4) continue; list.push([x, ground(x, z) - 0.05, z, rnd(x + z) * 6.28, 0.6 + rnd(x * 1.3) * 1.1, rnd(z * 2.1)]); } }
     for (let k = 0; k < 200; k++) { const p = spot(k * 2 + 501, 7.2, k < 90 ? 14 : 40); if (p) list.push([p[0], p[1] - 0.05, p[2], rnd(k * 1.9) * 6.28, 0.35 + rnd(k * 2.7) * 0.6, rnd(k * 3.9)]); }
     const im = new THREE.InstancedMesh(weed.geo, weed.mat, list.length), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), S = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), ph = new Float32Array(list.length);
@@ -473,13 +498,52 @@ async function dressSea(level, A, seaY, tubeRoot, G) {
     schools.push({ ims, n, len, off, cx: ccx, cz: ccz, cy, rx: 7 + rnd(k * 2) * 8, rz: 5 + rnd(k * 3) * 6, sp: (0.045 + rnd(k * 5) * 0.03) * (rnd(k * 8) < 0.5 ? 1 : -1), ph: rnd(k * 6) * 6.28, gy });
   };
   const lo = mulletLo.length ? mulletLo : mullet;
-  mkSchool(lo, 36, 0.5, 1); mkSchool(lo, 28, 0.44, 2); mkSchool(silver, 12, 0.32, 3); mkSchool(lo, 24, 0.56, 4); mkSchool(lo, 26, 0.4, 5);
-  // two more that swing in close round the vault itself, over the crown and down past the glass
-  for (const [k, f] of [[6, 0.3], [7, 0.7]]) { mkSchool(mullet, 22, 0.48, k); const S = schools[schools.length - 1]; if (!S) continue; const c = pts[Math.floor(f * pts.length)], sd = k % 2 ? 1 : -1; S.cx = c[0] - Math.cos(c[3]) * sd * 9.5; S.cz = c[1] + Math.sin(c[3]) * sd * 9.5; S.cy = Math.min(seaY - 2.4, c[2] + 3.0); S.gy = ground(S.cx, S.cz); S.rx = 9; S.rz = 4; S.sp = 0.08 * sd; }
+  // a few wider schools further out (depth in the water), then the ones you notice: a school every ~35 m along the glass, swimming
+  // its length 3-6 m outside it at mid height on long loops, alternate sides, the nearest in the full-detail mullet
+  mkSchool(lo, 30, 0.55, 1); mkSchool(lo, 24, 0.5, 2);
+  [0.07, 0.19, 0.31, 0.44, 0.56, 0.69, 0.81, 0.93].forEach((f, q) => { const k = 11 + q, big = q % 2 === 0;
+    mkSchool(q === 3 ? silver : big ? mullet : lo, q === 3 ? 10 : big ? 22 : 18, q === 3 ? 0.62 : 0.55 + rnd(k) * 0.2, k); const S = schools[schools.length - 1]; if (!S) return;
+    const c = pts[Math.min(pts.length - 1, Math.floor(f * pts.length))], sd = q % 2 ? 1 : -1, lat = G.a(G.iOf(Z.g0)) + 2.0 + 1.6 + 1.5 + rnd(k * 3.3) * 2.0;   // its nearest fish 2 m or more outside the glass
+    S.cx = c[0] - Math.cos(c[3]) * sd * lat; S.cz = c[1] + Math.sin(c[3]) * sd * lat; S.ro = c[3]; S.cy = Math.min(seaY - 2.2, c[2] + 1.9 + rnd(k * 1.7) * 2.2); S.gy = ground(S.cx, S.cz);
+    S.rx = 14 + rnd(k * 2.2) * 8; S.rz = 1.6; S.spread = 0.45; S.sp = (0.07 + rnd(k * 5.1) * 0.04) * (rnd(k * 7.7) < 0.5 ? 1 : -1); });
   // gobies and crabs on the sand, near the glass
     const place = (parts, n, sc, k0, name, yOff) => { if (!parts.length) return; const L = []; for (let k = 0; k < n; k++) { const p = spot(k * 13 + k0, 7.5, 16); if (p) L.push([p[0], p[1] + yOff * sc, p[2], rnd(k * 5.5 + k0) * 6.28, sc * (0.8 + rnd(k + k0) * 0.4)]); }
     for (const part of parts) { const im = new THREE.InstancedMesh(part.geometry, part.material, L.length), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), S = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
       L.forEach((q, j) => { M.compose(V.set(q[0], q[1], q[2]), Q.setFromAxisAngle(UP, q[3]), S.setScalar(q[4])); im.setMatrixAt(j, M); }); im.castShadow = true; im.receiveShadow = true; im.name = name; root.add(im); } };
+  // ---- a reef along the long curve: coral heads (the mossy boulder scan, tinted and capped), purple and orange sea fans, sea whips and
+  // tube sponges in clumps on both sides, 2-14 m outside the glass, thickest where the curve swings out into the bay
+  let nReef = 0;
+  if (Z.c0 != null) {
+    const heads = [[], [], [], []], fans = [], whips = [], tubes = [], HC = [0xe8a08c, 0xd9b45a, 0xb08fd0, 0x9cc07a];
+    for (let s = Z.c0 - 10, k = 0; s < Z.c1 + 10; s += 2.6, k++) for (const sd of [-1, 1]) {
+      if (rnd(k * 3.1 + sd) < 0.25) continue;
+      const i = G.iOf(s), h = tr.heading(s), lat = G.a(i) + 2.2 + Math.pow(rnd(k * 5.7 + sd), 1.6) * 12, al = (rnd(k * 2.3 + sd) - 0.5) * 2.4;
+      const x = tr.x(s) - Math.cos(h) * sd * lat + Math.sin(h) * al, z = tr.z(s) + Math.sin(h) * sd * lat + Math.cos(h) * al, gy = ground(x, z); if (gy > seaY - 2.5) continue;
+      const sc = 0.18 + rnd(k * 7.1 + sd) * 0.34;
+      if (nearTube(x, z) > G.a(i) + 1.0 + sc * 2.6) heads[k % 4].push([x, gy - 0.25 * sc, z, rnd(k * 9.3 + sd) * 6.28, sc, null, 0]);
+      for (let j = 0; j < 4; j++) {   // what grows round it
+        const a2 = rnd(k * 1.3 + j + sd) * 6.28, d = 0.9 + rnd(k * 4.4 + j + sd) * 2.4, px = x + Math.cos(a2) * d, pz = z + Math.sin(a2) * d; if (nearTube(px, pz) < G.a(i) + 0.9) continue;
+        const py = ground(px, pz), r = rnd(k * 8.8 + j * 3 + sd);
+        if (r < 0.32) fans.push([px, py - 0.05, pz, rnd(k + j * 5 + sd) * 6.28, 0.7 + rnd(k * 2 + j) * 0.9, rnd(k * 3 + j) < 0.5 ? 0 : 1]);
+        else if (r < 0.62) whips.push([px, py - 0.05, pz, rnd(k * 6 + j) * 6.28, 0.45 + rnd(k * 4 + j) * 0.5, rnd(k * 9 + j)]);
+        else tubes.push([px, py - 0.05, pz, 0.06 + rnd(k * 5 + j) * 0.07, 0.35 + rnd(k * 6 + j) * 0.8, rnd(k * 2.6 + j) < 0.5 ? 0xb46ad8 : 0xe0b040]);
+      }
+    }
+    for (let q = 0; q < 4; q++) { try { nReef += await instProp({ ...level, root }, A, 'boulder_moss', heads[q], { chunk: 60, far: 110, tintAll: HC[q], matte: true, lodDist: 22 }); } catch (e) { /* none */ } }
+    // sea fans: a flat lattice of branches on a short stem, side-on to the current, a slow sway
+    const fan = makeFan();
+    { const im = new THREE.InstancedMesh(fan.geo, fan.mat, fans.length), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), Sx = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), ph = new Float32Array(fans.length), C = new THREE.Color();
+      fans.forEach((f, j) => { M.compose(V.set(f[0], f[1], f[2]), Q.setFromAxisAngle(UP, f[3]), Sx.set(f[4], f[4], f[4])); im.setMatrixAt(j, M); im.setColorAt(j, C.set(f[5] ? 0xd0503c : 0x9a4ec8)); ph[j] = rnd(j * 3.3) * 6.28; });
+      im.geometry.setAttribute('aPh', new THREE.InstancedBufferAttribute(ph, 1)); im.name = 'isl-tube:fans'; im.receiveShadow = true; root.add(im); weedMats.push(fan.mat); }
+    // sea whips: the weed ribbons in coral colours
+    { const wm = makeWeed('coral'), im = new THREE.InstancedMesh(wm.geo, wm.mat, whips.length), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), Sx = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), ph = new Float32Array(whips.length), C = new THREE.Color();
+      const WC = [0xf08a3c, 0xf2cf52, 0xd85a8a]; whips.forEach((w, j) => { M.compose(V.set(w[0], w[1], w[2]), Q.setFromAxisAngle(UP, w[3]), Sx.set(w[4], w[4] * 1.2, w[4])); im.setMatrixAt(j, M); im.setColorAt(j, C.set(WC[Math.floor(w[5] * 3)])); ph[j] = w[5] * 6.28; });
+      im.geometry = im.geometry.clone(); im.geometry.setAttribute('aPh', new THREE.InstancedBufferAttribute(ph, 1)); im.name = 'isl-tube:whips'; root.add(im); weedMats.push(wm.mat); }
+    // tube sponges: open-topped columns in small clumps, dark inside
+    { const g = new THREE.CylinderGeometry(1, 0.8, 1, 10, 1, true).translate(0, 0.5, 0), m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, side: THREE.DoubleSide }), im = new THREE.InstancedMesh(g, m, tubes.length), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), Sx = new THREE.Vector3(), C = new THREE.Color();
+      tubes.forEach((u, j) => { M.compose(V.set(u[0], u[1], u[2]), Q.identity(), Sx.set(u[3], u[4], u[3])); im.setMatrixAt(j, M); im.setColorAt(j, C.set(u[5])); }); im.name = 'isl-tube:sponges'; im.receiveShadow = true; root.add(im); }
+    nReef += fans.length + whips.length + tubes.length;
+  }
   place(goby, 18, 0.17, 901, 'isl-tube:goby', 0.08); place(crab, 9, 0.24, 977, 'isl-tube:crab', 0.4);
   // the turtle: its own swim cycle (the file's action), on a long slow loop over and round the vault
   let turtle = null; try {
@@ -491,20 +555,33 @@ async function dressSea(level, A, seaY, tubeRoot, G) {
     const holder = new THREE.Group(); o.scale.setScalar(k); o.position.set(-(box.min.x + box.max.x) / 2 * k, -(box.min.y + box.max.y) / 2 * k, -(box.min.z + box.max.z) / 2 * k); holder.add(o); holder.name = 'isl-tube:turtle'; root.add(holder);
     const mixer = new THREE.AnimationMixer(o); if (gl.animations[0]) { const act = mixer.clipAction(gl.animations[0]); act.timeScale = 0.45; act.play(); }
     const c = pts[Math.floor(pts.length * 0.55)];
-    turtle = { holder, mixer, cx: c[0] - Math.cos(c[3]) * 8, cz: c[1] + Math.sin(c[3]) * 8, cy: Math.min(seaY - 2.6, c[2] + 3.4), r: 15, fwd: sz.x > sz.z ? 'x' : 'z' };   // beside the vault at mid water, on a loop that brings it past the glass
+    const lat = G.a(G.iOf(Z.g0)) + 2.8; turtle = { holder, mixer, cx: c[0] - Math.cos(c[3]) * lat, cz: c[1] + Math.sin(c[3]) * lat, ro: c[3], cy: Math.min(seaY - 2.4, c[2] + 2.6), r: 18, rz: 2.5, fwd: sz.x > sz.z ? 'x' : 'z' };   // beside the vault at mid water, on a loop that brings it past the glass
   } catch (e) { console.warn('[isl-tube] turtle', e && e.message); }
   // light shafts from the surface: soft additive sheets, slowly drifting and breathing
   const shaftMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
     uniforms: { uT: { value: 0 }, uOn: { value: 0 }, uSea: { value: seaY } },
-    vertexShader: `varying vec2 vUv; varying float vY; attribute float aSh; varying float vSh; void main(){ vUv = uv; vSh = aSh; vec4 w = instanceMatrix * vec4(position, 1.0); vY = w.y; gl_Position = projectionMatrix * viewMatrix * modelMatrix * w; }`,
-    fragmentShader: `varying vec2 vUv; varying float vY; varying float vSh; uniform float uT, uOn, uSea;
-      void main(){ float x = abs(vUv.x - 0.5) * 2.0; float core = pow(1.0 - x, 2.2); float top = smoothstep(0.0, 0.25, 1.0 - vUv.y), fade = smoothstep(0.0, 0.6, vUv.y);
-        float br = 0.55 + 0.45 * sin(uT * 0.37 + vSh * 6.0) * sin(uT * 0.23 + vSh * 11.0);
-        float a = core * fade * top * br * uOn * 0.2; gl_FragColor = vec4(vec3(0.55, 0.85, 0.82) * a, 1.0); }` });
-  const nSh = 34, shG = new THREE.PlaneGeometry(1, 1, 1, 1).translate(0, 0.5, 0), shafts = new THREE.InstancedMesh(shG, shaftMat, nSh), shL = [];
-  { const a2 = new Float32Array(nSh); for (let k = 0; k < nSh; k++) { const p = spot(k * 17 + 2001, 2, 30) || [cx, -10, cz]; shL.push({ x: p[0], z: p[2], y0: p[1], w: 3.0 + rnd(k * 3.3) * 6.0, ph: rnd(k) * 6.28 }); a2[k] = rnd(k * 2.9); }
+    vertexShader: `varying vec2 vUv; varying float vY; varying float vD; attribute float aSh; varying float vSh; void main(){ vUv = uv; vSh = aSh; vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.0); vY = w.y; vD = distance(w.xyz, cameraPosition); gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: `varying vec2 vUv; varying float vY; varying float vD; varying float vSh; uniform float uT, uOn, uSea;
+      float sh(float x){ return fract(sin(x * 91.3) * 43758.5453); }
+      float sn(float x){ float i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(sh(i), sh(i + 1.0), f); }
+      void main(){ float x = abs(vUv.x - 0.5) * 2.0, core = pow(1.0 - x, 1.6);
+        float rays = 0.45 + 0.55 * sn(vUv.x * 14.0 + vSh * 31.0 + uT * 0.12) * sn(vUv.x * 5.0 - uT * 0.07 + vSh * 7.0);   // striations along the beam
+        float down = uSea - vY, top = smoothstep(0.0, 1.2, down), fall = exp(-down * 0.07);
+        float br = 0.6 + 0.4 * sin(uT * 0.37 + vSh * 6.0) * sin(uT * 0.23 + vSh * 11.0);
+        float near = smoothstep(1.5, 6.0, vD) * (1.0 - smoothstep(35.0, 75.0, vD));
+        float a = core * rays * top * fall * br * near * uOn * 0.95; gl_FragColor = vec4(vec3(0.75, 1.0, 0.95) * a, 1.0); }` });
+  const nSh = 46, shG = new THREE.PlaneGeometry(1, 1, 1, 1).translate(0, 0.5, 0), shafts = new THREE.InstancedMesh(shG, shaftMat, nSh), shL = [];
+  { const a2 = new Float32Array(nSh); for (let k = 0; k < nSh; k++) { const pp = pts[Math.floor(rnd(k * 4.1 + 9) * pts.length)], over = k % 3 === 0, off = over ? (rnd(k * 2.7) - 0.5) * 6 : (rnd(k * 5.9) < 0.5 ? -1 : 1) * (8 + rnd(k * 3.9) * 26), x = pp[0] - Math.cos(pp[3]) * off, z = pp[1] + Math.sin(pp[3]) * off, p = [x, Math.min(ground(x, z), pp[2]) - 0.5, z];   // a third of them straight over the vault
+      shL.push({ x: p[0], z: p[2], y0: p[1], w: 3.0 + rnd(k * 3.3) * 7.0, ph: rnd(k) * 6.28 }); a2[k] = rnd(k * 2.9); }
     shG.setAttribute('aSh', new THREE.InstancedBufferAttribute(a2, 1)); }
   shafts.frustumCulled = false; shafts.renderOrder = 7; shafts.name = 'isl-tube:shafts'; root.add(shafts);
+  // bubbles: thin streams rising from the sand beside the glass, wobbling up to the surface
+  const BS = 16, BN = 22, bubP = new Float32Array(BS * BN * 3), bubS = [], bubG = new THREE.BufferGeometry(); bubG.setAttribute('position', new THREE.BufferAttribute(bubP, 3));
+  for (let k = 0; k < BS; k++) { const pp = pts[Math.floor(rnd(k * 6.1 + 3) * pts.length)], sd = k % 2 ? 1 : -1, lat = G.a(G.iOf(Z.g0)) + 0.8 + rnd(k * 2.2) * 3, x = pp[0] - Math.cos(pp[3]) * sd * lat, z = pp[1] + Math.sin(pp[3]) * sd * lat; bubS.push([x, Math.min(ground(x, z), pp[2]), z, rnd(k * 4.4) * 10]); }
+  const bubM = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, uniforms: { uOn: { value: 0 } },
+    vertexShader: 'uniform float uOn; varying float vA; void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv; float d = -mv.z; gl_PointSize = clamp(260.0 / d * 0.03 * 10.0, 1.5, 9.0); vA = uOn * (1.0 - smoothstep(10.0, 40.0, d)); }',
+    fragmentShader: 'varying float vA; void main(){ vec2 q = gl_PointCoord * 2.0 - 1.0; float r = dot(q, q); if (r > 1.0) discard; float rim = smoothstep(0.45, 1.0, r) + 0.6 * smoothstep(0.25, 0.0, length(q - vec2(-0.35, 0.35))); gl_FragColor = vec4(vec3(0.85, 1.0, 1.0), rim * 0.75 * vA); }' });
+  const bubbles = new THREE.Points(bubG, bubM); bubbles.frustumCulled = false; bubbles.renderOrder = 8; bubbles.name = 'isl-tube:bubbles'; root.add(bubbles);
   // the surface from below: Snell's window bright and rippling straight up, darker and mirror-like toward the edges
   const lidMat = new THREE.ShaderMaterial({ side: THREE.DoubleSide, transparent: false, fog: false, depthWrite: true,
     uniforms: { uT: { value: 0 } },
@@ -517,18 +594,18 @@ async function dressSea(level, A, seaY, tubeRoot, G) {
         float h0 = wv(q); vec2 sl = vec2(wv(q + vec2(e, 0.0)) - h0, wv(q + vec2(0.0, e)) - h0) / e * 0.5;   // the waves' slopes
         float up = clamp(V.y + dot(V.xz, sl) * 0.45, 0.0, 1.0);
         float win = smoothstep(0.63, 0.69, up);                                   // Snell's window: ~48 deg round straight up
-        vec3 sky = vec3(0.52, 0.8, 0.88) * (0.85 + 0.45 * smoothstep(0.8, 1.0, up));
+        vec3 sky = vec3(0.85, 1.12, 1.15) * (1.0 + 0.6 * smoothstep(0.8, 1.0, up));
         float spark = pow(max(0.0, 1.0 - length(sl) * 0.7), 8.0);
         vec3 refl = vec3(0.012, 0.075, 0.09) * (0.75 + 0.7 * nz(q * 0.45 + uT * 0.12)) * (1.0 + 0.6 * length(sl));   // beyond it, the sea below mirrored
-        vec3 c = mix(refl, sky + spark * 0.35, win);
-        float d = length(vW - cameraPosition), f = 1.0 - exp(-max(d - 3.0, 0.0) * 0.034);
-        c = mix(c, vec3(0.03, 0.17, 0.2), f * (1.0 - win * 0.55));
+        vec3 c = mix(refl * 1.8, sky + spark * 0.8, win);
+        float d = length(vW - cameraPosition), f = 1.0 - exp(-max(d - 3.0, 0.0) * 0.042);
+        c = mix(c, vec3(0.06, 0.32, 0.38), f * (1.0 - win * 0.7));
         gl_FragColor = vec4(c, 1.0); }` });
   const lid = new THREE.Mesh(new THREE.CircleGeometry(320, 48).rotateX(Math.PI / 2), lidMat); lid.position.set(cx, seaY - 0.03, cz); lid.name = 'isl-tube:surface'; lid.frustumCulled = false; root.add(lid);
   // the far water: a drum of water colour round the whole bay (the fog has eaten everything before it)
   const drumMat = new THREE.ShaderMaterial({ side: THREE.BackSide, fog: false, depthWrite: true,
     vertexShader: `varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
-    fragmentShader: `varying vec3 vW; void main(){ vec3 V = normalize(vW - cameraPosition); vec3 c = mix(vec3(0.004, 0.028, 0.04), vec3(0.03, 0.17, 0.2), smoothstep(-0.55, 0.75, V.y)) * 0.85; gl_FragColor = vec4(c, 1.0); }` });
+    fragmentShader: `varying vec3 vW; void main(){ vec3 V = normalize(vW - cameraPosition); vec3 c = vec3(0.01, 0.1, 0.22) * (0.38 + 1.05 * smoothstep(-0.65, 0.9, V.y)) * 0.95; gl_FragColor = vec4(c, 1.0); }` });
   const drum = new THREE.Mesh(new THREE.CylinderGeometry(300, 300, 90, 40, 1, true), drumMat); drum.position.set(cx, seaY - 45.05, cz); drum.frustumCulled = false; drum.name = 'isl-tube:far-water'; root.add(drum);
   // the sea sheet itself is drawn from above only: hide it while the camera is under it anyway (nothing to see)
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ'), V3 = new THREE.Vector3(), S3 = new THREE.Vector3();
@@ -536,13 +613,15 @@ async function dressSea(level, A, seaY, tubeRoot, G) {
     nRocks,
     update(dt, t, cam, k) {
       const on = k > 0.01; root.visible = on; if (!on) return;
-      swimU.uSwT.value = t; weed.mat.userData.u.uWT.value = t; shaftMat.uniforms.uT.value = t; shaftMat.uniforms.uOn.value = k; lidMat.uniforms.uT.value = t;
+      swimU.uSwT.value = t; for (const wm of weedMats) wm.userData.u.uWT.value = t; shaftMat.uniforms.uT.value = t; shaftMat.uniforms.uOn.value = k; lidMat.uniforms.uT.value = t;
       for (const S of schools) {
         const a0 = S.ph + t * S.sp, ca = Math.cos(a0), sa = Math.sin(a0);
-        const px = S.cx + ca * S.rx, pz = S.cz + sa * S.rz, py = S.cy + Math.sin(t * 0.11 + S.ph) * 1.2;
-        const vx = -sa * S.rx * S.sp, vz = ca * S.rz * S.sp, yaw = Math.atan2(vx, vz);
+        // the loop: an ellipse in the frame of the tube where it swims (ro: the tube's heading; long axis along the glass)
+        const fx = Math.sin(S.ro || 0), fz = Math.cos(S.ro || 0), qx = -fz, qz = fx, lx0 = ca * S.rx, lz0 = sa * S.rz, lvx = -sa * S.rx * S.sp, lvz = ca * S.rz * S.sp;
+        const px = S.cx + fx * lx0 + qx * lz0, pz = S.cz + fz * lx0 + qz * lz0, py = S.cy + Math.sin(t * 0.11 + S.ph) * 0.8;
+        const vx = fx * lvx + qx * lvz, vz = fz * lvx + qz * lvz, yaw = Math.atan2(vx, vz);
         for (let j = 0; j < S.n; j++) {
-          const o = S.off[j], wob = Math.sin(t * 0.7 + j * 1.3) * 0.35, lx = o[0] + wob, lz = o[2] + Math.cos(t * 0.5 + j) * 0.3, ly = o[1] + Math.sin(t * 0.9 + j * 2.1) * 0.15;
+          const o = S.off[j], wob = Math.sin(t * 0.7 + j * 1.3) * 0.35, lx = (o[0] + wob) * (S.spread || 1), lz = o[2] + Math.cos(t * 0.5 + j) * 0.3, ly = o[1] + Math.sin(t * 0.9 + j * 2.1) * 0.15;
           const cy = Math.cos(yaw), sy = Math.sin(yaw); V3.set(px + lx * cy + lz * sy, Math.max(S.gy + 0.6, py + ly), pz - lx * sy + lz * cy);
           E.set(Math.sin(t * 0.8 + j) * 0.06, yaw + Math.sin(t * 0.6 + j * 0.7) * 0.12, 0); Q.setFromEuler(E); M.compose(V3, Q, S3.setScalar(S.len * o[3]));
           for (const im of S.ims) im.setMatrixAt(j, M);
@@ -551,18 +630,24 @@ async function dressSea(level, A, seaY, tubeRoot, G) {
       }
       if (turtle) {
         turtle.mixer.update(dt);
-        const a0 = t * 0.045, x = turtle.cx + Math.cos(a0) * turtle.r, z = turtle.cz + Math.sin(a0) * turtle.r * 0.7, yy = turtle.cy + Math.sin(t * 0.13) * 1.4;
-        turtle.holder.position.set(x, yy, z); const vx = -Math.sin(a0) * turtle.r, vz = Math.cos(a0) * turtle.r * 0.7; turtle.holder.rotation.set(0, Math.atan2(vx, vz) + (turtle.fwd === 'x' ? -Math.PI / 2 : 0), Math.sin(t * 0.13 + 1.3) * 0.08);
+        // a long slow loop along the glass, 2-5 m outside it: on its near side you pass it close
+        const a0 = t * 0.04, fx = Math.sin(turtle.ro), fz = Math.cos(turtle.ro), lx = Math.cos(a0) * turtle.r, lz = Math.sin(a0) * turtle.rz;
+        const x = turtle.cx + fx * lx - fz * lz, z = turtle.cz + fz * lx + fx * lz, yy = turtle.cy + Math.sin(t * 0.13) * 0.7;
+        turtle.holder.position.set(x, yy, z); const lvx = -Math.sin(a0) * turtle.r, lvz = Math.cos(a0) * turtle.rz, vx = fx * lvx - fz * lvz, vz = fz * lvx + fx * lvz; turtle.holder.rotation.set(0, Math.atan2(vx, vz) + (turtle.fwd === 'x' ? -Math.PI / 2 : 0), Math.sin(t * 0.13 + 1.3) * 0.08);
       }
+      // bubbles: each stream a string of 22, rising ~0.9 m/s, wobbling
+      for (let k = 0; k < BS; k++) { const S = bubS[k], H = seaY - 0.2 - S[1]; for (let j = 0; j < BN; j++) { const u = ((t * 0.9 + S[3] + j * H / BN) % H), o = (k * BN + j) * 3; bubP[o] = S[0] + Math.sin(t * 3.1 + j * 1.7) * 0.06 * (1 + u * 0.05); bubP[o + 1] = S[1] + u; bubP[o + 2] = S[2] + Math.cos(t * 2.7 + j * 2.3) * 0.06 * (1 + u * 0.05); } }
+      bubG.attributes.position.needsUpdate = true; bubM.uniforms.uOn.value = k;
       // light shafts: aligned to face the camera about the vertical, reaching from the surface to the sand
       for (let j = 0; j < shL.length; j++) { const L = shL[j], x = L.x + Math.sin(t * 0.05 + L.ph) * 3, z = L.z + Math.cos(t * 0.04 + L.ph) * 3, yaw = Math.atan2(cam.position.x - x, cam.position.z - z);
-        E.set(0, yaw, 0.18); Q.setFromEuler(E); M.compose(V3.set(x, L.y0, z), Q, S3.set(L.w, seaY - L.y0, 1)); shafts.setMatrixAt(j, M); }
+        E.set(0, yaw, 0.12 + 0.08 * Math.sin(L.ph)); Q.setFromEuler(E); M.compose(V3.set(x, L.y0, z), Q, S3.set(L.w, seaY - L.y0, 1)); shafts.setMatrixAt(j, M); }
       shafts.instanceMatrix.needsUpdate = true;
     },
   };
 }
 // seaweed: a clump of five ribbon blades (unit height ~1.6 m), a canvas texture with a midrib and ragged edges, swaying with the swell
-function makeWeed() {
+function makeWeed(kind) {
+  const coral = kind === 'coral';
   const P = [], UV = [], I = [], blades = 5, segs = 10;
   for (let b = 0; b < blades; b++) {
     const a = b / blades * 6.28 + rnd(b) * 0.8, hgt = 0.9 + rnd(b * 3.1) * 0.9, w = 0.07 + rnd(b * 1.7) * 0.06, lean = 0.12 + rnd(b * 2.3) * 0.25, base = P.length / 3;
@@ -572,18 +657,39 @@ function makeWeed() {
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2)); g.setIndex(I); g.computeVertexNormals();
   const c = document.createElement('canvas'); c.width = 64; c.height = 256; const x = c.getContext('2d');
-  const gr = x.createLinearGradient(0, 256, 0, 0); gr.addColorStop(0, '#2c2a12'); gr.addColorStop(0.35, '#4a5a1c'); gr.addColorStop(1, '#7a8a2a'); x.fillStyle = gr; x.fillRect(0, 0, 64, 256);
-  x.globalAlpha = 0.5; x.fillStyle = '#c8c070'; x.fillRect(30, 0, 4, 256); x.globalAlpha = 1;
+  const gr = x.createLinearGradient(0, 256, 0, 0);
+  if (coral) { gr.addColorStop(0, '#6a5a52'); gr.addColorStop(0.25, '#d8ccc0'); gr.addColorStop(1, '#ffffff'); } else { gr.addColorStop(0, '#2c2a12'); gr.addColorStop(0.35, '#4a5a1c'); gr.addColorStop(1, '#7a8a2a'); }
+  x.fillStyle = gr; x.fillRect(0, 0, 64, 256);
+  x.globalAlpha = coral ? 0.25 : 0.5; x.fillStyle = coral ? '#ffffff' : '#c8c070'; x.fillRect(30, 0, 4, 256); x.globalAlpha = 1;
   const id = x.getImageData(0, 0, 64, 256); for (let yy = 0; yy < 256; yy++) for (let xx = 0; xx < 64; xx++) { const e = Math.min(xx, 63 - xx) / 32, rag = 0.12 + 0.1 * Math.sin(yy * 0.37) + 0.06 * Math.sin(yy * 1.3); id.data[(yy * 64 + xx) * 4 + 3] = e < rag ? 0 : 255; }
   x.putImageData(id, 0, 0);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
   const u = { uWT: { value: 0 } };
-  const m = new THREE.MeshStandardMaterial({ map: t, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.7, metalness: 0, color: 0xb8c890 });
+  const m = new THREE.MeshStandardMaterial({ map: t, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.7, metalness: 0, color: coral ? 0xffffff : 0xb8c890 });
   m.userData.u = u;
   chainCompile(m, (sh) => { Object.assign(sh.uniforms, u);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aPh; uniform float uWT;').replace('#include <begin_vertex>', `#include <begin_vertex>
       { float v = clamp(transformed.y / 1.8, 0.0, 1.0); float sw = sin(uWT * 0.9 + aPh) * 0.32 + sin(uWT * 1.7 + aPh * 2.3) * 0.1; transformed.x += sw * v * v; transformed.z += cos(uWT * 0.7 + aPh * 1.3) * 0.18 * v * v; }`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse += diffuseColor.rgb * 0.08;');   // light through the blade
   }, 'isltube-weed');
+  return { geo: g, mat: m };
+}
+// a sea fan: a flat lattice of branches on a short stem, gently cupped; white so each instance takes its own colour; it sways a little
+function makeFan() {
+  const g = new THREE.PlaneGeometry(1, 0.9, 8, 6); g.translate(0, 0.5, 0); const P = g.attributes.position;
+  for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i); P.setZ(i, x * x * 0.22 + (y - 0.05) * 0.06); } g.computeVertexNormals();
+  const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'); x.clearRect(0, 0, 256, 256); x.lineCap = 'round';
+  const br = (x0, y0, a, len, w, d) => { if (d > 6 || len < 4) return; const x1 = x0 + Math.cos(a) * len, y1 = y0 - Math.sin(a) * len; x.strokeStyle = '#ffffff'; x.lineWidth = w; x.beginPath(); x.moveTo(x0, y0); x.lineTo(x1, y1); x.stroke();
+    br(x1, y1, a + 0.32 + rnd(d * 7 + x0) * 0.2, len * 0.78, w * 0.72, d + 1); br(x1, y1, a - 0.32 - rnd(d * 5 + y0) * 0.2, len * 0.78, w * 0.72, d + 1); };
+  for (const a of [1.15, 1.45, 1.75, 2.05]) br(128, 250, a, 60, 6, 0);
+  x.globalAlpha = 0.55; x.strokeStyle = '#ffffff'; x.lineWidth = 1.2; for (let r = 40; r < 240; r += 9) { x.beginPath(); x.arc(128, 250, r, Math.PI * 1.08, Math.PI * 1.92); x.stroke(); } x.globalAlpha = 1;
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const u = { uWT: { value: 0 } }, m = new THREE.MeshStandardMaterial({ map: t, alphaTest: 0.35, side: THREE.DoubleSide, roughness: 0.75, metalness: 0, color: 0xffffff });
+  m.userData.u = u;
+  chainCompile(m, (sh) => { Object.assign(sh.uniforms, u);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aPh; uniform float uWT;').replace('#include <begin_vertex>', `#include <begin_vertex>
+      { float v = clamp(transformed.y, 0.0, 1.0); transformed.z += sin(uWT * 0.8 + aPh) * 0.12 * v * v; }`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse += diffuseColor.rgb * 0.12;');
+  }, 'isltube-fan');
   return { geo: g, mat: m };
 }

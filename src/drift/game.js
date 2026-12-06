@@ -1118,16 +1118,16 @@ export class Game {
     for (const h of road.holes) if (h.pit && w > h.s0 - pad && w < h.s1 + pad && (h.half || h.t0 == null ? Math.abs(t) < (h.half ? h.half(Math.min(h.s1 - 0.5, Math.max(h.s0 + 0.5, w))) : h.t1) + pad : t > h.t0 - pad && t < h.t1 + pad)) return h;   // [ring2] a one-sided pit (t0..t1, no half): THE RING's bite
     return null;
   }
-  // [score2] the scoring zones, each a x2 drift: DOCK DRIFT on a timber deck (Volcano Island's 'bridge2' runs: the Old Trestle
-  // and the Needle), DAM DRIFT on Sakura Pass's dam crest (tag 'dam'), with the car on the deck / crest. null elsewhere.
+  // [score2] the scoring zones, each a x2 drift: DOCK DRIFT on a timber deck (Volcano Island's 'bridge2' run: the Needle),
+  // [isl-tube] TUBE DRIFT through the glass tube's long curve (track.tube.c0..c1), DAM DRIFT on Sakura Pass's dam crest (tag 'dam'), with the car on the deck / crest. null elsewhere.
   scoreZone(v) {
     const tr = this.level.track, road = this.level.road; if (!tr || !tr.tags || !road) return null;
     const want = this.mapId === 'island' ? 'bridge2' : this.mapId === 'sakura' ? 'dam' : null; if (!want) return null;
     if (!this._zones || this._zones.tr !== tr) this._zones = { tr, list: tr.tags.filter((g) => g.tag === 'bridge2' || g.tag === 'dam') };
-    const w = tr.wrap(v.hintS), on = this._zones.list.some((g) => g.tag === want && w > g.s0 - 2 && w < g.s1 + 2);
+    const w = tr.wrap(v.hintS), Zt = tr.tube, tube = !!(Zt && Zt.c0 != null && w > Zt.c0 - 2 && w < Zt.c1 + 2), on = tube || this._zones.list.some((g) => g.tag === want && w > g.s0 - 2 && w < g.s1 + 2);   // [isl-tube] TUBE DRIFT: the glass tube's long curve
     if (!on || Math.abs(v.t || 0) > road.rw[Math.max(0, Math.min(road.n - 1, Math.round(v.hintS / road.ds)))] + 0.4) return null;
     if (want === 'dam' && road.opts.extrasState) road.opts.extrasState.damDone = true;   // [score2] the x2 replaces the extras' old flat DAM DRIFT +1,500 (it skips a crossing already marked done)
-    return want === 'dam' ? 'dam' : 'dock';
+    return want === 'dam' ? 'dam' : tube ? 'tube' : 'dock';
   }
   // [isl5] the chasm on Volcano Island's final straight: in the pit between the lanes and a metre under the road (or down in
   // the melt) counts like going into the sea: the chain is lost, the screen fades while it sinks, and the car is put back
