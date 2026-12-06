@@ -1142,7 +1142,7 @@ export class Terrain {
     const city = !!B.city;
     if (pbr) {
       const G = B.ground, tier = this.tier, pad6 = (a, f) => Array.from({ length: 6 }, (_, i) => f(a[Math.min(i, a.length - 1)]));
-      const arr = this.layerArr = packLayers(G.layers, tier === 0 ? 512 : 1024, !!G.metalInH, tier === 0 ? 2 : tier === 1 ? 8 : 16);   // [atmo] sharper ground at grazing angles (16x on high / ultra)
+      const arr = this.layerArr = packLayers(G.layers, tier === 0 ? 512 : 1024, !!G.metalInH, tier === 0 ? 2 : 16);   // [texres] medium / mhigh too (was 8): the ground's grazing-angle blur a few meters ahead   // [atmo] sharper ground at grazing angles (16x on high / ultra)
       const v3 = (a) => ({ value: new THREE.Vector3(a[0], a[1], a[2]) });
       Object.assign(U, {
         tLA: { value: arr.col }, tLN: { value: arr.nrm }, tGM: { value: this.gRT.texture },

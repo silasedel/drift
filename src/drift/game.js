@@ -556,6 +556,7 @@ export class Game {
     // here, behind the loading card that start() already shows, so the lighter level arrives with the lighter tier
     const wantQ = (this.renderer.qualityName === 'mhigh' && qn === 'high' ? LEVEL_QUALITY.mhigh : LEVEL_QUALITY[qn]) || LEVEL_QUALITY.high;
     if (this.mapId === id && this.level.terrain && (!this.level.q || this.level.q === wantQ)) return;
+    try { (await import('./assets.js')).setTexQuality(this.renderer.qualityName); } catch (e) { /* the default */ }   // [texres] surface anisotropy for this tier
     const def = await prepareMap(MAPS[id]);
     await this.level.load(def, qn, this.renderer.q, (p, msg) => (this.booting ? this.boot_.set(0.06 + p * 0.82, msg || 'Loading') : this.menus.loading(true, (msg || 'LOADING').toUpperCase(), this.tip || TIPS[0], p * (this._loadScale ?? 1))));
     this.mapId = id;
@@ -673,13 +674,21 @@ export class Game {
     const p0 = cam.position.clone(), q0 = cam.quaternion.clone(), N = 12, a = tr.s0 ?? 0, b = tr.s1 ?? tr.length;
     const st = this.fxw && this.fxw.stage; if (st) st.active = () => true;   // [preload] the particle stage draws (empty) in these frames: its passes compile here, not at the first puff of smoke
     const pp = r.pipe, sp0 = pp ? pp.carSpeed : 0; if (pp) pp.carSpeed = 30;   // [preload] and the driving-only motion blur passes (they compiled ~1 s after GO)
+    // [preload3] and a frame inside every tagged section of the road (tunnels, the island's glass tube, THE RING's void, Karst's
+    // gallery ...), with the level's per-frame update run for that camera first: what those sections show only when the camera
+    // is in them (the tube's sea, the void's sky, lights, LOD) is switched on, compiled and uploaded here, not on arrival
+    const ss = []; for (let k = 0; k < N; k++) ss.push(a + (b - a) * (k + 0.5) / N);
+    for (const t of (tr.tags || []).slice(0, 40)) { const m = (t.s0 + t.s1) / 2; if (m > a && m < b && !ss.some((x) => Math.abs(x - m) < 40)) ss.push(m); }
+    const L = this.level;
     try {
-      for (let k = 0; k < N; k++) {
-        const s = a + (b - a) * (k + 0.5) / N, x = tr.x(s), z = tr.z(s), y = tr.y(s);
+      for (let k = 0; k < ss.length; k++) {
+        const s = ss[k], x = tr.x(s), z = tr.z(s), y = tr.y(s);
         cam.position.set(x, y + 2.5, z); cam.lookAt(tr.x(s + 10), y + 1.2, tr.z(s + 10)); cam.updateMatrixWorld();
-        r.render(1 / 60, this.time); progress && progress(0.4 + 0.6 * (k + 1) / N); await tick();
+        if (k >= N && L && L.update) { try { L.update(0, this.time, cam, cam.position); } catch (e) { /* drawn as it is */ } }
+        r.render(1 / 60, this.time); progress && progress(0.4 + 0.6 * (k + 1) / ss.length); await tick();
       }
     } finally { if (st) delete st.active; if (pp) pp.carSpeed = sp0; }
+    if (L && L.update && ss.length > N) { try { const v = this.veh; cam.position.copy(p0); cam.updateMatrixWorld(); L.update(0, this.time, cam, v ? new THREE.Vector3(v.x, v.y || 0, v.z) : p0); } catch (e) { /* the first frame sets it */ } }
     try { if (W) await W.warmPasses(this); } catch (e) { /* first use compiles */ }   // [preload] passes not drawn above (motion blur), after these frames: they apply a tier change's new pass defines
     cam.position.copy(p0); cam.quaternion.copy(q0); cam.updateMatrixWorld(); r.pipe && r.pipe.resetHistory(); this.cam.init = false;
   }
