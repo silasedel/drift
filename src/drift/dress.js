@@ -142,12 +142,20 @@ NATURE.sakura = {
 // the valley), tropical scrub and ferns, lush turf, half-buried basalt boulders. The forest stops at the ash line (biome.tree.line).
 // [karst] Karst Peaks: subtropical evergreen forest on the massif (Masson pines, broadleaf evergreens, dense shrubs and
 // ferns), wet green turf; nothing on the structures (the pillars carry their own planting: dress_karst.js)
-NATURE.karst = { ...NATURE.sakura, snow: 0,
-  stands: [[-0.25, [['pine_c', 1.6], ['oak', 1.4], ['pine_b', 0.8]]], [0.3, [['oak_big', 2], ['oak', 2], ['pine_c', 0.6]]], [9, [['oak', 2], ['oak_big', 1.6], ['pine_c', 0.5]]]],
-  spacing: { pine_a: 3.0, pine_b: 3.8, pine_c: 2.6, oak_big: 5, oak: 4.2 }, forest: { base: 0.55, mask: 0.35, near: 0.55, farT: 600, minNy: 0.5, steepNy: 0.42 },
-  leafTint: { oak_big: [0.34, 0.6, 0.24], oak: [0.38, 0.62, 0.26], pine_a: [0.52, 0.68, 0.44], pine_b: [0.5, 0.66, 0.42], pine_c: [0.54, 0.7, 0.46] },
-  saplings: [['oak', 2], ['pine_c', 0.6]], bush: { rate: 2.4, tints: [[0.36, 0.58, 0.22], [0.3, 0.5, 0.2], [0.44, 0.64, 0.26]], dry: 0, fern: 2.0, snow: 0 },
-  grass: { tint: [0.66, 0.9, 0.46], dry: [0.86, 0.94, 0.56], vary: 0.18, verge: 2.0, field: 0.6, band: 30, kinds: [['tuft', 5], ['tall', 2.6], ['weed', 1.6], ['seed', 1]] },
+NATURE.karst = { ...NATURE.sakura, snow: 0, keepOut: 7.5, rockFit: true, rockClear: 1.5,   // [karstv6] rockClear (opt-in): boulders 1.5 m further off the edge (the varied verges brought a few within reach of it)
+    // [karstv4] trunks as far off the road as before the barriers moved in (railOffset 1.0 -> 0.55); [karstv5] 7.5 m: no trunk in reach (the audit found 42 there)
+  // [karstv4] no conifers from the library (Florida slash pines: they read as Western spruce by the road); broad evergreen
+  // crowns, dark (camphor / evergreen oak); the cliff pines are the map's own (dress_karst.js, the user's pine atlas)
+  // [karstv5] the oaks read European: evergreen live oaks (the library's Southline Oak Tree 1: dense dark crowns on twisting
+  // limbs, the nearest match for camphor / evergreen oak), a few broad oak_big; the cliff pines and the ferns do the rest
+  // [karstv6] still "not the right type" (the user): no oaks at all. The 3D broadleaf by the road is the Chinese banyan (Ficus
+  // microcarpa: the big evergreen of the South China karst villages); camphors and Chinese firs from the user's atlas stand
+  // beyond (dress_karst.js), the cliff pines on the rock, bamboo in the gullies and on the terraces
+  stands: [[9, [['banyan', 1]]]],
+  spacing: { banyan: 8 }, forest: { base: 0.4, mask: 0.35, near: 0.4, farT: 600, minNy: 0.5, steepNy: 0.42 },
+  leafTint: { banyan: [0.34, 0.52, 0.3] },
+  saplings: null, bush: { rate: 3.0, tints: [[0.36, 0.58, 0.22], [0.3, 0.5, 0.2], [0.44, 0.64, 0.26]], dry: 0, fern: 3.2, snow: 0 },
+  grass: { tint: [0.66, 0.9, 0.46], dry: [0.86, 0.94, 0.56], vary: 0.18, verge: 2.0, field: 0.6, band: 30, kinds: [['tuft', 5], ['tall', 2.6], ['weed', 1.6], ['seed', 1]], minNy: 0.8, sinkSlope: 0.9 },   // [karstv4] no grass on faces steeper than ~37 deg, sunk on slopes (floating tufts on the cuttings)
   rocks: 0.3, rockSet: ['boulder_a', 'boulder_b', 'boulder_a'], logs: 0.2,
   avoid: (level, x, z) => { const tr = level.track, q = tr.project(x, z, -1, _pq); return (tr.tags || []).some((g) => ['arch', 'gate', 'needle', 'spiral', 'viaduct', 'wrap', 'sky'].includes(g.tag) && q.s > g.s0 - 30 && q.s < g.s1 + 30 && q.d < 140); } };
 NATURE.island = {
@@ -192,11 +200,11 @@ NATURE.coast.stands = [
 ];
 NATURE.coast.spacing = { ...NATURE.coast.spacing, pn_liveoak_a: 6.5, pn_liveoak_b: 5.8, pn_liveoak_c: 6.2 };
 const LIVEOAK_OUT = { pn_liveoak_a: 20, pn_liveoak_b: 18, pn_liveoak_c: 16 };   // their low limbs reach 6-9.5 m out from the trunk: kept clear of the run-off and the hitbox corridor
-NATURE.coast.keepOutBy = LIVEOAK_OUT; NATURE.valley.keepOutBy = LIVEOAK_OUT;
+NATURE.coast.keepOutBy = LIVEOAK_OUT; NATURE.valley.keepOutBy = LIVEOAK_OUT; NATURE.karst.keepOutBy = { banyan: 15 };   // [karstv5] [karstv6] the banyan's crown reaches 6 m out
 // their lowest leaves hang 1.2-2.6 m below the trunk foot within a few metres of it: on ground steeper than ~15 deg (over 8 m)
 // the uphill side of the canopy is buried, so they stand only on gentle ground
 const LIVEOAK_FLAT = { pn_liveoak_a: 0.966, pn_liveoak_b: 0.966, pn_liveoak_c: 0.966 };
-NATURE.coast.flatBy = LIVEOAK_FLAT; NATURE.valley.flatBy = LIVEOAK_FLAT;
+NATURE.coast.flatBy = LIVEOAK_FLAT; NATURE.valley.flatBy = LIVEOAK_FLAT; NATURE.karst.flatBy = { banyan: 0.9 };   // [karstv5] (on the steep ground oak_big and the cliff pines stand instead)
 NATURE.coast.leafTint = { ...NATURE.coast.leafTint, pn_liveoak_a: [0.62, 0.68, 0.5], pn_liveoak_b: [0.6, 0.66, 0.48], pn_liveoak_c: [0.64, 0.68, 0.5] };
 // Red Rock: Utah junipers at their real size and form (2-4 m tall and as broad, squat (treeSy), dusty grey-green; they were
 // 1.4-2.6 m dark-green cones and read as dots), a little denser and in loose clumps; the pinyons broader and squatter (they
@@ -283,16 +291,17 @@ async function buildGrass(level, A, rng, N, noise, rockSpots) {
     geo.weed.push(cardGeo(weeds, rng, { n: 3, spread: 0.5, scale: 1.3 }));
     geo.seed.push(cardGeo(clumps, rng, { n: 3, spread: 0.35, scale: 1.3 }));
   }
-  const { track: tr, terrain, def, scatter, road } = level, q = Math.min(1.3, level.q.scatter), D = 55 + 55 * q;
+  const { track: tr, terrain, def, scatter, road } = level, q = Math.min(1.3, level.q.scatter), D = G.far ? G.far * (0.75 + 0.25 * q) : 55 + 55 * q;   // [hlpolish] G.far: a map's own reach (m)
   const sA = tr.loop ? tr.s0 : 0, sB = tr.loop ? tr.s1 : tr.length;   // a closed lap is planted once: the copies at the join would double everything
-  const fx = { wind: [0.055, 0.45, 0.012], transl: 0.8, solid: 0.25, fade: [-2, -1, D * 0.6, D], shrink: true }, opts = { range: D + 400, back: D + 400, dist: [0, D + 2], maxInst: 6000, cast: false, fx }, clearance = level.natClearanceK || level.natClearance || (() => Infinity), railOff = def.road.railOffset ?? 1.2;
+  const fx = { wind: [0.055, 0.45, 0.012], transl: 0.8, solid: 0.25, fade: [-2, -1, G.thin ? D * 0.3 : D * 0.6, D], shrink: true, thin: !!G.thin }, opts = { range: D + 400, back: D + 400, dist: [0, D + 2], maxInst: 6000, cast: false, fx }, clearance = level.natClearanceK || level.natClearance || (() => Infinity), railOff = def.road.railOffset ?? 1.2;   // [hlpolish] G.thin: thinned with distance (scatter fx.thin)
   const col = new THREE.Color(), nrm = new THREE.Vector3(), rw0 = (s) => tr.val('rw', s);
   const one = (s, x, z, kind, scale, dryness) => {
     const cK = clearance(x, z, 18); if (cK < (G.minClear ?? 0.4)) return;   // never on the tarmac or the curbs of any leg of the course
     if (N.avoid && N.avoid(level, x, z)) return;   // [sak]
     if (cK < railOff + 0.5) { if (kind === 'tall' || kind === 'seed') kind = 'tuft'; scale = Math.min(scale, 0.8); }   // mown short between the road edge and the barrier
     if (N.railClear && road && road.rails && road.rails[0] && cK > railOff - N.railClear && cK < railOff + N.railClear + (kind === 'tall' ? 0.6 : 0)) return;   // [isl4] nothing growing through the guardrail
-    const y = terrain.height(x, z); terrain.normal(x, z, nrm, 1.5); if (nrm.y < 0.7) return;
+    let y = terrain.height(x, z); terrain.normal(x, z, nrm, 1.5); if (nrm.y < (G.minNy ?? 0.7)) return;
+    if (G.sinkSlope) y -= (1 - nrm.y) * G.sinkSlope * scale;   // [karstv4] on a slope the card's downhill edge stood off the ground: sunk by the slope (map opt-in)
     if (G.below && y > G.below + (rng.next() - 0.5) * 16 && rng.next() > (G.above || 0)) return;
     const v = Math.floor(rng.next() * V), b = 1 - G.vary + rng.next() * G.vary * 2, d = Math.min(1, Math.max(0, dryness));
     col.setRGB((G.tint[0] + (G.dry[0] - G.tint[0]) * d) * b, (G.tint[1] + (G.dry[1] - G.tint[1]) * d) * b * (0.95 + rng.next() * 0.1), (G.tint[2] + (G.dry[2] - G.tint[2]) * d) * b);
@@ -385,7 +394,7 @@ export async function dressRoadside(level, A, progress) {
     const parts = await source(A, name, SRC); if (!parts.length) return false;
     if (opts.dry) return true;                                     // [lead] placement checked only; the caller draws it (bendable posts)
     const y = (opts.y ?? terrain.height(x, z)) - (opts.sink ?? 0);
-    const tc = (N && N.leafTint && N.leafTint[name]) || LEAF_TINT[name], tv = opts.tint ?? 1, rgb = opts.rgb;   // [isl] N.leafTint: a map's own foliage colour
+    const tc = opts.leafRgb || (N && N.leafTint && N.leafTint[name]) || LEAF_TINT[name], tv = opts.tint ?? 1, rgb = opts.rgb;   // [isl] N.leafTint: a map's own foliage colour   [koora-gum] opts.leafRgb: one tree's own
     parts.forEach((src, i) => {
       const leaf = LEAF.test(src.material.name || ''), fx = typeof opts.fx === 'function' ? opts.fx(leaf) : (opts.fx || null);
       scatter.addRock('prop:' + name + ':' + i + (opts.tag || ''), src, s, x, y, z, yaw, scale, tc && leaf ? _c.setRGB(tc[0] * tv, tc[1] * tv, tc[2] * tv) : rgb ? _c.setRGB(rgb[0] * tv, rgb[1] * tv, rgb[2] * tv) : white(tv), null, 0,
@@ -411,7 +420,7 @@ export async function dressRoadside(level, A, progress) {
   const lodH = Math.round(Math.max(50, lod * 0.5));                  // heavy scans (the broadleaf oaks, 1.9-2.9k triangles) hand over to their impostor earlier
   const heavy = (name) => { const i = A.propInfo && A.propInfo(name); return !!i && i.tris > ((N && N.heavyAt) || 1800); };   // [assets] N.heavyAt: maps whose main trees should keep the full mesh range
   const popFx = (fx) => (N && N.popFade ? { ...fx, pop: true } : fx);   // [gapB] whole-tree hand-over to the impostor, no dither (NATURE[id].popFade)
-  const leafFx = (L, snow) => (N && N.leafTransl != null ? { ...FXDEF.leaf(L, snow), transl: N.leafTransl } : FXDEF.leaf(L, snow));   // [koora2] N.leafTransl: a map's own leaf translucency
+  const leafFx = (L, snow) => (N && N.leafTransl != null ? { ...FXDEF.leaf(L, snow), transl: N.leafTransl, ...(N.leafSolid != null ? { solid: N.leafSolid } : {}) } : FXDEF.leaf(L, snow));   // [koora2] N.leafTransl: a map's own leaf translucency   [koora-gum] N.leafSolid: the per-mip alpha gain (fx.solid)
   const treeFxFor = (L) => (leaf) => popFx(leaf ? leafFx(L, N && N.snow) : FXDEF.bark(L, N && N.snow));
   const treeFx = treeFxFor(lod), treeFxH = treeFxFor(lodH);
   const wide = { range: 1e7, back: 1e7, maxInst: 900 };             // tree meshes: picked by true camera distance from the whole map
@@ -450,6 +459,7 @@ export async function dressRoadside(level, A, progress) {
       if (level.waterY && y < level.waterY(p.x, p.z, ss) + 0.4) return;
       let name = pick(standOf(p.x, p.z), rng.next()), sc = N.treeScale ? N.treeScale(rng, name) : 0.62 + rng.next() * 0.52, tv = 0.82 + rng.next() * 0.3, yaw = rng.next() * 6.283, sy = N.treeSy ? N.treeSy[0] + rng.next() * N.treeSy[1] : 0.92 + rng.next() * 0.18;   // [polishN] N.treeSy: a squatter form (Utah junipers)   // [outback] N.treeScale: a map's own age spread
       if (N.stag && rng.next() < N.stag.rate) { name = N.stag.name; sc *= 0.9; }   // [outback] dead stags among the living
+      if (far && N.farSwap && cr >= N.farSwap.minCr && N.farSwap.hash(p.x, p.z, 7) < N.farSwap.rate) name = N.farSwap.names[Math.floor(N.farSwap.hash(p.x, p.z, 8) * N.farSwap.names.length)];   // [koora-gum] N.farSwap: far woodland out of reach of every road as other (billboard) species; no random draw
       const rot = N.lean ? new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(Math.cos(yaw), 0, Math.sin(yaw)), (rng.next() - 0.5) * 2 * N.lean) : null;   // [outback] trunks lean
       if (N.keepOutBy && cr < (N.keepOutBy[name] ?? 0) * Math.max(1, sc)) return;
       if (N.flatBy && N.flatBy[name]) { terrain.normal(p.x, p.z, _n, 8); if (_n.y < N.flatBy[name]) return; }   // [polishN] N.flatBy: species whose canopy hangs below the trunk foot only on gentle ground (no leaves buried uphill)   // [polishN] N.keepOutBy: species whose low limbs spread wide stand further back (no limb over the run-off; after every draw of the random sequence, so the rest of the forest stays as it was)
@@ -459,7 +469,7 @@ export async function dressRoadside(level, A, progress) {
         for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) for (const o of spGrid.get((gx + i) + ',' + (gz + j)) || []) { const d = Math.hypot(o.x - p.x, o.z - p.z), need = (o.r + r) * (o.name === name ? 0.55 : 1.0); if (d < need) return; }
         const key = gx + ',' + gz; if (!spGrid.has(key)) spGrid.set(key, []); spGrid.get(key).push({ x: p.x, z: p.z, r, name });
       }
-      recs.push({ name, ss, tt, x: p.x, y, z: p.z, yaw, sc, tv, sy, rot, far, cr });
+      recs.push({ name, ss, tt, x: p.x, y, z: p.z, yaw, sc, tv, sy, rot, far, cr, lv: N.leafVar ? N.leafVar(p.x, p.z, name) : null });   // [koora-gum] lv: N.leafVar, a foliage colour per tree
       if (cr < railOff + 14) solids.push({ x: p.x, z: p.z, r: ((N.trunkR && N.trunkR[name]) || 0.35) * sc });   // [gum] N.trunkR: the model's trunk radius at bumper height   // [hitbox] 14 (was 8): past an open edge the car reaches the trees further out
     };
     const gF = 7.5 / Math.sqrt(Math.min(1.3, Math.max(0.4, q)));     // fine enough to find the ledges on the walls
@@ -499,15 +509,16 @@ export async function dressRoadside(level, A, progress) {
     const fxMidF = (Ln, L) => (leaf) => popFx({ ...(leaf ? leafFx : FXDEF.bark)(L, N && N.snow), fade: [Ln - 0.01, Ln, L - 0.01, L] });
     const fxFar = (L, F) => (leaf) => popFx({ ...(leaf ? leafFx : FXDEF.bark)(F, N && N.snow), fade: [L - 0.01, L, F - xBand(F), F] });
     level.natForest.farRange = farR;
+    const impHue = (lv, v) => { const m = (lv[0] + lv[1] + lv[2]) / 3; return _c.setRGB((1 + (lv[0] / m - 1) * 0.6) * v, (1 + (lv[1] / m - 1) * 0.6) * v, (1 + (lv[2] / m - 1) * 0.6) * v); };   // [koora-gum] the tree's hue on its impostor
     const plant = async (r) => {   // [gum] one tree: its meshes and its impostor (also level.natPlant, for a map's own extra trees)
       const hv = heavy(r.name), L = hv ? lodHT : lodT, sink = (r.name.startsWith('pine') ? 1.0 : 0.25) * r.sc;   // the scanned pines flare out at the root: bury the flare
-      const mid = midOf(r.name), Ln = Math.min(nearL, L - 20), o = { y: r.y, sink, tint: r.tv, sy: r.sy, ...wide, clear: r.clear ?? railOff + 3.3, rot: r.rot };
+      const mid = midOf(r.name), Ln = Math.min(nearL, L - 20), o = { y: r.y, sink, tint: r.tv, sy: r.sy, ...wide, clear: r.clear ?? railOff + 3.3, rot: r.rot, leafRgb: r.lv };   // [koora-gum] leafRgb
       let ok;
       const far = farOf(r.name), F = far && farR > L + 40 ? farR : 0;   // [koora2]
       if (mid && Ln > 20) { ok = await put(r.name, r.ss, r.x, r.z, r.yaw, r.sc, { ...o, dist: [0, Ln + 2], fx: fxNear(Ln) }); await put(mid, r.ss, r.x, r.z, r.yaw, r.sc, { ...o, dist: [Ln - 4, F ? L + 2 : L + 26], fx: F ? fxMidF(Ln, L) : fxMid(Ln, L) }); }
       else ok = await put(r.name, r.ss, r.x, r.z, r.yaw, r.sc, { ...o, dist: [0, L + 26], fx: hv ? fxTH : fxT });
       if (F) await put(far, r.ss, r.x, r.z, r.yaw, r.sc, { ...o, maxInst: 8000, cast: false, dist: [L - 4, F + 26], fx: fxFar(L, F) });   // (no shadow: the far sun shadow map does not reach most of them)   // [koora2] the far mesh to F, swapped in whole at L
-      if (imp && impGeo[r.name]) scatter.addRock('imp:' + r.name, { ...impGeo[r.name], material: hv ? impH : impM }, r.ss, r.x, r.y - sink, r.z, r.yaw, r.sc, white(r.tv * IMPK * (r.name.startsWith('pine') ? IMPK_PINE : r.name.startsWith('cherry') ? IMPK_BLOSSOM : 1)), null, 0,
+      if (imp && impGeo[r.name]) scatter.addRock('imp:' + r.name, { ...impGeo[r.name], material: hv ? impH : impM }, r.ss, r.x, r.y - sink, r.z, r.yaw, r.sc, (r.lv ? impHue(r.lv, r.tv * IMPK) : white(r.tv * IMPK * (r.name.startsWith('pine') ? IMPK_PINE : r.name.startsWith('cherry') ? IMPK_BLOSSOM : 1))), null, 0,
         { range: 1e7, back: 1e7, cast: false, sy: r.sy, fx: popFx(fxImp(F || L)), dist: [(F || L) - 62, treeRange + 10], rot: r.rot });   // [koora2] beyond the far mesh when there is one
       return ok;
     };
@@ -548,14 +559,25 @@ export async function dressRoadside(level, A, progress) {
       const side = rng.next() < 0.5 ? -1 : 1, tt = side * (railT(s) + 2.2 + rng.next() * rng.next() * 30);
       if (inRiver(s, tt)) continue;
       const p = at(s, tt), sc = 0.5 + rng.next() * rng.next() * 1.9, tv = 0.85 + rng.next() * 0.25;
-      if (!(await put(names[Math.floor(rng.next() * 3)], s, p.x, p.z, rng.next() * 6.283, sc, { sink: 0.36 * sc, tint: tv, rgb: N.rockRgb, range: 420, fx: fxR, clear: railOff + 0.4 + 1.2 * sc }))) continue;
+      const nm = names[Math.floor(rng.next() * 3)], yw = rng.next() * 6.283;
+      if (!(await put(nm, s, p.x, p.z, yw, sc, { sink: 0.36 * sc, tint: tv, rgb: N.rockRgb, range: 420, fx: fxR, clear: railOff + 0.4 + 1.2 * sc + (N.rockClear || 0) }))) continue;
       rockSpots.push({ s, x: p.x, z: p.z, r: 1.15 * sc });
       { // [hitbox] a boulder near the road is solid where it stands proud of the ground (it was drawn only: a car off an open edge
         // drove through it): a circle the size of its narrower half-width, if it stands taller than a bumper after sinking
         const sz = (A.propInfo && A.propInfo(names[0]) && A.propInfo(names[0]).size) || [2.2, 1.5, 2.6], up = (sz[1] - 0.36) * sc;
-        if (up > 0.3 && clearance(p.x, p.z, 40) < railOff + 14) solids.push({ x: p.x, z: p.z, r: 0.42 * Math.min(sz[0], sz[2]) * sc, rigid: true });
+        if (up > 0.3 && clearance(p.x, p.z, 40) < railOff + 14) {
+          solids.push({ x: p.x, z: p.z, r: 0.42 * Math.min(sz[0], sz[2]) * sc, rigid: true });
+          if (N.rockFit) {   // [karstv5] (map opt-in) a long boulder gets a circle toward each end too: the middle one left its ends drawn only
+            const fz = (A.propInfo && A.propInfo(nm) && A.propInfo(nm).size) || sz, L = Math.max(fz[0], fz[2]) * sc, Wd = Math.min(fz[0], fz[2]) * sc, rr = 0.42 * Wd, off = Math.max(0, L / 2 - rr) * 0.85;
+            const ax = fz[2] >= fz[0] ? Math.sin(yw) : Math.cos(yw), az = fz[2] >= fz[0] ? Math.cos(yw) : -Math.sin(yw);
+            if (off > 0.2) for (const k of [-1, 1]) solids.push({ x: p.x + ax * off * k, z: p.z + az * off * k, r: rr, rigid: true });
+          }
+        }
       }
-      for (let k = 0, n = Math.floor(rng.next() * 3.2); k < n; k++) { const a = rng.next() * 6.283, d = sc * (1.3 + rng.next() * 1.4), c = sc * (0.14 + rng.next() * 0.22); await put(names[Math.floor(rng.next() * 3)], s, p.x + Math.cos(a) * d, p.z + Math.sin(a) * d, rng.next() * 6.283, c, { sink: 0.3 * c, tint: tv, rgb: N.rockRgb, range: 420, fx: fxR, cast: false }); }
+      for (let k = 0, n = Math.floor(rng.next() * 3.2); k < n; k++) { const a = rng.next() * 6.283, d = sc * (1.3 + rng.next() * 1.4), c = sc * (0.14 + rng.next() * 0.22); const qx = p.x + Math.cos(a) * d, qz = p.z + Math.sin(a) * d; if (await put(names[Math.floor(rng.next() * 3)], s, qx, qz, rng.next() * 6.283, c, { sink: 0.3 * c, tint: tv, rgb: N.rockRgb, range: 420, fx: fxR, cast: false })) {
+        // [karstv5] the satellite stones round a boulder are solid too where they stand above a bumper near the road (they were drawn only)
+        const sz = (A.propInfo && A.propInfo(names[0]) && A.propInfo(names[0]).size) || [2.2, 1.5, 2.6], up = (sz[1] - 0.3) * c;
+        if (up > 0.3 && clearance(qx, qz, 40) < railOff + 14) solids.push({ x: qx, z: qz, r: 0.42 * Math.min(sz[0], sz[2]) * c, rigid: true }); } }
     }
   }
   // ---- dead wood: fallen trunks under the trees

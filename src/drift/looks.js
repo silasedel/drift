@@ -164,6 +164,9 @@ if (LOOKS.outback) Object.assign(LOOKS.outback, {
   fogColor: 0xb8ab94, fogSun: 0xffc884, fogDensity: 0.00007, fogUniform: 0.00001, fogMax: 0.5, haze: 0.85, hazeIso: 0.07, mist: 0.00015, mistColor: 0xcdb08c,
   panoSat: 1.18, panoGain: 0.9, skyAureole: 0.3, exposure: 0.74, aeMax: 1.35,
   contrast: 1.22, saturation: 1.08, vibrance: 0.16, lookSat: 1.16, shadowTint: [-0.008, -0.001, 0.012], highTint: [0.03, 0.012, -0.016] });
+// [koora-gum] the shade under the gums read nearly black (the leaf litter lost in it): a little more sky and warm red-earth bounce
+// fill, as in the map's card art (open, warm shade), the key and the look curve unchanged
+if (LOOKS.outback) Object.assign(LOOKS.outback, { ambient: 1.5, hemiGround: 0x84583c, envIntensity: 0.5 });   // (was 0.4 / 0.28: the shade at ~6 % of the sunlit ground, now ~11 %)
 // [atmo] Atmosphere pass, every map. The volumetric haze pass (photoreal.js) now also scatters sunlight in a low mist layer
 // (atmos.js mist / mistFall / mistBase / mistColor: valley mist, sea fog, low cloud lying below the road) and, on high / ultra,
 // through drifting density (hazeNoise, hazeNoiseScale m, hazeWind m/s): shafts break into banks and wisps instead of an even
@@ -293,10 +296,13 @@ if (!legacy) LOOKS.highland = { ...NEUTRAL, sunDir: sun(8, 27), sunIntensity: 5.
   // sand toward the sun), now ~30 %; the sun's haze neutral grey-white like the sky round the sun (it was cream, the sky is not)
   fogColor: 0x76859a, fogSun: 0xd4d3cd, fogDensity: 0.00007, fogFalloff: 0.006, fogUniform: 0.00003, fogSunAmt: 1.0, fogSunPow: 7, fogMax: 0.7,
   mist: 0.00015, mistFall: 0.03, mistBase: -30, mistColor: 0x949fab,
-  haze: 1.5, hazeIso: 0.16, hazeNoise: 0.5, hazeNoiseScale: 30, hazeWind: [1.4, 0.5],
+  haze: 0.8, hazeIso: 0.12, hazeNoise: 0.5, hazeNoiseScale: 30, hazeWind: [1.4, 0.5],   // [hlpolish2] haze 1.5 -> 0.8: its in-scatter washed everything past ~2.6 km (the far shore) to the same warm tan as the sky
   sunRays: 1.9, rayAir: 220, bloom: [0.1, 0.7, 1.0], bloomClamp: 14, flare: 0.5, flareStreak: 0.4,
-  exposure: 0.8, ae: 0.35, aeRef: 0.12, aeMin: 0.6, aeMax: 1.7, contrast: 1.15, saturation: 0.96, vibrance: 0.08, lookSat: 1.1,
-  shadowTint: [-0.003, 0.0, 0.008], highTint: [0.01, 0.006, -0.002], whiteBalance: [0.97, 0.99, 1.04], roadWear: 0.45, roadTone: 0.66, roadGloss: 0.55, roadWet: 0.4, sharpen: 0.14,
+  // [hlpolish] the grade toward the card art (load_highland.jpg): deeper contrast, the heather and bracken colour back, warm
+  // light on the hills against cool slate shadows
+  exposure: 0.8, ae: 0.35, aeRef: 0.12, aeMin: 0.6, aeMax: 1.7, contrast: 1.22, saturation: 1.03, vibrance: 0.15, lookSat: 1.14,
+  shadowTint: [-0.004, 0.0, 0.011], highTint: [0.018, 0.009, -0.006], whiteBalance: [0.97, 0.99, 1.04], roadWear: 0.45, roadTone: 0.66, roadGloss: 0.42, roadWet: 0.24,   // [hlpolish2] a little drier (0.55 / 0.4): the puddles in the dips read against it
+  sharpen: 0.14,
   fogFromSky: 0.8, probeSat: 0.5, probeGain: 0.85, farShadowExtent: 380 };
 export { sun as sunDirection };
 if (!legacy) karstLook(LOOKS, sun);   // [karst] Karst Peaks: misty overcast (looks_karst.js)

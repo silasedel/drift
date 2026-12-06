@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { clamp } from '../core/noise.js';
 
-const GRIP = { road: 1.0, kerb: 0.96, dirt: 0.72, grass: 0.6, sand: 0.58, snow: 0.42, metal: 0.86, concrete: 0.92 };
+const GRIP = { road: 1.0, kerb: 0.96, dirt: 0.62, grass: 0.44, sand: 0.5, snow: 0.42, metal: 0.86, concrete: 0.92 };   // [hlpolish] the soft surfaces nearer real (grass ~0.4x tarmac): a car could climb a 25 deg grass bank at full throttle
 
 function stdMat(tex, opts = {}) {
   const m = new THREE.MeshStandardMaterial({ color: opts.color ?? 0xffffff, roughness: opts.roughness ?? 1, metalness: opts.metalness ?? 0, envMapIntensity: opts.env ?? 1 });
@@ -115,7 +115,7 @@ export class Road {
       uWear: { value: 0 }, uRoadTone: { value: 1 }, uDetail: { value: opts.detail || 0 },   // [gapB] opts.detail: anti-tiled asphalt + macro wear (cracks, wheel paths, resurfaced runs, dust / ash)
       uSnowCov: { value: [new THREE.Vector2(-1e9, -1e9), new THREE.Vector2(-1e9, -1e9), new THREE.Vector2(-1e9, -1e9), new THREE.Vector2(-1e9, -1e9)] }, uSnow: { value: new THREE.Vector4(0, 0, 0, 0) }, uSnowW: { value: new THREE.Vector4(1, 0, 0, 0) },   // [atmo] snow on the tarmac: edge banks, dusting, blowing powder | wind x, z (m/s), speed, metres travelled along it
       uGloss: { value: 0 }, uLap: { value: this.loop ? Math.max(1, Math.round(this.lapLength / 12)) * 12 : 0 } };   // [rp] uLap > 0: closed circuit (the lap in the surface's own `rs` units, see kq in buildSurface): the finish band wraps across the mesh seam   // [rp] 0..1 polish of the dry surface (looks.js roadGloss): worn tarmac sheen toward a low sun, the ring's metal deck
-    Object.assign(this.uniforms, { tWetField: { value: null }, uWetField: { value: new THREE.Vector4(0, 0, 1, 0) }, uWetFieldP: { value: new THREE.Vector4(0, 0, 0, 0) } });   // [pud] water field round the car (fx/puddles.js): centre x z, size, on | texel, ripple gain, track gain
+    Object.assign(this.uniforms, { tWetField: { value: null }, uWetField: { value: new THREE.Vector4(0, 0, 1, 0) }, uWetFieldP: { value: new THREE.Vector4(0, 0, 0, 0) }, uPudRain: { value: 0 } });   // [water] uWetFieldP.w = time, uPudRain: rain rings on the puddles   // [pud] water field round the car (fx/puddles.js): centre x z, size, on | texel, ripple gain, track gain
     // [td] a cambered section pivots about its LOW edge (the ground under the road is flat, so the deck is lifted and the
     // high side stands on an embankment): lift = centre-line height above the track line
     this.lift = new Float32Array(this.n);
@@ -152,7 +152,7 @@ export class Road {
         uv[(r * C + c) * 2] = t / 4; uv[(r * C + c) * 2 + 1] = s / 4;
         road[o] = t; road[o + 1] = s; road[o + 2] = rw;
       }
-      if (i < ib && this.rw[i] > 0.1 && this.rw[i + 1] > 0.1 && !this.holeAt(i)) for (let c = 0; c < C - 1; c++) { const a = r * C + c, b = a + 1, d = a + C, e = d + 1; idx.push(a, b, d, d, b, e); }   // [isl4] no tarmac over a break in the road (holeAt)
+      if (i < ib && this.rw[i] > 0.1 && this.rw[i + 1] > 0.1 && !this.holeAt(i, true)) for (let c = 0; c < C - 1; c++) { if (this.holeCols && this.holeCols(i, (cols[c] + cols[c + 1]) / 2 * rw)) continue; const a = r * C + c, b = a + 1, d = a + C, e = d + 1; idx.push(a, b, d, d, b, e); }   // [ring2] cut: 'cols' holes take out only the strips across them   // [isl4] no tarmac over a break in the road (holeAt)
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
@@ -332,35 +332,51 @@ export class Road {
         // standing water collects in the low patches; the rest of the surface is damp (darker, glossier)
         float pud = big * 0.75 + rnoise(vec2(rt, rs) * 0.035) * 0.6 + (rnoise(vec2(rt, rs) * 0.9) - 0.5) * 0.08;
         float pudLo = 0.93 - 0.24 * uWet; float wetM = step(0.01, uWet) * smoothstep(pudLo, pudLo + 0.1, pud + (fine - 0.5) * 0.05);
-        diffuseColor.rgb *= 1.0 - 0.8 * max(uWet * 0.88, wetM);`)   // [rp] wet tarmac is near black: under floodlights it must read as black with highlights, not chalk
-        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(mix(roughnessFactor * mix(1.0, 0.82, paint), 0.16 + 0.22 * roughnessFactor, uWet * 0.9), 0.045, wetM);\nroughnessFactor *= 1.0 - 0.62 * uGloss;\nroughnessFactor *= 1.0 - dWheel * 0.22;\nroughnessFactor = mix(mix(roughnessFactor, 0.2, rSlush * 0.8), 0.82, rSnow);')
+        // [water] the damp rim round a puddle (the water's edge is never a hard line on dry tarmac): darker and a little glossier
+        float pudRim = step(0.01, uWet) * smoothstep(pudLo - 0.075, pudLo + 0.03, pud + (fine - 0.5) * 0.05 + (rnoise(vec2(rt, rs) * 7.0) - 0.5) * 0.02) * (1.0 - wetM);
+        diffuseColor.rgb *= 1.0 - 0.8 * max(max(uWet * 0.88, wetM), pudRim * 0.42);`)   // [rp] wet tarmac is near black: under floodlights it must read as black with highlights, not chalk
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(mix(mix(roughnessFactor * mix(1.0, 0.82, paint), 0.16 + 0.22 * roughnessFactor, uWet * 0.9), 0.3 + 0.2 * roughnessFactor, pudRim * 0.55), 0.045, wetM);\nroughnessFactor *= 1.0 - 0.62 * uGloss;\nroughnessFactor *= 1.0 - dWheel * 0.22;\nroughnessFactor = mix(mix(roughnessFactor, 0.2, rSlush * 0.8), 0.82, rSnow);')
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(mix(normal, nonPerturbedNormal, max(wetM * 0.85, max(rSnow * 0.7, rSlush * 0.5))));')
         // [pud] the water field (fx/puddles.js): ripples and rings bend the puddles' mirror; a wet tire's track on the damp
         // tarmac after a puddle is darker and glossier (a film of water) and breaks up as it dries, the high stones first
-        .replace('#include <common>', '#include <common>\nuniform sampler2D tWetField; uniform vec4 uWetField, uWetFieldP;')
-        .replace('#include <color_fragment>', /* glsl */`float wfTrail = 0.0; vec3 wfN = vec3(0.0);
+        .replace('#include <common>', `#include <common>
+        uniform sampler2D tWetField; uniform vec4 uWetField, uWetFieldP; uniform float uPudRain;
+        // [water] rain on a puddle: every drop rings the surface (two layers of ~0.3 m cells, each with its own drop, ~0.8 s apart)
+        vec2 pudRainN(vec2 p, float t) {
+          vec2 acc = vec2(0.0);
+          for (int l = 0; l < 2; l++) {
+            vec2 q = p * 3.4 + float(l) * vec2(0.37, 0.71), i = floor(q), f = fract(q) - 0.5;
+            vec3 h3 = fract(vec3(i.xyx + float(l) * 7.31) * vec3(0.1031, 0.1030, 0.0973)); h3 += dot(h3, h3.yzx + 33.33); h3 = fract((h3.xxy + h3.yzz) * h3.zyx);
+            float ph = fract(t * 1.25 + h3.x); vec2 d = f - (h3.yz - 0.5) * 0.5; float r = length(d), x = (r - ph * 0.42) * 30.0;
+            acc += d / max(r, 1e-3) * sin(x * 3.1416) * exp(-x * x * 0.5) * (1.0 - ph) * (1.0 - ph);
+          }
+          return acc;
+        }`)
+        .replace('#include <color_fragment>', /* glsl */`float wfTrail = 0.0, wfClear = 0.0; vec3 wfN = vec3(0.0);
         if (uWetField.w > 0.5) {
           vec2 wfUv = (vAtW.xz - uWetField.xy) / uWetField.z + 0.5;
           float wfE = min(min(wfUv.x, wfUv.y), min(1.0 - wfUv.x, 1.0 - wfUv.y));
           if (wfE > 0.0) {
-            float wfF = smoothstep(0.0, 0.08, wfE); vec4 wf = texture2D(tWetField, wfUv);
+            float wfF = smoothstep(0.0, 0.13, wfE); vec4 wf = texture2D(tWetField, wfUv);   // [water2] tracks fade over the window's last ~8 m, never pop
             float wfDry = rnoise(vAtW.xz * 4.1) * 0.65 + rnoise(vAtW.xz * 13.0) * 0.35;
-            wfTrail = smoothstep(wfDry * 0.45, wfDry * 0.45 + 0.2, wf.b) * (0.7 + 0.3 * rnoise(vAtW.xz * 31.0)) * wfF * (1.0 - wetM) * uWetFieldP.z;
+            wfTrail = smoothstep(wfDry * 0.25, wfDry * 0.25 + 0.12, wf.b) * (0.75 + 0.25 * rnoise(vAtW.xz * 31.0)) * wfF * (1.0 - wetM) * uWetFieldP.z;   // [water] (0.45 / 0.2: the break-up ate most of a print)
+            wfClear = smoothstep(0.04, 0.22, -wf.r) * wetM * wfF * uWetFieldP.z;   // [water] the trough a tire cuts: the tarmac shows through until the water runs back
             if (wetM > 0.01) { float e = uWetFieldP.x;
               float gx = texture2D(tWetField, wfUv + vec2(e, 0.0)).r - texture2D(tWetField, wfUv - vec2(e, 0.0)).r;
               float gz = texture2D(tWetField, wfUv + vec2(0.0, e)).r - texture2D(tWetField, wfUv - vec2(0.0, e)).r;
               wfN = vec3(-gx, 0.0, -gz) * uWetFieldP.y * wetM * wfF; }
           }
         }
-        diffuseColor.rgb *= 1.0 - 0.3 * wfTrail;
+        if (uPudRain > 0.0 && wetM > 0.01) { float rdd = length(vAtW - cameraPosition); if (rdd < 26.0) { vec2 rr = pudRainN(vAtW.xz, uWetFieldP.w); wfN += vec3(rr.x, 0.0, rr.y) * 0.22 * wetM * uPudRain * (1.0 - smoothstep(7.0, 26.0, rdd)); } }   // [water]
+        diffuseColor.rgb *= 1.0 - 0.62 * wfTrail;   // [water] a wet print is darker than the tarmac round it (wet asphalt: about half as bright)
         #include <color_fragment>`)
-        .replace('#include <metalnessmap_fragment>', 'roughnessFactor = mix(roughnessFactor, 0.05, wfTrail * 0.8);\n#include <metalnessmap_fragment>')
+        .replace('#include <metalnessmap_fragment>', 'roughnessFactor = mix(roughnessFactor, 0.06, wfTrail * 0.92);\nroughnessFactor = mix(roughnessFactor, 0.24, wfClear * 0.7);\n#include <metalnessmap_fragment>')   // [water] a film on the tarmac, not a mirror (at 0.05 the prints were white bands of sky)
         .replace('#include <clearcoat_normal_fragment_begin>', 'normal = normalize(mix(normal, nonPerturbedNormal, wfTrail * 0.6) + mat3(viewMatrix) * wfN);\n#include <clearcoat_normal_fragment_begin>')
         .replace('#include <normal_fragment_maps>', THREE.ShaderChunk.normal_fragment_maps.replace('texture2D( normalMap, vNormalMapUv )', 'atNrm( normalMap, vNormalMapUv )'))   // [gapB] anti-tiled
         .replace('#include <roughnessmap_fragment>', THREE.ShaderChunk.roughnessmap_fragment.replace('texture2D( roughnessMap, vRoughnessMapUv )', 'atTex( roughnessMap, vRoughnessMapUv )'))
         .replace('#include <lights_fragment_maps>', THREE.ShaderChunk.lights_fragment_maps.replace('radiance += iblRadiance;', 'iblRadiance = roadPlanar(iblRadiance, material.roughness, (normal - nonPerturbedNormal).xy, vAtW);\n\tradiance += iblRadiance;'));
     };
-    m.customProgramCacheKey = () => 'drift-road-v11';
+    m.customProgramCacheKey = () => 'drift-road-v13';   // [water]
     const mesh = new THREE.Mesh(g, m); mesh.receiveShadow = true; mesh.frustumCulled = false;
     this.surfaceMesh = mesh; this.group.add(mesh);
   }
@@ -500,7 +516,9 @@ export class Road {
   lipY(u) { return u <= 0 || u >= 1 ? 0 : this.lip.h * Math.pow(Math.sin(Math.PI * u), 0.7); }
   lipSlope(u) { if (u <= 0.002 || u >= 0.998) return 0; const sn = Math.sin(Math.PI * u); return this.lip.h * 0.7 * Math.pow(sn, -0.3) * Math.cos(Math.PI * u) * Math.PI / this.lip.w; }
   // [isl4] is sample i (the strip from i to i + 1) inside a break in the road? inHole(s): is the distance s?
-  holeAt(i) { if (!this.holes) return false; const s = this.track.wrap((i + 0.5) * this.ds); return this.holes.some((h) => s > h.s0 && s < h.s1); }
+  holeAt(i, mesh) { if (!this.holes) return false; const s = this.track.wrap((i + 0.5) * this.ds); return this.holes.some((h) => s > h.s0 && s < h.s1 && !(mesh && h.cut === 'cols')); }
+  // [ring2] a hole across part of the road (cut: 'cols', THE RING's bite out of its catwalk): is the strip at t of row i in it?
+  holeCols(i, t) { if (!this.holes) return false; const s = this.track.wrap((i + 0.5) * this.ds); return this.holes.some((h) => h.cut === 'cols' && s > h.s0 && s < h.s1 && t > h.t0 && t < h.t1); }
   inHole(s, t) { if (!this.holes) return null; const w = this.track.wrap(s); return this.holes.find((h) => w > h.s0 && w < h.s1 && (h.t0 == null || (t != null && (h.half ? Math.abs(t) < h.half(w) : t > h.t0 && t < h.t1)))) || null; }   // [isl5] t0 / t1: a break across only part of the road (the chasm between two lanes)
   // where across the lip a point d metres past the paved edge is (0..1, or -1 off it): the map's own edge first (the jetty)
   lipU(s, i, sd, d) { if (!this.lip) return -1; if (this.opts.edgeLipU) { const r = this.opts.edgeLipU(s, d); if (r !== null) return r; } if (!this.lipOn(i, sd)) return -1; const u = (d - this.lip.at) / this.lip.w; return u > 0 && u < 1 ? u : -1; }

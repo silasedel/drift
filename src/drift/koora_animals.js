@@ -88,7 +88,7 @@ function group(level, parts, list, H, name) {
 export async function kooraAnimals(level, A, opts = {}) {
   const T = level.terrain, tr = level.track, clearance = opts.clearance || (() => Infinity), out = { roos: 0, koalas: 0 };
   let sd = 9137; const rnd = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);   // own sequence
-  const trees = (level.natTrees || []).filter((r) => r.name && r.name.startsWith('gum2_'));
+  const trees = (level.natTrees || []).filter((r) => r.name && /^(gum2_|ggum_|ggbb_)/.test(r.name));   // [koora-gum] the ghost gums
   const grid = new Map(), key = (x, z) => Math.floor(x / 20) + ',' + Math.floor(z / 20);
   for (const r of trees) { const k = key(r.x, r.z); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(r); }
   const nearTree = (x, z, R) => { let best = null, bd = R; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const r of grid.get((Math.floor(x / 20) + i) + ',' + (Math.floor(z / 20) + j)) || []) { const d = Math.hypot(r.x - x, r.z - z); if (d < bd) { bd = d; best = r; } } return best ? { r: best, d: bd } : null; };

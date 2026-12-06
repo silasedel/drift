@@ -35,31 +35,42 @@ export function farMountains(level, o = {}) {
   // the clipmap's clamped edge rows, a striped plain, between the terrain and the ranges at the middle of each side, and cut
   // into the terrain at its corners). Pair it with the terrain's edgeSink so the ground past the edge falls away under them.
   const Rin = new Float32Array(NA).fill(R0);
-  if (o.rect) for (let i = 0; i < NA; i++) { const a = i / NA * Math.PI * 2, c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a)); Rin[i] = Math.min(c > 1e-6 ? T.sx / 2 / c : 1e9, s > 1e-6 ? T.sz / 2 / s : 1e9) * (o.rect === true ? 0.985 : o.rect); }
+  if (o.rect) for (let i = 0; i < NA; i++) { const a = i / NA * Math.PI * 2, c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a)); Rin[i] = Math.min(c > 1e-6 ? T.sx / 2 / c : 1e9, s > 1e-6 ? T.sz / 2 / s : 1e9) * (o.rect === true ? 0.995 : o.rect); }
   const rAt = (i, r) => Rin[i] + (r - R0) / (R1 - R0) * (R1 - Rin[i]);   // ring radius r (between R0 and R1) at angle i
   // the ground the ranges rise from: the terrain's own rim height where it ends (sampled round the edge, smoothed)
   const rim = new Float32Array(NA);
   for (let i = 0; i < NA; i++) { const a = i / NA * Math.PI * 2, r = Rin[i] * 0.98; let y = 0, k = 0; for (const f of [0.9, 0.95, 1.0]) { const x = cx + Math.cos(a) * r * f, z = cz + Math.sin(a) * r * f; const h = T.height(x, z); if (Number.isFinite(h)) { y += h; k++; } } rim[i] = k ? y / k : tr.bounds ? tr.bounds.minY : 0; }
   const rimS = new Float32Array(NA); for (let i = 0; i < NA; i++) { let s = 0; for (let k = -12; k <= 12; k++) s += rim[(i + k + NA) % NA]; rimS[i] = s / 25; }
   const base = (o.base ?? Math.min(...rimS)) - 20;
-  const radii = []; for (let r = R0; r < R1; r *= 1.026) radii.push(r); radii.push(R1);
+  const radii = []; for (let r = R0; r < R1; r *= (o.rstep ?? 1.026)) radii.push(r); radii.push(R1);   // [hlpolish] o.rstep: finer rows where the ranges come close to the road
   const NR = radii.length, foot = o.foot ?? 260, peak = o.peak ?? 1500, kS = 1 / 2400;
   const H = (a, r0, i) => {
     const r = rAt(i, r0), x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r, kx = x * kS + seed, kz = z * kS - seed;
     const d = (r0 - R0) / (R1 - R0);                                         // 0 at the terrain's edge, 1 at the far ring
     // envelope: foothills first, the high range from ~35 % out, ridges in rows (valleys between) across it
-    const env = foot * sm(0.0, 0.12, d) + (peak - foot) * sm(0.36, 0.76, d) * (0.55 + 0.45 * fbm(kx * 0.35 + 4, kz * 0.35));
+    const rz = o.rise || [0.36, 0.76];   // [hlpolish2] o.rise: where the high range climbs (share of the ring's depth)
+    const env = foot * sm(0.0, 0.12, d) + (peak - foot) * sm(rz[0], rz[1], d) * (0.55 + 0.45 * fbm(kx * 0.35 + 4, kz * 0.35));
     const row = 0.72 + 0.28 * Math.cos(d * Math.PI * 6 + fbm(kx * 0.6, kz * 0.6) * 4);
     let rel = env * row * (0.3 + 0.85 * Math.pow(ridged(kx * 1.3, kz * 1.3), 1.35) + 0.12 * fbm(kx * 2.5, kz * 2.5)) + 30 * fbm(kx * 9, kz * 9);
     if (o.clear) for (const [a0, a1, k] of o.clear) { const da = Math.abs(((a - (a0 + a1) / 2 + Math.PI * 3) % (Math.PI * 2)) - Math.PI), w = (a1 - a0) / 2; rel *= 1 - (k ?? 0.6) * (1 - sm(w * 0.6, w * 1.2, da)) * (1 - sm(0.4, 0.8, d)); }
-    if (rel > peak * 0.9) rel = peak * 0.9 + (rel - peak * 0.9) * 0.5;      // the highest summits rounded off
+    // [hlpolish2] o.gully (m): ridges, spurs and gullies a few hundred metres across cut into the slopes (Highland hillsides:
+    // ribbed, never smooth domes), strongest on the near foothills; o.cap: the summits flattened past this share of the peak
+    if (o.gully) { const gx = x / 380 + seed * 3, gz = z / 380 - seed * 2; rel += o.gully * (ridged(gx, gz, 4) - 0.42) * sm(0.005, 0.06, d) * (0.6 + 0.4 * sm(0.0, 0.3, d)) + o.gully * 0.35 * (fbm(x / 140, z / 140, 3) - 0.5) * sm(0.005, 0.05, d); }
+    // [hlpolish2] o.footCap (share of foot): the foothills nearest the water never stand as a lone peak over the rest (a ridged
+    // high spot there was a sharp cone over the castle): soft-capped there, the cap lifting toward the high ranges behind
+    if (o.footCap) { const fc = foot * o.footCap + (peak - foot * o.footCap) * sm(0.3, 0.6, d); if (rel > fc) rel = fc + (rel - fc) * 0.25; }
+    const capK = o.cap ?? 0.9;
+    if (rel > peak * capK) rel = peak * capK + (rel - peak * capK) * 0.5;      // the highest summits rounded off
     // the inner edge sinks to the terrain's own rim so the ranges grow out of the map's ground, no seam or step
-    const y0 = (o.rect ? Math.min(rim[i], rimS[i]) : rimS[i]) - 6 + (base - rimS[i]) * sm(0.0, 0.06, d);
+    const y0 = (o.rect ? Math.min(rim[i], rimS[i]) - 1.2 : rimS[i] - 6) + (base - rimS[i]) * sm(0.0, 0.06, d);   // [hlpolish] rect: the first row just under the ground's own edge (6 m under it left a trench, a cut-off band, where the ground sinks past the bake)
     return y0 + rel * sm(0.0, 0.04, d);
   };
   const pos = new Float32Array(NA * NR * 3), col = new Float32Array(NA * NR * 3), idx = [], hs = new Float32Array(NA * NR);
   for (let j = 0; j < NR; j++) for (let i = 0; i < NA; i++) hs[j * NA + i] = H(i / NA * Math.PI * 2, radii[j], i);
-  { const t = hs.slice(); for (let j = 1; j < NR - 1; j++) for (let i = 0; i < NA; i++) { let a = 0; for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) a += t[(j + dj) * NA + (i + di + NA) % NA] * (dj || di ? 1 : 4); hs[j * NA + i] = a / 12; } }   // no needles: one soft pass
+  // [hlpolish2] o.spire (m): no lone spikes. Any point standing more than this over the mean of its eight neighbours is pulled
+  // down to it (four passes): the ridged noise left the odd sharp cone in the foothills
+  if (o.spire) for (let pass = 0; pass < 4; pass++) { const t = hs.slice(); for (let j = 1; j < NR - 1; j++) for (let i = 0; i < NA; i++) { let a = 0; for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) if (dj || di) a += t[(j + dj) * NA + (i + di + NA) % NA]; a /= 8; if (t[j * NA + i] > a + o.spire) hs[j * NA + i] = a + o.spire; } }
+  for (let pass = 0; pass < (o.smooth ?? 1); pass++) { const t = hs.slice(); for (let j = 1; j < NR - 1; j++) for (let i = 0; i < NA; i++) { let a = 0; for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) a += t[(j + dj) * NA + (i + di + NA) % NA] * (dj || di ? 1 : 4); hs[j * NA + i] = a / 12; } }   // no needles: soft passes ([hlpolish] o.smooth: more of them, no lone cones)
   for (let j = 0; j < NR; j++) for (let i = 0; i < NA; i++) { const a = i / NA * Math.PI * 2, r = rAt(i, radii[j]); pos.set([cx + Math.cos(a) * r, hs[j * NA + i], cz + Math.sin(a) * r], (j * NA + i) * 3); if (j) { const i1 = (i + 1) % NA, A0 = (j - 1) * NA + i, B0 = (j - 1) * NA + i1, C0 = j * NA + i, D0 = j * NA + i1; idx.push(A0, B0, C0, B0, D0, C0); } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
   // vertex colors: forest below the tree line, alpine meadow above it, rock on the steep faces and the high ground, snow above
@@ -104,15 +115,32 @@ export function farMountains(level, o = {}) {
           normal = normalize(normal + (viewMatrix * vec4(gW, 0.0)).xyz);
           diffuseColor.rgb *= 0.86 + 0.24 * h0 / 1.63; }` : ''}`)
       // [bgv2] o.shore { y, band }: a dark wet line where the ranges go into the water (weed and wet rock, a few metres tall)
+      // [hlpolish2] o.shore.beach (m): a pale shingle beach above it on the gentler shore, broken by dark rocky points
       .replace('#include <color_fragment>', `#include <color_fragment>
         ${o.shore ? `{ float sy = vFW.y - ${(+o.shore.y).toFixed(2)}; float wl = (1.0 - smoothstep(0.0, ${(o.shore.band ?? 4).toFixed(2)}, sy)) * step(-3.0, sy);
+          ${o.shore.beach ? `{ float pt = smoothstep(0.62, 0.78, fsN(vFW.xz * 0.006 + 3.0) * 0.7 + fsN(vFW.xz * 0.03) * 0.3);
+            float bh = ${(+o.shore.beach).toFixed(2)} * (0.6 + 0.8 * fsN(vFW.xz * 0.01)), be = (1.0 - smoothstep(bh * 0.6, bh, sy)) * smoothstep(-0.5, 0.4, sy) * (1.0 - pt);
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.19, 0.17) * (0.85 + 0.3 * fsN(vFW.xz * 0.4)), be * 0.9);
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.07, 0.07, 0.07), pt * (1.0 - smoothstep(0.0, bh * 2.5, sy)) * 0.8);
+            wl *= 1.0 - be * 0.6; }` : ''}
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.045, 0.04, 0.03), wl * 0.85); }` : ''}`)
+      // [hlpolish2] o.cover [heather, grass, rock] (hex): the near ranges up close are heather, moor grass and rock in patches
+      // (two noise scales, ~40 m and ~12 m), rock and scree on the steep ground and in the gullies (the world normal), so the
+      // middle distance reads as moorland and crag instead of smooth tan blobs
+      .replace('float atVis = atSunVis(vAtW);', `${o.cover ? `{ vec3 nW = normalize((vec4(normal, 0.0) * viewMatrix).xyz); float st = 1.0 - smoothstep(0.62, 0.88, nW.y);
+          float p1 = fsN(vFW.xz * 0.025 + 7.0) * 0.6 + fsN(vFW.xz * 0.085 - 2.0) * 0.4, p2 = fsN(vFW.xz * 0.05 + 19.0);
+          vec3 cv = mix(${glc(o.cover[1])}, ${glc(o.cover[0])}, smoothstep(0.42, 0.62, p1));
+          cv = mix(cv, ${glc(o.cover[2])} * (0.8 + 0.4 * p2), clamp(st * 1.3 + smoothstep(0.78, 0.9, p2) * 0.6, 0.0, 1.0));
+          float lum = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = mix(diffuseColor.rgb, cv * (0.6 + 1.6 * lum / 0.05) * 0.5, ${(o.coverK ?? 0.75).toFixed(2)}); }` : ''}
+        float atVis = atSunVis(vAtW);`)   // (atmos.js put the lights' first statement here: our code goes in front of it)
       // [bgv2] o.fog k: the map's own atmosphere (atmos.js atFog: height fog, mist layer, sun in-scatter, the sky photo's horizon
       // colour) at k x its amount, like every other material on the map; without it, the ranges' own haze (air / airMax / mistTop)
-      .replace('gl_FragColor.rgb = mix(gl_FragColor.rgb, atF.rgb, atF.a);', o.fog ? `gl_FragColor.rgb = mix(gl_FragColor.rgb, atF.rgb, clamp(atF.a * ${(+o.fog).toFixed(3)}, 0.0, 0.97));` : `{ float vd = length(vAtW - cameraPosition);
+      // [hlpolish2] o.blue (0..1): aerial perspective toward a cool blue-grey with distance (the far ridges bluer and paler, the
+      // near shore darker), not toward the warm sun-side haze alone
+      .replace('gl_FragColor.rgb = mix(gl_FragColor.rgb, atF.rgb, atF.a);', o.fog ? `{ vec3 fc = atF.rgb; ${o.blue ? `float bd = smoothstep(300.0, 6000.0, length(vAtW - cameraPosition)); fc = mix(fc, vec3(dot(fc, vec3(0.3, 0.59, 0.11))) * vec3(0.78, 0.9, 1.12), ${(+o.blue).toFixed(2)} * (0.4 + 0.6 * bd));` : ''} gl_FragColor.rgb = mix(gl_FragColor.rgb, fc, clamp(atF.a * ${(+o.fog).toFixed(3)}, 0.0, 0.97)); }` : `{ float vd = length(vAtW - cameraPosition);
           float va = (1.0 - exp(-vd / ${air.toFixed(1)})) * ${airMax.toFixed(3)}, vm = (1.0 - smoothstep(${(base - 40).toFixed(1)}, ${mistTop.toFixed(1)}, vAtW.y)) * 0.6;
           gl_FragColor.rgb = mix(gl_FragColor.rgb, atF.rgb, clamp(max(va, vm), 0.0, 0.95)); }`);
-  }, 'gapc-mtn' + (o.bump ? '-b' + o.bump : '') + (o.fog ? '-f' + o.fog : '') + (o.shore ? '-s' + o.shore.y : '') + '-st' + (o.strata ?? 1) + (o.mottle ? '-m' + o.mottle.join('.') : ''));
+  }, 'gapc-mtn' + (o.bump ? '-b' + o.bump : '') + (o.fog ? '-f' + o.fog : '') + (o.shore ? '-s' + o.shore.y : '') + '-st' + (o.strata ?? 1) + (o.mottle ? '-m' + o.mottle.join('.') : '') + (o.cover ? '-c' + o.cover.join('.') + (o.coverK ?? '') : '') + (o.blue ? '-bl' + o.blue : '') + (o.shore && o.shore.beach ? '-be' + o.shore.beach : ''));
   // [bgv2] o.mirror { y }: the sea / loch at height y mirrors the ranges (water.js setFarMirror): per angle, the point of the
   // ranges that stands highest over the water as seen from the map's centre
   if (o.mirror) { const prof = []; for (let i = 0; i < NA; i++) { let bt = -1, bh = 0, br = R1; for (let j = 0; j < NR; j++) { const v = j * NA + i, r = Math.hypot(pos[v * 3] - cx, pos[v * 3 + 2] - cz), h = pos[v * 3 + 1] - o.mirror.y, t = h / r; if (t > bt) { bt = t; bh = h; br = r; } } prof.push([Math.max(0, bh), br]); }

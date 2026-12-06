@@ -47,8 +47,16 @@ off-track timers, `finished`). `finish()` and `finishLaps()` end it and show res
 - **`scoring.js`**: drift scoring (`[score2]`). Points count up at a steady rate (speed-scaled, nothing below 25 km/h) set
   by the angle tier: normal x1, GOOD (35-62 degrees, the gauge's highlighted band) x1.5, INSANE (62+, the hot band at the
   gauge's edge) x2.5. Named multipliers only, each a popup: TRANSITION x2 (a slide linked into the opposite one), DOCK DRIFT
-  x2, DAM DRIFT x2. WALL TAP (a corner-only contact) and the map bonuses are flat. A clean exit banks the drift after 1.0 s,
-  while a crash, spin or leaving the road loses it. **New-ground rule** (`[prog]`):
+  x2, DAM DRIFT x2. WALL TAP and the map bonuses are flat. A clean exit banks the drift after 1.0 s,
+  while a crash, spin or leaving the road loses it.
+  **Wall contact** (`[tap]`): `vehicle.contact()` logs each physics step's body contacts in `vehicle.cl` (which part of the
+  outline touched: rear / side / front 30 %, the touching point's speed into the wall, the speed and yaw rate the contact
+  took). Touches less than 0.25 s apart are one contact event, and each event gets exactly one verdict (`scoring.js TAP`):
+  **CRASH** (front over 1.0 m/s, any part over 2.25 m/s, over 30 % of the speed lost, a yaw kick over 2.8 rad/s, or a spin
+  before it closes: the drift is lost, the HUD says why), **WALL TAP** (rear only, drifting at 18+ degrees and 9+ m/s when it
+  touched, 0.15-2.25 m/s, at most 0.45 s in contact, under 10 % speed loss and 1.8 rad/s yaw kick: +400 / n, the drift goes
+  on) or **SCRAPE** (anything else: no bonus, no crash, no drift points while the body is on the wall). Tires on a curb and
+  movable props are not wall contacts. `node dev/walltap_test.mjs` checks the cases. **New-ground rule** (`[prog]`):
   a slide only scores while it carries the car past its furthest point along the track this run, so donuts and redone corners pay nothing.
 
 ## Maps and scenery
@@ -69,6 +77,11 @@ off-track timers, `finished`). `finish()` and `finishLaps()` end it and show res
   `island_near` / `island_far` (image impostor islands on the horizon).
 - **`sakura_*.js`** (Sakura Pass): `sakura_extras` (gutter hairpins, the Staircase, the dam crossing, cherry petals,
   per-step hook) and `sakura_town` (the Japanese coastal town).
+- **PROVING GROUND** (`[pg]`, `[pg2]`): `maps_pg.js` (the pad's drills as data in (s, t): the R40 skidpad, figure-eight,
+  slaloms, the two drift slaloms `PG.zig` with `zigPath` / `zigCones`, the knock-over cones `PG_CONES`), `dress_pg.js` (paint,
+  rubber and wear decals, all at renderOrder -9 so tire marks draw over them, the venue) and `pg_kit.js` (set pieces built in
+  code: LED floodlight masts, race control, the timing gantry, pit garages and canopy, marshal posts, light bars; a `Kit`
+  merges parts per material and places them once or instanced). Stills: `node dev/pg2_shots.mjs --tag x [--map pg,lot]`.
 - **THE RING** (`[ring2]`): `maps_ring.js` (the map), `ring_course.js` (the lap), `dress_ring.js` (the station) and
   `ringbend.js`. Physics, road and scenery live in a flat unrolled frame (x along the circumference, `track.period` =
   2πR, a closed lap that ends one period along x); `ringbend.js` bends the drawing onto the cylinder around the camera in
@@ -85,7 +98,9 @@ off-track timers, `finished`). `finish()` and `finishLaps()` end it and show res
   above), and the boot benchmark (`benchmarkTier`) moves the tier within that range. Dynamic resolution (down to 0.7) holds 60 fps. If
   that is not enough, `onSlow` drops one tier, and mid-run the drop is deferred to the next loading screen.
 - `photoreal.js` (`PhotoPipeline`) renders the scene to an HDR target. Then come half-res AO and volumetric haze, depth of field
-  (menus, garage), TAA, per-pixel camera **motion blur** while driving (the car masked and sharp), auto exposure, bloom,
+  (menus, garage), TAA, **motion blur** while driving (`[mblur]`: a real 1/60 s shutter, full-res velocity with the car by its
+  own rigid motion from its exact silhouette, wheels along their spin arc, tile / neighbour max and a depth-aware
+  reconstruction gather after McGuire et al. 2012; in linear HDR before bloom and tone mapping), auto exposure, bloom,
   lens flare, tone mapping (AgX, ACES or Neutral), grade, sharpen or FXAA, and grain.
   `[render]` switches per tier (`photo` keys in `renderer.js`, all on from medium up): the AO / haze buffer is upsampled
   depth-aware (`ahUp`); AO only removes sky light, so it is lifted where the sun reaches (`aoSun`, the sun's share from the
@@ -94,6 +109,12 @@ off-track timers, `finished`). `finish()` and `finishLaps()` end it and show res
   pixels (`upscale`: the canvas is devicePixelRatio-sized, three and every render target keep the tier's ratio).
   `dev/render_bench.mjs` + `dev/render_ab.js` measure them (interleaved A/B, isolated pass costs, stills).
 - `src/drift/reflect.js` (car probe, planar reflections) and `src/drift/fx/` (smoke, exhaust, skids, dust, weather) plug into it.
+- Water (`[water]`, `src/drift/fx/puddles.js`): live on every map whose road draws puddles (road `uWet` > 0.01: the lot,
+  Harbor Yard, Highland, Karst). Full-resolution drops and torn sheet in the main scene, a faint mist on the FX stage, a GPU
+  water field round the car (bow wave, rings, rain rings, wet tire tracks that evaporate), per-tire wetness (`wet`, `film`)
+  and grip (`veh.wetGrip[i]`: ~0.78-0.85 in standing water, mild aquaplaning on deep water at speed, up to -10% on a tire
+  still wet after; dry roads never touch it), wet skid traces (`skids.wet`) and the splash sound (`audio.setWater`).
+  `node dev/water_run.mjs harbor,lot <outDir> <port>` drives through the deepest puddles and logs grip and wetness.
 
 ## Audio: `src/drift/audio.js`
 
@@ -132,7 +153,13 @@ off-track timers, `finished`). `finish()` and `finishLaps()` end it and show res
   the synth's `wf`, rising with boost, lower for a bigger turbo) and on a lift a recorded compressor-surge flutter
   (`flutter_0*.ogg`) chopped at 22 -> 11 Hz next to a quieter blow-off; a fitted blower adds a harmonic + air-noise whine
   linear in rpm; an open pipe adds rasp (+2.5 dB at 1.2 kHz), a 110 Hz pipe boom and louder, lower pops. Levels:
-  `SC_FIT`, `SC_X`, `FIT_TW`, `FLUTTER_LVL`. Listening set: `node dev/modsound_render.mjs <dir> <label>` (muted headless,
+  `SC_FIT`, `SC_X`, `FIT_TW`, `FLUTTER_LVL`. [scwhine] A fitted blower is detected by `mod.induction === 'sc'` (career.js
+  `voiceMod` sets it from the part's `fx.kit 'sc'` / blower voice, never from a part id), and then the turbo voice is off
+  (never both). Roots / twin-screw (default, `mod.blower` 'screw'): lobe-pass whine at `SCW.mult` (11.6) x crank rev/s
+  with 2nd-5th partials and gear-mesh noise, brighter with load, softer but present off throttle; centrifugal
+  (`blower: 'centri'`): a turbine whistle at 36 x crank, rising with rpm². Level `SCW.on` / `SCW.off`. In-game check:
+  `node dev/sc_trace.mjs <car> <part|none> <out> [port] [chase|hood] [map]` (muted; logs the blower nodes, records the
+  mix before the mute gain) and `tools/audio/sc_lines.py` (how far the whine stands over the mix). Listening set: `node dev/modsound_render.mjs <dir> <label>` (muted headless,
   writes WAVs + metrics, `fiPull` = forced-induction layers vs the engine), then `tools/audio/spec_sheet.py` (spectrograms).
 - **`ui/shop.js`**: money chip, buying cars, MOD SHOP, PAINT SHOP, TUNING, results earnings, Settings → GAME MODE.
 - **Engine swaps** (`career.js SWAPS`): SR20DET, K24, 1JZ-GTE, 13B-REW, LS3, 2JZ-GTE, RB26DETT, 20B-REW, each with book

@@ -7,11 +7,16 @@ import { karstFloor } from './karst_terrain.js';
 import { KARST_FLOOR } from './maps_karst.js';
 import { buildKarstBridges } from './karst_bridges.js';
 import { instProp } from './dress_kit.js';
-import { karstMist } from './karst_mist.js';
+import { karstMist, karstCloudSea } from './karst_mist.js';
+import { karstPines } from './karst_pines.js';
+import { karstBamboo } from './karst_bamboo.js';
+import { karstBambooBridge, karstAtlasForest } from './karst_extras.js';
+import { karstOverhangs } from './karst_overhang.js';
+const KARST_BAMBOO = true;   // [karstv4] see the bamboo groves below ([karstv5] on: the set bulked out with the user's atlas)
 import { clingAnchors, clingPlants, crownTreeItems, crownClingAnchors, interleave, CROWN_KINDS } from './karst_flora.js';
 
 const merge = (list) => { const out = []; for (const g of [...list].sort((a, b) => a.s0 - b.s0)) { const p = out[out.length - 1]; if (p && g.s0 <= p.s1 + 1) p.s1 = Math.max(p.s1, g.s1); else out.push({ s0: g.s0, s1: g.s1, tag: g.tag }); } return out; };
-const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), V3 = new THREE.Vector3(), SC = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), COL = new THREE.Color();
+const EU = new THREE.Euler(), M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), V3 = new THREE.Vector3(), SC = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), COL = new THREE.Color();
 
 export async function dressKarst(level, A) {
   const tr = level.track, road = level.road, T = level.terrain, tags = (n) => merge((tr.tags || []).filter((g) => g.tag === n));
@@ -20,8 +25,21 @@ export async function dressKarst(level, A) {
   const [rock, lichen, moss, det] = await Promise.all(['karst_rock', 'karst_lichen', 'karst_moss', 'karst_rockd'].map((n) => A.loadTexSet(n, { aniso: 12 })));   // [karstv2] + the close-up detail scan
   const tex = { rock, lichen, moss, det };
   const mRock = rockMaterial(tex, { floor }), mCanopy = canopyMaterial(), mCanopyF = canopyMaterial({ comp: true });
-  const hero = [], heroCols = [], heroCrowns = [];   // { x, z, r } footprints the field keeps clear of; [karst4] heroCrowns: { x, z, yT, surf, brow, spots, spill } the forested tops near the road
+  const hero = [], heroCols = [], heroCrowns = [], pineItems = [];   // [karstv3] pineItems: the cliff pines (karst_pines.js)   // { x, z, r } footprints the field keeps clear of; [karst4] heroCrowns: { x, z, yT, surf, brow, spots, spill } the forested tops near the road
   const addMesh = (geo, mat, name, cast = true) => { const m = new THREE.Mesh(geo, mat); m.name = name; m.castShadow = cast; m.receiveShadow = true; level.root.add(m); return m; };
+  // [karstv6] the overhangs over the verge plan's alcoves (karst_overhang.js), in the road's own rock (the terrain's cliff
+  // layer, karst_cliff, so the roof and the wall under it are one stone); overKeep(x, z): no scenery through the roof
+  let overKeep = () => false;
+  if (T.kVerge) {
+    const cliff = await A.loadTexSet('karst_cliff', { aniso: 12 });
+    const mOver = rockMaterial({ rock: cliff, lichen, moss, det }, { floor, name: 'karst:overhang-rock', tile: 8.5, detTile: 3.2, tint: 0xe8dccb, flute: 0.25, moss: 0.55 });
+    const O = karstOverhangs(level, T.kVerge, mOver);
+    if (O) { overKeep = O.keep; stats.overhangs = { zones: O.zones, skipped: O.skipped, tris: O.tris, colliders: O.colliders }; }
+    stats.verge = T.kVerge.zones.reduce((a, z) => { a[z.kind] = (a[z.kind] || 0) + 1; return a; }, {});
+  }
+  level.karstOverKeep = (x, z) => overKeep(x, z);
+  const KV = T.kVerge, vergeBench = (side, s) => { if (!KV) return 0; const row = KV.rows[side > 0 ? 1 : 0], f = Math.min(KV.n - 1.001, Math.max(0, s / KV.ds)), i = Math.floor(f), u = f - i; return row[i * 4] * (1 - u) + row[(i + 1) * 4] * u; };
+  const terraces = KV ? KV.zones.filter((z) => z.kind === 'terrace') : [];
 
   // ---------------------------------------------------------------- the Dragon Coil and the Hanging Ledge
   // [karst] every coil and every ledge on the course (the Dragon Coil, the Serpent Coil, the Hanging Ledge): level.karstCuts
@@ -37,7 +55,7 @@ export async function dressKarst(level, A) {
       heroCrowns.push({ x: P.C.x, z: P.C.z, yT: yTop, surf, brow, spots, spill }); }
     hero.push({ x: P.C.x, z: P.C.z, r: P.Rn * 1.4 + 8 });
     (stats.coils || (stats.coils = [])).push({ R: +P.Rc.toFixed(1), pitch: +P.P.toFixed(2), tris: P.geo.index.count / 3 });
-    level.karstCuts.push({ R: coil, P, curb: [[0, 0.28], [0.74, 1]] }); heroCols.push({ x: P.C.x, z: P.C.z, G: P.G, R: P.Rn, y0: P.yBase + 40, yT: P.yTop, seed: 61 + k, n: 140 });
+    level.karstCuts.push({ R: coil, P, curb: [[0, 1]] });   // [karstv3] parapet all the way heroCols.push({ x: P.C.x, z: P.C.z, G: P.G, R: P.Rn, y0: P.yBase + 40, yT: P.yTop, seed: 61 + k, n: 140 });
   });
   tags('wrap').forEach((wrap, k) => {
     const yR = tr.y(wrap.s0), yTop = yR + 34, c0 = { x: tr.x((wrap.s0 + wrap.s1) / 2), z: tr.z((wrap.s0 + wrap.s1) / 2) };
@@ -51,7 +69,7 @@ export async function dressKarst(level, A) {
       heroCrowns.push({ x: P.C.x, z: P.C.z, yT: yTop, surf, brow, spots, spill }); }
     hero.push({ x: P.C.x, z: P.C.z, r: P.Rn * 1.4 + 8 });
     (stats.wraps || (stats.wraps = [])).push({ R: +P.Rc.toFixed(1), tris: P.geo.index.count / 3 });
-    level.karstCuts.push({ R: wrap, P, curb: [] }); heroCols.push({ x: P.C.x, z: P.C.z, G: P.G, R: P.Rn, y0: P.yBase + 40, yT: P.yTop, seed: 81 + k, n: 120 });
+    level.karstCuts.push({ R: wrap, P, curb: [[0, 1]] }); heroCols.push({ x: P.C.x, z: P.C.z, G: P.G, R: P.Rn, y0: P.yBase + 40, yT: P.yTop, seed: 81 + k, n: 120 });
   });
 
   // ---------------------------------------------------------------- the bridges, the gate pillar, the edges' collision lines
@@ -75,6 +93,7 @@ export async function dressKarst(level, A) {
     const R2 = rng(77), lists = [], M = new THREE.Matrix4(), Q0 = new THREE.Quaternion();
     for (const c of heroCrowns) crownTreeItems(c.spots, M.makeTranslation(c.x, c.yT, c.z), Q0, lists, R2);
     stats.topTrees = 0;
+    for (const k of [0, 1, 3, 4, 5]) if (lists[k]) { pineItems.push(...lists[k].map((it) => (k >= 3 ? [it[0], it[1], it[2], 0, it[4] * 1.1, it[5], it[6]] : it))); lists[k] = null; }   // [karstv3] the cliff pines (the library's pines are Florida slash pines: not this landscape)
     for (let k = 0; k < CROWN_KINDS.length; k++) if (lists[k] && lists[k].length) stats.topTrees += await instProp(level, A, CROWN_KINDS[k][0], lists[k], { chunk: true, far: Math.round(1400 * ((level.q && level.q.lodK) || 1)), lod: CROWN_KINDS[k][8] || undefined }).catch(() => 0);
   }
 
@@ -87,10 +106,10 @@ export async function dressKarst(level, A) {
   const S = T && T.side, sideAt = (x, z) => { if (!S) return floor; const fx = (x - S.ox) / S.cell, fz = (z - S.oz) / S.cell; if (fx < 0 || fz < 0 || fx > S.w - 1 || fz > S.h - 1) return null; return S.data[Math.round(fz) * S.w + Math.round(fx)]; };
   const up = level.def.biome.side.up, ul = Math.hypot(up[0], up[1]), ux = up[0] / ul, uz = up[1] / ul;
   const b = tr.bounds, cxm = (b.minX + b.maxX) / 2, czm = (b.minZ + b.maxZ) / 2;
-  const VAR = 8, R0 = 22, H0 = 330, variants = [], LK = (level.q && level.q.lodK) || 1;   // [karst] laptop tiers (medium 0.7, mhigh 0.8): coarser near columns, shorter ranges, fewer plants
+  const VAR = 12, R0 = 22, H0 = 330, variants = [], LK = (level.q && level.q.lodK) || 1;   // [karst] laptop tiers (medium 0.7, mhigh 0.8): coarser near columns, shorter ranges, fewer plants
   const JN = LK < 0.75 ? 56 : LK < 0.9 ? 72 : 96;
   for (let v = 0; v < VAR; v++) {
-    const G = genome(101 + v * 7), near0 = columnGeo(G, R0, 0, H0, JN, 3.0), far0 = columnGeo(G, R0, 0, H0, 14, 12);
+    const G = genome(101 + v * 7, { poly: true }), near0 = columnGeo(G, R0, 0, H0, JN, 3.0), far0 = columnGeo(G, R0, 0, H0, 16, 12);   // [karstv3] joint-set columns (12 shapes), the far version with 16 sides (the polygon's corners)
     // a broken crown: one to three smaller towers standing on the top, each with its own forest
     const RV = rng(700 + v), crowns = [], nc = 0;   // (the extra spires on the crowns read as mushrooms: the crown is a forested dome now)
     for (let c = 0; c < nc; c++) { const a = RV() * TAU0, d = RV() * R0 * 0.4, cr = 6 + RV() * 6, ch = 6 + RV() * 14, Gc = genome(800 + v * 5 + c); crowns.push({ x: Math.cos(a) * d, z: Math.sin(a) * d, cr, ch, Gc }); }
@@ -135,11 +154,13 @@ export async function dressKarst(level, A) {
   // columns, and fused groups of two to five; then a sparse far ring of silhouettes
   for (let gx = b.minX - 1400; gx < b.maxX + 1400; gx += 150) for (let gz = b.minZ - 1400; gz < b.maxZ + 1400; gz += 150) {
     const x = gx + (R() - 0.5) * 130, z = gz + (R() - 0.5) * 130, cl = fbm2(x * 0.0019 + 3, z * 0.0019 - 5, 3);
-    if (R() > 0.08 + 0.92 * Math.min(1, Math.max(0, (cl - 0.42) / 0.2))) continue;
+    // [karstv3] sharper stands and wider gaps between them (an even scatter read as a forest of sticks from above); fewer
+    // needles, more massive blocks, a wider spread of heights, more fused bundles
+    if (R() > 0.03 + 0.97 * Math.min(1, Math.max(0, (cl - 0.45) / 0.14))) continue;
     const t = R();
-    if (t < 0.22) tryPlace(x, z, 0.3 + R() * 0.2, 0.75 + R() * 0.6, { kind: 'needle' });
-    else if (t < 0.45) tryPlace(x, z, 1.0 + R() * 0.6, 0.45 + R() * 0.45, { kind: 'tower' });
-    else if (t < 0.72) tryPlace(x, z, 0.55 + R() * 0.5, 0.45 + R() * 0.75);
+    if (t < 0.1) tryPlace(x, z, 0.32 + R() * 0.2, 0.7 + R() * 0.6, { kind: 'needle' });
+    else if (t < 0.38) tryPlace(x, z, 1.0 + R() * 0.9, 0.35 + R() * 0.55, { kind: 'tower' });
+    else if (t < 0.6) tryPlace(x, z, 0.55 + R() * 0.55, 0.35 + R() * 0.9);
     else {
       const sc = 0.6 + R() * 0.4, q = tryPlace(x, z, sc, 0.6 + R() * 0.6, { kind: 'group' });
       if (q) { const ns = 1 + Math.floor(R() * 4); for (let k = 0; k < ns; k++) { const a = R() * TAU0, s2 = sc * (0.35 + R() * 0.45), d = (q.r + R0 * s2 * 1.45) * (0.45 + R() * 0.15); tryPlace(x + Math.cos(a) * d, z + Math.sin(a) * d, s2, q.ys * (0.45 + R() * 0.7), { sat: true }); } }
@@ -159,7 +180,19 @@ export async function dressKarst(level, A) {
     // stay clear of the road at every height (the road climbs the massif above some of them)
     if (!clash(x, z, fl - 12, sc, ys, list.length % VAR)) { if (tryPlace(x, z, sc, ys, { edge: true, kind: 'edge' })) stats.edge = (stats.edge || 0) + 1; } else stats.edgeClear = (stats.edgeClear || 0) + 1;
   }
-  for (let k = 0; k < 170; k++) { const a = R() * TAU0, d = 2600 + R() * 4200; tryPlace(cxm + Math.cos(a) * d, czm + Math.sin(a) * d, 0.8 + R() * 1.0, 0.5 + R() * 0.6, { far: true }); }
+  // [karstv3] (the far ring of 170 silhouettes is gone: mountains and the horizon strip stand there now)
+  // [karstv3] the user: "way too many pillars ... just a few pillars that are much more realistic, like there would actually
+  // more likely be in real life". Of the candidates, keep the columns standing 70-480 m from a structure (where they are
+  // seen from the bridges and the coils: the classic view), nearest first, a few satellites fused to them, and a handful of
+  // the columns eroded off the massif's edge nearest the road; the mountains (karst_terrain.js) fill the rest
+  {
+    const sk = []; for (const g of (tr.tags || [])) if (['arch', 'gate', 'needle', 'spiral', 'viaduct', 'wrap', 'sky'].includes(g.tag)) for (let s = g.s0; s <= g.s1; s += 15) sk.push([tr.x(s), tr.z(s)]);
+    const dSky = (q) => sk.reduce((m, p) => Math.min(m, Math.hypot(q.x - p[0], q.z - p[1])), 1e9);
+    const main = list.filter((q) => !q.far && !q.sat && q.kind !== 'edge').map((q) => [q, dSky(q)]).filter(([, d]) => d > 70 && d < 480).sort((a, b) => a[1] - b[1]).slice(0, 16).map(([q]) => q);
+    const sats = list.filter((q) => q.sat && main.some((m) => Math.hypot(m.x - q.x, m.z - q.z) < (m.r + q.r) * 1.3)).slice(0, 6);
+    const edges = list.filter((q) => q.kind === 'edge').map((q) => [q, roadDist(q.x, q.z, 400)]).sort((a, b) => a[1] - b[1]).slice(0, 6).map(([q]) => q);
+    stats.fieldCand = list.length; list.length = 0; list.push(...main, ...sats, ...edges);
+  }
   stats.field = list.length;
   stats.fieldClash = list.filter((q, i) => clash(q.x, q.z, q.y, q.sc, q.ys, i % VAR)).length;   // [karst4] (should be 0: dev check)
   // instanced: per variant a near and a far mesh (and caps), the instances re-sorted round the camera every half second
@@ -167,12 +200,12 @@ export async function dressKarst(level, A) {
     const mk = (geo, mat, n, cast) => { const im = new THREE.InstancedMesh(geo, mat, Math.max(1, n)); im.count = 0; im.frustumCulled = false; im.castShadow = cast; im.receiveShadow = true; level.root.add(im); return im; };
     return { v, items: [], near: null, far: null, nearCap: null, farCap: null, mk };
   });
-  list.forEach((q, i) => { const g = groups[i % VAR]; q.v = i % VAR; q.yaw = R() * TAU0; q.tint = 0.8 + R() * 0.26; g.items.push(q); });
+  list.forEach((q, i) => { const g = groups[i % VAR]; q.v = i % VAR; q.yaw = R() * TAU0; q.tint = 0.8 + R() * 0.26; q.lean = roadDist(q.x, q.z, 320) >= 320 ? [(R() - 0.5) * 0.06, (R() - 0.5) * 0.06] : [0, 0]; g.items.push(q); });   // [karstv3] columns well off the road lean up to 1.7 deg
   for (const g of groups) {
     const n = g.items.length;
     g.near = g.mk(g.v.near, mRock, n, false); g.far = g.mk(g.v.far, mRock, n, false); g.nearCap = g.mk(g.v.cap, mCanopyF, n, false); g.farCap = g.mk(g.v.capFar, mCanopyF, n, false);
     g.near.name = 'karst:field-near'; g.far.name = 'karst:field-far';
-    g.mats = g.items.map((q) => { M4.compose(V3.set(q.x, q.y, q.z), Q.setFromAxisAngle(UP, q.yaw), SC.set(q.sc, q.ys, q.sc)); return M4.clone(); });
+    g.mats = g.items.map((q) => { Q.setFromEuler(EU.set(q.lean[0], q.yaw, q.lean[1], 'YXZ')); M4.compose(V3.set(q.x, q.y, q.z), Q, SC.set(q.sc, q.ys, q.sc)); return M4.clone(); });
     g.items.forEach((q, i) => { COL.setScalar(q.tint); });
     // [karstv2] the car's reflection probe sees every column through its far version (reflect.js layers): the near
     // columns' full detail cost ~3.8 M triangles in each probe face (docs/PERF.md)
@@ -193,6 +226,7 @@ export async function dressKarst(level, A) {
       crownTreeItems(v.spots, g.mats[i], Qy.setFromAxisAngle(UP, q.yaw), lists, RT, { k: kb, m, yTop: H0, drop: 0.3, ymap: (y) => crownY(y, q.ys) });
     });
     stats.crownTrees = 0;
+    for (const k of [0, 1, 3, 4, 5]) if (lists[k]) { pineItems.push(...lists[k].map((it) => (k >= 3 ? [it[0], it[1], it[2], 0, it[4] * 1.1, it[5], it[6]] : it))); lists[k] = null; }
     for (let k = 0; k < CROWN_KINDS.length; k++) if (lists[k] && lists[k].length) stats.crownTrees += await instProp(level, A, CROWN_KINDS[k][0], lists[k], { chunk: true, far: Math.round((LK < 0.9 ? 820 : 1300) * LK), lodDist: Math.round(150 * LK), cast: false, lod: CROWN_KINDS[k][8] || undefined }).catch(() => 0);
   }
   // ---------------------------------------------------------------- [karstv2] the massif's forest canopy
@@ -204,9 +238,9 @@ export async function dressKarst(level, A) {
     let nb = 0;
     for (let z = S.oz + 4; z < S.oz + (S.h - 1) * S.cell - 4; z += step) for (let x = S.ox + 4; x < S.ox + (S.w - 1) * S.cell - 4; x += step) {
       const px = x + (RF() - 0.5) * step * 0.9, pz = z + (RF() - 0.5) * step * 0.9, h = T.height(px, pz);
-      if (!(h > floorAt(px, pz) + 70)) continue;
+      const fl0 = floorAt(px, pz); if (!(h > fl0 - 5)) continue; if (h < fl0 + 70 && RF() < 0.55) continue;   // [karstv3] the gorge floors forested too (sparser: bigger crowns), not a pale plain under the mist
       const gx = T.height(px + 3, pz) - T.height(px - 3, pz), gz = T.height(px, pz + 3) - T.height(px, pz - 3); if (Math.hypot(gx, gz) / 6 > 0.75) continue;   // the faces stay rock
-      if (roadDist(px, pz, 24) < 22) continue;
+      { const rd = roadDist(px, pz, 1300); if (rd < 45 || rd >= 1300) continue; }   // ([karstv5] 45 m: close up the crowns read as faceted green boulders)   // [karstv3] (out to 1.3 km: the mountains beyond read through the mist)
       const r = 6.5 + RF() * 5, fl = 0.45 + RF() * 0.25, sh = 0.26 + RF() * 0.34, key = Math.floor(px / CH) * 1000 + Math.floor(pz / CH), rot = RF() * TAU0;
       let c = chunks.get(key); if (!c) chunks.set(key, (c = { pos: [], col: [] }));
       for (let i = 0; i < ip.count; i++) {
@@ -221,6 +255,24 @@ export async function dressKarst(level, A) {
       addMesh(g, mCanopy, 'karst:massif-canopy', false).userData.noProbe = true;   // (the car's probe sees the terrain's own green there)
     }
     stats.massifCanopy = nb;
+  }
+  // ---------------------------------------------------------------- [karstv3] landmarks: a pagoda on a far ridge, a pavilion
+  // on a mountain shoulder (the user's Sketchfab downloads, decimated in Blender: tools/env/scripts/bl_karst_landmark.py).
+  // Far from the road (no collision needed); placed on the highest ground in a ring round a signature spot, so they stand
+  // against the sky and the mist like the temples on Tianzi and Huangshi peaks.
+  if (T && T.height) {
+    const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js'); const root = (import.meta.env && import.meta.env.DEV) ? '/' : ((import.meta.env && import.meta.env.BASE_URL) || './');
+    const load = (n) => new Promise((res) => new GLTFLoader().load(root + 'drift/props/' + n + '.glb', (g) => res(g.scene), undefined, () => res(null)));
+    const peak = (cx, cz, r0, r1) => { let best = null; for (let k = 0; k < 900; k++) { const a = k * 2.39996, d = r0 + (r1 - r0) * ((k * 0.618) % 1), x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d, h = T.height(x, z); if (!(h > -1e5)) continue; if (roadDist(x, z, 200) < 200) continue; const g = Math.hypot(T.height(x + 6, z) - T.height(x - 6, z), T.height(x, z + 6) - T.height(x, z - 6)) / 12; if (g > 0.35) continue; if (!best || h > best[2]) best = [x, z, h]; } return best; };
+    const put = (obj, at, height, yaw, name) => { if (!obj || !at) return null; const bb = new THREE.Box3().setFromObject(obj), sz = bb.getSize(new THREE.Vector3()), k = height / Math.max(1e-3, sz.y);
+      obj.scale.setScalar(k); obj.position.set(at[0] - (bb.min.x + sz.x / 2) * k, at[2] - bb.min.y * k - 0.5, at[1] - (bb.min.z + sz.z / 2) * k); obj.rotation.y = 0; const w = new THREE.Group(); w.add(obj); w.name = name;
+      w.position.set(0, 0, 0); obj.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; o.userData.noProbe = true; } }); level.root.add(w);
+      // turn it about its own spot
+      const c = new THREE.Vector3(at[0], 0, at[1]); w.position.sub(c).applyAxisAngle(UP, yaw).add(c); w.rotation.y = yaw; return [at[0], at[2], at[1]]; };
+    const arch = tags('arch')[0], bal = tags('ledge')[0];
+    const [pg, pv] = await Promise.all([load('karst_pagoda'), load('karst_pavilion')]);
+    if (arch) stats.pagoda = put(pg, peak(tr.x(arch.s0), tr.z(arch.s0), 700, 1500), 44, 0.6, 'karst:pagoda');
+    if (bal) stats.pavilion = put(pv, peak(tr.x((bal.s0 + bal.s1) / 2), tr.z((bal.s0 + bal.s1) / 2), 260, 520), 9, 1.9, 'karst:pavilion');
   }
   // ---------------------------------------------------------------- plants rooted in every ledge and cleft
   {
@@ -246,7 +298,123 @@ export async function dressKarst(level, A) {
     for (const [k, c] of heroCrowns.entries()) for (const a of crownClingAnchors(c.surf, c.brow, 970 + k, { n: Math.round(c.spots.length * 0.6), depth: Math.max(4, c.spill + 4) })) cling.push([c.x + a[0], c.yT + a[1], c.z + a[2], a[3], a[4], a[5], a[6]]);
     if (ctx.archCling) cling.push(...ctx.archCling);
     if (ctx.heroColsX) { const hp = ctx.heroColsX; for (const a of clingAnchors(hp.G, hp.R, hp.y0, hp.yT, 64, { n: 50 })) cling.push([hp.x + a[0], a[1], hp.z + a[2], a[3], a[4], a[5], a[6]]); }
+    // [karstv3] the western oak and the Florida pine among the cling plants become cliff pines leaning out of the face
+    { const Qa = new THREE.Quaternion(), Qb = new THREE.Quaternion(), X = new THREE.Vector3(), ZA = new THREE.Vector3(0, 0, 1);
+      for (let i = cling.length - 1; i >= 0; i--) { const c = cling[i]; if (c[4] !== 2 && c[4] !== 3) continue; cling.splice(i, 1);
+        const b = c[3]; Qa.setFromAxisAngle(UP, -b); Qb.setFromAxisAngle(ZA, -(0.25 + c[6] * 0.4)); const q = Qa.clone().multiply(Qb);   // the lean side (+x) out of the face
+        pineItems.push([c[0], c[1], c[2], 0, 0.45 + c[5] * 0.5, null, q]); } }
     stats.cling = await clingPlants(level, A, cling, { far: Math.round(430 * Math.min(1, LK + 0.1)) }).catch((e) => { console.warn('[karst] cling plants failed', e); return 0; });
+    // [karstv4] cliff pines along the mountain road: on the cut banks above it and the slopes falling away below it (never on
+    // ground the car can reach: at least 2.5 m over the road or 4 m under it), leaning out down the slope
+    if (T && T.height) {
+      // (not on the ladders either: between their stacked legs every slope is another leg's verge)
+      const RP = rng(6161), SKY = ['arch', 'gate', 'needle', 'spiral', 'viaduct', 'wrap', 'sky', 'ladder'], Qa = new THREE.Quaternion(), Qb = new THREE.Quaternion(), ZA = new THREE.Vector3(0, 0, 1);
+      let np = 0;
+      for (let s0 = road.sStart - 20; s0 < road.sFinish + 20; s0 += 6.5) {
+        if (tr.tags.some((g) => SKY.includes(g.tag) && s0 > g.s0 - 25 && s0 < g.s1 + 25)) continue;
+        for (const sd of [-1, 1]) {
+          if (RP() > 0.5) continue;
+          const off = tr.val('rw', s0) + 9 + Math.pow(RP(), 1.4) * 40, p = road.pose(s0, sd * off), h = T.height(p.x, p.z), yr = tr.y(s0);
+          if (!(h > yr + 4 || h < yr - 4)) continue;
+          if (roadDist(p.x, p.z, 7) < 7 || overKeep(p.x, p.z)) continue;   // (another leg of the road; [karstv6] an overhang's roof)
+          const gx = T.height(p.x + 2, p.z) - T.height(p.x - 2, p.z), gz = T.height(p.x, p.z + 2) - T.height(p.x, p.z - 2), g = Math.hypot(gx, gz) / 4;
+          if (g < 0.2 || g > 1.6) continue;
+          const out = road.pose(s0, sd * (off + 5)), awayB = Math.atan2(out.z - p.z, out.x - p.x);
+          const down = h > yr ? awayB : Math.atan2(-gz, -gx);   // the bearing down the slope ([karstv4] above the road: away from it, never out over the tarmac)
+          Qa.setFromAxisAngle(UP, -down); Qb.setFromAxisAngle(ZA, -(0.15 + Math.min(0.5, g * 0.35) + RP() * 0.2));
+          pineItems.push([p.x, h - 0.3, p.z, 0, 0.7 + RP() * 0.6, null, Qa.clone().multiply(Qb)]); np++;
+        }
+      }
+      stats.roadPines = np;
+      // [karstv5] the cliff faces along the road (the user: a flat terraced wall): small pines leaning out of them, ferns and
+      // shrubs in their joints and on their ledges, on the faces above the road and the falls below it (out of reach)
+      const face = [];
+      for (let s0 = road.sStart - 20; s0 < road.sFinish + 20; s0 += 4.5) {
+        if (tr.tags.some((g) => SKY.includes(g.tag) && s0 > g.s0 - 25 && s0 < g.s1 + 25)) continue;
+        for (const sd of [-1, 1]) {
+          const off = tr.val('rw', s0) + 8 + Math.pow(RP(), 1.2) * 60, p = road.pose(s0, sd * off), h = T.height(p.x, p.z), yr = tr.y(s0);
+          if (!(h > yr + 4 || h < yr - 6) || roadDist(p.x, p.z, 8) < 8 || overKeep(p.x, p.z)) continue;
+          const gx = T.height(p.x + 2, p.z) - T.height(p.x - 2, p.z), gz = T.height(p.x, p.z + 2) - T.height(p.x, p.z - 2), g = Math.hypot(gx, gz) / 4;
+          if (g < 1.0 || g > 4.5) continue;   // the faces
+          const down = Math.atan2(-gz, -gx), u = RP();
+          if (u < 0.22) { Qa.setFromAxisAngle(UP, -down); Qb.setFromAxisAngle(ZA, -(0.5 + RP() * 0.45)); pineItems.push([p.x, h - 0.4, p.z, 0, 0.4 + RP() * 0.4, null, Qa.clone().multiply(Qb)]); np++; }
+          else if (u < 0.75) face.push([p.x, h - 0.15, p.z, down, 1, 1.4 + RP() * 1.6, 0.5 + RP() * 0.6]);   // ferns hanging out of the joints
+          else face.push([p.x, h - 0.3, p.z, down, 0, 1.2 + RP() * 1.8, 0.3 + RP() * 0.4]);                    // shrubs on the ledges
+        }
+      }
+      stats.facePlants = face.length; stats.roadPines = np;
+      if (face.length) await clingPlants(level, A, face, { far: Math.round(380 * Math.min(1, LK + 0.1)) }).catch(() => 0);
+    }
+    // [karstv4] bamboo groves: in the hollows beside the road and along its lower half, and round the pavilion; only where the
+    // car cannot reach them (behind a barrier, up a cut bank or down a slope), a grove of 2-5 clumps 8-13 m tall
+    if (KARST_BAMBOO && T && T.height) {
+      // [karstv5] groves: in the hollows and gullies beside the road and at the foot of its cliffs, along the lower half of the
+      // road, at the approaches to the arch, round the pavilion. Never in reach without a collider: off the road by 7 m+, and
+      // a grove within 16 m of any leg gets a solid circle the size of its clumps' footprint
+      const RB = rng(7373), SKY = ['arch', 'gate', 'needle', 'spiral', 'viaduct', 'wrap', 'sky'], groves = [], yLow = Math.min(tr.y(road.sStart), tr.y(road.sFinish)) + 170;
+      const add = (x, z) => { const h = T.height(x, z); if (!(h > -1e5) || roadDist(x, z, 10.5) < 10.5 || overKeep(x, z)) return false; for (const g of groves) if (Math.hypot(g.x - x, g.z - z) < 7) return false; groves.push({ x, y: h, z }); return true; };
+      const gully = (x, z, h) => (T.height(x + 12, z) + T.height(x - 12, z) + T.height(x, z + 12) + T.height(x, z - 12)) / 4 - h;   // > 0: a hollow
+      const cliffFoot = (x, z, h) => { let m = 0; for (let k = 0; k < 6; k++) { const a = k * 1.047; m = Math.max(m, T.height(x + Math.cos(a) * 10, z + Math.sin(a) * 10) - h); } return m > 6; };
+      for (let s0 = road.sStart; s0 < road.sFinish; s0 += 8) {
+        if (tr.tags.some((g) => SKY.includes(g.tag) && s0 > g.s0 - 25 && s0 < g.s1 + 25)) continue;
+        const yr = tr.y(s0), low = yr < yLow;
+        for (const sd of [-1, 1]) {
+          const off = tr.val('rw', s0) + 9 + RB() * 24, p = road.pose(s0, sd * off), h = T.height(p.x, p.z);
+          const n = Math.hypot(T.height(p.x + 2, p.z) - T.height(p.x - 2, p.z), T.height(p.x, p.z + 2) - T.height(p.x, p.z - 2)) / 4; if (n > 0.9) continue;   // not on a face
+          const want = gully(p.x, p.z, h) > 0.8 ? 0.5 : cliffFoot(p.x, p.z, h) ? 0.4 : low ? 0.12 : 0.03;
+          if (RB() < want) add(p.x, p.z);
+        }
+      }
+      const arch = tags('arch')[0]; if (arch) for (let s0 = arch.s0 - 90; s0 < arch.s0 - 15; s0 += 9) for (const sd of [-1, 1]) if (RB() < 0.6) { const p = road.pose(s0, sd * (tr.val('rw', s0) + 8 + RB() * 14)); add(p.x, p.z); }   // the approach to the arch and the gate
+      if (stats.pavilion) { const [px, py, pz] = stats.pavilion; for (let k = 0; k < 12; k++) { const a = RB() * 6.283, d = 14 + RB() * 30, x = px + Math.cos(a) * d, z = pz + Math.sin(a) * d; if (Math.abs(T.height(x, z) - py) < 10) add(x, z); } }
+      // [karstv6] the verge plan's terraces: a grove against the wall at the back of every wide one, 20-40 m apart
+      for (const zn of terraces) for (let s0 = zn.s0 + 8; s0 < zn.s1 - 8; s0 += 20 + RB() * 20) { const bench = vergeBench(zn.side, s0), u = tr.val('rw', s0) + 1.8 + bench - 1.8; if (bench < 4 || u < 10.6) continue; const p = road.pose(s0, zn.side * u); add(p.x, p.z); }
+      for (const g of groves) if (roadDist(g.x, g.z, 18) < 18) level.solids.push({ x: g.x, z: g.z, r: 3.5, rigid: true });   // [hitbox] a grove near the road is solid (its clumps' footprint)
+      stats.bamboo = await karstBamboo(level, groves, { far: Math.round(560 * Math.min(1, LK + 0.1)) }).catch((e) => { console.warn('[karst] bamboo failed', e); return 0; });
+    }
+    stats.pines = karstPines(level, pineItems, mCanopy, { far: Math.round((LK < 0.9 ? 760 : 1100) * LK) });
+  }
+  // ---------------------------------------------------------------- [karstv5] the user's bamboo bridge and atlas forest
+  // the bridge: between two of the kept columns 25-70 m apart (gap between their faces), seen from the road (their middle
+  // 90-450 m off it), slung 20-35 m under the lower brow; the atlas forest: camphors on the gentle slopes and Chinese firs on
+  // the steeper ones, 18-260 m off the road (beyond the 3D trees), fern and undergrowth clumps along the cuttings
+  {
+    const cols = list.filter((q) => !q.far).map((q) => ({ x: q.x, z: q.z, r: R0 * q.sc * 1.05, top: q.y + H0 * q.ys }));
+    let best = null;
+    for (let i = 0; i < cols.length; i++) for (let j = i + 1; j < cols.length; j++) {
+      const A0 = cols[i], B0 = cols[j], d = Math.hypot(A0.x - B0.x, A0.z - B0.z), gap = d - A0.r - B0.r; if (gap < 25 || gap > 70) continue;
+      const mx = (A0.x + B0.x) / 2, mz = (A0.z + B0.z) / 2, rd = roadDist(mx, mz, 460); if (rd < 90 || rd >= 450) continue;
+      const score = rd + gap * 0.5; if (!best || score < best.score) best = { A0, B0, score };
+    }
+    if (best) {
+      const { A0, B0 } = best, ux = (B0.x - A0.x), uz = (B0.z - A0.z), L = Math.hypot(ux, uz), a = { x: A0.x + ux / L * A0.r * 0.92, z: A0.z + uz / L * A0.r * 0.92 }, bpt = { x: B0.x - ux / L * B0.r * 0.92, z: B0.z - uz / L * B0.r * 0.92 };
+      stats.bambooBridge = await karstBambooBridge(level, a, bpt, Math.min(A0.top, B0.top) - 26, {}).catch((e) => { console.warn('[karst] bamboo bridge failed', e); return null; });
+    }
+    if (T && T.height) {
+      const RF2 = rng(8282), SKY = ['arch', 'gate', 'needle', 'spiral', 'viaduct', 'wrap', 'sky'], trees = [], ferns = [];
+      for (let s0 = road.sStart - 20; s0 < road.sFinish + 20; s0 += 5) {
+        if (tr.tags.some((g) => SKY.includes(g.tag) && s0 > g.s0 - 20 && s0 < g.s1 + 20)) continue;
+        for (const sd of [-1, 1]) {
+          for (let k = 0; k < 3; k++) {   // the mid forest (past ~130 m the cards' crowns blur into blocks: the canopy and the terrain carry it)
+            const off = tr.val('rw', s0) + 26 + Math.pow(RF2(), 1.2) * 110, p = road.pose(s0, sd * off), h = T.height(p.x, p.z);
+            if (!(h > floor - 10) || roadDist(p.x, p.z, 16) < 16) continue;
+            const g = Math.hypot(T.height(p.x + 3, p.z) - T.height(p.x - 3, p.z), T.height(p.x, p.z + 3) - T.height(p.x, p.z - 3)) / 6; if (g > 1.1) continue;
+            const fir = g > 0.45 ? RF2() < 0.14 : RF2() < 0.04;   // [karstv6] camphors the most (the firs' cones read as Western spruce in number)
+            trees.push([p.x, h, p.z, (fir ? 2 : 0) + (RF2() < 0.5 ? 1 : 0), fir ? 14 + RF2() * 10 : 11 + RF2() * 7, RF2() * 6.283]);
+          }
+          if (RF2() < 0.55) {   // ferns on the cuttings and verges (beyond the shoulder, grounded on gentle-enough ground)
+            const off = tr.val('rw', s0) + 2.2 + RF2() * 6, p = road.pose(s0, sd * off), h = T.height(p.x, p.z), yr = tr.y(s0);
+            const g = Math.hypot(T.height(p.x + 1, p.z) - T.height(p.x - 1, p.z), T.height(p.x, p.z + 1) - T.height(p.x, p.z - 1)) / 2;
+            if (g < 0.9 && h > yr - 0.6 && road.railOpen && h < yr + 6) ferns.push([p.x, h - 0.08 - g * 0.25, p.z, Math.floor(RF2() * 4), 0.9 + RF2() * 1.1, RF2() * 6.283]);
+          }
+        }
+      }
+      // [karstv6] ferns and undergrowth over the terraces' flats (the user: "flat ledges ... with grass, shrubs and bamboo")
+      for (const zn of terraces) for (let s0 = zn.s0 + 4; s0 < zn.s1 - 4; s0 += 2.2) { const bench = vergeBench(zn.side, s0), rw = tr.val('rw', s0); if (bench < 2.5) continue;
+        for (let k = 0; k < 2; k++) { if (RF2() < 0.35) continue; const u = rw + 2.6 + RF2() * (bench - 0.6), p = road.pose(s0 + RF2() * 2, zn.side * u), h = T.height(p.x, p.z), yr = tr.y(s0);
+          if (Math.abs(h - yr) < 1.2) ferns.push([p.x, h - 0.08, p.z, Math.floor(RF2() * 4), 0.9 + RF2() * 1.5, RF2() * 6.283]); } }
+      stats.atlasForest = karstAtlasForest(level, { trees, ferns }, { farTrees: Math.round(600 * Math.min(1, LK + 0.1)), farFerns: 240 });
+    }
   }
   // ---------------------------------------------------------------- mist banks in the open air between the columns
   // [karstv2] banks at a few preferred heights (a low blanket on the floor, the middle layer through the columns, a broken
@@ -259,13 +427,18 @@ export async function dressKarst(level, A) {
     for (let k = 0, n = 0; k < 5000 && n < nBank; k++) {
       const p = spot(); if (!p) continue; const gap = gapAt(p.x, p.z) - 10; if (gap < 20) continue;   // (10 m: the banks sway on the wind)
       const u = RM(), y = u < 0.4 ? p.fl + 18 + RM() * 45 : u < 0.82 ? 236 + RM() * 70 : 360 + RM() * 60;
-      const r = Math.min(150, gap) * (0.6 + RM() * 0.45);
+      let r = Math.min(150, gap) * (0.6 + RM() * 0.45);
+      // [karstv3] a bank never reaches into a mountain's flank (the slope cut the card in a hard straight line): shrink it
+      // until the ground round its rim lies below it, or drop it
+      const hiAt = (rr) => { let m = -1e9; for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4, v = sideAt(p.x + Math.cos(a) * rr, p.z + Math.sin(a) * rr); if (v !== null && v > m) m = v; } return m; };
+      for (let t = 0; t < 3 && hiAt(r) > y - r * 0.35; t++) r *= 0.55; if (hiAt(r) > y - r * 0.35 || r < 18) continue;
       cards.push({ x: p.x, y, z: p.z, r, seed: RM(), flat: u < 0.4 ? 0.2 + RM() * 0.15 : 0.22 + RM() * 0.3, kind: 0, op: 0.7 + RM() * 0.5 }); n++;
     }
     for (let k = 0, n = 0; k < 4000 && n < nWisp; k++) {
-      const p = spot(); if (!p) continue; const gap = gapAt(p.x, p.z, 60); if (gap < 12) continue;
-      const r = Math.min(40, gap * 0.85) * (0.6 + RM() * 0.4), flat = 2.0 + RM() * 1.8;
-      cards.push({ x: p.x, y: p.fl + r * flat * (0.75 + RM() * 0.5), z: p.z, r, seed: RM(), flat, kind: 1, op: 0.45 + RM() * 0.35 }); n++;
+      const p = spot(); if (!p) continue; const gap = gapAt(p.x, p.z, 60); if (gap < 12 || roadDist(p.x, p.z, 160) < 160) continue;   // ([karstv5] not by the road: on the lower road, where the floor comes up to it, they stood as pale sheets beside it)
+      const r = Math.min(40, gap * 0.85) * (0.6 + RM() * 0.4), flat = 2.0 + RM() * 1.8, yw = p.fl + r * flat * (0.75 + RM() * 0.5);
+      { let m = -1e9; for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4, v = sideAt(p.x + Math.cos(a) * r, p.z + Math.sin(a) * r); if (v !== null && v > m) m = v; } if (m > p.fl + 25) continue; }   // [karstv3] not against a mountain's flank
+      cards.push({ x: p.x, y: yw, z: p.z, r, seed: RM(), flat, kind: 1, op: 0.45 + RM() * 0.35 }); n++;
     }
     // the collars: columns within sight of the road, standing clear of their neighbours (the card stands out toward the
     // camera by the column's widest radius; a neighbour inside the card's reach would cut it)
@@ -288,6 +461,7 @@ export async function dressKarst(level, A) {
       for (const y of [fl + 40 + RM() * 40, 250 + RM() * 50]) cards.push({ x: h.x, y, z: h.z, r: h.r * (1.1 + RM() * 0.4), seed: RM(), flat: 0.2 + RM() * 0.12, kind: 2, push: h.r * 0.8 + 4, op: 0.8 });
     }
     karstMist(level, cards, { opacity: 0.6 });
+    if (S) karstCloudSea(level, [S.ox, S.oz, S.ox + (S.w - 1) * S.cell, S.oz + (S.h - 1) * S.cell], floor + 40, { inset: 320, feather: 420 });   // [karstv5]
     stats.mist = cards.length; stats.mistKinds = [0, 1, 2].map((kd) => cards.filter((c) => c.kind === kd).length);
   }
   const NEAR = Math.round(480 * Math.min(1, LK + 0.1)); let tAcc = 1;

@@ -20,8 +20,11 @@ import { highlandRail, wallAt } from './maps_highland.js';
 import { hash, instProp } from './dress_kit.js';
 import { farMountains } from './far_scenery.js';
 import { cableGeo } from './dress_util.js';
-import { buildDonan, buildHerds } from './highland_life.js';   // [bgv2]
+import { buildDonan, buildHerds } from './highland_life.js';
+import { chainCompile } from '../run/atmos.js';   // [hlpolish]   // [bgv2]
 import { buildMoor } from './highland_moor.js';   // [bgv2]
+import { edgePosts } from './highland_edge.js';   // [hlpolish]
+import { sunShafts } from './highland_rays.js';   // [hlpolish]
 export { HIGHLAND_NATURE };
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -45,6 +48,16 @@ export async function dressHighland(level, A) {
   const lochY = tr.lochY ?? (def.biome.sea ? def.biome.sea.level : -1e9);
   const [stone, moss] = await Promise.all([A.texMaterial('hl_drystone', { repeat: 1 }), A.texMaterial('hl_mossstone', { repeat: 1 })]);
   stone.name = 'highland:drystone'; moss.name = 'highland:mossstone';
+  // [hlpolish] the dry stone up close: moss in patches and lichen in crusts over the photo texture (world-space noise, so no
+  // two metres of wall carry the same marks), on the dykes, the bridges and the cope
+  for (const m of [stone, moss]) chainCompile(m, (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      { vec3 q = vAtW * vec3(1.0, 1.6, 1.0);
+        float n1 = fract(sin(dot(floor(q * 1.7), vec3(12.99, 78.23, 37.71))) * 43758.55), n2 = fract(sin(dot(floor(q * 6.5), vec3(39.35, 11.13, 83.17))) * 24634.63);
+        float mossW = smoothstep(0.62, 0.9, n1 * 0.7 + n2 * 0.3), lich = step(0.86, n2) * (0.5 + 0.5 * n1);
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.55, 0.72, 0.38), mossW * 0.65);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.62, 0.5), lich * 0.45); }`);
+  }, 'hl-stone-moss');
   try { stats.bridges = buildBridges(level, moss, stone); } catch (e) { console.warn('[highland] bridges', e); }
   try { stats.dykes = buildDykes(level, stone); } catch (e) { console.warn('[highland] dykes', e); }
   try { stats.castle = await buildDonan(level, lochY); } catch (e) { console.warn('[highland] donan', e); }   // [bgv2] Eilean Donan (the user's scan); the procedural ruin if it fails
@@ -57,15 +70,25 @@ export async function dressHighland(level, A) {
   try { stats.moor = await buildMoor(level, lochY); } catch (e) { console.warn('[highland] moor', e); }   // [bgv2] heather / bracken / moor-grass cards from the user's atlas
   try { stats.groves = await buildGroves(level, A, lochY); } catch (e) { console.warn('[highland] groves', e); }
   try { stats.boulders = await buildBoulders(level, A, lochY); } catch (e) { console.warn('[highland] boulders', e); }
+  try { if (stats.castle && stats.castle.model && level._hlDonanRubble && level._hlDonanRubble.length) stats.castle.rocks = await instProp(level, A, 'boulder_a', level._hlDonanRubble, { chunk: 300, far: 2500, cast: false, tintAll: 0x7a7c76 }); } catch (e) { console.warn('[highland] donan rubble', e); }   // [hlpolish] rubble along the skirt's foot
   try { if (stats.castle && !stats.castle.model) stats.castle.rocks = await castleRocks(level, A, stats.castle, lochY); } catch (e) { console.warn('[highland] islet rocks', e); }
-  try { stats.ranges = !!farMountains(level, { foot: 320, peak: 1250, tree: 160, snow: 1e6, forest: 0x1f2618, forest2: 0x302a20, meadow: 0x3f3e29, rock: 0x4c4e50, rock2: 0x36383a, seed: 5.3, strata: 0, mottle: [0x3a2c2c, 0x2f3a22, 260],
-    fog: 1, rect: true, shore: Number.isFinite(lochY) ? { y: lochY, band: 5 } : null, mirror: Number.isFinite(lochY) ? { y: lochY } : null }); } catch (e) { console.warn('[highland] ranges', e); }   // [bgv2] the far shores in the map's own air (fog: 1), a wet line at the water
+  try { stats.ranges = !!farMountains(level, { foot: 75, peak: 1250, tree: 160, snow: 1e6, forest: 0x1c2416, forest2: 0x2c2620, meadow: 0x343623, rock: 0x4a4c4e, rock2: 0x323436, seed: 5.3, strata: 0, mottle: [0x34262a, 0x29331d, 260],
+    // [hlpolish2] layered like the card art: across the loch a LOW dark moor shore (foot 75 m, the first ~2 km), the big mountains
+    // behind it the horizon strip's (backdrop.js) and the 3D high ranges only further out; 320 m foothills read as tan dunes and a cone
+    // the middle shore across the loch as Highland hillside: ribbed with gullies (gully), heather / moor grass / rock
+    // and scree in patches (cover), the summits capped lower (no cone), bluer with distance (blue), a shingle beach and rocky
+    // points above the wet line (shore.beach)
+    gully: 45, cap: 0.72, spire: 10, footCap: 1.2, rise: [0.5, 0.85], cover: [0x2e2226, 0x2f3a1e, 0x4c4d4e], coverK: 0.85, blue: 0.85,
+    fog: 0.45,   // (their own colour through the low loch mist: at the full fog the near shore was all mist, a tan wash)
+    rect: true, rstep: 1.016, smooth: 1, shore: Number.isFinite(lochY) ? { y: lochY, band: 3, beach: 2.6 } : null, mirror: Number.isFinite(lochY) ? { y: lochY } : null }); } catch (e) { console.warn('[highland] ranges', e); }   // [bgv2] the far shores in the map's own air (fog: 1), a wet line at the water
   try { stats.fog = hillFog(level); } catch (e) { console.warn('[highland] hill fog', e); }
+  try { stats.shafts = sunShafts(level); } catch (e) { console.warn('[highland] sun shafts', e); }   // [hlpolish] light shafts through the cloud gaps (the card art)
   try { stats.signs = ukSigns(level); } catch (e) { console.warn('[highland] signs', e); }
   try { stats.lochans = lochans(level, lochY); } catch (e) { console.warn('[highland] lochans', e); }
   try { stats.pools = bogPools(level, lochY); } catch (e) { console.warn('[highland] pools', e); }
   try { stats.falls = waterfall(level, lochY); } catch (e) { console.warn('[highland] waterfall', e); }   // [artd] draws nothing now (see waterfall)
   try { stats.ladder = await ladderDress(level, A); } catch (e) { console.warn('[highland] ladder dressing', e); }
+  try { stats.edgePosts = edgePosts(level); } catch (e) { console.warn('[highland] edge posts', e); }   // [hlpolish]
   try { stats.poles = await telegraph(level, A); } catch (e) { console.warn('[highland] telegraph poles', e); }
   try { stats.grid = cattleGrid(level); } catch (e) { console.warn('[highland] cattle grid', e); }
   try { stats.edges = await crumbleEdges(level, A); } catch (e) { console.warn('[highland] road edges', e); }
@@ -95,7 +118,9 @@ function buildDykes(level, mat) {
     const side = sd ? 1 : -1, open = road.railOpen ? road.railOpen[sd] : null;
     let run = [];
     const flush = () => {
-      if (run.length >= 3) for (let a = 0; a < run.length - 1; a += 60) { len += wallRun(level, run.slice(a, Math.min(run.length, a + 61)), sd, side, B, cope, lochSide(run[0] * ds) && side > 0 ? DYKE.loch : DYKE.h); emit(); }
+      // [hlpolish] the chunks (one mesh each ~30 m, for culling) share the run's seed and running length, so the ragged top
+      // carries straight on across every join (it stepped at each one), and only the run's own two ends get an end
+      if (run.length >= 3) { let acc0 = 0; for (let a = 0; a < run.length - 1; a += 60) { const L = wallRun(level, run.slice(a, Math.min(run.length, a + 61)), sd, side, B, cope, lochSide(run[0] * ds) && side > 0 ? DYKE.loch : DYKE.h, run[0], acc0, a === 0, a + 61 >= run.length); acc0 += L; len += L; emit(); } }
       run = [];
     };
     for (let i = road.iMin ?? 0; i <= (road.iMax ?? road.n - 1); i++) {
@@ -106,7 +131,7 @@ function buildDykes(level, mat) {
   return { m: Math.round(len), meshes: nM };
 }
 // one wall along samples run[] on side sd; returns its length
-function wallRun(level, run, sd, side, B, cope, H) {
+function wallRun(level, run, sd, side, B, cope, H, seed0 = run[0], acc0 = 0, head = true, tail = true) {
   const tr = level.track, road = level.road, T = level.terrain, R = road.rails[sd], ds = tr.ds;
   // points every 0.5 m along the barrier line (the rail polyline), each with its outward normal and the ground under it
   const P = [];
@@ -123,10 +148,13 @@ function wallRun(level, run, sd, side, B, cope, H) {
     const yr = road.surface(p.x - p.nx * 0.05, p.z - p.nz * 0.05, p.s, {}).y;
     p.yIn = Math.min(yr, T.height(p.x, p.z)); p.yOut = T.height(p.x + p.nx * DYKE.base, p.z + p.nz * DYKE.base);
     const base = Math.max(yr, (T.height(p.x, p.z) + p.yOut) / 2);
-    const sw = (f) => { const a = acc / f, i0 = Math.floor(a), u = a - i0, e = u * u * (3 - 2 * u); return hash(i0 + sd * 977 + run[0]) * (1 - e) + hash(i0 + 1 + sd * 977 + run[0]) * e - 0.5; };
-    const wob = sw(9) * 0.22 + sw(2.3) * 0.08 + (hash(Math.floor(acc / 0.5) * 3.1 + sd) - 0.5) * 0.11;   // [highland2] the cope is the ragged top itself (the on-edge stone boxes read as battlements from the road: DYKE.cope off)   // the top line sags and rises over a few metres, uneven stone to stone
+    const ga = acc0 + acc, sw = (f) => { const a = ga / f, i0 = Math.floor(a), u = a - i0, e = u * u * (3 - 2 * u); return hash(i0 + sd * 977 + seed0) * (1 - e) + hash(i0 + 1 + sd * 977 + seed0) * e - 0.5; };
+    const wob = sw(9) * 0.22 + sw(2.3) * 0.08 + (hash(Math.floor(ga / 0.5) * 3.1 + sd) - 0.5) * 0.05;   // [highland2] the cope is the ragged top itself (the on-edge stone boxes read as battlements from the road: DYKE.cope off)   // the top line sags and rises over a few metres, uneven stone to stone
     p.top = base + H + wob;
   }
+  // [hlpolish] a finished end: the last metre and a half of a run steps down a little to a big end stone (a dyke's cheek end),
+  // instead of a sawn-off face at full height
+  const runL = acc; for (const p of P) { const e = Math.min(head ? p.u : 1e9, tail ? runL - p.u : 1e9); if (e < 1.5) p.top -= (1 - e / 1.5) * (p.top - Math.max(p.yIn, p.yOut)) * 0.22; }
   const bat = (DYKE.base - DYKE.top) / 2, U = 2.5;
   const lin = (p, d, y) => [p.x + p.nx * d, y, p.z + p.nz * d];
   const inner0 = P.map((p) => lin(p, 0, p.yIn - 0.4)), inner1 = P.map((p) => lin(p, bat, p.top));
@@ -138,7 +166,8 @@ function wallRun(level, run, sd, side, B, cope, H) {
   strip(B, topM, top1, u, P.map(() => 0.08), P.map(() => 0.16));
   strip(B, outer1, outer0, u, P.map((p) => p.top / U), P.map((p) => (p.yOut - 0.4) / U));
   // end faces
-  for (const k of [0, P.length - 1]) {
+  for (const k of [head ? 0 : -1, tail ? P.length - 1 : -1]) {
+    if (k < 0) continue;
     const p = P[k], b0 = B.pos.length / 3, dn = k ? 1 : -1, ring = [inner0[k], inner1[k], topM[k], top1[k], outer0[k]];
     for (const v of ring) { B.pos.push(...v); B.uv.push(((v[0] - p.x) * p.nx + (v[2] - p.z) * p.nz) / U, v[1] / U); }
     const tri = [[0, 1, 4], [1, 3, 4], [1, 2, 3]]; for (const [a, b, c] of tri) dn > 0 ? B.idx.push(b0 + a, b0 + b, b0 + c) : B.idx.push(b0 + a, b0 + c, b0 + b);
@@ -146,9 +175,9 @@ function wallRun(level, run, sd, side, B, cope, H) {
   // cope stones: slabs set on edge across the top, packed tight (three to each 0.5 m point), leaning a little
   for (let k = 0; k + 1 < P.length; k++) {
     const p = P[k], q = P[k + 1], yaw = Math.atan2(p.nx, p.nz);
-    for (let j = 0; j < 2; j++) {
-      const f = (j + 0.5) / 2, h = hash(k * 3.17 + j * 1.31 + sd * 7 + run[0]), x = p.x + (q.x - p.x) * f, z = p.z + (q.z - p.z) * f, top = p.top + (q.top - p.top) * f;
-      cope.push([x + p.nx * DYKE.base / 2, top + 0.06, z + p.nz * DYKE.base / 2, yaw, 0.17 + h * 0.08, 0.13 + hash(h * 91) * 0.09, DYKE.base * (0.62 + hash(h * 37) * 0.2), (hash(h * 53) - 0.5) * 0.35]);
+    for (let j = 0; j < 3; j++) {
+      const f = (j + 0.5) / 3, h = hash(k * 3.17 + j * 1.31 + sd * 7 + run[0]), x = p.x + (q.x - p.x) * f, z = p.z + (q.z - p.z) * f, top = p.top + (q.top - p.top) * f;
+      cope.push([x + p.nx * DYKE.base / 2, top + 0.0, z + p.nz * DYKE.base / 2, yaw, 0.2 + h * 0.08, 0.15 + hash(h * 91) * 0.05, DYKE.base * (0.72 + hash(h * 37) * 0.2), (hash(h * 53) - 0.5) * 0.16]);   // [hlpolish] packed tight (they overlap: no gaps), heights within 5 cm (taller odd ones read as battlements), a little lean
     }
   }
   return acc;
@@ -611,27 +640,79 @@ async function ladderDress(level, A) {
     const t = sd * (road.rw[Math.round(s / tr.ds)] + railOff + 0.55), p = road.pose(s, t, {}), q = tr.project(p.x, p.z, -1, {});
     if (q.d < tr.val('rw', q.s) + railOff + 0.4) continue;
     if (rnd() < 0.5) { const p2 = road.pose(s + (rnd() - 0.5) * 8, sd * (road.rw[Math.round(s / tr.ds)] + railOff + 3 + rnd() * 5), {}); rocks.push([p2.x, T.height(p2.x, p2.z) - 0.4, p2.z, rnd() * 6.283, 0.5 + rnd() * 1.2]); }
-    poles.push([p.x, T.height(p.x, p.z) - 0.2, p.z, rnd() * 6.283, 1]);
   }
   const keep = rocks.filter((r) => { const q = tr.project(r[0], r[2], -1, {}); return q.d > tr.val('rw', q.s) + railOff + 1.0 + r[4] * 0.6; });   // never over a rail line
   const nR = keep.length ? await instProp(level, A, 'boulder_b', keep, { chunk: 200, far: 900, cast: true, tintAll: 0x9a9c98 }) : 0;
-  const nP = poles.length ? await instProp(level, A, 'snow_pole', poles, { chunk: 160, far: 400, cast: false }) : 0;
-  return { rocks: nR, poles: nP };
+  return { rocks: nR };   // [hlpolish] no row of snow poles down the Ladder (it has guardrails): highland_edge.js places the posts by rule
 }
-// telegraph poles along the shore road, on the hill side 5.5 m off the tarmac (colliders: the verge is open), wires between
+// [hlpolish] a croft by the loch road near its end, and the only telegraph line on the map leading to it (the user saw poles
+// "along every single path"). The line comes in along the glen road from the end of the course (the hill side, ~5.5 m off
+// the tarmac), the poles 38-52 m apart, varied (height, a slight lean, the odd longer span), and a short pole by the
+// gable takes the service drop to the house. Poles and buildings collide.
 async function telegraph(level, A) {
   const tr = level.track, road = level.road, T = level.terrain, loch = (tr.tags || []).filter((g) => g.tag === 'loch'); if (!loch.length) return 0;
-  const s0 = loch[0].s0 + 40, s1 = Math.min(loch[loch.length - 1].s1, road.sFinish + 80), list = [], tops = [];
-  const info = A.propInfo && A.propInfo('utility_pole'), PH = info && info.size ? info.size[1] * 0.93 : 6.4;
-  for (let s = s0; s < s1; s += 46) {
-    const t = -(road.rw[Math.round(s / tr.ds)] + 5.5), p = road.pose(s, t, {}), q = tr.project(p.x, p.z, -1, {}); if (q.d < tr.val('rw', q.s) + 4.5) continue;
-    const y = T.height(p.x, p.z); list.push([p.x, y, p.z, tr.heading(s) + Math.PI / 2, 1]); tops.push(new THREE.Vector3(p.x, y + PH, p.z));
-    level.solids.push({ x: p.x, z: p.z, r: 0.18, rigid: true });
+  const lochY = tr.lochY ?? -1e9, n3 = new THREE.Vector3();
+  // the croft: flat ground on the hill side (left) 26-40 m off the road, in the last half of the loch shore
+  // (first along the loch shore, then anywhere in the glen below the Ladder: the first flat ground found)
+  const sA = loch[0].s0 + (loch[loch.length - 1].s1 - loch[0].s0) * 0.4, sB = Math.min(loch[loch.length - 1].s1, road.sFinish - 60), sG = road.sStart + (road.sFinish - road.sStart) * 0.45;
+  let home = null;
+  for (const [a, b] of [[sA, sB], [sG, sA]]) for (let s = a; s < b && !home; s += 6) for (const off of [-26, -30, -34, -40, 30, 36]) {
+    if (home) break;
+    const p = road.pose(s, Math.sign(off) * (tr.val('rw', s) + Math.abs(off)), {}), y = T.height(p.x, p.z); if (!(y > lochY + 3)) continue;
+    T.normal(p.x, p.z, n3, 7); if (n3.y < 0.95) continue;
+    if (tr.project(p.x, p.z, -1, {}).d < tr.val('rw', s) + Math.abs(off) - 3) continue;
+    home = { s, x: p.x, z: p.z, y, h: tr.heading(s) + (off > 0 ? Math.PI : 0), side: Math.sign(off) };
   }
-  const n = await instProp(level, A, 'utility_pole', list, { chunk: 240, far: 900, cast: true });
-  const spans = []; for (let k = 0; k + 1 < tops.length; k++) if (tops[k].distanceTo(tops[k + 1]) < 70) for (const dy of [0, -0.35]) spans.push([tops[k].clone().setY(tops[k].y + dy), tops[k + 1].clone().setY(tops[k + 1].y + dy)]);
-  if (spans.length) { const w = new THREE.Mesh(cableGeo(spans, { sag: 0.7, seg: 8, radius: 0.012 }), new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.6 })); w.name = 'highland:wires'; level.root.add(w); }
-  return n;
+  const out = { croft: null, poles: 0 };
+  if (home) out.croft = croft(level, home);
+  // the line: from the end of the course back along the road to the croft
+  const info = A.propInfo && A.propInfo('utility_pole'), PH = info && info.size ? info.size[1] * 0.93 : 6.4, list = [], tops = [];
+  const sEnd = Math.min(road.sFinish + 70, tr.length - 5, home ? home.s + 650 : 1e9), sStop = home ? home.s - 10 : sEnd - 300, pSide = home && home.side > 0 ? 1 : -1;
+  for (let s = sEnd; s > sStop; ) {
+    const t = pSide * (road.rw[Math.max(0, Math.min(road.rw.length - 1, Math.round(s / tr.ds)))] + 5.2 + hash(s) * 0.8), p = road.pose(s, t, {}), q = tr.project(p.x, p.z, -1, {});
+    if (q.d > tr.val('rw', q.s) + 4.2 && T.height(p.x, p.z) > lochY + 0.8) {
+      const y = T.height(p.x, p.z), sc = 0.92 + hash(s * 1.7) * 0.16;
+      list.push([p.x, y - 0.1, p.z, tr.heading(s) + Math.PI / 2 + (hash(s * 4.1) - 0.5) * 0.12, sc]); tops.push(new THREE.Vector3(p.x, y - 0.1 + PH * sc, p.z));
+      level.solids.push({ x: p.x, z: p.z, r: 0.18, rigid: true });
+    }
+    s -= 38 + hash(s * 0.31) * 14;
+  }
+  if (home && tops.length) {   // the service drop: a short pole at the gable, the wire from the last road pole to it
+    const g = { x: home.x + Math.sin(home.h) * 6.2, z: home.z + Math.cos(home.h) * 6.2 }, y = T.height(g.x, g.z);
+    list.push([g.x, y - 0.1, g.z, home.h, 0.72]); tops.push(new THREE.Vector3(g.x, y - 0.1 + PH * 0.72, g.z)); level.solids.push({ x: g.x, z: g.z, r: 0.18, rigid: true });
+  }
+  out.poles = list.length ? await instProp(level, A, 'utility_pole', list, { chunk: 240, far: 900, cast: true }) : 0;
+  const spans = []; for (let k = 0; k + 1 < tops.length; k++) if (tops[k].distanceTo(tops[k + 1]) < 75) for (const dy of (k + 2 === tops.length && home ? [0] : [0, -0.35])) spans.push([tops[k].clone().setY(tops[k].y + dy), tops[k + 1].clone().setY(tops[k + 1].y + dy)]);
+  if (spans.length) { const w = new THREE.Mesh(cableGeo(spans, { sag: 1.1, seg: 10, radius: 0.011 }), new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.6 })); w.name = 'highland:wires'; level.root.add(w); }
+  return out;
+}
+// a whitewashed croft house (slate roof, gable chimneys, door and windows) and a stone byre with a rusty tin roof
+function croft(level, c) {
+  const T = level.terrain, yaw = c.h, cs = Math.cos(yaw), sn = Math.sin(yaw);
+  const at = (lx, lz) => [c.x + lx * cs + lz * sn, c.z - lx * sn + lz * cs];
+  let y0 = 1e9; for (const [lx, lz] of [[-5.5, -3.2], [5.5, -3.2], [-5.5, 3.2], [5.5, 3.2], [13, -1], [13, 4]]) y0 = Math.min(y0, T.height(...at(lx, lz)));
+  y0 -= 0.3;
+  const white = new THREE.MeshStandardMaterial({ color: 0xd4d1c6, roughness: 0.92 }), slate = new THREE.MeshStandardMaterial({ color: 0x3b3f44, roughness: 0.7 }), dark = new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.35 });
+  const stone = new THREE.MeshStandardMaterial({ color: 0x75726b, roughness: 0.95 }), tin = new THREE.MeshStandardMaterial({ color: 0x7a4a2c, roughness: 0.8, metalness: 0.3 }), door = new THREE.MeshStandardMaterial({ color: 0x2f4a3a, roughness: 0.7 });
+  const W = 10, D = 5.6, H = 3.0, R = 2.2, box = (list, lx, ly, lz, w, h, d, rx = 0) => { const [x, z] = at(lx, lz); list.push([x, ly, z, w, h, d, yaw, rx]); };
+  const walls = [], roofs = [], holes = [], stones = [], tins = [], doors = [];
+  const top = y0 + 0.3 + H;
+  box(walls, 0, (y0 + top) / 2, 0, W, top - y0, D);
+  for (const gx of [-W / 2 + 0.35, W / 2 - 0.35]) box(walls, gx, top + R + 0.3, 0, 0.55, 1.4, 0.75);           // the chimney stacks on the gables
+  const pitch = Math.atan2(R, D / 2), rl = Math.hypot(R, D / 2) + 0.35;
+  for (const sd of [-1, 1]) box(roofs, 0, top + R / 2, sd * D / 4, W + 0.5, 0.14, rl, -sd * pitch);
+  for (const sd of [-1, 1]) { const [x, z] = at(sd * (W / 2), 0); walls.push([x, top + R / 2 - 0.15, z, 0.4, R, D * 0.55, yaw, 0]); }   // the gable ends up under the roof
+  for (const lx of [-3.1, 3.1]) box(holes, lx, top - 1.2, -D / 2 - 0.01, 1.0, 1.1, 0.06);
+  box(doors, 0, y0 + 0.3 + 1.0, -D / 2 - 0.01, 0.95, 2.0, 0.08);
+  box(stones, 12.5, y0 + 1.35, 1.5, 6.5, 2.7, 4.4); box(tins, 12.5, y0 + 2.75, 1.5, 7.0, 0.1, 4.9);              // the byre
+  const put = (list, mat, name) => { if (!list.length) return; const im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), mat, list.length), M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), S = new THREE.Vector3();
+    list.forEach((b, j) => { E.set(b[7] || 0, b[6], 0, 'YXZ'); Q.setFromEuler(E); M4.compose(V.set(b[0], b[1], b[2]), Q, S.set(b[3], b[4], b[5])); im.setMatrixAt(j, M4); });
+    im.castShadow = true; im.receiveShadow = true; im.name = name; level.root.add(im); };
+  put(walls, white, 'highland:croft'); put(roofs, slate, 'highland:croft-roof'); put(holes, dark, 'highland:croft-windows'); put(doors, door, 'highland:croft-door'); put(stones, stone, 'highland:byre'); put(tins, tin, 'highland:byre-roof');
+  { const [x, z] = at(0, 0); level.solids.push({ x, z, hx: W / 2 + 0.25, hz: D / 2 + 0.2, yaw }); }
+  { const [x, z] = at(12.5, 1.5); level.solids.push({ x, z, hx: 3.4, hz: 2.4, yaw }); }
+  level._hlCroft = { x: c.x, z: c.z, s: c.s };
+  return { s: Math.round(c.s - level.road.sStart) };
 }
 // a cattle grid across the road where the summit moor ends (steel rails over a dark pit, flush with the tarmac: visual
 // only) and a deer fence running off up and down the hill from it (posts within reach of the road are colliders)
@@ -666,7 +747,7 @@ function cattleGrid(level) {
 // alpha is a ragged noise mask, so the edge reads broken and nibbled by the verge rather than ruler-straight (visual only: the
 // band lies 1 cm over the road, the car's ground is unchanged). Not on the bridge decks. One mesh per ~120 m (culled).
 async function crumbleEdges(level, A) {
-  const tr = level.track, road = level.road, ds = tr.ds, set = await A.loadTexSet('verge', { repeat: [4, 0.17] });
+  const tr = level.track, road = level.road, ds = tr.ds, set = await A.loadTexSet('gravel_pale', { repeat: [5, 0.12] });   // [hlpolish] a worn, broken tarmac edge breaking into grey gravel (was red-brown earth: "weird dirt edges")
   const W = 512, H = 64, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), im = g.createImageData(W, H);
   const vn = (x, y, f) => Math.sin(x * f * 0.37 + Math.sin(y * f * 0.21) * 2.1) * 0.5 + Math.sin(x * f * 0.11 + y * f * 0.29 + 1.7) * 0.5;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
@@ -674,7 +755,7 @@ async function crumbleEdges(level, A) {
     const o = (y * W + x) * 4; im.data[o] = im.data[o + 1] = im.data[o + 2] = 255; im.data[o + 3] = e > 0.55 ? 255 : 0;
   }
   g.putImageData(im, 0, 0); const mask = new THREE.CanvasTexture(c); mask.wrapS = THREE.RepeatWrapping; mask.wrapT = THREE.ClampToEdgeWrapping;
-  const m = new THREE.MeshStandardMaterial({ map: set.map, normalMap: set.normalMap, alphaMap: mask, alphaTest: 0.5, roughness: 0.95, metalness: 0, color: 0xa39a8a, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const m = new THREE.MeshStandardMaterial({ map: set.map, normalMap: set.normalMap, alphaMap: mask, alphaTest: 0.5, roughness: 0.9, metalness: 0, color: 0x6f6d69, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   m.name = 'highland:edges';
   // uv: x along (alpha mask repeats every 12 m, the earth texture through uv2-free world scaling of the map below), y across
   const onBridge = (s) => (tr.tags || []).some((q) => q.tag === 'hump' && s > q.s0 - HB.wing && s < q.s1 + HB.wing);
@@ -683,7 +764,7 @@ async function crumbleEdges(level, A) {
     const pos = [], uv = [], idx = []; let k = 0;
     for (let i = i0; i <= Math.min((road.iMax ?? road.n - 1), i0 + 60); i++) {
       const s = i * ds, rw = road.rw[i];
-      for (const [t, v] of [[rw - 0.5, 0], [rw + 0.15, 1]]) { const p = road.pt(i, sd * t, 0.012, {}); pos.push(p.x, p.y, p.z); uv.push(s / 12, v); }
+      for (const [t, v] of [[rw - 0.32, 0], [rw + 0.1, 1]]) { const p = road.pt(i, sd * t, 0.012, {}); pos.push(p.x, p.y, p.z); uv.push(s / 12, v); }
       if (k++ && !onBridge(s) && !onBridge(s - ds)) { const b = (k - 2) * 2; sd > 0 ? idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2) : idx.push(b, b + 2, b + 1, b + 1, b + 2, b + 3); }
     }
     if (idx.length) { const gg = geo(pos, uv, idx, pos.map((_, j) => (j % 3 === 1 ? 1 : 0))); addMesh(level, gg, m, 'highland:edges', false); n++; }

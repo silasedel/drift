@@ -133,14 +133,16 @@ GROUND.sakura = { ...GROUND.valley, scree3: true, rockLo: 0.31, rockHi: 0.45,   
 GROUND.karst = { ...GROUND.valley, sets: ['karst_cliff', 'scree', 'grass', 'verge', 'gravel_pale', 'forest_floor'], scree3: true, rockLo: 0.27, rockHi: 0.5,   // [karstv2] a wider rock/scree blend (the cut banks' toe read as a saw-tooth of triangles)
   tint: [[0.7, 0.74, 0.68], [0.66, 0.7, 0.62], [0.6, 0.84, 0.46], [0.78, 0.84, 0.72], [0.86, 0.86, 0.84], [0.9, 1.0, 0.8]],
   varA: [0.9, 1.04, 0.72], varB: [0.76, 0.94, 0.7], shoulder: [1.6, 1.8], streak: 0.8, wet: 0.8, litter: 0.8, normal: 1.45, rockVar: true,   // [karstv2] deeper relief, tone drift / beds / seeps on the faces (the scanned rock)
-  shape: { band: 38, benchGrade: 0.45, benchShare: 0.36, banded: 0.55, warp: 40, tilt: 0.03, flute: 2.4, fluteGap: 11, gully: 9, steepLo: 0.45, steepHi: 1.0, rough: 0.5, ribs: [4, 38, 8, 1.4] },
+  // [karstv5] the faces were a flat terraced wall in horizontal bands (the user: 'generic flat unrealistic wall'): quartzite
+  // breaks along vertical joints, so no forced banding, few benches, deep vertical flutes and gullies, strong buttresses and crags
+  shape: { band: 24, benchGrade: 0.4, benchShare: 0.16, banded: 0.0, warp: 64, tilt: 0.03, flute: 5.0, fluteGap: 6.5, gully: 15, steepLo: 0.45, steepHi: 1.0, rough: 0.85, ribs: [9, 26, 6, 2.6] },
   water: { shallow: 0x2e5a50, deep: 0x0c2a26, bed: 0x3a3a34, foam: 0xdfe4e4, wall: 0x3a3c3a, flow: 0.4 } }; LAYERS.karst = LAYERS.valley; REAL_PAL.karst = REAL_PAL.valley;
 // [city2] night city: what little terrain still shows near the road at street level (inside corners, under the closures) is
 // plain cast concrete in the pads' tone, not the stained / cracked apron of the lot
 GROUND.city = { ...GROUND.lot, sets: ['concrete', 'concrete', 'concrete', 'concrete', 'concrete', 'concrete'], unique: 1, tint: [[0.62, 0.61, 0.6], [0.62, 0.61, 0.6], [0.66, 0.65, 0.63], [0.66, 0.65, 0.63], [0.66, 0.65, 0.63], [0.66, 0.65, 0.63]], wet: 0 };
 LAYERS.city = LAYERS.lot; REAL_PAL.city = REAL_PAL.lot;
 // [vine] Vineyard Hills: sun-dried late-summer turf, worked vineyard earth for the litter layer
-GROUND.vine = { ...GROUND.cota, sets: ['rock', 'scree', 'grass', 'verge', 'gravel_pale', 'vine_soil'], tint: [[1.08, 1.0, 0.9], [1.02, 0.96, 0.86], [1.06, 1.0, 0.6], [1.02, 0.95, 0.78], [0.98, 0.94, 0.86], [1.0, 0.95, 0.88]], varA: [1.12, 1.02, 0.72], varB: [0.9, 1.0, 0.8], rockLo: 0.56, rockHi: 0.72, shape: null };   // soft clay hills: no cliff bands
+GROUND.vine = { ...GROUND.cota, sets: ['rock', 'scree', 'grass', 'verge', 'gravel_pale', 'vine_soil'], tint: [[0.8, 0.75, 0.64], [0.84, 0.78, 0.66], [1.06, 1.0, 0.6], [1.02, 0.95, 0.78], [0.98, 0.94, 0.86], [1.0, 0.95, 0.88]], varA: [1.12, 1.02, 0.72], varB: [0.9, 1.0, 0.8], rockLo: 0.56, rockHi: 0.72, shape: null };   // soft clay hills: no cliff bands. [vine2] rock / scree a shade darker and browner (the cut outside the borgo sweeper read as a pale bare slab)
 LAYERS.vine = LAYERS.valley; REAL_PAL.vine = REAL_PAL.valley;
 GROUND.pg = GROUND.circuit; LAYERS.pg = LAYERS.valley; REAL_PAL.pg = REAL_PAL.valley;   // [pg] mown turf round the proving ground
 GROUND.harbor = GROUND.lot; LAYERS.harbor = LAYERS.lot; REAL_PAL.harbor = REAL_PAL.lot;
@@ -164,12 +166,13 @@ LAYERS.outback = LAYERS.redrock; REAL_PAL.outback = REAL_PAL.redrock;
 // scree below them, black peat in the wet hollows (the cover layer, where the tree mask is high: there are few trees, so it
 // lies in the boggy patches), a pale gravel shoulder
 GROUND.highland = { ...GROUND.valley,
-  sets: ['hl_rock', 'scree', 'hl_grass', 'hl_heather', 'verge', 'hl_peat'],
-  tile: [7, 3.2, 2.6, 2.8, 2.2, 3.0],
-  tint: [[0.92, 0.94, 0.96], [0.8, 0.8, 0.82], [0.9, 0.86, 0.8], [1.06, 0.98, 1.06], [0.82, 0.81, 0.8], [0.9, 0.86, 0.82]],
+  sets: ['hl_rock', 'scree', 'hl_grass', 'hl_heather', 'gravel_pale', 'hl_peat'],   // [hlpolish] shoulder: grey road gravel (the red-brown earth read as a dirt band along every edge)
+  tile: [7, 3.2, 2.6, 2.8, 1.6, 3.0],
+  tint: [[0.92, 0.94, 0.96], [0.8, 0.8, 0.82], [0.9, 0.86, 0.8], [1.06, 0.98, 1.06], [0.7, 0.7, 0.69], [0.9, 0.86, 0.82]],
   varA: [1.0, 0.96, 0.9], varB: [0.88, 0.88, 0.86], rockLo: 0.56, rockHi: 0.8, scree: 0.7, alt: 0.85, litter: 0.9, wet: 0.6, normal: 1.5, feather: true,   // [highland2] TG_FEATHER: feathered, slope-streaked patch edges
-  shoulder: [0.9, 1.1], water: undefined, mtnRamp: undefined,
-  shape: { band: 16, benchGrade: 0.7, benchShare: 0.42, banded: 0.4, warp: 34, tilt: 0.1, flute: 2.2, fluteGap: 10, gully: 9, steepLo: 0.5, steepHi: 0.95, rough: 0.8,
+  shoulder: [0.6, 1.6], water: undefined, mtnRamp: undefined,   // [hlpolish] a narrow gravel strip feathering out into the grass
+  shape: { band: 16, benchGrade: 0.7, benchShare: 0.42, banded: 0.08,   // [hlpolish2] banded 0.4 -> 0.08: the benches stepped every slope into terraces (stripes in the light)
+    warp: 34, tilt: 0.1, flute: 2.2, fluteGap: 10, gully: 9, steepLo: 0.5, steepHi: 0.95, rough: 0.8,
     ribs: [4, 40, 8, 1.4] } };   // [highland2] crags: rock bands and buttresses, gullies and scree on the steep faces (was smooth)
 LAYERS.highland = LAYERS.valley; REAL_PAL.highland = REAL_PAL.valley;
 

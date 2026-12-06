@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { frame, hash, boxesMesh, instProp } from './dress_kit.js';
 import { foliageMaterial } from './coast_rocks.js';
-import { Mesher, VINE_SEG, lodInstances, vineSegmentGeo2, cypressGeo2, oliveGeo2, leafMaterial, drapeMaterial, drapeLeaf, ROW_PITCH, oliveGeo3, archWallGeo, archOpeningGeo, withAtmos, endPostGeo, roseGeo } from './vine_geo.js';
+import { Mesher, VINE_SEG, lodInstances, vineSegmentGeo2, cypressGeo2, oliveGeo2, leafMaterial, drapeMaterial, drapeLeaf, ROW_PITCH, oliveGeo3, archWallGeo, archOpeningGeo, withAtmos, endPostGeo, roseGeo, rowGroundMaterial } from './vine_geo.js';
 import { VINE_BRIDGE } from './maps_vine.js';
 import { buildBridge, weatheredStone, riverMaterial, archRing, archSoffit, band, barkMaterial, block, tone } from './vine_bridge.js';   // [vine2]
 import { cableGeo } from './dress_util.js';
@@ -58,6 +58,7 @@ function kept(K, x, z, pad = 0) {
   for (const d of K.discs) if ((x - d.x) ** 2 + (z - d.z) ** 2 < (d.r + pad) ** 2) return d.kind;
   for (const s of K.strips) { const dx = x - s.x, dz = z - s.z, a = dx * Math.sin(s.h) + dz * Math.cos(s.h), b = -dx * Math.cos(s.h) + dz * Math.sin(s.h); if (Math.abs(a) < s.half + pad && Math.abs(b) < s.len) return s.kind; }
   for (const f of K.farms || []) if ((x - f.x) ** 2 + (z - f.z) ** 2 < (f.r + pad) ** 2) return 'farm';
+  if (K.trackCells && K.trackCells.has(Math.floor(x / 10) + ',' + Math.floor(z / 10))) return 'track';
   return null;
 }
 
@@ -67,9 +68,9 @@ export const VINE_NATURE = {
   forest: { base: 0.85, mask: 0.1, near: 0.0, farT: 620, minNy: 0.75, steepNy: 0.6 },
   avoid: (level, x, z) => { const K = keepOut(level); if (kept(K, x, z, 8)) return true; const p = parcelAt(x, z); if (p.kind === 'woods' && p.edge >= 3) return false;
     // [artd] the bosco: oak and scrub on the hillsides too steep to work (no vines or olives are planted there), in patches,
-    // so the steep valley walls read as wooded slopes and not as bare pale grass from the road
-    const T = level.terrain; if (!T || (level.natClearance && level.natClearance(x, z, 50) < 45)) return true; T.normal(x, z, _v, 6); if (_v.y > 0.92) return true;   // (well off the road: nothing new within reach)
-    const ok = Math.sin(x * 0.011 + Math.sin(z * 0.007) * 2.2) + Math.sin(z * 0.013 + x * 0.004) * 0.8 < -0.1; if (ok) level._artdSteep = (level._artdSteep || 0) + 1; return !ok; },
+    // so the steep valley walls read as wooded slopes and not as bare pale grass from the road ([vine2] threshold -0.1 -> 0.45: about 2/3 of the steep ground wooded; the sun-facing cut outside the borgo sweeper was a bare pale slab)
+    const T = level.terrain; if (!T || (level.natClearance && level.natClearance(x, z, 50) < 20)) return true;   /* [vine2] 45 -> 20 m: the cut faces beside the road (the borgo hill seen from its exit) get scrub and oaks too */ T.normal(x, z, _v, 6); if (_v.y > 0.92) return true;   // (well off the road: nothing new within reach)
+    const ok = Math.sin(x * 0.011 + Math.sin(z * 0.007) * 2.2) + Math.sin(z * 0.013 + x * 0.004) * 0.8 < 0.45; if (ok) level._artdSteep = (level._artdSteep || 0) + 1; return !ok; },
   keepOut: 6, lodK: 0.8, treeBudget: 300000,
   bush: { rate: 0.35, tints: [[0.62, 0.66, 0.4], [0.74, 0.7, 0.42], [0.55, 0.6, 0.38]], dry: 0.4, fern: 0 },
   grass: { tint: [0.9, 0.86, 0.5], dry: [1.16, 1.0, 0.6], vary: 0.2, verge: 1.6, field: 0.4, band: 26, kinds: [['tuft', 5], ['tall', 2.4], ['weed', 1.0], ['seed', 2.6]] },
@@ -158,6 +159,23 @@ export async function dressVine(level, A) {
       const e = hash(k * 2.1) < 0.5 ? -1 : 1, along = e * ((bridge.s1 - bridge.s0) / 2 + 2 + hash(k * 3.9) * 16), d = (hash(k * 1.3) < 0.5 ? -1 : 1) * (30 + hash(k * 6.1) * 400), q = P(sm + along, d), gy = H(q.x, q.z);
       if (hash(k * 8.8) < 0.55) trees.push([q.x, gy - 0.3, q.z, hash(k) * 6.28, 0.7 + hash(k * 2.7) * 0.5]); else bank.push([q.x, gy - 0.1, q.z, hash(k) * 6.28, 1 + hash(k * 4.6) * 1.2]);
     }
+    // [vine2] the ravine's banks ran dead straight to the water: boulders at the water's edge and spilled down the banks,
+    // in clusters, so the edge wanders (and a few half sunk in the shallows)
+    const rocks = [[], [], []];
+    for (let k = 0; k < 520; k++) {
+      const along = (hash(k * 2.3 + 0.7) - 0.5) * 2 * (B.len / 2 + 16), d = (hash(k * 1.7 + 0.3) < 0.5 ? -1 : 1) * (14 + Math.pow(hash(k * 4.9), 1.3) * 420), q0 = P(sm + along, d), gy = H(q0.x, q0.z);
+      if (gy < wy - 0.8 || gy > wy + (hash(k * 6.1) < 0.7 ? 1.6 : 6)) continue;
+      const n = 1 + Math.floor(hash(k * 3.9) * 4);
+      for (let j = 0; j < n; j++) { const x = q0.x + (hash(k * 7 + j) - 0.5) * 4, z = q0.z + (hash(k * 9 + j) - 0.5) * 4, g2 = H(x, z); rocks[(k + j) % 3].push([x, Math.max(g2, wy - 0.5) - 0.35, z, hash(k + j * 1.3) * 6.28, 0.35 + Math.pow(hash(k * 5.5 + j), 2) * 1.3]); }
+    }
+    // [vine2] the steep parts of the ravine's banks (40-50 deg, 4-13 m): scrub and small rocks on them, so they read as a
+    // stream bank grown over and not a cut
+    for (let k = 0; k < 900; k++) {
+      const along = (hash(k * 3.3 + 0.1) - 0.5) * 2 * (B.len / 2 + 40), d = (hash(k * 2.1 + 0.9) < 0.5 ? -1 : 1) * (13 + Math.pow(hash(k * 5.1), 1.2) * 330), q0 = P(sm + along, d), gy = H(q0.x, q0.z);
+      if (gy < wy + 0.2 || gy > wy + 16) continue; terrain.normal(q0.x, q0.z, _v, 2); if (_v.y > 0.82) continue;
+      if (hash(k * 7.9) < 0.72) bank.push([q0.x, gy - 0.15, q0.z, hash(k) * 6.28, 0.9 + hash(k * 4.3) * 1.3]); else rocks[k % 3].push([q0.x, gy - 0.3, q0.z, hash(k * 1.1) * 6.28, 0.3 + hash(k * 6.3) * 0.6]);
+    }
+    stats.bankRocks = (await instProp(level, A, 'boulder_a', rocks[0], { chunk: 200, far: 700 })) + (await instProp(level, A, 'boulder_b', rocks[1], { chunk: 200, far: 700 })) + (await instProp(level, A, 'boulder_c', rocks[2], { chunk: 200, far: 700 }));
     stats.riverBank = (await instProp(level, A, 'bush', bank, { chunk: 200, far: 700 })) + (await instProp(level, A, 'oak', trees, { chunk: 200, far: 900 }));
     stats.bridge = Math.round(sm);
   }
@@ -357,11 +375,34 @@ export async function dressVine(level, A) {
       farmSpots.push({ x: p.x, z: p.z, yaw: hash(k * 9.9 + side) * Math.PI, s, k });
     }
   }
+  // [vine2] hill farms: the big slopes seen from the road (the hill right of the borgo exit, the valley sides) were bare.
+  // A casale on a stone terrace part way up, 160-420 m out, with a cypress-lined track zig-zagging down (below)
+  for (let s = road.sStart, k = 500; s < road.sFinish; s += 190, k++) for (const side of [-1, 1]) {
+    if (hash(k * 2.3 + side) < 0.35 || farmSpots.filter((f) => f.hill).length >= 9) continue;
+    const p = P(s + (hash(k * 1.9) - 0.5) * 90, side * (E(s) + 160 + hash(k * 4.7 + side) * 260));
+    if (clr(p.x, p.z, 200) < 140 || kept(K, p.x, p.z, 40)) continue;
+    terrain.normal(p.x, p.z, _v, 14); if (_v.y < 0.88 || _v.y > 0.965) continue;
+    if (farmSpots.some((f) => Math.hypot(f.x - p.x, f.z - p.z) < 160)) continue;
+    farmSpots.push({ x: p.x, z: p.z, yaw: Math.atan2(_v.x, _v.z) + Math.PI / 2, s, k, hill: true, fall: [_v.x, _v.z] });   // the long side along the contour
+  }
+  K.trackCells = new Set();   // [vine2] the hill tracks' ground (10 m cells): no vine rows or olives across them
+  for (const f of farmSpots) if (f.hill) {
+    let x = f.x, z = f.z; const path = [[x, z]];
+    for (let leg = 0; leg < 6; leg++) {
+      terrain.normal(x, z, _v, 10); const fl = Math.hypot(_v.x, _v.z) || 1, dx = _v.x / fl, dz = _v.z / fl, a = (leg % 2 ? 1 : -1) * 0.95, c = Math.cos(a), sn = Math.sin(a);
+      const ux = dx * c - dz * sn, uz = dx * sn + dz * c, L = 24 + hash(f.k * 3 + leg) * 14;
+      let ok = true; for (let t = 4; t <= L; t += 4) { const px = x + ux * t, pz = z + uz * t; if (clr(px, pz, 60) < 40 || kept(K, px, pz, 2)) { ok = false; break; } path.push([px, pz]); }
+      if (!ok) break; x = path[path.length - 1][0]; z = path[path.length - 1][1];
+    }
+    f.path = path;
+    for (const [px, pz] of path) K.trackCells.add(Math.floor(px / 10) + ',' + Math.floor(pz / 10));
+  }
   // the estate: the nearest good spot to the start straight gets the cellar barrels out front
   const estate = farmSpots.reduce((b, f) => (!b || Math.abs(f.s - road.sStart - 250) < Math.abs(b.s - road.sStart - 250) ? f : b), null);
   const barrels = [];
   for (const f of farmSpots) {
-    const { x, z, yaw } = f, gy = H(x, z) - 0.3, w = 15 + hash(f.k) * 6, d = 9.5 + hash(f.k + 1) * 2, h = 7 + hash(f.k + 2) * 2.5, stone = hash(f.k + 3) < 0.55;
+    const { x, z, yaw } = f, gy = H(x, z) + (f.hill ? 0.6 : -0.3), w = 15 + hash(f.k) * 6, d = 9.5 + hash(f.k + 1) * 2, h = 7 + hash(f.k + 2) * 2.5, stone = hash(f.k + 3) < 0.55;
+    if (f.hill) walls.box(x, z, gy - 10, gy - 0.25, w + 12, d + 9, yaw, 2.2, [0.86, 0.8, 0.7], true);   // [vine2] the terrace the hill farm stands on (a dry-stone platform cut into the slope)
     const M = stone ? walls : plaster, col = stone ? [0.95, 0.9, 0.82] : [[1.0, 0.84, 0.62], [0.98, 0.8, 0.64], [1.0, 0.9, 0.72]][f.k % 3];
     M.box(x, z, gy - 2.5, gy + h, w, d, yaw, stone ? 2.2 : 3, col, false);
     M.box(x, z, gy - 2.5, gy + 0.8, w + 0.14, d + 0.14, yaw, stone ? 2.2 : 3, [col[0] * 0.72, col[1] * 0.7, col[2] * 0.68], true, gy - 0.3);   // [artd] a darker plinth
@@ -404,11 +445,15 @@ export async function dressVine(level, A) {
   }
 
   // ================================================================ vines, olives, cypresses
-  const leafTex = await loadTex('vine_leaf2_col.png', true), leafN = await loadTex('vine_leaf2_nrm.jpg', false), cypTex = await loadTex('vine_cypress2_col.png', true), cypN = await loadTex('vine_cypress2_nrm.jpg', false), olTex = await loadTex('vine_olive_col.png', true), olN = await loadTex('vine_olive_nrm.jpg', false);
+  const leafTex = await loadTex('vine_leaf3_col.webp', true), leafN = await loadTex('vine_leaf3_nrm.jpg', false),   // [vine2] the user's ChatGPT grapevine sheet packed into the canopy band (dev/vine_atlas.py)
+     cypTex = await loadTex('vine_cypress2_col.png', true), cypN = await loadTex('vine_cypress2_nrm.jpg', false), olTex = await loadTex('vine_olive_col.png', true), olN = await loadTex('vine_olive_nrm.jpg', false);
   const sunW = (level.def.env && level.def.env.sunDir) || new THREE.Vector3(0, 1, 0), sunC = (level.def.env && level.def.env.sunColor) || 0xffc890;
-  const vineMat = leafMaterial(leafTex, leafN, { color: 0xd4d8b4, sunDir: sunW, sunColor: sunC, transl: 0.6, shiftV: 0.457 }); vineMat.name = 'vine:canopy';
-  const groundMat = drapeMaterial(terrain, { map: leafTex, color: 0xe2dccc }, 0.04); groundMat.name = 'vine:rows-ground';
-  const vineItems = [], oliveItems = [], cypItems = [], bales = [], rowEnds = [];
+  const vNearR = (80 + 25 * q) * ((level.q && level.q.lodK) || 1), vFade = [vNearR * 0.45, vNearR * 0.75];   // [vine2] the near canopy dithers out over this band, the far slab in
+  const vineMat = leafMaterial(leafTex, leafN, { color: 0xeeeedc, sunDir: sunW, sunColor: sunC, transl: 0.6, shiftV: 0.452, fade: [vFade[0], vFade[1], -1] });   // [vine2] shiftV 0.457 -> 0.452: the canopy's bottom vertices sit at v 0.457 and were left unshifted while the ones above them moved, smearing the lower band into horizontal streaks vineMat.name = 'vine:canopy';
+  const [soilT, grassT, dryT] = await Promise.all(['vine_soil', 'grass', 'grass_dry'].map((n) => A.loadTexSet(n).catch(() => null)));
+  for (const T of [soilT, grassT, dryT]) if (T) T.map.wrapS = T.map.wrapT = THREE.RepeatWrapping;
+  const groundMat = soilT && grassT && dryT ? rowGroundMaterial(terrain, soilT, grassT, dryT, 0.033, 0.279) : drapeMaterial(terrain, { map: leafTex, color: 0xe2dccc }, 0.04); groundMat.name = 'vine:rows-ground';   // [vine2] real soil and grass, not the atlas's painted stripes
+  const vineItems = [], oliveItems = [], cypItems = [], bales = [], rowEnds = [], hedge = [], fieldPlow = new Mesher(), fieldStub = new Mesher();   // [vine2] fields and hedgerows
   const reach = 520 * Math.min(1.15, 0.7 + 0.35 * q), rowGap = ROW_PITCH, col = new THREE.Color();
   const bb = { x0: 1e9, z0: 1e9, x1: -1e9, z1: -1e9 }; for (let s = road.sStart - 200; s < road.sFinish + 200; s += 20) { const p = P(s, 0); bb.x0 = Math.min(bb.x0, p.x); bb.x1 = Math.max(bb.x1, p.x); bb.z0 = Math.min(bb.z0, p.z); bb.z1 = Math.max(bb.z1, p.z); }
   const i0 = Math.floor((bb.x0 - reach) / CELL), i1 = Math.floor((bb.x1 + reach) / CELL), j0 = Math.floor((bb.z0 - reach) / CELL), j1 = Math.floor((bb.z1 + reach) / CELL);
@@ -421,6 +466,20 @@ export async function dressVine(level, A) {
         if (pc.i !== i || pc.j !== j || pc.edge < 5 || !okAt(x, z, railOff + 8)) continue; terrain.normal(x, z, _v, 3); if (_v.y < 0.9) continue;
         bales.push({ x, y: H(x, z) + 0.66, z, yaw: a0 + (hash(k * 1.7) - 0.5) * 0.6, sc: 0.9 + hash(k * 2.9) * 0.2, v: 0 }); }
     }
+    if (kind === 'field' && clr(cc[0], cc[1], reach + 200) < reach + 60) {
+      // [vine2] the open fields were the bare terrain: plowed earth or stubble laid over each (draped, one mesh per kind),
+      // meadow left as the turf, and a hedgerow of scrub along the border of most
+      const ft = hash(i * 5.7 + j * 3.1), FM = ft < 0.42 ? fieldPlow : ft < 0.8 ? fieldStub : null, st = 7;
+      const ins = (x, z) => { const pc = parcelAt(x, z); return pc.i === i && pc.j === j && pc.edge > 2.5 && okAt(x, z, railOff + 10); };
+      if (FM) { const tn = 0.85 + 0.25 * hash(i * 9.1 + j), tc = [tn, tn * (0.95 + 0.06 * hash(i + j * 5)), tn * (0.88 + 0.1 * hash(i * 3 + j))];
+        for (let a = -CELL; a < CELL; a += st) for (let b = -CELL; b < CELL; b += st) { const x0 = cc[0] + a, z0 = cc[1] + b;
+          if (ins(x0, z0) && ins(x0 + st, z0) && ins(x0 + st, z0 + st) && ins(x0, z0 + st)) FM.quad([x0, 0, z0 + st], [x0 + st, 0, z0 + st], [x0 + st, 0, z0], [x0, 0, z0], [[x0 / 4, (z0 + st) / 4], [(x0 + st) / 4, (z0 + st) / 4], [(x0 + st) / 4, z0 / 4], [x0 / 4, z0 / 4]], tc, [0, 1, 0]); } }
+      if (hash(i * 2.9 + j * 7.7) < 0.6) for (let a = -CELL; a < CELL; a += 8) for (let b = -CELL; b < CELL; b += 8) {
+        const x = cc[0] + a + (hash(a + b * 3 + i) - 0.5) * 3, z = cc[1] + b + (hash(a * 7 + b + j) - 0.5) * 3, pc = parcelAt(x, z);
+        if (pc.i !== i || pc.j !== j || pc.edge > 2.2 || !okAt(x, z, railOff + 12)) continue;
+        hedge.push([x, H(x, z) - 0.1, z, hash(x + z) * 6.28, 1.1 + hash(x * 0.3 + z) * 0.9]);
+      }
+    }
     if (kind !== 'vines' && kind !== 'olives') continue;
     if (clr(cc[0], cc[1], reach + 200) > reach + 90) continue;
     terrain.normal(cc[0], cc[1], _v, 20); const fall = Math.hypot(_v.x, _v.z) > 0.03 ? Math.atan2(_v.z, _v.x) : hash(i * 7 + j) * Math.PI;
@@ -429,7 +488,7 @@ export async function dressVine(level, A) {
     const ang = fall + (hash(i * 1.9 + j * 2.7) < 0.25 && Math.hypot(_v.x, _v.z) < 0.12 ? Math.PI / 2 : 0), ux = Math.cos(ang), uz = Math.sin(ang), vx = -uz, vz = ux;
     const tint = col.setRGB(0.92 + hash(i + j * 3) * 0.16, 0.95 + hash(i * 2 + j) * 0.1, 0.86 + hash(i * 5 + j) * 0.14).clone();
     if (kind === 'vines') {
-      const okSeg = (x, z) => { const pc = parcelAt(x, z); if (pc.i !== i || pc.j !== j || pc.edge < 3.5 || !okAt(x, z, railOff + 5)) return false; terrain.normal(x, z, _v, 4); return _v.y >= 0.935; };
+      const okSeg = (x, z) => { const pc = parcelAt(x, z); if (pc.i !== i || pc.j !== j || pc.edge < 3.5 || !okAt(x, z, railOff + 5)) return false; terrain.normal(x, z, _v, 4); return _v.y >= (clr(x, z, 70) > 60 ? 0.86 : 0.935); };   // [vine2] 0.86 past 60 m: the hillsides are planted too
       let rowSegs = [];
       const seg = (x, z, len) => {
         const h1 = H(x - ux * len / 2, z - uz * len / 2), h2 = H(x + ux * len / 2, z + uz * len / 2), hc = H(x, z);
@@ -439,10 +498,11 @@ export async function dressVine(level, A) {
         const m = new THREE.Matrix4().makeBasis(X.clone().multiplyScalar(len / VINE_SEG), Y, Z).setPosition(x, Math.min(hc, (h1 + h2) / 2) - 0.03, z);
         vineItems.push({ x, y: hc, z, m, v: 0, col: tint });
       };
-      // [vine2] the row's ends: a stouter end post leaning out on its anchor wire at each, roses on some (see rowEnds below)
+      // [vine2] the row's ends: a stouter end post leaning out on its anchor wire at each (see rowEnds below)
       const flushRow = (bb) => {
         if (rowSegs.length) { rowSegs.sort((p, q) => p[0] - q[0]); const runs = [[...rowSegs[0]]]; for (const r of rowSegs.slice(1)) { const L = runs[runs.length - 1]; if (r[0] - L[1] < 0.6) { L[1] = Math.max(L[1], r[1]); L.push(r[2]); } else runs.push([...r]); }
-          for (const R of runs) if (R[1] - R[0] < 13) for (const k of R.slice(2)) vineItems[k].dead = true;   // [vine2] stubs of one or two segments read as clipped hedge boxes: a row is 13 m or none
+          for (const R of runs) if (R[1] - R[0] < 13) for (const k of R.slice(2)) vineItems[k].dead = true;
+          else { const first = vineItems[R[2]], last = vineItems[R[R.length - 1]]; last.v = 1; first.v = 1; const e = first.m.elements; for (const j of [0, 1, 2, 8, 9, 10]) e[j] = -e[j]; }   // [vine2] tapered ends   // [vine2] stubs of one or two segments read as clipped hedge boxes: a row is 13 m or none
           for (const [a0, a1] of runs) if (a1 - a0 >= 13) for (const [ae, d] of [[a0, -1], [a1, 1]]) rowEnds.push({ x: cc[0] + ux * ae + vx * bb, z: cc[1] + uz * ae + vz * bb, ox: ux * d, oz: uz * d, k: rowEnds.length }); }
         rowSegs = []; };
       let lastB = -CELL;
@@ -461,11 +521,18 @@ export async function dressVine(level, A) {
       for (let b = -CELL; b <= CELL; b += sp) for (let a = -CELL; a <= CELL; a += sp) {
         const x = cc[0] + ux * a + vx * b + (hash(a * 3 + b) - 0.5) * 1.6, z = cc[1] + uz * a + vz * b + (hash(a + b * 5) - 0.5) * 1.6, pc = parcelAt(x, z);
         if (pc.i !== i || pc.j !== j || pc.edge < 4 || !okAt(x, z, railOff + 6)) continue;
-        terrain.normal(x, z, _v, 4); if (_v.y < 0.88) continue;
+        terrain.normal(x, z, _v, 4); if (_v.y < (clr(x, z, 70) > 60 ? 0.8 : 0.88)) continue;   // [vine2] olive terraces on the steeper slopes away from the road
         const sc = 0.75 + hash(x * 0.3 + z) * 0.45;
         oliveItems.push({ x, y: H(x, z) - 0.05, z, yaw: hash(x + z * 0.7) * 6.28, sc, v: Math.floor(hash(x * 1.7 + z) * 3) });
       }
     }
+  }
+  { // [vine2] the fields' plowed earth and stubble (two draped meshes) and the hedgerows
+    const mk = (M, T, color, name) => { if (!M.i.length || !T) return; const mt = drapeMaterial(terrain, { map: T.map, color, vertexColors: true, roughness: 1, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }, 0.05);
+      const m = new THREE.Mesh(M.geometry(), mt); m.receiveShadow = true; m.frustumCulled = false; m.name = name; level.root.add(m); };
+    mk(fieldPlow, soilT, 0xd8c4ac, 'vine:fields-plowed'); mk(fieldStub, dryT, 0xf0dca8, 'vine:fields-stubble');
+    stats.fields = (fieldPlow.i.length + fieldStub.i.length) / 6;
+    stats.hedge = await instProp(level, A, 'bush', hedge, { chunk: 260, far: 900 });
   }
   stats.borgoSlope = (K.borgoSlope || []).length;
   for (const b of K.borgoSlope || []) {   // [artd] the borgo's hillside (see above)
@@ -475,6 +542,10 @@ export async function dressVine(level, A) {
   const cyp = (x, z, hgt, v) => cypItems.push({ x, y: H(x, z) - 0.15, z, yaw: hash(x + z) * 6.28, sc: hgt, v: v ?? Math.floor(hash(x * 3.1 + z) * 4) });
   const avenue = []; for (const t of (tr.tags || []).filter((t) => t.tag === 'cypress')) { const l = avenue[avenue.length - 1]; if (l && t.s0 - l.s1 < 1) l.s1 = t.s1; else avenue.push({ s0: t.s0, s1: t.s1 }); }   // [vine2] the avenue is three sweepers now: one run of trees
   for (const g of avenue) for (let s = g.s0 - 60; s <= g.s1 + 30; s += 9) for (const e of [-1, 1]) { const p = P(s, e * (E(s) + 3.2)); if (!kept(K, p.x, p.z)) cyp(p.x, p.z, 15 + hash(s * 0.31 + e) * 4); }
+  for (const f of farmSpots) if (f.hill) {   // [vine2] the zig-zag track down from a hill farm, cypresses both sides
+    const path = f.path || [];
+    for (let k = 2; k < path.length; k += 2) { const [x0, z0] = path[k - 1], [x1, z1] = path[k], L = Math.hypot(x1 - x0, z1 - z0) || 1, nx = -(z1 - z0) / L, nz = (x1 - x0) / L; for (const e of [-1, 1]) if (hash(k * 1.7 + e + f.k) < 0.85) cyp(x1 + nx * e * 3.4, z1 + nz * e * 3.4, 11 + hash(k + f.k * 2 + e) * 5); }
+  }
   for (const f of farmSpots) for (let k = 0; k < 6; k++) { const a = f.yaw + k * 0.5 + 2.2, r = 14 + k * 8.5, x = f.x + Math.cos(a) * r, z = f.z + Math.sin(a) * r; if (okAt(x, z, railOff + 4)) cyp(x, z, 13 + hash(k + f.k) * 5); }
   for (const b of K.borgoSlope || []) if (b.kind === 'cyp') for (let j = 0; j < 1 + Math.floor(hash(b.x) * 3); j++) cyp(b.x + Math.cos(b.a + 1.6) * j * 3.2, b.z + Math.sin(b.a + 1.6) * j * 3.2, 11 + hash(b.z + j) * 6);   // [artd]
   for (let k = 0; k < 46; k++) {
@@ -485,27 +556,31 @@ export async function dressVine(level, A) {
   const cypMat = foliageMaterial(0x26321c, { spray: 2.6 }), barkMat = barkMaterial(0x5a4a3c), oliveMat = foliageMaterial(0x5a6450, { spray: 2.4 }), oliveBark = barkMaterial(0x7a7062);
   const cypCard = leafMaterial(cypTex, cypN, { color: 0x8a9a74, sunDir: sunW, sunColor: sunC, transl: 0.45, alphaTest: 0.34, rough: 0.72 }), olCard = leafMaterial(olTex, olN, { color: 0xb8c4a8, sunDir: sunW, sunColor: sunC, transl: 0.4, alphaTest: 0.4, rough: 0.7 });
   cypMat.name = 'vine:cypress'; oliveMat.name = 'vine:olive'; withAtmos(cypMat); withAtmos(oliveMat);   // [vine2] coast_rocks' foliage material sets its own hook: fog it like everything else
-  const vn = vineSegmentGeo2(false), vf = vineSegmentGeo2(true);
+  const vn = vineSegmentGeo2(false), vt = vineSegmentGeo2(false, true), vf = vineSegmentGeo2(true);
   // [tells] the far rows' canopy keeps its height over the ground vertex by vertex (drapeLeaf), as their soil strip does: the
   // rows follow the hill in one line instead of 6 m chords stepping at every change of slope (?novinedrape: the old far rows)
-  const vineFar = typeof location !== "undefined" && /[?&]novinedrape\b/.test(location.search) ? vineMat : drapeLeaf(leafMaterial(leafTex, leafN, { color: 0xd4d8b4, sunDir: sunW, sunColor: sunC, transl: 0.6, shiftV: 0.457 }), terrain, 0); vineFar.name = 'vine:canopy-far';
+  const vineFar = typeof location !== "undefined" && /[?&]novinedrape\b/.test(location.search) ? vineMat : drapeLeaf(leafMaterial(leafTex, leafN, { color: 0xeeeedc, sunDir: sunW, sunColor: sunC, transl: 0.6, shiftV: 0.452 }), terrain, 0); vineFar.name = 'vine:canopy-far';
   const groundFar = vineFar === vineMat ? groundMat : drapeMaterial(terrain, { map: leafTex, color: 0xe2dccc, vertexColors: true }, 0.04); groundFar.name = 'vine:rows-ground-far';   // [tells] the far strips' canopy band (vertex colours)
-  const vSeg = [{ near: [{ geometry: vn.canopy, material: vineMat }, { geometry: vn.ground, material: groundMat }], far: [{ geometry: vf.canopy, material: vineFar }, { geometry: vf.ground, material: groundFar }] }];
+  // [vine2] near chunks draw the volumetric canopy (fading out with distance) over the far slab (fading in), so the swap to
+  // the far chunks' slab at the chunk boundary shows nothing new; variant 1: a run's end segment, tapering to the end post
+  const vineFarIn = drapeLeaf(leafMaterial(leafTex, leafN, { color: 0xeeeedc, sunDir: sunW, sunColor: sunC, transl: 0.6, shiftV: 0.452, fade: [vFade[0], vFade[1], 1] }), terrain, 0); vineFarIn.name = 'vine:canopy-far-in';
+  const vFarParts = [{ geometry: vf.canopy, material: vineFar }, { geometry: vf.ground, material: groundFar }];
+  const vSeg = [vn, vt].map((g) => ({ near: [{ geometry: g.canopy, material: vineMat }, { geometry: vf.canopy, material: vineFarIn }, { geometry: g.ground, material: groundMat }], far: vFarParts }));
   const cypV = [0, 1, 2, 3].map((k) => { const n = cypressGeo2(k + 1, false), f = cypressGeo2(k + 1, true); return { near: [{ geometry: n.core, material: cypMat }, { geometry: n.cards, material: cypCard }, { geometry: n.trunk, material: barkMat }], far: [{ geometry: f.core, material: cypMat }, { geometry: f.cards, material: cypCard }] }; });
   const olV = [0, 1, 2].map((k) => { const n = oliveGeo3(k + 1, false), f = oliveGeo3(k + 1, true); return { near: [{ geometry: n.crown, material: oliveMat }, { geometry: n.cards, material: olCard }, { geometry: n.trunk, material: oliveBark }], far: [{ geometry: f.crown, material: oliveMat }, { geometry: f.cards, material: olCard }] }; });
-  { const live = vineItems.filter((v) => !v.dead); stats.vineStubs = vineItems.length - live.length; vineItems.length = 0; vineItems.push(...live); }
+  { const live = vineItems.filter((v) => !v.dead); stats.vineStubs = vineItems.length - live.length; vineItems.length = 0; for (const v of live) vineItems.push(v);   /* (no spread: 150k+ arguments overflow the stack) */ }
   stats.vines = lodInstances(level, 'vines', vineItems, vSeg, { chunk: 100, near: 80 + 25 * q, far: reach + 300, castNear: true, castFar: false });
-  { // [vine2] row ends: end posts on all, roses on about a third (only within sight of the road: they are small)
+  { // [vine2] row ends: an end post on every one (the canopy tapers to it: vineSegmentGeo2 taper)
     const posts = [], roses = [], fTex = await loadTex('vine_flowers2_col.png', true), bloomM = leafMaterial(fTex, null, { sunDir: sunW, sunColor: sunC, transl: 0.5, alphaTest: 0.45, vtx: false, color: 0xffd6d6 });
     for (const e of rowEnds) {
       const x = e.x + e.ox * 0.25, z = e.z + e.oz * 0.25, yaw = Math.atan2(-e.oz, e.ox);
       posts.push({ x, y: H(x, z), z, yaw, sc: 0.95 + 0.1 * hash(e.k * 1.3), v: 0 });
-      if (hash(e.k * 2.71) < 0.34 && clr(x, z, 160) < 150) { const rx = x + e.ox * 0.7 + e.oz * 0.5, rz = z + e.oz * 0.7 - e.ox * 0.5; roses.push({ x: rx, y: H(rx, rz) - 0.05, z: rz, yaw: hash(e.k) * 6.28, sc: 0.8 + 0.4 * hash(e.k * 3.3), v: Math.floor(hash(e.k * 4.1) * 2) }); }
+      if (false && hash(e.k * 2.71) < 0.34 && clr(x, z, 160) < 150) {   // [vine2] no rose bushes: they read as a flat oval card at each row end
+        const rx = x + e.ox * 0.7 + e.oz * 0.5, rz = z + e.oz * 0.7 - e.ox * 0.5; roses.push({ x: rx, y: H(rx, rz) - 0.05, z: rz, yaw: hash(e.k) * 6.28, sc: 0.8 + 0.4 * hash(e.k * 3.3), v: Math.floor(hash(e.k * 4.1) * 2) }); }
     }
     const pg = endPostGeo();
     stats.endPosts = lodInstances(level, 'endposts', posts, [{ near: [{ geometry: pg, material: vineMat }], far: null }], { chunk: 120, near: 160, far: 161, castNear: true }).count;
-    const RG = [roseGeo(1), roseGeo(2)];
-    stats.roses = lodInstances(level, 'roses', roses, RG.map((g) => ({ near: [{ geometry: g.leaves, material: vineMat }, { geometry: g.blooms, material: bloomM }], far: null })), { chunk: 140, near: 170, far: 171, castNear: true }).count;
+    stats.roses = roses.length;   // [vine2] (none: see above)
   }
   stats.olives = lodInstances(level, 'olives', oliveItems, olV, { chunk: 130, near: 110 + 50 * q, far: reach + 300, castNear: true, castFar: false });
   if (bales.length) {
@@ -536,6 +611,9 @@ export async function dressVine(level, A) {
     const gset = await A.loadTexSet('gravel_pale').catch(() => null); if (gset) for (const t of [gset.map, gset.normalMap]) t.wrapS = t.wrapT = THREE.RepeatWrapping;
     const gM = new Mesher(), fences = [], poles = [];
     for (const f of farmSpots) {
+      if (f.path && f.path.length > 2) { let u = 0; const pts = f.path;   // [vine2] the hill farm's zig-zag track
+        for (let k = 0; k < pts.length - 1; k++) { const [x0, z0] = pts[k], [x1, z1] = pts[k + 1], L = Math.hypot(x1 - x0, z1 - z0) || 1, nx = -(z1 - z0) / L * 1.5, nz = (x1 - x0) / L * 1.5;
+          gM.quad([x0 - nx, 0, z0 - nz], [x1 - nx, 0, z1 - nz], [x1 + nx, 0, z1 + nz], [x0 + nx, 0, z0 + nz], [[0, u / 2.5], [0, (u + L) / 2.5], [1.2, (u + L) / 2.5], [1.2, u / 2.5]], [1, 1, 1], [0, 1, 0]); u += L; } }
       const q = {}; tr.project(f.x, f.z, -1, q); if (!(q.d < 200)) continue;
       const sd = Math.sign(q.t) || 1, a = P(q.s, sd * (E(q.s) + 1.2)), pts = [];
       for (let k = 0; k <= 24; k++) { const u = k / 24, wob = Math.sin(u * Math.PI) * (hash(f.k * 3.3) - 0.5) * 30; const x = a.x + (f.x - a.x) * u, z = a.z + (f.z - a.z) * u, nx = -(f.z - a.z), nz = f.x - a.x, nl = Math.hypot(nx, nz) || 1; pts.push([x + nx / nl * wob, z + nz / nl * wob]); }

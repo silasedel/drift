@@ -24,7 +24,7 @@ function run(id, exit, dev) {
   v.wRear = sp * Math.cos(b) * 1.3 / v.S.wheelR;
   let c = 0, ks = 0, t0 = 1.5, out = null, opp = 0, oppR = 0, r0s = null, phase = 0, prev = null, jR = 0, jS = 0, jRt = 0;
   // hands: closed loop on the road wheels (see realrig Hands), on a stick or the keys
-  const hands = (delta) => { const e = clamp((v.steer - delta) / v.S.steerLock, -1, 1);
+  const hands = (delta) => { const e = clamp((v.steer - delta) / (v.S.rackLock ?? v.S.steerLock), -1, 1);
     if (dev === 'pad') { c = clamp(c + clamp(e * 9 * H * 8, -6 * H, 6 * H), -1, 1); return { steer: c, digital: false }; }
     ks = keyRamp(ks, Math.abs(e) < 0.05 ? 0 : Math.sign(e), H); return { steer: ks, digital: true }; };
   const hold = () => { const ab = rearA(v), e = 35 / DEG - ab; return { delta: -frontPath(v) + v.S.slipPeakA * 0.5 + clamp(e * 0.6 - v.betaDot * 0.12, -0.25, 0.25), thr: clamp(0.55 + e * 2.2 - v.betaDot * 0.35, 0.05, 1) }; };

@@ -17,8 +17,8 @@ try {
   }
   // respawn from the glass and the boxes: where does it put the car?
   for (const s of [Z.g0 + 60, (Z.g0 + Z.g1) / 2, Z.pA + 30, Z.pB - 30]) {
-    const p = road.pose(s, 1, {}); v.reset(p.x, p.z, p.h, 10); v.hintS = s; for (let k = 0; k < 20; k++) G.step(1 / 60);
-    const S2 = G.respawnToTrack(); out.respawn.push({ from: Math.round(s - A), to: Math.round(v.hintS - A), y: +(v.y || 0).toFixed(2), roadY: +tr.y(v.hintS).toFixed(2), t: +(v.t || 0).toFixed(2) });
+    const p = road.pose(s, 1, {}); v.reset(p.x, p.z, p.h, 10); v.hintS = s; if (G.run) { G.run.lastOnU = null; G.run.onJump = null; } for (let k = 0; k < 60; k++) G.step(1 / 60);   // (a teleported car: the last on-course point starts over)
+    const s1 = v.hintS; G.respawnToTrack(); out.respawn.push({ from: Math.round(s - A), leftAt: Math.round(s1 - A), to: Math.round(v.hintS - A), y: +(v.y || 0).toFixed(2), roadY: +tr.y(v.hintS).toFixed(2), t: +(v.t || 0).toFixed(2) });
   }
 } finally { G.renderer.render = rOrig; }
 return out;

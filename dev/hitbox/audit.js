@@ -18,6 +18,7 @@
 //   solids     every hard solid near the road: rays at it from 8 sides at bumper height: drawn surface vs collider surface
 //              (a pole in the air, a box bigger or smaller than its model, a solid under a bridge deck)
 //   objects    every drawn instance inside the corridor that reaches body height: is it covered by a collider?
+//   slides     [karstv3] as probes, the car sliding flank-first (heading 60-90 deg off its velocity) into the edge at 60-100 km/h
 //   probes     driving: the car is thrown at the edge every `every` m (both sides; 35 deg at 80 km/h, 70 deg at 50 km/h,
 //              12 deg at 120 km/h) with the full game step (rails, solids, terrain, props): pass-through, launch (lifted
 //              > 0.5 m), stuck, snag (a glancing hit that stops the car dead), tip
@@ -180,12 +181,14 @@ function focus(L, s) {
 
 // ------------------------------------------------------------------ modes
 export async function run(mode, o = {}) {
-  const G = g(), L = G.level; if (G.state === 'countdown') for (let i = 0; i < 400 && G.state === 'countdown'; i++) G.step(1 / 60);
+  const G = g(), L = G.level; G.noRailVtx = !!(o.novtx && +o.novtx);   // [karstv4] the rail-point test off (the pre-v3 barrier step), for before / after
+  if (G.state === 'countdown') for (let i = 0; i < 400 && G.state === 'countdown'; i++) G.step(1 / 60);
   if (mode === 'inventory') return inventory(L, G);
   if (mode === 'edges') return edges(L, G, o);
   if (mode === 'solids') return solidsCheck(L, G, o);
   if (mode === 'objects') return objects(L, G, o);
   if (mode === 'probes') return probes(L, G, o);
+  if (mode === 'slides') return probes(L, G, { ...o, cases: [[60, 25, 80], [40, 22, 70], [80, 17, 90], [25, 28, 60]] });   // [karstv3] drifting flank-first into the edge (3rd: the heading turned that far off the velocity)
   if (mode === 'view') return view(L, G, o);
   if (mode === 'wallshot') return wallshot(L, G, o);
   if (mode === 'railinfo') return railinfo(L, G, o);
@@ -325,11 +328,12 @@ function probes(L, G, o) {
       const sw = r.loop ? r.wrapS(s) : s, i = Math.round(sw / tr.ds), rw = r.rw[i];
       for (const sd of [0, 1]) {
         const side = sd ? 1 : -1, open = r.railOpen && r.railOpen[sd][i]; if (open) continue;
-        for (const [deg, sp] of cases) {
+        for (const [deg, sp, slip = 0] of cases) {
           const a = deg * Math.PI / 180, h0 = tr.heading(sw), t = side * Math.max(0, rw - 3.2 - Math.sin(a) * 4);
           // heading: along the road turned toward the side (pose: +t is right = (-cos h, sin h); heading h moves (sin h, cos h))
           const h = h0 - side * a;
-          place(sw, t, h, sp); focus(L, sw);
+          place(sw, t, h + side * slip * Math.PI / 180, sp); focus(L, sw);
+          if (slip) { v.vx = Math.sin(h) * sp; v.vz = Math.cos(h) * sp; v.wRear = sp * Math.cos(slip * Math.PI / 180) / v.S.wheelR; v.wFront[0] = v.wFront[1] = v.wRear; }   // [karstv3] a slide: moving along h, the body turned off it
           const y0 = v.y; let lift = 0, imp = 0, minSp = sp, stuck = 0, tMax = 0, tipped = false, over = -9, hitK = -1, hitSp = sp, sp04 = null, spPrev = sp;
           for (let k = 0; k < 240 * 1.6; k++) {
             G.acc = 0; G.simulate(1 / 240, inp, false);

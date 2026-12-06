@@ -12,7 +12,7 @@ export function karstLook(LOOKS, sun) {
     mist: 0.02, mistFall: 0.014, mistBase: -150, mistMax: 0.99, mistColor: 0xdfe5e3,
     // [karst] cloud banks lying between the pillars at two heights (atmos.js bands; absolute altitudes): a thick soft layer
     // through the middle of the columns, a thin broken one just under the bridges, both drifting
-    bands: [[0.0038, 262, 42, 1.0], [0.0008, 350, 40, 1.0]], bandScale: 0.0024, bandWarp: 44,   // [karstv2] the bands heave +-44 m over the land (no flat cloud floor)
+    bands: [[0.0015, 262, 56, 1.0], [0.0008, 350, 40, 1.0]], bandScale: 0.0024, bandWarp: 44,   // [karstv2] the bands heave +-44 m over the land (no flat cloud floor)
     haze: 1.0, hazeIso: 0.3, hazeNoise: 0.85, hazeNoiseScale: 46, hazeWind: [1.4, 0.5], sunRays: 0.35, rayAir: 140, skyAureole: 0.3, skyAureoleW: 10,
     exposure: 0.84, ae: 0.45, aeRef: 0.16, aeMin: 0.7, aeMax: 1.4, contrast: 1.14, saturation: 1.12, vibrance: 0.3, lookSat: 1.22, toe: 0.016,
     shadowTint: [-0.004, 0.002, 0.008], highTint: [0.008, 0.008, -0.004], whiteBalance: [0.98, 1.0, 1.01],

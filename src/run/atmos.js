@@ -80,13 +80,19 @@ export const ATMOS_GLSL = /* glsl */`
     if (B.x <= 0.0) return 0.0;
     float y0 = cam.y, y1 = cam.y + rd.y * dist, dy = y1 - y0, h = B.z;
     // banks: the noise where the ray is nearest the band's centre (two octaves, drifting)
-    float k = clamp(0.5 + ((B.y - y0) - 0.5 * dy) * dy / (dy * dy + h * h * 0.25), 0.0, 1.0);   // [karstv2] continuous across the horizon (the switch at |dy| 0.5 drew a hard line at eye level)
+    // [karstv2] continuous across the horizon (the switch at |dy| 0.5 drew a hard line at eye level); [karstv5] softened by the
+    // camera's own height off the band too: from 60 m above it the sample leapt from the far end of the ray to the near end
+    // within a degree of level, and the banks' noise and heave changed there in a hard bright line across the cliffs
+    float k = clamp(0.5 + ((B.y - y0) - 0.5 * dy) * dy / (dy * dy + pow(0.5 * h + 0.5 * abs(B.y - y0), 2.0)), 0.0, 1.0);
     vec2 q = (cam.xz + rd.xz * dist * k + uAtBandW.xy) * uAtBandW.z;
     float n = atBN(q) * 0.65 + atBN(q * 2.7 + 5.3) * 0.35;
     // [karstv2] the band's centre heaves up and down over the land (uAtBandW.w m): no flat cloud floor seen edge-on
     float yc = B.y + uAtBandW.w * (atBN(q * 0.43 + 2.1) * 1.4 + n * 0.6 - 1.0);
-    float tau = abs(dy) < 0.5 ? B.x * dist * exp(-pow((0.5 * (y0 + y1) - yc) / h, 2.0))
-                              : B.x * dist * 0.886227 * h / dy * (atErf((y1 - yc) / h) - atErf((y0 - yc) / h));
+    // [karstv5] near-level rays by Simpson's rule (the erf difference over a short rise is all approximation error: the switch
+    // at |dy| 0.5 m drew a bright line at eye level across the cliffs); the two agree to 0.1 % at the switch
+    float a0 = (y0 - yc) / h, a1 = (y1 - yc) / h, am = 0.5 * (a0 + a1);
+    float tau = abs(dy) < 0.3 * h ? B.x * dist * (exp(-a0 * a0) + 4.0 * exp(-am * am) + exp(-a1 * a1)) / 6.0
+                                  : B.x * dist * 0.886227 * h / dy * (atErf(a1) - atErf(a0));
     return max(tau, 0.0) * mix(1.0, smoothstep(0.25, 0.75, n) * 2.0, B.w);
   }
   vec4 atFog(vec3 wp, vec3 cam) {

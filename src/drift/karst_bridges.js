@@ -130,7 +130,7 @@ export async function buildKarstBridges(level, A, ctx) {
     { const vg = sweepFaces(tr, sa, sb, 1, vfaces, 1 / 4.2); vg.setAttribute('kUv', vg.attributes.uv); add(vg, mVouss, 'karst:arch-ring'); }
     add(sweepFaces(tr, sa, sb, 1, plinth, 1 / 2.4), mAsh, 'karst:arch-plinth');
     // the springing on the mountain side grows out of a rock buttress (the far one lands on the gate pillar)
-    { const p = pose(sA - 6, 0), Gb = genome(55), yTb = yD(sA) - 3, yBb = floorAt(p.x, p.z) - 10, bc = columnGeo(Gb, 13, yBb, yTb, 48, 1.8);
+    { const p = pose(sA - 6, 0), Gb = genome(55, { poly: true }), yTb = yD(sA) - 3, yBb = floorAt(p.x, p.z) - 10, bc = columnGeo(Gb, 13, yBb, yTb, 48, 1.8);
       add(bc.geo, ctx.mRock, 'karst:arch-buttress').position.set(p.x, 0, p.z); ctx.hero.push({ x: p.x, z: p.z, r: 24 }); ctx.heroColsX = { x: p.x, z: p.z, G: Gb, R: 13, y0: yBb + 30, yT: yTb - 6 }; }
     // plants in the joints and on the ledges of the faces, ferns hanging from the coping
     ctx.archCling = [];
@@ -148,7 +148,7 @@ export async function buildKarstBridges(level, A, ctx) {
   }
   if (gate) {
     // the gate pillar: its top under the road, the arch landing on its side; a cleft between two rock fins on its top
-    const sm = (gate.s0 + gate.s1) / 2, c = pose(sm, 0), yT = tr.y(sm) - 0.35, R = Math.max(22, (gate.s1 - gate.s0) / 2 + 4), G = genome(77);
+    const sm = (gate.s0 + gate.s1) / 2, c = pose(sm, 0), yT = tr.y(sm) - 0.35, R = Math.max(22, (gate.s1 - gate.s0) / 2 + 4), G = genome(77, { poly: true }); G.poly.w = 0.6;   // [karstv4] jointed, not a cylinder
     const yB = floorAt(c.x, c.z) - 15, col = columnGeo(G, R, yB, yT, 72, 1.6);
     add(col.geo, ctx.mRock, 'karst:gate-pillar').position.set(c.x, 0, c.z);
     // the forest on its top, cleared 2 m beyond the parapets for the road
@@ -232,7 +232,7 @@ export async function buildKarstBridges(level, A, ctx) {
   };
   // [karst] every deck of each kind (the course has two needles and two viaducts)
   // ([karstv2] the concrete railings' parts collected over every deck, drawn as two instanced meshes below)
-  out.needle = tags('needle').map((R0) => deck(R0, 'karst:needle', { lip: true, depth: 1.5, pierEvery: 52 }));
+  out.needle = tags('needle').map((R0) => deck(R0, 'karst:needle', { rails: true, depth: 1.5, pierEvery: 52 }));   // [karstv3] railed (the user: rails on every bridge)
   out.viaduct = tags('viaduct').map((R0) => deck(R0, 'karst:viaduct', { rails: true, depth: 2.0, pierEvery: 44 }));
   out.sky = tags('sky').map((R0) => deck(R0, 'karst:sky', { rails: true, depth: 2.2, pierEvery: 60 }));
   instanced(level, cPostGeo(0.82), mCRail, crail.post, 'karst:rail-post'); instanced(level, cRailGeo(2.3), mCRail, crail.rail, 'karst:rail-bars');
@@ -248,11 +248,11 @@ export async function buildKarstBridges(level, A, ctx) {
     if (road.railOpen) for (let i = ia; i <= ib; i++) road.railOpen[outer][i] = 1;
     const sideSign = outer ? 1 : -1, curbFaces = [];
     for (const [f0, f1] of curbParts) {
-      const s0 = R0.s0 + (R0.s1 - R0.s0) * f0, s1 = R0.s0 + (R0.s1 - R0.s0) * f1;
+      const s0 = R0.s0 + (R0.s1 - R0.s0) * f0 - (f0 <= 0 ? 7 : 0), s1 = R0.s0 + (R0.s1 - R0.s0) * f1 + (f1 >= 1 ? 7 : 0);   // [karstv3] on to the decks' railings (they stop 7 m short of a coil)
       curbFaces.push([s0, s1]);
       road.wallLine(iOf(s0), iOf(s1), (i) => road.rw[i] + 0.03, [outer]);
     }
-    for (const [s0, s1] of curbFaces) add(sweepFaces(tr, s0, s1, 1, [face((s) => { const y = tr.y(s), a = rwAt(s) + 0.02, b = a + 0.42, r = [[sideSign * a, y - 0.05, 0.8], [sideSign * a, y + 0.38, 0.9], [sideSign * (b - 0.04), y + 0.42, 1], [sideSign * b, y + 0.3, 0.9], [sideSign * b, y - 0.6, 0.7]]; return sideSign < 0 ? r.reverse() : r; }, 'y')], 1 / 2.6), mStone, 'karst:curb');
+    for (const [s0, s1] of curbFaces) add(sweepFaces(tr, s0, s1, 1, [face((s) => { const y = tr.y(s), a = rwAt(s) + 0.02, b = a + 0.42, r = [[sideSign * a, y - 0.05, 0.8], [sideSign * a, y + 0.86, 0.9], [sideSign * (a + 0.04), y + 0.92, 1], [sideSign * (b - 0.04), y + 0.92, 1], [sideSign * b, y + 0.86, 0.9], [sideSign * b, y - 0.6, 0.7]]; return sideSign < 0 ? r.reverse() : r; }, 'y')], 1 / 2.4), mAsh, 'karst:curb');   // [karstv3] a 0.9 m dressed-stone parapet the whole way round (the user: rails on every gallery deck)
     road.deckEdge(R0.s0 - 6, R0.s1 + 6, 0);
   }
 
@@ -289,6 +289,46 @@ export async function buildKarstBridges(level, A, ctx) {
       const m = add(g, mM, 'karst:margin', false); m.renderOrder = 1;
       add(sweepFaces(tr, s0, s1, 2, [face((s) => { if (!uphill(s, sd)) return null; const y = tr.y(s), a = rwAt(s) + 0.12; const r = [[sd * a, y + 0.01, 0.75], [sd * (a + 0.08), y - 0.13, 0.5], [sd * (a + 0.4), y - 0.13, 0.5], [sd * (a + 0.48), y + 0.06, 0.8], [sd * (a + 0.62), y + 0.06, 0.85]]; return sd < 0 ? r.reverse() : r; }, 'y')], 1 / 2), mConc, 'karst:gutter', false);
     }
+  }
+  // ---------------------------------------------------------------- [karstv3] the road's own edge barriers
+  // maps_karst.js karstRail decides where (the drop, the bend, onto the structures; railTidy evens the runs) and the road's
+  // collision line stands at rw + railOffset; the road never draws its W-beam on this map. Drawn here on that line: a stone
+  // balustrade on an ashlar plinth along the old scenic ledges and the ladders, a concrete curb with square posts and two bars
+  // elsewhere (a Chinese mountain road's railing), big end posts where a run stops short of a structure.
+  if (road.railOpen && road.rails && road.rails[0]) {
+    const STRUCT = ['arch', 'gate', 'viaduct', 'sky', 'needle', 'spiral', 'wrap'], ro = (road.opts.railOffset ?? 0.55);
+    const inTag = (s, list, pad = 0) => tr.tags.some((g) => list.includes(g.tag) && s > g.s0 - pad && s < g.s1 + pad);
+    const i0 = road.iMin ?? 0, i1 = road.iMax ?? road.n - 1, CH = 400, groups = new Map();
+    const grp = (key) => { let q = groups.get(key); if (!q) groups.set(key, (q = { post: [], panel: [], cpost: [], crail: [], end: [] })); return q; };
+    let total = 0, stoneM = 0;
+    for (const sdi of [0, 1]) {
+      const sd = sdi ? 1 : -1, OP = road.railOpen[sdi];
+      for (let i = i0; i <= i1; i++) {
+        if (OP[i] || inTag(i * ds, STRUCT)) continue;
+        let j = i; while (j + 1 <= i1 && !OP[j + 1] && !inTag((j + 1) * ds, STRUCT)) j++;
+        const s0 = i * ds, s1 = j * ds; i = j; if (s1 - s0 < 3) continue;
+        total += s1 - s0;
+        const scenic = inTag((s0 + s1) / 2, ['ledge', 'ladder'], 20), a = (s) => rwAt(s) + ro;
+        if (scenic) {
+          stoneM += s1 - s0;
+          add(sweepFaces(tr, s0, s1, 1, [face((s) => { const y = tr.y(s), A0 = a(s), B = A0 + 0.45, r = [[sd * A0, y - 0.04, 0.72], [sd * A0, y + 0.24, 0.95], [sd * (A0 + 0.03), y + 0.27, 1], [sd * (B - 0.03), y + 0.27, 1], [sd * B, y + 0.24, 0.95], [sd * B, y - 1.6, 0.7]]; return sd < 0 ? r.reverse() : r; }, 'y')], 1 / 2.4), mAsh, 'karst:edge-plinth');
+          const run = railRun(tr, road, s0 + 0.3, s1 - 0.3, sd, a, (s) => tr.y(s), { step: 2.1, base: 0.27 });
+          run.post.forEach((m, k) => grp(Math.floor(run.stations[k][4] / CH)).post.push(m)); run.panel.forEach((m, k) => grp(Math.floor(run.stations[k][4] / CH)).panel.push(m));
+        } else {
+          add(sweepFaces(tr, s0, s1, 1, [face((s) => { const y = tr.y(s), A0 = a(s), r = [[sd * A0, y - 0.04, 0.8], [sd * A0, y + 0.27, 0.9], [sd * (A0 + 0.03), y + 0.3, 1], [sd * (A0 + 0.3), y + 0.3, 1], [sd * (A0 + 0.33), y + 0.27, 0.9], [sd * (A0 + 0.33), y - 1.4, 0.75]]; return sd < 0 ? r.reverse() : r; }, 'y')], 1 / 2.2), mCRail, 'karst:edge-curb');
+          const run = railRun(tr, road, s0 + 0.2, s1 - 0.2, sd, a, (s) => tr.y(s), { step: 2.3, base: 0.3, pw: 0.2, L0: 2.3 });
+          run.post.forEach((m, k) => grp(Math.floor(run.stations[k][4] / CH)).cpost.push(m)); run.panel.forEach((m, k) => grp(Math.floor(run.stations[k][4] / CH)).crail.push(m));
+        }
+        // a free end (not running on to a structure): a squat end block, the run's terminal
+        for (const se of [s0, s1]) if (!inTag(se, STRUCT, 6)) { const p = pose(se, sd * (a(se) + 0.25)); grp(Math.floor(se / CH)).end.push(new THREE.Matrix4().compose(new THREE.Vector3(p.x, tr.y(se), p.z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), p.h), new THREE.Vector3(1, 1, 1))); }
+      }
+    }
+    const gPost = postGeo(), gPanel = panelGeo(), gCP = cPostGeo(0.82), gCR = cRailGeo(2.3), gEnd = mergeParts([new THREE.BoxGeometry(0.5, 1.0, 0.7).translate(0, 0.5, 0), new THREE.BoxGeometry(0.42, 0.12, 0.62).translate(0, 1.06, 0)]);
+    for (const q of groups.values()) {
+      instanced(level, gPost, mCarved, q.post, 'karst:edge-post', true, 520); instanced(level, gPanel, mCarved, q.panel, 'karst:edge-panel', true, 520);
+      instanced(level, gCP, mCRail, q.cpost, 'karst:edge-cpost', true, 520); instanced(level, gCR, mCRail, q.crail, 'karst:edge-crail', true, 520); instanced(level, gEnd, mCRail, q.end, 'karst:edge-end', true, 520);
+    }
+    out.edges = { m: Math.round(total), stone: Math.round(stoneM), chunks: groups.size };
   }
   return out;
 }

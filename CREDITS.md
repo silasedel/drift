@@ -206,6 +206,19 @@ Poly Haven (https://polyhaven.com, CC0), 2K JPG sets (diffuse, normal GL, ARM, d
 - [karstv2] v2 (`tools/env/scripts/build_karst_tex2.py`, Poly Haven CC0): `karst_rock` / `karst_cliff` now aerial_rocks_02 (moss toned
   to a damp deep green), `karst_rockd` (close-up detail, balustrades, lanterns, voussoirs): rock_face_03 in grey, `karst_stone`
   (the arch's spandrels): castle_wall_varriation, `karst_ashlar` (plinths, curbs): stone_wall_04.
+- [karstv3] the user's downloads for Karst Peaks v3 (copied to dw_overnight/downloads/karst_v3, originals untouched):
+  `karst_pagoda.glb` from the Sketchfab model "Chinese Buddhist Pagoda" (Pagoda.fbx) and `karst_pavilion.glb` from "Chinese
+  pavilion" (chinese.obj), decimated by `tools/env/scripts/bl_karst_landmark.py`. The zips carry no license file: the
+  Sketchfab license and author must be confirmed before publishing (none is marked NC in what was downloaded).
+  `karst_pine_atlas.png`: the user's own ChatGPT-generated Huangshan pine atlas (source-models/incoming/karst_gpt), cleaned
+  and upscaled.
+- [karstv5] Karst Peaks v5, the user's assets: `karst_bamboo_008/010/013/016.glb` from the Sketchfab "free bamboo set"
+  (user-supplied download, no license file; exported by `tools/env/scripts/bl_karst_bamboo.py`, materials rebuilt from the
+  set's textures); `karst_bamboo_bridge.glb`: "Old dry bamboo bridge" (user-supplied download, no license file; textures
+  resized to 1024); `karst_bamboo_atlas.png` and `karst_trees_atlas.png`: made by the user (ChatGPT), cleaned and upscaled.
+- [karstv6] `karst_cliff` (the road's cut faces, walls and overhangs: the terrain's rock layer and `karst_overhang.js`):
+  Poly Haven marble_cliff_03 (CC0, Amal Kumar), toned to a gray-tan quartz sandstone with its ochre iron stains, 2048 px
+  (`tools/env/scripts/build_karst_tex6.py`). The Chinese banyan by the road: Southline "Banyan Tree 1" (already in the library).
 - `ks_fern` (Karst Peaks' hanging ferns): the user's Southline library, "Fern 1 - Four Lush Fern Plants With Alpha Cards"
   (Poly Haven fern_02, CC0), textures reduced to 768 px by `tools/env/scripts/bl_karst_plants.py`.
 
@@ -215,6 +228,15 @@ Poly Haven (https://polyhaven.com, CC0), 2K JPG sets (diffuse, normal GL, ARM, d
 ## Vineyard Hills (Dec 5) — `src/drift/dress_vine.js`, `src/drift/vine_geo.js` [vine]
 
 - Textures (CC0, Poly Haven, 2k downloads reduced to 1k): `stone_wall` (dry-stone road walls, bridge) → `vine_stone`, `yellow_stone_wall` (borgo walls, aqueduct) → `vine_ashlar`, `clay_roof_tiles_02` → `vine_roof`, `patterned_clay_plaster` → `vine_plaster`, `farm_soil` → `vine_soil` (terrain layer). [vine2] Poly Haven `old_stone_wall` (CC0, 2k) → `vine_rubble` (the Ponte Vecchio's rubble masonry and parapets).
+- [vine2] Vine canopy atlas `vine_leaf3_col.webp` / `_nrm.jpg`: the user's own ChatGPT-generated grapevine sheet (Dec 5,
+  `source-models/incoming/vine_gpt/vine_grape_atlas.png`), packed into the canopy band by `dev/vine_atlas.py`; the stock,
+  soil and post bands are the old `vine_leaf2` (ambientCG LeafSet010 based) upscaled.
+- [vine2] Evaluated and not used (Dec 5, user downloads, no license files in any archive): `cypress-tree.zip` (good 2K
+  sprig atlas, but an ASCII FBX Blender cannot import; its sprig as a card texture read as coarse scales, reverted), `cypress.zip` (kiparis, 31.7k
+  tris, 400 px stylized textures: too low-res), `african-olive.zip` (935k tris, 256 px leaf textures; an African olive),
+  `tuscan-villa-italian-villa.zip` (a .rar "Bali Villa - Italian Influence"), `mediterranean-townhouse-stylized-tier-i.zip`,
+  `bell-tower-of-the-dormition-cathedral.zip`, `tower-of-vlad-the-impaler-from-targoviste.zip`, `wooden-wine-barrel.zip`,
+  `old-wine-barrel.zip`, `snail-vine-free-download.zip`.
 - Grape canopy atlas `vine_leaf_col.png` / `vine_leaf_nrm.jpg`: composited from ambientCG `LeafSet010` (CC0) leaves, plus generated grapes, vine stocks, soil and post wood.
 - `public/drift/props/vine_barrel.glb`: the user's library model "Barrel 2 - Closed Wooden Wine Barrel" (Southline Models/Barrels; Sketchfab download wooden-wine-barrel.zip, no license file in the zip), textures reduced to 1k; source copied to `source-models/vine/`.
 - Cypresses, olive trees, hay bales, buildings, the bridge and the aqueduct are procedural.
@@ -238,6 +260,12 @@ All CC0 from Poly Haven (polyhaven.com), downloaded Dec 5 2026; build scripts in
 - [koora2] Shrubs `koora_broom`, `koora_scrub`, `koora_thicket` and dead trees `koora_deadoak`, `koora_deadlocust`: the summer Broom,
   Scrub, Thicket, Bare oak and Bare locust of "gravel-rally-tree-pack-27-trees-3-seasons" (user download, licensed by the user;
   author / licence page not included in the zip), exported singly (`bl_koora_pack.py`), tinted in the game.
+- [koora-gum] Gum woodland `ggum_a`, `ggum_b`, `ggum_c`, `ggum_stag` (+ `_mid` / `_far` LODs), which replace the `gum2_*` forms on
+  the map: Ghost gum tree model (user-supplied download, 2015; `TH_Complete_Full_Ghoast_Gum.fbx`), rescaled, re-mapped and
+  re-graded, its branch cards kept (`bl_ghost_gum.py`, `glb_ghostgum_post.py`). The bark, the drooping sprays added to the crowns,
+  the far billboards `ggbb_a`-`ggbb_c` and the woodland floor (`ggum_litter`, `ggum_barkpile`, `ggum_limb`, procedural) are made
+  from the gum atlas the user made with ChatGPT (`gum_atlas.webp`: the user's own image) and the model's branch maps
+  (`public/drift/props/ggumtex/`, `build_ghostgum_tex.py`).
 
 ## Highland Pass (Dec 5) — `tools/env/scripts/build_highland_tex.py` [highland]
 
@@ -292,6 +320,13 @@ required), high-passed at 380 Hz to drop the engine under it, faded, peak-normal
 
 The procedural buildings' wall finishes (`public/drift/tex/city_facade_alb.jpg`, `city_facade_nrm.jpg`, 1k layers): Poly Haven (https://polyhaven.com, CC0) `large_sandstone_blocks_01`, `precast_concrete_wall`, `white_stucco_02` (diffuse + normal GL, 1k), plus the existing `red_brick_03`; the roll-down shutters are the user's Southline library (`Models/Storefronts/Shutter 1`, via `public/assets/models/shops/shutter_plain.webp`, `shutter_graffiti.webp`). Shop and blade-sign names are made up / generic words, drawn in code.
 
+## Night City round 2 (Dec 5 2026, `[cityv2]`)
+
+- `public/drift/props/bld_v3_oldbrick.glb`: "old-brick-building" (Sketchfab download delivered by the user; the archive has no licence or author file: check before shipping). FBX converted in Blender, textures 2K.
+- `public/drift/props/bld_v3_citadel.glb`: "art-deco-citadel" (Sketchfab download delivered by the user; no licence or author file in the archive: check before shipping). Scaled to an 82 m tower, textures 2K.
+- `public/drift/art/backdrop_city.png`: the user's generated LA night skyline (ChatGPT image, Dec 5), bottom half of the cut-out.
+- `public/drift/art/city_ads_gpt.jpg`: the user's generated billboard ads (ChatGPT image, Dec 5: invented brands VALMORE, VORTEX, TERRAINEX, NIGHTWAVE RADIO).
+- Delivered but not used: downtown-brick-building (Collada: axis and material slots lost in conversion, 234k triangles), fenton-movie-theater-by-papermau (textures 300 px or less, real 1931 film posters), low-poly-brick-building (textures under 200 px), super-low-poly-background-buildings (the procedural far field already covers it), garage (a mechanic's workshop interior, 920k triangles, not a parking structure).
 ## THE RING v2, the station's tech look (Dec 5) — `src/drift/dress_ring.js` [ringv2]
 User-supplied downloads (copied from ~/Downloads to `dw_overnight/downloads/ring_v2/`; the user says they checked the licenses are free to use; the archives hold no license or readme file, and no author is named in them):
 - "Sci-Fi Floor Section KB014", "KB017", "KB018" (Sketchfab-style downloads `sci-fi-floor-section-kb014/017/018.zip`, untextured high-poly OBJ, Blender 2.78 exports). Author and license: not stated in the archives. One tile of each baked top-down in Blender (headless Cycles: world normal, height, ambient occlusion) and turned into PBR sets with a derived painted-steel albedo: `public/drift/tex/ringfloor_*` (KB014, turned a quarter), `ringpad_*` (KB017), `ringcircuit_*` (KB018), 2048 px.
@@ -306,3 +341,9 @@ The Southline library models of the earlier rebuild (destroyers, office blocks, 
 - Sheep (`hl_sheep.glb`): Sketchfab, 'Sheep' (sheep.zip, rigged). Author/license: not stated in the archive. Static mesh (animated in the shader), textures 2048 -> 1024. (sheep-test-non-commercial.zip was NOT used: non-commercial license.)
 - Moor cover atlas (`public/drift/tex/hl_moor_atlas.png`): the user's ChatGPT-generated heather / bracken / moor-grass atlas, fringe cleaned.
 - [ringv3] `public/drift/tex/ringhull_*`: the user's own generated image `source-models/incoming/ring_gpt/ring_hull_plating.png` (made by the user with ChatGPT from a prompt Claude wrote), upscaled to 2048 px with normal / AO / roughness / metal derived in Blender (headless).
+
+## Proving Ground support fleet (Dec 5) [pg2]
+
+- `public/drift/props/pg_pickup.glb` (the marshal and recovery pickups): Southline model library, "Truck 9 - Off-Road Performance Pickup" (Models/Cars/Trucks/Truck 9; user-provided download, free to use per the user). Maker lettering, badges and logos removed (meshes deleted, lamp texture and tire sidewall lettering painted out), police gear removed, interior and hidden faces culled, simple tires, scaled to 5.88 m; 24k triangles.
+- `public/drift/props/pg_ambulance.glb` (the ambulance by race control): Southline model library, "Van 3 - Boxy Ambulance" (Models/Cars/Vans/Van 3; catalog: source and license unknown, used as part of the user's licensed library). A real fire department seal on the door painted over; generic markings kept. 4k triangles.
+- Masts, race control, timing gantry, pit garages, marshal posts and light bars are built in code (`src/drift/pg_kit.js`); textures are the project's own sets (concrete_wall, metal_rail, container).

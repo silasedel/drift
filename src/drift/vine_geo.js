@@ -188,18 +188,32 @@ export function oliveGeo(seed, far) {
 const V2 = { c0: 0.457, c1: 0.995, t0: 0.284, t1: 0.45, g0: 0.033, g1: 0.279, w0: 0.006, w1: 0.026 };
 export const ROW_PITCH = 2.7;
 /** { canopy, ground }: the canopy, stocks, post and wires on the atlas (alpha), and the inter-row ground strip (draped) */
-export function vineSegmentGeo2(far) {
+export function vineSegmentGeo2(far, taper = false) {
   const L = VINE_SEG, h = L / 2, C = new Mesher(), G = new Mesher(), U = (x, o = 0) => x / 2 + o, n = (x, y, z) => { const l = Math.hypot(x, y, z); return [x / l, y / l, z / l]; };
   if (!far) {
-    // two layers of canopy each side: the outer bulges (the trained shoots), the inner shows through its gaps
-    for (const sd of [-1, 1]) for (const [zo, off, dk] of [[0.36, sd > 0 ? 0.37 : 0, 1], [0.14, sd > 0 ? 0.71 : 0.53, 0.72]]) {
-      const prof = [[0.72, zo * 0.6], [1.15, zo], [1.6, zo * 0.95], [2.02, zo * 0.5]];
-      for (let k = 0; k < 3; k++) {
-        const [y0, z0] = prof[k], [y1, z1] = prof[k + 1], v0 = V2.c0 + (V2.c1 - V2.c0) * k / 3, v1 = V2.c0 + (V2.c1 - V2.c0) * (k + 1) / 3;
-        C.quad([-h, y0, sd * z0], [h, y0, sd * z0], [h, y1, sd * z1], [-h, y1, sd * z1], [[U(-h, off), v0], [U(h, off), v0], [U(h, off), v1], [U(-h, off), v1]], [dk, dk, dk], n(0, 0.8, sd));
+    // [vine2] a VSP hedge with volume (was two smooth bulging sheets and a flat lid: from beside the road a flat slab with a
+    // ruler-straight top). Three wavy, slightly crossed alpha-cut layers each side, 0.1-0.36 m off the row's plane (0.7 m
+    // thick), each 1 m column with its own ragged top (0.0-0.32 m over the top wire), layers on different stretches of the
+    // atlas so their holes do not line up; shaded toward the base and inside; loose shoots stand up over the top wire,
+    // crossed in pairs. taper: the canopy thins and drops toward +x over the last half (the row's end, at its end post).
+    const R = (k) => { const v = Math.sin(k * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
+    const tp = (x) => (taper ? 1 - 0.5 * Math.pow(Math.min(1, Math.max(0, x / h)), 1.4) : 1);
+    const yB = 0.74, yW = 1.86, vAt = (y) => V2.c0 + 0.004 + (V2.c1 - V2.c0 - 0.008) * Math.min(1, (y - yB) / (2.2 - yB));
+    for (const sd of [-1, 1]) [[0.36, 0.3, 1.0, 0.0], [0.24, 0.27, 0.82, 0.41], [0.11, 0.17, 0.62, 0.77]].forEach(([zT, zBt, dk, off], li) => {
+      const cols = 6, X = [], top = [];
+      for (let c = 0; c <= cols; c++) { const x = -h + L * c / cols; X.push(x); top.push(yW + (R(c * 3.1 + li * 7 + sd * 13) * 0.32 - 0.02) * (c === 0 || c === cols ? 0.6 : 1)); }
+      for (let c = 0; c < cols; c++) {
+        const xa = X[c], xb = X[c + 1], wa = Math.sin(xa * 1.7 + li * 2 + sd) * 0.05, wb = Math.sin(xb * 1.7 + li * 2 + sd) * 0.05;
+        const ta = yB + (top[c] - yB) * tp(xa), tb = yB + (top[c + 1] - yB) * tp(xb), za = (z) => sd * (z * tp(xa) + wa), zb = (z) => sd * (z * tp(xb) + wb);
+        const ua = U(xa, off), ub = U(xb, off), shB = dk * 0.55, shT = dk;
+        C.quad([xa, yB, za(zBt)], [xb, yB, zb(zBt)], [xb, tb, zb(zT)], [xa, ta, za(zT)], [[ua, vAt(yB)], [ub, vAt(yB)], [ub, vAt(tb)], [ua, vAt(ta)]], [1, 1, 1], n(0, 0.35, sd), [[shB, shB, shB], [shB, shB, shB], [shT, shT, shT], [shT, shT, shT]]);
       }
+    });
+    for (let k = 0; k < 7; k++) {   // shoots over the top wire: the atlas's top band (single upright shoots), crossed pairs
+      const x = -h + L * (k + 0.2 + 0.6 * R(k * 5.3)) / 7, f = tp(x), y0 = yB + (yW - 0.15 - yB) * f, ht = (0.45 + 0.35 * R(k * 2.9)) * f, w = 0.42, lean = (R(k * 8.1) - 0.5) * 0.3, u0 = R(k * 4.7) * 0.75;
+      for (const a of [0.5, -0.5]) { const dz = Math.sin(a) * w / 2, dx = Math.cos(a) * w / 2;
+        C.quad([x - dx, y0, -dz], [x + dx, y0, dz], [x + dx + lean, y0 + ht, dz], [x - dx + lean, y0 + ht, -dz], [[u0, 0.86], [u0 + 0.2, 0.86], [u0 + 0.2, 0.99], [u0, 0.99]], [0.95, 0.95, 0.95], n(0, 0.6, 1)); }
     }
-    C.quad([-h, 2.0, 0.34], [h, 2.0, 0.34], [h, 2.06, -0.34], [-h, 2.06, -0.34], [[U(-h, 0.2), 0.6], [U(h, 0.2), 0.6], [U(h, 0.2), 0.86], [U(-h, 0.2), 0.86]], [1, 1, 1], [0, 1, 0]);
     // stocks (1 m apart) in the row's plane, a second card across for depth
     C.quad([-h, 0, 0.01], [h, 0, 0.01], [h, 0.84, 0.01], [-h, 0.84, 0.01], [[U(-h), V2.t0], [U(h), V2.t0], [U(h), V2.t1], [U(-h), V2.t1]], [1, 1, 1], n(0, 0.5, 1));
     // [vine2] each stock also gets a card across the row (it was a flat cut-out seen edge-on from down the alley): the gnarled
@@ -213,7 +227,7 @@ export function vineSegmentGeo2(far) {
     for (const [y, z] of [[0.84, 0], [1.3, 0.2], [1.3, -0.2], [1.82, 0.26], [1.82, -0.26]]) C.quad([-h, y - 0.007, z], [h, y - 0.007, z], [h, y + 0.007, z], [-h, y + 0.007, z], [[0.3, V2.w0], [0.6, V2.w0], [0.6, V2.w1], [0.3, V2.w1]], [0.55, 0.55, 0.58], [0, 1, 0]);
   } else {
     for (const sd of [-1, 1]) C.quad([-h, 0.72, sd * 0.32], [h, 0.72, sd * 0.32], [h, 2.04, sd * 0.24], [-h, 2.04, sd * 0.24], [[U(-h), V2.c0 + 0.02], [U(h), V2.c0 + 0.02], [U(h), V2.c1 - 0.03], [U(-h), V2.c1 - 0.03]], [1, 1, 1], n(0, 0.8, sd));
-    C.quad([-h, 2.02, 0.3], [h, 2.02, 0.3], [h, 2.02, -0.3], [-h, 2.02, -0.3], [[U(-h), 0.6], [U(h), 0.6], [U(h), 0.86], [U(-h), 0.86]], [1, 1, 1], [0, 1, 0]);
+    // [vine2] (no lid: seen from above in low sun the far rows' flat tops read as pale tiles; the soil strip's canopy band shows between the two sides)
   }
   // the ground strip: one row pitch wide, draped on the terrain in the vertex shader (drapeMaterial)
   const g = ROW_PITCH / 2, steps = far ? 1 : 3;
@@ -319,7 +333,7 @@ export function oliveGeo3(seed, far) {
   return { crown, cards: M.geometry(), trunk };
 }
 /** foliage cards: alpha-tested, double-sided, lit through from behind when you look toward the sun (sunDir: world, toward the sun) */
-export function leafMaterial(map, normalMap, { color = 0xffffff, sunDir, sunColor = 0xffc890, transl = 0.55, alphaTest = 0.42, rough = 0.8, vtx = true, shiftV = 0 } = {}) {
+export function leafMaterial(map, normalMap, { color = 0xffffff, sunDir, sunColor = 0xffc890, transl = 0.55, alphaTest = 0.42, rough = 0.8, vtx = true, shiftV = 0, fade = null } = {}) {
   const m = new THREE.MeshStandardMaterial({ map, normalMap, color, alphaTest, side: THREE.DoubleSide, roughness: rough, metalness: 0, vertexColors: vtx });
   const sd = (sunDir || new THREE.Vector3(0, 1, 0)).clone().normalize(), sc = new THREE.Color(sunColor);
   m.onBeforeCompile = (sh) => {
@@ -330,9 +344,12 @@ export function leafMaterial(map, normalMap, { color = 0xffffff, sunDir, sunColo
       // canopy never repeats segment after segment down a row (the stocks, posts and soil keep their places)
       .replace('#include <uv_vertex>', '#include <uv_vertex>\n#if defined(USE_INSTANCING) && defined(USE_MAP)\nif (' + shiftV.toFixed(3) + ' > 0.0 && vMapUv.y > ' + shiftV.toFixed(3) + ') { float lsh = floor(fract(instanceMatrix[3].x * 0.1373 + instanceMatrix[3].z * 0.2917) * 8.0) * 0.25; vMapUv.x += lsh;\n#ifdef USE_NORMALMAP\nvNormalMapUv.x += lsh;\n#endif\n}\n#endif').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n{ vec4 lw = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\nlw = instanceMatrix * lw;\n#endif\nvLeafW = (modelMatrix * lw).xyz; }');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vLeafW; uniform vec3 uSunW, uSunC; uniform float uTransl;')
+      // [vine2] fade [d0, d1, dir]: a dithered cross-fade with distance (dir -1: gone by d1, the near canopy; +1: in by d1,
+      // the far slab drawn under it in the near chunks), so the LOD swap is not a pop; TAA smooths the dither
+      .replace('#include <alphatest_fragment>', '#include <alphatest_fragment>\n' + (fade ? '{ float fq = smoothstep(' + fade[0].toFixed(1) + ', ' + fade[1].toFixed(1) + ', length(vLeafW - cameraPosition)); float dz = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); if (' + (fade[2] > 0 ? 'dz > fq' : 'dz < fq') + ') discard; }' : ''))
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{ vec3 vd = normalize(vLeafW - cameraPosition); float bl = pow(max(dot(vd, uSunW), 0.0), 3.0); totalEmissiveRadiance += diffuseColor.rgb * uSunC * (bl * uTransl + 0.04); }');
   };
-  m.customProgramCacheKey = () => 'vineleaf-' + transl + '-' + alphaTest + '-' + shiftV;
+  m.customProgramCacheKey = () => 'vineleaf-' + transl + '-' + alphaTest + '-' + shiftV + '-' + (fade ? fade.join('_') : '');
   return m;
 }
 /** [tells] a leaf material (leafMaterial) whose vertices keep their own height over the ground: each one is dropped onto the
@@ -472,4 +489,37 @@ export function lodInstances(level, name, items, variants, { chunk = 96, near = 
   };
   level.updaters.push((dt, t, cam) => { if (!cam) return; acc += dt || 0.016; if (acc < 0.2 && last.distanceToSquared(cam.position) < 25) return; acc = 0; update(cam); });
   return { chunks: chunks.length, count: items.length, update };
+}
+
+/** [vine2] the ground between the vine rows (the near strips): it sampled the canopy atlas's painted soil band, a set of
+ *  horizontal stripes that read as streaks smeared along every row. Now real textures in world meters: tilled soil (vine_soil,
+ *  Poly Haven farm_soil) under the row and a grassed alley (grass + dry grass) between rows, the alley's tractor tracks
+ *  pressed into it (bare, darker), weeds breaking into the soil, all with low-frequency patchiness.
+ *  The strip's v runs across it (g0..g1 = alley middle, row, alley middle): the band the old UVs used. */
+export function rowGroundMaterial(terrain, soil, grass, dry, g0, g1) {
+  const m = drapeMaterial(terrain, { map: soil.map, roughness: 0.97, color: 0xffffff }, 0.04);
+  const ob = m.onBeforeCompile;
+  m.onBeforeCompile = (sh, r) => {
+    ob.call(m, sh, r);
+    sh.uniforms.tGr = { value: grass.map }; sh.uniforms.tDry = { value: dry.map }; sh.uniforms.uBand = { value: new THREE.Vector2(g0, g1) };
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+      uniform sampler2D tGr, tDry; uniform vec2 uBand;
+      float rgH(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float rgN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(rgH(i), rgH(i + vec2(1, 0)), f.x), mix(rgH(i + vec2(0, 1)), rgH(i + vec2(1, 1)), f.x), f.y); }`)
+      .replace('#include <map_fragment>', `{
+        vec2 wp = vAtW.xz; float acr = abs(clamp((vMapUv.y - uBand.x) / (uBand.y - uBand.x), 0.0, 1.0) - 0.5) * 2.0;   // 0 under the row, 1 at the alley's middle
+        vec3 so = texture2D(map, wp / 3.0).rgb, gr = texture2D(tGr, wp / 2.2 + 0.31).rgb, dr = texture2D(tDry, wp / 2.6 + 0.73).rgb;
+        float pn = rgN(wp * 0.35) * 0.6 + rgN(wp * 1.3) * 0.4;
+        float grassW = smoothstep(0.38, 0.62, acr + (pn - 0.5) * 0.5);                                   // the grassed alley, a ragged edge
+        float track = 1.0 - smoothstep(0.05, 0.13, abs(acr - 0.6 + (rgN(wp * 0.7) - 0.5) * 0.05));    // a tractor wheel track 0.55 m off the alley's middle
+        float weeds = smoothstep(0.72, 0.9, rgN(wp * 0.9 + 7.0)) * (1.0 - grassW);
+        vec3 g = mix(gr, dr, smoothstep(0.3, 0.75, rgN(wp * 0.22 + 3.0)));
+        vec3 c = mix(so, g, max(grassW * (1.0 - track * 0.85), weeds * 0.8));
+        c = mix(c, so * vec3(0.72, 0.68, 0.64), track * 0.75);                                         // compacted, darker earth in the track
+        c *= 0.86 + 0.28 * pn;
+        diffuseColor.rgb *= c;
+      }`);
+  };
+  m.customProgramCacheKey = () => 'vinerowground';
+  return m;
 }

@@ -6,7 +6,8 @@
 //   [dof]      -> gather depth of field focused on the car (menus, garage, photo mode), before the temporal resolve
 //   taa        -> history reprojected from depth + camera motion (the car by its own rigid motion), variance clip in
 //                 YCoCg, Catmull-Rom history; a burst of jittered sub-frames refills the history after a camera cut
-//   [motion]   -> per-pixel camera motion blur from depth reprojection, the car masked out and kept sharp
+//   [motion]   -> [mblur] motion blur with a real shutter: full-res velocity (world from depth reprojection, the car by its own rigid
+//                 motion, wheels along their spin arc), tile / neighbour max, depth-aware reconstruction gather (McGuire 2012)
 //   exposure   -> 32x18 log-luminance -> 1x1 adapted luminance (also sun / lamp visibility for the lens flare)
 //   bloom      -> soft-knee, clamped prefilter + 13-tap down / tent up chain
 //   composite  -> exposure, bloom, lens flare, vignette, tone map (AgX / ACES / Neutral), grade, sRGB
@@ -359,45 +360,6 @@ const CAR_PARS = /* glsl */`
     return max(texture2D(tCarMask, uv).r, step(0.45, lp.y));
   }
 `;
-// [mb] uMbGain scales the world's motion with the car's speed (crisp at a crawl, full streaks from ~150 km/h); the four wheels
-// (uWh centre + radius, uWa axle + this frame's turn in rad) are not masked with the car: their pixels move by the wheel's
-// own rotation, so rims and tread blur by their spin (radial blur from the real per-pixel arc)
-const GEO_FS = /* glsl */`
-  varying vec2 vUv; ${DEPTH_GLSL} ${CAR_PARS} uniform vec2 uTexel; uniform vec4 uWh[4], uWa[4]; uniform float uMbGain; uniform vec4 uMbShape; uniform vec3 uMbFoe;
-  void main(){
-    vec2 uv0 = (floor(vUv / uTexel) + 0.5) * uTexel;
-    float z = linD(rawD(uv0)); vec2 uvu = uv0 + uJitter;
-    vec3 wp = (uCamWorld * vec4(vPos(uvu, z), 1.0)).xyz;
-    float car = carAt(vUv, wp);                                   // half-res texel = 2x2 mask pixels: a soft 1-2 px edge
-    vec4 pc = uPrevVP * vec4(wp, 1.0);
-    vec2 vel = pc.w > 0.0 ? (uvu - (pc.xy / pc.w * 0.5 + 0.5)) * uMbGain : vec2(0.0);
-    // [mb] speed blur where the eye feels it: the frame's edges and whatever passes close. uMbShape = (centre weight, near boost,
-    // near distance m, aspect): the middle of the frame (the road ahead, where the driver looks) keeps uMbShape.x of its motion,
-    // the edges and corners all of it; a surface within a few metres (rails, posts, walls, trees, parked cars) gets up to
-    // 1 + uMbShape.y times its own motion, fading out by 4x that distance
-    // [gapE] centred on the focus of expansion (where the camera is travelling toward on screen, uMbFoe), not the screen's
-    // middle: in a drift the chase camera looks across the car's path, and a screen-centred zone left one side crisp and the
-    // other smeared. With no forward travel (uMbFoe.z = 0) the zone sits back in the middle.
-    vec2 pe = (uv0 - mix(vec2(0.5), uMbFoe.xy, uMbFoe.z)) * vec2(uMbShape.w, 1.0); float rr = length(pe) / length(vec2(0.5 * uMbShape.w, 0.5));
-    float peri = mix(uMbShape.x, 1.0, smoothstep(0.05, 0.55, rr));
-    float nearB = 1.0 + uMbShape.y * (1.0 - smoothstep(uMbShape.z, uMbShape.z * 4.0, z));
-    // [mb2] the sky and far hills only move by the camera's turn: keep them to a third so a drift swing never smears the sky to mush
-    float farK = mix(1.0, 0.35, smoothstep(400.0, 2500.0, z));
-    vel *= (1.0 - car) * peri * nearB * farK;
-    for (int k = 0; k < 4; k++) {
-      if (uWh[k].w <= 0.0) continue;
-      vec3 a = uWa[k].xyz, d = wp - uWh[k].xyz; float al = dot(d, a); vec3 rd = d - a * al; float r = length(rd);
-      if (abs(al) < 0.2 && r < uWh[k].w) {
-        float th = uWa[k].w; vec3 pw = uWh[k].xyz + a * al + rd * cos(th) + cross(a, rd) * sin(th);
-        vec4 pp = uPrevVP * (uCarToPrev * vec4(pw, 1.0));
-        vel = pp.w > 0.0 ? uvu - (pp.xy / pp.w * 0.5 + 0.5) : vec2(0.0); car = 0.0; break;
-      }
-    }
-    if (!(abs(vel.x) + abs(vel.y) < 4.0)) vel = vec2(0.0);                    // [nan] (pc.w ~ 0 on the car box edge, NaN from a degenerate matrix)
-    gl_FragColor = vec4(vel, car, z);
-  }
-`;
-
 // ---- temporal anti-aliasing resolve (also applies AO / haze to the current frame so their noise is integrated)
 const TAA_FS = /* glsl */`
   varying vec2 vUv; ${DEPTH_GLSL} ${CAR_PARS} ${SAN_GLSL}
@@ -506,36 +468,145 @@ const DOF_FS = /* glsl */`
     gl_FragColor = vec4(acc / ws, 1.0);
   }
 `;
-// [mb] camera motion blur, a real shutter: every pixel is smeared along its own screen motion during the exposure (velocity
-// from depth reprojection, see GEO_FS; the camera's own turning is mostly stabilised out there). The road and the roadside
-// streak, strongest low at the edges of the frame, while the horizon and the middle stay crisp. Taps are centred on the pixel
-// (the exposure is centred on the frame), their count follows the streak length (short streaks cost little), jittered per pixel
-// with gradient noise (no banding). The car moves with the camera: it is masked out and never smeared or dragged into streaks;
-// samples from much nearer surfaces are not pulled over this pixel (no halos of the road over the rails).
-const MOTION_FS = /* glsl */`
-  varying vec2 vUv; ${DEPTH_GLSL} ${SAN_GLSL}
-  uniform sampler2D tSrc, tGeo; uniform vec4 uMb;               // shutter (fraction of the frame), max length (uv), min length (uv), px per uv (height)
-  uniform vec4 uShk;                                            // [mb2] crash shake: screen shift (uv), roll (rad), strength 0..1 (the whole view, car included)
+// ---- [mblur] motion blur: a reconstruction filter (McGuire et al. 2012, "A Reconstruction Filter for Plausible Motion Blur",
+// with the sampling of Jimenez 2014 / Guertin et al. 2014). The old blur smeared each pixel along its own velocity only,
+// scaled up to ~6x the real motion (speed gain x near boost x frame-edge weight), with as few as one tap every 20 px and a
+// car mask built from the vertex-clustered shadow caster (centimetres off the drawn body): the car's own edges and wheels
+// were treated as road and dragged into long, stepped "strands". Now:
+//   velocity  full res: the motion during the exposure (look.mbShutter seconds, a real shutter), per pixel from depth; the car
+//             (its exact silhouette) by its own rigid motion, so it is as sharp as it really is relative to the chase camera
+//   tiles     the longest motion in each K x K tile (K = the max blur radius), then over its 3 x 3 neighbours
+//   gather    jittered sample pairs along the neighbourhood's longest motion and the pixel's own, weighted by depth (a nearer
+//             surface blurs over this pixel only as far as its own motion reaches; a farther one shows through only as far as
+//             this pixel's motion reaches), mirrored past a slower foreground and the frame's edge
+//   wheels    rims and tyres blurred along their real arc (rotated about the axle in 3D and re-projected), not along a line
+
+// half the exposure's screen motion (px, centre to the streak's end, clamped to the max radius), linear depth (m),
+// class: 0 world, 1 car body, 2..5 wheel 0..3
+const VEL_FS = /* glsl */`
+  varying vec2 vUv; ${DEPTH_GLSL} ${CAR_PARS}
+  uniform mat4 uPrevVPw;                                        // previous view-projection for the world (look.mbRot < 1: the camera's turning part-stabilised)
+  uniform vec4 uWh[4], uWa[4];                                  // wheel centre + radius, axle (+ exposure angle)
+  uniform vec4 uMbV;                                            // exposure / frame time, max radius px, size px
+  uniform vec4 uShk;                                            // crash shake: shift (uv), roll (rad)
   void main(){
-    vec4 g0 = texture2D(tGeo, vUv); vec3 c0 = texture2D(tSrc, vUv).rgb;
-    vec2 sv = uShk.xy + uShk.z * vec2(-(vUv.y - 0.5), vUv.x - 0.5);
-    vec2 v = (g0.b > 0.3 ? vec2(0.0) : g0.rg * uMb.x) + sv; float len = length(v);
-    if (!(len < 10.0)) len = 0.0;                                              // [nan] a broken velocity is no motion
-    if (len < uMb.z) { gl_FragColor = vec4(c0, 1.0); return; }                 // slow parts of the frame (and the car, unless shaken) stay crisp
-    v *= min(1.0, uMb.y / len); len = min(len, uMb.y);
-    float fade = smoothstep(uMb.z, uMb.z * 3.0, len);
-    float n = clamp(ceil(len * uMb.w / 2.0), 3.0, float(MB_N));   // [mb2] a tap every ~2 px: long streaks stay smooth
-    float j = ign(gl_FragCoord.xy) - 0.5, z0 = g0.a;
-    vec3 acc = c0; float ws = 1.0;
-    for (int i = 0; i < MB_N; i++) {
-      if (float(i) >= n) break;
-      float t = (float(i) + 0.5 + j) / n - 0.5; vec2 uv = vUv + v * t;
-      vec4 g = texture2D(tGeo, uv);
-      float w = mix(1.0 - smoothstep(0.1, 0.5, g.b), 1.0, uShk.w) * (1.0 - 0.5 * abs(t) * 2.0 * 0.5);   // never drag the car in; a soft tent (the shutter opens and closes)
-      w *= g.a > z0 * 0.7 - 0.3 ? 1.0 : smoothstep(0.0, 0.5, length(g.rg * uMb.x) / max(len, 1e-5));   // a near, slower surface does not smear over a far one
-      acc += texture2D(tSrc, uv).rgb * w; ws += w;
+    float d = rawD(vUv), z = linD(d); vec2 uvu = vUv + uJitter;
+    vec3 wp = (uCamWorld * vec4(vPos(uvu, z), 1.0)).xyz;
+    float cls = 0.0; vec4 pc;
+    if (d < 0.999999 && carAt(vUv, wp) > 0.5) {
+      cls = 1.0;
+      for (int k = 0; k < 4; k++) {
+        if (uWh[k].w <= 0.0) continue;
+        vec3 a = uWa[k].xyz, dd = wp - uWh[k].xyz; float al = dot(dd, a);
+        if (abs(al) < 0.2 && length(dd - a * al) < uWh[k].w) { cls = 2.0 + float(k); break; }
+      }
+      pc = uPrevVP * (uCarToPrev * vec4(wp, 1.0));                // the car (and its wheels' hubs) by its own rigid motion
+    } else pc = uPrevVPw * vec4(wp, 1.0);
+    vec2 v = pc.w > 1.0e-6 ? uvu - (pc.xy / pc.w * 0.5 + 0.5) : vec2(0.0);
+    v += uShk.xy + uShk.z * vec2(-(vUv.y - 0.5), vUv.x - 0.5);
+    v *= uMbV.zw * (0.5 * uMbV.x);
+    float l = length(v); if (!(l < 1.0e5)) { v = vec2(0.0); l = 0.0; }   // [nan]
+    if (l > uMbV.y) v *= uMbV.y / l;
+    gl_FragColor = vec4(v, z, cls);
+  }
+`;
+// the longest motion in each tile: K texels along x (pass 1, TILE_X), then along y (pass 2)
+const TILE_FS = /* glsl */`
+  uniform sampler2D tSrc; uniform vec3 uTile;                   // K, source size along the pass
+  void main(){
+    ivec2 o = ivec2(gl_FragCoord.xy); int K = int(uTile.x), n = int(uTile.y);
+    vec2 best = vec2(0.0); float bl = -1.0, mn = 1.0e9;
+    for (int i = 0; i < 128; i++) {
+      if (i >= K) break;
+      #ifdef TILE_X
+        ivec2 p = ivec2(o.x * K + i, o.y); if (p.x >= n) break;
+      #else
+        ivec2 p = ivec2(o.x, o.y * K + i); if (p.y >= n) break;
+      #endif
+      vec4 t = texelFetch(tSrc, p, 0); float l = dot(t.xy, t.xy); if (l > bl) { bl = l; best = t.xy; }
+      #ifdef TILE_X
+        mn = min(mn, l);
+      #else
+        mn = min(mn, t.z);
+      #endif
     }
-    gl_FragColor = vec4(san(mix(c0, acc / ws, fade)), 1.0);
+    gl_FragColor = vec4(best, mn, 1.0);                         // longest motion, shortest (squared length)
+  }
+`;
+const NEIGH_FS = /* glsl */`
+  uniform sampler2D tSrc;
+  void main(){
+    ivec2 o = ivec2(gl_FragCoord.xy), n = textureSize(tSrc, 0) - 1; vec2 best = vec2(0.0); float bl = -1.0, mn = 1.0e9;
+    for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+      vec4 t = texelFetch(tSrc, clamp(o + ivec2(x, y), ivec2(0), n), 0); vec2 v = t.xy; mn = min(mn, t.z);
+      // a diagonal tile only counts when its motion points toward this one (its streak can reach it)
+      if (x != 0 && y != 0 && dot(v, -vec2(float(x), float(y))) < 0.7071 * length(v) * 1.4142) continue;
+      float l = dot(v, v); if (l > bl) { bl = l; best = v; }
+    }
+    gl_FragColor = vec4(best, sqrt(mn), 1.0);                   // longest motion around, shortest motion anywhere in the 3 x 3 tiles
+  }
+`;
+const RECON_FS = /* glsl */`
+  varying vec2 vUv; ${DEPTH_GLSL} ${SAN_GLSL}
+  uniform sampler2D tSrc, tVel, tNeigh; uniform vec2 uPx;        // 1 / size
+  uniform vec4 uRc;                                             // sample pairs at most, frame seed, tile-lookup jitter (px), -
+  uniform mat4 uVP, uCamWorld; uniform vec2 uJitter;            // this frame's (unjittered) view-projection, camera to world
+  uniform vec4 uWh[4], uWa[4];
+  float wheelHit(vec4 s, float cls, float zp){ return s.a > cls - 0.5 && s.a < cls + 0.5 && abs(s.z - zp) < 0.03 + 0.01 * zp ? 1.0 : 0.0; }
+  void main(){
+    vec3 c0 = texture2D(tSrc, vUv).rgb; vec4 g0 = texture2D(tVel, vUv);
+    float rnd = fract(ign(gl_FragCoord.xy) + uRc.y);
+    #if WHEEL_N > 0
+    if (g0.a > 1.5) {                                           // a wheel: the real arc of its spin during the exposure
+      int k = int(g0.a - 1.5); vec4 wh = uWh[k], wa = uWa[k];
+      if (abs(wa.w) > 0.03) {
+        vec3 wp = (uCamWorld * vec4(vPos(vUv + uJitter, g0.z), 1.0)).xyz, a = wa.xyz, dd = wp - wh.xyz; float al = dot(dd, a);
+        vec3 rd = dd - a * al, ctr = wh.xyz + a * al, rx = cross(a, rd); vec4 acc = vec4(c0, 1.0);
+        for (int i = 0; i < WHEEL_N; i++) {
+          float ph = ((float(i) + rnd) / float(WHEEL_N) - 0.5) * wa.w;
+          vec4 cp = uVP * vec4(ctr + rd * cos(ph) + rx * sin(ph), 1.0); if (cp.w <= 0.0) continue;
+          vec2 uv = cp.xy / cp.w * 0.5 + 0.5;
+          float w = wheelHit(texture2D(tVel, uv), g0.a, cp.w);   // still this wheel, and not hidden (by the arch, by the tyre's own edge)
+          acc += vec4(texture2D(tSrc, uv).rgb, 1.0) * w;
+        }
+        gl_FragColor = vec4(san(acc.rgb / acc.w), 1.0); return;
+      }
+    }
+    #endif
+    vec3 nb = texture2D(tNeigh, vUv + (vec2(rnd, fract(rnd * 7.31)) - 0.5) * uRc.z * uPx).xyz; vec2 vn = nb.xy; float ln = length(vn);   // jittered: no tile-shaped seams
+    if (ln < 0.5) { gl_FragColor = vec4(c0, 1.0); return; }
+    float np = clamp(ceil(ln / 2.5), 2.0, uRc.x);              // a tap every ~2.5 px each way, up to the tier's count
+    if (nb.z > 0.85 * ln) {                                     // everything around moves alike (open road, the sky): a plain streak, no depth test needed
+      vec3 a = c0;
+      for (int i = 0; i < MB_P; i++) {
+        if (float(i) >= np) break;
+        vec2 o = vn * ((float(i) + rnd) / np) * uPx; a += texture2D(tSrc, vUv + o).rgb + texture2D(tSrc, vUv - o).rgb;
+      }
+      gl_FragColor = vec4(san(a / (2.0 * np + 1.0)), 1.0); return;
+    }
+    vec2 vc = g0.xy; float lc = length(vc), zc = g0.z, sz = 1.0 / (0.05 + 0.02 * zc);
+    vec2 dn = vn / ln, dc = lc > 1.0 ? vc / lc : dn;
+    vec4 acc = vec4(0.0);
+    for (int i = 0; i < MB_P; i++) {
+      if (float(i) >= np) break;
+      float off = (float(i) + rnd) / np * ln;
+      vec2 o = ((i & 1) == 1 ? dc : dn) * off * uPx;            // alternate pairs follow this pixel's own motion (rotation, a post in front)
+      vec2 uv1 = vUv + o, uv2 = vUv - o;
+      vec4 s1 = texture2D(tVel, uv1), s2 = texture2D(tVel, uv2);
+      vec2 sp1 = clamp(vec2(lc, length(s1.xy)) - max(off - 1.0, 0.0), 0.0, 1.0), sp2 = clamp(vec2(lc, length(s2.xy)) - max(off - 1.0, 0.0), 0.0, 1.0);
+      vec2 dz1 = clamp(0.5 + vec2(sz, -sz) * (s1.z - zc), 0.0, 1.0), dz2 = clamp(0.5 + vec2(sz, -sz) * (s2.z - zc), 0.0, 1.0);
+      float w1 = dot(dz1, sp1), w2 = dot(dz2, sp2);
+      // hidden: a nearer, slower surface (the car, a post) or the frame's edge. The mirror twin stands in for it, so a streak
+      // runs on up to a silhouette instead of stopping short of it (and nothing of the car is pulled into it)
+      float h1 = max(dz1.y * (1.0 - sp1.y) * (1.0 - dz1.x), any(greaterThan(abs(uv1 - 0.5), vec2(0.5))) ? 1.0 : 0.0);
+      float h2 = max(dz2.y * (1.0 - sp2.y) * (1.0 - dz2.x), any(greaterThan(abs(uv2 - 0.5), vec2(0.5))) ? 1.0 : 0.0);
+      vec3 c1 = texture2D(tSrc, uv1).rgb, c2 = texture2D(tSrc, uv2).rgb;
+      float m1 = h1 * (1.0 - h2), m2 = h2 * (1.0 - h1);
+      vec3 e1 = mix(c1, c2, m1), e2 = mix(c2, c1, m2); float f1 = mix(w1, w2, m1) * (1.0 - h1 * h2), f2 = mix(w2, w1, m2) * (1.0 - h1 * h2);
+      acc += vec4(e1 * f1 + e2 * f2, f1 + f2);
+    }
+    float W = 2.0 * np;
+    gl_FragColor = vec4(san(acc.rgb / W + (1.0 - min(acc.w / W, 1.0)) * c0), 1.0);
   }
 `;
 
@@ -713,6 +784,40 @@ const CALIB_FS = /* glsl */`
 const HALTON = [[0.5, 0.3333], [0.25, 0.6667], [0.75, 0.1111], [0.125, 0.4444], [0.625, 0.7778], [0.375, 0.2222], [0.875, 0.5556], [0.0625, 0.8889]];
 const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v4 = new THREE.Vector4(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _v1b = new THREE.Vector3(), _v1c = new THREE.Vector3(), _v1d = new THREE.Vector3(), _box = new THREE.Box3(), _sz = new THREE.Vector3();
 
+// [mblur] an object is drawn when it and every parent up to a scene are visible
+const shown = (o) => { for (; o; o = o.parent) { if (o.visible === false) return false; if (o.isScene) return true; } return false; };
+// [mblur] the car's opaque parts merged per rigid node (body, hubs, knuckles, wheels), positions only, in the node's space:
+// [[node, geometry], ...], cached on the model. Glass and other blended parts write no depth and are left out (the box's
+// upper part covers the cabin); skinned / instanced / morphed meshes (the driver) too.
+function carMaskParts(model) {
+  const ud = model.userData || (model.userData = {}); if (ud._mbMask) return ud._mbMask;
+  const body = model.body || model.root, rigid = new Set([body, ...(model.hubs || []), ...(model.steer || []), ...(model.wheels || [])]), groups = new Map();
+  model.root.updateWorldMatrix(true, true);
+  model.root.traverse((o) => {
+    if (!o.isMesh || !o.visible || o.isSkinnedMesh || o.isInstancedMesh || o.morphTargetInfluences || !o.geometry || !o.geometry.attributes.position || !(o.layers.mask & 1) || o.name === 'CarShadowCaster') return;
+    const mats = Array.isArray(o.material) ? o.material : [o.material];
+    if (!mats.some((m) => m && m.visible !== false && m.colorWrite !== false && !(m.transparent && !m.depthWrite))) return;
+    let p = o; while (p && !rigid.has(p)) p = p.parent; if (!p) return;
+    (groups.get(p) || groups.set(p, []).get(p)).push(o);
+  });
+  const out = [], m = new THREE.Matrix4(), inv = new THREE.Matrix4(), v = new THREE.Vector3();
+  for (const [node, parts] of groups) {
+    inv.copy(node.matrixWorld).invert();
+    let nv = 0, ni = 0; for (const o of parts) { const g = o.geometry; nv += g.attributes.position.count; ni += g.index ? g.index.count : g.attributes.position.count; }
+    const pos = new Float32Array(nv * 3), idx = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni); let pv = 0, pi = 0;
+    for (const o of parts) {
+      const g = o.geometry, P = g.attributes.position, base = pv; m.multiplyMatrices(inv, o.matrixWorld);
+      if (P.isInterleavedBufferAttribute || P.normalized) { for (let i = 0; i < P.count; i++, pv++) { v.fromBufferAttribute(P, i).applyMatrix4(m); pos[pv * 3] = v.x; pos[pv * 3 + 1] = v.y; pos[pv * 3 + 2] = v.z; } }
+      else { const A = P.array, e = m.elements; for (let i = 0; i < P.count; i++, pv++) { const x = A[i * 3], y = A[i * 3 + 1], z = A[i * 3 + 2];   // (rigid: no projective term)
+        pos[pv * 3] = e[0] * x + e[4] * y + e[8] * z + e[12]; pos[pv * 3 + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]; pos[pv * 3 + 2] = e[2] * x + e[6] * y + e[10] * z + e[14]; } }
+      if (g.index) { const I = g.index.array; for (let i = 0; i < g.index.count; i++) idx[pi++] = base + I[i]; } else for (let i = 0; i < P.count; i++) idx[pi++] = base + i;
+    }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setIndex(new THREE.BufferAttribute(idx, 1));
+    out.push([node, geo]);
+  }
+  return (ud._mbMask = out);
+}
+
 export class PhotoPipeline {
   constructor(renderer) {
     this.r = renderer; this.gl = renderer.gl;
@@ -769,16 +874,22 @@ export class PhotoPipeline {
     this.mUp = mk(BLOOM_UP_FS, this.upU);
     this.mComp = mkAE(COMPOSITE_FS, this.fx);
     this.prevVPmb = new THREE.Matrix4(); this.prevQ = new THREE.Quaternion(); this.prevProj = new THREE.Matrix4();
-    this.geoU = { tDepth: tex, uProj: proj, uTexel: texel, ...carU, uPrevVP: { value: this.prevVPmb },
-      uWh: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, uWa: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, uMbGain: { value: 1 }, uMbShape: { value: new THREE.Vector4(0.3, 0.6, 4, 16 / 9) }, uMbFoe: { value: new THREE.Vector3(0.5, 0.5, 0) } };
-    this.carSpeed = 0; this.shake = 0;   // [mb] its own previous view: the camera's turning partly stabilised
-    this.mGeo = mk(GEO_FS, this.geoU);
+    // [mblur] motion blur: velocity (full res), tile max (x then y), neighbour max, reconstruction gather (see VEL_FS ... RECON_FS)
+    const wh = { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, wa = { value: Array.from({ length: 4 }, () => new THREE.Vector4()) };
+    this.wheelSpin = [0, 0, 0, 0];
+    this.velU = { tDepth: tex, uProj: proj, uTexel: texel, ...carU, uPrevVPw: { value: this.prevVPmb }, uWh: wh, uWa: wa, uMbV: { value: new THREE.Vector4() }, uShk: { value: new THREE.Vector4() } };
+    this.carSpeed = 0; this.shake = 0;
+    this.mVel = mk(VEL_FS, this.velU);
+    this.tileU = { tSrc: { value: null }, uTile: { value: new THREE.Vector3() } };
+    this.mTileX = mk(TILE_FS, this.tileU, { TILE_X: 1 }); this.mTileY = mk(TILE_FS, this.tileU);
+    this.neighU = { tSrc: { value: null } }; this.mNeigh = mk(NEIGH_FS, this.neighU);
+    this.recU = { tDepth: tex, uProj: proj, tSrc: { value: null }, tVel: { value: null }, tNeigh: { value: null }, uPx: { value: new THREE.Vector2() }, uRc: { value: new THREE.Vector4() },
+      uVP: { value: new THREE.Matrix4() }, uCamWorld: camWorld, uJitter: jitter, uWh: wh, uWa: wa };
+    this.mRec = mk(RECON_FS, this.recU, { MB_P: 4, WHEEL_N: 8 });
     this.taaU = { tDepth: tex, uProj: proj, uTexel: texel, tCur: { value: null }, tHist: { value: null }, tAH: this.fx.tAH, uTaa: { value: new THREE.Vector4(0, 0.1, 1, 1) }, uAhSize: { value: new THREE.Vector2(1, 1) }, ...carU };
     this.mTaa = mk(TAA_FS, this.taaU);
     this.dofU = { tDepth: tex, uProj: proj, tSrc: { value: null }, uDof: { value: new THREE.Vector4(8, 0, 0.02, 0) }, uAspect: this.fx.uAspect, uPxH: { value: 1080 }, uDofN: { value: 16 }, uDofBand: { value: new THREE.Vector2(1 / 8, 1 / 8) } };
     this.mDof = mk(DOF_FS, this.dofU, { DOF_N: 24 });
-    this.mbU = { tDepth: tex, uProj: proj, tSrc: { value: null }, tGeo: { value: null }, uShk: { value: new THREE.Vector4() }, uMb: { value: new THREE.Vector4(0.6, 0.04, 0.001, 0) } };
-    this.mMb = mk(MOTION_FS, this.mbU, { MB_N: 8 });
     this.lumU = { tSrc: { value: null }, uStep: { value: new THREE.Vector2(1 / 128, 1 / 72) } };
     this.mLum = mk(LUM_FS, this.lumU);
     this.adU = { tDepth: tex, uProj: proj, tLum: { value: null }, tPrev: { value: null }, uAd: { value: new THREE.Vector4(0.016, 2.2, 1.0, 1) }, uSunL: { value: new THREE.Vector4(0.5, 0.5, 0.012, 0) },
@@ -803,19 +914,25 @@ export class PhotoPipeline {
   setLamps(list) { this.lamps = list || []; }
   setSun(light) { this.sun = light || null; }
   setBloom(strength, radius, threshold) { const b = this.look.bloom; b[0] = strength; if (radius !== undefined) b[1] = radius; if (threshold !== undefined) b[2] = threshold; }
-  // [mb] the car's silhouette for TAA / motion blur / AO: meshes (the merged shadow casters, reflect.js) drawn into T.mask each frame
-  setCarMask(meshes) {
+  // [mb] the car's silhouette for TAA / motion blur / AO, drawn into T.mask each frame.
+  // [mblur] From the car itself (model: carmodel.js { root, body, hubs, steer, wheels }): every opaque part, merged per rigid
+  // node (body, each hub, knuckle and wheel: a handful of draws), positions only and NOT vertex-clustered. The shadow caster it
+  // used before is clustered to ~3.5 cm and leaves out single-part nodes: its outline missed the drawn body by several pixels,
+  // and those edge pixels were blurred as road (the strands off the car). Built once per car (cached on the model).
+  // A plain list of meshes (the old call) still works.
+  setCarMask(src) {
     const S = this.maskScene || (this.maskScene = new THREE.Scene());
     if (!this.maskMat) this.maskMat = new THREE.ShaderMaterial({ uniforms: { tDepth: this.uDepth, uProj: this.uProj, uRes: { value: new THREE.Vector2(1, 1) } }, depthTest: false, depthWrite: false, side: THREE.DoubleSide,
       vertexShader: 'varying float vZ; void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); vZ = -mv.z; gl_Position = projectionMatrix * mv; }',
-      fragmentShader: `varying float vZ; uniform vec2 uRes; ${DEPTH_GLSL} void main(){ if (vZ > linD(rawD(gl_FragCoord.xy / uRes)) + 0.12) discard; gl_FragColor = vec4(1.0); }` });
+      fragmentShader: `varying float vZ; uniform vec2 uRes; ${DEPTH_GLSL} void main(){ if (vZ > linD(rawD(gl_FragCoord.xy / uRes)) + 0.06 + 0.004 * vZ) discard; gl_FragColor = vec4(1.0); }` });
     S.clear(); this.maskMeshes = [];
-    for (const m of meshes || []) { const p = new THREE.Mesh(m.geometry, this.maskMat); p.matrixAutoUpdate = false; p.matrixWorldAutoUpdate = false; p.frustumCulled = false; S.add(p); this.maskMeshes.push([m, p]); }
+    const list = Array.isArray(src) ? src.map((m) => [m, m.geometry]) : src && src.root ? carMaskParts(src) : [];
+    for (const [m, geo] of list) { const p = new THREE.Mesh(geo, this.maskMat); p.matrixAutoUpdate = false; p.matrixWorldAutoUpdate = false; p.frustumCulled = false; S.add(p); this.maskMeshes.push([m, p]); }
   }
   drawCarMask(cam) {
     const T = this.targets, U = this.carMaskU, gl = this.gl; if (!T || !T.mask) { U.uMaskOn.value = 0; return; }
     const M = this.maskMeshes || [], on = this.car.on && M.length > 0; U.uMaskOn.value = on ? 1 : 0; U.tCarMask.value = T.mask.texture; if (!on) return;
-    let any = false; for (const [m, p] of M) { p.visible = m.visible !== false && !!m.parent; if (p.visible) { p.matrixWorld.copy(m.matrixWorld); any = true; } }
+    let any = false; for (const [m, p] of M) { p.visible = shown(m); if (p.visible) { p.matrixWorld.copy(m.matrixWorld); any = true; } }
     if (!any) { U.uMaskOn.value = 0; return; }
     const auto = gl.autoClear, cc = gl.getClearAlpha(), lm = cam.layers.mask; this.maskMat.uniforms.uRes.value.set(T.w, T.h);
     gl.getClearColor(this._mcc || (this._mcc = new THREE.Color())); gl.setClearColor(0x000000, 0); gl.autoClear = true; cam.layers.enableAll();
@@ -833,16 +950,17 @@ export class PhotoPipeline {
   }
   setView(v) { Object.assign(this.view, v); }
   // [mb] the car's wheels for the rim blur: model.wheels (Object3D, spinning about their carrier's x axis), spin rad/s per wheel, frame dt
+  // [mblur] the spin is kept in rad/s; render() turns it into the arc swept during the exposure
   setWheels(wheels, spin, dt) {
-    const H = this.geoU.uWh.value, A = this.geoU.uWa.value;
+    const H = this.velU.uWh.value, A = this.velU.uWa.value;
     for (let i = 0; i < 4; i++) {
       const w = wheels && wheels[i];
       if (!w || !w.parent || !spin || !(dt > 0)) { H[i].w = 0; continue; }
       if (!w.userData.mbR) { _box.setFromObject(w).getSize(_sz); w.userData.mbR = Math.max(0.2, _sz.y / 2) * 1.02; }
       w.getWorldPosition(_v1b); H[i].set(_v1b.x, _v1b.y, _v1b.z, w.userData.mbR);
       _v1b.setFromMatrixColumn(w.parent.matrixWorld, 0).normalize();
-      const th = Math.max(-1.15, Math.min(1.15, (spin[i] || 0) * dt * 1.6));   // [mb2] game-camera spin blur: x1.6 the true arc (spokes smear into a disc from ~80 km/h)
-      A[i].set(_v1b.x, _v1b.y, _v1b.z, th);
+      this.wheelSpin[i] = Number.isFinite(spin[i]) ? spin[i] : 0;
+      A[i].set(_v1b.x, _v1b.y, _v1b.z, 0);
     }
   }
   // dev: the exposure meter { lum (adapted scene luminance), sun, lampA, lampB (visibility 0..1), exposure (resulting multiplier) }
@@ -888,13 +1006,13 @@ export class PhotoPipeline {
     this.mComp.defines = d; this.mComp.needsUpdate = true;
     this.mTaa.defines = this.useAH ? (P.ahUp ? { USE_AH: 1, AH_UP: 1 } : { USE_AH: 1 }) : {}; this.mTaa.needsUpdate = true;   // [render] AH_UP: depth-aware upsample of AO / haze
     this.mDof.defines = { DOF_N: Math.max(8, P.dof | 0) }; this.mDof.needsUpdate = true;
-    this.mMb.defines = { MB_N: Math.max(4, P.mb | 0) }; this.mMb.needsUpdate = true;
+    this.mRec.defines = { MB_P: Math.max(2, Math.ceil((P.mb | 0) / 2)), WHEEL_N: (P.mb | 0) >= 12 ? 12 : 8 }; this.mRec.needsUpdate = true;   // [mblur] P.mb = taps (pairs x 2)
     this.mFxaa.defines.SUBPIX = msaa ? '0.35' : '0.75'; this.mFxaa.needsUpdate = true;
     this.disposeTargets();
     return true;
   }
   freeSet(T) {
-    for (const t of [T.scene, T.ah, T.ah2, T.ldr, T.geo, T.lens, T.mask, ...(T.hist || []), ...T.down, ...T.up]) t && t.dispose();
+    for (const t of [T.scene, T.ah, T.ah2, T.ldr, T.vel, T.tileX, T.tile, T.neigh, T.lens, T.mask, ...(T.hist || []), ...T.down, ...T.up]) t && t.dispose();
     T.scene && T.scene.depthTexture && T.scene.depthTexture.dispose();
   }
   disposeTargets() {
@@ -915,7 +1033,10 @@ export class PhotoPipeline {
     const hw = Math.ceil(w / 2), hh = Math.ceil(h / 2);
     if (this.useAH) { T.ah = hdr(hw, hh); T.ah2 = hdr(hw, hh); }
     if (this.taaOn) T.hist = [hdr(w, h), hdr(w, h)];
-    if ((P.mb | 0) > 0) T.geo = hdr(hw, hh);
+    if ((P.mb | 0) > 0) {                                       // [mblur] velocity (full res, never filtered) + tile max / neighbour max at K px tiles
+      const near = { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }, K = T.mbK = Math.max(8, Math.min(128, Math.round(h * (this.look.mbRadius ?? 0.04)))), tw = Math.ceil(w / K), th = Math.ceil(h / K);
+      T.vel = hdr(w, h, near); T.tileX = hdr(tw, h, near); T.tile = hdr(tw, th, near); T.neigh = hdr(tw, th, near);
+    }
     if (this.taaOn || (P.mb | 0) > 0 || this.useAH) T.mask = new THREE.WebGLRenderTarget(w, h, { type: THREE.UnsignedByteType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, stencilBuffer: false, generateMipmaps: false });   // [mb] car silhouette
     if ((P.mb | 0) > 0 || (P.dof | 0) > 0) T.lens = hdr(w, h);
     if (q.bloom) {
@@ -1138,28 +1259,31 @@ export class PhotoPipeline {
       fx.uExposure.value = L.exposure; fx.uAe.value.set(L.aeRef, L.ae, L.aeMin, L.aeMax);
       fx.uFlare.value.set(L.flare, L.flareStreak, L.flareGhosts, L.flareLamps);
     }
-    // ---- motion blur (driving): camera motion per pixel from depth, the car masked
+    // ---- [mblur] motion blur (driving): a real shutter. Velocity per pixel from depth (the car by its own rigid motion, so it
+    // is only as blurred as it moves against the chase camera), tile / neighbour max, then the reconstruction gather.
+    // Exposure: look.mbShutter seconds (default 1/60 s, a 360 deg shutter at 60 fps) x the Settings strength (P.mbScale).
     let src = resolved;
-    const shutter = Math.min(1, (L.shutter || 0) / Math.max(dt || 0.016, 1e-3));
-    const mbOn = this.carSpeed * 3.6 > (L.mbMinKmh ?? 30) || (this.shake || 0) > 0.01;   // [gapE] below ~30 km/h the speed gain is zero: skip both passes
-    if (T.geo && mbOn && !dof && !cut && !V.menu && !V.showroom && !V.photo && shutter > 0.01 && this.havePrev) {
+    const expo = (L.mbShutter ?? 1 / 60) * (P.mbScale ?? 1) * ((L.shutter ?? 1) > 0 ? 1 : 0), frac = Math.min(2.5, expo / Math.max(dt || 0.016, 1e-3));
+    const mbOn = this.carSpeed * 3.6 > (L.mbMinKmh ?? 15) || (this.shake || 0) > 0.01;   // below ~15 km/h nothing moves far enough to blur: skip the passes
+    if (T.vel && mbOn && !dof && !cut && !V.menu && !V.showroom && !V.photo && frac > 0.01 && this.havePrev) {
       this.mark('lens');
-      // [mb] previous view for the blur: the true previous position (translation streaks in full) with the orientation moved most
-      // of the way to this frame's: a chase camera swinging through a drift would otherwise smear the whole frame, sky included
-      { const k = L.mbRot ?? 0.45; cam.matrixWorld.decompose(_v1c, _q2, _v1d); _q.copy(this.prevQ).slerp(_q2, 1 - k); _m.compose(this.prevPos, _q, _v1d.set(1, 1, 1)); _m.invert(); this.prevVPmb.multiplyMatrices(this.prevProj, _m); }
-      this.pass(this.mGeo, T.geo);
-      // [mb] Forza-like strength: the world's streaks grow with the car's speed (about a sixth at 60 km/h, full from ~150 km/h)
-      // [mb] x L.mbStrength (default 1.6): the exposure of a fast camera shutter alone left the streaks too short to see at 150 km/h
-      // except on the road at the bottom edge; this is a stylised, game-camera amount, still zero at a crawl
-      { const kmh = this.carSpeed * 3.6, ss = (a, b) => { const t = Math.min(1, Math.max(0, (kmh - a) / (b - a))); return t * t * (3 - 2 * t); }; this.geoU.uMbGain.value = (L.mbSpeedGain === false ? 1 : ss(30, 150) + 0.6 * ss(150, 280))   /* [mb3] little at town speeds (~15% of full at 60 km/h), full at 150, and still growing to 1.6x by 280 km/h */ * (L.mbStrength ?? 4.0) * (P.mbScale ?? 1); }   // [mb2] full from ~90 km/h (drift speeds), x2.6: Forza-strength streaks; Settings low / med / high scale it
-      { const F = this.geoU.uMbFoe.value; _v1c.setFromMatrixPosition(cam.matrixWorld); const dx = _v1c.x - this.prevPos.x, dy = _v1c.y - this.prevPos.y, dz = _v1c.z - this.prevPos.z, dl = Math.hypot(dx, dy, dz);   // [gapE] the focus of expansion on screen
-        let k = 0; if (dl > 1e-3) { _v1d.set(_v1c.x + dx / dl * 200, _v1c.y + dy / dl * 200, _v1c.z + dz / dl * 200).project(cam); const ahead = _v1d.z < 1; if (ahead) { F.x += (Math.min(1.3, Math.max(-0.3, _v1d.x * 0.5 + 0.5)) - F.x) * 0.25; F.y += (Math.min(1.3, Math.max(-0.3, _v1d.y * 0.5 + 0.5)) - F.y) * 0.25; k = 1; } }
-        F.z += (k - F.z) * 0.15; }
-      this.geoU.uMbShape.value.set(L.mbCentre ?? 0.75, L.mbNear ?? 2.6, L.mbNearM ?? 9, this.w / Math.max(1, this.h));
-      const U = this.mbU; U.tSrc.value = resolved.texture; U.tGeo.value = T.geo.texture; U.uMb.value.set(shutter, L.mbMax ?? 0.28, 2.0 / this.h, this.h);   // [mb3] longer streaks allowed at very high speed
-      // [mb2] crash shake smears the whole view (shaken vision): a random shift + roll each frame, by how hard the hit was (pipe.shake 0..1, set by the game)
-      { const k = Math.min(1, this.shake || 0), a = Math.random() * 6.2832; U.uShk.value.set(Math.cos(a) * k * 0.028, Math.sin(a) * k * 0.028, (Math.random() - 0.5) * k * 0.08, Math.min(1, k * 2)); }   // [mb] max streak 6 % of the frame height (was 4.5 %): longer road-edge streaks at speed, the far scene still has none
-      this.pass(this.mMb, T.lens); src = T.lens;
+      // previous view of the world: the true one (look.mbRot 1, default). Below 1 the camera's own turning is part-stabilised
+      // for the world only; the car always uses the true previous view, so the stabilisation can never smear it.
+      { const k = L.mbRot ?? 1; if (k >= 0.999) this.prevVPmb.copy(this.prevVP); else { cam.matrixWorld.decompose(_v1c, _q2, _v1d); _q.copy(this.prevQ).slerp(_q2, 1 - k); _m.compose(this.prevPos, _q, _v1d.set(1, 1, 1)); _m.invert(); this.prevVPmb.multiplyMatrices(this.prevProj, _m); } }
+      const K = T.mbK, VU = this.velU;
+      VU.uMbV.value.set(frac, K, this.w, this.h);
+      // [mb2] crash shake smears the whole view, car included (shaken vision): a random shift + roll each frame, by how hard the hit was (pipe.shake 0..1)
+      { const k = Math.min(1, this.shake || 0), a = Math.random() * 6.2832, f = 1 / Math.max(frac, 0.25); VU.uShk.value.set(Math.cos(a) * k * 0.028 * f, Math.sin(a) * k * 0.028 * f, (Math.random() - 0.5) * k * 0.08 * f, 0); }
+      // wheels: the arc each one turns through during the exposure (a real camera turns spokes into a disc from ~40 km/h at 1/60 s)
+      { const A = VU.uWa.value; for (let i = 0; i < 4; i++) A[i].w = Math.max(-1.3, Math.min(1.3, this.wheelSpin[i] * expo)); }
+      this.pass(this.mVel, T.vel);
+      const TU = this.tileU; TU.uTile.value.set(K, this.w, 0); TU.tSrc.value = T.vel.texture; this.pass(this.mTileX, T.tileX);
+      TU.uTile.value.set(K, this.h, 0); TU.tSrc.value = T.tileX.texture; this.pass(this.mTileY, T.tile);
+      this.neighU.tSrc.value = T.tile.texture; this.pass(this.mNeigh, T.neigh);
+      const U = this.recU; U.tSrc.value = resolved.texture; U.tVel.value = T.vel.texture; U.tNeigh.value = T.neigh.texture; U.uPx.value.set(1 / this.w, 1 / this.h);
+      U.uRc.value.set(Math.max(2, Math.ceil((P.mb | 0) / 2)), (this.frame % 16) * 0.618034, K * 0.5, 0);   // the sample jitter moves every frame: fine grain, never a fixed pattern
+      U.uVP.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+      this.pass(this.mRec, T.lens); src = T.lens;
     }
     this.mark('bloom');
     // ---- bloom

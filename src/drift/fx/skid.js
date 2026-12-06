@@ -51,7 +51,11 @@ void main(){
   // under slip the shoulders load up and lay a touch more rubber than the crown
   float shoulder = 0.86 + 0.22 * smoothstep(0.15, 0.7, au);
   float x = (vD.x * 0.5 + 0.5) * vW.x;                       // metres across the mark
-  float sd = vW.y * 37.0;
+  // [water] the seed's whole part carries how wet the tire was (0..7): a wet tire lays little rubber (the water cools and
+  // lubricates the tread) and a smooth even trace, without the dry mark's ribs and grain; the dark glossy wet streak beside
+  // it is the road shader's (fx/puddles.js field), and that one evaporates
+  float wetS = floor(vW.y) / 7.0;
+  float sd = fract(vW.y) * 37.0;
   // streaks run along the direction of travel: fast variation across, very slow along
   float wob = (n2(vec2(vD.y * 0.35, sd)) - 0.5) * 0.02;
   float ribs = n1((x + wob) * 60.0 + sd) * 0.55 + n1((x + wob) * 170.0 + sd * 3.0) * 0.45;
@@ -59,8 +63,10 @@ void main(){
   float streak = mix(0.50, 1.0, ribs) * mix(0.78, 1.0, along);
   // rubber catches on the high stones first: light marks are grainy, heavy ones fill in
   float grain = n2(vXZ * 55.0) * 0.6 + n2(vXZ * 140.0) * 0.4;
+  streak = mix(streak, 0.8 + 0.2 * along, wetS);
   float a = vD.z * edge * shoulder * streak;
-  a = mix(a * (0.25 + 1.5 * grain), a, smoothstep(0.25, 0.85, a));
+  a = mix(a * (0.25 + 1.5 * grain), a, max(smoothstep(0.25, 0.85, a), wetS * 0.7));
+  a *= 1.0 - 0.62 * wetS;
   a = clamp(a, 0.0, 1.0) * uOpacity;
   #ifdef USE_FOG
     #ifdef FOG_EXP2
@@ -83,7 +89,7 @@ export class SkidMarks {
     this.scene = scene;
     const max = this.max = Math.max(16, opts.max ?? 6000);
     const nW = opts.wheels ?? 4;
-    this.minStep = opts.minStep ?? 0.08;
+    this.minStep = opts.minStep ?? 0.08; this.maxStep = opts.maxStep ?? 0.7;   // [pg2] see mark(): the longest a straight segment gets
     this.liftH = opts.lift ?? 0.012;
     this.patch = opts.patch ?? 0.17;
     this._buf = new Float32Array(max * 4 * STRIDE);
@@ -115,6 +121,7 @@ export class SkidMarks {
     this._w = [];
     for (let i = 0; i < nW; i++) this._w.push({ active: false, x: 0, y: 0, z: 0, nx: 0, ny: 1, nz: 0, a: 0, wd: 0, dist: 0, seed: 0, head: -1, prev: -1, pdx: 0, pdy: 0, pdz: 0 });
     this._seed = 0.137;
+    this.wet = null;   // [water] per-wheel tire wetness 0..1 (fx/puddles.js), or null
   }
 
   /**
@@ -127,6 +134,9 @@ export class SkidMarks {
     if (!st) return;
     if (!(intensity > 0.015)) { if (st.active) this.lift(wheelIndex); return; }
     if (intensity > 1) intensity = 1;
+    // [water] how wet this tire is (fx/puddles.js sets skids.wet on maps with standing water): a thinner, lighter trace
+    const wq = this.wet ? Math.round(Math.min(1, this.wet[wheelIndex] || 0) * 7) : 0;
+    if (wq) width *= 1 - 0.035 * wq;
     const nx = normal ? normal.x : 0, ny = normal ? normal.y : 1, nz = normal ? normal.z : 0;
     if (!st.active) {
       st.active = true; st.x = pos.x; st.y = pos.y; st.z = pos.z; st.nx = nx; st.ny = ny; st.nz = nz;
@@ -157,8 +167,8 @@ export class SkidMarks {
       const sl = Math.hypot(sx, sy, sz) || 1; const hw = st.wd * 0.5 / sl; sx *= hw; sy *= hw; sz *= hw;
       const bx = st.x + st.nx * lh, by = st.y + st.ny * lh, bz = st.z + st.nz * lh;
       const o = s * 4 * STRIDE;
-      this._vert(o, bx - sx, by - sy, bz - sz, -1, st.dist, st.a, st.wd, st.seed);
-      this._vert(o + STRIDE, bx + sx, by + sy, bz + sz, 1, st.dist, st.a, st.wd, st.seed);
+      this._vert(o, bx - sx, by - sy, bz - sz, -1, st.dist, st.a, st.wd, st.seed + wq);
+      this._vert(o + STRIDE, bx + sx, by + sy, bz + sz, 1, st.dist, st.a, st.wd, st.seed + wq);
       if (st.prev >= 0) {                                     // make the previous end edge identical (shared joint)
         const p = st.prev * 4 * STRIDE + 2 * STRIDE;
         buf[p] = bx - sx; buf[p + 1] = by - sy; buf[p + 2] = bz - sz;
@@ -172,10 +182,15 @@ export class SkidMarks {
     const sl = Math.hypot(sx, sy, sz) || 1; const hw = wEff * 0.5 / sl; sx *= hw; sy *= hw; sz *= hw;
     const ex = pos.x + nx * lh, ey = pos.y + ny * lh, ez = pos.z + nz * lh;
     const o = st.head * 4 * STRIDE + 2 * STRIDE;
-    this._vert(o, ex - sx, ey - sy, ez - sz, -1, st.dist + len, a, wEff, st.seed);
-    this._vert(o + STRIDE, ex + sx, ey + sy, ez + sz, 1, st.dist + len, a, wEff, st.seed);
+    this._vert(o, ex - sx, ey - sy, ez - sz, -1, st.dist + len, a, wEff, st.seed + wq);
+    this._vert(o + STRIDE, ex + sx, ey + sy, ez + sz, 1, st.dist + len, a, wEff, st.seed + wq);
     this._touch(st.head);
-    if (len >= this.minStep) {                                // commit this point, the next call opens a new segment
+    // [pg2] adaptive spacing: a point is committed every minStep only while the mark bends (> ~2.4 deg), fades or narrows;
+    // along a steady line the floating edge stretches up to maxStep first. Same look, 3-6x fewer segments, so the ring of
+    // `max` segments holds minutes of doughnuts and drifting instead of ~20 s before the oldest marks are overwritten.
+    let commit = len >= this.minStep;
+    if (commit && st.prev >= 0 && len < this.maxStep) commit = dx * st.pdx + dy * st.pdy + dz * st.pdz < 0.99912 || Math.abs(a - st.a) > 0.08 || Math.abs(wEff - st.wd) > 0.12 * st.wd;
+    if (commit) {                                             // commit this point, the next call opens a new segment
       st.x = pos.x; st.y = pos.y; st.z = pos.z; st.nx = nx; st.ny = ny; st.nz = nz;
       st.a = a; st.wd = wEff; st.dist += len; st.prev = st.head; st.head = -1; st.pdx = dx; st.pdy = dy; st.pdz = dz;
     }
