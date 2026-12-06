@@ -43,6 +43,8 @@ const parts = {
   ref: (off) => { window.__gpuload = LOAD + (off ? 0 : 1); },   // the yardstick: one more calibration pass in A (its cost is printed as refMs)
   shadow: (off) => { gl.shadowMap.autoUpdate = !off; },
   clouds: (off) => { if (R.pipe.clouds) R.pipe.clouds.enabled = !off; },
+  bands: (off) => { const U = R.pipe.atmos && R.pipe.atmos.uniforms; if (!U || !U.uAtBand) return; if (off) { U._b1 = U._b1 ?? U.uAtBand.value.x; U.uAtBand.value.x = 0; } else if (U._b1 != null) U.uAtBand.value.x = U._b1; },   // the atmos cloud bands (every material's fog: gbOnly)
+  mist: (off) => { const U = R.pipe.atmos && R.pipe.atmos.uniforms; if (!U || !U.uAtMist) return; if (off) { U._m1 = U._m1 ?? U.uAtMist.value.x; U.uAtMist.value.x = 0; } else if (U._m1 != null) U.uAtMist.value.x = U._m1; },
 };
 for (const [k, list] of groups) { parts[k] = (off) => { for (const o of list) o.visible = !off; };
   const cs = list.filter((o) => o.castShadow); if (cs.length) parts['cast:' + k] = (off) => { for (const o of cs) o.castShadow = !off; }; }   // (only asked for by name: gbOnly)
