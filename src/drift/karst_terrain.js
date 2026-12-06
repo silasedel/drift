@@ -143,7 +143,7 @@ export function karstVerge(T, o, S) {
         const pick = (w) => { let t = 0; for (const k in w) if (k !== prev) t += w[k]; let r = R() * t; for (const k in w) { if (k === prev) continue; r -= w[k]; if (r <= 0) return k; } return 'cut'; };
         if (up > 3) {
           const G = o.gallery, nearGal = G && s1 > G.s0 - 80 && s0 < G.s1 + 80;
-          const canOver = nOver < 7 && upFar > 4 && !nearEnds && !nearGal && !otherLeg(Math.floor((i + i1) / 2), 55);
+          const canOver = false && nOver < 7 && upFar > 4 && !nearEnds && !nearGal && !otherLeg(Math.floor((i + i1) / 2), 55);   // [karstv10] no more free-standing overhang roofs (they read as panels laid on the cliff; the Hanging Gallery is the road's one roof of rock)
           kind = pick({ wall: 0.3, gentle: 0.2, terrace: 0.18, cut: 0.08, ...(canOver ? { over: 0.4 } : {}) });
         } else if (up < -3) kind = pick({ drop: 0.45, gentle: 0.25, cut: 0.3 });   // (no terrace on the fall side: a car slid along its flat and off its unrailed edge)
         else kind = pick({ gentle: 0.32, terrace: 0.3, wall: 0.2, cut: 0.18 });

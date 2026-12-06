@@ -153,7 +153,12 @@ export function karstGallery(level, G, mat, matIn = mat) {
   // the portals), its foot first, each point at its own ragged pace; the face itself has no end caps (the brows carry it on)
   for (const [a, b, d] of [[S0 - 24, S0, -1], [S1, S1 + 24, 1]]) sweep(geoOut, a, b, (s) => { const k = d < 0 ? (S0 - s) / 24 : (s - S1) / 24, sec = face(s).slice(2, 9), n = sec.length;
     const cw = rwAt(s) + 10, cy = 32; return sec.map(([w, y, ao], i) => { const kk = Math.max(0, Math.min(1, k * (1.6 - 1.0 * i / (n - 1)) + nz(s, 80 + i, 0.25) * k)), gi = 1 - 0.9 * kk;   // (ragged: each point folds back at its own pace)
-      return [cw + (w - cw) * gi + (nz(s, 40 + i, 0.6) + nb(s, 90 + i, 1.4)) * Math.min(1, k * 4), Math.max(6.2 + Math.abs(nz(s, 60 + i, 1.0)), cy + (y - cy) * gi + (nz(s, 50 + i, 0.7) + nb(s, 95 + i, 1.2)) * Math.min(1, k * 4)), ao]; }).concat([[cw + 2, 6.4 + 34 * Math.pow(k, 0.7), 0.5]]); }, 0.5, d < 0 ? [true, false] : [false, true]);   // (its underside climbs steeply away from the road: no flat roof out past the portal)
+      return [cw + (w - cw) * gi + (nz(s, 40 + i, 0.6) + nb(s, 90 + i, 1.4)) * Math.min(1, k * 4), Math.max(6.2 + Math.abs(nz(s, 60 + i, 1.0)), cy + (y - cy) * gi + (nz(s, 50 + i, 0.7) + nb(s, 95 + i, 1.2)) * Math.min(1, k * 4)), ao]; }).concat((() => {   // [karstv10] the underside across the road: fractured, in steps and fins (it was one plane, "a tabletop")
+      const yb = 6.4 + 34 * Math.pow(k, 0.7), p0 = sec[0], out = [[cw + 2, yb, 0.5]];
+      for (let j = 4; j >= 1; j--) { const f = j / 5, w = p0[0] + (cw + 2 - p0[0]) * f, yl = p0[1] + (yb - p0[1]) * f;
+        const st = (fbm2(s * 0.3 + j * 1.9, 300 + j, 3) - 0.5) * 2.2;   // (lumpy, broken: no thin fins, they stood up as slivers)
+        out.push([w + nz(s, 320 + j, 0.4), Math.max(6.2, yl + 0.8 + st), 0.3]); }
+      return out; })()); }, 0.5, d < 0 ? [true, false] : [false, true]);   // (its underside climbs steeply away from the road: no flat roof out past the portal)
   // what grows on it: figs, shrubs and ferns on the face's ledges, ferns hanging from the window sills (clingPlants items)
   const plants = [], out = (s) => { const h = tr.heading(s); return Math.atan2(-sg * Math.sin(h), sg * Math.cos(h)); };   // the bearing out over the valley
   for (let s = S0 - 10; s <= S1 + 10; s += 1.6) { const u = fbm2(s * 0.9, 17, 2), v = fbm2(s * 0.7, 29, 2); if (u < 0.45) continue;
