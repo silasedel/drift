@@ -282,7 +282,7 @@ export class Renderer {
       else { P.probeEvery = 1; P.reflectSmall = true; P.probe = Math.max(2, P.probe | 0); P.probeSize = Math.max(256, P.probeSize | 0); P.planar = Math.max(0.5, P.planar || 0); }
     }
     if (on(o.motionBlur)) P.mb = o.motionBlur === 'off' ? 0 : o.motionBlur === 'low' ? 6 : o.motionBlur === 'medium' ? 14 : 20;
-    P.mbScale = o.motionBlur === 'low' ? 0.5 : o.motionBlur === 'high' ? 2 : 1;   // [mb2] strength too, not only taps   // [mblur] the exposure: low 1/120 s, auto / medium 1/60 s, high 1/30 s
+    P.mbScale = o.motionBlur === 'low' ? 0.5 : o.motionBlur === 'high' ? 2 : 1;   // [mb2] strength too, not only taps   // [mblur] the exposure: low 1/200 s, auto / medium 1/100 s, high 1/50 s ([cam])
   }
   setWorld(scene, camera) {
     this.worldScene = scene; this.worldCamera = camera;
@@ -316,7 +316,7 @@ export class Renderer {
     L.bloomClamp = env.bloomClamp ?? 12; L.bloomKnee = env.bloomKnee ?? 0.5;
     L.ae = env.ae ?? 0; L.aeRef = env.aeRef ?? 0.2; L.aeMin = env.aeMin ?? 0.6; L.aeMax = env.aeMax ?? 2.2; L.aeUp = env.aeUp ?? 2.2; L.aeDown = env.aeDown ?? 1.0;
     L.flare = env.flare ?? 0.6; L.flareStreak = env.flareStreak ?? 0.6; L.flareGhosts = env.flareGhosts ?? 1; L.flareLamps = env.flareLamps ?? 0.5;
-    L.shutter = env.shutter ?? 1 / 120; L.mbRot = env.mbRot ?? 1; L.mbShutter = env.mbShutter ?? 1 / 60; L.sharpen = Math.min(env.sharpen ?? 0.06, 0.08);   // [aa] 0.12-0.14 gave the image a crisp, crawling edge (with the Catmull-Rom history it was sharpened twice)   // [mb] 180 deg shutter at 60 fps (snow / rain streaks; 0 = no motion blur either); mbRot: share of the camera's own turning that blurs ([mblur] 1: all of it, a real camera); mbShutter: the motion blur's exposure (s)   // [aa] strong sharpening brought the noise back
+    L.shutter = env.shutter ?? 1 / 120; L.mbRot = env.mbRot ?? 1; L.mbShutter = env.mbShutter ?? 1 / 100; L.sharpen = Math.min(env.sharpen ?? 0.06, 0.08);   // [aa] 0.12-0.14 gave the image a crisp, crawling edge (with the Catmull-Rom history it was sharpened twice)   // [mb] 180 deg shutter at 60 fps (snow / rain streaks; 0 = no motion blur either); mbRot: share of the camera's own turning that blurs ([mblur] 1: all of it, a real camera); mbShutter: the motion blur's exposure (s; [cam] 1/100 s, a real camera at speed)   // [aa] strong sharpening brought the noise back
     this.pipe.resetHistory();
     const wb = env.whiteBalance || [1, 1, 1]; fx.uWhite.value.setRGB(wb[0], wb[1], wb[2]);
     fx.uGrain.value = Math.min(env.grain ?? 0.007, 0.01);   // [aa] film grain is added after TAA, so it read as live noise: keep it a whisper

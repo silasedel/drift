@@ -33,6 +33,7 @@ import { START_CAR, runRep, Career, carInfo, modSpec, voiceMod, looks, carPrice,
 import { CAR_REAL } from './carspecs.js';
 import { dressCar, loadRim, rimReady } from './carmods.js';
 import { trackLastOn, respawnS, placeOnRoad } from './respawn.js';   // [respawn] 10 m before the last point on the course
+import { hoodEye, bodyToWorld, insideGlass } from './hoodcam.js';   // [cam]
 
 const H = 1 / 240;                                  // physics step
 const OFF_DIST = 8, OFF_TIME = 1.0;                  // [off] metres from the drivable surface, seconds sustained: back on the roadconst KEY = 'driftworld.save.v1';
@@ -1354,6 +1355,7 @@ export class Game {
   //                in frame at any aspect ratio.
   //  Every camera position is kept inside the barriers (nothing outside them is solid to the camera) and above the ground.
   updateCamera(dt, t) {
+    { const st = this.state, h = this.cam.mode === 'hood' && this.model && !this.garageOn && st !== 'title' && st !== 'menu' && st !== 'results' && st !== 'boot' && !(this.run && this.run.fall); if (this.model) insideGlass(this.model, h && !hoodEye(this.model).open); }   // [cam] the cabin glass thinned while the camera sits behind it
     if (this.run && this.run.fall && fallCamera(this, dt)) return;   // [coll] over the edge: the camera follows the fall and the sinking
     const v = this.veh, cam = this.camera, C = this.cam, terrain = this.level.terrain, road = this.level.road, track = this.level.track;
     const D = (this.model && this.model.dims) || {}, hl = (D.length || 4.6) / 2, hw = (D.width || 1.9) / 2, hh = D.height || 1.3;
@@ -1389,28 +1391,35 @@ export class Game {
     C.pull = damp(C.pull || 0, clamp(v.axF * 0.045, -0.55, 0.6), 3, dt);
     C.roll = damp(C.roll || 0, clamp(v.ayF * 0.0032, -0.045, 0.045), 4, dt);
     C.hy = damp(C.hy ?? v.y, v.y, 7, dt);   // [isl5] softer (was 12): a bump, the edge lip or rough dirt no longer jerks the view
+    C.hy = clamp(C.hy, v.y - 0.3, v.y + 0.6);   // [cam] but never far behind: up a fast climb or over a crest the lag sank the camera toward the road
     // shake: impacts (this.shake decays in step()), plus a faint buzz off the tarmac and at very high speed
     const offRoad = v.surf[2] !== 'road' && v.surf[2] !== 'kerb' && v.surf[3] !== 'road' && v.surf[3] !== 'kerb';
     const sk = (this.shake * 0.11 + (offRoad ? 0.018 : 0) * clamp(sp / 15, 0, 1) + clamp((sp - 55) / 60, 0, 1) * 0.006) * (this.settings.shake ?? 1);
     const sx = Math.sin(t * 61.3) * Math.cos(t * 37.1) * sk, sy = Math.sin(t * 53.7 + 1.3) * Math.cos(t * 29.9) * sk, sr = Math.sin(t * 47.9 + 2.1) * sk * 0.12;
-    if (C.mode === 'hood' && this.model) {
-      _v.set(0, hh * 0.94, -(v.lf || 1.2) * 0.52).applyQuaternion(this.model.root.quaternion); cam.position.set(v.x + _v.x + sx, v.y + _v.y + sy * 1.4, v.z + _v.z);
-      _e.set(Math.atan(v.slopeF || 0) - 0.035 - v.pitch * 0.5, v.h + slip * 0.3 + Math.PI, Math.atan(v.slopeR || 0) + v.roll * 0.6 + sr, 'YXZ'); cam.quaternion.setFromEuler(_e);
-      cam.fov = damp(cam.fov, 80 + clamp(sp * 0.14, 0, 9), 5, dt);   // [lead] windshield view, wider
+    const hood = C.mode === 'hood' && this.model ? hoodEye(this.model) : null;   // [cam] behind the windshield (src/drift/hoodcam.js)
+    if (hood) {
+      bodyToWorld(this.model, hood.p, _v); cam.position.set(_v.x + sx, _v.y + sy * 1.4, _v.z);
+      _e.set(Math.atan(v.slopeF || 0) - 0.035 + (hood.pitch || 0) - v.pitch * 0.5, v.h + slip * 0.3 + Math.PI, Math.atan(v.slopeR || 0) + v.roll * 0.6 + sr, 'YXZ'); cam.quaternion.setFromEuler(_e);
+      cam.fov = damp(cam.fov, hood.fov + clamp(sp * 0.08, 0, 6), 5, dt);   // [lead] windshield view, wider   // [cam] from behind the glass: per car, to just past the dashboard's edge
     } else {
-      const far = C.mode === 'far', dist = (far ? 9.5 : 5.7) + sp * 0.022 + C.pull, hgt = (far ? 4.1 : 2.05) + Math.abs(slip) * (far ? 0.3 : 0.22);   // [lead] a little higher on both chase views
+      // [cam] a little higher (2.05 -> 2.3 m; far 4.1 -> 4.3 m), taller cars lift it with them (Hoonicorn, Delta, Ioniq 5 N); the
+      // look point scales with the car's height. Speed pulls the camera back and widens the lens; the look-down angle is kept
+      // to at least 85 % of the standstill one, and the camera never comes lower than the car's roof + 0.8 m over the road.
+      const far = C.mode === 'far', tall = Math.max(0, hh - 1.25), lookH = 0.66 + 0.34 * hh, d0 = (far ? 9.5 : 5.7) + 2.3;
+      const dist = (far ? 9.5 : 5.7) + sp * 0.022 + C.pull, h0 = (far ? 4.3 : 2.3) + tall * 0.8 + Math.abs(slip) * (far ? 0.3 : 0.22);   // [lead] a little higher on both chase views
+      const hgt = Math.max(h0, lookH + (h0 - lookH) * 0.85 * (dist + 2.3) / d0, hh + 0.8);
       _v.set(v.x - Math.sin(C.yaw) * dist, 0, v.z - Math.cos(C.yaw) * dist);
       const ex = fence(_v, 0.6); C.lift = damp(C.lift || 0, Math.min(1.1, ex * 0.45), 6, dt);       // squeezed against a barrier: rise a little instead
-      { const gy = terrain ? terrain.height(_v.x, _v.z) : -1e9, want = Math.max(C.hy + hgt + C.lift, gy + 0.5); C.cy = C.cy == null || !Number.isFinite(C.cy) ? want : damp(C.cy, want, 6, dt); _v.y = Math.max(C.cy, gy + 0.2); }   // [isl5] the camera's clearance over the ground eases instead of stepping with every bump under it
+      { const gy = terrain ? terrain.height(_v.x, _v.z) : -1e9, want = Math.max(C.hy + hgt + C.lift, gy + 0.5); C.cy = C.cy == null || !Number.isFinite(C.cy) ? want : damp(C.cy, want, 6, dt); _v.y = Math.max(C.cy, gy + 0.2, v.y + hh + 0.8); }   // [isl5] the camera's clearance over the ground eases instead of stepping with every bump under it   // [cam] floor: over the car's roof
       cam.position.set(_v.x + sx, _v.y + sy, _v.z);
       const cr = Math.cos(C.yaw), sn = Math.sin(C.yaw); cam.up.set(-cr * Math.sin(C.roll + sr), Math.cos(C.roll + sr), sn * Math.sin(C.roll + sr));
       // look just ahead of the car along the camera line, leaning toward where the nose points as the angle grows
       const ns = Math.abs(slip) * 1.3;
       const MV = MAPS[this.mapId] || {};   // [ring2] camLook / camFov: a map can lift the chase view a little (THE RING: the arch overhead)
-      cam.lookAt(_v2.set(v.x + sn * 2.3 + Math.sin(v.h) * ns, C.hy + 1.05 + (MV.camLook || 0), v.z + cr * 2.3 + Math.cos(v.h) * ns));
+      cam.lookAt(_v2.set(v.x + sn * 2.3 + Math.sin(v.h) * ns, C.hy + lookH + (MV.camLook || 0), v.z + cr * 2.3 + Math.cos(v.h) * ns));   // [cam] lookH (was 1.05)
       cam.fov = damp(cam.fov, (far ? 52 : 56) + (MV.camFov || 0) + clamp(sp * 0.24, 0, 17) + Math.abs(slip) * 3, 4, dt);
     }
-    cam.near = C.mode === 'hood' ? 0.12 : 0.3;   // [isl4] the chase views are metres from anything: a 0.3 m near plane gives the depth buffer 2.5x the precision far out (shorelines, far islands)
+    cam.near = hood ? hood.near : 0.3;   // [cam] behind the glass the A-pillars and the roof's edge are centimeters away   // [isl4] the chase views are metres from anything: a 0.3 m near plane gives the depth buffer 2.5x the precision far out (shorelines, far islands)
     cam.updateProjectionMatrix();
   }
 
