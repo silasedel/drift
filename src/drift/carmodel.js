@@ -831,6 +831,13 @@ function instantiate(src, entry, paint) {
     hub.userData.rest = hub.position.clone();
     hubs.push(hub); wheels.push(wheel); if (i < 2) steer.push(st);
   });
+  // [cam] a caliper hung under the spinning wheel node (the C6's GLB) turned with the wheel on screen: it moves to the wheel's
+  // carrier (hub / knuckle), keeping where it sits, so it stays put while the wheel turns past it (as on a real car)
+  root.updateMatrixWorld(true);
+  for (const w of wheels) {
+    const cal = []; w.traverse((o) => { if (o !== w && o.isMesh && [].concat(o.material || []).some((m) => m && m.userData && m.userData.role === 'caliper')) cal.push(o); });
+    for (const o of cal) if (w.parent) w.parent.attach(o);
+  }
 
   // glow sprites (manifest lampGlow: { head: [[x,y,z]x2], tail: [...], headColor, size }; lampGlow: false turns them off)
   const glow = { head: [], tail: [], reverse: [] };
