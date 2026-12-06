@@ -11,13 +11,13 @@ import { samplerEstimate } from './dress_kit.js';
 
 // per map: material name -> texture set, its tile (m) and how strongly it modulates the albedo
 // (texels per meter at the road as measured, before -> the detail scan's: tile 2.5 m of a 2048 px scan = 820 px/m, 1024 px = 410)
+// Checked by eye (dev/detail_shots.mjs: close / mid, off / on): kept where the surface is seen from a few meters. Night City's
+// blocks (~80 m from the road at the nearest) and The Lot's hangars (~48 m) were dropped: the audit's 12 / 29-35 px/m came
+// from a bounding-sphere distance; at their real distance the texture is near the screen's own density and the grain did not
+// show. The Sakura reservoir bed already carries a dirt texture, under water: no visible change, dropped.
 export const DETAIL_RULES = {
-  city: [{ mat: /^Material\.001$/, set: 'concrete', tile: 3, k: 0.3 }],                       // the downtown blocks bld_b18 / b23 / v3_citadel: 12 px/m
-  sakura: [{ mat: /^gapB:dam-(up)?face$/, set: 'concrete', tile: 2.5, k: 0.3 },                 // the dam's faces: one canvas over the whole face, 23-26 px/m
-    { mat: /^res2:bed$/, set: 'dirt', tile: 1.5, k: 0.3 }],                                     // the reservoir bed: 26 px/m
-  lot: [{ mat: /^Sidewalk Ncl1 2$/, set: 'concrete', tile: 2.5, k: 0.3 },                        // the hangars' concrete aprons (hangar_barrel, warehouse_quonset): 35 px/m
-    { mat: /^Main Ncl1 2$/, set: 'rust', tile: 2, k: 0.22 }],                                     // and their corrugated shells: 29 px/m
-  island: [{ mat: /^material0$/, set: 'basalt', tile: 4, k: 0.35 }],                              // the lava flows (lavaflow, lavaflow_lod): 46 px/m
+  sakura: [{ mat: /^gapB:dam-(up)?face$/, set: 'concrete', tile: 2.5, k: 0.3 }],   // the dam's faces, 2-3 m from the road: one canvas over the whole face, 23-26 px/m
+  island: [{ mat: /^material0$/, set: 'basalt', tile: 4, k: 0.35 }],                 // the lava flows (lavaflow, lavaflow_lod) beside the road: 46 px/m
 };
 
 const means = new Map();

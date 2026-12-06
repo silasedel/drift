@@ -462,8 +462,11 @@ program of the same material). The raw trace is written to `/tmp/dw_trace_<map>.
 - **Detail on thin surfaces** (`src/drift/detail.js`, called by `game.loadMap` before the lamp-pool patch): a tiling scan of a
   matching texture set, sampled in world space on three planes blended by the normal, modulates the albedo around its own
   mean (`k` 0.22-0.35), so a surface keeps its color and large-scale look and gains grain at 410-820 px/m. One more sampler,
-  skipped on any material that would pass the texture-unit limit. Night City's downtown blocks (`Material.001` of bld_b18 /
-  b23 / v3_citadel: concrete), Sakura's dam faces (concrete) and reservoir bed (dirt), The Lot's hangar aprons (concrete)
-  and shells (rust), Volcano Island's lava flows (basalt). Karst left to the Karst agents. Not yet checked by eye:
-  `dev/detail_shots.mjs` frames from the nearest road point and missed the surfaces (terrain or the road in view), so its
-  stills in `dw_overnight/shots/texres2/` do not show the detail; it needs a camera aimed at the mesh's own surface.
+  skipped on any material that would pass the texture-unit limit. Checked by eye with `dev/detail_shots.mjs` (it finds the
+  surface's triangle beside the road and stands off it along its normal, 3 m and 12 m, detail off / on in the same frame;
+  stills in `dw_overnight/shots/texres2/`): kept on Sakura's dam faces (concrete, k 0.3: lift-line concrete gains pores and
+  mottling, no visible repeat) and Volcano Island's lava flows (basalt, k 0.35: the stretched smooth stretches of the scan
+  gain vesicular grain). Dropped: Night City's downtown blocks and The Lot's hangars (their nearest surface is ~80 m / ~48 m
+  from the road; the audit's 12 / 29-35 px/m came from a bounding-sphere distance, and at their real distance the texture is
+  near the screen's own density, so the grain did not show) and Sakura's reservoir bed (already a dirt texture, under water:
+  no visible change). Karst left to the Karst agents.
