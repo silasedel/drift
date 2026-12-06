@@ -1,14 +1,15 @@
 // [mm] HUD minimap check on every map: starts each map (muted, ?dev&mute), waits for the run, screenshots the minimap box
 // (mm_<id>.png, padded crop) and prints how the drawn track sits in the 0..100 box: its bbox, the larger side's fill and
-// the centering error. Then the box at phone-size viewports (mm_vp_<name>.png). Takes /tmp/dw_headless.lock itself.
+// the centering error. Then the box at phone-size viewports (mm_vp_<name>.png). Takes a free headless slot (/tmp/dw_headless.lock or lock2) itself.
 //   node dev/minimap_shots.mjs <port> <outDir> [mapId ...]
 import { chromium } from 'playwright-core';
 import fs from 'node:fs';
 const [port = '5321', out = '.', ...only] = process.argv.slice(2);
-const LOCK = '/tmp/dw_headless.lock'; let held = false;
-const release = () => { if (held) { held = false; try { fs.rmdirSync(LOCK); } catch (e) { /* gone */ } } };
+// [slots] either of the two headless slots, never both
+const SLOTS = ['/tmp/dw_headless.lock', '/tmp/dw_headless.lock2']; let held = null;
+const release = () => { if (held) { const l = held; held = null; try { fs.rmdirSync(l); } catch (e) { /* gone */ } } };
 process.on('exit', release); for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => { release(); process.exit(1); });
-while (true) { try { fs.mkdirSync(LOCK); held = true; break; } catch (e) { await new Promise((r) => setTimeout(r, 400)); } }
+while (!held) { for (const l of SLOTS) { try { fs.mkdirSync(l); held = l; break; } catch (e) { /* taken */ } } if (!held) await new Promise((r) => setTimeout(r, 400)); }
 fs.mkdirSync(out, { recursive: true });
 const BASE = `http://127.0.0.1:${port}`;
 const b = await chromium.launch({ args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] });

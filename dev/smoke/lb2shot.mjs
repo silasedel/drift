@@ -1,14 +1,15 @@
 // [lb2] Leaderboard in the real game with the online store MOCKED (page.route: the live board is never contacted): a finished
 // run on a newer map posts, the results column and the LEADERBOARDS page (car + date columns) are screenshotted, and the
-// PUT body is checked. Muted; takes /tmp/dw_headless.lock itself.
+// PUT body is checked. Muted; takes a free headless slot (/tmp/dw_headless.lock or lock2) itself.
 //   node dev/smoke/lb2shot.mjs <port> <outdir> [map=karst] [board.json]
 import { chromium } from 'playwright-core';
 import fs from 'node:fs';
 const [port = '5321', out = '.', MAP = 'karst', boardFile] = process.argv.slice(2);
-const LOCK = '/tmp/dw_headless.lock'; let held = false;
-const release = () => { if (held) { held = false; try { fs.rmdirSync(LOCK); } catch (e) { /* gone */ } } };
+// [slots] either of the two headless slots, never both
+const SLOTS = ['/tmp/dw_headless.lock', '/tmp/dw_headless.lock2']; let held = null;
+const release = () => { if (held) { const l = held; held = null; try { fs.rmdirSync(l); } catch (e) { /* gone */ } } };
 process.on('exit', release); for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => { release(); process.exit(1); });
-while (true) { try { fs.mkdirSync(LOCK); held = true; break; } catch (e) { await new Promise((r) => setTimeout(r, 400)); } }
+while (!held) { for (const l of SLOTS) { try { fs.mkdirSync(l); held = l; break; } catch (e) { /* taken */ } } if (!held) await new Promise((r) => setTimeout(r, 400)); }
 fs.mkdirSync(out, { recursive: true });
 let data = { v: 1, maps: {} };
 if (boardFile && fs.existsSync(boardFile)) { const o = JSON.parse(fs.readFileSync(boardFile, 'utf8')); if (o && o.data) data = o.data; }
