@@ -1049,6 +1049,18 @@ export class Game {
       if (dv > 0) { const J = dv * k; v.vx -= J * nx / m; v.vz -= J * nz / m; v.r += rn * J / v.Iz; }
     }
   }
+  // [isl-tube] a low curb along a deck's edge (road.wallLine hop: the timber curb of Volcano Island's trestle, the jetty's wheel guard)
+  // is a wall to a car that meets it gently: at a crawl, or grazing it. Hit hard (the car's outline closing on it at 4 m/s or more,
+  // over 30 km/h) the tires climb it and the car goes over with a jolt and a hop (airPost edge lip), and off the deck beyond it is
+  // the sea (waterfall.js). Once over, it stays over (0.8 s): no wall half way across the curb.
+  hopOver(v, ax, az, nx, nz) {
+    const H = this._hop || (this._hop = { until: -1 }), now = this.time || 0;
+    if (now < H.until) return true;
+    const dc = (v.x - ax) * nx + (v.z - az) * nz; if (dc > 2.6) return false;   // only when the car is right at it
+    const vn = -(v.vx * nx + v.vz * nz);
+    if (vn > 4 && v.speed > 8.3) { H.until = now + 0.8; this.shake = Math.max(this.shake || 0, Math.min(0.45, 0.12 + vn * 0.03)); return true; }
+    return false;
+  }
   // per frame, after the physics: the landing thump and the fall into the crack
   airFrame(dt, v) {
     const A = this._air, road = this.level.road;
@@ -1237,7 +1249,8 @@ export class Game {
         const h = v.circleHit(x, z, 0.02, _VH); if (!h || h.pen < minPen) return;
         nT = v.touch(_T, nT, 8 + (nT % 8), -h.pen, h.px, h.pz, h.nx, h.nz);
       };
-      road.segments(Math.round(v.hintS / road.ds), (ax, az, bx, bz, nx2, nz2, curb) => {
+      road.segments(Math.round(v.hintS / road.ds), (ax, az, bx, bz, nx2, nz2, curb, hop) => {
+        if (hop && this.hopOver(v, ax, az, nx2, nz2)) { pvA = null; return; }   // [isl-tube] a low deck curb taken hard and fast: over it (the curb is in the car's ground)
         if (!curb) {
           const cont = pvA && Math.abs(pvA[2] - ax) < 1e-3 && Math.abs(pvA[3] - az) < 1e-3;
           if (pvA && !cont) vtx(pvA[2], pvA[3], pvA[4], pvA[5]);                      // the previous run's free end
@@ -1410,7 +1423,7 @@ export class Game {
       const hgt = Math.max(h0, lookH + (h0 - lookH) * 0.85 * (dist + 2.3) / d0, hh + 0.8);
       _v.set(v.x - Math.sin(C.yaw) * dist, 0, v.z - Math.cos(C.yaw) * dist);
       const ex = fence(_v, 0.6); C.lift = damp(C.lift || 0, Math.min(1.1, ex * 0.45), 6, dt);       // squeezed against a barrier: rise a little instead
-      { const gy = terrain ? terrain.height(_v.x, _v.z) : -1e9, want = Math.max(C.hy + hgt + C.lift, gy + 0.5); C.cy = C.cy == null || !Number.isFinite(C.cy) ? want : damp(C.cy, want, 6, dt); _v.y = Math.max(C.cy, gy + 0.2, v.y + hh + 0.8); }   // [isl5] the camera's clearance over the ground eases instead of stepping with every bump under it   // [cam] floor: over the car's roof
+      { const gy = terrain ? (road && road.opts.camGround ? road.opts.camGround(_v.x, _v.z, terrain) : terrain.height(_v.x, _v.z)) : -1e9, want = Math.max(C.hy + hgt + C.lift, gy + 0.5); C.cy = C.cy == null || !Number.isFinite(C.cy) ? want : damp(C.cy, want, 6, dt); _v.y = Math.max(C.cy, gy + 0.2, v.y + hh + 0.8); }   // [isl5] the camera's clearance over the ground eases instead of stepping with every bump under it   // [cam] floor: over the car's roof   // [isl-tube] road.opts.camGround: a map's own ground for the camera (under a tunnel roof it is the road, not the hill over it)
       cam.position.set(_v.x + sx, _v.y + sy, _v.z);
       const cr = Math.cos(C.yaw), sn = Math.sin(C.yaw); cam.up.set(-cr * Math.sin(C.roll + sr), Math.cos(C.roll + sr), sn * Math.sin(C.roll + sr));
       // look just ahead of the car along the camera line, leaning toward where the nose points as the angle grows

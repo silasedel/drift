@@ -5401,6 +5401,110 @@
    "credit": "dead ghost gum (stag) (mid LOD) - Ghost gum tree model (user-supplied download, 2015), textures from the user's own ChatGPT gum atlas and the model's branch maps (tools/env/scripts/build_ghostgum_tex.py, bl_ghost_gum.py)",
    "note": "materials bark / bark_dead / bark_strip / leaves / litter; textures shared from props/ggumtex/ (external URIs, deduplicated in assets.js)",
    "lodOf": "ggum_stag"
+  },
+  {
+   "name": "sea_mullet",
+   "size": [
+    0.37,
+    0.36,
+    1.0
+   ],
+   "tris": 1800,
+   "tags": [
+    "island",
+    "animal",
+    "sea"
+   ],
+   "kb": 278,
+   "credit": "Southline model library, 'Fish 2 - Striped Silver Mullet' (source and license unknown in Models/catalog.csv) - welded, decimated, colour and normals baked [isl-tube]",
+   "note": "centred on its middle, head +Z, 1 m long (scaled where placed); swims by a vertex-shader bend in island_tube.js"
+  },
+  {
+   "name": "sea_silverfish",
+   "size": [
+    0.19,
+    0.36,
+    0.96
+   ],
+   "tris": 5636,
+   "tags": [
+    "island",
+    "animal",
+    "sea"
+   ],
+   "kb": 527,
+   "credit": "Southline model library, 'Fish 1 - Silver-Brown Freshwater Fish' (source and license unknown in Models/catalog.csv) - welded, decimated, colour and normals baked [isl-tube]",
+   "note": "centred on its middle, head +Z, 1 m long (scaled where placed); swims by a vertex-shader bend in island_tube.js"
+  },
+  {
+   "name": "sea_goby",
+   "size": [
+    0.29,
+    0.18,
+    1.0
+   ],
+   "tris": 1600,
+   "tags": [
+    "island",
+    "animal",
+    "sea"
+   ],
+   "kb": 293,
+   "credit": "Southline model library, 'Fish 3 - Slim Spotted Goby' (source and license unknown in Models/catalog.csv) - welded, decimated, colour and normals baked [isl-tube]",
+   "note": "centred on its middle, head +Z, 1 m long (scaled where placed); swims by a vertex-shader bend in island_tube.js"
+  },
+  {
+   "name": "sea_crab",
+   "size": [
+    0.93,
+    1.0,
+    0.48
+   ],
+   "tris": 2998,
+   "tags": [
+    "island",
+    "animal",
+    "sea"
+   ],
+   "kb": 580,
+   "credit": "Southline model library, 'Crab 1 - Mangrove Crab With Raised Claws' (source and license unknown in Models/catalog.csv) - welded, decimated, colour and normals baked [isl-tube]",
+   "note": "centred, faces +Z; placed on the sea floor round the glass tube by island_tube.js"
+  },
+  {
+   "name": "sea_turtle",
+   "size": [
+    0.95,
+    0.3,
+    0.86
+   ],
+   "tris": 12496,
+   "tags": [
+    "island",
+    "animal",
+    "sea"
+   ],
+   "kb": 3073,
+   "credit": "Southline model library, 'Sea Turtle 1 - Barnacled Sea Turtle' (source and license unknown in Models/catalog.csv) - welded, decimated, colour and normals baked [isl-tube]",
+   "note": "rigged, its swim action played by island_tube.js (AnimationMixer)"
+  },
+  {
+   "name": "sea_mullet_lo",
+   "size": [
+    0.37,
+    0.36,
+    1.0
+   ],
+   "tris": 900,
+   "tags": [
+    "island",
+    "animal",
+    "sea",
+    "lod"
+   ],
+   "kb": 109,
+   "credit": "Southline model library, 'Fish 2 - Striped Silver Mullet' (source and license unknown in Models/catalog.csv) - welded, decimated, colour and normals baked [isl-tube]",
+   "note": "the far schools' mullet (900 triangles, 512 px maps)",
+   "lodOf": "sea_mullet"
   }
  ],
  "credits": [

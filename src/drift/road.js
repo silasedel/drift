@@ -955,12 +955,12 @@ export class Road {
     if (!this.rails[0]) return;
     const tr = this.track, a0 = Math.max(this.iMin ?? 0, i - span), a1 = Math.min((this.iMax ?? this.n - 1) - 1, i + span);
     for (let sd = 0; sd < 2; sd++) {
-      const R = this.rails[sd], sgn = sd ? -1 : 1, open = this.railOpen && this.railOpen[sd], curb = this.railCurb && this.railCurb[sd];   // left rail's inward normal is +right
+      const R = this.rails[sd], sgn = sd ? -1 : 1, open = this.railOpen && this.railOpen[sd], curb = this.railCurb && this.railCurb[sd], hop = this.railHop && this.railHop[sd];   // left rail's inward normal is +right
       for (let k = a0; k <= a1; k++) {
         if (open && (open[k] || open[k + 1])) continue;            // [sak] an open edge: nothing to hit
         const ax = R[k * 2], az = R[k * 2 + 1], bx = R[k * 2 + 2], bz = R[k * 2 + 3];
         const dx = bx - ax, dz = bz - az, l = Math.hypot(dx, dz) || 1;
-        cb(ax, az, bx, bz, sgn * -dz / l, sgn * dx / l, curb ? curb[k] & curb[k + 1] : 0);   // [hitbox] 7th: a kerbstone, not a wall
+        cb(ax, az, bx, bz, sgn * -dz / l, sgn * dx / l, curb ? curb[k] & curb[k + 1] : 0, hop ? hop[k] & hop[k + 1] : 0);   // [hitbox] 7th: a kerbstone, not a wall; [isl-tube] 8th: a low deck curb a fast car goes over (game.js hopOver)
       }
     }
     for (const c of this.caps) cb(c.ax, c.az, c.bx, c.bz, c.nx, c.nz);
@@ -969,8 +969,11 @@ export class Road {
   // line at tOf(i) metres from the centre line, and are closed (railOpen cleared). The car's outline then meets the drawn curb,
   // wheel guard or railing face like a wall (game.js barriers), instead of a wheel riding up a low curb and the car rolling over
   // it, or a line half a metre off the drawn railing. Neighbouring samples join it with one straight segment: no gap at the ends.
-  wallLine(i0, i1, tOf, sides = [0, 1]) {
+  // [isl-tube] o.hop: the edge is a low curb (a deck's timber curb, a jetty's wheel guard): a wall to a car that meets it gently,
+  // ridden over by one that hits it hard and fast (game.js hopOver; the curb's own profile is in the car's ground)
+  wallLine(i0, i1, tOf, sides = [0, 1], o = {}) {
     if (!this.rails || !this.rails[0]) return;
+    if (o.hop && !this.railHop) this.railHop = [new Uint8Array(this.n), new Uint8Array(this.n)];
     const p = {};
     for (const sd of sides) for (let i = Math.max(0, i0); i <= Math.min(this.n - 1, i1); i++) {
       // [hitbox] where the road's own barrier is drawn and stands nearer the road than the structure's edge (a guardrail running
@@ -979,6 +982,7 @@ export class Road {
       if (this.railVis && this.railVis[sd][i] && !(this.railOpen && this.railOpen[sd][i])) { const c = this.pt(i, 0, 0, {}), now = Math.hypot(this.rails[sd][i * 2] - c.x, this.rails[sd][i * 2 + 1] - c.z); if (now < tOf(i) - 0.05) continue; }
       this.pt(i, (sd ? 1 : -1) * tOf(i), 0, p); this.rails[sd][i * 2] = p.x; this.rails[sd][i * 2 + 1] = p.z;
       (this.railWall || (this.railWall = [new Uint8Array(this.n), new Uint8Array(this.n)]))[sd][i] = 1;   // [hitbox] a structure's drawn face: an edge opened later around it leaves it closed
+      if (this.railHop) this.railHop[sd][i] = o.hop ? 1 : 0;   // [isl-tube]
       if (this.railOpen) this.railOpen[sd][i] = 0;
     }
   }

@@ -11,6 +11,7 @@ import { dressTrestle } from './island_trestle.js';   // [isl4] the Old Trestle
 import { buildOverpasses, underDeck } from './island_overpass.js';
 import { nearIslandCards } from './island_near.js';
 import { dressChasm } from './island_chasm.js';   // [isl5] the chasm on the final straight   // [isl5] the near-horizon islands as image impostors   // [isl5] the Spiral's and the Corkscrew's overpasses
+import { dressTube } from './island_tube.js';   // [isl-tube] the glass tube under the bay
 let REC = null;   // [isl3] what dressIsland placed (name, [x, y, z, yaw, scale, ...]): dev/island_check.js tests it against the road
 const instProp = (level, A, name, list, o) => { if (REC) REC.push({ name, list }); return instKit(level, A, name, list, o); };
 
@@ -147,6 +148,7 @@ export function islandAvoid(level, x, z) {
   if (level.road && level.terrain && underDeck(level, x, z) < rw + 7) return true;   // [isl5] nor under or through an overpass deck
   if (C.canyon.some((g) => s > g.s0 - 25 && s < g.s1 + 10) && q.d < rw + 70) return true;   // [isl3] the lava canyon is bare rock (dressCanyon plants its own)
   if (C.bridge.some((g) => s > g.s0 - 16 && s < g.s1 + 16) && q.d < rw + 30) return true;
+  if (tr.tube && s > tr.tube.s0 - 6 && s < tr.tube.s1 + 6 && q.d < rw + (s > tr.tube.g0 - 30 && s < tr.tube.g1 + 30 ? 40 : 3.4)) return true;   // [isl-tube] nothing in the cuts or over their edges; nothing round the glass
   if (q.t < 0 && C.rim.some((g) => s > g.s0 - 2 && s < g.s1 + 2) && q.d < rw + 8) return true;
   if (q.t < 0 && (C.ledge || (C.ledge = tr.tags.filter((g) => g.tag === 'ledge'))).some((g) => s > g.s0 - 2 && s < g.s1 + 2) && q.d < rw + 14) return true;   // [isl4] the ledges: bare to the drop
   const V = level.terrain && level.terrain.volcano, cl = V && V.climb;
@@ -263,10 +265,11 @@ async function buildJetty(level, A, seaY) {
     return Math.max(yT, yRoad - STEP - NOSE - (d - OUT) * 12);
   };
   road.opts.edgeFallAt = (s) => (s >= sA && s <= sB ? WALK - 0.4 : 0.35);   // [isl4] only on the jetty (the trestle and the ledges have no walkway)   // [isl4] waterfall.js overWater: the car's middle past the lip before it tips into the sea
-  // [brgwall] the wheel guard is a wall: the car's outline stops at its inner face (road.wallLine) instead of the wheels hopping it
-  // at speed and the car rolling over the nosing into the sea; no lip hop on the deck (edgeLipU -1)
-  road.wallLine(ia, ib, (i) => tr.ch.rw[i] + LIP0 + 0.03);
-  road.opts.edgeLipU = (s, d) => (s < sA || s > sB ? null : -1);   // [isl4]
+  // [brgwall] the wheel guard's inner face is the car's barrier line (road.wallLine), so a slow car never rolls over the nosing;
+  // [isl-tube] but a wall only to a car that meets it gently: hit hard and fast (game.js hopOver) it is ridden over with a jolt and a hop
+  // (edgeLipU: its rising face), and past the nosing is the sea
+  road.wallLine(ia, ib, (i) => tr.ch.rw[i] + LIP0 + 0.03, [0, 1], { hop: true });
+  road.opts.edgeLipU = (s, d) => (s < sA || s > sB ? null : d > LIP0 && d < LIP0 + LIPW ? (d - LIP0) / LIPW : -1);   // [isl4]
   // steel finger joints across the deck over every second bent; bolt heads along the wheel guards
   const BENT = 9, boxes = { cap: [], girder: [], steel: [] }, piles = [], foam = [], ladders = [];
   const yAt = (i) => tr.py[i];
@@ -630,6 +633,7 @@ export async function dressIsland(level, A) {
   let gutters = 0; try { gutters = await climbGutters(level, A); } catch (e) { console.warn('[isl3] gutters', e); }
   let fissure = null; try { fissure = dressJump(level); } catch (e) { console.warn('[isl4] fissure', e); }
   let trestle = null; try { trestle = await dressTrestle(level, A, seaY); } catch (e) { console.warn('[isl4] trestle', e); }
+  let tube = null; try { tube = await dressTube(level, A, seaY); } catch (e) { console.warn('[isl-tube] tube', e); }
   let overpass = null; try { overpass = await buildOverpasses(level, A); } catch (e) { console.warn('[isl5] overpass', e); }
   let chasm = null; try { chasm = await dressChasm(level, A); } catch (e) { console.warn('[isl5] chasm', e); }
   let farIslands = 0, nBoats = 0; try { farIslands = nearIslandCards(level, seaY); farIslands += farIslandCards(level, seaY);   // [isl5] image impostors (island_near.js) instead of the modelled shapes
@@ -637,5 +641,5 @@ export async function dressIsland(level, A) {
   // steam from the crater: a broad slow column leaning downwind, a thinner wisp from the breach
   const V = level.terrain && level.terrain.volcano; let top = 0;
   if (V) { top = V.top; const c = V.crater || V; plume(level, c.x, level.terrain.height(c.x, c.z), c.z); }
-  level.islandStats = { trestle, overpass, chasm, fissure, canyon, gutters, farIslands, boats: nBoats, flowers: nFl, fanPalms: nF, shelves: n1, boulders: n2, flows: n3, cutSlabs: nCut + nRoadCut, summit: Math.round(top - tr.py[Math.round(a / tr.ds)]), jetty, climbRocks: nC, vents: vents.length };
+  level.islandStats = { trestle, tube, overpass, chasm, fissure, canyon, gutters, farIslands, boats: nBoats, flowers: nFl, fanPalms: nF, shelves: n1, boulders: n2, flows: n3, cutSlabs: nCut + nRoadCut, summit: Math.round(top - tr.py[Math.round(a / tr.ds)]), jetty, climbRocks: nC, vents: vents.length };
 }

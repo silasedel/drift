@@ -186,6 +186,18 @@ markings and textures (`tools/driver/racer_build.py`); the formula car's driver 
 
 - `public/drift/art/near_islands.webp`: cut-outs of the user's own generated island images (`source-models/incoming/islands_gpt`: `island_jungle.webp`, `islets_rocky.webp`), packed as image impostors for the islands 3-7 km out (`src/drift/island_near.js`).
 
+
+## Volcano Island glass tube sea life (Dec 5) [isl-tube]
+
+From the user's Southline model library (`Models/Animals`; source and license listed as unknown in `Models/catalog.csv`), copied,
+the scan helpers (colour-checker cube, cameras, lights) dropped, welded, decimated and their colour and normals baked onto fresh
+UVs at 1k (scratch Blender scripts `bake_low.py` / `turtle.py`); no brand marks on any of them:
+- `sea_mullet` ("Fish 2 - Striped Silver Mullet", 101k -> 1.8k triangles; `sea_mullet_lo` 900 for the far schools), `sea_silverfish` ("Fish 1 - Silver-Brown Freshwater Fish",
+  492k -> 5.6k), `sea_goby` ("Fish 3 - Slim Spotted Goby", 50k -> 1.6k): the schools and the gobies round the glass tube.
+- `sea_crab` ("Crab 1 - Mangrove Crab With Raised Claws", 759k -> 3k).
+- `sea_turtle` ("Sea Turtle 1 - Barnacled Sea Turtle", FBX with its rig and swim action, 12.5k triangles, textures 2k / 1k).
+The seaweed, light shafts, caustics and the surface seen from below are procedural (`src/drift/island_tube.js`).
+
 ## Karst Peaks textures (Dec 5) — `tools/env/scripts/build_karst_tex.py` [karst]
 
 Poly Haven (https://polyhaven.com, CC0), 2K JPG sets (diffuse, normal GL, ARM, displacement), recoloured for the map:

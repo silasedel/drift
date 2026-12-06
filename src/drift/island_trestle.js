@@ -83,11 +83,14 @@ async function trestleRun(level, A, seaY, s0, s1) {
   bi.castShadow = bi.receiveShadow = true; bi.name = 'isl4:trestle-beams'; grp.add(bi);
   // the curb is the deck's edge in the car's ground, past it the sea. [brgwall] and it is a wall: the car's outline stops at its
   // inner face (road.wallLine; it was a ramp the wheels rode up at speed, and with a wheel on the 28 cm curb and the next out over
-  // the water the car stood on its side against it), so no hop over it (edgeLipU: none on the deck)
-  road.wallLine(ia, ib, (i) => road.rw[i] + 0.03);
+  // the water the car stood on its side against it).
+  // [isl-tube] ... but a wall only to a car that meets it gently: hit hard and fast (game.js hopOver) the tires climb it with a jolt and
+  // a hop (the curb's profile is the car's ground, edgeLipU its rising face) and the car goes over the edge into the sea (the user:
+  // "I hit the bump, and the car didn't go over, which if you're going really fast in real life it definitely would")
+  road.wallLine(ia, ib, (i) => road.rw[i] + 0.03, [0, 1], { hop: true });
   const sA = ia * ds, sB = ib * ds, prevY = road.opts.edgeY, prevU = road.opts.edgeLipU;
   road.opts.edgeY = (s, d, yRoad, trk, Tr, x, z) => { if (s >= sA && s <= sB) { if (d < CW) return yRoad + curbY(d); const yT = Tr ? Tr.height(x, z) : -1e9; return Math.max(yT, yRoad - DEP - (d - CW) * 12); } return prevY ? prevY(s, d, yRoad, trk, Tr, x, z) : null; };
-  road.opts.edgeLipU = (s, d) => { if (s >= sA && s <= sB) return -1; return prevU ? prevU(s, d) : null; };
+  road.opts.edgeLipU = (s, d) => { if (s >= sA && s <= sB) return d > 0 && d < CW ? d / CW : -1; return prevU ? prevU(s, d) : null; };   // [isl-tube] the curb's face
   level.root.add(grp);
   level.updaters.push((dt, t) => { if (mPile.userData.tidal) mPile.userData.tidal.uT.value = t || 0; });
   return { from: Math.round(ia * ds - road.sStart), to: Math.round(ib * ds - road.sStart), piles: piles.length, beams: beams.length };
