@@ -134,7 +134,7 @@ export function karstGallery(level, G, mat, matIn = mat) {
   const sill = (s) => { for (const [a, b] of wins) if (s > a && s < b) { const u = (s - a) / (b - a); return 1.15 - 0.12 * Math.sin(Math.PI * u); } return 1.15; };
   // the inside (dark, its own material): the inner wall, the vault, the lintels' undersides, into the rock over them
   sweep(geoIn, S0, S1, (s) => { const rw = rwAt(s);
-    return [[rw + 1.25 + Math.abs(nz(s, 1, 0.2)), -0.6, 0.3], [rw + 1.25 + Math.abs(nz(s, 2, 0.5)) + Math.abs(nb(s, 2, 0.4)), 2.6, 0.22], [rw + 0.9 + Math.abs(nz(s, 3, 0.6)), 4.8, 0.18],
+    return [[rw + 1.25 + Math.abs(nz(s, 1, 0.2)), -0.6, 0.3], [rw + 1.25 + Math.min(0.5, Math.abs(nz(s, 2, 0.5)) + Math.abs(nb(s, 2, 0.4))), 2.6, 0.22], [rw + 0.9 + Math.min(0.6, Math.abs(nz(s, 3, 0.6))), 4.8, 0.18],   // ([karstv11] never back past rw + 1.75: the terrain's toe behind showed through as a row of spikes)
       [rw * 0.35 + nb(s, 4, 0.6), Math.max(5.6, 6.2 + nz(s, 4, 0.6) + nb(s, 4, 0.4)), 0.16], [-rw * 0.3 + nb(s, 5, 0.6), Math.max(5.6, 6.2 + nz(s, 5, 0.6) + nb(s, 5, 0.4)), 0.18], [-(rw + 0.62) - Math.abs(nz(s, 6, 0.15)), Math.max(5.2, 5.5 + nz(s, 6, 0.3)), 0.3],
       [-(rw + 0.62) - Math.abs(nz(s, 7, 0.1)), arch(s), 0.4], [-(rw + 1.5), arch(s) + 0.05, 0.5],
       // [karstv11] its back follows the vault 1-1.4 m out (it was a rectangle to rw + 9 and 7.2 m: at the portals its end showed
@@ -147,7 +147,12 @@ export function karstGallery(level, G, mat, matIn = mat) {
   // ribs (quartzite splits along vertical joints), and each height band of the face set out or back on its own)
   const bt = (s) => { const r = 1 - Math.abs(fbm2(s * 0.09 + 3, 70, 3) * 2 - 1); return (r * r - 0.35) * 6 + nb(s, 70, 1) * 1.6 + nz(s, 71, 0.8); };
   const band = (s, k) => (fbm2(s * 0.05 + k * 3.7, 200 + k, 2) - 0.5) * 3.2;
-  const face = (s) => { const rw = rwAt(s), b = bt(s);
+  // ([karstv11] over the last 5 m at each portal the face above the lintels draws back toward the bluff in a ragged slope, so its
+  // end is not one flat vertical cut beside the entrance)
+  const endK = (s) => Math.min(1, (s - S0) / 5, (S1 - s) / 5);
+  const face = (s) => { const rw = rwAt(s), b = bt(s), e = endK(s), pull = (w, y, k) => (y > 8 ? (rw + 8) + (w - rw - 8) * (0.3 + 0.7 * e) + nz(s, 400 + k, 0.8) * (1 - e) : w);
+    return faceRaw(s, rw, b).map(([w, y, ao], k) => (k >= 2 && k <= 7 ? [pull(w, y, k), y, ao] : [w, y, ao])); };
+  const faceRaw = (s, rw, b) => {
     return [[-(rw + 1.5), arch(s) + 0.05, 0.75], [-(rw + 2.3) + nz(s, 8, 0.3), arch(s) + nz(s, 8, 0.15), 0.95], [-(rw + 2.8) + nz(s, 9, 0.5) + b * 0.5, 7 + Math.abs(nb(s, 9, 2.2)) + nz(s, 9, 0.6), 1],   // (the lintels' faces: no damp, mossy band along them)
       [-(rw + 2.7) + nb(s, 10, 1.0) + b + band(s, 1), 13 + nz(s, 10, 0.8), 0.95], [-(rw + 2.2) + nb(s, 11, 1.2) + b + band(s, 2), 19 + nz(s, 11, 1.0), 1], [-(rw + 1.2) + nb(s, 12, 1.3) + b + band(s, 3), 25 + nz(s, 12, 1.2), 1],
       [nb(s, 13, 1.4) + b + band(s, 4), 31 + nz(s, 13, 1.4), 1], [rw + 2.5 + nb(s, 14, 1.4) + b * 0.6, 36 + nz(s, 14, 1.4), 0.95], [rw + 8, 40, 0.8], [rw + 12, 38, 0.6], [rw + 12, 7.2, 0.4], [-(rw + 1.5), 7.2, 0.5]]; };
@@ -156,7 +161,8 @@ export function karstGallery(level, G, mat, matIn = mat) {
   // entrance; the face is capped at the portals and the bluff carries on round them)
   // what grows on it: figs, shrubs and ferns on the face's ledges, ferns hanging from the window sills (clingPlants items)
   const plants = [], out = (s) => { const h = tr.heading(s); return Math.atan2(-sg * Math.sin(h), sg * Math.cos(h)); };   // the bearing out over the valley
-  for (let s = S0 + 1; s <= S1 - 1; s += 1.6) {   // ([karstv11] on the face only: past the portals they hung in the air once the brows went) const u = fbm2(s * 0.9, 17, 2), v = fbm2(s * 0.7, 29, 2); if (u < 0.45) continue;
+  // ([karstv11] on the face only: past the portals they hung in the air once the brows went)
+  for (let s = S0 + 1; s <= S1 - 1; s += 1.6) { const u = fbm2(s * 0.9, 17, 2), v = fbm2(s * 0.7, 29, 2); if (u < 0.45) continue;
     const sec = face(Math.min(S1, Math.max(S0, s))), j = 2 + Math.floor(v * 5), A = sec[j], B = sec[j + 1], f = fbm2(s * 1.3, 41, 2), w = A[0] + (B[0] - A[0]) * f, y = A[1] + (B[1] - A[1]) * f;
     const p = at(s, w - 0.15, y - 0.2), kind = u > 0.75 ? 4 : u > 0.6 ? 0 : 1;
     plants.push([p[0], p[1], p[2], out(s), kind, kind === 4 ? 0.22 + v * 0.16 : kind === 0 ? 1.1 + v * 1.2 : 1.4 + v * 1.4, kind === 1 ? 1.2 + f * 0.8 : 0.35 + f * 0.4]); }
