@@ -10,7 +10,8 @@ const SOUND_SLOTS = new Set(['swap', 'intake', 'exhaust', 'ecu', 'cams', 'build'
 
 const LOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><rect x="5" y="11" width="14" height="10" rx="1.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
 const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
-const WRENCH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0 5 5L21 13l-3 3-1.6-1.6-6.8 6.8a2.1 2.1 0 0 1-3-3l6.8-6.8L11.8 9.8l3-3z"/></svg>';
+// [modshop] a plain open-end wrench (the user: "just make it a normal cool wrench icon"): a C-shaped head and a straight handle, at 45 degrees
+const WRENCH = '<svg viewBox="0 0 24 24" fill="currentColor"><g transform="rotate(45 12 12)"><path d="M10.3 1.54A4.4 4.4 0 1 0 13.7 1.54V6.1H10.3Z"/><path d="M10.6 9H13.4V20.4A1.4 1.4 0 0 1 10.6 20.4Z"/></g></svg>';
 const BRUSH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18.4 2.6l3 3-9.9 9.9-3-3z"/><path d="M8.5 12.5c-2.5 0-4 1.6-4 3.8 0 1.4-.8 2.3-2 2.7 1.3 1.6 3.3 2.4 5.3 2.4 3 0 4.7-2 4.7-4.4"/></svg>';
 export const SHOP_ICON = { lock: LOCK, check: CHECK, wrench: WRENCH, brush: BRUSH };
 export const money = (n) => '$' + num(n);
@@ -131,28 +132,35 @@ export function paintShopPage(M) {
   const finEl = h('div', 'ps-fin', right, '<div class="ps-k">FINISH</div><div class="fm-seg"></div>'), finSeg = finEl.querySelector('.fm-seg');
   const facEl = h('div', 'ps-sec', right, '<div class="ps-k">FACTORY COLORS</div><div class="ps-grid"></div>'), cusEl = h('div', 'ps-sec', right, '<div class="ps-k">CUSTOM COLORS</div><div class="ps-grid"></div>');
   const foot = h('div', 'ps-foot', right, '<div class="ps-sel"><i></i><div><b></b><span></span></div></div><div class="ps-price"></div>');
-  const go = M.b(foot, 'APPLY', () => apply(), 'primary big');
+  const go = M.b(foot, 'APPLY', () => apply(), 'primary big'); if (!ECONOMY_ON) go.style.display = 'none';   // a click sets the paint
   const cost = () => (C.ownsPaint(car, sel.hex, sel.finish) ? 0 : paintCost(id, sel.kind, sel.finish));
   const drawFoot = () => {
     const owned = C.ownsPaint(car, sel.hex, sel.finish), c = cost(), worn = paintKey(sel.hex, sel.finish) === paintKey(g.paintOf(id).hex, g.paintOf(id).finish);
     foot.querySelector('.ps-sel i').style.setProperty('--c', sel.hex);
     foot.querySelector('.ps-sel b').textContent = nameOf(sel.hex).toUpperCase();
     foot.querySelector('.ps-sel span').textContent = (FINISHES.find((f) => f[0] === sel.finish) || [0, sel.finish])[1];
-    foot.querySelector('.ps-price').innerHTML = worn ? `${CHECK}ON THE CAR` : C.creative ? (ECONOMY_ON ? 'FREE' : '') : owned ? `${CHECK}OWNED` : money(c);
+    foot.querySelector('.ps-price').innerHTML = !ECONOMY_ON ? '' : worn ? `${CHECK}ON THE CAR` : C.creative ? 'FREE' : owned ? `${CHECK}OWNED` : money(c);
     go.querySelector('span').textContent = worn ? 'ON THE CAR' : C.creative || owned ? 'APPLY' : `BUY ${money(c)}`;
     go.classList.toggle('poor', !C.creative && !owned && C.money < c);
     for (const sw of right.querySelectorAll('.ps-sw')) { sw.classList.toggle('on', sw._hex === sel.hex); sw.classList.toggle('own', C.ownsPaint(car, sw._hex, sel.finish)); }
     for (const b of finSeg.children) b.classList.toggle('on', b._f === sel.finish);
   };
-  const pick = (hex, finish, kind) => { sel = { hex, finish: finish || sel.finish, kind: kind || kindOf(hex) }; g.previewPaint(sel.hex, sel.finish); drawFoot(); };
+  // [modshop] no hover preview: a click sets the color (or finish) and sprays it on (game.setPaint sweep); with money on, a
+  // click previews and APPLY buys as before
+  const pick = (hex, finish, kind) => {
+    sel = { hex, finish: finish || sel.finish, kind: kind || kindOf(hex) };
+    const worn = g.paintOf(id);
+    if (!ECONOMY_ON) { if (paintKey(sel.hex, sel.finish) !== paintKey(worn.hex, worn.finish)) { g.setPaint(sel.hex, sel.finish, true); M.sfx('uiSelect'); } }
+    else g.previewPaint(sel.hex, sel.finish);
+    drawFoot();
+  };
   for (const [f, label, add] of FINISHES) {
     const b = h('button', '', finSeg, `${label}${add && !C.creative ? `<small>+${money(paintCost(id, 'custom', f) - paintCost(id, 'custom', 'solid'))}</small>` : ''}`); b._f = f; b.dataset.nav = '';
     b.onclick = (e) => { e.stopPropagation(); M.sfx('ui'); pick(sel.hex, f, sel.kind); };
   }
   const sw = (grid, hex, name, kind, finish) => {
     const b = h('button', 'ps-sw', grid, `<i></i><span>${esc(name)}</span>`); b._hex = String(hex).toLowerCase(); b.style.setProperty('--c', hex); b.dataset.nav = '';
-    b._onFocus = () => g.previewPaint(b._hex, sel.finish);
-    b.onclick = (e) => { e.stopPropagation(); M.sfx('uiSelect'); pick(b._hex, kind === 'factory' && finish ? finish : sel.finish, kind); };
+    b.onclick = (e) => { e.stopPropagation(); pick(b._hex, kind === 'factory' && finish ? finish : sel.finish, kind); };
     return b;
   };
   (car.paints || []).forEach((hex) => { const pi = info.find((x) => String(x.hex).toLowerCase() === String(hex).toLowerCase()); sw(facEl.querySelector('.ps-grid'), hex, pi ? pi.name : 'Factory', 'factory', pi && pi.finish); });

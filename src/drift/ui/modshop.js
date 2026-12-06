@@ -10,6 +10,7 @@ import { h, esc } from './pedals.js';
 import { MI } from './modicons.js';
 import { GROUPS, ROWS, rowOptions, rowCurrent, withOption } from '../modtiers.js';
 import { PART } from '../career.js';
+import { rimThumbs, loadRim } from '../carmods.js';
 const pips = (n) => (n ? `<span class="ms-pips">${[1, 2, 3].map((i) => `<i class="${i <= n ? 'on' : ''}"></i>`).join('')}</span>` : '');
 
 export function modShopPage(M, { statsCard, figsFor, tunePage, paintShopPage }) {
@@ -18,7 +19,6 @@ export function modShopPage(M, { statsCard, figsFor, tunePage, paintShopPage }) 
   const { p, head, body } = M.pageShell('MOD SHOP', { clear: true });
   p.classList.add('fm-shop', 'ms-shop');
   const tabsEl = h('div', 'ms-tabs', head); head.insertBefore(tabsEl, head.querySelector('.fm-spacer'));
-  M.keyhint(head, [['Q E', 'SECTION'], ['ENTER', 'FIT'], ['T', 'TUNE']]);
   const left = h('div', 'ms-rows', body), stage = h('div', 'sh-stage', body), right = h('div', 'ms-panel', body);
   // the build strip: the car's name (the rating bars below are the comparison; no class, no level)
   h('div', 'ms-build', right, `<span class="car">${esc(car.name)}</span>`);
@@ -76,7 +76,7 @@ export function modShopPage(M, { statsCard, figsFor, tunePage, paintShopPage }) 
     ph.innerHTML = `<i class="ic">${MI(R.icon)}</i><div><b>${esc(R.name)}</b></div>`;
     note.textContent = ''; stats.style.display = R.look ? 'none' : '';   // the looks: the car is the comparison
     if (!cur.exact && cur.mine.length) note.innerHTML = `<b>YOUR BUILD</b> ${cur.mine.map((q) => esc((PART[q] || {}).name || q)).join(' · ')}`;
-    optsEl.classList.toggle('swatches', !!opts.some((o) => o.color));
+    optsEl.classList.toggle('swatches', !!opts.some((o) => o.color)); optsEl.classList.toggle('wheels', row === 'wheels');
     for (const o of opts) {
       const on = cur.exact && cur.opt === o;
       const el = h('button', 'ms-opt' + (on ? ' on' : '') + (o.stock ? ' stock' : ''), optsEl,
@@ -93,6 +93,19 @@ export function modShopPage(M, { statsCard, figsFor, tunePage, paintShopPage }) 
         fitOpt(o);
       };
     }
+    if (row === 'wheels') wheelTiles(opts);
+  };
+  // [modshop] the WHEELS tiles: each wheel as it will look (carmods.js rimThumbs: rendered once per car and option, cached)
+  const wheelTiles = (opts) => {
+    const thumbs = M._rimThumbs || (M._rimThumbs = {}), k = (o) => id + ':' + o.id;
+    const fill = () => { for (const o of opts) { const u = thumbs[k(o)], el = optsEl.querySelector(`[data-opt="${o.id}"] .ic`); if (u && el) el.innerHTML = `<img alt="" src="${u}">`; } };
+    const need = opts.filter((o) => !thumbs[k(o)]); if (!need.length) { fill(); return; }
+    loadRim('5spoke').catch(() => null).then(() => {
+      if (row !== 'wheels' || !g.model || g.modelId !== id || !g.renderer || !g.renderer.gl) return;
+      const looks = need.map((o) => { const f = (o.parts[0] && PART[o.parts[0]] && PART[o.parts[0]].fx) || {}; return { rim: f.rim || null, kind: f.rimModel || null }; });
+      let urls = []; try { urls = rimThumbs(g.renderer.gl, g.model, looks, g.garageEnv ? g.garageEnv() : null); } catch (e) { console.warn('[modshop] wheel tiles', e); }
+      need.forEach((o, i) => { if (urls[i]) thumbs[k(o)] = urls[i]; }); fill();
+    });
   };
   const fitOpt = (o) => {
     for (const s of ROWS[row].slots) C.remove(id, s);

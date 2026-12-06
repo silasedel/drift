@@ -243,6 +243,9 @@
 .ms-opts.swatches .ms-opt .tx span { display: none; }
 .ms-opts.swatches .ms-opt .tx b { font-size: 0.72rem; }
 .ms-opts.swatches .ms-opt .st { grid-column: 1; }
+.ms-opt .ic img { display: block; width: 100%; height: 100%; object-fit: contain; }   /* [modshop] a wheel tile: the rendered wheel */
+.ms-opts.wheels .ms-opt .ic { width: 3.6rem; height: 3.6rem; }
+.ms-opts.wheels .ms-opt.stock .ic { opacity: 1; }
 .ms-note { font-weight: 600; font-size: 0.66rem; color: var(--mute); }
 .ms-note:empty { display: none; }
 .ms-note b { margin-right: 0.4rem; letter-spacing: 0.2em; color: var(--gold); }

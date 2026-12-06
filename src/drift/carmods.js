@@ -97,10 +97,34 @@ const alu = () => ALU || (ALU = new THREE.MeshPhysicalMaterial({ name: 'metal:mo
 function tipMat(kind) {
   if (TIPM[kind]) return TIPM[kind];
   if (kind === 'ti') {   // heat-tinted titanium: gold at the root, blue then violet toward the end (vertex colors along the pipe)
-    return (TIPM.ti = new THREE.MeshPhysicalMaterial({ name: 'tip:ti', vertexColors: true, metalness: 1, roughness: 0.22, clearcoat: 0.3 }));
+    return (TIPM.ti = new THREE.MeshPhysicalMaterial({ name: 'tip:ti', vertexColors: true, metalness: 1, roughness: 0.2, clearcoat: 0.3 }));
   }
-  if (kind === 'black') return (TIPM.black = new THREE.MeshPhysicalMaterial({ name: 'tip:black', color: 0x18181a, metalness: 0.3, roughness: 0.6 }));
-  return (TIPM.big = new THREE.MeshPhysicalMaterial({ name: 'tip:polished', color: 0xe6e8ea, metalness: 1, roughness: 0.12 }));
+  if (kind === 'straight') return (TIPM.straight = new THREE.MeshPhysicalMaterial({ name: 'tip:straight', vertexColors: true, metalness: 1, roughness: 0.34 }));   // raw stainless, straw and blue near the end
+  if (kind === 'soot') return (TIPM.soot = new THREE.MeshStandardMaterial({ name: 'tip:soot', color: 0x080808, metalness: 0, roughness: 1 }));
+  if (kind === 'bore') return (TIPM.bore = new THREE.MeshStandardMaterial({ name: 'tip:bore', color: 0x0d0d0e, metalness: 0.4, roughness: 0.85, side: THREE.BackSide }));   // the sooty inside
+  return (TIPM.polished = new THREE.MeshPhysicalMaterial({ name: 'tip:polished', color: 0xe6e8ea, metalness: 1, roughness: 0.1 }));
+}
+// [modshop] one exhaust tip, built along +z from 0 (its root, inside the bumper) to len (its open end): the outer wall, the
+// rolled lip (a double-wall tip) or a plain cut edge (a straight pipe), the dark bore inside and a soot cap deep in it.
+// rx / ry: the outer radii (an oval tip when they differ).
+function tipMesh(kind, rx, ry, len) {
+  const G = new THREE.Group(), seg = 40, wall = kind === 'straight' ? 0.0025 : 0.005;
+  const heat = (g, a, b, c) => { const P = g.attributes.position, col = new Float32Array(P.count * 3), k = new THREE.Color();
+    for (let i = 0; i < P.count; i++) { const t = Math.max(0, Math.min(1, P.getZ(i) / len)); if (t < 0.55) k.copy(a).lerp(b, t / 0.55); else k.copy(b).lerp(c, (t - 0.55) / 0.45); col.set([k.r, k.g, k.b], i * 3); }
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3)); };
+  const tint = (g) => { if (kind === 'ti') heat(g, new THREE.Color(0xd9b46a), new THREE.Color(0x4a6fd6), new THREE.Color(0x7a4fa8)); else if (kind === 'straight') heat(g, new THREE.Color(0x9ea2a8), new THREE.Color(0xb59a62), new THREE.Color(0x56679a)); };
+  const tube = (r, l, open) => { const g = new THREE.CylinderGeometry(r, r, l, seg, 4, open); g.rotateX(Math.PI / 2); g.translate(0, 0, l / 2); return g; };
+  const outer = tube(1, len, true); outer.scale(rx, ry, 1); tint(outer);
+  G.add(mesh(outer, tipMat(kind), 'mod_tip'));
+  const inR = (r) => Math.max(0.01, r - wall);
+  const inner = tube(1, len - 0.002, true); inner.scale(inR(rx), inR(ry), 1);
+  G.add(mesh(inner, tipMat('bore'), 'mod_tip_bore'));
+  // the end: a rolled lip (torus, scaled to the oval) or the flat cut of the pipe wall
+  if (kind === 'straight') { const ring = new THREE.RingGeometry(0.999 - wall / Math.max(rx, ry), 1, seg); ring.scale(rx, ry, 1); ring.translate(0, 0, len); tint(ring); G.add(mesh(ring, tipMat(kind), 'mod_tip_lip')); }
+  else { const tor = new THREE.TorusGeometry(1 - wall / 2 / Math.max(rx, ry), wall / 2 / Math.max(rx, ry), 8, seg); tor.scale(rx, ry, Math.max(rx, ry)); tor.translate(0, 0, len); tint(tor); G.add(mesh(tor, tipMat(kind), 'mod_tip_lip')); }
+  const cap = new THREE.CircleGeometry(1, seg); cap.scale(inR(rx), inR(ry), 1); cap.translate(0, 0, len * 0.35);
+  G.add(mesh(cap, tipMat('soot'), 'mod_tip_soot'));
+  return G;
 }
 
 // ---- part geometry
@@ -544,7 +568,22 @@ function buildFmic(F, cast) {
   const reach = (y, sgn) => { let x = 0.12; while (x < F.W * 0.42 && open(sgn * (x + 0.04), y)) x += 0.04; return x; };
   let half = Math.min(...[ym, y0 + 0.01, y1 - 0.01].flatMap((y) => [reach(y, -1), reach(y, 1)])) - 0.02;
   if (half < 0.15) { F.fmicWhy = `opening only ${(half * 2).toFixed(2)} m wide`; return null; }
-  const zCore = zC + 0.09;
+  // [modshop] never in front of the bumper (the user: "a random generic gray block floating in front of the car"): the
+  // bumper's face is measured around the opening (just above, below and beside it), the opening must really go through it
+  // (what is behind lies well behind that face, or is a grille), and the core stands behind the face and any grille
+  const hz = (x, y) => { const h = fr(x, y); return h ? { z: h.p.z, sk: SK.test(h.role), see: h.role === 'grille' } : null; };
+  const ring = [];
+  for (const x of [-half * 0.6, 0, half * 0.6]) for (const y of [y1 + 0.035, y0 - 0.03]) ring.push(hz(x, y));
+  for (const y of [y0 + 0.02, ym, y1 - 0.02]) for (const sg of [-1, 1]) ring.push(hz(sg * (half + 0.07), y));
+  const rz = ring.filter((h) => h && h.sk && h.z < zC + 0.5).map((h) => h.z).sort((a, b) => a - b);
+  if (rz.length < 5) { F.fmicWhy = 'no bumper face around the opening'; return null; }
+  const zFace = rz[Math.floor(rz.length * 0.75)];
+  const ins = []; for (const x of [-half * 0.7, -half * 0.35, 0, half * 0.35, half * 0.7]) for (const y of [y0 + 0.015, ym, y1 - 0.015]) ins.push(hz(x, y));
+  if (ins.filter((h) => !h || h.see || h.z > zFace + 0.1).length < ins.length * 0.8) { F.fmicWhy = 'the lower bumper is closed (no opening through its face)'; return null; }
+  let zCore = Math.max(zC + 0.09, zFace + 0.035);
+  for (const h of ins) if (h && h.see && h.z > zCore - 0.02 && h.z < zCore + 0.2) zCore = h.z + 0.02;   // behind a grille, not in front of it
+  const behind = ins.filter((h) => h && !h.see).map((h) => h.z);
+  if (behind.length && Math.min(...behind) < zCore + 0.065) { F.fmicWhy = 'no room behind the opening'; return null; }
   // end tanks behind the bumper skin: narrow the core until the skin covers them
   const covered = (x) => [ym - hgt * 0.3, ym, ym + hgt * 0.3].every((y) => { const h = fr(x, y); return h && SK.test(h.role) && h.p.z < zCore - 0.01; });
   let tanks = false; for (let k = 0; k < 4 && !tanks; k++) { if (covered(half + 0.035) && covered(-half - 0.035)) tanks = true; else half -= 0.03; }
@@ -570,6 +609,28 @@ function buildTips(car, kind) {
   return G;
 }
 
+// [modshop] a rim's color texture as neutral gray detail: luminance only (no hue), normalized around one bright level by the
+// texels the rim's own faces use (its UVs: the texture may be an atlas), so a finish multiplied over it reads the same on a
+// black, white, green or gold rim; small differences (spoke edges, lettering, machined lips) stay
+const RIM_NEUTRAL = new WeakMap();
+function rimNeutral(tex, o) {
+  if (!tex || typeof document === 'undefined') return null;
+  const key = tex.source || tex; if (RIM_NEUTRAL.has(key)) return RIM_NEUTRAL.get(key);
+  const im = tex.image, w0 = im && (im.width || im.naturalWidth), h0 = im && (im.height || im.naturalHeight); if (!w0 || !h0) return null;
+  const sc = Math.min(1, 1024 / Math.max(w0, h0)), w = Math.max(1, Math.round(w0 * sc)), h = Math.max(1, Math.round(h0 * sc));
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const x = cv.getContext('2d', { willReadFrequently: true });
+  try { x.drawImage(im, 0, 0, w, h); } catch (e) { return null; }
+  const D = x.getImageData(0, 0, w, h), d = D.data, lum = (i) => (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) / 255;
+  let n = 0, s1 = 0, s2 = 0; const uv = o && o.geometry && o.geometry.attributes.uv;
+  if (uv) { const st = Math.max(1, Math.floor(uv.count / 4000)); for (let i = 0; i < uv.count; i += st) { const u = uv.getX(i) - Math.floor(uv.getX(i)), v = uv.getY(i) - Math.floor(uv.getY(i)); for (const vv of [v, 1 - v]) { const L = lum((Math.min(h - 1, Math.floor(vv * h)) * w + Math.min(w - 1, Math.floor(u * w))) * 4); s1 += L; s2 += L * L; n++; } } }
+  if (n < 16) for (let i = 0; i < d.length; i += 16) { const L = lum(i); s1 += L; s2 += L * L; n++; }
+  const mean = s1 / n, sd = Math.max(0.06, Math.sqrt(Math.max(0, s2 / n - mean * mean)));
+  for (let i = 0; i < d.length; i += 4) { const v = Math.round(255 * Math.max(0.55, Math.min(1, 0.92 + 0.05 * Math.max(-3.5, Math.min(1.6, (lum(i) - mean) / sd))))); d[i] = d[i + 1] = d[i + 2] = v; }
+  x.putImageData(D, 0, 0);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.flipY = tex.flipY; t.wrapS = tex.wrapS; t.wrapT = tex.wrapT;
+  t.repeat.copy(tex.repeat); t.offset.copy(tex.offset); t.rotation = tex.rotation; t.center.copy(tex.center); t.channel = tex.channel || 0; t.anisotropy = tex.anisotropy || 4;
+  RIM_NEUTRAL.set(key, t); return t;
+}
 const isRim = (o, m) => /^rim/i.test((m && m.userData && m.userData.role) || '') || /rim/i.test(o.name || '');
 const _bb = new THREE.Box3(), _wm = new THREE.Matrix4();
 function setRims(model, rim, kind) {
@@ -598,7 +659,10 @@ function setRims(model, rim, kind) {
       for (const o of rims) { o.userData._rimHidden0 = o.userData._rimHidden0 ?? o.visible; o.visible = false; }
       return;
     }
-    // a refinish: the car's own rims in a new color (per-instance copies of their materials)
+    // a refinish: the car's own rims in a new color (per-instance copies of their materials). [modshop] The finish REPLACES
+    // the rim's color: its color texture is swapped for a neutral gray copy that keeps only the detail (rimNeutral), its
+    // vertex colors and per-texel metal / roughness maps go, so white is white and gold is gold whatever the rim was
+    // (a green rim tinted white came out green, a black one tinted gold a dark brown)
     for (const o of rims) {
       if (!o.userData._rim0) o.userData._rim0 = o.material;
       if (o.userData._rimM) { for (const m of [].concat(o.userData._rimM)) m.dispose(); o.userData._rimM = null; }
@@ -606,11 +670,51 @@ function setRims(model, rim, kind) {
       const out = [].concat(o.userData._rim0).map((m) => {
         if (!m || !isRim(o, m)) return m;
         const c = m.clone(); c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; c.userData = { ...m.userData };
-        c.color.set(rim[0]); c.metalness = rim[1]; c.roughness = rim[2]; if (c.metalnessMap) c.metalnessMap = null; if (c.roughnessMap) c.roughnessMap = null; return c;
+        if (c.map) c.map = rimNeutral(m.map, o) || null;
+        c.color.set(rim[0]); c.metalness = rim[1]; c.roughness = rim[2]; c.metalnessMap = null; c.roughnessMap = null; c.vertexColors = false;
+        if (c.emissive) c.emissive.set(0); c.emissiveMap = null;
+        if (c.isMeshPhysicalMaterial) { c.clearcoat = rim[1] < 0.6 ? 0.7 : 0.25; c.clearcoatRoughness = 0.06; c.sheen = 0; c.iridescence = 0; }
+        c.needsUpdate = true; return c;
       });
       o.userData._rimM = Array.isArray(o.userData._rim0) ? out : out[0]; o.material = o.userData._rimM;
     }
   });
+}
+
+// [modshop] the WHEELS tiles show the wheel itself: each option rendered once, front-on, on its own (a clone of the first
+// wheel, tire and all, in a small studio: the garage's reflections, a key and a fill light) -> data URLs, same order as opts
+// ({ rim, kind }). The car's own look is put back afterwards.
+export function rimThumbs(gl, model, opts, env, size = 128) {
+  const w = model && model.wheels && model.wheels[0]; if (!gl || !w) return [];
+  const T = new THREE.WebGLRenderTarget(size, size, { samples: 4 }); T.texture.colorSpace = THREE.SRGBColorSpace;
+  const S = new THREE.Scene(); S.environment = env || null; S.add(new THREE.AmbientLight(0xffffff, 0.35));
+  const key = new THREE.DirectionalLight(0xffffff, 2.2); key.position.set(0, 2, 1); S.add(key);
+  const fill = new THREE.DirectionalLight(0xffffff, 0.8); fill.position.set(0, -1, 2); S.add(fill);
+  const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 10);
+  const side = (model.hubs && model.hubs[0] ? Math.sign(model.hubs[0].position.x) : -1) || -1;
+  const prev = gl.getRenderTarget(), cc0 = gl.getClearColor(new THREE.Color()), ca0 = gl.getClearAlpha(), px = new Uint8Array(size * size * 4), out = [], ud = model.userData || {};   // (all in one go: no frame is drawn with a thumbnail's wheels on the car)
+  const cv = document.createElement('canvas'); cv.width = cv.height = size; const cx = cv.getContext('2d'), img = cx.createImageData(size, size);
+  try {
+    for (const o of opts) {
+      setRims(model, o.rim || null, o.kind && RIM_GEO[o.kind] ? o.kind : null);
+      const c = w.clone(true); c.position.set(0, 0, 0); c.quaternion.identity(); c.scale.set(1, 1, 1); c.updateMatrixWorld(true);
+      c.traverse((q) => { if (q.isMesh) q.frustumCulled = false; });
+      const box = new THREE.Box3().setFromObject(c), ctr = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3());
+      // the face is on the outside: the wheel node's X axis against the car's (as setRims places a new wheel's spokes)
+      w.updateWorldMatrix(true, false); const ax = new THREE.Vector3(1, 0, 0).transformDirection(w.matrixWorld), rx = new THREE.Vector3(1, 0, 0).transformDirection(model.root.matrixWorld);
+      const out1 = side * (ax.dot(rx) < 0 ? -1 : 1), r = Math.max(sz.y, sz.z) / 2 * 1.04;
+      cam.left = -r; cam.right = r; cam.top = r; cam.bottom = -r; cam.updateProjectionMatrix();
+      cam.position.set(ctr.x + out1 * 3, ctr.y, ctr.z); cam.up.set(0, 1, 0); cam.lookAt(ctr);
+      key.position.set(ctr.x + out1 * 2, ctr.y + 2.5, ctr.z + 1.2); fill.position.set(ctr.x + out1 * 2, ctr.y - 1, ctr.z - 1.5);
+      S.add(c); gl.setRenderTarget(T); gl.setClearColor(0x000000, 0); gl.clear(); gl.render(S, cam); gl.readRenderTargetPixels(T, 0, 0, size, size, px); S.remove(c);
+      for (let y = 0; y < size; y++) img.data.set(px.subarray((size - 1 - y) * size * 4, (size - y) * size * 4), y * size * 4);
+      cx.putImageData(img, 0, 0); out.push(cv.toDataURL('image/png'));
+    }
+  } finally {
+    gl.setRenderTarget(prev); gl.setClearColor(cc0, ca0); T.dispose();
+    const L = ud._rimLook || [null, null]; setRims(model, L[0], L[1]);
+  }
+  return out;
 }
 
 // [modshop] big brakes show: painted calipers in the wheels. A model with its own caliper meshes has them repainted (a
@@ -801,7 +905,7 @@ export function dressCar(model, car, L = {}) {
     if (L.fmic) { const fm = buildFmic(F, cast); want('fmic', fm); if (!fm && !L.hood) { const v = buildVent(F, cast); if (v) { add(v); ud._modMiss = ud._modMiss.filter((k) => k !== 'fmic'); } } }   // [modshop] closed bumper: the turbo shows as a vented hood
   }
   if (L.tip && typeof document !== 'undefined') add(buildTips(car, L.tip));
-  setRims(model, L.rim || null, L.rimModel && RIM_GEO[L.rimModel] ? L.rimModel : null);
+  setRims(model, L.rim || null, L.rimModel && RIM_GEO[L.rimModel] ? L.rimModel : null); ud._rimLook = [L.rim || null, L.rimModel && RIM_GEO[L.rimModel] ? L.rimModel : null];
   setCalipers(model, L.caliper || null);   // [modshop]
   setStance(model, L.tire || null, L.camber || 0);   // [modshop] tire profile / tread, camber
   ud._modDirty = true;

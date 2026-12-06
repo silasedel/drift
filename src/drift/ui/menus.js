@@ -618,8 +618,9 @@ export class Menus {
     const primLabel = opts.drive ? opts.drive.label + ICON.right : 'DONE';
     const primary = this.b(acts, primLabel, () => { if (locked()) { buyCar(this, cars[shown], () => { cars[shown].locked = false; cars[shown].owned = true; paint(); }); return; } if (opts.drive) opts.drive.fn(); else this.back(); }, 'primary big');
     primary.dataset.autofocus = '';
-    this.keyhint(head, [['G', 'ALL CARS'], ['Q E', 'CHANGE CAR'], ['H', 'PHOTO']]);
-    const photoHint = h('div', 'fg-photohint', p, g.isTouch ? 'TAP TO BRING THE GARAGE BACK' : 'PRESS ANY KEY TO BRING THE GARAGE BACK');
+    // [modshop] no key hints or instructions in the garage (the user: "remove all the stupid instructions"); photo mode still
+    // ends on any key, a tap or a click on the stage
+    const photoHint = h('div', 'fg-photohint', p, '');
     // photo mode: nothing on screen but the car
     const photo = (on) => {
       p.classList.toggle('photo', on);
@@ -825,7 +826,6 @@ export class Menus {
     const classes = [...new Set(cars.map((c) => String(c.class || 'other').toLowerCase()))].sort((a, b) => (CLASS_ORDER.indexOf(a) + 1 || 99) - (CLASS_ORDER.indexOf(b) + 1 || 99));
     const tabsEl = h('div', 'cg-tabs', head);
     head.insertBefore(tabsEl, head.querySelector('.fm-spacer'));
-    this.keyhint(head, [['Q E', 'CLASS'], ['ENTER', 'SELECT']]);
     const grid = h('div', 'cg-grid', body);
     const cards = [], heads = {};
     let tab = this._gridTab && (this._gridTab === 'all' || classes.includes(this._gridTab)) ? this._gridTab : 'all';

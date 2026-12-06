@@ -379,11 +379,12 @@ export class Game {
     return true;
   }
   // [career] paint is kept per car (and per mode): { hex, finish }; null = the factory paint
-  setPaint(hex, finish) {
+  setPaint(hex, finish, sweep = false) {   // [modshop] sweep: the paint shop's spray animation (carmodel.js paintSweep)
     const id = this.modelId || this.save.car, car = this.carOf(id), f = factoryPaint(car);
     if (!finish) { const pi = (car.paintInfo || []).find((p) => String(p.hex).toLowerCase() === String(hex).toLowerCase()); finish = (pi && pi.finish) || f.finish; }
     this.career && this.career.setPaint(id, hex, finish); this.save.paint = hex; this.saveSoon();
-    this.model && this.model.setPaint && this.model.setPaint(hex, finish);
+    if (!this.model) return;
+    if (sweep && this.model.paintSweep) this.model.paintSweep(hex, finish); else if (this.model.setPaint) this.model.setPaint(hex, finish);
   }
   paintOf(id) { const car = this.carOf(id), p = this.career && this.career.paint(id); return p && p.hex ? { hex: p.hex, finish: p.finish || factoryPaint(car).finish } : factoryPaint(car); }
   // [career] a preview paint on the shown car (paint shop): not saved

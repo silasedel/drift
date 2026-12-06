@@ -159,8 +159,11 @@ const road = (I) => !I.race, ice = (I) => !I.race && !I.ev;
 export const PARTS = [
   // ---- engine (combustion road cars)
   { id: 'intake', slot: 'intake', name: 'Cold Air Intake', desc: 'Short-ram filter and heat shield. A little more power, a louder induction roar.', price: 350, ok: ice, fx: { p: 1.03, t: 1.02, snd: { intake: 1.4, gain: 0.5 } } },
-  { id: 'catback', slot: 'exhaust', name: 'Cat-Back Exhaust', desc: 'Stainless mandrel-bent pipes and a free-flowing muffler. Deeper, louder.', price: 900, ok: ice, fx: { p: 1.04, t: 1.03, snd: { gain: 2.5, raw: 0.35, crackle: 1.35 } } },
-  { id: 'straight', slot: 'exhaust', name: 'Straight Pipe', desc: 'No muffler, no resonator. The most flow and a raw, very loud note.', price: 650, ok: ice, fx: { p: 1.06, t: 1.04, snd: { gain: 4, raw: 1, crackle: 1.9 } } },
+  // [modshop] the exhaust is its own choice (EXHAUST row): fx.exhaust is what the audio reads per car (exhaustOf / voiceMod
+  // .exhaust: 'stock' | 'catback' | 'ti' | 'straight'), fx.tip the tips it brings (carmods.js buildTips)
+  { id: 'catback', slot: 'exhaust', name: 'Cat-Back Exhaust', desc: 'Stainless mandrel-bent pipes and a free-flowing muffler. Deeper, louder.', price: 900, ok: ice, fx: { p: 1.04, t: 1.03, exhaust: 'catback', tip: 'polished', snd: { gain: 2.5, raw: 0.35, crackle: 1.35 } } },
+  { id: 'catbackTi', slot: 'exhaust', name: 'Titanium Cat-Back', desc: 'A lighter titanium cat-back with blued, heat-tinted tips. Raspier.', price: 1600, ok: ice, fx: { p: 1.045, t: 1.03, exhaust: 'ti', tip: 'ti', snd: { gain: 3, raw: 0.5, crackle: 1.6 } } },
+  { id: 'straight', slot: 'exhaust', name: 'Straight Pipe', desc: 'No muffler, no resonator. The most flow and a raw, very loud note.', price: 650, ok: ice, fx: { p: 1.06, t: 1.04, exhaust: 'straight', tip: 'straight', snd: { gain: 4, raw: 1, crackle: 1.9 } } },
   { id: 'ecu', slot: 'ecu', name: 'ECU Tune', desc: 'A dyno tune: timing, fuel and (on a turbo car) boost. Pops and crackles on lift.', price: 700, ok: (I) => ice(I) && !I.diesel, fx: { p: 1.06, t: 1.05, pb: 1.12, tb: 1.12, snd: { crackle: 1.6, pops: 1.8 } } },
   { id: 'evsoft', slot: 'ecu', name: 'Performance Software', desc: 'The maker\'s acceleration upgrade: more current to the motors.', price: 2000, ok: (I) => I.ev && !I.race, fx: { p: 1.07, t: 1.05 } },
   { id: 'cams', slot: 'cams', name: 'Performance Camshafts', desc: 'More lift and duration: power moves up the rev range, a lumpy idle.', price: 1400, ok: (I) => ice(I) && !I.rotary, fx: { p: 1.06, t: 0.98, rl: 300, peak: 0.03, snd: { lope: 2.4, gain: 0.5 } } },
@@ -168,12 +171,12 @@ export const PARTS = [
   { id: 'build1', slot: 'build', name: 'Stage 1 Build', desc: 'Forged pistons and rods, ARP studs. Revs higher, takes more boost.', price: 4500, ok: ice, fx: { p: 1.04, t: 1.03, pb: 1.1, tb: 1.08, rl: 300, inertia: 0.92 } },
   { id: 'build2', slot: 'build', name: 'Stage 2 Stroker', desc: 'Stroker crank, ported head, race valvetrain: a lot more of everything.', price: 12000, ok: (I) => ice(I) && !I.rotary, fx: { p: 1.12, t: 1.14, pb: 1.18, tb: 1.16, rl: 500, inertia: 0.86, snd: { gain: 1 } } },
   // ---- forced induction: NA cars get a kit, turbo cars a bigger turbo, the supercharged ones a pulley and tune
-  { id: 'turboS', slot: 'fi', name: 'Turbo Kit · Small', desc: 'A ball-bearing turbo on a tubular manifold. Quick to spool, +40% power.', price: 4500, ok: (I) => ice(I) && !I.turbo && !I.sc, fx: { kit: 'small', snd: { turbo: { whistle: 1.1, hiss: 1.1, bov: 1.5, flutter: 0.8, wg: 0.3, f0: 1900, f1: 5300 } } } },
-  { id: 'turboL', slot: 'fi', name: 'Turbo Kit · Large', desc: 'A big single on a top-mount manifold. Lag, then +75% all at once.', price: 8000, ok: (I) => ice(I) && !I.turbo && !I.sc, fx: { kit: 'large', snd: { turbo: { whistle: 1.5, hiss: 1.4, bov: 2, flutter: 1, wg: 1, f0: 1400, f1: 4300 } } } },
-  { id: 'super', slot: 'fi', name: 'Supercharger', desc: 'A twin-screw blower: +40% from idle to redline, no lag, a rising whine.', price: 6500, ok: (I) => ice(I) && !I.turbo && !I.sc, fx: { kit: 'sc', snd: { sc: [9.2, 0.06] } } },
+  { id: 'turboS', slot: 'fi', name: 'T28 Turbo Kit', desc: 'A ball-bearing turbo on a tubular manifold. Quick to spool, +40% power.', price: 4500, ok: (I) => ice(I) && !I.turbo && !I.sc, fx: { kit: 'small', snd: { turbo: { whistle: 1.1, hiss: 1.1, bov: 1.5, flutter: 0.8, wg: 0.3, f0: 1900, f1: 5300 } } } },
+  { id: 'turboL', slot: 'fi', name: 'T3/T4 Turbo Kit', desc: 'A big single on a top-mount manifold. Lag, then +75% all at once.', price: 8000, ok: (I) => ice(I) && !I.turbo && !I.sc, fx: { kit: 'large', snd: { turbo: { whistle: 1.5, hiss: 1.4, bov: 2, flutter: 1, wg: 1, f0: 1400, f1: 4300 } } } },
+  { id: 'super', slot: 'fi', name: 'Twin-Screw Supercharger', desc: 'A twin-screw blower: +40% from idle to redline, no lag, a rising whine.', price: 6500, ok: (I) => ice(I) && !I.turbo && !I.sc, fx: { kit: 'sc', snd: { sc: [9.2, 0.06] } } },
   { id: 'hybrid', slot: 'fi', name: 'Hybrid Turbo', desc: 'The stock turbo with a bigger compressor wheel. +20%, a little more lag.', price: 2200, ok: (I) => ice(I) && I.turbo, fx: { turbo: 'hybrid', snd: { turboK: { whistle: 1.3, bov: 1.4, f0: 0.9 } } } },
   { id: 'bigturbo', slot: 'fi', name: 'Big Single Turbo', desc: 'A large single on a new manifold. +50% power, comes in late and hard.', price: 5500, ok: (I) => ice(I) && I.turbo, fx: { turbo: 'big', snd: { turboK: { whistle: 1.7, bov: 1.9, flutter: 1.5, wg: 1.5, f0: 0.75 } } } },
-  { id: 'pulley', slot: 'fi', name: 'Pulley & Tune', desc: 'A smaller blower pulley spins it faster: +15%, a higher whine.', price: 1800, ok: (I) => ice(I) && I.sc, fx: { p: 1.15, t: 1.15, snd: { scK: 1.4 } } },
+  { id: 'pulley', slot: 'fi', name: 'Smaller Pulley', desc: 'A smaller blower pulley spins it faster: +15%, a higher whine.', price: 1800, ok: (I) => ice(I) && I.sc, fx: { p: 1.15, t: 1.15, snd: { scK: 1.4 } } },
   // ---- drivetrain
   { id: 'lsd15', slot: 'lsd', name: '1.5-Way LSD', desc: 'A clutch-type limited slip: locks under power, gentle off it.', price: 1100, ok: (I) => road(I) && I.diff !== 'motors' && !/2way|clutch|lsd/.test(I.diff), fx: { diff: 'clutch' } },
   { id: 'lsd2', slot: 'lsd', name: '2-Way LSD', desc: 'Locks on power and on lift: the drift diff. Both rears always turn together.', price: 1300, ok: (I) => road(I) && I.diff !== 'motors' && I.diff !== '2way', fx: { diff: '2way' } },
@@ -240,7 +243,7 @@ PARTS.push({ id: 'fmic', slot: 'fmic', name: 'Front-Mount Intercooler', desc: 'A
 export const PART = Object.fromEntries(PARTS.map((p) => [p.id, p]));
 // [modshop] parts taken out of the shop (the user: "remove all the useless stuff like tow hooks..."): an old save that still
 // lists one keeps the entry, harmlessly ignored (no look, no physics, never shown)
-export const RETIRED = new Set(['hooks', 'flaps', 'vortex', 'glowBlue', 'glowPink', 'glowGreen', 'tint20', 'tint5', 'smoked']);
+export const RETIRED = new Set(['hooks', 'flaps', 'vortex', 'glowBlue', 'glowPink', 'glowGreen', 'tint20', 'tint5', 'smoked', 'tipTi', 'tipBlack', 'tipBig']);   // [modshop] the tips come with the exhaust now
 export const partPrice = (p, carId) => Math.round(p.price * partScale(carId) / 10) * 10;
 export const partsFor = (I) => PARTS.filter((p) => p.ok(I));
 /** stock description of a slot on this car (what is fitted before any part) */
@@ -347,9 +350,12 @@ export function modSpec(car, installed, stock, I, tv = null) {
 // ---------------------------------------------------------------------------------------------------- parts -> sound
 /** audio.js setCar({ mod }): { gain dB, raw 0..1, crackle x, pops x, intake x, lope x, turbo {..} | turboK {..}, sc [ratio, level], scK,
  *  induction 'sc' | 'turbo', blower 'screw' | 'centri' } */
+/** [modshop] the exhaust fitted on a build: 'stock' | 'catback' | 'ti' (titanium cat-back) | 'straight' (the audio reads it
+ *  per car: voiceMod(installed).exhaust, or this) */
+export function exhaustOf(installed) { const id = (installed || {}).exhaust, f = PART[id] && PART[id].fx; return (f && f.exhaust) || 'stock'; }
 export function voiceMod(installed) {
-  const out = { gain: 0, raw: 0, crackle: 1, pops: 1, intake: 1, lope: 1 };
-  let any = false;
+  const out = { gain: 0, raw: 0, crackle: 1, pops: 1, intake: 1, lope: 1, exhaust: exhaustOf(installed) };
+  let any = out.exhaust !== 'stock';
   for (const id of Object.values(installed || {})) {
     if (PART[id] && PART[id].fx.swap) { const w = SWAP[PART[id].fx.swap]; out.swap = { sound: w.sound, engine: w.engine, cylinders: w.cyl, idle: w.idle, turbo: w.turbo, name: w.full }; any = true; }
     // [scwhine] the induction type, keyed on what the part IS (fx.kit / its voice), not on its id, so renamed or tiered
@@ -378,7 +384,6 @@ export function looks(installed) {
     if (f.rim) L.rim = f.rim; if (f.rimModel) L.rimModel = f.rimModel;
     if (f.tip) L.tip = f.tip;
     if (f.tint) L.tint = f.tint; if (f.tails) L.tails = f.tails; if (f.glow) L.glow = f.glow;
-    if (id === 'catback' && !L.tip) L.tip = 'big'; if (id === 'straight' && !L.tip) L.tip = 'ti';   // [modshop] a new exhaust brings its own tips (a fitted tips part wins)
     if (id === 'brk1') L.caliper = '#c41e2a'; if (id === 'brk2') L.caliper = '#d9a21b';   // [modshop] big brakes: red, race brakes: gold calipers
     if (f.kit === 'small' || f.kit === 'large') L.fmic = 'fmic';   // a turbo kit comes with its front-mount intercooler
   }
@@ -391,7 +396,8 @@ export function looks(installed) {
 export const TUNES = [
   { k: 'final', g: 'GEARBOX', label: 'Final drive', need: (i) => i.final, min: 0.85, max: 1.25, step: 0.01, def: 1.1, fmt: (v) => `${v.toFixed(2)}× stock`, hint: 'Shorter = harder acceleration, lower top speed' },
   { k: 'spread', g: 'GEARBOX', label: 'Gear spacing', need: (i) => i.final, min: 0.8, max: 1.15, step: 0.01, def: 1, fmt: (v) => (v < 0.995 ? 'CLOSE ' : v > 1.005 ? 'WIDE ' : '') + v.toFixed(2) },
-  { k: 'boost', g: 'ENGINE', label: 'Boost', need: (i, J) => J.turbo && i.ecu, min: 0.8, max: 1.2, step: 0.01, def: 1, fmt: (v) => `${v >= 1 ? '+' : ''}${Math.round((v - 1) * 100)}%`, maxBuilt: 1.3, hint: 'More boost, more power on boost (a built engine takes up to +30%)' },
+  // [modshop] boost pressure as a tuner sets it: psi over or under the stock wastegate (1 bar ~ 14.5 psi of the multiplier)
+  { k: 'boost', g: 'ENGINE', label: 'Boost pressure', need: (i, J) => J.turbo && i.ecu, min: 0.8, max: 1.2, step: 0.01, def: 1, fmt: (v) => (Math.abs(v - 1) < 0.005 ? 'STOCK' : `${v > 1 ? '+' : '−'}${Math.abs((v - 1) * 14.5).toFixed(1)} PSI`), maxBuilt: 1.3 },
   { k: 'lock', g: 'DIFFERENTIAL', label: 'LSD lock', need: (i) => i.lsd, min: 2, max: 8, step: 0.1, def: 0, fmt: (v) => `${v.toFixed(1)} TBR`, hint: 'Higher = both rears turn together harder' },
   { k: 'preload', g: 'DIFFERENTIAL', label: 'LSD preload', need: (i) => i.lsd, min: 40, max: 300, step: 5, def: 0, fmt: (v) => `${Math.round(v)} Nm` },
   { k: 'camberF', g: 'ALIGNMENT', label: 'Front camber', need: (i) => i.susp, min: -6, max: 0, step: 0.1, def: 0, fmt: (v) => `${v.toFixed(1)}°` },

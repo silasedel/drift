@@ -221,17 +221,37 @@ const BAND_BODY = `
     }
     diffuseColor.rgb = mix(diffuseColor.rgb, bc, bm); metalnessFactor = mix(metalnessFactor, bmet, bm);
   }`;
+// [modshop] the paint shop's spray: a new color is laid on as a wet coat flowing along the car (paintSweep below). The front
+// of the coat (uSweep.x, car meters along z) is a soft, slightly wavy line; just ahead of it an overspray of fine dots of the
+// new color, behind it the coat is wet (glossier, a touch richer) and settles over uSweep.w meters. uSweep.z = 1 while it
+// runs. uSweepOld: the color it covers (linear) and its roughness; uSweepOld2.x its metalness.
+const newSweep = () => ({ uSweep: { value: new THREE.Vector4(0, 0, 0, 0.5) }, uSweepOld: { value: new THREE.Vector4() }, uSweepOld2: { value: new THREE.Vector4() } });
+const SWEEP_HEAD = `
+uniform vec4 uSweep; uniform vec4 uSweepOld; uniform vec4 uSweepOld2;`;
+const SWEEP_BODY = `
+  if (uSweep.z > 0.5) {
+    float sw = 0.035 * sin(vFlPos.y * 9.0 + vFlPos.x * 4.0) + 0.02 * sin(vFlPos.x * 13.0 - vFlPos.y * 5.0);
+    float d = (uSweep.x - (vFlPos.z + sw)) * uSweep.y;                      // > 0: the coat is on (y: the way it flows)
+    float ahead = clamp(-d / 0.32, 0.0, 1.0);
+    float dots = step(1.0 - 0.6 * (1.0 - ahead) * (1.0 - ahead), flHash(floor(vFlPos * 420.0))) * step(0.0, -d);
+    float k = max(smoothstep(-0.015, 0.03, d), dots * 0.85);
+    diffuseColor.rgb = mix(uSweepOld.rgb, diffuseColor.rgb, k);
+    metalnessFactor = mix(uSweepOld2.x, metalnessFactor, k);
+    float wet = smoothstep(-0.01, 0.04, d) * exp(-max(d, 0.0) / max(uSweep.w, 1.0e-3));
+    roughnessFactor = mix(mix(uSweepOld.w, roughnessFactor, k), 0.02, wet * 0.9);
+    diffuseColor.rgb *= 1.0 + 0.1 * wet;
+  }`;
 function patchPaint(mat, fx) {
   fx = fx || FX0;
   mat.userData.uFlake = { value: new THREE.Vector2(0.2, 2200) }; mat.userData.uPeel = { value: 0.012 }; mat.userData.uFlop = { value: new THREE.Vector4(0, 0, 0, 0.4) };
   const D = mat.userData.dmg = newDmg();
-  const BD = mat.userData.bands = newBands();
+  const BD = mat.userData.bands = newBands(), SW = mat.userData.sweep = newSweep();
   mat.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, { uGrime: fx.uGrime, uDust: fx.uDust, uFlake: mat.userData.uFlake, uPeel: mat.userData.uPeel, uFlop: mat.userData.uFlop, uCoatGain: COAT.gain }, D, BD);
+    Object.assign(sh.uniforms, { uGrime: fx.uGrime, uDust: fx.uDust, uFlake: mat.userData.uFlake, uPeel: mat.userData.uPeel, uFlop: mat.userData.uFlop, uCoatGain: COAT.gain }, D, BD, SW);
     sh.vertexShader = sh.vertexShader.replace(...GRIME_VERT).replace(...GRIME_VERT2)
       .replace('#include <common>', '#include <common>\nuniform mat4 uDmgInv; varying vec3 vDmgPos;').replace(...DMG_VERT);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', GRIME_HEAD + '\nuniform vec2 uFlake; uniform float uPeel; uniform vec4 uFlop; uniform float uCoatGain;\n' + DMG_HEAD + BAND_HEAD)
+      .replace('#include <common>', GRIME_HEAD + '\nuniform vec2 uFlake; uniform float uPeel; uniform vec4 uFlop; uniform float uCoatGain;\n' + DMG_HEAD + BAND_HEAD + SWEEP_HEAD)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         {
           vec3 fp = vFlPos * uFlake.y; float fw = length(fwidth(fp));
@@ -251,7 +271,7 @@ function patchPaint(mat, fx) {
           roughnessFactor = min(1.0, roughnessFactor + uFlake.x * (1.0 - fade) * 0.22);
           float fl = pow(1.0 - clamp(abs(dot(normal, normalize(vViewPosition))), 0.0, 1.0), 2.5);
           diffuseColor.rgb = mix(diffuseColor.rgb, uFlop.rgb, fl * uFlop.a);
-        }` + BAND_BODY + GRIME_BODY + DMG_FRAG)
+        }` + BAND_BODY + SWEEP_BODY + GRIME_BODY + DMG_FRAG)
       .replace('#include <clearcoat_normal_fragment_maps>', `#include <clearcoat_normal_fragment_maps>
         #ifdef USE_CLEARCOAT
         {
@@ -867,6 +887,35 @@ function instantiate(src, entry, paint) {
     if (bandsDef.length) setBands(second);
     state.paint = key; state.finish = p.finish; state.finishName = want; state.metal = p.metal;
   }
+  // [modshop] paintSweep(hex, finish, ms): setPaint, laid on as a wet coat flowing from the nose to the tail (patchPaint's
+  // SWEEP_BODY): the old color stays where the coat has not reached yet. Time-based (requestAnimationFrame), ~1.1 s; a new
+  // call restarts from the color on the car. Returns a promise that resolves when the coat has settled.
+  let sweepRaf = 0, zr = null;
+  function paintSweep(hex, finishName, ms = 1100) {
+    const mats = paintMats.filter((m) => m.userData.sweep);
+    if (!mats.length || typeof requestAnimationFrame !== 'function') { setPaint(hex, finishName); return Promise.resolve(); }
+    if (!zr) { zr = [9, -9]; model.traverse((o) => { if (!o.isMesh || ![].concat(o.material).some((m) => paintMats.includes(m) || /^paint/.test(String((m && m.name) || '')))) return; o.geometry.computeBoundingBox(); zr[0] = Math.min(zr[0], o.geometry.boundingBox.min.z); zr[1] = Math.max(zr[1], o.geometry.boundingBox.max.z); }); if (!(zr[1] > zr[0])) zr = [-2.4, 2.4]; }
+    const old = mats.map((m) => [m.color.clone(), m.roughness, m.metalness]);
+    cancelAnimationFrame(sweepRaf);
+    setPaint(hex, finishName);
+    // the nose is the end the headlights are at (the car's +z or -z in its own space)
+    const hz = (entry.headlights || [])[0], fwd = hz ? Math.sign(hz[2]) || -1 : -1;
+    const z0 = fwd < 0 ? zr[0] - 0.1 : zr[1] + 0.1, z1 = fwd < 0 ? zr[1] + 1.4 : zr[0] - 1.4, dir = fwd < 0 ? 1 : -1;
+    mats.forEach((m, i) => { const S = m.userData.sweep; S.uSweepOld.value.set(old[i][0].r, old[i][0].g, old[i][0].b, old[i][1]); S.uSweepOld2.value.set(old[i][2], 0, 0, 0); S.uSweep.value.set(z0, dir, 1, 0.55); });
+    const t0 = performance.now();
+    return new Promise((res) => {
+      const step = () => {
+        const k = Math.min(1, (performance.now() - t0) / ms), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;   // ease in-out
+        const z = z0 + (z1 - z0) * e;
+        // the coat's front runs along the car; the flowing direction sets which side of the line is painted
+        for (const m of mats) { const U = m.userData.sweep.uSweep.value; U.x = z; U.w = 0.55 * (1 - 0.6 * k); }
+        if (k < 1) { sweepRaf = requestAnimationFrame(step); return; }
+        for (const m of mats) m.userData.sweep.uSweep.value.z = 0;
+        res();
+      };
+      sweepRaf = requestAnimationFrame(step);
+    });
+  }
   // [lamps] tail 3.6: running tail lamps lit like a real car's with its lights on (clearly red, not a faint glow); the brake is ~3x that
   const K = { head: 9, core: 22, drl: 3, tail: 3.6, brake: 11, reverse: 7, ...(entry.lampGain || {}) };   // HDR: the game's bloom takes it from here
   function setLights({ head = state.head, brake = state.brake, reverse = state.reverse } = {}) {
@@ -907,7 +956,7 @@ function instantiate(src, entry, paint) {
     exhausts: v3(entry.exhausts), headlights: v3(entry.headlights), taillights: v3(entry.taillights),
     paintMaterials: paintMats, lightMaterials: { head: lampHead, tail: lampTail, redGlass, amberGlass }, glowSprites: glow,
     get paint() { return state.paint; }, get finish() { return state.finish; }, fx, lampSpots: spots, get lights() { return { head: state.head, brake: state.brake, reverse: state.reverse }; },
-    setPaint, setLights, setLampDamage, lampDamage,
+    setPaint, paintSweep, setLights, setLampDamage, lampDamage,
     dispose(o) { if (!root.userData.gone) { root.userData.gone = true; src.live = Math.max(0, (src.live || 1) - 1); } root.removeFromParent();
       // [preload] the merged shadow casters reflect.js builds for this instance (its own geometry): they leaked ~15 GPU
       // geometries per car shown, 785 over one cycle through the 51 cars (dev/preload_trace.mjs --cycle)
