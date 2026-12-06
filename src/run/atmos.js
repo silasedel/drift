@@ -62,7 +62,7 @@ export const ATMOS_GLSL = /* glsl */`
     float d = uAtUW.y - wp.y; vec2 q = wp.xz + uAtSunDir.xz / max(uAtSunDir.y, 0.2) * d;
     float cs = atCaus(mod(q * 1.45, 6.2831853) - 250.0, uAtUW.z * 0.55) * 0.6 + atCaus(mod(q * 0.8 + 1.7, 6.2831853) - 250.0, uAtUW.z * 0.4 + 3.0) * 0.4;
     vec3 att = exp(-vec3(0.25, 0.055, 0.035) * (d - uAtUWd.w) / max(uAtSunDir.y, 0.35));
-    return mix(vec3(1.0), att * (0.62 + cs * uAtUW.w * smoothstep(18.0, 3.0, d)), uAtUW.x);
+    return mix(vec3(1.0), att * (0.55 + cs * uAtUW.w * smoothstep(20.0, 2.0, d)), uAtUW.x);
   }
   float atSunVis(vec3 wp) {
     if (uAtShadow.x < 0.5) return 1.0;
@@ -123,9 +123,10 @@ export const ATMOS_GLSL = /* glsl */`
       vec3 sk = pow(textureLod(tAtSky, puv, 0.0).rgb, vec3(2.2)) * 1.6 * uAtSky.w;
       c = mix(c, sk, uAtSky.x * smoothstep(0.15, 0.8, f));
     }
-    if (uAtUW.x > 0.0 && wp.y < uAtUW.y + 0.05) {   // [isl-tube] water beyond the tube's glass: blue-green, brighter looking up toward the light
-      float wl = max(dist - atUWAir(cam, rd), 0.0), fw = 1.0 - exp(-wl * 0.034);
-      vec3 wc = mix(vec3(0.004, 0.028, 0.04), vec3(0.03, 0.17, 0.2), smoothstep(-0.55, 0.75, rd.y)) * (0.55 + 0.45 * smoothstep(-30.0, -2.0, wp.y - uAtUW.y));
+    if (uAtUW.x > 0.0 && wp.y < uAtUW.y + 0.05) {   // [isl-tube] water beyond the tube's glass: clear tropical water, ~30 m to mostly gone,
+      // green-cyan close, deep blue far, brighter looking up toward the light and darker with depth
+      float wl = max(dist - atUWAir(cam, rd), 0.0), fw = 1.0 - exp(-wl * 0.042);
+      vec3 wc = mix(vec3(0.08, 0.38, 0.4), vec3(0.01, 0.1, 0.22), smoothstep(6.0, 55.0, wl)) * (0.38 + 1.05 * smoothstep(-0.65, 0.9, rd.y)) * (0.6 + 0.4 * smoothstep(-28.0, -3.0, wp.y - uAtUW.y));
       c = mix(c, wc, uAtUW.x); f = mix(f, fw, uAtUW.x);
     }
     return vec4(c, f);

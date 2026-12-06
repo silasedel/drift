@@ -151,7 +151,7 @@ export class Scoring {
     }
   }
   // v: Vehicle, ctx: { onRoad (wheels on tarmac, 0..4), contact (vehicle.cl: this step's body contacts, [tap]), impact
-  //   (m/s this step: older callers without `contact`), zone ('dock' | 'dam' | null), s, lapLen, active }
+  //   (m/s this step: older callers without `contact`), zone ('dock' | 'dam' | 'tube' | null), s, lapLen, active }
   update(dt, v, ctx) {
     const S = this.stats; S.time += dt;
     // [prog] points only for NEW ground: the slide must carry the car further along the track than it has been this run.
@@ -217,7 +217,7 @@ export class Scoring {
       let rate = this.walled ? 0 : speed * RATE * TIER_X[tier] * cornerF * this.stale * this.prog;   // [tap] nothing while leaning on a wall
       if (zone) {
         rate *= 2;
-        if (!this.zonePop && this.prog > 0.5) { this.zonePop = true; this.push(zone === 'dam' ? 'DAM DRIFT ×2' : 'DOCK DRIFT ×2', 'mult'); }
+        if (!this.zonePop && this.prog > 0.5) { this.zonePop = true; this.push(zone === 'dam' ? 'DAM DRIFT ×2' : zone === 'tube' ? 'TUBE DRIFT ×2' : 'DOCK DRIFT ×2', 'mult'); }   // [isl-tube] TUBE DRIFT
       }
       this.chain += rate * this.xMult * dt;
       this.chainT = 1;
