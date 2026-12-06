@@ -35,6 +35,7 @@ export class Sky {
       uGrade: { value: new THREE.Vector4(1, 1, 1, 1) },   // [cine] tint rgb + saturation; only set while the environment map is captured (level.buildEnvironmentMap)
       uPanoGrade: { value: new THREE.Vector4(1, 1, 0, 0) },   // [atmo] panorama gain, saturation, Mie aureole strength around the light, its width (deg)
       tHz: { value: null }, uHz: { value: new THREE.Vector4(0, 0.035, 0, 0) },   // [sak] horizon haze: on (set by level.js with the strip), band height (rad)
+      tPanoSoft: { value: null }, uPanoSoft: { value: 0 },   // [clouds] the photo's own clouds softened away above the horizon (env.panoSoft 0..1): the volumetric layer draws them
     };
     const mat = new THREE.ShaderMaterial({
       uniforms: this.uniforms,
@@ -47,7 +48,7 @@ export class Sky {
         uniform vec3 uTop, uHorizon, uBottom, uSunDir, uSunColor, uNebulaA, uNebulaB;
         uniform float uSunSize, uSunDisc, uSunGlow, uStars, uNebula, uHorizonSharp, uTime, uBands;
         uniform sampler2D uNoise; uniform float uCloud, uCloudScale; uniform vec3 uCloudLit, uCloudDark;
-        uniform sampler2D uPano; uniform float uPanoMix, uPanoRot, uPanoLift; uniform sampler2D tHz; uniform vec4 uHz; uniform vec4 uOver; uniform vec4 uGrade; uniform vec4 uSunOver; uniform vec4 uPanoGrade;
+        uniform sampler2D uPano; uniform float uPanoMix, uPanoRot, uPanoLift; uniform sampler2D tHz; uniform vec4 uHz; uniform vec4 uOver; uniform vec4 uGrade; uniform vec4 uSunOver; uniform vec4 uPanoGrade; uniform sampler2D tPanoSoft; uniform float uPanoSoft;
         float cn(vec2 p){ return texture2D(uNoise, p).r; }
         float cfbm(vec2 p){ float s = 0.0, a = 0.55; for (int i = 0; i < 5; i++){ s += a * cn(p); p = p * 2.03 + vec2(0.31, 0.17); a *= 0.42; } return s / 0.93; }
         varying vec3 vDir;
@@ -98,6 +99,7 @@ export class Sky {
             float sw = smoothstep(0.96, 1.0, puv.x); puv.x = clamp(puv.x, 0.0012, 0.9988);
             vec3 pc = texture2D(uPano, puv).rgb;
             if (sw > 0.0) pc = mix(pc, texture2D(uPano, vec2(1.0 - puv.x, puv.y)).rgb, sw);
+            if (uPanoSoft > 0.0) pc = mix(pc, texture2D(tPanoSoft, puv).rgb, uPanoSoft * smoothstep(0.02, 0.14, h) * (1.0 - smoothstep(0.9965, 0.9993, sd)));   // [clouds] the photo's sun stays
             // [coll] the photo's top rows all converge on the zenith (a pinch of radial streaks, a visible ring where the image ends):
             // from ~55 degrees up it dissolves into the mean colour of its own upper rows, so the dome has no seam or point anywhere
             float zk = smoothstep(0.80, 0.985, d.y);
@@ -175,6 +177,7 @@ export class Sky {
     u.uHorizonSharp.value = env.horizonSharp ?? 2.5;
     u.uPanoLift.value = (env.panoLift ?? 0) * Math.PI / 180; this.panoYaw = (env.panoYaw ?? 0) * Math.PI / 180; this.panoDrift = env.panoDrift ?? 0;   // [isl] rad/s: the photo turns very slowly so its clouds drift
     u.uOver.value.set(env.cloudOver ?? 0, env.cloudOverScale ?? 1, env.cloudOverSpeed ?? 0.004, 0);
+    u.uPanoSoft.value = env.panoSoft ?? 0;   // [clouds]
     u.uHz.value.y = (env.skyHazeBand ?? 2) * Math.PI / 180;
     u.uPanoGrade.value.set(env.panoGain ?? 1, env.panoSat ?? 1, env.skyAureole ?? 0, env.skyAureoleW ?? 6);   // [atmo]
     u.uSunOver.value.set(env.sunOverPano ?? 0, env.sunOverGlow ?? (env.sunOverPano ?? 0), env.sunOverSize ?? 0.55, env.panoFull ? 1 : 0);   // [cc] off unless a map asks
@@ -193,12 +196,24 @@ export class Sky {
         if (token !== this._panoToken) return;
         tex.colorSpace = THREE.NoColorSpace; tex.wrapS = THREE.RepeatWrapping; tex.minFilter = THREE.LinearFilter; tex.generateMipmaps = false;
         const old = u.uPano.value; u.uPano.value = tex; u.uPanoMix.value = 1;
+        { const os = u.tPanoSoft.value; u.tPanoSoft.value = softPano(tex) || os; if (os && os !== u.tPanoSoft.value) os.dispose(); }   // [clouds]
         if (old && old !== tex && old.isTexture && old.image && old.image.width > 4) old.dispose();   // the previous map's panorama
         u.uPanoRot.value = Math.atan2(sunDir.x, -sunDir.z) + (this.panoYaw || 0); this._panoRot0 = u.uPanoRot.value;   // panoYaw: where the photo's sun sits off its centre
       }, undefined, () => tryExt(exts.slice(1)));
     };
     tryExt(['jpg', 'png', 'webp']);
   }
+}
+
+// [clouds] a very soft copy of the sky photo (its colour and light without its clouds' detail): 2048 px -> 64 x 32 in halving steps
+function softPano(tex) {
+  try {
+    const im = tex.image; if (!im || !im.width) return null;
+    let c = document.createElement('canvas'), w = im.width, h = im.height; c.width = w; c.height = h; c.getContext('2d').drawImage(im, 0, 0);
+    while (w > 64) { const n = document.createElement('canvas'); n.width = Math.max(64, w >> 1); n.height = Math.max(32, h >> 1); const x = n.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(c, 0, 0, n.width, n.height); c = n; w = n.width; h = n.height; }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; t.wrapS = THREE.RepeatWrapping; t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false;
+    return t;
+  } catch (e) { return null; }
 }
 
 // ---------- Tileable noise texture for clouds ----------

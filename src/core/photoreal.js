@@ -22,6 +22,7 @@
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 import { FXAAShader } from 'three/examples/jsm/shaders/FXAAShader.js';
+import { CloudLayer } from './clouds.js';   // [clouds]
 
 const VS = /* glsl */`varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
 const mk = (fs, uniforms, defines = {}) => new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: fs, uniforms, defines, depthTest: false, depthWrite: false, toneMapped: false, blending: THREE.NoBlending });
@@ -495,8 +496,9 @@ const VEL_FS = /* glsl */`
     float cls = 0.0; vec4 pc;
     if (d < 0.999999 && carAt(vUv, wp) > 0.5) {
       cls = 1.0;
+      bool spins = uMaskOn < 0.5 || texture2D(tCarMask, vUv).g > 0.5;   // [cam] a caliper or knuckle inside the wheel stays with the body
       for (int k = 0; k < 4; k++) {
-        if (uWh[k].w <= 0.0) continue;
+        if (!spins || uWh[k].w <= 0.0) continue;
         vec3 a = uWa[k].xyz, dd = wp - uWh[k].xyz; float al = dot(dd, a);
         if (abs(al) < 0.2 && length(dd - a * al) < uWh[k].w) { cls = 2.0 + float(k); break; }
       }
@@ -820,8 +822,13 @@ const shown = (o) => { for (; o; o = o.parent) { if (o.visible === false) return
 // [mblur] the car's opaque parts merged per rigid node (body, hubs, knuckles, wheels), positions only, in the node's space:
 // [[node, geometry], ...], cached on the model. Glass and other blended parts write no depth and are left out (the box's
 // upper part covers the cabin); skinned / instanced / morphed meshes (the driver) too.
+// [cam] rebuilt whenever the mod parts change (carmods.js dressCar hands the model a new ud._modParts list each time): a part
+// bought mid-session (tips, diffuser, lip, skirts, wheels) was missing from the cached mask, counted as road and streaked with
+// it; a removed one left a sharp hole in the blur. Each entry also says whether its node spins (model.wheels).
 function carMaskParts(model) {
-  const ud = model.userData || (model.userData = {}); if (ud._mbMask) return ud._mbMask;
+  const ud = model.userData || (model.userData = {}); if (ud._mbMask && ud._mbMaskRev === ud._modParts) return ud._mbMask;
+  if (ud._mbMask) for (const [, g] of ud._mbMask) g.dispose();
+  ud._mbMaskRev = ud._modParts;
   const body = model.body || model.root, rigid = new Set([body, ...(model.hubs || []), ...(model.steer || []), ...(model.wheels || [])]), groups = new Map();
   model.root.updateWorldMatrix(true, true);
   model.root.traverse((o) => {
@@ -844,7 +851,7 @@ function carMaskParts(model) {
       if (g.index) { const I = g.index.array; for (let i = 0; i < g.index.count; i++) idx[pi++] = base + I[i]; } else for (let i = 0; i < P.count; i++) idx[pi++] = base + i;
     }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setIndex(new THREE.BufferAttribute(idx, 1));
-    out.push([node, geo]);
+    out.push([node, geo, (model.wheels || []).includes(node)]);
   }
   return (ud._mbMask = out);
 }
@@ -932,7 +939,8 @@ export class PhotoPipeline {
     this.mUpscale = mk(UPSCALE_FS, this.fxaaU);   // [render]
     this.mAH = null; this.targets = null; this.cfg = null;
     this.timing = null;                                         // see profile()
-    this.fx.tFx = this.downU.tFx = { value: FX_NONE }; this.fxPass = null;   // [fx] fxPass.render(gl, cam, pipe) → premultiplied full-res texture | null
+    this.fx.tFx = this.downU.tFx = { value: FX_NONE }; this.fxPass = null;
+    this.clouds = new CloudLayer(this);   // [clouds] volumetric clouds (clouds.js), laid in after the TAA resolve   // [fx] fxPass.render(gl, cam, pipe) → premultiplied full-res texture | null
     // exposure state survives resizes
     const one = (o = {}) => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false, stencilBuffer: false, generateMipmaps: false, ...o });
     this.aeT = [one(), one()]; this.aeI = 0; this.aeFresh = true;
@@ -951,17 +959,24 @@ export class PhotoPipeline {
   // used before is clustered to ~3.5 cm and leaves out single-part nodes: its outline missed the drawn body by several pixels,
   // and those edge pixels were blurred as road (the strands off the car). Built once per car (cached on the model).
   // A plain list of meshes (the old call) still works.
+  // [cam] r: the car; g: a spinning part (wheel, tire, disc, a fitted rim) is the visible surface here (calipers and the
+  // knuckles stay out of the spin blur). Fragments combine by MAX, so the draw order of overlapping parts does not matter.
   setCarMask(src) {
     const S = this.maskScene || (this.maskScene = new THREE.Scene());
-    if (!this.maskMat) this.maskMat = new THREE.ShaderMaterial({ uniforms: { tDepth: this.uDepth, uProj: this.uProj, uRes: { value: new THREE.Vector2(1, 1) } }, depthTest: false, depthWrite: false, side: THREE.DoubleSide,
+    const mm = (spin) => new THREE.ShaderMaterial({ uniforms: { tDepth: this.uDepth, uProj: this.uProj, uRes: { value: new THREE.Vector2(1, 1) } }, depthTest: false, depthWrite: false, side: THREE.DoubleSide,
+      blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
       vertexShader: 'varying float vZ; void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); vZ = -mv.z; gl_Position = projectionMatrix * mv; }',
-      fragmentShader: `varying float vZ; uniform vec2 uRes; ${DEPTH_GLSL} void main(){ if (vZ > linD(rawD(gl_FragCoord.xy / uRes)) + 0.06 + 0.004 * vZ) discard; gl_FragColor = vec4(1.0); }` });
-    S.clear(); this.maskMeshes = [];
-    const list = Array.isArray(src) ? src.map((m) => [m, m.geometry]) : src && src.root ? carMaskParts(src) : [];
-    for (const [m, geo] of list) { const p = new THREE.Mesh(geo, this.maskMat); p.matrixAutoUpdate = false; p.matrixWorldAutoUpdate = false; p.frustumCulled = false; S.add(p); this.maskMeshes.push([m, p]); }
+      fragmentShader: `varying float vZ; uniform vec2 uRes; ${DEPTH_GLSL} void main(){ float z = linD(rawD(gl_FragCoord.xy / uRes)); if (vZ > z + 0.06 + 0.004 * vZ) discard;
+        gl_FragColor = vec4(1.0, ${spin ? 'step(vZ, z + 0.008 + 0.0015 * vZ)' : '0.0'}, 0.0, 1.0); }` });
+    if (!this.maskMat) { this.maskMat = mm(false); this.maskMatSpin = mm(true); this.maskMatSpin.uniforms.uRes = this.maskMat.uniforms.uRes; }
+    S.clear(); this.maskMeshes = []; this.maskSrc = src && src.root ? src : null;
+    const list = Array.isArray(src) ? src.map((m) => [m, m.geometry, false]) : src && src.root ? carMaskParts(src) : [];
+    this.maskRev = this.maskSrc && this.maskSrc.userData ? this.maskSrc.userData._modParts : undefined;
+    for (const [m, geo, spin] of list) { const p = new THREE.Mesh(geo, spin ? this.maskMatSpin : this.maskMat); p.matrixAutoUpdate = false; p.matrixWorldAutoUpdate = false; p.frustumCulled = false; S.add(p); this.maskMeshes.push([m, p]); }
   }
   drawCarMask(cam) {
     const T = this.targets, U = this.carMaskU, gl = this.gl; if (!T || !T.mask) { U.uMaskOn.value = 0; return; }
+    if (this.maskSrc && this.maskSrc.userData && this.maskSrc.userData._modParts !== this.maskRev) this.setCarMask(this.maskSrc);   // [cam] parts fitted / taken off since
     const M = this.maskMeshes || [], on = this.car.on && M.length > 0; U.uMaskOn.value = on ? 1 : 0; U.tCarMask.value = T.mask.texture; if (!on) return;
     let any = false; for (const [m, p] of M) { p.visible = shown(m); if (p.visible) { p.matrixWorld.copy(m.matrixWorld); any = true; } }
     if (!any) { U.uMaskOn.value = 0; return; }
@@ -977,7 +992,7 @@ export class PhotoPipeline {
     C.cur.copy(matrixWorld); C.pos.setFromMatrixPosition(matrixWorld);
     if (!C.on || C.fresh) { C.prev.copy(matrixWorld); C.fresh = false; }
     C.on = true;
-    const d = dims || {}; C.box.set((d.width || 1.9) / 2 + 0.22, (d.length || 4.6) / 2 + 0.3, (d.height || 1.35) + 0.25);
+    const d = dims || {}; C.box.set((d.width || 1.9) / 2 + 0.22, Math.max((d.length || 4.6) / 2, Math.abs(d.front || 0), Math.abs(d.rear || 0)) + 0.3, (d.height || 1.35) + 0.4);   // [cam] the longer overhang either way (the bodies are not centered on the origin), room above for a tall wing
   }
   setView(v) { Object.assign(this.view, v); }
   // [mb] the car's wheels for the rim blur: model.wheels (Object3D, spinning about their carrier's x axis), spin rad/s per wheel, frame dt
@@ -1291,6 +1306,7 @@ export class PhotoPipeline {
     }
     gl.shadowMap.autoUpdate = prevShadow;
     this.histValid = taa;
+    if (this.clouds.active()) { this.mark('clouds'); resolved = this.clouds.render(resolved, cam, dt) || resolved; }   // [clouds] before exposure, motion blur and bloom
     // ---- exposure metering (and what the sun / the two nearest lamps look like through the depth buffer, for the flare)
     this.mark('expose');
     this.lumU.tSrc.value = resolved.texture; this.pass(this.mLum, this.lumT);

@@ -11,12 +11,15 @@ import { propsFor } from './propphys.js';
 
 // what each library prop is to the car (by prop name). Anything else is decor and gets no collider here (buildings, cranes,
 // ships, fences, decals: the dressing or the road's barrier line is their edge).
-const RIGID_BOX = /jersey|k_?rail|concrete_?barrier|barrier_concrete|barrier_water|barrier_metal|water_?barrier|crate_stack|pallet_stack|^container|^car_|fu_bench|fu_kiosk|st_shelter|fu_dumpster|fu_planter|fu_mailbox|^guardrail$/i;
+const RIGID_BOX = /jersey|k_?rail|concrete_?barrier|barrier_concrete|barrier_water|barrier_metal|water_?barrier|crate_stack|pallet_stack|^container|^car_|fu_bench|fu_kiosk|st_shelter|fu_dumpster|fu_planter|fu_mailbox|^guardrail$|^boulder|^basalt_[abc]$|^lavarock(_hd)?$|^koora_(boulder|slab|outcrop|log)$|^pn_outcrop$|^ggum_limb$/i;   // [audit] boulders, outcrops and fallen logs by the road are walls too
 const BREAKAWAY_BOX = /barricade|sawhorse|a_?frame|closure_board/i;
 const POST = /bollard|st_hydrant|fu_trash|palm|city_lime|city_oak|cherry|^sg_signal|st_signal/i;   // fixed, round: bollards, hydrants, bins, trunks
 const SIGN = /^sg_|^sign_|st_meter|reflector_post/i;                                                     // thin posts that snap or fold
 const LIGHT = /^lamp|st_lamp/i;                                                                          // slip-base light poles: they fall
 const TREE = /palm|lime|oak|cherry/i;
+// [audit] every library tree by the road (pines, birches, oaks, the sakura, saguaros, junipers, gums, live oaks) is a trunk the car
+// meets (they had no collider unless a map added its own; their far / mid / lod copies stand on the same spot and are skipped)
+const TREES = /^(pine_[abc]|birch_autumn|oak(_autumn)?|oak_big(_\w+)?|sakura_tree|sag_[a-g]|juniper|gum_[abc]|gum_dead|pn_liveoak_[abc]|gum2_(young|mature|tall|twin|lean|stag)|koora_dead(oak|locust)|ggbb_[abc]|ggum_[abc]|ggum_stag)$/i;
 export const CONE = /^cone(_plain|_small|_tall)?$/i;
 
 const _b = new THREE.Box3(), _v = new THREE.Vector3(), fp = new Map();
@@ -43,7 +46,7 @@ export function nearRoad(level, x, z, margin = 6) {
  *  (x, y, z) turned by yaw (three's rotation.y) at scale sc. Returns 'rigid' | 'breakaway' | 'post' | null (decor: no collider). */
 export function propCollider(level, name, parts, x, y, z, yaw, sc = 1) {
   if (!parts || !parts.length || !level.solids) return null;
-  const kind = RIGID_BOX.test(name) ? 'rigid' : BREAKAWAY_BOX.test(name) ? 'breakaway' : SIGN.test(name) ? 'sign' : LIGHT.test(name) ? 'light' : POST.test(name) ? 'post' : null; if (!kind) return null;
+  const kind = RIGID_BOX.test(name) ? 'rigid' : BREAKAWAY_BOX.test(name) ? 'breakaway' : SIGN.test(name) ? 'sign' : LIGHT.test(name) ? 'light' : POST.test(name) || TREES.test(name) ? 'post' : null; if (!kind) return null;
   // the part a car meets: a pole's foot (not its arm or crown), a sign's post (not its plate, mostly above a car's roof)
   // a barrier's or a trunk's face where a bumper meets it, 0.3-0.8 m up (a safety-shape barrier's toe is wider: the car's tires
   // ride on it, its body stops at the face above)
@@ -51,6 +54,7 @@ export function propCollider(level, name, parts, x, y, z, yaw, sc = 1) {
   if (f.hx * sc > 8 || f.hz * sc > 8) return null;   // a big structure: its own dressing handles it
   // model (x, z) → world: rotation.y = yaw turns +x to (cos, -sin) and +z to (sin, cos)
   const ox = x + (f.cx * c + f.cz * s) * sc, oz = z + (-f.cx * s + f.cz * c) * sc, r = Math.max(0.05, Math.max(f.hx, f.hz) * sc);
+  if (kind === 'post' && TREES.test(name)) { level.solids.push({ x: ox, z: oz, r: Math.max(0.08, Math.min((f.hx + f.hz) / 2 * sc, 0.75)), rigid: true, tree: true, y0: y - 0.5, y1: y + 4 }); return kind; }   // [audit] (rigid: a trunk is a wall however thin)
   if (kind === 'post') { level.solids.push({ x: ox, z: oz, r: TREE.test(name) ? Math.min(r, 0.45) : r, rigid: true, y0: y - 0.5, y1: y + 3 }); return kind; }   // (a trunk: low twigs are not the trunk)
   if (kind === 'sign') { level.solids.push({ x: ox, z: oz, r: Math.min(r, 0.12), breakaway: true, sign: true, y0: y - 0.5, y1: y + 3 }); return kind; }
   if (kind === 'light') { level.solids.push({ x: ox, z: oz, r: Math.min(Math.max(r, 0.12), 0.3), pole: true, y0: y - 0.5, y1: y + 3 }); return kind; }
@@ -92,7 +96,7 @@ export async function addPropColliders(level, A) {
   const hard = (x, z) => level.solids.some((q) => !q.breakaway && !q.pole && !q.sign && (q.r !== undefined ? Math.hypot(q.x - x, q.z - z) < q.r + 0.25 : Math.abs(q.x - x) < q.hx + q.hz && Math.abs(q.z - z) < q.hx + q.hz));
   let nc = 0, nk = 0;
   for (const e of sets.values()) {
-    const isCone = CONE.test(e.name), known = isCone || RIGID_BOX.test(e.name) || BREAKAWAY_BOX.test(e.name) || POST.test(e.name) || SIGN.test(e.name) || LIGHT.test(e.name); if (!known) continue;
+    const isCone = CONE.test(e.name), known = isCone || RIGID_BOX.test(e.name) || BREAKAWAY_BOX.test(e.name) || POST.test(e.name) || TREES.test(e.name) || SIGN.test(e.name) || LIGHT.test(e.name); if (!known) continue;
     const parts = await A.loadPropMeshes(e.name).catch(() => []); if (!parts.length) continue;
     for (let i = 0; i < e.n; i++) {
       _m4.fromArray(e.A, i * 16); _m4.decompose(_p, _q, _s); if (_s.x < 1e-4) continue;

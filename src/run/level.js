@@ -38,6 +38,7 @@ export class Level {
       catch (e) { this.farOn = this.lampOn = false; ATMOS.uniforms.uAtFar.value.x = 0; ATMOS.uniforms.uAtLamp.value.w = 0; if (!this._xsWarned) { this._xsWarned = true; console.warn('[level] extra shadow maps disabled', e); } }
     };
     renderer.setSun && renderer.setSun(this.sun);                          // photoreal: god rays march through this light's shadow map
+    if (renderer.pipe && renderer.pipe.clouds) renderer.pipe.clouds.sky = this.sky;   // [clouds] the sky photo lights the clouds' shade
     this.hemi = new THREE.HemisphereLight(0x8899cc, 0x332222, 1.0);
     this.scene.add(this.hemi);
     this.weather = new Weather(this.scene);

@@ -3,11 +3,38 @@
 import * as THREE from 'three';
 import { clamp } from '../core/noise.js';
 
-export const GRIP = { road: 1.0, kerb: 0.96, dirt: 0.62, grass: 0.44, sand: 0.5, snow: 0.42, metal: 0.86, concrete: 0.92 };   // [hlpolish] the soft surfaces nearer real (grass ~0.4x tarmac): a car could climb a 25 deg grass bank at full throttle
+const GRIP = { road: 1.0, kerb: 0.96, dirt: 0.62, grass: 0.44, sand: 0.5, snow: 0.42, metal: 0.86, concrete: 0.92 };   // [hlpolish] the soft surfaces nearer real (grass ~0.4x tarmac): a car could climb a 25 deg grass bank at full throttle
 
 function stdMat(tex, opts = {}) {
   const m = new THREE.MeshStandardMaterial({ color: opts.color ?? 0xffffff, roughness: opts.roughness ?? 1, metalness: opts.metalness ?? 0, envMapIntensity: opts.env ?? 1 });
   if (tex) { m.map = tex.map || null; m.normalMap = tex.normalMap || null; if (tex.armMap) { m.roughnessMap = tex.armMap; m.metalnessMap = opts.metalMap ? tex.armMap : null; m.aoMap = tex.armMap; } if (opts.normalScale) m.normalScale.setScalar(opts.normalScale); }
+  return m;
+}
+
+// [audit] galvanized steel for the W-beam: hot-dip zinc weathers to a dull mid-gray, mottled (the spangle and blotches of the
+// coating), whole runs a shade darker than the next, and grimier along the foot where the road's spray lands. Not the white
+// the bright sky made of the old near-mirror finish. In world space, so neighboring chunks match.
+const GAL_GLSL = `
+float galH(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float galN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(galH(i), galH(i + vec3(1, 0, 0)), f.x), mix(galH(i + vec3(0, 1, 0)), galH(i + vec3(1, 1, 0)), f.x), f.y),
+             mix(mix(galH(i + vec3(0, 0, 1)), galH(i + vec3(1, 0, 1)), f.x), mix(galH(i + vec3(0, 1, 1)), galH(i + vec3(1, 1, 1)), f.x), f.y), f.z); }`;
+function galvanize(m) {
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = 'varying vec3 vGalW;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vGalW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = 'varying vec3 vGalW;\n' + sh.fragmentShader.replace('#include <common>', '#include <common>\n' + GAL_GLSL)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+  float galM = galN(vGalW * 7.0) * 0.5 + galN(vGalW * 23.0) * 0.3 + galN(vGalW * 1.6 + 5.0) * 0.2;
+  float galW = smoothstep(0.4, 0.85, galN(vec3(vGalW.x * 0.3, 0.0, vGalW.z * 0.3) + 3.1));
+  float galF = 0.0;
+#ifdef USE_MAP
+  galF = (1.0 - smoothstep(0.0, 0.08, vMapUv.y)) * (0.6 + 0.4 * galN(vGalW * vec3(3.0, 0.5, 3.0)));
+#endif
+  diffuseColor.rgb *= mix(0.8, 1.12, galM) * mix(1.0, 0.8, galW) * mix(1.0, 0.62, galF);`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = clamp(roughnessFactor + (galM - 0.5) * 0.14 + galW * 0.07 + galF * 0.12, 0.3, 0.78);')
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor *= 1.0 - 0.35 * galF;');
+  };
+  m.customProgramCacheKey = () => 'galvanized';
   return m;
 }
 
@@ -625,7 +652,7 @@ export class Road {
     const HZ = (this.opts.hazardColors || [0xb3261e, 0xd9d6ce]).map((c) => new THREE.Color(c));
     if (kind === 'guardrail') {
       profile = [[0.02, 0.44], [0.07, 0.5], [0.0, 0.56], [0.07, 0.63], [0.0, 0.69], [0.07, 0.75], [0.02, 0.81], [0.1, 0.81], [0.1, 0.44], [0.02, 0.44]];
-      mat = stdMat(T.rail, { color: T.rail ? 0xffffff : 0xb8bcc0, roughness: T.rail ? 1 : 0.42, metalness: 0.85, env: 1.2 }); postEvery = 2;
+      mat = galvanize(stdMat(T.rail, { color: T.rail ? 0xc0c3c6 : 0x8e9296, roughness: T.rail ? 1 : 0.52, metalness: 0.6, env: 0.9 })); postEvery = 2;   // [audit] galvanized: mid-gray and dull, weathered zinc half dielectric (was 0xffffff x the map, metalness 0.85, env 1.2: it read white under a bright sky)
       if (this.opts.railPaint != null) { mat = new THREE.MeshStandardMaterial({ color: this.opts.railPaint, roughness: 0.42, metalness: 0.12, normalMap: T.rail ? T.rail.normalMap : null }); }   // [sak] painted (Japanese white) beam
       // turned-down terminals: the beam dives into the ground over the last 8 m at each end of the road
       if (!loop) for (const L of lines) for (let k = 0; k < 5; k++) { const d = 0.86 * (1 - k / 4) ** 1.5; L[k].y -= d; L[n - 1 - k].y -= d; }
@@ -646,8 +673,8 @@ export class Road {
       layers = [
         { profile: J, mat: cm, shade: jShade, gap: joint, paint: (sd, i, c) => { if (this.hazard[sd][i]) return false; const b = i >> 1; if (near(sd, i)) c.copy(HZ[b % 2]).multiplyScalar(0.9 + 0.1 * hash(b)); else c.setScalar(0.8 + 0.2 * hash(b + sd * 911)); } },
         { profile: J.map(([o, h]) => [o + 0.68, h]), mat: cm, shade: jShade, gap: joint, paint: (sd, i, c) => { if (!this.hazard[sd][i]) return false; c.setScalar(0.8 + 0.2 * hash((i >> 1) + sd * 911)); } },
-        { profile: [[0.07, 0], [0, 0.06], [0, 0.17], [0.07, 0.23], [0, 0.29], [0, 0.4], [0.07, 0.46], [0, 0.52], [0, 0.63], [0.07, 0.69], [0, 0.75], [0, 0.86], [0.08, 0.93], [0.58, 0.93], [0.66, 0.86], [0.66, 0]], mat: rubber, paint: (sd, i, c) => { if (!this.hazard[sd][i]) return false; c.setScalar(0.02 + 0.014 * hash(i * 3 + sd)); } },
-        { profile: [[-0.015, 0.1], [-0.035, 0.14], [-0.035, 0.8], [-0.015, 0.84]], mat: belt, paint: (sd, i, c) => { if (!this.hazard[sd][i]) return false; c.copy(HZ[(i >> 1) % 2]).multiplyScalar(0.82 + 0.14 * hash(i)); } },
+        { profile: [[0.07, 0], [0, 0.06], [0, 0.17], [0.07, 0.23], [0, 0.29], [0, 0.4], [0.07, 0.46], [0, 0.52], [0, 0.63], [0.07, 0.69], [0, 0.75], [0, 0.86], [0.08, 0.93], [0.58, 0.93], [0.66, 0.86], [0.66, 0]], mat: rubber, surf: 'rubber', paint: (sd, i, c) => { if (!this.hazard[sd][i]) return false; c.setScalar(0.02 + 0.014 * hash(i * 3 + sd)); } },
+        { profile: [[-0.015, 0.1], [-0.035, 0.14], [-0.035, 0.8], [-0.015, 0.84]], mat: belt, surf: 'rubber', paint: (sd, i, c) => { if (!this.hazard[sd][i]) return false; c.copy(HZ[(i >> 1) % 2]).multiplyScalar(0.82 + 0.14 * hash(i)); } },
       ];
       profile = J; mat = cm; paint = layers[0].paint;
     } else if (kind === 'tires') {
@@ -737,7 +764,7 @@ export class Road {
           for (const Ly of layers) {
             const g = sweep(seg, Ly.profile, 0.5, Ly.paint ? (k, c) => Ly.paint(sd, ra + k, c) : null, Ly.shade || null, Ly.gap ? (k) => Ly.gap(ra + k) : null);
             if (!g.index.count) continue;
-            const mesh = new THREE.Mesh(g, Ly.mat); mesh.castShadow = true; mesh.receiveShadow = true; mesh.userData.rail = { kind, P: Ly.paint ? 0 : Ly.profile.length };   // [coll] impacts.js dents / scuffs it
+            const mesh = new THREE.Mesh(g, Ly.mat); mesh.castShadow = true; mesh.receiveShadow = true; mesh.userData.rail = { kind, P: Ly.paint ? 0 : Ly.profile.length, surf: Ly.surf || null };   // [coll] impacts.js dents / scuffs it
             this.group.add(mesh);
           }
           // [tunlights] a run that stops at a tunnel portal is closed off with an end face (no hollow section at the mouth)

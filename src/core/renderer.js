@@ -325,6 +325,7 @@ export class Renderer {
     fx.uGrain.value = Math.min(env.grain ?? 0.007, 0.01);   // [aa] film grain is added after TAA, so it read as live noise: keep it a whisper
     fx.uLook.value.set(1 + ((env.lookPower ?? 1.0) - 1) * 0.7, env.lookSat ?? 1.0, env.vibrance ?? 0, (env.toe ?? 0) * 0.5);   // [lead] brighter shadows: softer toe and midtone power on every map   // [cine] tone 'cine': AgX look power / saturation; vibrance and toe apply to every curve
     if (env.vignette !== undefined) fx.uVignette.value = env.vignette;
+    this.pipe.clouds && this.pipe.clouds.set(env);   // [clouds] the map's cloud layer (env.clouds)
   }
   setAtmosphere(atmos, glsl) { if (this.photoreal) this.pipe.setAtmosphere(atmos, glsl); }
   setLamps(list) { if (this.photoreal) this.pipe.setLamps(list); }

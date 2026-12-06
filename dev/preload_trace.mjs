@@ -32,6 +32,17 @@ try {
       return (prog.name ? prog.name + '@' : '') + (hit || '?' + String(prog.cacheKey).slice(0, 40).replace(/[^\w,]/g, ''));
     };
     const P = (window.__perf = { gaps: [], long: [], states: [], progs: [], seen: new Set() }); let last = performance.now(), st = null, pr = -1;
+    // [preload4] every program three builds, with the draw / compile call it was built in: the scene, the camera's type and
+    // layer mask, the target, and the lights that call sees (dev: why the garage's first frame builds programs the prewarm did not)
+    P.made = []; let ctx = null;
+    const lightsOf = (scene, cam) => { const n = { p: 0, s: 0, sm: 0, d: 0, h: 0 }; if (!scene) return n; scene.traverseVisible((o) => { if (!o.isLight || (cam && !o.layers.test(cam.layers))) return; if (o.isPointLight) n.p++; else if (o.isSpotLight) { n.s++; if (o.map) n.sm++; } else if (o.isDirectionalLight) n.d++; else if (o.isHemisphereLight) n.h++; }); return n; };
+    const hookR = () => { const g = window.__game, R = g && g.renderer && g.renderer.gl; if (!R || R.__hooked) return !!(R && R.__hooked); R.__hooked = true;
+      for (const k of ['render', 'compile']) { const f = R[k].bind(R); R[k] = (scene, camera, target) => { const c0 = ctx; ctx = { k, scene, camera, ts: target || null }; try { return f(scene, camera, target); } finally { ctx = c0; } }; }
+      const L = R.info.programs, push = L.push.bind(L);
+      L.push = (pr) => { try { const c = ctx, rt = R.getRenderTarget(), li = c ? lightsOf(c.k === 'compile' && c.ts ? c.ts : c.scene, c.camera) : null;
+        P.made.push({ t: Math.round(performance.now()), name: pr.name, call: c ? c.k : '?', scene: c && c.scene ? (c.scene.name || c.scene.type) : '?', cam: c && c.camera ? c.camera.type + ':' + c.camera.layers.mask : '?', rt: rt ? (rt.isWebGLCubeRenderTarget ? 'cube' : 'rt') + rt.width : 'screen', li: li ? `${li.p}p${li.s}s${li.sm}m${li.d}d` : '?', state: g.state, garage: !!g.garageOn, key: String(pr.cacheKey) }); } catch (e) { /* */ } return push(pr); };
+      return true; };
+    const poll = () => { if (!hookR()) setTimeout(poll, 20); }; poll();
     const loop = (t) => {
       const g = window.__game, dt = t - last; last = t; P.gaps.push([t, dt]);
       if (g && g.state !== st) { st = g.state; P.states.push([t, st]); }
@@ -82,6 +93,14 @@ try {
       return { lightsAt, fresh: fresh.length, unmatched, why: Object.entries(why).sort((x, y) => y[1] - x[1]).slice(0, 6), first: Math.round(first), hitch: Math.round(Math.max(0, ...gaps)), long: gaps.filter((d) => d > 50).length, tl, progs: pr.reduce((a, [, n]) => a + n, 0), nm: pr.map((x) => x[3]).join('|').slice(0, 300) };
     });
     log('garageOpen', open);
+    if (A.gprog) log('gprog', await p.evaluate(() => { const M = window.__perf.made, open = M.filter((x) => x.garage), pre = M.filter((x) => !x.garage && /garage|Scene/i.test(x.scene));
+      const sum = (L) => { const o = {}; for (const x of L) { const k = `${x.call} ${x.scene} ${x.cam} ${x.rt} ${x.li}`; o[k] = (o[k] || 0) + 1; } return Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, 10); };
+      return { atOpen: open.length, openBy: sum(open), prewarmBy: sum(M.filter((x) => !x.garage && x.state !== 'play')).slice(0, 10), examples: open.slice(0, 6).map((x) => x.name + ' | ' + x.call + ' ' + x.scene + ' ' + x.cam + ' ' + x.rt + ' ' + x.li),
+      // each program built at the opening against the closest program of the same material built before it (cache-key fields that differ)
+      diffs: (() => { const before = M.filter((x) => !x.garage), out = {}; for (const x of open) { if (!x.name) continue; const a = x.key.split(','); let best = null;
+        for (const y of before) { if (y.name !== x.name) continue; const b = y.key.split(','), d = []; for (let i = 0; i < Math.max(a.length, b.length); i++) if (a[i] !== b[i]) d.push(i + ':' + String(b[i]).slice(0, 12) + '>' + String(a[i]).slice(0, 12)); if (!best || d.length < best.d.length) best = { d, ctx: y.call + ' ' + y.scene + ' ' + y.rt }; }
+        const k = (x.call + ' ' + x.scene + ' ' + x.rt) + ' vs ' + (best ? best.ctx + ' :: ' + best.d.join(' ') : 'none'); out[k] = (out[k] || 0) + 1; }
+        return Object.entries(out).sort((a, b) => b[1] - a[1]).slice(0, 8); })() }; }));
     if (A.gkeys) log('gkeys', await p.evaluate((pat) => {   // --gkeys <material name>: how that material's programs differ after the garage opened
       const L = window.__game.renderer.gl.info.programs.filter((x) => String(x.name).includes(pat) || String(x.cacheKey).includes(pat)).map((x) => String(x.cacheKey).split(','));
       if (L.length < 2) return { n: L.length };
@@ -163,6 +182,13 @@ try {
   // ---------------------------------------------------------------- maps: load, the first 5 s after the countdown, driving, results
   if (!SKIP.has('maps')) {
     for (const id of MAPS) {
+      // --cdpmap <id>: a Chrome performance trace (timeline + V8 sampling profile) from the map's start to 4 s into the run;
+      // the longest main-thread tasks are broken down below (what ran in them: GC, uploads, JS functions by self time)
+      let cdp = null, evs = [];
+      if (A.cdpmap === id) {
+        cdp = await ctx.newCDPSession(p); cdp.on('Tracing.dataCollected', (e) => { for (const x of e.value) evs.push(x); });
+        await cdp.send('Tracing.start', { transferMode: 'ReportEvents', traceConfig: { includedCategories: ['devtools.timeline', 'disabled-by-default-devtools.timeline', 'disabled-by-default-devtools.timeline.frame', 'v8', 'v8.execute', 'disabled-by-default-v8.gc', 'disabled-by-default-v8.cpu_profiler', 'blink', 'gpu', 'gpu.angle', 'gpu.service', 'disabled-by-default-gpu.service', 'toplevel', 'loading'] } });
+      }
       const r = await p.evaluate(async ([id, drive]) => {
         const g = window.__game, P = window.__perf, t = performance.now();
         g.start(id);
@@ -179,6 +205,12 @@ try {
         const tp = performance.now();
         return { id, load: Math.round(load), countdownMs: Math.round(tp - tc), tc, tp, pc };
       }, [id, DRIVE]);
+      if (cdp) {
+        await p.waitForTimeout(4000);
+        const done = new Promise((res) => cdp.once('Tracing.tracingComplete', res)); await cdp.send('Tracing.end'); await done;
+        log('cdp_' + id, analyzeTrace(evs, r.tc, r.tp));
+        try { (await import('node:fs')).writeFileSync('/tmp/dw_trace_' + id + '.json', JSON.stringify(evs)); } catch (e) { /* */ }
+      }
       if (r.fail) { log('map_' + id, r); continue; }
       // drive: throttle held, steering swung left / right (walls, sparks, smoke, skids: the first-time effects)
       await p.keyboard.down('ArrowUp');
@@ -232,7 +264,7 @@ try {
             ua += 0.5 * Math.abs((U.getX(i1) - U.getX(i0)) * (U.getY(i2) - U.getY(i0)) - (U.getX(i2) - U.getX(i0)) * (U.getY(i1) - U.getY(i0))); }
           if (!(wa > 0) || !(ua > 0)) return;
           const up = Math.min(t.image.width, R.capabilities.maxTextureSize), pxm = Math.sqrt(ua * t.repeat.x * t.repeat.y / wa) * up;
-          near.push([Math.round(pxm), (m.name || o.name || '?').slice(0, 28), t.image.width + 'x' + t.image.height, A2, Math.round(d)]);
+          near.push([Math.round(pxm), (m.name || o.name || '?').slice(0, 28) + '<' + (o.name || '') + '/' + ((o.parent && o.parent.name) || '') + '/' + ((o.parent && o.parent.parent && o.parent.parent.name) || '') + '>', t.image.width + 'x' + t.image.height, A2, Math.round(d)]);
         });
         near.sort((x, y) => x[0] - y[0]);
         return { maxAniso: maxA, aniso, nearCount: near.length, lowest: near.slice(0, 14).map((r) => r.join(' ')) };
@@ -286,3 +318,31 @@ try {
   const pf = await p.evaluate(() => (window.__prefetch ? { stats: window.__prefetch.stats(), duringRace: window.__prefetch.duringRace } : null));
   if (pf) log('prefetchEnd', pf);
 } finally { await b.close(); fs.rmSync(prof, { recursive: true, force: true }); console.log('ERRORS', errs.length); for (const e of errs.slice(0, 10)) console.log(' ', e); }
+
+// [preload4] the longest tasks on the renderer's main thread in a CDP trace, and what ran inside them
+function analyzeTrace(evs) {
+  const meta = evs.filter((e) => e.ph === 'M' && e.name === 'thread_name' && e.args && e.args.name === 'CrRendererMain');
+  const mains = new Set(meta.map((e) => e.pid + ':' + e.tid));
+  const onMain = (e) => mains.has(e.pid + ':' + e.tid);
+  const X = evs.filter((e) => e.ph === 'X' && onMain(e) && e.dur);
+  const tasks = X.filter((e) => /^(RunTask|ThreadControllerImpl::RunTask|ThreadPool_RunTask)$/.test(e.name)).sort((a, b) => b.dur - a.dur).slice(0, 3);
+  // V8 sampling profile (ProfileChunk): samples with their times, per main-thread profile id
+  const prof = {}; for (const e of evs) { if (e.name === 'Profile' && e.args && e.args.data) prof[e.id] = { pid: e.pid, tid: e.tid, t: e.args.data.startTime, nodes: new Map(), samples: [] }; }
+  for (const e of evs) { if (e.name !== 'ProfileChunk' || !prof[e.id]) continue; const P = prof[e.id], d = e.args.data, cp = d.cpuProfile || {};
+    for (const n of cp.nodes || []) P.nodes.set(n.id, n); const td = d.timeDeltas || []; (cp.samples || []).forEach((sid, i) => { P.t += td[i] || 0; P.samples.push([P.t, sid]); }); }
+  const out = [];
+  for (const T of tasks) {
+    const a = T.ts, b = T.ts + T.dur, inner = X.filter((e) => e !== T && e.ts >= a && e.ts + e.dur <= b);
+    const by = {}; for (const e of inner) { by[e.name] = (by[e.name] || 0) + e.dur; }
+    const top = Object.entries(by).sort((x, y) => y[1] - x[1]).slice(0, 14).map(([k, v]) => `${k} ${Math.round(v / 1000)}ms`);
+    const fc = inner.filter((e) => e.name === 'FunctionCall' || e.name === 'TimerFire' || e.name === 'FireAnimationFrame' || e.name === 'EventDispatch').sort((x, y) => y.dur - x.dur).slice(0, 5)
+      .map((e) => `${e.name} ${Math.round(e.dur / 1000)}ms ${e.args && e.args.data ? (e.args.data.functionName || '') + ' ' + String(e.args.data.url || '').split('/').pop() + ':' + (e.args.data.lineNumber || '') : ''}`);
+    const self = {}, incl = {};
+    for (const P of Object.values(prof)) { if (!mains.has(P.pid + ':' + P.tid)) continue;
+      for (const [t, sid] of P.samples) { if (t < a || t > b) continue; let n = P.nodes.get(sid); const leaf = n ? `${n.callFrame.functionName || '(anon)'} ${String(n.callFrame.url).split('/').pop()}:${n.callFrame.lineNumber}` : '?'; self[leaf] = (self[leaf] || 0) + 1;
+        const seen = new Set(); while (n) { const k = `${n.callFrame.functionName || '(anon)'} ${String(n.callFrame.url).split('/').pop()}:${n.callFrame.lineNumber}`; if (!seen.has(k)) { seen.add(k); incl[k] = (incl[k] || 0) + 1; } n = n.parent ? P.nodes.get(n.parent) : null; } } }
+    const tops = (o, k) => Object.entries(o).sort((x, y) => y[1] - x[1]).slice(0, k).map(([n, c]) => `${n} x${c}`);
+    out.push({ durMs: Math.round(T.dur / 1000), inner: top, calls: fc, selfSamples: tops(self, 12), inclusiveSamples: tops(incl, 16) });
+  }
+  return { mainThreads: mains.size, events: evs.length, tasks: out };
+}

@@ -596,6 +596,7 @@ function tune(scene, info) {
     const g = o.geometry; tris += (g.index ? g.index.count : g.attributes.position.count) / 3;
     for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
       if (!m || m.userData._tuned) continue; m.userData._tuned = true;
+      if (m.name === 'Galv' && info && /^guardrail/.test(info.name)) { m.color.setHex(0xc0c3c6); m.metalness = 0.6; m.envMapIntensity = 0.9; }   // [audit] galvanized W-beam: mid-gray, as road.js's (the map's metalness 1 read white)
       for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap', 'alphaMap']) if (m[k]) {
         // [gum] textures named 'share:*' (several GLBs pointing at the same external file, e.g. the eucalypts' props/gumtex/) are one
         // texture on the GPU: the first one loaded is kept for every later prop that names it

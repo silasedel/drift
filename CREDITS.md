@@ -237,6 +237,16 @@ Poly Haven (https://polyhaven.com, CC0), 2K JPG sets (diffuse, normal GL, ARM, d
 - [vine2] Vine canopy atlas `vine_leaf3_col.webp` / `_nrm.jpg`: the user's own ChatGPT-generated grapevine sheet (Dec 5,
   `source-models/incoming/vine_gpt/vine_grape_atlas.png`), packed into the canopy band by `dev/vine_atlas.py`; the stock,
   soil and post bands are the old `vine_leaf2` (ambientCG LeafSet010 based) upscaled.
+- [vine3] User-supplied downloads (no license in the zips), Dec 5 evening:
+  - `gravel-rally-tree-pack-27-trees-3-seasons.zip`: the summer Cypress (the modelled Italian cypress near the road,
+    `public/drift/props/vine_cypress.glb`), the Fruit tree (the modelled olive, `vine_olivetree.glb`) and its narrow-leaf
+    atlas (`public/drift/tex/vine_narrowleaves.png`, also on the procedural olives' cards); exported by `tools/vine/bl_vine_pack.py`.
+  - `stone-castle-wall-material-02.zip`: the 4K stone wall PBR (base color, normal, roughness) at 2K as `vine_castlestone_*`
+    (the road walls, the stone farmhouses, the aqueduct).
+  - Evaluated, not used: `stone-wall.zip` (a baked, non-tiling fragment atlas), `stone-wall-nr2.zip`, `damaged-stone-railing.zip`
+    (.rar source), `birch-trees.zip` and `scots-pine-trees-set.zip` (not Tuscan species), `cypress-tree.zip` (ASCII FBX, still
+    not importable by Blender; the pack's cypress replaces it), `cypress.zip` (400 px stylized textures), `african-olive.zip`
+    (935k tris), `snail-vine-free-download.zip` (a creeper, not a grapevine), the Scottish castle zips (no Tuscan material).
 - [vine2] Evaluated and not used (Dec 5, user downloads, no license files in any archive): `cypress-tree.zip` (good 2K
   sprig atlas, but an ASCII FBX Blender cannot import; its sprig as a card texture read as coarse scales, reverted), `cypress.zip` (kiparis, 31.7k
   tris, 400 px stylized textures: too low-res), `african-olive.zip` (935k tris, 256 px leaf textures; an African olive),

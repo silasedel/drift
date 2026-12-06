@@ -11,6 +11,9 @@
 import * as THREE from 'three';
 import { ATMOS, ATMOS_GLSL } from '../run/atmos.js';
 
+// [clouds] on the tiers that march the low cloud layer (src/core/clouds.js) it replaces the cards (the far cloud sea stays)
+const volumetricLow = (level) => { const c = level.renderer && level.renderer.pipe && level.renderer.pipe.clouds; return !!(c && c.active() && c.lowOn); };
+
 // cards: { x, y, z, r, seed, flat (height / width), kind (0 bank, 1 wisp, 2 wrap), push (m toward the camera), op (opacity scale) }
 export function karstMist(level, cards, o = {}) {
   if (!cards.length) return null;
@@ -86,7 +89,7 @@ export function karstMist(level, cards, o = {}) {
   m.name = 'karst:mist';
   const mesh = new THREE.Mesh(geo, m); mesh.frustumCulled = false; mesh.renderOrder = 4; mesh.name = 'karst:mist-banks';
   level.root.add(mesh);
-  level.updaters.push((dt, t) => { U.uT.value = t || 0; });
+  level.updaters.push((dt, t) => { U.uT.value = t || 0; mesh.visible = !volumetricLow(level); });   // [clouds] the cards give way to the volumetric low cloud
   return mesh;
 }
 
@@ -123,6 +126,6 @@ export function karstCloudSea(level, rect, y, o = {}) {
       }` });
   m.name = 'karst:cloud-sea';
   const mesh = new THREE.Mesh(geo, m); mesh.frustumCulled = false; mesh.renderOrder = 3; mesh.name = 'karst:cloud-sea'; mesh.userData.noProbe = true;
-  level.root.add(mesh); level.updaters.push((dt, t) => { U.uT.value = t || 0; });
+  level.root.add(mesh); level.updaters.push((dt, t) => { U.uT.value = t || 0; });   // [clouds] stays: it is the sea of cloud past the low layer's reach (3.5 km)
   return mesh;
 }

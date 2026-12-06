@@ -27,7 +27,11 @@ export class Mesher {
     const c = Math.cos(yaw), s = Math.sin(yaw), hx = sx / 2, hz = sz / 2;
     const P = (lx, lz, y) => [x + lx * c + lz * s, y, z - lx * s + lz * c];
     const k = (x + z) * 0.37 % 7;   // a per-box texture offset
-    const faces = [[[-hx, hz], [hx, hz], sx], [[hx, hz], [hx, -hz], sz], [[hx, -hz], [-hx, -hz], sx], [[-hx, -hz], [-hx, hz], sz]];
+    // [vine3] this.chamfer (m): the vertical edges cut at 45 deg (8 faces), so a wall, a tower or a house corner is not a
+    // knife edge; the texture runs on round the corner
+    const ch = this.chamfer && sx > this.chamfer * 4 && sz > this.chamfer * 4 ? this.chamfer : 0;
+    const ring = ch ? [[-hx + ch, hz], [hx - ch, hz], [hx, hz - ch], [hx, -hz + ch], [hx - ch, -hz], [-hx + ch, -hz], [-hx, -hz + ch], [-hx, hz - ch]] : [[-hx, hz], [hx, hz], [hx, -hz], [-hx, -hz]];
+    const faces = ring.map((a, i) => { const b = ring[(i + 1) % ring.length]; return [a, b, Math.hypot(b[0] - a[0], b[1] - a[1])]; });
     const sc = (f) => [col[0] * f, col[1] * f, col[2] * f];
     for (const [[ax, az], [bx, bz], L] of faces) {
       const U = (y) => [[k, y], [k + L / tile, y]];
@@ -37,7 +41,8 @@ export class Mesher {
         q(y0, ya, fb, fm); q(ya, y1, fm, ft);
       } else this.quad(P(ax, az, y0), P(bx, bz, y0), P(bx, bz, y1), P(ax, az, y1), [[k, y0 / tile], [k + L / tile, y0 / tile], [k + L / tile, y1 / tile], [k, y1 / tile]], col);
     }
-    if (top) this.quad(P(-hx, hz, y1), P(hx, hz, y1), P(hx, -hz, y1), P(-hx, -hz, y1), [[0, 0], [sx / tile, 0], [sx / tile, sz / tile], [0, sz / tile]], col);
+    if (top && !ch) this.quad(P(-hx, hz, y1), P(hx, hz, y1), P(hx, -hz, y1), P(-hx, -hz, y1), [[0, 0], [sx / tile, 0], [sx / tile, sz / tile], [0, sz / tile]], col);
+    else if (top) { const T = (q) => [(q[0] + hx) / tile, (q[1] + hz) / tile]; for (let i = 1; i < ring.length - 1; i++) this.tri(P(ring[0][0], ring[0][1], y1), P(ring[i][0], ring[i][1], y1), P(ring[i + 1][0], ring[i + 1][1], y1), [T(ring[0]), T(ring[i]), T(ring[i + 1])], col); }
   }
   // gable roof over a box: ridge along the box's x; eave height y0, pitch (rad), overhang oh. Gable triangles go to `walls`.
   gable(x, z, y0, sx, sz, yaw, pitch, oh, tile, col, walls, wcol, wtile = 3) {
@@ -244,6 +249,22 @@ export function vineSegmentGeo2(far, taper = false) {
 }
 /** [vine2] a row's end post: a stout chestnut post (0.14 m) leaning out 14 deg, its anchor wire down to a peg 1.3 m further
  *  out, and a short brace; local +x points out of the row. On the canopy atlas's post wood (vine_leaf2). */
+/** [vine3] the six stocks of a 6 m segment as real wood: gnarled, leaning trunks (tubes with knots and a twist) from the ground
+ *  to the cordon wire, each with its cordon arms running along the wire both ways (the close-up detail over the cards). */
+export function vineTrunkGeo(seed = 1) {
+  const r = (k) => { const x = Math.sin(seed * 71.3 + k * 13.7) * 43758.5453; return x - Math.floor(x); }, parts = [];
+  const tube = (pts, r0, r1, sides) => {
+    const cv = new THREE.CatmullRomCurve3(pts), n = pts.length * 2, g = new THREE.TubeGeometry(cv, n, 1, sides, false), P = g.attributes.position, N = g.attributes.normal, ring = sides + 1;
+    for (let i = 0; i < P.count; i++) { const u = Math.floor(i / ring) / n, c = cv.getPoint(Math.min(1, u)), knot = 1 + 0.35 * Math.max(0, Math.sin(u * 23 + seed * 3)) ** 6, rr = (r0 + (r1 - r0) * u) * knot; P.setXYZ(i, c.x + N.getX(i) * rr, c.y + N.getY(i) * rr, c.z + N.getZ(i) * rr); }
+    g.deleteAttribute('uv'); parts.push(g);
+  };
+  for (const [k, xt] of [-2.476, -1.404, -0.476, 0.596, 1.524, 2.596].entries()) {
+    const lx = (r(k) - 0.5) * 0.12, lz = (r(k + 9) - 0.5) * 0.14, top = [xt + lx * 0.4, 0.84, lz * 0.3];
+    tube([new THREE.Vector3(xt, -0.12, 0), new THREE.Vector3(xt + lx * 0.6, 0.3, lz), new THREE.Vector3(xt + lx, 0.62, lz * 0.6), new THREE.Vector3(...top)], 0.06 + r(k + 3) * 0.02, 0.035, 4);
+    for (const d of [-1, 1]) { const L = 0.42 + r(k * 2 + d) * 0.12; tube([new THREE.Vector3(...top), new THREE.Vector3(top[0] + d * L * 0.5, 0.86 + (r(k + d * 5) - 0.5) * 0.05, 0.015), new THREE.Vector3(top[0] + d * L, 0.85, 0)], 0.032, 0.016, 3); }
+  }
+  const g = mergeGeometries(parts); parts.forEach((q) => q.dispose()); g.computeVertexNormals(); return g;
+}
 export function endPostGeo() {
   const M = new Mesher(), w = 0.07, lean = 0.25, H = 2.25, top = [Math.sin(lean) * H, Math.cos(lean) * H];
   const P = (lx, y, lz) => [lx + top[0] * (y / top[1]), y, lz];
@@ -430,7 +451,7 @@ export function archOpeningGeo() {
 // items: [{ x, y, z, yaw, sc, sy?, pitch?, roll?, col?: THREE.Color, v: variant index, m?: Matrix4 }]
 // variants: [{ near: [{ geometry, material }], far: [{ geometry, material }] }]. Near within `near` m of the camera, far out to `far`.
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3();
-export function lodInstances(level, name, items, variants, { chunk = 96, near = 140, far = 1200, castNear = true, castFar = false } = {}) {
+export function lodInstances(level, name, items, variants, { chunk = 96, near = 140, far = 1200, castNear = true, castFar = false, hideBelow = 0 } = {}) {   // [vine3] hideBelow: chunks nearer than this draw nothing (a closer set takes over there)
   const groups = new Map();
   for (const it of items) { const key = Math.floor(it.x / chunk) + ',' + Math.floor(it.z / chunk) + ',' + it.v; if (!groups.has(key)) groups.set(key, []); groups.get(key).push(it); }
   const root = new THREE.Group(); root.name = 'vine:' + name; level.root.add(root);
@@ -476,11 +497,11 @@ export function lodInstances(level, name, items, variants, { chunk = 96, near = 
     for (const m of F.meshes) { m.count = k; m.visible = k > 0; m.boundingSphere = null; }
     F.dirty = false;
   };
-  const kN = (level.q && level.q.lodK) || 1, n2 = (near * kN) ** 2, f2 = far ** 2;
+  const kN = (level.q && level.q.lodK) || 1, n2 = (near * kN) ** 2, f2 = far ** 2, h2 = (hideBelow * kN) ** 2;
   let acc = 1; const last = new THREE.Vector3(1e9, 0, 0);
   const update = (cam) => {
     for (const c of chunks) {
-      const d = Math.max(0, Math.hypot(c.x - cam.position.x, c.z - cam.position.z) - c.r * 0.85), d2 = d * d, st = d2 < n2 ? 0 : d2 < f2 ? 1 : 2;   // the nearest part of the chunk decides
+      const d = Math.max(0, Math.hypot(c.x - cam.position.x, c.z - cam.position.z) - c.r * 0.85), d2 = d * d, st = d2 < h2 ? -1 : d2 < n2 ? 0 : d2 < f2 ? 1 : 2;   // the nearest part of the chunk decides
       if (st === c.state) continue; c.state = st; c.F.dirty = true;
       for (const m of c.near) m.visible = st === 0; for (const m of c.far) m.visible = st === 1 || (st === 0 && !c.near.length);
     }
