@@ -8,8 +8,8 @@ import { natR, rng, CROWN_KINDS } from './karst_pillars.js';
 const TAU = Math.PI * 2;
 // the plants: [prop, share, scale lo, hi, tilt lo, hi (rad), sink (m into the rock)]
 export const CLING = [
-  ['bush', 0.5, 1.4, 3.0, 0.15, 0.6, 0.3],
-  ['ks_fern', 0.2, 1.8, 3.2, 0.4, 1.2, 0.1],   // Poly Haven fern_02 clump from the Southline library (Fern 1), 768 px cards
+  ['bush', 0.5, 1.4, 3.0, 0.08, 0.3, 0.45],   // [kveg] upright-ish, rooted deeper (they stood out of the faces at up to 34 deg)
+  ['ks_fern', 0.2, 1.8, 3.2, 0.12, 0.45, 0.3],   // [kveg] (tilted out to 69 deg they read as moss stuck out into the air)   // Poly Haven fern_02 clump from the Southline library (Fern 1), 768 px cards
   ['oak', 0.12, 0.3, 0.6, 0.3, 0.9, 0.6],
   ['pine_c', 0.1, 0.35, 0.65, 0.35, 1.0, 0.6],
   ['banyan', 0.08, 0.2, 0.38, 0.25, 0.8, 0.8],   // [karstv6] a fig rooted in the rock (it was the library's European oak)
@@ -20,12 +20,13 @@ const pickKind = (u) => { let a = 0; for (let k = 0; k < CLING.length; k++) { a 
 export function clingAnchors(G, R, y0, yT, seed, { n = 30, skip = null } = {}) {
   const r = rng(seed), out = [], beds = G.beds.filter(([by, dep]) => dep > 0.25 && y0 + by > y0 + 20 && y0 + by < yT - 8);
   for (let k = 0, tries = 0; k < n && tries < n * 6; tries++) {
-    let y, th;
+    let y, th, cleft = false;
     const upper = beds.filter((b) => y0 + b[0] > y0 + (yT - y0) * 0.6);
     if (upper.length && r() < 0.45) { const b = upper[Math.floor(r() * upper.length)]; y = y0 + b[0] + b[2] + 0.2; th = r() * TAU; }   // half of them in the upper third: the forest spills down from the crown
     else if (beds.length && r() < 0.75) { const b = beds[Math.floor(r() * beds.length)]; y = y0 + b[0] + b[2] + 0.2; th = r() * TAU; }
-    else { y = y0 + 20 + r() * (yT - y0 - 28); th = G.fis.length && r() < 0.6 ? G.fis[Math.floor(r() * G.fis.length)][0] + (r() - 0.5) * 0.05 : r() * TAU; }   // in a cleft
-    const kind = pickKind(r()), C = CLING[kind], rr = natR(G, R, th, y, y0, yT) - C[6];
+    else { cleft = true; y = y0 + 20 + r() * (yT - y0 - 28); th = G.fis.length && r() < 0.6 ? G.fis[Math.floor(r() * G.fis.length)][0] + (r() - 0.5) * 0.05 : r() * TAU; }   // in a cleft
+    let kind = pickKind(r()); if (cleft && kind < 2) kind = 2 + Math.floor(r() * 3);   // [kveg] a cleft with no ledge under it roots a tree, not a fern clump or a shrub
+    const C = CLING[kind], rr = natR(G, R, th, y, y0, yT) - C[6];
     const x = Math.cos(th) * rr, z = Math.sin(th) * rr;
     if (skip && skip(x, y, z)) continue;
     out.push([x, y, z, th, kind, C[2] + r() * (C[3] - C[2]), C[4] + r() * (C[5] - C[4])]); k++;
@@ -93,7 +94,7 @@ export function crownClingAnchors(surf, brow, seed, { n = 24, depth = 18 } = {})
   for (let k = 0; k < n; k++) {
     const th = r() * TAU, d = brow * 0.5 + Math.pow(r(), 0.85) * (depth + brow * 0.5), u = r(), kind = u < 0.15 ? 0 : u < 0.75 ? 1 : 2, C = CLING[kind];   // ferns, small oaks, a few shrubs (the shrub's lime green stood out in a band)
     const rr = surf(th, d) - C[6];
-    out.push([Math.cos(th) * rr, -d, Math.sin(th) * rr, th, kind, (C[2] + r() * (C[3] - C[2])) * (kind === 2 ? 0.9 : 1.15), kind === 1 ? 0.9 + r() * 0.6 : C[4] + r() * (C[5] - C[4]) + 0.25]);
+    out.push([Math.cos(th) * rr, -d, Math.sin(th) * rr, th, kind, (C[2] + r() * (C[3] - C[2])) * (kind === 2 ? 0.9 : 1.15), kind === 1 ? 0.25 + r() * 0.35 : C[4] + r() * (C[5] - C[4]) + 0.25]);   // [kveg] the ferns at the brow lean out a little (they hung out flat: "randomly sticking out")
   }
   return out;
 }
