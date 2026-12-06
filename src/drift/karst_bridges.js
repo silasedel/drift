@@ -247,7 +247,8 @@ export async function buildKarstBridges(level, A, ctx) {
     // Serpent Coil: its curb was drawn inside the rock and the open side got an invisible wall the user drove into)
     const sm = (R0.s0 + R0.s1) / 2, hm = tr.heading(sm), inner = ((P.C.x - tr.x(sm)) * -Math.cos(hm) + (P.C.z - tr.z(sm)) * Math.sin(hm)) > 0 ? 1 : 0, outer = 1 - inner;
     const ia = iOf(R0.s0 - 6), ib = iOf(R0.s1 + 6), cw = P.curbW;
-    road.wallLine(iOf(R0.s0 - 12), ib, (i) => road.rw[i] + cw + 0.3, [inner]);   // [audit] on the drawn rock, not 0.3-0.45 m in front of it on the grass at its foot (an invisible wall round the coils' inside: dev/hitbox edges)   // [hitbox] from 12 m before the coil: the cut rock face starts there (a car drove 4 m into it at the Dragon Coil's mouth)
+    const onRock = (i) => { const s = i * ds; return Math.max(0, Math.min(1, (s - R0.s0 - 1) / 3, (R0.s1 - 1 - s) / 3)); };   // [audit] 0 on the decks' railings at both ends, 1 inside the coil
+    road.wallLine(iOf(R0.s0 - 12), ib, (i) => road.rw[i] + cw + 0.3 * onRock(i), [inner]);   // [audit] on the drawn rock, not 0.3-0.45 m in front of it on the grass at its foot (an invisible wall round the coils' inside: dev/hitbox edges)   // [hitbox] from 12 m before the coil: the cut rock face starts there (a car drove 4 m into it at the Dragon Coil's mouth)
     if (road.railOpen) for (let i = ia; i <= ib; i++) road.railOpen[outer][i] = 1;
     const sideSign = outer ? 1 : -1, curbFaces = [];
     for (const [f0, f1] of curbParts) {

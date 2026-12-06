@@ -137,6 +137,7 @@ class Coll {
     }
     for (const o of this.solidsNear(ox, oz, ox + dx * far, oz + dz * far)) {
       if (o.down) continue;
+      if (o.y1 !== undefined && (o.y1 < y - 0.3 || o.y0 > y + 0.9)) continue;   // [audit] as world.js collideSolids: its height range is not the car's
       const t = o.r !== undefined ? rayCircle(ox, oz, dx, dz, o.x, o.z, o.r) : rayBox(ox, oz, dx, dz, o);
       if (t !== null && t < best.t) best = { t, kind: softSolid(o) ? 'soft' : 'solid', what: o.r !== undefined ? 'r' + o.r.toFixed(2) : 'box' + o.hx.toFixed(1) + 'x' + o.hz.toFixed(1), o };
     }
@@ -252,7 +253,7 @@ function solidsCheck(L, G, o) {
   const r = L.road, tr = L.track, D = new Drawn(L, G), S = {}, out = [], list = (L.solids || []).filter((q) => !softSolid(q) && !q.down);
   const reach = o.reach ?? 4;   // only solids a car can touch: within the rails (+reach m)
   let lastFocus = -1e9; const items = [];
-  for (const q of list) { where(L, q.x, q.z, S); if (!isFinite(S.s)) continue; const i = Math.max(0, Math.min(r.n - 1, Math.round(S.s / tr.ds))); const sd = S.t > 0 ? 1 : 0, closed = r.rails && r.rails[sd] && !(r.railOpen && r.railOpen[sd][i]), lim = closed ? r.rw[i] + r.railOff : r.rw[i] + (r.rails && r.rails[0] ? r.railOff : 60) + reach; if (Math.abs(S.t) - (q.r ?? Math.max(q.hx, q.hz)) > lim) continue; /* behind a closed barrier line: out of reach */ items.push({ q, s: S.s, t: S.t, y: r.surface(q.x, q.z, S.s, {}).y }); }
+  for (const q of list) { where(L, q.x, q.z, S); if (!isFinite(S.s)) continue; const i = Math.max(0, Math.min(r.n - 1, Math.round(S.s / tr.ds))); const sd = S.t > 0 ? 1 : 0, closed = r.rails && r.rails[sd] && !(r.railOpen && r.railOpen[sd][i]), lim = closed ? r.rw[i] + r.railOff : r.rw[i] + (r.rails && r.rails[0] ? r.railOff : 60) + reach; if (Math.abs(S.t) - (q.r ?? Math.max(q.hx, q.hz)) > lim) continue; /* behind a closed barrier line: out of reach */ { const yR = r.surface(q.x, q.z, S.s, {}).y; if (q.y1 !== undefined && (q.y1 < yR + 0.2 || q.y0 > yR + 1.2)) continue; items.push({ q, s: S.s, t: S.t, y: yR }); } }   // [audit] (a solid with a height range a car on the road never meets, a tree on the hill over a tunnel, is not in reach)
   items.sort((a, b) => a.s - b.s);
   for (const it of items) {
     if (Math.abs(it.s - lastFocus) > 48) { focus(L, it.s); D.build(); lastFocus = it.s; }
@@ -637,7 +638,8 @@ function ride(L, G, o) {
 // what you see), float: drawn below it (the car hovers), none: nothing drawn under it within 3 m.
 function ground(L, G, o) {
   const r = L.road, tr = L.track, step = o.step || 3, dtA = o.dt || 0.75, tol = o.tol ?? 0.07, S = {}, [sa, sb] = courseRange(r), D = new Drawn(L, G), out = [];
-  D.keepGround = true; const t0 = performance.now(); let n = 0, lastFocus = -1e9;
+  D.keepGround = true; const t0 = performance.now(); let n = 0, lastFocus = -1e9; const CO = new Coll(L);
+  const hitSolid = (x, z) => { for (const q of CO.solidsNear(x - 1, z - 1, x + 1, z + 1)) { if (q.r !== undefined ? Math.hypot(q.x - x, q.z - z) < q.r + 0.4 : rayBox(x, z, 1, 0, { ...q, hx: q.hx + 0.4, hz: q.hz + 0.4 }) === 0) return true; } if (L.props) for (const b of L.props.bodies) if (Math.hypot(b.x - x, b.z - z) < 1 + (b.r || Math.max(b.hx || 0, b.hz || 0))) return true; return false; };
   const extra = () => {   // the road's surface pieces and the terrain are ground too
     const add = (m) => { const geo = m.geometry; if (!geo || !geo.attributes.position) return; if (!geo.boundingBox) geo.computeBoundingBox(); const box = geo.boundingBox.clone().applyMatrix4(m.matrixWorld); D.big.push({ o: m, k: 0, M: m.matrixWorld.clone(), box, name: (m.name || 'road') + ':surface', geo }); };
     for (const m of D.surfaceMeshes) add(m); if (L.terrain && L.terrain.mesh && L.terrain.mesh.isMesh) add(L.terrain.mesh);
@@ -654,6 +656,7 @@ function ground(L, G, o) {
         let hit = null, oy = y + 1.5; for (let k = 0; k < 4; k++) { _o.y = oy; const h = D.cast(_o, _d, 4.5, cands); if (!h) break; if (h.ny > 0.55) { hit = h; break; } oy -= h.t + 0.02; }
         const yD = hit ? oy - hit.t : null, d = yD === null ? null : yD - y;
         const what = d === null ? 'none' : d > tol ? 'sink' : d < -tol ? 'float' : null; if (!what) continue;
+        if (what === 'sink' && hitSolid(P.x, P.z)) continue;   // the top of a barrier, a box, a rock: a solid stops the car there, it never drives onto it
         out.push({ s: rel(r, s), side, t: +(side * a).toFixed(1), d: d === null ? -9 : +d.toFixed(2), what: what + ':' + (hit ? hit.e.name : '-') + ':' + kind, kind });
       }
     }
