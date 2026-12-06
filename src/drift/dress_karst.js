@@ -401,11 +401,11 @@ export async function dressKarst(level, A) {
       // on its own: karst_bamboo.js.) Each culm stands on the drawn ground, off the road, behind the barriers, never under rock
       const bGround = (x, z, y) => { const g = Gd.drop(x, z, y + 8, y - 14); return g && !g.rock && !Gd.cover(x, g.y, z, 16) ? g : null; };
       const bOk = (x, z) => wallClear(x, z, 0.6) && !overKeep(x, z) && Gd.inBake(x, z);
-      stats.bamboo = await karstBamboo(level, groves, { far: Math.round(560 * Math.min(1, LK + 0.1)), ground: bGround, okAt: bOk, roadDist, reach: 24, density: LK < 0.9 ? 0.8 : 1 }).catch((e) => { console.warn('[karst] bamboo failed', e); return 0; });
+      stats.bamboo = await karstBamboo(level, groves, { far: Math.round(560 * Math.min(1, LK + 0.1)), ground: bGround, okAt: bOk, roadDist, reach: 28, density: LK < 0.9 ? 0.8 : 1 }).catch((e) => { console.warn('[karst] bamboo failed', e); return 0; });
     }
     // [karstv7] a pine within reach of the road is solid at its trunk (the varied verges put more of them on the walls and
     // terraces beside it: the audit found 65 drawn only)
-    { let nc = 0; for (const it of pineItems) { const rd = roadDist(it[0], it[2], 18); if (rd >= 18 || rd < 6.5) continue; level.solids.push({ x: it[0], z: it[2], r: Math.max(0.3, 0.45 * (it[4] || 1)), rigid: true }); nc++; } stats.pineColliders = nc; }   // (none within 6.5 m of a line: never on the road)
+    { let nc = 0; for (const it of pineItems) { const rd = roadDist(it[0], it[2], 25); if (rd >= 25 || rd < 6.5) continue;   /* [kveg2] 25 m: past an open edge the car reaches ~19 m (the audit: 28 trunks at 15-23 m) */ level.solids.push({ x: it[0], z: it[2], r: Math.max(0.3, 0.45 * (it[4] || 1)), rigid: true }); nc++; } stats.pineColliders = nc; }   // (none within 6.5 m of a line: never on the road)
     // [kveg] and where a leaning trunk itself passes through the corridor at body height (the audit: 19 cliff pines' trunks
     // there drawn only, rooted on a bank above or below and leaning over the verge): a post at each such point of the trunk,
     // only at its own height (y0 / y1), so a car on the road under a trunk high over it passes
@@ -499,7 +499,7 @@ export async function dressKarst(level, A) {
         if (roadDist(x, z, 24) < 24) { level.solids.push({ x, z, r: Math.max(0.25, 0.22 * sc), rigid: true }); nCol++; }   // a trunk within reach: solid
       }
       stats.trees3d = {};
-      for (const [kind, list] of byKind) { stats.trees3d[kind] = await instProp(level, A, kind, list, { chunk: true, far: Math.round((LK < 0.9 ? 520 : 900) * LK), lodDist: Math.round((LK < 0.9 ? 60 : 90) * LK), cast: LK >= 0.9 }).catch((e) => { console.warn('[kveg] trees', kind, e); return 0; }); vegDbg(level, 'tree3d:' + kind, list, 'tree'); }   // [kveg2] the clustered far version past ~45 m and no shadows on the laptop tiers
+      for (const [kind, list] of byKind) { stats.trees3d[kind] = await instProp(level, A, kind, list, { chunk: true, far: Math.round((LK < 0.9 ? 520 : 900) * LK), lodDist: Math.round((LK < 0.9 ? 80 : 90) * LK), cast: LK >= 0.9 }).catch((e) => { console.warn('[kveg] trees', kind, e); return 0; }); vegDbg(level, 'tree3d:' + kind, list, 'tree'); }   // [kveg2] the clustered far version past ~56 m and no shadows on the laptop tiers
       stats.trees3dCol = nCol;
     }
   }
