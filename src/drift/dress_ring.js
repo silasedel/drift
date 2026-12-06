@@ -629,6 +629,7 @@ import { mergeStatic } from './instcull.js';   // [perf]
 import { instProp } from './dress_kit.js';
 import { planetUniforms, PLANET_VS, PLANET_FS } from './ring_planet.js';
 import { ringInstances } from './ring_models.js';
+import { ringVoid, VOID_DROP } from './ring_void.js';   // [ring2] (void round)
 
 const _pr = {};
 const SKY_SUN = new THREE.Vector3(0.06, 0.15, 0.987).normalize();     // the sun, fixed in space: close to the ring's axis, out past the open rim
@@ -636,7 +637,7 @@ const SKY_PLANET = new THREE.Vector3(-0.34, 0.2, 0.92).normalize();   // a gas g
 const HUB_R = 95, HUB_L = 170;                                         // hub radius and half length (on the ring's axis)
 
 // one strip mesh: an (nu+1) x (nv+1) grid, f(u, v) -> [x, y, z, nx, ny, nz, tu, tv, r, g, b]
-function gridGeo(nu, nv, f) {
+function gridGeo(nu, nv, f, skip) {   // skip(i, j): leave quad (i, j) out [ring2]
   const pos = [], nrm = [], uv = [], col = [], idx = [];
   for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const q = f(i / nu, j / nv, i, j); pos.push(q[0], q[1], q[2]); nrm.push(q[3], q[4], q[5]); uv.push(q[6], q[7]); col.push(q[8] ?? 1, q[9] ?? 1, q[10] ?? 1); }
   // winding: the first quad's face normal against the given normal
@@ -644,6 +645,7 @@ function gridGeo(nu, nv, f) {
   const e1 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], e2 = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
   const fn = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]], flip = fn[0] * nrm[0] + fn[1] * nrm[1] + fn[2] * nrm[2] < 0;
   for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
+    if (skip && skip(i, j)) continue;
     const k = j * (nu + 1) + i, k1 = k + 1, k2 = k + nu + 1, k3 = k2 + 1;
     if (flip) idx.push(k, k2, k1, k1, k2, k3); else idx.push(k, k1, k2, k1, k3, k2);
   }
@@ -660,7 +662,12 @@ export async function dressRing(level, A, put, at, rng) {
   // [hitbox] the station floor is flat out to the trench wall all the way round: the wheels' ground beyond the lane edge is the
   // deck, not the baked terrain (where a raised section's berm ran up to the wall by the grid, a car thrown at the wall there
   // climbed it, lifted 0.6 m and rolled over: dev/hitbox probes)
-  { let wMax = 0; for (let i = 0; i < road.n; i++) wMax = Math.max(wMax, road.rw[i]); road.deckEdge(0, tr.length + 400, wMax + (road.railOff || 0.6) + 0.15); }
+  const VD = ringVoid(tr, RG, def.track.segs);   // [ring2] (void round) the Breach and the sky hairpin's open edge
+  { let wMax = 0; for (let i = 0; i < road.n; i++) wMax = Math.max(wMax, road.rw[i]); const tMax = wMax + (road.railOff || 0.6) + 0.15;
+    // the wheels' ground past the lane edge: the deck (to the barrier line); on the catwalk its 1.6 m margin then the void; past
+    // the sky hairpin's open edge the same margin, then the floor 9 m down (the baked ground). A wheel over the drop hangs.
+    road.opts.edgeY = (s2, d, yRoad) => { if (VD.inVoid(s2)) return d < 1.6 ? yRoad : RG.Y0 - VOID_DROP; return tr.val('rw', s2) + d < tMax ? yRoad : null; };
+    road.opts.edgeHang = (s2, d, yRoad, e) => e < yRoad - 3; }
   const iA = Math.round(tr.s0 / ds), NL = tr.lapN, X0 = tr.px[iA] - 40;   // the floor's strips start a little behind the lap's first sample
   const railT = (s) => tr.val('rw', s) + (def.road.railOffset ?? 0.6);
   const dTrack = (x, z) => tr.project(x, z, -1, _pr).d;
@@ -821,7 +828,7 @@ export async function dressRing(level, A, put, at, rng) {
     const x = x1 + k * P / 6, near = hp.find((h) => Math.abs(((x - h.x) % P + P * 1.5) % P - P / 2) < 6);
     let z = 0;
     if (near) z = near.z;
-    else { let best = -1; for (let zz = -150; zz <= 150; zz += 6) { const d = dTrack(x, zz); if (d > best) { best = d; z = zz; } } }
+    else { let best = -1; for (let zz = -150; zz <= 150; zz += 6) { const d = dTrack(x, zz); if (d > best && !VD.inBay(x, zz, 30)) { best = d; z = zz; } } }
     spokes.push({ x, z, r: near ? Math.max(8, near.r - railT(near.s) - 4.5) : 15, hair: !!near });
   }
   level.ringSpokes = spokes;
@@ -832,17 +839,19 @@ export async function dressRing(level, A, put, at, rng) {
   const zoneOf = (x) => { const s = sOfX(x); for (const k in zones) { const z = zones[k]; if (z && s >= z[0] && s <= z[1]) return k; } return 'misc'; };
   // ---------------------------------------------------------------- the floor
   {
-    const NCH = 40, CL = P / NCH, NU = 24, zs = [ZW]; for (let z = ZW + 10; z < ZO - 5; z += 22) zs.push(z); zs.push(ZO, ZO + 16);   // (the deck runs on under the outer frame)
+    const NCH = 40, CL = P / NCH, NU = 24, zs = [ZW]; for (let z = ZW + 10; z < ZO - 5; z += 22) zs.push(z); zs.push(ZO, ZO + 16);
+    if (VD.bay) { for (const z of [VD.bay[1], VD.bay[3]]) if (!zs.includes(z)) zs.push(z); zs.sort((a, b) => a - b); }   // [ring2] rows on the Breach's edges   // (the deck runs on under the outer frame)
     const TU = Math.round(P / 16), TG = Math.round(P / 7), lanes = [-150, -60, 60, 150];
     for (let c = 0; c < NCH; c++) {
       const xc = X0 + (c + 0.5) * CL, zn = zoneOf(xc), lawn = grassM && (zn === 'habitat' || zn === 'deck');   // the habitat is a park: lawn from wall to glass
       if (lawn) { lawnCh.push(c); continue; }                                            // [ring5] the park's ground is laid out below (relief, paths, plazas)
-      const g = gridGeo(NU, zs.length - 1, (u, v, i, j) => {
+      const cut = VD.bay && VD.inBay(xc, (VD.bay[1] + VD.bay[3]) / 2, CL / 2 + 1), NUc = cut ? 160 : NU;   // [ring2] the chunk over the Breach: fine columns, the hole left out
+      const g = gridGeo(NUc, zs.length - 1, (u, v, i, j) => {
         const x = X0 + (c + u) * CL, z = zs[j], px = Math.floor((x - X0) / (P / 314)), pz = Math.floor((z - ZW) / 24);
         let k = 0.7 + 0.12 * hash(px * 7.1 + pz * 13.7) + 0.08 * hash(px * 0.37 + pz * 3.1);
         if (z < ZW + 18 || z > ZO - 14) k *= 0.7;                                         // the gutters at the walls
         return [x, Y0 - 0.14, z, 0, 1, 0, (c + u) * TU / NCH, (z - ZW) / 16, k, k, k * 1.03];
-      });
+      }, cut ? (i, j) => VD.inBay(X0 + (c + (i + 0.5) / NUc) * CL, (zs[j] + zs[j + 1]) / 2) : null);
       add(g, zn === 'habitat' || zn === 'deck' ? circM : floorM, 'ring:floor', { receive: true });   // [ringv2] the data core on its conduit plating
     }
     // light rows in the floor: dots every 25 m along the four service lanes (they converge up the arch: scale)
@@ -854,7 +863,7 @@ export async function dressRing(level, A, put, at, rng) {
     }
     const dash = new Part(); dash.box('glow', -2, -0.12, -0.12, 2, -0.115, 0.12, { col: [0.55, 0.55, 0.52], skip: '-y' });
     for (const l of [-150, 150]) for (let x = X0 + 4; x < X0 + P; x += 12) if (dTrack(x, l) > 14) emitAt(dash, x, Y0, l, 0);
-    for (const l of lanes) for (let x = X0 + 12; x < X0 + P; x += 25) if (dTrack(x, l) > 12 && !(Math.abs(l) < 100 && isPark(x))) emitAt(floorLightPart(l > 0 ? CY : AM), x, Y0 - 0.13, l, 0);
+    for (const l of lanes) for (let x = X0 + 12; x < X0 + P; x += 25) if (dTrack(x, l) > 12 && !VD.inBay(x, l, 2) && !(Math.abs(l) < 100 && isPark(x))) emitAt(floorLightPart(l > 0 ? CY : AM), x, Y0 - 0.13, l, 0);
   }
 
   // ---------------------------------------------------------------- the closed wall (-z) and the open rim (+z)
@@ -1041,7 +1050,7 @@ export async function dressRing(level, A, put, at, rng) {
   }
 
   // a free spot beside the road: clear of every leg by `need` metres plus the footprint, on the floor, off the spoke feet and bulkheads
-  const free = (x, z, foot, need = 6) => z - foot > ZW + 42 && z + foot < ZO - 10 && !inBulk(x, foot) && !nearSpoke(x, z, foot) && dTrack(x, z) > 8 + need + foot;
+  const free = (x, z, foot, need = 6) => !VD.inBay(x, z, foot + 8) && z - foot > ZW + 42 && z + foot < ZO - 10 && !inBulk(x, foot) && !nearSpoke(x, z, foot) && dTrack(x, z) > 8 + need + foot;
   // ---------------------------------------------------------------- [ringv2] districts: the station's working floor
   // Every stretch of floor is a part of a working station, dressed from the tech kit (no lawns, trees, city towers or
   // containers): the SPACEPORT (dock: freighters in cradles with service towers, landing pads with shuttles, numbered
@@ -1106,7 +1115,7 @@ export async function dressRing(level, A, put, at, rng) {
       const p = tr.point(s, side * off), cx = p.x + nx * hD / 2, cz = p.z + nz * hD / 2, fx = Math.sin(h), fz = Math.cos(h);
       if (key === 'glass' && cz > 110) continue;
       const pts = [[-15, 0], [15, 0], [0, 0], [-15, hD], [15, hD], [0, hD]].map(([u, v]) => [p.x + fx * u + nx * v, p.z + fz * u + nz * v, v]);
-      if (!pts.every(([x, z, v]) => dTrack(x, z) > off + v - 1.5 && z > ZW + 46 && z < ZO - 12 && !onSvc(z, 0) && !inBulk(x, 4) && !nearSpoke(x, z, 4))) continue;
+      if (!pts.every(([x, z, v]) => dTrack(x, z) > off + v - 1.5 && z > ZW + 46 && z < ZO - 12 && !onSvc(z, 0) && !inBulk(x, 4) && !nearSpoke(x, z, 4) && !VD.inBay(x, z, 6))) continue;
       if (!clear(cx, cz, 19)) continue; used.push([cx, cz, 19]);
       faceTo(hangarPart(R, 10 + (++nHangar)), p.x, Y0 - 0.05, p.z, -nx, -nz, { tint: 0.94 + R() * 0.1, paint: pick(R(), ['white', 'slate', 'white', 'sand']) }); stats.hangars++;
     }
@@ -1170,7 +1179,7 @@ export async function dressRing(level, A, put, at, rng) {
   { const CP = conduitPart(12);
     for (const l of [-150, 150]) for (const sg of [l < 0 ? 1 : -1]) { const z = l + sg * 7.5;   // (the side toward the middle of the floor)
       for (let x = X0; x < X0 + P; x += 12) { const zn = zoneAt(x); if (!(isTech(zn) || zn === 'reactor')) continue;
-        if (!(dTrack(x, z) > 14 && dTrack(x + 12, z) > 14 && dTrack(x + 6, z) > 14) || inBulk(x, 4) || inBulk(x + 12, 4) || nearSpoke(x, z, 4) || nearSpoke(x + 12, z, 4)) continue;
+        if (!(dTrack(x, z) > 14 && dTrack(x + 12, z) > 14 && dTrack(x + 6, z) > 14) || VD.inBay(x, z, 4) || VD.inBay(x + 12, z, 4) || inBulk(x, 4) || inBulk(x + 12, 4) || nearSpoke(x, z, 4) || nearSpoke(x + 12, z, 4)) continue;
         emitAt(CP, x, Y0, z, 0); stats.racks++; } } }
   // holo signs on emitter pylons beside the road, facing it, every ~150 m (the district's name, sector numbers, arrows)
   { let last = -1e9;
@@ -1179,7 +1188,7 @@ export async function dressRing(level, A, put, at, rng) {
       const zn = zoneAt(tr.x(s)), kind = zn === 'reactor' ? (R() < 0.5 ? HOLO.reactor : HOLO.cool) : zn === 'dock' ? HOLO.dock : isTech(zn) ? (R() < 0.5 ? HOLO.core : HOLO.sector) : zn === 'glass' ? HOLO.ring : HOLO.sector;
       if (Math.abs(tr.y(s) - Y0) > 0.3) continue;
       const side = R() < 0.5 ? -1 : 1, off = railT(s) + 4.6, p = tr.point(s, side * off), h = tr.heading(s), nx = Math.cos(h) * side, nz = -Math.sin(h) * side;
-      if (dTrack(p.x, p.z) < off - 0.5 || nearSpoke(p.x, p.z, 3) || !clear(p.x, p.z, 3)) continue;
+      if (dTrack(p.x, p.z) < off - 0.5 || nearSpoke(p.x, p.z, 3) || !clear(p.x, p.z, 3) || VD.inBay(p.x, p.z, 6) || VD.skyOpen(side, s)) continue;
       used.push([p.x, p.z, 3]); faceTo(holoPart(kind, 5.5, 4.6), p.x, Y0, p.z, nx, nz); emitAt(poolPart(7, kind === HOLO.reactor || kind === HOLO.warn ? [0.3, 0.17, 0.04] : kind === HOLO.arrows ? [0.3, 0.06, 0.03] : [0.04, 0.2, 0.28]), p.x, Y0, p.z, 0); stats.holo++; last = s;
     } }
   // airlocks in the face of the wall's lowest terrace (every few ribs), lit for the docks
@@ -1247,6 +1256,7 @@ export async function dressRing(level, A, put, at, rng) {
     // which wall each side gets per 2 m sample: 0 none, 2 mid wall, 3 trench wall
     const want = (i, side) => {
       const s = i * ds, x = tr.x(s);
+      if (VD.inVoid(s) || VD.inBay(x, tr.z(s), 36) || VD.skyOpen(side, s)) return 0;   // [ring2] no wall on the Breach's approach or the sky hairpin's open edge
       if (nearLine(s, 70) || !flat(s) || inBulk(x, 12)) return 0;                        // the grid, the lap board, the raised deck, the bulkheads
       if (turn[i] === side) return 0;                                                       // the inside of a corner stays open: you see across it
       if (turn[i] === -side) return sharp[i] ? 3 : 2;                                       // the outside of a corner: the wall that carries the arrows
@@ -1312,6 +1322,7 @@ export async function dressRing(level, A, put, at, rng) {
       const side = c.dir === 'R' ? -1 : 1, sd = side > 0 ? 1 : 0, nb = c.angle > 2 ? 4 : c.angle > 1.3 ? 3 : 2;
       for (let k = 0; k < nb; k++) {
         const i = home(Math.round(c.i0 + (c.i1 - c.i0) * (0.16 + 0.68 * k / Math.max(1, nb - 1)))), s = i * ds; if (!flat(s) || inBulk(tr.x(s), 6)) continue;
+        if (VD.inVoid(s) || VD.skyOpen(side, s)) continue;
         const off = offAt(s), wall = typ[sd][i] >= 2;
         const p = tr.point(s, side * (off + (wall ? 0.2 : 0.25))), h = tr.heading(s); if (dTrack(p.x, p.z) < off - 0.2 || nearSpoke(p.x, p.z, 1)) continue;
         const ux = side > 0 ? -Math.sin(h) : Math.sin(h), uz = side > 0 ? -Math.cos(h) : Math.cos(h);
@@ -1330,7 +1341,7 @@ export async function dressRing(level, A, put, at, rng) {
     const spans = [], freeS = (s, m) => spans.every((q) => { const d = Math.abs(q - s) % lapL; return Math.min(d, lapL - d) > m; });
     let nG = 0, nPB = 0;
     for (let s = iA * ds + 20; s < (iA + NL) * ds - 10; s += 10) {
-      if (nearLine(s, 60) || !flat(s) || inBulk(tr.x(s), 40) || !legsClear(s, 1.15)) continue;
+      if (nearLine(s, 60) || !flat(s) || inBulk(tr.x(s), 40) || !legsClear(s, 1.15) || VD.inBay(tr.x(s), tr.z(s), 40)) continue;
       const rx = zoneAt(tr.x(s)) === 'reactor';
       if (rx && freeS(s, 90) && legsClear(s, 5.4) && !walled(s, 4)) { W.emit(pipeBridgePart(railT(s) + 1.15), across(s), { tint: 0.9 + R() * 0.2 }); spans.push(s); nPB++; }
       else if (freeS(s, 330) && straightAt(s, 10)) { nG++; W.emit(gantryPart(railT(s) + 1.15, CY, Math.floor(nG / 10) % 10, nG % 10), across(s)); spans.push(s); }
@@ -1343,7 +1354,7 @@ export async function dressRing(level, A, put, at, rng) {
 
   // ---------------------------------------------------------------- road-side light strips on the barriers (the ribbon of light round the ring)
   { const ST = new Part(); ST.box('glow', -0.9, 0, -0.04, 0.9, 0.09, 0.04, { col: CY.map((v) => v * 0.8), skip: '' });
-    for (let i = iA; i < iA + NL; i += 6) { const s = i * ds; if (bulks.some((b) => Math.abs(s - b.s) < 22)) continue; for (const side of [-1, 1]) { const p = tr.point(s, side * (railT(s) + 0.15)); emitAt(ST, p.x, tr.y(s) + 1.05, p.z, -tr.heading(s) + Math.PI / 2); } } }
+    for (let i = iA; i < iA + NL; i += 6) { const s = i * ds; if (bulks.some((b) => Math.abs(s - b.s) < 22)) continue; for (const side of [-1, 1]) { if (VD.inVoid(s) || VD.skyOpen(side, s)) continue; const p = tr.point(s, side * (railT(s) + 0.15)); emitAt(ST, p.x, tr.y(s) + 1.05, p.z, -tr.heading(s) + Math.PI / 2); } } }
 
   // [ring2] the maglev: a beam 14 m up on pylons right round the ring beside the closed wall, and an eight-car train that
   // laps the station every two minutes (it passes over the race road where the two meet)
@@ -1371,6 +1382,73 @@ export async function dressRing(level, A, put, at, rng) {
     const zn = zoneOf(x); if (dTrack(x, l) < 26 || inBulk(x, 10) || nearSpoke(x, l, 10)) continue;
     if ((zn === 'reactor' || zn === 'misc') && hash(x * 0.37 + l) < 0.28) emitAt(pipeBridgePart(5.5), x, Y0, l, Math.PI / 2);
   }
+  // ---------------------------------------------------------------- [ring2] (void round) THE BREACH and the sky hairpin's open edge
+  // The hole in the hull: its walls go down 14 m (the hull's thickness, ribs and the outer skin's lit seam at the bottom), a
+  // coping with hazard paint and beacons round its lip; the catwalk is a 1.4 m deep slab under the road with a 1.6 m tread
+  // margin each side (the ground the wheels have there, road.opts.edgeY), lit fascias, flush edge lights and girders out to
+  // the rim below it; the bite out of its right half has torn, red-lit edges. Nothing here stands above the road's plane
+  // inside the corridor (the hitbox audit's rays at 0.3-0.95 m see only open air).
+  if (VD.bay) {
+    const [bx0, bz0, bx1, bz1] = VD.bay, HD = 14, Pb = new Part();
+    const wall = (ax, az, bx, bz, nx, nz) => {   // a strip of hull wall down from the floor's edge, facing (nx, nz) into the hole
+      const L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(L / 4));
+      add(gridGeo(n, 3, (u, v, i, j) => { const x = ax + (bx - ax) * u, z = az + (bz - az) * u, h = [0, 1.2, HD - 1, HD][j], k = [0.85, 0.5, 0.42, 0.3][j]; return [x, Y0 - 0.14 - h, z, nx, 0, nz, (u * L) / 8, h / 8, k, k, k * 1.05]; }), techM, 'ring:breachwall');
+      for (let q = 0; q <= n; q++) { const x = ax + (bx - ax) * q / n, z = az + (bz - az) * q / n;   // ribs, the outer skin's seam light at the bottom
+        if (q % 2 === 0) Pb.box('dark', x - 0.4 - Math.abs(nz) * 0, Y0 - 0.14 - HD, z - 0.4, x + 0.4, Y0 - 0.3, z + 0.4, { col: tone(0.35) });
+        Pb.box('glow', x - 0.6 * Math.abs(nz) - 0.05, Y0 - 0.14 - HD + 0.4, z - 0.6 * Math.abs(nx) - 0.05, x + 0.6 * Math.abs(nz) + 0.05, Y0 - 0.14 - HD + 0.6, z + 0.6 * Math.abs(nx) + 0.05, { col: CY.map((c) => c * 0.6), skip: '' });
+        if (q % 2 === 1) Pb.box('blink', x - 0.25, Y0 - 0.13, z - 0.25, x + 0.25, Y0 + 0.05, z + 0.25, { col: AM, skip: '-y' });   // flush beacons on the lip
+      }
+      // hazard paint along the lip on the floor (1.2 m), a dark coping edge
+      const ux = (bx - ax) / L, uz = (bz - az) / L, ox = -nx * 1.2, oz = -nz * 1.2;
+      for (let d = 0; d < L - 0.1; d += 6) { const d1 = Math.min(L, d + 6); Pb.decal('haz', [ax + ux * d, Y0 - 0.12, az + uz * d], [ax + ux * d1, Y0 - 0.12, az + uz * d1], [ax + ux * d1 + ox, Y0 - 0.12, az + uz * d1 + oz], [ax + ux * d + ox, Y0 - 0.12, az + uz * d + oz], 0, (d1 - d) / 6, [0, 1, 0]); }
+    };
+    wall(bx0, bz0, bx1, bz0, 0, 1); wall(bx1, bz1, bx0, bz1, 0, -1); wall(bx0, bz1, bx0, bz0, 1, 0); wall(bx1, bz0, bx1, bz1, -1, 0);
+    W.emit(Pb, new THREE.Matrix4());
+    // the catwalk: slab, tread margins, fascias, lights; girders out to the nearer rim every ~28 m
+    const sA = VD.s0 - 8, sB = VD.s1 + 6, nS = Math.ceil((sB - sA) / 2), M2 = 1.6, TH = 1.4, gp = VD.gap, pt2 = {};
+    const inGap = (s2, t) => gp && s2 > gp.s0 && s2 < gp.s1 && t > gp.t0 && t < gp.t1;
+    const at = (k, t, up) => { const s2 = sA + k * 2, i = Math.round(s2 / ds); road.pt(i, t, up, pt2); return [pt2.x, pt2.y, pt2.z]; };
+    const tC = (k) => { const i = Math.round((sA + k * 2) / ds); return road.rw[i] + M2; };
+    { // top tread (the margins: the road mesh covers the middle), bottom, two fascias
+      const cols = (k) => { const w = tC(k), r = road.rw[Math.round((sA + k * 2) / ds)]; return [-w, -r, r, w]; };
+      const top = gridGeo(nS, 3, (u, v, i, j) => { const c = cols(i)[j], p = at(i, c, -0.03); return [p[0], p[1], p[2], 0, 1, 0, (sA + i * 2) / 2, c / 2, 0.55, 0.56, 0.6]; }, (i, j) => j === 1 || inGap(sA + (i + 0.5) * 2, (cols(i)[j] + cols(i)[j + 1]) / 2));
+      add(top, deckM, 'ring:catwalk', { receive: true });
+      const bot = gridGeo(nS, 1, (u, v, i, j) => { const w = tC(i), c = -w + 2 * w * v, p = at(i, c, -TH); return [p[0], p[1], p[2], 0, -1, 0, (sA + i * 2) / 4, c / 4, 0.35, 0.35, 0.38]; }, (i) => gp && sA + (i + 0.5) * 2 > gp.s0 && sA + (i + 0.5) * 2 < gp.s1);
+      add(bot, darkM, 'ring:catwalkunder');
+      for (const sd of [-1, 1]) {
+        const fa = gridGeo(nS, 1, (u, v, i, j) => { const w = tC(i) * sd, p = at(i, w, -TH + v * (TH - 0.03)); const h = tr.heading(sA + i * 2); return [p[0], p[1], p[2], -Math.cos(h) * sd, 0, Math.sin(h) * sd, (sA + i * 2) / 4, v, 0.5, 0.5, 0.52]; }, (i) => sd > 0 && gp && sA + (i + 0.5) * 2 > gp.s0 && sA + (i + 0.5) * 2 < gp.s1);
+        add(fa, techM, 'ring:catwalkfascia', { cast: true });
+      }
+    }
+    const EL = new Part(), CW = new Part();
+    for (let k = 0; k <= nS; k += 2) for (const sd of [-1, 1]) {   // flush edge lights on the tread (amber), a cyan strip down each fascia
+      const s2 = sA + k * 2; if (inGap(s2, sd * (tC(k) - 0.3))) continue;
+      const p = at(k, sd * (tC(k) - 0.25), -0.02), h = tr.heading(s2);
+      EL.box(k % 4 ? 'glow' : 'blink', p[0] - 0.18, p[1], p[2] - 0.18, p[0] + 0.18, p[1] + 0.025, p[2] + 0.18, { col: k % 4 ? AM.map((c) => c * 0.7) : RD, skip: '-y' });
+      const q = at(k, sd * (tC(k) + 0.03), -0.45); EL.box('glow', q[0] - 0.12, q[1] - 0.05, q[2] - 0.12, q[0] + 0.12, q[1] + 0.05, q[2] + 0.12, { col: CY, skip: '' });
+      void h;
+    }
+    W.emit(EL, new THREE.Matrix4());
+    for (let k = 4; k < nS - 4; k += 14) {   // girders under the catwalk, out to the nearer of the rim's two long sides
+      const p = at(k, 0, -TH - 0.4); if (!VD.inBay(p[0], p[2], -4)) continue;
+      const zE = p[2] - bz0 < bz1 - p[2] ? bz0 : bz1, y = p[1];
+      CW.box('dark', p[0] - 0.5, y - 1.8, Math.min(p[2], zE), p[0] + 0.5, y, Math.max(p[2], zE), { col: tone(0.38), skip: '' });
+      CW.box('glow', p[0] - 0.08, y - 1.85, Math.min(p[2], zE), p[0] + 0.08, y - 1.8, Math.max(p[2], zE), { col: CY.map((c) => c * 0.5), skip: '+y' });
+      for (let z = Math.min(p[2], zE) + 4; z < Math.max(p[2], zE) - 2; z += 8) CW.tube('dark', [p[0], y - 1.8, z], [p[0], y, z + 4], 0.08, { m: 4 });
+    }
+    // the bite's torn edges: dark slab faces down its three sides, red light along its lip
+    if (gp) { const G = new Part(), i0 = Math.round(gp.s0 / ds), i1 = Math.round(gp.s1 / ds);
+      for (let i = i0; i <= i1; i++) { const a2 = {}; road.pt(i, gp.t0, -0.02, a2); G.box('dark', a2.x - 0.25, a2.y - TH, a2.z - 0.25, a2.x + 0.25, a2.y, a2.z + 0.25, { col: tone(0.25), skip: '' }); G.box('glow', a2.x - 0.12, a2.y + 0.005, a2.z - 0.12, a2.x + 0.12, a2.y + 0.03, a2.z + 0.12, { col: RD, skip: '-y' }); }
+      for (const i of [i0, i1]) for (let t = gp.t0; t <= road.rw[i] + M2; t += 0.5) { const a2 = {}; road.pt(i, t, -0.02, a2); G.box('dark', a2.x - 0.25, a2.y - TH, a2.z - 0.25, a2.x + 0.25, a2.y, a2.z + 0.25, { col: tone(0.25), skip: '' }); G.box('glow', a2.x - 0.12, a2.y + 0.005, a2.z - 0.12, a2.x + 0.12, a2.y + 0.03, a2.z + 0.12, { col: RD, skip: '-y' }); }
+      W.emit(G, new THREE.Matrix4()); }
+    W.emit(CW, new THREE.Matrix4());
+    level.ringBreach = { bay: VD.bay.map((v) => +v.toFixed(0)), catwalk: [+(VD.s0 - road.sLine).toFixed(0), +(VD.s1 - road.sLine).toFixed(0)], gap: gp ? [+(gp.s0 - road.sLine).toFixed(0), +(gp.s1 - road.sLine).toFixed(0)] : null, cells: level.ringVoidCells };
+  }
+  if (VD.sky) {   // the sky hairpin's open (left) edge: flush red / amber lights on its tread margin
+    const SK = new Part(), p2 = {};
+    for (let s2 = VD.sky[0]; s2 < VD.sky[1]; s2 += 3) { const i = Math.round(s2 / ds); road.pt(i, -(road.rw[i] + 0.8), 0.0, p2); SK.box(Math.round(s2 / 3) % 2 ? 'glow' : 'blink', p2.x - 0.18, p2.y - 0.02, p2.z - 0.18, p2.x + 0.18, p2.y + 0.01, p2.z + 0.18, { col: Math.round(s2 / 3) % 2 ? AM.map((c) => c * 0.7) : RD, skip: '-y' }); }
+    W.emit(SK, new THREE.Matrix4());
+  }
   // [ringv3] rubber laid down on the road: two worn bands and streaks along the lap (alpha texture over a near-black
   // decal ribbon on the road surface), and painted walkway dashes along the closed wall and the glass
   {
@@ -1382,12 +1460,12 @@ export async function dressRing(level, A, put, at, rng) {
     const pt = {};
     for (let i0 = iA; i0 < iA + NL; i0 += 300) {
       const n = Math.min(300, iA + NL - i0), pos = [], uv = [], idx = [];
-      for (let k = 0; k <= n; k++) { const i = i0 + k, hw = road.rw[i] - 0.5; for (const sg of [-1, 1]) { road.pt(i, sg * hw, 0.012, pt); pos.push(pt.x, pt.y, pt.z); uv.push(i * ds / 14, sg > 0 ? 1 : 0); } if (k < n) { const a = k * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); } }
+      for (let k = 0; k <= n; k++) { const i = i0 + k, hw = road.rw[i] - 0.5; for (const sg of [-1, 1]) { road.pt(i, sg * hw, 0.012, pt); pos.push(pt.x, pt.y, pt.z); uv.push(i * ds / 14, sg > 0 ? 1 : 0); } if (k < n && !road.holeCols(i, road.rw[i] * 0.5)) { const a = k * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); } }
       const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); gg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); gg.setIndex(idx); gg.computeVertexNormals(); gg.computeBoundingSphere();
       const m = add(gg, rub, 'ring:skidrubber', { receive: false }); m.renderOrder = 1;
     }
     const WK = new Part(); WK.box('plain', 0, -0.115, -0.14, 3, -0.11, 0.14, { col: [0.75, 0.58, 0.12], skip: '-y-x+x-z+z' });
-    for (const z of [ZW + 47, ZO - 12]) for (let x = X0; x < X0 + P; x += 6) if (dTrack(x, z) > 9 && dTrack(x + 3, z) > 9 && !inBulk(x, 4) && !nearSpoke(x, z, 3)) emitAt(WK, x, Y0, z, 0);
+    for (const z of [ZW + 47, ZO - 12]) for (let x = X0; x < X0 + P; x += 6) if (dTrack(x, z) > 9 && dTrack(x + 3, z) > 9 && !VD.inBay(x, z, 3) && !inBulk(x, 4) && !nearSpoke(x, z, 3)) emitAt(WK, x, Y0, z, 0);
   }
   W.build(root, mats);
   // [perf] the chunk meshes (floor, service roads, paint, hull / dark / glow strips per 150-300 m cell) merged per 600 m of

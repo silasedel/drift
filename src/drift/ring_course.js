@@ -38,7 +38,7 @@ export const RING_SEGS = course([
   ZIG(1, 60, 23),                                                                 // the Arcade switchback
   A(18, 100), S(15), A(18, -100),                                                 // 22-23 Tower Row flick
   A(25, -90, { tag: 'deck' }), S(20), S(110, { g: 8 }), S(20, { g: 0 }),          // the climb onto the high deck (+8.8 m), toward the wall
-  A(25, 180, { rw: 5.2 }),                                                        // 24 SKY HAIRPIN on the high deck (its outside open to the drop)
+  A(25, 180, { rw: 5.2, tag: 'sky' }),                                            // 24 SKY HAIRPIN on the high deck (its outside open to the drop)
   S(20, { rw: 5 }), S(110, { g: -8 }), S(20, { g: 0 }),                           // down again
   A(25, -90),                                                                     // 25 onto the ring again
   A(50, 35), A(50, -70), A(50, 35),                                               // Skyway esses

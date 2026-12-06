@@ -1049,7 +1049,7 @@ export class Game {
       R.holeT = (R.holeT || 0) + dt; this.fade = Math.max(this.fade, Math.min(1, R.holeT / 0.45));
       if (R.holeT > 0.5) {   // into the crack: back on the approach, rolling, for another go
         R.holeT = 0; this.respawnToTrack(hole.sR - 6);
-        const p = road.pose(hole.sR - 14, 0, {}); v.reset(p.x, p.z, p.h, 20);   // [isl4] rolling at 72 km/h: the run-up to the wider crack must still reach clearing speed
+        const p = road.pose(hole.sR - 14, 0, {}); v.reset(p.x, p.z, p.h, hole.roll ?? 20);   // [ring2] hole.roll: the speed it is put back at (THE RING's bite: stopped)   // [isl4] rolling at 72 km/h: the run-up to the wider crack must still reach clearing speed
         v.hintS = p.s; v.y = road.surface(p.x, p.z, p.s, _S).y; A.live = false; this.cam.init = false;
       }
     } else if (R) R.holeT = 0;
