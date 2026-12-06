@@ -142,10 +142,12 @@ export async function warmHidden(g) {
  *  pixel back: the read waits until the GPU has finished all of it, links and pipeline builds included. */
 export function drawAll(g) {
   const R = g.renderer, gl = R && R.gl; if (!gl || !g.scene || typeof document !== 'undefined' && document.hidden) return;
+  const t0 = performance.now();
   const back = unhide(g.scene), culled = [];
   g.scene.traverse((o) => { if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && o.frustumCulled) { culled.push(o); o.frustumCulled = false; } });
   try { R.render(1 / 60, g.time || 0); } catch (e) { /* drawn on first use */ }
   finally { for (const o of culled) o.frustumCulled = true; back(); }
   try { const c = gl.getContext(), prev = gl.getRenderTarget(); gl.setRenderTarget(null); c.readPixels(0, 0, 1, 1, c.RGBA, c.UNSIGNED_BYTE, new Uint8Array(4)); gl.setRenderTarget(prev); } catch (e) { /* no sync */ }
   if (R.pipe && R.pipe.resetHistory) R.pipe.resetHistory();
+  g._drawAllMs = Math.round(performance.now() - t0);   // dev/preload_trace.mjs: what this step adds to the loading card
 }
