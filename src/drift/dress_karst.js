@@ -32,9 +32,9 @@ export async function dressKarst(level, A) {
   let overKeep = () => false;
   if (T.kVerge) {
     const cliff = await A.loadTexSet('karst_cliff', { aniso: 12 });
-    const mOver = rockMaterial({ rock: cliff, lichen, moss, det }, { floor, name: 'karst:overhang-rock', tile: 8.5, detTile: 3.2, tint: 0xe8dccb, flute: 0.25 });
+    const mOver = rockMaterial({ rock: cliff, lichen, moss, det }, { floor, name: 'karst:overhang-rock', tile: 8.5, detTile: 3.2, tint: 0xe8dccb, flute: 0.25, moss: 0.55 });
     const O = karstOverhangs(level, T.kVerge, mOver);
-    if (O) { overKeep = O.keep; stats.overhangs = { zones: O.zones, skipped: O.skipped, tris: O.tris }; }
+    if (O) { overKeep = O.keep; stats.overhangs = { zones: O.zones, skipped: O.skipped, tris: O.tris, colliders: O.colliders }; }
     stats.verge = T.kVerge.zones.reduce((a, z) => { a[z.kind] = (a[z.kind] || 0) + 1; return a; }, {});
   }
   level.karstOverKeep = (x, z) => overKeep(x, z);
@@ -399,7 +399,7 @@ export async function dressKarst(level, A) {
             const off = tr.val('rw', s0) + 26 + Math.pow(RF2(), 1.2) * 110, p = road.pose(s0, sd * off), h = T.height(p.x, p.z);
             if (!(h > floor - 10) || roadDist(p.x, p.z, 16) < 16) continue;
             const g = Math.hypot(T.height(p.x + 3, p.z) - T.height(p.x - 3, p.z), T.height(p.x, p.z + 3) - T.height(p.x, p.z - 3)) / 6; if (g > 1.1) continue;
-            const fir = g > 0.45 ? RF2() < 0.4 : RF2() < 0.12;   // [karstv6] camphors the most (the firs' cones read as Western spruce in number)
+            const fir = g > 0.45 ? RF2() < 0.14 : RF2() < 0.04;   // [karstv6] camphors the most (the firs' cones read as Western spruce in number)
             trees.push([p.x, h, p.z, (fir ? 2 : 0) + (RF2() < 0.5 ? 1 : 0), fir ? 14 + RF2() * 10 : 11 + RF2() * 7, RF2() * 6.283]);
           }
           if (RF2() < 0.55) {   // ferns on the cuttings and verges (beyond the shoulder, grounded on gentle-enough ground)

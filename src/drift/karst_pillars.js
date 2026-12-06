@@ -221,7 +221,7 @@ export const CROWN_KINDS = [
   // broadleaf crowns): their blobs in the caps are flat pads too, so the far crowns read as layered pine, not helmets
   ['cliff_pine', 0.3, 0.8, 1.25, 4.0, 1.7, 6.6, 0, null],
   ['cliff_pine2', 0.2, 0.7, 1.1, 3.6, 1.5, 5.6, 0, null],
-  ['oak_big', 0.17, 0.5, 0.85, 5.6, 3.2, 7.6, 0, null],
+  ['banyan', 0.17, 0.45, 0.75, 5.6, 3.2, 7.6, 0, null],   // [karstv6] the Chinese banyan (it was the library's European oak)
   ['pine_c', 0.16, 0.75, 1.2, 2.6, 4.4, 6.0, 1, 'pine_c_lod'],
   ['pine_b', 0.1, 0.55, 0.85, 3.7, 6.6, 9.2, 1, 'pine_b_lod'],
   ['pine_a', 0.07, 0.6, 0.9, 2.8, 8.6, 12.8, 1, 'pine_a_lod'],   // the emergent pines standing over the canopy

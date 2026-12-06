@@ -100,17 +100,17 @@ export function karstSurface(T, o) {
 // more of a cliff, some parts up, and even an overhang"). The road used to meet the ground at one cut and one fill slope all
 // the way down the mountain. Now each side of the road changes every 50-200 m between
 //   cut      the old cut bank / fill bank
-//   wall     a quartzite wall straight up from the inside edge (cut slope x5, its foot wandering a metre or so)
+//   wall     a quartzite wall straight up from the inside edge (cut slope x2.7: ~80 degrees, its foot wandering a metre)
 //   gentle   a forested slope that rises (or falls) at a third of the angle
 //   terrace  a flat ledge 5-11 m wide (3-5 m on the drop side) before a wall or a sheer drop: grass, shrubs, bamboo
 //   drop     a sheer fall on the outside of the road
-//   over     an overhang: a 3.4 m alcove at road level under a rock roof (karst_overhang.js draws the roof; the alcove's back
+//   over     an overhang: a 3 m alcove at road level under a rock roof (karst_overhang.js draws the roof; the alcove's back
 //            wall is the terrain, so the car meets solid ground exactly where the rock is)
 // Per side and station: [extra bench (m), cut slope x, fill slope x, foot wander (m)] and [rise (m), reach (m), -, -]: the
 // slope surface lifted to at least `rise` over the road out to `reach` m from the line (a wall that really stands up, a bluff
 // over an overhang), or, negative, sunk that far under it (a deeper sheer drop); all ramped over 12-24 m between zones.
 // Returns { data: 4 texture rows [t < 0, t > 0, their rises], rows, zones: [{ side, s0, s1, kind }] } (terrain.js TG_KVARY).
-export const VERGE_KINDS = { cut: [0, 1, 1, 0], wall: [0.5, 5.2, 1, 1.4], gentle: [1.5, 0.3, 0.42, 0], terrace: [7, 2.4, 4, 2.2], drop: [0.2, 1, 7, 0.6], over: [3.4, 7, 1, 0.3] };
+export const VERGE_KINDS = { cut: [0, 1, 1, 0], wall: [0.3, 2.9, 1, 0.5], gentle: [1.5, 0.3, 0.42, 0], terrace: [7, 2.2, 4, 0.6], drop: [0.2, 1, 7, 0.6], over: [3.0, 3.3, 1, 0.2] };   // (walls 2.7x the cut: 77-81 degrees, steeper aliases on the 1 m grid)
 export function karstVerge(T, o, S) {
   const tr = T.track, n = tr.n, ds = tr.ds, rwA = tr.ch.rw;
   let seed = (o.vergeSeed ?? 6061) >>> 0; const R = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };

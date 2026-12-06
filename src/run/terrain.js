@@ -234,7 +234,11 @@ const SIDE_FN = /* glsl */`
     kUp *= kv.y; kDn = mix(mix(uSide2.y * kv.z, 4.5, cliff), 60.0, bore);
     #endif
     kUp = mix(kUp, 0.52, face); kDn = mix(kDn, 0.52, face);   // [gapB] a face: the ramps off each leg meet the next leg's halfway, no benches and walls
+    #ifdef TG_KVARY
+    float h = v.floorY + clamp(M - v.floorY, -x * kDn, (sqrt(x * x + 4.0) - 2.0) * kUp);   // [karstv6] a rounded foot (over ~3 m): the steep walls' toe was a saw-tooth of cell triangles
+    #else
     float h = v.floorY + clamp(M - v.floorY, -x * kDn, x * kUp);
+    #endif
     #ifdef TG_BENCHFLY
     // [outback] an escarpment on the right of the road where the track's rough channel carries its height (m): a sandstone
     // cliff band a little way up the cut bank, its foot and lip wandering, ledges in the face
