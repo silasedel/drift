@@ -6,6 +6,8 @@
 const W = (await import('/dev/wave.js')).W; await W.ready(); const g = window.__game; W.play();
 const tag = window.__kgTag || 'x', only = (window.__kgShots || '').split(',').filter(Boolean), want = (n) => !only.length || only.includes(n);
 const R = g.renderer, gl = R.gl, L = g.level, T = L.terrain, r = L.road, tr = L.track, sc = L.trees || L.scatter;
+// full resolution, no dynamic resolution (a slow headless GPU drops the render scale to a fraction: alpha-tested leaves turn to blocks)
+if (R.drs) R.drs.on = false; if (R.pipe) { R.pipe.autoTimer = false; if (R.pipe.setScale) R.pipe.setScale(1); }
 const save = async (name, w = 1280) => { R.render(0.016, g.time); const src = gl.domElement, c = document.createElement('canvas'); c.width = w; c.height = Math.round(w * src.height / src.width); c.getContext('2d').drawImage(src, 0, 0, c.width, c.height); const q = await fetch('/__shot?name=kgum_' + tag + '_' + name, { method: 'POST', body: c.toDataURL('image/jpeg', 0.9) }); return q.ok ? name : 'fail'; };
 const TREE = /gum|imp:|ggum|litter|bark/i;
 const cost = () => {   // one frame in full, then the same frame without the tree keys
@@ -19,7 +21,7 @@ const cost = () => {   // one frame in full, then the same frame without the tre
 const settle = (s) => { L.focusS = s; g.camera.updateProjectionMatrix(); g.camera.updateMatrixWorld(true); for (let i = 0; i < 2; i++) { g.time += 0.5; L.update(0.016, g.time, g.camera, g.camera.position.clone()); } sc && sc.update(s, true, g.camera); if (g.reflect && g.reflect.update) g.reflect.update(0.016, g.camera); for (let i = 0; i < 8; i++) R.render(0.016, g.time); };
 const camAt = (x, y, z, tx, ty, tz, fov, s) => { g.camera.position.set(x, y, z); g.camera.up.set(0, 1, 0); g.camera.lookAt(tx, ty, tz); g.camera.fov = fov; settle(s); };
 const look = async (name, s, t, up, s2, t2, up2, fov = 55) => { const a = r.pose(r.sStart + s, t, {}), b = r.pose(r.sStart + s2, t2, {}); camAt(a.x, tr.y(r.sStart + s) + up, a.z, b.x, tr.y(r.sStart + s2) + up2, b.z, fov, r.sStart + s); const c = cost(); out.shots.push({ name: await save(name), ...c }); };
-const out = { lap: Math.round(tr.lapLength), tier: R.qualityName, forest: L.natForest, gum: L.natGum || null, tags: (tr.tags || []).map((q) => [q.tag, Math.round(q.s0 - r.sStart), Math.round(q.s1 - r.sStart)]), shots: [] };
+const out = { res: { pr: R.q && R.q.pixelRatio, scale: R.pipe && R.pipe.scale, w: gl.domElement.width, h: gl.domElement.height }, lap: Math.round(tr.lapLength), tier: R.qualityName, forest: L.natForest, gum: L.natGum || null, tags: (tr.tags || []).map((q) => [q.tag, Math.round(q.s0 - r.sStart), Math.round(q.s1 - r.sStart)]), shots: [] };
 // chase views (the game's own chase camera, the car rolling): the climb, the top, the esses, the descent, the plain
 const CH = window.__kgChase || [['climb1', 760], ['climb2', 1320], ['top1', 2420], ['top2', 2900], ['esses', 3250], ['desc', 3800], ['plain1', 4600], ['plain2', 5150]];
 for (const [n, s] of CH) {
@@ -47,7 +49,7 @@ for (const [n, s0] of window.__kgBase || [['base_a', 1100], ['base_b', 4300]]) {
   camAt(cx, T.height(cx, cz) + 1.5, cz, o.x, gy + 0.6, o.z, 55, p.s); out.shots.push({ name: await save(n) });
 }
 // the woodland floor: what was planted, and each floor key's live instances
-const no = L.natOutback || {}; out.floor = { litter: no.litter, barkPiles: no.barkPiles, limbs: no.limbs, keys: sc && sc.keys ? [...sc.keys.values()].filter((k) => /ggum_(litter|barkpile|limb)/.test(k.id)).map((k) => [k.id, k.mesh0 ? k.mesh0.count : -1, k.mesh0 ? k.mesh0.instanceMatrix.count : -1]) : null };
+const no = L.natOutback || {}; out.floor = { leafMips: no.leafMips, litter: no.litter, barkPiles: no.barkPiles, limbs: no.limbs, keys: sc && sc.keys ? [...sc.keys.values()].filter((k) => /ggum_(litter|barkpile|limb)/.test(k.id)).map((k) => [k.id, k.mesh0 ? k.mesh0.count : -1, k.mesh0 ? k.mesh0.instanceMatrix.count : -1]) : null };
 if (want('floor')) {   // looking down at the foot of the nearest gum to a course point, 7 m off and 5 m up
   const p = r.pose(r.sStart + 1100, 0, {}), o = nearTrunk(p.x, p.z, 6);
   if (o) { const dx = o.x - p.x, dz = o.z - p.z, d = Math.hypot(dx, dz), k = Math.max(0, (d - 7) / d), cx = p.x + dx * k, cz = p.z + dz * k; camAt(cx, T.height(cx, cz) + 5, cz, o.x, T.height(o.x, o.z), o.z, 55, p.s); out.shots.push({ name: await save('floor') }); }

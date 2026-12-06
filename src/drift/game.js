@@ -32,10 +32,10 @@ import { Reflections } from './reflect.js';
 import { START_CAR, runRep, Career, carInfo, modSpec, voiceMod, looks, carPrice, driftPay, lapPay, factoryPaint, swapOf, revCurve, REV_SECONDS } from './career.js';   // [career]
 import { CAR_REAL } from './carspecs.js';
 import { dressCar, loadRim, rimReady } from './carmods.js';
+import { trackLastOn, respawnS, placeOnRoad } from './respawn.js';   // [respawn] 10 m before the last point on the course
 
 const H = 1 / 240;                                  // physics step
-const OFF_DIST = 8, OFF_TIME = 1.0;                  // [off] metres from the drivable surface, seconds sustained: back on the road
-const KEY = 'driftworld.save.v1';
+const OFF_DIST = 8, OFF_TIME = 1.0;                  // [off] metres from the drivable surface, seconds sustained: back on the roadconst KEY = 'driftworld.save.v1';
 const DEFAULT_SETTINGS = { quality: 'auto', transmission: 'auto', steerAssist: 0, camera: 'chase', units: 'mph', master: 0.8, engine: 0.8, tires: 0.8, sfx: 0.9, gyroSens: 1, shake: 1, smoke: 'high' };
 const TIPS = [
   'Flick the car in, then hold the slide on the throttle — steering sets the angle, throttle holds it.',
@@ -872,22 +872,32 @@ export class Game {
   }
 
   resetCar() {
-    const road = this.level.road, v = this.veh, nr = road.nearest(v.x, v.y ?? 0, v.z, 0, {}), s0 = road.loop && Math.abs(nr.s - v.hintS) > 150 ? v.hintS : nr.s, s = clamp(s0 - 8, road.sStart, road.sFinish);   // [off] from the true nearest point of the course
-    const p = road.pose(s, 0, _S); v.reset(p.x, p.z, p.h, 0); v.hintS = s; v.y = road.surface(p.x, p.z, s, _S).y; v.t = 0; this.scoring.lose('RESET'); this.cam.init = false; this.fade = 0.6;
-    const R = this.run; if (R) { R.sink = null; R.fall = null; R.offT = 0; R.stuckT = 0; R.near = null; }   // [qa] R while sinking / fading off the edge: the pending respawn must not drag the car back down
+    // [respawn] the R key: the same rule as an off-track respawn (respawnS: 10 m before the last point on the course)
+    const R = this.run; if (R) { R.sink = null; R.fall = null; R.offT = 0; R.stuckT = 0; R.near = null; R.stk = null; R.lava = null; R.onJump = null; }   // [qa] R while sinking / fading off the edge: the pending respawn must not drag the car back down
+    this.placeOnRoad(this.respawnS()); this.scoring.lose('RESET'); this.cam.init = false; this.fade = 0.6;
     this.skids && [0, 1, 2, 3].forEach((i) => this.skids.lift(i));
     this.damage && this.damage.reset();   // [dmg] R: a fresh car
+  }
+  // [respawn] respawn.js: the last on-course point (lap-unrolled, the level the car is on), the course distance 10 m before it,
+  // the car put on the center line there; here the game's own per-car state (vertical model, wheel ride, swept guard) starts over
+  trackLastOn(dt) { return trackLastOn(this.level.road, this.run, this.veh, this._air, dt, this._lo || (this._lo = {})); }
+  respawnS(s) { return respawnS(this.level.road, this.run, this.veh, s, this.level.solids); }
+  placeOnRoad(S) {
+    placeOnRoad(this.level.road, this.veh, S);
+    if (this._air) this._air.live = false; this._ride = null; this._sw = null; if (this._wh) this._wh.fill(0); this._wallT = 9;
+    return S;
   }
 
   // [sak] Off-track respawn. Any map: the car more than 8 m below the road (fell off a drop). Maps with `respawnOff`
   // (open edges, e.g. Sakura Pass): also 2.5 m below the road past the edge, or more than respawnOff.far metres (default 14)
   // beyond it, for respawnOff.time seconds (default 1.5). The screen fades out while it counts, then the car is put back on
-  // the nearest point of the course, facing along it, stopped. respawnToTrack() is public (multiplayer reuses it).
+  // the course 10 m before the last point it was on it, facing along it, stopped ([respawn] respawnToTrack, public).
   watchOffTrack(dt) {
     const R = this.run, road = this.level.road, v = this.veh; if (!R || !road || R.finished) return;   // [off] practice maps too (no points to lose)
     const def = MAPS[this.mapId] || {}, O = def.respawnOff || null, i = Math.max(0, Math.min(road.n - 1, Math.round(v.hintS / road.ds)));
     const below = (this.level.track.y(v.hintS) + (road.lift ? road.lift[i] : 0)) - (v.y ?? 0), beyond = Math.abs(v.t || 0) - (road.rw[i] + road.railOff);
-    if (Math.abs(v.t || 0) < road.rw[i] + 0.3 && below < 1.5 && !R.fall) R.lastOnS = v.hintS;   // [coll] the last point the car was on the tarmac
+    if (!Number.isFinite(v.x + v.z + (v.y ?? 0))) { this.respawnToTrack(); return; }   // [respawn] never lost to a bad number
+    this.trackLastOn(dt);   // [respawn] the last point the car was on the course
     // [lead] into the water (maps with `waterFall: { below }`, e.g. the harbor quay edge): past the edge and `below` metres
     // under the road = the water surface. A splash, the car sinks nose-first for ~2 s, then it is put back where it went in.
     const WF = def.waterFall;
@@ -913,7 +923,9 @@ export class Game {
     const N = this.nearRoad(dt), dOff = N ? N.d : 0;
     const gBeyond = N ? N.beyond + this._offEdge - road.railOff : beyond, gBelow = N ? -N.dy : below;   // past the rail line / under the surface
     const Air = this._air, aloft = !!(Air && Air.live && Air.on && Air.t < 4 && N && N.dy > 0);   // [isl4] a long flight off a jump, high over a road that drops away under it, is not lost: only once it comes down
-    const falling = (N && N.beyond > 0.5 && gBelow > 8) || (!!O && gBeyond > 0 && gBelow > 2.5), off = falling || (dOff > OFF_DIST && !aloft);
+    // [respawn] also into a void (THE RING's open edges): 25 m under the nearest surface anywhere, or 3 s in the air away from it
+    const voidFall = gBelow > 25 || !!(Air && Air.live && Air.on && Air.t > 3 && dOff > 4);
+    const falling = (N && N.beyond > 0.5 && gBelow > 8) || (!!O && gBeyond > 0 && gBelow > 2.5) || voidFall, off = falling || (dOff > OFF_DIST && !aloft);
     R.offT = off ? (R.offT || 0) + dt : 0;
     const wait = falling ? 0.45 : OFF_TIME;
     if (R.offT > 0) this.fade = Math.max(this.fade, Math.min(1, (R.offT - (wait - Math.min(wait, 0.35))) / Math.min(wait, 0.35)) + dt * 1.4);   // black over the last 0.35 s only: a wide slide that comes back stays clear
@@ -1051,6 +1063,7 @@ export class Game {
         R.holeT = 0; this.respawnToTrack(hole.sR - 6);
         const p = road.pose(hole.sR - 14, 0, {}); v.reset(p.x, p.z, p.h, hole.roll ?? 20);   // [ring2] hole.roll: the speed it is put back at (THE RING's bite: stopped)   // [isl4] rolling at 72 km/h: the run-up to the wider crack must still reach clearing speed
         v.hintS = p.s; v.y = road.surface(p.x, p.z, p.s, _S).y; A.live = false; this.cam.init = false;
+        R.lastOnU = p.s + (road.loop ? road.lapLength * (R.cross || 0) : 0);   // [respawn] the run-up is the car's new on-course point
       }
     } else if (R) R.holeT = 0;
   }
@@ -1114,33 +1127,17 @@ export class Game {
     this.audio && this.audio.play && this.audio.play('crash', { intensity: 0.6 });
     if (this.scoring && !R.free) this.scoring.lose(H.lose || 'LAVA');   // [ring2] H.lose: THE RING's bite
   }
+  // [respawn] Off the course (a fall, lost, stuck, into the water or the melt): back on the center line RESPAWN_BACK (10 m)
+  // before the last point the car was on the course (respawnS / trackLastOn), facing along the road, stopped (placeOnRoad).
+  // It used to go back to the start of the nearest straight (up to 300 m behind). `s` is only a fallback (see respawnS).
+  // Public: dev rigs and the island crack reuse it.
   respawnToTrack(s) {
-    const road = this.level.road, v = this.veh, tr = this.level.track; if (!road) return;
-    if (this.run) { this.run.fall = null; this.run.near = null; this.run.lava = null; }   // [coll] [off]; [isl5] out of the chasm's melt
-    // [coll] a fair restart: a few metres before where the car left the tarmac (or went in), and if that is in a corner, back to
-    // the nearest straighter piece before it (up to 70 m), facing along the road, stopped. [off] Without that point, the nearest
-    // point of the whole course (not of the window round the last progress, which a fall or a cut across can leave behind).
-    const nr = road.nearest(v.x, v.y ?? 0, v.z, 0, {}), q = { s: road.loop && Math.abs(nr.s - v.hintS) > 150 ? road.project(v.x, v.z, v.hintS, {}).s : nr.s }, R0 = this.run;
-    let S0 = (s ?? (R0 && R0.lastOnS != null && Math.abs(R0.lastOnS - q.s) < 400 ? R0.lastOnS : q.s)) - 5;
-    if (s != null) { for (let k = 0, base = S0; k <= 35; k++) { const c = Math.abs(tr.curvature(base - k * 2)); if (c < 0.012) { S0 = base - k * 2; break; } } }
-    else {
-      // [respawn] a fall or crash costs ground: back to the START of the nearest straight (>= 14 m long) behind where the car
-      // left the road, searched up to 300 m back; none found -> the old rule (the first straighter piece within 70 m)
-      const straight = (x) => Math.abs(tr.curvature(x)) < 0.012; let found = null;
-      for (let d = 0; d <= 300 && found == null; d += 2) {
-        const x = S0 - d; if (!straight(x)) continue;
-        let len = 0; while (len < 400 && straight(x - len - 2)) len += 2;
-        if (len >= 14) found = x - len; else d += len;
-      }
-      if (found != null) S0 = found + 2;
-      else for (let k = 0, base = S0; k <= 35; k++) { const c = Math.abs(tr.curvature(base - k * 2)); if (c < 0.012) { S0 = base - k * 2; break; } }
-    }
-    if (R0) R0.lastOnS = null;
-    const S = clamp(S0, road.sStart - (road.opts.backRoom ?? 0) + 4, road.loop ? Infinity : road.sFinish + 2);
-    const p = road.pose(S, 0, {}); v.reset(p.x, p.z, p.h, 0); v.hintS = S; v.y = road.surface(p.x, p.z, S, {}).y; v.t = 0;
-    if (this.scoring && this.run && !this.run.free) this.scoring.lose('OFF TRACK');
+    const road = this.level.road, R = this.run; if (!road) return;
+    if (R) { R.fall = null; R.near = null; R.lava = null; R.sink = null; R.offT = 0; R.stuckT = 0; R.stk = null; R.onJump = null; }   // [coll] [off]; [isl5] out of the chasm's melt; [respawn] every pending trigger starts over
+    const S = this.placeOnRoad(this.respawnS(s));
+    if (this.scoring && R && !R.free) this.scoring.lose('OFF TRACK');
     this.skids && [0, 1, 2, 3].forEach((k) => this.skids.lift(k)); this.cam.init = false; this.fade = 1; this.damage && this.damage.reset(); this.syncCar(0);   // [dmg] respawned clean
-    return tr ? S : 0;
+    return S;
   }
 
   // [coll] Off the tarmac (rock, scree, lava, ledges) the raw ground under a wheel changes in steps from one 120 Hz step to the

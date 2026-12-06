@@ -56,21 +56,24 @@ const N_TINT = { ggum_a: [0.96, 1.0, 1.0], ggum_b: [0.95, 1.0, 1.02], ggum_c: [0
 const HUES = [[0.9, 0.99, 1.1], [0.98, 1.02, 1.0], [1.06, 1.03, 0.86], [0.94, 1.0, 1.04], [1.02, 0.98, 0.9], [0.88, 0.96, 1.0]];
 const leafVar = (x, z, name) => { const t = N_TINT[name] || [1, 1, 1], h = HUES[Math.floor(H3(x, z, 1) * HUES.length)], v = 0.88 + H3(x, z, 2) * 0.22; return [t[0] * h[0] * v, t[1] * h[1] * v, t[2] * h[2] * v]; };
 export function gumNature(base) {
-  // ages: the model is a 14 m tree; young ones at 0.6 (8 m) to old ones at 1.6 (22 m tall, 22 m across); the broad form a little less
+  // ages: the model is a 14 m tree; saplings at 0.4 (6 m) to old ones at 1.6 (22 m tall, 22 m across); the broad form a little less
   const ts = base.treeScale, MAX = { ggum_a: 1.6, ggum_b: 1.5, ggum_c: 1.4, ggum_stag: 1.35 };
-  const MIN = { ggum_a: 0.6, ggum_b: 0.62, ggum_c: 0.78, ggum_stag: 0.65 };
+  const MIN = { ggum_a: 0.45, ggum_b: 0.4, ggum_c: 0.7, ggum_stag: 0.6 };   // [koora-gum] v2: saplings and mid-size trees among the big ones
   return {
     stands: [[-0.25, [['ggum_c', 1.6], ['ggum_a', 1.2], ['ggum_b', 0.7]]],                        // broad, heavy gums low down and in the hollows
       [0.3, [['ggum_a', 2.2], ['ggum_b', 1.8], ['ggum_c', 1.0]]],
       [9, [['ggum_b', 2.0], ['ggum_a', 1.4], ['ggum_c', 0.5]]]],                                  // the upper slopes: taller, sparser
-    // open canopy: crowns 13-17 m across at scale 1; a gum of another form keeps (r1 + r2) clear, one of its own form 0.55 of that
-    spacing: { ggum_a: 5.6, ggum_b: 5.2, ggum_c: 6.6, ggum_stag: 4.0, ggbb_a: 5.0, ggbb_b: 5.4, ggbb_c: 4.6 },
+    // open canopy: crowns 13-17 m across at scale 1; a gum of another form keeps (r1 + r2) clear, one of its own form 0.55 of that.
+    // [koora-gum] v2: the roadside woodland as full as it was (~11k trees; v1's 5.2-6.6 left 7k): crowns may touch, not merge
+    spacing: { ggum_a: 3.6, ggum_b: 3.3, ggum_c: 4.4, ggum_stag: 3.0, ggbb_a: 3.8, ggbb_b: 4.0, ggbb_c: 3.5 },
+    forest: { ...base.forest, near: 0.07 },                                                     // [koora-gum] v2: a fuller line of gums along the road (was 0.03)
     leafTint: N_TINT,
     leafVar,
     stag: { name: 'ggum_stag', rate: 0.05 },                                                      // one dead stag in 20
     farSwap: { minCr: 110, rate: 0.4, names: ['ggbb_a', 'ggbb_b', 'ggbb_c'], hash: H3 },          // 40 % of the far woodland as atlas billboards
     treeScale: (r, name) => Math.max(MIN[name] || 0, Math.min(ts(r, name) * 1.15, MAX[name] || 1.5)),    // same draws, x1.15: the model is a young tree
     trunkR: { ggum_a: 0.55, ggum_b: 0.52, ggum_c: 0.64, ggum_stag: 0.56, ggbb_a: 0.4, ggbb_b: 0.4, ggbb_c: 0.35 },   // trunk radius at bumper height (ggum_report.json; the colliders, x the tree's scale)
+    leafSolid: 0.06,   // [koora-gum] v2: the leaf texture carries coverage-preserving mips (kooraLeafMips): no per-pixel alpha gain on top (it made the crowns grainy at 40-100 m)
     midLod: '_mid', nearMesh: 45, heavyAt: 1e9, farLod: '_far', farMesh: 380, leafTransl: 0.35,   // [koora2] leafTransl: the backlit foliage masses glowed cream-white at 0.8
       // [koora2] far meshes to 380 m x lodK (266 m on medium), impostors beyond
   };
@@ -78,10 +81,41 @@ export function gumNature(base) {
 // [koora-gum] the woodland floor props' fit to each form: the bark pile's ring (ggum_barkpile fits ggum_a's foot at scale 1)
 const FOOT = { ggum_a: 1.0, ggum_b: 0.97, ggum_c: 1.2, ggum_stag: 1.06 };
 
+// [koora-gum] v2 grainy crowns at 40-100 m: the gums' leaf texture (ggumtex/ggum_leaf_col.png, alpha-tested at 0.4) gets its
+// own mip chain in which every level keeps the share of texels that pass the alpha test that the full-size texture has (the
+// alpha of each box-filtered level is scaled until its coverage matches), so a crown neither thins out nor needs the shader's
+// per-pixel alpha gain with distance (N.leafSolid, small). Colour box-filtered (already bled under the alpha). Once per session.
+export async function kooraLeafMips(A, cut = 0.4) {
+  const parts = await A.loadPropMeshes('ggum_a'); const m = parts.map((p) => p.material).find((mm) => /leav/.test(mm.name || '')); const t = m && m.map;
+  if (!t || !t.image || t.userData.kgMips) return null;
+  const im = t.image, W = im.width, H = im.height; if (!W || !H || typeof document === 'undefined') return null;
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0);
+  let cur = g.getImageData(0, 0, W, H); const levels = [cur], C = Math.round(cut * 255);
+  const cover = (d) => { let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > C) n++; return n / (d.length / 4); };
+  const target = cover(cur.data);
+  while (cur.width > 1 || cur.height > 1) {
+    const w = Math.max(1, cur.width >> 1), h = Math.max(1, cur.height >> 1), s = cur.data, sw = cur.width, out = new ImageData(w, h), d = out.data;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const x0 = Math.min(sw - 1, x * 2), x1 = Math.min(sw - 1, x * 2 + 1), y0 = Math.min(cur.height - 1, y * 2), y1 = Math.min(cur.height - 1, y * 2 + 1);
+      const a = (y0 * sw + x0) * 4, b = (y0 * sw + x1) * 4, e = (y1 * sw + x0) * 4, f = (y1 * sw + x1) * 4, o = (y * w + x) * 4;
+      for (let k = 0; k < 4; k++) d[o + k] = (s[a + k] + s[b + k] + s[e + k] + s[f + k] + 2) >> 2;
+    }
+    // the alpha scale that gives this level the full texture's coverage (bisection on the histogram)
+    const hist = new Uint32Array(256); for (let i = 3; i < d.length; i += 4) hist[d[i]]++;
+    const cov = (k) => { let n = 0; for (let v = 0; v < 256; v++) if (v * k > C) n += hist[v]; return n / (w * h); };
+    let lo = 0.5, hi = 6; for (let it = 0; it < 18; it++) { const mid = (lo + hi) / 2; if (cov(mid) < target) lo = mid; else hi = mid; }
+    const k = (lo + hi) / 2; for (let i = 3; i < d.length; i += 4) d[i] = Math.min(255, Math.round(d[i] * k));
+    levels.push(out); cur = out;
+  }
+  t.mipmaps = levels; t.generateMipmaps = false; t.userData.kgMips = true; t.needsUpdate = true;
+  return { levels: levels.length, target: +target.toFixed(3) };
+}
+
 export async function dressOutback(level, A, put, at, rng, ctx = {}) {
   const tr = level.track, T = level.terrain, top = (s) => outbackTop(s, tr) > 0.02, clearance = ctx.clearance || (() => Infinity), railOff = ctx.railOff ?? 6;
   const stats = await dressCircuit(level, A, put, at, rng, { ...ctx, banners: boards(), skip: top });
   const out = level.natOutback = { circuit: stats, outcrops: 0, boulders: 0, logs: 0 };
+  try { out.leafMips = await kooraLeafMips(A); } catch (e) { console.warn('[koora-gum] leaf mips', e); }   // [koora-gum] v2
   // ---- the plain to the horizon, low worn ranges far out (flat-topped, red-ochre, blue with distance), a clear view south
   out.far = farMountains(level, { r1: 16000, inner: 0.95, foot: 4, peak: 420, tree: 1e5, snow: 1e9, air: 5200, airMax: 0.8, mistTop: 40, seed: 7.1,
     forest: 0x6e5a3c, forest2: 0x7d6a44, meadow: 0x8c7448, rock: 0x7a4632, rock2: 0x5e3a2c, clear: [[0.9, 2.3, 0.85]],
