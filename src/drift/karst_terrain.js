@@ -142,7 +142,8 @@ export function karstVerge(T, o, S) {
       if (keep < cnt * 0.3) {
         const pick = (w) => { let t = 0; for (const k in w) if (k !== prev) t += w[k]; let r = R() * t; for (const k in w) { if (k === prev) continue; r -= w[k]; if (r <= 0) return k; } return 'cut'; };
         if (up > 3) {
-          const canOver = nOver < 7 && upFar > 4 && !nearEnds && !otherLeg(Math.floor((i + i1) / 2), 55);
+          const G = o.gallery, nearGal = G && s1 > G.s0 - 80 && s0 < G.s1 + 80;
+          const canOver = nOver < 7 && upFar > 4 && !nearEnds && !nearGal && !otherLeg(Math.floor((i + i1) / 2), 55);
           kind = pick({ wall: 0.3, gentle: 0.2, terrace: 0.18, cut: 0.08, ...(canOver ? { over: 0.4 } : {}) });
         } else if (up < -3) kind = pick({ drop: 0.45, gentle: 0.25, cut: 0.3 });   // (no terrace on the fall side: a car slid along its flat and off its unrailed edge)
         else kind = pick({ gentle: 0.32, terrace: 0.3, wall: 0.2, cut: 0.18 });
@@ -161,9 +162,14 @@ export function karstVerge(T, o, S) {
       prev = kind; i = i1;
     }
     // ramps between zones: 12 m box filter (twice: a smooth start and end)
+    // [karstv7] the gallery (o.gallery { s0, s1, side }): on its inside a steep wall behind the tunnel's inner wall and a bluff
+    // 46 m over the road above it (the rock the tunnel is cut into)
+    if (o.gallery && o.gallery.side === sd) { const G = o.gallery; for (let k = Math.max(0, Math.floor((G.s0 - 14) / ds)); k <= Math.min(n - 1, Math.ceil((G.s1 + 14) / ds)); k++) { row.set([0.2, 3.2, 1, 0], k * 4); lift.set([46, 34, 0, 0], k * 4); } zones.push({ side: sd, s0: G.s0, s1: G.s1, kind: 'gallery' }); }
     const box = (arr, r) => { for (let pass = 0; pass < 2; pass++) { const src = arr.slice(); for (let k = 0; k < n; k++) for (let c = 0; c < 4; c++) { let a = 0, m = 0; for (let q = -r; q <= r; q++) { const kk = Math.min(n - 1, Math.max(0, k + q)); a += src[kk * 4 + c]; m++; } arr[k * 4 + c] = a / m; } } };
     box(row, Math.round(6 / ds)); box(lift, Math.round(12 / ds));
   }
-  const data = new Float32Array(n * 4 * 4); data.set(rows[0], 0); data.set(rows[1], n * 4); data.set(lifts[0], n * 8); data.set(lifts[1], n * 12);
-  return { data, n, ds, rows, lifts, zones };
+  // the texture: every station, or every other one past 4096 (WebGL's guaranteed width; the zones ramp over 12 m and more)
+  const st = Math.ceil(n / 4096), tw = Math.ceil(n / st), data = new Float32Array(tw * 4 * 4);
+  [rows[0], rows[1], lifts[0], lifts[1]].forEach((src, r) => { for (let i = 0; i < tw; i++) data.set(src.subarray(i * st * 4, i * st * 4 + 4), (r * tw + i) * 4); });
+  return { data, tw, tds: ds * st, n, ds, rows, lifts, zones };
 }

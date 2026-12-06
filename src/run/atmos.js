@@ -68,6 +68,10 @@ export const ATMOS_GLSL = /* glsl */`
     float a0 = (y0 - yc) / h, a1 = (y1 - yc) / h, am = 0.5 * (a0 + a1);
     float tau = abs(dy) < 0.3 * h ? B.x * dist * (exp(-a0 * a0) + 4.0 * exp(-am * am) + exp(-a1 * a1)) / 6.0
                                   : B.x * dist * 0.886227 * h / dy * (atErf(a1) - atErf(a0));
+    // [karstv7] the first 200 m of every ray are clear of the bands (as if their density there were nil): from inside a band
+    // the mountains 300-700 m off were flat fog-colored shapes in front of the clearer far layers (depth turned inside out);
+    // now the near ranges keep their rock and forest and the bands lie over the far ones
+    tau *= clamp((dist - 200.0) / max(dist, 1.0), 0.0, 1.0);
     return max(tau, 0.0) * mix(1.0, smoothstep(0.25, 0.75, n) * 2.0, B.w);
   }
   vec4 atFog(vec3 wp, vec3 cam) {
