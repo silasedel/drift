@@ -49,7 +49,10 @@ export function farMountains(level, o = {}) {
     const d = (r0 - R0) / (R1 - R0);                                         // 0 at the terrain's edge, 1 at the far ring
     // envelope: foothills first, the high range from ~35 % out, ridges in rows (valleys between) across it
     const rz = o.rise || [0.36, 0.76];   // [hlpolish2] o.rise: where the high range climbs (share of the ring's depth)
-    const env = foot * sm(0.0, 0.12, d) + (peak - foot) * sm(rz[0], rz[1], d) * (0.55 + 0.45 * fbm(kx * 0.35 + 4, kz * 0.35));
+    // [hlpolish3] o.footVar 0..1: the near shore's height varies along it (low points and coves, headlands and knolls), so the far
+    // shore is never one even band ("weird perfect strips"); the first rise also comes earlier or later along it
+    const fv = o.footVar ? (1 - o.footVar * 0.75) + o.footVar * 1.9 * Math.pow(fbm(x / 700 + seed, z / 700 - seed, 3), 1.6) * 1.6 : 1, fd = o.footVar ? 0.06 + 0.14 * fbm(x / 400 - seed, z / 400 + seed, 2) : 0.12;
+    const env = foot * fv * sm(0.0, fd, d) + (peak - foot) * sm(rz[0], rz[1], d) * (0.55 + 0.45 * fbm(kx * 0.35 + 4, kz * 0.35));
     const row = 0.72 + 0.28 * Math.cos(d * Math.PI * 6 + fbm(kx * 0.6, kz * 0.6) * 4);
     let rel = env * row * (0.3 + 0.85 * Math.pow(ridged(kx * 1.3, kz * 1.3), 1.35) + 0.12 * fbm(kx * 2.5, kz * 2.5)) + 30 * fbm(kx * 9, kz * 9);
     if (o.clear) for (const [a0, a1, k] of o.clear) { const da = Math.abs(((a - (a0 + a1) / 2 + Math.PI * 3) % (Math.PI * 2)) - Math.PI), w = (a1 - a0) / 2; rel *= 1 - (k ?? 0.6) * (1 - sm(w * 0.6, w * 1.2, da)) * (1 - sm(0.4, 0.8, d)); }
@@ -117,9 +120,9 @@ export function farMountains(level, o = {}) {
       // [bgv2] o.shore { y, band }: a dark wet line where the ranges go into the water (weed and wet rock, a few metres tall)
       // [hlpolish2] o.shore.beach (m): a pale shingle beach above it on the gentler shore, broken by dark rocky points
       .replace('#include <color_fragment>', `#include <color_fragment>
-        ${o.shore ? `{ float sy = vFW.y - ${(+o.shore.y).toFixed(2)}; float wl = (1.0 - smoothstep(0.0, ${(o.shore.band ?? 4).toFixed(2)}, sy)) * step(-3.0, sy);
+        ${o.shore ? `{ float sy = vFW.y - ${(+o.shore.y).toFixed(2)}; float bv = ${(o.shore.band ?? 4).toFixed(2)} * (0.35 + 1.3 * fsN(vFW.xz * 0.012 + 5.0)); float wl = (1.0 - smoothstep(0.0, bv, sy)) * step(-3.0, sy);   // [hlpolish3] the wet line's height wanders (an even band read as a painted stripe)
           ${o.shore.beach ? `{ float pt = smoothstep(0.62, 0.78, fsN(vFW.xz * 0.006 + 3.0) * 0.7 + fsN(vFW.xz * 0.03) * 0.3);
-            float bh = ${(+o.shore.beach).toFixed(2)} * (0.6 + 0.8 * fsN(vFW.xz * 0.01)), be = (1.0 - smoothstep(bh * 0.6, bh, sy)) * smoothstep(-0.5, 0.4, sy) * (1.0 - pt);
+            float bh = ${(+o.shore.beach).toFixed(2)} * (0.2 + 1.6 * fsN(vFW.xz * 0.008)) * step(0.35, fsN(vFW.xz * 0.004 + 9.0)), be = (1.0 - smoothstep(bh * 0.6, bh, sy)) * smoothstep(-0.5, 0.4, sy) * (1.0 - pt);   // [hlpolish3] shingle only in the coves, never one band
             diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.19, 0.17) * (0.85 + 0.3 * fsN(vFW.xz * 0.4)), be * 0.9);
             diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.07, 0.07, 0.07), pt * (1.0 - smoothstep(0.0, bh * 2.5, sy)) * 0.8);
             wl *= 1.0 - be * 0.6; }` : ''}
@@ -140,7 +143,7 @@ export function farMountains(level, o = {}) {
       .replace('gl_FragColor.rgb = mix(gl_FragColor.rgb, atF.rgb, atF.a);', o.fog ? `{ vec3 fc = atF.rgb; ${o.blue ? `float bd = smoothstep(300.0, 6000.0, length(vAtW - cameraPosition)); fc = mix(fc, vec3(dot(fc, vec3(0.3, 0.59, 0.11))) * vec3(0.78, 0.9, 1.12), ${(+o.blue).toFixed(2)} * (0.4 + 0.6 * bd));` : ''} gl_FragColor.rgb = mix(gl_FragColor.rgb, fc, clamp(atF.a * ${(+o.fog).toFixed(3)}, 0.0, 0.97)); }` : `{ float vd = length(vAtW - cameraPosition);
           float va = (1.0 - exp(-vd / ${air.toFixed(1)})) * ${airMax.toFixed(3)}, vm = (1.0 - smoothstep(${(base - 40).toFixed(1)}, ${mistTop.toFixed(1)}, vAtW.y)) * 0.6;
           gl_FragColor.rgb = mix(gl_FragColor.rgb, atF.rgb, clamp(max(va, vm), 0.0, 0.95)); }`);
-  }, 'gapc-mtn' + (o.bump ? '-b' + o.bump : '') + (o.fog ? '-f' + o.fog : '') + (o.shore ? '-s' + o.shore.y : '') + '-st' + (o.strata ?? 1) + (o.mottle ? '-m' + o.mottle.join('.') : '') + (o.cover ? '-c' + o.cover.join('.') + (o.coverK ?? '') : '') + (o.blue ? '-bl' + o.blue : '') + (o.shore && o.shore.beach ? '-be' + o.shore.beach : ''));
+  }, 'gapc-mtn' + (o.bump ? '-b' + o.bump : '') + (o.fog ? '-f' + o.fog : '') + (o.shore ? '-s' + o.shore.y : '') + '-st' + (o.strata ?? 1) + (o.mottle ? '-m' + o.mottle.join('.') : '') + (o.cover ? '-c' + o.cover.join('.') + (o.coverK ?? '') : '') + (o.blue ? '-bl' + o.blue : '') + (o.shore && o.shore.beach ? '-be' + o.shore.beach : '') + '-v3');
   // [bgv2] o.mirror { y }: the sea / loch at height y mirrors the ranges (water.js setFarMirror): per angle, the point of the
   // ranges that stands highest over the water as seen from the map's centre
   if (o.mirror) { const prof = []; for (let i = 0; i < NA; i++) { let bt = -1, bh = 0, br = R1; for (let j = 0; j < NR; j++) { const v = j * NA + i, r = Math.hypot(pos[v * 3] - cx, pos[v * 3 + 2] - cz), h = pos[v * 3 + 1] - o.mirror.y, t = h / r; if (t > bt) { bt = t; bh = h; br = r; } } prof.push([Math.max(0, bh), br]); }
