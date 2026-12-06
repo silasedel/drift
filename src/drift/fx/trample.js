@@ -41,8 +41,8 @@ const TR_GLSL = /* glsl */`
       vec2 dir = ex > ez ? rt * sign(lx) : fw * sign(lz);
       float bend = trH * (0.55 + 0.45 * min(trH / 0.6, 1.0));                       // a stem bends from the root: the tip goes furthest
       float ph0 = fract(sin(dot(floor(trO.xz * 5.0), vec2(39.3, 11.7))) * 43758.5453) * 6.2832;
-      trL += dir * bend * 0.9 * k + dir * sin(uTrTime * 11.0 + ph0) * 0.1 * trH * k * min(uTrSize.w / 8.0, 1.0);   // brushed at speed: it thrashes
-      trDrop += trH * 0.72 * k;
+      trL += dir * bend * 1.15 * k + dir * sin(uTrTime * 11.0 + ph0) * 0.1 * trH * k * min(uTrSize.w / 8.0, 1.0);   // brushed at speed: it thrashes
+      trDrop += trH * 0.88 * k;
     }
     // the trail: flattened where the wheels ran (R, slow to recover), shaking just after a hit (G, a second)
     vec2 tuv = (trO.xz - uTrWin.xy) / uTrWin.z + 0.5;
@@ -52,10 +52,10 @@ const TR_GLSL = /* glsl */`
       float ph = fract(sin(dot(floor(trO.xz * 7.0), vec2(12.9898, 78.233))) * 43758.5453) * 6.2832;
       vec2 ld = vec2(cos(ph), sin(ph));
       trT = tv.r;
-      trL += ld * trH * 0.8 * tv.r + ld * sin(uTrTime * 13.0 + ph) * 0.14 * trH * tv.g;
-      trDrop += trH * 0.62 * tv.r;
+      trL += ld * trH * 1.0 * tv.r + ld * sin(uTrTime * 13.0 + ph) * 0.14 * trH * tv.g;
+      trDrop += trH * 0.8 * tv.r;
     }
-    trDrop = min(trDrop, trH * 0.85);
+    trDrop = min(trDrop, trH * 0.9);
     transformed += inverse(mat3(trM)) * vec3(trL.x, -trDrop, trL.y);
   }
 `;
@@ -68,11 +68,11 @@ export function trampleInject(sh, opts = {}) {
   let dark = '';
   if (tint === 'vColor') dark = `
   #if defined( USE_COLOR_ALPHA )
-    vColor.rgb *= 1.0 - 0.2 * trT;
+    vColor.rgb *= 1.0 - 0.3 * trT;
   #elif defined( USE_COLOR ) || defined( USE_INSTANCING_COLOR ) || defined( USE_BATCHING_COLOR )
-    vColor *= 1.0 - 0.2 * trT;
+    vColor *= 1.0 - 0.3 * trT;
   #endif`;
-  else if (tint) dark = `\n  ${tint} *= 1.0 - 0.2 * trT;`;
+  else if (tint) dark = `\n  ${tint} *= 1.0 - 0.3 * trT;`;
   sh.vertexShader = sh.vertexShader
     .replace('#include <common>', '#include <common>\nuniform float uTrOn, uTrTime; uniform vec4 uTrCar, uTrSize, uTrWin; uniform sampler2D uTrMap;')
     .replace('#include <project_vertex>', `{\n${TR_GLSL}${dark}\n}\n#include <project_vertex>`);   // (a preprocessor line must stand alone)
@@ -120,7 +120,7 @@ export class Trample {
     U.uTrOn.value = 1; U.uTrTime.value += dt;
     const sh = Math.sin(v.h), ch = Math.cos(v.h), d = (g.model && g.model.dims) || {};
     U.uTrCar.value.set(v.x, v.z, sh, ch);
-    U.uTrSize.value.set((v.S.length || d.length || 4.4) * 0.5, (v.S.width || d.width || 1.75) * 0.5, 0.45, Math.hypot(v.vx, v.vz));
+    U.uTrSize.value.set((v.S.length || d.length || 4.4) * 0.5, (v.S.width || d.width || 1.75) * 0.5, 0.6, Math.hypot(v.vx, v.vz));
     if (!this.ok || !g._wx || !(dt > 0)) return;
     // the window trails the car (the trail is behind it), recentred on whole texels
     const sv = Math.hypot(v.vx, v.vz), off = sv > 2 ? this.size * 0.2 / sv : 0, x = v.x - v.vx * off, z = v.z - v.vz * off, T = this.texel, lim = this.size * 0.1;
@@ -136,13 +136,13 @@ export class Trample {
       const px = g._wx[i], pz = g._wz[i], k = v.surf && v.surf[i];
       const off2 = k && k !== 'road' && k !== 'kerb' && k !== 'concrete' && k !== 'metal';
       if (this.has && off2 && Math.hypot(px - this.px[i], pz - this.pz[i]) < 3) {
-        const n = this.nSeg++; this.u.uSegA.value[n].set(this.px[i], this.pz[i], px, pz); this.u.uSegB.value[n].set(tw * 0.5 + 0.08, 1, 0, 1);
+        const n = this.nSeg++; this.u.uSegA.value[n].set(this.px[i], this.pz[i], px, pz); this.u.uSegB.value[n].set(tw * 0.5 + 0.15, 1, 0, 1);   // the stems fall sideways: a crushed band a little wider than the tread
       }
       this.px[i] = px; this.pz[i] = pz;
     }
     this.has = true;
     for (let k = this.nSeg; k < 4; k++) this.u.uSegB.value[k].w = 0;
-    this.u.uDecay.value.set(Math.exp(-dt / 8), Math.exp(-dt / 0.45));   // flattened: stands back up over ~10-25 s; the shake: half a second
+    this.u.uDecay.value.set(Math.exp(-dt / 10), Math.exp(-dt / 0.45));   // flattened: stands back up over ~10-25 s; the shake: half a second
     this.u.uWin.value.set(this.cx, this.cz, this.size, 1);
     this.u.tPrev.value = this.rt[this.cur].texture;
     const r = this.r, prev = r.getRenderTarget(), ac = r.autoClear; r.autoClear = false;
