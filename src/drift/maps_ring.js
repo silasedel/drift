@@ -35,5 +35,5 @@ export const RING_MAP = {
     if (V && V.bay) { let n = 0; for (let j = 0; j < T.nz; j++) for (let i = 0; i < T.nx; i++) { const x = T.ox + (i + 0.5) * T.cell, z = T.oz + (j + 0.5) * T.cell; if (V.inBay(x, z, -1)) { H[j * T.nx + i] = RING.Y0 - VOID_DROP; n++; } } level.ringVoidCells = n; }
     if (V && V.gap) { const tr = level.track; tr.holes = [{ ...V.gap, i0: Math.round(V.gap.s0 / tr.ds), i1: Math.round(V.gap.s1 / tr.ds) }]; }
   },
-  targets: { bronze: 8700, silver: 15700, gold: 26000 },   // [ringv3] the 9.7 km targets scaled to the 8.45 km lap (x 0.87); not re-run on the drift bots
+  targets: { bronze: 4000, silver: 6500, gold: 11500 },   // [ring2] (void round) node dev/driftrig.mjs targets --map=ring on the 5.19 km technical lap: suggested 4000 / 6500 / 11500 (its bots finished 6 of 24 runs: a hard map)
 };

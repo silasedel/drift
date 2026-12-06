@@ -8,8 +8,8 @@
 // A technical lap: switchbacks across the floor (ZIG: out, hairpin, back), square-cornered stairs, esses, a climb to a
 // high deck with a hairpin up there, the omega round the spoke, and THE BREACH: a rail-less catwalk across a hole in the
 // hull (space below), a hairpin turning out over it and a bite out of the deck to keep off. Hairpins with long legs keep
-// R >= 23 m (their legs 46 m apart or more: trackcheck); the tight ones (R 15-18) have short legs. Narrow parts rw 3.6-3.9
-// (7.2-7.8 m of road).
+// R >= 23 m (their legs 46 m apart or more: trackcheck); the tight ones (R 15-18) have short legs. Narrow parts rw 2.7-2.9,
+// which maps.js widens x 1.35 (x 1.25 more in tight corners): 7.3-7.8 m of road (the rest is 13.5 m).
 const S = (len, o) => [len, 0, o];
 const A = (R, deg, o) => [Math.max(8, Math.round(R * Math.abs(deg) * Math.PI / 180)), deg, o];
 // a switchback across the floor: a quarter turn out (sg +1 toward the rim, -1 toward the wall), L metres, a hairpin back,
@@ -28,12 +28,12 @@ export const RING_SEGS = course([
   S(30), A(80, 40), A(32, -100), A(80, 60),                                      // tightening left after the berth
   S(30),
   A(26, 70), A(26, -70),                                                          // 10-11 the Valve chicane
-  S(40, { tag: 'glass', rw: 3.8 }), A(60, -30), A(28, 75), A(60, -45), A(70, 30), A(70, -60), A(70, 30),   // 12-17 Glass esses, narrow along the window
+  S(40, { tag: 'glass', rw: 2.8 }), A(60, -30), A(28, 75), A(60, -45), A(70, 30), A(70, -60), A(70, 30),   // 12-17 Glass esses, narrow along the window
   S(30, { rw: 5 }),
   ZIG(-1, 90, 25, { tag: 'spoke1' }),                                             // 15-17 SPOKE ONE switchback toward the wall
   S(30),
   S(80, { tag: 'bulkA' }),                                                        // BULKHEAD A
-  A(20, -90, { tag: 'habitat', rw: 3.9 }), S(35), A(20, 90), S(30), A(20, 90), S(35), A(20, -90),   // 18-21 the Stairs: four square corners between the towers, narrow
+  A(20, -90, { tag: 'habitat', rw: 2.9 }), S(35), A(20, 90), S(30), A(20, 90), S(35), A(20, -90),   // 18-21 the Stairs: four square corners between the towers, narrow
   S(25, { rw: 5 }),
   ZIG(1, 60, 23),                                                                 // the Arcade switchback
   A(18, 100), S(15), A(18, -100),                                                 // 22-23 Tower Row flick
@@ -51,7 +51,7 @@ export const RING_SEGS = course([
   ZIG(-1, 60, 23),                                                  // the Pump-house switchback
   S(25),
   ZIG(1, 70, 24),                                                                 // 31-33 Turbine switchback
-  S(30, { tag: 'void', rw: 3.8 }), A(26, -60), S(40, { rw: 3.6 }), A(24, 170, { rw: 4 }), S(50, { rw: 3.6 }), A(24, -110, { rw: 4 }),   // 34-36 THE BREACH: catwalk over the hole in the hull
+  S(30, { tag: 'void', rw: 2.8 }), A(26, -60), S(40, { rw: 2.7 }), A(24, 170, { rw: 3 }), S(50, { rw: 2.7 }), A(24, -110, { rw: 3 }),   // 34-36 THE BREACH: catwalk over the hole in the hull
   S(30, { tag: 'voidEnd', rw: 5 }),
   A(50, -45), A(50, 90), A(50, -45),                                              // Homecoming esses
   A(60, -35), S(100, { fit: true }), A(60, 35),                                   // Homecoming
