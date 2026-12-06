@@ -26,7 +26,7 @@ export function pgBerm(o) {
 export async function edgeGround(level, A, o) {
   const { P, G0, edge } = o, berm = pgBerm(o), s0 = o.s0 ?? -40, s1 = o.s1 ?? 960, road = edge + 13, fence = edge + 30;
   const gs = await A.loadTexSet('grass').catch(() => null); if (gs) for (const t of [gs.map, gs.normalMap]) t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  const ts = []; for (let t = edge + 0.4; t < edge + 260; ) { ts.push(t); t += t < edge + 62 ? 2 : t < edge + 120 ? 5 : 9; }
+  const ts = []; for (let t = edge + 0.4; t < edge + 260; ) { ts.push(t); t += t < edge + 62 ? 3 : t < edge + 120 ? 6 : 10; }
   const pos = [], col = [], uv = [], idx = [], C = new THREE.Color(); let n = 0;
   const MOWN = new THREE.Color(0x8fa060), ROUGH = new THREE.Color(0x98985e), DRY = new THREE.Color(0xb3a56e), WORN = new THREE.Color(0x9c9268);
   for (const e of [-1, 1]) {
@@ -44,7 +44,7 @@ export async function edgeGround(level, A, o) {
       C.lerp(WORN, Math.min(0.6, track * 0.7));
       col.push(C.r, C.g, C.b);
     }
-    for (let r = 0; r < rows - 1; r++) for (let c = 0; c < cols - 1; c++) { const a0 = base + r * cols + c, b0 = a0 + cols; if (e > 0) idx.push(a0, b0, a0 + 1, a0 + 1, b0, b0 + 1); else idx.push(a0, a0 + 1, b0, a0 + 1, b0 + 1, b0); }
+    for (let r = 0; r < rows - 1; r++) for (let c = 0; c < cols - 1; c++) { const a0 = base + r * cols + c, b0 = a0 + cols; if (e > 0) idx.push(a0, a0 + 1, b0, a0 + 1, b0 + 1, b0); else idx.push(a0, b0, a0 + 1, a0 + 1, b0, b0 + 1); }   // (wound to face up: +t runs to world -x)
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
   const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: gs && gs.map, normalMap: gs && gs.normalMap, vertexColors: true, color: 0xd0d8c0, roughness: 0.96, metalness: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }));
@@ -64,7 +64,7 @@ export async function serviceRoad(level, A, o) {
       const q = pts[Math.min(pts.length - 1, i + 1)], p0 = pts[Math.max(0, i - 1)], ds = q[0] - p0[0], dt = q[1] - p0[1], L = Math.hypot(ds, dt) || 1, ns = -dt / L, nt = ds / L;
       if (i) d += Math.hypot(s - pts[i - 1][0], t - pts[i - 1][1]);
       for (const off of [a, b]) { const ss = s + ns * off, tt = t + nt * off, p = P(ss, tt); M.pos.push(p.x, G0(ss, tt) + up, p.z); M.uv.push(off / uScale, d / uScale); }
-      if (i) { const k = base + (i - 1) * 2; M.idx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); }
+      if (i) { const k = base + (i - 1) * 2; M.idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }   // (faces up)
     });
   };
   for (const e of [-1, 1]) {
@@ -95,7 +95,7 @@ export async function treeClumps(level, A, o) {
   for (const e of [-1, 1]) {
     let s = 20 + hash(e * 3) * 20, k = 0;
     while (s < 905) { k++; const seed = k * 13.7 + (e > 0 ? 500 : 0); s += 16 + hash(seed) * 48; if (hash(seed * 1.7) < 0.16) { s += 25; continue; } clump(s, e * (edge + 45 + (hash(seed * 2.3) - 0.5) * 9), seed, hash(seed * 4.1) < 0.45); }
-    for (let j = 0; j < 9; j++) { const seed = 900 + j * 7.1 + (e > 0 ? 60 : 0); clump(40 + hash(seed) * 840, e * (edge + 75 + hash(seed * 2.9) * 160), seed, true); }   // copses out in the fields
+    for (let j = 0; j < 6; j++) { const seed = 900 + j * 7.1 + (e > 0 ? 60 : 0); clump(40 + hash(seed) * 840, e * (edge + 75 + hash(seed * 2.9) * 160), seed, true); }   // copses out in the fields
   }
   let total = 0; for (let k = 0; k < kinds.length; k++) total += await instProp(level, A, kinds[k][0], lists[k], { chunk: 250, far: 1500 });
   total += await instProp(level, A, 'bush', bushes, { chunk: 200, far: 500 });
@@ -114,9 +114,9 @@ export function padTone(level, o) {
     for (let u = 0; u <= ns; u++) for (let v = 0; v <= nt; v++) {
       const s = a + (b - a) * u / ns, t = c + (d - c) * v / nt;
       pos.push(...W(s, t, 0.002)); n++;
-      let val = tone * 0.035 + (fbm(s / 85, t / 85) - 0.5) * 0.11 + (vn(s / 14, t / 14) - 0.5) * 0.025;   // the batch, big soft mottling, a finer grain
-      val -= rubberAt(s, t) * 0.11;   // old rubber polished into the drills
-      const w = val > 0 ? 1 : 0; col.push(w * 0.98, w * 0.96, w * 0.92, Math.min(0.16, Math.abs(val)));
+      let val = tone * 0.022 + (fbm(s / 85, t / 85) - 0.5) * 0.07 + (vn(s / 14, t / 14) - 0.5) * 0.018;   // the batch, big soft mottling, a finer grain
+      val -= rubberAt(s, t) * 0.09;   // old rubber polished into the drills
+      const w = val > 0 ? 0.92 : 0; col.push(w, w, w, Math.min(val > 0 ? 0.05 : 0.1, Math.abs(val)));
     }
     for (let u = 0; u < ns; u++) for (let v = 0; v < nt; v++) { const k = base + u * (nt + 1) + v; idx.push(k, k + 1, k + nt + 1, k + 1, k + nt + 2, k + nt + 1); }
   }
