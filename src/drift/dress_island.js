@@ -263,10 +263,11 @@ async function buildJetty(level, A, seaY) {
     return Math.max(yT, yRoad - STEP - NOSE - (d - OUT) * 12);
   };
   road.opts.edgeFallAt = (s) => (s >= sA && s <= sB ? WALK - 0.4 : 0.35);   // [isl4] only on the jetty (the trestle and the ledges have no walkway)   // [isl4] waterfall.js overWater: the car's middle past the lip before it tips into the sea
-  // [brgwall] the wheel guard is a wall: the car's outline stops at its inner face (road.wallLine) instead of the wheels hopping it
-  // at speed and the car rolling over the nosing into the sea; no lip hop on the deck (edgeLipU -1)
-  road.wallLine(ia, ib, (i) => tr.ch.rw[i] + LIP0 + 0.03);
-  road.opts.edgeLipU = (s, d) => (s < sA || s > sB ? null : -1);   // [isl4]
+  // [brgwall] the wheel guard's inner face is the car's barrier line (road.wallLine), so a slow car never rolls over the nosing;
+  // [isl-tube] but a wall only to a car that meets it gently: hit hard and fast (game.js hopOver) it is ridden over with a jolt and a hop
+  // (edgeLipU: its rising face), and past the nosing is the sea
+  road.wallLine(ia, ib, (i) => tr.ch.rw[i] + LIP0 + 0.03, [0, 1], { hop: true });
+  road.opts.edgeLipU = (s, d) => (s < sA || s > sB ? null : d > LIP0 && d < LIP0 + LIPW ? (d - LIP0) / LIPW : -1);   // [isl4]
   // steel finger joints across the deck over every second bent; bolt heads along the wheel guards
   const BENT = 9, boxes = { cap: [], girder: [], steel: [] }, piles = [], foam = [], ladders = [];
   const yAt = (i) => tr.py[i];

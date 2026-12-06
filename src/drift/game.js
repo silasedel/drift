@@ -997,6 +997,18 @@ export class Game {
       if (dv > 0) { const J = dv * k; v.vx -= J * nx / m; v.vz -= J * nz / m; v.r += rn * J / v.Iz; }
     }
   }
+  // [isl-tube] a low curb along a deck's edge (road.wallLine hop: the timber curb of Volcano Island's trestle, the jetty's wheel guard)
+  // is a wall to a car that meets it gently: at a crawl, or grazing it. Hit hard (the car's outline closing on it at 4 m/s or more,
+  // over 30 km/h) the tires climb it and the car goes over with a jolt and a hop (airPost edge lip), and off the deck beyond it is
+  // the sea (waterfall.js). Once over, it stays over (0.8 s): no wall half way across the curb.
+  hopOver(v, ax, az, nx, nz) {
+    const H = this._hop || (this._hop = { until: -1 }), now = this.time || 0;
+    if (now < H.until) return true;
+    const dc = (v.x - ax) * nx + (v.z - az) * nz; if (dc > 2.6) return false;   // only when the car is right at it
+    const vn = -(v.vx * nx + v.vz * nz);
+    if (vn > 4 && v.speed > 8.3) { H.until = now + 0.8; this.shake = Math.max(this.shake || 0, Math.min(0.45, 0.12 + vn * 0.03)); return true; }
+    return false;
+  }
   // per frame, after the physics: the landing thump and the fall into the crack
   airFrame(dt, v) {
     const A = this._air, road = this.level.road;
@@ -1189,7 +1201,8 @@ export class Game {
       const cx0 = v.x, cz0 = v.z;   // [stuck] any push-back below = touching a wall, post or rock
       // barriers
       v.corners(_c8); v.cornersIn(_ci8); const rcK = v.ol.rc; let wallDist = 9, nT = 0; _wc.fill(9);   // [hitbox] the rounded outline: arc centres + radius
-      road.segments(Math.round(v.hintS / road.ds), (ax, az, bx, bz, nx2, nz2, curb) => {
+      road.segments(Math.round(v.hintS / road.ds), (ax, az, bx, bz, nx2, nz2, curb, hop) => {
+        if (hop && this.hopOver(v, ax, az, nx2, nz2)) return;   // [isl-tube] a low deck curb taken hard and fast: over it (the curb is in the car's ground)
         const ex = bx - ax, ez = bz - az, l2 = ex * ex + ez * ez;
         // [rail] swept and deep: the car's middle on the road side (now, or a step ago when it has just crossed) means any corner
         // past the rail is pushed back however deep it went (it used to be ignored past 1.8 m: a fast or dropping car's tail went
