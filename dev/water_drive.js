@@ -90,7 +90,15 @@ for (const sp of spots) for (const mode of O.modes) for (const kmh of O.speeds) 
       afterX = true; const c = saveCam(), lw = tC - halfTrack, a = road.pose(exitS - 1, lw - 2.4, {}), b = road.pose(exitS + 9, lw + 0.4, {});
       lookAt(a.x, tr.y(exitS) + 1.5, a.z, b.x, tr.y(exitS + 9), b.z, 50); R.render(1 / 60, g.time); out[key + '_after'] = grab();
       const m = road.pose(exitS + 5, tC, {}); lookAt(m.x + 0.01, tr.y(exitS) + 8, m.z, m.x, tr.y(exitS), m.z, 50); R.render(1 / 60, g.time); out[key + '_aftertop'] = grab();
-      out[key + '_afterS'] = Math.round(exitS - road.sStart); restoreCam(c);
+      out[key + '_afterS'] = Math.round(exitS - road.sStart);
+      if (O.debug && P.field) {   // the tracks channel read back, and the same top view with the track gain x6 (where the prints are)
+        const F = P.field, rt = F.rt[F.cur], N = F.res, buf = new Uint16Array(N * N * 4); R.gl.readRenderTargetPixels(rt, 0, 0, N, N, buf);
+        const h2f = (h) => { const e = (h >> 10) & 31, m = h & 1023, sg = h >> 15 ? -1 : 1; return e === 0 ? sg * m * 5.96e-8 : e === 31 ? 0 : sg * Math.pow(2, e - 15) * (1 + m / 1024); };
+        let bMax = 0, bN = 0, rMin = 0, rMax = 0; for (let i = 0; i < N * N; i++) { const b = h2f(buf[i * 4 + 2]), r = h2f(buf[i * 4]); if (b > bMax) bMax = b; if (b > 0.1) bN++; if (r < rMin) rMin = r; if (r > rMax) rMax = r; }
+        out[key + '_field'] = { bMax: +bMax.toFixed(3), texelsWet: bN, wetM2: +(bN * F.texel * F.texel).toFixed(2), rMin: +rMin.toFixed(3), rMax: +rMax.toFixed(3) };
+        const WP = road.uniforms.uWetFieldP.value, z0 = WP.z; WP.z = 6; R.render(1 / 60, g.time); out[key + '_aftertopX6'] = grab(); WP.z = z0;
+      }
+      restoreCam(c);
     }
     if (hit >= 0 && tHit > O.log) break;
   }

@@ -472,7 +472,7 @@ export class Puddles {
       } else {
         const roll = clamp(wsp / 12, 0, 1), slipK = clamp((slipV - 1) / 4, 0, 1), hot = i >= 2 ? heat : heat * 0.4;
         this.wet[i] = Math.max(0, this.wet[i] - (0.06 + 0.14 * roll) * (1 + 0.9 * slipK + 0.6 * hot) * dt);   // cruising ~5 s, a slow roll ~9 s, a hot slide ~2 s
-        this.film[i] *= Math.exp(-moved / (4.5 * (1 + 0.6 * slipK)) - dt * 0.15);      // the tread's water: most of it gone in ~10 m
+        this.film[i] *= Math.exp(-moved / (6 * (1 + 0.6 * slipK)) - dt * 0.15);      // the tread's water: most of it gone in ~12-15 m
         this.outT[i] += dt;
       }
       // ---- grip: the water under the tread, then a damp tire after

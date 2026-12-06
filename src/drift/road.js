@@ -359,7 +359,7 @@ export class Road {
           if (wfE > 0.0) {
             float wfF = smoothstep(0.0, 0.08, wfE); vec4 wf = texture2D(tWetField, wfUv);
             float wfDry = rnoise(vAtW.xz * 4.1) * 0.65 + rnoise(vAtW.xz * 13.0) * 0.35;
-            wfTrail = smoothstep(wfDry * 0.45, wfDry * 0.45 + 0.2, wf.b) * (0.7 + 0.3 * rnoise(vAtW.xz * 31.0)) * wfF * (1.0 - wetM) * uWetFieldP.z;
+            wfTrail = smoothstep(wfDry * 0.25, wfDry * 0.25 + 0.12, wf.b) * (0.75 + 0.25 * rnoise(vAtW.xz * 31.0)) * wfF * (1.0 - wetM) * uWetFieldP.z;   // [water] (0.45 / 0.2: the break-up ate most of a print)
             wfClear = smoothstep(0.04, 0.22, -wf.r) * wetM * wfF * uWetFieldP.z;   // [water] the trough a tire cuts: the tarmac shows through until the water runs back
             if (wetM > 0.01) { float e = uWetFieldP.x;
               float gx = texture2D(tWetField, wfUv + vec2(e, 0.0)).r - texture2D(tWetField, wfUv - vec2(e, 0.0)).r;
@@ -368,7 +368,7 @@ export class Road {
           }
         }
         if (uPudRain > 0.0 && wetM > 0.01) { float rdd = length(vAtW - cameraPosition); if (rdd < 26.0) { vec2 rr = pudRainN(vAtW.xz, uWetFieldP.w); wfN += vec3(rr.x, 0.0, rr.y) * 0.22 * wetM * uPudRain * (1.0 - smoothstep(7.0, 26.0, rdd)); } }   // [water]
-        diffuseColor.rgb *= 1.0 - 0.42 * wfTrail;   // [water] a wet print is darker than the tarmac round it
+        diffuseColor.rgb *= 1.0 - 0.55 * wfTrail;   // [water] a wet print is darker than the tarmac round it (wet asphalt: about half as bright)
         #include <color_fragment>`)
         .replace('#include <metalnessmap_fragment>', 'roughnessFactor = mix(roughnessFactor, 0.26, wfTrail * 0.85);\nroughnessFactor = mix(roughnessFactor, 0.24, wfClear * 0.7);\n#include <metalnessmap_fragment>')   // [water] a film on the tarmac, not a mirror (at 0.05 the prints were white bands of sky)
         .replace('#include <clearcoat_normal_fragment_begin>', 'normal = normalize(mix(normal, nonPerturbedNormal, wfTrail * 0.35) + mat3(viewMatrix) * wfN);\n#include <clearcoat_normal_fragment_begin>')
