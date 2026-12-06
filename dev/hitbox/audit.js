@@ -533,7 +533,7 @@ async function seam(L, G, o) {
 // (dev/shots/<tag><n>{close,start,along}.jpg). Works on the old instanced quads (impacts.scuffs) and the new ribbons (impacts.scrapes).
 async function scrapeTest(L, G, o) {
   const r = L.road, tr = L.track, v = G.veh, S = {}, out = [], tag = o.tag || ('scrape_' + G.mapId + '_');
-  G.renderer.applyQuality && G.renderer.applyQuality(o.tier || 'high'); if (G.renderer.drs) G.renderer.drs.on = false; if (G.renderer.pipe && G.renderer.pipe.setScale) G.renderer.pipe.setScale(1);
+  G.renderer.applyQuality && G.renderer.applyQuality(o.tier || 'high'); if (G.renderer.setOverrides) G.renderer.setOverrides({ ...(G.renderer.overrides || {}), motionBlur: 'off' }); if (G.renderer.drs) G.renderer.drs.on = false; if (G.renderer.pipe && G.renderer.pipe.setScale) G.renderer.pipe.setScale(1);
   const { impactsFor } = await import('/src/drift/impacts.js'); const I = impactsFor(L);
   let n = 0;
   for (const q of String(o.at).split('+')) {

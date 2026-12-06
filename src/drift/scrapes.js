@@ -30,7 +30,7 @@ const GLSL_SCRAPE = `
   float rag = scN(vec2(u * 7.0 + sd * 13.0, sd)) * 0.6 + scN(vec2(u * 31.0, sd * 3.0 + 7.0)) * 0.4;
   float edge = min(rw, 1.0 - rw);
   float env = smoothstep(0.0, 0.22, edge - (rag - 0.5) * 0.16) * fe;
-  if (kd < 0.5) env *= (1.0 - smoothstep(0.012, 0.034, rec)); else env *= (1.0 - smoothstep(0.02, 0.06, rec));
+  if (kd < 0.5) env *= (1.0 - smoothstep(0.022, 0.05, rec)); else env *= (1.0 - smoothstep(0.02, 0.06, rec));
   float pz = pr * (0.55 + 0.45 * scN(vec2(u * 1.7 + sd * 5.0, 0.5)));
   // fine scratch lines running along the wall: 3.2 mm lanes, each on and off along its length, its own width and brightness
   float lane = h / 0.0032, lid = floor(lane), lf = fract(lane) - 0.5, lr = scH1(lid + sd * 91.7);
@@ -43,7 +43,7 @@ const GLSL_SCRAPE = `
   float pM = smoothstep(0.62 - 0.22 * pz, 0.8 - 0.22 * pz, pst);
   vec4 L = vec4(0.0); float scM = 0.0, scR = 0.0, aa;
   if (kd < 0.5) {   // galvanized / painted steel
-    aa = env * pz * (0.45 + 0.45 * scN(vec2(u * 5.0, h * 70.0)));                     // the weathered zinc rubbed back to a lighter, brighter metal
+    aa = env * min(1.0, pz * 1.3) * (0.5 + 0.5 * scN(vec2(u * 5.0, h * 70.0)));                   // the weathered zinc rubbed back to a lighter, brighter metal
     L.rgb = vec3(0.66, 0.67, 0.68) * aa; L.a = aa; scM = 0.95 * aa; scR = 0.38 * aa;
     aa = env * smoothstep(0.6, 0.82, scN(vec2(u * 0.6 + sd * 4.0, h * 22.0))) * (0.5 + 0.5 * pz) * 0.8;   // black smears of bumper plastic and tire rubber
     L.rgb = L.rgb * (1.0 - aa) + vec3(0.03, 0.03, 0.032) * aa; L.a += aa * (1.0 - L.a); scM = scM * (1.0 - aa); scR = scR * (1.0 - aa) + 0.7 * aa;

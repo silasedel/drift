@@ -634,7 +634,7 @@ export class Road {
     const HZ = (this.opts.hazardColors || [0xb3261e, 0xd9d6ce]).map((c) => new THREE.Color(c));
     if (kind === 'guardrail') {
       profile = [[0.02, 0.44], [0.07, 0.5], [0.0, 0.56], [0.07, 0.63], [0.0, 0.69], [0.07, 0.75], [0.02, 0.81], [0.1, 0.81], [0.1, 0.44], [0.02, 0.44]];
-      mat = galvanize(stdMat(T.rail, { color: T.rail ? 0xc0c3c6 : 0x8e9296, roughness: T.rail ? 1 : 0.52, metalness: 0.72, env: 0.95 })); postEvery = 2;   // [audit] galvanized: mid-gray and dull (was 0xffffff x the map, metalness 0.85, env 1.2: it read white under a bright sky)
+      mat = galvanize(stdMat(T.rail, { color: T.rail ? 0xc0c3c6 : 0x8e9296, roughness: T.rail ? 1 : 0.52, metalness: 0.6, env: 0.9 })); postEvery = 2;   // [audit] galvanized: mid-gray and dull, weathered zinc half dielectric (was 0xffffff x the map, metalness 0.85, env 1.2: it read white under a bright sky)
       if (this.opts.railPaint != null) { mat = new THREE.MeshStandardMaterial({ color: this.opts.railPaint, roughness: 0.42, metalness: 0.12, normalMap: T.rail ? T.rail.normalMap : null }); }   // [sak] painted (Japanese white) beam
       // turned-down terminals: the beam dives into the ground over the last 8 m at each end of the road
       if (!loop) for (const L of lines) for (let k = 0; k < 5; k++) { const d = 0.86 * (1 - k / 4) ** 1.5; L[k].y -= d; L[n - 1 - k].y -= d; }
