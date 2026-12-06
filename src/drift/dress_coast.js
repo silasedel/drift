@@ -10,6 +10,7 @@ import { Simplex } from '../core/noise.js';
 import { frame, hash, boxesMesh, instProp, glowMesh, lampHead } from './dress_kit.js';
 import { rockGeo, coastRockMaterial, tideLine, surfFoam, cypressGeo, foliageMaterial, iceplantGeo } from './coast_rocks.js';   // [cc2]
 import { coastVista, COAST_VISTA } from './maps.js';   // [gapE] the vista turnouts
+import { buildCoastHouses, houseGrounds, driveways } from './coast_house.js';   // [polishN]
 
 export async function dressCoast(level, A) {
   const { tr, P, E, other, ground, tag } = frame(level), road = level.road, a = road.sStart - 140, b = road.sFinish + 230, sea = -1;
@@ -59,9 +60,9 @@ export async function dressCoast(level, A) {
   for (const [f, tt, k] of [[0.252, 30, 0], [0.31, 62, 1], [0.52, 50, 2], [0.66, 70, 3], [0.86, 48, 4]]) {
     const s = road.sStart + L * f; if (onBridge(s, 40)) continue;
     const t = E(s) + tt, p = P(s, t); if (other(p.x, p.z, t, 12)) continue;
-    const yaw = Math.PI / 2 - p.h + (hash(k * 3.3) - 0.5) * 0.4, cs = Math.cos(yaw), sn = Math.sin(yaw);
+    const yaw = Math.atan2(tr.x(s) - p.x, tr.z(s) - p.z) + (hash(k * 3.3) - 0.5) * 0.3, cs = Math.cos(yaw), sn = Math.sin(yaw);   // [polishN] the front (local +z) faces the road and the sea
     let lo = 1e9, hi = -1e9; for (const [dx, dz] of [[-5, -4], [5, -4], [-5, 4], [5, 4], [0, 0]]) { const gx = p.x + dx * cs + dz * sn, gz = p.z - dx * sn + dz * cs, gy = ground(gx, gz, p.y); lo = Math.min(lo, gy); hi = Math.max(hi, gy); }
-    const y = lo + (hi - lo) * 0.45; houses.push([p.x, y - 0.05, p.z, yaw, 1, null, s]);
+    const y = lo + (hi - lo) * 0.45; houses.push([p.x, y - 0.05, p.z, yaw, 1, null, s, lo, hi]);
     boxes.push([p.x, (y + lo - 2) / 2, p.z, 11.5, y - lo + 2.2, 9.5, yaw, 0xc8bca6]);   // pad and retaining wall: the downhill side shows a stucco wall, the uphill side is buried
     for (let j = 0; j < 3; j++) { const an = yaw + 0.9 + j * 1.7 + hash(k * 5 + j), rr = 8 + hash(k * 7 + j) * 5, x = p.x + Math.sin(an) * rr, z = p.z + Math.cos(an) * rr; palms.push([x, ground(x, z, p.y) - 0.2, z, hash(k + j) * 6.28, 0.8 + hash(k * 2 + j) * 0.35, null, s]); }
   }
@@ -101,21 +102,29 @@ export async function dressCoast(level, A) {
       shrubs.push([p.x, gy - 0.18 * sc, p.z, hash(n * 17 + k) * 6.28, sc, SH[Math.floor(hash(n * 19 + k) * SH.length)], ss]);
     }
   }
+  const grounds = houseGrounds(level, houses, { P, E, ground, other, boxes, hash, tr });   // [polishN] garden walls (boxes), trees and beds round each house
   await coastSetPieces(level, A, { tr, P, E, other, ground, a, b, sea, seaY, offshore, foam, rocks, onBridge, onVista, lhS: tag('lighthouse')[0] });
   vistas(level, A, rocks, onVista);   // [gapE]
   { const ct = level.road && level.road.opts.tex && level.road.opts.tex.concrete;   // [gapE] cast concrete, not flat grey boxes
     boxesMesh(level, boxes, { name: 'coast:concrete', material: new THREE.MeshStandardMaterial({ map: ct ? ct.map : null, normalMap: ct ? ct.normalMap : null, roughness: 0.9, metalness: 0 }) }); }
   glowMesh(level, glows);
+  driveways(level, houses, { P, E, ground, tr });   // [polishN]
   const n3 = await instProp(level, A, 'boulder_moss', rocks, { chunk: 260, far: 700 })
     + await instProp(level, A, 'boulder_moss', stacks, { chunk: 400, far: 1600 });
   { const grp = level.root.children.filter((o) => o.name === 'kit:boulder_moss'); for (const gq of grp) gq.traverse((o) => { if (o.isMesh) o.material = tideLine(o.material, seaY); }); }   // [cc2] wet and barnacled at the water
-  const nH = await instProp(level, A, 'house_coast', houses, { chunk: 500, far: 1400 });
+  // [polishN] the houses: California coastal homes (coast_house.js) in place of the library's blue clapboard house, with their grounds
+  const nH = houses.length; await buildCoastHouses(level, A, houses);
+  await instProp(level, A, 'pine_b', grounds.pines, { chunk: 400, far: 1600, dither: [1300, 1590], cover: true });
+  await instProp(level, A, 'pn_liveoak_b', grounds.oaks, { chunk: 400, far: 1600, dither: [1300, 1590], cover: true });
+  await instProp(level, A, 'bush', grounds.shrubs, { chunk: 300, far: 900, dither: [700, 890], cover: true });
+  await instProp(level, A, 'flower_bush', grounds.flowers, { chunk: 300, far: 700, dither: [520, 690], cover: true });
+  await instProp(level, A, 'rr_sage', grounds.sage, { chunk: 300, far: 600, dither: [450, 590], cover: true });
   await instProp(level, A, 'lighthouse', lighthouses, { chunk: 5000, far: 6000 });
-  const nS = await instProp(level, A, 'bush', shrubs, { chunk: 90, far: 300 });
+  const nS = await instProp(level, A, 'bush', shrubs, { chunk: 90, far: 900, dither: [700, 890], cover: true });   // [polishN] out to 900 m, dissolving from 700 m (was a hard edge at 300 m: the sage scrub popped in ahead), coverage mips
   // [assets] the fan palms are the HD Mexican fan palms (user downloads) at fuller crowns: tall Malibu robusta and the shorter one,
   // mixed per palm (same layout and heights as the old palm_fan: 19.5 m and 14 m models scaled to its 17 m)
   const pT = [], pS = []; palms.forEach((r, i) => { if (hash(i * 3.17 + 0.5) < 0.62) { r[4] *= 0.87; pT.push(r); } else { r[4] *= 1.2; pS.push(r); } });
-  const nP = await instProp(level, A, 'palm_mex_tall', pT, { chunk: 300, far: 1200 }) + await instProp(level, A, 'palm_mex', pS, { chunk: 300, far: 1200 });
+  const nP = await instProp(level, A, 'palm_mex_tall', pT, { chunk: 300, far: 1600, dither: [1300, 1590] }) + await instProp(level, A, 'palm_mex', pS, { chunk: 300, far: 1600, dither: [1300, 1590] });   // [polishN] dissolve, no edge
   headlands(level, seaY);
   level.coastStats = { rocks: n3, houses: nH, palms: nP, shrubs: nS, boxes: boxes.length };
 }

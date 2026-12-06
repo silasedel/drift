@@ -23,7 +23,7 @@ const SETUP = {
   airfield: { repeats: 4, base: 0.9, gain: 1.0, haze: 0.25, lift: 0.0, file: true, hills: [[0.16, 0x9a8c6c, 0.75], [0.11, 0x8a7a52, 0.55], [0.07, 0x786a40, 0.32]] },   // backdrop_airfield.png when it exists, drawn ridges until then
   // [art] the user's generated strips (Dec 5): cut-outs of far scenery; base puts the eye-level row a few degrees under the skyline
   vine: { repeats: 6, base: 0.509, gain: 1.0, haze: 0.22, lift: 0.0 },       // backdrop_vine.png: Tuscan hills, cypress lines, a far hill town
-  highland: { repeats: 4, base: 0.47, gain: 1.0, haze: 1.0, lift: 0.0, atmo: 12000, foot: 0.12, sat: 0.9 },      // backdrop_highland.png: Highland ridges, a sea loch, cloud in the glens; [bgv2] in the map's air 12 km out, its foot lost in it
+  highland: { repeats: 4, base: 0.47, gain: 0.95, haze: 0.85, lift: 0.0, atmo: 12000, foot: 0.12, sat: 0.72, tint: [1.07, 1.03, 0.84] },   // [hlpolish3] less blue: desaturated and warmed toward the 3D moor and rock (sat 0.9, no tint, haze 1.0)      // backdrop_highland.png: Highland ridges, a sea loch, cloud in the glens; [bgv2] in the map's air 12 km out, its foot lost in it
   karst: { repeats: 4, base: 0.391, gain: 1.0, haze: 0.7, lift: 0.0, atmo: 2600, foot: 0.1, sat: 1.0 },       // backdrop_karst.png: far pillar forest standing in a sea of cloud; [karstv7] in the map's own air 2.6 km out (with a flat 42 % haze it stood clearer than the 3D mountains 1-3 km off, which the cloud bands had washed to flat pale shapes in front of it)
   outback: { repeats: 6, base: 0.405, gain: 1.0, haze: 1.0, lift: 0.0, atmo: 12000 },   // [bgv2] atmo     // backdrop_outback.png: gum-forest ranges, a sandstone escarpment
   pg: { repeats: 6, base: 0.436, gain: 1.0, haze: 0.8, lift: 0.0, atmo: 9000 },   // [bgv2] atmo          // backdrop_pg.png: the far edge of the plain, low hills
@@ -63,11 +63,11 @@ export function loadBackdrop(id, env) {
     const atmo = S.atmo || 0;
     const mat = new THREE.ShaderMaterial({
       uniforms: { ...(atmo ? ATMOS.uniforms : {}), map: { value: tex }, uGain: { value: S.gain }, uHaze: { value: S.haze }, uHazeColor: { value: new THREE.Color(env && env.fogColor !== undefined ? env.fogColor : 0xc0c8d8) }, uBase: { value: 1 - S.base }, uTexel: { value: new THREE.Vector2(1.6 / tex.image.width, 1.6 / tex.image.height) },
-        uAtmo: { value: new THREE.Vector4(atmo, S.foot ?? 0, S.sat ?? 1, S.footHaze ?? 1) }, uV: { value: new THREE.Vector2(v0, v1) } },
+        uAtmo: { value: new THREE.Vector4(atmo, S.foot ?? 0, S.sat ?? 1, S.footHaze ?? 1) }, uV: { value: new THREE.Vector2(v0, v1) }, uTint: { value: new THREE.Vector3(...(S.tint || [1, 1, 1])) } },
       vertexShader: 'varying vec2 vUv0; varying vec3 vDirW; void main(){ vUv0 = uv; vDirW = (modelMatrix * vec4(position, 1.0)).xyz - cameraPosition; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: /* glsl */`
         ${atmo ? '#define BD_ATMO\n' + ATMOS_GLSL : ''}
-        uniform sampler2D map; uniform float uGain, uHaze, uBase; uniform vec3 uHazeColor; uniform vec2 uTexel; uniform vec4 uAtmo; uniform vec2 uV; varying vec2 vUv0; varying vec3 vDirW;
+        uniform sampler2D map; uniform float uGain, uHaze, uBase; uniform vec3 uHazeColor; uniform vec2 uTexel; uniform vec4 uAtmo; uniform vec2 uV; uniform vec3 uTint; varying vec2 vUv0; varying vec3 vDirW;
         void main(){
           vec2 vUv = vec2(vUv0.x, 1.0 - mix(uV.x, uV.y, 1.0 - vUv0.y));   // the strip's v (1 = top) mapped onto the image's cropped rows
           vec4 c = texture2D(map, vUv);
@@ -80,8 +80,9 @@ export function loadBackdrop(id, env) {
           #ifdef BD_ATMO
           {
             vec4 atF = atFog(cameraPosition + normalize(vDirW) * uAtmo.x, cameraPosition);
-            vec3 p = c.rgb * uGain; float l = dot(p, vec3(0.2126, 0.7152, 0.0722)); p = mix(vec3(l), p, uAtmo.z);
-            float foot = uAtmo.y > 0.0 ? 1.0 - smoothstep(uBase - uAtmo.y, uBase + 0.02, vUv0.y) : 0.0;
+            vec3 p = c.rgb * uGain; float l = dot(p, vec3(0.2126, 0.7152, 0.0722)); p = mix(vec3(l), p, uAtmo.z) * uTint;   // [hlpolish3] S.tint: graded to the map's own terrain
+            float fw = (sin(vUv0.x * 23.0 + 1.3) * 0.5 + sin(vUv0.x * 61.0 + 4.1) * 0.3 + sin(vUv0.x * 157.0) * 0.2) * uAtmo.y * 0.5;   // [hlpolish3] the fade line wanders (a level edge read as a strip)
+            float foot = uAtmo.y > 0.0 ? 1.0 - smoothstep(uBase - uAtmo.y + fw, uBase + 0.02 + fw, vUv0.y) : 0.0;
             col = mix(p, atF.rgb, clamp(atF.a * uHaze * (0.7 + 0.3 * low) + foot * uAtmo.w, 0.0, 1.0));
           }
           #else
