@@ -614,12 +614,15 @@ const RECON_FS = /* glsl */`
             vec2 uv = cp.xy / cp.w * 0.5 + 0.5, sd = (p1.xy / p1.w - p0.xy / p0.w) * 0.5 / uPx; float fl = length(sd);
             vec4 sv = texture2D(tVel, uv), m = texture2D(tCarMask, uv);
             float sw = (uMaskOn > 0.5 ? clamp(m.g - m.b, 0.0, 1.0) : 1.0) * step(abs(sv.a - wc), 0.5);   // this wheel turning there
-            float bh = (1.0 - sw) * step(5.5, sv.a) * (1.0 - 0.9 * abs(ph) / max(0.5 * abs(wa.w), 1.0e-3));   // seen through the face, nearest first
+            // seen through the face, and only from just around this pixel on screen: it stands in for what is behind this very
+            // pixel between the spokes. (Taken from anywhere along the arc it carried the caliper round the wheel: the S13's red
+            // caliper, still on its knuckle, smeared into an arc behind the blurred spokes.)
+            vec2 dpx = (uv - vUv) / uPx; float bh = (1.0 - sw) * step(5.5, sv.a) * exp(-dot(dpx, dpx) / 36.0);
             vec3 col = fl > 0.5 ? tap(uv, sd / fl, fl) : texture2D(tSrc, uv).rgb;
             S += col * sw; cov += sw; B += vec4(col, 1.0) * bh; nS += 1.0;
             float f = sw * smoothstep(g0.z - 0.001, g0.z - 0.006, sv.z); SF += col * f; covF += f;
           }
-          nS = max(nS, 1.0); vec3 Sa = cov > 1.0e-3 ? S / cov : c0, Ba = B.w > 1.0e-3 ? B.rgb / B.w : Sa;
+          nS = max(nS, 1.0); vec3 Sa = cov > 1.0e-3 ? S / cov : c0, Ba = B.w > 1.0e-4 ? mix(Sa, B.rgb / B.w, clamp(B.w / 0.4, 0.0, 1.0)) : Sa;   // (nothing seen through the face nearby: the turning surface's own average)
           vec3 spinC = mix(Ba, Sa, clamp(cov / nS, 0.0, 1.0)), stillC = mix(c0, covF > 1.0e-3 ? SF / covF : c0, clamp(covF / nS, 0.0, 1.0));
           gl_FragColor = vec4(san(mix(stillC, spinC, sw0)), 1.0); return;
         }
