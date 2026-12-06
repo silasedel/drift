@@ -294,8 +294,13 @@ function buildWing(F, kind, cast, paintM) {
     }
     // a lid that is not paint under the spoiler's body (an MX-5's black deck cover): the spoiler is a bolted-on piece standing clear of it, shorter and
     // with no feathered blend (a body-colored blend lying within millimeters of a dark lid flickers through it)
-    const lid = down(cast, 0, edge.z - Math.min(0.12, L * 0.6)), lidRole = lid ? lid.role : edge.role;   // the lid under the spoiler's body, not a trim strip at its edge
-    Lmax = L - 0.01; e = { ...e, z: edge.z, y: edge.y, trim: !/^(paint|paint2|coloured)$/.test(lidRole) }; F.wingTrim = e.trim ? lidRole : '';
+    // the lid under the spoiler's body, voted over a grid of rays (a badge, a lock or a trim strip under one ray must not turn a
+    // painted lid into a bolt-on); bolted on only when nearly all of it is unpainted
+    const votes = {}; let n = 0, bare = 0;
+    for (const fx of [-0.6, -0.3, 0, 0.3, 0.6]) for (const dz of [0.04, 0.08, 0.12]) { if (dz > L) continue; const h = down(cast, fx * span / 2, edge.z - dz); if (!h || Math.abs(h.p.y - edge.y) > 0.08) continue; n++; votes[h.role] = (votes[h.role] || 0) + 1; if (!/^(paint|paint2|coloured)$/.test(h.role)) bare++; }
+    const trim = n >= 6 && bare >= n * 0.8;
+    F.wingTrim = `${trim ? 'bolted on' : 'grown in'}: ${Object.entries(votes).map(([k, v]) => k + ' ' + v).join(', ')}`;
+    Lmax = L - 0.01; e = { ...e, z: edge.z, y: edge.y, trim };
   }
   // the lid is there across (2 of 3 rays meet it near the edge's height; a slot or a badge in the middle may not)
   if (body && [-span * 0.42, 0, span * 0.42].filter((x) => footY(x, e.z - 0.02) !== null || footY(x, e.z - 0.06) !== null).length < 2) return null;
@@ -421,7 +426,7 @@ function rayCtx(model, body, F) {
     _ray.set(new THREE.Vector3(o[0], o[1], o[2]).applyMatrix4(body.matrixWorld), new THREE.Vector3(dir[0], dir[1], dir[2]).applyQuaternion(_rq).normalize()); _ray.far = far * _rs.x;
     const h = _ray.intersectObjects(meshes, false)[0];
     let r = null;
-    if (h) { const mats = [].concat(h.object.material), m = mats[(h.face && h.face.materialIndex) || 0] || mats[0]; r = { p: h.point.clone().applyMatrix4(inv), role: (m && m.userData && m.userData.role) || String((m && m.name) || '').split(':')[0] }; }
+    if (h) { const mats = [].concat(h.object.material), m = mats[(h.face && h.face.materialIndex) || 0] || mats[0]; r = { p: h.point.clone().applyMatrix4(inv), mat: m, role: (m && m.userData && m.userData.role) || String((m && m.name) || '').split(':')[0] }; }
     F.rc.set(key, r); return r;
   };
 }
