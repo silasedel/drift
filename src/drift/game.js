@@ -200,7 +200,7 @@ export class Game {
     if (devCar && this.carList.find((c) => c.id === devCar)) this.save.car = devCar;
     this.veh = new Vehicle(this.carOf(this.save.car)._spec);
     { const v = this.veh, c0 = v.contact; v.contact = (px, pz, nx, nz, pen, e, f) => { const h = c0.call(v, px, pz, nx, nz, pen, e, f); if (h > 0.12 && this.damage && this.state === 'play') this.damage.hit(px, pz, nx, nz, h, v); return h; }; }   // [dmg] every wall / prop / bank / car contact can mark the body
-    this.veh.events.shift = (d) => { this.audio.play('shift', { dir: d }); if (this.veh.rpm > this.veh.S.redline * 0.7 && !this.veh.S.noPops && this.exhaust && Math.random() < Math.min(0.95, 0.6 * (this._popK || 1))) { this.exhaust.pop(0.5); this.audio.play('pop', { intensity: 0.5 }); } };
+    this.veh.events.shift = (d) => { this.audio.play('shift', { dir: d }); if (this.veh.rpm > this.veh.S.redline * 0.7 && !this.veh.S.noPops && this.exhaust && (this.audio.popAllow ? d > 0 && this.audio.popAllow('shift') : Math.random() < Math.min(0.95, 0.6 * (this._popK || 1)))) { this.exhaust.pop(0.5); this.audio.play('pop', { intensity: 0.5 }); } };   // [pops] the car's pop class decides (audio.popAllow)
     await this.loadMap(devMap && MAPS[devMap] ? devMap : (MAPS[this.save.map] ? this.save.map : 'lot'));
     this.boot_.set(0.9, 'Rolling the car out');
     await this.loadCarModel(this.save.car);
@@ -1369,7 +1369,8 @@ export class Game {
       }
       if (scoring) sc.update(H, v, { onRoad, contact: v.cl, active: true, s: v.s, lapLen: road.loop ? road.lapLength : 0, zone: this.scoreZone(v) });   // [prog] track position: points only on new ground
       // lift-off overrun pops
-      if (!popped && !v.S.electric && !v.S.noPops && thr0 > 0.75 && inp.throttle < 0.15 && (v.S.eShift ? (v.vRpm || 0) / (v.S.eShift.redline || 7000) : v.rpm / v.S.redline) > 0.62 && Math.random() < 0.02) { popped = true; if (this.exhaust) this.exhaust.pop(0.4 + Math.random() * 0.5); this.audio.play('pop', { intensity: 0.7 }); }
+      if (!popped && !v.S.electric && !v.S.noPops && inp.throttle < 0.15 && (this.audio.popAllow ? this.audio.popAllow('lift') : thr0 > 0.75 && (v.S.eShift ? (v.vRpm || 0) / (v.S.eShift.redline || 7000) : v.rpm / v.S.redline) > 0.62 && Math.random() < 0.02)) {   // [pops] a flame once per overrun window the audio opened on a hard lift
+        popped = true; if (this.exhaust) this.exhaust.pop(0.4 + Math.random() * 0.5); this.audio.play('pop', { intensity: 0.7 }); }
     }
     v.updateBody(dt);
     const LP = this.run && this.run.lava;   // [isl5] into the chasm: it drops to the melt, splashes, and sinks slowly into it glowing
