@@ -43,6 +43,7 @@ export async function buildMoor(level, lochY, o = {}) {
         const t = side * (rw + 3 + Math.pow(rnd(), 1.7) * reach), c = road.pose(s, t, {}), x = c.x + (rnd() - 0.5) * 3, z = c.z + (rnd() - 0.5) * 3;
         const y = T.height(x, z); if (!Number.isFinite(y) || y < lochY + 0.7) continue;
         const pr = tr.project(x, z, -1, {}); if (pr.d < tr.val('rw', pr.s) + 2.6) continue;
+        if (o.avoid && o.avoid(level, x, z)) continue;   // [hlpolish3] clear of walls, bridges, buildings
         T.normal(x, z, n3, 1.5); if (n3.y < 0.7) continue;
         const above = y - lochY, r = rnd(), patch = hash(Math.floor(x / 23) * 3.1 + Math.floor(z / 23) * 7.7);   // drifts, not salt and pepper
         const pBr = above < 120 ? 0.25 + 0.5 * (patch < 0.45 ? 1 : 0) : 0.05, pHe = above > 25 ? 0.25 + 0.55 * (patch > 0.4 ? 1 : 0) : 0.15;

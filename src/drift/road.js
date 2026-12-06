@@ -797,6 +797,7 @@ export class Road {
           for (const dt of [-0.3, 0.3]) { const q = at(sd * half + dt, u, 0); B.box(q[0], q[1], q[2], 0.025, 0.025, 0.3, h, cFrame); }
         }
         const f = at(sd * half, base + 0.12, 0); B.box(f[0], f[1], f[2], 0.55, 0.12, 0.55, h, cCon);                 // footing
+        { const c = at(sd * half, 0, 0); (this.gantryLegs || (this.gantryLegs = [])).push({ x: c[0], z: c[2], hx: 0.37, hz: 0.37, yaw: h, rigid: true, gantry: kind }); }   // [hlpolish3] the lattice leg's collider (world.js adds it to level.solids): a car that gets past the barrier line meets the leg, not air
       }
       for (const [up, al] of [[Hc, -0.3], [Hc, 0.3], [Hc + 0.8, -0.3], [Hc + 0.8, 0.3]]) { const q = at(0, up, al); B.box(q[0], q[1], q[2], half + 0.3, 0.045, 0.045, h, cFrame); }
       const bays = Math.max(4, Math.round(half * 2 / 1.1)), bw = half * 2 / bays;
