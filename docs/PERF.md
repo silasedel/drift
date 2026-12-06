@@ -302,7 +302,8 @@ Each was measured in the same page against the old behaviour (alternating rounds
   p90 (8.2 -> 13.8: every sixth frame draws the probe face and the mirror together). Both would change the look, neither is a
   clean win, so the tier settings are unchanged. The mirror's cost is its draw calls (~150-200 a mirror frame).
 - **Karst Peaks**: geometry-bound (4.6 M triangles a frame at medium, 8.4 M with a probe face); a probe-only far LOD for the
-  pillars would cut ~3.8 M triangles from every other frame. Left to the karst work stream.
+  pillars would cut ~3.8 M triangles from every other frame. Left to the karst work stream. ([kperf] Round 8 below: the
+  railings, the rock-covered ground, the cliff plants and the probe's banyans; 11.5-12 M -> 4.9-5.6 M triangles a frame.)
 - **Vineyard / THE RING**: done in pass 2. The Ring's kit towers are still excluded from the instanced culling (bend).
 - **Other maps**: the occluder prepass is generic (`def.occluders`), but it only pays where big opaque things hide a lot
   of shading. Measured same-page and left off: Harbor Yard (27 occluders: quay, cranes, buildings) 5.13 -> 5.58 ms, p90
@@ -519,3 +520,57 @@ built its real one. `compileIn()` takes the object out of its parent for the syn
 the children afterwards, no events); used by the part warm-up, the garage's car swap and `warmShaders`' per-group compile
 (a group with its own lights had the same double count). Programs built at the garage's opening 43 -> 12 (the neighbors' own
 warm compiles); mod-shop part previews 0 programs (was one for each wing, lip, skirt, tip and rim kind, up to ~600 ms).
+
+## Round 8 (`[kperf]`): Karst Peaks' GPU frame
+
+**How it was measured.** The GPU here is shared (Roblox Studio and Chrome were drawing all along), and an Apple GPU also
+clocks itself to the load: taking work away from a frame often saved less than it cost, or nothing, and long runs drifted
+by 30-50 %. `dev/gpu_break.js` (render_bench `--script`) times each part by taking it away, in blocks of 8 frames
+A B B A at six course points, with a `null` part (the noise floor) and a `ref` part (one extra calibration pass: should read
+as its own cost); `gbLoad=3` keeps the GPU busy (three calibration passes a frame) so its clock stays up. Only runs whose
+`null` read ~0 and `ref` its own cost were used. Shader features were timed in the same page with a variant terrain
+material (`gbFlags`: `ground.<flag>` flipped). Toggling the clouds frame by frame reads 10-20 ms (a frame after one without
+them costs far more): blocks only. End to end: render_bench at medium (level built at medium) and high, Valley and Karst
+twice per run (the first map of a run is always ~3 ms slow, so the second Valley is the reference), the main tree (4b9f089,
+served from a copy) and this branch alternately, two rounds each, 1440x900 at devicePixelRatio 2.
+
+**Where Karst's frame went (medium).** The ground was the biggest single part (Valley ~3.2 ms, Karst ~4.5-6 ms: steep rock
+everywhere, so turf + three-way scree + triplanar rock were all sampled on most pixels); then geometry: **11.5-12 M
+triangles a frame** (main view 5.8-6.4 M, sun shadow map 4.4-4.6 M, the car's probe face 0.7-1.7 M) against Valley's
+1.3-1.7 M. Of that, the concrete bridge railings were 2.4 M in the main view and as many again in the shadow map (one
+InstancedMesh per kind over the whole course: every post and baluster of every bridge, 300-triangle rounded boxes, through
+the vertex shader twice a frame); the roadside banyans (17k triangles each, 37-57 in view) ~1 M in each of the main view,
+the shadow map and the probe face; the cliff ferns (6k each) 0.2-0.7 M. Clouds ~1.2 ms (Valley ~0.5), the sun shadow pass
+~2 ms (Valley ~0.4). Fog bands and mist: within the noise.
+
+**What changed.**
+- Terrain `ground.rockSkip` (Karst only, `TG_ROCKSKIP`): where the rock weight is >= 0.9 the rock layer's height blend is 1
+  whatever the heights under it, so the turf, alt and scree layers it overwrites are not sampled at all. Exact (the same
+  pixels); -1.3 to -1.6 ms in the same page, every point.
+- Railings (`karst_kit.js instanced`): every instanced part set in 120 m cells, each its own InstancedMesh (the main view and
+  the 70 m shadow box draw only the cells they see), plain-box stand-ins from 60 m (a rounded box is 300 triangles, a plain
+  one 12; the 1-2.5 cm bevels are far below a pixel there), the concrete rail without balusters from 180 m. Shadow map
+  4.4-4.6 M -> 1.2-1.5 M triangles, main view 5.8-6.4 M -> 3.1-3.3 M; draw calls +25-45.
+- Cliff plants (`karst_flora.js`): past 45 m only those within +-75 deg of the view (as scatter.js does), re-picked as soon
+  as the camera turns 20 deg; off while looking more than ~35 deg up or down.
+- `NATURE.karst.probeLod` (scatter.js, opt-in): a heavy distance-picked tree is seen by the car's reflection probe as its
+  clustered copy (as the chunked heavy pieces already were).
+
+Triangles a frame (main + shadow + probe) at two course points: 11.5 -> 4.9 M and 12.1 -> 5.6 M. Stills from the same twelve
+cameras (`dev/karst_shots.js`: road, decks, both railing kinds near to far, a high view, the cut walls) match the main tree
+(mean pixel difference 0.6-2.5 of 255: the drifting clouds and the bamboo in the wind).
+
+| GPU ms (median / p90) | main | kperf |
+|---|---|---|
+| Valley medium (second slot, 2 runs each) | 6.5 / 10.0 | 6.7 / 10.0 |
+| Karst medium (4 runs each) | 12.1 / 23.8 | 10.65 / 19.2 |
+| Karst / Valley, medium | 1.86 | 1.59 |
+| Valley high (second slot) | 22.9 / 25.9 | 22.2 / 25.7 |
+| Karst high | 39.2 / 82 | 33.0 / 62 |
+| Karst / Valley, high | 1.71 | 1.49 |
+
+**Not reached: 1.3x at medium.** What is left is mostly shading: the ground on steep rock (~1.3 ms over Valley's even with
+the skip), the volumetric low cloud banks (~0.7 ms over), the banyans in the shadow map (~1 M triangles: they all stand
+within the shadow box's reach) and the fern clumps in the main view. Each further cut changes the look (the rock's near
+copy out to 190 m, the cloud banks' 3 km reach, the banyans' mesh range and impostor hand-over, the ferns' 300 m reach, or a
+lower-poly banyan / fern asset), so they are left to the map's owner.

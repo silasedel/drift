@@ -55,14 +55,25 @@ export async function clingPlants(level, A, items, { far = 430 } = {}) {
     placed += list.length;
   }
   const idx = new Int32Array(Math.max(1, items.length)), last = new THREE.Vector3(1e9, 0, 0); let acc = 1;
+  // [kperf] a view wedge as scatter.js's: past 45 m only the plants within +-75 deg of the view (it is ~+-46): the ones behind
+  // the camera went through the vertex shader in full (the fern clumps are 6k triangles each: 0.7 M in a frame on the
+  // first pillars). Re-picked as soon as the camera turns 20 deg (a look back, a camera cut), as well as on the old clock.
+  const fw = { x: 0, z: 1, yaw: 1e9, on: false, t: 0 }, cosW = 0.26, near2 = 45 * 45, _d = new THREE.Vector3();
   const sort = (cam) => {
     for (const st of sets) {
-      let n = 0; for (let i = 0; i < st.list.length; i++) { const dx = st.P[i * 3] - cam.x, dz = st.P[i * 3 + 2] - cam.z; if (dx * dx + dz * dz < st.far2) idx[n++] = i; }
+      let n = 0; for (let i = 0; i < st.list.length; i++) { const dx = st.P[i * 3] - cam.x, dz = st.P[i * 3 + 2] - cam.z, d2 = dx * dx + dz * dz; if (d2 < st.far2 && (!fw.on || d2 < near2 || dx * fw.x + dz * fw.z >= cosW * Math.sqrt(d2))) idx[n++] = i; }
       for (const im of st.meshes) { const a = im.instanceMatrix.array; for (let j = 0; j < n; j++) a.set(st.MS.subarray(idx[j] * 16, idx[j] * 16 + 16), j * 16); im.count = n; im.instanceMatrix.needsUpdate = true; }
     }
     last.copy(cam);
   };
-  level.updaters.push((dt, t, cam) => { if (!cam) return; acc += dt || 0.016; if (acc < 0.5 && last.distanceToSquared(cam.position) < 400) return; acc = 0; sort(cam.position); });
+  level.updaters.push((dt, t, cam) => {
+    if (!cam) return; acc += dt || 0.016;
+    cam.getWorldDirection(_d); const yaw = Math.atan2(_d.x, _d.z); let dy = Math.abs(yaw - fw.yaw); if (dy > Math.PI) dy = 2 * Math.PI - dy;
+    const now = performance.now(), turned = dy > 0.35 && (now - fw.t > 120 || dy > 0.8);
+    if (!turned && acc < 0.5 && last.distanceToSquared(cam.position) < 400) return;
+    const l = Math.hypot(_d.x, _d.z); fw.on = l > 0.82;   // (not while looking more than ~35 deg up or down: the frustum's corners then reach round past the wedge) if (fw.on) { fw.x = _d.x / l; fw.z = _d.z / l; } fw.yaw = yaw; fw.t = now;
+    acc = 0; sort(cam.position);
+  });
   if (items.length) sort(new THREE.Vector3(items[0][0], 0, items[0][2]));
   return placed;
 }

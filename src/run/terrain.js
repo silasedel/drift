@@ -1183,7 +1183,7 @@ export class Terrain {
             return mix(mix(a,b,f.x), mix(c,d,f.x), f.y); }`)
         .replace('#include <begin_vertex>', 'vec3 transformed = vec3(position.x, terrH(position.xz + modelMatrix[3].xz) - position.y, position.z);');
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\n' + (pbr ? `#define TG_KIND ${B.ground.kind | 0}\n#define TG_Q ${this.tier}\n` + (B.ground.beach ? '#define TG_BEACH\n' : '') + (B.ground.dust ? '#define TG_DUST\n' : '') + (B.ground.coast ? '#define TG_COAST\n' : '') + (B.ground.scree3 ? '#define TG_SCREE3\n' : '') + (B.ground.feather ? '#define TG_FEATHER\n' : '') + (B.ground.mow ? '#define TG_MOW ' + (B.ground.mow === true ? 0.2 : +B.ground.mow).toFixed(3) + '\n' : '') + (B.ground.rockVar ? '#define TG_ROCKVAR\n' : '') + TERRAIN_PBR_PARS : (real ? '#define TERRAIN_REAL\n' : '') + TERRAIN_FRAG_PARS + (city ? TERRAIN_CITY_PARS : '')))
+        .replace('#include <common>', '#include <common>\n' + (pbr ? `#define TG_KIND ${B.ground.kind | 0}\n#define TG_Q ${this.tier}\n` + (B.ground.beach ? '#define TG_BEACH\n' : '') + (B.ground.dust ? '#define TG_DUST\n' : '') + (B.ground.coast ? '#define TG_COAST\n' : '') + (B.ground.scree3 ? '#define TG_SCREE3\n' : '') + (B.ground.feather ? '#define TG_FEATHER\n' : '') + (B.ground.mow ? '#define TG_MOW ' + (B.ground.mow === true ? 0.2 : +B.ground.mow).toFixed(3) + '\n' : '') + (B.ground.rockVar ? '#define TG_ROCKVAR\n' : '') + (B.ground.rockSkip ? '#define TG_ROCKSKIP\n' : '') + TERRAIN_PBR_PARS : (real ? '#define TERRAIN_REAL\n' : '') + TERRAIN_FRAG_PARS + (city ? TERRAIN_CITY_PARS : '')))
         .replace('#include <map_fragment>', pbr ? TERRAIN_PBR_COLOR : TERRAIN_FRAG_COLOR + (city ? TERRAIN_CITY_COLOR : 'vec3 cityEm = vec3(0.0); float tMetal = 0.0;'))
         .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = tMetal;')
         .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += cityEm;')
@@ -1191,7 +1191,7 @@ export class Terrain {
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = tRough;')
         .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= tAO; reflectedLight.indirectSpecular *= tAO * tAO; reflectedLight.directDiffuse *= mix(1.0, tAO, 0.4);');
     };
-    mat.customProgramCacheKey = () => 'terrain-v5' + (city ? '-city' : '') + (real ? '-real' : '') + (pbr ? `-pbr${B.ground.kind}q${this.tier}` + (B.ground.beach ? '-beach' : '') + (B.ground.coast ? '-coast' : '') + (B.ground.scree3 ? '-s3' : '') + (B.ground.feather ? '-fe' : '') + (B.ground.mow ? '-mow' + B.ground.mow : '') + (B.ground.dust ? '-dust' : '') + (B.ground.rockVar ? '-rv' : '') : '');
+    mat.customProgramCacheKey = () => 'terrain-v5' + (city ? '-city' : '') + (real ? '-real' : '') + (pbr ? `-pbr${B.ground.kind}q${this.tier}` + (B.ground.beach ? '-beach' : '') + (B.ground.coast ? '-coast' : '') + (B.ground.scree3 ? '-s3' : '') + (B.ground.feather ? '-fe' : '') + (B.ground.mow ? '-mow' + B.ground.mow : '') + (B.ground.dust ? '-dust' : '') + (B.ground.rockVar ? '-rv' : '') + (B.ground.rockSkip ? '-rs' : '') : '');   // [kperf] -rs
     const geo = buildClipGeometry(this.cell, this.clipN, this.clipLevels);
     this.mesh = new THREE.Mesh(geo, mat);
     this.mesh.frustumCulled = false; this.mesh.receiveShadow = true; this.mesh.castShadow = false;
@@ -1532,6 +1532,13 @@ const TERRAIN_PBR_COLOR = /* glsl */`
     wRock = max(wRock, wSlick); wAlt *= 1.0 - wSlick;
   #endif
   // ---- flat-projected layers
+  #ifdef TG_ROCKSKIP
+  // [kperf] where the rock covers the ground whole (wRock >= 0.9: TG_BLEND is 1 whatever the heights, as |h - hAcc| <= 1),
+  // the turf, alt and scree layers under it are overwritten: not sampled at all (the same pixel, ~10-20 fewer fetches on
+  // Karst's walls). ground.rockSkip
+  col = vec3(0.0); rgh = 1.0; nT = vec2(0.0); aoD = 1.0; hAcc = 0.5;
+  if (wRock < 0.9) {
+  #endif
   tgTop(2.0, vAtW.xz, dPx.xz, dPy.xz, nearG, cA, cN);
   col = cA.rgb * baseTint; rgh = cA.a; nT = cN.xy * 2.0 - 1.0; aoD = cN.z; hAcc = cN.w;
   TG_OVER(3.0, wAlt)
@@ -1548,6 +1555,9 @@ const TERRAIN_PBR_COLOR = /* glsl */`
   }
   #else
   TG_OVER(1.0, wScree)
+  #endif
+  #ifdef TG_ROCKSKIP
+  }
   #endif
   dN = vec3(nT.x, 0.0, nT.y);
   // ---- rock

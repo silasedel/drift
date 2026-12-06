@@ -149,7 +149,7 @@ NATURE.sakura = {
 // the valley), tropical scrub and ferns, lush turf, half-buried basalt boulders. The forest stops at the ash line (biome.tree.line).
 // [karst] Karst Peaks: subtropical evergreen forest on the massif (Masson pines, broadleaf evergreens, dense shrubs and
 // ferns), wet green turf; nothing on the structures (the pillars carry their own planting: dress_karst.js)
-NATURE.karst = { ...NATURE.sakura, snow: 0, keepOut: 7.5, rockFit: true, rockClear: 1.5,   // [karstv6] rockClear (opt-in): boulders 1.5 m further off the edge (the varied verges brought a few within reach of it)
+NATURE.karst = { ...NATURE.sakura, snow: 0, keepOut: 7.5, rockFit: true, rockClear: 1.5, probeLod: true,   // [kperf] probeLod: the banyans (17k triangles) clustered in the car's probe faces   // [karstv6] rockClear (opt-in): boulders 1.5 m further off the edge (the varied verges brought a few within reach of it)
     // [karstv4] trunks as far off the road as before the barriers moved in (railOffset 1.0 -> 0.55); [karstv5] 7.5 m: no trunk in reach (the audit found 42 there)
   // [karstv4] no conifers from the library (Florida slash pines: they read as Western spruce by the road); broad evergreen
   // crowns, dark (camphor / evergreen oak); the cliff pines are the map's own (dress_karst.js, the user's pine atlas)
@@ -424,6 +424,7 @@ export async function dressRoadside(level, A, progress) {
 
   // ================================================================ [nat] planting for the nature maps
   const N = NATURE[id], simplex = new Simplex(id.length * 17 + 3), noise = (x, z) => simplex.noise2(x, z);
+  if (level.scatter) level.scatter.probeLod = !!(N && N.probeLod);   // [kperf] NATURE[id].probeLod: the reflection probe sees the heavy trees as clustered copies (scatter.js)
   const q = level.q.scatter, lod = Math.round(Math.max(70, Math.min(240, 60 + 110 * q)) * ((N && N.lodK) || 1) * (level.q.lodK || 1)),   /* [gapE] level.q.lodK: laptop tiers */ rockSpots = [];
   const inside = makeInside(tr);                                     // closed circuits keep their infield open
   const lodH = Math.round(Math.max(50, lod * 0.5));                  // heavy scans (the broadleaf oaks, 1.9-2.9k triangles) hand over to their impostor earlier
