@@ -130,7 +130,7 @@ export async function buildKarstBridges(level, A, ctx) {
     { const vg = sweepFaces(tr, sa, sb, 1, vfaces, 1 / 4.2); vg.setAttribute('kUv', vg.attributes.uv); add(vg, mVouss, 'karst:arch-ring'); }
     add(sweepFaces(tr, sa, sb, 1, plinth, 1 / 2.4), mAsh, 'karst:arch-plinth');
     // the springing on the mountain side grows out of a rock buttress (the far one lands on the gate pillar)
-    { const p = pose(sA - 6, 0), Gb = genome(55), yTb = yD(sA) - 3, yBb = floorAt(p.x, p.z) - 10, bc = columnGeo(Gb, 13, yBb, yTb, 48, 1.8);
+    { const p = pose(sA - 6, 0), Gb = genome(55, { poly: true }), yTb = yD(sA) - 3, yBb = floorAt(p.x, p.z) - 10, bc = columnGeo(Gb, 13, yBb, yTb, 48, 1.8);
       add(bc.geo, ctx.mRock, 'karst:arch-buttress').position.set(p.x, 0, p.z); ctx.hero.push({ x: p.x, z: p.z, r: 24 }); ctx.heroColsX = { x: p.x, z: p.z, G: Gb, R: 13, y0: yBb + 30, yT: yTb - 6 }; }
     // plants in the joints and on the ledges of the faces, ferns hanging from the coping
     ctx.archCling = [];
@@ -148,7 +148,7 @@ export async function buildKarstBridges(level, A, ctx) {
   }
   if (gate) {
     // the gate pillar: its top under the road, the arch landing on its side; a cleft between two rock fins on its top
-    const sm = (gate.s0 + gate.s1) / 2, c = pose(sm, 0), yT = tr.y(sm) - 0.35, R = Math.max(22, (gate.s1 - gate.s0) / 2 + 4), G = genome(77);
+    const sm = (gate.s0 + gate.s1) / 2, c = pose(sm, 0), yT = tr.y(sm) - 0.35, R = Math.max(22, (gate.s1 - gate.s0) / 2 + 4), G = genome(77, { poly: true }); G.poly.w = 0.6;   // [karstv4] jointed, not a cylinder
     const yB = floorAt(c.x, c.z) - 15, col = columnGeo(G, R, yB, yT, 72, 1.6);
     add(col.geo, ctx.mRock, 'karst:gate-pillar').position.set(c.x, 0, c.z);
     // the forest on its top, cleared 2 m beyond the parapets for the road
@@ -325,8 +325,8 @@ export async function buildKarstBridges(level, A, ctx) {
     }
     const gPost = postGeo(), gPanel = panelGeo(), gCP = cPostGeo(0.82), gCR = cRailGeo(2.3), gEnd = mergeParts([new THREE.BoxGeometry(0.5, 1.0, 0.7).translate(0, 0.5, 0), new THREE.BoxGeometry(0.42, 0.12, 0.62).translate(0, 1.06, 0)]);
     for (const q of groups.values()) {
-      instanced(level, gPost, mCarved, q.post, 'karst:edge-post'); instanced(level, gPanel, mCarved, q.panel, 'karst:edge-panel');
-      instanced(level, gCP, mCRail, q.cpost, 'karst:edge-cpost'); instanced(level, gCR, mCRail, q.crail, 'karst:edge-crail'); instanced(level, gEnd, mCRail, q.end, 'karst:edge-end');
+      instanced(level, gPost, mCarved, q.post, 'karst:edge-post', true, 520); instanced(level, gPanel, mCarved, q.panel, 'karst:edge-panel', true, 520);
+      instanced(level, gCP, mCRail, q.cpost, 'karst:edge-cpost', true, 520); instanced(level, gCR, mCRail, q.crail, 'karst:edge-crail', true, 520); instanced(level, gEnd, mCRail, q.end, 'karst:edge-end', true, 520);
     }
     out.edges = { m: Math.round(total), stone: Math.round(stoneM), chunks: groups.size };
   }

@@ -64,6 +64,12 @@ export class Vehicle {
     this.pitch = 0; this.roll = 0; this.pitchV = 0; this.rollV = 0; this.heave = 0;
     this.boost = 0; this.kick = 0; this.engineFree = spec.idle; this.powerCut = 1; this.revT = 0; this.limHold = 0;
     this.lastImpact = 0; this.events = {};
+    // [tap] this physics step's body contacts, read by scoring.js to judge a contact event (WALL TAP / SCRAPE / CRASH):
+    // n touches; vn the hardest approach speed of the touching point along the contact normal (m/s); per part (rear /
+    // side / front of the outline) the hardest vn; loss = speed the contacts took (m/s); yaw = the yaw-rate change they
+    // caused (rad/s, signed); raw = a hit applied without a contact point (a swept push-back, a post). clearContacts() each step;
+    // a caller sets cSkip around contacts that are not the body meeting an obstacle (tires on a curb, props).
+    this.cl = { n: 0, vn: 0, rear: -1, side: -1, front: -1, loss: 0, yaw: 0, raw: 0 }; this.cSkip = false;
     this.hintS = 0; this.s = 0; this.t = 0;
     this._rk = [[0, 0, 0, 0], [0, 0, 0, 0]];     // rear wheel scratch: vxw, vyw, cap, den
   }
@@ -154,6 +160,9 @@ export class Vehicle {
     const a = clamp(opt.assist ?? 0, 0, 1);
     const geo = Math.atan(S.wheelbase * S.muF * G * 1.05 / Math.max(speed * speed, 9));
     const lockPk = Math.min(S.steerLock, geo + S.slipPeakA * 1.0 + 0.01);
+    // [tc] opposite lock in a slide works from the rack's real angle (rackLock, cars.js); steerLock is the turning lock that gives the
+    // car's real turning circle in this model (a little more than the rack's angle: the model scrubs at full lock)
+    const lkC = S.rackLock ?? S.steerLock;
     const sAbs = Math.abs(clamp(inp.steer || 0, -1, 1)), sSg = Math.sign(inp.steer || 0);
     // a key settles just past the peak while it stays down; full analog travel a little beyond (straight proportional)
     if (inp.digital) { this.holdT = sAbs > 0.9 && sSg === this.holdSg ? (this.holdT || 0) + dt : sAbs > 0.9 ? 0 : Math.max(0, (this.holdT || 0) - dt * 4); if (sAbs > 0.9) this.holdSg = sSg; }
@@ -161,7 +170,7 @@ export class Vehicle {
     const lockGeo = inp.digital ? lockPk * lerp(1.0, S.keyOver ?? 1.05, holdK) : lockPk * (S.padOver ?? 1.15);
     const counter = sSg * this.beta > 0.05 ? ss((Math.abs(this.beta) - 0.05) / 0.12) : 0;
     const bR0 = speed > 3 ? Math.atan2(vl + this.r * this.lr, Math.max(Math.abs(u), 3)) : 0, counterR = sSg * bR0 > 0.14 ? ss((Math.abs(bR0) - 0.14) / 0.1) : 0;   // [drift] the extra opposite lock only in a real (rear-axle) slide
-    const lockRaw = lerp(Math.min(S.steerLock, lockGeo), lerp(S.steerLock, Math.max(S.steerLock, S.cntLock ?? S.steerLock), counterR), counter);   // [drift] opposite lock reaches cntLock
+    const lockRaw = lerp(Math.min(S.steerLock, lockGeo), lerp(lkC, Math.max(lkC, S.cntLock ?? lkC), counterR), counter);   // [drift] opposite lock reaches cntLock
     const vFrontR = vl - this.r * this.lf;
     const fadeV = u > 0 ? clamp((speed - 3) / 5, 0, 1) : 0;
     const caster = fadeV > 0 ? Math.atan2(vFrontR, Math.abs(u) + 1.5) * fadeV : 0;       // + = front axle sliding right
@@ -211,7 +220,27 @@ export class Vehicle {
     // A held key builds to cntKeyMax of that range; key or stick at the end of its travel goes to the full catch when the
     // slide is getting away (past cntCatchA of rear slip, or the tail still swinging out fast).
     let cntSet = 0;   // [exit] how much of the countersteer law is in charge (0..1); the grip limiter below gets the rest
-    if ((S.cntLaw ?? 1) && sIn * betaR > 0 && Math.abs(betaR) > (S.cntGate ?? 0.14) && sAbs > 0.03 && speed > 4) {
+    // [swing2] a slide that is ENDING (the car rotating back out of it, faster than ~10 deg/s) is a slide until the rears grip
+    // again: the law then reaches down to this car's rear peak slip (cntGateOut / cntFromOut, cars.js) instead of handing the
+    // held countersteer to the plain rack mid-slide; a quick change of direction (a slalom, a feint: the car still turning
+    // into the old way) keeps the old hand-over
+    // (a deliberate flick keeps the old hand-over, so a feint still swings the car: a stick in its last 20%, the catch zone of
+    // [cnt2]; on the keys, which are all or nothing, a countersteer key held with the gas lifted, the lift-and-flick)
+    // [lift2] on the keys the intent shows over time: a countersteer key that was already down (>= cntKeyHoldT, 0.25 s) when
+    // the gas came off is hands holding the wheel steady through the end of the drift, which the caster self-centers down
+    // the slide: the exit, as with the gas on. A countersteer press that comes with or after the lift (a fresh press, a
+    // re-press, or after a tap of the other key) is the lift-and-flick: the old hand-over, so a feint still swings the car.
+    const kSg = inp.digital && sAbs > 0.9 ? sSg : 0;
+    if (kSg !== 0 && kSg === this.cKSg) this.cKAge = (this.cKAge || 0) + dt; else { this.cKAge = 0; this.cKSg = kSg; this.cKLift = false; }
+    const cOff = this.throttle < 0.1;
+    if (cOff && !this.cOff) this.cKLift = kSg !== 0 && this.cKAge >= (S.cntKeyHoldT ?? 0.25);   // the lift: was the key already down?
+    else if (!cOff) this.cKLift = false;
+    this.cOff = cOff;
+    const outK = ss((-this.r * Math.sign(betaR) - 0.08) / 0.17) * (inp.digital ? Math.max(ss((this.throttle - 0.08) / 0.15), this.cKLift ? 1 : 0) : 1 - ss((sAbs - 0.8) / 0.15));
+    const cGate = lerp(S.cntGate ?? 0.14, S.cntGateOut ?? S.cntGate ?? 0.14, outK), cFrom = lerp(S.cntFrom ?? 0.26, S.cntFromOut ?? S.cntFrom ?? 0.26, outK), cFromW = lerp(S.cntFromW ?? 0.12, S.cntFromWOut ?? S.cntFromW ?? 0.12, outK);
+    const cntOn = (S.cntLaw ?? 1) && sIn * betaR > 0 && sAbs > 0.03 && speed > 4;
+    if (!cntOn) this.cntWf = 0;   // (the input left the countersteer: the plain wheel at once, the input itself changed)
+    if (cntOn && (Math.abs(betaR) > cGate || (this.cntWf || 0) > 1e-3)) {
       const sb2 = Math.sign(betaR), ab2 = Math.abs(betaR), pkF = S.slipPeakA * (inp.digital ? (S.keyPeak ?? 1.1) : (S.padPeak ?? 1.2));
       const travA = Math.atan2(vl - this.r * this.lf * (this.r * sb2 < 0 ? (S.cntYawOut ?? 1) : 1), Math.max(Math.abs(u), 1));                // + = front axle moving right ([pend] cntYawOut: how much of the yaw's swing of the front axle the wheels follow while the car rotates OUT of the slide; following all of it, the fronts chased the swing and launched the car into the other way)
       const sMax = inp.digital ? (S.cntKeyMax ?? 0.75) : 1;
@@ -224,8 +253,11 @@ export class Vehicle {
       // slip and still growing, or the car rotating into the slide fast. At OFF the input alone decides (no catch at all).
       const growing = sb2 * this.betaDot, catchK = a > 0 ? Math.max(clamp((ab2 - (S.cntCatchA ?? 0.96)) / 0.15, 0, 1) * clamp(growing / 0.3, 0, 1), clamp((growing - (S.cntCatchRate ?? 1.2)) / 0.8, 0, 1)) : 0
       const span = lerp(S.cntSpan ?? 1.3, S.cntSpanAssist ?? 1.3, Math.min(1, a * 1.5)), inside = pkF * lerp((S.cntIn ?? 1.5) - span * sEff, -1, catchK);   // (with the steering assist on, the input reaches a little further toward the catch)                                     // wheels inside (+) / outside (-) the path
-      const cntT = -travA + sb2 * inside, slideW = ss((ab2 - (S.cntFrom ?? 0.26)) / (S.cntFromW ?? 0.12));   // (only in an established slide: a fishtail of a few degrees gets the plain wheel and the grip limit's catch)
-      target = lerp(target, clamp(cntT, -Math.max(S.steerLock, S.cntLock ?? S.steerLock), Math.max(S.steerLock, S.cntLock ?? S.steerLock)), slideW);
+      const cntT = -travA + sb2 * inside, slideW0 = ab2 > cGate ? ss((ab2 - cFrom) / cFromW) : 0;   // (only in an established slide: a fishtail of a few degrees gets the plain wheel and the grip limit's catch)
+      // [lift2] the hand-over between the two meanings of a held input is not instant: the rack and the hands on it take the
+      // steering system's time constant (rackTau, ~0.05 s) to go from one to the other, so the wheel's rate has no step
+      const slideW = this.cntWf = slideW0 >= (this.cntWf || 0) || outK < 0.5 ? slideW0 : this.cntWf + (slideW0 - this.cntWf) * Math.min(1, dt / (S.rackTau ?? 0.05));   // (taking over at once, as before; letting go over rackTau, at the end of a slide)
+      target = lerp(target, clamp(cntT, -Math.max(lkC, S.cntLock ?? lkC), Math.max(lkC, S.cntLock ?? lkC)), slideW);
       cntSet = slideW;
     }
     if (u < -1) target += Math.atan2(vFrontR, Math.abs(u) + 1.5) * a * 0.9;               // rolling backwards: steer the other way
@@ -240,6 +272,7 @@ export class Vehicle {
     // 100 km/h: they scrubbed, the drag asked for full throttle and the rears let go. And (dev/swing.mjs) the old rule
     // "opposite lock is never limited" also fired on every quick left-right: the second key read as countersteer and
     // got up to 41 deg at 120 km/h, a yaw kick that swung the tail past the turn (the fishtail in a slalom).
+    if (this.dbg) { this.dbg.tgtIn = target; this.dbg.cntSet = cntSet; }   // [dbg]
     if (u > 3 && cntSet < 1) {
       const tFree = target;   // [exit] (was: limiter off past half of the slide blend, a step in the wheel angle at ~18 deg)
       // toward the turn the axle's path is taken from the yaw the tires are actually carrying, |ay|/u: if the car is
@@ -262,7 +295,7 @@ export class Vehicle {
     // wheels could not point down the slide at 41 deg, so the fronts still pulled the nose in and a big slide could not
     // be caught however fast the countersteer came
     const cntLkW = Math.max(cntKeyW, !inp.digital && target * betaR < 0 ? ss((sIn * betaR - 0.03) / 0.04) : 0, a > 0 && target * betaR < 0 ? ss((Math.abs(betaR) - 0.1) / 0.07) : 0);   // [exit] faded, was a switch
-    const cntLk = lerp(S.steerLock, Math.max(S.steerLock, S.cntLock ?? S.steerLock), cntLkW);
+    const cntLk = lerp(S.steerLock, Math.max(lkC, S.cntLock ?? lkC), cntLkW);
     target = clamp(target, -cntLk, cntLk);
     // [lead] a key winds lock on like hands on a wheel at speed (~0.25 s) instead of snapping it: no yaw overshoot, no twitch;
     // unwinding and opposite lock stay quick
@@ -273,7 +306,7 @@ export class Vehicle {
     // [specs] active rear-wheel steer (S.rearSteer, max rad; the Jesko, the SVJ, the GT3 RS): the rears turn against the fronts
     // below ~50 km/h (a tighter turning circle) and with them above ~80 km/h (a calmer, quicker change of direction)
     const rsPh = speed < 13.9 ? -clamp((13.9 - speed) / 6, 0, 1) * clamp(1.3 - Math.abs(this.ayF) / G, 0, 1) : clamp((speed - 16.7) / 5.5, 0, 1);   // (counter-phase eased out as the corner loads up: at 1.5 g it would only step the tail out)
-    const rsA = S.rearSteer ? S.rearSteer * clamp(this.steer / S.steerLock, -1, 1) * rsPh * (u > 0 ? 1 : 0) : 0;
+    const rsA = S.rearSteer ? S.rearSteer * clamp(this.steer / lkC, -1, 1) * rsPh * (u > 0 ? 1 : 0) : 0;
     const cdR = Math.cos(rsA), sdR = Math.sin(rsA); this.rearSteerA = rsA;
 
     // [brk] how sideways the car is, from the REAR axle's slip angle (a tight low-speed turn has body slip from geometry alone,
@@ -521,6 +554,7 @@ export class Vehicle {
       const fF = Fxw * c + Fyw * s, fR = -Fxw * s + Fyw * c;
       Ff += fF; Fr += fR; tau += pr * fF - pf * fR;
     }
+    const tauF0 = tau, FrF0 = Fr;   // [dbg]
     // rear axle (locked diff: one shaft). The wheel speed is integrated in sub-steps against the tire force it produces,
     // with the force's own stiffness in the denominator, so it stays stable at walking pace with the clutch open.
     {
@@ -576,6 +610,7 @@ export class Vehicle {
     const drag = 0.5 * 1.2 * S.cdA * speed;
     const roll = rollF * (speed > 0.3 ? 1 : speed / 0.3);
     const dirU = speed > 0.01 ? u / speed : 0, dirV = speed > 0.01 ? vl / speed : 0;
+    if (this.dbg) { const D = this.dbg; D.tauF = tauF0; D.tauR = tau - tauF0; D.FyF = FrF0; D.FyR = Fr - FrF0; D.Iz = this.Iz; }   // [dbg]
     const aF = (Ff - (drag * speed + roll) * dirU) / m, aR = (Fr - (drag * speed + roll) * dirV) / m;
     // slope: gravity along the surface. [grav] g minus its part into the ground, (0,-g,0) - ((0,-g,0).n) n, whose horizontal part
     // is +g n_y (n_x, n_z): downhill (the normal leaning the way the road falls) speeds the car up, uphill slows it, a banked or
@@ -626,7 +661,8 @@ export class Vehicle {
         growK = lerp(growK, lerp(S.slideGrowFree ?? 1, growK, clamp((cIn - bal) / 0.15, 0, 1)), est);
       }
       const bdE = this.betaDot - bdW;
-      this.r -= bdE * S.slideDamp * (this.beta * bdE > 0 ? dw * growK : dwOut) * dt;   // (growK: how much of it acts while the angle grows faster than asked)
+      this.r -= bdE * S.slideDamp * (this.beta * bdE > 0 ? dw * growK : dwOut) * dt;
+      if (this.dbg) this.dbg.damp = -bdE * S.slideDamp * (this.beta * bdE > 0 ? dw * growK : dwOut);   // [dbg] rad/s^2   // (growK: how much of it acts while the angle grows faster than asked)
     }
     this.x += this.vx * dt; this.z += this.vz * dt; this.h += this.r * dt;
     // creep to a halt ([slope] not where the ground's slope pulls harder than the wheels roll against it, unless braked: a car
@@ -753,9 +789,9 @@ export class Vehicle {
   contact(px, pz, nx, nz, pen, restitution = 0.18, friction = 0.32) {
     const m = this.S.mass, rxp = px - this.x, rzp = pz - this.z;
     const vpx = this.vx + this.r * rzp, vpz = this.vz - this.r * rxp;
-    const vn = vpx * nx + vpz * nz;
+    const vn = vpx * nx + vpz * nz, sp0 = this.cSkip ? 0 : Math.hypot(this.vx, this.vz), r0 = this.r;
     this.x += nx * pen * 0.9; this.z += nz * pen * 0.9;
-    if (vn >= 0) return 0;
+    if (vn >= 0) { if (!this.cSkip) this._logContact(px, pz, vn, sp0, r0); return 0; }
     restitution *= clamp(1 - Math.abs(vn) / 25, 0.35, 1);   // [lead] hard hits crumple: the faster the impact, the less comes back
     const rn = rzp * nx - rxp * nz;                                  // (ρ × n)·y
     const j = -(1 + restitution) * vn / (1 / m + rn * rn / this.Iz);
@@ -766,7 +802,19 @@ export class Vehicle {
     this.vx += jt * tx / m; this.vz += jt * tz / m; this.r += rt * jt / this.Iz;
     const hit = j / m;
     if (hit > this.lastImpact) this.lastImpact = hit;
+    if (!this.cSkip) this._logContact(px, pz, vn, sp0, r0);
     return hit;
+  }
+
+  // [tap] per-step contact record (see the constructor)
+  clearContacts() { const c = this.cl; c.n = 0; c.vn = 0; c.rear = c.side = c.front = -1; c.loss = 0; c.yaw = 0; c.raw = 0; }
+  // [tap] a hit with no contact point (a push-back, a breakaway post): the thud, and a raw impact for the contact judge
+  hardHit(h) { if (h > this.lastImpact) this.lastImpact = h; if (!this.cSkip && h > this.cl.raw) this.cl.raw = h; }
+  _logContact(px, pz, vn, sp0, r0) {
+    const c = this.cl, O = this.ol, lf = (px - this.x) * Math.sin(this.h) + (pz - this.z) * Math.cos(this.h), L = O.front - O.rear;
+    const part = lf < O.rear + 0.3 * L ? 'rear' : lf > O.front - 0.3 * L ? 'front' : 'side', a = vn < 0 ? -vn : 0;   // the rear / front 30 % of the outline: bumper and quarter
+    c.n++; if (a > c.vn) c.vn = a; if (a > c[part]) c[part] = a;
+    c.loss += sp0 - Math.hypot(this.vx, this.vz); c.yaw += this.r - r0;
   }
 
   // body attitude springs (visual): call once per frame

@@ -45,7 +45,7 @@ const TIPS = [
   'Rear bumper close to the wall while sliding scores a wall ride.',
   'Steering assist (Settings) adds countersteer for you — turn it down as you improve.',
 ];
-const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), _S = {}, _c8 = new Float32Array(8), _ci8 = new Float32Array(8), _wc = new Float32Array(4), _T = [], _TO = [], _VH = {};   // [score2] _wc: each outline corner's distance to the nearest rail
+const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), _S = {}, _c8 = new Float32Array(8), _ci8 = new Float32Array(8), _T = [], _TO = [], _VH = {};
 const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 const noop = () => {};
 const stubHud = new Proxy({}, { get: () => noop });
@@ -115,7 +115,7 @@ function curbTires(v, ax, az, ex, ez, l2, nx, nz, deep, game) {
     const ef = fn > 0 ? -hl : hl, er = rn > 0 ? -hw : hw, px = cx + ef * sh - er * ch, pz = cz + ef * ch + er * sh;   // the tire's corner deepest toward the curb
     const d = (px - ax) * nx + (pz - az) * nz; if (d >= 0 || d < deep) continue;
     const al = ((px - ax) * ex + (pz - az) * ez) / l2; if (al < -0.06 || al > 1.06) continue;
-    const dvW = v.contact(px, pz, nx, nz, -d, 0.3, 0.25); game._hitX = px; game._hitZ = pz;
+    v.cSkip = true; const dvW = v.contact(px, pz, nx, nz, -d, 0.3, 0.25); v.cSkip = false; game._hitX = px; game._hitZ = pz;   // [tap] tires, not a wall contact
     if (dvW > 0.6) v.lastImpact = Math.max(v.lastImpact || 0, Math.min(dvW, 2.5));   // a curb strike thumps; it is not a wall crash
   }
 }
@@ -371,6 +371,8 @@ export class Game {
     this.save.car = id; this.save.paint = this.paintOf(id).hex; if (this.career && this.career.ownsCareer(id) && !this.career.creative) this.save.career.car = id; this.saveSoon();
     if (this.state === 'menu' || this.state === 'title') this.parkCar();         // [qa] a slow car load must not re-park the car mid-run
     this.warmCars();
+    this.prefetch && this.prefetch.hintCar();   // [preload] the cars around this one download first
+    if (this.garageOn) this.prewarmModsSoon();   // [preload] the mod shop's part previews for this car
     try { this.menus && this.menus.onCarShown && this.menus.onCarShown(id); } catch (e) { console.warn(e); }
     if (!this.garageOn) setTimeout(() => this.prewarmGarage(), 300);   // [uiv2] a car picked outside the garage: its garage programs now
     return true;
@@ -444,10 +446,12 @@ export class Game {
     const S = this.specFor(c, inst, tv);
     const r0 = c._r0 || (c._r0 = ratings({ ...c._spec0, id: c.id + '#stock' })), r1 = ratings({ ...S, id: c.id + '#' + key }), b = c._rate.stats, out = {};
     // [modshop] a gain eases into a ceiling: about +2 points on a weak bar, +1 on a strong one (losses count in full: trade-offs)
-    for (const k of Object.keys(b)) { const d = r1.stats[k] - r0.stats[k], M = Math.min(2, Math.max(0.6, 2.2 - 0.15 * b[k])); out[k] = Math.round(Math.min(9.8, Math.max(0.5, b[k] + (d > 0 ? M * Math.tanh(d / M) : d))) * 10) / 10; }
+    // [modshop] upgrades never make a car slower in a straight line (acceleration, top speed): what a part trades away shows in
+    // control and drift; a launch lost to wheelspin or a shorter final drive's top end is not shown as a loss
+    for (const k of Object.keys(b)) { let d = r1.stats[k] - r0.stats[k]; if ((k === 'accel' || k === 'speed') && d < 0) d = 0; const M = Math.min(2, Math.max(0.6, 2.2 - 0.15 * b[k])); out[k] = Math.round(Math.min(9.8, Math.max(0.5, b[k] + (d > 0 ? M * Math.tanh(d / M) : d))) * 10) / 10; }
     const sp = c.spec || {}, real = { hp: Math.round(S.powerKW * 1.341), kg: Math.round(S.mass), nm: Math.round(S.torqueNm) };
-    if (sp.zeroTo100) real.zeroTo100 = Math.round(sp.zeroTo100 * r1.real.zeroTo100 / r0.real.zeroTo100 * 10) / 10;
-    if (sp.topKmh) real.topKmh = Math.round(sp.topKmh * r1.real.topKmh / r0.real.topKmh);
+    if (sp.zeroTo100) real.zeroTo100 = Math.round(sp.zeroTo100 * Math.min(1, r1.real.zeroTo100 / r0.real.zeroTo100) * 10) / 10;   // [modshop] (never slower)
+    if (sp.topKmh) real.topKmh = Math.round(sp.topKmh * Math.max(1, r1.real.topKmh / r0.real.topKmh));
     return (memo[key] = { stats: out, real });
   }
   // the parts / mode changed from the shop or settings
@@ -490,13 +494,7 @@ export class Game {
     // count, whether or not a probe exists on this screen yet; a stand-in cube with the same flags stands for it here
     // (the tier's probeSize, as reflect.js update() will use it: a probe made under an earlier tier can be stale, e.g. 256 on
     // the menu while the garage rebuilds it at the tier's 512)
-    const R = this.reflect, Q = (this.renderer.q && this.renderer.q.photo) || {}, lod = Q.probeSize || 256;
-    let env = R && R.probe && R.probe.lodRef === lod ? R.probe.env : null;
-    if (!env && (Q.probe | 0) > 0) {
-      env = this._gwEnv && this._gwEnv.userData.lod === lod ? this._gwEnv : (this._gwEnv = new THREE.CubeTexture());
-      env.userData.lod = lod; env.isRenderTargetTexture = true; env.isPMREMTexture = true; env.mapping = THREE.CubeReflectionMapping; env.type = THREE.HalfFloatType; env.generateMipmaps = false;
-      if (!env.mipmaps.length) for (let w = lod; w >= 1; w >>= 1) env.mipmaps.push({ width: w, height: w });
-    }
+    const R = this.reflect, env = this.garageEnv();
     const mats = env && R && R.mats ? R.mats.filter((m) => m && m.isMeshStandardMaterial) : [], was = mats.map((m) => m.envMap);
     const prev = gl.getRenderTarget(); let p = null;
     try { G.enter(this); gl.setRenderTarget(rt); for (const m of mats) m.envMap = env; p = gl.compileAsync(G.scene, this.camera); }
@@ -504,11 +502,36 @@ export class Game {
     finally { mats.forEach((m, i) => { m.envMap = was[i]; }); gl.setRenderTarget(prev); G.leave(this); }
     return (this._gwP = Promise.resolve(p).catch(() => {}));
   }
+  // [preload] prewarm.js: the part previews compiled once the garage has been idle a moment (the warm window goes first)
+  prewarmModsSoon(ms = 1500) { clearTimeout(this._pmT); this._pmT = setTimeout(() => { import('./prewarm.js').then((W) => W.prewarmMods(this)).catch((e) => console.warn('[preload] mods', e)); }, ms); }
+  // [preload] prefetch.js: every car's files and the likely next maps into the HTTP cache while the player is on the menus
+  startPrefetch() {
+    this._pfOn = true;
+    import('./prefetch.js').then((m) => {
+      this.prefetch = new m.Prefetcher(this);
+      if (this.mCar && this.mCar.setByteSource && this.prefetch.mode !== 'off') this.mCar.setByteSource((u) => this.prefetch.bytes(u));
+      return this.prefetch.start();
+    }).catch((e) => console.warn('[preload] off', e));
+  }
+  // [uiv2] the car probe as the garage will have it (the tier's probeSize; one made under an earlier tier can be stale), or a
+  // stand-in cube with the same flags: programs compiled against it match the garage's real frames
+  // [preload] also used for the warm window's compiles in the garage (warmCtx): against the stale probe every neighbor was
+  // compiled for the wrong mip count and recompiled when shown (5-9 programs, 0.6-1.6 s, on the first presses)
+  garageEnv() {
+    const R = this.reflect, Q = (this.renderer.q && this.renderer.q.photo) || {}, lod = Q.probeSize || 256;
+    let env = R && R.probe && R.probe.lodRef === lod ? R.probe.env : null;
+    if (!env && (Q.probe | 0) > 0) {
+      env = this._gwEnv && this._gwEnv.userData.lod === lod ? this._gwEnv : (this._gwEnv = new THREE.CubeTexture());
+      env.userData.lod = lod; env.isRenderTargetTexture = true; env.isPMREMTexture = true; env.mapping = THREE.CubeReflectionMapping; env.type = THREE.HalfFloatType; env.generateMipmaps = false;
+      if (!env.mipmaps.length) for (let w = lod; w >= 1; w >>= 1) env.mipmaps.push({ width: w, height: w });
+    }
+    return env;
+  }
   syncGarage() {
     const want = this.state === 'menu' && !!this.showroomOn, G = this.garage;
     if (want && !G) this.loadGarage();
     const on = want && !!G && G.ready;
-    if (on !== !!this.garageOn) { this.garageOn = on; if (on) G.enter(this); else G.leave(this); this.cam.init = false; if (this.renderer.pipe) this.renderer.pipe.resetHistory(); if (on) this.warmCars(); }
+    if (on !== !!this.garageOn) { this.garageOn = on; if (on) G.enter(this); else G.leave(this); this.cam.init = false; if (this.renderer.pipe) this.renderer.pipe.resetHistory(); if (on) { this.warmCars(); this.prewarmModsSoon(); } }   // [preload] prewarmModsSoon
     if (on && this.model) G.attach(this.model);
   }
   syncShowroomRes() { const want = this.state === 'menu' && !!this.showroomOn; if (want !== this._srRes) { this._srRes = want; this.renderer.setShowroom && this.renderer.setShowroom(want); } }   // [lead] full-res garage
@@ -520,7 +543,7 @@ export class Game {
     else m.preloadNeighbors(this._carPend && this._carWant ? this._carWant : this.save.car, this.warmCtx());
   }
   // [car] ctx.prepare runs the hidden copy through the same material wrapping as a shown car (reflect.setCar + level.polish), then hands the probe back
-  warmCtx() { return { renderer: this.renderer.gl, scene: this.garageOn && this.garage ? this.garage.scene : this.scene, camera: this.camera, envMap: this.reflect && this.reflect.probe ? this.reflect.probe.env : null,
+  warmCtx() { return { renderer: this.renderer.gl, scene: this.garageOn && this.garage ? this.garage.scene : this.scene, camera: this.camera, envMap: this.garageOn ? this.garageEnv() : this.reflect && this.reflect.probe ? this.reflect.probe.env : null,   // [preload] garageEnv
     prepare: (inst) => { const cur = this.model; if (!this.reflect || !cur) return; inst.root.visible = false; this.scene.add(inst.root); try { this.reflect.setCar(inst); } finally { this.scene.remove(inst.root); inst.root.visible = true; this.reflect.setCar(cur); } } }; }
 
   async loadMap(id) {
@@ -551,6 +574,7 @@ export class Game {
   async start(mapId) {
     if (!MAPS[mapId]) mapId = 'lot';
     if (this.bootDone && !this._booted) { this._startPending = true; await this.bootDone; this._startPending = false; }   // [boot] see boot()
+    this.prefetch && this.prefetch.pause();   // [preload] the map gets the whole connection: background downloads stop (resumed on the menus)
     this.audio.init && this.audio.init(); this.applySettings();
     this.state = 'loading'; this.hud.show(false); this.touch.show(false); this.menus.hideAll(); this.showroomOn = false;
     this.tip = TIPS[Math.floor(Math.random() * TIPS.length)];
@@ -572,6 +596,7 @@ export class Game {
     // leave the garage view and settle the render size behind the card too, then show one finished frame at 100%
     this.syncGarage && this.syncGarage(); this.syncShowroomRes && this.syncShowroomRes();
     try { await this.firstFrames((f) => this.menus.loading(true, 'FINAL TOUCHES', this.tip, 0.96 + 0.035 * f)); } catch (e) { console.warn('[load] first frames', e); }
+    try { await (await import('./prewarm.js')).warmHidden(this); } catch (e) { /* first use compiles */ }   // [preload] hidden parts in their final (probe-bound) state
     // [ui] 100% only now: the bar runs the last 3%, the run begins under the card, and the card is cut on the first frame
     // the world has been drawn (no fade, so neither the menu nor the title art can show through)
     await this.menus.loadingCut(() => { this.save.map = mapId; this.saveSoon(); this.begin(); }, () => !this.covered);
@@ -625,7 +650,10 @@ export class Game {
   // shadow, depth and post-processing variants are built as well.
   async warmShaders(progress) {
     const r = this.renderer, gl = r.gl, sc = this.scene, cam = this.camera, tr = this.level && this.level.track;
-    const hidden = []; sc.traverse((o) => { if (!o.visible) { hidden.push(o); o.visible = true; } });
+    let W = null; try { W = await import('./prewarm.js'); W.prepareFirsts(this); } catch (e) { /* built on first use */ }   // [preload] the wall-scuff decals
+    // [preload] hidden meshes made visible to compile, the lights left as they are (prewarm.js unhide: a hidden light made
+    // visible compiled every lit material with an extra shadow map, a variant never drawn)
+    const show = W ? W.unhide(sc) : (() => { const h = []; sc.traverse((o) => { if (!o.visible) { h.push(o); o.visible = true; } }); return () => { for (const o of h) o.visible = false; }; })();
     progress && progress(0); await painted();
     // compile in slices (one top-level group at a time, a painted frame between) so the bar keeps moving
     try {
@@ -635,15 +663,21 @@ export class Game {
         if (gl.compileAsync) await gl.compileAsync(o, cam, sc); else gl.compile(o, cam, sc);
         if (i % 3 === 2 || i === parts.length - 1) { progress && progress(0.4 * (i + 1) / n); await tick(); }
       }
-    } finally { for (const o of hidden) o.visible = false; }
+    } finally { show(); }
+    try { if (W) await W.warmStage(this, cam); } catch (e) { /* first particles compile instead */ }   // [preload] smoke, sparks, plumes
     progress && progress(0.4);
     if (!tr) { progress && progress(1); return; }
     const p0 = cam.position.clone(), q0 = cam.quaternion.clone(), N = 12, a = tr.s0 ?? 0, b = tr.s1 ?? tr.length;
-    for (let k = 0; k < N; k++) {
-      const s = a + (b - a) * (k + 0.5) / N, x = tr.x(s), z = tr.z(s), y = tr.y(s);
-      cam.position.set(x, y + 2.5, z); cam.lookAt(tr.x(s + 10), y + 1.2, tr.z(s + 10)); cam.updateMatrixWorld();
-      r.render(1 / 60, this.time); progress && progress(0.4 + 0.6 * (k + 1) / N); await tick();
-    }
+    const st = this.fxw && this.fxw.stage; if (st) st.active = () => true;   // [preload] the particle stage draws (empty) in these frames: its passes compile here, not at the first puff of smoke
+    const pp = r.pipe, sp0 = pp ? pp.carSpeed : 0; if (pp) pp.carSpeed = 30;   // [preload] and the driving-only motion blur passes (they compiled ~1 s after GO)
+    try {
+      for (let k = 0; k < N; k++) {
+        const s = a + (b - a) * (k + 0.5) / N, x = tr.x(s), z = tr.z(s), y = tr.y(s);
+        cam.position.set(x, y + 2.5, z); cam.lookAt(tr.x(s + 10), y + 1.2, tr.z(s + 10)); cam.updateMatrixWorld();
+        r.render(1 / 60, this.time); progress && progress(0.4 + 0.6 * (k + 1) / N); await tick();
+      }
+    } finally { if (st) delete st.active; if (pp) pp.carSpeed = sp0; }
+    try { if (W) await W.warmPasses(this); } catch (e) { /* first use compiles */ }   // [preload] passes not drawn above (motion blur), after these frames: they apply a tier change's new pass defines
     cam.position.copy(p0); cam.quaternion.copy(q0); cam.updateMatrixWorld(); r.pipe && r.pipe.resetHistory(); this.cam.init = false;
   }
   // [perf] a tier change held over from the last run lands here: its new shader variants are compiled behind the loading card
@@ -773,6 +807,7 @@ export class Game {
     // [uiv2] off the garage on a menu: keep its first frame compiled for the car and tier now on show (Auto may change the
     // tier a few seconds after boot; prewarmGarage returns at once while nothing changed)
     if (!this.garageOn && (this.state === 'menu' || this.state === 'title') && this.garage && this.time - (this._gwT || 0) > 1) { this._gwT = this.time; this.prewarmGarage(); }
+    if (this.state === 'menu' && !this._pfOn) this.startPrefetch();   // [preload] past the title: the background download starts
     // menu pages that sit on the title art need no 3D frame at all
     const covered = ((this.state === 'menu' || this.state === 'title' || this.state === 'boot') && !this.showroomOn) || this.state === 'loading';   // [lead] nothing to draw behind the loading card: the load gets the whole frame
     if (covered !== this.covered) { this.covered = covered; this.boot_ && this.boot_.setArt(covered); if (!covered) this.cam.init = false; }
@@ -975,10 +1010,10 @@ export class Game {
   airPost(v, road, A, x0, z0) {
     // under the edge of the crack (fell short): its face is a wall, not a step to be lifted onto
     road.surface(v.x, v.z, v.hintS, _S);
-    if (_S.y > A.y + 0.7 && A.y < this.level.track.y(v.hintS) - 1.0) { v.x = x0; v.z = z0; v.vx *= -0.1; v.vz *= -0.1; v.r *= 0.5; v.lastImpact = Math.max(v.lastImpact || 0, 2); }
+    if (_S.y > A.y + 0.7 && A.y < this.level.track.y(v.hintS) - 1.0) { v.x = x0; v.z = z0; v.vx *= -0.1; v.vz *= -0.1; v.r *= 0.5; v.hardHit(2); }   // [tap] hardHit: a raw hit for the contact judge
     else if (A.pit && A.on) {   // [isl5] the chasm's far wall: the car's leading edge (half a length ahead along its path) meets the lane's broken edge above it: it stops dead and drops
       const sp = Math.hypot(v.vx, v.vz) || 1, hl = (v.S.wheelbase || 2.5) * 0.5 + 0.8, fx = v.x + v.vx / sp * hl, fz = v.z + v.vz / sp * hl; road.surface(fx, fz, v.hintS, _S);
-      if (!_S.hole && _S.y > A.y + 0.12) { v.x = x0; v.z = z0; v.vx *= -0.12; v.vz *= -0.12; v.r *= 0.4; v.lastImpact = Math.max(v.lastImpact || 0, clamp(sp * 0.25, 2, 8)); this.shake = Math.max(this.shake || 0, 0.5); this.audio.play && this.audio.play('crash', { intensity: clamp(sp / 25, 0.3, 0.9), pos: { x: fx, y: A.y, z: fz } }); }
+      if (!_S.hole && _S.y > A.y + 0.12) { v.x = x0; v.z = z0; v.vx *= -0.12; v.vz *= -0.12; v.r *= 0.4; v.hardHit(clamp(sp * 0.25, 2, 8)); this.shake = Math.max(this.shake || 0, 0.5); this.audio.play && this.audio.play('crash', { intensity: clamp(sp / 25, 0.3, 0.9), pos: { x: fx, y: A.y, z: fz } }); }
     }
     // the edge lip: a wheel on its rising face. At a crawl it holds the wheel (the car cannot creep over it); faster, the car
     // rides up it with a jolt (a share of the wheel's outward speed lost once per crossing) and the vertical model hops it.
@@ -1187,20 +1222,21 @@ export class Game {
       v.slopeF = sF; v.slopeR = sR; v.groundY = (wy[0] + wy[1] + wy[2] + wy[3]) / 4;
       const AIR = this.airStep ? this.airStep(v, road) : null, x0 = v.x, z0 = v.z;   // [isl4] maps with `air`: the body can leave the ground (jumps, the edge lip)
       const thr0 = v.throttle;
-      v.lastImpact = 0;
+      v.lastImpact = 0; v.clearContacts();   // [tap] this step's body contacts (scoring's contact judge)
       if (opt.assist > 0) edgeRisk(v, road, this.level.track, opt); else opt.edgeRisk = 0;   // [hs] the drift assist keeps a wide slide on the road
       v.step(H, inp, null, opt);
       const cx0 = v.x, cz0 = v.z;   // [stuck] any push-back below = touching a wall, post or rock
       // barriers
-      v.corners(_c8); v.cornersIn(_ci8); const rcK = v.ol.rc; let wallDist = 9, nT = 0; _wc.fill(9);   // [hitbox] the rounded outline: arc centres + radius
+      v.corners(_c8); v.cornersIn(_ci8); const rcK = v.ol.rc; let nT = 0;   // [hitbox] the rounded outline: arc centres + radius
       // [karstv3] the rail's own points against the car's outline. The corner test below only sees a corner crossing a
       // segment's line within the segment: a rail that is convex toward the road (the inside of a bend, a parapet's corner)
       // and the free end of a run poke into the car's FLANK between its corners with no corner ever crossing, so a car sliding
       // sideways into them went through (the user T-boned a rail in a drift). Each convex joint and each run end is a point
       // obstacle for the rounded outline (circleHit), resolved with the other touches.
-      let pvA = null; const vtx = (x, z, nx3, nz3) => {
+      let pvA = null; const vtx = (x, z, nx3, nz3, minPen = 0.005) => {
+        if (this.noRailVtx) return;   // [karstv4] A/B from the hitbox runner (--opt=novtx:1)
         if ((v.x - x) * nx3 + (v.z - z) * nz3 < -0.5) return;   // the car's middle beyond it: the swept test's business
-        const h = v.circleHit(x, z, 0.02, _VH); if (!h || h.pen < 0.005) return;
+        const h = v.circleHit(x, z, 0.02, _VH); if (!h || h.pen < minPen) return;
         nT = v.touch(_T, nT, 8 + (nT % 8), -h.pen, h.px, h.pz, h.nx, h.nz);
       };
       road.segments(Math.round(v.hintS / road.ds), (ax, az, bx, bz, nx2, nz2, curb) => {
@@ -1208,7 +1244,7 @@ export class Game {
           const cont = pvA && Math.abs(pvA[2] - ax) < 1e-3 && Math.abs(pvA[3] - az) < 1e-3;
           if (pvA && !cont) vtx(pvA[2], pvA[3], pvA[4], pvA[5]);                      // the previous run's free end
           if (!cont) vtx(ax, az, nx2, nz2);                                             // this run's start
-          else if ((pvA[0] - ax) * nx2 + (pvA[1] - az) * nz2 < -0.004) vtx(ax, az, (nx2 + pvA[4]) * 0.5, (nz2 + pvA[5]) * 0.5);   // a joint convex toward the road
+          else if ((pvA[0] - ax) * nx2 + (pvA[1] - az) * nz2 < -0.004 && pvA[4] * nx2 + pvA[5] * nz2 < 0.99966) vtx(ax, az, (nx2 + pvA[4]) * 0.5, (nz2 + pvA[5]) * 0.5, 0.05);   // a joint convex toward the road: [karstv4] only a real bend (over 1.5 deg) and only a real penetration (5 cm: a car pressed flat on a wall is the corner test's; the joint pushed it a second time and redrock's sideways slides stopped dead more often)
           pvA = [ax, az, bx, bz, nx2, nz2];
         } else pvA = null;
         const ex = bx - ax, ez = bz - az, l2 = ex * ex + ez * ez;
@@ -1216,15 +1252,13 @@ export class Game {
         // past the rail is pushed back however deep it went (it used to be ignored past 1.8 m: a fast or dropping car's tail went
         // through and wedged); a middle that crossed in this step is put back on the road side first
         const dc = (v.x - ax) * nx2 + (v.z - az) * nz2, dc0 = (x0 - ax) * nx2 + (z0 - az) * nz2, ac = ((v.x - ax) * ex + (v.z - az) * ez) / l2;
-        if (dc < 0.3 && dc0 >= 0.3 && ac > -0.02 && ac < 1.02) { const back = 0.3 - dc; v.x += nx2 * back; v.z += nz2 * back; v.corners(_c8); v.cornersIn(_ci8); const vn = v.vx * nx2 + v.vz * nz2; if (vn < 0) { v.vx -= vn * nx2 * 1.2; v.vz -= vn * nz2 * 1.2; } v.lastImpact = Math.max(v.lastImpact || 0, Math.abs(vn) * 0.5); }
+        if (dc < 0.3 && dc0 >= 0.3 && ac > -0.02 && ac < 1.02) { const back = 0.3 - dc; v.x += nx2 * back; v.z += nz2 * back; v.corners(_c8); v.cornersIn(_ci8); const vn = v.vx * nx2 + v.vz * nz2; if (vn < 0) { v.vx -= vn * nx2 * 1.2; v.vz -= vn * nz2 * 1.2; } v.hardHit(Math.abs(vn) * 0.5); }
         const deep = (v.x - ax) * nx2 + (v.z - az) * nz2 > 0 ? -6 : -1.8;
         for (let k = 0; k < 4; k++) {
           // [hitbox] the corner arc's nearest point to the rail: its centre less the radius along the rail's normal
           const px = _ci8[k * 2] - nx2 * rcK[k], pz = _ci8[k * 2 + 1] - nz2 * rcK[k], d = (px - ax) * nx2 + (pz - az) * nz2;
           if (d > 1.6 || d < deep) continue;
           const al = ((px - ax) * ex + (pz - az) * ez) / l2; if (al < -0.06 || al > 1.06) continue;
-          if (k >= 2 && d < wallDist) wallDist = d;
-          if (d < _wc[k]) _wc[k] = d;   // [score2] which part of the outline is at the wall (a WALL TAP is a corner-only contact)
           if (curb && !(v.curbBody && v.curbBody[k])) continue;   // [hitbox] a kerbstone: the body passes over it, the tires meet it (below); a lowered nose or tail meets it too
           if (d < 0) nT = v.touch(_T, nT, k, d, px, pz, nx2, nz2);   // [hitbox] gathered, resolved once per face below
         }
@@ -1240,7 +1274,7 @@ export class Game {
       { // [coll] swept guard: off the tarmac the ground under the car's middle cannot rise more than 0.9 m in one 4 ms step (a rock
         // face or cut the outline checks missed at speed, a gap in the height lookup): the step is undone and the car stopped there
         const W = this._sw || (this._sw = { x: v.x, z: v.z, y: 0, ok: false }); road.surface(v.x, v.z, v.hintS, _S);
-        if (W.ok && !_S.onRoad && _S.y - W.y > 0.9 && Math.hypot(v.x - W.x, v.z - W.z) < 2 && !(AIR && AIR.y > _S.y - 0.3)) { v.x = W.x; v.z = W.z; v.vx *= -0.15; v.vz *= -0.15; v.r *= 0.5; v.lastImpact = Math.max(v.lastImpact || 0, 2); }
+        if (W.ok && !_S.onRoad && _S.y - W.y > 0.9 && Math.hypot(v.x - W.x, v.z - W.z) < 2 && !(AIR && AIR.y > _S.y - 0.3)) { v.x = W.x; v.z = W.z; v.vx *= -0.15; v.vz *= -0.15; v.r *= 0.5; v.hardHit(2); }
         else { W.x = v.x; W.z = v.z; W.y = _S.y; W.ok = true; }
       }
       if (AIR) this.airPost(v, road, AIR, x0, z0);   // [isl4] faces of the crack are walls to a car below them; the edge lip
@@ -1261,7 +1295,7 @@ export class Game {
           if (this.skids && tar) { _v.set(this._wx[i], wy[i] + 0.012, this._wz[i]); _v2.set(v.normal[0], v.normal[1], v.normal[2]); this.skids.mark(i, _v, _v2, (this.model.dims.wheelWidth || 0.24) * 0.95, clamp(amt * 1.3 + 0.15, 0, 1), Math.atan2(v.vx, v.vz)); }
         } else if (this.skids) this.skids.lift(i);
       }
-      if (scoring) sc.update(H, v, { onRoad, impact: v.lastImpact, wallDist, wallC: _wc, active: true, s: v.s, lapLen: road.loop ? road.lapLength : 0, zone: this.scoreZone(v) });   // [prog] track position: points only on new ground
+      if (scoring) sc.update(H, v, { onRoad, contact: v.cl, active: true, s: v.s, lapLen: road.loop ? road.lapLength : 0, zone: this.scoreZone(v) });   // [prog] track position: points only on new ground
       // lift-off overrun pops
       if (!popped && !v.S.electric && !v.S.noPops && thr0 > 0.75 && inp.throttle < 0.15 && (v.S.eShift ? (v.vRpm || 0) / (v.S.eShift.redline || 7000) : v.rpm / v.S.redline) > 0.62 && Math.random() < 0.02) { popped = true; if (this.exhaust) this.exhaust.pop(0.4 + Math.random() * 0.5); this.audio.play('pop', { intensity: 0.7 }); }
     }
@@ -1271,6 +1305,7 @@ export class Game {
     else if (!(this.run && this.run.fall)) v.y = this._air && this._air.live ? this._air.y : damp(v.y ?? v.groundY, v.groundY ?? 0, 30, dt);   // [coll] (the fall sets its own height); [isl4] the vertical model's height on `air` maps
     if (this._air && this._air.live) this.airFrame(dt, v);
     // feedback
+    if (v.propJolt) { this.shake = Math.max(this.shake, v.propJolt); if (v.propJolt > 0.2 && this.remote && this.remote.haptic) this.remote.haptic(Math.round(30 + v.propJolt * 160)); v.propJolt = 0; }   // [pg2] a heavy tire stack hit (propphys.js _carHit): a short jolt
     if (impactMax > 0.5) { this.shake = Math.max(this.shake, clamp(impactMax / 6, 0.15, 1)); this.audio.play(impactMax > 3 ? 'crash' : 'scrape', { intensity: clamp(impactMax / 8, 0.1, 1), wall: (MAPS[this.mapId].road || {}).barrier, pos: { x: this._hitX ?? v.x, y: (v.y || 0) + 0.4, z: this._hitZ ?? v.z } }); this._hitX = this._hitZ = undefined; this._woke && navigator.vibrate && navigator.vibrate(impactMax > 3 ? 80 : 20); }
     { // [hx] the phone controller: a hit is one jolt sized by the impact (at most 4 a second unless a harder one comes); a wall
       // scrape is a grind (wl) and wheels on a kerb a patter (kb), both streamed with the dash below
@@ -1278,10 +1313,10 @@ export class Game {
       if (impactMax > 1.2 && (now - (this._hxT || 0) > 250 || impactMax > (this._hxI || 0) * 1.6)) { this._hxT = now; this._hxI = impactMax; this.remote.haptic(Math.round(clamp(30 + impactMax * 30, 30, 220))); }
       this._hxW = Math.max((this._hxW || 0) - dt * 4, clamp((impactMax - 0.4) / 2.6, 0, 1));
     }
-    for (const e of sc.events) { if (!this.run.free) this.hud.popup(e.text, e.kind); this.audio.play(e.kind === 'bank' || e.kind === 'bonus' ? 'bank' : e.kind === 'fail' ? 'fail' : 'combo', { intensity: clamp(sc.mult / 4, 0.25, 1) }); }
+    for (const e of sc.events) { if (!this.run.free) this.hud.popup(e.text, e.kind); if (e.kind !== 'info') this.audio.play(e.kind === 'bank' || e.kind === 'bonus' ? 'bank' : e.kind === 'fail' ? 'fail' : 'combo', { intensity: clamp(sc.mult / 4, 0.25, 1) }); }   // [tap] SCRAPE ('info') is silent
     sc.events.length = 0;
     this.level.onSoftHit = (k, broke) => this.audio.play('cone', { intensity: broke ? 0.75 : 0.22 + 0.3 * k, pos: { x: v.x, y: (v.y || 0) + 0.3, z: v.z } });
-    this.level.onPropHit = (kind, k, b) => { if (kind === 'stack' || kind === 'tire') this.audio.play('tirewall', { intensity: 0.15 + 0.5 * k, pos: { x: b.x, y: b.cy, z: b.z } }); };   // [props] a tire stack's rubbery thump (cones: the cone callback below; barriers: the car's impact thud)
+    this.level.onPropHit = (kind, k, b) => { if (kind === 'stack' || kind === 'tire') this.audio.play('tirewall', { intensity: kind === 'stack' ? 0.22 + 0.78 * k : 0.12 + 0.55 * k, pos: { x: b.x, y: b.cy, z: b.z } }); };   // [pg2] heavier for a stack; [props] a tire stack's rubbery thump (cones: the cone callback below; barriers: the car's impact thud)
     updateCones(this.level, dt, v, () => { this.audio.play('cone', { intensity: 0.7 }); });   // [score2] no CONE bonus popup: only named bonuses and multipliers pop up
     this.syncCar(dt);
     // exhaust + audio
@@ -1303,7 +1338,7 @@ export class Game {
     if (M.body) { M.body.rotation.x = -v.pitch; M.body.rotation.z = v.roll; }
     if (this.run && this.run.fall) syncFall(this);   // [coll] tumbling / sinking attitude
     for (let i = 0; i < 4; i++) { this.wheelAng[i] -= v.spin[i] * dt; if (M.wheels[i]) M.wheels[i].rotation.x = this.wheelAng[i]; }
-    if (M.steer) for (const s of M.steer) s.rotation.y = v.steer;
+    if (M.steer) for (const s of M.steer) s.rotation.y = this.garageOn && this._gSteer != null ? this._gSteer : v.steer;   // [modshop] on the turntable the garage's steer (and an angle kit's preview lock) wins
     const night = MAPS[this.mapId] && MAPS[this.mapId].night;
     M.setLights && M.setLights({ head: !!night, brake: clamp(v.brake * 2 + (v.handbrake > 0.5 ? 0.4 : 0), 0, 1), reverse: v.gear === -1 });
     for (const l of this.headL) l.intensity = night ? 900 : 0;

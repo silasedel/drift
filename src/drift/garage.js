@@ -43,7 +43,7 @@ const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 const FOCUS = {
   front: { a: 0.62, r: 3.6, y: 0.85, f: 0.72, s: 0, ly: 0.42, fov: 44 },
   rear: { a: Math.PI - 0.62, r: 3.9, y: 1.55, f: -0.68, s: 0, ly: 0.86, fov: 44 },
-  side: { a: Math.PI / 2 + 0.25, r: 4.9, y: 0.8, f: 0, s: 0, ly: 0.42, fov: 46 },
+  side: { a: Math.PI / 2 + 0.3, r: 5.9, y: 0.95, f: -0.05, s: 0, ly: 0.48, fov: 46 },
   wheel: { a: 1.05, r: 3.1, y: 0.72, f: 'wheel', s: 'wheel', ly: 0.32, fov: 40 },
   top: { a: 0.45, r: 3.4, y: 2.15, f: 0.42, s: 0, ly: 0.75, fov: 44 },
 };
@@ -572,6 +572,7 @@ export class Garage {
   }
   leave(g) {
     if (!this.on) return; this.on = false;
+    if (g.camera && g.camera.view && g.camera.view.enabled) g.camera.clearViewOffset(); if (g.cam) g.cam._vs = 0;   // [modshop] no lens shift on the road
     const r = g.renderer, pipe = r.pipe, A = ATMOS.uniforms, R = g.reflect, S = this.saved || {};
     if (this.car && this.car.parent === this.scene) { this.scene.remove(this.car); }
     if (g.model && g.model.root && g.model.root.parent !== g.scene) g.scene.add(g.model.root);
@@ -642,6 +643,14 @@ export class Garage {
 
   // slow orbit around the turntable at a crouching photographer's height; the lens widens to keep the whole car
   orbit(cam, dt, t, C, D = {}) {
+    this.orbitView(cam, dt, t, C, D);
+    // [modshop] a page with a panel over one side (the MOD SHOP's steps) asks for the car to sit in the free space: the lens
+    // is shifted (an off-center projection, so nothing about the camera's position or framing changes), easing in and out
+    const want = C.viewShift || 0; C._vs = damp(C._vs || 0, want, 5, dt);
+    if (Math.abs(C._vs) > 1e-4) { const w = 1000, hgt = w / (cam.aspect || 1.78); cam.setViewOffset(w, hgt, -C._vs * w, 0, w, hgt); }
+    else if (cam.view && cam.view.enabled) { C._vs = 0; cam.clearViewOffset(); }
+  }
+  orbitView(cam, dt, t, C, D = {}) {
     const hl = (D.length || 4.6) / 2, hw = (D.width || 1.9) / 2, hh = D.height || 1.3;
     // [modshop] the MOD SHOP frames the area a part changes (C.focus = 'front' | 'rear' | 'side' | 'wheel' | 'top'): the camera
     // eases there (and back to the orbit when it is cleared), looking at that spot of the car, the lens a little longer

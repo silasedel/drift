@@ -103,9 +103,17 @@ export function panelGeo(L = 1.74, h = 0.6, t = 0.13) {
   list.push(box(L + 0.02, 0.06, 0.11, 0, h + 0.22), new THREE.CylinderGeometry(0.065, 0.065, L + 0.02, 10).rotateZ(Math.PI / 2).translate(0, h + 0.27, 0));
   return mergeParts(list);
 }
-// the concrete railing: a square post with a chamfered top; two rails between posts
-export function cPostGeo(h = 1.0, w = 0.2) { return mergeParts([box(w, h, w, 0, h / 2), box(w - 0.05, 0.04, w - 0.05, 0, h + 0.02)]); }
-export function cRailGeo(L = 2.3) { return mergeParts([box(L, 0.13, 0.12, 0, 0.7), box(L, 0.1, 0.1, 0, 0.35)]); }
+// [karstv4] the concrete railing in the Chinese style (the post-and-two-bars version read as a ranch fence): a square post with
+// a moulded collar and a pyramid cap with a ball; between posts a bottom rail, vase balusters, a rounded hand rail
+export function cPostGeo(h = 0.82, w = 0.22) {
+  return mergeParts([box(w, h, w, 0, h / 2), box(w + 0.05, 0.05, w + 0.05, 0, h + 0.025), lathe([[w * 0.62, 0], [w * 0.5, 0.06], [0.001, 0.16]], 4, h + 0.05).rotateY(Math.PI / 4), lathe([[0.001, 0], [0.045, 0.02], [0.05, 0.06], [0.001, 0.1]], 8, h + 0.18)]);
+}
+export function cRailGeo(L = 2.3) {
+  const vase = [[0.045, 0], [0.065, 0.2], [0.032, 0.42], [0.05, 0.5]], list = [box(L, 0.1, 0.13, 0, 0.05), box(L, 0.08, 0.15, 0, 0.6)];
+  const n = Math.max(3, Math.round(L / 0.26)); for (let k = 0; k < n; k++) list.push(lathe(vase, 4, 0.1).rotateY(Math.PI / 4).translate(-L / 2 + (k + 0.5) * L / n, 0, 0));
+  list.push(new THREE.CylinderGeometry(0.06, 0.06, L, 8).rotateZ(Math.PI / 2).translate(0, 0.68, 0));
+  return mergeParts(list);
+}
 // a stone lantern (shi deng): plinth, octagonal shaft, a firebox with its four windows, a hipped roof, the bud finial
 export function lanternGeo() {
   const list = [box(0.62, 0.18, 0.62, 0, 0.09), box(0.5, 0.1, 0.5, 0, 0.23), new THREE.CylinderGeometry(0.15, 0.17, 1.1, 8).translate(0, 0.83, 0), box(0.46, 0.08, 0.46, 0, 1.42)];
@@ -134,8 +142,13 @@ export function railRun(tr, road, s0, s1, sd, a, yAt, { step = 2.0, kind = 'ston
   }
   return out;
 }
-export function instanced(level, geo, mat, mats, name, cast = true) {
+export function instanced(level, geo, mat, mats, name, cast = true, far = 0) {
   if (!mats.length) return null;
   const im = new THREE.InstancedMesh(geo, mat, mats.length); mats.forEach((m, i) => im.setMatrixAt(i, m));
-  im.castShadow = cast; im.receiveShadow = true; im.name = name; im.computeBoundingSphere(); level.root.add(im); return im;
+  im.castShadow = cast; im.receiveShadow = true; im.name = name; im.computeBoundingSphere(); level.root.add(im);
+  if (far) {   // [karstv4] a chunk of small parts (balusters, posts) is not drawn past `far` m: they are sub-pixel there
+    const c = im.boundingSphere.center.clone(), r = im.boundingSphere.radius, f2 = (far + r) ** 2; let acc = 1;
+    level.updaters.push((dt, t, cam) => { if (!cam || (acc += dt || 0.016) < 0.25) return; acc = 0; im.visible = cam.position.distanceToSquared(c) < f2; });
+  }
+  return im;
 }

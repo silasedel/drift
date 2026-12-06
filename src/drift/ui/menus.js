@@ -853,6 +853,7 @@ export class Menus {
         cards.push(card);
       }
     }
+    this._gridCards = cards;   // [preload] warmPick: the hovered card's neighbors in the order shown
     const pick = (c) => {
       // [career] a car you do not own goes onto the turntable to look at, with BUY as the garage's primary action
       const sel = () => { try { const pr = g.selectCar(c.id); if (pr && pr.catch) pr.catch((err) => console.warn(err)); } catch (err) { console.warn(err); } };
@@ -882,14 +883,20 @@ export class Menus {
   }
   // [uiv2] garage speed: a car card the player rests on (focus or hover, 180 ms) starts loading that car for the garage
   // (GLB, textures, programs for the garage's lights), so a pick from ALL CARS is usually ready by the time it is clicked
+  // [preload] and the cards either side of it (in the order shown, the class tab applied) are warmed after it, so moving
+  // along the row is ready too; the warm set is the shown car + these three (carmodel.js WARM_KEEP bounds the GPU memory)
   warmPick(id) {
     clearTimeout(this._warmPickT);
     this._warmPickT = setTimeout(() => {
       const g = this.g; if (this.view !== 'cargrid' || !g.garageOn || !g.mCar || !g.mCar.preloadCar) return;
       if (this._warmPickBusy) { this._warmPickNext = id; return; }   // one at a time, then only the latest
-      this._warmPickBusy = true; const ctx = g.warmCtx(); ctx.sceneKey = 'garage';
-      Promise.resolve(g.mCar.preloadCar(id, ctx)).catch(() => {}).then(() => {
-        this._warmPickBusy = false; try { g.warmCars(); } catch (e) { /* */ }   // re-centre the warm window: frees the least recently used beyond WARM_KEEP
+      this._warmPickBusy = true; const ctx = g.warmCtx(); ctx.sceneKey = 'garage'; ctx.stop = () => this.view !== 'cargrid' || !g.garageOn;
+      const vis = (this._gridCards || []).filter((c) => c.isConnected && c.style.display !== 'none').map((c) => c._car.id), i = vis.indexOf(id);
+      const ids = i < 0 ? [id] : [id, vis[i + 1], vis[i - 1]].filter(Boolean);
+      const run = g.mCar.preloadSet ? g.mCar.preloadSet(ids, ctx, [...ids, g.modelId]) : g.mCar.preloadCar(id, ctx);
+      Promise.resolve(run).catch(() => {}).then(() => {
+        this._warmPickBusy = false;
+        if (!g.mCar.preloadSet) { try { g.warmCars(); } catch (e) { /* */ } }   // re-centre the warm window: frees the least recently used beyond WARM_KEEP
         const nx = this._warmPickNext; this._warmPickNext = null; if (nx && nx !== id) this.warmPick(nx);
       });
     }, 180);
@@ -961,7 +968,8 @@ export class Menus {
       { const th = c.querySelector('.mp-thumb'); artBg(th, `load_${m.id}.jpg`).then((ok) => { if (!ok && m.like) artBg(th, `load_${m.like}.jpg`); }); }   // [lead] new maps borrow art until theirs exists
       c.dataset.nav = '';
       if (m === sel) c.dataset.autofocus = '';
-      c._onFocus = () => { sel = m; row.querySelectorAll('.mp-card').forEach((x) => x.classList.toggle('sel', x === c)); showExplain(m); };
+      c._onFocus = () => { sel = m; row.querySelectorAll('.mp-card').forEach((x) => x.classList.toggle('sel', x === c)); showExplain(m); g.prefetch && g.prefetch.hintMap(m.id); };   // [preload] its files download in the background
+      c.addEventListener('pointerenter', () => { g.prefetch && g.prefetch.hintMap(m.id); });   // [preload]
       c.onclick = (e) => {
         e.stopPropagation();
         this.setFocus(c, true, true); this.sfx('uiSelect'); this.launch(m.id);   // [lead] one click (card or its PLAY button) drives

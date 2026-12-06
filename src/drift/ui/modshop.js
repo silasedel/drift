@@ -10,6 +10,7 @@ import { h, esc } from './pedals.js';
 import { MI } from './modicons.js';
 import { GROUPS, ROWS, TIER_NAMES, rowOptions, rowCurrent, withOption, perfIndex, perfClass } from '../modtiers.js';
 import { PART, PROGRESSION_ON, LEVEL_NAMES, REP_LEVELS } from '../career.js';
+import { visualSig } from '../carmods.js';
 
 /** the REP chip (level, bar, REP to the next level), for the garage and shop heads; null with progression off */
 export function repChip(M, parent) {
@@ -59,14 +60,18 @@ export function modShopPage(M, { statsCard, figsFor, tunePage, paintShopPage }) 
     const angle = cand && PART[cand.angle];
     g.previewSteer = angle ? -(angle.fx.lock || 48) * Math.PI / 180 * 0.92 : null;
   };
+  let sig0 = '';
   const preview = (opt) => {
     const c0 = inst(), f0 = now();
-    if (!opt || !row) { stats.show(f0); showPI(f0); cue(null); try { g.dress(g.model, car); } catch (e) { /* */ } return; }
+    if (!opt || !row) { stats.show(f0); showPI(f0); cue(null); try { g.dress(g.model, car); sig0 = visualSig(g.model); } catch (e) { /* */ } seen(null); return; }
     const c1 = withOption(row, c0, opt), f1 = figsFor(g, car, c1);
     stats.show(f0, f1); showPI(f0, f1);
     try { if (g.model && g.modelId === id) g.dress(g.model, car, c1); } catch (e) { /* */ }
     cue(c1); frame(ROWS[row].cam);
+    // [modshop] a step that changes nothing you can see on this car says so (it still does what it does)
+    seen(!opt.stock && !g.previewSteer && g.model && visualSig(g.model) === sig0 ? opt : null);
   };
+  const seen = (opt) => { for (const el of optsEl.querySelectorAll('.ms-opt')) el.classList.toggle('novis', !!opt && el.dataset.opt === opt.id); const nv = optsEl.querySelector('.ms-novis'); if (nv) nv.remove(); if (opt) h('div', 'ms-novis', optsEl, 'No visible change on this car'); };
 
   // ---- the rows (left) and the steps of the chosen row (right)
   const rowEls = {};
@@ -135,7 +140,10 @@ export function modShopPage(M, { statsCard, figsFor, tunePage, paintShopPage }) 
   };
   M.pageKey = (dx, dy, force) => { if (!force) return false; const i = groups.indexOf(tab); setTab(groups[(i + dx + groups.length) % groups.length]); M.sfx('ui'); return true; };
   M.pageAlt = null; M.pageTune = () => M.push(() => tunePage(M));
-  M._leave = () => { clearTimeout(camT); g.cam.focus = null; g.previewSteer = null; try { g.dress(g.model, car); } catch (e) { /* */ } };
+  // [modshop] the car centered in the free space between the rows and the panel (desktop; a narrow screen keeps it centered)
+  const shift = () => { const a = left.getBoundingClientRect(), b2 = right.getBoundingClientRect(); g.cam.viewShift = innerWidth > 900 && b2.left > a.right ? ((a.right + b2.left) / 2 - innerWidth / 2) / innerWidth : 0; };
+  requestAnimationFrame(shift); addEventListener('resize', shift);
+  M._leave = () => { removeEventListener('resize', shift); g.cam.viewShift = 0; clearTimeout(camT); g.cam.focus = null; g.previewSteer = null; try { g.dress(g.model, car); } catch (e) { /* */ } };
   if (!groups.length) { h('div', 'sh-none', optsEl, 'This is a race car, built to its rules: nothing to fit. Paint it in the paint shop.'); showPI(now()); return; }
   setTab(tab);
   const first = rowEls[row]; if (first) first.dataset.autofocus = '';
