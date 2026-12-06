@@ -43,29 +43,40 @@ export function outbackAvoid(level, x, z) {
   return dd < 380;
 }
 
-// [gum] The eucalypts (tools/env/scripts/bl_gum_trees2.py, textures build_gum_tex.py from the owner's two ChatGPT images) in
-// place of the old painted-card gums (gum_a-c, gum_dead). Six forms at their real size (young 11 m, mature 21 m, tall emergent
-// 32 m, twin-trunk 20 m, leaning 18 m, dead stag 18 m), each with a mid LOD (gum2_*_mid: no twigs, fewer sides, about half the
-// sprays at 1.4x) between the full mesh (within nearMesh m) and the baked impostor. Same stands and the same random draws as
+// [koora-gum] The gum woodland from the user's ghost gum model (2015 download) and the user's own ChatGPT gum atlas
+// (tools/env/scripts/build_ghostgum_tex.py, bl_ghost_gum.py; public/drift/props/ggum_*, ggbb_*, textures in ggumtex/), in place of
+// the procedural gum2_* forms. Three gums from the one model (ggum_a; ggum_b mirrored, sparser and taller; ggum_c broad and
+// heavy), each with a mid and a far LOD and the baked impostor beyond, plus a dead stag (ggum_stag); every tree scaled, turned,
+// leaned and tinted on its own (leafVar: a hue per tree from its position, no random draw). Out of reach of every road (110 m+)
+// a share of the far woodland are the atlas' three river red gums as billboards (farSwap). Same stands, same random draws as
 // before (the old names map onto the new mixes), so every other prop on the map stays where it was. Spread into NATURE.outback.
+const H3 = (x, z, k) => { const v = Math.sin(x * 12.9898 + z * 78.233 + k * 37.719) * 43758.5453; return v - Math.floor(v); };
+const N_TINT = { ggum_a: [0.96, 1.0, 1.0], ggum_b: [0.95, 1.0, 1.02], ggum_c: [0.98, 1.0, 0.97], ggbb_a: [1.02, 1.02, 0.98], ggbb_b: [1.02, 1.02, 0.98], ggbb_c: [1.02, 1.02, 0.98] };
+// per-tree foliage: blue-grey, sage and olive-gold gums side by side (multiplies the leaf texture; about the same mean)
+const HUES = [[0.9, 0.99, 1.1], [0.98, 1.02, 1.0], [1.06, 1.03, 0.86], [0.94, 1.0, 1.04], [1.02, 0.98, 0.9], [0.88, 0.96, 1.0]];
+const leafVar = (x, z, name) => { const t = N_TINT[name] || [1, 1, 1], h = HUES[Math.floor(H3(x, z, 1) * HUES.length)], v = 0.88 + H3(x, z, 2) * 0.22; return [t[0] * h[0] * v, t[1] * h[1] * v, t[2] * h[2] * v]; };
 export function gumNature(base) {
-  // [gum] v2: a mature forest (the key art: big gums framing the track) - mostly mature and tall gums, broad twin / leaning ones in
-  // the hollows, young regrowth only as an understorey share; no tree of a mature form below 70 % of its size (same draws)
-  const ts = base.treeScale, MAX = { gum2_tall: 1.12, gum2_mature: 1.45, gum2_twin: 1.4, gum2_lean: 1.3, gum2_stag: 1.3, gum2_young: 1.6 };
-  const MIN = { gum2_tall: 0.72, gum2_mature: 0.7, gum2_twin: 0.7, gum2_lean: 0.7, gum2_stag: 0.6 };
+  // ages: the model is a 14 m tree; young ones at 0.6 (8 m) to old ones at 1.6 (22 m tall, 22 m across); the broad form a little less
+  const ts = base.treeScale, MAX = { ggum_a: 1.6, ggum_b: 1.5, ggum_c: 1.4, ggum_stag: 1.35 };
+  const MIN = { ggum_a: 0.6, ggum_b: 0.62, ggum_c: 0.78, ggum_stag: 0.65 };
   return {
-    stands: [[-0.25, [['gum2_twin', 1.4], ['gum2_lean', 1.0], ['gum2_mature', 1.2], ['gum2_tall', 0.5]]],      // broad, spreading gums low down and in the hollows
-      [0.3, [['gum2_mature', 2.4], ['gum2_tall', 1.4], ['gum2_twin', 0.8], ['gum2_lean', 0.6], ['gum2_young', 0.6]]],
-      [9, [['gum2_mature', 1.8], ['gum2_young', 1.0], ['gum2_tall', 0.6]]]],                                       // the upper slopes: some regrowth
-    spacing: { gum2_young: 2.4, gum2_mature: 3.8, gum2_tall: 5.0, gum2_twin: 4.6, gum2_lean: 3.8, gum2_stag: 3.0 },
-    leafTint: { gum2_young: [0.99, 1.05, 1.08], gum2_mature: [0.97, 1.04, 1.08], gum2_tall: [0.95, 1.03, 1.08], gum2_twin: [0.97, 1.04, 1.07], gum2_lean: [0.98, 1.04, 1.07] },   // the atlas is blue-grey-green already; the late sun warms it
-    stag: { name: 'gum2_stag', rate: 0.035 },                                                                     // half as many dead stags
-    treeScale: (r, name) => Math.max(MIN[name] || 0, Math.min(ts(r, name), MAX[name] || 1.5)),                    // same draws
-    trunkR: { gum2_young: 0.18, gum2_mature: 0.46, gum2_tall: 0.65, gum2_twin: 0.52, gum2_lean: 0.41, gum2_stag: 0.34 },   // trunk radius at bumper height (gum2_report.json trunkR: the colliders)
+    stands: [[-0.25, [['ggum_c', 1.6], ['ggum_a', 1.2], ['ggum_b', 0.7]]],                        // broad, heavy gums low down and in the hollows
+      [0.3, [['ggum_a', 2.2], ['ggum_b', 1.8], ['ggum_c', 1.0]]],
+      [9, [['ggum_b', 2.0], ['ggum_a', 1.4], ['ggum_c', 0.5]]]],                                  // the upper slopes: taller, sparser
+    // open canopy: crowns 13-17 m across at scale 1; a gum of another form keeps (r1 + r2) clear, one of its own form 0.55 of that
+    spacing: { ggum_a: 5.6, ggum_b: 5.2, ggum_c: 6.6, ggum_stag: 4.0, ggbb_a: 5.0, ggbb_b: 5.4, ggbb_c: 4.6 },
+    leafTint: N_TINT,
+    leafVar,
+    stag: { name: 'ggum_stag', rate: 0.05 },                                                      // one dead stag in 20
+    farSwap: { minCr: 110, rate: 0.4, names: ['ggbb_a', 'ggbb_b', 'ggbb_c'], hash: H3 },          // 40 % of the far woodland as atlas billboards
+    treeScale: (r, name) => Math.max(MIN[name] || 0, Math.min(ts(r, name) * 1.15, MAX[name] || 1.5)),    // same draws, x1.15: the model is a young tree
+    trunkR: { ggum_a: 0.55, ggum_b: 0.52, ggum_c: 0.64, ggum_stag: 0.56, ggbb_a: 0.4, ggbb_b: 0.4, ggbb_c: 0.35 },   // trunk radius at bumper height (ggum_report.json; the colliders, x the tree's scale)
     midLod: '_mid', nearMesh: 45, heavyAt: 1e9, farLod: '_far', farMesh: 380, leafTransl: 0.35,   // [koora2] leafTransl: the backlit foliage masses glowed cream-white at 0.8
-      // [koora2] far meshes to 380 m x lodK (266 m on medium), impostors beyond                                                                   // the mid LOD carries the range, not the heavy-tree cut
+      // [koora2] far meshes to 380 m x lodK (266 m on medium), impostors beyond
   };
 }
+// [koora-gum] the woodland floor props' fit to each form: the bark pile's ring (ggum_barkpile fits ggum_a's foot at scale 1)
+const FOOT = { ggum_a: 1.0, ggum_b: 0.97, ggum_c: 1.2, ggum_stag: 1.06 };
 
 export async function dressOutback(level, A, put, at, rng, ctx = {}) {
   const tr = level.track, T = level.terrain, top = (s) => outbackTop(s, tr) > 0.02, clearance = ctx.clearance || (() => Infinity), railOff = ctx.railOff ?? 6;
@@ -114,10 +125,10 @@ export async function dressOutback(level, A, put, at, rng, ctx = {}) {
       const t = sd * (tr.val('rw', s) + ro(s) + 3 + rng.next() * 6), p = at(s, t);
       if (clearance(p.x, p.z, 30) < ro(s) + 2.6) continue;
       T.normal(p.x, p.z, n, 3); if (n.y < 0.6) continue;
-      const u = rng.next(), name = u < 0.42 ? 'gum2_mature' : u < 0.68 ? 'gum2_tall' : u < 0.84 ? 'gum2_twin' : 'gum2_young', sc = 0.72 + rng.next() * 0.4;   // [gum] v2: big gums frame the top (same draws; were gum_a / gum_c)
+      const u = rng.next(), name = u < 0.42 ? 'ggum_a' : u < 0.68 ? 'ggum_b' : u < 0.84 ? 'ggum_c' : 'ggum_a', sc = 0.72 + rng.next() * 0.4;   // [koora-gum] the ghost gums;   // [gum] v2: big gums frame the top (same draws; were gum_a / gum_c)
       const yaw = rng.next() * 6.283, tv = 0.85 + rng.next() * 0.25, sy = 0.9 + rng.next() * 0.2;   // the same draws in the same order
       // [gum] through the forest's own hand-over (full mesh, mid LOD, impostor; wind and fades), else as a plain prop
-      if (level.natPlant ? await level.natPlant({ name, ss: s, x: p.x, z: p.z, yaw, sc, tv, sy, clear: ro(s) + 2.5 })
+      if (level.natPlant ? await level.natPlant({ name, ss: s, x: p.x, z: p.z, yaw, sc, tv, sy, clear: ro(s) + 2.5, lv: leafVar(p.x, p.z, name) })
         : await put(name, s, p.x, p.z, yaw, sc, { sink: 0.25 * sc, tint: tv, sy, range: 1e7, back: 1e7, dist: [0, 340], clear: ro(s) + 2.5, maxInst: 400 })) { out.topTrees++; topRecs.push({ name, ss: s, x: p.x, y: T.height(p.x, p.z), z: p.z, yaw, sc, sy, rot: null }); }
     }
   }
@@ -140,6 +151,32 @@ export async function dressOutback(level, A, put, at, rng, ctx = {}) {
       const x = ox + rr() * sx, z = oz + rr() * sz, cl = clearance(x, z, 60); if (cl < railOff + 14) continue; T.normal(x, z, n, 4); if (n.y < 0.85) continue;
       const sc = 0.8 + rr() * 0.6;
       if (await put(rr() < 0.5 ? 'koora_deadoak' : 'koora_deadlocust', sOf(x, z), x, z, rr() * 6.283, sc, { sink: 0.2 * sc, rgb: [0.86, 0.84, 0.82], tint: 0.9 + rr() * 0.25, range: 1e7, back: 1e7, dist: [0, 700], maxInst: 60, clear: railOff + 14, rot: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), (rr() - 0.5) * 0.12) })) out.deadTrees++;
+    }
+  }
+  // ---- [koora-gum] the woodland floor under the gums (bl_ghost_gum.py): a disc of leaf litter, shed bark and twigs round each
+  // gum's foot (laid on the ground's own slope, never reaching the barrier line), bark ribbons lying and leaning at the trunk,
+  // and fallen limbs between the trees out past the colliders' reach (nothing here the car can hit). Their own random sequence.
+  {
+    let sd = 7411; const rr = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+    const up = new THREE.Vector3(0, 1, 0), qa = new THREE.Quaternion(), qb = new THREE.Quaternion();
+    const lie = () => qa.setFromUnitVectors(up, n).multiply(qb.setFromAxisAngle(up, rr() * 6.283)).clone();   // up = the ground's normal, any yaw
+    const fxL = { fade: [-2, -1, 120, 165] }, fxP = { fade: [-2, -1, 60, 85] }, fxF = { fade: [-2, -1, 150, 200] };
+    out.litter = 0; out.barkPiles = 0; out.limbs = 0;
+    const trees = [...(level.natTrees || []), ...topRecs.map((r) => ({ ...r, cr: clearance(r.x, r.z, 60) }))];
+    for (const r of trees) {
+      if (!FOOT[r.name] || r.cr > 260) continue;
+      const k = FOOT[r.name] * r.sc, y = T.height(r.x, r.z), edge = r.cr - (ro(r.ss) || railOff) - 0.6;   // edge: metres from the trunk to the barrier line
+      T.normal(r.x, r.z, n, 2.5);
+      if (n.y > 0.72) {
+        const R = Math.min((2.5 + rr() * 1.2) * k, edge);
+        if (R > 1.4 && await put('ggum_litter', r.ss, r.x, r.z, 0, R, { y, sink: -0.03, rot: lie(), tint: 0.82 + rr() * 0.3, range: 1e7, back: 1e7, dist: [0, 170], cast: false, fx: fxL, clear: 0, maxInst: 5000 })) out.litter++;
+      }
+      T.normal(r.x, r.z, n, 1.2);
+      if (n.y > 0.7 && rr() < 0.8 && edge > 1.5 * k && await put('ggum_barkpile', r.ss, r.x, r.z, 0, k, { y, sink: 0.01, rot: lie(), tint: 0.85 + rr() * 0.25, range: 1e7, back: 1e7, dist: [0, 90], cast: false, fx: fxP, clear: 0, maxInst: 3000 })) out.barkPiles++;
+      if (r.cr < railOff + 16 || rr() > 0.3) continue;   // a fallen limb by about one gum in three, out past the trunk colliders
+      const a = rr() * 6.283, d = (3 + rr() * 6) * k, x = r.x + Math.cos(a) * d, z = r.z + Math.sin(a) * d;
+      T.normal(x, z, n, 3); if (n.y < 0.86) continue;
+      if (await put('ggum_limb', sOf(x, z), x, z, 0, (0.7 + rr() * 0.6) * Math.min(1.25, r.sc), { sink: 0.02, rot: lie(), tint: 0.85 + rr() * 0.25, range: 1e7, back: 1e7, dist: [0, 200], cast: true, fx: fxF, clear: railOff + 14, maxInst: 2000 })) out.limbs++;
     }
   }
   // ---- spinifex: low hummocks of spiky grass in loose colonies on the open, stony ground near the track (the generic grass
@@ -189,7 +226,7 @@ export async function dressOutback(level, A, put, at, rng, ctx = {}) {
 async function koalas(level, A, topRecs, camps, clearance) {
   const tr = level.track;
   let sd = 2741; const rnd = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);   // own sequence: the map's rng is left alone
-  const ok = (r) => /gum2_(mature|twin|lean|tall)/.test(r.name) && A.propInfo(r.name) && A.propInfo(r.name).trunk;
+  const ok = (r) => /^ggum_[abc]$/.test(r.name) && A.propInfo(r.name) && A.propInfo(r.name).trunk;
   const pool = [...topRecs.filter(ok).map((r) => ({ ...r, cr: 12 })), ...(level.natTrees || []).filter((r) => ok(r) && r.cr > 11 && r.cr < 32 && r.sc > 0.7)];
   pool.sort((a, b) => a.ss - b.ss);
   const L = tr.lapLength || tr.length, picked = [];
