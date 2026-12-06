@@ -277,7 +277,7 @@ try {
         const gaps = P.gaps.filter(([x]) => x > t && x < t + 5000).map(([, d]) => d);
         return { state: g.state, worst: Math.round(Math.max(0, ...gaps)), long: gaps.filter((d) => d > 50).length, progs: g.renderer.gl.info.programs.length - pr0, nm: P.progs.filter(([x]) => x > t).map((x) => x[3]).filter(Boolean).join('|').slice(0, 160) };
       });
-      log('map_' + id, { load: r.load, ...d, results: res, warmPasses: await p.evaluate(() => window.__game._wpN ?? null) });
+      log('map_' + id, { load: r.load, ...d, results: res, warmPasses: await p.evaluate(() => window.__game._wpN ?? null), drawAllMs: await p.evaluate(() => window.__game._drawAllMs ?? null) });
       if (A.prof) log('prof_' + id, await p.evaluate(() => Object.entries(window.__prof || {}).sort((a, b) => b[1][0] - a[1][0]).slice(0, 10).map(([k, [mx, tot]]) => `${k} max ${Math.round(mx)} tot ${Math.round(tot)}`)));
       // --audit: texture units of every program built so far (MAX_TEXTURE_IMAGE_UNITS), and how the lamp-pool patch's
       // pre-compile estimate (dress_kit.js samplerEstimate) compares with what the compiled programs really use
