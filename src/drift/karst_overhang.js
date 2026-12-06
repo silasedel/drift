@@ -133,14 +133,28 @@ export function karstGallery(level, G, mat, matIn = mat) {
     return [[rw + 9, -0.6, 0.4], [rw + 1.25 + Math.abs(nz(s, 1, 0.2)), -0.6, 0.3], [rw + 1.25 + Math.abs(nz(s, 2, 0.5)) + Math.abs(nb(s, 2, 0.4)), 2.6, 0.22], [rw + 0.9 + Math.abs(nz(s, 3, 0.6)), 4.8, 0.18],
       [rw * 0.35 + nb(s, 4, 0.6), Math.max(5.6, 6.2 + nz(s, 4, 0.6) + nb(s, 4, 0.4)), 0.16], [-rw * 0.3 + nb(s, 5, 0.6), Math.max(5.6, 6.2 + nz(s, 5, 0.6) + nb(s, 5, 0.4)), 0.18], [-(rw + 0.62) - Math.abs(nz(s, 6, 0.15)), Math.max(5.2, 5.5 + nz(s, 6, 0.3)), 0.3],
       [-(rw + 0.62) - Math.abs(nz(s, 7, 0.1)), arch(s), 0.4], [-(rw + 1.5), arch(s) + 0.05, 0.5], [-(rw + 1.5), 7.2, 0.5], [rw + 9, 7.2, 0.4]]; }, 0.5);
-  // the outside: the lintels' faces, the cliff face over the windows (leaning back, blocky), the bluff top, back into the rock
-  const face = (s, e) => { const rw = rwAt(s);
-    return [[-(rw + 1.5), arch(s) + 0.05, 0.6], [-(rw + 2.3) + nz(s, 8, 0.25), arch(s) + nz(s, 8, 0.15), 0.7], [-(rw + 2.8) + nz(s, 9, 0.5) + nb(s, 9, 0.8), 8 + nz(s, 9, 0.6), 0.95], [-(rw + 2.5) + nb(s, 10, 1.3), 14, 1],
-      [-(rw + 1.9) + nb(s, 11, 1.5), 19 + nz(s, 11, 1.2), 1], [-(rw * 0.5) + nb(s, 12, 1.6), 21 + e + nz(s, 12, 1.2), 0.95], [rw + 3 + nb(s, 13, 1.2), 19 + nz(s, 13, 1.0), 0.9], [rw + 8.5, 23, 0.6], [rw + 9, 7.2, 0.4], [-(rw + 1.5), 7.2, 0.5]]; };   // (its top dives into the bluff behind: the terrain stands 26 m up 8 m in)
-  sweep(geoOut, S0, S1, (s) => face(s, 0), 0.5);
-  // the brows over the portals: the cliff face runs on past each end and folds back into the slope over 12 m
-  for (const [a, b, d] of [[S0 - 12, S0, -1], [S1, S1 + 12, 1]]) sweep(geoOut, a, b, (s) => { const k = d < 0 ? (S0 - s) / 12 : (s - S1) / 12, g = 1 - 0.85 * k, sec = face(d < 0 ? S0 : S1, 0).slice(2, 7);
-    const cw = rwAt(s) + 9, cy = 22; return sec.map(([w, y, ao], i) => [cw + (w - cw) * g + nz(s, 40 + i, 0.7), Math.max(6.2 + Math.abs(nz(s, 60 + i, 1.0)), cy + (y - cy) * g + nz(s, 50 + i, 0.8)), ao]).concat([[cw, 6.4 + 12 * k, 0.5]]); }, 0.5, d < 0 ? [true, false] : [false, true]);
+  // the outside ([karstv8] it read as a slab stuck on the cliff: a flat face with a straight top and square ends): one cliff
+  // from the lintels to ~40 m, leaning back and buckled in broad buttresses and gullies, its top running on into the bluff
+  // behind (the terrain stands 44 m up 8 m in and passes out through it along a ragged line, so there is no top edge)
+  const bt = (s) => nb(s, 70, 1) * 1.6 + nz(s, 71, 0.6);   // buttresses and gullies down the face, a few metres apart along it
+  const face = (s) => { const rw = rwAt(s), b = bt(s);
+    return [[-(rw + 1.5), arch(s) + 0.05, 0.75], [-(rw + 2.3) + nz(s, 8, 0.3), arch(s) + nz(s, 8, 0.15), 0.95], [-(rw + 2.8) + nz(s, 9, 0.5) + b * 0.5, 7 + Math.abs(nb(s, 9, 2.2)) + nz(s, 9, 0.6), 1],   // (the lintels' faces: no damp, mossy band along them)
+      [-(rw + 2.7) + nb(s, 10, 1.0) + b, 13 + nz(s, 10, 0.8), 0.95], [-(rw + 2.2) + nb(s, 11, 1.2) + b, 19 + nz(s, 11, 1.0), 1], [-(rw + 1.2) + nb(s, 12, 1.3) + b, 25 + nz(s, 12, 1.2), 1],
+      [nb(s, 13, 1.4) + b, 31 + nz(s, 13, 1.4), 1], [rw + 2.5 + nb(s, 14, 1.4) + b * 0.6, 36 + nz(s, 14, 1.4), 0.95], [rw + 8, 40, 0.8], [rw + 12, 38, 0.6], [rw + 12, 7.2, 0.4], [-(rw + 1.5), 7.2, 0.5]]; };
+  sweep(geoOut, S0, S1, (s) => face(s), 0.5, [false, false]);
+  // the brows: the cliff face runs on past each portal for 24 m and folds back into the bluff there (which stands 30 m on past
+  // the portals), its foot first, each point at its own ragged pace; the face itself has no end caps (the brows carry it on)
+  for (const [a, b, d] of [[S0 - 24, S0, -1], [S1, S1 + 24, 1]]) sweep(geoOut, a, b, (s) => { const k = d < 0 ? (S0 - s) / 24 : (s - S1) / 24, sec = face(s).slice(2, 9), n = sec.length;
+    const cw = rwAt(s) + 10, cy = 32; return sec.map(([w, y, ao], i) => { const kk = Math.max(0, Math.min(1, k * (1.6 - 1.0 * i / (n - 1)) + nz(s, 80 + i, 0.25) * k)), gi = 1 - 0.9 * kk;   // (ragged: each point folds back at its own pace)
+      return [cw + (w - cw) * gi + (nz(s, 40 + i, 0.6) + nb(s, 90 + i, 1.4)) * Math.min(1, k * 4), Math.max(6.2 + Math.abs(nz(s, 60 + i, 1.0)), cy + (y - cy) * gi + (nz(s, 50 + i, 0.7) + nb(s, 95 + i, 1.2)) * Math.min(1, k * 4)), ao]; }).concat([[cw + 2, 6.4 + 34 * Math.pow(k, 0.7), 0.5]]); }, 0.5, d < 0 ? [true, false] : [false, true]);   // (its underside climbs steeply away from the road: no flat roof out past the portal)
+  // what grows on it: figs, shrubs and ferns on the face's ledges, ferns hanging from the window sills (clingPlants items)
+  const plants = [], out = (s) => { const h = tr.heading(s); return Math.atan2(-sg * Math.sin(h), sg * Math.cos(h)); };   // the bearing out over the valley
+  for (let s = S0 - 10; s <= S1 + 10; s += 1.6) { const u = fbm2(s * 0.9, 17, 2), v = fbm2(s * 0.7, 29, 2); if (u < 0.45) continue;
+    const sec = face(Math.min(S1, Math.max(S0, s))), j = 2 + Math.floor(v * 5), A = sec[j], B = sec[j + 1], f = fbm2(s * 1.3, 41, 2), w = A[0] + (B[0] - A[0]) * f, y = A[1] + (B[1] - A[1]) * f;
+    if (s < S0 || s > S1) { if (y < 12) continue; }   // (past the portals only high up: the brows fold back there)
+    const p = at(s, w - 0.15, y - 0.2), kind = u > 0.75 ? 4 : u > 0.6 ? 0 : 1;
+    plants.push([p[0], p[1], p[2], out(s), kind, kind === 4 ? 0.22 + v * 0.16 : kind === 0 ? 1.1 + v * 1.2 : 1.4 + v * 1.4, kind === 1 ? 1.2 + f * 0.8 : 0.35 + f * 0.4]); }
+  for (const [a, b] of wins) for (let s = a + 0.4; s < b - 0.4; s += 1.1) { if (fbm2(s * 2.1, 9, 2) < 0.4) continue; const p = at(s, -(rwAt(s) + 2.2), sill(s) - 0.05); plants.push([p[0], p[1], p[2], out(s), 1, 0.9 + fbm2(s, 3, 2) * 0.8, 1.9 + fbm2(s, 5, 2) * 0.5]); }
   // the sill wall under the windows (and down into the cliff)
   sweep(geoOut, S0, S1, (s) => { const rw = rwAt(s);
     return [[-(rw + 0.62), -0.4, 0.5], [-(rw + 0.62) - Math.abs(nz(s, 20, 0.08)), sill(s) + nz(s, 21, 0.06), 0.6], [-(rw + 2.3) + nz(s, 22, 0.25), sill(s) - 0.1 + nz(s, 22, 0.12), 0.75], [-(rw + 2.8) + nz(s, 23, 0.3), -2, 0.9], [-(rw + 3.4) + nz(s, 24, 0.5), -8, 0.8], [-(rw + 0.9), -8, 0.5]]; }, 0.5);
@@ -155,5 +169,5 @@ export function karstGallery(level, G, mat, matIn = mat) {
   let ncol = 0; for (let s = S0 - 1; s <= S1 + 1; s += 1) { const p = at(s, rwAt(s) + 2.25, 0); level.solids.push({ x: p[0], z: p[2], r: 1.0, rigid: true }); ncol++; }
   const x0 = tr.x((S0 + S1) / 2), z0 = tr.z((S0 + S1) / 2), R2 = ((S1 - S0) / 2 + 24) ** 2, pr = { x: 0, z: 0 };
   const keep = (x, z) => { if ((x - x0) ** 2 + (z - z0) ** 2 > R2) return false; const q = tr.project ? tr.project(x, z, -1, pr) : null; if (!q) return true; return q.s > S0 - 14 && q.s < S1 + 14 && sg * q.t > -(rwAt(q.s) + 5) && sg * q.t < rwAt(q.s) + 14; };
-  return { tris, colliders: ncol, windows: wins.length, keep };
+  return { tris, colliders: ncol, windows: wins.length, keep, plants };
 }

@@ -37,7 +37,9 @@ export async function dressKarst(level, A) {
     if (O) { keeps.push(O.keep); stats.overhangs = { zones: O.zones, skipped: O.skipped, tris: O.tris, colliders: O.colliders, plants: O.plants.length }; if (O.plants.length) clingPlants(level, A, O.plants, { far: 300 }).catch(() => 0); }
     // [karstv7] the Hanging Gallery (maps_karst.js KARST_GALLERY)
     if (KARST_GALLERY) { const mIn = rockMaterial({ rock: cliff, lichen, moss, det }, { floor, name: 'karst:gallery-rock', tile: 8.5, detTile: 3.2, tint: 0x6a6258, flute: 0.2, moss: 0.35 });   // the gallery's inside: out of the sky, dark and damp
-      const Gm = karstGallery(level, KARST_GALLERY, mOver, mIn); keeps.push(Gm.keep); stats.gallery = { tris: Gm.tris, colliders: Gm.colliders, windows: Gm.windows }; }
+      // ([karstv8] its outside in the terrain cliff's own cooler gray-buff and moss, so the two read as one rock)
+      const mFace = rockMaterial({ rock: cliff, lichen, moss, det }, { floor, name: 'karst:gallery-face', tile: 8.5, detTile: 3.2, tint: 0xb2ab9c, flute: 0.6, moss: 0.8 });
+      const Gm = karstGallery(level, KARST_GALLERY, mFace, mIn); keeps.push(Gm.keep); if (Gm.plants.length) clingPlants(level, A, Gm.plants, { far: 420 }).catch(() => 0); stats.gallery = { tris: Gm.tris, colliders: Gm.colliders, windows: Gm.windows, plants: Gm.plants.length }; }
     overKeep = (x, z) => keeps.some((k) => k(x, z));
     stats.verge = T.kVerge.zones.reduce((a, z) => { a[z.kind] = (a[z.kind] || 0) + 1; return a; }, {});
   }
