@@ -34,5 +34,5 @@ try {
       console.log('fall', label, JSON.stringify(r));
     }
   }
-  console.log(JSON.stringify(await p.evaluate(() => { const L = window.__game.level; return { stats: L.ringStats, breach: L.ringBreach, tech: L.ringTech, road: L.ringRoadside }; })).slice(0, 2000));
+  console.log(JSON.stringify(await p.evaluate(() => { const L = window.__game.level; return { env: L.ringEnv, stats: L.ringStats, breach: L.ringBreach, tech: L.ringTech, road: L.ringRoadside }; })).slice(0, 2000));
 } finally { await b.close(); }
