@@ -415,7 +415,7 @@ export async function dressKarst(level, A) {
       cards.push({ x: p.x, y, z: p.z, r, seed: RM(), flat: u < 0.4 ? 0.2 + RM() * 0.15 : 0.22 + RM() * 0.3, kind: 0, op: 0.7 + RM() * 0.5 }); n++;
     }
     for (let k = 0, n = 0; k < 4000 && n < nWisp; k++) {
-      const p = spot(); if (!p) continue; const gap = gapAt(p.x, p.z, 60); if (gap < 12) continue;
+      const p = spot(); if (!p) continue; const gap = gapAt(p.x, p.z, 60); if (gap < 12 || roadDist(p.x, p.z, 160) < 160) continue;   // ([karstv5] not by the road: on the lower road, where the floor comes up to it, they stood as pale sheets beside it)
       const r = Math.min(40, gap * 0.85) * (0.6 + RM() * 0.4), flat = 2.0 + RM() * 1.8, yw = p.fl + r * flat * (0.75 + RM() * 0.5);
       { let m = -1e9; for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4, v = sideAt(p.x + Math.cos(a) * r, p.z + Math.sin(a) * r); if (v !== null && v > m) m = v; } if (m > p.fl + 25) continue; }   // [karstv3] not against a mountain's flank
       cards.push({ x: p.x, y: yw, z: p.z, r, seed: RM(), flat, kind: 1, op: 0.45 + RM() * 0.35 }); n++;
