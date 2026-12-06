@@ -394,3 +394,46 @@ out when it would not fit (`MAX_TEXTURE_IMAGE_UNITS`). `dev/preload_trace.mjs --
 compiled programs: on Harbor, Night City and Karst it was exact for 364 of 379 patched programs, never under, and a few
 over (a declared patch texture the compiler drops), which costs those few materials the lamp light; no program on any of
 the audited maps passes 16, and Karst after Night City now logs no errors.
+
+## Round 3: more preloading and texture sharpness (`[preload3]`, `[texres]`)
+
+Measured with `dev/preload_trace.mjs --tour --texaudit` (main vs this branch, same steps, 6 maps). The headless lock now has two
+slots, so another agent's browser often ran beside these runs: single frames are noisy (raw logs
+`dw_overnight/p3_before.txt`, `p3_after.txt`, `p3_prof.txt`).
+
+- `--tour` puts the car (the game's own respawn) into every tagged section of each map and at three plain respawn points and
+  times 1.2 s there. On main already no section built a shader on arrival (island tube / glass, THE RING's void, Karst's
+  wrap / arch / gallery, Sakura's stair / dam): the earlier prewarm had them. The loading card now also draws one frame inside
+  every tagged section with the level's per-frame update run for that camera (what only shows near a section is switched on,
+  compiled and uploaded behind the card). Worst arrival frame, before -> after: lot 26 -> 66, sakura 75 -> 66, city 58 -> 74,
+  karst 104 -> 50, island 42 -> 45, ring 55 -> 17 ms (no programs built in either; the differences are mostly noise).
+- Worst frame in the first 5 s after GO, before -> after: lot 583 -> 105, sakura 434 -> 66, city 776 -> 76, karst 384 -> 79,
+  island 598 -> 50, ring 33 -> 291 ms; none of these frames built a program, so they are uploads, GC or the other browser.
+- Mod shop: the part previews now preload every wheel model any part can fit (found through `looks()`, so new rims and
+  exhausts from the mod shop are covered without naming them). Worst preview frame 676 -> 283 ms (the remaining compiles are
+  42-92 ms). Paint finishes compile nothing on main already (they are uniforms), so no paint prewarm was kept.
+- Not fixed: THE RING's countdown has one 1.9-3.2 s frame on main and here, with no program built and no single game step,
+  render or level updater over 125 ms (`--prof`): it happens outside the frame's own work (a timer task or garbage
+  collection after the load); the garage's first frame still builds ~40 programs (matching the view, mirror and probe layer
+  masks and the car's night lights in the prewarm did not remove them, so that change was not kept).
+
+Texture sharpness (`--texaudit` lists, per map, the textures within 40 m of the road with their texels per meter, size and
+anisotropy):
+
+- Anisotropic filtering was 8x on every texture set (road, curbs, ground, walls, rock), 4x on every prop (barriers,
+  buildings, walls, rocks, containers) and 8x on the terrain's ground layers on medium / mhigh. Now the GPU's maximum (16x on
+  every Mac) from medium up (`assets.js TEXQ`, set per tier by `game.loadMap`; 4x on low), for props except foliage (the
+  coast agent's foliage values stay), the terrain layers on medium / mhigh, and Night City's facade arrays. Anisotropy costs
+  no memory. Textures at 16x near the road, before -> after: lot 14 -> 45, sakura 14 -> 52, city 18 -> 106, karst 14 -> 19,
+  island 16 -> 73, ring 14 -> 14.
+- Sources: no ground, road or wall texture is above the renderer's 2048 px upload cap; the 6 props that are (Harbor / Lot
+  containers at 3072-4096, Eilean Donan at 4096) are kept at 2048, which is still ~340 px/m on a container. Car textures are
+  1024 px or less in the GLBs themselves (`node dev/tex_sizes.mjs public/drift/cars`): sharper paint decals need new sources,
+  not a loader change.
+- Render scale: the high tier (Auto's floor for Apple Pro / Max and fast discrete GPUs) renders at 1.75x instead of 1.5x
+  (Retina: 88 % of the screen's pixels per axis instead of 75 %), +36 % pixels, roughly +40-60 MB of render targets at
+  1600 x 900; dynamic resolution still steps down to 0.7 where 60 fps does not hold. medium / mhigh (MacBook Air) unchanged.
+- No mip bias anywhere (WebGL has no per-texture LOD bias; it would need every shader patched), so none was changed.
+- Low texel density close to the road, for the map owners (mesh UV scales, not loader settings): Night City "Material.001"
+  (2048 px stretched to ~12 px/m at the road), Sakura's dam faces and stream bed (~26 px/m), The Lot's building
+  "Main Ncl1 2" / "Sidewalk Ncl1 2" (29-35 px/m), Karst's "Rock Moss Set 01" (64-73 px/m), Volcano Island "material0" (46 px/m).

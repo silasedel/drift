@@ -37,7 +37,8 @@ const karstRail = (side, s, fall, tr) => {
   if (!tr) return 'rail';
   if (side > 0 && s > KARST_GALLERY.s0 - 1 && s < KARST_GALLERY.s1 + 1) return 'hide';   // [karstv7] the gallery's window wall
   const at = (tags, pad = 0) => tr.tags.some((g) => tags.includes(g.tag) && s > g.s0 - pad && s < g.s1 + pad);
-  if (at(['arch', 'gate', 'viaduct', 'sky', 'needle', 'spiral', 'wrap'], 1)) return 'hide';
+  if (at(['spiral', 'wrap'], 1)) return 'open';   // [karstv9] the coils and the ledge round the third pillar: their own lines only (the rock face inside, the curb outside: karst_bridges.js); a 'hide' rail stood in front of the rock (the user hit an invisible wall there)
+  if (at(['arch', 'gate', 'viaduct', 'sky', 'needle'], 1)) return 'hide';
   let dh = tr.heading(s + 8) - tr.heading(Math.max(0, s - 8)); dh = Math.atan2(Math.sin(dh), Math.cos(dh));
   const R = 16 / Math.max(Math.abs(dh), 1e-4), outside = (dh > 0) === (side > 0);   // (the heading rises in a left turn: the outside is the right)
   if (at(['arch', 'gate', 'viaduct', 'sky', 'needle', 'spiral', 'wrap'], 30)) return 'rail';   // onto every structure

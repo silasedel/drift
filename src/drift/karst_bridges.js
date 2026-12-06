@@ -243,7 +243,9 @@ export async function buildKarstBridges(level, A, ctx) {
   // stretch, open over the middle; the Hanging Ledge open all the way round
   for (const { R: R0, P, curb: curbParts } of level.karstCuts || []) {
     if (!R0 || !P) continue;
-    const dh = tr.heading(R0.s0 + 20) - tr.heading(R0.s0 + 10), inner = Math.atan2(Math.sin(dh), Math.cos(dh)) > 0 ? 0 : 1, outer = 1 - inner;   // heading rises in a left turn: the inside is the left (sd 0)
+    // [karstv9] the inside is the side the pillar stands on (the heading's turn over the first metres picked the wrong side on the
+    // Serpent Coil: its curb was drawn inside the rock and the open side got an invisible wall the user drove into)
+    const sm = (R0.s0 + R0.s1) / 2, hm = tr.heading(sm), inner = ((P.C.x - tr.x(sm)) * -Math.cos(hm) + (P.C.z - tr.z(sm)) * Math.sin(hm)) > 0 ? 1 : 0, outer = 1 - inner;
     const ia = iOf(R0.s0 - 6), ib = iOf(R0.s1 + 6), cw = P.curbW;
     road.wallLine(iOf(R0.s0 - 12), ib, (i) => road.rw[i] + cw, [inner]);   // [hitbox] from 12 m before the coil: the cut rock face starts there (a car drove 4 m into it at the Dragon Coil's mouth)
     if (road.railOpen) for (let i = ia; i <= ib; i++) road.railOpen[outer][i] = 1;
@@ -302,6 +304,10 @@ export async function buildKarstBridges(level, A, ctx) {
     const i0 = road.iMin ?? 0, i1 = road.iMax ?? road.n - 1, CH = 400, groups = new Map();
     const grp = (key) => { let q = groups.get(key); if (!q) groups.set(key, (q = { post: [], panel: [], cpost: [], crail: [], end: [] })); return q; };
     let total = 0, stoneM = 0;
+    // [karstv9] the plinth's / curb's outer face goes down to the ground under it (it stopped 1.4-1.6 m down: over the falls
+    // it hung in the air, "attached falsely"), as a retaining wall up to 12 m deep where the ground drops away
+    const TT = level.terrain, footY = (s, sd, B, y, d0) => { if (!TT || !TT.height) return y - d0; const p = pose(s, sd * (B + 0.15)), h = TT.height(p.x, p.z); return Math.max(y - 12, Math.min(y - d0, h - 0.5)); };
+    const edgeRuns = [];
     for (const sdi of [0, 1]) {
       const sd = sdi ? 1 : -1, OP = road.railOpen[sdi];
       for (let i = i0; i <= i1; i++) {
@@ -311,13 +317,14 @@ export async function buildKarstBridges(level, A, ctx) {
         const s0 = i * ds, s1 = j * ds; i = j; if (s1 - s0 < 3) continue;
         total += s1 - s0;
         const scenic = inTag((s0 + s1) / 2, ['ledge', 'ladder'], 20), a = (s) => rwAt(s) + ro;
+        edgeRuns.push([sd, s0, s1, ro, scenic ? 0.5 : 0.36]);   // [karstv9] the wall's footprint (level.karstEdgeClear)
         if (scenic) {
           stoneM += s1 - s0;
-          add(sweepFaces(tr, s0, s1, 1, [face((s) => { const y = tr.y(s), A0 = a(s), B = A0 + 0.45, r = [[sd * A0, y - 0.04, 0.72], [sd * A0, y + 0.24, 0.95], [sd * (A0 + 0.03), y + 0.27, 1], [sd * (B - 0.03), y + 0.27, 1], [sd * B, y + 0.24, 0.95], [sd * B, y - 1.6, 0.7]]; return sd < 0 ? r.reverse() : r; }, 'y')], 1 / 2.4), mAsh, 'karst:edge-plinth');
+          add(sweepFaces(tr, s0, s1, 1, [face((s) => { const y = tr.y(s), A0 = a(s), B = A0 + 0.45, r = [[sd * A0, y - 0.04, 0.72], [sd * A0, y + 0.24, 0.95], [sd * (A0 + 0.03), y + 0.27, 1], [sd * (B - 0.03), y + 0.27, 1], [sd * B, y + 0.24, 0.95], [sd * B, footY(s, sd, B, y, 1.6), 0.7]]; return sd < 0 ? r.reverse() : r; }, 'y')], 1 / 2.4), mAsh, 'karst:edge-plinth');
           const run = railRun(tr, road, s0 + 0.3, s1 - 0.3, sd, a, (s) => tr.y(s), { step: 2.1, base: 0.27 });
           run.post.forEach((m, k) => grp(Math.floor(run.stations[k][4] / CH)).post.push(m)); run.panel.forEach((m, k) => grp(Math.floor(run.stations[k][4] / CH)).panel.push(m));
         } else {
-          add(sweepFaces(tr, s0, s1, 1, [face((s) => { const y = tr.y(s), A0 = a(s), r = [[sd * A0, y - 0.04, 0.8], [sd * A0, y + 0.27, 0.9], [sd * (A0 + 0.03), y + 0.3, 1], [sd * (A0 + 0.3), y + 0.3, 1], [sd * (A0 + 0.33), y + 0.27, 0.9], [sd * (A0 + 0.33), y - 1.4, 0.75]]; return sd < 0 ? r.reverse() : r; }, 'y')], 1 / 2.2), mCRail, 'karst:edge-curb');
+          add(sweepFaces(tr, s0, s1, 1, [face((s) => { const y = tr.y(s), A0 = a(s), r = [[sd * A0, y - 0.04, 0.8], [sd * A0, y + 0.27, 0.9], [sd * (A0 + 0.03), y + 0.3, 1], [sd * (A0 + 0.3), y + 0.3, 1], [sd * (A0 + 0.33), y + 0.27, 0.9], [sd * (A0 + 0.33), footY(s, sd, A0 + 0.33, y, 1.4), 0.75]]; return sd < 0 ? r.reverse() : r; }, 'y')], 1 / 2.2), mCRail, 'karst:edge-curb');
           const run = railRun(tr, road, s0 + 0.2, s1 - 0.2, sd, a, (s) => tr.y(s), { step: 2.3, base: 0.3, pw: 0.2, L0: 2.3 });
           run.post.forEach((m, k) => grp(Math.floor(run.stations[k][4] / CH)).cpost.push(m)); run.panel.forEach((m, k) => grp(Math.floor(run.stations[k][4] / CH)).crail.push(m));
         }
@@ -325,6 +332,9 @@ export async function buildKarstBridges(level, A, ctx) {
         for (const se of [s0, s1]) if (!inTag(se, STRUCT, 6)) { const p = pose(se, sd * (a(se) + 0.25)); grp(Math.floor(se / CH)).end.push(new THREE.Matrix4().compose(new THREE.Vector3(p.x, tr.y(se), p.z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), p.h), new THREE.Vector3(1, 1, 1))); }
       }
     }
+    // [karstv9] for the vegetation scatter: is (x, z) within `m` m of an edge wall's footprint (its outer face to 0.5 m in front)?
+    level.karstEdgeRuns = edgeRuns;
+    level.karstEdgeClear = (x, z, m = 0.3) => { const q = tr.project(x, z, -1, {}); if (!q) return true; for (const [sd, a0, a1, o, w] of edgeRuns) { if (q.s < a0 - m || q.s > a1 + m) continue; const u = sd * q.t - (rwAt(q.s) + o); if (u > -0.5 - m && u < w + m) return false; } return true; };
     const gPost = postGeo(), gPanel = panelGeo(), gCP = cPostGeo(0.82), gCR = cRailGeo(2.3), gEnd = mergeParts([new THREE.BoxGeometry(0.5, 1.0, 0.7).translate(0, 0.5, 0), new THREE.BoxGeometry(0.42, 0.12, 0.62).translate(0, 1.06, 0)]);
     for (const q of groups.values()) {
       instanced(level, gPost, mCarved, q.post, 'karst:edge-post', true, 520); instanced(level, gPanel, mCarved, q.panel, 'karst:edge-panel', true, 520);

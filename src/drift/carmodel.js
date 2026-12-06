@@ -120,7 +120,7 @@ float flGrime() {                                        // 0..1 dust cover: thi
   vec3 q = vFlPos * vec3(7.0, 11.0, 4.0);
   float n = 0.5 + 0.25 * sin(q.x + 1.7 * sin(q.z * 1.3)) + 0.25 * sin(q.y * 1.9 + q.z * 2.3);
   float low = 1.0 - smoothstep(0.08, uGrime.y, vFlPos.y + (n - 0.5) * 0.16);
-  return clamp(uGrime.x * (low * (0.55 + 0.45 * n) + 0.12 * n), 0.0, 0.92);
+  return clamp(uGrime.x * low * (0.5 + 0.5 * n), 0.0, 0.6);   // [grime] low on the body only: no film over the upper panels
 }`;
 // [paintfix] the dust is a low-saturation film of the ground's color (40 % of the map's dust saturation): Red Rock's
 // 0x9a5a3c laid a saturated orange band over the lower body that read as a paint gradient, not dust

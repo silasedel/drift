@@ -111,6 +111,7 @@ export function modShopPage(M, { statsCard, figsFor, tunePage, paintShopPage }) 
     for (const s of ROWS[row].slots) C.remove(id, s);
     for (const q of o.parts) C.install(id, q, I);
     g.modsChanged(id); M.sfx('uiSelect');
+    if (row === 'exhaust' && !I.ev) g.previewRev(inst());   // [modshop] a new exhaust: hear it straight away (the build's exhaust level, career.js exhaustOf)
     const keep = row; drawRows(); drawOpts(); setRow(keep, false);
     const it = optsEl.querySelector(`[data-opt="${o.id}"]`); if (it) M.setFocus(it, false);
     preview(null); frame(ROWS[row].cam);
