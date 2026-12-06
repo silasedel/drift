@@ -32,6 +32,7 @@ import { Reflections } from './reflect.js';
 import { START_CAR, runRep, Career, carInfo, modSpec, voiceMod, looks, carPrice, driftPay, lapPay, factoryPaint, swapOf, revCurve, REV_SECONDS } from './career.js';   // [career]
 import { CAR_REAL } from './carspecs.js';
 import { dressCar, loadRim, rimReady } from './carmods.js';
+import * as RO from './rollover.js';   // [offroad] the body rolling onto two wheels, over, and the tumble
 import { trackLastOn, respawnS, placeOnRoad } from './respawn.js';   // [respawn] 10 m before the last point on the course
 import { hoodEye, bodyToWorld, insideGlass } from './hoodcam.js';   // [cam]
 
@@ -47,6 +48,7 @@ const TIPS = [
   'Steering assist (Settings) adds countersteer for you — turn it down as you improve.',
 ];
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), _S = {}, _c8 = new Float32Array(8), _ci8 = new Float32Array(8), _T = [], _TO = [], _VH = {};
+const _SR = {}, _m4r = new THREE.Matrix4(), _v3a = new THREE.Vector3(), _v3b = new THREE.Vector3(), _v3c = new THREE.Vector3();   // [offroad] rollover scratch
 const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 const noop = () => {};
 const stubHud = new Proxy({}, { get: () => noop });
@@ -874,7 +876,7 @@ export class Game {
 
   resetCar() {
     // [respawn] the R key: the same rule as an off-track respawn (respawnS: 10 m before the last point on the course)
-    const R = this.run; if (R) { R.sink = null; R.fall = null; R.offT = 0; R.stuckT = 0; R.near = null; R.stk = null; R.lava = null; R.onJump = null; }   // [qa] R while sinking / fading off the edge: the pending respawn must not drag the car back down
+    const R = this.run; if (R) { R.sink = null; R.fall = null; R.roll = null; R.offT = 0; R.stuckT = 0; R.near = null; R.stk = null; R.lava = null; R.onJump = null; }   // [qa] R while sinking / fading off the edge: the pending respawn must not drag the car back down
     this.placeOnRoad(this.respawnS()); this.scoring.lose('RESET'); this.cam.init = false; this.fade = 0.6;
     this.skids && [0, 1, 2, 3].forEach((i) => this.skids.lift(i));
     this.damage && this.damage.reset();   // [dmg] R: a fresh car
@@ -904,6 +906,8 @@ export class Game {
     const WF = def.waterFall;
     // [coll] now a rigid-body fall: over the edge it tips, falls, splashes and sinks (waterfall.js); the old sink below stays for safety
     if (watchFall(this, dt)) return;
+    // [offroad] rolled over: once it has come to rest (still 1 s, or 6 s at most) a short fade and back on the course
+    if (R.roll && R.roll.tumble) { const T = R.roll.tumble; this.fade = Math.max(this.fade, Math.min(1, Math.max((T.still - 0.5) / 0.5, (T.t - 5.5) / 0.5))); if (R.roll.done) this.respawnToTrack(); return; }
     if (WF && R.sink == null) { const wY = overWater(this, WF); if (wY !== null) { startFall(this, wY); return; } }
     if (WF && R.sink == null && beyond > 0 && below > (WF.below ?? 2.4) && (!WF.where || WF.where(v.hintS, this.level.track))) {   // [isl2] where(s, track): only over water there (Volcano Island: the jetty, not the cliff top)
       R.sink = 0; R.sinkS = v.hintS; R.sinkY = v.y ?? 0; R.offT = 0;
@@ -1146,7 +1150,7 @@ export class Game {
   // Public: dev rigs and the island crack reuse it.
   respawnToTrack(s) {
     const road = this.level.road, R = this.run; if (!road) return;
-    if (R) { R.fall = null; R.near = null; R.lava = null; R.sink = null; R.offT = 0; R.stuckT = 0; R.stk = null; R.onJump = null; }   // [coll] [off]; [isl5] out of the chasm's melt; [respawn] every pending trigger starts over
+    if (R) { R.fall = null; R.near = null; R.lava = null; R.sink = null; R.offT = 0; R.stuckT = 0; R.stk = null; R.onJump = null; R.roll = null; }   // [offroad] R.roll; [coll] [off]; [isl5] out of the chasm's melt; [respawn] every pending trigger starts over
     const S = this.placeOnRoad(this.respawnS(s));
     if (this.scoring && R && !R.free) this.scoring.lose('OFF TRACK');
     this.skids && [0, 1, 2, 3].forEach((k) => this.skids.lift(k)); this.cam.init = false; this.fade = 1; this.damage && this.damage.reset(); this.syncCar(0);   // [dmg] respawned clean
@@ -1215,6 +1219,8 @@ export class Game {
         v.throttle = 0; v.brake = 0; v.speed = Math.hypot(v.vx, v.vz); v.rpm = v.S.idle;
         continue;
       }
+      const RL = this.run ? (this.run.roll || (this.run.roll = RO.makeRoll())) : null, gAt = this._gAt || (this._gAt = (x, z) => this.level.road.surface(x, z, this.veh.hintS, _SR).y);
+      if (RL && RL.tumble) { RO.postStep(RL, v, gAt, H); continue; }   // [offroad] rolled over: a rigid body on the ground until it rests (watchOffTrack puts it back)
       const sh = Math.sin(v.h), ch = Math.cos(v.h);
       road.surface(v.x, v.z, v.hintS, _S); v.hintS = _S.s; v.s = _S.s; v.t = _S.t;
       if (road.loop) { const w = road.wrapS(v.hintS); if (w !== v.hintS) { if (this.run) this.run.cross += w < v.hintS ? 1 : -1; if (road.track.period) this.ringWrap(w < v.hintS ? -road.track.period : road.track.period); v.hintS = w; } }   // [ring2] THE RING: the lap closes one circumference along x, so the car is moved back by it   // closed circuit: fold past the line
@@ -1230,11 +1236,13 @@ export class Game {
       const nx = -(sF * sh + sR * -ch), nz = -(sF * ch + sR * sh), nl = 1 / Math.hypot(nx, 1, nz);
       v.normal = v.normal || [0, 1, 0]; v.normal[0] = nx * nl; v.normal[1] = nl; v.normal[2] = nz * nl;
       v.slopeF = sF; v.slopeR = sR; v.groundY = (wy[0] + wy[1] + wy[2] + wy[3]) / 4;
-      const AIR = this.airStep ? this.airStep(v, road) : null, x0 = v.x, z0 = v.z;   // [isl4] maps with `air`: the body can leave the ground (jumps, the edge lip)
+      const AIR = this.airStep ? this.airStep(v, road) : null, x0 = v.x, z0 = v.z;
+      if (RL) RO.preStep(RL, v, wy, H);   // [offroad] the ground's roll under the wheels   // [isl4] maps with `air`: the body can leave the ground (jumps, the edge lip)
       const thr0 = v.throttle;
       v.lastImpact = 0; v.clearContacts();   // [tap] this step's body contacts (scoring's contact judge)
       if (opt.assist > 0) edgeRisk(v, road, this.level.track, opt); else opt.edgeRisk = 0;   // [hs] the drift assist keeps a wide slide on the road
       v.step(H, inp, null, opt);
+      if (RL) { RO.postStep(RL, v, gAt, H, !!(AIR && AIR.on)); if (RL.land > 1.2) { this.shake = Math.max(this.shake || 0, Math.min(0.6, RL.land * 0.15)); this.audio.play && this.audio.play('crash', { intensity: Math.min(0.8, RL.land * 0.2), pos: { x: v.x, y: v.y || 0, z: v.z } }); } RL.land = 0; }   // [offroad] two wheels, a trip, over
       const cx0 = v.x, cz0 = v.z;   // [stuck] any push-back below = touching a wall, post or rock
       // barriers
       v.corners(_c8); v.cornersIn(_ci8); const rcK = v.ol.rc; let nT = 0;   // [hitbox] the rounded outline: arc centres + radius
@@ -1345,8 +1353,10 @@ export class Game {
   syncCar(dt) {
     const v = this.veh, M = this.model; if (!M) return;
     const pitch = Math.atan(v.slopeF || 0), roll = Math.atan(v.slopeR || 0);
-    M.root.position.set(v.x, (v.y ?? 0), v.z);
-    _e.set(pitch, v.h + Math.PI, roll, 'YXZ'); M.root.quaternion.setFromEuler(_e);
+    const RL = this.run && this.run.roll, ph = RL && !RL.tumble ? RL.phi : 0;   // [offroad] + = the left side up
+    M.root.position.set(v.x, (v.y ?? 0) + (ph ? v.S.track / 2 * Math.abs(Math.sin(ph)) : 0), v.z);
+    _e.set(pitch, v.h + Math.PI, roll - ph, 'YXZ'); M.root.quaternion.setFromEuler(_e);
+    if (RL && RL.tumble) { const [f, up, r] = RL.tumble.M, c = RL.tumble.c, h = v.S.cgH ?? 0.47; _m4r.makeBasis(_v3a.set(r[0], r[1], r[2]), _v3b.set(up[0], up[1], up[2]), _v3c.set(-f[0], -f[1], -f[2])); M.root.quaternion.setFromRotationMatrix(_m4r); M.root.position.set(c[0] - up[0] * h, c[1] - up[1] * h, c[2] - up[2] * h); }
     if (M.body) { M.body.rotation.x = -v.pitch; M.body.rotation.z = v.roll; }
     if (this.run && this.run.fall) syncFall(this);   // [coll] tumbling / sinking attitude
     for (let i = 0; i < 4; i++) { this.wheelAng[i] -= v.spin[i] * dt; if (M.wheels[i]) M.wheels[i].rotation.x = this.wheelAng[i]; }
