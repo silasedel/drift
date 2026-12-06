@@ -9,7 +9,9 @@
 import * as THREE from 'three';
 import { columnGeo, capGeo, ledgeGeo, mergeGeos, genome, natR, KN } from './karst_pillars.js';
 import { chainCompile } from '../run/atmos.js';
-import { carvedMaterial, postGeo, panelGeo, cPostGeo, cRailGeo, lanternGeo, railRun, instanced, mergeParts } from './karst_kit.js';
+import { carvedMaterial, postGeo, panelGeo, cPostGeo, cRailGeo, lanternGeo, railRun, instanced, mergeParts, postGeoLo, panelGeoLo, cPostGeoLo, cRailGeoLo } from './karst_kit.js';
+// [kperf] the railings' parts in spatial chunks with plain-box stand-ins from 60 m (karst_kit.js instanced lods)
+const LOD_POST = () => [[postGeoLo(), 60]], LOD_PANEL = () => [[panelGeoLo(), 60]], LOD_CPOST = () => [[cPostGeoLo(0.82), 60]], LOD_CRAIL = () => [[cRailGeoLo(2.3), 60], [cRailGeoLo(2.3, false), 180]];
 import { karstFloor } from './karst_terrain.js';
 import { KARST_GALLERY } from './maps_karst.js';
 
@@ -189,8 +191,8 @@ export async function buildKarstBridges(level, A, ctx) {
       for (const i of lampAt) { const [, , , h, s] = run.stations[i], p = pose(s, sd * (a(s) + 0.33)); lamps.push(new THREE.Matrix4().compose(new THREE.Vector3(p.x, tr.y(s) + 0.27, p.z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), h), new THREE.Vector3(1, 1, 1))); }
       for (let s = Math.ceil(arch.s0 / 8) * 8; s < arch.s1; s += 8) { const p = pose(s, sd * (rwAt(s) + 0.25 + 0.55 + 0.12 + 0.16)); spouts.push(new THREE.Matrix4().compose(new THREE.Vector3(p.x, tr.y(s) - 0.42, p.z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), tr.heading(s)), new THREE.Vector3(1, 1, 1))); }
     }
-    instanced(level, postGeo(), mCarved, posts, 'karst:balustrade-post');
-    instanced(level, panelGeo(), mCarved, panels, 'karst:balustrade-panel');
+    instanced(level, postGeo(), mCarved, posts, 'karst:balustrade-post', true, 0, LOD_POST());
+    instanced(level, panelGeo(), mCarved, panels, 'karst:balustrade-panel', true, 0, LOD_PANEL());
     instanced(level, lanternGeo(), mCarved, lamps, 'karst:lantern');
     instanced(level, mergeParts([new THREE.BoxGeometry(0.42, 0.07, 0.2).translate(0, -0.045, 0), new THREE.BoxGeometry(0.42, 0.09, 0.05).translate(0, 0.035, -0.075), new THREE.BoxGeometry(0.42, 0.09, 0.05).translate(0, 0.035, 0.075)]), mCarved, spouts, 'karst:spout', false);   // a stone channel (a trough), across the face
     out.balustrade = { posts: posts.length, panels: panels.length, lanterns: lamps.length, spouts: spouts.length };
@@ -236,7 +238,7 @@ export async function buildKarstBridges(level, A, ctx) {
   out.needle = tags('needle').map((R0) => deck(R0, 'karst:needle', { rails: true, depth: 1.5, pierEvery: 52 }));   // [karstv3] railed (the user: rails on every bridge)
   out.viaduct = tags('viaduct').map((R0) => deck(R0, 'karst:viaduct', { rails: true, depth: 2.0, pierEvery: 44 }));
   out.sky = tags('sky').map((R0) => deck(R0, 'karst:sky', { rails: true, depth: 2.2, pierEvery: 60 }));
-  instanced(level, cPostGeo(0.82), mCRail, crail.post, 'karst:rail-post'); instanced(level, cRailGeo(2.3), mCRail, crail.rail, 'karst:rail-bars');
+  instanced(level, cPostGeo(0.82), mCRail, crail.post, 'karst:rail-post', true, 0, LOD_CPOST()); instanced(level, cRailGeo(2.3), mCRail, crail.rail, 'karst:rail-bars', true, 0, LOD_CRAIL());
 
   // ---------------------------------------------------------------- the coil's and the ledge's edges
   // inside: the rock wall (karst_pillars.js cuts it at rw + curbW); outside: a low stone curb on the coil's first and last
@@ -336,10 +338,10 @@ export async function buildKarstBridges(level, A, ctx) {
     // [karstv9] for the vegetation scatter: is (x, z) within `m` m of an edge wall's footprint (its outer face to 0.5 m in front)?
     level.karstEdgeRuns = edgeRuns;
     level.karstEdgeClear = (x, z, m = 0.3) => { const q = tr.project(x, z, -1, {}); if (!q) return true; for (const [sd, a0, a1, o, w] of edgeRuns) { if (q.s < a0 - m || q.s > a1 + m) continue; const u = sd * q.t - (rwAt(q.s) + o); if (u > -0.5 - m && u < w + m) return false; } return true; };
-    const gPost = postGeo(), gPanel = panelGeo(), gCP = cPostGeo(0.82), gCR = cRailGeo(2.3), gEnd = mergeParts([new THREE.BoxGeometry(0.5, 1.0, 0.7).translate(0, 0.5, 0), new THREE.BoxGeometry(0.42, 0.12, 0.62).translate(0, 1.06, 0)]);
+    const gPost = postGeo(), gPanel = panelGeo(), gCP = cPostGeo(0.82), gCR = cRailGeo(2.3), lPost = LOD_POST(), lPanel = LOD_PANEL(), lCP = LOD_CPOST(), lCR = LOD_CRAIL(), gEnd = mergeParts([new THREE.BoxGeometry(0.5, 1.0, 0.7).translate(0, 0.5, 0), new THREE.BoxGeometry(0.42, 0.12, 0.62).translate(0, 1.06, 0)]);
     for (const q of groups.values()) {
-      instanced(level, gPost, mCarved, q.post, 'karst:edge-post', true, 520); instanced(level, gPanel, mCarved, q.panel, 'karst:edge-panel', true, 520);
-      instanced(level, gCP, mCRail, q.cpost, 'karst:edge-cpost', true, 520); instanced(level, gCR, mCRail, q.crail, 'karst:edge-crail', true, 520); instanced(level, gEnd, mCRail, q.end, 'karst:edge-end', true, 520);
+      instanced(level, gPost, mCarved, q.post, 'karst:edge-post', true, 520, lPost); instanced(level, gPanel, mCarved, q.panel, 'karst:edge-panel', true, 520, lPanel);
+      instanced(level, gCP, mCRail, q.cpost, 'karst:edge-cpost', true, 520, lCP); instanced(level, gCR, mCRail, q.crail, 'karst:edge-crail', true, 520, lCR); instanced(level, gEnd, mCRail, q.end, 'karst:edge-end', true, 520);
     }
     out.edges = { m: Math.round(total), stone: Math.round(stoneM), chunks: groups.size };
   }

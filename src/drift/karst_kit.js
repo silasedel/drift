@@ -152,8 +152,52 @@ export function railRun(tr, road, s0, s1, sd, a, yAt, { step = 2.0, kind = 'ston
   }
   return out;
 }
-export function instanced(level, geo, mat, mats, name, cast = true, far = 0) {
+// [kperf] cheaper stand-ins of the parts for distance (instanced() lods): plain boxes (the 1-2.5 cm rounded arrises are far
+// below a pixel past ~60 m; a rounded box is 300 triangles, a plain one 12) and 4-sided lathes; lo2 drops the balusters
+const pbox = (sx, sy, sz, x = 0, y = 0, z = 0) => new THREE.BoxGeometry(sx, sy, sz).translate(x, y, z);
+export function postGeoLo(h = 0.95, w = 0.26) {
+  return mergeParts([pbox(w + 0.04, 0.08, w + 0.04, 0, 0.04), pbox(w, h, w, 0, 0.08 + h / 2), pbox(w + 0.05, 0.05, w + 0.05, 0, h + 0.1), pbox(w - 0.04, 0.05, w - 0.04, 0, h + 0.15),
+    lathe([[0.001, 0], [w * 0.5, 0.06], [w * 0.36, 0.19], [0.001, 0.3]], 4, h + 0.175).rotateY(Math.PI / 4)]);
+}
+export function panelGeoLo(L = 1.74, h = 0.6, t = 0.13) {
+  const list = [pbox(L, h, t, 0, h / 2), pbox(L + 0.02, 0.06, 0.11, 0, h + 0.22), pbox(L + 0.02, 0.12, 0.12, 0, h + 0.27)];
+  for (const x of [-L * 0.25, L * 0.25]) list.push(pbox(0.1, 0.21, 0.1, x, h + 0.105));
+  return mergeParts(list);
+}
+export function cPostGeoLo(h = 0.82, w = 0.22) {
+  return mergeParts([pbox(w, h, w, 0, h / 2), pbox(w + 0.05, 0.05, w + 0.05, 0, h + 0.025), lathe([[w * 0.62, 0], [w * 0.5, 0.06], [0.001, 0.16]], 4, h + 0.05).rotateY(Math.PI / 4), pbox(0.08, 0.08, 0.08, 0, h + 0.27)]);
+}
+export function cRailGeoLo(L = 2.3, balusters = true) {
+  const list = [pbox(L, 0.1, 0.13, 0, 0.05), pbox(L, 0.08, 0.15, 0, 0.6), pbox(L, 0.12, 0.12, 0, 0.68)];
+  if (balusters) { const n = Math.max(3, Math.round(L / 0.26)); for (let k = 0; k < n; k++) list.push(pbox(0.09, 0.5, 0.09, -L / 2 + (k + 0.5) * L / n, 0.35)); }
+  return mergeParts(list);
+}
+// [kperf] instanced parts in spatial chunks (CELL m squares): each chunk is its own InstancedMesh with its own bounding sphere,
+// so the main view and the sun's 70 m shadow box draw only the chunks they see (as one mesh per kind over the whole course,
+// every rail post of every bridge went through the vertex shader twice a frame: 2.4 M triangles in the main view and as
+// many in the shadow map). lods: [[geometry, metres], ...] cheaper stand-ins from that distance to the chunk's sphere.
+const CELL = 120;
+export function instanced(level, geo, mat, mats, name, cast = true, far = 0, lods = null) {
   if (!mats.length) return null;
+  if (lods || mats.length > 48) {
+    const cells = new Map(), V = new THREE.Vector3();
+    for (const m of mats) { V.setFromMatrixPosition(m); const k = Math.floor(V.x / CELL) * 100003 + Math.floor(V.z / CELL); let c = cells.get(k); if (!c) cells.set(k, (c = [])); c.push(m); }
+    const L = [[geo, 0], ...(lods || [])], chunks = [];
+    for (const list of cells.values()) {
+      const ms = L.map(([g], li) => { const im = new THREE.InstancedMesh(g, mat, list.length); list.forEach((m, i) => im.setMatrixAt(i, m));
+        im.castShadow = cast; im.receiveShadow = true; im.name = li ? name + ':lo' + li : name; im.computeBoundingSphere(); im.visible = li === 0; level.root.add(im); return im; });
+      chunks.push({ ms, c: ms[0].boundingSphere.center.clone(), r: ms[0].boundingSphere.radius, li: 0 });
+    }
+    let acc = 1;
+    level.updaters.push((dt, t, cam) => {
+      if (!cam || (acc += dt || 0.016) < 0.1) return; acc = 0;
+      for (const C of chunks) {
+        const d = Math.max(0, cam.position.distanceTo(C.c) - C.r); let li = 0; while (li + 1 < L.length && d >= L[li + 1][1]) li++;
+        const show = !far || d < far; for (let i = 0; i < C.ms.length; i++) C.ms[i].visible = show && i === li;
+      }
+    });
+    return chunks[0].ms[0];
+  }
   const im = new THREE.InstancedMesh(geo, mat, mats.length); mats.forEach((m, i) => im.setMatrixAt(i, m));
   im.castShadow = cast; im.receiveShadow = true; im.name = name; im.computeBoundingSphere(); level.root.add(im);
   if (far) {   // [karstv4] a chunk of small parts (balusters, posts) is not drawn past `far` m: they are sub-pixel there
