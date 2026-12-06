@@ -59,22 +59,36 @@ function cast(T, p, d, far, glass) {
   return best < far ? best : Infinity;
 }
 
+// the triangles a ray in the plane x = x0 can meet (every ray but the clearance fan runs straight ahead / up / down)
+function column(T, x0) {
+  const out = [];
+  for (let i = 0; i < T.length; i += 10) if (Math.min(T[i], T[i + 3], T[i + 6]) <= x0 + 0.005 && Math.max(T[i], T[i + 3], T[i + 6]) >= x0 - 0.005) for (let k = 0; k < 10; k++) out.push(T[i + k]);
+  return out;
+}
+
+const byCar = new Map();   // car id -> the last measurement (every instance of a car shares its model)
 export function hoodEye(model) {
-  const ud = model.userData || (model.userData = {}), e = model.entry || {}, info = driverInfo(model.id || e.id);
+  const ud = model.userData || (model.userData = {}), e = model.entry || {}, id = model.id || e.id, info = driverInfo(id);
   if (ud.hoodCam && (ud.hoodCam.posed || !info)) return ud.hoodCam;   // (measured again once the driver is posed: his head is the eye)
+  { const c = byCar.get(id); if (c && (c.posed || !info)) return (ud.hoodCam = c); }
+  const r = measure(model, e, info); if (id) byCar.set(id, r); return (ud.hoodCam = r);
+}
+function measure(model, e, info) {
+  const ud = {};
   const t0 = performance.now(), hip = (e.driver && e.driver.hip) || [-0.37, 0.36, 0.15];
   const est = [hip[0], hip[1] + 0.66, hip[2] + 0.12], ph = info && info.head ? info.head.c : null;   // (a posed head sunk far below a seated eye height is not used: Mark II, 930, AMG GT3)
   const head = ph && ph[1] > hip[1] + 0.55 ? ph : est;
   const V = (x, y, z) => new THREE.Vector3(x, y, z), list = cabinTris(model, V(-1.2, hip[1] - 0.1, head[2] - 2.0), V(1.2, head[1] + 1.2, head[2] + 0.8));
   const x = hip[0] * 0.62;                                          // the driver's side of the mirror, a little inboard of his eyes
+  const colA = column(list, x), colB = column(list, x * 0.4);
   const eye = head[1] + 0.02; let y = eye, z = head[2] - 0.08;     // eye level, the front of the face
   // as high as the headliner allows (a higher eye sees more of the road and less of the dash), within a few cm of the eyes
-  const roof = cast(list, V(x, eye - 0.25, z), V(0, 1, 0), 1.5, true);
+  const roof = cast(colA, V(x, eye - 0.25, z), V(0, 1, 0), 1.5, true);
   y = roof < Infinity ? Math.min(eye + 0.08, Math.max(eye - 0.12, eye - 0.25 + roof - 0.09)) : eye + 0.04;
   // the windshield itself (not the wheel or a display in front of the eyes); a low roof can leave the raised eye level with
   // the header rail above the glass: then a little lower
   const fwd = V(0, -Math.sin(0.06), -Math.cos(0.06)); let glass = Infinity;
-  for (let k = 0; k < 7 && !(glass < 2.2); k++) { glass = cast(list, V(x, y, z), fwd, 2.2, 'only'); if (!(glass < 2.2) && k < 6) y -= 0.03; }
+  for (let k = 0; k < 7 && !(glass < 2.2); k++) { glass = cast(colA, V(x, y, z), fwd, 2.2, 'only'); if (!(glass < 2.2) && k < 6) y -= 0.03; }
   if (!(glass < 2.2)) y += 0.18;                                    // (none found: back to the first height)
   const open = roof === Infinity && (!(glass < 2.2) || Math.abs(hip[0]) < 0.1);   // no roof and no windshield, or the formula car (center seat)
   if (!open) z -= glass < 2.2 ? Math.max(0, glass - GAP) : 0.25;   // (a closed car whose windshield is not drawn as glass: a little ahead of the eyes)
@@ -101,8 +115,8 @@ export function hoodEye(model) {
   // the lens: the frame's lower edge just past where the dashboard begins (the first ray down that meets the cabin before the
   // glass), so the hood shows through the windshield over a thin dark strip of cowl, not a wall of dashboard; its upper edge
   // just into the roof's front rail (the first ray up that meets anything opaque within a metre)
-  const down = (a) => { const r = a * Math.PI / 180, d = V(0, -Math.sin(r), -Math.cos(r)); for (const dx of [0, -x * 0.6]) { const h = cast(list, V(x + dx, y, z), d, 1.6, true); if (h < 1.6 && !hitGlass) return true; } return false; };
-  const up = (a) => { const r = a * Math.PI / 180, d = V(0, Math.sin(r), -Math.cos(r)); for (const dx of [0, -x * 0.6]) if (cast(list, V(x + dx, y, z), d, 1.0, false) < 1.0) return true; return false; };   // (the roof's edge past the glass counts too)
+  const down = (a) => { const r = a * Math.PI / 180, d = V(0, -Math.sin(r), -Math.cos(r)); for (const [C, cx] of [[colA, x], [colB, x * 0.4]]) { const h = cast(C, V(cx, y, z), d, 1.6, true); if (h < 1.6 && !hitGlass) return true; } return false; };
+  const up = (a) => { const r = a * Math.PI / 180, d = V(0, Math.sin(r), -Math.cos(r)); for (const [C, cx] of [[colA, x], [colB, x * 0.4]]) if (cast(C, V(cx, y, z), d, 1.0, false) < 1.0) return true; return false; };   // (the roof's edge past the glass counts too)
   const scan = () => { let dash = 48, top = 39; for (let a = 6; a <= 48; a += 3) if (down(a)) { dash = a; break; } for (let a = 0; a <= 39; a += 3) if (up(a)) { top = a; break; } return [dash, top]; };
   // the height with the widest clear view between the two (from here down to 20 cm lower; the higher one when level, and no
   // search when the first is clear enough): under a roof that slopes down to the windshield the raised eye can end up level
