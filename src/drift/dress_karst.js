@@ -8,7 +8,7 @@ import { KARST_FLOOR, KARST_GALLERY } from './maps_karst.js';
 import { buildKarstBridges } from './karst_bridges.js';
 import { instProp } from './dress_kit.js';
 import { karstMist, karstCloudSea } from './karst_mist.js';
-import { karstPines } from './karst_pines.js';
+import { karstPines, pineGeo } from './karst_pines.js';
 import { karstBamboo } from './karst_bamboo.js';
 import { karstBambooBridge, karstAtlasForest } from './karst_extras.js';
 import { karstOverhangs, karstGallery } from './karst_overhang.js';
@@ -409,17 +409,21 @@ export async function dressKarst(level, A) {
     // [kveg] and where a leaning trunk itself passes through the corridor at body height (the audit: 19 cliff pines' trunks
     // there drawn only, rooted on a bank above or below and leaning over the verge): a post at each such point of the trunk,
     // only at its own height (y0 / y1), so a car on the road under a trunk high over it passes
-    { let nt = 0; const U = new THREE.Vector3(), P = new THREE.Vector3(), pr = {}, done = [];
-      for (const it of pineItems) {
-        if (roadDist(it[0], it[2], 30) >= 30) continue;
-        const sc = it[4] || 1, len = 6.5 * sc; U.set(Math.sin(0.35), Math.cos(0.35), 0); if (it[6] && it[6].isQuaternion) U.applyQuaternion(it[6]);   // the trunk leans ~20 deg toward the pine's own +x (karst_pines.js pineGeo)
-        for (let d = 0.4; d < len; d += 0.6) {
-          P.set(it[0], it[1], it[2]).addScaledVector(U, d); tr.project(P.x, P.z, -1, pr);
-          const yr = tr.y(pr.s), rw = tr.val('rw', pr.s); if (P.y < yr - 0.3 || P.y > yr + 1.5 || Math.abs(pr.t) > rw + 14) continue;
-          if (done.some((q) => Math.hypot(q[0] - P.x, q[1] - P.z) < 0.7)) continue; done.push([P.x, P.z]);
-          level.solids.push({ x: P.x, z: P.z, r: Math.max(0.22, 0.3 * sc * (1 - d / len * 0.6)), rigid: true, y0: P.y - 0.25, y1: P.y + 0.25 }); nt++;
+    { let nt = 0; const P = new THREE.Vector3(), Q0 = new THREE.Vector3(), Q1 = new THREE.Vector3(), M = new THREE.Matrix4(), S1 = new THREE.Vector3(), pr = {}, done = [];
+      const trunks = [0, 1, 2, 3, 4, 5].map((v) => pineGeo(9100 + v * 37).pts);   // karstPines' six variants: item i is variant i % 6
+      pineItems.forEach((it, i) => {
+        if (roadDist(it[0], it[2], 30) >= 30) return;
+        const sc = it[4] || 1, pts = trunks[i % 6]; M.compose(P.set(it[0], it[1], it[2]), it[6] && it[6].isQuaternion ? it[6] : new THREE.Quaternion(), S1.setScalar(sc));
+        for (let k = 0; k < pts.length - 1; k++) {
+          Q0.copy(pts[k]).applyMatrix4(M); Q1.copy(pts[k + 1]).applyMatrix4(M); const L = Q0.distanceTo(Q1), rr = Math.max(0.2, 0.3 * (1 - (k + 0.5) * 0.16) * sc);
+          for (let d = 0; d <= L; d += 0.4) {
+            P.copy(Q0).lerp(Q1, L > 0 ? d / L : 0); tr.project(P.x, P.z, -1, pr);
+            const yr = tr.y(pr.s), rw = tr.val('rw', pr.s); if (P.y < yr - 0.3 || P.y > yr + 1.6 || Math.abs(pr.t) > rw + 17) continue;
+            if (done.some((q) => Math.hypot(q[0] - P.x, q[1] - P.z) < 0.35)) continue; done.push([P.x, P.z]);
+            level.solids.push({ x: P.x, z: P.z, r: rr, rigid: true, y0: P.y - 0.3, y1: P.y + 0.3 }); nt++;
+          }
         }
-      }
+      });
       stats.pineTrunkColliders = nt; }
     vegDbg(level, 'pines', pineItems, 'tree');   // [kveg]
     stats.pines = karstPines(level, pineItems, mCanopy, { far: Math.round((LK < 0.9 ? 760 : 1100) * LK) });
@@ -455,7 +459,7 @@ export async function dressKarst(level, A) {
           for (let k = 0; k < 2; k++) {   // the near and mid forest, 3D: 20-140 m off the road
             if (RF2() > (LK < 0.9 ? 0.42 : 0.62)) continue;   // [kveg2] sparser on the laptop tiers (medium, mhigh)
             const off = tr.val('rw', s0) + 20 + Math.pow(RF2(), 1.15) * 120, p = road.pose(s0, sd * off), h = T.height(p.x, p.z);
-            if (!(h > floor - 10) || !Gd.inBake(p.x, p.z) || roadDist(p.x, p.z, 16) < 16 || overKeep(p.x, p.z)) continue;
+            if (!(h > floor - 10) || !Gd.inBake(p.x, p.z) || roadDist(p.x, p.z, 26) < 26 || overKeep(p.x, p.z)) continue;   // [kveg2] 26 m: crowns clear of the corridor past an open edge
             const g = slopeAt(p.x, p.z); if (g > 1.1) continue;
             const y = onGround(p.x, p.z, h); if (y === null) continue;
             const u = RF2(), steep = g > 0.45;   // pines on the steep ground and the ridges, broadleaves in the hollows

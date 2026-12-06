@@ -120,7 +120,7 @@ const q0 = (a) => a || 0;
 // generic roadside planting). Per config: the median and mean GPU ms over the points and rounds, and the triangles (M).
 export async function ab(configs, points = [0.1, 0.3, 0.5, 0.75, 0.95], rounds = 2) {
   const S = await import('/dev/sakura_polish.js'), L = G().level, res = {};
-  const match = (o, list) => list.some((p) => (p === 'scatter' ? L.scatter && o === L.scatter.group : (o.name || '').startsWith(p)));
+  const match = (o, list) => list.some((p) => (p === 'scatter' ? L.scatter && o === L.scatter.group : p === 'terrain' ? L.terrain && o === L.terrain.mesh : (o.name || '').startsWith(p)));
   for (let r = 0; r < rounds; r++) for (const c of configs) {
     const hid = [], sh = [];
     L.root.traverse((o) => { if (c.hide && match(o, c.hide) && o.visible) { o.visible = false; hid.push(o); } if (c.noShadow && o.isMesh && match(o, c.noShadow) && o.castShadow) { o.castShadow = false; sh.push(o); } });

@@ -191,7 +191,7 @@ export async function karstBamboo(level, groves, { far = 520, near = 110, seed =
     }
     for (let k = 0, nf = R() < 0.6 ? 1 + Math.floor(R() * 2) : 0; k < nf; k++) {
       const a = R() * TAU, d = R() * rad, x = gv.x + Math.cos(a) * d, z = gv.z + Math.sin(a) * d, b = R() * TAU, L = 4 + R() * 6;
-      const x2 = x + Math.cos(b) * L, z2 = z + Math.sin(b) * L; if (okAt && (!okAt(x, z) || !okAt(x2, z2))) continue;
+      const x2 = x + Math.cos(b) * L, z2 = z + Math.sin(b) * L; if (roadDist && Math.min(roadDist(x, z, 21), roadDist(x2, z2, 21)) < 21) continue; if (okAt && (!okAt(x, z) || !okAt(x2, z2))) continue;
       const g1 = ground ? ground(x, z, gv.y) : { y: gv.y }, g2 = ground ? ground(x2, z2, gv.y) : { y: gv.y }; if (!g1 || !g2) continue;
       const r0 = 0.035 + R() * 0.03, dir = V.set(x2 - x, g2.y - g1.y, z2 - z), Lr = dir.length(); dir.normalize();
       Q.setFromUnitVectors(UP, dir); M.compose(new THREE.Vector3(x, g1.y + r0 * 0.6, z), Q, S.set(r0, Lr, r0));
