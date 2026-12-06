@@ -507,3 +507,15 @@ freeze had another browser running on the machine (the other headless slot taken
 serves every process, so the links ran long enough to reach past the card. No code change: a player's single browser does
 not hit it, and `prewarm.js drawAll` already waits for every link of what it draws. `node dev/trace_gaps.mjs
 /tmp/dw_trace_<map>.json [--min ms]` lists the frame gaps of a `--cdpmap` trace with what each thread did in them.
+
+## Round 7 (`[preload7]`): the garage's 24 programs
+
+`--gprog` now also logs, for a compile of one object into a scene, the object's own visible lights and (with
+`Error.stackTraceLimit` raised) who called it. The 24 programs were the mod shop's part-preview warm-up (`prewarmMods`,
+1.5 s after the garage opens): it compiled the shown car (`car_<id>`, already inside the garage scene) into that scene, and
+three gathers the lights of the target scene AND of the object compiled, so the car's own night lamps (two cookie spots, a
+tail point light) were counted twice. Every one of those programs was a variant no frame draws, and each part preview then
+built its real one. `compileIn()` takes the object out of its parent for the synchronous part of the compile (same place in
+the children afterwards, no events); used by the part warm-up, the garage's car swap and `warmShaders`' per-group compile
+(a group with its own lights had the same double count). Programs built at the garage's opening 43 -> 12 (the neighbors' own
+warm compiles); mod-shop part previews 0 programs (was one for each wing, lip, skirt, tip and rim kind, up to ~600 ms).
