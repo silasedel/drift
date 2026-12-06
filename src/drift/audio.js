@@ -158,6 +158,11 @@ const TURBO = { whistle: 1, hiss: 1, bov: 1, flutter: 0.6, wg: 0, f0: 1800, f1: 
 //          a gear-driven tone locked to the revs (no lag), its upper partials brighter with load, a little gear-mesh noise
 //   centri centrifugal: a turbine-like whistle tied to rpm (impeller ~36 x crank as heard), rising with rpm squared like its boost
 // SCW.on / off: levels on full throttle / closed throttle (the bypass opens, the rotors still spin: softer but there)
+// [exhaust] the exhaust's rasp layer (career.js EXHAUST: mod.raw / ring / edge / deep): a parallel saturation of the
+// recorded engine, high-passed so only the grit it adds is heard (the engine's own firing note stays dry underneath).
+//   rasp   level of the layer at raw 1, full load, redline   drive / edgeDrive  how hard it is driven (edge: grows with rpm)
+//   ring   titanium: two narrow resonances of a thin-wall pipe (dB)   deep  cat-back low shelf (dB)   bang  overrun backfire share
+const EXH = { rasp: 0.55, drive: 1.6, edgeDrive: 3.2, hp: 750, ring: [[2350, 7, 5.5], [3900, 9, 4]], deep: 2.5, bang: 0.16, popCap: 1.2 };
 const SCW = { mult: 11.6, on: 0.085, off: 0.32, hi: 0.9, noise: 5, centri: 36, cw: 0.07 };
 const scFit = (m) => !!(m && (m.induction === 'sc' || m.sc || m.scK));
 const SC_FIT = 0.65, SC_X = 1.2, SPOOL_HZ = 10477, FLUTTER_LVL = 0.3, FIT_TW = 0.18, KIT_SPOOL = 2.2;
@@ -360,7 +365,7 @@ function modVoice(d, m) {
   const o = { ...d }, raw = clamp(+m.raw || 0, 0, 1);
   o.gain = (d.gain || 1) * Math.pow(10, (+m.gain || 0) / 20);
   o.intake = (d.intake || 0.5) * (m.intake || 1); o.lope = (d.lope || 0.04) * (m.lope || 1); o.burble = (d.burble || 0.6) * (m.crackle || 1);
-  if (raw) { o.lp = [d.lp[0] * (1 + 0.3 * raw), d.lp[1] * (1 + 0.4 * raw)]; o.tilt = (d.tilt || 6) + 3 * raw; o.drive = (d.drive || 1) * (1 + 0.2 * raw); }
+  if (raw) { o.lp = [d.lp[0] * (1 + 0.3 * raw), d.lp[1] * (1 + 0.4 * raw)]; o.tilt = (d.tilt || 6) + 3 * raw; o.drive = (d.drive || 1) * (1 + 0.2 * raw + 0.25 * (+m.edge || 0)); }   // [exhaust] edge: harder
   if (m.turbo) o.turbo = { ...TURBO, ...m.turbo };
   if (m.turboK) { const t = { ...TURBO, ...(o.turbo || d.turbo || {}) }, k = m.turboK;
     o.turbo = { ...t, whistle: t.whistle * (k.whistle || 1), bov: Math.max(0.3, t.bov) * (k.bov || 1), flutter: clamp(t.flutter * (k.flutter || 1), 0, 1), wg: Math.max(t.wg || 0, 0.3) * (k.wg || 1), f0: t.f0 * (k.f0 || 1), f1: t.f1 * (k.f0 || 1) }; }
@@ -581,6 +586,32 @@ CAR_SMP.amggt3 = { bands: [['v8_idle'], ['v8_low'], ['v8_mid'], ['v8_high']], eq
 CAR_SMP.lc70 = { bands: [['v8_mid'], ['f40_5900'], ['v10_high']], eq: [-2, 2, 5], gain: 0.95, pop: [0.6, 0.4, 0.5, 0.3, 1.05], layer: 0.4 };
 CAR_SMP.r18 = { bands: [['v6_idle'], ['v6_low']], eq: [2, -6, -12], gain: 0.8, pop: [0, 0, 0, 0, 1], layer: 0.75 };   // diesel: the low loops muffled, the synth's whoosh on top
 const POP0 = [0.6, 0.2, 0.4, 0.1, 1];
+// [pops] who crackles, and when. The user: "so many weird engine pops ... constantly crackling on just normal cars". Overrun
+// pops now come only after a hard lift (throttle > 0.7 within the last 0.35 s, closed, at high revs) that wins its roll,
+// for a short window, then a cooldown; never while cruising or on part throttle, never on every throttle twitch.
+//   lift  odds that a qualifying lift pops   minR  revs needed (of the redline)   win  the overrun window (s)
+//   rate  crackles / s in the window          cool  cooldown after it (s)          up / down  upshift bang / downshift crackle odds
+//   lim   limiter crackle (0..1)              lvl   crackle level                  bang  share of the window's shots that are backfires
+// classes: stock (almost none: a soft burble on a hard lift at most), burble (factory sport exhausts with a burble map),
+// tuned (ECU tune, cat-back / titanium, aftermarket builds), race (straight pipe, race cars, anti-lag); EVs / diesel none.
+const POP_POLICY = {
+  stock: { lift: 0.15, minR: 0.72, win: 0.3, rate: 3, cool: 6, up: 0, down: 0, lim: 0, lvl: 0.55, bang: 0 },
+  burble: { lift: 0.5, minR: 0.66, win: 0.55, rate: 4.5, cool: 3, up: 0.08, down: 0.2, lim: 0, lvl: 0.7, bang: 0 },
+  tuned: { lift: 0.75, minR: 0.58, win: 0.9, rate: 5.5, cool: 1.6, up: 0.3, down: 0.4, lim: 0.4, lvl: 0.85, bang: 0.05 },
+  race: { lift: 1, minR: 0.48, win: 1.6, rate: 8, cool: 0.6, up: 0.6, down: 0.7, lim: 1, lvl: 1, bang: 0.16 },
+};
+const POP_RANK = { none: 0, stock: 1, burble: 2, tuned: 3, race: 4 };
+// factory exceptions by voice id (a swapped engine speaks with its donor's id): sport exhausts with a burble map, the
+// roster's aftermarket builds, race cars and the rally car's anti-lag; the diesel never pops
+const FACTORY_POPS = { m4: 'burble', gt500: 'burble', lc500: 'burble', sturm: 'burble', tempesta: 'burble', rtr: 'burble', skoll: 'burble', amggt: 'burble', ftype: 'burble',
+  a90: 'tuned', markii: 'tuned', s14rb: 'tuned', r33: 'tuned', s2000: 'tuned', r35: 'tuned', veloce: 'tuned', sti: 'tuned',
+  hoonicorn: 'race', delta: 'race', amggt3: 'race', m4gt3: 'race', rival: 'race', zgt4: 'race', lc70: 'race', f1: 'race', r18: 'none' };
+function popClass(car) {
+  if (car.engine === 'electric') return 'none';
+  const f = FACTORY_POPS[car.id] || 'stock'; if (f === 'none') return 'none';
+  const m = car.mod && car.mod.popClass;
+  return m && (POP_RANK[m] || 0) > POP_RANK[f] ? m : f;
+}
 // [audit] how each car changes gear (the rest: H-pattern manual, a lever, the clutch and a 0.12 s torque gap):
 //   seq       dog-ring sequential: a short hard cut (ignition cut), a sharp dog click, no lever or clutch clunk
 //   seamless  the F1 seamless-shift box: next to no gap, no mechanical sound
@@ -695,7 +726,7 @@ const FREQ = 0, LOAD = 1, DRIVE = 2, LPF = 3, LEVEL = 4, INT_F = 5, INT_G = 6, H
   LOPE_A = 11, LOPE_D = 12, TW_F = 13, TW_G = 14, TH_G = 15, TH_F = 16, TICK = 17, WG_G = 18, AX0 = 19, AX1 = 28,
   ROAD_F = 37, ROAD_G = 38, WIND_F = 39, WIND_G = 40, OFF_F = 41, OFF_G = 42, OFF_R = 43, OFFH_F = 44, OFFH_G = 45, OFF_Q = 46,
   PING_G = 47, PING_R = 48, KERB_F = 49, KERB_G = 50, KERB_P = 51, SPRAY_G = 52, IN_LP = 53, IN_ENG = 54, IN_TIRE = 55,
-  SLAP_T1 = 56, SLAP_T2 = 57, SLAP_G = 58, REV_G = 59, BOOM = 60, BED_RIVER = 61, BED_RAIN = 62, BED_LIVE = 63, S_LP = 64, S_LV = 65, SB0 = 66, SPOOL_R = 78, SPOOL_G = 79, SLAP_GL = 80, SLAP_GR = 81, MUS_DRV = 82, SC_F = 83, SC_G = 84, SC_N = 85, SC_NG = 86, SC_HF = 87, SC_N1 = 88, SC_NN = 89, NPARAM = 90;   // [sfx] SC_N / SC_NG / SC_HF: the fitted blower's air whine (noise band)
+  SLAP_T1 = 56, SLAP_T2 = 57, SLAP_G = 58, REV_G = 59, BOOM = 60, BED_RIVER = 61, BED_RAIN = 62, BED_LIVE = 63, S_LP = 64, S_LV = 65, SB0 = 66, SPOOL_R = 78, SPOOL_G = 79, SLAP_GL = 80, SLAP_GR = 81, MUS_DRV = 82, SC_F = 83, SC_G = 84, SC_N = 85, SC_NG = 86, SC_HF = 87, SC_N1 = 88, SC_NN = 89, EX_RG = 90, EX_RD = 91, NPARAM = 92;   // [exhaust] EX_RG / EX_RD: rasp gain / drive   // [sfx] SC_N / SC_NG / SC_HF: the fitted blower's air whine (noise band)
 const A_SCR_F = 0, A_SCR_G = 1, A_SQ_F1 = 2, A_SQ_F2 = 3, A_SQ_O = 4, A_SQ_G = 5, A_PAN = 6, A_OSC_G = 7, A_JUD = 8;
 const UNSET = 1e30;
 
@@ -799,13 +830,25 @@ export class DriftAudio {
     S.cut = this._gain(1, E.out); E.chopDepth.connect(S.cut.gain);
     S.level = this._gain(0, S.cut);
     S.lp = this._biquad('lowpass', 1500, 0.6, S.level, true);
-    // [sfx] an open exhaust (career raw 0..1: cat-back 0.35, straight pipe 1): rawer (upper-mid rasp), and a pipe resonance,
-    // the boom of an unsilenced tube (~110 Hz, narrow) under it; the louder level itself comes from mod.gain
-    const raw = clamp(+(this.car.mod && this.car.mod.raw) || 0, 0, 1);
+    // [sfx] an open exhaust (career raw 0..1: cat-back 0.3, titanium 0.6, straight pipe 1): rawer (upper-mid rasp), and a pipe
+    // resonance, the boom of an unsilenced tube (~110 Hz, narrow) under it; the louder level itself comes from mod.gain
+    const M = this.car.mod || {}, raw = clamp(+M.raw || 0, 0, 1), ring = clamp(+M.ring || 0, 0, 1), deep = clamp(+M.deep || 0, 0, 1);
     const hi = this._biquad('highshelf', 4000, 0.7, S.lp); hi.gain.value = sd.eq[2] + 1.5 * raw;
-    const mid = this._biquad('peaking', 1200, 0.9, hi); mid.gain.value = sd.eq[1] + 2.5 * raw;
-    const lo = this._biquad('lowshelf', 150, 0.7, mid); lo.gain.value = sd.eq[0];
+    // [exhaust] titanium: a thin-wall pipe's metallic ring, two narrow resonances between the mid and the top shelf
+    let top = hi; if (ring > 0) for (const [f, q, g] of EXH.ring) { const r = this._biquad('peaking', f, q, top); r.gain.value = g * ring; top = r; }
+    const mid = this._biquad('peaking', 1200, 0.9, top); mid.gain.value = sd.eq[1] + 2.5 * raw;
+    const lo = this._biquad('lowshelf', 150, 0.7, mid); lo.gain.value = sd.eq[0] + EXH.deep * deep;   // [exhaust] cat-back: fuller low end
     if (raw > 0) { const res = this._biquad('peaking', 110, 4, mid); res.gain.value = 5 * raw; lo.disconnect(); lo.connect(res); }
+    // [exhaust] the rasp layer: the equalized engine driven into a soft clipper, high-passed (only the grit), mixed back in
+    if (raw >= 0.5) {
+      S.raspIn = this._gain(EXH.drive, null); S.lp.connect(S.raspIn);
+      const sh = this.ctx.createWaveShaper(), n = 1025, c = new Float32Array(n);
+      for (let i = 0; i < n; i++) { const x = (i / (n - 1)) * 2 - 1; c[i] = Math.tanh(3 * x) / Math.tanh(3); }
+      sh.curve = c; sh.oversample = '2x'; S.raspIn.connect(sh);
+      const hp = this._biquad('highpass', EXH.hp, 0.7, null); sh.connect(hp);
+      const hp2 = this._biquad('highpass', EXH.hp, 0.7, null); hp.connect(hp2);
+      S.raspG = this._gain(0, S.level); hp2.connect(S.raspG);
+    }
     const P = pulses(this.car);
     // [loud] level each band to the mean loudness of this car's loops
     const lu = (n) => LOOP_LUFS[n] ?? -20, onF = sd.bands.map((b) => (Array.isArray(b) ? b[0] : b.on)), mean = onF.reduce((a, n) => a + lu(n), 0) / onF.length;
@@ -1628,6 +1671,7 @@ export class DriftAudio {
     const tw = buildWave(def, 'tick', 0); E.tick.setPeriodicWave(ctx.createPeriodicWave(tw.real, tw.imag));
     this._pv.fill(UNSET);
     this._crk = 0; this._boostHold = 0; this._bovArmed = false;
+    this._popP = POP_POLICY[popClass(this.car)] || null; this._pz = { hi: -9, thr: 0, win: -9, cool: 0, shown: true };   // [pops]
     this._hadCar = true;
   }
 
@@ -1782,6 +1826,10 @@ export class DriftAudio {
       // with real overrun loops the low-pass only takes a little edge off a lift; without them it fakes the overrun
       this._set(S_LP, S.lp.frequency, S.hasOff ? lerp(2400 + 5000 * r01, 18000, Ls) : lerp(650 + 2600 * r01, 18000, Ls), 0.05);
       this._set(S_LV, S.level.gain, S.def.gain * (car.mod ? Math.pow(10, (+car.mod.gain || 0) / 20) : 1) * K.engine * (S.hasOff ? 0.62 + 0.38 * Ls : 0.4 + 0.6 * Ls) * (0.72 + 0.28 * r01) * (1 - 0.15 * limS) * 0.9, 0.05);
+      // [exhaust] the rasp layer: more grit with revs and load; the straight pipe's edge drives it harder toward the top
+      if (S.raspG) { const M = car.mod || {}, rw = clamp(+M.raw || 0, 0, 1), ed = clamp(+M.edge || 0, 0, 1);
+        this._set(EX_RD, S.raspIn.gain, EXH.drive + EXH.edgeDrive * ed * Math.pow(r01, 1.5), 0.05);
+        this._set(EX_RG, S.raspG.gain, EXH.rasp * Math.pow(rw, 1.5) * (0.12 + 0.88 * Math.pow(r01, 1.4)) * (0.35 + 0.65 * L) / (1 + 0.35 * ed * r01), 0.05); }
     }
     // [eng] supercharger (roots / twin-screw): a whine locked to crank speed × drive ratio × lobes, louder under boost
     // [scwhine] a fitted blower (def.scFit) has its own voice below; a factory one (def.sc on a stock voice) keeps its tuning
@@ -1822,12 +1870,24 @@ export class DriftAudio {
     // limiter chop + overrun burble (closed throttle at high revs, or sitting on the limiter)
     // limiter: a firm, rounded stutter (gain swings 1 ↔ ≈0.4 at 12–17 Hz), not an on/off gate
     this._set(CHOP, E.chopDepth.gain, limS * -0.31 * K.limiter, 0.012);
-    const crkT = Math.max(thr < 0.06 ? sstep(0.3, 0.8, r01) * def.burble : 0, limS * 0.3);
+    // [pops] the overrun window: opened only by a hard lift at high revs that wins the car's roll (POP_POLICY)
+    const PP = this._popP, pz = this._pz || (this._pz = { hi: -9, thr: 0, win: -9, cool: 0, shown: true });
+    if (thr > 0.7) pz.hi = this._t;
+    if (PP && thr < 0.1 && pz.thr >= 0.1 && this._t - pz.hi < 0.35 && rpm >= PP.minR * car.redline && this._t >= pz.cool) {
+      if (this._rand() < PP.lift) { pz.win = this._t + PP.win * (0.7 + 0.6 * this._rand()); pz.cool = pz.win + PP.cool; pz.shown = false; }
+      else pz.cool = this._t + 0.8;   // this lift stays quiet; a flutter of the pedal right after does not get a re-roll
+    }
+    pz.thr = thr;
+    const popOpen = !!PP && this._t < pz.win && thr < 0.06, limPop = PP ? PP.lim : 0;
+    const crkT = Math.max(popOpen ? sstep(0.3, 0.8, r01) * def.burble : 0, limS * 0.3 * limPop);
     this._crk += (crkT - this._crk) * Math.min(1, dt * (crkT > this._crk ? 14 : 3));
     this._set(CRK, E.crkG.gain, this.smpCore ? 0 : this._crk * 1.5 * K.crackle, 0.03);
     // recorded overrun crackle: single anti-lag reports fired at random, denser and louder the harder the overrun
     // [sfx] an open pipe's pops are louder and a little lower (no muffler to take the crack off): raw 1 = +4 dB, pitch x0.92
-    if (this.smpCore && this._crk > 0.04) { const P = (S && S.def.pop) || POP0, mk = car.mod ? (car.mod.crackle || 1) * (car.mod.pops || 1) : 1, rw = car.mod ? clamp(+car.mod.raw || 0, 0, 1) : 0; if (this._rand() < dt * (1 + 8 * this._crk) * Math.min(1.6, P[0] * mk)) this._one('crackle', E.out, (0.15 + 0.35 * this._rand()) * this._crk * (0.5 + 0.5 * P[0]) * K.crackle * K.pops * (1 + 0.6 * rw), (0.8 + 0.4 * this._rand()) * P[4] * (1 - 0.08 * rw), 0.15); }
+    if (this.smpCore && this._crk > 0.04 && PP && (popOpen || limS * limPop > 0.15)) { const P = (S && S.def.pop) || POP0, mk = car.mod ? (car.mod.crackle || 1) * (car.mod.pops || 1) : 1, rw = car.mod ? clamp(+car.mod.raw || 0, 0, 1) : 0;
+      if (this._rand() < dt * PP.rate * Math.min(1.2, this._crk) * clamp(0.55 + 0.45 * P[0] * mk, 0.5, 1.8)) {
+        if (this._rand() < PP.bang + EXH.bang * (+(car.mod && car.mod.edge) || 0)) this._one('backfire', E.out, (0.18 + 0.2 * this._rand()) * this._crk * K.pops * PP.lvl * (1 + 0.6 * rw), 0.85 + 0.25 * this._rand(), 0.15);
+        else this._one('crackle', E.out, (0.15 + 0.35 * this._rand()) * this._crk * (0.5 + 0.5 * P[0]) * K.crackle * K.pops * PP.lvl * (1 + 0.6 * rw), (0.8 + 0.4 * this._rand()) * P[4] * (1 - 0.08 * rw), 0.15); } }
     // [hit] grind loops: follow the sliding speed while the contact is reported; when it stops (no report for 0.1 s,
     // or the car below walking pace) a 0.12 s linear fade from wherever the level is — no click, nothing left looping
     this._impacts();
@@ -2071,6 +2131,16 @@ export class DriftAudio {
 
   // second half of a gear change. dir +1: the next gear takes up with a thump and a surge; −1: rev-match blip and a
   // burst of overrun burble; 0 (could not tell): a small neutral take-up
+  /**
+   * [pops] may the game show an exhaust pop (flame + bang) now? 'shift': an upshift near the redline, by the car's odds and
+   * cooldown; 'lift': once per overrun window that a hard lift opened (the flame goes with the pops you hear).
+   */
+  popAllow(kind) {
+    const PP = this._popP, pz = this._pz; if (!PP || !pz || this.car.engine === 'electric') return false;
+    if (kind === 'shift') { if (this._t < pz.cool || this._rand() >= PP.up) return false; pz.cool = this._t + PP.cool; return true; }
+    if (this._t < pz.win && !pz.shown) { pz.shown = true; return this._rand() < 0.35 + 0.65 * (PP.up / 0.6); }
+    return false;
+  }
   _shiftTail(dir) {
     this._shT = -1;
     const ks = this.tune.shift; if (!(ks > 0) || this._paused) return;
@@ -2078,10 +2148,12 @@ export class DriftAudio {
     if (E.smp) { const gs = E.smp.cut.gain; gs.setTargetAtTime(dir < 0 ? 1.4 : dir > 0 ? 1.32 : 1.1, at, 0.02); gs.setTargetAtTime(1, at + 0.11, 0.07); }
     if (this.smpCore) {   // no synthetic thump over a recorded engine: a downshift just lets the overrun crackle loose
       const P = (E.smp && E.smp.def.pop) || POP0, R = this._rand, kp = ks * this.tune.pops, hot = this._rpm > this.car.redline * 0.6;
-      if (dir < 0) { this._crk = Math.max(this._crk, 0.7 * P[2]); if (R() < P[2] * 1.4) this._one('crackle', E.out, 0.55 * kp, (0.8 + 0.3 * R()) * P[4], 0.15, at + 0.03); }
-      else if (dir > 0 && hot && R() < P[1]) {   // upshift bang: turbo and anti-lag cars
-        if (R() < P[3]) this._one('backfire', E.out, 0.3 * kp, 0.9 + 0.25 * R(), 0.15, at); this._one('crackle', E.out, 0.7 * kp, (0.8 + 0.3 * R()) * P[4], 0.15, at);
-      }
+      // [pops] a downshift blip may crackle (the car's odds, outside the cooldown); the upshift bang is the game's
+      // (popAllow('shift')), so one gear change never bangs twice
+      const PP = this._popP, pz = this._pz;
+      if (dir < 0 && PP && pz && this._t >= pz.cool && R() < PP.down) { pz.win = this._t + 0.3 * PP.win + 0.15; pz.cool = pz.win + 0.5 * PP.cool; pz.shown = true;
+        this._one('crackle', E.out, 0.55 * kp * PP.lvl, (0.8 + 0.3 * R()) * P[4], 0.15, at + 0.03); }
+      void hot;
       return;
     }
     const b = this._group(E.out, Math.min(1.4, ks), 0);

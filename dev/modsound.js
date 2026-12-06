@@ -127,3 +127,95 @@ export async function renderSet(keys = Object.keys(SET), samples = true, wav = t
   }
   return out;
 }
+
+// [exhaust] exhaust levels (career.js EXHAUST: stock / cat-back / titanium / straight pipe) on five engines, the same
+// scripted drive as renderSet (idle, a free rev, a pull through the gears, a lift at 6000 rpm and the overrun).
+//   pull / idle: RMS dB (linear, pre-master) · rasp: 3-9 kHz in the 3rd-gear pull · bright: its centroid · overrun RMS
+//   pops: overrun transients (crackle / backfire one-shots: frames > 2.8x the running median of the sample-to-sample
+//   change, 9.4-11.4 s) · masterPeak: the mastered render's peak (dBFS, after the game's compressor / limiter / clip)
+export const EXH_CARS = {
+  s13: { car: { ...CARS.s13 }, tune: { boostAt: 0.28, boostBand: 0.3, spool: 3.4 } },
+  a90: { car: { id: 'a90', engine: 'i6', cylinders: 6, idle: 700, redline: 7000, turbo: true, name: 'Toyota GR Supra 3.0 (A90, HKS)' }, tune: { boostAt: 0.22, boostBand: 0.25, spool: 3.6 } },
+  fc3s: { car: { id: 'fc3s', engine: 'rotary', cylinders: 2, idle: 850, redline: 7000, turbo: true, name: 'Mazda RX-7 GT-X (FC3S)' }, tune: { boostAt: 0.3, boostBand: 0.3, spool: 3.2 } },
+  rtr: { car: { ...CARS.rtr }, tune: null },
+  r32: { car: { id: 'r32', engine: 'i6', cylinders: 6, idle: 900, redline: 8000, turbo: true, name: 'Nissan Skyline GT-R (R32)' }, tune: { boostAt: 0.3, boostBand: 0.3, spool: 3.0 } },
+};
+export const EXH_LEVELS = ['stock', 'catback', 'ti', 'straight'];
+function popsIn(x, t0, t1) {
+  const a = Math.floor(t0 * SR), b = Math.floor(t1 * SR), W = 240, e = [];
+  for (let i = a; i + W <= b; i += W) { let s = 0; for (let k = 1; k < W; k++) { const d = x[i + k] - x[i + k - 1]; s += d * d; } e.push(Math.sqrt(s / W)); }
+  let n = 0; for (let i = 8; i < e.length; i++) { const w = e.slice(i - 8, i).sort((p, q) => p - q), med = w[4] || 1e-9; if (e[i] > med * 2.8 && e[i - 1] <= med * 2.8) n++; }
+  return n;
+}
+export async function renderExh(keys = Object.keys(EXH_CARS), levels = EXH_LEVELS, wav = true) {
+  const out = {};
+  for (const id of keys) for (const lv of levels) {
+    const C = EXH_CARS[id], mod = voiceMod(lv === 'stock' ? {} : { exhaust: lv }), car = { ...C.car, mod }, shots = [];
+    const go = (linear) => { const m = { b: 0 }; shots.length = 0; return render(SET_T.end, { car, vol: ENG, linear, samples: true, drive: (a, t) => { if (t === 0) countShots(a, shots); a.update(DT, plan(t, car, C.tune, m)); } }); };
+    const lin = await go(true), x = lin.L, sp = spectrum(x, 5.5, 6.9, 8192), liftShots = shots.filter((s) => s >= SET_T.lift && s < SET_T.end).length;
+    const r = wav ? await go(false) : null;
+    out[id + '_' + lv] = { metrics: { idle: dB(stats(x, ...SET_T.idle).rms), pull: dB(stats(x, 5.5, 6.9).rms), peak: dB(stats(x).peak), bright: Math.round(centroid(sp)), rasp: dB(band(sp, 3000, 9000)),
+      overrun: dB(stats(x, SET_T.lift + 0.2, SET_T.lift + 2.2).rms), pops: popsIn(x, SET_T.lift + 0.2, SET_T.lift + 2.2), liftShots, allShots: shots.length, nan: stats(x).nan, masterPeak: r ? dB(Math.max(stats(r.L).peak, stats(r.R).peak)) : null },
+      L: r ? b64(r.L) : null, R: r ? b64(r.R) : null };
+  }
+  return out;
+}
+
+// [pops] count the recorded crackle / backfire one-shots an audio instance fires (their start times, s)
+function countShots(a, log) {
+  const f = a._one; a._one = function (pool, bus, gain, rate, rev, when, lp) { if ((pool === 'crackle' || pool === 'backfire') && gain > 0) log.push(+(when || a.ctx.currentTime).toFixed(3)); return f.call(this, pool, bus, gain, rate, rev, when, lp); };
+}
+// [pops] a typical 60 s drift run, scripted and seeded (the same for every car): part-throttle cruising between corners,
+// a full-throttle entry, the drift itself (throttle 0.7-1 with quick feathers to ~0.4, a limiter touch now and then),
+// a hard lift at each transition, upshifts and downshifts. The game's own pop calls are replayed as game.js makes them
+// (an upshift bang above 70% of the redline, the lift-off pop): through audio.popAllow() where it exists, otherwise the
+// old unconditional odds. Counts: one-shots (each crackle / bang) and events (one-shots closer than 0.15 s are one burst).
+export const POP_CARS = {
+  'stock ae86': { car: { ...CARS.ae86 }, inst: {} },
+  'stock s13': { car: { ...CARS.s13 }, inst: {} },
+  'stock r32': { car: { ...EXH_CARS.r32.car }, inst: {} },
+  'factory m4': { car: { id: 'm4', engine: 'i6', cylinders: 6, idle: 700, redline: 7200, turbo: true, name: 'BMW M4 Competition (G82)' }, inst: {} },
+  'factory gt500': { car: { id: 'gt500', engine: 'v8', cylinders: 8, idle: 750, redline: 7500, turbo: false, name: 'Ford Mustang Shelby GT500 (2020)' }, inst: {} },
+  'tuned s13 (ecu)': { car: { ...CARS.s13 }, inst: { ecu: 'ecu' } },
+  'tuned s13 (cat-back)': { car: { ...CARS.s13 }, inst: { exhaust: 'catback' } },
+  'straight s13': { car: { ...CARS.s13 }, inst: { exhaust: 'straight', ecu: 'ecu' } },
+  'race amggt3': { car: { id: 'amggt3', engine: 'v8', cylinders: 8, idle: 1100, redline: 7500, turbo: false, name: 'Mercedes-AMG GT3 (2020 Evo)' }, inst: {} },
+  'ev tesla': { car: { id: 'tesla', engine: 'electric', cylinders: 0, idle: 0, redline: 20000, turbo: false, name: 'Tesla Model S Plaid' }, inst: {} },
+};
+function driftRun(seed) {
+  let s = seed >>> 0; const R = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
+  const ev = []; let t = 0;
+  const seg = (dur, f) => { const t0 = t; ev.push({ t0, t1: t0 + dur, f }); t += dur; };
+  while (t < 60) {
+    seg(2 + 2 * R(), (k) => ({ rpm: 3200 + 600 * Math.sin(k * 6), thr: 0.32 + 0.1 * Math.sin(k * 9), lim: false }));          // cruise, part throttle
+    seg(0.25, (k) => ({ rpm: 3400 + 1600 * k, thr: 0, lim: false, shift: k === 0 ? -1 : 0 }));                                   // downshift for the corner
+    seg(1.4, (k) => ({ rpm: 5000 + 2000 * k, thr: 1, lim: false }));                                                              // entry, full throttle
+    const fe = 3 + 3 * R();
+    seg(fe, (k, tt) => { const ph = (tt * 1.25) % 1; return { rpm: 6200 + 600 * Math.sin(tt * 3), thr: ph < 0.12 ? 0.4 : 0.85 + 0.15 * Math.sin(tt * 7), lim: ph > 0.6 && ph < 0.66 && R() < 0.3 }; });   // the drift
+    seg(0.45, (k) => ({ rpm: 6600 - 1500 * k, thr: 0, lim: false }));                                                              // transition: a hard lift
+    seg(1.6, (k, tt) => ({ rpm: 5200 + 1800 * k, thr: 1, lim: false, shift: k > 0.98 ? 1 : 0 }));                               // back on it, upshift at the end
+    seg(0.8, (k) => ({ rpm: 5000 - 1000 * k, thr: 0.5, lim: false }));
+  }
+  return (time) => { const e = ev.find((x) => time >= x.t0 && time < x.t1) || ev[ev.length - 1]; const k = (time - e.t0) / (e.t1 - e.t0); return e.f(Math.min(1, k), time); };
+}
+export async function renderPops(keys = Object.keys(POP_CARS), seeds = [11, 23, 37]) {
+  const out = {};
+  for (const name of keys) {
+    const C = POP_CARS[name], vm = voiceMod(C.inst), car = { ...C.car, mod: vm }, popK = vm ? Math.min(1.6, vm.pops * vm.crackle) : 1;
+    let shots = 0, events = 0, game = 0;
+    for (const seed of seeds) {
+      const run = driftRun(seed), log = []; let sRand = seed * 7 + 1; const gr = () => ((sRand = (sRand * 1103515245 + 12345) >>> 0) / 4294967296);
+      let thr0 = 0, lastShift = 0;
+      await render(60, { car, vol: ENG, linear: true, samples: true, drive: (a, t) => {
+        if (t === 0) countShots(a, log);
+        const q = run(t), rl = car.redline, rpm = Math.min(q.rpm, rl), st = ST({ rpm, throttle: q.thr, load: q.thr, speed: 25, limiter: !!q.lim, boost: car.turbo ? Math.min(1, q.thr * Math.max(0, (rpm / rl - 0.3) / 0.3)) : 0 });
+        if (q.shift && t - lastShift > 0.5) { lastShift = t; a.play('shift', { dir: q.shift });
+          if (q.shift > 0 && rpm > rl * 0.7 && car.engine !== 'electric') { const ok = a.popAllow ? a.popAllow('shift') : gr() < Math.min(0.95, 0.6 * popK); if (ok) { game++; a.play('pop', { intensity: 0.5 }); } } }
+        if (thr0 > 0.75 && q.thr < 0.15 && rpm / rl > 0.62 && car.engine !== 'electric') { const ok = a.popAllow ? a.popAllow('lift') : gr() < 0.02; if (ok) { game++; a.play(gr() < 0.3 ? 'backfire' : 'pop', { intensity: 0.4 + 0.5 * gr() }); } }
+        thr0 = q.thr; a.update(DT, st); } });
+      shots += log.length; let last = -1; for (const x of log.sort((p, q) => p - q)) { if (x - last > 0.15) events++; last = x; }
+    }
+    const n = seeds.length; out[name] = { popClass: vm && vm.popClass || '-', shotsPerMin: +(shots / n).toFixed(1), eventsPerMin: +(events / n).toFixed(1), gameCallsPerMin: +(game / n).toFixed(1) };
+  }
+  console.table(out); return out;
+}
