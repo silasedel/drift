@@ -35,8 +35,6 @@ import { dressCar, loadRim, rimReady } from './carmods.js';
 import { trackLastOn, respawnS, placeOnRoad } from './respawn.js';   // [respawn] 10 m before the last point on the course
 import { hoodEye, bodyToWorld, insideGlass } from './hoodcam.js';   // [cam]
 
-// [preload3] the lights a compile of `scene` through `cam` takes into its programs (dev/preload_trace.mjs garage check)
-function lightsSeen(scene, cam) { const n = { point: 0, spot: 0, spotMap: 0, dir: 0 }; scene.traverseVisible((o) => { if (!o.isLight || (cam && !o.layers.test(cam.layers))) return; if (o.isPointLight) n.point++; else if (o.isSpotLight) { n.spot++; if (o.map) n.spotMap++; } else if (o.isDirectionalLight) n.dir++; }); return n; }
 const H = 1 / 240;                                  // physics step
 const OFF_DIST = 8, OFF_TIME = 1.0;                  // [off] metres from the drivable surface, seconds sustained: back on the roadconst KEY = 'driftworld.save.v1';
 const DEFAULT_SETTINGS = { quality: 'auto', transmission: 'auto', steerAssist: 0, camera: 'chase', units: 'mph', master: 0.8, engine: 0.8, tires: 0.8, sfx: 0.9, gyroSens: 1, shake: 1, smoke: 'high' };
@@ -500,14 +498,9 @@ export class Game {
     const R = this.reflect, env = this.garageEnv();
     const mats = env && R && R.mats ? R.mats.filter((m) => m && m.isMeshStandardMaterial) : [], was = mats.map((m) => m.envMap);
     const prev = gl.getRenderTarget(); let p = null;
-    // [preload3] the car's night lights (carfx.js setNight: syncCar does not run on a covered menu) and the main view's layer
-    // mask as reflect.update sets it every frame: a light is only part of a program when it is on the camera's layers
-    const night = !!(MAPS[this.mapId] && MAPS[this.mapId].night); if (this.carfx && this.carfx.setNight) this.carfx.setNight(night);
-    const mask0 = this.camera.layers.mask;
-    try { G.enter(this); if (this.reflect && this.reflect.viewMask) this.camera.layers.mask = this.reflect.viewMask(this.camera.layers.mask); gl.setRenderTarget(rt); for (const m of mats) m.envMap = env; this._gwStat = lightsSeen(G.scene, this.camera); p = gl.compileAsync(G.scene, this.camera);
-      if (this.reflect && this.reflect.reflectMasks) { const more = [p]; for (const m of this.reflect.reflectMasks()) { const c = this._gwCam || (this._gwCam = this.camera.clone()); c.copy(this.camera); c.layers.mask = m; more.push(gl.compileAsync(G.scene, c)); } p = Promise.all(more); } }   // [preload3] the mirror's and the probe's variants
+    try { G.enter(this); gl.setRenderTarget(rt); for (const m of mats) m.envMap = env; p = gl.compileAsync(G.scene, this.camera); }
     catch (e) { console.warn('[garage] prewarm', e); }
-    finally { mats.forEach((m, i) => { m.envMap = was[i]; }); gl.setRenderTarget(prev); G.leave(this); this.camera.layers.mask = mask0; }
+    finally { mats.forEach((m, i) => { m.envMap = was[i]; }); gl.setRenderTarget(prev); G.leave(this); }
     return (this._gwP = Promise.resolve(p).catch(() => {}));
   }
   // [preload] prewarm.js: the part previews compiled once the garage has been idle a moment (the warm window goes first)

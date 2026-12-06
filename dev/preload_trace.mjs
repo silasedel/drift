@@ -21,6 +21,7 @@ try {
   p.on('pageerror', (e) => errs.push('PAGEERR ' + String(e).slice(0, 200)));
   p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text().slice(0, 200)); });
   if (+A.mbps > 0) { const c = await ctx.newCDPSession(p); await c.send('Network.enable'); await c.send('Network.emulateNetworkConditions', { offline: false, latency: +(A.rtt || 40), downloadThroughput: (+A.mbps * 1e6) / 8, uploadThroughput: 2e6 / 8 }); }
+  if (A.prof) await ctx.addInitScript(() => { window.__profOn = true; });
   await ctx.addInitScript(() => {
     performance.setResourceTimingBufferSize(20000);
     // which object a new program was built for: the scenes searched for a material whose current program it is
@@ -165,7 +166,14 @@ try {
       const r = await p.evaluate(async ([id, drive]) => {
         const g = window.__game, P = window.__perf, t = performance.now();
         g.start(id);
+        if (window.__profOn) {   // --prof: the longest single call of the big per-frame steps once the run is on (countdown, first seconds)
+          const W = (window.__prof = {}), wrap = (o, k, nm) => { if (!o || typeof o[k] !== 'function' || o[k].__w) return; const f = o[k]; o[k] = function (...a) { const t = performance.now(); try { return f.apply(this, a); } finally { const d = performance.now() - t; if (g.state === 'countdown' || g.state === 'play') { const e = W[nm] || (W[nm] = [0, 0]); e[0] = Math.max(e[0], d); e[1] += d; } } }; o[k].__w = 1; };
+          const hook = () => { wrap(g, 'step', 'game.step'); wrap(g, 'simulate', 'simulate'); wrap(g, 'syncCar', 'syncCar'); wrap(g, 'updateCamera', 'camera'); wrap(g, 'pushHUD', 'hud'); wrap(g.renderer, 'render', 'render'); wrap(g.reflect, 'update', 'reflect'); wrap(g.level, 'update', 'level.update'); wrap(g.fxw, 'update', 'fx'); wrap(g.smoke, 'update', 'smoke');
+            (g.level.updaters || []).forEach((u, i) => { if (!u.__w) { const f = u; g.level.updaters[i] = function (...a) { const t = performance.now(); try { return f.apply(this, a); } finally { const d = performance.now() - t, nm = 'updater' + i + ':' + String(f).slice(0, 40).replace(/\s+/g, ' '); const e = W[nm] || (W[nm] = [0, 0]); e[0] = Math.max(e[0], d); e[1] += d; } }; g.level.updaters[i].__w = 1; } }); };
+          window.__profHook = hook;
+        }
         while (!['countdown', 'play'].includes(g.state)) { await new Promise((r) => setTimeout(r, 20)); if (performance.now() - t > 180000) return { id, fail: g.state }; }
+        if (window.__profHook) window.__profHook();
         const load = performance.now() - t, tc = performance.now(), pc = g.renderer.gl.info.programs.length;
         while (g.state !== 'play') await new Promise((r) => setTimeout(r, 10));
         const tp = performance.now();
@@ -238,6 +246,7 @@ try {
         return { state: g.state, worst: Math.round(Math.max(0, ...gaps)), long: gaps.filter((d) => d > 50).length, progs: g.renderer.gl.info.programs.length - pr0, nm: P.progs.filter(([x]) => x > t).map((x) => x[3]).filter(Boolean).join('|').slice(0, 160) };
       });
       log('map_' + id, { load: r.load, ...d, results: res, warmPasses: await p.evaluate(() => window.__game._wpN ?? null) });
+      if (A.prof) log('prof_' + id, await p.evaluate(() => Object.entries(window.__prof || {}).sort((a, b) => b[1][0] - a[1][0]).slice(0, 10).map(([k, [mx, tot]]) => `${k} max ${Math.round(mx)} tot ${Math.round(tot)}`)));
       // --audit: texture units of every program built so far (MAX_TEXTURE_IMAGE_UNITS), and how the lamp-pool patch's
       // pre-compile estimate (dress_kit.js samplerEstimate) compares with what the compiled programs really use
       if (A.audit) log('audit_' + id, await p.evaluate(() => {

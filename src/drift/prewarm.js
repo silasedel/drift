@@ -12,7 +12,6 @@
 import * as THREE from 'three';
 import { PARTS, looks } from './career.js';
 import { loadRim } from './carmods.js';
-import { PAINT_FINISHES } from './carpaint.js';
 import { impactsFor } from './impacts.js';
 import { poolStandIns } from './dress_kit.js';
 
@@ -60,25 +59,8 @@ export async function prewarmMods(g) {
     try { await p; } catch (e) { /* drawn on first use */ }
     stat.done++;
   }
-  await prewarmPaints(g, id);
 }
 
-/** [preload3] paint changes: a finish can switch the paint's program (clear coat, flake, pearl / candy layers, matte), so each
- *  finish is set on the shown car for one synchronous step and compiled, then the car's own paint goes back */
-async function prewarmPaints(g, id) {
-  const gl = g.renderer && g.renderer.gl, G = g.garage, M = g.model; if (!gl || !G || !M || !M.setPaint || g.modelId !== id) return;
-  const hex = M.paint, fin = M.finish, stat = g._pmStat || {}; stat.paints = 0;
-  for (const f of PAINT_FINISHES) {
-    await idle();
-    if (!g.garageOn || g.modelId !== id || g.model !== M) return;
-    const prev = gl.getRenderTarget(); let p = null;
-    try { M.setPaint(hex, f); gl.setRenderTarget(target()); p = gl.compileAsync(M.root, g.camera, G.scene); }
-    catch (e) { /* drawn on first use */ }
-    finally { gl.setRenderTarget(prev); try { M.setPaint(hex, fin); } catch (e) { /* */ } }
-    try { await p; } catch (e) { /* */ }
-    stat.paints++;
-  }
-}
 
 /** make every hidden mesh visible for a compile, but leave the lights as they are: a hidden lamp or car spot made visible
  *  adds a shadow map to every lit program (a variant never drawn, and on Karst Spires one past 16 texture units: karst:rock
