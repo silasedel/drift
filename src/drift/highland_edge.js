@@ -38,7 +38,7 @@ export function edgePosts(level) {
       const y = T ? Math.min(T.height(p.x, p.z), road.surface(p.x, p.z, s, {}).y + 0.05) : road.surface(p.x, p.z, s, {}).y;
       if (old) {
         // a whitewashed stone: squat, rough, half sunk, a little skew
-        stones.push([p.x, y - 0.12, p.z, p.h + (h - 0.5) * 0.6, 0.34 + h * 0.12, 0.42 + hash(s * 2.3) * 0.12, 0.26 + hash(s * 3.7) * 0.1]);
+        stones.push([p.x, y - 0.12, p.z, p.h + (h - 0.5) * 0.6, 0.34 + h * 0.12, 0.72 + hash(s * 2.3) * 0.14, 0.26 + hash(s * 3.7) * 0.1]);   // [hlpolish2] 0.6-0.74 m showing: a car meets them at bumper height where the collider stands (they were under it)
         level.solids.push({ x: p.x, z: p.z, r: 0.22, rigid: true }); stats.stones++;
       } else {
         const lean = h > 0.88 ? (0.1 + hash(s * 5.1) * 0.22) : 0, name = high ? 'snow_pole' : 'reflector_post';

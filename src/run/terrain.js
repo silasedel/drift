@@ -1443,8 +1443,10 @@ const TERRAIN_PBR_COLOR = /* glsl */`
     #ifdef TG_FEATHER
     // [highland] patches that feather into each other: a wide, noisy transition (three noise scales) with streaks that run down
     // the fall line (bands constant along the slope's direction, varying across it), so heather and grass interfinger
-    { vec2 fl = tnS / max(length(tnS), 1e-3); float across = dot(vAtW.xz, vec2(-fl.y, fl.x));
-      float streak = (sin(across * 0.55 + nzB * 7.0) * 0.5 + 0.5) * smoothstep(0.08, 0.35, slope);
+    // [hlpolish2] the streaks are noise stretched down the fall line (irregular widths and lengths), not a sine across it: the
+    // regular ~11 m period read as wavy parallel contour stripes / terracing on the heather slopes
+    { vec2 fl = tnS / max(length(tnS), 1e-3); float across = dot(vAtW.xz, vec2(-fl.y, fl.x)), along = dot(vAtW.xz, fl);
+      float streak = (texture2D(tNoise, vec2(across * 0.043, along * 0.0075) + vec2(0.37, 0.11)).r * 0.65 + texture2D(tNoise, vec2(across * 0.11, along * 0.02) + vec2(0.71, 0.53)).r * 0.35) * smoothstep(0.08, 0.35, slope);
       float f = patchN + tm.g * 0.12 + slope * 0.55 + (nzB - 0.5) * 0.5 + (nzC - 0.5) * 0.35 + (streak - 0.5) * 0.3;
       wAlt = clamp(smoothstep(0.5, 0.95, f) + worn, 0.0, 1.0) * uGA.w;
       wCover = smoothstep(0.4, 0.95, tm.g * 0.75 + (patchN - 0.5) * 0.6 + (nzB - 0.5) * 0.45 + (nzC - 0.5) * 0.3 - slope * 0.6) * uGD.z; }
