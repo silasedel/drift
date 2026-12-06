@@ -171,7 +171,7 @@ export async function dressOutback(level, A, put, at, rng, ctx = {}) {
   {
     let sd = 5113; const rr = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
     const SH = ['koora_broom', 'koora_scrub', 'koora_thicket'], TINT = [[0.72, 0.8, 0.62], [0.78, 0.8, 0.66], [0.66, 0.74, 0.6], [0.84, 0.8, 0.62]];
-    const fxS = { wind: [0.05, 1.0, 0.012], transl: 0.5, fade: [-2, -1, 210, 260], shrink: true };
+    const fxS = { trample: true, wind: [0.05, 1.0, 0.012], transl: 0.5, fade: [-2, -1, 210, 260], shrink: true };
     out.shrubs = 0; out.deadTrees = 0;
     for (const r of level.natTrees || []) {
       if (out.shrubs >= 1100 || r.cr < railOff + 6 || r.cr > 320 || rr() > 0.32) continue;

@@ -37,7 +37,8 @@ import { trackLastOn, respawnS, placeOnRoad } from './respawn.js';   // [respawn
 import { hoodEye, bodyToWorld, insideGlass } from './hoodcam.js';   // [cam]
 
 const H = 1 / 240;                                  // physics step
-const OFF_DIST = 8, OFF_TIME = 1.0;                  // [off] metres from the drivable surface, seconds sustained: back on the roadconst KEY = 'driftworld.save.v1';
+const OFF_DIST = 8, OFF_TIME = 1.0;                  // [off] metres from the drivable surface, seconds sustained: back on the road
+const KEY = 'driftworld.save.v1';   // [modshop] (restored: it had run into the comment above, so no save was ever written or read)
 const DEFAULT_SETTINGS = { quality: 'auto', transmission: 'auto', steerAssist: 0, camera: 'chase', units: 'mph', master: 0.8, engine: 0.8, tires: 0.8, sfx: 0.9, gyroSens: 1, shake: 1, smoke: 'high' };
 const TIPS = [
   'Flick the car in, then hold the slide on the throttle — steering sets the angle, throttle holds it.',
@@ -200,7 +201,7 @@ export class Game {
     if (devCar && this.carList.find((c) => c.id === devCar)) this.save.car = devCar;
     this.veh = new Vehicle(this.carOf(this.save.car)._spec);
     { const v = this.veh, c0 = v.contact; v.contact = (px, pz, nx, nz, pen, e, f) => { const h = c0.call(v, px, pz, nx, nz, pen, e, f); if (h > 0.12 && this.damage && this.state === 'play') this.damage.hit(px, pz, nx, nz, h, v); return h; }; }   // [dmg] every wall / prop / bank / car contact can mark the body
-    this.veh.events.shift = (d) => { this.audio.play('shift', { dir: d }); if (this.veh.rpm > this.veh.S.redline * 0.7 && !this.veh.S.noPops && this.exhaust && Math.random() < Math.min(0.95, 0.6 * (this._popK || 1))) { this.exhaust.pop(0.5); this.audio.play('pop', { intensity: 0.5 }); } };
+    this.veh.events.shift = (d) => { this.audio.play('shift', { dir: d }); if (this.veh.rpm > this.veh.S.redline * 0.7 && !this.veh.S.noPops && this.exhaust && (this.audio.popAllow ? d > 0 && this.audio.popAllow('shift') : Math.random() < Math.min(0.95, 0.6 * (this._popK || 1)))) { this.exhaust.pop(0.5); this.audio.play('pop', { intensity: 0.5 }); } };   // [pops] the car's pop class decides (audio.popAllow)
     await this.loadMap(devMap && MAPS[devMap] ? devMap : (MAPS[this.save.map] ? this.save.map : 'lot'));
     this.boot_.set(0.9, 'Rolling the car out');
     await this.loadCarModel(this.save.car);
@@ -381,11 +382,12 @@ export class Game {
     return true;
   }
   // [career] paint is kept per car (and per mode): { hex, finish }; null = the factory paint
-  setPaint(hex, finish) {
+  setPaint(hex, finish, sweep = false) {   // [modshop] sweep: the paint shop's spray animation (carmodel.js paintSweep)
     const id = this.modelId || this.save.car, car = this.carOf(id), f = factoryPaint(car);
     if (!finish) { const pi = (car.paintInfo || []).find((p) => String(p.hex).toLowerCase() === String(hex).toLowerCase()); finish = (pi && pi.finish) || f.finish; }
     this.career && this.career.setPaint(id, hex, finish); this.save.paint = hex; this.saveSoon();
-    this.model && this.model.setPaint && this.model.setPaint(hex, finish);
+    if (!this.model) return;
+    if (sweep && this.model.paintSweep) this.model.paintSweep(hex, finish); else if (this.model.setPaint) this.model.setPaint(hex, finish);
   }
   paintOf(id) { const car = this.carOf(id), p = this.career && this.career.paint(id); return p && p.hex ? { hex: p.hex, finish: p.finish || factoryPaint(car).finish } : factoryPaint(car); }
   // [career] a preview paint on the shown car (paint shop): not saved
@@ -432,7 +434,8 @@ export class Game {
   previewRev(inst) {
     const id = this.modelId || this.save.car, car = this.carOf(id); if (!car || !this.audio.update) return;
     const S = inst ? this.specFor(car, inst) : car._spec;
-    this.voiceFor(car, S, voiceMod(inst || this.career.installed(id)));
+    const vm = voiceMod(inst || this.career.installed(id)); this._revMod = vm;   // [modshop] (qa_career reads which exhaust level the preview played)
+    this.voiceFor(car, S, vm);
     this._rev = { t: 0, S, car }; try { this.audio.init && this.audio.init(); } catch (e) { /* later */ }
   }
   revStep(dt) {
@@ -556,6 +559,7 @@ export class Game {
     // here, behind the loading card that start() already shows, so the lighter level arrives with the lighter tier
     const wantQ = (this.renderer.qualityName === 'mhigh' && qn === 'high' ? LEVEL_QUALITY.mhigh : LEVEL_QUALITY[qn]) || LEVEL_QUALITY.high;
     if (this.mapId === id && this.level.terrain && (!this.level.q || this.level.q === wantQ)) return;
+    try { (await import('./assets.js')).setTexQuality(this.renderer.qualityName); } catch (e) { /* the default */ }   // [texres] surface anisotropy for this tier
     const def = await prepareMap(MAPS[id]);
     await this.level.load(def, qn, this.renderer.q, (p, msg) => (this.booting ? this.boot_.set(0.06 + p * 0.82, msg || 'Loading') : this.menus.loading(true, (msg || 'LOADING').toUpperCase(), this.tip || TIPS[0], p * (this._loadScale ?? 1))));
     this.mapId = id;
@@ -673,13 +677,21 @@ export class Game {
     const p0 = cam.position.clone(), q0 = cam.quaternion.clone(), N = 12, a = tr.s0 ?? 0, b = tr.s1 ?? tr.length;
     const st = this.fxw && this.fxw.stage; if (st) st.active = () => true;   // [preload] the particle stage draws (empty) in these frames: its passes compile here, not at the first puff of smoke
     const pp = r.pipe, sp0 = pp ? pp.carSpeed : 0; if (pp) pp.carSpeed = 30;   // [preload] and the driving-only motion blur passes (they compiled ~1 s after GO)
+    // [preload3] and a frame inside every tagged section of the road (tunnels, the island's glass tube, THE RING's void, Karst's
+    // gallery ...), with the level's per-frame update run for that camera first: what those sections show only when the camera
+    // is in them (the tube's sea, the void's sky, lights, LOD) is switched on, compiled and uploaded here, not on arrival
+    const ss = []; for (let k = 0; k < N; k++) ss.push(a + (b - a) * (k + 0.5) / N);
+    for (const t of (tr.tags || []).slice(0, 40)) { const m = (t.s0 + t.s1) / 2; if (m > a && m < b && !ss.some((x) => Math.abs(x - m) < 40)) ss.push(m); }
+    const L = this.level;
     try {
-      for (let k = 0; k < N; k++) {
-        const s = a + (b - a) * (k + 0.5) / N, x = tr.x(s), z = tr.z(s), y = tr.y(s);
+      for (let k = 0; k < ss.length; k++) {
+        const s = ss[k], x = tr.x(s), z = tr.z(s), y = tr.y(s);
         cam.position.set(x, y + 2.5, z); cam.lookAt(tr.x(s + 10), y + 1.2, tr.z(s + 10)); cam.updateMatrixWorld();
-        r.render(1 / 60, this.time); progress && progress(0.4 + 0.6 * (k + 1) / N); await tick();
+        if (k >= N && L && L.update) { try { L.update(0, this.time, cam, cam.position); } catch (e) { /* drawn as it is */ } }
+        r.render(1 / 60, this.time); progress && progress(0.4 + 0.6 * (k + 1) / ss.length); await tick();
       }
     } finally { if (st) delete st.active; if (pp) pp.carSpeed = sp0; }
+    if (L && L.update && ss.length > N) { try { const v = this.veh; cam.position.copy(p0); cam.updateMatrixWorld(); L.update(0, this.time, cam, v ? new THREE.Vector3(v.x, v.y || 0, v.z) : p0); } catch (e) { /* the first frame sets it */ } }
     try { if (W) await W.warmPasses(this); } catch (e) { /* first use compiles */ }   // [preload] passes not drawn above (motion blur), after these frames: they apply a tier change's new pass defines
     cam.position.copy(p0); cam.quaternion.copy(q0); cam.updateMatrixWorld(); r.pipe && r.pipe.resetHistory(); this.cam.init = false;
   }
@@ -1316,7 +1328,8 @@ export class Game {
       }
       if (scoring) sc.update(H, v, { onRoad, contact: v.cl, active: true, s: v.s, lapLen: road.loop ? road.lapLength : 0, zone: this.scoreZone(v) });   // [prog] track position: points only on new ground
       // lift-off overrun pops
-      if (!popped && !v.S.electric && !v.S.noPops && thr0 > 0.75 && inp.throttle < 0.15 && (v.S.eShift ? (v.vRpm || 0) / (v.S.eShift.redline || 7000) : v.rpm / v.S.redline) > 0.62 && Math.random() < 0.02) { popped = true; if (this.exhaust) this.exhaust.pop(0.4 + Math.random() * 0.5); this.audio.play('pop', { intensity: 0.7 }); }
+      if (!popped && !v.S.electric && !v.S.noPops && inp.throttle < 0.15 && (this.audio.popAllow ? this.audio.popAllow('lift') : thr0 > 0.75 && (v.S.eShift ? (v.vRpm || 0) / (v.S.eShift.redline || 7000) : v.rpm / v.S.redline) > 0.62 && Math.random() < 0.02)) {   // [pops] a flame once per overrun window the audio opened on a hard lift
+        popped = true; if (this.exhaust) this.exhaust.pop(0.4 + Math.random() * 0.5); this.audio.play('pop', { intensity: 0.7 }); }
     }
     v.updateBody(dt);
     const LP = this.run && this.run.lava;   // [isl5] into the chasm: it drops to the melt, splashes, and sinks slowly into it glowing

@@ -579,3 +579,4 @@ export class Reflections {
   dispose() { if (this.contact) { this.contact.removeFromParent(); this.contact.geometry.dispose(); this.contact.material.dispose(); this.contact = null; }
     for (const h of this.halos) { h.removeFromParent(); h.material.dispose(); h.geometry && h.geometry.dispose(); } this.halos = []; this.release(); this.disposeProbe(); if (this.planar) { this.planar.dispose(); this.planar = null; } }
 }
+

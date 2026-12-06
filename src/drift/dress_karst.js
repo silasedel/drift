@@ -12,6 +12,7 @@ import { karstPines } from './karst_pines.js';
 import { karstBamboo } from './karst_bamboo.js';
 import { karstBambooBridge, karstAtlasForest } from './karst_extras.js';
 import { karstOverhangs, karstGallery } from './karst_overhang.js';
+import { karstWarningSigns, karstBends } from './karst_signs.js';
 const KARST_BAMBOO = true;   // [karstv4] see the bamboo groves below ([karstv5] on: the set bulked out with the user's atlas)
 import { clingAnchors, clingPlants, crownTreeItems, crownClingAnchors, interleave, CROWN_KINDS } from './karst_flora.js';
 import { vegGround, edgeWalls, tidyScatter, mossDecals, vegDbg } from './karst_veg.js';   // [kveg]
@@ -34,13 +35,13 @@ export async function dressKarst(level, A) {
   const lipPlants = [];   // [kveg] the overhangs' and the gallery's plants, [list, far]
   if (T.kVerge) {
     const cliff = await A.loadTexSet('karst_cliff', { aniso: 12 });
-    const mOver = rockMaterial({ rock: cliff, lichen, moss, det }, { floor, name: 'karst:overhang-rock', tile: 8.5, detTile: 3.2, tint: 0xe8dccb, flute: 0.25, moss: 0.85 });   // [kveg] moss 0.85: grown on the roof's ledges and joints (the plants hung off its lip are gone)
+    const mOver = rockMaterial({ rock: cliff, lichen, moss, det }, { floor, name: 'karst:overhang-rock', tile: 8.5, detTile: 3.2, tint: 0x949a90, flute: 0.25, moss: 0.85 });   // [kveg] moss 0.85: grown on the roof's ledges and joints (the plants hung off its lip are gone)
     const O = karstOverhangs(level, T.kVerge, mOver), keeps = [];
     if (O) { keeps.push(O.keep); stats.overhangs = { zones: O.zones, skipped: O.skipped, tris: O.tris, colliders: O.colliders, plants: O.plants.length }; if (O.plants.length) lipPlants.push([O.plants, 300]); }   // [kveg] planted once the ground is known (below: only what sits on the rock)
     // [karstv7] the Hanging Gallery (maps_karst.js KARST_GALLERY)
-    if (KARST_GALLERY) { const mIn = rockMaterial({ rock: cliff, lichen, moss, det }, { floor, name: 'karst:gallery-rock', tile: 8.5, detTile: 3.2, tint: 0x6a6258, flute: 0.2, moss: 0.35 });   // the gallery's inside: out of the sky, dark and damp
+    if (KARST_GALLERY) { const mIn = rockMaterial({ rock: cliff, lichen, moss, det }, { floor, name: 'karst:gallery-rock', tile: 8.5, detTile: 3.2, tint: 0x5e625a, flute: 0.2, moss: 0.35 });   // the gallery's inside: out of the sky, dark and damp
       // ([karstv8] its outside in the terrain cliff's own cooler gray-buff and moss, so the two read as one rock)
-      const mFace = rockMaterial({ rock: cliff, lichen, moss, det }, { floor, name: 'karst:gallery-face', tile: 8.5, detTile: 3.2, tint: 0xb2ab9c, flute: 0.6, moss: 0.8 });
+      const mFace = rockMaterial({ rock: cliff, lichen, moss, det }, { floor, name: 'karst:gallery-face', tile: 8.5, detTile: 3.2, tint: 0x949a90, flute: 0.6, moss: 0.6 });   // [karstv10] the cliff's own gray (the warm buff read as a panel against it)
       const Gm = karstGallery(level, KARST_GALLERY, mFace, mIn); keeps.push(Gm.keep); if (Gm.plants.length) lipPlants.push([Gm.plants, 420]); stats.gallery = { tris: Gm.tris, colliders: Gm.colliders, windows: Gm.windows, plants: Gm.plants.length }; }
     overKeep = (x, z) => keeps.some((k) => k(x, z));
     stats.verge = T.kVerge.zones.reduce((a, z) => { a[z.kind] = (a[z.kind] || 0) + 1; return a; }, {});
@@ -263,7 +264,7 @@ export async function dressKarst(level, A) {
       if (!Gd.inBake(px, pz)) continue;   // [kveg] past the baked ground the drawn ground falls away under it (the floating forest at the route's ends)
       const fl0 = floorAt(px, pz); if (!(h > fl0 - 5)) continue; if (h < fl0 + 70 && RF() < 0.55) continue;   // [karstv3] the gorge floors forested too (sparser: bigger crowns), not a pale plain under the mist
       const gx = T.height(px + 3, pz) - T.height(px - 3, pz), gz = T.height(px, pz + 3) - T.height(px, pz - 3); if (Math.hypot(gx, gz) / 6 > 0.75) continue;   // the faces stay rock
-      { const rd = roadDist(px, pz, 1300); if (rd < 120 || rd >= 1300) continue; }   // [kveg] (120 m: the 3D forest stands nearer)   // ([karstv5] 45 m: close up the crowns read as faceted green boulders)   // [karstv3] (out to 1.3 km: the mountains beyond read through the mist)
+      { const rd = roadDist(px, pz, 1300); if (rd < 170 || rd >= 1300) continue; }   // ([karstv5] 45 m: close up the crowns read as faceted green boulders; [karstv9] 170 m: still "weird geometric green shapes" to the user driving past; nearer the trees themselves stand)   // [karstv3] (out to 1.3 km: the mountains beyond read through the mist)
       const r = 6.5 + RF() * 5, fl = 0.45 + RF() * 0.25, sh = 0.26 + RF() * 0.34, key = Math.floor(px / CH) * 1000 + Math.floor(pz / CH), rot = RF() * TAU0;
       let c = chunks.get(key); if (!c) chunks.set(key, (c = { pos: [], col: [] }));
       for (let i = 0; i < ip.count; i++) {
@@ -482,6 +483,9 @@ export async function dressKarst(level, A) {
       stats.trees3dCol = nCol;
     }
   }
+  // ---------------------------------------------------------------- [karstv9] China's warning signs before the hairpins and sharp bends
+  { const ST = ['arch', 'gate', 'needle', 'spiral', 'viaduct', 'wrap', 'sky'], skip = (q) => tr.tags.some((g) => ST.includes(g.tag) && q > g.s0 - 25 && q < g.s1 + 25);
+    const bends = karstBends(tr, road, skip); stats.signs = karstWarningSigns(level, bends); stats.bends = bends.map((b) => [Math.round(b.s - road.sStart), b.kind]); }
   // ---------------------------------------------------------------- mist banks in the open air between the columns
   // [karstv2] banks at a few preferred heights (a low blanket on the floor, the middle layer through the columns, a broken
   // high layer under the bridges), wisps rising out of the gorges, collars of mist round the columns (karst_mist.js kinds)

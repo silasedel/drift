@@ -43,7 +43,7 @@ const ICONS = {
   tips: (c) => S(`<path d="M2 10.5h10M2 16h10" opacity=".6"/><ellipse cx="15.5" cy="10.5" rx="2.2" ry="3" ${c ? `fill="${c}"` : ''}/><ellipse cx="15.5" cy="16" rx="2.2" ry="3" ${c ? `fill="${c}"` : ''}/><path d="M18.5 8.8c1.5.5 2.5 1.2 3 1.7M18.5 14.3c1.5.5 2.5 1.2 3 1.7" opacity=".6"/>`),
   paint: () => S('<path d="M12 3c3.5 4.5 6 7.8 6 10.8a6 6 0 0 1-12 0C6 10.8 8.5 7.5 12 3z"/><path d="M9.2 14.5a3 3 0 0 0 2 2.6" opacity=".7"/>'),
   tune: () => S('<path d="M5 3v18M12 3v18M19 3v18"/><rect x="3" y="13" width="4" height="3" rx="1" fill="currentColor"/><rect x="10" y="6" width="4" height="3" rx="1" fill="currentColor"/><rect x="17" y="15" width="4" height="3" rx="1" fill="currentColor"/>'),
-  wrench: () => S('<path d="M14.7 6.3a4 4 0 0 0 5 5L21 13l-3 3-1.6-1.6-6.8 6.8a2.1 2.1 0 0 1-3-3l6.8-6.8L11.8 9.8l3-3z"/>'),
+  wrench: () => S('<g transform="rotate(45 12 12)"><path fill="currentColor" stroke="none" d="M10.3 1.54A4.4 4.4 0 1 0 13.7 1.54V6.1H10.3Z"/><path fill="currentColor" stroke="none" d="M10.6 9H13.4V20.4A1.4 1.4 0 0 1 10.6 20.4Z"/></g>'),
   lock: () => S('<rect x="5" y="11" width="14" height="10" rx="1.6"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>', 'stroke-width="2.2"'),
   check: () => S('<path d="M5 12.5l4.5 4.5L19 7.5"/>', 'stroke-width="2.8"'),
   stock: () => S('<circle cx="12" cy="12" r="8.5"/><path d="M8 12h8"/>'),

@@ -677,11 +677,16 @@ export async function dressRing(level, A, put, at, rng) {
 
   // ---------------------------------------------------------------- the bend: on for this map's scene only
   setBend(true, RAD, Y0); level.farPlane = 7000;
+  // [ring2] (r4) the shadow maps are rendered in the flat frame (ringbend.js: shadows looked up at the flat position): every
+  // shadow pass (the sun's sharp map inside renderer.render, the far map and the lamp map in level.updateExtraShadows) with
+  // the bend off, so the casters stand still in the map and the texel-snapped shadow camera holds the shadows rock-steady
+  const SM = level.renderer.gl.shadowMap, smRender = SM.render;
+  if (!/[?&]bentshadow\b/.test(location.search)) SM.render = function (...a) { const w = BEND.w; BEND.w = 0; try { return smRender.apply(this, a); } finally { BEND.w = w; } };
   terrain.mesh.visible = false;                                                         // the floor below is the ground; the baked terrain only answers height queries
   const sc = level.scene, b0 = sc.onBeforeRender, a0 = sc.onAfterRender;
   sc.onBeforeRender = function (...a) { BEND.w = 1; return b0.apply(this, a); };       // the garage scene and the menus' other scenes stay flat
   sc.onAfterRender = function (...a) { const r = a0.apply(this, a); BEND.w = 0; return r; };
-  const d0 = level.dispose; level.dispose = function () { sc.onBeforeRender = b0; sc.onAfterRender = a0; level.dispose = d0; setBend(false); if (envMine && envMine.dispose) envMine.dispose(); level.sky.mesh.rotation.set(0, 0, 0); level.sky.mesh.updateMatrixWorld(); return d0.apply(this, arguments); };
+  const d0 = level.dispose; level.dispose = function () { SM.render = smRender; sc.onBeforeRender = b0; sc.onAfterRender = a0; level.dispose = d0; setBend(false); if (envMine && envMine.dispose) envMine.dispose(); level.sky.mesh.rotation.set(0, 0, 0); level.sky.mesh.updateMatrixWorld(); return d0.apply(this, arguments); };
   // the sky turns with the car's angle round the ring; the sun and the planet are fixed in space
   const sk = level.sky, SU = sk.uniforms, vSun = 0.79, lift = (vSun - 0.5) * Math.PI - Math.asin(SKY_SUN.y), rot = Math.atan2(SKY_SUN.x, -SKY_SUN.z);
   const XREF = tr.px[Math.round(road.sLine / ds)];
@@ -778,6 +783,10 @@ export async function dressRing(level, A, put, at, rng) {
           float amb = step(0.86, rsH(c + 1.3)), run = 0.55 + 0.45 * sin(q.x * 0.045 - uSeamT * 1.6 + c.y * 1.7);
           vec3 sc = mix(vec3(0.25, 1.5, 2.1), vec3(2.2, 1.1, 0.25), amb);
           totalEmissiveRadiance += sc * max(lz, lx) * run * fade * 1.3;
+          // [ring2] (r4) data streams: bright packets racing along the lit seams that run round the ring, 3-6 m long, each seam
+          // its own pace (the floor reads as the station's network, alive)
+          float lane = rsH(vec2(floor((q.y + G.y * 0.5) / G.y), 5.3)), pk = fract(q.x / (40.0 + 50.0 * lane) - uSeamT * (0.35 + 0.5 * lane));
+          totalEmissiveRadiance += vec3(0.9, 2.6, 3.2) * lz * smoothstep(0.88, 0.97, pk) * (1.0 - smoothstep(0.97, 1.0, pk)) * fade * 2.2;
         }
       }
       #endif`);
@@ -795,7 +804,7 @@ export async function dressRing(level, A, put, at, rng) {
   const lampSpots = [], wallMods = [], wallMods2 = [], wallMods3 = [], lawnCh = [];   // [ring5] lawnCh: floor chunks (P / 40) that are park
   const isPark = (x) => lawnCh.includes(((Math.floor((x - X0) / (P / 40)) % 40) + 40) % 40);
   const water = new THREE.MeshStandardMaterial({ color: 0x18242c, roughness: 0.03, metalness: 0.3, envMapIntensity: 2.2, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }); water.name = 'ring:water';
-  const glass = new THREE.MeshStandardMaterial({ color: 0xa8c4e4, transparent: true, opacity: 0.07, roughness: 0.03, metalness: 0.4, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 0.7 }); glass.name = 'ring:glass';
+  const glass = new THREE.MeshStandardMaterial({ color: 0xa8c4e4, transparent: true, opacity: 0.05, roughness: 0.14, metalness: 0.3, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 0.3 });   /* [ring2] (r4) a calm reflection, no glitter */ glass.name = 'ring:glass';
   const pool = new THREE.MeshBasicMaterial({ map: TX.pool || (TX.pool = poolTex()), vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }); pool.name = 'ring:pool';
   // [ringv2] the structures (terraces, ribs, towers, hangars, the reactor, the trench walls) in the pale ceramic hull plating
   // with fasteners and bare service plates (hull, 4 m tile), a little metallic, broad tone variation: a station, not concrete
@@ -937,17 +946,20 @@ export async function dressRing(level, A, put, at, rng) {
         else wallMods3.push([xm, Y0 + 13, ZW + 7.5, f, [0.4, 0.62, 0.9]]); }
     }
     // the open rim: a parapet, then glass in a frame up to HG
-    const HG = 150, mul = P / 240, rimP = new Part(), mulP = new Part();
+    // [ring2] (r4) the user: the windows were "really staticky and ugly": half as many mullions (P / 120), no thin glow seams
+    // (0.24 m lines a pixel wide sparkled under the bloom), outer ribs every second mullion without the X-bracing lattice
+    // (thin diagonals against the stars aliased into moire); two broad ring beams outside instead; calmer glass
+    const HG = 150, NM = 120, mul = P / NM, rimP = new Part(), mulP = new Part(), mulG = new Part();
     rimP.cbox('hull', 0, 0, -4, mul, 5.5, 0, 0.25, { col: tone(0.62), t: 6 }); rimP.box('glow', 0.4, 5.0, -4.15, mul - 0.4, 5.25, -4.0, { col: CY, skip: '' }); rimP.cbox('dark', 0, 5.5, -1.2, mul, 6.3, 0.6, 0.1, { col: tone(0.45) });
     // [ring2] (visual pass) deep mullions (1.6 x 5 m, set back from the glass) and transoms; outside the glass, every second
     // mullion carries an outer rib 14 m out with cross-bracing: the frame that holds the window against the air inside
-    mulP.cbox('dark', -0.8, 5.5, -4.6, 0.8, HG, 0.6, 0.2, { col: tone(0.46) }); mulP.box('glow', -0.12, 8, -4.65, 0.12, HG - 4, -4.6, { col: CY.map((v) => v * 0.5), skip: '' });
+    mulP.cbox('dark', -1.1, 5.5, -4.6, 1.1, HG, 0.6, 0.25, { col: tone(0.46) }); mulG.box('glow', -0.35, 8, -4.65, 0.35, HG - 4, -4.6, { col: CY.map((v) => v * 0.35), skip: '' });
     for (const h of [40, 75, 110]) mulP.cbox('dark', 0.8, h - 0.7, -2.2, mul - 0.8, h + 0.7, 0.4, 0.1, { col: tone(0.48) });
-    const outP = new Part(); outP.cbox('dark', -1.4, 0, 2, 1.4, HG + 6, 14, 0.4, { col: tone(0.36) });
-    for (let y = 10; y < HG - 20; y += 34) { outP.tube('dark', [0, y, 8], [mul * 2, y + 34, 8], 0.55, { m: 6, col: tone(0.4) }); outP.tube('dark', [0, y + 34, 8], [mul * 2, y, 8], 0.55, { m: 6, col: tone(0.4) }); }
+    const outP = new Part(); outP.cbox('dark', -1.8, 0, 2, 1.8, HG + 6, 14, 0.5, { col: tone(0.36) });
+    for (const y of [52, 104]) outP.cbox('dark', 0, y - 1.4, 7, mul * 2, y + 1.4, 10, 0.3, { col: tone(0.38) });
     outP.box('blink', -0.6, HG + 6, 7, 0.6, HG + 7, 9, { col: RD, skip: '' });
     mulP.cbox('dark', -1.2, HG - 2, -1.5, mul + 1.2, HG + 1.5, 1.5, 0.3, { col: tone(0.42) }); mulP.box('blink', -0.5, HG + 1.5, -0.5, 0.5, HG + 2.3, 0.5, { col: RD, skip: '' });
-    for (let k = 0; k < 240; k++) { const x = X0 + k * mul; emitAt(rimP, x, Y0, ZO, 0); emitAt(mulP, x, Y0, ZO, 0); if (k % 2 === 0) emitAt(outP, x, Y0, ZO, 0); }
+    for (let k = 0; k < NM; k++) { const x = X0 + k * mul; emitAt(rimP, x, Y0, ZO, 0); emitAt(mulP, x, Y0, ZO, 0); if (k % 2 === 0) { emitAt(outP, x, Y0, ZO, 0); emitAt(mulG, x, Y0, ZO, 0); } }
     for (let c = 0; c < 24; c++) {
       const g = gridGeo(10, 2, (u, v) => { const x = X0 + (c + u) * P / 24, h = 6 + v * (HG - 8); return [x, Y0 + h, ZO + 0.2, 0, 0, -1, u, v]; });
       const m = add(g, glass, 'ring:glass'); m.renderOrder = 2;
@@ -1449,6 +1461,61 @@ export async function dressRing(level, A, put, at, rng) {
     for (let s2 = VD.sky[0]; s2 < VD.sky[1]; s2 += 3) { const i = Math.round(s2 / ds); road.pt(i, -(road.rw[i] + 0.8), 0.0, p2); SK.box(Math.round(s2 / 3) % 2 ? 'glow' : 'blink', p2.x - 0.18, p2.y - 0.02, p2.z - 0.18, p2.x + 0.18, p2.y + 0.01, p2.z + 0.18, { col: Math.round(s2 / 3) % 2 ? AM.map((c) => c * 0.7) : RD, skip: '-y' }); }
     W.emit(SK, new THREE.Matrix4());
   }
+  // ---------------------------------------------------------------- [ring2] (r4) the space extras
+  // The user: "I like the creativity, like the neon arrows on the walls. Add other creative things". Holo arrow markers on
+  // the outside of every hard corner, maintenance drones on their rounds over the course, a shuttle coming down onto a pad in
+  // the docks and lifting off again, wreckage tumbling slowly in the Breach (the data streams on the floor are in the deck's
+  // shader above). All of it off the road's corridor (markers 4 m behind the barrier line, the rest in the air or below
+  // the deck), the moving pieces instanced and moved on the GPU's terms (a handful of draws).
+  {
+    const partGeo = (Pt) => { const out = {}; for (const k in Pt.m) { const S = Pt.m[k]; if (!S.i.length) continue; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(S.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(S.n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(S.u, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(S.c, 3)); g.setIndex(S.i); g.computeBoundingSphere(); out[k] = g; } return out; };
+    const stats2 = { markers: 0, drones: 0, debris: 0, ship: 0 };
+    // ---- holo corner markers: red chevrons pointing the way round, on a pylon outside the corner, turned to the cars coming in
+    const aR = holoUV(HOLO.arrows), aL = [aR[2], aR[1], aR[0], aR[3]];
+    const marker = (left) => { const Pm = new Part(); Pm.cbox('dark', -0.3, 0, -0.3, 0.3, 6.2, 0.3, 0.05, { col: tone(0.3) }); Pm.cbox('dark', -0.9, 0, -0.9, 0.9, 0.5, 0.9, 0.08, { col: tone(0.25) });
+      Pm.cbox('dark', -3.4, 6.0, -0.25, 3.4, 6.35, 0.25, 0.05, { col: tone(0.3) }); Pm.box('glow', -3.3, 6.35, -0.08, 3.3, 6.42, 0.08, { col: RD, skip: '-y' });
+      Pm.quad('holo', [-3.2, 6.5, 0], [3.2, 6.5, 0], [3.2, 9.7, 0], [-3.2, 9.7, 0], { uv: left ? aL : aR, out: [0, 0, 1], col: [1.5, 1.15, 1.0] }); return Pm; };
+    const MKR = { R: marker(false), L: marker(true) };
+    for (const c of road.corners || []) {
+      if (c.angle < 1.9) continue;
+      const side = c.dir === 'R' ? -1 : 1, i = Math.round(c.i0 + (c.i1 - c.i0) * 0.3), s2 = i * ds; if (VD.inVoid(s2) || VD.skyOpen(side, s2)) continue;
+      const off = railT(s2) + 4.5, p = tr.point(s2, side * off), h = tr.heading(s2), fx = Math.sin(h), fz = Math.cos(h);
+      if (dTrack(p.x, p.z) < off - 0.6 || inBulk(p.x, 8) || nearSpoke(p.x, p.z, 3) || VD.inBay(p.x, p.z, 6) || Math.abs(tr.y(s2) - Y0) > 0.3) continue;
+      const tx = -side * -Math.cos(h) * 0.6 - fx, tz = -side * Math.sin(h) * 0.6 - fz, tl = Math.hypot(tx, tz);   // back toward the cars coming in, a little toward the road
+      faceTo(MKR[c.dir === 'R' ? 'R' : 'L'], p.x, Y0, p.z, tx / tl, tz / tl); emitAt(poolPart(6, [0.3, 0.05, 0.03]), p.x, Y0, p.z, 0); stats2.markers++;
+    }
+    // ---- maintenance drones: a body with four rotors, nav lights, a lit belly; each flies its own oval over the course
+    { const D = new Part();
+      D.cbox('dark', -0.7, -0.22, -0.55, 0.7, 0.22, 0.55, 0.1, { col: tone(0.55) }); D.cbox('hull', -0.45, 0.22, -0.35, 0.45, 0.4, 0.35, 0.08, { col: tone(0.9) });
+      for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { D.tube('dark', [0, 0, 0], [sx * 1.1, 0.05, sz * 0.9], 0.07, { m: 5, col: tone(0.4) }); D.tube('dark', [sx * 1.1, 0.12, sz * 0.9], [sx * 1.1, 0.16, sz * 0.9], 0.55, { m: 12, cap: 3, col: tone(0.22) }); }
+      D.box('blink', 0.66, -0.05, -0.62, 0.78, 0.05, -0.5, { col: RD, skip: '' }); D.box('blink', 0.66, -0.05, 0.5, 0.78, 0.05, 0.62, { col: [0.3, 3, 0.6], skip: '' });
+      D.box('glow', -0.4, -0.24, -0.25, 0.4, -0.22, 0.25, { col: CY.map((v) => v * 0.9), skip: '+y' });
+      const G = partGeo(D), N = lite ? 6 : 14, path = [];
+      for (let k = 0; k < N; k++) { const s2 = road.sLine + (k + 0.5) / N * tr.lapLength + rr(-40, 40), p = tr.point(s2, rr(-30, 30)); path.push({ x: p.x, z: Math.max(ZW + 60, Math.min(ZO - 40, p.z)), y: Y0 + rr(11, 26), rx: rr(30, 90), rz: rr(15, 40), w: rr(0.08, 0.2) * (R() < 0.5 ? -1 : 1), ph: R() * TAU }); }
+      const IMs = []; for (const k in G) { const im = new THREE.InstancedMesh(G[k], mats[k], N); im.frustumCulled = false; im.castShadow = false; im.name = 'ring:drone'; root.add(im); IMs.push(im); }
+      const m4 = new THREE.Matrix4(), qd = new THREE.Quaternion(), pv = new THREE.Vector3(), sv = new THREE.Vector3(1.4, 1.4, 1.4), UPV = new THREE.Vector3(0, 1, 0);
+      level.updaters.push((dt, t) => { for (let k = 0; k < N; k++) { const d = path[k], a = d.ph + t * d.w, c = Math.cos(a), sn = Math.sin(a); pv.set(d.x + d.rx * c, d.y + 1.2 * Math.sin(t * 1.3 + k), d.z + d.rz * sn); qd.setFromAxisAngle(UPV, Math.atan2(-d.rx * sn * d.w, d.rz * c * d.w) - Math.PI / 2); m4.compose(pv, qd, sv); for (const im of IMs) im.setMatrixAt(k, m4); } for (const im of IMs) im.instanceMatrix.needsUpdate = true; });
+      stats2.drones = N; }
+    // ---- a shuttle coming in to land on a pad in the docks, a while on the pad, then lifting off again (a 46 s cycle)
+    if (padAt.length) { const [px, pz] = padAt[Math.floor(padAt.length / 2)], G = partGeo(shuttlePart(R)), grp = new THREE.Group(); grp.name = 'ring:arrival';
+      for (const k in G) { const m = new THREE.Mesh(G[k], mats[k]); m.castShadow = false; m.frustumCulled = false; grp.add(m); }
+      grp.scale.setScalar(1.25); root.add(grp);
+      const ease = (u) => u * u * (3 - 2 * u);
+      level.updaters.push((dt, t) => { const T = t % 46; let h; if (T < 16) h = 160 * (1 - ease(T / 16)); else if (T < 30) h = 0; else h = 160 * ease((T - 30) / 16) ** 1.6; grp.position.set(px + (T < 16 ? -60 * (1 - ease(T / 16)) : T > 30 ? 80 * ease((T - 30) / 16) : 0), Y0 + 0.2 + h, pz); grp.rotation.y = 0.4 + (T < 16 ? 0.6 * (1 - ease(T / 16)) : 0); grp.updateMatrixWorld(true); });
+      stats2.ship = 1; }
+    // ---- wreckage tumbling slowly in the Breach, below the catwalk: torn hull plates, ribbed panels, pipe stubs
+    if (VD.bay) { const [bx0, bz0, bx1, bz1] = VD.bay, kinds = [];
+      { const A1 = new Part(); A1.cbox('hull', -2.6, -0.12, -1.8, 2.6, 0.12, 1.8, 0.05, { col: tone(0.7) }); for (const x of [-1.6, 0, 1.6]) A1.cbox('dark', x - 0.15, -0.45, -1.8, x + 0.15, -0.12, 1.8, 0.04, { col: tone(0.35) }); kinds.push(A1); }
+      { const A2 = new Part(); A2.tube('dark', [-3, 0, 0], [3, 0, 0], 0.5, { m: 10, cap: 3, col: [0.62, 0.5, 0.14] }); A2.tube('dark', [-1, 0, 0], [-0.6, 0, 0], 0.62, { m: 10, cap: 3, col: tone(0.35) }); kinds.push(A2); }
+      { const A3 = new Part(); A3.cbox('hull', -1.2, -1.2, -0.8, 1.2, 1.2, 0.8, 0.12, { col: tone(0.62) }); A3.box('blink', -0.15, 1.2, -0.15, 0.15, 1.4, 0.15, { col: RD, skip: '' }); A3.cbox('dark', 1.2, -0.6, -0.5, 2.6, 0.6, 0.5, 0.08, { col: tone(0.3) }); kinds.push(A3); }
+      const N = lite ? 6 : 14, all = [];
+      for (const Pk of kinds) { const G = partGeo(Pk), list = []; for (let k = 0; k < N; k++) list.push({ x: rr(bx0 + 8, bx1 - 8), y: Y0 - rr(5, 50), z: rr(bz0 + 8, bz1 - 8), ax: new THREE.Vector3(R() - 0.5, R() - 0.5, R() - 0.5).normalize(), w: rr(0.05, 0.25), ph: R() * TAU, dr: rr(0.3, 1.2), s: rr(0.7, 1.6) });
+        const IMs = []; for (const k in G) { const im = new THREE.InstancedMesh(G[k], mats[k], N); im.frustumCulled = false; im.castShadow = false; im.name = 'ring:debris'; root.add(im); IMs.push(im); } all.push([list, IMs]); stats2.debris += N; }
+      const m4 = new THREE.Matrix4(), qd = new THREE.Quaternion(), pv = new THREE.Vector3(), sv = new THREE.Vector3();
+      level.updaters.push((dt, t) => { for (const [list, IMs] of all) { list.forEach((d, k) => { qd.setFromAxisAngle(d.ax, d.ph + t * d.w); pv.set(d.x + Math.sin(t * 0.05 + d.ph) * 6 * d.dr, d.y + Math.sin(t * 0.07 + d.ph * 2) * 3, d.z + Math.cos(t * 0.04 + d.ph) * 5 * d.dr); sv.setScalar(d.s); m4.compose(pv, qd, sv); for (const im of IMs) im.setMatrixAt(k, m4); }); for (const im of IMs) im.instanceMatrix.needsUpdate = true; } });
+    }
+    level.ringExtras = stats2;
+  }
   // [ringv3] rubber laid down on the road: two worn bands and streaks along the lap (alpha texture over a near-black
   // decal ribbon on the road surface), and painted walkway dashes along the closed wall and the glass
   {
@@ -1558,7 +1625,9 @@ function shipPart(R) {
 }
 
 function buildPlanet2(level) {
-  const DIST = 5200, rad = DIST * Math.tan(13 * Math.PI / 180), dir = SKY_PLANET;
+  // [ring2] (r4) the user: "way too close and unrealistic". Jupiter (equatorial radius 71,492 km) seen from a station in
+  // Ganymede's orbit (1.07 million km): 7.65 deg across (it was 26 deg, closer than Io). Radius on the impostor: 3.83 deg.
+  const DIST = 5200, rad = DIST * Math.tan(3.83 * Math.PI / 180), dir = SKY_PLANET;
   const fw = dir.clone().negate(), rt = new THREE.Vector3(0, 1, 0).cross(fw).normalize(), up = fw.clone().cross(rt), pos = [], uv = [];
   for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const p = dir.clone().multiplyScalar(DIST).addScaledVector(rt, u * rad * 1.2).addScaledVector(up, v * rad * 1.2); pos.push(p.x, p.y, p.z); uv.push(u * 1.2, v * 1.2); }
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex([0, 1, 2, 0, 2, 3]);

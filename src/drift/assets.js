@@ -92,6 +92,12 @@ Object.assign(TEX_SETS, {
   hl_mossstone: { tile: 3, px: 2048 },   // dark mossy rubble masonry (mossy_stone_wall)
 });
 
+// [texres] anisotropic filtering for the surfaces the car drives past at grazing angles (road, ground, walls, rock: every
+// texture set below and every prop that is not foliage): the GPU's maximum (three clamps to it; 16 on every Mac and
+// most PCs) from medium up, 4 on low. It was 8 on the sets and 4 on props, which smeared road markings, curbs, walls and rock
+// faces a few car lengths ahead into mush. Costs texture bandwidth only, no memory. game.loadMap sets the tier before a map loads.
+export const TEXQ = { aniso: 16 };
+export function setTexQuality(tier) { TEXQ.aniso = tier === 'low' ? 4 : 16; }
 const texLoader = new THREE.TextureLoader();
 const baseTex = new Map();   // url → Promise<Texture | null>
 const setCache = new Map();  // name|repeat|aniso → Promise<set>
@@ -122,7 +128,7 @@ function variant(base, fallback, repeat, aniso) {
 }
 
 /** → { map, normalMap, armMap, alphaMap?, tile, name, missing }. `repeat`: number or [u, v]. */
-export function loadTexSet(name, { repeat = 1, aniso = 8 } = {}) {
+export function loadTexSet(name, { repeat = 1, aniso = TEXQ.aniso } = {}) {   // [texres] was aniso 8
   const key = name + '|' + (Array.isArray(repeat) ? repeat.join(',') : repeat) + '|' + aniso;
   if (!setCache.has(key)) {
     const info = TEX_SETS[name] || {};
@@ -144,7 +150,7 @@ export function loadTexSet(name, { repeat = 1, aniso = 8 } = {}) {
 }
 
 /** Convenience: a MeshStandardMaterial wired with a texture set (roughness / metalness / AO all read the arm map). */
-export async function texMaterial(name, { repeat = 1, aniso = 8, normalScale = 1, ao = true, ...params } = {}) {
+export async function texMaterial(name, { repeat = 1, aniso = TEXQ.aniso, normalScale = 1, ao = true, ...params } = {}) {
   const s = await loadTexSet(name, { repeat, aniso });
   const m = new THREE.MeshStandardMaterial({
     map: s.map, normalMap: s.normalMap, roughnessMap: s.armMap, metalnessMap: s.armMap,
@@ -595,7 +601,7 @@ function tune(scene, info) {
         // texture on the GPU: the first one loaded is kept for every later prop that names it
         const nm = m[k].name || '';
         if (nm.startsWith('share:')) { const key = nm + '|' + m[k].colorSpace + '|' + m[k].channel; const c = SHARED_TEX.get(key); if (c && c !== m[k]) { m[k].dispose(); m[k] = c; } else SHARED_TEX.set(key, m[k]); }
-        m[k].anisotropy = 4;
+        m[k].anisotropy = foliage ? (k === 'map' || k === 'normalMap' ? 8 : 4) : TEXQ.aniso;   // [polishN] foliage cards seen edge-on at distance: 8x (was 4x); [texres] walls, rock, barriers, buildings: the surface sets' filtering (the GPU's max from medium up)
       }
       // foliage cards: hard alpha-test (sorts correctly, writes depth, casts cut-out shadows, lights both faces);
       // fine wire mesh (manifest alpha: 'blend') keeps real blending because alpha-test mips eat thin wires at distance
